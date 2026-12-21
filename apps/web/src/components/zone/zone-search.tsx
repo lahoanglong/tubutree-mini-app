@@ -66,9 +66,9 @@ export function ZoneSearch({ storefront, zone }: { storefront: string; zone: key
           e.preventDefault();
           if (active) remember(term);
         }}
-        className="flex min-h-11 items-center gap-2 rounded-control border border-stone-300 bg-white px-3"
+        className="flex min-h-11 items-center gap-2 rounded-control border border-[color:var(--color-border-default)] bg-[color:var(--color-bg-surface)] px-3"
       >
-        <Search className="h-4 w-4 shrink-0 text-stone-500" aria-hidden="true" />
+        <Search className="h-4 w-4 shrink-0 text-[color:var(--color-text-tertiary)]" aria-hidden="true" />
         <input
           type="search"
           inputMode="search"
@@ -82,7 +82,7 @@ export function ZoneSearch({ storefront, zone }: { storefront: string; zone: key
           className="min-w-0 flex-1 bg-transparent py-2 text-sm outline-none"
         />
         {q && (
-          <button type="button" aria-label="Xoá ô tìm" onClick={() => setQ('')} className="p-1 text-stone-500">
+          <button type="button" aria-label="Xoá ô tìm" onClick={() => setQ('')} className="p-1 text-[color:var(--color-text-tertiary)]">
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
         )}
@@ -92,9 +92,9 @@ export function ZoneSearch({ storefront, zone }: { storefront: string; zone: key
         <div className="mt-2 space-y-2" data-testid="zone-search-hints">
           {recent.length > 0 && (
             <div className="flex flex-wrap items-center gap-1.5">
-              <History className="h-3.5 w-3.5 text-stone-500" aria-hidden="true" />
+              <History className="h-3.5 w-3.5 text-[color:var(--color-text-tertiary)]" aria-hidden="true" />
               {recent.map((r) => (
-                <button key={r} type="button" onClick={() => setQ(r)} data-kind="recent" className="rounded-pill bg-stone-100 px-2.5 py-1 text-xs text-stone-800">
+                <button key={r} type="button" onClick={() => setQ(r)} data-kind="recent" className="rounded-pill bg-chip px-2.5 py-1 text-xs text-[color:var(--color-text-primary)]">
                   {r}
                 </button>
               ))}
@@ -104,16 +104,16 @@ export function ZoneSearch({ storefront, zone }: { storefront: string; zone: key
                   clearRecentSearches();
                   setRecent([]);
                 }}
-                className="px-1 text-xs text-stone-600 underline"
+                className="px-1 text-xs text-[color:var(--color-text-secondary)] underline"
               >
                 Xoá lịch sử
               </button>
             </div>
           )}
           <div className="flex flex-wrap items-center gap-1.5">
-            <TrendingUp className="h-3.5 w-3.5 text-stone-500" aria-hidden="true" />
+            <TrendingUp className="h-3.5 w-3.5 text-[color:var(--color-text-tertiary)]" aria-hidden="true" />
             {ZONE_POPULAR_TERMS[zone].map((p) => (
-              <button key={p} type="button" onClick={() => setQ(p)} data-kind="popular" className="rounded-pill bg-stone-100 px-2.5 py-1 text-xs text-stone-800">
+              <button key={p} type="button" onClick={() => setQ(p)} data-kind="popular" className="rounded-pill bg-chip px-2.5 py-1 text-xs text-[color:var(--color-text-primary)]">
                 {p}
               </button>
             ))}
@@ -124,14 +124,14 @@ export function ZoneSearch({ storefront, zone }: { storefront: string; zone: key
       {active && (
         <div className="mt-2" aria-live="polite">
           {failed && <p role="alert" className="text-sm text-danger-fg">Chưa tìm được, bạn thử lại nhé.</p>}
-          {!failed && items && items.length === 0 && <p data-testid="zone-search-empty" className="text-sm text-stone-600">Không thấy món nào khớp &ldquo;{term}&rdquo; trong khu này.</p>}
+          {!failed && items && items.length === 0 && <p data-testid="zone-search-empty" className="text-sm text-[color:var(--color-text-secondary)]">Không thấy món nào khớp &ldquo;{term}&rdquo; trong khu này.</p>}
           {items && items.length > 0 && (
-            <ul data-testid="zone-search-results" className="divide-y divide-stone-200 rounded-control border border-stone-200 bg-white">
+            <ul data-testid="zone-search-results" className="divide-y divide-[color:var(--color-border-subtle)] rounded-control border border-[color:var(--color-border-subtle)] bg-[color:var(--color-bg-surface)]">
               {items.map((p) => (
                 <li key={p.id}>
                   <Link href={`/san-pham/${p.slug}`} onClick={() => remember(term)} className="flex min-h-11 items-center justify-between gap-3 px-3 py-2 text-sm">
-                    <span className="min-w-0 break-words font-medium text-stone-900">{p.name}</span>
-                    <span className="shrink-0 tabular-nums text-stone-700">{formatVnd(p.salePrice ?? p.basePrice)}</span>
+                    <span className="min-w-0 break-words font-medium text-[color:var(--color-text-primary)]">{p.name}</span>
+                    <span className="shrink-0 tabular-nums text-[color:var(--color-text-primary)]">{formatVnd(p.salePrice ?? p.basePrice)}</span>
                   </Link>
                 </li>
               ))}

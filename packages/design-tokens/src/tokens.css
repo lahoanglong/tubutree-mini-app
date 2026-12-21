@@ -118,6 +118,8 @@
   --color-bg-lightbox: rgba(0, 0, 0, 0.9);
   /* Nút tròn (đóng, trước/sau) và nhãn "Đã mua hàng" nổi trên nền lightbox: đen 40% / trắng 15%. */
   --color-bg-lightbox-control: rgba(0, 0, 0, 0.4);
+  /* Nút tròn nổi trên ảnh sản phẩm (trước/sau, phát video): trắng 90% để thấy ảnh mờ phía sau. */
+  --color-bg-overlay-light: rgba(255, 255, 255, 0.9);
   --color-bg-lightbox-chip: rgba(255, 255, 255, 0.15);
 
   --color-text-primary: var(--stone-900);
@@ -128,6 +130,8 @@
      is exempt and keeps the lighter --color-action-primary-fg-disabled. */
   --color-text-disabled: var(--stone-500);
   --color-text-inverse: var(--stone-0);
+  /* Chữ nút hành động (Hoàn tác, Xem giỏ) trên thanh thông báo nền tối --color-bg-inverse: xanh nhạt, đọc rõ hơn chữ trắng thường. */
+  --color-text-inverse-action: var(--forest-200);
   --color-text-brand: var(--forest-600);
   --color-text-link: var(--forest-600);
   --color-text-price: var(--stone-900);
@@ -235,6 +239,10 @@
   --color-rank-n-fg: var(--stone-700);
   --color-countdown-bg: var(--color-bg-inverse);
   --color-countdown-fg: var(--color-text-inverse);
+  --color-wheel-seg-a: var(--sage-100); /* hai màu múi xen kẽ của vòng quay (Mini) */
+  --color-wheel-seg-b: var(--forest-50);
+  --color-avatar-bg: var(--forest-100); /* ảnh đại diện chữ cái đầu khi chưa có ảnh */
+  --color-avatar-fg: var(--forest-800);
 
   --space-inline-xs: var(--p-space-1);
   --space-inline-sm: var(--p-space-3);

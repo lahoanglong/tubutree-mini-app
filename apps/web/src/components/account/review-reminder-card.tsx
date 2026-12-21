@@ -13,8 +13,8 @@ import { reviewHref } from '@/lib/reviews-client';
  */
 export function ReviewReminderCardView({ card }: { card: ReviewReminderCard }) {
   return (
-    <section aria-label={REVIEW_REMINDER_COPY.title} data-testid="review-reminder" className="mt-4 rounded-card border border-forest-200 bg-forest-50 p-3 shadow-card">
-      <h2 className="text-sm font-semibold text-stone-900">{REVIEW_REMINDER_COPY.title}</h2>
+    <section aria-label={REVIEW_REMINDER_COPY.title} data-testid="review-reminder" className="mt-4 rounded-card border border-[color:var(--color-action-secondary-border)] bg-[var(--color-action-secondary-bg)] p-3 shadow-card">
+      <h2 className="text-sm font-semibold text-[color:var(--color-text-primary)]">{REVIEW_REMINDER_COPY.title}</h2>
       <p className="mt-0.5 text-sm text-[color:var(--color-text-secondary)]">{REVIEW_REMINDER_COPY.sub(reviewReminderTotal(card), card.orderCode)}</p>
       <ul className="mt-1 grid">
         {card.items.map((it) => (
@@ -28,7 +28,7 @@ export function ReviewReminderCardView({ card }: { card: ReviewReminderCard }) {
               <Star className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span className="line-clamp-2 min-w-0 flex-1 break-words">
                 {it.name}
-                {it.variationName ? <span className="font-normal text-stone-600"> · {it.variationName}</span> : null}
+                {it.variationName ? <span className="font-normal text-[color:var(--color-text-secondary)]"> · {it.variationName}</span> : null}
               </span>
             </Link>
           </li>

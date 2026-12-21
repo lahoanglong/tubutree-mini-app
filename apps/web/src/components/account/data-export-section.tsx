@@ -61,15 +61,15 @@ export function DataExportSection() {
 
   return (
     <section className={`${ui.card} p-4 ${mini.card}`} aria-labelledby="data-export-title" data-data-export>
-      <h2 id="data-export-title" className="text-sm font-bold text-stone-900">
+      <h2 id="data-export-title" className="text-sm font-bold text-[color:var(--color-text-primary)]">
         {DATA_EXPORT_COPY.title}
       </h2>
-      <p className="mt-1 text-xs text-stone-700">{DATA_EXPORT_COPY.intro}</p>
+      <p className="mt-1 text-xs text-[color:var(--color-text-primary)]">{DATA_EXPORT_COPY.intro}</p>
       <button type="button" onClick={() => void run()} aria-busy={busy || undefined} aria-disabled={busy || undefined} className={`${ui.btnSecondary} mt-3 w-full ${mini.secondary}`}>
         {busy ? DATA_EXPORT_COPY.busy : held !== null ? DATA_EXPORT_COPY.saveAgain : DATA_EXPORT_COPY.button}
       </button>
       {state.kind === 'done' && (
-        <p role="status" className="mt-2 text-xs text-stone-700">
+        <p role="status" className="mt-2 text-xs text-[color:var(--color-text-primary)]">
           {DATA_EXPORT_COPY.doneWeb}
         </p>
       )}

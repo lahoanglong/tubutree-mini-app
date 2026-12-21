@@ -31,7 +31,7 @@ import { joinDetailParts, variationLabel } from '@/lib/variation-label';
 
 const REASON_MAX = 500;
 const STEPPER_BTN =
-  'inline-flex h-11 w-11 items-center justify-center rounded-control border border-stone-450 bg-stone-0 text-stone-800 transition hover:bg-stone-50 active:scale-95 disabled:text-stone-400 disabled:active:scale-100';
+  'inline-flex h-11 w-11 items-center justify-center rounded-control border border-[color:var(--color-border-strong)] bg-[var(--color-bg-surface)] text-[color:var(--color-text-primary)] transition hover:bg-[var(--color-bg-canvas)] active:scale-95 disabled:text-[color:var(--color-text-disabled)] disabled:active:scale-100';
 
 /** Các dòng còn trả được (đã trừ phần các yêu cầu được duyệt trước), chưa chọn dòng nào. */
 function returnableLines(order: OrderDetailDTO, returns: ReturnRequestDTO[]): ReturnLineState[] {
@@ -180,21 +180,21 @@ export function ReturnRequestForm({
       }}
     >
       <div>
-        <h3 id="return-form-title" ref={titleRef} tabIndex={-1} className="scroll-mt-4 font-semibold text-stone-900 outline-none">
+        <h3 id="return-form-title" ref={titleRef} tabIndex={-1} className="scroll-mt-4 font-semibold text-[color:var(--color-text-primary)] outline-none">
           Yêu cầu đổi/trả
         </h3>
-        <p className="mt-1 text-xs text-stone-600">
+        <p className="mt-1 text-xs text-[color:var(--color-text-secondary)]">
           Chọn đúng sản phẩm và số lượng muốn trả, Tubu phản hồi trong 24 giờ. Hàng lỗi, vỡ hay giao
           sai: đính kèm ảnh bên dưới để Tubu duyệt nhanh hơn.
         </p>
       </div>
 
       <fieldset>
-        <legend className="text-sm font-semibold text-stone-900">Sản phẩm muốn trả</legend>
+        <legend className="text-sm font-semibold text-[color:var(--color-text-primary)]">Sản phẩm muốn trả</legend>
         {lines.length === 0 && (
-          <p className="mt-1 text-xs text-stone-600">Mọi sản phẩm của đơn đã được trả.</p>
+          <p className="mt-1 text-xs text-[color:var(--color-text-secondary)]">Mọi sản phẩm của đơn đã được trả.</p>
         )}
-        <ul className="mt-1 divide-y divide-stone-200">
+        <ul className="mt-1 divide-y divide-[color:var(--color-border-subtle)]">
           {lines.map((l) => (
             <li key={l.orderItemId} className="flex flex-wrap items-center gap-2 py-1">
               <label className="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-3">
@@ -202,11 +202,11 @@ export function ReturnRequestForm({
                   type="checkbox"
                   checked={l.selected}
                   onChange={() => setLine(l.orderItemId, { selected: !l.selected })}
-                  className="h-4 w-4 flex-none accent-forest-600"
+                  className="h-4 w-4 flex-none accent-[var(--color-action-primary-bg)]"
                 />
                 <span className="min-w-0">
-                  <span className="block break-words text-sm text-stone-900">{l.productName}</span>
-                  <span className="block text-xs text-stone-600">
+                  <span className="block break-words text-sm text-[color:var(--color-text-primary)]">{l.productName}</span>
+                  <span className="block text-xs text-[color:var(--color-text-secondary)]">
                     {joinDetailParts([variationLabel(l.variationName), `còn trả được ${l.remaining}`])}
                   </span>
                 </span>
@@ -249,7 +249,7 @@ export function ReturnRequestForm({
       </fieldset>
 
       <fieldset>
-        <legend className="text-sm font-semibold text-stone-900">Lý do</legend>
+        <legend className="text-sm font-semibold text-[color:var(--color-text-primary)]">Lý do</legend>
         <div className="mt-1 grid gap-1 sm:grid-cols-2">
           {RETURN_REASONS.map((r) => (
             <label
@@ -262,14 +262,14 @@ export function ReturnRequestForm({
                 value={r.code}
                 checked={reasonCode === r.code}
                 onChange={() => setReasonCode(r.code)}
-                className="h-4 w-4 flex-none accent-forest-600"
+                className="h-4 w-4 flex-none accent-[var(--color-action-primary-bg)]"
               />
-              <span className="text-sm text-stone-900">{r.label}</span>
+              <span className="text-sm text-[color:var(--color-text-primary)]">{r.label}</span>
             </label>
           ))}
         </div>
         <label className="mt-2 block">
-          <span className="text-field-label text-stone-700">Mô tả thêm</span>
+          <span className="text-field-label text-[color:var(--color-text-primary)]">Mô tả thêm</span>
           <textarea
             value={reason}
             onChange={(e) => setReason(e.target.value)}
@@ -295,16 +295,16 @@ export function ReturnRequestForm({
             bankError={touched ? bankError : null}
           />
         ) : (
-          <p className="text-xs text-stone-600">
+          <p className="text-xs text-[color:var(--color-text-secondary)]">
             {o.placedForCustomer
               ? 'Tiền hoàn của đơn này trả cho khách của bạn (vào Ví Tubu của khách, hoặc Tubu chuyển khoản nếu khách chưa có tài khoản), không vào ví của bạn.'
               : 'Tiền hoàn của đơn này về Ví Tubu ngay khi Tubu duyệt.'}
           </p>
         ))}
       {estimated && (
-        <div role="status" aria-live="polite" data-testid="return-estimate" className="rounded-control bg-stone-50 p-3">
-          <p className="text-sm font-semibold text-stone-900">{`Dự kiến hoàn ${formatVnd(estimated.refund)}`}</p>
-          <p className="mt-0.5 text-xs text-stone-600">
+        <div role="status" aria-live="polite" data-testid="return-estimate" className="rounded-control bg-[var(--color-bg-canvas)] p-3">
+          <p className="text-sm font-semibold text-[color:var(--color-text-primary)]">{`Dự kiến hoàn ${formatVnd(estimated.refund)}`}</p>
+          <p className="mt-0.5 text-xs text-[color:var(--color-text-secondary)]">
             {[
               estimated.shipping > 0 ? `gồm ${formatVnd(estimated.shipping)} phí vận chuyển` : null,
               estimated.pointsUsedBack > 0 ? `hoàn lại ${formatVnNumber(estimated.pointsUsedBack)} Điểm Xanh đã dùng` : null,
@@ -315,7 +315,7 @@ export function ReturnRequestForm({
           </p>
         </div>
       )}
-      <p className="text-xs text-stone-600">
+      <p className="text-xs text-[color:var(--color-text-secondary)]">
         Số tiền hoàn = giá trị sản phẩm trả sau khi trừ phần giảm giá và điểm đã dùng tương ứng. Phí
         ship chỉ hoàn khi trả cả đơn hoặc lỗi do Tubu.
       </p>

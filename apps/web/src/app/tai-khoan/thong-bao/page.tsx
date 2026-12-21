@@ -88,8 +88,8 @@ export default function NotificationsPage() {
   // Thẻ "Giỏ hàng đang chờ bạn" (cờ cart.waiting_card_enabled): cờ tắt, API cũ hay lỗi mạng thì không có thẻ, không ảnh hưởng danh sách.
   const cartWaitingQ = useQuery({ ...cartWaitingQuery(coreHttp), enabled: phase === 'authenticated' });
   const cartWaitingCard = cartWaitingQ.data ? (
-    <section aria-label={CART_WAITING_COPY.title} data-testid="cart-waiting" className="mt-4 rounded-card border border-forest-200 bg-forest-50 p-3 shadow-card">
-      <h2 className="text-sm font-semibold text-stone-900">{CART_WAITING_COPY.title}</h2>
+    <section aria-label={CART_WAITING_COPY.title} data-testid="cart-waiting" className="mt-4 rounded-card border border-[color:var(--color-action-secondary-border)] bg-[var(--color-action-secondary-bg)] p-3 shadow-card">
+      <h2 className="text-sm font-semibold text-[color:var(--color-text-primary)]">{CART_WAITING_COPY.title}</h2>
       <p className="mt-0.5 text-sm text-[color:var(--color-text-secondary)]">{CART_WAITING_COPY.sub(cartWaitingQ.data)}</p>
       <Link href="/gio-hang" className="flex min-h-11 items-center text-sm font-semibold text-[color:var(--color-text-brand)]">
         {CART_WAITING_COPY.cta}
@@ -269,7 +269,7 @@ export default function NotificationsPage() {
         actions={
           phase === 'authenticated' && unreadCount > 0 ? (
             // Nút đang giữ focus: bận thì aria-busy/aria-disabled, không `disabled` (Chromium thả focus về body).
-            <button type="button" aria-busy={readAllMut.isPending || undefined} aria-disabled={readAllMut.isPending || undefined} onClick={() => readAllMut.mutate()} className={`${ui.btnText} text-forest-700 max-md:text-[color:var(--color-text-brand)] max-md:no-underline`}>
+            <button type="button" aria-busy={readAllMut.isPending || undefined} aria-disabled={readAllMut.isPending || undefined} onClick={() => readAllMut.mutate()} className={`${ui.btnText} text-[color:var(--color-text-link)] max-md:text-[color:var(--color-text-brand)] max-md:no-underline`}>
               {readAllMut.isPending && <Loader2 className="mr-1 h-4 w-4 animate-spin" aria-hidden="true" />}
               Đọc tất cả
             </button>
@@ -292,7 +292,7 @@ export default function NotificationsPage() {
               aria-busy={readAllMut.isPending || undefined}
               aria-disabled={readAllMut.isPending || undefined}
               onClick={() => readAllMut.mutate()}
-              className={`${ui.btnText} shrink-0 text-forest-700`}
+              className={`${ui.btnText} shrink-0 text-[color:var(--color-action-secondary-fg)]`}
             >
               {readAllMut.isPending && <Loader2 className="mr-1 h-4 w-4 animate-spin" aria-hidden="true" />}
               Thử lại
@@ -343,9 +343,9 @@ export default function NotificationsPage() {
         style={{ bottom: 'calc(5rem + env(safe-area-inset-bottom, 0px))' }}
       >
         {addedNotice && (
-          <p className="rounded-card border border-stone-200 bg-stone-0 p-3 text-sm font-medium text-success-fg shadow-card">
+          <p className="rounded-card border border-[color:var(--color-border-subtle)] bg-[var(--color-bg-surface)] p-3 text-sm font-medium text-success-fg shadow-card">
             {addedNotice.message}{' '}
-            <Link href="/gio-hang" className="font-semibold text-forest-700 underline">
+            <Link href="/gio-hang" className="font-semibold text-[color:var(--color-text-link)] underline">
               {reorderText.viewCart}
             </Link>
           </p>
@@ -359,7 +359,7 @@ export default function NotificationsPage() {
             type="button"
             aria-pressed={group === t.key}
             onClick={() => setGroup(t.key)}
-            className={`min-h-11 rounded-full border px-3 text-sm font-medium transition ${group === t.key ? 'border-forest-600 bg-forest-600 text-stone-0' : 'border-stone-300 bg-stone-0 text-stone-700'}`}
+            className={`min-h-11 rounded-full border px-3 text-sm font-medium transition ${group === t.key ? 'border-[color:var(--color-border-selected)] bg-[var(--color-action-primary-bg)] text-[color:var(--color-text-inverse)]' : 'border-[color:var(--color-border-default)] bg-[var(--color-bg-surface)] text-[color:var(--color-text-primary)]'}`}
           >
             {t.label}
           </button>
@@ -370,7 +370,7 @@ export default function NotificationsPage() {
             aria-busy={clearReadMut.isPending || undefined}
             aria-disabled={clearReadMut.isPending || undefined}
             onClick={() => clearReadMut.mutate()}
-            className={`${ui.btnText} ml-auto text-stone-600`}
+            className={`${ui.btnText} ml-auto text-[color:var(--color-text-secondary)]`}
           >
             Xoá tin đã đọc
           </button>
@@ -382,7 +382,7 @@ export default function NotificationsPage() {
         </p>
       )}
       {shown.length === 0 && (
-        <p role="status" className="mt-4 rounded-card border border-stone-200 bg-stone-0 px-3 py-6 text-center text-sm text-stone-600" data-notification-group-empty>
+        <p role="status" className="mt-4 rounded-card border border-[color:var(--color-border-subtle)] bg-[var(--color-bg-surface)] px-3 py-6 text-center text-sm text-[color:var(--color-text-secondary)]" data-notification-group-empty>
           Chưa có thông báo nào trong nhóm này{notifQ.hasNextPage ? ' trong các tin đã tải. Bấm “Xem thêm” để tìm tin cũ hơn' : ''}.
         </p>
       )}
@@ -398,23 +398,23 @@ export default function NotificationsPage() {
                 type="button"
                 onClick={() => onTap(n)}
                 className={`flex min-h-11 w-full gap-3 rounded-card border p-3 text-left shadow-card transition active:scale-[0.99] ${
-                  unread ? 'border-forest-200 bg-forest-50' : 'border-stone-200 bg-stone-0'
+                  unread ? 'border-[color:var(--color-action-secondary-border)] bg-[var(--color-action-secondary-bg)]' : 'border-[color:var(--color-border-subtle)] bg-[var(--color-bg-surface)]'
                 }`}
               >
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-stone-100 text-forest-600 max-md:bg-[var(--color-bg-subtle)]">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-chip text-[color:var(--color-text-brand)] max-md:bg-[var(--color-bg-subtle)]">
                   <m.Icon className="h-5 w-5" aria-hidden="true" />
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center gap-1.5">
-                    <span className="text-sm font-semibold text-stone-900">{card ? card.title : m.title}</span>
-                    {unread && <span role="img" aria-label="chưa đọc" className="h-2 w-2 rounded-full bg-forest-600" />}
+                    <span className="text-sm font-semibold text-[color:var(--color-text-primary)]">{card ? card.title : m.title}</span>
+                    {unread && <span role="img" aria-label="chưa đọc" className="h-2 w-2 rounded-full bg-[var(--color-action-primary-bg)]" />}
                   </span>
                   {card ? (
                     <NotificationCardView card={card} />
                   ) : (
-                    n.payload.body && <span className="mt-0.5 block text-sm text-stone-700 max-md:text-[color:var(--color-text-secondary)]">{n.payload.body}</span>
+                    n.payload.body && <span className="mt-0.5 block text-sm text-[color:var(--color-text-primary)] max-md:text-[color:var(--color-text-secondary)]">{n.payload.body}</span>
                   )}
-                  <span className="mt-1 block text-xs text-stone-600">{relativeTime(n.sentAt)}</span>
+                  <span className="mt-1 block text-xs text-[color:var(--color-text-secondary)]">{relativeTime(n.sentAt)}</span>
                 </span>
               </button>
             </li>
@@ -473,18 +473,18 @@ function Detail({
   return (
     <div className="flex flex-col gap-4 tabular-nums">
       <div className="flex items-center gap-3">
-        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-stone-100 text-forest-600">
+        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-chip text-[color:var(--color-text-brand)]">
           <m.Icon className="h-6 w-6" aria-hidden="true" />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="font-semibold text-stone-900">{m.title}</p>
-          <p className="mt-0.5 text-xs text-stone-600">
+          <p className="font-semibold text-[color:var(--color-text-primary)]">{m.title}</p>
+          <p className="mt-0.5 text-xs text-[color:var(--color-text-secondary)]">
             {formatDateTime(n.sentAt)}{relativeTime(n.sentAt) === formatDate(n.sentAt) ? '' : ` (${relativeTime(n.sentAt)})`}
           </p>
         </div>
       </div>
-      <hr className="border-stone-200" />
-      <p className="whitespace-pre-line text-sm leading-relaxed text-stone-900">{n.payload.body || ''}</p>
+      <hr className="border-[color:var(--color-border-subtle)]" />
+      <p className="whitespace-pre-line text-sm leading-relaxed text-[color:var(--color-text-primary)]">{n.payload.body || ''}</p>
       {action?.kind === 'reorder' && (
         <button type="button" aria-busy={busy || undefined} aria-disabled={busy || undefined} onClick={() => onReorder(action.to)} className={`${ui.btnPrimary} w-full`}>
           {busy && <Loader2 className="mr-1 h-4 w-4 animate-spin" aria-hidden="true" />}

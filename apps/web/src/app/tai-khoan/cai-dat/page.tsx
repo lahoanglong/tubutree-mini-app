@@ -165,9 +165,9 @@ export default function SettingsPage() {
     <div className="mt-4 grid gap-3">
       <Section title="Thông báo">
         {platformBridge.oa.available && <FollowOaRow />}
-        <div className="min-h-11 border-b border-stone-200 py-2">
-          <p className="text-sm text-stone-900 max-md:font-semibold">Cập nhật đơn hàng</p>
-          <p className="text-xs text-stone-600 max-md:text-sm">Luôn bật để bạn không lỡ tin giao hàng, hoàn tiền</p>
+        <div className="min-h-11 border-b border-[color:var(--color-border-subtle)] py-2">
+          <p className="text-sm text-[color:var(--color-text-primary)] max-md:font-semibold">Cập nhật đơn hàng</p>
+          <p className="text-xs text-[color:var(--color-text-secondary)] max-md:text-sm">Luôn bật để bạn không lỡ tin giao hàng, hoàn tiền</p>
         </div>
         {zalo && (orderZaloConsentView(zalo) || zalo.choice === true) && (
           <SwitchRow label={fillCopy('settings.orderZalo')} on={zalo.choice === true} disabled={zaloSaving} onToggle={() => void toggleZalo(zalo)} />
@@ -220,11 +220,11 @@ export default function SettingsPage() {
                 aria-checked={active}
                 onClick={() => chooseFont(scale)}
                 className={`min-h-11 flex-1 rounded-control border-[1.5px] px-2 py-2 text-center transition active:scale-95 ${
-                  active ? 'border-forest-600 bg-forest-50' : 'border-stone-200 bg-stone-0'
+                  active ? 'border-[color:var(--color-border-selected)] bg-[var(--color-action-secondary-bg)]' : 'border-[color:var(--color-border-subtle)] bg-[var(--color-bg-surface)]'
                 }`}
               >
-                <span className={`block ${glyph} ${active ? 'font-bold text-forest-700' : 'text-stone-700'}`}>A</span>
-                <span className="block text-xs text-stone-600">{label}</span>
+                <span className={`block ${glyph} ${active ? 'font-bold text-[color:var(--color-action-secondary-fg)]' : 'text-[color:var(--color-text-primary)]'}`}>A</span>
+                <span className="block text-xs text-[color:var(--color-text-secondary)]">{label}</span>
               </button>
             );
           })}
@@ -260,7 +260,7 @@ export default function SettingsPage() {
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className={`${ui.card} p-4 ${mini.card}`}>
-      <h2 className="mb-2 font-display text-base font-semibold text-stone-900 max-md:font-ui max-md:text-[15px] max-md:font-bold">{title}</h2>
+      <h2 className="mb-2 font-display text-base font-semibold text-[color:var(--color-text-primary)] max-md:font-ui max-md:text-[15px] max-md:font-bold">{title}</h2>
       {children}
     </section>
   );
@@ -278,12 +278,12 @@ function SwitchRow({ label, on, onToggle, disabled, last }: { label: string; on:
       onClick={() => {
         if (!disabled) onToggle();
       }}
-      className={`flex min-h-11 w-full items-center justify-between gap-3 py-2 text-left ${last ? '' : 'border-b border-stone-200'} ${disabled ? 'cursor-default opacity-60' : ''}`}
+      className={`flex min-h-11 w-full items-center justify-between gap-3 py-2 text-left ${last ? '' : 'border-b border-[color:var(--color-border-subtle)]'} ${disabled ? 'cursor-default opacity-60' : ''}`}
     >
-      <span className="text-sm text-stone-900">{label}</span>
+      <span className="text-sm text-[color:var(--color-text-primary)]">{label}</span>
       {/* Trạng thái tắt dùng stone-450 để thanh trượt đạt 3:1 với nền thẻ (WCAG 1.4.11). */}
-      <span aria-hidden="true" className={`relative h-[26px] w-11 shrink-0 rounded-full transition-colors ${on ? 'bg-forest-600' : 'bg-stone-450'}`}>
-        <span className={`absolute top-[3px] h-5 w-5 rounded-full bg-stone-0 shadow-card transition-all ${on ? 'left-[21px]' : 'left-[3px]'}`} />
+      <span aria-hidden="true" className={`relative h-[26px] w-11 shrink-0 rounded-full transition-colors ${on ? 'bg-[var(--color-action-primary-bg)]' : 'bg-[var(--color-border-strong)]'}`}>
+        <span className={`absolute top-[3px] h-5 w-5 rounded-full bg-[var(--color-bg-surface)] shadow-card transition-all ${on ? 'left-[21px]' : 'left-[3px]'}`} />
       </span>
     </button>
   );
@@ -292,8 +292,8 @@ function SwitchRow({ label, on, onToggle, disabled, last }: { label: string; on:
 /** Web không đọc được trạng thái theo dõi OA nên chỉ mở trang OA (zalo.me) để khách tự bấm Quan tâm. */
 function FollowOaRow() {
   return (
-    <div className="flex min-h-11 items-center justify-between gap-3 border-b border-stone-200 py-2">
-      <span className="text-sm text-stone-900">Theo dõi Zalo OA</span>
+    <div className="flex min-h-11 items-center justify-between gap-3 border-b border-[color:var(--color-border-subtle)] py-2">
+      <span className="text-sm text-[color:var(--color-text-primary)]">Theo dõi Zalo OA</span>
       <button type="button" onClick={() => void platformBridge.oa.follow()} className={`${ui.btnPrimary} min-h-11`}>
         Theo dõi
       </button>
@@ -303,9 +303,9 @@ function FollowOaRow() {
 
 function LinkRow({ href, label, last }: { href: string; label: string; last?: boolean }) {
   return (
-    <Link href={href} className={`flex min-h-11 items-center justify-between gap-3 py-2 text-sm text-stone-900 hover:text-forest-700 max-md:font-semibold ${last ? '' : 'border-b border-stone-200'}`}>
+    <Link href={href} className={`flex min-h-11 items-center justify-between gap-3 py-2 text-sm text-[color:var(--color-text-primary)] hover:text-[color:var(--color-action-secondary-fg)] max-md:font-semibold ${last ? '' : 'border-b border-[color:var(--color-border-subtle)]'}`}>
       {label}
-      <ChevronRight className="h-4 w-4 text-stone-500" aria-hidden="true" />
+      <ChevronRight className="h-4 w-4 text-[color:var(--color-text-tertiary)]" aria-hidden="true" />
     </Link>
   );
 }

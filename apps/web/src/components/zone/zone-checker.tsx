@@ -45,7 +45,7 @@ export function ZoneCheckerView({ wards, warehouses, query, picked, now, cutoff,
   const refill = result?.status === 'ok' ? refillPointsFor(warehouses, CHECKER_PROVINCE_NAME) : [];
   return (
     <section data-testid="zone-checker" className={`${ui.card} flex flex-col gap-3 p-4`}>
-      <label htmlFor="zone-checker-ward" className="text-sm font-semibold text-stone-900">
+      <label htmlFor="zone-checker-ward" className="text-sm font-semibold text-[color:var(--color-text-primary)]">
         Phường/xã nhận hàng
       </label>
       <input
@@ -60,24 +60,24 @@ export function ZoneCheckerView({ wards, warehouses, query, picked, now, cutoff,
         onChange={(e) => onQuery(e.target.value)}
         aria-controls="zone-checker-list"
       />
-      {loading ? <p className="text-caption text-stone-600">Đang tải danh sách phường…</p> : null}
+      {loading ? <p className="text-caption text-[color:var(--color-text-secondary)]">Đang tải danh sách phường…</p> : null}
       {failed ? <p role="alert" className={ui.error}>Chưa tải được danh sách phường. Bạn thử lại sau ít phút nhé.</p> : null}
       {suggestions.length > 0 ? (
-        <ul id="zone-checker-list" data-testid="zone-checker-suggestions" className="flex flex-col divide-y divide-stone-200 overflow-hidden rounded-control border border-stone-200">
+        <ul id="zone-checker-list" data-testid="zone-checker-suggestions" className="flex flex-col divide-y divide-[color:var(--color-border-subtle)] overflow-hidden rounded-control border border-[color:var(--color-border-subtle)]">
           {suggestions.map((w) => (
             <li key={w.code}>
-              <button type="button" className="flex min-h-11 w-full items-center gap-2 px-3 text-left text-sm text-stone-800 hover:bg-stone-50" onClick={() => onPick(w)}>
-                <MapPin aria-hidden className="size-4 shrink-0 text-stone-500" />
+              <button type="button" className="flex min-h-11 w-full items-center gap-2 px-3 text-left text-sm text-[color:var(--color-text-primary)] hover:bg-[var(--color-bg-canvas)]" onClick={() => onPick(w)}>
+                <MapPin aria-hidden className="size-4 shrink-0 text-[color:var(--color-text-tertiary)]" />
                 {w.name}
               </button>
             </li>
           ))}
         </ul>
       ) : null}
-      {!picked && query.trim() !== '' && suggestions.length === 0 && !loading && !failed ? <p className="text-caption text-stone-600">Không thấy phường nào tên như vậy. Bạn thử gõ ít chữ hơn.</p> : null}
+      {!picked && query.trim() !== '' && suggestions.length === 0 && !loading && !failed ? <p className="text-caption text-[color:var(--color-text-secondary)]">Không thấy phường nào tên như vậy. Bạn thử gõ ít chữ hơn.</p> : null}
       {picked && result ? (
         <div data-testid="zone-checker-result" aria-live="polite" className="flex flex-col gap-2">
-          <p className="text-sm font-semibold text-stone-900">{picked.name}</p>
+          <p className="text-sm font-semibold text-[color:var(--color-text-primary)]">{picked.name}</p>
           {result.status === 'ok' && result.food && result.flower ? (
             <>
               <ResultRow ok title={`Thực phẩm: ${FOOD_NEXT_DAY_LABEL.toLowerCase()}`}>
@@ -90,8 +90,8 @@ export function ZoneCheckerView({ wards, warehouses, query, picked, now, cutoff,
                   ? `Còn nhận đơn hoả tốc hôm nay (giao ${result.flower.window}).`
                   : `Ngoài giờ hoả tốc (${result.flower.window}). Bạn chọn ngày, giờ tặng khi đặt.`}
               </ResultRow>
-              <div data-testid="zone-checker-refill" className="rounded-control bg-stone-100 px-3 py-2 text-caption text-stone-700">
-                <p className="font-medium text-stone-900">Điểm Refill gần bạn</p>
+              <div data-testid="zone-checker-refill" className="rounded-control bg-chip px-3 py-2 text-caption text-[color:var(--color-text-primary)]">
+                <p className="font-medium text-[color:var(--color-text-primary)]">Điểm Refill gần bạn</p>
                 {refill.length > 0 ? (
                   <ul className="mt-1 flex flex-col gap-0.5">
                     {refill.map((p) => (
@@ -121,10 +121,10 @@ function ResultRow({ ok, title, children }: { ok: boolean; title: string; childr
   const Icon = ok ? CheckCircle2 : XCircle;
   return (
     <div className="flex gap-2">
-      <Icon aria-hidden className={`mt-0.5 size-5 shrink-0 ${ok ? 'text-forest-600' : 'text-danger-fg'}`} />
+      <Icon aria-hidden className={`mt-0.5 size-5 shrink-0 ${ok ? 'text-[color:var(--color-text-brand)]' : 'text-danger-fg'}`} />
       <div>
-        <p className="text-sm font-semibold text-stone-900">{title}</p>
-        <p className="text-caption text-stone-700">{children}</p>
+        <p className="text-sm font-semibold text-[color:var(--color-text-primary)]">{title}</p>
+        <p className="text-caption text-[color:var(--color-text-primary)]">{children}</p>
       </div>
     </div>
   );

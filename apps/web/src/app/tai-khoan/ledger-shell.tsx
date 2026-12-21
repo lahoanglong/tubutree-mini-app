@@ -18,7 +18,7 @@ export function LedgerShell({ title, children, wide = false }: { title: string; 
 /** Một dòng số tiền/số điểm có dấu: dấu trừ typographic (−) cho khoản ra, + cho khoản vào. */
 export function SignedAmount({ delta, text }: { delta: number; text: string }) {
   return (
-    <span className={`font-semibold tabular-nums ${delta > 0 ? 'text-success-fg' : 'text-stone-900'}`}>
+    <span className={`font-semibold tabular-nums ${delta > 0 ? 'text-success-fg' : 'text-[color:var(--color-text-primary)]'}`}>
       {delta > 0 ? '+' : '−'}
       {text}
     </span>

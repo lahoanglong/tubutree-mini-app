@@ -573,7 +573,7 @@ export default function AddToCart({
           data-section="pdp-variation-chips"
           className={`tubu-pdp-order-5 ${phoneBandPad} max-md:pb-3`}
         >
-          <div id="variation-label" className="text-sm font-semibold text-stone-900 max-md:sr-only">
+          <div id="variation-label" className="text-sm font-semibold text-[color:var(--color-text-primary)] max-md:sr-only">
             {fillWebCopy('pdp.variation')}
           </div>
           <div className="mt-2 flex flex-wrap gap-2 max-md:mt-0">
@@ -630,7 +630,7 @@ export default function AddToCart({
       {/* Chip Refill đang chọn: gói thêm từng túi/can một qua giỏ nhanh, nên không có ô Số lượng của chai (đổi số lượng ở giỏ). */}
       {!refillActive && (
         <div data-section="pdp-quantity" className={`mt-4 flex items-center gap-3 tubu-pdp-order-6 max-md:justify-between ${phoneBand}`}>
-          <span className="text-sm font-semibold text-stone-900 md:hidden">Số lượng</span>
+          <span className="text-sm font-semibold text-[color:var(--color-text-primary)] md:hidden">Số lượng</span>
           <QuantitySelector value={qty} max={maxQty} onChange={setQty} />
         </div>
       )}

@@ -291,7 +291,7 @@ function UpcomingFlashCard({ item, pending, onToggleRemind }: { item: UpcomingFl
               aria-disabled={pending || undefined}
               onClick={() => !pending && onToggleRemind()}
               className={`inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-full text-xs font-semibold transition aria-disabled:opacity-60 ${
-                item.reminded ? 'bg-forest-50 text-forest-700' : 'bg-forest-600 text-stone-0 hover:bg-forest-700'
+                item.reminded ? 'bg-[var(--color-action-secondary-bg)] text-[color:var(--color-action-secondary-fg)]' : 'bg-[var(--color-action-primary-bg)] text-[color:var(--color-text-inverse)] hover:bg-[var(--color-action-primary-bg-pressed)]'
               }`}
             >
               {item.reminded ? <CheckCircle2 className="h-4 w-4" aria-hidden="true" /> : <Bell className="h-4 w-4" aria-hidden="true" />}

@@ -17,6 +17,14 @@ describe('bộ dò (đúng và sai)', () => {
     expect(darkSolidSurfaces('className="bg-[#0f172a]"')).toHaveLength(1);
     expect(darkSolidSurfaces('className="bg-stone-900/70 bg-stone-0 bg-stone-100 bg-stone-950/10"')).toEqual([]);
   });
+  it('nền tối viết bằng token: bắt --color-bg-inverse; lớp phủ token từ 60% (scrim, sheet-scrim, lightbox) bị bắt, lightbox-control 40% cho qua', () => {
+    expect(darkSolidSurfaces('className="bg-[var(--color-bg-inverse)] p-8"')).toHaveLength(1);
+    expect(darkSolidSurfaces('className="bg-[color:var(--color-bg-inverse)]"')).toHaveLength(1);
+    expect(darkSolidSurfaces('className="bg-[var(--color-bg-surface)]"')).toEqual([]);
+    expect(heavyDarkOverlays('className="bg-[var(--color-bg-scrim)]"')).toHaveLength(1);
+    expect(heavyDarkOverlays('className="bg-[var(--color-bg-sheet-scrim)] bg-[var(--color-bg-lightbox)]"')).toHaveLength(2);
+    expect(heavyDarkOverlays('className="bg-[var(--color-bg-lightbox-control)] bg-[var(--color-bg-scrim-light)]"')).toEqual([]);
+  });
   it('lớp phủ tối nặng: từ 60% trở lên; dưới 60% cho qua', () => {
     expect(heavyDarkOverlays('className="bg-black/80"')).toHaveLength(1);
     expect(heavyDarkOverlays('className="bg-stone-900/60"')).toHaveLength(1);
@@ -49,6 +57,10 @@ const DARK_OK: Record<string, string> = {
   'app/tai-khoan/yeu-thich/quick-add.tsx': 'thanh toast "Đã thêm vào giỏ" nổi 1 dòng, không phải mảng nền của trang',
   'app/san-pham/[slug]/product-reviews.tsx': 'ô thumbnail video đánh giá 64px: nền tối là khung video, không phải mảng nền của trang',
   'app/san-pham/[slug]/review-video-upload.tsx': 'khung xem trước video: nền tối là khung phát, không phải mảng nền của trang',
+  'app/thanh-toan/bank-transfer-panel.tsx': 'toast "Đã sao chép" nổi 1 dòng, không phải mảng nền của trang',
+  'components/refill/repurchase-due-card.tsx': 'thanh nhắc mua lại nổi 1 dòng ở đáy, không phải mảng nền của trang',
+  'components/reorder/subscription-suggestion.tsx': 'toast nổi 1 dòng ở đáy, không phải mảng nền của trang',
+  'components/review-media-lightbox.tsx': 'khung phát video trong lightbox, không phải mảng nền của trang',
   'components/recycle/recycle-scan.tsx': 'khung camera quét mã: nền tối là khung hình camera, không phải mảng nền của trang',
 };
 const OVERLAY_OK: Record<string, string> = {

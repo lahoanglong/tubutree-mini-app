@@ -167,7 +167,7 @@ describe('ds-shop-guard mở rộng (web): luật có baseline chỉ giảm', ()
     expect(check('app/ban-chay/x.tsx', 'export const A = () => <div className="bg-[var(--color-bg-media)] text-fg-secondary" />;')).toEqual([]);
     expect(check('app/thanh-toan/x.tsx', 'export const A = () => <input className="accent-[color:var(--color-action-primary-bg)] text-[color:var(--color-text-primary)] border-t border-[var(--color-border-subtle)]" />;')).toEqual([]);
     expect(check('components/mini/x.tsx', 'export const A = () => <div className="bg-stone-100" />;')).toEqual([]);
-    expect(check('app/tai-khoan/page.tsx', 'export const A = () => <div className="bg-stone-100" />;')).toEqual([]);
+    expect(check('app/lien-he/page.tsx', 'export const A = () => <div className="bg-stone-100" />;')).toEqual([]);
   });
 });
 

@@ -141,7 +141,7 @@ export function AvatarCropSheet({
         onPointerMove={move}
         onPointerUp={up}
         onPointerLeave={up}
-        className="relative mx-auto overflow-hidden rounded-full bg-stone-100 ring-2 ring-forest-600"
+        className="relative mx-auto overflow-hidden rounded-full bg-media ring-2 ring-[color:var(--color-border-focus)]"
         style={{ width: MASK, height: MASK, cursor: dragging ? 'grabbing' : 'grab', touchAction: 'none', userSelect: 'none' }}
       >
         {/* eslint-disable-next-line @next/next/no-img-element -- ảnh data URL cục bộ, next/image không áp dụng được */}
@@ -154,7 +154,7 @@ export function AvatarCropSheet({
         />
       </div>
       <div className="mb-2 mt-5 flex items-center justify-center gap-3">
-        <ZoomOut className="h-[18px] w-[18px] text-stone-600" aria-hidden="true" />
+        <ZoomOut className="h-[18px] w-[18px] text-[color:var(--color-text-secondary)]" aria-hidden="true" />
         <input
           type="range"
           aria-label="Thu phóng"
@@ -163,9 +163,9 @@ export function AvatarCropSheet({
           step={0.05}
           value={zoom}
           onChange={(e) => setZoom(parseFloat(e.target.value))}
-          className="min-h-11 w-44 accent-forest-600"
+          className="min-h-11 w-44 accent-[var(--color-action-primary-bg)]"
         />
-        <ZoomIn className="h-[18px] w-[18px] text-stone-600" aria-hidden="true" />
+        <ZoomIn className="h-[18px] w-[18px] text-[color:var(--color-text-secondary)]" aria-hidden="true" />
       </div>
     </Sheet>
   );

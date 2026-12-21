@@ -627,7 +627,7 @@ describe('/tai-khoan/diem-xanh — tubu-w21-02: đổi điểm trước khi hế
     await flush();
     const dialog = document.querySelector('[role="dialog"]')!;
     const frame = dialog.querySelector('[data-testid="member-card-scan"]')!;
-    expect(frame.className).toContain('bg-stone-0');
+    expect(frame.className).toContain('bg-[var(--color-bg-surface)]');
     expect(frame.className).toContain('p-4');
     expect(frame.querySelector('img[alt="QR"], [data-qr-placeholder]')).not.toBeNull();
     expect(dialog.querySelector('[data-testid="member-card-offline-hint"]')?.textContent).toBe(

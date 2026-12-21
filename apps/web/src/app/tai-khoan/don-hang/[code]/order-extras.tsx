@@ -39,7 +39,7 @@ export function OrderInvoice({ order: o }: { order: OrderDetailDTO }) {
     <section className={`mt-4 p-4 ${ui.card}`}>
       <h2 className={`${ui.sectionTitle} ${mini.sectionLabel}`}>Hoá đơn VAT</h2>
       <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-sm">
-        <span className="text-stone-700">{INVOICE_STATUS_TEXT[o.invoiceStatus] ?? INVOICE_ISSUE_FAILED}</span>
+        <span className="text-[color:var(--color-text-primary)]">{INVOICE_STATUS_TEXT[o.invoiceStatus] ?? INVOICE_ISSUE_FAILED}</span>
         {url && (
           <a href={url} target="_blank" rel="noopener noreferrer" className={ui.btnSecondary}>
             Tải PDF
@@ -66,12 +66,12 @@ export function OrderWasteLink({ order: o }: { order: OrderDetailDTO }) {
       href={`/doi-rac/yeu-cau/${encodeURIComponent(q.data.id)}`}
       className={`mt-4 flex min-h-11 items-center gap-3 p-4 ${ui.card}`}
     >
-      <Recycle className="h-5 w-5 flex-none text-forest-600" aria-hidden="true" />
+      <Recycle className="h-5 w-5 flex-none text-[color:var(--color-text-brand)]" aria-hidden="true" />
       <span className="min-w-0 flex-1">
-        <span className="block text-sm font-semibold text-stone-900">Yêu cầu thu đồ tái chế {q.data.code}</span>
-        <span className="block text-xs text-stone-600">Xem tiến độ thu đồ kèm đơn</span>
+        <span className="block text-sm font-semibold text-[color:var(--color-text-primary)]">Yêu cầu thu đồ tái chế {q.data.code}</span>
+        <span className="block text-xs text-[color:var(--color-text-secondary)]">Xem tiến độ thu đồ kèm đơn</span>
       </span>
-      <ChevronRight className="h-4 w-4 flex-none text-stone-600" aria-hidden="true" />
+      <ChevronRight className="h-4 w-4 flex-none text-[color:var(--color-text-secondary)]" aria-hidden="true" />
     </Link>
   );
 }
@@ -115,12 +115,12 @@ function SecondOrderInviteCard({ order: o, fallback }: { order: OrderDetailDTO; 
       onClick={() => trackRecycleStep('second_order_click', SECOND_ORDER_METHOD)}
       className={`mt-4 flex min-h-11 items-center gap-3 p-4 ${ui.card}`}
     >
-      <Recycle className="h-5 w-5 flex-none text-forest-600" aria-hidden="true" />
+      <Recycle className="h-5 w-5 flex-none text-[color:var(--color-text-brand)]" aria-hidden="true" />
       <span className="min-w-0 flex-1">
-        <span className="block text-sm font-semibold text-stone-900">{copy.title}</span>
-        <span className="block text-xs text-stone-600 tabular-nums">{copy.subtitle}</span>
+        <span className="block text-sm font-semibold text-[color:var(--color-text-primary)]">{copy.title}</span>
+        <span className="block text-xs text-[color:var(--color-text-secondary)] tabular-nums">{copy.subtitle}</span>
       </span>
-      <ChevronRight className="h-4 w-4 flex-none text-stone-600" aria-hidden="true" />
+      <ChevronRight className="h-4 w-4 flex-none text-[color:var(--color-text-secondary)]" aria-hidden="true" />
     </Link>
   );
 }
@@ -189,9 +189,9 @@ export function FollowOaPrompt() {
   };
 
   return (
-    <section aria-label="Theo dõi Zalo" className="mt-3 rounded-card border border-forest-200 bg-forest-50 p-3">
-      <p className="text-sm font-semibold text-forest-800">Theo dõi Tubu Tree trên Zalo</p>
-      <p className="mt-1 text-xs text-stone-700">Nhận cập nhật đơn và tư vấn từ Tubu Tree qua Zalo — không bỏ lỡ tin quan trọng.</p>
+    <section aria-label="Theo dõi Zalo" className="mt-3 rounded-card border border-[color:var(--color-action-secondary-border)] bg-[var(--color-action-secondary-bg)] p-3">
+      <p className="text-sm font-semibold text-[color:var(--color-action-secondary-fg)]">Theo dõi Tubu Tree trên Zalo</p>
+      <p className="mt-1 text-xs text-[color:var(--color-text-primary)]">Nhận cập nhật đơn và tư vấn từ Tubu Tree qua Zalo — không bỏ lỡ tin quan trọng.</p>
       <div className="mt-2 flex flex-wrap gap-2">
         {/* Nút đang giữ focus: bận thì aria-busy/aria-disabled, không `disabled` (Chromium thả focus về body). */}
         <button type="button" onClick={() => void follow()} aria-busy={busy || undefined} aria-disabled={busy || undefined} className={ui.btnPrimary}>

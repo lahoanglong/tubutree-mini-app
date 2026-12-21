@@ -38,9 +38,9 @@ export function HomePageError({ error, onRetry, retrying = false }: HomePageErro
   };
   return (
     <section aria-label={homeText.loadErrorTitle} data-testid="home-page-error" className="py-2">
-      <div role="alert" className="flex flex-col items-center gap-3 rounded-card border border-stone-200 bg-stone-0 p-6 text-center">
-        <h2 className="font-display text-lg font-semibold text-stone-900">{homeText.loadErrorTitle}</h2>
-        <p className="text-sm text-stone-700">{homeErrorMessage(error)}</p>
+      <div role="alert" className="flex flex-col items-center gap-3 rounded-card border border-[color:var(--color-border-subtle)] bg-[var(--color-bg-surface)] p-6 text-center">
+        <h2 className="font-display text-lg font-semibold text-[color:var(--color-text-primary)]">{homeText.loadErrorTitle}</h2>
+        <p className="text-sm text-[color:var(--color-text-primary)]">{homeErrorMessage(error)}</p>
         <button type="button" aria-disabled={retrying || undefined} aria-busy={retrying || undefined} onClick={retry} className={ui.btnPrimary}>
           {homeText.retry}
         </button>

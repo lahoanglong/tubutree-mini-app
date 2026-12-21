@@ -23,7 +23,7 @@ import { actionErrorText } from '@/lib/error-text';
 const TONE = {
   success: { Icon: CheckCircle2, text: 'text-success-fg' },
   warning: { Icon: TriangleAlert, text: 'text-warning-fg' },
-  muted: { Icon: Clock, text: 'text-stone-700' },
+  muted: { Icon: Clock, text: 'text-[color:var(--color-text-primary)]' },
 } as const;
 
 /** Khoản hoàn tiền của đơn (chuyển khoản chờ xử lý, tiền về muộn): trạng thái từng bước và chọn nơi nhận (D2). */
@@ -56,7 +56,7 @@ export function OrderRefunds({ orderId, returnRequestIds }: { orderId: string; r
                   <p className={`text-sm font-semibold ${tone.text}`}>
                     {s.title} · {formatVnd(r.amount)}
                   </p>
-                  {s.detail && <p className="text-xs text-stone-600">{s.detail}</p>}
+                  {s.detail && <p className="text-xs text-[color:var(--color-text-secondary)]">{s.detail}</p>}
                   <RefundDestinationControl refund={r} onRejected={setRejected} />
                 </div>
               </li>
@@ -218,7 +218,7 @@ function ChooseDestination({
     <div
       role="group"
       aria-label={`Nơi nhận tiền hoàn đơn ${refund.orderCode}`}
-      className="mt-2 rounded-control border border-stone-200 p-3"
+      className="mt-2 rounded-control border border-[color:var(--color-border-subtle)] p-3"
     >
       <RefundDestinationPicker
         method={method}

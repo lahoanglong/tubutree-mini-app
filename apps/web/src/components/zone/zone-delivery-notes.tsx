@@ -22,7 +22,7 @@ export function ZoneDeliveryNotes({ lines, className = '', labelOnly = false }: 
   // `labelOnly`: trang khu đã có dải giờ chốt riêng, chỉ thêm nhãn phạm vi giao (không cần cấu hình công khai).
   if (labelOnly) {
     return (
-      <p data-testid="zone-delivery-notes" className={`rounded-lg bg-stone-100 px-3 py-2 text-caption font-medium text-stone-900 ${className}`}>
+      <p data-testid="zone-delivery-notes" className={`rounded-lg bg-chip px-3 py-2 text-caption font-medium text-[color:var(--color-text-primary)] ${className}`}>
         {ZONE_HCM_ONLY_LABEL}
       </p>
     );
@@ -37,9 +37,9 @@ function ZoneNotesList({ zones, className }: { zones: DeliveryZone[]; className:
   const now = useTickingNow(new Date());
   const notes = zoneDeliveryNotes(zones, { cutoff: cfg.zoneCutoff ?? null, ...(hydrated ? { now, vnMinutes: vnMinutesNow(now) } : {}) });
   return (
-    <ul data-testid="zone-delivery-notes" aria-label="Lịch giao hàng" className={`flex flex-col gap-0.5 rounded-lg bg-stone-100 px-3 py-2 text-caption text-stone-700 ${className}`}>
+    <ul data-testid="zone-delivery-notes" aria-label="Lịch giao hàng" className={`flex flex-col gap-0.5 rounded-lg bg-chip px-3 py-2 text-caption text-[color:var(--color-text-primary)] ${className}`}>
       {notes.map((n, i) => (
-        <li key={n} className={i === 0 ? 'font-medium text-stone-900' : undefined}>
+        <li key={n} className={i === 0 ? 'font-medium text-[color:var(--color-text-primary)]' : undefined}>
           {n}
         </li>
       ))}

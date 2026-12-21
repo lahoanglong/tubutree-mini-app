@@ -54,7 +54,7 @@ const ORDER_ROW_ICON: Record<string, LucideIcon> = {
 };
 
 const ROW_BOX =
-  'tubu-press flex min-h-11 w-full items-center gap-[10px] py-3 text-left hover:bg-stone-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-forest-600';
+  'tubu-press flex min-h-11 w-full items-center gap-[10px] py-3 text-left hover:bg-[var(--color-bg-canvas)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[color:var(--color-border-focus)]';
 const ROW = `${ROW_BOX} px-3`;
 // Mục con của dòng mở tại chỗ thụt vào để đọc ra là thuộc dòng trên.
 const CHILD_ROW = `${ROW_BOX} border-t border-[var(--color-border-subtle)] pl-6 pr-3`;
@@ -70,18 +70,18 @@ function InviteProgressViewed() {
 function RowBody({ icon: Icon, label, hint, dot, expanded }: { icon: LucideIcon; label: string; hint?: string; dot?: 'chat' | 'support'; expanded?: boolean }) {
   return (
     <>
-      <span className="flex h-[34px] w-[34px] flex-none items-center justify-center rounded-control bg-[var(--color-bg-subtle)] text-forest-600">
+      <span className="flex h-[34px] w-[34px] flex-none items-center justify-center rounded-control bg-[var(--color-bg-subtle)] text-[color:var(--color-text-brand)]">
         <Icon className="h-5 w-5" aria-hidden="true" />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block break-words text-[length:var(--type-body-sm-size)] font-semibold leading-[var(--type-body-sm-lh)] text-stone-900">{label}</span>
+        <span className="block break-words text-[length:var(--type-body-sm-size)] font-semibold leading-[var(--type-body-sm-lh)] text-[color:var(--color-text-primary)]">{label}</span>
         {hint && <span className="mt-0.5 block break-words text-caption text-[color:var(--color-text-tertiary)]">{hint}</span>}
       </span>
       {dot && <span data-testid={dot === 'chat' ? 'chat-unread-dot' : 'support-unread-dot'} aria-hidden="true" className="h-2.5 w-2.5 flex-none rounded-full bg-[var(--color-action-danger-bg)]" />}
       {expanded === undefined ? (
-        <ChevronRight className="h-4 w-4 flex-none text-stone-600" aria-hidden="true" />
+        <ChevronRight className="h-4 w-4 flex-none text-[color:var(--color-text-secondary)]" aria-hidden="true" />
       ) : (
-        <ChevronDown className={`h-4 w-4 flex-none text-stone-600 ${expanded ? 'rotate-180' : ''}`} aria-hidden="true" />
+        <ChevronDown className={`h-4 w-4 flex-none text-[color:var(--color-text-secondary)] ${expanded ? 'rotate-180' : ''}`} aria-hidden="true" />
       )}
     </>
   );
@@ -138,7 +138,7 @@ function Stat({ label, value, href }: { label: string; value: string; href: stri
     <Link
       ref={cell}
       href={href}
-      className="tubu-press block min-h-11 rounded-card bg-[var(--color-bg-surface)] px-1 py-2.5 text-center shadow-e1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-forest-600"
+      className="tubu-press block min-h-11 rounded-card bg-[var(--color-bg-surface)] px-1 py-2.5 text-center shadow-e1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[color:var(--color-border-focus)]"
     >
       <Text
         variant={look.variant}
@@ -301,7 +301,7 @@ function AccountContent() {
               </Heading>
               <span className="mt-1.5 flex items-center">
                 {tierName ? (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-forest-50 px-2 py-0.5 text-caption font-semibold text-forest-800">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[var(--color-action-secondary-bg)] px-2 py-0.5 text-caption font-semibold text-[color:var(--color-action-secondary-fg)]">
                     <Leaf className="h-3.5 w-3.5" aria-hidden="true" />
                     {tierName}
                   </span>

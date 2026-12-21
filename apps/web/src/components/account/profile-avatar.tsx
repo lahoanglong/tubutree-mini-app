@@ -8,14 +8,14 @@ export function ProfileAvatar({ name, src, size, className = '' }: { name?: stri
   const box = { width: size, height: size };
   if (src) {
     // eslint-disable-next-line @next/next/no-img-element -- URL Cloudinary, domain không cố định
-    return <img src={src} alt="" style={box} className={`flex-none rounded-full bg-forest-100 object-cover ${className}`} onError={hideBrokenImage} />;
+    return <img src={src} alt="" style={box} className={`flex-none rounded-full bg-[var(--color-avatar-bg)] object-cover ${className}`} onError={hideBrokenImage} />;
   }
   return (
     <span
       data-testid="profile-avatar-initial"
       aria-hidden="true"
       style={{ ...box, fontSize: Math.round(size * 0.44) }}
-      className={`flex flex-none select-none items-center justify-center rounded-full bg-forest-100 font-ui font-bold leading-none text-forest-800 ${className}`}
+      className={`flex flex-none select-none items-center justify-center rounded-full bg-[var(--color-avatar-bg)] font-ui font-bold leading-none text-[color:var(--color-avatar-fg)] ${className}`}
     >
       {avatarInitial(name)}
     </span>

@@ -175,7 +175,7 @@ export function PhoneLinkCard({
 
   if (step === 'done') {
     return (
-      <p role="status" data-testid="phone-link-done" className="m-0 flex items-start gap-2 rounded-card bg-forest-50 p-3.5 text-sm font-medium text-success-fg">
+      <p role="status" data-testid="phone-link-done" className="m-0 flex items-start gap-2 rounded-card bg-[var(--color-action-secondary-bg)] p-3.5 text-sm font-medium text-success-fg">
         <CheckCircle2 className="mt-0.5 h-4 w-4 flex-none" aria-hidden="true" />
         {T.linked(formatPhoneDisplay(sentTo) || sentTo)}
       </p>
@@ -186,7 +186,7 @@ export function PhoneLinkCard({
     <div id={errorId} role="alert" data-testid="phone-link-error" className={ui.error}>
       <p className="m-0">{error.text}</p>
       {error.support && (
-        <Link href={SUPPORT_PATH} data-testid="phone-link-support" className="inline-flex min-h-11 items-center font-semibold text-forest-700 underline underline-offset-2">
+        <Link href={SUPPORT_PATH} data-testid="phone-link-support" className="inline-flex min-h-11 items-center font-semibold text-[color:var(--color-text-link)] underline underline-offset-2">
           {T.supportLink}
         </Link>
       )}
@@ -217,7 +217,7 @@ export function PhoneLinkCard({
         </button>
         <p className="m-0 text-xs text-[color:var(--color-text-secondary)]">
           {T.consentBefore}
-          <Link href="/chinh-sach/bao-mat" className="font-medium text-forest-700 underline underline-offset-2">
+          <Link href="/chinh-sach/bao-mat" className="font-medium text-[color:var(--color-text-link)] underline underline-offset-2">
             {T.consentLink}
           </Link>
           {T.consentAfter}
@@ -254,10 +254,10 @@ export function PhoneLinkCard({
           {busy ? T.verifying : T.verifyButton}
         </button>
         <div className="flex items-center justify-between gap-2">
-          <button type="button" onClick={changePhone} disabled={busy} className={`${ui.btnText} text-forest-700`}>
+          <button type="button" onClick={changePhone} disabled={busy} className={`${ui.btnText} text-[color:var(--color-action-secondary-fg)]`}>
             {T.changePhone}
           </button>
-          <button type="button" onClick={() => void sendCode(sentTo, true)} disabled={busy || secondsLeft > 0} className={`${ui.btnText} text-forest-700 tabular-nums`}>
+          <button type="button" onClick={() => void sendCode(sentTo, true)} disabled={busy || secondsLeft > 0} className={`${ui.btnText} text-[color:var(--color-action-secondary-fg)] tabular-nums`}>
             {resendLabel(secondsLeft)}
           </button>
         </div>
@@ -274,7 +274,7 @@ export function PhoneLinkCard({
     );
   }
   return (
-    <section id={PHONE_LINK_ANCHOR} aria-labelledby={titleId} data-testid="phone-link-card" className="space-y-2.5 rounded-card border border-forest-200 bg-forest-50 p-3.5">
+    <section id={PHONE_LINK_ANCHOR} aria-labelledby={titleId} data-testid="phone-link-card" className="space-y-2.5 rounded-card border border-[color:var(--color-action-secondary-border)] bg-[var(--color-action-secondary-bg)] p-3.5">
       <div>
         <h2 id={titleId} className="m-0 text-sm font-semibold text-[color:var(--color-text-primary)]">
           {T.title}

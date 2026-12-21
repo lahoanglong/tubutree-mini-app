@@ -41,8 +41,8 @@ export function HomeHeader({ unreadCount }: { unreadCount: number }) {
         aria-label={homeText.searchPlaceholder}
         className="tubu-press flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-full border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] pl-3 pr-2"
       >
-        <Search className="h-4 w-4 flex-none text-stone-600" aria-hidden="true" />
-        <span className="min-w-0 truncate text-caption text-stone-600">{homeText.searchPlaceholder}</span>
+        <Search className="h-4 w-4 flex-none text-[color:var(--color-text-secondary)]" aria-hidden="true" />
+        <span className="min-w-0 truncate text-caption text-[color:var(--color-text-secondary)]">{homeText.searchPlaceholder}</span>
       </Link>
       {/* Chuông và giỏ là một cụm khe 4px, như Mini App (ở đó ô tìm cần chỗ cho chữ gợi ý một dòng cạnh viên thuốc Zalo). */}
       <div data-testid="home-header-actions" className="flex flex-none items-center gap-1">

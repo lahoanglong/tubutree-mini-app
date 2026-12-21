@@ -27,7 +27,7 @@ export interface ReferralCodeBoxProps {
   disabled?: boolean;
 }
 
-const MISS_MESSAGE = 'Không tìm thấy mã này, hoặc đây là mã của chính bạn. Bạn kiểm tra lại giúp Tubu nhé.';
+const MISS_MESSAGE = 'Không tìm thấy mã này, hoặc đây là mã của chính bạn.';
 const ERROR_ID = 'referral-code-error';
 
 function Tile() {

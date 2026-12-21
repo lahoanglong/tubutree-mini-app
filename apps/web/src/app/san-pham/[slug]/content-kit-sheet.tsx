@@ -154,13 +154,13 @@ export function ContentKitSheet({ visible, onClose, productSlug }: { visible: bo
             />
           </Section>
 
-          {!hasContent && <p className="text-sm text-stone-600">Sản phẩm này chưa có nội dung mẫu.</p>}
+          {!hasContent && <p className="text-sm text-[color:var(--color-text-secondary)]">Sản phẩm này chưa có nội dung mẫu.</p>}
 
           {captions.length > 0 && (
             <Section title="Bài mẫu (chạm để sao chép)">
               {captions.map((c, i) => (
                 <CopyRow key={i} busy={lock.busy} onPress={() => void doCopy(c)}>
-                  <span className="text-sm text-stone-700">{c}</span>
+                  <span className="text-sm text-[color:var(--color-text-primary)]">{c}</span>
                 </CopyRow>
               ))}
             </Section>
@@ -170,7 +170,7 @@ export function ContentKitSheet({ visible, onClose, productSlug }: { visible: bo
             <Section title="Điểm bán hàng">
               <ul className="m-0 flex list-disc flex-col gap-1 pl-5">
                 {data.usps.map((u, i) => (
-                  <li key={i} className="text-sm text-stone-900">
+                  <li key={i} className="text-sm text-[color:var(--color-text-primary)]">
                     {u}
                   </li>
                 ))}
@@ -182,8 +182,8 @@ export function ContentKitSheet({ visible, onClose, productSlug }: { visible: bo
             <Section title="Câu hỏi thường gặp">
               {data.faqs.map((f, i) => (
                 <div key={i} className="mb-2">
-                  <div className="text-sm font-semibold text-stone-900">{f.q}</div>
-                  <div className="text-sm text-stone-700">{f.a}</div>
+                  <div className="text-sm font-semibold text-[color:var(--color-text-primary)]">{f.q}</div>
+                  <div className="text-sm text-[color:var(--color-text-primary)]">{f.a}</div>
                 </div>
               ))}
             </Section>
@@ -193,7 +193,7 @@ export function ContentKitSheet({ visible, onClose, productSlug }: { visible: bo
             <Section title="Video tham khảo">
               {data.videoUrls.map((url, i) => (
                 <CopyRow key={i} busy={lock.busy} onPress={() => void doCopy(url)}>
-                  <span className="break-all text-sm text-forest-700">{url}</span>
+                  <span className="break-all text-sm text-[color:var(--color-action-secondary-fg)]">{url}</span>
                 </CopyRow>
               ))}
             </Section>
@@ -211,7 +211,7 @@ function CopyRow({ onPress, busy, children }: { onPress: () => void; busy: boole
       type="button"
       aria-disabled={busy || undefined}
       onClick={onPress}
-      className="mb-1.5 block min-h-11 w-full rounded-control bg-stone-100 px-3 py-2 text-left hover:bg-stone-200 aria-disabled:opacity-60"
+      className="mb-1.5 block min-h-11 w-full rounded-control bg-chip px-3 py-2 text-left hover:bg-track aria-disabled:opacity-60"
     >
       {children}
     </button>
@@ -221,7 +221,7 @@ function CopyRow({ onPress, busy, children }: { onPress: () => void; busy: boole
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section aria-label={title} className="mb-3 mt-1">
-      <h3 className="mb-1.5 text-base font-semibold text-stone-900">{title}</h3>
+      <h3 className="mb-1.5 text-base font-semibold text-[color:var(--color-text-primary)]">{title}</h3>
       {children}
     </section>
   );

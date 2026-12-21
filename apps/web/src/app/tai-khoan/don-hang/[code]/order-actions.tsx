@@ -218,7 +218,7 @@ export function OrderActions({
         showError={cancelTouched}
       />
       {refundMode === 'choose' && (
-        <div className={isPhone ? 'mt-3' : 'mt-3 rounded-control bg-stone-0 p-3'}>
+        <div className={isPhone ? 'mt-3' : 'mt-3 rounded-control bg-[var(--color-bg-surface)] p-3'}>
           <RefundDestinationPicker
             method={cancelMethod}
             onMethod={setCancelMethod}
@@ -230,7 +230,7 @@ export function OrderActions({
         </div>
       )}
       {refundMode === 'wallet' && (
-        <p id="cancel-refund" className="mt-2 text-sm text-stone-700">{`${formatVnd(o.total)} được hoàn ngay vào Ví Tubu.`}</p>
+        <p id="cancel-refund" className="mt-2 text-sm text-[color:var(--color-text-primary)]">{`${formatVnd(o.total)} được hoàn ngay vào Ví Tubu.`}</p>
       )}
       {refundMode === 'unpaidTransfer' && (
         <p id="cancel-refund" role="note" className="mt-2 rounded-control border border-warning-fg bg-warning-bg p-3 text-sm text-warning-fg">
@@ -264,7 +264,7 @@ export function OrderActions({
     </button>
   );
   return (
-    <section aria-label="Thao tác với đơn hàng" className={`mt-4 rounded-card border border-stone-200 bg-stone-0 p-4 shadow-card max-md:mt-2 max-md:py-0 lg:mt-0 ${mini.band}`}>
+    <section aria-label="Thao tác với đơn hàng" className={`mt-4 rounded-card border border-[color:var(--color-border-subtle)] bg-[var(--color-bg-surface)] p-4 shadow-card max-md:mt-2 max-md:py-0 lg:mt-0 ${mini.band}`}>
       {cancel.isSuccess && (
         <p ref={cancelNoticeRef} tabIndex={-1} role="status" className="mb-3 text-sm font-medium text-success-fg outline-none">
           Đã huỷ đơn hàng. Hàng, điểm và tiền đã dùng cho đơn này được hoàn lại theo quy định.
@@ -283,10 +283,10 @@ export function OrderActions({
           aria-describedby={refundMode === 'wallet' || refundMode === 'unpaidTransfer' ? 'cancel-note cancel-refund' : 'cancel-note'}
           className="rounded-control border border-danger-fg bg-danger-bg p-3"
         >
-          <p id="cancel-title" className="font-semibold text-stone-900">
+          <p id="cancel-title" className="font-semibold text-[color:var(--color-text-primary)]">
             {CANCEL_TITLE}
           </p>
-          <p id="cancel-note" className="mt-1 text-sm text-stone-700">
+          <p id="cancel-note" className="mt-1 text-sm text-[color:var(--color-text-primary)]">
             {CANCEL_NOTE}
           </p>
           {cancelFields}
@@ -314,7 +314,7 @@ export function OrderActions({
             </div>
           }
         >
-          <p id="cancel-note" className="text-sm text-stone-600">
+          <p id="cancel-note" className="text-sm text-[color:var(--color-text-secondary)]">
             {CANCEL_NOTE}
           </p>
           {cancelFields}
@@ -330,12 +330,12 @@ export function OrderActions({
         </p>
       )}
       {reorderNotice && (
-        <p role="status" className="mt-3 text-sm text-stone-700">
+        <p role="status" className="mt-3 text-sm text-[color:var(--color-text-primary)]">
           {reorderNotice.text}
           {reorderNotice.added && (
             <>
               {' '}
-              <Link href="/gio-hang" className="font-semibold text-forest-700 underline">
+              <Link href="/gio-hang" className="font-semibold text-[color:var(--color-text-link)] underline">
                 {reorderText.viewCart}
               </Link>
             </>
@@ -387,7 +387,7 @@ function ReturnStatus({
       ? { Icon: CheckCircle2, tone: 'text-success-fg' }
       : r.status === 'REJECTED'
         ? { Icon: XCircle, tone: 'text-danger-fg' }
-        : { Icon: Clock, tone: 'text-stone-700' };
+        : { Icon: Clock, tone: 'text-[color:var(--color-text-primary)]' };
   const lines = returnLinesText(
     r,
     items.filter((it): it is typeof it & { id: string } => !!it.id),
@@ -400,13 +400,13 @@ function ReturnStatus({
         <view.Icon className="mt-0.5 h-4 w-4 flex-none" aria-hidden="true" />
         <span className="min-w-0 break-words">{returnStatusLabel(r, refund, placedForCustomer)}</span>
       </p>
-      {lines && <p className="ml-6 text-xs text-stone-600">Trả: {lines}</p>}
+      {lines && <p className="ml-6 text-xs text-[color:var(--color-text-secondary)]">Trả: {lines}</p>}
       {r.status === 'APPROVED' && !!r.items?.length && (
-        <p className="ml-6 text-xs text-stone-600">{r.receivedAt ? 'Tubu đã nhận lại hàng.' : 'Tubu sẽ liên hệ để nhận lại hàng.'}</p>
+        <p className="ml-6 text-xs text-[color:var(--color-text-secondary)]">{r.receivedAt ? 'Tubu đã nhận lại hàng.' : 'Tubu sẽ liên hệ để nhận lại hàng.'}</p>
       )}
       {refund && !placedForCustomer && (
         <div className="ml-6">
-          {refundStatusText(refund).detail && <p className="text-xs text-stone-600">{refundStatusText(refund).detail}</p>}
+          {refundStatusText(refund).detail && <p className="text-xs text-[color:var(--color-text-secondary)]">{refundStatusText(refund).detail}</p>}
           <RefundDestinationControl refund={refund} onRejected={setRefundRejected} />
         </div>
       )}

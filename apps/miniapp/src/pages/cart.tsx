@@ -1049,7 +1049,7 @@ export default function CartPage() {
                 <Text
                   as="div"
                   variant="body-sm"
-                  style={{ lineHeight: 18 / 14, fontWeight: 500, color: 'var(--forest-200)' }}
+                  style={{ lineHeight: 18 / 14, fontWeight: 500, color: 'var(--color-text-inverse-action)' }}
                 >
                   {a.label}
                 </Text>
@@ -1561,7 +1561,7 @@ function CouponRow({
             <Ticket
               className="tubu-coupon-row-icon"
               size={20}
-              color="var(--clay-700)"
+              color="var(--color-voucher-fg)"
               aria-hidden
               style={{ flex: '0 0 auto' }}
             />
@@ -1590,11 +1590,12 @@ function CouponRow({
                   <span
                     data-testid="coupon-code"
                     style={{
-                      background: 'var(--clay-50)',
-                      border: '1px dashed var(--clay-500)',
+                      background: 'var(--color-voucher-bg)',
+                      border: '1px dashed',
+                      borderColor: 'var(--color-voucher-edge)',
                       borderRadius: 'var(--radius-control)',
                       padding: '2px 6px',
-                      color: 'var(--clay-700)',
+                      color: 'var(--color-voucher-fg)',
                       fontSize: 'var(--type-label-size)',
                       fontWeight: 700,
                       minWidth: 0,

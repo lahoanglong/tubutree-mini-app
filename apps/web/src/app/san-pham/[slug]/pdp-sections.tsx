@@ -33,10 +33,10 @@ export function PdpRefillLandingLink({ entry }: { entry: RefillEntryLink }) {
 export function PdpRating({ average, count }: { average: number | undefined; count: number | undefined }) {
   if (!count || count <= 0 || average == null) return null;
   return (
-    <p data-testid="pdp-rating" className="flex items-center gap-1.5 text-sm text-stone-600">
+    <p data-testid="pdp-rating" className="flex items-center gap-1.5 text-sm text-[color:var(--color-text-secondary)]">
       <span role="img" aria-label={`${formatRating(average)} trên 5 sao`} className="flex">
         {[1, 2, 3, 4, 5].map((n) => (
-          <Star key={n} aria-hidden="true" className={`h-3.5 w-3.5 ${n <= Math.round(average) ? 'fill-promo-solid text-promo-solid' : 'text-stone-300'}`} />
+          <Star key={n} aria-hidden="true" className={`h-3.5 w-3.5 ${n <= Math.round(average) ? 'fill-promo-solid text-promo-solid' : 'text-[color:var(--color-border-strong)]'}`} />
         ))}
       </span>
       <span>

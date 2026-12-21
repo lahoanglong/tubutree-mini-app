@@ -48,15 +48,15 @@ function OrderItemsPreview({ items }: { items: OrderDTO['items'] }) {
         return (
           <div key={`${it.productName}-${it.variationName}-${i}`} className="flex items-center gap-2.5">
             <ProductThumb src={it.thumbnail} alt="" size={40} />
-            <div className="min-w-0 flex-1 text-sm text-stone-900">
+            <div className="min-w-0 flex-1 text-sm text-[color:var(--color-text-primary)]">
               <span className="line-clamp-2 break-words">{it.productName}</span>
-              {lineVariation ? <span className="block text-xs text-stone-600">{lineVariation}</span> : null}
+              {lineVariation ? <span className="block text-xs text-[color:var(--color-text-secondary)]">{lineVariation}</span> : null}
             </div>
-            {it.quantity > 1 && <span className="flex-none text-xs text-stone-600">×{it.quantity}</span>}
+            {it.quantity > 1 && <span className="flex-none text-xs text-[color:var(--color-text-secondary)]">×{it.quantity}</span>}
           </div>
         );
       })}
-      {more > 0 && <div className="text-xs text-stone-600">và {formatCount(more)} sản phẩm khác</div>}
+      {more > 0 && <div className="text-xs text-[color:var(--color-text-secondary)]">và {formatCount(more)} sản phẩm khác</div>}
     </div>
   );
 }
@@ -111,7 +111,7 @@ export function OrdersSection() {
           {orderCopy.searchLabel}
         </label>
         <div className="relative min-w-0 flex-1">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-500" aria-hidden="true" />
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[color:var(--color-text-tertiary)]" aria-hidden="true" />
           <input
             id="orders-search"
             type="search"
@@ -127,9 +127,9 @@ export function OrdersSection() {
         </button>
       </form>
       {query && (
-        <div className="mt-2 flex flex-wrap items-center gap-x-2 text-sm text-stone-700">
+        <div className="mt-2 flex flex-wrap items-center gap-x-2 text-sm text-[color:var(--color-text-primary)]">
           <span role="status">Kết quả cho “{query}”</span>
-          <button type="button" onClick={clearSearch} className={`${ui.btnText} text-forest-700`}>
+          <button type="button" onClick={clearSearch} className={`${ui.btnText} text-[color:var(--color-action-secondary-fg)]`}>
             {orderCopy.searchClear}
           </button>
         </div>
@@ -144,8 +144,8 @@ export function OrdersSection() {
             onClick={() => setTab(t.key)}
             className={`inline-flex min-h-11 flex-none items-center whitespace-nowrap rounded-full px-4 text-sm font-semibold transition ${
               t.key === tab
-                ? 'bg-forest-600 text-stone-0 shadow-card'
-                : 'border border-stone-300 bg-stone-0 text-stone-700 hover:border-stone-450 hover:bg-stone-50'
+                ? 'bg-[var(--color-action-primary-bg)] text-[color:var(--color-text-inverse)] shadow-card'
+                : 'border border-[color:var(--color-border-default)] bg-[var(--color-bg-surface)] text-[color:var(--color-text-primary)] hover:border-[color:var(--color-border-strong)] hover:bg-[var(--color-bg-canvas)]'
             }`}
           >
             {t.label}
@@ -162,7 +162,7 @@ export function OrdersSection() {
       ) : ordersQ.isError && orders.length === 0 ? (
         <div className={`mt-3 p-6 text-center ${ui.card}`}>
           <p className={ui.error}>Không tải được danh sách đơn hàng.</p>
-          <button type="button" onClick={retry.press} aria-busy={retry.busy || undefined} aria-disabled={retry.busy || undefined} className={`${ui.btnText} mt-1 text-forest-700`}>
+          <button type="button" onClick={retry.press} aria-busy={retry.busy || undefined} aria-disabled={retry.busy || undefined} className={`${ui.btnText} mt-1 text-[color:var(--color-action-secondary-fg)]`}>
             Thử lại
           </button>
         </div>
@@ -173,27 +173,27 @@ export function OrdersSection() {
             {orders.map((o) => (
               <li key={o.code} className={`flex flex-col p-4 ${ui.card}`}>
                 <div className="flex items-center justify-between gap-2">
-                  <span className="min-w-0 break-all font-medium text-stone-900">#{o.code}</span>
+                  <span className="min-w-0 break-all font-medium text-[color:var(--color-text-primary)]">#{o.code}</span>
                   <span className={`flex-none rounded-full px-2.5 py-0.5 text-xs font-medium ${orderStatusTone(o.status)}`}>
                     {buyerOrderStatusLabel(o)}
                   </span>
                 </div>
-                <div className="mt-1 text-xs text-stone-600">
+                <div className="mt-1 text-xs text-[color:var(--color-text-secondary)]">
                   {o.items.length} sản phẩm · {formatDate(o.createdAt)}
                 </div>
                 <OrderItemsPreview items={o.items} />
-                <div className="mt-1 font-semibold text-stone-900">{formatVnd(o.total)}</div>
+                <div className="mt-1 font-semibold text-[color:var(--color-text-primary)]">{formatVnd(o.total)}</div>
                 {/* Đơn chuyển khoản còn chờ tiền: lối riêng "Thanh toán" vì đó là việc khách còn phải làm. */}
                 {canPayNow(o) && (
                   <div className="mt-2 flex items-center justify-between gap-2">
-                    {showsPaymentDeadline(o) ? <span className="text-xs text-stone-600">Hạn {formatDateTime(o.paymentDeadline)}</span> : <span />}
+                    {showsPaymentDeadline(o) ? <span className="text-xs text-[color:var(--color-text-secondary)]">Hạn {formatDateTime(o.paymentDeadline)}</span> : <span />}
                     <Link href={bankPaymentHref(o.code)} aria-label={`Thanh toán đơn ${o.code}`} className={ui.btnPrimary}>
                       {orderCopy.payNow}
                     </Link>
                   </div>
                 )}
                 <div className="mt-auto flex items-center justify-between gap-2 pt-1">
-                  <Link href={orderDetailHref(o.code)} aria-label={`Xem chi tiết đơn ${o.code}`} className={`${ui.btnText} -ml-2 text-forest-700`}>
+                  <Link href={orderDetailHref(o.code)} aria-label={`Xem chi tiết đơn ${o.code}`} className={`${ui.btnText} -ml-2 text-[color:var(--color-action-secondary-fg)]`}>
                     Xem chi tiết
                   </Link>
                   {/* Như thẻ đơn của Mini App: đơn đã nhận còn món chờ đánh giá có lối "Đánh giá (n SP)" ngay ở danh sách (mở chi tiết đơn, cuộn tới món đầu tiên còn chờ). */}
@@ -204,7 +204,7 @@ export function OrdersSection() {
                         href={withReviewFocus(orderDetailHref(o.code))}
                         aria-label={review.ariaLabel}
                         data-testid="order-review"
-                        className={`${ui.btnText} inline-flex items-center gap-1 text-forest-700`}
+                        className={`${ui.btnText} inline-flex items-center gap-1 text-[color:var(--color-action-secondary-fg)]`}
                       >
                         <Star className="h-4 w-4" aria-hidden="true" />
                         {review.label}
@@ -226,7 +226,7 @@ export function OrdersSection() {
               </li>
             ))}
           </ul>
-          <p role="status" className="mt-3 text-center text-xs text-stone-600">
+          <p role="status" className="mt-3 text-center text-xs text-[color:var(--color-text-secondary)]">
             Đang hiển thị {orders.length.toLocaleString('vi-VN')} / {total.toLocaleString('vi-VN')} đơn
           </p>
           {ordersQ.hasNextPage && (
@@ -249,7 +249,7 @@ export function OrdersSection() {
           )}
         </>
       ) : (
-        <div className={`mt-3 p-6 text-center text-sm text-stone-600 ${ui.card}`}>
+        <div className={`mt-3 p-6 text-center text-sm text-[color:var(--color-text-secondary)] ${ui.card}`}>
           <p>
             {query
               ? `${orderCopy.searchNoMatch(query, tab !== 'all')}.`

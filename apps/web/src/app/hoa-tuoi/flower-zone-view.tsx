@@ -52,7 +52,7 @@ export function FlowerZoneView({ products, zoneTabs = [], filter = NO_FILTER, to
             Hoa gửi <em>đúng lúc</em>, thiệp viết tay lời bạn
           </h1>
           <p className="fz-lede">
-            Chọn bó hoa, viết lời chúc, hẹn giờ giao. Tubu Tree nhận đơn và thanh toán; tiệm hoa chuẩn bị và giao tận tay người nhận.
+            Chọn bó hoa, viết lời chúc, hẹn giờ giao.
           </p>
           <FlowerPartnerBadge />
         </header>

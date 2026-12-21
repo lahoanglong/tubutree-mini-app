@@ -101,11 +101,11 @@ export default function OrderEditSheet({
           void submit();
         }}
       >
-        {split && <p className="text-sm text-stone-700">{orderEditSplitNote(code)}</p>}
+        {split && <p className="text-sm text-[color:var(--color-text-primary)]">{orderEditSplitNote(code)}</p>}
         {editable ? (
           <>
             <div>
-              <p className="text-sm font-medium text-stone-900">{orderEditProvinceLine(address.province)}</p>
+              <p className="text-sm font-medium text-[color:var(--color-text-primary)]">{orderEditProvinceLine(address.province)}</p>
               <p className="text-caption text-[color:var(--color-text-secondary)]">{COPY.provinceHint}</p>
             </div>
             <TextInput label={COPY.recipientLabel} value={form.recipient} onChange={set('recipient')} maxLength={120} autoComplete="name" />
@@ -118,7 +118,7 @@ export default function OrderEditSheet({
             <TextInput label={COPY.streetLabel} value={form.street} onChange={set('street')} maxLength={255} autoComplete="street-address" />
           </>
         ) : (
-          <p className="text-sm text-stone-700">{COPY.noteOnly}</p>
+          <p className="text-sm text-[color:var(--color-text-primary)]">{COPY.noteOnly}</p>
         )}
         <label className="block">
           <span className="text-field-label text-[color:var(--color-text-secondary)]">{COPY.noteLabel}</span>

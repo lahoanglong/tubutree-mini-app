@@ -165,8 +165,8 @@ import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
 const UNDO_WINDOW_MS = 10_000;
 // Thanh nổi dưới giỏ (Hoàn tác và báo kết quả Lưu yêu thích) và nút của nó dùng chung một dãy lớp.
 const TOAST_BAR =
-  'fixed inset-x-3 z-30 mx-auto flex max-w-md items-center rounded-control bg-stone-900 px-4 text-sm text-stone-0';
-const TOAST_ACTION = 'min-h-11 px-2 font-bold text-forest-200';
+  'fixed inset-x-3 z-30 mx-auto flex max-w-md items-center rounded-control bg-[var(--color-bg-inverse)] px-4 text-sm text-[color:var(--color-text-inverse)]';
+const TOAST_ACTION = 'min-h-11 px-2 font-bold text-[color:var(--color-text-inverse-action)]';
 
 // Ô −/+ của dòng giỏ: từ md nút trần 44px trong khung viền chung; ở điện thoại là hai ô vuông 36px có viền tách rời như QuantitySelector size sm của
 // Mini App, vùng chạm vẫn 44x44 nhờ .tubu-hit-44-square (giãn 4px mỗi phía, nằm trong khe 8px nên không chồng nút bên cạnh). Ô 44px làm bộ đếm
@@ -883,20 +883,20 @@ export default function CartPage() {
           chung một hàng như cũ.
         */}
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2">
-          <div className="basis-full break-words text-sm font-medium text-stone-900 max-md:pr-9">
+          <div className="basis-full break-words text-sm font-medium text-[color:var(--color-text-primary)] max-md:pr-9">
             <Link href={`/san-pham/${it.slug}`} className="tubu-hit-44 block hover:underline">
               {it.productName}
             </Link>
           </div>
           {lineVariation && (
-            <div className="basis-full break-words text-caption text-stone-600 max-md:text-[color:var(--color-text-tertiary)]">
+            <div className="basis-full break-words text-caption text-[color:var(--color-text-secondary)] max-md:text-[color:var(--color-text-tertiary)]">
               {lineVariation}
             </div>
           )}
           <div className="mt-1 flex items-baseline gap-x-2 tabular-nums max-md:order-3 max-md:mt-1.5 max-md:flex-col max-md:items-start max-md:gap-0">
             {/* Điện thoại: giá 14/20 và giá gạch 12/16 như PriceTag sm + stack của Mini App, khối giá cao 36 bằng bộ đếm nên dòng giảm giá không cao hơn dòng thường. */}
             <span
-              className={`font-semibold max-md:text-[length:var(--type-price-sm-size)] max-md:leading-5 ${compareAt || it.isFlash ? 'text-[color:var(--color-text-price-deal)]' : 'text-stone-900'}`}
+              className={`font-semibold max-md:text-[length:var(--type-price-sm-size)] max-md:leading-5 ${compareAt || it.isFlash ? 'text-[color:var(--color-text-price-deal)]' : 'text-[color:var(--color-text-primary)]'}`}
             >
               {formatVnd(it.unitPrice)}
             </span>
@@ -914,14 +914,14 @@ export default function CartPage() {
                 </Badge>
               </span>
               {it.flashEndAt ? (
-                <span className="text-caption text-stone-600">
+                <span className="text-caption text-[color:var(--color-text-secondary)]">
                   <Countdown endAt={it.flashEndAt} mode="text" onEnd={refreshCart} />
                 </span>
               ) : (
                 it.soldPct != null &&
                 Number.isFinite(it.soldPct) &&
                 clampPercent(it.soldPct) > 0 && (
-                  <span className="text-caption text-stone-600">
+                  <span className="text-caption text-[color:var(--color-text-secondary)]">
                     Đã bán {clampPercent(it.soldPct)}%
                   </span>
                 )
@@ -931,7 +931,7 @@ export default function CartPage() {
           {/* Thành tiền chỉ khi số máy chủ (it.total) khác đơn giá × số lượng (Giờ vàng hết suất giữa chừng); còn lại là dòng thừa. Ẩn khi lệnh đổi số lượng
               của dòng còn bay, vì lúc đó số chưa phải của máy chủ. Từ md đã có cột tổng bên phải. */}
           {it.quantity > 1 && !qtyPending && it.total !== it.unitPrice * it.quantity && (
-            <div className="basis-full text-caption tabular-nums text-stone-600 max-md:order-4 max-md:mt-0.5 md:hidden">
+            <div className="basis-full text-caption tabular-nums text-[color:var(--color-text-secondary)] max-md:order-4 max-md:mt-0.5 md:hidden">
               Thành tiền {formatVnd(it.total)}
             </div>
           )}
@@ -961,7 +961,7 @@ export default function CartPage() {
             </p>
           )}
           <div className="mt-1 flex flex-wrap items-center gap-x-2 md:basis-full max-md:contents">
-            <div className="flex items-center rounded-control border border-stone-450 text-sm max-md:order-3 max-md:ml-auto max-md:gap-2 max-md:rounded-none max-md:border-0">
+            <div className="flex items-center rounded-control border border-[color:var(--color-border-strong)] text-sm max-md:order-3 max-md:ml-auto max-md:gap-2 max-md:rounded-none max-md:border-0">
               <button
                 type="button"
                 onClick={() =>
@@ -988,7 +988,7 @@ export default function CartPage() {
                 <span className="max-md:hidden">−</span>
               </button>
               <span
-                className="w-7 text-center tabular-nums text-stone-900 max-md:min-w-[22px] max-md:font-semibold"
+                className="w-7 text-center tabular-nums text-[color:var(--color-text-primary)] max-md:min-w-[22px] max-md:font-semibold"
                 aria-live="polite"
               >
                 {it.quantity}
@@ -1047,7 +1047,7 @@ export default function CartPage() {
             </p>
           )}
         </div>
-        <div className="flex-none font-semibold tabular-nums text-stone-900 max-md:hidden">
+        <div className="flex-none font-semibold tabular-nums text-[color:var(--color-text-primary)] max-md:hidden">
           {formatVnd(it.total)}
         </div>
       </div>
@@ -1242,7 +1242,7 @@ export default function CartPage() {
             {(!(showFreeship && freeship) || greenBoxView) && (
               <CartVoucherHintSection {...voucherOpts} />
             )}
-            <label className="relative mb-3 flex min-h-11 cursor-pointer items-center gap-3 px-1 text-sm font-medium text-stone-900 max-md:mb-1 max-md:min-h-11 max-md:px-0 max-md:font-normal max-md:text-[length:var(--type-body-md-size)]">
+            <label className="relative mb-3 flex min-h-11 cursor-pointer items-center gap-3 px-1 text-sm font-medium text-[color:var(--color-text-primary)] max-md:mb-1 max-md:min-h-11 max-md:px-0 max-md:font-normal max-md:text-[length:var(--type-body-md-size)]">
               <span className={miniCheckboxWrap}>
                 <input
                   type="checkbox"
@@ -1301,7 +1301,7 @@ export default function CartPage() {
                   <section
                     key={g.key}
                     aria-label={withHeaders ? fulfillerLabel(g.fulfiller) : 'Sản phẩm trong giỏ'}
-                    className={`tubu-cart-group divide-y divide-stone-200 ${ui.card} md:overflow-hidden max-md:space-y-2.5 max-md:divide-y-0 max-md:border-0 max-md:bg-transparent max-md:shadow-none`}
+                    className={`tubu-cart-group divide-y divide-[color:var(--color-border-subtle)] ${ui.card} md:overflow-hidden max-md:space-y-2.5 max-md:divide-y-0 max-md:border-0 max-md:bg-transparent max-md:shadow-none`}
                   >
                     <ParcelHeader
                       className="px-3 py-2 max-md:px-0 max-md:py-0"
@@ -1347,8 +1347,8 @@ export default function CartPage() {
               {/* Chỉ theo số phí thật: lúc phí còn chờ, hàng cuối vẫn là "Tạm tính" nên thêm hàng này là hai dòng "Tạm tính" cùng số. */}
               {(hasDiscount || ship) && (
                 <div className="flex justify-between text-sm">
-                  <span className="text-stone-600">{cartTotalLabel(0)}</span>
-                  <span className="text-stone-900">{formatVnd(shownSubtotal)}</span>
+                  <span className="text-[color:var(--color-text-secondary)]">{cartTotalLabel(0)}</span>
+                  <span className="text-[color:var(--color-text-primary)]">{formatVnd(shownSubtotal)}</span>
                 </div>
               )}
               {shownComboOnly > 0 && (
@@ -1418,18 +1418,18 @@ export default function CartPage() {
             </div>
             {!phoneCoupon && couponBox(false)}
             {!pricingAll && !priced && cart.couponCode && (
-              <p className="mt-2 text-caption text-stone-600 max-md:mt-0 max-md:px-1">
+              <p className="mt-2 text-caption text-[color:var(--color-text-secondary)] max-md:mt-0 max-md:px-1">
                 {allSelected ? 'Bỏ món hết' : 'Mua một phần giỏ'}: mã giảm giá được tính lại ở bước
                 thanh toán.
               </p>
             )}
-            <div className="mt-3 flex justify-between border-t border-stone-200 pt-3 font-bold tabular-nums text-stone-900 max-md:hidden lg:hidden">
+            <div className="mt-3 flex justify-between border-t border-[color:var(--color-border-subtle)] pt-3 font-bold tabular-nums text-[color:var(--color-text-primary)] max-md:hidden lg:hidden">
               <span>{totalLabel}</span>
               <span>{formatVnd(shownTotal)}</span>
             </div>
             {/* Dưới lg nút và lời giải thích nằm ở thanh dính đáy (cuối trang); từ lg giữ ở khung tóm tắt dính bên phải. */}
-            <div className="hidden lg:sticky lg:bottom-0 lg:block lg:bg-stone-0 lg:py-4">
-              <div className="mb-3 flex justify-between border-t border-stone-200 pt-3 font-bold tabular-nums text-stone-900">
+            <div className="hidden lg:sticky lg:bottom-0 lg:block lg:bg-[var(--color-bg-surface)] lg:py-4">
+              <div className="mb-3 flex justify-between border-t border-[color:var(--color-border-subtle)] pt-3 font-bold tabular-nums text-[color:var(--color-text-primary)]">
                 <span>{totalLabel}</span>
                 <span>{formatVnd(shownTotal)}</span>
               </div>
@@ -1438,7 +1438,7 @@ export default function CartPage() {
                   <button type="button" disabled className={`${ui.btnPrimary} w-full`}>
                     Thanh toán (0)
                   </button>
-                  <p role="status" className="mt-2 text-caption text-stone-600">
+                  <p role="status" className="mt-2 text-caption text-[color:var(--color-text-secondary)]">
                     {payHint}
                   </p>
                 </>
@@ -1569,7 +1569,7 @@ export default function CartPage() {
               <p
                 id="cart-pay-hint"
                 role="status"
-                className={`mb-1 text-caption ${stockBlocked ? 'text-warning-fg' : 'text-stone-600'}`}
+                className={`mb-1 text-caption ${stockBlocked ? 'text-warning-fg' : 'text-[color:var(--color-text-secondary)]'}`}
               >
                 {barHint}
               </p>
