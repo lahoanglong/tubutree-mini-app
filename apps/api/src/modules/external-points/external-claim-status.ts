@@ -131,11 +131,18 @@ export async function reverseCreditedClaimTx(
   if (done.count !== 1) return null;
   if (take > 0) {
     const prefix = claim.kind === 'PHONE' ? 'PANCAKE_CHAT_ORDER_REVERSED' : 'MARKETPLACE_ORDER_REVERSED';
+    const baseReason = `${prefix}:${order.pancakeOrderId}`;
+    // Claim đã chuyển người nhận (transfer) mang sẵn dòng đảo của người trước với cùng (reason, refId): dòng đảo của người
+    // sau gắn id dòng cộng của họ, nếu không unique sổ điểm làm rollback và người sau giữ điểm của đơn đã hoàn.
+    const priorReversal = await tx.pointsTransaction.findFirst({
+      where: { reason: baseReason, refId: claim.id, refType: 'EXTERNAL_ORDER' },
+      select: { id: true },
+    });
     const res = await applyPointsDelta(tx, {
       userId: claim.userId,
       delta: -take,
       lot,
-      reason: `${prefix}:${order.pancakeOrderId}`,
+      reason: priorReversal ? `${baseReason}:${claim.pointsTxId ?? claim.userId}` : baseReason,
       refType: 'EXTERNAL_ORDER',
       refId: claim.id,
     });
