@@ -223,6 +223,7 @@ export const FIELD_LABELS: Record<string, string> = {
   items: 'Danh sách mục',
   keywords: 'Từ khoá',
   label: 'Nhãn',
+  shortLabel: 'Nhãn ngắn',
   lat: 'Vĩ độ',
   layout: 'Bố cục',
   lines: 'Các dòng',
