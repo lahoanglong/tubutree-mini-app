@@ -61,6 +61,18 @@ describe('migration notify_quiet_minutes (real Postgres)', () => {
     expect(await values()).toEqual({ 'notifications.zns_quiet_start_minute': 30, 'notifications.zns_quiet_end_minute': 30 });
   });
 
+  it('khung có sẵn 21 → 7: phút 30; chỉ có dòng giờ kết thúc 8: phút 0', async () => {
+    await config('notifications.zns_quiet_start_hour', 21);
+    await config('notifications.zns_quiet_end_hour', 7);
+    await run();
+    expect((await values())['notifications.zns_quiet_start_minute']).toBe(30);
+    await exec(`DELETE FROM ${SCHEMA}.system_configs`);
+    await config('notifications.zns_quiet_end_hour', 8);
+    await run();
+    const v = await values();
+    expect([v['notifications.zns_quiet_start_minute'], v['notifications.zns_quiet_end_minute']]).toEqual([0, 0]);
+  });
+
   it('dòng phút admin đã đặt giữ nguyên; chạy lại không đổi gì', async () => {
     await config('notifications.zns_quiet_start_minute', 15);
     await run();

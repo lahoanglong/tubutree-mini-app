@@ -73,6 +73,14 @@ describe('NotificationsService.quietDelayMs: mặc định 21:30–07:30 giờ V
     const bad = service({ 'notifications.zns_quiet_start_minute': 75, 'notifications.zns_quiet_end_minute': '30' });
     expect(await bad.quietDelayMs()).toBe(9 * HOUR + 25 * MIN);
   });
+
+  it('DB còn khung 21 → 8 mà thiếu dòng phút: giữ giờ chẵn 21:00–08:00, không thành 21:30–08:30', async () => {
+    const prod = service({ 'notifications.zns_quiet_start_hour': 21, 'notifications.zns_quiet_end_hour': 8 });
+    jest.useFakeTimers().setSystemTime(vn('08:10', 21));
+    expect(await prod.quietDelayMs()).toBe(0);
+    jest.setSystemTime(vn('21:10'));
+    expect(await prod.quietDelayMs()).toBe(10 * HOUR + 50 * MIN);
+  });
 });
 
 describe('trần tin chủ động: mặc định 2 tin/khách/ngày', () => {

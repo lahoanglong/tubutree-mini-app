@@ -664,11 +664,16 @@ export class NotificationsService {
    * tự động khi khách vừa nhắn OA (khách tự mở lời).
    */
   async quietDelayMs(): Promise<number> {
-    const [start, end, startMinute, endMinute] = await Promise.all([
+    const [start, end] = await Promise.all([
       this.configInt(QUIET_START_KEY, DEFAULT_QUIET_START_HOUR, 23),
       this.configInt(QUIET_END_KEY, DEFAULT_QUIET_END_HOUR, 23),
-      this.configInt(QUIET_START_MINUTE_KEY, DEFAULT_QUIET_START_MINUTE, 59),
-      this.configInt(QUIET_END_MINUTE_KEY, DEFAULT_QUIET_END_MINUTE, 59),
+    ]);
+    // Thiếu dòng phút: phút 30 chỉ đi với khung mặc định 21 → 7 (như migration notify_quiet_minutes); khung giờ khác giữ giờ chẵn,
+    // để DB còn 21 → 8 không thành 21:30–08:30.
+    const defaultMinutes = start === DEFAULT_QUIET_START_HOUR && end === DEFAULT_QUIET_END_HOUR;
+    const [startMinute, endMinute] = await Promise.all([
+      this.configInt(QUIET_START_MINUTE_KEY, defaultMinutes ? DEFAULT_QUIET_START_MINUTE : 0, 59),
+      this.configInt(QUIET_END_MINUTE_KEY, defaultMinutes ? DEFAULT_QUIET_END_MINUTE : 0, 59),
     ]);
     return znsQuietDelayMs(new Date(), start, end, startMinute, endMinute);
   }
