@@ -162,7 +162,14 @@ test.describe('Gợi ý theo món vừa xem, cờ BẬT, API thật', () => {
       await page.route(`${API}/me`, (r) => (['GET', 'OPTIONS'].includes(r.request().method()) ? fulfillCors(r, user) : r.fallback()));
       // Dải "Mua lại món quen" cần ít nhất QUICK_REORDER_MIN (2) món còn bán.
       const bought2 = { ...bought, variationId: 'e2e-pf-v-viewed', productId: 'e2e-pf-p-viewed', slug: PF_SLUG.viewed, productName: PF_NAME.viewed, price: 120_000 };
-      await page.route(`${API}/me/purchased-items**`, (r) => fulfillCors(r, { items: [bought, bought2], nextCursor: null }));
+      const purchased = { items: [bought, bought2], nextCursor: null };
+      await page.route(`${API}/me/purchased-items**`, (r) => fulfillCors(r, purchased));
+      // Trang chủ web lấy khối cá nhân gộp ở GET /home/me: giữ phản hồi thật của API, chỉ thay danh sách đã mua (khách E2E chưa có đơn trong DB tạm).
+      await page.route(`${API}/home/me**`, async (r) => {
+        if (r.request().method() === 'OPTIONS') return fulfillCors(r, null);
+        const real = (await (await r.fetch()).json()) as Record<string, unknown>;
+        return fulfillCors(r, { ...real, purchasedItems: purchased, newCustomerOffer: { isNewCustomer: false, welcomeVoucher: null } });
+      });
       await page.addInitScript((h) => {
         localStorage.setItem('tubu_web_session', '1');
         localStorage.setItem('tubu_recently_viewed', h);
