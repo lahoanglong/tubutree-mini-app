@@ -253,7 +253,7 @@ function PrizeForm({ p, busy, save }: { p: PrizeRow | null; busy: boolean; save:
       <Field label="Tên hiện trên vòng quay"><input name="label" maxLength={120} required defaultValue={p?.label ?? ''} className={input} /></Field>
       {/* Không đặt maxLength: luật độ dài do pattern ở đây và @Matches ở DTO giữ (khai miễn trong input-limits.table.ts). */}
       <Field label="Nhãn ngắn trên ô (tối đa 2 dòng, mỗi dòng ≤12 ký tự, ngăn dòng bằng /; trống = tự rút gọn từ tên)">
-        <input name="shortLabel" pattern="[^/]{1,12}(/[^/]{1,12})?" title="Tối đa 2 dòng, mỗi dòng không quá 12 ký tự, ngăn dòng bằng dấu /" placeholder="vd Pineboo/2,1L" defaultValue={p?.shortLabel ?? ''} className={input} />
+        <input name="shortLabel" pattern="[^\/]{1,12}(\/[^\/]{1,12})?" title="Tối đa 2 dòng, mỗi dòng không quá 12 ký tự, ngăn dòng bằng dấu /" placeholder="vd Pineboo/2,1L" defaultValue={p?.shortLabel ?? ''} className={input} />
       </Field>
       <Field label="Loại">
         <select name="type" value={type} onChange={(e) => setType(e.target.value)} className={input}>

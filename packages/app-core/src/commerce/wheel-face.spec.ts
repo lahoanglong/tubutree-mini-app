@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   WHEEL_CTA,
   WHEEL_FACE,
+  wheelChord,
   wheelFacePalette,
   wheelItemLayout,
   wheelLights,
@@ -10,6 +11,7 @@ import {
   wheelSlicePath,
   wheelSpinButton,
   wheelSubline,
+  wheelTextWidth,
 } from './wheel-face';
 
 const gift = (label: string, shortLabel?: string | null) => ({ label, type: 'PHYSICAL_GIFT' as const, shortLabel });
@@ -73,7 +75,7 @@ describe('hình học mặt vòng', () => {
     expect(wheelSlicePath(0, 1, 100)).toContain('A100 100');
   });
 
-  it('ô hình: nhỏ lại khi nhiều múi, nhãn không vượt bề rộng múi', () => {
+  it('ô hình: nhỏ lại khi nhiều múi, chữ không nhỏ hơn 5', () => {
     const few = wheelItemLayout(6);
     const many = wheelItemLayout(11);
     const lots = wheelItemLayout(20);
@@ -81,6 +83,28 @@ describe('hình học mặt vòng', () => {
     expect(many.imgR).toBeLessThanOrEqual(22);
     expect(lots.imgR).toBeLessThan(many.imgR);
     expect(lots.font).toBeGreaterThanOrEqual(5);
+    expect(lots.font2).toBeGreaterThanOrEqual(5);
+  });
+
+  it('nhãn không vượt bề rộng múi: 11 ô thật với nhãn ngắn của chủ, mỗi dòng vừa dây cung ở đúng bán kính của dòng', () => {
+    const n = 11;
+    const lines = ['Pineboo/2,1L', 'Pineboo/500ml', 'Xịt thơm/Fuwa3e', 'Dầu gội/Fuselab', 'Dầu xả/Fuselab', 'Dầu gội/Pơ Lang', 'Rửa mặt/Pơ Lang', 'Tẩy trang/Pơ Lang'].map((s) =>
+      wheelShortLines({ label: s, type: 'PHYSICAL_GIFT', shortLabel: s }),
+    );
+    lines.push(['2.000', 'điểm'], ['500', 'điểm'], ['May mắn', 'lần sau']);
+    const len1 = Math.max(...lines.map((l) => [...l[0]!].length));
+    const len2 = Math.max(...lines.map((l) => [...(l[1] ?? '')].length));
+    const { font, font2 } = wheelItemLayout(n, len1, len2);
+    expect(wheelTextWidth(len1, font)).toBeLessThanOrEqual(wheelChord(n, 74));
+    expect(wheelTextWidth(len2, font2)).toBeLessThanOrEqual(wheelChord(n, 63));
+    expect(font).toBeGreaterThanOrEqual(7);
+    expect(font2).toBeGreaterThanOrEqual(7);
+  });
+
+  it('nhãn tự rút gọn dài 12 ký tự: chữ co lại tới sàn 5 thay vì tràn khi còn co được', () => {
+    const { font } = wheelItemLayout(8, 12, 12);
+    expect(wheelTextWidth(12, font)).toBeLessThanOrEqual(wheelChord(8, 74));
+    expect(font).toBeGreaterThanOrEqual(5);
   });
 
   it('đèn vành: số chẵn, nằm trên đường tròn, xen kẽ hai pha', () => {

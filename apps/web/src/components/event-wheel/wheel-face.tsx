@@ -149,7 +149,9 @@ export function WheelFace({
   const pal = wheelFacePalette(themeKey);
   const n = prizes.length;
   const step = 360 / Math.max(1, n);
-  const { imgR, font } = wheelItemLayout(n);
+  const labels = prizes.map(wheelShortLines);
+  const longest = (k: number) => Math.max(1, ...labels.map((l) => [...(l[k] ?? '')].length));
+  const { imgR, font, font2 } = wheelItemLayout(n, longest(0), longest(1));
   const still = prefersReducedMotion();
   const [rimA, rimB, rimC, rimD] = pal.rim;
   const d = (imgR * 2 * 100) / (BOX * 2);
@@ -184,7 +186,7 @@ export function WheelFace({
       <div ref={wheelRef} data-testid="wheel" style={{ ...FILL, willChange: 'transform', transform: `rotate(${angle}deg)` }}>
         <svg viewBox={VIEW} style={FILL}>
           {prizes.map((p, i) => {
-            const lines = wheelShortLines(p);
+            const lines = labels[i]!;
             const fill = n % 2 === 1 && i === n - 1 && n > 1 ? pal.sliceC : i % 2 ? pal.sliceB : pal.sliceA;
             return (
               <g key={p.id} role="img" aria-label={wheelPrizeLabel(p)}>
@@ -202,7 +204,7 @@ export function WheelFace({
                       y={WHEEL_LABEL_Y[k] === undefined ? 0 : WHEEL_LABEL_Y[k] + (lines.length === 1 ? 5 : 0)}
                       textAnchor="middle"
                       fill={k === 0 ? pal.text1 : pal.text2}
-                      fontSize={k === 0 ? font : font * 0.9}
+                      fontSize={k === 0 ? font : font2}
                       fontWeight={k === 0 ? 700 : 500}
                     >
                       {t}

@@ -74,12 +74,22 @@ export const WHEEL_SLICE_R = 142;
 export const WHEEL_IMG_Y = 110;
 export const WHEEL_LABEL_Y = [-74, -63] as const;
 
-/** Cỡ hình tròn và chữ của ô theo số múi, để nhiều múi vẫn không đè nhau. */
-export function wheelItemLayout(n: number): { imgR: number; font: number } {
-  const arc = (radius: number) => (2 * Math.PI * radius) / Math.max(1, n);
+/** Bề rộng múi (dây cung) ở bán kính `radius`. */
+export const wheelChord = (n: number, radius: number): number => (n <= 1 ? 2 * radius : 2 * radius * Math.sin(Math.PI / n));
+
+/** Bề rộng ước của một dòng chữ đậm cỡ `font` (chữ Việt có dấu, mỗi ký tự ~0,6 cỡ chữ). */
+export const wheelTextWidth = (chars: number, font: number): number => chars * 0.6 * font;
+
+/**
+ * Cỡ hình tròn và chữ của ô theo số múi và dòng chữ dài nhất đang có trên vòng (`len1`, `len2` ký tự), để nhãn nằm gọn trong múi thay vì đè múi bên cạnh.
+ * Dòng 2 nằm sát tâm hơn nên múi hẹp hơn dòng 1.
+ */
+export function wheelItemLayout(n: number, len1 = 8, len2 = 8): { imgR: number; font: number; font2: number } {
+  const fit = (radius: number, len: number, max: number) => r2(Math.max(5, Math.min(max, (wheelChord(n, radius) * 0.94) / (0.6 * Math.max(1, len)))));
   return {
-    imgR: r2(Math.min(22, arc(WHEEL_IMG_Y) * 0.36)),
-    font: r2(Math.max(5, Math.min(9, arc(-WHEEL_LABEL_Y[0]) / (0.6 * 8)))),
+    imgR: r2(Math.min(22, wheelChord(n, WHEEL_IMG_Y) * 0.36)),
+    font: fit(-WHEEL_LABEL_Y[0], len1, 9),
+    font2: fit(-WHEEL_LABEL_Y[1], len2, 8),
   };
 }
 

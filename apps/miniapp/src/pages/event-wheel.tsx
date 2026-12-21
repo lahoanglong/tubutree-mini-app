@@ -79,7 +79,7 @@ export default function EventWheelPage({ path }: { path: string }) {
   const tickFx = useRef(
     FX.throttle(() => {
       sfx.play('tick');
-      (pointer.current as { animate?: (k: Keyframe[], o: number) => unknown } | null)?.animate?.([{ transform: 'rotate(0)' }, { transform: 'rotate(-18deg)' }, { transform: 'rotate(0)' }], 120);
+      (pointer.current as { animate?: (k: Keyframe[], o: number) => unknown } | null)?.animate?.([{ transform: 'translateX(-50%) rotate(0)' }, { transform: 'translateX(-50%) rotate(-18deg)' }, { transform: 'translateX(-50%) rotate(0)' }], 120);
     }, 45),
   );
   const buzz = useRef(FX.throttle(() => haptic('light'), 120));
@@ -268,8 +268,9 @@ export default function EventWheelPage({ path }: { path: string }) {
           <button
             ref={cta}
             type="button"
-            className="flex flex-col items-center justify-center"
+            className="flex items-center justify-center"
             style={{
+              flexDirection: 'column',
               margin: '0 auto',
               width: '100%',
               maxWidth: '20rem',

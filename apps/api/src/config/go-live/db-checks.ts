@@ -171,6 +171,8 @@ export const IMAGE_COMPATIBLE_MIGRATIONS: readonly string[] = [
   // ADD VALUE IF NOT EXISTS 'NONE' vào enum SeasonalPrizeType: không khoá bảng, không đổi dòng nào. Image cũ đọc dòng giải NONE sẽ lỗi enum,
   // nên chỉ quay lại image cũ an toàn khi sự kiện có ô "Chúc may mắn" còn tắt (chưa ai quay).
   '20261221160000_seasonal_prize_type_none',
+  // ADD COLUMN "shortLabel" TEXT (nullable) vào seasonal_event_prizes: image cũ không chọn cột này, không ghi, không chờ khoá lâu.
+  '20261221200000_seasonal_prize_short_label',
 ];
 
 /**
