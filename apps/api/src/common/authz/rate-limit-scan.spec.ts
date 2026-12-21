@@ -65,6 +65,7 @@ const GET_ON_GLOBAL_ONLY = [
   'GET /clips/public-ids',
   'GET /config/legal/:loai',
   'GET /config/public',
+  'GET /config/time',
   'GET /event-wheel/active',
   'GET /event-wheel/events/:slug',
   'GET /faqs',

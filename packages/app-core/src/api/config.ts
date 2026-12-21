@@ -202,6 +202,9 @@ export interface PublicConfig {
 
 export const getPublicConfig = (http: HttpClient) => http.get<PublicConfig>('/config/public');
 
+/** Giờ máy chủ cho `ensureServerClock`. `anonymous`: không gửi token, không qua cache trình duyệt (route trả `no-store`). */
+export const getServerTime = (http: HttpClient) => http.get<{ serverNow?: string }>('/config/time', { anonymous: true });
+
 export interface FaqItem {
   q: string;
   a: string;

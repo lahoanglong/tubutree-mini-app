@@ -389,6 +389,8 @@ export const test = base.extend<{ api: MockApi; visualCapture: void }>({
       // Giỏ (web và Mini App) đọc sẵn sổ địa chỉ khi nút Thanh toán bấm được, để Thanh toán mở là hỏi báo giá ngay (tubu-w32-04). Đọc sẵn hỏng
       // thì Thanh toán tự đọc lại như cũ, nên spec giỏ không cần mock; spec Thanh toán vẫn tự mock sổ địa chỉ.
       api.allowUnmocked('GET /me/addresses');
+      // Khối đếm ngược giờ chốt khu đo giờ máy chủ. Để 404: app giữ giờ trình duyệt, tức giờ giả spec đặt bằng page.clock. Mock trả giờ thật sẽ kéo lệch giờ giả.
+      api.allowUnmocked('GET /config/time');
       // Mọi khách đăng nhập hỏi số yêu cầu đổi rác đang mở khi chương trình tạm dừng (mặc định của publicConfig); mặc định không còn yêu cầu nào.
       api.fallback('GET', '/waste/me/open-count', { count: 0 });
       // Cờ mới đều tắt như PROD: xuất dữ liệu, tra mã đóng gói và ảnh đóng gói trả 404; danh sách rỗng ở nơi API trả mảng.

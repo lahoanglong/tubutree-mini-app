@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
 import { zoneDeliveryNotes, zonesInCart, type DeliveryZone } from '@tubutree/shared-types';
 import { usePublicConfig } from '../hooks/use-public-config';
+import { useServerNow } from '../hooks/use-server-now';
 import { Text } from './ui/text';
 
 /** Phút trong ngày theo giờ Việt Nam (UTC+7, không giờ mùa hè): đúng ở mọi múi giờ của máy khách. */
@@ -21,11 +21,7 @@ export function ZoneDeliveryNotes({ lines }: { lines: readonly { flowerLine?: bo
 }
 
 function Notes({ zones, cutoff }: { zones: DeliveryZone[]; cutoff: string | null }) {
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    const t = setInterval(() => setNow(new Date()), 60_000);
-    return () => clearInterval(t);
-  }, []);
+  const now = useServerNow();
   const notes = zoneDeliveryNotes(zones, { cutoff, now, vnMinutes: vnMinutesOf(now) });
   return (
     <ul
