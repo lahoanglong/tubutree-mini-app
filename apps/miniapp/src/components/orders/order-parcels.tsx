@@ -24,7 +24,7 @@ function ParcelRow({ card, onOpen }: { card: ParcelCard; onOpen: (code: string) 
           {card.eta && (
             <>
               {' · '}
-              <span data-testid="parcel-eta" style={{ color: 'var(--color-text-brand)', fontWeight: 600 }}>
+              <span data-testid="parcel-eta" style={{ color: 'var(--color-text-brand)', fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>
                 {card.eta}
               </span>
             </>

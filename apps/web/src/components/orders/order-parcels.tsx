@@ -21,7 +21,7 @@ function ParcelRow({ card }: { card: ParcelCard }) {
         {card.eta && (
           <>
             {' · '}
-            <span data-testid="parcel-eta" className="font-semibold text-[color:var(--color-text-brand)]">
+            <span data-testid="parcel-eta" className="font-semibold tabular-nums text-[color:var(--color-text-brand)]">
               {card.eta}
             </span>
           </>

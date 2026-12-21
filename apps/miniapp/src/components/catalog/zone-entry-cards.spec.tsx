@@ -49,7 +49,8 @@ describe('ZoneEntryCards (TB-83)', () => {
     expect(container.textContent).not.toContain('miễn phí giao');
   });
 
-  it('cấu hình chưa về: Trang chủ giữ chỗ (không nhảy trang), hub thì không vẽ gì', () => {
+  it('cấu hình chưa về, máy nhớ lần trước có thanh: Trang chủ giữ chỗ (không nhảy trang), hub thì không vẽ gì', () => {
+    localStorage.setItem('tubu_zone_bar', '1');
     cfg.zoneCards = undefined;
     cfg.settled = false;
     const home = view(true);
@@ -58,5 +59,32 @@ describe('ZoneEntryCards (TB-83)', () => {
     const hub = view();
     expect(hub.container.firstChild).toBeNull();
     cfg.settled = true;
+    localStorage.removeItem('tubu_zone_bar');
+  });
+
+  it('cấu hình chưa về, máy chưa nhớ hay nhớ là không có thanh: không giữ chỗ (khung trống rồi biến mất cũng làm nhảy trang)', () => {
+    cfg.zoneCards = undefined;
+    cfg.settled = false;
+    for (const hint of [null, '0']) {
+      if (hint) localStorage.setItem('tubu_zone_bar', hint);
+      const home = view(true);
+      expect(home.container.firstChild).toBeNull();
+      home.unmount();
+    }
+    cfg.settled = true;
+    localStorage.removeItem('tubu_zone_bar');
+  });
+
+  it('cấu hình về: ghi nhớ có thanh hay không cho lần mở sau (chỉ Trang chủ ghi)', () => {
+    cfg.zoneCards = [{ key: 'food', slug: 'an-ngon' }];
+    view(true).unmount();
+    expect(localStorage.getItem('tubu_zone_bar')).toBe('1');
+    cfg.zoneCards = undefined;
+    view(true).unmount();
+    expect(localStorage.getItem('tubu_zone_bar')).toBe('0');
+    localStorage.removeItem('tubu_zone_bar');
+    cfg.zoneCards = [{ key: 'food', slug: 'an-ngon' }];
+    view().unmount();
+    expect(localStorage.getItem('tubu_zone_bar')).toBeNull();
   });
 });
