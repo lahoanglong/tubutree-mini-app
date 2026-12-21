@@ -892,6 +892,20 @@ describe('CashbackService.adminReview', () => {
       );
     });
 
+    it('tài khoản nguồn đã gộp còn giữ SĐT dạng cũ (gốc không có SĐT): vẫn so SĐT của chính tài khoản nguồn', async () => {
+      await expectBlocked(
+        mk(pending, [{ id: 'u1', phone: '+84912345678', mergedIntoId: 'u2' }, { id: 'u2', phone: null }, { id: 'kt1', phone: '0912345678' }]),
+        'SAME_PHONE',
+      );
+    });
+
+    it('SĐT nằm ở tài khoản Kế toán cũ đã gộp vào tài khoản Kế toán hiện tại: chặn', async () => {
+      await expectBlocked(
+        mk(pending, [{ id: 'u1', phone: '0912345678' }, { id: 'kt1', mergedIntoId: 'kt0' }, { id: 'kt0', phone: '84912345678' }]),
+        'SAME_PHONE',
+      );
+    });
+
     it('chính tài khoản mình: chặn, nhật ký ghi SAME_USER', async () => {
       await expectBlocked(mk({ ...pending, userId: 'kt1' }, [{ id: 'kt1', phone: '0912345678' }]), 'SAME_USER', 'kt1');
     });
@@ -904,7 +918,7 @@ describe('CashbackService.adminReview', () => {
     });
 
     it('cả hai không có SĐT, hoặc SĐT rác: không coi là cùng SĐT', async () => {
-      for (const phone of [null, '', '---']) {
+      for (const phone of [null, '', '---', '123', '+123', '0012345678']) {
         const env = mk(pending, [{ id: 'u1', phone }, { id: 'kt1', phone }]);
         await expect(env.svc.adminReview('kt1', 'c1', 'CONFIRMED', undefined, { byStaff: true })).resolves.toBeDefined();
       }
