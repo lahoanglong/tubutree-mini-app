@@ -80,6 +80,8 @@ import { MssRefillEventSender } from './mss-refill-event.sender';
     MssRefillEventSender,
     { provide: MSS_REFILL_EVENT_BRIDGE, useExisting: MssRefillEventSender },
   ],
-  exports: [MssFlagsService, MssClient, MssHealthService, MssInboundGuard, CommerceBackendResolver, MssOrderEventRecorder, MSS_ZNS_HOLD, MssCartEventRecorder, MssOrderMirrorRecorder, MSS_POINTS_EVENT_BRIDGE, MssReadGate, MSS_REFILL_EVENT_BRIDGE],
+  // MSS_SHARED_STORE phải xuất: cổng MssInboundGuard gắn bằng @UseGuards được dựng riêng trong module của từng controller và chỉ
+  // thấy provider đã xuất; thiếu thì cổng ở module khác lặng lẽ nhớ chữ ký đã dùng trong bộ nhớ tiến trình thay cho Redis.
+  exports: [MSS_SHARED_STORE, MssFlagsService, MssClient, MssHealthService, MssInboundGuard, CommerceBackendResolver, MssOrderEventRecorder, MSS_ZNS_HOLD, MssCartEventRecorder, MssOrderMirrorRecorder, MSS_POINTS_EVENT_BRIDGE, MssReadGate, MSS_REFILL_EVENT_BRIDGE],
 })
 export class MssModule {}

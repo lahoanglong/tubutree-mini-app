@@ -96,7 +96,9 @@ describe('POST /api/integrations/mss/order-status (HTTP thật, chữ ký HMAC)'
     recordReminders.mockClear();
   });
 
-  const sign = (raw: string, ts = Math.floor(Date.now() / 1000), secret = INBOUND) => ({
+  // Mỗi lần ký một giờ riêng (lùi dần, vẫn trong cửa sổ 300 giây): cùng thân, cùng giây là cùng chữ ký và cổng coi là phát lại.
+  let signs = 0;
+  const sign = (raw: string, ts = Math.floor(Date.now() / 1000) - signs++, secret = INBOUND) => ({
     'x-mss-key-id': 'tubu-test',
     'x-mss-timestamp': String(ts),
     'x-mss-signature': computeMssSignature(secret, ts, Buffer.from(raw)),

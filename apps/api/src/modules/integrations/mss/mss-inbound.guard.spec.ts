@@ -5,8 +5,10 @@ import { Test } from '@nestjs/testing';
 import { bodyParserErrorHandler, createBodyParsers, requestInputGuard } from '../../../common/body-limits';
 import { readMssEnv, type MssEnv } from './mss-config';
 import { MSS_ENV_READER } from './mss-flags';
-import { MSS_UNAUTHORIZED_BODY, MssInboundGuard, MssSignedRoute } from './mss-inbound.guard';
+import { MSS_LOCAL_REPLAYS, MSS_UNAUTHORIZED_BODY, MssInboundGuard, MssSignedRoute } from './mss-inbound.guard';
 import { computeMssSignature } from './mss-signer';
+import { MSS_SHARED_STORE } from './mss-circuit';
+import { MssModule } from './mss.module';
 
 const FIXTURES = join(__dirname, '../../../../test/fixtures/mss');
 const vectors = JSON.parse(readFileSync(join(FIXTURES, 'signature-vectors.json'), 'utf8')) as {
@@ -67,6 +69,7 @@ describe('MssInboundGuard (đơn vị)', () => {
   let nowSpy: jest.SpyInstance;
   let warn: jest.SpyInstance;
   beforeEach(() => {
+    MSS_LOCAL_REPLAYS.clear();
     nowSpy = jest.spyOn(Date, 'now').mockReturnValue(TS * 1000);
     warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
     jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
@@ -75,8 +78,8 @@ describe('MssInboundGuard (đơn vị)', () => {
 
   const guard = (env: MssEnv = fullEnv()) => new MssInboundGuard(() => env);
 
-  it('chữ ký đúng (vector openssl): cho qua', () => {
-    expect(guard().canActivate(ctxOf(signedReq()))).toBe(true);
+  it('chữ ký đúng (vector openssl): cho qua', async () => {
+    expect(await guard().canActivate(ctxOf(signedReq()))).toBe(true);
   });
 
   it('lệch 301 giây: 401 với thân chung, không nói lý do', () => {
@@ -93,8 +96,8 @@ describe('MssInboundGuard (đơn vị)', () => {
     expect401(() => guard().canActivate(ctxOf(signedReq({ body: tampered }))));
   });
 
-  it('ký bằng MSS_INBOUND_SECRET_PREV: nhận và cảnh báo để gỡ khoá cũ', () => {
-    expect(guard().canActivate(ctxOf(signedReq({ sig: SIG_POST_PREV })))).toBe(true);
+  it('ký bằng MSS_INBOUND_SECRET_PREV: nhận và cảnh báo để gỡ khoá cũ', async () => {
+    expect(await guard().canActivate(ctxOf(signedReq({ sig: SIG_POST_PREV })))).toBe(true);
     expect(warn.mock.calls.some(([m]) => String(m).includes('MSS_INBOUND_SECRET_PREV'))).toBe(true);
   });
 
@@ -131,6 +134,124 @@ describe('MssInboundGuard (đơn vị)', () => {
     const dup = signedReq();
     (dup.headers as Record<string, unknown>)['x-mss-signature'] = [SIG_POST, SIG_POST];
     expect401(() => guard().canActivate(ctxOf(dup)));
+  });
+
+  describe('chống phát lại trong cửa sổ ±300 giây', () => {
+    const memoryStore = () => {
+      const keys = new Map<string, number>();
+      return {
+        keys,
+        setIfAbsent: jest.fn(async (key: string, _value: string, ttlMs: number) => {
+          if (keys.has(key)) return false;
+          keys.set(key, ttlMs);
+          return true;
+        }),
+      };
+    };
+    const withStore = (store: { setIfAbsent: jest.Mock }) => new MssInboundGuard(() => fullEnv(), store as never);
+    const outcome = async (g: MssInboundGuard, req = signedReq()) => {
+      try {
+        return await g.canActivate(ctxOf(req));
+      } catch (err) {
+        return err;
+      }
+    };
+
+    it('cùng một yêu cầu đã ký gửi lần hai: 401 thân chung, log ghi replay', async () => {
+      const g = withStore(memoryStore());
+      expect(await outcome(g)).toBe(true);
+      const second = await outcome(g);
+      expect(second).toBeInstanceOf(UnauthorizedException);
+      expect((second as UnauthorizedException).getResponse()).toEqual(MSS_UNAUTHORIZED_BODY);
+      expect(warn.mock.calls.some(([m]) => String(m).includes('replay'))).toBe(true);
+    });
+
+    it('replica khác đã nhận chữ ký này (kho chung báo đã có): 401 dù tiến trình này chưa thấy', async () => {
+      const g = withStore({ setIfAbsent: jest.fn().mockResolvedValue(false) });
+      expect(await outcome(g)).toBeInstanceOf(UnauthorizedException);
+    });
+
+    // Chữ ký v1 không phủ đường dẫn, và mỗi module có một bản cổng riêng: bộ nhớ dự phòng phải chung cả tiến trình.
+    it('Redis rớt: bản cổng của module khác cũng chặn chữ ký đã dùng', async () => {
+      const down = () => ({ setIfAbsent: jest.fn().mockRejectedValue(new Error('redis down')) });
+      expect(await outcome(withStore(down()))).toBe(true);
+      expect(await outcome(withStore(down()))).toBeInstanceOf(UnauthorizedException);
+    });
+
+    it('Redis chập chờn: nhận lúc Redis rớt, phát lại lúc Redis đã lên vẫn 401', async () => {
+      expect(await outcome(withStore({ setIfAbsent: jest.fn().mockRejectedValue(new Error('redis down')) }))).toBe(true);
+      expect(await outcome(withStore(memoryStore()))).toBeInstanceOf(UnauthorizedException);
+    });
+
+    it('không có kho chung (test, công cụ): vẫn chặn trong bộ nhớ tiến trình', async () => {
+      const g = guard();
+      expect(await outcome(g)).toBe(true);
+      expect(await outcome(g)).toBeInstanceOf(UnauthorizedException);
+    });
+
+    it('MSS gửi lại và ký lại với giờ mới: qua', async () => {
+      const g = withStore(memoryStore());
+      expect(await outcome(g)).toBe(true);
+      const ts = TS + 7;
+      nowSpy.mockReturnValue(ts * 1000);
+      expect(await outcome(g, signedReq({ ts, sig: computeMssSignature(vectors.secret, ts, ORDER_EVENT) }))).toBe(true);
+    });
+
+    it('khoá nhớ là băm, không chứa chữ ký thô, và sống lâu hơn cả cửa sổ giờ', async () => {
+      const store = memoryStore();
+      await outcome(withStore(store));
+      const [key, ttlMs] = [...store.keys.entries()][0]!;
+      expect(key).toMatch(/^tubu:mss:inbound-replay:[0-9a-f]{64}$/);
+      expect(key).not.toContain(SIG_POST.replace(/^v1=/, ''));
+      expect(ttlMs).toBeGreaterThanOrEqual(2 * 300 * 1000);
+    });
+
+    it('chữ ký sai không chiếm chỗ trong kho (không khoá được yêu cầu thật)', async () => {
+      const store = memoryStore();
+      const g = withStore(store);
+      const tampered = Buffer.from(ORDER_EVENT);
+      tampered[5] = tampered[5]! ^ 0x01;
+      expect(await outcome(g, signedReq({ body: tampered }))).toBeInstanceOf(UnauthorizedException);
+      expect(store.setIfAbsent).not.toHaveBeenCalled();
+      expect(await outcome(g)).toBe(true);
+    });
+
+    it('kho chung lỗi (Redis rớt): lần đầu vẫn qua, ghi log, và bộ nhớ tiến trình vẫn chặn lần phát lại', async () => {
+      const store = { setIfAbsent: jest.fn().mockRejectedValue(new Error('redis down')) };
+      const g = withStore(store);
+      expect(await outcome(g)).toBe(true);
+      expect(warn.mock.calls.some(([m]) => String(m).includes('kho chống phát lại'))).toBe(true);
+      expect(await outcome(g)).toBeInstanceOf(UnauthorizedException);
+    });
+
+    // Bộ kiểm chữ ký nhận cả `v1=<hex>` lẫn `<hex>` trần, hoa hay thường: mọi cách viết của cùng một chữ ký phải chung một khoá nhớ.
+    it.each([
+      ['bỏ tiền tố v1=', (sig: string) => sig.replace(/^v1=/, '')],
+      ['viết hoa phần hex', (sig: string) => `v1=${sig.replace(/^v1=/, '').toUpperCase()}`],
+      ['thêm khoảng trắng', (sig: string) => ` ${sig} `],
+    ])('phát lại bằng cách %s: vẫn 401', async (_label, rewrite) => {
+      expect(SIG_POST.startsWith('v1=')).toBe(true);
+      const store = memoryStore();
+      const g = withStore(store);
+      expect(await outcome(g)).toBe(true);
+      expect(await outcome(g, signedReq({ sig: rewrite(SIG_POST) }))).toBeInstanceOf(UnauthorizedException);
+      expect(store.keys.size).toBe(1);
+    });
+
+    it('MssModule xuất kho chung: cổng dựng trong module khác (admin, đơn, catalog-sync) cũng dùng Redis, không rơi về bộ nhớ riêng', () => {
+      const exported = Reflect.getMetadata('exports', MssModule) as unknown[];
+      expect(exported).toContain(MSS_SHARED_STORE);
+      expect(exported).toContain(MssInboundGuard);
+    });
+
+    it('GET thân rỗng không ghi kho: hai lần đọc trong cùng một giây có cùng chữ ký', async () => {
+      const store = memoryStore();
+      const g = withStore(store);
+      const get = () => ({ ...signedReq({ body: undefined, sig: SIG_EMPTY }), method: 'GET' });
+      expect(await outcome(g, get())).toBe(true);
+      expect(await outcome(g, get())).toBe(true);
+      expect(store.setIfAbsent).not.toHaveBeenCalled();
+    });
   });
 
   it('log từ chối không chứa thân hay chữ ký', () => {
@@ -196,7 +317,9 @@ describe('MssSignedRoute qua HTTP thật: parser giữ thân thô cho /api/integ
   const post = (path: string, body: Buffer, headers: Record<string, string>) =>
     fetch(`${base}${path}`, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body });
 
-  const sign = (body: Buffer | string, ts = Math.floor(Date.now() / 1000), secret = vectors.secret) => ({
+  // Mỗi lần ký một giờ riêng (lùi dần, vẫn trong cửa sổ 300 giây): cùng thân, cùng giây là cùng chữ ký và cổng coi là phát lại.
+  let signs = 0;
+  const sign = (body: Buffer | string, ts = Math.floor(Date.now() / 1000) - signs++, secret = vectors.secret) => ({
     'x-mss-key-id': vectors.keyId,
     'x-mss-timestamp': String(ts),
     'x-mss-signature': computeMssSignature(secret, ts, body),

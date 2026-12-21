@@ -19,6 +19,7 @@ import { safeEqualStrings } from '../../../common/safe-equal';
 import { Public } from '../../../common/decorators/public.decorator';
 import { PrismaService } from '../../../prisma/prisma.service';
 import type { Env } from '../../../config/env.validation';
+import { missingWebhookSecretMessage, unsignedWebhookAllowed } from '../../../common/unsigned-webhook';
 import { QUEUE_ZALO_OA_EVENTS } from '../../../jobs/queues';
 import { withQueueTimeout } from '../../../jobs/queue-timeout';
 import { safeErrorText } from '../../../common/prisma-log-safe';
@@ -102,10 +103,9 @@ export class ZaloOaWebhookController {
     @Req() req?: { rawBody?: Buffer; headers?: Record<string, string | string[] | undefined> },
   ) {
     if (!this.secret && !this.oaSecretKey) {
-      if (process.env.NODE_ENV === 'production') {
-        throw new UnauthorizedException('Webhook chưa cấu hình bí mật ở production.');
+      if (!unsignedWebhookAllowed()) {
+        throw new UnauthorizedException(missingWebhookSecretMessage('Webhook chưa cấu hình bí mật ở production.'));
       }
-      // Dev/test: bỏ qua cho dễ thử nghiệm.
     } else if (this.signingReady ? !this.verifySignature(body, signature, req) : !this.verifyToken(token)) {
       throw new UnauthorizedException('Chữ ký hoặc token webhook không hợp lệ.');
     }

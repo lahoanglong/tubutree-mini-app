@@ -23,6 +23,7 @@ import { Public } from '../../../common/decorators/public.decorator';
 import type { Env } from '../../../config/env.validation';
 import type { GomdonWebhookPayload } from './gomdon.types';
 import { GomdonWebhookService } from './gomdon-webhook.service';
+import { missingWebhookSecretMessage, unsignedWebhookAllowed } from '../../../common/unsigned-webhook';
 import { WebhookRejectCounterService } from '../../analytics/webhook-reject-counter.service';
 import { bearerToken, envFlagOn, gomdonHmacKeyProblem } from './gomdon-webhook-keys';
 
@@ -103,9 +104,9 @@ export class GomdonWebhookController implements OnModuleInit {
     this.hmacSecret = explicit || this.secret;
     const flag = String(config.get('GOMDON_WEBHOOK_ALLOW_QUERY_TOKEN', { infer: true }) ?? 'true').trim().toLowerCase();
     this.allowQueryToken = !['false', '0', 'off', 'no'].includes(flag);
-    if (!this.secret && !this.hmacSecret && process.env.NODE_ENV !== 'production') {
+    if (!this.secret && !this.hmacSecret && unsignedWebhookAllowed()) {
       this.logger.warn(
-        '⚠️ GOMDON_WEBHOOK_SECRET chưa đặt — webhook Gomdon đang CHẤP NHẬN MỌI REQUEST (chỉ cho dev/test). Production sẽ từ chối toàn bộ.',
+        '⚠️ GOMDON_WEBHOOK_SECRET chưa đặt — webhook Gomdon đang CHẤP NHẬN MỌI REQUEST (chỉ bộ test hoặc máy dev có ALLOW_UNSIGNED_WEBHOOKS=1).',
       );
     }
   }
@@ -165,11 +166,11 @@ export class GomdonWebhookController implements OnModuleInit {
 
   private assertAuthorized(tokens: Array<string | undefined>, req?: GomdonWebhookRequest): void {
     if (!this.secret && !this.hmacSecret) {
-      if (process.env.NODE_ENV === 'production') {
+      if (!unsignedWebhookAllowed()) {
         this.rejects.record('gomdon');
-        throw new UnauthorizedException('Webhook Gomdon chưa cấu hình bí mật ở production.');
+        throw new UnauthorizedException(missingWebhookSecretMessage('Webhook Gomdon chưa cấu hình bí mật ở production.'));
       }
-      this.logger.warn('Webhook Gomdon nhận request KHÔNG xác thực (GOMDON_WEBHOOK_SECRET trống — chỉ dev/test).');
+      this.logger.warn('Webhook Gomdon nhận request KHÔNG xác thực (GOMDON_WEBHOOK_SECRET trống — chỉ test hoặc máy dev đã mở rõ).');
       return;
     }
     if (this.verifyToken(tokens)) return;

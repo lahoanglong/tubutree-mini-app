@@ -231,6 +231,14 @@ describe('PancakeWebhookController.handle — đếm lần bị từ chối 401 
     expect(record).not.toHaveBeenCalled();
   });
 
+  it('NODE_ENV=development (mặc định khi máy chủ quên đặt) mà chưa cấu hình secret → 401, không lưu sự kiện', async () => {
+    process.env.NODE_ENV = 'development';
+    const { ctrl, record, create } = makeController('');
+    await expect(ctrl.handle(body, undefined)).rejects.toBeInstanceOf(UnauthorizedException);
+    expect(record).toHaveBeenCalledWith('pancake');
+    expect(create).not.toHaveBeenCalled();
+  });
+
   it('bí mật và token đã gửi không xuất hiện ở bất kỳ đối số nào của record', async () => {
     const { ctrl, record } = makeController(SECRET);
     await ctrl.handle(body, 'token-la-gui-len').catch(() => undefined);

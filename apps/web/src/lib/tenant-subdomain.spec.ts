@@ -49,6 +49,29 @@ describe('tenantSubdomain', () => {
   ])('%s → null (host thường hoặc subdomain hệ thống)', (host) => {
     expect(tenantSubdomain(host)).toBeNull();
   });
+
+  // Nhãn đi thẳng vào đường dẫn rewrite `/s/<nhãn>`: ký tự ngoài nhãn DNS đổi được đường dẫn hoặc sinh trang ISR rác.
+  it.each([
+    ['a?x=1.tubutree.com'],
+    ['a#b.tubutree.com'],
+    ['a%2fb.tubutree.com'],
+    ['a/b.tubutree.com'],
+    ['a\\b.tubutree.com'],
+    ['a b.tubutree.com'],
+    ['a_b.tubutree.com'],
+    ['-abc.tubutree.com'],
+    ['abc-.tubutree.com'],
+    ['ctv-ân.tubutree.com'],
+    [`${'a'.repeat(64)}.tubutree.com`],
+    ['a?x=1.localhost'],
+  ])('%s → null (nhãn không đúng dạng nhãn DNS)', (host) => {
+    expect(tenantSubdomain(host)).toBeNull();
+  });
+
+  it('nhãn DNS hợp lệ ngắn nhất và dài nhất vẫn là gian hàng', () => {
+    expect(tenantSubdomain('a.tubutree.com')).toBe('a');
+    expect(tenantSubdomain(`${'a'.repeat(63)}.tubutree.com`)).toBe('a'.repeat(63));
+  });
 });
 
 describe('isLegacyAppHost', () => {

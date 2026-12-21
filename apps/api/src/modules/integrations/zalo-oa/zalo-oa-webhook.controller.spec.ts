@@ -406,6 +406,18 @@ describe('ZaloOaWebhookController.handle (X-ZEvent-Signature, BAOMAT-06)', () =>
     await expect(ctrl.handle(signed, '', undefined, raw())).rejects.toBeInstanceOf(UnauthorizedException);
   });
 
+  it('NODE_ENV=development (mặc định khi máy chủ quên đặt) mà thiếu cả hai khoá → 401, không lưu tin', async () => {
+    const prev = process.env.NODE_ENV;
+    process.env.NODE_ENV = 'development';
+    try {
+      const { ctrl, create } = build({});
+      await expect(ctrl.handle(signed, undefined, undefined, raw())).rejects.toBeInstanceOf(UnauthorizedException);
+      expect(create).not.toHaveBeenCalled();
+    } finally {
+      process.env.NODE_ENV = prev;
+    }
+  });
+
   it('production mà thiếu cả hai khoá → 401 (fail-closed)', async () => {
     const prev = process.env.NODE_ENV;
     process.env.NODE_ENV = 'production';

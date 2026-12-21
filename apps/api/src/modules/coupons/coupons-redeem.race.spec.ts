@@ -200,3 +200,50 @@ describe('CouponsService.release — race', () => {
     if (settled[1]!.status === 'rejected') expect(((settled[1] as PromiseRejectedResult).reason as Error).message).toBe('Mã giảm giá đã hết lượt sử dụng.');
   });
 });
+
+/**
+ * Báo giá kiểm mã TRƯỚC transaction đặt đơn; giữa hai mốc còn cổng Giờ vàng, khoá giỏ, khoá tồn. Admin tắt mã bị lộ (hoặc mã hết
+ * hạn, bị xoá) trong khoảng đó thì lúc chốt phải từ chối và huỷ cả đơn, không để đơn mang mức giảm của mã đã dừng.
+ */
+describe('CouponsService.redeem — kiểm lại mã lúc chốt đơn', () => {
+  const HOUR = 3_600_000;
+  const live = (over: Record<string, unknown> = {}) =>
+    baseCoupon({ isActive: true, startAt: new Date(Date.now() - HOUR), endAt: new Date(Date.now() + HOUR), usageLimit: 5, perUserLimit: 0, ...over });
+
+  it('mã còn bật và trong hạn: ghi một lượt', async () => {
+    const { svc, redemptionsNow, usedCount } = setup(live());
+    await svc.redeem('SALE', 'u1', 'o1');
+    expect(redemptionsNow()).toHaveLength(1);
+    expect(usedCount()).toBe(1);
+  });
+
+  it.each([
+    ['admin vừa tắt mã', { isActive: false }, 'Mã giảm giá đã ngừng áp dụng.'],
+    ['mã vừa hết hạn', { endAt: new Date(Date.now() - 1000) }, /^Mã giảm giá đã hết hạn/],
+    ['mã chưa tới giờ mở', { startAt: new Date(Date.now() + HOUR) }, /^Mã giảm giá chưa dùng được/],
+  ])('%s: từ chối, không ghi lượt, không tăng đếm', async (_label, over, message) => {
+    const { svc, redemptionsNow, usedCount } = setup(live(over));
+    const err = await svc.redeem('SALE', 'u1', 'o1').catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(BadRequestException);
+    expect((err as Error).message).toMatch(message);
+    expect(redemptionsNow()).toHaveLength(0);
+    expect(usedCount()).toBe(0);
+  });
+
+  it('mã đã bị xoá: từ chối thay vì để đơn mang mức giảm mà không có lượt dùng', async () => {
+    const { svc, redemptionsNow } = setup(live());
+    await expect(svc.redeem('DA-XOA', 'u1', 'o1')).rejects.toBeInstanceOf(BadRequestException);
+    expect(redemptionsNow()).toHaveLength(0);
+  });
+
+  it('trong transaction đặt đơn: mã đã tắt làm cả đơn bị huỷ', async () => {
+    const { db, client, svc } = setup(live({ isActive: false }));
+    await expect(
+      client.$transaction(async (tx: any) => {
+        await tx.order.create({ data: { id: 'o1', userId: 'u1', status: 'CONFIRMED' } });
+        await svc.redeem('SALE', 'u1', 'o1', tx);
+      }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(db.rows('order')).toHaveLength(0);
+  });
+});

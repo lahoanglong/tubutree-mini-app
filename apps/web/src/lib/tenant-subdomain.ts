@@ -1,6 +1,8 @@
 /** Subdomain hệ thống, không phải gian hàng. */
 export const SYSTEM_SUBDOMAINS = ['www', 'admin', 'api', 'app', 'blog', 'mail'];
 
+const DNS_LABEL = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
+
 /**
  * Tên miền gốc mà `<tên>.<gốc>` mới là gian hàng. Khoá cứng theo tên miền (không đoán từ số nhãn của host) để host của nơi
  * triển khai như `*.vercel.app` hay `*.nip.io` không bị coi là gian hàng CTV. Đọc từ biến build (middleware chạy ở Edge,
@@ -36,8 +38,9 @@ export function tenantSubdomain(host: string, rootDomain: string = TENANT_ROOT_D
     }
   }
 
-  if (subdomain && SYSTEM_SUBDOMAINS.includes(subdomain)) return null;
-  return subdomain;
+  if (!subdomain || SYSTEM_SUBDOMAINS.includes(subdomain)) return null;
+  // Host do khách gửi và nhãn đi thẳng vào đường dẫn rewrite `/s/<nhãn>`: chỉ nhận đúng dạng nhãn DNS.
+  return DNS_LABEL.test(subdomain) ? subdomain : null;
 }
 
 /** Giá trị bật cờ LEGACY_APP_HOST_REDIRECT (biến lúc chạy, không phải NEXT_PUBLIC): `1`, `true`, `on`, `yes`. Trống hoặc giá trị khác = tắt. */

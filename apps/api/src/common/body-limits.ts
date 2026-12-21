@@ -1,6 +1,7 @@
 import { JwtService } from '@nestjs/jwt';
 import { json, urlencoded } from 'express';
 import { safeEqualStrings } from './safe-equal';
+import { missingWebhookSecretMessage, unsignedWebhookAllowed } from './unsigned-webhook';
 import type { ErrorRequestHandler, NextFunction, Request, RequestHandler, Response } from 'express';
 
 /**
@@ -321,8 +322,8 @@ export function createPancakeWebhookTokenGuard(onReject?: () => void): RequestHa
     if (!PANCAKE_WEBHOOK_ROUTE.test(req.path)) return next();
     const secret = process.env.PANCAKE_WEBHOOK_SECRET ?? '';
     if (!secret) {
-      if (process.env.NODE_ENV === 'production') return rejectWith(req, res, PANCAKE_TOKEN_MISSING_SECRET_MESSAGE);
-      return next(); // dev/test: bỏ qua như controller
+      if (!unsignedWebhookAllowed()) return rejectWith(req, res, missingWebhookSecretMessage(PANCAKE_TOKEN_MISSING_SECRET_MESSAGE));
+      return next(); // cùng luật với controller
     }
     const header = req.headers['x-webhook-token'];
     const token = Array.isArray(header) ? header[0] : header;

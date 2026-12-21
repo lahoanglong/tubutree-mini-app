@@ -82,6 +82,14 @@ describe('GomdonWebhookController — xác thực token chia sẻ', () => {
     expect(Reflect.getMetadata(HTTP_CODE_METADATA, GomdonWebhookController.prototype.handleWithPathToken)).toBe(200);
   });
 
+  it('NODE_ENV=development (mặc định khi máy chủ quên đặt) chưa đặt secret → 401 mọi request', async () => {
+    process.env.NODE_ENV = 'development';
+    const { controller, webhook } = make('');
+    await expect(controller.handle(body, undefined, undefined)).rejects.toBeInstanceOf(UnauthorizedException);
+    await expect(controller.handleWithPathToken('anything', body, undefined)).rejects.toBeInstanceOf(UnauthorizedException);
+    expect(webhook.receive).not.toHaveBeenCalled();
+  });
+
   it('dev/test chưa đặt secret → cho qua (có cảnh báo) để thử nghiệm', async () => {
     process.env.NODE_ENV = 'test';
     const { controller, webhook } = make('');
