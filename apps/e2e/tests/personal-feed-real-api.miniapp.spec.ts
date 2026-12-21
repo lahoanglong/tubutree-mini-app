@@ -42,10 +42,16 @@ async function slugsAboveGrid(page: Page): Promise<Set<string>> {
 }
 
 async function openSuggest(page: Page): Promise<void> {
+  // WebKit di động (project Zalo Mini App) không có mouse.wheel; Mini cuộn trong khung trang chứ không phải window, nên kéo chính khối Gợi ý vào màn.
   for (let i = 0; i < 40 && (await gridLinks(page).count()) === 0; i++) {
-    await page.mouse.wheel(0, 1200);
+    await page.evaluate(() => {
+      const el = document.querySelector('[data-testid="home-suggest"]');
+      if (el) el.scrollIntoView({ block: 'center' });
+      else window.scrollBy(0, window.innerHeight);
+    });
     await page.waitForTimeout(250);
   }
+  await gridLinks(page).first().scrollIntoViewIfNeeded().catch(() => undefined);
   await expect(gridLinks(page).first()).toBeVisible({ timeout: 20_000 });
 }
 

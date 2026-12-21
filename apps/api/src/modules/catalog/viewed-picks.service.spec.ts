@@ -2,6 +2,7 @@ import { CatalogService } from './catalog.service';
 import { CARD_PRODUCT_SELECT } from './card-select';
 import { HOME_PERSONAL_FEED_ENABLED_KEY, VIEWED_PICKS_POOL } from './viewed-picks';
 import { ZONE_PUBLIC_FLAG_KEY, closedZones, closedZonesExclusionWhere } from './zone-internal-preview';
+import { ZONES_ENABLED_KEY, ZONE_STOREFRONTS_KEY } from './zone-storefronts';
 import type { PrismaService } from '../../prisma/prisma.service';
 import type { SystemConfigService } from '../system-config/system-config.service';
 
@@ -27,7 +28,11 @@ const product = (id: string, over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
-function setup(flag: unknown, rows: { viewed: ReturnType<typeof product>[]; pool: ReturnType<typeof product>[] }, opts: { foodOpen?: boolean } = {}) {
+function setup(
+  flag: unknown,
+  rows: { viewed: ReturnType<typeof product>[]; pool: ReturnType<typeof product>[] },
+  opts: { foodOpen?: boolean; flowerOpen?: boolean; zonesLive?: boolean } = {},
+) {
   const calls: Record<string, unknown>[] = [];
   const findMany = jest.fn(async (args: Record<string, unknown>) => {
     calls.push(args);
@@ -45,8 +50,10 @@ function setup(flag: unknown, rows: { viewed: ReturnType<typeof product>[]; pool
   } as unknown as PrismaService;
   const values: Record<string, unknown> = {
     [HOME_PERSONAL_FEED_ENABLED_KEY]: flag,
-    [ZONE_PUBLIC_FLAG_KEY.flower]: true,
+    [ZONE_PUBLIC_FLAG_KEY.flower]: opts.flowerOpen ?? true,
     [ZONE_PUBLIC_FLAG_KEY.food]: opts.foodOpen ?? true,
+    // Như PROD sau khi mở khu: kệ chung (Bán chạy, danh sách...) ẩn mọi gian khu vì khu có trang riêng.
+    ...(opts.zonesLive ? { [ZONES_ENABLED_KEY]: true, [ZONE_STOREFRONTS_KEY]: { food: 'sf-food', flower: 'sf-flower' } } : {}),
   };
   const config = { get: jest.fn(async (key: string, fb?: unknown) => (key in values ? values[key] : fb)) } as unknown as SystemConfigService;
   return { svc: new CatalogService(prisma, config), calls, findMany, config };
@@ -111,6 +118,26 @@ describe('CatalogService.viewedPicks (GET /products/viewed-picks)', () => {
     expect(hide).toContain('storefront');
     expect(calls).toHaveLength(3);
     for (const q of calls) expect(whereJson(q)).toContain(hide);
+  });
+
+  it('khu đã mở (zones.enabled bật, Thực phẩm + Hoa công khai): món khu vẫn là món đã xem và ứng viên, không bị ẩn như kệ chung Homecare', async () => {
+    const { svc, calls } = setup(true, { viewed: [product('a')], pool: [product('b')] }, { zonesLive: true });
+    await svc.viewedPicks('a');
+    expect(calls).toHaveLength(3);
+    for (const q of calls) {
+      expect(whereJson(q)).not.toContain('sf-food');
+      expect(whereJson(q)).not.toContain('sf-flower');
+    }
+  });
+
+  it('khu đã mở nhưng Hoa đóng: chỉ loại hàng khu Hoa, hàng khu Thực phẩm vẫn gợi ý được', async () => {
+    const { svc, calls } = setup(true, { viewed: [product('a')], pool: [product('b')] }, { zonesLive: true, flowerOpen: false });
+    await svc.viewedPicks('a');
+    expect(calls).toHaveLength(3);
+    for (const q of calls) {
+      expect(whereJson(q)).toContain('sf-flower');
+      expect(whereJson(q)).not.toContain('sf-food');
+    }
   });
 
   it('chỉ hỏi tối đa 8 slug đầu (mới nhất), bỏ lặp', async () => {

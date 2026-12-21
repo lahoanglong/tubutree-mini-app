@@ -39,7 +39,12 @@ async function slugsAboveGrid(page: Page): Promise<Set<string>> {
 async function openSuggest(page: Page): Promise<void> {
   // Khối Gợi ý chỉ dựng khi gần tới khung nhìn (DeferUntilNear): cuộn dần cho tới khi lưới thật hiện.
   for (let i = 0; i < 40 && (await page.locator(GRID).count()) === 0; i++) {
-    await page.mouse.wheel(0, 1200);
+    // Khối Gợi ý chưa dựng thì chỉ có khung giữ chỗ: cuộn từng màn xuống cho tới khi nó dựng.
+    await page.evaluate(() => {
+      const el = document.querySelector('[data-testid="home-suggest"]');
+      if (el) el.scrollIntoView({ block: 'center' });
+      else window.scrollBy(0, window.innerHeight);
+    });
     await page.waitForTimeout(250);
   }
   await expect(page.locator(GRID)).toBeVisible({ timeout: 20_000 });

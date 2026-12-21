@@ -1452,10 +1452,11 @@ export class CatalogService {
     const slugs = normalizeViewedSlugs(rawSlugs, VIEWED_PICKS_SLUGS_MAX);
     if (slugs.length === 0 || !this.config) return [];
     if ((await this.config.get<unknown>(HOME_PERSONAL_FEED_ENABLED_KEY, false)) !== true) return [];
-    const [zone, closed, chodeliRaw] = await Promise.all([this.zoneHide(), closedZones(this.config), this.config.get<unknown>(CHODELI_STOREFRONT_ID_KEY, '')]);
+    const [closed, chodeliRaw] = await Promise.all([closedZones(this.config), this.config.get<unknown>(CHODELI_STOREFRONT_ID_KEY, '')]);
     const chodeli = typeof chodeliRaw === 'string' ? chodeliRaw : '';
-    // Như các khối gợi ý khác: bỏ cả gian bị ẩn (`zoneHide`) lẫn hàng của khu đang đóng công khai (trang chi tiết của chúng trả 404).
-    const hide = [zone.where, closedZonesExclusionWhere(closed)].filter((w): w is Prisma.ProductWhereInput => w !== null);
+    // Chỉ bỏ hàng của khu đang đóng công khai (trang chi tiết của chúng trả 404). KHÔNG dùng `zoneHide`: khi khu đã mở nó ẩn mọi gian khu khỏi kệ chung
+    // Homecare, còn gợi ý này chia chỗ theo khu khách đã xem nên phải thấy cả món đã xem lẫn ứng viên của khu Thực phẩm và Hoa.
+    const hide = [closedZonesExclusionWhere(closed)].filter((w): w is Prisma.ProductWhereInput => w !== null);
     const visible = (extra: Prisma.ProductWhereInput) => channelProductWhere({ ...PUBLIC_PRODUCT_WHERE, ...extra, ...(hide.length > 0 ? { AND: hide } : {}) });
     const ZONE_SELECT = {
       id: true,
