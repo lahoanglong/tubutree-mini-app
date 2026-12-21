@@ -298,6 +298,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'catalog.pdp_eco_swap_enabled',
+    group: 'display',
     label: 'Thẻ "Đổi xanh" trên trang sản phẩm (Mini App và web)',
     description: 'Trang sản phẩm hiện một thẻ gọn ở món có sự thật Giảm nhựa đã duyệt: lượng nhựa bớt được, số chai tương đương, nguồn và tối đa hai thành phần chính kèm ghi chú đã nhập ở sản phẩm. Cần bật cả cờ nhãn xanh. Chữ thẻ cần PO duyệt trước khi bật.',
     fallback: false,
