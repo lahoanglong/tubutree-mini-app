@@ -194,11 +194,13 @@ test.describe('Gợi ý theo món vừa xem, cờ BẬT, API thật', () => {
       await expect(page.locator('#browse-recent')).toHaveCount(1);
       await expect(page.locator('section#browse-recent + section[data-testid="home-suggest"]')).toHaveCount(0);
       const above = await slugsAboveGrid(page);
-      const expected = PF_EXPECTED_PICKS.filter((s) => !above.has(s));
+      // Món đã mua đứng ở dải Mua lại nên lưới không lặp lại.
+      const boughtSlugs = new Set<string>(purchased.items.map((i) => i.slug));
+      const expected = PF_EXPECTED_PICKS.filter((s) => !above.has(s) && !boughtSlugs.has(s));
       const grid = await gridSlugs(page);
       expect(expected.length, 'mọi gợi ý đều bị kệ trên chiếm: dữ liệu gieo sai').toBeGreaterThan(0);
       expect(grid.slice(0, expected.length)).toEqual(expected);
-      for (const s of PF_NEVER) expect(grid).not.toContain(s);
+      for (const s of [...PF_NEVER, ...boughtSlugs]) expect(grid).not.toContain(s);
       expect(await noHorizontalScroll(page), 'không cuộn ngang').toBe(true);
       await shot(page, `khach-cu-${size.name}`);
     });
