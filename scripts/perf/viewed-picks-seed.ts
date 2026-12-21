@@ -12,7 +12,9 @@ import fs from 'node:fs';
 
 const url = process.env.DATABASE_URL ?? '';
 if (!/^postgresql:\/\/tubu:tubu@127\.0\.0\.1:\d+\/tubutree$/.test(url)) {
-  console.error('TỪ CHỐI: DATABASE_URL phải là Postgres tạm postgresql://tubu:tubu@127.0.0.1:<cổng>/tubutree.');
+  console.error(
+    'TỪ CHỐI: DATABASE_URL phải là Postgres tạm postgresql://tubu:tubu@127.0.0.1:<cổng>/tubutree.',
+  );
   process.exit(2);
 }
 const N = Number(process.env.PF_PRODUCTS ?? 30_000);
@@ -21,7 +23,9 @@ const BIG = 10;
 const OUT = process.env.PF_SLUGS_OUT ?? '';
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
-const { PrismaClient } = require(path.resolve(__dirname, '../../apps/api/node_modules/@prisma/client')) as { PrismaClient: new (o: unknown) => any };
+const { PrismaClient } = require(
+  path.resolve(__dirname, '../../apps/api/node_modules/@prisma/client'),
+) as { PrismaClient: new (o: unknown) => any };
 const db = new PrismaClient({ datasources: { db: { url } } });
 
 /** Số giả ngẫu nhiên tất định trong [0,1) theo chỉ số + muối: hai lần chạy cùng phân phối. */
@@ -29,7 +33,10 @@ const rnd = (i: number, salt: number) => {
   const x = Math.sin(i * 12.9898 + salt * 78.233) * 43758.5453;
   return x - Math.floor(x);
 };
-const catOf = (i: number, k: number) => (rnd(i, 10 + k) < 0.4 ? `pfc-${Math.floor(rnd(i, 20 + k) * BIG)}` : `pfc-${BIG + Math.floor(rnd(i, 30 + k) * (CATS - BIG))}`);
+const catOf = (i: number, k: number) =>
+  rnd(i, 10 + k) < 0.4
+    ? `pfc-${Math.floor(rnd(i, 20 + k) * BIG)}`
+    : `pfc-${BIG + Math.floor(rnd(i, 30 + k) * (CATS - BIG))}`;
 
 async function main() {
   const t0 = Date.now();
@@ -75,10 +82,16 @@ async function main() {
   await db.$executeRawUnsafe('ANALYZE products');
   await db.$executeRawUnsafe('ANALYZE variations');
   const total = await db.product.count();
-  console.log(`seed viewed-picks: ${N} món đo + ${total - N} món khác (tổng ${total}) trong ${((Date.now() - t0) / 1000).toFixed(1)} s`);
+  console.log(
+    `seed viewed-picks: ${N} món đo + ${total - N} món khác (tổng ${total}) trong ${((Date.now() - t0) / 1000).toFixed(1)} s`,
+  );
   if (OUT) {
     // Slug mẫu cho bước đo: món của danh mục to lẫn nhỏ, và món của khu Thực phẩm/Hoa do seedZonesOn dựng.
-    const zone = await db.product.findMany({ where: { storefrontId: { not: null } }, select: { slug: true }, take: 400 });
+    const zone = await db.product.findMany({
+      where: { storefrontId: { not: null } },
+      select: { slug: true },
+      take: 400,
+    });
     const own = Array.from({ length: 2_000 }, (_, k) => `pf-perf-${Math.floor(rnd(k, 99) * N)}`);
     fs.writeFileSync(OUT, JSON.stringify({ own, zone: zone.map((z: { slug: string }) => z.slug) }));
   }
