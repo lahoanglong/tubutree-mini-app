@@ -104,7 +104,10 @@ test.describe('Mini App: gợi ý theo món vừa xem, cờ BẬT, API thật', 
     const clickedName = [...SLUG_BY_NAME].find(([, s]) => s === clicked)![0];
     await page.locator('[data-testid="home-suggest"]').getByRole('button', { name: clickedName, exact: true }).first().click();
     await page.waitForURL(new RegExp(`/product/${clicked}`));
-    await expect(page.getByText(clickedName).first()).toBeVisible({ timeout: 20_000 });
+    // Trang sản phẩm ghi lịch sử khi tải xong; Back sớm hơn thì món chưa vào dải. Trang chủ Mini còn giữ trong cây nên không chờ theo chữ được.
+    await expect
+      .poll(() => page.evaluate(() => (JSON.parse(localStorage.getItem('tubu_recently_viewed') ?? '[]') as { slug: string }[])[0]?.slug), { timeout: 20_000 })
+      .toBe(clicked);
     await page.goBack();
     await openSuggest(page);
     await expect.poll(() => firstRecentSlug(page), { timeout: 10_000 }).toBe(clicked);

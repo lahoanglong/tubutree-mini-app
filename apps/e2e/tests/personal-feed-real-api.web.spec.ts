@@ -143,7 +143,10 @@ test.describe('Gợi ý theo món vừa xem, cờ BẬT, API thật', () => {
         variationId: 'e2e-pf-v-second', productId: 'e2e-pf-p-second', slug: PF_SLUG.second, productName: PF_NAME.second, variationName: '', brand: 'Tubu', thumbnail: null,
         price: 35_000, salePrice: null, stock: 20, inStock: true, timesBought: 2, retailOnly: false, lastPurchasedAt: new Date(Date.now() - 3 * 86_400_000).toISOString(),
       };
-      await page.route(`${API}/me/purchased-items**`, (r) => r.fulfill({ json: { items: [bought], nextCursor: null } }));
+      await page.route(`${API}/me`, (r) => (r.request().method() === 'GET' ? r.fulfill({ json: user }) : r.fallback()));
+      // Dải "Mua lại món quen" cần ít nhất QUICK_REORDER_MIN (2) món còn bán.
+      const bought2 = { ...bought, variationId: 'e2e-pf-v-viewed', productId: 'e2e-pf-p-viewed', slug: PF_SLUG.viewed, productName: PF_NAME.viewed, price: 120_000 };
+      await page.route(`${API}/me/purchased-items**`, (r) => r.fulfill({ json: { items: [bought, bought2], nextCursor: null } }));
       await page.addInitScript((h) => {
         localStorage.setItem('tubu_web_session', '1');
         localStorage.setItem('tubu_recently_viewed', h);
