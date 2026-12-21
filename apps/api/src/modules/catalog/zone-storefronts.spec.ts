@@ -102,6 +102,20 @@ describe('CatalogService.list: gian hàng khu (TB-82)', () => {
     }
   });
 
+  it('tra theo slug (dải "Đã xem gần đây"): khu đã mở công khai thì món khu vẫn trả về như trang sản phẩm, không bị ẩn như danh sách chung', async () => {
+    const t = build({ ...ON, [ZONE_STOREFRONTS_KEY]: { ...ZONES, flower: 'sf_flower' }, 'zones.food_enabled': true, 'zones.flower_enabled': true });
+    await t.svc.list({ page: 1, limit: 20, slugs: 'rau,bo-hong,binh-tre' });
+    expect(wheres(t)).not.toContain('sf_food');
+    expect(wheres(t)).not.toContain('sf_flower');
+  });
+
+  it('tra theo slug: khu đang đóng công khai vẫn bị loại (trang sản phẩm của nó trả 404), khu mở thì không', async () => {
+    const t = build({ ...ON, [ZONE_STOREFRONTS_KEY]: { ...ZONES, flower: 'sf_flower' }, 'zones.food_enabled': true });
+    await t.svc.list({ page: 1, limit: 20, slugs: 'rau,bo-hong' });
+    expect(wheres(t)).toContain('sf_flower');
+    expect(wheres(t)).not.toContain('sf_food');
+  });
+
   it('lọc đúng một gian hàng khu: ra hàng của gian hàng đó, gian hàng khu còn lại vẫn bị ẩn', async () => {
     const t = build(ON);
     await t.svc.list({ page: 1, limit: 10, storefront: 'sf_food' });

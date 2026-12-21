@@ -802,11 +802,18 @@ export class CatalogService {
       filteredStorefront = await this.storefrontIdOf(query.storefront);
       where.storefrontId = filteredStorefront ?? { in: [] };
     }
-    const hidden = await this.zoneExcluded();
-    const flowerOff = await this.flowerOffId();
-    // Khu Hoa khi cờ tắt ẩn kể cả lúc lọc đúng gian hàng đó: Mini và khách vãng lai chưa có ô người nhận nên đặt hoa sẽ bị 400.
-    const zone = zoneExclusionWhere(hidden, filteredStorefront === flowerOff ? null : filteredStorefront);
-    if (zone) and.push(zone);
+    if (slugs !== undefined) {
+      // Tra đúng món theo slug (dải "Đã xem gần đây" lấy giá hiện hành của món khách đã mở): theo luật của trang sản phẩm, chỉ loại hàng khu đang đóng.
+      // Ẩn cả khu đã mở như danh sách chung thì dải không thấy món khu và còn xoá nó khỏi lịch sử trên máy khách (pruneRecentlyViewed).
+      const closed = this.config ? closedZonesExclusionWhere(await closedZones(this.config)) : null;
+      if (closed) and.push(closed);
+    } else {
+      const hidden = await this.zoneExcluded();
+      const flowerOff = await this.flowerOffId();
+      // Khu Hoa khi cờ tắt ẩn kể cả lúc lọc đúng gian hàng đó: Mini và khách vãng lai chưa có ô người nhận nên đặt hoa sẽ bị 400.
+      const zone = zoneExclusionWhere(hidden, filteredStorefront === flowerOff ? null : filteredStorefront);
+      if (zone) and.push(zone);
+    }
     if (and.length > 0) where.AND = and;
     return channelProductWhere(where);
   }
