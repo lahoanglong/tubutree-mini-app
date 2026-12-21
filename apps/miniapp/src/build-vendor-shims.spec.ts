@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { PREACT_COMPAT_FILE } from './build-preact-alias';
+import { PREACT_BUILD_FILES, PREACT_COMPAT_FILE } from './build-preact-alias';
 import zodShim, * as zodShimNamed from './build-zod-passthrough';
 import {
   LUCIDE_ICON_FILE,
@@ -88,6 +88,16 @@ describe('leakedReplacedVendors', () => {
       [PREACT_COMPAT_FILE, 12_000],
     ]);
     expect(leakedReplacedVendors(rendered)).toEqual([reactDom, react, scheduler]);
+  });
+
+  it('báo bản Preact thứ hai (tệp .mjs song song hay gói preact khác), không báo bộ tệp Preact đã định', () => {
+    const allowed = [...PREACT_BUILD_FILES];
+    const preactDir = PREACT_COMPAT_FILE.slice(0, -'compat/dist/compat.module.js'.length);
+    const twinHooks = `${preactDir}hooks/dist/hooks.mjs`;
+    const otherCopy = '/x/node_modules/.pnpm/preact@10.20.0/node_modules/preact/dist/preact.module.js';
+    const rendered = new Map<string, number>([...allowed.map((f) => [f, 1_000] as [string, number]), [twinHooks, 3_000], [otherCopy, 11_000]]);
+    expect(allowed).toHaveLength(5);
+    expect(leakedReplacedVendors(rendered)).toEqual([twinHooks, otherCopy]);
   });
 });
 

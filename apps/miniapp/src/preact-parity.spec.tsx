@@ -122,6 +122,113 @@ describe('ô nhập có kiểm soát dưới Preact giữ đúng giá trị đã
   });
 });
 
+describe('onChange nghe cả `input` lẫn `change` như React, mỗi lần đổi gọi một lần', () => {
+  function DateField({ calls }: { calls: string[] }) {
+    const [v, setV] = useState('2026-12-24');
+    return h('input', {
+      type: 'date',
+      value: v,
+      onChange: (e: Event) => {
+        const next = (e.currentTarget as HTMLInputElement).value;
+        calls.push(next);
+        setV(next);
+      },
+    });
+  }
+
+  it('WebView chỉ phát `change` khi chọn xong ngày: onChange vẫn chạy, ô giữ ngày mới', async () => {
+    const calls: string[] = [];
+    mount(h(DateField, { calls }));
+    const input = host.querySelector('input')!;
+    input.value = '2026-12-25';
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+    await flush();
+    expect(calls).toEqual(['2026-12-25']);
+    expect(input.value).toBe('2026-12-25');
+  });
+
+  it('hàm onChange gọi từ `change` vẫn nhận `nativeEvent` như mọi sự kiện compat', () => {
+    let native: unknown = null;
+    mount(h('input', { type: 'time', value: '09:00', onChange: (e: Event & { nativeEvent?: Event }) => (native = e.nativeEvent) }));
+    const input = host.querySelector('input')!;
+    input.value = '10:30';
+    const ev = new Event('change', { bubbles: true });
+    input.dispatchEvent(ev);
+    expect(native).toBe(ev);
+  });
+
+  it('phát cả `input` rồi `change`: onChange chỉ chạy một lần', async () => {
+    const calls: string[] = [];
+    mount(h(DateField, { calls }));
+    const input = host.querySelector('input')!;
+    input.value = '2026-12-26';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+    await flush();
+    expect(calls).toEqual(['2026-12-26']);
+    expect(input.value).toBe('2026-12-26');
+  });
+
+  it('ô chữ: gõ nhiều lần rồi rời ô (`change`) không gọi thêm', async () => {
+    const calls: string[] = [];
+    function Name() {
+      const [v, setV] = useState('');
+      return h('input', { value: v, onChange: (e: Event) => (calls.push((e.currentTarget as HTMLInputElement).value), setV((e.currentTarget as HTMLInputElement).value)) });
+    }
+    mount(h(Name, null));
+    const input = host.querySelector('input')!;
+    type(input, 'A');
+    type(input, 'An');
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+    await flush();
+    expect(calls).toEqual(['A', 'An']);
+  });
+
+  it('hàm xử lý gọi stopPropagation vẫn được trả ô về giá trị đã render', async () => {
+    function Stop() {
+      const [v, setV] = useState('1');
+      return h('input', {
+        value: v,
+        onChange: (e: Event) => {
+          e.stopPropagation();
+          setV((e.currentTarget as HTMLInputElement).value.replace(/\D/g, ''));
+        },
+      });
+    }
+    mount(h(Stop, null));
+    const input = host.querySelector('input')!;
+    type(input, '1x');
+    await flush();
+    expect(input.value).toBe('1');
+  });
+
+  it('`value={undefined}` kèm `defaultValue` là ô không kiểm soát như React: gõ được', async () => {
+    mount(h('input', { value: undefined, defaultValue: 'a' }));
+    const input = host.querySelector('input')!;
+    type(input, 'ab');
+    await flush();
+    expect(input.value).toBe('ab');
+  });
+});
+
+describe('autoFocus như React: ô được focus khi gắn vào trang, chỉ một lần', () => {
+  it('ô mới gắn có autoFocus thì được focus; render lại không giật focus về', async () => {
+    let rerender: () => void = () => undefined;
+    function Form() {
+      const [n, setN] = useState(0);
+      rerender = () => setN((x) => x + 1);
+      return h('div', null, h('input', { autoFocus: true, 'data-n': n }), h('button', { type: 'button' }));
+    }
+    mount(h(Form, null));
+    await flush();
+    expect(document.activeElement).toBe(host.querySelector('input'));
+    host.querySelector('button')!.focus();
+    rerender();
+    await flush();
+    expect(document.activeElement).toBe(host.querySelector('button'));
+  });
+});
+
 describe('thuộc tính inert viết kiểu React 18 (`inert: ""`)', () => {
   // jsdom không có `HTMLElement.inert`; trình duyệt thật (Chromium 102+, Safari 15.5+) có, và Preact gán qua thuộc tính DOM khi phần tử có nó.
   beforeAll(() => {
@@ -174,6 +281,22 @@ describe('useEffect của lượt render trước chạy xong trước sự ki�
     expect(host.querySelector('[role=dialog]')).not.toBeNull();
     document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     expect(seen).toEqual(['Escape']);
+  });
+
+  it('lượt render do cú chạm gây ra: effect chạy xong trước khi trình duyệt vẽ (trước tác vụ kế), như React 18', async () => {
+    let measured = 0;
+    function Panel() {
+      const [open, setOpen] = useState(false);
+      useEffect(() => {
+        if (open) measured += 1;
+      }, [open]);
+      return h('button', { type: 'button', onClick: () => setOpen(true) });
+    }
+    mount(h(Panel, null));
+    await new Promise((r) => setTimeout(r, 60));
+    host.querySelector('button')!.click();
+    await flush();
+    expect(measured).toBe(1);
   });
 
   it('không có sự kiện nào thì effect vẫn chạy sau khung hình như thường', async () => {

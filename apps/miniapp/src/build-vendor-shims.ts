@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import type { Plugin } from 'vite';
-import { REACT_RUNTIME_FILE } from './build-preact-alias';
+import { isStrayPreactFile, REACT_RUNTIME_FILE } from './build-preact-alias';
 
 /**
  * Bản build Mini thay các thư viện nặng mà app chỉ dùng một góc nhỏ bằng shim cùng API (Zalo cân tổng dung lượng gói):
@@ -12,8 +12,9 @@ import { REACT_RUNTIME_FILE } from './build-preact-alias';
  *   - `zmp-ui/esm/components/snackbar-provider` (SnackbarProvider + useSnackbar, kéo theo Icon và Progress của zmp-ui) → `build-snackbar-shim.ts`,
  *     hộp thông báo cùng API mà app dùng. Hai lối vào của zmp-ui (barrel `esm/index.js` và `esm/hooks/useSnackbar`) đều nhập thư mục này.
  * React thật (react, react-dom, `react/jsx-runtime`) không thay ở đây mà bằng alias Preact ở cả dev lẫn build (build-preact-alias.ts); bước cuối plugin này
- * vẫn chặn bản build còn mã React thật.
- * Chỉ áp cho build: dev gói sẵn zmp-ui/zmp-sdk bằng esbuild (optimizeDeps) nên vẫn chạy thư viện gốc; e2e chạy trên bản build thật.
+ * vẫn chặn bản build còn mã React thật hoặc tệp Preact ngoài bộ đã định (hai bản Preact).
+ * Chỉ áp cho build: dev gói sẵn zmp-ui/zmp-sdk bằng esbuild (optimizeDeps) nên vẫn chạy thư viện gốc, kể cả Sheet gốc. Phần lớn spec e2e Mini chạy trên dev;
+ * chỉ `pw-mini-www` (playwright.mini-www.config.ts) chạy trên bản build có các shim này.
  */
 export const SHEET_CONTENT_FILE = /[\\/]zmp-ui[\\/]esm[\\/]components[\\/]sheet[\\/]content\.js$/;
 export const ZMP_SDK_FILE = /[\\/]zmp-sdk[\\/]apis[\\/]/;
@@ -82,7 +83,7 @@ export function dropLucideNodeKeys(code: string, id: string): string | null {
 
 /** Module của gói đã thay (shim ở đây, hoặc React thật đã đổi sang Preact) mà vẫn có mã trong bản build (`renderedLength > 0`). */
 export function leakedReplacedVendors(rendered: ReadonlyMap<string, number>): string[] {
-  return [...rendered].filter(([id, len]) => len > 0 && (REPLACED_VENDOR_FILE.test(id) || REACT_RUNTIME_FILE.test(id))).map(([id]) => id);
+  return [...rendered].filter(([id, len]) => len > 0 && (REPLACED_VENDOR_FILE.test(id) || REACT_RUNTIME_FILE.test(id) || isStrayPreactFile(id))).map(([id]) => id);
 }
 
 export function vendorShimsPlugin(): Plugin {

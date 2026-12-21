@@ -22,3 +22,12 @@ export const PREACT_ALIASES: readonly { find: RegExp; replacement: string }[] = 
 
 /** Mã của React thật (react, react-dom, scheduler) không được còn trong bản build: còn là có lối nhập chưa qua alias (vd `react-dom/server`). */
 export const REACT_RUNTIME_FILE = /[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/;
+
+/** Các tệp Preact mà bản build được phép chứa. Tệp Preact khác (bản `.mjs`/`.js` song song, hay một bản preact thứ hai) nghĩa là hai bản Preact cùng chạy: hook mất trạng thái. */
+export const PREACT_BUILD_FILES: ReadonlySet<string> = new Set(
+  ['dist/preact.module.js', 'hooks/dist/hooks.module.js', 'compat/dist/compat.module.js', 'compat/client.mjs', 'jsx-runtime/dist/jsxRuntime.module.js'].map(preactFile),
+);
+
+export function isStrayPreactFile(id: string): boolean {
+  return /[\\/]node_modules[\\/]preact[\\/]/.test(id) && !PREACT_BUILD_FILES.has(id);
+}
