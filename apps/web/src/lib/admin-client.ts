@@ -39,7 +39,8 @@ import type {
   ZaloBridgeState,
   LaunchWatchDTO,
   NoelMetricsDTO,
-  NoelWindowDays } from '@tubutree/shared-types';
+  NoelWindowDays,
+  PromoRoiDTO } from '@tubutree/shared-types';
 
 export interface DealerApp {
   id: string;
@@ -1942,6 +1943,15 @@ export const getCouponAbuseReport = (days = 14) => apiFetch<CouponAbuseReportDTO
 
 /** Số liệu Noel Xanh cho tab Noel (chỉ ADMIN, 1/7/14 ngày giờ VN); API giữ kết quả 60 giây. */
 export const getNoelMetrics = (days: NoelWindowDays) => apiFetch<NoelMetricsDTO>(`/admin/analytics/noel?days=${days}`);
+
+/** Hiệu quả khuyến mãi và vòng quay của một sự kiện (chỉ ADMIN, chỉ đọc); API giữ kết quả 60 giây, biên lãi áp sau cache. */
+export const getPromoRoi = (eventId: string | null, marginPct: number | null) => {
+  const qs = new URLSearchParams();
+  if (eventId) qs.set('eventId', eventId);
+  if (marginPct !== null) qs.set('margin', String(marginPct));
+  const s = qs.toString();
+  return apiFetch<PromoRoiDTO>(`/admin/analytics/promo-roi${s ? `?${s}` : ''}`);
+};
 
 // ── Ô chọn (khách / sản phẩm / bậc đại lý), duyệt đánh giá, gói định kỳ (C-092) ──
 export interface AdminVariationHit {

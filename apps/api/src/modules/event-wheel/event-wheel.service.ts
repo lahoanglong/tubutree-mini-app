@@ -34,6 +34,7 @@ import {
   ORDER_199K,
   REFER_FRIEND,
   VIEW_PRODUCTS_3,
+  VOUCHER_VALID_DAYS,
   isFollowCode,
   parseEventConfig,
   phoneHashOf,

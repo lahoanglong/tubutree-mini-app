@@ -9,6 +9,8 @@ export const VIEW_PRODUCTS_3 = 'VIEW_PRODUCTS_3';
 export const DAILY_CHECKIN = 'DAILY_CHECKIN';
 export const REFER_FRIEND = 'REFER_FRIEND';
 export const ORDER_199K = 'ORDER_199K';
+/** Mã giảm trúng vòng quay dùng được trong số ngày này (hết hạn cuối ngày VN). Trang Hiệu quả khuyến mãi kéo kỳ đo theo đúng hạn này. */
+export const VOUCHER_VALID_DAYS = 30;
 export const FOLLOW_PREFIX = 'FOLLOW_';
 
 /** Sàn/mạng xã hội không có API kiểm tra follow: máy chủ chỉ đòi khách mở link trước, chờ đủ chừng này rồi mới cho nhận lượt. */

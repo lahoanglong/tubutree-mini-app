@@ -65,6 +65,7 @@ const EXPECTED: Record<string, Access> = {
   'GET /admin/analytics/funnel-by-source': ADMIN_ONLY,
   'GET /admin/analytics/launch-watch': ADMIN_ONLY,
   'GET /admin/analytics/noel': ADMIN_ONLY,
+  'GET /admin/analytics/promo-roi': ADMIN_ONLY,
   'GET /admin/analytics/purchase-funnel': ADMIN_ONLY,
   'GET /admin/analytics/retention-daily': ADMIN_ONLY,
   'GET /admin/analytics/zone-funnel': ADMIN_ONLY,
