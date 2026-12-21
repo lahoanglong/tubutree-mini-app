@@ -300,6 +300,11 @@ describe('giới hạn thân request (BAOMAT-01, BAOMAT-03, BAOMAT-08)', () => {
     });
     const parsedHeavy = (spy: jest.SpyInstance) => spy.mock.calls.some(([arg]) => typeof arg === 'string' && arg.length > 1_000_000);
 
+    it('chưa đặt secret mà NODE_ENV=development (mặc định khi máy chủ quên đặt): 401 trước khi parse thân', async () => {
+      delete process.env.PANCAKE_WEBHOOK_SECRET;
+      (process.env as Record<string, string | undefined>).NODE_ENV = 'development';
+      expect((await post('/api/webhooks/pancake', heavy)).status).toBe(401);
+    });
     it('đúng token: thân 2 MB / 50 000 nút qua parser và guard', async () => {
       process.env.PANCAKE_WEBHOOK_SECRET = SECRET;
       const spy = jest.spyOn(JSON, 'parse');

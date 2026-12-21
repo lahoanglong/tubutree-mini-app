@@ -18,6 +18,7 @@ import { Public } from '../../../common/decorators/public.decorator';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { WebhookRejectCounterService } from '../../analytics/webhook-reject-counter.service';
 import type { Env } from '../../../config/env.validation';
+import { missingWebhookSecretMessage, unsignedWebhookAllowed } from '../../../common/unsigned-webhook';
 import { QUEUE_PANCAKE_EVENTS } from '../../../jobs/queues';
 import { addGomdonJob } from '../gomdon/gomdon-queue';
 import { PANCAKE_EVENT_DONE, PANCAKE_EVENT_STATUS, PANCAKE_JOB_EVENT, pancakeDedupeKey } from './pancake-webhook-dedupe';
@@ -60,13 +61,12 @@ export class PancakeWebhookController {
     @Headers('x-webhook-token') token?: string,
   ) {
     // Pancake POS chỉ gửi Request Header tĩnh (không ký HMAC) → verify token chia sẻ.
-    // Fail-closed ở production: chưa cấu hình secret = từ chối ngay (không log secret).
+    // Chưa cấu hình secret = từ chối ngay (không log secret), trừ bộ test và máy dev đã mở rõ (common/unsigned-webhook.ts).
     if (!this.secret) {
-      if (process.env.NODE_ENV === 'production') {
+      if (!unsignedWebhookAllowed()) {
         this.rejects.record('pancake');
-        throw new UnauthorizedException('Webhook chưa cấu hình bí mật ở production.');
+        throw new UnauthorizedException(missingWebhookSecretMessage('Webhook chưa cấu hình bí mật ở production.'));
       }
-      // Dev/test: bỏ qua cho dễ thử nghiệm.
     } else if (!this.verifyToken(token)) {
       this.rejects.record('pancake');
       throw new UnauthorizedException('Token webhook không hợp lệ.');
