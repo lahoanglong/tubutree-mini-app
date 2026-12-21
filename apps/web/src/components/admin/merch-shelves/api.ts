@@ -82,4 +82,34 @@ export const suggestMerchPins = (key: string, exclude: readonly string[]) =>
 export const getMerchProduct = (productId: string, key: string) =>
   apiFetch<MerchProductView>(`${BASE}/product?productId=${encodeURIComponent(productId)}&${keyQuery(key)}`, { cache: 'no-store' });
 
+/** Khớp `apps/api/src/modules/merch-shelves/merch-order.service.ts`. */
+export type MerchOrderKind = 'home_banners' | 'home_combos';
+
+export interface MerchOrderItem {
+  id: string;
+  title: string;
+  detail: string | null;
+  images: string[];
+  startAt: string;
+  endAt: string;
+  /** Đã tới giờ chạy; false = sắp chạy. */
+  live: boolean;
+  audience: 'ALL' | 'NEW' | 'RETURNING' | null;
+}
+
+export interface MerchOrderView {
+  kind: MerchOrderKind;
+  version: string;
+  homeLimit: number;
+  truncated: boolean;
+  items: MerchOrderItem[];
+}
+
+// wave-preflight-ignore mock-api-fallback: chỉ gọi khi admin bấm "Banner Trang chủ"/"Combo Trang chủ" trong tab Xếp kệ; spec của panel tự mock
+export const getMerchOrder = (kind: MerchOrderKind) => apiFetch<MerchOrderView>(`${BASE}/order?kind=${kind}`, { cache: 'no-store' });
+
+/** Lưu thứ tự `ids` (đủ mọi mục đang có); danh sách đã đổi sau lần đọc `version` thì máy chủ trả 409 (`ORDER_CHANGED`). */
+export const saveMerchOrder = (kind: MerchOrderKind, version: string, ids: readonly string[]) =>
+  apiFetch<MerchOrderView>(`${BASE}/order`, { method: 'PUT', body: { kind, version, ids } });
+
 export const getEmptyEntrances = () => apiFetch<{ checkedAt: string; entrances: EmptyEntrance[] }>(`${BASE}/empty-entrances`, { cache: 'no-store' });

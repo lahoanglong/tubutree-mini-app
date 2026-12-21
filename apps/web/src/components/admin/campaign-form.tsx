@@ -203,7 +203,8 @@ export function CampaignForm({
           placement,
           image: image.trim(),
           audience,
-          sortOrder: order,
+          // Chỉ gửi khi admin đổi số: tab Xếp kệ có thể vừa xếp lại banner này trong lúc form đang mở, gửi số cũ sẽ đè thứ tự đó.
+          ...(order !== initial.sortOrder ? { sortOrder: order } : {}),
           isActive,
           startAt: startIso,
           endAt: endIso,

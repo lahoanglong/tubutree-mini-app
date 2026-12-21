@@ -3,14 +3,18 @@ import type { JwtPayload } from '@tubutree/shared-types';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { AllowStaff } from '../../common/staff-permissions';
-import { MerchProductQuery, MerchShelfKeyQuery, MerchSuggestQuery, SaveMerchShelfDto } from './dto/merch-shelf.dto';
+import { MerchOrderQuery, MerchProductQuery, MerchShelfKeyQuery, MerchSuggestQuery, SaveMerchOrderDto, SaveMerchShelfDto } from './dto/merch-shelf.dto';
+import { MerchOrderService } from './merch-order.service';
 import { MerchShelvesService } from './merch-shelves.service';
 
 @Roles('ADMIN')
 @AllowStaff('MARKETING')
 @Controller('admin/merch-shelves')
 export class MerchShelvesController {
-  constructor(private readonly shelves: MerchShelvesService) {}
+  constructor(
+    private readonly shelves: MerchShelvesService,
+    private readonly orders: MerchOrderService,
+  ) {}
 
   @Get()
   overview() {
@@ -41,5 +45,16 @@ export class MerchShelvesController {
   @Get('empty-entrances')
   emptyEntrances() {
     return this.shelves.emptyEntrances();
+  }
+
+  /** Thứ tự banner (`home_banners`) hoặc combo (`home_combos`) của Trang chủ, đúng thứ tự khách thấy. */
+  @Get('order')
+  order(@Query() q: MerchOrderQuery) {
+    return this.orders.get(q.kind);
+  }
+
+  @Put('order')
+  saveOrder(@CurrentUser() user: JwtPayload, @Body() dto: SaveMerchOrderDto) {
+    return this.orders.save(dto, user.sub);
   }
 }

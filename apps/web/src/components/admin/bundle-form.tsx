@@ -89,8 +89,9 @@ export function BundleForm({ initial, onDone, onCancel }: { initial?: AdminBundl
     setBusy(true);
     try {
       if (initial) {
-        const { kind: _kind, ...patch } = built.input;
-        await updateAdminBundle(initial.id, patch);
+        const { kind: _kind, sortOrder, ...rest } = built.input;
+        // Chỉ gửi thứ tự khi admin đổi số: tab Xếp kệ có thể vừa xếp lại combo này trong lúc form đang mở, gửi số cũ sẽ đè thứ tự đó.
+        await updateAdminBundle(initial.id, sortOrder === initial.sortOrder ? rest : { ...rest, sortOrder });
       } else {
         await createAdminBundle(built.input);
       }

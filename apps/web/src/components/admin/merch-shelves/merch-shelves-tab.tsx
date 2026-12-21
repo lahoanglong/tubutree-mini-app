@@ -10,7 +10,20 @@ import { ProductCard } from '@/components/mini/product-card';
 import { actionErrorText, loadErrorText } from '@/lib/admin-error-text';
 import { ApiError } from '@/lib/client-api';
 import type { Tone } from '@/lib/recycling';
-import { getEmptyEntrances, getMerchOverview, getMerchProduct, getMerchShelf, saveMerchShelf, suggestMerchPins, type MerchPinWarning, type MerchProductView, type MerchShelfSummary, type MerchShelfView } from './api';
+import {
+  getEmptyEntrances,
+  getMerchOverview,
+  getMerchProduct,
+  getMerchShelf,
+  saveMerchShelf,
+  suggestMerchPins,
+  type MerchOrderKind,
+  type MerchPinWarning,
+  type MerchProductView,
+  type MerchShelfSummary,
+  type MerchShelfView,
+} from './api';
+import { MerchOrderPanel } from './merch-order-panel';
 import { WARNING_TEXT, addPins, draftFromPin, draftFromProduct, draftIssues, isDirty, movePin, previewCards, removePin, toPinInputs, updatePin, type DraftPin } from './editor';
 
 const DEFAULT_KEY = 'home_featured';
@@ -196,11 +209,55 @@ function PinRow({
   );
 }
 
+type Mode = 'pins' | MerchOrderKind;
+const MODES: readonly { mode: Mode; label: string }[] = [
+  { mode: 'pins', label: 'Món ghim' },
+  { mode: 'home_banners', label: 'Banner Trang chủ' },
+  { mode: 'home_combos', label: 'Combo Trang chủ' },
+];
+
 /**
- * Xếp kệ: admin ghim tối đa 12 món lên đầu Trang chủ, Bán chạy (khi chưa đủ số bán thật) và từng danh mục. Sửa trên bản nháp, bấm Lưu mới ghi;
- * kệ bị người khác lưu trong lúc sửa thì máy chủ trả 409 và admin tải lại. Cờ `merch.shelves_enabled` tắt thì khách chưa thấy gì khác.
+ * Tab Xếp kệ: ghim món đầu kệ (Trang chủ, Bán chạy, danh mục) và xếp thứ tự banner, combo của Trang chủ. Phần đã mở được giữ nguyên (chỉ ẩn) khi đổi
+ * sang phần khác, nên bản nháp chưa lưu không mất; phần chưa mở thì chưa tải.
  */
 export function MerchShelvesTab() {
+  const [mode, setMode] = useState<Mode>('pins');
+  const [opened, setOpened] = useState<readonly Mode[]>(['pins']);
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-lg font-semibold text-stone-900">Xếp kệ</h2>
+        <div role="group" aria-label="Phần cần xếp" className="flex flex-wrap gap-1">
+          {MODES.map((m) => (
+            <button
+              key={m.mode}
+              type="button"
+              aria-pressed={mode === m.mode}
+              className={mode === m.mode ? BTN_PRIMARY : BTN_SECONDARY}
+              onClick={() => {
+                setMode(m.mode);
+                setOpened((o) => (o.includes(m.mode) ? o : [...o, m.mode]));
+              }}
+            >
+              {m.label}
+            </button>
+          ))}
+        </div>
+      </div>
+      {opened.map((m) => (
+        <div key={m} hidden={m !== mode}>
+          {m === 'pins' ? <PinShelves /> : <MerchOrderPanel kind={m} />}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * Món ghim: admin ghim tối đa 12 món lên đầu Trang chủ, Bán chạy (khi chưa đủ số bán thật) và từng danh mục. Sửa trên bản nháp, bấm Lưu mới ghi;
+ * kệ bị người khác lưu trong lúc sửa thì máy chủ trả 409 và admin tải lại. Cờ `merch.shelves_enabled` tắt thì khách chưa thấy gì khác.
+ */
+function PinShelves() {
   const qc = useQueryClient();
   const [shelfKey, setShelfKey] = useState(DEFAULT_KEY);
   const overview = useQuery({ queryKey: ['admin-merch-shelves'], queryFn: getMerchOverview });
@@ -318,7 +375,6 @@ export function MerchShelvesTab() {
   return (
     <div className="space-y-4">
       <div className="space-y-1">
-        <h2 className="text-lg font-semibold text-stone-900">Xếp kệ</h2>
         <p className="text-sm text-stone-600">Ghim tối đa {maxPins} món lên đầu kệ. Món hết hàng, bị ẩn hoặc hết khung giờ tự rơi khỏi kệ; phần còn lại vẫn xếp như hôm nay.</p>
       </div>
 

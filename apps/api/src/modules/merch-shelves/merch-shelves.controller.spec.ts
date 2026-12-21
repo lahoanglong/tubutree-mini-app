@@ -14,7 +14,7 @@ const ctx = (handler: (...args: never[]) => unknown, user: unknown): ExecutionCo
 describe('MerchShelvesController: quyền', () => {
   const guard = new RolesGuard(new Reflector());
   const proto = MerchShelvesController.prototype;
-  const handlers = [proto.overview, proto.get, proto.save, proto.suggest, proto.product, proto.emptyEntrances];
+  const handlers = [proto.overview, proto.get, proto.save, proto.suggest, proto.product, proto.emptyEntrances, proto.order, proto.saveOrder];
 
   it.each(handlers.map((h) => [h.name, h] as const))('%s: quản trị viên và nhân viên Marketing vào được', (_name, h) => {
     expect(guard.canActivate(ctx(h, { sub: 'a', role: 'ADMIN' }))).toBe(true);
@@ -34,7 +34,16 @@ describe('MerchShelvesController: tham số', () => {
     suggest: jest.fn().mockResolvedValue({ items: [] }),
     save: jest.fn().mockResolvedValue({}),
   };
-  const ctrl = new MerchShelvesController(svc as never);
+  const orders = { get: jest.fn().mockResolvedValue({}), save: jest.fn().mockResolvedValue({}) };
+  const ctrl = new MerchShelvesController(svc as never, orders as never);
+
+  it('xếp banner/combo: đọc theo loại, người lưu là người đang đăng nhập', async () => {
+    await ctrl.order({ kind: 'home_combos' });
+    expect(orders.get).toHaveBeenCalledWith('home_combos');
+    const dto = { kind: 'home_banners' as const, version: 'v', ids: ['a'] };
+    await ctrl.saveOrder({ sub: 'u-2', role: 'STAFF' } as never, dto);
+    expect(orders.save).toHaveBeenCalledWith(dto, 'u-2');
+  });
 
   it('`exclude` tách theo dấu phẩy, bỏ rỗng, tối đa 50 id', async () => {
     await ctrl.suggest({ key: 'home_featured', exclude: 'a,,b,' });
