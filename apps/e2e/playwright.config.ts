@@ -126,6 +126,8 @@ const ZONES_BULK_AUDIT = process.env.E2E_ZONES_BULK === '1' ? [] : [/zones-live-
 // Luồng lõi của khách ở đúng hai khổ chuẩn 390×844 và 1440×900: "Web Customer Mobile" là Pixel 7 (412px), "Web Customer" là 1280px.
 // Tên tệp không đuôi .web.spec.ts nên chỉ chạy ở hai project dưới.
 const CORE_VIEWPORT_SPEC = /(core-flows|legal-compliance)\.viewport\.spec\.ts/;
+// Kiểm toán khổ điện thoại 360/393px: tự đặt khổ, chạy ở project máy tính chỉ thêm ca bỏ qua.
+const MOBILE_ONLY_WEB = [/mobile-flow-audit-360-393\.web\.spec\.ts/];
 
 const allProjects: NonNullable<PlaywrightTestConfig['projects']> = [
   {
@@ -149,7 +151,7 @@ const allProjects: NonNullable<PlaywrightTestConfig['projects']> = [
     name: 'Web Customer',
     use: { ...devices['Desktop Chrome'], baseURL: WEB_URL },
     testMatch: /.*\.web\.spec\.ts/,
-    testIgnore: [...VISUAL_TOUR, ...DB_SPECS, ...ZONES_BULK_AUDIT],
+    testIgnore: [...VISUAL_TOUR, ...DB_SPECS, ...ZONES_BULK_AUDIT, ...MOBILE_ONLY_WEB],
   },
   {
     name: 'Web Customer Mobile',

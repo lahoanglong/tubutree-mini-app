@@ -194,6 +194,13 @@ describe('Trang quay quà (Mini App)', () => {
     expect(screen.queryByRole('button', { name: 'Mở Rương Vàng' })).toBeNull();
   });
 
+  it('thanh tiến độ rương có tên đọc được, cùng tên với web (axe aria-progressbar-name)', async () => {
+    m.post.mockResolvedValue({ ...state({ spins: 3 }), welcome: 0 });
+    render(<EventWheelPage path="/quay-qua" />);
+    const bar = await screen.findByRole('progressbar', { name: 'Tiến độ mở rương' });
+    expect(bar).toHaveAttribute('aria-valuenow', '3');
+  });
+
   const openWheel = async (s: object) => {
     m.post.mockResolvedValue({ ...s, welcome: 0 });
     render(<EventWheelPage path="/quay-qua" />);

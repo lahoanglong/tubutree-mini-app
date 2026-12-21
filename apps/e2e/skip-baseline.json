@@ -1,9 +1,9 @@
 {
   "comment": "Mốc ca bỏ qua của lượt pw-web chính (pw-skip-gate.mjs record). Chỉ ghi mốc mới có chủ đích, kèm lý do ở waves/tubu/pw-web-bo-qua.md.",
-  "total": 1335,
+  "total": 1337,
   "byGroup": {
     "a": 1162,
-    "b": 165,
+    "b": 167,
     "c": 8
   },
   "bySpec": {
@@ -61,6 +61,7 @@
     "merch-shelves.web.spec.ts": 3,
     "meta-pixel-events.web.spec.ts": 2,
     "mini-app-auto-open.web.spec.ts": 19,
+    "mobile-flow-audit-360-393.web.spec.ts": 2,
     "mss-catalog-preview.web.spec.ts": 9,
     "muaho-zone.web.spec.ts": 10,
     "nav-merge-web-fixes.web.spec.ts": 9,
