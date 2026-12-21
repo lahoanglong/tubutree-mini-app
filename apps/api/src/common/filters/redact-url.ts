@@ -13,10 +13,21 @@
 const REDACTED = '[REDACTED]';
 
 /** Tên tham số query coi là bí mật (so không phân biệt hoa thường, sau khi decode). */
-const SECRET_QUERY_KEYS = new Set(['token', 'secret', 'signature', 'sig', 'access_token']);
+const SECRET_QUERY_KEYS = new Set([
+  'token',
+  'secret',
+  'signature',
+  'sig',
+  'access_token',
+  'webhook_token',
+  'x-webhook-token',
+  'api_key',
+  'apikey',
+  'password',
+]);
 
-/** Đoạn đường dẫn ngay sau /webhooks/gomdon/ là token (route `@Post(':token')`). */
-const GOMDON_PATH_TOKEN = /(\/webhooks\/gomdon\/)[^/]+/i;
+/** Đoạn đường dẫn ngay sau /webhooks/gomdon/ là token (route `@Post(':token')`); gặp `//` thừa vẫn che đoạn kế tiếp. */
+const GOMDON_PATH_TOKEN = /(\/webhooks\/gomdon\/+)[^/]+/i;
 
 function decodeKey(raw: string): string {
   try {
@@ -44,7 +55,9 @@ export function redactUrl(url: string): string {
       const eq = pair.indexOf('=');
       if (eq < 0) return pair; // `?token` không có giá trị → không có gì để lộ
       const key = pair.slice(0, eq);
-      return SECRET_QUERY_KEYS.has(decodeKey(key).toLowerCase()) ? `${key}=${REDACTED}` : pair;
+      // `token[]=` / `token[a]=` (qs đọc thành mảng/object) vẫn mang khoá: so phần tên trước dấu `[`.
+      const name = decodeKey(key).toLowerCase().split('[')[0]!;
+      return SECRET_QUERY_KEYS.has(name) ? `${key}=${REDACTED}` : pair;
     })
     .join('&');
   return `${safePath}?${safeQuery}${fragment}`;

@@ -347,6 +347,15 @@ function gomdonChecks(env: Env): CheckResult[] {
       hint: 'Đặt GOMDON_WEBHOOK_SECRET và đưa cho Gomdon (header x-webhook-token hoặc đường dẫn /api/webhooks/gomdon/<token>); thiếu thì mọi webhook bị từ chối 401 và đơn thu gom không tự cập nhật.',
     }),
   );
+  const hmac = envValue(env, 'GOMDON_WEBHOOK_HMAC_SECRET');
+  if (hmac) {
+    const hmacTitle = 'Khoá ký webhook Gomdon (X-Gomdon-Signature)';
+    out.push(
+      hmac.length < MIN_WEBHOOK_SECRET_LENGTH
+        ? fail(G_GOMDON, 'env.gomdon.webhook_hmac_secret', hmacTitle, `GOMDON_WEBHOOK_HMAC_SECRET ${describeSecret(hmac)} (cần từ ${MIN_WEBHOOK_SECRET_LENGTH} ký tự)`, 'Khoá ký ngắn dễ bị dò: xin Gomdon cấp webhook_secret mới từ 32 ký tự (hoặc sinh bằng `openssl rand -hex 32`) rồi đặt giống nhau ở hai phía.')
+        : pass(G_GOMDON, 'env.gomdon.webhook_hmac_secret', hmacTitle, `GOMDON_WEBHOOK_HMAC_SECRET ${describeSecret(hmac)}`),
+    );
+  }
   const baseRaw = envValue(env, 'GOMDON_BASE_URL');
   if (baseRaw) {
     const u = parseUrl(baseRaw);

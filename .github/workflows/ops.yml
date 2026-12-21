@@ -148,6 +148,7 @@ jobs:
                 envstate GOMDON_WEBHOOK_SECRET
                 envstate GOMDON_WEBHOOK_HMAC_SECRET
                 envstate GOMDON_WEBHOOK_ALLOW_QUERY_TOKEN
+                envstate GOMDON_WEBHOOK_HEADER_ONLY
                 envstate ZALO_APP_ID
                 envstate ZALO_MINIAPP_ID
                 envstate ZALO_APP_SECRET
@@ -316,6 +317,7 @@ jobs:
                 envstate GOMDON_WEBHOOK_SECRET
                 envstate GOMDON_WEBHOOK_HMAC_SECRET
                 envstate GOMDON_WEBHOOK_ALLOW_QUERY_TOKEN
+                envstate GOMDON_WEBHOOK_HEADER_ONLY
                 envstate OPS_ALERT_WEBHOOK_URL
                 envstate OPS_ALERT_EMAIL_TO
                 envstate SMTP_HOST

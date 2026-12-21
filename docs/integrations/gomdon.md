@@ -186,6 +186,15 @@ Ghi chú trạng thái:
 3. Secret nằm trong URL thì log ứng dụng đã che (`apps/api/src/common/filters/redact-url.ts`), nhưng access
    log của Apache vẫn ghi nguyên URL. Hạn chế quyền đọc access log. Nếu log lộ ra ngoài thì đổi secret, và
    báo Gomdon cập nhật URL cùng lúc.
+   Cách bỏ hẳn secret khỏi URL (D3, 21/12): API nhận khoá qua header `x-webhook-token` hoặc
+   `Authorization: Bearer <secret>`, hoặc chữ ký `X-Gomdon-Signature`, song song với URL cũ. Khi Gomdon đã
+   gửi bằng một trong các cách đó, làm đúng thứ tự: (1) đăng ký lại URL không có secret
+   (`https://api.tubutree.com/api/webhooks/gomdon`); (2) đổi `GOMDON_WEBHOOK_SECRET` ở cả hai phía, vì khoá cũ
+   đã nằm trong access log và vẫn dùng được qua header; (3) mới đặt `GOMDON_WEBHOOK_HEADER_ONLY=true` (mặc
+   định tắt): khoá gửi trên URL không còn được nhận. Request mang khoá đúng trên URL thì log API nhắc tối đa
+   1 lần/giờ, kể cả khi cờ đã bật. Khoá ký (`GOMDON_WEBHOOK_HMAC_SECRET`, hoặc
+   `GOMDON_WEBHOOK_SECRET` khi không đặt) dưới 32 ký tự thì API ghi lỗi lúc khởi động và trang kiểm go-live
+   báo FAIL, nhưng vẫn nhận webhook để không rớt event.
 4. Nhờ Gomdon bắn thử một webhook, rồi kiểm:
    `SELECT "status","gomdonStatus","receivedAt","error" FROM "gomdon_webhook_events" ORDER BY "receivedAt" DESC LIMIT 5;`.
    Event của vận đơn không thuộc đơn nào của ta sẽ có trạng thái `IGNORED`. Như vậy là bình thường.
