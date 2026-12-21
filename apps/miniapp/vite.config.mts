@@ -7,6 +7,7 @@ import { dropOverriddenRootVarsPlugin } from './src/build-css-root-vars';
 import { dropDemoStoryPresetsPlugin } from './src/build-demo-story-presets';
 import { assertMiniappBuildEnv } from './src/build-env';
 import { hoistRepeatedStringsPlugin } from './src/build-hoist-strings';
+import { PREACT_ALIASES } from './src/build-preact-alias';
 import { unaliasModuleNamesPlugin } from './src/build-import-names';
 import { preloadTrim } from './src/build-preload-trim';
 import { shortChunkNamesPlugin } from './src/build-short-chunk-names';
@@ -73,15 +74,17 @@ export default defineConfig(({ command, mode }) => {
       restructureCssPlugin(),
       shortChunkNamesPlugin(),
     ],
-    // Hai bản React trong một bundle làm hook null; web dùng React 19 nên ép một bản duy nhất.
+    // Hai bản Preact trong một bundle làm hook null: ép một bản duy nhất.
     // shared-types phát hành CJS (dist); Vite gói sẵn CJS nên tên export qua `export *` không thấy được ("Importing binding name ... is not found")
     // khi Mini App lấy giá trị chạy thật (không chỉ kiểu). Trỏ thẳng vào mã nguồn TS như jest của API.
+    // react/react-dom trỏ về preact/compat ở cả dev và build (src/build-preact-alias.ts).
     resolve: {
-      dedupe: ['react', 'react-dom'],
-      alias: {
-        '@tubutree/shared-types': fileURLToPath(new URL('../../packages/shared-types/src/index.ts', import.meta.url)),
-        'resize-observer-polyfill': fileURLToPath(new URL('./src/build-resize-observer.ts', import.meta.url)),
-      },
+      dedupe: ['preact'],
+      alias: [
+        { find: '@tubutree/shared-types', replacement: fileURLToPath(new URL('../../packages/shared-types/src/index.ts', import.meta.url)) },
+        { find: 'resize-observer-polyfill', replacement: fileURLToPath(new URL('./src/build-resize-observer.ts', import.meta.url)) },
+        ...PREACT_ALIASES,
+      ],
     },
     esbuild: {
       legalComments: 'none',
@@ -122,10 +125,9 @@ export default defineConfig(({ command, mode }) => {
           // Tách thư viện nền (React + Router, ZMP SDK, React Query + Zustand) khỏi entry để gói khởi động gọn dưới ngưỡng entry của scripts/ci/bundle-budget.cjs;
           // KHÔNG gộp zmp-ui hay lucide-react vào vendor chung để giữ nguyên các chunk lazy (Sheet, icon trang quản trị).
           manualChunks(id) {
-            // Shim JSX của bản build (build-jsx-runtime.ts) nằm cùng chunk với React: chunk nhập JSX cùng chỗ với React, không sinh chunk mới.
-            if (/[\\/]src[\\/]build-jsx-runtime\.ts$/.test(id)) return 'vendor-react';
             if (!id.includes('node_modules')) return undefined;
-            if (/\/node_modules\/(react|react-dom|scheduler|react-router|react-router-dom|@remix-run\/router)\//.test(id)) {
+            // Chunk giữ tên vendor-react (scripts CI dò theo tên) dù React DOM đã đổi sang Preact (src/build-preact-alias.ts).
+            if (/\/node_modules\/(preact|react-router|react-router-dom|@remix-run\/router)\//.test(id)) {
               return 'vendor-react';
             }
             if (id.includes('/node_modules/zmp-sdk/')) {

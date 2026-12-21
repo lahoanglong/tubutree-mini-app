@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import type { Plugin } from 'vite';
+import { isStrayPreactFile, REACT_RUNTIME_FILE } from './build-preact-alias';
 
 /**
  * Bản build Mini thay các thư viện nặng mà app chỉ dùng một góc nhỏ bằng shim cùng API (Zalo cân tổng dung lượng gói):
@@ -10,9 +11,10 @@ import type { Plugin } from 'vite';
  *     thì build dừng: thêm thành phần đó thì phải kiểm lại shim, hoặc trả gói thật cho cả Sheet.
  *   - `zmp-ui/esm/components/snackbar-provider` (SnackbarProvider + useSnackbar, kéo theo Icon và Progress của zmp-ui) → `build-snackbar-shim.ts`,
  *     hộp thông báo cùng API mà app dùng. Hai lối vào của zmp-ui (barrel `esm/index.js` và `esm/hooks/useSnackbar`) đều nhập thư mục này.
- *   - `react/jsx-runtime` → `build-jsx-runtime.ts`: cùng ba hàm của runtime thật, xuất thành binding ES module để chỗ gọi JSX không phải đọc thuộc tính
- *     của object CommonJS (`j.jsx(…)` thành `a(…)`).
- * Chỉ áp cho build: dev gói sẵn zmp-ui/zmp-sdk bằng esbuild (optimizeDeps) nên vẫn chạy thư viện gốc; e2e chạy trên bản build thật.
+ * React thật (react, react-dom, `react/jsx-runtime`) không thay ở đây mà bằng alias Preact ở cả dev lẫn build (build-preact-alias.ts); bước cuối plugin này
+ * vẫn chặn bản build còn mã React thật hoặc tệp Preact ngoài bộ đã định (hai bản Preact).
+ * Chỉ áp cho build: dev gói sẵn zmp-ui/zmp-sdk bằng esbuild (optimizeDeps) nên vẫn chạy thư viện gốc, kể cả Sheet gốc. Phần lớn spec e2e Mini chạy trên dev;
+ * chỉ `pw-mini-www` (playwright.mini-www.config.ts) chạy trên bản build có các shim này.
  */
 export const SHEET_CONTENT_FILE = /[\\/]zmp-ui[\\/]esm[\\/]components[\\/]sheet[\\/]content\.js$/;
 export const ZMP_SDK_FILE = /[\\/]zmp-sdk[\\/]apis[\\/]/;
@@ -31,13 +33,9 @@ export const SHEET_SHIMS: Readonly<Record<string, string>> = {
 
 const shimPath = (file: string) => fileURLToPath(new URL(`./${file}`, import.meta.url));
 
-/** `react/jsx-runtime` xuất lại thành binding ES module (build-jsx-runtime.ts); chính tệp shim vẫn nhập runtime thật. */
-export const JSX_RUNTIME_SHIM_FILE = /[\\/]src[\\/]build-jsx-runtime\.ts$/;
-
 /** Đường dẫn shim cho một lệnh import, `null` nếu không thay. */
 export function resolveVendorShim(source: string, importer: string | undefined): string | null {
   const from = (importer ?? '').split('?')[0] ?? '';
-  if (source === 'react/jsx-runtime' && from && !JSX_RUNTIME_SHIM_FILE.test(from)) return shimPath('build-jsx-runtime.ts');
   const sheetShim = SHEET_SHIMS[source];
   if (sheetShim && SHEET_CONTENT_FILE.test(from)) return shimPath(sheetShim);
   if (ZMP_SDK_ZOD_IMPORT.test(source) && ZMP_SDK_FILE.test(from)) return shimPath('build-zod-passthrough.ts');
@@ -83,9 +81,9 @@ export function dropLucideNodeKeys(code: string, id: string): string | null {
   return LUCIDE_ICON_FILE.test(id) ? code.replace(LUCIDE_NODE_KEY, '') : null;
 }
 
-/** Module của gói đã thay mà vẫn có mã trong bản build (`renderedLength > 0`). */
+/** Module của gói đã thay (shim ở đây, hoặc React thật đã đổi sang Preact) mà vẫn có mã trong bản build (`renderedLength > 0`). */
 export function leakedReplacedVendors(rendered: ReadonlyMap<string, number>): string[] {
-  return [...rendered].filter(([id, len]) => len > 0 && REPLACED_VENDOR_FILE.test(id)).map(([id]) => id);
+  return [...rendered].filter(([id, len]) => len > 0 && (REPLACED_VENDOR_FILE.test(id) || REACT_RUNTIME_FILE.test(id) || isStrayPreactFile(id))).map(([id]) => id);
 }
 
 export function vendorShimsPlugin(): Plugin {

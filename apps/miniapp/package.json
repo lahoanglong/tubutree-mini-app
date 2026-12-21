@@ -19,6 +19,7 @@
     "@tubutree/design-tokens": "workspace:*",
     "@tubutree/shared-types": "workspace:*",
     "lucide-react": "^1.18.0",
+    "preact": "10.29.8",
     "qrcode": "^1.5.4",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",

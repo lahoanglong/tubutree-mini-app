@@ -54,6 +54,8 @@ async function open(page: import('@playwright/test').Page, api: Parameters<typeo
   await page.setViewportSize(size);
   await page.goto('/checkout');
   await expect(page.getByTestId('coupon-row')).toBeVisible({ timeout: 15_000 });
+  // Hàng hiện trước, số giảm về sau theo báo giá: đo khi hàng đã đủ, không đo giữa chừng.
+  if (state !== NONE) await expect(page.getByTestId('coupon-discount')).toBeVisible({ timeout: 15_000 });
 }
 
 for (const size of [{ width: 320, height: 568 }, { width: 375, height: 812 }]) {

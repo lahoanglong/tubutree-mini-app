@@ -13,6 +13,7 @@ Khách dùng cùng một cửa hàng qua Mini App và qua website. Hai bên ph�
 - Lệch cố ý mà route có ở cả hai nền tảng (cờ tính năng ẩn một lối vào, vd `SUBSCRIPTIONS_IN_MINIAPP`) ghi vào `gaps` của `route-map.json`: `id`, `flag` (`[file, tên cờ]`), `missingOn` (`miniapp` hoặc `web`), `reason`. `lint:parity` đỏ khi thiếu lý do hoặc cờ không còn trong file.
 - Trước khi báo xong chạy `pnpm lint:parity` (`scripts/check-platform-parity.mjs`). Đỏ khi thiếu dòng, thừa dòng, `skip` thiếu lý do, hoặc dòng không `pending` mà web không có `page.tsx`/`route.ts`. `--strict` coi `pending` là lỗi.
 - Thiết kế đầy đủ: `docs/2026-10-19-web-parity/01-thiet-ke.md`.
+- Mini App chạy Preact (preact/compat) thay React DOM ở dev, e2e và bản build (`apps/miniapp/src/build-preact-alias.ts`); vitest của Mini vẫn chạy React. Mã vẫn viết như React 18. Chỗ Preact khác React mà app dựa vào (ô nhập có kiểm soát, `inert: ''`, effect trước sự kiện chạm/phím kế) vá ở `apps/miniapp/src/preact-parity.ts`; gặp lệch mới thì vá ở đó kèm ca trong `preact-parity.spec.tsx`, không sửa rải rác.
 
 ## Bản đồ tính năng
 

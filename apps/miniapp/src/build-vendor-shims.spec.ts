@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { PREACT_BUILD_FILES, PREACT_COMPAT_FILE } from './build-preact-alias';
 import zodShim, * as zodShimNamed from './build-zod-passthrough';
 import {
   LUCIDE_ICON_FILE,
@@ -50,22 +51,9 @@ describe('resolveVendorShim', () => {
     expect(resolveVendorShim(ZOD_IMPORT, path.join(here, 'app.tsx'))).toBeNull();
   });
 
-  it('trỏ react/jsx-runtime về shim cho mọi bên nhập trừ chính shim (không thì shim tự nhập mình)', () => {
-    const shim = path.join(here, 'build-jsx-runtime.ts');
-    expect(resolveVendorShim('react/jsx-runtime', path.join(here, 'app.tsx'))).toBe(shim);
-    expect(resolveVendorShim('react/jsx-runtime', `${SHEET_CONTENT}?v=1`)).toBe(shim);
-    expect(resolveVendorShim('react/jsx-runtime', shim)).toBeNull();
-    expect(resolveVendorShim('react/jsx-runtime', `${shim}?v=1`)).toBeNull();
-    expect(resolveVendorShim('react/jsx-dev-runtime', path.join(here, 'app.tsx'))).toBeNull();
-  });
-
-  it('shim JSX xuất đúng ba hàm của runtime thật', async () => {
-    const runtime = await import('react/jsx-runtime');
-    const shim = await import('./build-jsx-runtime');
-    expect(Object.keys(shim).sort()).toEqual(['Fragment', 'jsx', 'jsxs']);
-    expect(shim.jsx).toBe(runtime.jsx);
-    expect(shim.jsxs).toBe(runtime.jsxs);
-    expect(shim.Fragment).toBe(runtime.Fragment);
+  it('không thay react/jsx-runtime: alias Preact (build-preact-alias.ts) trỏ JSX về runtime của Preact', () => {
+    expect(resolveVendorShim('react/jsx-runtime', path.join(here, 'app.tsx'))).toBeNull();
+    expect(resolveVendorShim('react/jsx-runtime', `${SHEET_CONTENT}?v=1`)).toBeNull();
   });
 });
 
@@ -83,6 +71,33 @@ describe('leakedReplacedVendors', () => {
       `${SDK_APIS}/external/zod/lib/types.mjs.js`,
     ]);
     expect(REPLACED_VENDOR_FILE.test(path.join(here, 'build-zod-passthrough.ts'))).toBe(false);
+  });
+
+  it('báo mã React thật còn trong bản build (Mini chạy Preact), không nhầm react-router hay preact/compat', () => {
+    const reactDom = '/x/node_modules/.pnpm/react-dom@18.3.1_react@18.3.1/node_modules/react-dom/cjs/react-dom.production.min.js';
+    const react = '/x/node_modules/.pnpm/react@18.3.1/node_modules/react/cjs/react.production.min.js';
+    const scheduler = '/x/node_modules/.pnpm/scheduler@0.23.2/node_modules/scheduler/cjs/scheduler.production.min.js';
+    const router = '/x/node_modules/.pnpm/react-router@6.28.0_react@18.3.1/node_modules/react-router/dist/index.js';
+    const routerDom = '/x/node_modules/.pnpm/react-router-dom@6.28.0/node_modules/react-router-dom/dist/index.js';
+    const rendered = new Map<string, number>([
+      [reactDom, 130_000],
+      [react, 8_000],
+      [scheduler, 4_000],
+      [router, 20_000],
+      [routerDom, 9_000],
+      [PREACT_COMPAT_FILE, 12_000],
+    ]);
+    expect(leakedReplacedVendors(rendered)).toEqual([reactDom, react, scheduler]);
+  });
+
+  it('báo bản Preact thứ hai (tệp .mjs song song hay gói preact khác), không báo bộ tệp Preact đã định', () => {
+    const allowed = [...PREACT_BUILD_FILES];
+    const preactDir = PREACT_COMPAT_FILE.slice(0, -'compat/dist/compat.module.js'.length);
+    const twinHooks = `${preactDir}hooks/dist/hooks.mjs`;
+    const otherCopy = '/x/node_modules/.pnpm/preact@10.20.0/node_modules/preact/dist/preact.module.js';
+    const rendered = new Map<string, number>([...allowed.map((f) => [f, 1_000] as [string, number]), [twinHooks, 3_000], [otherCopy, 11_000]]);
+    expect(allowed).toHaveLength(5);
+    expect(leakedReplacedVendors(rendered)).toEqual([twinHooks, otherCopy]);
   });
 });
 

@@ -156,11 +156,13 @@ test.describe('Vườn Xanh', () => {
     await expect(page.getByText('Góp quỹ trồng cây?')).toBeVisible();
     expect(api.callsTo('POST', '/game/tree/buy')).toHaveLength(0);
 
-    // React vẽ lại đồng bộ sau click nên nút bị khoá/`loading` ngay; gọi hai lần handler đã chụp từ trước
-    // mô phỏng hai cú chạm lọt vào trước lần vẽ lại — chỉ khoá `inFlight` trong TreeActions còn chặn được.
+    // Nút bị khoá/`loading` ngay ở lần vẽ lại sau click; gọi hai lần handler đã chụp từ trước mô phỏng hai cú chạm lọt vào trước lần vẽ lại,
+    // chỉ khoá `inFlight` trong TreeActions còn chặn được. Mini chạy Preact (build-preact-alias.ts): handler nằm ở `l.clickfalse` (`_listeners` rút gọn);
+    // còn `__reactProps$` khi chạy React.
     await page.getByRole('button', { name: 'Xác nhận' }).evaluate((el) => {
+      const rec = el as unknown as Record<string, Record<string, (e: unknown) => void> | undefined>;
       const propsKey = Object.keys(el).find((k) => k.startsWith('__reactProps$'));
-      const onClick = (el as unknown as Record<string, { onClick: (e: unknown) => void }>)[propsKey!]!.onClick;
+      const onClick = propsKey ? rec[propsKey]!.onClick! : rec.l!.clickfalse!;
       const ev = { preventDefault() {}, stopPropagation() {} };
       onClick(ev);
       onClick(ev);
