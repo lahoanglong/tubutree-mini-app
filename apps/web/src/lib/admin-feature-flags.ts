@@ -477,6 +477,14 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Lịch tự chạy 19:40 dừng. Vẫn chạy tay được khi "Đồng bộ thực đơn Chodeli" còn bật.',
   },
   {
+    key: 'catalog.partner_sync.enabled',
+    label: 'Đồng bộ đối tác (Chợ Deli + Hoa La Vie Est Belle)',
+    description: 'Cho đồng bộ giá, tồn, món mới và món ngừng bán từ danh mục B2C Chợ Deli (19:50) và web Hoa La Vie Est Belle (5:30) mỗi ngày, và cho nút "Đồng bộ ngay" ghi. Tắt thì nút chỉ xem thử. Không đổi tên, mô tả, ảnh; món mới chờ duyệt. Không chạy cùng lịch 19:40 "Đồng bộ thực đơn Chodeli".',
+    fallback: false,
+    onWarning: 'Mỗi ngày giá và tồn món Chợ Deli và Hoa La Vie Est Belle đổi theo nguồn, món vắng ở nguồn bị ẩn (quay lại thì tự hiện). Ẩn hoặc thêm quá nhiều món một lượt thì dừng và báo hộp thư admin. Tắt "tự chạy 19:40" của thực đơn Chodeli trước, nếu không phần Chợ Deli bị từ chối.',
+    offWarning: 'Không tự đồng bộ nữa; nút "Đồng bộ ngay" chỉ xem thử. Món đã sửa giữ nguyên.',
+  },
+  {
     key: 'food.muaho.enabled',
     group: 'zones',
     label: 'Đồng bộ hàng Mua hộ Chợ Deli (đặt trước)',

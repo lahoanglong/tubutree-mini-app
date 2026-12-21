@@ -177,6 +177,9 @@ export const IMAGE_COMPATIBLE_MIGRATIONS: readonly string[] = [
   // Chỉ thêm: 2 bảng mới catalog_hygiene_scans/catalog_hygiene_issues (khoá ngoại tới products, xoá dây chuyền) và dòng cờ
   // `catalog.hygiene_scan_enabled` = false; image cũ không đọc hai bảng này. Tạo index trên bảng mới rỗng, không khoá products lâu.
   '20261221000000_catalog_hygiene',
+  // Bảng mới partner_catalog_sync_runs (đồng bộ danh mục Chợ Deli B2C + Hoa LVEB, cờ catalog.partner_sync.enabled tắt): image cũ không đọc,
+  // không ghi bảng này; bảng rỗng nên tạo chỉ mục không khoá lâu, lock_timeout 5s.
+  '20261220120000_partner_catalog_sync_runs',
 ];
 
 /**

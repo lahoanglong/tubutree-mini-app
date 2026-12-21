@@ -1,0 +1,386 @@
+/**
+ * Kế hoạch đồng bộ danh mục đối tác (Chợ Deli B2C, Hoa La Vie Est Belle) vào gian hàng Tubu. THUẦN: không DB, không mạng, không đồng hồ,
+ * không sửa đầu vào. Chỉ đụng bốn thứ chủ giao (16/12 10:35): giá, tồn, món mới, ẩn món ngừng bán (và hiện lại món chính bộ này đã ẩn).
+ * Tên, mô tả, ảnh của món đã có KHÔNG bị ghi đè: đó là nội dung người đã biên tập trên Tubu.
+ *
+ * Luật an toàn:
+ * - Món "đáng ngờ" (đơn vị nguồn khác đơn vị đã biết, hoặc giá lệch quá 5 lần): không đổi giá, khuyến mãi, không nâng tồn, không hiện lại
+ *   nếu đang ẩn; chỉ được về tồn 0 khi nguồn báo hết hàng. Báo để người xem.
+ * - Ẩn hàng loạt: nguồn trống, nguồn đọc không trọn, hoặc số món ẩn vượt ngưỡng (max 3 món, 30% món đang bán) thì KHÔNG ẩn món nào.
+ *   Tạo hàng loạt (max 20 món, 50% món đang quản), đổi giá LVEB hàng loạt (max 5 món, 20% món đang bán) cũng dừng phần đó.
+ *   Người xem thử rồi bấm ghi thì chỉ được ghi khi MỌI món của phần đó nằm trong danh sách lượt xem thử đã xác nhận.
+ * - Chỉ hiện lại món có dấu ẩn của chính bộ này mà trạng thái người sửa được chưa đổi từ lúc ẩn; món người tắt tay giữ tắt.
+ * - Món bị từ chối duyệt trên Tubu: không đụng gì.
+ */
+
+export type PartnerSource = 'chodeli' | 'lveb';
+
+export const PRICE_MIN_VND = 1001;
+export const PRICE_MAX_VND = 100_000_000;
+const MAX_PRICE_RATIO = 5;
+const HIDE_FLOOR = 3;
+const HIDE_RATIO = 0.3;
+const CREATE_FLOOR = 20;
+const CREATE_RATIO = 0.5;
+const PRICE_FLOOR = 5;
+const PRICE_RATIO = 0.2;
+
+export interface FeedItem {
+  /** Mã ở nguồn: `Product.id` ERP, hoặc slug sản phẩm LVEB. */
+  key: string;
+  /** SKU Tubu: `CDL-<Product.id>` (hợp đồng v2.0 mục C1) hoặc `LVEB-<slug>`. */
+  sku: string;
+  name: string;
+  /** Đơn vị bán ERP; null với nguồn không có đơn vị. */
+  unit: string | null;
+  price: number;
+  inStock: boolean;
+  images: string[];
+  description: string;
+  tags: string[];
+  slugBase: string;
+}
+
+export type FeedRejectReason = 'INVALID_ITEM' | 'DUPLICATE_KEY' | 'PRICE_INVALID';
+
+export interface PartnerFeed {
+  items: FeedItem[];
+  /** false khi nguồn đọc không trọn (trang lỗi, chạm trần): món vắng mặt KHÔNG được coi là ngừng bán. */
+  complete: boolean;
+  rejected: { key: string | null; reason: FeedRejectReason }[];
+  /** SKU có ở nguồn nhưng dòng không dùng được (giá hỏng, trang chi tiết lỗi): không đụng, và KHÔNG ẩn. */
+  unreadable: string[];
+}
+
+/** Dấu của bộ đồng bộ trong `Variation.attributes.partnerSync`. */
+export interface SyncMark {
+  source?: PartnerSource;
+  key?: string;
+  unit?: string;
+  /** Chính bộ này đã ẩn món vì vắng ở nguồn. */
+  hold?: 'MISSING';
+  /** Dấu vân tay trạng thái người sửa được ngay sau lúc ẩn: lệch nghĩa là người đã đụng món, dấu ẩn hết hiệu lực. */
+  holdStamp?: string;
+}
+
+export interface ExistingItem {
+  productId: string;
+  variationId: string;
+  sku: string;
+  approvalStatus: 'APPROVED' | 'PENDING_REVIEW' | 'REJECTED';
+  productActive: boolean;
+  variationActive: boolean;
+  /** Khoá lạc quan khi ghi (đổi vì bất kỳ ai, kể cả việc nền): lệch thì dòng để lượt sau. */
+  productUpdatedAt: string;
+  productName: string;
+  /** Bộ đồng bộ thực đơn DAILY ghi đơn vị ở tên biến thể ("1 kg"), script nạp 16/12 ghi ở tên sản phẩm. */
+  variationName: string;
+  /** Dấu vân tay trạng thái người sửa được (tên, mô tả, ảnh, giá, khuyến mãi, bật/tắt…), không gồm số đếm việc nền. */
+  stateStamp: string;
+  /** Dấu vân tay của chính món này nếu bị ẩn (sản phẩm và biến thể tắt), để ghi vào dấu ẩn. */
+  hiddenStamp: string;
+  retailPrice: number;
+  variationSalePrice: number | null;
+  productSalePrice: number | null;
+  stock: number;
+  mark: SyncMark | null;
+  /** Sản phẩm có hơn một biến thể: bộ này không quản (món của nguồn luôn một biến thể). */
+  multiVariation: boolean;
+}
+
+export interface RowOp {
+  productId: string;
+  variationId: string;
+  sku: string;
+  key: string | null;
+  productUpdatedAt: string;
+  /** Nhận SKU cũ `CDL-<8 ký tự cuối>` về đúng `CDL-<Product.id>`. */
+  newSku?: string;
+  price?: { from: number; to: number };
+  clearVariationSale?: true;
+  clearProductSale?: true;
+  stock?: { from: number; to: number };
+  unit?: string;
+  hide?: true;
+  holdStamp?: string;
+  unhide?: true;
+  /** Dấu ẩn đã hết hiệu lực (người đã bật lại hay sửa món): xoá để lần ẩn tay sau không bị bộ này bật lại. */
+  clearHold?: true;
+}
+
+export interface CreateOp {
+  item: FeedItem;
+  stock: number;
+}
+
+export type PlanRejectReason = FeedRejectReason | 'PRICE_JUMP' | 'UNIT_CHANGED' | 'REJECTED_ON_TUBU' | 'SKU_TAKEN' | 'NO_IMAGE' | 'LEGACY_AMBIGUOUS' | 'MULTI_VARIATION';
+export type HaltReason = 'EMPTY_FEED' | 'FEED_INCOMPLETE' | 'TOO_MANY_HIDES' | 'TOO_MANY_CREATES' | 'TOO_MANY_PRICES';
+
+export interface PlanCounts {
+  create: number;
+  price: number;
+  stockUp: number;
+  stockOut: number;
+  hide: number;
+  unhide: number;
+  adopt: number;
+  reject: number;
+}
+
+/** SKU của các phần bị dừng vì vượt ngưỡng: lượt xem thử lưu lại, lượt ghi chỉ được làm đúng các món này. */
+export interface ConfirmSkus {
+  hide: string[];
+  create: string[];
+  price: string[];
+}
+
+export interface PartnerPlan {
+  ops: RowOp[];
+  create: CreateOp[];
+  reject: { key: string | null; sku?: string; reason: PlanRejectReason }[];
+  halted: HaltReason[];
+  /** Món sẽ ẩn nhưng chưa ẩn vì lượt dừng phần ẩn. */
+  hideBlocked: number;
+  createBlocked: number;
+  priceBlocked: number;
+  confirmable: ConfirmSkus;
+  /** Món còn ở nguồn nhưng người đã tắt trên Tubu: giữ tắt. */
+  keptOff: number;
+  /** Món mới ở nguồn đang hết hàng: chưa tạo, lượt sau có hàng sẽ tạo. */
+  newOutOfStock: number;
+  counts: PlanCounts;
+}
+
+export interface PlanOptions {
+  source: PartnerSource;
+  stockLevel: number;
+  /** SKU của feed đang thuộc biến thể NGOÀI tập đang quản (gian hàng khác): không tạo trùng, không nhận về. */
+  takenSkus: ReadonlySet<string>;
+  /** SKU người đã thấy ở lượt xem thử rồi bấm ghi. Lịch tự chạy không bao giờ có. */
+  confirmed?: { hide: ReadonlySet<string>; create: ReadonlySet<string>; price: ReadonlySet<string> };
+}
+
+/** Giá là số nguyên đồng trong khoảng bán được của Tubu; không làm tròn (12.499,5 là lỗi dữ liệu). */
+export function validPrice(value: unknown): number | null {
+  return typeof value === 'number' && Number.isInteger(value) && value >= PRICE_MIN_VND && value <= PRICE_MAX_VND ? value : null;
+}
+
+/** SKU cũ do script nạp 16/12 sinh: `CDL-` + 8 ký tự cuối của id ERP, viết hoa. */
+export function legacyChodeliSuffix(sku: string): string | null {
+  const m = /^CDL-([A-Z0-9]{8})$/.exec(sku);
+  return m ? m[1]! : null;
+}
+
+const fold = (s: string) => s.normalize('NFC').trim().toLowerCase();
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** Script nạp 16/12 ghi tên món "Tên (đơn vị)", trừ khi tên đã có đơn vị: đơn vị phải đứng thành từ riêng trong tên ("kg" không khớp "g"). */
+export function unitInName(name: string, unit: string): boolean {
+  const u = fold(unit);
+  if (u === '') return false;
+  return new RegExp(`(^|[\\s(/,-])${escapeRe(u)}($|[\\s)/,.-])`, 'u').test(fold(name));
+}
+
+const isActive = (e: ExistingItem) => e.productActive && e.variationActive;
+const allIn = (skus: readonly string[], allowed: ReadonlySet<string> | undefined) => allowed !== undefined && skus.every((s) => allowed.has(s));
+
+/** SKU cũ -> dòng feed nhận về. Đúng một dòng feed có 8 ký tự cuối khớp, SKU đích chưa ai giữ, và không hai món cũ cùng tranh một dòng. */
+function legacyAdoptions(feed: PartnerFeed, managed: readonly ExistingItem[], bySku: ReadonlyMap<string, ExistingItem>, taken: ReadonlySet<string>) {
+  const adopt = new Map<string, FeedItem>();
+  const ambiguous = new Set<string>();
+  const feedSkus = new Set(feed.items.map((it) => it.sku));
+  const byTail = new Map<string, FeedItem[]>();
+  for (const it of feed.items) {
+    if (it.key.length <= 8) continue;
+    const tail = it.key.slice(-8).toUpperCase();
+    byTail.set(tail, [...(byTail.get(tail) ?? []), it]);
+  }
+  const claims = new Map<string, { item: FeedItem; olds: string[] }>();
+  for (const e of managed) {
+    const tail = legacyChodeliSuffix(e.sku);
+    if (!tail || feedSkus.has(e.sku)) continue;
+    const hits = byTail.get(tail) ?? [];
+    if (hits.length === 0) continue;
+    const target = hits[0]!;
+    if (hits.length > 1 || bySku.has(target.sku) || taken.has(target.sku)) {
+      ambiguous.add(e.sku);
+      continue;
+    }
+    const c = claims.get(target.sku) ?? { item: target, olds: [] };
+    c.olds.push(e.sku);
+    claims.set(target.sku, c);
+  }
+  for (const { item, olds } of claims.values()) {
+    if (olds.length > 1) olds.forEach((o) => ambiguous.add(o));
+    else adopt.set(olds[0]!, item);
+  }
+  return { adopt, ambiguous };
+}
+
+interface MatchedRow {
+  e: ExistingItem;
+  it: FeedItem;
+  /** Đơn vị lệch hoặc giá nhảy: không đổi giá/khuyến mãi, không nâng tồn, không hiện lại. */
+  suspect: boolean;
+  price?: { from: number; to: number };
+  /** Giá nguồn đã đổi nhưng phần giá bị dừng: món đang ẩn thì giữ ẩn, không bán lại với giá cũ. */
+  priceHeld?: true;
+}
+
+export function planPartnerSync(feed: PartnerFeed, existing: readonly ExistingItem[], opts: PlanOptions): PartnerPlan {
+  const reject: PartnerPlan['reject'] = feed.rejected.map((r) => ({ key: r.key, reason: r.reason }));
+  const managed: ExistingItem[] = [];
+  for (const e of existing) {
+    if (e.multiVariation) reject.push({ key: null, sku: e.sku, reason: 'MULTI_VARIATION' });
+    else managed.push(e);
+  }
+  const activeCount = managed.filter((e) => isActive(e) && e.approvalStatus !== 'REJECTED').length;
+  const bySku = new Map(managed.map((e) => [e.sku, e]));
+  const { adopt, ambiguous } = opts.source === 'chodeli' ? legacyAdoptions(feed, managed, bySku, opts.takenSkus) : { adopt: new Map<string, FeedItem>(), ambiguous: new Set<string>() };
+  for (const sku of ambiguous) reject.push({ key: null, sku, reason: 'LEGACY_AMBIGUOUS' });
+  const adoptedTargets = new Set([...adopt.values()].map((it) => it.sku));
+
+  const itemFor = new Map<string, FeedItem>(feed.items.map((it) => [it.sku, it]));
+  for (const [oldSku, it] of adopt) itemFor.set(oldSku, it);
+
+  const matched = new Set<string>(feed.unreadable);
+  const rows: MatchedRow[] = [];
+  for (const e of managed) {
+    const it = itemFor.get(e.sku);
+    if (!it || matched.has(e.sku)) continue;
+    matched.add(e.sku);
+    if (e.approvalStatus === 'REJECTED') {
+      reject.push({ key: it.key, sku: e.sku, reason: 'REJECTED_ON_TUBU' });
+      continue;
+    }
+    // Món cũ chưa có dấu đơn vị: đối chiếu với tên món hoặc tên biến thể, để giá của 100g không đè lên món đang bán theo kg.
+    const unitOk = it.unit === null || (e.mark?.unit !== undefined ? e.mark.unit === it.unit : unitInName(e.productName, it.unit) || unitInName(e.variationName, it.unit));
+    if (!unitOk) {
+      reject.push({ key: it.key, sku: e.sku, reason: 'UNIT_CHANGED' });
+      rows.push({ e, it, suspect: true });
+      continue;
+    }
+    if (e.retailPrice === it.price) {
+      rows.push({ e, it, suspect: false });
+      continue;
+    }
+    const ratio = Math.max(e.retailPrice, it.price) / Math.max(1, Math.min(e.retailPrice, it.price));
+    if (e.retailPrice > 0 && ratio > MAX_PRICE_RATIO) {
+      reject.push({ key: it.key, sku: e.sku, reason: 'PRICE_JUMP' });
+      rows.push({ e, it, suspect: true });
+    } else rows.push({ e, it, suspect: false, price: { from: e.retailPrice, to: it.price } });
+  }
+
+  const halted: HaltReason[] = [];
+  const confirmable: ConfirmSkus = { hide: [], create: [], price: [] };
+
+  // Giá LVEB đọc từ trang web: lỗi đọc đồng loạt (đổi giao diện, giá "từ …") sẽ đổi giá mọi món cùng lúc. Chợ Deli đã có rào giá DAILY phía ERP.
+  const priced = rows.filter((r) => r.price).map((r) => r.e.sku);
+  let priceBlocked = 0;
+  if (opts.source === 'lveb' && priced.length > Math.max(PRICE_FLOOR, Math.floor(activeCount * PRICE_RATIO)) && !allIn(priced, opts.confirmed?.price)) {
+    halted.push('TOO_MANY_PRICES');
+    priceBlocked = priced.length;
+    confirmable.price = priced;
+    for (const r of rows) {
+      if (!r.price) continue;
+      delete r.price;
+      r.priceHeld = true;
+    }
+  }
+
+  const ops: RowOp[] = [];
+  let keptOff = 0;
+  for (const { e, it, suspect, price, priceHeld } of rows) {
+    const op: RowOp = { productId: e.productId, variationId: e.variationId, sku: e.sku, key: it.key, productUpdatedAt: e.productUpdatedAt };
+    if (adopt.has(e.sku)) op.newSku = it.sku;
+    if (!suspect) {
+      if (it.unit !== null && e.mark?.unit === undefined) op.unit = it.unit;
+      if (price) op.price = price;
+      // Tubu thu salePrice ?? retailPrice: giá khuyến mãi không còn thấp hơn giá niêm yết thì bỏ, đúng chỗ bị lệch.
+      const listPrice = op.price?.to ?? e.retailPrice;
+      if (e.variationSalePrice !== null && e.variationSalePrice >= listPrice) op.clearVariationSale = true;
+      if (e.productSalePrice !== null && e.productSalePrice >= listPrice) op.clearProductSale = true;
+    }
+    if (!it.inStock && e.stock > 0) op.stock = { from: e.stock, to: 0 };
+    else if (it.inStock && !suspect && e.stock < opts.stockLevel) op.stock = { from: e.stock, to: opts.stockLevel };
+
+    if (!isActive(e)) {
+      const ownHold = e.mark?.hold === 'MISSING' && e.mark.holdStamp === e.stateStamp;
+      if (!ownHold) {
+        keptOff += 1;
+        if (e.mark?.hold) op.clearHold = true;
+      } else if (!suspect && !priceHeld) op.unhide = true;
+    } else if (e.mark?.hold) op.clearHold = true;
+
+    if (op.newSku || op.price || op.clearVariationSale || op.clearProductSale || op.stock || op.unit || op.unhide || op.clearHold) ops.push(op);
+  }
+
+  const create: CreateOp[] = [];
+  let newOutOfStock = 0;
+  // Dòng feed mà món cũ CDL-<8 ký tự> đang tranh nhưng không nhận về được: tạo mới sẽ thành hai món trùng, để người xử lý.
+  const ambiguousTails = new Set([...ambiguous].map((s) => legacyChodeliSuffix(s)).filter((t): t is string => t !== null));
+  for (const it of feed.items) {
+    if (bySku.has(it.sku) || adoptedTargets.has(it.sku)) continue;
+    if (ambiguousTails.has(it.key.slice(-8).toUpperCase())) continue;
+    if (opts.takenSkus.has(it.sku)) reject.push({ key: it.key, sku: it.sku, reason: 'SKU_TAKEN' });
+    else if (it.images.length === 0) reject.push({ key: it.key, sku: it.sku, reason: 'NO_IMAGE' });
+    else if (!it.inStock) newOutOfStock += 1;
+    else create.push({ item: it, stock: opts.stockLevel });
+  }
+
+  // SKU cũ mà 8 ký tự cuối khớp một dòng có ở nguồn nhưng không đọc được: vẫn coi là có mặt, không ẩn.
+  const unreadableTails = new Set(opts.source === 'chodeli' ? feed.unreadable.map((s) => s.slice(-8).toUpperCase()) : []);
+  const hides: RowOp[] = [];
+  for (const e of managed) {
+    if (matched.has(e.sku) || ambiguous.has(e.sku) || e.approvalStatus === 'REJECTED' || !isActive(e)) continue;
+    const tail = opts.source === 'chodeli' ? legacyChodeliSuffix(e.sku) : null;
+    if (tail && unreadableTails.has(tail)) continue;
+    hides.push({ productId: e.productId, variationId: e.variationId, sku: e.sku, key: e.mark?.key ?? null, productUpdatedAt: e.productUpdatedAt, hide: true, holdStamp: e.hiddenStamp });
+  }
+
+  let hideBlocked = 0;
+  if (hides.length > 0) {
+    const hideSkus = hides.map((h) => h.sku);
+    let blocked = true;
+    if (feed.items.length === 0) halted.push('EMPTY_FEED');
+    else if (!feed.complete) halted.push('FEED_INCOMPLETE');
+    else if (hides.length > Math.max(HIDE_FLOOR, Math.floor(activeCount * HIDE_RATIO)) && !allIn(hideSkus, opts.confirmed?.hide)) {
+      halted.push('TOO_MANY_HIDES');
+      confirmable.hide = hideSkus;
+    } else blocked = false;
+    if (blocked) hideBlocked = hides.length;
+    else ops.push(...hides);
+  }
+
+  let createBlocked = 0;
+  const createSkus = create.map((c) => c.item.sku);
+  if (managed.length > 0 && create.length > Math.max(CREATE_FLOOR, Math.floor(managed.length * CREATE_RATIO)) && !allIn(createSkus, opts.confirmed?.create)) {
+    halted.push('TOO_MANY_CREATES');
+    createBlocked = create.length;
+    confirmable.create = createSkus;
+    create.length = 0;
+  }
+
+  return {
+    ops,
+    create,
+    reject,
+    halted,
+    hideBlocked,
+    createBlocked,
+    priceBlocked,
+    confirmable,
+    keptOff,
+    newOutOfStock,
+    counts: {
+      create: create.length,
+      price: ops.filter((o) => o.price).length,
+      stockUp: ops.filter((o) => o.stock && o.stock.to > o.stock.from).length,
+      stockOut: ops.filter((o) => o.stock && o.stock.to === 0).length,
+      hide: ops.filter((o) => o.hide).length,
+      unhide: ops.filter((o) => o.unhide).length,
+      adopt: ops.filter((o) => o.newSku).length,
+      reject: reject.length,
+    },
+  };
+}

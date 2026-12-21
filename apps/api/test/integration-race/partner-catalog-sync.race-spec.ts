@@ -1,0 +1,215 @@
+import { PrismaService } from '../../src/prisma/prisma.service';
+import type { FeedItem, PartnerFeed } from '../../src/modules/integrations/partner-catalog-sync/partner-sync.plan';
+import { PARTNER_SYNC_AUDIT_ACTION, PartnerSyncError, PartnerSyncService } from '../../src/modules/integrations/partner-catalog-sync/partner-sync.service';
+import { pinConfig, randCode } from './helpers';
+
+/**
+ * Đồng bộ danh mục đối tác trên Postgres THẬT: nhận SKU cũ `CDL-<8 ký tự>` về `CDL-<Product.id>`, giá/tồn theo nguồn, ẩn món vắng có dấu
+ * rồi tự hiện lại khi món quay về, hàng Mua hộ không bị đụng, chạy lại cùng nguồn không ghi gì, mỗi nguồn một lượt chạy, cờ tắt thì chỉ xem thử.
+ */
+describe('Đồng bộ danh mục đối tác (real Postgres)', () => {
+  let prisma: PrismaService;
+  const restores: Array<() => Promise<void>> = [];
+  const tag = randCode(6).toLowerCase();
+  let storefrontId = '';
+  const ids = { p1: '', p2: '', p3: '', p4: '', p5: '' };
+  const erpId = (n: number) => `cmit${tag}${String(n).padStart(4, '0')}${randCode(8).toLowerCase()}`;
+  const E = ['', erpId(1), erpId(2), erpId(3), erpId(4), erpId(5), erpId(6)];
+  const tail = (id: string) => id.slice(-8).toUpperCase();
+
+  const item = (n: number, over: Partial<FeedItem> = {}): FeedItem => ({
+    key: E[n]!,
+    sku: `CDL-${E[n]}`,
+    name: `IT món ${n} ${tag}`,
+    unit: 'kg',
+    price: 50_000,
+    inStock: true,
+    images: [`https://erp.example.vn/img/${tag}-${n}.webp`],
+    description: 'IT',
+    tags: ['thuc-pham-hcm'],
+    slugBase: `cdl-${E[n]!.toLowerCase()}`,
+    ...over,
+  });
+  let feed: PartnerFeed;
+  const values = (): Record<string, unknown> => ({ 'food.chodeli_storefront_id': storefrontId, 'catalog.partner_sync.stock_level': 50, 'catalog.partner_sync.enabled': true, 'food.sync.schedule_enabled': false });
+  const config = { get: async <T>(k: string, fb?: T): Promise<T> => (k in values() ? (values()[k] as T) : (fb as T)) };
+  const service = () => new PartnerSyncService(prisma, config, async () => feed);
+
+  async function product(sku: string, data: { price?: number; stock?: number; active?: boolean; attributes?: object } = {}) {
+    const created = await prisma.product.create({
+      data: {
+        storefrontId,
+        fulfilment: 'MERCHANT',
+        brand: 'IT',
+        slug: `it-ps-${sku.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
+        name: `IT ${sku} (kg)`,
+        description: 'IT',
+        basePrice: data.price ?? 50_000,
+        isActive: data.active ?? true,
+        variations: { create: { sku, name: 'kg', attributes: data.attributes ?? {}, retailPrice: data.price ?? 50_000, stock: data.stock ?? 50 } },
+      },
+      select: { id: true },
+    });
+    return created.id;
+  }
+  const v = (productId: string) => prisma.variation.findFirstOrThrow({ where: { productId }, select: { sku: true, retailPrice: true, stock: true, isActive: true, attributes: true } });
+  const p = (productId: string) => prisma.product.findUniqueOrThrow({ where: { id: productId }, select: { isActive: true, basePrice: true, approvalStatus: true } });
+  const snapshot = () => prisma.variation.findMany({ where: { product: { storefrontId } }, orderBy: { id: 'asc' } });
+
+  beforeAll(async () => {
+    prisma = new PrismaService();
+    await prisma.$connect();
+    restores.push(await pinConfig(prisma, 'catalog.partner_sync.enabled', true));
+    restores.push(await pinConfig(prisma, 'food.sync.schedule_enabled', false));
+    const sf = await prisma.storefront.create({ data: { type: 'MERCHANT', isPartner: true, slug: `it-ps-${tag}`, title: 'IT đối tác' }, select: { id: true } });
+    storefrontId = sf.id;
+    ids.p1 = await product(`CDL-${tail(E[1]!)}`, { stock: 5 }); // SKU cũ của script nạp 16/12
+    ids.p2 = await product(`CDL-${E[2]}`, { price: 40_000, attributes: { partnerSync: { source: 'chodeli', key: E[2], unit: 'kg' } } });
+    ids.p3 = await product(`CDL-${E[3]}`); // sẽ vắng ở nguồn
+    ids.p4 = await product(`CDL-MH-${tag.toUpperCase()}`, { price: 77_000 }); // Mua hộ: của bộ đồng bộ khác
+    ids.p5 = await product(`CDL-${E[5]}`, { active: false }); // người tắt tay
+  });
+
+  afterAll(async () => {
+    const products = await prisma.product.findMany({ where: { storefrontId }, select: { id: true } });
+    await prisma.variation.deleteMany({ where: { productId: { in: products.map((x) => x.id) } } });
+    await prisma.product.deleteMany({ where: { storefrontId } });
+    await prisma.storefront.deleteMany({ where: { id: storefrontId } });
+    await prisma.partnerCatalogSyncRun.deleteMany({ where: { actorId: 'it' } });
+    await prisma.partnerCatalogSyncRun.deleteMany({ where: { source: 'chodeli', startedAt: { gte: new Date(Date.now() - 3_600_000) } } });
+    await prisma.adminAuditLog.deleteMany({ where: { action: PARTNER_SYNC_AUDIT_ACTION, targetIds: { has: storefrontId } } });
+    for (const r of restores.reverse()) await r();
+    await prisma.$disconnect();
+  });
+
+  it('xem thử: ra số kế hoạch, không ghi sản phẩm nào', async () => {
+    feed = { items: [item(1, { price: 52_000 }), item(2, { price: 42_000 }), item(5), item(6)], complete: true, rejected: [], unreadable: [] };
+    const before = await snapshot();
+    const r = await service().run('chodeli', { apply: false });
+    expect(r.planned).toEqual(expect.objectContaining({ adopt: 1, price: 2, create: 1, hide: 1, keptOff: 1 }));
+    expect(r.written).toEqual(expect.objectContaining({ price: 0, create: 0, hide: 0 }));
+    expect(await snapshot()).toEqual(before);
+  });
+
+  it('ghi: nhận SKU cũ, giá/tồn theo nguồn, ẩn món vắng có dấu, tạo món mới chờ duyệt; Mua hộ và món tắt tay giữ nguyên', async () => {
+    const r = await service().run('chodeli', { apply: true });
+    expect(r.written).toEqual({ create: 1, price: 2, stock: 1, hide: 1, unhide: 0, adopt: 1, conflict: 0 });
+
+    expect(await v(ids.p1)).toEqual(expect.objectContaining({ sku: `CDL-${E[1]}`, retailPrice: 52_000, stock: 50 }));
+    expect((await p(ids.p1)).basePrice).toBe(52_000);
+    expect((await v(ids.p2)).retailPrice).toBe(42_000);
+    const hidden = await v(ids.p3);
+    expect(hidden.isActive).toBe(false);
+    expect((hidden.attributes as { partnerSync: { hold: string } }).partnerSync.hold).toBe('MISSING');
+    expect((await p(ids.p3)).isActive).toBe(false);
+    expect(await v(ids.p4)).toEqual(expect.objectContaining({ sku: `CDL-MH-${tag.toUpperCase()}`, retailPrice: 77_000, isActive: true }));
+    expect((await p(ids.p5)).isActive).toBe(false);
+
+    const created = await prisma.variation.findUniqueOrThrow({ where: { sku: `CDL-${E[6]}` }, select: { stock: true, product: { select: { approvalStatus: true, storefrontId: true } } } });
+    expect(created).toEqual({ stock: 50, product: { approvalStatus: 'PENDING_REVIEW', storefrontId } });
+
+    const run = await prisma.partnerCatalogSyncRun.findFirstOrThrow({ where: { source: 'chodeli', mode: 'apply' }, orderBy: { startedAt: 'desc' } });
+    expect(run.status).toBe('DONE');
+    expect(await prisma.adminAuditLog.count({ where: { action: PARTNER_SYNC_AUDIT_ACTION, targetIds: { has: storefrontId } } })).toBe(1);
+  });
+
+  it('chạy lại cùng nguồn: không ghi gì (idempotent)', async () => {
+    const before = await snapshot();
+    const r = await service().run('chodeli', { apply: true });
+    expect(r.planned).toEqual(expect.objectContaining({ price: 0, stockUp: 0, stockOut: 0, create: 0, hide: 0, unhide: 0, adopt: 0 }));
+    expect(r.written).toEqual({ create: 0, price: 0, stock: 0, hide: 0, unhide: 0, adopt: 0, conflict: 0 });
+    expect(await snapshot()).toEqual(before);
+  });
+
+  it('đơn đã trừ tồn: lượt sau nâng lại đúng mức, không vượt', async () => {
+    await prisma.variation.updateMany({ where: { productId: ids.p2 }, data: { stock: 49 } });
+    await service().run('chodeli', { apply: true });
+    expect((await v(ids.p2)).stock).toBe(50);
+  });
+
+  it('món vắng quay lại nguồn: tự hiện lại (dấu ẩn của chính bộ này), kể cả khi việc nền đếm đã bán đổi updatedAt; món tắt tay vẫn tắt', async () => {
+    await prisma.product.updateMany({ where: { id: ids.p3 }, data: { soldApp30d: 7 } });
+    feed = { ...feed, items: [...feed.items, item(3)] };
+    const r = await service().run('chodeli', { apply: true });
+    expect(r.written.unhide).toBe(1);
+    expect((await p(ids.p3)).isActive).toBe(true);
+    expect((await v(ids.p3)).isActive).toBe(true);
+    expect((await p(ids.p5)).isActive).toBe(false);
+  });
+
+  it('người sửa món sau khi bộ này ẩn rồi tắt tay: món quay lại nguồn cũng không bị bật', async () => {
+    feed = { ...feed, items: feed.items.filter((i) => i.key !== E[3]) };
+    await service().run('chodeli', { apply: true });
+    expect((await p(ids.p3)).isActive).toBe(false);
+    await prisma.product.update({ where: { id: ids.p3 }, data: { name: `IT sửa tay ${tag}` } });
+    feed = { ...feed, items: [...feed.items, item(3)] };
+    const r = await service().run('chodeli', { apply: true });
+    expect(r.written.unhide).toBe(0);
+    expect((await p(ids.p3)).isActive).toBe(false);
+  });
+
+  it('SKU cũ có 8 ký tự cuối bắt đầu bằng MH (không phải hàng Mua hộ): vẫn nhận về, không tạo món trùng', async () => {
+    const mhId = `cmit${tag}0007mh${randCode(6).toLowerCase()}`;
+    const legacyMh = await product(`CDL-${mhId.slice(-8).toUpperCase()}`);
+    feed = { ...feed, items: [...feed.items, { ...item(1), key: mhId, sku: `CDL-${mhId}`, name: `IT món MH ${tag}`, slugBase: `cdl-${mhId}` }] };
+    const r = await service().run('chodeli', { apply: true });
+    expect(r.written.adopt).toBe(1);
+    expect(r.written.create).toBe(0);
+    expect((await v(legacyMh)).sku).toBe(`CDL-${mhId}`);
+    expect((await v(ids.p4)).sku).toBe(`CDL-MH-${tag.toUpperCase()}`);
+  });
+
+  it('ẩn hàng loạt: lượt xem thử dừng và lưu đúng các SKU; ghi kèm mã lượt đó thì ẩn đúng các món đó; mã lượt lạ thì từ chối', async () => {
+    const extra = [];
+    for (let i = 0; i < 6; i += 1) extra.push(await product(`CDL-cmit${tag}x${i}${randCode(10).toLowerCase()}`));
+    const dry = await service().run('chodeli', { apply: false });
+    expect(dry.halted).toContain('TOO_MANY_HIDES');
+    const dryRun = await prisma.partnerCatalogSyncRun.findFirstOrThrow({ where: { source: 'chodeli', mode: 'dry-run' }, orderBy: { startedAt: 'desc' } });
+    expect(((dryRun.confirmSkus as { hide: string[] }).hide ?? []).length).toBe(6);
+
+    await expect(service().run('chodeli', { apply: true, confirmRunId: 'cmnotarun00000000000000000' })).rejects.toMatchObject({ code: 'confirm_invalid' });
+    const r = await service().run('chodeli', { apply: true, confirmRunId: dryRun.id });
+    expect(r.written.hide).toBe(6);
+    for (const id of extra) expect((await p(id)).isActive).toBe(false);
+  });
+
+  it('mỗi nguồn một lượt chạy: hai lượt mở cùng lúc thì một bị từ chối', async () => {
+    const svc = service();
+    const results = await Promise.allSettled([svc.claim('chodeli', 'dry-run', 'admin', 'it'), svc.claim('chodeli', 'dry-run', 'admin', 'it')]);
+    const ok = results.filter((x): x is PromiseFulfilledResult<string> => x.status === 'fulfilled');
+    const bad = results.filter((x): x is PromiseRejectedResult => x.status === 'rejected');
+    expect(ok).toHaveLength(1);
+    expect(bad[0]!.reason).toBeInstanceOf(PartnerSyncError);
+    expect((bad[0]!.reason as PartnerSyncError).code).toBe('already_running');
+    await svc.execute(ok[0]!.value, 'chodeli', { apply: false });
+    await expect(service().run('chodeli', { apply: false })).resolves.toEqual(expect.objectContaining({ mode: 'dry-run' }));
+  });
+
+  it('cờ tắt: ghi bị từ chối trước khi đọc nguồn; lịch thực đơn DAILY đang bật: Chợ Deli không ghi', async () => {
+    let fetched = 0;
+    const cfgOff = { get: async <T>(k: string, fb?: T): Promise<T> => (k === 'catalog.partner_sync.enabled' ? (false as T) : config.get<T>(k, fb)) };
+    const svc = new PartnerSyncService(prisma, cfgOff, async () => {
+      fetched += 1;
+      return feed;
+    });
+    await expect(svc.run('chodeli', { apply: true })).rejects.toMatchObject({ code: 'sync_disabled' });
+    expect(fetched).toBe(0);
+    const cfgDaily = { get: async <T>(k: string, fb?: T): Promise<T> => (k === 'catalog.partner_sync.enabled' || k === 'food.sync.schedule_enabled' ? (true as T) : config.get<T>(k, fb)) };
+    await expect(new PartnerSyncService(prisma, cfgDaily, async () => feed).run('chodeli', { apply: true })).rejects.toMatchObject({ code: 'other_sync_on' });
+  });
+
+  it('cờ bị tắt giữa lượt (sau khi đọc nguồn): huỷ trong giao dịch, không ghi gì', async () => {
+    feed = { ...feed, items: feed.items.map((i) => (i.key === E[2] ? { ...i, price: 43_000 } : i)) };
+    const before = await snapshot();
+    const svc = new PartnerSyncService(prisma, config, async () => {
+      await prisma.systemConfig.update({ where: { key: 'catalog.partner_sync.enabled' }, data: { value: false } });
+      return feed;
+    });
+    await expect(svc.run('chodeli', { apply: true })).rejects.toMatchObject({ code: 'sync_disabled' });
+    expect(await snapshot()).toEqual(before);
+    await prisma.systemConfig.update({ where: { key: 'catalog.partner_sync.enabled' }, data: { value: true } });
+    const failed = await prisma.partnerCatalogSyncRun.findFirstOrThrow({ where: { source: 'chodeli' }, orderBy: { startedAt: 'desc' } });
+    expect(failed.status).toBe('FAILED');
+    expect(failed.error).toContain('sync_disabled');
+  });
+});

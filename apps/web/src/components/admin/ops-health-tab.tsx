@@ -250,6 +250,8 @@ export const CRON_JOB_LABELS: Record<string, string> = {
   'DealerCron.payoutQuarterly': 'Trả thưởng đại lý cho quý vừa kết thúc (ngày 10 đầu quý)',
   'DealerCron.topUpQuarterly': 'Trả bù thưởng quý cho đại lý',
   'chodeli.food-sync': 'Đồng bộ thực đơn Chợ Deli vào khu thực phẩm (19:40, cần cờ food.sync.schedule_enabled và food.sync.enabled, mặc định tắt)',
+  'partner-sync.chodeli': 'Đồng bộ giá, tồn, món mới, món ngừng bán từ danh mục B2C Chợ Deli (19:50, cờ catalog.partner_sync.enabled, mặc định tắt)',
+  'partner-sync.lveb': 'Đồng bộ giá, còn/hết hàng, món mới, món ngừng bán từ web Hoa La Vie Est Belle (5:30, cờ catalog.partner_sync.enabled, mặc định tắt)',
   'ChodeliPartnerOrderSweeper.sweep': 'Đẩy đơn Thực phẩm và Mua hộ sang ERP Chợ Deli: mỗi phút (chỉ chạy khi cờ bật)',
   'external-claims.daily-reminder': 'Nhắc admin và CSKH việc tích điểm đơn sàn đang chờ duyệt (9:00, cờ ops.external_claims_daily_reminder_enabled, mặc định bật)',
   'ExternalClaimCron.everyThirtyMinutes': 'Ghép mã tích điểm đơn ngoài app (kể cả đơn gửi qua chat) và cộng điểm đến hạn',

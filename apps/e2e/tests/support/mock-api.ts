@@ -410,6 +410,7 @@ export const test = base.extend<{ api: MockApi; visualCapture: void }>({
         issues: [],
         nextCursor: null,
       });
+      api.fallback('GET', '/admin/partner-sync', { enabled: false, sources: [], run: null });
       // Vòng quay quà sự kiện: mặc định như PROD khi cờ event_wheel.enabled tắt.
       api.fallback('GET', '/event-wheel/active', { slug: null });
       // Gợi ý theo món vừa xem ở Trang chủ (cờ home.personal_feed_enabled): cờ tắt thì API trả mảng rỗng.
