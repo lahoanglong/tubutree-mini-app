@@ -55,8 +55,8 @@ const mount = async (over: Partial<React.ComponentProps<typeof PdpFbt>> = {}, se
   return r.container;
 };
 const rows = (c: ParentNode) => Array.from(c.querySelectorAll<HTMLElement>('[data-testid="fbt-row"]'));
-const boxes = (c: ParentNode) => Array.from(c.querySelectorAll<HTMLInputElement>('[data-testid="fbt-row"] input[type="checkbox"]'));
-const addBtn = (c: ParentNode) => c.querySelector<HTMLButtonElement>('[data-testid="fbt-add"]')!;
+const adds = (c: ParentNode) => Array.from(c.querySelectorAll<HTMLButtonElement>('[data-testid="fbt-add"]'));
+const addBtn = (c: ParentNode) => adds(c)[0]!;
 const status = (c: ParentNode) => c.querySelector('[data-testid="fbt-status"]')!;
 
 beforeEach(() => {
@@ -75,19 +75,11 @@ afterEach(() => {
 });
 
 describe('PdpFbt (web): hiện và ẩn', () => {
-  it('món đang xem (phân loại khách chọn) + 2 món bổ trợ đầu danh sách; mặc định chọn hết; nằm sẵn trong HTML server', async () => {
+  it('chỉ các món kèm (không món đang xem), mỗi ô một nút "+"; nằm sẵn trong HTML server', async () => {
     const c = await mount();
-    expect(rows(c).map((r) => r.dataset.variationId)).toEqual(['v0a', 'v1', 'v2']);
-    expect(boxes(c).every((b) => b.checked)).toBe(true);
-    expect(addBtn(c).textContent).toBe('Thêm combo vào giỏ · 200.000đ');
-  });
-
-  it('đổi phân loại ở khối mua: dòng món đang xem theo phân loại mới (giá sale, tiết kiệm), không tải lại bộ', async () => {
-    const c = await mount({}, 'v0b');
-    expect(rows(c)[0]!.dataset.variationId).toBe('v0b');
-    expect(rows(c)[0]!.textContent).toContain('150.000đ');
-    expect(c.querySelector('[data-testid="fbt-save"]')?.textContent).toBe('Tiết kiệm 30.000đ');
-    expect(addBtn(c).textContent).toBe('Thêm combo vào giỏ · 250.000đ');
+    expect(rows(c).map((r) => r.dataset.variationId)).toEqual(['v1', 'v2']);
+    expect(adds(c)).toHaveLength(2);
+    expect(c.querySelector('input[type="checkbox"]')).toBeNull();
   });
 
   it('ẩn hẳn: không còn món bổ trợ (rỗng, hết hàng, món đang xem lặp)', async () => {
@@ -105,143 +97,71 @@ describe('PdpFbt (web): hiện và ẩn', () => {
     expect((await mount({}, '')).innerHTML).toBe('');
   });
 
-  it('món bổ trợ đã có trong giỏ lúc giỏ tải xong thì không gợi ý lại', async () => {
+  it('món bổ trợ đã có trong giỏ lúc giỏ tải xong thì không gợi ý lại; tối đa 3 ô', async () => {
     mocks.getCart.mockResolvedValue({ items: [{ productId: 'p1', variationId: 'v1', quantity: 1 }] });
-    const c = await mount({ initialBoughtTogether: [card(1), card(2), card(3)] });
-    expect(rows(c).map((r) => r.dataset.variationId)).toEqual(['v0a', 'v2', 'v3']);
+    const c = await mount({ initialBoughtTogether: [card(1), card(2), card(3), card(4), card(5)] });
+    expect(rows(c).map((r) => r.dataset.variationId)).toEqual(['v2', 'v3', 'v4']);
   });
 
-  it.each([
-    ['món đang xem do gian hàng tự giao: chỉ cộng món Tubu đang tick', false, 'Thêm combo này, còn 949.000đ nữa là miễn phí giao'],
-    ['món đang xem do Tubu giao: cộng cả món đang xem', true, 'Thêm combo này, còn 849.000đ nữa là miễn phí giao'],
-  ])('câu miễn phí giao, %s', async (_name, tubu, text) => {
+  it('chỉ lấy món cùng kiện: món đang xem do Tubu giao thì bỏ món của gian hàng khác', async () => {
+    const merchant = { kind: 'MERCHANT' as const, name: 'Tiệm hoa', shippingFee: null, freeShipFrom: null };
+    const c = await mount({ initialBoughtTogether: [card(1, { fulfiller: merchant }), card(2)] });
+    expect(rows(c).map((r) => r.dataset.variationId)).toEqual(['v2']);
+  });
+
+  it('bỏ món đắt hơn trần theo giá món đang xem', async () => {
+    const c = await mount({ initialBoughtTogether: [card(1, { basePrice: 900_000 }), card(2)] });
+    expect(rows(c).map((r) => r.dataset.variationId)).toEqual(['v2']);
+  });
+
+  it('câu miễn phí giao: có khi một món kèm là đủ mốc, không có khi không món nào đủ', async () => {
+    mocks.getCart.mockResolvedValue({ items: [], freeship: false, freeshipThreshold: 120_000 });
+    const c = await mount({ initialBoughtTogether: [card(1)] });
+    expect(c.querySelector('[data-testid="fbt-freeship"]')?.textContent).toBe('Mua kèm 1 món là được miễn phí giao');
     mocks.getCart.mockResolvedValue({ items: [], freeship: false, freeshipThreshold: 999_000 });
-    const c = await mount({ tubu, initialBoughtTogether: [card(1)] });
-    expect(c.querySelector('[data-testid="fbt-freeship"]')?.textContent).toBe(text);
+    const far = await mount({ initialBoughtTogether: [card(1)] });
+    expect(far.querySelector('[data-testid="fbt-freeship"]')).toBeNull();
   });
 
   it('khách chưa đăng nhập vẫn thấy khối (không đòi giỏ)', async () => {
     mocks.phase = 'guest';
     const c = await mount();
-    expect(rows(c)).toHaveLength(3);
+    expect(rows(c)).toHaveLength(2);
     expect(mocks.getCart).not.toHaveBeenCalled();
   });
 
   it('Giờ vàng đang chạy của món bổ trợ: ghi giá Giờ vàng và thêm đúng phân loại của suất', async () => {
     mocks.flash = [{ itemId: 'f', productSlug: 'sp-1', variationId: 'v1-flash', flashPrice: 30_000, endAt: new Date(Date.now() + 3_600_000).toISOString() }];
     const c = await mount();
-    expect(rows(c)[1]!.dataset.variationId).toBe('v1-flash');
-    expect(rows(c)[1]!.textContent).toContain('30.000đ');
+    expect(rows(c)[0]!.dataset.variationId).toBe('v1-flash');
+    expect(rows(c)[0]!.textContent).toContain('30.000đ');
   });
 });
 
-describe('PdpFbt (web): giá và tên của món đang xem', () => {
-  const flashOnCurrent = () => [{ itemId: 'f0', productSlug: 'sp-0', variationId: 'v0a', flashPrice: 70_000, perUserLimit: 1, endAt: new Date(Date.now() + 3_600_000).toISOString() }];
-
-  it('còn suất Giờ vàng (giỏ chưa có món): dòng món đang xem ghi giá Giờ vàng', async () => {
-    mocks.flash = flashOnCurrent();
+describe('PdpFbt (web): thêm từng món', () => {
+  it('"+" của một ô thêm đúng MỘT đơn vị của món đó bằng một lệnh một dòng; ô thành ✓ và vùng báo đọc "Đã thêm vào giỏ"', async () => {
     const c = await mount();
-    expect(rows(c)[0]!.textContent).toContain('70.000đ');
-    expect(addBtn(c).textContent).toBe('Thêm combo vào giỏ · 170.000đ');
-  });
-
-  it('giỏ đã đủ suất (giới hạn 1, giỏ có 1): thêm nữa vượt suất nên giỏ tính giá thường, dòng ghi giá thường', async () => {
-    mocks.flash = flashOnCurrent();
-    mocks.getCart.mockResolvedValue({ items: [{ productId: 'p0', variationId: 'v0a', quantity: 1 }] });
-    const c = await mount();
-    expect(rows(c)[0]!.textContent).not.toContain('70.000đ');
-    expect(addBtn(c).textContent).toBe('Thêm combo vào giỏ · 200.000đ');
-  });
-
-  it('sản phẩm nhiều phân loại: dòng món đang xem ghi kèm phân loại đang chọn, như Mini App', async () => {
-    const named = [
-      { id: 'v0a', name: '500ml', retailPrice: 100_000, salePrice: null, stock: 10 },
-      { id: 'v0b', name: '1L', retailPrice: 180_000, salePrice: 150_000, stock: 5 },
-    ];
-    const c = await mount({ variations: named }, 'v0b');
-    expect(rows(c)[0]!.textContent).toContain('Dầu gội bưởi · 1L');
-  });
-});
-
-describe('PdpFbt (web): thêm cả bộ', () => {
-  it('thêm các món đã chọn theo một lệnh lô tất cả-hoặc-không, mỗi món một đơn vị; kết quả đọc ở vùng báo "Đã thêm 3 món vào giỏ"', async () => {
-    const c = await mount();
-    click(addBtn(c));
+    click(adds(c)[1]!);
     await flush(6);
     expect(mocks.addAll).toHaveBeenCalledTimes(1);
-    expect(mocks.addAll).toHaveBeenCalledWith([
-      { variationId: 'v0a', quantity: 1 },
-      { variationId: 'v1', quantity: 1 },
-      { variationId: 'v2', quantity: 1 },
-    ]);
-    expect(status(c).textContent).toContain('Đã thêm 3 món vào giỏ');
+    expect(mocks.addAll).toHaveBeenCalledWith([{ variationId: 'v2', quantity: 1 }]);
+    expect(status(c).textContent).toContain('Đã thêm vào giỏ');
+    expect(adds(c).map((b) => b.hasAttribute('data-added'))).toEqual([false, true]);
+    expect(adds(c)[1]!.disabled).toBe(true);
+    expect(adds(c)[0]!.disabled).toBe(false);
   });
 
-  it('bỏ tick một món: chỉ thêm các món còn tick, tổng và nhãn nút đổi theo', async () => {
+  it('thêm lần lượt hai ô: hai lệnh riêng, cả hai ô thành ✓', async () => {
     const c = await mount();
-    click(boxes(c)[1]!);
-    await flush(2);
-    expect(addBtn(c).textContent).toBe('Thêm combo vào giỏ · 150.000đ');
-    click(addBtn(c));
+    click(adds(c)[0]!);
     await flush(6);
-    expect(mocks.addAll).toHaveBeenCalledWith([
-      { variationId: 'v0a', quantity: 1 },
-      { variationId: 'v2', quantity: 1 },
-    ]);
-  });
-
-  it('bỏ tick hết: nút khoá và đổi thành lời mời, bấm không gọi API', async () => {
-    const c = await mount();
-    for (const b of boxes(c)) click(b);
-    await flush(2);
-    expect(addBtn(c).textContent).toBe('Chọn món muốn thêm');
-    expect(addBtn(c).disabled).toBe(true);
-    click(addBtn(c));
-    expect(mocks.addAll).not.toHaveBeenCalled();
-  });
-
-  it('"Chọn tất cả": ẩn khi chọn hết; bỏ tick một món thì hiện, bấm tick lại cả bộ (nút Thêm về đủ 3 món và tổng) rồi nút ẩn', async () => {
-    const c = await mount();
-    const selectAll = () => c.querySelector<HTMLButtonElement>('[data-testid="fbt-select-all"]');
-    expect(selectAll()).toBeNull();
-    click(boxes(c)[1]!);
-    await flush(2);
-    expect(addBtn(c).textContent).toBe('Thêm combo vào giỏ · 150.000đ');
-    expect(selectAll()).not.toBeNull();
-    click(selectAll()!);
-    await flush(2);
-    expect(document.activeElement).toBe(addBtn(c));
-    expect(boxes(c).map((b) => b.checked)).toEqual([true, true, true]);
-    expect(addBtn(c).textContent).toBe('Thêm combo vào giỏ · 200.000đ');
-    expect(selectAll()).toBeNull();
-  });
-
-  it('"Chọn tất cả" sau khi bỏ tick hết: mở khoá nút Thêm và thêm đủ cả bộ', async () => {
-    const c = await mount();
-    for (const b of boxes(c)) click(b);
-    await flush(2);
-    expect(addBtn(c).disabled).toBe(true);
-    click(c.querySelector<HTMLButtonElement>('[data-testid="fbt-select-all"]')!);
-    await flush(2);
-    expect(addBtn(c).disabled).toBe(false);
-    expect(document.activeElement).toBe(addBtn(c));
-    click(addBtn(c));
+    click(adds(c)[1]!);
     await flush(6);
-    expect(mocks.addAll).toHaveBeenCalledWith([
-      { variationId: 'v0a', quantity: 1 },
-      { variationId: 'v1', quantity: 1 },
-      { variationId: 'v2', quantity: 1 },
-    ]);
+    expect(mocks.addAll.mock.calls.map((call) => call[0])).toEqual([[{ variationId: 'v1', quantity: 1 }], [{ variationId: 'v2', quantity: 1 }]]);
+    expect(adds(c).every((b) => b.hasAttribute('data-added'))).toBe(true);
   });
 
-  it('bỏ tick món đang xem rồi đổi phân loại: vẫn bỏ tick (khoá riêng theo "món đang xem", không theo mã phân loại)', async () => {
-    const c = await mount();
-    click(boxes(c)[0]!);
-    await flush(2);
-    expect(boxes(c).map((b) => b.checked)).toEqual([false, true, true]);
-  });
-
-  it('máy chủ từ chối cả lô (hết hàng): hiện đúng lời nghiệp vụ ở vùng báo, nút mở khoá, không nói đã thêm', async () => {
+  it('máy chủ từ chối (hết hàng): hiện đúng lời nghiệp vụ ở vùng báo, ô không thành ✓, nút mở khoá', async () => {
     mocks.addAll.mockRejectedValue(new ApiError('Sản phẩm Món 1 đã hết hàng', 400));
     const c = await mount();
     click(addBtn(c));
@@ -249,9 +169,10 @@ describe('PdpFbt (web): thêm cả bộ', () => {
     expect(status(c).textContent).toContain('Sản phẩm Món 1 đã hết hàng');
     expect(status(c).textContent).not.toContain('Đã thêm');
     expect(addBtn(c).disabled).toBe(false);
+    expect(addBtn(c).hasAttribute('data-added')).toBe(false);
   });
 
-  it('lỗi mạng: câu cố định, vì lệnh tất cả-hoặc-không không được nói "chưa rõ đã xong chưa"', async () => {
+  it('lỗi mạng: câu cố định', async () => {
     mocks.addAll.mockRejectedValue(new ApiError('Network', 503));
     const c = await mount();
     click(addBtn(c));
@@ -259,7 +180,7 @@ describe('PdpFbt (web): thêm cả bộ', () => {
     expect(status(c).textContent).toBe('Chưa thêm được vào giỏ. Bạn thử lại nhé.');
   });
 
-  it('lỗi là role=alert (đọc ngay) nằm trong vùng báo có sẵn; thành công chỉ là role=status, không có alert', async () => {
+  it('lỗi là role=alert nằm trong vùng báo có sẵn; thành công chỉ là role=status, không có alert', async () => {
     mocks.addAll.mockRejectedValueOnce(new ApiError('Sản phẩm Món 1 đã hết hàng', 400));
     const c = await mount();
     const region = status(c);
@@ -269,15 +190,14 @@ describe('PdpFbt (web): thêm cả bộ', () => {
     expect(region.querySelector('[role="alert"]')?.textContent).toContain('Sản phẩm Món 1 đã hết hàng');
     click(addBtn(c));
     await flush(6);
-    expect(region.textContent).toContain('Đã thêm 3 món vào giỏ');
+    expect(region.textContent).toContain('Đã thêm vào giỏ');
     expect(region.querySelector('[role="alert"]')).toBeNull();
   });
 
-  it('bấm "Thêm" hai lần trong cùng một act: chỉ MỘT lệnh lô; nút báo aria-busy, giữ focus, không disabled thật', async () => {
+  it('bấm "+" hai lần trong cùng một act: chỉ MỘT lệnh; nút báo aria-busy và khoá', async () => {
     mocks.addAll.mockImplementation(() => new Promise(() => undefined));
     const c = await mount();
     const btn = addBtn(c);
-    btn.focus();
     act(() => {
       btn.click();
       btn.click();
@@ -285,8 +205,7 @@ describe('PdpFbt (web): thêm cả bộ', () => {
     await flush(2);
     expect(mocks.addAll).toHaveBeenCalledTimes(1);
     expect(btn.getAttribute('aria-busy')).toBe('true');
-    expect(btn.disabled).toBe(false);
-    expect(document.activeElement).toBe(btn);
+    expect(btn.disabled).toBe(true);
   });
 
   it('khách chưa đăng nhập: sang đăng nhập kèm đường quay lại trang sản phẩm, chưa ghi gì vào giỏ', async () => {
@@ -298,33 +217,29 @@ describe('PdpFbt (web): thêm cả bộ', () => {
     expect(mocks.addAll).not.toHaveBeenCalled();
   });
 
-  it('khách chưa đăng nhập, cờ giỏ khách bật: các món đã tick vào giỏ trình duyệt kèm slug, không sang đăng nhập, không gọi giỏ máy chủ', async () => {
+  it('khách chưa đăng nhập, cờ giỏ khách bật: món đó vào giỏ trình duyệt kèm slug, không sang đăng nhập, không gọi giỏ máy chủ', async () => {
     mocks.phase = 'guest';
     mocks.get.mockImplementation(async (path: string) => {
       if (path === '/config/public') return { webGuestCartEnabled: true };
       throw new Error('offline');
     });
     const c = await mount();
-    click(addBtn(c));
+    click(adds(c)[1]!);
     await flush(4);
     expect(mocks.push).not.toHaveBeenCalled();
     expect(mocks.addAll).not.toHaveBeenCalled();
-    expect(readGuestCart().map(({ variationId, slug, quantity }) => ({ variationId, slug, quantity }))).toEqual([
-      { variationId: 'v0a', slug: 'sp-0', quantity: 1 },
-      { variationId: 'v1', slug: 'sp-1', quantity: 1 },
-      { variationId: 'v2', slug: 'sp-2', quantity: 1 },
-    ]);
-    expect(status(c).textContent).toBe('Đã thêm 3 món vào giỏ');
+    expect(readGuestCart().map(({ variationId, slug, quantity }) => ({ variationId, slug, quantity }))).toEqual([{ variationId: 'v2', slug: 'sp-2', quantity: 1 }]);
+    expect(status(c).textContent).toBe('Đã thêm vào giỏ');
   });
 
-  it('vùng báo luôn có mặt (role=status) kể cả khi chưa có kết quả, để lần đổi chữ sau được đọc ra', async () => {
+  it('vùng báo luôn có mặt (role=status) kể cả khi chưa có kết quả', async () => {
     const c = await mount();
     expect(status(c).getAttribute('role')).toBe('status');
     expect(status(c).textContent).toBe('');
   });
 });
 
-describe('PdpFbt (web): lệnh lô bị máy chủ từ chối vì trạng thái đã đổi (W98B)', () => {
+describe('PdpFbt (web): lệnh bị máy chủ từ chối vì trạng thái đã đổi (W98B)', () => {
   const setup = async (reload: Promise<void> | null, gateOf?: (key: string) => Promise<void>) => {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
     const invalidate = vi
@@ -344,7 +259,7 @@ describe('PdpFbt (web): lệnh lô bị máy chủ từ chối vì trạng thái
   };
   const keysOf = (spy: { mock: { calls: unknown[][] } }) => spy.mock.calls.map((call) => JSON.stringify((call[0] as { queryKey: unknown }).queryKey));
 
-  it.each([400, 404, 409])('HTTP %i: tải lại danh sách "Khách thường mua cùng" và tồn kho của món đang xem (đúng khoá), giữ khoá tới khi về (chạm lại không gọi API) rồi nhả', async (status) => {
+  it.each([400, 404, 409])('HTTP %i: tải lại danh sách "Khách thường mua cùng" và tồn kho của món đang xem (đúng khoá), giữ khoá tới khi về rồi nhả', async (status) => {
     let release!: () => void;
     const reload = new Promise<void>((r) => (release = r));
     mocks.addAll.mockRejectedValue(new ApiError('Sản phẩm đã hết hàng', status));
@@ -353,31 +268,31 @@ describe('PdpFbt (web): lệnh lô bị máy chủ từ chối vì trạng thái
     await flush(6);
     expect(keysOf(invalidate)).toEqual([JSON.stringify(['bought-together', 'sp-0']), JSON.stringify(['product-stock', 'sp-0'])]);
     expect(mocks.addAll).toHaveBeenCalledTimes(1);
-    click(addBtn(c));
+    click(adds(c)[1]!);
     await flush(4);
     expect(mocks.addAll).toHaveBeenCalledTimes(1);
     await act(async () => release());
     await flush(6);
     mocks.addAll.mockResolvedValue({});
-    click(addBtn(c));
+    click(adds(c)[1]!);
     await flush(6);
     expect(mocks.addAll).toHaveBeenCalledTimes(2);
   });
 
-  it('khoá chỉ nhả khi CẢ HAI khoá đã về: danh sách mua kèm về trước mà tồn kho còn bay thì chạm lại vẫn bị chặn', async () => {
+  it('khoá chỉ nhả khi CẢ HAI khoá đã về', async () => {
     let releaseStock!: () => void;
     const stock = new Promise<void>((r) => (releaseStock = r));
     mocks.addAll.mockRejectedValue(new ApiError('Sản phẩm đã hết hàng', 409));
     const { c } = await setup(null, (key) => (key === JSON.stringify(['product-stock', 'sp-0']) ? stock : Promise.resolve()));
     click(addBtn(c));
     await flush(6);
-    click(addBtn(c));
+    click(adds(c)[1]!);
     await flush(4);
     expect(mocks.addAll).toHaveBeenCalledTimes(1);
     await act(async () => releaseStock());
     await flush(6);
     mocks.addAll.mockResolvedValue({});
-    click(addBtn(c));
+    click(adds(c)[1]!);
     await flush(6);
     expect(mocks.addAll).toHaveBeenCalledTimes(2);
   });
@@ -392,29 +307,5 @@ describe('PdpFbt (web): lệnh lô bị máy chủ từ chối vì trạng thái
     click(addBtn(c));
     await flush(6);
     expect(mocks.addAll).toHaveBeenCalledTimes(2);
-  });
-});
-
-describe('PdpFbt (web): phân loại không có tên', () => {
-  const variations = (names: [string, string]) => [
-    { id: 'v0a', name: names[0], retailPrice: 100_000, salePrice: null, stock: 10 },
-    { id: 'v0b', name: names[1], retailPrice: 180_000, salePrice: 150_000, stock: 5 },
-  ];
-  const currentRow = (c: ParentNode) => rows(c)[0]!.textContent ?? '';
-
-  it('nhiều phân loại, phân loại đang chọn tên trống hoặc toàn khoảng trắng: ghi "Tên · Mặc định", không "Tên · " treo', async () => {
-    for (const blank of ['', '   ']) {
-      const c = await mount({ variations: variations([blank, '1L']) }, 'v0a');
-      expect(currentRow(c)).toContain('Dầu gội bưởi · Mặc định');
-      expect(currentRow(c)).not.toMatch(/Dầu gội bưởi · (?!Mặc định)/);
-      mounted.forEach((m) => m.unmount());
-      mounted = [];
-    }
-  });
-
-  it('chỉ một phân loại (tên trống): chỉ tên sản phẩm, không dấu phân cách', async () => {
-    const c = await mount({ variations: [{ id: 'v0a', name: '', retailPrice: 100_000, salePrice: null, stock: 10 }] }, 'v0a');
-    expect(currentRow(c)).toContain('Dầu gội bưởi');
-    expect(currentRow(c)).not.toContain('Dầu gội bưởi ·');
   });
 });

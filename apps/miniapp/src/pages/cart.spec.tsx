@@ -1747,6 +1747,13 @@ describe('CartPage — W28: đơn tối thiểu của mã khi giỏ đổi', () 
   });
 });
 
+/** Nút "+" (chỉ biểu tượng) trong ô gợi ý bù đơn của món có tên `name`. */
+function freeshipAddBtn(name: string): HTMLElement {
+  const tile = screen.getAllByTestId('freeship-addon').find((t) => within(t).queryByText(name));
+  if (!tile) throw new Error(`không có ô gợi ý bù đơn của ${name}`);
+  return within(tile).getByTestId('freeship-add');
+}
+
 describe('CartPage: thanh Miễn phí giao hàng và dải gợi ý bù đơn (W42A)', () => {
   // Giỏ của nhóm này: 1 dòng 100.000đ, ngưỡng 200.000đ, còn thiếu 100.000đ (món nhỏ tối đa 120.000đ nên khoảng thiếu phải dưới trần để có món bù đủ).
   const LINE_100 = { ...OK_LINE, unitPrice: 100_000, total: 100_000 };
@@ -1768,7 +1775,7 @@ describe('CartPage: thanh Miễn phí giao hàng và dải gợi ý bù đơn (W
   // A, B đóng được khoảng thiếu một mình; C, D rẻ hơn (gần đủ trước); xb (đã có trong giỏ), quá đắt (vượt trần món nhỏ 120.000đ) và hết hàng bị loại.
   const CARDS = () => [
     best(1, 'Món A', 110_000),
-    // Dải tối đa 2 món (tubu-w13-01): B vượt trần 120.000đ nên rời dải, để dải vừa có một món bù đủ (A) vừa có một món gần đủ (D).
+    // B vượt trần 120.000đ nên rời dải; dải tối đa 3 món: A (bù đủ), D và C (gần đủ).
     best(2, 'Món B', 121_000),
     best(3, 'Món C', 60_000),
     best(4, 'Món D', 90_000),
@@ -1776,7 +1783,7 @@ describe('CartPage: thanh Miễn phí giao hàng và dải gợi ý bù đơn (W
     best(6, 'Quá đắt', 120_001),
     best(7, 'Hết hàng', 70_000, { inStock: false }),
   ];
-  const addBtn = (name: string) => screen.getByRole('button', { name: new RegExp(`^Thêm ${name} vào giỏ`) });
+  const addBtn = freeshipAddBtn;
   const barText = () => within(screen.getByTestId('freeship-progress')).getByRole('status').textContent;
   let resolveAdd: () => void;
   const pendingAdds: Array<() => void> = [];
@@ -1795,7 +1802,7 @@ describe('CartPage: thanh Miễn phí giao hàng và dải gợi ý bù đơn (W
   it('chưa đạt: dải gợi ý hiện dưới thanh (thanh nói số còn thiếu, dải không lặp), ưu tiên món đóng được khoảng thiếu (rẻ trước) rồi món gần đủ; loại món đã có trong giỏ, quá đắt, hết hàng', async () => {
     renderPage();
     const rail = await openAddons();
-    expect(within(rail).getAllByTestId('freeship-addon').map((c) => within(c).getByText(/^Món /).textContent)).toEqual(['Món A', 'Món D']);
+    expect(within(rail).getAllByTestId('freeship-addon').map((c) => within(c).getByText(/^Món /).textContent)).toEqual(['Món A', 'Món D', 'Món C']);
     expect(rail).toHaveAttribute('data-stage', 'freeship');
     expect(within(rail).getByRole('heading', { name: 'Gợi ý thêm để được Miễn phí giao hàng' })).toBeInTheDocument();
     expect(within(rail).queryByText('Đã có trong giỏ')).toBeNull();
@@ -1804,10 +1811,10 @@ describe('CartPage: thanh Miễn phí giao hàng và dải gợi ý bù đơn (W
     const bar = screen.getByTestId('freeship-progress');
     expect(bar.compareDocumentPosition(rail) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(rail.compareDocumentPosition(screen.getByRole('checkbox', { name: 'Chọn tất cả' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(addBtn('Món D')).toHaveAccessibleName('Thêm Món D vào giỏ, 90.000đ');
+    expect(addBtn('Món D')).toHaveAccessibleName('Thêm Món D, 90.000đ vào giỏ');
   });
 
-  it('một chạm "+ Thêm": thêm đúng phân loại 1 cái, thanh chạy ngay (không chờ máy chủ), nút của thẻ đó khoá + bận', async () => {
+  it('một chạm "+": thêm đúng phân loại 1 cái, thanh chạy ngay (không chờ máy chủ), nút của ô đó khoá + bận', async () => {
     // E, G là món nhỏ còn vừa khoảng thiếu mới (10.000đ) để dải còn đứng sau khi thêm D.
     mocks.fetchProducts.mockResolvedValue(PAGE([...CARDS(), best(9, 'Món E', 30_000), best(10, 'Món G', 20_000)]));
     renderPage();
@@ -1820,7 +1827,7 @@ describe('CartPage: thanh Miễn phí giao hàng và dải gợi ý bù đơn (W
     expect(screen.getByTestId('freeship-bar')).toHaveAttribute('aria-valuenow', '95');
     expect(screen.getByTestId('freeship-fill')).toHaveStyle({ width: '95%' });
     // Món vừa thêm đã vào giỏ nên rời khỏi dải; nút các thẻ còn lại dùng được.
-    expect(screen.queryByRole('button', { name: /^Thêm Món D vào giỏ/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Thêm Món D, .* vào giỏ/ })).toBeNull();
     expect(screen.getAllByText('Món D').length).toBeGreaterThan(0);
     act(() => resolveAdd());
   });
@@ -1896,7 +1903,7 @@ describe('CartPage: thanh Miễn phí giao hàng và dải gợi ý bù đơn (W
     );
     renderPage();
     const rail = await openAddons();
-    expect(within(rail).getAllByTestId('freeship-addon').map((c) => c.getAttribute('data-slug'))).toEqual(['bs-1', 'bs-4']);
+    expect(within(rail).getAllByTestId('freeship-addon').map((c) => c.getAttribute('data-slug'))).toEqual(['bs-1', 'bs-4', 'bs-8']);
   });
 
   it('Bán chạy nhất lỗi: thanh vẫn hiện, chỉ ẩn dải (không chặn giỏ)', async () => {
@@ -1982,7 +1989,7 @@ describe('CartPage: dải mua thêm nhắm quà dùng thử 0đ sau khi đã Mi�
     expect(screen.queryByTestId('gift-trial-row')).toBeNull();
   });
 
-  it('bấm "+ Thêm" vượt mốc quà, máy chủ chưa trả: giỏ tạm đã đủ mốc nên không hiện ô quà khoá với số còn thiếu cũ', async () => {
+  it('bấm "+" vượt mốc quà, máy chủ chưa trả: giỏ tạm đã đủ mốc nên không hiện ô quà khoá với số còn thiếu cũ', async () => {
     let release = () => {};
     mocks.addToCart.mockImplementation(
       () =>
@@ -1992,7 +1999,7 @@ describe('CartPage: dải mua thêm nhắm quà dùng thử 0đ sau khi đã Mi�
     );
     renderPage();
     await openAddons();
-    fireEvent.click(screen.getByRole('button', { name: /^Thêm Món A vào giỏ/ }));
+    fireEvent.click(freeshipAddBtn('Món A'));
     await waitFor(() => expect(screen.queryByTestId('freeship-addons')).toBeNull());
     expect(mocks.addToCart).toHaveBeenCalledTimes(1);
     expect(screen.queryByTestId('gift-trial-row')).toBeNull();
@@ -2011,10 +2018,10 @@ describe('CartPage: dải mua thêm nhắm quà dùng thử 0đ sau khi đã Mi�
     expect(row.textContent).toContain('Thêm 40.000đ để nhận quà dùng thử 0đ');
   });
 
-  it('một chạm "+ Thêm" vượt mốc quà: dải rời đi ngay trên giỏ tạm, ô quà mở theo giỏ máy chủ trả, không rời trang', async () => {
+  it('một chạm "+" vượt mốc quà: dải rời đi ngay trên giỏ tạm, ô quà mở theo giỏ máy chủ trả, không rời trang', async () => {
     renderPage();
     await openAddons();
-    fireEvent.click(screen.getByRole('button', { name: /^Thêm Món A vào giỏ/ }));
+    fireEvent.click(freeshipAddBtn('Món A'));
     await waitFor(() => expect(screen.queryByTestId('freeship-addons')).toBeNull());
     expect(mocks.addToCart).toHaveBeenCalledWith('v-a', 1);
     await waitFor(() => expect(screen.getByTestId('gift-trial-row')).toHaveAttribute('data-state', 'chosen'));
@@ -2577,7 +2584,7 @@ describe('CartPage: máy chủ từ chối thì giữ khoá tới khi giỏ làm
         mocks.fetchProducts.mockResolvedValue({ data: [card(3, 'Món C', 60_000), card(4, 'Món D', 90_000), card(5, 'Món E', 70_000)], meta: { page: 1, limit: 8, total: 3 } });
         const invalidate = renderLive(refresh);
         await openAddons();
-        return { invalidate, button: () => screen.getByRole('button', { name: /^Thêm Món D vào giỏ/ }) };
+        return { invalidate, button: () => freeshipAddBtn('Món D') };
       },
     },
   ];

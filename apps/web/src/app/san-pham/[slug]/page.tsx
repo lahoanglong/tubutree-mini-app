@@ -186,6 +186,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
     variations: product.variations.map((v) => ({ id: v.id, name: v.name, retailPrice: v.retailPrice, salePrice: v.salePrice, stock: v.stock })),
     blockedReason: unavailableText,
     tubu: product.fulfiller?.kind !== 'MERCHANT',
+    fulfiller: product.fulfiller ?? null,
   };
   // Khối mua kèm lấy combo/mua kèm giá tốt trước nếu có bộ thật đang chạy, xét bằng đúng hàm vẽ của `PdpBundles` trên cùng dữ liệu và mốc giờ dựng trang.
   const hasBundles =

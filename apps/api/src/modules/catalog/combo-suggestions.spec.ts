@@ -22,11 +22,11 @@ describe('rankComboFillers', () => {
 
 describe('CatalogService.boughtTogether(fill)', () => {
   const card = (id: string, over: object = {}) => ({ id, basePrice: 50_000, salePrice: null, inStock: true, fulfiller: { kind: 'TUBU' }, ...over });
-  function setup(opts: { current?: object; pool?: object[]; bought?: string[]; categoryIds?: string[] }) {
+  function setup(opts: { current?: object; pool?: object[]; bought?: string[]; categoryIds?: string[]; storefront?: { id: string; slug: string } | null }) {
     const findMany = jest.fn().mockResolvedValue([]);
     const prisma: any = {
       product: {
-        findUnique: jest.fn().mockResolvedValue({ id: 'self', categoryIds: opts.categoryIds ?? ['cat1'], storefront: null }),
+        findUnique: jest.fn().mockResolvedValue({ id: 'self', categoryIds: opts.categoryIds ?? ['cat1'], storefront: opts.storefront ?? null }),
         findMany,
       },
       $queryRaw: jest.fn().mockResolvedValue((opts.bought ?? []).map((productId) => ({ productId }))),
@@ -78,10 +78,51 @@ describe('CatalogService.boughtTogether(fill)', () => {
     expect(findMany).not.toHaveBeenCalled();
   });
 
-  it('món đang xem của gian hàng tự giao: không bù', async () => {
-    const { svc, findMany } = setup({ current: { fulfiller: { kind: 'MERCHANT' } }, pool: [card('f1')] });
-    expect(await svc.boughtTogether('s', true)).toEqual([]);
-    expect(findMany).not.toHaveBeenCalled();
+  describe('món đang xem của gian hàng tự giao (Thực phẩm, Hoa): bù bằng hàng cùng gian hàng, cùng kiện', () => {
+    const hoa = { kind: 'MERCHANT', name: 'Tiệm Hoa', freeShipFrom: 300_000 };
+    const shop = (id: string, over: object = {}) => card(id, { fulfiller: hoa, ...over });
+
+    it('chỉ truy vấn hàng của đúng gian hàng đó (không lọc danh mục: thiệp, bình đi cùng bó hoa), không áp loại trừ khu', async () => {
+      const { svc, findMany } = setup({ current: { fulfiller: hoa }, storefront: { id: 'sf-hoa', slug: 'tiem-hoa' }, pool: [shop('f1'), shop('f2')] });
+      svc.zoneExcluded.mockResolvedValue(['sf-hoa']);
+      const out = await svc.boughtTogether('s', true);
+      expect(ids(out)).toEqual(['f1', 'f2']);
+      expect(out.every((c: any) => c.fill === true)).toBe(true);
+      const where = findMany.mock.calls[0][0].where;
+      expect(where).toEqual(expect.objectContaining({ storefrontId: 'sf-hoa', fulfilment: 'MERCHANT' }));
+      expect(where.categoryIds).toBeUndefined();
+      expect(JSON.stringify(where)).not.toContain('"sf-hoa"]');
+      expect(svc.withoutClosedZones).toHaveBeenCalled();
+    });
+
+    it('bỏ món hết hàng, món Tubu giao và món của gian hàng khác', async () => {
+      const { svc } = setup({
+        current: { fulfiller: hoa },
+        storefront: { id: 'sf-hoa', slug: 'tiem-hoa' },
+        pool: [shop('out', { inStock: false }), card('tubu'), shop('other', { fulfiller: { ...hoa, name: 'Tiệm khác' } }), shop('ok')],
+      });
+      expect(ids(await svc.boughtTogether('s', true))).toEqual(['ok']);
+    });
+
+    it('xếp theo mốc miễn phí giao của gian hàng: món rẻ nhất chạm mốc lên đầu', async () => {
+      const { svc } = setup({
+        current: { fulfiller: hoa, basePrice: 250_000 },
+        storefront: { id: 'sf-hoa', slug: 'tiem-hoa' },
+        pool: [shop('a', { basePrice: 20_000 }), shop('b', { basePrice: 80_000 }), shop('c', { basePrice: 55_000 })],
+      });
+      expect(ids(await svc.boughtTogether('s', true))).toEqual(['c', 'a', 'b']);
+    });
+
+    it('không cần danh mục; không biết gian hàng hay gian hàng đang nghỉ: không bù', async () => {
+      const noCat = setup({ current: { fulfiller: hoa }, categoryIds: [], storefront: { id: 'sf-hoa', slug: 'tiem-hoa' }, pool: [shop('f1')] });
+      expect(ids(await noCat.svc.boughtTogether('s', true))).toEqual(['f1']);
+      const noStore = setup({ current: { fulfiller: hoa }, storefront: null, pool: [shop('f1')] });
+      expect(await noStore.svc.boughtTogether('s', true)).toEqual([]);
+      expect(noStore.findMany).not.toHaveBeenCalled();
+      const paused = setup({ current: { fulfiller: { kind: 'UNAVAILABLE', name: 'Tiệm Hoa' } }, storefront: { id: 'sf-hoa', slug: 'tiem-hoa' }, pool: [shop('f1')] });
+      expect(await paused.svc.boughtTogether('s', true)).toEqual([]);
+      expect(paused.findMany).not.toHaveBeenCalled();
+    });
   });
 
   it('món đang xem không có danh mục: không bù', async () => {

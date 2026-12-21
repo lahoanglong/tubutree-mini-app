@@ -38,7 +38,7 @@ import { QuickReorderStrip } from '../components/ui/quick-reorder-strip';
 import { ProductTrustStrip } from '../components/ui/product-trust-strip';
 import { QuantityTierStrip } from '../components/ui/quantity-tier-strip';
 import { productTrustStrip } from '@tubutree/app-core/commerce/product-trust-strip';
-import { frequentlyBoughtSummary, type FbtLine } from '@tubutree/app-core/commerce/frequently-bought';
+import { type FbtLine } from '@tubutree/app-core/commerce/frequently-bought';
 import type { QuickReorderItem } from '@tubutree/app-core/commerce/quick-reorder';
 import { OrderTrackingPill } from '../components/orders/order-tracking-pill';
 import { StorefrontTrustChips } from '../components/shop-page/storefront-trust-chips';
@@ -123,8 +123,8 @@ const GALLERY_FBT_LINES: FbtLine[] = [
   { key: 'v2', productId: 'p2', slug: 'nuoc-rua-chen', variationId: 'v2', name: 'Nước rửa chén sinh học', thumbnail: null, price: 55_000, compareAt: 69_000, isCurrent: false },
   { key: 'v3', productId: 'p3', slug: 'mat-ong', variationId: 'v3', name: 'Mật ong rừng', thumbnail: null, price: 120_000, compareAt: null, isCurrent: false },
 ];
-const GALLERY_FBT_ALL = new Set(GALLERY_FBT_LINES.map((l) => l.key));
-const GALLERY_FBT_TWO = new Set(['v1', 'v3']);
+const GALLERY_FBT_ITEMS = GALLERY_FBT_LINES.filter((l) => !l.isCurrent);
+const GALLERY_FBT_PLAIN = GALLERY_FBT_ITEMS.map((l) => ({ ...l, compareAt: null }));
 
 /**
  * Trang dev `/ds-gallery`: vẽ mọi biến thể và trạng thái của bộ section-kit bằng dữ liệu giả (app-core/commerce/ds-gallery-data),
@@ -601,14 +601,17 @@ export default function DsGalleryPage() {
         </Group>
 
         <Group name="frequently-bought-together">
-          <Variant label="chọn hết, có tiết kiệm">
-            <FrequentlyBoughtTogether lines={GALLERY_FBT_LINES} picked={GALLERY_FBT_ALL} summary={frequentlyBoughtSummary(GALLERY_FBT_LINES, GALLERY_FBT_ALL)} onToggle={() => undefined} onAdd={() => undefined} />
+          <Variant label="có món giảm giá: Mua kèm tiết kiệm">
+            <FrequentlyBoughtTogether items={GALLERY_FBT_ITEMS} onAdd={() => undefined} />
           </Variant>
-          <Variant label="bỏ tick món có giá gạch (hết dòng tiết kiệm)">
-            <FrequentlyBoughtTogether lines={GALLERY_FBT_LINES} picked={GALLERY_FBT_TWO} summary={frequentlyBoughtSummary(GALLERY_FBT_LINES, GALLERY_FBT_TWO)} onToggle={() => undefined} onAdd={() => undefined} />
+          <Variant label="không món giảm giá: Thường mua kèm">
+            <FrequentlyBoughtTogether items={GALLERY_FBT_PLAIN} onAdd={() => undefined} />
           </Variant>
-          <Variant label="đang thêm vào giỏ">
-            <FrequentlyBoughtTogether lines={GALLERY_FBT_LINES} picked={GALLERY_FBT_ALL} summary={frequentlyBoughtSummary(GALLERY_FBT_LINES, GALLERY_FBT_ALL)} busy onToggle={() => undefined} onAdd={() => undefined} />
+          <Variant label="đang thêm một món">
+            <FrequentlyBoughtTogether items={GALLERY_FBT_ITEMS} busySlug="nuoc-rua-chen" onAdd={() => undefined} />
+          </Variant>
+          <Variant label="đã thêm một món, có câu miễn phí giao">
+            <FrequentlyBoughtTogether items={GALLERY_FBT_ITEMS} addedSlugs={new Set(['nuoc-rua-chen'])} note={fillCopy('fbt.freeshipOne')} onAdd={() => undefined} />
           </Variant>
         </Group>
 

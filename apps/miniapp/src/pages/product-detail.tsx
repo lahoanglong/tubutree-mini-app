@@ -100,6 +100,7 @@ import { couponUseCopy, couponUseOutcome } from '@tubutree/app-core/coupon-use';
 import { addOneVariationPricing } from '@tubutree/app-core/commerce/add-one-pricing';
 import {
   buildFrequentlyBoughtBundle,
+  fbtAnchorPrice,
   pickFbtPartners,
 } from '@tubutree/app-core/commerce/frequently-bought';
 import { pdpEtaText, pdpFreeshipGap, pdpShelves } from '@tubutree/app-core/commerce/pdp-view';
@@ -882,14 +883,15 @@ export default function ProductDetailPage() {
   const fbtCurrentPricing = selected
     ? addOneVariationPricing(selected, flashList, inCartQuantity(cartLines, selected.id))
     : null;
-  // Món cùng kiện với món đang xem đứng trước: Thực phẩm/Hoa gợi ý hàng cùng gian hàng để cộng vào đúng mốc miễn phí giao của kiện đó.
+  // Món kèm chỉ lấy hàng cùng kiện (Sống xanh với hàng Tubu, Thực phẩm/Hoa với đúng gian hàng đó) và món nhỏ (trần theo giá món đang xem).
   const fbtPartners = fbtCartIds
     ? pickFbtPartners({
         currentProductId: p.id,
         candidates: boughtTogether.data,
         flash: flashList,
         cartProductIds: fbtCartIds,
-        currentTubu: !fromStore,
+        currentFulfiller: p.fulfiller ?? null,
+        anchorPrice: fbtAnchorPrice(variations),
       })
     : [];
   const fbtBundle = buildFrequentlyBoughtBundle({
@@ -1809,6 +1811,7 @@ export default function ProductDetailPage() {
             }
             threshold={freeshipFrom}
             serverFree={cart.data?.freeship}
+            fulfiller={p.fulfiller ?? null}
           />
         </div>
       )}

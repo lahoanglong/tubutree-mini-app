@@ -1183,8 +1183,9 @@ export class CatalogService {
   }
 
   /**
-   * "Thường mua kèm" (§6.12): co-occurrence trên đơn 90 ngày gần nhất. `fill` bù cho đủ `COMBO_SUGGESTION_MAX` bằng món Tubu giao cùng danh mục
-   * (gắn `fill: true`), cho khối "Thường được mua cùng" của trang chi tiết; không `fill` thì chỉ có món thật sự được mua chung.
+   * "Thường mua kèm" (§6.12): co-occurrence trên đơn 90 ngày gần nhất. `fill` bù cho đủ `COMBO_SUGGESTION_MAX` (gắn `fill: true`) cho hàng "Mua kèm"
+   * của trang chi tiết: món Tubu giao cùng danh mục khi món đang xem do Tubu giao, hàng của chính gian hàng khi món đang xem do gian hàng tự giao
+   * (`storeFillers`). Không `fill` thì chỉ có món thật sự được mua chung.
    */
   async boughtTogether(slug: string, fill = false) {
     const product = await this.prisma.product.findUnique({ where: { slug }, select: { id: true, categoryIds: true, storefront: { select: { id: true, slug: true } } } });
@@ -1225,12 +1226,12 @@ export class CatalogService {
     return [...cards, ...(await this.comboFillers(product, cards.map((c) => c.id)))];
   }
 
-  private async comboFillers(product: { id: string; categoryIds: string[] }, taken: readonly string[]) {
+  private async comboFillers(product: { id: string; categoryIds: string[]; storefront: { id: string } | null }, taken: readonly string[]) {
     const want = COMBO_SUGGESTION_MAX - taken.length;
-    if (want <= 0 || !product.categoryIds?.length) return [];
+    if (want <= 0) return [];
     const [current] = await this.cardsByIds([product.id]);
-    // Hàng gian hàng tự giao không cộng vào ngưỡng miễn phí giao của Tubu và đi kiện riêng: không bù.
-    if (current?.fulfiller?.kind !== 'TUBU') return [];
+    if (current?.fulfiller?.kind === 'MERCHANT') return this.storeFillers(product, current, taken, want);
+    if (current?.fulfiller?.kind !== 'TUBU' || !product.categoryIds?.length) return [];
     const zone = zoneExclusionWhere(await this.zoneExcluded());
     const rows = await this.prisma.product.findMany({
       where: {
@@ -1247,6 +1248,36 @@ export class CatalogService {
     if (pool.length === 0) return [];
     const threshold = this.config ? await freeShipThreshold(this.config, null) : 0;
     return rankComboFillers(pool, current, threshold)
+      .slice(0, want)
+      .map((c) => ({ ...c, fill: true as const }));
+  }
+
+  /**
+   * Món bù của hàng gian hàng tự giao (Thực phẩm, Hoa): chỉ hàng của chính gian hàng đó, nên đi chung kiện và cộng vào đúng mốc miễn phí giao của gian hàng.
+   * Không lọc danh mục: thiệp, bình, gấu của tiệm hoa khác danh mục với bó hoa mà vẫn là món kèm đúng nhu cầu. Không áp loại trừ khu (`zoneExcluded`)
+   * vì đó là luật giữ hàng khu khỏi danh mục chung của Tubu, còn đây là chính gian hàng khu; khu đóng vẫn bị ẩn qua `withoutClosedZones`.
+   * Dùng chỉ mục `products(storefrontId)`, lấy tối đa `COMBO_FILL_POOL` dòng như nhánh Tubu.
+   */
+  private async storeFillers(
+    product: { id: string; storefront: { id: string } | null },
+    current: Awaited<ReturnType<CatalogService['cardsByIds']>>[number],
+    taken: readonly string[],
+    want: number,
+  ) {
+    const storefrontId = product.storefront?.id;
+    const storeName = current.fulfiller?.name;
+    if (!storefrontId || !storeName) return [];
+    const rows = await this.prisma.product.findMany({
+      where: await this.withoutClosedZones(
+        channelProductWhere({ ...PUBLIC_PRODUCT_WHERE, storefrontId, fulfilment: 'MERCHANT', id: { notIn: [product.id, ...taken] } }),
+      ),
+      select: CARD_PRODUCT_SELECT,
+      orderBy: [{ soldApp: 'desc' }, { id: 'asc' }],
+      take: COMBO_FILL_POOL,
+    });
+    const pool = (await this.toCards(rows)).filter((c) => c.inStock && c.fulfiller?.kind === 'MERCHANT' && c.fulfiller.name === storeName);
+    if (pool.length === 0) return [];
+    return rankComboFillers(pool, current, current.fulfiller?.freeShipFrom ?? 0)
       .slice(0, want)
       .map((c) => ({ ...c, fill: true as const }));
   }

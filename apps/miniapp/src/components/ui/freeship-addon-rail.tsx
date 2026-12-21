@@ -2,10 +2,7 @@ import { useId, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { AOV_ADDON_MAX, type AovStage } from '@tubutree/app-core/cart/aov-upsell';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
-import { formatVnd } from '../../utils/format';
-import { Button } from './button';
-import { PriceTag } from './price-tag';
-import { ProductThumb } from './product-thumb';
+import { AddOnRow } from './add-on-row';
 import { SectionTitle } from './section-title';
 import '../../css/freeship.css';
 import '../../css/declutter.css';
@@ -36,9 +33,9 @@ export interface FreeshipAddonRailProps {
 }
 
 /**
- * Gợi ý món bù đơn dưới thanh tiến độ của Giỏ (tubu-w13-01): tối đa 2 thẻ gọn xếp dọc, không cuộn ngang. Mỗi thẻ một hàng: ảnh 48, tên hai dòng
- * và giá, nút "+ Thêm" 44px đưa món vào giỏ một chạm (đúng phân loại đại diện của thẻ). Giá gạch chỉ do `PriceTag` vẽ. Không có món thì không
- * vẽ gì; chọn món là việc của `pickAovAddons` (Giỏ) ở app-core, dải chỉ cắt thêm ở `AOV_ADDON_MAX` cho chắc.
+ * Gợi ý món bù đơn dưới thanh tiến độ của Giỏ: một hàng tối đa 3 ô (`AddOnRow`, cùng hàng "Mua kèm" của trang chi tiết), không cuộn ngang. Mỗi ô ảnh 64
+ * có nút "+" ở góc đưa món vào giỏ một chạm (đúng phân loại đại diện của thẻ), tên hai dòng và giá. Không có món thì không vẽ gì; chọn món là việc của
+ * `pickAovAddons` (Giỏ) ở app-core, dải chỉ cắt thêm ở `AOV_ADDON_MAX` cho chắc.
  */
 export function FreeshipAddonRail({
   items,
@@ -83,45 +80,15 @@ export function FreeshipAddonRail({
           <SectionTitle>{title}</SectionTitle>
         </div>
       )}
-      <ul id={listId} hidden={!open} className="tubu-addon-list">
-        {items.slice(0, AOV_ADDON_MAX).map((item) => {
-          const busy = busySlug === item.slug;
-          return (
-            <li
-              key={item.slug}
-              data-testid="freeship-addon"
-              data-slug={item.slug}
-              className="tubu-addon-card"
-            >
-              <ProductThumb src={item.thumbnail} alt="" size={48} />
-              <div className="tubu-addon-body">
-                <span className="tubu-addon-name">{item.name}</span>
-                <span className="tubu-addon-price">
-                  <PriceTag
-                    value={item.price}
-                    compareAt={item.compareAt}
-                    size="sm"
-                    tone={item.compareAt && item.compareAt > item.price ? 'deal' : 'default'}
-                  />
-                </span>
-              </div>
-              <Button
-                variant="secondary"
-                className="tubu-addon-add"
-                data-testid="freeship-add"
-                aria-label={fillCopy('freeship.addAria', {
-                  name: item.name,
-                  price: formatVnd(item.price),
-                })}
-                loading={busy}
-                onPress={() => onAdd(item)}
-              >
-                {fillCopy('freeship.add')}
-              </Button>
-            </li>
-          );
-        })}
-      </ul>
+      <AddOnRow
+        id={listId}
+        hidden={!open}
+        items={items.slice(0, AOV_ADDON_MAX)}
+        busySlug={busySlug}
+        onAdd={onAdd}
+        tileTestId="freeship-addon"
+        addTestId="freeship-add"
+      />
     </section>
   );
 }

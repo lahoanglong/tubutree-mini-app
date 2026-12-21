@@ -423,8 +423,8 @@ describe('aovGiftExclusions', () => {
 });
 
 describe('pickAovAddons', () => {
-  it('tối đa 2 thẻ gọn (tubu-w13-01): món vừa đủ bù khoảng thiếu đứng trước, rẻ trước (vượt mốc ít tiền nhất)', () => {
-    expect(AOV_ADDON_MAX).toBe(2);
+  it('tối đa 3 ô một hàng: món vừa đủ bù khoảng thiếu đứng trước, rẻ trước (vượt mốc ít tiền nhất)', () => {
+    expect(AOV_ADDON_MAX).toBe(3);
     const picked = pickAovAddons(
       [
         c('a', 10_000),
@@ -436,7 +436,7 @@ describe('pickAovAddons', () => {
       ],
       { shortfall: 35_000 },
     );
-    expect(picked.map((p) => p.slug)).toEqual(['f', 'd']);
+    expect(picked.map((p) => p.slug)).toEqual(['f', 'd', 'b']);
     expect(picked).toHaveLength(AOV_ADDON_MAX);
   });
 
@@ -444,7 +444,7 @@ describe('pickAovAddons', () => {
     const picked = pickAovAddons([c('a', 10_000), c('e', 30_000), c('g', 20_000)], {
       shortfall: 35_000,
     });
-    expect(picked.map((p) => p.slug)).toEqual(['e', 'g']);
+    expect(picked.map((p) => p.slug)).toEqual(['e', 'g', 'a']);
   });
 
   it('nguồn đã xếp ở máy chủ: giữ thứ tự nguồn trong nhóm bù đủ', () => {
@@ -453,7 +453,7 @@ describe('pickAovAddons', () => {
       window: FREESHIP_BOOSTER_WINDOW,
       ranked: true,
     });
-    expect(picked.map((p) => p.slug)).toEqual(['hot', 'cheap']);
+    expect(picked.map((p) => p.slug)).toEqual(['hot', 'cheap', 'near']);
   });
 
   it('trần món nhỏ 120.000đ: khoảng thiếu lớn vẫn không gợi ý món đắt', () => {

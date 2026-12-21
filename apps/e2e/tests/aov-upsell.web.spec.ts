@@ -5,7 +5,7 @@ import { footerCart } from './support/cart-footer-mocks';
 
 /**
  * tubu-w7-02 trên web `/gio-hang`, API trình duyệt mock toàn bộ: dải mua thêm món nhỏ ở đầu Giỏ nhắm mốc Miễn phí giao hàng (giỏ 90.000đ, mốc 200.000đ),
- * rồi mốc quà dùng thử 0đ (giỏ 240.000đ đã qua mốc giao, quà từ 300.000đ). Kiểm dòng đầu, tối đa 4 thẻ, nút "+ Thêm" 44×44, không tràn ngang ở 360/390/1440,
+ * rồi mốc quà dùng thử 0đ (giỏ 240.000đ đã qua mốc giao, quà từ 300.000đ). Kiểm dòng đầu, một hàng tối đa 3 ô, nút "+" ở góc ảnh, không tràn ngang ở 360/390/1440,
  * và một chạm vượt mốc quà mở ô quà theo giỏ máy chủ trả. Đặt SHOT_DIR thì chụp từng khổ.
  */
 const user = {
@@ -89,11 +89,14 @@ async function expandRail(page: Page) {
 async function expectRailFits(page: Page, width: number) {
   const rail = page.getByTestId('freeship-addons');
   const cards = rail.getByTestId('freeship-addon');
-  await expect(cards).toHaveCount(2);
+  await expect(cards).toHaveCount(3);
   await expect(rail.locator('.scroll-x')).toHaveCount(0);
+  const ys = await Promise.all([0, 1, 2].map(async (i) => (await cards.nth(i).boundingBox())!.y));
+  expect(Math.max(...ys) - Math.min(...ys), 'ba ô cùng một hàng').toBeLessThanOrEqual(1);
   const add = cards.first().getByTestId('freeship-add');
   const box = (await add.boundingBox())!;
-  expect(Math.min(box.width, box.height), 'nút "+ Thêm" tối thiểu 44×44').toBeGreaterThanOrEqual(44);
+  expect(Math.min(box.width, box.height), 'nút "+" nhìn 32×32 (vùng chạm 44 do ::after)').toBeGreaterThanOrEqual(32);
+  await expect(add).toHaveAccessibleName(/^Thêm .+ vào giỏ$/);
   expect(await rail.locator('.tubu-addon-toggle-text').evaluate((el) => getComputedStyle(el).fontVariantNumeric)).toContain('tabular-nums');
   expect(await pageWidth(page), 'không tràn ngang').toBeLessThanOrEqual(width);
 }
@@ -122,7 +125,7 @@ test.describe('Web /gio-hang: dải mua thêm món nhỏ chạm mốc (tubu-w7-0
       await expect(rail.getByRole('heading')).toHaveText('Gợi ý thêm để được Miễn phí giao hàng');
       await expect(page.getByTestId('freeship-progress')).toContainText('Mua thêm 110.000đ để được Miễn phí giao hàng');
       expect(api.callsTo('GET', '/upsell/freeship')[0]!.query.get('gap')).toBe('110000');
-      expect(await rail.getByTestId('freeship-addon').evaluateAll((els) => els.map((e) => e.getAttribute('data-slug')))).toEqual(['nuoc-rua-chen-mini', 'binh-nuoc']);
+      expect(await rail.getByTestId('freeship-addon').evaluateAll((els) => els.map((e) => e.getAttribute('data-slug')))).toEqual(['nuoc-rua-chen-mini', 'binh-nuoc', 'xa-phong-sa']);
       await expandRail(page);
       await expectRailFits(page, width);
       await expectTwoMilestones(page, width, false);
@@ -137,7 +140,7 @@ test.describe('Web /gio-hang: dải mua thêm món nhỏ chạm mốc (tubu-w7-0
       await expect(rail.getByRole('heading')).toHaveText('Thêm 60.000đ nữa để nhận quà dùng thử 0đ');
       expect(api.callsTo('GET', '/upsell/freeship')[0]!.query.get('gap')).toBe('60000');
       // 115.000đ vượt số còn thiếu + 45.000đ nên rời dải; "binh-nuoc" bù đủ mốc quà một mình nên đứng đầu.
-      expect(await rail.getByTestId('freeship-addon').evaluateAll((els) => els.map((e) => e.getAttribute('data-slug')))).toEqual(['binh-nuoc', 'xa-phong-sa']);
+      expect(await rail.getByTestId('freeship-addon').evaluateAll((els) => els.map((e) => e.getAttribute('data-slug')))).toEqual(['binh-nuoc', 'xa-phong-sa', 'ban-chai-tre']);
       await expect(page.getByTestId('gift-trial-row')).toHaveCount(0);
       await expect(page.getByTestId('freeship-progress')).toContainText('Đơn hàng đã được Miễn phí giao hàng');
       await expect(page.getByTestId('freeship-progress')).not.toContainText('60.000đ');

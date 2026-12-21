@@ -3,7 +3,7 @@
 // Nguồn: apps/miniapp/src/pages/ds-gallery.tsx
 import { useState, type ReactNode } from 'react';
 import { Truck } from 'lucide-react';
-import { frequentlyBoughtSummary, type FbtLine } from '@tubutree/app-core/commerce/frequently-bought';
+import { type FbtLine } from '@tubutree/app-core/commerce/frequently-bought';
 import type { QuickReorderItem } from '@tubutree/app-core/commerce/quick-reorder';
 import {
   GALLERY_ADVENT,
@@ -129,8 +129,8 @@ const GALLERY_FBT_LINES: FbtLine[] = [
   fbtLine(1, { name: 'Mật ong rừng nguyên chất', price: 39_000, compareAt: 49_000 }),
   fbtLine(2, { name: 'Nước rửa chén sinh học' }),
 ];
-const GALLERY_FBT_ALL = new Set(GALLERY_FBT_LINES.map((l) => l.key));
-const GALLERY_FBT_PARTIAL = new Set(['v0']);
+const GALLERY_FBT_ITEMS = GALLERY_FBT_LINES.filter((l) => !l.isCurrent);
+const GALLERY_FBT_PLAIN = GALLERY_FBT_ITEMS.map((l) => ({ ...l, compareAt: null }));
 
 /**
  * Trang dev `/ds-gallery`: vẽ mọi biến thể và trạng thái của bộ section-kit bằng dữ liệu giả (app-core/commerce/ds-gallery-data),
@@ -618,17 +618,17 @@ export function DsGallery() {
         </Group>
 
         <Group name="frequently-bought-together">
-          <Variant label="chọn hết: có tiết kiệm">
-            <FrequentlyBoughtTogether lines={GALLERY_FBT_LINES} picked={GALLERY_FBT_ALL} summary={frequentlyBoughtSummary(GALLERY_FBT_LINES, GALLERY_FBT_ALL)} onToggle={noop} onAdd={noop} />
+          <Variant label="có món giảm giá: Mua kèm tiết kiệm">
+            <FrequentlyBoughtTogether items={GALLERY_FBT_ITEMS} onAdd={noop} />
           </Variant>
-          <Variant label="chỉ món đang xem (không tiết kiệm)">
-            <FrequentlyBoughtTogether lines={GALLERY_FBT_LINES} picked={GALLERY_FBT_PARTIAL} summary={frequentlyBoughtSummary(GALLERY_FBT_LINES, GALLERY_FBT_PARTIAL)} onToggle={noop} onAdd={noop} />
+          <Variant label="không món giảm giá: Thường mua kèm">
+            <FrequentlyBoughtTogether items={GALLERY_FBT_PLAIN} onAdd={noop} />
           </Variant>
-          <Variant label="bỏ chọn hết">
-            <FrequentlyBoughtTogether lines={GALLERY_FBT_LINES} picked={new Set()} summary={frequentlyBoughtSummary(GALLERY_FBT_LINES, new Set())} onToggle={noop} onAdd={noop} />
+          <Variant label="đang thêm một món">
+            <FrequentlyBoughtTogether items={GALLERY_FBT_ITEMS} busySlug="sp-1" onAdd={noop} />
           </Variant>
-          <Variant label="đang thêm">
-            <FrequentlyBoughtTogether lines={GALLERY_FBT_LINES} picked={GALLERY_FBT_ALL} summary={frequentlyBoughtSummary(GALLERY_FBT_LINES, GALLERY_FBT_ALL)} busy onToggle={noop} onAdd={noop} />
+          <Variant label="đã thêm một món, có câu miễn phí giao">
+            <FrequentlyBoughtTogether items={GALLERY_FBT_ITEMS} addedSlugs={new Set(['sp-1'])} note={fillCopy('fbt.freeshipOne')} onAdd={noop} />
           </Variant>
         </Group>
 

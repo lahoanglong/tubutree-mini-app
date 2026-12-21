@@ -79,7 +79,7 @@ function mockCart(api: MockApi, best: readonly { slug: string; name: string; pri
 
 const noHorizontalScroll = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 const progress = (page: Page) => page.getByTestId('freeship-progress');
-const addButton = (page: Page, name: string) => page.getByRole('button', { name: new RegExp(`^Thêm ${name} vào giỏ`) });
+const addButton = (page: Page, name: string) => page.getByRole('button', { name: new RegExp(`^Thêm ${name}, `) });
 
 async function openCart(page: Page): Promise<void> {
   await page.goto('/cart');
@@ -94,10 +94,11 @@ async function expandRail(page: Page): Promise<void> {
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
 }
 
-async function expectTouchTarget44(t: Locator): Promise<void> {
+/** Nút "+" ở góc ảnh nhìn 32×32; vùng chạm 44 do lớp `tubu-hit-44-square` (::after) lo. */
+async function expectAddButtonSize(t: Locator): Promise<void> {
   const b = (await t.boundingBox())!;
-  expect(b.width, 'chiều rộng vùng chạm').toBeGreaterThanOrEqual(44);
-  expect(b.height, 'chiều cao vùng chạm').toBeGreaterThanOrEqual(44);
+  expect(b.width, 'chiều rộng nút').toBeGreaterThanOrEqual(32);
+  expect(b.height, 'chiều cao nút').toBeGreaterThanOrEqual(32);
 }
 
 for (const vp of VIEWPORTS) {
@@ -137,14 +138,14 @@ for (const vp of VIEWPORTS) {
       await expect(page.getByTestId('freeship-add').first()).toBeHidden();
       await expandRail(page);
       const cards = page.getByTestId('freeship-addon');
-      await expect(cards).toHaveCount(2);
+      await expect(cards).toHaveCount(3);
       const count = await cards.count();
       await expect(cards.first()).toHaveAttribute('data-slug', 'man');
       await expect(cards.filter({ hasText: 'Sầu riêng' })).toHaveCount(0);
       const buttons = page.getByTestId('freeship-add');
       for (let i = 0; i < count; i += 1) {
         await buttons.nth(i).scrollIntoViewIfNeeded();
-        await expectTouchTarget44(buttons.nth(i));
+        await expectAddButtonSize(buttons.nth(i));
       }
       await expect(page.getByRole('heading', { name: 'Gợi ý thêm để được Miễn phí giao hàng' })).toBeVisible();
       expect(await noHorizontalScroll(page)).toBe(true);
@@ -169,7 +170,7 @@ for (const vp of VIEWPORTS) {
       await expect(page.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '70');
       await expect(page.getByTestId('freeship-fill')).toHaveAttribute('style', /width:\s*70%/);
       await expect(page.getByText('Dâu', { exact: true }).first()).toBeVisible();
-      await expect(page.getByRole('button', { name: /^Thêm Dâu vào giỏ/ })).toHaveCount(0);
+      await expect(page.getByRole('button', { name: /^Thêm Dâu, / })).toHaveCount(0);
       expect(api.callsTo('POST', '/cart/items')).toHaveLength(1);
 
       // Còn thiếu 60.000: trần giá 85.000 nên "Mận" (95.000) rời dải; "Bơ", "Ổi" bù dần, đắt trước.

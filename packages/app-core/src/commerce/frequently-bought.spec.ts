@@ -3,11 +3,16 @@ import type { ProductCard } from '../api/catalog';
 import type { FlashPriceItem } from '../flash-price';
 import {
   FBT_PARTNER_MAX,
+  SMART_ADDON_CAP_FLOOR,
+  addonKien,
   buildFrequentlyBoughtBundle,
-  frequentlyBoughtFreeship,
-  frequentlyBoughtLines,
+  fbtAnchorPrice,
   frequentlyBoughtSummary,
   pickFbtPartners,
+  smartAddonFreeship,
+  smartAddonItems,
+  smartAddonPriceCap,
+  smartAddonTitle,
   type FbtCurrent,
 } from './frequently-bought';
 
@@ -268,14 +273,6 @@ describe('frequentlyBoughtSummary và frequentlyBoughtLines', () => {
     const odd = [{ ...b.lines[0]!, price: 100_000, compareAt: 80_000 }];
     expect(frequentlyBoughtSummary(odd, new Set(['v0']))).toMatchObject({ bundleSavings: 0 });
   });
-
-  it('dòng giỏ chỉ gồm món đã chọn, mỗi món một đơn vị, theo thứ tự dòng', () => {
-    expect(frequentlyBoughtLines(b.lines, new Set(['v2', 'v0']))).toEqual([
-      { variationId: 'v0', quantity: 1 },
-      { variationId: 'v2', quantity: 1 },
-    ]);
-    expect(frequentlyBoughtLines(b.lines, new Set())).toEqual([]);
-  });
 });
 
 describe('pickFbtPartners', () => {
@@ -318,23 +315,109 @@ describe('pickFbtPartners', () => {
     );
   });
 
-  it('currentTubu: món cùng nơi giao với món đang xem đứng trước, giữ thứ tự gợi ý trong từng nhóm; bỏ trống thì giữ nguyên thứ tự', () => {
-    const shop = {
-      fulfiller: { kind: 'MERCHANT', name: 'Chợ Deli', shippingFee: 25_000, freeShipFrom: 200_000 },
-    } as Partial<ProductCard>;
-    const cs = [card(1), card(2, shop), card(3), card(4, shop), card(5)];
-    const ids = (currentTubu?: boolean) =>
-      pickFbtPartners({ now: NOW, currentProductId: 'p0', candidates: cs, currentTubu }).map(
+  it('currentFulfiller: chỉ giữ món cùng kiện (Sống xanh với Tubu, Thực phẩm/Hoa với đúng gian hàng đó); bỏ trống thì không lọc', () => {
+    const shop = (name: string) =>
+      ({
+        fulfiller: { kind: 'MERCHANT', name, shippingFee: 25_000, freeShipFrom: 200_000 },
+      }) as Partial<ProductCard>;
+    const deli = shop('Chợ Deli');
+    const hoa = shop('Tiệm Hoa');
+    const cs = [card(1), card(2, deli), card(3, hoa), card(4, deli), card(5), card(6, hoa)];
+    const ids = (currentFulfiller?: Parameters<typeof pickFbtPartners>[0]['currentFulfiller']) =>
+      pickFbtPartners({ now: NOW, currentProductId: 'p0', candidates: cs, currentFulfiller }).map(
         (l) => l.productId,
       );
-    expect(ids(false)).toEqual(['p2', 'p4', 'p1']);
-    expect(ids(true)).toEqual(['p1', 'p3', 'p5']);
+    expect(ids({ kind: 'TUBU', name: 'Tubu Tree' })).toEqual(['p1', 'p5']);
+    expect(ids(null)).toEqual(['p1', 'p5']);
+    expect(ids({ kind: 'MERCHANT', name: 'Chợ Deli' })).toEqual(['p2', 'p4']);
+    expect(ids({ kind: 'MERCHANT', name: 'Tiệm Hoa' })).toEqual(['p3', 'p6']);
+    expect(ids({ kind: 'UNAVAILABLE', name: 'Tiệm Hoa' })).toEqual([]);
     expect(ids()).toEqual(['p1', 'p2', 'p3']);
+  });
+
+  it('anchorPrice: bỏ món đắt hơn trần món kèm, giữ thứ tự; giá Giờ vàng là giá xét trần', () => {
+    const cs = [
+      card(1, { basePrice: 90_000 }),
+      card(2, { basePrice: 61_000 }),
+      card(3, { basePrice: 60_000 }),
+      card(4, { basePrice: 150_000 }),
+      card(5, { basePrice: 20_000 }),
+    ];
+    const ids = (anchorPrice?: number, flash: FlashPriceItem[] = []) =>
+      pickFbtPartners({ now: NOW, currentProductId: 'p0', candidates: cs, anchorPrice, flash }).map(
+        (l) => l.productId,
+      );
+    // Món 50k: trần là sàn 60k.
+    expect(ids(50_000)).toEqual(['p3', 'p5']);
+    // Món 150k: trần 90k.
+    expect(ids(150_000)).toEqual(['p1', 'p2', 'p3']);
+    // Món 1 triệu: trần chạm trần món nhỏ của Giỏ (120k), món 150k vẫn bị bỏ.
+    expect(ids(1_000_000)).toEqual(['p1', 'p2', 'p3']);
+    expect(ids(1_000_000).includes('p4')).toBe(false);
+    // Món 150k giảm Giờ vàng còn 55k thì vào trần 60k.
+    expect(ids(50_000, [flashOn(4, 55_000)])).toEqual(['p3', 'p4', 'p5']);
+    // Không giá neo: không trần.
+    expect(ids()).toEqual(['p1', 'p2', 'p3']);
+    expect(ids(0)).toEqual(['p1', 'p2', 'p3']);
   });
 });
 
-describe('frequentlyBoughtFreeship', () => {
-  const line = (key: string, price: number, tubu = true) => ({
+describe('fbtAnchorPrice', () => {
+  it('giá bán cao nhất trong các phân loại, sale thắng khi dương; không có phân loại thì 0', () => {
+    expect(
+      fbtAnchorPrice([
+        { retailPrice: 100_000, salePrice: 80_000 },
+        { retailPrice: 90_000, salePrice: null },
+        { retailPrice: 200_000, salePrice: 0 },
+      ]),
+    ).toBe(200_000);
+    expect(fbtAnchorPrice([{ retailPrice: 100_000, salePrice: 80_000 }])).toBe(80_000);
+    expect(fbtAnchorPrice([])).toBe(0);
+    expect(fbtAnchorPrice(undefined)).toBe(0);
+  });
+});
+
+describe('smartAddonPriceCap và addonKien', () => {
+  it('trần = 60% giá món, sàn 60k, trần 120k', () => {
+    expect(smartAddonPriceCap(10_000)).toBe(SMART_ADDON_CAP_FLOOR);
+    expect(smartAddonPriceCap(100_000)).toBe(60_000);
+    expect(smartAddonPriceCap(150_000)).toBe(90_000);
+    expect(smartAddonPriceCap(5_000_000)).toBe(120_000);
+    expect(smartAddonPriceCap(Number.NaN)).toBe(SMART_ADDON_CAP_FLOOR);
+  });
+  it('khoá kiện: Tubu, gian hàng theo tên, gian hàng nghỉ hay thiếu tên thì null', () => {
+    expect(addonKien(undefined)).toBe('TUBU');
+    expect(addonKien({ kind: 'TUBU', name: 'Tubu Tree' })).toBe('TUBU');
+    expect(addonKien({ kind: 'MERCHANT', name: 'Tiệm Hoa' })).toBe('M:Tiệm Hoa');
+    expect(addonKien({ kind: 'MERCHANT', name: '' })).toBeNull();
+    expect(addonKien({ kind: 'UNAVAILABLE', name: 'Tiệm Hoa' })).toBeNull();
+  });
+});
+
+describe('smartAddonItems và smartAddonTitle', () => {
+  it('ô của hàng là các món kèm, không có món đang xem', () => {
+    const b = buildFrequentlyBoughtBundle({ now: NOW, current: current(), candidates: [card(1), card(2)] });
+    expect(smartAddonItems(b).map((l) => l.productId)).toEqual(['p1', 'p2']);
+    expect(smartAddonItems(null)).toEqual([]);
+  });
+  it('"Mua kèm tiết kiệm" chỉ khi một món kèm đang giảm giá thật; món đang xem giảm giá không tính', () => {
+    const plain = buildFrequentlyBoughtBundle({
+      now: NOW,
+      current: current({ compareAt: 150_000 }),
+      candidates: [card(1), card(2)],
+    })!;
+    expect(smartAddonTitle(plain.lines)).toBe('Thường mua kèm');
+    const sale = buildFrequentlyBoughtBundle({
+      now: NOW,
+      current: current(),
+      candidates: [card(1), card(2, { basePrice: 60_000, salePrice: 45_000 })],
+    })!;
+    expect(smartAddonTitle(smartAddonItems(sale))).toBe('Mua kèm tiết kiệm');
+  });
+});
+
+describe('smartAddonFreeship', () => {
+  const line = (key: string, price: number, isCurrent = false) => ({
     key,
     productId: key,
     slug: key,
@@ -343,68 +426,69 @@ describe('frequentlyBoughtFreeship', () => {
     thumbnail: null,
     price,
     compareAt: null,
-    isCurrent: false,
-    tubu,
+    isCurrent,
   });
-  const lines = [
-    line('a', 65_000),
-    line('b', 40_000),
-    line('c', 30_000),
-    line('shop', 500_000, false),
+  // Món đang xem 100k, ba món kèm 25k / 40k / 55k.
+  const lines = [line('cur', 100_000, true), line('a', 25_000), line('b', 40_000), line('c', 55_000)];
+  const cart = (
+    total: number,
+    over: { stock?: number; kind?: string; name?: string; variationId?: string } = {},
+  ) => [
+    {
+      variationId: over.variationId ?? 'x',
+      total,
+      stock: over.stock ?? 5,
+      fulfiller: { kind: over.kind ?? 'TUBU', name: over.name },
+    },
   ];
-  const pick = (...keys: string[]) => new Set(keys);
-  const cart = (total: number, over: { stock?: number; kind?: string } = {}) => [
-    { variationId: 'x', total, stock: over.stock ?? 5, fulfiller: { kind: over.kind ?? 'TUBU' } },
-  ];
-  const say = (p: Partial<Parameters<typeof frequentlyBoughtFreeship>[0]>) =>
-    frequentlyBoughtFreeship({
-      lines,
-      picked: pick('a', 'b', 'c'),
-      cartLines: [],
-      threshold: 199_000,
-      ...p,
-    });
+  const say = (p: Partial<Parameters<typeof smartAddonFreeship>[0]>) =>
+    smartAddonFreeship({ lines, cartLines: [], threshold: 199_000, ...p });
 
-  it('giỏ trống, combo 135k: còn thiếu 64k', () => {
-    expect(say({})).toBe('Thêm combo này, còn 64.000đ nữa là miễn phí giao');
+  it('giỏ 50k + món đang xem 100k còn thiếu 49k: món kèm 55k bù đủ', () => {
+    expect(say({ cartLines: cart(50_000) })).toBe('Mua kèm 1 món là được miễn phí giao');
   });
-  it('giỏ 64k cộng combo 135k: vừa đủ', () => {
-    expect(say({ cartLines: cart(64_000) })).toBe('Thêm combo này là đủ miễn phí giao');
+  it('còn thiếu nhiều hơn món kèm đắt nhất: im lặng', () => {
+    expect(say({})).toBeNull();
   });
-  it('bỏ tick một món: tính lại theo phần đang tick', () => {
-    expect(say({ cartLines: cart(64_000), picked: pick('a', 'b') })).toBe(
-      'Thêm combo này, còn 30.000đ nữa là miễn phí giao',
+  it('món đang xem đã trong giỏ thì không cộng lần nữa', () => {
+    expect(say({ cartLines: cart(150_000, { variationId: 'cur' }) })).toBe(
+      'Mua kèm 1 món là được miễn phí giao',
     );
+    expect(say({ cartLines: cart(100_000, { variationId: 'cur' }) })).toBeNull();
   });
-  it('món gian hàng tự giao không cộng', () => {
-    expect(say({ picked: pick('a', 'shop') })).toBe(
-      'Thêm combo này, còn 134.000đ nữa là miễn phí giao',
-    );
-    expect(say({ picked: pick('shop') })).toBeNull();
+  it('món đang xem tự đủ mốc, giỏ đã đủ, hay máy chủ báo đã miễn phí: im lặng', () => {
+    expect(say({ cartLines: cart(120_000) })).toBeNull();
+    expect(say({ cartLines: cart(199_000) })).toBeNull();
+    expect(say({ cartLines: cart(50_000), serverFree: true })).toBeNull();
   });
-  it('dòng giỏ hết hàng hoặc của gian hàng khác không cộng', () => {
-    expect(say({ cartLines: cart(500_000, { stock: 0 }) })).toBe(
-      'Thêm combo này, còn 64.000đ nữa là miễn phí giao',
-    );
-    expect(say({ cartLines: cart(500_000, { kind: 'MERCHANT' }) })).toBe(
-      'Thêm combo này, còn 64.000đ nữa là miễn phí giao',
-    );
+  it('dòng giỏ hết hàng hoặc khác kiện không cộng', () => {
+    expect(say({ cartLines: cart(500_000, { stock: 0 }) })).toBeNull();
+    expect(say({ cartLines: cart(50_000, { kind: 'MERCHANT', name: 'Tiệm Hoa' }) })).toBeNull();
   });
-  it('giỏ đã đủ ngưỡng, hoặc máy chủ báo đã miễn phí', () => {
-    expect(say({ cartLines: cart(199_000) })).toBe('Đơn này được miễn phí giao hàng');
-    expect(say({ cartLines: cart(10_000), serverFree: true })).toBe(
-      'Đơn này được miễn phí giao hàng',
-    );
-  });
-  it('ngưỡng theo hạng thấp hơn', () => {
-    expect(say({ threshold: 99_000 })).toBe('Thêm combo này là đủ miễn phí giao');
+  it('kiện gian hàng: dùng mốc của gian hàng và chỉ cộng dòng cùng gian hàng', () => {
+    const hoa = { kind: 'MERCHANT' as const, name: 'Tiệm Hoa', freeShipFrom: 180_000 };
+    expect(
+      say({ currentFulfiller: hoa, cartLines: cart(30_000, { kind: 'MERCHANT', name: 'Tiệm Hoa' }) }),
+    ).toBe('Mua kèm 1 món là được miễn phí giao');
+    expect(say({ currentFulfiller: hoa, cartLines: cart(30_000) })).toBeNull();
+    expect(say({ currentFulfiller: { ...hoa, freeShipFrom: null }, cartLines: [] })).toBeNull();
+    // Máy chủ báo giỏ miễn phí giao là nói về phần Tubu: không làm im kiện gian hàng.
+    expect(
+      say({
+        currentFulfiller: hoa,
+        serverFree: true,
+        cartLines: cart(30_000, { kind: 'MERCHANT', name: 'Tiệm Hoa' }),
+      }),
+    ).toBe('Mua kèm 1 món là được miễn phí giao');
   });
   it.each([
     ['chưa biết giỏ', { cartLines: null }],
     ['chưa biết ngưỡng', { threshold: undefined }],
     ['ngưỡng 0 (mọi đơn miễn phí)', { threshold: 0 }],
-    ['không tick món nào', { picked: pick() }],
+    ['gian hàng đang nghỉ', { currentFulfiller: { kind: 'UNAVAILABLE' as const, name: 'x', freeShipFrom: 1 } }],
+    ['không có món đang xem', { lines: lines.slice(1) }],
   ])('im lặng khi %s', (_name, over) => {
-    expect(say(over)).toBeNull();
+    expect(say({ cartLines: cart(50_000), ...over })).toBeNull();
   });
 });
+

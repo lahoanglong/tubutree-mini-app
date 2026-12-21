@@ -802,17 +802,14 @@ export const SHOP_COPY: Record<string, string> = {
   'cart.voucherHint.barAria': 'Đã đạt {pct}% đơn tối thiểu của mã giảm giá',
   'cart.voucherHint.shopMoreCta': 'Mua thêm',
 
-  // Khối Gợi ý mua kèm hợp vị ở trang chi tiết sản phẩm (W43A): tick chọn món xem + món bổ trợ, thêm cả bộ một chạm.
-  'fbt.title': 'Thường được mua cùng',
-  'fbt.freeshipReach': 'Thêm combo này là đủ miễn phí giao',
-  'fbt.freeshipGap': 'Thêm combo này, còn {amount} nữa là miễn phí giao',
-  'fbt.current': 'Món đang xem',
-  'fbt.pickSpoken': '{name}, {price}',
-  'fbt.add': 'Thêm combo vào giỏ · {total}',
-  'fbt.pickHint': 'Chọn món muốn thêm',
-  'fbt.added': 'Đã thêm {n} món vào giỏ',
-  'fbt.selectAll': 'Chọn tất cả',
-  'fbt.selectAllSpoken': 'Chọn tất cả {title}',
+  // Hàng "Mua kèm" ở trang chi tiết sản phẩm: tối đa 3 món nhỏ cùng kiện, mỗi món một nút "+" thêm ngay.
+  // "tiết kiệm" chỉ dùng khi có món kèm đang giảm giá thật (`smartAddonTitle`).
+  'fbt.title': 'Mua kèm tiết kiệm',
+  'fbt.titlePlain': 'Thường mua kèm',
+  'fbt.freeshipOne': 'Mua kèm 1 món là được miễn phí giao',
+  'fbt.addAria': 'Thêm {name}, {price} vào giỏ',
+  'fbt.addedAria': 'Đã thêm {name} vào giỏ',
+  'fbt.added': 'Đã thêm vào giỏ',
 
   // Dải cam kết ở trang chi tiết (W45A, ProductTrustStrip): ba trụ cột ngắn và một lối xem chính sách. Chỉ nói điều Tubu làm được cho mọi sản phẩm
   // Tubu giao; không hứa chứng nhận hữu cơ hay giờ giao (chưa có dữ liệu trong hệ thống).

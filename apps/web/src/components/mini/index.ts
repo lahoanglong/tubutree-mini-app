@@ -76,6 +76,8 @@ export { FreeShippingProgressBar } from './free-shipping-progress-bar';
 export type { FreeShippingProgressBarProps } from './free-shipping-progress-bar';
 export { GiftCard } from './gift-card';
 export type { GiftCardProps } from './gift-card';
+export { AddOnRow } from './add-on-row';
+export type { AddOnRowItem, AddOnRowProps } from './add-on-row';
 export { FreeshipAddonRail } from './freeship-addon-rail';
 export type { FreeshipAddonItem, FreeshipAddonRailProps } from './freeship-addon-rail';
 export { CartVoucherHintStrip } from './cart-voucher-hint-strip';
