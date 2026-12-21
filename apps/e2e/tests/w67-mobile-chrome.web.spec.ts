@@ -18,8 +18,11 @@ import { footerCart, mockCouponHint } from './support/cart-footer-mocks';
 const EVIDENCE = process.env.W67_EVIDENCE_DIR ?? '';
 const PHONES = [360, 375] as const;
 const HEIGHT = 812;
-/** Chân trang gọn ở 360–375px: năm hàng liên kết 44px (220) + khối pháp lý giãn dòng gọn + khoảng trống. Trần này chặn việc thêm hàng mới mà không tính lại. */
-const FOOTER_MAX_HEIGHT = 310;
+/**
+ * Chân trang gọn ở 360–375px: bảy hàng liên kết 44px (liên hệ, lối phụ, năm hàng chính sách 2 cột cho 10 lối Bộ Công Thương) + khối pháp lý.
+ * Đo 382px ngày 20/12 khi thêm Giá, Khiếu nại, Điều kiện cung cấp. Trần này chặn việc thêm hàng mới mà không tính lại.
+ */
+const FOOTER_MAX_HEIGHT = 400;
 const metrics: Record<string, unknown> = {};
 
 function onlyDesktopProject(testInfo: TestInfo) {
@@ -172,7 +175,7 @@ base.describe('w67: chân trang gọn ở điện thoại', () => {
       });
       record(`footer.${width}`, { height: m.height, rows: m.rows, links: m.links.length, footerBottom: m.footerBottom, navTop: m.navTop });
 
-      expect(m.rows).toEqual({ contact: 1, more: 1, policy: 3 });
+      expect(m.rows).toEqual({ contact: 1, more: 1, policy: 5 });
       expect(m.links.length, 'hotline + email + (tra cứu đơn) + kênh chính thức + Blog + 7 chính sách').toBeGreaterThanOrEqual(11);
       for (const l of m.links) expect(l.h, `link "${l.text}" cao ${l.h}px`).toBeGreaterThanOrEqual(44);
       // Bề ngang không làm tròn: "Blog" + icon rộng ~43,6px làm tròn thành 44 nhưng vẫn là vùng chạm nhỏ (w169-uiux-audit đo số thật).

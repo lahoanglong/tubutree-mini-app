@@ -7,6 +7,7 @@ import {
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { SELLABLE_PANCAKE_VARIATION_WHERE } from '../cart/sellable';
+import { escapePrismaLike, foldVietnamese } from '../catalog/search-text';
 import type {
   CloneSeasonalEventDto,
   CreateSeasonalEventDto,
@@ -24,6 +25,14 @@ import {
   hasPointsBudget,
 } from './event-wheel.rules';
 import { pointsBudgetView } from './event-wheel-budget';
+import { anyTierWeight, parseTierWeights } from './event-wheel-tiers';
+import {
+  XMAS_2026_COUPONS,
+  XMAS_2026_EVENT,
+  XMAS_2026_GIFTS,
+  XMAS_2026_POINTS,
+  xmas2026Missions,
+} from './event-wheel-preset-xmas-2026';
 
 const CHRISTMAS_SLUG = 'christmas-2026';
 
@@ -88,6 +97,9 @@ export class EventWheelAdminService {
       milestones: parseEventConfig(merged).milestones,
       pointsTotalCap: parseEventConfig(merged).pointsTotalCap,
       pointsPerUserCap: parseEventConfig(merged).pointsPerUserCap,
+      dailyPacing: parseEventConfig(merged).dailyPacing,
+      requireZalo: parseEventConfig(merged).requireZalo,
+      tiers: { ...parseEventConfig(merged).tiers },
     };
   }
 
@@ -159,7 +171,10 @@ export class EventWheelAdminService {
           maxPhysicalGiftsPerUser: src.maxPhysicalGiftsPerUser,
           configJson: (src.configJson ?? {}) as Prisma.InputJsonValue,
           prizes: {
-            create: src.prizes.map(({ id: _id, eventId: _e, claimedCount: _c, ...p }) => p),
+            create: src.prizes.map(({ id: _id, eventId: _e, claimedCount: _c, tierWeights, ...p }) => ({
+              ...p,
+              tierWeights: tierWeights === null ? Prisma.DbNull : (tierWeights as Prisma.InputJsonValue),
+            })),
           },
           missions: { create: src.missions.map(({ id: _id, eventId: _e, ...m }) => m) },
         },
@@ -225,15 +240,175 @@ export class EventWheelAdminService {
       .catch((e: unknown) => this.slugTaken(e));
   }
 
+  /**
+   * Bộ Giáng sinh Xanh 2026 chủ chốt 20/12 (tệp event-wheel-preset-xmas-2026.ts). Sự kiện tạo ở trạng thái TẮT. Thiếu sản phẩm quà thì
+   * báo 400 và không tạo gì; kho không đủ số suất thì giải đó tạo ở trạng thái tắt kèm cảnh báo. Mã mẫu thiếu thì tạo (TẮT), có rồi thì dùng lại.
+   * Bấm lại trả sự kiện đã có.
+   */
+  async presetXmas2026(): Promise<{ event: { id: string }; created: boolean; warnings: string[] }> {
+    const existing = await this.prisma.seasonalEvent.findUnique({ where: { slug: XMAS_2026_EVENT.slug } });
+    if (existing) return { event: existing, created: false, warnings: [] };
+    const warnings: string[] = [];
+    const slugs = XMAS_2026_GIFTS.map((g) => g.productSlug);
+    const variations = await this.prisma.variation.findMany({
+      where: {
+        ...SELLABLE_PANCAKE_VARIATION_WHERE,
+        product: { ...SELLABLE_PANCAKE_VARIATION_WHERE.product, slug: { in: slugs } },
+      },
+      orderBy: [{ id: 'asc' }],
+      select: { id: true, productId: true, stock: true, product: { select: { slug: true } } },
+    });
+    const bySlug = new Map<string, { id: string; productId: string; stock: number }>();
+    for (const v of variations) if (!bySlug.has(v.product.slug)) bySlug.set(v.product.slug, v);
+    const missing = XMAS_2026_GIFTS.filter((g) => !bySlug.has(g.productSlug));
+    if (missing.length > 0)
+      throw new BadRequestException(
+        `Không tìm thấy sản phẩm quà đang bán (kho Tubu giao): ${missing.map((g) => `${g.label} (${g.productSlug})`).join(', ')}. Chưa tạo gì.`,
+      );
+    const gifts = await Promise.all(
+      XMAS_2026_GIFTS.map(async (g) => {
+        const v = bySlug.get(g.productSlug)!;
+        const held = await this.prisma.seasonalEventGiftClaim.count({
+          where: { variationId: v.id, status: { in: ['AVAILABLE', 'IN_CART'] }, expiresAt: { gt: new Date() } },
+        });
+        const fits = g.totalQuota + held <= v.stock;
+        if (!fits)
+          warnings.push(
+            `${g.label}: kho còn ${v.stock}, cần ${g.totalQuota} suất${held ? ` (+${held} quà trúng chưa giao)` : ''}. Giải đang TẮT, nhập thêm hàng hoặc giảm suất rồi bật.`,
+          );
+        return { ...g, variationId: v.id, productId: v.productId, isActive: fits };
+      }),
+    );
+    const found = await this.prisma.coupon.findMany({
+      where: { code: { in: XMAS_2026_COUPONS.map((c) => c.code) } },
+      select: { id: true, code: true, type: true, value: true, minOrder: true, isActive: true },
+    });
+    for (const f of found) {
+      const want = XMAS_2026_COUPONS.find((c) => c.code === f.code)!;
+      if (f.type !== want.type || f.value !== want.value || f.minOrder !== want.minOrder)
+        warnings.push(`Mã mẫu ${f.code} đã có sẵn nhưng khác điều kiện chuẩn (${want.type} ${want.value}, đơn từ ${want.minOrder}). Đang dùng bản có sẵn.`);
+      if (f.isActive !== false)
+        warnings.push(`Mã mẫu ${f.code} đang bật: khách nhập thẳng mã này được. Tắt mã ở trang mã giảm giá (vòng quay vẫn chép điều kiện được).`);
+    }
+    const now = new Date();
+    const event = await this.prisma.$transaction(async (tx) => {
+      const couponIds = new Map(found.map((f) => [f.code, f.id]));
+      for (const c of XMAS_2026_COUPONS) {
+        if (couponIds.has(c.code)) continue;
+        const row = await tx.coupon.create({
+          data: {
+            code: c.code,
+            type: c.type,
+            value: c.value,
+            minOrder: c.minOrder,
+            startAt: now,
+            endAt: XMAS_2026_EVENT.endsAt,
+            usageLimit: 0,
+            perUserLimit: 1,
+            isActive: false,
+            scope: 'USER_GROUP',
+            scopeMeta: { template: XMAS_2026_EVENT.slug },
+            title: `Mã mẫu vòng quay: ${c.label}`,
+          },
+        });
+        couponIds.set(c.code, row.id);
+      }
+      const { config, ...fields } = XMAS_2026_EVENT;
+      return tx.seasonalEvent.create({
+        data: {
+          ...fields,
+          isActive: false,
+          configJson: { ...config, milestones: [...config.milestones], rules: [...config.rules], tiers: { ...config.tiers } },
+          missions: { create: xmas2026Missions() },
+          prizes: {
+            create: [
+              ...gifts.map((g) => ({
+                label: g.label,
+                type: 'PHYSICAL_GIFT' as const,
+                variationId: g.variationId,
+                productId: g.productId,
+                weight: g.weight,
+                tierWeights: { ...g.tierWeights },
+                totalQuota: g.totalQuota,
+                sortOrder: g.sortOrder,
+                isActive: g.isActive,
+              })),
+              ...XMAS_2026_COUPONS.map((c) => ({
+                label: c.label,
+                type: 'VOUCHER' as const,
+                couponId: couponIds.get(c.code)!,
+                weight: c.weight,
+                ...(c.tierWeights ? { tierWeights: { ...c.tierWeights } } : {}),
+                sortOrder: c.sortOrder,
+                isMilestoneReward: c.milestoneAt !== null,
+                milestoneAt: c.milestoneAt,
+              })),
+              ...XMAS_2026_POINTS.map((p) => ({ ...p, tierWeights: { ...p.tierWeights }, type: 'POINTS' as const })),
+            ],
+          },
+        },
+      });
+    }).catch(async (e: unknown) => {
+      // Hai lần bấm cùng lúc: lần sau dính trùng slug (hoặc mã mẫu), trả bản lần trước vừa tạo.
+      if ((e as { code?: string }).code !== 'P2002') throw e;
+      const made = await this.prisma.seasonalEvent.findUnique({ where: { slug: XMAS_2026_EVENT.slug } });
+      if (!made) throw e;
+      return { raced: made };
+    });
+    if ('raced' in event) return { event: event.raced, created: false, warnings: [] };
+    return { event, created: true, warnings };
+  }
+
+  /**
+   * Ô chọn quà hiện vật: phân loại đang bán (kho Tubu giao, đang hiện, còn hàng) tìm theo tên sản phẩm hoặc SKU. `sellableCount` là tổng
+   * phân loại đang bán, để bàn admin so trước/sau khi bấm "Đồng bộ từ Pancake" và báo số món thêm.
+   */
+  async giftProducts(raw: string) {
+    const sellable = { ...SELLABLE_PANCAKE_VARIATION_WHERE, stock: { gt: 0 } };
+    const q = raw.trim();
+    const [rows, sellableCount] = await Promise.all([
+      q.length < 2
+        ? Promise.resolve([])
+        : this.prisma.variation.findMany({
+            where: {
+              ...sellable,
+              OR: [
+                { product: { ...sellable.product, nameSearch: { contains: escapePrismaLike(foldVietnamese(q)) } } },
+                { sku: { contains: escapePrismaLike(q), mode: 'insensitive' } },
+              ],
+            },
+            orderBy: [{ stock: 'desc' }, { id: 'asc' }],
+            take: 20,
+            select: { id: true, sku: true, name: true, stock: true, productId: true, product: { select: { name: true, thumbnail: true } } },
+          }),
+      this.prisma.variation.count({ where: sellable }),
+    ]);
+    return {
+      sellableCount,
+      items: rows.map((v) => ({
+        variationId: v.id,
+        productId: v.productId,
+        sku: v.sku,
+        name: v.name ? `${v.product.name} · ${v.name}` : v.product.name,
+        stock: v.stock,
+        thumbnail: v.product.thumbnail ?? null,
+      })),
+    };
+  }
+
   async savePrize(eventId: string, dto: SavePrizeDto) {
     let variationId: string | null = null;
+    let productId: string | null = null;
     let couponId: string | null = null;
+    const tierWeights = dto.tierWeights == null ? null : parseTierWeights(dto.tierWeights);
+    if (dto.tierWeights != null && !tierWeights)
+      throw new BadRequestException('Trọng số theo hạng phải điền đủ từng hạng (Mới, Đã mua, Thân thiết), số nguyên từ 0.');
     if (dto.type === 'PHYSICAL_GIFT') {
       if (dto.totalQuota == null) throw new BadRequestException('Quà hiện vật phải có số suất.');
       const v = dto.sku
         ? await this.prisma.variation.findFirst({
             where: { sku: dto.sku, ...SELLABLE_PANCAKE_VARIATION_WHERE },
-            select: { id: true, stock: true },
+            select: { id: true, productId: true, stock: true },
           })
         : null;
       if (!v)
@@ -241,6 +416,7 @@ export class EventWheelAdminService {
           'Không tìm thấy phân loại đang bán (kho Tubu giao) với SKU này.',
         );
       variationId = v.id;
+      productId = v.productId;
       // Suất còn có thể trúng cộng quà đã trúng mà chưa giao phải nằm trong tồn kho: kho chỉ trừ lúc khách đặt đơn.
       const [existing, held] = await Promise.all([
         dto.id
@@ -259,7 +435,7 @@ export class EventWheelAdminService {
       ]);
       const open = dto.totalQuota - (existing?.claimedCount ?? 0);
       // Tắt giải hoặc trọng số 0 luôn được: thiếu hàng thì admin phải tắt được giải đang phát.
-      const keepsHanding = (dto.isActive ?? true) && dto.weight > 0;
+      const keepsHanding = (dto.isActive ?? true) && anyTierWeight({ weight: dto.weight, tierWeights }) > 0;
       if (keepsHanding && open + held > v.stock)
         throw new BadRequestException(
           `Số suất (${dto.totalQuota}) vượt tồn kho: kho còn ${v.stock}, đã có ${held} quà trúng chưa giao. Giảm số suất hoặc nhập thêm hàng trước.`,
@@ -286,9 +462,11 @@ export class EventWheelAdminService {
       label: dto.label,
       type: dto.type,
       variationId,
+      productId,
       couponId,
       pointsAmount: dto.type === 'POINTS' ? dto.pointsAmount! : null,
       weight: dto.weight,
+      tierWeights: tierWeights ?? Prisma.DbNull,
       totalQuota: dto.totalQuota ?? null,
       isMilestoneReward: dto.isMilestoneReward ?? false,
       milestoneAt: dto.isMilestoneReward ? dto.milestoneAt! : null,
@@ -361,7 +539,9 @@ export class EventWheelAdminService {
     ]);
     const total = Number(orders[0]?.total ?? 0);
     const reached = Number(orders[0]?.reached ?? 0);
+    const bySource = await this.statsBySource(event);
     return {
+      bySource,
       spins,
       players: Number(players[0]?.n ?? 0),
       gifts: Object.fromEntries(claims.map((c) => [c.status, c._count._all])) as Record<
@@ -372,5 +552,42 @@ export class EventWheelAdminService {
       giftOrdersOverThreshold: reached,
       attachRate: total > 0 ? reached / total : null,
     };
+  }
+
+  /**
+   * Theo nguồn mời (src + chiến dịch máy khách gửi kèm lượt quay): lượt quay, người chơi, quà vào giỏ, đơn có quà. Đơn nối về nguồn
+   * qua claimId của event_wheel_claim. Chỉ đọc analytics_events từ ngày mở sự kiện (chỉ mục eventName + occurredAt).
+   */
+  private async statsBySource(event: { id: string; slug: string; startsAt: Date }) {
+    const [spins, claims] = await Promise.all([
+      this.prisma.$queryRaw<{ src: string; campaign: string; spins: number; players: number }[]>`
+        SELECT coalesce("entrySource", '') AS src, coalesce("campaign", '') AS campaign,
+          count(*)::int AS spins, count(DISTINCT "userId")::int AS players
+        FROM "analytics_events"
+        WHERE "eventName" = 'event_wheel_spin' AND "occurredAt" >= ${event.startsAt} AND "props"->>'eventSlug' = ${event.slug}
+        GROUP BY 1, 2`,
+      this.prisma.$queryRaw<{ src: string; campaign: string; claims: number; orders: number }[]>`
+        SELECT coalesce(cl."entrySource", '') AS src, coalesce(cl."campaign", '') AS campaign,
+          count(DISTINCT cl."props"->>'claimId')::int AS claims, count(DISTINCT o."props"->>'orderId')::int AS orders
+        FROM "analytics_events" cl
+        JOIN "seasonal_event_gift_claims" c ON c."id" = cl."props"->>'claimId' AND c."eventId" = ${event.id}
+        LEFT JOIN "analytics_events" o ON o."eventName" = 'event_wheel_order' AND o."occurredAt" >= ${event.startsAt}
+          AND o."props"->>'claimId' = cl."props"->>'claimId'
+        WHERE cl."eventName" = 'event_wheel_claim' AND cl."occurredAt" >= ${event.startsAt}
+        GROUP BY 1, 2`,
+    ]);
+    const rows = new Map<string, { source: string; campaign: string; spins: number; players: number; claims: number; orders: number }>();
+    const row = (src: string, campaign: string) => {
+      const key = `${src}|${campaign}`;
+      let r = rows.get(key);
+      if (!r) {
+        r = { source: src || '(không rõ)', campaign, spins: 0, players: 0, claims: 0, orders: 0 };
+        rows.set(key, r);
+      }
+      return r;
+    };
+    for (const s of spins) Object.assign(row(s.src, s.campaign), { spins: Number(s.spins), players: Number(s.players) });
+    for (const c of claims) Object.assign(row(c.src, c.campaign), { claims: Number(c.claims), orders: Number(c.orders) });
+    return [...rows.values()].sort((a, b) => b.spins - a.spins || b.orders - a.orders).slice(0, 50);
   }
 }

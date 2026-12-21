@@ -575,7 +575,9 @@ for (const frame of FRAMES) {
       // Đơn mới nhất: sáu đơn gần nhất trong DB (có thể gồm đơn của spec khác), mỗi dòng có mã, tiền đúng dạng, giờ-ngày VN.
       const newest: { code: string; total: unknown; createdAt: Date }[] = await withDb((prisma) => prisma.order.findMany({ orderBy: { createdAt: 'desc' }, take: 12, select: { code: true, total: true, createdAt: true } }));
       expect(newest.length).toBeGreaterThanOrEqual(6);
-      const rows = page.locator('table tbody tr');
+      // Chỉ bảng Đơn hàng gần đây: thẻ Phễu mua theo khu cùng trang có bảng riêng (3 dòng) khi DB đã có phiên xem sản phẩm trong 7 ngày.
+      const recent = page.getByRole('region', { name: 'Đơn hàng gần đây', exact: true });
+      const rows = recent.locator('table tbody tr');
       await expect(rows).toHaveCount(6);
       // W550: spec khác chạy chung 2 worker có thể thêm đơn giữa lúc bảng dựng và lúc đọc DB, nên lấy 12 đơn mới nhất: mỗi dòng của bảng phải thuộc 12 đơn đó (đúng 6 dòng khớp),
       // và mỗi dòng khớp phải đúng tiền, giờ-ngày và mốc seed.
@@ -591,13 +593,13 @@ for (const frame of FRAMES) {
         if (mine) await expect(row, `${o.code}: đúng mốc ${mine.at} giờ VN đã seed`).toContainText(shown(mine.day, mine.at));
       }
       expect(matched, 'cả 6 dòng của bảng đơn mới nhất thuộc 12 đơn mới nhất trong DB').toBe(6);
-      const wrapped = await page.evaluate(() => {
+      const wrapped = await recent.evaluate((region) => {
         const lines = (el: Element) => {
           const r = document.createRange();
           r.selectNodeContents(el);
           return new Set(Array.from(r.getClientRects()).filter((x) => x.width > 0).map((x) => Math.round(x.top))).size;
         };
-        return Array.from(document.querySelectorAll('table tbody tr'))
+        return Array.from(region.querySelectorAll('table tbody tr'))
           .flatMap((tr) => [tr.querySelector('td:first-child button')!, tr.querySelector('td:last-child')!])
           .filter((el) => lines(el) > 1)
           .map((el) => (el.textContent ?? '').trim());

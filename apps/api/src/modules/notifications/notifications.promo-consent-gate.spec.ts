@@ -208,7 +208,7 @@ describe('RefillReminderService.remindOne: cổng đồng ý (TB-07)', () => {
       $executeRaw: executeRaw,
     };
     const config = { get: async <T>(k: string, fb?: T): Promise<T> => (k === PROMO_REQUIRE_CONFIRMED_KEY ? (flag as unknown as T) : (fb as T)) };
-    const svc = new RefillReminderService(prisma as never, { notify } as never, config as never);
+    const svc = new RefillReminderService(prisma as never, { notify, notifyWithOutcome: notify } as never, config as never);
     const remindOne = (svc as unknown as { remindOne: (o: unknown, p: unknown, n: Date, z: boolean) => Promise<string> }).remindOne.bind(svc);
     return { remindOne, executeRaw, notify, prisma };
   }

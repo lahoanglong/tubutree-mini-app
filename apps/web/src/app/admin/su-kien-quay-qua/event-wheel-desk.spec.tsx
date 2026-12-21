@@ -1,0 +1,207 @@
+// @vitest-environment jsdom
+import { act } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { click, flush, render as mount, typeInto, type Rendered } from '@/test-utils/dom';
+
+const m = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), put: vi.fn(), patch: vi.fn(), toDataURL: vi.fn() }));
+vi.mock('@/lib/core-http', () => ({ coreHttp: { get: m.get, post: m.post, put: m.put, patch: m.patch } }));
+vi.mock('qrcode', () => ({ default: { toDataURL: m.toDataURL } }));
+vi.mock('@/lib/error-text', () => ({ actionErrorText: (e: Error) => e.message }));
+
+import { EventWheelDesk } from './event-wheel-desk';
+import { qrInviteLink, wheelInviteLinks } from './invite-links';
+
+const EVENT = { id: 'e1', slug: 'xmas-2026', title: 'Vòng quay Giáng sinh Xanh 2026', themeKey: 'christmas', bannerImage: null, startsAt: '2026-12-21T17:00:00.000Z', endsAt: '2026-12-31T17:00:00.000Z', isActive: false, freeshipThresholdVnd: 199_000, giftClaimExpireDays: 7, maxPhysicalGiftsPerUser: 1, configJson: {} };
+const DETAIL = { ...EVENT, config: { color: null, rules: [], milestones: [3], pointsTotalCap: 5_000_000, pointsPerUserCap: 20_000 }, prizes: [], missions: [] };
+const STATS = {
+  spins: 80, players: 30, gifts: {}, giftOrders: 0, giftOrdersOverThreshold: 0, attachRate: null,
+  bySource: [{ source: 'zalo-ban-be', campaign: 'xmas-wheel-2026', spins: 30, players: 10, claims: 3, orders: 2 }],
+};
+
+let mounted: Rendered[] = [];
+const render = (ui: React.ReactElement) => {
+  const r = mount(ui);
+  mounted.push(r);
+  return r.container;
+};
+const button = (root: ParentNode, text: string) => [...root.querySelectorAll('button')].find((b) => b.textContent?.trim() === text)!;
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  m.get.mockImplementation(async (url: string) => (url.endsWith('/events') ? [EVENT] : url.endsWith('/stats') ? STATS : DETAIL));
+});
+afterEach(() => {
+  mounted.forEach((r) => r.unmount());
+  mounted = [];
+});
+
+describe('bàn quản trị vòng quay', () => {
+  it('nút tạo bộ Giáng sinh Xanh 2026 gọi preset và báo cảnh báo kho', async () => {
+    m.post.mockResolvedValue({ event: { id: 'e1' }, created: true, warnings: ['Nước rửa chén 100ml: kho còn 40, cần 100 suất.'] });
+    const root = render(<EventWheelDesk />);
+    await flush();
+    await act(async () => click(button(root, 'Tạo bộ Giáng sinh Xanh 2026 (chủ duyệt 20/12)')));
+    await flush();
+    expect(m.post).toHaveBeenCalledWith('/admin/event-wheel/presets/xmas-2026');
+    expect(root.textContent).toContain('Nước rửa chén 100ml: kho còn 40');
+  });
+
+  it('thống kê theo nguồn mời: một dòng mỗi src + chiến dịch', async () => {
+    m.post.mockResolvedValue({ event: { id: 'e1' }, created: false, warnings: [] });
+    const root = render(<EventWheelDesk />);
+    await flush();
+    await act(async () => click(button(root, 'Tạo bộ Giáng sinh Xanh 2026 (chủ duyệt 20/12)')));
+    await flush();
+    const table = root.querySelector('[data-testid=wheel-by-source]')!;
+    expect(table.textContent).toContain('zalo-ban-be');
+    expect(table.textContent).toContain('xmas-wheel-2026');
+  });
+});
+
+describe('link mời theo kênh', () => {
+  it('mọi kênh, kể cả Zalo, mở trang quay trên web (Mini App chưa phát hành); đều có src và utm', () => {
+    const links = wheelInviteLinks({ web: 'https://tubutree.com/' });
+    const zalo = links.find((l) => l.src === 'zalo-ban-be')!;
+    expect(zalo.url).toBe('https://tubutree.com/quay-qua?src=zalo-ban-be&utm_source=zalo&utm_medium=tin-nhan&utm_campaign=xmas-wheel-2026');
+    expect(links.find((l) => l.src === 'zalo-nhat-ky')!.url).toBe('https://tubutree.com/quay-qua?src=zalo-nhat-ky&utm_source=zalo&utm_medium=nhat-ky&utm_campaign=xmas-wheel-2026');
+    expect(links.every((l) => l.url.startsWith('https://tubutree.com/quay-qua?'))).toBe(true);
+    const fb = links.find((l) => l.src === 'fb-page')!;
+    expect(fb.url).toBe('https://tubutree.com/quay-qua?src=fb-page&utm_source=facebook&utm_medium=social&utm_campaign=xmas-wheel-2026');
+    expect(links.map((l) => l.src)).toEqual(['zalo-ban-be', 'zalo-nhat-ky', 'email', 'fb-ca-nhan', 'fb-page', 'fb-ads']);
+  });
+});
+
+describe('quét để quay: link mã QR', () => {
+  it('đặt tên nơi thành src=qr-<nơi>, utm in ấn, mở trang quay web', () => {
+    const r = qrInviteLink('Cửa hàng Q1!', { web: 'https://tubutree.com/' })!;
+    expect(r.place).toBe('cua-hang-q1');
+    expect(r.url).toBe('https://tubutree.com/quay-qua?src=qr-cua-hang-q1&utm_source=qr&utm_medium=print&utm_campaign=xmas-wheel-2026');
+  });
+  it('rỗng sau khi làm sạch thì không có link; nguồn qr-<nơi> không quá 40 ký tự (khuôn nguồn của trang quay)', () => {
+    expect(qrInviteLink('!!!', { web: 'w' })).toBeNull();
+    expect(qrInviteLink('a'.repeat(60), { web: 'w' })!.src).toHaveLength(40);
+  });
+});
+
+describe('bàn quản trị: giải quà, hạng, nhịp ngày, QR', () => {
+  const GIFT = { sellableCount: 5, items: [{ variationId: 'v1', productId: 'p1', sku: 'NRC-100', name: 'Nước rửa chén 100ml', stock: 40, thumbnail: null }] };
+  async function openDesk() {
+    m.get.mockImplementation(async (url: string) =>
+      url.includes('gift-products') ? GIFT : url.endsWith('/events') ? [EVENT] : url.endsWith('/stats') ? STATS : DETAIL,
+    );
+    m.post.mockImplementation(async (url: string) => (url === '/admin/pancake/sync' ? { synced: 12 } : { event: { id: 'e1' }, created: false, warnings: [] }));
+    m.put.mockResolvedValue({});
+    m.patch.mockResolvedValue({});
+    const root = render(<EventWheelDesk />);
+    await flush();
+    await act(async () => click(button(root, 'Tạo bộ Giáng sinh Xanh 2026 (chủ duyệt 20/12)')));
+    await flush();
+    return root;
+  }
+  const prizeForm = (root: ParentNode) => [...root.querySelectorAll('form')].find((f) => button(f, 'Lưu giải'))!;
+  const field = (root: ParentNode, name: string) => root.querySelector<HTMLInputElement>(`[name=${name}]`);
+  const putBody = () => m.put.mock.calls.find((c) => String(c[0]).endsWith('/prizes'))![1];
+  async function fillGift(root: ParentNode) {
+    const f = prizeForm(root);
+    typeInto(f.querySelector('[name=label]'), 'Nước rửa chén');
+    typeInto(f.querySelector('[name=type]'), 'PHYSICAL_GIFT');
+    await flush();
+    return f;
+  }
+
+  it('chọn quà hiện vật bằng ô tìm: gõ >= 2 ký tự, bấm dòng kết quả, lưu gửi sku', async () => {
+    const root = await openDesk();
+    const f = await fillGift(root);
+    typeInto(f.querySelector('input[aria-label="Tìm quà theo tên hoặc SKU"]'), 'nư');
+    await act(async () => new Promise((r) => setTimeout(r, 400)));
+    await flush();
+    expect(m.get).toHaveBeenCalledWith('/admin/event-wheel/gift-products?q=n%C6%B0');
+    expect(f.textContent).toContain('NRC-100');
+    expect(f.textContent).toContain('còn 40');
+    click(button(f, 'Nước rửa chén 100ml · NRC-100 · còn 40'));
+    click(button(f, 'Lưu giải'));
+    await flush();
+    expect(putBody().sku).toBe('NRC-100');
+  });
+
+  it('không gọi tìm khi gõ dưới 2 ký tự', async () => {
+    const root = await openDesk();
+    const f = await fillGift(root);
+    m.get.mockClear();
+    typeInto(f.querySelector('input[aria-label="Tìm quà theo tên hoặc SKU"]'), 'n');
+    await act(async () => new Promise((r) => setTimeout(r, 400)));
+    expect(m.get).not.toHaveBeenCalledWith(expect.stringContaining('gift-products'));
+  });
+
+  it('Đồng bộ từ Pancake báo số món mới đang bán', async () => {
+    const root = await openDesk();
+    const f = await fillGift(root);
+    let n = 0;
+    m.get.mockImplementation(async (url: string) => (url.includes('gift-products') ? { sellableCount: n++ === 0 ? 5 : 9, items: [] } : DETAIL));
+    click(button(f, 'Đồng bộ từ Pancake'));
+    await flush();
+    expect(m.post).toHaveBeenCalledWith('/admin/pancake/sync');
+    expect(f.textContent).toContain('Đã đồng bộ 12 món từ Pancake, thêm 4 món đang bán.');
+  });
+
+  it('trọng số theo hạng: điền thiếu thì chặn lưu', async () => {
+    const root = await openDesk();
+    const f = await fillGift(root);
+    typeInto(field(f, 'tierNew'), '5');
+    click(button(f, 'Lưu giải'));
+    await flush();
+    expect(m.put).not.toHaveBeenCalled();
+    expect(f.textContent).toContain('Điền đủ 3 hạng hoặc để trống cả 3.');
+  });
+
+  it('trọng số theo hạng: trống cả 3 gửi null, đủ 3 gửi số nguyên', async () => {
+    const root = await openDesk();
+    const f = await fillGift(root);
+    click(button(f, 'Lưu giải'));
+    await flush();
+    expect(putBody().tierWeights).toBeNull();
+    m.put.mockClear();
+    const again = prizeForm(root);
+    typeInto(field(again, 'tierNew'), '5');
+    typeInto(field(again, 'tierBuyer'), '3');
+    typeInto(field(again, 'tierLoyal'), '0');
+    typeInto(again.querySelector('[name=label]'), 'Nước rửa chén');
+    click(button(again, 'Lưu giải'));
+    await flush();
+    expect(putBody().tierWeights).toEqual({ new: 5, buyer: 3, loyal: 0 });
+  });
+
+  it('cấu hình sự kiện gửi dailyPacing và ngưỡng hạng thân thiết', async () => {
+    const root = await openDesk();
+    const form = [...root.querySelectorAll('form')].find((f) => button(f, 'Lưu sự kiện'))!;
+    expect(field(form, 'loyalOrders')!.value).toBe('3');
+    expect(field(form, 'loyalWindowDays')!.value).toBe('180');
+    expect(field(form, 'loyalSpendVnd')!.value).toBe('1000000');
+    click(field(form, 'dailyPacing'));
+    click(field(form, 'requireZalo'));
+    typeInto(field(form, 'loyalOrders'), '4');
+    click(button(form, 'Lưu sự kiện'));
+    await flush();
+    const body = m.patch.mock.calls[0]![1];
+    expect(body.config.dailyPacing).toBe(true);
+    expect(body.config.requireZalo).toBe(true);
+    expect(body.config.tiers).toEqual({ loyalOrders: 4, loyalWindowDays: 180, loyalSpendVnd: 1_000_000 });
+  });
+
+  it('Quét để quay: nhập nơi đặt mã, dựng link src=qr-... và hiện ảnh QR', async () => {
+    m.toDataURL.mockResolvedValue('data:image/png;base64,QQ');
+    const root = await openDesk();
+    typeInto(field(root, 'qrPlace'), 'Cửa hàng Q1');
+    click(button(root, 'Tạo mã QR'));
+    await flush();
+    // Mã in ra không thu hồi được: luôn là trang quay web tubutree.com, dù bàn quản trị mở ở tên miền nào.
+    expect(m.toDataURL.mock.calls[0]![0]).toBe('https://tubutree.com/quay-qua?src=qr-cua-hang-q1&utm_source=qr&utm_medium=print&utm_campaign=xmas-wheel-2026');
+    expect(root.textContent).toContain('https://tubutree.com/quay-qua?src=zalo-ban-be&');
+    expect(root.textContent).not.toContain('zalo.me/s/');
+    const img = root.querySelector<HTMLImageElement>('img[alt*="cua-hang-q1"]')!;
+    expect(img.src).toBe('data:image/png;base64,QQ');
+    const dl = [...root.querySelectorAll('a')].find((a) => a.textContent === 'Tải ảnh QR')!;
+    expect(dl.getAttribute('download')).toBe('quay-qua-qr-cua-hang-q1.png');
+    expect(root.textContent).toContain('src=qr-cua-hang-q1');
+  });
+});

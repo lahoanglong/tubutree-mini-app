@@ -252,7 +252,7 @@ describe('sitemap', () => {
         return { content: slug === 'thanh-toan' ? null : '# nội dung', vars: {} };
       });
       const urls = (await sitemap()).map((e) => e.url).filter((u) => u.includes('/chinh-sach/'));
-      expect(urls.sort()).toEqual(['bao-mat', 'dieu-khoan', 'doi-tra'].map((slug) => `https://tubutree.com/chinh-sach/${slug}`));
+      expect(urls.sort()).toEqual(['bao-mat', 'dieu-khoan', 'dieu-kien-cung-cap', 'doi-tra', 'gia', 'khieu-nai'].map((slug) => `https://tubutree.com/chinh-sach/${slug}`));
       mocks.getLegalDoc.mockRejectedValueOnce(new Error('legal hỏng khuôn'));
       await expect(sitemap()).rejects.toThrow('legal hỏng khuôn');
     } finally {

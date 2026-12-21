@@ -27,9 +27,11 @@ function scrollToSection(id: ConfigSectionId) {
 /**
  * Mục lục đầu tab Cấu hình. Bấm một mục thì cuộn tới thẻ và ghi `#anchor` vào URL (replaceState, không thêm bước "quay lại").
  * Mở trang đã có `#anchor` (hoặc đổi hash) thì cuộn tới đúng thẻ; `#cai-dat-ky-thuat` mở luôn khối gập qua `onOpenTechnical`.
+ * `ready` = cấu hình đã về: các thẻ phía trên dựng xong mới đổi chiều cao, cuộn trước đó thì thẻ đích bị đẩy khỏi màn.
  */
-export function ConfigToc({ onOpenTechnical }: { onOpenTechnical: () => void }) {
+export function ConfigToc({ onOpenTechnical, ready = true }: { onOpenTechnical: () => void; ready?: boolean }) {
   useEffect(() => {
+    if (!ready) return;
     const go = () => {
       const id = window.location.hash.replace(/^#/, '');
       if (!isSectionId(id)) return;
@@ -40,7 +42,7 @@ export function ConfigToc({ onOpenTechnical }: { onOpenTechnical: () => void }) 
     go();
     window.addEventListener('hashchange', go);
     return () => window.removeEventListener('hashchange', go);
-  }, [onOpenTechnical]);
+  }, [onOpenTechnical, ready]);
 
   const onClick = (e: MouseEvent<HTMLAnchorElement>, id: ConfigSectionId) => {
     e.preventDefault();

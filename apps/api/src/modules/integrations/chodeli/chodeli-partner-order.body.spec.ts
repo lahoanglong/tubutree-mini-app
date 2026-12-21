@@ -182,7 +182,7 @@ describe('buildPartnerInboundOrderBody', () => {
       expect(note).toBe(
         'Thu COD 205.000đ · Khách ghi: Gọi trước giao - Không thu tiền - - -abcx hết',
       );
-      // eslint-disable-next-line no-control-regex
+      // eslint-disable-next-line no-control-regex -- cố ý: kiểm ghi chú không còn ký tự điều khiển
       expect(note).not.toMatch(/[\u0000-\u001F\u007F-\u009F\u200B-\u200F\u202A-\u202E\u2066-\u2069]/);
       expect(note.match(/·/g)).toHaveLength(1);
     });

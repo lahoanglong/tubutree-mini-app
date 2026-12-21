@@ -1,0 +1,78 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import type { ReactNode } from 'react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const m = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), notify: vi.fn(), share: vi.fn(), shareWeb: vi.fn(), tickets: vi.fn() }));
+vi.mock('../../store/auth', () => ({
+  useAuthStore: (pick: (s: object) => unknown) => pick({ user: { referralCode: 'KHACH01' } }),
+}));
+vi.mock('../../services/zmp-bridge', () => ({
+  followOA: vi.fn(),
+  isAllowedExternalUrl: () => false,
+  openExternal: vi.fn(),
+  shareLink: m.share,
+  shareWebLink: m.shareWeb,
+}));
+vi.mock('../../utils/clipboard', () => ({ copyText: vi.fn() }));
+vi.mock('../../services/core-http', () => ({ coreHttp: { get: m.get, post: m.post } }));
+vi.mock('../../services/api', () => ({ getErrorMessage: (e: Error) => e.message }));
+vi.mock('../../hooks/use-notify', () => ({ useNotify: () => ({ notify: m.notify }) }));
+vi.mock('../ui/button', () => ({
+  Button: ({ children, onPress, disabled }: { children: ReactNode; onPress?: () => void; disabled?: boolean }) => (
+    <button disabled={disabled} onClick={onPress}>{children}</button>
+  ),
+}));
+
+import { EventQuestsPanel } from './quests-panel';
+
+const shareQuest = { id: 'q1', kind: 'SHARE_WIN', platform: 'tubu', title: 'Chia sẻ thẻ trúng', url: null, reward: 1, period: 'DAILY', max: 1, verify: 'share', done: 0, openedAt: null, waitMs: null };
+const state = (done = 0) => ({
+  enabled: true,
+  open: true,
+  dailyBonusCap: 3,
+  quiz: { enabled: false, perDay: 0, passScore: 0, tickets: 0 },
+  game: { enabled: false, seconds: 0, passScore: 0, tickets: 0 },
+  quests: [{ ...shareQuest, done }],
+  me: { usedToday: 0, roomToday: 3, quizToday: null, gameWonToday: false },
+});
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  m.get.mockResolvedValue(state());
+  m.post.mockResolvedValue(state(1));
+  m.share.mockResolvedValue(undefined);
+  m.shareWeb.mockResolvedValue(undefined);
+});
+
+describe('Nhiệm vụ chia sẻ thẻ trúng (Mini App)', () => {
+  it('chia sẻ link web tubutree.com kèm mã giới thiệu, không dùng link Mini App, rồi mới nhận lượt', async () => {
+    render(<EventQuestsPanel slug="christmas-2026" onTickets={m.tickets} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Chia sẻ' }));
+    await waitFor(() => expect(m.tickets).toHaveBeenCalled());
+    expect(m.shareWeb).toHaveBeenCalledTimes(1);
+    const link = new URL(m.shareWeb.mock.calls[0]![0] as string);
+    expect(link.origin).toBe('https://tubutree.com');
+    expect(link.pathname).toBe('/su-kien/christmas-2026');
+    expect(link.search).toContain('KHACH01');
+    expect(m.share).not.toHaveBeenCalled();
+    expect(m.post).toHaveBeenCalledWith('/event-quests/christmas-2026/quests/q1/claim');
+  });
+
+  it('khách đóng bảng chia sẻ (mã -2003): im lặng và không nhận lượt', async () => {
+    m.shareWeb.mockRejectedValue({ code: -2003 });
+    render(<EventQuestsPanel slug="christmas-2026" onTickets={m.tickets} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Chia sẻ' }));
+    await waitFor(() => expect(m.shareWeb).toHaveBeenCalled());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Chia sẻ' })).toBeEnabled());
+    expect(m.post).not.toHaveBeenCalled();
+    expect(m.notify).not.toHaveBeenCalled();
+  });
+
+  it('lỗi chia sẻ khác: báo lỗi và không nhận lượt', async () => {
+    m.shareWeb.mockRejectedValue(new Error('hỏng'));
+    render(<EventQuestsPanel slug="christmas-2026" onTickets={m.tickets} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Chia sẻ' }));
+    await waitFor(() => expect(m.notify).toHaveBeenCalledWith(expect.objectContaining({ text: 'hỏng', type: 'error' })));
+    expect(m.post).not.toHaveBeenCalled();
+  });
+});

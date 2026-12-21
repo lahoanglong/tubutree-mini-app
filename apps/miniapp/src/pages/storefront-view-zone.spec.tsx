@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const mocks = vi.hoisted(() => ({ getPublicStorefront: vi.fn(), navigate: vi.fn(), getPublicConfig: vi.fn(), fetchFlash: vi.fn() }));
+const mocks = vi.hoisted(() => ({ getPublicStorefront: vi.fn(), navigate: vi.fn(), getPublicConfig: vi.fn(), fetchFlash: vi.fn(), fetchProducts: vi.fn() }));
 vi.mock('zmp-ui', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   Page: ({ children }: { children: ReactNode }) => <div data-testid="page">{children}</div>,
@@ -14,11 +14,13 @@ vi.mock('../services/shop-api', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   fetchActiveFlashSales: mocks.fetchFlash,
   getPublicConfig: mocks.getPublicConfig,
+  fetchProducts: mocks.fetchProducts,
 }));
 vi.mock('../services/storefront-api', () => ({ getPublicStorefront: mocks.getPublicStorefront }));
 vi.mock('../utils/haptic', () => ({ haptic: vi.fn() }));
 
 import StorefrontViewPage from './storefront-view';
+import { viStorefront } from '../i18n/vi-storefront';
 
 /** Ảnh fixture tự sinh (SVG nội tuyến, không tải ảnh ngoài, không ảnh của đối thủ). */
 const fixtureImage = (label: string, color: string) =>
@@ -32,6 +34,15 @@ const storefront = (slug: string) => ({
   avatarUrl: null, coverUrl: null, theme: 'default', referralCode: null,
   collections: [{ id: 'c1', title: 'Rau củ', kind: 'NORMAL', layout: 'GRID', comboDiscountPct: null, items: [{ product: P('p1', 'Rau muống 500g', 25000) }, { product: P('p2', 'Cà chua', 40000, 30000) }] }],
 });
+
+/** Món của gian hàng theo API `/products?storefront=`: mặc định đúng các món trong bộ sưu tập của gian (fixture), cắt trang theo `page`/`limit`. */
+async function productsOfStorefront(params: Record<string, string | number>) {
+  const sf = await mocks.getPublicStorefront(String(params.storefront));
+  const all = sf.collections.flatMap((c: { items: { product: unknown }[] }) => c.items.map((i) => i.product));
+  const limit = Number(params.limit);
+  const page = Number(params.page);
+  return { data: all.slice((page - 1) * limit, page * limit), meta: { total: all.length, page, limit, totalPages: Math.ceil(all.length / limit) } };
+}
 
 function renderPage(slug: string) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -49,6 +60,58 @@ describe('StorefrontViewPage — gian hàng khu kiểu chợ (TB-84)', () => {
     vi.clearAllMocks();
     mocks.fetchFlash.mockResolvedValue([]);
     mocks.getPublicStorefront.mockImplementation(async (slug: string) => storefront(slug));
+    mocks.fetchProducts.mockImplementation(productsOfStorefront);
+  });
+
+  it('gian khu đọc MỌI món của gian (API theo gian, còn hàng) như web /thuc-pham, không chỉ bộ sưu tập; món Mua hộ có nhãn; "Xem thêm" tải trang sau; số món là tổng', async () => {
+    mocks.getPublicConfig.mockResolvedValue({ zoneCards: [{ key: 'food', slug: 'an-ngon' }] });
+    mocks.getPublicStorefront.mockImplementation(async (slug: string) => ({ ...storefront(slug), collections: [] }));
+    const synced = Array.from({ length: 25 }, (_, i) => ({ ...P(`m${i}`, `Món ${i}`, 10000 + i), ...(i === 0 ? { preorder: true, illustrative: true } : {}) }));
+    mocks.fetchProducts.mockImplementation(async (params: Record<string, string | number>) => {
+      const limit = Number(params.limit);
+      const page = Number(params.page);
+      return { data: synced.slice((page - 1) * limit, page * limit), meta: { total: synced.length, page, limit, totalPages: Math.ceil(synced.length / limit) } };
+    });
+    const { container } = renderPage('an-ngon');
+    await waitFor(() => expect(container.querySelectorAll('[data-zone-market] li').length).toBe(20));
+    expect(mocks.fetchProducts).toHaveBeenCalledWith(expect.objectContaining({ storefront: 'an-ngon', inStock: 'true', page: 1, limit: 20 }));
+    const first = container.querySelector('[data-zone-market] li')!;
+    expect(first.textContent).toContain('Mua hộ đặt trước');
+    expect(first.textContent).toContain('Hình minh hoạ');
+    expect(screen.getByText('25')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Xem thêm' }));
+    await waitFor(() => expect(container.querySelectorAll('[data-zone-market] li').length).toBe(25));
+    expect(screen.queryByRole('button', { name: 'Xem thêm' })).toBeNull();
+  });
+
+  it('gian khu: chưa có tổng thì không hiện số món (không "0"); trang sau lặp món của trang trước (danh mục đổi giữa chừng) thì không vẽ trùng', async () => {
+    mocks.getPublicConfig.mockResolvedValue({ zoneCards: [{ key: 'food', slug: 'an-ngon' }] });
+    mocks.getPublicStorefront.mockImplementation(async (slug: string) => ({ ...storefront(slug), collections: [] }));
+    const synced = Array.from({ length: 21 }, (_, i) => P(`m${i}`, `Món ${i}`, 10000 + i));
+    let release!: () => void;
+    const gate = new Promise<void>((r) => { release = r; });
+    mocks.fetchProducts.mockImplementation(async (params: Record<string, string | number>) => {
+      const page = Number(params.page);
+      if (page === 1) await gate;
+      const data = page === 1 ? synced.slice(0, 20) : [synced[19]!, synced[20]!];
+      return { data, meta: { total: 21, page, limit: 20, totalPages: 2 } };
+    });
+    const { container } = renderPage('an-ngon');
+    await waitFor(() => expect(container.querySelector('[data-zone-body]')).not.toBeNull());
+    expect(screen.queryByText('0')).toBeNull();
+    release();
+    await waitFor(() => expect(container.querySelectorAll('[data-zone-market] li').length).toBe(20));
+    fireEvent.click(screen.getByRole('button', { name: 'Xem thêm' }));
+    await waitFor(() => expect(container.querySelectorAll('[data-zone-market] li').length).toBe(21));
+  });
+
+  it('gian khu chưa có món nào: trạng thái rỗng, không lưới trống', async () => {
+    mocks.getPublicConfig.mockResolvedValue({ zoneCards: [{ key: 'food', slug: 'an-ngon' }] });
+    mocks.getPublicStorefront.mockImplementation(async (slug: string) => ({ ...storefront(slug), collections: [] }));
+    const { container } = renderPage('an-ngon');
+    await waitFor(() => expect(container.querySelector('[data-zone-body]')).not.toBeNull());
+    await screen.findByText(viStorefront.emptyHeading);
+    expect(container.querySelector('[data-zone-market]')).toBeNull();
   });
 
   it('gian hàng khu: lưới 2 cột, ảnh khung 1:1 hiện trọn (contain), giá kèm đơn vị khi tên có, giá khuyến mãi thắng giá gốc', async () => {
@@ -175,6 +238,7 @@ describe('StorefrontViewPage — khu thực phẩm "Giao bởi Chợ Deli" (cờ
     vi.clearAllMocks();
     mocks.fetchFlash.mockResolvedValue([]);
     mocks.getPublicStorefront.mockImplementation(async (slug: string) => storefront(slug));
+    mocks.fetchProducts.mockImplementation(productsOfStorefront);
   });
 
   it('cờ bật: giao diện chợ tươi, đầu trang có nhãn đối tác và MỌI thẻ món mang nhãn "Giao bởi Chợ Deli"', async () => {
@@ -183,8 +247,8 @@ describe('StorefrontViewPage — khu thực phẩm "Giao bởi Chợ Deli" (cờ
     await waitFor(() => expect(container.querySelector('[data-fresh-market-hero]')).not.toBeNull());
     expect(container.querySelector('[data-zone-theme="fresh-market"]')).not.toBeNull();
     expect(screen.getByText('Thực phẩm Chợ Deli')).toBeTruthy();
+    await waitFor(() => expect(container.querySelectorAll('[data-zone-market] li').length).toBe(2));
     const cards = container.querySelectorAll('[data-zone-market] li');
-    expect(cards.length).toBe(2);
     for (const li of Array.from(cards)) expect(li.querySelector('.tubu-fm-card-badge')?.textContent).toBe('Giao bởi Chợ Deli');
     expect(container.querySelector('[data-zone-cutoff]')).not.toBeNull();
   });

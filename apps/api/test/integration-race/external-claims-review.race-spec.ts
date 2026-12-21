@@ -52,7 +52,10 @@ describe('Điểm đơn ngoài app: gắn đơn, duyệt, nhật ký, hoàn mộ
   beforeEach(() => notify.mockClear());
 
   // W42: đơn sàn che SĐT; mọi khách của bộ này có đuôi 78 để khớp mẫu `******78` của đơn dựng sẵn.
-  const phone = () => `09${String(Math.floor(Math.random() * 1e6)).padStart(6, '0')}78`;
+  // Bốc ngẫu nhiên 6 chữ số qua 40 vòng từng trùng số (lỗi unique phone); bộ đếm theo lượt chạy thì không trùng.
+  const phoneBase = Math.floor(Math.random() * 5e5);
+  let phoneSeq = 0;
+  const phone = () => `09${String(phoneBase + phoneSeq++).padStart(6, '0')}78`;
   async function mkUser(role: 'CUSTOMER' | 'STAFF' = 'CUSTOMER') {
     const u = await createUser(prisma, { phone: phone(), zaloId: `z_${randCode(10)}`, role });
     userIds.push(u.id);

@@ -5,8 +5,8 @@ import { STATES, mockWorld } from './support/checkout-states';
 /**
  * Hồ sơ thông báo website TMĐT với Bộ Công Thương (docs/launch/bo-cong-thuong-submission-pack-2026-11-15.md), ở hai khổ chuẩn 390×844
  * ("Web Core 390") và 1440×900 ("Web Core 1440"):
- * - năm trang chính sách trả 200, có chữ tiếng Việt thật (không Lorem/TODO, không chỗ giữ [ ] trong nội dung), không cuộn ngang;
- * - chân trang (đầy đủ ở máy tính, gọn ở điện thoại) có đủ bảy link chính sách (danh mục Bộ Công Thương) bấm được, thông tin thương nhân, hotline và email;
+ * - tám trang chính sách trả 200, có chữ tiếng Việt thật (không Lorem/TODO, không chỗ giữ [ ] trong nội dung), không cuộn ngang;
+ * - chân trang (đầy đủ ở máy tính, gọn ở điện thoại) có đủ mười link chính sách (danh mục Bộ Công Thương) bấm được, thông tin thương nhân, hotline và email;
  * - trang thanh toán có dòng đồng ý dẫn tới Điều khoản, Chính sách bảo mật và ba chính sách còn lại, mỗi link có vùng chạm 44px riêng;
  * - HTML Trang chủ dưới 235 KB.
  * Trang chính sách và Trang chủ do máy chủ Next dựng từ API thật trên DB tạm của web-gate.sh; trang thanh toán mock API ở trình duyệt.
@@ -22,17 +22,25 @@ const POLICIES = [
   { slug: 'doi-tra', title: 'Chính sách đổi trả', label: 'Đổi trả' },
   { slug: 'van-chuyen', title: 'Chính sách vận chuyển', label: 'Vận chuyển' },
   { slug: 'thanh-toan', title: 'Chính sách và hình thức thanh toán', label: 'Thanh toán' },
+  { slug: 'gia', title: 'Chính sách giá', label: 'Chính sách giá' },
+  { slug: 'khieu-nai', title: 'Phương thức tiếp nhận và giải quyết phản ánh, khiếu nại', label: 'Khiếu nại' },
+  { slug: 'dieu-kien-cung-cap', title: 'Điều kiện và hạn chế cung cấp hàng hoá', label: 'Điều kiện cung cấp' },
 ] as const;
 const HREFS = POLICIES.map((p) => `/chinh-sach/${p.slug}`);
-/** Chân trang (w62-01): sáu lối Bộ Công Thương yêu cầu và điều khoản sử dụng; hướng dẫn mua hàng, kiểm hàng là neo trong trang điều khoản / đổi trả. */
+/** Tấm đồng ý ở thanh toán giữ năm chính sách gốc (order-consent.tsx `POLICIES`); ba trang bổ sung chỉ ở chân trang. */
+const CONSENT_HREFS = POLICIES.slice(0, 5).map((p) => `/chinh-sach/${p.slug}`);
+/** Chân trang: các lối Bộ Công Thương yêu cầu và điều khoản sử dụng; hướng dẫn mua hàng, kiểm hàng là neo trong trang điều khoản / đổi trả. */
 const FOOTER_LINKS = [
   ['Hướng dẫn mua hàng', '/chinh-sach/dieu-khoan#dat-hang'],
+  ['Chính sách giá', '/chinh-sach/gia'],
   ['Thanh toán', '/chinh-sach/thanh-toan'],
   ['Vận chuyển', '/chinh-sach/van-chuyen'],
+  ['Điều kiện cung cấp', '/chinh-sach/dieu-kien-cung-cap'],
   ['Đổi trả', '/chinh-sach/doi-tra'],
   ['Kiểm hàng', '/chinh-sach/doi-tra#kiem-hang'],
   ['Bảo mật thông tin', '/chinh-sach/bao-mat'],
   ['Điều khoản sử dụng', '/chinh-sach/dieu-khoan'],
+  ['Khiếu nại', '/chinh-sach/khieu-nai'],
 ] as const;
 const HOME_HTML_MAX = 235_000;
 
@@ -64,7 +72,10 @@ async function expectFooterCompliant(page: Page, wide: boolean): Promise<void> {
   for (const [label] of FOOTER_LINKS) await expect(nav.getByRole('link', { name: label, exact: true })).toBeVisible();
   // Lưới đều cột: mọi link cùng cột thẳng hàng, không link lẻ rớt dòng giữa chừng.
   const lefts = new Set(await links.evaluateAll((as) => as.map((a) => Math.round(a.getBoundingClientRect().left))));
-  expect(lefts.size, 'số cột của lưới chính sách').toBe(wide ? 7 : 3);
+  const columns = await nav.locator('ul').evaluate((ul) => getComputedStyle(ul).gridTemplateColumns.split(' ').length);
+  expect(columns, 'lưới chính sách chia đều, không rớt link lẻ').toBe(wide ? 5 : 2);
+  expect(FOOTER_LINKS.length % columns, 'số link chia hết số cột').toBe(0);
+  expect(lefts.size, 'số cột của lưới chính sách').toBe(columns);
 
   const company = footer.getByTestId('footer-company');
   await expect(company).toContainText(/.+ · MST \d{10} · Cấp ngày \d{2}\/\d{2}\/\d{4} tại .+/);
@@ -99,12 +110,12 @@ for (const p of POLICIES) {
     const o = await overflow(page);
     expect(o, `cuộn ngang ở /chinh-sach/${p.slug}`).toEqual({ doc: 0, body: 0 });
 
-    // Cả năm trang chính sách đều mở được (200), không chỉ trang đang đứng.
+    // Cả tám trang chính sách đều mở được (200), không chỉ trang đang đứng.
     for (const href of HREFS) expect((await request.get(href)).status(), href).toBe(200);
   });
 }
 
-base('Trang chủ: chân trang có đủ bảy link chính sách và thông tin thương nhân, HTML dưới 235 KB, không cuộn ngang', async ({ page, request }, testInfo) => {
+base('Trang chủ: chân trang có đủ mười link chính sách và thông tin thương nhân, HTML dưới 235 KB, không cuộn ngang', async ({ page, request }, testInfo) => {
   const size = sizeOf(testInfo);
   const wide = size.width >= 768;
   const html = await (await request.get('/')).text();
@@ -152,7 +163,7 @@ mocked('thanh toán: dòng đồng ý mở tấm năm chính sách (Điều kho�
   const sheet = page.getByTestId('order-consent-policies');
   await expect(sheet).toBeVisible();
   const links = sheet.getByRole('link');
-  expect(await links.evaluateAll((as) => as.map((a) => a.getAttribute('href')))).toEqual(HREFS);
+  expect(await links.evaluateAll((as) => as.map((a) => a.getAttribute('href')))).toEqual(CONSENT_HREFS);
   await expect(sheet.getByRole('link', { name: 'Điều khoản sử dụng', exact: true })).toBeVisible();
   for (const h of await links.evaluateAll((as) => as.map((a) => a.getBoundingClientRect().height))) {
     expect(h, 'mỗi chính sách chạm được 44px').toBeGreaterThanOrEqual(44);

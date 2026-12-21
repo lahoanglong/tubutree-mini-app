@@ -1,0 +1,134 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { EventQuest, EventQuestsState } from '@tubutree/app-core/api/event-quests';
+import { questAction, questSub, questsCopy, todayLine } from '@tubutree/app-core/commerce/event-quests';
+import * as FX from '@tubutree/app-core/commerce/wheel-fx';
+import { coreHttp } from '../../services/core-http';
+import { useAuthStore } from '../../store/auth';
+import { followOA, isAllowedExternalUrl, openExternal, shareWebLink } from '../../services/zmp-bridge';
+import { getErrorMessage } from '../../services/api';
+import { copyText } from '../../utils/clipboard';
+import { useNotify } from '../../hooks/use-notify';
+import { Button } from '../ui/button';
+
+// Style viết tay như trang quay: lớp Tailwind mới chỉ dùng ở đây sẽ thêm luật vào CSS của gói đầu.
+const card = { margin: '.75rem 1rem 0', borderRadius: '1rem', background: 'var(--color-bg-surface)', padding: '1rem' };
+const row = 'flex items-center gap-3';
+const tall = { minHeight: '3.5rem' };
+const grow = { flex: 1 };
+const sub = { display: 'block', color: 'var(--color-text-secondary)' };
+const h2 = { margin: 0 };
+
+const ZMP_USER_CANCEL = -2003;
+
+const at = (slug: string) => `/event-quests/${encodeURIComponent(slug)}`;
+
+/**
+ * Khối "Thêm lượt quay" dưới vòng quay Mini App (cờ event_quests.enabled): nhiệm vụ kênh, chia sẻ, mời bạn. Đố vui và Phân loại rác chỉ có trên web.
+ * Cờ tắt thì không vẽ gì. `onTickets` báo trang quay tải lại số lượt.
+ */
+export function EventQuestsPanel({ slug, onTickets }: { slug: string; onTickets: () => void }) {
+  const { notify } = useNotify();
+  const referralCode = useAuthStore((s) => s.user?.referralCode);
+  const [st, setSt] = useState<EventQuestsState | null>(null);
+  const [, tick] = useState(0);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const busy = useRef(false);
+  const loadedAt = useRef(0);
+  const apply = useCallback((next: EventQuestsState) => {
+    loadedAt.current = Date.now();
+    setSt(next);
+  }, []);
+
+  useEffect(() => {
+    let alive = true;
+    coreHttp
+      .get<EventQuestsState>(at(slug))
+      .then((s) => alive && apply(s))
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [slug, apply]);
+
+  const live = st?.enabled ? st : null;
+  const waiting = !!live?.quests.some((q) => questAction(q, Date.now() - loadedAt.current).kind === 'wait');
+  useEffect(() => {
+    if (!waiting) return;
+    const t = setInterval(() => tick((n) => n + 1), 1000);
+    return () => clearInterval(t);
+  }, [waiting]);
+
+  if (!live || !live.me || live.quests.length === 0) return null;
+  const me = live.me;
+
+  const claim = async (q: EventQuest) => {
+    apply(await coreHttp.post<EventQuestsState>(`${at(slug)}/quests/${encodeURIComponent(q.id)}/claim`));
+    onTickets();
+  };
+
+  const act = async (q: EventQuest) => {
+    const a = questAction(q, Date.now() - loadedAt.current);
+    // Khoá theo ref: hai cú chạm trong cùng một khung hình đều thấy state cũ, ref thì không.
+    if (busy.current) return;
+    busy.current = true;
+    setBusyId(q.id);
+    try {
+      if (a.kind === 'claim') return await claim(q);
+      if (a.kind === 'share') {
+        // Mini App chưa phát hành: chỉ chia sẻ link web. Khách đóng bảng chia sẻ (-2003) không phải lỗi và không nhận lượt.
+        try {
+          await shareWebLink(FX.wheelInviteUrl(slug, referralCode));
+        } catch (e) {
+          if ((e as { code?: number } | null)?.code === ZMP_USER_CANCEL) return;
+          throw e;
+        }
+        return await claim(q);
+      }
+      if (a.kind !== 'open' || !q.url) return;
+      // OA của shop: mở hộp Quan tâm của Zalo, webhook follow giúp máy chủ xác minh. Kênh ngoài Zalo: chính sách Zalo chỉ cho chép link.
+      if (q.kind === 'ZALO_OA') void followOA();
+      const inZalo = isAllowedExternalUrl(q.url);
+      const copied = q.kind === 'ZALO_OA' || inZalo ? null : copyText(q.url);
+      apply(await coreHttp.post<EventQuestsState>(`${at(slug)}/quests/${encodeURIComponent(q.id)}/open`));
+      if (copied === null) {
+        if (q.kind !== 'ZALO_OA') await openExternal(q.url);
+        return;
+      }
+      notify(
+        (await copied)
+          ? { text: 'Đã sao chép link kênh. Bạn dán vào trình duyệt để theo dõi, rồi quay lại nhận lượt.', type: 'success', duration: 5000 }
+          : { text: `Bạn mở ${q.url} trên trình duyệt để theo dõi, rồi quay lại nhận lượt.`, type: 'warning', duration: 8000 },
+      );
+    } catch (e) {
+      notify({ text: getErrorMessage(e), type: 'error' });
+    } finally {
+      busy.current = false;
+      setBusyId(null);
+    }
+  };
+
+  return (
+    <div style={card}>
+      <h3 style={h2}>{questsCopy.title}</h3>
+      <small style={sub}>{todayLine(me, live.dailyBonusCap)}</small>
+      {live.quests.map((q) => {
+        const a = questAction(q, Date.now() - loadedAt.current);
+        return (
+          <div key={q.id} className={row} style={tall}>
+            <span style={grow}>
+              {q.title}
+              <small style={sub}>{questSub(q)}</small>
+            </span>
+            <Button
+              variant={a.kind === 'claim' ? 'primary' : 'secondary'}
+              disabled={a.kind === 'done' || a.kind === 'wait' || !live.open || busyId !== null}
+              onPress={() => act(q)}
+            >
+              {a.kind === 'open' && q.url && q.kind !== 'ZALO_OA' && !isAllowedExternalUrl(q.url) ? 'Chép link & Follow' : a.label}
+            </Button>
+          </div>
+        );
+      })}
+    </div>
+  );
+}

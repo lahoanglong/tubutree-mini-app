@@ -159,6 +159,11 @@ export const KEPT_TABLES: readonly KeptTable[] = [
   kept('article_comments', 'Bình luận bài Cẩm nang'),
   kept('article_comment_likes', 'Lượt thích bình luận Cẩm nang'),
   kept('article_comment_reports', 'Báo vi phạm bình luận Cẩm nang'),
+  // Sổ chống quá hạn mức theo (sự kiện, khách, ngày/kỳ): mỗi khách một dòng mỗi ngày, chuyển là va unique với dòng cùng ngày của đích. Lượt quay đã thưởng nằm ở
+  // seasonal_event_ticket_ledger (chuyển theo người, có reason). Không có chỉ mục theo userId nên không đếm.
+  kept('seasonal_event_quest_opens', 'Lần mở nhiệm vụ sự kiện', false),
+  kept('seasonal_event_quiz_attempts', 'Bài đố vui sự kiện theo ngày', false),
+  kept('seasonal_event_game_runs', 'Ván Phân loại rác của sự kiện', false),
   kept('game_device_daily', 'Thiết bị chơi theo ngày', false),
   kept('notification_logs', 'Nhật ký tin', false),
   kept('analytics_events', 'Sự kiện thống kê', false),

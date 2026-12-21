@@ -27,6 +27,9 @@ export default function SeasonalEventAdminPage() {
         </BackLink>
       </div>
       <p className="mt-2 text-sm text-stone-600">Tạo vòng quay cho Giáng Sinh, Tết, 8/3, 20/10. Khách chỉ thấy khi sự kiện đang bật, trong thời gian chạy và cờ “Vòng quay quà sự kiện theo mùa” đang bật.</p>
+      <Link href="/admin/su-kien-quay-qua/nhiem-vu" className="mt-2 inline-flex min-h-[44px] items-center text-sm font-semibold text-forest-700 underline">
+        Lượt quay thêm: nhiệm vụ kênh, đố vui, Phân loại rác
+      </Link>
       <div className="mt-4">
         <EventWheelDesk />
       </div>

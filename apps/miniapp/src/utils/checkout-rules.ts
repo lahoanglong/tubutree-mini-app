@@ -36,7 +36,7 @@ export function walletUnavailableReason(balance: number, total: number): string 
   return `Số dư chưa đủ, cần thêm ${formatVnd(total - balance)}`;
 }
 
-/** Các cách thanh toán màn thanh toán cho chọn. ZALOPAY chưa mở (chưa nối cổng thanh toán thật). */
+/** Các cách thanh toán màn thanh toán Mini cho chọn. Mini không có ZALOPAY (bản gửi duyệt không tích hợp Checkout SDK). */
 export const CHECKOUT_PAYMENT_METHODS = ['COD', 'BANK_TRANSFER', 'WALLET'] as const;
 /** Cách được tự chọn khi lựa chọn hiện tại không dùng được. Ví trừ tiền ngay khi đặt nên chỉ dùng khi khách tự chọn. */
 const AUTO_PICK_METHODS = ['COD', 'BANK_TRANSFER'] as const;

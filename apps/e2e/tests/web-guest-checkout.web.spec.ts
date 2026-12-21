@@ -432,7 +432,10 @@ test.describe('Đặt hàng không đăng nhập trên web, cờ bật', () => {
     await page.waitForURL(new RegExp(`/don\\?ma=${CODE}$`), { timeout: 15_000 });
     const codeInput = page.getByTestId('guest-lookup-code');
     await expect(codeInput).toHaveValue(CODE, { timeout: 15_000 });
-    expect(await page.locator('meta[name="robots"]').getAttribute('content')).toContain('noindex');
+    // Chuyển mềm từ trang không tìm thấy: Next có lúc còn giữ thẻ robots của trang trước bên cạnh thẻ mới, cả hai đều phải noindex.
+    const robots = await page.locator('meta[name="robots"]').evaluateAll((els) => els.map((e) => e.getAttribute('content') ?? ''));
+    expect(robots.length).toBeGreaterThan(0);
+    for (const content of robots) expect(content).toContain('noindex');
     expect(await page.locator('meta[name="referrer"]').getAttribute('content')).toBe('no-referrer');
     if (mobile) {
       const p = await probeW182(page, { touch: true, capsule: false });

@@ -50,6 +50,18 @@ const PROMO_CAPPED_CODES: ReadonlySet<string> = new Set([...MARKETING_TEMPLATE_C
 /** `footer_signup` / `post_order`: ô "Đăng ký nhận tin ưu đãi" ở chân trang web và sau đặt đơn (tubu-w142), khách bấm nút đăng ký có câu đồng ý rõ ràng. */
 export const NOTIFY_CONSENT_SOURCES = ['settings', 'onboarding', 'unsubscribe_link', 'footer_signup', 'post_order'] as const;
 export type NotifyConsentSource = (typeof NOTIFY_CONSENT_SOURCES)[number];
+
+/** Kết quả của `notifyWithOutcome` (xem chú thích ở đó). */
+export type NotifyOutcome = 'STORED' | 'ZNS_ONLY' | 'SKIPPED';
+
+export interface NotifyOptions {
+  dedupeKey?: string;
+  dedupeWithinMs?: number;
+  znsTemplateId?: string;
+  retryZns?: boolean;
+  inAppOnly?: boolean;
+  card?: CardHints;
+}
 /** Câu chữ của client chưa gửi phiên bản: hai công tắc "Khuyến mãi & mã giảm giá" và "Nhắc nhở Vườn Xanh & tương tác bài viết". */
 export const NOTIFY_PREFS_LEGACY_TEXT_VERSION = 'notify-prefs-v1';
 
@@ -240,12 +252,15 @@ export class NotificationsService {
    * đã tự tuần tự hoá các lượt (vd cron có bước nhận phần việc), vì lượt song song đều thấy "chưa có log ZNS".
    * `inAppOnly`: chỉ lưu tin trong app, không gửi ZNS kể cả khi mẫu đã gắn mã ZNS (nơi gọi giữ cờ riêng cho kênh ngoài app).
    */
-  async notify(
-    toUserId: string,
-    templateCode: string,
-    data: Record<string, string>,
-    opts: { dedupeKey?: string; dedupeWithinMs?: number; znsTemplateId?: string; retryZns?: boolean; inAppOnly?: boolean; card?: CardHints } = {},
-  ): Promise<void> {
+  async notify(toUserId: string, templateCode: string, data: Record<string, string>, opts: NotifyOptions = {}): Promise<void> {
+    await this.notifyWithOutcome(toUserId, templateCode, data, opts);
+  }
+
+  /**
+   * Như `notify`, kèm kết quả: STORED khi lần này lưu tin trong app; ZNS_ONLY khi chỉ thử nốt ZNS (`retryZns`); SKIPPED khi không lưu
+   * gì (đã gửi, khách tắt nhóm tin, chờ xoá tài khoản). Nơi gửi thêm kênh ngoài app tự quản (vd tin Refill qua MSS) chỉ gửi khi STORED.
+   */
+  async notifyWithOutcome(toUserId: string, templateCode: string, data: Record<string, string>, opts: NotifyOptions = {}): Promise<NotifyOutcome> {
     // Chữ tự do do người vận hành gõ (reason, note, detail, message) không mang số điện thoại tới khách (in-app, ZNS và nhật ký tin).
     data = maskFreeTextForCustomer(templateCode, data);
     // Tài khoản đã gộp không còn ai đăng nhập: tin (in-app, ZNS, dedupe) đi theo tài khoản đích, tối đa 8 bước mergedIntoId.
@@ -261,7 +276,7 @@ export class NotificationsService {
     if (dedupeKey && (await this.prisma.notificationLog.findFirst({ where: this.dedupeWhere(dedupeIds, dedupeKey, withinMs), select: { id: true } }))) {
       if (!opts.retryZns || (await this.prisma.notificationLog.findFirst({ where: this.dedupeWhere(dedupeIds, dedupeKey, withinMs, 'ZNS'), select: { id: true } }))) {
         this.logger.debug(`Bỏ qua ${templateCode} cho ${userId}: đã gửi tin cho sự kiện này.`);
-        return;
+        return 'SKIPPED';
       }
       znsOnly = true;
     }
@@ -270,11 +285,11 @@ export class NotificationsService {
     const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { phone: true, phoneVerifiedAt: true, isBlocked: true, notifyPromo: true, notifyPromoAt: true, notifyGarden: true, notifySocial: true } });
     if (!isAllowedByPrefs(templateCode, user)) {
       this.logger.debug(`Bỏ qua ${templateCode} cho ${userId}: khách đã tắt nhóm tin này.`);
-      return;
+      return 'SKIPPED';
     }
     if (await this.suppressedByPendingDeletion(userId, templateCode)) {
       this.logger.debug(`Bỏ qua ${templateCode} cho ${userId}: khách có yêu cầu xoá tài khoản đang chờ.`);
-      return;
+      return 'SKIPPED';
     }
 
     // In-app luôn lưu để hiển thị danh sách thông báo.
@@ -305,8 +320,9 @@ export class NotificationsService {
         });
     if (!inAppLog && !znsOnly) {
       this.logger.debug(`Bỏ qua ${templateCode} cho ${userId}: đã gửi tin cho sự kiện này.`);
-      return;
+      return 'SKIPPED';
     }
+    const outcome: NotifyOutcome = inAppLog ? 'STORED' : 'ZNS_ONLY';
     if (inAppLog && this.mssPoints && !opts.inAppOnly && isMssPointsTemplate(templateCode)) {
       // Không chờ: MSS chậm hay hỏng không được kéo dài lượt cộng điểm. forward() tự nuốt lỗi; catch chỉ là lưới cuối.
       const bridge = this.mssPoints;
@@ -343,13 +359,14 @@ export class NotificationsService {
       if (notificationCategory(templateCode) === 'PROMO' && !promoAllowed(user, await this.promoRequireConfirmed())) {
         this.promoZnsBlocked++;
         this.logger.log(`Chặn ZNS ${templateCode}: khách chưa có mốc đồng ý nhận tin khuyến mãi (đã chặn ${this.promoZnsBlocked} tin từ lúc khởi động).`);
-        return;
+        return outcome;
       }
       // MSS đang giữ hoặc đã gửi tin Zalo của sự kiện đơn này: ZNS hoãn, đường lui của MSS gửi nếu MSS không gửi được.
       const znsData = znsTemplateData(data, tpl?.bodyTemplate);
-      if (this.mssZnsHold && (await this.mssZnsHold.holdZns(userId, templateCode, znsData, znsTemplateId))) return;
+      if (this.mssZnsHold && (await this.mssZnsHold.holdZns(userId, templateCode, znsData, znsTemplateId))) return outcome;
       await this.dispatchZns(userId, templateCode, user.phone, znsTemplateId, znsData, opts.retryZns ? dedupeKey : undefined, withinMs);
     }
+    return outcome;
   }
 
   /**

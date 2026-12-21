@@ -7,7 +7,6 @@ import { useSmartNavigate } from '../lib/smart-nav';
 import { useIsFetching, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Recycle, Star, Leaf, CheckCircle2, XCircle, Clock, type LucideIcon } from 'lucide-react';
 import { fetchOrder, fetchOrders, cancelOrder, fetchMyRefunds, fetchMyReturns, fetchRefundBank, type OrderView } from '../services/shop-api';
-import { getZaloCheckoutConfig } from '../services/payment-api';
 import { getErrorMessage, getLoadErrorMessage, isNotFoundError, isStaleStateError } from '../services/api';
 import { closeAfterFresh, settleWithin } from '../utils/settle-within';
 import { getWasteRequestByOrder, WASTE_QUERY_KEYS } from '../services/waste-api';
@@ -138,13 +137,6 @@ export default function OrderDetailPage() {
     queryKey: ['order', code],
     queryFn: () => fetchOrder(code!),
     enabled: !!code && phase === 'authenticated',
-  });
-  const zaloCfg = useQuery({
-    queryKey: ['zalo-checkout-config'],
-    queryFn: getZaloCheckoutConfig,
-    staleTime: 5 * 60_000,
-    retry: false,
-    enabled: phase === 'authenticated' && order.data?.paymentMethod === 'ZALOPAY',
   });
   const myReturns = useQuery({
     queryKey: ['my-returns'],
@@ -364,7 +356,6 @@ export default function OrderDetailPage() {
     etaLabel,
     returnDays,
     deadlineLeft,
-    zaloCheckout: zaloCfg.data?.enabled === true,
     pendingReturn: orderReturns.some((r) => r.status === 'REQUESTED'),
     returnableLeft: [...remaining.values()].some((q) => q > 0),
   };
@@ -405,7 +396,7 @@ export default function OrderDetailPage() {
 
   const onAction = (kind: OrderActionKind) => {
     haptic('light');
-    if (kind === 'pay') navigate(o.paymentMethod === 'ZALOPAY' ? `/zalo-payment/${o.code}` : `/bank-payment/${o.code}`);
+    if (kind === 'pay') navigate(`/bank-payment/${o.code}`);
     else if (kind === 'cancel') {
       if (!cancel.isPending) setConfirmCancel(true);
     } else if (kind === 'contact') setContactOpen(true);

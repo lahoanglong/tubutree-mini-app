@@ -47,6 +47,10 @@ export interface EmailOtpStore {
   start(input: EmailOtpStartInput): Promise<EmailOtpStartResult>;
   /** Gửi thư thất bại: xoá mã và thời gian chờ của trình duyệt này, trả lại lượt đếm để khách bấm gửi lại được ngay. */
   cancel(input: Omit<EmailOtpStartInput, 'codeHash'>): Promise<void>;
+  /** Chỉ xoá mã: giữ giãn cách gửi lại và MỌI bộ đếm trần. Dùng khi tin đã được nhà gửi tra và báo không tới số này (một lượt tra tốn trần của nhà gửi), để không dò số miễn phí. */
+  cancelCodeOnly(input: Omit<EmailOtpStartInput, 'codeHash'>): Promise<void>;
+  /** Xoá mã, giãn cách gửi lại và trả lại lượt đếm THEO SỐ; vẫn giữ trần IP theo giờ, IP theo ngày và tổng ngày. Dùng khi lỗi là của cả vùng nhà gửi, không phải của số. */
+  cancelCodeAndNumber(input: Omit<EmailOtpStartInput, 'codeHash'>): Promise<void>;
   /** `binding`: băm cookie trình duyệt gửi kèm lần nhập (chuỗi rỗng khi không có → `unbound`); chỉ so với mã của chính trình duyệt này. */
   /** `legacyCodeHash`: băm của cùng mã theo khoá cũ (mã xin trước lúc đổi khoá); khớp một trong hai thì đúng. Bỏ đi sau khi mọi mã cũ đã hết hạn (10 phút). */
   verify(id: string, codeHash: string, binding: string, legacyCodeHash?: string): Promise<EmailOtpVerifyResult>;
@@ -137,6 +141,18 @@ elseif sent > tonumber(ARGV[11]) then cdms = tonumber(ARGV[12]) end
 redis.call('SET', KEYS[2], '1', 'PX', cdms)
 if sent > tonumber(ARGV[11]) then redis.call('SET', KEYS[8], '1', 'PX', cdms) end
 return {'ok', cdms}
+`;
+
+const CANCEL_CODE_AND_NUMBER_LUA = `
+redis.call('DEL', KEYS[1], KEYS[2], KEYS[8])
+local n = tonumber(redis.call('GET', KEYS[3]) or '0')
+if n > 0 then redis.call('DECR', KEYS[3]) end
+return 1
+`;
+
+const CANCEL_CODE_ONLY_LUA = `
+redis.call('DEL', KEYS[1])
+return 1
 `;
 
 const CANCEL_LUA = `
@@ -235,6 +251,14 @@ export class RedisEmailOtpStore implements EmailOtpStore {
     await this.run('cancel', CANCEL_LUA, keys(input), []);
   }
 
+  async cancelCodeAndNumber(input: Omit<EmailOtpStartInput, 'codeHash'>): Promise<void> {
+    await this.run('cancelCodeAndNumber', CANCEL_CODE_AND_NUMBER_LUA, keys(input), []);
+  }
+
+  async cancelCodeOnly(input: Omit<EmailOtpStartInput, 'codeHash'>): Promise<void> {
+    await this.run('cancelCodeOnly', CANCEL_CODE_ONLY_LUA, keys(input), []);
+  }
+
   async verify(id: string, codeHash: string, binding: string, legacyCodeHash = ''): Promise<EmailOtpVerifyResult> {
     const [kind, n] = pair(
       await this.run('verify', VERIFY_LUA, [codeKey(id, binding), mailboxWrongKey(id), browserWrongKey(id, binding)], [
@@ -308,6 +332,19 @@ export class MemoryEmailOtpStore implements EmailOtpStore {
     this.values.set(cd, { v: '1', n: 0, until: this.now() + cooldownMs });
     if (this.count(he) > EMAIL_OTP_COOLDOWN_MID_AFTER) this.values.set(cdm, { v: '1', n: 0, until: this.now() + cooldownMs });
     return { ok: true, cooldownMs };
+  }
+
+  async cancelCodeAndNumber(input: Omit<EmailOtpStartInput, 'codeHash'>): Promise<void> {
+    const [c, cd, he, , , , , cdm] = keys(input) as [string, string, string, string, string, string, string, string];
+    this.values.delete(c);
+    this.values.delete(cd);
+    this.values.delete(cdm);
+    const e = this.live(he);
+    if (e && e.n > 0) e.n -= 1;
+  }
+
+  async cancelCodeOnly(input: Omit<EmailOtpStartInput, 'codeHash'>): Promise<void> {
+    this.values.delete(codeKey(input.id, input.binding));
   }
 
   async cancel(input: Omit<EmailOtpStartInput, 'codeHash'>): Promise<void> {

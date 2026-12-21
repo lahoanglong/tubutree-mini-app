@@ -1,10 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import { Page, useNavigate } from 'zmp-ui';
-import type { WheelMission, WheelOutcome, WheelResult, WheelState } from '@tubutree/app-core/api/event-wheel';
+import type { WheelAttribution, WheelMission, WheelOutcome, WheelResult, WheelState } from '@tubutree/app-core/api/event-wheel';
 import * as W from '@tubutree/app-core/commerce/event-wheel';
+import * as FX from '@tubutree/app-core/commerce/wheel-fx';
+import { Volume2, VolumeX } from 'lucide-react';
 import { coreHttp } from '../services/core-http';
-import { isAllowedExternalUrl, openExternal } from '../services/zmp-bridge';
+import { isAllowedExternalUrl, openExternal, shareWebLink } from '../services/zmp-bridge';
+import { useAuthStore } from '../store/auth';
+import { haptic } from '../utils/haptic';
+import { sfx, useSfxMuted } from '../utils/sfx';
+import { WinArt } from '../components/event-wheel/win-art';
 import { copyText } from '../utils/clipboard';
+import { getSessionAttribution } from '../utils/entry-source';
 import { getErrorMessage } from '../services/api';
 import { useNotify } from '../hooks/use-notify';
 import { useAuthPhase } from '../hooks/use-auth-phase';
@@ -12,6 +19,7 @@ import { AuthPhaseView } from '../components/ui/auth-gate';
 import { Button } from '../components/ui/button';
 import { BottomSheet } from '../components/ui/bottom-sheet';
 import { PageHeader } from '../components/ui/page-header';
+import { EventQuestsPanel } from '../components/event-quests/quests-panel';
 
 // Cùng một chunk lười với trang quay: tách riêng thì chunk dưới 2 KB và Rollup nhét nó vào gói đầu.
 export { default as EventGiftCard } from '../components/event-wheel/gift-card';
@@ -20,7 +28,19 @@ const at = (slug: string) => `events/${encodeURIComponent(slug)}`;
 const post = <T,>(path: string, body?: unknown) => coreHttp.post<T>(`/event-wheel/${path}`, body);
 const mission = (slug: string, code: string, verb: string) => post<WheelState>(`missions/${encodeURIComponent(code)}/${verb}`, { slug });
 
-const GO = { products: '/browse', checkin: '/loyalty', invite: '/profile' };
+/** Nguồn mở app của phiên (src, utm, mã giới thiệu) gửi kèm lượt quay và lệnh nhận quà; trường trống bỏ đi. */
+function wheelSource(): WheelAttribution {
+  const a = getSessionAttribution();
+  const out: WheelAttribution = { platform: 'miniapp' };
+  if (a?.source) out.source = a.source;
+  if (a?.campaign) out.campaign = a.campaign;
+  if (a?.medium) out.medium = a.medium;
+  if (a?.refCode) out.ref = a.refCode;
+  return out;
+}
+
+const GO = { products: '/browse', checkin: '/loyalty' } as const;
+const ZMP_USER_CANCEL = -2003;
 // Style viết tay thay cho lớp Tailwind chỉ riêng trang này dùng: lớp mới nào cũng thêm luật vào CSS của gói đầu.
 const card = { margin: '.75rem 1rem 0', borderRadius: '1rem', background: 'var(--color-bg-surface)', padding: '1rem' };
 const row = 'flex items-center gap-3';
@@ -30,6 +50,7 @@ const sub = { display: 'block', color: 'var(--color-text-secondary)' };
 const h2 = { margin: 0 };
 const summary = 'flex min-h-11 items-center';
 const top3 = { marginTop: '.75rem' };
+const top2 = { marginTop: '.5rem' };
 const canvas = { background: 'var(--color-bg-canvas)' };
 
 export default function EventWheelPage({ path }: { path: string }) {
@@ -45,6 +66,21 @@ export default function EventWheelPage({ path }: { path: string }) {
   const loadedAt = useRef(0);
   const key = useRef<string | null>(null);
   const slug = st?.event.slug ?? '';
+  const referralCode = useAuthStore((s) => s.user?.referralCode);
+  const muted = useSfxMuted();
+  const wheelEl = useRef<SVGSVGElement>(null);
+  const pointer = useRef<SVGSVGElement>(null);
+  const stopSpin = useRef<() => void>(() => undefined);
+  const spinning = useRef(false);
+  // Kim gõ: tiếng tách và kim bật nhẹ; nửa sau (vòng đã chậm) rung nhẹ qua zmp. Lúc quay nhanh đi qua vài múi mỗi khung hình nên chặn dày.
+  const tickFx = useRef(
+    FX.throttle(() => {
+      sfx.play('tick');
+      (pointer.current as { animate?: (k: Keyframe[], o: number) => unknown } | null)?.animate?.([{ transform: 'rotate(0)' }, { transform: 'rotate(-18deg)' }, { transform: 'rotate(0)' }], 120);
+    }, 45),
+  );
+  const buzz = useRef(FX.throttle(() => haptic('light'), 120));
+  useEffect(() => () => stopSpin.current(), []);
 
   const apply = (next: WheelState) => {
     loadedAt.current = Date.now();
@@ -84,32 +120,75 @@ export default function EventWheelPage({ path }: { path: string }) {
   }
 
   const { me, prizes, event } = st;
+  const theme = FX.wheelTheme(event.themeKey);
+  const ended = !event.open && W.wheelEnded(event, Date.now());
+  const moreMissions = me.groups.some((g) => g.items.some((m) => m.kind !== 'done'));
+  const outOfTurns = event.open && !me.needsPhone && me.tickets < 1 && !moreMissions;
   const done = (out: WheelOutcome) => {
     apply(out.state);
     setWin(out.result);
     setBusy(false);
+    sfx.play('win');
+    haptic('success');
   };
   const spin = async () => {
+    // Hai lần chạm trong cùng một khung hình đều thấy `busy` cũ: chặn bằng ref, không thì hai hoạt ảnh và hai tiếng trúng.
+    if (spinning.current) return;
+    spinning.current = true;
     setBusy(true);
     key.current ??= W.newSpinKey();
     try {
-      const out = await post<WheelOutcome>(`${at(slug)}/spin`, { key: key.current });
+      const out = await post<WheelOutcome>(`${at(slug)}/spin`, { ...wheelSource(), key: key.current });
       key.current = null;
       const i = prizes.findIndex((p) => p.id === out.result.prizeId);
-      if (i >= 0) setAngle((a) => W.wheelStopAngle(a, i, prizes.length));
-      setTimeout(() => done(out), W.WHEEL_SPIN_MS);
+      const to = i >= 0 ? W.wheelStopAngle(angle, i, prizes.length) : angle;
+      // Vẽ thẳng lên phần tử từng khung hình; state góc chỉ cập nhật lúc dừng để React không ghi đè giữa chừng.
+      stopSpin.current();
+      const still = FX.prefersReducedMotion();
+      const stopAnim = still
+        ? (setAngle(to), () => undefined)
+        : FX.animateSpin({
+            from: angle,
+            to,
+            n: prizes.length,
+            ms: W.WHEEL_SPIN_MS,
+            start: performance.now(),
+            frame: (d) => {
+              if (wheelEl.current) wheelEl.current.style.transform = `rotate(${d}deg)`;
+            },
+            tick: (t) => {
+              tickFx.current();
+              if (t > 0.55) buzz.current();
+            },
+          });
+      const timer = setTimeout(
+        () => {
+          spinning.current = false;
+          setAngle(to);
+          done(out);
+        },
+        still ? FX.WHEEL_STILL_MS : W.WHEEL_SPIN_MS,
+      );
+      // Rời trang giữa lúc quay: dừng cả hoạt ảnh lẫn hẹn giờ, để trang khác không kêu tiếng trúng hay rung.
+      stopSpin.current = () => {
+        stopAnim();
+        clearTimeout(timer);
+      };
     } catch (e) {
+      spinning.current = false;
       // Mất mạng giữ nguyên khoá: bấm lại trả đúng kết quả lần trước thay vì trừ thêm lượt.
       if ((e as { response?: unknown }).response) key.current = null;
       fail(e);
       setBusy(false);
     }
   };
+  const liveGift = (label?: string) => me.gifts.find((g) => (g.status === 'AVAILABLE' || g.status === 'IN_CART') && (!label || g.label === label));
   const take = async (label?: string) => {
-    const gift = me.gifts.find((g) => (g.status === 'AVAILABLE' || g.status === 'IN_CART') && (!label || g.label === label));
+    const gift = liveGift(label);
     if (!gift) return;
     try {
-      await post(`gifts/${gift.id}/cart`, { on: true });
+      // Quà trúng đã tự vào giỏ: chỉ mở giỏ.
+      if (gift.status !== 'IN_CART') await post(`gifts/${gift.id}/cart`, { ...wheelSource(), on: true });
       navigate('/cart');
     } catch (e) {
       fail(e);
@@ -117,7 +196,16 @@ export default function EventWheelPage({ path }: { path: string }) {
   };
   const act = async (m: WheelMission, a: { kind: string }) => {
     try {
-      if (a.kind === 'go') return navigate(GO[m.to!]);
+      if (a.kind === 'go') {
+        // Mời bạn gửi link vòng quay trên web: trang Tài khoản của Mini App chia sẻ link Mini App, mà Mini App chưa phát hành.
+        if (m.to === 'invite') {
+          // Khách đóng share sheet (mã -2003) không phải lỗi: im lặng.
+          return void (await shareWebLink(FX.wheelInviteUrl(slug, referralCode)).catch((e: unknown) => {
+            if ((e as { code?: number } | null)?.code !== ZMP_USER_CANCEL) throw e;
+          }));
+        }
+        return navigate(GO[m.to!]);
+      }
       if (a.kind === 'claim') return apply(await mission(slug, m.code, 'claim'));
       if (a.kind !== 'open' || !m.url) return;
       // Chính sách Zalo cấm Mini App điều hướng ra trang ngoài: kênh ngoài Zalo chỉ chép link. Chép trước khi chờ máy chủ để còn nằm trong lần chạm.
@@ -140,14 +228,26 @@ export default function EventWheelPage({ path }: { path: string }) {
   return (
     <Page style={{ ...canvas, paddingBottom: '2rem' }}>
       <PageHeader title="Quay quà" />
-      <div className="text-center" style={{ ...card, color: 'white', background: event.hero }}>
-        <h2 style={h2}>{event.title}</h2>
+      <div className="relative text-center" style={{ ...card, color: 'white', background: event.hero }}>
+        <button
+          type="button"
+          aria-label={FX.wheelFxCopy.sound}
+          aria-pressed={!muted}
+          className="absolute flex min-h-11 min-w-11 items-center justify-center"
+          style={{ top: '.25rem', right: '.25rem' }}
+          onClick={() => sfx.setMuted(!muted)}
+        >
+          {muted ? <VolumeX size={20} aria-hidden /> : <Volume2 size={20} aria-hidden />}
+        </button>
+        <h2 style={{ ...h2, padding: '0 2.5rem' }}>{event.title}</h2>
         <div className="relative" style={{ margin: '1.25rem auto 1rem', maxWidth: '18rem' }}>
           <svg
+            ref={wheelEl}
             viewBox="-100 -100 200 200"
             aria-hidden="true"
-            className="block motion-reduce:!transition-none"
-            style={{ width: '100%', willChange: 'transform', transform: `rotate(${angle}deg)`, transition: `transform ${W.WHEEL_SPIN_MS}ms ${W.WHEEL_EASING}` }}
+            data-testid="wheel"
+            className="block"
+            style={{ width: '100%', willChange: 'transform', transform: `rotate(${angle}deg)` }}
           >
             {prizes.map((p) => (
               <g key={p.id}>
@@ -159,14 +259,19 @@ export default function EventWheelPage({ path }: { path: string }) {
             ))}
             <circle r="15" fill="white" />
           </svg>
-          <svg viewBox="0 0 20 24" aria-hidden="true" className="absolute" style={{ top: '-.625rem', left: 'calc(50% - .75rem)', width: '1.5rem' }}>
+          <svg ref={pointer} viewBox="0 0 20 24" aria-hidden="true" className="absolute" style={{ top: '-.625rem', left: 'calc(50% - .75rem)', width: '1.5rem', transformOrigin: '50% 0' }}>
             <path d="M10 24 0 0h20Z" fill="white" stroke={event.hero} />
           </svg>
         </div>
-        <Button variant="secondary" size="lg" fullWidth loading={busy} disabled={!event.open || me.tickets < 1} onPress={spin}>
-          {!event.open ? 'Sự kiện chưa mở' : me.tickets > 0 ? `Quay (còn ${me.tickets} lượt)` : 'Hết lượt, làm nhiệm vụ để quay tiếp'}
-        </Button>
+        {!me.needsPhone && !me.needsZalo && (
+          <Button variant="secondary" size="lg" fullWidth loading={busy} disabled={!event.open || me.tickets < 1} onPress={spin}>
+            {ended ? 'Sự kiện đã kết thúc' : !event.open ? 'Sự kiện chưa mở' : me.tickets > 0 ? `Quay (còn ${me.tickets} lượt)` : moreMissions ? 'Hết lượt, làm nhiệm vụ để quay tiếp' : W.wheelCopy.outButton}
+          </Button>
+        )}
       </div>
+      {ended && <p role="status" style={card}>{W.wheelCopy.ended(event)}</p>}
+      {outOfTurns && <p role="status" style={card}>{W.wheelCopy.outOfTickets(event)}</p>}
+      {me.needsPhone && <p style={card}>{W.wheelCopy.needPhone(event)}</p>}
       {top > 0 && (
         <div style={card}>
           <strong>Đã quay {me.spins} lượt</strong>
@@ -179,9 +284,12 @@ export default function EventWheelPage({ path }: { path: string }) {
             </small>
           ))}
           {chest >= 0 && (
-            <Button fullWidth style={top3} disabled={busy} onPress={() => post<WheelOutcome>(`${at(slug)}/chests/${st.milestones[chest]!.at}`).then(done, fail)}>
-              Mở {st.milestones[chest]!.name}
-            </Button>
+            <>
+              <p style={top3}>{W.wheelCopy.chestReady(st.milestones[chest]!.at, st.milestones[chest]!.name)}</p>
+              <Button fullWidth style={top2} disabled={busy} onPress={() => post<WheelOutcome>(`${at(slug)}/chests/${st.milestones[chest]!.at}`).then(done, fail)}>
+                Mở {st.milestones[chest]!.name}
+              </Button>
+            </>
           )}
         </div>
       )}
@@ -226,6 +334,7 @@ export default function EventWheelPage({ path }: { path: string }) {
           </div>
         );
       })}
+      <EventQuestsPanel slug={slug} onTickets={() => void coreHttp.get<WheelState>(`/event-wheel/${at(slug)}`).then(apply).catch(() => undefined)} />
       {event.rules.length > 0 && (
         <details style={card}>
           <summary className={summary}>Thể lệ</summary>
@@ -240,12 +349,28 @@ export default function EventWheelPage({ path }: { path: string }) {
         title={win?.label ?? ''}
         description={win?.line ?? ''}
         footer={
-          <Button fullWidth size="lg" onPress={() => (win?.type === 'PHYSICAL_GIFT' ? take(win.label) : setWin(null))}>
-            {win?.type === 'PHYSICAL_GIFT' ? 'Nhận quà ngay' : 'Quay tiếp'}
-          </Button>
+          <>
+            <Button fullWidth size="lg" onPress={() => (win?.type === 'PHYSICAL_GIFT' ? take(win.label) : setWin(null))}>
+              {win?.type !== 'PHYSICAL_GIFT' ? 'Quay tiếp' : liveGift(win.label)?.status === 'IN_CART' ? W.wheelCopy.viewCart : 'Nhận quà ngay'}
+            </Button>
+            {win && FX.wheelShareable(win.type) && (
+              <Button
+                fullWidth
+                variant="secondary"
+                style={top2}
+                onPress={() =>
+                  // Share sheet của Zalo gửi link trang sự kiện trên web (tubutree.com) kèm mã giới thiệu: Mini App chưa phát hành,
+                  // bạn được mời bấm link Mini App sẽ không quay được.
+                  shareWebLink(FX.wheelInviteUrl(slug, referralCode, undefined, win.id)).catch(() => undefined)
+                }
+              >
+                {FX.wheelFxCopy.share}
+              </Button>
+            )}
+          </>
         }
       >
-        {null}
+        {win && <WinArt key={win.id} imageUrl={win.imageUrl} theme={theme} />}
       </BottomSheet>
     </Page>
   );

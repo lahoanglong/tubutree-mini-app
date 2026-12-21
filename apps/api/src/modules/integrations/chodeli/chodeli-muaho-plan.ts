@@ -124,13 +124,76 @@ export type MuaHoRejectReason =
   | 'SKU_OWNED_BY_OTHER'
   | 'PRICE_INVALID'
   | 'PRICE_JUMP'
-  | 'PRICE_JUMP_HELD';
+  | 'PRICE_JUMP_HELD'
+  | 'AGE_RESTRICTED';
 
 export interface MuaHoDeactivate {
   productId: string;
   sku: string;
-  reason: 'MISSING_FROM_FEED' | 'PRICE_JUMP_HELD';
+  reason: 'MISSING_FROM_FEED' | 'PRICE_JUMP_HELD' | 'AGE_RESTRICTED';
 }
+
+/**
+ * Bia, rượu: luật cấm bán cho người dưới 18 tuổi mà Tubu chưa có bước kiểm tuổi, và Zalo Mini App hạn chế hàng có cồn. ERP không có trường "có
+ * cồn" và gộp bia chung nhóm "Bia, Trà, Cà phê & Đồ uống", nên đoán theo TỪNG CHỮ của tên (không theo chuỗi con): chữ có dấu so đúng dấu ("bìa"
+ * không phải "bia", "vàng" không phải "vang"); chỉ "ruou" được so cả khi viết không dấu. Thương hiệu dễ trùng hàng khác (Tiger: tôm sú tiger) không
+ * nằm trong danh sách: trước khi bật cờ vẫn đọc tay nhóm đồ uống trong dry-run. Bắt nhầm chỉ làm món không lên Tubu, không làm món khác hỏng.
+ */
+const AGE_RESTRICTED_WORDS = new Set([
+  'bia',
+  'rượu',
+  'beer',
+  'wine',
+  'soju',
+  'vodka',
+  'whisky',
+  'whiskey',
+  'brandy',
+  'cognac',
+  'champagne',
+  'cider',
+  'heineken',
+  'sapporo',
+  'budweiser',
+  'carlsberg',
+  'hoegaarden',
+  'larue',
+  'strongbow',
+  'somersby',
+]);
+const AGE_RESTRICTED_PLAIN = new Set(['ruou']);
+const AGE_RESTRICTED_PHRASES = ['saigon special', 'saigon export', 'saigon lager', 'saigon chill'];
+/** Chữ làm cả tên thành hàng không cồn: giấm (Apple Cider Vinegar), men làm rượu. */
+const NOT_ALCOHOL_WORDS = new Set(['giấm', 'dấm', 'vinegar']);
+const NOT_ALCOHOL_PHRASES = ['men rượu', 'men ruou'];
+
+const plain = (s: string) =>
+  s
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .replace(/đ/g, 'd');
+
+export const isAgeRestrictedName = (name: string): boolean => {
+  const words = name
+    .normalize('NFC')
+    .toLowerCase()
+    .replace(/(\p{L})(\p{N})|(\p{N})(\p{L})/gu, (_m, a, b, c, d) => (a ? `${a} ${b}` : `${c} ${d}`))
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter((w) => w !== '');
+  const joined = ` ${words.join(' ')} `;
+  const joinedPlain = plain(joined);
+  if (words.some((w) => NOT_ALCOHOL_WORDS.has(w))) return false;
+  if (NOT_ALCOHOL_PHRASES.some((p) => joined.includes(` ${p} `) || joinedPlain.includes(` ${p} `)))
+    return false;
+  return (
+    words.some(
+      (w, i) =>
+        AGE_RESTRICTED_WORDS.has(w) ||
+        AGE_RESTRICTED_PLAIN.has(plain(w)) ||
+        (w === 'vang' && words[i - 1] !== 'nam'),
+    ) || AGE_RESTRICTED_PHRASES.some((p) => joinedPlain.includes(` ${p} `))
+  );
+};
 
 export interface MuaHoPlan {
   create: MuaHoCreate[];
@@ -312,6 +375,16 @@ export function planMuaHoSync(
   for (const raw of rows) {
     const id = idOf(raw);
     if (id) present.add(muaHoSkuOf(id));
+    // Trước mọi bước bắt dòng hỏng: món có cồn đang bật phải tắt cả khi dòng ERP của nó hỏng (giá 0, thiếu trường).
+    const rawName = (raw as { name?: unknown } | null)?.name;
+    if (typeof rawName === 'string' && isAgeRestrictedName(rawName)) {
+      const sku = id ? muaHoSkuOf(id) : null;
+      plan.reject.push({ externalId: id, reason: 'AGE_RESTRICTED', ...(sku ? { detail: sku } : {}) });
+      const mine = sku ? owned.get(sku) : undefined;
+      if (sku && mine?.isActive && mine.variationActive)
+        priceHeld.push({ productId: mine.productId, sku, reason: 'AGE_RESTRICTED' });
+      continue;
+    }
     const parsed = muaHoItemSchema.safeParse(raw);
     if (!parsed.success) {
       const fields = [...new Set(parsed.error.issues.map((i) => i.path.join('.') || '(row)'))].join(

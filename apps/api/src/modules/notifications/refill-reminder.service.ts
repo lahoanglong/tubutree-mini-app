@@ -1,6 +1,7 @@
 import { mergedFamilies } from '../../common/merged-family';
+import { safeErrorText } from '../../common/prisma-log-safe';
 import { randomUUID } from 'node:crypto';
-import { Injectable, Logger, Optional } from '@nestjs/common';
+import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -10,7 +11,8 @@ import { SIGNED_IN_ACTIVE_USER_SQL } from '../../common/real-user';
 import { markCronSkipped, TrackCron } from '../../common/cron-run/track-cron';
 import { runExclusive } from '../../common/cron-leader/run-exclusive';
 import { loadRefillPairTable } from '../catalog/refill/refill-pair-table';
-import { NotificationsService } from './notifications.service';
+import { MSS_REFILL_EVENT_BRIDGE, type MssRefillEventPort, type MssRefillForwardResult } from '../integrations/mss/mss-refill-event-types';
+import { NotificationsService, type NotifyOutcome } from './notifications.service';
 import { SMART_REORDER_CYCLE_ENABLED_KEY, cycleQueryWindow, cycleState, earliestCycleDays, volumeMlOf } from './refill-cycle';
 import {
   REFILL_REMINDER_DAYS,
@@ -28,7 +30,14 @@ import { loadPromoRequireConfirmed } from './notification-categories';
 
 export type RefillReminderRun =
   | { skipped: 'OFF' | 'RUNNING' | 'LOCKED' | 'ERROR' }
-  | { sent: number; reordered: number; optedOut: number; nudged: number; capped: number; noPair: number; failed: number; noConsent: number; notYet: number; lapsed: number };
+  | { sent: number; reordered: number; optedOut: number; nudged: number; capped: number; noPair: number; failed: number; noConsent: number; notYet: number; lapsed: number } & MssRefillStats;
+
+/** Tin Zalo qua MSS của lượt: mssMissed = MSS lỗi, đang tạm ngưng hay dữ liệu hỏng (cờ tắt, chưa cấu hình, không SĐT xác minh không tính). */
+interface MssRefillStats {
+  mssSent: number;
+  mssMissed: number;
+}
+const MSS_MISSED: ReadonlySet<MssRefillForwardResult> = new Set(['failed', 'paused', 'invalid']);
 
 /** TAKEN: lượt khác (instance khác) đã nhận đơn này trước. */
 type Outcome = RefillReminderDecision['outcome'] | 'SENT' | 'FAILED' | 'TAKEN' | 'NO_CONSENT' | 'NOT_YET' | 'LAPSED';
@@ -71,6 +80,7 @@ export class RefillReminderService {
     private readonly prisma: PrismaService,
     private readonly notifications: NotificationsService,
     @Optional() private readonly config?: SystemConfigService,
+    @Optional() @Inject(MSS_REFILL_EVENT_BRIDGE) private readonly mssRefill?: MssRefillEventPort,
   ) {}
 
   /** 09:30 giờ VN: ngoài giờ yên tĩnh, sau khi kho chốt đơn giao hôm trước. */
@@ -106,7 +116,7 @@ export class RefillReminderService {
   }
 
   private async runOnce(now: Date): Promise<Exclude<RefillReminderRun, { skipped: string }>> {
-    const stats = { sent: 0, reordered: 0, optedOut: 0, nudged: 0, capped: 0, noPair: 0, failed: 0, noConsent: 0, notYet: 0, lapsed: 0 };
+    const stats = { sent: 0, reordered: 0, optedOut: 0, nudged: 0, capped: 0, noPair: 0, failed: 0, noConsent: 0, notYet: 0, lapsed: 0, mssSent: 0, mssMissed: 0 };
     const pairs = await loadRefillPairTable(this.prisma, this.config);
     if (pairs.size === 0) return stats;
     const zns = await this.flag(REFILL_REMINDER_ZNS_KEY);
@@ -144,7 +154,7 @@ export class RefillReminderService {
          ORDER BY o."deliveredAt" ASC, o.id ASC
          LIMIT ${RefillReminderService.BATCH}`;
       for (const o of orders) {
-        const outcome = await this.remindOne(o, pairs, now, zns, smart).catch((err: unknown): Outcome => {
+        const outcome = await this.remindOne(o, pairs, now, zns, smart, stats).catch((err: unknown): Outcome => {
           this.logger.error(`Nhắc Refill lỗi (order=${o.id}): ${err instanceof Error ? err.message : err}`);
           return 'FAILED';
         });
@@ -170,7 +180,14 @@ export class RefillReminderService {
     return stats;
   }
 
-  private async remindOne(o: DueOrder, pairs: ReadonlyMap<string, string>, now: Date, zns: boolean, smart = false): Promise<Outcome> {
+  private async remindOne(
+    o: DueOrder,
+    pairs: ReadonlyMap<string, string>,
+    now: Date,
+    zns: boolean,
+    smart = false,
+    mssStats: MssRefillStats = { mssSent: 0, mssMissed: 0 },
+  ): Promise<Outcome> {
     const w = refillReminderWindow(now);
     const items = await this.prisma.$queryRaw<{ id: string; productId: string; variationId: string; productName: string; variationName?: string; quantity: number }[]>`
       SELECT oi.id, v."productId", oi."variationId", oi."productName", oi."variationName", oi.quantity
@@ -211,7 +228,7 @@ export class RefillReminderService {
 
     const user = await this.prisma.user.findUnique({
       where: { id: o.userId },
-      select: { notifyPromo: true, notifyPromoAt: true, notifyOrderZalo: true, notifyOrderZaloSource: true, isBlocked: true },
+      select: { notifyPromo: true, notifyPromoAt: true, notifyOrderZalo: true, notifyOrderZaloSource: true, isBlocked: true, phone: true, phoneVerifiedAt: true },
     });
     // Cổng đồng ý (TB-07, cờ tắt mặc định): chưa có mốc đồng ý thì bỏ qua, không ghi gì (khác OPTED_OUT, xem refillReminderConsentMissing).
     if (user && !refillReminderOptedOut(user) && refillReminderConsentMissing(user, await loadPromoRequireConfirmed(this.config))) return 'NO_CONSENT';
@@ -265,8 +282,9 @@ export class RefillReminderService {
     });
     if (claimed !== 'CLAIMED') return claimed;
 
+    let delivered: NotifyOutcome;
     try {
-      await this.notifications.notify(
+      delivered = await this.notifications.notifyWithOutcome(
         o.userId,
         REFILL_REMINDER_TEMPLATE,
         {
@@ -289,6 +307,28 @@ export class RefillReminderService {
       return 'FAILED';
     }
     await this.markGenericReminded(o, kept.filter((i) => i.productId === bottle.id), now);
+    // Chỉ khi lần này thật sự lưu tin trong app: notify lặng lẽ bỏ qua khách chờ xoá tài khoản, tắt nhóm tin hay đã nhận tin này.
+    // Cờ ZNS Refill bật thì tin Zalo đã đi đường ZNS: không gửi thêm tin thứ hai qua MSS.
+    // MSS lỗi thì chỉ mất tin Zalo, dòng SENT giữ nguyên. Lượt cron chạy 09:30 nên không cần xét giờ yên tĩnh.
+    if (this.mssRefill && delivered === 'STORED' && !zns) {
+      const r = await this.mssRefill
+        .forward({
+          phone: user?.phone,
+          phoneVerified: !!user?.phoneVerifiedAt,
+          dedupeKey: refillReminderDedupeKey(o.id),
+          refillName: refill.name,
+          bottleName: bottle.name,
+          refillSlug: refill.slug,
+          cycleDays,
+          promoConsentAt: user?.notifyPromoAt ?? null,
+        })
+        .catch((err: unknown): MssRefillForwardResult => {
+          this.logger.warn(`Chuyển tin nhắc Refill sang MSS lỗi (order=${o.id}): ${safeErrorText(err)}`);
+          return 'failed';
+        });
+      if (r === 'sent') mssStats.mssSent++;
+      else if (MSS_MISSED.has(r)) mssStats.mssMissed++;
+    }
     return 'SENT';
   }
 

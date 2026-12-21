@@ -1,4 +1,9 @@
-import { planMuaHoSync, muaHoSkuOf, type MuaHoExisting } from './chodeli-muaho-plan';
+import {
+  isAgeRestrictedName,
+  planMuaHoSync,
+  muaHoSkuOf,
+  type MuaHoExisting,
+} from './chodeli-muaho-plan';
 import { ChodeliMuaHoSyncService } from './chodeli-muaho-sync.service';
 
 const IMG = 'https://erp.example/api/products/image/k1';
@@ -92,6 +97,70 @@ describe('planMuaHoSync', () => {
       ['P1', 'PRICE_INVALID'],
     ]);
     expect(plan.deactivate).toEqual([]);
+  });
+
+  it('bia, rượu không lên Tubu (AGE_RESTRICTED); món đã có thì tắt; chữ "Nam Vang" không bị nhầm là rượu vang', () => {
+    const plan = planMuaHoSync(
+      feed([
+        item('B1', { name: 'Bia Tiger Bạc 330ml, 24 lon/thùng' }),
+        item('B2', { name: 'BIA Heineken 0.0 250ml' }),
+        item('R1', { name: 'Rượu Mai Quế Lộ 500ml, 30 chai/thùng' }),
+        item('W1', { name: 'Red wine Chile 750ml' }),
+        item('H1', { name: 'Hủ Tiếu Nhịp Sống (Nam Vang, Sườn Heo) 65g' }),
+      ]),
+      [existing('CDL-MH-B1')],
+      opts,
+    );
+    expect(plan.reject.map((r) => [r.externalId, r.reason])).toEqual([
+      ['B1', 'AGE_RESTRICTED'],
+      ['B2', 'AGE_RESTRICTED'],
+      ['R1', 'AGE_RESTRICTED'],
+      ['W1', 'AGE_RESTRICTED'],
+    ]);
+    expect(plan.create.map((c) => c.sku)).toEqual(['CDL-MH-H1']);
+    expect(plan.update).toEqual([]);
+    expect(plan.deactivate).toEqual([
+      { productId: 'p-CDL-MH-B1', sku: 'CDL-MH-B1', reason: 'AGE_RESTRICTED' },
+    ]);
+  });
+
+  it('bộ lọc có cồn: bắt tên không dấu, dính số, thương hiệu bia/cider, "vang" đứng riêng; không bắt giấm, cá hồi, men rượu, Nam Vang', () => {
+    for (const name of [
+      'Vang Đà Lạt 750ml',
+      'Ruou nep cai hoa vang',
+      'Bia333 lon 330ml',
+      'Heineken Silver 330ml, 24 lon/thùng',
+      'Strongbow táo 330ml',
+      'Somersby táo 330ml',
+      'Sapporo Premium 330ml',
+      'Budweiser 330ml',
+      'Saigon Special 330ml',
+      'Larue Export 330ml',
+      'Soju Jinro 360ml',
+    ])
+      expect([name, isAgeRestrictedName(name)]).toEqual([name, true]);
+    for (const name of [
+      'Giấm táo Apple Cider Vinegar 500ml',
+      'Cá hồi Sake fillet 500g',
+      'Men rượu gói 10g',
+      'Hủ Tiếu Nam Vang 65g',
+      'Bìa giấy kraft',
+      'Mì Tô Nhớ (Hủ Tiếu Nam Vang, Miến Sườn) 71g',
+      'Trà C2 (Chanh) 355ml',
+    ])
+      expect([name, isAgeRestrictedName(name)]).toEqual([name, false]);
+  });
+
+  it('món bia đang bật vẫn bị tắt dù dòng ERP của nó hỏng (giá 0)', () => {
+    const plan = planMuaHoSync(
+      feed([item('B1', { name: 'Bia Tiger Bạc 330ml', price: 0 })]),
+      [existing('CDL-MH-B1')],
+      opts,
+    );
+    expect(plan.reject.map((r) => [r.externalId, r.reason])).toEqual([['B1', 'AGE_RESTRICTED']]);
+    expect(plan.deactivate).toEqual([
+      { productId: 'p-CDL-MH-B1', sku: 'CDL-MH-B1', reason: 'AGE_RESTRICTED' },
+    ]);
   });
 
   it('mã đã thuộc gian hàng khác thì từ chối, không tạo trùng', () => {
@@ -441,6 +510,41 @@ describe('ChodeliMuaHoSyncService', () => {
     expect(off.tx.product.create).not.toHaveBeenCalled();
     const dry = await off.svc.run({ apply: false, branchCode: 'HCM' });
     expect(dry.plan.create.map((c) => c.sku)).toEqual(['CDL-MH-X1']);
+  });
+
+  it('món tắt vì có cồn ghi dấu AGE_RESTRICTED, và không tự bật lại khi ERP đổi tên lọt bộ lọc', async () => {
+    const live = make([item('B1', { name: 'Bia Tiger Bạc 330ml' })], { rows: [row('CDL-MH-B1')] });
+    Object.assign(live.tx.product, { findUnique: jest.fn(async () => ({ updatedAt: STAMP })) });
+    Object.assign(live.tx.variation, {
+      findFirst: jest.fn(async () => ({ id: 'v-CDL-MH-B1', attributes: { chodeliBranch: 'HCM' } })),
+    });
+    await live.svc.run({ apply: true, branchCode: 'HCM' });
+    const written = live.tx.variation.updateMany.mock.calls.map(
+      (c) => (c as unknown as [{ data: { attributes?: Record<string, unknown> } }])[0].data.attributes,
+    );
+    expect(written).toEqual([expect.objectContaining({ chodeliHold: 'AGE_RESTRICTED' })]);
+
+    const base = row('CDL-MH-B1');
+    const [v] = base.variations;
+    const off = {
+      ...base,
+      isActive: false,
+      variations: [
+        {
+          ...v!,
+          isActive: false,
+          attributes: {
+            ...v!.attributes,
+            chodeliHold: 'AGE_RESTRICTED',
+            chodeliHoldStamp: STAMP.toISOString(),
+          },
+        },
+      ],
+    };
+    const renamed = make([item('B1', { name: 'Thức uống lúa mạch 330ml' })], { rows: [off] });
+    const dry = await renamed.svc.run({ apply: false, branchCode: 'HCM' });
+    expect(dry.plan.heldInactive).toEqual(['CDL-MH-B1']);
+    expect(dry.plan.update).toEqual([]);
   });
 
   it('món mới có chữ vướng bộ chặn tuyên bố: tạo ở trạng thái chờ duyệt; món sạch thì đã duyệt', async () => {

@@ -5582,6 +5582,10 @@ model SeasonalEventPrize {
   milestoneAt       Int?
   sortOrder         Int               @default(0)
   isActive          Boolean           @default(true)
+  /// Trọng số theo hạng khách {new, buyer, loyal}; NULL = mọi hạng dùng `weight`.
+  tierWeights       Json?
+  /// Sản phẩm của quà hiện vật (để admin tìm/đồng bộ theo sản phẩm); biến thể giao vẫn là variationId.
+  productId         String?
 
   @@index([eventId, sortOrder])
   @@map("seasonal_event_prizes")
@@ -5636,6 +5640,7 @@ model SeasonalEventSpin {
 
   @@unique([eventId, userId, milestoneAt])
   @@index([userId])
+  @@index([eventId, prizeType])
   @@map("seasonal_event_spins")
 }
 
@@ -5667,4 +5672,108 @@ model SeasonalEventGiftClaim {
   @@index([eventId, phoneHash])
   @@index([orderId])
   @@map("seasonal_event_gift_claims")
+}
+
+/// Nhiệm vụ thêm lượt quay của một mùa (cờ event_quests.enabled, mặc định tắt). Không khoá ngoại tới seasonal_events để module
+/// vòng quay không phải đổi; dòng mồ côi khi xoá sự kiện là vô hại (chỉ đọc theo eventId).
+model SeasonalEventQuest {
+  id            String   @id @default(cuid())
+  eventId       String
+  /// ZALO_OA (OA của shop, xác minh qua API OA khi được) | SOCIAL (mở link, chưa xác minh) | SHARE_WIN | INVITE
+  kind          String
+  /// zalo | facebook | tiktok | youtube | instagram | shopee | lazada | other
+  platform      String   @default("other")
+  title         String
+  url           String?
+  ticketsReward Int      @default(1)
+  /// ONCE: một lần cả mùa | DAILY: mỗi ngày (giờ Việt Nam)
+  period        String   @default("ONCE")
+  /// Số lần nhận trong một kỳ (INVITE: số bạn được tính).
+  maxPerPeriod  Int      @default(1)
+  sortOrder     Int      @default(0)
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([eventId, sortOrder])
+  @@map("seasonal_event_quests")
+}
+
+/// Cài đặt lượt thêm của một mùa: trần mỗi ngày, đố vui môi trường, trò Phân loại rác.
+model SeasonalEventQuestSettings {
+  eventId            String   @id
+  /// Tổng lượt thêm tối đa một khách nhận trong một ngày từ nhiệm vụ, đố vui và trò chơi.
+  dailyBonusCap      Int      @default(3)
+  /// Phần trong trần ngày được cấp mà máy chủ không xác minh được (mở link, chia sẻ).
+  unverifiedDailyCap Int      @default(2)
+  quizEnabled        Boolean  @default(true)
+  quizPerDay         Int      @default(5)
+  quizPassScore      Int      @default(4)
+  quizTickets        Int      @default(1)
+  gameEnabled        Boolean  @default(true)
+  gameTickets        Int      @default(1)
+  gamePassScore      Int      @default(12)
+  gameSeconds        Int      @default(40)
+  updatedAt          DateTime @updatedAt
+
+  @@map("seasonal_event_quest_settings")
+}
+
+/// Mốc khách bấm mở link nhiệm vụ (chờ vài giây mới nhận được), một dòng mỗi nhiệm vụ mỗi kỳ.
+model SeasonalEventQuestOpen {
+  id        String   @id @default(cuid())
+  eventId   String
+  userId    String
+  questId   String
+  periodKey String
+  createdAt DateTime @default(now())
+
+  @@unique([eventId, userId, questId, periodKey])
+  @@map("seasonal_event_quest_opens")
+}
+
+/// Bài đố vui môi trường mỗi ngày: câu hỏi chọn ở máy chủ, chấm ở máy chủ, mỗi khách nộp một lần mỗi ngày.
+model SeasonalEventQuizAttempt {
+  id             String   @id @default(cuid())
+  eventId        String
+  userId         String
+  /// YYYY-MM-DD giờ Việt Nam
+  dayKey         String
+  questionIds    String[]
+  answers        Int[]
+  score          Int
+  passed         Boolean
+  ticketsGranted Int      @default(0)
+  createdAt      DateTime @default(now())
+
+  @@unique([eventId, userId, dayKey])
+  @@map("seasonal_event_quiz_attempts")
+}
+
+/// Một ván Phân loại rác: món rác sinh từ seed ở máy chủ, điểm tính lại ở máy chủ khi nộp.
+model SeasonalEventGameRun {
+  id             String    @id @default(cuid())
+  eventId        String
+  userId         String
+  dayKey         String
+  seed           String
+  startedAt      DateTime  @default(now())
+  finishedAt     DateTime?
+  score          Int?
+  passed         Boolean   @default(false)
+  ticketsGranted Int       @default(0)
+
+  @@index([eventId, userId, dayKey])
+  @@map("seasonal_event_game_runs")
+}
+
+/// Trạng thái quan tâm Zalo OA của shop theo webhook follow/unfollow. appUserId = user_id_by_app (trùng User.zaloId).
+model ZaloOaFollower {
+  appUserId String   @id
+  oaUserId  String
+  followed  Boolean
+  updatedAt DateTime @updatedAt
+
+  @@index([oaUserId])
+  @@map("zalo_oa_followers")
 }

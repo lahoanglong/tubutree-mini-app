@@ -18,6 +18,9 @@ export const POLICY_TITLES: Record<LegalSlug, string> = {
   'doi-tra': LEGAL_PAGES['doi-tra'].title,
   'van-chuyen': LEGAL_PAGES['van-chuyen'].title,
   'thanh-toan': LEGAL_PAGES['thanh-toan'].title,
+  gia: LEGAL_PAGES.gia.title,
+  'khieu-nai': LEGAL_PAGES['khieu-nai'].title,
+  'dieu-kien-cung-cap': LEGAL_PAGES['dieu-kien-cung-cap'].title,
 };
 
 /**

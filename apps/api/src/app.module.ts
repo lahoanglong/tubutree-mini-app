@@ -25,6 +25,7 @@ import { CartModule } from './modules/cart/cart.module';
 import { CheckoutModule } from './modules/checkout/checkout.module';
 import { GuestCheckoutModule } from './modules/checkout/guest/guest-checkout.module';
 import { EventWheelModule } from './modules/event-wheel/event-wheel.module';
+import { EventQuestsModule } from './modules/event-quests/event-quests.module';
 import { OrdersModule } from './modules/orders/orders.module';
 import { MeSummaryModule } from './modules/me-summary/me-summary.module';
 import { MemberPricingModule } from './modules/member-pricing/member-pricing.module';
@@ -108,6 +109,7 @@ import { throttlerRootModule } from './common/throttle/throttle.config';
     CheckoutModule,
     GuestCheckoutModule,
     EventWheelModule,
+    EventQuestsModule,
     OrdersModule,
     MeSummaryModule,
     MemberPricingModule,
