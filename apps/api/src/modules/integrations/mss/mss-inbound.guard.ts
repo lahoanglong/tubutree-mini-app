@@ -59,11 +59,12 @@ export class MssInboundGuard implements CanActivate {
   private readonly logger = new Logger(MssInboundGuard.name);
   private readonly readEnv: MssEnvReader;
 
+  private readonly local = new MemoryReplayStore();
   private readonly replays: ReplayStore;
 
   constructor(@Optional() @Inject(MSS_ENV_READER) readEnv?: MssEnvReader, @Optional() @Inject(MSS_SHARED_STORE) store?: ReplayStore) {
     this.readEnv = readEnv ?? (() => readMssEnv());
-    this.replays = store ?? new MemoryReplayStore();
+    this.replays = store ?? this.local;
   }
 
   canActivate(context: ExecutionContext): boolean | Promise<boolean> {
@@ -98,15 +99,19 @@ export class MssInboundGuard implements CanActivate {
    * Chữ ký v1 phủ `<timestamp>.<thân>`, không có nonce: bản chép của một yêu cầu hợp lệ còn dùng được tới hết cửa sổ giờ, và
    * không phải handler nào cũng tự chống được (tồn kho của catalog-sync lấy giờ nhận làm mốc đọc, bản chép sẽ đè số mới hơn).
    * Mỗi chữ ký vì thế chỉ được nhận một lần. MSS ký lại với giờ mới ở mỗi lần gửi lại (hợp đồng mục 5.2) nên gửi lại thật vẫn qua.
-   * Kho lỗi thì cho qua: đường MSS không được dừng vì Redis, và phát lại cần người chép được yêu cầu trên đường TLS.
+   * Kho chung lỗi thì so trong bộ nhớ tiến trình: đường MSS không được dừng vì Redis.
    */
   private async firstUse(req: MssInboundRequest, signature: string, keyId: string | null): Promise<boolean> {
-    const key = `${MSS_REPLAY_KEY_PREFIX}${createHash('sha256').update(signature.trim().toLowerCase()).digest('hex')}`;
-    let fresh = true;
+    // Khoá theo phần hex đã chuẩn hoá: bộ kiểm nhận cả `v1=<hex>` lẫn `<hex>` trần, hoa hay thường, nên khoá theo chữ của header
+    // sẽ cho mỗi cách viết một lượt phát lại.
+    const hex = /([0-9a-f]{64})$/.exec(signature.trim().toLowerCase())?.[1] ?? signature;
+    const key = `${MSS_REPLAY_KEY_PREFIX}${createHash('sha256').update(hex).digest('hex')}`;
+    let fresh: boolean;
     try {
       fresh = await this.replays.setIfAbsent(key, '1', MSS_REPLAY_TTL_MS);
     } catch (err) {
-      this.logger.warn(`Không ghi được kho chống phát lại MSS (${err instanceof Error ? err.name : 'lỗi'}): cho qua lượt này.`);
+      this.logger.warn(`Không ghi được kho chống phát lại MSS (${err instanceof Error ? err.name : 'lỗi'}): lượt này chỉ so trong bộ nhớ tiến trình.`);
+      fresh = await this.local.setIfAbsent(key, '1', MSS_REPLAY_TTL_MS);
     }
     if (fresh) return true;
     this.logger.warn(`Từ chối yêu cầu MSS ${req.method ?? ''}: replay${keyId ? ` (key ${keyId})` : ''}.`);

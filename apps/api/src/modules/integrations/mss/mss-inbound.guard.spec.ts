@@ -7,6 +7,8 @@ import { readMssEnv, type MssEnv } from './mss-config';
 import { MSS_ENV_READER } from './mss-flags';
 import { MSS_UNAUTHORIZED_BODY, MssInboundGuard, MssSignedRoute } from './mss-inbound.guard';
 import { computeMssSignature } from './mss-signer';
+import { MSS_SHARED_STORE } from './mss-circuit';
+import { MssModule } from './mss.module';
 
 const FIXTURES = join(__dirname, '../../../../test/fixtures/mss');
 const vectors = JSON.parse(readFileSync(join(FIXTURES, 'signature-vectors.json'), 'utf8')) as {
@@ -196,12 +198,32 @@ describe('MssInboundGuard (đơn vị)', () => {
       expect(await outcome(g)).toBe(true);
     });
 
-    it('kho chung lỗi (Redis rớt): cho qua và ghi log, không chặn đường MSS', async () => {
+    it('kho chung lỗi (Redis rớt): lần đầu vẫn qua, ghi log, và bộ nhớ tiến trình vẫn chặn lần phát lại', async () => {
       const store = { setIfAbsent: jest.fn().mockRejectedValue(new Error('redis down')) };
       const g = withStore(store);
       expect(await outcome(g)).toBe(true);
-      expect(await outcome(g)).toBe(true);
       expect(warn.mock.calls.some(([m]) => String(m).includes('kho chống phát lại'))).toBe(true);
+      expect(await outcome(g)).toBeInstanceOf(UnauthorizedException);
+    });
+
+    // Bộ kiểm chữ ký nhận cả `v1=<hex>` lẫn `<hex>` trần, hoa hay thường: mọi cách viết của cùng một chữ ký phải chung một khoá nhớ.
+    it.each([
+      ['bỏ tiền tố v1=', (sig: string) => sig.replace(/^v1=/, '')],
+      ['viết hoa phần hex', (sig: string) => `v1=${sig.replace(/^v1=/, '').toUpperCase()}`],
+      ['thêm khoảng trắng', (sig: string) => ` ${sig} `],
+    ])('phát lại bằng cách %s: vẫn 401', async (_label, rewrite) => {
+      expect(SIG_POST.startsWith('v1=')).toBe(true);
+      const store = memoryStore();
+      const g = withStore(store);
+      expect(await outcome(g)).toBe(true);
+      expect(await outcome(g, signedReq({ sig: rewrite(SIG_POST) }))).toBeInstanceOf(UnauthorizedException);
+      expect(store.keys.size).toBe(1);
+    });
+
+    it('MssModule xuất kho chung: cổng dựng trong module khác (admin, đơn, catalog-sync) cũng dùng Redis, không rơi về bộ nhớ riêng', () => {
+      const exported = Reflect.getMetadata('exports', MssModule) as unknown[];
+      expect(exported).toContain(MSS_SHARED_STORE);
+      expect(exported).toContain(MssInboundGuard);
     });
 
     it('GET thân rỗng không ghi kho: hai lần đọc trong cùng một giây có cùng chữ ký', async () => {
