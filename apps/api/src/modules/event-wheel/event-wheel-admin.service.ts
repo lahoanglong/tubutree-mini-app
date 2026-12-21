@@ -460,6 +460,8 @@ export class EventWheelAdminService {
     }
     const data = {
       label: dto.label,
+      // Không gửi trường này (client cũ) = giữ nguyên nhãn đã đặt; gửi chuỗi rỗng hoặc null = xoá để app tự rút gọn.
+      shortLabel: dto.shortLabel === undefined ? undefined : dto.shortLabel?.trim() || null,
       type: dto.type,
       variationId,
       productId,

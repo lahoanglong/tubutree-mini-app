@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Download, Link2, Share2 } from 'lucide-react';
 import { hideBrokenImage } from '@tubutree/app-core/image-fallback';
 import type { WheelResult } from '@tubutree/app-core/api/event-wheel';
@@ -26,7 +26,7 @@ const BOW = 'M60 28c-10-16-30-14-24-2 4 6 16 4 24 2Zm0 0c10-16 30-14 24-2-4 6-16
  * Phần mở quà trong hộp trúng thưởng: hộp quà bật nắp, pháo giấy theo theme, rồi hiện ảnh sản phẩm thật (nếu có).
  * Giảm chuyển động hoặc trình duyệt không có Web Animations: không có hộp, hiện thẳng ảnh.
  */
-export function WinArt({ win, theme }: { win: WheelResult; theme: WheelTheme }) {
+export function WinArt({ win, theme, glyph }: { win: WheelResult; theme: WheelTheme; glyph?: ReactNode }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const lid = useRef<SVGGElement>(null);
   const body = useRef<SVGGElement>(null);
@@ -106,6 +106,8 @@ export function WinArt({ win, theme }: { win: WheelResult; theme: WheelTheme }) 
               onError={hideBrokenImage}
               className="h-full w-full object-contain"
             />
+          ) : glyph ? (
+            glyph
           ) : (
             <svg viewBox="0 0 120 120" aria-hidden="true" className="h-full w-full">
               <rect x="18" y="48" width="84" height="62" rx="6" fill={theme.bg[1]} />

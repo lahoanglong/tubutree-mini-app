@@ -19,11 +19,13 @@ import {
 } from '@tubutree/app-core/api/event-wheel';
 import * as W from '@tubutree/app-core/commerce/event-wheel';
 import * as FX from '@tubutree/app-core/commerce/wheel-fx';
+import { WHEEL_CTA, wheelFacePalette, wheelSpinButton, wheelStageBackground, wheelSubline } from '@tubutree/app-core/commerce/wheel-face';
 import { Volume2, VolumeX } from 'lucide-react';
 import { coreHttp } from '@/lib/core-http';
 import { useOptionalAuth } from '@/lib/auth-context';
 import { sfx, useSfxMuted } from '@/lib/sfx';
 import { WinArt, WinShare } from './win-reveal';
+import { PrizeGlyph, PrizeMedallion, WheelFace } from './wheel-face';
 import { useAuthPhase } from '@/lib/auth-phase';
 import { useAuth } from '@/lib/auth-context';
 import { actionErrorText, loadErrorText } from '@/lib/error-text';
@@ -71,7 +73,8 @@ export function EventWheelView({ slug: named }: { slug?: string }) {
   const key = useRef<string | null>(null);
   const slug = st?.event.slug ?? '';
   const referralCode = useOptionalAuth()?.user?.referralCode;
-  const wheelEl = useRef<SVGSVGElement>(null);
+  const wheelEl = useRef<HTMLDivElement>(null);
+  const cta = useRef<HTMLButtonElement>(null);
   const pointer = useRef<SVGSVGElement>(null);
   const stopSpin = useRef<() => void>(() => undefined);
   const muted = useSfxMuted();
@@ -93,6 +96,18 @@ export function EventWheelView({ slug: named }: { slug?: string }) {
   };
 
   useEffect(() => () => stopSpin.current(), []);
+
+  // Nút quay rung nhẹ mỗi vài giây khi còn lượt, để khách thấy nên bấm. Giảm chuyển động thì đứng yên.
+  const shake = !!st?.me && st.me.tickets > 0 && st.event.open && !busy;
+  useEffect(() => {
+    const el = cta.current;
+    if (!shake || !el || typeof el.animate !== 'function' || FX.prefersReducedMotion()) return;
+    const t = setInterval(
+      () => el.animate([{ transform: 'none' }, { transform: 'translateX(-.2rem) rotate(-.6deg)' }, { transform: 'translateX(.2rem) rotate(.6deg)' }, { transform: 'none' }], 520),
+      3500,
+    );
+    return () => clearInterval(t);
+  }, [shake]);
 
   const apply = (next: WheelState) => {
     loadedAt.current = Date.now();
@@ -242,15 +257,10 @@ export function EventWheelView({ slug: named }: { slug?: string }) {
 
   const top = st.milestones[st.milestones.length - 1]?.at ?? 0;
   const chest = me ? st.milestones.findIndex((m) => !m.opened && me.spins >= m.at) : -1;
-  const spinLabel = ended
-    ? 'Sự kiện đã kết thúc'
-    : !event.open
-      ? 'Sự kiện chưa mở'
-      : me && me.tickets > 0
-        ? `Quay (còn ${me.tickets} lượt)`
-        : moreMissions
-          ? 'Hết lượt, làm nhiệm vụ để quay tiếp'
-          : W.wheelCopy.outButton;
+  const btn = wheelSpinButton({ ended, open: event.open, tickets: me?.tickets ?? 0, moreMissions });
+  const pal = wheelFacePalette(event.themeKey);
+  const subline = wheelSubline(event);
+  const winPrize = win ? prizes.find((p) => p.id === win.prizeId) : undefined;
   const winInCart = win?.type === 'PHYSICAL_GIFT' && liveGift(win.label)?.status === 'IN_CART';
   return (
     <main className={`${PAGE_WIDE} pb-8`}>
@@ -261,7 +271,7 @@ export function EventWheelView({ slug: named }: { slug?: string }) {
             {notice}
           </p>
         )}
-        <div className="relative mt-3 rounded-2xl p-4 text-center text-white" style={{ background: event.hero }}>
+        <div className="relative mt-3 overflow-hidden rounded-2xl px-4 pb-6 pt-4 text-center" style={{ background: wheelStageBackground(pal) }}>
           <button
             type="button"
             aria-label={FX.wheelFxCopy.sound}
@@ -271,33 +281,24 @@ export function EventWheelView({ slug: named }: { slug?: string }) {
           >
             {muted ? <VolumeX className="h-5 w-5" aria-hidden="true" /> : <Volume2 className="h-5 w-5" aria-hidden="true" />}
           </button>
-          <h2 className="px-10 font-display text-lg font-semibold">{event.title}</h2>
-          <div className="relative mx-auto mb-4 mt-5 w-full max-w-72">
-            <svg
-              ref={wheelEl}
-              viewBox="-100 -100 200 200"
-              aria-hidden="true"
-              data-testid="wheel"
-              className="block w-full will-change-transform"
-              style={{ transform: `rotate(${angle}deg)` }}
-            >
-              {prizes.map((p) => (
-                <g key={p.id}>
-                  <path d={p.d} fill={p.fill} stroke="white" />
-                  <text transform={W.wheelLabelPlacement(p.angle).transform} textAnchor={W.wheelLabelPlacement(p.angle).anchor} dominantBaseline="middle" fill="white" fontSize="8">
-                    {p.text}
-                  </text>
-                </g>
-              ))}
-              <circle r="15" fill="white" />
-            </svg>
-            <svg ref={pointer} viewBox="0 0 20 24" aria-hidden="true" className="absolute -top-2.5 left-1/2 w-6 -translate-x-1/2" style={{ transformOrigin: '50% 0' }}>
-              <path d="M10 24 0 0h20Z" fill="white" stroke={event.hero} />
-            </svg>
+          <h2 className="px-10 font-display text-xl font-extrabold" style={{ color: pal.title }}>{event.title}</h2>
+          {subline && <p className="mt-0.5 text-caption" style={{ color: pal.sub }}>{subline}</p>}
+          <div className="mb-5 mt-5">
+            <WheelFace prizes={prizes} angle={angle} themeKey={event.themeKey} wheelRef={wheelEl} pointerRef={pointer} />
           </div>
           {me && !me.needsPhone && !me.needsZalo && (
-            <button type="button" className={`${ui.btnSecondary} w-full`} disabled={!event.open || me.tickets < 1 || busy} aria-busy={busy || undefined} onClick={spin}>
-              {spinLabel}
+            <button
+              ref={cta}
+              type="button"
+              className="mx-auto flex min-h-14 w-full max-w-xs flex-col items-center justify-center rounded-full px-6 py-2"
+              style={{ background: btn.enabled && !busy ? WHEEL_CTA.bg : WHEEL_CTA.off, boxShadow: btn.enabled && !busy ? WHEEL_CTA.shadow : WHEEL_CTA.offShadow, color: btn.enabled ? WHEEL_CTA.title : WHEEL_CTA.offText }}
+              disabled={!btn.enabled || busy}
+              aria-busy={busy || undefined}
+              aria-label={btn.sub ? `${btn.title}. ${btn.sub}` : btn.title}
+              onClick={spin}
+            >
+              <b className={btn.enabled ? 'text-lg font-extrabold tracking-wide' : 'text-sm font-semibold'}>{btn.title}</b>
+              {btn.sub && <small className="mt-1 text-caption font-semibold" style={{ color: WHEEL_CTA.sub }}>{btn.sub}</small>}
             </button>
           )}
         </div>
@@ -353,11 +354,26 @@ export function EventWheelView({ slug: named }: { slug?: string }) {
         {win && (
           <div role="dialog" aria-modal="true" aria-labelledby="wheel-win" className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 md:items-center" onClick={() => setWin(null)}>
             <div className="w-full max-w-md overflow-hidden rounded-t-2xl bg-[var(--color-bg-surface)] p-5 text-center md:rounded-2xl" onClick={(e) => e.stopPropagation()}>
-              {FX.wheelCelebrates(win.type) && <WinArt key={win.id} win={win} theme={theme} />}
+              {FX.wheelCelebrates(win.type) ? (
+                <WinArt
+                  key={win.id}
+                  win={{ ...win, imageUrl: win.imageUrl ?? winPrize?.imageUrl }}
+                  theme={theme}
+                  glyph={
+                    win.type === 'PHYSICAL_GIFT' ? undefined : (
+                      <svg viewBox="-26 -26 52 52" aria-hidden="true" className="h-full w-full">
+                        <PrizeGlyph type={win.type} r={24} id="wf-win" />
+                      </svg>
+                    )
+                  }
+                />
+              ) : (
+                <PrizeMedallion type={win.type} />
+              )}
               <h3 id="wheel-win" className="font-display text-lg font-semibold text-[color:var(--color-text-primary)]">{win.label}</h3>
               <p className="mt-1 text-sm text-[color:var(--color-text-secondary)]">{win.line}</p>
               <button type="button" autoFocus className={`${ui.btnPrimary} mt-4 w-full`} onClick={() => (win.type === 'PHYSICAL_GIFT' ? void take(win.label) : setWin(null))}>
-                {win.type !== 'PHYSICAL_GIFT' ? 'Quay tiếp' : winInCart ? W.wheelCopy.viewCart : 'Nhận quà ngay'}
+                {win.type !== 'PHYSICAL_GIFT' ? (me && me.tickets > 0 ? `Quay tiếp · còn ${me.tickets} lượt` : 'Quay tiếp') : winInCart ? W.wheelCopy.viewCart : 'Nhận quà ngay'}
               </button>
               <WinShare key={`s-${win.id}`} win={win} theme={theme} eventTitle={event.title} link={FX.wheelInviteUrl(slug, referralCode, undefined, win.id)} />
             </div>

@@ -31,10 +31,13 @@ test.describe('Vòng quay quà (web)', () => {
     await page.waitForTimeout(600);
     expect(await runAxeRules(page, ['color-contrast'])).toEqual([]);
 
-    await page.getByRole('button', { name: 'Quay (còn 3 lượt)' }).click();
+    // Ô vòng quay: tên đầy đủ làm aria-label, nhãn ngắn hiện trên ô.
+    await expect(page.locator('[data-testid=wheel] [role=img]')).toHaveCount(4);
+    await expect(page.locator('[data-testid=wheel] [role=img][aria-label="50 Điểm Xanh"]')).toHaveCount(1);
+    await page.getByRole('button', { name: 'QUAY NGAY. Còn 3 lượt' }).click();
     const dialog = page.getByRole('dialog', { name: '50 Điểm Xanh' });
     await expect(dialog).toContainText('Điểm Xanh đã cộng vào tài khoản của bạn.', { timeout: 15_000 });
-    await expect(dialog.getByRole('button', { name: 'Quay tiếp' })).toBeVisible();
+    await expect(dialog.getByRole('button', { name: /^Quay tiếp/ })).toBeVisible();
   });
 
   for (const width of [360, 375]) {

@@ -5674,6 +5674,8 @@ model SeasonalEventPrize {
   tierWeights       Json?
   /// Sản phẩm của quà hiện vật (để admin tìm/đồng bộ theo sản phẩm); biến thể giao vẫn là variationId.
   productId         String?
+  /// Nhãn ngắn vẽ trên ô vòng quay: tối đa 2 dòng, mỗi dòng ≤12 ký tự, ngăn bằng "/". Trống = app tự rút gọn từ `label`.
+  shortLabel        String?
 
   @@index([eventId, sortOrder])
   @@map("seasonal_event_prizes")

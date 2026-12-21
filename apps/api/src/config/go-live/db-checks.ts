@@ -180,6 +180,8 @@ export const IMAGE_COMPATIBLE_MIGRATIONS: readonly string[] = [
   // Bảng mới partner_catalog_sync_runs (đồng bộ danh mục Chợ Deli B2C + Hoa LVEB, cờ catalog.partner_sync.enabled tắt): image cũ không đọc,
   // không ghi bảng này; bảng rỗng nên tạo chỉ mục không khoá lâu, lock_timeout 5s.
   '20261220120000_partner_catalog_sync_runs',
+  // ADD COLUMN "shortLabel" TEXT (nullable) vào seasonal_event_prizes: image cũ không chọn cột này, không ghi, không chờ khoá lâu.
+  '20261221200000_seasonal_prize_short_label',
 ];
 
 /**

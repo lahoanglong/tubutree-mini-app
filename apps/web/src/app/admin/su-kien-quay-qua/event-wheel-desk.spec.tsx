@@ -124,6 +124,31 @@ describe('bàn quản trị: giải quà, hạng, nhịp ngày, QR', () => {
     expect(putBody().sku).toBe('NRC-100');
   });
 
+  it('nhãn ngắn trên ô: gõ thì gửi nguyên chuỗi, để trống thì gửi null (máy tự rút gọn từ tên)', async () => {
+    const root = await openDesk();
+    const f = await fillGift(root);
+    typeInto(f.querySelector('input[aria-label="Tìm quà theo tên hoặc SKU"]'), 'nư');
+    await act(async () => new Promise((r) => setTimeout(r, 400)));
+    await flush();
+    click(button(f, 'Nước rửa chén 100ml · NRC-100 · còn 40'));
+    typeInto(f.querySelector('input[name="shortLabel"]'), 'Rửa chén/100ml');
+    click(button(f, 'Lưu giải'));
+    await flush();
+    expect(putBody().shortLabel).toBe('Rửa chén/100ml');
+  });
+
+  it('nhãn ngắn để trống: gửi null để máy tự rút gọn từ tên', async () => {
+    const root = await openDesk();
+    const f = await fillGift(root);
+    typeInto(f.querySelector('input[aria-label="Tìm quà theo tên hoặc SKU"]'), 'nư');
+    await act(async () => new Promise((r) => setTimeout(r, 400)));
+    await flush();
+    click(button(f, 'Nước rửa chén 100ml · NRC-100 · còn 40'));
+    click(button(f, 'Lưu giải'));
+    await flush();
+    expect(putBody().shortLabel).toBeNull();
+  });
+
   it('không gọi tìm khi gõ dưới 2 ký tự', async () => {
     const root = await openDesk();
     const f = await fillGift(root);

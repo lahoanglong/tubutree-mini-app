@@ -313,6 +313,31 @@ describe('Admin: số suất quà hiện vật không vượt tồn kho', () => 
     expect((await svc.giftProducts(' ')).items).toEqual([]);
   });
 
+  it('nhãn ngắn trên ô: lưu khi admin đặt, xoá khi gửi rỗng/null, giữ nguyên khi client cũ không gửi; DTO chặn dòng quá 12 ký tự hoặc quá 2 dòng', async () => {
+    const a = make(10, 0);
+    await a.svc.savePrize('e1', { ...dto(5), shortLabel: ' Pineboo/2,1L ' });
+    expect((a.create.mock.calls[0] as any)[0].data.shortLabel).toBe('Pineboo/2,1L');
+    const b = make(10, 0);
+    await b.svc.savePrize('e1', { ...dto(5), shortLabel: '' });
+    expect((b.create.mock.calls[0] as any)[0].data.shortLabel).toBeNull();
+    const c = make(10, 0);
+    await c.svc.savePrize('e1', { ...dto(5), shortLabel: null });
+    expect((c.create.mock.calls[0] as any)[0].data.shortLabel).toBeNull();
+    const d = make(10, 0);
+    await d.svc.savePrize('e1', dto(5));
+    expect((d.create.mock.calls[0] as any)[0].data.shortLabel).toBeUndefined();
+    const { validate } = await import('class-validator');
+    const { plainToInstance } = await import('class-transformer');
+    const { SavePrizeDto } = await import('./dto/event-wheel.dto');
+    const bad = async (shortLabel: unknown) =>
+      (await validate(plainToInstance(SavePrizeDto, { label: 'x', type: 'POINTS', pointsAmount: 1, weight: 1, shortLabel }))).map((e) => e.property);
+    expect(await bad('Pineboo/2,1L')).not.toContain('shortLabel');
+    expect(await bad('')).not.toContain('shortLabel');
+    expect(await bad(null)).not.toContain('shortLabel');
+    expect(await bad('abcdefghijklm')).toContain('shortLabel');
+    expect(await bad('a/b/c')).toContain('shortLabel');
+  });
+
   it('v2: lưu trọng số theo hạng và gắn quà với sản phẩm của SKU; bộ trọng số thiếu hạng thì bị chặn', async () => {
     const { svc, create } = make(10, 0);
     await svc.savePrize('e1', { ...dto(5), tierWeights: { new: 1, buyer: 2, loyal: 3 } });
