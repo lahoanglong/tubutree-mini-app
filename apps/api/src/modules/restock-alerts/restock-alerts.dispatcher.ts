@@ -16,6 +16,12 @@ export const RESTOCK_ROUND_COOLDOWN_MS = 24 * 3_600_000;
 export const RESTOCK_STALE_CLAIM_MS = 10 * 60_000;
 /** Chỉ cứu dòng nhận trong chừng này: xa hơn thì log tin có thể đã bị dọn, cứu nữa là gửi lại tin khách đã nhận. */
 const RESTOCK_RECOVER_WINDOW_MS = 24 * 3_600_000;
+/**
+ * Đăng ký có `createdAt` sau `now` của lượt tối đa chừng này vẫn vào đợt mở trong lượt đó. `createdAt` (`@default(now())`) có thể
+ * nhỉnh hơn `Date.now()` đọc ngay sau khi INSERT trả về: đo được ~1/10 lần, lệch 1 ms, nhiều khả năng vì cột timestamp(3) làm tròn
+ * (không cắt) phần dưới mili-giây. Xa hơn chừng này coi là giờ ghi sai: để lượt sau, không để nó đẩy mốc đợt (và hạn 24 giờ) đi xa.
+ */
+const RESTOCK_CLOCK_SKEW_MS = 1_000;
 const VARIATIONS_PER_TICK = 200;
 const RUN_TTL_MS = 110_000;
 
@@ -102,15 +108,26 @@ export class RestockAlertsDispatcher {
     const recovered = await this.recoverStale(now, limit);
     let budget = limit - recovered.attempted;
     let sent = recovered.sent;
+    // Chỉ chọn biến thể có đăng ký claim() nhận được ngay, cùng điều kiện với claim(): có đợt trong 24 giờ thì chỉ đăng ký có từ lúc mở
+    // đợt (`createdAt <= startedAt`), không có đợt nào trong 24 giờ thì đăng ký tới `now + RESTOCK_CLOCK_SKEW_MS`. Biến thể đang trong đợt
+    // mà chỉ còn đăng ký đến sau lúc mở đợt không được chiếm suất trần VARIATIONS_PER_TICK, kẻo đủ 200 biến thể như thế là khách ở mọi
+    // biến thể khác chờ suốt 24 giờ. EXISTS lọc trước theo đăng ký đang chờ để hai LATERAL chỉ chạy cho biến thể có người chờ.
+    const cooldownFrom = new Date(now.getTime() - RESTOCK_ROUND_COOLDOWN_MS);
+    const joinUntil = new Date(now.getTime() + RESTOCK_CLOCK_SKEW_MS);
     const variations = await this.prisma.$queryRaw<Array<{ id: string }>>`
       SELECT v."id"
         FROM "variations" v
         JOIN "products" p ON p."id" = v."productId"
+        LEFT JOIN LATERAL (SELECT MAX(r."startedAt") AS "lastAt" FROM "restock_alert_rounds" r WHERE r."variationId" = v."id") lr ON TRUE
+        JOIN LATERAL (
+          SELECT MIN(ra."createdAt") AS "firstAt"
+            FROM "restock_alerts" ra
+           WHERE ra."variationId" = v."id" AND ra."notifiedAt" IS NULL
+             AND CASE WHEN lr."lastAt" > ${cooldownFrom} THEN ra."createdAt" <= lr."lastAt" ELSE ra."createdAt" <= ${joinUntil} END
+             AND NOT EXISTS (SELECT 1 FROM "users" u WHERE u."id" = ra."userId" AND u."mergedIntoId" IS NOT NULL)) w ON w."firstAt" IS NOT NULL
        WHERE v."stock" > 0 AND v."isActive" AND p."isActive" AND p."approvalStatus" = 'APPROVED'
-         AND EXISTS (SELECT 1 FROM "restock_alerts" ra WHERE ra."variationId" = v."id" AND ra."notifiedAt" IS NULL
-                        AND NOT EXISTS (SELECT 1 FROM "users" u WHERE u."id" = ra."userId" AND u."mergedIntoId" IS NOT NULL))
-       ORDER BY (SELECT MIN(ra."createdAt") FROM "restock_alerts" ra WHERE ra."variationId" = v."id" AND ra."notifiedAt" IS NULL
-                    AND NOT EXISTS (SELECT 1 FROM "users" u WHERE u."id" = ra."userId" AND u."mergedIntoId" IS NOT NULL)), v."id"
+         AND EXISTS (SELECT 1 FROM "restock_alerts" pa WHERE pa."variationId" = v."id" AND pa."notifiedAt" IS NULL)
+       ORDER BY w."firstAt", v."id"
        LIMIT ${VARIATIONS_PER_TICK}`;
     for (const { id } of variations) {
       if (budget <= 0) break;
@@ -186,6 +203,10 @@ export class RestockAlertsDispatcher {
   /**
    * Mở đợt (nếu biến thể không có đợt nào trong 24 giờ) và nhận tối đa `limit` đăng ký của đợt đang mở, dưới khoá advisory theo biến thể.
    * Bỏ qua đăng ký của tài khoản ĐÃ GỘP (users.mergedIntoId): tin vào id đó khách không nhận, mà dòng vẫn chiếm suất của đợt.
+   *
+   * Đợt gồm mọi đăng ký đang chờ đã có lúc mở đợt: `startedAt = max(now, createdAt mới nhất trong now + RESTOCK_CLOCK_SKEW_MS)`, vì
+   * `createdAt` có thể nhỉnh hơn `now` dù đăng ký ghi trước lượt; nếu mốc thấp hơn nó, đăng ký bị loại mà đợt vẫn được tạo và khách chờ
+   * thêm 24 giờ dù hàng đã về. Không có đăng ký nào nằm trong mốc thì không mở đợt.
    */
   private claim(variationId: string, limit: number, now: Date): Promise<ClaimedAlert[]> {
     return this.prisma.$transaction(async (tx) => {
@@ -194,7 +215,16 @@ export class RestockAlertsDispatcher {
       if (!round || now.getTime() - round.startedAt.getTime() >= RESTOCK_ROUND_COOLDOWN_MS) {
         const current = await tx.variation.findUnique({ where: { id: variationId }, select: { stock: true } });
         if (!current || current.stock <= 0) return [];
-        round = await tx.restockAlertRound.create({ data: { variationId, startedAt: now, stockAtStart: current.stock }, select: { id: true, startedAt: true } });
+        const newest = await tx.restockAlert.aggregate({
+          where: { variationId, notifiedAt: null, createdAt: { lte: new Date(now.getTime() + RESTOCK_CLOCK_SKEW_MS) }, user: { mergedIntoId: null } },
+          _max: { createdAt: true },
+        });
+        const lastAt = newest._max.createdAt;
+        if (!lastAt) return [];
+        round = await tx.restockAlertRound.create({
+          data: { variationId, startedAt: lastAt > now ? lastAt : now, stockAtStart: current.stock },
+          select: { id: true, startedAt: true },
+        });
       }
       // CTE MATERIALIZED: tập dòng được chọn và khoá đúng một lần. `WHERE id IN (SELECT … LIMIT … FOR UPDATE SKIP LOCKED)` để planner
       // tự do đặt lớp con bên trong nested loop, LockRows có thể chạy trước LIMIT và UPDATE nhận quá trần (đo được 130 trên trần 100).

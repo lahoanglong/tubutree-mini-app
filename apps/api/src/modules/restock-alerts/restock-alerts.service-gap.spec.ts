@@ -138,13 +138,18 @@ describe('RestockAlertsDispatcher.dispatchRun (gửi, trả về chờ, đặt t
     round?: { id: string; startedAt: Date } | null;
     stock?: number;
     updateManyErr?: unknown;
+    /** `createdAt` mới nhất của đăng ký đang chờ lúc mở đợt (null: không có đăng ký nào trong mốc). */
+    newestPending?: Date | null;
   } = {}) {
     const claimed = o.claimed ?? { v1: [{ id: 'a1', userId: 'u1', roundId: 'r1' }] };
     const tx = {
       $executeRaw: jest.fn().mockResolvedValue(1),
       restockAlertRound: {
         findFirst: jest.fn().mockResolvedValue(o.round === undefined ? { id: 'r1', startedAt: NOW } : o.round),
-        create: jest.fn().mockResolvedValue({ id: 'rNew', startedAt: NOW }),
+        create: jest.fn(async (args: { data: { startedAt: Date } }) => ({ id: 'rNew', startedAt: args.data.startedAt })),
+      },
+      restockAlert: {
+        aggregate: jest.fn().mockResolvedValue({ _max: { createdAt: o.newestPending === undefined ? new Date(NOW.getTime() - 60_000) : o.newestPending } }),
       },
       variation: { findUnique: jest.fn().mockResolvedValue({ stock: o.stock ?? 5 }) },
       $queryRaw: jest.fn(),
@@ -253,6 +258,26 @@ describe('RestockAlertsDispatcher.dispatchRun (gửi, trả về chờ, đặt t
     const expired = setup({ round: { id: 'r0', startedAt: new Date(NOW.getTime() - RESTOCK_ROUND_COOLDOWN_MS) }, stock: 7 });
     await expired.d.dispatchRun(NOW, 100);
     expect(expired.tx.restockAlertRound.create).toHaveBeenCalledWith({ data: { variationId: 'v1', startedAt: NOW, stockAtStart: 7 }, select: { id: true, startedAt: true } });
+  });
+
+  it('mở đợt: mốc là createdAt mới nhất của đăng ký đang chờ nếu nhỉnh hơn now, tìm trong now + 1 giây, bỏ tài khoản đã gộp; claim nhận theo mốc đó', async () => {
+    const ahead = new Date(NOW.getTime() + 1);
+    const { d, tx } = setup({ round: null, newestPending: ahead });
+    await d.dispatchRun(NOW, 100);
+    expect(tx.restockAlert.aggregate).toHaveBeenCalledWith({
+      where: { variationId: 'v1', notifiedAt: null, createdAt: { lte: new Date(NOW.getTime() + 1_000) }, user: { mergedIntoId: null } },
+      _max: { createdAt: true },
+    });
+    expect(tx.restockAlertRound.create).toHaveBeenCalledWith({ data: { variationId: 'v1', startedAt: ahead, stockAtStart: 5 }, select: { id: true, startedAt: true } });
+    expect(tx.$queryRaw.mock.calls[0]![2]).toEqual(ahead);
+  });
+
+  it('không đăng ký nào trong mốc lúc mở đợt: không mở đợt rỗng (không khoá biến thể 24 giờ), không nhận', async () => {
+    const { d, tx, notifySafe } = setup({ round: null, newestPending: null });
+    await expect(d.dispatchRun(NOW, 100)).resolves.toEqual({ sent: 0, attempted: 0 });
+    expect(tx.restockAlertRound.create).not.toHaveBeenCalled();
+    expect(tx.$queryRaw).not.toHaveBeenCalled();
+    expect(notifySafe).not.toHaveBeenCalled();
   });
 
   it('hết hàng lại lúc mở đợt: không mở đợt, không nhận, không gửi', async () => {
