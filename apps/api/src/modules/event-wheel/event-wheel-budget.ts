@@ -1,5 +1,5 @@
 import type { Prisma, SeasonalEventPrize } from '@prisma/client';
-import { hasPointsBudget, parseEventConfig } from './event-wheel.rules';
+import { hasPointsBudget, nothingToWin, parseEventConfig } from './event-wheel.rules';
 import { pacedAllowance } from './event-wheel-tiers';
 
 type Db = Pick<Prisma.TransactionClient, 'seasonalEventSpin'>;
@@ -100,21 +100,21 @@ export async function capPointsPool(
   userId: string,
   pool: SeasonalEventPrize[],
 ): Promise<SeasonalEventPrize[]> {
-  if (!hasPointsBudget(parseEventConfig(event.configJson))) {
-    return pool.filter((p) => p.type !== 'POINTS' && p.type !== 'EXTRA_SPIN');
-  }
+  const winnable = (kept: SeasonalEventPrize[]) => (nothingToWin(kept) ? [] : kept);
+  const noPoints = () => winnable(pool.filter((p) => p.type !== 'POINTS' && p.type !== 'EXTRA_SPIN'));
+  if (!hasPointsBudget(parseEventConfig(event.configJson))) return noPoints();
   if (!pool.some((p) => p.type === 'POINTS')) return pool;
   const biggest = Math.max(...pool.filter((p) => p.type === 'POINTS').map((p) => p.pointsAmount ?? 0));
   let r = await pointsRoom(tx, event, userId, true);
-  if (!r) return pool.filter((p) => p.type !== 'POINTS' && p.type !== 'EXTRA_SPIN');
+  if (!r) return noPoints();
   // So với trần cứng: mốc mở theo giờ là mốc mềm, vài lần ghi chen nhau vượt chút ít không sao; khoá theo mốc mềm thì mọi lượt xếp hàng.
   if (r.roomHard < CONCURRENT_GRANTS_MARGIN * biggest) {
     await lock(`event-wheel:points-budget:${event.id}`);
     r = await pointsRoom(tx, event, userId, true);
-    if (!r) return pool.filter((p) => p.type !== 'POINTS' && p.type !== 'EXTRA_SPIN');
+    if (!r) return noPoints();
   }
   const room = r.room;
   const kept = pool.filter((p) => p.type !== 'POINTS' || (p.pointsAmount ?? 0) <= room);
   if (kept.length === pool.length) return pool;
-  return kept.every((p) => p.type === 'EXTRA_SPIN') ? [] : kept;
+  return winnable(kept);
 }

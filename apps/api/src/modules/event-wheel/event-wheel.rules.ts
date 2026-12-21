@@ -94,6 +94,14 @@ export function isFollowCode(code: string): boolean {
   return code.startsWith(FOLLOW_PREFIX);
 }
 
+/**
+ * Vòng chỉ còn "Thêm 1 lượt" và "Chúc may mắn": không còn gì để trúng, coi như hết quà (báo hết, giữ lượt) thay vì quay mãi miễn phí hay
+ * trừ lượt chắc chắn trượt. Mảng rỗng không tính ở đây.
+ */
+export function nothingToWin(pool: readonly { type: string }[]): boolean {
+  return pool.length > 0 && pool.every((p) => p.type === 'EXTRA_SPIN' || p.type === 'NONE');
+}
+
 /** `random` trả [0, 1). Giải có trọng số <= 0 không bao giờ trúng. */
 export function pickWeighted<T extends { weight: number }>(
   pool: readonly T[],

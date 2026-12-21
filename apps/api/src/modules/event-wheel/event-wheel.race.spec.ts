@@ -1287,6 +1287,21 @@ describe('Ô "Chúc may mắn" (NONE): quà hết thì rơi về ô này, không
     }
   });
 
+  it('chỉ còn ô Chúc may mắn (điểm vượt ngân sách, quà hết kho hoặc hết suất): báo hết quà, giữ lượt', async () => {
+    const budget = world({ prizes: [{ type: 'POINTS', weight: 1 }, { type: 'NONE', weight: 1 }], users: U, tickets: { u1: 2 }, budget: { total: 5, perUser: 5 } });
+    await expect(budget.svc.spin(slug, 'u1', 'key-none-d')).rejects.toBeInstanceOf(ConflictException);
+    expect(budget.tickets('u1')).toBe(2);
+
+    const stock = world({ prizes: [{ type: 'PHYSICAL_GIFT', weight: 1_000_000, totalQuota: 10 }, { type: 'NONE', weight: 1 }], users: U, tickets: { u1: 1, u2: 1 }, stock: 1 });
+    expect((await stock.svc.spin(slug, 'u1', 'key-none-e')).result.type).toBe('PHYSICAL_GIFT');
+    await expect(stock.svc.spin(slug, 'u2', 'key-none-f')).rejects.toBeInstanceOf(ConflictException);
+    expect(stock.tickets('u2')).toBe(1);
+
+    const quota = world({ prizes: [{ type: 'PHYSICAL_GIFT', weight: 1_000_000, totalQuota: 1, claimedCount: 1 }, { type: 'NONE', weight: 1 }], users: U, tickets: { u1: 1 } });
+    await expect(quota.svc.spin(slug, 'u1', 'key-none-g')).rejects.toBeInstanceOf(ConflictException);
+    expect(quota.tickets('u1')).toBe(1);
+  });
+
   it('còn quà: Chúc may mắn chỉ ra theo trọng số của nó', async () => {
     const w = world({ prizes: prizes({}), users: U, tickets: { u1: 1 } });
     expect((await w.svc.spin(slug, 'u1', 'key-none-c')).result.type).toBe('PHYSICAL_GIFT');

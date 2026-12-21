@@ -168,6 +168,9 @@ export const IMAGE_COMPATIBLE_MIGRATIONS: readonly string[] = [
   // Sáu bảng mới, rỗng, cho nhiệm vụ thêm lượt quay (cờ event_quests.enabled tắt) và người theo dõi OA; chỉ mục trên chính bảng mới, không FK,
   // không đụng bảng cũ nên image cũ không đọc, không ghi, không chờ khoá.
   '20261220150000_seasonal_event_quests',
+  // ADD VALUE IF NOT EXISTS 'NONE' vào enum SeasonalPrizeType: không khoá bảng, không đổi dòng nào. Image cũ đọc dòng giải NONE sẽ lỗi enum,
+  // nên chỉ quay lại image cũ an toàn khi sự kiện có ô "Chúc may mắn" còn tắt (chưa ai quay).
+  '20261221160000_seasonal_prize_type_none',
 ];
 
 /**

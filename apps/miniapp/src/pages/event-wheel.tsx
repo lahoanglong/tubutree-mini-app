@@ -128,6 +128,7 @@ export default function EventWheelPage({ path }: { path: string }) {
     apply(out.state);
     setWin(out.result);
     setBusy(false);
+    if (!FX.wheelCelebrates(out.result.type)) return;
     sfx.play('win');
     haptic('success');
   };

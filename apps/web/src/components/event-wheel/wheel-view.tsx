@@ -165,6 +165,7 @@ export function EventWheelView({ slug: named }: { slug?: string }) {
     apply(out.state);
     setWin(out.result);
     setBusy(false);
+    if (!FX.wheelCelebrates(out.result.type)) return;
     sfx.play('win');
     navigator.vibrate?.([20, 60, 30]);
   };
