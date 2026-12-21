@@ -41,9 +41,15 @@ async function gridSlugs(page: Page): Promise<string[]> {
 /** Món e2e đang hiện ở các kệ phía trên lưới (ngoài khối Gợi ý và dải Đã xem). */
 async function slugsAboveGrid(page: Page): Promise<Set<string>> {
   const rest = await page.evaluate(() => {
-    const body = document.body.cloneNode(true) as HTMLElement;
-    body.querySelectorAll('[data-testid="home-suggest"], #browse-recent').forEach((n) => n.remove());
-    return body.textContent ?? '';
+    // Chữ đứng TRƯỚC khối Gợi ý (trừ dải Đã xem): kệ dưới lưới không tính vào phần loại trùng.
+    const grid = document.querySelector('[data-testid="home-suggest"]');
+    const range = document.createRange();
+    range.setStart(document.body, 0);
+    if (grid) range.setEndBefore(grid);
+    else range.setEndAfter(document.body.lastChild ?? document.body);
+    const before = range.cloneContents();
+    before.querySelectorAll('#browse-recent').forEach((n) => n.remove());
+    return before.textContent ?? '';
   });
   return new Set([...SLUG_BY_NAME].filter(([name]) => rest.includes(name)).map(([, slug]) => slug));
 }

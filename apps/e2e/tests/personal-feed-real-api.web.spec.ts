@@ -48,7 +48,14 @@ async function gridSlugs(page: Page): Promise<string[]> {
 async function slugsAboveGrid(page: Page): Promise<Set<string>> {
   const hrefs = await page
     .locator('a[href*="/san-pham/"]')
-    .evaluateAll((as) => as.filter((a) => !a.closest('[data-testid="home-suggest"]') && !a.closest('#browse-recent')).map((a) => a.getAttribute('href')));
+    .evaluateAll((as) => {
+      // Chỉ kệ đứng TRƯỚC khối Gợi ý: kệ dưới (vd Thực phẩm) không được tính vào phần lưới loại trùng.
+      const grid = document.querySelector('[data-testid="home-suggest"]');
+      return as
+        .filter((a) => !a.closest('[data-testid="home-suggest"]') && !a.closest('#browse-recent'))
+        .filter((a) => !grid || (a.compareDocumentPosition(grid) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0)
+        .map((a) => a.getAttribute('href'));
+    });
   return new Set(hrefs.map(slugOf));
 }
 
