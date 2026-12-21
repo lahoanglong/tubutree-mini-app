@@ -8,6 +8,8 @@ export type WasteWizardDraft = {
   pointId: string | null;
   pickedPoint: WastePointDTO | null;
   provinceCode: string | null;
+  /** Tên tỉnh khách chọn ở ô ước tính phí: nhiều tỉnh cũ chung một mã nên mã thôi không biết khách chọn tỉnh nào. */
+  provinceName?: string | null;
   /** Lựa chọn ở khối "Shipper lấy tận nhà" (giữ khi nạp lại trang hoặc mở Thể lệ rồi quay lại). */
   homePickup?: HomePickupForm;
 };
@@ -96,6 +98,7 @@ function parseDraft(v: unknown): WasteWizardDraft | null {
     pointId: v.pointId as string | null,
     pickedPoint: v.pickedPoint as WastePointDTO | null,
     provinceCode: v.provinceCode as string | null,
+    ...(typeof v.provinceName === 'string' ? { provinceName: v.provinceName } : {}),
     ...(homePickup ? { homePickup } : {}),
   };
 }

@@ -386,6 +386,34 @@ describe('applyAddressPaste', () => {
     expect(t.state.geo).toEqual({ province: 'Hồ Chí Minh', provinceCode: '84_VN129', ward: 'Phường Bến Thành', wardCode: 'w-bt' });
   });
 
+  it('tỉnh cũ chung mã: khách đã tự chọn Bà Rịa-Vũng Tàu rồi dán địa chỉ Hồ Chí Minh thì giữ tỉnh khách chọn, không ghép phường HCM vào', async () => {
+    const VT = { code: '84_VN129', name: 'Bà Rịa-Vũng Tàu' };
+    const t = host(blank, { province: VT.name, provinceCode: VT.code, ward: '', wardCode: '' }, ['geo']);
+    t.h.provinces = async () => [VT, { code: '84_VN129', name: 'Bình Dương' }, { code: '84_VN129', name: 'Hồ Chí Minh' }];
+    t.h.communes = async () => [{ code: 'w-bt', name: 'Phường Bến Thành' }];
+    await applyAddressPaste('Lê Hoa 0987654321, 12 Lê Lợi, P. Bến Thành, Hồ Chí Minh', 'street', t.h);
+    expect(t.state.geo).toEqual({ province: VT.name, provinceCode: VT.code, ward: '', wardCode: '' });
+    expect(t.state.form.street).toBe('12 Lê Lợi');
+  });
+
+  it('tỉnh cũ chung mã: khách đổi sang tỉnh khác cùng mã trong lúc chờ danh sách phường thì không ghi phường', async () => {
+    const t = host(blank, EMPTY);
+    t.h.provinces = async () => [{ code: '84_VN129', name: 'Bà Rịa-Vũng Tàu' }, { code: '84_VN129', name: 'Hồ Chí Minh' }];
+    t.h.communes = async () => {
+      t.state.geo = { province: 'Bà Rịa-Vũng Tàu', provinceCode: '84_VN129', ward: '', wardCode: '' };
+      (t.h.edited as Set<PasteSlot>).add('geo');
+      return [{ code: 'w-bt', name: 'Phường Bến Thành' }];
+    };
+    await applyAddressPaste('Lê Hoa 0987654321, 12 Lê Lợi, P. Bến Thành, Hồ Chí Minh', 'street', t.h);
+    expect(t.state.geo).toEqual({ province: 'Bà Rịa-Vũng Tàu', provinceCode: '84_VN129', ward: '', wardCode: '' });
+  });
+
+  it('tỉnh mã riêng, tên lưu kiểu cũ ("TP. Hồ Chí Minh") và khách đã tự chọn tỉnh: dán vẫn khớp phường như trước', async () => {
+    const t = host(blank, { province: 'TP. Hồ Chí Minh', provinceCode: HCM.code, ward: '', wardCode: '' }, ['geo']);
+    await applyAddressPaste('Lê Hoa 0987654321, 12 Lê Lợi, P. Bến Thành, HCM', 'street', t.h);
+    expect(t.state.geo).toEqual({ province: 'TP. Hồ Chí Minh', provinceCode: HCM.code, ward: 'Phường Bến Thành', wardCode: 'w-bt' });
+  });
+
   it('khách đã chọn đúng tỉnh mà chưa chọn phường: khớp phường', async () => {
     const t = host(blank, { province: HCM.name, provinceCode: HCM.code, ward: '', wardCode: '' }, ['geo']);
     await applyAddressPaste('Lê Hoa 0987654321, 12 Lê Lợi, P. Bến Thành, HCM', 'street', t.h);

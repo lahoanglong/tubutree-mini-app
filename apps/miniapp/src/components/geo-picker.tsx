@@ -1,7 +1,7 @@
 import { useId, useState, type CSSProperties } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronDown, TriangleAlert } from 'lucide-react';
-import { findGeoOption } from '@tubutree/app-core/geo-option';
+import { findGeoOption, geoOptionKey } from '@tubutree/app-core/geo-option';
 import { getProvinces, getCommunes, type GeoOption } from '../services/geo-api';
 import { includesFolded } from '../utils/vn-fold';
 import { vi } from '../i18n/vi';
@@ -77,6 +77,7 @@ export function GeoPicker({
             }
             options={provincesQ.data ?? []}
             selected={findGeoOption(provincesQ.data ?? [], value.provinceCode, value.province)}
+            saved={value.province}
             invalid={!!errorProvince}
             errorId={`${errId}-province`}
             onSelect={(o) => {
@@ -111,6 +112,7 @@ export function GeoPicker({
           }
           options={communesQ.data ?? []}
           selected={findGeoOption(communesQ.data ?? [], value.wardCode, value.ward)}
+          saved={value.ward}
           invalid={!!errorWard}
           errorId={`${errId}-ward`}
           disabled={!value.provinceCode}
@@ -136,6 +138,7 @@ function GeoSelect({
   placeholder,
   options,
   selected,
+  saved,
   invalid,
   errorId,
   disabled,
@@ -146,6 +149,8 @@ function GeoSelect({
   options: readonly GeoOption[];
   /** Dòng đang chọn, là phần tử của `options` nên so tham chiếu; nhiều tỉnh cũ chung mã nên không so bằng mã. */
   selected: GeoOption | undefined;
+  /** Tên đã lưu: hiện khi không khớp dòng nào (mã chung nhiều tỉnh cũ), như web; không dòng nào có dấu chọn. */
+  saved?: string;
   invalid: boolean;
   errorId?: string;
   disabled?: boolean;
@@ -154,6 +159,7 @@ function GeoSelect({
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const shown = filterGeoOptions(options, query);
+  const text = selected?.name ?? saved;
 
   const close = () => {
     setOpen(false);
@@ -172,7 +178,7 @@ function GeoSelect({
       <button
         type="button"
         aria-haspopup="dialog"
-        aria-label={`${label}: ${selected?.name ?? placeholder}`}
+        aria-label={`${label}: ${text || placeholder}`}
         aria-invalid={invalid || undefined}
         aria-describedby={invalid ? errorId : undefined}
         disabled={disabled}
@@ -195,8 +201,8 @@ function GeoSelect({
           opacity: disabled ? 0.6 : 1,
         }}
       >
-        <Text variant="body-md" tone={selected ? 'primary' : 'tertiary'}>
-          {selected?.name ?? placeholder}
+        <Text variant="body-md" tone={text ? 'primary' : 'tertiary'}>
+          {text || placeholder}
         </Text>
         <Icon icon={ChevronDown} size="sm" tone="muted" />
       </button>
@@ -223,7 +229,7 @@ function GeoSelect({
           )}
           {shown.map((o) => (
             <button
-              key={o.code + o.name}
+              key={geoOptionKey(o)}
               type="button"
               role="option"
               aria-selected={o === selected}
@@ -241,7 +247,7 @@ function GeoSelect({
                 cursor: 'pointer',
               }}
             >
-              <Text variant="body-md" style={o === selected ?{ fontWeight: 600 } : undefined}>
+              <Text variant="body-md" style={o === selected ? { fontWeight: 600 } : undefined}>
                 {o.name}
               </Text>
             </button>

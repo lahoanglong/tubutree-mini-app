@@ -19,6 +19,7 @@ import { Skeleton } from '../components/ui/skeleton';
 import { StickyActionBar } from '../components/ui/sticky-action-bar';
 import { Text } from '../components/ui/text';
 import { wasteStepCopy, warehouseOnlyPointsNote } from '@tubutree/app-core/waste-copy';
+import { geoOptionKey } from '@tubutree/app-core/geo-option';
 import { WastePhoneNeeded, isWasteForbidden } from '../components/waste-phone-needed';
 import { WastePointPicker } from '../components/waste-point-picker';
 import { METHOD_LABELS } from '../utils/waste-labels';
@@ -71,17 +72,19 @@ export default function RecyclePointsPage() {
   const [locating, setLocating] = useState(false);
   const locationBusy = useRef(false);
 
-  const provinces: { code: string; name: string }[] = [];
+  // Tab theo cặp mã + tên: nhiều tỉnh cũ chung một mã (xem geo-option.ts).
+  const provinces: { key: string; name: string }[] = [];
   for (const p of points ?? []) {
-    if (!provinces.some((x) => x.code === p.provinceCode)) provinces.push({ code: p.provinceCode, name: p.provinceName });
+    const key = geoOptionKey({ code: p.provinceCode, name: p.provinceName });
+    if (!provinces.some((x) => x.key === key)) provinces.push({ key, name: p.provinceName });
   }
   const hasNear = !!nearby?.length;
   const tabItems = [
     ...(hasNear ? [{ key: NEAR_TAB, label: 'Gần tôi' }] : []),
-    ...provinces.map((x) => ({ key: x.code, label: x.name })),
+    ...provinces.map((x) => ({ key: x.key, label: x.name })),
   ];
-  const wanted = tabSel ?? provinces[0]?.code ?? '';
-  const tab = wanted === NEAR_TAB && !hasNear ? (provinces[0]?.code ?? '') : wanted;
+  const wanted = tabSel ?? provinces[0]?.key ?? '';
+  const tab = wanted === NEAR_TAB && !hasNear ? (provinces[0]?.key ?? '') : wanted;
 
   const takeLocation = async () => {
     if (locationBusy.current) return;
@@ -142,7 +145,7 @@ export default function RecyclePointsPage() {
   }
   if (!me || !points) return shell(skeleton);
 
-  const source = tab === NEAR_TAB ? (nearby ?? []) : points.filter((p) => p.provinceCode === tab);
+  const source = tab === NEAR_TAB ? (nearby ?? []) : points.filter((p) => geoOptionKey({ code: p.provinceCode, name: p.provinceName }) === tab);
   const list = filterPointsByText(source, q);
   const warehouseOnlyNames = me.items.filter((i) => nav.selectedItemIds.includes(i.id) && i.warehouseOnly).map((i) => i.name);
   const pickedPoint = list.find((p) => p.id === picked) ?? null;

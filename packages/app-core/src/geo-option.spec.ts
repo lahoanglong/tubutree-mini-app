@@ -13,9 +13,14 @@ describe('findGeoOption', () => {
   it('khách chọn Hồ Chí Minh thì trả đúng Hồ Chí Minh, không phải dòng đầu cùng mã', () => {
     expect(findGeoOption(PROVINCES, '84_VN129', 'Hồ Chí Minh')?.name).toBe('Hồ Chí Minh');
   });
-  it('tên lưu không có trong danh sách (hoặc không có tên) thì lấy dòng đầu cùng mã', () => {
-    expect(findGeoOption(PROVINCES, '84_VN129', 'TP HCM')?.name).toBe('Bà Rịa-Vũng Tàu');
-    expect(findGeoOption(PROVINCES, '84_VN129')?.name).toBe('Bà Rịa-Vũng Tàu');
+  it('tên lưu không khớp mà mã chung nhiều tỉnh: không đoán dòng nào (để khách chọn lại), không lấy dòng đầu cùng mã', () => {
+    expect(findGeoOption(PROVINCES, '84_VN129', 'Thành phố Hồ Chí Minh')).toBeUndefined();
+    expect(findGeoOption(PROVINCES, '84_VN129', 'TP HCM')).toBeUndefined();
+    expect(findGeoOption(PROVINCES, '84_VN129')).toBeUndefined();
+  });
+  it('tên lưu không khớp mà mã chỉ có một dòng: lấy dòng đó (không có gì để nhầm)', () => {
+    expect(findGeoOption(PROVINCES, '84_VN01', 'Thành phố Hà Nội')?.name).toBe('Hà Nội');
+    expect(findGeoOption(PROVINCES, '84_VN01')?.name).toBe('Hà Nội');
   });
   it('không có mã thì không chọn gì', () => {
     expect(findGeoOption(PROVINCES, '', 'Hà Nội')).toBeUndefined();

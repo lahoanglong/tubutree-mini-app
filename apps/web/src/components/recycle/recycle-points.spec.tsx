@@ -127,6 +127,17 @@ describe('/doi-rac/diem-nhan (§4.4)', () => {
     expect(radios(c)).toHaveLength(1);
     expect(radios(c)[0]?.textContent).toContain('Đại lý Hồ Gươm');
   });
+  it('tỉnh cũ chung mã: mỗi tỉnh một tab theo tên, tab chỉ chứa điểm của tỉnh đó', async () => {
+    state.points = [
+      makeWastePoint({ id: 'pt-bd', name: 'Đại lý Thủ Dầu Một', provinceCode: '84_VN129', provinceName: 'Bình Dương' }),
+      makeWastePoint({ id: 'pt-q1', name: 'Đại lý Quận Một', provinceCode: '84_VN129', provinceName: 'Hồ Chí Minh' }),
+    ];
+    const c = await mount();
+    expect(tabs(c)).toEqual(['Bình Dương', 'Hồ Chí Minh']);
+    expect(radios(c).map((r) => r.textContent)).toEqual([expect.stringContaining('Đại lý Thủ Dầu Một')]);
+    click(byText(c, '[role="tab"]', 'Hồ Chí Minh'));
+    expect(radios(c).map((r) => r.textContent)).toEqual([expect.stringContaining('Đại lý Quận Một')]);
+  });
   it('tìm theo tên, phường/xã hoặc tên đường, không phân biệt dấu', async () => {
     const c = await mount();
     typeInto(c.querySelector('input[type="search"]'), 'tan dinh');

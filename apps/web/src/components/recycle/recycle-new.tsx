@@ -7,6 +7,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { wasteCollectGuideOn, wasteSimplePickOn } from '@tubutree/app-core/refill/refill-api';
 import { formatVnNumber } from '@tubutree/app-core/number-format';
+import { findGeoOption, geoOptionKey } from '@tubutree/app-core/geo-option';
 import { simplePickMethod, simplePickMinLines } from '@tubutree/app-core/waste-simple-pick';
 import { wastePickupCardLine } from '@tubutree/app-core/waste-collect-guide';
 import type {
@@ -611,7 +612,12 @@ export function RecycleNew() {
     const checked = selected === m;
     const fee = m === 'MAIL_IN' ? pv?.feeEstimate : null;
     // Tỉnh chưa có điểm nhận thì API trả chính mã tỉnh làm tên; khi danh sách tỉnh chưa về thì bỏ cụm tên tỉnh, không in mã số.
-    const feeProvince = fee ? (provincesQ.data?.find((pr) => pr.code === fee.provinceCode)?.name ?? (fee.provinceName === fee.provinceCode ? null : fee.provinceName)) : null;
+    // Nhiều tỉnh cũ chung một mã: lấy tên khách chọn (hoặc tên máy chủ trả) khớp trong danh sách, không lấy dòng đầu cùng mã.
+    // Khách đã chọn tỉnh có mã này thì chỉ tin tên khách chọn: nháp cũ không có tên thì không ghi tỉnh nào (tỉnh mã riêng vẫn ra tên).
+    const feeName = fee && draft.provinceCode === fee.provinceCode ? (draft.provinceName ?? null) : fee?.provinceName;
+    const feeProvince = fee
+      ? (findGeoOption(provincesQ.data ?? [], fee.provinceCode, feeName ?? undefined)?.name ?? (feeName === fee.provinceCode ? null : feeName ?? null))
+      : null;
     const showProvince = m === 'MAIL_IN' && checked && provincesQ.data && (draft.provinceCode !== null || pv?.blocks.some((b) => b.code === 'NEED_PROVINCE'));
     return (
       <div key={m} className={`${ui.card} p-4 ${checked ? 'border-2 border-forest-600' : ''} ${m === 'HOME_PICKUP' ? 'md:col-span-3' : ''}`}>
@@ -648,16 +654,19 @@ export function RecycleNew() {
           {showProvince && (
             <select
               aria-label="Chọn tỉnh để ước tính phí ship"
-              value={draft.provinceCode ?? ''}
+              value={(() => {
+                const o = draft.provinceCode ? findGeoOption(provincesQ.data ?? [], draft.provinceCode, draft.provinceName ?? undefined) : undefined;
+                return o ? geoOptionKey(o) : '';
+              })()}
               onChange={(e) => {
-                const code = e.target.value || null;
-                setDraft((d) => ({ ...d, provinceCode: code }));
+                const picked = provincesQ.data?.find((pr) => geoOptionKey(pr) === e.target.value);
+                setDraft((d) => ({ ...d, provinceCode: picked?.code ?? null, provinceName: picked?.name ?? null }));
               }}
               className={ui.field}
             >
               <option value="">Chọn tỉnh</option>
               {provincesQ.data?.map((pr) => (
-                <option key={pr.code} value={pr.code}>
+                <option key={geoOptionKey(pr)} value={geoOptionKey(pr)}>
                   {pr.name}
                 </option>
               ))}

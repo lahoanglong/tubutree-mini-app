@@ -11,11 +11,16 @@ export interface GeoOptionLike {
 /** Khoá duy nhất của một dòng: dùng cho React `key` và để đánh dấu dòng đang chọn. */
 export const geoOptionKey = (o: GeoOptionLike): string => `${o.code}|${o.name}`;
 
-/** Dòng đang chọn: khớp cả mã lẫn tên; tên lưu không còn trong danh sách thì lấy dòng đầu cùng mã. */
+/**
+ * Dòng đang chọn: khớp cả mã lẫn tên. Tên lưu không có trong danh sách thì chỉ nhận khi mã đó có đúng một dòng; mã chung nhiều tỉnh
+ * cũ thì trả `undefined` để ô chọn hiện tên đã lưu, không đánh dấu dòng nào, khách tự chọn lại (đoán dòng đầu theo ABC từng hiện
+ * "Bà Rịa-Vũng Tàu" cho địa chỉ ghi "Thành phố Hồ Chí Minh").
+ */
 export function findGeoOption<T extends GeoOptionLike>(
   options: readonly T[],
   code: string,
   name?: string,
 ): T | undefined {
-  return options.find((o) => o.code === code && o.name === name) ?? options.find((o) => o.code === code);
+  const sameCode = options.filter((o) => o.code === code);
+  return sameCode.find((o) => o.name === name) ?? (sameCode.length === 1 ? sameCode[0] : undefined);
 }
