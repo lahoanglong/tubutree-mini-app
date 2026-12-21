@@ -388,7 +388,7 @@ describe('nhiệm vụ "Bạn bè đặt đơn đầu" (FRIEND_FIRST_ORDER)', ()
     };
     prisma.$transaction = async (fn: (tx: any) => Promise<unknown>) => fn(prisma);
     const config = { get: async (k: string, fb?: unknown) => (k in values ? values[k] : fb) };
-    return { prisma, svc: new EventWheelService(prisma, config as any, {} as any, { get: () => 's' } as any) };
+    return { prisma, svc: new EventWheelService(prisma, config as any, {} as any, { get: () => 's' } as any, { recordManyBestEffort: async () => undefined } as any) };
   };
 
   it('mỗi bạn đã đem về thưởng đơn đầu trong mùa là một lần nhận, đọc sổ thưởng của chính người mời trong thời gian sự kiện', async () => {

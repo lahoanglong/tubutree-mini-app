@@ -1785,7 +1785,7 @@ export class CatalogService {
     if (hit && hit.expiresAt > Date.now()) return hit.ids;
     let ids: string[];
     try {
-      const all = tolerant ? (await this.rememberMatch(term, false)).ids : await this.exactIds(term);
+      const all = tolerant ? (await this.rememberMatch(term, false)).ids : await this.exactIds(term, null);
       let outside = 0;
       ids = all.filter((id) => zone.rows.has(id) || outside++ < this.DISCOVER_GIFT_CANDIDATES);
     } catch (err) {

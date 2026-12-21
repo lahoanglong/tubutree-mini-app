@@ -62,7 +62,6 @@ import {
   presentPrizes,
   welcomeMessage,
   wheelResultLine,
-  VOUCHER_VALID_DAYS,
 } from './event-wheel-view';
 import { MISSION_REVOKED, countQualifiedOrders, missionGrantPlan } from './event-wheel-tickets';
 import { capPointsPool, pointsGranted, pointsRoom } from './event-wheel-budget';

@@ -8,6 +8,7 @@ import {
   ORDER_199K,
   REFER_FRIEND,
   VIEW_PRODUCTS_3,
+  VOUCHER_VALID_DAYS,
   isFollowCode,
 } from './event-wheel.rules';
 
@@ -139,8 +140,6 @@ export function giftView(status: string, expiresAt: Date, nowMs: number) {
   return { live: false, sub: 'Đã hết hạn' };
 }
 
-/** Hạn dùng của mã giảm giá trúng từ vòng quay, tính từ lúc trúng. */
-export const VOUCHER_VALID_DAYS = 30;
 
 /** `inCartUntil` có giá trị khi quà hiện vật đã tự vào giỏ (hạn giữ quà); thiếu thì quà còn nằm trong Túi quà. */
 export function wheelResultLine(r: {
