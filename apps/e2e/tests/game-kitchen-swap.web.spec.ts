@@ -50,6 +50,8 @@ async function signedIn(page: Page) {
 
 /** Bấm Tab tới khi `target` nhận tiêu điểm (tối đa `max` lần), rồi bấm `key`. */
 async function tabAndPress(page: Page, target: Locator, key = 'Enter', max = 60) {
+  // Nút Bắt đầu khoá tới khi lượt hỏi "hôm nay" về; máy bận thì cả 60 lần Tab trôi qua lúc nút còn khoá (không nhận tiêu điểm).
+  await expect(target).toBeEnabled();
   for (let i = 0; i < max; i++) {
     await page.keyboard.press('Tab');
     if (await target.evaluate((el) => el === document.activeElement)) {
