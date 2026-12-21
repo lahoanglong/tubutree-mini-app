@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ensureServerClock, onServerClockSync } from '@tubutree/app-core/server-clock';
+import { ensureServerClock, onServerClockSync } from '@tubutree/app-core/server-clock-sync';
 import { getServerTime } from '@tubutree/app-core/api/config';
 import { serverNow } from '../utils/server-clock';
 import { coreHttp } from '../services/core-http';

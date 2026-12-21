@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ensureServerClock, onServerClockSync, resetServerClockForTests, serverNow, syncServerClock } from './server-clock';
+import { serverNow, syncServerClock } from './server-clock';
+import { ensureServerClock, onServerClockSync, resetServerClockForTests } from './server-clock-sync';
 
 const PHONE_NOW = new Date('2026-10-18T10:00:00.000Z');
 

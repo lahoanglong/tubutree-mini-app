@@ -6,7 +6,7 @@ vi.mock('../hooks/use-public-config', () => ({ usePublicConfig: () => cfg.curren
 const http = vi.hoisted(() => ({ get: vi.fn() }));
 vi.mock('../services/core-http', () => ({ coreHttp: { get: http.get } }));
 
-import { resetServerClockForTests } from '@tubutree/app-core/server-clock';
+import { resetServerClockForTests } from '@tubutree/app-core/server-clock-sync';
 import { ZoneDeliveryNotes } from './zone-delivery-notes';
 
 const food = [{ foodLine: true }];

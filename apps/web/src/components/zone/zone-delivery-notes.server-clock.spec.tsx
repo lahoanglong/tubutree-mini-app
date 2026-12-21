@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act } from 'react';
 import { render, type Rendered } from '@/test-utils/dom';
-import { resetServerClockForTests } from '@tubutree/app-core/server-clock';
+import { resetServerClockForTests } from '@tubutree/app-core/server-clock-sync';
 
 const mocks = vi.hoisted(() => ({ get: vi.fn() }));
 vi.mock('@/lib/core-http', () => ({ coreHttp: { get: mocks.get } }));

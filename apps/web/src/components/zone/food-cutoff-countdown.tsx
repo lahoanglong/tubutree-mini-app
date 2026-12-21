@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { ensureServerClock, onServerClockSync, serverNow as syncedNow } from '@tubutree/app-core/server-clock';
+import { serverNow as syncedNow } from '@tubutree/app-core/server-clock';
+import { ensureServerClock, onServerClockSync } from '@tubutree/app-core/server-clock-sync';
 import { getServerTime } from '@tubutree/app-core/api/config';
 import { foodCutoffCountdown } from '@tubutree/shared-types';
 import { coreHttp } from '@/lib/core-http';
