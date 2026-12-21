@@ -1041,13 +1041,14 @@ export default function ProductDetailPage() {
     eco: ecoFactLines((p as { ecoFacts?: unknown }).ecoFacts, selected?.id),
   });
   const descriptionLead = pdpDescriptionLead(benefitText);
-  const zoneFlags = productZoneFlags({ slug: p.slug, brand: p.brand, skus: p.variations.map((v) => v.sku) });
+  // Gian tạm nghỉ/ngừng bán: trang đã báo "chưa nhận đơn", nên không vẽ lịch giao (như pdpQuickSpecs bỏ ô Khung giao).
+  const zoneLines = unavailable ? [] : [productZoneFlags({ slug: p.slug, brand: p.brand, skus: p.variations.map((v) => v.sku) })];
   const quickSpecs = pdpQuickSpecs({
     product: p,
     originView,
     fulfillerKind: p.fulfiller?.kind,
     foodCutoff: config.zoneCutoff,
-    hcmNoteShown: visibleDeliveryZones([zoneFlags], config).length > 0,
+    hcmNoteShown: visibleDeliveryZones(zoneLines, config).length > 0,
   });
   const hasDetails =
     (p.ingredients?.length ?? 0) > 0 ||
@@ -1786,7 +1787,7 @@ export default function ProductDetailPage() {
 
       {/* ── Một khối mua kèm: Combo/Mua kèm giá tốt, hoặc Gợi ý mua kèm hợp vị, hoặc dải Khách thường mua cùng (§6.12; tên cũ "Thường mua kèm" nhường chữ "mua kèm" cho ưu đãi giảm giá) ── */}
       <div style={{ padding: '0 var(--space-inset-page) var(--space-inset-card)' }}>
-        <ZoneDeliveryNotes lines={[zoneFlags]} />
+        <ZoneDeliveryNotes lines={zoneLines} />
       </div>
 
       {addOnSource === 'bundles' && slug && (

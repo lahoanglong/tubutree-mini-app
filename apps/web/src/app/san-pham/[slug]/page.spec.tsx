@@ -293,6 +293,14 @@ describe('/san-pham/[slug] — "TP.HCM" chỉ nói một lần, ở lịch giao'
     expect(deliveryCell(c)?.textContent).not.toContain('TP.HCM');
     expect(hcmCount(c)).toBe(1);
   });
+
+  it('gian Hoa tạm nghỉ: trang đã báo chưa nhận đơn nên không có lịch giao, không hứa hoả tốc', async () => {
+    api.product = { ...PRODUCT, slug: 'lveb-bo-hong-pastel', brand: 'La Vie Est Belle', name: 'Bó hồng pastel', fulfiller: { kind: 'UNAVAILABLE', reason: 'STORE_PAUSED', storefrontId: 'sf-hoa', name: 'La Vie Est Belle' }, variations: [variation('LVEB-1', 'Size M')] };
+    const c = await mount();
+    expect(c.textContent).toContain('tạm nghỉ');
+    expect(c.querySelector('[data-testid="zone-delivery-notes"]')).toBeNull();
+    expect(c.textContent).not.toMatch(/Hoả tốc/);
+  });
 });
 
 describe('/san-pham/[slug] — chip xuất xứ cạnh tên nhãn (PO B3)', () => {

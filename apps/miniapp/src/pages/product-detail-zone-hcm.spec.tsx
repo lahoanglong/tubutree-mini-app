@@ -104,6 +104,15 @@ describe('Trang sản phẩm Mini: "TP.HCM" chỉ nói một lần, ở lịch g
     expect(hcmCount()).toBe(1);
   });
 
+  it('gian Hoa tạm nghỉ: trang đã báo "chưa nhận đơn" nên không có lịch giao, không hứa hoả tốc', async () => {
+    mocks.zoneCfg = { flowerZoneEnabled: true };
+    mocks.fetchProduct.mockResolvedValue({ ...FLOWER, fulfiller: { kind: 'UNAVAILABLE', reason: 'STORE_PAUSED', storefrontId: 'sf-hoa', name: 'La Vie Est Belle' } });
+    renderPdp(FLOWER.slug);
+    await screen.findByText('La Vie Est Belle đang tạm nghỉ, chưa nhận đơn.');
+    expect(screen.queryByTestId('zone-delivery-notes')).toBeNull();
+    expect(document.body.textContent).not.toMatch(/Hoả tốc/);
+  });
+
   it('khu tắt (không có lịch giao): ô Khung giao giữ "· TP.HCM" để khách vẫn biết phạm vi giao', async () => {
     mocks.fetchProduct.mockResolvedValue(FOOD);
     renderPdp(FOOD.slug);
