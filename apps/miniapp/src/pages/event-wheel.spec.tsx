@@ -68,7 +68,7 @@ describe('Trang quay quà (Mini App)', () => {
   it('lần đầu vào: báo 3 lượt chào mừng và nút quay ghi số lượt', async () => {
     m.post.mockResolvedValue({ ...state(), welcomeText: 'Chào mừng! Bạn nhận ngay 3 lượt quay Giáng Sinh miễn phí' });
     render(<EventWheelPage path="/quay-qua" />);
-    expect(await screen.findByRole('button', { name: 'Quay (còn 3 lượt)' })).toBeEnabled();
+    expect(await screen.findByRole('button', { name: 'QUAY NGAY. Còn 3 lượt' })).toBeEnabled();
     expect(m.post).toHaveBeenCalledWith('/event-wheel/events/christmas-2026/enter', undefined);
     expect(m.notify).toHaveBeenCalledWith(expect.objectContaining({ text: 'Chào mừng! Bạn nhận ngay 3 lượt quay Giáng Sinh miễn phí' }));
   });
@@ -89,21 +89,21 @@ describe('Trang quay quà (Mini App)', () => {
   it('quay: chờ vòng dừng rồi mới hiện kết quả với nút Quay tiếp', async () => {
     m.post.mockResolvedValue({ ...state(), welcome: 0 });
     render(<EventWheelPage path="/quay-qua" />);
-    const btn = await screen.findByRole('button', { name: 'Quay (còn 3 lượt)' });
+    const btn = await screen.findByRole('button', { name: 'QUAY NGAY. Còn 3 lượt' });
     vi.useFakeTimers();
     m.post.mockResolvedValue({ result: { id: 's1', prizeId: 'p1', label: '50 Điểm Xanh', type: 'POINTS' }, state: state({ tickets: 2, spins: 1 }) });
     await act(async () => fireEvent.click(btn));
     expect(screen.queryByRole('dialog')).toBeNull();
     await act(async () => vi.advanceTimersByTime(4300));
     expect(screen.getByRole('dialog', { name: '50 Điểm Xanh' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Quay tiếp' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Quay (còn 2 lượt)' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Quay tiếp · còn 2 lượt' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'QUAY NGAY. Còn 2 lượt' })).toBeInTheDocument();
   });
 
   it('mất mạng lúc quay: bấm lại gửi đúng khoá cũ', async () => {
     m.post.mockResolvedValue({ ...state(), welcome: 0 });
     render(<EventWheelPage path="/quay-qua" />);
-    const btn = await screen.findByRole('button', { name: 'Quay (còn 3 lượt)' });
+    const btn = await screen.findByRole('button', { name: 'QUAY NGAY. Còn 3 lượt' });
     m.post.mockClear();
     m.post.mockRejectedValue(new Error('mất mạng'));
     await act(async () => fireEvent.click(btn));
@@ -206,7 +206,7 @@ describe('Trang quay quà (Mini App)', () => {
     m.attr.mockReturnValue({ source: 'zalo-ban-be', campaign: 'xmas-wheel-2026', medium: 'share', refCode: 'ABC12' });
     await openWheel(state());
     m.post.mockReturnValue(new Promise(() => undefined));
-    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Quay (còn 3 lượt)' })));
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'QUAY NGAY. Còn 3 lượt' })));
     expect(m.post.mock.calls.at(-1)![0]).toBe('/event-wheel/events/christmas-2026/spin');
     expect(m.post.mock.calls.at(-1)![1]).toMatchObject({ source: 'zalo-ban-be', campaign: 'xmas-wheel-2026', medium: 'share', ref: 'ABC12', platform: 'miniapp', key: expect.any(String) });
   });
@@ -215,14 +215,14 @@ describe('Trang quay quà (Mini App)', () => {
     m.attr.mockReturnValue({ source: 'oa' });
     await openWheel(state());
     m.post.mockReturnValue(new Promise(() => undefined));
-    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Quay (còn 3 lượt)' })));
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'QUAY NGAY. Còn 3 lượt' })));
     expect(m.post.mock.calls.at(-1)![1]).toEqual({ source: 'oa', platform: 'miniapp', key: expect.any(String) });
   });
 
   it('quay: mở app không kèm nguồn thì chỉ gửi nền tảng và khoá', async () => {
     await openWheel(state());
     m.post.mockReturnValue(new Promise(() => undefined));
-    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Quay (còn 3 lượt)' })));
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'QUAY NGAY. Còn 3 lượt' })));
     expect(m.post.mock.calls.at(-1)![1]).toEqual({ platform: 'miniapp', key: expect.any(String) });
   });
 
@@ -238,7 +238,7 @@ describe('Trang quay quà (Mini App)', () => {
     await openWheel(state());
     vi.useFakeTimers();
     m.post.mockResolvedValue({ result: physicalWin, state: state({ tickets: 2, spins: 1, gifts: [gift('IN_CART')] }) });
-    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Quay (còn 3 lượt)' })));
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'QUAY NGAY. Còn 3 lượt' })));
     await act(async () => vi.advanceTimersByTime(4300));
     m.post.mockClear();
     const dialog = screen.getByRole('dialog', { name: 'Ly tre' });
@@ -305,7 +305,7 @@ describe('Trang quay quà (Mini App): hiệu ứng, mở quà, chia sẻ Zalo', 
   async function spinTo(out: object) {
     m.post.mockResolvedValue({ ...state(), welcome: 0 });
     const view = render(<EventWheelPage path="/quay-qua" />);
-    const btn = await screen.findByRole('button', { name: 'Quay (còn 3 lượt)' });
+    const btn = await screen.findByRole('button', { name: 'QUAY NGAY. Còn 3 lượt' });
     vi.useFakeTimers();
     m.post.mockResolvedValue(out);
     await act(async () => fireEvent.click(btn));
@@ -354,7 +354,7 @@ describe('Trang quay quà (Mini App): hiệu ứng, mở quà, chia sẻ Zalo', 
   it('chạm đúp nút quay: chỉ một lệnh quay, một lần báo trúng', async () => {
     m.post.mockResolvedValue({ ...state(), welcome: 0 });
     render(<EventWheelPage path="/quay-qua" />);
-    const btn = await screen.findByRole('button', { name: 'Quay (còn 3 lượt)' });
+    const btn = await screen.findByRole('button', { name: 'QUAY NGAY. Còn 3 lượt' });
     vi.useFakeTimers();
     m.post.mockClear();
     m.post.mockResolvedValue(winGift());
@@ -371,7 +371,7 @@ describe('Trang quay quà (Mini App): hiệu ứng, mở quà, chia sẻ Zalo', 
   it('rời trang giữa lúc quay: không rung báo trúng ở trang khác', async () => {
     m.post.mockResolvedValue({ ...state(), welcome: 0 });
     const view = render(<EventWheelPage path="/quay-qua" />);
-    const btn = await screen.findByRole('button', { name: 'Quay (còn 3 lượt)' });
+    const btn = await screen.findByRole('button', { name: 'QUAY NGAY. Còn 3 lượt' });
     vi.useFakeTimers();
     m.post.mockResolvedValue(winGift());
     await act(async () => fireEvent.click(btn));
@@ -388,5 +388,44 @@ describe('Trang quay quà (Mini App): hiệu ứng, mở quà, chia sẻ Zalo', 
     expect(dialog.querySelector('img')).toBeNull();
     expect(dialog.querySelector('svg')).not.toBeNull();
     expect(within(dialog).queryByRole('button', { name: 'Chia sẻ' })).toBeNull();
+  });
+});
+
+describe('Mặt vòng quay "Đèn lễ hội" (Mini App)', () => {
+  const rich = () => {
+    const s = state();
+    s.event = { ...s.event, startsAt: '2026-12-20T17:00:00Z', endsAt: '2026-12-31T17:00:00Z', dailyCheckin: true } as typeof s.event;
+    s.prizes = [
+      { id: 'p1', label: '2.000 Điểm Xanh', type: 'POINTS', d: 'M0 0Z', angle: 90, text: 'x', fill: '#8c1c13' },
+      { id: 'p2', label: 'Nước giặt cho bé Pineboo 2,1L', type: 'PHYSICAL_GIFT', d: 'M0 0Z', angle: 150, text: 'x', fill: '#1f4d35', shortLabel: 'Pineboo/2,1L', imageUrl: 'https://cdn.example.vn/pineboo.jpg' },
+      { id: 'p3', label: 'Chúc may mắn lần sau', type: 'NONE', d: 'M0 0Z', angle: 270, text: 'x', fill: '#1f4d35' },
+    ] as typeof s.prizes;
+    return s;
+  };
+
+  it('mỗi ô có tên đầy đủ làm aria-label, nhãn trên ô là nhãn ngắn; dòng ngày đúng nguyên văn', async () => {
+    m.post.mockResolvedValue({ ...rich(), welcome: 0 });
+    render(<EventWheelPage path="/quay-qua" />);
+    await screen.findByRole('button', { name: 'QUAY NGAY. Còn 3 lượt' });
+    const wheel = screen.getByTestId('wheel');
+    expect([...wheel.querySelectorAll('[role=img]')].map((g) => g.getAttribute('aria-label'))).toEqual(['2.000 Điểm Xanh', 'Nước giặt cho bé Pineboo 2,1L', 'Chúc may mắn lần sau']);
+    const texts = [...wheel.querySelectorAll('text')].map((t) => t.textContent);
+    expect(texts).toEqual(expect.arrayContaining(['2.000', 'điểm', 'Pineboo', '2,1L', 'May mắn', 'lần sau']));
+    expect(document.body.textContent).toContain('21/12 – 31/12 · Điểm danh mỗi ngày thêm 1 lượt');
+  });
+
+  it('ảnh quà tải lười; ảnh lỗi thì rơi về hộp quà vẽ sẵn', async () => {
+    m.post.mockResolvedValue({ ...rich(), welcome: 0 });
+    render(<EventWheelPage path="/quay-qua" />);
+    await screen.findByRole('button', { name: 'QUAY NGAY. Còn 3 lượt' });
+    const imgs = screen.getByTestId('wheel').querySelectorAll('img');
+    expect(imgs).toHaveLength(1);
+    expect(imgs[0]!.getAttribute('loading')).toBe('lazy');
+    // Ảnh đã đổi cỡ lỗi thì thử ảnh gốc một lần trước; host lạ không có bản đổi cỡ nên bỏ ngay.
+    for (let i = 0; i < 2; i++) {
+      const img = screen.getByTestId('wheel').querySelector('img');
+      if (img) await act(async () => void fireEvent.error(img));
+    }
+    expect(screen.getByTestId('wheel').querySelectorAll('img')).toHaveLength(0);
   });
 });

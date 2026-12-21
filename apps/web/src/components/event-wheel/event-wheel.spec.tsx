@@ -104,7 +104,7 @@ describe('Trang quay quà (web)', () => {
     const root = await openWheel();
     vi.useFakeTimers();
     m.post.mockResolvedValue({ result: { id: 's1', prizeId: 'p2', label: 'Ly tre', type: 'PHYSICAL_GIFT', line: 'Chúc mừng bạn nhận được Ly tre! Quà đã nằm trong giỏ, giữ đến 29/12.' }, state: state({ tickets: 2, spins: 1, gifts: [{ id: 'c1', label: 'Ly tre', status: 'IN_CART', expiresAt: '2027-01-01T00:00:00Z', live: true, sub: 'Còn 7 ngày để nhận' }] }) });
-    await act(async () => click(button(root, 'Quay (còn 3 lượt)')));
+    await act(async () => click(button(root, 'QUAY NGAYCòn 3 lượt')));
     await act(async () => void vi.advanceTimersByTime(4300));
     m.post.mockClear();
     const dialog = root.querySelector('[role=dialog]')!;
@@ -119,7 +119,7 @@ describe('Trang quay quà (web)', () => {
     const root = await openWheel();
     window.history.replaceState(null, '', '/quay-qua');
     m.post.mockReturnValue(new Promise(() => undefined));
-    await act(async () => click(button(root, 'Quay (còn 3 lượt)')));
+    await act(async () => click(button(root, 'QUAY NGAYCòn 3 lượt')));
     expect(m.post.mock.calls.at(-1)![1]).toMatchObject({ source: 'zalo-ban-be', campaign: 'xmas-wheel-2026', ref: 'ABC12', platform: 'web' });
     sessionStorage.clear();
   });
@@ -136,7 +136,7 @@ describe('Trang quay quà (web)', () => {
     await act(async () => click(button(root, 'ô gắn số điện thoại')));
     await flush();
     expect(m.post.mock.calls.at(-1)![0]).toBe('/event-wheel/events/christmas-2026/enter');
-    expect(button(root, 'Quay (còn 3 lượt)')).toBeDefined();
+    expect(button(root, 'QUAY NGAYCòn 3 lượt')).toBeDefined();
     m.cfg = { isLoaded: true, phoneLinkEnabled: false };
   });
 
@@ -147,7 +147,7 @@ describe('Trang quay quà (web)', () => {
     await flush();
     await flush();
     expect(root.textContent).toContain('Vòng quay này dành cho tài khoản Zalo.');
-    expect(root.textContent).not.toContain('Quay (còn 3 lượt)');
+    expect(root.textContent).not.toContain('QUAY NGAYCòn 3 lượt');
     expect(root.textContent).not.toContain('Đăng nhập bằng Zalo');
     m.cfg = { isLoaded: true, zaloLinkPublic: true };
     root = render(<EventWheelView />);
@@ -196,7 +196,7 @@ describe('Trang quay quà (web)', () => {
   it('lần đầu vào: báo 3 lượt chào mừng', async () => {
     const root = await openWheel(3);
     expect(root.textContent).toContain('Chào mừng! Bạn nhận ngay 3 lượt quay Giáng Sinh miễn phí');
-    expect(button(root, 'Quay (còn 3 lượt)').disabled).toBe(false);
+    expect(button(root, 'QUAY NGAYCòn 3 lượt').disabled).toBe(false);
   });
 
   it('nhiệm vụ kênh: mở tab mới ngay trong lần bấm, trước khi máy chủ trả lời', async () => {
@@ -213,7 +213,7 @@ describe('Trang quay quà (web)', () => {
     const root = await openWheel();
     vi.useFakeTimers();
     m.post.mockResolvedValue({ result: { id: 's1', prizeId: 'p2', label: 'Ly tre', type: 'PHYSICAL_GIFT' }, state: state({ tickets: 2, spins: 1, gifts: [{ id: 'c1', label: 'Ly tre', status: 'AVAILABLE', expiresAt: '2027-01-01T00:00:00Z', live: true, sub: 'Còn 7 ngày để nhận' }] }) });
-    await act(async () => click(button(root, 'Quay (còn 3 lượt)')));
+    await act(async () => click(button(root, 'QUAY NGAYCòn 3 lượt')));
     expect(root.querySelector('[role=dialog]')).toBeNull();
     await act(async () => void vi.advanceTimersByTime(4300));
     m.post.mockResolvedValue({ ok: true });
@@ -227,8 +227,8 @@ describe('Trang quay quà (web)', () => {
     const root = await openWheel();
     m.post.mockClear();
     m.post.mockRejectedValue(new Error('mất mạng'));
-    await act(async () => click(button(root, 'Quay (còn 3 lượt)')));
-    await act(async () => click(button(root, 'Quay (còn 3 lượt)')));
+    await act(async () => click(button(root, 'QUAY NGAYCòn 3 lượt')));
+    await act(async () => click(button(root, 'QUAY NGAYCòn 3 lượt')));
     expect(m.post).toHaveBeenCalledTimes(2);
     expect(m.post.mock.calls[0]![1]).toEqual(m.post.mock.calls[1]![1]);
   });
@@ -293,7 +293,7 @@ describe('Trang quay quà (web): hiệu ứng, mở quà, chia sẻ', () => {
   async function spinTo(root: HTMLElement, out: object) {
     vi.useFakeTimers();
     m.post.mockResolvedValue(out);
-    await act(async () => click(button(root, 'Quay (còn 3 lượt)')));
+    await act(async () => click(button(root, 'QUAY NGAYCòn 3 lượt')));
     await act(async () => void vi.advanceTimersByTime(4300));
     vi.useRealTimers();
     return root.querySelector<HTMLElement>('[role=dialog]')!;
@@ -352,7 +352,7 @@ describe('Trang quay quà (web): hiệu ứng, mở quà, chia sẻ', () => {
     expect(dialog.querySelector('svg')).not.toBeNull();
     const again = await remount();
     const extra = await spinTo(again, winGift({ prizeId: 'p1', label: 'Thêm 1 lượt', type: 'EXTRA_SPIN', imageUrl: null }));
-    expect(button(extra, 'Quay tiếp')).toBeDefined();
+    expect(button(extra, 'Quay tiếp · còn 2 lượt')).toBeDefined();
     expect(button(extra, 'Chia sẻ')).toBeUndefined();
   });
 
@@ -399,7 +399,7 @@ describe('Trang quay quà (web): hiệu ứng, mở quà, chia sẻ', () => {
       const root = await openWheel();
       vi.useFakeTimers();
       m.post.mockResolvedValue(winGift());
-      await act(async () => click(button(root, 'Quay (còn 3 lượt)')));
+      await act(async () => click(button(root, 'QUAY NGAYCòn 3 lượt')));
       await act(async () => void vi.advanceTimersByTime(1000));
       mounted.forEach((r) => r.unmount());
       mounted = [];
@@ -440,5 +440,54 @@ describe('Trang quay quà (web): hiệu ứng, mở quà, chia sẻ', () => {
     await flush();
     expect([...dialog.querySelectorAll('a')].some((a) => a.textContent?.includes('Tải ảnh'))).toBe(false);
     expect(button(dialog, 'Sao chép link')).toBeDefined();
+  });
+});
+
+describe('Mặt vòng quay "Đèn lễ hội" (web)', () => {
+  const rich = () => {
+    const s = state();
+    s.event = { ...s.event, startsAt: '2026-12-20T17:00:00Z', endsAt: '2026-12-31T17:00:00Z', dailyCheckin: true } as typeof s.event;
+    s.prizes = [
+      { id: 'p1', label: '2.000 Điểm Xanh', type: 'POINTS', d: 'M0 0Z', angle: 90, text: '2.000 Điểm Xanh', fill: '#8c1c13' },
+      { id: 'p2', label: 'Nước giặt cho bé Pineboo 2,1L', type: 'PHYSICAL_GIFT', d: 'M0 0Z', angle: 150, text: 'x', fill: '#1f4d35', shortLabel: 'Pineboo/2,1L', imageUrl: 'https://cdn.example.vn/pineboo.jpg' },
+      { id: 'p3', label: 'Dầu gội thảo dược PƠ LANG 300g', type: 'PHYSICAL_GIFT', d: 'M0 0Z', angle: 210, text: 'x', fill: '#1f4d35', imageUrl: null },
+      { id: 'p4', label: 'Chúc may mắn lần sau', type: 'NONE', d: 'M0 0Z', angle: 270, text: 'x', fill: '#1f4d35' },
+    ] as typeof s.prizes;
+    return s;
+  };
+  async function open() {
+    m.post.mockResolvedValue({ ...rich(), welcomeText: '' });
+    const root = render(<EventWheelView />);
+    await flush();
+    await flush();
+    return root;
+  }
+
+  it('mỗi ô có tên đầy đủ làm aria-label; nhãn trên ô là nhãn ngắn 2 dòng', async () => {
+    const root = await open();
+    const names = [...root.querySelectorAll('[data-testid=wheel] [role=img]')].map((g) => g.getAttribute('aria-label'));
+    expect(names).toEqual(['2.000 Điểm Xanh', 'Nước giặt cho bé Pineboo 2,1L', 'Dầu gội thảo dược PƠ LANG 300g', 'Chúc may mắn lần sau']);
+    const texts = [...root.querySelectorAll('[data-testid=wheel] text')].map((t) => t.textContent);
+    expect(texts).toEqual(expect.arrayContaining(['2.000', 'điểm', 'Pineboo', '2,1L', 'May mắn', 'lần sau']));
+    expect(texts).not.toContain('Nước giặt cho bé Pineboo 2,1L');
+  });
+
+  it('quà hiện vật có ảnh tải lười; ảnh lỗi thì rơi về hộp quà vẽ sẵn, không còn ảnh gãy', async () => {
+    const root = await open();
+    const imgs = root.querySelectorAll<HTMLImageElement>('[data-testid=wheel] img');
+    expect(imgs).toHaveLength(1);
+    expect(imgs[0]!.getAttribute('loading')).toBe('lazy');
+    expect(imgs[0]!.getAttribute('alt')).toBe('');
+    // Lần lỗi đầu thử ảnh gốc, lần hai mới bỏ ảnh.
+    await act(async () => void root.querySelector('[data-testid=wheel] img')?.dispatchEvent(new Event('error')));
+    await act(async () => void root.querySelector('[data-testid=wheel] img')?.dispatchEvent(new Event('error')));
+    expect(root.querySelectorAll('[data-testid=wheel] img')).toHaveLength(0);
+  });
+
+  it('nút chính: QUAY NGAY + Còn N lượt; dòng phụ dưới tên sự kiện đúng nguyên văn', async () => {
+    const root = await open();
+    const cta = button(root, 'QUAY NGAYCòn 3 lượt');
+    expect(cta.getAttribute('aria-label')).toBe('QUAY NGAY. Còn 3 lượt');
+    expect(root.textContent).toContain('21/12 – 31/12 · Điểm danh mỗi ngày thêm 1 lượt');
   });
 });

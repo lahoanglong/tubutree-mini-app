@@ -1,4 +1,4 @@
-import { useEffect, useRef, type Ref } from 'react';
+import { useEffect, useRef, type ReactNode, type Ref } from 'react';
 import { prefersReducedMotion, type WheelTheme } from '@tubutree/app-core/commerce/wheel-fx';
 import { hideBrokenImage } from '@tubutree/app-core/image-fallback';
 import { sizedImage } from '../../utils/image-src';
@@ -33,7 +33,7 @@ function Gift({ theme, lid }: { theme: WheelTheme; lid?: Ref<SVGGElement> }) {
  * chuyển động). Chưa có ảnh thì chỉ vẽ hộp quà. Chỉ trang trí (`aria-hidden`): tên quà nằm ở tiêu đề bảng. Giảm chuyển động hoặc WebView
  * không có Web Animations: hiện thẳng ảnh.
  */
-export function WinArt({ imageUrl, theme }: { imageUrl?: string | null; theme: WheelTheme }) {
+export function WinArt({ imageUrl, theme, glyph }: { imageUrl?: string | null; theme: WheelTheme; glyph?: ReactNode }) {
   const lid = useRef<SVGGElement>(null);
   const cover = useRef<HTMLDivElement>(null);
   const pic = useRef<HTMLDivElement>(null);
@@ -122,6 +122,8 @@ export function WinArt({ imageUrl, theme }: { imageUrl?: string | null; theme: W
               </div>
             )}
           </>
+        ) : glyph ? (
+          glyph
         ) : (
           <Gift theme={theme} />
         )}

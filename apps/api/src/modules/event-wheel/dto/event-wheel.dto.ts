@@ -128,6 +128,12 @@ export const PRIZE_TYPES = ['PHYSICAL_GIFT', 'VOUCHER', 'POINTS', 'EXTRA_SPIN', 
 export class SavePrizeDto {
   @OptionalNotNull() @IsString() @MaxLength(64) id?: string;
   @IsString() @MaxLength(120) label!: string;
+  /** Nhãn trên ô vòng quay: tối đa 2 dòng ngăn bằng "/", mỗi dòng ≤12 ký tự. null hoặc rỗng = để app tự rút gọn từ tên. */
+  @IsOptional()
+  @ValidateIf((_o, v) => v !== null)
+  @IsString()
+  @Matches(/^(?:[^/]{1,12}(?:\/[^/]{1,12})?)?$/, { message: 'Nhãn ngắn tối đa 2 dòng, mỗi dòng không quá 12 ký tự, ngăn dòng bằng dấu /.' })
+  shortLabel?: string | null;
   @IsIn(PRIZE_TYPES) type!: (typeof PRIZE_TYPES)[number];
   /** Quà vật lý: SKU của biến thể giao kèm đơn. */
   @OptionalNotNull() @IsString() @MaxLength(120) sku?: string;

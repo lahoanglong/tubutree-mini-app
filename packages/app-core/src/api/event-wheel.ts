@@ -38,7 +38,11 @@ export interface WheelState {
     hero: string;
     accent: string;
     bannerImage: string | null;
+    /** API cũ chưa trả → không vẽ dòng ngày dưới tên sự kiện. */
+    startsAt?: string;
     endsAt: string;
+    /** Sự kiện có nhiệm vụ điểm danh hằng ngày (cho dòng phụ dưới tên sự kiện). */
+    dailyCheckin?: boolean;
     rules: string[];
     open: boolean;
     /** Số ngày giữ quà hiện vật. API cũ chưa trả → không nêu số ngày. */
@@ -46,7 +50,19 @@ export interface WheelState {
     /** Lượt chào mừng mỗi SĐT (nhiệm vụ LOGIN_BONUS); 0 khi tắt. API cũ chưa trả → không nêu số lượt. */
     welcomeTickets?: number;
   };
-  prizes: { id: string; label: string; type: WheelPrizeType; d: string; angle: number; text: string; fill: string }[];
+  prizes: {
+    id: string;
+    label: string;
+    type: WheelPrizeType;
+    d: string;
+    angle: number;
+    text: string;
+    fill: string;
+    /** Nhãn ngắn do admin đặt (dòng ngăn bằng "/"). API cũ chưa trả hoặc trống → rút gọn từ `label`. */
+    shortLabel?: string | null;
+    /** Ảnh sản phẩm của quà hiện vật (https). API cũ chưa trả hoặc không phải hiện vật → vẽ icon theo loại giải. */
+    imageUrl?: string | null;
+  }[];
   milestones: { at: number; name: string; labels: string[]; opened: boolean }[];
   me: null | {
     tickets: number;

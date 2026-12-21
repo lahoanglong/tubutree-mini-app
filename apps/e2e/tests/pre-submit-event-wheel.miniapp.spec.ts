@@ -27,9 +27,10 @@ test.describe('Vòng quay quà (Mini App)', () => {
     await page.waitForTimeout(600);
     expect(await runAxeRules(page, ['color-contrast'])).toEqual([]);
 
-    await page.getByRole('button', { name: 'Quay (còn 3 lượt)' }).click();
+    await expect(page.locator('[data-testid=wheel] [role=img]')).toHaveCount(4);
+    await page.getByRole('button', { name: 'QUAY NGAY. Còn 3 lượt' }).click();
     await expect(page.getByText('Điểm Xanh đã cộng vào tài khoản của bạn.')).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByRole('button', { name: 'Quay tiếp' })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Quay tiếp/ })).toBeVisible();
   });
 
   test('giỏ: dòng quà 0đ, câu mua thêm để miễn phí giao, gợi ý, nút bỏ quà', async ({ page, api }) => {

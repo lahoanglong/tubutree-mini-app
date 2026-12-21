@@ -457,6 +457,15 @@ export class EventWheelService {
       labels: chestLabels(at),
     });
     const { colors, ...look } = presentEvent(event.themeKey, cfg.color);
+    const productIds = [...new Set(event.prizes.flatMap((p) => (p.productId ? [p.productId] : [])))];
+    const thumbs = new Map<string, string>();
+    if (productIds.length > 0) {
+      const rows = await this.prisma.product.findMany({
+        where: { id: { in: productIds } },
+        select: { id: true, thumbnail: true },
+      });
+      for (const r of rows) if (r.thumbnail && /^https:\/\//.test(r.thumbnail)) thumbs.set(r.id, r.thumbnail);
+    }
     const flatFee = await this.config.get<number>('shipping.flat_fee_below_threshold', 19000);
     const shipText = (t: string) => fillShipText(t, event.freeshipThresholdVnd, flatFee);
     const base = {
@@ -467,7 +476,9 @@ export class EventWheelService {
         color: cfg.color,
         ...look,
         bannerImage: event.bannerImage,
+        startsAt: event.startsAt.toISOString(),
         endsAt: event.endsAt.toISOString(),
+        dailyCheckin: event.missions.some((m) => m.code === DAILY_CHECKIN),
         rules: cfg.rules.map(shipText),
         freeshipThresholdVnd: event.freeshipThresholdVnd,
         giftClaimExpireDays: event.giftClaimExpireDays,
@@ -481,7 +492,14 @@ export class EventWheelService {
           const wheel = event.prizes.filter((p) => !p.isMilestoneReward && anyTierWeight(p) > 0);
           // Hết sạch ô thì vẫn vẽ vòng đủ ô, để màn không trống; lượt quay sẽ báo hết quà.
           const shown = wheel.filter(fits);
-          return (shown.length > 0 ? shown : wheel).map((p) => ({ id: p.id, label: p.label, type: p.type }));
+          return (shown.length > 0 ? shown : wheel).map((p) => ({
+            id: p.id,
+            label: p.label,
+            type: p.type,
+            shortLabel: p.shortLabel,
+            // Ảnh quà hiện vật cho ô vòng quay và thẻ trúng: chỉ đọc, không ảnh hưởng ô nào được trúng.
+            imageUrl: p.productId ? (thumbs.get(p.productId) ?? null) : null,
+          }));
         })(),
         colors,
       ),
