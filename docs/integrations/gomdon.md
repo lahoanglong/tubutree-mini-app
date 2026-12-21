@@ -188,9 +188,11 @@ Ghi chú trạng thái:
    báo Gomdon cập nhật URL cùng lúc.
    Cách bỏ hẳn secret khỏi URL (D3, 21/12): API nhận khoá qua header `x-webhook-token` hoặc
    `Authorization: Bearer <secret>`, hoặc chữ ký `X-Gomdon-Signature`, song song với URL cũ. Khi Gomdon đã
-   gửi bằng một trong các cách đó: đăng ký lại URL không có secret (`https://api.tubutree.com/api/webhooks/gomdon`),
-   rồi đặt `GOMDON_WEBHOOK_HEADER_ONLY=true` (mặc định tắt) để khoá trên URL hết hiệu lực. Còn request
-   mang khoá đúng trên URL thì log API nhắc tối đa 1 lần/giờ. Khoá ký (`GOMDON_WEBHOOK_HMAC_SECRET`, hoặc
+   gửi bằng một trong các cách đó, làm đúng thứ tự: (1) đăng ký lại URL không có secret
+   (`https://api.tubutree.com/api/webhooks/gomdon`); (2) đổi `GOMDON_WEBHOOK_SECRET` ở cả hai phía, vì khoá cũ
+   đã nằm trong access log và vẫn dùng được qua header; (3) mới đặt `GOMDON_WEBHOOK_HEADER_ONLY=true` (mặc
+   định tắt): khoá gửi trên URL không còn được nhận. Request mang khoá đúng trên URL thì log API nhắc tối đa
+   1 lần/giờ, kể cả khi cờ đã bật. Khoá ký (`GOMDON_WEBHOOK_HMAC_SECRET`, hoặc
    `GOMDON_WEBHOOK_SECRET` khi không đặt) dưới 32 ký tự thì API ghi lỗi lúc khởi động và trang kiểm go-live
    báo FAIL, nhưng vẫn nhận webhook để không rớt event.
 4. Nhờ Gomdon bắn thử một webhook, rồi kiểm:

@@ -51,6 +51,12 @@ describe('redactUrl', () => {
     );
   });
 
+  it('che tham số khoá dạng mảng/object: token[]=, token[a]=', () => {
+    expect(redactUrl('/api/webhooks/gomdon?token[]=abc&token%5Ba%5D=def&page=2')).toBe(
+      '/api/webhooks/gomdon?token[]=[REDACTED]&token%5Ba%5D=[REDACTED]&page=2',
+    );
+  });
+
   it('che token đường dẫn Gomdon khi URL đầy đủ (có scheme + host) hoặc có dấu / thừa', () => {
     expect(redactUrl('https://api.tubutree.com/api/webhooks/gomdon/s3cr3t?x=1')).toBe('https://api.tubutree.com/api/webhooks/gomdon/[REDACTED]?x=1');
     expect(redactUrl('/api/webhooks/gomdon//s3cr3t')).toBe('/api/webhooks/gomdon//[REDACTED]');

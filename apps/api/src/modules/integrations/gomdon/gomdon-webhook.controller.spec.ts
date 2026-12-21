@@ -559,6 +559,14 @@ describe('D3: khoá Gomdon qua header song song với URL, cờ GOMDON_WEBHOOK_H
     expect(JSON.stringify(warn.mock.calls)).not.toContain(SECRET);
   });
 
+  it('cờ BẬT mà Gomdon vẫn gắn khoá đúng trên URL (request nhận nhờ header): vẫn cảnh báo vì khoá còn vào log truy cập', async () => {
+    const { controller, webhook, warn } = makeWith({ GOMDON_WEBHOOK_SECRET: SECRET, GOMDON_WEBHOOK_HEADER_ONLY: 'true' });
+    await controller.handleWithPathToken(SECRET, body, SECRET);
+    expect(webhook.receive).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(warn.mock.calls)).not.toContain(SECRET);
+  });
+
   it('khoá chỉ qua header: không cảnh báo', async () => {
     const { controller, warn } = makeWith({ GOMDON_WEBHOOK_SECRET: SECRET });
     await controller.handle(body, SECRET, undefined);

@@ -59,7 +59,8 @@ const headerValue = (v: string | string[] | undefined): string | undefined => (A
  *  (b) token chia sẻ GOMDON_WEBHOOK_SECRET (docs/integrations/gomdon.md):
  *      https://<api>/api/webhooks/gomdon            + header x-webhook-token: <secret> (hoặc Authorization: Bearer <secret>)
  *      https://<api>/api/webhooks/gomdon/<secret>   (hoặc ?token=<secret>): khoá trên URL lọt log truy cập máy chủ,
- *      tắt hẳn bằng GOMDON_WEBHOOK_HEADER_ONLY=true khi Gomdon đã gửi bằng header hoặc chữ ký.
+ *      tắt bằng GOMDON_WEBHOOK_HEADER_ONLY=true khi Gomdon đã gửi bằng header hoặc chữ ký. Cờ chỉ chặn đường URL; khoá đã
+ *      lọt log vẫn dùng được qua header, nên phải đổi khoá (hai phía) trước khi bật cờ.
  * Header chữ ký có mặt nhưng sai/lệch giờ mà không có token hợp lệ → 401.
  *
  * Quy trình (như PancakeWebhookController): xác thực TRƯỚC mọi truy vấn DB → lưu event (dedupe) → enqueue → trả
@@ -81,7 +82,7 @@ export class GomdonWebhookController implements OnModuleInit {
   private readonly secret: string;
   private readonly hmacSecret: string;
   private readonly allowQueryToken: boolean;
-  /** GOMDON_WEBHOOK_HEADER_ONLY: bật sau khi Gomdon gửi khoá bằng header/chữ ký, để khoá trên URL (lọt log truy cập) hết hiệu lực. */
+  /** GOMDON_WEBHOOK_HEADER_ONLY: bật thì khoá gửi trên URL không còn được nhận; chỉ bật sau khi Gomdon gửi bằng header/chữ ký và khoá đã đổi. */
   private readonly headerOnly: boolean;
   private readonly hmacKeyProblem: string | null;
   private urlTokenWarnedAt = 0;
@@ -122,7 +123,7 @@ export class GomdonWebhookController implements OnModuleInit {
   ) {
     const urlToken = this.allowQueryToken && !this.headerOnly ? queryToken : undefined;
     this.assertAuthorized([headerToken, bearerToken(req?.headers?.authorization), urlToken], req);
-    this.noteUrlToken(urlToken);
+    this.noteUrlToken(queryToken);
     return this.webhook.receive(body ?? {}, { contentType });
   }
 
@@ -139,7 +140,7 @@ export class GomdonWebhookController implements OnModuleInit {
   ) {
     const urlToken = this.headerOnly ? undefined : pathToken;
     this.assertAuthorized([headerToken, bearerToken(req?.headers?.authorization), urlToken], req);
-    this.noteUrlToken(urlToken);
+    this.noteUrlToken(pathToken);
     return this.webhook.receive(body ?? {}, { contentType });
   }
 
@@ -151,14 +152,14 @@ export class GomdonWebhookController implements OnModuleInit {
     }
   }
 
-  /** Request đã qua xác thực mà khoá đúng nằm trên URL (đường dẫn hoặc ?token=): nhắc đổi sang header, không in khoá. */
+  /** Request đã qua xác thực mà khoá đúng nằm trên URL (đường dẫn hoặc ?token=), kể cả khi cờ đã bật: khoá vẫn vào log truy cập nên vẫn nhắc, không in khoá. */
   private noteUrlToken(urlToken: string | undefined): void {
     if (!urlToken || !this.verifyToken([urlToken])) return;
     const now = Date.now();
     if (now - this.urlTokenWarnedAt < URL_TOKEN_WARN_EVERY_MS) return;
     this.urlTokenWarnedAt = now;
     this.logger.warn(
-      'Webhook Gomdon còn gửi khoá trên URL (đường dẫn hoặc ?token=) nên khoá nằm trong log truy cập máy chủ. Khi Gomdon đã gửi bằng header x-webhook-token, Authorization: Bearer hoặc chữ ký X-Gomdon-Signature thì đặt GOMDON_WEBHOOK_HEADER_ONLY=true.',
+      'Webhook Gomdon còn gửi khoá trên URL (đường dẫn hoặc ?token=) nên khoá nằm trong log truy cập máy chủ. Cần Gomdon gửi bằng header x-webhook-token, Authorization: Bearer hoặc chữ ký X-Gomdon-Signature, đăng ký lại URL không có khoá, đổi GOMDON_WEBHOOK_SECRET ở hai phía, rồi mới đặt GOMDON_WEBHOOK_HEADER_ONLY=true.',
     );
   }
 
