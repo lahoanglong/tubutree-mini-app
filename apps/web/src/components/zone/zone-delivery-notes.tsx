@@ -30,11 +30,14 @@ export function ZoneDeliveryNotes({ lines, className = '', labelOnly = false }: 
   return <ZoneNotesList zones={zones} className={className} />;
 }
 
-function ZoneNotesList({ zones, className }: { zones: DeliveryZone[]; className: string }) {
+function ZoneNotesList({ zones: lineZones, className }: { zones: DeliveryZone[]; className: string }) {
   const cfg = usePublicConfig();
   // Trang dựng sẵn (ISR) có thể được phục vụ sau giờ chốt: lượt hydrate đầu vẽ đúng chữ của máy chủ (không dùng giờ máy), rồi mới theo giờ thật, kẻo lệch HTML (#418).
   const hydrated = useHydrated();
   const now = useTickingNow(new Date());
+  // Cờ khu Hoa tắt thì không hứa giao hoả tốc (cùng luật bản Mini).
+  const zones = lineZones.filter((z) => z !== 'flower' || cfg.flowerZoneEnabled === true);
+  if (zones.length === 0) return null;
   const notes = zoneDeliveryNotes(zones, { cutoff: cfg.zoneCutoff ?? null, ...(hydrated ? { now, vnMinutes: vnMinutesNow(now) } : {}) });
   return (
     <ul data-testid="zone-delivery-notes" aria-label="Lịch giao hàng" className={`flex flex-col gap-0.5 rounded-lg bg-chip px-3 py-2 text-caption text-[color:var(--color-text-primary)] ${className}`}>

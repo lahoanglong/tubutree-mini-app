@@ -64,6 +64,7 @@ import { formatVnd } from '../utils/format';
 import { usePublicConfig } from '../hooks/use-public-config';
 import { coreHttp } from '../services/core-http';
 import { validateFlowerOrder, type FlowerOrderInput } from '@tubutree/app-core/flower-zone';
+import { serverNow } from '../utils/server-clock';
 import { FlowerOrderFields } from '../components/flower-order-fields';
 import { CheckoutTrust } from '../components/checkout/trust-strip';
 import { checkoutPriceVatNote, checkoutTrustStrip } from '@tubutree/app-core/commerce/checkout-trust';
@@ -861,7 +862,8 @@ export default function CheckoutPage() {
   const shownCartIssue = cartIssue;
   // Thiếu địa chỉ hoặc ô hoá đơn thì nút vẫn bấm được: bấm để chỉ ra ô thiếu (lỗi ngay dưới ô, con trỏ nhảy tới). Chỉ những lý do
   // không phải ô nhập (đang tính tiền, dòng cần sửa, chưa có cách thanh toán, đang áp mã) mới khoá hẳn, và đã có chữ nói lý do.
-  const flowerBad = hasFlowerLines && !validateFlowerOrder(flowerInput).ok;
+  // Cùng mốc giờ máy chủ với ô Hoa, kẻo máy lệch giờ thì nút Đặt hàng không làm gì mà ô không báo lỗi.
+  const flowerBad = hasFlowerLines && !validateFlowerOrder(flowerInput, new Date(serverNow())).ok;
   const formBlocked = !addressId || !invoiceValid || flowerBad;
   // Đang lưu quà 0đ: đơn gửi lúc này mang quà cũ trong khi giỏ đã đổi, máy chủ trả 409; chờ lưu xong và báo giá mới về.
   const placeLocked =

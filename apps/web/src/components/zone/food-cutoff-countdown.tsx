@@ -10,9 +10,18 @@ const TICK_MS = 30_000;
 export function useTickingNow(initial: Date): Date {
   const [now, setNow] = useState(initial);
   useEffect(() => {
-    setNow(new Date(syncedNow()));
-    const t = setInterval(() => setNow(new Date(syncedNow())), TICK_MS);
-    return () => clearInterval(t);
+    const tick = () => setNow(new Date(syncedNow()));
+    tick();
+    const t = setInterval(tick, TICK_MS);
+    // Tab ẩn thì trình duyệt hãm bộ đếm: quay lại là cập nhật ngay, không chờ nhịp sau.
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') tick();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      clearInterval(t);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
   }, []);
   return now;
 }

@@ -1,6 +1,6 @@
 import { isChodeliProduct } from './food-zone';
-import { flowerExpressOpenAt, isFlowerProductSlug } from './flower-zone';
-import { flowerExpressPolicy, ZONE_PROMISE_COPY } from './zone-promise-copy';
+import { flowerExpressCountdown, flowerExpressOpenAt, isFlowerProductSlug } from './flower-zone';
+import { flowerExpressPolicy, formatMinutesLeft, ZONE_PROMISE_COPY } from './zone-promise-copy';
 
 /**
  * Luật giao hàng của hai khu Thực phẩm (Chợ Deli) và Hoa tươi (La Vie Est Belle): phần thuần dùng chung cho API, Mini App và web.
@@ -122,7 +122,10 @@ export function zoneDeliveryNotes(zones: readonly DeliveryZone[], opts: { cutoff
     const past = typeof opts.vnMinutes === 'number' && opts.vnMinutes >= h * 60 + m;
     notes.push(past ? `Thực phẩm: đã quá giờ chốt ${cutoff}, giao ngày kia` : `Thực phẩm: ${FOOD_NEXT_DAY_LABEL} (trước ${cutoff})`);
   }
-  if (zones.includes('flower')) {
+  if (zones.includes('flower') && opts.now) {
+    const c = flowerExpressCountdown(opts.now);
+    notes.push(c.open ? `Hoa tươi: ${c.text}` : 'Hoa tươi: hôm nay đã hết khung hoả tốc, chọn ngày, giờ tặng');
+  } else if (zones.includes('flower')) {
     const window = `${FLOWER_EXPRESS_OPEN}–${FLOWER_EXPRESS_CLOSE}`;
     // Chỉ hứa hoả tốc khi biết giờ và hôm nay còn khung kịp; HTML máy chủ (chưa biết giờ) không đoán.
     const express = typeof opts.vnMinutes === 'number' ? flowerExpressOpenAt(opts.vnMinutes) : null;
@@ -184,8 +187,6 @@ export interface FoodCountdown {
 }
 
 const ddmm = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
-/** 135 → "2h15p", 45 → "45 phút". */
-export const formatMinutesLeft = (m: number): string => (m >= 60 ? `${Math.floor(m / 60)}h${String(m % 60).padStart(2, '0')}p` : `${m} phút`);
 
 /**
  * Đếm ngược tới giờ chốt Thực phẩm theo GIỜ VIỆT NAM (UTC+7, không có giờ mùa hè), không phụ thuộc múi giờ máy khách. Quá giờ chốt thì tự chuyển sang ngày kia (D+2).

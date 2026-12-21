@@ -5,16 +5,20 @@ import {
   FLOWER_DELIVERY_SLOTS,
   FLOWER_MAX_DAYS_AHEAD,
   flowerSlotAvailable,
+  pickFlowerSlotForDate,
   validateFlowerOrder,
   type FlowerOrderInput,
 } from '@tubutree/app-core/flower-zone';
+import { flowerExpressCountdown } from '@tubutree/shared-types';
+import { useServerNow } from '../hooks/use-server-now';
+import { serverNow } from '../utils/server-clock';
 import { Box } from './ui/box';
 import { Chip } from './ui/chip';
 import { Input } from './ui/input';
 import { Text } from './ui/text';
 
 const VN_OFFSET_MS = 7 * 3_600_000;
-const vnIso = (plusDays = 0) => new Date(Date.now() + VN_OFFSET_MS + plusDays * 86_400_000).toISOString().slice(0, 10);
+const vnIso = (now: Date, plusDays = 0) => new Date(now.getTime() + VN_OFFSET_MS + plusDays * 86_400_000).toISOString().slice(0, 10);
 
 interface Props {
   value: FlowerOrderInput;
@@ -33,15 +37,17 @@ const Err = ({ children }: { children: string }) => (
 /** Thiệp, người nhận, ngày và khung giao hoả tốc 2 giờ (08:00–20:00) của đơn Hoa. Logic kiểm ở app-core, dùng chung với web và máy chủ. */
 export function FlowerOrderFields({ value, onChange, showErrors = false, disabled = false }: Props) {
   const id = useId();
-  const result = validateFlowerOrder(value);
+  // Giờ máy chủ đã đồng bộ: khung bị khoá, dòng đếm ngược và lỗi ô cùng một mốc với luật máy chủ.
+  const now = useServerNow();
+  const result = validateFlowerOrder(value, now);
   const errors = showErrors && !result.ok ? result.errors : {};
   const set = (patch: Partial<FlowerOrderInput>) => onChange({ ...value, ...patch });
   const date = value.deliveryDate ?? '';
   const slot = value.deliverySlot ?? '';
   const card = value.cardMessage ?? '';
-  const isToday = date === vnIso();
-  const openToday = FLOWER_DELIVERY_SLOTS.filter((s) => flowerSlotAvailable(date, s)).length;
-  const hint = isToday ? (openToday > 0 ? 'Giao hoả tốc hôm nay: chọn khung bắt đầu sau ít nhất 2 giờ kể từ bây giờ.' : 'Hôm nay đã hết khung hoả tốc. Bạn chọn ngày mai nhé.') : null;
+  const today = vnIso(now);
+  const express = flowerExpressCountdown(now);
+  const hint = date === today ? (express.open ? express.text : 'Hôm nay đã hết khung hoả tốc. Bạn chọn ngày mai nhé.') : null;
   const length = [...card].length;
 
   return (
@@ -75,7 +81,7 @@ export function FlowerOrderFields({ value, onChange, showErrors = false, disable
       {errors.recipientName && <Err>{errors.recipientName}</Err>}
       <Input label="Số điện thoại người nhận" type="tel" inputMode="tel" autoComplete="off" inputClassName="tubu-nums" value={value.recipientPhone ?? ''} disabled={disabled} status={errors.recipientPhone ? 'error' : undefined} onChange={(e) => set({ recipientPhone: e.target.value })} />
       {errors.recipientPhone && <Err>{errors.recipientPhone}</Err>}
-      <Input label="Ngày giao" type="date" min={vnIso()} max={vnIso(FLOWER_MAX_DAYS_AHEAD)} value={date} disabled={disabled} status={errors.deliveryDate ? 'error' : undefined} onChange={(e) => set({ deliveryDate: e.target.value })} />
+      <Input label="Ngày giao" type="date" min={today} max={vnIso(now, FLOWER_MAX_DAYS_AHEAD)} value={date} disabled={disabled} status={errors.deliveryDate ? 'error' : undefined} onChange={(e) => set({ deliveryDate: e.target.value, deliverySlot: pickFlowerSlotForDate(e.target.value, slot, new Date(serverNow())) })} />
       {errors.deliveryDate && <Err>{errors.deliveryDate}</Err>}
 
       <div id={`${id}-slots`} style={{ marginTop: 'var(--space-stack-sm)' }}>
@@ -83,13 +89,13 @@ export function FlowerOrderFields({ value, onChange, showErrors = false, disable
       </div>
       <div role="group" aria-labelledby={`${id}-slots`} style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--space-stack-xs)' }}>
         {FLOWER_DELIVERY_SLOTS.map((s) => (
-          <Chip key={s} variant="choice" selected={slot === s} disabled={disabled || !flowerSlotAvailable(date, s)} onPress={() => set({ deliverySlot: s })}>
+          <Chip key={s} variant="choice" selected={slot === s} disabled={disabled || !flowerSlotAvailable(date, s, now)} onPress={() => set({ deliverySlot: s })}>
             {s.replace('-', ' – ')}
           </Chip>
         ))}
       </div>
       {hint && (
-        <div role="status" data-testid="flower-express-hint">
+        <div role={express.open ? 'timer' : 'status'} data-testid="flower-express-hint">
           <Text variant="caption" tone="secondary">{hint}</Text>
         </div>
       )}

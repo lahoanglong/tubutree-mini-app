@@ -1,5 +1,5 @@
 
-import { FLOWER_LEAD_MINUTES, flowerExpressPolicy, ZONE_PROMISE_COPY, type ZonePromiseForm } from './zone-promise-copy';
+import { FLOWER_LEAD_MINUTES, flowerCountdownText, flowerExpressPolicy, formatMinutesLeft, ZONE_PROMISE_COPY, type ZonePromiseForm } from './zone-promise-copy';
 
 /**
  * Khu Hoa & Quà tặng ("Giao bởi La Vie Est Belle - Flower & Gift"). Module thuần dùng chung web, Mini App và API:
@@ -137,6 +137,48 @@ export function flowerExpressOpenAt(vnMinutes: number): boolean {
     const m = /^(\d{2}):(\d{2})-/.exec(slot);
     return !!m && Number(m[1]) * 60 + Number(m[2]) >= vnMinutes + FLOWER_LEAD_MINUTES;
   });
+}
+
+export interface FlowerExpressCountdown {
+  /** Hôm nay còn khung hoả tốc nhận đơn đặt ngay bây giờ (giờ Việt Nam). */
+  open: boolean;
+  /** Phút còn lại để đặt kịp khung `slot`, làm tròn lên (0 khi hết khung). */
+  minutesLeft: number;
+  slot: FlowerDeliverySlot | null;
+  /** Giờ bắt đầu khung, HH:MM. */
+  slotStart: string | null;
+  text: string | null;
+}
+
+const FLOWER_CLOSED: FlowerExpressCountdown = { open: false, minutesLeft: 0, slot: null, slotStart: null, text: null };
+
+/**
+ * Đếm ngược giao Hoa hoả tốc trong ngày: khung sớm nhất còn kịp và số phút còn lại để đặt. Hạn đặt là đúng giờ bắt đầu − FLOWER_LEAD_MINUTES (tròn phút).
+ * Máy chủ (`flowerSlotAvailable`) còn nhận thêm tới hết phút đó: phần dư ấy là biên cho khách bấm đặt và đường truyền, nên không bao giờ mời một khung
+ * mà máy chủ sẽ từ chối. `now` nên là giờ máy chủ đã đồng bộ.
+ */
+export function flowerExpressCountdown(now: Date): FlowerExpressCountdown {
+  const vn = new Date(now.getTime() + 7 * 3_600_000);
+  const secondsIntoDay = vn.getUTCHours() * 3600 + vn.getUTCMinutes() * 60 + vn.getUTCSeconds() + vn.getUTCMilliseconds() / 1000;
+  for (const slot of FLOWER_DELIVERY_SLOTS) {
+    const start = slot.slice(0, 5);
+    const [h, m] = start.split(':').map(Number) as [number, number];
+    const secondsLeft = (h * 60 + m - FLOWER_LEAD_MINUTES) * 60 - secondsIntoDay;
+    if (secondsLeft <= 0) continue;
+    const minutesLeft = Math.ceil(secondsLeft / 60);
+    return { open: true, minutesLeft, slot, slotStart: start, text: flowerCountdownText(formatMinutesLeft(minutesLeft), start) };
+  }
+  return FLOWER_CLOSED;
+}
+
+/**
+ * Khung nên chọn sẵn khi khách đổi sang ngày `date`: khung đang chọn còn giao được thì giữ; ngày là hôm nay thì lấy đúng khung dòng đếm ngược đang mời
+ * (hết khung thì bỏ chọn); ngày khác mà chưa chọn thì để trống, vì quà hẹn ngày thường có giờ tặng riêng.
+ */
+export function pickFlowerSlotForDate(date: string, current: string, now: Date = new Date()): string {
+  if (current && flowerSlotAvailable(date, current, now)) return current;
+  if (date !== vnToday(now)) return current;
+  return flowerExpressCountdown(now).slot ?? '';
 }
 
 /** Chỉ được hứa "Hoả tốc" khi hàm này đúng; `now` nên là giờ máy chủ (`serverNow()`), không phải đồng hồ máy khách. */

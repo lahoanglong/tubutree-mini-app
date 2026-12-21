@@ -43,12 +43,38 @@ describe('FlowerOrderFields (Mini)', () => {
     expect(screen.getByRole('button', { name: 'Sinh nhật' }).getAttribute('aria-pressed')).toBe('true');
   });
 
-  it('chọn hôm nay lúc 10:00: khung bắt đầu trước 12:00 bị khoá, nêu rõ luật 2 giờ', () => {
+  it('chọn hôm nay lúc 10:00: khung bắt đầu trước 12:00 bị khoá, một dòng đếm ngược tới khung hoả tốc sớm nhất', () => {
     render(<Harness initial={{ deliveryDate: TODAY }} />);
     expect((screen.getByRole('button', { name: '08:00 – 10:00' }) as HTMLButtonElement).disabled).toBe(true);
     expect((screen.getByRole('button', { name: '10:00 – 12:00' }) as HTMLButtonElement).disabled).toBe(true);
     expect((screen.getByRole('button', { name: '12:00 – 14:00' }) as HTMLButtonElement).disabled).toBe(false);
-    expect(screen.getByTestId('flower-express-hint').textContent).toContain('ít nhất 2 giờ');
+    // Đúng 10:00 là hạn đặt khung 12:00 (máy chủ còn nhận tới hết phút này, làm biên), nên dòng mời khung 14:00.
+    expect(screen.getByTestId('flower-express-hint').textContent).toBe('Đặt trong 2h00p nữa để giao hoả tốc khung 14:00 hôm nay');
+  });
+
+  it('chưa chọn ngày: không có dòng (lịch giao ở trang sản phẩm đã nói)', () => {
+    vi.setSystemTime(new Date('2026-12-10T02:15:00Z'));
+    render(<Harness />);
+    expect(screen.queryByTestId('flower-express-hint')).toBeNull();
+  });
+
+  it('đổi ngày đọc giờ mới ngay, không dùng nhịp đồng hồ cũ: qua hạn 10:00 thì tự chọn khung 14:00', () => {
+    vi.setSystemTime(new Date('2026-12-10T02:59:40Z')); // 09:59:40 giờ VN, lúc vẽ khung 12:00 còn kịp
+    render(<Harness initial={{ deliveryDate: TOMORROW }} />);
+    vi.setSystemTime(new Date('2026-12-10T03:00:10Z')); // 10:00:10, chưa tới nhịp vẽ lại
+    fireEvent.change(screen.getByLabelText('Ngày giao'), { target: { value: TODAY } });
+    expect(latest.deliverySlot).toBe('14:00-16:00');
+  });
+
+  it('đổi ngày sang hôm nay: tự chọn khung hoả tốc sớm nhất; khung đã chọn còn kịp thì giữ', () => {
+    vi.setSystemTime(new Date('2026-12-10T02:15:00Z')); // 09:15 giờ VN
+    const { unmount } = render(<Harness initial={{ deliveryDate: TOMORROW, deliverySlot: '08:00-10:00' }} />);
+    fireEvent.change(screen.getByLabelText('Ngày giao'), { target: { value: TODAY } });
+    expect(latest).toMatchObject({ deliveryDate: TODAY, deliverySlot: '12:00-14:00' });
+    unmount();
+    render(<Harness initial={{ deliveryDate: TOMORROW, deliverySlot: '16:00-18:00' }} />);
+    fireEvent.change(screen.getByLabelText('Ngày giao'), { target: { value: TODAY } });
+    expect(latest.deliverySlot).toBe('16:00-18:00');
   });
 
   it('chọn ngày mai: mọi khung mở, không có gợi ý hoả tốc', () => {
