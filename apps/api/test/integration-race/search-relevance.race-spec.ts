@@ -82,6 +82,7 @@ describe('Tìm kiếm tiếng Việt: đúng món chuyển đổi cao nhất, d�
       data: rows.map((r) => ({
         id: r.id,
         pancakeId: `${r.id}-pc`,
+        brand: 'Khác',
         slug: `${P}-${r.key}`,
         name: r.name,
         description: P,
