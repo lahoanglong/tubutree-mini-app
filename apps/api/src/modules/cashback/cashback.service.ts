@@ -17,6 +17,7 @@ import { TrackCron } from '../../common/cron-run/track-cron';
 import { isRealUser } from '../../common/real-user';
 import { notifyAdmins } from '../../common/notify-admins';
 import { productUrlMatchesMerchant } from './cashback-hosts';
+import { CASHBACK_SELF_REVIEW_BLOCKED_ACTION, CASHBACK_SELF_REVIEW_MESSAGE, cashbackSelfReviewReason } from './cashback-self-review';
 
 /**
  * Cashback sàn ngoài (Build Spec §9, §15 cashback.*). Provider-agnostic: I/O vendor nằm ở
@@ -271,9 +272,7 @@ export class CashbackService {
   async adminReview(adminId: string, id: string, status: 'CONFIRMED' | 'REJECTED', note?: string, opts: { byStaff?: boolean } = {}) {
     const existing = await this.prisma.cashbackTransaction.findUnique({ where: { id } });
     if (!existing) throw new NotFoundException('Không tìm thấy giao dịch cashback.');
-    if (opts.byStaff && existing.userId === adminId) {
-      throw new ForbiddenException('Không duyệt hoàn tiền của chính mình — nhờ quản trị viên.');
-    }
+    if (opts.byStaff) await this.forbidSelfReview(adminId, existing, status);
     if (existing.status === 'PAID') {
       throw new BadRequestException('Giao dịch đã trả về Ví — không đổi được trạng thái.');
     }
@@ -297,6 +296,30 @@ export class CashbackService {
       `${opts.byStaff ? 'Kế toán' : 'Admin'} ${adminId} đặt cashback ${existing.merchantOrderId} (${existing.provider}): ${existing.status} → ${status}${note ? ` — ${note}` : ''}`,
     );
     return this.prisma.cashbackTransaction.findUnique({ where: { id } });
+  }
+
+  /**
+   * Kế toán không duyệt khoản của chính mình, kể cả qua tài khoản đã gộp hay tài khoản khác cùng SĐT. Lần bị chặn ghi vào
+   * admin_audit_logs để chủ shop thấy ai đã thử; ghi sổ lỗi thì vẫn chặn (lỗi ghi sổ không được mở đường duyệt).
+   */
+  private async forbidSelfReview(actorId: string, row: { id: string; userId: string; status: string; merchantOrderId: string; provider: string }, requested: 'CONFIRMED' | 'REJECTED'): Promise<void> {
+    const reason = await cashbackSelfReviewReason(this.prisma, actorId, row.userId);
+    if (!reason) return;
+    try {
+      await this.prisma.adminAuditLog.create({
+        data: {
+          actorId,
+          action: CASHBACK_SELF_REVIEW_BLOCKED_ACTION,
+          targetType: 'CASHBACK_TRANSACTION',
+          targetIds: [row.id],
+          payload: { reason, ownerUserId: row.userId, requestedStatus: requested, fromStatus: row.status, merchantOrderId: row.merchantOrderId, provider: row.provider },
+        },
+      });
+    } catch (e) {
+      this.logger.error(`Không ghi được nhật ký chặn tự duyệt cashback ${row.id}: ${safeErrorText(e)}`);
+    }
+    this.logger.warn(`Chặn Kế toán ${actorId} tự duyệt cashback ${row.merchantOrderId} (${row.provider}): ${reason}`);
+    throw new ForbiddenException({ code: 'SELF_ACTION', message: CASHBACK_SELF_REVIEW_MESSAGE });
   }
 
   /** Chuyển trạng thái 1 giao dịch cashback đã tồn tại theo sự kiện mới (idempotent, atomic). */
