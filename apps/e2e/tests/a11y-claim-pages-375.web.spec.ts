@@ -201,6 +201,7 @@ for (const width of [375, 320] as const) {
       quietShell(api);
       await page.goto('/dang-nhap');
       await expect(page.getByTestId('login-benefit').or(page.locator('input[type="tel"]')).first()).toBeVisible({ timeout: 20_000 });
+      await expect(page.getByRole('button', { name: 'Đăng nhập với Zalo' })).toBeVisible();
       expect(await findings(page, `${width}-dang-nhap`)).toEqual([]);
     });
 

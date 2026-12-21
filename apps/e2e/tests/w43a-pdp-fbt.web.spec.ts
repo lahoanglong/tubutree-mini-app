@@ -233,7 +233,7 @@ test.describe('Web khách 320×568: nút Thêm combo vào giỏ không cắt t�
     test.skip(testInfo.project.name !== 'Web Customer', 'tự đặt khổ 320px, chỉ chạy một lần');
   });
 
-  test('tổng 7 chữ số: nhãn đủ chữ trên một dòng, nút 48px', async ({ page, api, request }) => {
+  test('tổng dưới 1.000.000đ: nhãn đủ chữ trên một dòng, nút 48px', async ({ page, api, request }) => {
     const p = (await product(request))!;
     mockPdp(api, p);
     await openPdp(page, api, p);
