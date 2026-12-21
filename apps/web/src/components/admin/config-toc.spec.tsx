@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { act } from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { click, render, type Rendered } from '@/test-utils/dom';
 import { CONFIG_SECTIONS, ConfigToc } from './config-toc';
@@ -85,6 +86,24 @@ describe('ConfigToc (R70)', () => {
     const { onOpenTechnical } = mount();
     expect(onOpenTechnical).toHaveBeenCalledTimes(1);
     expect(scrolled).toEqual(['cai-dat-ky-thuat']);
+  });
+
+  it('mở trang có #anchor khi cấu hình chưa về: chờ ready rồi mới cuộn', () => {
+    window.history.replaceState(null, '', '/admin?tab=config#luat-doi-tac');
+    const tree = (ready: boolean) => (
+      <div>
+        <ConfigToc onOpenTechnical={vi.fn()} ready={ready} />
+        {CONFIG_SECTIONS.map((s) => (
+          <div key={s.id} id={s.id} />
+        ))}
+      </div>
+    );
+    const client = new QueryClient();
+    const r = render(tree(false), client);
+    mounted = r;
+    expect(scrolled).toEqual([]);
+    act(() => r.root.render(<QueryClientProvider client={client}>{tree(true)}</QueryClientProvider>));
+    expect(scrolled).toEqual(['luat-doi-tac']);
   });
 
   it('hash lạ hoặc không có: không cuộn', () => {

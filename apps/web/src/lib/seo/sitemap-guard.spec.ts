@@ -43,9 +43,9 @@ const sitemapXml = (locs: string[]) =>
   `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${locs.map((l) => `<url><loc>${l.replace(/&/g, '&amp;')}</loc></url>`).join('')}</urlset>`;
 
 describe('danh sách trang chính sách', () => {
-  it('trùng LEGAL_SLUGS của app-core (5 trang của hồ sơ Bộ Công Thương)', () => {
+  it('trùng LEGAL_SLUGS của app-core (8 trang của hồ sơ Bộ Công Thương)', () => {
     expect([...LEGAL_SLUGS]).toEqual([...APP_LEGAL_SLUGS]);
-    expect(LEGAL_SLUGS).toHaveLength(5);
+    expect(LEGAL_SLUGS).toHaveLength(8);
   });
 });
 
@@ -188,18 +188,18 @@ describe('tín hiệu của trang', () => {
 describe('analyzeLocs — danh sách URL của sitemap', () => {
   const base = [`${SITE}/`, `${SITE}/gioi-thieu`, ...LEGAL_LOCS];
 
-  it('đủ trang chủ + 5 trang chính sách, đúng host: chỉ PASS; đếm theo loại', () => {
+  it('đủ trang chủ + 8 trang chính sách, đúng host: chỉ PASS; đếm theo loại', () => {
     const { counts, findings } = analyzeLocs([...base, `${SITE}/san-pham/a`, `${SITE}/san-pham?category=c`], SITE);
     expect(fails(findings)).toEqual([]);
-    expect(findings).toContainEqual({ check: 'legal', level: 'PASS', message: 'đủ 5 trang chính sách /chinh-sach/*' });
-    expect(counts).toEqual({ home: 1, static: 1, legal: 5, product: 1, category: 1 });
+    expect(findings).toContainEqual({ check: 'legal', level: 'PASS', message: 'đủ 8 trang chính sách /chinh-sach/*' });
+    expect(counts).toEqual({ home: 1, static: 1, legal: 8, product: 1, category: 1 });
   });
 
   it('thiếu trang chính sách: FAIL kể tên từng trang thiếu', () => {
     const { findings } = analyzeLocs(base.filter((l) => !/doi-tra|bao-mat/.test(l)), SITE);
     const legal = fails(findings);
     expect(legal).toHaveLength(1);
-    expect(legal[0]).toContain('thiếu 2/5 trang chính sách: /chinh-sach/bao-mat, /chinh-sach/doi-tra');
+    expect(legal[0]).toContain('thiếu 2/8 trang chính sách: /chinh-sach/bao-mat, /chinh-sach/doi-tra');
   });
 
   it('URL host lạ (app.*, localhost) và thiếu trang chủ là FAIL; URL trùng là WARN', () => {
@@ -244,15 +244,15 @@ describe('runGuard — máy chủ giả', () => {
     const { request, calls } = healthy();
     const report = await runGuard({ base: 'http://localhost:3999', canonical: SITE, request });
     expect(fails(report.findings)).toEqual([]);
-    expect(report.checked).toBe(9);
+    expect(report.checked).toBe(12);
     expect(report.findings.at(-1)).toMatchObject({ check: 'pages', level: 'PASS' });
-    expect(report.findings.at(-1)!.message).toMatch(/^9\/9 URL đạt/);
+    expect(report.findings.at(-1)!.message).toMatch(/^12\/12 URL đạt/);
     expect(calls.every((c) => c.startsWith('http://localhost:3999/'))).toBe(true);
     expect(calls).toContain('http://localhost:3999/san-pham?category=c1');
   });
 
   it('site hỏng: báo từng URL lỗi và trang chính sách thiếu', async () => {
-    const locs = [`${SITE}/`, `${SITE}/gioi-thieu`, `${SITE}/cau-chuyen`, `${SITE}/gio-hang`, ...LEGAL_LOCS.slice(0, 4)];
+    const locs = [`${SITE}/`, `${SITE}/gioi-thieu`, `${SITE}/cau-chuyen`, `${SITE}/gio-hang`, ...LEGAL_LOCS.filter((l) => !l.endsWith('/thanh-toan'))];
     const { request } = healthy(
       {
         '/gioi-thieu': { status: 301, headers: {}, location: `${SITE}/ve-chung-toi`, body: '' },
@@ -265,8 +265,8 @@ describe('runGuard — máy chủ giả', () => {
     expect(msgs).toContain(`/gioi-thieu: HTTP 301 chuyển hướng → ${SITE}/ve-chung-toi; sitemap phải khai URL cuối`);
     expect(msgs).toContain(`/cau-chuyen: canonical ${SITE}/ khác URL của sitemap`);
     expect(msgs).toContain('/gio-hang: robots.txt chặn (Disallow: /gio-hang)');
-    expect(msgs.some((m) => m.startsWith('thiếu 1/5 trang chính sách: /chinh-sach/thanh-toan'))).toBe(true);
-    expect(msgs.some((m) => m.startsWith('5/8 URL đạt'))).toBe(true);
+    expect(msgs.some((m) => m.startsWith('thiếu 1/8 trang chính sách: /chinh-sach/thanh-toan'))).toBe(true);
+    expect(msgs.some((m) => m.startsWith('8/11 URL đạt'))).toBe(true);
   });
 
   it('/sitemap.xml không 200: FAIL và dừng; robots.txt thiếu chỉ WARN', async () => {
@@ -299,7 +299,7 @@ describe('runGuard — máy chủ giả', () => {
     const { request } = healthy({ '/sitemap.xml': ok(index), '/sitemap/0.xml': ok(sitemapXml(locs)) }, locs);
     const report = await runGuard({ base: SITE, request });
     expect(fails(report.findings)).toEqual([]);
-    expect(report.checked).toBe(6);
+    expect(report.checked).toBe(9);
   });
 });
 
@@ -356,7 +356,7 @@ describe('dòng lệnh trên máy chủ HTTP thật', () => {
     brokenLegal = false;
     const { stdout } = await run(process.execPath, [SCRIPT, '--base', base, '--canonical', SITE], { timeout: 30_000 });
     expect(stdout).toContain('KẾT LUẬN: ĐẠT.');
-    expect(stdout).toContain('7/7 URL đạt');
+    expect(stdout).toContain('10/10 URL đạt');
   });
 
   it('trang chính sách chuyển hướng (fetch không tự đi theo): mã thoát 1, JSON có FAIL đúng URL', async () => {

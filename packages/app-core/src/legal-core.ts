@@ -1,7 +1,7 @@
 /** "199.000đ". */
 export const legalVnd = (n: number): string => `${n.toLocaleString('vi-VN')}đ`;
 
-export const LEGAL_SLUGS = ['dieu-khoan', 'bao-mat', 'doi-tra', 'van-chuyen', 'thanh-toan'] as const;
+export const LEGAL_SLUGS = ['dieu-khoan', 'bao-mat', 'doi-tra', 'van-chuyen', 'thanh-toan', 'gia', 'khieu-nai', 'dieu-kien-cung-cap'] as const;
 export type LegalSlug = (typeof LEGAL_SLUGS)[number];
 
 export const LEGAL_PAGES: Record<LegalSlug, { title: string; footerLabel: string; description: string }> = {
@@ -29,6 +29,21 @@ export const LEGAL_PAGES: Record<LegalSlug, { title: string; footerLabel: string
     title: 'Chính sách và hình thức thanh toán',
     footerLabel: 'Thanh toán',
     description: 'Các hình thức thanh toán khi mua trên Tubu Tree, cách hoàn tiền và cách Tubu Tree giữ an toàn cho giao dịch của bạn.',
+  },
+  gia: {
+    title: 'Chính sách giá',
+    footerLabel: 'Chính sách giá',
+    description: 'Cách Tubu Tree niêm yết giá, tính phí vận chuyển, áp dụng khuyến mãi và xử lý khi giá hiển thị sai. Xem trước khi đặt hàng để biết số tiền phải trả.',
+  },
+  'khieu-nai': {
+    title: 'Phương thức tiếp nhận và giải quyết phản ánh, khiếu nại',
+    footerLabel: 'Khiếu nại',
+    description: 'Cách gửi phản ánh, khiếu nại tới Tubu Tree, các bước xử lý, thời hạn phản hồi và nơi bạn có thể nhờ hỗ trợ nếu chưa đồng ý với kết quả.',
+  },
+  'dieu-kien-cung-cap': {
+    title: 'Điều kiện và hạn chế cung cấp hàng hoá',
+    footerLabel: 'Điều kiện cung cấp',
+    description: 'Phạm vi giao hàng, giới hạn số lượng, hình thức thanh toán áp dụng và các trường hợp Tubu Tree có thể từ chối hoặc huỷ đơn khi mua trên Tubu Tree.',
   },
 };
 
@@ -145,25 +160,29 @@ export function footerCompanyLine(company?: CompanyRegistrationInput | null): st
 
 /**
  * Lối vào chính sách ở chân trang theo danh mục Bộ Công Thương yêu cầu (hướng dẫn mua hàng, thanh toán, vận chuyển, đổi trả, kiểm hàng, bảo
- * mật thông tin), thêm điều khoản sử dụng. Hướng dẫn mua hàng và kiểm hàng là một mục trong trang điều khoản / đổi trả, trỏ thẳng bằng neo
+ * mật thông tin, giải quyết khiếu nại), thêm điều khoản sử dụng. Hướng dẫn mua hàng, kiểm hàng và khiếu nại là một mục trong trang điều khoản / đổi trả, trỏ thẳng bằng neo
  * (`legalHeadingIds`).
  */
 export const FOOTER_POLICY_LINKS: readonly { label: string; slug: LegalSlug; anchor?: string }[] = [
   { label: 'Hướng dẫn mua hàng', slug: 'dieu-khoan', anchor: 'dat-hang' },
+  { label: 'Chính sách giá', slug: 'gia' },
   { label: 'Thanh toán', slug: 'thanh-toan' },
   { label: 'Vận chuyển', slug: 'van-chuyen' },
+  { label: 'Điều kiện cung cấp', slug: 'dieu-kien-cung-cap' },
   { label: 'Đổi trả', slug: 'doi-tra' },
   { label: 'Kiểm hàng', slug: 'doi-tra', anchor: 'kiem-hang' },
   { label: 'Bảo mật thông tin', slug: 'bao-mat' },
   { label: 'Điều khoản sử dụng', slug: 'dieu-khoan' },
+  { label: 'Khiếu nại', slug: 'khieu-nai' },
 ];
 
 const SECTION_HEADINGS = [
   { id: 'dat-hang', match: /đặt hàng/iu },
   { id: 'kiem-hang', match: /kiểm hàng/iu },
+  { id: 'khieu-nai', match: /khiếu nại/iu },
 ] as const;
 
-/** id cho các tiêu đề của một trang chính sách: tiêu đề ĐẦU TIÊN nhắc "đặt hàng" / "kiểm hàng" nhận id để chân trang trỏ thẳng tới, còn lại không có. */
+/** id cho các tiêu đề của một trang chính sách: tiêu đề ĐẦU TIÊN nhắc "đặt hàng" / "kiểm hàng" / "khiếu nại" nhận id để chân trang trỏ thẳng tới, còn lại không có. */
 export function legalHeadingIds(headings: readonly string[]): (string | undefined)[] {
   const used = new Set<string>();
   return headings.map((h) => {
@@ -247,6 +266,12 @@ export const LEGAL_DEFAULT_SHIPPING_FLAT_FEE = 19000;
 
 /** Mốc hoàn tiền chung của chính sách đổi trả và thanh toán. */
 export const LEGAL_REFUND_WORKING_DAYS = 7;
+
+/** Số ngày làm việc tối đa để giải quyết một khiếu nại (kể từ khi nhận đủ thông tin), dùng ở bản nháp trang khiếu nại. */
+export const LEGAL_COMPLAINT_WORKING_DAYS = 7;
+
+/** Tiền thu hộ tối đa của một đơn (một kiện), khớp COD_MAX_PER_ORDER của API (API không phụ thuộc app-core). */
+export const LEGAL_COD_MAX_PER_PARCEL = 5_000_000;
 
 export interface LegalSupport {
   hotline: string;
@@ -414,6 +439,15 @@ ${deliveryTimes}
 ## 3. Bảo mật giao dịch
 
 Tubu Tree không lưu số thẻ ngân hàng, không nhận mật khẩu hay mã OTP của bạn. Xem [Chính sách bảo mật](/chinh-sach/bao-mat).`,
+    gia: `## Chính sách giá
+
+Giá bằng đồng Việt Nam, hiện theo từng phân loại ở trang sản phẩm. Phí vận chuyển và tổng số tiền phải trả hiện ở bước thanh toán, trước khi bạn bấm đặt hàng. Xem [Chính sách vận chuyển](/chinh-sach/van-chuyen).`,
+    'khieu-nai': `## Phản ánh, khiếu nại
+
+Gửi qua hotline hoặc email bên dưới, kèm mã đơn và mô tả vấn đề. Tubu Tree xác nhận đã nhận và báo kết quả xử lý. Xem [Chính sách đổi trả](/chinh-sach/doi-tra).`,
+    'dieu-kien-cung-cap': `## Điều kiện cung cấp hàng hoá
+
+Tubu Tree giao tới khu vực đơn vị vận chuyển phục vụ. Hàng số lượng có hạn; Tubu Tree báo và hoàn tiền nếu phải huỷ đơn. Xem [Chính sách và hình thức thanh toán](/chinh-sach/thanh-toan).`,
   };
   return `${body[slug]}\n\n${contact}\n\n${full}`;
 }

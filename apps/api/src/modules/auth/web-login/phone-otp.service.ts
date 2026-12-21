@@ -15,7 +15,15 @@ import {
 } from './email-otp.service';
 import { EMAIL_OTP_MAX_WRONG, EMAIL_OTP_TTL_MS, emailOtpBindingHash, generateEmailOtp, isEmailOtpBinding } from './email-otp.rules';
 import type { EmailOtpLimit, EmailOtpStore } from './email-otp.store';
-import { PhoneOtpDeliveryUncertainError, PhoneOtpSenderUnavailableError, PHONE_OTP_SENDER, type PhoneOtpPurpose, type PhoneOtpSender } from './phone-otp.sender';
+import {
+  PhoneOtpDeliveryUncertainError,
+  PhoneOtpSenderUnavailableError,
+  PhoneOtpUndeliverableError,
+  PHONE_OTP_SENDER,
+  type PhoneOtpPurpose,
+  type PhoneOtpSender,
+  type PhoneOtpZaloDelivery,
+} from './phone-otp.sender';
 import { hashPhoneOtp, maskPhone, normalizePhoneVn, phoneE164, phoneIdentityHash, phoneStoreDay, phoneStoreIp } from './phone-otp.rules';
 import { TurnstileVerifier } from './turnstile';
 
@@ -24,6 +32,8 @@ export const PHONE_OTP_STORE = Symbol('PHONE_OTP_STORE');
 export const INVALID_PHONE_MESSAGE = 'Số điện thoại chưa đúng. Bạn nhập số di động Việt Nam (10 số, bắt đầu bằng 0) nhé.';
 export const PHONE_CAPTCHA_UNAVAILABLE_MESSAGE = 'Chưa kiểm tra chống spam được nên chưa gửi mã qua số điện thoại. Bạn đăng nhập bằng Zalo, Google hoặc Email nhé.';
 export const PHONE_LOGIN_UNAVAILABLE_MESSAGE = 'Đăng nhập bằng số điện thoại đang tạm ngưng. Bạn thử Google hoặc Email nhé.';
+export const PHONE_LINK_UNDELIVERABLE_MESSAGE = 'Số này chưa nhận được tin Zalo từ Tubu Tree. Bạn kiểm tra lại số hoặc dùng số khác nhé.';
+export const PHONE_OTP_USE_EMAIL_MESSAGE = 'Chưa gửi được mã qua Zalo tới số này. Bạn đăng nhập bằng Email nhé.';
 export const PHONE_OTP_WEB_ONLY_MESSAGE = 'Đăng nhập bằng số điện thoại chỉ dùng trên trang web Tubu Tree. Bạn tải lại trang rồi thử lại nhé.';
 export const PHONE_LINK_UNAVAILABLE_MESSAGE = 'Chưa gửi được mã tới số điện thoại. Bạn thử lại sau ít phút nhé.';
 export const PHONE_LINK_CAPTCHA_UNAVAILABLE_MESSAGE = 'Chưa kiểm tra chống spam được nên chưa gửi mã. Bạn thử lại sau ít phút nhé.';
@@ -83,6 +93,8 @@ export interface PhoneOtpRequestResult {
   /** Giây phải đợi trước khi bấm "Gửi lại mã". */
   resendAfterSec: number;
   expiresInSec: number;
+  /** Chỉ kênh MSS mới có: khách nhận tin thường, lời mời kết bạn hay cả hai. Không có thì web giữ chữ "đã gửi qua Zalo". */
+  zaloDelivery?: PhoneOtpZaloDelivery;
 }
 
 /**
@@ -229,10 +241,13 @@ export class PhoneOtpService {
       );
     }
 
+    let zaloDelivery: PhoneOtpZaloDelivery | undefined;
     try {
       const res = await sender.send(phoneE164(phone), code, purpose);
-      // Số không nhận được tin: vẫn trả đúng phản hồi như khi tin đi được và vẫn tính một lượt gửi (không `cancel`), để không dò được số nào có Zalo.
+      // Kênh không báo được chi tiết (ZNS...) mà số không nhận tin: trả đúng phản hồi như khi tin đi được và vẫn tính một lượt, nên các kênh đó không lộ số nào có Zalo.
+      // Riêng MSS có chủ ý báo `failed` (PhoneOtpUndeliverableError, xử lý ở nhánh catch): khách được chỉ sang Email, đổi lại mọi trần vẫn tính để chặn dò số hàng loạt.
       if (!res.delivered) this.logger.warn(`Tin mã OTP không tới được ${maskPhone(phone)} (nhà gửi ${sender.name})`);
+      zaloDelivery = res.zaloDelivery;
     } catch (err) {
       const detail = err instanceof Error ? err.message.replace(/\d{6}/g, '******') : 'lỗi không rõ';
       if (err instanceof PhoneOtpDeliveryUncertainError) {
@@ -240,12 +255,27 @@ export class PhoneOtpService {
         this.logger.warn(`Không rõ tin mã OTP tới ${maskPhone(phone)} chưa (${sender.name}): ${detail}`);
         return { phone, resendAfterSec: Math.round(started.cooldownMs / 1000), expiresInSec: Math.round(EMAIL_OTP_TTL_MS / 1000) };
       }
-      if (err instanceof PhoneOtpSenderUnavailableError) this.logger.warn(`Nhà gửi mã SĐT chưa dùng được (${sender.name}): ${detail}`);
+      const undeliverable = err instanceof PhoneOtpUndeliverableError;
+      if (undeliverable) this.logger.warn(`Tin mã OTP chưa tới được ${maskPhone(phone)} (${sender.name}): ${detail}`);
+      else if (err instanceof PhoneOtpSenderUnavailableError) this.logger.warn(`Nhà gửi mã SĐT chưa dùng được (${sender.name}): ${detail}`);
       else this.logger.error(`Gửi mã đăng nhập tới ${maskPhone(phone)} thất bại (${sender.name}): ${detail}`);
+      if (undeliverable) {
+        // MSS đã tra số và báo không tới: chỉ xoá mã, GIỮ mọi bộ đếm trần và giãn cách. Hoàn lượt ở đây sẽ cho dò số miễn phí và để một IP đốt hết trần tra số của MSS.
+        // `zone_busy` (MSS khoá gửi / hết trần tra số) không nói gì về số này: hoàn riêng trần theo số và giãn cách, vẫn giữ trần IP và tổng ngày.
+        if (err.reason === 'zone_busy') await store.cancelCodeAndNumber(slot).catch(() => undefined);
+        else await store.cancelCodeOnly(slot).catch(() => undefined);
+        // Mã gắn số có câu riêng (không có Email thay thế cho một số đang muốn gắn), nên chỉ đăng nhập mới chỉ sang Email.
+        if (purpose === 'login') {
+          throw new ServiceUnavailableException({ statusCode: 503, error: 'Service Unavailable', code: 'PHONE_OTP_USE_EMAIL', message: PHONE_OTP_USE_EMAIL_MESSAGE });
+        }
+        throw new ServiceUnavailableException({ statusCode: 503, error: 'Service Unavailable', code: PURPOSE_TEXT.link.unavailableCode, message: PHONE_LINK_UNDELIVERABLE_MESSAGE });
+      }
+      // Lỗi của nhà gửi (không phụ thuộc số): hoàn đủ lượt để khách gửi lại ngay khi nhà gửi sống lại.
       await store.cancel(slot).catch(() => undefined);
       throw this.unavailable(purpose);
     }
-    return { phone, resendAfterSec: Math.round(started.cooldownMs / 1000), expiresInSec: Math.round(EMAIL_OTP_TTL_MS / 1000) };
+    const base = { phone, resendAfterSec: Math.round(started.cooldownMs / 1000), expiresInSec: Math.round(EMAIL_OTP_TTL_MS / 1000) };
+    return zaloDelivery ? { ...base, zaloDelivery } : base;
   }
 
   /** Mã đúng thì trả số nội địa đã chuẩn hoá (mã bị xoá ngay, dùng một lần); sai/hết hạn thì ném 400 kèm mã lỗi ổn định. */

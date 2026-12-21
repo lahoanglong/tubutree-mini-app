@@ -77,6 +77,12 @@ export const MSS_ORDER_MIRROR_KEY = 'mss.order_mirror_enabled';
  */
 export const MSS_EXTERNAL_POINTS_ZALO_KEY = 'mss.external_points_zalo_enabled';
 
+/**
+ * Báo tin nhắc châm Refill (21 ngày hoặc theo chu kỳ chai) sang MSS để MSS nhắn Zalo (`POST /refill-events`, đề xuất hợp đồng refill-events v1).
+ * Không nằm trong MSS_FLAG_KEYS: MSS chưa công bố năng lực ở `GET /health`. Mặc định TẮT: tắt thì không có lời gọi MSS nào, tin trong app như cũ.
+ */
+export const MSS_REFILL_ZALO_KEY = 'mss.refill_zalo_enabled';
+
 /** Luật ghi của khoá số MSS, trải vào SystemConfigService.RANGES (cùng cách WASTE_RANGES): admin không lưu được giá trị ngoài khoảng. */
 export const MSS_CONFIG_RANGES: Record<string, { min: number; max: number; note: string; integer?: true }> = {
   [MSS_ORDER_EVENTS_ROLLOUT_PCT_KEY]: { min: 0, max: 100, note: 'phần trăm đơn được phát sự kiện tin Zalo (0 = không đơn nào)', integer: true },
@@ -99,6 +105,7 @@ export const MSS_JSON_RULES: Record<string, (value: unknown) => string | null> =
   [NOTIFY_SHORTLINKS_ENABLED_KEY]: booleanOnly,
   [MSS_ADMIN_COMMANDS_KEY]: booleanOnly,
   [MSS_EXTERNAL_POINTS_ZALO_KEY]: booleanOnly,
+  [MSS_REFILL_ZALO_KEY]: booleanOnly,
   [MSS_ADMIN_PAYMENT_COMMANDS_KEY]: booleanOnly,
   [MSS_ADMIN_COMMAND_ACTORS_KEY]: (value) =>
     Array.isArray(value) && value.length <= MSS_ADMIN_COMMAND_ACTORS_MAX && value.every((v) => typeof v === 'string' && v.trim() !== '' && v.length <= 64)

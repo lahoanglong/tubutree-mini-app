@@ -21,7 +21,16 @@ import { THEME_KEYS } from '../event-wheel.rules';
 const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const SLUG_MESSAGE = 'Đường dẫn chỉ gồm chữ thường không dấu, số và dấu gạch ngang.';
 
-export class SpinDto {
+/** Nguồn khách vào trang quay, máy khách đọc từ link (?src, utm_*, ref). Dạng bẩn bị bỏ ở service, ở đây chỉ chặn chuỗi quá dài. */
+class WheelAttributionDto {
+  @OptionalNotNull() @IsString() @MaxLength(40) source?: string;
+  @OptionalNotNull() @IsString() @MaxLength(40) campaign?: string;
+  @OptionalNotNull() @IsString() @MaxLength(40) medium?: string;
+  @OptionalNotNull() @IsString() @MaxLength(64) ref?: string;
+  @OptionalNotNull() @IsIn(['web', 'miniapp']) platform?: 'web' | 'miniapp';
+}
+
+export class SpinDto extends WheelAttributionDto {
   @IsString() @Matches(/^[A-Za-z0-9_-]{8,64}$/) key!: string;
 }
 
@@ -29,8 +38,21 @@ export class EventSlugDto {
   @IsString() @MaxLength(120) slug!: string;
 }
 
-export class EventGiftCartDto {
+export class EventGiftCartDto extends WheelAttributionDto {
   @IsBoolean() on!: boolean;
+}
+
+export class TierRulesDto {
+  @IsInt() @Min(1) @Max(1000) loyalOrders!: number;
+  @IsInt() @Min(1) @Max(3650) loyalWindowDays!: number;
+  @IsInt() @Min(1) @Max(1_000_000_000) loyalSpendVnd!: number;
+}
+
+/** Trọng số của một giải cho từng hạng khách: Mới, Đã mua, Thân thiết. */
+export class TierWeightsDto {
+  @IsInt() @Min(0) @Max(1_000_000) new!: number;
+  @IsInt() @Min(0) @Max(1_000_000) buyer!: number;
+  @IsInt() @Min(0) @Max(1_000_000) loyal!: number;
 }
 
 export class EventConfigDto {
@@ -53,6 +75,10 @@ export class EventConfigDto {
   milestones?: number[];
   @OptionalNotNull() @IsInt() @Min(1) @Max(1_000_000_000) pointsTotalCap?: number;
   @OptionalNotNull() @IsInt() @Min(1) @Max(1_000_000_000) pointsPerUserCap?: number;
+  /** Suất từng giải và trần tổng điểm mở dần theo giờ, dư cộng dồn sang sau. */
+  @OptionalNotNull() @IsBoolean() dailyPacing?: boolean;
+  @OptionalNotNull() @IsBoolean() requireZalo?: boolean;
+  @OptionalNotNull() @ValidateNested() @Type(() => TierRulesDto) tiers?: TierRulesDto;
 }
 
 class SeasonalEventFieldsDto {
@@ -97,7 +123,7 @@ export class CloneSeasonalEventDto {
   @Type(() => Date) @IsDate() endsAt!: Date;
 }
 
-export const PRIZE_TYPES = ['PHYSICAL_GIFT', 'VOUCHER', 'POINTS', 'EXTRA_SPIN'] as const;
+export const PRIZE_TYPES = ['PHYSICAL_GIFT', 'VOUCHER', 'POINTS', 'EXTRA_SPIN', 'NONE'] as const;
 
 export class SavePrizeDto {
   @OptionalNotNull() @IsString() @MaxLength(64) id?: string;
@@ -109,6 +135,10 @@ export class SavePrizeDto {
   @OptionalNotNull() @IsString() @MaxLength(120) couponCode?: string;
   @OptionalNotNull() @IsInt() @Min(1) @Max(10_000_000) pointsAmount?: number;
   @IsInt() @Min(0) @Max(1_000_000) weight!: number;
+  /** null = mọi hạng dùng `weight`. */
+  @IsOptional() @ValidateIf((_o, v) => v !== null) @ValidateNested() @Type(() => TierWeightsDto) tierWeights?:
+    | TierWeightsDto
+    | null;
   @IsOptional() @ValidateIf((_o, v) => v !== null) @IsInt() @Min(0) @Max(10_000_000) totalQuota?:
     | number
     | null;

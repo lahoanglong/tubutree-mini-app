@@ -206,6 +206,10 @@ test.describe('Admin: mở mọi mục menu với API thật', () => {
       await expect(page.getByText('Chương trình đang tắt với khách')).toBeVisible();
 
       await page.goto('/admin?tab=config');
+      // Nhóm không có cờ nào bật thì mở ra thu gọn (DB dùng chung: cờ Tái chế khác có thể đang bật nên nhóm mở sẵn).
+      const wasteGroup = page.locator('[data-flag-group="waste"] button[aria-expanded]');
+      await expect(wasteGroup).toBeVisible();
+      if ((await wasteGroup.getAttribute('aria-expanded')) === 'false') await wasteGroup.click();
       const sw = page.getByRole('switch', { name: 'Đổi rác lấy quà' });
       await expect(sw).toHaveAttribute('aria-checked', 'false');
       await sw.click();

@@ -1,6 +1,6 @@
 import type { HttpClient } from '../http';
 
-export type WheelPrizeType = 'PHYSICAL_GIFT' | 'VOUCHER' | 'POINTS' | 'EXTRA_SPIN';
+export type WheelPrizeType = 'PHYSICAL_GIFT' | 'VOUCHER' | 'POINTS' | 'EXTRA_SPIN' | 'NONE';
 
 export interface WheelMission {
   code: string;
@@ -41,10 +41,32 @@ export interface WheelState {
     endsAt: string;
     rules: string[];
     open: boolean;
+    /** Số ngày giữ quà hiện vật. API cũ chưa trả → không nêu số ngày. */
+    giftClaimExpireDays?: number;
+    /** Lượt chào mừng mỗi SĐT (nhiệm vụ LOGIN_BONUS); 0 khi tắt. API cũ chưa trả → không nêu số lượt. */
+    welcomeTickets?: number;
   };
   prizes: { id: string; label: string; type: WheelPrizeType; d: string; angle: number; text: string; fill: string }[];
   milestones: { at: number; name: string; labels: string[]; opened: boolean }[];
-  me: null | { tickets: number; spins: number; groups: WheelMissionGroup[]; gifts: WheelGift[] };
+  me: null | {
+    tickets: number;
+    spins: number;
+    groups: WheelMissionGroup[];
+    gifts: WheelGift[];
+    /** Tài khoản chưa có số điện thoại: chưa quay được. */
+    needsPhone?: boolean;
+    /** Sự kiện chỉ cho tài khoản Zalo quay mà tài khoản này đăng nhập kiểu khác (email, Google). */
+    needsZalo?: boolean;
+  };
+}
+
+/** Nguồn khách vào trang quay, đọc từ link (?src, utm_*, ref). Máy chủ bỏ giá trị sai khuôn. */
+export interface WheelAttribution {
+  source?: string;
+  campaign?: string;
+  medium?: string;
+  ref?: string;
+  platform?: 'web' | 'miniapp';
 }
 
 export interface WheelResult {
@@ -53,6 +75,8 @@ export interface WheelResult {
   label: string;
   type: WheelPrizeType;
   line: string;
+  /** Ảnh sản phẩm thật của quà hiện vật (quà gắn productId). API chưa trả hay quà không phải hiện vật → thẻ trúng vẽ hộp quà. */
+  imageUrl?: string | null;
 }
 
 export interface WheelOutcome {
@@ -92,9 +116,11 @@ const at = (slug: string) => `/event-wheel/events/${encodeURIComponent(slug)}`;
 export const fetchActiveWheel = (http: HttpClient) => http.get<{ slug: string | null }>('/event-wheel/active');
 export const fetchWheel = (http: HttpClient, slug: string) => http.get<WheelState>(at(slug));
 export const enterWheel = (http: HttpClient, slug: string) => http.post<WheelState & { welcomeText: string }>(`${at(slug)}/enter`);
-export const spinWheel = (http: HttpClient, slug: string, key: string) => http.post<WheelOutcome>(`${at(slug)}/spin`, { key });
+export const spinWheel = (http: HttpClient, slug: string, key: string, from: WheelAttribution = {}) =>
+  http.post<WheelOutcome>(`${at(slug)}/spin`, { ...from, key });
 export const openWheelChest = (http: HttpClient, slug: string, milestone: number) => http.post<WheelOutcome>(`${at(slug)}/chests/${milestone}`);
 export const startWheelMission = (http: HttpClient, slug: string, code: string) => http.post<WheelState>(`/event-wheel/missions/${encodeURIComponent(code)}/start`, { slug });
 export const claimWheelMission = (http: HttpClient, slug: string, code: string) => http.post<WheelState>(`/event-wheel/missions/${encodeURIComponent(code)}/claim`, { slug });
-export const setWheelGiftInCart = (http: HttpClient, claimId: string, on: boolean) => http.post<{ ok: true }>(`/event-wheel/gifts/${encodeURIComponent(claimId)}/cart`, { on });
+export const setWheelGiftInCart = (http: HttpClient, claimId: string, on: boolean, from: WheelAttribution = {}) =>
+  http.post<{ ok: true }>(`/event-wheel/gifts/${encodeURIComponent(claimId)}/cart`, { ...from, on });
 export const fetchCartEventGift = (http: HttpClient) => http.get<CartEventGift>('/event-wheel/cart-gift');

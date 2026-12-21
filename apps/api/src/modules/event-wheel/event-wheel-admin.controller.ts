@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Patch, Post, Put } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, Put, Query } from '@nestjs/common';
 import { Roles } from '../../common/decorators/roles.decorator';
 import {
   CloneSeasonalEventDto,
@@ -27,6 +27,17 @@ export class EventWheelAdminController {
   @Post('seed-christmas')
   seedChristmas() {
     return this.admin.seedChristmas();
+  }
+
+  @Post('presets/xmas-2026')
+  presetXmas2026() {
+    return this.admin.presetXmas2026();
+  }
+
+  /** Ô chọn quà hiện vật: phân loại đang bán, còn hàng; kèm tổng để báo số món thêm sau "Đồng bộ từ Pancake" (POST /pancake/sync). */
+  @Get('gift-products')
+  giftProducts(@Query('q') q?: string) {
+    return this.admin.giftProducts(typeof q === 'string' ? q.slice(0, 80) : '');
   }
 
   @Get('events/:id')

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { WheelMission } from '../api/event-wheel';
-import { giftShipLine, missionNow, wheelLabelPlacement, wheelStopAngle } from './event-wheel';
+import { giftShipLine, missionNow, wheelAttributionFrom, wheelCopy, wheelEnded, wheelLabelPlacement, wheelStopAngle } from './event-wheel';
 
 const mission = (over: Partial<WheelMission>): WheelMission => ({ code: 'FOLLOW_SHOPEE_TUBUTREE', title: 'x', url: null, sub: '+1 lượt', kind: 'claim', label: 'Nhận +1 lượt', waitMs: 5000, ...over });
 
@@ -34,5 +34,45 @@ describe('vòng quay sự kiện', () => {
     expect(wheelLabelPlacement(45)).toEqual({ transform: 'rotate(-45) translate(91)', anchor: 'end' });
     expect(wheelLabelPlacement(270)).toEqual({ transform: 'rotate(360) translate(-91)', anchor: 'start' });
     expect(wheelLabelPlacement(315)).toEqual({ transform: 'rotate(405) translate(-91)', anchor: 'start' });
+  });
+});
+
+describe('chữ trang quay (bản nháp 20/12 phần 2f)', () => {
+  const ev = { title: 'Vòng quay Giáng sinh Xanh 2026', endsAt: '2026-12-31T17:00:00.000Z', welcomeTickets: 3, giftClaimExpireDays: 7 };
+
+  it('khách chưa đăng nhập và khách thiếu SĐT', () => {
+    expect(wheelCopy.guest(ev)).toBe('Đăng nhập để nhận 3 lượt quay miễn phí.');
+    expect(wheelCopy.guest({ ...ev, welcomeTickets: undefined })).toBe('Đăng nhập để nhận lượt quay miễn phí.');
+    expect(wheelCopy.needPhone(ev)).toBe(
+      'Để nhận 3 lượt quay, bạn cần thêm số điện thoại vào tài khoản. Mỗi số điện thoại được quay 3 lượt và nhận tối đa 1 quà hiện vật.',
+    );
+    expect(wheelCopy.addPhone).toBe('Thêm số điện thoại');
+  });
+
+  it('hết lượt, mở rương, kết thúc (ngày cuối theo giờ VN)', () => {
+    expect(wheelCopy.outOfTickets(ev)).toBe('Bạn đã dùng hết 3 lượt quay. Cảm ơn bạn đã tham gia! Quà và mã của bạn nằm trong Túi quà.');
+    expect(wheelCopy.chestReady(3, 'Rương Bạc')).toBe('Bạn đã quay đủ 3 lượt! Mở Rương Bạc để nhận thêm một món quà nhỏ.');
+    expect(wheelCopy.ended(ev)).toBe(
+      'Vòng quay Giáng sinh Xanh 2026 đã kết thúc ngày 31/12. Quà đã trúng vẫn giữ đủ 7 ngày, mã giảm giá vẫn dùng được tới hạn ghi trên mã.',
+    );
+  });
+
+  it('đã hết hay chưa mở: so với endsAt', () => {
+    expect(wheelEnded(ev, Date.parse('2027-01-01T00:00:00+07:00'))).toBe(true);
+    expect(wheelEnded(ev, Date.parse('2026-12-31T23:59:00+07:00'))).toBe(false);
+  });
+});
+
+describe('nguồn mời của trang quay', () => {
+  it('đọc src/utm/ref từ link, bỏ giá trị bẩn, thiếu nguồn thì null', () => {
+    expect(wheelAttributionFrom(new URLSearchParams('src=zalo-ban-be&utm_campaign=xmas-wheel-2026&utm_medium=tin-nhan&ref=ABC12'))).toEqual({
+      source: 'zalo-ban-be',
+      campaign: 'xmas-wheel-2026',
+      medium: 'tin-nhan',
+      ref: 'ABC12',
+    });
+    expect(wheelAttributionFrom(new URLSearchParams('utm_source=Facebook'))).toEqual({ source: 'facebook' });
+    expect(wheelAttributionFrom(new URLSearchParams('src=<script>&ref=a b'))).toBeNull();
+    expect(wheelAttributionFrom(new URLSearchParams(''))).toBeNull();
   });
 });

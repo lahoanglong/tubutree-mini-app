@@ -48,6 +48,11 @@ function LoginInner() {
   const [redirecting, setRedirecting] = useState<Redirecting>(null);
   // Thứ tự Zalo đầu: Email thu gọn thành liên kết, bấm mới mở form.
   const [emailOpen, setEmailOpen] = useState(false);
+  const [emailFocus, setEmailFocus] = useState(0);
+  const switchToEmail = () => {
+    setEmailOpen(true);
+    setEmailFocus((n) => n + 1);
+  };
   // Cùng cache với Trang chủ; lỗi hay thiếu số thì không hứa gì (không có số dự phòng), các nút đăng nhập vẫn dùng bình thường.
   const cfgQ = useQuery({ ...publicConfigQuery(coreHttp), staleTime: 5 * 60_000, retry: false });
   const cfg = cfgQ.data;
@@ -184,13 +189,13 @@ function LoginInner() {
               )}
               {phoneOn && (
                 <div className="w-full rounded-card border border-stone-200 p-3">
-                  <PhoneLoginForm onStart={trackStart} onLoggedIn={onEmailLoggedIn} captchaSiteKey={cfg?.turnstileSiteKey ?? null} />
+                  <PhoneLoginForm onStart={trackStart} onLoggedIn={onEmailLoggedIn} onUseEmail={emailOn ? switchToEmail : undefined} captchaSiteKey={cfg?.turnstileSiteKey ?? null} />
                 </div>
               )}
               {emailOn &&
                 (emailOpen ? (
                   <div className="mt-2 w-full">
-                    <EmailLoginForm onStart={trackStart} onLoggedIn={onEmailLoggedIn} captchaSiteKey={cfg?.turnstileSiteKey ?? null} />
+                    <EmailLoginForm onStart={trackStart} onLoggedIn={onEmailLoggedIn} captchaSiteKey={cfg?.turnstileSiteKey ?? null} focusSignal={emailFocus} />
                   </div>
                 ) : (
                   <button type="button" onClick={() => setEmailOpen(true)} className={`${INLINE_LINK} self-center`}>

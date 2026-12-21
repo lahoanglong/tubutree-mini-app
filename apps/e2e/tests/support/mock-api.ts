@@ -395,6 +395,10 @@ export const test = base.extend<{ api: MockApi; visualCapture: void }>({
       api.fallback('GET', '/me/data-export', reply(404, { statusCode: 404, message: 'Not Found' }));
       api.fallback('GET', '/me/subscriptions/boxes', []);
       api.fallback('GET', '/meal-kits', reply(404, { statusCode: 404, message: 'Not Found' }));
+      // Lượt quay thêm (nhiệm vụ, đố vui, Phân loại rác): mặc định như PROD khi cờ event_quests.enabled tắt.
+      api.fallback('GET', '/event-quests/:slug', { enabled: false });
+      api.fallback('GET', '/event-quests/:slug/quiz', reply(404, { statusCode: 404, message: 'Sự kiện chưa mở hoặc đã kết thúc.' }));
+      api.fallback('GET', '/admin/event-quests/events/:id', reply(404, { statusCode: 404, message: 'Not Found' }));
       api.fallback('GET', '/staff/packing/lookup', reply(404, { statusCode: 404, message: 'Not Found' }));
       api.fallback('GET', '/staff/packing/photos', reply(404, { statusCode: 404, message: 'Not Found' }));
       api.fallback('GET', '/admin/short-links', []);
@@ -403,6 +407,7 @@ export const test = base.extend<{ api: MockApi; visualCapture: void }>({
       api.fallback('GET', '/event-wheel/cart-gift', { gift: null, suggestions: [] });
       api.fallback('GET', '/event-wheel/events/:slug', reply(404, { statusCode: 404, message: 'Not Found' }));
       api.fallback('GET', '/admin/event-wheel/events', []);
+      api.fallback('GET', '/admin/event-wheel/gift-products', { sellableCount: 0, items: [] });
       api.fallback('GET', '/admin/event-wheel/events/:id', reply(404, { statusCode: 404, message: 'Not Found' }));
       api.fallback('GET', '/admin/event-wheel/events/:id/stats', reply(404, { statusCode: 404, message: 'Not Found' }));
       api.fallback('GET', '/admin/winback-preview', { enabled: false, cap: null, eligible: 0, blockedByCap: false, days: 60, amount: 50000 });

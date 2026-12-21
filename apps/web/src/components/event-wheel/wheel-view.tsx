@@ -6,25 +6,49 @@ import {
   claimWheelMission,
   enterWheel,
   fetchActiveWheel,
+  fetchWheel,
   openWheelChest,
   setWheelGiftInCart,
   spinWheel,
   startWheelMission,
+  type WheelAttribution,
   type WheelMission,
   type WheelOutcome,
   type WheelResult,
   type WheelState,
 } from '@tubutree/app-core/api/event-wheel';
 import * as W from '@tubutree/app-core/commerce/event-wheel';
+import * as FX from '@tubutree/app-core/commerce/wheel-fx';
+import { Volume2, VolumeX } from 'lucide-react';
 import { coreHttp } from '@/lib/core-http';
+import { useOptionalAuth } from '@/lib/auth-context';
+import { sfx, useSfxMuted } from '@/lib/sfx';
+import { WinArt, WinShare } from './win-reveal';
 import { useAuthPhase } from '@/lib/auth-phase';
+import { useAuth } from '@/lib/auth-context';
 import { actionErrorText, loadErrorText } from '@/lib/error-text';
 import { ui } from '@/lib/guest-ui';
+import { usePublicConfig } from '@/lib/use-public-config';
 import { AuthLoading, LoginRequired, SessionUnavailable } from '@/components/login-required';
+import { PhoneLinkCard } from '@/components/account/phone-link-card';
 import { PageHeader } from '@/components/ui/page-header';
 import { PAGE_WIDE } from '@/lib/page-frame';
+import { EventQuestsPanel } from '@/components/event-quests/quests-panel';
 
 const GO = { products: '/san-pham', checkin: '/tai-khoan/diem-xanh', invite: '/tai-khoan' };
+const SRC_KEY = 'tubu_wheel_src';
+
+/** Nguồn mời của link đang mở; giữ trong phiên để bước đăng nhập (quay lại trang không còn `?src`) không làm mất nguồn. */
+function wheelSource(): WheelAttribution {
+  try {
+    const fresh = W.wheelAttributionFrom(new URLSearchParams(window.location.search));
+    if (fresh) sessionStorage.setItem(SRC_KEY, JSON.stringify(fresh));
+    const saved = sessionStorage.getItem(SRC_KEY);
+    return { ...(saved ? (JSON.parse(saved) as WheelAttribution) : {}), platform: 'web' };
+  } catch {
+    return { platform: 'web' };
+  }
+}
 const card = 'mt-3 rounded-2xl bg-[var(--color-bg-surface)] p-4';
 const row = 'flex min-h-14 items-center gap-3';
 const sub = 'block text-caption text-[color:var(--color-text-secondary)]';
@@ -33,6 +57,9 @@ const h3 = 'font-semibold text-[color:var(--color-text-primary)]';
 export function EventWheelView({ slug: named }: { slug?: string }) {
   const phase = useAuthPhase();
   const router = useRouter();
+  const cfg = usePublicConfig();
+  const { startZaloLink } = useAuth();
+  const from = useRef<WheelAttribution>({ platform: 'web' });
   const [st, setSt] = useState<WheelState | null>(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -43,6 +70,29 @@ export function EventWheelView({ slug: named }: { slug?: string }) {
   const loadedAt = useRef(0);
   const key = useRef<string | null>(null);
   const slug = st?.event.slug ?? '';
+  const referralCode = useOptionalAuth()?.user?.referralCode;
+  const wheelEl = useRef<SVGSVGElement>(null);
+  const pointer = useRef<SVGSVGElement>(null);
+  const stopSpin = useRef<() => void>(() => undefined);
+  const muted = useSfxMuted();
+  // Kim gõ: tiếng tách, kim bật nhẹ; lúc vòng đã chậm (nửa sau) thì rung nhẹ trên máy có rung. Lúc quay nhanh đi qua vài múi mỗi khung hình nên chặn dày.
+  const onTick = useRef<(t: number) => void>(() => undefined);
+  const tickFx = useRef(
+    FX.throttle(() => {
+      sfx.play('tick');
+      (pointer.current as { animate?: (k: Keyframe[], o: number) => unknown } | null)?.animate?.(
+        [{ transform: 'translateX(-50%) rotate(0)' }, { transform: 'translateX(-50%) rotate(-18deg)' }, { transform: 'translateX(-50%) rotate(0)' }],
+        120,
+      );
+    }, 45),
+  );
+  const buzz = useRef(FX.throttle(() => navigator.vibrate?.(12), 90));
+  onTick.current = (t) => {
+    tickFx.current();
+    if (t > 0.55) buzz.current();
+  };
+
+  useEffect(() => () => stopSpin.current(), []);
 
   const apply = (next: WheelState) => {
     loadedAt.current = Date.now();
@@ -51,12 +101,22 @@ export function EventWheelView({ slug: named }: { slug?: string }) {
   const fail = (e: unknown) => setNotice(actionErrorText(e));
 
   useEffect(() => {
-    if (phase !== 'authenticated') return;
+    from.current = wheelSource();
+  }, []);
+
+  useEffect(() => {
+    if (phase !== 'authenticated' && phase !== 'guest') return;
     let alive = true;
     (named ? Promise.resolve({ slug: named }) : fetchActiveWheel(coreHttp))
       .then(async (r) => {
         if (!r.slug) {
           if (alive) setError('Hiện chưa có sự kiện quay quà nào.');
+          return;
+        }
+        // Khách chưa đăng nhập xem vòng quay, giải và thể lệ trước (bản chung, máy chủ lưu ngắn), rồi mới mời đăng nhập.
+        if (phase === 'guest') {
+          const view = await fetchWheel(coreHttp, r.slug);
+          if (alive) apply(view);
           return;
         }
         const s = await enterWheel(coreHttp, r.slug);
@@ -78,7 +138,9 @@ export function EventWheelView({ slug: named }: { slug?: string }) {
   }, [waiting]);
 
   const header = <PageHeader title="Quay quà" parentHref="/" />;
-  if (phase !== 'authenticated' || !st?.me) {
+  const returnTo = named ? `/su-kien/${named}` : '/quay-qua';
+  const guest = phase === 'guest';
+  if (phase === 'loading' || phase === 'unavailable' || !st || (!guest && !st.me)) {
     return (
       <main className={`${PAGE_WIDE} pb-8`}>
         {header}
@@ -86,8 +148,6 @@ export function EventWheelView({ slug: named }: { slug?: string }) {
           <AuthLoading />
         ) : phase === 'unavailable' ? (
           <SessionUnavailable />
-        ) : phase !== 'authenticated' ? (
-          <LoginRequired message="Đăng nhập để nhận lượt quay quà." returnTo={named ? `/su-kien/${named}` : '/quay-qua'} />
         ) : (
           <p role="status" className={`${card} text-center`}>{error || 'Đang mở vòng quay…'}</p>
         )}
@@ -95,11 +155,19 @@ export function EventWheelView({ slug: named }: { slug?: string }) {
     );
   }
 
-  const { me, prizes, event } = st;
+  const { prizes, event } = st;
+  const theme = FX.wheelTheme(event.themeKey);
+  const me = guest ? null : st.me;
+  const ended = !event.open && W.wheelEnded(event, Date.now());
+  const moreMissions = !!me?.groups.some((g) => g.items.some((m) => m.kind !== 'done'));
+  const outOfTurns = !!me && event.open && !me.needsPhone && !me.needsZalo && me.tickets < 1 && !moreMissions;
   const done = (out: WheelOutcome) => {
     apply(out.state);
     setWin(out.result);
     setBusy(false);
+    if (!FX.wheelCelebrates(out.result.type)) return;
+    sfx.play('win');
+    navigator.vibrate?.([20, 60, 30]);
   };
   const spin = async () => {
     if (busy) return;
@@ -107,11 +175,38 @@ export function EventWheelView({ slug: named }: { slug?: string }) {
     setNotice('');
     key.current ??= W.newSpinKey();
     try {
-      const out = await spinWheel(coreHttp, slug, key.current);
+      const out = await spinWheel(coreHttp, slug, key.current, from.current);
       key.current = null;
       const i = prizes.findIndex((p) => p.id === out.result.prizeId);
-      if (i >= 0) setAngle((a) => W.wheelStopAngle(a, i, prizes.length));
-      setTimeout(() => done(out), W.WHEEL_SPIN_MS);
+      const to = i >= 0 ? W.wheelStopAngle(angle, i, prizes.length) : angle;
+      // Vòng quay vẽ thẳng lên phần tử từng khung hình; state góc chỉ cập nhật lúc dừng để React không ghi đè giữa chừng.
+      stopSpin.current();
+      const still = FX.prefersReducedMotion();
+      const stopAnim = still
+        ? (setAngle(to), () => undefined)
+        : FX.animateSpin({
+            from: angle,
+            to,
+            n: prizes.length,
+            ms: W.WHEEL_SPIN_MS,
+            start: performance.now(),
+            frame: (d) => {
+              if (wheelEl.current) wheelEl.current.style.transform = `rotate(${d}deg)`;
+            },
+            tick: (t) => onTick.current(t),
+          });
+      const timer = setTimeout(
+        () => {
+          setAngle(to);
+          done(out);
+        },
+        still ? FX.WHEEL_STILL_MS : W.WHEEL_SPIN_MS,
+      );
+      // Rời trang giữa lúc quay: dừng cả hoạt ảnh lẫn hẹn giờ, để trang khác không kêu tiếng trúng hay rung.
+      stopSpin.current = () => {
+        stopAnim();
+        clearTimeout(timer);
+      };
     } catch (e) {
       // Mất mạng giữ nguyên khoá: bấm lại trả đúng kết quả lần trước thay vì trừ thêm lượt.
       if ((e as { status?: number }).status) key.current = null;
@@ -119,11 +214,13 @@ export function EventWheelView({ slug: named }: { slug?: string }) {
       setBusy(false);
     }
   };
+  const liveGift = (label: string) => me?.gifts.find((g) => (g.status === 'AVAILABLE' || g.status === 'IN_CART') && g.label === label);
   const take = async (label: string) => {
-    const gift = me.gifts.find((g) => (g.status === 'AVAILABLE' || g.status === 'IN_CART') && g.label === label);
+    const gift = liveGift(label);
     if (!gift) return;
     try {
-      await setWheelGiftInCart(coreHttp, gift.id, true);
+      // Quà trúng đã tự vào giỏ: chỉ mở giỏ.
+      if (gift.status !== 'IN_CART') await setWheelGiftInCart(coreHttp, gift.id, true, from.current);
       router.push('/gio-hang');
     } catch (e) {
       fail(e);
@@ -144,7 +241,17 @@ export function EventWheelView({ slug: named }: { slug?: string }) {
   };
 
   const top = st.milestones[st.milestones.length - 1]?.at ?? 0;
-  const chest = st.milestones.findIndex((m) => !m.opened && me.spins >= m.at);
+  const chest = me ? st.milestones.findIndex((m) => !m.opened && me.spins >= m.at) : -1;
+  const spinLabel = ended
+    ? 'Sự kiện đã kết thúc'
+    : !event.open
+      ? 'Sự kiện chưa mở'
+      : me && me.tickets > 0
+        ? `Quay (còn ${me.tickets} lượt)`
+        : moreMissions
+          ? 'Hết lượt, làm nhiệm vụ để quay tiếp'
+          : W.wheelCopy.outButton;
+  const winInCart = win?.type === 'PHYSICAL_GIFT' && liveGift(win.label)?.status === 'IN_CART';
   return (
     <main className={`${PAGE_WIDE} pb-8`}>
       {header}
@@ -154,15 +261,25 @@ export function EventWheelView({ slug: named }: { slug?: string }) {
             {notice}
           </p>
         )}
-        <div className="mt-3 rounded-2xl p-4 text-center text-white" style={{ background: event.hero }}>
-          <h2 className="font-display text-lg font-semibold">{event.title}</h2>
+        <div className="relative mt-3 rounded-2xl p-4 text-center text-white" style={{ background: event.hero }}>
+          <button
+            type="button"
+            aria-label={FX.wheelFxCopy.sound}
+            aria-pressed={!muted}
+            className="absolute right-2 top-2 flex h-11 w-11 items-center justify-center rounded-full text-white/90 hover:bg-white/15"
+            onClick={() => sfx.setMuted(!muted)}
+          >
+            {muted ? <VolumeX className="h-5 w-5" aria-hidden="true" /> : <Volume2 className="h-5 w-5" aria-hidden="true" />}
+          </button>
+          <h2 className="px-10 font-display text-lg font-semibold">{event.title}</h2>
           <div className="relative mx-auto mb-4 mt-5 w-full max-w-72">
             <svg
+              ref={wheelEl}
               viewBox="-100 -100 200 200"
               aria-hidden="true"
               data-testid="wheel"
-              className="block w-full will-change-transform motion-reduce:!transition-none"
-              style={{ transform: `rotate(${angle}deg)`, transition: `transform ${W.WHEEL_SPIN_MS}ms ${W.WHEEL_EASING}` }}
+              className="block w-full will-change-transform"
+              style={{ transform: `rotate(${angle}deg)` }}
             >
               {prizes.map((p) => (
                 <g key={p.id}>
@@ -174,26 +291,79 @@ export function EventWheelView({ slug: named }: { slug?: string }) {
               ))}
               <circle r="15" fill="white" />
             </svg>
-            <svg viewBox="0 0 20 24" aria-hidden="true" className="absolute -top-2.5 left-1/2 w-6 -translate-x-1/2">
+            <svg ref={pointer} viewBox="0 0 20 24" aria-hidden="true" className="absolute -top-2.5 left-1/2 w-6 -translate-x-1/2" style={{ transformOrigin: '50% 0' }}>
               <path d="M10 24 0 0h20Z" fill="white" stroke={event.hero} />
             </svg>
           </div>
-          <button type="button" className={`${ui.btnSecondary} w-full`} disabled={!event.open || me.tickets < 1 || busy} aria-busy={busy || undefined} onClick={spin}>
-            {!event.open ? 'Sự kiện chưa mở' : me.tickets > 0 ? `Quay (còn ${me.tickets} lượt)` : 'Hết lượt, làm nhiệm vụ để quay tiếp'}
-          </button>
+          {me && !me.needsPhone && !me.needsZalo && (
+            <button type="button" className={`${ui.btnSecondary} w-full`} disabled={!event.open || me.tickets < 1 || busy} aria-busy={busy || undefined} onClick={spin}>
+              {spinLabel}
+            </button>
+          )}
         </div>
+        {ended && <p role="status" className={`${card} text-sm text-[color:var(--color-text-primary)]`}>{W.wheelCopy.ended(event)}</p>}
+        {outOfTurns && <p role="status" className={`${card} text-sm text-[color:var(--color-text-primary)]`}>{W.wheelCopy.outOfTickets(event)}</p>}
+        {!me && (
+          <div className={card}>
+            <LoginRequired message={W.wheelCopy.guest(event)} returnTo={returnTo} />
+          </div>
+        )}
+        {me?.needsZalo && !me.needsPhone && (
+          <div className={card}>
+            <p className="text-sm text-[color:var(--color-text-primary)]">{W.wheelCopy.needZalo}</p>
+            {/* Đăng nhập Zalo trên web chờ Zalo duyệt ứng dụng (cờ auth.zalo_link_public): cờ tắt thì chỉ báo chữ. */}
+            {cfg.zaloLinkPublic === true && (
+              <button type="button" className={`${ui.btnPrimary} mt-3 w-full`} onClick={() => void startZaloLink(returnTo).catch(fail)}>
+                {W.wheelCopy.loginZalo}
+              </button>
+            )}
+          </div>
+        )}
+        {me?.needsPhone && (
+          <div className={card}>
+            <p className="text-sm text-[color:var(--color-text-primary)]">{W.wheelCopy.needPhone(event)}</p>
+            {cfg.phoneLinkEnabled === true && (
+              <PhoneLinkCard
+                embedded
+                captchaSiteKey={cfg.turnstileSiteKey}
+                onLinked={() =>
+                  // Gắn số xong: vào lại sự kiện để nhận lượt chào mừng của SĐT vừa gắn.
+                  void enterWheel(coreHttp, slug)
+                    .then((s) => {
+                      apply(s);
+                      if (s.welcomeText) setNotice(s.welcomeText);
+                    })
+                    .catch(fail)
+                }
+              />
+            )}
+          </div>
+        )}
+        {!me && (
+          <div className={card}>
+            <h3 className={h3}>Giải thưởng</h3>
+            <ul className="mt-2 space-y-1 text-sm text-[color:var(--color-text-secondary)]">
+              {[...new Set(prizes.map((p) => p.label))].map((label) => (
+                <li key={label}>{label}</li>
+              ))}
+              {st.milestones.flatMap((m) => m.labels.map((label) => <li key={`${m.at}-${label}`}>{label}</li>))}
+            </ul>
+          </div>
+        )}
         {win && (
           <div role="dialog" aria-modal="true" aria-labelledby="wheel-win" className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 md:items-center" onClick={() => setWin(null)}>
-            <div className="w-full max-w-md rounded-t-2xl bg-[var(--color-bg-surface)] p-5 text-center md:rounded-2xl" onClick={(e) => e.stopPropagation()}>
+            <div className="w-full max-w-md overflow-hidden rounded-t-2xl bg-[var(--color-bg-surface)] p-5 text-center md:rounded-2xl" onClick={(e) => e.stopPropagation()}>
+              {FX.wheelCelebrates(win.type) && <WinArt key={win.id} win={win} theme={theme} />}
               <h3 id="wheel-win" className="font-display text-lg font-semibold text-[color:var(--color-text-primary)]">{win.label}</h3>
               <p className="mt-1 text-sm text-[color:var(--color-text-secondary)]">{win.line}</p>
               <button type="button" autoFocus className={`${ui.btnPrimary} mt-4 w-full`} onClick={() => (win.type === 'PHYSICAL_GIFT' ? void take(win.label) : setWin(null))}>
-                {win.type === 'PHYSICAL_GIFT' ? 'Nhận quà ngay' : 'Quay tiếp'}
+                {win.type !== 'PHYSICAL_GIFT' ? 'Quay tiếp' : winInCart ? W.wheelCopy.viewCart : 'Nhận quà ngay'}
               </button>
+              <WinShare key={`s-${win.id}`} win={win} theme={theme} eventTitle={event.title} link={FX.wheelInviteUrl(slug, referralCode, undefined, win.id)} />
             </div>
           </div>
         )}
-        {top > 0 && (
+        {me && top > 0 && (
           <div className={card}>
             <strong className={h3}>Đã quay {me.spins} lượt</strong>
             <div role="progressbar" aria-label="Tiến độ mở rương" aria-valuemin={0} aria-valuemax={top} aria-valuenow={Math.min(me.spins, top)} className="mb-1.5 mt-2.5 h-2 overflow-hidden rounded-full bg-[var(--color-bg-canvas)]">
@@ -205,13 +375,16 @@ export function EventWheelView({ slug: named }: { slug?: string }) {
               </small>
             ))}
             {chest >= 0 && (
-              <button type="button" className={`${ui.btnPrimary} mt-3 w-full`} disabled={busy} onClick={() => void openWheelChest(coreHttp, slug, st.milestones[chest]!.at).then(done, fail)}>
-                Mở {st.milestones[chest]!.name}
-              </button>
+              <>
+                <p className="mt-3 text-sm text-[color:var(--color-text-primary)]">{W.wheelCopy.chestReady(st.milestones[chest]!.at, st.milestones[chest]!.name)}</p>
+                <button type="button" className={`${ui.btnPrimary} mt-2 w-full`} disabled={busy} onClick={() => void openWheelChest(coreHttp, slug, st.milestones[chest]!.at).then(done, fail)}>
+                  Mở {st.milestones[chest]!.name}
+                </button>
+              </>
             )}
           </div>
         )}
-        {me.gifts.length > 0 && (
+        {me && me.gifts.length > 0 && (
           <div className={card}>
             <h3 className={h3}>Túi quà của tôi</h3>
             {me.gifts.map((g) => (
@@ -229,7 +402,7 @@ export function EventWheelView({ slug: named }: { slug?: string }) {
             ))}
           </div>
         )}
-        {me.groups.map((g) => {
+        {me?.groups.map((g) => {
           const items = g.items.map((m) => {
             const a = W.missionNow(m, Date.now() - loadedAt.current);
             return (
@@ -256,6 +429,7 @@ export function EventWheelView({ slug: named }: { slug?: string }) {
             </div>
           );
         })}
+        {me && <EventQuestsPanel slug={slug} onTickets={() => void fetchWheel(coreHttp, slug).then(apply).catch(() => undefined)} />}
         {event.rules.length > 0 && (
           <details className={card}>
             <summary className={`${h3} flex min-h-11 items-center`}>Thể lệ</summary>

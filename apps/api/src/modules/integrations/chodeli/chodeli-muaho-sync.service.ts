@@ -392,7 +392,8 @@ export class ChodeliMuaHoSyncService {
         throw new ChodeliSyncError('write_conflict', `tắt ${d.sku}: không thấy biến thể`);
       const held = {
         ...asRecord(v.attributes),
-        [HOLD_KEY]: 'MISSING_FROM_FEED',
+        // Chỉ dấu MISSING_FROM_FEED cho tự bật lại (`load`); món tắt vì có cồn chờ người bật tay, kể cả khi ERP đổi tên lọt bộ lọc.
+        [HOLD_KEY]: d.reason === 'AGE_RESTRICTED' ? 'AGE_RESTRICTED' : 'MISSING_FROM_FEED',
         [STAMP_KEY]: stamped.updatedAt.toISOString(),
       };
       mustChange(

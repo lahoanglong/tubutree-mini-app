@@ -6,7 +6,8 @@
  * không bao giờ được làm hỏng thao tác chính.
  */
 /** `bell` (chuông xe trượt: treo món lên cây thông, hứng hộp quà) và `jingle` (ngũ cung, thắng ván) chỉ phát khi `theme.seasonal` là "christmas". */
-export type SfxCue = 'water' | 'pop' | 'win' | 'harvest' | 'bell' | 'jingle';
+/** `tick` là tiếng kim gõ mỗi múi khi vòng quay quà đang quay. */
+export type SfxCue = 'water' | 'pop' | 'win' | 'harvest' | 'bell' | 'jingle' | 'tick';
 
 interface Note {
   freq: number;
@@ -32,6 +33,7 @@ export const SFX_CUES: Record<SfxCue, readonly Note[]> = {
     { freq: 988, at: 0.16, dur: 0.1, wave: 'sine', gain: 0.045, slideTo: 1480 },
   ],
   pop: [{ freq: 520, at: 0, dur: 0.07, wave: 'triangle', gain: 0.06, slideTo: 880 }],
+  tick: [{ freq: 1600, at: 0, dur: 0.03, wave: 'triangle', gain: 0.025 }],
   win: [
     { freq: C5, at: 0, dur: 0.16, wave: 'triangle', gain: 0.06 },
     { freq: E5, at: 0.09, dur: 0.16, wave: 'triangle', gain: 0.06 },

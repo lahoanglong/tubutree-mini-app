@@ -8,6 +8,7 @@ import {
   missionSub,
   presentPrizes,
   welcomeMessage,
+  wheelResultLine,
   wheelSlices,
 } from './event-wheel-view';
 
@@ -135,5 +136,33 @@ describe('phần hiển thị của vòng quay sự kiện', () => {
     ['CANCELLED', '2026-12-27T00:00:00Z', false, 'Đã huỷ'],
   ])('túi quà %s', (status, at, live, sub) => {
     expect(giftView(status, new Date(at), Date.parse('2026-12-20T00:00:00Z'))).toEqual({ live, sub });
+  });
+});
+
+describe('chữ sau mỗi lượt quay (bản nháp 20/12 phần 2f)', () => {
+  it('quà hiện vật đã vào giỏ: nêu tên quà và hạn giữ theo giờ VN', () => {
+    expect(wheelResultLine({ type: 'PHYSICAL_GIFT', label: 'Nước rửa chén 100ml', inCartUntil: new Date('2026-12-29T16:59:59.999Z') })).toBe(
+      'Chúc mừng bạn nhận được Nước rửa chén 100ml! Quà đã nằm trong giỏ, giữ đến 29/12. Đặt đơn trước hạn để Tubu giao quà cùng đơn nhé.',
+    );
+  });
+
+  it('quà hiện vật chưa vào giỏ (vừa hết hàng): quà nằm trong Túi quà', () => {
+    expect(wheelResultLine({ type: 'PHYSICAL_GIFT', label: 'Granola' })).toBe(
+      'Chúc mừng bạn nhận được Granola! Quà nằm trong Túi quà, bấm Nhận quà ngay để giao kèm đơn với giá 0đ.',
+    );
+  });
+
+  it('mã giảm giá và Điểm Xanh', () => {
+    expect(wheelResultLine({ type: 'VOUCHER', label: 'Giảm 10.000đ' })).toBe(
+      'Chúc mừng bạn nhận được Giảm 10.000đ! Mã đã lưu trong tài khoản, dùng được trong 30 ngày khi thanh toán.',
+    );
+    expect(wheelResultLine({ type: 'POINTS', label: '2.000 Điểm Xanh' })).toBe(
+      'Chúc mừng bạn nhận được 2.000 Điểm Xanh! Điểm đã cộng vào tài khoản, dùng trừ tiền ở lần mua tới.',
+    );
+    expect(wheelResultLine({ type: 'EXTRA_SPIN', label: 'Thêm 1 lượt' })).toBe('Bạn được cộng thêm 1 lượt quay.');
+  });
+
+  it('ô Chúc may mắn: không chúc mừng, không hứa quà', () => {
+    expect(wheelResultLine({ type: 'NONE', label: 'Chúc may mắn lần sau' })).toBe('Lượt này chưa trúng quà. Chúc bạn may mắn ở lượt sau nhé!');
   });
 });

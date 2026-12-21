@@ -1,4 +1,5 @@
 import { formatVndText } from '../../common/format-vnd';
+import { formatVnDate } from '../../common/vn-time';
 // Chữ, màu và hình múi của trang quay quà dựng ở máy chủ: web và Mini App đọc chung một nguồn, và gói Mini App (có trần dung lượng) không phải chở phần này.
 import type { SeasonalPrizeType } from '@prisma/client';
 import {
@@ -136,12 +137,25 @@ export function giftView(status: string, expiresAt: Date, nowMs: number) {
   return { live: false, sub: 'Đã hết hạn' };
 }
 
-export function wheelResultLine(type: SeasonalPrizeType): string {
-  if (type === 'PHYSICAL_GIFT')
-    return 'Quà đã vào Túi quà. Bấm Nhận quà ngay để giao kèm đơn với giá 0đ.';
-  if (type === 'VOUCHER') return 'Mã giảm giá đã nằm trong tài khoản của bạn, dùng khi thanh toán.';
-  if (type === 'EXTRA_SPIN') return 'Bạn được cộng thêm 1 lượt quay.';
-  return 'Điểm Xanh đã cộng vào tài khoản của bạn.';
+/** Hạn dùng của mã giảm giá trúng từ vòng quay, tính từ lúc trúng. */
+export const VOUCHER_VALID_DAYS = 30;
+
+/** `inCartUntil` có giá trị khi quà hiện vật đã tự vào giỏ (hạn giữ quà); thiếu thì quà còn nằm trong Túi quà. */
+export function wheelResultLine(r: {
+  type: SeasonalPrizeType;
+  label: string;
+  inCartUntil?: Date | null;
+}): string {
+  const won = `Chúc mừng bạn nhận được ${r.label}!`;
+  if (r.type === 'PHYSICAL_GIFT')
+    return r.inCartUntil
+      ? `${won} Quà đã nằm trong giỏ, giữ đến ${formatVnDate(r.inCartUntil).slice(0, 5)}. Đặt đơn trước hạn để Tubu giao quà cùng đơn nhé.`
+      : `${won} Quà nằm trong Túi quà, bấm Nhận quà ngay để giao kèm đơn với giá 0đ.`;
+  if (r.type === 'VOUCHER')
+    return `${won} Mã đã lưu trong tài khoản, dùng được trong ${VOUCHER_VALID_DAYS} ngày khi thanh toán.`;
+  if (r.type === 'EXTRA_SPIN') return 'Bạn được cộng thêm 1 lượt quay.';
+  if (r.type === 'NONE') return 'Lượt này chưa trúng quà. Chúc bạn may mắn ở lượt sau nhé!';
+  return `${won} Điểm đã cộng vào tài khoản, dùng trừ tiền ở lần mua tới.`;
 }
 
 export const GIFT_SHIP_LINES = {

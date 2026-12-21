@@ -1,5 +1,6 @@
 import type { Prisma, SeasonalEventPrize } from '@prisma/client';
-import { hasPointsBudget, parseEventConfig } from './event-wheel.rules';
+import { hasPointsBudget, nothingToWin, parseEventConfig } from './event-wheel.rules';
+import { pacedAllowance } from './event-wheel-tiers';
 
 type Db = Pick<Prisma.TransactionClient, 'seasonalEventSpin'>;
 
@@ -55,10 +56,12 @@ export async function pointsBudgetView(
 /** Phần điểm còn phát được cho một khách: nhỏ hơn của (trần tổng − đã phát) và (trần khách − khách đã nhận). null = chưa đặt đủ trần. */
 export async function pointsRoom(
   db: Db & Partial<Pick<Prisma.TransactionClient, 'seasonalEvent'>>,
-  event: { id: string; configJson: unknown },
+  event: { id: string; configJson: unknown; startsAt?: Date; endsAt?: Date },
   userId: string,
   fresh = false,
-): Promise<{ room: number; roomTotal: number } | null> {
+  /** Màn hình khách truyền bản tổng đã lưu vài giây; lượt quay không truyền, luôn cộng số mới trong transaction. */
+  usedTotalOf?: () => Promise<number>,
+): Promise<{ room: number; roomTotal: number; roomHard: number } | null> {
   let configJson = event.configJson;
   if (fresh && db.seasonalEvent) {
     const row = await db.seasonalEvent.findUnique({ where: { id: event.id }, select: { configJson: true } });
@@ -67,11 +70,18 @@ export async function pointsRoom(
   const cfg = parseEventConfig(configJson);
   if (!hasPointsBudget(cfg)) return null;
   const [usedTotal, usedUser] = await Promise.all([
-    pointsGranted(db, event.id),
+    usedTotalOf ? usedTotalOf() : pointsGranted(db, event.id),
     pointsGranted(db, event.id, userId),
   ]);
-  const roomTotal = Math.max(0, cfg.pointsTotalCap! - usedTotal);
-  return { room: Math.max(0, Math.min(roomTotal, cfg.pointsPerUserCap! - usedUser)), roomTotal };
+  // Chia theo ngày: trần tổng mở dần theo giờ, phần chưa phát cộng dồn (cùng cách chia suất giải).
+  const totalCap =
+    cfg.dailyPacing && event.startsAt && event.endsAt
+      ? pacedAllowance(cfg.pointsTotalCap!, event.startsAt, event.endsAt, new Date())
+      : cfg.pointsTotalCap!;
+  const roomTotal = Math.max(0, totalCap - usedTotal);
+  /** Phần còn tới trần cứng (không chia giờ): chỉ phần này mới cần khoá để không bao giờ vượt. */
+  const roomHard = Math.max(0, cfg.pointsTotalCap! - usedTotal);
+  return { room: Math.max(0, Math.min(roomTotal, cfg.pointsPerUserCap! - usedUser)), roomTotal, roomHard };
 }
 
 /**
@@ -86,24 +96,25 @@ export async function pointsRoom(
 export async function capPointsPool(
   tx: Prisma.TransactionClient,
   lock: (key: string) => Promise<void>,
-  event: { id: string; configJson: unknown },
+  event: { id: string; configJson: unknown; startsAt?: Date; endsAt?: Date },
   userId: string,
   pool: SeasonalEventPrize[],
 ): Promise<SeasonalEventPrize[]> {
-  if (!hasPointsBudget(parseEventConfig(event.configJson))) {
-    return pool.filter((p) => p.type !== 'POINTS' && p.type !== 'EXTRA_SPIN');
-  }
+  const winnable = (kept: SeasonalEventPrize[]) => (nothingToWin(kept) ? [] : kept);
+  const noPoints = () => winnable(pool.filter((p) => p.type !== 'POINTS' && p.type !== 'EXTRA_SPIN'));
+  if (!hasPointsBudget(parseEventConfig(event.configJson))) return noPoints();
   if (!pool.some((p) => p.type === 'POINTS')) return pool;
   const biggest = Math.max(...pool.filter((p) => p.type === 'POINTS').map((p) => p.pointsAmount ?? 0));
   let r = await pointsRoom(tx, event, userId, true);
-  if (!r) return pool.filter((p) => p.type !== 'POINTS' && p.type !== 'EXTRA_SPIN');
-  if (r.roomTotal < CONCURRENT_GRANTS_MARGIN * biggest) {
+  if (!r) return noPoints();
+  // So với trần cứng: mốc mở theo giờ là mốc mềm, vài lần ghi chen nhau vượt chút ít không sao; khoá theo mốc mềm thì mọi lượt xếp hàng.
+  if (r.roomHard < CONCURRENT_GRANTS_MARGIN * biggest) {
     await lock(`event-wheel:points-budget:${event.id}`);
     r = await pointsRoom(tx, event, userId, true);
-    if (!r) return pool.filter((p) => p.type !== 'POINTS' && p.type !== 'EXTRA_SPIN');
+    if (!r) return noPoints();
   }
   const room = r.room;
   const kept = pool.filter((p) => p.type !== 'POINTS' || (p.pointsAmount ?? 0) <= room);
   if (kept.length === pool.length) return pool;
-  return kept.every((p) => p.type === 'EXTRA_SPIN') ? [] : kept;
+  return winnable(kept);
 }

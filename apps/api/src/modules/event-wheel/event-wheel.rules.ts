@@ -1,5 +1,6 @@
 import { createHmac } from 'node:crypto';
 import { normalizeZaloPhone } from '../../common/phone';
+import { parseTierRules, type TierRules } from './event-wheel-tiers';
 
 export const EVENT_WHEEL_ENABLED_KEY = 'event_wheel.enabled';
 
@@ -23,6 +24,12 @@ export interface EventWheelConfig {
   pointsTotalCap: number | null;
   /** Trần Điểm Xanh một khách nhận được trong sự kiện. null = chưa đặt. */
   pointsPerUserCap: number | null;
+  /** Suất từng giải và trần tổng Điểm Xanh mở dần theo giờ của cả sự kiện; phần chưa phát cộng dồn sang sau. */
+  dailyPacing: boolean;
+  /** Chỉ tài khoản đăng nhập Zalo mới quay (chủ 20/12 13:55): Mini App lấy SĐT sẵn, web đăng nhập Zalo rồi gắn SĐT bằng mã. */
+  requireZalo: boolean;
+  /** Ngưỡng hạng khách (Thân thiết) để bốc theo trọng số từng hạng. */
+  tiers: TierRules;
 }
 
 export const BUDGET_REQUIRED =
@@ -58,6 +65,9 @@ export function parseEventConfig(raw: unknown): EventWheelConfig {
     milestones,
     pointsTotalCap: capOf(o.pointsTotalCap),
     pointsPerUserCap: capOf(o.pointsPerUserCap),
+    dailyPacing: o.dailyPacing === true,
+    requireZalo: o.requireZalo === true,
+    tiers: parseTierRules(o.tiers),
   };
 }
 
@@ -82,6 +92,14 @@ export function phoneHashOf(phone: string, secret: string): string {
 
 export function isFollowCode(code: string): boolean {
   return code.startsWith(FOLLOW_PREFIX);
+}
+
+/**
+ * Vòng chỉ còn "Thêm 1 lượt" và "Chúc may mắn": không còn gì để trúng, coi như hết quà (báo hết, giữ lượt) thay vì quay mãi miễn phí hay
+ * trừ lượt chắc chắn trượt. Mảng rỗng không tính ở đây.
+ */
+export function nothingToWin(pool: readonly { type: string }[]): boolean {
+  return pool.length > 0 && pool.every((p) => p.type === 'EXTRA_SPIN' || p.type === 'NONE');
 }
 
 /** `random` trả [0, 1). Giải có trọng số <= 0 không bao giờ trúng. */

@@ -161,6 +161,16 @@ export const IMAGE_COMPATIBLE_MIGRATIONS: readonly string[] = [
   // Chỉ dữ liệu: hạ một dòng system_configs `reviews.photo_reward_points` từ 100 xuống 50 (khi còn đúng 100) và ghi một dòng system_config_history;
   // không đổi cấu trúc, image cũ vẫn đọc khoá này từ DB.
   '20261220100000_photo_reward_points_50',
+  // Chỉ thêm index seasonal_event_spins(eventId, prizeType) cho phép cộng điểm vòng quay; không đổi cột, image cũ không biết tới. lock_timeout 5s.
+  '20261220110000_seasonal_event_spins_event_prize_type_idx',
+  // Hai cột NULL mới trên seasonal_event_prizes (tierWeights JSONB, productId TEXT), không mặc định, không chỉ mục; image cũ không đọc, không ghi. lock_timeout 5s.
+  '20261220140000_seasonal_event_prizes_tier_weights_product',
+  // Sáu bảng mới, rỗng, cho nhiệm vụ thêm lượt quay (cờ event_quests.enabled tắt) và người theo dõi OA; chỉ mục trên chính bảng mới, không FK,
+  // không đụng bảng cũ nên image cũ không đọc, không ghi, không chờ khoá.
+  '20261220150000_seasonal_event_quests',
+  // ADD VALUE IF NOT EXISTS 'NONE' vào enum SeasonalPrizeType: không khoá bảng, không đổi dòng nào. Image cũ đọc dòng giải NONE sẽ lỗi enum,
+  // nên chỉ quay lại image cũ an toàn khi sự kiện có ô "Chúc may mắn" còn tắt (chưa ai quay).
+  '20261221160000_seasonal_prize_type_none',
 ];
 
 /**
@@ -302,6 +312,9 @@ export const CONFIG_KEYS_OF_INTEREST = [
   'legal.doi-tra',
   'legal.van-chuyen',
   'legal.thanh-toan',
+  'legal.gia',
+  'legal.khieu-nai',
+  'legal.dieu-kien-cung-cap',
   'app.miniapp_base_url',
   'web.guest_checkout_enabled',
   ...Object.values(OPS_THRESHOLD_KEYS).map((t) => t.key),
@@ -634,7 +647,7 @@ function bankCheck(s: DbSnapshot): CheckResult {
   return pass(G_DB, 'db.bank_account', title, `BIN ${(bin as string).trim()}, số tài khoản đuôi ${last4}`);
 }
 
-export const LEGAL_DOCS = { 'legal.dieu-khoan': 'điều khoản', 'legal.bao-mat': 'bảo mật', 'legal.doi-tra': 'đổi trả', 'legal.van-chuyen': 'vận chuyển', 'legal.thanh-toan': 'thanh toán' } as const;
+export const LEGAL_DOCS = { 'legal.dieu-khoan': 'điều khoản', 'legal.bao-mat': 'bảo mật', 'legal.doi-tra': 'đổi trả', 'legal.van-chuyen': 'vận chuyển', 'legal.thanh-toan': 'thanh toán', 'legal.gia': 'giá', 'legal.khieu-nai': 'khiếu nại', 'legal.dieu-kien-cung-cap': 'điều kiện cung cấp' } as const;
 
 function legalPoliciesCheck(s: DbSnapshot, phase: GoLivePhase): CheckResult {
   const title = 'Chính sách hiển thị cho khách';

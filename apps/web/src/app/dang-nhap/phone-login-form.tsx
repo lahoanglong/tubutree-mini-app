@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import type { PhoneOtpRequestBody, PhoneOtpRequestResponse } from '@tubutree/app-core/api/phone-otp';
+import type { PhoneOtpRequestBody, PhoneOtpRequestResponse, PhoneOtpZaloDelivery } from '@tubutree/app-core/api/phone-otp';
 import { ApiError, apiFetch } from '@/lib/client-api';
 import { useAuth } from '@/lib/auth-context';
 import { customerErrorText, retryAfterSec, webLoginErrorMessage } from '@/lib/login-errors';
@@ -31,12 +31,24 @@ const compact = (raw: string) => raw.replace(/[\s.\-()]/g, '');
  * Đăng nhập bằng mã 6 số gửi qua Zalo tới số điện thoại, hai bước như form email: nhập số, rồi nhập mã (đủ 6 số là tự gửi). Chữ hướng dẫn kết bạn
  * giống nhau cho mọi số. Chỉ được dựng khi máy chủ báo `phoneLoginConfigured` và cờ `loginZaloFirst` bật (trang cha quyết định).
  */
-export function PhoneLoginForm({ onStart, onLoggedIn, captchaSiteKey }: { onStart: () => void; onLoggedIn: () => void; captchaSiteKey?: string | null }) {
+export function PhoneLoginForm({
+  onStart,
+  onLoggedIn,
+  onUseEmail,
+  captchaSiteKey,
+}: {
+  onStart: () => void;
+  onLoggedIn: () => void;
+  /** Máy chủ báo mã không tới được số này: trang cha mở form Email và đưa con trỏ vào ô email. */
+  onUseEmail?: () => void;
+  captchaSiteKey?: string | null;
+}) {
   const { loginWithPhoneOtp } = useAuth();
   const captcha = useTurnstile(captchaSiteKey);
   const [step, setStep] = useState<'phone' | 'code'>('phone');
   const [phone, setPhone] = useState('');
   const [sentTo, setSentTo] = useState('');
+  const [delivery, setDelivery] = useState<PhoneOtpZaloDelivery | undefined>(undefined);
   const [ttlMin, setTtlMin] = useState(DEFAULT_TTL_SEC / 60);
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
@@ -76,17 +88,26 @@ export function PhoneLoginForm({ onStart, onLoggedIn, captchaSiteKey }: { onStar
         const body: PhoneOtpRequestBody = captchaToken ? { phone: target, captchaToken } : { phone: target };
         const r = await apiFetch<PhoneOtpRequestResponse>('/auth/phone-otp/request', { method: 'POST', body, auth: false, timeoutMs: OTP_REQUEST_TIMEOUT_MS });
         setSentTo(r.phone);
+        setDelivery(r.zaloDelivery);
         setTtlMin(Math.max(1, Math.round(r.expiresInSec / 60)));
         setResendAt(Date.now() + r.resendAfterSec * 1000);
         setCode('');
         setStep('code');
         setNotice(resend ? T.resentNotice : null);
       } catch (e) {
+        // Mã không tới được số này: máy chủ đã huỷ mã, nên chỉ khách sang Email, không cho nhập mã.
+        if (e instanceof ApiError && e.code === 'PHONE_OTP_USE_EMAIL') {
+          setStep('phone');
+          setError(onUseEmail ? T.useEmail : T.useOther);
+          onUseEmail?.();
+          return false;
+        }
         const wait = retryAfterSec(e);
         if (wait) setResendAt(Date.now() + wait * 1000);
         // Vừa xin mã cho số này chưa tới một phút: mã trước còn hạn, sang bước nhập mã luôn.
         if (!resend && wait && e instanceof ApiError && e.code === 'PHONE_OTP_COOLDOWN') {
           setSentTo(compactToLocal(target));
+          setDelivery(undefined);
           setTtlMin(DEFAULT_TTL_SEC / 60);
           setCode('');
           setNotice(null);
@@ -204,7 +225,14 @@ export function PhoneLoginForm({ onStart, onLoggedIn, captchaSiteKey }: { onStar
     <>
       <form onSubmit={onSubmitCode} noValidate className="w-full text-left" data-testid="phone-login">
         <p id={SENT_ID} className="text-sm text-stone-700">
-          {T.sentTo(OTP_LENGTH)} <span className="font-semibold tabular-nums text-stone-900">{sentTo}</span>
+          {delivery === 'invite' ? (
+            T.inviteOnly
+          ) : (
+            <>
+              {delivery === 'invite_and_message' ? T.sentToShort : T.sentTo(OTP_LENGTH)} <span className="font-semibold tabular-nums text-stone-900">{sentTo}</span>
+              {delivery === 'invite_and_message' && `. ${T.inviteAlso}`}
+            </>
+          )}
         </p>
         <div className="mt-3">
           <Field label={T.codeLabel}>
@@ -240,7 +268,7 @@ export function PhoneLoginForm({ onStart, onLoggedIn, captchaSiteKey }: { onStar
             {resendLabel(secondsLeft)}
           </button>
         </div>
-        <p className="text-xs text-stone-600">{T.ttlHint(ttlMin)}</p>
+        <p className="text-xs text-stone-600">{delivery === 'invite' || delivery === 'invite_and_message' ? T.ttlShort(ttlMin) : T.ttlHint(ttlMin)}</p>
       </form>
       {captchaBox}
     </>

@@ -8,6 +8,8 @@ export const WHEEL_USERS = { verified: 'wheel-u-verified', unverified: 'wheel-u-
 export const WHEEL_HELLO_MISSION = 'FOLLOW_SHOPEE_TUBUTREE';
 export const WHEEL_HELLO_URL = 'https://hello.tubutree.com/shopee-tubutree';
 export const WHEEL_PRICE = { cheap: 150_000, extra: 100_000, gift: 45_000 } as const;
+// Sự kiện không có ngân sách điểm thì máy chủ không phát Điểm Xanh; lượt rơi sang điểm cần đủ chỗ.
+const WHEEL_POINTS_BUDGET = { pointsTotalCap: 100_000, pointsPerUserCap: 1_000 };
 
 type Prisma = any;
 
@@ -71,8 +73,8 @@ export async function seedWheelWorld(): Promise<boolean> {
     await mk('gift', WHEEL_PRICE.gift, 20);
     await db.seasonalEvent.upsert({
       where: { slug: WHEEL_SLUG },
-      update: { isActive: true, startsAt: new Date(now - 864e5), endsAt: new Date(now + 7 * 864e5) },
-      create: { id: 'wheel-ev', slug: WHEEL_SLUG, title: 'Giáng Sinh E2E', themeKey: 'christmas', startsAt: new Date(now - 864e5), endsAt: new Date(now + 7 * 864e5), freeshipThresholdVnd: 199_000, maxPhysicalGiftsPerUser: 1, isActive: true },
+      update: { isActive: true, startsAt: new Date(now - 864e5), endsAt: new Date(now + 7 * 864e5), configJson: WHEEL_POINTS_BUDGET },
+      create: { id: 'wheel-ev', slug: WHEEL_SLUG, title: 'Giáng Sinh E2E', themeKey: 'christmas', startsAt: new Date(now - 864e5), endsAt: new Date(now + 7 * 864e5), freeshipThresholdVnd: 199_000, maxPhysicalGiftsPerUser: 1, isActive: true, configJson: WHEEL_POINTS_BUDGET },
     });
     await db.seasonalEventPrize.upsert({ where: { id: 'wheel-prize-gift' }, update: { weight: 0, totalQuota: 10 }, create: { id: 'wheel-prize-gift', eventId: 'wheel-ev', label: 'Ly tre E2E', type: 'PHYSICAL_GIFT', variationId: 'wheel-v-gift', totalQuota: 10, weight: 0, sortOrder: 1 } });
     await db.seasonalEventPrize.upsert({ where: { id: 'wheel-prize-points' }, update: { weight: 0 }, create: { id: 'wheel-prize-points', eventId: 'wheel-ev', label: '50 Điểm Xanh', type: 'POINTS', pointsAmount: 50, weight: 0, sortOrder: 2 } });
