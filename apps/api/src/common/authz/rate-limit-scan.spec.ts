@@ -101,6 +101,7 @@ const GET_ON_GLOBAL_ONLY = [
   'GET /restock-alerts',
   'GET /returns/:id/images/:index',
   'GET /reviews/:id/images/:index',
+  'GET /search/discover',
   'GET /search/popular',
   'GET /search/suggest',
   'GET /storefront/by-host',

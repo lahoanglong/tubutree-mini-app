@@ -13,7 +13,7 @@ import { toPublicProductDetail } from './catalog-public';
 import { BrandProductsQuery } from './dto/brand-products-query.dto';
 import { ForYouQuery } from './dto/for-you-query.dto';
 import { ProductQuery } from './dto/product-query.dto';
-import { SuggestQuery } from './dto/suggest-query.dto';
+import { DiscoverQuery, SuggestQuery } from './dto/suggest-query.dto';
 import { ViewedPicksQuery } from './dto/viewed-picks-query.dto';
 import { normalizeViewedSlugs } from './viewed-picks';
 import { SearchPopularService } from './search-popular.service';
@@ -194,6 +194,14 @@ export class CatalogController {
   @Get('search/suggest')
   suggest(@Query() query: SuggestQuery) {
     return query.meta === '1' ? this.catalog.suggestWithMeta(query.q ?? '') : this.catalog.suggest(query.q ?? '');
+  }
+
+  // Kệ liên khu trên lưới kết quả tìm (Hoa, Thực phẩm, Hộp quà xanh). Không có PublicCache: kết quả khác nhau theo kênh (Mini ẩn nhóm hàng hạn chế),
+  // service tự đệm 30 giây theo kênh + từ khoá. Cờ `catalog.discover_search_enabled` tắt thì `{ intent: null, rails: [] }`.
+  @Public()
+  @Get('search/discover')
+  discover(@Query() query: DiscoverQuery) {
+    return this.catalog.discover(query.q ?? '');
   }
 
   // Cờ `catalog.search_popular_enabled` tắt thì `{ terms: [] }`: hai app không vẽ hàng chip, không cần đọc cấu hình công khai.

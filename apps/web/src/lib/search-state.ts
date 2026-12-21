@@ -187,6 +187,11 @@ export function activeFilterCount(s: Pick<SearchState, 'brands' | 'minPrice' | '
   );
 }
 
+/** Chỉ có từ khoá, không danh mục/phân khúc/chuyên đề/bộ lọc (sắp xếp không tính): kệ liên khu chỉ hiện ở trạng thái này, vì kệ không theo bộ lọc. */
+export function isKeywordOnly(s: SearchState): boolean {
+  return s.q.trim() !== '' && !s.category && !s.segment && !s.filter && activeFilterCount(s) === 0;
+}
+
 /** Trang Danh mục "gốc": chưa tìm, chưa chọn danh mục/phân khúc/chuyên đề, chưa lọc (sắp xếp không tính). */
 export function isBrowseRoot(s: SearchState): boolean {
   return !s.q && !s.category && !s.segment && !s.filter && activeFilterCount(s) === 0;

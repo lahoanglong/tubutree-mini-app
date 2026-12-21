@@ -36,6 +36,8 @@ export const SHELVES: readonly ShelfSpec[] = [
 
   { id: 'browse.recent', screen: 'browse', intent: 'quay lại món đã xem', layout: 'rail', maxItems: 10, minItems: 1, dedupeRank: null, seeAllRoute: null },
   { id: 'browse.bestSellers', screen: 'browse', intent: 'xã hội chứng thực', layout: 'rail', maxItems: 10, minItems: 3, dedupeRank: 4, seeAllRoute: '/best-sellers' },
+  // Kệ liên khu trên lưới kết quả tìm (browse/discover.ts): mỗi khu một kệ (Hoa, Thực phẩm, Hộp quà xanh), tối đa 3 kệ; "Xem tất cả" theo khu nên seeAllRoute để trống.
+  { id: 'browse.discover', screen: 'browse', intent: 'đúng nhu cầu, đúng khu', layout: 'rail', maxItems: 6, minItems: 1, dedupeRank: null, seeAllRoute: null },
 
   { id: 'pdp.combos', screen: 'pdp', intent: 'mua nhiều tiết kiệm', layout: 'rail', maxItems: 2, minItems: 1, dedupeRank: null, seeAllRoute: null },
   { id: 'pdp.addons', screen: 'pdp', intent: 'mua kèm', layout: 'line', maxItems: 3, minItems: 1, dedupeRank: null, seeAllRoute: null },

@@ -139,6 +139,7 @@ const COMMON_LABEL_OK: Record<string, Record<string, string>> = {
   StorefrontAdminListQueryDto: { q: 'ô tìm kiếm ghi "Từ khoá"' },
   SoldSourcesQuery: { q: 'ô tìm tên hoặc SKU ở thẻ Nguồn số đã bán, lỗi ghi "Từ khoá"' },
   SuggestQuery: { q: 'ô tìm kiếm ghi "Từ khoá"' },
+  DiscoverQuery: { q: 'ô tìm kiếm ghi "Từ khoá"' },
 };
 
 describe('trường có nhãn riêng theo DTO không rơi im lặng về nhãn chung', () => {

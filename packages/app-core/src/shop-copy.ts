@@ -640,6 +640,9 @@ export const SHOP_COPY: Record<string, string> = {
   'search.bestInStock': 'Bán chạy còn hàng',
   'search.askTubu': 'Chưa thấy món cần tìm? Nhắn Tubu',
   'search.clearFilters': 'Xoá tất cả',
+  // Tiêu đề kệ liên khu trên lưới kết quả tìm (browse/discover.ts); kệ Thực phẩm dùng 'zone.freshTitle'.
+  'discover.flower': 'Hoa tươi',
+  'discover.gift': 'Hộp quà xanh',
   // Trang Bộ quà tặng & combo khởi đầu (web /bo-qua-tang, Mini App /gift-combos): số tiền đều do máy chủ trả.
   'giftCombos.title': 'Bộ quà tặng & combo khởi đầu',
   'giftCombos.intro': 'Combo xanh chọn sẵn, giá cả bộ đã giảm, thêm vào giỏ một chạm.',
