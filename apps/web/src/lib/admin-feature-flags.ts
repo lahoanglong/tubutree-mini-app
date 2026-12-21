@@ -683,6 +683,15 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Thẻ đổi rác về lại như cũ: khách tự mở ngăn và chọn món. Phiếu đã gửi kèm đơn không bị ảnh hưởng.',
   },
   {
+    key: 'home.personal_feed_enabled',
+    label: 'Trang chủ theo món khách vừa xem',
+    description:
+      'Trang chủ (Mini App và web): khách chưa từng mua cũng thấy dải "Đã xem gần đây" ngay trên lưới Gợi ý; lưới Gợi ý (vẫn 6 món) đưa lên đầu các món cùng loại với món khách vừa xem, chia chỗ theo khu Homecare, Thực phẩm, Hoa đúng tỉ lệ khách đã xem. Lịch sử xem chỉ lưu trên máy khách, không gửi mã khách.',
+    fallback: false,
+    onWarning: 'Lưới Gợi ý đổi thứ tự theo món khách vừa xem; mỗi lần khách mở Trang chủ có lịch sử xem là thêm một yêu cầu nhẹ (cache 30 giây). Web nhận thay đổi trong tối đa 1 giờ.',
+    offWarning: 'Trang chủ về lại như cũ: dải Đã xem gần đây chỉ hiện với khách đã từng mua, lưới Gợi ý không xét món vừa xem. Lịch sử xem trên máy khách giữ nguyên. Web nhận thay đổi trong tối đa 1 giờ.',
+  },
+  {
     key: 'commerce.freeship_booster_enabled',
     group: 'checkout',
     label: 'Dải "Thêm 1 món nhỏ để đủ Miễn phí giao hàng" ở giỏ',

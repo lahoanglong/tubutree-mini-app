@@ -404,6 +404,8 @@ export const test = base.extend<{ api: MockApi; visualCapture: void }>({
       api.fallback('GET', '/admin/short-links', []);
       // Vòng quay quà sự kiện: mặc định như PROD khi cờ event_wheel.enabled tắt.
       api.fallback('GET', '/event-wheel/active', { slug: null });
+      // Gợi ý theo món vừa xem ở Trang chủ (cờ home.personal_feed_enabled): cờ tắt thì API trả mảng rỗng.
+      api.fallback('GET', '/products/viewed-picks', []);
       api.fallback('GET', '/event-wheel/cart-gift', { gift: null, suggestions: [] });
       api.fallback('GET', '/event-wheel/events/:slug', reply(404, { statusCode: 404, message: 'Not Found' }));
       api.fallback('GET', '/admin/event-wheel/events', []);

@@ -1,6 +1,6 @@
 import { Controller, Get, Header, Inject, NotFoundException, Param, Query, Res, UseGuards } from '@nestjs/common';
 import type { Response } from 'express';
-import { withProductCopyFallback, type JwtPayload } from '@tubutree/shared-types';
+import { VIEWED_PICKS_SLUGS_MAX, withProductCopyFallback, type JwtPayload } from '@tubutree/shared-types';
 import { SwrCache, stableQueryKey } from '../../common/cache/swr-cache';
 import { channelCacheKey } from '../../common/client-channel';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
@@ -14,6 +14,8 @@ import { BrandProductsQuery } from './dto/brand-products-query.dto';
 import { ForYouQuery } from './dto/for-you-query.dto';
 import { ProductQuery } from './dto/product-query.dto';
 import { SuggestQuery } from './dto/suggest-query.dto';
+import { ViewedPicksQuery } from './dto/viewed-picks-query.dto';
+import { normalizeViewedSlugs } from './viewed-picks';
 import { SearchPopularService } from './search-popular.service';
 
 // Không còn @Public() ở class — mỗi route public tự khai báo, để route
@@ -46,12 +48,21 @@ export class CatalogController {
     maxEntries: 400,
   });
 
+  /** Gợi ý theo món vừa xem: khoá là chuỗi slug nên ít lặp hơn danh sách; trần mục giữ RAM có hạn khi nhiều khách xem khác nhau. */
+  private readonly viewedPicksCache = new SwrCache<Awaited<ReturnType<CatalogService['viewedPicks']>>>({
+    name: 'viewed-picks',
+    freshMs: PUBLIC_READ_FRESH_MS,
+    staleMs: PUBLIC_READ_STALE_MS,
+    maxEntries: 1000,
+  });
+
   constructor(private readonly catalog: CatalogService) {
     // Admin lưu kệ đổi thứ tự danh sách ngay: bỏ bản đã nhớ như khối Trang chủ. Spec dựng controller với service giả không có hàm này.
     if (typeof catalog.onMerchShelvesChanged === 'function') {
       catalog.onMerchShelvesChanged(() => {
         this.listCache.invalidate();
         this.detailCache.invalidate();
+        this.viewedPicksCache.invalidate();
       });
     }
   }
@@ -93,6 +104,16 @@ export class CatalogController {
   @Get('products/for-you')
   forYou(@CurrentUser('sub') userId: string, @Query() query: ForYouQuery = {}) {
     return this.catalog.getForYou(userId, query.seed ? { seed: query.seed } : {});
+  }
+
+  // Công khai: chỉ nhận slug món đã xem (lịch sử nằm trên máy khách, không mã khách) nên cache chung theo kênh + chuỗi slug. Đặt TRƯỚC ':slug'.
+  @Public()
+  @PublicCache('CATALOG')
+  @Get('products/viewed-picks')
+  viewedPicks(@Query() query: ViewedPicksQuery) {
+    const key = normalizeViewedSlugs(query.slugs, VIEWED_PICKS_SLUGS_MAX).join(',');
+    if (key === '') return [];
+    return this.viewedPicksCache.get(`${channelCacheKey()}|${key}`, () => this.catalog.viewedPicks(key));
   }
 
   // Đọc người xem nếu có Bearer hợp lệ (thiếu/sai vẫn là khách): hàng khu Thực phẩm/Hoa đang đóng chỉ mở cho người thử nghiệm nội bộ, và bản đó không được cache chung.
