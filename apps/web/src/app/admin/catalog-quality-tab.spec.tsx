@@ -62,10 +62,18 @@ const PRODUCTS: CatalogAuditProductDto[] = [
 const STATS = { since: '2026-11-12T01:04:00.000Z', total: 0, ok: 0, fallback: 0, latencyP95Ms: null, latencySamples: 0, topSkus: [] };
 const auditBody = (products = PRODUCTS, truncated = false) => ({ body: { products, truncated } });
 const ZERO_PRICE = { scope: 'FULL', updatedAt: '2026-11-13T01:00:00.000Z', count: 0, keptCount: 0, newCount: 0, skus: [], truncated: false };
+const HYGIENE_EMPTY = {
+  lastScan: null,
+  running: false,
+  counts: { total: 0, byZone: { tubu: 0, food: 0, flower: 0, partner: 0 }, byKind: { zero_price: 0, no_variation: 0, broken_image: 0, short_description: 0 } },
+  issues: [],
+  nextCursor: null,
+};
 const routes = (over: Record<string, { status?: number; body: unknown } | (() => { status?: number; body: unknown })> = {}) => ({
   '/admin/catalog-quality/audit': auditBody(),
   '/admin/catalog-quality/pancake-zero-price': { body: ZERO_PRICE },
   '/admin/ai-advisor/stats': { body: STATS },
+  '/admin/catalog-quality/hygiene': { body: HYGIENE_EMPTY },
   ...over,
 });
 const runCheck = async (r: Rendered) => {
@@ -369,14 +377,20 @@ describe('CatalogQualityTab', () => {
     });
   });
 
-  it('thẻ SKU Pancake báo giá 0đ rồi thẻ AI tư vấn khách nằm dưới phần Kiểm tra, tự tải khi mở tab', async () => {
+  it('thẻ Quét dữ liệu đứng đầu; thẻ SKU Pancake báo giá 0đ rồi thẻ AI tư vấn khách nằm dưới phần Kiểm tra, tự tải khi mở tab', async () => {
     const m = mockFetch(routes({ '/admin/ai-advisor/stats': { body: { ...STATS, total: 5, ok: 4, fallback: 1, latencyP95Ms: 3200, latencySamples: 5, topSkus: [{ slug: 'a', name: 'Sản phẩm A', count: 3 }] } } }));
     vi.stubGlobal('fetch', m.fn);
     const r = mount(<CatalogQualityTab />);
     await flush(10);
     const sections = Array.from(r.container.querySelectorAll('section'));
-    expect(sections.map((s) => s.querySelector('h2')?.textContent)).toEqual(['Kiểm tra chất lượng CatalogThu gọn', 'SKU Pancake báo giá 0đ hoặc quá thấp', 'AI tư vấn khách']);
-    expect(sections[2]!.textContent).toContain('Sản phẩm A');
+    expect(sections.map((s) => s.querySelector('h2')?.textContent)).toEqual([
+      'Quét dữ liệu toàn bộ sản phẩm',
+      'Kiểm tra chất lượng CatalogThu gọn',
+      'SKU Pancake báo giá 0đ hoặc quá thấp',
+      'AI tư vấn khách',
+    ]);
+    expect(sections[3]!.textContent).toContain('Sản phẩm A');
+    expect(m.calls.filter((c) => c.url.includes('/admin/catalog-quality/hygiene'))).toHaveLength(1);
     expect(m.calls.filter((c) => c.url.includes('/admin/ai-advisor/stats'))).toHaveLength(1);
     expect(m.calls.filter((c) => c.url.includes('/admin/catalog-quality/pancake-zero-price'))).toHaveLength(1);
   });

@@ -61,7 +61,11 @@ describe('isPrivateAddress', () => {
     '%s là nội bộ',
     (a) => expect(isPrivateAddress(a)).toBe(true),
   );
-  it.each(['8.8.8.8', '172.32.0.1', '2606:4700::1111', '::ffff:8.8.8.8'])('%s là công cộng', (a) => expect(isPrivateAddress(a)).toBe(false));
+  it.each(['8.8.8.8', '172.32.0.1', '2606:4700::1111', '::ffff:8.8.8.8', '::ffff:808:808'])('%s là công cộng', (a) => expect(isPrivateAddress(a)).toBe(false));
+  // WHATWG URL viết lại `[::ffff:127.0.0.1]` thành `::ffff:7f00:1`: dạng hex này phải được đọc như IPv4 bên trong.
+  it.each(['::ffff:7f00:1', '::ffff:a00:5', '::ffff:c0a8:101', '::ffff:a9fe:a9fe', '0:0:0:0:0:ffff:7f00:1'])('%s (IPv4 ánh xạ, dạng hex) là nội bộ', (a) =>
+    expect(isPrivateAddress(a)).toBe(true),
+  );
 });
 
 describe('parseOwnImagePath', () => {

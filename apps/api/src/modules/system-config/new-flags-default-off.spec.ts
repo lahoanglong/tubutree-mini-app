@@ -14,6 +14,7 @@ const FLAG_KEYS = [
   'brands.follow_digest_enabled',
   'cart.waiting_card_enabled',
   'catalog.qa_enabled',
+  'catalog.hygiene_scan_enabled',
   'config.cross_process_invalidate_enabled',
   'catalog.qa_customer_answers_enabled',
   'admin.orders_flash_filter_enabled',

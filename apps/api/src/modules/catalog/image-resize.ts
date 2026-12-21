@@ -84,6 +84,13 @@ export function isPrivateAddress(address: string): boolean {
     const lower = address.toLowerCase();
     const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(lower);
     if (mapped) return isPrivateAddress(mapped[1]!);
+    // Bộ phân tích URL viết `[::ffff:127.0.0.1]` thành `::ffff:7f00:1`; dạng đầy đủ `0:0:0:0:0:ffff:…` cũng vậy.
+    const hex = /^(?:::|(?:0{1,4}:){5})ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(lower);
+    if (hex) {
+      const hi = parseInt(hex[1]!, 16);
+      const lo = parseInt(hex[2]!, 16);
+      return isPrivateAddress(`${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`);
+    }
     return lower === '::' || lower === '::1' || lower.startsWith('64:ff9b:') || lower.startsWith('2002:') || /^f[cd]/.test(lower) || /^fe[89ab]/.test(lower) || lower.startsWith('ff');
   }
   return true;

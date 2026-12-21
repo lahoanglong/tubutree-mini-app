@@ -402,6 +402,14 @@ export const test = base.extend<{ api: MockApi; visualCapture: void }>({
       api.fallback('GET', '/staff/packing/lookup', reply(404, { statusCode: 404, message: 'Not Found' }));
       api.fallback('GET', '/staff/packing/photos', reply(404, { statusCode: 404, message: 'Not Found' }));
       api.fallback('GET', '/admin/short-links', []);
+      // Quét dữ liệu sản phẩm (tab Kiểm tra catalog): như PROD khi chưa quét lần nào.
+      api.fallback('GET', '/admin/catalog-quality/hygiene', {
+        lastScan: null,
+        running: false,
+        counts: { total: 0, byZone: { tubu: 0, food: 0, flower: 0, partner: 0 }, byKind: { zero_price: 0, no_variation: 0, broken_image: 0, short_description: 0 } },
+        issues: [],
+        nextCursor: null,
+      });
       // Vòng quay quà sự kiện: mặc định như PROD khi cờ event_wheel.enabled tắt.
       api.fallback('GET', '/event-wheel/active', { slug: null });
       // Gợi ý theo món vừa xem ở Trang chủ (cờ home.personal_feed_enabled): cờ tắt thì API trả mảng rỗng.

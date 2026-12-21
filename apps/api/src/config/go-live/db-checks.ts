@@ -174,6 +174,9 @@ export const IMAGE_COMPATIBLE_MIGRATIONS: readonly string[] = [
   // Chỉ INSERT ba dòng system_configs (event_wheel.enabled, event_quests.enabled tắt; ops.external_claims_daily_reminder_enabled bật như mặc định
   // trong mã), ON CONFLICT DO NOTHING: không đổi cấu trúc, không khoá bảng; image cũ đọc cùng khoá với cùng giá trị mặc định.
   '20261221170000_admin_flag_keys_seed',
+  // Chỉ thêm: 2 bảng mới catalog_hygiene_scans/catalog_hygiene_issues (khoá ngoại tới products, xoá dây chuyền) và dòng cờ
+  // `catalog.hygiene_scan_enabled` = false; image cũ không đọc hai bảng này. Tạo index trên bảng mới rỗng, không khoá products lâu.
+  '20261221000000_catalog_hygiene',
 ];
 
 /**

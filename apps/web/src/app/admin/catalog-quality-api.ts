@@ -1,4 +1,11 @@
-import type { AdvisorStatsDto, CatalogAuditResponse, CopyApproveItem, CopyApproveResponse, CopyDraftsResponse, IngredientsFromImageResponse, IngredientsSaveResponse } from '@tubutree/shared-types';
+import type {
+  AdvisorStatsDto,
+  CatalogAuditResponse,
+  CatalogHygieneKind,
+  CatalogHygieneResponse,
+  CatalogHygieneScanStartResponse,
+  CatalogHygieneZone,
+  CopyApproveItem, CopyApproveResponse, CopyDraftsResponse, IngredientsFromImageResponse, IngredientsSaveResponse } from '@tubutree/shared-types';
 import { apiFetch } from '@/lib/client-api';
 
 /** AI soạn cả lô có thể mất gần một phút ở máy chủ: nới hạn chờ mặc định (20 giây) để web không báo mất mạng trong lúc máy chủ còn đang soạn. */
@@ -6,6 +13,18 @@ export const COPY_DRAFT_TIMEOUT_MS = 90_000;
 
 // Dữ liệu sau khi lưu phải là bản mới nhất, nên không cho trình duyệt dùng lại bản đã nhớ.
 export const getCatalogAudit = () => apiFetch<CatalogAuditResponse>('/admin/catalog-quality/audit', { cache: 'no-store' });
+
+/** `GET /admin/catalog-quality/hygiene`: lỗi còn mở của lượt quét gần nhất, lọc theo khu/loại, phân trang bằng con trỏ. */
+export function getCatalogHygiene(q: { zone?: CatalogHygieneZone; kind?: CatalogHygieneKind; cursor?: string | null }) {
+  const p = new URLSearchParams();
+  if (q.zone) p.set('zone', q.zone);
+  if (q.kind) p.set('kind', q.kind);
+  if (q.cursor) p.set('cursor', q.cursor);
+  const qs = p.toString();
+  return apiFetch<CatalogHygieneResponse>(`/admin/catalog-quality/hygiene${qs ? `?${qs}` : ''}`, { cache: 'no-store' });
+}
+
+export const postCatalogHygieneScan = () => apiFetch<CatalogHygieneScanStartResponse>('/admin/catalog-quality/hygiene/scan', { method: 'POST' });
 
 /** `POST /admin/catalog-quality/price-sheet-preview` (apps/api: PriceSheetPreview). Chỉ đọc: không ghi DB, không ghi Pancake, không sinh SQL. */
 export type PriceFixKind = 'sql' | 'unsafe_key' | 'bad_price' | 'pancake' | 'not_tubu' | 'sale_break' | 'big_change';

@@ -692,6 +692,15 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Trang chủ về lại như cũ: dải Đã xem gần đây chỉ hiện với khách đã từng mua, lưới Gợi ý không xét món vừa xem. Lịch sử xem trên máy khách giữ nguyên. Web nhận thay đổi trong tối đa 1 giờ.',
   },
   {
+    key: 'catalog.hygiene_scan_enabled',
+    label: 'Quét dữ liệu sản phẩm mỗi đêm',
+    description:
+      'Mỗi đêm lúc 4:20 máy chủ quét mọi sản phẩm đang bán (Tubu Tree, Thực phẩm, Hoa, đối tác) tìm ảnh vỡ, giá 0đ, thiếu phân loại và mô tả ngắn. Kết quả ở tab Kiểm tra catalog. Nút "Quét ngay" ở đó chạy được cả khi cờ tắt.',
+    fallback: false,
+    onWarning: 'Mỗi đêm máy chủ tải thử vài nghìn link ảnh của đối tác trong vài phút. Không sửa dữ liệu sản phẩm nào.',
+    offWarning: 'Ngừng quét đêm. Kết quả lượt quét gần nhất vẫn giữ, admin vẫn bấm "Quét ngay" được.',
+  },
+  {
     key: 'commerce.freeship_booster_enabled',
     group: 'checkout',
     label: 'Dải "Thêm 1 món nhỏ để đủ Miễn phí giao hàng" ở giỏ',
