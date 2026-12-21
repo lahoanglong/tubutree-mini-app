@@ -57,4 +57,25 @@ describe('gộp tài khoản: vòng quay sự kiện', () => {
     const firstUsers = log.findIndex((l) => /FROM "users"[^;]*FOR (NO KEY )?UPDATE/.test(l));
     expect(firstUsers).toBeGreaterThan(wheel[1]!);
   });
+
+  it('nguồn đã gộp xong (lần gộp trùng xếp hàng sau lần đầu): không lấy khoá vòng quay của nguồn, chỉ của đích, đọc sau khoá chung', async () => {
+    const log: string[] = [];
+    const fmt = (strings: TemplateStringsArray, v: unknown[]) => strings.reduce((a, c, i) => a + c + (i < v.length ? `<${String(v[i])}>` : ''), '').replace(/\s+/g, ' ').trim();
+    const tx: any = {
+      $executeRaw: async (strings: TemplateStringsArray, ...v: unknown[]) => (log.push(fmt(strings, v)), 0),
+      $queryRaw: async (strings: TemplateStringsArray, ...v: unknown[]) => {
+        const q = fmt(strings, v);
+        log.push(q);
+        if (q.includes('"mergedIntoId" IS NOT NULL')) return [{ id: 'zzz-guest' }];
+        return q.includes('u."referredById"') ? [{ id: 'zzz-guest', referredById: null }, { id: 'aaa-target', referredById: null }] : [];
+      },
+    };
+    await lockMergeRows(tx, 'zzz-guest', 'aaa-target').catch(() => undefined);
+    const wheel = log.filter((l) => l.includes('<event-wheel:user:'));
+    expect(wheel).toEqual([expect.stringContaining('<event-wheel:user:aaa-target>')]);
+    const global = log.findIndex((l) => l.includes('<auth.merge_guest>'));
+    const retiredRead = log.findIndex((l) => l.includes('"mergedIntoId" IS NOT NULL'));
+    expect(global).toBeGreaterThanOrEqual(0);
+    expect(retiredRead).toBeGreaterThan(global);
+  });
 });

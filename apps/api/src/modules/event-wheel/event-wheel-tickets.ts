@@ -1,7 +1,31 @@
+import { ServiceUnavailableException } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
+import { LOCK_BUSY_MESSAGE } from '../../common/lock-busy';
 import { ORDER_199K } from './event-wheel.rules';
 
 type Tx = Prisma.TransactionClient;
+
+/** Số lần gộp nối nhau tối đa mà lockWheelUserOfOwner đuổi theo chủ dòng trong một lần gọi. */
+const OWNER_LOCK_HOPS = 4;
+
+/**
+ * Khoá vòng quay của chủ HIỆN TẠI của một dòng (đơn, yêu cầu trả), gọi ở đầu tx đảo tiền, trước mọi khoá dòng. Gộp tài khoản lấy khoá vòng
+ * quay của nguồn và đích trước khi khoá return_requests/orders của nguồn, nên đường đảo phải khoá cùng chiều. Chủ đọc ngoài tx có thể đã cũ
+ * (một lần gộp vừa chuyển dòng sang tài khoản đích): khoá theo chủ cũ là vô dụng, lần đảo sẽ giữ dòng rồi mới chờ khoá của chủ mới trong
+ * revokeOrderMissionTickets ⇒ 40P01 với lần gộp tiếp theo của chủ mới. Nên đọc lại chủ sau mỗi lần khoá: đã giữ khoá của chủ X thì không
+ * lần gộp nào chuyển được dòng khỏi X tới hết tx, nên đọc lại vẫn ra X là đứng. Khoá của chủ cũ giữ tới hết tx: tài khoản đã gộp không
+ * quay nữa, và lockMergeRows không lấy khoá vòng quay của tài khoản đã gộp (lần gộp trùng), nên không ai chờ khoá đó theo chiều ngược.
+ */
+export async function lockWheelUserOfOwner(tx: Tx, readOwner: () => Promise<string | null | undefined>): Promise<string | null> {
+  let locked: string | null = null;
+  for (let hop = 0; hop < OWNER_LOCK_HOPS; hop++) {
+    const owner = (await readOwner()) ?? null;
+    if (owner === null || owner === locked) return owner;
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`event-wheel:user:${owner}`}, 0))`;
+    locked = owner;
+  }
+  throw new ServiceUnavailableException(LOCK_BUSY_MESSAGE);
+}
 
 /** Dòng sổ lượt ghi khi đơn đã giao bị trả hoặc hoàn: lấy lại lượt của nhiệm vụ đơn mà khách chưa quay. */
 export const MISSION_REVOKED = (code: string) => `REV:${code}`;
