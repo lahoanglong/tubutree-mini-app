@@ -82,6 +82,8 @@ test.describe('Chốt chặn đường doanh thu (API thật, DB tạm)', () => 
   let w: RgWorld;
 
   test.beforeAll(async ({ request }) => {
+    // Job `db` của CI là nơi chốt chặn này phải chạy: thiếu điều kiện thì đỏ, không bỏ qua im lặng.
+    if (process.env.E2E_SPLIT === 'db' && !rgReady()) throw new Error('Job db của CI chưa có DB tạm hoặc JWT_ACCESS_SECRET (env hoặc apps/api/.env): chốt chặn doanh thu không được bỏ qua');
     test.skip(!rgReady(), 'Cần DB tạm (web-gate.sh hoặc job db của CI) và JWT_ACCESS_SECRET');
     w = await seedRevenueWorld();
     await setFlags(request, rgFlags(w));
@@ -164,10 +166,12 @@ test.describe('Chốt chặn đường doanh thu (API thật, DB tạm)', () => 
     expect(parcel('MERCHANT', w.storefronts.flower)).toMatchObject({ subtotal: RG_PRICE.flower, shippingFee: RG_SHIP.flowerFee });
     const expected = RG_PRICE.tubuA + RG_PRICE.food + RG_PRICE.flower + RG_SHIP.flatFee + RG_SHIP.foodFee + RG_SHIP.flowerFee;
     expect(quote.body.total).toBe(expected);
-    expect(quote.body.blockedPaymentMethods?.BANK_TRANSFER, 'kiện đối tác không nhận chuyển khoản').toBeTruthy();
+    const bankReason: string = quote.body.blockedPaymentMethods?.BANK_TRANSFER;
+    expect(bankReason, 'kiện đối tác không nhận chuyển khoản').toBeTruthy();
 
     const bank = await me('POST', '/checkout/place-order', { addressId: u.addressId, paymentMethod: 'BANK_TRANSFER', flower }, { 'idempotency-key': key(w, 'bank') });
     expect(bank.status, show(bank)).toBe(400);
+    expect(bank.body?.message, 'đặt hàng từ chối bằng đúng câu báo giá đã báo').toBe(bankReason);
     expect(await ordersOfUser(u.id), 'bị từ chối thì không có đơn').toHaveLength(0);
 
     const placedAt = new Date();
@@ -205,8 +209,10 @@ test.describe('Chốt chặn đường doanh thu (API thật, DB tạm)', () => 
     expect(history, 'đúng một dòng lịch sử huỷ').toHaveLength(1);
     expect(history[0]).toMatchObject({ actorType: 'CUSTOMER', actorId: u.id });
     expect((await rgStock([V.food]))[V.food], 'trả tồn món Chợ Deli').toBe(before[V.food]);
-    const pushes = await rgRead((db) => db.partnerOrderPush.count({ where: { orderCode: food.code } }));
-    expect(pushes, 'đơn chưa gửi ERP: huỷ không tạo lệnh nào sang ERP (hợp đồng v2.0)').toBe(0);
+    // Hợp đồng v2.0 mục A: đơn chưa đẩy sang ERP mà khách huỷ thì không có dòng, hoặc dòng chưa từng đẩy và không xếp lệnh huỷ sang ERP.
+    // Cầu ERP chỉ chạy khi PARTNER_B2C_ORDER_WEBHOOK_ENABLED bật (CI và gate để tắt); luồng đẩy thật được phủ ở test của bộ quét.
+    const pushes = await rgRead((db) => db.partnerOrderPush.findMany({ where: { orderCode: food.code }, select: { pushAttempts: true, cancelRequestedAt: true } }));
+    for (const p of pushes) expect(p, 'đơn chưa đẩy: không xếp lệnh huỷ sang ERP').toMatchObject({ pushAttempts: 0, cancelRequestedAt: null });
   });
 
   test('mã giảm giá: giảm đúng 20.000đ, ghi một lượt dùng, dùng lại bị chặn; khách huỷ đơn thì trả lượt và trả tồn', async ({ request }) => {

@@ -1,6 +1,7 @@
 import type { APIRequestContext } from '@playwright/test';
 import { createHmac, randomBytes } from 'crypto';
 import path from 'path';
+import { parseEnvFile } from './env-file';
 import { writableTempDb } from './waste-db';
 
 /**
@@ -54,8 +55,11 @@ export async function rgDb<T>(fn: (db: Prisma) => Promise<T>): Promise<T> {
   }
 }
 
-const secret = () => process.env.JWT_ACCESS_SECRET ?? '';
-export const rgReady = (): boolean => writableTempDb(process.env.DATABASE_URL ?? '') && secret().length >= 16;
+// CI chỉ ghi khoá vào apps/api/.env cho API, không đưa vào env của Playwright: thiếu dự phòng này thì job `db` bỏ qua cả spec mà vẫn xanh.
+const secret = () => process.env.JWT_ACCESS_SECRET ?? parseEnvFile(path.resolve(__dirname, '../../../api/.env'))['JWT_ACCESS_SECRET'] ?? '';
+// Spec này sửa gian cho-deli/la-vie-est-belle và tạm tắt sự kiện: trên máy dev, cổng 5434 là Postgres dùng chung, không nhận dù khớp mẫu DB gate.
+const tempDb = (url: string): boolean => writableTempDb(url) && (process.env.GITHUB_ACTIONS === 'true' || !url.includes(':5434/'));
+export const rgReady = (): boolean => tempDb(process.env.DATABASE_URL ?? '') && secret().length >= 16;
 
 const b64 = (o: unknown) => Buffer.from(JSON.stringify(o)).toString('base64url');
 /** JWT HS256 cùng khuôn API ký (sub, role, iat, iatMs, exp), ký bằng khoá của API tạm. */
@@ -94,7 +98,7 @@ export async function setFlags(request: APIRequestContext, flags: Flags): Promis
     saved.set(key, { existed: !!row, value: row?.value });
   }
   for (const [key, value] of Object.entries(flags)) {
-    // PUT /admin/config chỉ sửa khoá đã có dòng. Khoá chưa có thì tạo dòng ở DB tạm trước, rồi vẫn ghi qua API để API kiểm luật của khoá và xoá đệm.
+    // PUT /admin/config từ chối phần lớn khoá chưa có dòng. Khoá chưa có thì tạo dòng ở DB tạm trước, rồi vẫn ghi qua API để API kiểm luật của khoá và xoá đệm.
     if (!saved.get(key)?.existed) {
       await rgDb((db) => db.systemConfig.upsert({ where: { key }, update: {}, create: { key, value, category: key.split('.')[0] } }));
     }
@@ -107,9 +111,8 @@ export async function setFlags(request: APIRequestContext, flags: Flags): Promis
  * `false` qua API trước (xoá đệm), rồi xoá dòng. Thử hết mọi khoá rồi mới báo lỗi gộp, để một khoá lỗi không bỏ sót các khoá còn lại.
  */
 export async function restoreFlags(request: APIRequestContext): Promise<void> {
-  if (!saved) return;
   const errors: string[] = [];
-  for (const [key, { existed, value }] of [...saved].reverse()) {
+  for (const [key, { existed, value }] of [...(saved ?? [])].reverse()) {
     try {
       if (existed) {
         await putConfig(request, key, value);
@@ -228,11 +231,12 @@ export async function seedRevenueWorld(): Promise<RgWorld> {
 
 /** Cờ spec cần, đặt qua API (giá trị chốt rõ, không dựa vào seed của DB). */
 export const rgFlags = (w: RgWorld): Flags => ({
-  // Thứ tự là thứ tự ghi: API từ chối bật `zones.enabled` khi danh sách phường loại trừ chưa có mã hợp lệ.
+  // Thứ tự là thứ tự ghi, `restoreFlags` trả theo thứ tự ngược. API chặn bật `zones.enabled` khi danh sách phường loại trừ chưa có mã hợp lệ,
+  // và chặn nới phường/tắt `hcm_only` khi còn cờ khu bật: hai khoá hàng rào này phải đứng trước mọi cờ khu.
   'zones.hcm_excluded_wards': [EXCLUDED_WARD],
+  'zones.hcm_only_enabled': true,
   'catalog.zone_storefronts': { food: w.storefronts.food, flower: w.storefronts.flower },
   'zones.enabled': true,
-  'zones.hcm_only_enabled': true,
   'zones.cutoff_time': '21:00',
   'food.chodeli_storefront_id': w.storefronts.food,
   'zones.food_enabled': true,
