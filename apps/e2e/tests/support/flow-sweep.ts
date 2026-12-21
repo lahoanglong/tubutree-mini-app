@@ -4,8 +4,8 @@ import { probeLayout } from './layout-probe';
 import { probeUnnamedControls } from './narrow-audit';
 
 /**
- * Quét cả chiều dài trang ở khổ hẹp: `probeTapTargets` và các bộ dò khác chỉ đo phần đang nằm trong khung nhìn, nên cuộn vùng cuộn chính
- * (cửa sổ ở web, `Page` của zmp-ui ở Mini App) từng khung một rồi đo lại, gộp lỗi trùng.
+ * Quét cả chiều dài trang ở khổ hẹp: cuộn vùng cuộn chính (cửa sổ ở web, `Page` của zmp-ui ở Mini App) từng khung một và đo lại ở mỗi bước,
+ * để bắt cả phần chỉ vẽ ra khi khách cuộn tới (danh sách tải dần, khối hiện khi lọt khung). Gộp lỗi trùng.
  */
 export interface SweepFindings {
   overflow: string[];
@@ -16,31 +16,54 @@ export interface SweepFindings {
 }
 
 /**
- * Chữ tràn hoặc bị cắt khỏi hộp của nó: phần tử có chữ trực tiếp mà nội dung rộng (hoặc cao) hơn hộp, không cuộn được và không có dấu "…"
- * (`text-overflow: ellipsis`) hay `line-clamp` báo cho khách biết chữ còn tiếp. Chỉ đo phần tử đang trong khung nhìn.
+ * Chữ bị cắt mà khách không biết còn tiếp, đo trên cả trang (không chỉ khung nhìn):
+ * - chữ tràn hộp của chính nó (rộng hơn, hoặc cao hơn khi `overflow-y` ẩn);
+ * - hộp có chữ (kể cả `span`) thò ra ngoài một tổ tiên `overflow: hidden|clip` mà vẫn lộ một phần.
+ * Bỏ qua khi có dấu "…" (`text-overflow: ellipsis`) hay `line-clamp`, và khi gặp vùng cuộn được trước tổ tiên cắt (khách cuộn tới được).
  */
 export async function probeTextClip(page: Page): Promise<string[]> {
   return page.evaluate(() => {
-    const vh = window.innerHeight;
+    // Trình duyệt chưa hỗ trợ `line-clamp` trả chuỗi rỗng: coi như không kẹp dòng.
+    const clamped = (v: string) => v !== '' && v !== 'none';
+    const marked = (s: CSSStyleDeclaration) => s.textOverflow === 'ellipsis' || clamped(s.webkitLineClamp) || clamped(s.getPropertyValue('line-clamp'));
+    const scrolls = (v: string) => v === 'auto' || v === 'scroll';
+    const cuts = (v: string) => v === 'hidden' || v === 'clip';
     const out: string[] = [];
     for (const el of Array.from(document.body.querySelectorAll<HTMLElement>('*'))) {
       const own = Array.from(el.childNodes).some((n) => n.nodeType === Node.TEXT_NODE && (n.textContent ?? '').trim().length > 0);
       if (!own) continue;
       const s = getComputedStyle(el);
-      if (s.display === 'none' || s.display === 'inline' || s.display === 'contents' || s.visibility === 'hidden' || Number(s.opacity) === 0) continue;
+      if (s.display === 'none' || s.display === 'contents' || s.visibility === 'hidden' || Number(s.opacity) === 0) continue;
       if (el.closest('[aria-hidden="true"], svg, [data-probe-ignore], .sr-only')) continue;
       const r = el.getBoundingClientRect();
-      if (r.width < 2 || r.height < 2 || r.bottom <= 0 || r.top >= vh) continue;
-      // Trình duyệt chưa hỗ trợ `line-clamp` trả chuỗi rỗng: coi như không kẹp dòng.
-      const clamped = (v: string) => v !== '' && v !== 'none';
-      const marked = s.textOverflow === 'ellipsis' || clamped(s.webkitLineClamp) || clamped(s.getPropertyValue('line-clamp'));
-      const scrolls = (v: string) => v === 'auto' || v === 'scroll';
-      const wide = el.scrollWidth - el.clientWidth > 1 && !scrolls(s.overflowX) && !marked;
-      const tall = (s.overflowY === 'hidden' || s.overflowY === 'clip') && el.scrollHeight - el.clientHeight > 2 && !marked;
-      if (!wide && !tall) continue;
-      const id = el.getAttribute('data-testid');
-      const text = (el.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 40);
-      out.push(`${el.tagName.toLowerCase()}${id ? `[${id}]` : ''} "${text}": chữ ${wide ? `rộng ${el.scrollWidth} > hộp ${el.clientWidth}` : `cao ${el.scrollHeight} > hộp ${el.clientHeight}`}`);
+      if (r.width < 2 || r.height < 2 || marked(s)) continue;
+      const label = () => {
+        const id = el.getAttribute('data-testid');
+        return `${el.tagName.toLowerCase()}${id ? `[${id}]` : ''} "${(el.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 40)}"`;
+      };
+      if (s.display !== 'inline') {
+        const wide = el.scrollWidth - el.clientWidth > 1 && !scrolls(s.overflowX);
+        const tall = cuts(s.overflowY) && el.scrollHeight - el.clientHeight > 2;
+        if (wide || tall) {
+          out.push(`${label()}: chữ ${wide ? `rộng ${el.scrollWidth} > hộp ${el.clientWidth}` : `cao ${el.scrollHeight} > hộp ${el.clientHeight}`}`);
+          continue;
+        }
+      }
+      for (let a = el.parentElement; a && a !== document.documentElement; a = a.parentElement) {
+        const sa = getComputedStyle(a);
+        if (marked(sa) || scrolls(sa.overflowX) || scrolls(sa.overflowY)) break;
+        const cx = cuts(sa.overflowX);
+        const cy = cuts(sa.overflowY);
+        if (!cx && !cy) continue;
+        const ar = a.getBoundingClientRect();
+        // Hộp cắt bé xíu (chữ chỉ cho trình đọc màn hình, khối đang thu gọn) không phải chữ khách nhìn thấy.
+        if (ar.width < 2 || ar.height < 2) break;
+        const shows = r.left < ar.right && r.right > ar.left && r.top < ar.bottom && r.bottom > ar.top;
+        const outX = cx && (r.right > ar.right + 1 || r.left < ar.left - 1);
+        const outY = cy && (r.bottom > ar.bottom + 2 || r.top < ar.top - 2);
+        if (shows && (outX || outY)) out.push(`${label()}: hộp ${Math.round(r.width)}×${Math.round(r.height)} bị ${a.tagName.toLowerCase()} ${Math.round(ar.width)}×${Math.round(ar.height)} cắt`);
+        break;
+      }
     }
     return out;
   });
@@ -86,9 +109,10 @@ export async function sweepPage(page: Page, maxSteps = 14): Promise<SweepFinding
     const layout = await probeLayout(page);
     layout.overflow.forEach((x) => acc.overflow.add(x));
     layout.stickyBar.forEach((x) => acc.stickyBar.add(x));
+    (await probeTextClip(page)).forEach((x) => acc.textClip.add(x));
+    // `probeTapTargets` tự cuộn từng điều khiển vào giữa khung và không cuộn trả lại: chạy sau các phép đo theo vị trí cuộn.
     (await probeTapTargets(page)).forEach((x) => acc.taps.add(x));
     (await probeUnnamedControls(page)).forEach((x) => acc.unnamed.add(x));
-    (await probeTextClip(page)).forEach((x) => acc.textClip.add(x));
   }
   await scrollTo(page, 0);
   return { overflow: [...acc.overflow], stickyBar: [...acc.stickyBar], taps: [...acc.taps], unnamed: [...acc.unnamed], textClip: [...acc.textClip] };

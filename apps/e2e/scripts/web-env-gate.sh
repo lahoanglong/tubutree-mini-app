@@ -42,7 +42,7 @@ E2E_API_PORT=$FA E2E_WEB_PORT=$FW E2E_MINIAPP_PORT=$FM \
   PLAYWRIGHT_JSON_OUTPUT_NAME="$OUT/flags.json" \
   bash "$E2E_DIR/scripts/web-gate.sh" tests/w176-flags-on.web.spec.ts tests/w213-migrated-features.web.spec.ts tests/zones-real-api.web.spec.ts tests/zones-geofence-129.web.spec.ts tests/box-real-api.web.spec.ts \
     tests/review-feedback-api.web.spec.ts tests/review-upload-signed.web.spec.ts tests/review-video-submit.web.spec.ts tests/meta-pixel-events.web.spec.ts \
-    tests/web-guest-checkout.web.spec.ts tests/pre-submit-order-code.web.spec.ts "${PROJECTS[@]}" --workers=1 --retries=0 --reporter=line,json || RC=1
+    tests/web-guest-checkout.web.spec.ts tests/pre-submit-order-code.web.spec.ts tests/mobile-flow-audit-360-393.web.spec.ts "${PROJECTS[@]}" --workers=1 --retries=0 --reporter=line,json || RC=1
 
 # Soát khu Thực phẩm (793 món) + Hoa (637 mẫu) cỡ thật trên DB tạm có danh mục đúng số PROD; spec này bị ẩn khỏi lượt web thường (playwright.config.ts) nên phải chạy ở đây.
 BA=$(free_port 3221); BW=$(free_port $((BA + 1)) "$BA"); BM=$(free_port $((BW + 1)) "$BA" "$BW")

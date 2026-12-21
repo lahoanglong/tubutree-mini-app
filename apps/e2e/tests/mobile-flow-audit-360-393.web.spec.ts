@@ -3,7 +3,7 @@ import { test, expect, type MockApi } from './support/mock-api';
 import { mockDiscovery } from './support/discovery-mocks';
 import { blockingViolations, runAxe } from './support/axe';
 import { mockBuyer, seedSession } from './support/a11y-buyer';
-import { seedShopScreens } from './support/a11y-db';
+import { assertSeededOnCi, seedShopScreens } from './support/a11y-db';
 import { sweepPage } from './support/flow-sweep';
 import { mockWorld } from './support/checkout-states';
 import { FLOW_PLAIN } from './support/checkout-flow-states';
@@ -11,9 +11,10 @@ import { mockWheel } from './support/event-wheel-mocks';
 
 /**
  * Bản web của mobile-flow-audit-360-393.miniapp.spec.ts: cùng luồng Trang chủ → Khu Thực phẩm → Chi tiết → Giỏ → Thanh toán → Vòng quay ở 360px và 393px,
- * cùng bốn phép đo (tràn ngang, vùng chạm 44px, điều khiển có tên, axe serious/critical). Chỉ chạy ở project "Web Customer Mobile".
+ * cùng các phép đo (tràn ngang, thanh đáy, vùng chạm 44px, điều khiển có tên, chữ bị cắt, axe serious/critical). Chỉ chạy ở project "Web Customer Mobile"
+ * (playwright.config.ts loại tệp khỏi project máy tính).
  * Trang chủ và chi tiết sản phẩm do máy chủ web dựng từ API thật (DB tạm của web-gate/CI); giỏ, thanh toán, vòng quay mock ở trình duyệt.
- * Khu Thực phẩm chỉ có khi cờ zones.food_enabled bật: DB không bật cờ (lượt CI thường) thì trang 404 và ca bỏ qua kèm lý do; khổ hẹp của khu đo ở zones-live-audit.
+ * Khu Thực phẩm chỉ có khi cờ zones.food_enabled bật: lượt web thường trang 404 và ca bỏ qua; lượt cờ bật của scripts/web-env-gate.sh (E2E_ZONES_ON=1) đo khu.
  */
 const WIDTHS = [360, 393] as const;
 const API_ORIGIN = `http://localhost:${process.env.E2E_API_PORT}`;
@@ -49,13 +50,14 @@ const SCREENS: Screen[] = [
 
 let seeded = false;
 test.beforeAll(async ({}, testInfo) => {
-  if (testInfo.project.name === 'Web Customer Mobile') seeded = await seedShopScreens();
+  if (testInfo.project.name !== 'Web Customer Mobile') return;
+  seeded = await seedShopScreens();
+  assertSeededOnCi(seeded);
 });
 
 for (const width of WIDTHS) {
   test.describe(`web ${width}px: luồng Trang chủ → Khu → Chi tiết → Giỏ → Thanh toán → Vòng quay`, () => {
-    test.beforeEach(async ({ page }, testInfo) => {
-      test.skip(testInfo.project.name !== 'Web Customer Mobile', 'khổ điện thoại chỉ chạy ở project Web Customer Mobile');
+    test.beforeEach(async ({ page }) => {
       await page.setViewportSize({ width, height: 800 });
       await page.emulateMedia({ reducedMotion: 'reduce' });
     });

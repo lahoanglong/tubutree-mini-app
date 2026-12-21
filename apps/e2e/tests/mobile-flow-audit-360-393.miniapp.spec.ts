@@ -42,14 +42,14 @@ const SCREENS: Screen[] = [
     name: 'Gian khu Thực phẩm', path: `/s/${ZONE_SLUG}`, ready: '[data-zone-market]',
     setup: (api) => {
       mockSession(api, makeUser({ id: 'u-zone', fullName: 'Khách khu' }));
-      api.get('/config/public', publicConfig({ zoneCards: [{ key: 'food', slug: ZONE_SLUG }], zoneCutoff: '10:00', foodZone: { partner: 'CHODELI', badge: 'Giao bởi Chợ Deli' } } as never));
+      api.get('/config/public', publicConfig({ zoneCards: [{ key: 'food', slug: ZONE_SLUG }], zoneCutoff: '10:00', foodZone: { partner: 'CHODELI', badge: 'Giao bởi Chợ Deli' } }));
       api.get('/storefront/public/:slug', zoneStorefront);
       api.get('/flash-sales/active', []);
       api.get('/me/wishlist/ids', []);
       api.allowUnmocked('POST /events', 'POST /affiliate/touch', 'GET /me/coupons', 'GET /affiliate/me', 'GET /cart');
     },
   },
-  { name: 'Chi tiết sản phẩm', path: `/product/${CATALOG[0]!.slug}`, ready: 'h1', setup: (api) => mockDiscovery(api) },
+  { name: 'Chi tiết sản phẩm', path: `/product/${CATALOG[0]!.slug}`, ready: 'button:enabled:visible:has-text("Mua ngay")', setup: (api) => mockDiscovery(api) },
   {
     name: 'Giỏ', path: '/cart', ready: '[data-testid="sticky-bar"]',
     setup: (api) => { mockSession(api, makeUser({ id: 'u-cart', fullName: 'Khách giỏ' })); mockFooterCart(api, { lines: 3, deals: true, unit: 1_234_000 }); api.allowUnmocked(); },
@@ -79,6 +79,28 @@ test.describe('bộ quét cả trang: bài tự kiểm', () => {
     const sweep = await sweepPage(page);
     expect(sweep.taps.some((t) => t.includes('"x"'))).toBe(true);
     expect(sweep.textClip.some((t) => t.includes('Chữ rất dài bị cắt'))).toBe(true);
+  });
+
+  test('chữ bị cắt ở đầu và giữa trang, chữ trong span, hộp con tràn hộp cha: đều bị bắt dù có nút ở đáy', async ({ page, api }) => {
+    const home = SCREENS[0]!;
+    await home.setup(api, page);
+    await page.goto(miniPath(home.path));
+    await expect(page.locator(home.ready).first()).toBeVisible({ timeout: 30_000 });
+    await page.evaluate(() => {
+      const host = document.querySelector('.zaui-page') ?? document.body;
+      const clip = (id: string, text: string) => `<p id="${id}" style="width:80px;white-space:nowrap;overflow:hidden">${text}</p>`;
+      host.insertAdjacentHTML('afterbegin', clip('c-top', 'Đầu trang chữ dài bị cắt mất phần sau'));
+      const kids = Array.from(host.children);
+      kids[Math.floor(kids.length / 2)]!.insertAdjacentHTML(
+        'afterend',
+        clip('c-mid', 'Giữa trang chữ dài bị cắt mất phần sau') +
+          '<div style="width:80px;overflow:hidden"><span style="white-space:nowrap">Trong span chữ dài bị cắt mất phần sau</span></div>' +
+          '<div style="width:80px;overflow:hidden"><div style="width:240px">Hộp con rộng hơn hộp cha bị cắt mất</div></div>',
+      );
+      host.insertAdjacentHTML('beforeend', '<button style="width:30px;height:30px;margin:24px">y</button>');
+    });
+    const clips = (await sweepPage(page)).textClip.join('\n');
+    for (const t of ['Đầu trang chữ dài', 'Giữa trang chữ dài', 'Trong span chữ dài', 'Hộp con rộng hơn']) expect(clips).toContain(t);
   });
 });
 
