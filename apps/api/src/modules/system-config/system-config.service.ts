@@ -390,6 +390,7 @@ export class SystemConfigService {
     [STORY_V2_FLAG]: (value) => (typeof value === 'boolean' ? null : 'phải là true hoặc false'),
     'catalog.pdp_nature_compare_enabled': (value) => (typeof value === 'boolean' ? null : 'phải là true hoặc false'),
     'catalog.green_starter_quiz_enabled': (value) => (typeof value === 'boolean' ? null : 'phải là true hoặc false'),
+    'catalog.eco_home_quiz_enabled': (value) => (typeof value === 'boolean' ? null : 'phải là true hoặc false'),
     'shipping.pdp_eta_enabled': (value) => (typeof value === 'boolean' ? null : 'phải là true hoặc false'),
     // Công tắc kiểm lệch tổng Pancake (PANCAKE_TOTAL_CHECK_KEY): chỉ `false` mới tắt, nên chuỗi "false" phải bị từ chối chứ không được lưu.
     // Nhóm hàng Pancake → danh mục Tubu (PancakeSyncService.mappedCategoryIds): sai dạng thì đồng bộ lặng lẽ không gán danh mục nào.

@@ -306,6 +306,14 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Bài hỏi biến mất khỏi trang Bộ quà tặng trong vòng khoảng 5 phút. Không dữ liệu nào bị xoá.',
   },
   {
+    key: 'catalog.eco_home_quiz_enabled',
+    label: 'Bài hỏi "Chọn đồ sạch cho nhà bạn" (Mini App và web)',
+    description: 'Mở trang bài hỏi 3 câu chạm: nhà có trẻ nhỏ, có ai da nhạy cảm, có hay nấu ăn. Trả lời xong, trang gợi ý bộ 3 món còn hàng do Tubu giao, khách thêm cả bộ vào giỏ một chạm. Giá là giá bán thật của từng món, không có giảm riêng của bộ.',
+    fallback: false,
+    onWarning: 'Khách mở được trang bài hỏi (Mini App /eco-quiz, web /chon-do-sach). Món được chọn theo nhóm khách đã gắn ở sản phẩm (mẹ và bé, chăm sóc da, vệ sinh nhà). Có hiệu lực trong vòng khoảng 5 phút.',
+    offWarning: 'Trang bài hỏi báo không còn mở trong vòng khoảng 5 phút. Không dữ liệu nào bị xoá.',
+  },
+  {
     key: 'miniapp.hide_restricted_products',
     group: 'display',
     label: 'Ẩn mỹ phẩm và thực phẩm bảo vệ sức khoẻ trên Mini App',
