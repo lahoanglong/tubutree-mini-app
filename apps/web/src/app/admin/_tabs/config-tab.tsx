@@ -45,7 +45,7 @@ export function ConfigTab({ onOpenSupportChat }: { onOpenSupportChat?: () => voi
   if (q.isError) return <LoadError message="Không tải được danh sách cấu hình." onRetry={() => q.refetch()} />;
   return (
     <div className="space-y-4">
-      <ConfigToc onOpenTechnical={openTechnical} />
+      <ConfigToc onOpenTechnical={openTechnical} ready={q.data !== undefined} />
       <div id="bat-tat-tinh-nang" className={CONFIG_ANCHOR_CLASS}><FeatureFlagsCard rows={q.data} onOpenSupportChat={onOpenSupportChat} /></div>
       <PendingFeaturesCard rows={q.data} />
       <div id="thong-tin-cua-hang" className={CONFIG_ANCHOR_CLASS}><ShopInfoCard rows={q.data} /></div>
