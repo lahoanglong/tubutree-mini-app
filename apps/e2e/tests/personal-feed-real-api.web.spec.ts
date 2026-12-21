@@ -167,8 +167,21 @@ test.describe('Gợi ý theo món vừa xem, cờ BẬT, API thật', () => {
         localStorage.setItem('tubu_web_session', '1');
         localStorage.setItem('tubu_recently_viewed', h);
       }, VIEWED_HISTORY);
+      const calls: string[] = [];
+      page.on('response', (res) => {
+        if (res.url().includes('/api/')) calls.push(`${res.request().method()} ${res.status()} ${res.url().replace(/^.*\/api/, '')}`);
+      });
+      page.on('requestfailed', (req) => {
+        if (req.url().includes('/api/')) calls.push(`${req.method()} FAILED ${req.failure()?.errorText} ${req.url().replace(/^.*\/api/, '')}`);
+      });
+      page.on('console', (m) => {
+        if (m.type() === 'error') calls.push(`console: ${m.text().slice(0, 200)}`);
+      });
       await page.goto('/');
-      await expect(page.getByTestId('quick-reorder')).toBeVisible({ timeout: 20_000 });
+      // Lỗi thì in kèm mọi lời gọi /api và lỗi console: phiên giả qua route dễ hỏng âm thầm (CORS, 401 từ API thật làm web thoát phiên).
+      await expect(page.getByTestId('quick-reorder')).toBeVisible({ timeout: 20_000 }).catch((e: Error) => {
+        throw new Error(`${e.message}\n--- API ---\n${calls.join('\n')}`);
+      });
       await openSuggest(page);
 
       await expect(page.locator('#browse-recent')).toHaveCount(1);
