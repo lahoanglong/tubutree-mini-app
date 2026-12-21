@@ -47,18 +47,21 @@ describe('dialectVariants: từ vùng miền hai chiều, khớp nguyên từ', 
 });
 
 describe('occasionTags: ý định dịp tặng sang thẻ khu Hoa', () => {
-  it('"qua sinh nhat", "hoa sinh nhat", "sinh nhat" ra dip-sinh-nhat', () => {
-    expect(occasionTags('qua sinh nhat')).toEqual(['dip-sinh-nhat']);
-    expect(occasionTags('hoa sinh nhat')).toEqual(['dip-sinh-nhat']);
-    expect(occasionTags('sinh nhat')).toEqual(['dip-sinh-nhat']);
-    expect(occasionTags('bo hoa tang sinh nhat me')).toEqual(['dip-sinh-nhat']);
+  // Hàng PROD chỉ mang thẻ bộ sưu tập nguồn (bo-hoa, hoa-hong-ecuador...), ít khi có dip-*: phải khớp cả hai, như bộ lọc dịp của /hoa-tuoi.
+  const BDAY = ['dip-sinh-nhat', 'bo-hoa', 'hoa-hong-ecuador', 'set-hoa-qua'];
+
+  it('"qua sinh nhat", "hoa sinh nhat", "sinh nhat" ra dip-sinh-nhat và các bộ sưu tập nguồn của dịp', () => {
+    expect(occasionTags('qua sinh nhat')).toEqual(BDAY);
+    expect(occasionTags('hoa sinh nhat')).toEqual(BDAY);
+    expect(occasionTags('sinh nhat')).toEqual(BDAY);
+    expect(occasionTags('bo hoa tang sinh nhat me')).toEqual(BDAY);
   });
 
   it('"giang sinh" và "noel" ra dip-noel; "khai truong", "chia buon", "tet"', () => {
     expect(occasionTags('qua giang sinh')).toEqual(['dip-noel']);
     expect(occasionTags('hoa noel')).toEqual(['dip-noel']);
-    expect(occasionTags('ke hoa khai truong')).toEqual(['dip-khai-truong']);
-    expect(occasionTags('hoa chia buon')).toEqual(['dip-chia-buon']);
+    expect(occasionTags('ke hoa khai truong')).toEqual(['dip-khai-truong', 'ke-hoa-chuc-mung', 'hoa-su-kien']);
+    expect(occasionTags('hoa chia buon')).toEqual(['dip-chia-buon', 'ke-hoa-chia-buon']);
     expect(occasionTags('qua tet')).toEqual(['dip-tet']);
   });
 
@@ -111,10 +114,26 @@ describe('wordRegex', () => {
   });
 });
 
+describe('wordRegex: từ cuối khớp tiền tố khi khách đang gõ dở', () => {
+  it('"dau go" khớp cả cụm "dau goi" (gõ dở), không chỉ "dau lau san go"', () => {
+    const re = new RegExp(wordRegex('dau go', { openEnd: true }));
+    expect(re.test('dau goi fuwa3e 500ml')).toBe(true);
+    expect(re.test('xa dau go')).toBe(true);
+    expect(re.test('dau lau san go')).toBe(false);
+    expect(re.test('dau xgo')).toBe(false);
+  });
+
+  it('xếp hạng: từ cuối của từ khoá khớp tiền tố ở cả mức cụm và mức từng từ', () => {
+    const sql = relevanceMatchSql('dau go', { variants: [], tags: [] });
+    expect(sql.values).toEqual(expect.arrayContaining([wordRegex('dau go', { openEnd: true }), wordRegex('go', { openEnd: true }), wordRegex('dau')]));
+    expect(sql.values).not.toContain(wordRegex('dau go'));
+  });
+});
+
 describe('expandQuery', () => {
   it('gộp biến thể vùng miền và thẻ dịp từ từ khoá thô có dấu', () => {
     expect(expandQuery('Thịt ba chỉ')).toEqual({ variants: [{ query: 'thit ba roi', phrase: 'ba roi' }], tags: [] });
-    expect(expandQuery('Quà sinh nhật')).toEqual({ variants: [], tags: ['dip-sinh-nhat'] });
+    expect(expandQuery('Quà sinh nhật')).toEqual({ variants: [], tags: ['dip-sinh-nhat', 'bo-hoa', 'hoa-hong-ecuador', 'set-hoa-qua'] });
   });
 });
 

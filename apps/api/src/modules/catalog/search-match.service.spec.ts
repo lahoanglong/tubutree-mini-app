@@ -96,7 +96,7 @@ describe('SearchMatchService.expansion: xếp hạng mới + vùng miền + dị
   it('cờ bật: biến thể vùng miền và thẻ dịp, không đọc DB', async () => {
     const { svc, prisma } = setup(true);
     await expect(svc.expansion('Thịt ba chỉ')).resolves.toEqual({ variants: [{ query: 'thit ba roi', phrase: 'ba roi' }], tags: [] });
-    await expect(svc.expansion('qua sinh nhat')).resolves.toEqual({ variants: [], tags: ['dip-sinh-nhat'] });
+    await expect(svc.expansion('qua sinh nhat')).resolves.toEqual({ variants: [], tags: ['dip-sinh-nhat', 'bo-hoa', 'hoa-hong-ecuador', 'set-hoa-qua'] });
     await expect(svc.expansion('rua chen')).resolves.toEqual({ variants: [], tags: [] });
     expect(prisma.product.findMany).not.toHaveBeenCalled();
     expect(prisma.searchSynonym.findMany).not.toHaveBeenCalled();

@@ -60,6 +60,12 @@ describe('search-fuzzy: helper thuần', () => {
     expect(correctPhrase('ho62ng', v)).toEqual({ folded: 'hong', display: 'hồng' });
   });
 
+  it('correctPhrase: từ tiếng Anh không bị luật Telex rút thành từ 2 chữ ("box" không thành "bộ", "mix" không thành "mì")', () => {
+    const v = buildVocabulary(['Hộp quà bộ', 'Mì trộn']);
+    expect(correctPhrase('hop qua box', v)).toBeNull();
+    expect(correctPhrase('mix', v)).toBeNull();
+  });
+
   it('synonymQuery: chỉ khớp trọn từ, cụm dài thắng, không đổi gì thì null', () => {
     const syn = [
       { term: 'rua bat', canonical: 'rua chen' },

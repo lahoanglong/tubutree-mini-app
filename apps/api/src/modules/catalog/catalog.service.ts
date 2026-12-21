@@ -119,6 +119,8 @@ export const BOUGHT_TOGETHER_MIN_ORDERS = 2;
 
 /** Gợi ý khi gõ: từ khoá (đã gấp dấu) ngắn hơn thế khớp gần như mọi SP và trigram không lọc được. */
 export const SUGGEST_MIN_CHARS = 2;
+/** Số id đầu của danh sách khớp mà ô gợi ý đọc trước khi lọc khu đang đóng và cắt còn 8. */
+const SUGGEST_POOL = 24;
 
 /**
  * SQL lấy id SP khớp từ khoá (không dấu, không phân biệt hoa thường — spec 4b §2): so trên cột
@@ -1559,19 +1561,20 @@ export class CatalogService {
     if (foldVietnamese(q).length < SUGGEST_MIN_CHARS) return { rows: [], match: undefined };
     const text = await this.textWhere(q);
     if (!text) return { rows: [], match: undefined };
-    // Theo thứ tự liên quan của textMatchSql: lấy 8 id đầu rồi xếp lại đúng thứ tự đó (findMany không giữ thứ tự của `in`).
-    const top = text.ids ? text.ids.slice(0, 8) : undefined;
+    // Theo thứ tự liên quan của textMatchSql: lấy nhóm id đầu, lọc khu đang đóng, rồi xếp lại đúng thứ tự đó và cắt 8 (findMany không giữ thứ
+    // tự của `in`). Lấy dư vì món khu đóng (hoa của "sinh nhật") có thể đứng đầu danh sách khớp: cắt 8 trước khi lọc thì ô gợi ý trống.
+    const top = text.ids ? text.ids.slice(0, SUGGEST_POOL) : undefined;
     const zone = zoneExclusionWhere(await this.zoneExcluded());
     const found = await this.prisma.product.findMany({
       where: channelProductWhere({ ...PUBLIC_PRODUCT_WHERE, AND: [top ? { id: { in: top } } : text.where, ...(zone ? [zone] : [])] }),
-      take: 8,
+      take: top ? SUGGEST_POOL : 8,
       select: {
         id: true, slug: true, name: true, thumbnail: true, basePrice: true, salePrice: true, storefrontId: true, fulfilment: true,
         variations: { where: PUBLIC_VARIATION_WHERE, select: { id: true, sku: true, retailPrice: true, salePrice: true, stock: true } },
       },
     });
     const rank = new Map((top ?? []).map((id, i) => [id, i]));
-    const sorted = top ? [...found].sort((a, b) => (rank.get(a.id) ?? 0) - (rank.get(b.id) ?? 0)) : found;
+    const sorted = top ? [...found].sort((a, b) => (rank.get(a.id) ?? 0) - (rank.get(b.id) ?? 0)).slice(0, 8) : found;
     const overrides = await this.cardOverrides(sorted.map((r) => r.id));
     const rows = overrides.size ? sorted.map((r) => (overrides.has(r.id) ? mergeCardOverride(r, overrides.get(r.id)!) : r)) : sorted;
     return {

@@ -1,5 +1,5 @@
 import { Prisma } from '@prisma/client';
-import { FLOWER_OCCASIONS, PRICE_ANOMALY_MAX_VND } from '@tubutree/shared-types';
+import { FLOWER_OCCASIONS, FLOWER_OCCASION_SOURCE_TAGS, PRICE_ANOMALY_MAX_VND } from '@tubutree/shared-types';
 import { andChannelProductSql } from './miniapp-restricted';
 import { foldVietnamese, likeContainsPattern, likePrefixPattern, likeTermPatterns } from './search-text';
 
@@ -66,10 +66,14 @@ export function dialectVariants(folded: string): DialectVariant[] {
   return out.slice(0, MAX_VARIANTS);
 }
 
-/** Dịp tặng (đã gấp dấu) → thẻ của khu Hoa (`FLOWER_OCCASIONS`, importer gắn). "giang sinh" là cách gọi khác của Noel. */
-const OCCASION_PHRASES: ReadonlyArray<readonly [phrase: string, tag: string]> = [
-  ...FLOWER_OCCASIONS.map((o) => [foldVietnamese(o.label), o.tag] as const),
-  ['giang sinh', 'dip-noel'],
+/**
+ * Dịp tặng (đã gấp dấu) → thẻ của khu Hoa: `dip-*` (importer) và các bộ sưu tập nguồn của dịp đó, vì hàng đồng bộ đầy đủ chỉ mang thẻ nguồn
+ * (cùng bảng với bộ lọc dịp của /hoa-tuoi). "giang sinh" là cách gọi khác của Noel.
+ */
+const occasionTagList = (o: (typeof FLOWER_OCCASIONS)[number]) => [o.tag, ...FLOWER_OCCASION_SOURCE_TAGS[o.key]];
+const OCCASION_PHRASES: ReadonlyArray<readonly [phrase: string, tags: readonly string[]]> = [
+  ...FLOWER_OCCASIONS.map((o) => [foldVietnamese(o.label), occasionTagList(o)] as const),
+  ['giang sinh', occasionTagList(FLOWER_OCCASIONS.find((o) => o.key === 'noel')!)],
 ];
 
 /**
@@ -84,10 +88,10 @@ const GIFT_WORDS = new Set([
 export function occasionTags(folded: string): string[] {
   const padded = ` ${folded} `;
   const tags = new Set<string>();
-  for (const [phrase, tag] of OCCASION_PHRASES) {
+  for (const [phrase, list] of OCCASION_PHRASES) {
     if (!padded.includes(` ${phrase} `)) continue;
     const rest = padded.replace(` ${phrase} `, ' ').trim().split(' ').filter(Boolean);
-    if (rest.every((w) => GIFT_WORDS.has(w))) tags.add(tag);
+    if (rest.every((w) => GIFT_WORDS.has(w))) for (const t of list) tags.add(t);
   }
   return [...tags];
 }
@@ -99,7 +103,7 @@ export function expandQuery(raw: string): SearchExpansion {
 
 /**
  * Chữ gõ khi bộ gõ tiếng Việt tắt: Telex ("nhaatj", "hongf", "ruwar", "ddaauf") và VNI ("ho62ng"). Chỉ dùng làm ứng viên sửa: người gọi chỉ
- * nhận kết quả khi nó có trong từ vựng tên hàng và chữ gốc thì không (`correctPhrase`), nên "fuwa3e" hay "socks" không bị đổi.
+ * nhận kết quả khi nó dài từ 3 chữ, có trong từ vựng tên hàng và chữ gốc thì không (`correctPhrase`), nên "fuwa3e" hay "box" không bị đổi.
  */
 export function telexFold(word: string): string {
   return word
@@ -117,10 +121,13 @@ export function telexFold(word: string): string {
 const REGEX_SPECIAL = /[\\^$.|?*+()[\]{}]/g;
 const NOT_WORD = '[^a-z0-9]';
 
-/** Regex (cú pháp chung của JS và Postgres ARE) khớp cụm đã gấp dấu đứng trọn từ; giữa hai từ là một hay nhiều ký tự không chữ/số. */
-export function wordRegex(phrase: string): string {
+/**
+ * Regex (cú pháp chung của JS và Postgres ARE) khớp cụm đã gấp dấu đứng trọn từ; giữa hai từ là một hay nhiều ký tự không chữ/số.
+ * `openEnd`: từ cuối chỉ cần là đầu một từ ("dau go" khớp "dau goi"), cho lúc khách đang gõ dở.
+ */
+export function wordRegex(phrase: string, opts: { openEnd?: boolean } = {}): string {
   const words = phrase.split(' ').filter(Boolean).map((w) => w.replace(REGEX_SPECIAL, (c) => `\\${c}`));
-  return `(^|${NOT_WORD})${words.join(`${NOT_WORD}+`)}($|${NOT_WORD})`;
+  return `(^|${NOT_WORD})${words.join(`${NOT_WORD}+`)}${opts.openEnd ? '' : `($|${NOT_WORD})`}`;
 }
 
 function allTermsSql(q: string): Prisma.Sql {
@@ -128,12 +135,17 @@ function allTermsSql(q: string): Prisma.Sql {
   return Prisma.sql`(${Prisma.join(terms, ' AND ')})`;
 }
 
-/** 2 = cả cụm đứng trọn từ, 1 = mọi từ đứng trọn từ (thứ tự nào cũng được), 0 = chỉ khớp chuỗi con ("hong" trong "khong"). */
+/**
+ * 2 = cả cụm đứng trọn từ, 1 = mọi từ đứng trọn từ (thứ tự nào cũng được), 0 = chỉ khớp chuỗi con ("hong" trong "khong"). Từ cuối chỉ cần là
+ * đầu một từ: ô gợi ý gọi theo từng phím, "dau go" phải xếp "dầu gội" như khi gõ đủ chứ không rơi xuống mức 0.
+ */
 function tierSql(q: string): Prisma.Sql {
   const folded = foldVietnamese(q);
-  const words = [...new Set(folded.split(' ').filter(Boolean))];
-  const each = words.map((w) => Prisma.sql`p."nameSearch" ~ ${wordRegex(w)}`);
-  return Prisma.sql`CASE WHEN p."nameSearch" ~ ${wordRegex(folded)} THEN 2 WHEN ${Prisma.join(each, ' AND ')} THEN 1 ELSE 0 END`;
+  const all = folded.split(' ').filter(Boolean);
+  const last = all[all.length - 1]!;
+  const words = [...new Set(all)];
+  const each = words.map((w) => Prisma.sql`p."nameSearch" ~ ${wordRegex(w, { openEnd: w === last })}`);
+  return Prisma.sql`CASE WHEN p."nameSearch" ~ ${wordRegex(folded, { openEnd: true })} THEN 2 WHEN ${Prisma.join(each, ' AND ')} THEN 1 ELSE 0 END`;
 }
 
 /** Trần số id của bước khớp (bằng `TEXT_MATCH_LIMIT` của CatalogService). */

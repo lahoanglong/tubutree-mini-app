@@ -2,23 +2,12 @@
  * Bộ lọc của khu Hoa (/hoa-tuoi) và khu Thực phẩm (/thuc-pham). Hàm thuần: đọc `searchParams` của trang, chỉ nhận giá trị trong danh sách trắng
  * (khoá lạ bị bỏ, không bao giờ đi thẳng vào truy vấn), đổi ra tham số `/products` và đường dẫn bộ lọc. Chỉ web dùng; Mini App không import tệp này.
  */
+import { FLOWER_OCCASION_SOURCE_TAGS } from '@tubutree/shared-types';
 import { FLOWER_OCCASIONS, type FlowerOccasionKey } from './flower-zone';
 import { FLOWER_SUBCATEGORIES, FOOD_SUBCATEGORIES, type FlowerSubKey, type FoodSubKey } from './zone-subcategories';
 
 export type SearchParamsLike = Record<string, string | string[] | undefined>;
 const first = (v: string | string[] | undefined): string | undefined => (Array.isArray(v) ? v[0] : v);
-
-/**
- * Thẻ thật trên hàng đã nhập: bộ đồng bộ đầy đủ chỉ gắn thẻ theo bộ sưu tập nguồn (`bo-hoa`, `ke-hoa-chia-buon`…), không gắn `dip-*`.
- * Mỗi dịp lọc theo thẻ `dip-*` (importer) HOẶC các bộ sưu tập nguồn tương ứng (cùng bảng `OCCASION_BY_COLLECTION` của importer).
- */
-const FLOWER_OCCASION_SOURCE_TAGS: Record<FlowerOccasionKey, readonly string[]> = {
-  'sinh-nhat': ['bo-hoa', 'hoa-hong-ecuador', 'set-hoa-qua'],
-  'khai-truong': ['ke-hoa-chuc-mung', 'hoa-su-kien'],
-  tet: [],
-  'chia-buon': ['ke-hoa-chia-buon'],
-  noel: [],
-};
 
 export interface PriceBand {
   key: string;

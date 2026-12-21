@@ -150,15 +150,26 @@ describe('CatalogService.boughtTogether (§6.12 thường mua kèm)', () => {
 });
 
 describe('CatalogService.suggest — theo thứ tự liên quan (KHAMPHA-02)', () => {
-  it('lấy 8 id đầu của textMatchSql và trả đúng thứ tự đó', async () => {
-    const ids = Array.from({ length: 12 }, (_, i) => ({ id: `p${i}` }));
+  it('lấy nhóm 24 id đầu của textMatchSql, giữ đúng thứ tự đó', async () => {
+    const ids = Array.from({ length: 30 }, (_, i) => ({ id: `p${i}` }));
     const row = (id: string) => ({ id, slug: id, name: id, thumbnail: null, basePrice: 1, salePrice: null, variations: [] });
     const findMany = jest.fn(async () => [row('p2'), row('p0'), row('p1')]);
     const prisma = { product: { findMany: imgAware(findMany) }, $queryRaw: jest.fn().mockResolvedValue(ids) } as unknown as PrismaService;
     const out = await new CatalogService(prisma).suggest('nuoc chen');
     expect(out.map((r) => r.slug)).toEqual(['p0', 'p1', 'p2']);
     const where = (findMany.mock.calls[0] as unknown as [{ where: { AND: { id: { in: string[] } }[] } }])[0].where;
-    expect(where.AND[0]!.id.in).toEqual(ids.slice(0, 8).map((r) => r.id));
+    expect(where.AND[0]!.id.in).toEqual(ids.slice(0, 24).map((r) => r.id));
+  });
+
+  it('8 id đầu bị lọc (khu đang đóng): vẫn đủ 8 gợi ý từ phần sau, đúng thứ tự liên quan', async () => {
+    const ids = Array.from({ length: 30 }, (_, i) => ({ id: `p${i}` }));
+    const row = (id: string) => ({ id, slug: id, name: id, thumbnail: null, basePrice: 1, salePrice: null, variations: [] });
+    const findMany = jest.fn(async (args: { where: { AND: { id: { in: string[] } }[] } }) =>
+      args.where.AND[0]!.id.in.filter((id) => Number(id.slice(1)) >= 8).reverse().map(row),
+    );
+    const prisma = { product: { findMany: imgAware(findMany) }, $queryRaw: jest.fn().mockResolvedValue(ids) } as unknown as PrismaService;
+    const out = await new CatalogService(prisma).suggest('sinh nhat');
+    expect(out.map((r) => r.slug)).toEqual(['p8', 'p9', 'p10', 'p11', 'p12', 'p13', 'p14', 'p15']);
   });
 });
 
@@ -1602,7 +1613,7 @@ describe('CatalogService — tìm không dấu (dự án 4b)', () => {
     await svc.suggest('nuoc rua');
     expect(findMany).toHaveBeenCalledWith({
       where: { isActive: true, approvalStatus: 'APPROVED', AND: [{ id: { in: ['p1'] } }] },
-      take: 8,
+      take: 24,
       select: {
         id: true, slug: true, name: true, thumbnail: true, basePrice: true, salePrice: true, storefrontId: true, fulfilment: true,
         variations: { where: PUBLIC_VARIATION_WHERE, select: { id: true, sku: true, retailPrice: true, salePrice: true, stock: true } },

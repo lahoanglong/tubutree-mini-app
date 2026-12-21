@@ -31,13 +31,16 @@ const SEEDS: Seed[] = [
   { key: 'chen-top', name: 'Nước rửa chén Fuwa3e hương sả chanh 3,8L', sold30d: 120, sold: 300 },
   { key: 'chen-oos', name: 'Nước rửa chén Fuwa3e 5L', sold30d: 500, sold: 2000, stock: 0 },
   { key: 'chen-low', name: 'Rửa chén sinh học bồ hòn 500ml', sold30d: 5, sold: 900 },
-  { key: 'hong-top', name: 'Bó hoa hồng đỏ Ecuador 20 bông', sold30d: 40, tags: ['bo-hoa', 'Sinh nhật', 'dip-sinh-nhat'] },
+  // Thẻ như PROD: đồng bộ đầy đủ chỉ gắn bộ sưu tập nguồn (dd0cc8a6b), chỉ importer cũ gắn dip-*.
+  { key: 'hong-top', name: 'Bó hoa hồng đỏ Ecuador 20 bông', sold30d: 40, tags: ['bo-hoa', 'hoa-hong-ecuador'] },
   { key: 'hong-box', name: 'Hộp hoa hồng pastel', sold30d: 10, tags: ['dip-sinh-nhat'] },
   { key: 'bong-tay', name: 'Bông tẩy trang màu hồng 100 miếng', sold30d: 90 },
   { key: 'roi-top', name: 'Thịt ba rọi rút sườn 500g', sold30d: 80 },
   { key: 'chi-low', name: 'Thịt ba chỉ heo 300g', sold30d: 20 },
-  { key: 'bday-box', name: 'Hộp hoa sinh nhật', sold30d: 15, tags: ['dip-sinh-nhat'] },
+  { key: 'bday-box', name: 'Hộp hoa sinh nhật', sold30d: 15, tags: ['set-hoa-qua'] },
   { key: 'nen', name: 'Nến sinh nhật số vàng', sold30d: 200 },
+  { key: 'goi', name: 'Dầu gội thảo mộc Pơ Lang', sold30d: 2 },
+  { key: 'go', name: 'Dầu lau sàn gỗ hương quế', sold30d: 60 },
 ];
 
 const CASES: { q: string; top: string }[] = [
@@ -131,6 +134,13 @@ describe('Tìm kiếm tiếng Việt: đúng món chuyển đổi cao nhất, d�
     const bday = ours((await svc.list({ page: 1, limit: 60, q: 'qua sinh nhat' })).data);
     expect(bday).toEqual(expect.arrayContaining(['hong-top', 'hong-box', 'bday-box']));
     expect(bday).not.toContain('nen');
+  });
+
+  it('gợi ý khi gõ dở: "dau go" đưa dầu gội lên trước dầu lau sàn gỗ dù bán ít hơn', async () => {
+    const slugs = (await catalog(true).suggest('dau go')).map((r: { slug: string }) => r.slug);
+    const keys = slugs.filter((s) => s.startsWith(`${P}-`)).map((s) => keyOf.get(s));
+    expect(keys.indexOf('goi')).toBeGreaterThan(-1);
+    expect(keys.indexOf('go') === -1 || keys.indexOf('goi') < keys.indexOf('go')).toBe(true);
   });
 
   it('cờ tắt: kết quả như trước (không biến thể vùng miền, không thẻ dịp)', async () => {

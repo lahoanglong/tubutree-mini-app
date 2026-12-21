@@ -155,7 +155,8 @@ export function correctPhrase(folded: string, vocab: Vocabulary): { folded: stri
       continue;
     }
     const telex = telexFold(word);
-    const typed = telex !== word ? vocab.get(telex) : undefined;
+    // Cùng chặn ≥ 3 chữ như `fixWord`: từ 2 chữ khớp gần như mọi tên, và luật bỏ dấu thanh cuối từ biến "box", "mix" thành "bo", "mi".
+    const typed = telex !== word && telex.length >= 3 ? vocab.get(telex) : undefined;
     const fix = typed ? { key: telex, display: typed.display } : word.length >= 3 ? fixWord(word, vocab) : null;
     if (!fix) return null;
     changed = true;
