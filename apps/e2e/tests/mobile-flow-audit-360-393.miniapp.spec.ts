@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { test, expect, makeUser, mockSession, publicConfig, type MockApi } from './support/mock-api';
-import { CATALOG, mockDiscovery } from './support/discovery-mocks';
+import { CATALOG, mockDiscovery, toCard } from './support/discovery-mocks';
 import { blockingViolations, runAxe } from './support/axe';
 import { sweepPage } from './support/flow-sweep';
 import { mockFooterCart } from './support/cart-footer-mocks';
@@ -44,6 +44,11 @@ const SCREENS: Screen[] = [
       mockSession(api, makeUser({ id: 'u-zone', fullName: 'Khách khu' }));
       api.get('/config/public', publicConfig({ zoneCards: [{ key: 'food', slug: ZONE_SLUG }], zoneCutoff: '10:00', foodZone: { partner: 'CHODELI', badge: 'Giao bởi Chợ Deli' } }));
       api.get('/storefront/public/:slug', zoneStorefront);
+      // Lưới khu đọc GET /products?storefront=<slug>&inStock=true (useZoneCatalog), không đọc collections của gian.
+      const zoneCards = zoneStorefront.collections[0]!.items.map((it, i) => ({ ...toCard(CATALOG[i]!), name: it.product.name, inStock: true }));
+      api.get('/products', ({ call }) =>
+        call.query.get('storefront') === ZONE_SLUG ? { data: zoneCards, meta: { page: 1, limit: zoneCards.length, total: zoneCards.length } } : { data: [], meta: { page: 1, limit: 20, total: 0 } },
+      );
       api.get('/flash-sales/active', []);
       api.get('/me/wishlist/ids', []);
       api.allowUnmocked('POST /events', 'POST /affiliate/touch', 'GET /me/coupons', 'GET /affiliate/me', 'GET /cart');

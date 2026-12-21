@@ -185,7 +185,8 @@ test.describe('Cẩm nang trên web', () => {
     allowShell(api);
     await page.goto('/cam-nang');
     await page.getByTestId('guide-topic-pill').first().click();
-    await expect(page).toHaveURL(new RegExp(`/cam-nang/chu-de/${fx.topic.slug}$`));
+    // Lượt web-env chạy dev server: lần chạm đầu phải chờ biên dịch trang chủ đề, quá 5 giây mặc định.
+    await expect(page).toHaveURL(new RegExp(`/cam-nang/chu-de/${fx.topic.slug}$`), { timeout: 20_000 });
     await expect(page.getByRole('heading', { level: 1, name: fx.topic.name })).toHaveCount(1);
     await expect(page.getByText(fx.topic.intro)).toBeVisible();
     const cards = page.getByTestId('article-card');

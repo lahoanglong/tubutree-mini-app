@@ -155,7 +155,7 @@ export function WheelFace({
   const d = (imgR * 2 * 100) / (BOX * 2);
   const top = ((BOX - WHEEL_IMG_Y) / (BOX * 2)) * 100 - d / 2;
   return (
-    <div className="relative" style={{ margin: '0 auto', width: '100%', maxWidth: '21.25rem', aspectRatio: 1 }}>
+    <div className="relative" style={{ margin: '0 auto', width: '100%', maxWidth: '21.25rem', aspectRatio: '1 / 1' }}>
       <svg viewBox={VIEW} aria-hidden="true" style={FILL}>
         <defs>
           <linearGradient id="wf-rim" x1="0" y1="0" x2="1" y2="1">

@@ -79,10 +79,10 @@ export function ZoneSearch({ storefront, zone }: { storefront: string; zone: key
           onChange={(e) => setQ(e.target.value)}
           placeholder="Tìm trong khu, gõ không dấu cũng được"
           aria-label="Tìm trong khu"
-          className="min-w-0 flex-1 bg-transparent py-2 text-sm outline-none"
+          className="min-h-11 min-w-0 flex-1 bg-transparent py-2 text-sm outline-none"
         />
         {q && (
-          <button type="button" aria-label="Xoá ô tìm" onClick={() => setQ('')} className="p-1 text-[color:var(--color-text-tertiary)]">
+          <button type="button" aria-label="Xoá ô tìm" onClick={() => setQ('')} className="-mr-3 inline-flex h-11 w-11 shrink-0 items-center justify-center text-[color:var(--color-text-tertiary)]">
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
         )}
@@ -94,7 +94,7 @@ export function ZoneSearch({ storefront, zone }: { storefront: string; zone: key
             <div className="flex flex-wrap items-center gap-1.5">
               <History className="h-3.5 w-3.5 text-[color:var(--color-text-tertiary)]" aria-hidden="true" />
               {recent.map((r) => (
-                <button key={r} type="button" onClick={() => setQ(r)} data-kind="recent" className="rounded-pill bg-chip px-2.5 py-1 text-xs text-[color:var(--color-text-primary)]">
+                <button key={r} type="button" onClick={() => setQ(r)} data-kind="recent" className="inline-flex min-h-11 items-center rounded-pill bg-chip px-3 text-xs text-[color:var(--color-text-primary)]">
                   {r}
                 </button>
               ))}
@@ -104,7 +104,7 @@ export function ZoneSearch({ storefront, zone }: { storefront: string; zone: key
                   clearRecentSearches();
                   setRecent([]);
                 }}
-                className="px-1 text-xs text-[color:var(--color-text-secondary)] underline"
+                className="inline-flex min-h-11 items-center px-1 text-xs text-[color:var(--color-text-secondary)] underline"
               >
                 Xoá lịch sử
               </button>
@@ -113,7 +113,7 @@ export function ZoneSearch({ storefront, zone }: { storefront: string; zone: key
           <div className="flex flex-wrap items-center gap-1.5">
             <TrendingUp className="h-3.5 w-3.5 text-[color:var(--color-text-tertiary)]" aria-hidden="true" />
             {ZONE_POPULAR_TERMS[zone].map((p) => (
-              <button key={p} type="button" onClick={() => setQ(p)} data-kind="popular" className="rounded-pill bg-chip px-2.5 py-1 text-xs text-[color:var(--color-text-primary)]">
+              <button key={p} type="button" onClick={() => setQ(p)} data-kind="popular" className="inline-flex min-h-11 items-center rounded-pill bg-chip px-3 text-xs text-[color:var(--color-text-primary)]">
                 {p}
               </button>
             ))}
