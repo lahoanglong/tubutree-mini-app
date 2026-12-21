@@ -52,6 +52,20 @@ describe('search-fuzzy: helper thuần', () => {
     expect(correctPhrase('nuoc qzxw', v)).toBeNull();
   });
 
+  it('correctPhrase: chữ gõ Telex/VNI khi bộ gõ tắt về đúng từ có trong tên hàng, kể cả sai 2 ký tự ở từ ngắn', () => {
+    const v = buildVocabulary([...NAMES, 'Hộp hoa hồng sinh nhật']);
+    expect(correctPhrase('hoa hongf', v)).toEqual({ folded: 'hoa hong', display: 'hoa hồng' });
+    expect(correctPhrase('sinh nhaatj', v)).toEqual({ folded: 'sinh nhat', display: 'sinh nhật' });
+    expect(correctPhrase('ruwar chesn', v)).toEqual({ folded: 'rua chen', display: 'rửa chén' });
+    expect(correctPhrase('ho62ng', v)).toEqual({ folded: 'hong', display: 'hồng' });
+  });
+
+  it('correctPhrase: từ tiếng Anh không bị luật Telex rút thành từ 2 chữ ("box" không thành "bộ", "mix" không thành "mì")', () => {
+    const v = buildVocabulary(['Hộp quà bộ', 'Mì trộn']);
+    expect(correctPhrase('hop qua box', v)).toBeNull();
+    expect(correctPhrase('mix', v)).toBeNull();
+  });
+
   it('synonymQuery: chỉ khớp trọn từ, cụm dài thắng, không đổi gì thì null', () => {
     const syn = [
       { term: 'rua bat', canonical: 'rua chen' },

@@ -1,0 +1,172 @@
+import { Test, type TestingModule } from '@nestjs/testing';
+import { PrismaModule } from '../../src/prisma/prisma.module';
+import { PrismaService } from '../../src/prisma/prisma.service';
+import { CatalogService } from '../../src/modules/catalog/catalog.service';
+import { SearchMatchService } from '../../src/modules/catalog/search-match.service';
+import type { SystemConfigService } from '../../src/modules/system-config/system-config.service';
+import { PROD_CATALOG_2026_11_12 } from '../../../../packages/app-core/src/commerce/prod-catalog-full.fixture';
+
+/**
+ * Tìm kiếm tiếng Việt trên Postgres THẬT, cờ `catalog.search_fuzzy_enabled` bật: bốn cách gõ không dấu của khách phải ra ĐÚNG món bán chạy
+ * nhất (30 ngày) ở vị trí đầu, và p95 của cả lượt `CatalogService.list` (trang 1, không đệm khớp) dưới 50 ms trên ~5.200 món.
+ *
+ * Dữ liệu: 111 tên PROD (fixture) + món khu Thực phẩm/Hoa theo tên thật của nguồn (Chợ Deli "Thịt ba rọi rút sườn 500g", thẻ dịp của La Vie)
+ * + 5.000 món lấp chỗ ghép từ cùng bộ chữ (để LIKE và regex có nhiều dòng ứng viên như catalog lớn). Món lấp không có lượt bán 30 ngày.
+ */
+const P = 'vnr';
+const FILLER = 5000;
+const RUNS = 30;
+const BUDGET_MS = 50;
+
+interface Seed {
+  key: string;
+  name: string;
+  sold30d: number;
+  sold?: number;
+  stock?: number;
+  tags?: string[];
+}
+
+const SEEDS: Seed[] = [
+  { key: 'chen-top', name: 'Nước rửa chén Fuwa3e hương sả chanh 3,8L', sold30d: 120, sold: 300 },
+  { key: 'chen-oos', name: 'Nước rửa chén Fuwa3e 5L', sold30d: 500, sold: 2000, stock: 0 },
+  { key: 'chen-low', name: 'Rửa chén sinh học bồ hòn 500ml', sold30d: 5, sold: 900 },
+  // Thẻ như PROD: đồng bộ đầy đủ chỉ gắn bộ sưu tập nguồn (dd0cc8a6b), chỉ importer cũ gắn dip-*.
+  { key: 'hong-top', name: 'Bó hoa hồng đỏ Ecuador 20 bông', sold30d: 40, tags: ['bo-hoa', 'hoa-hong-ecuador'] },
+  { key: 'hong-box', name: 'Hộp hoa hồng pastel', sold30d: 10, tags: ['dip-sinh-nhat'] },
+  { key: 'bong-tay', name: 'Bông tẩy trang màu hồng 100 miếng', sold30d: 90 },
+  { key: 'roi-top', name: 'Thịt ba rọi rút sườn 500g', sold30d: 80 },
+  { key: 'chi-low', name: 'Thịt ba chỉ heo 300g', sold30d: 20 },
+  { key: 'bday-box', name: 'Hộp hoa sinh nhật', sold30d: 15, tags: ['set-hoa-qua'] },
+  { key: 'nen', name: 'Nến sinh nhật số vàng', sold30d: 200 },
+  { key: 'goi', name: 'Dầu gội thảo mộc Pơ Lang', sold30d: 2 },
+  { key: 'go', name: 'Dầu lau sàn gỗ hương quế', sold30d: 60 },
+];
+
+const CASES: { q: string; top: string }[] = [
+  { q: 'rua chen', top: 'chen-top' },
+  { q: 'bong hong', top: 'hong-top' },
+  { q: 'thit ba chi', top: 'roi-top' },
+  { q: 'qua sinh nhat', top: 'hong-top' },
+];
+
+const WORDS = ['nuoc', 'rua', 'chen', 'hoa', 'hong', 'thit', 'ba', 'chi', 'qua', 'sinh', 'nhat', 'bong', 'giat', 'tam', 'goi', 'dau', 'xa', 'lau', 'san', 'be'];
+const fillerName = (i: number) => `Hàng ${[0, 1, 2].map((k) => WORDS[(i * (k + 3) + k * 7) % WORDS.length]).join(' ')} ${i}`;
+
+const flag = (on: boolean) => ({ get: async (key: string, fb: unknown) => (key === 'catalog.search_fuzzy_enabled' ? on : fb) }) as unknown as SystemConfigService;
+
+function p95(xs: number[]): number {
+  const s = [...xs].sort((a, b) => a - b);
+  return s[Math.min(s.length - 1, Math.ceil(s.length * 0.95) - 1)]!;
+}
+
+describe('Tìm kiếm tiếng Việt: đúng món chuyển đổi cao nhất, dưới 50 ms (real Postgres)', () => {
+  let moduleRef: TestingModule;
+  let prisma: PrismaService;
+  const keyOf = new Map<string, string>();
+
+  beforeAll(async () => {
+    moduleRef = await Test.createTestingModule({ imports: [PrismaModule] }).compile();
+    await moduleRef.init();
+    prisma = moduleRef.get(PrismaService);
+    await prisma.variation.deleteMany({ where: { productId: { startsWith: P } } });
+    await prisma.product.deleteMany({ where: { id: { startsWith: P } } });
+
+    const rows = [
+      ...SEEDS.map((s) => ({ ...s, id: `${P}s-${s.key}` })),
+      ...PROD_CATALOG_2026_11_12.map((r, i) => ({ key: `prod${i}`, name: r.name, sold30d: 0, sold: (i * 7) % 13, id: `${P}p-${i}` })),
+      ...Array.from({ length: FILLER }, (_, i) => ({ key: `f${i}`, name: fillerName(i), sold30d: 0, sold: i % 50, id: `${P}f-${i}` })),
+    ] as (Seed & { id: string })[];
+    for (const r of rows) keyOf.set(`${P}-${r.key}`, r.key);
+    await prisma.product.createMany({
+      data: rows.map((r) => ({
+        id: r.id,
+        pancakeId: `${r.id}-pc`,
+        brand: 'Khác',
+        slug: `${P}-${r.key}`,
+        name: r.name,
+        description: P,
+        basePrice: 100_000,
+        isActive: true,
+        approvalStatus: 'APPROVED' as const,
+        soldApp: r.sold ?? 0,
+        soldApp30d: r.sold30d,
+        tags: r.tags ?? [],
+      })),
+    });
+    await prisma.variation.createMany({
+      data: rows.map((r) => ({
+        pancakeId: `${r.id}-v`,
+        productId: r.id,
+        sku: `${r.id}-sku`,
+        name: 'Mặc định',
+        attributes: {},
+        retailPrice: 100_000,
+        stock: r.stock ?? 5,
+        isActive: true,
+      })),
+    });
+    await prisma.$executeRawUnsafe('ANALYZE products');
+    await prisma.$executeRawUnsafe('ANALYZE variations');
+  });
+
+  afterAll(async () => {
+    if (prisma) {
+      await prisma.variation.deleteMany({ where: { productId: { startsWith: P } } });
+      await prisma.product.deleteMany({ where: { id: { startsWith: P } } });
+    }
+    await moduleRef?.close();
+  });
+
+  const catalog = (on: boolean) => new CatalogService(prisma, undefined, undefined, undefined, new SearchMatchService(prisma, flag(on)));
+  const ours = (data: { slug: string }[]) => data.filter((d) => d.slug.startsWith(`${P}-`)).map((d) => keyOf.get(d.slug));
+
+  it.each(CASES)('cờ bật: "$q" ra $top đầu tiên', async ({ q, top }) => {
+    const res = await catalog(true).list({ page: 1, limit: 20, q });
+    expect(ours(res.data)[0]).toBe(top);
+  });
+
+  it('cờ bật: hàng hết không chiếm đầu dù bán nhiều hơn; "bông tẩy trang" không lên trước hoa hồng; nến không lọt "quà sinh nhật"', async () => {
+    const svc = catalog(true);
+    const chen = ours((await svc.list({ page: 1, limit: 20, q: 'rua chen' })).data);
+    expect(chen.indexOf('chen-oos')).toBeGreaterThan(chen.indexOf('chen-top'));
+    const hong = ours((await svc.list({ page: 1, limit: 20, q: 'bong hong' })).data);
+    expect(hong.indexOf('hong-box')).toBeGreaterThan(-1);
+    expect(hong.indexOf('bong-tay') === -1 || hong.indexOf('bong-tay') > hong.indexOf('hong-box')).toBe(true);
+    const bday = ours((await svc.list({ page: 1, limit: 60, q: 'qua sinh nhat' })).data);
+    expect(bday).toEqual(expect.arrayContaining(['hong-top', 'hong-box', 'bday-box']));
+    expect(bday).not.toContain('nen');
+  });
+
+  it('gợi ý khi gõ dở: "dau go" đưa dầu gội lên trước dầu lau sàn gỗ dù bán ít hơn', async () => {
+    const slugs = (await catalog(true).suggest('dau go')).map((r: { slug: string }) => r.slug);
+    const keys = slugs.filter((s) => s.startsWith(`${P}-`)).map((s) => keyOf.get(s));
+    expect(keys.indexOf('goi')).toBeGreaterThan(-1);
+    expect(keys.indexOf('go') === -1 || keys.indexOf('goi') < keys.indexOf('go')).toBe(true);
+  });
+
+  it('cờ tắt: kết quả như trước (không biến thể vùng miền, không thẻ dịp)', async () => {
+    const svc = catalog(false);
+    expect(ours((await svc.list({ page: 1, limit: 20, q: 'thit ba chi' })).data)).not.toContain('roi-top');
+    expect(ours((await svc.list({ page: 1, limit: 20, q: 'qua sinh nhat' })).data)).not.toContain('hong-top');
+  });
+
+  it(`p95 cả lượt /products trang 1 dưới ${BUDGET_MS} ms cho từng truy vấn (cờ bật, không dùng đệm khớp)`, async () => {
+    const svc = catalog(true);
+    for (const c of CASES) await svc.list({ page: 1, limit: 20, q: c.q });
+    const out: string[] = [];
+    const worst: number[] = [];
+    for (const c of CASES) {
+      const ms: number[] = [];
+      for (let i = 0; i < RUNS; i++) {
+        const t = process.hrtime.bigint();
+        await svc.list({ page: 1, limit: 20, q: c.q });
+        ms.push(Number(process.hrtime.bigint() - t) / 1e6);
+      }
+      worst.push(p95(ms));
+      out.push(`${c.q}: p95 ${p95(ms).toFixed(1)} ms, median ${[...ms].sort((a, b) => a - b)[Math.floor(RUNS / 2)]!.toFixed(1)} ms`);
+    }
+    console.log(`VN-SEARCH latency (${FILLER + SEEDS.length + PROD_CATALOG_2026_11_12.length} món):\n${out.join('\n')}`);
+    expect(Math.max(...worst)).toBeLessThan(BUDGET_MS);
+  });
+});

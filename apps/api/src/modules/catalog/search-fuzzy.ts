@@ -1,6 +1,7 @@
 import { Prisma } from '@prisma/client';
 import { foldVietnamese } from './search-text';
 import { andChannelProductSql } from './miniapp-restricted';
+import { telexFold } from './search-relevance';
 
 /** Cờ bước "chịu gõ sai" (từ đồng nghĩa + gần đúng). Tắt thì `/products` và `/search/suggest` giữ đúng id và thứ tự như trước. */
 export const SEARCH_FUZZY_FLAG = 'catalog.search_fuzzy_enabled';
@@ -153,7 +154,10 @@ export function correctPhrase(folded: string, vocab: Vocabulary): { folded: stri
       shown.push(known.display);
       continue;
     }
-    const fix = word.length >= 3 ? fixWord(word, vocab) : null;
+    const telex = telexFold(word);
+    // Cùng chặn ≥ 3 chữ như `fixWord`: từ 2 chữ khớp gần như mọi tên, và luật bỏ dấu thanh cuối từ biến "box", "mix" thành "bo", "mi".
+    const typed = telex !== word && telex.length >= 3 ? vocab.get(telex) : undefined;
+    const fix = typed ? { key: telex, display: typed.display } : word.length >= 3 ? fixWord(word, vocab) : null;
     if (!fix) return null;
     changed = true;
     keys.push(fix.key);

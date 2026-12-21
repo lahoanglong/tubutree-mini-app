@@ -6,6 +6,7 @@ import { PUBLIC_PRODUCT_WHERE } from './public-product';
 import { channelProductWhere } from './miniapp-restricted';
 import { channelCacheKey } from '../../common/client-channel';
 import { foldVietnamese } from './search-text';
+import { expandQuery, type SearchExpansion } from './search-relevance';
 import {
   SEARCH_FUZZY_FLAG,
   buildVocabulary,
@@ -61,6 +62,14 @@ export class SearchMatchService {
     } catch {
       return false;
     }
+  }
+
+  /**
+   * Cờ bật: biến thể vùng miền và thẻ dịp cho bước khớp chính xác (`relevanceMatchSql`, xếp theo mức khớp rồi còn hàng rồi bán chạy). Cờ tắt
+   * hay đọc cờ lỗi thì null: CatalogService giữ nguyên `textMatchSql` cũ. Chỉ tính trong bộ nhớ, không đọc DB.
+   */
+  async expansion(raw: string): Promise<SearchExpansion | null> {
+    return (await this.enabled()) ? expandQuery(raw) : null;
   }
 
   /** `exact(q)` là bước khớp chính xác của CatalogService (cùng điều kiện công khai và thứ tự). */

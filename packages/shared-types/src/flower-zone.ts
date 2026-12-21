@@ -28,6 +28,19 @@ export const FLOWER_OCCASIONS = [
 ] as const;
 export type FlowerOccasionKey = (typeof FLOWER_OCCASIONS)[number]['key'];
 
+/**
+ * Thẻ thật trên hàng đã nhập: bộ đồng bộ đầy đủ chỉ gắn thẻ theo bộ sưu tập nguồn (`bo-hoa`, `ke-hoa-chia-buon`…), không gắn `dip-*`.
+ * Một dịp khớp thẻ `dip-*` (importer) HOẶC các bộ sưu tập nguồn tương ứng (cùng bảng `OCCASION_BY_COLLECTION` của importer). Dùng chung cho
+ * bộ lọc dịp của /hoa-tuoi và ô tìm ("quà sinh nhật").
+ */
+export const FLOWER_OCCASION_SOURCE_TAGS: Record<FlowerOccasionKey, readonly string[]> = {
+  'sinh-nhat': ['bo-hoa', 'hoa-hong-ecuador', 'set-hoa-qua'],
+  'khai-truong': ['ke-hoa-chuc-mung', 'hoa-su-kien'],
+  tet: [],
+  'chia-buon': ['ke-hoa-chia-buon'],
+  noel: [],
+};
+
 /** Dịp theo tên hiển thị của importer (`OCCASION_BY_COLLECTION`) và theo tên sản phẩm (nguồn không có bộ sưu tập Tết). */
 export function flowerOccasionTags(displayOccasions: readonly string[], productName: string): string[] {
   const keys = new Set<string>();

@@ -85,6 +85,24 @@ describe('SearchMatchService.refine', () => {
   });
 });
 
+describe('SearchMatchService.expansion: xếp hạng mới + vùng miền + dịp, cùng cờ gõ sai', () => {
+  it('cờ tắt, thiếu SystemConfigService, hay đọc cờ lỗi: null (CatalogService giữ SQL cũ)', async () => {
+    await expect(setup(false).svc.expansion('thit ba chi')).resolves.toBeNull();
+    await expect(new SearchMatchService({} as PrismaService).expansion('thit ba chi')).resolves.toBeNull();
+    const broken = { get: jest.fn().mockRejectedValue(new Error('db down')) } as unknown as SystemConfigService;
+    await expect(new SearchMatchService({} as PrismaService, broken).expansion('thit ba chi')).resolves.toBeNull();
+  });
+
+  it('cờ bật: biến thể vùng miền và thẻ dịp, không đọc DB', async () => {
+    const { svc, prisma } = setup(true);
+    await expect(svc.expansion('Thịt ba chỉ')).resolves.toEqual({ variants: [{ query: 'thit ba roi', phrase: 'ba roi' }], tags: [] });
+    await expect(svc.expansion('qua sinh nhat')).resolves.toEqual({ variants: [], tags: ['dip-sinh-nhat', 'bo-hoa', 'hoa-hong-ecuador', 'set-hoa-qua'] });
+    await expect(svc.expansion('rua chen')).resolves.toEqual({ variants: [], tags: [] });
+    expect(prisma.product.findMany).not.toHaveBeenCalled();
+    expect(prisma.searchSynonym.findMany).not.toHaveBeenCalled();
+  });
+});
+
 describe('SearchMatchService: admin từ đồng nghĩa', () => {
   it('normalizePair: gấp dấu, chặn hai vế giống nhau và độ dài sai', () => {
     expect(normalizePair('Nước Rửa  Bát', 'nước rửa chén')).toEqual({ term: 'nuoc rua bat', canonical: 'nuoc rua chen' });
