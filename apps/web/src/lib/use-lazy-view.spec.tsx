@@ -85,4 +85,26 @@ describe('useLazyView', () => {
     await advance(120_000);
     expect(load).toHaveBeenCalledTimes(6);
   });
+
+  it('chunk mất hẳn (bản dựng cũ đã gỡ): thôi tự thử sau 10 lần hẹn giờ, retryKey đổi vẫn thử lại', async () => {
+    load.mockRejectedValue(new Error('404'));
+    let setKey: (k: number) => void = () => undefined;
+    function Host() {
+      const [k, setK] = useState(0);
+      setKey = setK;
+      return <Probe retryKey={k} />;
+    }
+    const r = render(<Host />);
+    await settle();
+    for (let i = 0; i < 12; i++) await advance(30_000);
+    expect(load).toHaveBeenCalledTimes(11);
+    await advance(600_000);
+    expect(load).toHaveBeenCalledTimes(11);
+    await act(async () => setKey(1));
+    await settle();
+    expect(load).toHaveBeenCalledTimes(12);
+    await advance(600_000);
+    expect(load).toHaveBeenCalledTimes(12);
+    r.unmount();
+  });
 });
