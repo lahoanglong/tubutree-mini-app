@@ -1511,8 +1511,9 @@
   box-shadow: var(--elevation-1);
   cursor: pointer;
 }
-.tubu-addon-plus[aria-busy='true'] {
+.tubu-addon-plus[aria-disabled='true']:not([data-added]) {
   opacity: 0.5;
+  cursor: default;
 }
 .tubu-addon-plus[data-added='true'] {
   border-color: transparent;

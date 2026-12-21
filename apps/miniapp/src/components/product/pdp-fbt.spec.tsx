@@ -56,13 +56,13 @@ describe('PdpFbt: mỗi nút "+" thêm đúng một món', () => {
     renderHost();
     fireEvent.click(addBtn(1));
     const done = await screen.findByRole('button', { name: 'Đã thêm Món 1 vào giỏ' });
-    expect(done).toBeDisabled();
+    expect(done).toHaveAttribute('aria-disabled', 'true');
     expect(done).toHaveAttribute('data-added', 'true');
     fireEvent.click(done);
     expect(mocks.addAll).toHaveBeenCalledTimes(1);
     fireEvent.click(addBtn(2));
     await waitFor(() => expect(mocks.addAll).toHaveBeenLastCalledWith([{ variationId: 'v2', quantity: 1 }]));
-    expect(await screen.findByRole('button', { name: 'Đã thêm Món 2 vào giỏ' })).toBeDisabled();
+    expect(await screen.findByRole('button', { name: 'Đã thêm Món 2 vào giỏ' })).toHaveAttribute('aria-disabled', 'true');
   });
 
   it('đổi sang sản phẩm khác: dấu ✓ bị xoá, các ô thêm được lại', async () => {
@@ -70,7 +70,7 @@ describe('PdpFbt: mỗi nút "+" thêm đúng một món', () => {
     fireEvent.click(addBtn(1));
     await screen.findByRole('button', { name: 'Đã thêm Món 1 vào giỏ' });
     rerenderWith(bundleOf([line(7, { name: 'Món 7', isCurrent: true }), line(1), line(2)]));
-    expect(addBtn(1)).toBeEnabled();
+    expect(addBtn(1)).not.toHaveAttribute('aria-disabled', 'true');
   });
 
   it('đổi phân loại cùng sản phẩm (cùng productId): dấu ✓ giữ nguyên', async () => {
@@ -78,7 +78,7 @@ describe('PdpFbt: mỗi nút "+" thêm đúng một món', () => {
     fireEvent.click(addBtn(1));
     await screen.findByRole('button', { name: 'Đã thêm Món 1 vào giỏ' });
     rerenderWith(bundleOf([line(9, { name: 'Món 9', isCurrent: true, productId: 'p0' }), line(1), line(2)]));
-    expect(doneBtn(1)).toBeDisabled();
+    expect(doneBtn(1)).toHaveAttribute('aria-disabled', 'true');
   });
 
   it('đang thêm: nút ô đó báo bận, bấm lại hay bấm ô khác đều không gửi lệnh thứ hai; xong thì mở lại', async () => {
@@ -88,13 +88,14 @@ describe('PdpFbt: mỗi nút "+" thêm đúng một món', () => {
     const first = addBtn(1);
     fireEvent.click(first);
     await waitFor(() => expect(first).toHaveAttribute('aria-busy', 'true'));
-    expect(first).toBeDisabled();
+    expect(first).toHaveAttribute('aria-disabled', 'true');
+    expect(addBtn(2)).toHaveAttribute('aria-disabled', 'true');
     fireEvent.click(first);
     fireEvent.click(addBtn(2));
     expect(mocks.addAll).toHaveBeenCalledTimes(1);
     await act(async () => release({}));
     await waitFor(() => expect(addBtn(2)).not.toHaveAttribute('aria-busy', 'true'));
-    expect(addBtn(2)).toBeEnabled();
+    expect(addBtn(2)).not.toHaveAttribute('aria-disabled', 'true');
   });
 
   it('chạm đúp nút "+" trong cùng một khung hình (trước khi vẽ lại): chỉ một lệnh, đã khoá sẵn bằng ref (W72A)', async () => {
@@ -117,7 +118,7 @@ describe('PdpFbt: mỗi nút "+" thêm đúng một món', () => {
     await waitFor(() => expect(mocks.notify).toHaveBeenCalledWith({ type: 'error', text: 'Chưa thêm được vào giỏ. Bạn thử lại nhé.' }));
     expect(mocks.notify).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'success' }));
     expect(mocks.feedback).not.toHaveBeenCalled();
-    await waitFor(() => expect(addBtn(2)).toBeEnabled());
+    await waitFor(() => expect(addBtn(2)).not.toHaveAttribute('aria-disabled', 'true'));
     expect(screen.queryByRole('button', { name: 'Đã thêm Món 2 vào giỏ' })).toBeNull();
   });
 });

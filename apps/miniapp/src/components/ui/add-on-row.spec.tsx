@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { AddOnRow, type AddOnRowItem } from './add-on-row';
@@ -50,11 +52,11 @@ describe('AddOnRow (Mini)', () => {
     const onAdd = vi.fn();
     renderRow({ busySlug: 'sp-1', onAdd });
     const [a, b] = screen.getAllByTestId('plus');
-    expect(a).toBeDisabled();
+    expect(a).toHaveAttribute('aria-disabled', 'true');
     expect(a).toHaveAttribute('aria-busy', 'true');
     fireEvent.click(a!);
     expect(onAdd).not.toHaveBeenCalled();
-    expect(b).toBeEnabled();
+    expect(b).not.toHaveAttribute('aria-disabled', 'true');
     expect(b).not.toHaveAttribute('aria-busy');
   });
 
@@ -62,7 +64,7 @@ describe('AddOnRow (Mini)', () => {
     const onAdd = vi.fn();
     renderRow({ addedSlugs: new Set(['sp-2']), onAdd });
     const done = screen.getByRole('button', { name: 'Đã thêm Món 2 vào giỏ' });
-    expect(done).toBeDisabled();
+    expect(done).toHaveAttribute('aria-disabled', 'true');
     expect(done).toHaveAttribute('data-added', 'true');
     fireEvent.click(done);
     expect(onAdd).not.toHaveBeenCalled();
@@ -80,6 +82,33 @@ describe('AddOnRow (Mini)', () => {
     expect(list).toHaveAttribute('id', 'hang-kem');
     expect(list).toHaveAttribute('hidden');
     expect(list.className).toContain('tubu-addon-row');
+  });
+
+  it('hàng gập (`hidden`) thật sự ẩn: CSS có luật `.tubu-addon-row[hidden] { display: none }` thắng `display: grid` (Mini không có luật [hidden] chung)', () => {
+    const css = readFileSync(resolve(__dirname, '../../css/add-on-row.css'), 'utf-8').replace(/\/\*[\s\S]*?\*\//g, '');
+    expect(css).toMatch(/\.tubu-addon-row\[hidden\]\s*\{\s*display:\s*none;?\s*\}/);
+  });
+
+  it('busyLocksRow (trang chi tiết, một lệnh mỗi lúc): đang thêm một món thì mọi nút "+" báo khoá, chỉ ô đang thêm báo bận; chạm ô khác không gọi onAdd', () => {
+    const onAdd = vi.fn();
+    renderRow({ busySlug: 'sp-1', busyLocksRow: true, onAdd });
+    const plus = screen.getAllByTestId('plus');
+    plus.forEach((b) => expect(b.getAttribute('aria-disabled')).toBe('true'));
+    expect(plus.map((b) => b.getAttribute('aria-busy'))).toEqual(['true', null, null]);
+    fireEvent.click(plus[1]!);
+    expect(onAdd).not.toHaveBeenCalled();
+  });
+
+  it('nút đã thêm vẫn nhận tiêu điểm (aria-disabled, không disabled) để bàn phím không rơi về đầu trang; chạm lại không gọi onAdd', () => {
+    const onAdd = vi.fn();
+    renderRow({ addedSlugs: new Set(['sp-2']), onAdd });
+    const done = screen.getAllByTestId('plus')[1]!;
+    expect(done.hasAttribute('disabled')).toBe(false);
+    expect(done.getAttribute('aria-disabled')).toBe('true');
+    done.focus();
+    expect(document.activeElement).toBe(done);
+    fireEvent.click(done);
+    expect(onAdd).not.toHaveBeenCalled();
   });
 
   it('các phần tử do hàng tự vẽ không mang thuộc tính style (số đo ở css/add-on-row.css)', () => {

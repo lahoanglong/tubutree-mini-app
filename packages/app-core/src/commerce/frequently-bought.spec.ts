@@ -335,7 +335,7 @@ describe('pickFbtPartners', () => {
     expect(ids()).toEqual(['p1', 'p2', 'p3']);
   });
 
-  it('anchorPrice: bỏ món đắt hơn trần món kèm, giữ thứ tự; giá Giờ vàng là giá xét trần', () => {
+  it('anchorPrice: bỏ món đắt hơn trần món kèm, giữ thứ tự; trần xét theo giá thường, không theo Giờ vàng', () => {
     const cs = [
       card(1, { basePrice: 90_000 }),
       card(2, { basePrice: 61_000 }),
@@ -354,8 +354,14 @@ describe('pickFbtPartners', () => {
     // Món 1 triệu: trần chạm trần món nhỏ của Giỏ (120k), món 150k vẫn bị bỏ.
     expect(ids(1_000_000)).toEqual(['p1', 'p2', 'p3']);
     expect(ids(1_000_000).includes('p4')).toBe(false);
-    // Món 150k giảm Giờ vàng còn 55k thì vào trần 60k.
-    expect(ids(50_000, [flashOn(4, 55_000)])).toEqual(['p3', 'p4', 'p5']);
+    // Trần xét theo giá thường: món 150k đang Giờ vàng 55k vẫn bị bỏ, để ô không biến mất giữa chừng khi Giờ vàng hết.
+    expect(ids(50_000, [flashOn(4, 55_000)])).toEqual(['p3', 'p5']);
+    // Món dưới trần đang Giờ vàng vẫn vào, ghi giá Giờ vàng.
+    expect(
+      pickFbtPartners({ now: NOW, currentProductId: 'p0', candidates: cs, anchorPrice: 50_000, flash: [flashOn(3, 30_000)] }).find(
+        (l) => l.productId === 'p3',
+      )?.price,
+    ).toBe(30_000);
     // Không giá neo: không trần.
     expect(ids()).toEqual(['p1', 'p2', 'p3']);
     expect(ids(0)).toEqual(['p1', 'p2', 'p3']);
@@ -428,8 +434,8 @@ describe('smartAddonFreeship', () => {
     compareAt: null,
     isCurrent,
   });
-  // Món đang xem 100k, ba món kèm 25k / 40k / 55k.
-  const lines = [line('cur', 100_000, true), line('a', 25_000), line('b', 40_000), line('c', 55_000)];
+  // Món đang xem 100k, ba món kèm 50k / 55k / 60k.
+  const lines = [line('cur', 100_000, true), line('a', 50_000), line('b', 55_000), line('c', 60_000)];
   const cart = (
     total: number,
     over: { stock?: number; kind?: string; name?: string; variationId?: string } = {},
@@ -444,8 +450,12 @@ describe('smartAddonFreeship', () => {
   const say = (p: Partial<Parameters<typeof smartAddonFreeship>[0]>) =>
     smartAddonFreeship({ lines, cartLines: [], threshold: 199_000, ...p });
 
-  it('giỏ 50k + món đang xem 100k còn thiếu 49k: món kèm 55k bù đủ', () => {
+  it('giỏ 50k + món đang xem 100k còn thiếu 49k: ô nào cũng bù đủ', () => {
     expect(say({ cartLines: cart(50_000) })).toBe('Mua kèm 1 món là được miễn phí giao');
+  });
+  it('có ô không bù đủ (khách chạm ô 25k vẫn thiếu): im lặng, không hứa sai', () => {
+    const mixed = [line('cur', 100_000, true), line('a', 25_000), line('b', 55_000)];
+    expect(say({ lines: mixed, cartLines: cart(50_000) })).toBeNull();
   });
   it('còn thiếu nhiều hơn món kèm đắt nhất: im lặng', () => {
     expect(say({})).toBeNull();

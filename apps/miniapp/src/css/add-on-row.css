@@ -10,6 +10,10 @@
   list-style: none;
   font-variant-numeric: tabular-nums;
 }
+/* Dải gập ở Giỏ ẩn hàng bằng `hidden`; `display: grid` ở trên thắng luật [hidden] của trình duyệt nên phải ẩn tường minh. */
+.tubu-addon-row[hidden] {
+  display: none;
+}
 
 .tubu-addon-tile {
   min-width: 0;
@@ -42,8 +46,9 @@
   box-shadow: var(--elevation-1);
   cursor: pointer;
 }
-.tubu-addon-plus[aria-busy='true'] {
+.tubu-addon-plus[aria-disabled='true']:not([data-added]) {
   opacity: 0.5;
+  cursor: default;
 }
 .tubu-addon-plus[data-added='true'] {
   border-color: transparent;

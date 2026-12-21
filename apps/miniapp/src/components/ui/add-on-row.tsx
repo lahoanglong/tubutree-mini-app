@@ -25,6 +25,11 @@ export interface AddOnRowProps<T extends AddOnRowItem> {
   onAdd: (item: T) => void;
   /** Slug của món đang được thêm: nút của ô đó khoá và báo bận, ô khác vẫn bấm được. */
   busySlug?: string | null;
+  /**
+   * Nơi dùng chỉ cho một lệnh thêm bay mỗi lúc (trang chi tiết, `useBundleAdd`): đang thêm thì mọi ô báo khoá, kẻo trông bấm được mà chạm không ăn.
+   * Giỏ khoá theo từng món nên để mặc định (chỉ ô đang thêm khoá).
+   */
+  busyLocksRow?: boolean;
   /** Slug của các món đã thêm trong lượt xem này: nút thành dấu ✓ và khoá, để ô không nhảy khỏi hàng dưới ngón tay. */
   addedSlugs?: ReadonlySet<string>;
   /** test-id của mỗi ô và của nút "+" (giữ test-id cũ của từng nơi dùng). */
@@ -43,6 +48,7 @@ export function AddOnRow<T extends AddOnRowItem>({
   items,
   onAdd,
   busySlug = null,
+  busyLocksRow = false,
   addedSlugs,
   tileTestId,
   addTestId,
@@ -55,6 +61,8 @@ export function AddOnRow<T extends AddOnRowItem>({
       {items.slice(0, ADD_ON_ROW_MAX).map((item) => {
         const busy = busySlug === item.slug;
         const added = addedSlugs?.has(item.slug) ?? false;
+        // aria-disabled thay `disabled` để nút vừa thêm giữ tiêu điểm bàn phím.
+        const locked = (busyLocksRow ? busySlug !== null : busy) || added;
         const deal = item.compareAt != null && item.compareAt > item.price;
         return (
           <li
@@ -75,9 +83,10 @@ export function AddOnRow<T extends AddOnRowItem>({
                   price: vnd(item.price),
                 })}
                 aria-busy={busy || undefined}
-                disabled={busy || added}
+                aria-disabled={locked || undefined}
                 className="tubu-press tubu-hit-44-square tubu-addon-plus"
                 onClick={() => {
+                  if (locked) return;
                   haptic('light');
                   onAdd(item);
                 }}

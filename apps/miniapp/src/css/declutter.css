@@ -414,7 +414,6 @@
 .tubu-addon-toggle-text { min-width: 0; font-variant-numeric: tabular-nums; }
 .tubu-addon-chevron { flex: none; color: var(--color-text-tertiary); }
 .tubu-addon-toggle[aria-expanded='true'] .tubu-addon-chevron { transform: rotate(180deg); }
-.tubu-addon-list[hidden] { display: none; }
 
 /* ── Dòng "Giao tới …" đầu giỏ (w75-03): địa chỉ dùng để tính phí giao, cả dòng là một lối cao 44px tới chỗ đổi địa chỉ. ── */
 .tubu-ship-to {

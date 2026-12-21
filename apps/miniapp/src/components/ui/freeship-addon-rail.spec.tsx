@@ -73,11 +73,11 @@ describe('FreeshipAddonRail (Mini)', () => {
     render(<FreeshipAddonRail items={ITEMS} busySlug="a" onAdd={onAdd} />);
     const busyBtn = screen.getByRole('button', { name: /Thêm Món a, .* vào giỏ/ });
     expect(busyBtn).toHaveAttribute('aria-busy', 'true');
-    expect(busyBtn).toBeDisabled();
+    expect(busyBtn).toHaveAttribute('aria-disabled', 'true');
     fireEvent.click(busyBtn);
     expect(onAdd).not.toHaveBeenCalled();
     const other = screen.getByRole('button', { name: /Thêm Món b, .* vào giỏ/ });
-    expect(other).toBeEnabled();
+    expect(other).not.toHaveAttribute('aria-disabled', 'true');
     expect(other).not.toHaveAttribute('aria-busy');
     fireEvent.click(other);
     expect(onAdd).toHaveBeenCalledWith(expect.objectContaining({ slug: 'b' }));

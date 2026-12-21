@@ -100,9 +100,9 @@ test.describe('Mini App 375px: Mua kèm, thao tác', () => {
     expect(calls).toHaveLength(1);
     expect(calls[0]!.body).toEqual({ items: [{ variationId: 'var-b2', quantity: 1 }], addSource: 'ctv_sheet' });
     expect(api.callsTo('POST', '/cart/items')).toHaveLength(0);
-    await expect(addButtons(page).nth(1)).toBeDisabled();
+    await expect(addButtons(page).nth(1)).toHaveAttribute('aria-disabled', 'true');
     await expect(addButtons(page).nth(1)).toHaveAttribute('data-added', 'true');
-    await expect(addButtons(page).nth(0)).toBeEnabled();
+    await expect(addButtons(page).nth(0)).not.toHaveAttribute('aria-disabled', 'true');
     await expect(tiles(page)).toHaveCount(3);
     await expect(page).toHaveURL(new RegExp(`/product/${PILOT_SLUG}$`));
   });
@@ -130,7 +130,7 @@ test.describe('Mini App 375px: Mua kèm, thao tác', () => {
     await addButtons(page).nth(1).click();
     await expect(page.getByText('Sản phẩm Dâu tây đã hết hàng.').first()).toBeVisible();
     await expect(page.getByText('Đã thêm vào giỏ')).toHaveCount(0);
-    await expect(addButtons(page).nth(1)).toBeEnabled();
+    await expect(addButtons(page).nth(1)).not.toHaveAttribute('aria-disabled', 'true');
     await expect(addButtons(page).nth(1)).not.toHaveAttribute('data-added', 'true');
   });
 

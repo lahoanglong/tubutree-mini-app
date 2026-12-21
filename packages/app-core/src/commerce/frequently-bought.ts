@@ -1,4 +1,4 @@
-import { FREESHIP_UPSELL_MAX_PRICE } from '@tubutree/shared-types';
+import { SMART_ADDON_CAP_FLOOR, SMART_ADDON_CAP_RATIO, smartAddonPriceCap } from '@tubutree/shared-types';
 import type { ProductCard, ProductFulfiller } from '../api/catalog';
 import type { FlashPriceItem } from '../flash-price';
 import { serverNow } from '../server-clock';
@@ -13,19 +13,8 @@ import type { GapCartLine } from './pdp-view';
 
 export const FBT_PARTNER_MAX = 3;
 
-/** Sàn trần giá món kèm (đồng): món đang xem rẻ thì món kèm vẫn được tới mức này. */
-export const SMART_ADDON_CAP_FLOOR = 60_000;
-/** Món kèm không đắt hơn tỉ lệ này của món đang xem: món nhỏ đi kèm, không phải món chính thứ hai. */
-export const SMART_ADDON_CAP_RATIO = 0.6;
-
-/**
- * Trần giá một món kèm theo giá món đang xem: 60% giá món, không dưới `SMART_ADDON_CAP_FLOOR`, không quá trần món nhỏ của Giỏ
- * (`FREESHIP_UPSELL_MAX_PRICE`), để món kèm ở trang chi tiết và ở Giỏ cùng một cỡ.
- */
-export function smartAddonPriceCap(anchorPrice: number): number {
-  const byAnchor = Number.isFinite(anchorPrice) ? Math.round(anchorPrice * SMART_ADDON_CAP_RATIO) : 0;
-  return Math.min(FREESHIP_UPSELL_MAX_PRICE, Math.max(SMART_ADDON_CAP_FLOOR, byAnchor));
-}
+// Trần giá món kèm nằm ở shared-types để API bù món cùng luật; xuất lại cho nơi gọi cũ.
+export { SMART_ADDON_CAP_FLOOR, SMART_ADDON_CAP_RATIO, smartAddonPriceCap };
 
 /**
  * Giá neo của món đang xem cho trần món kèm: giá bán cao nhất trong các phân loại (giá sale nếu có). Lấy theo cả sản phẩm, không theo phân loại khách
@@ -144,6 +133,9 @@ export function frequentlyBoughtSummary(
   };
 }
 
+const cardRegularPrice = (c: ProductCard) =>
+  c.salePrice != null && c.salePrice > 0 ? c.salePrice : c.basePrice;
+
 /**
  * Các món kèm: tối đa `limit` (mặc định 3, không quá `FBT_PARTNER_MAX`) món lấy theo thứ tự ứng viên. Loại món đang xem, món hết hàng, món không có phân loại để
  * thêm, món đã có trong giỏ, món lặp, món khác kiện (khi có `currentFulfiller`) và món quá trần giá (khi có `anchorPrice`). Phân loại thêm theo cùng luật nút
@@ -168,9 +160,11 @@ export function pickFbtPartners(params: FbtPartnerParams): FbtLine[] {
     if (partners.length >= limit) break;
     if (!c.inStock || seen.has(c.id) || params.cartProductIds?.has(c.id)) continue;
     if (strict && addonKien(c.fulfiller) !== kien) continue;
+    // Trần xét theo giá thường của thẻ, không theo giá Giờ vàng: Giờ vàng hết giữa chừng thì ô không biến mất dưới mắt khách.
+    if (cardRegularPrice(c) > cap) continue;
     const pricing = addOneCardPricing(c, flash, now);
     const variationId = pricing.variationId;
-    if (!variationId || !(pricing.price > 0) || pricing.price > cap) continue;
+    if (!variationId || !(pricing.price > 0)) continue;
     seen.add(c.id);
     partners.push({
       key: variationId,
@@ -230,9 +224,9 @@ export function smartAddonTitle(items: readonly FbtLine[]): string {
 }
 
 /**
- * Câu miễn phí giao của hàng "Mua kèm": chỉ nói khi một món kèm cùng kiện (cộng món đang xem nếu nó chưa nằm trong giỏ) là chạm mốc miễn phí giao
+ * Câu miễn phí giao của hàng "Mua kèm": chỉ nói khi bất kỳ ô nào (một món, cộng món đang xem nếu nó chưa nằm trong giỏ) cũng chạm mốc miễn phí giao
  * của kiện đó. Kiện Tubu Tree dùng ngưỡng máy chủ tính cho khách (`threshold`); kiện gian hàng dùng `freeShipFrom` của gian hàng món đang xem.
- * null khi chưa biết giỏ hay ngưỡng, kiện đã miễn phí, món đang xem tự đủ mốc, hoặc không món kèm nào đủ bù: hàng không nói thừa.
+ * null khi chưa biết giỏ hay ngưỡng, kiện đã miễn phí, món đang xem tự đủ mốc, hoặc có ô không đủ bù: hàng không nói thừa, không hứa sai.
  */
 export function smartAddonFreeship(p: {
   lines: readonly FbtLine[];
@@ -259,5 +253,7 @@ export function smartAddonFreeship(p: {
   const inCart = cartLines.some((l) => l.variationId === current.variationId);
   const left = threshold - before - (inCart ? 0 : current.price);
   if (left <= 0) return null;
-  return p.lines.some((l) => !l.isCurrent && l.price >= left) ? fillCopy('fbt.freeshipOne') : null;
+  // Chỉ hứa khi ô nào khách chạm cũng đủ bù: một ô rẻ hơn số còn thiếu thì câu thành sai với chính ô đó.
+  const addons = p.lines.filter((l) => !l.isCurrent);
+  return addons.length > 0 && addons.every((l) => l.price >= left) ? fillCopy('fbt.freeshipOne') : null;
 }

@@ -36,15 +36,15 @@ describe('FreeshipAddonRail (web)', () => {
   it('busySlug báo bận đúng nút của món đó (aria-busy, disabled) và để nút khác không báo bận, bấm được', () => {
     const { container } = mount(<FreeshipAddonRail items={[item('a'), item('b')]} busySlug="a" onAdd={vi.fn()} />);
     expect(adds(container)[0]!.getAttribute('aria-busy')).toBe('true');
-    expect(adds(container)[0]!.disabled).toBe(true);
-    expect(adds(container)[1]!.disabled).toBe(false);
+    expect(adds(container)[0]!.getAttribute('aria-disabled')).toBe('true');
+    expect(adds(container)[1]!.getAttribute('aria-disabled')).toBeNull();
     expect(adds(container)[1]!.getAttribute('aria-busy')).toBeNull();
   });
 
   it('busySlug nhận danh sách: mọi món trong danh sách báo bận, món ngoài danh sách không, thẻ gốc aria-busy', () => {
     const { container } = mount(<FreeshipAddonRail items={[item('a'), item('b')]} busySlug={['a', 'c']} onAdd={vi.fn()} />);
     expect(adds(container).map((b) => b.getAttribute('aria-busy'))).toEqual(['true', null]);
-    expect(adds(container).map((b) => b.disabled)).toEqual([true, false]);
+    expect(adds(container).map((b) => b.getAttribute('aria-disabled'))).toEqual(['true', null]);
     const both = mount(<FreeshipAddonRail items={[item('a'), item('b')]} busySlug={['a', 'b']} onAdd={vi.fn()} />);
     expect(adds(both.container).map((b) => b.getAttribute('aria-busy'))).toEqual(['true', 'true']);
     expect(container.querySelector('[data-testid="freeship-addons"]')!.getAttribute('aria-busy')).toBe('true');

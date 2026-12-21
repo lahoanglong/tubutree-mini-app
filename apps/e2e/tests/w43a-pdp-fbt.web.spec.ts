@@ -127,9 +127,9 @@ for (const size of SIZES) {
       expect(calls).toHaveLength(1);
       expect(calls[0]!.body).toEqual({ items: [{ variationId: 'var-b2', quantity: 1 }], addSource: 'ctv_sheet' });
       expect(api.callsTo('POST', '/cart/items')).toHaveLength(0);
-      await expect(addButtons(page).nth(1)).toBeDisabled();
+      await expect(addButtons(page).nth(1)).toHaveAttribute('aria-disabled', 'true');
       await expect(addButtons(page).nth(1)).toHaveAttribute('data-added', 'true');
-      await expect(addButtons(page).nth(0)).toBeEnabled();
+      await expect(addButtons(page).nth(0)).not.toHaveAttribute('aria-disabled', 'true');
       await expect(tiles(page)).toHaveCount(3);
       await expect(page).toHaveURL(new RegExp(`/san-pham/${p.slug}`));
     });
@@ -143,7 +143,7 @@ for (const size of SIZES) {
       await addButtons(page).first().click();
       await expect(page.getByTestId('fbt-status')).toHaveText('Sản phẩm Bơ sáp đã hết hàng.');
       await expect(page.getByText('Đã thêm vào giỏ')).toHaveCount(0);
-      await expect(addButtons(page).first()).toBeEnabled();
+      await expect(addButtons(page).first()).not.toHaveAttribute('aria-disabled', 'true');
       await expect(addButtons(page).first()).not.toHaveAttribute('data-added', 'true');
     });
 

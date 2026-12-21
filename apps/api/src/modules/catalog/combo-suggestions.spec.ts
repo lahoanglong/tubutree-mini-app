@@ -72,6 +72,21 @@ describe('CatalogService.boughtTogether(fill)', () => {
     expect(ids(await svc.boughtTogether('s', true))).toEqual(['b1', 'b2', 'b3', 'b4', 'b5', 'f1']);
   });
 
+  it('món mua chung khác kiện hay quá trần món kèm không giữ chỗ: vẫn bù đủ chỗ cho hàng "Mua kèm"', async () => {
+    const { svc, findMany } = setup({ bought: ['m1', 'm2', 'm3', 'm4', 'big1', 'big2'], pool: [card('f1'), card('f2'), card('f3')] });
+    svc.boughtTogetherCards = jest.fn((list: string[]) =>
+      Promise.resolve(list.map((id) => (id.startsWith('m') ? card(id, { fulfiller: { kind: 'MERCHANT', name: 'Chợ Deli' } }) : card(id, { basePrice: 150_000 })))),
+    );
+    const out = await svc.boughtTogether('s', true);
+    expect(findMany).toHaveBeenCalled();
+    expect(ids(out)).toEqual(['m1', 'm2', 'm3', 'm4', 'big1', 'big2', 'f1', 'f2', 'f3']);
+  });
+
+  it('món bù quá trần món kèm (60% giá món đang xem, sàn 60.000đ) bị bỏ trước khi xếp', async () => {
+    const { svc } = setup({ current: { basePrice: 50_000 }, pool: [card('dear', { basePrice: 150_000 }), card('edge', { basePrice: 60_000 }), card('ok', { basePrice: 20_000 })] });
+    expect(ids(await svc.boughtTogether('s', true))).toEqual(['edge', 'ok']);
+  });
+
   it('đã đủ 6 món mua chung: không truy vấn bù', async () => {
     const { svc, findMany } = setup({ bought: ['b1', 'b2', 'b3', 'b4', 'b5', 'b6'] });
     expect(await svc.boughtTogether('s', true)).toHaveLength(6);

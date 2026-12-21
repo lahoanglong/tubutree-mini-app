@@ -147,8 +147,8 @@ describe('PdpFbt (web): thêm từng món', () => {
     expect(mocks.addAll).toHaveBeenCalledWith([{ variationId: 'v2', quantity: 1 }]);
     expect(status(c).textContent).toContain('Đã thêm vào giỏ');
     expect(adds(c).map((b) => b.hasAttribute('data-added'))).toEqual([false, true]);
-    expect(adds(c)[1]!.disabled).toBe(true);
-    expect(adds(c)[0]!.disabled).toBe(false);
+    expect(adds(c)[1]!.getAttribute('aria-disabled')).toBe('true');
+    expect(adds(c)[0]!.getAttribute('aria-disabled')).toBeNull();
   });
 
   it('thêm lần lượt hai ô: hai lệnh riêng, cả hai ô thành ✓', async () => {
@@ -205,7 +205,7 @@ describe('PdpFbt (web): thêm từng món', () => {
     await flush(2);
     expect(mocks.addAll).toHaveBeenCalledTimes(1);
     expect(btn.getAttribute('aria-busy')).toBe('true');
-    expect(btn.disabled).toBe(true);
+    expect(btn.getAttribute('aria-disabled')).toBe('true');
   });
 
   it('khách chưa đăng nhập: sang đăng nhập kèm đường quay lại trang sản phẩm, chưa ghi gì vào giỏ', async () => {

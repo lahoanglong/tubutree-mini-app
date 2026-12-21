@@ -60,7 +60,7 @@ describe('FrequentlyBoughtTogether (web)', () => {
   it('busySlug khoá đúng một ô; addedSlugs đổi ô thành ✓ và khoá', () => {
     const onAdd = vi.fn();
     const { container } = mount(<FrequentlyBoughtTogether items={ITEMS} busySlug="sp-1" addedSlugs={new Set(['sp-2'])} onAdd={onAdd} />);
-    expect(adds(container).map((b) => b.disabled)).toEqual([true, true]);
+    expect(adds(container).map((b) => b.getAttribute('aria-disabled'))).toEqual(['true', 'true']);
     expect(adds(container).map((b) => b.getAttribute('aria-busy'))).toEqual(['true', null]);
     expect(adds(container)[1]!.hasAttribute('data-added')).toBe(true);
     click(adds(container)[0]!);

@@ -39,7 +39,7 @@ describe('AddOnRow (web)', () => {
   it('busySlug (chuỗi hoặc danh sách) khoá và báo bận đúng ô, ô khác vẫn bấm được', () => {
     const onAdd = vi.fn();
     const { container } = mount(row([item('a'), item('b')], { busySlug: 'a', onAdd }));
-    expect(adds(container).map((x) => x.disabled)).toEqual([true, false]);
+    expect(adds(container).map((x) => x.getAttribute('aria-disabled'))).toEqual(['true', null]);
     expect(adds(container).map((x) => x.getAttribute('aria-busy'))).toEqual(['true', null]);
     click(adds(container)[0]!);
     expect(onAdd).not.toHaveBeenCalled();
@@ -51,7 +51,7 @@ describe('AddOnRow (web)', () => {
     const onAdd = vi.fn();
     const { container } = mount(row([item('a'), item('b')], { addedSlugs: new Set(['a']), onAdd }));
     const [a, b] = adds(container);
-    expect(a!.disabled).toBe(true);
+    expect(a!.getAttribute('aria-disabled')).toBe('true');
     expect(a!.hasAttribute('data-added')).toBe(true);
     expect(a!.getAttribute('aria-label')).toBe('Đã thêm Món a vào giỏ');
     expect(b!.hasAttribute('data-added')).toBe(false);
@@ -73,6 +73,34 @@ describe('AddOnRow (web)', () => {
     expect(mount(row([])).container.textContent).toBe('');
   });
 
+  it('hàng gập (`hidden`) thật sự ẩn: mini.css có luật `.tubu-addon-row[hidden] { display: none }` thắng `display: grid`', () => {
+    const css = readFileSync(resolve(__dirname, 'mini.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    expect(css.match(/\.tubu-addon-row\[hidden\]\s*\{\s*display:\s*none;?\s*\}/g)).toHaveLength(1);
+  });
+
+  it('busyLocksRow (trang chi tiết, một lệnh mỗi lúc): đang thêm một món thì mọi nút "+" báo khoá, chỉ ô đang thêm báo bận; chạm ô khác không gọi onAdd', () => {
+    const onAdd = vi.fn();
+    const { container } = mount(row([item('a'), item('b'), item('c')], { busySlug: 'a', busyLocksRow: true, onAdd }));
+    expect(adds(container).map((x) => x.getAttribute('aria-disabled'))).toEqual(['true', 'true', 'true']);
+    expect(adds(container).map((x) => x.getAttribute('aria-busy'))).toEqual(['true', null, null]);
+    click(adds(container)[1]!);
+    expect(onAdd).not.toHaveBeenCalled();
+    const list = mount(row([item('a'), item('b')], { busySlug: ['a'], busyLocksRow: true }));
+    expect(adds(list.container).map((x) => x.getAttribute('aria-disabled'))).toEqual(['true', 'true']);
+  });
+
+  it('nút đã thêm vẫn nhận tiêu điểm (aria-disabled, không disabled); chạm lại không gọi onAdd', () => {
+    const onAdd = vi.fn();
+    const { container } = mount(row([item('a'), item('b')], { addedSlugs: new Set(['b']), onAdd }));
+    const done = adds(container)[1]!;
+    expect(done.hasAttribute('disabled')).toBe(false);
+    expect(done.getAttribute('aria-disabled')).toBe('true');
+    done.focus();
+    expect(document.activeElement).toBe(done);
+    click(done);
+    expect(onAdd).not.toHaveBeenCalled();
+  });
+
   it('a11y: mọi nút có tên; nút "+" mang lớp vùng chạm 44', () => {
     const { container } = mount(row([item('a'), item('b')], { busySlug: 'a', addedSlugs: new Set(['b']) }));
     expect(unnamedControls(container)).toEqual([]);
@@ -90,7 +118,7 @@ describe('AddOnRow (web)', () => {
       '.tubu-addon-tile',
       '.tubu-addon-media',
       '.tubu-addon-plus',
-      ".tubu-addon-plus[aria-busy='true']",
+      ".tubu-addon-plus[aria-disabled='true']:not([data-added])",
       ".tubu-addon-plus[data-added='true']",
       '.tubu-addon-tile-name',
     ];

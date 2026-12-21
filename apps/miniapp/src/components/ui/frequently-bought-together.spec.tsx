@@ -76,29 +76,29 @@ describe('FrequentlyBoughtTogether (Mini)', () => {
     expect(within(second!).getByText('50.000đ').style.fontVariantNumeric).toBe('tabular-nums');
   });
 
-  it('đang thêm một món (busySlug): chỉ nút của ô đó khoá + báo bận, bấm không gọi onAdd; ô khác vẫn bấm được', () => {
+  it('đang thêm một món (busySlug): nút ô đó báo bận, mọi ô báo khoá (một khoá thêm chung), bấm không gọi onAdd', () => {
     const onAdd = vi.fn();
     renderFbt({ busySlug: 'sp-2', onAdd });
     const [a, b, c] = screen.getAllByTestId('fbt-add');
-    expect(b).toBeDisabled();
+    expect(b).toHaveAttribute('aria-disabled', 'true');
     expect(b).toHaveAttribute('aria-busy', 'true');
-    fireEvent.click(b!);
-    expect(onAdd).not.toHaveBeenCalled();
-    expect(a).toBeEnabled();
+    expect(a).toHaveAttribute('aria-disabled', 'true');
     expect(a).not.toHaveAttribute('aria-busy');
+    fireEvent.click(b!);
+    fireEvent.click(a!);
     fireEvent.click(c!);
-    expect(onAdd).toHaveBeenCalledWith(ITEMS[2]);
+    expect(onAdd).not.toHaveBeenCalled();
   });
 
   it('món đã thêm (addedSlugs): nút thành dấu ✓, khoá, đọc "Đã thêm {tên} vào giỏ"; bấm không gọi onAdd', () => {
     const onAdd = vi.fn();
     renderFbt({ addedSlugs: new Set(['sp-1']), onAdd });
     const done = screen.getByRole('button', { name: 'Đã thêm Món 1 vào giỏ' });
-    expect(done).toBeDisabled();
+    expect(done).toHaveAttribute('aria-disabled', 'true');
     expect(done).toHaveAttribute('data-added', 'true');
     fireEvent.click(done);
     expect(onAdd).not.toHaveBeenCalled();
-    expect(screen.getByRole('button', { name: 'Thêm Món 2, 50.000đ vào giỏ' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Thêm Món 2, 50.000đ vào giỏ' })).not.toHaveAttribute('aria-disabled', 'true');
   });
 
   it('tối đa 3 ô dù nhận nhiều món hơn', () => {

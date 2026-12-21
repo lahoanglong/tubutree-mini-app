@@ -26,6 +26,8 @@ export interface AddOnRowProps<T extends AddOnRowItem> {
   onAdd: (item: T) => void;
   /** Slug của món đang được thêm: nút của ô đó khoá và báo bận, ô khác vẫn bấm được. Web cho nhiều món bay cùng lúc nên nhận cả danh sách. */
   busySlug?: string | readonly string[] | null;
+  /** Nơi dùng một khoá thêm chung (trang chi tiết): đang thêm thì mọi ô báo khoá. Giỏ khoá theo từng món nên để mặc định. */
+  busyLocksRow?: boolean;
   /** Slug của các món đã thêm trong lượt xem này: nút thành dấu ✓ và khoá, để ô không nhảy khỏi hàng dưới ngón tay. */
   addedSlugs?: ReadonlySet<string>;
   /** test-id của mỗi ô và của nút "+" (giữ test-id cũ của từng nơi dùng). */
@@ -44,6 +46,7 @@ export function AddOnRow<T extends AddOnRowItem>({
   items,
   onAdd,
   busySlug = null,
+  busyLocksRow = false,
   addedSlugs,
   tileTestId,
   addTestId,
@@ -57,6 +60,8 @@ export function AddOnRow<T extends AddOnRowItem>({
       {items.slice(0, ADD_ON_ROW_MAX).map((item) => {
         const busy = busySlugs.includes(item.slug);
         const added = addedSlugs?.has(item.slug) ?? false;
+        // aria-disabled thay `disabled` để nút vừa thêm giữ tiêu điểm bàn phím.
+        const locked = (busyLocksRow ? busySlugs.length > 0 : busy) || added;
         const deal = item.compareAt != null && item.compareAt > item.price;
         return (
           <li
@@ -77,9 +82,12 @@ export function AddOnRow<T extends AddOnRowItem>({
                   price: vnd(item.price),
                 })}
                 aria-busy={busy || undefined}
-                disabled={busy || added}
+                aria-disabled={locked || undefined}
                 className="tubu-press tubu-hit-44-square tubu-addon-plus"
-                onClick={() => onAdd(item)}
+                onClick={() => {
+                  if (locked) return;
+                  onAdd(item);
+                }}
               >
                 {added ? <Check size={16} strokeWidth={2.5} aria-hidden /> : <Plus size={16} strokeWidth={2.5} aria-hidden />}
               </button>

@@ -29,7 +29,7 @@ export function FrequentlyBoughtTogether({ items, busySlug = null, addedSlugs, o
   return (
     <section aria-label={title} data-testid="fbt" className="tubu-fbt">
       <SectionTitle block>{title}</SectionTitle>
-      <AddOnRow items={items} busySlug={busySlug} addedSlugs={addedSlugs} onAdd={onAdd} tileTestId="fbt-row" addTestId="fbt-add" />
+      <AddOnRow items={items} busySlug={busySlug} busyLocksRow addedSlugs={addedSlugs} onAdd={onAdd} tileTestId="fbt-row" addTestId="fbt-add" />
       {note && (
         <p data-testid="fbt-freeship" className="tubu-fbt-ship">
           {note}

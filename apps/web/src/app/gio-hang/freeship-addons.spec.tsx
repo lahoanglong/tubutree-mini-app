@@ -284,7 +284,7 @@ describe('/gio-hang — thanh Miễn phí giao hàng + dải món bù đơn (W42
     const btn = qa(c, 'freeship-add')[0]!;
     click(btn);
     await flush(2);
-    expect((qa(c, 'freeship-add')[0] as HTMLButtonElement).disabled).toBe(true);
+    expect(qa(c, 'freeship-add')[0]!.getAttribute('aria-disabled')).toBe('true');
     expect(qa(c, 'freeship-add')[0]!.getAttribute('aria-busy')).toBe('true');
     click(qa(c, 'freeship-add')[0]!);
     await flush(2);
@@ -544,7 +544,7 @@ describe('/gio-hang — thanh Miễn phí giao hàng + dải món bù đơn (W42
     expect(c.querySelector('[data-testid="cart-freeship"] [role="alert"]')).not.toBeNull();
     expect(qa(c, 'cart-line')).toHaveLength(1);
     expect(q(c, 'freeship-fill')!.style.width).toBe('85%');
-    expect((qa(c, 'freeship-add')[0] as HTMLButtonElement).disabled).toBe(false);
+    expect(qa(c, 'freeship-add')[0]!.getAttribute('aria-disabled')).toBeNull();
     expect(qa(c, 'freeship-add')[0]!.hasAttribute('aria-busy')).toBe(false);
   });
 
@@ -680,7 +680,7 @@ describe('/gio-hang — thêm món bù đơn bị từ chối: tải lại rồi
       expect(state.cartGets).toBe(carts + 1);
       expect(state.bestGets).toBe(bests + 1);
       expect(addOf(c, 'c').getAttribute('aria-busy')).toBe('true');
-      expect((addOf(c, 'c') as HTMLButtonElement).disabled).toBe(true);
+      expect(addOf(c, 'c')!.getAttribute('aria-disabled')).toBe('true');
       await act(async () => {
         addOf(c, 'c').click();
         addOf(c, 'c').click();
