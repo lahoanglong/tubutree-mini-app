@@ -69,7 +69,7 @@ import {
 } from './mss-enrichment';
 import { MerchShelfReader } from '../merch-shelves/merch-shelf-reader';
 import { freeShipThreshold } from '../pricing/pricing.service';
-import { smartAddonPriceCap } from '@tubutree/shared-types';
+import { fbtAnchorPrice, smartAddonPriceCap } from '@tubutree/shared-types';
 import { COMBO_FILL_POOL, COMBO_SUGGESTION_MAX, cardKien, cardRegularPrice, rankComboFillers } from './combo-suggestions';
 import { prefetch } from '../../common/prefetch';
 import { BEST_SELLERS_SHELF, HOME_FEATURED_SHELF, categoryShelfKey, leadPins, pinFirst } from '../merch-shelves/merch-shelf';
@@ -1189,7 +1189,15 @@ export class CatalogService {
    * (`storeFillers`). Không `fill` thì chỉ có món thật sự được mua chung.
    */
   async boughtTogether(slug: string, fill = false) {
-    const product = await this.prisma.product.findUnique({ where: { slug }, select: { id: true, categoryIds: true, storefront: { select: { id: true, slug: true } } } });
+    const product = await this.prisma.product.findUnique({
+      where: { slug },
+      select: {
+        id: true,
+        categoryIds: true,
+        storefront: { select: { id: true, slug: true } },
+        ...(fill ? { variations: { where: PUBLIC_VARIATION_WHERE, select: { retailPrice: true, salePrice: true } } } : {}),
+      },
+    });
     if (!product) throw new NotFoundException('Không tìm thấy sản phẩm.');
     await this.assertPubliclyOpen(product.storefront);
     const hit = this.boughtTogetherCache.get(product.id);
@@ -1232,14 +1240,20 @@ export class CatalogService {
    * thì sản phẩm bán chạy (nhiều món mua chung khác kiện hay đắt) mất hẳn hàng. Món bù cũng lọc theo cùng trần trước khi xếp.
    */
   private async comboFillers(
-    product: { id: string; categoryIds: string[]; storefront: { id: string } | null },
+    product: {
+      id: string;
+      categoryIds: string[];
+      storefront: { id: string } | null;
+      variations?: readonly { retailPrice: number; salePrice: number | null }[];
+    },
     bought: Awaited<ReturnType<CatalogService['cardsByIds']>>,
   ) {
     const [current] = await this.cardsByIds([product.id]);
     if (!current) return [];
-    const cap = smartAddonPriceCap(cardRegularPrice(current));
+    // Neo trần theo mọi phân loại công khai như app (`fbtAnchorPrice`), không theo phân loại đại diện của thẻ (rẻ nhất còn hàng, đổi theo tồn kho).
+    const cap = smartAddonPriceCap(fbtAnchorPrice(product.variations) || cardRegularPrice(current));
     const kien = cardKien(current);
-    const usable = bought.filter((c) => cardKien(c) === kien && cardRegularPrice(c) <= cap).length;
+    const usable = bought.filter((c) => c.inStock && cardKien(c) === kien && cardRegularPrice(c) <= cap).length;
     const want = COMBO_SUGGESTION_MAX - usable;
     if (want <= 0) return [];
     const taken = bought.map((c) => c.id);

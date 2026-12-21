@@ -22,11 +22,19 @@ describe('rankComboFillers', () => {
 
 describe('CatalogService.boughtTogether(fill)', () => {
   const card = (id: string, over: object = {}) => ({ id, basePrice: 50_000, salePrice: null, inStock: true, fulfiller: { kind: 'TUBU' }, ...over });
-  function setup(opts: { current?: object; pool?: object[]; bought?: string[]; categoryIds?: string[]; storefront?: { id: string; slug: string } | null }) {
+  function setup(opts: {
+    current?: { basePrice?: number; salePrice?: number | null; [k: string]: unknown };
+    variations?: { retailPrice: number; salePrice: number | null }[];
+    pool?: object[];
+    bought?: string[];
+    categoryIds?: string[];
+    storefront?: { id: string; slug: string } | null;
+  }) {
     const findMany = jest.fn().mockResolvedValue([]);
+    const variations = opts.variations ?? [{ retailPrice: opts.current?.basePrice ?? 50_000, salePrice: opts.current?.salePrice ?? null }];
     const prisma: any = {
       product: {
-        findUnique: jest.fn().mockResolvedValue({ id: 'self', categoryIds: opts.categoryIds ?? ['cat1'], storefront: opts.storefront ?? null }),
+        findUnique: jest.fn().mockResolvedValue({ id: 'self', categoryIds: opts.categoryIds ?? ['cat1'], storefront: opts.storefront ?? null, variations }),
         findMany,
       },
       $queryRaw: jest.fn().mockResolvedValue((opts.bought ?? []).map((productId) => ({ productId }))),
@@ -85,6 +93,23 @@ describe('CatalogService.boughtTogether(fill)', () => {
   it('món bù quá trần món kèm (60% giá món đang xem, sàn 60.000đ) bị bỏ trước khi xếp', async () => {
     const { svc } = setup({ current: { basePrice: 50_000 }, pool: [card('dear', { basePrice: 150_000 }), card('edge', { basePrice: 60_000 }), card('ok', { basePrice: 20_000 })] });
     expect(ids(await svc.boughtTogether('s', true))).toEqual(['edge', 'ok']);
+  });
+
+  it('trần món kèm theo phân loại đắt nhất của món đang xem, như app (fbtAnchorPrice): thẻ đại diện 80k, phân loại 200k thì món 99k vẫn được bù', async () => {
+    const { svc } = setup({
+      current: { basePrice: 80_000 },
+      variations: [{ retailPrice: 80_000, salePrice: null }, { retailPrice: 200_000, salePrice: null }],
+      pool: [card('refill', { basePrice: 99_000 }), card('dear', { basePrice: 130_000 })],
+    });
+    expect(ids(await svc.boughtTogether('s', true))).toEqual(['refill']);
+  });
+
+  it('món mua chung hết hàng không giữ chỗ (app bỏ món hết hàng)', async () => {
+    const { svc, findMany } = setup({ bought: ['o1', 'o2', 'o3', 'o4', 'o5', 'o6'], pool: [card('f1')] });
+    svc.boughtTogetherCards = jest.fn((list: string[]) => Promise.resolve(list.map((id) => card(id, { inStock: false }))));
+    const out = await svc.boughtTogether('s', true);
+    expect(findMany).toHaveBeenCalled();
+    expect(ids(out)).toEqual(['o1', 'o2', 'o3', 'o4', 'o5', 'o6', 'f1']);
   });
 
   it('đã đủ 6 món mua chung: không truy vấn bù', async () => {

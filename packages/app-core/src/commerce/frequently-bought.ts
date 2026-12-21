@@ -1,4 +1,4 @@
-import { SMART_ADDON_CAP_FLOOR, SMART_ADDON_CAP_RATIO, smartAddonPriceCap } from '@tubutree/shared-types';
+import { SMART_ADDON_CAP_FLOOR, SMART_ADDON_CAP_RATIO, fbtAnchorPrice, smartAddonPriceCap } from '@tubutree/shared-types';
 import type { ProductCard, ProductFulfiller } from '../api/catalog';
 import type { FlashPriceItem } from '../flash-price';
 import { serverNow } from '../server-clock';
@@ -14,22 +14,7 @@ import type { GapCartLine } from './pdp-view';
 export const FBT_PARTNER_MAX = 3;
 
 // Trần giá món kèm nằm ở shared-types để API bù món cùng luật; xuất lại cho nơi gọi cũ.
-export { SMART_ADDON_CAP_FLOOR, SMART_ADDON_CAP_RATIO, smartAddonPriceCap };
-
-/**
- * Giá neo của món đang xem cho trần món kèm: giá bán cao nhất trong các phân loại (giá sale nếu có). Lấy theo cả sản phẩm, không theo phân loại khách
- * đang chọn, để bộ món kèm không đổi khi khách đổi phân loại. 0 khi không có phân loại (không trần).
- */
-export function fbtAnchorPrice(
-  variations: readonly { retailPrice: number; salePrice: number | null }[] | null | undefined,
-): number {
-  let max = 0;
-  for (const v of variations ?? []) {
-    const p = v.salePrice != null && v.salePrice > 0 ? v.salePrice : v.retailPrice;
-    if (Number.isFinite(p) && p > max) max = p;
-  }
-  return max;
-}
+export { SMART_ADDON_CAP_FLOOR, SMART_ADDON_CAP_RATIO, fbtAnchorPrice, smartAddonPriceCap };
 
 /**
  * Khoá kiện của một món: `TUBU` cho hàng Tubu Tree giao (Sống xanh), `M:<tên gian hàng>` cho gian hàng tự giao (Thực phẩm, Hoa). null khi gian hàng

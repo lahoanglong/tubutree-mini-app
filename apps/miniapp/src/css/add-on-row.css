@@ -50,6 +50,10 @@
   opacity: 0.5;
   cursor: default;
 }
+/* aria-disabled không chặn :active như `disabled`: nút đã khoá không được nảy như vừa bấm ăn. */
+.tubu-addon-plus[aria-disabled='true']:active {
+  transform: none;
+}
 .tubu-addon-plus[data-added='true'] {
   border-color: transparent;
   background: var(--color-action-primary-bg);

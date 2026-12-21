@@ -28,6 +28,21 @@ export function smartAddonPriceCap(anchorPrice: number): number {
   return Math.min(FREESHIP_UPSELL_MAX_PRICE, Math.max(SMART_ADDON_CAP_FLOOR, byAnchor));
 }
 
+/**
+ * Giá neo của món đang xem cho trần món kèm: giá bán cao nhất trong các phân loại (giá sale nếu có). Lấy theo cả sản phẩm, không theo phân loại khách
+ * đang chọn hay phân loại đại diện của thẻ, để bộ món kèm không đổi khi khách đổi phân loại hay khi phân loại rẻ hết hàng. 0 khi không có phân loại.
+ */
+export function fbtAnchorPrice(
+  variations: readonly { retailPrice: number; salePrice: number | null }[] | null | undefined,
+): number {
+  let max = 0;
+  for (const v of variations ?? []) {
+    const p = v.salePrice != null && v.salePrice > 0 ? v.salePrice : v.retailPrice;
+    if (Number.isFinite(p) && p > max) max = p;
+  }
+  return max;
+}
+
 /** Số thẻ tối đa máy chủ trả; app còn lọc lại theo giá Giờ vàng và giỏ mới nhất rồi hiện tối đa 4. */
 export const FREESHIP_UPSELL_LIMIT = 8;
 
