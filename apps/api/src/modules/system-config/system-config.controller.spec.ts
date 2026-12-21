@@ -418,3 +418,19 @@ describe('SystemConfigController.publicConfig — waste (spec 11.5)', () => {
     expect(out.freeshipThreshold).toBe(199000);
   });
 });
+
+describe('SystemConfigController.time (GET /config/time)', () => {
+  afterEach(() => jest.useRealTimers());
+
+  it('trả giờ máy chủ lúc xử lý request, để app bù đồng hồ điện thoại lệch khi đếm ngược giờ chốt', () => {
+    jest.useFakeTimers().setSystemTime(new Date('2026-12-21T13:59:30.000Z'));
+    expect(makeController(makeConfig()).time()).toEqual({ serverNow: '2026-12-21T13:59:30.000Z' });
+  });
+
+  it('không cache ở trình duyệt hay CDN: mốc cũ từ cache làm lệch đúng bằng tuổi bản cache', () => {
+    const handler = SystemConfigController.prototype.time;
+    const headers = Reflect.getMetadata('__headers__', handler) as { name: string; value: string }[];
+    expect(headers).toEqual([{ name: 'Cache-Control', value: 'no-store' }]);
+    expect(Reflect.getMetadata('public-cache-policy', handler)).toBeUndefined();
+  });
+});

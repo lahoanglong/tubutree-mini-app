@@ -130,6 +130,7 @@ const PUBLIC_GET_PATHS = [
   /^\/flash-sales\/active$/,
   /^\/flash-sales\/slots(?:\/[^/]+\/items)?$/,
   /^\/config\/public$/,
+  /^\/config\/time$/,
 ];
 
 export function isPublicGet(method: string, url: string): boolean {

@@ -2,23 +2,34 @@
 
 import { useEffect, useState } from 'react';
 import { serverNow as syncedNow } from '@tubutree/app-core/server-clock';
+import { ensureServerClock, onServerClockSync } from '@tubutree/app-core/server-clock-sync';
+import { getServerTime } from '@tubutree/app-core/api/config';
 import { foodCutoffCountdown } from '@tubutree/shared-types';
+import { coreHttp } from '@/lib/core-http';
 
 const TICK_MS = 30_000;
 
-/** Giờ hiện tại, cập nhật mỗi 30 giây. Lượt vẽ đầu dùng `initial` (giờ máy chủ của HTML dựng sẵn) để không lệch hydrate, rồi theo giờ máy chủ đã đồng bộ (`serverNow()` của app-core; chưa đồng bộ thì là giờ máy khách). */
+/**
+ * Giờ hiện tại, cập nhật mỗi 30 giây. Lượt vẽ đầu dùng `initial` (giờ máy chủ của HTML dựng sẵn) để không lệch hydrate, rồi theo giờ máy chủ
+ * (`serverNow()` của app-core). Khi mount và khi tab quay lại thì đo giờ máy chủ nếu 10 phút qua chưa có mốc nào; đo xong vẽ lại ngay.
+ */
 export function useTickingNow(initial: Date): Date {
   const [now, setNow] = useState(initial);
   useEffect(() => {
     const tick = () => setNow(new Date(syncedNow()));
-    tick();
-    const t = setInterval(tick, TICK_MS);
-    // Tab ẩn thì trình duyệt hãm bộ đếm: quay lại là cập nhật ngay, không chờ nhịp sau.
+    const sync = () => void ensureServerClock(() => getServerTime(coreHttp));
     const onVisible = () => {
-      if (document.visibilityState === 'visible') tick();
+      if (document.visibilityState !== 'visible') return;
+      tick();
+      sync();
     };
+    tick();
+    const off = onServerClockSync(tick);
+    sync();
+    const t = setInterval(tick, TICK_MS);
     document.addEventListener('visibilitychange', onVisible);
     return () => {
+      off();
       clearInterval(t);
       document.removeEventListener('visibilitychange', onVisible);
     };

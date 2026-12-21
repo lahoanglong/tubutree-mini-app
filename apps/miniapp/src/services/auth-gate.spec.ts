@@ -139,5 +139,8 @@ describe('GET công khai không chờ phiên (R-78)', () => {
     expect(isPublicGet('GET', '/products/for-you/bundles')).toBe(false);
     expect(isPublicGet('GET', '/products/a/bundles/extra')).toBe(false);
     expect(isPublicGet('GET', '/bundles/combos/extra')).toBe(false);
+    // Đo giờ máy chủ: chờ đăng nhập Zalo thì thời gian chờ bị tính vào lượt đi về và mẫu đo bị bỏ hoặc lệch.
+    expect(isPublicGet('GET', '/config/time')).toBe(true);
+    expect(isPublicGet('GET', '/config/time/extra')).toBe(false);
   });
 });

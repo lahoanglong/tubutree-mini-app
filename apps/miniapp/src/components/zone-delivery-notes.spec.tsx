@@ -3,7 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const cfg = vi.hoisted(() => ({ current: {} as Record<string, unknown> }));
 vi.mock('../hooks/use-public-config', () => ({ usePublicConfig: () => cfg.current }));
+const http = vi.hoisted(() => ({ get: vi.fn() }));
+vi.mock('../services/core-http', () => ({ coreHttp: { get: http.get } }));
 
+import { resetServerClockForTests } from '@tubutree/app-core/server-clock-sync';
 import { ZoneDeliveryNotes } from './zone-delivery-notes';
 
 const food = [{ foodLine: true }];
@@ -11,6 +14,8 @@ const food = [{ foodLine: true }];
 describe('ZoneDeliveryNotes (Mini)', () => {
   beforeEach(() => {
     vi.useFakeTimers();
+    resetServerClockForTests();
+    http.get.mockReset().mockRejectedValue(new Error('không có máy chủ trong test này'));
     cfg.current = { foodZone: { partner: 'CHODELI', badge: 'Giao bởi Chợ Deli' }, zoneCutoff: '21:00' };
   });
   afterEach(() => vi.useRealTimers());
@@ -69,5 +74,44 @@ describe('ZoneDeliveryNotes (Mini)', () => {
   it('không có hàng khu nào (giỏ Gia dụng thường): không vẽ gì', () => {
     const { container } = render(<ZoneDeliveryNotes lines={[{}, {}]} />);
     expect(container).toBeEmptyDOMElement();
+    expect(http.get).not.toHaveBeenCalled();
+  });
+
+  describe('đồng hồ điện thoại lệch: đếm theo giờ máy chủ (GET /config/time)', () => {
+    const HOUR = 3_600_000;
+    /** Giờ thật của máy chủ là `serverIso`; điện thoại lệch `skewMs`. */
+    async function mountAt(serverIso: string, skewMs: number) {
+      vi.setSystemTime(Date.parse(serverIso) + skewMs);
+      http.get.mockReset().mockImplementation(async (path: string) => {
+        if (path !== '/config/time') throw new Error(`không mong gọi ${path}`);
+        return { serverNow: new Date(Date.now() - skewMs).toISOString() };
+      });
+      render(<ZoneDeliveryNotes lines={food} />);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      return screen.getByTestId('zone-delivery-notes').textContent ?? '';
+    }
+
+    it('máy nhanh 2 giờ (máy 22:30, thật 20:30): còn 30 phút tới giờ chốt', async () => {
+      expect(await mountAt('2026-12-09T13:30:00Z', 2 * HOUR)).toContain('Đặt trong 30 phút nữa để giao ngày mai (10/12) · chốt 21:00');
+    });
+
+    it('máy chậm 2 giờ (máy 19:30, thật 21:30): đã quá giờ chốt, giao ngày kia', async () => {
+      expect(await mountAt('2026-12-09T14:30:00Z', -2 * HOUR)).toContain('Đã quá giờ chốt 21:00 · đơn đặt bây giờ giao ngày kia (11/12)');
+    });
+
+    it('qua nửa đêm: máy còn 22:10 ngày 09/12, thật đã 00:10 ngày 10/12 nên mở chốt mới, giao 11/12', async () => {
+      expect(await mountAt('2026-12-09T17:10:00Z', -2 * HOUR)).toContain('Đặt trong 20h50p nữa để giao ngày mai (11/12) · chốt 21:00');
+    });
+
+    it('cờ khu tắt: không gọi đo giờ', async () => {
+      cfg.current = {};
+      render(<ZoneDeliveryNotes lines={food} />);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      expect(http.get).not.toHaveBeenCalled();
+    });
   });
 });
