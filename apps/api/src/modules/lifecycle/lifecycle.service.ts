@@ -8,7 +8,8 @@ import { SIGNED_IN_ACTIVE_USER_SQL } from '../../common/real-user';
 import { mergedFamilies } from '../../common/merged-family';
 import { isAllowedByPrefs } from '../notifications/notification-categories';
 import { isPublicProduct } from '../catalog/public-product';
-import { TrackCron } from '../../common/cron-run/track-cron';
+import { markCronSkipped, TrackCron } from '../../common/cron-run/track-cron';
+import { REORDER_CYCLE_ENABLED_KEY } from './reorder-cycle.rules';
 import { logAndSwallow } from '../../common/log-and-swallow';
 
 /** Giảm dưới 5% không đáng báo; admin đổi bằng SystemConfig wishlist.price_drop_min_pct (phân số 0..1). */
@@ -81,6 +82,11 @@ export class LifecycleService {
   @TrackCron()
   async sendReorderReminders(): Promise<void> {
     try {
+      // Cờ nhắc theo chu kỳ từng nhóm hàng bật thì ReorderCycleReminderService (10:00) thay lượt này: một cặp khách × món chỉ một nguồn nhắc.
+      if ((await this.config.get<unknown>(REORDER_CYCLE_ENABLED_KEY, false)) === true) {
+        markCronSkipped('REPLACED');
+        return;
+      }
       // Mặc định mới 30 ngày × 0,8 = nhắc ở ngày 24: SP tiêu dùng phổ thông (dầu gội/tắm/tẩy rửa
       // — phần lớn danh mục hiện tại) thường dùng hết trong ~30 ngày; nhắc ở 80% chu kỳ chừa ~6
       // ngày để khách đặt lại TRƯỚC khi hết cửa sổ north-star "đơn thứ 2 trong 30 ngày" (mặc định
