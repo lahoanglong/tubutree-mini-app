@@ -1,6 +1,6 @@
 import fs from 'fs';
 import path from 'path';
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page, type Route } from '@playwright/test';
 import { PF_EXPECTED_PICKS, PF_NAME, PF_NEVER, PF_SLUG, personalFeedSeeded } from './support/personal-feed-db';
 
 /**
@@ -20,6 +20,22 @@ const SIZES = [
 const GRID = '[data-testid="home-suggest"] [data-testid="catalog-grid"]';
 
 const VIEWED_HISTORY = JSON.stringify([{ slug: PF_SLUG.viewed, name: PF_NAME.viewed, thumbnail: null, viewedAt: Date.now() - 60_000 }]);
+
+/** Trả lời giả cho web (khác cổng với API, gửi kèm cookie): thiếu CORS hay preflight thì trình duyệt chặn và trang coi như chưa đăng nhập. */
+async function fulfillCors(route: Route, json: unknown): Promise<void> {
+  const req = route.request().headers();
+  const headers: Record<string, string> = req['origin']
+    ? {
+        'access-control-allow-origin': req['origin'],
+        'access-control-allow-credentials': 'true',
+        'access-control-allow-methods': 'GET,POST,OPTIONS',
+        'access-control-allow-headers': req['access-control-request-headers'] ?? 'authorization,content-type',
+        vary: 'Origin',
+      }
+    : {};
+  if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
+  return route.fulfill({ json, headers });
+}
 
 const slugOf = (href: string | null) => (href ? decodeURIComponent(href.replace(/^.*\/san-pham\//, '').replace(/[?#].*$/, '')) : '');
 
@@ -138,15 +154,15 @@ test.describe('Gợi ý theo món vừa xem, cờ BẬT, API thật', () => {
       test.skip(!TOKEN, 'Cần E2E_API_TOKEN');
       await page.setViewportSize({ width: size.width, height: size.height });
       const user = { id: E2E_USER_ID, fullName: 'Khách E2E', referralCode: 'E2E00001', phone: '0900000000', role: 'CUSTOMER', pointsBalance: 0, pointsConvertedBalance: 0, walletBalance: 0 };
-      await page.route(`${API}/auth/refresh`, (r) => r.fulfill({ json: { accessToken: TOKEN, user } }));
+      await page.route(`${API}/auth/refresh`, (r) => fulfillCors(r, { accessToken: TOKEN, user }));
       const bought = {
         variationId: 'e2e-pf-v-second', productId: 'e2e-pf-p-second', slug: PF_SLUG.second, productName: PF_NAME.second, variationName: '', brand: 'Tubu', thumbnail: null,
         price: 35_000, salePrice: null, stock: 20, inStock: true, timesBought: 2, retailOnly: false, lastPurchasedAt: new Date(Date.now() - 3 * 86_400_000).toISOString(),
       };
-      await page.route(`${API}/me`, (r) => (r.request().method() === 'GET' ? r.fulfill({ json: user }) : r.fallback()));
+      await page.route(`${API}/me`, (r) => (['GET', 'OPTIONS'].includes(r.request().method()) ? fulfillCors(r, user) : r.fallback()));
       // Dải "Mua lại món quen" cần ít nhất QUICK_REORDER_MIN (2) món còn bán.
       const bought2 = { ...bought, variationId: 'e2e-pf-v-viewed', productId: 'e2e-pf-p-viewed', slug: PF_SLUG.viewed, productName: PF_NAME.viewed, price: 120_000 };
-      await page.route(`${API}/me/purchased-items**`, (r) => r.fulfill({ json: { items: [bought, bought2], nextCursor: null } }));
+      await page.route(`${API}/me/purchased-items**`, (r) => fulfillCors(r, { items: [bought, bought2], nextCursor: null }));
       await page.addInitScript((h) => {
         localStorage.setItem('tubu_web_session', '1');
         localStorage.setItem('tubu_recently_viewed', h);
