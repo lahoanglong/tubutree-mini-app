@@ -212,3 +212,62 @@ for (const size of SIZES) {
     });
   });
 }
+
+/** Nhãn nút "Thêm combo vào giỏ · tổng": số dòng chữ, chữ có bị cắt "…" không, chữ có nằm trong nút không (đo trên span nhãn). */
+async function addLabelLayout(page: Page): Promise<{ lines: number; cut: boolean; inside: boolean }> {
+  return addButton(page).evaluate((btn) => {
+    const span = btn.querySelector<HTMLElement>('.zaui-btn-container > span:last-child')!;
+    const range = document.createRange();
+    range.selectNodeContents(span);
+    const rects = Array.from(range.getClientRects());
+    const tops = new Set(rects.map((r) => Math.round(r.top)));
+    const b = btn.getBoundingClientRect();
+    const inside = rects.every((r) => r.left >= b.left - 0.5 && r.right <= b.right + 0.5 && r.top >= b.top - 0.5 && r.bottom <= b.bottom + 0.5);
+    return { lines: tops.size, cut: span.scrollWidth > span.clientWidth + 1, inside };
+  });
+}
+
+test.describe('Web khách 320×568: nút Thêm combo vào giỏ không cắt tổng tiền', () => {
+  test.use({ viewport: { width: 320, height: 568 } });
+  test.beforeEach(async ({}, testInfo) => {
+    test.skip(testInfo.project.name !== 'Web Customer', 'tự đặt khổ 320px, chỉ chạy một lần');
+  });
+
+  test('tổng 7 chữ số: nhãn đủ chữ trên một dòng, nút 48px', async ({ page, api, request }) => {
+    const p = (await product(request))!;
+    mockPdp(api, p);
+    await openPdp(page, api, p);
+    const total = await totalOnButton(page);
+    expect(total, 'món đầu của DB e2e: tổng combo dưới 1.000.000đ').toBeLessThan(1_000_000);
+    await addButton(page).scrollIntoViewIfNeeded();
+    await expect(addButton(page)).toHaveText(`Thêm combo vào giỏ · ${vnd(total)}`);
+    expect(await addLabelLayout(page)).toEqual({ lines: 1, cut: false, inside: true });
+    expect(Math.round((await addButton(page).boundingBox())!.height)).toBe(48);
+    expect(await noHorizontalScroll(page)).toBe(true);
+  });
+
+  test('tổng 8 chữ số: nhãn xuống dòng trong nút, không thành "…"', async ({ page, api, request }) => {
+    const p = (await product(request))!;
+    const pricey = [card(1, 'Máy lọc nước', 4_000_000), card(2, 'Nồi chiên', 4_000_000), card(3, 'Máy xay', 4_000_000)];
+    mockPdp(api, p, { together: pricey });
+    await page.addInitScript(() => {
+      try {
+        localStorage.setItem('tubu_web_session', '1');
+      } catch {
+        // không có localStorage: spec vẫn chạy, chỉ không có phiên khôi phục
+      }
+    });
+    await page.goto(`/san-pham/${p.slug}`);
+    await refetchStale(page, api, 'GET', `/products/${p.slug}/bought-together`);
+    await expect(rows(page).nth(1)).toContainText('Máy lọc nước', { timeout: 20_000 });
+    const total = await totalOnButton(page);
+    expect(total, 'tổng có ít nhất 8 chữ số').toBeGreaterThanOrEqual(12_000_000);
+    await addButton(page).scrollIntoViewIfNeeded();
+    await expect(addButton(page)).toHaveText(`Thêm combo vào giỏ · ${vnd(total)}`);
+    const layout = await addLabelLayout(page);
+    expect(layout.cut, 'nhãn bị cắt thành …').toBe(false);
+    expect(layout.inside, 'chữ nằm trong nút').toBe(true);
+    await expectTouchTarget44(addButton(page));
+    expect(await noHorizontalScroll(page)).toBe(true);
+  });
+});
