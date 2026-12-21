@@ -13,6 +13,8 @@ import { PrismaClient, type Prisma } from '@prisma/client';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import { readFileSync } from 'node:fs';
+import { exitCodeFor, guardDbTarget, guardedPrismaOptions, type GuardedDbTarget } from '../../common/db-target-guard';
+import { safeErrorText } from '../../common/prisma-log-safe';
 import { translateValidationErrors } from '../../common/validation-pipe';
 import type { PrismaService } from '../../prisma/prisma.service';
 import { SELLABLE_PANCAKE_VARIATION_WHERE } from '../cart/sellable';
@@ -61,7 +63,7 @@ export async function parseSpec(raw: string): Promise<{ ok: true; value: EventSp
   try {
     json = JSON.parse(raw) as Record<string, unknown>;
   } catch (e) {
-    return { ok: false, errors: [`Tệp không phải JSON hợp lệ: ${(e as Error).message}`] };
+    return { ok: false, errors: [`Tệp không phải JSON hợp lệ: ${safeErrorText(e)}`] };
   }
   const errors: string[] = [];
   for (const k of Object.keys(json)) if (!SPEC_KEYS.includes(k)) errors.push(`Trường lạ ở gốc tệp: ${k}`);
@@ -279,40 +281,36 @@ export async function applySpec(prisma: PrismaClient, spec: EventSpec, plan: Pla
   );
 }
 
-function target(): string {
-  try {
-    const u = new URL(process.env.DATABASE_URL ?? '');
-    return `${u.hostname}:${u.port || '5432'}${u.pathname}`;
-  } catch {
-    return '(không đọc được DATABASE_URL)';
-  }
-}
-
 export async function main(argv: readonly string[] = process.argv.slice(2)): Promise<void> {
   const file = argv.find((a) => a.startsWith('--file='))?.slice('--file='.length);
   const apply = argv.includes('--apply');
-  const unknown = argv.filter((a) => !/^--(file=.+|apply|dry-run|confirm-db=.+)$/.test(a));
+  const unknown = argv.filter((a) => !/^--(file=.+|apply|dry-run|allow-remote|confirm-db=.+)$/.test(a));
   if (!file || unknown.length || (apply && argv.includes('--dry-run'))) {
-    console.error('Dùng: create-event.cli --file=<json|-> [--dry-run | --apply --confirm-db=<host:port/db>]');
+    console.error('Dùng: create-event.cli --file=<json|-> [--allow-remote] [--dry-run | --apply --confirm-db=<user@host:port/db>]');
     process.exitCode = 2;
     return;
   }
-  const db = target();
+  let db: GuardedDbTarget;
+  try {
+    db = guardDbTarget(process.env.DATABASE_URL, {
+      apply,
+      allowRemote: argv.includes('--allow-remote'),
+      confirmDb: argv.find((a) => a.startsWith('--confirm-db='))?.slice('--confirm-db='.length),
+    });
+  } catch (err) {
+    console.error(safeErrorText(err));
+    process.exitCode = exitCodeFor(err);
+    return;
+  }
   console.log(`\n=== TẠO SỰ KIỆN VÒNG QUAY ${apply ? '(APPLY — sẽ ghi DB, sự kiện TẮT)' : '(DRY-RUN — chỉ xem, không ghi)'} ===`);
-  console.log(`DB đích: ${db}\n`);
-  const confirmed = argv.find((a) => a.startsWith('--confirm-db='))?.slice('--confirm-db='.length);
-  if (apply && confirmed !== db) {
-    console.error(`Kiểm lại đúng DB đích rồi chạy lại với --confirm-db=${db}`);
-    process.exitCode = 2;
-    return;
-  }
+  console.log(`DB đích: ${db.label}\n`);
   const parsed = await parseSpec(readFileSync(file === '-' ? 0 : file, 'utf8'));
   if (!parsed.ok) {
-    console.error(['Tệp JSON chưa hợp lệ (không ghi gì):', ...parsed.errors.map((e) => `  - ${e}`)].join('\n'));
+    console.error(['Tệp JSON chưa hợp lệ (không ghi gì):', ...parsed.errors.map((why) => `  - ${why}`)].join('\n'));
     process.exitCode = 2;
     return;
   }
-  const prisma = new PrismaClient();
+  const prisma = new PrismaClient(guardedPrismaOptions(db));
   try {
     const plan = await planSpec(prisma, parsed.value);
     console.log(renderPlan(parsed.value, plan));
@@ -337,7 +335,7 @@ export async function main(argv: readonly string[] = process.argv.slice(2)): Pro
 
 if (require.main === module) {
   main().catch((err: unknown) => {
-    console.error(err instanceof Error ? err.message : err);
-    process.exitCode = 1;
+    console.error(safeErrorText(err));
+    process.exitCode = exitCodeFor(err);
   });
 }

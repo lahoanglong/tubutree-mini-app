@@ -8,20 +8,21 @@
 import { PrismaClient } from '@prisma/client';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { guardDbTarget, guardedPrismaOptions, parseDbTarget } from '../src/common/db-target-guard';
 import { main as cli } from '../src/modules/event-wheel/create-event.cli';
 import { EventWheelAdminService } from '../src/modules/event-wheel/event-wheel-admin.service';
 import { EventWheelService } from '../src/modules/event-wheel/event-wheel.service';
 import type { PrismaService } from '../src/prisma/prisma.service';
 
 const SPEC = resolve(process.argv[2] ?? `${__dirname}/../../../scripts/ops/data/xmas-2026-giang-sinh-xanh.json`);
-const url = new URL(process.env.DATABASE_URL ?? 'postgresql://x/none');
-const target = `${url.hostname}:${url.port || '5432'}${url.pathname}`;
-if (!/tmp/i.test(url.pathname)) {
+const parsedTarget = parseDbTarget(process.env.DATABASE_URL);
+const target = parsedTarget.label;
+if (!/tmp/i.test(parsedTarget.db)) {
   console.error(`Chỉ chạy trên DB tạm (tên có "tmp"); đang trỏ ${target}.`);
   process.exit(2);
 }
-
-const prisma = new PrismaClient();
+// Ghi DB tạm trên máy này: cổng vẫn chặn DB không phải local, tên DB đã buộc có "tmp" ở trên.
+const prisma = new PrismaClient(guardedPrismaOptions(guardDbTarget(process.env.DATABASE_URL, { apply: true, confirmDb: target })));
 const failures: string[] = [];
 const expect = (ok: boolean, what: string) => {
   console.log(`${ok ? 'ĐẠT ' : 'LỖI '} ${what}`);
