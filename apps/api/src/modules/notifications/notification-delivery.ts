@@ -89,6 +89,8 @@ export const NOTIFICATION_DELIVERY: Readonly<Record<string, NotificationDelivery
   CHAT_ORDER_POINTS_LINKED: T,
   XU_CONVERTED: T,
   TIER_UPGRADED: T,
+  // Thay tin TIER_UPGRADED khi lên hạng có quà (cờ loyalty.vip_perks_enabled): cùng loại tin giao dịch.
+  TIER_UPGRADE_GIFT: T,
   COMMUNITY_EVENT_WINNER: T,
   // Tài khoản, bảo mật, hỗ trợ, kiểm duyệt nội dung của chính khách
   ACCOUNT_DELETION_REQUESTED: T,
@@ -171,6 +173,7 @@ export const NOTIFICATION_DELIVERY: Readonly<Record<string, NotificationDelivery
   GAME_TREE_THIRSTY: P('streak'),
   WELCOME_VOUCHER: P('promo'),
   BIRTHDAY_VOUCHER: P('promo'),
+  BIRTHDAY_VOUCHER_FREESHIP: P('promo'),
   WINBACK_VOUCHER: P('promo'),
   SECOND_ORDER_VOUCHER: P('promo'),
   PRICE_DROP_ALERT: P('promo'),

@@ -15,6 +15,7 @@ export const SAMPLE_VALUES: Readonly<Record<string, string>> = {
   cause: 'đơn đã hoàn trả',
   cleared: '1.200.000đ',
   code: 'TUBU50K',
+  companion_code: 'FREESHIPSN',
   count: '3',
   created: '03/12/2026',
   date: '12/12/2026',

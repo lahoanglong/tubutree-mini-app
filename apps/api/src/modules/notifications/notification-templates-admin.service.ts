@@ -45,6 +45,7 @@ export interface AdminNotificationTemplate {
 export const MARKETING_TEMPLATE_CODES: ReadonlySet<string> = new Set([
   'WELCOME_VOUCHER',
   'BIRTHDAY_VOUCHER',
+  'BIRTHDAY_VOUCHER_FREESHIP',
   'WINBACK_VOUCHER',
   'SECOND_ORDER_VOUCHER',
   'MILESTONE_VOUCHER',

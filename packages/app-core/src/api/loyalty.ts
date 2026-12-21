@@ -12,6 +12,15 @@ export interface LoyaltyRates {
 }
 
 /** Loyalty overview (§6.6) — hạng hiện tại, tiến độ lên hạng kế. */
+/**
+ * Quà sinh nhật trên `/loyalty/overview` (khớp `BirthdayGiftStatus` ở API vouchers/vip-perks.ts): NEED_DOB = chưa có ngày sinh;
+ * READY = mã năm nay đã vào ví, còn hạn; UPCOMING = ngày nhận kế tiếp và mức quà theo hạng hiện tại.
+ */
+export type BirthdayGift =
+  | { status: 'NEED_DOB' }
+  | { status: 'READY'; code: string; expiresAt: string; shipCode: string | null }
+  | { status: 'UPCOMING'; year: number; month: number; day: number; amount: number; freeship: boolean };
+
 export interface LoyaltyOverview {
   /** Điểm Xanh lô thường (có hạn, trần % khi dùng ở thanh toán). Tổng khách thấy: xem `pointsSummary` (utils/points-lots). */
   pointsBalance: number;
@@ -60,6 +69,8 @@ export interface LoyaltyOverview {
    * (null khi hạng không có mốc chi tiêu thì xem `pointsToKeep`). null/thiếu = hạng đang ổn. Optional: API cũ chưa trả.
    */
   tierGrace?: { until: string; spendingToKeep: number | null; pointsToKeep: number } | null;
+  /** Quà sinh nhật (cờ `loyalty.vip_perks_enabled`); null/thiếu = cờ tắt hoặc API cũ, không hiện dòng. */
+  birthdayGift?: BirthdayGift | null;
   nextTier: {
     id: string;
     name: string;

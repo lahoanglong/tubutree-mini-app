@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import { Check, ChevronRight, Copy, Gift, Leaf, Lightbulb, QrCode as QrCodeIcon } from 'lucide-react';
+import { Cake, Check, ChevronRight, Copy, Gift, Leaf, Lightbulb, QrCode as QrCodeIcon } from 'lucide-react';
 import { checkInQuery, couponsQuery, loyaltyQuery, memberCardQuery, pointsTxnPagesQuery } from '@tubutree/app-core/queries/loyalty';
 import { publicConfigQuery } from '@tubutree/app-core/queries/config';
 import { wasteMeQuery } from '@tubutree/app-core/queries/waste';
@@ -47,7 +47,7 @@ import { miniBtnSecondary, miniCard, miniSectionTitle, miniSurface } from '@/com
 import { LedgerShell, SignedAmount } from '../ledger-shell';
 import { loadErrorText } from '@/lib/error-text';
 import { memberCardErrorText } from '@/lib/member-card-error';
-import { tierGraceLine, tierRank } from '@tubutree/app-core/loyalty-tier-copy';
+import { birthdayGiftLine, tierGraceLine, tierRank } from '@tubutree/app-core/loyalty-tier-copy';
 import { tierPerkLabel } from '@tubutree/app-core/number-format';
 import { tierPerksOf } from '@tubutree/app-core/tier-progress';
 import { tierMedalAt, tierNextLine } from '@tubutree/app-core/loyalty-medal';
@@ -157,6 +157,7 @@ export default function LoyaltyPage() {
   const rank = tierRank(data.tiers, { id: data.tier?.id });
   const tierStyle = tierMedalAt(rank);
   const graceLine = tierGraceLine(data.tierGrace, tierName, { money: moneyShort, points: formatCount, date: formatDate });
+  const birthdayLine = birthdayGiftLine(data.birthdayGift, { money: moneyShort, date: formatDate });
   const perks = Array.isArray(data.tier?.perks) ? (data.tier.perks as string[]) : [];
   const next = data.nextTier;
   const nextPerks = tierPerksOf(next?.perks);
@@ -222,6 +223,24 @@ export default function LoyaltyPage() {
             )}
 
             {graceLine && <p className="mt-2 text-caption font-semibold text-warning-fg">{graceLine}</p>}
+
+            {birthdayLine &&
+              (birthdayLine.href ? (
+                <Link
+                  href={birthdayLine.href === 'profile' ? '/tai-khoan/ho-so' : '/uu-dai?tab=wallet'}
+                  data-testid="loyalty-birthday-gift"
+                  className="mt-2 flex min-h-11 items-center gap-1.5 text-caption font-semibold underline"
+                  style={{ color: tierStyle.ink }}
+                >
+                  <Cake className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  {birthdayLine.text}
+                </Link>
+              ) : (
+                <p data-testid="loyalty-birthday-gift" className="mt-2 flex items-center gap-1.5 text-caption" style={{ color: tierStyle.ink }}>
+                  <Cake className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  {birthdayLine.text}
+                </p>
+              ))}
 
             <button type="button" onClick={() => setShowCard(true)} className={`${miniBtnSecondary} mt-4 max-w-full gap-2 py-2 text-center`}>
               <QrCodeIcon className="h-4 w-4" aria-hidden="true" />

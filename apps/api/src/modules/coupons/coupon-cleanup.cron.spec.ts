@@ -31,6 +31,14 @@ describe('CouponCleanupCron', () => {
     expect(prisma.$executeRaw).toHaveBeenCalledTimes(3);
   });
 
+  it('không dọn mã mốc và mã quà lên hạng (luật một lần dựa vào dòng mã còn tồn tại)', async () => {
+    const { cron, prisma } = make([0]);
+    await cron.purgeExpiredPersonal(new Date(), { batchSize: 5 });
+    const sql = ((prisma.$executeRaw.mock.calls[0] as unknown[])[0] as string[]).join('?');
+    expect(sql).toContain(`NOT LIKE 'MILESTONE%'`);
+    expect(sql).toContain(`NOT LIKE 'TIERUP-%'`);
+  });
+
   it('không giành được khoá lượt chạy thì bỏ qua, không xoá', async () => {
     const { cron, prisma } = make([5], false);
     await expect(cron.purgeExpiredPersonal()).resolves.toEqual({ skipped: 'LOCKED' });

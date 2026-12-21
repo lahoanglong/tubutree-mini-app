@@ -1046,6 +1046,15 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Ngừng thưởng từ lượt sau. Điểm đã cộng giữ nguyên.',
   },
   {
+    key: 'loyalty.vip_perks_enabled',
+    label: 'Quà hạng thành viên (lên hạng, sinh nhật kèm freeship)',
+    description:
+      'Lên hạng: tặng một mã theo cấu hình loyalty.tier_upgrade_gifts (mặc định Lộc Biếc mã freeship, Đại Thụ 50k cho đơn từ 300k, Cổ Thụ 100k cho đơn từ 500k), mỗi hạng một lần trong đời tài khoản, một tin thay tin chúc mừng. Sinh nhật: kèm mã miễn phí giao hàng cho khách mà hạng chưa freeship mọi đơn, chung một tin với mã sinh nhật. Trang Điểm Xanh (Mini App và web) hiện một dòng Quà sinh nhật.',
+    fallback: false,
+    onWarning: 'Mã thật vào ví khách: lên hạng từ đơn giao kế tiếp, sinh nhật từ lượt 01:00 sáng mai. Khách lên hạng trước lúc bật không được cấp bù. Kiểm bảng quà và mẫu tin TIER_UPGRADE_GIFT, BIRTHDAY_VOUCHER_FREESHIP trước khi bật.',
+    offWarning: 'Ngừng cấp quà từ lượt sau, dòng Quà sinh nhật ẩn. Mã đã cấp vẫn dùng được tới hạn.',
+  },
+  {
     key: 'retention.repurchase_due_card_enabled',
     group: 'retention',
     label: 'Thẻ Mua lại hàng tiêu hao (Tài khoản, giỏ trống)',

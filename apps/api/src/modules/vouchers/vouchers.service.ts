@@ -4,7 +4,7 @@
 import { safeErrorText } from '../../common/prisma-log-safe';
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
-import type { Prisma } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { SystemConfigService } from '../system-config/system-config.service';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -16,6 +16,24 @@ import { ACTIVE_ACCOUNT_SQL, REAL_USER_SQL, REAL_USER_WHERE } from '../../common
 import { OWN_RETAIL_SPEND_SQL } from '../orders/own-retail-spend';
 import { COUNTED_ORDER_WHERE } from '../../common/first-order';
 import { voucherCode } from './voucher-code';
+import { freeShipThreshold } from '../pricing/pricing.service';
+import {
+  autoGiftEligible,
+  type AutoGiftFacts,
+  BIRTHDAY_CATCHUP_DAYS,
+  BIRTHDAY_FREESHIP_TEMPLATE,
+  type BirthdayGiftStatus,
+  birthdayDaysToGrant,
+  birthdayInYear,
+  birthdayShipReason,
+  TIER_UPGRADE_GIFT_TEMPLATE,
+  TIER_UPGRADE_GIFTS_DEFAULT,
+  TIER_UPGRADE_GIFTS_KEY,
+  tierGiftOf,
+  tierGiftPhrase,
+  tierUpgradeReason,
+  VIP_PERKS_ENABLED_KEY,
+} from './vip-perks';
 import { normalizePhoneVn, phoneIdentityHash } from '../auth/web-login/phone-otp.rules';
 import { markCronSkipped, TrackCron } from '../../common/cron-run/track-cron';
 import { runExclusive } from '../../common/cron-leader/run-exclusive';
@@ -112,6 +130,15 @@ export class VouchersService {
     templateCode: string;
     /** Chỉ voucher chào mừng: số của khách (đã chuẩn hoá 0xxxxxxxxx) để giữ luật mỗi người một lần. */
     phones?: string[];
+    /**
+     * Mã đi kèm (vd mã freeship sinh nhật): tạo TRƯỚC mã chính, không có tin riêng; mã của nó vào biến `companion_code` của tin mã
+     * chính để khách nhận một tin cho cả hai mã. Mã kèm đã có (lượt trước tạo xong rồi lỗi ở mã chính) thì dùng lại.
+     */
+    companion?: { reason: string; type: 'AMOUNT' | 'FREESHIP'; value: number; minOrder?: number; validDays: number };
+    /** Biến thêm cho mẫu tin (vd `tier`, `gift`). */
+    vars?: Record<string, string>;
+    /** Ghi lại tin của mã vừa tạo có gửi được không (notifySafe nuốt lỗi), cho nơi gọi cần gửi tin thay thế khi lỗi. */
+    notifyResult?: { sent: boolean };
   }): Promise<boolean> {
     // Dùng full userId (không slice 6) để tránh false-skip khi 2 cuid trùng tiền tố.
     const code = voucherCode(opts.reason, opts.userId);
@@ -121,29 +148,15 @@ export class VouchersService {
 
     const now = new Date();
     const endAt = opts.endAt ? endOfVnDay(opts.endAt) : endOfVnDayAfterDays(now, opts.validDays);
-    try {
-      await this.prisma.coupon.create({
-        data: {
-          code,
-          type: opts.type,
-          value: opts.value,
-          minOrder: opts.minOrder ?? null,
-          startAt: now,
-          endAt,
-          usageLimit: 1,
-          perUserLimit: 1,
-          scope: 'USER_GROUP',
-          scopeMeta: { userId: opts.userId, reason: opts.reason },
-        },
-      });
-    } catch (err) {
-      // Race multi-instance: instance khác vừa tạo cùng code (P2002) → coi như đã cấp.
-      if (typeof err === 'object' && err !== null && (err as { code?: string }).code === 'P2002') {
-        return false;
-      }
-      throw err;
+    let companionCode: string | null = null;
+    if (opts.companion) {
+      const c = opts.companion;
+      companionCode = voucherCode(c.reason, opts.userId);
+      await this.createPersonalCoupon(companionCode, opts.userId, c.reason, c, now, endOfVnDayAfterDays(now, c.validDays));
     }
-    await this.notifications
+    // Race multi-instance: instance khác vừa tạo cùng code (P2002) → coi như đã cấp.
+    if (!(await this.createPersonalCoupon(code, opts.userId, opts.reason, opts, now, endAt))) return false;
+    const sent = await this.notifications
       .notifySafe(opts.userId, opts.templateCode, {
         code,
         // Chỉ mã giảm tiền mới đọc như số tiền; giá trị % để nguyên.
@@ -151,8 +164,42 @@ export class VouchersService {
         // Cả cụm câu (không chỉ con số) để mã không có đơn tối thiểu không in "cho đơn từ 0đ".
         min_order_note: opts.minOrder ? ` cho đơn từ ${opts.minOrder.toLocaleString('vi-VN')}đ` : '',
         expires: formatVnDate(endAt),
+        ...(companionCode ? { companion_code: companionCode } : {}),
+        ...opts.vars,
       });
+    if (opts.notifyResult) opts.notifyResult.sent = sent !== false;
     return true;
+  }
+
+  /** Tạo mã cá nhân dùng một lần; false khi mã đã có (P2002). */
+  private async createPersonalCoupon(
+    code: string,
+    userId: string,
+    reason: string,
+    terms: { type: 'PERCENT' | 'AMOUNT' | 'FREESHIP'; value: number; minOrder?: number },
+    startAt: Date,
+    endAt: Date,
+  ): Promise<boolean> {
+    try {
+      await this.prisma.coupon.create({
+        data: {
+          code,
+          type: terms.type,
+          value: terms.value,
+          minOrder: terms.minOrder ?? null,
+          startAt,
+          endAt,
+          usageLimit: 1,
+          perUserLimit: 1,
+          scope: 'USER_GROUP',
+          scopeMeta: { userId, reason },
+        },
+      });
+      return true;
+    } catch (err) {
+      if (typeof err === 'object' && err !== null && (err as { code?: string }).code === 'P2002') return false;
+      throw err;
+    }
   }
 
   /**
@@ -344,32 +391,55 @@ export class VouchersService {
     const failures: GrantFailures = { count: 0 };
     let granted = 0;
     try {
-      const { year, month: mm, day: dd } = vnDateParts();
+      const days = birthdayDaysToGrant(vnDateParts());
+      const dayByDob = new Map(days.map((d) => [`${d.dobMonth}/${d.dobDay}`, d]));
       const defaultValue = await this.config.get<number>('voucher.birthday_amount', 50000);
       // Mức riêng theo hạng (birthdayVoucherAmount null = hạng chưa có/không hứa mức riêng →
       // dùng mặc định chung, không phải 0 — không tự ý cắt quyền lợi hạng cơ bản đang có).
       const tiers = await this.prisma.membershipTier.findMany({ select: { id: true, birthdayVoucherAmount: true } });
       const amountByTier = new Map(tiers.map((t) => [t.id, t.birthdayVoucherAmount]));
-      const reason = `BIRTHDAY-${year}-${mm}`;
+      // Cờ quà hạng: kèm mã freeship cho khách mà hạng chưa được miễn phí giao mọi đơn (ngưỡng freeship còn > 0).
+      const vipOn = (await this.config.get<boolean>(VIP_PERKS_ENABLED_KEY, false)) === true;
+      const needsShipByTier = new Map<string | null, boolean>();
+      const needsShip = async (tierId: string | null): Promise<boolean> => {
+        if (!vipOn) return false;
+        if (!needsShipByTier.has(tierId)) needsShipByTier.set(tierId, (await freeShipThreshold(this.config, tierId)) > 0);
+        return needsShipByTier.get(tierId)!;
+      };
+      // Mỗi ngày sinh khớp một vế, kèm "chưa có mã của kỳ đó": quét bù BIRTHDAY_CATCHUP_DAYS ngày không đọc lại người đã nhận.
+      const dayMatch = Prisma.join(
+        days.map(
+          (d) => Prisma.sql`(EXTRACT(MONTH FROM u.dob) = ${d.dobMonth} AND EXTRACT(DAY FROM u.dob) = ${d.dobDay}
+            AND NOT EXISTS (SELECT 1 FROM coupons c WHERE c.code = UPPER(${`BIRTHDAY-${d.year}-${d.month}-`} || u.id)))`,
+        ),
+        ' OR ',
+      );
       // Keyset theo id: trước đây một lần `LIMIT 500` không ORDER BY — ngày có > 500 người cùng
       // sinh nhật thì phần dư không bao giờ được cấp (Postgres trả tập tuỳ ý, mỗi lần chạy như
       // nhau). Chạy lại/2 instance song song vẫn an toàn nhờ code coupon tất định trong grant().
       let cursor = '';
       for (;;) {
         // Lấy kèm tierId để cấp ĐÚNG mức hạng đã hứa (P0 A3-05 — xem prisma/seed.ts TIERS[].perks).
-        const users = await this.prisma.$queryRaw<{ id: string; tierId: string | null }[]>`
-          SELECT u.id, u."tierId" FROM users u
+        const users = await this.prisma.$queryRaw<{ id: string; tierId: string | null; m?: number; d?: number }[]>`
+          SELECT u.id, u."tierId", EXTRACT(MONTH FROM u.dob)::int AS m, EXTRACT(DAY FROM u.dob)::int AS d FROM users u
           WHERE u.dob IS NOT NULL
-            AND EXTRACT(MONTH FROM u.dob) = ${mm}
-            AND EXTRACT(DAY FROM u.dob) = ${dd}
+            AND (${dayMatch})
             AND u.role::text NOT IN ('STAFF', 'ADMIN')
             AND ${REAL_USER_SQL} AND ${ACTIVE_ACCOUNT_SQL}
             AND u.id > ${cursor}
           ORDER BY u.id
           LIMIT ${VouchersService.BATCH_PAGE}`;
-        granted += await this.grantInChunks('birthdayVouchers', users, (u) => {
+        const withShip = await Promise.all(users.map(async (u) => ({ ...u, ship: await needsShip(u.tierId) })));
+        granted += await this.grantInChunks('birthdayVouchers', withShip, (u) => {
+          const day = dayByDob.get(`${u.m}/${u.d}`) ?? days[0]!;
           const value = (u.tierId ? amountByTier.get(u.tierId) : null) ?? defaultValue;
-          return { userId: u.id, reason, type: 'AMOUNT', value, validDays: 30, templateCode: 'BIRTHDAY_VOUCHER' };
+          const base = { userId: u.id, reason: `BIRTHDAY-${day.year}-${day.month}`, type: 'AMOUNT' as const, value, validDays: 30 };
+          if (!u.ship) return { ...base, templateCode: 'BIRTHDAY_VOUCHER' };
+          return {
+            ...base,
+            templateCode: BIRTHDAY_FREESHIP_TEMPLATE,
+            companion: { reason: birthdayShipReason(day.year, day.month), type: 'FREESHIP', value: 0, validDays: 30 },
+          };
         }, failures);
         if (users.length < VouchersService.BATCH_PAGE) break;
         cursor = users[users.length - 1]!.id;
@@ -380,6 +450,88 @@ export class VouchersService {
     } finally {
       this.reportGrantFailures('birthdayVouchers', failures, granted);
     }
+  }
+
+  /**
+   * Quà lên hạng (cờ `loyalty.vip_perks_enabled`): một mã theo `loyalty.tier_upgrade_gifts` cho hạng vừa lên, MỘT LẦN mỗi hạng trong đời tài
+   * khoản (mã `TIERUP-<hạng>-<userId>` tất định), nên rớt hạng rồi lên lại hay trả hàng rồi mua lại không nhận thêm. Chỉ khách thật, chưa khoá,
+   * chưa gộp, không phải nhân viên. true = vừa cấp và đã gửi tin (người gọi bỏ tin chúc mừng riêng để khách nhận một tin).
+   */
+  async grantTierUpgradeGift(userId: string, tier: { id: string; name: string }): Promise<boolean> {
+    if ((await this.config.get<boolean>(VIP_PERKS_ENABLED_KEY, false)) !== true) return false;
+    const gift = tierGiftOf(await this.config.get<unknown>(TIER_UPGRADE_GIFTS_KEY, TIER_UPGRADE_GIFTS_DEFAULT), tier.id);
+    if (!gift) return false;
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { role: true, isBlocked: true, mergedIntoId: true, phone: true, zaloId: true, phoneVerifiedAt: true },
+    });
+    if (!autoGiftEligible(user)) return false;
+    const notifyResult = { sent: false };
+    const granted = await this.grant({
+      userId,
+      reason: tierUpgradeReason(tier.id),
+      type: gift.type,
+      value: gift.value,
+      ...(gift.minOrder ? { minOrder: gift.minOrder } : {}),
+      validDays: gift.validDays,
+      templateCode: TIER_UPGRADE_GIFT_TEMPLATE,
+      vars: { tier: tier.name, gift: tierGiftPhrase(gift) },
+      notifyResult,
+    });
+    // true chỉ khi tin quà gửi được: tin lỗi thì nơi gọi vẫn gửi tin chúc mừng, khách không lên hạng trong im lặng.
+    return granted && notifyResult.sent;
+  }
+
+  /**
+   * Trạng thái quà sinh nhật cho màn Điểm Xanh (cờ `loyalty.vip_perks_enabled`; tắt thì null):
+   * - NEED_DOB: chưa có ngày sinh (đặt được một lần ở Hồ sơ).
+   * - READY: đã có mã sinh nhật năm nay, còn hạn và chưa dùng (kèm mã freeship nếu có).
+   * - UPCOMING: ngày nhận quà kế tiếp, kèm mức quà theo hạng hiện tại.
+   * Đọc 1–2 dòng theo khoá chính (mã tất định), không quét bảng. Tài khoản lượt quét sinh nhật không cấp (cùng điều kiện REAL_USER_SQL +
+   * ACTIVE_ACCOUNT_SQL + không nhân viên) thì null: không hứa quà sẽ không đến.
+   */
+  async birthdayGiftStatus(
+    user: AutoGiftFacts & { id: string; dob: Date | null; tierId: string | null },
+    birthdayAmount: number | null,
+    now = new Date(),
+  ): Promise<BirthdayGiftStatus | null> {
+    if ((await this.config.get<boolean>(VIP_PERKS_ENABLED_KEY, false)) !== true) return null;
+    if (!autoGiftEligible(user)) return null;
+    if (!user.dob) return { status: 'NEED_DOB' };
+    const dobMonth = user.dob.getUTCMonth() + 1;
+    const dobDay = user.dob.getUTCDate();
+    const today = vnDateParts(now);
+    const amount = birthdayAmount ?? (await this.config.get<number>('voucher.birthday_amount', 50000));
+    const freeship = (await freeShipThreshold(this.config, user.tierId)) > 0;
+    // Mã của sinh nhật gần nhất đã qua (năm nay, hoặc năm trước khi sinh nhật cuối tháng 12 còn hạn sang tháng 1).
+    let receivedThisYear = false;
+    for (const year of [today.year, today.year - 1]) {
+      const b = birthdayInYear(year, dobMonth, dobDay);
+      const coupon = await this.prisma.coupon.findUnique({
+        where: { code: voucherCode(`BIRTHDAY-${year}-${b.month}`, user.id) },
+        select: { code: true, endAt: true, usedCount: true, isActive: true },
+      });
+      if (coupon && year === today.year) receivedThisYear = true;
+      if (coupon && coupon.isActive && coupon.usedCount === 0 && coupon.endAt > now) {
+        const ship = await this.prisma.coupon.findUnique({
+          where: { code: voucherCode(birthdayShipReason(year, b.month), user.id) },
+          select: { code: true, endAt: true, usedCount: true },
+        });
+        return {
+          status: 'READY',
+          code: coupon.code,
+          expiresAt: coupon.endAt.toISOString(),
+          shipCode: ship && ship.usedCount === 0 && ship.endAt > now ? ship.code : null,
+        };
+      }
+    }
+    // Ngày nhận kế tiếp: mã năm nay đã có (đã dùng hay hết hạn) thì sang năm sau; sinh nhật vừa qua trong cửa sổ quét bù mà chưa có mã
+    // thì vẫn là quà năm nay (lượt 01:00 kế tiếp cấp), không nhảy sớm sang năm sau.
+    const thisYear = birthdayInYear(today.year, dobMonth, dobDay);
+    const daysSince = Math.round((Date.UTC(today.year, today.month - 1, today.day) - Date.UTC(today.year, thisYear.month - 1, thisYear.day)) / 86_400_000);
+    const nextYear = receivedThisYear || daysSince > BIRTHDAY_CATCHUP_DAYS ? today.year + 1 : today.year;
+    const next = birthdayInYear(nextYear, dobMonth, dobDay);
+    return { status: 'UPCOMING', year: nextYear, month: next.month, day: next.day, amount, freeship };
   }
 
   /**
