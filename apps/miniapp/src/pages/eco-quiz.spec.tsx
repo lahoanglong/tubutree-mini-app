@@ -6,8 +6,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 // Bài hỏi "Chọn đồ sạch cho nhà bạn" (Mini App): cùng luật, cùng chữ với web /chon-do-sach. Kết quả là một ComboCard, không dùng khối Mua kèm.
 
-const mocks = vi.hoisted(() => ({ coreGet: vi.fn(), addAll: vi.fn(), notify: vi.fn(), navigate: vi.fn(), flash: vi.fn(), flag: true as unknown }));
-vi.mock('../services/shop-api', () => ({ fetchActiveFlashSales: mocks.flash }));
+const mocks = vi.hoisted(() => ({ coreGet: vi.fn(), addAll: vi.fn(), notify: vi.fn(), navigate: vi.fn(), flash: vi.fn(), cart: vi.fn(), flag: true as unknown }));
+vi.mock('../services/shop-api', () => ({ fetchActiveFlashSales: mocks.flash, getCart: mocks.cart }));
+vi.mock('../hooks/use-auth-phase', () => ({ useAuthPhase: () => 'authenticated' }));
+// Suất còn lại đã trộn sẵn trong dữ liệu Giờ vàng giả: không gọi /flash-sales/me/allowance.
+vi.mock('../hooks/use-flash-allowance', () => ({ useFlashAllowance: (f: unknown[] | undefined) => f ?? [] }));
 vi.mock('zmp-ui', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   Page: ({ children }: { children: ReactNode }) => <div className="zaui-page">{children}</div>,
@@ -49,6 +52,7 @@ beforeEach(() => {
   });
   mocks.addAll.mockResolvedValue({});
   mocks.flash.mockResolvedValue([]);
+  mocks.cart.mockResolvedValue({ items: [] });
 });
 
 describe('EcoQuizPage (Mini App)', () => {
@@ -66,12 +70,12 @@ describe('EcoQuizPage (Mini App)', () => {
     answer('skin', 'Không');
     expect(mocks.coreGet).not.toHaveBeenCalled();
     answer('cook', 'Có');
-    await screen.findByText('Bộ 3 món hợp nhà bạn');
+    await screen.findByText('Bộ 3 món hợp với nhà bạn');
     expect(mocks.coreGet).toHaveBeenCalledWith('/eco-home-quiz', { query: { kids: '1', skin: '0', cook: '1' } });
     const area = screen.getByTestId('eco-quiz-result');
     expect(within(area).getAllByTestId('combo-thumb')).toHaveLength(3);
     expect(within(area).getAllByRole('button')).toHaveLength(1);
-    expect(addButton().getAttribute('aria-label')).toBe('Thêm cả combo Bộ 3 món hợp nhà bạn, 3 món, 265.000đ');
+    expect(addButton().getAttribute('aria-label')).toBe('Thêm cả combo Bộ 3 món hợp với nhà bạn, 3 món, 265.000đ');
   });
 
   it('thêm cả bộ một chạm: một lệnh lô đủ 3 món, báo đã thêm', async () => {
@@ -79,7 +83,7 @@ describe('EcoQuizPage (Mini App)', () => {
     answer('kids', 'Không');
     answer('skin', 'Không');
     answer('cook', 'Không');
-    await screen.findByText('Bộ 3 món hợp nhà bạn');
+    await screen.findByText('Bộ 3 món hợp với nhà bạn');
     fireEvent.click(addButton());
     await waitFor(() => expect(mocks.addAll).toHaveBeenCalledTimes(1));
     expect(mocks.addAll.mock.calls[0]![0]).toEqual([
@@ -104,6 +108,24 @@ describe('EcoQuizPage (Mini App)', () => {
     expect(mocks.addAll.mock.calls[0]![0][0]).toEqual({ variationId: 'v-a-flash', quantity: 1 });
   });
 
+  it('món Giờ vàng mà phân loại đó đã có trong giỏ thì không vào bộ (thêm nữa có thể vượt suất, tổng sẽ lệch giỏ)', async () => {
+    mocks.flash.mockResolvedValue([
+      { productSlug: 'sp-a', variationId: 'v-a-flash', flashPrice: 90_000, retailPrice: 120_000, salePrice: null, perUserLimit: 1, endAt: new Date(Date.now() + 3_600_000).toISOString() },
+    ]);
+    mocks.cart.mockResolvedValue({ items: [{ variationId: 'v-a-flash', quantity: 1 }] });
+    renderPage();
+    answer('kids', 'Không');
+    answer('skin', 'Không');
+    answer('cook', 'Không');
+    await waitFor(() => expect(screen.queryByText('Bộ 2 món hợp với nhà bạn')).toBeTruthy());
+    fireEvent.click(addButton());
+    await waitFor(() => expect(mocks.addAll).toHaveBeenCalledTimes(1));
+    expect(mocks.addAll.mock.calls[0]![0]).toEqual([
+      { variationId: 'v-b', quantity: 1 },
+      { variationId: 'v-c', quantity: 1 },
+    ]);
+  });
+
   it('vùng kết quả báo đang tải cho trình đọc màn hình', async () => {
     let release: (v: unknown) => void = () => {};
     mocks.coreGet.mockImplementation(() => new Promise((r) => (release = r)));
@@ -123,11 +145,11 @@ describe('EcoQuizPage (Mini App)', () => {
     answer('kids', 'Không');
     answer('skin', 'Không');
     answer('cook', 'Không');
-    await screen.findByText('Bộ 3 món hợp nhà bạn');
+    await screen.findByText('Bộ 3 món hợp với nhà bạn');
     quiz = [card('x', 50_000), card('y', 70_000)];
     answer('skin', 'Có');
     await waitFor(() => expect(mocks.coreGet).toHaveBeenLastCalledWith('/eco-home-quiz', { query: { kids: '0', skin: '1', cook: '0' } }));
-    expect(await screen.findByText('Bộ 2 món hợp nhà bạn')).toBeTruthy();
+    expect(await screen.findByText('Bộ 2 món hợp với nhà bạn')).toBeTruthy();
   });
 
   it('máy chủ không đủ món: báo trống kèm lối xem sản phẩm; lỗi tải: báo lỗi', async () => {
@@ -136,7 +158,7 @@ describe('EcoQuizPage (Mini App)', () => {
     answer('kids', 'Có');
     answer('skin', 'Có');
     answer('cook', 'Có');
-    expect(await screen.findByText('Chưa có đủ món hợp lúc này')).toBeTruthy();
+    expect(await screen.findByText('Chưa đủ món phù hợp lúc này')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Xem sản phẩm' }));
     mocks.coreGet.mockRejectedValue(new Error('mạng'));
     answer('cook', 'Không');

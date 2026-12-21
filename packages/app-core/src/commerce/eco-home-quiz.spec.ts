@@ -78,6 +78,30 @@ describe('eco-home-quiz', () => {
     expect(v?.total).toBe(200_000);
   });
 
+  it('khách hết suất Giờ vàng (đơn trước đã mua): thẻ về giá thường như giỏ sẽ tính', () => {
+    const flash: FlashPriceItem[] = [
+      { productSlug: 'a', variationId: 'v-a', flashPrice: 60_000, retailPrice: 100_000, salePrice: null, endAt: '2026-12-21T12:00:00Z', perUserLeft: 0 },
+    ];
+    const v = ecoQuizView([card('a'), card('b')], flash, NOW);
+    expect(v?.items[0]?.price).toBe(100_000);
+    expect(v?.total).toBe(200_000);
+  });
+
+  it('món Giờ vàng mà phân loại đó đã có trong giỏ thì bỏ khỏi bộ (thêm nữa có thể vượt suất, giỏ tính giá thường cả dòng)', () => {
+    const flash: FlashPriceItem[] = [
+      { productSlug: 'a', variationId: 'v-a-flash', flashPrice: 60_000, retailPrice: 100_000, salePrice: null, endAt: '2026-12-21T12:00:00Z', perUserLimit: 1 },
+    ];
+    const cart = [{ variationId: 'v-a-flash', quantity: 1 }];
+    const v = ecoQuizView([card('a'), card('b'), card('c')], flash, NOW, cart);
+    expect(v?.items.map((i) => i.id)).toEqual(['b', 'c']);
+    expect(v?.total).toBe(200_000);
+  });
+
+  it('món giá thường đã có trong giỏ vẫn ở trong bộ (thêm một đơn vị đúng giá trên thẻ)', () => {
+    const v = ecoQuizView([card('a'), card('b')], [], NOW, [{ variationId: 'v-a', quantity: 2 }]);
+    expect(v?.items.map((i) => i.id)).toEqual(['a', 'b']);
+  });
+
   it('ít hơn 2 món bán được hay dữ liệu hỏng thì không có bộ (màn hiện câu trống)', () => {
     expect(ecoQuizView([card('a'), card('b', { inStock: false })], [], NOW)).toBeNull();
     expect(ecoQuizView([], [], NOW)).toBeNull();
@@ -86,8 +110,8 @@ describe('eco-home-quiz', () => {
   });
 
   it('tên bộ theo số món thật', () => {
-    expect(ecoQuizView([card('a'), card('b')], [], NOW)?.title).toBe('Bộ 2 món hợp nhà bạn');
-    expect(ecoQuizView([card('a'), card('b'), card('c')], [], NOW)?.title).toBe('Bộ 3 món hợp nhà bạn');
+    expect(ecoQuizView([card('a'), card('b')], [], NOW)?.title).toBe('Bộ 2 món hợp với nhà bạn');
+    expect(ecoQuizView([card('a'), card('b'), card('c')], [], NOW)?.title).toBe('Bộ 3 món hợp với nhà bạn');
   });
 
   it('cờ chỉ bật khi đúng boolean true', () => {

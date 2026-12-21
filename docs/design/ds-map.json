@@ -101,7 +101,8 @@
       "screens": [
         "/s/:slug",
         "/gift-combos",
-        "/product/:slug"
+        "/product/:slug",
+        "/eco-quiz"
       ]
     },
     {
@@ -462,8 +463,7 @@
       "web": "apps/web/src/components/mini/frequently-bought-together.tsx",
       "props": "FrequentlyBoughtTogetherProps",
       "screens": [
-        "/product/:slug",
-        "/eco-quiz"
+        "/product/:slug"
       ]
     },
     {

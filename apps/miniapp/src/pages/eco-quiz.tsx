@@ -9,10 +9,13 @@ import { EmptyState, ErrorState } from '../components/ui/empty-state';
 import { PageHeader } from '../components/ui/page-header';
 import { Skeleton } from '../components/ui/skeleton';
 import { Text } from '../components/ui/text';
+import { useAuthPhase } from '../hooks/use-auth-phase';
+import { useFlashAllowance } from '../hooks/use-flash-allowance';
 import { usePublicConfig } from '../hooks/use-public-config';
 import { useSmartNavigate } from '../lib/smart-nav';
+import { useCartKey } from '../services/cart-key';
 import { coreHttp } from '../services/core-http';
-import { fetchActiveFlashSales } from '../services/shop-api';
+import { fetchActiveFlashSales, getCart } from '../services/shop-api';
 import { serverNow } from '../utils/server-clock';
 
 const QUIZ_ID = 'eco-quiz';
@@ -52,9 +55,16 @@ export default function EcoQuizPage() {
   const [answers, setAnswers] = useState<EcoQuizAnswers>({});
   const done = ecoQuizDone(answers);
   const q = useQuery({ ...ecoHomeQuizQuery(coreHttp, answers), enabled: on && done });
-  // Giá và phân loại theo Giờ vàng đang chạy như các nút thêm nhanh, để tổng trên nút đúng số giỏ sẽ tính.
+  // Giá và phân loại theo Giờ vàng đang chạy, suất khách còn lại và giỏ hiện có như các nút thêm nhanh, để tổng trên nút đúng số giỏ sẽ tính.
+  const phase = useAuthPhase();
   const flashQ = useQuery({ queryKey: ['flash-sales', 'active'], queryFn: fetchActiveFlashSales, enabled: on && done });
-  const view = ecoQuizView(q.data, flashQ.data, serverNow());
+  const cartQ = useQuery({ queryKey: useCartKey(), queryFn: getCart, enabled: on && done && phase === 'authenticated' });
+  const slugs = new Set((q.data ?? []).map((c) => c.slug));
+  const flash = useFlashAllowance(
+    flashQ.data,
+    (flashQ.data ?? []).filter((f) => slugs.has(f.productSlug)).map((f) => f.variationId),
+  );
+  const view = ecoQuizView(q.data, flash, serverNow(), cartQ.data?.items);
   const { add, busyId } = useBundleAdd();
   const browse = () => goSmart('/browse');
 

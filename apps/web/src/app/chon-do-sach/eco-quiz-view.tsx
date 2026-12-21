@@ -7,8 +7,13 @@ import { EmptyState } from '@/components/empty-state';
 import { Chip, ComboCard, Skeleton, Text } from '@/components/mini';
 import { ErrorState } from '@/components/ui/error-state';
 import { PageHeader } from '@/components/ui/page-header';
+import { useAuthPhase } from '@/lib/auth-phase';
+import { useCartKey } from '@/lib/cart-key';
 import { coreHttp } from '@/lib/core-http';
+import { useGuestCartLines } from '@/lib/guest-cart/use-guest-cart';
+import { getCart } from '@/lib/shop-client';
 import { comboBundleLines, useBundleAdd } from '@/lib/use-bundle-add';
+import { useFlashAllowance } from '@/lib/use-flash-allowance';
 import { useRunningFlash } from '@/lib/use-flash-sales';
 import { usePublicConfig } from '@/lib/use-public-config';
 
@@ -46,9 +51,17 @@ export default function EcoQuizView() {
   const done = ecoQuizDone(answers);
   const query = ecoHomeQuizQuery(coreHttp, answers);
   const q = useQuery({ ...query, enabled: on && done });
-  // Giá và phân loại theo Giờ vàng đang chạy như các nút thêm nhanh, để tổng trên nút đúng số giỏ sẽ tính.
-  const { flash, now } = useRunningFlash();
-  const view = ecoQuizView(q.data, flash, now);
+  // Giá và phân loại theo Giờ vàng đang chạy, suất khách còn lại và giỏ hiện có (giỏ máy chủ hay giỏ khách) như khối mua kèm, để tổng trên nút đúng số giỏ sẽ tính.
+  const { flash: running, now } = useRunningFlash();
+  const slugs = new Set((q.data ?? []).map((c) => c.slug));
+  const flash = useFlashAllowance(
+    running,
+    running.filter((f) => slugs.has(f.productSlug)).map((f) => f.variationId),
+  );
+  const phase = useAuthPhase();
+  const cart = useQuery({ queryKey: useCartKey(), queryFn: getCart, enabled: on && done && phase === 'authenticated' });
+  const guestLines = useGuestCartLines();
+  const view = ecoQuizView(q.data, flash, now, phase === 'authenticated' ? cart.data?.items : guestLines);
   const { add, busyId, result } = useBundleAdd([query.queryKey]);
   // Câu báo thuộc đúng bộ câu trả lời lúc bấm thêm: đổi câu là bộ mới, không hiện "Đã thêm" của bộ cũ.
   const quizKey = ecoQuizKey(answers);
