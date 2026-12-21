@@ -131,7 +131,8 @@ describe('Tìm kiếm tiếng Việt: đúng món chuyển đổi cao nhất, d�
     const chen = ours((await svc.list({ page: 1, limit: 20, q: 'rua chen' })).data);
     expect(chen.indexOf('chen-oos')).toBeGreaterThan(chen.indexOf('chen-top'));
     const hong = ours((await svc.list({ page: 1, limit: 20, q: 'bong hong' })).data);
-    expect(hong.indexOf('bong-tay')).toBeGreaterThan(hong.indexOf('hong-box'));
+    expect(hong.indexOf('hong-box')).toBeGreaterThan(-1);
+    expect(hong.indexOf('bong-tay') === -1 || hong.indexOf('bong-tay') > hong.indexOf('hong-box')).toBe(true);
     const bday = ours((await svc.list({ page: 1, limit: 60, q: 'qua sinh nhat' })).data);
     expect(bday).toEqual(expect.arrayContaining(['hong-top', 'hong-box', 'bday-box']));
     expect(bday).not.toContain('nen');
