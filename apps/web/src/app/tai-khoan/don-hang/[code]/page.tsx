@@ -34,7 +34,6 @@ import {
   orderDetailHref,
   orderPointsNote,
   orderStamp,
-  orderStatusLabel,
   safeHttpUrl } from '@/lib/order-view';
 import { ui } from '@/lib/guest-ui';
 import { reviewHref } from '@/lib/reviews-client';

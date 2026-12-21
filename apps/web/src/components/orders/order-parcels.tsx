@@ -9,10 +9,10 @@ function ParcelRow({ card }: { card: ParcelCard }) {
   const body = (
     <>
       <span className="flex items-baseline justify-between gap-x-2">
-        <span data-testid="parcel-title" className="text-sm font-semibold text-stone-900">
+        <span data-testid="parcel-title" className="text-sm font-semibold text-[color:var(--color-text-primary)]">
           {card.title}
         </span>
-        <span className={`text-caption tabular-nums ${card.current ? 'font-semibold text-stone-900' : 'text-[color:var(--color-text-secondary)]'}`}>
+        <span className={`text-caption tabular-nums ${card.current ? 'font-semibold text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-secondary)]'}`}>
           {card.current ? `${card.code} · ${fillCopy('parcel.here')}` : card.code}
         </span>
       </span>
