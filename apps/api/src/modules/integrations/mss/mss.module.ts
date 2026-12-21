@@ -78,6 +78,6 @@ import { MssPointsEventSender } from './mss-points-event.sender';
   ],
   // MSS_SHARED_STORE phải xuất: cổng MssInboundGuard gắn bằng @UseGuards được dựng riêng trong module của từng controller và chỉ
   // thấy provider đã xuất; thiếu thì cổng ở module khác lặng lẽ nhớ chữ ký đã dùng trong bộ nhớ tiến trình thay cho Redis.
-  exports: [MSS_SHARED_STORE, MssFlagsService, MssClient, MssHealthService, MssInboundGuard,CommerceBackendResolver, MssOrderEventRecorder, MSS_ZNS_HOLD, MssCartEventRecorder, MssOrderMirrorRecorder, MSS_POINTS_EVENT_BRIDGE, MssReadGate],
+  exports: [MSS_SHARED_STORE, MssFlagsService, MssClient, MssHealthService, MssInboundGuard, CommerceBackendResolver, MssOrderEventRecorder, MSS_ZNS_HOLD, MssCartEventRecorder, MssOrderMirrorRecorder, MSS_POINTS_EVENT_BRIDGE, MssReadGate],
 })
 export class MssModule {}

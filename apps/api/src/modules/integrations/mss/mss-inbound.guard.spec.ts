@@ -5,7 +5,7 @@ import { Test } from '@nestjs/testing';
 import { bodyParserErrorHandler, createBodyParsers, requestInputGuard } from '../../../common/body-limits';
 import { readMssEnv, type MssEnv } from './mss-config';
 import { MSS_ENV_READER } from './mss-flags';
-import { MSS_UNAUTHORIZED_BODY, MssInboundGuard, MssSignedRoute } from './mss-inbound.guard';
+import { MSS_LOCAL_REPLAYS, MSS_UNAUTHORIZED_BODY, MssInboundGuard, MssSignedRoute } from './mss-inbound.guard';
 import { computeMssSignature } from './mss-signer';
 import { MSS_SHARED_STORE } from './mss-circuit';
 import { MssModule } from './mss.module';
@@ -69,6 +69,7 @@ describe('MssInboundGuard (đơn vị)', () => {
   let nowSpy: jest.SpyInstance;
   let warn: jest.SpyInstance;
   beforeEach(() => {
+    MSS_LOCAL_REPLAYS.clear();
     nowSpy = jest.spyOn(Date, 'now').mockReturnValue(TS * 1000);
     warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
     jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
@@ -163,6 +164,23 @@ describe('MssInboundGuard (đơn vị)', () => {
       expect(second).toBeInstanceOf(UnauthorizedException);
       expect((second as UnauthorizedException).getResponse()).toEqual(MSS_UNAUTHORIZED_BODY);
       expect(warn.mock.calls.some(([m]) => String(m).includes('replay'))).toBe(true);
+    });
+
+    it('replica khác đã nhận chữ ký này (kho chung báo đã có): 401 dù tiến trình này chưa thấy', async () => {
+      const g = withStore({ setIfAbsent: jest.fn().mockResolvedValue(false) });
+      expect(await outcome(g)).toBeInstanceOf(UnauthorizedException);
+    });
+
+    // Chữ ký v1 không phủ đường dẫn, và mỗi module có một bản cổng riêng: bộ nhớ dự phòng phải chung cả tiến trình.
+    it('Redis rớt: bản cổng của module khác cũng chặn chữ ký đã dùng', async () => {
+      const down = () => ({ setIfAbsent: jest.fn().mockRejectedValue(new Error('redis down')) });
+      expect(await outcome(withStore(down()))).toBe(true);
+      expect(await outcome(withStore(down()))).toBeInstanceOf(UnauthorizedException);
+    });
+
+    it('Redis chập chờn: nhận lúc Redis rớt, phát lại lúc Redis đã lên vẫn 401', async () => {
+      expect(await outcome(withStore({ setIfAbsent: jest.fn().mockRejectedValue(new Error('redis down')) }))).toBe(true);
+      expect(await outcome(withStore(memoryStore()))).toBeInstanceOf(UnauthorizedException);
     });
 
     it('không có kho chung (test, công cụ): vẫn chặn trong bộ nhớ tiến trình', async () => {

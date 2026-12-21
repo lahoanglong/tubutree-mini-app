@@ -17,9 +17,12 @@ export const MSS_REPLAY_TTL_MS = (2 * MSS_TIMESTAMP_TOLERANCE_SEC + 60) * 1000;
 
 type ReplayStore = Pick<MssSharedStore, 'setIfAbsent'>;
 
-/** Khi app dựng không có Redis (test, công cụ): nhớ trong một tiến trình. */
 class MemoryReplayStore implements ReplayStore {
   private readonly until = new Map<string, number>();
+
+  clear(): void {
+    this.until.clear();
+  }
 
   async setIfAbsent(key: string, _value: string, ttlMs: number): Promise<boolean> {
     const now = Date.now();
@@ -30,6 +33,12 @@ class MemoryReplayStore implements ReplayStore {
     return true;
   }
 }
+
+/**
+ * Lớp nhớ trong tiến trình, luôn ghi cùng kho chung. Một bản cho cả tiến trình (không theo từng bản cổng): chữ ký v1 không phủ
+ * đường dẫn và mỗi module có bản cổng riêng, nên nhớ riêng từng bản sẽ để một yêu cầu đã dùng ở route này phát lại được sang route khác.
+ */
+export const MSS_LOCAL_REPLAYS = new MemoryReplayStore();
 
 interface MssInboundRequest {
   method?: string;
@@ -59,12 +68,12 @@ export class MssInboundGuard implements CanActivate {
   private readonly logger = new Logger(MssInboundGuard.name);
   private readonly readEnv: MssEnvReader;
 
-  private readonly local = new MemoryReplayStore();
-  private readonly replays: ReplayStore;
+  /** Kho chung giữa các replica (Redis); không có khi app dựng thiếu hàng đợi (test, công cụ). */
+  private readonly shared?: ReplayStore;
 
   constructor(@Optional() @Inject(MSS_ENV_READER) readEnv?: MssEnvReader, @Optional() @Inject(MSS_SHARED_STORE) store?: ReplayStore) {
     this.readEnv = readEnv ?? (() => readMssEnv());
-    this.replays = store ?? this.local;
+    this.shared = store;
   }
 
   canActivate(context: ExecutionContext): boolean | Promise<boolean> {
@@ -106,12 +115,14 @@ export class MssInboundGuard implements CanActivate {
     // sẽ cho mỗi cách viết một lượt phát lại.
     const hex = /([0-9a-f]{64})$/.exec(signature.trim().toLowerCase())?.[1] ?? signature;
     const key = `${MSS_REPLAY_KEY_PREFIX}${createHash('sha256').update(hex).digest('hex')}`;
-    let fresh: boolean;
-    try {
-      fresh = await this.replays.setIfAbsent(key, '1', MSS_REPLAY_TTL_MS);
-    } catch (err) {
-      this.logger.warn(`Không ghi được kho chống phát lại MSS (${err instanceof Error ? err.name : 'lỗi'}): lượt này chỉ so trong bộ nhớ tiến trình.`);
-      fresh = await this.local.setIfAbsent(key, '1', MSS_REPLAY_TTL_MS);
+    // Ghi cả hai lớp ở mọi lượt, đã có ở lớp nào cũng là phát lại: Redis chập chờn không mở ra khe giữa hai lớp.
+    let fresh = await MSS_LOCAL_REPLAYS.setIfAbsent(key, '1', MSS_REPLAY_TTL_MS);
+    if (fresh && this.shared) {
+      try {
+        fresh = await this.shared.setIfAbsent(key, '1', MSS_REPLAY_TTL_MS);
+      } catch (err) {
+        this.logger.warn(`Không ghi được kho chống phát lại MSS (${err instanceof Error ? err.name : 'lỗi'}): lượt này chỉ so trong bộ nhớ tiến trình.`);
+      }
     }
     if (fresh) return true;
     this.logger.warn(`Từ chối yêu cầu MSS ${req.method ?? ''}: replay${keyId ? ` (key ${keyId})` : ''}.`);
