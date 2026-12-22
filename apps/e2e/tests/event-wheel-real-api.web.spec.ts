@@ -204,6 +204,8 @@ test.describe('API E2E - Vòng quay Giáng Sinh, quà 0đ, freeship 199k', () =>
       expect((await banner('/campaigns?placement=HOME_TOP'))?.endAt, 'banner hết hạn cùng sự kiện').toBe(openUntil.toISOString());
 
       // Trang chủ dựng sẵn trước khi có banner: gỡ danh sách trong HTML để trình duyệt hỏi API thật.
+      // Chrome coi HTML do page.route trả là trang ngoài và chặn nó gọi API ở localhost nếu không có quyền này.
+      await page.context().grantPermissions(['local-network-access']);
       await serverWithoutCampaigns(page);
       for (const [width, height] of [[390, 844], [1280, 900]] as const) {
         await page.setViewportSize({ width, height });
