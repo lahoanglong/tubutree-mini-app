@@ -700,6 +700,8 @@ describe('admin/page — khung, đăng nhập, thanh tab', () => {
     click([...container.querySelectorAll('nav[aria-label="Mục quản trị"] button:not([aria-expanded])')].find((b) => navLabel(b) === 'Tổng quan chỉ số')!);
     await flush();
     expect(window.location.search).toBe('?tab=dashboard');
+    // Tổng quan nằm trong khối tải lười group-ops: trên máy CI chậm, một nhịp flush chưa đủ để next/dynamic dựng xong tab.
+    await waitFor(() => container.textContent!.includes('Doanh thu đã thu'));
     expect(container.textContent).toContain('Doanh thu đã thu');
   });
 
