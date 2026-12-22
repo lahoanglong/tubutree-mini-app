@@ -50,6 +50,8 @@ export const PDP_SPECS_COPY = {
   delivery: 'Khung giao',
   deliveryFood: ZONE_PROMISE_COPY.foodLong,
   deliveryFlower: ZONE_PROMISE_COPY.flowerLong,
+  deliveryFoodWhen: 'Nay đặt trước {cutoff}, mai giao',
+  deliveryFlowerWhen: 'Hoả tốc từ {lead} giờ, {open}–{close}',
   deliveryTubu: 'Giao toàn quốc',
   promiseGreen: 'Sống xanh · Hàng chọn lọc, nguồn gốc rõ ràng',
   promiseFood: 'Thực phẩm tươi · Nay đặt, mai giao',
@@ -84,6 +86,8 @@ export const PDP_SPECS_COPY_MAX: Record<PdpSpecsCopyKey, number> = {
   delivery: 12,
   deliveryFood: 44,
   deliveryFlower: 40,
+  deliveryFoodWhen: 36,
+  deliveryFlowerWhen: 32,
   deliveryTubu: 16,
   promiseGreen: 48,
   promiseFood: 36,
@@ -139,6 +143,11 @@ export interface PdpQuickSpecsInput {
   fulfillerKind: string | null | undefined;
   /** Giờ chốt Thực phẩm từ cấu hình công khai (`zoneCutoff`); thiếu hay sai dạng thì giờ mặc định. */
   foodCutoff?: string | null;
+  /**
+   * Trang đang hiện khối lịch giao có dòng "Chỉ giao TP.HCM" (`ZoneDeliveryNotes`): ô Khung giao bỏ "· TP.HCM" để màn chỉ nói phạm vi giao một lần.
+   * Thiếu hay false (khu tắt nên không có lịch giao) thì ô giữ "· TP.HCM", kẻo khách không thấy phạm vi giao ở đâu cả.
+   */
+  hcmNoteShown?: boolean;
 }
 
 export interface PdpQuickSpecsView {
@@ -238,9 +247,9 @@ export function pdpQuickSpecs(input: PdpQuickSpecsInput): PdpQuickSpecsView {
     unavailable || preorder
       ? null
       : zone.flowerLine
-        ? pdpSpecsCopy('deliveryFlower', { lead: FLOWER_LEAD_HOURS, open: FLOWER_EXPRESS_OPEN, close: FLOWER_EXPRESS_CLOSE })
+        ? pdpSpecsCopy(input.hcmNoteShown ? 'deliveryFlowerWhen' : 'deliveryFlower', { lead: FLOWER_LEAD_HOURS, open: FLOWER_EXPRESS_OPEN, close: FLOWER_EXPRESS_CLOSE })
         : zone.foodLine
-          ? pdpSpecsCopy('deliveryFood', { cutoff: cutoffOf(input.foodCutoff) })
+          ? pdpSpecsCopy(input.hcmNoteShown ? 'deliveryFoodWhen' : 'deliveryFood', { cutoff: cutoffOf(input.foodCutoff) })
           : merchant
             ? null
             : pdpSpecsCopy('deliveryTubu');
