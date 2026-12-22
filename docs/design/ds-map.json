@@ -101,7 +101,8 @@
       "screens": [
         "/s/:slug",
         "/gift-combos",
-        "/product/:slug"
+        "/product/:slug",
+        "/eco-quiz"
       ]
     },
     {

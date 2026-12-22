@@ -53,6 +53,7 @@ const APPROVED_LOADED_KEYS = [
     'cashback.hold_days',
     'cashback.merchant_user_share',
     'cashback.reconcile_lookback_days',
+    'catalog.eco_home_quiz_enabled',
     'catalog.green_starter_quiz_enabled',
     'catalog.hygiene_scan_enabled',
     'catalog.launch_date',

@@ -205,6 +205,14 @@ describe('buildPublicConfig — thẻ "Đổi xanh"', () => {
   });
 });
 
+describe('buildPublicConfig — ecoHomeQuizEnabled', () => {
+  it('mặc định tắt; chỉ boolean true thật mới bật', async () => {
+    expect((await build({})).ecoHomeQuizEnabled).toBe(false);
+    expect((await build({ 'catalog.eco_home_quiz_enabled': true })).ecoHomeQuizEnabled).toBe(true);
+    for (const v of ['true', 1, null]) expect((await build({ 'catalog.eco_home_quiz_enabled': v })).ecoHomeQuizEnabled).toBe(false);
+  });
+});
+
 describe('buildPublicConfig — pdpNatureCompareEnabled', () => {
   it('mặc định tắt; chỉ boolean true thật mới bật', async () => {
     expect((await build({})).pdpNatureCompareEnabled).toBe(false);

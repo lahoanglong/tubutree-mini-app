@@ -80,6 +80,7 @@ import { fbtAnchorPrice, smartAddonPriceCap } from '@tubutree/shared-types';
 import { COMBO_FILL_POOL, COMBO_SUGGESTION_MAX, cardKien, cardRegularPrice, rankComboFillers } from './combo-suggestions';
 import { prefetch } from '../../common/prefetch';
 import { BEST_SELLERS_SHELF, HOME_FEATURED_SHELF, categoryShelfKey, leadPins, pinFirst } from '../merch-shelves/merch-shelf';
+import { ECO_HOME_QUIZ_KEY, ECO_QUIZ_POOL, ecoQuizCandidates, ecoQuizSegments, ecoQuizSettle, type EcoQuizAnswers } from './eco-home-quiz';
 
 /**
  * Ghép món ghim của Xếp kệ vào một lần gọi `/products` (cờ `merch.shelves_enabled`): `lead` đặt món ghim lên đầu thứ tự mặc định; với bảng Bán chạy nhất
@@ -1170,6 +1171,41 @@ export class CatalogService {
       ...(ecoSwap ? { ecoSwap } : {}),
       ...(internalPreviewOnly ? { internalPreviewOnly: true as const } : {}),
     };
+  }
+
+  /**
+   * Bộ 3 món của bài hỏi "Chọn đồ sạch cho nhà bạn" (luật chọn ở `eco-home-quiz.ts`). Hai truy vấn cố định, không phụ thuộc người xem (controller cache
+   * chung theo kênh và câu trả lời). Chỉ món Tubu giao, còn hàng, không phải hàng đặt trước, có phân loại để thêm: "Thêm cả bộ" là một lệnh lô
+   * tất cả-hoặc-không và cả bộ đi chung một kiện. Cờ tắt thì trả rỗng, không truy vấn.
+   */
+  async ecoHomeQuiz(answers: EcoQuizAnswers) {
+    if ((await this.config?.get<unknown>(ECO_HOME_QUIZ_KEY, false)) !== true) return [];
+    const zone = zoneExclusionWhere(await this.zoneExcluded());
+    const base = await this.withoutClosedZones(
+      channelProductWhere({
+        ...PUBLIC_PRODUCT_WHERE,
+        fulfilment: 'TUBU',
+        forSegment: { hasSome: ecoQuizSegments(answers) },
+        variations: { some: { ...PUBLIC_VARIATION_WHERE, stock: { gt: 0 } } },
+      }),
+    );
+    const where: Prisma.ProductWhereInput = zone ? { AND: [base, zone] } : base;
+    const pool = await this.prisma.product.findMany({
+      where,
+      select: { id: true, name: true, forSegment: true },
+      orderBy: [{ soldApp30d: 'desc' }, { soldApp: 'desc' }, { soldExternal: 'desc' }, { id: 'asc' }],
+      take: ECO_QUIZ_POOL,
+    });
+    const candidates = ecoQuizCandidates(pool, answers);
+    const ids = [...new Set(candidates.flat())];
+    if (ids.length === 0) return [];
+    const rows = await this.prisma.product.findMany({ where: { AND: [where, { id: { in: ids } }] }, select: CARD_PRODUCT_SELECT });
+    const cards = new Map((await this.toCards(rows)).map((c) => [c.id, c]));
+    const sellable = (id: string) => {
+      const c = cards.get(id);
+      return !!c && c.inStock && c.fulfiller.kind === 'TUBU' && !c.preorder && !!c.repVariationId;
+    };
+    return ecoQuizSettle(candidates, sellable).map((id) => cards.get(id)!);
   }
 
   /** Sản phẩm thuộc khu đang đóng công khai: các khối gợi ý công khai (không biết người xem, có cache chung) coi như không tồn tại. */
