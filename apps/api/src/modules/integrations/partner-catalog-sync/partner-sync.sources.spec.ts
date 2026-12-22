@@ -103,6 +103,15 @@ describe('fetchLvebFeed (web lavieestbelle.vn)', () => {
     for (const happy of ['Sinh nhật', 'dip-sinh-nhat']) expect(tags('LVEB-lily')).not.toContain(happy);
   });
 
+  it('không đọc trọn bộ sưu tập chia buồn: món mới không mang thẻ dịp vui nào', async () => {
+    const home = '<a href=/collections/bo-hoa title="Bó hoa"><a href=/collections/ke-hoa-chia-buon title="Kệ hoa chia buồn">';
+    for (const res of [{ status: 503, text: '' }, { status: 200, text: '<html></html>' }]) {
+      const f = await fetchLvebFeed(async (url) => (url.includes('ke-hoa-chia-buon') ? res : url === 'https://lavieestbelle.vn/' ? { status: 200, text: home } : fetchText(url)));
+      expect(f.items.length).toBeGreaterThan(0);
+      for (const i of f.items) for (const happy of ['Sinh nhật', 'dip-sinh-nhat']) expect(i.tags).not.toContain(happy);
+    }
+  });
+
   it('trang danh mục lỗi: nguồn không trọn', async () => {
     const broken = async (url: string) => (url.endsWith('/collections/bo-hoa') ? { status: 503, text: '' } : fetchText(url));
     expect((await fetchLvebFeed(broken)).complete).toBe(false);

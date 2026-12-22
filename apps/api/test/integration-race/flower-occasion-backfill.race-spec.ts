@@ -70,6 +70,13 @@ describe('Bổ sung thẻ dịp gian hoa (real Postgres)', () => {
     expect(await tagsOf('ke')).toEqual(['hoa-tuoi-hcm', 'dip-chia-buon']);
   });
 
+  it('tên trong DB là hoa chia buồn thì không nhận dịp vui, dù tệp kế hoạch ghi tên khác', async () => {
+    await prisma.product.update({ where: { slug: slug('ke') }, data: { name: 'Kệ hoa chia buồn', tags: ['hoa-tuoi-hcm'] } });
+    const r = await applyOccasionPlan(prisma, [{ slug: slug('ke'), name: 'Bó hoa', add: ['dip-sinh-nhat'] }], shop);
+    expect(r).toEqual({ added: {}, skipped: [{ slug: slug('ke'), reason: 'OPPOSITE_TAG' }] });
+    expect(await tagsOf('ke')).toEqual(['hoa-tuoi-hcm']);
+  });
+
   it('gian hàng không có: ném, không ghi', async () => {
     await expect(applyOccasionPlan(prisma, plan(), `${shop}-la`)).rejects.toThrow('gian hàng');
   });

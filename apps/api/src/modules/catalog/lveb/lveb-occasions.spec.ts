@@ -83,7 +83,7 @@ describe('inferFlowerOccasions', () => {
   it('hoa chia buồn không bao giờ kèm dịp vui, dù bộ sưu tập hay tên có dấu hiệu dịp vui', () => {
     const mixed = ['ke-hoa-chia-buon', 'bo-hoa', 'ke-hoa-chuc-mung', 'thong-tuoi-noel'];
     expect(inferFlowerOccasions({ name: 'Farewell Noel Tết', collectionSlugs: mixed })).toMatchObject({ tags: ['dip-chia-buon'], display: ['Chia buồn'] });
-    for (const name of ['Kệ hoa chia buồn', 'Kệ hoa kính viếng', 'Deepest Condolences', 'With Deepest Sympathy', 'Hoa tang lễ', 'Kệ hoa chia buồn'.normalize('NFD')])
+    for (const name of ['Kệ hoa chia buồn', 'Kệ hoa kính viếng', 'Deepest Condolences', 'With Deepest Sympathy', 'Hoa tang lễ', 'Kệ Chia-Buồn', 'Kệ chia  buồn', 'Hoa chia buon', 'Kệ hoa đám ma', 'Vòng hoa tang', 'Kệ hoa chia buồn'.normalize('NFD')])
       expect(inferFlowerOccasions({ name, collectionSlugs: ['bo-hoa'] })).toMatchObject({ tags: ['dip-chia-buon'], display: ['Chia buồn'] });
   });
 
@@ -156,6 +156,7 @@ describe('assertOccasionPlan (tệp đã duyệt)', () => {
     ['thẻ lạ', { add: [{ slug: 'lveb-a', name: 'x', add: ['hoa-tuoi-hcm'] }] }],
     ['không có thẻ', { add: [{ slug: 'lveb-a', name: 'x', add: [] }] }],
     ['trùng món', { add: [...ok, ...ok] }],
+    ['tên chia buồn mà gắn dịp vui', { add: [{ slug: 'lveb-a', name: 'With Deepest Sympathy', add: ['dip-sinh-nhat'] }] }],
     ['chia buồn kèm dịp vui', { add: [{ slug: 'lveb-a', name: 'x', add: ['dip-chia-buon', 'dip-sinh-nhat'] }] }],
   ])('từ chối: %s', (_n, file) => expect(() => assertOccasionPlan(file)).toThrow());
 });

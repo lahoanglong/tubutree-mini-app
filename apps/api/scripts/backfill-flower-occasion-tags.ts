@@ -7,7 +7,7 @@
  *     GHI đúng phần "add" của tệp đã duyệt: chỉ thêm thẻ, không đụng giá, mô tả, trạng thái; chạy lại không ghi gì.
  *     --result-out (tệp mới) giữ danh sách vừa thêm để gỡ lại được. KHÔNG chạy trên PROD khi chưa có lệnh của chủ (DB từ xa cần thêm --allow-remote).
  */
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { PrismaClient } from '@prisma/client';
 import { dbFingerprint, exitCodeFor, formatFingerprint, guardDbTarget, guardedPrismaOptions } from '../src/common/db-target-guard';
 import { crawlLvebCollections, LVEB_STOREFRONT_SLUG } from '../src/modules/catalog/lveb/lveb-import';
@@ -62,8 +62,14 @@ async function apply(planFile: string, resultOut: string) {
   try {
     console.log(formatFingerprint(await dbFingerprint(prisma, 'products'), 'products'));
     const r = await applyOccasionPlan(prisma, entries, LVEB_STOREFRONT_SLUG);
+    // In ra trước khi lưu tệp: DB đã ghi rồi, đĩa có lỗi thì danh sách gỡ lại vẫn còn trên màn hình.
+    console.log(JSON.stringify(r));
     writeFileSync(resultOut, `${JSON.stringify(r, null, 2)}\n`);
     console.log(`Đã ghi (${target.label}): ${JSON.stringify(Object.fromEntries(Object.entries(r.added).map(([t, s]) => [t, s.length])))}; bỏ qua ${r.skipped.length} món -> ${resultOut}`);
+  } catch (e) {
+    // Chỉ dọn chỗ giữ còn rỗng, để chạy lại được đúng lệnh cũ.
+    if (statSync(resultOut).size === 0) unlinkSync(resultOut);
+    throw e;
   } finally {
     await prisma.$disconnect();
   }
@@ -79,6 +85,7 @@ async function main() {
   }
   const out = arg('out');
   if (!out) throw new Error('Cần --out=<tệp JSON kế hoạch>');
+  if (existsSync(out)) throw new Error(`${out} đã có: chọn tên khác, không đè kế hoạch có thể đã được duyệt`);
   return dryRun(out);
 }
 

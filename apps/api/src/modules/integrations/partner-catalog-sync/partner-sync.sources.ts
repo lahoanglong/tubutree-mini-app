@@ -1,7 +1,7 @@
 import { FLOWER_PRODUCT_SLUG_PREFIX } from '@tubutree/shared-types';
 import { isStorefrontImageValue } from '../../../common/uploaded-image';
 import { crawlLveb, LVEB_SKU_PREFIX, type FetchText } from '../../catalog/lveb/lveb-import';
-import { inferFlowerOccasions } from '../../catalog/lveb/lveb-occasions';
+import { condolenceCollectionRead, inferFlowerOccasions } from '../../catalog/lveb/lveb-occasions';
 import { ChodeliClientError, type ChodeliMenuClient } from '../chodeli/chodeli-client';
 import { cleanText } from '../chodeli/chodeli-feed.schema';
 import { b2cCatalogSchema, muaHoItemSchema } from '../chodeli/chodeli-muaho-plan';
@@ -91,6 +91,7 @@ export async function fetchLvebFeed(fetchText: FetchText): Promise<PartnerFeed> 
   const collectionFailed = crawl.failures.some((f) => f.url.includes('/collections/')) || crawl.collections.some((c) => c.productSlugs.length === 0);
   const feed: PartnerFeed = { items: [], complete: crawl.collections.length > 0 && !collectionFailed, rejected: [], unreadable: [] };
   const read = new Set<string>();
+  const condolenceRead = condolenceCollectionRead(crawl.collections, crawl.failures);
   for (const p of crawl.products) {
     read.add(p.slug);
     const sku = `${LVEB_SKU_PREFIX}${p.slug}`;
@@ -100,7 +101,9 @@ export async function fetchLvebFeed(fetchText: FetchText): Promise<PartnerFeed> 
       feed.unreadable.push(sku);
       continue;
     }
-    const occasions = inferFlowerOccasions(p);
+    // Chưa chắc món nào là hoa chia buồn thì chỉ xét theo tên, không gắn dịp nào từ bộ sưu tập; thẻ dịp vui của món mới để người duyệt bổ sung.
+    const inferred = inferFlowerOccasions(p);
+    const occasions = condolenceRead || inferred.tags.includes('dip-chia-buon') ? inferred : { tags: [], display: [] };
     feed.items.push({
       key: p.slug,
       sku,

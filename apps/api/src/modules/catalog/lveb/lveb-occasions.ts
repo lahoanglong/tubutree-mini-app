@@ -19,7 +19,8 @@ const HAPPY_MARKS: readonly string[] = [
 export const OCCASION_MARKS: readonly string[] = [...CONDOLENCE_MARKS, ...HAPPY_MARKS];
 const oppositeMarks = (tag: string): readonly string[] => (tag === CONDOLENCE_TAG ? HAPPY_MARKS : CONDOLENCE_MARKS);
 
-const CONDOLENCE_NAME = /(^|[^\p{L}])(chia buồn|viếng|phúng điếu|phân ưu|tang lễ|đám tang|sympathy|condolences?|in loving memory|remembrance)([^\p{L}]|$)/iu;
+const CONDOLENCE_NAME = /(^|[^\p{L}])(chia[\s-]+bu[ồo]n|viếng|phúng điếu|phân ưu|tang lễ|đám (tang|ma)|hoa tang|sympathy|condolences?|in loving memory|remembrance)([^\p{L}]|$)/iu;
+const isCondolenceName = (name: string): boolean => CONDOLENCE_NAME.test(name.normalize('NFC'));
 const NOT_FLOWER_COLLECTIONS: ReadonlySet<string> = new Set(['nen', 'nuoc-hoa', 'nuoc-hoa-toc', 'nuoc-hoa-vai', 'tinh-dau', 'ruou']);
 const NOT_FLOWER_NAME = /^(nến|nước hoa|tinh dầu|rượu)([^\p{L}]|$)/iu;
 
@@ -46,13 +47,18 @@ export interface InferredOccasions {
 export function inferFlowerOccasions(input: { name: string; collectionSlugs: readonly string[] }): InferredOccasions {
   const name = input.name.normalize('NFC').trim();
   // Xét trước mọi dấu hiệu khác: hoa viếng không bao giờ được hiện ở một dịp vui.
-  if (input.collectionSlugs.includes(CONDOLENCE_COLLECTION) || CONDOLENCE_NAME.test(name)) return { tags: [CONDOLENCE_TAG], display: [CONDOLENCE_LABEL], blank: null, hint: [] };
+  if (input.collectionSlugs.includes(CONDOLENCE_COLLECTION) || isCondolenceName(name)) return { tags: [CONDOLENCE_TAG], display: [CONDOLENCE_LABEL], blank: null, hint: [] };
   if (NOT_FLOWER_NAME.test(name) || input.collectionSlugs.some((c) => NOT_FLOWER_COLLECTIONS.has(c))) return { tags: [], display: [], blank: 'NOT_FLOWER', hint: flowerOccasionTags([], name) };
   const display = occasionsForCollections(input.collectionSlugs);
   const tags = flowerOccasionTags(display, name);
   if (tags.length > 0) return { tags, display, blank: null, hint: [] };
   if (display.length > 0) return { tags, display, blank: 'OTHER_OCCASION', hint: [] };
   return { tags, display, blank: 'NO_SIGNAL', hint: [...new Set(input.collectionSlugs.flatMap((c) => HINT_BY_COLLECTION[c] ?? []))] };
+}
+
+/** Đã đọc trọn bộ sưu tập chia buồn chưa. Chưa thì một món "không thấy trong đó" vẫn có thể là hoa viếng. */
+export function condolenceCollectionRead(collections: readonly { slug: string; productSlugs: readonly string[] }[], failures: readonly { url: string }[]): boolean {
+  return collections.some((c) => c.slug === CONDOLENCE_COLLECTION && c.productSlugs.length > 0) && !failures.some((f) => f.url.includes(`/collections/${CONDOLENCE_COLLECTION}`));
 }
 
 /** Bộ sưu tập chia buồn đọc thiếu thì hoa viếng mất dấu hiệu nhận ra; các bộ sưu tập dịp khác đọc thiếu thì món bị bỏ sót âm thầm: cả hai đều dừng. */
@@ -131,7 +137,9 @@ export function assertOccasionPlan(file: unknown): OccasionAdd[] {
     const tags = r.add;
     if (!Array.isArray(tags) || tags.length === 0 || new Set(tags).size !== tags.length || tags.some((t) => !OCCASION_TAGS.has(t))) throw new Error(`Thẻ dịp không hợp lệ ở ${r.slug}`);
     if (tags.includes(CONDOLENCE_TAG) && tags.length > 1) throw new Error(`Hoa chia buồn không được kèm dịp khác: ${r.slug}`);
-    return { slug: r.slug, name: String(r.name ?? ''), add: tags };
+    const name = String(r.name ?? '');
+    if (isCondolenceName(name) && !tags.includes(CONDOLENCE_TAG)) throw new Error(`Hoa chia buồn không được gắn dịp vui: ${r.slug}`);
+    return { slug: r.slug, name, add: tags };
   });
 }
 
@@ -151,14 +159,16 @@ export async function applyOccasionPlan(prisma: PrismaClient, entries: readonly 
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`partner-sync:${sf.id}`}))`;
       // Bỏ qua món đang ẩn: bộ đồng bộ nhận ra món do nó ẩn bằng vân tay có gồm thẻ; đổi thẻ lúc ẩn thì món không tự hiện lại được nữa.
       const scope = { storefrontId: sf.id, isActive: true };
-      const rows = await tx.product.findMany({ where: { ...scope, slug: { in: entries.map((e) => e.slug) } }, select: { slug: true, tags: true } });
+      const rows = await tx.product.findMany({ where: { ...scope, slug: { in: entries.map((e) => e.slug) } }, select: { slug: true, name: true, tags: true } });
+      // Tên lấy từ DB, không tin tên trong tệp: hoa viếng tính như đã mang thẻ chia buồn.
       const tagsOf = new Map(rows.map((r) => [r.slug, r.tags]));
+      const condolence = new Set(rows.filter((r) => isCondolenceName(r.name)).map((r) => r.slug));
       const byTag = new Map<string, string[]>();
       const skipped: OccasionApplyResult['skipped'] = [];
       for (const e of entries) {
         const has = tagsOf.get(e.slug);
         if (!has) skipped.push({ slug: e.slug, reason: 'NOT_IN_STOREFRONT_OR_HIDDEN' });
-        else if (e.add.some((t) => oppositeMarks(t).some((m) => has.includes(m)))) skipped.push({ slug: e.slug, reason: 'OPPOSITE_TAG' });
+        else if (e.add.some((t) => (t !== CONDOLENCE_TAG && condolence.has(e.slug)) || oppositeMarks(t).some((m) => has.includes(m)))) skipped.push({ slug: e.slug, reason: 'OPPOSITE_TAG' });
         else for (const t of e.add) if (!has.includes(t)) byTag.set(t, [...(byTag.get(t) ?? []), e.slug]);
       }
       for (const [tag, slugs] of byTag) {
