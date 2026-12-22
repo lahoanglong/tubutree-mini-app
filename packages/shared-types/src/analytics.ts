@@ -106,6 +106,14 @@ export type CheckoutAddressSwitchFrom = (typeof CHECKOUT_ADDRESS_SWITCH_FROM)[nu
 export const SCAN_FUNNEL_STEPS = ['view', 'form', 'camera', 'manual', 'decoded'] as const;
 export type ScanFunnelStep = (typeof SCAN_FUNNEL_STEPS)[number];
 
+/**
+ * Bước mua tiếp sau khi quét, cùng sự kiện `scan_funnel` với các bước trên. Chỉ web, khách chưa đăng nhập, kệ sau cờ `loyalty.scan_shop_shelf_enabled`.
+ * shelf = kệ có món hiện ra; add = thêm được một món từ kệ vào giỏ; order = đặt đơn trong cùng tab đã có `add` (đơn có thể không còn món của kệ).
+ * Khách nghỉ quá 30 phút giữa hai bước thì `sessionId` đổi, nối theo `anonymousId`; bảng theo ngày tính mỗi bước vào ngày nó xảy ra.
+ * Chỉ có kiểu, không có mảng giá trị: gói này nằm trọn trong JS khởi động của web và gói Mini App.
+ */
+export type ScanShopStep = 'shelf' | 'add' | 'order';
+
 export type ClientEventName = (typeof CLIENT_EVENT_NAMES)[number];
 
 /**

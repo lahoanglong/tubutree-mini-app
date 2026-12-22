@@ -87,7 +87,7 @@ describe('checkEventProps', () => {
   });
 
   it('scan_funnel chỉ nhận một bước trong danh sách, không nhận khoá thừa (mã đơn, SĐT) hay bước tự do', () => {
-    for (const step of ['view', 'form', 'camera', 'manual', 'decoded']) expect(checkEventProps('scan_funnel', { step })).toBe('ok');
+    for (const step of ['view', 'form', 'camera', 'manual', 'decoded', 'shelf', 'add', 'order']) expect(checkEventProps('scan_funnel', { step })).toBe('ok');
     expect(checkEventProps('scan_funnel', { step: 'submit' })).not.toBe('ok');
     expect(checkEventProps('scan_funnel', {})).not.toBe('ok');
     expect(checkEventProps('scan_funnel', { step: 'view', code: 'SPX123456789' })).not.toBe('ok');

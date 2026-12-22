@@ -1,6 +1,7 @@
-import { SCAN_FUNNEL_STEPS, type ExternalClaimDailyFunnel, type ExternalClaimDailyFunnelDay, type ScanFunnelStep } from '@tubutree/shared-types';
+import { SCAN_FUNNEL_STEPS, type ExternalClaimDailyFunnel, type ExternalClaimDailyFunnelDay, type ScanFunnelStep, type ScanShopStep } from '@tubutree/shared-types';
 import { vnDateKey } from '../../common/vn-time';
 import type { PrismaService } from '../../prisma/prisma.service';
+import { SCAN_SHOP_STEPS } from '../analytics/event-props';
 
 export const DAILY_FUNNEL_DAYS = 14;
 export const DAILY_FUNNEL_CACHE_TTL_MS = 60_000;
@@ -108,9 +109,15 @@ export async function loadExternalClaimDailyFunnel(
     else d.photoApproved += num(r.n);
   }
   const isStep = (v: string): v is ScanFunnelStep => (SCAN_FUNNEL_STEPS as readonly string[]).includes(v);
+  const isShopStep = (v: string): v is ScanShopStep => (SCAN_SHOP_STEPS as readonly string[]).includes(v);
   for (const r of topSteps) {
     const d = byDay.get(r.day);
-    if (d && isStep(r.step)) d.top[r.step] += num(r.n);
+    if (!d) continue;
+    if (isStep(r.step)) d.top[r.step] += num(r.n);
+    else if (isShopStep(r.step)) {
+      d.shop ??= { shelf: 0, add: 0, order: 0 };
+      d.shop[r.step] += num(r.n);
+    }
   }
   return { from: f, to: now.toISOString(), days: keys.map((k) => byDay.get(k) as ExternalClaimDailyFunnelDay) };
 }

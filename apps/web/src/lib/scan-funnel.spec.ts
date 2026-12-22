@@ -5,7 +5,7 @@ import { SCAN_FUNNEL_STEPS } from '@tubutree/shared-types';
 const track = vi.fn();
 vi.mock('@/lib/analytics', () => ({ trackWebEvent: (...a: unknown[]) => track(...a) }));
 
-import { KNOWN_STEPS, resetScanFunnel, setScanFunnelEnabled, trackScanStep } from './scan-funnel';
+import { KNOWN_STEPS, resetScanFunnel, setScanFunnelEnabled, trackScanOrder, trackScanStep } from './scan-funnel';
 
 beforeEach(() => {
   track.mockClear();
@@ -62,6 +62,27 @@ describe('scan-funnel', () => {
       trackScanStep('manual');
     }).not.toThrow();
     expect(track).toHaveBeenCalledTimes(1);
+  });
+
+  it('đặt đơn: chỉ ghi order khi phiên này đã thêm giỏ từ kệ sau quét, và chỉ một lần', () => {
+    trackScanOrder();
+    setScanFunnelEnabled(true);
+    trackScanStep('view');
+    trackScanStep('shelf');
+    trackScanOrder();
+    expect(track.mock.calls.map((c) => (c[1] as { step: string }).step)).toEqual(['view', 'shelf']);
+    trackScanStep('add');
+    setScanFunnelEnabled(false);
+    trackScanOrder();
+    trackScanOrder();
+    expect(track).toHaveBeenLastCalledWith('scan_funnel', { step: 'order' });
+    expect(track).toHaveBeenCalledTimes(4);
+  });
+
+  it('đặt đơn: sổ hỏng thì không ném, không gửi', () => {
+    sessionStorage.setItem('tubu_scan_funnel_steps', '{hỏng');
+    expect(() => trackScanOrder()).not.toThrow();
+    expect(track).not.toHaveBeenCalled();
   });
 
   it('gửi sự kiện lỗi cũng không ném ra ngoài', () => {

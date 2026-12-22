@@ -356,6 +356,7 @@ const RULES: Record<string, (key: string, v: unknown) => void> = {
   'catalog.green_starter_quiz_enabled': assertBoolean,
   'web.client_error_report_enabled': assertBoolean,
   'loyalty.scan_funnel_events_enabled': assertBoolean,
+  'loyalty.scan_shop_shelf_enabled': assertBoolean,
   'web.nav_labels_v2_enabled': assertBoolean,
   'cart.waiting_card_enabled': assertBoolean,
   'wishlist.saved_price_enabled': assertBoolean,
