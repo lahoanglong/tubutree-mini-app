@@ -95,6 +95,7 @@ const nextConfig = {
   // Khoá dùng `*` thay `[slug]` vì picomatch hiểu `[slug]` là tập ký tự.
   outputFileTracingIncludes: {
     '/s/*/opengraph-image': ['./src/assets/fonts/BeVietnamPro-SemiBold.ttf', './src/assets/og-default.png'],
+    '/quay-qua/anh-chia-se': ['./src/assets/fonts/BeVietnamPro-SemiBold.ttf', './src/assets/og-default.png'],
   },
   ...(standalone ? { outputFileTracingRoot: path.join(dirname, '../../') } : {}),
   ...(standalone ? { output: 'standalone' } : {}),
