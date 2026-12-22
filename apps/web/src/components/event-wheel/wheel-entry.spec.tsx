@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { act } from 'react';
 import { QueryClient } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flush, render, type Rendered } from '@/test-utils/dom';
@@ -83,9 +84,70 @@ describe('WheelEntry (web)', () => {
     expect((await mount(<WheelEntry />)).innerHTML).toBe('');
     expect(paths()).toEqual([]);
   });
+
+  describe('câu trả lời về lúc chân trang đang trong màn', () => {
+    class FakeObserver {
+      static all: FakeObserver[] = [];
+      targets: Element[] = [];
+      live = true;
+      constructor(readonly cb: IntersectionObserverCallback) {
+        FakeObserver.all.push(this);
+      }
+      observe(el: Element) {
+        this.targets.push(el);
+      }
+      disconnect() {
+        this.live = false;
+      }
+      report(visible: Element[], changed = this.targets) {
+        act(() => this.cb(changed.map((target) => ({ target, isIntersecting: visible.includes(target) }) as unknown as IntersectionObserverEntry), this as never));
+      }
+    }
+    let phone: HTMLElement;
+    let desk: HTMLElement;
+    beforeEach(() => {
+      FakeObserver.all = [];
+      vi.stubGlobal('IntersectionObserver', FakeObserver);
+      phone = document.createElement('footer');
+      desk = document.createElement('footer');
+      document.body.append(phone, desk);
+    });
+    afterEach(() => {
+      vi.unstubAllGlobals();
+      phone.remove();
+      desk.remove();
+    });
+
+    it('chưa chèn dòng vì chèn là đẩy chân trang; chân trang ra khỏi màn thì hiện rồi ở lại', async () => {
+      const c = await mount(<WheelEntry />);
+      expect(c.innerHTML).toBe('');
+      const io = FakeObserver.all[0]!;
+      io.report([phone]);
+      expect(c.innerHTML).toBe('');
+      io.report([], [desk]);
+      expect(c.innerHTML).toBe('');
+      io.report([], [phone]);
+      expect(links(c)).toHaveLength(1);
+      expect(io.live).toBe(false);
+    });
+
+    it('chân trang ở ngoài màn: hiện ngay', async () => {
+      const c = await mount(<WheelEntry />);
+      expect(FakeObserver.all).toHaveLength(1);
+      FakeObserver.all[0]!.report([]);
+      expect(links(c)).toHaveLength(1);
+    });
+  });
 });
 
 describe('Màn Đặt hàng thành công (web)', () => {
+  it('cờ bật: màn cao ít nhất bằng khung nhìn nên chân trang luôn dưới màn đầu, dòng hiện mà không cần cuộn; cờ tắt giữ chiều cao cũ', async () => {
+    const tall = (c: ParentNode) => ['mobile', 'desktop'].map((id) => c.querySelector(`[data-testid="order-success-${id}"]`)!.classList.contains('min-h-screen'));
+    expect(tall(await mount(<OrderSuccess order={ORDER} etaLabel={null} continueHref="/" />))).toEqual([true, true]);
+    m.cfg = { isLoaded: true, subscribeDiscountPct: 0.12 };
+    expect(tall(await mount(<OrderSuccess order={ORDER} etaLabel={null} continueHref="/" />))).toEqual([false, false]);
+  });
+
   it('cờ bật: mỗi khổ một dòng, đứng cuối màn; hai khổ dùng chung một lượt gọi API', async () => {
     const c = await mount(<OrderSuccess order={ORDER} etaLabel={null} continueHref="/" />);
     for (const id of ['order-success-mobile', 'order-success-desktop']) {

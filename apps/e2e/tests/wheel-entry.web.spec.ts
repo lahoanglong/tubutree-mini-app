@@ -21,15 +21,29 @@ test.describe('Web: lối vào vòng quay', () => {
       const held = mockWheel(api, 'open');
       await page.goto('/tai-khoan');
       await expect(page.getByText('Nguyễn Văn An').filter({ visible: true }).first()).toBeVisible({ timeout: 20_000 });
-      await releaseAndCheck(page, held, rowOf(page), /Vòng quay quà tặng/, `web-tai-khoan-${width}`);
+      await releaseAndCheck(page, held, rowOf(page), /Vòng quay quà tặng/, `web-tai-khoan-${width}`, width === 1280 ? 'end' : 'end-footer');
       await expect(rowOf(page)).toHaveAttribute('href', '/quay-qua?src=tai-khoan');
     });
 
     test(`Đặt hàng thành công ${width}px: sự kiện đóng, còn quà`, async ({ page, api }) => {
       await page.setViewportSize(size);
       const held = await placeOrder(page, api, 'web', 'gift');
-      await releaseAndCheck(page, held, rowOf(page), /Quà của tôi.*1 quà còn hạn/, `web-dat-hang-xong-${width}`);
+      await releaseAndCheck(page, held, rowOf(page), /Quà của tôi.*1 quà còn hạn/, `web-dat-hang-xong-${width}`, 'end-footer');
       await expect(rowOf(page)).toHaveAttribute('href', '/quay-qua?src=dat-hang-xong');
+    });
+  }
+
+  // Màn cao: chân trang dễ lọt vào màn đầu, dòng vẫn phải hiện mà khách không cần cuộn.
+  for (const size of [{ width: 375, height: 932 }, { width: 1440, height: 1200 }]) {
+    test(`Màn cao ${size.width}×${size.height}, vừa mở: dòng hiện ở cả hai màn, không đẩy gì`, async ({ page, api }) => {
+      await page.setViewportSize(size);
+      const held = await placeOrder(page, api, 'web', 'gift');
+      await releaseAndCheck(page, held, rowOf(page), /Quà của tôi/, `web-dat-hang-xong-${size.width}-cao`, 'top');
+      mockAccountScreen(api);
+      const again = mockWheel(api, 'open');
+      await page.goto('/tai-khoan');
+      await expect(page.getByText('Nguyễn Văn An').filter({ visible: true }).first()).toBeVisible({ timeout: 20_000 });
+      await releaseAndCheck(page, again, rowOf(page), /Vòng quay quà tặng/, `web-tai-khoan-${size.width}-cao`, 'top');
     });
   }
 

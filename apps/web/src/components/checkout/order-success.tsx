@@ -208,6 +208,9 @@ interface View {
   wheel: React.ReactNode;
 }
 
+/** Dòng vòng quay chỉ dựng khi chân trang ở ngoài màn (BelowFoldRow): màn cao đủ khung nhìn thì lúc vừa mở, chân trang luôn ở dưới. */
+const TALL = 'min-h-screen';
+
 // Chép cả danh sách mã (đơn tách thì mọi mã, không chỉ mã đầu); báo kết quả bằng role="status" để trình đọc màn hình đọc lên.
 function useCopyCodes(codesText: string) {
   const [copyNote, setCopyNote] = useState<string | null>(null);
@@ -294,7 +297,7 @@ function MobileSuccess({ order, etaLabel, split, codes, grandTotal, pointsEarned
   const codesText = codes.join(', ');
   const { copyNote, copyCode } = useCopyCodes(codesText);
   return (
-    <div data-testid="order-success-mobile" className="flex flex-col gap-3 px-4 pb-6 pt-2 md:hidden">
+    <div data-testid="order-success-mobile" className={`flex flex-col gap-3 px-4 pb-6 pt-2 md:hidden ${wheel ? TALL : ''}`}>
       <div className="flex flex-col items-center gap-1 text-center">
         <span aria-hidden className="grid h-12 w-12 place-items-center rounded-[var(--radius-pill)] bg-[var(--color-action-secondary-bg)]">
           <Icon icon={CheckCircle2} size="lg" tone="brand" />
@@ -408,7 +411,7 @@ function DesktopSuccess({ order, etaLabel, split, codes, grandTotal, pointsEarne
   const codesText = codes.join(', ');
   const { copyNote, copyCode } = useCopyCodes(codesText);
   return (
-    <div data-testid="order-success-desktop" className="py-10 text-center max-md:hidden">
+    <div data-testid="order-success-desktop" className={`py-10 text-center max-md:hidden ${wheel ? TALL : ''}`}>
       <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-card bg-[var(--color-action-secondary-bg)] text-[color:var(--color-text-brand)] shadow-card">
         <CheckCircle2 className="h-9 w-9" aria-hidden="true" />
       </div>

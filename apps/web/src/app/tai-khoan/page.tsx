@@ -39,7 +39,7 @@ import { ProfileAvatar } from '@/components/account/profile-avatar';
 import { buildAccountMenu, IN_ACCOUNT_SHELL } from '@/components/account/account-menu';
 import { Button, Card, Heading, Text } from '@/components/mini';
 import { OrdersSection } from './orders-section';
-import { useWheelEntry } from '@/components/event-wheel/wheel-entry';
+import { BelowFoldRow, useWheelEntry } from '@/components/event-wheel/wheel-entry';
 import { GreenCardBlock } from '@/components/referral/green-card-lazy';
 import { RepurchaseDueCard } from '@/components/refill/repurchase-due-card-lazy';
 import { InviteShareCard } from '@/components/referral/invite-share-card';
@@ -491,11 +491,13 @@ function AccountContent() {
             })}
             {/* Cuối thẻ: dòng này chờ API riêng nên về sau các dòng khác, đứng trên sẽ đẩy cả danh sách. Từ md mục nằm ở cuối cột trái AccountShell. */}
             {wheel && (
-              <li className="md:hidden">
-                <Link href={wheel.to} className={ROW}>
-                  <RowBody icon={Gift} label={wheel.label} hint={wheel.hint} />
-                </Link>
-              </li>
+              <BelowFoldRow>
+                <li className="md:hidden">
+                  <Link href={wheel.to} className={ROW}>
+                    <RowBody icon={Gift} label={wheel.label} hint={wheel.hint} />
+                  </Link>
+                </li>
+              </BelowFoldRow>
             )}
           </ul>
         </div>

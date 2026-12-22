@@ -52,7 +52,9 @@ export async function placeOrder(page: Page, api: MockApi, side: 'web' | 'miniap
   const place = page.getByRole('button', { name: /Đặt hàng · / }).last();
   await expect(place).toBeEnabled({ timeout: 20_000 });
   await place.click();
-  await expect(page.getByRole('button', { name: 'Theo dõi đơn' }).filter({ visible: true }).first()).toBeVisible({ timeout: 20_000 });
+  // Web từ md dùng liên kết, các khổ khác dùng nút.
+  const track = page.getByRole('button', { name: 'Theo dõi đơn' }).or(page.getByRole('link', { name: 'Theo dõi đơn' }));
+  await expect(track.filter({ visible: true }).first()).toBeVisible({ timeout: 20_000 });
   return held;
 }
 
@@ -67,10 +69,20 @@ async function scrollToEnd(page: Page): Promise<void> {
   await page.waitForTimeout(600);
 }
 
-/** Nhả câu trả lời khi màn đã yên rồi kiểm: dòng hiện (hay không hiện), CLS ≤ 0,02 lúc đang ở đáy màn, không tràn ngang; chụp ảnh khi có WHEEL_ENTRY_SHOTS. */
-export async function releaseAndCheck(page: Page, held: { release: () => void }, row: Locator, expected: RegExp | null, shot: string): Promise<void> {
+/**
+ * Nhả câu trả lời khi màn đã yên rồi kiểm: dòng hiện (hay không hiện), CLS ≤ 0,02, không tràn ngang; chụp ảnh khi có WHEEL_ENTRY_SHOTS.
+ * `at`: khách đang ở đâu lúc câu trả lời về. 'end' là đáy màn; 'end-footer' là đáy màn có chân trang ngay dưới dòng (web), dòng phải chờ khách cuộn
+ * lên mới hiện; 'top' là vừa mở màn, dòng phải hiện mà không cần cuộn.
+ */
+export async function releaseAndCheck(
+  page: Page, held: { release: () => void }, row: Locator, expected: RegExp | null, shot: string, at: 'end' | 'end-footer' | 'top' = 'end',
+): Promise<void> {
   await page.waitForLoadState('networkidle', { timeout: 4_000 }).catch(() => undefined);
   await scrollToEnd(page);
+  if (at === 'top') {
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.waitForTimeout(600);
+  }
   await expect(row).toHaveCount(0);
   await page.evaluate(() => {
     const w = window as unknown as { __cls: number; __clsSrc: string[] };
@@ -80,6 +92,11 @@ export async function releaseAndCheck(page: Page, held: { release: () => void },
   const answered = page.waitForResponse((r) => r.url().includes('/event-wheel/active'));
   held.release();
   await answered;
+  if (expected && at === 'end-footer') {
+    await page.waitForTimeout(400);
+    await expect(row).toHaveCount(0);
+    await page.evaluate(() => window.scrollTo(0, 0));
+  }
   if (expected) {
     await expect(row).toHaveCount(1);
     await expect(row).toBeVisible();
