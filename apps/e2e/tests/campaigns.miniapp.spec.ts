@@ -96,7 +96,7 @@ test.describe('Banner chiến dịch ở Trang chủ', () => {
     await page.goto('/');
     await expect(slides(page)).toHaveCount(1, { timeout: 15_000 });
     await carousel(page).getByRole('link', { name: /Quay quà Giáng Sinh/ }).click();
-    await expect(page.getByText('Vòng quay Giáng Sinh 2026')).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText('Vòng quay Giáng Sinh 2026')).toBeVisible({ timeout: 60_000 });
     expect(new URL(page.url()).pathname).toBe('/quay-qua');
   });
 

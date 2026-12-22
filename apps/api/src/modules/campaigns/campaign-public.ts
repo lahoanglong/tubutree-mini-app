@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import type { Campaign, CampaignAudience, CampaignLinkType, CampaignPlacement, Prisma } from '@prisma/client';
 import { CAMPAIGN_WHEEL_TARGET } from '@tubutree/shared-types';
 import type { PrismaService } from '../../prisma/prisma.service';
@@ -7,6 +8,8 @@ import { PUBLIC_PRODUCT_WHERE } from '../catalog/public-product';
 import { MINIAPP_RESTRICTED_BRANDS, MINIAPP_RESTRICTED_PRODUCT_WHERE, channelProductWhere, isMiniappRestrictedCategory } from '../catalog/miniapp-restricted';
 import { findActiveWheelEvent } from '../event-wheel/active-wheel-event';
 import type { ConfigReader } from '../referral/viral-config';
+
+const logger = new Logger('CampaignBanners');
 
 // Lấy dư số slide tối đa của carousel (5): app-core còn lọc đối tượng/lịch lần nữa trên máy khách nên cần chừa chỗ.
 export const BANNER_FETCH_LIMIT = 10;
@@ -87,13 +90,20 @@ export async function listLiveBanners(
 const toWheel = (r: Pick<BannerRow, 'linkType' | 'linkValue'>) => r.linkType === 'URL_INTERNAL' && r.linkValue === CAMPAIGN_WHEEL_TARGET;
 
 /**
- * Banner trỏ trang quay quà chỉ còn khi có sự kiện đang mở, và hết hạn cùng sự kiện: máy khách tự lọc theo `endAt`, nên bản đang nằm trong cache
- * hay trong HTML dựng sẵn cũng ẩn đúng giờ. Đọc sự kiện lỗi thì chỉ bỏ banner này, không kéo mất các banner khác.
+ * Banner trỏ trang quay quà chỉ còn khi có sự kiện đang mở, và hết hạn cùng sự kiện: máy khách lọc theo `endAt` mỗi lần mở trang, nên bản đang nằm
+ * trong cache hay HTML dựng sẵn không hiện sau giờ đó (trang đang mở sẵn thì tới lần tải sau). Đọc sự kiện lỗi thì chỉ bỏ banner này, không kéo mất
+ * các banner khác.
  */
 async function onlyOpenWheelBanners<R extends BannerRow>(prisma: BannerPrisma, config: ConfigReader | undefined, rows: R[], now: Date): Promise<R[]> {
   if (!rows.some(toWheel)) return rows;
   const { seasonalEvent } = prisma;
-  const event = seasonalEvent && config ? await findActiveWheelEvent({ seasonalEvent }, config, now).catch(() => null) : null;
+  const event =
+    seasonalEvent && config
+      ? await findActiveWheelEvent({ seasonalEvent }, config, now).catch((err: unknown) => {
+          logger.warn(`Không đọc được sự kiện quay quà, tạm bỏ banner trỏ tới nó: ${err instanceof Error ? err.message : String(err)}`);
+          return null;
+        })
+      : null;
   return rows.flatMap((r) => {
     if (!toWheel(r)) return [r];
     if (!event) return [];
