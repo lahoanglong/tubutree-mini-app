@@ -65,6 +65,14 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe('Trang quay quà (Mini App)', () => {
+  it('vào từ trong app (?src=): lượt quay ghi nguồn của màn đó, không ghi nguồn mở app', async () => {
+    m.attr.mockReturnValue({ source: 'zalo-ads', campaign: 'noel' });
+    m.post.mockImplementation((p: string) => (p.endsWith('/enter') ? Promise.resolve({ ...state(), welcomeText: '' }) : new Promise(() => undefined)));
+    render(<EventWheelPage path="/quay-qua" search="?src=tai-khoan" />);
+    fireEvent.click(await screen.findByRole('button', { name: 'QUAY NGAY. Còn 3 lượt' }));
+    expect(m.post).toHaveBeenLastCalledWith('/event-wheel/events/christmas-2026/spin', { platform: 'miniapp', source: 'tai-khoan', key: expect.any(String) });
+  });
+
   it('lần đầu vào: báo 3 lượt chào mừng và nút quay ghi số lượt', async () => {
     m.post.mockResolvedValue({ ...state(), welcomeText: 'Chào mừng! Bạn nhận ngay 3 lượt quay Giáng Sinh miễn phí' });
     render(<EventWheelPage path="/quay-qua" />);

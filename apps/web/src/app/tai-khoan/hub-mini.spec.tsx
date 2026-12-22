@@ -110,6 +110,43 @@ describe('hub /tai-khoan như Mini App (điện thoại)', () => {
     expect(row.querySelector('.grid-cols-5')).toBeNull();
   });
 
+  describe('dòng vòng quay (cờ event_wheel.entry_enabled)', () => {
+    const wheelLinks = (c: HTMLElement) => [...c.querySelectorAll<HTMLAnchorElement>('a[href^="/quay-qua"]')];
+    beforeEach(() => {
+      mocks.routes['/event-wheel/active'] = () => ({ slug: 'noel' });
+      mocks.routes['/event-wheel/gifts'] = () => ({ gifts: [] });
+    });
+
+    it('cờ bật, sự kiện mở: dòng CUỐI thẻ danh sách, chỉ dưới md (từ md mục nằm ở cột trái)', async () => {
+      mocks.routes['/config/public'] = () => ({ eventWheelEntryEnabled: true });
+      const c = await mount();
+      const [row] = wheelLinks(c);
+      expect(row!.getAttribute('href')).toBe('/quay-qua?src=tai-khoan');
+      const li = row!.closest('li')!;
+      expect(li.className).toContain('md:hidden');
+      expect(li.parentElement!.lastElementChild).toBe(li);
+      expect(li.parentElement!.querySelector('a[href="/tai-khoan/cai-dat"]')).not.toBeNull();
+    });
+
+    it('cờ tắt: không có dòng, không gọi API vòng quay', async () => {
+      mocks.routes['/config/public'] = () => ({ eventWheelEnabled: true });
+      const c = await mount();
+      expect(wheelLinks(c)).toHaveLength(0);
+      expect(mocks.calls.filter((p) => p.startsWith('/event-wheel/'))).toEqual([]);
+    });
+
+    it('API lỗi: không để lại dòng trống trong thẻ', async () => {
+      mocks.routes['/config/public'] = () => ({ eventWheelEntryEnabled: true });
+      mocks.routes['/event-wheel/gifts'] = () => {
+        throw new ApiError('Lỗi', 500);
+      };
+      const c = await mount();
+      expect(wheelLinks(c)).toHaveLength(0);
+      const list = link(c, '/tai-khoan/cai-dat')!.closest('ul')!;
+      expect([...list.children].every((li) => (li.textContent ?? '') !== '')).toBe(true);
+    });
+  });
+
   it('khối "Đơn hàng của tôi" ẩn ở điện thoại (Mini App không có)', async () => {
     const c = await mount();
     const h = Array.from(c.querySelectorAll('h2')).find((e) => e.textContent?.includes('Đơn hàng của tôi'))!;

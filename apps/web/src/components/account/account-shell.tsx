@@ -5,6 +5,7 @@ import Link from 'next/link';
 import {
   BadgeDollarSign,
   Bell,
+  Gift,
   Heart,
   MapPin,
   Package,
@@ -15,12 +16,15 @@ import {
   Wallet,
   type LucideIcon,
 } from 'lucide-react';
+import { wheelEntryOn } from '@tubutree/app-core/commerce/wheel-entry';
 import { CASHBACK_ENABLED } from '@tubutree/app-core/features';
+import { useWheelEntry } from '@/components/event-wheel/wheel-entry';
 import { RouteSlot } from '@/components/route-slot';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useAuthPhase, useAuthRestoring } from '@/lib/auth-phase';
 import { isWebRouteReady } from '@/lib/route-map';
 import { useShellPathname } from '@/lib/shell-pathname';
+import { usePublicConfig } from '@/lib/use-public-config';
 
 interface ShellItem {
   to: string;
@@ -75,6 +79,9 @@ export function AccountShell({ children }: { children: ReactNode }) {
   const phase = useAuthPhase();
   const pathname = useShellPathname();
   const authed = phase === 'authenticated';
+  // Mục cuối cột: chờ API riêng nên về sau, đứng cuối thì không đẩy mục nào. Chỉ hỏi ở trang Tổng quan, trang con dùng câu trả lời đã có.
+  const cfg = usePublicConfig(undefined, { enabled: authed });
+  const wheel = useWheelEntry('account', { on: authed && wheelEntryOn(cfg), fetch: pathname === '/tai-khoan' });
   // Chỉ khi ĐANG KHÔI PHỤC một phiên có sẵn (cờ tubu_web_session) mới dựng khung hai cột với menu khung xương, để phiên về thì nội dung không
   // dịch ngang 264px. Phase 'loading' một mình không đủ: SSR và lần render đầu ai cũng 'loading', khách vãng lai sẽ thấy khung rồi nhảy.
   const restoring = useAuthRestoring();
@@ -157,6 +164,15 @@ export function AccountShell({ children }: { children: ReactNode }) {
               </div>
             );
           })}
+          {wheel && (
+            <Link
+              href={wheel.to}
+              className="flex min-h-11 items-center gap-2.5 rounded-control px-3 text-sm text-[color:var(--color-text-primary)] transition hover:bg-[var(--color-action-secondary-bg)]"
+            >
+              <Gift className="h-4 w-4 flex-none text-[color:var(--color-text-brand)]" aria-hidden="true" />
+              {wheel.label}
+            </Link>
+          )}
         </nav>
       )}
       <div className={framed ? innerFrameCls : bootInnerCls}>

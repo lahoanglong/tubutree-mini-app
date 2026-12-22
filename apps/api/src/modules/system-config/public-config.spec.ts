@@ -629,6 +629,15 @@ describe('buildPublicConfig — homePersonalFeedEnabled (home.personal_feed_enab
   });
 });
 
+describe('buildPublicConfig — eventWheelEntryEnabled (event_wheel.entry_enabled)', () => {
+  it('tắt hay thiếu: không có khoá nào (payload y như cũ)', async () => {
+    for (const v of [undefined, false, 'true', 1, null]) expect('eventWheelEntryEnabled' in (await build(v === undefined ? {} : { 'event_wheel.entry_enabled': v }))).toBe(false);
+  });
+  it('chỉ boolean true thật mới thêm khoá; không phụ thuộc cờ vòng quay vì quà còn hạn vẫn cần lối vào khi vòng quay đã tắt', async () => {
+    expect((await build({ 'event_wheel.entry_enabled': true, 'event_wheel.enabled': false })).eventWheelEntryEnabled).toBe(true);
+  });
+});
+
 describe('buildPublicConfig — aiConciergeEnabled (zones.ai_concierge_enabled)', () => {
   it('tắt hay thiếu (mặc định): không có khoá, web không vẽ khối trợ lý', async () => {
     for (const v of [undefined, false, 'true', 1, null]) expect('aiConciergeEnabled' in (await build(v === undefined ? {} : { 'zones.ai_concierge_enabled': v }))).toBe(false);

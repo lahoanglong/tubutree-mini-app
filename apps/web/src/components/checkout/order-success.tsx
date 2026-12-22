@@ -20,6 +20,8 @@ import { isRetailOnly } from '@/lib/pdp-logic';
 import { usePublicConfig } from '@/lib/use-public-config';
 import { showOrderZaloFriend } from '@tubutree/app-core/order-zalo';
 import { referralViralOn } from '@tubutree/app-core/referral/viral-flag';
+import { wheelEntryOn } from '@tubutree/app-core/commerce/wheel-entry';
+import { WheelEntry } from '@/components/event-wheel/wheel-entry';
 import { OrderInviteNudge } from '@/components/referral/order-invite-nudge';
 import { NewsletterOptIn } from '@/components/newsletter-optin';
 import { OrderZaloFriend, useOrderZaloFriendKnown } from './order-zalo';
@@ -153,6 +155,7 @@ export function OrderSuccess({
   const friendKnown = useOrderZaloFriendKnown();
   const friend = showOrderZaloFriend(cfg.orderZaloEnabled, order, friendKnown) && <OrderZaloFriend code={order.code} from="success" />;
   const invite = referralViralOn(cfg) && <OrderInviteNudge />;
+  const wheel = wheelEntryOn(cfg) && <WheelEntry />;
   const subscribe = candidate && (
     <>
       <SubscribeRow candidate={candidate} onOpen={() => setSubscribeOpen(true)} />
@@ -167,11 +170,11 @@ export function OrderSuccess({
     <>
       <MobileSuccess
         order={order} etaLabel={etaLabel} split={split} codes={codes} grandTotal={grandTotal} pointsEarned={pointsEarned} tierLine={tierLine}
-        continueHref={continueHref} subscribe={subscribe} friend={friend} invite={invite}
+        continueHref={continueHref} subscribe={subscribe} friend={friend} invite={invite} wheel={wheel}
       />
       <DesktopSuccess
         order={order} etaLabel={etaLabel} split={split} codes={codes} grandTotal={grandTotal} pointsEarned={pointsEarned} tierLine={tierLine}
-        continueHref={continueHref} subscribe={subscribe} friend={friend} invite={invite}
+        continueHref={continueHref} subscribe={subscribe} friend={friend} invite={invite} wheel={wheel}
       />
       {candidate && (
         <SubscribeSheet
@@ -201,6 +204,8 @@ interface View {
   friend: React.ReactNode;
   /** Lời mời bạn nhận thưởng đơn đầu (cờ `growth.referral_viral_enabled`): một dòng dưới gợi ý Đặt định kỳ, như Mini App. */
   invite: React.ReactNode;
+  /** Lối vào vòng quay / Túi quà (cờ `event_wheel.entry_enabled`): đứng cuối màn vì chờ API riêng, hiện muộn không đẩy khối nào. */
+  wheel: React.ReactNode;
 }
 
 // Chép cả danh sách mã (đơn tách thì mọi mã, không chỉ mã đầu); báo kết quả bằng role="status" để trình đọc màn hình đọc lên.
@@ -284,7 +289,7 @@ function NextStepsCompact() {
  * Khổ điện thoại (375×812): trạng thái đơn, thẻ mã đơn + tiền, rồi ngay hai nút "Theo dõi đơn" / "Tiếp tục mua sắm" để nút chính luôn trong
  * màn đầu, kể cả đơn tách nhiều nơi giao. Danh sách đơn tách, 3 bước tiếp theo và nhóm gợi ý phụ (kết bạn Zalo, Đặt định kỳ, mời bạn) nằm dưới.
  */
-function MobileSuccess({ order, etaLabel, split, codes, grandTotal, pointsEarned, tierLine, continueHref, subscribe, friend, invite }: View) {
+function MobileSuccess({ order, etaLabel, split, codes, grandTotal, pointsEarned, tierLine, continueHref, subscribe, friend, invite, wheel }: View) {
   const router = useRouter();
   const codesText = codes.join(', ');
   const { copyNote, copyCode } = useCopyCodes(codesText);
@@ -393,12 +398,13 @@ function MobileSuccess({ order, etaLabel, split, codes, grandTotal, pointsEarned
         {subscribe}
         {invite}
         <NewsletterOptIn place="post_order" className={`${ui.card} p-3`} />
+        {wheel}
       </section>
     </div>
   );
 }
 
-function DesktopSuccess({ order, etaLabel, split, codes, grandTotal, pointsEarned, tierLine, continueHref, subscribe, friend, invite }: View) {
+function DesktopSuccess({ order, etaLabel, split, codes, grandTotal, pointsEarned, tierLine, continueHref, subscribe, friend, invite, wheel }: View) {
   const codesText = codes.join(', ');
   const { copyNote, copyCode } = useCopyCodes(codesText);
   return (
@@ -479,6 +485,7 @@ function DesktopSuccess({ order, etaLabel, split, codes, grandTotal, pointsEarne
         {subscribe}
         {invite}
         <NewsletterOptIn place="post_order" className={`${ui.card} p-3`} />
+        {wheel}
       </div>
     </div>
   );

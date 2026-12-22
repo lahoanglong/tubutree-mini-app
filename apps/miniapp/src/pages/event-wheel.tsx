@@ -32,8 +32,10 @@ const at = (slug: string) => `events/${encodeURIComponent(slug)}`;
 const post = <T,>(path: string, body?: unknown) => coreHttp.post<T>(`/event-wheel/${path}`, body);
 const mission = (slug: string, code: string, verb: string) => post<WheelState>(`missions/${encodeURIComponent(code)}/${verb}`, { slug });
 
-/** Nguồn mở app của phiên (src, utm, mã giới thiệu) gửi kèm lượt quay và lệnh nhận quà; trường trống bỏ đi. */
-function wheelSource(): WheelAttribution {
+/** Nguồn gửi kèm lượt quay và lệnh nhận quà: `?src=` của chính link vào trang (dòng ở Tài khoản, sau khi đặt hàng), không có thì nguồn mở app của phiên. Trường trống bỏ đi. */
+function wheelSource(search?: string): WheelAttribution {
+  const here = W.wheelAttributionFrom(new URLSearchParams(search));
+  if (here) return { ...here, platform: 'miniapp' };
   const a = getSessionAttribution();
   const out: WheelAttribution = { platform: 'miniapp' };
   if (a?.source) out.source = a.source;
@@ -57,7 +59,7 @@ const top3 = { marginTop: '.75rem' };
 const top2 = { marginTop: '.5rem' };
 const canvas = { background: 'var(--color-bg-canvas)' };
 
-export default function EventWheelPage({ path }: { path: string }) {
+export default function EventWheelPage({ path, search }: { path: string; search?: string }) {
   const phase = useAuthPhase();
   const navigate = useNavigate();
   const { notify } = useNotify();
@@ -109,7 +111,7 @@ export default function EventWheelPage({ path }: { path: string }) {
     if (!gift) return;
     try {
       // Quà trúng đã tự vào giỏ: chỉ mở giỏ.
-      if (gift.status !== 'IN_CART') await post(`gifts/${gift.id}/cart`, { ...wheelSource(), on: true });
+      if (gift.status !== 'IN_CART') await post(`gifts/${gift.id}/cart`, { ...wheelSource(search), on: true });
       navigate('/cart');
     } catch (e) {
       fail(e);
@@ -183,7 +185,7 @@ export default function EventWheelPage({ path }: { path: string }) {
     setBusy(true);
     key.current ??= W.newSpinKey();
     try {
-      const out = await post<WheelOutcome>(`${at(slug)}/spin`, { ...wheelSource(), key: key.current });
+      const out = await post<WheelOutcome>(`${at(slug)}/spin`, { ...wheelSource(search), key: key.current });
       key.current = null;
       const i = prizes.findIndex((p) => p.id === out.result.prizeId);
       const to = i >= 0 ? W.wheelStopAngle(angle, i, prizes.length) : angle;
