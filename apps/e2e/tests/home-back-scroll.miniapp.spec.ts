@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from './support/mock-api';
-import { expectSettledAt, setupBackScrollEnv, slowNetwork, type BackScrollEnv } from './support/back-scroll';
+import { expectSettledAt, setupBackScrollEnv, slowCpu, slowNetwork, type BackScrollEnv } from './support/back-scroll';
 import { mockDiscovery } from './support/discovery-mocks';
 import { mockMergedHome } from './support/home-merged';
 
@@ -14,6 +14,7 @@ const scrollTop = (page: Page) => scrollerOf(page).evaluate((el) => Math.round(e
 test.describe('Mini App: Trang chủ — Back giữ vị trí cuộn', () => {
   test.beforeEach(async ({ page, api }) => {
     await page.setViewportSize({ width: 375, height: 812 });
+    await slowCpu(page);
     mockDiscovery(api, { returning: true });
     mockMergedHome(api);
   });

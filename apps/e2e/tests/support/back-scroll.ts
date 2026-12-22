@@ -45,6 +45,27 @@ export async function setupBackScrollEnv(page: Page, env: BackScrollEnv): Promis
   }
 }
 
+/**
+ * CPU chậm 4 lần khi đặt `E2E_SLOW_CPU=1` (lượt lặp tìm ca chập chờn; CI thường không bật). WebKit không có lệnh bóp CPU như Chromium, nên chiếm luồng chính
+ * 15ms trong mỗi 20ms: trang chỉ còn một phần tư thời gian để chạy.
+ */
+export async function slowCpu(page: Page): Promise<void> {
+  if (process.env.E2E_SLOW_CPU !== '1') return;
+  if (page.context().browser()?.browserType().name() === 'chromium') {
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+    return;
+  }
+  await page.addInitScript(() => {
+    const burn = () => {
+      const until = performance.now() + 15;
+      while (performance.now() < until);
+      setTimeout(burn, 5);
+    };
+    burn();
+  });
+}
+
 /** Gọi ngay trước `page.goBack()`. */
 export async function slowNetwork(page: Page): Promise<void> {
   await page.route(
