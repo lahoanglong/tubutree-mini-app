@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { StrictMode, act, type ReactElement } from 'react';
 import { createRoot } from 'react-dom/client';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { byText, click, flush, render, type Rendered } from '@/test-utils/dom';
 import { newTestClient } from '@/test-utils/render-hook';
@@ -74,6 +74,19 @@ const region = (c: HTMLElement, name: string) => c.querySelector(`section[aria-l
 const named = (order: readonly string[], context: 'welcome' | 'todo' | 'member', promo: string | null = null) =>
   order.flatMap((id) => (id === 'context' ? [context] : id === 'promo' ? (promo ? [promo] : []) : [id]));
 
+// Khối `dynamic()` nạp mã ở lần vẽ đầu; máy CI chậm cần lâu hơn số nhịp cố định của `mount()`.
+beforeAll(
+  () =>
+    Promise.all([
+      import('./sale-1212-strip'),
+      import('./home-guides'),
+      import('./home-stories'),
+      import('./green-play-hub'),
+      import('./home-vertical-shelves'),
+      import('@/components/mini/product-story-showcase'),
+    ]),
+  60_000,
+);
 beforeEach(() => {
   localStorage.clear();
   resetFlashSales();
