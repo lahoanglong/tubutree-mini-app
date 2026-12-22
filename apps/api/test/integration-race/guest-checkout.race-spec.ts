@@ -9,6 +9,7 @@ import { PrismaService } from '../../src/prisma/prisma.service';
 import { SystemConfigService } from '../../src/modules/system-config/system-config.service';
 import { AnalyticsEventsService } from '../../src/modules/analytics/analytics-events.service';
 import { CartService } from '../../src/modules/cart/cart.service';
+import { ZONE_HCM_EXCLUDED_WARDS_KEY } from '../../src/modules/catalog/zone-storefronts';
 import { CheckoutService } from '../../src/modules/checkout/checkout.service';
 import { CouponsService } from '../../src/modules/coupons/coupons.service';
 import { PricingService } from '../../src/modules/pricing/pricing.service';
@@ -365,7 +366,7 @@ describe('Đặt hàng không đăng nhập trên web (real Postgres)', () => {
     };
     const hcm = (phone: string) => ({ ...addressOf(phone), province: 'TP. Ho Chi Minh', provinceCode: '84_VN79', ward: 'Phuong Ben Nghe', wardCode: '84_VN79_IT' });
     let storefrontId = '';
-    let restoreFlag: (() => Promise<void>) | undefined;
+    const zoneRestores: (() => Promise<void>)[] = [];
 
     beforeAll(async () => {
       const owner = await createRealUser(prisma, { role: 'DEALER' });
@@ -374,10 +375,12 @@ describe('Đặt hàng không đăng nhập trên web (real Postgres)', () => {
           data: { type: 'MERCHANT', slug: FLOWER_STOREFRONT_SLUG, title: 'La Vie Est Belle', ownerUserId: owner.id, isPublished: true, publishedAt: new Date(), shippingFee: 30_000 },
         })
       ).id;
-      restoreFlag = await pinConfig(prisma, FLOWER_ZONE_FLAG, true);
+      zoneRestores.push(await pinConfig(prisma, FLOWER_ZONE_FLAG, true));
+      // Chưa có danh sách phường loại thì hàng rào TP.HCM đóng mọi đơn hoa (zone-delivery-rules).
+      zoneRestores.push(await pinConfig(prisma, ZONE_HCM_EXCLUDED_WARDS_KEY, ['84_VN7926740']));
     });
     afterAll(async () => {
-      await restoreFlag?.();
+      for (const restore of zoneRestores) await restore();
       // Đơn đã trỏ tới gian hàng nên không xoá: trả lại slug cho spec khác.
       if (storefrontId) await prisma.storefront.update({ where: { id: storefrontId }, data: { slug: `it-hoa-${randCode(8).toLowerCase()}` } });
     });
@@ -444,6 +447,16 @@ describe('Đặt hàng không đăng nhập trên web (real Postgres)', () => {
       expect(other.code).not.toBe(first.code);
       const names = (await flowerOrders(phone)).map((o) => (flowerOf(o) as { recipient: { name: string } }).recipient.name);
       expect(names).toEqual(['Lan', 'Mai']);
+    });
+
+    it('đơn hoa kèm hàng Tubu, cùng Idempotency-Key nhưng khác người nhận hoa: báo khác thông tin, không trả đơn của người nhận cũ', async () => {
+      const lines = [await bouquet(), (await product(60_000)).variationId].map((variationId) => ({ variationId, quantity: 1 }));
+      const phone = uniquePhone();
+      const meta = { deviceId: device(), ip: ip() };
+      const key = idem();
+      await send(meta, { ...placeDto(lines, phone), address: hcm(phone), flower: FLOWER }, key);
+      await expect(send(meta, { ...placeDto(lines, phone), address: hcm(phone), flower: { ...FLOWER, recipientName: 'Mai' } }, key)).rejects.toThrow('thông tin khác');
+      expect(await flowerOrders(phone)).toHaveLength(1);
     });
 
     it('thiếu thông tin giao hoa, hoặc gửi thông tin hoa cho giỏ không có hoa: 400, không ghi đơn', async () => {

@@ -28,6 +28,7 @@ import { StickyActionBar } from '@/components/sticky-action-bar';
 import { miniRadio, miniRadioGutter, mini } from '@/components/order-mobile/mobile-ui';
 import { trackWebEvent } from '@/lib/analytics';
 import { ApiError } from '@/lib/client-api';
+import { isOutcomeUnknown } from '@/lib/checkout-waste';
 import { actionErrorText } from '@/lib/error-text';
 import { formatVnd } from '@/lib/format-vnd';
 import { ui, uiBar } from '@/lib/guest-ui';
@@ -121,6 +122,9 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
   const openedAt = useRef(Date.now());
   const keyRing = useRef(createOrderKeyRing());
   const trackingKeys = useRef(new Map<string, string>());
+  // Lần đặt mất phản hồi: đơn có thể đã tạo. Khách đổi lựa chọn rồi bấm lại là thân mới, khoá mới, tức đơn thứ hai: báo một lần trước khi gửi.
+  const unknownChoice = useRef<string | null>(null);
+  const [maybePlaced, setMaybePlaced] = useState(false);
   const ids = { name: useId(), phone: useId(), street: useId(), note: useId(), pay: useId() };
 
   const started = useRef(false);
@@ -202,7 +206,7 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
   }, [payment, blocked.COD, blocked.BANK_TRANSFER]);
 
   const place = useMutation({
-    mutationFn: async (vars: { body: Omit<GuestPlaceBody, 'trackingKey' | 'fillMs' | 'website'>; idem: string; trackingKey: string }) => {
+    mutationFn: async (vars: { body: Omit<GuestPlaceBody, 'trackingKey' | 'fillMs' | 'website'>; choice: string; idem: string; trackingKey: string }) => {
       const res = await guestPlaceOrder(
         { ...vars.body, trackingKey: vars.trackingKey, website: trapRef.current?.value ?? '', fillMs: Date.now() - openedAt.current },
         vars.idem,
@@ -227,7 +231,9 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
       clearGuestCart();
       router.replace(res.paymentMethod === 'BANK_TRANSFER' ? guestBankHref(res.code, key) : guestTrackHref(res.code, key));
     },
-    onError: (e) => {
+    onError: (e, vars) => {
+      if (isOutcomeUnknown(e)) unknownChoice.current ??= vars.choice;
+      else if (!(e instanceof ApiError && [408, 429].includes(e.status))) unknownChoice.current = null;
       if (e instanceof ApiError && e.code === 'TOTAL_CHANGED') void quoteQ.refetch();
     },
   });
@@ -262,13 +268,22 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
       ...guestReferralFields(getStorefrontContext()),
       ...contentSourceField(),
     };
+    // Tổng tiền do máy chủ tính lại, không phải khách đổi ý.
+    const choice = JSON.stringify({ ...body, expectedTotal: undefined });
+    if (unknownChoice.current !== null && unknownChoice.current !== choice) {
+      unknownChoice.current = null;
+      place.reset();
+      setMaybePlaced(true);
+      return;
+    }
+    setMaybePlaced(false);
     const idem = keyRing.current.keyFor(body);
     let trackingKey = trackingKeys.current.get(idem);
     if (!trackingKey) {
       trackingKey = newTrackingKey();
       trackingKeys.current.set(idem, trackingKey);
     }
-    place.mutate({ body, idem, trackingKey });
+    place.mutate({ body, choice, idem, trackingKey });
   };
 
   const items: CheckoutLineView[] = quote
@@ -301,7 +316,9 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
     ? placeError instanceof ApiError && placeError.code === 'TOTAL_CHANGED'
       ? fillCopy('checkout.priceUpdated', { price: quote ? formatVnd(quote.total) : '' })
       : actionErrorText(placeError)
-    : null;
+    : maybePlaced
+      ? guestCopy('maybePlaced')
+      : null;
   const loginHint = placeError instanceof ApiError && !!placeError.code && LOGIN_HINT_CODES.has(placeError.code);
   const hint = attempted && (!formValid || !flowerReady())
     ? guestCopy('fixForm')

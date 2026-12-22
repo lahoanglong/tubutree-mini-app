@@ -46,6 +46,7 @@ vi.mock('@/lib/guest-checkout/api', () => ({
 }));
 
 import CheckoutPage from '@/app/thanh-toan/page';
+import { ApiError, NetworkError } from '@/lib/client-api';
 
 beforeAll(async () => {
   await import('@/components/checkout/guest-checkout');
@@ -161,6 +162,40 @@ describe('/thanh-toan chưa đăng nhập: đơn hoa', () => {
     expect(keys).toHaveLength(3);
     expect(keys[1]).toBe(keys[0]);
     expect(keys[2]).not.toBe(keys[0]);
+  });
+
+  it('mất phản hồi (đơn có thể đã tạo) rồi đổi lời chúc: lần bấm đầu chỉ báo, không gửi; bấm lần nữa mới đặt đơn mới', async () => {
+    m.place.mockRejectedValue(new NetworkError(false));
+    const c = await mount();
+    await fillContact(c);
+    await fillFlower(c);
+    await press();
+    await press();
+    const keys = () => m.place.mock.calls.map((x) => x[1] as string);
+    expect(keys()).toHaveLength(2);
+    expect(keys()[1]).toBe(keys()[0]);
+
+    typeInto(section(c)!.querySelector('textarea')!, 'Chúc mẹ khoẻ');
+    await flush(2);
+    await press();
+    expect(keys()).toHaveLength(2);
+    expect(c.querySelector('[data-testid="guest-place-error"]')?.textContent).toContain('Đơn trước có thể đã được tạo.');
+
+    await press();
+    expect(keys()).toHaveLength(3);
+    expect(keys()[2]).not.toBe(keys()[0]);
+  });
+
+  it('máy chủ từ chối rõ ràng (400) rồi đổi lời chúc: đặt lại ngay, không cảnh báo', async () => {
+    m.place.mockRejectedValue(new ApiError('Khung giờ này đã qua.', 400));
+    const c = await mount();
+    await fillContact(c);
+    await fillFlower(c);
+    await press();
+    typeInto(section(c)!.querySelector('textarea')!, 'Chúc mẹ khoẻ');
+    await flush(2);
+    await press();
+    expect(m.place).toHaveBeenCalledTimes(2);
   });
 
   it('giỏ không có hoa: không có ô hoa, thân đơn không có khoá `flower`', async () => {

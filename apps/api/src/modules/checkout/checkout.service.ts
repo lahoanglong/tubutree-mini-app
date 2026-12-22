@@ -1291,7 +1291,11 @@ export class CheckoutService {
     const address = await this.prisma.address.findUnique({ where: { id: dto.addressId } });
     if (!address) return false;
     // Kiện hoa lưu thêm khoá `flower` trong shippingAddress: so địa chỉ không kèm nó, rồi so riêng phần hoa với `dto.flower` (người nhận/ngày/khung khác là yêu cầu khác).
-    if (!flowerMatchesPlaced(existing.shippingAddress, dto.flower)) return false;
+    // Đơn tách kiện: `existing` là đơn đầu nhóm, thường là kiện Tubu không mang phần hoa, nên so trên mọi đơn của nhóm.
+    const parcels = existing.checkoutGroup
+      ? await this.prisma.order.findMany({ where: { checkoutGroup: existing.checkoutGroup, userId: existing.userId }, select: { shippingAddress: true } })
+      : [existing];
+    if (!parcels.every((o) => flowerMatchesPlaced(o.shippingAddress, dto.flower))) return false;
     const placedAddress = withoutFlower(existing.shippingAddress);
     if (stableStringify(this.addressSnapshot(address)) === stableStringify(placedAddress)) return true;
     const placedProvince = (existing.shippingAddress as { provinceCode?: unknown } | null)?.provinceCode;
