@@ -7,6 +7,7 @@ import SiteFooter from '@/components/site-footer';
 import { VitalsGate } from '@/lib/vitals/vitals-gate';
 import { apiImageOrigin } from '@/lib/image-origin';
 import { miniAppBarBootScript } from '@/lib/mini-app-auto-open';
+import { searchQueryBootScript } from '@/lib/search-boot';
 import { SITE_URL, fontScaleBootScript, offersHintBootScript, recentlyViewedBootScript, restoringBootScript, tenantHostBootScript } from '@/lib/site';
 import { zaloWebViewBootScript } from '@/lib/zalo-webview';
 import { BROWSER_THEME_COLOR } from '@/lib/theme-color';
@@ -78,6 +79,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         >
           {children}
         </LayoutShell>
+        <script dangerouslySetInnerHTML={{ __html: searchQueryBootScript() }} />
       </body>
     </html>
   );
