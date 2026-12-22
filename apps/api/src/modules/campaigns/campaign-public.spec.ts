@@ -83,6 +83,61 @@ describe('listLiveBanners', () => {
   });
 });
 
+describe('listLiveBanners: banner trỏ trang quay quà', () => {
+  interface WheelEvent {
+    isActive: boolean;
+    startsAt: Date;
+    endsAt: Date;
+  }
+  const at = (ms: number) => new Date(NOW.getTime() + ms);
+  const event = (over: Partial<WheelEvent> = {}): WheelEvent => ({ isActive: true, startsAt: at(-86_400_000), endsAt: at(86_400_000), ...over });
+  const wheelBanner = (over: Record<string, unknown> = {}) => row({ id: 'w', linkType: 'URL_INTERNAL', linkValue: '/quay-qua', ...over });
+  /** Prisma giả chạy đúng điều kiện `where` mà hàm gửi xuống: thử được sự kiện chưa tới giờ, đã hết giờ, đã tắt. */
+  const make = (rows: unknown[], o: { flag?: unknown; events?: WheelEvent[]; fail?: boolean } = {}) => {
+    const findFirst = jest.fn(async ({ where: w }: { where: { isActive: boolean; startsAt: { lte: Date }; endsAt: { gt: Date } } }) => {
+      if (o.fail) throw new Error('db down');
+      return (o.events ?? []).find((e) => e.isActive === w.isActive && e.startsAt <= w.startsAt.lte && e.endsAt > w.endsAt.gt) ?? null;
+    });
+    const prisma = { campaign: { findMany: jest.fn().mockResolvedValue(rows) }, seasonalEvent: { findFirst } };
+    const config = { get: jest.fn(async () => ('flag' in o ? o.flag : true)) };
+    return { findFirst, list: () => listLiveBanners(prisma as never, 'HOME_TOP', { now: NOW, config } as never) };
+  };
+  const ids = async (m: ReturnType<typeof make>) => (await m.list()).map((b) => b.id);
+
+  it('có sự kiện đang mở: banner hiện', async () => {
+    expect(await ids(make([wheelBanner(), row({ id: 'b' })], { events: [event()] }))).toEqual(['w', 'b']);
+  });
+
+  it.each<[string, { flag?: unknown; events?: WheelEvent[]; fail?: boolean }]>([
+    ['không có sự kiện nào', {}],
+    ['sự kiện hết giờ đúng lúc này', { events: [event({ endsAt: NOW })] }],
+    ['sự kiện chưa tới giờ', { events: [event({ startsAt: at(1) })] }],
+    ['sự kiện bị tắt', { events: [event({ isActive: false })] }],
+    ['cờ event_wheel.enabled tắt', { flag: false, events: [event()] }],
+    ['cờ không phải đúng true', { flag: 'true', events: [event()] }],
+    ['đọc sự kiện lỗi', { fail: true }],
+  ])('%s: chỉ banner quay quà bị bỏ, banner khác còn nguyên', async (_name, o) => {
+    expect(await ids(make([wheelBanner(), row({ id: 'b' })], o))).toEqual(['b']);
+  });
+
+  it('nơi gọi không đưa cấu hình: không kiểm được sự kiện nên bỏ banner', async () => {
+    const prisma = { campaign: { findMany: jest.fn().mockResolvedValue([wheelBanner()]) } };
+    expect(await listLiveBanners(prisma as never, 'HOME_TOP', { now: NOW })).toEqual([]);
+  });
+
+  it('endAt trả ra là mốc tới trước giữa chiến dịch và sự kiện: bản đang lưu ở trình duyệt tự ẩn đúng giờ', async () => {
+    const soon = at(60_000);
+    expect((await make([wheelBanner()], { events: [event({ endsAt: soon })] }).list())[0]?.endAt).toBe(soon.toISOString());
+    expect((await make([wheelBanner({ endAt: soon })], { events: [event()] }).list())[0]?.endAt).toBe(soon.toISOString());
+  });
+
+  it('không có banner quay quà thì không hỏi sự kiện', async () => {
+    const m = make([row()], { events: [event()] });
+    await m.list();
+    expect(m.findFirst).not.toHaveBeenCalled();
+  });
+});
+
 describe('listPublicCampaignSlugs', () => {
   type Row = Record<string, unknown> & { isActive: boolean; startAt: Date; endAt: Date; linkType: string };
   /** Prisma giả chạy đúng các điều kiện `where` mà hàm gửi xuống, và cố tình trả CẢ dòng (bỏ qua `select`) để thử hàm không làm lộ cột nội bộ. */

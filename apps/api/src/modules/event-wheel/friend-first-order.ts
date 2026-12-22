@@ -1,6 +1,7 @@
 import type { Prisma } from '@prisma/client';
 import { liveReferrerGrants } from '../referral/referrer-grants';
 import { readViralRules, type ConfigReader } from '../referral/viral-config';
+import { activeWheelEventQuery } from './active-wheel-event';
 import { EVENT_WHEEL_ENABLED_KEY, FRIEND_FIRST_ORDER } from './event-wheel.rules';
 import { MISSION_REVOKED, missionBook } from './event-wheel-tickets';
 
@@ -105,10 +106,8 @@ export async function friendFirstOrderSpinOffer(
 ): Promise<number | null> {
   const [wheelOn, viral] = await Promise.all([config.get<unknown>(EVENT_WHEEL_ENABLED_KEY, false), readViralRules(config)]);
   if (wheelOn !== true || !viral.enabled || viral.points <= 0) return null;
-  // Cùng điều kiện và thứ tự với EventWheelService.active (lối vào /quay-qua).
   const event = await db.seasonalEvent.findFirst({
-    where: { isActive: true, startsAt: { lte: now }, endsAt: { gt: now } },
-    orderBy: [{ startsAt: 'desc' }, { id: 'asc' }],
+    ...activeWheelEventQuery(now),
     select: {
       id: true,
       startsAt: true,

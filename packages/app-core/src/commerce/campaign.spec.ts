@@ -124,6 +124,12 @@ describe('campaignHref', () => {
     expect(campaignHref(banner({ linkType: 'URL_INTERNAL', linkValue: '/rewards' }), 'web')).toBe('/kho-qua');
     expect(campaignHref(banner({ linkType: 'URL_INTERNAL', linkValue: '/browse' }), 'web')).toBe('/san-pham');
   });
+  it('đích quay quà ra /quay-qua trên cả Mini và web', () => {
+    expect(CAMPAIGN_INTERNAL_TARGETS.find((t) => t.value === '/quay-qua')?.label).toBe('Quay quà');
+    for (const platform of ['mini', 'web'] as const) {
+      expect(campaignHref(banner({ linkType: 'URL_INTERNAL', linkValue: '/quay-qua' }), platform)).toBe('/quay-qua');
+    }
+  });
   it('URL_INTERNAL đang chờ trang của gói khác đi theo liveRoute (hết chờ thì tự đổi)', () => {
     for (const platform of ['mini', 'web'] as const) {
       expect(campaignHref(banner({ linkType: 'URL_INTERNAL', linkValue: '/flash-sale' }), platform)).toBe(liveRoute('/flash-sale', platform));
@@ -197,6 +203,14 @@ describe('campaignSlides', () => {
       opts,
     );
     expect(slides.map((s) => s.id)).toEqual(['ok']);
+  });
+  it('bản app chưa biết đích mới: bỏ êm banner đó, không chiếm chỗ của slide khác; chỉ có nó thì không còn slide nào', () => {
+    const unknown = banner({ id: 'moi', linkType: 'URL_INTERNAL', linkValue: '/dich-ban-sau' });
+    const known = Array.from({ length: 5 }, (_, i) => banner({ id: `c${i}`, slug: `c${i}` }));
+    for (const platform of ['mini', 'web'] as const) {
+      expect(campaignSlides([unknown, ...known], { ...opts, platform }).map((s) => s.id)).toEqual(['c0', 'c1', 'c2', 'c3', 'c4']);
+      expect(campaignSlides([unknown], { ...opts, platform })).toEqual([]);
+    }
   });
   it('tối đa 5 slide; thiếu danh sách → rỗng', () => {
     const many = Array.from({ length: 8 }, (_, i) => banner({ id: `c${i}`, slug: `c${i}` }));
