@@ -1,7 +1,7 @@
-import { flowerOccasionTags, FLOWER_PRODUCT_SLUG_PREFIX } from '@tubutree/shared-types';
+import { FLOWER_PRODUCT_SLUG_PREFIX } from '@tubutree/shared-types';
 import { isStorefrontImageValue } from '../../../common/uploaded-image';
 import { crawlLveb, LVEB_SKU_PREFIX, type FetchText } from '../../catalog/lveb/lveb-import';
-import { occasionsForCollections } from '../../catalog/lveb/lveb-parser';
+import { inferFlowerOccasions } from '../../catalog/lveb/lveb-occasions';
 import { ChodeliClientError, type ChodeliMenuClient } from '../chodeli/chodeli-client';
 import { cleanText } from '../chodeli/chodeli-feed.schema';
 import { b2cCatalogSchema, muaHoItemSchema } from '../chodeli/chodeli-muaho-plan';
@@ -100,7 +100,7 @@ export async function fetchLvebFeed(fetchText: FetchText): Promise<PartnerFeed> 
       feed.unreadable.push(sku);
       continue;
     }
-    const occasions = occasionsForCollections(p.collectionSlugs);
+    const occasions = inferFlowerOccasions(p);
     feed.items.push({
       key: p.slug,
       sku,
@@ -110,7 +110,7 @@ export async function fetchLvebFeed(fetchText: FetchText): Promise<PartnerFeed> 
       inStock: p.inStock,
       images: httpsImages(p.images),
       description: cleanText(p.description).slice(0, DESCRIPTION_MAX) || cleanText(p.name),
-      tags: [...new Set(['hoa-tuoi-hcm', ...p.categoryPath, ...occasions, ...flowerOccasionTags(occasions, p.name)])],
+      tags: [...new Set(['hoa-tuoi-hcm', ...p.categoryPath, ...occasions.display, ...occasions.tags])],
       slugBase: `${FLOWER_PRODUCT_SLUG_PREFIX}${p.slug}`,
     });
   }

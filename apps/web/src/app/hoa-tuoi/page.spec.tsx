@@ -141,6 +141,18 @@ describe('/hoa-tuoi: chip dịp chỉ hiện khi có món đang bán gắn thẻ
     });
     expect(chips(await view())).toEqual(['Sinh nhật']);
   });
+  it('hộp Trợ lý chọn hoa chỉ mời đúng các dịp còn mẫu; không dịp nào thì không có hộp', async () => {
+    const withConcierge = (tagged: Record<string, unknown[]>) => {
+      withTags(tagged);
+      const products = mocks.get.getMockImplementation()!;
+      mocks.get.mockImplementation(async (path: string, o?: unknown) => (path === '/config/public' ? { flowerZoneEnabled: true, aiConciergeEnabled: true } : products(path, o)));
+    };
+    withConcierge({ 'dip-khai-truong': [PRODUCT], 'dip-noel': [PRODUCT], 'dip-tet': [{ ...PRODUCT, inStock: false }] });
+    const box = (await view()).querySelector('[data-testid="flower-concierge"]')!;
+    expect([...box.querySelector('[role="group"]')!.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Khai trương', 'Noel']);
+    withConcierge({});
+    expect((await view()).querySelector('[data-testid="flower-concierge"]')).toBeNull();
+  });
 });
 
 describe('/hoa-tuoi: bộ lọc + SEO', () => {
