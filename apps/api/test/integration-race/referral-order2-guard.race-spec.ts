@@ -234,7 +234,8 @@ describe('Chống tự mời ở thưởng giới thiệu đơn thứ hai (real 
       });
     const kept = await event(true);
     const counted = await event(false);
-    await new DataRetentionService(prisma, { get: async (_key: string, fallback?: unknown) => fallback } as unknown as SystemConfigService).runAll();
+    const res = await new DataRetentionService(prisma, { get: async (_key: string, fallback?: unknown) => fallback } as unknown as SystemConfigService).runAll();
+    expect(res).not.toHaveProperty('skipped');
     expect(await prisma.analyticsEvent.findUnique({ where: { id: counted.id } })).toBeNull();
     expect(await prisma.analyticsEvent.findUnique({ where: { id: kept.id } })).not.toBeNull();
   });

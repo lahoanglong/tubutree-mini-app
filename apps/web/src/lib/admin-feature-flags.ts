@@ -536,7 +536,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     label: 'Mời bạn: chống tự mời ở thưởng đơn thứ hai',
     description: 'Đơn của bạn được mời trùng SĐT, Zalo, địa chỉ giao hoặc IP trong 24 giờ với người mời thì không cộng điểm đơn thứ hai, cùng luật với thưởng đơn đầu. Đang tắt: vẫn thưởng như cũ, chỉ đếm số cặp sẽ bị chặn.',
     fallback: false,
-    onWarning: 'Cặp phạm luật từ lúc này không được thưởng và không xét lại. Bạn thật vẫn có thể bị chặn nhầm: chung nhà, chung Wi-Fi hoặc mạng 4G, từng được người mời gửi quà tới nhà. Xem số cặp sẽ bị chặn trước khi bật. Điểm đã trả giữ nguyên.',
+    onWarning: 'Cặp phạm luật từ lúc này không được thưởng và không xét lại. Bạn thật vẫn có thể bị chặn nhầm: chung nhà, chung Wi-Fi hoặc mạng 4G, từng được người mời gửi quà tới nhà. Nên hỏi kỹ thuật số cặp sẽ bị chặn (chỉ có trong log máy chủ) trước khi bật. Điểm đã trả giữ nguyên.',
     offWarning: 'Thưởng đơn thứ hai về như cũ, trần tháng ngừng tác dụng. Cặp từng bị chặn có thể được thưởng khi có đơn giao mới.',
   },
   {
