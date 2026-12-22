@@ -531,6 +531,15 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Trang đích /moi/<mã> trả "Không tìm thấy", khối mời về lại link cũ. Link trang đích đã gửi đi sẽ không mở được tới khi bật lại.',
   },
   {
+    key: 'referral.order2_guard_enabled',
+    group: 'events',
+    label: 'Mời bạn: chống tự mời ở thưởng đơn thứ hai',
+    description: 'Đơn của bạn được mời trùng SĐT, Zalo, địa chỉ giao hoặc IP trong 24 giờ với người mời thì không cộng điểm đơn thứ hai, cùng luật với thưởng đơn đầu. Đang tắt: vẫn thưởng như cũ, chỉ đếm số cặp sẽ bị chặn.',
+    fallback: false,
+    onWarning: 'Cặp phạm luật từ lúc này không được thưởng và không xét lại. Bạn thật vẫn có thể bị chặn nhầm: chung nhà, chung Wi-Fi hoặc mạng 4G, từng được người mời gửi quà tới nhà. Nên hỏi kỹ thuật số cặp sẽ bị chặn (chỉ có trong log máy chủ) trước khi bật. Điểm đã trả giữ nguyên.',
+    offWarning: 'Thưởng đơn thứ hai về như cũ, trần tháng ngừng tác dụng. Cặp từng bị chặn có thể được thưởng khi có đơn giao mới.',
+  },
+  {
     key: 'catalog.restock_alert_enabled',
     group: 'display',
     label: 'Nút "Báo tôi khi có hàng" trên trang sản phẩm',

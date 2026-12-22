@@ -8,7 +8,11 @@ import { SystemConfigService } from '../system-config/system-config.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { sendReferralNotices, type ReferralNotice } from './referral-notify';
 import { recordFirstOrderBlocked } from '../referral/first-order-guard-stats';
+import { vnMonthStart, type FirstOrderBlockReason } from '../referral/first-order-guard';
 import { grantFirstOrderReferralReward, type FirstOrderOutcome } from '../referral/first-order-reward';
+import { readOrder2GuardRules } from '../referral/order2-config';
+import { order2BlockedCount, recordOrder2Blocked, wasOrder2Blocked } from '../referral/order2-guard-stats';
+import { PAIR_GUARD_ORDER_SELECT, referralPairBlockReason, type PairGuardOrder, type PairGuardParty } from '../referral/referral-pair-guard';
 import {
   countReferralSuccesses,
   findReferralRewardedOrders,
@@ -219,33 +223,48 @@ export class RewardPointsService {
    * referral.window_days ngày kể từ đơn đầu (Q-05). Gọi mỗi khi một đơn của người được mời sang
    * DELIVERED; tự xét lại từ DB nên gọi lặp/song song an toàn. Người mời là CTV thì không thưởng
    * (CTV chỉ hưởng hoa hồng). Người được mời không nhận thêm — họ đã có voucher chào mừng.
+   *
+   * Chống tự mời (cờ referral.order2_guard_enabled, mặc định TẮT): một trong hai đơn phạm luật của thưởng đơn đầu (cùng SĐT, Zalo, địa
+   * chỉ, IP với người mời) thì không cấp, và cặp đó không được xét lại. Trần tháng referral.order2_monthly_cap đi cùng cờ; bạn vượt trần
+   * được xét lại khi có đơn giao ở tháng sau. Cờ tắt: cấp như cũ rồi mới đếm cặp sẽ bị chặn. Không đường nào thu hồi điểm đã cấp.
    */
   async grantReferralOrderReward(refereeId: string, retried = false): Promise<boolean> {
     const referee = await this.prisma.user.findUnique({
       where: { id: refereeId },
-      select: { referredById: true, mergedIntoId: true },
+      select: { referredById: true, mergedIntoId: true, phone: true, zaloId: true },
     });
     // Chủ đơn đọc trước khi khoá (đường giao hàng) có thể là phiên khách vừa gộp: đơn đã sang tài khoản đích, xét ở đó.
     if (referee?.mergedIntoId) return this.grantForMergedReferee(refereeId, retried);
     // Người mời là khách đã gộp (người được mời tạo xen giữa lúc gộp) ⇒ thưởng cho tài khoản đích.
     const referrerId = referee?.referredById ? await resolveMergedUserId(this.prisma, referee.referredById) : null;
     if (!referrerId || referrerId === refereeId) return false;
-    const referrer = await this.prisma.user.findUnique({ where: { id: referrerId }, select: { role: true, metadata: true } });
+    const referrer = await this.prisma.user.findUnique({
+      where: { id: referrerId },
+      select: { role: true, metadata: true, phone: true, zaloId: true },
+    });
     // Chủ gian hàng mẫu (tài khoản giả do script seed tạo, metadata.sampleStorefront) không nhận thưởng, kể cả khi bị giữ lại sau khi gỡ mẫu.
     // Người mời thật bị khoá vẫn theo luật cũ.
     const isSampleOwner = (referrer?.metadata as { sampleStorefront?: unknown } | null)?.sampleStorefront === true;
     if (!referrer || referrer.role === 'AFFILIATE' || isSampleOwner) return false;
 
-    const [reward, { windowDays, minOrderAmount: minOrder }, expiresAt] = await Promise.all([
+    const [reward, { windowDays, minOrderAmount: minOrder }, expiresAt, guard] = await Promise.all([
       this.config.get<number>('referral.referrer_reward_points', REFERRER_REWARD_POINTS_DEFAULT),
       this.referralOrderRules(),
       this.expiresAt(),
+      readOrder2GuardRules(this.config),
     ]);
     if (!(reward > 0)) return false;
+    const referrerParty: PairGuardParty = { id: referrerId, phone: referrer.phone, zaloId: referrer.zaloId };
+    const refereeParty: PairGuardParty = { id: refereeId, phone: referee?.phone ?? null, zaloId: referee?.zaloId ?? null };
+    const now = new Date();
 
     let notices: ReferralNotice[] = [];
-    const granted = await this.prisma.$transaction(async (tx): Promise<boolean | 'STALE' | 'ALREADY' | 'MERGED'> => {
+    let pairOrders: PairGuardOrder[] = [];
+    let blockReason: FirstOrderBlockReason | null = null;
+    const granted = await this.prisma.$transaction(async (tx): Promise<boolean | 'STALE' | 'ALREADY' | 'MERGED' | 'CAPPED'> => {
       notices = [];
+      pairOrders = [];
+      blockReason = null;
       await lockReferee(tx, refereeId);
       // Gộp khách đổi referredById của người được mời dưới khoá này: người mời đọc ở trên có thể là dòng khách vừa gộp.
       const fresh = await tx.user.findUnique({ where: { id: refereeId }, select: { referredById: true, mergedIntoId: true } });
@@ -258,9 +277,10 @@ export class RewardPointsService {
       // ⇒ đó là cùng một người được mời đã được thưởng; khác người mời thì chỉ bỏ các đơn đó ra.
       const rewardedOrders = await findReferralRewardedOrders(tx, refereeId);
       if (rewardedOrders.some((r) => r.referrerId === referrerId)) return 'ALREADY';
+      if (guard.enabled && (await wasOrder2Blocked(tx, refereeId, referrerId))) return false;
       // Hai đơn đầu tiên (createdAt, id) không bị loại; đọc theo trang (keyset) và dừng khi đủ hai, để chi phí trong lúc
       // giữ khoá người được mời không tăng theo số đơn của họ.
-      const picked: { id: string; createdAt: Date }[] = [];
+      const picked: (PairGuardOrder & { id: string })[] = [];
       let after: { id: string; createdAt: Date } | undefined;
       while (picked.length < 2) {
         const page = await tx.order.findMany({
@@ -276,7 +296,7 @@ export class RewardPointsService {
             }),
           },
           orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-          select: { id: true, createdAt: true },
+          select: { id: true, ...PAIR_GUARD_ORDER_SELECT },
           take: REFERRAL_CANDIDATE_PAGE,
         });
         // Đơn đã trả hết phần có tiền (chỉ còn dòng quà 0đ nên vẫn DELIVERED) không tính, như đơn đã RETURNED.
@@ -288,11 +308,24 @@ export class RewardPointsService {
       const [first, second] = picked;
       if (!first || !second) return false;
       if (second.createdAt.getTime() - first.createdAt.getTime() > windowDays * 864e5) return false;
+      pairOrders = [first, second];
+      if (guard.enabled) {
+        blockReason = await referralPairBlockReason(tx, referrerParty, refereeParty, pairOrders);
+        if (blockReason) {
+          // Cùng tx với lần xét: dòng này là dấu giữ để cặp không được xét lại (wasOrder2Blocked), không chỉ là số đếm.
+          await recordOrder2Blocked(tx, refereeId, blockReason, true, now);
+          return false;
+        }
+      }
 
       // Khoá người mời (FOR UPDATE) TRƯỚC khi ghi dòng thưởng, cùng thứ tự người được mời → người mời như mọi đường thu hồi.
       // Ghi trước rồi mới khoá (lúc thu hồi theo tỷ lệ ngay dưới) là nâng khoá: dòng sổ của lần cấp song song cho người được
       // mời khác giữ KEY SHARE trên người mời và chờ UPDATE của tx này ⇒ deadlock.
       await lockReferrer(tx, referrerId);
+      // Đếm sau khoá người mời: hai bạn giao cùng lúc không cùng đọc một số đếm cũ.
+      if (guard.enabled && guard.monthlyCap !== null && (await countReferralSuccesses(tx, referrerId, vnMonthStart(now))) >= guard.monthlyCap) {
+        return 'CAPPED';
+      }
       const reason = `${REFERRAL_ORDER2_PREFIX}${refereeId}`;
       const ok = await this.grant(referrerId, reward, reason, 'REFERRAL', `${first.id}:${second.id}`, tx, expiresAt);
       if (ok) {
@@ -304,12 +337,35 @@ export class RewardPointsService {
       return ok;
     });
     if (granted === true) await this.notifyReferrer(notices);
+    if (granted === 'CAPPED') this.logger.log('Thưởng đơn thứ hai: một người mời đã đủ trần tháng, chưa cấp cho bạn này.');
+    if (blockReason) await this.logOrder2Blocked(blockReason, true, now);
+    if (granted === true && !guard.enabled) await this.countOrder2WouldBlock(referrerParty, refereeParty, pairOrders, now);
     if (granted === 'MERGED') return this.grantForMergedReferee(refereeId, retried);
     if (granted === 'STALE') return retried ? false : this.grantReferralOrderReward(refereeId, true);
     // Đã thưởng từ trước vẫn xét mốc: lần cấp trước có thể đã commit thưởng mà lỗi ở bước mốc (chạy riêng tx), và lần gọi lại
     // (cron chạy lại việc sau giao) là cơ hội duy nhất để cấp bù. Mốc idempotent theo reason từng đời.
     if (granted === true || granted === 'ALREADY') await this.awardReferralMilestones(referrerId);
     return granted === true;
+  }
+
+  /**
+   * Cờ chống tự mời đơn thứ hai đang TẮT: đếm cặp vừa thưởng mà luật sẽ chặn, để chủ xem trước khi bật. Chạy sau khi tx thưởng đã commit và
+   * không bao giờ ném: chỉ là số đếm, không được làm hỏng thưởng hay việc sau giao.
+   */
+  private async countOrder2WouldBlock(referrer: PairGuardParty, referee: PairGuardParty, orders: PairGuardOrder[], now: Date): Promise<void> {
+    try {
+      const reason = await referralPairBlockReason(this.prisma, referrer, referee, orders);
+      if (reason && (await recordOrder2Blocked(this.prisma, referee.id, reason, false, now))) await this.logOrder2Blocked(reason, false, now);
+    } catch (e: unknown) {
+      this.logger.warn(`Không đếm được cặp giới thiệu đơn thứ hai sẽ bị chặn: ${safeErrorText(e)}`);
+    }
+  }
+
+  /** Log ẩn danh: chỉ lý do và số cặp từ đầu tháng, không id khách, không id đơn. Không bao giờ ném. */
+  private async logOrder2Blocked(reason: FirstOrderBlockReason, enforced: boolean, now: Date): Promise<void> {
+    const total = await order2BlockedCount(this.prisma, enforced, vnMonthStart(now)).catch(() => null);
+    const what = enforced ? 'đã chặn một cặp' : 'một cặp sẽ bị chặn nếu bật cờ (vẫn đã thưởng)';
+    this.logger.warn(`Chống tự mời đơn thứ hai: ${what}, lý do ${reason}; từ đầu tháng ${total ?? '?'} cặp`);
   }
 
   /**

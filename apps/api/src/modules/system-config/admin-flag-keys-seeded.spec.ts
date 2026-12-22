@@ -37,6 +37,11 @@ describe('khoá cờ ở /admin đều có dòng system_configs trên DB thật'
     expect(flagKeys.filter((k) => !isWritable(k))).toEqual([]);
   });
 
+  it('chống tự mời đơn thứ hai: migration đặt cờ TẮT và trần tháng 0 (không giới hạn tới khi chủ chọn số)', () => {
+    expect(migrationSql).toMatch(/\('referral\.order2_guard_enabled',\s*'false'::jsonb/);
+    expect(migrationSql).toMatch(/\('referral\.order2_monthly_cap',\s*'0'::jsonb/);
+  });
+
   it('hai khoá vòng quay được migration đặt giá trị false', () => {
     for (const key of ['event_wheel.enabled', 'event_quests.enabled']) {
       expect(migrationSql).toMatch(new RegExp(`\\('${key.replace('.', '\\.')}',\\s*'false'::jsonb`));
