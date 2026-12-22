@@ -4,7 +4,7 @@
  * ENTRY_TOKEN_PATTERN. Khuôn dùng chung với API (apps/api/src/common/attribution.ts) và miniapp (utils/entry-source.ts):
  * sửa một nơi phải sửa cả ba. Tham số bẩn bị bỏ im lặng.
  *
- * Web chỉ giữ CHẠM ĐẦU: cookie 30 ngày, gửi kèm đăng nhập Zalo để API ghi vào tài khoản MỚI; `lib/analytics.ts` (phễu Đổi rác) cũng đọc cookie này.
+ * Web chỉ giữ CHẠM ĐẦU: cookie 30 ngày, gửi kèm đăng nhập Zalo để API ghi vào tài khoản MỚI và kèm lúc đặt đơn để ghi lên đơn; `lib/analytics.ts` (phễu Đổi rác) cũng đọc cookie này.
  */
 import { tenantSubdomain } from './tenant-subdomain';
 
@@ -100,6 +100,15 @@ export function readFirstTouchCookie(): FirstTouch | undefined {
   } catch {
     return undefined;
   }
+}
+
+/**
+ * Kèm nguồn chạm đầu vào thân lệnh đặt đơn. Gọi lúc gửi, không đưa vào thân mà trang dùng để sinh khoá chống đặt trùng: cookie đổi giữa hai
+ * lần bấm không được làm đổi khoá.
+ */
+export function withFirstTouch<T extends object>(body: T): T & { firstTouch?: FirstTouch } {
+  const firstTouch = readFirstTouchCookie();
+  return firstTouch ? { ...body, firstTouch } : body;
 }
 
 /**

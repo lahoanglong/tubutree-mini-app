@@ -231,6 +231,9 @@ export interface AdminOrder {
   guestPhone?: string | null;
   /** guest = đơn vãng lai (web không đăng nhập, hay phiên `guest_` Mini App); merged = đơn vãng lai web đã gộp vào tài khoản Zalo. */
   guestSource?: 'guest' | 'merged' | null;
+  /** Tên nguồn khách chụp trên đơn lúc đặt (Shopee, Thẻ hộp hàng 2612…); null = không rõ nguồn. */
+  entrySourceLabel?: string | null;
+  firstTouchCampaign?: string | null;
   /** Hạn chuyển khoản ghi cho khách (ISO), đúng mốc cron tự huỷ; null = đơn không chờ tiền hay hệ thống đã thôi tự huỷ. */
   paymentDeadline?: string | null;
   /** Lần huỷ mới nhất của đơn đã huỷ: lý do, ai huỷ, lúc huỷ (cũng là lúc nhả giữ kho). */
@@ -660,6 +663,8 @@ export interface OrderListExtra {
   storefront?: string;
   /** only = chỉ đơn có dòng Giờ vàng. Máy chủ bỏ qua khi cờ `admin.orders_flash_filter_enabled` tắt. */
   flash?: 'only';
+  /** Mã nguồn khách của đơn, hoặc `_none` = không rõ nguồn. */
+  entrySource?: string;
   order?: 'asc' | 'desc';
 }
 /** Bộ lọc cho file CSV: bỏ thứ tự sắp xếp (file xuất không nhận `order`, API từ chối tham số lạ). */
@@ -713,6 +718,8 @@ export interface OrderOpsCounts {
   ttlHours: number;
   /** Số đơn Giờ vàng theo bộ lọc đang chọn; null khi cờ `admin.orders_flash_filter_enabled` tắt, vắng ở API cũ: ô lọc Giờ vàng ẩn. */
   flashOrders?: number | null;
+  /** Lựa chọn của ô lọc nguồn khách, nhiều đơn nhất trước; vắng ở API cũ: ô lọc ẩn. */
+  entrySources?: { value: string; label: string; count: number }[];
 }
 export const getOrderOpsCounts = (f: { status?: string; search?: string; recycling?: RecyclingFilter; invoice?: InvoiceFilter; pancake?: PancakeFilter; from?: string; to?: string } & Omit<OrderListExtra, 'order'>) =>
   apiFetch<OrderOpsCounts>(

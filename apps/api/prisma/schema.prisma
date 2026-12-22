@@ -1431,6 +1431,11 @@ model Order {
   /// Nội dung Cẩm nang khách chạm gần nhất (trong 7 ngày) trước khi đặt: bài viết hoặc video. Đóng dấu lúc tạo đơn, kể cả đơn khách vãng lai; không bao giờ đổi.
   contentSourceType       ContentType?
   contentSourceId         String?
+  /// Khách đến từ đâu, chụp lúc đặt (common/attribution.ts orderFirstTouchColumns): nguồn của tài khoản, chưa có thì lần chạm đầu trình duyệt gửi kèm.
+  /// Mọi kiện cùng lần đặt cùng giá trị. Null = không rõ, đơn đặt trước khi có cột, hoặc đơn không qua checkout (định kỳ, đại lý, CTV lên hộ).
+  firstTouchSource        String?
+  firstTouchCampaign      String?
+  firstTouchAt            DateTime?
   items                   OrderItem[]
   commissions             Commission[]
   paymentAttempts         PaymentAttempt[]
@@ -1482,6 +1487,8 @@ model Order {
   @@index([placedForCustomer, createdAt])
   // Màn "Cẩm nang › Hiệu quả" cộng đơn và doanh thu theo nội dung.
   @@index([contentSourceType, contentSourceId])
+  // Lọc đơn admin theo nguồn khách, kèm sắp xếp createdAt.
+  @@index([firstTouchSource, createdAt])
   @@index([guestPhone])
   /// Cầu MSS đọc đơn: đơn CTV lên hộ tra theo SĐT khách cuối.
   @@index([endCustomerKey])

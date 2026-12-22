@@ -353,6 +353,22 @@ describe('Đặt hàng không đăng nhập trên web (real Postgres)', () => {
     });
   });
 
+  describe('nguồn chạm đầu trên đơn vãng lai', () => {
+    const at = new Date(Date.now() - 24 * 3600_000).toISOString();
+    it.each<[string, unknown, { source: string | null; campaign: string | null; at: Date | null }]>([
+      ['có nguồn', { source: 'shopee', campaign: 'noel', at }, { source: 'shopee', campaign: 'noel', at: new Date(at) }],
+      ['không có nguồn', undefined, { source: null, campaign: null, at: null }],
+      ['nguồn bẩn', { source: "x'; DROP TABLE orders; --", campaign: { a: 1 }, at: 'hôm qua' }, { source: null, campaign: null, at: null }],
+      ['nguồn chứa byte NUL', { source: 'fb\u0000' }, { source: null, campaign: null, at: null }],
+    ])('%s: đơn vẫn đặt được, cột ghi đúng', async (_n, firstTouch, want) => {
+      const v = (await product(120_000)).variationId;
+      const phone = uniquePhone();
+      const placed = await guest.placeOrder({ deviceId: device(), ip: ip() }, placeDto([{ variationId: v, quantity: 1 }], phone, { firstTouch }), idem());
+      const o = await prisma.order.findUniqueOrThrow({ where: { code: placed.code } });
+      expect({ source: o.firstTouchSource, campaign: o.firstTouchCampaign, at: o.firstTouchAt }).toEqual(want);
+    });
+  });
+
   describe('đồng thời', () => {
     it('bấm đúp (cùng Idempotency-Key, cùng khoá theo dõi) gửi chồng: đúng một đơn, hai lần trả cùng mã', async () => {
       const v = (await product(120_000)).variationId;

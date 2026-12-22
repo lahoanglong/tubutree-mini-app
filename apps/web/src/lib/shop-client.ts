@@ -22,6 +22,7 @@ import { fetchFlashAllowance } from '@tubutree/app-core/api/flash-allowance';
 import type { OrderView } from '@tubutree/app-core/api/orders';
 import { apiFetch } from './client-api';
 import { coreHttp } from './core-http';
+import { withFirstTouch } from './entry-source';
 import type { MyRefund, RefundBankInput, ReturnReasonCode } from './refund-rules';
 import type { FlashItem } from './flash-price';
 import { cartStorefrontSlug } from './cart-key';
@@ -482,7 +483,7 @@ export const placeOrder = (
 ) =>
   apiFetch<OrderDTO>('/checkout/place-order', {
     method: 'POST',
-    body,
+    body: withFirstTouch(body),
     headers: { 'Idempotency-Key': idempotencyKey },
   }).then(memberPricesStale);
 

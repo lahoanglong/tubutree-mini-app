@@ -43,6 +43,7 @@ import { vnDateKey } from '../../common/vn-time';
 import { CatalogService } from '../catalog/catalog.service';
 import {
   ADMIN_ORDER_STATUSES,
+  ENTRY_SOURCE_FILTER_PATTERN,
   ORDER_KINDS,
   ORDER_QUEUES,
   PAYMENT_UNLINKED_FILTERS,
@@ -375,6 +376,8 @@ export class ListOrdersQuery extends PaginationQuery {
   @IsOptional() @IsString() @MaxLength(100) storefront?: string;
   /** only = chỉ đơn có dòng Giờ vàng; cờ `admin.orders_flash_filter_enabled` tắt thì bị bỏ qua. */
   @IsOptional() @IsIn([...ORDER_FLASH_FILTERS]) flash?: OrderFlashFilter;
+  /** Mã nguồn khách (shopee, fb, card-2612…) hoặc `_none` = không rõ nguồn. */
+  @IsOptional() @IsString() @Matches(ENTRY_SOURCE_FILTER_PATTERN) entrySource?: string;
   /** Thứ tự theo ngày đặt; mặc định mới nhất trước. */
   @IsOptional() @IsIn([...SORT_ORDERS]) order?: SortOrder;
 }
@@ -400,6 +403,7 @@ export class ExportOrdersQuery {
   @IsOptional() @IsString() @MaxLength(100) storefront?: string;
   /** only = chỉ đơn có dòng Giờ vàng; cờ `admin.orders_flash_filter_enabled` tắt thì bị bỏ qua. */
   @IsOptional() @IsIn([...ORDER_FLASH_FILTERS]) flash?: OrderFlashFilter;
+  @IsOptional() @IsString() @Matches(ENTRY_SOURCE_FILTER_PATTERN) entrySource?: string;
 }
 
 /** Bộ lọc của số đếm theo trạng thái: đúng bộ lọc danh sách trừ `status` (mỗi chip tự là một trạng thái). */
@@ -422,6 +426,7 @@ export class OrderStatusCountsQuery {
   @IsOptional() @IsString() @MaxLength(100) storefront?: string;
   /** only = chỉ đơn có dòng Giờ vàng; cờ `admin.orders_flash_filter_enabled` tắt thì bị bỏ qua. */
   @IsOptional() @IsIn([...ORDER_FLASH_FILTERS]) flash?: OrderFlashFilter;
+  @IsOptional() @IsString() @Matches(ENTRY_SOURCE_FILTER_PATTERN) entrySource?: string;
 }
 
 /** Số ô KPI đầu tab Đơn hàng: bộ lọc danh sách kèm trạng thái đang chọn (ô vãng lai đếm theo nó, hai ô chuyển khoản bỏ qua). */
@@ -656,7 +661,7 @@ export class AdminController {
   @AllowStaff('CSKH', 'KHO', 'KE_TOAN')
   @Get('orders')
   orders(@Query() q: ListOrdersQuery, @CurrentUser() viewer: JwtPayload) {
-    const { kind, payment, platform, queue, paymentUnlinked, guest, referrerUserId, userId, storefront, flash, order } = q;
+    const { kind, payment, platform, queue, paymentUnlinked, guest, referrerUserId, userId, storefront, flash, entrySource, order } = q;
     return this.admin.listOrders(q.page, q.limit, q.status, q.search, q.recycling, q.invoice, q.pancake, q.from, q.to, viewer, {
       kind,
       payment,
@@ -668,6 +673,7 @@ export class AdminController {
       userId,
       storefront,
       flash,
+      entrySource,
       order,
     });
   }

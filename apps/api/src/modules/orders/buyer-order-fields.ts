@@ -33,6 +33,9 @@ export const BUYER_HIDDEN_ORDER_FIELDS = [
   'guestTokenHash',
   'guestIpHash',
   'placedIpHash',
+  'firstTouchSource',
+  'firstTouchCampaign',
+  'firstTouchAt',
 ] as const;
 export type BuyerHiddenOrderField = (typeof BUYER_HIDDEN_ORDER_FIELDS)[number];
 
