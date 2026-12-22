@@ -122,7 +122,10 @@ const MEDIA_DB_SPEC = /w181-pdp-media-db\.web\.spec\.ts/;
 const WHEEL_DB_SPEC = /event-wheel-real-api\.web\.spec\.ts/;
 // Thẻ Đổi xanh ở PDP: bật hai cờ eco và gieo một sự thật Giảm nhựa đã duyệt vào DB tạm, trả lại sau spec.
 const ECO_SWAP_DB_SPEC = /eco-swap-pdp-db\.web\.spec\.ts/;
-const DB_SPECS = [FLASH_DB_SPEC, THUMBS_DB_SPEC, MEDIA_DB_SPEC, WHEEL_DB_SPEC, ECO_SWAP_DB_SPEC];
+// Chốt chặn đường doanh thu (khách vãng lai, đăng nhập, ba kiện Tubu/Chợ Deli/Hoa, mã giảm, quà vòng quay, huỷ đơn) trên API thật: tự gieo thế giới mẫu
+// và tự bật cờ qua PUT /admin/config nên chạy được ở job `db` của CI mà không cần cờ lúc khởi động; đổi cờ khu dùng chung nên đứng cuối chuỗi.
+const REVENUE_DB_SPEC = /revenue-guard-real-api\.web\.spec\.ts/;
+const DB_SPECS = [FLASH_DB_SPEC, THUMBS_DB_SPEC, MEDIA_DB_SPEC, WHEEL_DB_SPEC, ECO_SWAP_DB_SPEC, REVENUE_DB_SPEC];
 // Soát khu Thực phẩm/Hoa với danh mục cỡ thật (793 món + 637 hoa): chỉ chạy khi web-gate dựng DB tạm cỡ thật (E2E_ZONES_ON=1 E2E_ZONES_BULK=1), không nằm trong lượt web thường.
 const ZONES_BULK_AUDIT = process.env.E2E_ZONES_BULK === '1' ? [] : [/zones-live-audit\.web\.spec\.ts/];
 // Cờ "Gợi ý theo món vừa xem" BẬT trên API thật: chỉ chạy ở lượt riêng của web-env-gate.sh (E2E_ZONES_ON=1 E2E_PERSONAL_FEED_ON=1), vì cờ bật đổi lưới Gợi ý của mọi spec Trang chủ.
@@ -198,6 +201,13 @@ const allProjects: NonNullable<PlaywrightTestConfig['projects']> = [
     use: { ...devices['Desktop Chrome'], baseURL: WEB_URL },
     testMatch: ECO_SWAP_DB_SPEC,
     dependencies: ['Web Customer Wheel DB'],
+  },
+  {
+    // Cuối chuỗi: spec này đổi cờ khu dùng chung.
+    name: 'Web Customer Revenue DB',
+    use: { ...devices['Desktop Chrome'], baseURL: WEB_URL },
+    testMatch: REVENUE_DB_SPEC,
+    dependencies: ['Web Customer Eco Swap DB'],
   },
   {
     name: 'Web Core 390',
