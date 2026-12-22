@@ -80,6 +80,14 @@ describe('danh sách điều khiển', () => {
     expect([num('growth.referral_monthly_cap').min, num('growth.referral_monthly_cap').max, num('growth.referral_monthly_cap').fallback]).toEqual([0, 1_000, 10]);
   });
 
+  it('thưởng đơn thứ hai: công tắc chống tự mời tắt sẵn; trần tháng 0 là không giới hạn, cùng biên máy chủ (referral/order2-config.ts)', () => {
+    const guard = sw('referral.order2_guard_enabled');
+    expect([guard.fallback, guard.needsRow]).toEqual([false, true]);
+    const cap = num('referral.order2_monthly_cap');
+    expect([cap.min, cap.max, cap.fallback, cap.needsRow]).toEqual([0, 1_000, 0, true]);
+    expect(cap.hint).toContain('0 = không giới hạn');
+  });
+
   it('mốc đơn đầu ghi đúng cơ sở máy chủ tính (orders.subtotal, w8-02 MINOR 7): tiền hàng như mốc freeship, không phải tổng khách trả', () => {
     const min = num('growth.referral_first_order_min');
     expect(min.label).toBe('Thưởng đơn đầu: tiền hàng tối thiểu');

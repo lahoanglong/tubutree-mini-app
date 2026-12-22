@@ -303,6 +303,18 @@ describe('validateAdminConfigValue', () => {
   });
 });
 
+describe('chống tự mời ở thưởng đơn thứ hai (referral.order2_*)', () => {
+  it('cờ chỉ nhận boolean (chuỗi "true" sẽ lặng lẽ thành tắt)', () => {
+    for (const v of [true, false]) ok('referral.order2_guard_enabled', v);
+    for (const v of ['true', 1, null]) bad('referral.order2_guard_enabled', v);
+  });
+
+  it('trần tháng là số nguyên 0..1.000 (0 = không giới hạn)', () => {
+    for (const v of [0, 1, 1_000]) ok('referral.order2_monthly_cap', v);
+    for (const v of [-1, 1.5, 1_001, '5', null]) bad('referral.order2_monthly_cap', v);
+  });
+});
+
 describe('growth.referral_voucher_code (voucher giới thiệu vào ví cả hai bên)', () => {
   const KEY = 'growth.referral_voucher_code';
 

@@ -19,6 +19,7 @@ const FLAG_KEYS = [
   'catalog.qa_customer_answers_enabled',
   'admin.orders_flash_filter_enabled',
   'notify.flash_starting_group_enabled',
+  'referral.order2_guard_enabled',
   'remarketing.cart_abandon_daily_cap_enabled',
   'remarketing.cart_abandon_low_stock_wording_enabled',
   'remarketing.cart_recovery_safe_enabled',
