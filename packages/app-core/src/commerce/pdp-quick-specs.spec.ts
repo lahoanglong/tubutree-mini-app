@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FORBIDDEN_TERMS } from '../shop-copy';
+import { CHODELI_CLEANING, CHODELI_DRINKS, CHODELI_FOOD, CHODELI_SUPPLIES } from './chodeli-goods.fixture';
 import { claimsIn } from './copy-claims-guard';
 import { pdpOriginView } from './pdp-origin';
 import {
@@ -81,7 +82,7 @@ describe('pdpQuickSpecs: đoán từ dữ liệu sẵn có (hàng Tubu, hay Th�
   });
 
   it('Thực phẩm Chợ Deli không có quickSpecs: rơi về cách đoán; khung giao nay đặt mai giao theo giờ chốt cấu hình (câu dài chiếm cả hàng), huy hiệu Thực phẩm tươi', () => {
-    const v = pdpQuickSpecs({ product: product({ slug: 'cdl-rau-muong', brand: 'Chợ Deli', variations: [{ sku: 'CDL-1', name: 'Bó 500g' }] }), originView: null, fulfillerKind: 'TUBU', foodCutoff: '20:00' });
+    const v = pdpQuickSpecs({ product: product({ slug: 'cdl-rau-muong', brand: 'Chợ Deli', name: 'Rau muống', variations: [{ sku: 'CDL-1', name: 'Bó 500g' }] }), originView: null, fulfillerKind: 'TUBU', foodCutoff: '20:00' });
     expect(v.specs.map((s) => s.key)).toEqual(['pack', 'delivery']);
     expect(v.specs.find((s) => s.key === 'delivery')).toEqual({ key: 'delivery', label: 'Khung giao', value: 'Nay đặt trước 20:00, mai giao · TP.HCM', wide: true });
     expect(v.promise?.tone).toBe('food');
@@ -175,6 +176,25 @@ describe('pdpQuickSpecs: số liệu cấu trúc Thực phẩm/Hoa (`quickSpecs`
     expect(keysOf({ product: food({ quickSpecs: { v: 1, kind: 'flower', mainFlowers: ['Hồng'] } }), originView: null, fulfillerKind: 'TUBU' })).toEqual(['pack', 'delivery']);
     expect(keysOf({ product: product({ quickSpecs: { v: 1, kind: 'food', origin: 'Đà Lạt' } }), originView: null, fulfillerKind: 'TUBU' })).toEqual(['pack', 'delivery']);
     expect(keysOf({ product: food({ quickSpecs: 'rác' }), originView: null, fulfillerKind: 'TUBU' })).toEqual(['pack', 'delivery']);
+  });
+});
+
+describe('pdpQuickSpecs: hàng không phải đồ ăn trong gian Chợ Deli', () => {
+  const viewOf = (name: string) =>
+    pdpQuickSpecs({ product: product({ slug: 'cdl-mon', brand: 'Chợ Deli', name, variations: [{ sku: 'CDL-1', name }] }), originView: null, fulfillerKind: 'MERCHANT' });
+
+  it.each([...CHODELI_CLEANING, ...CHODELI_SUPPLIES, ...CHODELI_DRINKS])('không huy hiệu "Thực phẩm tươi", vẫn giữ khung giao: %s', (name) => {
+    const v = viewOf(name);
+    expect(v.promise).toBeNull();
+    expect(v.specs.map((s) => s.value)).toEqual(['Nay đặt trước 21:00, mai giao · TP.HCM']);
+  });
+
+  it.each(CHODELI_FOOD)('đồ ăn giữ huy hiệu: %s', (name) => {
+    expect(viewOf(name).promise).toEqual({ tone: 'food', text: 'Thực phẩm tươi · Nay đặt, mai giao' });
+  });
+
+  it('hàng tẩy rửa của Tubu (ngoài gian Chợ Deli) giữ huy hiệu Sống xanh', () => {
+    expect(pdpQuickSpecs({ product: product({ name: 'Nước rửa chén Fuwa3e 500ml' }), originView: null, fulfillerKind: 'TUBU' }).promise?.tone).toBe('green');
   });
 });
 

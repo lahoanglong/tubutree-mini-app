@@ -11,6 +11,7 @@ import {
   type QuickSpecs,
 } from '@tubutree/shared-types';
 import { fillTemplate } from '../copy-template';
+import { chodeliNonFoodKind } from './chodeli-goods';
 import type { PdpOriginView } from './pdp-origin';
 
 /**
@@ -25,7 +26,8 @@ import type { PdpOriginView } from './pdp-origin';
  *   các phân loại thật (tối đa 3); Bảo quản là câu đầu chủ hàng viết trong mô tả; Hạn dùng "In trên bao bì" chỉ khi có khối nguồn gốc, không cho Hoa.
  * - Ô cuối là Khung giao, chữ lấy từ `zone-promise-copy` (một nguồn cho cả app): Thực phẩm nay đặt mai giao, Hoa hoả tốc theo khung giờ, cả hai
  *   chỉ TP.HCM; hàng Tubu giao toàn quốc; hàng gian hàng tự giao không có ô. Món Mua hộ đặt trước bỏ ô giao và huy hiệu "Nay đặt, mai giao"
- *   vì nhãn Mua hộ dưới ảnh đã nói lịch thật.
+ *   vì nhãn Mua hộ dưới ảnh đã nói lịch thật. Tẩy rửa, vật dụng, đồ uống trong gian Chợ Deli (`chodeliNonFoodKind`) giữ ô giao, không có huy
+ *   hiệu "Thực phẩm tươi".
  * Nhãn ô là "Đến từ" chứ không "Xuất xứ": bộ chặn tuyên bố coi "xuất xứ" là điều cần giấy tờ (xem `pdp-origin.ts`).
  * Hoa không có ô "Duyệt ảnh": huy hiệu cam kết của Hoa đã nói điều đó, một lời hứa không nói hai lần trên một màn.
  */
@@ -252,7 +254,9 @@ export function pdpQuickSpecs(input: PdpQuickSpecsInput): PdpQuickSpecsView {
       : zone.flowerLine
         ? { tone: 'flower', text: pdpSpecsCopy('promiseFlower') }
         : zone.foodLine
-          ? { tone: 'food', text: pdpSpecsCopy('promiseFood') }
+          ? chodeliNonFoodKind(product.name)
+            ? null
+            : { tone: 'food', text: pdpSpecsCopy('promiseFood') }
           : merchant
             ? null
             : { tone: 'green', text: pdpSpecsCopy('promiseGreen') };

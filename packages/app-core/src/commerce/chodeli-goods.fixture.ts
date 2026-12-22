@@ -1,0 +1,73 @@
+/** Tên thật trong gian cho-deli (API công khai và catalog nhập 16/12), dùng cho spec. */
+export const CHODELI_CLEANING = [
+  'Nước Rửa Chén POWER Hương Chanh 3,5 Kg, 4 can/thùng (Thùng)',
+  'Nước Rửa Chén POWER Hương Chanh 9 Kg/can (Thùng)',
+  'Nước Rửa Chén Horeka Light 30 Lít/can (Thùng)',
+  'Nước Lau Sàn POWER Tinh Dầu Hoa Thiên Nhiên 3,5 Kg, 4 can/thùng (Thùng)',
+  'Nước Lau Sàn POWER Tinh Dầu Hoa Thiên Nhiên 9 Kg, 2 can/thùng (Thùng)',
+  'Nước Lau Sàn Light Hương Hoa 30 Lít/can (Thùng)',
+  'Nước Lau Kính Sky 5 Lít/can (Thùng)',
+  'Nước Giặt LAUNDRY CLEAN 20 Kg/can (Thùng)',
+  'Bột Giặt POWER Hương Nước Hoa 5.3 Kg, 2 túi/thùng (Thùng)',
+];
+
+export const CHODELI_SUPPLIES = [
+  'Găng Tay Cao Su (Thùng)',
+  'Găng Tay Cao Su Nitrile Đen Size L, hộp 100 cái, 10 hộp/thùng (Thùng)',
+  'Túi Rác cuộn đại 64*78cm 3 cuộn/lốc',
+  'Túi Rác cuộn trung 55*65cm 3 cuộn/lốc',
+];
+
+export const CHODELI_DRINKS = [
+  'Bia Heineken 0.0 250ml, 24 lon/thùng (Thùng)',
+  'Bia Sài Gòn Lager 330ml, 24 lon/thùng (Thùng)',
+  'Bia Tiger (Nâu) 330ml, 24 lon/thùng (Thùng)',
+  'Strongbow Lon Mix 3 mùi 330ml, 24 lon/thùng (Thùng)',
+  'CoCa Chai 390ml, 24 chai/thùng (Thùng)',
+  'Sting Dâu Lon 320ml, 24 lon/thùng (Thùng)',
+  'Revive 500ml, 24 chai/thùng (Thùng)',
+  'Soda Schweppes 320ml, 24 lon/thùng (Thùng)',
+  'Nước Tăng Lực Number One 330ml, 24 chai/thùng (Thùng)',
+  'Trà Bí Đao Wonderfarm 310ml, 24 lon/thùng (Thùng)',
+  'Trà C2 (Chanh) 355ml, 24 chai/thùng (Thùng)',
+  'Ca Phê Sữa G7 3in1 21 Gói X 16g, 24 hộp/thùng (Thùng)',
+  'Legend Cà Phê Sữa Đá 9 Gói x 25g, 24 hộp/thùng (Thùng)',
+];
+
+/** Món tươi, cùng các tên dễ nhầm với ba nhóm trên. */
+export const CHODELI_FOOD = [
+  'Tôm sú tươi 500g (Size 20-25c)',
+  'Mực lá làm sạch 500g',
+  'Thịt ba rọi rút sườn 500g',
+  'Cánh gà tươi sạch 500g',
+  'Trứng gà công nghiệp vĩ 10 quả',
+  'Rau muống cọng non 500g',
+  'Rau má nhỏ (kg)',
+  'Cà chua đỏ 1kg',
+  'Cà rốt tươi 1kg',
+  'Cà pháo xanh ( cà ngọt ) (kg)',
+  'Dưa leo tươi 1kg',
+  'Hành tây Đà Lạt 1kg',
+  'Bông cải trắng (kg)',
+  'Khoai tây nhí (kg)',
+  'Nấm đùi gà nhỏ, 200g/túi (Túi)',
+  'Lá trà xanh tươi (kg)',
+  'Xoài cát Hòa Lộc (kg)',
+  'Cam sành 3-4 trái/kg (kg)',
+  'Thanh long ruột đỏ (kg)',
+  'Dừa tươi nguyên vỏ',
+  'HS, Ốc móng tay, 30 - 40c/kg (kg)',
+  'HS, Cua đồng (kg)',
+  'HN, Ba rọi thường (kg)',
+  'GN, Đùi tỏi (kg)',
+  'BN, Nạm gầu (kg)',
+  'Bún sợi nhuyễn (kg)',
+  'Rau rừng (cóc, nhái, xị...) (kg)',
+  'Nước dừa (Lít)',
+  'Nước Mắm Nam Ngư 500ml, 24 chai/thùng (Thùng)',
+  'Nước Cốt Dừa Momcook 400ml, 24 lon/thùng (Thùng)',
+  'Bột Mì Táo Đỏ 500g, 20 gói/thùng (Thùng)',
+  'Mì Gói Giấy 2 Tôm Vị Hương 60g, 100 gói/thùng (Thùng)',
+  'Hạt Nêm Knorr 400g, 16 gói/thùng (Thùng)',
+  'Baking Soda (Cây Búa) 454g, 24 hộp/thùng (Thùng)',
+];
