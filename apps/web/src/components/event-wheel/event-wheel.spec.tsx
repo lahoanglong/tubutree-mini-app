@@ -135,6 +135,17 @@ describe('Trang quay quà (web)', () => {
     sessionStorage.clear();
   });
 
+  it('nguồn đã lưu bị hỏng: link mời mới vẫn được ghi', async () => {
+    sessionStorage.setItem('tubu_wheel_src', '{hong');
+    window.history.replaceState(null, '', '/quay-qua?src=fb-page&utm_campaign=tet');
+    const root = await openWheel();
+    m.post.mockReturnValue(new Promise(() => undefined));
+    await act(async () => click(button(root, 'QUAY NGAYCòn 3 lượt')));
+    expect(m.post.mock.calls.at(-1)![1]).toMatchObject({ source: 'fb-page', campaign: 'tet', platform: 'web' });
+    window.history.replaceState(null, '', '/quay-qua');
+    sessionStorage.clear();
+  });
+
   it('tài khoản chưa có SĐT: chữ cần thêm số; cờ gắn số bật thì hiện ô gắn số ngay tại trang', async () => {
     m.cfg = { isLoaded: true, phoneLinkEnabled: true };
     m.post.mockResolvedValue({ ...state({ tickets: 0, needsPhone: true, groups: [] }), welcomeText: '' });

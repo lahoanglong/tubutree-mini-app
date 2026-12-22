@@ -45,6 +45,14 @@ import { EventQuestsPanel } from '@/components/event-quests/quests-panel';
 const GO = { products: '/san-pham', checkin: '/tai-khoan/diem-xanh', invite: '/tai-khoan' };
 const SRC_KEY = 'tubu_wheel_src';
 
+function savedSource(): WheelAttribution {
+  try {
+    return JSON.parse(sessionStorage.getItem(SRC_KEY) ?? '{}') as WheelAttribution;
+  } catch {
+    return {};
+  }
+}
+
 /**
  * Nguồn mời của link đang mở; giữ trong phiên để bước đăng nhập (quay lại trang không còn `?src`) không làm mất nguồn. Link mời mới thay hẳn nguồn cũ;
  * dòng trong web (Tài khoản, sau khi đặt hàng) chỉ đổi `source`.
@@ -52,8 +60,7 @@ const SRC_KEY = 'tubu_wheel_src';
 function wheelSource(): WheelAttribution {
   try {
     const fresh = W.wheelAttributionFrom(new URLSearchParams(window.location.search));
-    const saved = JSON.parse(sessionStorage.getItem(SRC_KEY) ?? '{}') as WheelAttribution;
-    const now = isWheelEntrySource(fresh?.source) ? { ...saved, ...fresh } : (fresh ?? saved);
+    const now = fresh && !isWheelEntrySource(fresh.source) ? fresh : { ...savedSource(), ...fresh };
     if (fresh) sessionStorage.setItem(SRC_KEY, JSON.stringify(now));
     return { ...now, platform: 'web' };
   } catch {
