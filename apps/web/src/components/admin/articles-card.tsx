@@ -29,6 +29,7 @@ import { useConfirm } from '@/components/admin/confirm-dialog';
 import { ProductPicker } from '@/components/admin/product-picker';
 import { BTN_DANGER_OUTLINE, BTN_PRIMARY, BTN_SECONDARY, BTN_XS_DANGER, BTN_XS_SECONDARY, chipClass, Field, INPUT_CLASS, ListSkeleton, LoadError, Notice, ToneBadge } from '@/components/admin/ui';
 import { ClaimsPanel } from './article-claims-panel';
+import { ArticleLinkSuggestions } from './article-link-suggestions';
 import { ArticleTopicsCard } from './article-topics-card';
 import { cleanFaq, cleanSources, FaqEditor, faqIncomplete, SourcesEditor, sourcesIncomplete } from './article-list-editors';
 import {
@@ -277,6 +278,7 @@ function ArticleEditor({
   const [ack, setAck] = useState<ReadonlySet<string>>(new Set());
   const [slugTouched, setSlugTouched] = useState(id !== null);
   const [preview, setPreview] = useState(false);
+  const [showLinks, setShowLinks] = useState(false);
   const [msg, setMsg] = useState<AdminMsg | null>(notice);
   const shown = useToastedMessage(msg);
   // `updatedAt` bản mà form đang dựa vào: đặt lúc nạp bài và sau mỗi lần máy chủ trả bài về. Gửi kèm khi lưu và đăng để bài bị sửa ở nơi khác thì máy chủ báo 409.
@@ -557,6 +559,11 @@ function ArticleEditor({
                     {ai.isPending ? 'AI đang soạn… (tới 1 phút)' : 'AI soạn nháp'}
                   </button>
                 )}
+                {id && !readOnly && (
+                  <button type="button" className={BTN_XS_SECONDARY} onClick={() => setShowLinks((v) => !v)} aria-expanded={showLinks}>
+                    Gợi ý liên kết
+                  </button>
+                )}
                 <button type="button" className={BTN_XS_SECONDARY} onClick={() => setPreview((v) => !v)} aria-pressed={preview}>
                   {preview ? 'Sửa HTML' : 'Xem trước'}
                 </button>
@@ -578,6 +585,7 @@ function ArticleEditor({
                 placeholder={'<p>Đoạn mở đầu…</p>\n<h2>Mục 1</h2>\n<p>…</p>'}
               />
             )}
+            {id && !readOnly && showLinks && <ArticleLinkSuggestions articleId={id} version={version} bodyHtml={form.bodyHtml} disabled={busy} onInsert={(bodyHtml) => set({ bodyHtml })} />}
             <p className="mt-0.5 text-[11px] text-stone-500">
               Dùng thẻ p, h2, h3, ul, ol, li, strong, em, a, img, figure, blockquote, table. Máy chủ bỏ thẻ và thuộc tính khác (class, style, script, iframe) khi lưu. Muốn hiện thẻ
               sản phẩm giữa bài, gõ riêng một dòng <code>{'<p>{{product:slug-san-pham}}</p>'}</code> (slug ghi ở danh sách bên dưới).

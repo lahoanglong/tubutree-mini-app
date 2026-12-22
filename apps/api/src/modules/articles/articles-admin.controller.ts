@@ -50,6 +50,13 @@ export class ArticlesAdminController {
     return this.articles.adminGet(id);
   }
 
+  /** Gợi ý liên kết trong thân bài đã lưu: chỉ đọc. Mỗi lượt so với cả kho bài nên có trần riêng. */
+  @Get(':id/link-suggestions')
+  @Throttle({ default: { ttl: 60_000, limit: 20 } })
+  linkSuggestions(@Param('id') id: string) {
+    return this.articles.linkSuggestions(id);
+  }
+
   @Post()
   create(@Body() dto: CreateArticleDto, @CurrentUser('sub') adminId: string) {
     return this.articles.create(dto, adminId);

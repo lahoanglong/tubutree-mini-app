@@ -124,6 +124,16 @@ export interface ArticleTopicInput {
   isActive: boolean;
 }
 
+/** Một gợi ý của `GET /admin/articles/:id/link-suggestions` (`suggestArticleLinks` của API), tính trên thân bài đã lưu. */
+export interface ArticleLinkSuggestion {
+  kind: 'article' | 'topic' | 'product';
+  anchor: string;
+  context: string;
+  href: string;
+  label: string;
+  reason: string;
+}
+
 /** Thêm vào thân PATCH một bài: `warnAck` chỉ ADMIN sửa bài đang đăng gửi (máy chủ bỏ qua với bài chưa đăng); `expectedUpdatedAt` là phiên bản máy khách đã tải, khác bản đang lưu thì 409. */
 export interface ArticleSaveExtras {
   warnAck?: string[];
@@ -143,7 +153,9 @@ const AI_DRAFT_TIMEOUT_MS = 60_000;
 
 export const listAdminArticles = () => apiFetch<AdminArticleRow[]>(BASE);
 export const getAdminArticle = (id: string) => apiFetch<AdminArticle>(`${BASE}/${encodeURIComponent(id)}`);
-export const createArticle = (body: ArticleInput) => apiFetch<AdminArticle>(BASE, { method: 'POST', body });
+// wave-preflight-ignore mock-api-fallback: chỉ gọi khi bấm "Gợi ý liên kết"; spec tự mock
+export const listArticleLinkSuggestions = (id: string) => apiFetch<ArticleLinkSuggestion[]>(`${BASE}/${encodeURIComponent(id)}/link-suggestions`);
+export const createArticle =(body: ArticleInput) => apiFetch<AdminArticle>(BASE, { method: 'POST', body });
 export const updateArticle = (id: string, body: ArticleInput, extras: ArticleSaveExtras = {}) =>
   apiFetch<AdminArticle>(`${BASE}/${encodeURIComponent(id)}`, { method: 'PATCH', body: { ...body, ...extras } });
 export const submitArticle = (id: string) => apiFetch<AdminArticle>(`${BASE}/${encodeURIComponent(id)}/submit`, { method: 'POST' });

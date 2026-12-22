@@ -37,6 +37,11 @@ describe('gian hàng khu: gợi ý tìm kiếm, facets, đếm danh mục/thươ
     }
   });
 
+  it('generalShelfWhere: cờ bật thì trả điều kiện loại gian hàng khu, còn lại là điều kiện rỗng', async () => {
+    expect(await build(ON).svc.generalShelfWhere()).toEqual(HIDE);
+    for (const cfg of OFF_CASES) expect(await build(cfg).svc.generalShelfWhere()).toEqual({});
+  });
+
   it('suggest: tìm lỗi rơi về contains vẫn kèm điều kiện khu', async () => {
     const t = build(ON);
     (t.svc as unknown as { prisma: { $queryRaw: jest.Mock } }).prisma.$queryRaw.mockRejectedValue(new Error('x'));

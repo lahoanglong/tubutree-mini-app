@@ -340,6 +340,7 @@ const EXPECTED: Record<string, Access> = {
   'POST /admin/catalog-wp-images/:productId/restore': ADMIN_ONLY,
   'GET /admin/articles': [MARKETING],
   'GET /admin/articles/:id': [MARKETING],
+  'GET /admin/articles/:id/link-suggestions': [MARKETING],
   'POST /admin/articles': [MARKETING],
   'PATCH /admin/articles/:id': [MARKETING],
   'POST /admin/articles/:id/submit': [MARKETING],
