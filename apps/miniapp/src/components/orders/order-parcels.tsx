@@ -11,11 +11,11 @@ function ParcelRow({ card, onOpen }: { card: ParcelCard; onOpen: (code: string) 
   return (
     <li data-testid={`parcel-${card.code}`} data-kind={card.kind} aria-current={card.current ? 'true' : undefined}>
       <Box py={2} {...tap} style={card.current ? undefined : { cursor: 'pointer' }}>
-        <Box flex alignItems="baseline" justifyContent="space-between">
+        <Box flex alignItems="baseline" justifyContent="space-between" style={{ gap: 'var(--space-inline-sm)' }}>
           <Text variant="body-sm" as="div" style={{ fontWeight: 600 }}>
             {card.title}
           </Text>
-          <Text variant="caption" tone={card.current ? 'primary' : 'secondary'} as="div" numeric>
+          <Text variant="caption" tone={card.current ? 'primary' : 'secondary'} as="div" numeric style={{ whiteSpace: 'nowrap' }}>
             {card.current ? `${card.code} · ${fillCopy('parcel.here')}` : card.code}
           </Text>
         </Box>
