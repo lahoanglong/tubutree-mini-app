@@ -11,10 +11,12 @@ const m = vi.hoisted(() => ({ get: vi.fn(), phase: 'authenticated', cfg: {} as R
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
 vi.mock('@/lib/use-public-config', () => ({ usePublicConfig: () => m.cfg }));
 vi.mock('@/lib/core-http', () => ({ coreHttp: { get: m.get } }));
+vi.mock('@/lib/auth-context', () => ({ useAuth: () => ({ user: m.phase === 'authenticated' ? { id: 'u1' } : null }) }));
 vi.mock('@/lib/auth-phase', () => ({ useAuthPhase: () => m.phase, useAuthRestoring: () => false }));
 vi.mock('@/lib/shell-pathname', () => ({ useShellPathname: () => m.path }));
 vi.mock('@/components/newsletter-optin', () => ({ NewsletterOptIn: () => <p>nhận tin ưu đãi</p> }));
 
+import { wheelEntryQuery } from '@tubutree/app-core/commerce/wheel-entry';
 import { AccountShell } from '@/components/account/account-shell';
 import { OrderSuccess } from '@/components/checkout/order-success';
 import { WheelEntry } from './wheel-entry';
@@ -110,20 +112,21 @@ describe('Cột trái Tài khoản (từ md)', () => {
     </AccountShell>
   );
 
-  it('cờ bật, đang ở trang Tổng quan: mục vòng quay là mục CUỐI cột nên hiện muộn không đẩy mục nào', async () => {
-    const c = await mount(shell);
+  const known = (userId: string) => {
+    const qc = client();
+    qc.setQueryData(wheelEntryQuery({} as never, userId).queryKey, { open: true, gifts: 0 });
+    return qc;
+  };
+
+  it('câu trả lời trang Tổng quan đã lấy: mục vòng quay là mục CUỐI cột nên hiện muộn không đẩy mục nào; cột không tự gọi API', async () => {
+    const c = await mount(shell, known('u1'));
     const all = [...c.querySelectorAll('nav a')];
     expect(all[all.length - 1]!.getAttribute('href')).toBe('/quay-qua?src=tai-khoan');
+    expect(paths()).toEqual([]);
   });
 
-  it('trang con của Tài khoản: dùng câu trả lời đã có, không gọi thêm API', async () => {
-    const qc = client();
-    await mount(shell, qc);
-    const before = paths().length;
-    m.path = '/tai-khoan/vi-tubu';
-    const c = await mount(shell, qc);
-    expect(links(c)).toHaveLength(1);
-    expect(paths()).toHaveLength(before);
+  it('câu trả lời còn lại của tài khoản khác: không hiện', async () => {
+    expect(links(await mount(shell, known('u-khac')))).toHaveLength(0);
   });
 
   it('cờ tắt: không có mục, không gọi API', async () => {

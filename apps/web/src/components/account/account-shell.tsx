@@ -79,9 +79,9 @@ export function AccountShell({ children }: { children: ReactNode }) {
   const phase = useAuthPhase();
   const pathname = useShellPathname();
   const authed = phase === 'authenticated';
-  // Mục cuối cột: chờ API riêng nên về sau, đứng cuối thì không đẩy mục nào. Chỉ hỏi ở trang Tổng quan, trang con dùng câu trả lời đã có.
+  // Trang Tổng quan hỏi API, cột chỉ đọc lại; câu trả lời về muộn nên mục đứng cuối cột để không đẩy mục nào.
   const cfg = usePublicConfig(undefined, { enabled: authed });
-  const wheel = useWheelEntry('account', { on: authed && wheelEntryOn(cfg), fetch: pathname === '/tai-khoan' });
+  const wheel = useWheelEntry('account', { on: authed && wheelEntryOn(cfg), fetch: false });
   // Chỉ khi ĐANG KHÔI PHỤC một phiên có sẵn (cờ tubu_web_session) mới dựng khung hai cột với menu khung xương, để phiên về thì nội dung không
   // dịch ngang 264px. Phase 'loading' một mình không đủ: SSR và lần render đầu ai cũng 'loading', khách vãng lai sẽ thấy khung rồi nhảy.
   const restoring = useAuthRestoring();

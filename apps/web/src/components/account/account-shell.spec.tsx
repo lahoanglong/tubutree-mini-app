@@ -4,6 +4,7 @@ import { render, type Rendered } from '@/test-utils/dom';
 
 const mocks = vi.hoisted(() => ({ phase: 'authenticated', restoring: false, path: '/tai-khoan/vi-tubu' }));
 vi.mock('@/lib/auth-phase', () => ({ useAuthPhase: () => mocks.phase, useAuthRestoring: () => mocks.restoring }));
+vi.mock('@/lib/auth-context', () => ({ useAuth: () => ({ user: null }) }));
 vi.mock('@/lib/shell-pathname', () => ({ useShellPathname: () => mocks.path }));
 vi.mock('@/lib/route-map', () => ({ isWebRouteReady: (p: string) => p !== '/kho-qua/cua-toi' }));
 const features = vi.hoisted(() => ({ cashback: false }));

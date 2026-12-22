@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { HttpClient } from '../http';
 import { wheelAttributionFrom } from './event-wheel';
-import { wheelEntryOn, wheelEntryQuery, wheelEntryView } from './wheel-entry';
+import { isWheelEntrySource, wheelEntryOn, wheelEntryQuery, wheelEntryView } from './wheel-entry';
 
 const http = (get: (path: string) => unknown) => {
   const spy = vi.fn(async (p: string) => get(p));
@@ -20,14 +20,20 @@ describe('wheelEntryOn', () => {
 describe('wheelEntryQuery', () => {
   it('đã đăng nhập: hỏi sự kiện đang mở và đếm quà còn hạn', async () => {
     const h = http((p) => (p === '/event-wheel/active' ? { slug: 'noel' } : { gifts: [gift(), gift({ id: 'c2', live: false })] }));
-    expect(await wheelEntryQuery(h.client, true).queryFn()).toEqual({ open: true, gifts: 1 });
+    expect(await wheelEntryQuery(h.client, 'u1').queryFn()).toEqual({ open: true, gifts: 1 });
     expect(h.spy.mock.calls.map((c) => c[0]).sort()).toEqual(['/event-wheel/active', '/event-wheel/gifts']);
   });
 
   it('khách chưa đăng nhập: không gọi đường đọc quà (cần đăng nhập)', async () => {
     const h = http(() => ({ slug: null }));
-    expect(await wheelEntryQuery(h.client, false).queryFn()).toEqual({ open: false, gifts: 0 });
+    expect(await wheelEntryQuery(h.client, null).queryFn()).toEqual({ open: false, gifts: 0 });
     expect(h.spy.mock.calls.map((c) => c[0])).toEqual(['/event-wheel/active']);
+  });
+
+  it('mỗi tài khoản một ô nhớ đệm: người đăng nhập sau không thấy quà của người trước', () => {
+    const { client } = http(() => null);
+    const keys = ['u1', 'u2', null].map((id) => JSON.stringify(wheelEntryQuery(client, id).queryKey));
+    expect(new Set(keys).size).toBe(3);
   });
 
   it('một trong hai đường lỗi thì cả lượt đọc lỗi, để màn ẩn dòng', async () => {
@@ -36,8 +42,15 @@ describe('wheelEntryQuery', () => {
         if (p === bad) throw new Error('500');
         return p === '/event-wheel/active' ? { slug: 'noel' } : { gifts: [gift()] };
       });
-      await expect(wheelEntryQuery(h.client, true).queryFn()).rejects.toThrow('500');
+      await expect(wheelEntryQuery(h.client, 'u1').queryFn()).rejects.toThrow('500');
     }
+  });
+});
+
+describe('isWheelEntrySource', () => {
+  it('chỉ nhận nguồn của hai dòng trong app, không nhận nguồn của link mời', () => {
+    for (const s of ['tai-khoan', 'dat-hang-xong']) expect(isWheelEntrySource(s)).toBe(true);
+    for (const s of ['zalo-ads', 'share', '', null, undefined]) expect(isWheelEntrySource(s)).toBe(false);
   });
 });
 

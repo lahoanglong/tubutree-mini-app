@@ -16,8 +16,8 @@ import { Text } from '../ui/text';
  */
 export default function WheelEntry({ surface, icon }: { surface: WheelEntrySurface; icon?: ReactNode }) {
   const navigate = useNavigate();
-  const authed = useAuthStore((s) => s.status === 'authenticated');
-  const q = useQuery(wheelEntryQuery(coreHttp, authed));
+  const userId = useAuthStore((s) => (s.status === 'authenticated' ? (s.user?.id ?? null) : null));
+  const q = useQuery(wheelEntryQuery(coreHttp, userId));
   // Đơn vừa đặt có thể đã mang quà đi: ở màn này chờ câu trả lời mới, không vẽ số quà trong bộ nhớ đệm rồi lại gỡ.
   const view = q.isError || (surface === 'order' && !q.isFetchedAfterMount) ? null : wheelEntryView(q.data, surface);
   if (!view) return null;

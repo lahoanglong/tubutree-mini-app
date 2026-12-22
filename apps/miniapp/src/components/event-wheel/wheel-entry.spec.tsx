@@ -6,7 +6,7 @@ const m = vi.hoisted(() => ({ get: vi.fn(), navigate: vi.fn(), haptic: vi.fn() }
 vi.mock('zmp-ui', async (orig) => ({ ...(await orig<Record<string, unknown>>()), useNavigate: () => m.navigate }));
 vi.mock('../../services/core-http', () => ({ coreHttp: { get: m.get } }));
 vi.mock('../../utils/haptic', () => ({ haptic: m.haptic }));
-vi.mock('../../store/auth', () => ({ useAuthStore: (pick: (s: object) => unknown) => pick({ status: 'authenticated' }) }));
+vi.mock('../../store/auth', () => ({ useAuthStore: (pick: (s: object) => unknown) => pick({ status: 'authenticated', user: { id: 'u1' } }) }));
 
 import WheelEntry from './wheel-entry';
 

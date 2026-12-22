@@ -124,6 +124,17 @@ describe('Trang quay quà (web)', () => {
     sessionStorage.clear();
   });
 
+  it('đã vào từ link mời rồi quay lại bằng dòng ở Tài khoản: đổi nguồn theo màn, giữ chiến dịch và mã giới thiệu', async () => {
+    sessionStorage.setItem('tubu_wheel_src', JSON.stringify({ source: 'zalo-ads', campaign: 'noel', ref: 'ABC12' }));
+    window.history.replaceState(null, '', '/quay-qua?src=tai-khoan');
+    const root = await openWheel();
+    m.post.mockReturnValue(new Promise(() => undefined));
+    await act(async () => click(button(root, 'QUAY NGAYCòn 3 lượt')));
+    expect(m.post.mock.calls.at(-1)![1]).toMatchObject({ source: 'tai-khoan', campaign: 'noel', ref: 'ABC12', platform: 'web' });
+    window.history.replaceState(null, '', '/quay-qua');
+    sessionStorage.clear();
+  });
+
   it('tài khoản chưa có SĐT: chữ cần thêm số; cờ gắn số bật thì hiện ô gắn số ngay tại trang', async () => {
     m.cfg = { isLoaded: true, phoneLinkEnabled: true };
     m.post.mockResolvedValue({ ...state({ tickets: 0, needsPhone: true, groups: [] }), welcomeText: '' });

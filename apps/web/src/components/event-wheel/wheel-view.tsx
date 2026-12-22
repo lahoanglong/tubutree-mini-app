@@ -21,6 +21,7 @@ import {
 } from '@tubutree/app-core/api/event-wheel';
 import { errorStatus } from '@tubutree/app-core/api/error-status';
 import * as W from '@tubutree/app-core/commerce/event-wheel';
+import { isWheelEntrySource } from '@tubutree/app-core/commerce/wheel-entry';
 import * as FX from '@tubutree/app-core/commerce/wheel-fx';
 import { WHEEL_CTA, wheelFacePalette, wheelSpinButton, wheelStageBackground, wheelSubline } from '@tubutree/app-core/commerce/wheel-face';
 import { Volume2, VolumeX } from 'lucide-react';
@@ -44,13 +45,17 @@ import { EventQuestsPanel } from '@/components/event-quests/quests-panel';
 const GO = { products: '/san-pham', checkin: '/tai-khoan/diem-xanh', invite: '/tai-khoan' };
 const SRC_KEY = 'tubu_wheel_src';
 
-/** Nguồn mời của link đang mở; giữ trong phiên để bước đăng nhập (quay lại trang không còn `?src`) không làm mất nguồn. */
+/**
+ * Nguồn mời của link đang mở; giữ trong phiên để bước đăng nhập (quay lại trang không còn `?src`) không làm mất nguồn. Link mời mới thay hẳn nguồn cũ;
+ * dòng trong web (Tài khoản, sau khi đặt hàng) chỉ đổi `source`.
+ */
 function wheelSource(): WheelAttribution {
   try {
     const fresh = W.wheelAttributionFrom(new URLSearchParams(window.location.search));
-    if (fresh) sessionStorage.setItem(SRC_KEY, JSON.stringify(fresh));
-    const saved = sessionStorage.getItem(SRC_KEY);
-    return { ...(saved ? (JSON.parse(saved) as WheelAttribution) : {}), platform: 'web' };
+    const saved = JSON.parse(sessionStorage.getItem(SRC_KEY) ?? '{}') as WheelAttribution;
+    const now = isWheelEntrySource(fresh?.source) ? { ...saved, ...fresh } : (fresh ?? saved);
+    if (fresh) sessionStorage.setItem(SRC_KEY, JSON.stringify(now));
+    return { ...now, platform: 'web' };
   } catch {
     return { platform: 'web' };
   }

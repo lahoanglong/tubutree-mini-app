@@ -4,18 +4,20 @@ import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronRight, Gift } from 'lucide-react';
 import { wheelEntryQuery, wheelEntryView, type WheelEntrySurface } from '@tubutree/app-core/commerce/wheel-entry';
+import { useAuth } from '@/lib/auth-context';
 import { useAuthPhase } from '@/lib/auth-phase';
 import { coreHttp } from '@/lib/core-http';
 import { Icon, Text } from '@/components/mini';
 
 /**
- * Lối vào trang quay cho một màn; null khi cờ tắt (`on`), chưa biết, không có gì hoặc lỗi. `fetch: false` chỉ đọc câu trả lời đã có trong bộ nhớ
- * đệm: cột trái Tài khoản nằm ở mọi trang con, không để mỗi trang gọi thêm hai API.
+ * Lối vào trang quay cho một màn; null khi cờ tắt (`on`), chưa biết, không có gì hoặc lỗi. `fetch: false` chỉ đọc câu trả lời trang Tổng quan đã
+ * lấy: cột trái Tài khoản nằm ở mọi trang con, để cột tự hỏi thì Tổng quan gọi API hai lượt và mỗi trang con gọi thêm một lượt.
  */
 export function useWheelEntry(surface: WheelEntrySurface, { on, fetch = true }: { on: boolean; fetch?: boolean }) {
   const phase = useAuthPhase();
+  const { user } = useAuth();
   const known = phase === 'authenticated' || phase === 'guest';
-  const q = useQuery({ ...wheelEntryQuery(coreHttp, phase === 'authenticated'), enabled: on && fetch && known });
+  const q = useQuery({ ...wheelEntryQuery(coreHttp, phase === 'authenticated' ? (user?.id ?? null) : null), enabled: on && fetch && known });
   // Đơn vừa đặt có thể đã mang quà đi: ở màn này chờ câu trả lời mới, không vẽ số quà trong bộ nhớ đệm rồi lại gỡ.
   if (!on || !known || q.isError || (surface === 'order' && !q.isFetchedAfterMount)) return null;
   return wheelEntryView(q.data, surface);

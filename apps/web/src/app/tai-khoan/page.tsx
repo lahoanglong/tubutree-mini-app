@@ -188,7 +188,7 @@ function AccountContent() {
     if (wantsReferral && referralReady) referralRef.current?.scrollIntoView?.({ block: 'start' });
   }, [wantsReferral, referralReady]);
   const cfgQ = useQuery({ ...publicConfigQuery(coreHttp), enabled: authed });
-  const wheel = useWheelEntry('account', { on: wheelEntryOn(cfgQ.data) });
+  const wheel = useWheelEntry('account', { on: authed && wheelEntryOn(cfgQ.data) });
   const chatEnabled = cfgQ.data?.chat?.enabled === true;
   const scanOn = cfgQ.data?.loyalty?.marketplaceClaimEnabled === true && isWebRouteReady('/quet-ma');
   const chatSummaryQ = useQuery({ ...supportChatSummaryQuery(coreHttp), enabled: authed && chatEnabled });

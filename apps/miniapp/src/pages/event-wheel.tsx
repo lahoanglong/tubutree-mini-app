@@ -3,6 +3,7 @@ import { Page, useNavigate } from 'zmp-ui';
 import { errorStatus } from '@tubutree/app-core/api/error-status';
 import type { WheelAttribution, WheelGift, WheelMission, WheelOutcome, WheelResult, WheelState } from '@tubutree/app-core/api/event-wheel';
 import * as W from '@tubutree/app-core/commerce/event-wheel';
+import { isWheelEntrySource } from '@tubutree/app-core/commerce/wheel-entry';
 import * as FX from '@tubutree/app-core/commerce/wheel-fx';
 import { WHEEL_CTA, wheelFacePalette, wheelSpinButton, wheelStageBackground, wheelSubline } from '@tubutree/app-core/commerce/wheel-face';
 import { Volume2, VolumeX } from 'lucide-react';
@@ -32,13 +33,13 @@ const at = (slug: string) => `events/${encodeURIComponent(slug)}`;
 const post = <T,>(path: string, body?: unknown) => coreHttp.post<T>(`/event-wheel/${path}`, body);
 const mission = (slug: string, code: string, verb: string) => post<WheelState>(`missions/${encodeURIComponent(code)}/${verb}`, { slug });
 
-/** Nguồn gửi kèm lượt quay và lệnh nhận quà: `?src=` của chính link vào trang (dòng ở Tài khoản, sau khi đặt hàng), không có thì nguồn mở app của phiên. Trường trống bỏ đi. */
+/** Nguồn mở app của phiên (src, utm, mã giới thiệu) gửi kèm lượt quay và lệnh nhận quà; đi từ dòng trong app (`?src=` của `search`) thì `source` là màn đó. Trường trống bỏ đi. */
 function wheelSource(search?: string): WheelAttribution {
-  const here = W.wheelAttributionFrom(new URLSearchParams(search));
-  if (here) return { ...here, platform: 'miniapp' };
+  const src = new URLSearchParams(search).get('src');
   const a = getSessionAttribution();
   const out: WheelAttribution = { platform: 'miniapp' };
-  if (a?.source) out.source = a.source;
+  if (src && isWheelEntrySource(src)) out.source = src;
+  else if (a?.source) out.source = a.source;
   if (a?.campaign) out.campaign = a.campaign;
   if (a?.medium) out.medium = a.medium;
   if (a?.refCode) out.ref = a.refCode;
