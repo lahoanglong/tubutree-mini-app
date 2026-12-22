@@ -12,8 +12,9 @@ import {
 } from '../wallet/referral-reward';
 import { firstOrderLotKey, loadPointExpiryTxns, lotRecoverable } from '../loyalty/loyalty-expiry.service';
 import type { ReferralNotice } from '../wallet/referral-notify';
-import { firstOrderBlockReason, vnMonthStart, type FirstOrderBlockReason } from './first-order-guard';
+import { vnMonthStart, type FirstOrderBlockReason } from './first-order-guard';
 import { FIRST_ORDER_DEBT_PREFIX, FIRST_ORDER_REFEREE_PREFIX, FIRST_ORDER_REFERRER_PREFIX, FIRST_ORDER_REVOKE_PREFIX } from './first-order-reasons';
+import { referralPairBlockReason } from './referral-pair-guard';
 import { grantReferralVoucher, type ReferralVoucherOutcome } from './referral-voucher';
 import { referrerGrantCount, revokedReferrerGrantCount } from './referrer-grants';
 import { readViralRules, type ConfigReader, type ViralRules } from './viral-config';
@@ -38,9 +39,6 @@ import { readViralRules, type ConfigReader, type ViralRules } from './viral-conf
  * lúc xét. Ngoại lệ: gộp phiên khách cắt liên kết tự mời hay tạo vòng thì thu hồi (revokeFirstOrderRewardOnMerge).
  */
 export { FIRST_ORDER_DEBT_PREFIX, FIRST_ORDER_REFEREE_PREFIX, FIRST_ORDER_REFERRER_PREFIX, FIRST_ORDER_REVOKE_PREFIX, revokedReferrerGrantCount };
-
-/** Số đơn gần nhất của người mời đem so địa chỉ giao và IP. */
-const REFERRER_ORDER_SAMPLE = 50;
 
 export type FirstOrderSkip = 'OFF' | 'NOT_ELIGIBLE' | 'NO_REFERRER' | 'REFERRER_INELIGIBLE' | 'REFEREE_INELIGIBLE' | 'GUEST' | 'ALREADY' | 'NOT_FIRST' | 'CAPPED';
 
@@ -75,11 +73,6 @@ export interface FirstOrderDeps {
 type Db = Prisma.TransactionClient;
 
 const sampleOwner = (metadata: unknown): boolean => (metadata as { sampleStorefront?: unknown } | null)?.sampleStorefront === true;
-
-async function zaloIdsOf(db: Db, userId: string, own: string | null): Promise<string[]> {
-  const merged = await db.user.findMany({ where: { mergedIntoId: userId }, select: { zaloId: true }, take: 20 });
-  return [own, ...merged.map((m) => m.zaloId)].filter((z): z is string => typeof z === 'string' && z !== '');
-}
 
 /**
  * Đơn đầu đạt mốc của `refereeId` (createdAt, id) trong các đơn đã giao, kể cả đơn giao rồi bị trả (RETURNED, hoặc còn DELIVERED nhưng đã
@@ -205,31 +198,12 @@ async function evaluate(deps: FirstOrderDeps, rules: ViralRules, orderId: string
     });
     if (usedOrder) return { status: 'SKIPPED', reason: 'ALREADY' };
 
-    const [addresses, referrerOrders, referrerZalo, refereeZalo] = await Promise.all([
-      tx.address.findMany({
-        where: { userId: referrerId },
-        select: { phone: true, street: true, ward: true, wardCode: true, district: true, province: true },
-      }),
-      tx.order.findMany({
-        where: { userId: referrerId },
-        orderBy: { createdAt: 'desc' },
-        take: REFERRER_ORDER_SAMPLE,
-        select: { createdAt: true, shippingAddress: true, placedIpHash: true, guestIpHash: true },
-      }),
-      zaloIdsOf(tx, referrerId, referrer.zaloId),
-      zaloIdsOf(tx, refereeId, referee.zaloId),
-    ]);
-    const blocked = firstOrderBlockReason({
-      referrer: {
-        id: referrerId,
-        phone: referrer.phone,
-        zaloIds: referrerZalo,
-        addresses,
-        orders: referrerOrders.map((o) => ({ createdAt: o.createdAt, shippingAddress: o.shippingAddress, ipHashes: [o.placedIpHash, o.guestIpHash] })),
-      },
-      referee: { id: refereeId, phone: referee.phone, zaloIds: refereeZalo, guestPhone: order.guestPhone },
-      order: { createdAt: order.createdAt, shippingAddress: order.shippingAddress, ipHashes: [order.placedIpHash, order.guestIpHash] },
-    });
+    const blocked = await referralPairBlockReason(
+      tx,
+      { id: referrerId, phone: referrer.phone, zaloId: referrer.zaloId },
+      { id: refereeId, phone: referee.phone, zaloId: referee.zaloId },
+      [order],
+    );
     if (blocked) return { status: 'BLOCKED', reason: blocked };
 
     // Khoá người mời rồi mới đếm trần tháng: hai đơn đầu của hai bạn khác nhau giao cùng lúc không cùng đọc một số đếm cũ.

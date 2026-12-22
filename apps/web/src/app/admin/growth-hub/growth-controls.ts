@@ -225,6 +225,8 @@ export const GROWTH_GROUPS: GrowthGroup[] = [
         max: 100_000,
         fallback: 5_000,
       },
+      sharedSwitch('referral.order2_guard_enabled', { needsRow: true }),
+      { kind: 'number', key: 'referral.order2_monthly_cap', label: 'Thưởng đơn thứ 2: số bạn tối đa mỗi người mời mỗi tháng', hint: 'Tính theo tháng giờ Việt Nam, chỉ khi công tắc chống tự mời ở trên bật. 0 = không giới hạn.', unit: 'bạn', min: 0, max: 1_000, fallback: 0, needsRow: true },
       {
         kind: 'switch',
         key: 'growth.referral_viral_enabled',
