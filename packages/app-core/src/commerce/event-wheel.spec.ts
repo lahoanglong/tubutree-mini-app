@@ -57,6 +57,10 @@ describe('chữ trang quay (bản nháp 20/12 phần 2f)', () => {
     );
   });
 
+  it('vòng quay đóng mà khách còn quà: nói rõ vẫn nhận được', () => {
+    expect(wheelCopy.giftsOnly).toBe('Vòng quay đã đóng. Quà còn hạn vẫn giao kèm đơn của bạn với giá 0đ.');
+  });
+
   it('đã hết hay chưa mở: so với endsAt', () => {
     expect(wheelEnded(ev, Date.parse('2027-01-01T00:00:00+07:00'))).toBe(true);
     expect(wheelEnded(ev, Date.parse('2026-12-31T23:59:00+07:00'))).toBe(false);

@@ -763,7 +763,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     description: 'Trang /quay-qua và /su-kien/<đường-dẫn> (Mini App và web): khách quay nhận Điểm Xanh, mã giảm giá hoặc quà hiện vật 0đ giao kèm đơn. Sự kiện, giải và nhiệm vụ cấu hình ở trang Sự kiện quay quà.',
     fallback: false,
     onWarning: 'Sự kiện đang bật và trong thời gian chạy sẽ mở cho khách ngay. Kiểm trước số suất quà hiện vật, tồn kho quà và mã giảm giá mẫu: quà hiện vật là hàng thật xuất kho.',
-    offWarning: 'Trang vòng quay đóng, quà trong Túi quà tạm không gắn được vào đơn mới. Lượt quay, quà đã trúng và đơn đã đặt không bị xoá.',
+    offWarning: 'Khách không quay, nhận lượt hay mở rương được nữa. Quà đã trúng còn hạn vẫn xem, bỏ vào giỏ và đặt đơn được, nên quà vẫn xuất kho và mức miễn phí giao đi kèm quà vẫn áp dụng tới khi quà hết hạn.',
   },
   {
     key: 'event_quests.enabled',

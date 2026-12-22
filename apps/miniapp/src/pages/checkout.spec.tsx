@@ -1816,6 +1816,16 @@ describe('CheckoutPage — không báo giá khi chưa có hàng (R5-BUYER-5)', (
     expect(mocks.checkoutQuote).not.toHaveBeenCalled();
   });
 
+  it('giỏ rỗng nhưng còn quà vòng quay, cờ event_wheel tắt: vẫn báo giá để đặt đơn nhận quà', async () => {
+    const gift = { claimId: 'c1', label: 'Ly tre', productName: 'Ly tre', imageUrl: null, expiresAt: '2027-01-05T00:00:00Z', freeshipThresholdVnd: 199_000, flatFee: 19_000, freeLine: 'a', moreLine: 'b' };
+    mocks.getCart.mockResolvedValue({ ...CART, items: [], itemCount: 0, subtotal: 0 });
+    mocks.coreGet.mockImplementation(async (url: string) => (url === '/event-wheel/cart-gift' ? { gift, suggestions: [] } : null));
+    renderPage();
+    await waitFor(() => expect(mocks.checkoutQuote).toHaveBeenCalled());
+    expect(screen.queryByText(viCopy.cart.emptyHeading)).toBeNull();
+    mocks.coreGet.mockReset();
+  });
+
   it('địa chỉ về trước giỏ: chưa báo giá cho tới khi giỏ tải xong và có hàng', async () => {
     let resolveCart!: (v: typeof CART) => void;
     mocks.getCart.mockReturnValue(new Promise((r) => (resolveCart = r)));
@@ -4319,7 +4329,7 @@ describe('CheckoutPage — ô nhận hành trình đơn qua Zalo (wave tubu-mss-
     renderPage();
     const body = await placeOrderClick();
     expect(screen.queryByRole('checkbox', { name: /Nhận hành trình đơn hàng qua Zalo/ })).toBeNull();
-    expect(mocks.coreGet).not.toHaveBeenCalled();
+    expect(mocks.coreGet).not.toHaveBeenCalledWith('/config/order-zalo');
     expect('orderZaloConsent' in body).toBe(false);
   });
 

@@ -443,6 +443,86 @@ describe('Trang quay quà (web): hiệu ứng, mở quà, chia sẻ', () => {
   });
 });
 
+describe('Vòng quay đóng mà khách còn quà (web)', () => {
+  const NONE = 'Hiện chưa có sự kiện quay quà nào.';
+  const GIFTS = '/event-wheel/gifts';
+  const gift = (over: object = {}) => ({ id: 'c9', label: 'Ly tre', status: 'AVAILABLE', expiresAt: '2027-01-05T00:00:00Z', live: true, sub: 'Còn 5 ngày để nhận', ...over });
+  const serve = (gifts: object[] | Error) =>
+    m.get.mockImplementation(async (url: string) => {
+      if (url === '/event-wheel/active') return { slug: null };
+      if (url === GIFTS && !(gifts instanceof Error)) return { gifts };
+      throw gifts instanceof Error ? gifts : new Error(`lạ: ${url}`);
+    });
+  const httpError = (status: number, message: string) => Object.assign(new Error(message), { status });
+  const open = async (slug?: string) => {
+    const root = render(<EventWheelView slug={slug} />);
+    for (let i = 0; i < 4; i += 1) await flush();
+    return root;
+  };
+
+  it('hết sự kiện: /quay-qua hiện Túi quà, bấm Nhận quà ngay đưa đúng món vào giỏ rồi mở giỏ', async () => {
+    serve([gift()]);
+    m.post.mockResolvedValue({ ok: true });
+    const root = await open();
+    expect(root.textContent).toContain('Túi quà của tôi');
+    expect(root.textContent).toContain('Còn 5 ngày để nhận');
+    expect(root.textContent).not.toContain(NONE);
+    expect(root.querySelector('[data-testid=wheel]')).toBeNull();
+    await act(async () => click(button(root, 'Nhận quà ngay')));
+    expect(m.post).toHaveBeenCalledWith('/event-wheel/gifts/c9/cart', expect.objectContaining({ on: true, platform: 'web' }));
+    expect(m.push).toHaveBeenCalledWith('/gio-hang');
+  });
+
+  it('cờ tắt, mở link /su-kien/<slug>: 404 thì vẫn hiện Túi quà; quà đang trong giỏ chỉ mở giỏ', async () => {
+    serve([gift({ status: 'IN_CART' })]);
+    m.post.mockRejectedValue(httpError(404, 'Sự kiện chưa mở hoặc đã kết thúc.'));
+    const root = await open('christmas-2026');
+    expect(root.textContent).toContain('Ly tre');
+    m.post.mockClear();
+    await act(async () => click(button(root, 'Xem giỏ')));
+    expect(m.post).not.toHaveBeenCalled();
+    expect(m.push).toHaveBeenCalledWith('/gio-hang');
+  });
+
+  it('khách không có quà: thấy đúng câu như cũ', async () => {
+    serve([]);
+    const root = await open();
+    expect(root.textContent).toContain(NONE);
+    expect(root.textContent).not.toContain('Túi quà');
+  });
+
+  it('khách chưa đăng nhập: thấy như cũ, không hỏi Túi quà', async () => {
+    m.phase = 'guest';
+    serve([gift()]);
+    const root = await open();
+    expect(root.textContent).toContain(NONE);
+    expect(m.get).not.toHaveBeenCalledWith(GIFTS);
+  });
+
+  it('máy chủ lỗi 500: báo lỗi thật, không nói vòng quay đã đóng', async () => {
+    serve([gift()]);
+    m.post.mockRejectedValue(httpError(500, 'Máy chủ đang bận'));
+    const root = await open('christmas-2026');
+    expect(root.textContent).toContain('Máy chủ đang bận');
+    expect(root.textContent).not.toContain('Túi quà');
+  });
+
+  it('hỏi Túi quà bị lỗi: báo lỗi, không nói là không có sự kiện (khách còn quà sẽ tưởng mất)', async () => {
+    serve(new Error('mất mạng'));
+    const root = await open();
+    expect(root.textContent).toContain('mất mạng');
+    expect(root.textContent).not.toContain(NONE);
+  });
+
+  it('hai quà cùng tên: bấm món nào đưa đúng món đó vào giỏ', async () => {
+    serve([gift({ id: 'moi' }), gift({ id: 'cu' })]);
+    m.post.mockResolvedValue({ ok: true });
+    const root = await open();
+    await act(async () => click([...root.querySelectorAll('button')].filter((b) => b.textContent === 'Nhận quà ngay')[1]!));
+    expect(m.post.mock.calls.at(-1)![0]).toBe('/event-wheel/gifts/cu/cart');
+  });
+});
+
 describe('Mặt vòng quay "Đèn lễ hội" (web)', () => {
   const rich = () => {
     const s = state();

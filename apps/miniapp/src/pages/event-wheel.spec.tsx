@@ -398,6 +398,65 @@ describe('Trang quay quà (Mini App): hiệu ứng, mở quà, chia sẻ Zalo', 
   });
 });
 
+describe('Vòng quay đóng mà khách còn quà (Mini App)', () => {
+  const NONE = 'Hiện chưa có sự kiện quay quà nào.';
+  const GIFTS = '/event-wheel/gifts';
+  const gift = (over: object = {}) => ({ id: 'c9', label: 'Ly tre', status: 'AVAILABLE', expiresAt: '2027-01-05T00:00:00Z', live: true, sub: 'Còn 5 ngày để nhận', ...over });
+  const httpError = (status: number, message: string) => Object.assign(new Error(message), { response: { status } });
+  const serve = (gifts: object[] | Error) =>
+    m.get.mockImplementation(async (url: string) => {
+      if (url === '/event-wheel/active') return { slug: null };
+      if (url === GIFTS && !(gifts instanceof Error)) return { gifts };
+      throw gifts instanceof Error ? gifts : new Error(`lạ: ${url}`);
+    });
+
+  it('hết sự kiện: /quay-qua hiện Túi quà, bấm Nhận quà ngay đưa đúng món vào giỏ rồi mở giỏ', async () => {
+    serve([gift({ id: 'moi' }), gift()]);
+    m.post.mockResolvedValue({ ok: true });
+    render(<EventWheelPage path="/quay-qua" />);
+    const take = await screen.findAllByRole('button', { name: 'Nhận quà ngay' });
+    expect(screen.getByText('Túi quà của tôi')).toBeInTheDocument();
+    expect(screen.queryByText(NONE)).toBeNull();
+    expect(screen.queryByTestId('wheel')).toBeNull();
+    await act(async () => fireEvent.click(take[1]!));
+    expect(m.post).toHaveBeenLastCalledWith('/event-wheel/gifts/c9/cart', expect.objectContaining({ on: true, platform: 'miniapp' }));
+    expect(m.navigate).toHaveBeenCalledWith('/cart');
+  });
+
+  it('cờ tắt, mở link /su-kien/<slug>: 404 thì vẫn hiện Túi quà; quà đang trong giỏ chỉ mở giỏ', async () => {
+    serve([gift({ status: 'IN_CART' })]);
+    m.post.mockRejectedValue(httpError(404, 'Sự kiện chưa mở hoặc đã kết thúc.'));
+    render(<EventWheelPage path="/su-kien/christmas-2026" />);
+    const go = await screen.findByRole('button', { name: 'Xem giỏ' });
+    m.post.mockClear();
+    await act(async () => fireEvent.click(go));
+    expect(m.post).not.toHaveBeenCalled();
+    expect(m.navigate).toHaveBeenCalledWith('/cart');
+  });
+
+  it('khách không có quà: thấy đúng câu như cũ', async () => {
+    serve([]);
+    render(<EventWheelPage path="/quay-qua" />);
+    expect(await screen.findByText(NONE)).toBeInTheDocument();
+    expect(screen.queryByText('Túi quà của tôi')).toBeNull();
+  });
+
+  it('máy chủ lỗi 500: báo lỗi thật, không hỏi Túi quà', async () => {
+    serve([gift()]);
+    m.post.mockRejectedValue(httpError(500, 'Máy chủ đang bận'));
+    render(<EventWheelPage path="/su-kien/christmas-2026" />);
+    expect(await screen.findByText('Máy chủ đang bận')).toBeInTheDocument();
+    expect(m.get).not.toHaveBeenCalledWith(GIFTS);
+  });
+
+  it('hỏi Túi quà bị lỗi: báo lỗi, không nói là không có sự kiện', async () => {
+    serve(httpError(500, 'Máy chủ đang bận'));
+    render(<EventWheelPage path="/quay-qua" />);
+    expect(await screen.findByText('Máy chủ đang bận')).toBeInTheDocument();
+    expect(screen.queryByText(NONE)).toBeNull();
+  });
+});
+
 describe('Mặt vòng quay "Đèn lễ hội" (Mini App)', () => {
   const rich = () => {
     const s = state();

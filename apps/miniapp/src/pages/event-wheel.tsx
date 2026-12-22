@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Page, useNavigate } from 'zmp-ui';
-import type { WheelAttribution, WheelMission, WheelOutcome, WheelResult, WheelState } from '@tubutree/app-core/api/event-wheel';
+import { errorStatus } from '@tubutree/app-core/api/error-status';
+import type { WheelAttribution, WheelGift, WheelMission, WheelOutcome, WheelResult, WheelState } from '@tubutree/app-core/api/event-wheel';
 import * as W from '@tubutree/app-core/commerce/event-wheel';
 import * as FX from '@tubutree/app-core/commerce/wheel-fx';
 import { WHEEL_CTA, wheelFacePalette, wheelSpinButton, wheelStageBackground, wheelSubline } from '@tubutree/app-core/commerce/wheel-face';
@@ -10,6 +11,7 @@ import { isAllowedExternalUrl, openExternal, shareWebLink } from '../services/zm
 import { useAuthStore } from '../store/auth';
 import { haptic } from '../utils/haptic';
 import { sfx, useSfxMuted } from '../utils/sfx';
+import { GiftBag } from '../components/event-wheel/gift-bag';
 import { WinArt } from '../components/event-wheel/win-art';
 import { PrizeGlyph, PrizeMedallion, WheelFace } from '../components/event-wheel/wheel-face';
 import { copyText } from '../utils/clipboard';
@@ -60,6 +62,7 @@ export default function EventWheelPage({ path }: { path: string }) {
   const navigate = useNavigate();
   const { notify } = useNotify();
   const [st, setSt] = useState<WheelState | null>(null);
+  const [leftGifts, setLeftGifts] = useState<WheelGift[]>([]);
   const [error, setError] = useState('');
   const [angle, setAngle] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -102,16 +105,36 @@ export default function EventWheelPage({ path }: { path: string }) {
     setSt(next);
   };
   const fail = (e: unknown) => notify({ text: getErrorMessage(e), type: 'error' });
+  const take = async (gift?: WheelGift) => {
+    if (!gift) return;
+    try {
+      // Quà trúng đã tự vào giỏ: chỉ mở giỏ.
+      if (gift.status !== 'IN_CART') await post(`gifts/${gift.id}/cart`, { ...wheelSource(), on: true });
+      navigate('/cart');
+    } catch (e) {
+      fail(e);
+    }
+  };
 
   useEffect(() => {
     if (phase !== 'authenticated') return;
     const named = path.startsWith('/su-kien/') ? decodeURIComponent(path.slice(9)) : null;
+    setLeftGifts([]);
+    // Vòng quay đóng (hết sự kiện, về nháp, cờ tắt): khách còn quà thì hiện Túi quà, không thì báo `text`.
+    const closed = async (text: string) => {
+      setLeftGifts((await coreHttp.get<{ gifts: WheelGift[] }>('/event-wheel/gifts')).gifts);
+      setError(text);
+    };
     (named ? Promise.resolve({ slug: named }) : coreHttp.get<{ slug: string | null }>('/event-wheel/active'))
       .then((r) => {
-        if (!r.slug) throw new Error('Hiện chưa có sự kiện quay quà nào.');
-        return post<WheelState & { welcomeText: string }>(`${at(r.slug)}/enter`);
+        if (!r.slug) return closed('Hiện chưa có sự kiện quay quà nào.');
+        return post<WheelState & { welcomeText: string }>(`${at(r.slug)}/enter`).catch((e: unknown) => {
+          if (errorStatus(e) !== 404) throw e;
+          return closed(getErrorMessage(e));
+        });
       })
       .then((s) => {
+        if (!s) return;
         apply(s);
         if (s.welcomeText) notify({ text: s.welcomeText, type: 'success', duration: 5000 });
       })
@@ -129,7 +152,13 @@ export default function EventWheelPage({ path }: { path: string }) {
     return (
       <Page style={canvas}>
         <PageHeader title="Quay quà" />
-        {phase !== 'authenticated' ? <AuthPhaseView phase={phase} /> : <p role="status" className="text-center" style={card}>{error || 'Đang mở vòng quay…'}</p>}
+        {phase !== 'authenticated' ? (
+          <AuthPhaseView phase={phase} />
+        ) : leftGifts.length > 0 ? (
+          <GiftBag gifts={leftGifts} note={W.wheelCopy.giftsOnly} onTake={take} />
+        ) : (
+          <p role="status" className="text-center" style={card}>{error || 'Đang mở vòng quay…'}</p>
+        )}
       </Page>
     );
   }
@@ -198,18 +227,7 @@ export default function EventWheelPage({ path }: { path: string }) {
       setBusy(false);
     }
   };
-  const liveGift = (label?: string) => me.gifts.find((g) => (g.status === 'AVAILABLE' || g.status === 'IN_CART') && (!label || g.label === label));
-  const take = async (label?: string) => {
-    const gift = liveGift(label);
-    if (!gift) return;
-    try {
-      // Quà trúng đã tự vào giỏ: chỉ mở giỏ.
-      if (gift.status !== 'IN_CART') await post(`gifts/${gift.id}/cart`, { ...wheelSource(), on: true });
-      navigate('/cart');
-    } catch (e) {
-      fail(e);
-    }
-  };
+  const liveGift = (label: string) => me.gifts.find((g) => (g.status === 'AVAILABLE' || g.status === 'IN_CART') && g.label === label);
   const act = async (m: WheelMission, a: { kind: string }) => {
     try {
       if (a.kind === 'go') {
@@ -316,20 +334,7 @@ export default function EventWheelPage({ path }: { path: string }) {
           )}
         </div>
       )}
-      {me.gifts.length > 0 && (
-        <div style={card}>
-          <h3 style={h2}>Túi quà của tôi</h3>
-          {me.gifts.map((g) => (
-            <div key={g.id} className={row} style={tall}>
-              <span style={grow}>
-                {g.label}
-                <small style={sub}>{g.sub}</small>
-              </span>
-              {g.live && <Button onPress={() => take(g.label)}>{g.status === 'IN_CART' ? 'Xem giỏ' : 'Nhận quà ngay'}</Button>}
-            </div>
-          ))}
-        </div>
-      )}
+      {me.gifts.length > 0 && <GiftBag gifts={me.gifts} onTake={take} />}
       {me.groups.map((g) => {
         const items = g.items.map((m) => {
           const a = W.missionNow(m, Date.now() - loadedAt.current);
@@ -373,7 +378,7 @@ export default function EventWheelPage({ path }: { path: string }) {
         description={win?.line ?? ''}
         footer={
           <>
-            <Button fullWidth size="lg" onPress={() => (win?.type === 'PHYSICAL_GIFT' ? take(win.label) : setWin(null))}>
+            <Button fullWidth size="lg" onPress={() => (win?.type === 'PHYSICAL_GIFT' ? take(liveGift(win.label)) : setWin(null))}>
               {win?.type !== 'PHYSICAL_GIFT' ? (me.tickets > 0 ? `Quay tiếp · còn ${me.tickets} lượt` : 'Quay tiếp') : liveGift(win.label)?.status === 'IN_CART' ? W.wheelCopy.viewCart : 'Nhận quà ngay'}
             </Button>
             {win && FX.wheelShareable(win.type) && (
