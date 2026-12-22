@@ -119,6 +119,7 @@ export default function EventWheelPage({ path }: { path: string }) {
   useEffect(() => {
     if (phase !== 'authenticated') return;
     const named = path.startsWith('/su-kien/') ? decodeURIComponent(path.slice(9)) : null;
+    setLeftGifts([]);
     // Vòng quay đóng (hết sự kiện, về nháp, cờ tắt): khách còn quà thì hiện Túi quà, không thì báo `text`.
     const closed = async (text: string) => {
       setLeftGifts((await coreHttp.get<{ gifts: WheelGift[] }>('/event-wheel/gifts')).gifts);

@@ -141,4 +141,4 @@ export const setWheelGiftInCart = (http: HttpClient, claimId: string, on: boolea
   http.post<{ ok: true }>(`/event-wheel/gifts/${encodeURIComponent(claimId)}/cart`, { ...from, on });
 /** Quà còn hạn của khách, đọc được cả khi vòng quay đã đóng (sự kiện hết, về nháp hoặc cờ tắt). */
 export const fetchWheelGifts = (http: HttpClient) => http.get<{ gifts: WheelGift[] }>('/event-wheel/gifts');
-export const fetchCartEventGift =(http: HttpClient) => http.get<CartEventGift>('/event-wheel/cart-gift');
+export const fetchCartEventGift = (http: HttpClient) => http.get<CartEventGift>('/event-wheel/cart-gift');

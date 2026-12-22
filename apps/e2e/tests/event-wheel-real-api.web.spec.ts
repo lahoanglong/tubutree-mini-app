@@ -32,6 +32,22 @@ const mission = (state: any, code: string) => state.me.groups.flatMap((g: any) =
 let keySeq = 0;
 const spinKey = (tag: string) => `e2e-${tag}-${Date.now()}-${keySeq++}`;
 
+/** Kiểm đúng câu "đã đóng", không chỉ mã lỗi: khách đã hết lượt thì quay lúc nào cũng bị từ chối, dù sự kiện còn mở. */
+async function expectWheelClosed(who: ReturnType<typeof asUser>, name: string): Promise<void> {
+  const mission = `/event-wheel/missions/${encodeURIComponent(WHEEL_HELLO_MISSION)}`;
+  const calls: Array<[string, unknown?]> = [
+    [`${EVENT}/spin`, { key: spinKey('closed') }],
+    [`${EVENT}/chests/3`],
+    [`${mission}/start`, { slug: WHEEL_SLUG }],
+    [`${mission}/claim`, { slug: WHEEL_SLUG }],
+  ];
+  for (const [path, body] of calls) {
+    const res = await who('POST', path, body);
+    expect(ok(res), `${name}: ${path}`).toBe(false);
+    expect(res.body.message, `${name}: ${path}`).toBe('Sự kiện chưa mở hoặc đã kết thúc.');
+  }
+}
+
 test.describe.configure({ mode: 'serial', retries: 0 });
 test.describe('API E2E - Vòng quay Giáng Sinh, quà 0đ, freeship 199k', () => {
   test.beforeAll(async () => {
@@ -191,7 +207,7 @@ test.describe('API E2E - Vòng quay Giáng Sinh, quà 0đ, freeship 199k', () =>
 
       expect((await cart(other, live, true)).status, `${name}: quà của người khác`).toBe(409);
       expect((await cart(owner, lapsed, true)).status, `${name}: quà hết hạn`).toBe(409);
-      expect(ok(await owner('POST', `${EVENT}/spin`, { key: spinKey('closed') })), `${name}: không quay được`).toBe(false);
+      await expectWheelClosed(owner, name);
 
       const bag = await owner('GET', '/event-wheel/gifts');
       expect(bag.status, `${name}: ${JSON.stringify(bag.body)}`).toBe(200);
@@ -230,6 +246,6 @@ test.describe('API E2E - Vòng quay Giáng Sinh, quà 0đ, freeship 199k', () =>
     const claim = await readDb((db) => db.seasonalEventGiftClaim.findUnique({ where: { id: live } }));
     expect(claim).toMatchObject({ status: 'REDEEMED' });
     expect(claim.orderId).toBeTruthy();
-    expect(ok(await me('POST', `${EVENT}/spin`, { key: spinKey('flag-off') })), 'cờ tắt vẫn chặn quay').toBe(false);
+    await expectWheelClosed(me, 'cờ tắt');
   });
 });
