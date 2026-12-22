@@ -98,6 +98,7 @@ beforeEach(() => {
   m.config = { webGuestCheckoutEnabled: true, flowerZoneEnabled: true };
   m.quote.mockReset().mockImplementation(async () => ({
     flashNotice: false, blockedPaymentMethods: {}, codMax: 500_000, subtotal: 350_000, discount: 0, comboDiscount: 0, shippingFee: 30_000, total: 380_000,
+    shipments: [{ key: 'k1', itemIds: ['i1'], fulfiller: m.flowerLine ? { kind: 'MERCHANT', storefrontId: 's1', name: 'La Vie Est Belle' } : { kind: 'TUBU', storefrontId: null, name: 'Tubu Tree' }, subtotal: 350_000, discount: 0, shippingFee: 30_000, total: 380_000 }],
     items: [{ id: 'i1', variationId: 'v1', productName: 'Bó hồng', variationName: 'Vừa', slug: m.slug, thumbnail: null, unitPrice: 350_000, quantity: 1, total: 350_000, ...(m.flowerLine ? { flowerLine: true } : {}) }],
   }));
   m.place.mockReset().mockResolvedValue({ code: 'TB7K2M', status: 'CONFIRMED', paymentMethod: 'COD', total: 380_000, codes: ['TB7K2M'], keyAccepted: true });
@@ -120,6 +121,17 @@ describe('/thanh-toan chưa đăng nhập: đơn hoa', () => {
       cardMessage: 'Chúc mẹ', recipientName: 'Lan', recipientPhone: '0912345678', deliveryDate: tomorrow(), deliverySlot: '10:00-12:00', photoBeforeDelivery: false, hideSender: false,
     });
     expect(sessionStorage.getItem(DRAFT_KEY)).toBeNull();
+  });
+
+  it('có báo giá: đầu kiện hoa ghi La Vie Est Belle, không ghi Tubu Tree', async () => {
+    const c = await mount();
+    await fillContact(c);
+    const heads = Array.from(c.querySelectorAll('[data-testid="parcel-head"]')).map((x) => x.textContent ?? '');
+    expect(heads.length).toBeGreaterThan(0);
+    for (const h of heads) {
+      expect(h).toContain('La Vie Est Belle');
+      expect(h).not.toContain('Tubu Tree');
+    }
   });
 
   it('chưa điền ô hoa: không gửi đơn, báo lỗi từng ô, con trỏ vào ô hoa đầu tiên còn thiếu', async () => {

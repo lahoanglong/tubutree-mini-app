@@ -19,6 +19,7 @@ test.describe('Đơn hoa không đăng nhập', () => {
   });
 
   test('giỏ có hoa: thiếu ô hoa thì báo tại ô, điền đủ thì đặt được đơn COD và đơn lưu người nhận, ngày, khung giờ', async ({ page, request }, testInfo) => {
+    test.setTimeout(90_000);
     const variationId = process.env.E2E_ZONES_ON === '1' ? await zonesVariationId(ZONES_E2E_FLOWER_SKU) : null;
     test.skip(!variationId, 'Cần E2E_ZONES_ON=1 (web-gate.sh)');
     test.skip(!(await serverGuestCheckoutReady(testInfo.config.workers)), 'cần DB tạm của web-gate.sh và một worker để bật cờ thật');
@@ -33,6 +34,7 @@ test.describe('Đơn hoa không đăng nhập', () => {
     await page.goto('/thanh-toan');
     const form = page.getByTestId('guest-checkout');
     await expect(form).toBeVisible({ timeout: 30_000 });
+    const openedAt = Date.now();
     await form.getByLabel('Họ tên người nhận').fill('Nguyễn Văn An');
     await form.getByLabel('Số điện thoại', { exact: true }).fill(mobile ? '0912345671' : '0912345672');
     await form.getByLabel('Tỉnh/Thành phố').click();
@@ -59,7 +61,10 @@ test.describe('Đơn hoa không đăng nhập', () => {
       await page.evaluate(() => window.scrollTo(0, 0));
       await page.screenshot({ path: `${SHOTS_DIR}/guest-flower-${mobile ? 375 : 1280}.png`, fullPage: true, animations: 'disabled' });
     }
-    await place.click();
+    // Máy chủ coi đơn gửi trong 3 giây đầu là máy tự điền (GUEST_MIN_FILL_MS).
+    await expect.poll(() => Date.now() - openedAt, { timeout: 5_000 }).toBeGreaterThan(3_500);
+    const [res] = await Promise.all([page.waitForResponse((r) => r.request().method() === 'POST' && r.url().includes('/checkout/guest/orders')), place.click()]);
+    expect(res.status(), `đặt đơn bị từ chối: ${res.request().postData()}`).toBeLessThan(300);
     await page.waitForURL(/\/don\/[A-Z0-9-]+#k=[A-Za-z0-9_-]{43}$/, { timeout: 30_000 });
 
     const order = await zonesGuestOrder(new URL(page.url()).pathname.split('/').pop()!);

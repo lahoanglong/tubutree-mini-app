@@ -272,7 +272,7 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
   };
 
   const items: CheckoutLineView[] = quote
-    ? quote.items.map((it) => ({ ...it, variationName: it.variationName ?? '' }))
+    ? quote.items.map((it) => ({ ...it, variationName: it.variationName ?? '', fulfiller: quote.shipments?.find((s) => s.itemIds.includes(it.id))?.fulfiller }))
     : view.rows
         .filter((r) => r.state === 'ok')
         .map((r) => ({
