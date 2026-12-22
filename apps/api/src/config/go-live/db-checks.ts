@@ -185,6 +185,9 @@ export const IMAGE_COMPATIBLE_MIGRATIONS: readonly string[] = [
   // Một cột game_profiles.bonusSpins INTEGER NOT NULL DEFAULT 0 (hằng, không viết lại bảng): lượt quay tặng của thưởng giới thiệu;
   // image cũ không đọc, không ghi. lock_timeout 5s.
   '20261220200000_referral_bonus_spins',
+  // Chỉ thêm hai dòng system_configs khoá phút giờ nghỉ Zalo (INSERT ... ON CONFLICT DO NOTHING); không sửa dòng có sẵn, không đổi cấu trúc.
+  // Image cũ không đọc khoá phút.
+  '20261221220000_notify_quiet_minutes',
 ];
 
 /**
