@@ -182,6 +182,11 @@ export const IMAGE_COMPATIBLE_MIGRATIONS: readonly string[] = [
   '20261220120000_partner_catalog_sync_runs',
   // ADD COLUMN "shortLabel" TEXT (nullable) vào seasonal_event_prizes: image cũ không chọn cột này, không ghi, không chờ khoá lâu.
   '20261221200000_seasonal_prize_short_label',
+  // ADD COLUMN firstTouchSource/firstTouchCampaign/firstTouchAt (nullable, không mặc định) vào orders: chỉ sửa catalog, không viết lại bảng, lock_timeout 5s;
+  // image cũ không chọn, không ghi ba cột này.
+  '20261223090000_orders_first_touch',
+  // Một CREATE INDEX CONCURRENTLY trên orders("firstTouchSource", "createdAt"): không chặn ghi đơn; image cũ không phụ thuộc chỉ mục này.
+  '20261223090100_orders_first_touch_index',
 ];
 
 /**

@@ -103,12 +103,20 @@ export function readFirstTouchCookie(): FirstTouch | undefined {
 }
 
 /**
- * Kèm nguồn chạm đầu vào thân lệnh đặt đơn. Gọi lúc gửi, không đưa vào thân mà trang dùng để sinh khoá chống đặt trùng: cookie đổi giữa hai
- * lần bấm không được làm đổi khoá.
+ * Gửi lệnh đặt đơn kèm nguồn chạm đầu. Ghép lúc gửi, không đưa vào thân mà trang dùng để sinh khoá chống đặt trùng: cookie đổi giữa hai
+ * lần bấm không được làm đổi khoá. API cũ (quay về bản trước) từ chối trường lạ bằng 400 «Không nhận trường «firstTouch»» trước khi đụng tới
+ * đơn: gửi lại một lần không kèm nguồn, vì số liệu nguồn không được chặn khách mua.
  */
-export function withFirstTouch<T extends object>(body: T): T & { firstTouch?: FirstTouch } {
+export async function sendWithFirstTouch<T extends object, R>(body: T, send: (body: T & { firstTouch?: FirstTouch }) => Promise<R>): Promise<R> {
   const firstTouch = readFirstTouchCookie();
-  return firstTouch ? { ...body, firstTouch } : body;
+  if (!firstTouch) return send(body);
+  try {
+    return await send({ ...body, firstTouch });
+  } catch (err) {
+    const e = err as { status?: number; message?: string };
+    if (e?.status !== 400 || !/firstTouch/.test(e.message ?? '')) throw err;
+    return send(body);
+  }
 }
 
 /**

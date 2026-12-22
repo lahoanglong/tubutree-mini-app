@@ -43,6 +43,27 @@ describe.each(PATHS)('đặt đơn %s: nguồn chạm đầu đi kèm đơn', (_
     expect('firstTouch' in body).toBe(false);
   });
 
+  const rejected = (message: string, status = 400) => Object.assign(new Error(message), { status });
+
+  it('API cũ từ chối trường lạ: gửi lại đúng một lần không kèm nguồn, cùng khoá chống đặt trùng', async () => {
+    setCookie(JSON.stringify(FT));
+    m.apiFetch.mockRejectedValueOnce(rejected('Không nhận trường «firstTouch».'));
+    await send();
+    const calls = m.apiFetch.mock.calls.filter((c) => c[0] === path);
+    expect(calls.map((c) => c[1].body)).toEqual([{ ...body, firstTouch: FT }, body]);
+    expect(calls.map((c) => c[1].headers['Idempotency-Key'])).toEqual(['idem-1', 'idem-1']);
+  });
+
+  it.each([
+    ['400 vì lý do khác', rejected('Chưa chọn sản phẩm để thanh toán.')],
+    ['lỗi máy chủ', rejected('firstTouch', 500)],
+  ])('%s: báo lỗi ngay, không gửi lại', async (_c, err) => {
+    setCookie(JSON.stringify(FT));
+    m.apiFetch.mockRejectedValueOnce(err);
+    await expect(send()).rejects.toBe(err);
+    expect(m.apiFetch.mock.calls.filter((c) => c[0] === path)).toHaveLength(1);
+  });
+
   it.each([
     ['không có cookie', null],
     ['cookie hỏng', '{hỏng'],
