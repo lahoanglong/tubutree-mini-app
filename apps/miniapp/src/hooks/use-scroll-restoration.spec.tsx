@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { act, render } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation, useNavigate, type NavigateFunction } from 'react-router-dom';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { NavigationTypeProvider } from './use-navigation-type';
 import { SCROLL_KEY_PREFIX, useScrollRestoration } from './use-scroll-restoration';
 
 const FUTURE = { v7_startTransition: true, v7_relativeSplatPath: true } as const;
@@ -376,5 +377,148 @@ describe('useScrollRestoration — đổi khoá ngay trong trang (hub ↔ danh s
     scroller().scrollTop = 640;
     act(() => { navigate('/browse?category=a'); });
     expect(stored('')).toBe('640');
+  });
+});
+
+describe('useScrollRestoration — neo theo khối đã chạm (Trang chủ)', () => {
+  /** Vị trí khối trong nội dung trang: khối phía trên mọc thêm hay đệm đầu trang đổi thì số này đổi. */
+  let blockAt = 1000;
+  function HomeHarness() {
+    const { anchorRef } = useScrollRestoration('home', true);
+    return (
+      <div className="zaui-page">
+        <div ref={anchorRef} />
+        <div data-home-block="suggest"><button>món</button></div>
+      </div>
+    );
+  }
+  const onScreen = () => blockAt - scroller().scrollTop;
+  const wait = (ms: number) => act(() => { vi.advanceTimersByTime(ms); });
+  const go = (to: string | number) => act(() => { navigate(to as string); });
+  const tapAt = (y: number) => {
+    scroller().scrollTop = y;
+    act(() => { document.querySelector('button')!.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
+  };
+  const touch = () => act(() => { scroller().dispatchEvent(new Event('touchstart', { bubbles: true })); });
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    blockAt = 1000;
+    vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockImplementation(() => 5000);
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      return { top: this.hasAttribute('data-home-block') ? onScreen() : 0 } as DOMRect;
+    });
+    render(
+      <MemoryRouter initialEntries={['/']} future={FUTURE}>
+        <NavProbe />
+        <Routes>
+          <Route path="/" element={<HomeHarness />} />
+          <Route path="/pdp" element={<div data-testid="pdp" />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+  });
+
+  it('khối phía trên mọc thêm 292px sau cú chạm → Back đưa món về đúng chỗ trên màn hình, không phải đúng số px', () => {
+    tapAt(842);
+    go('/pdp');
+    blockAt += 292;
+    go(-1);
+    expect(onScreen()).toBe(158);
+  });
+
+  it('đệm 48px của nút lùi gỡ muộn, sau khi đã khôi phục → tự kéo về đúng chỗ', () => {
+    tapAt(842);
+    go('/pdp');
+    blockAt += 48;
+    go(-1);
+    expect(onScreen()).toBe(158);
+    wait(1500);
+    blockAt -= 48;
+    wait(100);
+    expect(onScreen()).toBe(158);
+  });
+
+  it('khách chạm vào trang → thôi canh', () => {
+    tapAt(842);
+    go('/pdp');
+    go(-1);
+    touch();
+    scroller().scrollTop = 300;
+    wait(500);
+    expect(scroller().scrollTop).toBe(300);
+  });
+
+  it('trang cuộn mà không có cú chạm (chạm thanh trạng thái iPhone để về đầu trang) khi đã đứng yên → không giằng lại', () => {
+    tapAt(842);
+    go('/pdp');
+    go(-1);
+    wait(600);
+    scroller().scrollTop = 0;
+    wait(500);
+    expect(scroller().scrollTop).toBe(0);
+  });
+
+  it('chạm rồi ở lại trang và cuộn tiếp → Back dùng vị trí cuối, không dùng neo cũ', () => {
+    tapAt(842);
+    touch();
+    scroller().scrollTop = 400;
+    go('/pdp');
+    go(-1);
+    wait(500);
+    expect(scroller().scrollTop).toBe(400);
+  });
+
+  it('chạm một nút làm trang tự cuộn chỗ khác → hết nhịp giữ thì neo theo chỗ mới', () => {
+    tapAt(842);
+    scroller().scrollTop = 500;
+    wait(1600);
+    go('/pdp');
+    go(-1);
+    expect(scroller().scrollTop).toBe(500);
+  });
+
+  it('mở mới bằng PUSH bỏ neo cũ: lần Back sau không dùng lại', () => {
+    tapAt(842);
+    go('/pdp');
+    go('/');
+    expect(scroller().scrollTop).toBe(0);
+    scroller().scrollTop = 300;
+    go('/pdp');
+    go(-1);
+    wait(500);
+    expect(scroller().scrollTop).toBe(300);
+  });
+});
+
+describe('useScrollRestoration — REPLACE quay lại phần tử trang còn gắn', () => {
+  /** zmp-ui giữ phần tử trang cũ lúc trượt ra: location của trang đứng yên tới khi URL về lại đúng pathname của nó. */
+  function Frozen() {
+    const live = useLocation();
+    const [own, setOwn] = useState(live);
+    if (live.pathname === own.pathname && live.key !== own.key) setOwn(live);
+    return <Routes location={own}><Route path="*" element={<Harness k="home" ready />} /></Routes>;
+  }
+  const renderFrozen = (entry: string) =>
+    render(
+      <MemoryRouter initialEntries={[entry]} future={FUTURE}>
+        <NavigationTypeProvider><NavProbe /><Frozen /></NavigationTypeProvider>
+      </MemoryRouter>,
+    );
+
+  it('từ trang khác về (chạm Danh mục rồi Trang chủ ngay) → về đầu trang', () => {
+    renderFrozen('/');
+    scroller().scrollTop = 900;
+    act(() => { navigate('/browse'); });
+    expect(scroller().scrollTop).toBe(900);
+    act(() => { navigate('/', { replace: true }); });
+    expect(scroller().scrollTop).toBe(0);
+  });
+
+  it('cùng pathname (đổi bộ lọc) → giữ nguyên vị trí', () => {
+    renderFrozen('/browse');
+    scroller().scrollTop = 900;
+    act(() => { navigate('/browse?sort=newest', { replace: true }); });
+    expect(scroller().scrollTop).toBe(900);
   });
 });
