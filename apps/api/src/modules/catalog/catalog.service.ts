@@ -808,11 +808,18 @@ export class CatalogService {
       filteredStorefront = await this.storefrontIdOf(query.storefront);
       where.storefrontId = filteredStorefront ?? { in: [] };
     }
-    const hidden = await this.zoneExcluded();
-    const flowerOff = await this.flowerOffId();
-    // Khu Hoa khi cờ tắt ẩn kể cả lúc lọc đúng gian hàng đó: Mini và khách vãng lai chưa có ô người nhận nên đặt hoa sẽ bị 400.
-    const zone = zoneExclusionWhere(hidden, filteredStorefront === flowerOff ? null : filteredStorefront);
-    if (zone) and.push(zone);
+    if (slugs !== undefined) {
+      // Tra đúng món theo slug (dải "Đã xem gần đây" lấy giá hiện hành của món khách đã mở): theo luật của trang sản phẩm, chỉ loại hàng khu đang đóng.
+      // Ẩn cả khu đã mở như danh sách chung thì dải không thấy món khu và còn xoá nó khỏi lịch sử trên máy khách (pruneRecentlyViewed).
+      const closed = this.config ? closedZonesExclusionWhere(await closedZones(this.config)) : null;
+      if (closed) and.push(closed);
+    } else {
+      const hidden = await this.zoneExcluded();
+      const flowerOff = await this.flowerOffId();
+      // Khu Hoa khi cờ tắt ẩn kể cả lúc lọc đúng gian hàng đó: Mini và khách vãng lai chưa có ô người nhận nên đặt hoa sẽ bị 400.
+      const zone = zoneExclusionWhere(hidden, filteredStorefront === flowerOff ? null : filteredStorefront);
+      if (zone) and.push(zone);
+    }
     if (and.length > 0) where.AND = and;
     return channelProductWhere(where);
   }
@@ -1467,10 +1474,18 @@ export class CatalogService {
     const slugs = normalizeViewedSlugs(rawSlugs, VIEWED_PICKS_SLUGS_MAX);
     if (slugs.length === 0 || !this.config) return [];
     if ((await this.config.get<unknown>(HOME_PERSONAL_FEED_ENABLED_KEY, false)) !== true) return [];
-    const [zone, closed, chodeliRaw] = await Promise.all([this.zoneHide(), closedZones(this.config), this.config.get<unknown>(CHODELI_STOREFRONT_ID_KEY, '')]);
+    const [closed, chodeliRaw, zonesOn, zoneCfg] = await Promise.all([
+      closedZones(this.config),
+      this.config.get<unknown>(CHODELI_STOREFRONT_ID_KEY, ''),
+      this.config.get<unknown>(ZONES_ENABLED_KEY, false),
+      this.config.get<unknown>(ZONE_STOREFRONTS_KEY, {}),
+    ]);
     const chodeli = typeof chodeliRaw === 'string' ? chodeliRaw : '';
-    // Như các khối gợi ý khác: bỏ cả gian bị ẩn (`zoneHide`) lẫn hàng của khu đang đóng công khai (trang chi tiết của chúng trả 404).
-    const hide = [zone.where, closedZonesExclusionWhere(closed)].filter((w): w is Prisma.ProductWhereInput => w !== null);
+    // Bỏ hàng của khu đang đóng công khai (trang chi tiết của chúng trả 404). KHÔNG dùng `zoneHide`: khi khu đã mở nó ẩn mọi gian khu khỏi kệ chung
+    // Homecare, còn gợi ý này chia chỗ theo khu khách đã xem nên phải thấy cả món đã xem lẫn ứng viên của khu Thực phẩm và Hoa. Gian khu Quà không có
+    // cờ mở công khai và không thuộc ba khu chia chỗ, nên vẫn ẩn như ở kệ chung.
+    const gifts = zonesOn === true ? zoneExclusionWhere(zoneIdsOfZone(zoneCfg, 'gifts')) : null;
+    const hide = [closedZonesExclusionWhere(closed), gifts].filter((w): w is Prisma.ProductWhereInput => w !== null);
     const visible = (extra: Prisma.ProductWhereInput) => channelProductWhere({ ...PUBLIC_PRODUCT_WHERE, ...extra, ...(hide.length > 0 ? { AND: hide } : {}) });
     const ZONE_SELECT = {
       id: true,
