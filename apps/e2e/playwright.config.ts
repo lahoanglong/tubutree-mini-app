@@ -231,7 +231,13 @@ const allProjects: NonNullable<PlaywrightTestConfig['projects']> = [
 // nên không cần dependencies (để nguyên thì shard nào dính project DB sẽ chạy lại toàn bộ web khách trước).
 const isDbProject = (p: { testMatch?: unknown }) => DB_SPECS.includes(p.testMatch as RegExp);
 // Vòng quay trên API thật chỉ chạy khi web-gate đã bật cờ trong DB tạm (E2E_WHEEL_ON=1); không có cờ thì cả 7 ca chỉ bỏ qua, làm lệch mốc ca bỏ qua.
-const enabledProjects = allProjects.filter((p) => p.testMatch !== WHEEL_DB_SPEC || process.env.E2E_WHEEL_ON === '1');
+// Project đứng sau nó trong chuỗi ghi DB thì nối thẳng vào project media: phụ thuộc vào project đã bỏ làm Playwright không nạp được cấu hình.
+const enabledProjects =
+  process.env.E2E_WHEEL_ON === '1'
+    ? allProjects
+    : allProjects
+        .filter((p) => p.testMatch !== WHEEL_DB_SPEC)
+        .map((p) => (p.dependencies?.includes('Web Customer Wheel DB') ? { ...p, dependencies: ['Web Customer Media DB'] } : p));
 const splitProjects =
   process.env.E2E_SPLIT === 'main'
     ? enabledProjects.filter((p) => !isDbProject(p))

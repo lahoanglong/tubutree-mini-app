@@ -1,5 +1,6 @@
-import { productZoneFlags, zonesInCart } from '@tubutree/shared-types';
+import { productZoneFlags } from '@tubutree/shared-types';
 import { ZoneDeliveryNotes } from '@/components/zone/zone-delivery-notes';
+import { visibleDeliveryZones } from '@/lib/visible-delivery-zones';
 import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
@@ -198,13 +199,12 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   const descriptionLead = pdpDescriptionLead(showShortDesc ? shortDesc : null);
   // Gian tạm nghỉ/ngừng bán: trang đã báo "chưa nhận đơn", nên không vẽ lịch giao (như pdpQuickSpecs bỏ ô Khung giao).
   const zoneLines = product.fulfiller?.kind === 'UNAVAILABLE' ? [] : [productZoneFlags({ slug: product.slug, brand: product.brand, skus: product.variations.map((v) => v.sku) })];
-  // Web vẽ lịch giao cho mọi hàng khu (không xét cờ như Mini), nên có khu là đã có dòng "Chỉ giao TP.HCM".
   const quickSpecs = pdpQuickSpecs({
     product,
     originView,
     fulfillerKind: product.fulfiller?.kind,
     foodCutoff: publicConfig?.zoneCutoff,
-    hcmNoteShown: zonesInCart(zoneLines).length > 0,
+    hcmNoteShown: visibleDeliveryZones(zoneLines, publicConfig).length > 0,
   });
   const hasDetails = hasIngredients || hasDescription || descriptionLead !== null || quickSpecs.specs.length > 0 || quickSpecs.usage !== null;
   const hasCompare = compareRows(compare) !== null;
@@ -225,7 +225,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   const hasLinkHub = linkFaq.length > 0 || linkCategory !== null || linkRefill !== null;
   const subscribeBlock = (
     <div data-section="pdp-subscribe" className="empty:hidden md:mt-3 md:[&>.tubu-buy-modes]:px-0 md:[&>.tubu-rebuy]:px-0">
-      <ZoneDeliveryNotes lines={zoneLines} className="mx-4 mb-2 md:mx-0" />
+      <ZoneDeliveryNotes lines={zoneLines} initialConfig={publicConfig} className="mx-4 mb-2 md:mx-0" />
       <PdpRebuyRow productId={product.id} slug={product.slug} productName={product.name} variations={product.variations} blocked={!!unavailableText} />
       <PdpBuyModeStrip
         slug={product.slug}

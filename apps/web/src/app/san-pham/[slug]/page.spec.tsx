@@ -285,7 +285,16 @@ describe('/san-pham/[slug] — "TP.HCM" chỉ nói một lần, ở lịch giao'
     expect(hcmCount(c)).toBe(1);
   });
 
-  it('Hoa La Vie Est Belle: lịch giao nói "Chỉ giao TP.HCM", ô Khung giao chỉ nói khung hoả tốc', async () => {
+  it('Hoa khi cờ khu Hoa TẮT: không có lịch giao, ô Khung giao vẫn nói "TP.HCM" để khách biết phạm vi giao', async () => {
+    api.product = { ...PRODUCT, slug: 'lveb-bo-hong-pastel', brand: 'La Vie Est Belle', name: 'Bó hồng pastel', fulfiller: { kind: 'MERCHANT', storefrontId: 'sf-hoa', name: 'La Vie Est Belle' }, variations: [variation('LVEB-1', 'Size M')] };
+    const c = await mount();
+    expect(c.querySelector('[data-testid="zone-delivery-notes"]')).toBeNull();
+    expect(deliveryCell(c)?.textContent).toContain('TP.HCM');
+    expect(hcmCount(c)).toBe(1);
+  });
+
+  it('Hoa La Vie Est Belle, cờ khu Hoa bật: lịch giao nói "Chỉ giao TP.HCM", ô Khung giao chỉ nói khung hoả tốc', async () => {
+    api.config = { freeshipThreshold: 199000, subscribeDiscountPct: 0.12, flowerZoneEnabled: true };
     api.product = { ...PRODUCT, slug: 'lveb-bo-hong-pastel', brand: 'La Vie Est Belle', name: 'Bó hồng pastel', fulfiller: { kind: 'MERCHANT', storefrontId: 'sf-hoa', name: 'La Vie Est Belle' }, variations: [variation('LVEB-1', 'Size M')] };
     const c = await mount();
     expect(c.querySelector('[data-testid="zone-delivery-notes"]')?.textContent).toContain('Chỉ giao TP.HCM');
