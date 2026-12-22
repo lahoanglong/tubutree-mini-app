@@ -57,8 +57,9 @@ describe('POST /api/integrations/mss/admin-command/* (HTTP thật, chữ ký HMA
   const post = (route: string, raw: string, headers: Record<string, string>) =>
     fetch(`${base}/api/integrations/mss/admin-command/${route}`, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: raw });
   // Mỗi ca một giờ ký riêng (lùi dần, vẫn trong cửa sổ 300 giây): cùng thân, cùng giây là cùng chữ ký và cổng coi là phát lại.
-  let signedCalls = 0;
-  const now = () => Math.floor(Date.now() / 1000) - signedCalls++;
+  // Mốc giờ lấy một lần: đọc lại đồng hồ mỗi lần ký thì lúc sang giây mới, số lùi bị bù mất và hai chữ ký trùng nhau.
+  let nextTs = Math.floor(Date.now() / 1000);
+  const now = () => nextTs--;
 
   it('ký đúng, thân khớp đường dẫn: 200 và service nhận lệnh đã đọc', async () => {
     const ts = now();

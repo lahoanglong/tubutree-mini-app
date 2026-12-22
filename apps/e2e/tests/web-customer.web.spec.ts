@@ -99,7 +99,8 @@ test.describe('Web khách (smoke)', () => {
   });
 
   test('ô tìm kiếm: chạm trước lúc hydrate, gõ sau đó thì chữ vẫn vào ô và Enter vẫn tìm', async ({ page }) => {
-    test.skip(isPhone(page), 'thanh đầu chỉ hiện từ md');
+    // Ô tìm ở thanh đầu chỉ hiện từ md: project điện thoại chạy ca này ở khổ máy tính bảng.
+    if (isPhone(page)) await page.setViewportSize({ width: 820, height: 1180 });
     // Giữ JS lại để cú chạm chắc chắn rơi trước hydrate, rồi thả.
     let release = () => {};
     const held = new Promise<void>((r) => (release = r));
@@ -120,7 +121,7 @@ test.describe('Web khách (smoke)', () => {
   });
 
   test('ô tìm kiếm: mở /san-pham?q=... thì ô có sẵn từ khoá khi JS của trang chưa về', async ({ page }) => {
-    test.skip(isPhone(page), 'thanh đầu chỉ hiện từ md');
+    if (isPhone(page)) await page.setViewportSize({ width: 820, height: 1180 });
     await page.route(/\/_next\/static\/chunks\//, (route) => route.abort());
     await page.goto('/san-pham?q=xanh', { waitUntil: 'commit' });
     await expect(page.locator('#site-search-q')).toHaveValue('xanh');
