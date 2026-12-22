@@ -9,7 +9,8 @@ vi.mock('@/lib/use-hydrated', async (orig) => {
   const actual = await orig<typeof import('@/lib/use-hydrated')>();
   return { useHydrated: () => (mocks.hydrated === 'real' ? actual.useHydrated() : mocks.hydrated) };
 });
-vi.mock('@tanstack/react-query', () => ({
+vi.mock('@tanstack/react-query', async (orig) => ({
+  ...(await orig<object>()),
   useQuery: (o: { queryKey: unknown[]; select?: (s: unknown) => unknown }) => ({
     data:
       o.queryKey.join('/') === 'me-summary'
@@ -22,7 +23,7 @@ vi.mock('@/lib/route-map', async (orig) => ({
   ...(await orig<object>()),
   isWebRouteReady: (p: string) => ['/', '/tai-khoan', '/san-pham', '/bo-qua-tang', '/vuon-xanh', '/doi-rac', '/mua-chung', '/cau-chuyen', '/tai-khoan/thong-bao'].includes(p),
 }));
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }), usePathname: () => mocks.path }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }), usePathname: () => mocks.path, useSearchParams: () => new URLSearchParams() }));
 
 import SiteHeader from './site-header';
 

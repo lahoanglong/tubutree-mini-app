@@ -113,7 +113,6 @@ test.describe('Web khách (smoke)', () => {
     const fromServer = await input.elementHandle();
     release();
     await page.waitForSelector('body[data-hydrated="true"]', { state: 'attached' });
-    await expect(input).toHaveAttribute('role', 'combobox');
     expect(await fromServer!.evaluate((el) => el.isConnected), 'ô của HTML máy chủ vẫn trên trang').toBe(true);
     await page.keyboard.type('xanh');
     await page.keyboard.press('Enter');

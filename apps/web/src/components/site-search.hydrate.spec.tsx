@@ -4,7 +4,8 @@ import { hydrateRoot, type Root } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import '@/test-utils/dom';
+import { searchQueryBootScript } from '@/lib/search-boot';
+import { typeInto } from '@/test-utils/dom';
 
 // Ô tìm thanh đầu lúc trang hydrate: khách chạm hoặc gõ ngay khi thấy ô. Ô trong HTML máy chủ phải là chính ô React dùng tiếp;
 // thay bằng ô khác thì cú chạm, chữ gõ rơi đúng lúc thay bị mất và Enter không tìm gì.
@@ -84,6 +85,43 @@ describe('SiteSearch lúc hydrate', () => {
     nav.params = new URLSearchParams('q=dầu gội');
     await hydrate();
     expect(field().value).toBe('dầu gội');
+  });
+
+  it('mở /san-pham?q=...: script trong trang điền từ khoá trước hydrate, khách gõ thêm lúc đó thì Enter tìm cả cụm', async () => {
+    window.history.replaceState(null, '', '/san-pham?q=xanh');
+    nav.params = new URLSearchParams('q=xanh');
+    try {
+      new Function(searchQueryBootScript())();
+      expect(field().value).toBe('xanh');
+      field().value += ' la';
+      await hydrate();
+      expect(field().value).toBe('xanh la');
+      submit();
+      expect(push).toHaveBeenCalledWith(`/san-pham?${new URLSearchParams({ q: 'xanh la' }).toString()}`);
+    } finally {
+      window.history.replaceState(null, '', '/');
+    }
+  });
+
+  it('script không đè chữ khách đã gõ và không lỗi khi trang không có ô', () => {
+    window.history.replaceState(null, '', '/san-pham?q=xanh');
+    try {
+      field().value = 'dầu gội';
+      new Function(searchQueryBootScript())();
+      expect(field().value).toBe('dầu gội');
+      container.innerHTML = '';
+      expect(() => new Function(searchQueryBootScript())()).not.toThrow();
+    } finally {
+      window.history.replaceState(null, '', '/');
+    }
+  });
+
+  it('Enter tìm đúng chữ đang hiện trong ô, kể cả khi React bỏ qua một lần sửa đúng lúc hydrate', async () => {
+    await hydrate();
+    typeInto(field(), 'xan');
+    field().value = 'xa';
+    submit();
+    expect(push).toHaveBeenCalledWith('/san-pham?q=xa');
   });
 
   it('ô đang có tiêu điểm lúc hydrate xong thì hộp gợi ý mở như khi khách vừa chạm', async () => {

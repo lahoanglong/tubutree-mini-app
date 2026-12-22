@@ -14,12 +14,11 @@ import { categoryEntries } from '@/lib/browse-categories';
 import { SEARCH_MAX_LENGTH, normalizeSearchQuery } from '@/lib/catalog-filter';
 import { coreHttp } from '@/lib/core-http';
 import { pushRecentSearch, readRecentSearches } from '@/lib/recent-searches';
+import { SITE_SEARCH_INPUT_ID } from '@/lib/search-boot';
 import { BROWSE_PATH, EMPTY_SEARCH_STATE, browseHref } from '@/lib/search-state';
 import { tenantSubdomain } from '@/lib/tenant-subdomain';
 import { usePopularSearches, useHeaderSuggest } from '@/lib/use-suggest';
 import { foldVietnamese } from '@/lib/vn-fold';
-
-const INPUT_ID = 'site-search-q';
 
 const FIELD_CLASS =
   'min-h-11 min-w-0 flex-1 rounded-control border border-stone-450 bg-stone-0 px-3 text-sm text-stone-900 placeholder:text-stone-500';
@@ -33,7 +32,7 @@ const FIELD_CLASS =
  * vẫn hiện (luôn có đường tìm kiếm trên thanh đầu); ô tìm riêng của trang Danh mục (kèm gợi ý) chỉ dựng dưới md, nơi header ẩn,
  * nên không có hai ô trùng tên cùng lúc.
  */
-export default function SiteSearch({ inputId = INPUT_ID }: { inputId?: string } = {}) {
+export default function SiteSearch({ inputId = SITE_SEARCH_INPUT_ID }: { inputId?: string } = {}) {
   const [onTenantHost, setOnTenantHost] = useState(false);
   useEffect(() => {
     setOnTenantHost(tenantSubdomain(window.location.host) !== null);
@@ -122,7 +121,8 @@ function SearchBox({ inputId }: { inputId: string }) {
   };
   const onSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    search(value);
+    // Đọc từ ô, không từ state: sửa chữ đúng lúc hydrate có thể không sinh sự kiện cho React, khách phải tìm được đúng chữ đang thấy.
+    search(inputRef.current?.value ?? value);
   };
 
   const meta = suggest.data;
