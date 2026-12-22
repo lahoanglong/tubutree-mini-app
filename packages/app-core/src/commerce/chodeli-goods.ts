@@ -9,7 +9,7 @@ const KINDS: readonly (readonly [ChodeliNonFoodKind, RegExp])[] = [
   ['drink', /^(bia|strongbow|coca|pepsi|sting|revive|soda|nước (tăng lực|ngọt|suối)|trà|(legend )?c[aà] phê)(?!\p{L})/u],
 ];
 
-/** Loại hàng KHÔNG phải đồ ăn trong gian Chợ Deli (gian Thực phẩm bán kèm tẩy rửa, vật dụng, đồ uống đóng chai), đoán từ tên; null là đồ ăn. */
+/** Loại hàng KHÔNG phải đồ ăn trong gian Chợ Deli (gian Thực phẩm bán kèm tẩy rửa, vật dụng, đồ uống đóng chai), đoán từ tên; null là không nhận ra, coi như đồ ăn. */
 export function chodeliNonFoodKind(name: string): ChodeliNonFoodKind | null {
   const n = name.normalize('NFC').toLowerCase().trim().replace(/\s+/g, ' ');
   return KINDS.find(([, re]) => re.test(n))?.[0] ?? null;

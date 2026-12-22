@@ -8,7 +8,7 @@ export const CHODELI_CLEANING = [
   'Nước Lau Sàn Light Hương Hoa 30 Lít/can (Thùng)',
   'Nước Lau Kính Sky 5 Lít/can (Thùng)',
   'Nước Giặt LAUNDRY CLEAN 20 Kg/can (Thùng)',
-  'Bột Giặt POWER Hương Nước Hoa 5.3 Kg, 2 túi/thùng (Thùng)',
+  'Bột Giặt POWER Hương Nước Hoa 5.3 Kg, 3 túi/thùng (Thùng)',
 ];
 
 export const CHODELI_SUPPLIES = [
@@ -53,10 +53,10 @@ export const CHODELI_FOOD = [
   'Nấm đùi gà nhỏ, 200g/túi (Túi)',
   'Lá trà xanh tươi (kg)',
   'Xoài cát Hòa Lộc (kg)',
-  'Cam sành 3-4 trái/kg (kg)',
+  'Cam sành 3-4 trái/kg',
   'Thanh long ruột đỏ (kg)',
-  'Dừa tươi nguyên vỏ',
-  'HS, Ốc móng tay, 30 - 40c/kg (kg)',
+  'Dừa tươi nguyên vỏ (Trái)',
+  'HS, Ốc móng tay, 30 - 40c/kg',
   'HS, Cua đồng (kg)',
   'HN, Ba rọi thường (kg)',
   'GN, Đùi tỏi (kg)',
