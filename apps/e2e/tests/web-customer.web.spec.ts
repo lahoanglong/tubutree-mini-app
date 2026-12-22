@@ -118,4 +118,12 @@ test.describe('Web khách (smoke)', () => {
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL(/\/san-pham\?q=xanh/);
   });
+
+  test('ô tìm kiếm: mở /san-pham?q=... thì ô có sẵn từ khoá khi JS của trang chưa về', async ({ page }) => {
+    test.skip(isPhone(page), 'thanh đầu chỉ hiện từ md');
+    await page.route(/\/_next\/static\/chunks\//, (route) => route.abort());
+    await page.goto('/san-pham?q=xanh', { waitUntil: 'commit' });
+    await expect(page.locator('#site-search-q')).toHaveValue('xanh');
+    await expect(page.locator('body')).not.toHaveAttribute('data-hydrated', 'true');
+  });
 });
