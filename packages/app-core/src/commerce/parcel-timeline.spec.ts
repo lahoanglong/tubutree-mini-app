@@ -48,6 +48,20 @@ describe('buildParcelCards', () => {
     const cards = buildParcelCards({ code: 'A', status: 'CONFIRMED', siblings: [{ code: 'B', status: 'CONFIRMED' }] }, { now: NOW, currentTubuEta: 'x' });
     expect(cards.map((c) => [c.code, c.kind, c.eta])).toEqual([['A', 'tubu', 'x'], ['B', 'tubu', null]]);
   });
+
+  it('kiện do gian đối tác tự giao mà không thuộc khu Thực phẩm/Hoa: ghi tên gian, không ghi "Kiện Tubu Tree"', () => {
+    const titles = (o: ParcelOrderInput) => buildParcelCards(o, { now: NOW }).map((c) => [c.code, c.title]);
+    expect(titles({ code: 'A', status: 'CONFIRMED', parcel: tubu, fulfilment: { name: 'Tubu Tree' }, siblings: [{ code: 'B', status: 'CONFIRMED', parcel: tubu, fulfillerName: 'Quà Xinh' }] })).toEqual([
+      ['A', 'Kiện Tubu Tree'],
+      ['B', 'Kiện Quà Xinh'],
+    ]);
+    expect(titles({ code: 'B', status: 'CONFIRMED', parcel: tubu, fulfilment: { name: 'Quà Xinh' }, siblings: [{ code: 'A', status: 'CONFIRMED', parcel: tubu, fulfillerName: 'Tubu Tree' }] })).toEqual([
+      ['A', 'Kiện Tubu Tree'],
+      ['B', 'Kiện Quà Xinh'],
+    ]);
+    // Khu Thực phẩm/Hoa giữ tên khu dù gian tự giao.
+    expect(titles({ ...order, siblings: [{ code: 'TB101', status: 'CONFIRMED', parcel: food, fulfillerName: 'Chợ Deli' }] })[1]).toEqual(['TB101', 'Kiện Thực phẩm']);
+  });
 });
 
 describe('parcelEta', () => {

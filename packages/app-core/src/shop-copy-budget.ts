@@ -131,7 +131,7 @@ export const SHOP_COPY_MAX: Record<string, number | null> = {
   'order.timeline.cancelled': 10,
   'order.timeline.returned': 14,
   'parcel.title': 28,
-  'parcel.kind.tubu': 20,
+  'parcel.kind.tubu': null,
   'parcel.kind.food': 20,
   'parcel.kind.flower': 20,
   'parcel.eta.date': 24,

@@ -24,7 +24,9 @@ export interface ParcelOrderInput {
   code: string;
   status: string;
   parcel?: ParcelInfo;
-  siblings?: { code: string; status: string; parcel?: ParcelInfo }[];
+  /** Ai giao đơn đang xem; `fulfillerName` là cùng thông tin của đơn anh em. Thiếu (API cũ) thì coi là Tubu Tree. */
+  fulfilment?: { name: string };
+  siblings?: { code: string; status: string; parcel?: ParcelInfo; fulfillerName?: string }[];
 }
 
 const KIND_ORDER: Record<ParcelKind, number> = { tubu: 0, food: 1, flower: 2 };
@@ -54,14 +56,15 @@ export function buildParcelCards(o: ParcelOrderInput, opts: { now: Date; current
   const sibs = o.siblings ?? [];
   if (sibs.length === 0) return [];
   const none: ParcelInfo = { kind: 'tubu', deliveryDate: null, slot: null };
-  return [{ ...o, current: true }, ...sibs.map((s) => ({ ...s, current: false }))]
+  return [{ ...o, fulfillerName: o.fulfilment?.name, current: true }, ...sibs.map((s) => ({ ...s, current: false }))]
     .map((r): ParcelCard => {
       const p = r.parcel ?? none;
       return {
         code: r.code,
         current: r.current,
         kind: p.kind,
-        title: fillCopy(`parcel.kind.${p.kind}`),
+        // Kiện thường mang tên bên giao: gian đối tác ngoài khu Thực phẩm/Hoa cũng rơi vào loại này.
+        title: fillCopy(`parcel.kind.${p.kind}`, { name: r.fulfillerName ?? 'Tubu Tree' }),
         status: r.status,
         eta: parcelEta(p.kind, r.status, p, opts.now, r.current ? (opts.currentTubuEta ?? null) : null),
       };

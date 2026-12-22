@@ -646,10 +646,23 @@ describe('GameService.spin', () => {
       jest.spyOn(Math, 'random').mockReturnValue(0.1);
       const { loyalty } = loyaltyWithExpiry();
       await svc(prisma, loyalty).spin('u1');
-      expect(prisma.gameProfile.update).toHaveBeenCalledWith({ where: { userId: 'u1' }, data: { bonusSpins: { decrement: 1 } } });
+      expect(prisma.gameProfile.updateMany).toHaveBeenCalledWith({ where: { userId: 'u1', bonusSpins: { gt: 0 } }, data: { bonusSpins: { decrement: 1 } } });
       expect(prisma.user.updateMany).not.toHaveBeenCalled();
       const reasons = (prisma.pointsTransaction.create as jest.Mock).mock.calls.map((c) => c[0].data.reason);
       expect(reasons).not.toContain('GAME_SPIN_COST');
+    });
+
+    it('lượt tặng vừa bị lượt quay song song dùng hết (số đọc đã cũ): trừ Điểm Xanh, không quay miễn phí lần hai', async () => {
+      const prisma = makePrisma();
+      withBalance(prisma, 100);
+      (prisma.$queryRaw as jest.Mock).mockResolvedValue([{ pointsBalance: 100, pointsMarketplaceBalance: 0, bonusSpins: 1 }]);
+      (prisma.gameProfile.updateMany as jest.Mock).mockResolvedValue({ count: 0 });
+      jest.spyOn(Math, 'random').mockReturnValue(0.1);
+      const { loyalty } = loyaltyWithExpiry();
+      await svc(prisma, loyalty).spin('u1');
+      expect(prisma.user.updateMany).toHaveBeenCalled();
+      const reasons = (prisma.pointsTransaction.create as jest.Mock).mock.calls.map((c) => c[0].data.reason);
+      expect(reasons).toContain('GAME_SPIN_COST');
     });
 
     it('hết lượt tặng: vẫn trừ Điểm Xanh như cũ', async () => {
@@ -658,7 +671,7 @@ describe('GameService.spin', () => {
       jest.spyOn(Math, 'random').mockReturnValue(0.1);
       const { loyalty } = loyaltyWithExpiry();
       await svc(prisma, loyalty).spin('u1');
-      expect(prisma.gameProfile.update).not.toHaveBeenCalled();
+      expect(prisma.gameProfile.updateMany).not.toHaveBeenCalled();
       const reasons = (prisma.pointsTransaction.create as jest.Mock).mock.calls.map((c) => c[0].data.reason);
       expect(reasons).toContain('GAME_SPIN_COST');
     });

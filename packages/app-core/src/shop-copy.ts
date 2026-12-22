@@ -76,7 +76,7 @@ export const SHOP_COPY: Record<string, string> = {
   'order.timeline.returned': 'Đã hoàn trả',
   // Các kiện của một lần đặt tách theo nơi giao (commerce/parcel-timeline.ts); dùng ở chi tiết đơn Mini App và web
   'parcel.title': 'Các kiện của lần đặt', // tối đa 28 ký tự
-  'parcel.kind.tubu': 'Kiện Tubu Tree', // tối đa 20
+  'parcel.kind.tubu': 'Kiện {name}', // tên bên giao, dài theo tên gian
   'parcel.kind.food': 'Kiện Thực phẩm', // tối đa 20
   'parcel.kind.flower': 'Kiện Hoa', // tối đa 20
   'parcel.eta.date': 'Dự kiến giao {date}', // tối đa 24

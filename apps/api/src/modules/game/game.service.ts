@@ -252,10 +252,12 @@ export class GameService {
         const prior = await tx.gameActionKey.findUnique({ where: { userId_action_key: { userId, action: 'spin', key } }, select: { result: true } });
         if (prior) return { ...(prior.result as unknown as SpinOutcome), replayed: true as const };
       }
-      // Lượt quay tặng (thưởng giới thiệu) dùng trước, không trừ Điểm Xanh. Số đọc dưới khoá dòng user nên các lượt quay của cùng khách xếp hàng;
-      // thưởng giới thiệu chỉ cộng thêm. Vượt trần ngày bên dưới thì cả tx rollback và lượt tặng được trả lại.
-      const usedBonus = Number(bal?.bonusSpins ?? 0) > 0;
-      if (usedBonus) await tx.gameProfile.update({ where: { userId }, data: { bonusSpins: { decrement: 1 } } });
+      // Lượt quay tặng (thưởng giới thiệu) dùng trước, không trừ Điểm Xanh. `bonusSpins` ở câu trên đọc theo ảnh chụp lúc câu lệnh bắt đầu, TRƯỚC khi
+      // chờ xong khoá dòng user, nên chỉ là gợi ý: lượt có miễn phí hay không do lệnh trừ có điều kiện quyết định.
+      // Vượt trần ngày bên dưới thì cả tx rollback và lượt tặng được trả lại.
+      const usedBonus =
+        Number(bal?.bonusSpins ?? 0) > 0 &&
+        (await tx.gameProfile.updateMany({ where: { userId, bonusSpins: { gt: 0 } }, data: { bonusSpins: { decrement: 1 } } })).count === 1;
       if (!usedBonus) {
         const lock = await loyalty.lockedOrderPoints(userId, new Date(), tx, windowDays);
         if (Math.max(0, (bal?.pointsBalance ?? 0) - lock.locked) < cost) {
