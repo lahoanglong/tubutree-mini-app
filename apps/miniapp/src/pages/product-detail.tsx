@@ -162,6 +162,8 @@ import { Button } from '../components/ui/button';
 import { StickyActionBar } from '../components/ui/sticky-action-bar';
 import { SectionTitle } from '../components/ui/section-title';
 import { PdpHighlights } from '../components/product/pdp-highlights';
+import { EcoSwapCard } from '../components/product/eco-swap-card';
+import { pickEcoSwap } from '@tubutree/app-core/commerce/eco-swap';
 import { PdpBuyModes } from '../components/product/pdp-buy-modes';
 import {
   pdpBuyModeOrRetail,
@@ -1037,6 +1039,9 @@ export default function ProductDetailPage() {
     subscribePct: subPct,
   });
   const activeMode = pdpBuyModeOrRetail(buyModes, buyMode);
+  // API tính sẵn thẻ cho từng phân loại và chỉ gửi khi cờ `catalog.pdp_eco_swap_enabled` bật (khi đó `ecoFacts` không còn sự thật Giảm nhựa:
+  // thẻ là chỗ duy nhất nói con số đó); ở đây chỉ chọn dòng của phân loại đang chọn.
+  const ecoSwap = pickEcoSwap((p as { ecoSwap?: unknown }).ecoSwap, selected?.id);
   const highlights = pdpHighlights({
     benefit: benefitText,
     certifications: p.certifications,
@@ -1730,6 +1735,7 @@ export default function ProductDetailPage() {
 
       {/* ── Điểm nổi bật: tối đa 3 dòng gộp mô tả ngắn, Điểm cộng xanh, chứng nhận ── */}
       <PdpHighlights rows={highlights} productSlug={p.slug} />
+      {ecoSwap && <EcoSwapCard view={ecoSwap} />}
 
       {/* ── Chi tiết sản phẩm: một thẻ bo góc mở sẵn: cam kết theo vùng, thông số nhanh, Cách dùng, Mô tả (Xem thêm/Thu gọn); Thành phần là dòng gập cuối ── */}
       {hasDetails && (

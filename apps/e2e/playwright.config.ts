@@ -120,7 +120,9 @@ const THUMBS_DB_SPEC = /lcp-priority-db\.web\.spec\.ts/;
 const MEDIA_DB_SPEC = /w181-pdp-media-db\.web\.spec\.ts/;
 // Q-T67: vòng quay Giáng Sinh trên API thật; cần E2E_WHEEL_ON=1 (web-gate.sh bật cờ event_wheel.enabled trong DB tạm), ghi người dùng, đơn, quà vào DB tạm.
 const WHEEL_DB_SPEC = /event-wheel-real-api\.web\.spec\.ts/;
-const DB_SPECS = [FLASH_DB_SPEC, THUMBS_DB_SPEC, MEDIA_DB_SPEC, WHEEL_DB_SPEC];
+// Thẻ Đổi xanh ở PDP: bật hai cờ eco và gieo một sự thật Giảm nhựa đã duyệt vào DB tạm, trả lại sau spec.
+const ECO_SWAP_DB_SPEC = /eco-swap-pdp-db\.web\.spec\.ts/;
+const DB_SPECS = [FLASH_DB_SPEC, THUMBS_DB_SPEC, MEDIA_DB_SPEC, WHEEL_DB_SPEC, ECO_SWAP_DB_SPEC];
 // Soát khu Thực phẩm/Hoa với danh mục cỡ thật (793 món + 637 hoa): chỉ chạy khi web-gate dựng DB tạm cỡ thật (E2E_ZONES_ON=1 E2E_ZONES_BULK=1), không nằm trong lượt web thường.
 const ZONES_BULK_AUDIT = process.env.E2E_ZONES_BULK === '1' ? [] : [/zones-live-audit\.web\.spec\.ts/];
 // Luồng lõi của khách ở đúng hai khổ chuẩn 390×844 và 1440×900: "Web Customer Mobile" là Pixel 7 (412px), "Web Customer" là 1280px.
@@ -187,6 +189,13 @@ const allProjects: NonNullable<PlaywrightTestConfig['projects']> = [
     use: { ...devices['Desktop Chrome'], baseURL: WEB_URL },
     testMatch: WHEEL_DB_SPEC,
     dependencies: ['Web Customer Media DB'],
+  },
+  {
+    // Sau project vòng quay (không chồng nhau): spec này bật hai cờ eco toàn cục và ghi một sự thật Giảm nhựa vào DB tạm.
+    name: 'Web Customer Eco Swap DB',
+    use: { ...devices['Desktop Chrome'], baseURL: WEB_URL },
+    testMatch: ECO_SWAP_DB_SPEC,
+    dependencies: ['Web Customer Wheel DB'],
   },
   {
     name: 'Web Core 390',
