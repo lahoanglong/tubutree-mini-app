@@ -3,6 +3,7 @@ import { Cron } from '@nestjs/schedule';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { VITAL_EVENT_NAMES } from '../analytics/vitals/vitals-rules';
+import { ORDER2_BLOCK_MARKER_SQL } from '../referral/order2-guard-stats';
 import { SystemConfigService } from '../system-config/system-config.service';
 import { CHAT_RETENTION_KEY, RECALL_TOMBSTONE_TTL_MS } from '../support-chat/support-chat.config';
 import { markCronSkipped, TrackCron } from '../../common/cron-run/track-cron';
@@ -175,7 +176,7 @@ export class DataRetentionService {
         return [
           {
             table: 'analytics_events',
-            where: Prisma.sql`"receivedAt" < ${cutoff} AND EXISTS (
+            where: Prisma.sql`"receivedAt" < ${cutoff} AND NOT ${ORDER2_BLOCK_MARKER_SQL} AND EXISTS (
               SELECT 1 FROM retention_daily_snapshot s
               WHERE s."date" = ((analytics_events."receivedAt" AT TIME ZONE 'UTC') AT TIME ZONE 'Asia/Ho_Chi_Minh')::date
             ) AND EXISTS (

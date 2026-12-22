@@ -138,7 +138,7 @@ export const EXCLUDED_CONFIG_KEYS: Readonly<Record<string, string>> = {
   'referral.share_card_enabled': 'cờ trang đích link mời /moi/<mã> và tiến độ mời: như orders.timeline_v2_enabled',
   'referral.order2_guard_enabled': 'cờ chống tự mời ở thưởng đơn thứ hai: migration 20261222230000_referral_order2_guard_config đã tạo dòng bằng mặc định trong mã (false, ON CONFLICT DO NOTHING), nên nạp lại ở seed-reference là thừa; bật tắt ở thẻ Bật/tắt tính năng',
   'referral.order2_monthly_cap': 'như referral.order2_guard_enabled (mặc định 0 = không giới hạn), sửa ở Trung tâm tăng trưởng',
-  'growth.referral_viral_enabled':'cờ thưởng đơn đầu của chương trình giới thiệu và thẻ thành tích Sổ tay Xanh: migration 20261119230000_referral_first_order_reward đã tạo dòng bằng mặc định trong mã (false, ON CONFLICT DO NOTHING), nên nạp lại ở seed-reference là thừa; bật tắt ở thẻ Bật/tắt tính năng',
+  'growth.referral_viral_enabled': 'cờ thưởng đơn đầu của chương trình giới thiệu và thẻ thành tích Sổ tay Xanh: migration 20261119230000_referral_first_order_reward đã tạo dòng bằng mặc định trong mã (false, ON CONFLICT DO NOTHING), nên nạp lại ở seed-reference là thừa; bật tắt ở thẻ Bật/tắt tính năng',
   'growth.referral_first_order_points': 'như growth.referral_viral_enabled (mặc định 100 Điểm Xanh mỗi bên)',
   'growth.referral_first_order_min': 'như growth.referral_viral_enabled (mặc định 199.000đ)',
   'growth.referral_monthly_cap': 'như growth.referral_viral_enabled (mặc định 10 lần mỗi người mời mỗi tháng)',

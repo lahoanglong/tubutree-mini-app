@@ -277,7 +277,7 @@ export class RewardPointsService {
       // ⇒ đó là cùng một người được mời đã được thưởng; khác người mời thì chỉ bỏ các đơn đó ra.
       const rewardedOrders = await findReferralRewardedOrders(tx, refereeId);
       if (rewardedOrders.some((r) => r.referrerId === referrerId)) return 'ALREADY';
-      if (guard.enabled && (await wasOrder2Blocked(tx, refereeId))) return false;
+      if (guard.enabled && (await wasOrder2Blocked(tx, refereeId, referrerId))) return false;
       // Hai đơn đầu tiên (createdAt, id) không bị loại; đọc theo trang (keyset) và dừng khi đủ hai, để chi phí trong lúc
       // giữ khoá người được mời không tăng theo số đơn của họ.
       const picked: (PairGuardOrder & { id: string })[] = [];

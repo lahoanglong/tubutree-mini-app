@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import type { Prisma } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import type { FirstOrderBlockReason } from './first-order-guard';
 
 /**
@@ -10,7 +10,7 @@ export const ORDER2_BLOCKED_EVENT = 'referral_order2_blocked';
 
 type Db = Pick<Prisma.TransactionClient, 'analyticsEvent'>;
 
-/** Ẩn danh: khoá theo người được mời đã băm một chiều (id là cuid ngẫu nhiên nên không dò ngược được), không ghi id khách hay id đơn. */
+/** Khoá là id người được mời đã băm, không ghi id khách hay id đơn: đọc dòng này không ra người, trừ khi có sẵn bảng users để băm rồi so. */
 const eventIdOf = (refereeId: string): string =>
   `${ORDER2_BLOCKED_EVENT}:${createHash('sha256').update(`${ORDER2_BLOCKED_EVENT}:${refereeId}`).digest('hex').slice(0, 32)}`;
 
@@ -29,11 +29,32 @@ export async function recordOrder2Blocked(
   return count > 0;
 }
 
-/** Người được mời này đã bị chặn thật trước đó: không xét lại dù sổ địa chỉ, SĐT hay cặp đơn đã đổi. */
-export async function wasOrder2Blocked(db: Db, refereeId: string): Promise<boolean> {
-  const row = await db.analyticsEvent.findUnique({ where: { eventId: eventIdOf(refereeId) }, select: { props: true } });
-  return (row?.props as { enforced?: unknown } | null | undefined)?.enforced === true;
+/**
+ * Cặp này đã bị chặn thật trước đó: không xét lại dù sổ địa chỉ, SĐT hay cặp đơn đã đổi. Tính cả phiên khách đã gộp vào người được mời khi
+ * phiên đó do cùng người mời giới thiệu (đơn của họ đã sang tài khoản này); phiên của người mời khác thì không làm liên luỵ cặp này.
+ */
+export async function wasOrder2Blocked(db: Db & Pick<Prisma.TransactionClient, 'user'>, refereeId: string, referrerId: string): Promise<boolean> {
+  const guests = await db.user.findMany({
+    where: { mergedIntoId: refereeId, referredById: { not: null } },
+    select: { id: true, referredById: true },
+  });
+  // Phiên có thể còn trỏ tới dòng khách đã gộp vào người mời.
+  const sameReferrer = new Set([referrerId]);
+  const others = guests.flatMap((g) => (g.referredById && g.referredById !== referrerId ? [g.referredById] : []));
+  if (others.length > 0) {
+    const merged = await db.user.findMany({ where: { id: { in: others }, mergedIntoId: referrerId }, select: { id: true } });
+    for (const m of merged) sameReferrer.add(m.id);
+  }
+  const ids = [refereeId, ...guests.filter((g) => g.referredById && sameReferrer.has(g.referredById)).map((g) => g.id)];
+  const rows = await db.analyticsEvent.findMany({
+    where: { eventId: { in: ids.map(eventIdOf) } },
+    select: { props: true },
+  });
+  return rows.some((r) => (r.props as { enforced?: unknown } | null)?.enforced === true);
 }
+
+/** Dòng dấu chặn thật trong analytics_events. Việc dọn định kỳ phải chừa ra: mất dấu là cặp đã chặn được xét lại. */
+export const ORDER2_BLOCK_MARKER_SQL = Prisma.sql`("eventName" = ${ORDER2_BLOCKED_EVENT} AND "props"->>'enforced' = 'true')`;
 
 /** Số cặp từ `since`, đếm riêng cặp bị chặn thật (`enforced`) và cặp chỉ đếm lúc cờ tắt, cho dòng log. */
 export async function order2BlockedCount(db: Db, enforced: boolean, since: Date): Promise<number> {
