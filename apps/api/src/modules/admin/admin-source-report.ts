@@ -28,7 +28,7 @@ const SOURCE_LABEL: Record<string, string> = {
   lazada: 'Lazada',
   // Gồm cả thẻ trong hộp hàng TikTok Shop (`utm_source=tiktok`) lẫn khách bấm từ video TikTok (suy ra từ trang giới thiệu).
   tiktok: 'TikTok',
-  fb: 'Facebook',
+  fb: 'Facebook (link gắn mã fb)',
   google: 'Google',
   coccoc: 'Cốc Cốc',
   bing: 'Bing',

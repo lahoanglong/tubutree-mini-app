@@ -91,7 +91,7 @@ const ROUND_TRIP_DOMAINS = [
   'napas.com.vn',
   'payos.vn',
 ];
-const GOOGLE_LOGIN = /^accounts\.google\./;
+const GOOGLE_LOGIN = /^accounts\.google\.(?:com?(?:\.[a-z]{2})?|[a-z]{2})$/;
 // Chỉ trang tìm kiếm của Google: mail.google.com, docs.google.com... là web khác.
 const GOOGLE_SEARCH = /^(?:(?:www|m|images|news)\.)?google\.(?:com?(?:\.[a-z]{2})?|[a-z]{2})$/;
 
@@ -180,8 +180,10 @@ export function captureFirstTouch(
   try {
     const prev = readFirstTouchCookie();
     if (prev && !prev.inferred) return;
-    const explicit = parseEntryParams(new URLSearchParams(loc.search), loc.pathname, loc.host);
-    if (prev && !explicit) return;
+    const params = new URLSearchParams(loc.search);
+    // Chỉ tham số thật mới thay nguồn suy ra: khu Thực phẩm, Hoa cũng nằm ở /s/<mã>, mở chúng không phải một lần vào mới từ CTV.
+    if (prev && !parseEntryParams(params)) return;
+    const explicit = parseEntryParams(params, loc.pathname, loc.host);
     const launch = explicit ?? inferReferrerSource(referrer, loc.host);
     if (!launch) return;
     const ft: FirstTouch = { source: launch.source, at: now.toISOString() };

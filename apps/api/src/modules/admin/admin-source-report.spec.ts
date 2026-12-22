@@ -25,7 +25,7 @@ describe('sourceLabel', () => {
     ['perplexity', 'Perplexity'],
     ['blog', 'Blog Tubu Tree'],
     ['web-khac', 'Trang web khác'],
-    ['fb', 'Facebook'],
+    ['fb', 'Facebook (link gắn mã fb)'],
     ['oa', 'Zalo OA'],
     ['linkbio', 'Link bio'],
     ['ctv', 'CTV'],

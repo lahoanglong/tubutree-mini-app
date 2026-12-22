@@ -34,6 +34,7 @@ describe('inferReferrerSource: nguồn suy ra từ tên miền trang giới thi�
 
   it.each([
     ['https://www.google.com.evil.com/'],
+    ['https://accounts.google.evil.com/'],
     ['https://notgoogle.com/'],
     ['https://google.evil.com/'],
     ['https://myfacebook.com/'],
@@ -105,6 +106,20 @@ describe('thứ tự ưu tiên: tham số thắng nguồn suy ra', () => {
     expect(ft).toMatchObject({ source, at: LATER.toISOString() });
     expect(ft?.inferred).toBeUndefined();
     expect(ft?.medium).toBeUndefined();
+  });
+
+  it('mở trang gian hàng không kèm tham số không ghi đè nguồn suy ra (khu Thực phẩm, Hoa cũng nằm ở /s/<mã>)', () => {
+    captureFirstTouch(at(''), NOW, GOOGLE);
+    captureFirstTouch(at('', '/s/cho-deli'), LATER, '');
+    captureFirstTouch({ ...at(''), host: 'ctv-an.tubutree.com' }, LATER, '');
+    expect(readFirstTouchCookie()).toMatchObject({ source: 'google', at: NOW.toISOString() });
+    captureFirstTouch(at('?ref=ABCD1234', '/s/lan-shop'), LATER, '');
+    expect(readFirstTouchCookie()).toMatchObject({ source: 'ctv', at: LATER.toISOString() });
+  });
+
+  it('vào thẳng gian hàng lần đầu vẫn là ctv dù có trang giới thiệu', () => {
+    captureFirstTouch(at('', '/s/lan-shop'), NOW, 'https://l.facebook.com/');
+    expect(readFirstTouchCookie()).toEqual({ source: 'ctv', at: NOW.toISOString() });
   });
 
   it('nguồn suy ra đến sau không ghi đè chạm đầu suy ra trước đó', () => {

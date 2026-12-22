@@ -24,6 +24,7 @@ const SOURCE_LABELS: Record<string, string> = {
   coccoc: 'Cốc Cốc',
   bing: 'Bing',
   facebook: 'Facebook',
+  fb: 'Facebook (link gắn mã fb)',
   instagram: 'Instagram',
   tiktok: 'TikTok',
   youtube: 'YouTube',

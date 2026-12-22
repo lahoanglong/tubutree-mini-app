@@ -43,6 +43,7 @@ describe('PurchaseFunnelSourceBlock', () => {
     ['coccoc', 'Cốc Cốc'],
     ['bing', 'Bing'],
     ['facebook', 'Facebook'],
+    ['fb', 'Facebook (link gắn mã fb)'],
     ['instagram', 'Instagram'],
     ['zalo', 'Zalo'],
     ['tiktok', 'TikTok'],
