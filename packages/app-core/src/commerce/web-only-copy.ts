@@ -103,15 +103,6 @@ export const WEB_ONLY_COPY: Record<string, string> = {
   'mealKit.freeship': 'Đủ Miễn phí giao hàng',
   'mealKit.gap': 'Thêm {amount} để Miễn phí giao hàng',
   'cart.voucherHint.applyCta': 'Áp dụng',
-  // Thẻ chia sẻ /quay-qua, hai phương án a và b. {season} rỗng hoặc có dấu cách đứng trước (" Giáng sinh").
-  'wheelShare.a.title': 'Quay quà{season} cùng Tubu Tree',
-  'wheelShare.a.turns': '{n} lượt quay miễn phí đến hết {day}.',
-  'wheelShare.a.noTurns': 'Quay miễn phí đến hết {day}.',
-  'wheelShare.a.gift': 'Quà giao kèm đơn với giá 0đ.',
-  'wheelShare.b.title': 'Vòng quay{season} Tubu Tree: {n} lượt miễn phí',
-  'wheelShare.b.titleNoTurns': 'Vòng quay{season} Tubu Tree',
-  'wheelShare.b.login': 'Đăng nhập để quay, đến hết {day}.',
-  'wheelShare.b.freeship': 'Đơn từ {amount} miễn phí giao.',
 };
 
 export function fillWebCopy(key: string, vars: Record<string, string | number> = {}): string {
@@ -218,12 +209,4 @@ export const WEB_ONLY_COPY_MAX: Record<string, number | null> = {
   'mealKit.freeship': 24,
   'mealKit.gap': 45,
   'cart.voucherHint.applyCta': 10,
-  'wheelShare.a.title': 42,
-  'wheelShare.a.turns': 42,
-  'wheelShare.a.noTurns': 32,
-  'wheelShare.a.gift': 32,
-  'wheelShare.b.title': 56,
-  'wheelShare.b.titleNoTurns': 38,
-  'wheelShare.b.login': 38,
-  'wheelShare.b.freeship': 36,
 };

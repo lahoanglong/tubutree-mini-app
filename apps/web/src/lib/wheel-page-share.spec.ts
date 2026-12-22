@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { FORBIDDEN_TERMS } from '@tubutree/app-core/shop-copy';
 import { getOpenWheel } from './api';
 import { WHEEL_SHARE_VARIANT, wheelPageMetadata, wheelShareText, type OpenWheel } from './wheel-share-meta';
 
@@ -15,7 +16,6 @@ const wheel = (event: Partial<OpenWheel['event']> = {}, types = ['PHYSICAL_GIFT'
       startsAt: '2026-12-21T10:30:00.000Z',
       endsAt: '2026-12-31T16:59:00.000Z',
       welcomeTickets: 3,
-      freeshipThresholdVnd: 199_000,
       open: true,
       ...event,
     },
@@ -68,8 +68,16 @@ describe('wheelShareText — chữ 2 phương án', () => {
     });
     expect(wheelShareText(wheel(), 'B')).toEqual({
       title: 'Vòng quay Giáng sinh Tubu Tree: 3 lượt miễn phí',
-      description: 'Đăng nhập để quay, đến hết 31/12. Đơn từ 199.000đ miễn phí giao.',
+      description: 'Đăng nhập để quay, đến hết 31/12. Quà giao kèm đơn với giá 0đ.',
     });
+  });
+
+  it('không dính từ cấm, không hứa miễn phí giao (kiện của gian đối tác không theo mức của sự kiện)', () => {
+    for (const v of ['A', 'B'] as const) {
+      const text = Object.values(wheelShareText(wheel(), v)).join(' ');
+      for (const t of FORBIDDEN_TERMS) expect(t.pattern.test(text), `${v}: ${t.use}`).toBe(false);
+      expect(text).not.toMatch(/miễn phí giao/i);
+    }
   });
 
   it('kết thúc đúng 00:00 thì ngày cuối là hôm trước theo giờ Việt Nam', () => {
@@ -84,8 +92,8 @@ describe('wheelShareText — chữ 2 phương án', () => {
     }
   });
 
-  it('không hứa điều sự kiện không có: lượt chào mừng, quà hiện vật, mức miễn phí giao', () => {
-    const bare = wheel({ welcomeTickets: 0, freeshipThresholdVnd: 0 }, ['POINTS', 'NONE']);
+  it('không hứa điều sự kiện không có: lượt chào mừng, quà hiện vật', () => {
+    const bare = wheel({ welcomeTickets: 0 }, ['POINTS', 'NONE']);
     expect(wheelShareText(bare, 'A').description).toBe('Quay miễn phí đến hết 31/12.');
     expect(wheelShareText(bare, 'B')).toEqual({ title: 'Vòng quay Giáng sinh Tubu Tree', description: 'Đăng nhập để quay, đến hết 31/12.' });
   });
@@ -117,6 +125,17 @@ describe('getOpenWheel — sự kiện đang mở', () => {
     expect(await getOpenWheel(NOW)).toBeNull();
     stubApi(on);
     expect(await getOpenWheel(Date.parse('2026-12-31T16:59:00.000Z'))).toBeNull();
+  });
+
+  it('API treo: bỏ cuộc sau 3 giây, tính chung cho cả hai lần gọi', async () => {
+    const stop = new AbortController();
+    const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(stop.signal);
+    vi.stubGlobal('fetch', vi.fn((_url: string, init?: RequestInit) => new Promise((_ok, fail) => init?.signal?.addEventListener('abort', () => fail(new Error('quá giờ'))))));
+    const pending = getOpenWheel(NOW);
+    stop.abort();
+    await expect(pending).rejects.toThrow('không sẵn sàng');
+    expect(timeout.mock.calls).toEqual([[3000]]);
+    timeout.mockRestore();
   });
 
   it('API 500 hoặc mất kết nối: ném lỗi để nơi gọi về thẻ mặc định', async () => {

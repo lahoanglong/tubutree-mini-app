@@ -1,9 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { Metadata } from 'next';
 import type { WheelState } from '@tubutree/app-core/api/event-wheel';
-import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
 import { WHEEL_SPIN_ID, wheelFxCopy, wheelShareCardTitle } from '@tubutree/app-core/commerce/wheel-fx';
-import { formatVnd } from './format-vnd';
 import { OG_IMAGE, ogBase } from './og';
 
 /** Thẻ chia sẻ một lượt trúng do API trả (`GET /event-wheel/events/:slug/share/:spinId`): chỉ quà và sự kiện, không có gì của khách. */
@@ -44,7 +42,7 @@ export async function wheelShareMetadata(
 
 /** Phần của `GET /event-wheel/events/:slug` (bản khách chưa đăng nhập) mà thẻ chia sẻ chung cần. */
 export interface OpenWheel {
-  event: Pick<WheelState['event'], 'slug' | 'themeKey' | 'endsAt' | 'open' | 'welcomeTickets'> & { freeshipThresholdVnd?: number };
+  event: Pick<WheelState['event'], 'slug' | 'themeKey' | 'endsAt' | 'open' | 'welcomeTickets'>;
   prizes: Pick<WheelState['prizes'][number], 'id' | 'type'>[];
 }
 
@@ -67,27 +65,24 @@ function lastDay(endsAt: string): string {
   return `${day}/${month}`;
 }
 
-/** Chữ của thẻ chia sẻ chung; phần nào sự kiện không có (lượt chào mừng, quà hiện vật, mức miễn phí giao) thì bỏ câu đó. */
+/**
+ * Chữ của thẻ chia sẻ chung; sự kiện không có lượt chào mừng hay quà hiện vật thì bỏ phần đó. Không nêu mức miễn phí giao: kiện của gian
+ * đối tác không theo mức của sự kiện. Chữ để ở đây chứ không ở `web-only-copy`: chỉ máy chủ dùng, bảng kia nằm trong gói tải về của khách.
+ */
 export function wheelShareText({ event, prizes }: OpenWheel, variant: WheelShareVariant): { title: string; description: string } {
   const season = seasonOf(event.themeKey);
   const day = lastDay(event.endsAt);
   const n = event.welcomeTickets ?? 0;
+  const gift = prizes.some((p) => p.type === 'PHYSICAL_GIFT') ? ' Quà giao kèm đơn với giá 0đ.' : '';
   if (variant === 'B') {
-    const freeship = event.freeshipThresholdVnd ?? 0;
     return {
-      title: n > 0 ? fillWebCopy('wheelShare.b.title', { season, n }) : fillWebCopy('wheelShare.b.titleNoTurns', { season }),
-      description: [
-        fillWebCopy('wheelShare.b.login', { day }),
-        ...(freeship > 0 ? [fillWebCopy('wheelShare.b.freeship', { amount: formatVnd(freeship) })] : []),
-      ].join(' '),
+      title: `Vòng quay${season} Tubu Tree${n > 0 ? `: ${n} lượt miễn phí` : ''}`,
+      description: `Đăng nhập để quay, đến hết ${day}.${gift}`,
     };
   }
   return {
-    title: fillWebCopy('wheelShare.a.title', { season }),
-    description: [
-      n > 0 ? fillWebCopy('wheelShare.a.turns', { n, day }) : fillWebCopy('wheelShare.a.noTurns', { day }),
-      ...(prizes.some((p) => p.type === 'PHYSICAL_GIFT') ? [fillWebCopy('wheelShare.a.gift')] : []),
-    ].join(' '),
+    title: `Quay quà${season} cùng Tubu Tree`,
+    description: `${n > 0 ? `${n} lượt quay miễn phí` : 'Quay miễn phí'} đến hết ${day}.${gift}`,
   };
 }
 
@@ -99,7 +94,8 @@ export function wheelShareVersion(wheel: OpenWheel): string {
 
 /**
  * Metadata trang `/quay-qua`. Có sự kiện đang mở: thẻ theo sự kiện. Không có, đã đóng hay API lỗi: thẻ mặc định của cửa hàng.
- * Luôn noindex; canonical là đường dẫn trần nên `src`, `utm_*` không lọt vào. Không khai `og:url` để link chia sẻ giữ nguyên tham số nguồn.
+ * Luôn noindex; canonical là đường dẫn trần nên `src`, `utm_*` không lọt vào. Không khai `og:url`: Facebook coi đó là địa chỉ chuẩn của bài
+ * chia sẻ, khai vào thì dễ mất tham số nguồn. Canonical có gây việc tương tự hay không thì phải thử bằng bài đăng thật.
  */
 export async function wheelPageMetadata(load: () => Promise<OpenWheel | null>): Promise<Metadata> {
   const base: Metadata = { ...PLAIN, alternates: { canonical: '/quay-qua' } };

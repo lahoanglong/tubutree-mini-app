@@ -13,9 +13,8 @@ import type { OpenWheel } from '@/lib/wheel-share-meta';
 
 const WHEEL_PX = 500;
 
-const NBSP = String.fromCharCode(160);
-/** Không để "Giáng sinh", "Tubu Tree", "3 lượt" bị ngắt đôi khi tiêu đề xuống dòng. */
-const keepTogether = (s: string) => s.replace(/Giáng sinh|Tubu Tree|\d+ lượt|miễn phí/g, (m) => m.replace(' ', NBSP));
+/** Tách tiêu đề thành cụm để "Giáng sinh", "Tubu Tree", "3 lượt" không bị ngắt đôi khi xuống dòng (satori đo sai bề rộng khi dùng dấu cách cứng). */
+const titleChunks = (s: string) => s.match(/(?:Giáng sinh|Tubu Tree|\d+ lượt|miễn phí|[^\s:]+):?/g) ?? [s];
 
 /** Hàm trả thẻ SVG chứ không phải thành phần React: satori báo lỗi khi gặp thành phần bên trong `<svg>`. */
 function glyph(type: OpenWheel['prizes'][number]['type'], r: number) {
@@ -68,7 +67,11 @@ export function WheelShareCardImage({ wheel, title, description }: { wheel: Open
   return (
     <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', background: pal.stage[1], padding: '0 56px', fontFamily: 'BeVietnam' }}>
       <div style={{ display: 'flex', flexDirection: 'column', flex: 1, paddingRight: 40 }}>
-        <div style={{ display: 'flex', fontSize: title.length > 40 ? 56 : 64, lineHeight: 1.25, color: pal.title }}>{keepTogether(title)}</div>
+        <div style={{ display: 'flex', flexWrap: 'wrap', columnGap: '0.25em', fontSize: title.length > 40 ? 56 : 64, lineHeight: 1.25, color: pal.title }}>
+          {titleChunks(title).map((chunk, i) => (
+            <div key={i} style={{ display: 'flex' }}>{chunk}</div>
+          ))}
+        </div>
         <div style={{ display: 'flex', flexDirection: 'column', marginTop: 28, fontSize: 30, lineHeight: 1.45, color: pal.sub }}>
           {description.split(/(?<=\.) /).map((sentence) => (
             <div key={sentence} style={{ display: 'flex' }}>{sentence}</div>

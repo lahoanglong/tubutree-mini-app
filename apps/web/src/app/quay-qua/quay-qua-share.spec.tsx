@@ -17,7 +17,6 @@ const WHEEL = {
     accent: '#1f4d35',
     endsAt: '2026-12-31T16:59:00.000Z',
     welcomeTickets: 3,
-    freeshipThresholdVnd: 199_000,
     open: true,
   },
   prizes: ['PHYSICAL_GIFT', 'POINTS', 'NONE'].map((type, i) => ({ id: `p${i}`, label: `Giải ${i}`, type })),
@@ -54,11 +53,37 @@ describe('/quay-qua/anh-chia-se', () => {
     expect(res.status).toBe(200);
     expect((await bytesOf(res)).equals(DEFAULT_PNG)).toBe(true);
   });
+
+  it('API chớp lỗi sau khi đã dựng ảnh: vẫn trả ảnh sự kiện tới giờ kết thúc, sau đó về ảnh mặc định', async () => {
+    const { GET } = await import('./anh-chia-se/route');
+    vi.useFakeTimers({ now: Date.parse('2026-12-24T03:00:00Z'), toFake: ['Date'] });
+    try {
+      mocks.getOpenWheel.mockResolvedValue(WHEEL);
+      const good = await bytesOf(await GET());
+      expect(good.equals(DEFAULT_PNG)).toBe(false);
+      mocks.getOpenWheel.mockRejectedValue(new Error('api down'));
+      expect((await bytesOf(await GET())).equals(good)).toBe(true);
+      vi.setSystemTime(Date.parse(WHEEL.event.endsAt));
+      expect((await bytesOf(await GET())).equals(DEFAULT_PNG)).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  }, 30_000);
+
+  it('nội dung thẻ đổi thì dựng ảnh mới', async () => {
+    const { GET } = await import('./anh-chia-se/route');
+    mocks.getOpenWheel.mockResolvedValue(WHEEL);
+    const first = await bytesOf(await GET());
+    mocks.getOpenWheel.mockResolvedValue({ ...WHEEL, event: { ...WHEEL.event, welcomeTickets: 5 } });
+    expect((await bytesOf(await GET())).equals(first)).toBe(false);
+  }, 30_000);
 });
 
 describe('trang /quay-qua', () => {
   it('đang mở: thẻ theo sự kiện; canonical /quay-qua, noindex', async () => {
-    const { generateMetadata } = await import('./page');
+    const { generateMetadata, dynamic } = await import('./page');
+    // Dựng sẵn lúc build thì thẻ là thẻ mặc định, vì API chưa lên.
+    expect(dynamic).toBe('force-dynamic');
     mocks.getOpenWheel.mockResolvedValue(WHEEL);
     const meta = await generateMetadata();
     expect(meta.alternates).toEqual({ canonical: '/quay-qua' });
