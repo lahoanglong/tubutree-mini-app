@@ -128,8 +128,12 @@ afterEach(() => {
 describe('HomeView — kệ theo mảng và Cẩm nang trên lưới Gợi ý', () => {
   it('có kệ Enzyme (8 món) và gọi bài Cẩm nang 4 bài; không có khối này trong thứ tự homeBlockOrder (không phải khối đếm trong trần)', async () => {
     const container = await mount();
+    // Ca đầu tệp nạp mã các khối `dynamic()` lần đầu: máy CI chậm cần lâu hơn số nhịp cố định của mount().
+    await vi.waitFor(async () => {
+      await flush();
+      expect(calls('/articles').length).toBeGreaterThan(0);
+    }, 4_000);
     expect(shelfCalls()).toContainEqual({ q: 'enzyme', limit: 8 });
-    expect(calls('/articles').length).toBeGreaterThan(0);
     expect(container.querySelector('[data-testid="home-more-shelves"]')).not.toBeNull();
     expect(container.querySelector('[data-testid="home-more-shelves"]')!.hasAttribute('data-home-block')).toBe(false);
     const order = [...container.querySelectorAll('[data-home-block]')].map((e) => e.getAttribute('data-home-block'));

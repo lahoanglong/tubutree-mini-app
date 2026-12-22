@@ -32,7 +32,7 @@ export interface HomeShelves {
   promo: HomePromoKind | null;
   /** Combo toàn sàn đang chạy (2–4; rỗng khi dưới 2 nên khối ẩn, và rỗng khi ô khuyến mãi không phải combo: combo ẩn thì không được chiếm món của Bán chạy nhất). Combo là đơn vị nguyên: chiếm slug các món của nó cho Bán chạy nhất và Gợi ý hôm nay, nhưng không bị Giờ vàng/Mua lại loại (Mua lại về sau cùng `/home/me`, loại theo nó thì kệ hiện rồi biến mất). */
   combos: ComboView[];
-  /** Bán chạy nhất đã bỏ món trùng các kệ trên (≤10; rỗng khi dưới 3). */
+  /** Bán chạy nhất đã bỏ món trùng các kệ trên (≤8; rỗng khi dưới 3). */
   bestSellers: ProductCard[];
   /** Hạng thật của từng món ở `bestSellers` (cùng chỉ số): vị trí trong danh sách xếp theo lượt bán 30 ngày, tính trước khi bỏ món trùng kệ trên; null là món admin ghim (không số hạng). */
   bestSellerRanks: (number | null)[];

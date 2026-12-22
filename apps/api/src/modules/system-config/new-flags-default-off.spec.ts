@@ -23,6 +23,8 @@ const FLAG_KEYS = [
   'remarketing.cart_abandon_daily_cap_enabled',
   'remarketing.cart_abandon_low_stock_wording_enabled',
   'remarketing.cart_recovery_safe_enabled',
+  'catalog.eco_home_quiz_enabled',
+  'catalog.pdp_eco_swap_enabled',
   'catalog.viewed_price_notice_enabled',
   'reviews.helpful_enabled',
   'reviews.image_shrink_enabled',

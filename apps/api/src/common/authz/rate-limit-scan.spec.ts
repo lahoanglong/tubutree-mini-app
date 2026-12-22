@@ -67,6 +67,7 @@ const GET_ON_GLOBAL_ONLY = [
   'GET /config/public',
   'GET /config/time',
   'GET /event-quests/:slug',
+  'GET /eco-home-quiz',
   'GET /event-wheel/active',
   'GET /event-wheel/events/:slug',
   'GET /faqs',

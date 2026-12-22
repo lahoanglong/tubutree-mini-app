@@ -19,6 +19,8 @@ interface Opts {
   alreadyClaimed?: boolean;
   /** Giá trị khoá loyalty.goodwill_oa_enabled; `'none'` = không có dịch vụ cấu hình, `'throws'` = đọc lỗi. Không đặt = chưa có dòng DB. */
   oaEnabled?: unknown;
+  /** Số ms còn lại của giờ nghỉ Zalo (NotificationsService.quietDelayMs); mặc định 0 = trong giờ gửi. */
+  quietMs?: number;
 }
 
 function setup(o: Opts = {}) {
@@ -38,6 +40,7 @@ function setup(o: Opts = {}) {
   const notifications = {
     notifyWithRetry: jest.fn().mockResolvedValue('SENT'),
     renderBody: jest.fn().mockResolvedValue(o.body === undefined ? BODY : o.body),
+    quietDelayMs: jest.fn().mockResolvedValue(o.quietMs ?? 0),
   };
   const oa = {
     isConfigured: jest.fn().mockResolvedValue(o.configured ?? true),
@@ -168,6 +171,26 @@ describe('GoodwillNoticeService.sendOa (w76-03)', () => {
     prisma.user.findUnique.mockRejectedValue(new Error('db down'));
     await expect(svc.sendOa(POINTS)).resolves.toBe('FAILED');
     expect(Logger.prototype.error).toHaveBeenCalledWith(expect.stringContaining('Tin Zalo OA báo tặng thiện chí g1 lỗi: db down'));
+  });
+});
+
+describe('GoodwillNoticeService.sendOa — giờ nghỉ Zalo 21:30–07:30', () => {
+  it('trong giờ nghỉ: không gọi Zalo, ghi log SKIPPED quiet_hours; tin trong app vẫn gửi', async () => {
+    const t = setup({ quietMs: 60_000 });
+    await expect(t.svc.sendOa(POINTS)).resolves.toBe('SKIPPED_QUIET_HOURS');
+    expect(t.oa.isConfigured).not.toHaveBeenCalled();
+    expect(t.oa.followerStatus).not.toHaveBeenCalled();
+    expect(t.oa.sendText).not.toHaveBeenCalled();
+    expect(t.prisma.notificationLog.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ userId: 'u1', channel: GOODWILL_OA_CHANNEL, status: 'SKIPPED', error: 'quiet_hours' }),
+    });
+    await expect(t.svc.sendInApp(POINTS)).resolves.toBe('SENT');
+  });
+
+  it('ngoài giờ nghỉ: gửi như cũ', async () => {
+    const t = setup({ quietMs: 0 });
+    await expect(t.svc.sendOa(POINTS)).resolves.toBe('SENT');
+    expect(t.notifications.quietDelayMs).toHaveBeenCalledTimes(1);
   });
 });
 

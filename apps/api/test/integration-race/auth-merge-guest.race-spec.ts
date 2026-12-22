@@ -446,6 +446,25 @@ describe('AuthService mergeGuestInto (real Postgres)', () => {
     expect(await prisma.gardenPlot.count({ where: { userId: other.guest.id } })).toBe(1);
   });
 
+  it('merge: lượt quay tặng (bonusSpins) không mất, dù hồ sơ đích rỗng bị thay hay đích đã chơi', async () => {
+    // Đích chỉ có hồ sơ rỗng do thưởng giới thiệu tạo (2 lượt), khách đã mở game (1 lượt): hồ sơ khách thay hồ sơ đích, giữ đủ 3 lượt.
+    const a = await guestAndTarget({}, {});
+    await prisma.gameProfile.create({ data: { userId: a.target.id, bonusSpins: 2 } });
+    await prisma.gameProfile.create({ data: { userId: a.guest.id, totalSeeds: 5, bonusSpins: 1 } });
+    zaloIdForNextCall = a.target.zaloId!;
+    await auth.ensurePhoneForCurrentUser(a.guest.id, 'code', 'access');
+    expect((await prisma.gameProfile.findUniqueOrThrow({ where: { userId: a.target.id } })).bonusSpins).toBe(3);
+
+    // Đích đã chơi: hồ sơ khách ở lại khách, nhưng lượt tặng của khách dồn sang đích và không còn ở khách (không nhân đôi).
+    const b = await guestAndTarget({}, {});
+    await prisma.gameProfile.create({ data: { userId: b.target.id, lastCheckInAt: new Date(), bonusSpins: 1 } });
+    await prisma.gameProfile.create({ data: { userId: b.guest.id, bonusSpins: 2 } });
+    zaloIdForNextCall = b.target.zaloId!;
+    await auth.ensurePhoneForCurrentUser(b.guest.id, 'code', 'access');
+    expect((await prisma.gameProfile.findUniqueOrThrow({ where: { userId: b.target.id } })).bonusSpins).toBe(3);
+    expect((await prisma.gameProfile.findUniqueOrThrow({ where: { userId: b.guest.id } })).bonusSpins).toBe(0);
+  });
+
   it('PD-3 (T15): merge moves the converted Điểm Xanh lot and its ledger; duplicate QUEST points row is re-keyed, not a unique violation', async () => {
     const { guest, target } = await guestAndTarget({}, {});
     const lotRow = (userId: string, delta: number, lot: 'STANDARD' | 'CONVERTED', reason: string, refType: string, refId?: string) =>

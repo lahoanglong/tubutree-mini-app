@@ -8,7 +8,7 @@ import {
   isGenericCatalogBrand,
   isPreorderVariations,
   type JwtPayload, PRODUCT_SLUGS_LIST_MAX, FLOWER_STOREFRONT_SLUG, PRODUCT_FACETS, parseFacetList, productFacetKeys, type ProductFacetKeys, type ProductFacetKind,
-  VIEWED_PICKS_SLUGS_MAX, VIEWED_PICKS_TAKE, type DiscoverRail, type DiscoverResult } from '@tubutree/shared-types';
+  VIEWED_PICKS_SLUGS_MAX, VIEWED_PICKS_TAKE, type DiscoverRail, type DiscoverResult, ecoSwapByVariation } from '@tubutree/shared-types';
 import { zoneOfProduct } from '../analytics/zone-checkout-funnel';
 import { CHODELI_STOREFRONT_ID_KEY } from '../integrations/chodeli/chodeli-flags';
 import { HOME_PERSONAL_FEED_ENABLED_KEY, VIEWED_PICKS_POOL, normalizeViewedSlugs, rankViewedPicks } from './viewed-picks';
@@ -80,6 +80,7 @@ import { fbtAnchorPrice, smartAddonPriceCap } from '@tubutree/shared-types';
 import { COMBO_FILL_POOL, COMBO_SUGGESTION_MAX, cardKien, cardRegularPrice, rankComboFillers } from './combo-suggestions';
 import { prefetch } from '../../common/prefetch';
 import { BEST_SELLERS_SHELF, HOME_FEATURED_SHELF, categoryShelfKey, leadPins, pinFirst } from '../merch-shelves/merch-shelf';
+import { ECO_HOME_QUIZ_KEY, ECO_QUIZ_POOL, ecoQuizCandidates, ecoQuizSegments, ecoQuizSettle, type EcoQuizAnswers } from './eco-home-quiz';
 
 /**
  * Ghép món ghim của Xếp kệ vào một lần gọi `/products` (cờ `merch.shelves_enabled`): `lead` đặt món ghim lên đầu thứ tự mặc định; với bảng Bán chạy nhất
@@ -110,6 +111,12 @@ type FulfillerStore = {
   ordersPausedAt: Date | null;
   owner: { role: string; isBlocked: boolean } | null;
 };
+
+/**
+ * Trang chi tiết (Mini App và web): thẻ "Đổi xanh" (nhựa bớt được theo sự thật đã duyệt, thành phần chính); mặc định tắt, chữ chờ PO duyệt, không
+ * cần migration. Bật thì `getBySlug` gửi `ecoSwap` đã tính sẵn; client không đọc cờ này.
+ */
+export const PDP_ECO_SWAP_KEY = 'catalog.pdp_eco_swap_enabled';
 
 /** Trần số id trả về từ SQL tìm không dấu — catalog hiện vài trăm SP; chặn trường hợp từ khoá quá chung. */
 const TEXT_MATCH_LIMIT = 2000;
@@ -802,11 +809,18 @@ export class CatalogService {
       filteredStorefront = await this.storefrontIdOf(query.storefront);
       where.storefrontId = filteredStorefront ?? { in: [] };
     }
-    const hidden = await this.zoneExcluded();
-    const flowerOff = await this.flowerOffId();
-    // Khu Hoa khi cờ tắt ẩn kể cả lúc lọc đúng gian hàng đó: Mini và khách vãng lai chưa có ô người nhận nên đặt hoa sẽ bị 400.
-    const zone = zoneExclusionWhere(hidden, filteredStorefront === flowerOff ? null : filteredStorefront);
-    if (zone) and.push(zone);
+    if (slugs !== undefined) {
+      // Tra đúng món theo slug (dải "Đã xem gần đây" lấy giá hiện hành của món khách đã mở): theo luật của trang sản phẩm, chỉ loại hàng khu đang đóng.
+      // Ẩn cả khu đã mở như danh sách chung thì dải không thấy món khu và còn xoá nó khỏi lịch sử trên máy khách (pruneRecentlyViewed).
+      const closed = this.config ? closedZonesExclusionWhere(await closedZones(this.config)) : null;
+      if (closed) and.push(closed);
+    } else {
+      const hidden = await this.zoneExcluded();
+      const flowerOff = await this.flowerOffId();
+      // Khu Hoa khi cờ tắt ẩn kể cả lúc lọc đúng gian hàng đó: Mini và khách vãng lai chưa có ô người nhận nên đặt hoa sẽ bị 400.
+      const zone = zoneExclusionWhere(hidden, filteredStorefront === flowerOff ? null : filteredStorefront);
+      if (zone) and.push(zone);
+    }
     if (and.length > 0) where.AND = and;
     return channelProductWhere(where);
   }
@@ -1119,6 +1133,12 @@ export class CatalogService {
     const brandSlug = brandRef?.isPublished ? brandRef.slug : null;
     // Cờ `eco.product_badges_enabled` tắt: null, trang sản phẩm không có khoá `ecoFacts` (như trước cờ).
     const ecoFacts = this.eco ? await this.eco.productFacts(product.id) : null;
+    // Thẻ "Đổi xanh" tính ở máy chủ cho từng phân loại (Zalo cân tổng dung lượng thô của gói Mini); chỉ khi có sự thật đã duyệt và cờ là boolean true.
+    const ecoSwapMap =
+      ecoFacts && (await this.config?.get<unknown>(PDP_ECO_SWAP_KEY, false)) === true
+        ? ecoSwapByVariation(ecoFacts, (publicProduct.variations ?? []).map((v) => v.id), publicProduct.ingredients)
+        : {};
+    const ecoSwap = Object.keys(ecoSwapMap).length > 0 ? ecoSwapMap : null;
     // Điểm cho Google (JSON-LD AggregateRating): chỉ đánh giá khách viết trong app. Đánh giá nhập từ sàn vẫn hiện trên trang (nhãn "Từ sàn") nhưng
     // hướng dẫn dữ liệu có cấu trúc của Google không cho khai đánh giá lấy từ trang khác làm sao của trang này.
     const appAgg = await this.prisma.review.aggregate({
@@ -1145,9 +1165,47 @@ export class CatalogService {
       partnerOwned: isPartnerOwnedProduct(product),
       // Gian hàng tự giao thuộc chương trình Đặt định kỳ (Thực phẩm/Hoa): client ghép với `subscribePrograms` của cấu hình công khai để mời.
       ...(subscribeProgram ? { subscribeProgram } : {}),
-      ...(ecoFacts ? { ecoFacts } : {}),
+      // Có thẻ thì sự thật Giảm nhựa chỉ nói qua thẻ: phân loại nào có sự thật Giảm nhựa cũng có dòng thẻ (riêng hoặc cả sản phẩm), nên Điểm nổi
+      // bật và dải câu chuyện của client không phải tự lọc để một con số không hiện hai lần.
+      ...(ecoFacts ? { ecoFacts: ecoSwap ? ecoFacts.filter((f) => f.kind !== 'PLASTIC_AVOIDED') : ecoFacts } : {}),
+      ...(ecoSwap ? { ecoSwap } : {}),
       ...(internalPreviewOnly ? { internalPreviewOnly: true as const } : {}),
     };
+  }
+
+  /**
+   * Bộ 3 món của bài hỏi "Chọn đồ sạch cho nhà bạn" (luật chọn ở `eco-home-quiz.ts`). Hai truy vấn cố định, không phụ thuộc người xem (controller cache
+   * chung theo kênh và câu trả lời). Chỉ món Tubu giao, còn hàng, không phải hàng đặt trước, có phân loại để thêm: "Thêm cả bộ" là một lệnh lô
+   * tất cả-hoặc-không và cả bộ đi chung một kiện. Cờ tắt thì trả rỗng, không truy vấn.
+   */
+  async ecoHomeQuiz(answers: EcoQuizAnswers) {
+    if ((await this.config?.get<unknown>(ECO_HOME_QUIZ_KEY, false)) !== true) return [];
+    const zone = zoneExclusionWhere(await this.zoneExcluded());
+    const base = await this.withoutClosedZones(
+      channelProductWhere({
+        ...PUBLIC_PRODUCT_WHERE,
+        fulfilment: 'TUBU',
+        forSegment: { hasSome: ecoQuizSegments(answers) },
+        variations: { some: { ...PUBLIC_VARIATION_WHERE, stock: { gt: 0 } } },
+      }),
+    );
+    const where: Prisma.ProductWhereInput = zone ? { AND: [base, zone] } : base;
+    const pool = await this.prisma.product.findMany({
+      where,
+      select: { id: true, name: true, forSegment: true },
+      orderBy: [{ soldApp30d: 'desc' }, { soldApp: 'desc' }, { soldExternal: 'desc' }, { id: 'asc' }],
+      take: ECO_QUIZ_POOL,
+    });
+    const candidates = ecoQuizCandidates(pool, answers);
+    const ids = [...new Set(candidates.flat())];
+    if (ids.length === 0) return [];
+    const rows = await this.prisma.product.findMany({ where: { AND: [where, { id: { in: ids } }] }, select: CARD_PRODUCT_SELECT });
+    const cards = new Map((await this.toCards(rows)).map((c) => [c.id, c]));
+    const sellable = (id: string) => {
+      const c = cards.get(id);
+      return !!c && c.inStock && c.fulfiller.kind === 'TUBU' && !c.preorder && !!c.repVariationId;
+    };
+    return ecoQuizSettle(candidates, sellable).map((id) => cards.get(id)!);
   }
 
   /** Sản phẩm thuộc khu đang đóng công khai: các khối gợi ý công khai (không biết người xem, có cache chung) coi như không tồn tại. */
@@ -1452,10 +1510,18 @@ export class CatalogService {
     const slugs = normalizeViewedSlugs(rawSlugs, VIEWED_PICKS_SLUGS_MAX);
     if (slugs.length === 0 || !this.config) return [];
     if ((await this.config.get<unknown>(HOME_PERSONAL_FEED_ENABLED_KEY, false)) !== true) return [];
-    const [zone, closed, chodeliRaw] = await Promise.all([this.zoneHide(), closedZones(this.config), this.config.get<unknown>(CHODELI_STOREFRONT_ID_KEY, '')]);
+    const [closed, chodeliRaw, zonesOn, zoneCfg] = await Promise.all([
+      closedZones(this.config),
+      this.config.get<unknown>(CHODELI_STOREFRONT_ID_KEY, ''),
+      this.config.get<unknown>(ZONES_ENABLED_KEY, false),
+      this.config.get<unknown>(ZONE_STOREFRONTS_KEY, {}),
+    ]);
     const chodeli = typeof chodeliRaw === 'string' ? chodeliRaw : '';
-    // Như các khối gợi ý khác: bỏ cả gian bị ẩn (`zoneHide`) lẫn hàng của khu đang đóng công khai (trang chi tiết của chúng trả 404).
-    const hide = [zone.where, closedZonesExclusionWhere(closed)].filter((w): w is Prisma.ProductWhereInput => w !== null);
+    // Bỏ hàng của khu đang đóng công khai (trang chi tiết của chúng trả 404). KHÔNG dùng `zoneHide`: khi khu đã mở nó ẩn mọi gian khu khỏi kệ chung
+    // Homecare, còn gợi ý này chia chỗ theo khu khách đã xem nên phải thấy cả món đã xem lẫn ứng viên của khu Thực phẩm và Hoa. Gian khu Quà không có
+    // cờ mở công khai và không thuộc ba khu chia chỗ, nên vẫn ẩn như ở kệ chung.
+    const gifts = zonesOn === true ? zoneExclusionWhere(zoneIdsOfZone(zoneCfg, 'gifts')) : null;
+    const hide = [closedZonesExclusionWhere(closed), gifts].filter((w): w is Prisma.ProductWhereInput => w !== null);
     const visible = (extra: Prisma.ProductWhereInput) => channelProductWhere({ ...PUBLIC_PRODUCT_WHERE, ...extra, ...(hide.length > 0 ? { AND: hide } : {}) });
     const ZONE_SELECT = {
       id: true,

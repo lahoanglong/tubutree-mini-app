@@ -15,6 +15,7 @@ import { checkInQuery, loyaltyQuery } from '@tubutree/app-core/queries/loyalty';
 import type { AnswerResult, HarvestSpecies } from '@tubutree/app-core/api/game';
 import { useAuthPhase } from '@/lib/auth-phase';
 import { useHydrated } from '@/lib/use-hydrated';
+import { useLazyView } from '@/lib/use-lazy-view';
 import { MD_UP, useMediaQuery } from '@/lib/use-media-query';
 import { loginHref } from '@/lib/return-to';
 import { refreshSession } from '@/lib/client-api';
@@ -70,7 +71,6 @@ const AlbumLine = dynamic(() => import('@/components/game-album/album-line').the
 // Hộp mừng thu hoạch chỉ hiện sau một lượt tưới chín cây: chunk riêng, tải ngay sau khi thân trang dựng xong nên có sẵn trước khi máy chủ
 // trả kết quả thu hoạch. Hộp không vẽ gì khi đóng nên không cần khung chờ.
 const loadHarvestCelebration = () => import('@/components/game/harvest-celebration').then((m) => m.HarvestCelebration);
-type HarvestCelebrationView = Awaited<ReturnType<typeof loadHarvestCelebration>>;
 
 // Sảnh Game nằm ở tab không mở sẵn (và dưới cổng đăng nhập với khách): chunk riêng khoảng 15 KB gzip, để tab Chăm vườn không chờ tải và dịch mã các game.
 // Máy chủ không bao giờ vẽ sảnh (chỉ vẽ sau hydrate hoặc sau khi biết đã đăng nhập).
@@ -168,20 +168,8 @@ function GameBody() {
 
   // `id` tăng mỗi lần thu hoạch: chia sẻ của lần trước xong muộn không được lật cờ `shared` của lần mới.
   const [harvest, setHarvest] = useState<{ open: boolean; reward: HarvestReward | undefined; meta: HarvestMeta | null; shared: boolean; id: number }>({ open: false, reward: undefined, meta: null, shared: false, id: 0 });
-  const [HarvestCelebration, setHarvestCelebration] = useState<HarvestCelebrationView | null>(null);
-  // Tải hỏng (mất mạng) thì thử lại mỗi lần hộp mở hay đóng, để lượt thu hoạch sau vẫn có hộp.
-  useEffect(() => {
-    if (HarvestCelebration) return;
-    let live = true;
-    void loadHarvestCelebration()
-      .then((view) => {
-        if (live) setHarvestCelebration(() => view);
-      })
-      .catch(() => undefined);
-    return () => {
-      live = false;
-    };
-  }, [HarvestCelebration, harvest.open]);
+  // Mã giảm giá của lượt thu hoạch chỉ hiện trong hộp này: tải hỏng thì thử lại ngay khi có lượt thu hoạch mới, hộp đang chờ mở hiện ra khi tải được.
+  const HarvestCelebration = useLazyView(loadHarvestCelebration, harvest.id);
   // Sheet ⓘ của Chăm vườn: luật chuỗi, vé giữ lửa, hứng sương và nước từ đơn hàng (w62-01 dời khỏi màn chính).
   const [rulesOpen, setRulesOpen] = useState(false);
   const { data: loyalty } = useQuery(loyaltyQuery(coreHttp));
@@ -394,6 +382,7 @@ function GameBody() {
           <div id="game-wheel">
           <LuckyWheelCard
             cost={profile?.spinCostPoints ?? 10_000}
+            bonusSpins={profile?.bonusSpins}
             points={wheelPoints}
             onEarnPoints={() => router.push(POINTS_PATH)}
             onSpin={handleSpin}

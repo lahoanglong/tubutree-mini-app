@@ -103,6 +103,7 @@ export function WinArt({ win, theme, glyph }: { win: WheelResult; theme: WheelTh
               srcSet={img.srcSet}
               sizes={img.sizes}
               alt=""
+              loading="eager"
               onError={hideBrokenImage}
               className="h-full w-full object-contain"
             />

@@ -14,12 +14,15 @@ const WHEEL_BG = `conic-gradient(${SLOTS.map((_, i) => `${i % 2 === 0 ? 'var(--s
 
 export function WheelOfFortune({
   cost,
+  bonusSpins = 0,
   points = null,
   onEarnPoints,
   onSpin,
   onResult,
 }: {
   cost: number;
+  /** Lượt quay tặng (thưởng giới thiệu): còn thì quay không trừ Điểm Xanh và không bị chặn vì thiếu điểm. */
+  bonusSpins?: number;
   /** Điểm Xanh dùng được; thiếu thì thay nút quay bằng số dư và lối "Cách kiếm Điểm Xanh". null = chưa biết, vẫn cho quay. */
   points?: number | null;
   onEarnPoints?: () => void;
@@ -52,7 +55,7 @@ export function WheelOfFortune({
     }
   };
 
-  const short = points != null && points < cost && !!onEarnPoints;
+  const short = bonusSpins <= 0 && points != null && points < cost && !!onEarnPoints;
 
   return (
     <div className="flex flex-col items-center gap-4">
@@ -116,7 +119,7 @@ export function WheelOfFortune({
           onClick={() => void handleSpin()}
           className={`${ui.btnPrimary} min-h-12 min-w-[200px] tabular-nums`}
         >
-          {spinning ? 'Đang quay…' : `Quay ngay (${formatNumber(cost)} Điểm Xanh)`}
+          {spinning ? 'Đang quay…' : bonusSpins > 0 ? `Quay miễn phí (còn ${bonusSpins} lượt tặng)` : `Quay ngay (${formatNumber(cost)} Điểm Xanh)`}
         </button>
       )}
     </div>

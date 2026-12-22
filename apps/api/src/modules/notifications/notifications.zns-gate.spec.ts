@@ -49,34 +49,39 @@ describe('NotificationsService: giờ yên tĩnh của ZNS (D5-02)', () => {
   beforeEach(() => jest.useFakeTimers().setSystemTime(AT_0200_VN));
   afterEach(() => jest.useRealTimers());
 
-  it('REORDER_REMINDER lúc 02:00 giờ VN: job ZNS bị trễ tới 08:00 (6 giờ), không bị bỏ', async () => {
+  it('REORDER_REMINDER lúc 02:00 giờ VN: job ZNS bị trễ tới 07:30 (5 giờ 30 phút), không bị bỏ', async () => {
     const { svc, add, channels } = setup({ templateCode: 'REORDER_REMINDER' });
     await svc.notify('u1', 'REORDER_REMINDER', { product: 'X' });
     expect(channels()).toEqual(['INAPP', 'ZNS']);
     expect(add).toHaveBeenCalledTimes(1);
-    expect(add.mock.calls[0][2].delay).toBe(6 * HOUR);
+    expect(add.mock.calls[0][2].delay).toBe(5.5 * HOUR);
   });
 
   it('tin giao dịch (ORDER_CONFIRMED) cũng chỉ làm trễ, in-app vẫn lưu ngay', async () => {
     const { svc, add, channels } = setup({ templateCode: 'ORDER_CONFIRMED' });
     await svc.notify('u1', 'ORDER_CONFIRMED', { order_code: 'T1' });
     expect(channels()).toEqual(['INAPP', 'ZNS']);
-    expect(add.mock.calls[0][2].delay).toBe(6 * HOUR);
+    expect(add.mock.calls[0][2].delay).toBe(5.5 * HOUR);
   });
 
-  it('21:00 đúng đã là giờ yên tĩnh, 08:00 đúng thì gửi ngay', async () => {
+  it('21:29 còn gửi ngay, 21:30 đúng là giờ nghỉ, 07:30 đúng thì gửi ngay', async () => {
+    const early = setup({ templateCode: 'ORDER_CONFIRMED' });
+    jest.setSystemTime(new Date('2026-10-20T14:29:00.000Z')); // 21:29 VN
+    await early.svc.notify('u1', 'ORDER_CONFIRMED', {});
+    expect(early.add.mock.calls[0][2].delay ?? 0).toBe(0);
+
     const a = setup({ templateCode: 'ORDER_CONFIRMED' });
-    jest.setSystemTime(new Date('2026-10-20T14:00:00.000Z')); // 21:00 VN
+    jest.setSystemTime(new Date('2026-10-20T14:30:00.000Z')); // 21:30 VN
     await a.svc.notify('u1', 'ORDER_CONFIRMED', {});
-    expect(a.add.mock.calls[0][2].delay).toBe(11 * HOUR);
+    expect(a.add.mock.calls[0][2].delay).toBe(10 * HOUR);
 
     const b = setup({ templateCode: 'ORDER_CONFIRMED' });
-    jest.setSystemTime(new Date('2026-10-20T01:00:00.000Z')); // 08:00 VN
+    jest.setSystemTime(new Date('2026-10-20T00:30:00.000Z')); // 07:30 VN
     await b.svc.notify('u1', 'ORDER_CONFIRMED', {});
     expect(b.add.mock.calls[0][2].delay ?? 0).toBe(0);
   });
 
-  it('trong khung 08:00-21:00 giờ VN: không trễ', async () => {
+  it('trong khung 07:30-21:30 giờ VN: không trễ', async () => {
     jest.setSystemTime(AT_1200_VN);
     const { svc, add } = setup({ templateCode: 'REORDER_REMINDER' });
     await svc.notify('u1', 'REORDER_REMINDER', {});
@@ -86,7 +91,12 @@ describe('NotificationsService: giờ yên tĩnh của ZNS (D5-02)', () => {
   it('khung giờ đọc từ SystemConfig: yên tĩnh 22:00-06:00 thì 02:00 vẫn trễ, tới 06:00 (4 giờ)', async () => {
     const { svc, add } = setup({
       templateCode: 'ORDER_CONFIRMED',
-      config: { 'notifications.zns_quiet_start_hour': 22, 'notifications.zns_quiet_end_hour': 6 },
+      config: {
+        'notifications.zns_quiet_start_hour': 22,
+        'notifications.zns_quiet_start_minute': 0,
+        'notifications.zns_quiet_end_hour': 6,
+        'notifications.zns_quiet_end_minute': 0,
+      },
     });
     await svc.notify('u1', 'ORDER_CONFIRMED', {});
     expect(add.mock.calls[0][2].delay).toBe(4 * HOUR);

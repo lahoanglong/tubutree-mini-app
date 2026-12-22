@@ -60,6 +60,18 @@ describe('GameService.spin daily limit race (real Postgres)', () => {
     expect(after.pointsBalance).toBe(1000 - LIMIT * COST);
   });
 
+  it('1 lượt quay tặng, 3 lượt quay song song → đúng 1 lượt miễn phí, 2 lượt trừ phí, số lượt tặng về 0 chứ không âm', async () => {
+    const user = await createUser(prisma, { pointsBalance: 1000 });
+    await prisma.gameProfile.create({ data: { userId: user.id, bonusSpins: 1, ecoImpact: {} } });
+
+    const s = summarize(await Promise.allSettled(Array.from({ length: LIMIT }, () => game.spin(user.id))));
+
+    expect(s.errors).toEqual([]);
+    expect(await prisma.pointsTransaction.count({ where: { userId: user.id, reason: 'GAME_SPIN_COST' } })).toBe(LIMIT - 1);
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: user.id } })).pointsBalance).toBe(1000 - (LIMIT - 1) * COST);
+    expect((await prisma.gameProfile.findUniqueOrThrow({ where: { userId: user.id } })).bonusSpins).toBe(0);
+  });
+
   it('lượt quay của hôm qua (giờ VN) không tính vào trần hôm nay', async () => {
     const user = await createUser(prisma, { pointsBalance: 1000 });
     const yesterday = new Date(Date.now() - 36 * 3600 * 1000);

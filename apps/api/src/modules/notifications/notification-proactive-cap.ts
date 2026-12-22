@@ -6,7 +6,8 @@ import { proactivePriority, type ProactiveGroup } from './notification-delivery'
 export const PROACTIVE_CAP_ENABLED_KEY = 'notify.proactive_cap_enabled';
 export const PROACTIVE_PER_DAY_KEY = 'notify.proactive_per_day';
 export const PROACTIVE_PER_WEEK_KEY = 'notify.proactive_per_week';
-const DEFAULT_PER_DAY = 1;
+/** Chủ chốt 21/12: tối đa 2 tin Zalo chủ động mỗi khách mỗi ngày. */
+const DEFAULT_PER_DAY = 2;
 const DEFAULT_PER_WEEK = 4;
 const WEEK_DAYS = 7;
 
@@ -43,7 +44,7 @@ export async function readProactiveCap(config: SystemConfigService | undefined):
   return { perDay: positiveInt(perDay, DEFAULT_PER_DAY), perWeek: positiveInt(perWeek, DEFAULT_PER_WEEK) };
 }
 
-/** Ngày tính trần là ngày (giờ VN) tin tới tay khách: tin tạo trong giờ yên tĩnh được dời sang 08:00 nên tính vào ngày hôm sau. */
+/** Ngày tính trần là ngày (giờ VN) tin tới tay khách: tin tạo trong giờ nghỉ được dời tới hết giờ nghỉ (mặc định 07:30) nên tính vào ngày hôm sau. */
 export function proactiveDayKey(deliverAt: Date): string {
   return vnDateKey(deliverAt);
 }

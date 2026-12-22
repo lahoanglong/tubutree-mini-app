@@ -1262,8 +1262,9 @@ describe('Giáng Sinh 20/12: chịu tải', () => {
 });
 
 describe('Ô "Chúc may mắn" (NONE): quà hết thì rơi về ô này, không chia sang điểm', () => {
+  // Bốc ngẫu nhiên thật: quà phải áp đảo điểm đủ xa. Tỉ lệ 1.000.000 : 1.000 cho 20 vòng × 0,1% ≈ 2% lần chạy bốc trúng điểm một cách hợp lệ.
   const prizes = (gift: object) => [
-    { type: 'PHYSICAL_GIFT', weight: 1_000_000, totalQuota: 10, ...gift },
+    { type: 'PHYSICAL_GIFT', weight: 1_000_000_000_000, totalQuota: 10, ...gift },
     { type: 'POINTS', weight: 1_000 },
     { type: 'NONE', weight: 1, label: 'Chúc may mắn lần sau' },
   ];

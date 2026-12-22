@@ -1,4 +1,4 @@
-import { Controller, Get, Header, Inject, NotFoundException, Param, Query, Res, UseGuards } from '@nestjs/common';
+import { BadRequestException, Controller, Get, Header, Inject, NotFoundException, Param, Query, Res, UseGuards } from '@nestjs/common';
 import type { Response } from 'express';
 import { VIEWED_PICKS_SLUGS_MAX, withProductCopyFallback, type JwtPayload } from '@tubutree/shared-types';
 import { SwrCache, stableQueryKey } from '../../common/cache/swr-cache';
@@ -10,6 +10,7 @@ import { OptionalJwtAuthGuard } from '../../common/guards/optional-jwt-auth.guar
 import { CatalogService } from './catalog.service';
 import { ProductCompareService } from './product-compare.service';
 import { toPublicProductDetail } from './catalog-public';
+import { parseEcoQuizAnswers } from './eco-home-quiz';
 import { BrandProductsQuery } from './dto/brand-products-query.dto';
 import { ForYouQuery } from './dto/for-you-query.dto';
 import { ProductQuery } from './dto/product-query.dto';
@@ -141,6 +142,24 @@ export class CatalogController {
   // Chữ dự phòng (mô tả/thành phần cho slug trong bảng) gắn ở máy chủ: Mini App không còn mang bảng 14 KB này trong gói (giá trị trong DB vẫn thắng).
   private toDetail(product: Awaited<ReturnType<CatalogService['getBySlug']>>): PublicDetail {
     return withProductCopyFallback(toPublicProductDetail(product) as Parameters<typeof withProductCopyFallback>[0]) as PublicDetail;
+  }
+
+  /** Bài hỏi "Chọn đồ sạch cho nhà bạn": chỉ 8 bộ câu trả lời mỗi kênh, nên trần nhỏ và không phụ thuộc người xem. */
+  private readonly ecoQuizCache = new SwrCache<Awaited<ReturnType<CatalogService['ecoHomeQuiz']>>>({
+    name: 'eco-home-quiz',
+    freshMs: PUBLIC_READ_FRESH_MS,
+    staleMs: PUBLIC_READ_STALE_MS,
+    maxEntries: 32,
+  });
+
+  @Public()
+  @PublicCache('CATALOG')
+  @Get('eco-home-quiz')
+  ecoHomeQuiz(@Query('kids') kids?: unknown, @Query('skin') skin?: unknown, @Query('cook') cook?: unknown) {
+    const answers = parseEcoQuizAnswers({ kids, skin, cook });
+    if (!answers) throw new BadRequestException('Cần trả lời đủ 3 câu.');
+    const key = `${channelCacheKey()}|${Number(answers.kids)}${Number(answers.skin)}${Number(answers.cook)}`;
+    return this.ecoQuizCache.get(key, () => this.catalog.ecoHomeQuiz(answers));
   }
 
   @Public()

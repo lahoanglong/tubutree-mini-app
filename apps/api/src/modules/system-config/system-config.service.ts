@@ -308,8 +308,10 @@ export class SystemConfigService {
     'game.quiz_wrong_seeds': { min: 0, max: 1_000, note: '💧 khi trả lời sai câu đố (0 = không tặng)', integer: true },
     'seasonpass.checkin_xp': { min: 0, max: 1000, note: 'XP mỗi lần điểm danh', integer: true },
     'groupbuy.window_hours': { min: 1, max: 720, note: 'số giờ nhóm mua chung mở', integer: true },
-    'notifications.zns_quiet_start_hour': { min: 0, max: 23, note: 'giờ VN bắt đầu giờ yên tĩnh của ZNS', integer: true },
-    'notifications.zns_quiet_end_hour': { min: 0, max: 23, note: 'giờ VN kết thúc giờ yên tĩnh của ZNS', integer: true },
+    'notifications.zns_quiet_start_hour': { min: 0, max: 23, note: 'giờ VN bắt đầu giờ nghỉ Zalo', integer: true },
+    'notifications.zns_quiet_start_minute': { min: 0, max: 59, note: 'phút bắt đầu giờ nghỉ Zalo', integer: true },
+    'notifications.zns_quiet_end_hour': { min: 0, max: 23, note: 'giờ VN kết thúc giờ nghỉ Zalo', integer: true },
+    'notifications.zns_quiet_end_minute': { min: 0, max: 59, note: 'phút kết thúc giờ nghỉ Zalo', integer: true },
     'notifications.zns_promo_monthly_cap': { min: 0, max: 100, note: 'số tin ZNS khuyến mãi mỗi khách mỗi tháng (0 = không giới hạn)', integer: true },
     'remarketing.cart_abandon_min_hours': { min: 1, max: 720, note: 'số giờ giỏ bỏ quên trước khi nhắc', integer: true },
     'remarketing.cart_abandon_max_hours': { min: 1, max: 720, note: 'số giờ tối đa còn nhắc giỏ bỏ quên', integer: true },
@@ -392,7 +394,9 @@ export class SystemConfigService {
     // Cờ story v2: chuỗi "false" là truthy ở chỗ đọc lỏng, nên chỉ nhận đúng boolean (bật nhầm là cảnh story mới lên trang khách).
     [STORY_V2_FLAG]: (value) => (typeof value === 'boolean' ? null : 'phải là true hoặc false'),
     'catalog.pdp_nature_compare_enabled': (value) => (typeof value === 'boolean' ? null : 'phải là true hoặc false'),
+    'catalog.pdp_eco_swap_enabled': (value) => (typeof value === 'boolean' ? null : 'phải là true hoặc false'),
     'catalog.green_starter_quiz_enabled': (value) => (typeof value === 'boolean' ? null : 'phải là true hoặc false'),
+    'catalog.eco_home_quiz_enabled': (value) => (typeof value === 'boolean' ? null : 'phải là true hoặc false'),
     'shipping.pdp_eta_enabled': (value) => (typeof value === 'boolean' ? null : 'phải là true hoặc false'),
     // Công tắc kiểm lệch tổng Pancake (PANCAKE_TOTAL_CHECK_KEY): chỉ `false` mới tắt, nên chuỗi "false" phải bị từ chối chứ không được lưu.
     // Nhóm hàng Pancake → danh mục Tubu (PancakeSyncService.mappedCategoryIds): sai dạng thì đồng bộ lặng lẽ không gán danh mục nào.

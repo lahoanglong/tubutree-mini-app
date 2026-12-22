@@ -240,6 +240,16 @@ export const GROWTH_GROUPS: GrowthGroup[] = [
       { kind: 'number', key: 'growth.referral_first_order_points', label: 'Thưởng đơn đầu: điểm mỗi bên', hint: 'Cộng cho cả người mời và bạn được mời, hạn dùng như điểm thường.', unit: 'Điểm Xanh', min: 0, max: 10_000, fallback: 100, standard: 100, needsRow: true },
       { kind: 'number', key: 'growth.referral_first_order_min', label: 'Thưởng đơn đầu: tiền hàng tối thiểu', hint: 'Tiền hàng của đơn đầu (trước mã giảm giá và điểm, không gồm phí giao), cùng cách tính với mốc miễn phí giao.', unit: 'đ', min: 0, max: 100_000_000, fallback: 199_000, standard: 199_000, needsRow: true },
       { kind: 'number', key: 'growth.referral_monthly_cap', label: 'Thưởng đơn đầu: số bạn tối đa mỗi người mời mỗi tháng', hint: 'Tính theo tháng giờ Việt Nam; quá trần thì cả hai không nhận.', unit: 'bạn', min: 0, max: 1_000, fallback: 10, needsRow: true },
+      {
+        kind: 'number',
+        key: 'growth.referral_spins',
+        label: 'Thưởng đơn đầu: lượt quay tặng mỗi bên',
+        hint: 'Mỗi lượt đáng bằng giá mua một lượt quay bằng Điểm Xanh. Không thu lại khi đơn bị trả. 0 là tắt.',
+        unit: 'lượt',
+        min: 0,
+        max: 10,
+        fallback: 0,
+      },
       // Dòng cấu hình do migration refill_21d_reminder tạo; ZNS chỉ gửi kèm khi tin nhắc trong app đang bật.
       sharedSwitch('retention.refill_21d_reminder_enabled', { needsRow: true }),
       sharedSwitch('retention.refill_21d_zns_enabled', { needsRow: true, requires: 'retention.refill_21d_reminder_enabled' }),

@@ -38,6 +38,8 @@ const PUBLIC_PRODUCT_DETAIL_KEYS = [
   'imageIllustrative',
   // Chỉ có khi cờ eco.product_badges_enabled bật; catalog.service đã lọc còn sự thật ĐÃ DUYỆT, bỏ ghi chú nguồn nội bộ.
   'ecoFacts',
+  // Thẻ "Đổi xanh" tính sẵn từ chính các sự thật trên (catalog.service, chỉ khi cờ catalog.pdp_eco_swap_enabled bật).
+  'ecoSwap',
 ] as const;
 
 /**

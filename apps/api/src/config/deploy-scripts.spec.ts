@@ -797,13 +797,18 @@ describe('tài liệu: câu chữ khớp mã (D10-03, D10-05)', () => {
     expect(runbook).not.toContain('Mỗi cái chỉ thêm, không đổi dữ liệu |');
   });
 
-  it('pilot-order-playbook 1.5: dòng Bằng chứng nói trong giờ yên tĩnh log ZNS ở PENDING tới 08:00 là đúng, và chờ cache cấu hình 1 phút', () => {
+  it('pilot-order-playbook 1.5: khung giờ nghỉ Zalo khớp mặc định trong mã, log ZNS ở PENDING tới hết giờ nghỉ là đúng, và chờ cache cấu hình 1 phút', () => {
+    const service = readFileSync(join(REPO, 'apps/api/src/modules/notifications/notifications.service.ts'), 'utf8');
+    const constant = (name: string) => (new RegExp(`const ${name} = (\\d+);`).exec(service)?.[1] ?? `thiếu ${name}`).padStart(2, '0');
+    const quietStart = `${constant('DEFAULT_QUIET_START_HOUR')}:${constant('DEFAULT_QUIET_START_MINUTE')}`;
+    const quietEnd = `${constant('DEFAULT_QUIET_END_HOUR')}:${constant('DEFAULT_QUIET_END_MINUTE')}`;
     const doc = readFileSync(join(REPO, 'docs/launch/pilot-order-playbook.md'), 'utf8');
     const start = doc.indexOf('### 1.5 ');
     const sec = doc.slice(start, doc.indexOf('\n### ', start + 1));
     const evidence = sec.split('\n').find((l) => l.startsWith('- **Bằng chứng**')) ?? '';
     expect(evidence).toContain('PENDING');
-    expect(evidence).toContain('08:00');
+    expect(evidence).toContain('tới hết giờ nghỉ');
+    expect(sec).toContain(`từ ${quietStart} tới ${quietEnd} thì tin ZNS được hoãn tới ${quietEnd}`);
     expect(sec).toMatch(/1 phút/);
   });
 });
