@@ -26,8 +26,8 @@ import { useOptionalAuth } from '@/lib/auth-context';
 import { sfx, useSfxMuted } from '@/lib/sfx';
 import { WinArt, WinShare } from './win-reveal';
 import { PrizeGlyph, PrizeMedallion, WheelFace } from './wheel-face';
+import { NeedZaloCard } from './need-zalo-card';
 import { useAuthPhase } from '@/lib/auth-phase';
-import { useAuth } from '@/lib/auth-context';
 import { actionErrorText, loadErrorText } from '@/lib/error-text';
 import { ui } from '@/lib/guest-ui';
 import { usePublicConfig } from '@/lib/use-public-config';
@@ -60,7 +60,6 @@ export function EventWheelView({ slug: named }: { slug?: string }) {
   const phase = useAuthPhase();
   const router = useRouter();
   const cfg = usePublicConfig();
-  const { startZaloLink } = useAuth();
   const from = useRef<WheelAttribution>({ platform: 'web' });
   const [st, setSt] = useState<WheelState | null>(null);
   const [error, setError] = useState('');
@@ -113,7 +112,11 @@ export function EventWheelView({ slug: named }: { slug?: string }) {
     loadedAt.current = Date.now();
     setSt(next);
   };
-  const fail = (e: unknown) => setNotice(actionErrorText(e));
+  const fail = (e: unknown) => {
+    if (!W.isNeedZaloError(e)) return setNotice(actionErrorText(e));
+    // Sự kiện vừa bật bắt buộc Zalo lúc trang đang mở: tải lại để hiện nút nối Zalo.
+    void fetchWheel(coreHttp, slug).then(apply, () => setNotice(actionErrorText(e)));
+  };
 
   useEffect(() => {
     from.current = wheelSource();
@@ -256,7 +259,7 @@ export function EventWheelView({ slug: named }: { slug?: string }) {
   };
 
   const top = st.milestones[st.milestones.length - 1]?.at ?? 0;
-  const chest = me ? st.milestones.findIndex((m) => !m.opened && me.spins >= m.at) : -1;
+  const chest = me && !me.needsZalo ? st.milestones.findIndex((m) => !m.opened && me.spins >= m.at) : -1;
   const btn = wheelSpinButton({ ended, open: event.open, tickets: me?.tickets ?? 0, moreMissions });
   const pal = wheelFacePalette(event.themeKey);
   const subline = wheelSubline(event);
@@ -309,18 +312,8 @@ export function EventWheelView({ slug: named }: { slug?: string }) {
             <LoginRequired message={W.wheelCopy.guest(event)} returnTo={returnTo} />
           </div>
         )}
-        {me?.needsZalo && !me.needsPhone && (
-          <div className={card}>
-            <p className="text-sm text-[color:var(--color-text-primary)]">{W.wheelCopy.needZalo}</p>
-            {/* Đăng nhập Zalo trên web chờ Zalo duyệt ứng dụng (cờ auth.zalo_link_public): cờ tắt thì chỉ báo chữ. */}
-            {cfg.zaloLinkPublic === true && (
-              <button type="button" className={`${ui.btnPrimary} mt-3 w-full`} onClick={() => void startZaloLink(returnTo).catch(fail)}>
-                {W.wheelCopy.loginZalo}
-              </button>
-            )}
-          </div>
-        )}
-        {me?.needsPhone && (
+        {me?.needsZalo && <NeedZaloCard returnTo={returnTo} />}
+        {me?.needsPhone && !me.needsZalo && (
           <div className={card}>
             <p className="text-sm text-[color:var(--color-text-primary)]">{W.wheelCopy.needPhone(event)}</p>
             {cfg.phoneLinkEnabled === true && (
@@ -418,7 +411,7 @@ export function EventWheelView({ slug: named }: { slug?: string }) {
             ))}
           </div>
         )}
-        {me?.groups.map((g) => {
+        {!me?.needsZalo && me?.groups.map((g) => {
           const items = g.items.map((m) => {
             const a = W.missionNow(m, Date.now() - loadedAt.current);
             return (
@@ -445,7 +438,7 @@ export function EventWheelView({ slug: named }: { slug?: string }) {
             </div>
           );
         })}
-        {me && <EventQuestsPanel slug={slug} onTickets={() => void fetchWheel(coreHttp, slug).then(apply).catch(() => undefined)} />}
+        {me && !me.needsZalo && <EventQuestsPanel slug={slug} onTickets={() => void fetchWheel(coreHttp, slug).then(apply).catch(() => undefined)} />}
         {event.rules.length > 0 && (
           <details className={card}>
             <summary className={`${h3} flex min-h-11 items-center`}>Thể lệ</summary>

@@ -1,3 +1,4 @@
+import { errorCode } from '../api/error-status';
 import type { EventGift, WheelAttribution, WheelMission, WheelState } from '../api/event-wheel';
 
 type WheelEventFacts = Pick<WheelState['event'], 'title' | 'endsAt' | 'welcomeTickets' | 'giftClaimExpireDays'>;
@@ -12,6 +13,7 @@ export const wheelCopy = {
   addPhone: 'Thêm số điện thoại',
   needZalo: 'Vòng quay này dành cho tài khoản Zalo. Bạn đăng nhập bằng Zalo để quay nhé.',
   loginZalo: 'Đăng nhập bằng Zalo',
+  linkZaloFailed: 'Chưa nối được Zalo. Bạn thử lại nhé.',
   outOfTickets: (ev: Pick<WheelEventFacts, 'welcomeTickets'>) =>
     `Bạn đã dùng hết ${turns(ev)} quay. Cảm ơn bạn đã tham gia! Quà và mã của bạn nằm trong Túi quà.`,
   chestReady: (at: number, name: string) => `Bạn đã quay đủ ${at} lượt! Mở ${name} để nhận thêm một món quà nhỏ.`,
@@ -25,6 +27,11 @@ export const wheelCopy = {
   viewCart: 'Xem giỏ hàng',
   outButton: 'Đã hết lượt quay',
 };
+
+/** Máy chủ từ chối vì sự kiện chỉ cho tài khoản Zalo: màn hiện nút nối Zalo thay cho câu lỗi. */
+export function isNeedZaloError(err: unknown): boolean {
+  return errorCode(err) === 'NEED_ZALO';
+}
 
 export function wheelEnded(ev: Pick<WheelEventFacts, 'endsAt'>, nowMs: number): boolean {
   return nowMs >= Date.parse(ev.endsAt);

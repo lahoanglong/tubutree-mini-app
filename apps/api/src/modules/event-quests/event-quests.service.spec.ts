@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
+import { EVENT_WHEEL_MESSAGES } from '../event-wheel/event-wheel.service';
 import { ECO_QUIZ_BANK } from './eco-quiz-bank';
 import { EventQuestsService } from './event-quests.service';
 import { runItems } from './sort-game';
@@ -73,7 +74,7 @@ function table<T extends Record<string, any>>(rows: T[] = [], unique?: (r: T) =>
 
 const DAY = 86_400_000;
 
-function world(opts: { flags?: Partial<Record<string, boolean>>; quests?: any[]; settings?: any; zaloId?: string | null } = {}) {
+function world(opts: { flags?: Partial<Record<string, boolean>>; quests?: any[]; settings?: any; zaloId?: string | null; phone?: string | null; config?: object } = {}) {
   let now = new Date('2026-12-22T03:00:00.000Z'); // 10:00 giờ VN
   const event = {
     id: 'e1',
@@ -81,6 +82,7 @@ function world(opts: { flags?: Partial<Record<string, boolean>>; quests?: any[];
     isActive: true,
     startsAt: new Date('2026-12-21T17:00:00.000Z'),
     endsAt: new Date('2026-12-27T17:00:00.000Z'),
+    configJson: opts.config ?? {},
   };
   const quests = (opts.quests ?? []).map((q, i) => ({
     id: `q${i + 1}`,
@@ -107,7 +109,7 @@ function world(opts: { flags?: Partial<Record<string, boolean>>; quests?: any[];
     zaloOaFollower: table<any>([]),
     oaInboundMessage: table<any>([]),
     user: table<any>([
-      { id: 'u1', phone: '0901234567', isBlocked: false, zaloId: opts.zaloId === undefined ? 'zapp1' : opts.zaloId, referredById: null, createdAt: new Date('2026-01-01') },
+      { id: 'u1', phone: opts.phone === undefined ? '0901234567' : opts.phone, isBlocked: false, zaloId: opts.zaloId === undefined ? 'zapp1' : opts.zaloId, referredById: null, createdAt: new Date('2026-01-01') },
     ]),
     $executeRaw: async () => 0,
   };
@@ -384,5 +386,63 @@ describe('EventQuestsService', () => {
     ]);
     expect(v.me).toMatchObject({ usedToday: 0, roomToday: 3 });
     expect(v.quiz).toMatchObject({ perDay: 5, passScore: 4 });
+  });
+
+  describe('sự kiện bắt buộc Zalo (requireZalo)', () => {
+    const settings = { dailyBonusCap: 3, unverifiedDailyCap: 2, quizEnabled: true, quizPerDay: 5, quizPassScore: 4, quizTickets: 1, gameEnabled: true, gameTickets: 1, gamePassScore: 12, gameSeconds: 40 };
+    const mk = (over: object = {}) => world({ config: { requireZalo: true }, zaloId: null, settings, quests: [{ kind: 'SOCIAL' }], ...over });
+    const needZalo = { status: 400, response: { statusCode: 400, code: 'NEED_ZALO', message: EVENT_WHEEL_MESSAGES.needZalo } };
+
+    it.each<[string, (w: ReturnType<typeof world>) => Promise<unknown>]>([
+      ['mở link nhiệm vụ', (w) => w.svc.openQuest('noel-2026', 'q1', 'u1')],
+      ['nhận lượt nhiệm vụ', (w) => w.svc.claimQuest('noel-2026', 'q1', 'u1')],
+      ['tải đố vui', (w) => w.svc.quiz('noel-2026', 'u1')],
+      ['nộp đố vui', (w) => w.svc.submitQuiz('noel-2026', 'u1', [0, 0, 0, 0, 0])],
+      ['bắt đầu trò chơi', (w) => w.svc.startGame('noel-2026', 'u1')],
+      ['nộp trò chơi', (w) => w.svc.finishGame('noel-2026', 'u1', 'run', [])],
+    ])('%s: khách có SĐT chưa nối Zalo nhận cùng lỗi với vòng quay, không ghi gì', async (_name, run) => {
+      const w = mk();
+      await expect(run(w)).rejects.toMatchObject(needZalo);
+      for (const t of ['seasonalEventTicketLedger', 'seasonalEventQuestOpen', 'seasonalEventQuizAttempt', 'seasonalEventGameRun']) {
+        expect(w.db[t].rows).toHaveLength(0);
+      }
+    });
+
+    it.each(['guest_ab12', 'email_ab12'])('id tự đặt %s không phải tài khoản Zalo', async (zaloId) => {
+      const w = mk({ zaloId });
+      w.db.user.rows[0].phoneVerifiedAt = new Date();
+      await expect(w.svc.startGame('noel-2026', 'u1')).rejects.toMatchObject(needZalo);
+    });
+
+    it('thiếu cả SĐT lẫn Zalo: báo Zalo trước để màn hiện nút nối; đã có Zalo mà thiếu SĐT thì báo SĐT', async () => {
+      await expect(mk({ phone: null }).svc.startGame('noel-2026', 'u1')).rejects.toMatchObject(needZalo);
+      await expect(mk({ zaloId: 'email_ab12' }).svc.quiz('noel-2026', 'u1')).rejects.toMatchObject(needZalo);
+      await expect(mk({ phone: null, zaloId: 'zapp1' }).svc.startGame('noel-2026', 'u1')).rejects.toThrow(/số điện thoại/);
+    });
+
+    it('lượt đã nhận trước khi sự kiện bật requireZalo còn nguyên', async () => {
+      const w = mk();
+      w.db.seasonalEventTicketLedger.rows.push({ eventId: 'e1', userId: 'u1', delta: 2, reason: 'X:Q:q9:u', idempotencyKey: 'cu', createdAt: new Date('2026-12-22T01:00:00.000Z') });
+      await expect(w.svc.claimQuest('noel-2026', 'q1', 'u1')).rejects.toMatchObject(needZalo);
+      expect(w.tickets()).toBe(2);
+    });
+
+    it('khách đã nối Zalo làm nhiệm vụ như thường', async () => {
+      const w = mk({ zaloId: 'zapp1' });
+      await w.svc.openQuest('noel-2026', 'q1', 'u1');
+      w.advance(5_000);
+      await w.svc.claimQuest('noel-2026', 'q1', 'u1');
+      expect(w.tickets()).toBe(1);
+    });
+
+    it('sự kiện không bật: khách chưa nối Zalo vẫn làm và nhận lượt như cũ', async () => {
+      const w = mk({ config: {} });
+      await w.svc.openQuest('noel-2026', 'q1', 'u1');
+      w.advance(5_000);
+      await w.svc.claimQuest('noel-2026', 'q1', 'u1');
+      expect(w.tickets()).toBe(1);
+      await expect(w.svc.quiz('noel-2026', 'u1')).resolves.toMatchObject({ done: false });
+      await expect(w.svc.startGame('noel-2026', 'u1')).resolves.toMatchObject({ seconds: 40 });
+    });
   });
 });

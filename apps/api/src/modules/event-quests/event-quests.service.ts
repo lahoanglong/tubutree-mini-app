@@ -3,6 +3,7 @@ import { BadRequestException, ConflictException, Injectable, NotFoundException }
 import type { Prisma, SeasonalEvent, SeasonalEventQuest } from '@prisma/client';
 import { isRealUser, isZaloAccountId } from '../../common/real-user';
 import { PrismaService } from '../../prisma/prisma.service';
+import { EVENT_WHEEL_ENABLED_KEY, assertZaloAccount, parseEventConfig } from '../event-wheel/event-wheel.rules';
 import { ZaloOaMessageClient } from '../integrations/zalo-oa/zalo-oa-message.client';
 import { SystemConfigService } from '../system-config/system-config.service';
 import { dailyQuestions, publicQuestions, scoreQuiz } from './eco-quiz';
@@ -25,8 +26,6 @@ import { judgeRun, publicItem, runItems } from './sort-game';
 
 type Tx = Prisma.TransactionClient;
 
-/** Cờ của vòng quay: tắt vòng quay thì nhiệm vụ thêm lượt cũng tắt. Giữ chuỗi ở đây để không import module vòng quay. */
-const EVENT_WHEEL_ENABLED_KEY = 'event_wheel.enabled';
 /** Một ngày một khách chơi tối đa chừng này ván Phân loại rác (chặn gọi phát ván liên tục). */
 export const GAME_RUNS_PER_DAY = 10;
 
@@ -108,11 +107,13 @@ export class EventQuestsService {
     });
   }
 
-  private async participant(userId: string): Promise<{ zaloId: string | null }> {
+  private async participant(event: SeasonalEvent, userId: string): Promise<{ zaloId: string | null }> {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
       select: { phone: true, phoneVerifiedAt: true, zaloId: true, isBlocked: true },
     });
+    // Zalo trước SĐT: màn nhận ra NEED_ZALO và hiện nút nối, còn lỗi thiếu SĐT chỉ là câu chữ.
+    if (user && !user.isBlocked) assertZaloAccount(parseEventConfig(event.configJson).requireZalo, user.zaloId);
     if (!user || user.isBlocked || !user.phone || !isRealUser(user)) throw new BadRequestException(QM.needPhone);
     return { zaloId: user.zaloId };
   }
@@ -226,7 +227,7 @@ export class EventQuestsService {
     const event = await this.openEvent(slug);
     const quest = await this.prisma.seasonalEventQuest.findFirst({ where: { id: questId, eventId: event.id, isActive: true } });
     if (!quest || !quest.url) throw new NotFoundException(QM.notFound);
-    await this.participant(userId);
+    await this.participant(event, userId);
     // skipDuplicates: bấm lại trong cùng kỳ không dời mốc bắt đầu.
     await this.prisma.seasonalEventQuestOpen.createMany({
       data: [{ eventId: event.id, userId, questId, periodKey: periodKeyOf(quest.period, this.now()), createdAt: this.now() }],
@@ -259,7 +260,7 @@ export class EventQuestsService {
     const event = await this.openEvent(slug);
     const quest = await this.prisma.seasonalEventQuest.findFirst({ where: { id: questId, eventId: event.id, isActive: true } });
     if (!quest) throw new NotFoundException(QM.notFound);
-    const { zaloId } = await this.participant(userId);
+    const { zaloId } = await this.participant(event, userId);
     const cfg = await this.settings(event.id);
     const now = this.now();
     const pk = periodKeyOf(quest.period, now);
@@ -339,7 +340,7 @@ export class EventQuestsService {
     const event = await this.openEvent(slug);
     const cfg = await this.settings(event.id);
     if (!cfg.quizEnabled) throw new BadRequestException(QM.quizOff);
-    await this.participant(userId);
+    await this.participant(event, userId);
     const day = vnDayKey(this.now());
     const attempt = await this.prisma.seasonalEventQuizAttempt.findUnique({
       where: { eventId_userId_dayKey: { eventId: event.id, userId, dayKey: day } },
@@ -374,7 +375,7 @@ export class EventQuestsService {
     const event = await this.openEvent(slug);
     const cfg = await this.settings(event.id);
     if (!cfg.quizEnabled) throw new BadRequestException(QM.quizOff);
-    await this.participant(userId);
+    await this.participant(event, userId);
     const day = vnDayKey(this.now());
     const ids = await this.quizQuestionIds(event, userId, day, cfg.quizPerDay);
     // Bộ câu đổi giữa lúc tải và lúc nộp (qua nửa đêm, admin đổi số câu): không chấm theo câu khách chưa thấy.
@@ -421,7 +422,7 @@ export class EventQuestsService {
     const event = await this.openEvent(slug);
     const cfg = await this.settings(event.id);
     if (!cfg.gameEnabled) throw new BadRequestException(QM.gameOff);
-    await this.participant(userId);
+    await this.participant(event, userId);
     const day = vnDayKey(this.now());
     const run = await this.prisma.$transaction(async (tx) => {
       await this.lock(tx, userId);
@@ -443,7 +444,7 @@ export class EventQuestsService {
     const event = await this.openEvent(slug);
     const cfg = await this.settings(event.id);
     if (!cfg.gameEnabled) throw new BadRequestException(QM.gameOff);
-    await this.participant(userId);
+    await this.participant(event, userId);
     const run = await this.prisma.seasonalEventGameRun.findFirst({ where: { id: runId, eventId: event.id, userId } });
     if (!run) throw new NotFoundException(QM.notFound);
     if (run.finishedAt) throw new BadRequestException(QM.runDone);

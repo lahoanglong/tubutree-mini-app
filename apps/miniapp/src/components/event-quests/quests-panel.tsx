@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { EventQuest, EventQuestsState } from '@tubutree/app-core/api/event-quests';
 import { questAction, questSub, questsCopy, todayLine } from '@tubutree/app-core/commerce/event-quests';
+import { isNeedZaloError } from '@tubutree/app-core/commerce/event-wheel';
 import * as FX from '@tubutree/app-core/commerce/wheel-fx';
 import { coreHttp } from '../../services/core-http';
 import { useAuthStore } from '../../store/auth';
@@ -100,6 +101,8 @@ export function EventQuestsPanel({ slug, onTickets }: { slug: string; onTickets:
           : { text: `Bạn mở ${q.url} trên trình duyệt để theo dõi, rồi quay lại nhận lượt.`, type: 'warning', duration: 8000 },
       );
     } catch (e) {
+      // Trang quay tải lại rồi tự hiện nút nối Zalo, khối này biến mất.
+      if (isNeedZaloError(e)) return onTickets();
       notify({ text: getErrorMessage(e), type: 'error' });
     } finally {
       busy.current = false;
