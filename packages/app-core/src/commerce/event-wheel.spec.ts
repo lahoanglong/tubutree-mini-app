@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { WheelMission } from '../api/event-wheel';
-import { giftShipLine, missionNow, wheelAttributionFrom, wheelCopy, wheelEnded, wheelLabelPlacement, wheelStopAngle } from './event-wheel';
+import { giftShipLine, isNeedZaloError, missionNow, wheelAttributionFrom, wheelCopy, wheelEnded, wheelLabelPlacement, wheelStopAngle } from './event-wheel';
 
 const mission = (over: Partial<WheelMission>): WheelMission => ({ code: 'FOLLOW_SHOPEE_TUBUTREE', title: 'x', url: null, sub: '+1 lượt', kind: 'claim', label: 'Nhận +1 lượt', waitMs: 5000, ...over });
 
@@ -64,6 +64,17 @@ describe('chữ trang quay (bản nháp 20/12 phần 2f)', () => {
   it('đã hết hay chưa mở: so với endsAt', () => {
     expect(wheelEnded(ev, Date.parse('2027-01-01T00:00:00+07:00'))).toBe(true);
     expect(wheelEnded(ev, Date.parse('2026-12-31T23:59:00+07:00'))).toBe(false);
+  });
+});
+
+describe('lỗi đòi nối Zalo', () => {
+  it('nhận ra ở cả hai kiểu lỗi: web (code trên lỗi) và Mini App (code trong thân phản hồi)', () => {
+    expect(isNeedZaloError(Object.assign(new Error('x'), { code: 'NEED_ZALO' }))).toBe(true);
+    expect(isNeedZaloError(Object.assign(new Error('x'), { code: 'ERR_BAD_REQUEST', response: { status: 400, data: { code: 'NEED_ZALO' } } }))).toBe(true);
+  });
+
+  it.each([null, undefined, 'NEED_ZALO', new Error('NEED_ZALO'), { code: 'OTHER' }, { response: { data: null } }])('không nhận nhầm %j', (e) => {
+    expect(isNeedZaloError(e)).toBe(false);
   });
 });
 

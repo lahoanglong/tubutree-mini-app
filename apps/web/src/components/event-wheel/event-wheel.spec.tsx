@@ -158,6 +158,35 @@ describe('Trang quay quà (web)', () => {
     m.cfg = { isLoaded: true, phoneLinkEnabled: false };
   });
 
+  it('sự kiện chỉ cho Zalo, tài khoản chưa nối Zalo: một lối nối Zalo, không mời làm nhiệm vụ hay mở rương sẽ bị từ chối', async () => {
+    m.cfg = { isLoaded: true, zaloLinkPublic: true };
+    m.post.mockResolvedValue({ ...state({ tickets: 3, spins: 3, needsZalo: true }), welcomeText: '' });
+    const root = render(<EventWheelView slug="christmas-2026" />);
+    await flush();
+    await flush();
+    expect([...root.querySelectorAll('button')].filter((b) => b.textContent === 'Đăng nhập bằng Zalo')).toHaveLength(1);
+    expect(button(root, 'Mở & Follow')).toBeUndefined();
+    expect(button(root, 'Mở Rương Bạc')).toBeUndefined();
+    expect(m.get).not.toHaveBeenCalledWith('/event-quests/christmas-2026');
+    m.cfg = { isLoaded: true, phoneLinkEnabled: false };
+  });
+
+  it('sự kiện vừa bật bắt buộc Zalo lúc trang đang mở: nhận lượt bị từ chối thì hiện nút nối Zalo thay cho lỗi', async () => {
+    m.cfg = { isLoaded: true, zaloLinkPublic: true };
+    m.post.mockResolvedValue({ ...state({ groups: [{ title: 'Shopee', collapsed: false, items: [{ ...mission(), kind: 'claim', label: 'Nhận +1 lượt' }] }] }), welcomeText: '' });
+    const root = render(<EventWheelView slug="christmas-2026" />);
+    await flush();
+    await flush();
+    m.post.mockRejectedValue(Object.assign(new Error('Bạn đăng nhập bằng Zalo để quay nhé.'), { status: 400, code: 'NEED_ZALO' }));
+    m.get.mockResolvedValue(state({ needsZalo: true }));
+    await act(async () => click(button(root, 'Nhận +1 lượt')));
+    await flush();
+    expect(m.get).toHaveBeenCalledWith('/event-wheel/events/christmas-2026');
+    expect(root.querySelector('[role=status]')).toBeNull();
+    expect(button(root, 'Đăng nhập bằng Zalo')).toBeDefined();
+    m.cfg = { isLoaded: true, phoneLinkEnabled: false };
+  });
+
   it('tài khoản chưa có SĐT mà cờ gắn số tắt: chỉ chữ, không có ô gắn số', async () => {
     m.post.mockResolvedValue({ ...state({ tickets: 0, needsPhone: true, groups: [] }), welcomeText: '' });
     const root = render(<EventWheelView />);

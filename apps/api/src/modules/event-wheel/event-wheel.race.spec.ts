@@ -451,6 +451,31 @@ describe('v2: bắt buộc đăng nhập Zalo (chủ 20/12 13:55)', () => {
     expect(out.welcomeText ?? '').toBe('');
   });
 
+  it.each<[string, 'startMission' | 'claimMission', string]>([
+    ['mở kênh', 'startMission', 'FOLLOW_SHOPEE_TUBUTREE'],
+    ['nhận lượt theo dõi kênh', 'claimMission', 'FOLLOW_SHOPEE_TUBUTREE'],
+    ['nhận lượt mua hàng', 'claimMission', 'ORDER_199K'],
+  ])('sự kiện đòi Zalo: %s trả cùng lỗi với lúc quay, không ghi sổ, lượt cũ còn nguyên', async (_name, verb, code) => {
+    const w = mk({ requireZalo: true });
+    const spinError = await w.svc.spin(slug, 'u1', 'k').then(
+      () => null,
+      (e: BadRequestException) => e.getResponse(),
+    );
+    expect(spinError).toMatchObject({ statusCode: 400, code: 'NEED_ZALO' });
+    const before = w.ledger.length;
+    await expect(w.svc[verb](slug, code, 'u1')).rejects.toMatchObject({ response: spinError });
+    expect(w.ledger).toHaveLength(before);
+    expect(w.tickets('u1')).toBe(1);
+  });
+
+  it('sự kiện không đòi Zalo: nhiệm vụ mở và nhận như cũ', async () => {
+    const w = mk({});
+    await w.svc.startMission(slug, 'FOLLOW_SHOPEE_TUBUTREE', 'u1');
+    w.ledger.find((l) => l.reason === 'START:FOLLOW_SHOPEE_TUBUTREE').createdAt = new Date(Date.now() - 6_000);
+    await w.svc.claimMission(slug, 'FOLLOW_SHOPEE_TUBUTREE', 'u1');
+    expect(w.tickets('u1')).toBe(2);
+  });
+
   it('sự kiện không đòi Zalo: như cũ', async () => {
     const w = mk({});
     expect((await w.svc.spin(slug, 'u1', 'k')).result.type).toBe('POINTS');

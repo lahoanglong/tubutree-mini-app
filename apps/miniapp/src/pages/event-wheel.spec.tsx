@@ -2,10 +2,10 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const m = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), navigate: vi.fn(), notify: vi.fn(), open: vi.fn(), copy: vi.fn(), attr: vi.fn(), share: vi.fn(), shareWeb: vi.fn(), haptic: vi.fn() }));
+const m = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), navigate: vi.fn(), notify: vi.fn(), open: vi.fn(), copy: vi.fn(), attr: vi.fn(), share: vi.fn(), shareWeb: vi.fn(), haptic: vi.fn(), linkZalo: vi.fn() }));
 vi.mock('../utils/entry-source', () => ({ getSessionAttribution: m.attr }));
 vi.mock('../store/auth', () => ({
-  useAuthStore: (pick: (s: object) => unknown) => pick({ user: { referralCode: 'KHACH01', phone: '0901234567', name: 'Nguyễn Văn An' } }),
+  useAuthStore: (pick: (s: object) => unknown) => pick({ user: { referralCode: 'KHACH01', phone: '0901234567', name: 'Nguyễn Văn An' }, linkZalo: m.linkZalo }),
 }));
 vi.mock('../utils/haptic', () => ({ haptic: m.haptic }));
 vi.mock('zmp-ui', async (orig) => ({
@@ -84,6 +84,59 @@ describe('Trang quay quà (Mini App)', () => {
     m.post.mockResolvedValue({ ...state({ tickets: 0 }), welcome: 0 });
     render(<EventWheelPage path="/quay-qua" />);
     expect(await screen.findByRole('button', { name: 'Hết lượt, làm nhiệm vụ để quay tiếp' })).toBeDisabled();
+  });
+
+  describe('sự kiện bắt buộc Zalo, phiên chưa nối Zalo', () => {
+    const LINK = 'Đăng nhập bằng Zalo';
+    const enter = '/event-wheel/events/christmas-2026/enter';
+
+    it('một nút nối Zalo, không mời làm nhiệm vụ, mở rương hay báo hết lượt', async () => {
+      m.post.mockResolvedValue({ ...state({ tickets: 0, spins: 3, needsPhone: true, needsZalo: true, groups: [] }), welcomeText: '' });
+      render(<EventWheelPage path="/su-kien/christmas-2026" />);
+      expect(await screen.findAllByRole('button', { name: LINK })).toHaveLength(1);
+      expect(screen.queryByRole('button', { name: 'Mở Rương Bạc' })).toBeNull();
+      expect(screen.queryByText(/dùng hết/)).toBeNull();
+      expect(screen.queryByText(/cần thêm số điện thoại/)).toBeNull();
+      expect(m.get).not.toHaveBeenCalledWith('/event-quests/christmas-2026');
+    });
+
+    it('nhiệm vụ bị ẩn tới khi nối xong; nối xong vào lại sự kiện, nhận lượt chào mừng và hiện nhiệm vụ', async () => {
+      m.post.mockResolvedValue({ ...state({ needsZalo: true }), welcomeText: '' });
+      render(<EventWheelPage path="/su-kien/christmas-2026" />);
+      const link = await screen.findByRole('button', { name: LINK });
+      expect(screen.queryByText('Follow Shopee Pineboo')).toBeNull();
+      m.linkZalo.mockResolvedValue(true);
+      m.post.mockClear();
+      m.post.mockResolvedValue({ ...state(), welcomeText: 'Chào mừng!' });
+      await act(async () => fireEvent.click(link));
+      expect(m.post).toHaveBeenCalledWith(enter, undefined);
+      expect(m.notify).toHaveBeenCalledWith(expect.objectContaining({ text: 'Chào mừng!' }));
+      expect(screen.queryByRole('button', { name: LINK })).toBeNull();
+      expect(screen.getByText('Follow Shopee Pineboo')).toBeInTheDocument();
+    });
+
+    it('chưa nối được: báo thử lại, không gọi lại sự kiện, nút còn đó', async () => {
+      m.post.mockResolvedValue({ ...state({ needsZalo: true }), welcomeText: '' });
+      render(<EventWheelPage path="/su-kien/christmas-2026" />);
+      const link = await screen.findByRole('button', { name: LINK });
+      m.post.mockClear();
+      m.linkZalo.mockResolvedValue(false);
+      await act(async () => fireEvent.click(link));
+      expect(m.notify).toHaveBeenCalledWith(expect.objectContaining({ type: 'error' }));
+      expect(m.post).not.toHaveBeenCalled();
+      expect(screen.getByRole('button', { name: LINK })).toBeInTheDocument();
+    });
+
+    it('sự kiện vừa bật bắt buộc Zalo lúc trang đang mở: nhận lượt bị từ chối thì hiện nút nối Zalo thay cho lỗi', async () => {
+      m.post.mockResolvedValue({ ...state({ groups: groups([mission('FOLLOW_SHOPEE_PINEBOO', 'Follow Shopee Pineboo', { kind: 'claim', label: 'Nhận +1 lượt' })]) }), welcomeText: '' });
+      render(<EventWheelPage path="/su-kien/christmas-2026" />);
+      const claim = await screen.findByRole('button', { name: 'Nhận +1 lượt' });
+      m.post.mockRejectedValue(Object.assign(new Error('Bạn đăng nhập bằng Zalo để quay nhé.'), { response: { status: 400, data: { code: 'NEED_ZALO' } } }));
+      m.get.mockResolvedValue(state({ needsZalo: true }));
+      await act(async () => fireEvent.click(claim));
+      expect(await screen.findByRole('button', { name: LINK })).toBeInTheDocument();
+      expect(m.notify).not.toHaveBeenCalled();
+    });
   });
 
   it('quay: chờ vòng dừng rồi mới hiện kết quả với nút Quay tiếp', async () => {

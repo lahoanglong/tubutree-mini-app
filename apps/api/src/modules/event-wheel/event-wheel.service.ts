@@ -34,10 +34,12 @@ import {
   FOLLOW_MIN_WAIT_MS,
   FRIEND_FIRST_ORDER,
   LOGIN_BONUS,
+  NEED_ZALO_MESSAGE,
   ORDER_199K,
   REFER_FRIEND,
   VIEW_PRODUCTS_3,
   VOUCHER_VALID_DAYS,
+  assertZaloAccount,
   isFollowCode,
   parseEventConfig,
   phoneHashOf,
@@ -86,7 +88,7 @@ export interface WheelPrizeResult {
 export const EVENT_WHEEL_MESSAGES = {
   closed: 'Sự kiện chưa mở hoặc đã kết thúc.',
   needPhone: 'Bạn đăng nhập bằng tài khoản có số điện thoại để tham gia vòng quay nhé.',
-  needZalo: 'Bạn đăng nhập bằng Zalo để quay nhé.',
+  needZalo: NEED_ZALO_MESSAGE,
   noTicket: 'Bạn đã hết lượt quay. Làm thêm nhiệm vụ để nhận lượt nhé.',
   soldOut: 'Quà của vòng quay vừa phát hết. Lượt của bạn chưa bị trừ.',
   notReached: 'Bạn chưa quay đủ lượt để mở rương này.',
@@ -250,14 +252,15 @@ export class EventWheelService {
     return event.isActive && event.startsAt <= now && now < event.endsAt;
   }
 
-  private async participant(userId: string, requireZalo = false) {
+  private async participant(userId: string, requireZalo: boolean) {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
       select: { phone: true, phoneVerifiedAt: true, zaloId: true, isBlocked: true },
     });
+    // Cùng thứ tự với event-quests: Zalo trước SĐT.
+    if (user && !user.isBlocked) assertZaloAccount(requireZalo, user.zaloId);
     if (!user || user.isBlocked || !user.phone || !isRealUser(user))
       throw new BadRequestException(M.needPhone);
-    if (requireZalo && !isZaloAccountId(user.zaloId)) throw new BadRequestException(M.needZalo);
     return {
       phone: user.phone,
       phoneHash: phoneHashOf(user.phone, this.env.get('JWT_ACCESS_SECRET', { infer: true })),
@@ -605,7 +608,7 @@ export class EventWheelService {
     if (!this.isOpen(event)) throw new BadRequestException(M.closed);
     const mission = event.missions.find((m) => m.code === code);
     if (!mission || !isFollowCode(code) || !mission.url) throw new NotFoundException(M.notDone);
-    await this.participant(userId);
+    await this.participant(userId, parseEventConfig(event.configJson).requireZalo);
     // skipDuplicates: bấm lại không dời mốc bắt đầu.
     await this.prisma.seasonalEventTicketLedger.createMany({
       data: [
@@ -627,7 +630,7 @@ export class EventWheelService {
     if (!this.isOpen(event)) throw new BadRequestException(M.closed);
     const mission = event.missions.find((m) => m.code === code);
     if (!mission || code === LOGIN_BONUS) throw new NotFoundException(M.notDone);
-    await this.participant(userId);
+    await this.participant(userId, parseEventConfig(event.configJson).requireZalo);
     // Đếm đơn, đọc dòng đã nhận và chèn dòng mới chạy dưới cùng khoá người dùng với quay và trả đơn (revokeOrderMissionTickets):
     // đếm trước khoá thì đơn vừa trả vẫn được đếm và lượt bị cấp lại sau khi đã trừ.
     await this.prisma.$transaction(async (tx) => {
