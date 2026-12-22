@@ -73,6 +73,34 @@ describe('articleQualityReport: CHẶN', () => {
     (line) => expect(blocks(withLine(line))).toEqual([]),
   );
 
+  it.each([
+    'Mỗi phần hạt điều có 18 g chất đạm.',
+    'Giúp giảm 5 kg trong thời gian ngắn.',
+    'Bổ sung vitamin B12 và D3 cho bé.',
+    'Giàu collagen giúp da căng mịn.',
+    'Thành phần gồm cồn và phẩm màu.',
+    'Tốt cho tim mạch và xương khớp.',
+    'Trẻ dưới sáu tháng dễ bị dị ứng.'.normalize('NFD'),
+  ])('số đo dinh dưỡng, vitamin, lời khen công dụng và chữ gõ tổ hợp dấu cũng đòi nguồn: %s', (line) => {
+    expect(blocks(withLine(line))).toEqual(['chat-luong:nguon']);
+  });
+
+  it.each(['1. Chọn trà', '2) Gom đồ', 'Lưu ý 1: gom đồ trước.', 'Chai 1 lít là vừa.'.normalize('NFD')])('số thứ tự đầu dòng và dung tích gõ tổ hợp dấu không đòi nguồn: %s', (line) => {
+    expect(blocks(withLine(line))).toEqual([]);
+  });
+
+  it('chuỗi dài không khoảng trắng không làm treo máy chủ', () => {
+    const t0 = performance.now();
+    articleQualityReport(article({ bodyHtml: `<p>${'a'.repeat(200_000)}</p>` }), []);
+    expect(performance.now() - t0).toBeLessThan(1_500);
+  });
+
+  it('từ khoá chỉ khác dấu là hai từ khoá; cách đặt dấu thanh khác nhau vẫn là một', () => {
+    expect(blocks(article({ focusKeyword: 'mứt dừa' }), [peer({ focusKeyword: 'mứt dứa' })])).toEqual([]);
+    expect(blocks(article({ focusKeyword: 'mứt dừa' }), [peer({ focusKeyword: 'mut dua' })])).toEqual(['chat-luong:tu-khoa']);
+    expect(blocks(article({ focusKeyword: 'chăm sức khoẻ' }), [peer({ focusKeyword: 'Chăm sức khỏe' })])).toEqual(['chat-luong:tu-khoa']);
+  });
+
   it('con số trong câu trả lời thường gặp cũng đòi nguồn; nguồn thiếu tên hoặc link không tính', () => {
     const a = article({ faq: [{ q: 'Rửa bao lâu?', a: 'Khoảng 20 giây.' }] });
     expect(blocks(a)).toEqual(['chat-luong:nguon']);
@@ -126,7 +154,7 @@ describe('articleQualityReport: CẢNH BÁO', () => {
     const at = Math.floor(own.length * ARTICLE_SIMILARITY_MAX);
     expect(warns(article(), [similarTo(at - 1).peer])).toEqual([]);
     expect(warns(article(), [similarTo(at).peer])).toEqual([]);
-    expect(warns(article(), [similarTo(at + 1).peer])).toEqual(['chat-luong:giong:bai-giong']);
+    expect(warns(article(), [similarTo(at + 1).peer])).toEqual(['chat-luong:giong-10:bai-giong']);
     const exact = Array.from({ length: 100 }, (_, i) => i);
     expect(articleSimilarity(exact, [...exact.slice(0, 15), ...exact.map((i) => i + 1000)])).toBe(ARTICLE_SIMILARITY_MAX);
   });
@@ -135,6 +163,11 @@ describe('articleQualityReport: CẢNH BÁO', () => {
     const r = articleQualityReport(article(), [peer({ slug: 'x'.repeat(120), shingles: articleShingles(body(600)) })]);
     expect(r.stats.similarity).toBe(1);
     expect(r.warn[0]!.code).toHaveLength(120);
+  });
+
+  it('đã xác nhận giống ít thì chép thêm phải xác nhận lại: mã đổi theo bậc 10%', () => {
+    const { own } = similarTo(0);
+    expect(warns(article(), [similarTo(Math.ceil(own.length * 0.55)).peer])).toEqual(['chat-luong:giong-50:bai-giong']);
   });
 
   const opening = (text: string) => warns(article({ bodyHtml: body(700).replace(OPENING, text) }));

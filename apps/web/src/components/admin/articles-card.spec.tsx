@@ -689,6 +689,27 @@ describe('ArticleEditor: khối chất lượng bài', () => {
     await settle();
     expect(panel(c)!.textContent).toContain('Chưa kiểm được');
     expect(btn(c, 'Đăng')!.disabled).toBe(false);
+
+    mocks.quality.mockResolvedValue({ ...QUALITY_OK, warn: [WARN] });
+    click(btn(c, 'Kiểm lại'));
+    await flush(6);
+    expect(panel(c)!.querySelector('input[type="checkbox"]')).not.toBeNull();
+  });
+
+  it('cờ vừa bật ở nơi khác: máy chủ từ chối đăng thì khối hiện ra để tích, không phải mở lại bài', async () => {
+    mocks.gate.mockResolvedValueOnce({ enabled: false }).mockResolvedValue({ enabled: true });
+    mocks.quality.mockResolvedValue({ ...QUALITY_OK, warn: [WARN] });
+    mocks.publish.mockRejectedValueOnce(new ApiError('Còn mục chất lượng cần xác nhận', 400));
+    const c = await mount();
+    await openArticle(c, 'Bài a');
+    expect(panel(c)).toBeNull();
+    click(btn(c, 'Đăng'));
+    await flush(6);
+    await settle();
+    click(panel(c)!.querySelector('input[type="checkbox"]')!);
+    click(btn(c, 'Đăng'));
+    await flush(6);
+    expect(mocks.publish).toHaveBeenLastCalledWith('a', [WARN.code], SAVED_AT);
   });
 });
 

@@ -1,6 +1,6 @@
 import { articlePlainText, parseArticleHtml, type ArticleNode } from './article-html';
 import { ARTICLE_HEALTH_CLAIMS } from './article-claims';
-import { MEDICAL_CLAIMS, splitSentences } from './copy-claims-guard';
+import { MEDICAL_CLAIMS, normalizePlainCopyText, splitSentences } from './copy-claims-guard';
 import { wordsOf } from './legacy-blog-keywords';
 
 /**
@@ -106,23 +106,44 @@ function internalPath(href: string): string | null {
 /** Vế chính của tiêu đề ("Quà Tết cà phê: gợi ý hộp quà" lấy "Quà Tết cà phê"): dùng khi bài chưa ghi từ khoá chính, như mọi bài chuyển từ blog. */
 const mainPhrase = (a: { title: string; focusKeyword?: string | null }): string => a.focusKeyword?.trim() || a.title.split(/[:?]/)[0]!.trim();
 
-const PACK_SIZE = /\d+(?:[.,]\d+)?\s*(?:(?:x|đến|tới|-|–)\s*\d+(?:[.,]\d+)?\s*)?(?:ml|l|lít|g|gr|gram|kg|gói|túi|chai|hộp|lon|hũ|can|món)(?![\p{L}\p{N}])/giu;
+/** Dấu thanh dời về cuối từ để "khoẻ" và "khỏe" là một từ; dấu của chữ cái (â, ơ, đ) giữ nguyên. */
+const toneLast = (word: string): string => {
+  const marks = /[\u0300\u0301\u0303\u0309\u0323]/g;
+  const d = word.normalize('NFD');
+  return d.replace(marks, '') + (d.match(marks) ?? []).join('');
+};
+
+/** Hai từ khoá là một: so có dấu; chỉ bỏ dấu khi một bên gõ hoàn toàn không dấu ("mứt dừa" khác "mứt dứa", nhưng "mut dua" trùng cả hai). */
+function sameKeyword(a: string, b: string): boolean {
+  const folded = wordsOf(a).join(' ');
+  if (folded === '' || folded !== wordsOf(b).join(' ')) return false;
+  const marked = (s: string) => (s.normalize('NFC').toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).map(toneLast).join(' ');
+  const [x, y] = [marked(a), marked(b)];
+  return x === y || x === folded || y === folded;
+}
+
+// Mọi lượng từ dưới đây có trần: thân bài tới 200.000 ký tự có thể là một chuỗi liền, lượng từ mở sẽ chạy bậc hai và treo tiến trình API.
+const PACK_SIZE = /\d{1,9}(?:[.,]\d{1,9})?\s?(?:(?:x|đến|tới|-|–)\s?\d{1,9}(?:[.,]\d{1,9})?\s?)?(?:ml|l|lít|g|gr|gram|kg|gói|túi|chai|hộp|lon|hũ|can|món)(?![\p{L}\p{N}])/giu;
 const DATE_OR_LABEL =
-  /(?:(?:bước|tuần|mục|phần|cách|năm|tháng|ngày|mùng)\s+\d+(?:[/.-]\d+)*|\d{1,2}\/\d{1,2}(?:\/\d{2,4})?|\d{1,2}\s+(?:tháng\s+)?(?:chạp|giêng|âm lịch)|\d{1,2}\s+tháng\s+\d{1,2})(?![\p{L}\p{N}])/giu;
-const PRODUCT_CODE = /\p{L}+\d+[\p{L}\p{N}]*/gu;
-const INGREDIENT_CLAIMS = /(?:không|có) chứa|chiết xuất|hoạt chất|hàm lượng|chất bảo quản|hương liệu|enzyme|paraben|sulfate|caffeine/i;
+  /(?:(?:bước|tuần|mục|phần|cách|lưu ý|năm|tháng|ngày|mùng)\s\d{1,4}(?:[/.-]\d{1,4}){0,3}|\d{1,2}\/\d{1,2}(?:\/\d{2,4})?|\d{1,2}\s(?:tháng\s)?(?:chạp|giêng|âm lịch)|\d{1,2}\stháng\s\d{1,2})(?![\p{L}\p{N}])/giu;
+const PRODUCT_CODE = /\p{L}{1,20}\d{1,9}[\p{L}\p{N}]{0,20}/gu;
+/** Số thứ tự gõ tay đầu dòng ("1. Chọn trà"). */
+const LIST_MARKER = /^\d{1,2}[.)](?=\s|$)/;
+const INGREDIENT_CLAIMS =
+  /(?:không|có) chứa|chiết xuất|hoạt chất|hàm lượng|chất bảo quản|hương liệu|enzyme|paraben|sulfate|caffeine|vitamin|collagen|canxi|omega|protein|chất (?:đạm|béo|xơ)|thành phần (?:gồm|có|chính|là)/i;
+const BENEFIT_CLAIMS = /tốt cho (?:tim|tiêu ho|xương|khớp|da|tóc|mắt|gan|não|mẹ|bé|trẻ|bà bầu)|(?:giảm|tăng) (?:cân|\d{1,3}(?:[.,]\d)?\s?(?:kg|cân))/i;
 /** Lời khuyên "hỏi bác sĩ" không phải lời khẳng định về sức khoẻ. */
 const ASK_DOCTOR = /(?:hỏi|gặp|tham khảo)(?: thêm| trước)?(?: ý kiến)?(?: của)? (?:bác sĩ|dược sĩ)/gi;
 
 /** Câu đầu tiên cần nguồn: có con số (trừ dung tích, số gói, ngày tháng, nhãn bước/tuần, mã hàng) hoặc nói về sức khoẻ, thành phần. Câu hỏi không phải lời khẳng định. */
 function claimNeedingSource(texts: readonly string[]): string | null {
   for (const text of texts) {
-    for (const raw of splitSentences(text)) {
+    for (const raw of splitSentences(normalizePlainCopyText(text))) {
       const s = raw.trim();
       if (s === '' || s.endsWith('?')) continue;
-      const claim = s.replace(ASK_DOCTOR, ' ');
+      const claim = s.replace(LIST_MARKER, ' ').replace(ASK_DOCTOR, ' ');
       const bare = claim.replace(PRODUCT_CODE, ' ').replace(PACK_SIZE, ' ').replace(DATE_OR_LABEL, ' ');
-      if (/\d/.test(bare) || MEDICAL_CLAIMS.test(claim) || ARTICLE_HEALTH_CLAIMS.test(claim) || INGREDIENT_CLAIMS.test(claim)) return s;
+      if (/\d/.test(bare) || [MEDICAL_CLAIMS, ARTICLE_HEALTH_CLAIMS, INGREDIENT_CLAIMS, BENEFIT_CLAIMS].some((re) => re.test(claim))) return s;
     }
   }
   return null;
@@ -190,8 +211,7 @@ export function articleQualityReport(a: ArticleQualityInput, published: readonly
     if (claim) block.push({ code: 'chat-luong:nguon', message: `Thiếu nguồn tham khảo. Câu cần nguồn: "${quote(claim)}"` });
   }
   const phrase = mainPhrase(a);
-  const key = wordsOf(phrase).join(' ');
-  const rival = key === '' ? undefined : peers.find((p) => wordsOf(mainPhrase(p)).join(' ') === key);
+  const rival = peers.find((p) => sameKeyword(phrase, mainPhrase(p)));
   if (rival) block.push({ code: 'chat-luong:tu-khoa', message: `Từ khoá "${phrase}" trùng bài đã đăng "${rival.title}".` });
 
   const own = shinglesOf(bodyText(nodes));
@@ -210,7 +230,8 @@ export function articleQualityReport(a: ArticleQualityInput, published: readonly
     warn.push({ code: 'chat-luong:lien-ket', message: `Có ${links.size} liên kết tới trang khác của Tubu Tree, nên có ít nhất ${ARTICLE_MIN_INTERNAL_LINKS}.` });
   }
   if (similar && similarity > ARTICLE_SIMILARITY_MAX) {
-    warn.push({ code: `chat-luong:giong:${similar.slug}`.slice(0, CODE_MAX), message: `Giống ${Math.round(similarity * 100)}% bài "${similar.title}".` });
+    // Bậc 10% nằm trong mã: xác nhận lúc giống 16% không dùng lại được khi bài đã chép tới 90%.
+    warn.push({ code: `chat-luong:giong-${Math.floor(similarity * 10) * 10}:${similar.slug}`.slice(0, CODE_MAX), message: `Giống ${Math.round(similarity * 100)}% bài "${similar.title}".` });
   }
   if (!openingAnswers(nodes, phrase)) warn.push({ code: 'chat-luong:mo-dau', message: `Đoạn mở đầu chưa trả lời thẳng "${phrase}".` });
   if (images === 0) warn.push({ code: 'chat-luong:anh', message: 'Chưa có ảnh trong thân bài.' });

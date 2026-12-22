@@ -15,6 +15,6 @@ import { ArticlesService } from './articles.service';
 @Module({
   imports: [CatalogModule, AiAdvisorModule],
   controllers: [ArticlesController, ArticleCommentsController, ArticlesAdminController, ArticleCommentsAdminController, ArticleTopicsAdminController],
-  providers: [ArticlesService, ArticleQualityService,ArticleTopicsService, ArticleAiService, ArticleCommentsService],
+  providers: [ArticlesService, ArticleQualityService, ArticleTopicsService, ArticleAiService, ArticleCommentsService],
 })
 export class ArticlesModule {}

@@ -6,7 +6,7 @@ import { AllowStaff } from '../../common/staff-permissions';
 import { ArticleAiService } from './article-ai.service';
 import { ArticleQualityService } from './article-quality.service';
 import { ArticlesService } from './articles.service';
-import { ArticleAiDraftDto, ArticleClaimsCheckDto, ArticleQualityCheckDto,ArticleSeoDraftDto, CreateArticleDto, PublishArticleDto, UpdateArticleDto } from './dto/article.dto';
+import { ArticleAiDraftDto, ArticleClaimsCheckDto, ArticleQualityCheckDto, ArticleSeoDraftDto, CreateArticleDto, PublishArticleDto, UpdateArticleDto } from './dto/article.dto';
 
 /**
  * Soạn bài "Cẩm nang" (/admin/cam-nang). ADMIN và STAFF nhóm MARKETING soạn, lưu nháp và gửi duyệt; chỉ ADMIN đăng và gỡ.

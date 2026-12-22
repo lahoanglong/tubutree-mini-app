@@ -22,6 +22,7 @@ export function ArticleQualityPanel({
   canAck,
   live,
   onToggle,
+  onRetry,
 }: {
   report: ArticleQualityReport | undefined;
   failed: boolean;
@@ -29,8 +30,20 @@ export function ArticleQualityPanel({
   canAck: boolean;
   live: boolean;
   onToggle: (code: string, on: boolean) => void;
+  onRetry: () => void;
 }) {
-  if (!report) return <p data-testid="article-quality" className="text-xs text-stone-600">{failed ? 'Chưa kiểm được chất lượng bài. Máy chủ sẽ kiểm lại khi đăng.' : 'Đang kiểm chất lượng bài…'}</p>;
+  if (!report) {
+    return (
+      <p data-testid="article-quality" className="text-xs text-stone-600">
+        {failed ? 'Chưa kiểm được chất lượng bài. Máy chủ sẽ kiểm lại khi đăng. ' : 'Đang kiểm chất lượng bài…'}
+        {failed && (
+          <button type="button" onClick={onRetry} className="min-h-[44px] font-semibold underline sm:min-h-[32px]">
+            Kiểm lại
+          </button>
+        )}
+      </p>
+    );
+  }
   const { block, warn, stats } = report;
   return (
     <div className="flex flex-col gap-2" data-testid="article-quality">

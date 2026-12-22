@@ -108,8 +108,8 @@ describe('publish khi cờ BẬT', () => {
 
   it('xác nhận độ giống chỉ có giá trị với đúng bài đã xem', async () => {
     const { svc } = setup(true, row(), [other({ bodyHtml: GOOD })]);
-    expect(await messageOf(svc.publish('a1', 'admin', ['chat-luong:giong:bai-cu']))).toContain('Giống 100%');
-    await expect(svc.publish('a1', 'admin', ['chat-luong:giong:bai-khac'])).resolves.toBeDefined();
+    expect(await messageOf(svc.publish('a1', 'admin', ['chat-luong:giong-100:bai-cu']))).toContain('Giống 100%');
+    await expect(svc.publish('a1', 'admin', ['chat-luong:giong-100:bai-khac'])).resolves.toBeDefined();
   });
 
   it('bài đang đăng: sửa và đăng lại không qua cổng', async () => {

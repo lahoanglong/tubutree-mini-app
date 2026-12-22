@@ -64,6 +64,8 @@ const PUBLISH_DELAY = 'tối đa 10 phút';
 
 /** Người soạn dừng gõ chừng này rồi mới gửi bài đi kiểm chất lượng. */
 const QUALITY_DEBOUNCE_MS = 800;
+const QUALITY_GATE_KEY = ['admin', 'article-quality-gate'];
+const QUALITY_KEY = ['admin', 'article-quality'];
 
 type Role = 'ADMIN' | 'STAFF';
 type Step = 'save' | 'submit' | 'publish' | 'unpublish';
@@ -335,7 +337,7 @@ function ArticleEditor({
   );
   const overlap = useMemo(() => legacyKeywordOverlap(form.focusKeyword ?? ''), [form.focusKeyword]);
 
-  const gate = useQuery({ queryKey: ['admin', 'article-quality-gate'], queryFn: getQualityGate, staleTime: 60_000 });
+  const gate = useQuery({ queryKey: QUALITY_GATE_KEY, queryFn: getQualityGate, staleTime: 60_000 });
   const gateOn = gate.data?.enabled === true;
   const qualityInput = useMemo(
     () => ({
@@ -357,7 +359,7 @@ function ArticleEditor({
     return () => clearTimeout(t);
   }, [gateOn, qualityInput]);
   const quality = useQuery({
-    queryKey: ['admin', 'article-quality', checkedInput],
+    queryKey: [...QUALITY_KEY, checkedInput],
     queryFn: () => checkArticleQuality(checkedInput!),
     enabled: gateOn && checkedInput !== null,
     placeholderData: keepPreviousData,
@@ -403,6 +405,9 @@ function ArticleEditor({
       setVersion(a.updatedAt);
       if (failed) {
         setStale(staleConflict === true);
+        // Máy chủ có thể từ chối vì cổng chất lượng vừa bật hoặc bài khác vừa đăng: hỏi lại để khối chất lượng có ô mà tích.
+        void qc.invalidateQueries({ queryKey: QUALITY_GATE_KEY });
+        void qc.invalidateQueries({ queryKey: QUALITY_KEY });
         setMsg({ ok: false, text: `Đã lưu nội dung nhưng chưa ${step === 'submit' ? 'gửi duyệt' : 'đăng'} được. ${failed}` });
       } else if (step === 'submit') {
         setMsg({ ok: true, text: 'Đã gửi duyệt. Quản trị viên sẽ đọc và đăng.' });
@@ -686,7 +691,7 @@ function ArticleEditor({
 
         <ClaimsPanel block={report.block} warn={report.warn} acked={ack} canAck={isAdmin && !readOnly} onToggle={toggleAck} verb={published ? 'lưu' : 'đăng'} />
         {gateOn && hasBody && (
-          <ArticleQualityPanel report={quality.isError ? undefined : quality.data} failed={quality.isError} acked={ack} canAck={isAdmin && !readOnly} live={published} onToggle={toggleAck} />
+          <ArticleQualityPanel report={quality.isError ? undefined : quality.data} failed={quality.isError} acked={ack} canAck={isAdmin && !readOnly} live={published} onToggle={toggleAck} onRetry={() => void quality.refetch()} />
         )}
 
         {shown && (

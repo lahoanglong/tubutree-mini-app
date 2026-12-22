@@ -152,7 +152,7 @@ export const publishArticle = (id: string, warnAck: string[] = [], expectedUpdat
 /** Cờ `articles.quality_gate_enabled`; tắt thì màn soạn không gọi `checkArticleQuality` và không vẽ khối chất lượng. */
 export const getQualityGate = () => apiFetch<{ enabled: boolean }>(`${BASE}/quality-gate`);
 export const checkArticleQuality = (body: ArticleQualityInput & { id?: string }) => apiFetch<ArticleQualityReport>(`${BASE}/quality-check`, { method: 'POST', body });
-export const unpublishArticle =(id: string) => apiFetch<AdminArticle>(`${BASE}/${encodeURIComponent(id)}/unpublish`, { method: 'POST' });
+export const unpublishArticle = (id: string) => apiFetch<AdminArticle>(`${BASE}/${encodeURIComponent(id)}/unpublish`, { method: 'POST' });
 export const aiDraftArticle = (body: ArticleAiDraftInput) => apiFetch<ArticleAiDraft>(`${BASE}/ai-draft`, { method: 'POST', body, timeoutMs: AI_DRAFT_TIMEOUT_MS });
 export const aiSeoDraftArticle = (body: ArticleSeoDraftInput) => apiFetch<ArticleSeoDraft>(`${BASE}/ai-seo-draft`, { method: 'POST', body, timeoutMs: AI_DRAFT_TIMEOUT_MS });
 

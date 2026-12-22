@@ -1,4 +1,4 @@
-import { test, expect, type MockApi } from './support/mock-api';
+import { test, expect, type MockApi, type MockContext } from './support/mock-api';
 
 /**
  * Khối chất lượng trong màn soạn Cẩm nang (cờ articles.quality_gate_enabled), API giả hoàn toàn: chạy bằng E2E_SCOPE=web-admin.
@@ -46,8 +46,8 @@ function mockEditor(api: MockApi, enabled: boolean) {
   api.get('/admin/articles/a1', ARTICLE);
   api.get('/admin/article-topics', [{ id: 't1', slug: 'nha-sach', name: 'Nhà sạch', intro: '', position: 0, active: true, articleCount: 1 }]);
   api.get('/admin/articles/quality-gate', { enabled });
-  api.post('/admin/articles/quality-check', ({ body }: { body: unknown }) =>
-    (body as { bodyHtml: string }).bodyHtml.includes('bản đủ dài')
+  api.post('/admin/articles/quality-check', ({ call }: MockContext) =>
+    (call.body as { bodyHtml: string }).bodyHtml.includes('bản đủ dài')
       ? { block: [], warn: [NO_LINK, NO_IMAGE], stats: { ...STATS, words: 640 } }
       : { block: [SHORT], warn: [NO_LINK, NO_IMAGE], stats: STATS },
   );
