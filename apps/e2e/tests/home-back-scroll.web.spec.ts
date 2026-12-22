@@ -1,4 +1,5 @@
 import { test, expect } from './support/mock-api';
+import { expectSettledAt, setupBackScrollEnv, slowNetwork, type BackScrollEnv } from './support/back-scroll';
 import { mockMergedHome } from './support/home-merged';
 
 const USER = {
@@ -9,12 +10,22 @@ const card = (n: number, slug = `bs-sp-${n}`) => ({
   id: `bs-${n}`, slug, brand: 'Tubu', name: `Món cuộn ${n}`, thumbnail: null, basePrice: 100_000 + n, salePrice: null, isFeatured: false, inStock: true,
 });
 
-/** Web 375: cuộn sâu xuống lưới Gợi ý, chạm một món sang trang sản phẩm rồi Back: vị trí cuộn phải về lại (hook useWindowScrollRestore thử lại tới khi trang đủ cao). */
+/**
+ * Web 375: cuộn sâu xuống lưới Gợi ý, chạm một món sang trang sản phẩm rồi Back: món đó phải về đúng chỗ cũ TRÊN MÀN HÌNH (hook useWindowScrollRestore).
+ * Không so `scrollY`: cú chạm làm khối phía trên lưới đổi chiều cao (dải "Đã xem gần đây"), nên cùng một `scrollY` là chỗ khác của trang. Bản cũ của ca
+ * này so `scrollY` nên đạt cả khi nội dung lệch 292px.
+ */
 test.describe('Web khách: Trang chủ — Back giữ vị trí cuộn', () => {
   // 'cứng': món giả không có ở API nên PDP nạp cứng, Back nạp lại tài liệu (back_forward, không popstate).
   // 'mềm': món là sản phẩm thật của DB e2e nên PDP chuyển trang mềm của Next, Back là popstate trong cùng tài liệu.
-  for (const mode of ['cứng', 'mềm'] as const) {
-  test(`cuộn sâu, vào trang sản phẩm (chuyển ${mode}), Back: scrollY về trong 50px`, async ({ page, api, browserName, request }) => {
+  const CASES: { mode: 'cứng' | 'mềm'; name: string; env: BackScrollEnv }[] = [
+    { mode: 'cứng', name: 'máy thường', env: {} },
+    { mode: 'mềm', name: 'máy thường', env: {} },
+    { mode: 'cứng', name: 'không giữ neo, API và ảnh chậm', env: { noAnchor: true, slowNet: true } },
+    { mode: 'mềm', name: 'không giữ neo, API và ảnh chậm', env: { noAnchor: true, slowNet: true } },
+  ];
+  for (const { mode, name, env } of CASES) {
+  test(`cuộn sâu, vào trang sản phẩm (chuyển ${mode}), Back: món về đúng chỗ trong 2px (${name})`, async ({ page, api, browserName, request }) => {
     // Chế độ mềm: chỉ dùng đúng số sản phẩm thật có trong DB (mỗi món một slug, không trùng để lưới không bỏ món).
     let realSlugs: string[] = [];
     if (mode === 'mềm') {
@@ -29,6 +40,7 @@ test.describe('Web khách: Trang chủ — Back giữ vị trí cuộn', () => {
       await cdp.send('Emulation.setCPUThrottlingRate', { rate: 5 });
     }
     await page.setViewportSize({ width: 375, height: 812 });
+    await setupBackScrollEnv(page, env);
     await page.addInitScript(() => {
       try {
         localStorage.setItem('tubu_web_session', '1');
@@ -56,36 +68,37 @@ test.describe('Web khách: Trang chủ — Back giữ vị trí cuộn', () => {
       await page.waitForTimeout(250);
     }
     await page.waitForTimeout(800);
-    const before = await page.evaluate(() => Math.round(window.scrollY));
-    const docHeight = await page.evaluate(() => document.documentElement.scrollHeight);
-    test.info().annotations.push({ type: 'before', description: `scrollY=${before}, scrollHeight=${docHeight}` });
-    expect(before).toBeGreaterThan(1500);
+    const beforeY = await page.evaluate(() => Math.round(window.scrollY));
+    expect(beforeY).toBeGreaterThan(1500);
 
     await page.evaluate(() => ((window as unknown as { __doc?: number }).__doc = 1));
-    const navInfo = (label: string) =>
-      page.evaluate((l) => `${l}: type=${(performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming).type} href=${location.href} saved=${sessionStorage.getItem('tubu_scroll_web:home')} y=${Math.round(scrollY)} cùngTàiLiệu=${(window as unknown as { __doc?: number }).__doc === 1}`, label);
-    test.info().annotations.push({ type: 'nav', description: await navInfo('trước click') });
-    await page.evaluate(() => {
+    // Món gần giữa màn nhất trong lưới Gợi ý (dải "Đã xem gần đây" có thể mang cùng một link nên phải tìm trong đúng khối).
+    const picked = await page.evaluate(() => {
       const mid = window.innerHeight / 2;
-      const links = Array.from(document.querySelectorAll<HTMLAnchorElement>('a[href^="/san-pham/"]'));
+      const links = Array.from(document.querySelectorAll<HTMLAnchorElement>('[data-home-block="suggest"] [data-testid="home-suggest"] a[href^="/san-pham/"]'));
       const best = links.map((a) => ({ a, d: Math.abs(a.getBoundingClientRect().top - mid) })).sort((x, y) => x.d - y.d)[0];
       if (!best) throw new Error('không có link sản phẩm');
+      const top = best.a.getBoundingClientRect().top;
       best.a.click();
+      return { href: best.a.getAttribute('href')!, top };
     });
     await page.waitForURL(/\/san-pham\//, { timeout: 15_000 });
     const sameDoc = await page.evaluate(() => (window as unknown as { __doc?: number }).__doc === 1);
     expect(sameDoc, `PDP phải là chuyển ${mode}`).toBe(mode === 'mềm');
-    test.info().annotations.push({ type: 'nav', description: await navInfo('tại PDP') });
+    // Trang sản phẩm phải ghi xong "Đã xem gần đây" trước khi Back, không thì dải không mọc và ca không kiểm được gì (món giả không có trang nên không ghi).
+    if (mode === 'mềm') await expect.poll(() => page.evaluate(() => localStorage.getItem('tubu_recently_viewed'))).toContain(picked.href.split('/').pop()!);
+    if (env.slowNet) await slowNetwork(page);
     await page.goBack();
     await page.waitForURL((u) => u.pathname === '/', { timeout: 15_000 });
-    test.info().annotations.push({ type: 'nav', description: await navInfo('sau goBack') });
-    const readY = () => page.evaluate(() => Math.round(window.scrollY));
-    await expect.poll(async () => Math.abs((await readY()) - before), { timeout: 6_000 }).toBeLessThanOrEqual(50).catch(() => undefined);
-    const after = await readY();
-    test.info().annotations.push({ type: 'after', description: `scrollY=${after}` });
-    console.log((test.info().annotations.filter((a) => a.type === 'nav').map((a) => `NAV ${a.description}`)).join('\n'));
-    console.log(`BACK-SCROLL before=${before} after=${after} scrollHeight=${docHeight} afterHeight=${await page.evaluate(() => document.documentElement.scrollHeight)}`);
-    expect(Math.abs(after - before)).toBeLessThanOrEqual(50);
+    const tileTop = () =>
+      page.evaluate((href) => {
+        const a = document.querySelector<HTMLAnchorElement>(`[data-home-block="suggest"] [data-testid="home-suggest"] a[href="${href}"]`);
+        return a ? a.getBoundingClientRect().top : null;
+      }, picked.href);
+    await expectSettledAt(tileTop, picked.top, 2, 12_000).catch(async (e: unknown) => {
+      console.log(`BACK-SCROLL trước y=${beforeY} món=${picked.top}; sau y=${await page.evaluate(() => Math.round(window.scrollY))} món=${await tileTop()}`);
+      throw e;
+    });
   });
   }
 });
