@@ -21,7 +21,7 @@ import { GREEN_CORNER_MAX_PHOTOS } from '@tubutree/shared-types';
 import { GIFT_WRAP_ENABLED_KEY } from '@tubutree/shared-types';
 import { FREESHIP_BOOSTER_ENABLED_KEY } from '../catalog/upsell/freeship-upsell';
 import { ECO_HOME_QUIZ_KEY } from '../catalog/eco-home-quiz';
-import { EVENT_WHEEL_ENABLED_KEY } from '../event-wheel/event-wheel.rules';
+import { EVENT_WHEEL_ENABLED_KEY, EVENT_WHEEL_ENTRY_KEY } from '../event-wheel/event-wheel.rules';
 import { RETURN_PACKAGING_NUDGE_KEY } from '../waste-exchange/customer/waste-return-packaging';
 import { WEB_GUEST_CHECKOUT_ENABLED_KEY } from '../checkout/guest/guest-checkout.config';
 import { PERF_RUM_ENABLED_KEY, PERF_RUM_SAMPLE_PCT_DEFAULT, PERF_RUM_SAMPLE_PCT_KEY, normalizeSamplePct } from '../analytics/vitals/vitals-rules';
@@ -221,6 +221,7 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     miniappLive,
     phoneLinkFlag,
     homePersonalFeed,
+    eventWheelEntry,
   ] = await Promise.all([
     config.get<number>('shipping.free_threshold', FREE_SHIP_THRESHOLD_DEFAULT),
     config.get<number>('subscribe.discount_pct', 0.12),
@@ -324,6 +325,7 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     config.get<unknown>(PHONE_LINK_ENABLED_KEY, false).catch(() => false),
     // Gợi ý theo món vừa xem ở Trang chủ: đọc lỗi thì tắt, phần còn lại của cấu hình công khai vẫn trả.
     config.get<unknown>(HOME_PERSONAL_FEED_ENABLED_KEY, false).catch(() => false),
+    config.get<unknown>(EVENT_WHEEL_ENTRY_KEY, false).catch(() => false),
   ]);
   const zaloGate = orderZaloGate?.();
   const subscribePrograms = publicSubscribePrograms(await config.get<unknown>(PARTNER_PROGRAMS_KEY, null).catch(() => null));
@@ -507,6 +509,7 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     checkoutTrustStrip: checkoutTrustStrip === true,
     // Trang chủ cá nhân hoá (dải Đã xem gần đây cho cả khách mới, lưới Gợi ý ưu tiên món cùng loại món vừa xem): chỉ có khoá khi bật, như khu Hoa.
     ...(homePersonalFeed === true ? { homePersonalFeedEnabled: true as const } : {}),
+    ...(eventWheelEntry === true ? { eventWheelEntryEnabled: true as const } : {}),
   };
 }
 

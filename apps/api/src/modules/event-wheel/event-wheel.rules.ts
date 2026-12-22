@@ -5,6 +5,8 @@ import { isZaloAccountId } from '../../common/real-user';
 import { parseTierRules, type TierRules } from './event-wheel-tiers';
 
 export const EVENT_WHEEL_ENABLED_KEY = 'event_wheel.enabled';
+/** Dòng vào vòng quay / Túi quà ở Tài khoản và màn Đặt hàng thành công. Tách khỏi cờ vòng quay: quà còn hạn vẫn cần lối vào khi vòng quay đã tắt. */
+export const EVENT_WHEEL_ENTRY_KEY = 'event_wheel.entry_enabled';
 
 export const LOGIN_BONUS = 'LOGIN_BONUS';
 export const VIEW_PRODUCTS_3 = 'VIEW_PRODUCTS_3';

@@ -390,6 +390,8 @@ export interface PublicConfig {
   /** Cờ `home.personal_feed_enabled`: cùng nghĩa với `PublicConfig.homePersonalFeedEnabled` ở app-core. Chỉ có khoá khi bật. */
   homePersonalFeedEnabled?: true;
   eventWheelEnabled?: boolean;
+  /** Cờ `event_wheel.entry_enabled`: cùng nghĩa với `PublicConfig.eventWheelEntryEnabled` ở app-core. Chỉ có khoá khi bật. */
+  eventWheelEntryEnabled?: true;
   /** Cờ `checkout.gift_wrap_enabled`: ô "Gói quà + thiệp" ở thanh toán. Thiếu khi API cũ → không có ô. */
   giftWrapEnabled?: boolean;
   /** Cờ `flashsale.green_hour_enabled`: cùng nghĩa với `PublicConfig.flashGreenHourEnabled` ở app-core. Thiếu khi API cũ → như tắt. */

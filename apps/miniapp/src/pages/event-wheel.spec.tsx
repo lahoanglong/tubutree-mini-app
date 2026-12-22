@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const m = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), navigate: vi.fn(), notify: vi.fn(), open: vi.fn(), copy: vi.fn(), attr: vi.fn(), share: vi.fn(), shareWeb: vi.fn(), haptic: vi.fn(), linkZalo: vi.fn() }));
+const m = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), navigate: vi.fn(), notify: vi.fn(), open: vi.fn(), copy: vi.fn(), attr: vi.fn(), share: vi.fn(), shareWeb: vi.fn(), haptic: vi.fn(), linkZalo: vi.fn(), at: { pathname: '/quay-qua', search: '' } }));
 vi.mock('../utils/entry-source', () => ({ getSessionAttribution: m.attr }));
 vi.mock('../store/auth', () => ({
   useAuthStore: (pick: (s: object) => unknown) => pick({ user: { referralCode: 'KHACH01', phone: '0901234567', name: 'Nguyễn Văn An' }, linkZalo: m.linkZalo }),
@@ -12,6 +12,7 @@ vi.mock('zmp-ui', async (orig) => ({
   ...(await orig<Record<string, unknown>>()),
   Page: ({ children }: { children: ReactNode }) => <div>{children}</div>,
   useNavigate: () => m.navigate,
+  useLocation: () => m.at,
 }));
 vi.mock('../services/zmp-bridge', () => ({
   isAllowedExternalUrl: (url: string) => new URL(url).hostname === 'zalo.me',
@@ -37,6 +38,7 @@ vi.mock('../components/ui/bottom-sheet', () => ({
 }));
 
 import EventWheelPage from './event-wheel';
+import NotFoundPage from './not-found';
 
 const mission = (code: string, title: string, over: object = {}) => ({ code, title, url: 'https://shopee.vn/pineboo', sub: '+1 lượt', kind: 'open', label: 'Mở & Follow', waitMs: null, ...over });
 const groups = (shopee: object[], rest: object[] = []) => [
@@ -65,6 +67,23 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe('Trang quay quà (Mini App)', () => {
+  it('mở từ dòng trong app (qua route * như máy khách): lượt quay ghi nguồn của màn, giữ chiến dịch và mã giới thiệu đã mở app', async () => {
+    m.attr.mockReturnValue({ source: 'zalo-ads', campaign: 'noel', refCode: 'CTV01' });
+    m.at = { pathname: '/quay-qua', search: '?src=tai-khoan' };
+    m.post.mockImplementation((p: string) => (p.endsWith('/enter') ? Promise.resolve({ ...state(), welcomeText: '' }) : new Promise(() => undefined)));
+    render(<NotFoundPage />);
+    fireEvent.click(await screen.findByRole('button', { name: 'QUAY NGAY. Còn 3 lượt' }));
+    expect(m.post).toHaveBeenLastCalledWith('/event-wheel/events/christmas-2026/spin', { platform: 'miniapp', source: 'tai-khoan', campaign: 'noel', ref: 'CTV01', key: expect.any(String) });
+  });
+
+  it('link sâu không phải dòng trong app: nguồn vẫn là nguồn mở app đã suy từ link (ref, card), không bị tham số lẻ trên link thay', async () => {
+    m.attr.mockReturnValue({ source: 'card-2610', campaign: 'noel' });
+    m.post.mockImplementation((p: string) => (p.endsWith('/enter') ? Promise.resolve({ ...state(), welcomeText: '' }) : new Promise(() => undefined)));
+    render(<EventWheelPage path="/quay-qua" search="?card=2610&utm_campaign=noel" />);
+    fireEvent.click(await screen.findByRole('button', { name: 'QUAY NGAY. Còn 3 lượt' }));
+    expect(m.post).toHaveBeenLastCalledWith('/event-wheel/events/christmas-2026/spin', { platform: 'miniapp', source: 'card-2610', campaign: 'noel', key: expect.any(String) });
+  });
+
   it('lần đầu vào: báo 3 lượt chào mừng và nút quay ghi số lượt', async () => {
     m.post.mockResolvedValue({ ...state(), welcomeText: 'Chào mừng! Bạn nhận ngay 3 lượt quay Giáng Sinh miễn phí' });
     render(<EventWheelPage path="/quay-qua" />);

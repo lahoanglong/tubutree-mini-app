@@ -190,6 +190,8 @@ export const IMAGE_COMPATIBLE_MIGRATIONS: readonly string[] = [
   // Chỉ thêm hai dòng system_configs khoá phút giờ nghỉ Zalo (INSERT ... ON CONFLICT DO NOTHING); không sửa dòng có sẵn, không đổi cấu trúc.
   // Image cũ không đọc khoá phút.
   '20261221220000_notify_quiet_minutes',
+  // Chỉ INSERT một dòng system_configs (event_wheel.entry_enabled tắt), ON CONFLICT DO NOTHING: không đổi cấu trúc, không khoá bảng; image cũ không đọc khoá này.
+  '20261222120000_event_wheel_entry_flag',
 ];
 
 /**

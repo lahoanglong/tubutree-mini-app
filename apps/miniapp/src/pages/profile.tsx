@@ -12,6 +12,7 @@ import { homeCopy } from '@tubutree/app-core/home-copy';
 import { inviteBody, inviteLandingOn, inviteProgressLine, inviteShareLink } from '@tubutree/app-core/commerce/invite-card';
 import { trackEvent } from '../services/analytics';
 import { shareDescription, welcomeOfferOf } from '@tubutree/app-core/commerce/share-offer';
+import { wheelEntryOn } from '@tubutree/app-core/commerce/wheel-entry';
 import { buildProfileMenu, PROFILE_MENU_COPY, PROFILE_ORDER_ROW, type ProfileLinkKey, type ProfileMenuLink, type ProfileRowKey } from '@tubutree/app-core/profile-menu';
 import { PROFILE_REFERRAL_SECTION } from '@tubutree/app-core/profile-sections';
 import { inviteShareStats } from '@tubutree/app-core/referral/share-card';
@@ -92,6 +93,7 @@ const DIVIDER = '1px solid var(--color-border-subtle)';
 // Dòng thành tích xanh trong khối mời (cờ growth.referral_viral_enabled): chunk riêng, chỉ nạp khi cờ bật và khối mời mở.
 const GreenCardBlock = lazy(() => import('../components/referral/green-card'));
 const RepurchaseDueCard = lazy(() => import('../components/refill/repurchase-due-card'));
+const WheelEntry = lazy(() => import('../components/event-wheel/wheel-entry'));
 
 /** Mỗi lần khối mời mở và có dòng tiến độ (chỉ số đếm, không tên) thì báo `invite_progress_viewed`. */
 function InviteProgressViewed() {
@@ -498,6 +500,14 @@ export default function ProfilePage() {
               </div>
             );
           })}
+          {/* Cuối thẻ: dòng này chờ API riêng nên về sau các dòng khác, đứng trên sẽ đẩy cả danh sách. */}
+          {wheelEntryOn(cfg) && (
+            <SilentBoundary>
+              <Suspense fallback={null}>
+                <WheelEntry surface="account" icon={<RowIcon icon={Gift} />} />
+              </Suspense>
+            </SilentBoundary>
+          )}
         </Card>
       </div>
     </Page>

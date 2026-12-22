@@ -766,6 +766,15 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Khách không quay, nhận lượt hay mở rương được nữa. Quà đã trúng còn hạn vẫn xem, bỏ vào giỏ và đặt đơn được, nên quà vẫn xuất kho và mức miễn phí giao đi kèm quà vẫn áp dụng tới khi quà hết hạn.',
   },
   {
+    key: 'event_wheel.entry_enabled',
+    group: 'events',
+    label: 'Lối vào vòng quay ở Tài khoản và sau khi đặt hàng',
+    description: 'Tài khoản và màn Đặt hàng thành công (Mini App và web) có thêm một dòng dẫn tới /quay-qua: "Vòng quay quà tặng" khi có sự kiện đang mở, "Quà của tôi" khi khách còn quà chưa dùng, kể cả lúc vòng quay đã đóng. Không có gì thì không hiện. Lượt quay từ hai dòng này ghi nguồn tai-khoan và dat-hang-xong.',
+    fallback: false,
+    onWarning: 'Mọi khách thấy dòng này ngay khi có sự kiện đang mở, nên lượt quay và quà phát ra có thể tăng nhanh. Kiểm số suất quà và tồn kho quà trước khi bật.',
+    offWarning: 'Hai dòng ẩn. Trang /quay-qua và quà đã trúng không đổi, nhưng khách còn quà chỉ vào lại được bằng link cũ.',
+  },
+  {
     key: 'event_quests.enabled',
     group: 'events',
     label: 'Lượt quay thêm từ nhiệm vụ và trò chơi',

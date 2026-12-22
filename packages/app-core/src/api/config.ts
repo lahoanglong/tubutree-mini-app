@@ -97,6 +97,8 @@ export interface PublicConfig {
   freeshipBoosterEnabled?: boolean;
   /** Vòng quay sự kiện theo mùa (cờ `event_wheel.enabled`). */
   eventWheelEnabled?: boolean;
+  /** Cờ `event_wheel.entry_enabled`: dòng vào vòng quay / Túi quà ở Tài khoản và màn Đặt hàng thành công. Chỉ có khoá khi bật. */
+  eventWheelEntryEnabled?: true;
   /** Cờ `checkout.gift_wrap_enabled`: ô "Gói quà + thiệp lời chúc" ở bước thanh toán (miễn phí). Thiếu khi API cũ → không có ô. */
   giftWrapEnabled?: boolean;
   /** Cờ `seo.hide_genuine_claim`: bật thì thẻ meta (tiêu đề, mô tả) của web không có chữ "chính hãng". Thiếu khi API cũ → như tắt. */
