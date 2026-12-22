@@ -55,8 +55,9 @@ describe('POST /api/integrations/mss/order-event-results (HTTP thật, chữ ký
   const post = (raw: string, headers: Record<string, string>) =>
     fetch(`${base}/api/integrations/mss/order-event-results`, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: raw });
   // Mỗi lần ký một giờ riêng (lùi dần, vẫn trong cửa sổ 300 giây): cùng thân, cùng giây là cùng chữ ký và cổng coi là phát lại.
-  let signs = 0;
-  const sign = (raw: string, ts = Math.floor(Date.now() / 1000) - signs++, secret = INBOUND) => ({
+  // Mốc giờ lấy một lần: đọc lại đồng hồ mỗi lần ký thì lúc sang giây mới, số lùi bị bù mất và hai chữ ký trùng nhau.
+  let nextTs = Math.floor(Date.now() / 1000);
+  const sign = (raw: string, ts = nextTs--,secret = INBOUND) => ({
     'x-mss-key-id': 'tubu-test',
     'x-mss-timestamp': String(ts),
     'x-mss-signature': computeMssSignature(secret, ts, Buffer.from(raw)),
