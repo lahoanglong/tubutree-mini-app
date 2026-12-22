@@ -21,6 +21,9 @@ test.describe('Web khách: Trang chủ — Back giữ vị trí cuộn', () => {
   const CASES: { mode: 'cứng' | 'mềm'; name: string; env: BackScrollEnv }[] = [
     { mode: 'cứng', name: 'máy thường', env: {} },
     { mode: 'mềm', name: 'máy thường', env: {} },
+    // Khung chờ của lưới Gợi ý cao hơn lưới thật 240px: dữ liệu về muộn thì trang co lại và trình duyệt tự kéo vị trí cuộn theo.
+    { mode: 'cứng', name: 'API và ảnh chậm', env: { slowNet: true } },
+    { mode: 'mềm', name: 'API và ảnh chậm', env: { slowNet: true } },
     { mode: 'cứng', name: 'không giữ neo, API và ảnh chậm', env: { noAnchor: true, slowNet: true } },
     { mode: 'mềm', name: 'không giữ neo, API và ảnh chậm', env: { noAnchor: true, slowNet: true } },
   ];

@@ -83,8 +83,10 @@ export function holdScrollAnchor(box: ScrollBox, anchor: ScrollAnchor, fallbackY
   const started = Date.now();
   let timer: ReturnType<typeof setTimeout> | undefined;
   let steadySince: number | null = null;
-  // Vị trí khối trong nội dung trang và vị trí cuộn ở nhịp trước: nội dung không dịch mà vị trí cuộn đổi thì người cuộn là khách.
+  // Số đo ở nhịp trước: khối không dịch, trang không đổi chiều cao mà vị trí cuộn đổi thì người cuộn là khách. Phải xét cả chiều cao trang: khung chờ nằm
+  // DƯỚI đỉnh khối thu lại (lưới Gợi ý web, 240px) thì trình duyệt cũng tự kéo vị trí cuộn dù khối đứng yên.
   let lastOffset = 0;
+  let lastMaxY = 0;
   let lastY = 0;
   const step = () => {
     const delta = scrollAnchorDelta(box.root, anchor, box.top());
@@ -95,7 +97,8 @@ export function holdScrollAnchor(box: ScrollBox, anchor: ScrollAnchor, fallbackY
     } else {
       const offset = delta + y;
       const steady = steadySince !== null && Date.now() - steadySince >= SETTLE_MS;
-      if (delta !== 0 && steady && Math.abs(offset - lastOffset) < 1 && Math.abs(y - lastY) >= 1 && y < box.maxY() - 1) return onEnd();
+      const still = Math.abs(offset - lastOffset) < 1 && Math.abs(box.maxY() - lastMaxY) < 1;
+      if (delta !== 0 && steady && still && Math.abs(y - lastY) >= 1) return onEnd();
       if (delta !== 0) {
         steadySince = null;
         box.scrollTo(y + delta);
@@ -105,6 +108,7 @@ export function holdScrollAnchor(box: ScrollBox, anchor: ScrollAnchor, fallbackY
       lastOffset = offset;
     }
     lastY = box.y();
+    lastMaxY = box.maxY();
     if (Date.now() - started >= HOLD_MS) return onEnd();
     timer = setTimeout(step, TICK_MS);
   };

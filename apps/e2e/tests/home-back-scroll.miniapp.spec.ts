@@ -38,6 +38,7 @@ test.describe('Mini App: Trang chủ — Back giữ vị trí cuộn', () => {
     { name: 'máy thường', env: {} },
     { name: 'đệm nút lùi gỡ muộn', env: { lateBackPad: true } },
     { name: 'máy không tự giữ neo cuộn', env: { noAnchor: true } },
+    { name: 'API và ảnh chậm', env: { slowNet: true } },
     { name: 'không giữ neo, đệm gỡ muộn, API và ảnh chậm', env: { noAnchor: true, lateBackPad: true, slowNet: true } },
   ];
   for (const { name, env } of CASES) {
