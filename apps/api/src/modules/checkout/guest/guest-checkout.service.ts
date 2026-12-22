@@ -286,6 +286,7 @@ export class GuestCheckoutService {
         isFlash: it.isFlash,
         quantity: it.quantity,
         total: it.total,
+        ...(it.flowerLine ? { flowerLine: true as const } : {}),
         ...(it.quantityTiers?.length
           ? {
               quantityTiers: it.quantityTiers,
@@ -351,6 +352,7 @@ export class GuestCheckoutService {
       paymentMethod: dto.paymentMethod,
       expectedTotal: dto.expectedTotal,
       note: dto.note,
+      flower: dto.flower,
       giftVariationId: dto.giftVariationId,
       orderZaloConsent: dto.orderZaloConsent === true,
       referralCode: dto.referralCode,

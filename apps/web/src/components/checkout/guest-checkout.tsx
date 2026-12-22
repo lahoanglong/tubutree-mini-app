@@ -2,6 +2,7 @@
 
 import { trackMeta, type MetaLine } from '@/lib/meta-track';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { AlertTriangle, Zap } from 'lucide-react';
@@ -43,6 +44,15 @@ import { guestCopy } from '@/lib/guest-checkout/copy';
 import { clearGuestDraft, readGuestDraft, saveGuestDraft } from '@/lib/guest-checkout/draft';
 import { guestBankHref, guestTrackHref, newTrackingKey, rememberGuestOrder, savedGuestOrderKey } from '@/lib/guest-checkout/keys';
 import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
+import { isFlowerProductSlug, validateFlowerOrder, type FlowerOrderInput } from '@tubutree/app-core/flower-zone';
+import { serverNow } from '@tubutree/app-core/server-clock';
+import { FLOWER_DRAFT_KEY, readFlowerDraft } from '@/components/flower/flower-draft';
+
+// Ô giao hoa chỉ hiện khi giỏ có hoa: tải riêng như trang thanh toán của tài khoản.
+const FlowerOrderFields = dynamic(() => import('@/components/flower/flower-order-fields').then((m) => m.FlowerOrderFields), {
+  ssr: false,
+  loading: () => <div aria-hidden="true" className="h-52" />,
+});
 
 const NAME_MAX = 120;
 const STREET_MAX = 255;
@@ -102,6 +112,7 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
   const [note, setNote] = useState(draft.note);
   const [payment, setPayment] = useState<Pay>('COD');
   const [gift, setGift] = useState<string | null | undefined>(undefined);
+  const [flowerInput, setFlowerInput] = useState<FlowerOrderInput>(readFlowerDraft);
   const [touched, setTouched] = useState<Partial<Record<Field, boolean>>>({});
   const [attempted, setAttempted] = useState(false);
   const [focusTick, setFocusTick] = useState(0);
@@ -165,6 +176,11 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
     placeholderData: (prev) => prev,
   });
   const quote = settledInput !== null ? quoteQ.data : undefined;
+  // Có báo giá thì theo máy chủ (gian hàng thật của dòng); chưa có (khách chưa nhập đủ địa chỉ) thì theo slug để ô hoa không nhảy vào giữa chừng.
+  const hasFlower =
+    publicConfig.flowerZoneEnabled === true &&
+    (quote ? quote.items.some((it) => it.flowerLine === true) : view.rows.some((r) => r.state === 'ok' && isFlowerProductSlug(r.slug)));
+  const flowerReady = () => !hasFlower || validateFlowerOrder(flowerInput, new Date(serverNow())).ok;
   // Giỏ khách chưa đăng nhập không có giá: InitiateCheckout chờ báo giá đầu tiên để gửi tổng thật thay vì 0.
   const metaStarted = useRef(false);
   const quoteTotal = typeof quote?.total === 'number' ? quote.total : null;
@@ -200,6 +216,12 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
       placed.current = true;
       clearContentTouch();
       clearGuestDraft();
+      // Nháp hoa mang tên, SĐT người nhận: đặt xong thì xoá khỏi máy.
+      try {
+        window.sessionStorage.removeItem(FLOWER_DRAFT_KEY);
+      } catch {
+        /* trình duyệt chặn: không có gì để xoá */
+      }
       keyRing.current.reset();
       trackingKeys.current.clear();
       clearGuestCart();
@@ -214,7 +236,8 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
   // (điện thoại) hay header dính không che ô đang được báo lỗi (WCAG 2.2 2.4.11).
   useEffect(() => {
     if (focusTick === 0) return;
-    const target = formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
+    // Khung giờ giao hoa là nhóm nút chọn, không mang aria-invalid: vào nút còn chọn được đầu tiên.
+    const target = formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"], .fz-slots[aria-describedby] input:enabled');
     target?.focus({ preventScroll: true });
     target?.scrollIntoView?.({ block: 'center' });
   }, [focusTick]);
@@ -222,7 +245,7 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
   const onPlace = () => {
     if (place.isPending || place.isSuccess) return;
     setAttempted(true);
-    if (!formValid || !address) {
+    if (!formValid || !address || !flowerReady()) {
       setFocusTick((n) => n + 1);
       return;
     }
@@ -233,6 +256,7 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
       paymentMethod: payment,
       expectedTotal: quote.total,
       ...(note.trim() ? { note: note.trim() } : {}),
+      ...(hasFlower ? { flower: flowerInput } : {}),
       ...(gift !== undefined ? { giftVariationId: gift } : {}),
       ...(zaloChecked !== undefined ? { orderZaloConsent: zaloChecked } : {}),
       ...guestReferralFields(getStorefrontContext()),
@@ -279,7 +303,7 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
       : actionErrorText(placeError)
     : null;
   const loginHint = placeError instanceof ApiError && !!placeError.code && LOGIN_HINT_CODES.has(placeError.code);
-  const hint = !formValid && attempted
+  const hint = attempted && (!formValid || !flowerReady())
     ? guestCopy('fixForm')
     : formValid && quoteQ.isError && !recalculating
       ? guestCopy('quoteFailed')
@@ -454,6 +478,14 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
               })}
             </div>
           </section>
+
+          {hasFlower && (
+            <section data-flower-fields className={BAND}>
+              <div className="fz-root fz-embedded">
+                <FlowerOrderFields mode="checkout" initial={flowerInput} onInput={setFlowerInput} showErrors={attempted} disabled={busy} />
+              </div>
+            </section>
+          )}
         </div>
 
         <div className={`mt-2 h-fit p-4 md:mt-3 ${ui.card} ${mini.band} lg:sticky lg:top-[calc(var(--header-h)+1rem)] lg:self-start`}>
