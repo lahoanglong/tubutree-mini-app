@@ -171,8 +171,8 @@ export const IMAGE_COMPATIBLE_MIGRATIONS: readonly string[] = [
   // ADD VALUE IF NOT EXISTS 'NONE' vào enum SeasonalPrizeType: không khoá bảng, không đổi dòng nào. Image cũ đọc dòng giải NONE sẽ lỗi enum,
   // nên chỉ quay lại image cũ an toàn khi sự kiện có ô "Chúc may mắn" còn tắt (chưa ai quay).
   '20261221160000_seasonal_prize_type_none',
-  // Chỉ INSERT ba dòng system_configs (event_wheel.enabled, event_quests.enabled tắt; ops.external_claims_daily_reminder_enabled bật như mặc định
-  // trong mã), ON CONFLICT DO NOTHING: không đổi cấu trúc, không khoá bảng; image cũ đọc cùng khoá với cùng giá trị mặc định.
+  // Chỉ INSERT bốn dòng system_configs (event_wheel.enabled, event_quests.enabled, catalog.discover_search_enabled tắt;
+  // ops.external_claims_daily_reminder_enabled bật như mặc định trong mã), ON CONFLICT DO NOTHING: không đổi cấu trúc, không khoá bảng; image cũ đọc cùng khoá với cùng giá trị mặc định.
   '20261221170000_admin_flag_keys_seed',
   // Chỉ thêm: 2 bảng mới catalog_hygiene_scans/catalog_hygiene_issues (khoá ngoại tới products, xoá dây chuyền) và dòng cờ
   // `catalog.hygiene_scan_enabled` = false; image cũ không đọc hai bảng này. Tạo index trên bảng mới rỗng, không khoá products lâu.

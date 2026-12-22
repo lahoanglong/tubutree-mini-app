@@ -16,15 +16,17 @@ function walk(dir: string): string[] {
 }
 
 const SRC = join(__dirname);
-const NUMERIC_UNITLESS = /\b(aspectRatio|scale)\s*:\s*[\d.]+\s*[,}]/;
+// Khoá style mà Preact thêm px cho số nhưng CSS không nhận đơn vị. Chặn mọi giá trị không mở đầu bằng dấu nháy (số, hằng, phép tính).
+const NUMERIC_UNITLESS = /\b(aspectRatio|scale|columns|tabSize|strokeMiterlimit)\s*:\s*(?!['"`])\S/;
 
 describe('style không đơn vị dưới Preact', () => {
   it('Preact thêm px cho aspectRatio số trơn (lý do của luật quét bên dưới)', () => {
     const host = document.createElement('div');
     render(h('div', { style: { aspectRatio: 1 } }), host);
-    expect((host.firstChild as HTMLElement).getAttribute('style') ?? '').not.toMatch(/aspect-ratio:\s*1(;|$)/);
-    render(h('div', { style: { aspectRatio: '1 / 1' } }), host);
-    expect((host.firstChild as HTMLElement).style.aspectRatio).toBe('1 / 1');
+    expect((host.firstChild as HTMLElement).style.aspectRatio).toBe('');
+    render(null, host);
+    render(h('div', { style: { aspectRatio: '1' } }), host);
+    expect((host.firstChild as HTMLElement).style.aspectRatio).not.toBe('');
   });
 
   it('mã Mini không đặt aspectRatio hay scale bằng số trơn trong style (viết chuỗi, vd "1 / 1")', () => {

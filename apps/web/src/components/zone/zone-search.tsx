@@ -94,7 +94,7 @@ export function ZoneSearch({ storefront, zone }: { storefront: string; zone: key
             <div className="flex flex-wrap items-center gap-1.5">
               <History className="h-3.5 w-3.5 text-[color:var(--color-text-tertiary)]" aria-hidden="true" />
               {recent.map((r) => (
-                <button key={r} type="button" onClick={() => setQ(r)} data-kind="recent" className="inline-flex min-h-11 items-center rounded-pill bg-chip px-3 text-xs text-[color:var(--color-text-primary)]">
+                <button key={r} type="button" onClick={() => setQ(r)} data-kind="recent" className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-pill bg-chip px-3 text-xs text-[color:var(--color-text-primary)]">
                   {r}
                 </button>
               ))}
@@ -113,7 +113,7 @@ export function ZoneSearch({ storefront, zone }: { storefront: string; zone: key
           <div className="flex flex-wrap items-center gap-1.5">
             <TrendingUp className="h-3.5 w-3.5 text-[color:var(--color-text-tertiary)]" aria-hidden="true" />
             {ZONE_POPULAR_TERMS[zone].map((p) => (
-              <button key={p} type="button" onClick={() => setQ(p)} data-kind="popular" className="inline-flex min-h-11 items-center rounded-pill bg-chip px-3 text-xs text-[color:var(--color-text-primary)]">
+              <button key={p} type="button" onClick={() => setQ(p)} data-kind="popular" className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-pill bg-chip px-3 text-xs text-[color:var(--color-text-primary)]">
                 {p}
               </button>
             ))}
