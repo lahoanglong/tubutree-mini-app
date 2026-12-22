@@ -1,4 +1,6 @@
+import { readFileSync } from 'fs';
 import { test, expect, type APIRequestContext } from '@playwright/test';
+import { serverWithoutCampaigns } from './support/server-initial';
 import { readDb, seedWheelWorld, setPrizeWeights, WHEEL_HELLO_MISSION, WHEEL_HELLO_URL, WHEEL_PRICE, WHEEL_SLUG, WHEEL_USERS, wheelToken } from './support/wheel-db';
 
 /**
@@ -10,6 +12,7 @@ import { readDb, seedWheelWorld, setPrizeWeights, WHEEL_HELLO_MISSION, WHEEL_HEL
 const API = `http://localhost:${process.env.E2E_API_PORT}/api`;
 const EVENT = `/event-wheel/events/${WHEEL_SLUG}`;
 const FLAT_FEE = 19_000;
+const TINY_PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
 const ready = process.env.E2E_WHEEL_ON === '1' && !!process.env.JWT_ACCESS_SECRET;
 
 type Reply = { status: number; body: any };
@@ -172,5 +175,71 @@ test.describe('API E2E - Vòng quay Giáng Sinh, quà 0đ, freeship 199k', () =>
     expect(ok(quote)).toBe(true);
     expect(quote.body.eventGift ?? null).toBeNull();
     expect(quote.body.shippingFee).toBe(FLAT_FEE);
+  });
+
+  // Đứng sau các ca quà và đơn: ca giao diện đỏ thì không kéo chúng bỏ qua theo. Cần cờ vòng quay đang bật.
+  // BANNER_SHOTS=<thư mục> chụp lại từng khổ; E2E_BANNER_IMAGE=<tệp jpg> thay ảnh mẫu.
+  test('banner Trang chủ trỏ /quay-qua: bấm sang vòng quay ở 390px và 1280px, hết giờ sự kiện thì tự ẩn', async ({ page, request }) => {
+    test.setTimeout(240_000);
+    const title = 'Quay quà Giáng Sinh E2E';
+    const shots = process.env.BANNER_SHOTS;
+    const file = process.env.E2E_BANNER_IMAGE;
+    const image = file ? `data:image/jpeg;base64,${readFileSync(file).toString('base64')}` : TINY_PNG;
+    const day = 864e5;
+    const event = { where: { slug: WHEEL_SLUG } };
+    const openUntil = new Date(Date.now() + 7 * day);
+    const banner = async (path: string) => {
+      const body = await (await request.get(`${API}${path}`)).json();
+      const list = (Array.isArray(body) ? body : body.campaigns) as { title: string; endAt: string }[];
+      return list.find((c) => c.title === title);
+    };
+    const carousel = page.getByRole('region', { name: 'Chương trình nổi bật' });
+    try {
+      await readDb(async (db) => {
+        await db.seasonalEvent.update({ ...event, data: { endsAt: openUntil } });
+        await db.campaign.create({
+          data: { id: 'wheel-banner', slug: 'wheel-banner', title, placement: 'HOME_TOP', image, linkType: 'URL_INTERNAL', linkValue: '/quay-qua', startAt: new Date(Date.now() - day), endAt: new Date(Date.now() + 30 * day) },
+        });
+      });
+      expect((await banner('/campaigns?placement=HOME_TOP'))?.endAt, 'banner hết hạn cùng sự kiện').toBe(openUntil.toISOString());
+
+      // Trang chủ dựng sẵn trước khi có banner: gỡ danh sách trong HTML để trình duyệt hỏi API thật.
+      // Chrome coi HTML do page.route trả là trang ngoài và chặn nó gọi API ở localhost nếu không có quyền này.
+      await page.context().grantPermissions(['local-network-access']);
+      await serverWithoutCampaigns(page);
+      for (const [width, height] of [[390, 844], [1280, 900]] as const) {
+        await page.setViewportSize({ width, height });
+        await page.goto('/');
+        const link = carousel.getByRole('link', { name: new RegExp(title) });
+        await expect(link).toBeVisible({ timeout: 30_000 });
+        await link.scrollIntoViewIfNeeded();
+        await expect.poll(() => link.locator('img').evaluate((el) => (el as HTMLImageElement).naturalWidth), { timeout: 30_000 }).toBeGreaterThan(0);
+        if (shots) await page.screenshot({ path: `${shots}/trang-chu-${width}.png` });
+        await link.click();
+        await expect(page).toHaveURL(/\/quay-qua$/, { timeout: 30_000 });
+        await expect(page.getByText('Giáng Sinh E2E').first()).toBeVisible({ timeout: 30_000 });
+        if (shots) await page.screenshot({ path: `${shots}/quay-qua-${width}.png` });
+      }
+
+      await readDb((db) => db.seasonalEvent.update({ ...event, data: { endsAt: new Date(Date.now() - 1000) } }));
+      expect(await banner('/campaigns?placement=HOME_TOP')).toBeUndefined();
+      await expect.poll(() => banner('/home'), { timeout: 70_000, intervals: [2_000] }).toBeUndefined();
+      // Trang chủ lấy banner từ request gộp /home, chỉ hỏi /campaigns khi khối gộp thiếu. Cả hai có thể còn bản cũ vài giây: mở lại tới khi nhận danh sách mới.
+      await expect(async () => {
+        const listed = page.waitForResponse((r) => r.request().method() === 'GET' && /\/api\/(home|campaigns)$/.test(new URL(r.url()).pathname), { timeout: 20_000 });
+        await page.goto('/');
+        const body = await (await listed).json();
+        const list = Array.isArray(body) ? body : body.campaigns;
+        expect(Array.isArray(list), 'máy chủ phải trả danh sách banner').toBe(true);
+        expect(JSON.stringify(list)).not.toContain(title);
+      }).toPass({ timeout: 60_000 });
+      await expect(page.locator('[data-home-block="suggest"]')).toBeVisible({ timeout: 30_000 });
+      await expect(carousel).toHaveCount(0);
+    } finally {
+      await readDb(async (db) => {
+        await db.campaign.deleteMany({ where: { id: 'wheel-banner' } });
+        await db.seasonalEvent.update({ ...event, data: { endsAt: openUntil } });
+      });
+    }
   });
 });
