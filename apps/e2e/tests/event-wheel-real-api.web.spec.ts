@@ -259,7 +259,8 @@ test.describe('API E2E - Vòng quay Giáng Sinh, quà 0đ, freeship 199k', () =>
         const link = carousel.getByRole('link', { name: new RegExp(title) });
         await expect(link).toBeVisible({ timeout: 30_000 });
         await link.scrollIntoViewIfNeeded();
-        await expect.poll(() => link.locator('img').evaluate((el) => (el as HTMLImageElement).naturalWidth), { timeout: 30_000 }).toBeGreaterThan(0);
+        // Không dùng naturalWidth: ảnh mẫu 1×1 đi qua srcset mô tả w cho ra 0 dù đã tải xong.
+        await expect.poll(() => link.locator('img').evaluate((el) => (el as HTMLImageElement).decode().then(() => true, () => false)), { timeout: 30_000 }).toBe(true);
         if (shots) await page.screenshot({ path: `${shots}/trang-chu-${width}.png` });
         await link.click();
         await expect(page).toHaveURL(/\/quay-qua$/, { timeout: 30_000 });
