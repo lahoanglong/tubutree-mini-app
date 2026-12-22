@@ -129,6 +129,8 @@ export interface ArticleLinkSuggestion {
   kind: 'article' | 'topic' | 'product';
   anchor: string;
   context: string;
+  before: string;
+  after: string;
   href: string;
   label: string;
   reason: string;
@@ -155,7 +157,7 @@ export const listAdminArticles = () => apiFetch<AdminArticleRow[]>(BASE);
 export const getAdminArticle = (id: string) => apiFetch<AdminArticle>(`${BASE}/${encodeURIComponent(id)}`);
 // wave-preflight-ignore mock-api-fallback: chỉ gọi khi bấm "Gợi ý liên kết"; spec tự mock
 export const listArticleLinkSuggestions = (id: string) => apiFetch<ArticleLinkSuggestion[]>(`${BASE}/${encodeURIComponent(id)}/link-suggestions`);
-export const createArticle =(body: ArticleInput) => apiFetch<AdminArticle>(BASE, { method: 'POST', body });
+export const createArticle = (body: ArticleInput) => apiFetch<AdminArticle>(BASE, { method: 'POST', body });
 export const updateArticle = (id: string, body: ArticleInput, extras: ArticleSaveExtras = {}) =>
   apiFetch<AdminArticle>(`${BASE}/${encodeURIComponent(id)}`, { method: 'PATCH', body: { ...body, ...extras } });
 export const submitArticle = (id: string) => apiFetch<AdminArticle>(`${BASE}/${encodeURIComponent(id)}/submit`, { method: 'POST' });

@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { sanitizeArticleHtml } from '@tubutree/shared-types';
-import { insertArticleLink } from './article-link-insert';
+import { hasArticleLink, insertArticleLink } from './article-link-insert';
 
-const link = { anchor: 'nấm mốc', context: 'Lau nấm mốc bằng khăn ẩm.', href: '/cam-nang/nam-moc' };
+const link = { anchor: 'nấm mốc', before: 'Lau ', after: ' bằng khăn ẩm.', href: '/cam-nang/nam-moc' };
+const alone = { ...link, before: '', after: '' };
 
 describe('insertArticleLink', () => {
   it('chỉ thêm đúng một cặp thẻ a quanh cụm chữ; phần HTML còn lại giữ nguyên từng ký tự và qua sanitizeArticleHtml không đổi', () => {
@@ -20,29 +21,55 @@ describe('insertArticleLink', () => {
     expect(insertArticleLink(html, link)).toBe('<p class="x">Mở   đầu</p>\n\n<!-- ghi chú -->\n<p style="a">Lau <a href="/cam-nang/nam-moc">nấm mốc</a> bằng khăn ẩm.</p>');
   });
 
-  it('ưu tiên đúng câu đã gợi ý, câu đó mất thì lấy chỗ hợp lệ đầu tiên', () => {
+  it('chỉ chèn đúng chỗ đã gợi ý; chỗ đó bị sửa thì trả null, không lấy chỗ khác', () => {
     const html = '<p>Có nấm mốc ở góc.</p><p>Lau nấm mốc bằng khăn ẩm.</p>';
     expect(insertArticleLink(html, link)).toBe('<p>Có nấm mốc ở góc.</p><p>Lau <a href="/cam-nang/nam-moc">nấm mốc</a> bằng khăn ẩm.</p>');
-    expect(insertArticleLink('<p>Có nấm mốc ở góc.</p>', link)).toBe('<p>Có <a href="/cam-nang/nam-moc">nấm mốc</a> ở góc.</p>');
+    expect(insertArticleLink('<p>Có nấm mốc ở góc.</p>', link)).toBeNull();
   });
 
-  it('không chèn vào tiêu đề, liên kết có sẵn, chú thích ảnh, chú thích HTML hay giữa một từ dài hơn', () => {
-    for (const html of ['<h2>nấm mốc</h2>', '<h5>nấm mốc</h5>', '<p><a href="/x">về <em>nấm mốc</em></a></p>', '<figcaption>nấm mốc</figcaption>', '<!-- nấm mốc --><p>x</p>', '<p title="nấm mốc">x</p>', '<p>nấm mốcx</p>', '<script>nấm mốc</script>'])
-      expect(insertArticleLink(html, link)).toBeNull();
+  it('cụm lặp trong cùng câu: chèn vào đúng lần đã gợi ý', () => {
+    const html = '<p>Máy rửa chén không thay được việc rửa chén bằng tay.</p>';
+    const at = { anchor: 'rửa chén', before: 'Máy rửa chén không thay được việc ', after: ' bằng tay.', href: '/cam-nang/chu-de/rua-chen' };
+    expect(insertArticleLink(html, at)).toBe('<p>Máy rửa chén không thay được việc <a href="/cam-nang/chu-de/rua-chen">rửa chén</a> bằng tay.</p>');
   });
 
-  it('đích đã có trong bài thì không chèn lần hai', () => {
-    const once = insertArticleLink('<p>nấm mốc và nấm mốc</p>', link)!;
-    expect(insertArticleLink(once, link)).toBeNull();
-    expect(insertArticleLink('<p><a href="https://tubutree.com/cam-nang/nam-moc?utm=1">xem</a> nấm mốc</p>', link)).toBeNull();
+  it('chỗ gợi ý là trọn một khối ngắn: không nhầm với cụm đó giữa câu khác', () => {
+    const html = '<p>Bé nuốt phải nước rửa chén thì gọi bác sĩ.</p><ul><li><strong>nước rửa chén</strong></li></ul>';
+    expect(insertArticleLink(html, { anchor: 'nước rửa chén', before: '', after: '', href: '/san-pham/nrc' })).toBe(
+      '<p>Bé nuốt phải nước rửa chén thì gọi bác sĩ.</p><ul><li><strong><a href="/san-pham/nrc">nước rửa chén</a></strong></li></ul>',
+    );
+  });
+
+  it('không chèn vào tiêu đề, liên kết có sẵn, chú thích ảnh, chú thích HTML, thuộc tính, giữa từ dài hơn hay cụm bị thẻ cắt đôi', () => {
+    for (const html of [
+      '<h2>nấm mốc</h2>',
+      '<h5>nấm mốc</h5>',
+      '<p><a href="/x"><em>nấm mốc</em></a></p>',
+      '<figcaption>nấm mốc</figcaption>',
+      '<!-- nấm mốc --><p>x</p>',
+      '<p title="nấm mốc">x</p>',
+      '<p>nấm mốcx</p>',
+      '<script>nấm mốc</script>',
+      '<p>nấm <b>mốc</b></p>',
+    ])
+      expect(insertArticleLink(html, alone)).toBeNull();
+  });
+
+  it('đích đã có trong bài thì không chèn lần hai, dù href không có nháy hay đủ tên miền', () => {
+    for (const a of ['<a href="https://tubutree.com/cam-nang/nam-moc?utm=1">', '<a href=/cam-nang/nam-moc>', "<a href='/cam-nang/nam-moc/'>"]) {
+      const html = `<p>${a}xem</a></p><p>nấm mốc</p>`;
+      expect(hasArticleLink(html, link.href)).toBe(true);
+      expect(insertArticleLink(html, alone)).toBeNull();
+    }
+    expect(hasArticleLink('<p><a href="/cam-nang/nam-moc-2">x</a></p>', link.href)).toBe(false);
   });
 
   it('chữ có ký tự thoát (&amp;, &nbsp;) vẫn tìm đúng chỗ', () => {
-    expect(insertArticleLink('<p>A &amp; B: lau nấm mốc</p>', link)).toBe('<p>A &amp; B: lau <a href="/cam-nang/nam-moc">nấm mốc</a></p>');
-    expect(insertArticleLink('<p>lau nấm&nbsp;mốc</p>', { ...link, anchor: 'nấm\u00a0mốc' })).toBe('<p>lau <a href="/cam-nang/nam-moc">nấm&nbsp;mốc</a></p>');
+    expect(insertArticleLink('<p>A &amp; B: lau nấm mốc</p>', { ...link, before: 'A & B: lau ', after: '' })).toBe('<p>A &amp; B: lau <a href="/cam-nang/nam-moc">nấm mốc</a></p>');
+    expect(insertArticleLink('<p>lau nấm&nbsp;mốc</p>', { ...link, anchor: 'nấm\u00a0mốc', before: 'lau ', after: '' })).toBe('<p>lau <a href="/cam-nang/nam-moc">nấm&nbsp;mốc</a></p>');
   });
 
   it('chỉ nhận đích nội bộ của Cẩm nang và sản phẩm', () => {
-    for (const href of ['https://evil.test', 'javascript:alert(1)', '//evil.test', '/cam-nang/a"onclick="x']) expect(insertArticleLink('<p>nấm mốc</p>', { ...link, href })).toBeNull();
+    for (const href of ['https://evil.test', 'javascript:alert(1)', '//evil.test', '/cam-nang/a"onclick="x']) expect(insertArticleLink('<p>nấm mốc</p>', { ...alone, href })).toBeNull();
   });
 });

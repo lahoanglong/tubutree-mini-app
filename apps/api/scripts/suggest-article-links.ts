@@ -7,6 +7,7 @@
  *   pnpm --filter @tubutree/api articles:suggest-links -- --api=http://localhost:3000/api
  *
  * API công khai không trả từ khoá chính của bài, nên bảng này thiếu các gợi ý "trùng từ khoá chính" mà nút "Gợi ý liên kết" ở /admin/cam-nang có.
+ * Nó cũng không trả món ngừng bán, nên tên của món đó không chặn được cụm ngắn hơn như ở API admin. Vì vậy bảng có thể lệch màn admin vài dòng.
  */
 import { suggestArticleLinks, type LinkArticle } from '../src/modules/articles/article-link-suggest';
 

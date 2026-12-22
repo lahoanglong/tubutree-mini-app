@@ -14,6 +14,8 @@ const COMMON_SHARE = 0.4;
 /** Bài đích phải nhắc cụm rút từ tiêu đề ít nhất chừng này lần thì mới coi là nói về nó. */
 const MIN_TARGET_MENTIONS = 3;
 const MAX_PHRASE_WORDS = 8;
+/** Phải khớp `AROUND` của `packages/app-core/src/content/article-link-insert.ts`. */
+const AROUND = 40;
 
 export interface LinkArticle {
   slug: string;
@@ -46,8 +48,11 @@ export interface ArticleLinkSuggestion {
   kind: 'article' | 'topic' | 'product';
   /** Cụm chữ đúng như trong bài. */
   anchor: string;
-  /** Câu chứa cụm chữ, để người duyệt đọc và để chèn đúng chỗ. */
+  /** Câu chứa cụm chữ, để người duyệt đọc. */
   context: string;
+  /** Tối đa `AROUND` ký tự ngay trước và ngay sau cụm trong cùng khối, để `insertArticleLink` (app-core) chèn đúng chỗ đã chọn. */
+  before: string;
+  after: string;
   href: string;
   label: string;
   reason: string;
@@ -87,17 +92,23 @@ const baseKey = (p: Phrase): string => p.map((w) => w.base).join(' ');
 const fullKey = (p: Phrase): string => p.map((w) => `${w.base}${w.marks}`).join(' ');
 const isUnmarked = (p: Phrase): boolean => p.every((w) => w.marks === '');
 
-/** `phrase` nằm ở `run[at…]`: cùng chữ sau khi bỏ dấu, và dấu cũng trùng trừ khi một bên gõ hoàn toàn không dấu. */
-function matchesAt(run: readonly Word[], at: number, phrase: Phrase): boolean {
+/**
+ * `phrase` nằm ở `run[at…]`: cùng chữ sau khi bỏ dấu, và dấu cũng trùng trừ khi bài gõ hoàn toàn không dấu. `loose` (từ khoá admin gõ tay) nhận cả cụm gõ không
+ * dấu; tên chủ đề và tên hàng thì không, vì "Da tay" đúng chính tả là chữ không dấu và không phải "đã tẩy".
+ */
+function matchesAt(run: readonly Word[], at: number, phrase: Phrase, loose: boolean): boolean {
   if (at + phrase.length > run.length) return false;
   for (let i = 0; i < phrase.length; i++) if (run[at + i]!.base !== phrase[i]!.base) return false;
   const slice = run.slice(at, at + phrase.length);
-  return slice.every((w, i) => w.marks === phrase[i]!.marks) || isUnmarked(slice) || isUnmarked(phrase);
+  return slice.every((w, i) => w.marks === phrase[i]!.marks) || isUnmarked(slice) || (loose && isUnmarked(phrase));
 }
 
 interface Segment {
   text: string;
   runs: Word[][];
+  /** Chữ của cả khối (đoạn, gạch đầu dòng, ô bảng) chứa khúc này, kể cả phần in đậm và phần đã có liên kết; `offset` là chỗ khúc này bắt đầu trong khối. */
+  block: { text: string };
+  offset: number;
   /** Đoạn văn và gạch đầu dòng thường; chữ trong khung tóm tắt hay ô bảng chỉ dùng khi không còn chỗ nào khác. */
   prose: boolean;
 }
@@ -119,17 +130,26 @@ function readBody(html: string) {
   const linkedPaths = new Set<string>();
   const linkedPhrases = new Set<string>();
   const linkText = (nodes: readonly ArticleNode[]): string => nodes.map((n) => (n.type === 'text' ? n.text : linkText(n.children))).join('');
+  let block = { text: '' };
   const walk = (nodes: readonly ArticleNode[], prose: boolean) => {
     for (const n of nodes) {
       if (n.type === 'text') {
         const tokens = [...n.text.matchAll(TOKEN_RE)];
         for (const t of tokens) linkedPaths.add(`/san-pham/${t[1]!}`);
-        if (tokens.length === 0) segments.push({ text: n.text, runs: wordRuns(n.text), prose });
+        if (tokens.length === 0) segments.push({ text: n.text, runs: wordRuns(n.text), block, offset: block.text.length, prose });
+        block.text += n.text;
       } else if (n.tag === 'a') {
         if (n.attrs.href) linkedPaths.add(sitePath(n.attrs.href));
         linkedPhrases.add(wordRuns(linkText(n.children)).map(baseKey).join(' '));
-      } else if (!NOT_LINKABLE.has(n.tag)) {
-        walk(n.children, prose && n.tag !== 'blockquote' && n.tag !== 'td');
+        block.text += linkText(n.children);
+      } else if (n.tag === 'br') {
+        block.text += '\n';
+      } else if (n.tag === 'strong' || n.tag === 'em') {
+        walk(n.children, prose);
+      } else {
+        block = { text: '' };
+        if (!NOT_LINKABLE.has(n.tag)) walk(n.children, prose && n.tag !== 'blockquote' && n.tag !== 'td');
+        block = { text: '' };
       }
     }
   };
@@ -144,8 +164,18 @@ interface Spot {
 }
 const overlaps = (a: Spot, b: Spot): boolean => a.segment === b.segment && a.start < b.end && b.start < a.end;
 
-/** Câu chứa đoạn chữ `[start, end)`. */
-function sentenceAt(text: string, start: number, end: number): string {
+/** Chữ liền ngay trước chỗ này trong khối, dù nằm ở thẻ khác ("máy <strong>rửa chén</strong>"); không có khi trước đó là dấu câu hay đầu khối. */
+function wordBefore({ block, offset }: Segment, { start }: Spot): Word | undefined {
+  const text = block.text.slice(Math.max(0, offset + start - AROUND), offset + start);
+  const last = wordRuns(text).at(-1)?.at(-1);
+  return last && text.slice(last.end).trim() === '' ? last : undefined;
+}
+
+/** Câu chứa chỗ này, đọc trên cả khối nên không mất phần in đậm hay phần đã có liên kết. */
+function sentenceAt(segment: Segment, spot: Spot): string {
+  const { text } = segment.block;
+  const start = segment.offset + spot.start;
+  const end = segment.offset + spot.end;
   let from = 0;
   let to = text.length;
   for (const m of text.matchAll(/[.!?…;](?=\s)/g)) {
@@ -180,6 +210,9 @@ const isGeneric = (key: string): boolean => GENERIC.includes(` ${key} `);
 
 /** Danh từ đứng ngay trước làm cụm thành một thứ khác: "máy rửa chén", "nước rửa tay", "muỗng cà phê", "mật hoa dừa". */
 const HEAD_NOUNS = new Set(wordRuns('nước máy gel bọt xịt viên muối muỗng thìa mật đường tinh kem khăn').flat().map((w) => fullKey([w])));
+
+/** Đơn vị đong đứng trước tên hàng thì cụm là nguyên liệu, không phải món hàng: "một muỗng cà phê muối". */
+const MEASURES = new Set(wordRuns('muỗng thìa').flat().map((w) => fullKey([w])));
 
 /** Mọi cụm từ 2 chữ trở lên trong tiêu đề hay từ khoá, không bắt đầu hoặc kết thúc bằng từ nối. */
 function subPhrases(text: string): Phrase[] {
@@ -231,17 +264,23 @@ interface Candidate {
   label: string;
   reason: string;
 }
-type SpotsOf = (phrase: Phrase) => Spot[];
+type SpotsOf = (phrase: Phrase, loose?: boolean) => Spot[];
 
 export function suggestArticleLinks({ article, others, topics, products }: LinkSuggestInput): ArticleLinkSuggestion[] {
   const { segments, linkedPaths, linkedPhrases } = readBody(article.bodyHtml);
 
-  const spotsOf: SpotsOf = (phrase) => {
+  // Tập cụm có trong bài: loại nhanh hàng nghìn tên hàng và cụm tiêu đề trước khi dò từng chỗ.
+  const present = new Set<string>();
+  for (const { runs } of segments) {
+    for (const run of runs) for (let i = 0; i < run.length; i++) for (let j = i + 2; j <= Math.min(run.length, i + MAX_PHRASE_WORDS); j++) present.add(baseKey(run.slice(i, j)));
+  }
+  const spotsOf: SpotsOf = (phrase, loose = false) => {
     const found: Spot[] = [];
+    if (phrase.length <= MAX_PHRASE_WORDS && !present.has(baseKey(phrase))) return found;
     segments.forEach((s, segment) => {
       for (const run of s.runs) {
         for (let i = 0; i + phrase.length <= run.length; i++) {
-          if (matchesAt(run, i, phrase)) found.push({ segment, start: run[i]!.start, end: run[i + phrase.length - 1]!.end });
+          if (matchesAt(run, i, phrase, loose)) found.push({ segment, start: run[i]!.start, end: run[i + phrase.length - 1]!.end });
         }
       }
     });
@@ -249,18 +288,17 @@ export function suggestArticleLinks({ article, others, topics, products }: LinkS
   };
   const names = productNames(products, spotsOf);
   /** Chỗ cho bài và chủ đề: cụm phải đứng trọn nghĩa, không nằm trong tên hàng dài hơn hay sau một danh từ ghép với nó. */
-  const wholeSpotsOf: SpotsOf = (phrase) =>
-    spotsOf(phrase).filter((s) => {
+  const wholeSpotsOf: SpotsOf = (phrase, loose) =>
+    spotsOf(phrase, loose).filter((s) => {
       if (names.some((n) => n.phrase.length > phrase.length && n.spots.some((x) => overlaps(x, s)))) return false;
-      const run = segments[s.segment]!.runs.find((r) => r.some((w) => w.start === s.start))!;
-      const before = run[run.findIndex((w) => w.start === s.start) - 1];
+      const before = wordBefore(segments[s.segment]!, s);
       return !before || !HEAD_NOUNS.has(fullKey([before]));
     });
   const onSale = new Set(names.filter((n) => n.rows.some((r) => r.product.sellable)).map((n) => fullKey(n.phrase)));
 
   const candidates = [
     ...articleCandidates(
-      segments,
+      present,
       others.filter((o) => o.slug !== article.slug),
       onSale,
       wholeSpotsOf,
@@ -287,18 +325,24 @@ export function suggestArticleLinks({ article, others, topics, products }: LinkS
   return chosen
     .sort((a, b) => a.spot.segment - b.spot.segment || a.spot.start - b.spot.start)
     .map(({ kind, spot, href, label, reason }) => {
-      const { text } = segments[spot.segment]!;
-      return { kind, anchor: text.slice(spot.start, spot.end), context: sentenceAt(text, spot.start, spot.end), href, label, reason };
+      const segment = segments[spot.segment]!;
+      const { text } = segment.block;
+      const [start, end] = [segment.offset + spot.start, segment.offset + spot.end];
+      return {
+        kind,
+        anchor: text.slice(start, end),
+        context: sentenceAt(segment, spot),
+        before: text.slice(Math.max(0, start - AROUND), start),
+        after: text.slice(end, end + AROUND),
+        href,
+        label,
+        reason,
+      };
     });
 }
 
 /** `onSale`: tên loại hàng đang bán. Cụm trùng tên loại hàng dành cho sản phẩm, trừ khi tiêu đề bài mở đầu bằng chính cụm đó. */
-function articleCandidates(segments: readonly Segment[], targets: readonly LinkArticle[], onSale: ReadonlySet<string>, spotsOf: SpotsOf): Candidate[] {
-  // Tập cụm có trong bài: lọc nhanh hàng nghìn cụm của các bài đích trước khi đếm trong kho bài.
-  const present = new Set<string>();
-  for (const { runs } of segments) {
-    for (const run of runs) for (let i = 0; i < run.length; i++) for (let j = i + 2; j <= Math.min(run.length, i + MAX_PHRASE_WORDS); j++) present.add(baseKey(run.slice(i, j)));
-  }
+function articleCandidates(present: ReadonlySet<string>, targets: readonly LinkArticle[], onSale: ReadonlySet<string>, spotsOf: SpotsOf): Candidate[] {
   let bodies: string[] | null = null;
   const memo = new Map<string, number[]>();
   /** Số lần cụm có trong từng bài đích (kể cả tiêu đề). */
@@ -307,7 +351,7 @@ function articleCandidates(segments: readonly Segment[], targets: readonly LinkA
     const known = memo.get(key);
     if (known) return known;
     bodies ??= targets.map((t) => {
-      const plain = `${t.title}\n${t.bodyHtml.replace(/<[^>]*>/g, ' . ').replace(TOKEN_RE, ' . ')}`;
+      const plain = `${t.title}\n${t.bodyHtml.replace(/<[^>]*>/g, ' . ').replace(/&nbsp;/g, ' ').replace(TOKEN_RE, ' . ')}`;
       return ` ${wordRuns(plain).map(fullKey).join(' | ')} `;
     });
     const counts = bodies.map((b) => b.split(` ${key} `).length - 1);
@@ -320,7 +364,7 @@ function articleCandidates(segments: readonly Segment[], targets: readonly LinkA
     const target = { kind: 'article' as const, href: `/cam-nang/${t.slug}`, label: t.title };
     const keyword = wordRuns(t.focusKeyword ?? '');
     if (keyword.length === 1 && keyword[0]!.length >= 2) {
-      const spots = spotsOf(keyword[0]!);
+      const spots = spotsOf(keyword[0]!, true);
       if (spots.length > 0) out.push({ ...target, phrase: keyword[0]!, spots, score: 1000 + keyword[0]!.length, reason: `Trùng từ khoá chính "${t.focusKeyword!.trim()}" của bài này.` });
     }
     const seen = new Set<string>();
@@ -391,7 +435,11 @@ function productCandidates(segments: readonly Segment[], names: readonly Product
     // Chỗ chữ đã thuộc tên dài hơn (kể cả món ngừng bán) thì tên ngắn không được nhận.
     const free = spots.filter((s) => !taken.some((x) => overlaps(x, s)));
     taken.push(...free);
-    const safe = free.filter((s) => !HAZARD.test(sentenceAt(segments[s.segment]!.text, s.start, s.end)));
+    const safe = free.filter((s) => {
+      const segment = segments[s.segment]!;
+      const unit = wordBefore(segment, s);
+      return !HAZARD.test(sentenceAt(segment, s).normalize('NFC')) && !(unit && MEASURES.has(fullKey([unit])));
+    });
     if (safe.length === 0) continue;
     const best = rows
       .filter((r) => r.product.sellable)

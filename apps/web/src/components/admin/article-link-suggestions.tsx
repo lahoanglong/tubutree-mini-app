@@ -1,7 +1,7 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { insertArticleLink } from '@tubutree/app-core/content/article-link-insert';
+import { hasArticleLink, insertArticleLink } from '@tubutree/app-core/content/article-link-insert';
 import { loadErrorText } from '@/lib/admin-error-text';
 import { BTN_XS_SECONDARY, ListSkeleton, LoadError } from '@/components/admin/ui';
 import { ARTICLES_KEY, listArticleLinkSuggestions, type ArticleLinkSuggestion } from './articles-api';
@@ -41,7 +41,7 @@ export function ArticleLinkSuggestions({
           <ul className="divide-y divide-stone-100">
             {q.data.map((s) => {
               const next = insertArticleLink(bodyHtml, s);
-              const inserted = next === null && bodyHtml.includes(`href="${s.href}"`);
+              const inserted = next === null && hasArticleLink(bodyHtml, s.href);
               return (
                 <li key={s.href} className="flex items-center gap-3 py-2">
                   <div className="min-w-0 flex-1 text-sm">
@@ -55,7 +55,7 @@ export function ArticleLinkSuggestions({
                     <p className="line-clamp-2 break-words text-xs text-stone-600" title={s.context}>
                       “{s.context}”
                     </p>
-                    <p className="text-xs text-stone-500">{next === null && !inserted ? 'Cụm chữ này không còn trong bài.' : s.reason}</p>
+                    <p className="text-xs text-stone-500">{next === null && !inserted ? 'Câu này đã sửa. Lưu bài để tìm lại.' : s.reason}</p>
                   </div>
                   <button
                     type="button"

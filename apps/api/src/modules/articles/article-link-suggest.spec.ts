@@ -1,3 +1,4 @@
+import { insertArticleLink } from '../../../../../packages/app-core/src/content/article-link-insert';
 import { ARTICLE_LINKS_MAX, productPhrases, suggestArticleLinks, type LinkSuggestInput } from './article-link-suggest';
 
 const art = (slug: string, title: string, bodyHtml: string, over: Record<string, unknown> = {}) => ({ slug, title, bodyHtml, focusKeyword: null as string | null, topicSlug: null as string | null, ...over });
@@ -160,6 +161,43 @@ describe('suggestArticleLinks', () => {
   it('chai dùng thử 100ml đứng sau chai thường dù bán nhiều hơn', () => {
     const products = [prod('mau', 'Nước lau sàn Quế Fuwa3e 100ml', { sold: 5000 }), prod('chai', 'Nước lau sàn Sả chanh Fuwa3e 1L', { sold: 10 })];
     expect(run({ body: '<p>Pha nước lau sàn với nước ấm.</p>', products })[0]!.href).toBe('/san-pham/chai');
+  });
+
+  it('bấm chèn lần lượt mọi gợi ý: từng liên kết vào đúng câu đã hiện, kể cả hai gợi ý cùng một câu', () => {
+    const others = [art('nam-moc', 'A', '<p>x</p>', { focusKeyword: 'nấm mốc' })];
+    const insertAll = (body: string, over: Partial<LinkSuggestInput>) =>
+      run({ body, ...over }).reduce((html, s) => {
+        const next = insertArticleLink(html, s);
+        expect(next).not.toBeNull();
+        return next!;
+      }, body);
+    expect(insertAll('<p>Nếu bé nuốt phải nước rửa chén thì gọi bác sĩ. Lau nấm mốc xong, cất <em>gọn</em> nước rửa chén trên kệ cao.</p>', { others, products: [prod('nrc', 'Nước rửa chén Fuwa3e 500ml')] })).toBe(
+      '<p>Nếu bé nuốt phải nước rửa chén thì gọi bác sĩ. Lau <a href="/cam-nang/nam-moc">nấm mốc</a> xong, cất <em>gọn</em> <a href="/san-pham/nrc">nước rửa chén</a> trên kệ cao.</p>',
+    );
+    const topics = [{ slug: 'rua', name: 'Rửa chén' }];
+    expect(insertAll('<p>Đã mua máy rửa chén. Lau nấm mốc rồi rửa chén.</p>', { others, topics })).toBe(
+      '<p>Đã mua máy rửa chén. Lau <a href="/cam-nang/nam-moc">nấm mốc</a> rồi <a href="/cam-nang/chu-de/rua">rửa chén</a>.</p>',
+    );
+    expect(insertAll('<p>Máy rửa chén &amp; việc rửa&nbsp;chén bằng tay.<br>Hết.</p>', { topics })).toBe('<p>Máy rửa chén &amp; việc <a href="/cam-nang/chu-de/rua">rửa&nbsp;chén</a> bằng tay.<br>Hết.</p>');
+  });
+
+  it('câu nguy hiểm có chữ đậm hay gõ Unicode tổ hợp vẫn bị chặn; câu hiển thị đủ cả phần đậm', () => {
+    const products = [prod('nrc', 'Nước rửa chén Fuwa3e 500ml')];
+    expect(run({ body: '<p>Nếu bé <strong>nuốt phải</strong> nước rửa chén thì gọi bác sĩ ngay.</p>', products })).toEqual([]);
+    expect(run({ body: '<p>Nếu bé nuốt phải nước rửa chén thì gọi bác sĩ.</p>'.normalize('NFD'), products })).toEqual([]);
+    expect(run({ body: '<p>Cất <strong>thật kỹ</strong> nước rửa chén.</p>', products })[0]!.context).toBe('Cất thật kỹ nước rửa chén.');
+  });
+
+  it('tên chủ đề không dấu ("Da tay") không khớp chữ khác dấu ("đã tẩy")', () => {
+    const topics = [{ slug: 'da-tay-rua-chen', name: 'Da tay & rửa chén' }];
+    expect(run({ body: '<p>Vải đã tẩy trắng thì phơi trong bóng râm.</p>', topics })).toEqual([]);
+  });
+
+  it('danh từ ghép đứng trước cụm vẫn được xét khi cụm in đậm; "muỗng cà phê muối" không phải sản phẩm Cà phê muối', () => {
+    expect(run({ body: '<p>Mua máy <strong>rửa chén</strong> mới.</p>', topics: [{ slug: 'rua', name: 'Rửa chén' }] })).toEqual([]);
+    const products = [prod('cf', 'Cà Phê Muối C&Sea Đậm Đà Hộp 16g', { brand: 'Le Plateau' })];
+    expect(run({ body: '<p>Pha một muỗng cà phê muối vào nước ấm.</p>', products })).toEqual([]);
+    expect(run({ body: '<p>Sáng pha cà phê muối.</p>', products })).toHaveLength(1);
   });
 
   it('không ghép chữ qua dấu câu hay qua thẻ', () => {

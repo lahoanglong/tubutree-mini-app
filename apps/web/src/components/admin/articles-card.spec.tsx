@@ -591,8 +591,8 @@ describe('ArticleEditor: vùng báo chữ và duyệt đăng', () => {
 
 describe('ArticleEditor: gợi ý liên kết', () => {
   const LINKS = [
-    { kind: 'article', anchor: 'nấm mốc', context: 'Lau nấm mốc bằng khăn ẩm.', href: '/cam-nang/nam-moc', label: 'Nấm mốc trong nhà', reason: 'Trùng từ khoá chính.' },
-    { kind: 'product', anchor: 'nước lau sàn', context: 'Pha nước lau sàn.', href: '/san-pham/lau-san', label: 'Nước lau sàn 1L', reason: 'Trùng tên sản phẩm.' },
+    { kind: 'article', anchor: 'nấm mốc', context: 'Lau nấm mốc bằng khăn ẩm.', before: 'Lau ', after: ' bằng khăn ẩm.', href: '/cam-nang/nam-moc', label: 'Nấm mốc trong nhà', reason: 'Trùng từ khoá chính.' },
+    { kind: 'product', anchor: 'nước lau sàn', context: 'Pha nước lau sàn.', before: 'Pha ', after: '.', href: '/san-pham/lau-san', label: 'Nước lau sàn 1L', reason: 'Trùng tên sản phẩm.' },
   ];
   const BODY = '<p>Lau nấm mốc bằng khăn ẩm.</p>\n<p>Pha nước lau sàn.</p>';
   const rowOf = (c: HTMLElement, text: string) => Array.from(c.querySelectorAll('[data-testid="link-suggestions"] li')).find((x) => x.textContent?.includes(text)) as HTMLElement;
@@ -642,7 +642,7 @@ describe('ArticleEditor: gợi ý liên kết', () => {
     typeInto(field(c, 'Nội dung (HTML)') as HTMLTextAreaElement, '<p>Pha nước lau sàn.</p>');
     await flush(2);
     expect((byText(rowOf(c, 'nấm mốc'), 'button', 'Chèn') as HTMLButtonElement).disabled).toBe(true);
-    expect(rowOf(c, 'nấm mốc').textContent).toContain('không còn trong bài');
+    expect(rowOf(c, 'nấm mốc').textContent).toContain('Câu này đã sửa');
   });
 
   it('không có gợi ý thì nói rõ; tải lỗi thì báo và cho thử lại', async () => {
