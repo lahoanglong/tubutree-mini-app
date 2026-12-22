@@ -18,18 +18,18 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: '1/12', split: main, args: '--shard=1/12' }
-          - { name: '2/12', split: main, args: '--shard=2/12' }
-          - { name: '3/12', split: main, args: '--shard=3/12' }
-          - { name: '4/12', split: main, args: '--shard=4/12' }
-          - { name: '5/12', split: main, args: '--shard=5/12' }
-          - { name: '6/12', split: main, args: '--shard=6/12' }
-          - { name: '7/12', split: main, args: '--shard=7/12' }
-          - { name: '8/12', split: main, args: '--shard=8/12' }
-          - { name: '9/12', split: main, args: '--shard=9/12' }
-          - { name: '10/12', split: main, args: '--shard=10/12' }
-          - { name: '11/12', split: main, args: '--shard=11/12' }
-          - { name: '12/12', split: main, args: '--shard=12/12' }
+          - { name: 'web 1/6', split: web, args: '--shard=1/6' }
+          - { name: 'web 2/6', split: web, args: '--shard=2/6' }
+          - { name: 'web 3/6', split: web, args: '--shard=3/6' }
+          - { name: 'web 4/6', split: web, args: '--shard=4/6' }
+          - { name: 'web 5/6', split: web, args: '--shard=5/6' }
+          - { name: 'web 6/6', split: web, args: '--shard=6/6' }
+          - { name: 'mini 1/6', split: mini, args: '--shard=1/6' }
+          - { name: 'mini 2/6', split: mini, args: '--shard=2/6' }
+          - { name: 'mini 3/6', split: mini, args: '--shard=3/6' }
+          - { name: 'mini 4/6', split: mini, args: '--shard=4/6' }
+          - { name: 'mini 5/6', split: mini, args: '--shard=5/6' }
+          - { name: 'mini 6/6', split: mini, args: '--shard=6/6' }
           - { name: 'db', split: db, args: '' }
 
     steps:

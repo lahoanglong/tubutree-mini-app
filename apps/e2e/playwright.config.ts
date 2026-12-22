@@ -205,15 +205,20 @@ const allProjects: NonNullable<PlaywrightTestConfig['projects']> = [
   },
 ];
 
-// CI chia việc (e2e.yml): E2E_SPLIT=main chạy mọi project trừ chuỗi ghi DB (chia shard được); E2E_SPLIT=db chạy riêng chuỗi đó trên runner và DB của nó,
-// nên không cần dependencies (để nguyên thì shard nào dính project DB sẽ chạy lại toàn bộ web khách trước).
+// CI chia việc (e2e.yml): ba nhóm rời nhau, hợp lại đủ mọi project. E2E_SPLIT=mini chỉ Mini App, E2E_SPLIT=web mọi project còn lại trừ chuỗi ghi DB:
+// `--shard` chia theo SỐ ca, mà ca Mini (WebKit) chạy lâu gấp đôi ca web, nên để chung thì ba mảnh cuối toàn ca Mini và nặng gấp đôi.
+// E2E_SPLIT=db chạy riêng chuỗi ghi DB trên runner và DB của nó, nên không cần dependencies (để nguyên thì shard nào dính project DB sẽ chạy lại
+// toàn bộ web khách trước).
 const isDbProject = (p: { testMatch?: unknown }) => DB_SPECS.includes(p.testMatch as RegExp);
-const splitProjects =
-  process.env.E2E_SPLIT === 'main'
-    ? allProjects.filter((p) => !isDbProject(p))
-    : process.env.E2E_SPLIT === 'db'
-      ? allProjects.filter(isDbProject).map((p) => ({ ...p, dependencies: [] }))
-      : allProjects;
+const isMiniProject = (p: { name?: string }) => p.name === 'Zalo Mini App';
+const SPLITS: Record<string, NonNullable<PlaywrightTestConfig['projects']>> = {
+  web: allProjects.filter((p) => !isDbProject(p) && !isMiniProject(p)),
+  mini: allProjects.filter(isMiniProject),
+  db: allProjects.filter(isDbProject).map((p) => ({ ...p, dependencies: [] })),
+};
+const SPLIT = process.env.E2E_SPLIT;
+const splitProjects = SPLIT ? SPLITS[SPLIT] : allProjects;
+if (!splitProjects) throw new Error(`E2E_SPLIT="${SPLIT}" không hợp lệ, chỉ nhận: ${Object.keys(SPLITS).join(', ')}`);
 
 export default defineConfig({
   testDir: './tests',
