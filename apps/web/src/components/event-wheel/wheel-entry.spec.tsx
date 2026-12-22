@@ -141,9 +141,9 @@ describe('WheelEntry (web)', () => {
 });
 
 describe('Màn Đặt hàng thành công (web)', () => {
-  it('cờ bật: màn cao ít nhất bằng khung nhìn nên chân trang luôn dưới màn đầu, dòng hiện mà không cần cuộn; cờ tắt giữ chiều cao cũ', async () => {
+  it('cờ bật: chỉ khổ điện thoại cao ít nhất bằng khung nhìn (thanh công cụ trình duyệt thu lại vẫn không lộ chân trang); máy tính và cờ tắt giữ chiều cao cũ', async () => {
     const tall = (c: ParentNode) => ['mobile', 'desktop'].map((id) => c.querySelector(`[data-testid="order-success-${id}"]`)!.classList.contains('min-h-screen'));
-    expect(tall(await mount(<OrderSuccess order={ORDER} etaLabel={null} continueHref="/" />))).toEqual([true, true]);
+    expect(tall(await mount(<OrderSuccess order={ORDER} etaLabel={null} continueHref="/" />))).toEqual([true, false]);
     m.cfg = { isLoaded: true, subscribeDiscountPct: 0.12 };
     expect(tall(await mount(<OrderSuccess order={ORDER} etaLabel={null} continueHref="/" />))).toEqual([false, false]);
   });

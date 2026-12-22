@@ -54,7 +54,7 @@ test.describe('Web: lối vào vòng quay', () => {
       const held = mockWheel(api, kind);
       await page.goto('/tai-khoan');
       await expect(page.getByText('Nguyễn Văn An').filter({ visible: true }).first()).toBeVisible({ timeout: 20_000 });
-      await releaseAndCheck(page, held, rowOf(page), null, `web-tai-khoan-375-${kind}`);
+      await releaseAndCheck(page, held, rowOf(page), null, `web-tai-khoan-375-${kind}`, 'top');
     });
   }
 });
