@@ -139,4 +139,6 @@ export const startWheelMission = (http: HttpClient, slug: string, code: string) 
 export const claimWheelMission = (http: HttpClient, slug: string, code: string) => http.post<WheelState>(`/event-wheel/missions/${encodeURIComponent(code)}/claim`, { slug });
 export const setWheelGiftInCart = (http: HttpClient, claimId: string, on: boolean, from: WheelAttribution = {}) =>
   http.post<{ ok: true }>(`/event-wheel/gifts/${encodeURIComponent(claimId)}/cart`, { ...from, on });
-export const fetchCartEventGift = (http: HttpClient) => http.get<CartEventGift>('/event-wheel/cart-gift');
+/** Quà còn hạn của khách, đọc được cả khi vòng quay đã đóng (sự kiện hết, về nháp hoặc cờ tắt). */
+export const fetchWheelGifts = (http: HttpClient) => http.get<{ gifts: WheelGift[] }>('/event-wheel/gifts');
+export const fetchCartEventGift =(http: HttpClient) => http.get<CartEventGift>('/event-wheel/cart-gift');

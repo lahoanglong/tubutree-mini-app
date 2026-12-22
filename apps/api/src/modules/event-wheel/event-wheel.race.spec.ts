@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException } from '@nestjs/common';
-import { redeemEventGiftInTx, releaseEventGiftClaims } from './event-wheel-gift';
+import { EventWheelGiftService, redeemEventGiftInTx, releaseEventGiftClaims } from './event-wheel-gift';
 import { missionGrantPlan, revokeOrderMissionTickets } from './event-wheel-tickets';
 import { EventWheelService } from './event-wheel.service';
 
@@ -179,7 +179,9 @@ function world(opts: { prizes: any[]; users: Record<string, string>; tickets?: R
       held.forEach((release) => release());
     }
   };
-  const config: any = { get: async () => true };
+  /** Đổi `flags.wheel` giữa ca = admin bật/tắt cờ event_wheel.enabled. */
+  const flags = { wheel: true };
+  const config: any = { get: async (key: string) => (key === 'event_wheel.enabled' ? flags.wheel : true) };
   const loyalty: any = { pointsExpiresAt: async () => new Date(now + 86_400_000) };
   const env: any = { get: () => 'secret' };
   const analytics: any = { recordManyBestEffort: jest.fn(async () => undefined) };
@@ -196,7 +198,7 @@ function world(opts: { prizes: any[]; users: Record<string, string>; tickets?: R
   });
   const tickets = (userId: string) => ledger.filter((l) => l.userId === userId).reduce((s, l) => s + l.delta, 0);
   const recorded = () => analytics.recordManyBestEffort.mock.calls.flatMap((c: any[]) => c[0]);
-  return { svc, prisma, ledger, spins, claims, prizes, tickets, event, lockLog, analytics, recorded, queryRaw, findEvent };
+  return { svc, prisma, ledger, spins, claims, prizes, tickets, event, lockLog, analytics, recorded, queryRaw, findEvent, flags, config };
 }
 
 const U = { u1: '0901234567', u2: '0907654321' };
@@ -1305,5 +1307,95 @@ describe('Ô "Chúc may mắn" (NONE): quà hết thì rơi về ô này, không
   it('còn quà: Chúc may mắn chỉ ra theo trọng số của nó', async () => {
     const w = world({ prizes: prizes({}), users: U, tickets: { u1: 1 } });
     expect((await w.svc.spin(slug, 'u1', 'key-none-c')).result.type).toBe('PHYSICAL_GIFT');
+  });
+});
+
+describe('Quà đã trúng dùng được tới hết hạn khi vòng quay đóng', () => {
+  const HOUR = 3_600_000;
+  const CLOSED = 'Sự kiện chưa mở hoặc đã kết thúc';
+  const claim = (over: Record<string, unknown> = {}) => ({
+    id: 'c1', eventId: 'e1', userId: 'u1', prizeId: 'p0', spinId: 's0', variationId: 'v1', label: 'Ly tre', status: 'AVAILABLE', orderId: null,
+    createdAt: new Date(), expiresAt: new Date(Date.now() + 24 * HOUR), ...over,
+  });
+  type World = ReturnType<typeof world>;
+  const closed: [string, (w: World) => void][] = [
+    ['cờ tắt', (w) => void (w.flags.wheel = false)],
+    ['hết ngày sự kiện', (w) => void (w.event.endsAt = new Date(Date.now() - HOUR))],
+    ['sự kiện về nháp', (w) => void (w.event.isActive = false)],
+  ];
+  const setup = (close: (w: World) => void) => {
+    const w = world({ prizes: [{ type: 'POINTS', label: 'Giải bí mật' }], users: U, tickets: { u1: 5 } });
+    close(w);
+    return w;
+  };
+
+  it.each(closed)('%s: Túi quà vẫn liệt kê quà còn hạn của đúng khách, không lộ giải', async (_name, close) => {
+    const w = setup(close);
+    w.claims.push(
+      claim(),
+      claim({ id: 'c2', status: 'IN_CART', label: 'Túi cói' }),
+      claim({ id: 'het-han', expiresAt: new Date(Date.now() - 1) }),
+      claim({ id: 'da-dat', status: 'REDEEMED' }),
+      claim({ id: 'nguoi-khac', userId: 'u2' }),
+    );
+    const bag = await w.svc.myGifts('u1');
+    expect(bag.gifts.map((g) => [g.id, g.status, g.live])).toEqual([['c1', 'AVAILABLE', true], ['c2', 'IN_CART', true]]);
+    expect(Object.keys(bag)).toEqual(['gifts']);
+    expect(JSON.stringify(bag)).not.toContain('Giải bí mật');
+  });
+
+  it.each(closed)('%s: quà còn hạn bỏ vào giỏ, bỏ ra và gắn vào đơn được', async (_name, close) => {
+    const w = setup(close);
+    w.claims.push(claim());
+    await expect(w.svc.setInCart('u1', 'c1', true)).resolves.toEqual({ ok: true });
+    expect(w.claims[0].status).toBe('IN_CART');
+    await w.svc.setInCart('u1', 'c1', false);
+    expect(w.claims[0].status).toBe('AVAILABLE');
+    await w.svc.setInCart('u1', 'c1', true);
+    await w.prisma.$transaction((tx: any) => redeemEventGiftInTx(tx, 'u1', 'c1', 'o1'));
+    expect(w.claims[0]).toMatchObject({ status: 'REDEEMED', orderId: 'o1' });
+  });
+
+  it.each(closed)('%s: quà hết hạn hoặc của người khác vẫn bị từ chối', async (_name, close) => {
+    const w = setup(close);
+    w.claims.push(claim({ expiresAt: new Date(Date.now() - 1) }), claim({ id: 'c2', userId: 'u2' }));
+    await expect(w.svc.setInCart('u1', 'c1', true)).rejects.toMatchObject({ message: 'Món quà này không còn nhận được.' });
+    await expect(w.svc.setInCart('u1', 'c2', true)).rejects.toMatchObject({ message: 'Món quà này không còn nhận được.' });
+  });
+
+  it.each(closed)('%s: quay, nhận lượt, mở rương, cộng lượt đều bị chặn dù khách còn quà', async (_name, close) => {
+    const w = setup(close);
+    w.claims.push(claim());
+    for (let i = 0; i < 3; i += 1) w.spins.push({ id: `x${i}`, eventId: 'e1', userId: 'u1', milestoneAt: null, requestKey: `x${i}` });
+    await expect(w.svc.spin(slug, 'u1', 'key-closed-1')).rejects.toThrow(CLOSED);
+    await expect(w.svc.startMission(slug, 'FOLLOW_SHOPEE_TUBUTREE', 'u1')).rejects.toThrow(CLOSED);
+    await expect(w.svc.claimMission(slug, 'FOLLOW_SHOPEE_TUBUTREE', 'u1')).rejects.toThrow(CLOSED);
+    await expect(w.svc.openChest(slug, 3, 'u1')).rejects.toThrow(CLOSED);
+    await expect(w.svc.grantTickets({ slug, userId: 'u1', count: 1, reason: 'QUIZ', key: 'k' })).rejects.toThrow(CLOSED);
+    expect(w.tickets('u1')).toBe(5);
+    expect(w.spins).toHaveLength(3);
+  });
+
+  it('cờ tắt: giỏ và báo giá vẫn thấy món quà đang trong giỏ', async () => {
+    const w = setup((x) => void (x.flags.wheel = false));
+    w.claims.push(claim({ status: 'IN_CART' }));
+    const prisma: any = {
+      ...w.prisma,
+      variation: { findFirst: async () => ({ name: 'Mặc định', imageUrl: null, stock: 3, product: { name: 'Ly tre', slug: 'ly-tre', images: [] } }) },
+    };
+    const gifts = new EventWheelGiftService(prisma, w.config);
+    await expect(gifts.pending('u1')).resolves.toMatchObject({ claimId: 'c1', freeshipThresholdVnd: 199_000 });
+    await expect(gifts.pending('u2')).resolves.toBeNull();
+  });
+
+  it('mùa mới đang mở: Túi quà trên trang quay kèm quà còn hạn của mùa trước, không kèm quà cũ đã xong', async () => {
+    const w = world({ prizes: [{ type: 'POINTS' }], users: U });
+    w.claims.push(
+      claim({ id: 'cu', eventId: 'e0', label: 'Quà mùa trước' }),
+      claim({ id: 'cu-xong', eventId: 'e0', status: 'REDEEMED' }),
+      claim({ id: 'nay-xong', status: 'REDEEMED' }),
+    );
+    const state = await w.svc.view(slug, 'u1');
+    expect(state.me?.gifts.map((g) => g.id)).toEqual(['cu', 'nay-xong']);
   });
 });

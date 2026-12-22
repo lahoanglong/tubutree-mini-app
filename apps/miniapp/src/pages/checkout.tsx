@@ -329,7 +329,7 @@ export default function CheckoutPage() {
   });
   const trackNudgeShown = useCallback(() => trackRecycleStep('return_nudge_shown', 'PICKUP'), []);
   const trackNudgeApplied = useCallback(() => trackRecycleStep('return_nudge_applied', 'PICKUP'), []);
-  const eventGiftQ = useQuery({ queryKey: ['event-wheel', 'cart-gift'], queryFn: () => coreHttp.get<CartEventGift>('/event-wheel/cart-gift'), enabled: authed && publicConfig.eventWheelEnabled === true });
+  const eventGiftQ = useQuery({ queryKey: ['event-wheel', 'cart-gift'], queryFn: () => coreHttp.get<CartEventGift>('/event-wheel/cart-gift'), enabled: authed });
   const giftOnly = !cartHasItems && !itemIds && !!eventGiftQ.data?.gift;
   const quoteEnabled = !!addressId && authed && cartReady && (cartHasItems || giftOnly) && !selectionDead && pickup.ready;
   const quote = useQuery({

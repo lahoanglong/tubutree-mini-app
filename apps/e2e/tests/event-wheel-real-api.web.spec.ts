@@ -1,5 +1,5 @@
 import { test, expect, type APIRequestContext } from '@playwright/test';
-import { readDb, seedWheelWorld, setPrizeWeights, WHEEL_HELLO_MISSION, WHEEL_HELLO_URL, WHEEL_PRICE, WHEEL_SLUG, WHEEL_USERS, wheelToken } from './support/wheel-db';
+import { readDb, seedLateGifts, seedWheelWorld, setPrizeWeights, setWheelEvent, setWheelFlag, WHEEL_HELLO_MISSION, WHEEL_HELLO_URL, WHEEL_PRICE, WHEEL_SLUG, WHEEL_USERS, wheelToken } from './support/wheel-db';
 
 /**
  * Vòng quay Giáng Sinh + Quà 0đ + Freeship 199k, API thật + Postgres tạm (web-gate.sh với E2E_WHEEL_ON=1).
@@ -172,5 +172,64 @@ test.describe('API E2E - Vòng quay Giáng Sinh, quà 0đ, freeship 199k', () =>
     expect(ok(quote)).toBe(true);
     expect(quote.body.eventGift ?? null).toBeNull();
     expect(quote.body.shippingFee).toBe(FLAT_FEE);
+  });
+
+  test('POST /event-wheel/gifts/:id/cart khi sự kiện hết ngày hoặc về nháp: bỏ vào, bỏ ra được; quà người khác và quà hết hạn bị từ chối', async ({ request }) => {
+    const owner = asUser(request, WHEEL_USERS.unverified);
+    const other = asUser(request, WHEEL_USERS.verified);
+    const { live, lapsed } = await seedLateGifts(WHEEL_USERS.unverified);
+    const cart = (who: typeof owner, id: string, on: boolean) => who('POST', `/event-wheel/gifts/${id}/cart`, { on });
+    const statusOf = async (id: string) => (await readDb((db) => db.seasonalEventGiftClaim.findUnique({ where: { id } })))?.status;
+
+    for (const [name, closed] of [['hết ngày', { endsAt: new Date(Date.now() - 60_000) }], ['về nháp', { isActive: false }]] as const) {
+      await setWheelEvent(closed);
+      expect((await cart(owner, live, true)).body, name).toEqual({ ok: true });
+      expect(await statusOf(live)).toBe('IN_CART');
+      expect((await owner('GET', '/event-wheel/cart-gift')).body.gift?.claimId).toBe(live);
+      expect((await cart(owner, live, false)).status).toBe(200);
+      expect(await statusOf(live)).toBe('AVAILABLE');
+
+      expect((await cart(other, live, true)).status, `${name}: quà của người khác`).toBe(409);
+      expect((await cart(owner, lapsed, true)).status, `${name}: quà hết hạn`).toBe(409);
+      expect(ok(await owner('POST', `${EVENT}/spin`, { key: spinKey('closed') })), `${name}: không quay được`).toBe(false);
+
+      const bag = await owner('GET', '/event-wheel/gifts');
+      expect(bag.status, `${name}: ${JSON.stringify(bag.body)}`).toBe(200);
+      expect(Object.keys(bag.body), `${name}: không kèm giải của sự kiện`).toEqual(['gifts']);
+      expect(bag.body.gifts.map((g: any) => g.id), name).toEqual([live]);
+      expect((await other('GET', '/event-wheel/gifts')).body, `${name}: khách không còn quà`).toEqual({ gifts: [] });
+    }
+    expect((await owner('GET', EVENT)).status, 'nháp không lộ giải').toBe(404);
+    expect((await request.post(`${API}/event-wheel/gifts/${live}/cart`, { data: { on: true } })).status(), 'chưa đăng nhập').toBe(401);
+    expect((await request.get(`${API}/event-wheel/gifts`)).status(), 'chưa đăng nhập').toBe(401);
+  });
+
+  test('admin tắt cờ khi quà đang trong giỏ: quà không biến mất, đơn đang mở đặt được', async ({ request }) => {
+    test.setTimeout(150_000);
+    const me = asUser(request, WHEEL_USERS.unverified);
+    const addressId = `addr-${WHEEL_USERS.unverified}`;
+    const { live } = await seedLateGifts(WHEEL_USERS.unverified);
+    await setWheelEvent({ isActive: true, endsAt: new Date(Date.now() + 7 * 864e5) });
+    expect((await me('POST', `/event-wheel/gifts/${live}/cart`, { on: true })).status).toBe(200);
+    expect((await me('GET', EVENT)).status, 'cờ còn bật').toBe(200);
+
+    await setWheelFlag(false);
+    // API giữ cấu hình tới 60 giây.
+    await expect.poll(async () => (await me('GET', EVENT)).status, { timeout: 90_000, intervals: [3_000] }).toBe(404);
+
+    expect((await me('GET', '/event-wheel/cart-gift')).body.gift?.claimId).toBe(live);
+    const off = await me('POST', `/event-wheel/gifts/${live}/cart`, { on: false });
+    const on = await me('POST', `/event-wheel/gifts/${live}/cart`, { on: true });
+    expect([off.status, on.status], JSON.stringify(on.body)).toEqual([200, 200]);
+    expect((await me('GET', '/event-wheel/gifts')).body.gifts?.map((g: any) => [g.id, g.status])).toEqual([[live, 'IN_CART']]);
+
+    const quote = await me('POST', '/checkout/quote', { addressId });
+    expect(quote.body.eventGift?.claimId, JSON.stringify(quote.body)).toBe(live);
+    const placed = await me('POST', '/checkout/place-order', { addressId, paymentMethod: 'COD', eventGiftClaimId: live });
+    expect(ok(placed), JSON.stringify(placed.body)).toBe(true);
+    const claim = await readDb((db) => db.seasonalEventGiftClaim.findUnique({ where: { id: live } }));
+    expect(claim).toMatchObject({ status: 'REDEEMED' });
+    expect(claim.orderId).toBeTruthy();
+    expect(ok(await me('POST', `${EVENT}/spin`, { key: spinKey('flag-off') })), 'cờ tắt vẫn chặn quay').toBe(false);
   });
 });

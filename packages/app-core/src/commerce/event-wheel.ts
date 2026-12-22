@@ -22,6 +22,7 @@ export const wheelCopy = {
     const keep = ev.giftClaimExpireDays ? `Quà đã trúng vẫn giữ đủ ${ev.giftClaimExpireDays} ngày` : 'Quà đã trúng vẫn giữ tới hạn';
     return `${ev.title} đã kết thúc ngày ${day}. ${keep}, mã giảm giá vẫn dùng được tới hạn ghi trên mã.`;
   },
+  giftsOnly: 'Vòng quay đã đóng. Quà còn hạn vẫn giao kèm đơn của bạn với giá 0đ.',
   viewCart: 'Xem giỏ hàng',
   outButton: 'Đã hết lượt quay',
 };
