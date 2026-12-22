@@ -11,6 +11,7 @@ import type { ConfigSeed } from '../../src/modules/system-config/config-seed';
  */
 export const REFERENCE_CONFIG_PREFIXES: readonly string[] = [
   'admin',
+  'articles',
   'campaign',
   'me',
   'loyalty',
@@ -228,6 +229,7 @@ const GAME_ARCADE_CONFIG = 'src/modules/game/game-arcade.constants.ts';
 const MEMBER_PRICING = 'src/modules/member-pricing/member-pricing.service.ts';
 
 export const EXTRA_CONFIGS: readonly ExtraConfig[] = [
+  { key: 'articles.quality_gate_enabled', value: false, category: 'articles', description: 'Cổng chất lượng bài Cẩm nang lúc đăng: chặn bài dưới 600 chữ, bài có con số hoặc lời khẳng định về sức khoẻ, thành phần mà không có nguồn, bài trùng từ khoá chính với bài đã đăng; cảnh báo thiếu liên kết nội bộ, giống bài đã đăng, mở đầu chưa trả lời, thiếu ảnh. Bài đang đăng không bị ảnh hưởng. false = đăng như cũ', fallbackSource: { file: 'src/modules/articles/article-quality.service.ts', text: 'ARTICLE_QUALITY_GATE_KEY, false' } },
   // Đặt định kỳ cho gian hàng đối tác: nạp bằng mặc định trong mã (cả hai TẮT) để chủ thấy khoá ở tab Cấu hình và bật khi sẵn sàng.
   {
     key: 'subscribe.partner_programs',

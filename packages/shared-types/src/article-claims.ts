@@ -70,7 +70,7 @@ const withGlobal = (re: RegExp): RegExp => new RegExp(re.source, re.flags.includ
  * Công dụng sức khoẻ mà bộ chặn chữ sản phẩm chưa bắt ("tốt cho sức khỏe", "ngủ ngon", "không kích ứng"). Bài sức khoẻ vẫn cần nói tới các chủ đề này
  * nên chỉ CẢNH BÁO (người duyệt xác nhận), không chặn; lời hứa ("cam kết") và thanh lọc kiểu thải độc ("giải độc") nằm ở `ARTICLE_BLOCK_CLAIMS`.
  */
-const ARTICLE_HEALTH_CLAIMS = /sức khỏe|sức khoẻ|thanh lọc|kích ứng|ngủ ngon|tăng cường|bồi bổ|lão hóa|lão hoá|đường huyết|đẹp da|giảm cân|miễn dịch|đề kháng/i;
+export const ARTICLE_HEALTH_CLAIMS = /sức khỏe|sức khoẻ|thanh lọc|kích ứng|ngủ ngon|tăng cường|bồi bổ|lão hóa|lão hoá|đường huyết|đẹp da|giảm cân|miễn dịch|đề kháng/i;
 
 const WARN_PATTERNS = [MEDICAL_CLAIMS, PROOF_CLAIMS, NATURAL_CLAIMS, ARTICLE_HEALTH_CLAIMS];
 

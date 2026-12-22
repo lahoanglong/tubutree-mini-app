@@ -1,4 +1,5 @@
 import { articleLinksToProduct, productLinkNeedle } from './article-product-links';
+import { ArticleQualityService } from './article-quality.service';
 import { foldVi } from './article-seo-prompt';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import type { Article, Prisma } from '@prisma/client';
@@ -230,6 +231,7 @@ export class ArticlesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly catalog: CatalogService,
+    private readonly quality: ArticleQualityService,
   ) {}
 
   async listPublished(page: number, limit: number, topicSlug?: string, search?: string) {
@@ -489,6 +491,7 @@ export class ArticlesService {
     const acked = new Set(warnAck.map(lowerTrim));
     const unacked = report.warn.filter((w) => !acked.has(w));
     if (unacked.length > 0) throw new BadRequestException(`Còn chữ cần xác nhận: ${unacked.join(', ')}`);
+    const qualityAck = await this.assertQuality(cur, acked);
 
     const now = new Date();
     try {
@@ -502,7 +505,7 @@ export class ArticlesService {
           ...(cur.publishedAt ? {} : { contentUpdatedAt: now }),
           reviewedById: adminId,
           reviewedAt: now,
-          warnAck: report.warn,
+          warnAck: [...report.warn, ...qualityAck],
           updatedById: adminId,
         },
       });
@@ -511,6 +514,16 @@ export class ArticlesService {
       if (isP2025(e)) throw new ConflictException(ARTICLE_STALE_MESSAGE);
       throw e;
     }
+  }
+
+  /** Cổng chất lượng lúc đăng: trả các mã cảnh báo đã xác nhận để lưu cùng `warnAck`. Cờ tắt hoặc bài đang đăng sẵn thì không kiểm. */
+  private async assertQuality(cur: Article, acked: ReadonlySet<string>): Promise<string[]> {
+    if (cur.status === 'PUBLISHED' || !(await this.quality.isEnabled())) return [];
+    const { block, warn } = await this.quality.report({ ...cur, faq: readFaq(cur.faq), sources: readSources(cur.sources) });
+    if (block.length > 0) throw new BadRequestException(`Chưa đăng được. ${block.map((b) => b.message).join(' ')}`);
+    const unacked = warn.filter((w) => !acked.has(lowerTrim(w.code)));
+    if (unacked.length > 0) throw new BadRequestException(`Còn mục chất lượng cần xác nhận: ${unacked.map((w) => w.message).join(' ')}`);
+    return warn.map((w) => w.code);
   }
 
   /** Gỡ về nháp (bài đang đăng) hoặc trả về nháp (bài chờ duyệt). Giữ ngày đăng đầu và người duyệt cũ để đăng lại không mất lịch sử. */

@@ -947,6 +947,16 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Cron vẫn chạy nhưng không đọc và không gửi gì. Tin đã gửi giữ nguyên trong hộp thông báo của khách.',
   },
   {
+    key: 'articles.quality_gate_enabled',
+    group: 'ops',
+    label: 'Kiểm chất lượng bài Cẩm nang trước khi đăng',
+    description:
+      'Chặn đăng bài dưới 600 chữ, bài nêu con số hoặc nói về sức khoẻ, thành phần mà không có nguồn, bài trùng từ khoá chính với bài đã đăng. Bài ít liên kết, giống bài cũ, mở đầu chưa trả lời câu hỏi chính hoặc thiếu ảnh thì người duyệt phải tích xác nhận. Kết quả hiện ngay trong màn soạn.',
+    fallback: false,
+    onWarning: 'Bài nháp và bài chờ duyệt chưa đạt sẽ không đăng được cho tới khi sửa. Bài đang đăng giữ nguyên và vẫn sửa được; gỡ về nháp rồi đăng lại thì phải đạt.',
+    offWarning: 'Đăng bài như trước: chỉ cần đủ ảnh bìa, mô tả, chủ đề, sản phẩm và nội dung. Bài đã đăng không đổi.',
+  },
+  {
     key: 'articles.comments_enabled',
     group: 'reviews',
     label: 'Bình luận bài Cẩm nang',
