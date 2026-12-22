@@ -1,6 +1,10 @@
+import { createHash } from 'node:crypto';
 import type { Metadata } from 'next';
+import type { WheelState } from '@tubutree/app-core/api/event-wheel';
+import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
 import { WHEEL_SPIN_ID, wheelFxCopy, wheelShareCardTitle } from '@tubutree/app-core/commerce/wheel-fx';
-import { ogBase } from './og';
+import { formatVnd } from './format-vnd';
+import { OG_IMAGE, ogBase } from './og';
 
 /** Thẻ chia sẻ một lượt trúng do API trả (`GET /event-wheel/events/:slug/share/:spinId`): chỉ quà và sự kiện, không có gì của khách. */
 export interface WheelShareCard {
@@ -35,5 +39,79 @@ export async function wheelShareMetadata(
     robots: { index: false },
     openGraph: { ...ogBase, title, description, images },
     twitter: { card: 'summary_large_image', title, description, images: images.map((i) => i.url) },
+  };
+}
+
+/** Phần của `GET /event-wheel/events/:slug` (bản khách chưa đăng nhập) mà thẻ chia sẻ chung cần. */
+export interface OpenWheel {
+  event: Pick<WheelState['event'], 'slug' | 'themeKey' | 'endsAt' | 'open' | 'welcomeTickets'> & { freeshipThresholdVnd?: number };
+  prizes: Pick<WheelState['prizes'][number], 'id' | 'type'>[];
+}
+
+export type WheelShareVariant = 'A' | 'B';
+
+/** Phương án chữ đang dùng cho thẻ chia sẻ /quay-qua. */
+export const WHEEL_SHARE_VARIANT: WheelShareVariant = 'A';
+
+/** Tên mùa kèm dấu cách đứng trước; chủ đề khác (8/3, tuỳ chọn) để trống, không gọi nhầm là Giáng sinh. */
+function seasonOf(themeKey: string): string {
+  const k = themeKey.toLowerCase();
+  if (/christmas|noel|xmas/.test(k)) return ' Giáng sinh';
+  if (/^tet/.test(k)) return ' Tết';
+  return '';
+}
+
+/** Ngày cuối theo giờ Việt Nam; kết thúc đúng 00:00 thì ngày cuối là hôm trước. */
+function lastDay(endsAt: string): string {
+  const [, month, day] = new Date(Date.parse(endsAt) - 1 + 7 * 3_600_000).toISOString().slice(0, 10).split('-');
+  return `${day}/${month}`;
+}
+
+/** Chữ của thẻ chia sẻ chung; phần nào sự kiện không có (lượt chào mừng, quà hiện vật, mức miễn phí giao) thì bỏ câu đó. */
+export function wheelShareText({ event, prizes }: OpenWheel, variant: WheelShareVariant): { title: string; description: string } {
+  const season = seasonOf(event.themeKey);
+  const day = lastDay(event.endsAt);
+  const n = event.welcomeTickets ?? 0;
+  if (variant === 'B') {
+    const freeship = event.freeshipThresholdVnd ?? 0;
+    return {
+      title: n > 0 ? fillWebCopy('wheelShare.b.title', { season, n }) : fillWebCopy('wheelShare.b.titleNoTurns', { season }),
+      description: [
+        fillWebCopy('wheelShare.b.login', { day }),
+        ...(freeship > 0 ? [fillWebCopy('wheelShare.b.freeship', { amount: formatVnd(freeship) })] : []),
+      ].join(' '),
+    };
+  }
+  return {
+    title: fillWebCopy('wheelShare.a.title', { season }),
+    description: [
+      n > 0 ? fillWebCopy('wheelShare.a.turns', { n, day }) : fillWebCopy('wheelShare.a.noTurns', { day }),
+      ...(prizes.some((p) => p.type === 'PHYSICAL_GIFT') ? [fillWebCopy('wheelShare.a.gift')] : []),
+    ].join(' '),
+  };
+}
+
+/** Mã nội dung thẻ, gắn vào địa chỉ ảnh: Facebook và Zalo nhớ ảnh theo địa chỉ nên nội dung đổi thì địa chỉ phải đổi. */
+export function wheelShareVersion(wheel: OpenWheel): string {
+  const drawn = [wheelShareText(wheel, WHEEL_SHARE_VARIANT), wheel.event.themeKey, wheel.prizes.map((p) => p.type)];
+  return createHash('sha256').update(JSON.stringify(drawn)).digest('hex').slice(0, 12);
+}
+
+/**
+ * Metadata trang `/quay-qua`. Có sự kiện đang mở: thẻ theo sự kiện. Không có, đã đóng hay API lỗi: thẻ mặc định của cửa hàng.
+ * Luôn noindex; canonical là đường dẫn trần nên `src`, `utm_*` không lọt vào. Không khai `og:url` để link chia sẻ giữ nguyên tham số nguồn.
+ */
+export async function wheelPageMetadata(load: () => Promise<OpenWheel | null>): Promise<Metadata> {
+  const base: Metadata = { ...PLAIN, alternates: { canonical: '/quay-qua' } };
+  const wheel = await load().catch(() => null);
+  if (!wheel) return base;
+  const { title, description } = wheelShareText(wheel, WHEEL_SHARE_VARIANT);
+  const url = `/quay-qua/anh-chia-se?v=${wheelShareVersion(wheel)}`;
+  return {
+    ...base,
+    title: { absolute: title },
+    description,
+    openGraph: { ...ogBase, title, description, images: [{ ...OG_IMAGE, url, type: 'image/png', alt: title }] },
+    twitter: { card: 'summary_large_image', title, description, images: [url] },
   };
 }
