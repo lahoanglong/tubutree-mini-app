@@ -224,11 +224,14 @@ test.describe('API E2E - Vòng quay Giáng Sinh, quà 0đ, freeship 199k', () =>
       await readDb((db) => db.seasonalEvent.update({ ...event, data: { endsAt: new Date(Date.now() - 1000) } }));
       expect(await banner('/campaigns?placement=HOME_TOP')).toBeUndefined();
       await expect.poll(() => banner('/home'), { timeout: 70_000, intervals: [2_000] }).toBeUndefined();
-      // Trình duyệt giữ câu trả lời cũ của /campaigns 15 giây: mở lại tới khi trang nhận danh sách mới.
+      // Trang chủ lấy banner từ request gộp /home, chỉ hỏi /campaigns khi khối gộp thiếu. Cả hai có thể còn bản cũ vài giây: mở lại tới khi nhận danh sách mới.
       await expect(async () => {
-        const listed = page.waitForResponse((r) => r.url().includes('/campaigns?') && r.url().includes('HOME_TOP'), { timeout: 20_000 });
+        const listed = page.waitForResponse((r) => r.request().method() === 'GET' && /\/api\/(home|campaigns)$/.test(new URL(r.url()).pathname), { timeout: 20_000 });
         await page.goto('/');
-        expect(JSON.stringify(await (await listed).json())).not.toContain(title);
+        const body = await (await listed).json();
+        const list = Array.isArray(body) ? body : body.campaigns;
+        expect(Array.isArray(list), 'máy chủ phải trả danh sách banner').toBe(true);
+        expect(JSON.stringify(list)).not.toContain(title);
       }).toPass({ timeout: 60_000 });
       await expect(page.locator('[data-home-block="suggest"]')).toBeVisible({ timeout: 30_000 });
       await expect(carousel).toHaveCount(0);
