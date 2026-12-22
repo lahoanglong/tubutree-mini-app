@@ -115,6 +115,8 @@ export function ContentKitSheet({
                     key={i}
                     src={src}
                     alt={data.productName}
+                    loading="lazy"
+                    decoding="async"
                     style={{ width: 72, height: 72, borderRadius: 'var(--radius-media)', objectFit: 'cover', flexShrink: 0 }}
                     onError={hideBrokenImage}
                   />

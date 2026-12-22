@@ -243,29 +243,37 @@ export class GameService {
     return this.prisma.$transaction(async (tx) => {
       // Khoá dòng user TRƯỚC khi đọc số dư và điểm đang khoá (cùng quy ước buyTree/redeemReward/reverseOrderPoints:
       // user rồi mới tới sổ): trả hàng song song xếp hàng ở đây thay vì chen giữa lúc đã đọc "dùng được" và lúc trừ.
-      const [bal] = await tx.$queryRaw<{ pointsBalance: number; pointsMarketplaceBalance: number }[]>`
-        SELECT "pointsBalance", "pointsMarketplaceBalance" FROM "users" WHERE "id" = ${userId} FOR UPDATE`;
+      const [bal] = await tx.$queryRaw<{ pointsBalance: number; pointsMarketplaceBalance: number; bonusSpins?: number }[]>`
+        SELECT "pointsBalance", "pointsMarketplaceBalance",
+               COALESCE((SELECT "bonusSpins" FROM "game_profiles" WHERE "userId" = ${userId}), 0) AS "bonusSpins"
+        FROM "users" WHERE "id" = ${userId} FOR UPDATE`;
       // Đã giữ khoá dòng user: lượt song song cùng khoá xếp hàng ở đây rồi thấy kết quả của lượt đầu.
       if (key) {
         const prior = await tx.gameActionKey.findUnique({ where: { userId_action_key: { userId, action: 'spin', key } }, select: { result: true } });
         if (prior) return { ...(prior.result as unknown as SpinOutcome), replayed: true as const };
       }
-      const lock = await loyalty.lockedOrderPoints(userId, new Date(), tx, windowDays);
-      if (Math.max(0, (bal?.pointsBalance ?? 0) - lock.locked) < cost) {
-        // Điểm sàn (W42) không quay thưởng được: khách thấy tổng đủ mà bị từ chối thì câu báo nói rõ.
-        throw new BadRequestException(
-          withMarketplaceNote(
-            lock.locked > 0 ? `${notEnough} Một phần điểm chưa dùng được: ${loyalty.lockedPointsMessage(lock)}.` : notEnough,
-            bal?.pointsMarketplaceBalance,
-          ),
-        );
+      // Lượt quay tặng (thưởng giới thiệu) dùng trước, không trừ Điểm Xanh. Số đọc dưới khoá dòng user nên các lượt quay của cùng khách xếp hàng;
+      // thưởng giới thiệu chỉ cộng thêm. Vượt trần ngày bên dưới thì cả tx rollback và lượt tặng được trả lại.
+      const usedBonus = Number(bal?.bonusSpins ?? 0) > 0;
+      if (usedBonus) await tx.gameProfile.update({ where: { userId }, data: { bonusSpins: { decrement: 1 } } });
+      if (!usedBonus) {
+        const lock = await loyalty.lockedOrderPoints(userId, new Date(), tx, windowDays);
+        if (Math.max(0, (bal?.pointsBalance ?? 0) - lock.locked) < cost) {
+          // Điểm sàn (W42) không quay thưởng được: khách thấy tổng đủ mà bị từ chối thì câu báo nói rõ.
+          throw new BadRequestException(
+            withMarketplaceNote(
+              lock.locked > 0 ? `${notEnough} Một phần điểm chưa dùng được: ${loyalty.lockedPointsMessage(lock)}.` : notEnough,
+              bal?.pointsMarketplaceBalance,
+            ),
+          );
+        }
+        // Trừ điểm ATOMIC (gte phí + điểm khoá) trong transaction — lưới an toàn cuối nếu số dư đổi giữa hai câu.
+        const dec = await tx.user.updateMany({
+          where: { id: userId, pointsBalance: { gte: cost + lock.locked } },
+          data: { pointsBalance: { decrement: cost } },
+        });
+        if (dec.count === 0) throw new BadRequestException(notEnough);
       }
-      // Trừ điểm ATOMIC (gte phí + điểm khoá) trong transaction — lưới an toàn cuối nếu số dư đổi giữa hai câu.
-      const dec = await tx.user.updateMany({
-        where: { id: userId, pointsBalance: { gte: cost + lock.locked } },
-        data: { pointsBalance: { decrement: cost } },
-      });
-      if (dec.count === 0) throw new BadRequestException(notEnough);
       // Đếm SAU khi đã giữ khoá dòng user (FOR UPDATE ở trên, giữ tới hết tx): các lượt quay song song của cùng user
       // xếp hàng ở khoá, và (READ COMMITTED) mỗi câu lệnh mới thấy lượt quay mà tx trước đã commit — không thể cùng
       // đọc "còn lượt" rồi cùng vượt trần.
@@ -277,9 +285,11 @@ export class GameService {
           dailyLimit > 0 ? `Bạn đã quay đủ ${dailyLimit} lượt hôm nay. Hẹn bạn ngày mai nhé!` : 'Vòng quay đang tạm đóng.',
         );
       }
-      await tx.pointsTransaction.create({
-        data: { userId, delta: -cost, reason: 'GAME_SPIN_COST', refType: 'GAME' },
-      });
+      if (!usedBonus) {
+        await tx.pointsTransaction.create({
+          data: { userId, delta: -cost, reason: 'GAME_SPIN_COST', refType: 'GAME' },
+        });
+      }
 
       let rewardRefId: string | null = null;
       let coupon: { code: string; minOrder: number; expiresAt: Date } | undefined;

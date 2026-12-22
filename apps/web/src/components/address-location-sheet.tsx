@@ -1,5 +1,6 @@
 'use client';
 
+import { RowListSkeleton } from '@/components/ui/skeleton';
 import { useEffect, useState } from 'react';
 import { AlertTriangle, Check } from 'lucide-react';
 import { geoOptionKey } from '@tubutree/app-core/geo-option';
@@ -78,7 +79,7 @@ export function AddressLocationSheet({
           data-testid="address-location-list"
           className="mt-2"
         >
-          {status === 'loading' && <p className="px-1 py-3 text-sm text-stone-600">Đang tải…</p>}
+          {status === 'loading' && <RowListSkeleton label="Đang tải…" count={3} rowHeight={44} className="px-1 py-2" />}
           {status === 'error' && (
             <div
               role="alert"

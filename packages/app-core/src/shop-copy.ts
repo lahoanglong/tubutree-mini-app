@@ -74,6 +74,17 @@ export const SHOP_COPY: Record<string, string> = {
   'order.timeline.delivered': 'Hoàn tất',
   'order.timeline.cancelled': 'Đã huỷ',
   'order.timeline.returned': 'Đã hoàn trả',
+  // Các kiện của một lần đặt tách theo nơi giao (commerce/parcel-timeline.ts); dùng ở chi tiết đơn Mini App và web
+  'parcel.title': 'Các kiện của lần đặt', // tối đa 28 ký tự
+  'parcel.kind.tubu': 'Kiện Tubu Tree', // tối đa 20
+  'parcel.kind.food': 'Kiện Thực phẩm', // tối đa 20
+  'parcel.kind.flower': 'Kiện Hoa', // tối đa 20
+  'parcel.eta.date': 'Dự kiến giao {date}', // tối đa 24
+  'parcel.eta.flowerSlot': 'Giao {date}, khung {slot}', // tối đa 36
+  'parcel.eta.flowerDay': 'Giao {date}', // tối đa 16
+  'parcel.today': 'hôm nay', // tối đa 8
+  'parcel.here': 'Đang xem', // tối đa 12
+  'parcel.open': 'Xem kiện {code}', // tối đa 24
   // Nút chép thông tin đơn và đoạn tóm tắt khách dán vào Zalo
   'order.copy.button': 'Sao chép thông tin đơn',
   'order.copy.done': 'Đã sao chép',

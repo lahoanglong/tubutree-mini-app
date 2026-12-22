@@ -65,3 +65,4 @@ export * from './subscribe-save';
 export * from './meal-kit';
 export * from './zone-checker';
 export * from './cross-zone-discover';
+export * from './parcel';

@@ -394,6 +394,7 @@ function GameBody() {
           <div id="game-wheel">
           <LuckyWheelCard
             cost={profile?.spinCostPoints ?? 10_000}
+            bonusSpins={profile?.bonusSpins}
             points={wheelPoints}
             onEarnPoints={() => router.push(POINTS_PATH)}
             onSpin={handleSpin}

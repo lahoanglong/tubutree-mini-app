@@ -80,6 +80,11 @@ describe('danh sách điều khiển', () => {
     expect([num('growth.referral_monthly_cap').min, num('growth.referral_monthly_cap').max, num('growth.referral_monthly_cap').fallback]).toEqual([0, 1_000, 10]);
   });
 
+  it('lượt quay tặng khi mời bạn: mặc định 0 (tắt) như máy chủ, biên 0–10 trùng REFERRAL_SPINS_MAX, sửa được khi chưa có dòng', () => {
+    const spins = num('growth.referral_spins');
+    expect([spins.min, spins.max, spins.fallback, spins.needsRow]).toEqual([0, 10, 0, undefined]);
+  });
+
   it('mốc đơn đầu ghi đúng cơ sở máy chủ tính (orders.subtotal, w8-02 MINOR 7): tiền hàng như mốc freeship, không phải tổng khách trả', () => {
     const min = num('growth.referral_first_order_min');
     expect(min.label).toBe('Thưởng đơn đầu: tiền hàng tối thiểu');

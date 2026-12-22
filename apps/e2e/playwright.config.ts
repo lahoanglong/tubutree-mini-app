@@ -208,12 +208,14 @@ const allProjects: NonNullable<PlaywrightTestConfig['projects']> = [
 // CI chia việc (e2e.yml): E2E_SPLIT=main chạy mọi project trừ chuỗi ghi DB (chia shard được); E2E_SPLIT=db chạy riêng chuỗi đó trên runner và DB của nó,
 // nên không cần dependencies (để nguyên thì shard nào dính project DB sẽ chạy lại toàn bộ web khách trước).
 const isDbProject = (p: { testMatch?: unknown }) => DB_SPECS.includes(p.testMatch as RegExp);
+// Vòng quay trên API thật chỉ chạy khi web-gate đã bật cờ trong DB tạm (E2E_WHEEL_ON=1); không có cờ thì cả 7 ca chỉ bỏ qua, làm lệch mốc ca bỏ qua.
+const enabledProjects = allProjects.filter((p) => p.testMatch !== WHEEL_DB_SPEC || process.env.E2E_WHEEL_ON === '1');
 const splitProjects =
   process.env.E2E_SPLIT === 'main'
-    ? allProjects.filter((p) => !isDbProject(p))
+    ? enabledProjects.filter((p) => !isDbProject(p))
     : process.env.E2E_SPLIT === 'db'
-      ? allProjects.filter(isDbProject).map((p) => ({ ...p, dependencies: [] }))
-      : allProjects;
+      ? enabledProjects.filter(isDbProject).map((p) => ({ ...p, dependencies: [] }))
+      : enabledProjects;
 
 export default defineConfig({
   testDir: './tests',

@@ -1,5 +1,6 @@
 'use client';
 
+import { RowListSkeleton } from '@/components/ui/skeleton';
 import { useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { useSearchParams } from 'next/navigation';
@@ -75,9 +76,7 @@ const EmptyState = dynamic(() => import('@/components/mini/empty-state').then((m
 /** Chờ và lỗi của danh sách đánh giá: dùng chung cho danh sách đầy đủ và kết quả chip lọc. */
 function ListLoading() {
   return (
-    <p aria-busy="true" className="mt-3 text-sm text-[color:var(--color-text-secondary)]">
-      Đang tải đánh giá…
-    </p>
+    <RowListSkeleton label="Đang tải đánh giá…" count={2} rowHeight={96} busy />
   );
 }
 

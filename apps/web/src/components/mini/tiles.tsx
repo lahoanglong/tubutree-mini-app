@@ -40,7 +40,7 @@ export function Avatar({ src, fallback, size = 44 }: { src?: string | null; fall
   return (
     <div style={{ width: size, height: size, borderRadius: '50%', overflow: 'hidden', background: 'var(--color-action-primary-bg)', display: 'flex', alignItems: 'center', justifyContent: 'center', flex: '0 0 auto' }}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      {src ? <img src={src} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} onError={hideBrokenImage} /> : <Heading variant="title-sm" as="span" tone="inverse">{fallback.charAt(0).toUpperCase()}</Heading>}
+      {src ? <img src={src} alt="" loading="lazy" decoding="async" style={{ width: '100%', height: '100%', objectFit: 'cover' }} onError={hideBrokenImage} /> : <Heading variant="title-sm" as="span" tone="inverse">{fallback.charAt(0).toUpperCase()}</Heading>}
     </div>
   );
 }

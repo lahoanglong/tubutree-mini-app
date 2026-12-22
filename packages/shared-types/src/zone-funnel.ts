@@ -2,6 +2,7 @@
  * Phễu thanh toán theo khu (thẻ Tổng quan của Admin) và khoá `checkout_started.zones` mà Mini App, web gửi. Tách khỏi `analytics.ts` để
  * Mini App chỉ kéo phần này vào gói của màn thanh toán (tải lười), không vào gói đầu.
  */
+import { zoneOfLine } from './zone-delivery';
 
 /** Ba khu bán hàng: Gia dụng Tubu Tree (giao toàn quốc), Thực phẩm Chợ Deli và Hoa La Vie Est Belle (hai khu chỉ giao TP.HCM). Thứ tự cố định. */
 export const SHOP_ZONES = ['household', 'food', 'flower'] as const;
@@ -12,9 +13,7 @@ export type ShopZone = (typeof SHOP_ZONES)[number];
  * Cờ dòng do máy chủ gắn (`flowerLine`, `foodLine`); dòng không có cờ là Gia dụng. Không có dòng nào thì không gửi khoá.
  */
 export function checkoutZonesProp(lines: readonly { flowerLine?: boolean; foodLine?: boolean }[]): string | undefined {
-  const has = new Set<ShopZone>(lines.map((l) => (l.flowerLine ? 'flower' : l.foodLine ? 'food' : 'household')));
-  const zones = SHOP_ZONES.filter((z) => has.has(z));
-  return zones.length > 0 ? zones.join('+') : undefined;
+  return SHOP_ZONES.filter((z) => lines.some((l) => (zoneOfLine(l) ?? 'household') === z)).join('+') || undefined;
 }
 
 /** `zones` đúng khuôn `checkoutZonesProp` trả: 1–3 khu khác nhau, đúng thứ tự, không khoảng trắng. Máy chủ dùng để bỏ giá trị lạ từ client. */
