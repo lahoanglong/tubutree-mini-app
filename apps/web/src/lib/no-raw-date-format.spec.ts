@@ -41,6 +41,7 @@ const DATE_API_EXCEPTIONS: Record<string, string> = {
 const NUMBER_TO_LOCALE_STRING: Record<string, { count: number; why: string }> = {
   'app/tai-khoan/page.tsx': { count: 1, why: 'points.total (tổng Điểm Xanh ở ô thống kê đầu trang)' },
   'app/admin/hieu-qua-khuyen-mai/promo-roi-board.tsx': { count: 9, why: 'phần trăm, doanh thu trên mỗi đồng chi, số người quay / có đơn, số đơn và chênh lệch, hệ số tăng trưởng nền (ngày đi qua rangeText/formatUpdatedAt)' },
+  'app/admin/chien-dich-vong-quay/campaign-manager.tsx': { count: 6, why: 'tiền (vnd), phần trăm (pct, tổng tỉ lệ), lượt quay, người chơi, đơn có quà' },
   'app/admin/catalog-hygiene-card.tsx': { count: 2, why: 'số sản phẩm đã quét / số lỗi còn mở ở dòng trạng thái lượt quét (giờ quét đi qua formatDateTime)' },
   'app/admin/growth-hub/growth-winback.tsx': { count: 2, why: 'số khách đủ điều kiện / trần khách mỗi lượt (số, không phải ngày)' },
   'app/tai-khoan/orders-section.tsx': { count: 2, why: 'số đơn đang hiển thị / tổng số đơn' },

@@ -2749,7 +2749,10 @@ describe('admin/page — tab Câu hỏi thường gặp', () => {
   const FAQ = { id: 'f1', category: 'Vận chuyển', question: 'Ship bao lâu?', answer: '2-3 ngày', sortOrder: 2, isActive: true };
   const openFaqs = async () => {
     window.history.replaceState(null, '', '/admin?tab=faqs');
-    return mount();
+    const opened = await mount();
+    // Tab tải lười: máy CI chậm cần hơn một nhịp flush.
+    await waitFor(() => opened.container.querySelector('h2') !== null);
+    return opened;
   };
 
   it('form thêm: tiêu đề font-display, ghi chú stone-500, ô nhập 44px, khoá tới khi có câu hỏi + trả lời, gửi đúng dữ liệu', async () => {

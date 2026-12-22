@@ -15,7 +15,7 @@ function ParcelRow({ card, onOpen }: { card: ParcelCard; onOpen: (code: string) 
           <Text variant="body-sm" as="div" style={{ fontWeight: 600 }}>
             {card.title}
           </Text>
-          <Text variant="caption" tone={card.current ? 'primary' : 'secondary'} as="div" numeric style={{ whiteSpace: 'nowrap' }}>
+          <Text variant="caption" tone={card.current ? 'primary' : 'secondary'} as="div" numeric>
             {card.current ? `${card.code} · ${fillCopy('parcel.here')}` : card.code}
           </Text>
         </Box>
