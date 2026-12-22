@@ -1,4 +1,5 @@
 import { PrismaService } from '../../src/prisma/prisma.service';
+import { DataRetentionService } from '../../src/modules/data-retention/data-retention.service';
 import type { SystemConfigService } from '../../src/modules/system-config/system-config.service';
 import { RewardPointsService } from '../../src/modules/wallet/reward-points.service';
 import { createOrder, createUser, randCode, warmPool } from './helpers';
@@ -161,6 +162,81 @@ describe('Chống tự mời ở thưởng giới thiệu đơn thứ hai (real 
     await order(referee.id, 1, street);
     expect(await service(ON).grantReferralOrderReward(referee.id)).toBe(false);
     expect(await balance(referrer.id)).toBe(REWARD);
+  });
+
+  /** Phiên khách `guest` đã bị chặn rồi gộp vào tài khoản `target`: đơn chuyển sang target như account-merge-core làm. */
+  async function blockedGuestMergedInto(targetReferrerId: string, referrer: { id: string }) {
+    const shared = home();
+    const saved = await prisma.address.create({ data: { userId: referrer.id, ...address(shared) } });
+    const guest = await createUser(prisma, { zaloId: `guest_${randCode(10)}`, referredById: referrer.id });
+    await order(guest.id, 5, shared);
+    await order(guest.id, 4, shared);
+    expect(await service(ON).grantReferralOrderReward(guest.id)).toBe(false);
+    await prisma.address.delete({ where: { id: saved.id } });
+    const target = await createUser(prisma, { phone: phone(), referredById: targetReferrerId });
+    await prisma.order.updateMany({ where: { userId: guest.id }, data: { userId: target.id } });
+    await prisma.user.update({ where: { id: guest.id }, data: { mergedIntoId: target.id } });
+    await order(target.id, 1, home());
+    return target;
+  }
+
+  it('cờ BẬT: phiên khách đã bị chặn gộp vào tài khoản cùng người mời → dấu chặn đi theo, không được xét lại', async () => {
+    const { referrer } = await pair();
+    const target = await blockedGuestMergedInto(referrer.id, referrer);
+    expect(await service(ON).grantReferralOrderReward(target.id)).toBe(false);
+    expect(await balance(referrer.id)).toBe(0);
+  });
+
+  it('cờ BẬT: phiên khách bị chặn với người mời khác → không chặn oan người mời thật của tài khoản đích', async () => {
+    const { referrer } = await pair();
+    const { referrer: realReferrer } = await pair();
+    const target = await blockedGuestMergedInto(realReferrer.id, referrer);
+    expect(await service(ON).grantReferralOrderReward(target.id)).toBe(true);
+    expect(await balance(realReferrer.id)).toBe(REWARD);
+    expect(await balance(referrer.id)).toBe(0);
+  });
+
+  it('cờ BẬT: hai lần xét song song cùng một cặp phạm luật → không cấp, đúng một sự kiện', async () => {
+    const { referrer, referee, street } = await pair();
+    await order(referee.id, 5, street);
+    await order(referee.id, 2, street);
+    const svc = service(ON);
+    expect(await Promise.all([svc.grantReferralOrderReward(referee.id), svc.grantReferralOrderReward(referee.id)])).toEqual([false, false]);
+    expect(await balance(referrer.id)).toBe(0);
+    expect(await newEvents()).toHaveLength(1);
+  });
+
+  it('tắt cờ sau khi đã chặn: cặp được thưởng như luật cũ ở lần xét sau', async () => {
+    const { referrer, referee, street } = await pair();
+    await order(referee.id, 5, street);
+    await order(referee.id, 2, street);
+    expect(await service(ON).grantReferralOrderReward(referee.id)).toBe(false);
+    expect(await service().grantReferralOrderReward(referee.id)).toBe(true);
+    expect(await balance(referrer.id)).toBe(REWARD);
+  });
+
+  it('dọn sự kiện quá hạn: giữ dấu chặn thật, chỉ xoá dòng đếm lúc cờ tắt', async () => {
+    const old = new Date(Date.now() - 400 * DAY);
+    const date = new Date(new Date(old.getTime() + 7 * 3600_000).toISOString().slice(0, 10));
+    await prisma.retentionDailySnapshot.upsert({
+      where: { date },
+      create: { date, newBuyers: 0, activeBuyers: 0, ordersCount: 0, ordersPerBuyerMtd: 0, dauProxyRefreshToken: 0 },
+      update: {},
+    });
+    await prisma.funnelDailySnapshot.upsert({
+      where: { date_step_entrySource: { date, step: 'sessions', entrySource: 'web' } },
+      create: { date, step: 'sessions', entrySource: 'web', count: 0 },
+      update: {},
+    });
+    const event = (enforced: boolean) =>
+      prisma.analyticsEvent.create({
+        data: { eventId: `it-${randCode(16)}`, eventName: EVENT, platform: 'system', occurredAt: old, receivedAt: old, props: { reason: 'ADDRESS', enforced } },
+      });
+    const kept = await event(true);
+    const counted = await event(false);
+    await new DataRetentionService(prisma, { get: async (_key: string, fallback?: unknown) => fallback } as unknown as SystemConfigService).runAll();
+    expect(await prisma.analyticsEvent.findUnique({ where: { id: counted.id } })).toBeNull();
+    expect(await prisma.analyticsEvent.findUnique({ where: { id: kept.id } })).not.toBeNull();
   });
 
   describe('trần tháng', () => {
