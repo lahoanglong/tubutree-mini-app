@@ -38,6 +38,23 @@ describe('PurchaseFunnelSourceBlock', () => {
     expect(orderRatePct(dto('source').rows[2]!)).toBeNull();
   });
 
+  it.each([
+    ['google', 'Google'],
+    ['coccoc', 'Cốc Cốc'],
+    ['bing', 'Bing'],
+    ['facebook', 'Facebook'],
+    ['instagram', 'Instagram'],
+    ['zalo', 'Zalo'],
+    ['tiktok', 'TikTok'],
+    ['youtube', 'YouTube'],
+    ['chatgpt', 'ChatGPT'],
+    ['perplexity', 'Perplexity'],
+    ['blog', 'Blog Tubu Tree'],
+    ['web-khac', 'Trang web khác'],
+  ])('nguồn suy ra từ trang giới thiệu: %s hiện "%s"', (key, label) => {
+    expect(sourceLabel(key)).toBe(label);
+  });
+
   it('gọi đúng cửa sổ và cách chia; vẽ từng kênh kèm dòng "Các nguồn còn lại"', async () => {
     const { api, container } = await mount({ '/admin/analytics/funnel-by-source': (init) => ({ body: dto('source') }) });
     expect(api.calls[0]!.url).toContain('/admin/analytics/funnel-by-source?window=d7&by=source');

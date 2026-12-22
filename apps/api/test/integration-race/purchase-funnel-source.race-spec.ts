@@ -66,6 +66,15 @@ describe('countFunnelBySource (real Postgres)', () => {
     expect(tet.steps).toEqual({ product_viewed: 1, add_or_buy: 1, checkout_started: 1, place_order_click: 1, order_placed: 1 });
   });
 
+  it('mọi nguồn web suy ra từ trang giới thiệu có dòng riêng, không bị dồn vào "(nguồn khác)" khi các nguồn có mã vẫn chạy', async () => {
+    const inferred = ['google', 'coccoc', 'bing', 'facebook', 'instagram', 'zalo', 'tiktok', 'youtube', 'chatgpt', 'perplexity', 'blog', 'web-khac'];
+    for (const [i, source] of inferred.entries()) await ev(`pfs-R${i}`, 'product_viewed', 20 + i, { entrySource: source });
+    const out = await countFunnelBySource(prisma, window.since, window.until, 'source');
+    const keys = out.rows.map((r) => r.key);
+    expect(inferred.filter((source) => !keys.includes(source))).toEqual([]);
+    for (const source of inferred) expect(out.rows.find((r) => r.key === source)!.steps.product_viewed).toBeGreaterThanOrEqual(1);
+  });
+
   it('tổng phiên các kênh bằng tổng phiên của phễu chính trong cùng cửa sổ', async () => {
     const out = await countFunnelBySource(prisma, window.since, window.until, 'source');
     const total = out.rows.reduce((a, r) => a + r.sessions, 0) + (out.other?.sessions ?? 0);
