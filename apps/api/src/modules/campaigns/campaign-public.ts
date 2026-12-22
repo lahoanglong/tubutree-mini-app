@@ -2,6 +2,7 @@ import { Logger } from '@nestjs/common';
 import type { Campaign, CampaignAudience, CampaignLinkType, CampaignPlacement, Prisma } from '@prisma/client';
 import { CAMPAIGN_WHEEL_TARGET } from '@tubutree/shared-types';
 import type { PrismaService } from '../../prisma/prisma.service';
+import { safeErrorText } from '../../common/prisma-log-safe';
 import { publicImage } from '../../common/public-image';
 import { hidesRestrictedProducts } from '../../common/client-channel';
 import { PUBLIC_PRODUCT_WHERE } from '../catalog/public-product';
@@ -100,7 +101,7 @@ async function onlyOpenWheelBanners<R extends BannerRow>(prisma: BannerPrisma, c
   const event =
     seasonalEvent && config
       ? await findActiveWheelEvent({ seasonalEvent }, config, now).catch((err: unknown) => {
-          logger.warn(`Không đọc được sự kiện quay quà, tạm bỏ banner trỏ tới nó: ${err instanceof Error ? err.message : String(err)}`);
+          logger.warn(`Không đọc được sự kiện quay quà, tạm bỏ banner trỏ tới nó: ${safeErrorText(err)}`);
           return null;
         })
       : null;
