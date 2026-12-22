@@ -71,6 +71,8 @@ export interface StreakRepairResult {
   totalSeeds: number;
 }
 export interface SpinResult {
+  /** true: kết quả của lượt trước (khoá cũ), không phải lượt quay mới. */
+  replayed?: boolean;
   prize: {
     id: string;
     name: string;
@@ -114,7 +116,9 @@ export const buyStreakFreeze = (http: HttpClient) =>
   http.post<StreakFreezeResult>('/game/streak-freeze/buy');
 export const repairStreak = (http: HttpClient) =>
   http.post<StreakRepairResult>('/game/streak/repair');
-export const spin = (http: HttpClient) => http.post<SpinResult>('/game/spin');
+/** Nơi gọi giữ khoá cho mỗi ý định quay: gửi lại sau khi mất phản hồi phải dùng đúng khoá cũ, vì lần trước có thể đã trừ điểm. */
+export const spin = (http: HttpClient, idempotencyKey: string) =>
+  http.post<SpinResult>('/game/spin', undefined, { headers: { 'Idempotency-Key': idempotencyKey } });
 export const getTodayQuiz = (http: HttpClient) => http.get<QuizItem[]>('/game/quiz/today');
 export const answerQuiz = (http: HttpClient, id: string, choice: number) =>
   http.post<AnswerResult>(`/game/quiz/${id}/answer`, { choice });

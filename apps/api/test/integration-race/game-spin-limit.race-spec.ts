@@ -33,7 +33,10 @@ describe('GameService.spin daily limit race (real Postgres)', () => {
     // Config PHẢI có trước lần get() đầu (SystemConfigService cache 60s).
     await setConfig(prisma, 'game.spin_buy_cost_points', COST);
     await setConfig(prisma, 'game.spin_buy_daily_limit', LIMIT);
-    await setConfig(prisma, 'game.spin_prizes', [{ id: 'none', name: 'Chúc may mắn', weight: 1, rewardType: 'NONE', value: 0 }]);
+    await setConfig(prisma, 'game.spin_prizes', [
+      { id: 'none', name: 'Chúc may mắn', weight: 1, rewardType: 'NONE', value: 0 },
+      { id: 'none-2', name: 'Hẹn lần sau', weight: 1, rewardType: 'NONE', value: 0 },
+    ]);
   });
 
   afterAll(async () => {
@@ -79,5 +82,34 @@ describe('GameService.spin daily limit race (real Postgres)', () => {
     expect(s.rejected).toHaveLength(2);
     const after = await prisma.user.findUniqueOrThrow({ where: { id: user.id } });
     expect(after.pointsBalance).toBe(1000 - LIMIT * COST);
+  });
+
+  const ledger = async (userId: string) => ({
+    spins: await prisma.gameSpin.count({ where: { userId } }),
+    costs: await prisma.pointsTransaction.count({ where: { userId, reason: 'GAME_SPIN_COST' } }),
+    balance: (await prisma.user.findUniqueOrThrow({ where: { id: userId } })).pointsBalance,
+  });
+
+  it('mất phản hồi rồi gửi lại cùng Idempotency-Key: chỉ trừ điểm một lần, trả lại giải cũ; khoá khác mới trừ tiếp', async () => {
+    const user = await createUser(prisma, { pointsBalance: 1000 });
+    // Lần gửi lại mà bốc giải mới thì ra 'none-2', khác giải đầu.
+    const random = jest.spyOn(Math, 'random').mockReturnValue(0.1);
+    const first = await game.spin(user.id, 'web-spin-key-A');
+    random.mockReturnValue(0.9);
+    const again = await game.spin(user.id, 'web-spin-key-A');
+    random.mockRestore();
+    expect(first.prize.id).toBe('none');
+    expect(again).toEqual({ ...first, replayed: true });
+    expect(await ledger(user.id)).toEqual({ spins: 1, costs: 1, balance: 1000 - COST });
+
+    await game.spin(user.id, 'web-spin-key-B');
+    expect(await ledger(user.id)).toEqual({ spins: 2, costs: 2, balance: 1000 - 2 * COST });
+  });
+
+  it('5 yêu cầu song song cùng Idempotency-Key (lần đầu còn đang xử lý): một lượt quay thật, một lần trừ', async () => {
+    const user = await createUser(prisma, { pointsBalance: 1000 });
+    const results = await Promise.all(Array.from({ length: 5 }, () => game.spin(user.id, 'web-spin-key-C')));
+    expect(results.filter((r) => !('replayed' in r))).toHaveLength(1);
+    expect(await ledger(user.id)).toEqual({ spins: 1, costs: 1, balance: 1000 - COST });
   });
 });

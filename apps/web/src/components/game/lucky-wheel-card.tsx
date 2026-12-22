@@ -14,7 +14,7 @@ export function LuckyWheelCard({
   points: number | null;
   onEarnPoints: () => void;
   onSpin: () => Promise<SpinResult>;
-  onResult: (prize: SpinResult['prize'] | null) => void;
+  onResult: (prize: SpinResult['prize'] | null, replayed?: boolean) => void;
 }) {
   return (
     <GameCard title="Vòng quay may mắn" icon={FerrisWheel}>
