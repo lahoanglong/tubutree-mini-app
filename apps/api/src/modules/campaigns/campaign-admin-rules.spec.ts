@@ -49,6 +49,9 @@ describe('normalizeLink', () => {
       expect(() => normalizeLink(type, slug(cap + 1))).toThrow(BadRequestException);
     }
   });
+  it('nhận đích trang quay quà của vòng quay sự kiện', () => {
+    expect(normalizeLink('URL_INTERNAL', '/quay-qua')).toBe('/quay-qua');
+  });
   it('đích nội bộ chỉ nhận giá trị trong danh sách chung CAMPAIGN_INTERNAL_TARGETS', () => {
     for (const t of CAMPAIGN_INTERNAL_TARGETS) expect(normalizeLink('URL_INTERNAL', ` ${t.value} `)).toBe(t.value);
     expect(normalizeLink('URL_INTERNAL', '/offers')).toBe('/offers');

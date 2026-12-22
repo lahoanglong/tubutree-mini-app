@@ -56,6 +56,14 @@ describe('CampaignsService.listPublic', () => {
     await svc.listPublic('OFFERS_TOP', 'NEW');
     expect(prisma.campaign.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({ placement: 'OFFERS_TOP', isActive: true, audience: { in: ['ALL', 'NEW'] } }) }));
   });
+  it.each<[boolean, string[]]>([[true, ['c1']], [false, []]])('banner quay quà theo cờ event_wheel.enabled = %p', async (flag, ids) => {
+    const prisma = {
+      campaign: { findMany: jest.fn().mockResolvedValue([campaign({ linkType: 'URL_INTERNAL', linkValue: '/quay-qua' })]) },
+      seasonalEvent: { findFirst: jest.fn().mockResolvedValue({ slug: 'noel', endsAt: new Date('2099-01-01T00:00:00Z') }) },
+    };
+    const svc = new CampaignsService(prisma as never, {} as never, { get: jest.fn(async () => flag) } as never);
+    expect((await svc.listPublic('HOME_TOP')).map((b) => b.id)).toEqual(ids);
+  });
 });
 
 describe('CampaignsService.listPublicSlugs', () => {

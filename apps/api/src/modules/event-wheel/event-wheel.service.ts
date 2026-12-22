@@ -28,6 +28,7 @@ import { gameCouponCode } from '../game/game-coupon-code';
 import { applyPointsDelta } from '../loyalty/points-ledger';
 import { LoyaltyService } from '../loyalty/loyalty.service';
 import { SystemConfigService } from '../system-config/system-config.service';
+import { findActiveWheelEvent } from './active-wheel-event';
 import {
   DAILY_CHECKIN,
   EVENT_WHEEL_ENABLED_KEY,
@@ -275,13 +276,7 @@ export class EventWheelService {
       (c) => (this.activeCache = c),
       GUEST_CACHE_MS,
       async () => {
-        if (!(await this.enabled())) return { slug: null };
-        const now = new Date();
-        const event = await this.prisma.seasonalEvent.findFirst({
-          where: { isActive: true, startsAt: { lte: now }, endsAt: { gt: now } },
-          orderBy: [{ startsAt: 'desc' }, { id: 'asc' }],
-          select: { slug: true },
-        });
+        const event = await findActiveWheelEvent(this.prisma, this.config, new Date());
         return { slug: event?.slug ?? null };
       },
     );
