@@ -244,7 +244,7 @@ export function WheelFace({
   );
 }
 
-/** Hình lớn trên thẻ trúng cho giải không phải quà hiện vật: đồng xu, cỏ bốn lá, vé hoặc +1. */
+/** Hình lớn trên thẻ trúng cho giải không phải quà hiện vật: đồng tiền, cỏ bốn lá, vé hoặc +1. */
 export function PrizeMedallion({ type }: { type: WheelPrizeType }) {
   return (
     <svg viewBox="-26 -26 52 52" aria-hidden="true" style={{ display: 'block', margin: '0 auto .75rem', width: '6rem', height: '6rem' }}>

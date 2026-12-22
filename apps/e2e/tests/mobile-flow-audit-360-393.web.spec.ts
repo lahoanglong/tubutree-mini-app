@@ -38,7 +38,9 @@ const fixed = (p: string) => async () => p;
 
 const SCREENS: Screen[] = [
   { name: 'Trang chủ', path: fixed('/'), ready: '[data-ds="product-tile"]', serverData: true, setup: (api) => { mockDiscovery(api, { returning: true }); api.get('/flash-sales/active', []); } },
-  { name: 'Khu Thực phẩm', path: fixed('/thuc-pham'), ready: '[data-zone-market]', serverData: true, setup: (api) => { api.get('/flash-sales/active', []); api.allowUnmocked(); } },
+  { name: 'Khu Thực phẩm', path: fixed('/thuc-pham'), ready: '[data-zone-market]', serverData: true,
+    // Ảnh món là ảnh của ERP Chợ Deli đi qua /img: bài đo khung và vùng chạm, không cần tệp ảnh.
+    setup: (api) => { api.get('/flash-sales/active', []); api.allowUnmocked('GET /img', 'GET /products/image/images/:dir/:file'); } },
   {
     name: 'Chi tiết sản phẩm', ready: 'button:enabled:visible:has-text("Mua ngay")', serverData: true, setup: (api) => mockDiscovery(api),
     path: async (request) => { const slug = await firstProductSlug(request); return slug ? `/san-pham/${slug}` : null; },
