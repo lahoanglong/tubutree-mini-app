@@ -707,7 +707,9 @@ describe('cấu hình cutover', () => {
     const activeLines = vhost.split('\n').filter((line) => !line.trimStart().startsWith('#'));
     expect(activeLines.some((line) => /includeSubDomains|preload/.test(line))).toBe(false);
     expect(vhost).toContain('ProxyPass / http://127.0.0.1:14000/ ttl=30');
-    const blogAt = vhost.indexOf('RewriteRule ^/([0-9]{4}/[0-9]{2}/[0-9]{2}/');
+    // Bài /YYYY/MM/DD/ phải tới được middleware: luật ngày tháng ở Apache sẽ bắt bài đã dời sang Cẩm nang đi vòng qua blog.
+    expect(activeLines.some((line) => line.includes('[0-9]{4}'))).toBe(false);
+    const blogAt = vhost.indexOf('RewriteRule ^/((?:blog|feed|comments/feed)');
     expect(blogAt).toBeGreaterThan(-1);
     expect(blogAt).toBeLessThan(vhost.indexOf('ProxyPass / http://127.0.0.1:14000/'));
   });
@@ -727,11 +729,9 @@ describe('cấu hình cutover', () => {
     const vhost = read('ops/vietnix-vhost-apex.conf.cutover');
     const active = vhost.split('\n').filter((line) => !line.trimStart().startsWith('#')).join('\n');
     const exclude = active.indexOf('ProxyPass /wp-content/uploads/ !');
-    const dateMatch = active.indexOf('RewriteRule ^/([0-9]{4}');
     const wpContentRule = active.indexOf('RewriteRule ^/((?:wp-content|wp-includes)/');
     const next = active.indexOf('ProxyPass / http://127.0.0.1:14000/');
     expect(exclude).toBeGreaterThan(-1);
-    expect(exclude).toBeLessThan(dateMatch);
     expect(exclude).toBeLessThan(wpContentRule);
     expect(wpContentRule).toBeLessThan(next);
     expect(active).toContain('RewriteCond %{REQUEST_URI} !^/wp-content/uploads(?:/|$)');
