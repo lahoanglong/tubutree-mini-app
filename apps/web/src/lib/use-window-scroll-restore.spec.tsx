@@ -249,3 +249,98 @@ describe('useWindowScrollRestore', () => {
     expect(y).toBe(6091);
   });
 });
+
+describe('useWindowScrollRestore — neo theo khối đã bấm', () => {
+  let blockAt = 5000;
+  let link: HTMLElement;
+  const wait = (ms: number) =>
+    act(() => {
+      vi.advanceTimersByTime(ms);
+    });
+  const tapAt = (at: number) => {
+    y = at;
+    link.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  };
+  /** Bấm món ở 4600, rời trang, khối phía trên đổi `shift` px, rồi Back. */
+  const leaveAndBack = (shift: number) => {
+    const first = renderHook(() => useWindowScrollRestore('home'));
+    tapAt(4600);
+    y = 0;
+    first.unmount();
+    blockAt += shift;
+    back();
+    return renderHook(() => useWindowScrollRestore('home'));
+  };
+  beforeEach(() => {
+    blockAt = 5000;
+    maxY = 9000;
+    document.body.innerHTML = '<div data-home-block="suggest"><a>món</a></div>';
+    link = document.querySelector('a')!;
+    vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockImplementation(() => maxY + window.innerHeight);
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(() => ({ top: blockAt - y }) as DOMRect);
+    vi.setSystemTime(Date.now() + 10_000);
+  });
+  afterEach(() => {
+    document.body.innerHTML = '';
+  });
+
+  it('khối phía trên mọc thêm 292px: món về đúng chỗ trên màn hình', () => {
+    leaveAndBack(292);
+    expect(blockAt - y).toBe(400);
+  });
+
+  it('khối phía trên thu lại 240px hơn một giây sau khi về: tự kéo theo', () => {
+    leaveAndBack(0);
+    wait(1200);
+    blockAt -= 240;
+    wait(100);
+    expect(blockAt - y).toBe(400);
+  });
+
+  it('khách lăn chuột thì thôi canh', () => {
+    leaveAndBack(0);
+    window.dispatchEvent(new Event('wheel'));
+    y = 1000;
+    wait(500);
+    expect(y).toBe(1000);
+  });
+
+  it('khách đã vuốt từ trước lúc trang gắn JS (chỉ còn touchmove): thôi canh', () => {
+    leaveAndBack(0);
+    window.dispatchEvent(new Event('touchmove'));
+    y = 1000;
+    wait(500);
+    expect(y).toBe(1000);
+  });
+
+  it('bấm giỏ ở thanh đầu trang dính rồi Back: về đúng số px đã cuộn, không bị coi là đã đúng chỗ', () => {
+    document.querySelector<HTMLElement>('[data-home-block]')!.style.position = 'sticky';
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(() => ({ top: 0 }) as DOMRect);
+    leaveAndBack(0);
+    expect(y).toBe(4600);
+  });
+
+  it('chỉ có click (bàn phím, trình đọc màn hình) lúc còn đang canh: thôi canh và ghi vị trí của cú bấm đó', () => {
+    const second = leaveAndBack(100);
+    expect(y).toBe(4700);
+    link.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    y = 0;
+    wait(300);
+    expect(y).toBe(0);
+    second.unmount();
+    expect(sessionStorage.getItem('tubu_scroll_web:home')).toBe('4700');
+  });
+
+  it('mở mới bằng link thì bỏ neo cũ: lần Back sau không dùng lại', () => {
+    leaveAndBack(0).unmount();
+    vi.setSystemTime(Date.now() + 10_000);
+    y = 0;
+    const third = renderHook(() => useWindowScrollRestore('home'));
+    y = 700;
+    window.dispatchEvent(new Event('scroll'));
+    third.unmount();
+    back();
+    renderHook(() => useWindowScrollRestore('home'));
+    expect(y).toBe(700);
+  });
+});

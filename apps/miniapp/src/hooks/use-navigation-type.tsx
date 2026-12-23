@@ -1,7 +1,8 @@
-import { createContext, useContext, type ReactNode } from 'react';
-import { useNavigationType as useRouterNavigationType, type NavigationType } from 'react-router-dom';
+import { createContext, useContext, useRef, type ReactNode } from 'react';
+import { useLocation, useNavigationType as useRouterNavigationType, type NavigationType } from 'react-router-dom';
 
 const NavigationTypeContext = createContext<NavigationType | null>(null);
+const PreviousPathnameContext = createContext<string | null>(null);
 
 /**
  * Loại điều hướng THẬT của lần đổi route gần nhất (PUSH / REPLACE / POP).
@@ -15,7 +16,19 @@ const NavigationTypeContext = createContext<NavigationType | null>(null);
  */
 export function NavigationTypeProvider({ children }: { children: ReactNode }) {
   const type = useRouterNavigationType();
-  return <NavigationTypeContext.Provider value={type}>{children}</NavigationTypeContext.Provider>;
+  const { key, pathname } = useLocation();
+  const trail = useRef({ key, pathname, from: null as string | null });
+  if (trail.current.key !== key) trail.current = { key, pathname, from: trail.current.pathname };
+  return (
+    <NavigationTypeContext.Provider value={type}>
+      <PreviousPathnameContext.Provider value={trail.current.from}>{children}</PreviousPathnameContext.Provider>
+    </NavigationTypeContext.Provider>
+  );
+}
+
+/** Pathname ngay trước lần điều hướng gần nhất; `null` khi chưa điều hướng lần nào hoặc không có provider. */
+export function usePreviousPathname(): string | null {
+  return useContext(PreviousPathnameContext);
 }
 
 /** Không có provider (test dùng MemoryRouter + Routes thường) → lùi về hook của react-router. */
