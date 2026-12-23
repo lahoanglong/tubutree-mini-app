@@ -35,10 +35,11 @@ function balanced(src: string, open: number): string {
   return src.slice(open);
 }
 
-/** Các câu đọc bài (kể cả đếm bài qua quan hệ `articles:`) còn tự lọc status thay vì dùng `publicArticleWhere`. */
+/** Các câu đọc bài (kể cả lọc qua quan hệ `articles:`, `article:`) còn tự lọc status thay vì dùng `publicArticleWhere`, và chỗ so `article.status` thay vì dùng `isPublicArticle`. */
 function rawPublishedReads(src: string): string[] {
-  const calls = [...src.matchAll(/\barticle\s*\.\s*(?:find\w+|count|groupBy|aggregate)\s*\(|\barticles\s*:\s*\{/g)].map((m) => balanced(src, m.index + m[0].length - 1));
-  return calls.filter((c) => /\bstatus\s*:\s*(?:\{[^}]*)?['"`]PUBLISHED/.test(c));
+  const calls = [...src.matchAll(/\barticle\s*\.\s*(?:find\w+|count|groupBy|aggregate)\s*\(|\barticles?\s*:\s*\{/g)].map((m) => balanced(src, m.index + m[0].length - 1));
+  const compared = [...src.matchAll(/\barticle\??\.status\s*[!=]==?\s*['"`]PUBLISHED/g)].map((m) => m[0]);
+  return [...calls.filter((c) => /\bstatus\s*:\s*(?:\{[^}]*)?['"`]PUBLISHED/.test(c)), ...compared];
 }
 
 describe('không nơi nào tự lọc bài đã đăng', () => {
@@ -46,6 +47,9 @@ describe('không nơi nào tự lọc bài đã đăng', () => {
     expect(rawPublishedReads(`p.article.findMany({ where: { id, status: 'PUBLISHED' } })`)).toHaveLength(1);
     expect(rawPublishedReads(`p.article.count({ where: { status: { in: ['PUBLISHED'] } } })`)).toHaveLength(1);
     expect(rawPublishedReads(`_count: { select: { articles: { where: { status: 'PUBLISHED' } } } }`)).toHaveLength(1);
+    expect(rawPublishedReads(`p.articleRedirect.findMany({ where: { article: { status: 'PUBLISHED' } } })`)).toHaveLength(1);
+    expect(rawPublishedReads(`return r?.article.status === 'PUBLISHED' ? r.article : null`)).toHaveLength(1);
+    expect(rawPublishedReads(`p.articleRedirect.findMany({ where: { article: publicArticleWhere(now) } })`)).toHaveLength(0);
     expect(rawPublishedReads(`p.article.findMany({ where: { ...publicArticleWhere(now), id } }); p.shortVideo.findMany({ where: { status: 'PUBLISHED' } })`)).toHaveLength(0);
   });
 

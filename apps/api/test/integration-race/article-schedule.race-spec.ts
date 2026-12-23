@@ -55,7 +55,7 @@ describe('Bài Cẩm nang hẹn giờ (real Postgres)', () => {
     moduleRef = await Test.createTestingModule({ imports: [PrismaModule] }).compile();
     await moduleRef.init();
     prisma = moduleRef.get(PrismaService);
-    articles = new ArticlesService(prisma as never, { cardsByIds: async () => [], list: async () => ({ data: [] }) } as never);
+    articles = new ArticlesService(prisma as never, { cardsByIds: async () => [], list: async () => ({ data: [] }) } as never, { isEnabled: async () => false } as never);
     topics = new ArticleTopicsService(prisma as never);
     comments = new ArticleCommentsService(prisma as never, { get: async (key: string, dflt: unknown) => (key === 'articles.comments_enabled' ? true : dflt) } as never);
     clips = new ClipsService(prisma as never, { cardsByIds: async () => [] } as never, {} as never);

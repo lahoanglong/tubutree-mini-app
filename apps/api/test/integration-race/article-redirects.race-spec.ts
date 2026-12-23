@@ -43,7 +43,7 @@ describe('ArticlesService: gộp bài, chuyển hướng, noindex (real Postgres
     moduleRef = await Test.createTestingModule({ imports: [PrismaModule] }).compile();
     await moduleRef.init();
     prisma = moduleRef.get(PrismaService);
-    svc = new ArticlesService(prisma as never, catalog as never);
+    svc = new ArticlesService(prisma as never, catalog as never, { isEnabled: async () => false } as never);
     await clean();
     topicId = (await prisma.articleTopic.upsert({ where: { slug: 'ard-chu-de' }, create: { slug: 'ard-chu-de', name: 'Chủ đề', intro: 'Mở.' }, update: {} })).id;
   });

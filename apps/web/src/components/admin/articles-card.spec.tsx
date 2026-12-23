@@ -1060,6 +1060,21 @@ describe('ArticleEditor: gộp bài, ẩn khỏi Google, đổi link', () => {
     expect(admin.querySelector('[data-testid="article-redirect-to"]')!.textContent).toContain('link cũ chưa mở được');
   });
 
+  it('bài đang hẹn giờ: không có trong ô chọn bài giữ lại, không có ô gộp, và đổi slug không hứa link cũ tự chuyển', async () => {
+    const later = '2099-01-05T00:00:00.000Z';
+    mocks.list.mockResolvedValue([row('a', 'PUBLISHED', { title: PUBLISHED }), row('b', 'PUBLISHED', { title: 'Bài giữ lại' }), row('s', 'PUBLISHED', { title: 'Bài đang hẹn', scheduledAt: later, publishedAt: later })]);
+    mocks.get.mockImplementation(async (id: string) => (id === 's' ? full(id, 'PUBLISHED', { title: 'Bài đang hẹn', scheduledAt: later, publishedAt: later }) : full(id, 'PUBLISHED', { title: PUBLISHED })));
+    const c = await mount();
+    await openArticle(c, PUBLISHED);
+    expect(Array.from((labelled(c, 'Bài giữ lại') as HTMLSelectElement).options).map((o) => o.textContent)).toEqual(['Chọn bài đang đăng', 'Bài giữ lại']);
+    click(btn(c, '← Về danh sách'));
+    await flush(4);
+    await openArticle(c, 'Bài đang hẹn');
+    expect(c.querySelector('[data-testid="article-merge"]')).toBeNull();
+    typeInto(labelled(c, 'Slug (đường dẫn)'), 'slug-moi');
+    expect(c.textContent).not.toContain('Link cũ tự chuyển');
+  });
+
   it('tích "Ẩn khỏi Google" gửi noindex; đổi slug bài đã đăng thì nhắc link cũ tự chuyển', async () => {
     const c = await mount();
     await openArticle(c, PUBLISHED);
