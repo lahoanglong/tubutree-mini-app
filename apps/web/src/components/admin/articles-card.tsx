@@ -285,7 +285,7 @@ const toInput = (a: AdminArticle): ArticleInput => ({
 function MergePanel({ id, busy, onMerge }: { id: string; busy: boolean; onMerge: (target: { id: string; title: string }) => void }) {
   const list = useQuery({ queryKey: ARTICLES_KEY, queryFn: listAdminArticles });
   const [targetId, setTargetId] = useState('');
-  const targets = (list.data ?? []).filter((a) => a.status === 'PUBLISHED' && a.id !== id);
+  const targets = (list.data ?? []).filter((a) => a.status === 'PUBLISHED' && !isScheduledArticle(a) && a.id !== id);
   const target = targets.find((a) => a.id === targetId);
   return (
     <details className="rounded-control border border-stone-200 px-3" data-testid="article-merge">
@@ -681,11 +681,11 @@ function ArticleEditor({
         }}
       >
         {/* Bài mới lưu xong thì form dựng lại theo id vừa có: khoá ô trong lúc chờ để không ai gõ vào bản sắp bị thay. */}
-        <fieldset disabled={readOnly || (id === null && run.isPending)}className="m-0 flex min-w-0 flex-col gap-3 border-0 p-0">
+        <fieldset disabled={readOnly || (id === null && run.isPending)} className="m-0 flex min-w-0 flex-col gap-3 border-0 p-0">
           <Field label="Tiêu đề" hint={`${form.title.length}/${ARTICLE_TITLE_MAX} ký tự. Là tiêu đề bài và tiêu đề trên Google.`}>
             <input className={INPUT_CLASS} value={form.title} maxLength={ARTICLE_TITLE_MAX} onChange={(e) => onTitle(e.target.value)} required />
           </Field>
-          <Field label="Slug (đường dẫn)" hint={slugOk || form.slug === '' ? `tubutree.com/cam-nang/${form.slug || '…'}${loaded?.publishedAt && form.slug !== loaded.slug ? '. Link cũ tự chuyển sang link mới.' : ''}` : 'Chỉ chữ thường không dấu, số và dấu gạch nối.'}>
+          <Field label="Slug (đường dẫn)" hint={slugOk || form.slug === '' ? `tubutree.com/cam-nang/${form.slug || '…'}${loaded?.publishedAt && !scheduled && form.slug !== loaded.slug ? '. Link cũ tự chuyển sang link mới.' : ''}` : 'Chỉ chữ thường không dấu, số và dấu gạch nối.'}>
             <input
               className={INPUT_CLASS}
               value={form.slug}
@@ -887,7 +887,7 @@ function ArticleEditor({
           </p>
         )}
         {loaded?.reviewedAt && status === 'PUBLISHED' && <p className="text-xs text-stone-500">Đã duyệt lúc {formatDateTime(loaded.reviewedAt)}.</p>}
-        {isAdmin && id && loaded?.publishedAt && <MergePanel id={id} busy={busy} onMerge={(target) => void onMerge(target)} />}
+        {isAdmin && id && loaded?.publishedAt && !scheduled && <MergePanel id={id} busy={busy} onMerge={(target) => void onMerge(target)} />}
       </form>
       {dialog}
       {discardDialog}
