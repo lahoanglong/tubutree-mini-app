@@ -71,6 +71,7 @@ export const EXCLUDED_CONFIG_PREFIXES: Readonly<Record<string, string>> = {
   merch: 'Xếp kệ (merch.shelves_enabled, merch.best_seller_min_products, merch.best_seller_min_sold): migration 20261118211128_merch_shelf_pins đã tạo 3 dòng bằng mặc định trong mã (cờ TẮT, ON CONFLICT DO NOTHING), nên nạp lại ở seed-reference là thừa',
   theme: 'giao diện theo mùa của Trang chủ (theme.seasonal): migration 20261128190000_w57_01_theme_seasonal đã tạo dòng "christmas" (ON CONFLICT DO NOTHING) theo yêu cầu gói w57-01, mã mặc định là "none"; đổi ở Trung tâm tăng trưởng → Giao diện theo mùa',
   perf: 'đo tốc độ trên máy khách (perf.rum_enabled, perf.rum_sample_pct): migration 20261118211205_perf_rum_flags đã tạo 2 dòng bằng mặc định trong mã (cờ TẮT, lấy mẫu 100, ON CONFLICT DO NOTHING), nên nạp lại ở seed-reference là thừa; bật tắt ở thẻ Bật/tắt tính năng',
+  b2b: 'Quà tặng doanh nghiệp (b2b.gifting_enabled, b2b.gifting_tiers): migration 20261223090000_b2b_gifting_inquiries đã tạo 2 dòng bằng mặc định trong mã (cờ TẮT, ON CONFLICT DO NOTHING), nên nạp lại ở seed-reference là thừa',
   mss: 'cờ kết nối MSS; migration 20261117040000_mss_foundation đã tạo 10 dòng, đều TẮT và bằng giá trị mặc định trong mã (ON CONFLICT DO NOTHING), nên nạp lại ở seed-reference là thừa',
 };
 

@@ -207,6 +207,17 @@ describe('sitemap', () => {
     }
   });
 
+  it('/qua-tang-doanh-nghiep chỉ vào sitemap khi cấu hình công khai có b2bGifting (cờ tắt thì trang 404)', async () => {
+    const cfg = (body: unknown) => (path: string) => Promise.resolve(path === '/config/public' ? body : []);
+    const count = async (body: unknown) => {
+      routeMocks.publicStaticRoutes.mockReturnValueOnce(['/', '/qua-tang-doanh-nghiep']);
+      http.get.mockImplementation(cfg(body));
+      return (await sitemap()).filter((e) => e.url.endsWith('/qua-tang-doanh-nghiep')).length;
+    };
+    expect(await count({ b2bGifting: { tiers: [{ minQty: 20, discountPct: 5 }] } })).toBe(1);
+    for (const body of [{}, null]) expect(await count(body)).toBe(0);
+  });
+
   it('/vuon-xanh/chon-chuan-xanh: lỗi lúc build hay 404 (API cũ) thì không nộp, lỗi tạm lúc chạy thì ném (Next giữ bản trước)', async () => {
     const actual = await vi.importActual<typeof import('@/lib/route-map')>('@/lib/route-map');
     const PATH = '/game/matcher/status';

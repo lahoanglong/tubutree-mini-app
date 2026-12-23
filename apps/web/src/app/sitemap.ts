@@ -180,16 +180,16 @@ async function matcherIndexed(): Promise<boolean> {
 }
 
 /**
- * Hai khu hàng tươi (/thuc-pham, /hoa-tuoi) chỉ có trang khi cờ khu bật; cờ tắt thì trang là 404, nên không nộp URL đó. Đọc cờ với hạn 60 giây như
+ * Hai khu hàng tươi (/thuc-pham, /hoa-tuoi) và trang Quà tặng doanh nghiệp chỉ có trang khi cờ của nó bật; cờ tắt thì trang là 404, nên không nộp URL đó. Đọc cờ với hạn 60 giây như
  * trang (tắt cờ thì sitemap không giữ URL thêm cả giờ). Lúc build API chưa chạy hoặc API cũ chưa có cấu hình: không nộp; lỗi tạm lúc chạy thì ném.
  * Mỗi khu đang mở là slug gian hàng của nó (để đọc món của khu), khu đóng là null.
  */
-async function openZoneStorefronts(): Promise<{ food: string | null; flower: string | null }> {
+async function openZoneStorefronts(): Promise<{ food: string | null; flower: string | null; b2bGifting: boolean }> {
   try {
     const cfg = await getPublicConfig(createServerHttp({ revalidate: 60 }));
-    return { food: foodZonePageOf(cfg)?.slug ?? null, flower: cfg?.flowerZoneEnabled === true ? FLOWER_STOREFRONT_SLUG : null };
+    return { food: foodZonePageOf(cfg)?.slug ?? null, flower: cfg?.flowerZoneEnabled === true ? FLOWER_STOREFRONT_SLUG : null, b2bGifting: !!cfg?.b2bGifting };
   } catch (err) {
-    if (err instanceof ApiNotFoundError || process.env.NEXT_PHASE === 'phase-production-build') return { food: null, flower: null };
+    if (err instanceof ApiNotFoundError || process.env.NEXT_PHASE === 'phase-production-build') return { food: null, flower: null, b2bGifting: false };
     throw err;
   }
 }
@@ -262,6 +262,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const routes = publicStaticRoutes();
   const refillOn = routes.includes(REFILL_LANDING_PATH.web) && (await refillLandingIndexed());
   const matcherIndexOn = routes.includes(MATCHER_PATH) && (await matcherIndexed());
+  const zones = await openZoneStorefronts();
   for (const route of routes) {
     if (route === '/' || NOINDEX_PUBLIC_PATHS.includes(route)) continue;
     // Trang danh sách Cẩm nang nằm trong route-map (cho Mini ↔ web) nhưng chỉ nộp khi có bài: khối Cẩm nang bên dưới tự quyết.
@@ -272,9 +273,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     if (route === '/hoan-tien' && !CASHBACK_ENABLED) continue;
     if (route === REFILL_LANDING_PATH.web && !refillOn) continue;
     if (route === MATCHER_PATH && !matcherIndexOn) continue;
+    if (route === '/qua-tang-doanh-nghiep' && !zones.b2bGifting) continue;
     base.push({ url: `${SITE_URL}${route}`, changeFrequency: 'weekly', priority: 0.6 });
   }
-  const zones = await openZoneStorefronts();
   if (zones.food) base.push({ url: `${SITE_URL}/thuc-pham`, changeFrequency: 'weekly', priority: 0.7 });
   if (zones.flower) base.push({ url: `${SITE_URL}${FLOWER_ZONE_PATH}`, changeFrequency: 'weekly', priority: 0.7 });
   // Trang chỉ có trên web nên không nằm trong route-map.

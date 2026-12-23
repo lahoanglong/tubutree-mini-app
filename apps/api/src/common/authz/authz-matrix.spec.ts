@@ -120,6 +120,7 @@ const PUBLIC_ROUTES = [
   'POST /auth/refresh',
   'POST /auth/zalo-mini-app',
   'POST /auth/zalo-oauth',
+  'POST /b2b-gifting/inquiries',
   'POST /bundles/ai-gift-combo',
   'POST /checkout/guest/lookup',
   'POST /checkout/guest/orders',

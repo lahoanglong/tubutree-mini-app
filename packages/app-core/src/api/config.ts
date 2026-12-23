@@ -101,6 +101,8 @@ export interface PublicConfig {
   eventWheelEntryEnabled?: true;
   /** Cờ `checkout.gift_wrap_enabled`: ô "Gói quà + thiệp lời chúc" ở bước thanh toán (miễn phí). Thiếu khi API cũ → không có ô. */
   giftWrapEnabled?: boolean;
+  /** Trang Quà tặng doanh nghiệp: chỉ có khi cờ `b2b.gifting_enabled` bật; `tiers` là bảng chiết khấu đã kiểm (tăng dần). Thiếu = trang và lối vào ẩn. */
+  b2bGifting?: { tiers: { minQty: number; discountPct: number }[] };
   /** Cờ `seo.hide_genuine_claim`: bật thì thẻ meta (tiêu đề, mô tả) của web không có chữ "chính hãng". Thiếu khi API cũ → như tắt. */
   seoHideGenuineClaim?: boolean;
   /** Bình luận bài Cẩm nang đang bật (`articles.comments_enabled`); chỉ có khoá khi bật. Thiếu = tắt: web không gọi API bình luận (tắt thì API trả 404). */

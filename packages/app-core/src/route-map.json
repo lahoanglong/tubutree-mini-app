@@ -21,7 +21,8 @@
       { "miniapp": "/guides/:slug", "web": "/cam-nang/:slug", "private": false },
       { "miniapp": "/clips", "web": "/cam-nang/video", "private": false },
       { "miniapp": "/clips/:id", "web": "/cam-nang/video/:id", "private": false },
-      { "miniapp": "/brand-story", "web": "/cau-chuyen", "private": false }
+      { "miniapp": "/brand-story", "web": "/cau-chuyen", "private": false },
+      { "miniapp": "/corporate-gifts", "web": "/qua-tang-doanh-nghiep", "private": false }
     ]},
     { "lane": "order", "items": [
       { "miniapp": "/cart", "web": "/gio-hang", "private": true },

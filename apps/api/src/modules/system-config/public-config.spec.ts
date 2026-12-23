@@ -662,6 +662,16 @@ describe('buildPublicConfig — homePersonalFeedEnabled (home.personal_feed_enab
   });
 });
 
+describe('buildPublicConfig — b2bGifting (b2b.gifting_enabled)', () => {
+  const tiers = [{ minQty: 20, discountPct: 5 }, { minQty: 50, discountPct: 8 }, { minQty: 100, discountPct: 12 }, { minQty: 300, discountPct: 15 }];
+  it('tắt hay thiếu: không có khoá nào, kể cả khi bảng bậc đã có', async () => {
+    for (const v of [undefined, false, 'true', 1, null]) expect('b2bGifting' in (await build({ 'b2b.gifting_tiers': tiers, ...(v === undefined ? {} : { 'b2b.gifting_enabled': v }) }))).toBe(false);
+  });
+  it('chỉ boolean true thật mới thêm khoá, kèm bảng 5/8/12/15%', async () => {
+    expect((await build({ 'b2b.gifting_enabled': true })).b2bGifting).toEqual({ tiers });
+  });
+});
+
 describe('buildPublicConfig — eventWheelEntryEnabled (event_wheel.entry_enabled)', () => {
   it('tắt hay thiếu: không có khoá nào (payload y như cũ)', async () => {
     for (const v of [undefined, false, 'true', 1, null]) expect('eventWheelEntryEnabled' in (await build(v === undefined ? {} : { 'event_wheel.entry_enabled': v }))).toBe(false);

@@ -1180,4 +1180,14 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     onWarning: 'Từ lần tải kế tiếp (bộ đệm 5 phút), khách mới mua một lần sẽ không còn thấy thẻ.',
     offWarning: 'Thẻ về như cũ: mời cả khách mới mua một lần.',
   },
+  {
+    key: 'b2b.gifting_enabled',
+    group: 'display',
+    label: 'Trang Quà tặng doanh nghiệp',
+    description:
+      'Trang /qua-tang-doanh-nghiep (web) và Quà tặng doanh nghiệp (Mini App, mục Hỗ trợ ở Tài khoản): bảng chiết khấu theo số phần quà và form 3 ô (tên công ty, SĐT, số phần quà). Mức giảm theo cấu hình b2b.gifting_tiers. Yêu cầu vào tab Quà doanh nghiệp và báo admin trong ứng dụng.',
+    fallback: false,
+    onWarning: 'Lối vào hiện ở Tài khoản sau lần tải kế tiếp (bộ đệm khoảng 5 phút). Kiểm trước bảng chiết khấu: khách thấy đúng mức giảm đó.',
+    offWarning: 'Trang trả "không tìm thấy" sau khoảng 2 phút, lối vào ẩn, không nhận yêu cầu mới. Yêu cầu đã gửi vẫn còn ở tab Quà doanh nghiệp.',
+  },
 ];

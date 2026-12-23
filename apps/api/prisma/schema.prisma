@@ -322,6 +322,7 @@ model User {
   cashbackClicks          CashbackClick[]
   cashbackTxns            CashbackTransaction[]
   dealerApplications      DealerApplication[]
+  b2bInquiries            B2bInquiry[]
   dealerTemplates         DealerOrderTemplate[]
   gameProfile             GameProfile?
   gameWaterEvents         GameWaterEvent[]
@@ -2498,6 +2499,33 @@ model DealerApplication {
   // chuẩn ở đây.
   @@index([userId])
   @@map("dealer_applications")
+}
+
+/// Yêu cầu báo giá quà tặng doanh nghiệp (trang Quà tặng doanh nghiệp). Khách có thể chưa đăng nhập: `userId` null.
+/// `discountPct` là mức chiết khấu theo bảng `b2b.gifting_tiers` lúc gửi, để nhân viên báo đúng mức khách đã thấy.
+/// `clientKey` (khoá chống gửi đúp do máy khách sinh, mỗi lần mở biểu mẫu một khoá): gửi lại cùng khoá trả về đúng dòng cũ.
+model B2bInquiry {
+  id          String    @id @default(cuid())
+  clientKey   String    @unique
+  companyName String
+  phone       String
+  quantity    Int
+  kind        String?
+  discountPct Int
+  status      String    @default("NEW")
+  source      String
+  userId      String?
+  user        User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+  handledById String?
+  handledAt   DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([status, createdAt])
+  @@index([phone, createdAt])
+  @@index([createdAt])
+  @@index([userId])
+  @@map("b2b_inquiries")
 }
 
 model DealerTier {
