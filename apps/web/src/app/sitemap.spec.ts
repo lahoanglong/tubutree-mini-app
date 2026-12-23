@@ -313,6 +313,93 @@ describe('sitemap', () => {
   });
 });
 
+describe('sitemap món của hai khu (GET /products không kèm storefront bỏ hàng khu)', () => {
+  const FOOD_ON = { foodZone: { partner: 'CHODELI', badge: 'Giao bởi Chợ Deli' }, zoneCards: [{ key: 'food', slug: 'cho-deli' }] };
+  const FLOWER_ON = { flowerZoneEnabled: true };
+  const config = (body: unknown) => http.get.mockImplementation((path: string) => Promise.resolve(path === '/config/public' ? body : []));
+  /** Danh mục giả theo gian hàng (khoá '' là danh sách chung), cắt trang như API. */
+  const catalog = (byStorefront: Record<string, { slug: string; repVariationId?: string }[]>) =>
+    mocks.getProducts.mockImplementation(async ({ storefront = '', page, limit }: Record<string, string>) =>
+      (byStorefront[storefront] ?? []).slice((Number(page) - 1) * Number(limit), Number(page) * Number(limit)),
+    );
+  const items = (prefix: string, count: number) => Array.from({ length: count }, (_, i) => ({ slug: `${prefix}-${i}` }));
+  const slugsOf = (out: Awaited<ReturnType<typeof sitemap>>) => productUrls(out).map((e) => e.url.split('/san-pham/')[1]!);
+
+  it('hai khu bật: số URL sản phẩm bằng cửa hàng chính cộng cả hai khu, đọc hết các trang của khu', async () => {
+    config({ ...FOOD_ON, ...FLOWER_ON });
+    catalog({ '': items('tubu', 168), 'cho-deli': items('rau', 793), 'la-vie-est-belle': items('hoa', 522) });
+    const slugs = slugsOf(await sitemap());
+    expect(slugs).toHaveLength(168 + 793 + 522);
+    expect(slugs).toEqual(expect.arrayContaining(['tubu-167', 'rau-792', 'hoa-521']));
+  });
+
+  it.each([
+    ['tắt cả hai', {}, []],
+    ['chỉ bật Thực phẩm', FOOD_ON, ['rau-0']],
+    ['chỉ bật Hoa', FLOWER_ON, ['hoa-0']],
+    ['Thực phẩm có thẻ khu nhưng chưa mở công khai', { zoneCards: FOOD_ON.zoneCards }, []],
+  ])('%s: khu tắt không nộp món nào và không bị hỏi tới', async (_name, body, zoneSlugs) => {
+    config(body);
+    catalog({ '': items('tubu', 1), 'cho-deli': items('rau', 1), 'la-vie-est-belle': items('hoa', 1) });
+    expect(slugsOf(await sitemap())).toEqual(['tubu-0', ...zoneSlugs]);
+    expect(mocks.getProducts).toHaveBeenCalledTimes(1 + zoneSlugs.length);
+  });
+
+  it('món có ở cả danh sách chung và danh sách khu chỉ nộp một lần', async () => {
+    config(FLOWER_ON);
+    catalog({ '': items('chung', 2), 'la-vie-est-belle': [...items('chung', 2), { slug: 'hoa-0' }] });
+    expect(slugsOf(await sitemap())).toEqual(['chung-0', 'chung-1', 'hoa-0']);
+  });
+
+  it('API của một khu lỗi: cửa hàng chính, khu kia và các trang đã đọc của khu lỗi vẫn còn, lỗi được ghi log', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    config({ ...FOOD_ON, ...FLOWER_ON });
+    mocks.getProducts.mockImplementation(async ({ storefront, page }: Record<string, string>) => {
+      if (storefront === 'cho-deli') {
+        if (page === '1') return items('rau', 100);
+        throw new ApiUnavailableError('/products', 503);
+      }
+      return items(storefront ? 'hoa' : 'tubu', 3);
+    });
+    const slugs = slugsOf(await sitemap());
+    expect(slugs.filter((s) => s.startsWith('tubu-'))).toHaveLength(3);
+    expect(slugs.filter((s) => s.startsWith('hoa-'))).toHaveLength(3);
+    expect(slugs.filter((s) => s.startsWith('rau-'))).toHaveLength(100);
+    expect(log).toHaveBeenCalledWith(expect.stringContaining('cho-deli'), expect.any(ApiUnavailableError));
+    log.mockRestore();
+  });
+
+  it('danh sách chung lỗi thì vẫn ném dù khu còn đọc được (Next giữ bản đầy đủ lần trước)', async () => {
+    config(FLOWER_ON);
+    mocks.getProducts.mockImplementation(async ({ storefront }: Record<string, string>) => {
+      if (!storefront) throw new ApiUnavailableError('/products', 503);
+      return items('hoa', 1);
+    });
+    await expect(sitemap()).rejects.toThrow(ApiUnavailableError);
+  });
+
+  it('khu cũng dừng ở trần số trang', async () => {
+    config(FLOWER_ON);
+    mocks.getProducts.mockImplementation(async ({ storefront, page }: Record<string, string>) => (storefront ? products((Number(page) - 1) * 100, 100) : []));
+    expect(slugsOf(await sitemap())).toHaveLength(2000);
+  });
+
+  it('món khu không còn phân loại bán được không vào sitemap, kể cả khi đứng một mình ở trang cuối', async () => {
+    config(FLOWER_ON);
+    const sellable = items('hoa', 100).map((p) => ({ ...p, repVariationId: `v-${p.slug}` }));
+    catalog({ 'la-vie-est-belle': [...sellable, { slug: 'hoa-het-phan-loai' }] });
+    const slugs = slugsOf(await sitemap());
+    expect(slugs).toHaveLength(100);
+    expect(slugs).not.toContain('hoa-het-phan-loai');
+  });
+
+  it('xin thứ tự cố định (mới nhất): thứ tự mặc định xếp theo tồn kho nên tồn đổi giữa hai trang làm sót món', async () => {
+    config(FLOWER_ON);
+    await sitemap();
+    expect(mocks.getProducts.mock.calls.map(([p]) => p.sort)).toEqual(['newest', 'newest']);
+  });
+});
+
 describe('sitemap lastmod', () => {
   it('sản phẩm KHÔNG có lastModified dù API trả updatedAt: ngày đó bị sync đêm đẩy tiến nên không phản ánh sửa đổi thật', async () => {
     mocks.getProducts.mockResolvedValueOnce([{ slug: 'sp-a', updatedAt: '2026-11-02T08:30:00.000Z' }, { slug: 'sp-b' }]);

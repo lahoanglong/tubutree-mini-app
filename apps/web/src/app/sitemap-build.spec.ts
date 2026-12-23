@@ -60,6 +60,25 @@ describe('sitemap lúc build với API không chạm tới được', () => {
     expect(legal).not.toContain('https://tubutree.com/chinh-sach/doi-tra');
   });
 
+  it.each([['phase-production-build'], ['']])('NEXT_PHASE="%s", khu Hoa bật nhưng API món của khu trả 503: món cửa hàng chính vẫn nộp, không ném', async (phase) => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.stubEnv('NEXT_PHASE', phase);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        if (String(url).endsWith('/config/public')) return new Response(JSON.stringify({ flowerZoneEnabled: true }), { status: 200 });
+        if (String(url).includes('/legal/')) return new Response(JSON.stringify({ content: null, vars: {} }), { status: 200 });
+        if (String(url).includes('storefront=la-vie-est-belle')) return new Response('{}', { status: 503 });
+        if (String(url).includes('/products?')) return new Response(JSON.stringify({ data: [{ slug: 'nuoc-giat' }], meta: { page: 1, limit: 100, total: 1 } }), { status: 200 });
+        return new Response('[]', { status: 200 });
+      }),
+    );
+    const urls = (await sitemap()).map((e) => e.url);
+    expect(urls).toContain('https://tubutree.com/hoa-tuoi');
+    expect(urls.filter((u) => u.includes('/san-pham/'))).toEqual(['https://tubutree.com/san-pham/nuoc-giat']);
+    log.mockRestore();
+  });
+
   it('runtime: API cũ chưa có /campaigns/public-slugs (404) còn mọi danh sách khác rỗng: sitemap vẫn dựng, không có URL chiến dịch', async () => {
     vi.stubEnv('NEXT_PHASE', '');
     vi.stubGlobal(
