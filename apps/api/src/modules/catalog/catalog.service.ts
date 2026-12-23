@@ -8,7 +8,8 @@ import {
   isGenericCatalogBrand,
   isPreorderVariations,
   type JwtPayload, PRODUCT_SLUGS_LIST_MAX, FLOWER_STOREFRONT_SLUG, PRODUCT_FACETS, parseFacetList, productFacetKeys, type ProductFacetKeys, type ProductFacetKind,
-  VIEWED_PICKS_SLUGS_MAX, VIEWED_PICKS_TAKE, type DiscoverRail, type DiscoverResult, ecoSwapByVariation } from '@tubutree/shared-types';
+  VIEWED_PICKS_SLUGS_MAX, VIEWED_PICKS_TAKE, type DiscoverRail, type DiscoverResult, ecoSwapByVariation, withProductCopyFallback } from '@tubutree/shared-types';
+import { MERCHANT_FEED_ENABLED_KEY, MERCHANT_FEED_MAX, MERCHANT_FEED_WHERE, hasAgeRestrictedName, type MerchantFeedProduct } from './merchant-feed';
 import { zoneOfProduct } from '../analytics/zone-checkout-funnel';
 import { CHODELI_STOREFRONT_ID_KEY } from '../integrations/chodeli/chodeli-flags';
 import { HOME_PERSONAL_FEED_ENABLED_KEY, VIEWED_PICKS_POOL, normalizeViewedSlugs, rankViewedPicks } from './viewed-picks';
@@ -408,6 +409,65 @@ export class CatalogService {
     } catch {
       return false;
     }
+  }
+
+  async merchantFeedEnabled(): Promise<boolean> {
+    return (await this.config?.get<unknown>(MERCHANT_FEED_ENABLED_KEY, false)) === true;
+  }
+
+  /**
+   * Mọi món vào feed quảng cáo, mỗi trường bằng đúng `getBySlug` (Google và Meta so feed với trang chi tiết). Một câu cho sản phẩm và một câu cho bản
+   * MSS đã xuất bản, không đọc từng món.
+   */
+  async merchantFeed(): Promise<{ items: MerchantFeedProduct[] }> {
+    const rows = await this.prisma.product.findMany({
+      where: channelProductWhere(MERCHANT_FEED_WHERE),
+      orderBy: { id: 'asc' },
+      take: MERCHANT_FEED_MAX,
+      select: {
+        ...this.publicProductScalars,
+        variations: { where: PUBLIC_VARIATION_WHERE, orderBy: VARIATION_ORDER_BY, select: this.publicVariationSelect },
+      },
+    });
+    if (rows.length === MERCHANT_FEED_MAX) this.logger.warn(`Feed sản phẩm chạm trần ${MERCHANT_FEED_MAX} món, phần sau bị bỏ.`);
+    const enrichments = await this.publishedEnrichments(rows.map((r) => r.id));
+    const items: MerchantFeedProduct[] = [];
+    for (const row of rows) {
+      const enrichment = enrichments.get(row.id);
+      const p = withProductCopyFallback((enrichment ? mergeEnrichment(row, enrichment) : row) as Parameters<typeof withProductCopyFallback>[0]) as typeof row;
+      if (p.variations.length === 0 || hasAgeRestrictedName([row.name, p.name, ...p.variations.map((v) => v.name)])) continue;
+      items.push({
+        id: p.id,
+        slug: p.slug,
+        name: p.name,
+        brand: canonicalCatalogBrand(p.brand),
+        shortDesc: p.shortDesc,
+        description: p.description,
+        thumbnail: publicProductThumb(p),
+        images: publicImages('product', p.id, p.images ?? []),
+        variations: sortVariationsByPrice(p.variations).map((v) => ({
+          sku: v.sku,
+          name: v.name,
+          retailPrice: v.retailPrice,
+          salePrice: v.salePrice,
+          stock: exposedStock(v.stock),
+          imageUrl: v.imageUrl,
+        })),
+      });
+    }
+    return { items };
+  }
+
+  /** Như `publishedEnrichment` cho nhiều sản phẩm trong một truy vấn. Lỗi thì ném: feed giữ bản cũ thay vì đổi tên và ảnh hàng loạt món. */
+  private async publishedEnrichments(ids: readonly string[]): Promise<Map<string, MssEnrichmentPayload>> {
+    if (ids.length === 0 || !(await this.enrichmentOn())) return new Map();
+    const rows = await this.prisma.productMssEnrichment.findMany({ where: { productId: { in: [...ids] }, state: 'published' }, select: { productId: true, payload: true } });
+    const out = new Map<string, MssEnrichmentPayload>();
+    for (const r of rows) {
+      const payload = readStoredPayload(r.payload);
+      if (payload) out.set(r.productId, payload);
+    }
+    return out;
   }
 
   /** Payload đã xuất bản của một sản phẩm khi cờ bật; lỗi đọc thì phục vụ nội dung Tubu, không làm hỏng trang sản phẩm. */
