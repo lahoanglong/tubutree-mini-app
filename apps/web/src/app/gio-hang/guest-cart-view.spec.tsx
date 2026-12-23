@@ -536,7 +536,7 @@ describe('/gio-hang — khách chưa đăng nhập, lời báo "Mua lại đơn 
 // PO A4 (30/11): đặt hàng không đăng nhập bật thì giỏ khách hỏi máy chủ (`POST /checkout/guest/quote` không kèm địa chỉ) khi giỏ đứng yên,
 // để giảm combo, Hộp Xanh, phí giao và tổng cùng số với /thanh-toan. Chưa có báo giá khớp giỏ hiện tại thì giữ cách tính trên máy.
 describe('GuestCartView — số tiền của máy chủ khi đặt hàng không đăng nhập bật', () => {
-  type Quote = { subtotal: number; comboDiscount: number; greenBoxDiscount?: number; shippingFee: number | null; total: number | null; shipTo?: { ward: string; province: string } | null };
+  type Quote = { subtotal: number; comboDiscount: number; greenBoxDiscount?: number; shippingFee: number | null; total: number | null; shipTo?: { ward: string; province: string } | null; shippingEstimate?: number; totalEstimate?: number };
   let quote: (lines: { variationId: string; quantity: number }[]) => Response;
   let quoteBodies: { lines: { variationId: string; quantity: number }[]; address?: unknown }[];
   let quoteDevices: (string | null)[];
