@@ -2094,7 +2094,7 @@ describe('CatalogService.list — lọc theo danh mục cha gồm con (BG-13)', 
     await svc.list({ page: 1, limit: 10, category: 'cha' });
     await svc.list({ page: 1, limit: 10, category: 'con1' });
     expect(categoryFindMany).toHaveBeenCalledTimes(1);
-    expect(categoryFindMany.mock.calls[0][0]).toEqual({ select: { id: true, parentId: true } });
+    expect(categoryFindMany.mock.calls[0][0]).toEqual({ select: { id: true, parentId: true, name: true } });
   });
 });
 
