@@ -27,6 +27,7 @@ import { COLLECTION_ITEM_ORDER, COLLECTION_ORDER } from './collection-order';
 import { childrenByParent, expandCategoryScope } from '../catalog/category-scope';
 import { RESTRICTION_FACTS_SELECT, channelMssFactsSelect, channelProductWhere, isChannelVisible } from '../catalog/miniapp-restricted';
 import { PUBLIC_VARIATION_WHERE } from '../catalog/price-hygiene';
+import { closedZoneOf, closedZones } from '../catalog/zone-internal-preview';
 
 // Chặn CTV tạo vô hạn bộ sưu tập/sản phẩm trong 1 gian hàng (không ai cần vượt số này để
 // bán hàng bình thường) — mirror MAX_WISHLIST_ITEMS ở wishlist.service.ts.
@@ -349,6 +350,7 @@ export class StorefrontService {
                     id: true, name: true, thumbnail: true,
                     basePrice: true, salePrice: true, ratingAvg: true, reviewCount: true, isActive: true,
                     affiliateBlocked: true, soldExternal: true, soldApp: true, approvalStatus: true, storefrontId: true, createdAt: true,
+                    storefront: { select: { id: true, slug: true } },
                     imageIllustrative: true,
                     ...RESTRICTION_FACTS_SELECT,
                     mssEnrichment: channelMssFactsSelect(),
@@ -364,7 +366,9 @@ export class StorefrontService {
       },
     }));
     if (!sf) throw new NotFoundException('Gian hàng không tồn tại hoặc chưa đăng.');
-    // Cùng trần với combo.service.ts lúc tính tiền: dữ liệu ghi trước khi có trần mà vượt thì trang không được hứa hơn số thật được trừ.
+    // Khu đang đóng: trang sản phẩm của hàng khu là 404 và `/products?collection=` cũng bỏ chúng, nên thẻ và số món ở đây phải bỏ theo.
+    const closed = await closedZones(this.config);
+    // Cùng trần với combo.service.ts lúc tính tiền:dữ liệu ghi trước khi có trần mà vượt thì trang không được hứa hơn số thật được trừ.
     const maxComboPct = await this.config.get<number>('storefront.max_combo_pct', 30);
     // Huy hiệu bậc CHỈ cho gian hàng CTV (bậc tính theo doanh số cá nhân — MERCHANT/BRAND không
     // có khái niệm này). CHỈ trả tên+icon (getPublicTier), không lộ doanh thu/bonusPct thật cho
@@ -407,6 +411,7 @@ export class StorefrontService {
             !i.product.affiliateBlocked &&
             (!i.product.approvalStatus || i.product.approvalStatus === 'APPROVED') &&
             isChannelVisible(i.product) &&
+            closedZoneOf(closed, i.product.storefront) === null &&
             // Hàng của gian hàng đối tác không được giảm combo (combo.service.ts) nên không hiện như một phần của combo.
             !(c.kind === 'COMBO' && isPartnerOwnedProduct(i.product)),
         );

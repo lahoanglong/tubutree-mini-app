@@ -152,6 +152,30 @@ describe('trang gian hàng lớn: máy chủ chỉ gửi phần đầu', () => {
     expect(slugs(c)).toEqual(names(1, 40));
   });
 
+  it.each([false, true])('trang dựng đã lâu (màn rộng: %s): mở tab thấy ngay 20 món, trang 1 được hỏi lại; lượt hỏi lỗi thì món vẫn còn và thử lại được', async (wide) => {
+    mocks.wide = wide;
+    const page = await StorefrontPage({ params: Promise.resolve({ slug: 'cho-deli' }) });
+    const now = Date.now();
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => now + 10 * 60_000);
+    try {
+      const r = render(page);
+      mounted.push(r);
+      await flush();
+      const c = r.container;
+      mocks.get.mockRejectedValueOnce(new Error('mạng'));
+      click(btn(c, 'Sản phẩm (793)')!);
+      expect(slugs(c)).toEqual(names(1, 20));
+      await flush();
+      expect(asked()).toEqual([{ storefront: 'cho-deli', collection: 'all', page: 1, limit: 20 }]);
+      expect(slugs(c)).toEqual(names(1, 20));
+      click(btn(c, wide ? 'Trang 2' : 'Xem thêm')!);
+      await flush();
+      expect(slugs(c)).toEqual(wide ? names(21, 20) : names(1, 40));
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
   it('món tải thêm lặp món đã có (gian hàng vừa đổi) thì chỉ hiện một lần', async () => {
     const c = await mount();
     click(btn(c, 'Sản phẩm (793)')!);

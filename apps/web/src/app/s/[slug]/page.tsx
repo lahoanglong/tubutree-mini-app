@@ -157,6 +157,7 @@ export default async function StorefrontPage({
           referralCode: sf.referralCode,
         }}
         head={{ collections, stats, firstPage }}
+        builtAt={Date.now()}
         badgeLabel={badgeLabel}
         intro={intro}
       />

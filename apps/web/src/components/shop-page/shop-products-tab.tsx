@@ -32,7 +32,7 @@ import { ShopPager } from './shop-pager';
 /** Nguồn phân trang từ API. `firstPage` của gian hàng: 20 món đầu theo thứ tự bày mà trang đã mang sẵn, nên mở tab không phải chờ mạng. */
 export type PagedShopSource =
   | { kind: 'brand'; slug: string }
-  | { kind: 'storefront'; slug: string; collection: string; firstPage?: { items: ProductCardData[]; total: number } };
+  | { kind: 'storefront'; slug: string; collection: string; firstPage?: { items: ProductCardData[]; total: number; builtAt: number } };
 export type ShopProductsSource = { kind: 'local'; products: ProductCardData[] } | PagedShopSource;
 
 export interface ShopProductsTabProps {
@@ -92,6 +92,9 @@ const seededPage = (source: PagedShopSource, sort: ShopSort): PageResponse<Produ
     ? { data: source.firstPage.items, meta: { page: 1, limit: SHOP_PAGE_SIZE, total: source.firstPage.total } }
     : undefined;
 
+/** HTML nằm trong cache nên có thể đã cũ: khai đúng lúc dựng để món vẽ ngay mà trang 1 vẫn được hỏi lại, nếu không món vừa ngừng bán làm trang 2 sót một món. */
+const seededAt = (source: PagedShopSource) => (source.kind === 'storefront' ? source.firstPage?.builtAt : undefined);
+
 /**
  * Một trang sản phẩm, một khoá cho cả hai chế độ (nối dài ở điện thoại, phân trang số từ lg): đổi khổ giữa chừng
  * (xoay máy, kéo rộng cửa sổ qua 1024px) thì chế độ mới dùng lại trang đã tải thay vì gọi trang 1 lần nữa.
@@ -115,6 +118,7 @@ function InfiniteList({ source, sort, showBrand }: { source: PagedShopSource; so
     queryFn: ({ pageParam }) => qc.fetchQuery(pageQuery(source, sort, pageParam)),
     getNextPageParam: (last, all) => (all.length * SHOP_PAGE_SIZE < last.meta.total ? all.length + 1 : undefined),
     initialData: seed ? { pages: [seed], pageParams: [1] } : undefined,
+    initialDataUpdatedAt: seededAt(source),
     staleTime: 60_000,
   });
   // Gian hàng đổi giữa hai lượt tải thì trang sau có thể lặp món của trang trước: mỗi món chỉ hiện một lần.
@@ -133,14 +137,16 @@ function InfiniteList({ source, sort, showBrand }: { source: PagedShopSource; so
 
 function PagedList({ source, sort, showBrand, onPage }: { source: PagedShopSource; sort: ShopSort; showBrand?: boolean; onPage: () => void }) {
   const [page, setPage] = useState(1);
-  const q = useQuery({ ...pageQuery(source, sort, page), initialData: page === 1 ? seededPage(source, sort) : undefined, placeholderData: keepPreviousData });
+  const q = useQuery({ ...pageQuery(source, sort, page), initialData: page === 1 ? seededPage(source, sort) : undefined, initialDataUpdatedAt: seededAt(source), placeholderData: keepPreviousData });
   if (q.isPending) return <ProductGrid items={[]} variant="grid" loading showBrand={showBrand} />;
-  if (q.isError) return <ErrorState variant="inline" message={loadErrorText(q.error)} onRetry={() => q.refetch()} />;
+  const failed = q.isError && <ErrorState variant="inline" message={loadErrorText(q.error)} onRetry={() => q.refetch()} />;
+  if (!q.data) return failed;
   const items = q.data.data;
   if (items.length === 0 && page === 1) return <EmptyState variant="inline" art="basket" heading={fillCopy('shop.emptyProducts')} />;
   return (
     <>
       <ProductGrid items={items} variant="grid" showBrand={showBrand} shelf={source.kind} />
+      {failed}
       <ShopPager page={page} pages={Math.ceil(q.data.meta.total / SHOP_PAGE_SIZE)} onChange={(n) => { setPage(n); onPage(); }} />
     </>
   );

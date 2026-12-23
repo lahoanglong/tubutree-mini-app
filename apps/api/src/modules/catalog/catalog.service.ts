@@ -455,7 +455,7 @@ export class CatalogService {
   /**
    * Món chủ gian hàng đã bày (`?storefront=&collection=`), phân trang cho tab Sản phẩm của `/s/:slug`. Cách xếp là của trang gian hàng chứ không phải của
    * catalog chung: mặc định theo thứ tự bày, "Bán chạy" theo tổng đã bán, giá theo giá trên thẻ của gian hàng (phân loại chủ ghim); hoà thì theo thứ tự
-   * bày. Các bộ lọc khác của `/products` vẫn áp.
+   * bày. Các bộ lọc khác của `/products` vẫn áp, trừ `use`/`scent` không thấy hàng khu (chỉ mục của chúng dựng theo danh sách chung).
    */
   private async listStorefrontCollection(query: ProductQuery, collection: string) {
     const { page, limit, sort } = query;

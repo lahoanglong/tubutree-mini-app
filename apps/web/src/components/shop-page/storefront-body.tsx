@@ -30,6 +30,8 @@ export interface StorefrontBodyProps {
   storefront: StorefrontBodyData;
   /** Món trang mang sẵn (`storefrontHead`): gian hàng nhỏ thì đủ, gian hàng lớn chỉ phần đầu kèm số món thật. */
   head: StorefrontHead<BodyCollection>;
+  /** Lúc máy chủ dựng trang (ms). */
+  builtAt: number;
   /** "CTV tuyển chọn" và tick: chỉ khi admin đã duyệt gian hàng (do trang server tính). */
   badgeLabel: string | null;
   /** Khối do trang server dựng: URL subdomain, kho xuất hàng, hotline, dải cam kết. Nằm giữa số liệu và tab. */
@@ -58,14 +60,14 @@ const asCards = (products: BodyCollection['items'][number]['product'][]) => prod
  * Thân trang `/s/[slug]` (client): đầu shop, số liệu, tab Shop | Sản phẩm | Danh mục như Mini App. Trang server chỉ truyền dữ liệu thuần
  * (và khối `intro` đã dựng) xuống đây vì hàm không đi qua ranh giới server/client. Gian hàng chưa có sản phẩm nào thì chỉ có đầu shop.
  */
-export function StorefrontBody({ storefront: sf, head: { collections, stats, firstPage }, badgeLabel, intro }: StorefrontBodyProps) {
+export function StorefrontBody({ storefront: sf, head: { collections, stats, firstPage }, builtAt, badgeLabel, intro }: StorefrontBodyProps) {
   const [tab, setTab] = useShallowTab(SHOP_TAB_KEYS, 'shop');
   const [scopeId, setScopeId] = useState<string | null>(null);
   const tabsRef = useRef<HTMLDivElement>(null);
 
   const plan = useMemo(() => planShopSections(collections), [collections]);
   const scope = scopeId ? collections.find((c) => c.id === scopeId) : undefined;
-  const firstCards = useMemo(() => (firstPage ? { items: asCards(firstPage.items), total: firstPage.total } : null), [firstPage]);
+  const firstCards = useMemo(() => (firstPage ? { items: asCards(firstPage.items), total: firstPage.total, builtAt } : null), [firstPage, builtAt]);
   const source = useMemo((): ShopProductsSource => {
     const complete = scope ? scope.total === scope.items.length : !firstCards;
     if (complete) return { kind: 'local', products: asCards(uniqueShopProducts(scope ? [scope] : collections)) };

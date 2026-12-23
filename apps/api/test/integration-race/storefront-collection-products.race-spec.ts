@@ -135,6 +135,21 @@ describe('Món đã bày của gian hàng, phân trang (real Postgres)', () => {
     expect((await page(sf.slug, 'all')).meta.total).toBe(9);
     cfg['zones.food_enabled'] = false;
     expect((await page(sf.slug, 'all')).meta.total).toBe(0);
+    expect(await publicItems(sf.slug)).toHaveLength(0);
+  });
+
+  it('gian hàng CTV bày lẫn hàng khu đang đóng: hai đường bỏ cùng những món đó nên trang 2 không lệch', async () => {
+    const zone = await shop('MERCHANT');
+    const { sf, a } = await shop('CTV');
+    await prisma.storefrontItem.create({ data: { collectionId: a.id, productId: zone.products[0]!.id, isPinned: true } });
+    Object.assign(cfg, { 'zones.enabled': true, 'zones.flower_enabled': true, 'catalog.zone_storefronts': { food: zone.sf.id } });
+    const closed = (await publicItems(sf.slug)).map((p) => p.slug);
+    expect(closed).toHaveLength(9);
+    expect((await page(sf.slug, 'all')).data.map((p) => p.slug)).toEqual(closed);
+    cfg['zones.food_enabled'] = true;
+    const open = (await publicItems(sf.slug)).map((p) => p.slug);
+    expect(open).toHaveLength(10);
+    expect((await page(sf.slug, 'all')).data.map((p) => p.slug)).toEqual(open);
   });
 
   it('không có `collection` thì `storefront` vẫn là hàng gian hàng sở hữu như trước', async () => {
