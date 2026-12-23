@@ -249,7 +249,10 @@ describe('Chuyển khoản trước cho đơn hoa (real Postgres)', () => {
     expect(await read(order.id)).toMatchObject({ status: 'CANCELLED', paymentStatus: 'REFUNDED' });
     expect(await refunds(order.id)).toEqual([expect.objectContaining({ amount: 680_000, status: 'PENDING', method: 'MANUAL_TRANSFER', kind: 'CANCEL', bankAccountNo: null })]);
     expect(await walletOf(userId)).toBe(0);
-    expect(told(adminId, 'OPS_REFUND_ALERT')).toHaveLength(1);
+    // DB dùng chung với spec khác có thể đã quá số admin tối đa mỗi tin (notify-admins): không trông vào đúng admin của spec này.
+    const alerted = notify.mock.calls.filter((c) => c[1] === 'OPS_REFUND_ALERT' && c[2].order_code === order.code).map((c) => c[0]);
+    expect(alerted.length).toBeGreaterThan(0);
+    expect(new Set(alerted).size).toBe(alerted.length);
     expect(told(store.ownerUserId, 'MERCHANT_ORDER_CANCELLED')).toHaveLength(who === 'khách huỷ' ? 1 : 0);
     expect((await fulfilment.statementFor(store.id)).lines.some((l) => l.orderId === order.id)).toBe(false);
   });
