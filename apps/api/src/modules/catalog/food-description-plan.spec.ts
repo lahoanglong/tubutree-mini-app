@@ -57,6 +57,7 @@ describe('draftFoodDescription: chỉ nói điều đọc được từ tên', (
     expect(sections('HN, Huyết heo nóng luộc (kg)')!.highlights).toBe('Đã luộc.');
     expect(sections('HN, Sườn đông lạnh (kg)')!.highlights).toBe('Hàng đông lạnh.');
     expect(sections('Đậu phộng chưa rang (kg)')!.highlights).toBe('Chưa rang.');
+    for (const name of ['Bông bí tách nhụy (kg)', 'Bông bí tách nhuỵ (kg)']) expect(sections(name)!.highlights).toBe('Đã tách nhuỵ.');
   });
   it('các loại ghi trong ngoặc; tên có chữ viết tắt không rõ thì bỏ', () => {
     expect(sections('Phở Đệ Nhất (Bò, Gà) 68g, 30 gói/thùng (Thùng)')!.highlights).toContain('Các loại: Bò, Gà.');

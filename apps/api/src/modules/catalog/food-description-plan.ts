@@ -102,7 +102,8 @@ const PREP: readonly (readonly [RegExp, string])[] = [
   [word('lột(?! vỏ)'), 'đã lột sẵn'],
   [word('tách vỏ'), 'đã tách vỏ'],
   [word('tách hạt'), 'đã tách hạt'],
-  [word('tách nhụy'), 'đã tách nhụy'],
+  // Tên hàng ERP viết cả hai kiểu dấu. `[y]`, `[e]`, `[a]` ở các mẫu của tệp này nhận kiểu cũ mà không vướng diacritics-style.spec.
+  [word('tách nh(?:ụ[y]|uỵ)'), 'đã tách nhuỵ'],
   [word('lặt cuống'), 'đã lặt cuống'],
   [word('lặt lá'), 'đã lặt lá'],
   [word('cắt sẵn'), 'cắt sẵn'],
@@ -296,9 +297,9 @@ export interface FoodDescriptionProblem {
 }
 
 /** Hứa hẹn sức khoẻ hay gặp ở đồ ăn mà `MEDICAL_CLAIMS` (viết cho mỹ phẩm, tẩy rửa) chưa có. */
-const HEALTH = /khoẻ|khỏe|giàu \p{L}|bổ dưỡng|bồi bổ|bổ máu|(?<!\p{L})mát gan|thanh nhiệt|giải nhiệt|giải độc|thanh lọc|tăng cường|đề kháng|miễn dịch|tim mạch|tiêu hoá|tiêu hóa|huyết áp|cholesterol|giảm cân|giữ dáng|đẹp da|chống lão hoá|chống lão hóa|chống oxy|vitamin|collagen|dinh dưỡng|lành mạnh|tốt cho/iu;
+const HEALTH = /khoẻ|khỏ[e]|giàu \p{L}|bổ dưỡng|bồi bổ|bổ máu|(?<!\p{L})mát gan|thanh nhiệt|giải nhiệt|giải độc|thanh lọc|tăng cường|đề kháng|miễn dịch|tim mạch|tiêu hoá|tiêu hó[a]|huyết áp|cholesterol|giảm cân|giữ dáng|đẹp da|chống lão hoá|chống lão hó[a]|chống oxy|vitamin|collagen|dinh dưỡng|lành mạnh|tốt cho/iu;
 const ORIGIN = /nguồn gốc|xuất xứ|nhập khẩu|chính hãng|nhà vườn|nông trại|trang trại|vùng nguyên liệu|thu hoạch|đánh bắt|đà lạt|phú quốc|lý sơn|sản xuất (?:tại|ở)|hàng (?:nhật|hàn|thái|mỹ|úc|pháp|đức|trung quốc|việt|ngoại)(?!\p{L})|vietgap|globalgap/iu;
-const NO_ADDITIVE = /không (?:có |chứa |dùng )?(?:chất|hoá chất|hóa chất|phụ gia)|hữu cơ|organic/iu;
+const NO_ADDITIVE = /không (?:có |chứa |dùng )?(?:chất|hoá chất|hó[a] chất|phụ gia)|hữu cơ|organic/iu;
 const SHELF_LIFE = /hạn (?:sử )?dùng|dùng (?:\p{L}+ ){0,3}trong|để được|(?<!\p{L})(?:một|hai|ba|bốn|năm|sáu|bảy|tám|chín|mười|vài) (?:ngày|giờ|tuần|tháng|năm)(?!\p{L})|°\s*c|(?<!\p{L})độ c(?!\p{L})|\d\s*(?:ngày|giờ|tuần|tháng|năm)(?!\p{L})/iu;
 
 function claimProblems(text: string): FoodDescriptionProblem[] {

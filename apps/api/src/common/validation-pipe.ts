@@ -422,6 +422,7 @@ export const FIELD_LABELS_BY_DTO: Record<string, Record<string, string>> = {
   ProductQuery: { category: 'Danh mục' },
   ContentKitFaqDto: { q: 'Câu hỏi' },
   ArticleFaqDto: { q: 'Câu hỏi' },
+  ArticleQualityFaqDto: { q: 'Câu hỏi' },
   MergeAccountsDto: { confirm: 'Chữ xác nhận gộp' },
 };
 
