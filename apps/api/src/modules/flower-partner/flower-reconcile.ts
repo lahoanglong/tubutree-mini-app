@@ -1,5 +1,5 @@
 import type { Prisma } from '@prisma/client';
-import { parseStoredFlower } from '@tubutree/shared-types';
+import { parcelOfShippingAddress } from '@tubutree/shared-types';
 import { saleLineOf } from '../merchant/merchant-fulfilment.service';
 
 /** Đơn hoa đã giao của gian hàng La Vie Est Belle, đủ cột để đối soát chiết khấu (cùng công thức `saleLineOf` của phiếu đối soát đối tác). */
@@ -52,24 +52,29 @@ export function buildFlowerReconciliation(orders: readonly FlowerReconcileOrder[
   };
   for (const o of sorted) {
     const line = saleLineOf({ ...o, deliveredAt: o.deliveredAt });
-    const stored = parseStoredFlower(o.shippingAddress);
-    const photo = o.shippingAddress && typeof o.shippingAddress === 'object' ? (o.shippingAddress as { flowerPhoto?: { url?: unknown } }).flowerPhoto : undefined;
+    // Không dùng parseStoredFlower: hàm đó đòi SĐT người nhận hợp lệ, mà đơn của khách đã xoá tài khoản thì SĐT đã bị xoá.
+    const parcel = parcelOfShippingAddress(o.shippingAddress);
+    const addr = (parcel.kind === 'flower' ? o.shippingAddress : {}) as {
+      flower?: { photoBeforeDelivery?: unknown; cardMessage?: unknown };
+      flowerPhoto?: { url?: unknown; at?: unknown } | null;
+    };
     if (o.merchantCommissionPct == null) report.missingCommission.push(o.code);
-    if (!stored) report.missingFlowerData.push(o.code);
+    if (parcel.kind !== 'flower' || !parcel.deliveryDate || !parcel.slot) report.missingFlowerData.push(o.code);
     report.rows.push({
       orderCode: o.code,
       deliveredOn: o.deliveredAt ? vnDate(o.deliveredAt) : '',
-      deliveryDate: stored?.delivery.date ?? '',
-      deliverySlot: stored?.delivery.slot ?? '',
+      deliveryDate: (parcel.kind === 'flower' && parcel.deliveryDate) || '',
+      deliverySlot: parcel.slot ?? '',
       goodsAmount: line.goodsAmount,
       shippingFee: line.shippingFee,
       commissionPct: o.merchantCommissionPct == null ? 0 : Number(o.merchantCommissionPct),
       commissionAmount: line.commissionAmount,
       codCollected: line.codCollected,
       netAmount: line.netAmount,
-      photoRequested: stored?.photoBeforeDelivery === true,
-      photoSent: typeof photo?.url === 'string' && photo.url !== '',
-      hasCardMessage: !!stored?.cardMessage,
+      photoRequested: addr.flower?.photoBeforeDelivery === true,
+      // Đơn đã ẩn danh mất `url` nhưng còn mốc gửi `at`.
+      photoSent: !!(addr.flowerPhoto?.url || addr.flowerPhoto?.at),
+      hasCardMessage: !!addr.flower?.cardMessage,
     });
     const t = report.totals;
     t.orders += 1;
