@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
-import { act } from 'react';
+import { act, useState } from 'react';
 import { QueryClient } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { click, flush, render, typeInto, type Rendered } from '@/test-utils/dom';
 
-const mocks = vi.hoisted(() => ({ get: vi.fn(), push: vi.fn() }));
+const mocks = vi.hoisted(() => ({ get: vi.fn(), replace: vi.fn() }));
 vi.mock('@/lib/core-http', () => ({ coreHttp: { get: mocks.get } }));
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: mocks.push }), usePathname: () => '/thuc-pham' }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: mocks.replace }), usePathname: () => '/thuc-pham' }));
 vi.mock('@/components/home/home-quick-add', () => ({ HomeQuickAddProvider: ({ children }: { children: unknown }) => <>{children as never}</> }));
 vi.mock('@/components/mini/product-card', () => ({
   ProductCard: ({ product, note }: { product: { name: string; slug: string }; note?: string }) => (
@@ -38,7 +38,7 @@ const mount = (zone: 'food' | 'flower' = 'food') => {
 };
 beforeEach(() => {
   mocks.get.mockReset();
-  mocks.push.mockReset();
+  mocks.replace.mockReset();
   localStorage.clear();
 });
 afterEach(() => {
@@ -70,16 +70,39 @@ describe('ZoneSearchResults (trang khu mở bằng ?q=)', () => {
     expect(button(root, 'Xem thêm')).toBeNull();
   });
 
-  it('gửi từ khoá khác thì đổi ?q=; xoá ô thì về cả khu', async () => {
+  it('gửi từ khoá khác thì đổi ?q= bằng replace (lùi một lần là về trang tìm, như Mini); xoá ô thì về cả khu', async () => {
     serve(3);
     const root = mount();
     await flush();
     const input = root.querySelector<HTMLInputElement>('input[type="search"]')!;
     typeInto(input, 'cá & tôm');
     act(() => void input.closest('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
-    expect(mocks.push).toHaveBeenLastCalledWith('/thuc-pham?q=c%C3%A1%20%26%20t%C3%B4m');
+    expect(mocks.replace).toHaveBeenLastCalledWith('/thuc-pham?q=c%C3%A1%20%26%20t%C3%B4m');
     click(button(root, 'Xoá ô tìm'));
-    expect(mocks.push).toHaveBeenLastCalledWith('/thuc-pham');
+    expect(mocks.replace).toHaveBeenLastCalledWith('/thuc-pham');
+  });
+
+  it('URL đổi từ khoá: ô tìm đổi theo và giữ tiêu điểm', async () => {
+    serve(3);
+    const view = (q: string) => <ZoneSearchResults zone="food" storefront="cho-deli" base="/thuc-pham" q={q} />;
+    const Host = () => {
+      const [q, setQ] = useState('thịt bò');
+      return (
+        <>
+          <button type="button" aria-label="doi" onClick={() => setQ('cá hồi')} />
+          {view(q)}
+        </>
+      );
+    };
+    mounted = render(<Host />, new QueryClient({ defaultOptions: { queries: { retry: false } } }));
+    await flush();
+    const input = mounted.container.querySelector<HTMLInputElement>('input[type="search"]')!;
+    input.focus();
+    act(() => button(mounted!.container, 'doi')!.click());
+    await flush();
+    expect(input.isConnected).toBe(true);
+    expect(input.value).toBe('cá hồi');
+    expect(document.activeElement).toBe(input);
   });
 
   it('không có món khớp: nói rõ từ khoá', async () => {

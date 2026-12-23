@@ -141,6 +141,28 @@ describe('StorefrontViewPage — gian hàng khu kiểu chợ (TB-84)', () => {
       expect(screen.queryByText(viStorefront.emptyHeading)).toBeNull();
     });
 
+    it('gian đối tác không có trong zoneCards (khu Hoa, hay khu Thực phẩm khi thẻ khu tắt) vẫn tìm được; gian CTV thì không', async () => {
+      mocks.getPublicConfig.mockResolvedValue({ flowerZoneEnabled: true });
+      const { container, unmount } = renderPage('la-vie-est-belle', '?q=hoa%20h%E1%BB%93ng');
+      expect(((await screen.findByRole('searchbox', { name: 'Tìm trong khu' })) as HTMLInputElement).value).toBe('hoa hồng');
+      await waitFor(() => expect(container.querySelector('[data-zone-market]')).not.toBeNull());
+      expect(searchCalls()).toEqual([{ storefront: 'la-vie-est-belle', q: 'hoa hồng', page: 1, limit: 20 }]);
+      unmount();
+      mocks.fetchProducts.mockClear();
+      mocks.getPublicStorefront.mockImplementation(async (slug: string) => ({ ...storefront(slug), type: 'CTV', isPartner: false }));
+      renderPage('ctv-lan', '?q=hoa');
+      await screen.findByRole('tablist');
+      expect(screen.queryByRole('searchbox')).toBeNull();
+      expect(searchCalls().some((p) => p.storefront === 'ctv-lan')).toBe(false);
+    });
+
+    it('món hết hàng trong kết quả có nhãn "Tạm hết hàng", đọc được bằng trình đọc màn hình', async () => {
+      mocks.fetchProducts.mockResolvedValue({ data: [{ ...P('h1', 'Thịt bò xay', 90000), inStock: false }], meta: { total: 1, page: 1, limit: 20, totalPages: 1 } });
+      renderPage('an-ngon', '?q=th%E1%BB%8Bt');
+      const item = await screen.findByRole('button', { name: /Thịt bò xay.*Tạm hết hàng/ });
+      expect(item.textContent).toContain('Tạm hết hàng');
+    });
+
     it('vào thẳng gian khu (không có ?q=): không có ô tìm, như cũ', async () => {
       const { container } = renderPage('an-ngon');
       await waitFor(() => expect(container.querySelector('[data-zone-market]')).not.toBeNull());

@@ -1635,6 +1635,25 @@ describe('BrowseView — kệ liên khu (GET /search/discover)', () => {
     expect(railBeforeGrid(container)).toBe(false);
   });
 
+  it('kệ đã đứng dưới lưới, mở món rồi lùi về: vẫn đứng dưới, vị trí cuộn cũ không lệch', async () => {
+    vi.useFakeTimers();
+    nav.search = 'q=th%E1%BB%8Bt';
+    let answer!: (v: unknown) => void;
+    routes['/search/discover'] = () => new Promise((r) => (answer = r));
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const tick = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
+    const first = render(<BrowseView />, client);
+    await tick(50);
+    await tick(DISCOVER_HOLD_MS);
+    answer(FOOD);
+    await tick(50);
+    expect(railBeforeGrid(first.container)).toBe(false);
+    first.unmount();
+    mounted = render(<BrowseView />, client);
+    await tick(50);
+    expect(railBeforeGrid(mounted.container)).toBe(false);
+  });
+
   it('cờ tắt hay API lỗi: không có kệ, màn "Không tìm thấy" như cũ', async () => {
     nav.search = 'q=xyz';
     routes['/products'] = () => pageOf([], 0);

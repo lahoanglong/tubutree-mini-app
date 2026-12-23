@@ -24,6 +24,18 @@ for (const { name, delayMs, above } of [
   });
 }
 
+test('lưới chỉ một món, kệ về muộn: CLS < 0,1', async ({ page, api }) => {
+  mockDiscovery(api);
+  mockShelf(api, 2000);
+  api.get('/products', { data: [SHELF_ITEMS[0]!], meta: { page: 1, limit: 20, total: 1 } });
+  const readCls = await trackCls(page);
+  await page.goto(`/browse?q=${encodeURIComponent(SHELF_Q)}`);
+  expect(await shelfIsAboveGrid(page)).toBe(false);
+  const { cls, log } = await readCls();
+  console.log(`CLS Mini 360px, lưới một món: ${cls.toFixed(4)}`);
+  expect(cls, log).toBeLessThan(0.1);
+});
+
 test('"Xem tất cả" mở gian khu đã tìm sẵn từ khoá; đổi từ khoá ngay trong ô; lùi về trang tìm', async ({ page, api }) => {
   mockDiscovery(api);
   mockShelf(api, 0);

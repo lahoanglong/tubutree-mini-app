@@ -72,6 +72,8 @@ describe('Kệ liên khu ở trang kết quả tìm (app-core)', () => {
     expect(zoneSearchTerm(' thịt bò ')).toBe('thịt bò');
     expect(zoneSearchTerm(['cá', 'x'])).toBe('cá');
     expect(zoneSearchTerm('a'.repeat(150))).toHaveLength(100);
+    // Cắt ngang emoji để lại nửa ký tự thì encodeURIComponent ném lỗi.
+    expect(() => encodeURIComponent(zoneSearchTerm(`${'a'.repeat(99)}🌸🌸`)!)).not.toThrow();
     for (const v of [undefined, null, '', ' a ', []]) expect(zoneSearchTerm(v)).toBeNull();
   });
 

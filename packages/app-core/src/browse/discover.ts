@@ -1,6 +1,7 @@
 import { DISCOVER_ZONES, type DiscoverIntentKey, type DiscoverRail, type DiscoverResult, type DiscoverZone } from '@tubutree/shared-types';
 import type { ProductCard } from '../api/catalog';
 import type { HttpClient } from '../http';
+import { clipQuery } from './query';
 
 /**
  * Kệ liên khu trên lưới kết quả tìm, chung cho Mini App và web: gọi `GET /search/discover`, đọc phản hồi an toàn (API cũ hay cờ tắt ra rỗng),
@@ -68,14 +69,12 @@ function zoneBase(rail: Pick<DiscoverRail<unknown>, 'zone' | 'storefrontSlug'>, 
   return rail.storefrontSlug ? `/s/${encodeURIComponent(rail.storefrontSlug)}` : null;
 }
 
-const MAX_TERM = 100;
-
 /** Trang khu đang tìm `term`. */
 export const zoneSearchHref = (base: string, term: string): string => `${base}?q=${encodeURIComponent(term)}`;
 
 /** Từ khoá ở `?q=` của trang khu; null khi không có hay quá ngắn (trang khu hiện như thường). */
 export function zoneSearchTerm(v: string | string[] | null | undefined): string | null {
-  const term = ((Array.isArray(v) ? v[0] : v) ?? '').trim().slice(0, MAX_TERM).trim();
+  const term = clipQuery(((Array.isArray(v) ? v[0] : v) ?? '').trim()).trim();
   return term.length >= MIN_CHARS ? term : null;
 }
 
@@ -83,6 +82,9 @@ export function zoneSearchTerm(v: string | string[] | null | undefined): string 
 export const DISCOVER_HOLD_MS = 400;
 
 export type DiscoverPlacement = { key: string; place: 'top' | 'bottom' };
+
+/** Khoá nhớ chỗ đứng của kệ trong bộ đệm react-query, sống cùng tuổi với dữ liệu của lưới: mở món rồi lùi về thì kệ ở chỗ cũ, vị trí cuộn không lệch. */
+export const discoverPlaceKey = (key: string) => ['search-discover-place', key] as const;
 
 /**
  * Chỗ đứng của kệ so với lưới, chốt MỘT lần cho mỗi lượt tìm (`key`): kệ về trước khi lưới hiện thì đứng trên, về sau thì đứng dưới, vì chen lên trên

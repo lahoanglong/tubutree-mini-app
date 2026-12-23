@@ -26,6 +26,11 @@ const DEBOUNCE_MS = 300;
  */
 export function ZoneSearch({ storefront, zone, initialQuery = '', onSearch }: { storefront: string; zone: keyof typeof ZONE_POPULAR_TERMS; initialQuery?: string; onSearch?: (term: string) => void }) {
   const [q, setQ] = useState(initialQuery);
+  const [seenQuery, setSeenQuery] = useState(initialQuery);
+  if (initialQuery !== seenQuery) {
+    setSeenQuery(initialQuery);
+    setQ(initialQuery);
+  }
   const [recent, setRecent] = useState<string[]>([]);
   const [items, setItems] = useState<ProductCard[] | null>(null);
   const [failed, setFailed] = useState(false);

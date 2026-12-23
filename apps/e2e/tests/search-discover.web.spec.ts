@@ -1,6 +1,6 @@
 import { expect, test, type MockApi } from './support/mock-api';
 import { catalogHandler } from './support/discovery-mocks';
-import { SHELF_Q, mockShelf, shelfIsAboveGrid, trackCls } from './support/discover-shelf';
+import { SHELF_ITEMS, SHELF_Q, mockShelf, shelfIsAboveGrid, trackCls } from './support/discover-shelf';
 import { MUAHO_E2E_FEED, MUAHO_E2E_SLUG } from './support/muaho-db';
 
 /**
@@ -37,6 +37,19 @@ for (const { name, delayMs, above } of [
     expect(cls, log).toBeLessThan(0.1);
   });
 }
+
+test('lưới chỉ một món, kệ về muộn: CLS < 0,1', async ({ page, api, browserName }) => {
+  test.skip(browserName !== 'chromium', 'chỉ Chromium đo được CLS');
+  mockList(api);
+  mockShelf(api, 2000);
+  api.get('/products', { data: [SHELF_ITEMS[0]!], meta: { page: 1, limit: 20, total: 1 } });
+  const readCls = await trackCls(page);
+  await page.goto(`/san-pham?q=${encodeURIComponent(SHELF_Q)}`);
+  expect(await shelfIsAboveGrid(page)).toBe(false);
+  const { cls, log } = await readCls();
+  console.log(`CLS web 360px, lưới một món: ${cls.toFixed(4)}`);
+  expect(cls, log).toBeLessThan(0.1);
+});
 
 test('/thuc-pham?q=: ô tìm điền sẵn, có đúng món, không lập chỉ mục; xoá ô về cả khu (API thật)', async ({ page, api, request }) => {
   const apiUrl = `http://localhost:${process.env.E2E_API_PORT}/api`;

@@ -98,7 +98,9 @@ function StorefrontShop({ sf }: { sf: Storefront }) {
   const { returnWindowDays, zoneCards, zoneCutoff, foodZone, isSettled: configSettled } = usePublicConfig();
   const zoneKey = zoneOfSlug({ zoneCards }, sf.slug);
   // Gian hàng khu = slug nằm trong `zoneCards` của cấu hình công khai (cờ tắt thì API không trả, nên mọi gian hàng giữ giao diện cũ).
-  const isZone = Boolean(zoneCards?.some((c) => c.slug === sf.slug));
+  // Mở bằng `?q=` thì mọi gian đối tác đều vẽ như gian khu: khu Hoa không bao giờ có trong `zoneCards`, mà kệ Hoa ở trang tìm vẫn dẫn tới đây.
+  const zoneSearch = useZoneSearch();
+  const isZone = Boolean(zoneCards?.some((c) => c.slug === sf.slug)) || (zoneSearch.open && sf.type !== 'CTV');
   // Khu thực phẩm có cờ giao diện chợ tươi (zones.food_enabled): API chỉ trả `foodZone` khi cờ bật, cờ tắt thì khu giữ lưới chợ thường.
   const foodBadge = foodZone && zoneCards?.some((c) => c.slug === sf.slug && c.key === 'food') ? foodZone.badge : null;
   const [waitedOut, setWaitedOut] = useState(false);
@@ -114,7 +116,6 @@ function StorefrontShop({ sf }: { sf: Storefront }) {
     [sf.collections],
   );
   const plan = useMemo(() => planShopSections(collections), [collections]);
-  const zoneSearch = useZoneSearch();
   const zoneCatalog = useZoneCatalog(isZone ? sf.slug : null, zoneSearch.term);
   const zoneTotal = zoneCatalog.data?.pages[0]?.meta?.total;
   const collectionStats = useMemo(() => storefrontStatsInput(collections), [collections]);

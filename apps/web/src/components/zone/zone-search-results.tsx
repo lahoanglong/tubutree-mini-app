@@ -40,7 +40,7 @@ export function ZoneSearchResults({ zone, storefront, base, q, badge }: { zone: 
   };
   return (
     <>
-      <ZoneSearch key={q} storefront={storefront} zone={zone} initialQuery={q} onSearch={(term) => router.push(term ? zoneSearchHref(base, term) : base)} />
+      <ZoneSearch storefront={storefront} zone={zone} initialQuery={q} onSearch={(term) => router.replace(term ? zoneSearchHref(base, term) : base)} />
       {found.isPending ? (
         <ProductGridSkeleton count={8} className={FOOD_GRID} />
       ) : found.isError && items.length === 0 ? (
