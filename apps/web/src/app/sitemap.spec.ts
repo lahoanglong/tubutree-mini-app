@@ -12,10 +12,15 @@ vi.mock('@/lib/route-map', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/route-map')>()),
   publicStaticRoutes: routeMocks.publicStaticRoutes,
 }));
-const http = vi.hoisted(() => ({ get: vi.fn() }));
+const http = vi.hoisted(() => ({ get: vi.fn(), revalidateOf: new Map<string, number | undefined>() }));
 vi.mock('@/lib/core-http-server', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/core-http-server')>()),
-  createServerHttp: () => ({ get: http.get }),
+  createServerHttp: (opts?: { revalidate?: number }) => ({
+    get: (path: string, ...rest: unknown[]) => {
+      http.revalidateOf.set(path, opts?.revalidate);
+      return http.get(path, ...rest);
+    },
+  }),
 }));
 vi.mock('@/lib/api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/api')>()),
@@ -47,6 +52,12 @@ beforeEach(() => {
 });
 
 describe('sitemap', () => {
+  it('bài và chủ đề Cẩm nang đọc với hạn 300 giây: bài hẹn giờ không chờ cả giờ mới vào sitemap', async () => {
+    await sitemap();
+    expect(http.revalidateOf.get('/articles/public-slugs')).toBe(300);
+    expect(http.revalidateOf.get('/articles/topics')).toBe(300);
+  });
+
   it('nộp mọi danh mục còn sản phẩm đang bán (cả danh mục con) theo đúng dạng canonical của trang danh mục; danh mục rỗng hay thiếu số đếm thì bỏ', async () => {
     mocks.getCategories.mockResolvedValue([
       { id: 'cat-tay-rua', name: 'Tẩy rửa', slug: 'tay-rua', sortOrder: 1, productCount: 40, children: [

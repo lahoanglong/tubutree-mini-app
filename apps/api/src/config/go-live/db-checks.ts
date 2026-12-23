@@ -182,6 +182,9 @@ export const IMAGE_COMPATIBLE_MIGRATIONS: readonly string[] = [
   '20261220120000_partner_catalog_sync_runs',
   // ADD COLUMN "shortLabel" TEXT (nullable) vào seasonal_event_prizes: image cũ không chọn cột này, không ghi, không chờ khoá lâu.
   '20261221200000_seasonal_prize_short_label',
+  // Một cột NULL mới articles."scheduledAt" và chỉ mục thường trên bảng nhỏ này; lock_timeout 5s. Image cũ không đọc cột: trước khi lùi image phải đưa bài
+  // hẹn giờ chưa tới về nháp (câu SQL ghi trong migration), nếu không bài hiện sớm.
+  '20261223113000_tubu_article_scheduled_at',
 ];
 
 /**

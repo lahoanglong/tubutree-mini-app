@@ -27,8 +27,10 @@ import { ArticleBody } from '@/components/articles/article-body';
 import { useToastedMessage, type AdminMsg } from '@/components/admin/admin-toast';
 import { useConfirm } from '@/components/admin/confirm-dialog';
 import { ProductPicker } from '@/components/admin/product-picker';
-import { BTN_DANGER_OUTLINE, BTN_PRIMARY, BTN_SECONDARY, BTN_XS_DANGER, BTN_XS_SECONDARY, chipClass, Field, INPUT_CLASS, ListSkeleton, LoadError, Notice, ToneBadge } from '@/components/admin/ui';
+import { BTN_DANGER_OUTLINE, BTN_PRIMARY, BTN_SECONDARY, BTN_XS_DANGER, BTN_XS_SECONDARY, chipClass, Field, FIELD_CLASS, INPUT_CLASS, ListSkeleton, LoadError, Notice, ToneBadge } from '@/components/admin/ui';
+import { VnDateTimeInput } from '@/components/admin/vn-date-input';
 import { ClaimsPanel } from './article-claims-panel';
+import { ArticleScheduleCalendar, isoToLocal, localToIso } from './article-schedule-calendar';
 import { ArticleTopicsCard } from './article-topics-card';
 import { cleanFaq, cleanSources, FaqEditor, faqIncomplete, SourcesEditor, sourcesIncomplete } from './article-list-editors';
 import {
@@ -38,6 +40,7 @@ import {
   BYLINE_DEFAULT,
   createArticle,
   getAdminArticle,
+  isScheduledArticle,
   listAdminArticles,
   listAdminTopics,
   listOfFaq,
@@ -86,17 +89,19 @@ const STATUS_BADGE: Record<ArticleStatus, { tone: 'success' | 'info' | 'neutral'
   DRAFT: { tone: 'neutral', label: 'Nháp' },
 };
 
+const badgeOf = (a: Pick<AdminArticle, 'status' | 'scheduledAt'>) => (isScheduledArticle(a) ? ({ tone: 'info', label: 'Hẹn giờ' } as const) : STATUS_BADGE[a.status]);
+
 const lower = (s: string) => s.trim().toLowerCase();
 
 /** Lời 409 "bài vừa được người khác sửa" của máy chủ (`ARTICLE_STALE_MESSAGE`); 409 trùng slug là chuyện khác nên so thêm lời. */
 const isStaleConflict = (e: unknown): boolean => e instanceof ApiError && e.status === 409 && e.message.includes('người khác sửa');
 
 /**
- * Trang "Cẩm nang": hai bảng, "Bài viết" và "Chủ đề". Nhân viên nhóm MARKETING soạn, lưu nháp và gửi duyệt; chỉ quản trị viên đăng, gỡ, sửa bài đang đăng
+ * Trang "Cẩm nang": ba bảng, "Bài viết", "Lịch đăng" và "Chủ đề". Nhân viên nhóm MARKETING soạn, lưu nháp và gửi duyệt; chỉ quản trị viên đăng, gỡ, sửa bài đang đăng
  * và thêm/sửa chủ đề (API chặn từng bước, form chỉ ẩn nút cho khỏi bấm nhầm). Máy chủ chạy bộ chặn tuyên bố 2 mức khi gửi duyệt, đăng và sửa bài đang đăng.
  */
 export function ArticlesCard({ role }: { role: Role }) {
-  const [tab, setTab] = useState<'articles' | 'topics'>('articles');
+  const [tab, setTab] = useState<'articles' | 'schedule' | 'topics'>('articles');
   const [editing, setEditing] = useState<string | null>(null);
   const [notice, setNotice] = useState<AdminMsg | null>(null);
   const list = useQuery({ queryKey: ARTICLES_KEY, queryFn: listAdminArticles });
@@ -114,6 +119,7 @@ export function ArticlesCard({ role }: { role: Role }) {
         {(
           [
             ['articles', 'Bài viết'],
+            ['schedule', 'Lịch đăng'],
             ['topics', 'Chủ đề'],
           ] as const
         ).map(([key, label]) => (
@@ -125,6 +131,8 @@ export function ArticlesCard({ role }: { role: Role }) {
 
       {tab === 'topics' ? (
         <ArticleTopicsCard role={role} />
+      ) : tab === 'schedule' && list.isSuccess ? (
+        <ArticleScheduleCalendar rows={list.data} role={role} onOpen={open} />
       ) : (
         <section aria-label="Danh sách bài" className="rounded-card border border-stone-200 bg-stone-0 p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -148,15 +156,17 @@ export function ArticlesCard({ role }: { role: Role }) {
                     <div className="min-w-0 flex-1">
                       <p className="break-words text-sm font-medium text-stone-900">{a.title}</p>
                       <p className="break-all text-xs text-stone-600">
-                        /cam-nang/{a.slug} · sửa {formatDateTime(a.contentUpdatedAt)}
-                        {a.publishedAt ? ` · đăng ${formatDateTime(a.publishedAt)}` : ''}
+                        /cam-nang/{a.slug}
+                        {isScheduledArticle(a)
+                          ? ` · hẹn đăng ${formatDateTime(a.scheduledAt)}`
+                          : ` · sửa ${formatDateTime(a.contentUpdatedAt)}${a.publishedAt ? ` · đăng ${formatDateTime(a.publishedAt)}` : ''}`}
                       </p>
                     </div>
-                    <ToneBadge tone={STATUS_BADGE[a.status].tone}>{STATUS_BADGE[a.status].label}</ToneBadge>
+                    <ToneBadge tone={badgeOf(a).tone}>{badgeOf(a).label}</ToneBadge>
                     <button type="button" className={BTN_XS_SECONDARY} onClick={() => open(a.id)}>
                       Sửa
                     </button>
-                    {a.status === 'PUBLISHED' && (
+                    {a.status === 'PUBLISHED' && !isScheduledArticle(a) && (
                       <Link href={articlePath(a.slug)} target="_blank" rel="noopener" className={`${BTN_XS_SECONDARY} inline-flex items-center`}>
                         Xem trên web
                       </Link>
@@ -284,6 +294,10 @@ function ArticleEditor({
   const [stale, setStale] = useState(false);
   const loaded = current.data;
   const status: ArticleStatus = loaded?.status ?? 'DRAFT';
+  const scheduled = !!loaded && isScheduledArticle(loaded);
+  // Ô "Hẹn giờ đăng": rỗng là đăng ngay. `whenTyping`: ngày đang gõ dở, ô vẫn giữ giá trị cũ nên phải khoá nút kẻo đăng nhầm mốc.
+  const [when, setWhen] = useState('');
+  const [whenTyping, setWhenTyping] = useState(false);
   const isAdmin = role === 'ADMIN';
 
   // Nạp bài vào form một lần mỗi id: bản lưu xong được ghi vào cache cùng khoá, không được đè lên chữ admin đang gõ tiếp. "Tải lại bài" (sau 409) nạp lại có chủ ý.
@@ -296,6 +310,7 @@ function ArticleEditor({
     setSeeded(a.id);
     setVersion(a.updatedAt);
     setStale(false);
+    setWhen(isScheduledArticle(a) ? isoToLocal(a.scheduledAt!) : '');
   }, []);
   useEffect(() => {
     if (!loaded || seeded === loaded.id) return;
@@ -353,7 +368,7 @@ function ArticleEditor({
         : await createArticle(payload());
       try {
         if (step === 'submit') return { step, article: await submitArticle(saved.id) };
-        if (step === 'publish') return { step, article: await publishArticle(saved.id, ackedWords, saved.updatedAt) };
+        if (step === 'publish') return { step, article: when ? await publishArticle(saved.id, ackedWords, saved.updatedAt, localToIso(when)) : await publishArticle(saved.id, ackedWords, saved.updatedAt) };
       } catch (e) {
         return { step, article: saved, failed: actionErrorText(e), staleConflict: isStaleConflict(e) };
       }
@@ -363,13 +378,21 @@ function ArticleEditor({
       setVersion(a.updatedAt);
       if (failed) {
         setStale(staleConflict === true);
-        setMsg({ ok: false, text: `Đã lưu nội dung nhưng chưa ${step === 'submit' ? 'gửi duyệt' : 'đăng'} được. ${failed}` });
+        setMsg({ ok: false, text: `Đã lưu nội dung nhưng chưa ${step === 'submit' ? 'gửi duyệt' : when ? 'hẹn giờ' : 'đăng'} được. ${failed}` });
       } else if (step === 'submit') {
         setMsg({ ok: true, text: 'Đã gửi duyệt. Quản trị viên sẽ đọc và đăng.' });
       } else if (step === 'publish') {
-        setMsg({ ok: true, text: `Đã đăng. Bài hiện trên web sau ${PUBLISH_DELAY}.` });
+        setMsg({
+          ok: true,
+          text: isScheduledArticle(a) ? `Đã hẹn đăng lúc ${formatDateTime(a.scheduledAt)}. Bài hiện trên web sau giờ đó ${PUBLISH_DELAY}.` : `Đã đăng. Bài hiện trên web sau ${PUBLISH_DELAY}.`,
+        });
       } else if (step === 'unpublish') {
-        setMsg({ ok: true, text: `Đã gỡ về nháp. Bài ẩn khỏi web sau ${PUBLISH_DELAY}.` });
+        setWhen('');
+        setMsg({ ok: true, text: scheduled ? 'Đã huỷ hẹn. Bài về nháp.' : `Đã gỡ về nháp. Bài ẩn khỏi web sau ${PUBLISH_DELAY}.` });
+      } else if (scheduled && a.status === 'IN_REVIEW') {
+        setMsg({ ok: true, text: 'Đã lưu. Bài về Chờ duyệt vì vừa được sửa: bấm "Hẹn giờ đăng" để duyệt lại, nếu không bài sẽ không tự đăng.' });
+      } else if (isScheduledArticle(a)) {
+        setMsg({ ok: true, text: `Đã lưu. Bài vẫn đăng lúc ${formatDateTime(a.scheduledAt)}.` });
       } else if (status === 'IN_REVIEW' && a.status === 'DRAFT') {
         setMsg({ ok: true, text: 'Đã lưu. Bài về lại bản nháp vì vừa được sửa: bấm "Gửi duyệt" khi sửa xong.' });
       } else {
@@ -422,8 +445,11 @@ function ArticleEditor({
   if (id && current.isPending) return <ListSkeleton label="Đang tải bài" />;
   if (id && current.isError) return <LoadError message={loadErrorText(current.error)} onRetry={() => current.refetch()} retrying={current.isFetching} />;
 
-  const published = status === 'PUBLISHED';
-  const readOnly = published && !isAdmin;
+  // `published`: bài đang hiện với khách. Bài hẹn giờ chưa tới thì chưa, nhưng cũng đã được duyệt nên nhân viên không sửa được.
+  const published = status === 'PUBLISHED' && !scheduled;
+  const readOnly = status === 'PUBLISHED' && !isAdmin;
+  const whenPassed = when !== '' && Date.parse(localToIso(when)) <= Date.now();
+  const whenOk = !whenTyping && !whenPassed && !(scheduled && when === '');
   const busy = run.isPending || ai.isPending;
   const slugOk = ARTICLE_SLUG_RE.test(form.slug);
   const unacked = report.warn.filter((w) => !ack.has(lower(w)));
@@ -440,7 +466,8 @@ function ArticleEditor({
   const blockedPublished = published && (report.block.length > 0 || unacked.length > 0);
   const canSave = form.title.trim() !== '' && form.description.trim() !== '' && slugOk && listsOk && !busy && !readOnly && !blockedPublished;
   const canSubmit = canSave && hasBody && report.block.length === 0;
-  const canPublish = canSave && missing.length === 0 && report.block.length === 0 && unacked.length === 0;
+  const contentReady = canSave && missing.length === 0 && report.block.length === 0 && unacked.length === 0;
+  const canPublish = contentReady && whenOk;
   const aiReady = (form.focusKeyword ?? '').trim() !== '' && !!form.topicId && picked.length >= 1 && picked.length <= AI_PRODUCTS_MAX;
 
   const why: string[] = [];
@@ -452,6 +479,8 @@ function ArticleEditor({
     if (missing.length > 0) why.push(`Chưa đăng được, còn thiếu: ${missing.join(', ')}.`);
     if (report.block.length > 0) why.push('Còn câu bị chặn (khung đỏ).');
     if (unacked.length > 0) why.push('Còn từ cảnh báo chưa tích xác nhận.');
+    if (whenPassed) why.push('Giờ hẹn đã qua. Chọn giờ khác, hoặc xoá ngày để đăng ngay.');
+    else if (scheduled && when === '' && !whenTyping) why.push('Muốn đăng ngay thì bấm "Huỷ hẹn" trước.');
   } else if (!isAdmin && status === 'DRAFT' && report.block.length > 0) why.push('Sửa các câu bị chặn (khung đỏ) trước khi gửi duyệt.');
   else if (!isAdmin && status === 'IN_REVIEW') why.push('Bài đang chờ quản trị viên duyệt. Bấm Lưu sẽ đưa bài về nháp, bạn cần gửi duyệt lại.');
 
@@ -461,7 +490,7 @@ function ArticleEditor({
   };
 
   const onUnpublish = async () => {
-    const ok = await confirm({
+    const ok = await confirm(scheduled ? { title: 'Huỷ hẹn giờ đăng?', message: 'Bài về nháp và không tự đăng nữa.', confirmLabel: 'Huỷ hẹn', tone: 'danger' } : {
       title: published ? 'Gỡ bài về nháp?' : 'Trả bài về nháp?',
       message: published ? `Khách sẽ không thấy bài nữa sau ${PUBLISH_DELAY}. Bài vẫn còn trong danh sách ở dạng nháp.` : 'Bài quay về nháp để người soạn sửa tiếp.',
       confirmLabel: published ? 'Gỡ bài' : 'Trả về nháp',
@@ -477,7 +506,7 @@ function ArticleEditor({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="text-sm font-semibold text-stone-900">{id ? 'Sửa bài' : 'Viết bài mới'}</h2>
-          {id && <ToneBadge tone={STATUS_BADGE[status].tone}>{STATUS_BADGE[status].label}</ToneBadge>}
+          {loaded && <ToneBadge tone={badgeOf(loaded).tone}>{badgeOf(loaded).label}</ToneBadge>}
         </div>
         <button type="button" className={BTN_SECONDARY} onClick={onClose}>
           ← Về danh sách
@@ -640,13 +669,21 @@ function ArticleEditor({
           </Notice>
         )}
 
+        {isAdmin && !published && (
+          <div className="flex flex-col gap-1 text-xs">
+            <span className="font-medium text-stone-700">Hẹn giờ đăng (không bắt buộc)</span>
+            <VnDateTimeInput value={when} onChange={setWhen} onPendingChange={setWhenTyping} ariaLabel="Hẹn giờ đăng" className={FIELD_CLASS} disabled={busy} />
+            <span className="text-[11px] text-stone-500">Giờ Việt Nam. Để trống là đăng ngay.</span>
+          </div>
+        )}
+
         <div className="flex flex-wrap items-center gap-2">
           <button type="submit" className={BTN_SECONDARY} disabled={!canSave}>
-            {run.isPending && run.variables === 'save' ? 'Đang lưu…' : published ? 'Lưu thay đổi' : status === 'IN_REVIEW' ? 'Lưu' : 'Lưu nháp'}
+            {run.isPending && run.variables === 'save' ? 'Đang lưu…' : status === 'PUBLISHED' ? 'Lưu thay đổi' : status === 'IN_REVIEW' ? 'Lưu' : 'Lưu nháp'}
           </button>
           {isAdmin && !published && (
             <button type="button" className={BTN_PRIMARY} disabled={!canPublish} onClick={() => run.mutate('publish')}>
-              {run.isPending && run.variables === 'publish' ? 'Đang đăng…' : 'Đăng'}
+              {run.isPending && run.variables === 'publish' ? (when ? 'Đang hẹn giờ…' : 'Đang đăng…') : when || scheduled ? 'Hẹn giờ đăng' : 'Đăng'}
             </button>
           )}
           {!isAdmin && status === 'DRAFT' && (
@@ -656,7 +693,7 @@ function ArticleEditor({
           )}
           {isAdmin && id && status !== 'DRAFT' && (
             <button type="button" className={BTN_DANGER_OUTLINE} disabled={busy} onClick={() => void onUnpublish()}>
-              {published ? 'Gỡ bài' : 'Trả về nháp'}
+              {scheduled ? 'Huỷ hẹn' : published ? 'Gỡ bài' : 'Trả về nháp'}
             </button>
           )}
           {stale && (
@@ -664,7 +701,7 @@ function ArticleEditor({
               {reload.isPending ? 'Đang tải lại…' : 'Tải lại bài'}
             </button>
           )}
-          {id && loaded?.status === 'PUBLISHED' && (
+          {loaded && published && (
             <Link href={articlePath(loaded.slug)} target="_blank" rel="noopener" className="inline-flex min-h-[44px] items-center text-sm font-medium text-forest-700 underline">
               Xem trên web
             </Link>
@@ -675,7 +712,7 @@ function ArticleEditor({
             {why.join(' ')}
           </p>
         )}
-        {loaded?.reviewedAt && published && <p className="text-xs text-stone-500">Đã duyệt lúc {formatDateTime(loaded.reviewedAt)}.</p>}
+        {loaded?.reviewedAt && status === 'PUBLISHED' &&<p className="text-xs text-stone-500">Đã duyệt lúc {formatDateTime(loaded.reviewedAt)}.</p>}
       </form>
       {dialog}
     </section>

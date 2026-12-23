@@ -113,6 +113,19 @@ describe('DTO bài viết', () => {
     expect(errs(PublishArticleDto, { warnAck: 'vi khuẩn' }).length).toBeGreaterThan(0);
   });
 
+  it('hẹn giờ: phải là ISO kèm múi giờ; thiếu múi giờ, chỉ có ngày, null hoặc sai khuôn đều bị chặn', () => {
+    for (const scheduledAt of ['2027-01-05T07:00:00+07:00', '2027-01-05T00:00:00.000Z']) expect(errs(PublishArticleDto, { scheduledAt })).toHaveLength(0);
+    for (const scheduledAt of ['2027-01-05T07:00', '2027-01-05T07:00:00', '2027-01-05', '2027-02-30T07:00:00Z', 'mai', null, 5]) expect(errs(PublishArticleDto, { scheduledAt }).length).toBeGreaterThan(0);
+  });
+
+  it('publish chuyển đủ giờ hẹn xuống dịch vụ; không gửi thì là undefined', () => {
+    const publish = jest.fn();
+    const c = new ArticlesAdminController({ publish } as never, {} as never);
+    c.publish('a1', { scheduledAt: '2027-01-05T07:00:00+07:00', expectedUpdatedAt: 'v' }, 'admin-1');
+    c.publish('a1', {}, 'admin-1');
+    expect(publish.mock.calls).toEqual([['a1', 'admin-1', [], 'v', '2027-01-05T07:00:00+07:00'], ['a1', 'admin-1', [], undefined, undefined]]);
+  });
+
   it('đăng và sửa: expectedUpdatedAt tuỳ chọn, phải là ngày giờ ISO; sửa bài nhận thêm warnAck', () => {
     expect(errs(PublishArticleDto, { expectedUpdatedAt: '2026-11-30T15:00:00.000Z' })).toHaveLength(0);
     expect(errs(PublishArticleDto, { expectedUpdatedAt: 'hôm qua' }).length).toBeGreaterThan(0);

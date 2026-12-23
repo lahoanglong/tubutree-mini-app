@@ -55,11 +55,11 @@ describe('resolveContentId / resolveContentSource', () => {
     });
   });
 
-  it('bài viết: tra theo mã hoặc slug, trả mã thật', async () => {
+  it('bài viết: tra theo mã hoặc slug, chỉ bài đã tới giờ đăng, trả mã thật', async () => {
     const d = db({ article: { id: 'a-real' } });
     expect(await resolveContentId(d, 'ARTICLE', 'meo-rua-chen', NOW)).toBe('a-real');
     expect(d.article.findFirst).toHaveBeenCalledWith({
-      where: { status: 'PUBLISHED', OR: [{ id: 'meo-rua-chen' }, { slug: 'meo-rua-chen' }] },
+      where: { status: 'PUBLISHED', AND: [{ OR: [{ scheduledAt: null }, { scheduledAt: { lte: NOW } }] }], OR: [{ id: 'meo-rua-chen' }, { slug: 'meo-rua-chen' }] },
       select: { id: true, productIds: true },
     });
   });

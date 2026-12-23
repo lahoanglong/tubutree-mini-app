@@ -15,11 +15,17 @@ export interface AdminArticleRow {
   title: string;
   status: ArticleStatus;
   topicId: string | null;
+  /** Mốc hẹn đăng. Bài `PUBLISHED` có mốc ở tương lai là đang hẹn giờ, khách chưa thấy; lúc đó `publishedAt` bằng chính mốc này. */
+  scheduledAt: string | null;
   publishedAt: string | null;
   contentUpdatedAt: string;
   updatedAt: string;
   coverImage: string | null;
 }
+
+/** Cùng luật với `isScheduledArticle` của API (`apps/api/src/modules/articles/public-article.ts`). */
+export const isScheduledArticle = (a: Pick<AdminArticleRow, 'status' | 'scheduledAt'>): boolean =>
+  a.status === 'PUBLISHED' && !!a.scheduledAt && Date.parse(a.scheduledAt) > Date.now();
 
 export interface ArticleFaqItem {
   q: string;
@@ -147,8 +153,12 @@ export const createArticle = (body: ArticleInput) => apiFetch<AdminArticle>(BASE
 export const updateArticle = (id: string, body: ArticleInput, extras: ArticleSaveExtras = {}) =>
   apiFetch<AdminArticle>(`${BASE}/${encodeURIComponent(id)}`, { method: 'PATCH', body: { ...body, ...extras } });
 export const submitArticle = (id: string) => apiFetch<AdminArticle>(`${BASE}/${encodeURIComponent(id)}/submit`, { method: 'POST' });
-export const publishArticle = (id: string, warnAck: string[] = [], expectedUpdatedAt?: string) =>
-  apiFetch<AdminArticle>(`${BASE}/${encodeURIComponent(id)}/publish`, { method: 'POST', body: { warnAck, ...(expectedUpdatedAt ? { expectedUpdatedAt } : {}) } });
+/** `scheduledAt` (ISO, tương lai): hẹn giờ hoặc đổi giờ hẹn. Không gửi là đăng ngay. */
+export const publishArticle = (id: string, warnAck: string[] = [], expectedUpdatedAt?: string, scheduledAt?: string) =>
+  apiFetch<AdminArticle>(`${BASE}/${encodeURIComponent(id)}/publish`, {
+    method: 'POST',
+    body: { warnAck, ...(expectedUpdatedAt ? { expectedUpdatedAt } : {}), ...(scheduledAt ? { scheduledAt } : {}) },
+  });
 export const unpublishArticle = (id: string) => apiFetch<AdminArticle>(`${BASE}/${encodeURIComponent(id)}/unpublish`, { method: 'POST' });
 export const aiDraftArticle = (body: ArticleAiDraftInput) => apiFetch<ArticleAiDraft>(`${BASE}/ai-draft`, { method: 'POST', body, timeoutMs: AI_DRAFT_TIMEOUT_MS });
 export const aiSeoDraftArticle = (body: ArticleSeoDraftInput) => apiFetch<ArticleSeoDraft>(`${BASE}/ai-seo-draft`, { method: 'POST', body, timeoutMs: AI_DRAFT_TIMEOUT_MS });

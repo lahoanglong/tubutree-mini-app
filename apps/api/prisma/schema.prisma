@@ -4041,7 +4041,7 @@ model ArticleTopic {
 
 /// Bài "Cẩm nang" của web (/cam-nang/<slug>): bài SEO mới viết thẳng trên tubutree.com thay vì blog WordPress. Admin soạn ở /admin/cam-nang.
 /// `bodyHtml` đã qua `sanitizeArticleHtml` (shared-types) lúc lưu; bài PUBLISHED đã qua bộ lọc 2 mức (`articleClaimReport`): không còn chữ CHẶN, và mọi chữ CẢNH BÁO nằm trong `warnAck`.
-/// Bài DRAFT trả 404 ở API công khai và không vào sitemap.
+/// Bài DRAFT, và bài hẹn giờ chưa tới mốc, trả 404 ở API công khai và không vào sitemap.
 model Article {
   id               String        @id @default(cuid())
   slug             String        @unique @db.VarChar(120)
@@ -4072,7 +4072,9 @@ model Article {
   /// Từ cảnh báo mà người duyệt đã xác nhận lúc đăng; sửa bài đang đăng mà có từ mới ngoài danh sách này thì phải đăng lại.
   warnAck          String[]      @default([])
   status           ArticleStatus @default(DRAFT)
-  /// Lần đăng đầu; đặt khi chuyển sang PUBLISHED lần đầu và giữ nguyên khi sửa (ngày đăng trên trang). Script chuyển bài có thể đặt ngày gốc.
+  /// Đăng theo lịch: PUBLISHED nhưng chưa hiện công khai cho tới mốc này (`publicArticleWhere`). Bài chưa PUBLISHED luôn để trống.
+  scheduledAt      DateTime?
+  /// Lần đăng đầu; đặt khi chuyển sang PUBLISHED lần đầu và giữ nguyên khi sửa (ngày đăng trên trang). Bài hẹn giờ: bằng `scheduledAt`. Script chuyển bài có thể đặt ngày gốc.
   publishedAt      DateTime?
   /// Lần sửa nội dung khách đọc được (tiêu đề, mô tả, ảnh, thân, sản phẩm): "Cập nhật" trên trang, `dateModified` của JSON-LD, `lastmod` của sitemap.
   contentUpdatedAt DateTime      @default(now())
@@ -4084,6 +4086,7 @@ model Article {
   comments         ArticleComment[]
 
   @@index([status, publishedAt])
+  @@index([status, scheduledAt])
   @@index([topicId])
   @@map("articles")
 }
