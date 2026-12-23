@@ -372,7 +372,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     key: 'loyalty.scan_shop_shelf_enabled',
     group: 'points',
     label: 'Kệ mua tiếp sau khi quét mã (khách chưa đăng nhập)',
-    description: 'Ở /quet-ma trên web, khách chưa đăng nhập gửi mã xong thấy thêm tối đa 6 món Tubu bán chạy còn hàng, có nút thêm giỏ, và một dòng ưu đãi khách mới lấy từ cấu hình đang bật (miễn phí giao đơn đầu, mã chào mừng). Dòng này chỉ hiện khi đăng nhập Zalo trên web đã mở (auth.login_zalo_first), vì đăng nhập bằng Email hay Google không nhận được hai ưu đãi đó. Không nhắc món khách đã mua trên sàn. Muốn khách thêm giỏ mà không phải đăng nhập thì cần bật cả giỏ hàng cho khách chưa đăng nhập (web.guest_cart_enabled). Muốn đếm số người thấy kệ, thêm giỏ, đặt đơn thì bật cả "Đếm các bước khách đi ở trang Quét mã"; giỏ khách tắt thì số thêm giỏ và đặt đơn luôn là 0.',
+    description: 'Ở /quet-ma trên web, khách chưa đăng nhập gửi mã xong thấy thêm tối đa 6 món Tubu bán chạy còn hàng, có nút thêm giỏ, và dòng "Đăng nhập Zalo để nhận ưu đãi thành viên". Dòng này không nêu số tiền hay mã, và chỉ hiện khi đăng nhập Zalo trên web đã mở (auth.login_zalo_first). Không nhắc món khách đã mua trên sàn. Muốn khách thêm giỏ mà không phải đăng nhập thì cần bật cả giỏ hàng cho khách chưa đăng nhập (web.guest_cart_enabled). Muốn đếm số người thấy kệ, thêm giỏ, đặt đơn thì bật cả "Đếm các bước khách đi ở trang Quét mã"; giỏ khách tắt thì số thêm giỏ và đặt đơn luôn là 0.',
     fallback: false,
     onWarning: 'Khách chưa đăng nhập thấy kệ bán chạy ngay dưới kết quả quét. Kiểm một lượt trên điện thoại: quét thử, thêm một món, mở giỏ hàng.',
     offWarning: 'Kệ bán chạy dưới kết quả quét biến mất. Món khách đã thêm vẫn nằm trong giỏ.',
