@@ -76,6 +76,10 @@ async function main(): Promise<number> {
       });
       for (const m of a.plan.adopt) console.log(`  ~ ${m.from} -> ${m.to}`);
       for (const x of a.plan.ambiguous) console.log(`  ! ${x.sku} ${x.reason}`);
+      if (a.plan.notInFeed.length > 0)
+        console.log(
+          `  ? ${a.plan.notInFeed.length} mã cũ không có trong danh mục B2C của ERP, không biết là hàng thường hay Mua hộ, giữ nguyên: ${a.plan.notInFeed.join(' ')}`,
+        );
       console.log(
         `Gian hàng ${a.storefrontId} | đổi mã ${a.plan.adopt.length} | không chắc ${a.plan.ambiguous.length} | để yên ${a.plan.untouched} | ${apply ? `đã ghi ${a.written}` : 'dry-run: chưa ghi gì'}`,
       );

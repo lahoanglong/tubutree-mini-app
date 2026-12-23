@@ -42,6 +42,8 @@ export interface MuaHoAdoptPlan {
   adopt: AdoptMove[];
   ambiguous: { sku: string; reason: AdoptAmbiguousReason }[];
   untouched: number;
+  /** Trong `untouched`: mã cũ mà ERP không trả dòng nào (ERP gỡ, giữ giá, chưa có ảnh...), có thể vẫn là hàng Mua hộ. Người xem rồi quyết. */
+  notInFeed: string[];
 }
 
 const tailOf = (erpId: string) => erpId.slice(-8).toUpperCase();
@@ -64,12 +66,13 @@ export function planMuaHoAdoption(
     hits.push({ id: it.sku, preorder: it.catalogType === MUA_HO_CATALOG_TYPE });
     byTail.set(tail, hits);
   }
-  const plan: MuaHoAdoptPlan = { adopt: [], ambiguous: [], untouched: 0 };
+  const plan: MuaHoAdoptPlan = { adopt: [], ambiguous: [], untouched: 0, notInFeed: [] };
   for (const row of rows) {
     const tail = legacyChodeliSuffix(row.sku);
     const hits = tail ? (byTail.get(tail) ?? []) : [];
     if (!hits.some((h) => h.preorder)) {
       plan.untouched += 1;
+      if (tail && hits.length === 0) plan.notInFeed.push(row.sku);
       continue;
     }
     const externalId = hits[0]!.id;
@@ -83,7 +86,7 @@ export function planMuaHoAdoptionUndo(
   rows: readonly AdoptRow[],
   takenSkus: ReadonlySet<string>,
 ): MuaHoAdoptPlan {
-  const plan: MuaHoAdoptPlan = { adopt: [], ambiguous: [], untouched: 0 };
+  const plan: MuaHoAdoptPlan = { adopt: [], ambiguous: [], untouched: 0, notInFeed: [] };
   for (const row of rows) {
     const legacy = row.attributes[LEGACY_KEY];
     const externalId = row.sku.startsWith(CHODELI_MUA_HO_SKU_PREFIX)
@@ -178,7 +181,7 @@ export class ChodeliMuaHoAdoptService {
 
   private async load(db: Prisma.TransactionClient, storefrontId: string) {
     const variations = await db.variation.findMany({
-      where: { sku: { startsWith: CHODELI_SKU_PREFIX }, product: { storefrontId } },
+      where: { sku: { startsWith: CHODELI_SKU_PREFIX }, product: { storefrontId, fulfilment: 'MERCHANT' } },
       select: {
         id: true,
         productId: true,

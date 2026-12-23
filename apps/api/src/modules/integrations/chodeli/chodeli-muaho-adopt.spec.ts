@@ -25,6 +25,8 @@ describe('planMuaHoAdoption: mã cũ CDL-<8 ký tự> về CDL-MH-<mã ERP>', ()
     ]);
     expect(p.ambiguous).toEqual([]);
     expect(p.untouched).toBe(2);
+    // Mã cũ không có dòng ERP nào (ERP gỡ hay giữ món): không biết là hàng gì, phải nêu tên để người xem.
+    expect(p.notInFeed).toEqual(['CDL-ZZZZZZZZ']);
   });
 
   it('không chắc thì không đổi, có lý do: hai dòng ERP cùng đuôi, mã đích có chủ, món nhiều phân loại', () => {

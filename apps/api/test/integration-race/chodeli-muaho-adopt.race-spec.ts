@@ -69,6 +69,14 @@ describe('Nhận mã Mua hộ cũ (real Postgres)', () => {
     await prisma.$disconnect();
   });
 
+  it('hàng kho Tubu giao trong cùng gian không thuộc bộ đồng bộ: không đổi mã', async () => {
+    const own = await prisma.product.findFirstOrThrow({ where: { storefrontId, slug: `it-mh-${preId}` }, select: { id: true } });
+    await prisma.product.update({ where: { id: own.id }, data: { fulfilment: 'TUBU' } });
+    const { plan } = await service().run({ apply: false, undo: false, branchCode: 'HCM' });
+    await prisma.product.update({ where: { id: own.id }, data: { fulfilment: 'MERCHANT' } });
+    expect(plan.adopt.map((m) => m.from)).toEqual([legacy(hiddenId!)]);
+  });
+
   it('xem thử không ghi; ghi thì chỉ đổi SKU và dấu; song song và chạy lại không ghi thêm; hoàn tác về y như cũ', async () => {
     const before = await snapshot();
     const dry = await service().run({ apply: false, undo: false, branchCode: 'HCM' });
