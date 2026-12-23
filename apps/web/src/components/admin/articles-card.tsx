@@ -10,10 +10,13 @@ import {
   ARTICLE_SLUG_MAX,
   ARTICLE_SLUG_RE,
   ARTICLE_TITLE_MAX,
+  ARTICLE_UNVERIFIED_MARK,
   articleClaimReport,
   articleSlugFromTitle,
   legacyKeywordOverlap,
   parseArticleHtml,
+  type ArticleBrief,
+  type ArticleClaimProblem,
 } from '@tubutree/shared-types';
 import { fetchProductsBySlugs } from '@tubutree/app-core/api/catalog';
 import { productTokenSlugs } from '@tubutree/app-core/content/article-product-tokens';
@@ -28,6 +31,7 @@ import { useToastedMessage, type AdminMsg } from '@/components/admin/admin-toast
 import { useConfirm } from '@/components/admin/confirm-dialog';
 import { ProductPicker } from '@/components/admin/product-picker';
 import { BTN_DANGER_OUTLINE, BTN_PRIMARY, BTN_SECONDARY, BTN_XS_DANGER, BTN_XS_SECONDARY, chipClass, Field, INPUT_CLASS, ListSkeleton, LoadError, Notice, ToneBadge } from '@/components/admin/ui';
+import { ArticleBriefForm, newBrief } from './article-brief-form';
 import { ClaimsPanel } from './article-claims-panel';
 import { ArticleTopicsCard } from './article-topics-card';
 import { cleanFaq, cleanSources, FaqEditor, faqIncomplete, SourcesEditor, sourcesIncomplete } from './article-list-editors';
@@ -172,21 +176,35 @@ export function ArticlesCard({ role }: { role: Role }) {
   );
 }
 
+/** "Còn N chỗ [CẦN KIỂM]." hoặc chuỗi rỗng khi bài không còn dấu. */
+const marksText = (block: readonly ArticleClaimProblem[]): string => {
+  const n = block.filter((p) => p.reason === 'unverified').length;
+  return n > 0 ? `Còn ${n} chỗ ${ARTICLE_UNVERIFIED_MARK}.` : '';
+};
+const sentences = (...parts: string[]): string => parts.filter(Boolean).join(' ');
+
 const seoDoneText = (r: ArticleSeoDraft): string =>
-  `AI đã soạn và lưu thành bản nháp, chưa đăng.${r.outline.length > 0 ? ` Dàn ý: ${r.outline.join(' · ')}.` : ''} Đọc lại, thêm ảnh bìa, sửa rồi gửi duyệt.`;
+  sentences(
+    'AI đã soạn và lưu thành bản nháp, chưa đăng.',
+    r.outline.length > 0 ? `Dàn ý: ${r.outline.join(' · ')}.` : '',
+    marksText(r.claims.block),
+    'Đọc lại, thêm ảnh bìa, sửa rồi gửi duyệt.',
+  );
 
 /**
- * "AI soạn bài SEO" ở đầu danh sách bài: chỉ cần từ khoá (chủ đề tuỳ chọn). Máy chủ cho AI chọn hàng đang bán còn hàng, viết bài có thẻ sản phẩm và câu hỏi
- * thường gặp rồi lưu thành bản nháp; xong thì mở bài đó để sửa. Một nút, một việc; lỗi hiện ngay dưới hàng.
+ * "AI soạn bài SEO" ở đầu danh sách bài: từ khoá và phiếu (chủ đề tuỳ chọn). Máy chủ cho AI chọn hàng đang bán còn hàng, viết bài có thẻ sản phẩm và câu hỏi
+ * thường gặp rồi lưu thành bản nháp; xong thì mở bài đó để sửa. Phiếu thu lại tới khi bấm "Điền phiếu"; lỗi hiện ngay dưới hàng.
  */
 function SeoDraftPanel({ onDone }: { onDone: (r: ArticleSeoDraft) => void }) {
   const qc = useQueryClient();
   const topics = useQuery({ queryKey: TOPICS_KEY, queryFn: listAdminTopics });
   const [keyword, setKeyword] = useState('');
   const [topicId, setTopicId] = useState('');
+  const [brief, setBrief] = useState<ArticleBrief>(() => newBrief());
+  const [briefOpen, setBriefOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const run = useMutation({
-    mutationFn: () => aiSeoDraftArticle({ focusKeyword: keyword.trim(), topicId: topicId || null }),
+    mutationFn: (b: ArticleBrief) => aiSeoDraftArticle({ focusKeyword: keyword.trim(), topicId: topicId || null, brief: b }),
     onSuccess: (r) => {
       qc.setQueryData([...ARTICLES_KEY, r.article.id], r.article);
       void qc.invalidateQueries({ queryKey: ARTICLES_KEY, exact: true });
@@ -200,7 +218,7 @@ function SeoDraftPanel({ onDone }: { onDone: (r: ArticleSeoDraft) => void }) {
     <div className="mt-3 rounded-control border border-stone-200 p-3" data-testid="seo-draft-panel">
       <p className="text-xs font-medium text-stone-700">AI soạn bài SEO</p>
       <p className="mt-0.5 text-xs text-stone-500">
-        Gõ từ khoá khách hay tìm. AI chọn hàng đang bán còn hàng, viết bài kèm câu hỏi thường gặp và lưu thành bản nháp (chưa đăng). Mất tới 1 phút.
+        Gõ từ khoá và điền phiếu. AI viết từ phiếu và hàng đang bán, rồi lưu thành bản nháp (chưa đăng).
       </p>
       <div className="mt-2 grid gap-2 md:grid-cols-[2fr_1fr_auto] md:items-end">
         <Field label="Từ khoá chính">
@@ -216,18 +234,23 @@ function SeoDraftPanel({ onDone }: { onDone: (r: ArticleSeoDraft) => void }) {
             ))}
           </select>
         </Field>
-        <button
-          type="button"
-          className={BTN_SECONDARY}
-          disabled={keyword.trim() === '' || run.isPending}
-          onClick={() => {
-            setError(null);
-            run.mutate();
-          }}
-        >
-          {run.isPending ? 'AI đang soạn… (tới 1 phút)' : 'AI soạn bài SEO'}
+        <button type="button" className={BTN_SECONDARY} aria-expanded={briefOpen} disabled={run.isPending} onClick={() => setBriefOpen((v) => !v)}>
+          {briefOpen ? 'Thu phiếu' : 'Điền phiếu'}
         </button>
       </div>
+      {briefOpen && (
+        <ArticleBriefForm
+          value={brief}
+          onChange={setBrief}
+          runLabel="AI soạn bài SEO"
+          running={run.isPending}
+          blockedBy={keyword.trim() === '' ? 'Chưa có từ khoá chính' : null}
+          onRun={(b) => {
+            setError(null);
+            run.mutate(b);
+          }}
+        />
+      )}
       {error && (
         <p role="alert" className="mt-1 text-xs text-danger-fg">
           {error}
@@ -277,6 +300,9 @@ function ArticleEditor({
   const [ack, setAck] = useState<ReadonlySet<string>>(new Set());
   const [slugTouched, setSlugTouched] = useState(id !== null);
   const [preview, setPreview] = useState(false);
+  // null là chưa mở phiếu lần nào: lần mở đầu lấy sẵn nguồn bài đang có.
+  const [brief, setBrief] = useState<ArticleBrief | null>(null);
+  const [briefOpen, setBriefOpen] = useState(false);
   const [msg, setMsg] = useState<AdminMsg | null>(notice);
   const shown = useToastedMessage(msg);
   // `updatedAt` bản mà form đang dựa vào: đặt lúc nạp bài và sau mỗi lần máy chủ trả bài về. Gửi kèm khi lưu và đăng để bài bị sửa ở nơi khác thì máy chủ báo 409.
@@ -401,11 +427,12 @@ function ArticleEditor({
   });
 
   const ai = useMutation({
-    mutationFn: () => aiDraftArticle({ focusKeyword: (form.focusKeyword ?? '').trim(), topicId: form.topicId ?? '', productIds: picked.map((p) => p.id) }),
+    mutationFn: (b: ArticleBrief) => aiDraftArticle({ focusKeyword: (form.focusKeyword ?? '').trim(), topicId: form.topicId ?? '', productIds: picked.map((p) => p.id), brief: b }),
     onSuccess: (d) => {
-      setForm((f) => ({ ...f, title: d.title, description: d.description, bodyHtml: d.bodyHtml, faq: d.faq, ...(slugTouched ? {} : { slug: d.slug }) }));
+      setForm((f) => ({ ...f, title: d.title, description: d.description, bodyHtml: d.bodyHtml, faq: d.faq, sources: d.sources, ...(slugTouched ? {} : { slug: d.slug }) }));
       setPreview(false);
-      setMsg({ ok: true, text: 'AI đã soạn xong. Đọc lại, sửa rồi bấm Lưu nháp. Chưa có gì được lưu.' });
+      setBriefOpen(false);
+      setMsg({ ok: true, text: sentences('AI đã soạn xong.', marksText(d.claims.block), 'Đọc lại, sửa rồi bấm Lưu nháp. Chưa có gì được lưu.') });
     },
     onError: (e) => setMsg({ ok: false, text: actionErrorText(e) }),
   });
@@ -443,21 +470,35 @@ function ArticleEditor({
   const canPublish = canSave && missing.length === 0 && report.block.length === 0 && unacked.length === 0;
   const aiReady = (form.focusKeyword ?? '').trim() !== '' && !!form.topicId && picked.length >= 1 && picked.length <= AI_PRODUCTS_MAX;
 
+  const blockedText = sentences(report.block.some((p) => p.reason !== 'unverified') ? 'Còn câu bị chặn (khung đỏ).' : '', marksText(report.block));
   const why: string[] = [];
   if (readOnly) why.push('Bài đã đăng, chỉ quản trị viên sửa được. Nhờ quản trị viên gỡ về nháp nếu cần sửa.');
-  else if (published && report.block.length > 0) why.push('Còn câu bị chặn (khung đỏ). Sửa hết rồi mới lưu được bài đang đăng.');
+  else if (published && report.block.length > 0) why.push(`${blockedText} Sửa hết rồi mới lưu được bài đang đăng.`);
   else if (published && unacked.length > 0) why.push('Bài đang đăng có từ cảnh báo chưa tích xác nhận. Tích từng từ rồi bấm "Lưu thay đổi".');
   else if (!listsOk) why.push('Còn dòng câu hỏi hoặc nguồn bị thiếu chữ hay link. Điền đủ hoặc xoá dòng đó.');
   else if (isAdmin && !published && !canPublish && form.title.trim() !== '') {
     if (missing.length > 0) why.push(`Chưa đăng được, còn thiếu: ${missing.join(', ')}.`);
-    if (report.block.length > 0) why.push('Còn câu bị chặn (khung đỏ).');
+    if (report.block.length > 0) why.push(blockedText);
     if (unacked.length > 0) why.push('Còn từ cảnh báo chưa tích xác nhận.');
-  } else if (!isAdmin && status === 'DRAFT' && report.block.length > 0) why.push('Sửa các câu bị chặn (khung đỏ) trước khi gửi duyệt.');
+  } else if (!isAdmin && status === 'DRAFT' && report.block.length > 0) why.push(`${blockedText} Sửa hết trước khi gửi duyệt.`);
   else if (!isAdmin && status === 'IN_REVIEW') why.push('Bài đang chờ quản trị viên duyệt. Bấm Lưu sẽ đưa bài về nháp, bạn cần gửi duyệt lại.');
 
-  const onAi = async () => {
-    if (hasBody && !(await confirm({ title: 'Soạn lại bằng AI?', message: 'Bài đã có nội dung. AI sẽ thay tiêu đề, mô tả, nội dung và câu hỏi thường gặp bằng bản mới. Chữ cũ mất nếu bạn chưa lưu.', confirmLabel: 'Soạn lại' }))) return;
-    ai.mutate();
+  const toggleBrief = () => {
+    setBrief((b) => b ?? newBrief(cleanSources(form.sources)));
+    setBriefOpen((v) => !v);
+  };
+  const onAi = async (b: ArticleBrief) => {
+    const losesSource = cleanSources(form.sources).some((s) => !b.sources.some((x) => x.url === s.url));
+    if (
+      (hasBody || losesSource) &&
+      !(await confirm({
+        title: 'Soạn lại bằng AI?',
+        message: 'AI sẽ thay tiêu đề, mô tả, nội dung, câu hỏi thường gặp và nguồn tham khảo bằng bản mới. Chữ cũ mất nếu bạn chưa lưu.',
+        confirmLabel: 'Soạn lại',
+      }))
+    )
+      return;
+    ai.mutate(b);
   };
 
   const onUnpublish = async () => {
@@ -553,8 +594,8 @@ function ArticleEditor({
               <span className="text-xs font-medium text-stone-700">Nội dung (HTML)</span>
               <div className="flex flex-wrap items-center gap-2">
                 {!published && (
-                  <button type="button" className={BTN_XS_SECONDARY} disabled={!aiReady || busy} onClick={() => void onAi()}>
-                    {ai.isPending ? 'AI đang soạn… (tới 1 phút)' : 'AI soạn nháp'}
+                  <button type="button" className={BTN_XS_SECONDARY} disabled={!aiReady || busy} aria-expanded={briefOpen} onClick={toggleBrief}>
+                    AI soạn nháp
                   </button>
                 )}
                 <button type="button" className={BTN_XS_SECONDARY} onClick={() => setPreview((v) => !v)} aria-pressed={preview}>
@@ -563,6 +604,16 @@ function ArticleEditor({
               </div>
             </div>
             {!published && !aiReady && <p className="mt-0.5 text-[11px] text-stone-500">AI soạn nháp cần từ khoá chính, chủ đề và 1 đến {AI_PRODUCTS_MAX} sản phẩm gắn kèm.</p>}
+            {!published && briefOpen && brief && (
+              <ArticleBriefForm
+                value={brief}
+                onChange={setBrief}
+                runLabel="Soạn theo phiếu"
+                running={ai.isPending}
+                blockedBy={aiReady ? null : `Cần từ khoá chính, chủ đề và 1 đến ${AI_PRODUCTS_MAX} sản phẩm`}
+                onRun={(b) => void onAi(b)}
+              />
+            )}
             {preview ? (
               <div className="mt-1 max-h-[32rem] overflow-y-auto rounded-control border border-stone-200 p-3">
                 <ArticleBody html={form.bodyHtml} products={previewMap} />

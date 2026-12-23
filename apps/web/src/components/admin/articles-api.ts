@@ -1,6 +1,6 @@
 'use client';
 
-import type { ArticleClaimProblem } from '@tubutree/shared-types';
+import type { ArticleBrief, ArticleClaimProblem } from '@tubutree/shared-types';
 import { apiFetch } from '@/lib/client-api';
 
 export type ArticleStatus = 'DRAFT' | 'IN_REVIEW' | 'PUBLISHED';
@@ -78,6 +78,8 @@ export interface ArticleAiDraft {
   description: string;
   bodyHtml: string;
   faq: ArticleFaqItem[];
+  /** Nguồn trong phiếu, đúng thứ tự: chữ "nguồn 1" trong bài là dòng đầu. */
+  sources: ArticleSourceItem[];
   slug: string;
   claims: { block: ArticleClaimProblem[]; warn: string[] };
   legacyOverlap: string[];
@@ -87,6 +89,7 @@ export interface ArticleAiDraftInput {
   focusKeyword: string;
   topicId: string;
   productIds: string[];
+  brief: ArticleBrief;
 }
 
 /** "AI soạn bài SEO": máy chủ lưu luôn một bài nháp (chưa đăng) và trả bài đó, kèm dàn ý (đúng các tiêu đề h2 trong bài) và báo cáo chữ. */
@@ -97,10 +100,11 @@ export interface ArticleSeoDraft {
   legacyOverlap: string[];
 }
 
-/** Chỉ từ khoá và chủ đề (null là để AI tự xếp): máy chủ tự lấy hàng đang bán còn hàng. */
+/** Từ khoá, phiếu và chủ đề (null là để AI tự xếp): máy chủ tự lấy hàng đang bán còn hàng. */
 export interface ArticleSeoDraftInput {
   focusKeyword: string;
   topicId: string | null;
+  brief: ArticleBrief;
 }
 
 /** Một chủ đề ở `GET /admin/article-topics`: kèm chủ đề đang tắt; `articleCount` chỉ đếm bài đã đăng. */

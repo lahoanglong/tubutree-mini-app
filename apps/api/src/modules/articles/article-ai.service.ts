@@ -1,11 +1,12 @@
 import { BadGatewayException, BadRequestException, GatewayTimeoutException, Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
-import { ARTICLE_PRODUCTS_MAX, ARTICLE_SLUG_MAX, articleClaimReport, articleSlugFromTitle, legacyKeywordOverlap } from '@tubutree/shared-types';
+import { ARTICLE_PRODUCTS_MAX, ARTICLE_SLUG_MAX, articleClaimReport, articleSlugFromTitle, legacyKeywordOverlap, type ArticleBrief } from '@tubutree/shared-types';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AnthropicCallError, AnthropicClient } from '../ai-advisor/anthropic.client';
 import { CatalogService } from '../catalog/catalog.service';
 import { ingredientNames } from '../catalog/ingredient-names';
 import { MINIAPP_RESTRICTED_PRODUCT_WHERE } from '../catalog/miniapp-restricted';
 import { PUBLIC_PRODUCT_WHERE } from '../catalog/public-product';
+import { assertArticleBrief, finishArticleDraft } from './article-brief';
 import { buildArticleDraftMessages, parseArticleDraftReply } from './article-draft-prompt';
 import {
   ARTICLE_SEO_POOL_MAX,
@@ -34,12 +35,17 @@ export interface ArticleAiDraftInput {
   focusKeyword: string;
   topicId: string;
   productIds: readonly string[];
+  brief: ArticleBrief;
 }
 
 export interface ArticleSeoDraftInput {
   focusKeyword: string;
   topicId?: string | null;
+  brief: ArticleBrief;
 }
+
+/** Nguồn của phiếu điền sẵn vào ô nguồn của bài, giữ thứ tự: chữ "nguồn 1" trong bài khớp dòng 1 ở cuối bài. */
+const sourcesOf = (brief: ArticleBrief) => brief.sources.map((s) => ({ label: s.label.trim(), url: s.url.trim() }));
 
 /**
  * AI soạn nháp bài Cẩm nang cho admin. Máy chủ tự gom chủ đề và dữ liệu sản phẩm từ DB (không tin chữ máy khách gửi), gọi Claude qua `AnthropicClient`
@@ -63,7 +69,7 @@ export class ArticleAiService {
   }
 
   /**
-   * "AI soạn bài SEO": chỉ cần từ khoá (chủ đề tuỳ chọn). Máy chủ đưa Claude hàng thật đang bán còn hàng (đã bỏ nhóm Mỹ phẩm và TPBVSK mà Mini App ẩn,
+   * "AI soạn bài SEO": từ khoá và phiếu của người biên tập (chủ đề tuỳ chọn). Máy chủ đưa Claude hàng thật đang bán còn hàng (đã bỏ nhóm Mỹ phẩm và TPBVSK mà Mini App ẩn,
    * vì bài Cẩm nang cũng hiện trong Mini App), Claude chọn món và viết bài; bài được LƯU NGAY ở dạng nháp (không đăng) để người biên tập mở ra sửa.
    */
   async seoDraft(input: ArticleSeoDraftInput, adminId: string) {
@@ -83,6 +89,7 @@ export class ArticleAiService {
   }
 
   private async run(input: ArticleAiDraftInput) {
+    assertArticleBrief(input.brief);
     const ids = [...new Set(input.productIds.map((s) => s.trim()).filter(Boolean))];
     if (ids.length === 0 || ids.length > Math.min(ARTICLE_AI_PRODUCTS_MAX, ARTICLE_PRODUCTS_MAX)) {
       throw new BadRequestException(`Chọn từ 1 đến ${ARTICLE_AI_PRODUCTS_MAX} sản phẩm để soạn bài.`);
@@ -98,7 +105,7 @@ export class ArticleAiService {
     const focusKeyword = input.focusKeyword.trim();
     // Thành phần lưu dạng Json (chuỗi hay danh sách {name}): đổi về một dòng chữ như CopyDraftService.
     const drafts = products.map((p) => ({ ...p, ingredients: ingredientNames(p.ingredients).join(', ') || null }));
-    const { system, user } = buildArticleDraftMessages({ focusKeyword, topic, products: drafts });
+    const { system, user } = buildArticleDraftMessages({ focusKeyword, topic, products: drafts, brief: input.brief });
     let text: string;
     try {
       text = await this.client.complete(system, user, ARTICLE_AI_MAX_TOKENS, ARTICLE_AI_TIMEOUT_MS);
@@ -106,37 +113,43 @@ export class ArticleAiService {
       throw this.upstreamError(e);
     }
 
-    const draft = parseArticleDraftReply(text);
-    if (!draft) {
+    const reply = parseArticleDraftReply(text);
+    if (!reply) {
       this.logger.warn('Soạn bài: Claude trả JSON không dựng được.');
       throw new BadGatewayException('AI trả bài không đọc được');
     }
+    const draft = finishArticleDraft(reply, input.brief);
+    const sources = sourcesOf(input.brief);
     return {
       ...draft,
+      sources,
       slug: articleSlugFromTitle(draft.title),
-      claims: articleClaimReport({ title: draft.title, description: draft.description, bodyHtml: draft.bodyHtml, faq: draft.faq }),
+      claims: articleClaimReport({ title: draft.title, description: draft.description, bodyHtml: draft.bodyHtml, faq: draft.faq, sources }),
       legacyOverlap: legacyKeywordOverlap(focusKeyword),
     };
   }
 
   private async runSeo(input: ArticleSeoDraftInput, adminId: string) {
+    assertArticleBrief(input.brief);
     const focusKeyword = input.focusKeyword.trim();
     const topicId = input.topicId?.trim() || null;
     const [topics, pool] = await Promise.all([this.seoTopics(topicId), this.seoPool(focusKeyword)]);
     if (pool.length === 0) throw new BadRequestException('Chưa có sản phẩm đang bán còn hàng để gợi ý trong bài.');
 
-    const { system, user } = buildArticleSeoMessages({ focusKeyword, topics, products: pool });
+    const { system, user } = buildArticleSeoMessages({ focusKeyword, topics, products: pool, brief: input.brief });
     let text: string;
     try {
       text = await this.client.complete(system, user, ARTICLE_AI_MAX_TOKENS, ARTICLE_AI_TIMEOUT_MS, { jsonSchema: ARTICLE_SEO_SCHEMA });
     } catch (e) {
       throw this.upstreamError(e);
     }
-    const draft = parseArticleSeoReply(text, pool);
-    if (!draft) {
+    const reply = parseArticleSeoReply(text, pool);
+    if (!reply) {
       this.logger.warn('Soạn bài SEO: Claude trả JSON không dựng được.');
       throw new BadGatewayException('AI trả bài không đọc được');
     }
+    const draft = finishArticleDraft(reply, input.brief);
+    const sources = sourcesOf(input.brief);
 
     const pickedTopic = topicId ?? (draft.topicName ? (topics.find((t) => foldVi(t.name) === foldVi(draft.topicName!))?.id ?? null) : null);
     const article = await this.articles.create(
@@ -149,13 +162,14 @@ export class ArticleAiService {
         topicId: pickedTopic,
         focusKeyword,
         faq: draft.faq,
+        sources,
       },
       adminId,
     );
     return {
       article,
       outline: draft.outline,
-      claims: articleClaimReport({ title: draft.title, description: draft.description, bodyHtml: article.bodyHtml, faq: draft.faq }),
+      claims: articleClaimReport({ title: draft.title, description: draft.description, bodyHtml: article.bodyHtml, faq: draft.faq, sources }),
       legacyOverlap: legacyKeywordOverlap(focusKeyword),
     };
   }

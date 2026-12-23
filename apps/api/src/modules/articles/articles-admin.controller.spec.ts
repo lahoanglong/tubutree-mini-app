@@ -134,9 +134,19 @@ describe('DTO bài viết', () => {
   });
 });
 
+const BRIEF = {
+  question: 'Rửa bình sữa bao lâu một lần?',
+  type: 'QUICK',
+  sources: [
+    { label: 'Bộ Y tế', url: 'https://moh.gov.vn/a', note: 'Rửa sau mỗi cữ.' },
+    { label: 'WHO', url: 'https://who.int/b' },
+  ],
+  ownFacts: [{ kind: 'STAFF', detail: 'Nhân viên khuyên phơi úp bình.' }],
+};
+
 describe('DTO AI soạn nháp', () => {
   const errs = (plain: object) => validateSync(plainToInstance(ArticleAiDraftDto, plain), { whitelist: true, forbidNonWhitelisted: true });
-  const ok = { focusKeyword: 'vệ sinh bình sữa', topicId: 'topic-me-va-be', productIds: ['p1'] };
+  const ok = { focusKeyword: 'vệ sinh bình sữa', topicId: 'topic-me-va-be', productIds: ['p1'], brief: BRIEF };
 
   it('từ khoá ≤ 120, chủ đề bắt buộc, 1–2 sản phẩm', () => {
     expect(errs(ok)).toHaveLength(0);
