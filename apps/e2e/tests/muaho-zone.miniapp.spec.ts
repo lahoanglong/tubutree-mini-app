@@ -46,6 +46,9 @@ test.describe('Mini App: Mua hộ trong khu Thực phẩm (API thật)', () => {
     await proxyToTempApi(page);
   });
 
+  // Trang còn gọi API nền khi ca đã xong: không gỡ route thì `route.fetch` dở dang làm cả lượt chạy báo lỗi.
+  test.afterEach(({ page }) => page.unrouteAll({ behavior: 'ignoreErrors' }));
+
   test('gian cho-deli 375px: thẻ "Mua hộ đặt trước" + "Hình minh hoạ", không có bia', async ({ page }) => {
     await page.goto('/s/cho-deli');
     const grid = page.locator('[data-zone-body]');
