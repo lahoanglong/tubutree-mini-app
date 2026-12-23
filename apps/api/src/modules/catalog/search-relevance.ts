@@ -39,6 +39,8 @@ export interface DialectVariant {
   query: string;
   /** Cụm thay vào: tên hàng phải chứa cụm này trọn từ. */
   phrase: string;
+  /** Biến thể thay hai nhóm cùng lúc: cụm thứ hai, tên hàng cũng phải chứa trọn từ. */
+  also?: string;
 }
 
 export interface SearchExpansion {
@@ -52,15 +54,25 @@ export const NO_EXPANSION: SearchExpansion = { variants: [], tags: [] };
 /** Trần số biến thể mỗi từ khoá: mỗi biến thể thêm một nhánh OR trong cùng câu SQL. */
 const MAX_VARIANTS = 4;
 
+/**
+ * Biến thể thay một nhóm đứng trước; còn chỗ trong trần thì thêm biến thể thay hai nhóm ("thit lon ba roi" → "thit heo ba chi"). Không thay ba
+ * nhóm: câu như vậy hiếm và mỗi biến thể tốn một nhánh OR.
+ */
 export function dialectVariants(folded: string): DialectVariant[] {
   const padded = ` ${folded} `;
-  const out: DialectVariant[] = [];
-  for (const group of DIALECT_GROUPS) {
+  const swaps = DIALECT_GROUPS.flatMap((group) => {
     const hit = group.find((p) => padded.includes(` ${p} `));
-    if (!hit) continue;
-    for (const phrase of group) {
-      if (phrase === hit) continue;
-      out.push({ query: padded.replace(` ${hit} `, ` ${phrase} `).trim(), phrase });
+    return hit ? group.filter((p) => p !== hit).map((phrase) => ({ group, hit, phrase })) : [];
+  });
+  const swap = (text: string, s: (typeof swaps)[number]) => text.replace(` ${s.hit} `, ` ${s.phrase} `);
+  const out: DialectVariant[] = swaps.map((s) => ({ query: swap(padded, s).trim(), phrase: s.phrase }));
+  for (const [i, a] of swaps.entries()) {
+    if (out.length >= MAX_VARIANTS) break;
+    const once = swap(padded, a);
+    for (const b of swaps.slice(i + 1)) {
+      // Hai cụm chung một từ thì thay cụm đầu đã làm mất cụm sau: không có biến thể hai nhóm.
+      if (b.group === a.group || !once.includes(` ${b.hit} `)) continue;
+      out.push({ query: swap(once, b).trim(), phrase: a.phrase, also: b.phrase });
     }
   }
   return out.slice(0, MAX_VARIANTS);
@@ -162,7 +174,10 @@ export const RELEVANCE_MATCH_LIMIT = 2000;
  */
 export function relevanceMatchSql(raw: string, exp: SearchExpansion, limit = RELEVANCE_MATCH_LIMIT): Prisma.Sql {
   const tags = [...new Set([raw.toLowerCase(), ...exp.tags])];
-  const alts = exp.variants.map((v) => Prisma.sql`(${allTermsSql(v.query)} AND p."nameSearch" ~ ${wordRegex(v.phrase)})`);
+  const alts = exp.variants.map((v) => {
+    const also = v.also ? Prisma.sql` AND p."nameSearch" ~ ${wordRegex(v.also)}` : Prisma.empty;
+    return Prisma.sql`(${allTermsSql(v.query)} AND p."nameSearch" ~ ${wordRegex(v.phrase)}${also})`;
+  });
   const tagHit = Prisma.sql`p.tags && ARRAY[${Prisma.join(tags)}]::text[]`;
   const match = Prisma.join([allTermsSql(raw), ...alts, tagHit], ' OR ');
   // Khớp thẻ (dịp, hay thẻ khách gõ nguyên văn) cùng mức với khớp nguyên cụm: ý định đã rõ, bán chạy quyết thứ tự.

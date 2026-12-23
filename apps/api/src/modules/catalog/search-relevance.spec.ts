@@ -36,6 +36,32 @@ describe('dialectVariants: từ vùng miền hai chiều, khớp nguyên từ', 
     ]));
   });
 
+  it('hai nhóm trong một câu: biến thể một nhóm đứng trước, rồi biến thể thay cả hai (khai đủ hai cụm phải trọn từ)', () => {
+    expect(dialectVariants('thit lon ba roi')).toEqual([
+      { query: 'thit lon ba chi', phrase: 'ba chi' },
+      { query: 'thit heo ba roi', phrase: 'thit heo' },
+      { query: 'thit heo ba chi', phrase: 'ba chi', also: 'thit heo' },
+    ]);
+    expect(dialectVariants('ba roi thit lon').map((v) => v.query)).toContain('ba chi thit heo');
+  });
+
+  it('ba nhóm: đủ ba biến thể một nhóm rồi mới tới một biến thể hai nhóm, trần 4', () => {
+    const v = dialectVariants('thit lon ba roi dua leo');
+    expect(v.map((x) => x.query)).toEqual([
+      'thit lon ba chi dua leo',
+      'thit heo ba roi dua leo',
+      'thit lon ba roi dua chuot',
+      'thit heo ba chi dua leo',
+    ]);
+    expect(v.filter((x) => x.also)).toHaveLength(1);
+  });
+
+  it('từ bốn nhóm trở lên: trần 4 dành hết cho biến thể một nhóm', () => {
+    const v = dialectVariants('thit lon ba roi dua leo ngo ri khoai mi');
+    expect(v).toHaveLength(4);
+    expect(v.some((x) => x.also)).toBe(false);
+  });
+
   it('mỗi nhóm đã gấp dấu, không trùng cụm giữa các nhóm, không có cụm một từ (một từ như "lon", "bong" quá rộng)', () => {
     const all = DIALECT_GROUPS.flat();
     for (const p of all) {
@@ -159,6 +185,14 @@ describe('relevanceMatchSql', () => {
     const s = sqlText(relevanceMatchSql('rua chen', { variants: [], tags: [] }));
     expect(s).toContain(`p."isActive" = true`);
     expect(s).toContain(`p."approvalStatus" = 'APPROVED'`);
+  });
+
+  it('biến thể hai nhóm: tên hàng phải chứa trọn từ CẢ hai cụm thay vào', () => {
+    const variant = { query: 'thit heo ba chi', phrase: 'ba chi' };
+    const one = relevanceMatchSql('thit lon ba roi', { variants: [variant], tags: [] });
+    const two = relevanceMatchSql('thit lon ba roi', { variants: [{ ...variant, also: 'thit heo' }], tags: [] });
+    expect(one.values).not.toContain(wordRegex('thit heo'));
+    expect(two.values).toEqual(expect.arrayContaining([wordRegex('ba chi'), wordRegex('thit heo')]));
   });
 
   it('biến thể và thẻ dịp thêm vào cùng một câu (một lượt DB), thẻ đi qua &&', () => {
