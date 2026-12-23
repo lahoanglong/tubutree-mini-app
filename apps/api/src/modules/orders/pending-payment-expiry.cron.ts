@@ -16,6 +16,7 @@ import {
   readPendingPaymentTtlHours,
 } from './pending-payment-ttl';
 import { markCronSkipped, TrackCron } from '../../common/cron-run/track-cron';
+import { isDeliveryConfirmOver } from './delivery-confirm-deadline';
 import { pendingPaymentCancelOpts, unconfirmedCodCancelOpts } from './pending-payment-cancel';
 import { paymentUnlinkedHoldOverWhere } from './pending-payment-hold';
 import { MSS_CREATED_COVERS_PAYMENT_REMINDER_WHERE } from '../integrations/mss/mss-order-event-types';
@@ -36,6 +37,8 @@ export { PAYMENT_UNLINKED_HOLD_HOURS } from './pending-payment-hold';
 const BATCH_SIZE = 200;
 /** COD chỉ nằm ở PENDING_PAYMENT khi chờ khách xác nhận trong Zalo (zalo-cod-hold.ts). */
 const AUTO_CANCEL_METHODS = [...PREPAID_METHODS, 'COD' as const];
+/** Notify COD chưa biết của đơn nào chỉ hoãn tự huỷ trong chừng này. */
+const NOTIFY_ORPHAN_HOLD_MS = 2 * 3_600_000;
 const LOCK_KEY = 'cron:orders.pending_payment_expiry';
 /** Khoá riêng cho lượt quét hạn giữ hàng Giờ vàng: chạy mỗi phút, không đợi lượt 10 phút (có thể dài khi nhắc nhiều đơn). */
 const FLASH_HOLD_LOCK_KEY = 'cron:orders.flash_hold_expiry';
@@ -143,11 +146,11 @@ export class PendingPaymentExpiryCron {
               { pancakeAttention: null },
             ],
           },
-          select: { id: true, code: true, type: true, paymentMethod: true, _count: { select: { paymentAttempts: true } } },
+          select: { id: true, code: true, type: true, paymentMethod: true, checkoutGroup: true, shippingAddress: true, _count: { select: { paymentAttempts: true } } },
           orderBy: { paymentHoldUntil: 'asc' },
           take: BATCH_SIZE,
         });
-        return this.cancelRows(await this.withoutNotifiedCod(stale), () => 'Tự huỷ: quá hạn giữ hàng Giờ vàng chưa thanh toán');
+        return this.cancelRows(await this.withoutNotifiedCod(stale, now), () => 'Tự huỷ: quá hạn giữ hàng Giờ vàng chưa thanh toán', now);
       });
       if (!run.acquired) { markCronSkipped('LOCKED'); return { skipped: 'LOCKED' as const }; }
       return run.value;
@@ -199,38 +202,50 @@ export class PendingPaymentExpiryCron {
           { type: 'DEALER', createdAt: { lt: dealerCutoff } },
         ],
       },
-      select: { id: true, code: true, type: true, paymentMethod: true, _count: { select: { paymentAttempts: true } } },
+      select: { id: true, code: true, type: true, paymentMethod: true, checkoutGroup: true, shippingAddress: true, _count: { select: { paymentAttempts: true } } },
       orderBy: { createdAt: 'asc' },
       take: BATCH_SIZE,
     });
-    return this.cancelRows(await this.withoutNotifiedCod(stale), (o) => `Tự huỷ: quá ${o.type === 'DEALER' ? dealerTtlHours : ttlHours} giờ chưa thanh toán`);
+    return this.cancelRows(await this.withoutNotifiedCod(stale, now), (o) => `Tự huỷ: quá ${o.type === 'DEALER' ? dealerTtlHours : ttlHours} giờ chưa thanh toán`, now);
   }
 
   /**
    * Bỏ lại đơn COD mà Zalo đã báo khách chọn COD nhưng máy chủ chưa khớp xong (get-status đang lỗi): huỷ lúc này là huỷ đơn khách đã đặt.
    * Notify không khớp được sẽ tự đóng sau 48 giờ, khi đó đơn huỷ như thường.
+   * Notify chưa gắn được với lần thử nào (app tắt trước khi báo mã) có thể thuộc bất kỳ phiên nào mở trước nó: hoãn các đơn đó, nhưng chỉ
+   * trong NOTIFY_ORPHAN_HOLD_MS để một notify lạ không giữ suất Giờ vàng mãi.
    */
-  private async withoutNotifiedCod<T extends { id: string; paymentMethod: string }>(stale: T[]): Promise<T[]> {
-    const cod = stale.filter((o) => o.paymentMethod === 'COD').map((o) => o.id);
+  private async withoutNotifiedCod<T extends { id: string; paymentMethod: string; checkoutGroup: string | null }>(stale: T[], now: Date): Promise<T[]> {
+    const cod = stale.filter((o) => o.paymentMethod === 'COD');
     if (cod.length === 0) return stale;
-    const attempts = await this.prisma.paymentAttempt.findMany({
-      where: { orderId: { in: cod }, gatewayOrderId: { not: null }, codConfirmedAt: null },
-      select: { orderId: true, gatewayOrderId: true },
-    });
-    if (attempts.length === 0) return stale;
-    const open = await this.prisma.zaloCheckoutNotify.findMany({
-      where: { gatewayOrderId: { in: attempts.map((a) => a.gatewayOrderId!) }, resolvedAt: null },
-      select: { gatewayOrderId: true },
-    });
+    const open = await this.prisma.zaloCheckoutNotify.findMany({ where: { resolvedAt: null }, select: { gatewayOrderId: true, receivedAt: true } });
+    if (open.length === 0) return stale;
+    const bound = await this.prisma.paymentAttempt.findMany({ where: { gatewayOrderId: { in: open.map((n) => n.gatewayOrderId) } }, select: { gatewayOrderId: true } });
     const notified = new Set(open.map((n) => n.gatewayOrderId));
-    const spared = new Set(attempts.filter((a) => notified.has(a.gatewayOrderId!)).map((a) => a.orderId));
-    return stale.filter((o) => !spared.has(o.id));
+    const known = new Set(bound.map((a) => a.gatewayOrderId));
+    const orphanAt = Math.max(
+      0,
+      ...open.filter((n) => !known.has(n.gatewayOrderId) && now.getTime() - n.receivedAt.getTime() <= NOTIFY_ORPHAN_HOLD_MS).map((n) => n.receivedAt.getTime()),
+    );
+    // Giỏ tách dùng chung một phiên gắn ở một đơn: tra và chừa theo cả lần đặt.
+    const groups = cod.flatMap((o) => (o.checkoutGroup ? [o.checkoutGroup] : []));
+    const attempts = await this.prisma.paymentAttempt.findMany({
+      where: { codConfirmedAt: null, order: { OR: [{ id: { in: cod.map((o) => o.id) } }, { checkoutGroup: { in: groups } }] } },
+      select: { orderId: true, gatewayOrderId: true, failedAt: true, createdAt: true, order: { select: { checkoutGroup: true } } },
+    });
+    const spared = new Set(
+      attempts
+        .filter((a) => (a.gatewayOrderId ? notified.has(a.gatewayOrderId) : a.failedAt === null && a.createdAt.getTime() <= orphanAt))
+        .map((a) => a.order.checkoutGroup ?? a.orderId),
+    );
+    return stale.filter((o) => o.paymentMethod !== 'COD' || !spared.has(o.checkoutGroup ?? o.id));
   }
 
   /** Huỷ từng đơn qua đường huỷ chuẩn (guard onlyIfUnpaid); lỗi một đơn không chặn các đơn sau. */
   private async cancelRows(
-    stale: readonly { id: string; code: string; type: string; paymentMethod: string; _count?: { paymentAttempts: number } }[],
+    stale: readonly { id: string; code: string; type: string; paymentMethod: string; shippingAddress: unknown; _count?: { paymentAttempts: number } }[],
     reasonOf: (o: { type: string }) => string,
+    now: Date,
   ): Promise<{ scanned: number; cancelled: number; failed: number }> {
     let cancelled = 0;
     let failed = 0;
@@ -243,7 +258,7 @@ export class PendingPaymentExpiryCron {
           o.id,
           'CANCELLED',
           cod
-            ? unconfirmedCodCancelOpts()
+            ? unconfirmedCodCancelOpts(isDeliveryConfirmOver(o.shippingAddress, now))
             : pendingPaymentCancelOpts(
                 `${reasonOf(o)}${
                   gatewayAttempted ? ` — đã mở lệnh ${o.paymentMethod}: đối chiếu ${o.paymentMethod}, đã trừ tiền thì hoàn thủ công` : ''

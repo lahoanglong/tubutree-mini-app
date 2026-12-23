@@ -1,7 +1,7 @@
 import { maskVnPhonesInText } from '../../common/mask-pii';
 import { trimInvisible } from '../../common/text-trim';
 import { CUSTOMER_CANCEL_NOTE_PREFIX } from './cancel-reasons';
-import { ZALO_COD_EXPIRED_NOTE } from './zalo-cod-hold';
+import { ZALO_COD_EXPIRED_NOTE, ZALO_COD_LATE_NOTE } from './zalo-cod-hold';
 
 /** Tiền tố AdminService.updateOrderStatus gắn vào ghi chú lịch sử khi admin nhập lý do (cùng chữ đó được gửi khách trong tin huỷ). */
 export const ADMIN_ORDER_NOTE_PREFIX = 'Admin: ';
@@ -18,7 +18,8 @@ const CONTACT = 'Cần biết thêm, bạn liên hệ CSKH.';
 const CUSTOMER_PLAIN = 'Bạn đã huỷ đơn này';
 const SYSTEM_EXPIRED = 'Đơn tự huỷ vì quá hạn thanh toán';
 const ZALO_COD_EXPIRED = 'Đơn tự huỷ vì chưa được xác nhận trong Zalo';
-const GENERIC = 'Đơn đã được huỷ';
+const ZALO_COD_LATE = 'Đơn tự huỷ vì quá giờ nhận đơn cho ngày giao đã chọn';
+const GENERIC ='Đơn đã được huỷ';
 const TUBU_FIXED = `Tubu Tree đã huỷ đơn này. ${CONTACT}`;
 const MERCHANT_FIXED = `Gian hàng đã huỷ đơn này. ${CONTACT}`;
 /** Ghi chú cron pending-payment-expiry: "Tự huỷ: quá N giờ chưa thanh toán[ — đã mở lệnh <cổng>: đối chiếu ...]"; phần sau dấu gạch là gợi ý nội bộ. */
@@ -64,6 +65,7 @@ export function customerCancelReason(history: readonly CancelHistoryRow[]): stri
     }
     case 'SYSTEM':
       if (note !== null && note.startsWith(ZALO_COD_EXPIRED_NOTE)) return ZALO_COD_EXPIRED;
+      if (note !== null && note.startsWith(ZALO_COD_LATE_NOTE)) return ZALO_COD_LATE;
       return note !== null && SYSTEM_EXPIRY_NOTE.test(note) ? SYSTEM_EXPIRED : GENERIC;
     case 'ADMIN':
       return withReason('Tubu Tree đã huỷ đơn này.', sentReason(note, ADMIN_ORDER_NOTE_PREFIX));

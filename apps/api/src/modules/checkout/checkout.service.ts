@@ -134,6 +134,7 @@ import { GeoService } from '../integrations/pancake/geo.service';
 import { assertDeliverableAddress } from '../integrations/pancake/address-geo';
 import { SystemConfigService } from '../system-config/system-config.service';
 import { orderEditHistoryWhere } from '../orders/order-customer-edit';
+import { deliveryConfirmDeadline } from '../orders/delivery-confirm-deadline';
 import { readFlashHoldMinutes, readPendingPaymentTtlHours } from '../orders/pending-payment-ttl';
 import { formatVnd } from '../orders/refund-destination';
 import { standardPointsUsed } from '../orders/points-used-split';
@@ -774,7 +775,10 @@ export class CheckoutService {
     // Đơn trả trước có suất Giờ vàng chỉ giữ hàng ngắn (mặc định 15 phút) thay vì 24 giờ: bỏ không trả thì cron trả tồn + suất cho khách
     // khác. Áp cho MỌI đơn của lần đặt (tách theo nơi giao vẫn thanh toán cùng nhau). Đọc ngoài tx như windowDays.
     const holdMinutes = status === 'PENDING_PAYMENT' && cart.items.some((l) => l.flashSaleItemId) ? await readFlashHoldMinutes(this.config) : 0;
-    const paymentHoldUntil = holdMinutes > 0 ? new Date(Date.now() + holdMinutes * 60_000) : null;
+    // Đơn COD chờ khách xác nhận trong Zalo mà có ngày giao thì chỉ chờ tới hạn đặt của ngày đó; cả lần đặt chung một phiên nên chung một hạn.
+    const deliveryHold = awaitZaloCod ? deliveryConfirmDeadline({ food: foodDelivery, flower: flower ? storedFlowerOf(flower.value) : null }) : null;
+    const holds = [...(holdMinutes > 0 ? [Date.now() + holdMinutes * 60_000] : []), ...(deliveryHold ? [deliveryHold.getTime()] : [])];
+    const paymentHoldUntil = holds.length > 0 ? new Date(Math.min(...holds)) : null;
 
     // Cổng vào Giờ vàng (flash-admission.ts): hết suất thì trả như DB trả (PRICE_CHANGED), đông quá thì 503 "thử lại", đều TRƯỚC khi
     // mở giao dịch giữ một kết nối pool. Lần gửi lại cùng Idempotency-Key đã trả đơn cũ từ đầu hàm nên không tốn vé.

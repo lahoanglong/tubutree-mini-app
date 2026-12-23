@@ -82,7 +82,7 @@ test.describe('Zalo Mini App E2E - Luồng Đối tác Vận chuyển (Pancake P
     await expect(page.getByText('Tubu đang xử lý đơn này, liên hệ Tubu nếu cần hỗ trợ.')).toBeVisible({ timeout: 15_000 });
     await expect(page.getByText(/quá hạn đơn sẽ tự huỷ/)).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Huỷ đơn' })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Thanh toán ngay' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /Thanh toán ngay|Xác nhận đặt hàng/ })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Liên hệ Tubu' })).toBeVisible();
     expect(api.callsTo('POST', '/orders/:code/cancel')).toHaveLength(0);
     await page.screenshot({ path: testInfo.outputPath('order-handed-over-unpaid.png'), fullPage: true });

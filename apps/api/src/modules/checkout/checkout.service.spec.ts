@@ -26,6 +26,7 @@ import { applyWalletDelta } from '../wallet/wallet-ledger.service';
 import { PICKUP_BATTERY_HCM_ONLY_MESSAGE } from '../waste-exchange/core/waste-pickup-rules';
 import { COUPON_CAP_ZERO_REASON } from '../pricing/redeem-cap';
 import { runInClientChannel } from '../../common/client-channel';
+import { deliveryConfirmDeadline } from '../orders/delivery-confirm-deadline';
 
 // Sổ cái thật chạy trên Postgres ở test/integration-race/wallet-ledger*.race-spec.ts.
 jest.mock('../wallet/wallet-ledger.service', () => ({
@@ -4558,6 +4559,20 @@ describe('CheckoutService — Mini App đặt COD qua Checkout SDK của Zalo', 
     expect(queued(gomdon)).not.toHaveBeenCalled();
     expect(notifications.notify).not.toHaveBeenCalled();
     expect(affiliate.notifyCommissionCreated).not.toHaveBeenCalled();
+  });
+
+  it('có hàng Thực phẩm: chỉ chờ xác nhận tới hạn đặt của ngày giao; web COD không có hạn này', async () => {
+    const foodCart = { ...CART, items: [{ ...CART.items[0]!, foodLine: true }] };
+    const anyArea = { get: jest.fn(async (k: string, fb?: unknown) => (k === 'zones.hcm_only_enabled' ? false : fb)) };
+    const mini = build({ total: 100, cartData: foodCart as never, systemConfig: anyArea });
+    await place(mini.svc, 'COD', { configured: true });
+    const data = mini.orderCreate.mock.calls[0][0].data;
+    const hold = data.paymentHoldUntil as Date;
+    expect(hold).toEqual(deliveryConfirmDeadline(data.shippingAddress));
+    expect(hold.getTime()).toBeGreaterThan(Date.now());
+    const web = build({ total: 100, cartData: foodCart as never, systemConfig: anyArea });
+    await place(web.svc, 'COD', null, 'web');
+    expect(web.orderCreate.mock.calls[0][0].data.paymentHoldUntil).toBeNull();
   });
 
   it('web (không có cổng Mini): COD vẫn CONFIRMED và đẩy kho ngay như cũ', async () => {

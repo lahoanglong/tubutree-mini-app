@@ -36,4 +36,8 @@ export function assertWebOrderPath(): void {
 
 /** Cron tự huỷ ghi câu này vào lịch sử đơn; `customerCancelReason` đọc lại nên sửa ở đây là sửa cả hai. */
 export const ZALO_COD_EXPIRED_NOTE = 'Tự huỷ: khách chưa xác nhận đặt hàng trong Zalo';
-export const ZALO_COD_EXPIRED_CUSTOMER_NOTE = ' Đơn chưa được xác nhận trong Zalo nên đã tự huỷ, bạn không mất khoản nào.';
+/** Quá giờ nơi bán nhận đơn cho ngày giao khách đã chọn, kể cả khi khách bấm xác nhận sau giờ đó. */
+export const ZALO_COD_LATE_NOTE = 'Tự huỷ: quá giờ nhận đơn cho ngày giao đã chọn, khách chưa kịp xác nhận trong Zalo';
+export const ZALO_COD_LATE_CUSTOMER_NOTE = ' Đơn đã quá giờ nhận cho ngày giao bạn chọn nên đã tự huỷ, bạn không mất khoản nào. Bạn đặt lại với ngày giao mới nhé.';
+export const ZALO_COD_SESSION_OVER_MESSAGE = 'Đơn đã quá hạn xác nhận và sẽ tự huỷ trong ít phút. Bạn đặt lại nhé.';
+export const ZALO_COD_EXPIRED_CUSTOMER_NOTE =' Đơn chưa được xác nhận trong Zalo nên đã tự huỷ, bạn không mất khoản nào.';

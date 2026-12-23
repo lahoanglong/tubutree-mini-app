@@ -7,7 +7,8 @@ import { ZaloCheckoutClient, type ZaloCodResultCode } from './zalo-checkout.clie
 import { ZalopayService } from './zalopay.service';
 
 const COLLECT_BATCH = 200;
-const SEND_BATCH = 30;
+/** Gửi lần lượt, mỗi lời gọi chờ tối đa 12 giây: cả lượt phải xong trước CLAIM_STALE_MS, nếu không tiến trình khác lấy lại dòng đang gửi. */
+const SEND_BATCH = 15;
 const CLAIM_STALE_MS = 5 * 60_000;
 /** 15 lần, giãn gấp đôi từ 1 phút tới tối đa 6 giờ: khoảng hai ngày trước khi nhờ người xử lý. */
 export const MAX_REPORT_ATTEMPTS = 15;

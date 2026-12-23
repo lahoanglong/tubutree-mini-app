@@ -117,8 +117,8 @@ describe('cron tự huỷ đơn COD chưa xác nhận trong Zalo', () => {
     (runExclusive as jest.Mock).mockImplementation(holdsLease(true));
     const prisma = {
       order: { findMany: jest.fn().mockResolvedValue([row]) },
-      paymentAttempt: { findMany: jest.fn().mockResolvedValue([{ orderId: 'o1', gatewayOrderId: 'ZMP-1' }]) },
-      zaloCheckoutNotify: { findMany: jest.fn().mockResolvedValue(opts.openNotify ? [{ gatewayOrderId: 'ZMP-1' }] : []) },
+      paymentAttempt: { findMany: jest.fn().mockResolvedValue([{ orderId: 'o1', gatewayOrderId: 'ZMP-1', failedAt: null, createdAt: NOW, order: { checkoutGroup: null } }]) },
+      zaloCheckoutNotify: { findMany: jest.fn().mockResolvedValue(opts.openNotify ? [{ gatewayOrderId: 'ZMP-1', receivedAt: NOW }] : []) },
     };
     const setStatus = jest.fn().mockResolvedValue({ id: 'o1', status: 'CANCELLED' });
     const cron = new PendingPaymentExpiryCron(

@@ -5,7 +5,7 @@ import type {
   CheckoutQuote,
 } from '../../../miniapp/src/services/shop-api';
 import type { LoyaltyOverview, WalletSummary } from '../../../miniapp/src/services/account-api';
-import type { BankQr } from '../../../miniapp/src/services/payment-api';
+import type { BankQr } from '../../../../packages/app-core/src/api/payment';
 import { makeOrder, makeUser, mockSession, publicConfig, type MockApi } from './mock-api';
 import { PILOT_PRODUCT } from './pilot-mocks';
 
@@ -106,12 +106,15 @@ export { publicConfig };
 export const ORDER_CODE_COD = 'TUBU-COD-12345';
 export const ORDER_CODE_BANK = 'TUBU-BANK-67890';
 
-/** Đơn trả về từ place-order — phản chiếu body (paymentMethod, recycling) như BE lưu vào Order. */
-export function placedOrderFor(body: Record<string, unknown>): OrderDTO {
+/**
+ * Đơn trả về từ place-order — phản chiếu body (paymentMethod, recycling) như BE lưu vào Order.
+ * `miniapp`: đơn có tiền của Mini App chờ khách xác nhận trong Zalo nên về PENDING_PAYMENT.
+ */
+export function placedOrderFor(body: Record<string, unknown>, miniapp = false): OrderDTO {
   const bank = body.paymentMethod === 'BANK_TRANSFER';
   return makeOrder({
     code: bank ? ORDER_CODE_BANK : ORDER_CODE_COD,
-    status: bank ? 'PENDING_PAYMENT' : 'CONFIRMED',
+    status: bank || miniapp ? 'PENDING_PAYMENT' : 'CONFIRMED',
     paymentMethod: bank ? 'BANK_TRANSFER' : 'COD',
     paymentStatus: 'UNPAID',
     // Màn thành công chỉ hứa ngày giao khi Tubu giao; máy chủ trả cột này cho đơn vừa đặt.
@@ -153,7 +156,7 @@ export function mockCheckout(api: MockApi): void {
   api.get('/me/loyalty', CHECKOUT_LOYALTY);
   api.get('/config/public', publicConfig());
   api.post('/checkout/quote', CHECKOUT_QUOTE);
-  api.post('/checkout/place-order', ({ call }) => placedOrderFor((call.body ?? {}) as Record<string, unknown>));
+  api.post('/checkout/place-order', ({ call }) => placedOrderFor((call.body ?? {}) as Record<string, unknown>, call.headers['x-client-platform'] === 'miniapp'));
   api.get('/payments/bank-qr/:code', BANK_QR);
   // Màn đặt hàng thành công (dự án 4a) đọc sản phẩm của đơn để quyết định gợi ý "Đặt định kỳ"
   // (cùng điều kiện PDP). makeOrder dùng slug 'nuoc-rua-chen-tubu' + variation 'var-1' = PILOT_PRODUCT.

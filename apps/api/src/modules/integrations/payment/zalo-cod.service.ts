@@ -13,8 +13,9 @@ import { AnalyticsEventsService } from '../../analytics/analytics-events.service
 import { NotificationsService } from '../../notifications/notifications.service';
 import { orderConfirmedData } from '../../notifications/order-confirmed-data';
 import { notifyMerchantOwner } from '../../orders/merchant-order-notify';
-import { FLASH_HOLD_OVER_MESSAGE, isFlashHoldOver } from '../../orders/pending-payment-ttl';
-import { AWAITING_ZALO_COD_WHERE, ZALO_COD_UNAVAILABLE_MESSAGE } from '../../orders/zalo-cod-hold';
+import { isDeliveryConfirmOver } from '../../orders/delivery-confirm-deadline';
+import { isFlashHoldOver } from '../../orders/pending-payment-ttl';
+import { AWAITING_ZALO_COD_WHERE, ZALO_COD_SESSION_OVER_MESSAGE, ZALO_COD_UNAVAILABLE_MESSAGE } from '../../orders/zalo-cod-hold';
 import { enqueueGomdonPush } from '../gomdon/gomdon-queue';
 import { GOMDON_STATE } from '../gomdon/gomdon-status';
 import { MssOrderEventRecorder } from '../mss/mss-order-event.recorder';
@@ -99,10 +100,11 @@ export class ZaloCodService implements OnModuleDestroy {
     const pending = await this.prisma.order.findMany({
       where: { ...this.groupWhere(order), ...AWAITING_ZALO_COD_WHERE, paymentStatus: 'UNPAID' },
       orderBy: { code: 'asc' },
-      select: { id: true, code: true, total: true, paymentHoldUntil: true },
+      select: { id: true, code: true, total: true, paymentHoldUntil: true, shippingAddress: true },
     });
     if (!pending.some((o) => o.id === order.id)) throw new BadRequestException('Đơn không còn chờ xác nhận.');
-    if (pending.some((o) => isFlashHoldOver(o))) throw new BadRequestException(FLASH_HOLD_OVER_MESSAGE);
+    const now = new Date();
+    if (pending.some((o) => isFlashHoldOver(o, now) || isDeliveryConfirmOver(o.shippingAddress, now))) throw new BadRequestException(ZALO_COD_SESSION_OVER_MESSAGE);
 
     const amount = pending.reduce((s, o) => s + o.total, 0);
     const appTransId = `zc_${order.code}_${randomBytes(6).toString('hex')}`;
@@ -311,6 +313,13 @@ export class ZaloCodService implements OnModuleDestroy {
       }
       const won: Order[] = [];
       for (const o of orders) {
+        // Xác nhận tới sau giờ nơi bán nhận đơn cho ngày giao: không chốt một ngày không ai giao. Đơn hết hạn giữ ngay để cron (mỗi phút) huỷ qua
+        // đường huỷ chuẩn và báo khách; kết quả -1 về Zalo tự suy ra từ đơn đã huỷ.
+        if (isDeliveryConfirmOver(o.shippingAddress, now)) {
+          const held = await tx.order.updateMany({ where: { id: o.id, ...AWAITING_ZALO_COD_WHERE, paymentStatus: 'UNPAID' }, data: { paymentHoldUntil: now } });
+          if (held.count > 0) this.logger.warn(`Đơn ${o.code}: khách xác nhận COD sau hạn đặt cho ngày giao, chờ tự huỷ.`);
+          continue;
+        }
         const r = await tx.order.updateMany({
           where: { id: o.id, ...AWAITING_ZALO_COD_WHERE, paymentStatus: 'UNPAID' },
           data: { status: 'CONFIRMED', ...(o.gomdonStatus === GOMDON_STATE.AWAITING_PAYMENT ? { gomdonStatus: null } : {}) },

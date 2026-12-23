@@ -191,7 +191,7 @@ describe('Zalo Checkout COD (real Postgres)', () => {
     ]);
     await cod.idle();
     await cod.resolvePending(new Date(Date.now() + 3_600_000));
-    expect(summarize(results).rejected).toBe(0);
+    expect(summarize(results).rejected).toEqual([]);
     expect(await confirms(order.id)).toBe(1);
     expect(pancakeAdd).toHaveBeenCalledTimes(1);
     expect(await hook(notifyBody(id))).toMatchObject({ returnCode: 1 });
@@ -288,6 +288,35 @@ describe('Zalo Checkout COD (real Postgres)', () => {
     await hook(notifyBody(id));
     await new PendingPaymentExpiryCron(prisma, new SystemConfigService(prisma), orderStatus).expireStale();
     expect((await fresh(order.id)).status).toBe('PENDING_PAYMENT');
+  });
+
+  it('xác nhận sau giờ chốt của ngày giao: đơn thực phẩm không vào xử lý, cron huỷ; đơn Tubu cùng giỏ vẫn đi; báo Zalo theo cả giỏ', async () => {
+    const a = await codOrder();
+    const b = await codOrder({ userId: a.userId });
+    await prisma.order.updateMany({ where: { id: { in: [a.id, b.id] } }, data: { checkoutGroup: a.code } });
+    const { id } = await openSdk(a);
+    await prisma.order.update({ where: { id: b.id }, data: { shippingAddress: { food: { date: '2026-01-02', cutoff: '21:00' } } } });
+    await expect(checkout.createSession(b.userId, b.code)).rejects.toMatchObject({ status: 400 });
+    await hook(notifyBody(id));
+    expect([(await fresh(a.id)).status, (await fresh(b.id)).status]).toEqual(['CONFIRMED', 'PENDING_PAYMENT']);
+    await new PendingPaymentExpiryCron(prisma, new SystemConfigService(prisma), orderStatus).expireFlashHolds(new Date(Date.now() + 1_000));
+    expect(await fresh(b.id)).toMatchObject({ status: 'CANCELLED', paymentStatus: 'UNPAID' });
+    expect((await fresh(a.id)).status).toBe('CONFIRMED');
+    await prisma.order.update({ where: { id: a.id }, data: { status: 'DELIVERED', deliveredAt: new Date(), deliveredEffectsAt: new Date() } });
+    await reports.collect();
+    const rows = await prisma.zaloOrderStatusReport.findMany({ where: { gatewayOrderId: id } });
+    expect(rows.map((r) => r.resultCode)).toEqual([1]);
+  });
+
+  it('khách chọn COD, app tắt trước khi báo mã, get-status lỗi: cron chưa huỷ; khớp được thì đơn được xác nhận', async () => {
+    const order = await codOrder({ createdAt: new Date(Date.UTC(2001, 0, 1)) });
+    const { id } = await openSdk(order);
+    http.get.mockRejectedValueOnce(new Error('timeout'));
+    await hook(notifyBody(id));
+    await new PendingPaymentExpiryCron(prisma, new SystemConfigService(prisma), orderStatus).expireStale();
+    expect((await fresh(order.id)).status).toBe('PENDING_PAYMENT');
+    await cod.resolvePending(new Date(Date.now() + 3_600_000));
+    expect(await fresh(order.id)).toMatchObject({ status: 'CONFIRMED', paymentStatus: 'UNPAID' });
   });
 
   it('notify chạy chồng với huỷ đơn: hoặc huỷ hoặc xác nhận, không bao giờ cả hai', async () => {

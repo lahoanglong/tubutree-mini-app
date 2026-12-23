@@ -300,7 +300,7 @@ test.describe('Chi tiết đơn — yêu cầu thu rác gắn kèm', () => {
 });
 
 test.describe('W178 — Shipper lấy tận nhà khi thiếu Điểm Xanh', () => {
-  test('thiếu Điểm Xanh: 1 chạm chuyển sang Gửi kèm đơn mua (PICKUP) giữ nguyên món, và trả phần thiếu bằng Ví Tubu', async ({ page, api }) => {
+  test('thiếu Điểm Xanh: 1 chạm chuyển sang Gửi kèm đơn mua (PICKUP) giữ nguyên món, và không trả phần thiếu bằng tiền', async ({ page, api }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     mockSession(api, makeUser({ id: 'user-w178' }));
     const createdHome = wasteDetail({
@@ -373,19 +373,13 @@ test.describe('W178 — Shipper lấy tận nhà khi thiếu Điểm Xanh', () =
     await expect(page.getByRole('radio', { name: /Thu kèm đơn mua/ })).toHaveAttribute('aria-checked', 'true');
     await expect(page.getByTestId('home-pickup-fee-short')).toHaveCount(0);
 
-    // Path 2: quay lại Shipper lấy tận nhà, trả 17.000đ bằng Ví Tubu
+    // Quay lại Shipper lấy tận nhà: Mini App không bày cách trả phần thiếu bằng tiền và không cho đặt.
     await page.getByRole('radio', { name: /Shipper lấy tận nhà/ }).click();
     await page.getByText('Tôi đồng ý với Thể lệ Đổi rác và để Tubu Tree xử lý yêu cầu này').click();
-    await page.getByTestId('fee-path-wallet').click();
-    await page.getByRole('button', { name: 'Trả 17.000đ từ Ví và đặt lấy tận nơi' }).click();
-    await expect(page.getByText('TR-HP178').first()).toBeVisible();
-    const [created] = api.callsTo('POST', '/waste/requests');
-    expect(created?.body).toMatchObject({
-      method: 'HOME_PICKUP',
-      usePointsForShipFee: true,
-      shipFeePayment: 'WALLET',
-      expectedCashVnd: 17_000,
-    });
+    await expect(page.getByTestId('fee-path-wallet')).toHaveCount(0);
+    await expect(page.getByTestId('fee-path-bank')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Tạo đơn thu gom' })).toBeDisabled();
+    expect(api.callsTo('POST', '/waste/requests')).toHaveLength(0);
   });
 
   test('W179-B trần 2 yêu cầu đang mở: chặn sớm ở /recycle/new với nút "Xem yêu cầu đang mở", và xử lý WASTE_MAX_OPEN ở thanh toán', async ({ page, api }) => {

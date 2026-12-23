@@ -65,12 +65,15 @@ export type MssRecordSkip =
   | 'no_phone'
   | 'cod_payment'
   | 'payment_timeout_unnotified'
+  | 'never_placed'
   | 'duplicate'
   | 'body_invalid';
 
 export interface MssRecordExtra {
   cancelReason?: MssCancelReason;
   refundExpected?: boolean;
+  /** Trạng thái đơn ngay trước khi huỷ. */
+  cancelledFrom?: string;
 }
 
 const RECORD_SELECT = {
@@ -252,7 +255,7 @@ export class MssOrderEventRecorder implements OnModuleInit {
     if (to === 'SHIPPING') await this.record(tx, orderId, 'order.shipping');
     else if (to === 'DELIVERED') await this.record(tx, orderId, 'order.delivered');
     else if (to === 'CANCELLED') {
-      await this.record(tx, orderId, 'order.cancelled', { cancelReason: cancelReasonOf(ctx.from, ctx.actorType), refundExpected: ctx.paidBefore === true });
+      await this.record(tx, orderId, 'order.cancelled', { cancelReason: cancelReasonOf(ctx.from, ctx.actorType), refundExpected: ctx.paidBefore === true, cancelledFrom: ctx.from });
     }
   }
 
@@ -270,6 +273,8 @@ export class MssOrderEventRecorder implements OnModuleInit {
       return why;
     };
     if (!order) return skip('not_found');
+    // Đơn chưa từng được ghi `order.created` (khách chưa xác nhận trong Zalo) thì cũng không báo huỷ.
+    if (extra.cancelledFrom && isAwaitingZaloCod({ status: extra.cancelledFrom, paymentMethod: order.paymentMethod })) return skip('never_placed');
     if (order.platform !== 'web' && order.platform !== 'miniapp') return skip('platform_null');
     if (order.placedForCustomer) return skip('placed_for_customer');
     if (order.type !== 'RETAIL') return skip('dealer_order');

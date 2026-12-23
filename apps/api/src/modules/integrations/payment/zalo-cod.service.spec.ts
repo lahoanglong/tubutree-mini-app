@@ -251,6 +251,39 @@ describe('ZaloCodService.handleNotify', () => {
   });
 });
 
+describe('Đơn có ngày giao: xác nhận sau hạn đặt', () => {
+  const food = (date: string) => ({ shippingAddress: { food: { date, cutoff: '21:00' } } });
+  const zalo = () => zaloSays({ 'ZMP-1': { returnCode: 0, amount: 250000, extradata: extradata('zc_TB1_a') } });
+
+  it('mở phiên sau hạn: từ chối, bảo khách đặt lại, không tạo lần thử', async () => {
+    const { checkout, attempts } = setup({ orders: [order(food('2026-12-01'))], attempts: [] });
+    await expect(checkout.createSession('u1', 'TB1')).rejects.toThrow('Đơn đã quá hạn xác nhận');
+    expect(attempts).toHaveLength(0);
+  });
+
+  it('giỏ tách: đơn thực phẩm quá hạn ở lại chờ huỷ ngay, đơn Tubu vẫn vào xử lý; chỉ đơn Tubu được đẩy kho và báo khách', async () => {
+    const { cod, orders, attempts, notifications } = setup({
+      orders: [order({ checkoutGroup: 'TB1' }), order({ id: 'o2', code: 'TB2', checkoutGroup: 'TB1', fulfiller: 'MERCHANT', ...food('2026-12-01') })],
+    });
+    zalo();
+    await cod.handleNotify(notify());
+    await cod.idle();
+    expect(orders[0]!.status).toBe('CONFIRMED');
+    expect(orders[1]).toMatchObject({ status: 'PENDING_PAYMENT', paymentStatus: 'UNPAID', paymentHoldUntil: expect.any(Date) });
+    expect(attempts[0]!.codConfirmedAt).toBeInstanceOf(Date);
+    expect(mockPancake).toHaveBeenCalledTimes(1);
+    expect(notifications.notifyWithRetry).toHaveBeenCalledTimes(1);
+  });
+
+  it('còn hạn: xác nhận như thường', async () => {
+    const { cod, orders } = setup({ orders: [order(food('2099-01-02'))] });
+    zalo();
+    await cod.handleNotify(notify());
+    await cod.idle();
+    expect(orders[0]!.status).toBe('CONFIRMED');
+  });
+});
+
 describe('Đơn COD qua lối của Mini App', () => {
   it('returnCode 0 không bao giờ xác nhận (chưa có notify)', async () => {
     const { checkout, orders } = setup();

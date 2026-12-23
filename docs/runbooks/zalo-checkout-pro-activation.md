@@ -66,7 +66,7 @@ Dùng bản Testing trên máy thật.
 - **Khớp đơn:** máy chủ hỏi lại Zalo (get-status) để biết giao dịch thuộc lần thử nào. Mã do điện thoại gửi lên không bao giờ đủ để xác nhận đơn. Notify tới trước khi điện thoại báo mã vẫn khớp được.
 - **Chưa khớp được:** cron thử lại, giãn dần. Sau 5 lần thì báo admin "cần xem", sau 48 giờ thì thôi.
 - **COD không bao giờ thành "đã thanh toán"** từ notify, callback hay get-status. Tiền chỉ ghi khi giao xong như trước.
-- **Khách không xác nhận:** đơn tự huỷ theo `orders.pending_payment_ttl_hours` (mặc định 24 giờ), trả lại hàng, mã giảm giá và điểm.
+- **Khách không xác nhận:** đơn tự huỷ theo `orders.pending_payment_ttl_hours` (mặc định 24 giờ), trả lại hàng, mã giảm giá và điểm. Đơn Thực phẩm và Hoa có hạn ngắn hơn: giờ chốt của ngày giao hoặc hạn đặt của khung giờ, cộng 10 phút. Khách xác nhận sau hạn đó thì đơn vẫn tự huỷ, khách được báo lý do.
 - **Báo trạng thái về Zalo:** giao xong và đã thu tiền là 1, huỷ hoặc giao hỏng là -1, hoàn tiền sau khi đã báo 1 là 2. Báo lỗi thì thử lại, không chặn việc xử lý đơn.
 
 ## Sự cố
