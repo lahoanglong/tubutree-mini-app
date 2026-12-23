@@ -14,7 +14,7 @@ afterEach(() => {
 });
 
 const ITEMS: ReminderPreviewItem[] = [
-  { key: 'cart', name: 'Nhắc giỏ bỏ quên', flags: [{ key: 'remarketing.cart_recovery_safe_enabled', on: false }], on: false, channel: 'Trong app', conditions: ['Gửi từ 9h đến 20h'], sampleText: 'Bạn còn 1 món trong giỏ', sampleNote: null },
+  { key: 'cart', name: 'Nhắc giỏ bỏ quên', flags: [{ key: 'remarketing.cart_recovery_safe_enabled', on: false }], on: false, channel: 'Trong app', conditions: ['Gửi từ 9h đến 20h'], sampleText: 'Bạn còn 1 món trong giỏ', sampleNote: 'Bản cũ đang gửi' },
   { key: 'refill_zalo', name: 'Nhắc Refill qua Zalo', flags: [{ key: 'mss.refill_zalo_enabled', on: true }], on: true, channel: 'Zalo (MSS)', conditions: [], sampleText: null, sampleNote: 'MSS soạn chữ' },
 ];
 const CART: ReminderPreviewCounts = {
@@ -23,10 +23,11 @@ const CART: ReminderPreviewCounts = {
   today: { eligible: 1240, excluded: [{ reason: 'OPTED_OUT', count: 12 }, { reason: 'CAP', count: 3 }] },
   last7Days: { eligible: 2500, excluded: [] },
   zns: { eligible: 40, excluded: [{ reason: 'NO_PHONE', count: 7 }], delayed: true },
-  truncated: true,
+  truncated: false,
+  last7Truncated: true,
   problem: null,
 };
-const ZALO: ReminderPreviewCounts = { ...CART, key: 'refill_zalo', today: { eligible: 5, excluded: [] }, zns: null, truncated: false, problem: 'MSS chưa nối nên bật cờ cũng không gửi.' };
+const ZALO: ReminderPreviewCounts = { ...CART, key: 'refill_zalo', today: { eligible: 5, excluded: [] }, zns: null, last7Truncated: false, problem: 'MSS chưa nối nên bật cờ cũng không gửi.' };
 
 const mount = async (cart: { status?: number; body: unknown } = { body: CART }) => {
   const api = mockFetch({ [`${BASE}/cart/counts`]: cart, [`${BASE}/refill_zalo/counts`]: { body: ZALO }, [BASE]: { body: ITEMS } });
@@ -45,7 +46,8 @@ describe('ReminderPreviewBoard', () => {
     for (const s of [
       'Đang tắt',
       'Bạn còn 1 món trong giỏ',
-      '1.240+',
+      'Bản cũ đang gửi',
+      '1.240 khách',
       '2.500+',
       'Tắt nhận tin 12 · Đủ số tin 3',
       'Qua ZNS hôm nay: 40 khách, chờ hết giờ nghỉ',

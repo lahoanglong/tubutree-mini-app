@@ -1959,8 +1959,9 @@ export const getPromoRoi = (eventId: string | null, marginPct: number | null) =>
 /** Các tin nhắc khách quay lại: cờ, điều kiện, chữ mẫu (chỉ ADMIN, chỉ đọc). */
 export const getReminderPreviews = () => apiFetch<ReminderPreviewItem[]>('/admin/notifications/reminder-previews');
 
-/** Số khách sẽ nhận một loại tin nếu bật cờ; API đếm lần lượt từng loại và giữ kết quả 10 phút. */
-export const getReminderPreviewCounts = (key: ReminderPreviewKey) => apiFetch<ReminderPreviewCounts>(`/admin/notifications/reminder-previews/${key}/counts`);
+/** Số khách sẽ nhận một loại tin nếu bật cờ; API đếm lần lượt từng loại (mỗi loại có thể tới 55 giây) và giữ kết quả 10 phút. */
+export const getReminderPreviewCounts = (key: ReminderPreviewKey) =>
+  apiFetch<ReminderPreviewCounts>(`/admin/notifications/reminder-previews/${key}/counts`, { timeoutMs: 60_000 });
 
 // ── Ô chọn (khách / sản phẩm / bậc đại lý), duyệt đánh giá, gói định kỳ (C-092) ──
 export interface AdminVariationHit {

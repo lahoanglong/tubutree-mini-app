@@ -21,7 +21,7 @@ import {
 import { RefillReminderService, refillReminderData } from '../notifications/refill-reminder.service';
 import type { ReadDb, ReminderPick, ReminderSample } from '../notifications/reminder-sample';
 import { SystemConfigService } from '../system-config/system-config.service';
-import { CART_RECOVERY_COOLDOWN_DAYS, CART_RECOVERY_SAFE_ENABLED_KEY } from './cart-recovery-window';
+import { CART_RECOVERY_COOLDOWN_DAYS, CART_RECOVERY_JITTER_MINUTES, CART_RECOVERY_SAFE_ENABLED_KEY, type SendWindow } from './cart-recovery-window';
 import { CartRecoveryService, cartAbandonedData } from './cart-recovery.service';
 import { REORDER_CYCLE_ENABLED_KEY, REORDER_CYCLE_ZNS_KEY } from './reorder-cycle.rules';
 import { REORDER_CYCLE_TEMPLATE, ReorderCycleReminderService, reorderCycleMessage } from './reorder-cycle-reminder.service';
@@ -42,8 +42,10 @@ export const REMINDER_PREVIEW_KEYS: readonly ReminderPreviewKey[] = ['cart', 're
 const CART_TEMPLATE = 'CART_ABANDONED';
 export const PREVIEW_CACHE_MS = 10 * 60_000;
 const PREVIEW_DAYS = 7;
-/** Quá mốc này thì thôi đếm thêm ngày cũ và báo `truncated`, để một lượt đếm luôn xong trước hạn của transaction. */
-const PREVIEW_DAYS_BUDGET_MS = 25_000;
+/** Quá mốc này thì thôi đếm thêm và báo thiếu, để một lượt đếm luôn xong trước hạn của transaction và hạn chờ của trình duyệt. */
+const PREVIEW_BUDGET_MS = 25_000;
+/** Giỏ được xét mỗi 15 phút trong khung gửi; xem lại ngày cũ thì lấy mẫu cách ngần này giờ, đủ gần để giỏ bỏ giữa ngày không lọt. */
+const CART_SAMPLE_STEP_HOURS = 3;
 const PREVIEW_TX_TIMEOUT_MS = 55_000;
 /** Dưới trần 32.767 tham số của một câu Postgres. */
 const ID_CHUNK = 10_000;
@@ -57,13 +59,13 @@ type Flags = { key: string; on: boolean }[];
 
 interface Plan {
   template: string;
-  /** Giờ VN dịch vụ chạy trong ngày, để ước tính các ngày trước. */
-  runAt: { hour: number; minute: number };
+  /** Các lượt chạy trong ngày, tính bằng phút từ 0h giờ VN, để ước tính những ngày trước. */
+  runAt: readonly number[];
   /** Loại tin này đang được phép gửi thêm qua ZNS. */
   zns: boolean;
   problem: string | null;
   /** null khi cấu hình làm dịch vụ dừng hẳn: không có ai nhận tin. */
-  select: ((db: ReadDb, now: Date, counted: ReadonlySet<string>) => Promise<ReminderSample>) | null;
+  select: ((db: ReadDb, now: Date, counted: ReadonlySet<string>, expired: () => boolean) => Promise<ReminderSample>) | null;
   /** Cổng riêng của kênh sau khi tin trong app đã lưu (chỉ tin Refill qua MSS). */
   block?: (pick: ReminderPick, now: Date) => ReminderExcludeReason | null;
 }
@@ -146,7 +148,7 @@ export class ReminderPreviewService {
           ]
         : ['Cấu hình giờ đang sai'],
       sampleText: await this.notifications.previewBody(CART_TEMPLATE, cartAbandonedData([{ quantity: 2, variation: { stock: 1, product: { name: SAMPLE_BOTTLE } } }], urgencyFor)),
-      sampleNote: null,
+      sampleNote: !flags[0]!.on && flags[1]!.on ? 'Bản nhắc giỏ cũ đang gửi mẫu này mỗi giờ. Bật cờ thì bản này thay bản cũ.' : null,
     };
   }
 
@@ -287,39 +289,72 @@ export class ReminderPreviewService {
         const plan = await this.plan(db, key);
         const today = new Tally();
         const week = new Tally();
+        const expired = () => Date.now() - started > PREVIEW_BUDGET_MS;
         let truncated = false;
+        let last7Truncated = false;
         let zns: ReminderPreviewCounts['zns'] = null;
         if (plan.select) {
-          truncated = await this.addDay(db, plan, plan.select, now, today, new Set());
+          truncated = await this.addRun(db, plan, plan.select, now, today, new Set(), expired);
+          last7Truncated = truncated;
           week.merge(today);
           if (plan.zns) zns = await this.znsTally(db, plan.template, [...today.eligible], now);
+          if (!plan.block) await this.addRecipients(db, plan.template, now, week);
           for (const at of earlierRuns(now, plan.runAt)) {
-            if (Date.now() - started > PREVIEW_DAYS_BUDGET_MS) {
-              truncated = true;
+            if (expired()) {
+              last7Truncated = true;
               break;
             }
-            if (await this.addDay(db, plan, plan.select, at, week, week.eligible)) truncated = true;
+            if (await this.addRun(db, plan, plan.select, at, week, week.eligible, expired)) last7Truncated = true;
           }
         }
-        return { key, countedAt: now.toISOString(), today: today.toDto(), last7Days: week.toDto(), zns, truncated, problem: plan.problem };
+        return { key, countedAt: now.toISOString(), today: today.toDto(), last7Days: week.toDto(), zns, truncated, last7Truncated, problem: plan.problem };
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead, timeout: PREVIEW_TX_TIMEOUT_MS, maxWait: 5_000 },
     );
   }
 
   /** Cộng một lượt chạy tại `at` vào `tally`; trả true khi dữ liệu vượt trần đọc. `counted`: khách khỏi xét lại. */
-  private async addDay(db: ReadDb, plan: Plan, select: NonNullable<Plan['select']>, at: Date, tally: Tally, counted: ReadonlySet<string>): Promise<boolean> {
-    const sample = await select(db, at, counted);
-    const ids = [...new Set([...sample.picks, ...sample.excluded].map((p) => p.userId))];
-    const owner = new Map<string, string>();
-    for (let i = 0; i < ids.length; i += ID_CHUNK) for (const [id, root] of await canonicalIds(db, ids.slice(i, i + ID_CHUNK))) owner.set(id, root);
-    const gate = await this.notifications.previewInApp(db, plan.template, sample.picks);
+  private async addRun(
+    db: ReadDb,
+    plan: Plan,
+    select: NonNullable<Plan['select']>,
+    at: Date,
+    tally: Tally,
+    counted: ReadonlySet<string>,
+    expired: () => boolean,
+  ): Promise<boolean> {
+    const sample = await select(db, at, counted, expired);
+    const owner = await this.ownersOf(db, [...sample.picks, ...sample.excluded].map((p) => p.userId));
+    const gate = await this.notifications.previewInApp(db, plan.template, sample.picks, at);
+    // Hai tài khoản đã gộp cùng tới hạn: lượt gửi chỉ nhận đơn đầu rồi chặn đơn sau theo cả họ, nên cổng kênh chỉ xét đơn đầu.
+    const seen = new Set<string>();
     for (const p of sample.picks) {
       const id = owner.get(p.userId) ?? p.userId;
+      if (seen.has(id)) continue;
+      seen.add(id);
       tally.add(id, gate.get(id) ?? plan.block?.(p, at) ?? null);
     }
     for (const e of sample.excluded) tally.add(owner.get(e.userId) ?? e.userId, e.reason);
     return sample.truncated;
+  }
+
+  /**
+   * Khách đã nhận chính mẫu tin này trong 7 ngày. Bộ chọn không dựng lại được họ: đường nhắc giỏ cũ ghi đè mốc bỏ giỏ, còn tin đã gửi thật thì đơn hay
+   * giỏ đã đổi trạng thái.
+   */
+  private async addRecipients(db: ReadDb, template: string, now: Date, tally: Tally): Promise<void> {
+    const rows = await db.$queryRaw<{ userId: string }[]>`
+      SELECT DISTINCT "userId" FROM notification_logs
+       WHERE "templateCode" = ${template} AND channel = 'INAPP' AND "sentAt" >= ${weekStart(now)} AND "sentAt" <= ${now}`;
+    const owner = await this.ownersOf(db, rows.map((r) => r.userId));
+    for (const id of owner.values()) tally.add(id, null);
+  }
+
+  private async ownersOf(db: ReadDb, userIds: readonly string[]): Promise<Map<string, string>> {
+    const ids = [...new Set(userIds)];
+    const owner = new Map<string, string>();
+    for (let i = 0; i < ids.length; i += ID_CHUNK) for (const [id, root] of await canonicalIds(db, ids.slice(i, i + ID_CHUNK))) owner.set(id, root);
+    return owner;
   }
 
   private async znsTally(db: ReadDb, template: string, userIds: string[], now: Date): Promise<ReminderPreviewCounts['zns']> {
@@ -335,7 +370,7 @@ export class ReminderPreviewService {
       const s = await this.cart.loadSettings();
       return {
         template: CART_TEMPLATE,
-        runAt: { hour: s?.window.startHour ?? 0, minute: 0 },
+        runAt: s ? cartSampleMinutes(s.window) : [],
         zns: true,
         problem: s ? null : 'Cấu hình giờ nhắc giỏ đang sai nên bật cờ cũng không gửi.',
         select: s ? (tx, now) => this.cart.preview(tx, now, s) : null,
@@ -343,10 +378,10 @@ export class ReminderPreviewService {
     }
     if (key === 'reorder_cycle') {
       const zns = await this.flag(REORDER_CYCLE_ZNS_KEY);
-      return { template: REORDER_CYCLE_TEMPLATE, runAt: { hour: 10, minute: 0 }, zns, problem: null, select: (tx, now) => this.reorder.preview(tx, now) };
+      return { template: REORDER_CYCLE_TEMPLATE, runAt: [10 * 60], zns, problem: null, select: (tx, now) => this.reorder.preview(tx, now) };
     }
     if (key === 'viewed_price') {
-      return { template: VIEWED_PRICE_NOTICE_TEMPLATE, runAt: { hour: 11, minute: 0 }, zns: false, problem: null, select: (tx, now) => this.viewed.preview(tx, now) };
+      return { template: VIEWED_PRICE_NOTICE_TEMPLATE, runAt: [11 * 60], zns: false, problem: null, select: (tx, now) => this.viewed.preview(tx, now) };
     }
     const pairs = await this.refill.loadPairs(db);
     const zalo = key === 'refill_zalo';
@@ -358,10 +393,10 @@ export class ReminderPreviewService {
     else if (zalo && znsOn) problem = 'ZNS của tin Refill đang bật nên tin này không gửi.';
     return {
       template: REFILL_REMINDER_TEMPLATE,
-      runAt: { hour: 9, minute: 30 },
+      runAt: [9 * 60 + 30],
       zns: znsOn && !zalo,
       problem,
-      select: (tx, now, counted) => this.refill.preview(tx, now, pairs, smart, counted),
+      select: (tx, now, counted, expired) => this.refill.preview(tx, now, pairs, smart, counted, expired),
       ...(zalo ? { block: refillZaloBlock } : {}),
     };
   }
@@ -371,10 +406,24 @@ const REFILL_CONDITIONS = ['Chai có gói Refill đang bán', `Mỗi khách mộ
 
 const allOn = (flags: Flags): boolean => flags.every((f) => f.on);
 
-/** Giờ chạy của 6 ngày trước hôm nay, mới nhất trước. */
-export function earlierRuns(now: Date, runAt: { hour: number; minute: number }): Date[] {
-  const today = startOfVnDay(now).getTime() + runAt.hour * 3_600_000 + runAt.minute * 60_000;
-  return Array.from({ length: PREVIEW_DAYS - 1 }, (_, i) => new Date(today - (i + 1) * DAY_MS));
+const weekStart = (now: Date): Date => new Date(startOfVnDay(now).getTime() - (PREVIEW_DAYS - 1) * DAY_MS);
+
+/** Các lượt chạy đã qua trong 7 ngày (gồm hôm nay), mới nhất trước. */
+export function earlierRuns(now: Date, runAt: readonly number[]): Date[] {
+  const from = weekStart(now).getTime();
+  return Array.from({ length: PREVIEW_DAYS }, (_, day) => runAt.map((minute) => from + day * DAY_MS + minute * 60_000))
+    .flat()
+    .filter((t) => t < now.getTime())
+    .sort((a, b) => b - a)
+    .map((t) => new Date(t));
+}
+
+/** Lấy mẫu sau khi giỏ dồn từ đêm đã rải xong ở đầu khung, rồi mỗi CART_SAMPLE_STEP_HOURS giờ, và phút cuối khung. */
+export function cartSampleMinutes(w: SendWindow): number[] {
+  const last = w.endHour * 60 - 1;
+  const out: number[] = [];
+  for (let m = w.startHour * 60 + CART_RECOVERY_JITTER_MINUTES; m < last; m += CART_SAMPLE_STEP_HOURS * 60) out.push(m);
+  return [...out, last];
 }
 
 function refillZaloBlock(pick: ReminderPick, now: Date): ReminderExcludeReason | null {

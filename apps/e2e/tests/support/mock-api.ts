@@ -574,6 +574,7 @@ export const test = base.extend<{ api: MockApi; visualCapture: void }>({
         last7Days: { eligible: 0, excluded: [] },
         zns: null,
         truncated: false,
+        last7Truncated: false,
         problem: null,
       });
       // Tab Noel (admin) chỉ mở khi `theme.seasonal` = christmas; mặc định mùa tắt nên số liệu rỗng, đủ khối để vẽ không lỗi.

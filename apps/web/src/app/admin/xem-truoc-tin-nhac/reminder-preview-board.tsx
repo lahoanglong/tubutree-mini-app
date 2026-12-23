@@ -53,10 +53,10 @@ function Counts({ q }: { q: UseQueryResult<ReminderPreviewCounts> }) {
     <div className="space-y-2">
       {c.problem && <Notice tone="warning">{c.problem}</Notice>}
       <div className="grid grid-cols-2 gap-2">
-        <Tally label="Nhận hôm nay" tally={c.today} more={c.truncated} />
-        <Tally label="7 ngày qua (ước tính)" tally={c.last7Days} more={c.truncated} />
+        <Tally label="Hôm nay, nếu gửi lúc này" tally={c.today} more={c.truncated} />
+        <Tally label="7 ngày qua (ước tính)" tally={c.last7Days} more={c.last7Truncated} />
       </div>
-      <Excluded label="Bị loại hôm nay" tally={c.today} />
+      <Excluded label="Bị loại lúc này" tally={c.today} />
       <Excluded label="Bị loại 7 ngày" tally={c.last7Days} />
       {c.zns && (
         <p className="text-xs leading-relaxed text-stone-600">
@@ -82,9 +82,12 @@ function Card({ item, q }: { item: ReminderPreviewItem; q: UseQueryResult<Remind
       <p className={`whitespace-pre-line break-words rounded-control bg-stone-50 px-3 py-2 text-sm ${item.sampleText ? 'text-stone-900' : 'text-stone-600'}`}>
         {item.sampleText ?? item.sampleNote}
       </p>
+      {item.sampleText && item.sampleNote && <p className="text-xs leading-relaxed text-stone-600">{item.sampleNote}</p>}
       <Counts q={q} />
       <details className="mt-auto border-t border-stone-100">
-        <summary className="flex min-h-[44px] cursor-pointer items-center text-xs font-medium text-stone-700">Điều kiện và cờ</summary>
+        <summary className="flex min-h-[44px] cursor-pointer items-center justify-between text-xs font-medium text-stone-700">
+          Điều kiện và cờ<span aria-hidden="true">▾</span>
+        </summary>
         <ul className="list-disc space-y-1 pl-4 text-xs text-stone-700">
           {item.conditions.map((c) => (
             <li key={c}>{c}</li>

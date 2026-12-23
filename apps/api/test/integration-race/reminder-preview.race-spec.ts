@@ -176,6 +176,34 @@ describe('Xem trước tin nhắc khách quay lại (real Postgres)', () => {
     expect(reasonDelta(after, before)).toEqual({ QUIET_HOURS: 1 });
   });
 
+  it('7 ngày của giỏ: tính khách đường nhắc cũ đã nhắc (đường đó ghi đè mốc bỏ giỏ) và khách đủ điều kiện giữa ngày rồi mới mua', async () => {
+    const now = new Date(startOfVnDay().getTime() + DAY + 10 * HOUR);
+    const before = await preview.count('cart', now);
+    const old = await user();
+    const claimedAt = new Date(now.getTime() - 2 * DAY);
+    const c = await idleCart(old.id, claimedAt);
+    await prisma.$executeRaw`UPDATE carts SET "abandonRemindedAt" = "updatedAt" WHERE id = ${c.id}`;
+    await prisma.notificationLog.create({ data: { userId: old.id, templateCode: 'CART_ABANDONED', channel: 'INAPP', payload: { data: {} }, status: 'SENT', sentAt: claimedAt } });
+    // Bỏ giỏ 10h hôm qua, mua lúc 16h: tin an toàn đã đi khoảng 14h.
+    const midday = await user();
+    await idleCart(midday.id, new Date(now.getTime() - DAY));
+    await createOrder(prisma, { userId: midday.id, createdAt: new Date(now.getTime() - DAY + 6 * HOUR) });
+
+    const after = await preview.count('cart', now);
+    expect(after.today.eligible - before.today.eligible).toBe(0);
+    expect(after.last7Days.eligible - before.last7Days.eligible).toBe(2);
+  });
+
+  it('xem lại một ngày cũ: tin lưu sau thời điểm đó không tính là đã nhắc', async () => {
+    const u = await user();
+    const sentAt = new Date(Date.now() - DAY);
+    const dedupeKey = `itpv:${u.id}`;
+    await prisma.notificationLog.create({ data: { userId: u.id, templateCode: 'REORDER_REMINDER_REFILL', channel: 'INAPP', payload: { data: {}, dedupeKey }, status: 'SENT', sentAt } });
+    const at = async (asOf: Date) => (await notifications.previewInApp(prisma, 'REORDER_REMINDER_REFILL', [{ userId: u.id, dedupeKey }], asOf)).get(u.id);
+    expect(await at(new Date(sentAt.getTime() - 100))).toBeNull();
+    expect(await at(new Date())).toBe('ALREADY_REMINDED');
+  });
+
   it('nhắc theo chu kỳ kèm ZNS: hai con số bằng số tin trong app và số tin ZNS thật', async () => {
     values['retention.reorder_cycle_zns_enabled'] = true;
     values['notify.proactive_cap_enabled'] = true;
@@ -241,6 +269,11 @@ describe('Xem trước tin nhắc khách quay lại (real Postgres)', () => {
     });
     const target = await user({ phone: phone() });
     await ordered({ mergedIntoId: target.id });
+    // Cả nguồn (không số, đơn giao trước) lẫn đích (có số) đều tới hạn: lượt gửi nhận đơn của nguồn rồi chặn đích, nên không có lời gọi MSS nào.
+    const both = await user({ phone: phone() });
+    const source = await user({ mergedIntoId: both.id });
+    await delivered(source.id, bottle, `Nước rửa chén ITPV${tag} 3,8L`, '3,8L', daysAgo + 1);
+    await delivered(both.id, bottle, `Nước rửa chén ITPV${tag} 3,8L`, '3,8L', daysAgo);
 
     const now = new Date();
     const after = await preview.count(key, now);
@@ -248,12 +281,17 @@ describe('Xem trước tin nhắc khách quay lại (real Postgres)', () => {
     expect(after.today.eligible - before.today.eligible).toBeGreaterThanOrEqual(3);
     expect(reasonDelta(after, before)).toMatchObject({ OPTED_OUT: 1, BOUGHT_AGAIN: 1 });
     // Tin sang MSS lấy số của tài khoản đứng tên đơn: đơn còn ở tài khoản nguồn không có số thì cũng thiếu số, dù tài khoản đích có.
-    expect(reasonDelta(zalo, zaloBefore)).toMatchObject({ NO_PHONE: 2, UNVERIFIED_PHONE: 1 });
+    expect(reasonDelta(zalo, zaloBefore)).toMatchObject({ NO_PHONE: 3, UNVERIFIED_PHONE: 1 });
 
     values['mss.refill_zalo_enabled'] = true;
     const known = await logIds();
     await (refill as unknown as { runOnce(now: Date): Promise<unknown> }).runOnce(now);
-    expect((await recipients('REORDER_REMINDER_REFILL', 'INAPP', known)).size).toBe(after.today.eligible);
+    const got = await recipients('REORDER_REMINDER_REFILL', 'INAPP', known);
+    expect(got.size).toBe(after.today.eligible);
+    // Cờ đang bật và lượt hôm nay đã chạy: người vừa nhận vẫn nằm trong số 7 ngày.
+    const sent = await preview.count(key, new Date());
+    expect(sent.today.eligible).toBe(0);
+    expect(sent.last7Days.eligible).toBeGreaterThanOrEqual(got.size);
     expect(mssRequest).toHaveBeenCalledTimes(zalo.today.eligible);
   });
 

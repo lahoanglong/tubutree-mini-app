@@ -30,6 +30,7 @@ export interface ReminderPreviewItem {
   conditions: string[];
   /** Thân tin dựng bằng mẫu đang lưu và dữ liệu ví dụ; null khi chữ do bên khác soạn (xem `sampleNote`). */
   sampleText: string | null;
+  /** Điều chủ cần biết trước khi bật cờ; có thể đi kèm `sampleText`. */
   sampleNote: string | null;
 }
 
@@ -45,12 +46,13 @@ export interface ReminderPreviewCounts {
   countedAt: string;
   /** Nếu dịch vụ chạy ngay lúc đếm. */
   today: ReminderPreviewTally;
-  /** Khách khác nhau đủ điều kiện ở ít nhất một trong 7 ngày gần nhất (gồm hôm nay), ước tính theo dữ liệu hiện có. */
+  /** Khách khác nhau đủ điều kiện hoặc đã nhận chính mẫu tin này trong 7 ngày gần nhất (gồm hôm nay), ước tính theo dữ liệu hiện có. */
   last7Days: ReminderPreviewTally;
   /** Phần đi thêm qua ZNS hôm nay; null khi loại tin này đang không gửi ZNS. `delayed`: đang giờ nghỉ, tin dời tới hết giờ nghỉ. */
   zns: (ReminderPreviewTally & { delayed: boolean }) | null;
-  /** Dữ liệu vượt trần đọc nên số thật có thể lớn hơn. */
+  /** Phần `today` chưa đếm hết (chạm trần đọc hay hết giờ) nên số thật có thể lớn hơn; `last7Truncated` cho phần 7 ngày. */
   truncated: boolean;
+  last7Truncated: boolean;
   /** Lý do tin không thể gửi dù bật cờ (cấu hình sai, MSS chưa nối); null khi không có. */
   problem: string | null;
 }

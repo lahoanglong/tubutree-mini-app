@@ -716,9 +716,9 @@ export class NotificationsService {
 
   /**
    * Xem thử, chỉ đọc, theo lô: `notify` sẽ làm gì với từng khách. Cùng cổng và cùng thứ tự với notifyWithOutcome (chống trùng, công tắc nhóm tin,
-   * chờ xoá tài khoản). Khoá kết quả là tài khoản ĐÍCH; null = tin sẽ được lưu.
+   * chờ xoá tài khoản). Khoá kết quả là tài khoản ĐÍCH; null = tin sẽ được lưu. `asOf`: bỏ qua tin lưu sau thời điểm đó, để xem lại một ngày cũ.
    */
-  async previewInApp(db: ReadDb, templateCode: string, picks: readonly Pick<ReminderPick, 'userId' | 'dedupeKey'>[]): Promise<Map<string, ReminderExcludeReason | null>> {
+  async previewInApp(db: ReadDb, templateCode: string, picks: readonly Pick<ReminderPick, 'userId' | 'dedupeKey'>[], asOf: Date): Promise<Map<string, ReminderExcludeReason | null>> {
     const out = new Map<string, ReminderExcludeReason | null>();
     for (let i = 0; i < picks.length; i += PREVIEW_CHUNK) {
       const chunk = picks.slice(i, i + PREVIEW_CHUNK);
@@ -731,7 +731,8 @@ export class NotificationsService {
       if (keys.length > 0) {
         const logs = await db.$queryRaw<{ userId: string; key: string }[]>`
           SELECT DISTINCT "userId", payload ->> 'dedupeKey' AS key FROM notification_logs
-           WHERE "userId" IN (${Prisma.join(members)}) AND channel = 'INAPP' AND payload ->> 'dedupeKey' IN (${Prisma.join(keys)})`;
+           WHERE "userId" IN (${Prisma.join(members)}) AND channel = 'INAPP' AND payload ->> 'dedupeKey' IN (${Prisma.join(keys)})
+             AND "sentAt" <= ${asOf}`;
         for (const l of logs) seen.add(`${ownerOf(l.userId)}|${l.key}`);
       }
       const rows = await db.user.findMany({ where: { id: { in: ids } }, select: { id: true, isBlocked: true, notifyPromo: true, notifyGarden: true, notifySocial: true } });

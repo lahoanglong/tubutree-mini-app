@@ -34,6 +34,7 @@ const counts = (key: string, over: Record<string, unknown> = {}) => ({
   last7Days: { eligible: 5310, excluded: [{ reason: 'ALREADY_REMINDED', count: 910 }] },
   zns: null,
   truncated: false,
+  last7Truncated: false,
   problem: null,
   ...over,
 });

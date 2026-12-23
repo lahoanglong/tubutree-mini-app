@@ -200,9 +200,9 @@ export class RefillReminderService {
 
   /**
    * Xem thử, chỉ đọc: khách sẽ nhận tin nếu runOnce(now) chạy khi cờ bật. Xét từng đơn bằng đúng hàm của lượt gửi nên mỗi đơn tốn vài truy vấn như
-   * lượt gửi; `skip` là khách nơi gọi đã đếm rồi, để đếm nhiều ngày không xét lại cùng một khách.
+   * lượt gửi; `skip` là khách nơi gọi đã đếm rồi, để đếm nhiều ngày không xét lại cùng một khách. `expired` trả true thì dừng và báo `truncated`.
    */
-  async preview(db: ReadDb, now: Date, pairs: ReadonlyMap<string, string>, smart: boolean, skip: ReadonlySet<string> = new Set()): Promise<ReminderSample> {
+  async preview(db: ReadDb, now: Date, pairs: ReadonlyMap<string, string>, smart: boolean, skip: ReadonlySet<string>, expired: () => boolean): Promise<ReminderSample> {
     const out = emptySample();
     if (pairs.size === 0) return out;
     const picked = new Set<string>();
@@ -211,6 +211,7 @@ export class RefillReminderService {
       total += orders.length;
       for (const o of orders) {
         if (skip.has(o.userId) || picked.has(o.userId)) continue;
+        if (expired()) return { ...out, truncated: true };
         const e = await this.evaluate(db, o, pairs, now, smart, now);
         if (e.outcome !== 'SEND') {
           const reason = PREVIEW_REASON[e.outcome];
@@ -229,6 +230,7 @@ export class RefillReminderService {
       cappedTotal += orders.length;
       for (const o of orders) {
         if (skip.has(o.userId) || picked.has(o.userId) || capped.has(o.userId)) continue;
+        if (expired()) return { ...out, truncated: true };
         if ((await this.evaluate(db, o, pairs, now, smart, now)).outcome !== 'SEND') continue;
         capped.add(o.userId);
         out.excluded.push({ userId: o.userId, reason: 'CAP' });
