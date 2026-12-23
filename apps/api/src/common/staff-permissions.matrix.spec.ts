@@ -73,6 +73,7 @@ const EXPECTED: Record<string, Access> = {
   'GET /admin/analytics/retention-daily': ADMIN_ONLY,
   'GET /admin/analytics/zone-funnel': ADMIN_ONLY,
   'GET /admin/growth/overview': ADMIN_ONLY,
+  'GET /admin/growth/weekly': ADMIN_ONLY,
   'GET /admin/golive/cockpit': ADMIN_ONLY,
   'GET /admin/golive/pilot-orders': ADMIN_ONLY,
   'POST /admin/food-sync/run': ADMIN_ONLY,

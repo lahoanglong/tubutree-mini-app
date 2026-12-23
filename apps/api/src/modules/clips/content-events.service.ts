@@ -80,6 +80,30 @@ export class ContentEventsService {
    */
   async stats(fromDay: string | undefined, toDay: string | undefined, now = new Date()): Promise<ContentStats> {
     const { start, end, from, to } = statsRange(fromDay, toDay, now);
+    const all = await this.countRows(start, end);
+    // Tổng tính trên mọi dòng, không chỉ phần hiện ra: cắt danh sách không được làm tổng hụt.
+    const totals = all.reduce(
+      (t, r) => ({ views: t.views + r.views, completes: t.completes + r.completes, productTaps: t.productTaps + r.productTaps, addToCarts: t.addToCarts + r.addToCarts, orders: t.orders + r.orders, revenue: t.revenue + r.revenue }),
+      { views: 0, completes: 0, productTaps: 0, addToCarts: 0, orders: 0, revenue: 0 },
+    );
+    const items = all.sort((a, b) => b.revenue - a.revenue || b.views - a.views || a.contentId.localeCompare(b.contentId)).slice(0, STATS_MAX_ROWS);
+    await this.fillTitles(items);
+    return { from, to, items, totals };
+  }
+
+  /** Bài (không gồm video) có nhiều lượt bấm sản phẩm nhất: cùng số với `stats` cùng khoảng ngày, nhưng xếp trên mọi bài thay vì `STATS_MAX_ROWS` dòng đầu. */
+  async topArticlesByProductTaps(fromDay: string, toDay: string, limit: number): Promise<ContentStatRow[]> {
+    const { start, end } = statsRange(fromDay, toDay, new Date());
+    const items = (await this.countRows(start, end))
+      .filter((r) => r.contentType === 'ARTICLE' && r.productTaps > 0)
+      .sort((a, b) => b.productTaps - a.productTaps || b.orders - a.orders || a.contentId.localeCompare(b.contentId))
+      .slice(0, limit);
+    await this.fillTitles(items);
+    return items;
+  }
+
+  /** Mọi nội dung có sự kiện hoặc đơn trong [start, end); `title` còn trống. */
+  private async countRows(start: Date, end: Date): Promise<ContentStatRow[]> {
     const createdAt = { gte: start, lt: end };
     const [events, orders] = await Promise.all([
       this.prisma.contentEvent.groupBy({ by: ['contentType', 'contentId', 'kind'], where: { createdAt }, _count: { _all: true } }),
@@ -121,15 +145,7 @@ export class ContentEventsService {
       r.revenue += Number(o.revenue);
     }
 
-    const all = [...rows.values()];
-    // Tổng tính trên mọi dòng, không chỉ phần hiện ra: cắt danh sách không được làm tổng hụt.
-    const totals = all.reduce(
-      (t, r) => ({ views: t.views + r.views, completes: t.completes + r.completes, productTaps: t.productTaps + r.productTaps, addToCarts: t.addToCarts + r.addToCarts, orders: t.orders + r.orders, revenue: t.revenue + r.revenue }),
-      { views: 0, completes: 0, productTaps: 0, addToCarts: 0, orders: 0, revenue: 0 },
-    );
-    const items = all.sort((a, b) => b.revenue - a.revenue || b.views - a.views || a.contentId.localeCompare(b.contentId)).slice(0, STATS_MAX_ROWS);
-    await this.fillTitles(items);
-    return { from, to, items, totals };
+    return [...rows.values()];
   }
 
   private async fillTitles(items: ContentStatRow[]): Promise<void> {

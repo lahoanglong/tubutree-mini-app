@@ -556,6 +556,20 @@ export const test = base.extend<{ api: MockApi; visualCapture: void }>({
       api.fallback('GET', '/admin/analytics/coupon-abuse', { days: 14, total: 0, truncated: false, blocked: 0, accounts: 0, byCoupon: [], byMatch: { phone: 0, address: 0, both: 0 }, recent: [] });
       api.fallback('GET', '/admin/pancake-reconcile/catalog-diff', { generatedAt: '2026-12-04T00:00:00.000Z', minDrift: 2, pancakeVariations: 0, webLinked: 0, counts: { withIssues: 0, REMOVED_ON_PANCAKE: 0, MISSING_ON_PANCAKE: 0, PRICE_DIFF: 0, OFF_ON_WEB: 0, MISSING_ON_WEB: 0, STOCK_DIFF: 0, HIDDEN_ON_PANCAKE: 0 }, rows: [], truncated: false });
       api.fallback('GET', '/admin/analytics/funnel-daily', []);
+      // Trang Báo cáo tuần (admin): mặc định tuần chưa có số liệu.
+      api.fallback('GET', '/admin/growth/weekly', {
+        generatedAt: '2026-10-28T03:00:00.000Z',
+        week: { from: '2026-10-19', to: '2026-10-25' },
+        previousWeek: { from: '2026-10-12', to: '2026-10-18' },
+        minSessions: 30,
+        metrics: ['sessions', 'product_viewed', 'add_or_buy', 'checkout_started', 'orders', 'repeat_orders'].map((key) => ({ key, current: 0, previous: 0, changePct: null })),
+        pendingOrders: 0,
+        sources: [],
+        unknownSourceSessions: 0,
+        worstDrop: null,
+        articles: [],
+        zeroResults: [],
+      });
       // Trang Hiệu quả khuyến mãi (admin): mặc định chưa có sự kiện quay quà nào.
       api.fallback('GET', '/admin/analytics/promo-roi', {
         generatedAt: '2026-10-28T03:00:00.000Z',

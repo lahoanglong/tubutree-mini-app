@@ -5073,6 +5073,20 @@ describe('admin/page: Hôm nay, đơn chuyển khoản, người dùng thật (R
     }
   });
 
+  it('quản trị viên có lối vào "Báo cáo tuần" ngay sau "Trung tâm tăng trưởng"; nhân viên đủ mọi nhóm việc thì không', async () => {
+    vi.stubGlobal('fetch', vi.fn(mockFetch({}).fn));
+    const { container } = await mount();
+    const group = container.querySelector('nav[aria-label="Mục quản trị"] [role="group"][aria-label="Tổng quan"]')!;
+    const rows = [...group.querySelectorAll('li')].map((li) => navLabel(li));
+    expect(rows[rows.indexOf('Trung tâm tăng trưởng') + 1]).toBe('Báo cáo tuần');
+    expect(group.querySelector('a[data-nav-item="weeklyReport"]')!.getAttribute('href')).toBe('/admin/bao-cao-tuan');
+
+    mocks.auth = { user: { role: 'STAFF' }, status: 'authenticated', initialized: true };
+    mocks.access = { role: 'STAFF', staffPermissions: ['CSKH', 'KHO', 'MARKETING', 'KE_TOAN'] };
+    const staff = await mount();
+    expect(staff.container.querySelector('a[href="/admin/bao-cao-tuan"]')).toBeNull();
+  });
+
   it('nhân viên (kể cả đủ mọi nhóm việc) không thấy lối vào "Sự thật xanh" và "Từ khoá tìm kiếm": API admin/eco-facts, admin/search-synonyms chỉ nhận ADMIN', async () => {
     mocks.auth = { user: { role: 'STAFF' }, status: 'authenticated', initialized: true };
     mocks.access = { role: 'STAFF', staffPermissions: ['CSKH', 'KHO', 'MARKETING', 'KE_TOAN'] };
