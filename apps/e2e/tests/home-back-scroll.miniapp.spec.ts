@@ -83,7 +83,7 @@ test.describe('Mini App: Trang chủ — Back giữ vị trí cuộn', () => {
     });
   }
 
-  test('cuộn sâu, chạm ô tìm ở thanh dính đầu trang, Back: vẫn ở chỗ đang xem', async ({ page }) => {
+  test('cuộn sâu, chạm giỏ ở thanh dính đầu trang, Back: vẫn ở chỗ đang xem', async ({ page }) => {
     await openHome(page);
     await scrollDeep(page);
     await scrollerOf(page).evaluate((el) => {
@@ -92,9 +92,10 @@ test.describe('Mini App: Trang chủ — Back giữ vị trí cuộn', () => {
     await page.waitForTimeout(500);
     const before = await scrollTop(page);
     expect(before).toBeGreaterThan(300);
-    const box = (await page.getByTestId('home-search').boundingBox())!;
+    // Giỏ, không phải ô tìm: ô tìm mở tab Danh mục bằng REPLACE nên không có đường Back về Trang chủ.
+    const box = (await page.locator('[data-home-block="search"]').getByRole('button', { name: /^Giỏ hàng/ }).boundingBox())!;
     await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
-    await expect(page).toHaveURL(/\/browse/, { timeout: 15_000 });
+    await expect(page).toHaveURL(/\/cart/, { timeout: 15_000 });
     await expect(page.locator('[data-home-block]')).toHaveCount(0, { timeout: 5_000 });
     await page.goBack();
     await expect(page).toHaveURL(/\/$/, { timeout: 15_000 });
