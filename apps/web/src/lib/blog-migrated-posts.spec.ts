@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { NextRequest } from 'next/server';
 import { describe, expect, it } from 'vitest';
 import { checkRuleTableOffline } from '../../../../scripts/ops/check-cutover-redirects.mjs';
-import { middleware } from '../middleware';
+import { respond as middleware } from '../middleware';
 import * as table from './legacy-wp-redirects';
 
 const REPO = fileURLToPath(new URL('../../../../', import.meta.url));

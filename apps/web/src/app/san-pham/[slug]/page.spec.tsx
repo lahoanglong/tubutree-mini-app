@@ -1421,7 +1421,7 @@ describe('/san-pham/[slug] — So với món tương tự', () => {
 describe('/san-pham/[slug] — khối Hỏi nhanh · Cùng danh mục · Bản Refill tiết kiệm (w30-04)', () => {
   const card = (id: string, name: string) => ({ id, slug: `sp-${id}`, brand: 'Khác', name, thumbnail: null, basePrice: 90000, salePrice: null, isFeatured: false, inStock: true });
   // Đúng khuôn `categoryTrail` của GET /products/:slug (product-category-trail.race-spec.ts ở apps/api giữ khuôn này trên API thật).
-  const TRAIL = [{ id: 'c-nha', name: 'Nhà cửa' }, { id: 'c-goi', name: 'Gội & xả' }];
+  const TRAIL = [{ id: 'c-nha', slug: 'nha-cua', name: 'Nhà cửa' }, { id: 'c-goi', slug: 'goi-xa', name: 'Gội & xả' }];
   const lds = (c: Element) => Array.from(c.querySelectorAll('script[type="application/ld+json"]')).map((el) => JSON.parse(el.textContent!));
 
   it('đủ dữ liệu: hỏi–đáp gập sẵn, vệt danh mục và món cùng danh mục, gói Refill — tất cả là liên kết thật trong HTML máy chủ, chỉ hiện từ md', async () => {
@@ -1453,7 +1453,7 @@ describe('/san-pham/[slug] — khối Hỏi nhanh · Cùng danh mục · Bản R
     expect(c.querySelector('[data-testid="pdp-usage"] p')!.textContent).toBe('Thoa lên tóc ướt, xả sạch.');
     // Cùng danh mục: danh mục sâu nhất, mỗi mục của vệt một liên kết; bỏ món đang xem và món đã ở dải Cùng thương hiệu.
     const trail = Array.from(hub.querySelectorAll<HTMLAnchorElement>('[data-testid="pdp-category-trail"] a')).map((a) => [a.textContent, a.getAttribute('href')]);
-    expect(trail).toEqual([['Nhà cửa', '/san-pham?category=c-nha'], ['Gội & xả', '/san-pham?category=c-goi']]);
+    expect(trail).toEqual([['Nhà cửa', '/danh-muc/nha-cua'], ['Gội & xả', '/danh-muc/goi-xa']]);
     expect(api.catalogCalls).toEqual([expect.objectContaining({ category: 'c-goi', sort: 'best_seller', page: 1 })]);
     const same = Array.from(hub.querySelectorAll<HTMLAnchorElement>('[data-testid="pdp-same-category"] ul a')).map((a) => [a.textContent, a.getAttribute('href')]);
     expect(same).toEqual([['Dầu xả bưởi', '/san-pham/sp-k1'], ['Sữa tắm sả', '/san-pham/sp-k2']]);

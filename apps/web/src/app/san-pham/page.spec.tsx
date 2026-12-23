@@ -12,6 +12,9 @@ vi.mock('next/navigation', () => ({
     mocks.redirect(url);
     throw new Error(`NEXT_REDIRECT ${url}`);
   },
+  permanentRedirect: (url: string) => {
+    throw new Error(`308 ${url}`);
+  },
 }));
 vi.mock('@/components/catalog/browse-view', () => ({
   default: (props: unknown) => {
@@ -63,7 +66,7 @@ describe('BrowsePage — lối vào Tiết kiệm với Refill (link trong HTML 
   it('gốc danh sách (?all=1, ?page=2) cũng có; có từ khoá, nhãn hay danh mục thì không hỏi API Refill', async () => {
     await render({ all: '1' });
     expect(refillEntryProp()).toMatchObject({ href: '/tiet-kiem-refill' });
-    for (const o of [{ q: 'dau goi' }, { brand: 'Tubu' }, { category: 'c-goi' }]) {
+    for (const o of [{ q: 'dau goi' }, { brand: 'Tubu' }, { category: 'c-goi', sort: 'newest' }] as Record<string, string>[]) {
       mocks.view.mockReset();
       mocks.get.mockClear();
       await render(o);
@@ -176,7 +179,6 @@ describe('BrowsePage — dữ liệu ban đầu của danh sách', () => {
     expect(await ssr({ all: '1', page: '3' })).toBe(true);
     expect(await ssr({ brand: 'Tubu' })).toBe(true);
     expect(await ssr({ brand: 'Tubu', page: '2' })).toBe(true);
-    expect(await ssr({ category: 'c-goi' })).toBe(true);
     // Mỗi tổ hợp dưới đây là một khoá Data Cache riêng (A,B khác B,A), cộng lại hàng triệu: không dựng sẵn.
     expect(await ssr({ brand: 'Tubu,A&B' })).toBe(false);
     expect(await ssr({ brand: 'A&B,Tubu' })).toBe(false);
@@ -348,10 +350,16 @@ describe('BrowsePage — SEO', () => {
   it('?category=<id có thật> đứng một mình: tiêu đề là tên danh mục, canonical riêng, cho lập chỉ mục', async () => {
     const m = await generateMetadata({ searchParams: sp({ category: 'c-goi' }) });
     expect(m.title).toBe('Dầu gội: sản phẩm thiên nhiên chính hãng');
-    expect(m.alternates).toEqual({ canonical: '/san-pham?category=c-goi' });
+    expect(m.alternates).toEqual({ canonical: '/danh-muc/dau-goi' });
     expect(m.robots).toBeUndefined();
     const tracked = await generateMetadata({ searchParams: sp({ category: 'c-goi', utm_source: 'zalo' }) });
-    expect(tracked.alternates).toEqual({ canonical: '/san-pham?category=c-goi' });
+    expect(tracked.alternates).toEqual({ canonical: '/danh-muc/dau-goi' });
+  });
+
+  it('?category=<id có thật> đứng một mình lọt qua middleware: 308 sang /danh-muc/<slug>, giữ utm và ref; kèm bộ lọc thì ở lại', async () => {
+    await expect(render({ category: 'c-goi', utm_source: 'zalo', ref: 'AN1' })).rejects.toThrow('308 /danh-muc/dau-goi?utm_source=zalo&ref=AN1');
+    await expect(render({ category: 'c-goi', sort: 'newest' })).resolves.toContain('browse-view');
+    await expect(render({ category: 'khong-co' })).resolves.toContain('browse-view');
   });
 
   it('?category= không có trong cây (id lạ) hoặc kèm tham số khác → noindex', async () => {
@@ -373,15 +381,13 @@ describe('BrowsePage — SEO', () => {
   const ld = (html: string) => Array.from(html.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/g)).map((m) => JSON.parse(m[1]!));
   const nodeOf = (html: string, type: string): any => ld(html).flatMap((b) => b['@graph'] ?? [b]).find((n: { '@type': string }) => n['@type'] === type);
 
-  it('BreadcrumbList JSON-LD ở trạng thái nhãn, danh mục và hub (theo vệt breadcrumb hiển thị), không có ở trạng thái noindex', async () => {
+  it('BreadcrumbList JSON-LD ở trạng thái nhãn và hub (theo vệt breadcrumb hiển thị), không có ở trạng thái noindex', async () => {
     const brandCrumbs = nodeOf(await render({ brand: 'Tubu' }), 'BreadcrumbList');
     expect(brandCrumbs.itemListElement.map((i: { name: string; item: string }) => [i.name, i.item])).toEqual([
       ['Trang chủ', 'https://tubutree.com/'],
       ['Danh mục', 'https://tubutree.com/san-pham'],
       ['Tubu', 'https://tubutree.com/san-pham?brand=Tubu'],
     ]);
-    const catCrumbs = nodeOf(await render({ category: 'c-goi' }), 'BreadcrumbList');
-    expect(catCrumbs.itemListElement.map((i: { name: string }) => i.name)).toEqual(['Trang chủ', 'Danh mục', 'Dầu gội']);
     expect(nodeOf(await render({}), 'BreadcrumbList').itemListElement.map((i: { name: string }) => i.name)).toEqual(['Trang chủ', 'Danh mục']);
     for (const o of [{ brand: 'khong-co' }, { category: 'c-goi', sort: 'newest' }, { page: '2' }, { q: 'gội' }, { all: '1' }]) {
       expect(ld(await render(o)), JSON.stringify(o)).toEqual([]);
@@ -392,7 +398,7 @@ describe('BrowsePage — SEO', () => {
   });
 
   it('CollectionPage cùng tên, mô tả, canonical với thẻ meta; ItemList là các món có trong HTML máy chủ', async () => {
-    for (const o of [{}, { brand: 'Tubu' }, { category: 'c-goi' }]) {
+    for (const o of [{}, { brand: 'Tubu' }]) {
       const m = await generateMetadata({ searchParams: sp(o) });
       const page = nodeOf(await render(o), 'CollectionPage');
       expect(page.url, JSON.stringify(o)).toBe(`https://tubutree.com${m.alternates!.canonical}`);

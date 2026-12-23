@@ -129,7 +129,7 @@ export interface ProductDetail {
   /** Thành phần (niềm tin cho khách ngại hoá chất); null/thiếu thì không hiện mục. */
   ingredients?: { name: string; percentage?: string; benefit?: string; fromFallback?: true }[] | null;
   /** Vệt nhóm hàng (gốc → nhóm sát nhất), máy chủ tính theo luật của `?category=`; thiếu khi sản phẩm không nằm ở trang nhóm nào hoặc API cũ. */
-  categoryTrail?: { id: string; name: string }[];
+  categoryTrail?: { id: string; slug?: string; name: string }[];
   fulfilment?: 'TUBU' | 'MERCHANT';
   /** Ai giao (D4): tên gian hàng lấy theo gian hàng hiện tại, phí giao riêng của gian hàng. API cũ chưa trả. */
   fulfiller?: ProductFulfiller;

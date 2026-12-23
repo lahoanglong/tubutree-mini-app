@@ -184,7 +184,7 @@ function standingOf(p: { id: string; basePrice: number; salePrice: number | null
   return cardPriceWithFlash(p, p.variations, offers.get(p.id));
 }
 
-type CategoryIndex = { children: Map<string, string[]>; byId: Map<string, { id: string; parentId: string | null; name: string }>; expiresAt: number };
+type CategoryIndex = { children: Map<string, string[]>; byId: Map<string, { id: string; parentId: string | null; slug: string; name: string }>; expiresAt: number };
 
 /** Sản phẩm chưa có nhãn thật: `brand` đang lưu và nhãn suy từ tên (null khi tên không nói rõ một nhãn). */
 type GenericBrandEntry = { id: string; brand: string; inferred: string | null; slug: string; categoryIds: string[]; mssEnrichment: { categoryIds: string[] } | null };
@@ -1783,10 +1783,10 @@ export class CatalogService {
     };
   }
 
-  /** Cây danh mục rút gọn (id, cha, tên), nhớ 60 giây: phạm vi lọc `?category=` và vệt nhóm của trang sản phẩm đọc chung một bản. */
+  /** Cây danh mục rút gọn (id, cha, slug, tên), nhớ 60 giây: phạm vi lọc `?category=` và vệt nhóm của trang sản phẩm đọc chung một bản. */
   private async categoryIndex(): Promise<CategoryIndex> {
     if (!this.categoryIndexCache || this.categoryIndexCache.expiresAt <= Date.now()) {
-      const rows = await this.prisma.category.findMany({ select: { id: true, parentId: true, name: true } });
+      const rows = await this.prisma.category.findMany({ select: { id: true, parentId: true, slug: true, name: true } });
       this.categoryIndexCache = { children: childrenByParent(rows), byId: new Map(rows.map((r) => [r.id, r])), expiresAt: Date.now() + this.TTL_MS };
     }
     return this.categoryIndexCache;
@@ -1801,13 +1801,13 @@ export class CatalogService {
    * Vệt nhóm hàng của trang sản phẩm. `categoryIds` là danh mục hiệu lực (đã theo bản MSS khi cờ bật), như bộ lọc `?category=`. Rỗng khi trang của nhóm
    * không có món này: hàng gian hàng khu bị ẩn khỏi danh sách chung, hay nhóm Mini App đang ẩn. Phần phụ nên lỗi đọc cây không làm hỏng trang.
    */
-  private async categoryTrailOf(categoryIds: readonly string[] | null | undefined, storefrontId: string | undefined): Promise<{ id: string; name: string }[]> {
+  private async categoryTrailOf(categoryIds: readonly string[] | null | undefined, storefrontId: string | undefined): Promise<{ id: string; slug: string; name: string }[]> {
     if (!categoryIds?.length) return [];
     try {
       if (storefrontId && (await this.zoneExcluded()).includes(storefrontId)) return [];
       const trail = deepestCategoryTrail((await this.categoryIndex()).byId, categoryIds);
       if (channelCacheKey() === 'mini' && trail.some((c) => isMiniappRestrictedCategory(c.id))) return [];
-      return trail.map(({ id, name }) => ({ id, name }));
+      return trail.map(({ id, slug, name }) => ({ id, slug, name }));
     } catch (err) {
       this.logger.warn(`Không đọc được nhóm hàng của trang sản phẩm: ${safeErrorText(err)}`);
       return [];

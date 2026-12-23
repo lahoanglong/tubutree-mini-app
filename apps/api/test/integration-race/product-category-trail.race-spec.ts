@@ -61,13 +61,13 @@ describe('GET /products/:slug: categoryTrail (real Postgres)', () => {
     await prisma.$disconnect();
   });
 
-  it('gán cả cha lẫn con, kèm một gốc khác và một id đã xoá: vệt đi tới nhóm sát nhất, chỉ có id và tên, không lộ categoryIds', async () => {
+  it('gán cả cha lẫn con, kèm một gốc khác và một id đã xoá: vệt đi tới nhóm sát nhất, chỉ có id, slug và tên, không lộ categoryIds', async () => {
     const p = await mkProduct('deep', ['da-xoa', cat.other, cat.root, cat.leaf]);
     const svc = new CatalogService(prisma);
     const d = await detail(svc, p.slug);
     expect(d.categoryTrail).toEqual([
-      { id: cat.root, name: `IT root ${tag}` },
-      { id: cat.leaf, name: `IT leaf ${tag}` },
+      { id: cat.root, slug: `it-trail-root-${tag}`, name: `IT root ${tag}` },
+      { id: cat.leaf, slug: `it-trail-leaf-${tag}`, name: `IT leaf ${tag}` },
     ]);
     expect(d).not.toHaveProperty('categoryIds');
     for (const id of ids(d)) expect(await listed(svc, id)).toContain(p.id);

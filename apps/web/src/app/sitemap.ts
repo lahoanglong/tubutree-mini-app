@@ -315,11 +315,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   for (const slug of new Set([...mainSlugs, ...zoneSlugs.flat()])) {
     base.push({ url: `${SITE_URL}/san-pham/${slug}`, changeFrequency: 'weekly', priority: 0.7 });
   }
-  // Trang danh mục (/san-pham?category=<id>, cả danh mục con) được lập chỉ mục với canonical tự trỏ về chính nó (browseMetadata), cùng dạng URL ở đây.
+  // Trang danh mục (/danh-muc/<slug>, cả danh mục con) được lập chỉ mục với canonical tự trỏ về chính nó (browseMetadata), cùng dạng URL ở đây.
   // Chỉ nộp danh mục còn sản phẩm đang bán: danh mục rỗng là trang trống. API cũ chưa trả productCount thì không nộp danh mục nào thay vì đoán.
   for (const c of flattenCategories(await getCategories())) {
     if ((c.productCount ?? 0) > 0) {
-      base.push({ url: `${SITE_URL}${browseCanonicalPath({ category: { id: c.id, name: c.name } })}`, changeFrequency: 'daily', priority: 0.7 });
+      base.push({ url: `${SITE_URL}${browseCanonicalPath({ category: { id: c.id, slug: c.slug, name: c.name } })}`, changeFrequency: 'daily', priority: 0.7 });
     }
   }
   // Nhãn đã công khai (có slug) mới có trang /brand/[slug]; nhãn chưa công khai không có URL để nộp.

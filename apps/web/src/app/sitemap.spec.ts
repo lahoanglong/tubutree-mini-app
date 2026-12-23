@@ -68,10 +68,10 @@ describe('sitemap', () => {
       { id: 'cat-tay-rua', name: 'Lặp vòng', slug: 'lap', sortOrder: 3, productCount: 5 },
     ]);
     const out = await sitemap();
-    const urls = out.filter((e) => e.url.includes('?category=')).map((e) => e.url);
-    expect(urls).toEqual(['https://tubutree.com/san-pham?category=cat-tay-rua', 'https://tubutree.com/san-pham?category=cat-nuoc-giat']);
+    const urls = out.filter((e) => /category=|\/danh-muc\//.test(e.url)).map((e) => e.url);
+    expect(urls).toEqual(['https://tubutree.com/danh-muc/tay-rua', 'https://tubutree.com/danh-muc/nuoc-giat']);
     const { browseCanonicalPath } = await import('@/lib/home-seo');
-    expect(urls[1]).toBe(`https://tubutree.com${browseCanonicalPath({ category: { id: 'cat-nuoc-giat', name: 'Nước giặt' } })}`);
+    expect(urls[1]).toBe(`https://tubutree.com${browseCanonicalPath({ category: { id: 'cat-nuoc-giat', slug: 'nuoc-giat', name: 'Nước giặt' } })}`);
   });
 
   it('không nộp trang riêng tư (giỏ, thanh toán, theo dõi đơn, quản trị) dù dùng route map thật', async () => {

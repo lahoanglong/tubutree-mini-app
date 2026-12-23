@@ -65,6 +65,9 @@ function targetPath(link: AffiliateLinkLike, platform: AffiliateLinkPlatform): {
   const p = PATHS[platform];
   if (!linkOpensTarget(link)) return { path: p.home, params: [] };
   if (link.targetType === 'PRODUCT') return { path: `${p.product}/${encodeURIComponent(link.targetSlug!.trim())}`, params: [] };
+  // Web có trang riêng theo slug; Mini App và link thiếu slug (API cũ) lọc theo id.
+  const categorySlug = platform === 'web' && link.targetType === 'CATEGORY' ? link.targetSlug?.trim() : undefined;
+  if (categorySlug) return { path: `/danh-muc/${encodeURIComponent(categorySlug)}`, params: [] };
   if (link.targetType === 'CATEGORY') return { path: p.browse, params: [`category=${encodeURIComponent(link.targetId!.trim())}`] };
   if (link.targetType === 'CAMPAIGN') return { path: `${p.campaign}/${encodeURIComponent(link.targetSlug!.trim())}`, params: [] };
   if (link.targetType === 'COMBO') return { path: p.combo, params: [] };
@@ -72,7 +75,7 @@ function targetPath(link: AffiliateLinkLike, platform: AffiliateLinkPlatform): {
 }
 
 /**
- * Đường dẫn (không gồm gốc) của một link CTV: web `/san-pham/<slug>?ref=…&l=…`, `/san-pham?category=<id>&ref=…&l=…`, `/gio-vang?ref=…&l=…`, `/chien-dich/<slug>?ref=…&l=…`,
+ * Đường dẫn (không gồm gốc) của một link CTV: web `/san-pham/<slug>?ref=…&l=…`, `/danh-muc/<slug>?ref=…&l=…`, `/gio-vang?ref=…&l=…`, `/chien-dich/<slug>?ref=…&l=…`,
  * `/bo-qua-tang?ref=…&l=…`; Mini App cùng dạng với `/product`, `/browse`, `/flash-sale`, `/campaign`, `/gift-combos`. Ghép với `SITE_URL` (web) hoặc `miniAppLink()` (Mini App).
  */
 export function affiliateLinkPath(link: AffiliateLinkLike, affiliateCode: string, platform: AffiliateLinkPlatform): string {

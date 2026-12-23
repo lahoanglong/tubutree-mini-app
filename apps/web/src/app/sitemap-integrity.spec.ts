@@ -249,7 +249,7 @@ async function audit(
     }
   }
 
-  const res = middleware(new NextRequest(url, { headers: { host } }));
+  const res = await middleware(new NextRequest(url,{ headers: { host } }));
   const location = res.headers.get('location');
   if (location) return [...problems, `middleware chuyển hướng ${res.status} → ${location}`];
   if (res.status >= 400) return [...problems, `middleware trả ${res.status}`];
@@ -308,7 +308,7 @@ describe('sitemap ↔ canonical ↔ robots (bản dựng NEXT_PUBLIC_SITE_URL=ht
         '/',
         '/gioi-thieu',
         ...Object.values(PRODUCT_SLUGS).map((slug) => `/san-pham/${slug}`),
-        `/san-pham?category=${CATEGORY.id}`,
+        `/danh-muc/${CATEGORY.slug}`,
         `/brand/${BRAND.slug}`,
         ...LEGAL_SLUGS.map((s) => `/chinh-sach/${s}`),
         `/s/${STOREFRONT.slug}`,
@@ -401,7 +401,7 @@ describe('bộ kiểm tự bắt lỗi (không phải kiểm cho có)', () => {
   });
 
   it('host cũ app.* gắn X-Robots-Tag noindex: bản dựng đặt sai NEXT_PUBLIC_SITE_URL thì mọi URL đều bị loại', async () => {
-    const res = middleware(new NextRequest('https://app.tubutree.com/gioi-thieu', { headers: { host: 'app.tubutree.com' } }));
+    const res = await middleware(new NextRequest('https://app.tubutree.com/gioi-thieu', { headers: { host: 'app.tubutree.com' } }));
     expect(res.headers.get('x-robots-tag')).toMatch(/noindex/);
   });
 

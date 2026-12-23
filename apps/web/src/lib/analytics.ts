@@ -54,6 +54,7 @@ export const WEB_DYNAMIC_ROUTES = [
   '/chien-dich/:slug',
   '/chinh-sach/:loai',
   '/cong-dong/:id',
+  '/danh-muc/:slug',
   '/doi-rac/xong/:id',
   '/doi-rac/yeu-cau/:id',
   '/doi-rac/yeu-cau/:id/sua',

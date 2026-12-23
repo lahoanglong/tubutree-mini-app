@@ -42,10 +42,10 @@ export function pdpCrumbs(p: BrandedProduct & Pick<ProductDetail, 'name'>): Crum
  * Vệt thứ hai "Trang chủ › Danh mục › … › danh mục của sản phẩm › sản phẩm": cùng vệt với breadcrumb của chính trang danh mục (`browseBreadcrumb`),
  * nối thêm sản phẩm. Khối "Cùng danh mục" cuối trang hiện đủ các danh mục của vệt thành liên kết. Không có danh mục thì rỗng.
  */
-export function pdpCategoryCrumbs(p: Pick<ProductDetail, 'name' | 'slug'>, trail: readonly { id: string; name: string }[] | undefined): Crumb[] {
+export function pdpCategoryCrumbs(p: Pick<ProductDetail, 'name' | 'slug'>, trail: readonly { id: string; slug?: string; name: string }[] | undefined): Crumb[] {
   if (!trail || trail.length === 0) return [];
   return [
-    ...browseBreadcrumb({ home: fillWebCopy('browse.crumbHome'), browse: browseText.title, category: [...trail] }),
+    ...browseBreadcrumb({ home: fillWebCopy('browse.crumbHome'), browse: browseText.title, category: trail }),
     { name: p.name, href: `/san-pham/${encodeURIComponent(p.slug)}` },
   ];
 }
