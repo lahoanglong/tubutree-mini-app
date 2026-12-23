@@ -114,7 +114,7 @@ export default async function GuideArticlePage({ params }: { params: Promise<{ s
   // Món tự chèn giữa bài chỉ lấy loại còn hàng; khối cuối bài không lặp lại chúng.
   const inBody = articleShopProducts(a.products);
   const shopProducts = articleShopProducts(isSuggested ? (a.suggestedProducts ?? []) : a.products, [...productTokenSlugs(parseArticleHtml(a.bodyHtml)), ...autoInsertedSlugs(a.bodyHtml, inBody)]);
-  // "Bài liên quan" chỉ khi mọi bài trong danh sách cùng chủ đề với bài này; thiếu bài cùng chủ đề (API bù bằng bài mới nhất) thì gọi là "Bài khác".
+  // "Bài liên quan" chỉ khi mọi bài trong danh sách cùng chủ đề với bài này; có bài khác chủ đề (API chọn vì chung sản phẩm hoặc từ khoá) thì gọi là "Bài khác". API trả 0 đến 3 bài.
   const relatedTitle = a.topic && a.related.length > 0 && a.related.every((r) => r.topic?.slug === a.topic?.slug) ? READER_COPY.relatedTitle : READER_COPY.moreTitle;
   return (
     <main className={`${PAGE_NARROW} pb-10 md:pt-6`}>
