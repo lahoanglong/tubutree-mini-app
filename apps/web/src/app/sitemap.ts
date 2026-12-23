@@ -15,9 +15,13 @@ import { ApiNotFoundError, createServerHttp, getListOrEmptyAtBuild } from '@/lib
 import { browseCanonicalPath } from '@/lib/home-seo';
 import { LEGAL_SLUGS } from '@/lib/legal';
 import { articlePath, articleSlugRows, articleTopicRows, GUIDE_PATH, topicPath } from '@/lib/articles';
+import { GUIDE_REVALIDATE_S } from '@/lib/guide-warmer';
 import { clipIdRows, clipPath, VIDEO_PATH } from '@/lib/clips';
 
 export const revalidate = 3600;
+
+/** Bài hẹn giờ phải vào sitemap trong vòng 10 phút như trên trang: đọc cùng hạn với trang Cẩm nang thay vì hạn một giờ của sitemap. */
+const GUIDE_FETCH = { revalidate: GUIDE_REVALIDATE_S };
 
 /**
  * Trang sản phẩm là nội dung chính cần lập chỉ mục, nhưng trang chủ chỉ link tới 30 sản phẩm
@@ -114,7 +118,7 @@ async function isHolidayLandingOpen(): Promise<boolean> {
  */
 async function getArticleSlugs(): Promise<{ slug: string; updatedAt?: string }[]> {
   try {
-    return await getListOrEmptyAtBuild(createServerHttp({ revalidate }), '/articles/public-slugs', articleSlugRows);
+    return await getListOrEmptyAtBuild(createServerHttp(GUIDE_FETCH), '/articles/public-slugs', articleSlugRows);
   } catch (err) {
     if (err instanceof ApiNotFoundError) return [];
     throw err;
@@ -126,7 +130,7 @@ async function getArticleSlugs(): Promise<{ slug: string; updatedAt?: string }[]
  */
 async function getArticleTopicSlugs(): Promise<{ slug: string }[]> {
   try {
-    return await getListOrEmptyAtBuild(createServerHttp({ revalidate }), '/articles/topics', articleTopicRows);
+    return await getListOrEmptyAtBuild(createServerHttp(GUIDE_FETCH), '/articles/topics', articleTopicRows);
   } catch (err) {
     if (err instanceof ApiNotFoundError) return [];
     throw err;

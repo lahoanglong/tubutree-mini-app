@@ -90,7 +90,7 @@ export class ArticlesAdminController {
   @AllowStaff()
   @Post(':id/publish')
   publish(@Param('id') id: string, @Body() dto: PublishArticleDto, @CurrentUser('sub') adminId: string) {
-    return this.articles.publish(id, adminId, dto.warnAck ?? [], dto.expectedUpdatedAt);
+    return this.articles.publish(id, adminId, dto.warnAck ?? [], dto.expectedUpdatedAt, dto.scheduledAt);
   }
 
   @Roles('ADMIN')

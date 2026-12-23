@@ -197,6 +197,9 @@ export const IMAGE_COMPATIBLE_MIGRATIONS: readonly string[] = [
   '20261223090000_orders_first_touch',
   // Một CREATE INDEX CONCURRENTLY trên orders("firstTouchSource", "createdAt"): không chặn ghi đơn; image cũ không phụ thuộc chỉ mục này.
   '20261223090100_orders_first_touch_index',
+  // Một cột NULL mới articles."scheduledAt" và chỉ mục thường trên bảng nhỏ này; lock_timeout 5s. Image cũ không đọc cột: trước khi lùi image phải đưa bài
+  // hẹn giờ chưa tới về nháp (câu SQL ghi trong migration), nếu không bài hiện sớm.
+  '20261223113000_tubu_article_scheduled_at',
 ];
 
 /**

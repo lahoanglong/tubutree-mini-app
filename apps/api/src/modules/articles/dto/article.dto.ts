@@ -69,6 +69,8 @@ export class PublishArticleDto {
   @IsOptional() @IsArray() @ArrayMaxSize(100) @IsString({ each: true }) @MaxLength(120, { each: true }) warnAck?: string[];
   /** Xem `UpdateArticleDto.expectedUpdatedAt`: người duyệt chỉ đăng đúng bản mình đã đọc. */
   @IsOptional() @IsISO8601({ strict: true }) expectedUpdatedAt?: string;
+  /** Mốc hiện với khách, bắt buộc kèm múi giờ (`Z` hoặc `+07:00`): thiếu múi giờ thì máy chủ sẽ hiểu theo giờ của chính nó và lệch 7 tiếng. Không gửi là đăng ngay. */
+  @OptionalNotNull() @IsISO8601({ strict: true }) @Matches(/T.*(Z|[+-]\d{2}:\d{2})$/, { message: 'Giờ đăng phải kèm múi giờ' }) scheduledAt?: string;
 }
 
 /** Nhãn nguồn tham khảo lúc kiểm chữ: chưa cần link (người soạn đang gõ dở). */

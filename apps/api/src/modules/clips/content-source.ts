@@ -1,4 +1,5 @@
 import type { PrismaService } from '../../prisma/prisma.service';
+import { publicArticleWhere } from '../articles/public-article';
 import { publicClipWhere } from './clips.service';
 
 export type ContentKind = 'ARTICLE' | 'VIDEO';
@@ -44,7 +45,7 @@ export async function resolveContent(db: Db, type: ContentKind, id: string, now:
   const found =
     type === 'VIDEO'
       ? await db.shortVideo.findFirst({ where: { id, ...publicClipWhere(now) }, select })
-      : await db.article.findFirst({ where: { status: 'PUBLISHED', OR: [{ id }, { slug: id }] }, select });
+      : await db.article.findFirst({ where: { ...publicArticleWhere(now), OR: [{ id }, { slug: id }] }, select });
   return found ? { id: found.id, productIds: found.productIds } : null;
 }
 

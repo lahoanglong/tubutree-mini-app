@@ -40,7 +40,7 @@ describe('danh sách: trần và thứ tự', () => {
     const { prisma, svc } = setup();
     prisma.article.findMany.mockResolvedValueOnce([{ slug: 'a', contentUpdatedAt: NOW }]);
     expect(await svc.publicSlugs()).toEqual([{ slug: 'a', updatedAt: NOW.toISOString() }]);
-    expect(prisma.article.findMany).toHaveBeenCalledWith(expect.objectContaining({ take: 5000, where: { status: 'PUBLISHED' }, select: { slug: true, contentUpdatedAt: true } }));
+    expect(prisma.article.findMany).toHaveBeenCalledWith(expect.objectContaining({ take: 5000, where: expect.objectContaining({ status: 'PUBLISHED', AND: expect.any(Array) }), select: { slug: true, contentUpdatedAt: true } }));
   });
 
   it('danh sách admin: mọi trạng thái, sửa gần nhất trước, trần 500, không kèm thân bài', async () => {

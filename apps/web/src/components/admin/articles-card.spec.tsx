@@ -483,6 +483,138 @@ describe('ArticleEditor: vùng báo chữ và duyệt đăng', () => {
     expect(c.textContent).toContain('Đã gỡ về nháp.');
   });
 
+  describe('hẹn giờ đăng', () => {
+    const AT = '2099-01-05T00:00:00.000Z';
+    const pending = (id: string, over: Record<string, unknown> = {}) => full(id, 'PUBLISHED', { scheduledAt: AT, publishedAt: AT, contentUpdatedAt: AT, ...over });
+    const pickDay = async (c: HTMLElement, vn: string) => {
+      typeInto(field(c, 'Hẹn giờ đăng: ngày'), vn);
+      await flush(2);
+    };
+
+    it('chọn ngày giờ thì nút Đăng thành "Hẹn giờ đăng": lưu nội dung rồi gửi mốc theo giờ VN', async () => {
+      mocks.publish.mockImplementation(async (id: string) => pending(id));
+      const c = await mount();
+      await openArticle(c, 'Bài b');
+      await pickDay(c, '05/01/2099');
+      selectValue(field(c, 'Hẹn giờ đăng: giờ'), '07');
+      await flush(2);
+      expect(btn(c, 'Đăng')).toBeNull();
+      click(btn(c, 'Hẹn giờ đăng'));
+      await flush(6);
+      expect(mocks.update).toHaveBeenCalled();
+      expect(mocks.publish).toHaveBeenCalledWith('b', [], SAVED_AT, AT);
+      expect(c.textContent).toContain('Đã hẹn đăng lúc 07:00 05/01/2099');
+    });
+
+    it('ngày gõ dở hoặc đã qua thì khoá nút, không lỡ đăng ngay', async () => {
+      const c = await mount();
+      await openArticle(c, 'Bài b');
+      await pickDay(c, '05/01');
+      expect(btn(c, 'Đăng')!.disabled).toBe(true);
+      await pickDay(c, '05/01/2020');
+      expect(btn(c, 'Hẹn giờ đăng')!.disabled).toBe(true);
+      expect(c.querySelector('[data-testid="article-why"]')!.textContent).toContain('Giờ hẹn đã qua');
+    });
+
+    it('bài đang hẹn: nhãn Hẹn giờ, có Huỷ hẹn, không có Xem trên web; lưu làm bài về chờ duyệt thì nói rõ', async () => {
+      mocks.get.mockImplementation(async (id: string) => pending(id));
+      mocks.update.mockImplementation(async (id: string) => full(id, 'IN_REVIEW', { scheduledAt: null, updatedAt: SAVED_AT }));
+      const c = await mount();
+      await openArticle(c, 'Bài c');
+      expect(btn(c, 'Huỷ hẹn')).not.toBeNull();
+      expect(byText(c, 'a', 'Xem trên web')).toBeNull();
+      expect((field(c, 'Hẹn giờ đăng: ngày') as HTMLInputElement).value).toBe('05/01/2099');
+      click(btn(c, 'Lưu thay đổi'));
+      await flush(6);
+      expect(mocks.publish).not.toHaveBeenCalled();
+      expect(c.textContent).toContain('Bài về Chờ duyệt');
+    });
+
+    it('bài đang hẹn mà xoá ngày thì khoá nút: muốn đăng ngay phải huỷ hẹn trước', async () => {
+      mocks.get.mockImplementation(async (id: string) => pending(id));
+      const c = await mount();
+      await openArticle(c, 'Bài c');
+      await pickDay(c, '');
+      expect(btn(c, 'Hẹn giờ đăng')!.disabled).toBe(true);
+    });
+
+    it('bài mới: đặt giờ rồi Lưu nháp thì giờ vẫn còn trong ô, nút không quay về "Đăng"', async () => {
+      const c = await mount();
+      click(btn(c, 'Viết bài mới'));
+      await flush(4);
+      typeInto(labelled(c, 'Tiêu đề'), 'Bài mới');
+      typeInto(labelled(c, 'Mô tả SEO'), 'Mô tả.');
+      await pickDay(c, '05/01/2099');
+      click(btn(c, 'Lưu nháp'));
+      await flush(8);
+      expect(mocks.create).toHaveBeenCalled();
+      expect((field(c, 'Hẹn giờ đăng: ngày') as HTMLInputElement).value).toBe('05/01/2099');
+      expect(btn(c, 'Đăng')).toBeNull();
+      click(btn(c, '← Về danh sách'));
+      await flush(3);
+      await openArticle(c, 'Bài a');
+      expect((field(c, 'Hẹn giờ đăng: ngày') as HTMLInputElement).value).toBe('');
+    });
+
+    it('409 rồi "Tải lại bài": giờ đã chọn vẫn còn', async () => {
+      const c = await mount();
+      await openArticle(c, 'Bài b');
+      await pickDay(c, '05/01/2099');
+      mocks.update.mockRejectedValueOnce(new ApiError('Bài vừa được người khác sửa. Tải lại để xem bản mới rồi duyệt lại.', 409));
+      click(btn(c, 'Hẹn giờ đăng'));
+      await flush(6);
+      click(btn(c, 'Tải lại bài'));
+      await flush(6);
+      expect((field(c, 'Hẹn giờ đăng: ngày') as HTMLInputElement).value).toBe('05/01/2099');
+      expect(btn(c, 'Đăng')).toBeNull();
+    });
+
+    it('chọn giờ mà quên ngày: khoá nút Đăng và nói rõ, không đăng ngay', async () => {
+      const c = await mount();
+      await openArticle(c, 'Bài b');
+      selectValue(field(c, 'Hẹn giờ đăng: giờ'), '07');
+      await flush(2);
+      expect(btn(c, 'Đăng')!.disabled).toBe(true);
+      expect(c.querySelector('[data-testid="article-why"]')!.textContent).toContain('chưa có ngày');
+      selectValue(field(c, 'Hẹn giờ đăng: giờ'), '00');
+      await flush(2);
+      expect(btn(c, 'Đăng')!.disabled).toBe(false);
+    });
+
+    it('bấm Huỷ hẹn khi bài vừa tới giờ và đã hiện: không gỡ, báo bài đã lên', async () => {
+      const soon = new Date(Date.now() + 60_000).toISOString();
+      mocks.get.mockImplementation(async (id: string) => pending(id, { scheduledAt: soon, publishedAt: soon }));
+      const c = await mount();
+      await openArticle(c, 'Bài c');
+      const now = vi.spyOn(Date, 'now').mockReturnValue(Date.parse(soon) + 1000);
+      click(btn(c, 'Huỷ hẹn'));
+      await flush(2);
+      answerConfirm(true);
+      await flush(4);
+      now.mockRestore();
+      expect(mocks.unpublish).not.toHaveBeenCalled();
+      expect(c.textContent).toContain('Bài đã tới giờ và đang hiện');
+    });
+
+    it('nhân viên không thấy ô hẹn giờ', async () => {
+      const c = await mount('STAFF');
+      await openArticle(c, 'Bài a');
+      expect(field(c, 'Hẹn giờ đăng: ngày')).toBeNull();
+    });
+
+    it('danh sách: bài hẹn hiện mốc hẹn, không có link web; có bảng Lịch đăng', async () => {
+      mocks.list.mockResolvedValue([row('h', 'PUBLISHED', { scheduledAt: AT, publishedAt: AT, contentUpdatedAt: AT })]);
+      const c = await mount();
+      const li = Array.from(c.querySelectorAll('li')).find((x) => x.textContent?.includes('Bài h'))!;
+      expect(li.textContent).toContain('hẹn đăng 07:00 05/01/2099');
+      expect(li.textContent).not.toContain('Đang đăng');
+      expect(byText(li, 'a', 'Xem trên web')).toBeNull();
+      click(btn(c, 'Lịch đăng'));
+      await flush(3);
+      expect(c.querySelectorAll('[data-day]')).toHaveLength(28);
+    });
+  });
+
   it('quản trị viên sửa bài đang đăng: từ cảnh báo đã xác nhận trước đó hiện sẵn dấu tích; Lưu gửi warnAck và phiên bản đã tải', async () => {
     mocks.get.mockImplementation(async () => full('c', 'PUBLISHED', { bodyHtml: '<p>Công thức tự nhiên.</p>', warnAck: ['tự nhiên'] }));
     const c = await mount();
