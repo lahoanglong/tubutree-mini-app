@@ -437,6 +437,38 @@ describe('Đặt hàng không đăng nhập trên web (real Postgres)', () => {
       expect('flowerLine' in q.items.find((i) => i.variationId === goodsId)!).toBe(false);
     });
 
+    it('chưa có địa chỉ: phí giao, tổng ước tính và cách trả tiền bị khoá đúng bằng báo giá có địa chỉ (Tubu, hoa, giỏ trộn); không ghi địa chỉ nào', async () => {
+      const line = (variationId: string, quantity = 1) => ({ variationId, quantity });
+      const goodsId = (await product(60_000)).variationId;
+      const flowerId = await bouquet();
+      const area = { province: 'TP. Ho Chi Minh', provinceCode: '84_VN79', ward: '', wardCode: '' };
+      for (const lines of [[line(goodsId)], [line(goodsId, 4)], [line(flowerId)], [line(flowerId, 2)], [line(flowerId), line(goodsId)]]) {
+        const meta = { deviceId: device(), ip: ip() };
+        const phone = uniquePhone();
+        const early = [await guest.quote(meta, { lines }), await guest.quote(meta, { lines, area })];
+        const full = await guest.quote(meta, { lines, address: hcm(phone) });
+        expect(await prisma.address.count({ where: { user: { addresses: { some: { phone } } } } })).toBe(1);
+        for (const q of early) {
+          expect(q).toMatchObject({ shippingFee: null, total: null, shippingEstimate: full.shippingFee, totalEstimate: full.total });
+          expect(q.blockedPaymentMethods).toEqual(full.blockedPaymentMethods);
+        }
+      }
+    });
+
+    it('chọn tỉnh ngoài TP.HCM khi giỏ có hoa: báo khu giao ngay bằng `zoneHint`, cùng câu với báo giá có địa chỉ; giỏ chỉ có hàng Tubu thì không báo', async () => {
+      const area = { province: 'Ha Noi', provinceCode: '84_VN01', ward: '', wardCode: '' };
+      const meta = { deviceId: device(), ip: ip() };
+      const lines = [{ variationId: await bouquet(), quantity: 1 }];
+      const early = await guest.quote(meta, { lines, area });
+      expect(early).toMatchObject({ shippingEstimate: null, totalEstimate: null, zoneHint: { code: 'ZONE_HCM_ONLY', zones: ['flower'] } });
+      const [full] = await Promise.allSettled([guest.quote(meta, { lines, address: addressOf(uniquePhone()) })]);
+      const refused = (full as PromiseRejectedResult).reason.getResponse() as { message: string };
+      expect((early as { zoneHint?: { message: string } }).zoneHint!.message).toBe(refused.message);
+      const goods = await guest.quote(meta, { lines: [{ variationId: (await product(60_000)).variationId, quantity: 1 }], area });
+      expect(goods).not.toHaveProperty('zoneHint');
+      expect(goods).toMatchObject({ shippingEstimate: 19_000, totalEstimate: 79_000 });
+    });
+
     it('gửi chồng cùng Idempotency-Key: đúng một đơn hoa', async () => {
       const lines = [{ variationId: await bouquet(), quantity: 1 }];
       const phone = uniquePhone();

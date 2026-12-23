@@ -32,6 +32,7 @@ vi.mock('@/lib/shop-client', async (importOriginal) => ({
 import AddToCart from './add-to-cart';
 import { resetFlashSales } from '@/lib/use-flash-sales';
 import { PUBLIC_CONFIG_FALLBACK } from '@/lib/use-public-config';
+import { GUEST_BUY_FLAG_WAIT_MS } from '@/lib/guest-cart/flag';
 import { GUEST_CART_KEY, readGuestCart } from '@/lib/guest-cart/store';
 
 const VARIATIONS = [{ id: 'v1', name: '250ml', retailPrice: 200000, salePrice: 150000, stock: 5 }];
@@ -123,30 +124,75 @@ describe('AddToCart — giỏ khách (cờ bật)', () => {
     expect(guestQty()).toBe(1);
   });
 
-  it('cấu hình công khai chưa về lúc bấm (lần tải đầu): đi lối cũ ngay, không chờ cờ, không ghi giỏ khách', async () => {
+  const stubConfig = (config: () => Promise<Response>) =>
     vi.stubGlobal(
       'fetch',
-      vi.fn(async (url: string) =>
-        String(url).includes('/config/public')
-          ? new Promise<Response>(() => {})
-          : new Response('{}', { status: 200, headers: { 'Content-Type': 'application/json' } }),
-      ),
+      vi.fn(async (url: string) => (String(url).includes('/config/public') ? config() : new Response('{}', { status: 200, headers: { 'Content-Type': 'application/json' } }))),
     );
+  const configAfter = (ms: number, flags: object) => () =>
+    new Promise<Response>((resolve) => {
+      setTimeout(() => resolve(new Response(JSON.stringify({ ...PUBLIC_CONFIG_FALLBACK, ...flags }), { status: 200, headers: { 'Content-Type': 'application/json' } })), ms);
+    });
+
+  it('mạng chậm, cấu hình về sau lúc bấm "Mua ngay": nút báo đang xử lý, chờ rồi sang thẳng /thanh-toan, không bắt đăng nhập; bấm thêm lúc chờ không cộng đôi', async () => {
+    stubConfig(configAfter(300, { webGuestCartEnabled: true, webGuestCheckoutEnabled: true }));
+    const { container } = await mount(clientWith(null));
+    await tap(buyBtn(container));
+    expect(mocks.push).not.toHaveBeenCalled();
+    expect(buyBtn(container).getAttribute('aria-busy')).toBe('true');
+    await tap(buyBtn(container));
+    await wait(450);
+    await flush();
+    expect(mocks.push.mock.calls).toEqual([['/thanh-toan']]);
+    expect(guestQty()).toBe(1);
+    expect(sessionStorage.getItem(PENDING_ADD_KEY)).toBeNull();
+  });
+
+  it('mạng chậm, "Thêm vào giỏ" trước khi cấu hình về: món vào giỏ khách, ở lại trang', async () => {
+    stubConfig(configAfter(300, { webGuestCartEnabled: true, webGuestCheckoutEnabled: true }));
     const { container } = await mount(clientWith(null));
     await tap(addBtn(container));
-
-    expect(mocks.push).toHaveBeenCalledTimes(1);
-    expect(mocks.push).toHaveBeenCalledWith('/dang-nhap?returnTo=%2Fsan-pham%2Fdau-goi');
-    expect(JSON.parse(sessionStorage.getItem(PENDING_ADD_KEY)!)).toMatchObject({ variationId: 'v1', quantity: 1 });
-    expect(readGuestCart()).toEqual([]);
-
-    await tap(buyBtn(container));
-    expect(mocks.push).toHaveBeenCalledTimes(2);
-    expect(JSON.parse(sessionStorage.getItem(PENDING_ADD_KEY)!)).toMatchObject({ variationId: 'v1', quantity: 1, buyNow: true });
+    await wait(450);
     await flush();
-    expect(readGuestCart()).toEqual([]);
-    expect(mocks.push).toHaveBeenCalledTimes(2);
+    expect(mocks.push).not.toHaveBeenCalled();
+    expect(guestQty()).toBe(1);
   });
+
+  it('cấu hình về muộn mà giỏ khách tắt, hoặc cấu hình lỗi: sang đăng nhập như cũ, nút không kẹt', async () => {
+    for (const config of [configAfter(100, { webGuestCartEnabled: false }), async () => new Response('{}', { status: 500 })]) {
+      mocks.push.mockReset();
+      stubConfig(config);
+      const { container } = await mount(clientWith(null));
+      await tap(buyBtn(container));
+      await wait(250);
+      await flush();
+      expect(mocks.push.mock.calls).toEqual([['/dang-nhap?returnTo=%2Fsan-pham%2Fdau-goi']]);
+      expect(JSON.parse(sessionStorage.getItem(PENDING_ADD_KEY)!)).toMatchObject({ variationId: 'v1', quantity: 1, buyNow: true });
+      expect(readGuestCart()).toEqual([]);
+      expect(buyBtn(container).hasAttribute('aria-busy')).toBe(false);
+    }
+  });
+
+  it('khách rời trang trong lúc chờ cấu hình: không kéo họ sang trang khác, không thêm món', async () => {
+    stubConfig(configAfter(200, { webGuestCartEnabled: true, webGuestCheckoutEnabled: true }));
+    const r = await mount(clientWith(null));
+    await tap(buyBtn(r.container));
+    r.unmount();
+    mounted = [];
+    await wait(350);
+    expect(mocks.push).not.toHaveBeenCalled();
+    expect(readGuestCart()).toEqual([]);
+  });
+
+  it('cấu hình không bao giờ về: chờ có hạn rồi mới sang đăng nhập', async () => {
+    stubConfig(() => new Promise<Response>(() => {}));
+    const { container } = await mount(clientWith(null));
+    await tap(buyBtn(container));
+    await wait(1_600);
+    expect(mocks.push).not.toHaveBeenCalled();
+    await wait(GUEST_BUY_FLAG_WAIT_MS - 1_400);
+    expect(mocks.push.mock.calls).toEqual([['/dang-nhap?returnTo=%2Fsan-pham%2Fdau-goi']]);
+  }, 15_000);
 
   it('"Mua ngay": món vào giỏ khách rồi sang /gio-hang (đặt hàng cần đăng nhập ở đó)', async () => {
     const { container } = await mount(clientWith(true));

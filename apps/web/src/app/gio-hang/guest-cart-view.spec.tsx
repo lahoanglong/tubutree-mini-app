@@ -614,6 +614,14 @@ describe('GuestCartView — số tiền của máy chủ khi đặt hàng không
     expect(text(c, 'cart-combo-discount')).toBe(`Giảm giá combo-${formatVnd(30_000)}`);
   });
 
+  it('chưa có địa chỉ mà máy chủ trả phí giao ước tính (giỏ có hàng gian hàng tự giao): hiện phí và tổng đã gồm phí ngay ở giỏ', async () => {
+    quote = reply({ subtotal: 300_000, comboDiscount: 0, shippingFee: null, total: null, shippingEstimate: 30_000, totalEstimate: 330_000 });
+    putGuestLines([{ variationId: 'v1', slug: 'dau-goi', quantity: 2 }]);
+    const c = await mountOn((el) => text(el, 'cart-total-value') === formatVnd(330_000));
+    expect(text(c, 'cart-ship-estimate')).toBe(`${fillCopy('cart.shipEstimate')}${formatVnd(30_000)}`);
+    expect(summary(c)).toContain(`${fillCopy('cart.totalEstimate')}${formatVnd(330_000)}`);
+  });
+
   it('dòng "Giao tới …" (tubu-w75-03): phường, tỉnh của địa chỉ máy chủ vừa tính phí, chạm mở Thanh toán', async () => {
     quote = reply({ subtotal: 300_000, comboDiscount: 0, shippingFee: 19_000, total: 319_000, shipTo: { ward: 'Phường Bến Thành', province: 'TP. Hồ Chí Minh' } });
     putGuestLines([{ variationId: 'v1', slug: 'dau-goi', quantity: 2 }]);

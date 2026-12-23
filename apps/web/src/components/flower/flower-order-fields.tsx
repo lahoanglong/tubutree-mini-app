@@ -35,13 +35,20 @@ interface FlowerOrderFieldsProps {
   /** Chế độ thanh toán: hiện lỗi từng ô (cha bật sau khi khách bấm đặt mà còn thiếu). */
   showErrors?: boolean;
   disabled?: boolean;
+  /**
+   * Người nhận khách đã khai ở biểu mẫu của cha: hai ô người nhận hoa theo giá trị này cho tới khi khách tự gõ. Khi đang theo, `onInput` báo hai ô đó là
+   * `null` để cha tự lấy giá trị mới nhất lúc gửi đơn.
+   */
+  contact?: { name: string; phone: string };
 }
 
-export function FlowerOrderFields({ mode = 'draft', initial, onInput, showErrors = false, disabled = false }: FlowerOrderFieldsProps = {}) {
+export function FlowerOrderFields({ mode = 'draft', initial, onInput, showErrors = false, disabled = false, contact }: FlowerOrderFieldsProps = {}) {
   const id = useId();
   const [card, setCard] = useState(initial?.cardMessage ?? '');
-  const [name, setName] = useState(initial?.recipientName ?? '');
-  const [phone, setPhone] = useState(initial?.recipientPhone ?? '');
+  const [ownName, setName] = useState(initial?.recipientName ?? null);
+  const [ownPhone, setPhone] = useState(initial?.recipientPhone ?? null);
+  const name = ownName ?? contact?.name ?? '';
+  const phone = ownPhone ?? contact?.phone ?? '';
   const [date, setDate] = useState(initial?.deliveryDate ?? '');
   const [slot, setSlot] = useState(initial?.deliverySlot ?? '');
   const [photo, setPhoto] = useState(initial?.photoBeforeDelivery === true);
@@ -57,7 +64,7 @@ export function FlowerOrderFields({ mode = 'draft', initial, onInput, showErrors
   const live = validateFlowerOrder(input, now);
   const errors = checkout ? (showErrors && !live.ok ? live.errors : {}) : submitErrors;
   // Báo cha sau mỗi lần vẽ có đổi ô; cha so sánh giá trị nên không lặp vô hạn.
-  const report = (patch: Partial<FlowerOrderInput>) => onInput?.({ ...input, ...patch });
+  const report = (patch: Partial<FlowerOrderInput>) => onInput?.({ ...input, ...(contact ? { recipientName: ownName, recipientPhone: ownPhone } : {}), ...patch });
 
   // Trợ lý viết thiệp ở đầu trang điền lời chúc vào đây; ở thanh toán ô này do cha giữ nên không nghe.
   useEffect(() => {
