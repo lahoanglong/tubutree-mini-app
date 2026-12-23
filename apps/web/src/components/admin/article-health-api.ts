@@ -12,6 +12,8 @@ export interface ArticleHealthRow {
   /** Số ngày từ lúc bài lên trang, và từ lần đăng hoặc sửa gần nhất. */
   ageDays: number;
   unchangedDays: number;
+  /** Mốc tuổi đã đạt tính từ lần đăng hoặc sửa gần nhất; null khi chưa đủ 28 ngày. */
+  milestone: 28 | 56 | 90 | null;
   /** Mọi số dưới đây đếm trong chừng này ngày gần nhất. */
   windowDays: number;
   views: number;

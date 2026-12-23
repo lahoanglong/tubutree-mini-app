@@ -32,17 +32,21 @@ describe('ArticleHealthService.board', () => {
     articleIds.push(a.id);
     return a;
   };
-  const events = (contentId: string, kind: 'ARTICLE_VIEW' | 'PRODUCT_TAP' | 'ADD_TO_CART', n: number, at: Date, contentType: 'ARTICLE' | 'VIDEO' = 'ARTICLE') =>
-    prisma.contentEvent.createMany({ data: Array.from({ length: n }, () => ({ kind, contentType, contentId, sessionId: tag, platform: 'web', createdAt: at })) });
+  const events = (contentId: string, kind: 'ARTICLE_VIEW' | 'PRODUCT_TAP' | 'ADD_TO_CART', n: number, at: Date, contentType: 'ARTICLE' | 'VIDEO' = 'ARTICLE', platform = 'web') =>
+    prisma.contentEvent.createMany({ data: Array.from({ length: n }, () => ({ kind, contentType, contentId, sessionId: tag, platform, createdAt: at })) });
 
   beforeAll(async () => {
     prisma = new PrismaService();
     await prisma.$connect();
+    // Web đã đo lượt bấm từ 150 ngày trước; Mini App mới đo từ 40 ngày trước.
+    await events(`${tag}-moc`, 'PRODUCT_TAP', 1, ago(150));
+    await events(`${tag}-moc`, 'PRODUCT_TAP', 1, ago(40), 'ARTICLE', 'miniapp');
   });
 
   afterAll(async () => {
     await prisma.$transaction([
       prisma.contentEvent.deleteMany({ where: { sessionId: tag } }),
+      prisma.returnRequest.deleteMany({ where: { orderId: { in: orderIds } } }),
       prisma.order.deleteMany({ where: { id: { in: orderIds } } }),
       prisma.user.deleteMany({ where: { id: { in: userIds } } }),
       prisma.article.deleteMany({ where: { id: { in: articleIds } } }),
@@ -70,6 +74,26 @@ describe('ArticleHealthService.board', () => {
     expect(by.get(mid.id)).toMatchObject({ milestone: 56, windowDays: 56, views: 67, productTaps: 2, addToCarts: 1, verdict: 'KEEP' });
   });
 
+  it('kỳ đo bắt đầu đúng 00:00 giờ Việt Nam, không phải 00:00 UTC', async () => {
+    const a = await mkArticle('nua-dem', { publishedAt: ago(40) });
+    await events(a.id, 'ARTICLE_VIEW', 1, new Date('2017-06-02T16:59:59Z'));
+    await events(a.id, 'ARTICLE_VIEW', 10, new Date('2017-06-02T17:00:00Z'));
+    expect((await board()).by.get(a.id)).toMatchObject({ windowDays: 28, views: 10 });
+  });
+
+  it('nơi nào chưa đo lượt bấm đủ kỳ thì lượt xem ở đó không được tính là "không ai bấm"', async () => {
+    const mini90 = await mkArticle('mini-90');
+    const mini28 = await mkArticle('mini-28', { publishedAt: ago(35) });
+    const web90 = await mkArticle('web-90');
+    await events(mini90.id, 'ARTICLE_VIEW', 60, ago(3), 'ARTICLE', 'miniapp');
+    await events(mini28.id, 'ARTICLE_VIEW', 60, ago(3), 'ARTICLE', 'miniapp');
+    await events(web90.id, 'ARTICLE_VIEW', 60, ago(3));
+    const { by } = await board();
+    expect(by.get(mini90.id)).toMatchObject({ views: 60, verdict: 'NOT_ENOUGH_DATA', reasons: [{ code: 'TAPS_UNMEASURED' }] });
+    expect(by.get(mini28.id)).toMatchObject({ verdict: 'REFRESH', reasons: [{ code: 'NO_PRODUCT_TAP' }] });
+    expect(by.get(web90.id)).toMatchObject({ verdict: 'REFRESH', reasons: [{ code: 'NO_PRODUCT_TAP' }] });
+  });
+
   it('bài nhập từ blog giữ ngày đăng gốc: tuổi tính từ ngày vào hệ thống', async () => {
     const moved = await mkArticle('blog', { publishedAt: ago(900), createdAt: ago(10), contentUpdatedAt: ago(700), reviewedAt: null });
     const { by } = await board({});
@@ -91,14 +115,22 @@ describe('ArticleHealthService.board', () => {
     const mk = async (over: Partial<Parameters<typeof createOrder>[1]>) => {
       const o = await createOrder(prisma, { userId: buyer.id, createdAt: ago(5), contentSourceType: 'ARTICLE', contentSourceId: a.id, status: 'CONFIRMED', paymentMethod: 'ZALOPAY', paymentStatus: 'PAID', total: 10_000, subtotal: 10_000, ...over });
       orderIds.push(o.id);
+      return o;
     };
     const group = `grp-${randCode(8)}`;
-    await mk({ checkoutGroup: group });
+    const partlyReturned = await mk({ checkoutGroup: group });
+    await prisma.returnRequest.create({ data: { orderId: partlyReturned.id, userId: buyer.id, reason: 'x', status: 'APPROVED', refundAmount: 3_000, shippingRefund: 1_000 } });
     await mk({ checkoutGroup: group });
     await mk({ status: 'CANCELLED' });
     await mk({ createdAt: ago(95) });
     const { by } = await board();
-    expect(by.get(a.id)).toMatchObject({ orders: 1, revenue: 20_000 });
+    expect(by.get(a.id)).toMatchObject({ orders: 1, revenue: 16_000 });
+
+    const seen = await mkArticle('trung-don', { focusKeyword: `${tag} don` });
+    await events(seen.id, 'ARTICLE_VIEW', 80, ago(3));
+    const merged = (await board()).by;
+    expect(merged.get(seen.id)).toMatchObject({ verdict: 'MERGE', mergeInto: a.id });
+    expect(merged.get(a.id)).toMatchObject({ verdict: 'MERGE', mergeInto: null });
   });
 
   it('có dữ liệu Google: bài vắng trong bảng là 0 lượt hiện và có thể bị đề xuất ẩn; không có dữ liệu thì không bao giờ', async () => {

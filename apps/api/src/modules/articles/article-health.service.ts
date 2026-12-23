@@ -89,13 +89,15 @@ export class ArticleHealthService {
         orders: n?.orders ?? 0,
         revenue: n?.revenue ?? 0,
         google: pageOf(x.windowDays, x.a.slug),
+        measuredViews: n?.measured ?? 0,
+        recentOrders: n?.recentOrders ?? 0,
         recentViews: n?.recent ?? 0,
         recentClicks: pageOf(MIN_DAYS, x.a.slug)?.clicks ?? null,
       };
     });
     const results = judgeArticles(rows, thresholds);
     const items = rows
-      .map(({ focusKeyword: _k, productCount: _p, recentViews: _v, recentClicks: _c, ...row }): ArticleHealthRow => ({ ...row, ...results.get(row.id)! }))
+      .map(({ focusKeyword: _k, productCount: _p, measuredViews: _m, recentOrders: _o, recentViews: _v, recentClicks: _c, ...row }): ArticleHealthRow => ({ ...row, ...results.get(row.id)! }))
       .sort((x, y) => y.views - x.views || x.id.localeCompare(y.id));
     return { google: windows.some(([, w]) => w !== null), thresholds, items };
   }
@@ -106,25 +108,36 @@ export class ArticleHealthService {
     return Object.fromEntries(names.map((n, i) => [n, values[i]])) as unknown as HealthThresholds;
   }
 
-  /** Mỗi bài một mốc bắt đầu riêng, vẫn chỉ hai truy vấn. Luật đơn và doanh thu giống `ContentEventsService.stats`. */
+  /**
+   * Mỗi bài một mốc bắt đầu riêng, vẫn chỉ hai truy vấn. Luật đơn và doanh thu giống `ContentEventsService.stats`.
+   * `measured`: lượt xem ở nơi đã ghi được lượt bấm sản phẩm từ trước kỳ. Bản web và Mini App cũ không gửi lượt bấm của bài, nên lượt xem từ đó không có nghĩa là không ai bấm.
+   */
   private async counts(windows: { id: string; from: Date }[], recentFrom: Date, now: Date) {
-    type Counts = { views: number; taps: number; carts: number; recent: number; orders: number; revenue: number };
+    type Counts = { views: number; measured: number; taps: number; carts: number; recent: number; orders: number; recentOrders: number; revenue: number };
     const out = new Map<string, Counts>();
     if (windows.length === 0) return out;
     const w = Prisma.sql`unnest(${windows.map((x) => x.id)}::text[], ${windows.map((x) => x.from.toISOString())}::timestamp[]) AS w(id, since)`;
     const [events, orders] = await Promise.all([
-      this.prisma.$queryRaw<{ id: string; views: number; taps: number; carts: number; recent: number }[]>(Prisma.sql`
+      this.prisma.$queryRaw<{ id: string; views: number; measured: number; taps: number; carts: number; recent: number }[]>(Prisma.sql`
+        WITH tracked AS (
+          SELECT platform, MIN("createdAt") AS since FROM content_events
+          WHERE "contentType" = 'ARTICLE' AND kind IN ('PRODUCT_TAP', 'ADD_TO_CART')
+          GROUP BY platform
+        )
         SELECT w.id,
                COUNT(*) FILTER (WHERE e.kind = 'ARTICLE_VIEW')::int AS views,
+               COUNT(*) FILTER (WHERE e.kind = 'ARTICLE_VIEW' AND tracked.since <= w.since)::int AS measured,
                COUNT(*) FILTER (WHERE e.kind = 'PRODUCT_TAP')::int AS taps,
                COUNT(*) FILTER (WHERE e.kind = 'ADD_TO_CART')::int AS carts,
                COUNT(*) FILTER (WHERE e.kind = 'ARTICLE_VIEW' AND e."createdAt" >= ${recentFrom})::int AS recent
         FROM ${w}
         JOIN content_events e ON e."contentType" = 'ARTICLE' AND e."contentId" = w.id AND e."createdAt" >= w.since AND e."createdAt" <= ${now}
+        LEFT JOIN tracked ON tracked.platform = e.platform
         GROUP BY w.id`),
-      this.prisma.$queryRaw<{ id: string; orders: number; revenue: bigint }[]>(Prisma.sql`
+      this.prisma.$queryRaw<{ id: string; orders: number; recentOrders: number; revenue: bigint }[]>(Prisma.sql`
         SELECT w.id,
                COUNT(DISTINCT COALESCE(o."checkoutGroup", o.code))::int AS orders,
+               COUNT(DISTINCT COALESCE(o."checkoutGroup", o.code)) FILTER (WHERE o."createdAt" >= ${recentFrom})::int AS "recentOrders",
                COALESCE(SUM(o.total - COALESCE(pr.refund, 0)), 0)::bigint AS revenue
         FROM ${w}
         JOIN orders o ON o."contentSourceType" = 'ARTICLE' AND o."contentSourceId" = w.id AND o."createdAt" >= w.since AND o."createdAt" <= ${now}
@@ -136,8 +149,9 @@ export class ArticleHealthService {
         WHERE ${REVENUE_ORDER_SQL}
         GROUP BY w.id`),
     ]);
-    for (const e of events) out.set(e.id, { views: e.views, taps: e.taps, carts: e.carts, recent: e.recent, orders: 0, revenue: 0 });
-    for (const o of orders) out.set(o.id, { ...(out.get(o.id) ?? { views: 0, taps: 0, carts: 0, recent: 0 }), orders: o.orders, revenue: Number(o.revenue) });
+    for (const { id, ...e } of events) out.set(id, { ...e, orders: 0, recentOrders: 0, revenue: 0 });
+    for (const o of orders)
+      out.set(o.id, { ...(out.get(o.id) ?? { views: 0, measured: 0, taps: 0, carts: 0, recent: 0 }), orders: o.orders, recentOrders: o.recentOrders, revenue: Number(o.revenue) });
     return out;
   }
 }

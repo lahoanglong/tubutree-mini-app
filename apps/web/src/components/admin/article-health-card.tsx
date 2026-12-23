@@ -22,7 +22,7 @@ const PAGE = 50;
 
 /** Bảng "Sức khoẻ bài viết": mỗi bài đang đăng một đề xuất kèm lý do. Chỉ đề xuất; người quản trị tự sửa hoặc gỡ bài. */
 export function ArticleHealthCard({ onEdit }: { onEdit: (articleId: string) => void }) {
-  const q = useQuery({ queryKey: ['admin', 'article-health'], queryFn: fetchArticleHealth, staleTime: 60_000 });
+  const q = useQuery({ queryKey: ['admin', 'article-health'], queryFn: fetchArticleHealth, staleTime: 0 });
   return (
     <section aria-label="Sức khoẻ bài viết" className="flex flex-col gap-3 rounded-card border border-stone-200 bg-stone-0 p-4">
       <h2 className="text-sm font-semibold text-stone-900">Sức khoẻ bài viết</h2>
@@ -47,7 +47,8 @@ export function ArticleHealthCard({ onEdit }: { onEdit: (articleId: string) => v
 }
 
 function HealthList({ items, onEdit }: { items: ArticleHealthRow[]; onEdit: (articleId: string) => void }) {
-  const [filter, setFilter] = useState<HealthVerdict | null>(null);
+  const [picked, setFilter] = useState<HealthVerdict | null>(null);
+  const filter = items.some((r) => r.verdict === picked) ? picked : null;
   const [limit, setLimit] = useState(PAGE);
   const pick = (v: HealthVerdict | null) => {
     setFilter(v);
@@ -81,7 +82,7 @@ function HealthList({ items, onEdit }: { items: ArticleHealthRow[]; onEdit: (art
 
 function HealthRow({ row: r, onEdit }: { row: ArticleHealthRow; onEdit: (articleId: string) => void }) {
   const verdict = VERDICTS[rank(r.verdict)]!;
-  const age = [`Đăng ${r.ageDays} ngày`, r.unchangedDays < r.ageDays && `sửa ${r.unchangedDays} ngày trước`, `số liệu ${r.windowDays} ngày qua`].filter(Boolean).join(' · ');
+  const age = [`Đăng ${r.ageDays} ngày`, r.unchangedDays < r.ageDays && `sửa ${r.unchangedDays} ngày trước`, r.milestone ? `mốc ${r.milestone} ngày` : `số liệu ${r.windowDays} ngày qua`].filter(Boolean).join(' · ');
   const numbers = [
     r.google ? `Google hiện ${formatVnNumber(r.google.impressions)}, bấm ${formatVnNumber(r.google.clicks)}` : 'Google: chưa có dữ liệu',
     `Xem ${formatVnNumber(r.views)}`,

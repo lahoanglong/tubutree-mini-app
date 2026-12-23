@@ -2,6 +2,7 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { REVENUE_ORDER_SQL } from '../admin/admin-revenue';
+import { PUBLIC_PRODUCT_WHERE } from '../catalog/public-product';
 import { CONTENT_ID_RE, resolveContent } from './content-source';
 import type { ContentEventDto } from './dto/content-event.dto';
 
@@ -61,16 +62,24 @@ export class ContentEventsService {
 
   /**
    * Ghi một sự kiện. Nội dung không có hoặc chưa/không còn đăng thì bỏ qua êm (không lỗi, không hàng rác): người gửi ẩn danh không dò được mã nào có thật.
-   * Bấm sản phẩm / thêm giỏ chỉ ghi khi sản phẩm đó thật sự gắn trên video hoặc bài; mã sản phẩm lạ cũng bỏ qua êm.
+   * Bấm sản phẩm / thêm giỏ chỉ ghi khi sản phẩm đó gắn trên video hoặc bài. Bài còn vẽ món chèn bằng `{{product:slug}}` và món gợi ý theo từ khoá, không nằm
+   * trong `productIds`, nên với bài thì mọi món đang bán đều nhận. Mã sản phẩm lạ cũng bỏ qua êm.
    */
   async record(dto: ContentEventDto, userId: string | null, now = new Date()): Promise<void> {
     if (!CONTENT_ID_RE.test(dto.contentId)) return;
     const content = await resolveContent(this.prisma, dto.contentType, dto.contentId, now);
     if (!content) return;
-    if (PRODUCT_KINDS.has(dto.kind) && (!dto.productId || !content.productIds.includes(dto.productId))) return;
+    if (PRODUCT_KINDS.has(dto.kind) && !(await this.showsProduct(dto.contentType, content.productIds, dto.productId))) return;
     await this.prisma.contentEvent.create({
       data: { kind: dto.kind, contentType: dto.contentType, contentId: content.id, productId: dto.productId ?? null, userId, sessionId: dto.sessionId, platform: dto.platform },
     });
+  }
+
+  private async showsProduct(type: ContentEventDto['contentType'], attachedIds: readonly string[], productId: string | undefined): Promise<boolean> {
+    if (!productId) return false;
+    if (attachedIds.includes(productId)) return true;
+    if (type !== 'ARTICLE' || !CONTENT_ID_RE.test(productId)) return false;
+    return (await this.prisma.product.findFirst({ where: { id: productId, ...PUBLIC_PRODUCT_WHERE }, select: { id: true } })) !== null;
   }
 
   /**

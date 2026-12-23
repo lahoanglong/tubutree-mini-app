@@ -125,9 +125,19 @@ export function autoInsertedSlugs(html: string, suggested: readonly ProductCardD
  * Thân bài Cẩm nang, vẽ ở máy chủ từ HTML đã lưu. HTML được đọc lại qua `parseArticleHtml` (danh sách thẻ và thuộc tính cho phép) rồi dựng bằng React:
  * chữ và thuộc tính đều được React thoát, không dùng dangerouslySetInnerHTML, nên dù dữ liệu trong DB bị sửa tay cũng không chạy được mã.
  * Đoạn chỉ có `{{product:<slug>}}` thành thẻ sản phẩm lấy từ `products` (theo slug). Slug không có trong `products` (ẩn, ngừng bán, chưa tải được) thì bỏ cả đoạn:
- * không để lại chữ `{{product:…}}` hay chỗ trống.
+ * không để lại chữ `{{product:…}}` hay chỗ trống. `articleSlug` để đo lượt bấm sản phẩm của bài; xem trước ở admin không truyền nên không đo.
  */
-export function ArticleBody({ html, products, suggested }: { html: string; products?: ReadonlyMap<string, ProductCardData>; suggested?: readonly ProductCardData[] }) {
+export function ArticleBody({
+  html,
+  products,
+  suggested,
+  articleSlug,
+}: {
+  html: string;
+  products?: ReadonlyMap<string, ProductCardData>;
+  suggested?: readonly ProductCardData[];
+  articleSlug?: string;
+}) {
   let slot = 0;
   const nodes = parseArticleHtml(html);
   const { idOf } = headingIndex(nodes);
@@ -137,7 +147,7 @@ export function ArticleBody({ html, products, suggested }: { html: string; produ
     return (
       <div data-testid="article-body">
         {auto.map((part, i) =>
-          'nodes' in part ? <Fragment key={i}>{renderNodes(part.nodes, `n${i}.`, idOf)}</Fragment> : <ArticleProductSlot key={i} product={part.product} position={++slot} hint={fillWebCopy('guide.slotHint')} />,
+          'nodes' in part ? <Fragment key={i}>{renderNodes(part.nodes, `n${i}.`, idOf)}</Fragment> : <ArticleProductSlot key={i} product={part.product} position={++slot} hint={fillWebCopy('guide.slotHint')} articleSlug={articleSlug} />,
         )}
       </div>
     );
@@ -147,7 +157,7 @@ export function ArticleBody({ html, products, suggested }: { html: string; produ
       {blocks.map((block, i) => {
         if (block.kind === 'nodes') return <Fragment key={i}>{renderNodes(block.nodes, `n${i}.`, idOf)}</Fragment>;
         const product = products?.get(block.slug);
-        return product ? <ArticleProductSlot key={i} product={product} position={++slot} /> : null;
+        return product ? <ArticleProductSlot key={i} product={product} position={++slot} articleSlug={articleSlug} /> : null;
       })}
     </div>
   );

@@ -16,7 +16,11 @@ vi.mock('../services/content-tracker', () => ({ trackContent: mocks.track }));
 vi.mock('../utils/haptic', () => ({ haptic: vi.fn() }));
 vi.mock('../components/share-sheet', () => ({ useShareWithFallback: () => mocks.share }));
 vi.mock('../components/ui/product-card', () => ({
-  ProductCard: ({ product }: { product: { name: string } }) => <div data-testid="product-card">{product.name}</div>,
+  ProductCard: ({ product, onOpen }: { product: { name: string }; onOpen?: () => void }) => (
+    <div data-testid="product-card" onClick={onOpen}>
+      {product.name}
+    </div>
+  ),
 }));
 
 import GuideArticlePage from './guide-article';
@@ -230,6 +234,17 @@ describe('Cẩm nang (Mini): đọc bài', () => {
     );
     await screen.findByRole('heading', { level: 1, name: 'Cách rửa rau củ sạch' });
     expect(mocks.track).toHaveBeenCalledTimes(1);
+  });
+
+  it('mở sản phẩm ở thẻ giữa bài và ở khối cuối bài đều ghi PRODUCT_TAP của bài', async () => {
+    route({ ...DETAIL, products: [product('nuoc-rua-rau'), product('khan-lau')] });
+    renderPage();
+    await screen.findByText('SP khan-lau');
+    mocks.track.mockClear();
+    fireEvent.click(within(screen.getByTestId('guide-body')).getByTestId('product-card'));
+    fireEvent.click(within(screen.getByTestId('guide-products')).getByTestId('product-card'));
+    const tap = (productId: string) => [{ kind: 'PRODUCT_TAP', contentType: 'ARTICLE', contentId: 'rua-rau', productId }];
+    expect(mocks.track.mock.calls).toEqual([tap('nuoc-rua-rau'), tap('khan-lau')]);
   });
 
   it('bài không có (404): không ghi lượt xem', async () => {

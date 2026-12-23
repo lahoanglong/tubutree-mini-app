@@ -13,7 +13,10 @@ export interface SearchWindow {
  * khi nhánh đó vào main thì viết một lớp đọc bảng ấy và thay `NoArticleSearchStats` trong ArticlesModule.
  */
 export abstract class ArticleSearchStats {
-  /** Kỳ `days` ngày gần nhất tính tới `now`. Trả null khi dữ liệu đã nhập không phủ đủ kỳ: null chặn đề xuất ẩn bài, 0 thì không. */
+  /**
+   * Kỳ `days` ngày gần nhất. Search Console trễ 2–3 ngày nên kỳ đủ `days` ngày, kết thúc cách `now` tối đa 4 ngày, vẫn là phủ đủ.
+   * Trả null khi dữ liệu đã nhập không phủ đủ kỳ: null chặn đề xuất ẩn bài, 0 thì không.
+   */
   abstract window(days: number, now: Date): Promise<SearchWindow | null>;
 }
 

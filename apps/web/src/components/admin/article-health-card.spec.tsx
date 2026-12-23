@@ -16,6 +16,7 @@ const row = (id: string, over: Partial<ArticleHealthRow> = {}): ArticleHealthRow
   title: `Bài ${id}`,
   ageDays: 120,
   unchangedDays: 120,
+  milestone: 90,
   windowDays: 90,
   views: 1_200,
   productTaps: 30,
@@ -51,14 +52,14 @@ describe('ArticleHealthCard (admin Sức khoẻ bài viết)', () => {
   it('mỗi bài có đề xuất, đủ các lý do, tuổi, kỳ đo và số liệu trong kỳ', async () => {
     const c = await mount([LOW]);
     const text = c.querySelector('[data-testid="article-health-list"]')!.textContent!;
-    for (const want of ['Bài sua', 'Làm mới', 'Google hiện 1.200 lần.', 'Chưa ai bấm sản phẩm.', 'Đăng 120 ngày', 'số liệu 90 ngày qua', 'Google hiện 5.000', 'bấm 210', 'Xem 1.200', 'Bấm sản phẩm 30', 'Thêm giỏ 4', 'Đơn 2', '350.000đ'])
+    for (const want of ['Bài sua', 'Làm mới', 'Google hiện 1.200 lần.', 'Chưa ai bấm sản phẩm.', 'Đăng 120 ngày', 'mốc 90 ngày', 'Google hiện 5.000', 'bấm 210', 'Xem 1.200', 'Bấm sản phẩm 30', 'Thêm giỏ 4', 'Đơn 2', '350.000đ'])
       expect(text).toContain(want);
     expect(text).not.toContain('sửa');
   });
 
   it('bài đã sửa sau khi đăng thì nói lần sửa gần nhất', async () => {
-    const c = await mount([row('x', { unchangedDays: 30, windowDays: 28 })]);
-    expect(c.textContent).toContain('Đăng 120 ngày · sửa 30 ngày trước · số liệu 28 ngày qua');
+    const c = await mount([row('x', { unchangedDays: 30, milestone: 28, windowDays: 28 })]);
+    expect(c.textContent).toContain('Đăng 120 ngày · sửa 30 ngày trước · mốc 28 ngày');
   });
 
   it('việc cần làm đứng trước: gộp, làm mới, ẩn, giữ, chưa đủ dữ liệu', async () => {
@@ -75,6 +76,26 @@ describe('ArticleHealthCard (admin Sức khoẻ bài viết)', () => {
     click(byText(c, 'button', 'Tất cả (2)'));
     await flush();
     expect(titles(c)).toHaveLength(2);
+  });
+
+  it('đang lọc mà loại đó hết bài sau khi tải lại thì về Tất cả, không để danh sách trống', async () => {
+    mocks.fetch.mockResolvedValueOnce({ google: true, items: [row('giu'), LOW] });
+    const client = newTestClient();
+    mounted = render(<ArticleHealthCard onEdit={mocks.edit} />, client);
+    await flush();
+    const c = mounted.container;
+    click(byText(c, 'button', 'Làm mới (1)'));
+    mocks.fetch.mockResolvedValue({ google: true, items: [row('giu'), row('sua')] });
+    await client.invalidateQueries();
+    await flush();
+    expect(titles(c)).toHaveLength(2);
+    expect(byText(c, 'button', 'Tất cả (2)')!.getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('chưa tới mốc 28 ngày thì nói số liệu 28 ngày qua, không nêu mốc', async () => {
+    const c = await mount([row('moi', { ageDays: 5, unchangedDays: 5, milestone: null, windowDays: 28, verdict: 'NOT_ENOUGH_DATA' })]);
+    expect(c.textContent).toContain('Đăng 5 ngày · số liệu 28 ngày qua');
+    expect(c.textContent).not.toContain('mốc');
   });
 
   it('thiếu dữ liệu Google thì nói rõ ở đầu bảng và ở từng bài; có thì không', async () => {
