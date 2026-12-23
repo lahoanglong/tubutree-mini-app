@@ -1,0 +1,317 @@
+import { randomInt } from 'node:crypto';
+import { HttpException } from '@nestjs/common';
+import { Test, type TestingModule } from '@nestjs/testing';
+import { FLOWER_STOREFRONT_SLUG, FLOWER_ZONE_FLAG } from '@tubutree/shared-types';
+import { PrismaModule } from '../../src/prisma/prisma.module';
+import { PrismaService } from '../../src/prisma/prisma.service';
+import { SystemConfigService } from '../../src/modules/system-config/system-config.service';
+import { AnalyticsEventsService } from '../../src/modules/analytics/analytics-events.service';
+import { CartService } from '../../src/modules/cart/cart.service';
+import { ZONE_HCM_EXCLUDED_WARDS_KEY } from '../../src/modules/catalog/zone-storefronts';
+import { CheckoutService } from '../../src/modules/checkout/checkout.service';
+import { CouponsService } from '../../src/modules/coupons/coupons.service';
+import { PricingService } from '../../src/modules/pricing/pricing.service';
+import { LoyaltyService } from '../../src/modules/loyalty/loyalty.service';
+import { NotificationsService } from '../../src/modules/notifications/notifications.service';
+import { PancakeOrderService } from '../../src/modules/integrations/pancake/pancake-order.service';
+import { GomdonOrderService } from '../../src/modules/integrations/gomdon/gomdon-order.service';
+import { AffiliateService } from '../../src/modules/affiliate/affiliate.service';
+import { RewardPointsService } from '../../src/modules/wallet/reward-points.service';
+import { WalletService } from '../../src/modules/wallet/wallet.service';
+import { WalletLedgerService } from '../../src/modules/wallet/wallet-ledger.service';
+import { ComboService } from '../../src/modules/storefront/combo.service';
+import { FlashSaleService } from '../../src/modules/flash-sale/flash-sale.service';
+import { LifecycleService } from '../../src/modules/lifecycle/lifecycle.service';
+import { CashbackService } from '../../src/modules/cashback/cashback.service';
+import { CashbackProviderRegistry } from '../../src/modules/cashback/providers/cashback-provider.registry';
+import { OrderReversalService } from '../../src/modules/orders/order-reversal.service';
+import { OrderStatusService } from '../../src/modules/orders/order-status.service';
+import { OrdersService } from '../../src/modules/orders/orders.service';
+import { PendingPaymentExpiryCron } from '../../src/modules/orders/pending-payment-expiry.cron';
+import { FLASH_HOLD_BANK_TRANSFER_GRACE_MS } from '../../src/modules/orders/pending-payment-ttl';
+import { AdminService } from '../../src/modules/admin/admin.service';
+import { MerchantFulfilmentService } from '../../src/modules/merchant/merchant-fulfilment.service';
+import { buildFlowerReconciliation } from '../../src/modules/flower-partner/flower-reconcile';
+import { createUser, pinConfig, randCode, setConfig, warmPool } from './helpers';
+
+const FLAG = 'checkout.partner_transfer_enabled';
+const SLUGS = 'checkout.partner_transfer_slugs';
+const HOUR = 3_600_000;
+
+/**
+ * Chuyển khoản trước cho đơn chỉ gồm một đối tác trong danh sách cho phép (cờ checkout.partner_transfer_enabled), trên Postgres thật với các service
+ * tiền là bản thật: trả đủ, trả thiếu, trả trễ, huỷ sau khi trả, đơn trộn hai nơi giao, bảng tiền phải trả đối tác, và cờ tắt như trước.
+ */
+describe('Chuyển khoản trước cho đơn hoa (real Postgres)', () => {
+  let moduleRef: TestingModule;
+  let prisma: PrismaService;
+  let config: SystemConfigService;
+  let checkout: CheckoutService;
+  let cart: CartService;
+  let orders: OrdersService;
+  let admin: AdminService;
+  let fulfilment: MerchantFulfilmentService;
+  let cron: PendingPaymentExpiryCron;
+  let store: { id: string; ownerUserId: string };
+  let otherStore: { id: string; ownerUserId: string };
+  let adminId = '';
+  const notify = jest.fn().mockResolvedValue(true);
+  const restores: (() => Promise<void>)[] = [];
+
+  beforeAll(async () => {
+    moduleRef = await Test.createTestingModule({
+      imports: [PrismaModule],
+      providers: [
+        SystemConfigService, AnalyticsEventsService, CartService, CheckoutService, CouponsService, PricingService, LoyaltyService, AffiliateService,
+        RewardPointsService, WalletService, WalletLedgerService, CashbackService, ComboService, FlashSaleService, OrderReversalService,
+        { provide: NotificationsService, useValue: { notify, notifySafe: notify } },
+        { provide: PancakeOrderService, useValue: { enqueuePush: jest.fn().mockResolvedValue(undefined) } },
+        { provide: GomdonOrderService, useValue: { isRecyclingEnabled: jest.fn().mockResolvedValue(false), enqueuePush: jest.fn() } },
+        { provide: LifecycleService, useValue: { notifyWishlistPriceDrop: jest.fn().mockResolvedValue(undefined) } },
+        { provide: CashbackProviderRegistry, useValue: { all: () => [] } },
+      ],
+    }).compile();
+    await moduleRef.init();
+    prisma = moduleRef.get(PrismaService);
+    await warmPool(prisma);
+    config = moduleRef.get(SystemConfigService);
+    checkout = moduleRef.get(CheckoutService);
+    cart = moduleRef.get(CartService);
+    const loyalty = moduleRef.get(LoyaltyService);
+    const affiliate = moduleRef.get(AffiliateService);
+    const reversal = moduleRef.get(OrderReversalService);
+    const notifications = moduleRef.get(NotificationsService);
+    const status = new OrderStatusService(prisma, loyalty, affiliate, notifications, reversal, undefined, moduleRef.get(AnalyticsEventsService));
+    orders = new OrdersService(prisma, loyalty, cart, notifications, config, affiliate, reversal, undefined, status);
+    fulfilment = new MerchantFulfilmentService(prisma, status, notifications, config);
+    admin = new AdminService(prisma, config, loyalty, affiliate, notifications, reversal, status, {} as never, {} as never, {} as never, fulfilment);
+    cron = new PendingPaymentExpiryCron(prisma, config, status);
+
+    adminId = (await createUser(prisma, { role: 'ADMIN' })).id;
+    store = await shop(FLOWER_STOREFRONT_SLUG);
+    otherStore = await shop(`itpt-${randCode(8).toLowerCase()}`);
+    restores.push(await pinConfig(prisma, FLOWER_ZONE_FLAG, true));
+    restores.push(await pinConfig(prisma, ZONE_HCM_EXCLUDED_WARDS_KEY, ['84_VN7926740']));
+    restores.push(await pinConfig(prisma, FLAG, true));
+    restores.push(await pinConfig(prisma, SLUGS, [FLOWER_STOREFRONT_SLUG]));
+    await setConfig(prisma, 'merchant.settlement_hold_days', 7);
+  });
+
+  afterAll(async () => {
+    for (const restore of restores.reverse()) await restore();
+    // Đơn đã trỏ tới gian hàng nên không xoá: trả lại slug cho spec khác.
+    if (store) await prisma.storefront.update({ where: { id: store.id }, data: { slug: `it-hoa-${randCode(8).toLowerCase()}` } });
+    await moduleRef?.close();
+  });
+
+  beforeEach(async () => {
+    notify.mockClear();
+    await config.set(FLAG, true as never, 'it');
+    await config.set(SLUGS, [FLOWER_STOREFRONT_SLUG] as never, 'it');
+  });
+
+  async function shop(slug: string) {
+    const owner = await createUser(prisma, { role: 'DEALER' });
+    const s = await prisma.storefront.create({
+      data: { type: 'MERCHANT', slug, title: slug, ownerUserId: owner.id, isPublished: true, publishedAt: new Date(), commissionPct: 0.2, shippingFee: 30_000 },
+    });
+    return { id: s.id, ownerUserId: owner.id };
+  }
+
+  async function variation(price: number, storefrontId: string | null) {
+    const tag = randCode(8);
+    const p = await prisma.product.create({
+      data: {
+        pancakeId: storefrontId ? null : `itpt-p-${tag}`,
+        storefrontId,
+        fulfilment: storefrontId ? 'MERCHANT' : 'TUBU',
+        approvalStatus: 'APPROVED',
+        approvedAt: new Date(),
+        brand: 'IT',
+        slug: `itpt-${tag.toLowerCase()}`,
+        name: `SP ${tag}`,
+        description: 'IT',
+        basePrice: price,
+        variations: { create: { pancakeId: storefrontId ? null : `itpt-v-${tag}`, sku: `ITPT-${tag}`, name: 'Mặc định', attributes: {}, retailPrice: price, stock: 10 } },
+      },
+      include: { variations: true },
+    });
+    return p.variations[0]!.id;
+  }
+
+  async function buyer(variationIds: string[]) {
+    const phone = `09${String(randomInt(0, 100_000_000)).padStart(8, '0')}`;
+    const u = await createUser(prisma, { phone, walletBalance: 0 });
+    const addr = await prisma.address.create({
+      data: { userId: u.id, recipient: 'Khach IT', phone, province: 'TP. Ho Chi Minh', provinceCode: '84_VN79', district: '', districtCode: '', ward: 'Phuong Ben Nghe', wardCode: '84_VN79_IT', street: '1 IT' },
+    });
+    for (const id of variationIds) await cart.addItem(u.id, id, 1);
+    return { userId: u.id, addressId: addr.id };
+  }
+
+  const vnDay = (offset: number) => new Date(Date.now() + 7 * HOUR + offset * 24 * HOUR).toISOString().slice(0, 10);
+  const flower = () => ({ recipientName: 'Lan', recipientPhone: '0912345678', deliveryDate: vnDay(1), deliverySlot: '08:00-10:00' });
+  const slotStart = (f: { deliveryDate: string; deliverySlot: string }) => new Date(`${f.deliveryDate}T${f.deliverySlot.slice(0, 5)}:00+07:00`).getTime();
+  const messageOf = (e: unknown) => (e instanceof HttpException ? ((e.getResponse() as { message?: string }).message ?? e.message) : String(e));
+  const told = (userId: string, template: string) => notify.mock.calls.filter((c) => c[0] === userId && c[1] === template);
+  const read = (id: string) => prisma.order.findUniqueOrThrow({ where: { id }, include: { items: true } });
+  const refunds = (orderId: string) => prisma.orderCustomerRefund.findMany({ where: { orderId } });
+  const walletOf = async (id: string) => (await prisma.user.findUniqueOrThrow({ where: { id } })).walletBalance;
+  const shopRow = async (orderId: string) => (await fulfilment.listOrders(store.ownerUserId, undefined, 1, 100)).data.find((o) => o.id === orderId);
+
+  async function placed(price = 650_000, f = flower()) {
+    const variationId = await variation(price, store.id);
+    const b = await buyer([variationId]);
+    const res = await checkout.placeOrder(b.userId, { addressId: b.addressId, paymentMethod: 'BANK_TRANSFER', flower: f } as never, `itpt-${randCode(16)}`);
+    const order = await prisma.order.findFirstOrThrow({ where: { code: res.code } });
+    return { ...b, variationId, order };
+  }
+
+  it('chưa trả: chờ tiền, hạn sớm hơn khung giao cả khi cộng ân hạn, tiệm không được báo và không thấy đơn', async () => {
+    const f = flower();
+    const { order, userId } = await placed(650_000, f);
+    expect(order).toMatchObject({ status: 'PENDING_PAYMENT', paymentStatus: 'UNPAID', paymentMethod: 'BANK_TRANSFER', fulfiller: 'MERCHANT', total: 680_000 });
+    expect(order.paymentHoldUntil!.getTime()).toBeGreaterThan(Date.now());
+    expect(order.paymentHoldUntil!.getTime() + FLASH_HOLD_BANK_TRANSFER_GRACE_MS).toBeLessThan(slotStart(f));
+    expect(told(store.ownerUserId, 'MERCHANT_ORDER_NEW')).toHaveLength(0);
+    expect(told(userId, 'ORDER_AWAITING_PAYMENT')).toHaveLength(1);
+    expect(await shopRow(order.id)).toBeUndefined();
+    await expect(fulfilment.accept(store.ownerUserId, order.id)).rejects.toThrow('Không tìm thấy');
+  });
+
+  it('trả đủ: đơn xác nhận, tiệm được báo đúng một lần, bảng tiền Tubu trả tiệm = hàng + phí giao − phí sàn', async () => {
+    const { order } = await placed();
+    await Promise.all([admin.confirmOrderPayment(adminId, order.id, { amount: 680_000 }), admin.confirmOrderPayment(adminId, order.id, { amount: 680_000 })]);
+    expect(await read(order.id)).toMatchObject({ status: 'CONFIRMED', paymentStatus: 'PAID' });
+    expect(told(store.ownerUserId, 'MERCHANT_ORDER_NEW')).toHaveLength(1);
+    expect(await shopRow(order.id)).toBeDefined();
+
+    await fulfilment.accept(store.ownerUserId, order.id);
+    await fulfilment.ship(store.ownerUserId, order.id, { carrier: 'Tiệm giao', trackingCode: 'IT1' });
+    await fulfilment.deliver(store.ownerUserId, order.id);
+    await prisma.order.update({ where: { id: order.id }, data: { deliveredAt: new Date(Date.now() - 10 * 24 * HOUR) } });
+    const line = (await fulfilment.statementFor(store.id)).lines.find((l) => l.orderId === order.id)!;
+    expect(line).toMatchObject({ goodsAmount: 650_000, shippingFee: 30_000, commissionAmount: 130_000, codCollected: 0, netAmount: 550_000 });
+    expect(buildFlowerReconciliation([await read(order.id)]).totals).toMatchObject({ codCollected: 0, netAmount: 550_000 });
+  });
+
+  it('trả tiền muộn hơn lúc đặt: hạn xác nhận của tiệm tính từ lúc nhận tiền', async () => {
+    const { order } = await placed();
+    await prisma.order.update({ where: { id: order.id }, data: { createdAt: new Date(Date.now() - 20 * 24 * HOUR) } });
+    await admin.confirmOrderPayment(adminId, order.id);
+    const overdue = async () => (await fulfilment.overdueOrders(await fulfilment.slaConfig(), new Date())).some((o) => o.id === order.id);
+    const row = (await shopRow(order.id))!;
+    expect(row.sla.state).toBeNull();
+    expect('paidAt' in row || 'paymentHoldUntil' in row).toBe(false);
+    expect(await overdue()).toBe(false);
+    await prisma.order.update({ where: { id: order.id }, data: { paidAt: new Date(Date.now() - 19 * 24 * HOUR) } });
+    expect((await shopRow(order.id))!.sla.state).toBe('CONFIRM_OVERDUE');
+    expect(await overdue()).toBe(true);
+  });
+
+  it('trả thiếu: không xác nhận được, tiệm chưa được báo; khách huỷ rồi ghi số đã nhận thì vào danh sách chờ hoàn đúng số đó', async () => {
+    const { order, userId } = await placed();
+    await expect(admin.confirmOrderPayment(adminId, order.id, { amount: 500_000 })).rejects.toThrow('chưa xác nhận thanh toán được');
+    expect(await read(order.id)).toMatchObject({ status: 'PENDING_PAYMENT', paymentStatus: 'UNPAID' });
+    await orders.cancel(userId, order.code);
+    expect(await refunds(order.id)).toHaveLength(0);
+    await admin.confirmOrderPayment(adminId, order.id, { amount: 500_000 });
+    expect(await refunds(order.id)).toEqual([expect.objectContaining({ amount: 500_000, status: 'PENDING', method: 'MANUAL_TRANSFER', kind: 'LATE_PAYMENT' })]);
+    expect(notify.mock.calls.filter((c) => c[0] === store.ownerUserId)).toHaveLength(0);
+  });
+
+  it('trả trễ: còn ân hạn thì chưa huỷ; quá ân hạn thì tự huỷ, trả tồn, không báo tiệm; tiền về sau vào danh sách chờ hoàn', async () => {
+    const { order, userId, variationId } = await placed();
+    const hold = order.paymentHoldUntil!.getTime();
+    await cron.expireFlashHolds(new Date(hold + FLASH_HOLD_BANK_TRANSFER_GRACE_MS - 1_000));
+    expect((await read(order.id)).status).toBe('PENDING_PAYMENT');
+    await cron.expireFlashHolds(new Date(hold + FLASH_HOLD_BANK_TRANSFER_GRACE_MS + 1_000));
+    expect((await read(order.id)).status).toBe('CANCELLED');
+    expect((await prisma.variation.findUniqueOrThrow({ where: { id: variationId } })).stock).toBe(10);
+    const last = await prisma.orderStatusHistory.findFirstOrThrow({ where: { orderId: order.id, toStatus: 'CANCELLED' } });
+    expect(last.note).not.toContain('Giờ vàng');
+    expect(await shopRow(order.id)).toBeUndefined();
+
+    await admin.confirmOrderPayment(adminId, order.id);
+    expect(await read(order.id)).toMatchObject({ status: 'CANCELLED', paymentStatus: 'UNPAID' });
+    expect(await refunds(order.id)).toEqual([expect.objectContaining({ amount: 680_000, status: 'PENDING', kind: 'LATE_PAYMENT' })]);
+    expect(notify.mock.calls.filter((c) => c[0] === store.ownerUserId)).toHaveLength(0);
+    expect(await walletOf(userId)).toBe(0);
+  });
+
+  it.each(['tiệm huỷ', 'khách huỷ'])('huỷ sau khi trả (%s): đủ tiền vào danh sách chờ hoàn, không tự cộng Ví, admin được báo, tiệm không được trả', async (who) => {
+    const { order, userId } = await placed();
+    await admin.confirmOrderPayment(adminId, order.id);
+    if (who === 'tiệm huỷ') await fulfilment.cancel(store.ownerUserId, order.id, 'Hết hoa');
+    else await orders.cancel(userId, order.code);
+    expect(await read(order.id)).toMatchObject({ status: 'CANCELLED', paymentStatus: 'REFUNDED' });
+    expect(await refunds(order.id)).toEqual([expect.objectContaining({ amount: 680_000, status: 'PENDING', method: 'MANUAL_TRANSFER', kind: 'CANCEL', bankAccountNo: null })]);
+    expect(await walletOf(userId)).toBe(0);
+    expect(told(adminId, 'OPS_REFUND_ALERT')).toHaveLength(1);
+    expect(told(store.ownerUserId, 'MERCHANT_ORDER_CANCELLED')).toHaveLength(who === 'khách huỷ' ? 1 : 0);
+    expect((await fulfilment.statementFor(store.id)).lines.some((l) => l.orderId === order.id)).toBe(false);
+  });
+
+  it('khách tự chọn Ví lúc huỷ: giữ lựa chọn của khách, cộng Ví ngay một lần', async () => {
+    const { order, userId } = await placed();
+    await admin.confirmOrderPayment(adminId, order.id);
+    await orders.cancel(userId, order.code, { refundMethod: 'WALLET' } as never);
+    expect(await walletOf(userId)).toBe(680_000);
+    expect((await refunds(order.id)).filter((r) => r.status === 'PENDING')).toHaveLength(0);
+  });
+
+  /** Lý do chặn từng cách trả ở báo giá và ở đặt đơn cho cùng một giỏ. */
+  async function reasons(variationIds: string[], f?: object) {
+    const b = await buyer(variationIds);
+    const q = await checkout.quote(b.userId, { addressId: b.addressId } as never);
+    const ask = async (method: string): Promise<[string | null, string | null]> => {
+      const placedReason = await checkout
+        .placeOrder(b.userId, { addressId: b.addressId, paymentMethod: method, ...(f ? { flower: f } : {}) } as never, `itpt-${randCode(16)}`)
+        .then(() => null, messageOf);
+      return [q.blockedPaymentMethods[method] ?? null, placedReason];
+    };
+    return { zalopay: await ask('ZALOPAY'), transfer: await ask('BANK_TRANSFER') };
+  }
+
+  it('đơn trộn hai nơi giao, đối tác ngoài danh sách: vẫn chặn, báo giá và đặt đơn cùng một câu', async () => {
+    const hoa = await variation(650_000, store.id);
+    const tubu = await variation(60_000, null);
+    const khac = await variation(650_000, otherStore.id);
+    for (const lines of [[hoa, tubu], [hoa, khac]]) {
+      const r = await reasons(lines, flower());
+      expect(r.transfer[0]).toContain('nhiều nơi giao');
+      expect(r.transfer[1]).toBe(r.transfer[0]);
+    }
+    const other = await reasons([khac]);
+    expect(other.transfer[0]).toContain('đối tác tự giao');
+    expect(other.transfer[1]).toBe(other.transfer[0]);
+    const only = await reasons([hoa], flower());
+    expect(only.transfer).toEqual([null, null]);
+    expect(only.zalopay[0]).toContain('đối tác tự giao');
+    expect(only.zalopay[1]).toBe(only.zalopay[0]);
+  });
+
+  it.each([
+    ['cờ tắt', false, [FLOWER_STOREFRONT_SLUG]],
+    ['danh sách rỗng', true, []],
+  ])('%s: chuyển khoản vẫn bị chặn đúng câu cũ, COD vẫn báo tiệm ngay', async (_name, on, slugs) => {
+    await config.set(FLAG, on as never, 'it');
+    await config.set(SLUGS, slugs as never, 'it');
+    const hoa = await variation(450_000, store.id);
+    const old = 'Hàng do gian hàng đối tác tự giao chỉ thanh toán được khi nhận hàng (COD) hoặc bằng Ví Tubu.';
+    expect((await reasons([hoa], flower())).transfer).toEqual([old, old]);
+    const b = await buyer([hoa]);
+    const res = await checkout.placeOrder(b.userId, { addressId: b.addressId, paymentMethod: 'COD', flower: flower() } as never, `itpt-${randCode(16)}`);
+    expect(await prisma.order.findFirstOrThrow({ where: { code: res.code } })).toMatchObject({ status: 'CONFIRMED', paymentHoldUntil: null });
+    expect(told(store.ownerUserId, 'MERCHANT_ORDER_NEW')).toHaveLength(1);
+  });
+
+  it('tắt cờ khi đơn đã đặt: đơn đó vẫn trả được, tiệm được báo, huỷ vẫn vào danh sách chờ hoàn', async () => {
+    const { order } = await placed();
+    await config.set(FLAG, false as never, 'it');
+    await admin.confirmOrderPayment(adminId, order.id);
+    expect(told(store.ownerUserId, 'MERCHANT_ORDER_NEW')).toHaveLength(1);
+    await fulfilment.cancel(store.ownerUserId, order.id, 'Hết hoa');
+    expect(await refunds(order.id)).toEqual([expect.objectContaining({ amount: 680_000, status: 'PENDING' })]);
+  });
+});

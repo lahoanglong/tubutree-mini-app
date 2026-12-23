@@ -27,6 +27,7 @@ import { refundNote } from './order-returns.service';
 import { pendingPaymentDeadlines } from './pending-payment-ttl';
 import { cancelHandover } from './order-transition';
 import { notifyMerchantOwner } from './merchant-order-notify';
+import { isPartnerPrepaid } from './partner-prepaid';
 import { QUEUE_GOMDON_PUSH } from '../../jobs/queues';
 import { enqueueGomdonCancel } from '../integrations/gomdon/gomdon-queue';
 import { toPublicCart } from '../checkout/checkout-split';
@@ -631,6 +632,8 @@ export class OrdersService {
     // D2: khách chọn nhận tiền hoàn về Ví (ngay) hay tài khoản ngân hàng (admin chuyển tay). Kiểm trước tx để báo lỗi
     // nhập liệu sớm; chỉ có tác dụng khi đơn thật sự đã thanh toán (guard PAID→REFUNDED trong reverseFinancials).
     const destination = parseRefundDestination(refundInput, order.paymentMethod);
+    // Đơn đối tác chuyển khoản trước: khách chưa chọn nơi nhận thì để trống cho reverseFinancials ghi khoản chờ hoàn, không mặc định Ví.
+    const destinationOpt = refundInput.refundMethod || !isPartnerPrepaid(order) ? { destination } : {};
     let reversed: ReversalResult | null = null;
     // D1: đơn đã lên Pancake → huỷ bên Pancake TRƯỚC; Pancake đã gửi hàng thì dừng ở đây (đồng bộ trạng thái, báo
     // khách liên hệ CSKH); không hỏi được Pancake thì cũng dừng ("Kho chưa phản hồi…") — webhook "Đã gửi hàng" có thể
@@ -677,7 +680,7 @@ export class OrdersService {
       // OrderStatusService (xem order-reversal.service.ts), tránh chép tay lệch nhau (P0-4
       // trong docs/2026-09-08-review-progress.md). Hoàn tiền quyết bằng guard PAID→REFUNDED
       // trong reverseFinancials (DB quyết, không phải paymentStatus của bản đọc).
-      reversed = await this.reversal.reverseFinancials(tx, current, { destination, ...(standardPointsExpiresAt ? { standardPointsExpiresAt } : {}) });
+      reversed = await this.reversal.reverseFinancials(tx, current, { ...destinationOpt, ...(standardPointsExpiresAt ? { standardPointsExpiresAt } : {}) });
       return true;
     }).catch(async (err: unknown) => {
       // Pancake đã huỷ đơn ở bước trên mà tx này không huỷ được (vừa PAID/giao vận, hay lỗi DB): để lại dấu cho CSKH; lỗi trả khách giữ nguyên.
@@ -729,10 +732,10 @@ export class OrdersService {
     // cho một thao tác thực ra đã thành công. Nhất quán với requestReturn() bên dưới.
     const refund = (reversed as ReversalResult | null)?.refund ?? null;
     const bank = destination.method === 'BANK' ? { bankName: destination.bank.bankName, bankAccountNo: destination.bank.accountNumber } : null;
-    if (refund?.to === 'BANK' && bank) {
+    if (refund?.to === 'BANK' && (bank || refund.awaitingDestination)) {
       await announceBankRefund(
         { prisma: this.prisma, notifications: this.notifications, logger: this.logger },
-        { orderCode: code, amount: refund.amount, userId, ...bank },
+        { orderCode: code, amount: refund.amount, userId, ...(bank ?? { bankName: null, bankAccountNo: null }) },
         { notifyCustomer: false },
       );
     }
