@@ -52,7 +52,8 @@ export default async function FlowerOccasionPage({ params }: Props) {
   const seo = seoOf(key, products);
   const shown = products.slice(0, FLOWER_PAGE_SIZE);
   const faq = occasionFaq(copy);
-  const bands = FLOWER_PRICE_BANDS.filter((b) => products.some((p) => cardPrice(p) >= (b.minPrice ?? 0) && cardPrice(p) <= (b.maxPrice ?? Infinity)));
+  // Trang chia buồn không có chip giá: chip dẫn về trang lọc chung, nơi có lời chúc và dòng hoả tốc.
+  const bands = copy.solemn ? [] : FLOWER_PRICE_BANDS.filter((b) => products.some((p) => cardPrice(p) >= (b.minPrice ?? 0) && cardPrice(p) <= (b.maxPrice ?? Infinity)));
   // Trang chia buồn không mời dịp khác, các trang còn lại không dẫn sang chia buồn. Hàng chip này là phụ: đếm lỗi thì ẩn, không làm hỏng trang.
   const pages = copy.solemn ? [] : await flowerOccasionPages(createServerHttp({ revalidate })).catch(() => []);
   const others = FLOWER_OCCASIONS.filter((o) => o.key !== key && pages.includes(o.key) && !OCCASION_COPY[o.key].solemn);
@@ -62,7 +63,7 @@ export default async function FlowerOccasionPage({ params }: Props) {
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(ld) }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(faqPageJsonLd(faq)) }} />
       <div className="fz-wrap">
-        <ZoneSwitcher tabs={zoneTabsOf(config)} current="flower" tone="floral" />
+        <ZoneSwitcher tabs={zoneTabsOf(config)} current="flower" tone="floral" crossSell={!copy.solemn} />
         <header className="fz-hero fz-hero-compact">
           <h1 className="fz-title">{copy.h1}</h1>
           <p className="fz-lede">{copy.intro}</p>

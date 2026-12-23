@@ -3,10 +3,11 @@ import { getPublicConfig, type PublicConfig } from '@tubutree/app-core/api/confi
 import { FLOWER_OCCASIONS, FLOWER_STOREFRONT_SLUG, FLOWER_ZONE_PATH, type FlowerOccasionKey } from '@tubutree/app-core/flower-zone';
 import { flowerFilterHref, flowerFilterQuery, type FlowerFilter } from '@tubutree/app-core/zone-filters';
 import { ApiNotFoundError, type createServerHttp } from '@/lib/core-http-server';
-import { OCCASION_MIN_PRODUCTS } from '@/lib/flower-occasion-route';
 
 type Http = ReturnType<typeof createServerHttp>;
 
+/** Dịp có ít mẫu đang bán hơn mức này thì không có trang riêng (404, không vào sitemap). */
+const OCCASION_MIN_PRODUCTS = 8;
 const PAGE_SIZE = 100;
 const MAX_PAGES = 12;
 

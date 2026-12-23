@@ -4,7 +4,8 @@
 #   2. mss-catalog-preview   : API giả scripts/mss-preview-fixture-api.mjs, web dựng bản build + MSS_PREVIEW_FRAME_ANCESTORS
 #   3. spec đọc cờ/DB tạm    : web-gate.sh với E2E_*_ON=1 (cờ W176, khu, hộp, W208) và Cloudinary giả lúc `next build`, một worker
 #   4. vòng quay             : web-gate.sh với E2E_WHEEL_ON=1, DB tạm riêng, một worker
-# Báo cáo JSON ghi vào $WEB_ENV_OUT (mặc định /tmp/web-env-<pid>): fixture.json, mss.json, flags.json, wheel.json. Thoát khác 0 khi lượt nào đỏ.
+#   5. flower-occasion       : API giả scripts/flower-occasion-fixture-api.mjs
+# Báo cáo JSON ghi vào $WEB_ENV_OUT (mặc định /tmp/web-env-<pid>): fixture.json, mss.json, flower.json, flags.json, wheel.json. Thoát khác 0 khi lượt nào đỏ.
 # Dùng: apps/e2e/scripts/web-env-gate.sh   (máy dev: qua /Users/longla/coding/waves/bin/run-locked-gate.sh)
 set -uo pipefail
 
@@ -68,5 +69,5 @@ E2E_API_PORT=$BA E2E_WEB_PORT=$BW E2E_MINIAPP_PORT=$BM E2E_ZONES_ON=1 E2E_ZONES_
   PLAYWRIGHT_JSON_OUTPUT_NAME="$OUT/bulk.json" \
   bash "$E2E_DIR/scripts/web-gate.sh" tests/zones-live-audit.web.spec.ts "${PROJECTS[@]}" --workers=1 --retries=0 --reporter=line,json || RC=1
 
-echo "web-env-gate: báo cáo ở $OUT (fixture.json, mss.json, flags.json, wheel.json, bulk.json), rc=$RC"
+echo "web-env-gate: báo cáo ở $OUT (fixture.json, mss.json, flower.json, flags.json, wheel.json, bulk.json), rc=$RC"
 exit $RC

@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { QueryClient } from '@tanstack/react-query';
 import { FLOWER_OCCASIONS } from '@tubutree/app-core/flower-zone';
@@ -155,5 +157,18 @@ describe('/hoa-tuoi/<dịp>: lối đi và trang chia buồn', () => {
     expect(c.querySelector('.fz-solemn')).not.toBeNull();
     expect(c.querySelector('[aria-label="Dịp khác"]')).toBeNull();
     expect(c.textContent).toContain('Chỉ giao TP.HCM');
+  });
+  it('chia buồn: không mời mua thêm khu khác, không chip dẫn về trang lọc giọng vui; dịp khác vẫn có cả hai', async () => {
+    serve(9);
+    const solemn = await view('chia-buon');
+    expect(solemn.querySelector('[data-testid="zone-switcher"]')).not.toBeNull();
+    expect(solemn.querySelector('[data-testid="zone-cross-sell"]')).toBeNull();
+    expect(solemn.querySelector('[aria-label="Tầm giá"]')).toBeNull();
+    const usual = await view('sinh-nhat');
+    expect(usual.querySelector('[data-testid="zone-cross-sell"]')).not.toBeNull();
+    expect(usual.querySelector('[aria-label="Tầm giá"]')).not.toBeNull();
+  });
+  it('lưới dùng chung tự nạp flower-zone.css: vào thẳng trang dịp không qua /hoa-tuoi vẫn có kiểu dáng', () => {
+    expect(readFileSync(path.resolve(__dirname, '../flower-grid.tsx'), 'utf8')).toContain("import '@/components/flower/flower-zone.css';");
   });
 });

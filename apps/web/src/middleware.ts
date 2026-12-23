@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import type { NextFetchEvent, NextRequest } from 'next/server';
 import { HUB, isHubQuery } from './lib/browse-hub-route';
-import { occasionRedirectTarget, soleOccasionOf } from './lib/flower-occasion-route';
+import { OCCASION_KEYS, occasionRedirectTarget, soleOccasionOf } from './lib/flower-occasion-route';
 import { HOME_HINT_COOKIE, SESSION_COOKIE, parseHintSlug } from './lib/home-restore-hint';
 import { GUEST_PREBUILT_ORIGINS, GUEST_PREBUILT_ROUTES, guestPrebuiltTarget } from './lib/guest-prebuilt';
 import { isLegalSlug } from './lib/legal';
@@ -13,10 +13,11 @@ import { SITE_URL } from './lib/site';
 // Chỉ cho vào những đường dẫn có thể là slug thật; còn lại 404 ngay ở middleware, không chạm cache.
 // Trần lấy theo slug dài nhất API sinh ra: tên SP đối tác tối đa 200 ký tự + '-' + Date.now().toString(36); slug Pancake và brand không có trần nên chừa dư.
 const SLUG_CHARS = /^[A-Za-z0-9_-]+$/;
-const SLUG_ROUTE = /^\/(san-pham|brand|chinh-sach|s|chien-dich|cam-nang)\/([^/]+)\/?$/;
+const SLUG_ROUTE = /^\/(san-pham|brand|chinh-sach|s|chien-dich|cam-nang|hoa-tuoi)\/([^/]+)\/?$/;
 const SLUG_MAX: Record<string, number> = { 'san-pham': 256, brand: 256, s: 256, 'chien-dich': 80, 'chinh-sach': 80, 'cam-nang': 120 };
 
 function isPlausibleSlug(route: string, slug: string): boolean {
+  if (route === 'hoa-tuoi') return OCCASION_KEYS.includes(slug);
   if (slug.length > (SLUG_MAX[route] ?? 0) || !SLUG_CHARS.test(slug)) return false;
   return route !== 'chinh-sach' || isLegalSlug(slug);
 }
@@ -64,7 +65,7 @@ function legacyResponse(request: NextRequest, legacy: LegacyResolution): NextRes
  * (kể cả chuyển hướng, 404, robots.txt) mang `X-Robots-Tag: noindex, nofollow` để công cụ tìm kiếm chỉ giữ bản ở tên miền gốc. Không chặn cào bằng
  * robots.txt: crawler bị chặn thì không đọc được header này.
  *
- * Next luôn truyền `event`; chỉ khi có nó mới xét chuyển hướng cần hỏi API (nên trả Promise). Gọi một tham số thì chạy đồng bộ, không ra mạng.
+ * Next luôn truyền `event`; chỉ khi có nó mới xét chuyển hướng cần hỏi máy chủ (nên trả Promise). Gọi một tham số thì chạy đồng bộ, không ra mạng.
  */
 export function middleware(request: NextRequest): NextResponse;
 export function middleware(request: NextRequest, event: NextFetchEvent): NextResponse | Promise<NextResponse>;

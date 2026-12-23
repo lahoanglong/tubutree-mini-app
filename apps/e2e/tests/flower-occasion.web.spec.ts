@@ -89,6 +89,9 @@ test('trang chia buồn: trang nghiêm, không tràn ngang, không dải mời m
   const main = page.getByTestId('flower-occasion');
   await expect(main).toHaveClass(/fz-solemn/);
   await expect(main.locator('.fz-grid > li')).toHaveCount(9);
+  // Vào thẳng trang (không đi từ /hoa-tuoi) vẫn phải có flower-zone.css: lưới hai cột và bảng màu trang nghiêm.
+  await expect(main).toHaveCSS('background-color', 'rgb(248, 248, 246)');
+  expect(await main.locator('.fz-grid').evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length)).toBe(2);
   await expect(main.getByText('Chỉ giao TP.HCM').first()).toBeVisible();
   expect(await main.innerText()).not.toMatch(/chúc|mừng|ưu đãi|khuyến mãi|giảm giá|vòng quay|hoả tốc|!/i);
   await expect(page.getByText('Tích điểm Xanh')).toHaveCount(0);
@@ -102,6 +105,9 @@ test('trang chia buồn: trang nghiêm, không tràn ngang, không dải mời m
 test('?dip= sang trang dịp bằng một 301; dịp thiếu mẫu giữ trang lọc và trang riêng trả 404', async ({ page }) => {
   test.setTimeout(90_000);
   const get = (path: string) => page.request.get(path, { maxRedirects: 0 });
+  // `next dev` dịch trang ở lượt đầu, lâu hơn hạn hỏi của middleware (1,5 giây); lượt hỏi hỏng được thử lại sau 10 giây.
+  expect((await get('/hoa-tuoi/sinh-nhat')).status()).toBe(200);
+  await expect.poll(async () => (await get('/hoa-tuoi?dip=sinh-nhat')).status(), { timeout: 30_000 }).toBe(301);
   const moved = await get('/hoa-tuoi?dip=sinh-nhat&utm_source=zalo');
   expect(moved.status()).toBe(301);
   expect(moved.headers().location).toMatch(/\/hoa-tuoi\/sinh-nhat\?utm_source=zalo$/);

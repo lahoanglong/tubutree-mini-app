@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import '@/components/flower/flower-zone.css';
 import type { ProductCard } from '@tubutree/app-core/api/catalog';
 import { cardMetaLine } from '@tubutree/app-core/commerce/card-meta';
 import { FlowerPartnerBadge } from '@/components/flower/flower-partner-badge';
