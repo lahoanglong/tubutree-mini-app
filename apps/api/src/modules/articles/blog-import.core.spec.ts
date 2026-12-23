@@ -6,6 +6,7 @@ import {
   importStatus,
   linkedPostSlugs,
   metaDescriptionOf,
+  parseImportArgs,
   parsePostRefs,
   pickProductIds,
   planImport,
@@ -134,6 +135,23 @@ describe('chuyển bài blog sang Cẩm nang', () => {
       expect(forced.live.has('qua-tet-ca-phe')).toBe(false);
       expect(forced.items[0]!.article.bodyHtml).toContain('href="https://blog.tubutree.com/2026/11/30/qua-tet-ca-phe/"');
     });
+  });
+
+  describe('tham số dòng lệnh', () => {
+    it('cờ lạ, cờ viết rời, tham số thừa: dừng, không rơi về 5 bài Tết', () => {
+      for (const argv of [['--post=abc', '--apply'], ['--files=a.txt'], ['--posts', 'abc'], ['--posts'], ['abc'], ['--aply'], ['--posts=']]) expect(() => parseImportArgs(argv)).toThrow('tham số không hợp lệ');
+    });
+
+    it('đọc đúng cờ hợp lệ, bỏ qua "--" mà pnpm chèn', () => {
+      expect(parseImportArgs(['--'])).toEqual({ apply: false, overwrite: false, confirmDb: undefined, posts: undefined, file: undefined });
+      expect(parseImportArgs(['--', '--posts=a,b', '--file=/x/y.txt', '--apply', '--overwrite', '--confirm-db=h:1/d'])).toEqual({ apply: true, overwrite: true, confirmDb: 'h:1/d', posts: 'a,b', file: '/x/y.txt' });
+    });
+  });
+
+  it('ảnh máy chủ khác viết bằng nháy đơn cũng bị bỏ', () => {
+    const a = toArticle(post("<p>x</p><p><img src='https://evil.com/a.jpg'></p>"), 'mô tả', MIGRATED);
+    expect(a.bodyHtml).not.toContain('<img');
+    expect(a.droppedImages).toEqual(['https://evil.com/a.jpg']);
   });
 
   describe('danh sách bất kỳ', () => {

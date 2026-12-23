@@ -133,6 +133,18 @@ export function parsePostRefs(text: string): PostRef[] {
   return [...out.values()];
 }
 
+/** Tham số của script nhập. Cờ lạ phải dừng: gõ nhầm `--post=` mà bỏ qua thì script chạy 5 bài Tết ở chế độ được đăng. */
+export function parseImportArgs(argv: readonly string[]) {
+  const values = new Map<string, string>();
+  for (const a of argv) {
+    if (a === '--') continue;
+    const m = /^--(?:(apply|overwrite)|(confirm-db|posts|file)=(.+))$/s.exec(a);
+    if (!m) throw new Error(`tham số không hợp lệ: "${a}" (nhận --apply, --overwrite, --confirm-db=<DB>, --posts=<danh sách>, --file=<tệp>)`);
+    values.set(m[1] ?? m[2]!, m[3] ?? '');
+  }
+  return { apply: values.has('apply'), overwrite: values.has('overwrite'), confirmDb: values.get('confirm-db'), posts: values.get('posts'), file: values.get('file') };
+}
+
 /** Đổi đường dẫn cũ của tubutree.com (vd `/product/<slug>`) sang đường dẫn mới; `null` = không phải đường dẫn cũ. Script truyền bảng chuyển hướng của web. */
 export type ResolveOldPath = (path: string) => string | null;
 
@@ -187,7 +199,7 @@ export function linkedPostSlugs(html: string): string[] {
   return uniqueMatches(html, (href) => BLOG_POST_LINK.exec(href)?.[1]);
 }
 
-const IMG_SRC = /<img\b[^>]*?\ssrc="([^"]*)"[^>]*>/gi;
+const IMG_SRC = /<img\b[^>]*?\ssrc=["']([^"']*)["'][^>]*>/gi;
 const OWN_IMAGE = /^https:\/\/(?:blog\.|www\.)?tubutree\.com\/wp-content\/uploads\//i;
 
 /** Bỏ ảnh nằm ở máy chủ khác (ảnh mẫu, ảnh dẫn từ trang hãng hoặc mạng xã hội: hỏng bất cứ lúc nào, không rõ quyền dùng) cùng khung `figure` của nó. */

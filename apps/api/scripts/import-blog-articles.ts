@@ -28,6 +28,7 @@ import {
   focusKeywordOf,
   linkedPostSlugs,
   metaDescriptionOf,
+  parseImportArgs,
   parsePostRefs,
   pickProductIds,
   planImport,
@@ -35,6 +36,7 @@ import {
   type PostRef,
   type WpPost,
 } from '../src/modules/articles/blog-import.core';
+import { writeImportedArticle } from '../src/modules/articles/blog-import.write';
 import { brokenImages, getPage, getPost, resolveOldPath } from './blog-source';
 
 const prisma = new PrismaClient();
@@ -48,44 +50,30 @@ function target(): { label: string } {
   }
 }
 
-/** Danh sách do người chạy đưa vào; `null` = không có --posts/--file, dùng 5 bài Tết. */
-function customList(): PostRef[] | null {
-  const arg = (name: string) => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
-  const posts = arg('posts');
-  const file = arg('file');
-  // "--posts" viết rời (thiếu dấu "=") mà bỏ qua thì script lặng lẽ chạy 5 bài Tết ở chế độ được đăng.
-  if (process.argv.some((a) => a === '--posts' || a === '--file')) throw new Error('viết liền dấu "=": --posts=<danh sách> hoặc --file=<tệp>');
-  if (posts === undefined && file === undefined) return null;
-  return parsePostRefs([posts ?? '', file === undefined ? '' : readFileSync(file, 'utf8')].join('\n'));
-}
-
 async function main() {
-  const apply = process.argv.includes('--apply');
-  const overwrite = process.argv.includes('--overwrite');
+  const { apply, overwrite, confirmDb, posts, file } = parseImportArgs(process.argv.slice(2));
   const db = target();
   console.log(`\n=== CHUYỂN BÀI BLOG SANG CẨM NANG ${apply ? '(APPLY — sẽ ghi DB)' : '(DRY-RUN — chỉ xem)'} ===`);
   console.log(`DB đích: ${db.label}\n`);
-  const confirmed = process.argv.find((a) => a.startsWith('--confirm-db='))?.slice('--confirm-db='.length);
-  if (apply && confirmed !== db.label) {
+  if (apply && confirmDb !== db.label) {
     console.error(`Kiểm lại đúng DB đích rồi chạy lại với --confirm-db=${db.label}`);
     process.exitCode = 2;
     return;
   }
 
-  const custom = customList();
-  const draftOnly = custom !== null;
+  const draftOnly = posts !== undefined || file !== undefined;
+  const refs: readonly PostRef[] = draftOnly ? parsePostRefs([posts ?? '', file === undefined ? '' : readFileSync(file, 'utf8')].join('\n')) : TET_2027_POSTS;
   let failed = 0;
   const fetched: { post: WpPost; description: string | null; focusKeyword: string | null }[] = [];
-  for (const ref of custom ?? TET_2027_POSTS) {
+  for (const ref of refs) {
     try {
       const post = await getPost(ref);
       if (('slug' in ref && post.slug !== ref.slug) || post.status !== 'publish') throw new Error(`blog trả bài "${post.slug}" (${post.status}), cần đúng bài đang đăng`);
       if (fetched.some((f) => f.post.id === post.id)) continue;
       const page = await getPage(post.link);
-      // Trang không đọc được thì không có mô tả Rank Math: đoạn trích chỉ đủ cho bản nháp mới, không được đè mô tả của bài đã chuyển.
+      // Trang không đọc được thì không có mô tả và từ khoá Rank Math: ghi tiếp sẽ đè mất hai ô đó của bài đã chuyển.
       if (page.location) throw new Error(`blog đã chuyển hướng bài này sang ${page.location}, không nhập lại`);
-      if (page.status !== 200 && !draftOnly) throw new Error(`trang bài trả ${page.status || 'lỗi mạng'}`);
-      if (page.status !== 200) console.log(`• ${post.slug}: trang bài trả ${page.status || 'lỗi mạng'}, dùng đoạn trích làm mô tả`);
+      if (page.status !== 200) throw new Error(`trang bài trả ${page.status || 'lỗi mạng'}`);
       fetched.push({ post, description: metaDescriptionOf(page.html), focusKeyword: focusKeywordOf(page.html) });
     } catch (err) {
       failed += 1;
@@ -96,7 +84,7 @@ async function main() {
   const slugs = new Set([...fetched.map((f) => f.post.slug), ...fetched.flatMap((f) => linkedPostSlugs(f.post.content.rendered)), ...TET_2027_POSTS.map((p) => p.slug)]);
   const rows = await prisma.article.findMany({
     where: { slug: { in: [...slugs] } },
-    select: { slug: true, status: true, updatedById: true, publishedAt: true },
+    select: { slug: true, status: true, updatedById: true, publishedAt: true, updatedAt: true },
   });
   const existing = new Map(rows.map((r) => [r.slug, r]));
   const focusBySlug = new Map(fetched.map((f) => [f.post.slug.toLowerCase(), f.focusKeyword]));
@@ -137,8 +125,8 @@ async function main() {
           contentUpdatedAt: a.contentUpdatedAt,
           updatedById: null,
           ...(draftOnly ? { focusKeyword: focusBySlug.get(a.slug) ?? null } : {}),
-        } as const;
-        await prisma.article.upsert({ where: { slug: a.slug }, create: { slug: a.slug, ...data, createdById: null }, update: data });
+        };
+        await writeImportedArticle(prisma, a.slug, prior, data);
         console.log('    ĐÃ GHI');
       }
     } catch (err) {

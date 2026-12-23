@@ -4,7 +4,7 @@
 // Chỉ ghi tệp trong repo, không gọi mạng, KHÔNG cài lên máy chủ. Hướng dẫn cài và gỡ: ops/blog-wp/README-chuyen-bai.md.
 //
 //   node scripts/ops/build-blog-article-redirects.mjs                # ghi ops/blog-wp/blog-article-redirects.{htaccess,nginx.conf} (mã 301)
-//   node scripts/ops/build-blog-article-redirects.mjs --status 302   # in bản htaccess mã 302 ra màn hình để chạy thử, KHÔNG ghi tệp
+//   node scripts/ops/build-blog-article-redirects.mjs --status 302 [--format nginx]   # in bản thử mã 302 (mặc định htaccess) ra màn hình, KHÔNG ghi tệp
 //   node scripts/ops/build-blog-article-redirects.mjs --check        # so từng byte với tệp đã commit; lệch thì mã thoát 1
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -55,7 +55,9 @@ export function renderNginx(rules, status = 301) {
   return [
     `${header('nginx', status)}# VỊ TRÍ: trong khối server { } của blog.tubutree.com, TRÊN mọi "location ~" khác (nginx lấy regex khớp đầu tiên).`,
     '',
+    '# BEGIN TUBU CAM NANG',
     ...rules.map((r) => `location ~* "^/${r.pattern}" { add_header Cache-Control "${CACHE_CONTROL}" always; return ${status} ${r.to}$is_args$args; }`),
+    '# END TUBU CAM NANG',
     '',
   ].join('\n');
 }
@@ -68,10 +70,17 @@ export function parseStatus(argv) {
   return v;
 }
 
+function parseFormat(argv) {
+  const i = argv.indexOf('--format');
+  const v = i === -1 ? 'htaccess' : argv[i + 1];
+  if (v !== 'htaccess' && v !== 'nginx') throw new Error('--format chỉ nhận htaccess hoặc nginx');
+  return v;
+}
+
 function main() {
   const rules = buildRules(JSON.parse(readFileSync(TABLE_FILE, 'utf8')));
   if (parseStatus(process.argv) === 302) {
-    process.stdout.write(renderHtaccess(rules, 302));
+    process.stdout.write((parseFormat(process.argv) === 'nginx' ? renderNginx : renderHtaccess)(rules, 302));
     return;
   }
   for (const [file, text] of [[OUT_HTACCESS, renderHtaccess(rules)], [OUT_NGINX, renderNginx(rules)]]) {

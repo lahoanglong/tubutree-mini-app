@@ -22,6 +22,17 @@ test('từ chối khoá hoặc đích có thể chèn cú pháp vào cấu hình
   for (const table of [{ '/2021/06/22/.*': 'a' }, { '/bai-cu': 'a' }, { '/2021/06/22/a b': 'a' }, { '/2021/06/22/a': 'x;}' }, { '/2021/06/22/a': 'x y' }, { '/2021/06/22/a': '' }]) assert.throws(() => buildRules(table), /không hợp lệ/);
 });
 
+test('bản thử 302 in được cho cả nginx lẫn htaccess, không ghi tệp', () => {
+  const run = (...args) => spawnSync(process.execPath, [SCRIPT, ...args], { encoding: 'utf8' });
+  const nginx = run('--status', '302', '--format', 'nginx');
+  assert.equal(nginx.status, 0, nginx.stderr);
+  assert.match(nginx.stdout, /^# BEGIN TUBU CAM NANG$[\s\S]*^location ~\* [\s\S]*return 302 [\s\S]*^# END TUBU CAM NANG$/m);
+  assert.doesNotMatch(nginx.stdout, /return 301|RewriteRule/);
+  assert.match(run('--status', '302').stdout, /R=302/);
+  assert.equal(run('--status', '302', '--format', 'iis').status, 2);
+  assert.equal(run('--check').status, 0);
+});
+
 test('--status chỉ nhận 301, 302', () => {
   assert.equal(parseStatus([]), 301);
   assert.equal(parseStatus(['--status', '302']), 302);
