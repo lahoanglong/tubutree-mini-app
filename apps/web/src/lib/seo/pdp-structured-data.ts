@@ -13,14 +13,15 @@ import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
 
 export { vnDateOf } from '../product-seo';
 
-type BrandedProduct = Pick<ProductDetail, 'brand' | 'slug' | 'variations'>;
+type BrandedProduct = Pick<ProductDetail, 'brand' | 'slug' | 'variations' | 'subscribeProgram'>;
 
 /**
  * Đích của tên thương hiệu trên trang sản phẩm. Danh sách chung ẩn hàng của khu Thực phẩm và khu Hoa, nên `/san-pham?brand=` của hai khu luôn
- * ra 0 món: hàng của khu về trang khu. Hàng khác về `listHref`, mặc định là danh mục lọc theo nhãn.
+ * ra 0 món: hàng của khu về trang khu. Hàng khác về `listHref`, mặc định là danh mục lọc theo nhãn. `subscribeProgram` theo gian hàng thật nên
+ * nhận cả món đối tác tự đăng (slug, SKU thường); API không trả thì xét slug, SKU, nhãn.
  */
 export function pdpBrandHref(p: BrandedProduct, listHref = `/san-pham?brand=${encodeURIComponent(p.brand)}`): string {
-  const zone = zoneOfLine(productZoneFlags({ slug: p.slug, brand: p.brand, skus: p.variations.map((v) => v.sku) }));
+  const zone = p.subscribeProgram ?? zoneOfLine(productZoneFlags({ slug: p.slug, brand: p.brand, skus: p.variations.map((v) => v.sku) }));
   if (zone === 'flower') return FLOWER_ZONE_PATH;
   return zone === 'food' ? '/thuc-pham' : listHref;
 }

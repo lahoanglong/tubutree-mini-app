@@ -142,6 +142,9 @@ describe('pdpJsonLd — BreadcrumbList', () => {
     expect(pdpBrandHref({ slug: 'tom-su', brand: 'Chợ Deli', variations: sku('CDL-MH-abc') })).toBe('/thuc-pham');
     expect(pdpBrandHref({ slug: 'tom-su', brand: 'Chodeli', variations: [] })).toBe('/thuc-pham');
     expect(pdpBrandHref({ slug: 'lveb-bo-hong', brand: 'La Vie Est Belle', variations: sku('X') })).toBe('/hoa-tuoi');
+    // Món đối tác tự đăng ở cổng gian hàng: slug và SKU thường, chỉ API biết gian hàng thật (`subscribeProgram`).
+    expect(pdpBrandHref({ slug: 'rau-muong-a1b2', brand: 'Chợ Deli', variations: sku('MCH-1'), subscribeProgram: 'food' })).toBe('/thuc-pham');
+    expect(pdpBrandHref({ slug: 'bo-cuc-a1b2', brand: 'La Vie Est Belle', variations: sku('MCH-2'), subscribeProgram: 'flower' })).toBe('/hoa-tuoi');
     expect(pdpBrandHref({ slug: 'nuoc-giat', brand: 'Tubu Tree', variations: sku('NG-1') })).toBe('/san-pham?brand=Tubu%20Tree');
     expect(pdpBrandHref({ slug: 'x', brand: 'A&B', variations: [] })).toBe('/san-pham?brand=A%26B');
   });
