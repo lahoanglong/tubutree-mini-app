@@ -91,7 +91,7 @@ export function WeeklyReportBoard() {
       </div>
       {!hasEnoughSessions(d) && (
         <p className="rounded-card bg-stone-100 p-3 text-sm text-stone-700">
-          Có tuần dưới {d.minSessions} phiên: chưa đủ dữ liệu để so phần trăm, chỉ hiện số đếm.
+          Có tuần dưới {d.minSessions} phiên: chưa đủ dữ liệu để so phần trăm với tuần trước.
         </p>
       )}
 

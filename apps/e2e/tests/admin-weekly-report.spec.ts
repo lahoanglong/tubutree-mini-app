@@ -20,8 +20,8 @@ const DATA = {
     { key: 'product_viewed', current: 6_310, previous: 6_900, changePct: -8.6 },
     { key: 'add_or_buy', current: 742, previous: 655, changePct: 13.3 },
     { key: 'checkout_started', current: 301, previous: 288, changePct: 4.5 },
-    { key: 'orders', current: 118, previous: 126, changePct: -6.3 },
-    { key: 'repeat_orders', current: 41, previous: 33, changePct: 24.2 },
+    { key: 'orders', current: 118, previous: 126, changePct: null },
+    { key: 'repeat_orders', current: 41, previous: 33, changePct: null },
   ],
   pendingOrders: 37,
   sources: [
@@ -41,7 +41,7 @@ const DATA = {
     { id: 'a5', title: 'Chọn hoa Tết để bàn', productTaps: 40, orders: 0 },
   ],
   zeroResults: ['nước rửa chén quế', 'xà bông cục', 'bột giặt', 'tinh dầu tràm', 'khăn giấy tre', 'nến thơm', 'sữa tắm bé', 'túi rác tự huỷ', 'kem đánh răng', 'dầu gội bồ kết'].map(
-    (term, i) => ({ term, count: 31 - i * 3 }),
+    (term, i) => ({ term, count: 31 - i * 3, people: 12 - i }),
   ),
 };
 

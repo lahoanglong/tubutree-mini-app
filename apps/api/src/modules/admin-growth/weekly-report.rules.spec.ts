@@ -1,5 +1,5 @@
 import { FUNNEL_UNKNOWN_KEY, type PurchaseFunnelSourceRowDTO, type PurchaseFunnelStep } from '@tubutree/shared-types';
-import { changePct, closedWeeks, sumFunnel, topSources, worstDrop } from './weekly-report.rules';
+import { changePct, closedWeeks, sumFunnel, topSources, weeklyMetrics, worstDrop } from './weekly-report.rules';
 
 const steps = (pv: number, ab: number, cs: number, poc: number, op: number): Record<PurchaseFunnelStep, number> => ({
   product_viewed: pv,
@@ -40,6 +40,22 @@ describe('changePct', () => {
     expect(changePct(45, 30, 29, 100)).toBeNull();
     expect(changePct(45, 30, 100, 29)).toBeNull();
     expect(changePct(5, 0, 100, 100)).toBeNull();
+  });
+});
+
+describe('weeklyMetrics', () => {
+  const current = { sessions: 100, steps: steps(80, 45, 3, 2, 1) };
+  const previous = { sessions: 100, steps: steps(40, 30, 1, 1, 1) };
+  const orders = { orders: 12, previousOrders: 10, repeatOrders: 3, previousRepeatOrders: 2, pendingOrders: 0 };
+  const change = (o = orders) => Object.fromEntries(weeklyMetrics(current, previous, o).map((m) => [m.key, m.changePct]));
+
+  it('bước tuần trước có dưới 30 phiên thì không có phần trăm, dù cả tuần đủ phiên', () => {
+    expect(change()).toMatchObject({ sessions: 0, product_viewed: 100, add_or_buy: 50, checkout_started: null });
+  });
+
+  it('còn đơn chưa thu tiền thì hai số đơn không có phần trăm; thu đủ rồi mới so', () => {
+    expect(change()).toMatchObject({ orders: 20, repeat_orders: 50 });
+    expect(change({ ...orders, pendingOrders: 1 })).toMatchObject({ orders: null, repeat_orders: null, product_viewed: 100 });
   });
 });
 

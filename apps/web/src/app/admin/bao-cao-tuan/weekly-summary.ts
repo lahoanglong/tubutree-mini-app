@@ -36,10 +36,13 @@ export const dropSteps = (x: WeeklyGrowthDrop): string =>
 export const dropAmount = (x: WeeklyGrowthDrop): string =>
   `mất ${formatCount(x.lost)} trên ${formatCount(x.entered)} phiên (${formatPct(x.lostPct)})`;
 
-/** Bản chữ để chủ tự dán vào Zalo: chỉ số đếm, không tên hay số điện thoại khách. */
+/**
+ * Bản chữ để chủ tự dán vào Zalo. Ô tìm là chữ khách tự gõ, cụm chỉ một người tìm có thể là tên hay địa chỉ của họ: chỉ chép cụm có từ hai
+ * người tìm.
+ */
 export function weeklySummary(d: WeeklyGrowthDTO): string {
   const lines = [`Tubu Tree tuần ${rangeLabel(d.week)} (so với ${rangeLabel(d.previousWeek)})`];
-  if (!hasEnoughSessions(d)) lines.push(`Chưa đủ dữ liệu để so phần trăm (dưới ${d.minSessions} phiên một tuần)`);
+  if (!hasEnoughSessions(d)) lines.push(`Chưa đủ dữ liệu để so phần trăm với tuần trước (dưới ${d.minSessions} phiên một tuần)`);
   for (const m of d.metrics) {
     const pending = m.key === 'orders' && d.pendingOrders > 0 ? `, còn ${formatCount(d.pendingOrders)} đơn chưa thu tiền` : '';
     lines.push(`${METRIC_LABELS[m.key]}: ${formatCount(m.current)} (${changeLabel(m)})${pending}`);
@@ -50,7 +53,7 @@ export function weeklySummary(d: WeeklyGrowthDTO): string {
   const lists: Array<[string, string[]]> = [
     ['Nguồn', sources],
     ['Bài được bấm sản phẩm nhiều', d.articles.map((a) => `${a.title} (${formatCount(a.productTaps)} lượt, ${formatCount(a.orders)} đơn)`)],
-    ['Tìm không ra', d.zeroResults.map((z) => `${z.term} (${formatCount(z.count)})`)],
+    ['Tìm không ra', d.zeroResults.filter((z) => z.people >= 2).map((z) => `${z.term} (${formatCount(z.count)})`)],
   ];
   const filled = lists.filter(([, items]) => items.length > 0);
   if (filled.length > 0) lines.push('', ...filled.map(([label, items]) => `${label}: ${items.join(', ')}`));

@@ -183,14 +183,14 @@ interface ZeroResultSqlRow {
   lastSeenAt: Date;
 }
 
-/** Cụm tìm ra trống trong khung [since, until] đã lọc rác, nhiều lượt nhất trước; `key` là dạng gấp dấu. SQL lấy dư gấp đôi để lọc TS vẫn đủ `limit`. */
+/** Cụm tìm ra trống trong khung [since, until] đã lọc rác, nhiều lượt nhất trước; `key` là dạng gấp dấu. SQL lấy dư (ít nhất bằng màn gốc) để lọc TS vẫn đủ `limit`. */
 export async function findZeroResultTerms(
   prisma: Pick<PrismaService, '$queryRaw'>,
   since: Date,
   until: Date,
   limit: number,
 ): Promise<ZeroResultSqlRow[]> {
-  const rows = await prisma.$queryRaw<ZeroResultSqlRow[]>(zeroResultSql(since, until, limit * 2));
+  const rows = await prisma.$queryRaw<ZeroResultSqlRow[]>(zeroResultSql(since, until, Math.max(limit, ZERO_RESULT_LIMIT) * 2));
   // NFC: chữ gõ kiểu tổ hợp (dấu rời) dài hơn chữ dựng sẵn, mà cụm này được dán thẳng vào ô từ đồng nghĩa (tối đa 60 ký tự).
   // `lower()` của Postgres theo collation C không hạ chữ hoa có dấu (`NƯỚC` thành `nƯỚc`): hạ lại ở đây.
   return rows

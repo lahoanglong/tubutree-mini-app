@@ -4,6 +4,7 @@ import {
   type PurchaseFunnelSourceRowDTO,
   type PurchaseFunnelStep,
   type WeeklyGrowthDrop,
+  type WeeklyGrowthMetric,
   type WeeklyGrowthRange,
   type WeeklyGrowthSource,
 } from '@tubutree/shared-types';
@@ -46,6 +47,44 @@ export function changePct(current: number, previous: number, sessions: number, p
 }
 
 export type FunnelTotals = Pick<PurchaseFunnelSourceRowDTO, 'sessions' | 'steps'>;
+
+export interface WeeklyOrderCounts {
+  orders: number;
+  previousOrders: number;
+  repeatOrders: number;
+  previousRepeatOrders: number;
+  pendingOrders: number;
+}
+
+/**
+ * Sáu số chính. Bước phễu lấy chính số phiên của bước ở tuần trước làm mẫu. Hai số đơn chỉ so phần trăm khi tuần báo cáo không còn đơn chờ
+ * thu tiền: đơn COD của tuần trước đã giao gần hết, so sớm thì tuần nào cũng ra giảm.
+ */
+export function weeklyMetrics(current: FunnelTotals, previous: FunnelTotals, o: WeeklyOrderCounts): WeeklyGrowthMetric[] {
+  const step = (key: 'product_viewed' | 'add_or_buy' | 'checkout_started'): WeeklyGrowthMetric => {
+    const [a, b] = [current.steps[key], previous.steps[key]];
+    return { key, current: a, previous: b, changePct: changePct(a, b, current.sessions, b) };
+  };
+  const order = (key: 'orders' | 'repeat_orders', a: number, b: number): WeeklyGrowthMetric => ({
+    key,
+    current: a,
+    previous: b,
+    changePct: o.pendingOrders > 0 ? null : changePct(a, b, current.sessions, previous.sessions),
+  });
+  return [
+    {
+      key: 'sessions',
+      current: current.sessions,
+      previous: previous.sessions,
+      changePct: changePct(current.sessions, previous.sessions, current.sessions, previous.sessions),
+    },
+    step('product_viewed'),
+    step('add_or_buy'),
+    step('checkout_started'),
+    order('orders', o.orders, o.previousOrders),
+    order('repeat_orders', o.repeatOrders, o.previousRepeatOrders),
+  ];
+}
 
 /** Tổng các nguồn bằng đúng phễu chính cùng khoảng: mỗi phiên thuộc đúng một nguồn. */
 export function sumFunnel(rows: readonly FunnelTotals[]): FunnelTotals {

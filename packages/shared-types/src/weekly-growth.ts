@@ -17,7 +17,7 @@ export interface WeeklyGrowthMetric {
   key: WeeklyGrowthMetricKey;
   current: number;
   previous: number;
-  /** Tăng/giảm so với tuần trước; null khi một trong hai tuần chưa đủ phiên hoặc tuần trước bằng 0. */
+  /** Tăng/giảm so với tuần trước; null khi chưa đủ phiên, tuần trước bằng 0, hoặc (hai số đơn) tuần báo cáo còn đơn chưa thu tiền. */
   changePct: number | null;
 }
 
@@ -55,5 +55,6 @@ export interface WeeklyGrowthDTO {
   /** Bước mất tỉ lệ phiên cao nhất; null khi chưa bước nào đủ phiên hoặc không bước nào mất phiên. */
   worstDrop: WeeklyGrowthDrop | null;
   articles: { id: string; title: string; productTaps: number; orders: number }[];
-  zeroResults: { term: string; count: number }[];
+  /** `people`: số người đã tìm cụm đó. */
+  zeroResults: { term: string; count: number; people: number }[];
 }

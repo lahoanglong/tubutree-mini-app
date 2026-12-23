@@ -1,25 +1,31 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import type { WeeklyGrowthDTO, WeeklyGrowthMetricKey } from '@tubutree/shared-types';
+import type { WeeklyGrowthDTO } from '@tubutree/shared-types';
 import { PrismaService } from '../../prisma/prisma.service';
 import { GMV_ORDER_SQL, REVENUE_ORDER_SQL } from '../admin/admin-revenue';
 import { NOT_INTERNAL_ACCOUNT_SQL } from '../admin/admin-source-report';
 import { countFunnelBySource } from '../analytics/purchase-funnel-source';
 import { findZeroResultTerms } from '../catalog/search-synonyms-zero-results.service';
 import { ContentEventsService } from '../clips/content-events.service';
-import { changePct, closedWeeks, sumFunnel, topSources, WEEKLY_MIN_SESSIONS, worstDrop, type ClosedWeeks } from './weekly-report.rules';
+import {
+  closedWeeks,
+  sumFunnel,
+  topSources,
+  WEEKLY_MIN_SESSIONS,
+  weeklyMetrics,
+  worstDrop,
+  type ClosedWeeks,
+  type WeeklyOrderCounts,
+} from './weekly-report.rules';
 
 const CACHE_TTL_MS = 60_000;
 const TOP_ARTICLES = 5;
 const TOP_ZERO_RESULTS = 10;
 
-interface OrderCounts {
-  orders: number;
-  previousOrders: number;
-  repeatOrders: number;
-  previousRepeatOrders: number;
-  pendingOrders: number;
-}
+/** Đơn Tubu còn chờ thu tiền. COD của đơn gian hàng tự giao do đối tác thu nên không bao giờ thành doanh thu Tubu: không phải đơn chờ. */
+const AWAITING_PAYMENT_SQL = Prisma.sql`(
+  ${GMV_ORDER_SQL} AND o."paymentStatus" = 'UNPAID' AND NOT (o."paymentMethod" = 'COD' AND o.fulfiller = 'MERCHANT')
+)`;
 
 /**
  * Báo cáo tuần đã đóng so với tuần trước. Không có định nghĩa riêng cho phiên, bước, lượt bấm hay cụm tìm: mọi số lấy từ hàm đếm của màn gốc
@@ -60,30 +66,17 @@ export class WeeklyReportService {
 
     const current = sumFunnel(currentRows);
     const previous = sumFunnel(previousRows);
-    const metric = (key: WeeklyGrowthMetricKey, a: number, b: number) => ({
-      key,
-      current: a,
-      previous: b,
-      changePct: changePct(a, b, current.sessions, previous.sessions),
-    });
     return {
       generatedAt: now.toISOString(),
       week,
       previousWeek,
       minSessions: WEEKLY_MIN_SESSIONS,
-      metrics: [
-        metric('sessions', current.sessions, previous.sessions),
-        metric('product_viewed', current.steps.product_viewed, previous.steps.product_viewed),
-        metric('add_or_buy', current.steps.add_or_buy, previous.steps.add_or_buy),
-        metric('checkout_started', current.steps.checkout_started, previous.steps.checkout_started),
-        metric('orders', orders.orders, orders.previousOrders),
-        metric('repeat_orders', orders.repeatOrders, orders.previousRepeatOrders),
-      ],
+      metrics: weeklyMetrics(current, previous, orders),
       pendingOrders: orders.pendingOrders,
       ...topSources(currentRows, previousRows),
       worstDrop: worstDrop(current),
       articles: articles.map((a) => ({ id: a.contentId, title: a.title, productTaps: a.productTaps, orders: a.orders })),
-      zeroResults: zeroResults.map((z) => ({ term: z.term, count: z.count })),
+      zeroResults: zeroResults.map((z) => ({ term: z.term, count: z.count, people: z.people })),
     };
   }
 
@@ -92,9 +85,9 @@ export class WeeklyReportService {
    * bỏ khách vãng lai, mà đơn của khách vãng lai là đơn thật. "Mua lại" là lần mua lẻ tự đặt mà trước đó cùng tài khoản đã có một lần mua lẻ tự đặt
    * cũng qua luật Doanh thu.
    */
-  private async orders({ previousStart, start, end }: ClosedWeeks): Promise<OrderCounts> {
+  private async orders({ previousStart, start, end }: ClosedWeeks): Promise<WeeklyOrderCounts> {
     const ts = (d: Date) => Prisma.sql`${d.toISOString()}::timestamp`;
-    const rows = await this.prisma.$queryRaw<OrderCounts[]>(Prisma.sql`
+    const rows = await this.prisma.$queryRaw<WeeklyOrderCounts[]>(Prisma.sql`
       WITH purchase AS (
         SELECT o."userId" AS user_id,
                COALESCE(o."checkoutGroup", o.code) AS grp,
@@ -105,7 +98,7 @@ export class WeeklyReportService {
           JOIN users u ON u.id = o."userId"
          WHERE o."createdAt" >= ${ts(previousStart)} AND o."createdAt" < ${ts(end)}
            AND ${NOT_INTERNAL_ACCOUNT_SQL}
-           AND (${REVENUE_ORDER_SQL} OR ${GMV_ORDER_SQL})
+           AND (${REVENUE_ORDER_SQL} OR ${AWAITING_PAYMENT_SQL})
          GROUP BY 1, 2
       ),
       marked AS (

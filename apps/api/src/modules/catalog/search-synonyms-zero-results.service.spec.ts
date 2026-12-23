@@ -6,6 +6,7 @@ import {
   SUGGESTION_POPULAR_TTL_MS,
   SearchZeroResultsService,
   ZERO_RESULT_LIMIT,
+  findZeroResultTerms,
   isZeroResultCandidate,
   liveKeywordsSql,
   suggestCanonicals,
@@ -21,6 +22,13 @@ const row = (term: string, over: Record<string, unknown> = {}) => ({
   people: 2,
   lastSeenAt: new Date('2026-11-22T08:00:00Z'),
   ...over,
+});
+
+it('findZeroResultTerms: xin ít cụm vẫn đọc dư như màn gốc, cụm rác đứng đầu không làm thiếu cụm thật', async () => {
+  const rows = [...Array.from({ length: 25 }, (_, i) => row(`a@b${i}.vn`)), row('nước rửa chén quế')];
+  const prisma = { $queryRaw: jest.fn((q: RawSql) => Promise.resolve(rows.slice(0, q.values.at(-1) as number))) };
+  const out = await findZeroResultTerms(prisma as unknown as PrismaService, NOW, NOW, 10);
+  expect(out.map((r) => r.term)).toEqual(['nước rửa chén quế']);
 });
 
 type RawSql = { sql: string; values: unknown[] };

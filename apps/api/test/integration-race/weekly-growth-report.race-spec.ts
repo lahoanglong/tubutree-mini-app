@@ -138,11 +138,11 @@ describe('WeeklyReportService (real Postgres)', () => {
     for (const x of r.articles) expect(stats.items.find((i) => i.contentId === x.id)!.productTaps).toBe(x.productTaps);
 
     expect(r.zeroResults).toEqual([
-      { term: 'nước rửa chén quế', count: 3 },
-      { term: 'xà bông cục', count: 2 },
+      { term: 'nước rửa chén quế', count: 3, people: 3 },
+      { term: 'xà bông cục', count: 2, people: 2 },
     ]);
     // Màn gốc nhìn lùi đúng 7 ngày nên cũng không có cụm của tuần trước.
-    expect(zeroScreen.items.map((i) => ({ term: i.term, count: i.count }))).toEqual(r.zeroResults);
+    expect(zeroScreen.items.map((i) => ({ term: i.term, count: i.count, people: i.people }))).toEqual(r.zeroResults);
   });
 
   it('đơn theo luật Doanh thu: bỏ đơn huỷ, đơn thử, tài khoản nội bộ; đơn tách kho là một lần mua; khách vãng lai vẫn tính', async () => {
@@ -168,6 +168,13 @@ describe('WeeklyReportService (real Postgres)', () => {
     // Đơn trước đã huỷ không biến đơn sau thành mua lần hai.
     await order({ userId: once.id, createdAt: prevWeek, status: 'CANCELLED', paymentStatus: 'REFUNDED' });
     await order({ userId: once.id, createdAt: inWeek });
+    // Mua lần đầu từ rất lâu, rồi mua hai lần trong cùng tuần: cả hai là mua lại.
+    const old = await user();
+    await order({ userId: old.id, createdAt: new Date('2018-03-01T05:00:00Z') });
+    await order({ userId: old.id, createdAt: inWeek });
+    await order({ userId: old.id, createdAt: later });
+    // COD đối tác tự giao và tự thu: không phải doanh thu Tubu, cũng không phải đơn chờ thu.
+    await order({ userId: once.id, createdAt: later, paymentMethod: 'COD', paymentStatus: 'UNPAID', fulfiller: 'MERCHANT' });
     const pilot = await order({ userId: once.id, createdAt: later });
     const log = await prisma.adminAuditLog.create({
       data: { actorId: staff.id, action: PILOT_CLEANUP_ACTION, targetType: 'ORDER', targetIds: [pilot.code], payload: {} },
@@ -176,13 +183,13 @@ describe('WeeklyReportService (real Postgres)', () => {
     auditIds.push(log.id);
 
     const r = await weekly();
-    // back (một lần tách 2 đơn) + guest + ctv x2 + once = 5; tuần trước chỉ có đơn đầu của back.
-    expect(metric(r, 'orders')).toMatchObject({ current: 5, previous: 1 });
-    expect(metric(r, 'repeat_orders')).toMatchObject({ current: 1, previous: 0 });
+    // back (một lần tách 2 đơn) + guest + ctv x2 + once + old x2 = 7; tuần trước chỉ có đơn đầu của back.
+    expect(metric(r, 'orders')).toMatchObject({ current: 7, previous: 1 });
+    expect(metric(r, 'repeat_orders')).toMatchObject({ current: 3, previous: 0 });
     expect(r.pendingOrders).toBe(1);
 
-    // Báo cáo Doanh thu đếm từng đơn giao và có cả đơn của nhân viên: 5 lần mua + 1 đơn tách thêm + 1 đơn nhân viên.
+    // Báo cáo Doanh thu đếm từng đơn giao và có cả đơn của nhân viên: 7 lần mua + 1 đơn tách thêm + 1 đơn nhân viên.
     const revenue = await new AdminReportsService(prisma).revenueReport({ from: r.week.from, to: r.week.to }, NOW);
-    expect(revenue.totals.paidOrders).toBe(7);
+    expect(revenue.totals.paidOrders).toBe(9);
   });
 });

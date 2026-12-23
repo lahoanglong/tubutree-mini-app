@@ -34,7 +34,10 @@ const DATA: WeeklyGrowthDTO = {
   unknownSourceSessions: 300,
   worstDrop: { from: 'product_viewed', to: 'add_or_buy', entered: 500, lost: 460, lostPct: 92 },
   articles: [{ id: 'a1', title: 'Giặt đồ sơ sinh', productTaps: 33, orders: 2 }],
-  zeroResults: [{ term: 'nước rửa chén quế', count: 9 }],
+  zeroResults: [
+    { term: 'nước rửa chén quế', count: 9, people: 4 },
+    { term: 'nguyễn thị lan 12 ngõ 34', count: 5, people: 1 },
+  ],
 };
 
 const EMPTY: WeeklyGrowthDTO = {
@@ -83,6 +86,18 @@ describe('weeklySummary', () => {
     const text = weeklySummary(EMPTY);
     expect(text).toContain('Chưa đủ dữ liệu');
     expect(text).not.toContain('%');
+  });
+
+  it('cụm chỉ một người tìm có thể là tên hoặc địa chỉ khách: không vào bản chép', () => {
+    expect(weeklySummary(DATA)).not.toContain('nguyễn thị lan');
+    expect(weeklySummary({ ...DATA, zeroResults: DATA.zeroResults.slice(1) })).not.toContain('Tìm không ra');
+  });
+
+  it('chỉ tuần trước thiếu phiên: nói rõ là không so với tuần trước, vì bước rơi của tuần này vẫn có phần trăm', () => {
+    const d = { ...DATA, metrics: DATA.metrics.map((m) => (m.key === 'sessions' ? { ...m, previous: 10, changePct: null } : { ...m, changePct: null })) };
+    const text = weeklySummary(d);
+    expect(text).toContain('Chưa đủ dữ liệu để so phần trăm với tuần trước (dưới 30 phiên một tuần)');
+    expect(text).toContain('(92%)');
   });
 
   it('khoảng ngày trong cùng năm chỉ ghi năm một lần', () => {
