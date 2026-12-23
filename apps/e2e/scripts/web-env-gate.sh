@@ -4,7 +4,8 @@
 #   2. mss-catalog-preview   : API giả scripts/mss-preview-fixture-api.mjs, web dựng bản build + MSS_PREVIEW_FRAME_ANCESTORS
 #   3. spec đọc cờ/DB tạm    : web-gate.sh với E2E_*_ON=1 (cờ W176, khu, hộp, W208) và Cloudinary giả lúc `next build`, một worker
 #   4. vòng quay             : web-gate.sh với E2E_WHEEL_ON=1, DB tạm riêng, một worker
-# Báo cáo JSON ghi vào $WEB_ENV_OUT (mặc định /tmp/web-env-<pid>): fixture.json, mss.json, flags.json, wheel.json. Thoát khác 0 khi lượt nào đỏ.
+#   5. flower-occasion       : API giả scripts/flower-occasion-fixture-api.mjs
+# Báo cáo JSON ghi vào $WEB_ENV_OUT (mặc định /tmp/web-env-<pid>): fixture.json, mss.json, flower.json, flags.json, wheel.json. Thoát khác 0 khi lượt nào đỏ.
 # Dùng: apps/e2e/scripts/web-env-gate.sh   (máy dev: qua /Users/longla/coding/waves/bin/run-locked-gate.sh)
 set -uo pipefail
 
@@ -35,6 +36,8 @@ fixture_run() { # <tên> <script API giả> <cổng API> <cổng web> <spec...>
 P1=$(free_port 3181); P2=$(free_port $((P1 + 1)) "$P1"); P3=$(free_port $((P2 + 1)) "$P1" "$P2"); P4=$(free_port $((P3 + 1)) "$P1" "$P2" "$P3")
 fixture_run fixture cam-nang-fixture-api.mjs "$P1" "$P2" tests/cam-nang.web.spec.ts tests/clips.web.spec.ts
 MSS_PREVIEW_FRAME_ANCESTORS=https://mss.e2e.test E2E_WEB_PROD=1 fixture_run mss mss-preview-fixture-api.mjs "$P3" "$P4" tests/mss-catalog-preview.web.spec.ts
+HA=$(free_port 3301); HW=$(free_port $((HA + 1)) "$HA")
+fixture_run flower flower-occasion-fixture-api.mjs "$HA" "$HW" tests/flower-occasion.web.spec.ts
 
 FA=$(free_port 3201); FW=$(free_port $((FA + 1)) "$FA"); FM=$(free_port $((FW + 1)) "$FA" "$FW")
 E2E_API_PORT=$FA E2E_WEB_PORT=$FW E2E_MINIAPP_PORT=$FM \
@@ -66,5 +69,5 @@ E2E_API_PORT=$BA E2E_WEB_PORT=$BW E2E_MINIAPP_PORT=$BM E2E_ZONES_ON=1 E2E_ZONES_
   PLAYWRIGHT_JSON_OUTPUT_NAME="$OUT/bulk.json" \
   bash "$E2E_DIR/scripts/web-gate.sh" tests/zones-live-audit.web.spec.ts "${PROJECTS[@]}" --workers=1 --retries=0 --reporter=line,json || RC=1
 
-echo "web-env-gate: báo cáo ở $OUT (fixture.json, mss.json, flags.json, wheel.json, bulk.json), rc=$RC"
+echo "web-env-gate: báo cáo ở $OUT (fixture.json, mss.json, flower.json, flags.json, wheel.json, bulk.json), rc=$RC"
 exit $RC

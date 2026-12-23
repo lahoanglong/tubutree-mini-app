@@ -194,7 +194,7 @@ step pw-web-db bash "$WEB_GATE" tests/web-guest-checkout.web.spec.ts tests/pre-s
 step pw-web-env env WEB_ENV_OUT="$OUT/web-env" bash apps/e2e/scripts/web-env-gate.sh
 # Đỏ khi nhóm b còn bỏ qua hay chưa có lượt chạy riêng, hay số ca bỏ qua vượt mốc apps/e2e/skip-baseline.json (scripts/release/pw-skip-gate.mjs). Chỉ đọc báo cáo của lần chạy này.
 if wanted pw-web && wanted pw-web-env; then
-  step pw-skips node scripts/release/pw-skip-gate.mjs check "$OUT/pw-web.json" apps/e2e/skip-rules.json apps/e2e/skip-baseline.json "$OUT/web-env/fixture.json" "$OUT/web-env/mss.json" "$OUT/web-env/flags.json" "$OUT/web-env/wheel.json"
+  step pw-skips node scripts/release/pw-skip-gate.mjs check "$OUT/pw-web.json" apps/e2e/skip-rules.json apps/e2e/skip-baseline.json "$OUT/web-env/fixture.json" "$OUT/web-env/mss.json" "$OUT/web-env/flower.json" "$OUT/web-env/flags.json" "$OUT/web-env/wheel.json"
 else
   record pw-skips "BỎ QUA" "(pw-web hay pw-web-env không chạy lần này, không đọc báo cáo cũ)"; NOT_RUN=$((NOT_RUN + 1))
 fi

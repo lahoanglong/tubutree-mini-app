@@ -4,6 +4,7 @@ import { articleRedirectTarget, articleSlugOf } from './lib/article-redirects';
 import { HUB, isHubQuery } from './lib/browse-hub-route';
 import { CATEGORY_SLUG_MAX } from './lib/category-path';
 import { resolveCategorySlug } from './lib/category-redirect';
+import { OCCASION_KEYS, occasionRedirectTarget, soleOccasionOf } from './lib/flower-occasion-route';
 import { HOME_HINT_COOKIE, SESSION_COOKIE, parseHintSlug } from './lib/home-restore-hint';
 import { GUEST_PREBUILT_ORIGINS, GUEST_PREBUILT_ROUTES, guestPrebuiltTarget } from './lib/guest-prebuilt';
 import { isLegalSlug } from './lib/legal';
@@ -16,10 +17,11 @@ import { SITE_URL } from './lib/site';
 // Chỉ cho vào những đường dẫn có thể là slug thật; còn lại 404 ngay ở middleware, không chạm cache.
 // Trần lấy theo slug dài nhất API sinh ra: tên SP đối tác tối đa 200 ký tự + '-' + Date.now().toString(36); slug Pancake và brand không có trần nên chừa dư.
 const SLUG_CHARS = /^[A-Za-z0-9_-]+$/;
-const SLUG_ROUTE = /^\/(san-pham|danh-muc|brand|chinh-sach|s|chien-dich|cam-nang)\/([^/]+)\/?$/;
+const SLUG_ROUTE = /^\/(san-pham|danh-muc|brand|chinh-sach|s|chien-dich|cam-nang|hoa-tuoi)\/([^/]+)\/?$/;
 const SLUG_MAX: Record<string, number> = { 'san-pham': 256, 'danh-muc': CATEGORY_SLUG_MAX, brand: 256, s: 256, 'chien-dich': 80, 'chinh-sach': 80, 'cam-nang': 120 };
 
 function isPlausibleSlug(route: string, slug: string): boolean {
+  if (route === 'hoa-tuoi') return OCCASION_KEYS.includes(slug);
   if (slug.length > (SLUG_MAX[route] ?? 0) || !SLUG_CHARS.test(slug)) return false;
   return route !== 'chinh-sach' || isLegalSlug(slug);
 }
@@ -40,8 +42,8 @@ function privatePerCookie(response: NextResponse): NextResponse {
 const LEGACY_CACHE_CONTROL = 'public, max-age=3600, s-maxage=86400';
 // 301 của app.* còn ngắn hơn (5 phút): cờ này tắt được bằng đổi biến lúc chạy, nên không để khách và CDN giữ chuyển hướng cả ngày.
 const LEGACY_APP_CACHE_CONTROL = 'public, max-age=300, s-maxage=300';
-// Gộp bài hoàn tác được (đăng lại bài cũ) nên trình duyệt không được nhớ 301 vô hạn.
-const ARTICLE_REDIRECT_CACHE_CONTROL = 'public, max-age=60, s-maxage=60';
+// Gộp bài hoàn tác được (đăng lại bài cũ), trang dịp hoa biến mất khi còn dưới 8 mẫu: trình duyệt không được nhớ 301 của chúng vô hạn.
+const REVERSIBLE_CACHE_CONTROL = 'public, max-age=60, s-maxage=60';
 // 301 từ `?category=<id>` cũng 5 phút: admin đổi slug danh mục thì 301 cũ không được trỏ mãi vào địa chỉ đã mất.
 const CATEGORY_CACHE_CONTROL = LEGACY_APP_CACHE_CONTROL;
 
@@ -98,6 +100,7 @@ export function respond(request: NextRequest): NextResponse {
 /**
  * Chuyển hướng 301 phải tra dữ liệu (đều có đệm, lỗi thì null để trang mở như thường), giữ utm, ref, src:
  * - bài Cẩm nang đã gộp hay đổi slug sang bài đích, kể cả khi đường dẫn còn dấu `/` cuối (một chặng);
+ * - `/hoa-tuoi?dip=<dịp>` không kèm bộ lọc khác sang trang dịp, khi trang đó đang có (tên miền gian hàng CTV thì không);
  * - `/san-pham?category=<id>` không kèm bộ lọc sang `/danh-muc/<slug>`.
  */
 async function lookupRedirect(request: NextRequest, event?: NextFetchEvent): Promise<NextResponse | null> {
@@ -105,7 +108,12 @@ async function lookupRedirect(request: NextRequest, event?: NextFetchEvent): Pro
   const articleSlug = event ? articleSlugOf(request.method, pathname) : null;
   if (event && articleSlug) {
     const to = await articleRedirectTarget(articleSlug, (p) => event.waitUntil(p));
-    return to ? redirectTo(request, 301, `${to}${search}`, { 'cache-control': ARTICLE_REDIRECT_CACHE_CONTROL }) : null;
+    return to ? redirectTo(request, 301, `${to}${search}`, { 'cache-control': REVERSIBLE_CACHE_CONTROL }) : null;
+  }
+  const occasion = event && !tenantSubdomain(request.headers.get('host') ?? '') ? soleOccasionOf(request.method, pathname, searchParams) : null;
+  if (occasion) {
+    const to = await occasionRedirectTarget(occasion, searchParams);
+    return to ? redirectTo(request, 301, to, { 'cache-control': REVERSIBLE_CACHE_CONTROL }) : null;
   }
   const id = pathname === BROWSE_PATH ? categoryOnlyId(searchParams) : null;
   const slug = id ? await resolveCategorySlug(id) : null;
