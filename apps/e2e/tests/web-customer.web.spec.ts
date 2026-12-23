@@ -128,18 +128,20 @@ test.describe('Web khách (smoke)', () => {
     await expect(page.locator('body')).not.toHaveAttribute('data-hydrated', 'true');
   });
 
-  test('tệp shell của layout không tải được: tự tải lại một lần rồi hiện nút Tải lại trang', async ({ page }) => {
-    test.skip(!process.env.E2E_WEB_PROD, 'tệp shell chỉ có ở bản next build');
-    let blocked = 0;
-    await page.route(/\/_next\/static\/chunks\/shell-[^/]+\.js/, (route) => {
-      blocked++;
-      return route.abort();
-    });
+  test('tệp shell của layout rớt một lần: trang tự tải lại và chạy được, không trắng', async ({ page }) => {
+    test.skip(process.env.E2E_WEB_PROD !== '1', 'tệp shell chỉ có ở bản next build');
+    // Tệp có sẵn trong HTML mà rớt thì webpack chỉ báo lỗi khi hết 120 giây chờ: tua đồng hồ của trang qua mốc đó.
+    await page.clock.install();
+    let requests = 0;
+    await page.route(/\/_next\/static\/chunks\/shell-[^/]+\.js/, (route) => (++requests === 1 ? route.abort() : route.continue()));
     let loads = 0;
     page.on('domcontentloaded', () => loads++);
     await page.goto('/', { waitUntil: 'commit' });
-    await expect(page.getByRole('button', { name: 'Tải lại trang' })).toBeVisible({ timeout: 20_000 });
-    expect(blocked).toBeGreaterThan(0);
-    expect(loads).toBe(2);
+    await expect(async () => {
+      if (loads < 2) await page.clock.fastForward(121_000);
+      expect(loads).toBe(2);
+    }).toPass({ timeout: 30_000, intervals: [1_000] });
+    await page.waitForSelector('body[data-hydrated="true"]', { state: 'attached' });
+    expect(requests).toBeGreaterThan(1);
   });
 });
