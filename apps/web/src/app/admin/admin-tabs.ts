@@ -15,6 +15,7 @@ export type Tab =
   | 'payroll'
   | 'dashboard'
   | 'dealers'
+  | 'b2bInquiries'
   | 'dealerClaims'
   | 'dealerAccounts'
   | 'dealerPrices'
@@ -140,6 +141,7 @@ const NAV_GROUPS: NavGroup<Tab>[] = [
     label: 'Đại lý và đối tác',
     items: [
       { k: 'dealers', label: 'Đại lý' },
+      { k: 'b2bInquiries', label: 'Quà doanh nghiệp', keywords: 'báo giá quà tặng doanh nghiệp b2b công ty hộp quà tết hoa sự kiện' },
       { k: 'dealerClaims', label: 'Thưởng đại lý' },
       { k: 'dealerAccounts', label: 'Đại lý & công nợ' },
       { k: 'dealerPrices', label: 'Lịch sử giá đại lý' },

@@ -268,6 +268,7 @@ function AccountContent() {
     ctvAccess: ctvAccessQ.data,
     ownedBrandName: ownsBrandQ.data === false ? undefined : ownedBrandQ.data?.name,
     deskPointNames: deskQ.data?.map((p) => p.name),
+    b2bGiftingEnabled: !!cfgQ.data?.b2bGifting,
     isReady: isWebRouteReady,
   });
 

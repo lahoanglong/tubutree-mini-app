@@ -60,6 +60,7 @@ export const TOUR: Record<string, Omit<TourEntry, 'key'>> = {
   '/clips': { name: 'Video Cẩm nang', miniapp: '/clips', web: '/cam-nang/video', role: 'CUSTOMER' },
   '/clips/:id': { name: 'Một video Cẩm nang', miniapp: '/clips/tour-clip-mau', web: '/cam-nang/video/tour-clip-mau', role: 'CUSTOMER' },
   '/brand-story': { name: 'Câu chuyện thương hiệu', miniapp: '/brand-story', web: '/cau-chuyen', role: 'CUSTOMER' },
+  '/corporate-gifts': { name: 'Quà tặng doanh nghiệp', miniapp: '/corporate-gifts', web: '/qua-tang-doanh-nghiep', role: 'CUSTOMER' },
   '/cart': { name: 'Giỏ hàng', miniapp: '/cart', web: '/gio-hang', role: 'CUSTOMER' },
   '/checkout': { name: 'Thanh toán', miniapp: '/checkout', web: '/thanh-toan', role: 'CUSTOMER' },
   '/bank-payment/:code': { name: 'Chuyển khoản', miniapp: `/bank-payment/${BANK_CODE}`, web: `/thanh-toan/chuyen-khoan/${BANK_CODE}`, role: 'CUSTOMER' },

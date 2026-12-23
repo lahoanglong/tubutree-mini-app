@@ -176,15 +176,15 @@ async function matcherIndexed(): Promise<boolean> {
 }
 
 /**
- * Hai khu hàng tươi (/thuc-pham, /hoa-tuoi) chỉ có trang khi cờ khu bật; cờ tắt thì trang là 404, nên không nộp URL đó. Đọc cờ với hạn 60 giây như
+ * Hai khu hàng tươi (/thuc-pham, /hoa-tuoi) và trang Quà tặng doanh nghiệp chỉ có trang khi cờ của nó bật; cờ tắt thì trang là 404, nên không nộp URL đó. Đọc cờ với hạn 60 giây như
  * trang (tắt cờ thì sitemap không giữ URL thêm cả giờ). Lúc build API chưa chạy hoặc API cũ chưa có cấu hình: không nộp; lỗi tạm lúc chạy thì ném.
  */
-async function zonesIndexed(): Promise<{ food: boolean; flower: boolean }> {
+async function zonesIndexed(): Promise<{ food: boolean; flower: boolean; b2bGifting: boolean }> {
   try {
     const cfg = await getPublicConfig(createServerHttp({ revalidate: 60 }));
-    return { food: foodZonePageOf(cfg) !== null, flower: cfg?.flowerZoneEnabled === true };
+    return { food: foodZonePageOf(cfg) !== null, flower: cfg?.flowerZoneEnabled === true, b2bGifting: !!cfg?.b2bGifting };
   } catch (err) {
-    if (err instanceof ApiNotFoundError || process.env.NEXT_PHASE === 'phase-production-build') return { food: false, flower: false };
+    if (err instanceof ApiNotFoundError || process.env.NEXT_PHASE === 'phase-production-build') return { food: false, flower: false, b2bGifting: false };
     throw err;
   }
 }
@@ -231,6 +231,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const routes = publicStaticRoutes();
   const refillOn = routes.includes(REFILL_LANDING_PATH.web) && (await refillLandingIndexed());
   const matcherIndexOn = routes.includes(MATCHER_PATH) && (await matcherIndexed());
+  const zones = await zonesIndexed();
   for (const route of routes) {
     if (route === '/' || NOINDEX_PUBLIC_PATHS.includes(route)) continue;
     // Trang danh sách Cẩm nang nằm trong route-map (cho Mini ↔ web) nhưng chỉ nộp khi có bài: khối Cẩm nang bên dưới tự quyết.
@@ -241,9 +242,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     if (route === '/hoan-tien' && !CASHBACK_ENABLED) continue;
     if (route === REFILL_LANDING_PATH.web && !refillOn) continue;
     if (route === MATCHER_PATH && !matcherIndexOn) continue;
+    if (route === '/qua-tang-doanh-nghiep' && !zones.b2bGifting) continue;
     base.push({ url: `${SITE_URL}${route}`, changeFrequency: 'weekly', priority: 0.6 });
   }
-  const zones = await zonesIndexed();
   if (zones.food) base.push({ url: `${SITE_URL}/thuc-pham`, changeFrequency: 'weekly', priority: 0.7 });
   if (zones.flower) base.push({ url: `${SITE_URL}${FLOWER_ZONE_PATH}`, changeFrequency: 'weekly', priority: 0.7 });
   // Trang chỉ có trên web nên không nằm trong route-map.

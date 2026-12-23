@@ -29,7 +29,8 @@ import {
   STAFF_COUPON_MAX_USAGE_KEY,
 } from './coupon-input-rules';
 import { MINI_ENABLED_KEY, MINI_NUMERIC_SETTINGS, miniGameFlagKey } from '../game/mini/game-mini.settings';
-import { MINI_GAME_IDS, quantityTiersProblem } from '@tubutree/shared-types';
+import { MINI_GAME_IDS, b2bGiftingTiersProblem, quantityTiersProblem } from '@tubutree/shared-types';
+import { B2B_GIFTING_ENABLED_KEY, B2B_GIFTING_TIERS_KEY } from '../b2b-gifting/b2b-gifting-config';
 import { DEFAULT_QUANTITY_TIERS_KEY } from '../pricing/quantity-tiers';
 import { POPULAR_FALLBACK_MAX, SEARCH_POPULAR_FLAG, SEARCH_POPULAR_TERMS_KEY, isPopularCandidate } from '../catalog/search-popular.service';
 import { SEARCH_FUZZY_FLAG } from '../catalog/search-fuzzy';
@@ -485,6 +486,11 @@ const RULES: Record<string, (key: string, v: unknown) => void> = {
   [REFILL_SWAP_POINTS_KEY]: (k, v) => assertIntInRange(k, v, 0, REFILL_SWAP_MAX_POINTS, 'Điểm Xanh'),
   [DEFAULT_QUANTITY_TIERS_KEY]: (k, v) => {
     const err = quantityTiersProblem(v);
+    if (err) throw fail(k, err);
+  },
+  [B2B_GIFTING_ENABLED_KEY]: assertBoolean,
+  [B2B_GIFTING_TIERS_KEY]: (k, v) => {
+    const err = b2bGiftingTiersProblem(v);
     if (err) throw fail(k, err);
   },
 };

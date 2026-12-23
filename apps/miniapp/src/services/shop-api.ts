@@ -392,6 +392,8 @@ export interface PublicConfig {
   eventWheelEnabled?: boolean;
   /** Cờ `checkout.gift_wrap_enabled`: ô "Gói quà + thiệp" ở thanh toán. Thiếu khi API cũ → không có ô. */
   giftWrapEnabled?: boolean;
+  /** Cùng nghĩa với `PublicConfig.b2bGifting` ở app-core: thiếu = trang Quà tặng doanh nghiệp và lối vào ẩn. */
+  b2bGifting?: { tiers: { minQty: number; discountPct: number }[] };
   /** Cờ `flashsale.green_hour_enabled`: cùng nghĩa với `PublicConfig.flashGreenHourEnabled` ở app-core. Thiếu khi API cũ → như tắt. */
   flashGreenHourEnabled?: boolean;
   /** Cờ `checkout.return_packaging_nudge_enabled`: thẻ gửi lại bao bì ở chi tiết đơn đã giao và thanh toán. Thiếu khi API cũ → tắt. */

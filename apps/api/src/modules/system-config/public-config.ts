@@ -39,6 +39,7 @@ import { META_PIXEL_ID_DEFAULT, META_PIXEL_ID_KEY, metaPixelIdOf } from './meta-
 import { emailLoginConfigured, googleLoginConfigured, phoneLinkConfigured, phoneLoginConfigured, turnstileSiteKey } from '../auth/web-login/web-login-config';
 import { PHONE_LINK_ENABLED_KEY } from './phone-link-enabled';
 import { HOME_PERSONAL_FEED_ENABLED_KEY } from '../catalog/viewed-picks';
+import { readB2bGifting } from '../b2b-gifting/b2b-gifting-config';
 import { STORY_V2_FLAG } from '@tubutree/shared-types';
 import { ZONE_FLOWER_ENABLED_KEY } from '../catalog/zone-storefronts';
 import { AI_CONCIERGE_ENABLED_KEY } from '../ai-advisor/concierge-picker';
@@ -219,6 +220,7 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     miniappLive,
     phoneLinkFlag,
     homePersonalFeed,
+    b2bGifting,
   ] = await Promise.all([
     config.get<number>('shipping.free_threshold', FREE_SHIP_THRESHOLD_DEFAULT),
     config.get<number>('subscribe.discount_pct', 0.12),
@@ -321,6 +323,8 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     config.get<unknown>(PHONE_LINK_ENABLED_KEY, false).catch(() => false),
     // Gợi ý theo món vừa xem ở Trang chủ: đọc lỗi thì tắt, phần còn lại của cấu hình công khai vẫn trả.
     config.get<unknown>(HOME_PERSONAL_FEED_ENABLED_KEY, false).catch(() => false),
+    // Quà tặng doanh nghiệp: tự bắt lỗi đọc (cờ tắt, bảng mặc định).
+    readB2bGifting(config),
   ]);
   const zaloGate = orderZaloGate?.();
   const subscribePrograms = publicSubscribePrograms(await config.get<unknown>(PARTNER_PROGRAMS_KEY, null).catch(() => null));
@@ -503,6 +507,8 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     checkoutTrustStrip: checkoutTrustStrip === true,
     // Trang chủ cá nhân hoá (dải Đã xem gần đây cho cả khách mới, lưới Gợi ý ưu tiên món cùng loại món vừa xem): chỉ có khoá khi bật, như khu Hoa.
     ...(homePersonalFeed === true ? { homePersonalFeedEnabled: true as const } : {}),
+    // Trang Quà tặng doanh nghiệp: chỉ có khoá khi cờ `b2b.gifting_enabled` bật (cờ tắt thì cấu hình công khai không đổi một byte); bảng bậc luôn hợp lệ.
+    ...(b2bGifting.enabled ? { b2bGifting: { tiers: b2bGifting.tiers } } : {}),
   };
 }
 

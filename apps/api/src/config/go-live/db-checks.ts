@@ -182,6 +182,8 @@ export const IMAGE_COMPATIBLE_MIGRATIONS: readonly string[] = [
   '20261220120000_partner_catalog_sync_runs',
   // ADD COLUMN "shortLabel" TEXT (nullable) vào seasonal_event_prizes: image cũ không chọn cột này, không ghi, không chờ khoá lâu.
   '20261221200000_seasonal_prize_short_label',
+  // Bảng b2b_inquiries mới (yêu cầu báo giá quà doanh nghiệp), khoá ngoại tới users SET NULL, 2 dòng cấu hình và 1 mẫu thông báo; image cũ không đọc, không ghi.
+  '20261223090000_b2b_gifting_inquiries',
 ];
 
 /**

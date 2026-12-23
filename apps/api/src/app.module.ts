@@ -50,6 +50,7 @@ import { AffiliateModule } from './modules/affiliate/affiliate.module';
 import { CashbackModule } from './modules/cashback/cashback.module';
 import { WalletModule } from './modules/wallet/wallet.module';
 import { DealerModule } from './modules/dealer/dealer.module';
+import { B2bGiftingModule } from './modules/b2b-gifting/b2b-gifting.module';
 import { AdminModule } from './modules/admin/admin.module';
 import { PancakeModule } from './modules/integrations/pancake/pancake.module';
 import { GomdonModule } from './modules/integrations/gomdon/gomdon.module';
@@ -135,6 +136,7 @@ import { throttlerRootModule } from './common/throttle/throttle.config';
     CashbackModule,
     WalletModule,
     DealerModule,
+    B2bGiftingModule,
     AdminModule,
     PancakeModule,
     GomdonModule,

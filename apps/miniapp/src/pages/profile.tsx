@@ -3,7 +3,7 @@ import { useSmartNavigate } from '../lib/smart-nav';
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
-  Bell, Heart, MapPin, MessageCircle, Leaf, GraduationCap, Users, Store, Settings, Info, ChevronDown, ChevronRight, Sparkles, BookOpen, ShieldCheck, CalendarClock, Wallet, CreditCard, Package, Truck, PackageCheck, Recycle, Gift, Ticket, CircleHelp, type LucideIcon,
+  Bell, Briefcase, Heart, MapPin, MessageCircle, Leaf, GraduationCap, Users, Store, Settings, Info, ChevronDown, ChevronRight, Sparkles, BookOpen, ShieldCheck, CalendarClock, Wallet, CreditCard, Package, Truck, PackageCheck, Recycle, Gift, Ticket, CircleHelp, type LucideIcon,
 } from 'lucide-react';
 import { tierAccountLine } from '@tubutree/app-core/tier-progress';
 import { orderRowLabel, profileCopy } from '@tubutree/app-core/account-copy';
@@ -70,6 +70,7 @@ const LINK_ICON: Record<ProfileLinkKey, LucideIcon> = {
   ai: Sparkles,
   about: Info,
   brandStory: BookOpen,
+  b2bGifting: Briefcase,
   ctv: Users,
   academy: GraduationCap,
   dealer: Store,
@@ -231,6 +232,7 @@ export default function ProfilePage() {
     ownedBrandName: ownedBrand?.name,
     ctvAccess: ctvAccessQ.data,
     deskPointNames: deskQ.data?.map((p) => p.name),
+    b2bGiftingEnabled: !!cfg.b2bGifting,
   });
 
   const countsFailed = summaryQ.isError;
