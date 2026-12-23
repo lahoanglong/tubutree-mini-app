@@ -507,7 +507,7 @@ function ArticleEditor({
   const onUnpublish = async () => {
     const ok = await confirm({
       title: published ? 'Gỡ bài về nháp?' : 'Trả bài về nháp?',
-      message: published ? `Khách sẽ không thấy bài nữa sau ${PUBLISH_DELAY}. Bài vẫn còn trong danh sách ở dạng nháp.` : 'Bài quay về nháp để người soạn sửa tiếp.',
+      message: published ? `Khách sẽ không thấy bài nữa sau ${PUBLISH_DELAY}. Bài vẫn còn trong danh sách ở dạng nháp. Link cũ đang chuyển sang bài này (nếu có) cũng tạm không mở được.` : 'Bài quay về nháp để người soạn sửa tiếp.',
       confirmLabel: published ? 'Gỡ bài' : 'Trả về nháp',
       tone: published ? 'danger' : 'default',
     });

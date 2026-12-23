@@ -2,6 +2,7 @@ import { Test, type TestingModule } from '@nestjs/testing';
 import { PrismaModule } from '../../src/prisma/prisma.module';
 import { PrismaService } from '../../src/prisma/prisma.service';
 import { ArticlesService } from '../../src/modules/articles/articles.service';
+import { resolveContentSource } from '../../src/modules/clips/content-source';
 
 /** Gộp bài, chuyển hướng slug cũ và ẩn khỏi Google trên Postgres THẬT. Dòng tạo ra mang tiền tố `ard-` và được dọn sau mỗi ca. */
 describe('ArticlesService: gộp bài, chuyển hướng, noindex (real Postgres)', () => {
@@ -97,6 +98,29 @@ describe('ArticlesService: gộp bài, chuyển hướng, noindex (real Postgres
     expect((await svc.getPublished('ard-a')).slug).toBe('ard-a');
     await svc.merge(b.id, a.id, 'x');
     expect(await map()).toEqual({ 'ard-b': 'ard-a' });
+  });
+
+  it('đăng lại bài đã gộp: lấy lại cả slug cũ hơn của chính nó, slug cũ của bài đích ở nguyên', async () => {
+    const [a, b] = [await article('a'), await article('b')];
+    await svc.update(a.id, { slug: 'ard-a2' }, 'x', 'ADMIN');
+    await svc.update(b.id, { slug: 'ard-b2' }, 'x', 'ADMIN');
+    await svc.merge(a.id, b.id, 'x');
+    expect(await map()).toEqual({ 'ard-a': 'ard-b2', 'ard-a2': 'ard-b2', 'ard-b': 'ard-b2' });
+    await svc.publish(a.id, 'x', []);
+    expect(await map()).toEqual({ 'ard-a': 'ard-a2', 'ard-b': 'ard-b2' });
+    await svc.update(a.id, { slug: 'ard-a' }, 'x', 'ADMIN');
+    expect(await map()).toEqual({ 'ard-a2': 'ard-a', 'ard-b': 'ard-b2' });
+  });
+
+  it('đơn đặt sau khi gộp hoặc đổi slug vẫn tính cho bài đang sống ở link khách đã đọc; đích bị gỡ thì không tính', async () => {
+    const [a, b] = [await article('a'), await article('b')];
+    const source = () => resolveContentSource(prisma, { type: 'ARTICLE', id: 'ard-a', at: new Date().toISOString() }, new Date());
+    await svc.update(a.id, { slug: 'ard-a2' }, 'x', 'ADMIN');
+    expect(await source()).toEqual({ type: 'ARTICLE', id: a.id });
+    await svc.merge(a.id, b.id, 'x');
+    expect(await source()).toEqual({ type: 'ARTICLE', id: b.id });
+    await svc.unpublish(b.id, 'x');
+    expect(await source()).toBeNull();
   });
 
   it('hai người cùng lúc gộp A → B và B → A: đúng một việc thành, luôn còn một bài đang đăng', async () => {

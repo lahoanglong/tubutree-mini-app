@@ -510,21 +510,22 @@ export class ArticlesService {
    * đích của lần gộp (update rỗng).
    */
   private slugRedirectWrites(cur: Article, nextSlug: string, userId: string) {
-    const drop = this.prisma.articleRedirect.deleteMany({ where: { fromSlug: nextSlug } });
+    // Chỉ xoá dòng của chính bài này: người khác vừa rời `nextSlug` xen giữa lúc kiểm và lúc ghi thì không mất chuyển hướng của họ.
+    const drop = this.prisma.articleRedirect.deleteMany({ where: { fromSlug: nextSlug, articleId: cur.id } });
     if (cur.publishedAt === null) return [drop];
     return [
       drop,
       this.prisma.articleRedirect.upsert({
         where: { fromSlug: cur.slug },
-        create: { fromSlug: cur.slug, articleId: cur.id, createdById: userId },
-        update: cur.status === 'PUBLISHED' ? { articleId: cur.id, createdById: userId } : {},
+        create: { fromSlug: cur.slug, articleId: cur.id, ownerId: cur.id, createdById: userId },
+        update: cur.status === 'PUBLISHED' ? { articleId: cur.id, ownerId: cur.id, createdById: userId } : {},
       }),
     ];
   }
 
   /**
    * Gộp bài vào bài khác: bài này về nháp (bình luận, số liệu giữ nguyên ở nó), slug của nó và mọi slug đang dẫn về nó sang thẳng bài đích. Đăng lại bài này là hoàn
-   * tác phần slug của chính nó. Khoá hai dòng theo thứ tự id nên hai lần gộp ngược chiều cùng lúc không thể cùng thành (sẽ mất cả hai bài).
+   * tác: mọi slug từng là của nó (`ownerId`) quay về. Khoá hai dòng theo thứ tự id nên hai lần gộp ngược chiều cùng lúc không thể cùng thành (sẽ mất cả hai bài).
    */
   async merge(id: string, targetId: string, adminId: string) {
     if (id === targetId) throw new BadRequestException('Không gộp bài vào chính nó được.');
@@ -542,8 +543,8 @@ export class ArticlesService {
       await tx.articleRedirect.updateMany({ where: { articleId: id }, data: { articleId: targetId } });
       await tx.articleRedirect.upsert({
         where: { fromSlug: source.slug },
-        create: { fromSlug: source.slug, articleId: targetId, createdById: adminId },
-        update: { articleId: targetId, createdById: adminId },
+        create: { fromSlug: source.slug, articleId: targetId, ownerId: id, createdById: adminId },
+        update: { articleId: targetId, ownerId: id, createdById: adminId },
       });
       return tx.article.update({ where: { id }, data: { status: 'DRAFT', updatedById: adminId } });
     });
@@ -605,8 +606,9 @@ export class ArticlesService {
             updatedById: adminId,
           },
         }),
-        // Đăng lại bài đã gộp: slug này là bài thật, thôi dẫn sang bài khác.
+        // Đăng lại bài đã gộp: slug này là bài thật, thôi dẫn sang bài khác; các slug cũ hơn của chính bài cũng quay về.
         this.prisma.articleRedirect.deleteMany({ where: { fromSlug: cur.slug } }),
+        this.prisma.articleRedirect.updateMany({ where: { ownerId: id }, data: { articleId: id } }),
       ]);
       return this.withProductNames(a);
     } catch (e) {

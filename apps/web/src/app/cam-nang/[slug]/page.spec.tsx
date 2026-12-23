@@ -14,7 +14,10 @@ vi.mock('next/navigation', () => ({
     throw new Error('NEXT_NOT_FOUND');
   },
   permanentRedirect: (to: string) => {
-    throw new Error(`NEXT_REDIRECT ${to}`);
+    throw new Error(`NEXT_REDIRECT 308 ${to}`);
+  },
+  redirect: (to: string) => {
+    throw new Error(`NEXT_REDIRECT 307 ${to}`);
   },
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
   usePathname: () => '/cam-nang/qua-tet-cho-bo-me',
@@ -69,9 +72,9 @@ beforeEach(() => {
 afterEach(() => vi.clearAllMocks());
 
 describe('/cam-nang/[slug]: slug cũ và bài ẩn khỏi Google', () => {
-  it('API trả bài khác slug (đã gộp hoặc đổi slug) mà middleware chưa biết: chuyển hướng vĩnh viễn, không dựng bài ở URL cũ', async () => {
+  it('API trả bài khác slug (đã gộp hoặc đổi slug) mà middleware chưa biết: chuyển hướng tạm (307, trình duyệt không nhớ), không dựng bài ở URL cũ', async () => {
     mocks.get.mockImplementation(async () => ARTICLE);
-    await expect(GuideArticlePage({ params: Promise.resolve({ slug: 'slug-cu' }) })).rejects.toThrow('NEXT_REDIRECT /cam-nang/qua-tet-cho-bo-me');
+    await expect(GuideArticlePage({ params: Promise.resolve({ slug: 'slug-cu' }) })).rejects.toThrow('NEXT_REDIRECT 307 /cam-nang/qua-tet-cho-bo-me');
   });
 
   it('bài noindex: vẫn dựng đủ bài, robots noindex và không canonical', async () => {

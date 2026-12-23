@@ -4099,10 +4099,13 @@ model ArticleRedirect {
   fromSlug    String   @unique @db.VarChar(120)
   articleId   String
   article     Article  @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  /// Bài từng dùng `fromSlug`; giữ nguyên qua các lần gộp để đăng lại bài đó thì mọi slug cũ của nó quay về. Không FK: bài bị xoá thì cột này thôi có nghĩa.
+  ownerId     String?
   createdById String?
   createdAt   DateTime @default(now())
 
   @@index([articleId])
+  @@index([ownerId])
   @@map("article_redirects")
 }
 

@@ -29,7 +29,7 @@ describe('middleware: chuyển hướng bài Cẩm nang đã gộp hoặc đổi
     const res = await visit('/cam-nang/bai-a?utm_source=zalo');
     expect(res.status).toBe(301);
     expect(res.headers.get('location')).toBe('https://tubutree.com/cam-nang/bai-b?utm_source=zalo');
-    expect(res.headers.get('cache-control')).toBe('public, max-age=300, s-maxage=300');
+    expect(res.headers.get('cache-control')).toBe('public, max-age=60, s-maxage=60');
   });
 
   it('có dấu / cuối vẫn một chặng', async () => {

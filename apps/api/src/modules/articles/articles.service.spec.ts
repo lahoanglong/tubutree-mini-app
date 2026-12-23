@@ -45,7 +45,7 @@ function setup() {
       create: jest.fn(async ({ data }: { data: Record<string, unknown> }) => row(data)),
       update: jest.fn(async ({ data }: { data: Record<string, unknown>; where?: unknown }) => row(data)),
     },
-    articleRedirect: { findUnique: jest.fn().mockResolvedValue(null), findMany: jest.fn().mockResolvedValue([]), deleteMany: jest.fn(async () => ({ count: 0 })), upsert: jest.fn(async () => ({})) },
+    articleRedirect: { findUnique: jest.fn().mockResolvedValue(null), findMany: jest.fn().mockResolvedValue([]), deleteMany: jest.fn(async () => ({ count: 0 })), updateMany: jest.fn(async () => ({ count: 0 })), upsert: jest.fn(async () => ({})) },
     $transaction: jest.fn((ops: Promise<unknown>[]) => Promise.all(ops)),
     articleTopic: { findUnique: jest.fn().mockResolvedValue({ id: 'topic-me-va-be' }) },
     product: { findMany: jest.fn().mockResolvedValue([]), findFirst: jest.fn().mockResolvedValue(null) },

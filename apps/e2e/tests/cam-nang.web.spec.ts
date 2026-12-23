@@ -226,9 +226,9 @@ test.describe('Cẩm nang trên web', () => {
       const to = new URL(res.headers().location!, 'http://x');
       expect(`${to.pathname}${to.search}`).toBe(`/cam-nang/${A1.slug}?utm_source=zalo`);
     }
-    // Middleware chưa có slug này: trang tự chuyển hướng vĩnh viễn (308 của Next), vẫn là mã HTTP chứ không phải 200 kèm thẻ meta.
+    // Middleware chưa có slug này: trang tự chuyển hướng tạm, vẫn là mã HTTP chứ không phải 200 kèm thẻ meta.
     const late = await request.get(`/cam-nang/${fx.lateMergedSlug}`, { maxRedirects: 0 });
-    expect(late.status()).toBe(308);
+    expect(late.status()).toBe(307);
     expect(late.headers().location).toContain(`/cam-nang/${A1.slug}`);
 
     await page.goto(`/cam-nang/${fx.mergedSlug}`);

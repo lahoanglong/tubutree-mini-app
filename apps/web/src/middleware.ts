@@ -38,7 +38,7 @@ const LEGACY_CACHE_CONTROL = 'public, max-age=3600, s-maxage=86400';
 // 301 của app.* còn ngắn hơn (5 phút): cờ này tắt được bằng đổi biến lúc chạy, nên không để khách và CDN giữ chuyển hướng cả ngày.
 const LEGACY_APP_CACHE_CONTROL = 'public, max-age=300, s-maxage=300';
 // Gộp bài hoàn tác được (đăng lại bài cũ) nên trình duyệt không được nhớ 301 vô hạn.
-const ARTICLE_REDIRECT_CACHE_CONTROL = 'public, max-age=300, s-maxage=300';
+const ARTICLE_REDIRECT_CACHE_CONTROL = 'public, max-age=60, s-maxage=60';
 
 /**
  * Chuyển hướng của middleware dựng bằng `NextResponse.redirect` trên URL của chính request, KHÔNG tự đặt header Location: Next 15 từ chối Location tương đối do

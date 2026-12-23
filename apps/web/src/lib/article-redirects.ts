@@ -1,5 +1,5 @@
 /**
- * Bảng chuyển hướng slug Cẩm nang (bài đã gộp, bài đổi slug) cho middleware. Phải trả 301 ở middleware: `permanentRedirect` của trang Next chỉ ra 308, và trang ISR
+ * Bảng chuyển hướng slug Cẩm nang (bài đã gộp, bài đổi slug) cho middleware. Phải trả 301 ở middleware: trang Next chỉ trả được 307 hoặc 308, và trang ISR
  * còn giữ bản cũ của bài vừa gộp thêm vài phút. Bảng nằm trong bộ nhớ của tiến trình web nên mở một bài không phải chờ API.
  */
 const FRESH_MS = 60_000;
@@ -49,7 +49,7 @@ async function load(): Promise<void> {
     table = parseRows(await res.json());
     loadedAt = Date.now();
   } catch {
-    // Giữ bảng cũ: thiếu chuyển hướng thì trang bài vẫn tự chuyển (308) theo slug API trả về.
+    // Giữ bảng cũ: thiếu chuyển hướng thì trang bài vẫn tự chuyển (307) theo slug API trả về.
     retryAt = Date.now() + RETRY_MS;
   }
 }

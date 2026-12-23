@@ -11,6 +11,7 @@ CREATE TABLE "article_redirects" (
     "id" TEXT NOT NULL,
     "fromSlug" VARCHAR(120) NOT NULL,
     "articleId" TEXT NOT NULL,
+    "ownerId" TEXT,
     "createdById" TEXT,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
@@ -22,6 +23,9 @@ CREATE UNIQUE INDEX "article_redirects_fromSlug_key" ON "article_redirects"("fro
 
 -- CreateIndex
 CREATE INDEX "article_redirects_articleId_idx" ON "article_redirects"("articleId");
+
+-- CreateIndex
+CREATE INDEX "article_redirects_ownerId_idx" ON "article_redirects"("ownerId");
 
 -- AddForeignKey
 ALTER TABLE "article_redirects" ADD CONSTRAINT "article_redirects_articleId_fkey" FOREIGN KEY ("articleId") REFERENCES "articles"("id") ON DELETE CASCADE ON UPDATE CASCADE;
