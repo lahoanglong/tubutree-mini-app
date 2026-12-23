@@ -527,6 +527,64 @@ describe('ArticleEditor: vùng báo chữ và duyệt đăng', () => {
       expect(btn(c, 'Hẹn giờ đăng')!.disabled).toBe(true);
     });
 
+    it('bài mới: đặt giờ rồi Lưu nháp thì giờ vẫn còn trong ô, nút không quay về "Đăng"', async () => {
+      const c = await mount();
+      click(btn(c, 'Viết bài mới'));
+      await flush(4);
+      typeInto(labelled(c, 'Tiêu đề'), 'Bài mới');
+      typeInto(labelled(c, 'Mô tả SEO'), 'Mô tả.');
+      await pickDay(c, '05/01/2099');
+      click(btn(c, 'Lưu nháp'));
+      await flush(8);
+      expect(mocks.create).toHaveBeenCalled();
+      expect((field(c, 'Hẹn giờ đăng: ngày') as HTMLInputElement).value).toBe('05/01/2099');
+      expect(btn(c, 'Đăng')).toBeNull();
+      click(btn(c, '← Về danh sách'));
+      await flush(3);
+      await openArticle(c, 'Bài a');
+      expect((field(c, 'Hẹn giờ đăng: ngày') as HTMLInputElement).value).toBe('');
+    });
+
+    it('409 rồi "Tải lại bài": giờ đã chọn vẫn còn', async () => {
+      const c = await mount();
+      await openArticle(c, 'Bài b');
+      await pickDay(c, '05/01/2099');
+      mocks.update.mockRejectedValueOnce(new ApiError('Bài vừa được người khác sửa. Tải lại để xem bản mới rồi duyệt lại.', 409));
+      click(btn(c, 'Hẹn giờ đăng'));
+      await flush(6);
+      click(btn(c, 'Tải lại bài'));
+      await flush(6);
+      expect((field(c, 'Hẹn giờ đăng: ngày') as HTMLInputElement).value).toBe('05/01/2099');
+      expect(btn(c, 'Đăng')).toBeNull();
+    });
+
+    it('chọn giờ mà quên ngày: khoá nút Đăng và nói rõ, không đăng ngay', async () => {
+      const c = await mount();
+      await openArticle(c, 'Bài b');
+      selectValue(field(c, 'Hẹn giờ đăng: giờ'), '07');
+      await flush(2);
+      expect(btn(c, 'Đăng')!.disabled).toBe(true);
+      expect(c.querySelector('[data-testid="article-why"]')!.textContent).toContain('chưa có ngày');
+      selectValue(field(c, 'Hẹn giờ đăng: giờ'), '00');
+      await flush(2);
+      expect(btn(c, 'Đăng')!.disabled).toBe(false);
+    });
+
+    it('bấm Huỷ hẹn khi bài vừa tới giờ và đã hiện: không gỡ, báo bài đã lên', async () => {
+      const soon = new Date(Date.now() + 60_000).toISOString();
+      mocks.get.mockImplementation(async (id: string) => pending(id, { scheduledAt: soon, publishedAt: soon }));
+      const c = await mount();
+      await openArticle(c, 'Bài c');
+      const now = vi.spyOn(Date, 'now').mockReturnValue(Date.parse(soon) + 1000);
+      click(btn(c, 'Huỷ hẹn'));
+      await flush(2);
+      answerConfirm(true);
+      await flush(4);
+      now.mockRestore();
+      expect(mocks.unpublish).not.toHaveBeenCalled();
+      expect(c.textContent).toContain('Bài đã tới giờ và đang hiện');
+    });
+
     it('nhân viên không thấy ô hẹn giờ', async () => {
       const c = await mount('STAFF');
       await openArticle(c, 'Bài a');

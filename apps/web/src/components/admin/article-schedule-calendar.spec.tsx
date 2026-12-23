@@ -112,6 +112,19 @@ describe('Lịch đăng 4 tuần', () => {
     expect(mocks.unpublish).toHaveBeenCalledWith('hen');
   });
 
+  it('lịch mở lâu, bài đã tới giờ rồi mới bấm Huỷ hẹn: không gỡ bài đang hiện', async () => {
+    const c = await mount();
+    click(day(c, '2027-01-08'));
+    await flush(2);
+    vi.setSystemTime(new Date('2027-01-08T00:10:00.000Z'));
+    click(byText(c, 'button', 'Huỷ hẹn'));
+    await flush(2);
+    answerConfirm(true);
+    await flush(4);
+    expect(mocks.unpublish).not.toHaveBeenCalled();
+    expect(c.querySelector('[role="alert"]')?.textContent).toContain('Bài đã tới giờ và đang hiện');
+  });
+
   it('máy chủ từ chối: hiện lời của máy chủ', async () => {
     mocks.publish.mockRejectedValue(new Error('Bài vừa được người khác sửa.'));
     const c = await mount();

@@ -30,7 +30,7 @@ import { ProductPicker } from '@/components/admin/product-picker';
 import { BTN_DANGER_OUTLINE, BTN_PRIMARY, BTN_SECONDARY, BTN_XS_DANGER, BTN_XS_SECONDARY, chipClass, Field, FIELD_CLASS, INPUT_CLASS, ListSkeleton, LoadError, Notice, ToneBadge } from '@/components/admin/ui';
 import { VnDateTimeInput } from '@/components/admin/vn-date-input';
 import { ClaimsPanel } from './article-claims-panel';
-import { ArticleScheduleCalendar, isoToLocal, localToIso } from './article-schedule-calendar';
+import { ALREADY_LIVE, ArticleScheduleCalendar, isoToLocal, localToIso } from './article-schedule-calendar';
 import { ArticleTopicsCard } from './article-topics-card';
 import { cleanFaq, cleanSources, FaqEditor, faqIncomplete, SourcesEditor, sourcesIncomplete } from './article-list-editors';
 import {
@@ -105,13 +105,16 @@ export function ArticlesCard({ role }: { role: Role }) {
   const [editing, setEditing] = useState<string | null>(null);
   const [notice, setNotice] = useState<AdminMsg | null>(null);
   const list = useQuery({ queryKey: ARTICLES_KEY, queryFn: listAdminArticles });
-  const open = (id: string | null, msg: AdminMsg | null = null) => {
+  // Giờ hẹn đang chọn ở bài mới: lưu lần đầu xong form dựng lại theo mã bài, mất giờ này thì nút "Hẹn giờ đăng" thành "Đăng" và bài lên ngay.
+  const [keptWhen, setKeptWhen] = useState('');
+  const open = (id: string | null, msg: AdminMsg | null = null, when = '') => {
     setNotice(msg);
+    setKeptWhen(when);
     setEditing(id);
   };
 
   if (editing)
-    return <ArticleEditor key={editing} id={editing === 'new' ? null : editing} role={role} notice={notice} onClose={() => open(null)} onCreated={(id) => open(id)} />;
+    return <ArticleEditor key={editing} id={editing === 'new' ? null : editing} role={role} notice={notice} initialWhen={keptWhen} onClose={() => open(null)} onCreated={(id, when) => open(id, null, when)} />;
 
   return (
     <div className="flex flex-col gap-3">
@@ -268,6 +271,7 @@ function ArticleEditor({
   id,
   role,
   notice = null,
+  initialWhen,
   onClose,
   onCreated,
 }: {
@@ -275,8 +279,10 @@ function ArticleEditor({
   role: Role;
   /** Lời báo mở sẵn khi vào form (vd "AI đã soạn và lưu bản nháp"). */
   notice?: AdminMsg | null;
+  /** Giờ hẹn mang từ form bài mới sang (giá trị của ô "Hẹn giờ đăng"), rỗng nếu không có. */
+  initialWhen: string;
   onClose: () => void;
-  onCreated: (id: string) => void;
+  onCreated: (id: string, when: string) => void;
 }) {
   const qc = useQueryClient();
   const { confirm, dialog } = useConfirm();
@@ -296,8 +302,9 @@ function ArticleEditor({
   const status: ArticleStatus = loaded?.status ?? 'DRAFT';
   const scheduled = !!loaded && isScheduledArticle(loaded);
   // Ô "Hẹn giờ đăng": rỗng là đăng ngay. `whenTyping`: ngày đang gõ dở, ô vẫn giữ giá trị cũ nên phải khoá nút kẻo đăng nhầm mốc.
-  const [when, setWhen] = useState('');
+  const [when, setWhen] = useState(initialWhen);
   const [whenTyping, setWhenTyping] = useState(false);
+  const [timeOnly, setTimeOnly] = useState(false);
   const isAdmin = role === 'ADMIN';
 
   // Nạp bài vào form một lần mỗi id: bản lưu xong được ghi vào cache cùng khoá, không được đè lên chữ admin đang gõ tiếp. "Tải lại bài" (sau 409) nạp lại có chủ ý.
@@ -310,7 +317,8 @@ function ArticleEditor({
     setSeeded(a.id);
     setVersion(a.updatedAt);
     setStale(false);
-    setWhen(isScheduledArticle(a) ? isoToLocal(a.scheduledAt!) : '');
+    // Bài chưa hẹn thì giữ giờ người duyệt đang chọn (vd bấm "Tải lại bài" sau 409): xoá đi là nút thành "Đăng" ngay dưới con trỏ.
+    setWhen((cur) => (isScheduledArticle(a) ? isoToLocal(a.scheduledAt!) : cur));
   }, []);
   useEffect(() => {
     if (!loaded || seeded === loaded.id) return;
@@ -401,7 +409,7 @@ function ArticleEditor({
       qc.setQueryData([...ARTICLES_KEY, a.id], a);
       void qc.invalidateQueries({ queryKey: ARTICLES_KEY, exact: true });
       void qc.invalidateQueries({ queryKey: TOPICS_KEY });
-      if (!id) onCreated(a.id);
+      if (!id) onCreated(a.id, when);
     },
     onError: (e) => {
       setStale(isStaleConflict(e));
@@ -449,7 +457,7 @@ function ArticleEditor({
   const published = status === 'PUBLISHED' && !scheduled;
   const readOnly = status === 'PUBLISHED' && !isAdmin;
   const whenPassed = when !== '' && Date.parse(localToIso(when)) <= Date.now();
-  const whenOk = !whenTyping && !whenPassed && !(scheduled && when === '');
+  const whenOk = !whenTyping && !timeOnly && !whenPassed && !(scheduled && when === '');
   const busy = run.isPending || ai.isPending;
   const slugOk = ARTICLE_SLUG_RE.test(form.slug);
   const unacked = report.warn.filter((w) => !ack.has(lower(w)));
@@ -479,7 +487,8 @@ function ArticleEditor({
     if (missing.length > 0) why.push(`Chưa đăng được, còn thiếu: ${missing.join(', ')}.`);
     if (report.block.length > 0) why.push('Còn câu bị chặn (khung đỏ).');
     if (unacked.length > 0) why.push('Còn từ cảnh báo chưa tích xác nhận.');
-    if (whenPassed) why.push('Giờ hẹn đã qua. Chọn giờ khác, hoặc xoá ngày để đăng ngay.');
+    if (timeOnly) why.push('Đã chọn giờ nhưng chưa có ngày. Chọn thêm ngày, hoặc đưa giờ về 00:00 để đăng ngay.');
+    else if (whenPassed) why.push('Giờ hẹn đã qua. Chọn giờ khác, hoặc xoá ngày để đăng ngay.');
     else if (scheduled && when === '' && !whenTyping) why.push('Muốn đăng ngay thì bấm "Huỷ hẹn" trước.');
   } else if (!isAdmin && status === 'DRAFT' && report.block.length > 0) why.push('Sửa các câu bị chặn (khung đỏ) trước khi gửi duyệt.');
   else if (!isAdmin && status === 'IN_REVIEW') why.push('Bài đang chờ quản trị viên duyệt. Bấm Lưu sẽ đưa bài về nháp, bạn cần gửi duyệt lại.');
@@ -496,7 +505,9 @@ function ArticleEditor({
       confirmLabel: published ? 'Gỡ bài' : 'Trả về nháp',
       tone: published ? 'danger' : 'default',
     });
-    if (ok) run.mutate('unpublish');
+    if (!ok) return;
+    if (scheduled && loaded && !isScheduledArticle(loaded)) return setMsg({ ok: false, text: ALREADY_LIVE });
+    run.mutate('unpublish');
   };
 
   const topicRows = topics.data ?? [];
@@ -672,7 +683,7 @@ function ArticleEditor({
         {isAdmin && !published && (
           <div className="flex flex-col gap-1 text-xs">
             <span className="font-medium text-stone-700">Hẹn giờ đăng (không bắt buộc)</span>
-            <VnDateTimeInput value={when} onChange={setWhen} onPendingChange={setWhenTyping} ariaLabel="Hẹn giờ đăng" className={FIELD_CLASS} disabled={busy} />
+            <VnDateTimeInput value={when} onChange={setWhen} onPendingChange={setWhenTyping} onTimeOnlyChange={setTimeOnly} ariaLabel="Hẹn giờ đăng" className={FIELD_CLASS} disabled={busy} />
             <span className="text-[11px] text-stone-500">Giờ Việt Nam. Để trống là đăng ngay.</span>
           </div>
         )}
@@ -712,7 +723,7 @@ function ArticleEditor({
             {why.join(' ')}
           </p>
         )}
-        {loaded?.reviewedAt && status === 'PUBLISHED' &&<p className="text-xs text-stone-500">Đã duyệt lúc {formatDateTime(loaded.reviewedAt)}.</p>}
+        {loaded?.reviewedAt && status === 'PUBLISHED' && <p className="text-xs text-stone-500">Đã duyệt lúc {formatDateTime(loaded.reviewedAt)}.</p>}
       </form>
       {dialog}
     </section>

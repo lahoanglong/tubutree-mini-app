@@ -619,7 +619,14 @@ describe('ArticlesService.submit', () => {
     const { prisma, svc } = setup();
     prisma.article.findUnique.mockResolvedValue(row());
     await svc.submit('a1', 'staff-1');
-    expect(prisma.article.update).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 'a1' }, data: expect.objectContaining({ status: 'IN_REVIEW', updatedById: 'staff-1' }) }));
+    expect(prisma.article.update).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 'a1', status: 'DRAFT' }, data: expect.objectContaining({ status: 'IN_REVIEW', updatedById: 'staff-1' }) }));
+  });
+
+  it('ADMIN vừa đăng hoặc hẹn giờ xen giữa lúc gửi duyệt: 409, không kéo bài về chờ duyệt', async () => {
+    const { prisma, svc } = setup();
+    prisma.article.findUnique.mockResolvedValue(row());
+    prisma.article.update.mockRejectedValueOnce(Object.assign(new Error('nf'), { code: 'P2025' }));
+    await expect(svc.submit('a1', 'staff-1')).rejects.toBeInstanceOf(ConflictException);
   });
 
   it.each(['IN_REVIEW', 'PUBLISHED'])('bài %s không gửi duyệt lại được: 400, không ghi', async (status) => {
@@ -903,6 +910,13 @@ describe('hẹn giờ đăng', () => {
     const at = inMs(3 * DAY);
     await svc.publish('a1', 'admin-1', [], undefined, at.toISOString());
     expect(prisma.article.update.mock.calls[0]![0].data).toMatchObject({ scheduledAt: at, publishedAt: at, warnAck: ['vi khuẩn'] });
+  });
+
+  it('đăng ngay bài chờ duyệt còn sót mốc hẹn cũ: xoá mốc để bài hiện ngay', async () => {
+    const { prisma, svc } = setup();
+    prisma.article.findUnique.mockResolvedValue(row({ status: 'IN_REVIEW', scheduledAt: inMs(DAY) }));
+    await svc.publish('a1', 'admin-1', []);
+    expect(prisma.article.update.mock.calls[0]![0].data.scheduledAt).toBeNull();
   });
 
   it('bấm đăng bài đang hẹn mà không gửi giờ: giữ nguyên lịch, không lộ sớm', async () => {

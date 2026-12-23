@@ -21,7 +21,7 @@ import { claimProblemsMessage } from '../src/modules/articles/articles.service';
 import { TET_2027_POSTS, metaDescriptionOf, pickProductIds, planImport, unlinkProducts, type WpPost } from '../src/modules/articles/blog-import.core';
 import { isScheduledArticle } from '../src/modules/articles/public-article';
 
-const BLOG ='https://blog.tubutree.com';
+const BLOG = 'https://blog.tubutree.com';
 const prisma = new PrismaClient();
 
 function target(): { label: string } {

@@ -10,6 +10,8 @@ import { BTN_XS_DANGER, BTN_XS_PRIMARY, BTN_XS_SECONDARY, FIELD_XS, ToneBadge } 
 import { ARTICLES_KEY, isScheduledArticle, publishArticle, unpublishArticle, type AdminArticleRow } from './articles-api';
 
 const WEEKS = 4;
+/** Màn mở lâu: bấm "Huỷ hẹn" khi bài đã lên thì không gỡ hộ, vì người bấm chỉ định huỷ một lịch chưa chạy. */
+export const ALREADY_LIVE = 'Bài đã tới giờ và đang hiện với khách. Mở bài rồi bấm "Gỡ bài" nếu muốn ẩn.';
 
 /** "yyyy-mm-ddTHH:mm" (giờ VN, giá trị của `VnDateTimeInput`) ↔ ISO. Không dùng `new Date(chuỗi)` vì nó hiểu theo múi giờ của máy admin. */
 export const localToIso = (local: string): string => vnDateTimeISO(local.slice(0, 10), local.slice(11, 16));
@@ -89,6 +91,7 @@ function DayRow({ a, canEdit, onOpen }: { a: AdminArticleRow; canEdit: boolean; 
   const { confirm, dialog } = useConfirm();
   const [when, setWhen] = useState<string | null>(null);
   const [typing, setTyping] = useState(false);
+  const [wentLive, setWentLive] = useState(false);
   const scheduled = isScheduledArticle(a);
   const run = useMutation({
     mutationFn: (at: string | null) => (at ? publishArticle(a.id, [], a.updatedAt, localToIso(at)) : unpublishArticle(a.id)),
@@ -99,7 +102,9 @@ function DayRow({ a, canEdit, onOpen }: { a: AdminArticleRow; canEdit: boolean; 
   const passed = !!when && Date.parse(localToIso(when)) <= Date.now();
 
   const onCancel = async () => {
-    if (await confirm({ title: 'Huỷ hẹn giờ đăng?', message: 'Bài về nháp và không tự đăng nữa.', confirmLabel: 'Huỷ hẹn', tone: 'danger' })) run.mutate(null);
+    if (!(await confirm({ title: 'Huỷ hẹn giờ đăng?', message: 'Bài về nháp và không tự đăng nữa.', confirmLabel: 'Huỷ hẹn', tone: 'danger' }))) return;
+    if (isScheduledArticle(a)) run.mutate(null);
+    else setWentLive(true);
   };
 
   return (
@@ -136,9 +141,9 @@ function DayRow({ a, canEdit, onOpen }: { a: AdminArticleRow; canEdit: boolean; 
         </div>
       )}
       {passed && <p className="mt-1 text-xs text-danger-fg">Giờ này đã qua. Chọn giờ khác.</p>}
-      {run.isError && (
+      {(run.isError || wentLive) && (
         <p role="alert" className="mt-1 text-xs text-danger-fg">
-          {actionErrorText(run.error)}
+          {wentLive ? ALREADY_LIVE : actionErrorText(run.error)}
         </p>
       )}
       {dialog}

@@ -4,7 +4,9 @@ export const GUIDE_REVALIDATE_S = 300;
 export const WARM_EVERY_MS = 240_000;
 
 const REQUEST_TIMEOUT_MS = 30_000;
-const TOPICS_MAX = 50;
+const LINKS_MAX = 50;
+/** Đủ cho Next dựng xong trang Cẩm nang ở nền. */
+const SETTLE_MS = 5_000;
 
 type Get = (url: string) => Promise<Response>;
 
@@ -19,11 +21,17 @@ const read = async (get: Get, url: string): Promise<string> => {
   }
 };
 
-/** Gọi một lượt trang Cẩm nang, các trang chủ đề có link trên đó và sitemap. Không bao giờ ném. */
-export async function warmGuidePages(base: string, get: Get = defaultGet): Promise<void> {
-  const [guide] = await Promise.all([read(get, `${base}/cam-nang`), read(get, `${base}/sitemap.xml`)]);
-  const topics = [...new Set([...guide.matchAll(/\/cam-nang\/chu-de\/([a-z0-9-]+)/g)].map((m) => m[1]!))].slice(0, TOPICS_MAX);
-  for (const slug of topics) await read(get, `${base}/cam-nang/chu-de/${slug}`);
+/**
+ * Gọi một lượt trang Cẩm nang, sitemap, rồi các trang chủ đề và trang bài có link trên trang Cẩm nang. Không bao giờ ném.
+ * Lần đọc đầu nhận bản cũ và làm Next dựng bản mới ở nền; đọc lại sau `settleMs` mới thấy link của bài vừa tới giờ, nên trang của nó được làm mới ngay trong nhịp
+ * này. Cần cả trang bài vì bài từng gỡ rồi hẹn lại còn bản 404 cũ trên đĩa (`isr-cache-handler.mjs`).
+ */
+export async function warmGuidePages(base: string, get: Get = defaultGet, settleMs = SETTLE_MS): Promise<void> {
+  await Promise.all([read(get, `${base}/cam-nang`), read(get, `${base}/sitemap.xml`)]);
+  await new Promise((r) => setTimeout(r, settleMs));
+  const guide = await read(get, `${base}/cam-nang`);
+  const links = [...new Set([...guide.matchAll(/href="(\/cam-nang\/(?:chu-de\/)?[a-z0-9-]+)(?=["?#])/g)].map((m) => m[1]!))];
+  for (const path of links.filter((p) => p !== '/cam-nang/video').slice(0, LINKS_MAX)) await read(get, `${base}${path}`);
 }
 
 /**

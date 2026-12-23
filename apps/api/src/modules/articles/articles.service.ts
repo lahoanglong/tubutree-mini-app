@@ -485,8 +485,13 @@ export class ArticlesService {
     if (cur.bodyHtml.trim() === '') throw new BadRequestException('Bài chưa có nội dung nên chưa gửi duyệt được.');
     const { block } = articleClaimReport(claimInput(cur));
     if (block.length > 0) throw new BadRequestException(claimProblemsMessage(block, 'gửi duyệt'));
-    const a = await this.prisma.article.update({ where: { id }, data: { status: 'IN_REVIEW', updatedById: userId } });
-    return this.withProductNames(a);
+    try {
+      // ADMIN đăng hoặc hẹn giờ xen giữa lúc đọc và lúc ghi thì lần gửi duyệt này thua, không kéo bài về chờ duyệt.
+      return await this.withProductNames(await this.prisma.article.update({ where: { id, status: cur.status }, data: { status: 'IN_REVIEW', updatedById: userId } }));
+    } catch (e) {
+      if (isP2025(e)) throw new ConflictException(ARTICLE_STALE_MESSAGE);
+      throw e;
+    }
   }
 
   /**
@@ -526,7 +531,7 @@ export class ArticlesService {
         data: {
           status: 'PUBLISHED',
           publishedAt: at ?? cur.publishedAt ?? now,
-          ...(at ? { scheduledAt: at } : {}),
+          ...(at ? { scheduledAt: at } : scheduled ? {} : { scheduledAt: null }),
           // Nháp soạn từ hôm trước rồi mới đăng: ngày sửa không được trước ngày đăng (dateModified, lastmod sitemap).
           ...(at ? { contentUpdatedAt: at } : cur.publishedAt ? {} : { contentUpdatedAt: now }),
           reviewedById: adminId,
@@ -544,7 +549,7 @@ export class ArticlesService {
 
   /**
    * Gỡ về nháp (bài đang đăng), huỷ hẹn (bài hẹn giờ) hoặc trả về nháp (bài chờ duyệt). Giữ ngày đăng đầu và người duyệt cũ để đăng lại không mất lịch sử;
-   * riêng bài hẹn giờ chưa tới thì bỏ ngày đăng, vì mốc đó chưa từng xảy ra.
+   * riêng bài hẹn giờ chưa tới thì bỏ ngày đăng, vì mốc đó chưa từng xảy ra (bài từng đăng rồi mới hẹn lại thì ngày đầu đã được thay bằng mốc hẹn lúc hẹn).
    */
   async unpublish(id: string, adminId: string) {
     const cur = await this.prisma.article.findUnique({ where: { id } });

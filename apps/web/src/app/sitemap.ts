@@ -16,7 +16,7 @@ import { browseCanonicalPath } from '@/lib/home-seo';
 import { LEGAL_SLUGS } from '@/lib/legal';
 import { articlePath, articleSlugRows, articleTopicRows, GUIDE_PATH, topicPath } from '@/lib/articles';
 import { GUIDE_REVALIDATE_S } from '@/lib/guide-warmer';
-import { clipIdRows,clipPath, VIDEO_PATH } from '@/lib/clips';
+import { clipIdRows, clipPath, VIDEO_PATH } from '@/lib/clips';
 
 export const revalidate = 3600;
 

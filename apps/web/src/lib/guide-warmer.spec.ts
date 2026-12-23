@@ -18,12 +18,19 @@ describe('làm ấm trang Cẩm nang', () => {
     expect(GUIDE_REVALIDATE_S + WARM_EVERY_MS / 1000).toBeLessThan(600);
   });
 
-  it('gọi trang Cẩm nang, sitemap và mỗi trang chủ đề có trên trang đúng một lần', async () => {
-    const get = vi.fn(async (url: string) =>
-      html(url.endsWith('/cam-nang') ? '<a href="/cam-nang/chu-de/me-va-be">a</a><a href="/cam-nang/chu-de/me-va-be">b</a><a href="/cam-nang/chu-de/gia-dinh?x=1">c</a><a href="/cam-nang/bai-1">d</a>' : ''),
-    );
-    await warmGuidePages(BASE, get);
-    expect(get.mock.calls.map(([u]) => u).sort()).toEqual([`${BASE}/cam-nang`, `${BASE}/cam-nang/chu-de/gia-dinh`, `${BASE}/cam-nang/chu-de/me-va-be`, `${BASE}/sitemap.xml`]);
+  it('lần đọc đầu có thể là bản cũ: đọc lại rồi mới vào từng trang chủ đề và trang bài có trên bản mới, mỗi trang một lần', async () => {
+    let guideReads = 0;
+    const get = vi.fn(async (url: string) => {
+      if (!url.endsWith('/cam-nang')) return html('');
+      guideReads += 1;
+      return html(
+        guideReads === 1
+          ? '<a href="/cam-nang/bai-cu">x</a>'
+          : '<a href="/cam-nang/chu-de/me-va-be">a</a><a href="/cam-nang/chu-de/me-va-be">b</a><a href="/cam-nang/chu-de/gia-dinh?x=1">c</a><a href="/cam-nang/bai-hen">d</a><a href="/cam-nang/bai-hen">d</a><a href="/cam-nang/video/abc">v</a><a href="/cam-nang/video">v</a>',
+      );
+    });
+    await warmGuidePages(BASE, get, 0);
+    expect(get.mock.calls.map(([u]) => u.slice(BASE.length))).toEqual(['/cam-nang', '/sitemap.xml', '/cam-nang', '/cam-nang/chu-de/me-va-be', '/cam-nang/chu-de/gia-dinh', '/cam-nang/bai-hen']);
   });
 
   it('một trang lỗi không chặn trang khác và không ném', async () => {
@@ -31,7 +38,7 @@ describe('làm ấm trang Cẩm nang', () => {
       if (url.endsWith('/cam-nang')) throw new Error('ECONNREFUSED');
       return html('');
     });
-    await expect(warmGuidePages(BASE, get)).resolves.toBeUndefined();
+    await expect(warmGuidePages(BASE, get, 0)).resolves.toBeUndefined();
     expect(get).toHaveBeenCalledWith(`${BASE}/sitemap.xml`);
   });
 
