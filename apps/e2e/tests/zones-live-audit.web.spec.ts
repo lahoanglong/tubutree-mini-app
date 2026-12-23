@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { BULK_FLOWER_CHIA_BUON, BULK_FOOD_RAU_CU, BULK_FOOD_THIT_TUOI } from './support/zones-db';
+import { BULK_FLOWER_CHIA_BUON, BULK_FLOWER_TOTAL, BULK_FOOD_RAU_CU, BULK_FOOD_THIT_TUOI, BULK_FOOD_TOTAL } from './support/zones-db';
 
 /**
  * Kiểm chứng khu Thực phẩm + Hoa sau khi mở công khai (DB tạm cỡ thật: web-gate.sh với E2E_ZONES_ON=1 E2E_ZONES_BULK=1; thẻ đúng như hàng đã đồng bộ lên PROD).
@@ -29,6 +29,25 @@ async function brokenImages(page: Page, scope: string): Promise<string[]> {
 }
 
 const noHScroll = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1);
+
+test('sitemap.xml: số trang món bằng cửa hàng chính cộng hai khu; trang món của khu mở được, canonical đúng, không noindex', async ({ request }) => {
+  const [main, food, flower] = await Promise.all(['', 'storefront=cho-deli', 'storefront=la-vie-est-belle'].map((qs) => total(request, qs)));
+  expect(food).toBe(BULK_FOOD_TOTAL);
+  expect(flower).toBe(BULK_FLOWER_TOTAL);
+  const res = await request.get('/sitemap.xml');
+  expect(res.status()).toBe(200);
+  const slugs = [...(await res.text()).matchAll(/<loc>[^<]*\/san-pham\/([^<?]+)<\/loc>/g)].map((m) => m[1]!);
+  expect(new Set(slugs).size).toBe(slugs.length);
+  expect(slugs.length).toBe(main! + food! + flower!);
+  for (const slug of ['cdl-bulk-others-671', 'lveb-bulk-bo-hoa-575']) {
+    expect(slugs).toContain(slug);
+    const page = await request.get(`/san-pham/${slug}`);
+    expect(page.status(), slug).toBe(200);
+    const html = await page.text();
+    expect(html).toMatch(new RegExp(`<link rel="canonical" href="[^"]*/san-pham/${slug}"`));
+    expect(html).not.toMatch(/<meta name="robots" content="[^"]*noindex/);
+  }
+});
 
 test.describe('khu Thực phẩm /thuc-pham (cỡ thật)', () => {
   test.beforeEach(async ({ page }) => stubImages(page));

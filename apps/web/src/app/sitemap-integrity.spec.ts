@@ -21,6 +21,8 @@ const PRODUCT = {
   images: ['https://cdn.test/a.jpg'], thumbnail: 'https://cdn.test/a.jpg', basePrice: 120_000, salePrice: null, certifications: [],
   variations: [{ id: 'v1', sku: 'NG-1L', name: '1L', retailPrice: 120_000, salePrice: null, stock: 5 }], ratingAvg: 0, reviewCount: 0,
 };
+/** Mỗi gian hàng một món; khoá '' là danh sách chung (không có hàng của hai khu). */
+const PRODUCT_SLUGS: Record<string, string> = { '': PRODUCT.slug, 'cho-deli': 'rau-muong-500g', 'la-vie-est-belle': 'bo-hoa-hong-do' };
 const BRAND = { name: 'Bồ Hòn Xanh', slug: 'bo-hon-xanh', isVerified: true, tagline: 'Giặt sạch, nhẹ với đất', story: 'Câu chuyện', origin: null, products: [] };
 const STOREFRONT = { slug: 'chi-lan', title: 'Góc xanh của Lan', headerNote: 'Đồ sống xanh chị Lan dùng mỗi ngày', isSample: false };
 const CAMPAIGN = { slug: 'tuan-le-xanh', title: 'Tuần lễ xanh', subtitle: 'Giảm đến 20%', image: null };
@@ -46,8 +48,8 @@ const REFILL_LANDING = { enabled: true, pairs: [{ bottle: refillItem('chai'), re
 const api = vi.hoisted(() => ({ legalContent: '# Nội dung đã duyệt' as string | null, matcherEnabled: true }));
 vi.mock('@/lib/api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/api')>()),
-  getProducts: async ({ page }: { page?: string }) => (page === '1' ? [{ slug: PRODUCT.slug }] : []),
-  getProduct: async (slug: string) => (slug === PRODUCT.slug ? PRODUCT : null),
+  getProducts: async ({ page, storefront = '' }: { page?: string; storefront?: string }) => (page === '1' ? [{ slug: PRODUCT_SLUGS[storefront] }] : []),
+  getProduct: async (slug: string) => (Object.values(PRODUCT_SLUGS).includes(slug) ? { ...PRODUCT, slug } : null),
   getCategories: async () => [CATEGORY],
   getBrands: async () => [{ slug: BRAND.slug, name: BRAND.name }],
   getBrand: async (slug: string) => (slug === BRAND.slug ? BRAND : null),
@@ -302,7 +304,7 @@ describe('sitemap ↔ canonical ↔ robots (bản dựng NEXT_PUBLIC_SITE_URL=ht
       expect.arrayContaining([
         '/',
         '/gioi-thieu',
-        `/san-pham/${PRODUCT.slug}`,
+        ...Object.values(PRODUCT_SLUGS).map((slug) => `/san-pham/${slug}`),
         `/san-pham?category=${CATEGORY.id}`,
         `/brand/${BRAND.slug}`,
         ...LEGAL_SLUGS.map((s) => `/chinh-sach/${s}`),

@@ -3,7 +3,7 @@ import { CASHBACK_ENABLED } from '@tubutree/app-core/features';
 import { MATCHER_PATH } from '@tubutree/app-core/game-mini/matcher';
 import { getMatcherStatus, matcherOn } from '@tubutree/app-core/game-mini/matcher-status';
 import { getPublicConfig } from '@tubutree/app-core/api/config';
-import { FLOWER_ZONE_PATH } from '@tubutree/app-core/flower-zone';
+import { FLOWER_STOREFRONT_SLUG, FLOWER_ZONE_PATH } from '@tubutree/app-core/flower-zone';
 import { foodZonePageOf } from '@tubutree/app-core/food-zone';
 import { fetchRefillLanding, REFILL_LANDING_PATH, refillLandingRows } from '@tubutree/app-core/refill/refill-landing';
 import { NOINDEX_PUBLIC_PATHS, SITE_URL } from '@/lib/site';
@@ -178,13 +178,14 @@ async function matcherIndexed(): Promise<boolean> {
 /**
  * Hai khu hàng tươi (/thuc-pham, /hoa-tuoi) chỉ có trang khi cờ khu bật; cờ tắt thì trang là 404, nên không nộp URL đó. Đọc cờ với hạn 60 giây như
  * trang (tắt cờ thì sitemap không giữ URL thêm cả giờ). Lúc build API chưa chạy hoặc API cũ chưa có cấu hình: không nộp; lỗi tạm lúc chạy thì ném.
+ * Mỗi khu đang mở là slug gian hàng của nó (để đọc món của khu), khu đóng là null.
  */
-async function zonesIndexed(): Promise<{ food: boolean; flower: boolean }> {
+async function openZoneStorefronts(): Promise<{ food: string | null; flower: string | null }> {
   try {
     const cfg = await getPublicConfig(createServerHttp({ revalidate: 60 }));
-    return { food: foodZonePageOf(cfg) !== null, flower: cfg?.flowerZoneEnabled === true };
+    return { food: foodZonePageOf(cfg)?.slug ?? null, flower: cfg?.flowerZoneEnabled === true ? FLOWER_STOREFRONT_SLUG : null };
   } catch (err) {
-    if (err instanceof ApiNotFoundError || process.env.NEXT_PHASE === 'phase-production-build') return { food: false, flower: false };
+    if (err instanceof ApiNotFoundError || process.env.NEXT_PHASE === 'phase-production-build') return { food: null, flower: null };
     throw err;
   }
 }
@@ -224,6 +225,32 @@ function sellableCards<T extends { repVariationId?: string }>(cards: readonly T[
   return cards.some((c) => c.repVariationId) ? cards.filter((c) => c.repVariationId) : cards;
 }
 
+/**
+ * Slug mọi món công khai của danh sách chung, hoặc của một gian hàng khu (`storefront`). `sort: newest` vì thứ tự mặc định xếp theo tồn kho:
+ * tồn đổi giữa hai trang thì món nhảy trang và bị sót. `onError` nhận lỗi của trang đang đọc và giữ các trang đã đọc; không truyền thì ném.
+ */
+async function productSlugs(storefront?: string, onError?: (err: unknown) => void): Promise<string[]> {
+  const cards: Awaited<ReturnType<typeof getProducts>> = [];
+  try {
+    for (let page = 1; page <= MAX_PRODUCT_PAGES; page++) {
+      const products = await getProducts({ limit: String(PRODUCTS_PER_PAGE), page: String(page), sort: 'newest', ...(storefront ? { storefront } : {}) });
+      cards.push(...products);
+      if (products.length < PRODUCTS_PER_PAGE) break;
+    }
+  } catch (err) {
+    if (!onError) throw err;
+    onError(err);
+  }
+  return sellableCards(cards).map((c) => c.slug);
+}
+
+/**
+ * Món của khu đang mở: `/products` không kèm `storefront` bỏ hàng khu nên phải đọc riêng. Khác các danh sách còn lại, lỗi của một khu không ném: cửa hàng
+ * chính và khu kia vẫn được nộp. Bản thiếu tự lành sau khoảng một phút vì sitemap làm mới theo hạn 60 giây của lần đọc cờ khu.
+ */
+const zoneProductSlugs = (storefront: string) =>
+  productSlugs(storefront, (err) => console.error(`sitemap: không đọc đủ món của khu ${storefront}`, err));
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const base: MetadataRoute.Sitemap = [
     { url: `${SITE_URL}/`, changeFrequency: 'daily', priority: 1 },
@@ -243,7 +270,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     if (route === MATCHER_PATH && !matcherIndexOn) continue;
     base.push({ url: `${SITE_URL}${route}`, changeFrequency: 'weekly', priority: 0.6 });
   }
-  const zones = await zonesIndexed();
+  const zones = await openZoneStorefronts();
   if (zones.food) base.push({ url: `${SITE_URL}/thuc-pham`, changeFrequency: 'weekly', priority: 0.7 });
   if (zones.flower) base.push({ url: `${SITE_URL}${FLOWER_ZONE_PATH}`, changeFrequency: 'weekly', priority: 0.7 });
   // Trang chỉ có trên web nên không nằm trong route-map.
@@ -278,12 +305,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   }
   // Không bắt lỗi: nếu nuốt lỗi rồi trả sitemap rút gọn thì ISR sẽ giữ bản thiếu cả giờ; để lỗi nổi lên
   // thì Next giữ sitemap đầy đủ lần trước. Lúc build API chưa chạy đã được getProducts/getStorefrontList xử lý.
-  for (let page = 1; page <= MAX_PRODUCT_PAGES; page++) {
-    const products = await getProducts({ limit: String(PRODUCTS_PER_PAGE), page: String(page) });
-    for (const p of sellableCards(products)) {
-      base.push({ url: `${SITE_URL}/san-pham/${p.slug}`, changeFrequency: 'weekly', priority: 0.7 });
-    }
-    if (products.length < PRODUCTS_PER_PAGE) break;
+  const mainSlugs = await productSlugs();
+  const zoneSlugs = await Promise.all([zones.food, zones.flower].filter((s) => s !== null).map(zoneProductSlugs));
+  for (const slug of new Set([...mainSlugs, ...zoneSlugs.flat()])) {
+    base.push({ url: `${SITE_URL}/san-pham/${slug}`, changeFrequency: 'weekly', priority: 0.7 });
   }
   // Trang danh mục (/san-pham?category=<id>, cả danh mục con) được lập chỉ mục với canonical tự trỏ về chính nó (browseMetadata), cùng dạng URL ở đây.
   // Chỉ nộp danh mục còn sản phẩm đang bán: danh mục rỗng là trang trống. API cũ chưa trả productCount thì không nộp danh mục nào thay vì đoán.
