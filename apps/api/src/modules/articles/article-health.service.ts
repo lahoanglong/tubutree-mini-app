@@ -65,7 +65,7 @@ export class ArticleHealthService {
       const milestone = milestoneOf(unchangedDays);
       return { a, ageDays: vnDaysBetween(liveAt, now), unchangedDays, milestone, windowDays: milestone ?? MIN_DAYS };
     });
-    const counts = await this.counts(aged.map((x) => ({ id: x.a.id, from: since(x.windowDays) })), since(MIN_DAYS), now);
+    const counts = await this.counts(aged.map((x) => ({ id: x.a.id, from: since(x.windowDays) })), since(MIN_DAYS), since(HEALTH_MILESTONES[2]), now);
 
     const pageOf = (days: number, slug: string) => {
       const w = google.get(days);
@@ -90,14 +90,14 @@ export class ArticleHealthService {
         revenue: n?.revenue ?? 0,
         google: pageOf(x.windowDays, x.a.slug),
         measuredViews: n?.measured ?? 0,
-        recentOrders: n?.recentOrders ?? 0,
+        longOrders: n?.longOrders ?? 0,
         recentViews: n?.recent ?? 0,
         recentClicks: pageOf(MIN_DAYS, x.a.slug)?.clicks ?? null,
       };
     });
     const results = judgeArticles(rows, thresholds);
     const items = rows
-      .map(({ focusKeyword: _k, productCount: _p, measuredViews: _m, recentOrders: _o, recentViews: _v, recentClicks: _c, ...row }): ArticleHealthRow => ({ ...row, ...results.get(row.id)! }))
+      .map(({ focusKeyword: _k, productCount: _p, measuredViews: _m, longOrders: _o, recentViews: _v, recentClicks: _c, ...row }): ArticleHealthRow => ({ ...row, ...results.get(row.id)! }))
       .sort((x, y) => y.views - x.views || x.id.localeCompare(y.id));
     return { google: windows.some(([, w]) => w !== null), thresholds, items };
   }
@@ -112,8 +112,8 @@ export class ArticleHealthService {
    * Mỗi bài một mốc bắt đầu riêng, vẫn chỉ hai truy vấn. Luật đơn và doanh thu giống `ContentEventsService.stats`.
    * `measured`: lượt xem ở nơi đã ghi được lượt bấm sản phẩm từ trước kỳ. Bản web và Mini App cũ không gửi lượt bấm của bài, nên lượt xem từ đó không có nghĩa là không ai bấm.
    */
-  private async counts(windows: { id: string; from: Date }[], recentFrom: Date, now: Date) {
-    type Counts = { views: number; measured: number; taps: number; carts: number; recent: number; orders: number; recentOrders: number; revenue: number };
+  private async counts(windows: { id: string; from: Date }[], recentFrom: Date, longFrom: Date, now: Date) {
+    type Counts = { views: number; measured: number; taps: number; carts: number; recent: number; orders: number; longOrders: number; revenue: number };
     const out = new Map<string, Counts>();
     if (windows.length === 0) return out;
     const w = Prisma.sql`unnest(${windows.map((x) => x.id)}::text[], ${windows.map((x) => x.from.toISOString())}::timestamp[]) AS w(id, since)`;
@@ -134,13 +134,13 @@ export class ArticleHealthService {
         JOIN content_events e ON e."contentType" = 'ARTICLE' AND e."contentId" = w.id AND e."createdAt" >= w.since AND e."createdAt" <= ${now}
         LEFT JOIN tracked ON tracked.platform = e.platform
         GROUP BY w.id`),
-      this.prisma.$queryRaw<{ id: string; orders: number; recentOrders: number; revenue: bigint }[]>(Prisma.sql`
+      this.prisma.$queryRaw<{ id: string; orders: number; longOrders: number; revenue: bigint }[]>(Prisma.sql`
         SELECT w.id,
-               COUNT(DISTINCT COALESCE(o."checkoutGroup", o.code))::int AS orders,
-               COUNT(DISTINCT COALESCE(o."checkoutGroup", o.code)) FILTER (WHERE o."createdAt" >= ${recentFrom})::int AS "recentOrders",
-               COALESCE(SUM(o.total - COALESCE(pr.refund, 0)), 0)::bigint AS revenue
+               COUNT(DISTINCT COALESCE(o."checkoutGroup", o.code)) FILTER (WHERE o."createdAt" >= w.since)::int AS orders,
+               COUNT(DISTINCT COALESCE(o."checkoutGroup", o.code))::int AS "longOrders",
+               COALESCE(SUM(o.total - COALESCE(pr.refund, 0)) FILTER (WHERE o."createdAt" >= w.since), 0)::bigint AS revenue
         FROM ${w}
-        JOIN orders o ON o."contentSourceType" = 'ARTICLE' AND o."contentSourceId" = w.id AND o."createdAt" >= w.since AND o."createdAt" <= ${now}
+        JOIN orders o ON o."contentSourceType" = 'ARTICLE' AND o."contentSourceId" = w.id AND o."createdAt" >= ${longFrom} AND o."createdAt" <= ${now}
         LEFT JOIN LATERAL (
           SELECT SUM(r."refundAmount" + r."shippingRefund") AS refund
           FROM return_requests r
@@ -149,9 +149,9 @@ export class ArticleHealthService {
         WHERE ${REVENUE_ORDER_SQL}
         GROUP BY w.id`),
     ]);
-    for (const { id, ...e } of events) out.set(id, { ...e, orders: 0, recentOrders: 0, revenue: 0 });
+    for (const { id, ...e } of events) out.set(id, { ...e, orders: 0, longOrders: 0, revenue: 0 });
     for (const o of orders)
-      out.set(o.id, { ...(out.get(o.id) ?? { views: 0, measured: 0, taps: 0, carts: 0, recent: 0 }), orders: o.orders, recentOrders: o.recentOrders, revenue: Number(o.revenue) });
+      out.set(o.id, { ...(out.get(o.id) ?? { views: 0, measured: 0, taps: 0, carts: 0, recent: 0 }), orders: o.orders, longOrders: o.longOrders, revenue: Number(o.revenue) });
     return out;
   }
 }

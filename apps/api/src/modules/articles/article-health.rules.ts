@@ -59,8 +59,8 @@ export interface HealthInput {
   orders: number;
   /** null: chưa có dữ liệu Google phủ kỳ này (khác với có dữ liệu mà bằng 0). */
   google: { impressions: number; clicks: number } | null;
-  /** Ba số 28 ngày gần nhất, cùng kỳ cho mọi bài: chỉ dùng để chọn bài giữ lại khi gộp. */
-  recentOrders: number;
+  /** Ba số cùng kỳ cho mọi bài, chỉ dùng để chọn bài giữ lại khi gộp: đơn 90 ngày, lượt xem và lượt bấm Google 28 ngày. */
+  longOrders: number;
   recentViews: number;
   recentClicks: number | null;
 }
@@ -98,13 +98,16 @@ const NEAR_WORDS = 3;
 const GENERIC_WORDS: ReadonlySet<string> = new Set(keywordWords('cách hướng dẫn mẹo gợi ý các những'));
 
 const byStrength = (a: HealthInput, b: HealthInput): number =>
-  b.recentOrders - a.recentOrders || (b.recentClicks ?? 0) - (a.recentClicks ?? 0) || b.recentViews - a.recentViews || b.ageDays - a.ageDays || (a.id < b.id ? -1 : 1);
+  b.longOrders - a.longOrders || (b.recentClicks ?? 0) - (a.recentClicks ?? 0) || b.recentViews - a.recentViews || b.ageDays - a.ageDays || (a.id < b.id ? -1 : 1);
 
 const isMature = (a: HealthInput): boolean => a.ageDays >= MIN_DAYS;
 
+/** Đủ người đọc nhưng phần lớn ở kỳ chưa đo lượt bấm: 0 lượt bấm lúc này là chưa biết, không phải không có. */
+const tapsUnknown = (a: HealthInput, t: HealthThresholds): boolean => a.views >= t.minViews && a.measuredViews < t.minViews;
+
 /** 90 ngày gần như không ai thấy trên Google và cũng không ai mua hay bấm mua từ bài. Thiếu dữ liệu Google thì không bao giờ. */
 const isDead = (a: HealthInput, t: HealthThresholds): boolean =>
-  a.google !== null && a.unchangedDays >= HIDE_DAYS && a.google.impressions <= t.nearZeroImpressions && a.orders + a.productTaps + a.addToCarts === 0;
+  a.google !== null && a.unchangedDays >= HIDE_DAYS && a.google.impressions <= t.nearZeroImpressions && a.orders + a.productTaps + a.addToCarts === 0 && !tapsUnknown(a, t);
 
 function push(map: Map<string, HealthInput[]>, key: string, row: HealthInput): void {
   const list = map.get(key);
@@ -114,7 +117,7 @@ function push(map: Map<string, HealthInput[]>, key: string, row: HealthInput): v
 
 /** Chỉ mục từ khoá của cả danh sách, để chấm mỗi bài không phải so với mọi bài khác. Các nhóm xếp sẵn bài mạnh trước. */
 function keywordIndex(rows: readonly HealthInput[], t: HealthThresholds) {
-  const sorted = [...rows].sort(byStrength);
+  const sorted = [...rows].sort((a, b) => Number(isDead(a, t)) - Number(isDead(b, t)) || byStrength(a, b));
   const words = new Map(rows.map((r) => [r.id, keywordWords(r.focusKeyword)]));
   const keyOf = (id: string): string => words.get(id)!.join(' ');
   const accents = new Map<string, Set<string>>();
@@ -162,7 +165,7 @@ function judgeOne(a: HealthInput, index: ReturnType<typeof keywordIndex>, t: Hea
   const [twin, ...moreTwins] = twins.filter(isMature);
   if (twin) {
     const lead = `Cùng từ khoá chính “${a.focusKeyword!.trim()}” với bài “${twin.title}”${moreTwins.length > 0 ? ` và ${moreTwins.length} bài nữa` : ''}.`;
-    return byStrength(a, twin) < 0
+    return index.same(a).find(isMature) === a
       ? single('MERGE', 'SAME_KEYWORD', `${lead} Giữ bài này, gộp bài kia vào.`)
       : single('MERGE', 'SAME_KEYWORD', `${lead} Gộp bài này vào bài đó.`, twin.id);
   }
@@ -198,7 +201,7 @@ function judgeAlone(a: HealthInput, index: ReturnType<typeof keywordIndex>, t: H
       text:
         a.productCount === 0
           ? `${num(a.measuredViews)} lượt xem nhưng bài chưa gắn sản phẩm nào. Gắn sản phẩm và viết đoạn dẫn.`
-          : `${num(a.measuredViews)} lượt xem, chưa ai bấm sản phẩm. Sửa đoạn dẫn và sản phẩm gắn kèm.`,
+          : `${num(a.measuredViews)} lượt xem, chưa ai bấm thẻ sản phẩm. Sửa đoạn dẫn và sản phẩm gắn kèm.`,
     });
   if (fixes.length > 0) return { verdict: 'REFRESH', reasons: fixes, mergeInto: null };
 

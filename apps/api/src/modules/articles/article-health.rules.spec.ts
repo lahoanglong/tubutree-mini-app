@@ -16,7 +16,7 @@ const base: HealthInput = {
   productTaps: 20,
   addToCarts: 5,
   orders: 0,
-  recentOrders: 0,
+  longOrders: 0,
   google: G(5_000, 200),
   recentClicks: 50,
 };
@@ -84,7 +84,7 @@ describe('luật đề xuất ở từng ngưỡng', () => {
   it('lý do nêu đúng số để người đọc tự kiểm', () => {
     expect(judge({ google: G(1_200, 5) }).reasons[0]!.text).toBe('Google hiện 1.200 lần, chỉ 5 lượt bấm (0,4%). Sửa tiêu đề và mô tả.');
     expect(judge({ google: G(10_000, 99) }).reasons[0]!.text).toContain('(0,9%)');
-    expect(judge(NO_TOUCH).reasons[0]!.text).toBe('500 lượt xem, chưa ai bấm sản phẩm. Sửa đoạn dẫn và sản phẩm gắn kèm.');
+    expect(judge(NO_TOUCH).reasons[0]!.text).toBe('500 lượt xem, chưa ai bấm thẻ sản phẩm. Sửa đoạn dẫn và sản phẩm gắn kèm.');
     expect(judge({ ...NO_TOUCH, productCount: 0 }).reasons[0]!.text).toBe('500 lượt xem nhưng bài chưa gắn sản phẩm nào. Gắn sản phẩm và viết đoạn dẫn.');
   });
 
@@ -102,6 +102,10 @@ describe('chưa đo đủ lượt bấm sản phẩm', () => {
     expect(r).toMatchObject({ verdict: 'NOT_ENOUGH_DATA', reasons: [{ code: 'TAPS_UNMEASURED' }] });
     expect(r.reasons[0]!.text).toBe('500 lượt xem nhưng chưa đo đủ kỳ lượt bấm sản phẩm. Chưa đủ để kết luận.');
     expect(judge(unmeasured)).toMatchObject({ verdict: 'KEEP', reasons: [{ code: 'HEALTHY' }] });
+  });
+
+  it('không đề xuất ẩn bài đông người đọc khi chưa biết họ có bấm sản phẩm không', () => {
+    expect(judge({ ...unmeasured, google: G(0, 0) })).toMatchObject({ verdict: 'NOT_ENOUGH_DATA', reasons: [{ code: 'TAPS_UNMEASURED' }] });
   });
 
   it('đủ lượt xem đã đo thì mới xét, và nêu đúng số đã đo', () => {
@@ -123,9 +127,15 @@ describe('gộp bài', () => {
   });
 
   it('giữ bài đang ra đơn dù bài kia nhiều lượt xem và lượt bấm Google hơn', () => {
-    const out = judgeArticles([{ ...base, id: 'xem', recentViews: 900, recentClicks: 900 }, { ...base, id: 'don', recentOrders: 1, recentViews: 1, recentClicks: 0 }], T);
+    const out = judgeArticles([{ ...base, id: 'xem', recentViews: 900, recentClicks: 900 }, { ...base, id: 'don', longOrders: 1, recentViews: 1, recentClicks: 0 }], T);
     expect(out.get('xem')!.mergeInto).toBe('don');
     expect(out.get('don')!.mergeInto).toBeNull();
+  });
+
+  it('trùng từ khoá: không gộp bài còn sống vào bài không ai thấy trên Google', () => {
+    const out = judgeArticles([{ ...base, id: 'chet', google: G(0, 0), ...NO_TOUCH, recentViews: 900, recentClicks: 0 }, { ...base, id: 'song', recentViews: 1, recentClicks: 0 }], T);
+    expect(out.get('chet')!.mergeInto).toBe('song');
+    expect(out.get('song')).toMatchObject({ verdict: 'MERGE', mergeInto: null });
   });
 
   it('ba bài cùng từ khoá: chỉ một bài được giữ', () => {

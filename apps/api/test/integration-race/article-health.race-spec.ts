@@ -126,6 +126,14 @@ describe('ArticleHealthService.board', () => {
     const { by } = await board();
     expect(by.get(a.id)).toMatchObject({ orders: 1, revenue: 16_000 });
 
+    const old = await mkArticle('don-cu', { contentUpdatedAt: ago(30) });
+    await mk({ contentSourceId: old.id, createdAt: ago(60) });
+    const rival = await mkArticle('trung-don-cu', { focusKeyword: `${tag} don-cu` });
+    await events(rival.id, 'ARTICLE_VIEW', 80, ago(3));
+    const kept = (await board()).by;
+    expect(kept.get(old.id)).toMatchObject({ orders: 0, revenue: 0, verdict: 'MERGE', mergeInto: null });
+    expect(kept.get(rival.id)!.mergeInto).toBe(old.id);
+
     const seen = await mkArticle('trung-don', { focusKeyword: `${tag} don` });
     await events(seen.id, 'ARTICLE_VIEW', 80, ago(3));
     const merged = (await board()).by;
