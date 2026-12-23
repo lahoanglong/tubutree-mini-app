@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { byText, click, flush, mockFetch, render, selectValue, typeInto, type Rendered } from '@/test-utils/dom';
+import { byText, click, confirmDialog, flush, mockFetch, render, selectValue, typeInto, type Rendered } from '@/test-utils/dom';
 import type { ArticleIdea, ArticleIdeaPage } from './article-ideas-api';
 import { ArticleIdeasCard } from './article-ideas-card';
 
@@ -130,6 +130,50 @@ describe('Tab Ý tưởng', () => {
     selectValue(selects[selects.length - 1] ?? null, 'HOA_QUA');
     await flush(8);
     expect(sent('PATCH').map((x) => x.body)).toEqual([{ pinned: true }, { productIds: [] }, { cluster: 'HOA_QUA' }]);
+  });
+
+  it('trang cuối vừa hết dòng thì lùi về trang còn dữ liệu', async () => {
+    let total = 21;
+    const m = mockFetch({
+      '/i1/status': () => {
+        total = 20;
+        return { body: { id: 'i1' } };
+      },
+      'page=2': () => ({ body: { ...page(total > 20 ? [idea()] : [], total), meta: { page: 2, limit: 20, total } } }),
+      '/admin/article-ideas': () => ({ body: page([idea({ id: 'i2', keyword: 'giặt gấu bông' })], total) }),
+    });
+    vi.stubGlobal('fetch', m.fn);
+    mounted = render(<ArticleIdeasCard role="ADMIN" onOpenArticle={() => undefined} />);
+    await flush(8);
+    click(button(mounted.container, /^Sau$/));
+    await flush(8);
+    click(button(mounted.container, 'Duyệt'));
+    await flush(20);
+    expect(mounted.container.textContent).toContain('giặt gấu bông');
+    expect(mounted.container.textContent).not.toContain('Chưa có ý tưởng nào');
+  });
+
+  it('Gỡ bài gửi đúng bài đang gỡ, không dùng chung lệnh với Duyệt', async () => {
+    const { c, sent } = await mount([idea({ status: 'WRITING', article })]);
+    click(button(c, 'Sửa'));
+    click(button(c, 'Gỡ bài'));
+    await flush(8);
+    expect(sent('POST')).toEqual([{ url: expect.stringContaining('/i1/unlink'), body: { articleId: 'a1' } }]);
+  });
+
+  it('xoá hẳn chỉ có ở ý tưởng đã bỏ và phải xác nhận', async () => {
+    let r = await mount([idea()]);
+    click(button(r.c, 'Sửa'));
+    expect(button(r.c, 'Xoá hẳn')).toBeNull();
+    mounted?.unmount();
+    r = await mount([idea({ status: 'DROPPED' })]);
+    click(button(r.c, 'Sửa'));
+    click(button(r.c, 'Xoá hẳn'));
+    await flush(4);
+    expect(r.sent('DELETE')).toEqual([]);
+    click(confirmDialog()?.querySelector('[data-confirm="accept"]') ?? null);
+    await flush(8);
+    expect(r.sent('DELETE')).toEqual([{ url: expect.stringContaining('/admin/article-ideas/i1'), body: undefined }]);
   });
 
   it('đổi trang và lọc cụm gọi đúng tham số', async () => {

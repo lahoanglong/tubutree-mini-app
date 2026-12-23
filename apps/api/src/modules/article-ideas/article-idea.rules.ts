@@ -37,8 +37,19 @@ const splitWords = (s: string): string[] => s.split(/[^\p{L}\p{N}]+/u).filter(Bo
 /** Chữ đệm chỉ bỏ khi viết đủ dấu: bỏ dấu rồi thì "là" lẫn với "lá", "của" với "cua". */
 const FILLER_ACCENTED = new Set(['là', 'gì', 'của', 'và', 'các']);
 
-/** Các chữ mang nghĩa của cụm, đã gấp dấu, giữ thứ tự gõ. */
-export function ideaTokens(term: string): string[] {
+interface Word {
+  fold: string;
+  /** Chữ có dấu, không phụ thuộc chỗ đặt dấu ("hoà" như "hòa"); rỗng khi gõ không dấu. */
+  marks: string;
+}
+const wordOf = (w: string): Word => {
+  const fold = foldVietnamese(w);
+  return { fold, marks: fold === w ? '' : [...w.normalize('NFD')].sort().join('') };
+};
+const CHEN = wordOf('chén');
+
+/** Các chữ mang nghĩa của cụm, giữ thứ tự gõ. */
+function ideaWords(term: string): Word[] {
   const raw = splitWords(cleanTerm(term).toLocaleLowerCase('vi'));
   const kept = raw.filter((w, i) => {
     if (raw.length <= 2) return true;
@@ -47,12 +58,24 @@ export function ideaTokens(term: string): string[] {
     // "cho" cuối cụm có thể là "chó" gõ không dấu ("sua tam cho cho").
     return !(w === 'cho' && i > 0 && i < raw.length - 1);
   });
-  const folded = kept.map(foldVietnamese);
-  return folded.map((w, i) => (w === 'bat' && folded[i - 1] === 'rua' ? 'chen' : w));
+  const words = kept.map(wordOf);
+  return words.map((w, i) => (w.fold === 'bat' && words[i - 1]?.fold === 'rua' ? { fold: CHEN.fold, marks: w.marks && CHEN.marks } : w));
 }
 
-/** Khoá chống trùng (cột `dedupeKey`, duy nhất): không phân biệt dấu, hoa thường, thứ tự chữ và chữ đệm. */
+/** Như `ideaWords`, đã gấp dấu. */
+export const ideaTokens = (term: string): string[] => ideaWords(term).map((w) => w.fold);
+
+/** Cùng một chữ, hoặc một bên gõ không dấu. "dừa" và "dứa" thì không. */
+const sameWord = (a: Word, b: Word): boolean => a.fold === b.fold && (a.marks === b.marks || !a.marks || !b.marks);
+
+/** Khoá gộp: không phân biệt dấu, hoa thường, thứ tự chữ và chữ đệm. */
 export const ideaKey = (term: string): string => [...ideaTokens(term)].sort().join(' ');
+
+/** Giá trị cột `dedupeKey` (duy nhất): khoá gộp, hoặc bản giữ dấu khi khoá gộp đã thuộc về một ý tưởng khác nghĩa ("nước dứa" sau "nước dừa"). */
+export function ideaDedupeKey(term: string, taken: ReadonlySet<string>): string {
+  const key = ideaKey(term);
+  return taken.has(key) ? splitWords(cleanTerm(term).toLocaleLowerCase('vi')).sort().join(' ') : key;
+}
 
 const TYPO_WORD_MIN = 6;
 /**
@@ -70,12 +93,20 @@ interface PhraseForm {
   key: string;
   joined: string;
   sorted: string[];
+  words: Word[];
+  /** Dấu của cả cụm, theo thứ tự chữ đã xếp. */
+  marks: string;
 }
 const formOf = (term: string): PhraseForm => {
-  const tokens = ideaTokens(term);
-  const sorted = [...tokens].sort();
-  return { key: sorted.join(' '), joined: tokens.join(''), sorted };
+  const words = ideaWords(term);
+  const joined = words.map((w) => w.fold).join('');
+  words.sort((a, b) => (a.fold === b.fold ? (a.marks < b.marks ? -1 : 1) : a.fold < b.fold ? -1 : 1));
+  const sorted = words.map((w) => w.fold);
+  return { key: sorted.join(' '), joined, sorted, words, marks: words.map((w) => w.marks).join('|') };
 };
+
+/** Cùng chữ khi bỏ dấu nhưng có chữ khác dấu nhau: hai cụm khác nghĩa. */
+const clashes = (a: PhraseForm, b: PhraseForm): boolean => a.key === b.key && a.words.some((w, i) => !sameWord(w, b.words[i] ?? w));
 
 function nearlySame(a: PhraseForm, b: PhraseForm): boolean {
   if (a.sorted.length !== b.sorted.length) return false;
@@ -84,23 +115,33 @@ function nearlySame(a: PhraseForm, b: PhraseForm): boolean {
   return onlyA !== undefined && onlyB !== undefined && moreA.length === 0 && moreB.length === 0 && missesOneLetter(onlyA, onlyB);
 }
 
-/** Tra ý tưởng đã có theo cụm: trùng khoá, gõ dính/tách chữ, hoặc sót một chữ cái. */
+/**
+ * Tra ý tưởng đã có theo cụm: trùng khoá, gõ dính/tách chữ, hoặc sót một chữ cái. Ý tưởng đã có một cách viết khác nghĩa với cụm đang tra thì bị loại,
+ * kể cả khi nó còn cách viết không dấu trùng khoá: "nuoc dua" nằm ở "nước dừa" không kéo "nước dứa" vào theo.
+ */
 export class IdeaIndex<T> {
-  private readonly byKey = new Map<string, T>();
-  private readonly byJoined = new Map<string, T>();
   private readonly forms: { form: PhraseForm; value: T }[] = [];
+  private readonly byKey = new Map<string, { form: PhraseForm; value: T }[]>();
 
   add(term: string, value: T): void {
-    const form = formOf(term);
-    if (!form.key || this.byKey.has(form.key)) return;
-    this.byKey.set(form.key, value);
-    if (!this.byJoined.has(form.joined)) this.byJoined.set(form.joined, value);
-    this.forms.push({ form, value });
+    const entry = { form: formOf(term), value };
+    const same = this.byKey.get(entry.form.key) ?? [];
+    if (!entry.form.key || same.some((e) => e.value === value && e.form.marks === entry.form.marks)) return;
+    this.byKey.set(entry.form.key, [...same, entry]);
+    this.forms.push(entry);
   }
 
   find(term: string): T | undefined {
     const form = formOf(term);
-    return this.byKey.get(form.key) ?? this.byJoined.get(form.joined) ?? this.forms.find((f) => nearlySame(f.form, form))?.value;
+    const same = this.byKey.get(form.key) ?? [];
+    const other = new Set(same.filter((e) => clashes(e.form, form)).map((e) => e.value));
+    const open = (e: { value: T }): boolean => !other.has(e.value);
+    const hit =
+      same.find((e) => e.form.marks === form.marks) ??
+      same.find(open) ??
+      this.forms.find((e) => e.form.key !== form.key && e.form.joined === form.joined && open(e)) ??
+      this.forms.find((e) => nearlySame(e.form, form) && open(e));
+    return hit?.value;
   }
 }
 
@@ -197,6 +238,7 @@ export function planIdeaSync(existing: readonly StoredIdea[], candidates: readon
     if (c.count !== null) g.count = (g.count ?? 0) + c.count;
   }
 
+  const taken = new Set(existing.map((r) => r.dedupeKey));
   const plan: IdeaSyncPlan = { create: [], update: [], countedIds: [], skipped };
   for (const g of groups) {
     if (g.existing) {
@@ -209,9 +251,11 @@ export function planIdeaSync(existing: readonly StoredIdea[], candidates: readon
       continue;
     }
     const keyword = g.phrases.find(hasDiacritics) ?? cleanTerm(g.first.term);
+    const dedupeKey = ideaDedupeKey(keyword, taken);
+    taken.add(dedupeKey);
     plan.create.push({
       keyword,
-      dedupeKey: ideaKey(keyword),
+      dedupeKey,
       aliases: g.phrases.filter((p) => p !== keyword).slice(0, ALIASES_MAX),
       sources: g.sources,
       cluster: g.first.cluster ?? guessCluster(keyword),
@@ -263,13 +307,17 @@ const COVER_MIN_WORDS = 3;
 
 /** Bài đã nói đúng chủ đề này: trùng từ khoá chính, hoặc cả cụm (từ 3 chữ) nằm liền trong từ khoá chính hay tiêu đề. Bài đang đăng được chọn trước. */
 export function articleCovering(term: string, articles: readonly CoveringArticle[]): CoveringArticle | null {
-  const key = ideaKey(term);
-  const tokens = ideaTokens(term);
-  const phrase = tokens.join(' ');
+  const form = formOf(term);
+  const words = ideaWords(term);
+  const inText = (text: string): boolean => {
+    const all = ideaWords(text);
+    return all.some((_, at) => at + words.length <= all.length && words.every((w, i) => sameWord(w, all[at + i] ?? { fold: '', marks: '' })));
+  };
   const hits = articles.filter((a) => {
-    if (a.focusKeyword && ideaKey(a.focusKeyword) === key) return true;
-    if (tokens.length < COVER_MIN_WORDS) return false;
-    return hasPhrase(ideaTokens(a.title).join(' '), phrase) || (!!a.focusKeyword && hasPhrase(ideaTokens(a.focusKeyword).join(' '), phrase));
+    const focus = a.focusKeyword ? formOf(a.focusKeyword) : null;
+    if (focus && focus.key === form.key && !clashes(focus, form)) return true;
+    if (words.length < COVER_MIN_WORDS) return false;
+    return inText(a.title) || (!!a.focusKeyword && inText(a.focusKeyword));
   });
   return hits.find((a) => a.status === 'PUBLISHED') ?? hits[0] ?? null;
 }

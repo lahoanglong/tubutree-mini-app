@@ -45,6 +45,9 @@ describe('gộp cụm gần giống', () => {
     ['sữa tắm', 'sữa tắm cho chó'],
     ['sua tam cho cho', 'sữa tắm'],
     ['quà tết', 'quà noel'],
+    ['tẩy tế bào chết da đầu', 'tẩy tế bào chết da dầu'],
+    ['nước dừa', 'nước dứa'],
+    ['giỏ hoa quà', 'giỏ hoa quả'],
   ])('"%s" và "%s" là hai ý tưởng', (a, b) => {
     expect(planIdeaSync([], [cand(a), cand(b)]).create).toHaveLength(2);
   });
@@ -65,6 +68,25 @@ describe('lọc số điện thoại, email trước khi lưu', () => {
     expect(plan.skipped).toBe(bad.length);
     expect(plan.create.map((c) => [c.keyword, c.aliases])).toEqual([['nước giặt', []]]);
     expect(JSON.stringify(plan)).not.toMatch(/345|@/);
+  });
+});
+
+describe('cùng chữ không dấu nhưng khác nghĩa', () => {
+  const terms = ['nuoc dua', 'nước dừa', 'nước dứa', 'NƯỚC DỪA'].map((t) => cand(t));
+  it('cụm không dấu chỉ vào một nhóm, không kéo hai nhóm lại; khoá chống trùng khác nhau', () => {
+    const { create } = planIdeaSync([], terms);
+    expect(create.map((c) => [c.keyword, c.searchCount])).toEqual([['nước dừa', 3], ['nước dứa', 1]]);
+    expect(new Set(create.map((c) => c.dedupeKey)).size).toBe(2);
+  });
+  it('nạp lại, kể cả khi DB trả thứ tự khác, không sinh dòng hay đổi số', () => {
+    const rows = planIdeaSync([], terms).create.map((c, i) => stored(`i${i}`, c.keyword, { ...c }));
+    for (const r of [rows, [...rows].reverse()]) expect(planIdeaSync(r, terms)).toMatchObject({ create: [], update: [] });
+  });
+  it('đặt dấu kiểu cũ và kiểu mới là một', () => expect(planIdeaSync([], [cand('hoà tan bột giặt'), cand('hòa tan bột giặt')]).create).toHaveLength(1));
+  it('bài về da dầu không phủ ý tưởng về da đầu', () => {
+    const art = (focusKeyword: string | null, title: string) => ({ id: 'a', slug: 'a', title, focusKeyword, status: 'PUBLISHED' as const });
+    expect(articleCovering('dầu gội da đầu', [art('dầu gội da dầu', 'Dầu gội da dầu loại nào tốt')])).toBeNull();
+    expect(articleCovering('dầu gội da đầu', [art(null, 'Chọn dầu gội da đầu nhạy cảm')])).not.toBeNull();
   });
 });
 

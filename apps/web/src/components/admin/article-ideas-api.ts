@@ -54,4 +54,6 @@ export const createIdea = (keyword: string) => apiFetch<{ id: string }>(BASE, { 
 export const updateIdea = (id: string, body: { cluster?: string; pinned?: boolean; productIds?: string[] }) => apiFetch<{ id: string }>(one(id), { method: 'PATCH', body });
 export const setIdeaStatus = (id: string, status: 'IDEA' | 'APPROVED' | 'DROPPED') => apiFetch<{ id: string }>(`${one(id)}/status`, { method: 'POST', body: { status } });
 export const linkIdea = (id: string, articleId: string) => apiFetch<{ id: string }>(`${one(id)}/link`, { method: 'POST', body: { articleId } });
+export const unlinkIdea = (id: string, articleId: string) => apiFetch<{ id: string }>(`${one(id)}/unlink`, { method: 'POST', body: { articleId } });
+export const deleteIdea = (id: string) => apiFetch<{ id: string }>(one(id), { method: 'DELETE' });
 export const startIdeaDraft = (id: string) => apiFetch<{ articleId: string; created: boolean }>(`${one(id)}/draft`, { method: 'POST' });

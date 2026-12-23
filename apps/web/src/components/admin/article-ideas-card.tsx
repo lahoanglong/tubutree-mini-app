@@ -5,16 +5,19 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { ARTICLE_PRODUCTS_MAX } from '@tubutree/shared-types';
 import { actionErrorText, loadErrorText } from '@/lib/admin-error-text';
 import { useToastedMessage, type AdminMsg } from '@/components/admin/admin-toast';
+import { useConfirm } from '@/components/admin/confirm-dialog';
 import { ProductPicker } from '@/components/admin/product-picker';
 import { BTN_PRIMARY, BTN_SECONDARY, BTN_XS_DANGER, BTN_XS_PRIMARY, BTN_XS_SECONDARY, chipClass, Field, INPUT_CLASS, ListSkeleton, LoadError, Notice, ToneBadge, TOUCH_H } from '@/components/admin/ui';
 import {
   createIdea,
+  deleteIdea,
   IDEAS_KEY,
   linkIdea,
   listIdeas,
   setIdeaStatus,
   startIdeaDraft,
   syncIdeas,
+  unlinkIdea,
   updateIdea,
   type ArticleIdea,
   type IdeaSource,
@@ -76,6 +79,7 @@ export function ArticleIdeasCard({ role, onOpenArticle }: { role: 'ADMIN' | 'STA
     onSuccess: () => {
       setMsg({ ok: true, text: `Đã thêm "${keyword.trim()}".` });
       setKeyword('');
+      setCluster('');
       show('IDEA');
     },
     onError: (e) => setMsg({ ok: false, text: actionErrorText(e) }),
@@ -100,6 +104,8 @@ export function ArticleIdeasCard({ role, onOpenArticle }: { role: 'ADMIN' | 'STA
   const rows = list.data?.data ?? [];
   const clusters = list.data?.clusters ?? [];
   const pages = list.data ? Math.max(1, Math.ceil(list.data.meta.total / list.data.meta.limit)) : 1;
+  // Xử lý xong dòng cuối của trang cuối thì trang đó không còn: lùi về trang còn dữ liệu.
+  if (list.data && !list.isPlaceholderData && page > pages) setPage(pages);
 
   const mainAction = (i: ArticleIdea) => {
     if (i.article) {
@@ -243,11 +249,13 @@ function IdeaEditor({ idea, clusters, busy, onAct }: { idea: ArticleIdea; cluste
   const ids = idea.products.map((p) => p.id);
   const setProducts = (productIds: string[]) => onAct({ run: () => updateIdea(idea.id, { productIds }), done: 'Đã lưu sản phẩm.' });
   const move = (status: 'IDEA' | 'APPROVED' | 'DROPPED', done: string) => onAct({ run: () => setIdeaStatus(idea.id, status), done });
-  const covering = idea.covering;
+  const { covering, article } = idea;
   const open = idea.status === 'IDEA' || idea.status === 'APPROVED';
+  const { confirm, dialog } = useConfirm();
 
   return (
     <div className="mt-2 space-y-3 rounded-control border border-stone-200 p-3">
+      {dialog}
       {idea.aliases.length > 0 && <p className="break-words text-xs text-stone-600">Đã gộp: {idea.aliases.join(', ')}</p>}
       {idea.legacyOverlap.length > 0 && <p className="break-words text-xs text-stone-600">Từ khoá blog cũ: {idea.legacyOverlap.join(', ')}</p>}
       {covering && (
@@ -311,14 +319,32 @@ function IdeaEditor({ idea, clusters, busy, onAct }: { idea: ArticleIdea; cluste
             Bỏ duyệt
           </button>
         )}
-        {idea.article && (
-          <button type="button" disabled={busy} className={BTN_XS_SECONDARY} onClick={() => move('APPROVED', 'Đã gỡ bài khỏi ý tưởng. Bài vẫn còn ở tab Bài viết.')}>
+        {article && (
+          <button
+            type="button"
+            disabled={busy}
+            className={BTN_XS_SECONDARY}
+            onClick={() => onAct({ run: () => unlinkIdea(idea.id, article.id), done: 'Đã gỡ bài khỏi ý tưởng. Bài vẫn còn ở tab Bài viết.' })}
+          >
             Gỡ bài
           </button>
         )}
         {idea.status === 'DROPPED' && (
           <button type="button" disabled={busy} className={BTN_XS_SECONDARY} onClick={() => move('IDEA', 'Đã lấy lại ý tưởng.')}>
             Lấy lại
+          </button>
+        )}
+        {idea.status === 'DROPPED' && (
+          <button
+            type="button"
+            disabled={busy}
+            className={BTN_XS_DANGER}
+            onClick={async () => {
+              if (await confirm({ title: 'Xoá hẳn ý tưởng?', message: `"${idea.keyword}" sẽ mất khỏi danh sách.`, confirmLabel: 'Xoá hẳn', tone: 'danger' }))
+                onAct({ run: () => deleteIdea(idea.id), done: 'Đã xoá ý tưởng.' });
+            }}
+          >
+            Xoá hẳn
           </button>
         )}
         {open && (

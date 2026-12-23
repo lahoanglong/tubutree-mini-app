@@ -146,8 +146,12 @@ export function liveKeywordsSql(keys: readonly string[]): Prisma.Sql {
  * Cụm khách tìm ra trống (`search_zero_result`) trong khung [since, until], gộp theo dạng gấp dấu (`vn_search_fold`, cùng bảng với
  * `foldVietnamese` và cột `search_synonyms.term`). Bỏ cụm có `@` hay dãy ≥ 6 chữ số ngay trong SQL như `popularSql`, và lọc rác (không có chữ
  * cái, link, chữ quá dài) trước LIMIT để ai đó bơm sự kiện rác không chiếm hết chỗ của cụm thật; mọi giá trị là tham số.
+ *
+ * `minPeople` trên 1: chỉ giữ cụm có từng ấy người khác nhau, đếm cả theo tài khoản lẫn theo máy. Đếm một cách thì một khách tìm trước rồi sau khi đăng nhập
+ * bị tính là hai người.
  */
-export function zeroResultSql(since: Date, until: Date, limit = SQL_LIMIT): Prisma.Sql {
+export function zeroResultSql(since: Date, until: Date, limit = SQL_LIMIT, minPeople = 1): Prisma.Sql {
+  const enoughPeople = minPeople > 1 ? Prisma.sql`HAVING LEAST(COUNT(DISTINCT s.who), COUNT(DISTINCT s.device)) >= ${minPeople}` : Prisma.empty;
   return Prisma.sql`
     SELECT g.k AS "key", g.display AS "term", g.hits::int AS "count", g.people::int AS "people", g.last_seen AS "lastSeenAt"
     FROM (
@@ -156,6 +160,7 @@ export function zeroResultSql(since: Date, until: Date, limit = SQL_LIMIT): Pris
         SELECT vn_search_fold(e.props->>'q') AS k,
           lower(btrim(regexp_replace(e.props->>'q', '[[:space:]]+', ' ', 'g'))) AS q,
           COALESCE(e."userId", e."anonymousId", e."sessionId") AS who,
+          COALESCE(e."anonymousId", e."userId", e."sessionId") AS device,
           e."occurredAt" AS at
         FROM analytics_events e
         WHERE e."eventName" = 'search_zero_result'
@@ -170,6 +175,7 @@ export function zeroResultSql(since: Date, until: Date, limit = SQL_LIMIT): Pris
         AND s.k !~ '(https?:|www[.]|://)'
         AND s.k !~ ${`[^ ]{${ZERO_RESULT_WORD_MAX + 1},}`}
       GROUP BY s.k
+      ${enoughPeople}
     ) g
     ORDER BY g.hits DESC, g.people DESC, g.last_seen DESC, g.k ASC
     LIMIT ${limit}`;
@@ -197,10 +203,10 @@ export class SearchZeroResultsService {
    * Top `ZERO_RESULT_LIMIT` cụm tìm ra trống trong `days` ngày, kèm từ đồng nghĩa đã có (nếu có) hoặc cụm tìm thay gợi ý. Chỉ ADMIN đọc
    * (controller).
    */
-  async report(days: number, now = new Date()): Promise<{ days: number; items: ZeroResultTerm[] }> {
+  async report(days: number, now = new Date(), minPeople = 1): Promise<{ days: number; items: ZeroResultTerm[] }> {
     const since = new Date(now.getTime() - days * 86_400_000);
     const until = new Date(now.getTime() + FUTURE_SKEW_MS);
-    const rows = await this.prisma.$queryRaw<ZeroResultSqlRow[]>(zeroResultSql(since, until));
+    const rows = await this.prisma.$queryRaw<ZeroResultSqlRow[]>(zeroResultSql(since, until, SQL_LIMIT, minPeople));
     // NFC: chữ gõ kiểu tổ hợp (dấu rời) dài hơn chữ dựng sẵn, mà cụm này được dán thẳng vào ô từ đồng nghĩa (tối đa 60 ký tự).
     // `lower()` của Postgres theo collation C không hạ chữ hoa có dấu (`NƯỚC` thành `nƯỚc`): hạ lại ở đây.
     const kept = rows

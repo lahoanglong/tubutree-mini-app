@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
@@ -53,6 +53,19 @@ export class ArticleIdeasAdminController {
   @HttpCode(200)
   link(@Param('id') id: string, @Body() dto: LinkArticleIdeaDto, @CurrentUser('sub') adminId: string) {
     return this.ideas.link(id, dto.articleId, adminId);
+  }
+
+  @AllowStaff()
+  @Post(':id/unlink')
+  @HttpCode(200)
+  unlink(@Param('id') id: string, @Body() dto: LinkArticleIdeaDto, @CurrentUser('sub') adminId: string) {
+    return this.ideas.unlink(id, dto.articleId, adminId);
+  }
+
+  @AllowStaff()
+  @Delete(':id')
+  remove(@Param('id') id: string) {
+    return this.ideas.remove(id);
   }
 
   @Post(':id/draft')

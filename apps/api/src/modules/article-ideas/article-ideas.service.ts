@@ -14,7 +14,7 @@ import {
   articleCovering,
   cleanTerm,
   guessCluster,
-  ideaKey,
+  ideaDedupeKey,
   ideaScore,
   ideaTokens,
   isSafeIdeaTerm,
@@ -28,8 +28,8 @@ import type { ArticleIdeaListQuery, ArticleIdeaViewStatus, CreateArticleIdeaDto,
 /** Khung ngày đọc lượt tìm cho cả hai nguồn tìm kiếm. */
 export const IDEA_SEARCH_DAYS = 30;
 const POPULAR_LIMIT = 40;
-/** Cụm chỉ một người gõ có thể là chuyện riêng của người đó (tên, địa chỉ) và chưa nói lên nhu cầu: không lưu. Cụm phổ biến đã đòi 3 người (`POPULAR_MIN_PEOPLE`). */
-export const ZERO_RESULT_MIN_PEOPLE = 2;
+/** Cụm chỉ một, hai người gõ có thể là chuyện riêng (tên, địa chỉ) và chưa nói lên nhu cầu: không lưu. Cùng ngưỡng với cụm phổ biến (`POPULAR_MIN_PEOPLE`). */
+export const ZERO_RESULT_MIN_PEOPLE = 3;
 /** Điểm tính lúc đọc (tồn kho, mùa vụ, bài mới đổi hằng ngày) nên phải đọc hết một trạng thái rồi mới xếp; trần giữ một lượt đọc có giới hạn. */
 const LIST_SCAN_MAX = 1000;
 const ARTICLES_SCAN_MAX = 2000;
@@ -38,12 +38,14 @@ const TX_OPTIONS = { timeout: 20_000, maxWait: 10_000 };
 
 const ARTICLE_SELECT = { id: true, slug: true, title: true, focusKeyword: true, status: true } as const;
 
-/** Trạng thái đích đi từ đâu tới được. `WRITING` sang `APPROVED` là gỡ bài gắn nhầm (bài vẫn còn trong danh sách bài). */
+/** Trạng thái đích đi từ đâu tới được. Rời `WRITING` chỉ bằng `unlink`: bấm Duyệt trên màn hình cũ không được làm rời bài người khác đang viết. */
 const ALLOWED_FROM: Record<'IDEA' | 'APPROVED' | 'DROPPED', ArticleIdeaStatus[]> = {
   IDEA: ['APPROVED', 'DROPPED'],
-  APPROVED: ['IDEA', 'WRITING'],
+  APPROVED: ['IDEA'],
   DROPPED: ['IDEA', 'APPROVED'],
 };
+
+const STALE = 'Ý tưởng vừa đổi trạng thái. Tải lại danh sách rồi thử lại.';
 
 const isP2002 = (e: unknown): boolean => e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002';
 
@@ -160,16 +162,16 @@ export class ArticleIdeasService {
       throw new BadRequestException('Từ khoá cần có chữ và không chứa số điện thoại, email hay đường dẫn.');
     return this.prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${LOCK_KEY}))`;
-      const index = new IdeaIndex<string>();
-      const rows = await tx.articleIdea.findMany({ select: { keyword: true, aliases: true } });
-      for (const r of rows) [r.keyword, ...r.aliases].forEach((p) => index.add(p, r.keyword));
+      const rows = await tx.articleIdea.findMany({ select: { keyword: true, aliases: true, dedupeKey: true, status: true } });
+      const index = new IdeaIndex<(typeof rows)[number]>();
+      for (const r of rows) [r.keyword, ...r.aliases].forEach((p) => index.add(p, r));
       const same = index.find(keyword);
-      if (same) throw new ConflictException(`Đã có ý tưởng gần giống: "${same}".`);
+      if (same) throw new ConflictException(`Đã có ý tưởng gần giống: "${same.keyword}"${same.status === 'DROPPED' ? ', đang ở mục Đã bỏ' : ''}.`);
       const products = await this.matchProducts(tx, [keyword]);
       return tx.articleIdea.create({
         data: {
           keyword,
-          dedupeKey: ideaKey(keyword),
+          dedupeKey: ideaDedupeKey(keyword, new Set(rows.map((r) => r.dedupeKey))),
           cluster: dto.cluster ?? guessCluster(keyword),
           sources: ['MANUAL'],
           productIds: products.get(0) ?? [],
@@ -194,11 +196,34 @@ export class ArticleIdeasService {
   async setStatus(id: string, status: 'IDEA' | 'APPROVED' | 'DROPPED', adminId: string): Promise<{ id: string }> {
     const { count } = await this.prisma.articleIdea.updateMany({
       where: { id, status: { in: ALLOWED_FROM[status] } },
-      data: { status, articleId: null, decidedById: adminId, decidedAt: new Date() },
+      data: { status, decidedById: adminId, decidedAt: new Date() },
     });
     if (count === 0) {
       const cur = await this.mustFind(this.prisma, id);
-      if (cur.status !== status) throw new ConflictException('Ý tưởng vừa đổi trạng thái. Tải lại danh sách rồi thử lại.');
+      if (cur.status !== status) throw new ConflictException(STALE);
+    }
+    return { id };
+  }
+
+  /** Gỡ bài gắn nhầm, ý tưởng về "đã duyệt"; bài vẫn còn trong danh sách bài. Phải nêu đúng bài đang gỡ. */
+  async unlink(id: string, articleId: string, adminId: string): Promise<{ id: string }> {
+    const { count } = await this.prisma.articleIdea.updateMany({
+      where: { id, status: 'WRITING', articleId },
+      data: { status: 'APPROVED', articleId: null, decidedById: adminId, decidedAt: new Date() },
+    });
+    if (count === 0) {
+      await this.mustFind(this.prisma, id);
+      throw new ConflictException(STALE);
+    }
+    return { id };
+  }
+
+  /** Xoá hẳn một ý tưởng đã bỏ, để cụm lỡ chứa chuyện riêng của khách không nằm lại trong bảng. */
+  async remove(id: string): Promise<{ id: string }> {
+    const { count } = await this.prisma.articleIdea.deleteMany({ where: { id, status: 'DROPPED' } });
+    if (count === 0) {
+      await this.mustFind(this.prisma, id);
+      throw new ConflictException(STALE);
     }
     return { id };
   }
@@ -261,17 +286,15 @@ export class ArticleIdeasService {
   private async candidates(now: Date): Promise<IdeaCandidate[]> {
     const since = new Date(now.getTime() - IDEA_SEARCH_DAYS * 86_400_000);
     const [zero, popular] = await Promise.all([
-      this.zeroResults.report(IDEA_SEARCH_DAYS, now),
+      this.zeroResults.report(IDEA_SEARCH_DAYS, now, ZERO_RESULT_MIN_PEOPLE),
       this.prisma.$queryRaw<{ display: string; hits: number }[]>(popularSql(since, POPULAR_LIMIT)),
     ]);
     return [
       ...ARTICLE_IDEA_SEEDS.map((s) => ({ ...s, count: null })),
       ...LEGACY_BLOG_KEYWORDS.map((term) => ({ term, source: 'LEGACY_BLOG' as const, count: null })),
       ...popular.map((p) => ({ term: p.display.normalize('NFC').toLocaleLowerCase('vi'), source: 'POPULAR_SEARCH' as const, count: Number(p.hits) })),
-      ...zero.items
-        .filter((z) => z.people >= ZERO_RESULT_MIN_PEOPLE)
-        // Cụm này vốn không khớp tên món nào: dò sản phẩm theo từ đồng nghĩa hoặc cụm gợi ý của thẻ "Từ khoá tìm chưa ra".
-        .map((z) => ({ term: z.term, source: 'ZERO_RESULT' as const, count: z.count, productQuery: z.synonym?.canonical ?? z.suggestions[0] })),
+      // Cụm này vốn không khớp tên món nào: dò sản phẩm theo từ đồng nghĩa hoặc cụm gợi ý của thẻ "Từ khoá tìm chưa ra".
+      ...zero.items.map((z) => ({ term: z.term, source: 'ZERO_RESULT' as const, count: z.count, productQuery: z.synonym?.canonical ?? z.suggestions[0] })),
     ];
   }
 
@@ -298,7 +321,8 @@ export class ArticleIdeasService {
           AND p."approvalStatus" = 'APPROVED'
           AND NOT EXISTS (
             SELECT 1 FROM unnest(string_to_array(q.words, ' ')) AS w(t)
-            WHERE strpos(' ' || regexp_replace(p."nameSearch", '[^a-z0-9]+', ' ', 'g') || ' ', ' ' || w.t || ' ') = 0
+            -- Từ khoá đã đổi "rửa bát" thành "rửa chén" (ideaTokens): tên món đổi theo cho khớp.
+            WHERE strpos(replace(' ' || regexp_replace(p."nameSearch", '[^a-z0-9]+', ' ', 'g') || ' ', ' rua bat ', ' rua chen '), ' ' || w.t || ' ') = 0
           )
         ORDER BY in_stock DESC, sold DESC, p.id ASC
         LIMIT ${ARTICLE_PRODUCTS_MAX}
