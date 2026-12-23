@@ -76,12 +76,11 @@ export class RestockGuestService {
     return { guestEnabled: true, guestCategoryId: await this.leafCategory(ids) };
   }
 
-  /** Nhóm sát nhất: bỏ id đã xoá và nhóm là cha của một nhóm khác cũng được gán, rồi lấy theo thứ tự gán. */
+  /** Nhóm sát nhất, cùng luật với vệt nhóm hàng ở trang sản phẩm để hai nơi không gợi ý hai nhóm khác nhau. */
   private async leafCategory(ids: string[]): Promise<string | null> {
     if (ids.length === 0) return null;
-    const rows = await this.prisma.category.findMany({ where: { id: { in: ids } }, select: { id: true, parentId: true } });
-    const parents = new Set(rows.map((r) => r.parentId));
-    return ids.find((id) => rows.some((r) => r.id === id) && !parents.has(id)) ?? null;
+    const rows = await this.prisma.category.findMany({ select: { id: true, parentId: true } });
+    return deepestCategoryTrail(new Map(rows.map((r) => [r.id, r])), ids).at(-1)?.id ?? null;
   }
 
   /**
