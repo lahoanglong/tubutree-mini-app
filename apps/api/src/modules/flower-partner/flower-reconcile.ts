@@ -42,6 +42,16 @@ export interface FlowerReconcileReport {
 
 const vnDate = (d: Date) => new Date(d.getTime() + 7 * 3_600_000).toISOString().slice(0, 10);
 
+/**
+ * Khách xoá tài khoản thì SĐT người nhận thành chuỗi rỗng, còn parseStoredFlower đòi SĐT hợp lệ. Điền số giả để hàm đó vẫn kiểm đủ các ô
+ * khác; bảng đối soát không đọc SĐT.
+ */
+function withErasedPhoneFilled(address: unknown): unknown {
+  const flower = (address as { flower?: { recipient?: { phone?: unknown } } } | null)?.flower;
+  if (flower?.recipient?.phone !== '') return address;
+  return { flower: { ...flower, recipient: { ...flower.recipient, phone: '0900000000' } } };
+}
+
 export function buildFlowerReconciliation(orders: readonly FlowerReconcileOrder[]): FlowerReconcileReport {
   const sorted = [...orders].sort((a, b) => (a.deliveredAt?.getTime() ?? 0) - (b.deliveredAt?.getTime() ?? 0) || a.code.localeCompare(b.code));
   const report: FlowerReconcileReport = {
@@ -52,8 +62,8 @@ export function buildFlowerReconciliation(orders: readonly FlowerReconcileOrder[
   };
   for (const o of sorted) {
     const line = saleLineOf({ ...o, deliveredAt: o.deliveredAt });
-    const stored = parseStoredFlower(o.shippingAddress);
-    const photo = o.shippingAddress && typeof o.shippingAddress === 'object' ? (o.shippingAddress as { flowerPhoto?: { url?: unknown } }).flowerPhoto : undefined;
+    const stored = parseStoredFlower(withErasedPhoneFilled(o.shippingAddress));
+    const photo = o.shippingAddress && typeof o.shippingAddress === 'object' ? (o.shippingAddress as { flowerPhoto?: { url?: unknown; at?: unknown } }).flowerPhoto : undefined;
     if (o.merchantCommissionPct == null) report.missingCommission.push(o.code);
     if (!stored) report.missingFlowerData.push(o.code);
     report.rows.push({
@@ -68,7 +78,8 @@ export function buildFlowerReconciliation(orders: readonly FlowerReconcileOrder[
       codCollected: line.codCollected,
       netAmount: line.netAmount,
       photoRequested: stored?.photoBeforeDelivery === true,
-      photoSent: typeof photo?.url === 'string' && photo.url !== '',
+      // Đơn đã ẩn danh mất `url` nhưng còn mốc gửi `at`.
+      photoSent: !!(photo?.url || photo?.at),
       hasCardMessage: !!stored?.cardMessage,
     });
     const t = report.totals;

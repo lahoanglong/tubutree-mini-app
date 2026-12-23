@@ -162,6 +162,7 @@ describe('AccountDeletionService.anonymize — chat CSKH', () => {
       dealerApplication: { updateMany: noop },
       b2bInquiry: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
       storefront: { updateMany: noop },
+      orderFlowerProof: { deleteMany: noop }, subscription: { updateMany: noop },
       $executeRaw: jest.fn().mockResolvedValue(0),
       supportConversation: { findUnique: jest.fn().mockResolvedValue({ id: 'c1', code: 'K7Q2' }), delete: del('conversation') },
       supportRetiredCode: { upsert: jest.fn().mockImplementation(() => { order.push('retired'); return Promise.resolve({}); }) },
@@ -194,6 +195,7 @@ describe('AccountDeletionService.anonymize — chat CSKH', () => {
     const tx: any = {
       user: { update: jest.fn(), updateMany: noop, findUnique: jest.fn().mockResolvedValue({ referralCode: 'ABC123' }) }, referralTouch: { updateMany: noop }, address: { updateMany: noop }, order: { updateMany: noop }, orderStaffNote: { deleteMany: noop }, mssOrderMirrorOutbox: { updateMany: noop },
       refreshToken: { updateMany: noop }, mssCartEvent: { findMany: jest.fn().mockResolvedValue([]), createMany: noop, deleteMany: noop }, dealerApplication: { updateMany: noop }, b2bInquiry: { updateMany: noop }, storefront: { updateMany: noop },
+      orderFlowerProof: { deleteMany: noop }, subscription: { updateMany: noop },
       $executeRaw: jest.fn().mockResolvedValue(0),
       supportConversation: { findUnique: jest.fn().mockResolvedValue({ id: 'c1', code: 'K7Q2' }), delete: jest.fn().mockImplementation(() => { order.push('conversation'); return Promise.resolve({}); }) },
       supportRetiredCode: { upsert: jest.fn().mockImplementation(() => { order.push('retired'); return Promise.resolve({}); }) },
@@ -209,6 +211,7 @@ describe('AccountDeletionService.anonymize — chat CSKH', () => {
     const tx: any = {
       user: { update: jest.fn(), updateMany: noop, findUnique: jest.fn().mockResolvedValue({ referralCode: 'ABC123' }) }, referralTouch: { updateMany: noop }, address: { updateMany: noop }, order: { updateMany: noop }, orderStaffNote: { deleteMany: noop }, mssOrderMirrorOutbox: { updateMany: noop },
       refreshToken: { updateMany: noop }, mssCartEvent: { findMany: jest.fn().mockResolvedValue([]), createMany: noop, deleteMany: noop }, dealerApplication: { updateMany: noop }, b2bInquiry: { updateMany: noop }, storefront: { updateMany: noop },
+      orderFlowerProof: { deleteMany: noop }, subscription: { updateMany: noop },
       $executeRaw: jest.fn().mockResolvedValue(0),
       supportConversation: { findUnique: jest.fn().mockResolvedValue(null), delete: jest.fn() },
       supportRetiredCode: { upsert: jest.fn() },
@@ -587,6 +590,7 @@ describe('AccountDeletionService.anonymize — bình luận bài Cẩm nang (Opu
     const tx: any = {
       user: { update: jest.fn(), updateMany: noop, findUnique: jest.fn().mockResolvedValue({ referralCode: 'ABC123' }) }, referralTouch: { updateMany: noop }, address: { updateMany: noop }, order: { updateMany: noop }, orderStaffNote: { deleteMany: noop }, mssOrderMirrorOutbox: { updateMany: noop },
       refreshToken: { updateMany: noop }, mssCartEvent: { findMany: jest.fn().mockResolvedValue([]), createMany: noop, deleteMany: noop }, dealerApplication: { updateMany: noop }, b2bInquiry: { updateMany: noop }, storefront: { updateMany: noop },
+      orderFlowerProof: { deleteMany: noop }, subscription: { updateMany: noop },
       $executeRaw: jest.fn().mockImplementation(() => { order.push('raw'); return Promise.resolve(0); }),
       supportConversation: { findUnique: jest.fn().mockResolvedValue(null), delete: jest.fn() }, supportRetiredCode: { upsert: jest.fn() }, supportMessage: { deleteMany: jest.fn() }, supportForward: { deleteMany: jest.fn() },
       articleComment: { updateMany: jest.fn().mockImplementation(() => { order.push('comments'); return Promise.resolve({ count: 2 }); }) },
