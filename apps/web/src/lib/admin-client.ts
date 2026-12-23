@@ -40,7 +40,10 @@ import type {
   LaunchWatchDTO,
   NoelMetricsDTO,
   NoelWindowDays,
-  PromoRoiDTO } from '@tubutree/shared-types';
+  PromoRoiDTO,
+  ReminderPreviewCounts,
+  ReminderPreviewItem,
+  ReminderPreviewKey } from '@tubutree/shared-types';
 
 export interface DealerApp {
   id: string;
@@ -1952,6 +1955,12 @@ export const getPromoRoi = (eventId: string | null, marginPct: number | null) =>
   const s = qs.toString();
   return apiFetch<PromoRoiDTO>(`/admin/analytics/promo-roi${s ? `?${s}` : ''}`);
 };
+
+/** Các tin nhắc khách quay lại: cờ, điều kiện, chữ mẫu (chỉ ADMIN, chỉ đọc). */
+export const getReminderPreviews = () => apiFetch<ReminderPreviewItem[]>('/admin/notifications/reminder-previews');
+
+/** Số khách sẽ nhận một loại tin nếu bật cờ; API đếm lần lượt từng loại và giữ kết quả 10 phút. */
+export const getReminderPreviewCounts = (key: ReminderPreviewKey) => apiFetch<ReminderPreviewCounts>(`/admin/notifications/reminder-previews/${key}/counts`);
 
 // ── Ô chọn (khách / sản phẩm / bậc đại lý), duyệt đánh giá, gói định kỳ (C-092) ──
 export interface AdminVariationHit {
