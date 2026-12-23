@@ -61,7 +61,7 @@ import { publicImages, publicProductThumb } from '../../common/public-image';
 import { publicImage } from '../../common/public-image';
 import { seedHash, seededOrder } from './catalog-seed';
 import { MERCH_RANK_SELECT, arrangeByMerchTier, merchTier, stockTier, withImageFlags, type MerchRankFields } from './merch-rank';
-import { childrenByParent, expandCategoryScope } from './category-scope';
+import { childrenByParent, deepestCategoryTrail, expandCategoryScope } from './category-scope';
 import { CATALOG_LOVED_KEYS, DEFAULT_LOVED_THRESHOLDS, LOVED_THRESHOLD_MAX, isLoved, sanitizeLovedThreshold, type LovedThresholds } from './catalog-loved';
 import { MssFlagsService } from '../integrations/mss/mss-flags';
 import { EcoFactsReader } from '../eco-impact/eco-facts.reader';
@@ -183,6 +183,7 @@ function standingOf(p: { id: string; basePrice: number; salePrice: number | null
 }
 
 /** Sản phẩm chưa có nhãn thật: `brand` đang lưu và nhãn suy từ tên (null khi tên không nói rõ một nhãn). */
+type CategoryIndex = { children: Map<string, string[]>; byId: Map<string, { id: string; parentId: string | null; name: string }>; expiresAt: number };
 type GenericBrandEntry = { id: string; brand: string; inferred: string | null; slug: string; categoryIds: string[]; mssEnrichment: { categoryIds: string[] } | null };
 
 /**
@@ -260,8 +261,8 @@ export class CatalogService {
   // Sản phẩm công khai chưa có nhãn thật ("Tubu Tree"/rỗng) kèm nhãn suy từ tên (xem catalog-brand.ts ở shared-types). Cùng hạn chế per-instance như brandsCache.
   private genericBrandCache: { value: GenericBrandEntry[]; expiresAt: number } | null = null;
   private readonly categoriesCache = new Map<string, { tree: CategoryNode[]; flat: CategoryWithCount[]; expiresAt: number; enriched: boolean }>();
-  // Id con theo id cha, cho lọc `?category=<cha>` gồm cả con. Cùng hạn chế per-instance như categoriesCache.
-  private categoryChildrenCache: { value: Map<string, string[]>; expiresAt: number } | null = null;
+  // Cho lọc `?category=<cha>` gồm cả con và vệt nhóm của trang sản phẩm. Cùng hạn chế per-instance như categoriesCache.
+  private categoryIndexCache: CategoryIndex | null = null;
   private readonly TTL_MS = 60_000;
 
   // "Thường mua kèm" quét order_items 90 ngày; chi phí tăng theo doanh số của sản phẩm nên cache phần co-occurrence (id sản phẩm),
@@ -1154,8 +1155,10 @@ export class CatalogService {
     const subscribeProgram = product.fulfilment === 'MERCHANT' ? programOfStorefrontSlug(storefront?.slug) : null;
     const defaultQuantityTiers = product.quantityTiers == null ? await loadDefaultQuantityTiers(this.config) : [];
     const quantityTiers = effectiveQuantityTiers(product, defaultQuantityTiers);
+    const categoryTrail = internalPreviewOnly ? [] : await this.categoryTrailOf(publicProduct.categoryIds, storefront?.id);
     return {
       ...publicProduct,
+      ...(categoryTrail.length > 0 ? { categoryTrail } : {}),
       quantityTiers,
       brand: canonicalCatalogBrand(publicProduct.brand),
       images: publicImages('product', product.id, publicProduct.images ?? []),
@@ -1669,19 +1672,41 @@ export class CatalogService {
     };
   }
 
-  /** `[id, ...mọi con cháu]` của một danh mục (xem `expandCategoryScope`), cây đọc từ cache 60 giây. */
-  private async categoryScope(id: string): Promise<string[]> {
-    if (!this.categoryChildrenCache || this.categoryChildrenCache.expiresAt <= Date.now()) {
-      const rows = await this.prisma.category.findMany({ select: { id: true, parentId: true } });
-      this.categoryChildrenCache = { value: childrenByParent(rows), expiresAt: Date.now() + this.TTL_MS };
+  /** Cây danh mục rút gọn (id, cha, tên), nhớ 60 giây: phạm vi lọc `?category=` và vệt nhóm của trang sản phẩm đọc chung một bản. */
+  private async categoryIndex(): Promise<CategoryIndex> {
+    if (!this.categoryIndexCache || this.categoryIndexCache.expiresAt <= Date.now()) {
+      const rows = await this.prisma.category.findMany({ select: { id: true, parentId: true, name: true } });
+      this.categoryIndexCache = { children: childrenByParent(rows), byId: new Map(rows.map((r) => [r.id, r])), expiresAt: Date.now() + this.TTL_MS };
     }
-    return expandCategoryScope(this.categoryChildrenCache.value, id);
+    return this.categoryIndexCache;
+  }
+
+  /** `[id, ...mọi con cháu]` của một danh mục (xem `expandCategoryScope`). */
+  private async categoryScope(id: string): Promise<string[]> {
+    return expandCategoryScope((await this.categoryIndex()).children, id);
+  }
+
+  /**
+   * Vệt nhóm hàng của trang sản phẩm. `categoryIds` là danh mục hiệu lực (đã theo bản MSS khi cờ bật), như bộ lọc `?category=`. Rỗng khi trang của nhóm
+   * không có món này: hàng gian hàng khu bị ẩn khỏi danh sách chung, hay nhóm Mini App đang ẩn. Phần phụ nên lỗi đọc cây không làm hỏng trang.
+   */
+  private async categoryTrailOf(categoryIds: readonly string[] | null | undefined, storefrontId: string | undefined): Promise<{ id: string; name: string }[]> {
+    if (!categoryIds?.length) return [];
+    try {
+      if (storefrontId && (await this.zoneExcluded()).includes(storefrontId)) return [];
+      const trail = deepestCategoryTrail((await this.categoryIndex()).byId, categoryIds);
+      if (channelCacheKey() === 'mini' && trail.some((c) => isMiniappRestrictedCategory(c.id))) return [];
+      return trail.map(({ id, name }) => ({ id, name }));
+    } catch (err) {
+      this.logger.warn(`Không đọc được nhóm hàng của trang sản phẩm: ${safeErrorText(err)}`);
+      return [];
+    }
   }
 
   /** Admin đổi cây danh mục: `/categories`, `?flat=1` và phạm vi lọc theo cha đọc lại ngay thay vì chờ hết 60 giây. */
   invalidateCategoryCache(): void {
     this.categoriesCache.clear();
-    this.categoryChildrenCache = null;
+    this.categoryIndexCache = null;
     // Thứ tự đã nhớ của `?category=` (danh sách mặc định, Bán chạy) vừa lệch với danh mục mới gán.
     this.rankCache.clear();
   }

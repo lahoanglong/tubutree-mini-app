@@ -1,4 +1,4 @@
-import { childrenByParent, expandCategoryScope } from './category-scope';
+import { childrenByParent, deepestCategoryTrail, expandCategoryScope } from './category-scope';
 
 const rows = [
   { id: 'cha', parentId: null },
@@ -26,5 +26,26 @@ describe('expandCategoryScope', () => {
       { id: 'b', parentId: 'a' },
     ]);
     expect(expandCategoryScope(loop, 'a').sort()).toEqual(['a', 'b']);
+  });
+});
+
+describe('deepestCategoryTrail', () => {
+  type Row = { id: string; parentId: string | null };
+  const trail = (ids: string[], list: Row[] = rows) => deepestCategoryTrail(new Map(list.map((r) => [r.id, r])), ids).map((c) => c.id);
+
+  it('lấy nhóm sâu nhất dù gán kèm cha hay gốc khác; bằng sâu thì id đứng trước', () => {
+    expect(trail(['la', 'cha', 'c1a', 'c2'])).toEqual(['cha', 'c1', 'c1a']);
+    expect(trail(['c2', 'c1'])).toEqual(['cha', 'c2']);
+  });
+
+  it('id đã xoá bị bỏ qua; không còn nhóm nào thì rỗng', () => {
+    expect(trail(['da-xoa', 'la'])).toEqual(['la']);
+    expect(trail(['da-xoa'])).toEqual([]);
+    expect(trail([])).toEqual([]);
+  });
+
+  it('cha đã xoá coi như gốc; vòng parentId không treo và không thành vệt', () => {
+    expect(trail(['x'], [{ id: 'x', parentId: 'da-xoa' }])).toEqual(['x']);
+    expect(trail(['a', 'c'], [{ id: 'a', parentId: 'b' }, { id: 'b', parentId: 'a' }, { id: 'c', parentId: 'a' }])).toEqual([]);
   });
 });

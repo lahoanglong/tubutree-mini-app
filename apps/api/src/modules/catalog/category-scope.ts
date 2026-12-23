@@ -23,3 +23,23 @@ export function expandCategoryScope(children: ReadonlyMap<string, string[]>, id:
   }
   return scope;
 }
+
+/**
+ * Vệt danh mục của sản phẩm (gốc → nhóm sát nhất): trong các id được gán, lấy nhóm nằm sâu nhất trong cây; bằng sâu thì id đứng trước. Id đã xoá thì bỏ
+ * qua, không còn nhóm nào thì rỗng. Cha đã xoá coi như gốc (như cây `/categories`); nhóm nằm trong vòng `parentId` không có gốc nên cũng bỏ qua.
+ */
+export function deepestCategoryTrail<T extends { id: string; parentId: string | null }>(byId: ReadonlyMap<string, T>, ids: readonly string[]): T[] {
+  let best: T[] = [];
+  for (const id of ids) {
+    const trail: T[] = [];
+    const visited = new Set<string>();
+    let cur = byId.get(id);
+    while (cur && !visited.has(cur.id)) {
+      visited.add(cur.id);
+      trail.unshift(cur);
+      cur = cur.parentId ? byId.get(cur.parentId) : undefined;
+    }
+    if (!cur && trail.length > best.length) best = trail;
+  }
+  return best;
+}

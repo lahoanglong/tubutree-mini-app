@@ -61,7 +61,7 @@ interface PdpJsonLdInput {
   now: number;
   /** Hỏi–đáp mà khối "Hỏi nhanh" cuối trang đang vẽ (`pdpGeneratedFaq`): chỉ truyền đúng các câu đã nằm trong HTML. */
   faq?: readonly { q: string; a: string }[];
-  /** Vệt danh mục của sản phẩm (gốc → lá, `pdpCategoryTrail`): có thì thêm BreadcrumbList thứ hai theo danh mục. */
+  /** Vệt danh mục của sản phẩm (gốc → lá, `ProductDetail.categoryTrail`): có thì thêm BreadcrumbList thứ hai theo danh mục. */
   categoryTrail?: readonly { id: string; name: string }[];
   /** Hỏi đáp của khối "Hỏi đáp" (`GET /products/:slug/questions`): chỉ các câu khối đang vẽ (`shownProductQuestions`) được khai. */
   questions?: ProductQuestions;

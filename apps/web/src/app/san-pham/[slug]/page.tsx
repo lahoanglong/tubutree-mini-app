@@ -12,8 +12,8 @@ import { Badge } from '@/components/mini/badge';
 import { fetchArticlesForProduct } from '@tubutree/app-core/api/articles';
 import { fetchProductBundles } from '@tubutree/app-core/api/bundle';
 import { fetchProductQuestions } from '@tubutree/app-core/api/product-questions';
-import { fetchBoughtTogether, fetchCatalog, fetchCategories, fetchRelated } from '@tubutree/app-core/api/catalog';
-import { pdpCategoryLinks, pdpCategoryTrail, pdpGeneratedFaq, pdpRefillLink } from '@tubutree/app-core/commerce/pdp-link-hub';
+import { fetchBoughtTogether, fetchCatalog, fetchRelated } from '@tubutree/app-core/api/catalog';
+import { pdpCategoryLinks, pdpGeneratedFaq, pdpRefillLink } from '@tubutree/app-core/commerce/pdp-link-hub';
 import { pdpDescriptionLead } from '@tubutree/app-core/commerce/pdp-highlights';
 import { fetchProductCompare } from '@tubutree/app-core/api/product-compare';
 import { fetchRefillPair, pdpRefillOffer } from '@tubutree/app-core/refill/refill-saving';
@@ -118,6 +118,8 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   if (!product) notFound();
   const http = createServerHttp();
   const bundlesFetchedAt = Date.now();
+  const categoryTrail = product.categoryTrail ?? [];
+  const leafCategory = categoryTrail.at(-1);
   const [related, boughtTogether, bundles, flashAll, publicConfig, compare, refillPairs, sameCategory, guides, questions] = await Promise.all([
     orUndefined(fetchRelated(http, product.slug)),
     orUndefined(fetchBoughtTogether(http, product.slug)),
@@ -129,16 +131,8 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
     orUndefined(fetchProductCompare(http, product.slug)),
     // Gói Refill đã ghép với chai này (cờ tắt thì `{}`): thẻ "Chọn túi Refill … tiết kiệm …" cho mọi khách, dựng sẵn ở đây, trình duyệt không gọi thêm.
     orUndefined(fetchRefillPair(http, product.id)),
-    // Khối "Cùng danh mục" cuối trang (liên kết nội bộ dựng ở máy chủ): vệt danh mục sâu nhất của sản phẩm rồi các món bán chạy của danh mục lá.
-    // Lỗi ở bước nào thì khối bỏ phần đó, trang vẫn dựng: cây lỗi (hay hỏng) thì không có danh mục, danh sách lỗi thì còn vệt danh mục.
-    orUndefined(
-      fetchCategories(http).then(async (tree) => {
-        const trail = pdpCategoryTrail(tree, product.categoryIds);
-        const leaf = trail.at(-1);
-        const list = leaf ? await orUndefined(fetchCatalog(http, { page: 1, limit: CATEGORY_LINKS_SOURCE_LIMIT, category: leaf.id, sort: 'best_seller' })) : undefined;
-        return { trail: trail.map((c) => ({ id: c.id, name: c.name })), products: list?.data };
-      }),
-    ),
+    // Khối "Cùng danh mục" cuối trang (liên kết nội bộ dựng ở máy chủ): các món bán chạy của nhóm sát nhất. Lỗi thì khối còn vệt danh mục.
+    leafCategory ? orUndefined(fetchCatalog(http, { page: 1, limit: CATEGORY_LINKS_SOURCE_LIMIT, category: leafCategory.id, sort: 'best_seller' })) : undefined,
     // "Cẩm nang liên quan" (tối đa 3 bài đã đăng gắn sản phẩm này): khối phụ, lỗi hay API bản cũ chưa có endpoint thì bỏ khối, trang vẫn dựng.
     orUndefined(fetchArticlesForProduct(http, product.slug)),
     // "Hỏi đáp" (tối đa 3 câu hỏi đã có trả lời, cờ catalog.qa_enabled): cờ tắt thì máy chủ trả rỗng; lỗi hay API bản cũ thì bỏ khối.
@@ -218,9 +212,8 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
     usage: originView?.rows.find((r) => r.key === 'usage')?.lines,
     refill: shownRefill,
   });
-  const categoryTrail = sameCategory?.trail ?? [];
   const linkCategory =
-    categoryTrail.length > 0 ? { trail: categoryTrail, products: pdpCategoryLinks(sameCategory?.products, { currentId: product.id, exclude: related }) } : null;
+    categoryTrail.length > 0 ? { trail: categoryTrail, products: pdpCategoryLinks(sameCategory?.data, { currentId: product.id, exclude: related }) } : null;
   const linkRefill = shownRefill ? pdpRefillLink(shownRefill) : null;
   const hasLinkHub = linkFaq.length > 0 || linkCategory !== null || linkRefill !== null;
   const subscribeBlock = (
