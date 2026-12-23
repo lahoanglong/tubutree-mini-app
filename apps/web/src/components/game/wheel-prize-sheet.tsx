@@ -27,11 +27,14 @@ function outcomeOf(prize: Prize): Outcome {
 export function WheelPrizeSheet({
   prize,
   open,
+  replayed = false,
   onClose,
   onUseCoupon,
 }: {
   prize: Prize | null;
   open: boolean;
+  /** Kết quả đã lưu của lượt trước (gửi lại cùng khoá): ghi rõ để khách không tưởng vừa trúng thêm. */
+  replayed?: boolean;
   onClose: () => void;
   onUseCoupon: () => void;
 }) {
@@ -70,13 +73,14 @@ export function WheelPrizeSheet({
     );
 
   return (
-    <Sheet open={open} onClose={onClose} title={won ? 'Chúc mừng!' : 'Tiếc quá!'} footer={footer}>
+    <Sheet open={open} onClose={onClose} title={replayed ? 'Kết quả lượt trước' : won ? 'Chúc mừng!' : 'Tiếc quá!'} footer={footer}>
       {prize && (
         <div className="text-center">
           <div className="text-6xl leading-tight" aria-hidden="true">
             {won ? '🎉' : '🍀'}
           </div>
           <div className={`mt-1 text-base font-semibold ${won ? 'text-forest-700' : 'text-stone-900'}`}>{prize.name}</div>
+          {replayed && <p className="mt-1 text-caption text-stone-600">Lượt này đã được ghi nhận trước đó, không trừ thêm Điểm Xanh.</p>}
           {outcome === 'POINTS' && <p className="mt-1 text-sm tabular-nums text-stone-700">+{formatNumber(prize.value)} Điểm Xanh đã vào tài khoản</p>}
           {outcome === 'SEEDS' && <p className="mt-1 text-sm tabular-nums text-stone-700">+{formatDrops(prize.value)} đã vào bình nước của bạn</p>}
           {outcome === 'MISS' && <p className="mt-1 text-sm text-stone-700">Lần này chưa trúng quà, thử lại lần sau nhé!</p>}

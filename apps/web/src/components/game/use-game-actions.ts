@@ -1,5 +1,6 @@
 'use client';
 
+import { useRef } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   answerQuiz,
@@ -28,6 +29,7 @@ import { useLockedMutation } from './use-locked-mutation';
 import { NetworkError } from '@/lib/client-api';
 import { gameMoreCopy, isStaleQuizMessage } from '@tubutree/app-core/game-more-copy';
 import { actionErrorText } from '@/lib/error-text';
+import { newIdempotencyKey } from '@/lib/idempotency-key';
 import { serverRejectedState } from '@/lib/server-rejected-state';
 import { settleWithin } from '@/lib/settle-within';
 
@@ -77,6 +79,8 @@ const errText = actionErrorText;
 /** Khoá của lệnh tặng nước: nơi vẽ nút đọc `useMutationState` theo khoá này để biết MỌI bạn đang được tặng (`giftM.variables` chỉ giữ lệnh sau cùng). */
 export const GIFT_MUTATION_KEY = ['game', 'gift'] as const;
 
+/** Hạn giữ khoá của lượt quay chưa rõ kết quả: giữ mãi thì lần bấm hôm sau nhận lại giải cũ (máy chủ nhớ khoá 30 ngày). Mini App cũng 15 phút. */
+const SPIN_KEY_HOLD_MS = 15 * 60 * 1000;
 
 /**
  * Mọi lệnh ghi của trang Vườn Xanh. Trạng thái giao diện (hộp thu hoạch, đáp án quiz) ở lại trang và đi vào qua
@@ -171,12 +175,18 @@ export function useGameActions({
     },
     (recipientId) => recipientId,
   );
+  // Một ý định quay = một Idempotency-Key (cùng luật với Mini App): giữ qua lần bấm lại sau lỗi chưa rõ kết quả (mạng, quá hạn, 401, 5xx),
+  // đổi sau khi có kết quả hoặc khi máy chủ từ chối hẳn.
+  const spinKey = useRef<{ key: string; at: number } | null>(null);
   const handleSpin = async () => {
+    if (!spinKey.current || Date.now() - spinKey.current.at > SPIN_KEY_HOLD_MS) spinKey.current = { key: newIdempotencyKey(), at: Date.now() };
     try {
-      const r = await spin(coreHttp);
+      const r = await spin(coreHttp, spinKey.current.key);
+      spinKey.current = null;
       refresh();
       return r;
     } catch (e) {
+      if (serverRejectedState(e)) spinKey.current = null;
       notify(errText(e), 'error');
       if (e instanceof NetworkError && e.timedOut) refresh();
       throw e;

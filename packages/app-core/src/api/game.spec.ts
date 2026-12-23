@@ -14,7 +14,7 @@ describe('game — đúng route, body, Idempotency-Key', () => {
       { method: 'post', path: '/game/streak-freeze/buy' },
     ],
     ['repairStreak', (h) => g.repairStreak(h), { method: 'post', path: '/game/streak/repair' }],
-    ['spin', (h) => g.spin(h), { method: 'post', path: '/game/spin' }],
+    ['spin', (h) => g.spin(h, 'key-2'), { method: 'post', path: '/game/spin', opts: { headers: { 'Idempotency-Key': 'key-2' } } }],
     ['getTodayQuiz', (h) => g.getTodayQuiz(h), { method: 'get', path: '/game/quiz/today' }],
     [
       'answerQuiz',
@@ -87,6 +87,14 @@ describe('game — đúng route, body, Idempotency-Key', () => {
     const { http, calls } = fakeHttp();
     await run(http);
     expect(calls).toEqual([expected]);
+  });
+});
+
+describe('spin: Idempotency-Key là tham số bắt buộc', () => {
+  it('gọi thiếu khoá là lỗi TypeScript (tsc đỏ nếu tham số thành tuỳ chọn)', () => {
+    // @ts-expect-error thiếu Idempotency-Key: gửi lại sau khi mất phản hồi sẽ trừ điểm lần hai
+    const missingKey = (h: HttpClient) => g.spin(h);
+    expect(missingKey).toBeTypeOf('function');
   });
 });
 
