@@ -21,7 +21,7 @@ describe('browseNoindex', () => {
   it('danh mục đứng một mình được lập chỉ mục; kèm bất kỳ tham số nào khác (nhãn, trang, lọc, tìm) hoặc rỗng thì noindex', () => {
     expect(browseNoindex(new URLSearchParams('category=c1'))).toBe(false);
     expect(browseNoindex(new URLSearchParams('category=c1&utm_source=zalo'))).toBe(false);
-    for (const qs of ['category=', 'category=c1&brand=Tubu', 'category=c1&page=2', 'category=c1&sort=newest', 'category=c1&q=gội', 'category=c1&inStock=1']) {
+    for (const qs of ['category=', 'category=c1&brand=Tubu', 'category=c1&page=2', 'category=c1&sort=newest', 'category=c1&q=gội', 'category=c1&inStock=1', 'category=c1&use=giat', 'category=c1&scent=cam', 'use=giat', 'scent=cam']) {
       expect(browseNoindex(new URLSearchParams(qs)), qs).toBe(true);
     }
   });

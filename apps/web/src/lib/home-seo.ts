@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { FACET_FILTER_PARAM_KEYS } from '@tubutree/app-core/browse/facet-filters';
 import { TUBU_SAME_AS_URLS, channelUrlKey } from '@tubutree/app-core/channels/official-channels';
 import { normalizeSearchQuery } from './catalog-filter';
 import { categoryPath, type CategoryRef } from './category-path';
@@ -24,7 +25,7 @@ interface BrowseSeoFilter {
 }
 
 /** Tham số URL làm kết quả khác "danh sách gốc" (khách tự lọc/sắp xếp/tìm): trang lọc là bản trùng nên không lập chỉ mục. */
-const NOINDEX_PARAMS = ['segment', 'minPrice', 'maxPrice', 'inStock', 'onSale', 'hasRefill', 'rating', 'sort', 'all', 'filter'] as const;
+const NOINDEX_PARAMS = ['segment', 'minPrice', 'maxPrice', 'inStock', 'onSale', 'hasRefill', 'rating', 'sort', 'all', 'filter', ...FACET_FILTER_PARAM_KEYS] as const;
 
 /**
  * Noindex theo tham số. `?category=` đứng một mình là trang danh mục (lập chỉ mục, nếu danh mục có thật: việc của `generateMetadata`,
