@@ -183,9 +183,9 @@ export const TABS = NAV_GROUPS.flatMap((g) => g.items);
 export const DEFAULT_TAB: Tab = 'inbox';
 
 /** Mục menu dẫn sang trang riêng, không phải tab: nên không nằm trong `Tab`, `NAV_GROUPS` hay `STAFF_TABS` mà chỉ gắn vào menu của ADMIN (xem `adminNavGroups`). */
-type AdminPageKey = 'catalogWpImages' | 'ecoFacts' | 'searchTerms' | 'guide' | 'goLive' | 'stockReconcile' | 'restockPlan' | 'packingDesk' | 'shortLinks' | 'eventWheel' | 'wheelCampaign' | 'promoRoi' | 'reminderPreview' | 'campaignWatch';
+type AdminPageKey = 'catalogWpImages' | 'ecoFacts' | 'searchTerms' | 'guide' | 'goLive' | 'stockReconcile' | 'restockPlan' | 'packingDesk' | 'shortLinks' | 'eventWheel' | 'wheelCampaign' | 'promoRoi' | 'reminderPreview' | 'campaignWatch' | 'weeklyReport';
 type NavKey = Tab | AdminPageKey;
-const ADMIN_PAGE_KEYS: ReadonlySet<NavKey> = new Set<AdminPageKey>(['catalogWpImages', 'ecoFacts', 'searchTerms', 'guide', 'goLive', 'stockReconcile', 'restockPlan', 'packingDesk', 'shortLinks', 'eventWheel', 'wheelCampaign', 'promoRoi', 'reminderPreview', 'campaignWatch']);
+const ADMIN_PAGE_KEYS: ReadonlySet<NavKey> = new Set<AdminPageKey>(['catalogWpImages', 'ecoFacts', 'searchTerms', 'guide', 'goLive', 'stockReconcile', 'restockPlan', 'packingDesk', 'shortLinks', 'eventWheel', 'wheelCampaign', 'promoRoi', 'reminderPreview', 'campaignWatch', 'weeklyReport']);
 /** Trang riêng có API mở thêm cho một nhóm nhân viên (`@AllowStaff`): nhân viên có nhóm đó cũng thấy lối vào, miễn mục neo nằm trong menu của họ. */
 type AdminPageLink = NavItem<NavKey> & { staff?: StaffPermission };
 export const isTabKey = (k: NavKey): k is Tab => !ADMIN_PAGE_KEYS.has(k);
@@ -196,6 +196,14 @@ export const isTabKey = (k: NavKey): k is Tab => !ADMIN_PAGE_KEYS.has(k);
  * Cẩm nang có `staff: 'MARKETING'`: nhân viên nhóm đó soạn và gửi duyệt, chỉ ADMIN đăng.
  */
 const ADMIN_PAGE_LINKS: Partial<Record<Tab, AdminPageLink[]>> = {
+  growth: [
+    {
+      k: 'weeklyReport',
+      label: 'Báo cáo tuần',
+      href: '/admin/bao-cao-tuan',
+      keywords: 'báo cáo tuần tăng trưởng tuần này tuần trước khách từ đâu nguồn khách phễu rơi bài ra đơn tìm không ra chép tóm tắt',
+    },
+  ],
   catalogQuality: [
     {
       k: 'catalogWpImages',

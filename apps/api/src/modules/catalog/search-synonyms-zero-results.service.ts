@@ -189,6 +189,23 @@ interface ZeroResultSqlRow {
   lastSeenAt: Date;
 }
 
+/** Cụm tìm ra trống trong khung [since, until] đã lọc rác, nhiều lượt nhất trước; `key` là dạng gấp dấu. SQL lấy dư (ít nhất bằng màn gốc) để lọc TS vẫn đủ `limit`. */
+export async function findZeroResultTerms(
+  prisma: Pick<PrismaService, '$queryRaw'>,
+  since: Date,
+  until: Date,
+  limit: number,
+  minPeople = 1,
+): Promise<ZeroResultSqlRow[]> {
+  const rows = await prisma.$queryRaw<ZeroResultSqlRow[]>(zeroResultSql(since, until, Math.max(limit, ZERO_RESULT_LIMIT) * 2, minPeople));
+  // NFC: chữ gõ kiểu tổ hợp (dấu rời) dài hơn chữ dựng sẵn, mà cụm này được dán thẳng vào ô từ đồng nghĩa (tối đa 60 ký tự).
+  // `lower()` của Postgres theo collation C không hạ chữ hoa có dấu (`NƯỚC` thành `nƯỚc`): hạ lại ở đây.
+  return rows
+    .map((r) => ({ ...r, term: typeof r.term === 'string' ? r.term.normalize('NFC').toLocaleLowerCase('vi') : '' }))
+    .filter((r) => isZeroResultCandidate(r.term))
+    .slice(0, limit);
+}
+
 @Injectable()
 export class SearchZeroResultsService {
   private readonly logger = new Logger(SearchZeroResultsService.name);
@@ -206,13 +223,7 @@ export class SearchZeroResultsService {
   async report(days: number, now = new Date(), minPeople = 1): Promise<{ days: number; items: ZeroResultTerm[] }> {
     const since = new Date(now.getTime() - days * 86_400_000);
     const until = new Date(now.getTime() + FUTURE_SKEW_MS);
-    const rows = await this.prisma.$queryRaw<ZeroResultSqlRow[]>(zeroResultSql(since, until, SQL_LIMIT, minPeople));
-    // NFC: chữ gõ kiểu tổ hợp (dấu rời) dài hơn chữ dựng sẵn, mà cụm này được dán thẳng vào ô từ đồng nghĩa (tối đa 60 ký tự).
-    // `lower()` của Postgres theo collation C không hạ chữ hoa có dấu (`NƯỚC` thành `nƯỚc`): hạ lại ở đây.
-    const kept = rows
-      .map((r) => ({ ...r, term: typeof r.term === 'string' ? r.term.normalize('NFC').toLocaleLowerCase('vi') : '' }))
-      .filter((r) => isZeroResultCandidate(r.term))
-      .slice(0, ZERO_RESULT_LIMIT);
+    const kept = await findZeroResultTerms(this.prisma, since, until, ZERO_RESULT_LIMIT, minPeople);
     const synonyms = kept.length
       ? await this.prisma.searchSynonym.findMany({ where: { term: { in: kept.map((r) => r.key) } }, select: { term: true, canonical: true, isActive: true } })
       : [];

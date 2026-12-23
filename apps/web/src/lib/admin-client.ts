@@ -43,7 +43,8 @@ import type {
   PromoRoiDTO,
   ReminderPreviewCounts,
   ReminderPreviewItem,
-  ReminderPreviewKey } from '@tubutree/shared-types';
+  ReminderPreviewKey,
+  WeeklyGrowthDTO } from '@tubutree/shared-types';
 
 export interface DealerApp {
   id: string;
@@ -1953,6 +1954,9 @@ export const getCouponAbuseReport = (days = 14) => apiFetch<CouponAbuseReportDTO
 
 /** Số liệu Noel Xanh cho tab Noel (chỉ ADMIN, 1/7/14 ngày giờ VN); API giữ kết quả 60 giây. */
 export const getNoelMetrics = (days: NoelWindowDays) => apiFetch<NoelMetricsDTO>(`/admin/analytics/noel?days=${days}`);
+
+/** Báo cáo tuần đã đóng so với tuần trước (chỉ ADMIN, chỉ đọc); API giữ kết quả 60 giây. */
+export const getWeeklyGrowth = () => apiFetch<WeeklyGrowthDTO>('/admin/growth/weekly');
 
 /** Hiệu quả khuyến mãi và vòng quay của một sự kiện (chỉ ADMIN, chỉ đọc); API giữ kết quả 60 giây, biên lãi áp sau cache. */
 export const getPromoRoi = (eventId: string | null, marginPct: number | null) => {
