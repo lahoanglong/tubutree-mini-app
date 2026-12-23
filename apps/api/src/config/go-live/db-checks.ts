@@ -182,6 +182,8 @@ export const IMAGE_COMPATIBLE_MIGRATIONS: readonly string[] = [
   '20261220120000_partner_catalog_sync_runs',
   // ADD COLUMN "shortLabel" TEXT (nullable) vào seasonal_event_prizes: image cũ không chọn cột này, không ghi, không chờ khoá lâu.
   '20261221200000_seasonal_prize_short_label',
+  // Bảng mới `places` (địa điểm biên tập của Cẩm nang, cờ articles.places_enabled tắt), rỗng lúc tạo, không khoá ngoại, kèm một dòng cờ tắt; image cũ không đọc, không ghi.
+  '20261223150000_tubu_places',
 ];
 
 /**

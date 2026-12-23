@@ -46,6 +46,12 @@ export function useArticleCommentsEnabled(): boolean {
   return cfg.isLoaded && cfg.articleCommentsEnabled === true;
 }
 
+/** Địa điểm biên tập trong Cẩm nang đang bật (`articles.places_enabled`). Đóng khi chưa biết: quản trị không có bảng Địa điểm và không gọi API của nó. */
+export function useArticlePlacesEnabled(): boolean {
+  const cfg = usePublicConfig();
+  return cfg.isLoaded && cfg.articlePlacesEnabled === true;
+}
+
 /** Đóng khi chưa biết: lối vào AI chỉ hiện sau khi server xác nhận bật. */
 export function useAiAdvisorEnabled(): boolean {
   const cfg = usePublicConfig();

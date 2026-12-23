@@ -1,6 +1,6 @@
 'use client';
 
-import type { ArticleClaimProblem } from '@tubutree/shared-types';
+import type { ArticleClaimProblem, PlaceCheckStatus } from '@tubutree/shared-types';
 import { apiFetch } from '@/lib/client-api';
 
 export type ArticleStatus = 'DRAFT' | 'IN_REVIEW' | 'PUBLISHED';
@@ -133,7 +133,48 @@ export interface ArticleSaveExtras {
 /** Chủ đề kèm các từ cảnh báo ADMIN đã tích (không lưu vào DB, chỉ để máy chủ cho qua bộ lọc chữ). */
 export type ArticleTopicSave = ArticleTopicInput & { warnAck: string[] };
 
-export const ARTICLES_KEY = ['admin', 'articles'] as const;
+/** Một địa điểm ở `GET /admin/places` (`PlacesService` của API): chỉ chữ biên tập, không có dữ liệu của Google. */
+export interface AdminPlace {
+  id: string;
+  slug: string;
+  name: string;
+  area: string;
+  kind: string;
+  googlePlaceId: string | null;
+  note: string;
+  photoUrl: string | null;
+  openingHours: string | null;
+  mapsUrl: string;
+  status: PlaceCheckStatus;
+  checkedAt: string | null;
+  expiresAt: string | null;
+  checkedByName: string | null;
+  deletedAt: string | null;
+}
+
+export type PlaceView = 'all' | 'due' | 'deleted';
+
+/** Ba ô không bắt buộc gửi chuỗi rỗng khi bỏ trống; máy chủ lưu thành null. */
+export interface PlaceInput {
+  slug: string;
+  name: string;
+  area: string;
+  kind: string;
+  note: string;
+  openingHours: string;
+  photoUrl: string;
+  googlePlaceId: string;
+}
+export type PlaceSave = PlaceInput & { warnAck: string[] };
+
+export interface AdminPlacePage {
+  data: AdminPlace[];
+  meta: { page: number; limit: number; total: number };
+  dueCount: number;
+}
+
+export const PLACES_KEY = ['admin', 'places'] as const;
+export const ARTICLES_KEY =['admin', 'articles'] as const;
 export const TOPICS_KEY = ['admin', 'article-topics'] as const;
 
 const BASE = '/admin/articles';
@@ -153,6 +194,18 @@ export const unpublishArticle = (id: string) => apiFetch<AdminArticle>(`${BASE}/
 export const aiDraftArticle = (body: ArticleAiDraftInput) => apiFetch<ArticleAiDraft>(`${BASE}/ai-draft`, { method: 'POST', body, timeoutMs: AI_DRAFT_TIMEOUT_MS });
 export const aiSeoDraftArticle = (body: ArticleSeoDraftInput) => apiFetch<ArticleSeoDraft>(`${BASE}/ai-seo-draft`, { method: 'POST', body, timeoutMs: AI_DRAFT_TIMEOUT_MS });
 
-export const listAdminTopics = () => apiFetch<AdminArticleTopic[]>(TOPICS);
+const PLACES = '/admin/places';
+const placeUrl = (id: string, action = '') => `${PLACES}/${encodeURIComponent(id)}${action}`;
+
+export const listAdminPlaces = (q: { view: PlaceView; page: number; limit: number }) => apiFetch<AdminPlacePage>(`${PLACES}?view=${q.view}&page=${q.page}&limit=${q.limit}`);
+/** Các địa điểm chưa xoá có slug nằm trong bài đang soạn. */
+export const listPlacesBySlugs = (slugs: readonly string[]) => apiFetch<AdminPlacePage>(`${PLACES}?limit=100&slugs=${encodeURIComponent(slugs.join(','))}`);
+export const createPlace = (body: PlaceSave) => apiFetch<AdminPlace>(PLACES, { method: 'POST', body });
+export const updatePlace = (id: string, body: PlaceSave) => apiFetch<AdminPlace>(placeUrl(id), { method: 'PATCH', body });
+export const checkPlace = (id: string, days: number) => apiFetch<AdminPlace>(placeUrl(id, '/check'), { method: 'POST', body: { days } });
+export const removePlace = (id: string) => apiFetch<AdminPlace>(placeUrl(id), { method: 'DELETE' });
+export const restorePlace = (id: string) => apiFetch<AdminPlace>(placeUrl(id, '/restore'), { method: 'POST' });
+
+export const listAdminTopics =() => apiFetch<AdminArticleTopic[]>(TOPICS);
 export const createTopic = (body: ArticleTopicSave) => apiFetch<AdminArticleTopic>(TOPICS, { method: 'POST', body });
 export const updateTopic = (id: string, body: ArticleTopicSave) => apiFetch<AdminArticleTopic>(`${TOPICS}/${encodeURIComponent(id)}`, { method: 'PATCH', body });

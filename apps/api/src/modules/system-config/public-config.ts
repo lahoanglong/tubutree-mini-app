@@ -29,6 +29,7 @@ import { MSS_ORDER_CONSENT_PRECHECKED_KEY, TUBU_ZALO_PHONE_DEFAULT, TUBU_ZALO_PH
 import { REFERRAL_VIRAL_ENABLED_KEY } from '../referral/viral-config';
 import { MOBILE_MINIAPP_REDIRECT_KEY } from './mobile-miniapp-redirect';
 import { ARTICLE_COMMENTS_ENABLED_KEY } from '../articles/article-comments.constants';
+import { ARTICLE_PLACES_ENABLED_KEY } from '../places/places.constants';
 import { LOGIN_ZALO_FIRST_KEY } from './login-zalo-first';
 import { DATA_EXPORT_ENABLED_KEY } from '../data-export/data-export-config';
 import { SUBSCRIPTION_BOX_ENABLED_KEY } from '../subscriptions/subscription-box-rules';
@@ -215,6 +216,7 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     aiConcierge,
     reviewUploadSignedFlag,
     articleCommentsFlag,
+    articlePlacesFlag,
     checkoutTrustStrip,
     miniappLive,
     phoneLinkFlag,
@@ -314,6 +316,7 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     config.get<unknown>(REVIEW_UPLOAD_SIGNED_ENABLED_KEY, false).catch(() => undefined),
     // Bình luận bài Cẩm nang (L12-20): đọc lỗi thì coi là tắt; web chỉ gọi API bình luận khi cờ này bật nên cờ tắt không sinh request 404 trên mọi trang bài.
     config.get<unknown>(ARTICLE_COMMENTS_ENABLED_KEY, false).catch(() => false),
+    config.get<unknown>(ARTICLE_PLACES_ENABLED_KEY, false).catch(() => false),
     config.get<unknown>(CHECKOUT_TRUST_STRIP_KEY, false).catch(() => false),
     // Mini App đã Live trên Zalo: đọc lỗi thì tắt, web ẩn mọi lối mở Mini App.
     config.get<unknown>(MINIAPP_LIVE_KEY, false).catch(() => false),
@@ -492,6 +495,8 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     ...(storyV2 === true ? { storyV2Enabled: true as const } : {}),
     // Chỉ thêm khoá khi bật (như storyV2): cờ tắt thì cấu hình công khai không đổi một byte, web thiếu khoá = không gọi API bình luận.
     ...(articleCommentsFlag === true ? { articleCommentsEnabled: true as const } : {}),
+    // Như bình luận bài: chỉ có khoá khi bật, để quản trị biết có bảng Địa điểm mà không phải gọi thử API rồi nhận 404.
+    ...(articlePlacesFlag === true ? { articlePlacesEnabled: true as const } : {}),
     // Khu Hoa & Quà tặng (zones.flower_enabled): chỉ thêm khoá khi bật, nên cờ tắt thì cấu hình công khai không đổi một byte.
     ...(flowerZone === true ? { flowerZoneEnabled: true as const } : {}),
     // Trợ lý chọn hoa / giỏ bữa cơm (web): chỉ có khoá khi bật, như khu Hoa.

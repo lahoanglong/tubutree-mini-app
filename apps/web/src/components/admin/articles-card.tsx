@@ -14,6 +14,9 @@ import {
   articleSlugFromTitle,
   legacyKeywordOverlap,
   parseArticleHtml,
+  PLACES_PER_ARTICLE_MAX,
+  placeTokenSlug,
+  type PublicPlace,
 } from '@tubutree/shared-types';
 import { fetchProductsBySlugs } from '@tubutree/app-core/api/catalog';
 import { productTokenSlugs } from '@tubutree/app-core/content/article-product-tokens';
@@ -23,6 +26,7 @@ import { ApiError } from '@/lib/client-api';
 import { coreHttp } from '@/lib/core-http';
 import { formatDateTime } from '@/lib/format-date';
 import { articlePath } from '@/lib/articles';
+import { useArticlePlacesEnabled } from '@/lib/use-public-config';
 import { ArticleBody } from '@/components/articles/article-body';
 import { useToastedMessage, type AdminMsg } from '@/components/admin/admin-toast';
 import { useConfirm } from '@/components/admin/confirm-dialog';
@@ -30,6 +34,7 @@ import { ProductPicker } from '@/components/admin/product-picker';
 import { BTN_DANGER_OUTLINE, BTN_PRIMARY, BTN_SECONDARY, BTN_XS_DANGER, BTN_XS_SECONDARY, chipClass, Field, INPUT_CLASS, ListSkeleton, LoadError, Notice, ToneBadge } from '@/components/admin/ui';
 import { ClaimsPanel } from './article-claims-panel';
 import { ArticleTopicsCard } from './article-topics-card';
+import { PlacesCard } from './places-card';
 import { cleanFaq, cleanSources, FaqEditor, faqIncomplete, SourcesEditor, sourcesIncomplete } from './article-list-editors';
 import {
   aiDraftArticle,
@@ -42,12 +47,15 @@ import {
   listAdminTopics,
   listOfFaq,
   listOfSources,
+  listPlacesBySlugs,
+  PLACES_KEY,
   publishArticle,
   submitArticle,
   TOPICS_KEY,
   unpublishArticle,
   updateArticle,
   type AdminArticle,
+  type AdminPlace,
   type ArticleInput,
   type ArticleSeoDraft,
   type ArticleStatus,
@@ -88,6 +96,24 @@ const STATUS_BADGE: Record<ArticleStatus, { tone: 'success' | 'info' | 'neutral'
 
 const lower = (s: string) => s.trim().toLowerCase();
 
+/** Bản khách thấy của một địa điểm để xem trước bài; chưa kiểm lần nào thì khách không thấy nên trả null. */
+const adminPlaceToPublic = ({ slug, name, area, kind, note, photoUrl, openingHours, checkedAt, status, mapsUrl }: AdminPlace): PublicPlace | null =>
+  checkedAt ? { slug, name, area, kind, note, photoUrl, openingHours, checkedAt, stale: status !== 'fresh', mapsUrl } : null;
+
+/** Máy chủ lặng lẽ bỏ thẻ không khớp để khách không thấy ngoặc nhọn, nên lỗi gõ phải hiện ngay ở màn soạn bài. */
+function placeTokenWarning(body: { shown: readonly string[]; over: readonly string[]; malformed: boolean }, rows: readonly AdminPlace[] | undefined): string | null {
+  const found = new Map((rows ?? []).map((p) => [p.slug, p]));
+  const missing = rows ? body.shown.filter((s) => !found.has(s)) : [];
+  const unchecked = body.shown.filter((s) => found.get(s)?.status === 'unchecked');
+  const lines = [
+    missing.length > 0 ? `Không có địa điểm: ${missing.join(', ')}.` : '',
+    unchecked.length > 0 ? `Chưa kiểm nên khách chưa thấy: ${unchecked.join(', ')}.` : '',
+    body.malformed ? 'Có thẻ địa điểm sai slug, khách không thấy.' : '',
+    body.over.length > 0 ? `Mỗi bài hiện tối đa ${PLACES_PER_ARTICLE_MAX} địa điểm, bỏ: ${body.over.join(', ')}.` : '',
+  ].filter(Boolean);
+  return lines.length > 0 ? lines.join(' ') : null;
+}
+
 /** Lời 409 "bài vừa được người khác sửa" của máy chủ (`ARTICLE_STALE_MESSAGE`); 409 trùng slug là chuyện khác nên so thêm lời. */
 const isStaleConflict = (e: unknown): boolean => e instanceof ApiError && e.status === 409 && e.message.includes('người khác sửa');
 
@@ -96,7 +122,8 @@ const isStaleConflict = (e: unknown): boolean => e instanceof ApiError && e.stat
  * và thêm/sửa chủ đề (API chặn từng bước, form chỉ ẩn nút cho khỏi bấm nhầm). Máy chủ chạy bộ chặn tuyên bố 2 mức khi gửi duyệt, đăng và sửa bài đang đăng.
  */
 export function ArticlesCard({ role }: { role: Role }) {
-  const [tab, setTab] = useState<'articles' | 'topics'>('articles');
+  const [tab, setTab] = useState<'articles' | 'topics' | 'places'>('articles');
+  const placesOn = useArticlePlacesEnabled();
   const [editing, setEditing] = useState<string | null>(null);
   const [notice, setNotice] = useState<AdminMsg | null>(null);
   const list = useQuery({ queryKey: ARTICLES_KEY, queryFn: listAdminArticles });
@@ -115,6 +142,7 @@ export function ArticlesCard({ role }: { role: Role }) {
           [
             ['articles', 'Bài viết'],
             ['topics', 'Chủ đề'],
+            ...(placesOn ? ([['places', 'Địa điểm']] as const) : []),
           ] as const
         ).map(([key, label]) => (
           <button key={key} type="button" aria-pressed={tab === key} onClick={() => setTab(key)} className={chipClass(tab === key)}>
@@ -125,6 +153,8 @@ export function ArticlesCard({ role }: { role: Role }) {
 
       {tab === 'topics' ? (
         <ArticleTopicsCard role={role} />
+      ) : tab === 'places' && placesOn ? (
+        <PlacesCard role={role} />
       ) : (
         <section aria-label="Danh sách bài" className="rounded-card border border-stone-200 bg-stone-0 p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -417,6 +447,19 @@ function ArticleEditor({
     queryFn: () => fetchProductsBySlugs(coreHttp, tokenSlugs),
     enabled: preview && tokenSlugs.length > 0,
   });
+  const placesOn = useArticlePlacesEnabled();
+  const bodyPlaces = useMemo(() => {
+    const tokens = parseArticleHtml(form.bodyHtml).map(placeTokenSlug);
+    const slugs = [...new Set(tokens.filter((s): s is string => !!s))];
+    return { shown: slugs.slice(0, PLACES_PER_ARTICLE_MAX), over: slugs.slice(PLACES_PER_ARTICLE_MAX), malformed: tokens.includes('') };
+  }, [form.bodyHtml]);
+  const placeRows = useQuery({
+    queryKey: [...PLACES_KEY, 'by-slugs', bodyPlaces.shown.join(',')],
+    queryFn: () => listPlacesBySlugs(bodyPlaces.shown),
+    enabled: placesOn && bodyPlaces.shown.length > 0,
+  });
+  const previewPlaces = useMemo(() => (placeRows.data?.data ?? []).flatMap((p) => adminPlaceToPublic(p) ?? []), [placeRows.data]);
+  const placeWarning = placesOn ? placeTokenWarning(bodyPlaces, placeRows.data?.data) : null;
   const previewMap = useMemo(() => new Map((previewProducts.data ?? []).map((p) => [p.slug, p])), [previewProducts.data]);
 
   if (id && current.isPending) return <ListSkeleton label="Đang tải bài" />;
@@ -565,7 +608,7 @@ function ArticleEditor({
             {!published && !aiReady && <p className="mt-0.5 text-[11px] text-stone-500">AI soạn nháp cần từ khoá chính, chủ đề và 1 đến {AI_PRODUCTS_MAX} sản phẩm gắn kèm.</p>}
             {preview ? (
               <div className="mt-1 max-h-[32rem] overflow-y-auto rounded-control border border-stone-200 p-3">
-                <ArticleBody html={form.bodyHtml} products={previewMap} />
+                <ArticleBody html={form.bodyHtml} products={previewMap} places={previewPlaces} />
               </div>
             ) : (
               <textarea
@@ -581,7 +624,9 @@ function ArticleEditor({
             <p className="mt-0.5 text-[11px] text-stone-500">
               Dùng thẻ p, h2, h3, ul, ol, li, strong, em, a, img, figure, blockquote, table. Máy chủ bỏ thẻ và thuộc tính khác (class, style, script, iframe) khi lưu. Muốn hiện thẻ
               sản phẩm giữa bài, gõ riêng một dòng <code>{'<p>{{product:slug-san-pham}}</p>'}</code> (slug ghi ở danh sách bên dưới).
+              {placesOn && ' Thẻ địa điểm: chép ở bảng Địa điểm rồi dán vào một dòng riêng.'}
             </p>
+            {placeWarning && <Notice tone="warning">{placeWarning}</Notice>}
           </div>
 
           <div>
