@@ -20,6 +20,7 @@ function build(over: { video?: unknown; article?: unknown; events?: unknown[]; o
   const prisma = {
     shortVideo: { findFirst: jest.fn().mockResolvedValue(over.video ?? null), findMany: jest.fn().mockResolvedValue(over.videos ?? []) },
     article: { findFirst: jest.fn().mockResolvedValue(over.article ?? null), findMany: jest.fn().mockResolvedValue(over.articles ?? []) },
+    articleRedirect: { findUnique: jest.fn().mockResolvedValue(null) },
     contentEvent: { create: jest.fn().mockResolvedValue({}), groupBy: jest.fn().mockResolvedValue(over.events ?? []) },
     $queryRaw: jest.fn().mockResolvedValue(over.orders ?? []),
   };

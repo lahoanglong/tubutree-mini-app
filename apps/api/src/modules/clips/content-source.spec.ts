@@ -43,7 +43,8 @@ describe('resolveContentId / resolveContentSource', () => {
   const db = (over: { video?: unknown; article?: unknown } = {}) => {
     const shortVideo = { findFirst: jest.fn().mockResolvedValue(over.video ?? null) };
     const article = { findFirst: jest.fn().mockResolvedValue(over.article ?? null) };
-    return { shortVideo, article } as never as { shortVideo: typeof shortVideo; article: typeof article } & Parameters<typeof resolveContentId>[0];
+    const articleRedirect = { findUnique: jest.fn().mockResolvedValue(null) };
+    return { shortVideo, article, articleRedirect } as never as { shortVideo: typeof shortVideo; article: typeof article } & Parameters<typeof resolveContentId>[0];
   };
 
   it('video: chỉ đã đăng và tới giờ đăng', async () => {

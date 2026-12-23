@@ -81,7 +81,7 @@ function serve(rows: Row[]) {
   );
   const findFirst = jest.fn(async ({ where }: { where: { slug: string } }) => rows.find((r) => r.slug === where.slug && r.status === 'PUBLISHED') ?? null);
   const catalog = { cardsByIds: jest.fn(async () => []), list: jest.fn(async () => ({ data: [] })) };
-  const svc = new ArticlesService({ article: { findMany, findFirst } } as unknown as PrismaService, catalog as unknown as CatalogService);
+  const svc = new ArticlesService({ article: { findMany, findFirst } } as unknown as PrismaService, catalog as unknown as CatalogService, {} as never);
   const related = async (slug: string) => (await svc.getPublished(slug)).related.map((r) => r.slug);
   return { svc, related, findMany };
 }

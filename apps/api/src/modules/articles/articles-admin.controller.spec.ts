@@ -121,7 +121,7 @@ describe('DTO bài viết', () => {
 
   it('publish chuyển đủ giờ hẹn xuống dịch vụ; không gửi thì là undefined', () => {
     const publish = jest.fn();
-    const c = new ArticlesAdminController({ publish } as never, {} as never);
+    const c = new ArticlesAdminController({ publish } as never, {} as never, {} as never);
     c.publish('a1', { scheduledAt: '2027-01-05T07:00:00+07:00', expectedUpdatedAt: 'v' }, 'admin-1');
     c.publish('a1', {}, 'admin-1');
     expect(publish.mock.calls).toEqual([['a1', 'admin-1', [], 'v', '2027-01-05T07:00:00+07:00'], ['a1', 'admin-1', [], undefined, undefined]]);

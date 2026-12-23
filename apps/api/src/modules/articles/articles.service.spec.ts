@@ -953,7 +953,7 @@ describe('hẹn giờ đăng', () => {
     prisma.article.findUnique.mockResolvedValue(cur);
     await svc.update('a1', dto, 'admin-1', 'ADMIN');
     const { where, data } = prisma.article.update.mock.calls[0]![0];
-    expect(where).toStrictEqual({ id: 'a1', status: 'PUBLISHED', scheduledAt: cur.scheduledAt });
+    expect(where).toStrictEqual({ id: 'a1', status: 'PUBLISHED', scheduledAt: cur.scheduledAt, ...('slug' in dto ? { slug: cur.slug } : {}) });
     expect(data).toMatchObject({ status: 'IN_REVIEW', scheduledAt: null, publishedAt: null, warnAck: [] });
     expect((data.contentUpdatedAt as Date).getTime()).toBeLessThanOrEqual(Date.now());
   });

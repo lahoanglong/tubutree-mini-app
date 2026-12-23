@@ -1030,7 +1030,7 @@ describe('CheckoutService.placeOrder — nguồn nội dung Cẩm nang (contentS
         return (published.articles ?? []).includes(key) ? { id: key } : null;
       }),
     };
-    Object.assign(b.prisma, { shortVideo, article });
+    Object.assign(b.prisma, { shortVideo, article, articleRedirect: { findUnique: jest.fn().mockResolvedValue(null) } });
     return { ...b, shortVideo, article };
   }
 
