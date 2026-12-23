@@ -62,6 +62,22 @@ describe('Xử lý yêu cầu xoá tài khoản (real Postgres)', () => {
     return { user, request };
   }
 
+  it('yêu cầu quà doanh nghiệp gửi lúc chưa đăng nhập bằng số của khách: tên công ty và số bị xoá, dòng ở lại; số khác còn nguyên', async () => {
+    const { user, request } = await customerWithRequest();
+    const mk = (phone: string, userId: string | null = null) =>
+      prisma.b2bInquiry.create({ data: { clientKey: `it-b2b-${randCode(12)}`, companyName: 'Công ty Thật', phone, quantity: 50, discountPct: 0, source: 'WEB', userId } });
+    const asGuest = await mk(user.phone!);
+    const signedIn = await mk(randomPhone(), user.id);
+    const stranger = await mk(randomPhone());
+
+    await svc.process(request.id, admin.id);
+
+    for (const { id } of [asGuest, signedIn]) {
+      expect(await prisma.b2bInquiry.findUniqueOrThrow({ where: { id } })).toMatchObject({ companyName: ANONYMIZED_NAME, phone: '', quantity: 50 });
+    }
+    expect(await prisma.b2bInquiry.findUniqueOrThrow({ where: { id: stranger.id } })).toMatchObject({ companyName: 'Công ty Thật', phone: stranger.phone });
+  });
+
   it('xoá hẳn hội thoại chat CSKH của khách (tin, lần chuyển, hội thoại) trong cùng lần xử lý; chat của người khác còn nguyên', async () => {
     const { user, request } = await customerWithRequest();
     const other = await createUser(prisma, {});

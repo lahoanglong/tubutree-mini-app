@@ -41,6 +41,12 @@ describe('middleware: /san-pham?category=<id> đứng một mình', () => {
     expect(locationOf(res)).toBe('/danh-muc/nha-cua?utm_source=zalo&utm_campaign=tet&ref=AN1&src=qr&l=Ab3_');
   });
 
+  it('chỉ chuyển hướng lượt đọc: HEAD có, POST thì đi tiếp', async () => {
+    const send = (method: string) => middleware(new NextRequest('https://tubutree.com/san-pham?category=c-nha', { method, headers: { host: 'tubutree.com' } }));
+    expect((await send('HEAD')).status).toBe(301);
+    expect(locationOf(await send('POST'))).toBeNull();
+  });
+
   it('banner cũ ghi slug thay cho id vẫn tới đúng trang', async () => {
     expect(locationOf(await visit('/san-pham?category=nha-cua'))).toBe('/danh-muc/nha-cua');
   });

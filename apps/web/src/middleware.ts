@@ -115,7 +115,8 @@ async function lookupRedirect(request: NextRequest, event?: NextFetchEvent): Pro
     const to = await occasionRedirectTarget(occasion, searchParams);
     return to ? redirectTo(request, 301, to, { 'cache-control': REVERSIBLE_CACHE_CONTROL }) : null;
   }
-  const id = pathname === BROWSE_PATH ? categoryOnlyId(searchParams) : null;
+  const reads = request.method === 'GET' || request.method === 'HEAD';
+  const id = reads && pathname === BROWSE_PATH ? categoryOnlyId(searchParams) : null;
   const slug = id ? await resolveCategorySlug(id) : null;
   return slug ? redirectTo(request, 301, browseUrl(searchParams, () => slug), { 'cache-control': CATEGORY_CACHE_CONTROL }) : null;
 }

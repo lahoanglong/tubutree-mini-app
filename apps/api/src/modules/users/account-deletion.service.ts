@@ -489,6 +489,8 @@ export class AccountDeletionService {
     const refCode = (await tx.user.findUnique({ where: { id: userId }, select: { referralCode: true } }))?.referralCode;
     // Số để lại lúc chưa đăng nhập (báo hàng về) không gắn userId: xoá theo số trước khi số trên hồ sơ bị bỏ.
     await tx.$executeRaw`DELETE FROM "restock_guest_alerts" WHERE "phone" = (SELECT u."phone" FROM "users" u WHERE u."id" = ${userId})`;
+    // Yêu cầu quà doanh nghiệp gửi lúc chưa đăng nhập cũng vậy; dòng có userId xoá ở bước b2bInquiry bên dưới.
+    await tx.$executeRaw`UPDATE "b2b_inquiries" SET "companyName" = ${ANONYMIZED_NAME}, "phone" = '', "updatedAt" = ${now} WHERE "userId" IS NULL AND "phone" = (SELECT u."phone" FROM "users" u WHERE u."id" = ${userId})`;
     await tx.user.update({
       where: { id: userId },
       data: {
