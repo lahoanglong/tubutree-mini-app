@@ -22,6 +22,7 @@ const mocks = vi.hoisted(() => ({
   bySlugs: vi.fn(),
   gate: vi.fn(),
   quality: vi.fn(),
+  links: vi.fn(),
 }));
 
 vi.mock('./articles-api', async (orig) => ({
@@ -35,6 +36,7 @@ vi.mock('./articles-api', async (orig) => ({
   unpublishArticle: mocks.unpublish,
   aiDraftArticle: mocks.aiDraft,
   aiSeoDraftArticle: mocks.aiSeo,
+  listArticleLinkSuggestions: mocks.links,
   listAdminTopics: mocks.topics,
   createTopic: mocks.createTopic,
   updateTopic: mocks.updateTopic,
@@ -710,6 +712,90 @@ describe('ArticleEditor: khối chất lượng bài', () => {
     click(btn(c, 'Đăng'));
     await flush(6);
     expect(mocks.publish).toHaveBeenLastCalledWith('a', [WARN.code], SAVED_AT);
+  });
+});
+
+describe('ArticleEditor: gợi ý liên kết', () => {
+  const LINKS = [
+    { kind: 'article', anchor: 'nấm mốc', context: 'Lau nấm mốc bằng khăn ẩm.', before: 'Lau ', after: ' bằng khăn ẩm.', href: '/cam-nang/nam-moc', label: 'Nấm mốc trong nhà', reason: 'Trùng từ khoá chính.' },
+    { kind: 'product', anchor: 'nước lau sàn', context: 'Pha nước lau sàn.', before: 'Pha ', after: '.', href: '/san-pham/lau-san', label: 'Nước lau sàn 1L', reason: 'Trùng tên sản phẩm.' },
+  ];
+  const BODY = '<p>Lau nấm mốc bằng khăn ẩm.</p>\n<p>Pha nước lau sàn.</p>';
+  const rowOf = (c: HTMLElement, text: string) => Array.from(c.querySelectorAll('[data-testid="link-suggestions"] li')).find((x) => x.textContent?.includes(text)) as HTMLElement;
+
+  beforeEach(() => {
+    mocks.links.mockReset().mockResolvedValue(LINKS);
+    mocks.get.mockImplementation(async (id: string) => full(id, id === 'c' ? 'PUBLISHED' : 'DRAFT', { bodyHtml: BODY }));
+  });
+
+  it('bấm mới tải; mỗi gợi ý hiện cụm chữ, đích và lý do; Chèn chỉ sửa ô nội dung, chưa lưu gì', async () => {
+    const c = await mount();
+    await openArticle(c, 'Bài a');
+    expect(mocks.links).not.toHaveBeenCalled();
+    click(btn(c, 'Gợi ý liên kết'));
+    await flush(6);
+    expect(mocks.links).toHaveBeenCalledWith('a');
+    const li = rowOf(c, 'nấm mốc');
+    expect(li.textContent).toContain('Nấm mốc trong nhà');
+    expect(li.textContent).toContain('Trùng từ khoá chính.');
+    click(byText(li, 'button', 'Chèn'));
+    await flush(2);
+    expect(field(c, 'Nội dung (HTML)').value).toBe('<p>Lau <a href="/cam-nang/nam-moc">nấm mốc</a> bằng khăn ẩm.</p>\n<p>Pha nước lau sàn.</p>');
+    expect((byText(rowOf(c, 'nấm mốc'), 'button', 'Đã chèn') as HTMLButtonElement).disabled).toBe(true);
+    expect((byText(rowOf(c, 'nước lau sàn'), 'button', 'Chèn') as HTMLButtonElement).disabled).toBe(false);
+    expect(mocks.update).not.toHaveBeenCalled();
+  });
+
+  it('bài đang đăng: chèn vào form, máy chủ không nhận gì tới khi quản trị viên bấm Lưu thay đổi', async () => {
+    const c = await mount();
+    await openArticle(c, 'Bài c');
+    click(btn(c, 'Gợi ý liên kết'));
+    await flush(6);
+    click(byText(rowOf(c, 'nấm mốc'), 'button', 'Chèn'));
+    await flush(2);
+    expect(mocks.update).not.toHaveBeenCalled();
+    click(btn(c, 'Lưu thay đổi'));
+    await flush(6);
+    expect(mocks.update).toHaveBeenCalledTimes(1);
+    expect(mocks.update.mock.calls[0]![1].bodyHtml).toContain('<a href="/cam-nang/nam-moc">nấm mốc</a>');
+  });
+
+  it('cụm chữ đã bị sửa khỏi bài thì nút Chèn khoá và nói rõ', async () => {
+    const c = await mount();
+    await openArticle(c, 'Bài a');
+    click(btn(c, 'Gợi ý liên kết'));
+    await flush(6);
+    typeInto(field(c, 'Nội dung (HTML)') as HTMLTextAreaElement, '<p>Pha nước lau sàn.</p>');
+    await flush(2);
+    expect((byText(rowOf(c, 'nấm mốc'), 'button', 'Chèn') as HTMLButtonElement).disabled).toBe(true);
+    expect(rowOf(c, 'nấm mốc').textContent).toContain('Câu này đã sửa');
+  });
+
+  it('không có gợi ý thì nói rõ; tải lỗi thì báo và cho thử lại', async () => {
+    mocks.links.mockResolvedValueOnce([]);
+    const c = await mount();
+    await openArticle(c, 'Bài a');
+    click(btn(c, 'Gợi ý liên kết'));
+    await flush(6);
+    expect(c.textContent).toContain('Chưa tìm thấy cụm chữ nào hợp để gắn liên kết.');
+    click(btn(c, '← Về danh sách'));
+    await flush(2);
+    mocks.links.mockRejectedValue(new ApiError('Máy chủ bận', 400));
+    await openArticle(c, 'Bài b');
+    click(btn(c, 'Gợi ý liên kết'));
+    await flush(6);
+    expect(c.querySelector('[data-testid="link-suggestions"] [role="alert"]')).not.toBeNull();
+  });
+
+  it('không có nút ở bài mới chưa lưu và ở bài đã đăng mà nhân viên chỉ được xem', async () => {
+    const c = await mount('STAFF');
+    await openArticle(c, 'Bài c');
+    expect(btn(c, 'Gợi ý liên kết')).toBeNull();
+    click(btn(c, '← Về danh sách'));
+    await flush(2);
+    click(btn(c, 'Viết bài mới'));
+    await flush(2);
+    expect(btn(c, 'Gợi ý liên kết')).toBeNull();
   });
 });
 

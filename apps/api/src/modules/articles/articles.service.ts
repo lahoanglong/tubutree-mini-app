@@ -1,3 +1,4 @@
+import { suggestArticleLinks, type ArticleLinkSuggestion } from './article-link-suggest';
 import { articleLinksToProduct, productLinkNeedle } from './article-product-links';
 import { ArticleQualityService } from './article-quality.service';
 import { foldVi } from './article-seo-prompt';
@@ -16,7 +17,8 @@ import { paginated } from '../../common/pagination';
 import { PrismaService } from '../../prisma/prisma.service';
 import { CatalogService } from '../catalog/catalog.service';
 import { PUBLIC_PRODUCT_WHERE } from '../catalog/public-product';
-import { channelProductWhere } from '../catalog/miniapp-restricted';
+import { channelProductWhere, MINIAPP_RESTRICTED_PRODUCT_WHERE } from '../catalog/miniapp-restricted';
+import { PUBLIC_VARIATION_WHERE } from '../catalog/price-hygiene';
 import {
   ARTICLE_BYLINE_DEFAULT,
   ARTICLE_FAQ_A_MAX,
@@ -36,6 +38,11 @@ export const RESERVED_SLUGS: ReadonlySet<string> = new Set(['public-slugs', 'top
 /** Sitemap đọc hết slug một lần; trần để một request không quét bảng vô hạn. */
 const SITEMAP_MAX = 5000;
 export const RELATED_ARTICLES = 3;
+/** Trần đọc của một lượt gợi ý liên kết: bài mới nhất, chủ đề, sản phẩm bán chạy nhất. */
+const LINK_ARTICLES_MAX = 300;
+const LINK_TOPICS_MAX = 100;
+const LINK_PRODUCTS_MAX = 2000;
+const LINK_PRODUCT_ORDER: Prisma.ProductOrderByWithRelationInput[] = [{ soldExternal: 'desc' }, { id: 'asc' }];
 /** Số thẻ sản phẩm gợi ý tối đa cho bài chưa gắn sản phẩm. */
 const ARTICLE_SUGGEST_MAX = 3;
 
@@ -365,6 +372,42 @@ export class ArticlesService {
     const a = await this.prisma.article.findUnique({ where: { id } });
     if (!a) throw new NotFoundException('Không tìm thấy bài viết');
     return this.withProductNames(a);
+  }
+
+  /**
+   * Tối đa 6 gợi ý liên kết cho thân bài ĐÃ LƯU (nháp hay đang đăng). Chỉ đọc: người biên tập chèn ở form rồi tự lưu. Đích là bài đã đăng, chủ đề đang bật có bài,
+   * sản phẩm công khai còn hàng. Nhóm hàng Mini App ẩn không vào, vì cùng thân bài này hiện ở cả Mini App và liên kết sẽ dẫn tới trang trống.
+   */
+  async linkSuggestions(id: string): Promise<ArticleLinkSuggestion[]> {
+    const select = { slug: true, title: true, focusKeyword: true, bodyHtml: true, topic: { select: { slug: true } } } satisfies Prisma.ArticleSelect;
+    const a = await this.prisma.article.findUnique({ where: { id }, select: { ...select, productIds: true } });
+    if (!a) throw new NotFoundException('Không tìm thấy bài viết');
+    const shelf = await this.catalog.generalShelfWhere();
+    const [others, topics, names, sellable] = await Promise.all([
+      this.prisma.article.findMany({ where: { status: 'PUBLISHED', id: { not: id } }, orderBy: [{ publishedAt: 'desc' }, { id: 'desc' }], take: LINK_ARTICLES_MAX, select }),
+      this.prisma.articleTopic.findMany({
+        where: { isActive: true, articles: { some: { status: 'PUBLISHED' } } },
+        orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
+        take: LINK_TOPICS_MAX,
+        select: { slug: true, name: true },
+      }),
+      this.prisma.product.findMany({ orderBy: LINK_PRODUCT_ORDER, take: LINK_PRODUCTS_MAX, select: { id: true, slug: true, name: true, brand: true, soldExternal: true, soldApp: true } }),
+      this.prisma.product.findMany({
+        where: { AND: [{ ...PUBLIC_PRODUCT_WHERE, variations: { some: { ...PUBLIC_VARIATION_WHERE, stock: { gt: 0 } } } }, { NOT: MINIAPP_RESTRICTED_PRODUCT_WHERE }, shelf] },
+        orderBy: LINK_PRODUCT_ORDER,
+        take: LINK_PRODUCTS_MAX,
+        select: { id: true },
+      }),
+    ]);
+    const onSale = new Set(sellable.map((p) => p.id));
+    const attached = new Set(a.productIds);
+    const toLink = (r: (typeof others)[number]) => ({ slug: r.slug, title: r.title, focusKeyword: r.focusKeyword, bodyHtml: r.bodyHtml, topicSlug: r.topic?.slug ?? null });
+    return suggestArticleLinks({
+      article: toLink(a),
+      others: others.map(toLink),
+      topics,
+      products: names.map((p) => ({ slug: p.slug, name: p.name, brand: p.brand, sold: p.soldExternal + p.soldApp, sellable: onSale.has(p.id), attached: attached.has(p.id) })),
+    });
   }
 
   /** Bài mới luôn là nháp: không có đường đăng ngay lúc tạo. */

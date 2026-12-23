@@ -871,6 +871,11 @@ export class CatalogService {
     }
   }
 
+  /** Điều kiện của danh sách chung (ẩn gian hàng khu theo cờ), cho mô-đun khác tự truy vấn sản phẩm; `{}` khi không ẩn gì. */
+  async generalShelfWhere(): Promise<Prisma.ProductWhereInput> {
+    return (await this.zoneHide()).where ?? {};
+  }
+
   /** Điều kiện ẩn gian hàng khu cho các đường đếm/gợi ý không có bộ lọc gian hàng, kèm hậu tố khoá cache ('' khi không ẩn gì, nên khoá cũ không đổi). */
   private async zoneHide(): Promise<{ hide: string[]; where: Prisma.ProductWhereInput | null; tag: string }> {
     const hide = await this.zoneExcluded();

@@ -56,6 +56,51 @@ function setup() {
 
 const base = { slug: 'qua-tet-cho-bo-me', title: 'Quà Tết cho bố mẹ', description: 'Gợi ý quà Tết.', bodyHtml: '<p>Gói quà gọn.</p>' };
 
+describe('linkSuggestions: gợi ý liên kết trong thân bài (chỉ đọc)', () => {
+  function linkSetup(body: string) {
+    const s = setup();
+    const cur = row({ bodyHtml: body, productIds: ['p-chai'] });
+    s.prisma.article.findUnique.mockResolvedValue({ ...cur, topic: { slug: 'me-va-be' } });
+    s.prisma.article.findMany.mockResolvedValue([{ slug: 'nam-moc', title: 'Nấm mốc trong nhà', focusKeyword: 'nấm mốc', bodyHtml: '<p>x</p>', topic: null }]);
+    const products = [
+      { id: 'p-chai', slug: 'chai', name: 'Nước rửa chén Fuwa3e 500ml', brand: 'Fuwa3e', soldExternal: 1, soldApp: 1 },
+      { id: 'p-sieu', slug: 'sieu', name: 'Nước rửa chén Fuwa3e 1L', brand: 'Fuwa3e', soldExternal: 99, soldApp: 1 },
+      { id: 'p-het', slug: 'het', name: 'Nước lau sàn Fuwa3e 1L', brand: 'Fuwa3e', soldExternal: 5, soldApp: 0 },
+    ];
+    s.prisma.product.findMany.mockImplementation((async (a: { where?: unknown }) => (a.where ? products.slice(0, 2).map((p) => ({ id: p.id })) : products)) as never);
+    const topicMany = jest.fn().mockResolvedValue([{ slug: 'song-xanh', name: 'Sống xanh' }]);
+    Object.assign(s.prisma.articleTopic, { findMany: topicMany });
+    Object.assign(s.catalog, { generalShelfWhere: jest.fn().mockResolvedValue({ OR: [{ storefrontId: null }, { storefrontId: { notIn: ['sf-hoa'] } }] }) });
+    return { ...s, topicMany };
+  }
+
+  it('gộp bài đã đăng, chủ đề đang bật và sản phẩm còn hàng; món gắn kèm được ưu tiên; không ghi gì', async () => {
+    const { svc, prisma, topicMany } = linkSetup('<p>Lau nấm mốc bằng nước rửa chén, đừng dùng nước lau sàn. Sống xanh hơn.</p>');
+    const out = await svc.linkSuggestions('a1');
+    expect(out.map((s) => s.href)).toEqual(['/cam-nang/nam-moc', '/san-pham/chai', '/cam-nang/chu-de/song-xanh']);
+    expect(prisma.article.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { status: 'PUBLISHED', id: { not: 'a1' } }, take: expect.any(Number) }));
+    expect(topicMany).toHaveBeenCalledWith(expect.objectContaining({ where: { isActive: true, articles: { some: { status: 'PUBLISHED' } } } }));
+    expect(prisma.article.update).not.toHaveBeenCalled();
+    expect(prisma.article.create).not.toHaveBeenCalled();
+  });
+
+  it('sản phẩm phải công khai, có phân loại còn tồn, không thuộc nhóm Mini App ẩn và không thuộc khu đang ẩn', async () => {
+    const { svc, prisma } = linkSetup('<p>x</p>');
+    await svc.linkSuggestions('a1');
+    const call = (prisma.product.findMany.mock.calls as unknown as [{ where?: { AND: unknown[] }; take: number }][]).map((c) => c[0]).find((a) => a.where)!;
+    expect(call.where!.AND).toEqual([
+      expect.objectContaining({ isActive: true, approvalStatus: 'APPROVED', variations: { some: expect.objectContaining({ isActive: true, stock: { gt: 0 } }) } }),
+      { NOT: expect.anything() },
+      { OR: [{ storefrontId: null }, { storefrontId: { notIn: ['sf-hoa'] } }] },
+    ]);
+  });
+
+  it('không có bài: 404', async () => {
+    const { svc } = setup();
+    await expect(svc.linkSuggestions('khong-co')).rejects.toBeInstanceOf(NotFoundException);
+  });
+});
+
 describe('gợi ý sản phẩm theo ngữ cảnh bài (bài chưa gắn sản phẩm)', () => {
   const published = (over: Record<string, unknown>) => row({ status: 'PUBLISHED', publishedAt: NOW, ...over });
   it('chưa gắn sản phẩm mà có từ khoá chính: tìm trong kho theo từ khoá, đánh dấu là gợi ý, tối đa 3 thẻ', async () => {

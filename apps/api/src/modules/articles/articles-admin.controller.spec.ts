@@ -35,7 +35,7 @@ const canEnter = (controller: new (...a: never[]) => object, handler: string, us
 };
 
 describe('Phân quyền /admin/articles', () => {
-  it.each(['list', 'get', 'create', 'update', 'submit', 'claimsCheck', 'qualityGate', 'qualityCheck', 'aiDraft'])('%s: ADMIN và STAFF nhóm MARKETING vào được, nhóm khác và khách không', (h) => {
+  it.each(['list', 'get', 'create', 'update', 'submit', 'claimsCheck', 'qualityGate', 'qualityCheck', 'aiDraft', 'linkSuggestions'])('%s: ADMIN và STAFF nhóm MARKETING vào được, nhóm khác và khách không', (h) => {
     expect(canEnter(ArticlesAdminController, h, ADMIN)).toBe(true);
     expect(canEnter(ArticlesAdminController, h, MARKETING)).toBe(true);
     expect(canEnter(ArticlesAdminController, h, CSKH)).toBe(false);
