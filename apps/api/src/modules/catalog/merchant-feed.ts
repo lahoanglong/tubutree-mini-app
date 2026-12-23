@@ -1,4 +1,5 @@
 import type { Prisma } from '@prisma/client';
+import { isChodeliProduct } from '@tubutree/shared-types';
 import { isAgeRestrictedName } from '../integrations/chodeli/chodeli-muaho-plan';
 import { PUBLIC_PRODUCT_WHERE } from './public-product';
 
@@ -21,6 +22,10 @@ export const MERCHANT_FEED_WHERE = {
 
 /** Bia rượu theo tên món hoặc tên phân loại: cùng bộ nhận biết với Mua hộ Chợ Deli. */
 export const hasAgeRestrictedName = (names: readonly string[]): boolean => names.some(isAgeRestrictedName);
+
+/** Hàng khu Thực phẩm nhận theo nhãn hoặc SKU, cùng luật với giỏ và phí giao: dòng nhập thiếu `storefrontId` vẫn không lọt. */
+export const isFoodZoneProduct = (p: { brand: string; variations: readonly { sku: string }[] }): boolean =>
+  p.variations.some((v) => isChodeliProduct({ brand: p.brand, sku: v.sku }));
 
 export interface MerchantFeedVariation {
   sku: string;

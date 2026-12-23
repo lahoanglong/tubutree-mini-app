@@ -77,6 +77,15 @@ describe('GET /products/merchant-feed', () => {
     expect(hasAgeRestrictedName(['Tinh dầu màu vàng'])).toBe(false);
   });
 
+  it('bỏ hàng khu Thực phẩm nhận theo nhãn Chodeli hoặc SKU CDL- dù không gắn gian hàng', async () => {
+    const { controller } = setup(true, [
+      row('nhan', { brand: 'Chodeli' }),
+      row('ma', { variations: [{ sku: 'CDL-123', name: '', retailPrice: 90_000, salePrice: null, stock: 1, imageUrl: null }] }),
+      row('tubu'),
+    ]);
+    expect((await controller.merchantFeed()).items.map((p) => p.id)).toEqual(['tubu']);
+  });
+
   it('trả đúng trường công khai, tên nhãn chuẩn, tồn ảo đã che, phân loại cùng thứ tự trang chi tiết', async () => {
     const { controller } = setup(true);
     const [p] = (await controller.merchantFeed()).items;

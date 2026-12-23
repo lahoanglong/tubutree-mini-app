@@ -79,6 +79,29 @@ describe('GET /feed/san-pham.xml', () => {
     expect(down.headers.get('cache-control')).toBe('no-store');
   });
 
+  it('API lỗi khi chưa có bản nào: 503, và loạt lượt đọc sau không gọi API lại trong 1 phút', async () => {
+    api.mockImplementation(async () => json(500));
+    for (let i = 0; i < 3; i++) expect((await GET()).status).toBe(503);
+    expect(api).toHaveBeenCalledTimes(1);
+    api.mockImplementation(async () => json(200, body));
+    vi.advanceTimersByTime(MIN + 1);
+    expect((await GET()).status).toBe(200);
+  });
+
+  it('API treo: bỏ cuộc theo hạn chờ rồi trả bản tốt gần nhất', async () => {
+    const hang = new AbortController();
+    const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(hang.signal);
+    api
+      .mockImplementationOnce(async () => json(200, body))
+      .mockImplementation((_url, init) => new Promise((_ok, fail) => init?.signal?.addEventListener('abort', () => fail(new Error('hết hạn chờ')))));
+    const good = await (await GET()).text();
+    vi.advanceTimersByTime(16 * MIN);
+    const pending = GET();
+    hang.abort();
+    expect(await (await pending).text()).toBe(good);
+    expect(timeout.mock.lastCall![0]).toBeLessThanOrEqual(20_000);
+  });
+
   it('danh mục rỗng khi cờ bật: 503 thay vì feed rỗng làm Google và Meta gỡ hết món', async () => {
     api.mockImplementation(async () => json(200, { items: [] }));
     expect((await GET()).status).toBe(503);

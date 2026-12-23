@@ -543,6 +543,31 @@ describe('isWpBlogPath và isWpUploadPath', () => {
   });
 });
 
+describe('/feed/san-pham.xml là feed quảng cáo của web mới, không phải feed bài viết WordPress', () => {
+  it('middleware cho đi thẳng tới route, không chuyển sang blog; feed WordPress vẫn về blog', () => {
+    for (const host of ['tubutree.com', 'localhost:3000']) {
+      const res = middleware(new NextRequest(`https://${host}/feed/san-pham.xml?utm_source=gg`, { headers: { host } }));
+      expect(res.headers.get('location'), host).toBeNull();
+      expect(res.headers.get('x-middleware-next'), host).toBe('1');
+    }
+    expect(isWpBlogPath('/feed/san-pham.xml')).toBe(false);
+    for (const path of ['/feed/', '/feed/atom', '/feed/khac.xml', '/feed/san-pham.xml/x', '/comments/feed/']) expect(isWpBlogPath(path), path).toBe(true);
+  });
+
+  it('hai vhost Apache chừa đúng đường này ngay trước luật blog|feed: Apache đứng trước Next nên thiếu là feed không bao giờ tới web', () => {
+    for (const file of ['ops/vietnix-vhost-apex.conf.cutover', 'ops/vietnix-vhost-apex.conf.phase1']) {
+      const lines = read(file).split('\n').map((l) => l.trim());
+      const at = lines.findIndex((l) => l.startsWith('RewriteRule ^/((?:blog|feed|comments/feed)'));
+      expect(at, file).toBeGreaterThan(0);
+      const cond = /^RewriteCond %\{REQUEST_URI\} !(\S+)$/.exec(lines[at - 1]!);
+      expect(cond, file).not.toBeNull();
+      const exempt = new RegExp(cond![1]!);
+      expect(exempt.test('/feed/san-pham.xml'), file).toBe(true);
+      for (const path of ['/feed/', '/feed/khac.xml', '/feed/san-pham.xml/x', '/blog/']) expect(exempt.test(path), `${file} ${path}`).toBe(false);
+    }
+  });
+});
+
 describe('middleware: URL WordPress cũ', () => {
   const visit = (host: string, path: string, scheme = 'https') => middleware(new NextRequest(`${scheme}://${host}${path}`, { headers: { host } }));
   // Next 15 không nhận Location tương đối từ middleware (500), nên Location là URL tuyệt đối; so đường dẫn + query ở đây, so gốc ở ca riêng.

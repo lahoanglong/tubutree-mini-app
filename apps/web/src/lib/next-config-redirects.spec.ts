@@ -37,6 +37,14 @@ describe('next.config redirects()', () => {
     const list = await nextConfig.redirects!();
     expect(list).toContainEqual({ source: '/feed/leaderboard', destination: '/cong-dong', permanent: false });
   });
+
+  it('không luật nào bắt /feed/san-pham.xml (trang feed quảng cáo); link bài viết /feed/<mã> vẫn về Cộng đồng', async () => {
+    const mod = 'next/dist/compiled/path-to-regexp';
+    const { match } = (await import(/* @vite-ignore */ mod)) as { match: (src: string) => (path: string) => false | { params: Record<string, string> } };
+    const hits = async (path: string) => (await nextConfig.redirects!()).filter((r) => !('has' in r && r.has) && match(r.source)(path)).map((r) => r.destination);
+    expect(await hits('/feed/san-pham.xml')).toEqual([]);
+    expect(await hits('/feed/cmvn81nxl002065jfxr5zndt9')).toEqual(['/cong-dong/:id']);
+  });
 });
 
 describe('next.config redirects(): link đơn rút gọn /d/<mã> (W322)', () => {

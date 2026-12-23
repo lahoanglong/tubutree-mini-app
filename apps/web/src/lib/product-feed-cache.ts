@@ -5,6 +5,8 @@ const MIN = 60_000;
 const FRESH_MS = 15 * MIN;
 const OFF_MS = MIN;
 const RETRY_MS = MIN;
+/** Mọi người đọc chờ chung một lượt dựng: API treo thì bỏ cuộc sớm để còn trả bản cũ. */
+const TIMEOUT_MS = 20_000;
 /** API hỏng lâu hơn mức này thì thôi trả bản cũ: giá và tồn đã quá lệch để chạy quảng cáo. */
 const STALE_MAX_MS = 6 * 60 * MIN;
 
@@ -17,12 +19,14 @@ interface Slot {
 
 let slot: Slot | null = null;
 let inflight: Promise<string | null> | null = null;
+/** Lỗi gần nhất khi không có bản nào để trả; tới `until` mới hỏi lại API. */
+let failure: { error: unknown; until: number } | null = null;
 
 async function build(): Promise<string | null> {
   try {
     // revalidate 0: bản nhớ ở đây thay cho bộ đệm fetch của Next, vốn bỏ phản hồi trên 2 MB (cả danh mục kèm mô tả).
     // wave-preflight-ignore mock-api-fallback: chỉ máy chủ web gọi khi có lượt đọc /feed/san-pham.xml, không màn nào của khách gọi
-    const { items } = await createServerHttp({ revalidate: 0 }).get<{ items: FeedProduct[] }>('/products/merchant-feed');
+    const { items } = await createServerHttp({ revalidate: 0, timeoutMs: TIMEOUT_MS }).get<{ items: FeedProduct[] }>('/products/merchant-feed');
     const entries = feedEntries(items);
     // Feed rỗng làm Google và Meta gỡ hết món đang chạy quảng cáo: coi như lỗi.
     if (entries.length === 0) throw new Error('feed sản phẩm rỗng');
@@ -34,7 +38,10 @@ async function build(): Promise<string | null> {
       slot = { xml: null, builtAt: now, until: now + OFF_MS };
     } else {
       console.error('[feed/san-pham.xml]', err instanceof Error ? err.message : 'lỗi lạ');
-      if (!slot?.xml || now - slot.builtAt > STALE_MAX_MS) throw err;
+      if (!slot?.xml || now - slot.builtAt > STALE_MAX_MS) {
+        failure = { error: err, until: now + RETRY_MS };
+        throw err;
+      }
       slot = { ...slot, until: now + RETRY_MS };
     }
   }
@@ -47,6 +54,7 @@ async function build(): Promise<string | null> {
  */
 export async function getProductFeedXml(): Promise<string | null> {
   if (slot && Date.now() < slot.until) return slot.xml;
+  if (failure && Date.now() < failure.until) throw failure.error;
   inflight ??= build().finally(() => {
     inflight = null;
   });
