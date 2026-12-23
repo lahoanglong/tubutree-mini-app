@@ -13,7 +13,7 @@ export const ARTICLE_SOURCES_MAX = 10;
 export const ARTICLE_SOURCE_LABEL_MAX = 120;
 export const ARTICLE_SOURCE_URL_MAX = 2000;
 export const ARTICLE_LIST_SLUGS_MAX = 12;
-export const ARTICLE_BYLINE_DEFAULT ='Biên tập Tubu Tree';
+export const ARTICLE_BYLINE_DEFAULT = 'Biên tập Tubu Tree';
 
 export class ArticleFaqDto {
   @Trim() @IsString() @IsNotEmpty() @MaxLength(ARTICLE_FAQ_Q_MAX) q!: string;

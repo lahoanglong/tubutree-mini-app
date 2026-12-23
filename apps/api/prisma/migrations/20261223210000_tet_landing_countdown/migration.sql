@@ -14,6 +14,11 @@ SELECT 'sch_tet27_' || md5("key"), "key", '"2026-12-12T16:59:59.000Z"'::jsonb, '
 FROM changed
 ON CONFLICT ("id") DO NOTHING;
 
+-- Khoá hạn đặt để kịp nhận trước Tết: tab Cấu hình chỉ hiện khoá đã có dòng, mà lượt deploy thường không chạy bản nạp tham chiếu. Rỗng = không ghi hạn.
+INSERT INTO "system_configs" ("key", "value", "description", "category", "updatedAt") VALUES
+  ('campaign.tet_landing_order_by', '""'::jsonb, 'Ngày cuối đặt hàng còn kịp nhận trước Tết, hiện trên /tet, dạng "YYYY-MM-DD" (giờ Việt Nam), vd "2027-01-28", không sau 05/02/2027. Để trống = không ghi hạn. Qua ngày này dòng tự ẩn. Đây là lời hứa giao hàng: chỉ đặt khi đã chốt lịch nghỉ Tết với kho và đơn vị giao.', 'campaign', now())
+ON CONFLICT ("key") DO NOTHING;
+
 UPDATE "system_configs"
 SET "description" = 'Mốc đếm ngược trên /tet, dạng ISO (UTC). Mặc định 23:59:59 ngày 05/02/2027 giờ Việt Nam (hết đêm giao thừa): trang ghi "Còn đến Tết". Đặt mốc khác thì trang ghi là hạn ưu đãi. Qua mốc thì khối đếm ngược ẩn.'
 WHERE "key" = 'campaign.tet_landing_countdown_to'

@@ -10,7 +10,7 @@ import type { GiftLanding } from '@tubutree/app-core/api/bundle';
 import { GIFT_AI_ENTRY_COPY } from '@tubutree/app-core/commerce/gift-ai-entry';
 import { comboAddedCue, giftCombosCallouts, giftCombosViews, type CueCart, type GiftCombosCallout } from '@tubutree/app-core/commerce/gift-combos';
 import { applyGiftFilter, giftFilterOptions, NO_GIFT_FILTER, type GiftFilter } from '@tubutree/app-core/commerce/gift-filter';
-import { pickStarterCombos,starterQuizShown, type StarterAnswers } from '@tubutree/app-core/commerce/starter-quiz';
+import { pickStarterCombos, starterQuizShown, type StarterAnswers } from '@tubutree/app-core/commerce/starter-quiz';
 import { bundleKeys, giftLandingQuery } from '@tubutree/app-core/queries/bundle';
 import { serverNow } from '@tubutree/app-core/server-clock';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
@@ -92,7 +92,8 @@ export default function GiftCombosView({ initial, initialFetchedAt, bare = false
   const views = filters ? applyGiftFilter(allViews, gift) : ordered;
   const callouts = giftCombosCallouts(q.data);
   // Máy chủ từ chối vì món hết hàng thì danh sách tải lại và thẻ vừa bấm có thể biến mất cùng vùng báo của nó: lời báo khi đó hiện ở vùng chung của trang.
-  const orphan = result && !allViews.some((v) => v.id === result.id) ? result : null;
+  // Bộ lọc cũng có thể ẩn thẻ đó: lỗi vẫn phải báo, còn thêm được thì số trên giỏ đã đủ nói.
+  const orphan = result && !(result.ok ? allViews : views).some((v) => v.id === result.id) ? result : null;
 
   return (
     <>

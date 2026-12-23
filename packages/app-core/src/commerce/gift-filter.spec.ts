@@ -63,6 +63,12 @@ describe('comboRecipients: người nhận suy từ món trong combo', () => {
   it('tên món có chữ "trà" nhưng là hàng tẩy rửa: không thành quà biếu đối tác', () => {
     expect(comboRecipients(combo('g', 1, ['Nước rửa chén hương trà xanh', 'Cà phê']))).toEqual(['family']);
   });
+
+  it('đồ chăm sóc cá nhân có chữ "trà", "yến": không thành quà biếu đối tác', () => {
+    for (const names of [['Dầu gội trà xanh', 'Sữa tắm yến mạch'], ['Kem đánh răng trà xanh', 'Cà phê'], ['Xịt phòng hương trà trắng', 'Trà gừng'], ['Nước súc miệng trà xanh', 'Trà gừng'], ['Kem dưỡng da trà xanh', 'Mật ong']]) {
+      expect(comboRecipients(combo('h', 1, names)), names.join(' + ')).toEqual(['family']);
+    }
+  });
 });
 
 describe('giftFilterOptions và applyGiftFilter', () => {

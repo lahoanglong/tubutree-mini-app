@@ -64,7 +64,10 @@ export function giftPriceBands(totals: readonly number[]): GiftPriceBand[] {
   });
 }
 
-const CLEANING = ['giặt', 'xả vải', 'rửa', 'lau', 'vệ sinh', 'tẩy', 'toilet', 'bồn cầu', 'xà phòng', 'khử mùi'];
+const HOUSEHOLD = [
+  'giặt', 'xả vải', 'rửa', 'lau', 'vệ sinh', 'tẩy', 'toilet', 'bồn cầu', 'xà phòng', 'khử mùi',
+  'gội', 'tắm', 'đánh răng', 'súc miệng', 'xịt', 'kem dưỡng',
+];
 const FOOD = ['cà phê', 'trà', 'mật ong', 'mật hoa', 'bánh', 'kẹo', 'mứt', 'hạt', 'trái cây', 'sấy', 'sô cô la', 'socola', 'chocolate', 'granola', 'yến', 'ngũ cốc', 'nước ép'];
 
 /** So theo từ trọn vẹn: "trà" không khớp trong "tràng". */
@@ -73,9 +76,9 @@ const hasWord = (name: string, words: readonly string[]) => {
   return words.some((w) => text.includes(` ${w} `));
 };
 
-/** Có món lau dọn, giặt rửa thì chỉ hợp gia đình; toàn đồ ăn uống thì biếu đối tác, đồng nghiệp cũng hợp; có món không nhận ra thì không gán. */
+/** Có món lau dọn, giặt rửa, chăm sóc cá nhân thì chỉ hợp gia đình; toàn đồ ăn uống thì biếu đối tác, đồng nghiệp cũng hợp; có món không nhận ra thì không gán. */
 export function comboRecipients(combo: Pick<ComboView, 'items'>): GiftRecipient[] {
-  if (combo.items.some((it) => hasWord(it.name, CLEANING))) return ['family'];
+  if (combo.items.some((it) => hasWord(it.name, HOUSEHOLD))) return ['family'];
   return combo.items.length > 0 && combo.items.every((it) => hasWord(it.name, FOOD)) ? ['family', 'work'] : [];
 }
 

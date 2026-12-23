@@ -60,8 +60,10 @@ test.describe('/tet trên API thật', () => {
       await page.setViewportSize(SIZES[0]!);
       await page.goto(`${WEB}/tet`);
       const [y, m, d] = tetOrderByDay().split('-');
-      await expect(page.getByTestId('tet-order-by')).toHaveText(`Đặt đến hết ngày ${d}/${m}/${y} để kịp nhận trước Tết`);
-      if (Date.now() < Date.parse(TET_EVE)) await expect(page.getByTestId('tet-countdown')).toContainText('Còn đến Tết Đinh Mùi');
+      if (Date.now() < Date.parse(TET_EVE)) {
+        await expect(page.getByTestId('tet-order-by')).toHaveText(`Đặt đến hết ngày ${d}/${m}/${y} để kịp nhận trước Tết`);
+        await expect(page.getByTestId('tet-countdown')).toContainText('Còn đến Tết Đinh Mùi');
+      }
       const cards = page.getByTestId('gift-combos-list').locator('h3');
       await expect(cards).toHaveText(TET_E2E_COMBOS.map((c) => c.title));
       const filters = page.getByTestId('gift-filters');

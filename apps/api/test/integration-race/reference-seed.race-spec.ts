@@ -362,7 +362,6 @@ describe('seed-reference trên DB trống sau migrate deploy (real Postgres)', (
         'campaign.tet_landing_enabled',
         'campaign.tet_landing_countdown_to',
         'campaign.tet_landing_coupon_code',
-        'campaign.tet_landing_order_by',
         'campaign.holiday_landing_enabled',
         'campaign.holiday_landing_countdown_to',
         'campaign.holiday_landing_coupon_code',

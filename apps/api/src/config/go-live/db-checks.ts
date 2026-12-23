@@ -192,6 +192,9 @@ export const IMAGE_COMPATIBLE_MIGRATIONS: readonly string[] = [
   '20261221220000_notify_quiet_minutes',
   // Chỉ INSERT một dòng system_configs (event_wheel.entry_enabled tắt), ON CONFLICT DO NOTHING: không đổi cấu trúc, không khoá bảng; image cũ không đọc khoá này.
   '20261222120000_event_wheel_entry_flag',
+  // Chỉ UPDATE một dòng system_configs (mốc đếm ngược /tet còn giữ 12/12) kèm một dòng lịch sử, và INSERT khoá hạn đặt rỗng, ON CONFLICT DO NOTHING:
+  // không đổi cấu trúc, không khoá bảng; image cũ đọc được mốc mới và không đọc khoá hạn đặt.
+  '20261223210000_tet_landing_countdown',
 ];
 
 /**

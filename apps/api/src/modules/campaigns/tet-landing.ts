@@ -51,12 +51,18 @@ export function endOfVnDay(raw: unknown): string | null {
   return !Number.isNaN(end.getTime()) && end.toISOString().startsWith(day) ? end.toISOString() : null;
 }
 
+/** Hạn đặt hợp lệ: ngày có thật và không sau giao thừa, vì trang ghi "kịp nhận trước Tết". */
+function tetOrderByOf(raw: unknown): string | null {
+  const end = endOfVnDay(raw);
+  return end && Date.parse(end) <= Date.parse(TET_DEFAULT_COUNTDOWN_TO) ? end : null;
+}
+
 export async function readTetLanding(config: Pick<SystemConfigService, 'get'>, prisma: Pick<PrismaService, 'coupon'>, now: Date = new Date()): Promise<TetLandingDTO> {
   // Đúng boolean true: chuỗi "true" hay số 1 lặng lẽ thành tắt (cùng quy ước các cờ web khác), admin-config-rules chặn lưu sai kiểu.
   if ((await config.get<unknown>(TET_LANDING_ENABLED_KEY, false)) !== true) return OFF;
   const countdownTo = tetCountdownOf(await config.get<unknown>(TET_LANDING_COUNTDOWN_KEY, null));
   const coupon = await findBannerCoupon(prisma, await config.get<unknown>(TET_LANDING_COUPON_KEY, ''), now);
-  const orderBy = endOfVnDay(await config.get<unknown>(TET_LANDING_ORDER_BY_KEY, ''));
+  const orderBy = tetOrderByOf(await config.get<unknown>(TET_LANDING_ORDER_BY_KEY, ''));
   return { enabled: true, countdownTo, coupon, orderBy: orderBy && Date.parse(orderBy) > now.getTime() ? orderBy : null };
 }
 
@@ -92,7 +98,7 @@ export const TET_LANDING_RULES: Record<string, (value: unknown) => string | null
   [TET_LANDING_COUNTDOWN_KEY]: (v) =>
     typeof v === 'string' && !Number.isNaN(Date.parse(v)) ? null : 'phải là ngày giờ dạng ISO, vd 2027-02-05T16:59:59Z (23:59:59 ngày 05/02 giờ Việt Nam)',
   [TET_LANDING_ORDER_BY_KEY]: (v) =>
-    typeof v === 'string' && (v.trim() === '' || endOfVnDay(v) !== null) ? null : 'phải là một ngày có thật dạng YYYY-MM-DD, vd 2027-01-28, hoặc để trống (không ghi hạn đặt)',
+    typeof v === 'string' && (v.trim() === '' || tetOrderByOf(v) !== null) ? null : 'phải là một ngày có thật dạng YYYY-MM-DD, không sau giao thừa 2027-02-05, vd 2027-01-28, hoặc để trống (không ghi hạn đặt)',
   [TET_LANDING_COUPON_KEY]: (v) =>
     typeof v === 'string' && (v.trim() === '' || TET_COUPON_CODE.test(v.trim().toUpperCase())) ? null : 'phải là mã giảm giá (chữ, số, gạch, 3–32 ký tự) hoặc để trống',
 };

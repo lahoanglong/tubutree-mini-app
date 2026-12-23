@@ -10,6 +10,7 @@ const MIGRATION = readApiSql('prisma/migrations/20261223210000_tet_landing_count
 const OLD = '2026-12-12T16:59:59.000Z';
 const EVE = '2027-02-05T16:59:59.000Z';
 const KEY = 'campaign.tet_landing_countdown_to';
+const ORDER_BY = 'campaign.tet_landing_order_by';
 
 describe('migration tet_landing_countdown (real Postgres)', () => {
   const prisma = new PrismaClient();
@@ -37,19 +38,26 @@ describe('migration tet_landing_countdown (real Postgres)', () => {
     await config('campaign.sale1212_home_ends_at', OLD);
     await run();
     await run();
-    expect(await values()).toEqual({ 'campaign.tet_landing_enabled': false, [KEY]: EVE, 'campaign.sale1212_home_ends_at': OLD });
+    expect(await values()).toEqual({ 'campaign.tet_landing_enabled': false, [KEY]: EVE, 'campaign.sale1212_home_ends_at': OLD, [ORDER_BY]: '' });
     expect(await history()).toEqual([{ key: KEY, oldValue: OLD, newValue: EVE }]);
   });
 
   it('admin đã đặt mốc khác: giữ nguyên, không ghi lịch sử', async () => {
     await config(KEY, '2027-01-20T16:59:59.000Z');
     await run();
-    expect(await values()).toEqual({ [KEY]: '2027-01-20T16:59:59.000Z' });
+    expect(await values()).toEqual({ [KEY]: '2027-01-20T16:59:59.000Z', [ORDER_BY]: '' });
     expect(await history()).toEqual([]);
   });
 
-  it('DB chưa có dòng: không tự tạo (nạp dữ liệu tham chiếu lo)', async () => {
+  it('DB chưa có dòng nào: chỉ thêm khoá hạn đặt (rỗng = không ghi hạn), không tạo mốc hay bật cờ', async () => {
     await run();
-    expect(await values()).toEqual({});
+    expect(await values()).toEqual({ [ORDER_BY]: '' });
+    expect(await history()).toEqual([]);
+  });
+
+  it('khoá hạn đặt đã có giá trị: giữ nguyên', async () => {
+    await config(ORDER_BY, '2027-01-28');
+    await run();
+    expect(await values()).toEqual({ [ORDER_BY]: '2027-01-28' });
   });
 });

@@ -111,6 +111,19 @@ describe('GiftCombosView có bộ lọc quà (trang /tet)', () => {
     expect(titles(c)).toEqual(['Combo sach']);
   });
 
+  it('đang thêm combo mà lọc làm thẻ đó ẩn, rồi thêm lỗi: lời lỗi hiện ở vùng báo chung', async () => {
+    let fail!: (e: Error) => void;
+    mocks.addAll.mockReturnValueOnce(new Promise((_, reject) => (fail = reject)));
+    const c = await mountFiltered(mixed());
+    click(addAllButtons(c)[0]!);
+    click(chip(c, 'Đối tác, đồng nghiệp'));
+    await flush(4);
+    expect(titles(c)).toEqual(['Combo ngon']);
+    fail(new Error('mạng'));
+    await flush(8);
+    expect(c.querySelector('[data-testid="gift-combos-status"]')!.textContent).toBe('Chưa thêm được combo, giỏ vẫn như cũ. Bạn thử lại nhé.');
+  });
+
   it('có bộ lọc thì không hỏi thêm bài "Bộ khởi đầu" (cùng một câu hỏi chọn combo)', async () => {
     mocks.quiz = true;
     const c = await mountFiltered(mixed());

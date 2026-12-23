@@ -97,13 +97,18 @@ describe('hạn đặt để kịp nhận trước Tết', () => {
       expect(await orderBy(bad, '2027-01-10T00:00:00Z')).toBeNull();
     }
   });
+
+  it('ngày sau giao thừa (gõ nhầm năm, nhầm tháng): không hiện, vì trang ghi "kịp nhận trước Tết"', async () => {
+    expect(await orderBy('2027-02-05', '2027-01-10T00:00:00Z')).toBe('2027-02-05T16:59:59.000Z');
+    for (const late of ['2027-02-06', '2028-01-28']) expect(await orderBy(late, '2027-01-10T00:00:00Z')).toBeNull();
+  });
 });
 
 describe('TET_LANDING_RULES (luật ghi ở tab Cấu hình)', () => {
   const rule = (k: string, v: unknown) => TET_LANDING_RULES[k]!(v);
   it('hạn đặt: rỗng hoặc đúng một ngày có thật dạng YYYY-MM-DD', () => {
     for (const ok of ['', ' ', '2027-01-28']) expect(rule(TET_LANDING_ORDER_BY_KEY, ok)).toBeNull();
-    for (const bad of ['28/01/2027', '2027-02-30', '2027-01-28T10:00:00Z', 5, null]) expect(rule(TET_LANDING_ORDER_BY_KEY, bad)).toEqual(expect.any(String));
+    for (const bad of ['28/01/2027', '2027-02-30', '2027-01-28T10:00:00Z', '2027-02-06', '2028-01-28', 5, null]) expect(rule(TET_LANDING_ORDER_BY_KEY, bad)).toEqual(expect.any(String));
   });
   it('cờ chỉ nhận boolean', () => {
     expect(rule(TET_LANDING_ENABLED_KEY, true)).toBeNull();

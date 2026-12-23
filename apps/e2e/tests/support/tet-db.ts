@@ -7,8 +7,11 @@ import { writableTempDb } from './waste-db';
  */
 const DAY = 86_400_000;
 
-/** Ngày hạn đặt "YYYY-MM-DD" (giờ Việt Nam), 20 ngày sau lúc gieo để ca không hỏng theo lịch. */
-export const tetOrderByDay = (now = Date.now()): string => new Date(now + 7 * 3_600_000 + 20 * DAY).toISOString().slice(0, 10);
+/** Ngày hạn đặt "YYYY-MM-DD" (giờ Việt Nam): 20 ngày sau lúc gieo, không quá giao thừa (API bỏ ngày sau đó). */
+export const tetOrderByDay = (now = Date.now()): string => {
+  const day = new Date(now + 7 * 3_600_000 + 20 * DAY).toISOString().slice(0, 10);
+  return day < '2027-02-05' ? day : '2027-02-05';
+};
 
 /** Ba tên đầu đúng tên combo Tết thật (bài Cẩm nang chỉ dẫn tới các tên này); combo cuối là đồ uống để có lựa chọn người nhận. */
 export const TET_E2E_COMBOS = [
