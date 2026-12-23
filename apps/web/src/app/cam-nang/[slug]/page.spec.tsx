@@ -448,7 +448,7 @@ describe('/cam-nang/[slug] — 5 bài Tết: JSON-LD, canonical và link combo T
     expect(box.querySelector('[data-testid="article-products"]')).not.toBeNull();
   });
 
-  it('khối sản phẩm gắn kèm là kệ ngang gọn (tối đa 4 thẻ,không còn lưới), vẫn đủ sản phẩm gắn kèm và không thêm chữ quảng cáo', async () => {
+  it('khối sản phẩm gắn kèm là kệ ngang gọn (tối đa 4 thẻ, không còn lưới), vẫn đủ sản phẩm gắn kèm và không thêm chữ quảng cáo', async () => {
     const box = await html();
     const products = box.querySelector('[data-testid="article-products"]')!;
     expect(products.querySelector('[data-testid="catalog-grid"]')).toBeNull();

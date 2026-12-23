@@ -187,6 +187,21 @@ describe('bài liên quan: bài tai nạn, an toàn không nằm dưới bài qu
     'Đồ bảo hộ khi dọn dẹp',
     'NGỘ ĐỘC thực phẩm ngày Tết',
     'Quà Tết cho bé: đồ chơi dễ gây hóc',
+    'Thông gió khi dọn nhà',
+    'Trẻ bị phỏng nước sôi',
+    'Không nên trộn thuốc tẩy với giấm',
+    'Uống phải nước lau sàn',
+    'Hít phải hơi cay',
+    'Trẻ nuốt pin cúc áo',
+    'Bị giật điện khi dọn nhà',
+    'Rò rỉ gas',
+    'Trúng độc nấm',
+    'Trẻ té ngã trong nhà tắm',
+    'Dị ứng đậu phộng ở trẻ',
+    'Để nước lau sàn xa tầm tay trẻ em',
+    'An toàn khi ăn quà vặt cổng trường',
+    'An toàn thực phẩm khi chọn quà Tết',
+    'Nuot nham nuoc rua chen',
   ])('"%s": cùng chủ đề, chung sản phẩm vẫn không hiện dưới bài quà', async (title) => {
     const s = serve([article(0, 'qua', 'qua-bieu', 'Hộp quà Tết', ['p1', 'p2']), article(1, 'tai-nan', 'qua-bieu', title, ['p1', 'p2'])]);
     expect(await s.related('qua')).toEqual([]);
@@ -196,9 +211,44 @@ describe('bài liên quan: bài tai nạn, an toàn không nằm dưới bài qu
     ['tiêu đề có "quà"', 'song-xanh', 'Gói quà bằng vải', null],
     ['chủ đề quà biếu', 'qua-bieu-suc-khoe', 'Trà gạo lứt cho bố mẹ', null],
     ['từ khoá gõ không dấu', 'song-xanh', 'Hộp trà cuối năm', 'qua tet'],
+    ['chữ "tặng"', 'song-xanh', 'Tặng gì cho gia đình có con nhỏ', null],
+    ['chữ "biếu"', 'song-xanh', 'Biếu gì cho ông bà ngày Tết', null],
+    ['chữ "giỏ Tết"', 'song-xanh', 'Giỏ Tết cho gia đình có con nhỏ', null],
+    ['từ khoá không dấu "set qua"', 'song-xanh', 'Chọn đồ cho mẹ bầu', 'set qua cho me bau'],
+    ['từ khoá không dấu "qua sinh nhat"', 'song-xanh', 'Sinh nhật bé', 'qua sinh nhat cho be'],
   ])('nhận ra bài quà tặng qua %s', async (_, topic, title, focusKeyword) => {
-    const s = serve([article(0, 'qua', topic, title, [], { focusKeyword }), article(1, 'tai-nan', topic, 'Sơ cứu khi bị bỏng'), article(2, 'thuong', topic, 'Chọn trà ngon')]);
+    const s = serve([article(0, 'qua', topic, title, ['p1'], { focusKeyword }), article(1, 'tai-nan', topic, 'Sơ cứu khi bị bỏng', ['p1']), article(2, 'thuong', topic, 'Chọn trà ngon', ['p1'])]);
     expect(await s.related('qua')).toEqual(['thuong']);
+  });
+
+  it.each([
+    ['nha-sach-tre-nho', 'Tặng gì cho gia đình có con nhỏ', []],
+    ['da-tay-rua-chen', 'Set tân gia tặng bạn: nước rửa chén', ['nuoc-rua-chen-fuwa3e-500ml-185d77', 'refill-nuoc-rua-chen-fuwa3e-10l-69f244']],
+    ['me-va-be', 'Quà tặng đầy tháng cho bé', []],
+  ])('thêm bài quà vào chủ đề "%s" của kho thật: không gợi ý bài cảnh báo nào', async (topic, title, products) => {
+    const related = await serve([article(-1, 'moi', topic, title, products), ...live()]).related('moi');
+    for (const slug of related) expect(slug).not.toMatch(/nuot-nham|khong-tron|cat-giu|thong-gio|dau-phong|kho-ngua|tay-rua/);
+  });
+
+  it('một cụm ba tiếng chung ("Tết Nguyên Đán") chỉ là một tín hiệu, chưa đủ cho bài khác chủ đề', async () => {
+    const s = serve([
+      article(0, 'qua', 'qua-bieu', 'Quà Tết Nguyên Đán cho bố mẹ'),
+      article(1, 'thong-gio', 'song-xanh', 'Thông gió khi dọn nhà đón Tết Nguyên Đán'),
+      article(2, 'ban-tho', 'mua-lanh', 'Lau bàn thờ dịp Tết Nguyên Đán'),
+      article(3, 'don-nha', 'mua-lanh', 'Dọn nhà dịp Tết Nguyên Đán'),
+    ]);
+    expect(await s.related('qua')).toEqual([]);
+    expect(await s.related('thong-gio')).toEqual([]);
+  });
+
+  it('bài quà nằm ở chủ đề thường: cùng chủ đề chưa đủ, phải là bài quà hoặc chung sản phẩm', async () => {
+    const s = serve([
+      article(0, 'qua', 'me-va-be', 'Quà đầy tháng', ['p1']),
+      article(1, 'la', 'me-va-be', 'Giặt khăn sữa'),
+      article(2, 'chung-mon', 'me-va-be', 'Chọn bình sữa', ['p1']),
+      article(3, 'qua-khac', 'me-va-be', 'Quà thôi nôi'),
+    ]);
+    expect(await s.related('qua')).toEqual(['chung-mon', 'qua-khac']);
   });
 
   it('"quả" không phải "quà", "khi đọc" không phải "khí độc"', async () => {
@@ -206,11 +256,6 @@ describe('bài liên quan: bài tai nạn, an toàn không nằm dưới bài qu
     expect(await s.related('rau')).toEqual(['tai-nan']);
     const t = serve([article(0, 'qua', 'qua-bieu', 'Hộp quà Tết'), article(1, 'nhan', 'qua-bieu', 'Điều cần nhớ khi đọc nhãn trà')]);
     expect(await t.related('qua')).toEqual(['nhan']);
-  });
-
-  it('bài quà khác có chữ "an toàn" vẫn là bài quà, không bị loại', async () => {
-    const s = serve([article(0, 'qua', 'qua-bieu', 'Hộp quà Tết'), article(1, 'qua-2', 'qua-bieu', 'Quà cho bé: chọn món an toàn')]);
-    expect(await s.related('qua')).toEqual(['qua-2']);
   });
 });
 

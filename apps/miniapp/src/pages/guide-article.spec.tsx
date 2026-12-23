@@ -81,7 +81,7 @@ describe('Cẩm nang (Mini): đọc bài', () => {
     expect(screen.getByTestId('guide-disclaimer')).toHaveTextContent('Bài viết chỉ để tham khảo, không thay lời khuyên của bác sĩ.');
   });
 
-  it.each([0, 1, 2])('API trả %i bài liên quan: bài vẫn mở đủ từ tiêu đề tới dòng lưu ý cuối', async (n) => {
+  it.each([0, 1, 2])('API trả %i bài liên quan: bài vẫn mở đủ từ tiêu đề tới dòng lưu ý cuối (màn này không vẽ khối bài liên quan)', async (n) => {
     const summary = { title: 'Bài kia', description: 'Mô tả', coverImage: null, coverAlt: null, publishedAt: DETAIL.publishedAt, updatedAt: DETAIL.updatedAt, topic: null };
     route({ ...DETAIL, related: ['bai-mot', 'bai-hai'].slice(0, n).map((slug) => ({ ...summary, slug })) });
     renderPage();

@@ -36,24 +36,46 @@ const GENERIC_PHRASES: ReadonlySet<string> = new Set(['thoi quen', 'an uong', 'q
 
 /**
  * Cụm hai tiếng liền nhau đã bỏ dấu. Từ tiếng Việt phần lớn có hai tiếng, còn tiếng đơn đã bỏ dấu thì nhập nhằng ("nấm" và "năm", "tẩy" và "tay").
- * Dấu câu ngắt cụm.
+ * Dấu câu, từ chung chung và số ngắt cụm: mỗi chuỗi con là các cụm chồng nhau của một đoạn liền.
  */
-function phrases(a: RelatedSignals): Set<string> {
-  const out = new Set<string>();
+function phraseRuns(a: RelatedSignals): string[][] {
+  const runs: string[][] = [];
   for (const text of [a.title, a.focusKeyword ?? '']) {
     const clean = canonical(text);
     const generic = isPlain(clean) ? GENERIC_WORDS.plain : GENERIC_WORDS.accented;
     for (const segment of clean.split(/[^\p{L}\p{N}\s]+/u)) {
       const words = segment.split(/\s+/).filter(Boolean);
+      let run: string[] = [];
       for (let i = 0; i + 1 < words.length; i++) {
         const pair = [words[i]!, words[i + 1]!];
-        if (pair.some((w) => generic.has(w) || /\d/.test(w))) continue;
         const phrase = foldVi(pair.join(' '));
-        if (!GENERIC_PHRASES.has(phrase)) out.add(phrase);
+        if (!pair.some((w) => generic.has(w) || /\d/.test(w)) && !GENERIC_PHRASES.has(phrase)) {
+          run.push(phrase);
+          continue;
+        }
+        if (run.length > 0) runs.push(run);
+        run = [];
       }
+      if (run.length > 0) runs.push(run);
     }
   }
-  return out;
+  return runs;
+}
+
+/** Số cụm từ chung. Các cụm chồng nhau liền kề ("tet nguyen", "nguyen dan") là một cụm dài, tính một lần. */
+function sharedPhrases(runs: readonly string[][], other: ReadonlySet<string>): number {
+  const seen = new Set<string>();
+  let n = 0;
+  for (const run of runs) {
+    let inMatch = false;
+    for (const phrase of run) {
+      const hit = other.has(phrase);
+      if (hit && !inMatch && !seen.has(phrase)) n++;
+      if (hit) seen.add(phrase);
+      inMatch = hit;
+    }
+  }
+  return Math.min(n, SIGNAL_MAX);
 }
 
 const phraseList = (list: readonly string[]) => {
@@ -63,12 +85,19 @@ const phraseList = (list: readonly string[]) => {
 };
 type PhraseList = ReturnType<typeof phraseList>;
 
-const GIFT = phraseList(['quà', 'quà tết', 'quà tặng', 'quà biếu', 'hộp quà', 'giỏ quà', 'biếu tết']);
-const ACCIDENT = phraseList([
-  'nuốt nhầm', 'nuốt phải', 'uống nhầm', 'ăn nhầm', 'dính mắt', 'vào mắt', 'khí độc', 'ngộ độc', 'nhiễm độc', 'chất độc', 'độc hại', 'hóc', 'dị vật', 'nghẹn', 'ngạt', 'bỏng', 'điện giật',
-  'đuối nước', 'cháy nổ', 'hỏa hoạn', 'tai nạn', 'sơ cứu', 'cấp cứu', 'nguy hiểm', 'bảo hộ', 'không trộn', 'cất giữ chất', 'cất giữ hóa chất',
+/** Cụm nhiều tiếng chỉ có ích cho chữ gõ không dấu, vì "quà", "tặng", "biếu" đứng riêng đã đủ khi có dấu. */
+const GIFT = phraseList([
+  'quà', 'tặng', 'biếu', 'giỏ tết', 'hộp tết', 'set tết',
+  'quà tết', 'quà tặng', 'quà biếu', 'quà cho', 'quà sinh nhật', 'quà tân gia', 'quà cưới', 'quà noel', 'quà giáng sinh', 'hộp quà', 'giỏ quà', 'set quà', 'món quà', 'gói quà', 'tặng quà', 'tặng gì', 'tặng mẹ', 'tặng bố', 'tặng bạn', 'biếu tết', 'biếu gì', 'biếu bố', 'biếu mẹ', 'biếu ông',
 ]);
-const SAFETY = phraseList(['an toàn']);
+/** Tai nạn, cảnh báo và hoá chất tẩy rửa. Chỉ dùng để chặn dưới bài quà tặng nên thà chặn dư: bài quà mất một gợi ý, không mất gì khác. */
+const WARNING = phraseList([
+  'an toàn', 'tai nạn', 'sơ cứu', 'cấp cứu', 'nguy hiểm', 'nguy cơ', 'rủi ro', 'cảnh báo', 'khuyến cáo', 'phòng tránh', 'tử vong', 'có hại', 'gây hại', 'độc hại',
+  'nuốt', 'nuốt nhầm', 'nuốt phải', 'uống nhầm', 'uống phải', 'ăn nhầm', 'ăn phải', 'hít phải', 'dính mắt', 'vào mắt', 'hóc', 'dị vật', 'nghẹn', 'ngạt', 'sặc', 'đuối nước',
+  'khí độc', 'ngộ độc', 'nhiễm độc', 'trúng độc', 'chất độc', 'dị ứng', 'kích ứng', 'ngứa',
+  'bỏng', 'phỏng', 'điện giật', 'giật điện', 'co giật', 'cháy', 'cháy nổ', 'hỏa hoạn', 'rò rỉ', 'té ngã', 'ngã', 'chảy máu', 'xa tầm tay', 'tầm tay trẻ',
+  'bảo hộ', 'thông gió', 'hóa chất', 'tẩy rửa', 'thuốc tẩy', 'không trộn', 'cất giữ chất',
+]);
 
 function mentions(texts: ReadonlyArray<string | null>, list: PhraseList): boolean {
   return texts.some((text) => {
@@ -78,34 +107,31 @@ function mentions(texts: ReadonlyArray<string | null>, list: PhraseList): boolea
   });
 }
 
-const isGift = (a: RelatedSignals, topic: { slug: string; name: string } | null): boolean => mentions([a.title, a.focusKeyword, topic?.name ?? null, topic?.slug ?? null], GIFT);
-
-/** "An toàn" đứng trong tiêu đề một bài quà ("quà cho bé: chọn món an toàn") không biến nó thành bài cảnh báo. */
-const isAccidentOrSafety = (a: RelatedSignals): boolean => {
-  const texts = [a.title, a.focusKeyword];
-  return mentions(texts, ACCIDENT) || (mentions(texts, SAFETY) && !mentions(texts, GIFT));
-};
-
-const shared = (a: ReadonlySet<string>, b: Iterable<string>): number => {
-  let n = 0;
-  for (const x of new Set(b)) if (a.has(x)) n++;
-  return Math.min(n, SIGNAL_MAX);
-};
+const textsOf = (a: RelatedSignals) => [a.title, a.focusKeyword];
 
 /**
  * Chọn tối đa `limit` bài liên quan nhất, điểm cao trước; bằng điểm thì giữ thứ tự của `candidates` (mới nhất trước). Không bài nào đạt `RELATED_MIN_SCORE` thì trả rỗng.
- * Dưới bài quà tặng không bao giờ có bài về tai nạn hay an toàn, dù điểm cao.
+ *
+ * Dưới bài quà tặng có thêm hai lớp, vì bài tai nạn và an toàn không được hiện ở đó: (1) chỉ nhận bài cùng chủ đề quà, bài quà khác, hoặc bài chung sản phẩm;
+ * (2) bỏ mọi bài có chữ cảnh báo. Lớp (1) giữ được cả khi bài cảnh báo dùng chữ không có trong danh sách.
  */
 export function pickRelated<T extends RelatedSignals>(article: RelatedSignals, topic: { slug: string; name: string } | null, candidates: readonly T[], limit: number): T[] {
-  const gift = isGift(article, topic);
+  const giftTopic = topic !== null && mentions([topic.name, topic.slug], GIFT);
+  const gift = giftTopic || mentions(textsOf(article), GIFT);
   const products = new Set(article.productIds);
-  const words = phrases(article);
+  const runs = phraseRuns(article);
   return candidates
-    .map((c) => ({
-      c,
-      score: (article.topicId !== null && c.topicId === article.topicId ? TOPIC_POINTS : 0) + shared(products, c.productIds) * PRODUCT_POINTS + shared(words, phrases(c)) * PHRASE_POINTS,
-    }))
-    .filter(({ c, score }) => score >= RELATED_MIN_SCORE && !(gift && isAccidentOrSafety(c)))
+    .map((c) => {
+      const sameTopic = article.topicId !== null && c.topicId === article.topicId;
+      const items = Math.min([...new Set(c.productIds)].filter((id) => products.has(id)).length, SIGNAL_MAX);
+      const score = (sameTopic ? TOPIC_POINTS : 0) + items * PRODUCT_POINTS + sharedPhrases(runs, new Set(phraseRuns(c).flat())) * PHRASE_POINTS;
+      return { c, sameTopic, items, score };
+    })
+    .filter(({ c, sameTopic, items, score }) => {
+      if (score < RELATED_MIN_SCORE) return false;
+      if (!gift) return true;
+      return ((giftTopic && sameTopic) || items > 0 || mentions(textsOf(c), GIFT)) && !mentions(textsOf(c), WARNING);
+    })
     .sort((a, b) => b.score - a.score)
     .slice(0, limit)
     .map(({ c }) => c);
