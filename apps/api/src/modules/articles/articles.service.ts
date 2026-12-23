@@ -568,7 +568,11 @@ export class ArticlesService {
    */
   private async assertSlugNotRedirecting(slug: string, ownId?: string, ownShown = false): Promise<void> {
     const r = await this.prisma.articleRedirect.findUnique({ where: { fromSlug: slug }, select: { articleId: true, ownerId: true, article: { select: { title: true } } } });
-    if (r && r.articleId !== ownId && !(ownShown && r.ownerId === ownId)) throw new ConflictException(`Đường dẫn này đang chuyển sang bài "${r.article.title}". Chọn đường dẫn khác.`);
+    if (!r) return;
+    // Bài từng dùng slug này đã hiện lại theo lịch thì link đang mở ra nó, dù dòng còn ghi bài đích cũ: bài đích cũ cũng không được lấy.
+    const owner = r.ownerId && r.ownerId !== ownId ? await this.prisma.article.findFirst({ where: { ...publicArticleWhere(new Date()), id: r.ownerId }, select: { title: true } }) : null;
+    if (!owner && (r.articleId === ownId || (ownShown && r.ownerId === ownId))) return;
+    throw new ConflictException(`Đường dẫn này đang chuyển sang bài "${(owner ?? r.article).title}". Chọn đường dẫn khác.`);
   }
 
   /** Bài hiện ra: slug của nó là bài thật nên thôi dẫn sang bài khác, các slug cũ hơn của chính nó cũng quay về. */
@@ -599,9 +603,11 @@ export class ArticlesService {
    * đích của lần gộp (update rỗng). Bài đang hẹn giờ: khách chưa thấy slug này nên không giữ chỗ.
    */
   private slugRedirectWrites(cur: Article, nextSlug: string, userId: string, now: Date) {
+    // Không có ngày đăng thì không ghi lại được slug vừa bỏ, nên cũng không xoá gì: quay về slug khách đã biết rồi đi tiếp mà đã xoá là mất link cũ. Lúc bài hiện
+    // thì bài thật thắng dòng trỏ về chính nó.
+    if (cur.publishedAt === null || isScheduledArticle(cur, now)) return [];
     // Chỉ xoá dòng của chính bài này: người khác vừa rời `nextSlug` xen giữa lúc kiểm và lúc ghi thì không mất chuyển hướng của họ.
     const drop = this.prisma.articleRedirect.deleteMany({ where: { fromSlug: nextSlug, articleId: cur.id } });
-    if (cur.publishedAt === null || isScheduledArticle(cur, now)) return [drop];
     return [
       drop,
       this.prisma.articleRedirect.upsert({
@@ -640,7 +646,7 @@ export class ArticlesService {
         create: { fromSlug: source.slug, articleId: targetId, ownerId: id, createdById: adminId },
         update: { articleId: targetId, ownerId: id, createdById: adminId },
       });
-      return tx.article.update({ where: { id }, data: { status: 'DRAFT', scheduledAt: null, ...(pending ? { publishedAt: null } : {}), updatedById: adminId } });
+      return tx.article.update({ where: { id }, data: { status: 'DRAFT', scheduledAt: null, ...(pending ? { publishedAt: null, contentUpdatedAt: now } : {}), updatedById: adminId } });
     });
     return this.withProductNames(a);
   }
@@ -742,11 +748,20 @@ export class ArticlesService {
     if (cur.status === 'DRAFT') throw new BadRequestException('Bài đang là bản nháp.');
     const now = new Date();
     const neverShown = isScheduledArticle(cur, now) ? { publishedAt: null, contentUpdatedAt: now } : {};
-    const [a] = await this.prisma.$transaction([
-      this.prisma.article.update({ where: { id }, data: { status: 'DRAFT', scheduledAt: null, ...neverShown, updatedById: adminId } }),
-      ...this.settleReturn(cur, now),
-    ]);
-    return this.withProductNames(a);
+    try {
+      const [a] = await this.prisma.$transaction([
+        // `settleReturn` ghi theo slug và lịch vừa đọc: người khác gộp hay đổi slug xen giữa thì lần gỡ này thua, không xoá chuyển hướng họ vừa ghi.
+        this.prisma.article.update({
+          where: { id, status: cur.status, slug: cur.slug, scheduledAt: cur.scheduledAt },
+          data: { status: 'DRAFT', scheduledAt: null, ...neverShown, updatedById: adminId },
+        }),
+        ...this.settleReturn(cur, now),
+      ]);
+      return this.withProductNames(a);
+    } catch (e) {
+      if (isP2025(e)) throw new ConflictException(ARTICLE_STALE_MESSAGE);
+      throw e;
+    }
   }
 
   /** Báo cáo chữ lúc đang soạn (không ghi gì): câu bị chặn theo ô, chữ cần xác nhận. */
