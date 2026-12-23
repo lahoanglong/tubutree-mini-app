@@ -568,6 +568,18 @@ export const test = base.extend<{ api: MockApi; visualCapture: void }>({
         wheel: null,
         shop: null,
       });
+      // Trang Xem trước tin nhắc (admin): mặc định không có loại tin nào, số đếm bằng 0.
+      api.fallback('GET', '/admin/notifications/reminder-previews', []);
+      api.fallback('GET', '/admin/notifications/reminder-previews/:key/counts', {
+        key: 'cart',
+        countedAt: '2026-10-28T03:00:00.000Z',
+        today: { eligible: 0, excluded: [] },
+        last7Days: { eligible: 0, excluded: [] },
+        zns: null,
+        truncated: false,
+        last7Truncated: false,
+        problem: null,
+      });
       // Tab Noel (admin) chỉ mở khi `theme.seasonal` = christmas; mặc định mùa tắt nên số liệu rỗng, đủ khối để vẽ không lỗi.
       api.fallback('GET', '/admin/analytics/noel', {
         generatedAt: '2026-10-28T03:00:00.000Z',
