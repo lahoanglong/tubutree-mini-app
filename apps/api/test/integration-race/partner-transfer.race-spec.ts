@@ -26,6 +26,8 @@ import { CashbackService } from '../../src/modules/cashback/cashback.service';
 import { CashbackProviderRegistry } from '../../src/modules/cashback/providers/cashback-provider.registry';
 import { OrderReversalService } from '../../src/modules/orders/order-reversal.service';
 import { OrderStatusService } from '../../src/modules/orders/order-status.service';
+import { CustomerRefundsService } from '../../src/modules/orders/customer-refunds.service';
+import { moveAccountRows } from '../../src/modules/auth/account-merge-core';
 import { OrdersService } from '../../src/modules/orders/orders.service';
 import { PendingPaymentExpiryCron } from '../../src/modules/orders/pending-payment-expiry.cron';
 import { FLASH_HOLD_BANK_TRANSFER_GRACE_MS } from '../../src/modules/orders/pending-payment-ttl';
@@ -258,6 +260,25 @@ describe('Chuyển khoản trước cho đơn hoa (real Postgres)', () => {
     await orders.cancel(userId, order.code, { refundMethod: 'WALLET' } as never);
     expect(await walletOf(userId)).toBe(680_000);
     expect((await refunds(order.id)).filter((r) => r.status === 'PENDING')).toHaveLength(0);
+  });
+
+  it('khách chưa đăng nhập, tiệm huỷ sau khi trả: khoản chờ hoàn có SĐT; đăng nhập xong khoản đi theo đơn và khách chọn được nơi nhận', async () => {
+    const { order, userId } = await placed();
+    await prisma.order.update({ where: { id: order.id }, data: { guestPhone: '0912345678' } });
+    await admin.confirmOrderPayment(adminId, order.id);
+    await fulfilment.cancel(store.ownerUserId, order.id, 'Hết hoa');
+    const [row] = await refunds(order.id);
+    expect(row).toMatchObject({ userId, phone: '0912345678', amount: 680_000, status: 'PENDING' });
+
+    const member = await createUser(prisma, { walletBalance: 0 });
+    await prisma.$transaction((tx) => moveAccountRows(tx, userId, member.id));
+    const mine = new CustomerRefundsService(prisma);
+    await expect(mine.chooseDestination(userId, row!.id, { refundMethod: 'WALLET' })).rejects.toThrow('Không tìm thấy khoản hoàn tiền');
+    await mine.chooseDestination(member.id, row!.id, { refundMethod: 'WALLET' });
+    expect(await walletOf(member.id)).toBe(680_000);
+    expect(await walletOf(userId)).toBe(0);
+    await expect(mine.chooseDestination(member.id, row!.id, { refundMethod: 'WALLET' })).rejects.toThrow();
+    expect(await walletOf(member.id)).toBe(680_000);
   });
 
   /** Lý do chặn từng cách trả ở báo giá và ở đặt đơn cho cùng một giỏ. */

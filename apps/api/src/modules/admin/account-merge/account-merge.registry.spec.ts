@@ -24,6 +24,11 @@ describe('sổ bảng gộp tài khoản', () => {
     expect(listed).toEqual(userTables);
   });
 
+  it('khoản hoàn tiền đi theo đơn sang đích, không ở lại nguồn (khách phải chọn được nơi nhận sau khi đăng nhập)', () => {
+    expect(MOVED_TABLES.map((m) => m.table)).toContain('order_customer_refunds');
+    expect(KEPT_TABLES.map((k) => k.table)).not.toContain('order_customer_refunds');
+  });
+
   it('phân nhóm dòng: chuyển, gộp vào dòng của đích, ở lại, đích đổi/xoá, tạo mới', () => {
     const before = [
       row('orders', 'o1', S),

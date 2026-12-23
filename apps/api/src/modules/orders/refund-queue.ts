@@ -142,6 +142,8 @@ export async function createBankRefund(
     refKey?: string;
     amount: number;
     bank: BankDetails | null;
+    /** SĐT đặt hàng của khách chưa đăng nhập: khách không có màn chọn nơi nhận, admin gọi số này để hỏi tài khoản. */
+    contactPhone?: string | null;
     reason: string;
   },
 ) {
@@ -159,6 +161,7 @@ export async function createBankRefund(
       bankName: input.bank?.bankName ?? null,
       bankAccountNo: input.bank?.accountNumber ?? null,
       bankAccountName: input.bank?.accountName ?? null,
+      ...(input.contactPhone ? { phone: input.contactPhone } : {}),
     },
   });
 }

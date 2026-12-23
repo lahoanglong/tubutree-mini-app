@@ -182,6 +182,8 @@ export async function moveAccountRows(tx: Tx, gid: string, tid: string): Promise
   // 3) Đơn, yêu cầu đổi trả, cashback, lượt dùng coupon: không có unique theo userId.
   //    Chuyển lượt dùng coupon để perUserLimit tính cả lượt đã dùng ở phiên khách.
   await tx.order.updateMany({ where: { userId: gid }, data: { userId: tid } });
+  // Khoản hoàn đi theo đơn: chủ mới phải thấy và chọn được nơi nhận, nếu không đơn hiện "Đã hoàn tiền" khi tiền chưa chuyển.
+  await tx.orderCustomerRefund.updateMany({ where: { userId: gid }, data: { userId: tid } });
   await tx.returnRequest.updateMany({ where: { userId: gid }, data: { userId: tid } });
   await tx.cashbackClick.updateMany({ where: { userId: gid }, data: { userId: tid } });
   await tx.cashbackTransaction.updateMany({ where: { userId: gid }, data: { userId: tid } });

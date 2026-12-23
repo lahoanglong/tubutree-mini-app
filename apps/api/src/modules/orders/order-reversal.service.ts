@@ -13,7 +13,7 @@ import { loadPointExpiryTxns, lotRecoverable, orderLotKey } from '../loyalty/loy
 import { canRefundToBank, WALLET_DESTINATION, type RefundDestination } from './refund-destination';
 import { createBankRefund, endCustomerPayee, holdRefundForDeletedAccount, recordWalletRefund } from './refund-queue';
 import { isPartnerPrepaid } from './partner-prepaid';
-import { creditWalletUnlessAnonymized } from '../wallet/wallet-anonymized-guard';
+import { creditWalletUnlessAnonymized, isAnonymizedLocked } from '../wallet/wallet-anonymized-guard';
 import {
   commissionHolding,
   debitCommissionFromWallet,
@@ -162,8 +162,6 @@ export class OrderReversalService {
     const prior = order.status === 'DELIVERED' ? await partialReturnTotals(tx, order.id, opts.returnRequestId) : NO_PARTIAL_RETURNS;
     const refundable = Math.max(0, order.total - prior.money);
     const destination = opts.destination ?? WALLET_DESTINATION;
-    // Khách đã chuyển khoản trước cho đơn đối tác mà chưa chọn nơi nhận: không tự cộng Ví, ghi khoản chờ hoàn cho admin.
-    const awaitingDestination = !opts.destination && isPartnerPrepaid(order);
 
     // Kho và suất flash TRƯỚC mọi ghi lên dòng users (hoàn Ví/điểm): mọi đường tạo đơn (đặt đơn, CTV lên hộ, định kỳ, đại lý)
     // khoá variation → suất flash → users. Ghi users trước rồi mới cộng kho thì một lần đặt đơn tiêu điểm/trả Ví của cùng khách
@@ -241,6 +239,9 @@ export class OrderReversalService {
         data: { paymentStatus: 'REFUNDED' },
       });
       paidBeforeReversal = refunded.count === 1;
+      // Khách đã chuyển khoản trước cho đơn đối tác mà chưa chọn nơi nhận: không tự cộng Ví, ghi khoản chờ hoàn cho admin. Chủ đơn đã xoá tài
+      // khoản thì không còn ai chọn: đi nhánh cuối như mọi đơn (holdRefundForDeletedAccount).
+      const awaitingDestination = refunded.count === 1 && !opts.destination && isPartnerPrepaid(order) && !(await isAnonymizedLocked(tx, order.userId));
       if (refunded.count === 1 && order.paymentMethod === 'XU') {
         // Đơn XU tạo trước PD-3. Xu không ra tiền (Q-03a) nên không hoàn Ví, kể cả nhánh lên hộ (lên hộ
         // chưa từng nhận XU, place-order-for-customer.dto.ts).
@@ -266,6 +267,7 @@ export class OrderReversalService {
           refKey: opts.returnRequestId,
           amount: refundable,
           bank: destination.method === 'BANK' ? destination.bank : null,
+          contactPhone: awaitingDestination ? order.guestPhone : null,
           reason: order.status === 'DELIVERED' ? 'RETURNED' : 'CANCELLED',
         });
         refund = { amount: refundable, to: 'BANK', refundId: row.id, ...(awaitingDestination ? { awaitingDestination } : {}) };

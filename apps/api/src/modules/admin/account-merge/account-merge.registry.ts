@@ -43,6 +43,7 @@ export const MOVED_TABLES: readonly MovedTable[] = [
   },
   byUser('addresses', 'Địa chỉ'),
   byUser('orders', 'Đơn hàng'),
+  byUser('order_customer_refunds', 'Khoản hoàn tiền'),
   byUser('return_requests', 'Yêu cầu đổi trả'),
   byUser('cashback_clicks', 'Lượt bấm hoàn tiền'),
   byUser('cashback_transactions', 'Giao dịch hoàn tiền'),
@@ -131,7 +132,6 @@ export const KEPT_TABLES: readonly KeptTable[] = [
   kept('dealer_credit_payment_reports', 'Báo trả công nợ đại lý'),
   kept('dealer_order_templates', 'Mẫu đơn đại lý'),
   kept('dealer_reward_claims', 'Thưởng đại lý'),
-  kept('order_customer_refunds', 'Khoản hoàn tiền về ngân hàng'),
   // Bảng chết C-108 (beta_testers, beta_feedbacks, bottle_returns) cố ý không có ở đây: không code nào được gọi tới chúng
   // (schema-deprecated.spec), dòng cũ của nguồn nằm yên. Spec của sổ này liệt kê chúng riêng.
   kept('account_deletion_requests', 'Yêu cầu xoá tài khoản'),
