@@ -219,7 +219,7 @@ function lastModified(iso: string | null | undefined, now = Date.now()): Date | 
 
 /**
  * Món không còn phân loại nào khách được thấy (đã tắt hết hoặc giá lỗi) thì trang sản phẩm tự noindex (xem generateMetadata): không nộp URL đó.
- * API trả `repVariationId` cho thẻ có phân loại đại diện; trang nào không dòng nào có trường này là API bản cũ nên giữ nguyên, không đoán.
+ * API trả `repVariationId` cho thẻ có phân loại đại diện; cả danh sách không dòng nào có trường này là API bản cũ nên giữ nguyên, không đoán.
  */
 function sellableCards<T extends { repVariationId?: string }>(cards: readonly T[]): readonly T[] {
   return cards.some((c) => c.repVariationId) ? cards.filter((c) => c.repVariationId) : cards;
@@ -246,7 +246,7 @@ async function productSlugs(storefront?: string, onError?: (err: unknown) => voi
 
 /**
  * Món của khu đang mở: `/products` không kèm `storefront` bỏ hàng khu nên phải đọc riêng. Khác các danh sách còn lại, lỗi của một khu không ném: cửa hàng
- * chính và khu kia vẫn được nộp. Bản thiếu tự lành sau khoảng một phút vì sitemap làm mới theo hạn 60 giây của lần đọc cờ khu.
+ * chính và khu kia vẫn được nộp. Bản thiếu chỉ sống tới lượt làm mới kế tiếp: quá 60 giây (hạn của lần đọc cờ khu) thì lượt gọi sau kích hoạt dựng lại.
  */
 const zoneProductSlugs = (storefront: string) =>
   productSlugs(storefront, (err) => console.error(`sitemap: không đọc đủ món của khu ${storefront}`, err));
@@ -303,7 +303,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     const lastmod = lastModified(c.updatedAt);
     base.push({ url: `${SITE_URL}${clipPath(c.id)}`, ...(lastmod ? { lastModified: lastmod } : {}), changeFrequency: 'monthly', priority: 0.5 });
   }
-  // Không bắt lỗi: nếu nuốt lỗi rồi trả sitemap rút gọn thì ISR sẽ giữ bản thiếu cả giờ; để lỗi nổi lên
+  // Danh sách chung không bắt lỗi: nuốt lỗi rồi trả sitemap rút gọn thì ISR lưu đè bản thiếu; để lỗi nổi lên
   // thì Next giữ sitemap đầy đủ lần trước. Lúc build API chưa chạy đã được getProducts/getStorefrontList xử lý.
   const mainSlugs = await productSlugs();
   const zoneSlugs = await Promise.all([zones.food, zones.flower].filter((s) => s !== null).map(zoneProductSlugs));
