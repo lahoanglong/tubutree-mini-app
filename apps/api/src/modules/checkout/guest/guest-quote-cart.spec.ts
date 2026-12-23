@@ -169,6 +169,11 @@ describe('đơn trên trần COD mà chuyển khoản cũng đang khoá (hàng �
     expect(q.blockedPaymentMethods!.COD).not.toContain('huyển khoản');
   });
 
+  it('luật chung đã khoá cả hai cách (đơn đối tác trên trần COD chung): cũng `loginRequired`, giữ nguyên lý do', async () => {
+    const q = await quoteWith({ COD: 'Đơn trên 5.000.000đ không nhận COD.', BANK_TRANSFER: 'Hàng đối tác' });
+    expect(q).toMatchObject({ loginRequired: true, blockedPaymentMethods: { COD: 'Đơn trên 5.000.000đ không nhận COD.', BANK_TRANSFER: 'Hàng đối tác' } });
+  });
+
   it('chuyển khoản còn dùng được: giữ câu mời chuyển khoản, không có `loginRequired`', async () => {
     const q = await quoteWith({});
     expect(q.blockedPaymentMethods!.COD).toContain('Bạn chọn Chuyển khoản nhé.');

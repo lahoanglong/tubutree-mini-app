@@ -200,7 +200,8 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
     placeholderData: (prev) => prev,
   });
   const quote = settledInput !== null ? quoteQ.data : undefined;
-  const quoteFailed = formValid && quoteQ.isError;
+  // Lỗi của đúng nội dung đang điền: khách vừa đổi nơi giao thì lời từ chối nơi cũ không còn đúng.
+  const quoteFailed = quoteInput !== null && settledInput === quoteInput && quoteQ.isError;
   // Chưa đủ địa chỉ: hỏi trước số ước tính, cách trả tiền bị khoá và khu giao, để khách không điền hết biểu mẫu rồi mới biết phí hay không giao tới.
   const earlyInput = !address && buyable.length > 0 && view.settled ? JSON.stringify({ lines: buyable, ...(geo.provinceCode ? { area: geo } : {}) }) : null;
   const [settledEarly, setSettledEarly] = useState<string | null>(null);
@@ -221,11 +222,13 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
   const early = !quote && !quoteFailed && earlyQ.data ? earlyQ.data : undefined;
   const earlyPending = earlyInput !== null && (earlyQ.isFetching || settledEarly !== earlyInput);
   const estimate = early && !(geo.provinceCode && early.zoneHint) ? estimateOf(early) : null;
-  // Chỉ báo khu giao cho đúng nơi khách vừa chọn: đang hỏi lại nơi khác thì chưa nói gì.
+  // Chỉ báo khu giao khi câu trả lời là của đúng nơi đang chọn (hỏi lúc mới có tỉnh thì đúng cho mọi phường của tỉnh đó).
+  const askedArea = settledEarly && !earlyQ.isPlaceholderData ? (JSON.parse(settledEarly) as { area?: GuestAreaInput }).area : undefined;
+  const askedHere = !!askedArea && askedArea.provinceCode === geo.provinceCode && (!askedArea.wardCode || askedArea.wardCode === geo.wardCode);
   const zoneMessage =
     quoteFailed && quoteQ.error instanceof ApiError && quoteQ.error.code === ZONE_REFUSED
       ? actionErrorText(quoteQ.error)
-      : geo.provinceCode && !earlyPending
+      : askedHere
         ? early?.zoneHint?.message
         : undefined;
   // Có báo giá thì theo máy chủ (gian hàng thật của dòng); chưa có (khách chưa nhập đủ địa chỉ) thì theo slug để ô hoa không nhảy vào giữa chừng.

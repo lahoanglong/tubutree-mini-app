@@ -82,8 +82,8 @@ function mergeLines(lines: readonly GuestLineDto[]): Map<string, number> {
 }
 
 /**
- * Cách trả tiền bị khoá với khách vãng lai: luật chung của đơn cộng trần COD khi chưa đăng nhập. `loginRequired` khi trần đó khoá nốt cách cuối cùng
- * (hàng gian hàng đối tác không nhận chuyển khoản): khách chỉ đặt được sau khi đăng nhập, web đổi nút đặt thành nút đăng nhập.
+ * Cách trả tiền bị khoá với khách vãng lai: luật chung của đơn cộng trần COD khi chưa đăng nhập. `loginRequired` khi cả hai cách đều khoá
+ * (hàng gian hàng đối tác không nhận chuyển khoản, COD vượt trần): khách chỉ đặt được sau khi đăng nhập, web đổi nút đặt thành nút đăng nhập.
  */
 function guestPayment(blocked: Record<string, string>, total: number, codMax: number): { blockedPaymentMethods: Record<string, string>; loginRequired?: true } {
   const out: Record<string, string> = {};
@@ -91,9 +91,9 @@ function guestPayment(blocked: Record<string, string>, total: number, codMax: nu
     const reason = blocked[method];
     if (reason) out[method] = reason;
   }
-  if (out.COD || total <= codMax) return { blockedPaymentMethods: out };
   const canTransfer = !out.BANK_TRANSFER;
-  out.COD = guestCodOverMaxMessage(codMax, canTransfer);
+  if (!out.COD && total > codMax) out.COD = guestCodOverMaxMessage(codMax, canTransfer);
+  if (!out.COD) return { blockedPaymentMethods: out };
   return { blockedPaymentMethods: out, ...(canTransfer ? {} : { loginRequired: true as const }) };
 }
 

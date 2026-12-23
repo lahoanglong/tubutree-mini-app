@@ -173,6 +173,20 @@ describe('AddToCart — giỏ khách (cờ bật)', () => {
     }
   });
 
+  it('cấu hình đã lỗi trước lúc bấm (mạng chập chờn): bấm "Mua ngay" thì hỏi lại, về được là sang /thanh-toan', async () => {
+    let down = true;
+    stubConfig(async () => (down ? new Response('{}', { status: 500 }) : configAfter(0, { webGuestCartEnabled: true, webGuestCheckoutEnabled: true })()));
+    const { container } = await mount(clientWith(null));
+    await wait(100);
+    await flush();
+    down = false;
+    await tap(buyBtn(container));
+    await wait(200);
+    await flush();
+    expect(mocks.push.mock.calls).toEqual([['/thanh-toan']]);
+    expect(guestQty()).toBe(1);
+  });
+
   it('khách rời trang trong lúc chờ cấu hình: không kéo họ sang trang khác, không thêm món', async () => {
     stubConfig(configAfter(200, { webGuestCartEnabled: true, webGuestCheckoutEnabled: true }));
     const r = await mount(clientWith(null));

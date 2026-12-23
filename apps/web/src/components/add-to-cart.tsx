@@ -486,8 +486,9 @@ export default function AddToCart({
         userPicked.current = true;
         let guestOn = guestFlag.enabled;
         let checkoutOn = guestCheckout;
-        // Cấu hình chưa về (mạng chậm): chờ có hạn. Đi thẳng sang đăng nhập là chặn khách lạ ngay lúc họ muốn mua dù cờ đang bật.
-        if (guestFlag.pending) {
+        // Cấu hình chưa có (mạng chậm, hoặc lần tải trước lỗi): hỏi và chờ có hạn. Đi thẳng sang đăng nhập là chặn khách lạ ngay lúc họ muốn mua dù cờ
+        // đang bật.
+        if (guestFlag.pending || !publicConfig.isLoaded) {
           cartWrite.current = true;
           setBusy(true);
           setBuying(buyNow);

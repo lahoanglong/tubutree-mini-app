@@ -9,7 +9,7 @@ vi.mock('@/lib/meta-track', () => ({ trackMeta: vi.fn() }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: vi.fn(), push: vi.fn(), prefetch: vi.fn() }), usePathname: () => '/thanh-toan' }));
 vi.mock('@/lib/geo-client', () => ({
   getProvinces: async () => [{ code: '84_VN01', name: 'Hà Nội' }, { code: '84_VN79', name: 'TP. Hồ Chí Minh' }],
-  getCommunes: async () => [{ code: '84_VN79_001', name: 'Bến Nghé' }],
+  getCommunes: async () => [{ code: '84_VN79_001', name: 'Bến Nghé' }, { code: '84_VN79_002', name: 'Bến Thành' }],
 }));
 vi.mock('@/lib/use-flash-sales', () => ({ useRunningFlash: () => ({ flash: [], now: 0 }) }));
 vi.mock('@/lib/guest-cart/use-guest-cart', () => ({ useGuestCartLines: () => [{ variationId: 'v1', slug: 'cdl-rau', quantity: 1, addedAt: 1 }] }));
@@ -123,6 +123,43 @@ describe('GuestCheckout: báo giá sớm khi chưa đủ địa chỉ', () => {
     expect(c.textContent!.split(ZONE)).toHaveLength(2);
     expect(document.body.textContent).not.toContain('Thử lại');
     expect(place()!.disabled).toBe(true);
+  });
+
+  it('mạng chậm, đổi từ tỉnh ngoài khu sang TP.HCM rồi chọn phường khi số mới chưa về: không báo nhầm nơi vừa chọn là ngoài khu', async () => {
+    m.early.mockImplementation((b: { area?: { provinceCode: string } }) =>
+      b.area?.provinceCode === '84_VN01'
+        ? Promise.resolve({ ...EARLY, shippingEstimate: null, totalEstimate: null, zoneHint: { code: 'ZONE_HCM_ONLY', zones: ['food'], message: ZONE } })
+        : b.area
+          ? new Promise(() => undefined)
+          : Promise.resolve(EARLY),
+    );
+    m.quote.mockImplementation(() => new Promise(() => undefined));
+    const c = await mount();
+    typeInto(field(c, 'Họ tên người nhận'), 'An');
+    typeInto(field(c, 'Số điện thoại'), '0901234567');
+    typeInto(field(c, 'Số nhà, tên đường'), '1 Lê Lợi');
+    chooseGeo(c, 'Tỉnh/Thành phố', '84_VN01');
+    await settle();
+    expect(c.textContent).toContain(ZONE);
+    chooseGeo(c, 'Tỉnh/Thành phố', '84_VN79');
+    await settle();
+    chooseGeo(c, 'Phường/Xã', '84_VN79_001');
+    await flush(4);
+    expect(c.textContent).not.toContain(ZONE);
+    expect(field(c, 'Tỉnh/Thành phố').getAttribute('aria-invalid')).toBeNull();
+    expect(document.body.textContent).not.toContain('Chưa giao được tới nơi này');
+  });
+
+  it('đổi từ phường bị từ chối sang phường khác: câu từ chối mất ngay, không chờ báo giá mới', async () => {
+    m.quote.mockImplementation((b: { address: { wardCode: string } }) =>
+      b.address.wardCode === '84_VN79_001' ? Promise.reject(new ApiError(ZONE, 400, 'ZONE_HCM_ONLY')) : new Promise(() => undefined),
+    );
+    const c = await mount();
+    await fillAll(c);
+    expect(c.textContent).toContain(ZONE);
+    chooseGeo(c, 'Phường/Xã', '84_VN79_002');
+    await flush(4);
+    expect(c.textContent).not.toContain(ZONE);
   });
 
   it('không cách nào trả tiền khi chưa đăng nhập: nút đáy thành đường đăng nhập ngay từ đầu, có lý do, không để nút đặt chết', async () => {
