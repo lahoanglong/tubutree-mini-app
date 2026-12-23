@@ -355,7 +355,10 @@ function ArticleEditor({
   useEffect(() => {
     if (!dirty) return;
     onDirtyChange?.(true);
-    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    const warn = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
     window.addEventListener('beforeunload', warn);
     return () => {
       window.removeEventListener('beforeunload', warn);
@@ -514,7 +517,8 @@ function ArticleEditor({
           if (canSave) run.mutate('save');
         }}
       >
-        <fieldset disabled={readOnly} className="m-0 flex min-w-0 flex-col gap-3 border-0 p-0">
+        {/* Bài mới lưu xong thì form dựng lại theo id vừa có: khoá ô trong lúc chờ để không ai gõ vào bản sắp bị thay. */}
+        <fieldset disabled={readOnly || (id === null && run.isPending)}className="m-0 flex min-w-0 flex-col gap-3 border-0 p-0">
           <Field label="Tiêu đề" hint={`${form.title.length}/${ARTICLE_TITLE_MAX} ký tự. Là tiêu đề bài và tiêu đề trên Google.`}>
             <input className={INPUT_CLASS} value={form.title} maxLength={ARTICLE_TITLE_MAX} onChange={(e) => onTitle(e.target.value)} required />
           </Field>

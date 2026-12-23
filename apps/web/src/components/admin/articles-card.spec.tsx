@@ -189,6 +189,21 @@ describe('ArticlesCard: không mất chữ đang soạn', () => {
     expect(confirmDialog()).not.toBeNull();
   });
 
+  it('bài mới đang lưu lần đầu thì khoá ô nhập: form được dựng lại theo bản đã lưu, chữ gõ thêm sẽ mất', async () => {
+    mocks.create.mockImplementation(() => new Promise(() => undefined));
+    const c = await mount();
+    click(btn(c, 'Viết bài mới'));
+    await flush(4);
+    typeInto(labelled(c, 'Tiêu đề') as HTMLInputElement, 'Bài mới');
+    typeInto(labelled(c, 'Mô tả SEO') as HTMLInputElement, 'Mô tả bài mới.');
+    await flush();
+    expect(labelled(c, 'Tiêu đề')!.matches(':disabled')).toBe(false);
+    click(btn(c, 'Lưu nháp'));
+    await flush();
+    expect(mocks.create).toHaveBeenCalledTimes(1);
+    expect(labelled(c, 'Tiêu đề')!.matches(':disabled')).toBe(true);
+  });
+
   it('sửa dở mà đóng hay tải lại trang thì trình duyệt hỏi; chưa sửa thì không', async () => {
     const leaveBlocked = () => {
       const e = new Event('beforeunload', { cancelable: true });

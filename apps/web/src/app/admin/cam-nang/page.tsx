@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type MouseEvent } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
@@ -33,12 +33,21 @@ export default function GuideAdminPage() {
   const router = useRouter();
   const [dirty, setDirty] = useState(false);
   const { guard, dialog } = useDiscardGuard(dirty);
-  // Mở tab mới (Ctrl, Cmd, Shift) không rời trang này nên không hỏi.
-  const onLeave = (e: MouseEvent) => {
-    if (!dirty || e.metaKey || e.ctrlKey || e.shiftKey || !(e.target as HTMLElement).closest('a')) return;
-    e.preventDefault();
-    guard(() => router.push('/admin'));
-  };
+  // Thanh đầu của khu quản trị nằm ngoài trang này, và link trong app chuyển trang không qua `beforeunload`: bắt ở document, trước khi Link kịp chạy.
+  // Link mở tab mới (target, Ctrl, Cmd, Shift) không rời trang nên không hỏi.
+  useEffect(() => {
+    if (!dirty) return;
+    const onLeave = (e: MouseEvent) => {
+      const link = e.target instanceof Element ? e.target.closest('a') : null;
+      const href = link?.getAttribute('href');
+      if (!href?.startsWith('/') || link?.target || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      e.preventDefault();
+      e.stopPropagation();
+      guard(() => router.push(href));
+    };
+    document.addEventListener('click', onLeave, true);
+    return () => document.removeEventListener('click', onLeave, true);
+  }, [dirty, guard, router]);
 
   if (!initialized || status === 'loading') return <Center>Đang tải…</Center>;
   if (status !== 'authenticated')
@@ -65,11 +74,9 @@ export default function GuideAdminPage() {
     <main id="admin-main" className="mx-auto w-full max-w-2xl px-4 py-6 text-stone-900 md:max-w-4xl">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="min-w-0 break-words font-display text-xl font-semibold">Cẩm nang</h1>
-        <div onClickCapture={onLeave}>
-          <BackLink href="/admin" showOnPhone>
-            ← Trang quản trị
-          </BackLink>
-        </div>
+        <BackLink href="/admin" showOnPhone>
+          ← Trang quản trị
+        </BackLink>
       </div>
       {dialog}
       <p className="mt-1 text-sm text-stone-600">

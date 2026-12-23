@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { answerConfirm, byText, click, flush, mockFetch, render, type Rendered } from '@/test-utils/dom';
+import { answerConfirm, byText, click, confirmDialog, flush, mockFetch, render, type Rendered } from '@/test-utils/dom';
 import GuideAdminPage from './page';
 
 const auth = vi.hoisted(() => ({ value: { user: { role: 'ADMIN' } as { role: string } | null, status: 'authenticated', initialized: true } }));
@@ -61,6 +61,34 @@ describe('/admin/cam-nang: bài đang soạn dở', () => {
     answerConfirm(true);
     await flush();
     expect(push).toHaveBeenCalledWith('/admin');
+  });
+
+  it('link ngoài trang này như "Về cửa hàng" ở thanh đầu cũng hỏi; link mở tab mới và khi chưa gõ gì thì không', async () => {
+    push.mockClear();
+    const { c } = await mount();
+    const link = (href: string, target = '') => {
+      const a = document.createElement('a');
+      a.setAttribute('href', href);
+      if (target) a.target = target;
+      a.addEventListener('click', (e) => e.preventDefault());
+      document.body.appendChild(a);
+      return a;
+    };
+    const shop = link('/');
+    const newTab = link('/cam-nang/bai-a', '_blank');
+    click(shop);
+    await flush();
+    expect(confirmDialog()).toBeNull();
+    click(byText(c, 'button', 'gõ dở'));
+    click(newTab);
+    await flush();
+    expect(confirmDialog()).toBeNull();
+    click(shop);
+    await flush();
+    expect(confirmDialog()).not.toBeNull();
+    answerConfirm(true);
+    await flush();
+    expect(push).toHaveBeenCalledWith('/');
   });
 });
 

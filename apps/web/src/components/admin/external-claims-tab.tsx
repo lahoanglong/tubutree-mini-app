@@ -110,6 +110,8 @@ export function ExternalClaimsTab({ isAdmin, canAct, meId, seed }: Who & { seed?
     if (!view) return attemptsRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
     setState(view.state);
     setAttention(view.attention);
+    // Khối ảnh đơn ẩn khi ô tìm có chữ.
+    if (part === 'photos') setTyped('');
   };
   const partActive = (part: ExternalAttentionPart) => {
     const view = attentionPartView(part);

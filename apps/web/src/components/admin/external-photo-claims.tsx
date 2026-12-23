@@ -7,6 +7,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   approveExternalPhotoClaim,
   getExternalPhotoClaimPhotos,
+  invalidateInbox,
   listExternalPhotoClaims,
   rejectExternalPhotoClaim,
   type AdminExternalPhotoClaimListResponse,
@@ -135,7 +136,7 @@ function PhotoClaimRow({ row: r, canAct, limits }: { row: AdminExternalPhotoClai
   const suggested = suggestPoints(value, limits.earnPct);
   const mayAct = canAct && !r.own && !done;
 
-  const refresh = () => qc.invalidateQueries({ queryKey: ['admin-external-photo-claims'] });
+  const refresh = () => Promise.all([qc.invalidateQueries({ queryKey: ['admin-external-photo-claims'] }), invalidateInbox(qc)]);
 
   const approve = async () => {
     const p = parseIntInput(points);

@@ -371,6 +371,24 @@ describe('ExternalClaimsTab', () => {
       expect(lastClaimsUrl(m)).not.toContain('attention=');
     });
 
+    it('chip ảnh đơn: ẩn khi đang ở màn kiểm duyệt; bấm từ màn khác thì về màn đó và xoá ô tìm để khối ảnh hiện ra', async () => {
+      const m = stubWithInbox({ review: 0, photos: 2, partial: 1 });
+      const r = mount(<ExternalClaimsTab isAdmin canAct meId="ad1" />);
+      await flush();
+      const chip = (part: string) => chips(r.container).find((c) => c.dataset.attentionPart === part);
+      expect(chip('photos')).toBeUndefined();
+      click(chip('partial')!);
+      await flush();
+      const search = r.container.querySelector<HTMLInputElement>('input[type="search"], input[maxlength]')!;
+      typeInto(search, 'TB123');
+      await flush();
+      expect(chip('photos')!.textContent).toBe('Ảnh đơn chờ duyệt (2)');
+      click(chip('photos')!);
+      await flush();
+      expect(search.value).toBe('');
+      expect(lastClaimsUrl(m)).toContain('state=REVIEW');
+    });
+
     it('pill "Đang kiểm duyệt": có số đếm từ hộp việc, bấm về state=REVIEW, cao tối thiểu 44px, aria-pressed theo bộ lọc', async () => {
       const m = stubWithInbox({ review: 4, partial: 1 });
       const r = mount(<ExternalClaimsTab isAdmin canAct meId="ad1" />);
