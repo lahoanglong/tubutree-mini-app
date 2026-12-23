@@ -58,7 +58,7 @@ test('/thuc-pham?q=: ô tìm điền sẵn, có đúng món, không lập chỉ 
   test.skip(res?.status() !== 200, 'Cần E2E_ZONES_ON=1 E2E_MUAHO_ON=1 (web-gate.sh)');
   api.get('/products', async ({ call }) => (await request.get(`${apiUrl}/products?${call.query.toString()}`)).json());
   api.post('/events', { accepted: 1 });
-  api.allowUnmocked('GET /me/coupons', 'GET /me/wishlist/ids', 'GET /cart');
+  api.allowUnmocked('GET /me/coupons', 'GET /me/wishlist/ids', 'GET /cart', 'GET /img', 'GET /products/image/images/:dir/:file');
   expect((await page.goto(`/thuc-pham?q=${encodeURIComponent('banh pho')}`))?.status()).toBe(200);
   const box = page.getByRole('searchbox', { name: 'Tìm trong khu' });
   await expect(box).toHaveValue('banh pho');
