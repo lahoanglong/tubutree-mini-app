@@ -25,6 +25,8 @@ import type { AnalyticsEventsService } from '../analytics/analytics-events.servi
 import { applyWalletDelta } from '../wallet/wallet-ledger.service';
 import { PICKUP_BATTERY_HCM_ONLY_MESSAGE } from '../waste-exchange/core/waste-pickup-rules';
 import { COUPON_CAP_ZERO_REASON } from '../pricing/redeem-cap';
+import { runInClientChannel } from '../../common/client-channel';
+import { deliveryConfirmDeadline } from '../orders/delivery-confirm-deadline';
 
 // Sổ cái thật chạy trên Postgres ở test/integration-race/wallet-ledger*.race-spec.ts.
 jest.mock('../wallet/wallet-ledger.service', () => ({
@@ -2262,6 +2264,13 @@ describe('CheckoutService — PD-3 tiêu Điểm Xanh hai lô, bỏ XU, đơn 0�
     await svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'COD', pointsToUse: 500 } as never);
     expect(orderCreate.mock.calls[0][0].data).toMatchObject({ pointsUsed: 150, pointsUsedConverted: 150, total: 19000 });
     expect(updateMany.mock.calls.map((c) => c[0].data)).toEqual([{ pointsConvertedBalance: { decrement: 150 } }]);
+  });
+
+  it.each([true, false])('Mini App, đơn 0đ (khoá Checkout configured=%s): đặt như thường, CONFIRMED và đẩy kho ngay, không qua SDK', async (configured) => {
+    const { svc, orderCreate, pancake } = build({ cartData: CART_500K, pointsBalance: 1000, pointsConvertedBalance: 1000, pricing: realPricing() });
+    await svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'ZALOPAY', pointsToUse: 1000 } as never, undefined, 'miniapp', undefined, null, { configured });
+    expect(orderCreate.mock.calls[0][0].data).toMatchObject({ total: 0, paymentMethod: 'COD', status: 'CONFIRMED' });
+    expect((pancake as unknown as { enqueuePush: jest.Mock }).enqueuePush).toHaveBeenCalledWith('o1');
   });
 
   it('T9: STANDARD đang khoá (lockedOrderPoints) không được tiêu; phần còn lại lấy từ CONVERTED', async () => {
@@ -4527,5 +4536,83 @@ describe('CheckoutService.placeOrder — quà vòng quay (cờ tắt/bật, đơ
     const { svc, orderCreate } = build({ eventGifts, cartData: { ...CART, items: [], subtotal: 0 } });
     await expect(svc.placeOrder('u1', body())).rejects.toBeDefined();
     expect(orderCreate).not.toHaveBeenCalled();
+  });
+});
+
+describe('CheckoutService — Mini App đặt COD qua Checkout SDK của Zalo', () => {
+  const place = (svc: CheckoutService, paymentMethod: string, gate: { configured: boolean } | null, platform: 'miniapp' | 'web' = 'miniapp') =>
+    svc.placeOrder('u1', { addressId: 'addr1', paymentMethod } as never, undefined, platform, undefined, null, gate);
+  const caught = async (p: Promise<unknown>) =>
+    (await p.then(
+      () => null,
+      (e: unknown) => e,
+    )) as { getStatus: () => number; getResponse: () => { code?: string } } | null;
+  const queued = (p: unknown) => (p as { enqueuePush: jest.Mock }).enqueuePush;
+
+  it('đơn có tiền: tạo PENDING_PAYMENT + COD + UNPAID, chưa đẩy kho, chưa báo ai', async () => {
+    const { svc, orderCreate, pancake, gomdon, notifications, affiliate } = build({ total: 100 });
+    await place(svc, 'COD', { configured: true });
+    const data = orderCreate.mock.calls[0][0].data;
+    expect(data).toMatchObject({ status: 'PENDING_PAYMENT', paymentMethod: 'COD' });
+    expect(data.paymentStatus).not.toBe('PAID');
+    expect(queued(pancake)).not.toHaveBeenCalled();
+    expect(queued(gomdon)).not.toHaveBeenCalled();
+    expect(notifications.notify).not.toHaveBeenCalled();
+    expect(affiliate.notifyCommissionCreated).not.toHaveBeenCalled();
+  });
+
+  it('có hàng Thực phẩm: chỉ chờ xác nhận tới hạn đặt của ngày giao; web COD không có hạn này', async () => {
+    const foodCart = { ...CART, items: [{ ...CART.items[0]!, foodLine: true }] };
+    const anyArea = { get: jest.fn(async (k: string, fb?: unknown) => (k === 'zones.hcm_only_enabled' ? false : fb)) };
+    const mini = build({ total: 100, cartData: foodCart as never, systemConfig: anyArea });
+    await place(mini.svc, 'COD', { configured: true });
+    const data = mini.orderCreate.mock.calls[0][0].data;
+    const hold = data.paymentHoldUntil as Date;
+    expect(hold).toEqual(deliveryConfirmDeadline(data.shippingAddress));
+    expect(hold.getTime()).toBeGreaterThan(Date.now());
+    const web = build({ total: 100, cartData: foodCart as never, systemConfig: anyArea });
+    await place(web.svc, 'COD', null, 'web');
+    expect(web.orderCreate.mock.calls[0][0].data.paymentHoldUntil).toBeNull();
+  });
+
+  it('web (không có cổng Mini): COD vẫn CONFIRMED và đẩy kho ngay như cũ', async () => {
+    const { svc, orderCreate, pancake, notifications } = build({ total: 100 });
+    await place(svc, 'COD', null, 'web');
+    expect(orderCreate.mock.calls[0][0].data).toMatchObject({ status: 'CONFIRMED', paymentMethod: 'COD' });
+    expect(queued(pancake)).toHaveBeenCalledWith('o1');
+    expect(notifications.notify).toHaveBeenCalledWith('u1', 'ORDER_CONFIRMED', { order_code: expect.any(String) });
+  });
+
+  it('máy chủ chưa có khoá: 422 ZALO_CHECKOUT_UNAVAILABLE, không tạo đơn, không đụng điểm và ví', async () => {
+    const { svc, orderCreate, updateMany, executeRaw } = build({ total: 100 });
+    ledger.mockClear();
+    const err = await caught(place(svc, 'COD', { configured: false }));
+    expect(err!.getStatus()).toBe(422);
+    expect(err!.getResponse().code).toBe('ZALO_CHECKOUT_UNAVAILABLE');
+    expect(orderCreate).not.toHaveBeenCalled();
+    expect(updateMany).not.toHaveBeenCalled();
+    expect(executeRaw).not.toHaveBeenCalled();
+    expect(ledger).not.toHaveBeenCalled();
+  });
+
+  it.each(['WALLET', 'BANK_TRANSFER', 'ZALOPAY', 'VNPAY'])('đơn có tiền trả bằng %s trong Mini App: 400 PAYMENT_METHOD_NOT_ALLOWED, không tạo đơn', async (method) => {
+    const { svc, orderCreate } = build({ total: 100, walletBalance: 1_000_000 });
+    ledger.mockClear();
+    const err = await caught(place(svc, method, { configured: true }));
+    expect(err!.getStatus()).toBe(400);
+    expect(err!.getResponse().code).toBe('PAYMENT_METHOD_NOT_ALLOWED');
+    expect(orderCreate).not.toHaveBeenCalled();
+    expect(ledger).not.toHaveBeenCalled();
+  });
+
+  it('báo giá trong Mini App chặn mọi cách trả trừ COD; web không đổi', async () => {
+    const { svc } = build({ total: 100 });
+    const dto = { addressId: 'addr1' } as never;
+    const mini = await runInClientChannel({ miniapp: true, hideRestricted: false }, () => svc.quote('u1', dto));
+    const blocked = mini.blockedPaymentMethods as Record<string, string>;
+    expect(blocked.COD).toBeUndefined();
+    for (const method of ['BANK_TRANSFER', 'ZALOPAY']) expect(blocked[method]).toContain('chỉ trả tiền khi nhận hàng');
+    const web = await svc.quote('u1', dto);
+    expect(web.blockedPaymentMethods).toEqual({});
   });
 });

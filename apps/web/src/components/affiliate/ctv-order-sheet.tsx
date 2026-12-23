@@ -258,7 +258,6 @@ function CtvOrderForm({ onClose }: { onClose: () => void }) {
   if (result) {
     const code = result.order.code;
     const bank = result.payment === 'BANK_TRANSFER';
-    const payReady = isWebRouteReady('/thanh-toan/chuyen-khoan/x');
     const orderReady = isWebRouteReady('/tai-khoan/don-hang/x');
     return (
       <Sheet open onClose={onClose} title={t.successTitle}>
@@ -272,10 +271,10 @@ function CtvOrderForm({ onClose }: { onClose: () => void }) {
             <dd className="font-semibold tabular-nums text-success-fg">{formatVnd(result.order.total)}</dd>
           </div>
         </dl>
-        {/* Đơn chuyển khoản: CTV cần QR/số tài khoản để gửi khách, không thì đơn nằm chờ thanh toán tới khi bị huỷ; trang đơn đã có QR nên dùng làm lối thay khi trang chuyển khoản riêng chưa mở. */}
-        {bank && (payReady || orderReady) && (
+        {/* Đơn chuyển khoản: CTV cần QR/số tài khoản để gửi khách, không thì đơn nằm chờ thanh toán tới khi bị huỷ. */}
+        {bank && (
           <Link
-            href={payReady ? bankPaymentHref(code) : `/tai-khoan/don-hang/${encodeURIComponent(code)}`}
+            href={bankPaymentHref(code)}
             onClick={onClose}
             className={`${ui.btnPrimary} mt-4 w-full`}
           >
@@ -294,7 +293,7 @@ function CtvOrderForm({ onClose }: { onClose: () => void }) {
           >
             {t.createAnother}
           </button>
-          {orderReady && !(bank && !payReady) && (
+          {orderReady && (
             <Link href={`/tai-khoan/don-hang/${encodeURIComponent(code)}`} onClick={onClose} className={`${bank ? ui.btnSecondary : ui.btnPrimary} flex-1`}>
               {t.viewOrder}
             </Link>

@@ -12,8 +12,11 @@ export const SEASON_PASS_ENABLED = false;
  */
 export const GAME_SOCIAL_ON_WEB = false;
 
-/** Giao định kỳ trong Mini App: chủ chốt bật ngang web (13/11), sau lần tạm ẩn đợt đầu (28/10). Đổi sang false thì ẩn lại bốn lối tạo gói ở Mini App, web giữ nguyên. */
-export const SUBSCRIPTIONS_IN_MINIAPP = true;
+/**
+ * Giao định kỳ trong Mini App: tắt từ 23/12 vì gói định kỳ tạo đơn có tiền mà không qua Checkout SDK của Zalo (lý do Zalo từ chối bản 46). Web giữ nguyên;
+ * khách đã có gói vẫn xem và sửa được. Chỉ bật lại khi đơn của gói cũng đi qua SDK.
+ */
+export const SUBSCRIPTIONS_IN_MINIAPP = false;
 
 /** Hoàn tiền sàn ngoài (AccessTrade): chưa có key, kéo khách sang sàn khác, ngược north-star mua lại. */
 export const CASHBACK_ENABLED = false;

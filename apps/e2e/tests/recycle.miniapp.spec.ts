@@ -220,7 +220,7 @@ test.describe('Đổi rác lấy quà — khách', () => {
     expect(await fits()).toBe(true);
   });
 
-  test('W178 shipper lấy tận nhà thiếu Điểm Xanh: 1 chạm chuyển sang Thu kèm đơn, hoặc trả phần thiếu bằng Ví Tubu (375 px không tràn ngang)', async ({ page, api }) => {
+  test('W178 shipper lấy tận nhà thiếu Điểm Xanh: 1 chạm chuyển sang Thu kèm đơn, không trả phần thiếu bằng tiền (375 px không tràn ngang)', async ({ page, api }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     mockSession(api, makeUser({ id: 'u-wx' }));
     const createdReq = wasteDetail({
@@ -294,32 +294,20 @@ test.describe('Đổi rác lấy quà — khách', () => {
 
     const attachBox = await page.getByTestId('fee-path-attach').boundingBox();
     expect(attachBox?.height ?? 0).toBeGreaterThanOrEqual(44);
-    const walletBox = await page.getByTestId('fee-path-wallet').boundingBox();
-    expect(walletBox?.height ?? 0).toBeGreaterThanOrEqual(44);
+    // Mini App không thu phí bằng tiền: dù máy chủ báo ví đủ cũng không bày cách trả từ Ví hay chuyển khoản.
+    await expect(page.getByTestId('fee-path-wallet')).toHaveCount(0);
+    await expect(page.getByTestId('fee-path-bank')).toHaveCount(0);
 
     // 1 chạm chuyển sang Thu kèm đơn mua kế tiếp -> giữ nguyên món, đổi phương thức
     await page.getByTestId('fee-path-attach').click();
     await expect(page.getByTestId('home-pickup-fee-short')).toHaveCount(0);
     await expect(page.getByRole('radio', { name: /Thu kèm đơn mua/ })).toHaveAttribute('aria-checked', 'true');
 
-    // Quay lại Shipper lấy tận nhà -> chọn trả 17.000đ bằng Ví Tubu
+    // Quay lại Shipper lấy tận nhà: thiếu điểm thì không đặt được lấy tận nơi.
     await page.getByRole('radio', { name: /Shipper lấy tận nhà/ }).click();
     await expect(page.getByTestId('home-pickup-fee-short')).toBeVisible();
     await page.getByText('Tôi đồng ý với Thể lệ Đổi rác và để Tubu Tree xử lý yêu cầu này').click();
-    await expect(page.getByRole('button', { name: 'Chọn cách trả phí' })).toBeDisabled();
-    await page.getByTestId('fee-path-wallet').click();
-    const payBtn = page.getByRole('button', { name: 'Trả 17.000đ từ Ví và đặt lấy tận nơi' });
-    await expect(payBtn).toBeEnabled();
-    await payBtn.click();
-
-    await expect(page.getByText('TR-W178K').first()).toBeVisible();
-    await expect(page.getByText('Đã trả từ Ví')).toBeVisible();
-    const [created] = api.callsTo('POST', '/waste/requests');
-    expect(created?.body).toMatchObject({
-      method: 'HOME_PICKUP',
-      usePointsForShipFee: true,
-      shipFeePayment: 'WALLET',
-      expectedCashVnd: 17_000,
-    });
+    await expect(page.getByRole('button', { name: 'Tạo đơn thu gom' })).toBeDisabled();
+    expect(api.callsTo('POST', '/waste/requests')).toHaveLength(0);
   });
 });

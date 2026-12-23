@@ -8,6 +8,14 @@ const mocks = vi.hoisted(() => ({
   navigate: vi.fn(), openSnackbar: vi.fn(), getSubscriptions: vi.fn(), setSubscriptionStatus: vi.fn(), skipSubscriptionCycle: vi.fn(),
   updateSubscription: vi.fn(), getAddresses: vi.fn(), getWallet: vi.fn(),
   getSuggestions: vi.fn(), trackEvent: vi.fn(), runSubscriptionNow: vi.fn(),
+  subsInMini: true,
+}));
+// Mặc định bật để các ca đặt mới còn đường chạy; ca "Mini App tắt đặt định kỳ" tự hạ xuống false.
+vi.mock('../utils/features', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  get SUBSCRIPTIONS_IN_MINIAPP() {
+    return mocks.subsInMini;
+  },
 }));
 const NO_SUGGESTIONS = { enabled: false, items: [] };
 mocks.getSuggestions.mockResolvedValue(NO_SUGGESTIONS);
@@ -1347,6 +1355,38 @@ describe('SubscriptionsPanel: tự phục vụ trên thẻ (bỏ qua một chạ
     renderPanel();
     await screen.findByTestId('subscription-cycle-actions');
     expect(screen.queryByTestId('subscription-next-tier')).not.toBeInTheDocument();
+  });
+});
+
+describe('SubscriptionsPanel: Mini App tắt đặt định kỳ (đơn của gói không qua Checkout SDK)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.subsInMini = false;
+    mocks.getAddresses.mockResolvedValue([ADDR('a1', '1 Lê Lợi')]);
+    mocks.getSuggestions.mockResolvedValue({
+      enabled: true,
+      items: [{ variationId: 'v-giat', productName: 'Nước giặt Tubu', variationName: null, slug: 'nuoc-giat', thumbnail: null, unitPrice: 189000, intervalWeeks: 8, lastDeliveredAt: '2026-11-01T00:00:00.000Z' }],
+    });
+  });
+  afterEach(() => {
+    mocks.subsInMini = true;
+    mocks.getSuggestions.mockResolvedValue(NO_SUGGESTIONS);
+  });
+
+  it('gói đã có vẫn bỏ qua / đổi lịch được, không có "Đặt kỳ này ngay"', async () => {
+    mocks.getSubscriptions.mockResolvedValue([SUB]);
+    renderPanel();
+    const actions = await screen.findByTestId('subscription-cycle-actions');
+    expect(within(actions).getByRole('button', { name: 'Bỏ qua kỳ này' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Đặt kỳ này ngay' })).toBeNull();
+  });
+
+  it('chưa có gói: không hỏi gợi ý, không mời đặt định kỳ', async () => {
+    mocks.getSubscriptions.mockResolvedValue([]);
+    renderPanel();
+    await screen.findByRole('button', { name: 'Khám phá sản phẩm' });
+    expect(mocks.getSuggestions).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('subscription-suggestion')).toBeNull();
   });
 });
 

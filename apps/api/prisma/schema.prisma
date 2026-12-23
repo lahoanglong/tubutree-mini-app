@@ -1820,10 +1820,56 @@ model PaymentAttempt {
   /// Cổng báo thất bại (callback resultCode -1 hoặc tra trạng thái): đơn vẫn chờ thanh toán để khách thử lại.
   failedAt       DateTime?
   failMessage    String?
+  /// Khách đã chọn COD trong Checkout SDK (notify có chữ ký hoặc get-status). KHÔNG phải tiền đã thu: đơn vẫn UNPAID.
+  codConfirmedAt DateTime?
+  /// Kết quả cuối đã xếp báo về Zalo qua updateOrderStatus: 1 đã giao và thu tiền, -1 huỷ/giao hỏng, 2 đã hoàn. Null = chưa có kết quả.
+  codReportCode  Int?
+  zaloOrderReports ZaloOrderStatusReport[]
 
   @@index([orderId])
   @@index([provider, resolvedAt, createdAt])
+  @@index([codReportCode, codConfirmedAt])
   @@map("payment_attempts")
+}
+
+/// Webhook notify của Checkout SDK (khách vừa chọn COD). Ghi trước rồi mới khớp lần thử, vì notify có thể tới trước khi Mini App báo mã đơn Zalo.
+/// Không lưu thân hay chữ ký của webhook.
+model ZaloCheckoutNotify {
+  id             String    @id @default(cuid())
+  gatewayOrderId String    @unique
+  method         String
+  receivedAt     DateTime  @default(now())
+  attempts       Int       @default(0)
+  nextAttemptAt  DateTime  @default(now())
+  resolvedAt     DateTime?
+  /// CONFIRMED | IGNORED_METHOD | UNKNOWN_ATTEMPT | MISMATCH | EXPIRED
+  outcome        String?
+  lastError      String?
+
+  @@index([resolvedAt, nextAttemptAt])
+  @@map("zalo_checkout_notifies")
+}
+
+/// Hàng đợi updateOrderStatus: mỗi đơn Zalo mỗi kết quả đúng một dòng, gửi lại tới khi Zalo nhận.
+model ZaloOrderStatusReport {
+  id             String         @id @default(cuid())
+  attemptId      String
+  attempt        PaymentAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  gatewayOrderId String
+  resultCode     Int
+  /// PENDING | SENDING | SENT | DEAD
+  status         String         @default("PENDING")
+  attempts       Int            @default(0)
+  nextAttemptAt  DateTime       @default(now())
+  claimedAt      DateTime?
+  sentAt         DateTime?
+  lastError      String?
+  createdAt      DateTime       @default(now())
+
+  @@unique([gatewayOrderId, resultCode])
+  @@index([status, nextAttemptAt])
+  @@index([attemptId])
+  @@map("zalo_order_status_reports")
 }
 
 model CoinTransaction {

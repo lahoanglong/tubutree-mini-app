@@ -365,7 +365,7 @@ interface PaymentGroup {
 
 const vnd = (n: number) => `${n.toLocaleString('vi-VN')}đ`;
 
-function codBlockReason(groups: PaymentGroup[]): string | null {
+function codBlockReason(groups: PaymentGroup[], codOnly: boolean): string | null {
   const over = groups.filter((g) => g.total > COD_MAX_PER_ORDER);
   if (over.length === 0) return null;
   const cap = vnd(COD_MAX_PER_ORDER);
@@ -373,6 +373,7 @@ function codBlockReason(groups: PaymentGroup[]): string | null {
     groups.length > 1
       ? `Thanh toán khi nhận hàng (COD) chỉ nhận mỗi đơn tối đa ${cap}, mà ${over.map((g) => `đơn do ${g.fulfiller.name} giao là ${vnd(g.total)}`).join(', ')}.`
       : `Thanh toán khi nhận hàng (COD) chỉ nhận đơn tối đa ${cap}, đơn này là ${vnd(over[0]!.total)}.`;
+  if (codOnly) return `${head} Bạn bớt số lượng để mỗi đơn không quá ${cap} nhé.`;
   if (transferBlockReason(groups) === null) return `${head} Bạn chuyển khoản hoặc trả bằng Ví Tubu nhé.`;
   const ways = ['trả bằng Ví Tubu nếu số dư đủ'];
   if (over.some((g) => g.fulfiller.kind === 'TUBU')) ways.push(`đặt riêng phần hàng ${TUBU_FULFILLER_NAME} giao để chuyển khoản`);
@@ -395,9 +396,10 @@ function transferBlockReason(groups: PaymentGroup[]): string | null {
 /**
  * Lý do lần đặt (các đơn sau khi tách) không trả được bằng `method`, kèm cách xử lý; null = được. Báo giá trả đúng các câu này
  * trong `blockedPaymentMethods` và đặt hàng từ chối bằng đúng câu đó, nên FE không bao giờ cho chọn một cách sẽ bị từ chối.
+ * `codOnly`: Mini App chỉ có COD, đừng chỉ khách sang cách trả không có ở đó.
  */
-export function paymentMethodBlockReason(groups: PaymentGroup[], method: string): string | null {
-  if (method === 'COD') return codBlockReason(groups);
+export function paymentMethodBlockReason(groups: PaymentGroup[], method: string, codOnly = false): string | null {
+  if (method === 'COD') return codBlockReason(groups, codOnly);
   if (MERCHANT_METHODS.includes(method as CheckoutPaymentMethod)) return null;
   return transferBlockReason(groups);
 }

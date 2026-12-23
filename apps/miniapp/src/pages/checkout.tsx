@@ -12,7 +12,7 @@ import { Ticket, ChevronRight, Sprout, AlertCircle } from 'lucide-react';
 import { getAddresses, getCart, checkoutQuote, placeOrder, removeCartItem, setCartGift, updateCartItem, type PlacedOrder } from '../services/shop-api';
 import { cartPreviewKey, cartProductIds } from '../utils/coupon-scope';
 import { fulfillerLabel, groupByFulfiller } from '../utils/shipments';
-import { getWallet, getLoyalty } from '../services/account-api';
+import { getLoyalty } from '../services/account-api';
 import { getErrorCode, getErrorMessage, getLoadErrorMessage, isOutcomeUnknown, isStaleStateError } from '../services/api';
 import { isHttpError } from '../services/http';
 import { takeCheckoutEntry, trackEvent } from '../services/analytics';
@@ -34,8 +34,7 @@ import { OrderZaloConsentRow, useOrderZaloConsent } from '../components/checkout
 import { OrderConsent } from '../components/checkout/order-consent';
 import { PointsToggleRow, type PointsToggleNote } from '../components/checkout/points-toggle-row';
 import { VoucherSheet } from '../components/checkout/voucher-sheet';
-import { TransferPreview, warmBankPayment } from '../components/checkout/transfer-preview';
-import { getBankQr } from '../services/payment-api';
+import { ZALO_CHECKOUT_CONFIG_KEY, getZaloCheckoutConfig } from '../services/payment-api';
 import { COUPON_CHANGE_KEY, useCheckoutCoupon } from '../components/checkout/use-coupon-hint';
 import { normalizeTaxCode } from '@tubutree/app-core/commerce/tax-code';
 import { PICKUP_ATTACH_409_RE } from '@tubutree/app-core/waste-copy';
@@ -44,7 +43,7 @@ import { flashLimitNotice, isCartFixableError } from '@tubutree/app-core/commerc
 import { checkoutLineProblems, isPriceChangedError, priceChangedActions, priceChanges, type LineFix, type PriceLineInput } from '@tubutree/app-core/commerce/checkout-issues';
 import { giftTrialPlaceField, isGiftTrialError } from '@tubutree/app-core/commerce/gift-trial';
 import { clearContentTouch, contentSourceField } from '@tubutree/app-core/content/content-touch';
-import { checkoutPlaceHint, checkoutTotalText, markTransferOrderPlaced, paymentMethodCue, rememberRecentAddress } from '@tubutree/app-core/commerce/checkout-display';
+import { checkoutPlaceHint, checkoutTotalText, paymentMethodCue, rememberRecentAddress } from '@tubutree/app-core/commerce/checkout-display';
 import { draftAddressId, saveCheckoutDraft, takeCheckoutDraft, type CheckoutDraft } from '@tubutree/app-core/commerce/checkout-draft';
 import { CART_WAITING_KEY } from '@tubutree/app-core/cart-waiting';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
@@ -80,7 +79,8 @@ import { clearPendingPlace, loadPendingPlace, savePendingPlace } from '../utils/
 import {
   checkoutPoints,
   isInvoiceValid,
-  paymentMissingNote,
+  PAYMENT_MISSING_NOTE,
+  openPaymentMethods,
   paymentUnavailableReason,
   pickPaymentMethod,
   lockedPointsLabel,
@@ -122,6 +122,8 @@ const PREVIOUS_MAYBE_PLACED = 'Đơn trước có thể đã được tạo. Ki�
 const EventGiftCard = lazy(() => import('./event-wheel').then((m) => ({ default: m.EventGiftCard })));
 
 type PlaceBody = Parameters<typeof placeOrder>[0];
+
+const PAYMENT_LABEL: Record<string, string> = { COD: viCheckout.paymentCod };
 
 // Đang tính lại báo giá cho địa chỉ mới: giữ số cũ nhưng mờ đi, khoá Đặt hàng (placeLocked).
 const RECALC_DIM = { opacity: 0.5 } as const;
@@ -201,8 +203,6 @@ export default function CheckoutPage() {
     choiceRev.current += 1;
     setChoiceTick(choiceRev.current);
   };
-  // Đơn trả về theo yêu cầu đã gửi (có thể là đơn cũ được gửi lại), không theo radio đang chọn lúc phản hồi về.
-  const sentMethod = useRef('');
   // Bản sao của cờ đóng băng trong state: giỏ nạp lại thành rỗng thì form và nút Đặt hàng biến mất, màn giỏ trống phải còn lối gửi lại.
   const [maybePlaced, setMaybePlaced] = useState(false);
   const [placeNotice, setPlaceNotice] = useState<'unknown' | 'previous' | null>(null);
@@ -305,12 +305,8 @@ export default function CheckoutPage() {
   const selectionDead = !!itemIds && itemIds.length === 0;
 
   // Số dư PHẢI đọc từ query (được invalidate sau mọi thao tác tiền), KHÔNG từ auth store —
-  // store chỉ được nạp lại lúc mở app và sau khi đặt đơn, nên khách vừa nhận tiền vào Ví hoặc vừa
-  // tiêu Điểm Xanh trong Vườn Xanh sẽ thấy số cũ: hoặc không chọn được cách trả tiền mình vừa nạp,
-  // hoặc chọn được rồi bị BE từ chối "số dư không đủ" sau khi chờ spinner.
-  const walletQ = useQuery({ queryKey: ['wallet'], queryFn: getWallet, enabled: authed });
+  // store chỉ được nạp lại lúc mở app và sau khi đặt đơn, nên khách vừa tiêu Điểm Xanh trong Vườn Xanh sẽ thấy số cũ.
   const loyaltyQ = useQuery({ queryKey: ['loyalty'], queryFn: getLoyalty, enabled: authed });
-  const walletBalanceLive = walletQ.data?.walletBalance ?? user?.walletBalance ?? 0;
   // Điểm DÙNG ĐƯỢC, không phải số dư: điểm thường của đơn vừa giao còn trong hạn đổi/trả hoặc đang chờ xử
   // lý đổi/trả chưa tiêu được; điểm quy đổi (không hết hạn) luôn dùng được. Backend chia hai lô + kẹp theo
   // đúng số này khi báo giá và đặt đơn.
@@ -474,18 +470,20 @@ export default function CheckoutPage() {
   }, [focusTick]);
 
 
-  // Đơn 0đ: BE ép COD + xác nhận luôn (không thu tiền). Gửi đúng phương thức đó và không mở màn QR chuyển
-  // khoản cho khoản 0đ dù khách đã lỡ chọn chuyển khoản trước khi dùng điểm.
+  // Đơn 0đ: BE ép COD + xác nhận luôn (không thu tiền), không qua Checkout SDK.
   const zeroNote = quote.data ? zeroTotalNote(quote.data) : null;
   const paymentToSend = zeroNote ? 'COD' : payment;
 
-  // Cách thanh toán dùng được theo báo giá (máy chủ từ chối đặt đúng các cách nó khoá: hạn mức COD từng đơn, giỏ tách đơn D4)
-  // và số dư Ví mới nhất. Lựa chọn không còn dùng được thì đổi sang cách khác dùng được, hết cách thì bỏ chọn để khoá nút đặt.
+  // Máy chủ quyết cách trả tiền nào đang mở. Chưa có khoá Checkout SDK thì đơn có tiền không đặt được trong Mini App.
+  const zaloConfig = useQuery({ queryKey: ZALO_CHECKOUT_CONFIG_KEY, queryFn: getZaloCheckoutConfig, enabled: authed, staleTime: 60_000 }).data;
+  const zaloClosed = zaloConfig?.enabled === false;
+
+  // Máy chủ từ chối đặt đúng các cách nó khoá trong báo giá (hạn mức COD từng đơn): lựa chọn không còn dùng được thì đổi, hết cách thì khoá nút đặt.
   useEffect(() => {
     if (!quote.data) return;
-    const next = pickPaymentMethod(payment, quote.data, walletBalanceLive);
+    const next = pickPaymentMethod(payment, quote.data, openPaymentMethods(zaloConfig));
     if (next !== payment) setPayment(next);
-  }, [payment, quote.data, walletBalanceLive]);
+  }, [payment, quote.data, zaloConfig]);
 
   // Phễu thanh toán: `last` là bước xa nhất đã tới (như web), quay lại sửa địa chỉ sau khi đã bấm đặt vẫn tính là bỏ dở ở bước đặt.
   // `rank` là vị trí của bước trong CHECKOUT_STEPS (0 address_saved … 3 place_order_click), truyền thẳng số để gói Mini App không mang thêm mảng.
@@ -575,12 +573,10 @@ export default function CheckoutPage() {
           void queryClient.invalidateQueries({ queryKey: ['orders'] });
           return Promise.reject(new Error(PREVIOUS_MAYBE_PLACED));
         }
-        sentMethod.current = frozen.body.paymentMethod;
         return placeOrder(frozen.body, frozen.key);
       }
       const key = orderKeys.current.keyFor(body);
       attempt.current = { body, key, rev: choiceRev.current };
-      sentMethod.current = body.paymentMethod;
       return placeOrder(body, key);
     },
     onSuccess: (o) => {
@@ -601,9 +597,6 @@ export default function CheckoutPage() {
         void queryClient.invalidateQueries({ queryKey: ['waste'] });
         void queryClient.invalidateQueries({ queryKey: [PICKUP_OPTIONS_KEY] });
       }
-      // Thanh toán WALLET trừ walletBalance và sử dụng điểm cộng/trừ pointsBalance ở BE;
-      // staleTime=60s global → wallet/profile sẽ stale 60s nếu không invalidate → user thấy số cũ.
-      void queryClient.invalidateQueries({ queryKey: ['wallet'] });
       // Điểm Xanh đọc từ ['loyalty'] (nguồn số dư dùng ở chính màn này) — đơn vừa tiêu/tích điểm.
       void queryClient.invalidateQueries({ queryKey: ['loyalty'] });
       void queryClient.invalidateQueries({ queryKey: ['me'] });
@@ -613,13 +606,10 @@ export default function CheckoutPage() {
       setPlaceNotice(null);
       clearCheckoutSelection(); // lựa chọn của đơn vừa đặt không được dính sang đơn sau
       autoCoupon.forget();
-      // Chuyển khoản: sang màn VietQR để khách quét trả ngay (Pancake đối soát → tự xác nhận).
       if (addressId) rememberRecentAddress(browserStorage(), addressId, user?.id);
-      if ((o.paymentMethod ?? sentMethod.current) === 'BANK_TRANSFER') {
-        // Gọi QR ngay, song song với việc chuyển màn: màn QR dùng chung khoá ['bank-qr', mã] nên nhận đúng lời gọi đang chạy, không gọi lần hai.
-        markTransferOrderPlaced(o.code, Date.now());
-        void queryClient.prefetchQuery({ queryKey: ['bank-qr', o.code], queryFn: () => getBankQr(o.code) });
-        navigate(`/bank-payment/${o.code}`, { replace: true });
+      // Đơn có tiền chờ khách xác nhận ở Checkout SDK của Zalo; đơn 0đ đã xác nhận xong nên hiện màn thành công ngay.
+      if (o.status === 'PENDING_PAYMENT') {
+        navigate(`/zalo-payment/${o.code}`, { replace: true, state: { placed: o } });
         return;
       }
       setPlaced(o);
@@ -848,7 +838,6 @@ export default function CheckoutPage() {
     );
   }
 
-  const walletBalance = walletBalanceLive;
   // Lý do THẬT khiến "Đặt hàng" không bấm được (chưa chọn địa chỉ / quote chưa sẵn sàng / hoá đơn
   // VAT chưa hợp lệ / chưa có cách thanh toán dùng được) — KHÔNG gồm order.isPending/submitting: 2 cờ đó là trạng thái ĐANG XỬ LÝ, đã
   // truyền riêng qua Button's `loading` bên dưới. Button (Task 10, components/ui/button.tsx) tự
@@ -867,22 +856,14 @@ export default function CheckoutPage() {
   const formBlocked = !addressId || !invoiceValid || flowerBad;
   // Đang lưu quà 0đ: đơn gửi lúc này mang quà cũ trong khi giỏ đã đổi, máy chủ trả 409; chờ lưu xong và báo giá mới về.
   const placeLocked =
-    hasLineProblem || giftChoice.isPending || autoCoupon.busy || couponChanging || (!!addressId && (!quote.isSuccess || quote.isFetching || recalculating || (!zeroNote && payment === '')));
+    hasLineProblem || giftChoice.isPending || autoCoupon.busy || couponChanging || (!!addressId && (!quote.isSuccess || quote.isFetching || recalculating || (!zeroNote && (payment === '' || zaloClosed))));
 
   // Chưa có báo giá (chưa chọn địa chỉ) thì chưa biết tổng đơn → chưa khoá, chưa có lý do.
-  const paymentMethods = [
-    { value: 'COD', label: viCheckout.paymentCod },
-    // Mini không có ZALOPAY: bản gửi duyệt không tích hợp Checkout SDK (Zalo từ chối bản có SDK mà chưa ghi nhận thanh toán qua SDK).
-    { value: 'BANK_TRANSFER', label: viCheckout.paymentBank },
-    { value: 'WALLET', label: viCheckout.paymentWallet(formatVnd(walletBalance)) },
-  ]
-    // Ví chỉ trả được cả đơn: số dư 0đ thì khách không làm gì được với dòng này. Ví âm vẫn hiện (khoá, kèm lý do) để khách biết vì sao không dùng được.
-    .filter((m) => m.value !== 'WALLET' || walletBalance !== 0)
-    .map((m) => {
-    const hint = quote.isSuccess ? paymentUnavailableReason(m.value, quote.data, walletBalance) : null;
-    return { ...m, hint, disabled: hint !== null, cue: paymentMethodCue(m.value) };
+  const paymentMethods = openPaymentMethods(zaloConfig).map((value) => {
+    const hint = quote.isSuccess ? paymentUnavailableReason(value, quote.data) : null;
+    return { value, label: PAYMENT_LABEL[value], hint, disabled: hint !== null, cue: paymentMethodCue(value) };
   });
-  const paymentNote = quote.isSuccess && !zeroNote && payment === '' ? paymentMissingNote(quote.data, walletBalance) : null;
+  const paymentNote = zeroNote ? null : zaloClosed ? fillCopy('zaloCod.unavailable') : quote.isSuccess && payment === '' ? PAYMENT_MISSING_NOTE : null;
   // Mỗi nơi giao thành một đơn riêng (D4): chia danh sách món và phí giao theo kiện máy chủ báo.
   const shipments = quote.data?.shipments ?? [];
   const split = shipments.length > 1 || shipments.some((sh) => sh.fulfiller.kind === 'MERCHANT');
@@ -1261,7 +1242,6 @@ export default function CheckoutPage() {
               // Chạm lại đúng cách đang chọn không phải là đổi lựa chọn: không được mở băng của lần đặt chưa rõ kết quả.
               if (m.value !== payment) {
                 funnelStep('payment_method_selected', 2, m.value);
-                if (m.value === 'BANK_TRANSFER') warmBankPayment();
                 chosen(setPayment)(m.value);
               }
             }}
@@ -1300,7 +1280,6 @@ export default function CheckoutPage() {
               )}
             </Box>
           </Box>
-          {m.value === 'BANK_TRANSFER' && payment === 'BANK_TRANSFER' && <TransferPreview total={quote.isError ? null : (quote.data?.total ?? null)} dim={recalculating} />}
           </Fragment>
         ))}
         {paymentNote && (

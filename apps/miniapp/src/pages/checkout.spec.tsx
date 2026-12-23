@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, waitFor, within, act } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within, act, cleanup } from '@testing-library/react';
 import { HttpError } from '../services/http';
 import { QueryClient, QueryClientProvider, onlineManager } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
@@ -31,7 +31,8 @@ const mocks = vi.hoisted(() => ({
   getCoupons: vi.fn().mockResolvedValue([]),
   getCheckoutPickupOptions: vi.fn(),
   coreGet: vi.fn(),
-  getBankQr: vi.fn(),
+  // Thân hàm mặc định; `vi.clearAllMocks` giữ nguyên nó.
+  getZaloConfig: vi.fn(async (): Promise<{ enabled: boolean; methods?: string[] }> => ({ enabled: true, methods: ['COD'] })),
   publicConfig: { isLoaded: true, waste: { enabled: true, dropoff: true, mailin: true, pickup: false }, orderZaloEnabled: false as boolean, giftWrapEnabled: false as boolean },
   user: { id: 'u1', fullName: 'Long', phone: '0900000000' as string | null, walletBalance: 0, pointsBalance: 0, pointsConvertedBalance: 0 },
   sfCtx: { slug: null as string | null, referralCode: null as string | null, kind: 'ctv' as 'ctv' | 'brand', referralEligible: null as boolean | null, linkCode: null as string | null },
@@ -106,8 +107,8 @@ vi.mock('../components/checkout/voucher-sheet', () => ({
   },
 }));
 vi.mock('../services/payment-api', () => ({
-  getBankQr: (...a: unknown[]) => mocks.getBankQr(...a),
-  // Không đặt giá trị thì coi như máy chủ chưa bật thanh toán Zalo.
+  ZALO_CHECKOUT_CONFIG_KEY: ['zalo-checkout-config'],
+  getZaloCheckoutConfig: () => mocks.getZaloConfig(),
 }));
 vi.mock('../components/checkout/order-success', () => ({ OrderSuccess: () => <div data-testid="order-success" /> }));
 vi.mock('../services/zmp-bridge', async (orig) => ({ ...(await orig<Record<string, unknown>>()), callPhone: mocks.callPhone }));
@@ -175,6 +176,15 @@ async function placeOrderClick() {
   fireEvent.click(btn);
   await waitFor(() => expect(mocks.placeOrder).toHaveBeenCalledTimes(1));
   return mocks.placeOrder.mock.calls[0]![0] as Record<string, unknown>;
+}
+
+const SECOND_ADDRESS = { ...ADDRESS, id: 'a2', recipient: 'Bình', street: '9 Hai Bà Trưng', isDefault: false };
+
+/** Một lựa chọn khách tự đổi được trên màn (Mini chỉ còn một cách trả tiền nên dùng địa chỉ). */
+async function switchToSecondAddress() {
+  fireEvent.click(await screen.findByRole('button', { name: /Đổi địa chỉ giao hàng/ }));
+  fireEvent.click(await screen.findByRole('radio', { name: /Bình/ }));
+  await waitFor(() => expect(screen.getByTestId('checkout-address-row')).toHaveTextContent('Bình'));
 }
 
 describe('CheckoutPage — mã giới thiệu CTV (C-020)', () => {
@@ -455,7 +465,7 @@ describe('CheckoutPage — đơn đầu: xin tên + SĐT Zalo để điền sẵ
   });
 });
 
-describe('CheckoutPage — Ví bị mờ phải nói lý do, số điểm có dấu nghìn (C-080)', () => {
+describe('CheckoutPage — một cách trả tiền (COD), số điểm có dấu nghìn (C-080)', () => {
   const BIG_QUOTE = { ...QUOTE, subtotal: 778_000, total: 798_000 };
 
   beforeEach(() => {
@@ -480,61 +490,15 @@ describe('CheckoutPage — Ví bị mờ phải nói lý do, số điểm có d�
     mocks.getLoyalty.mockResolvedValue({ pointsBalance: 0 });
   });
 
-  it('số dư Ví Tubu không đủ tổng đơn → dòng Ví bị khoá, có lý do + số tiền còn thiếu', async () => {
+  it('chỉ có một cách trả tiền là COD, kể cả khi số dư Ví còn: không chuyển khoản, không Ví, không TubuXu', async () => {
     renderPage();
-    expect(await screen.findByText('Số dư chưa đủ, cần thêm 668.000đ')).toBeInTheDocument();
-    expect(screen.getByRole('radio', { name: /Ví Tubu/ })).toHaveAttribute('aria-disabled', 'true');
-  });
-
-  it('Ví đang âm (hoa hồng đơn trả bị thu hồi) → dòng Ví vẫn hiện, bị khoá, lý do nói rõ số âm và cách xử lý', async () => {
-    mocks.getWallet.mockResolvedValue({ walletBalance: -50_000 });
-    renderPage();
-    expect(await screen.findByText('Ví Tubu (-50.000đ)')).toBeInTheDocument();
-    expect(await screen.findByText(/Số dư Ví Tubu đang âm 50\.000đ do thu hồi hoa hồng đơn trả hàng/)).toBeInTheDocument();
-    expect(screen.getByRole('radio', { name: /Ví Tubu/ })).toHaveAttribute('aria-disabled', 'true');
-  });
-
-  it('chỉ còn ba cách thanh toán: COD, chuyển khoản, Ví Tubu — không có TubuXu (Q-26, PD-3)', async () => {
-    renderPage();
-    await screen.findByText('Ví Tubu (130.000đ)');
+    const cod = await screen.findByRole('radio', { name: 'Thanh toán khi nhận hàng (COD)' });
+    await waitFor(() => expect(cod).toHaveAttribute('aria-checked', 'true'));
     // Chữ nhìn thấy gồm cả dòng phụ dưới tên; tên đọc của radio vẫn chỉ là tên cách thanh toán.
     expect(within(paymentBox()).getAllByRole('radio').map((r) => r.textContent)).toEqual([
       `Thanh toán khi nhận hàng (COD)${fillCopy('checkout.payCueCod')}`,
-      `Chuyển khoản ngân hàng${fillCopy('checkout.payCueBank')}`,
-      expect.stringMatching(/^Ví Tubu \(130\.000đ\)/),
     ]);
-    expect(within(paymentBox()).getByRole('radio', { name: 'Thanh toán khi nhận hàng (COD)' })).toBeInTheDocument();
-    expect(screen.queryByRole('radio', { name: /TubuXu/ })).toBeNull();
-    expect(document.body.textContent ?? '').not.toMatch(/TubuXu|(?<![\p{L}_])xu(?![\p{L}_])/iu);
-  });
-
-  it('số tiền trong nhãn có dấu nghìn: "Ví Tubu (130.000đ)"', async () => {
-    renderPage();
-    expect(await screen.findByText('Ví Tubu (130.000đ)')).toBeInTheDocument();
-  });
-
-  it('lý do KHÔNG bị làm mờ theo dòng (chữ phải đọc được): không có tổ tiên nào của lý do có opacity < 1', async () => {
-    renderPage();
-    const hint = await screen.findByText('Số dư chưa đủ, cần thêm 668.000đ');
-    for (let el: HTMLElement | null = hint; el && el !== document.body; el = el.parentElement) {
-      const o = el.style.opacity;
-      expect(o === '' || Number(o) === 1).toBe(true);
-    }
-  });
-
-  it('Ví đủ tiền → không có lý do, Ví chọn được', async () => {
-    mocks.getWallet.mockResolvedValue({ walletBalance: 900_000 });
-    renderPage();
-    expect(await screen.findByText('Ví Tubu (900.000đ)')).toBeInTheDocument();
-    expect(screen.queryByText(/cần thêm/)).not.toBeInTheDocument();
-    expect(screen.getByRole('radio', { name: /Ví Tubu/ })).toHaveAttribute('aria-disabled', 'false');
-  });
-
-  it('chưa có báo giá (chưa có địa chỉ) → chưa khoá, chưa có lý do', async () => {
-    mocks.getAddresses.mockResolvedValue([]);
-    renderPage();
-    await screen.findByText('Thêm địa chỉ mới');
-    expect(screen.queryByText(/Số dư chưa đủ/)).not.toBeInTheDocument();
+    expect(document.body.textContent ?? '').not.toMatch(/Ví Tubu|Chuyển khoản|TubuXu|(?<![\p{L}_])xu(?![\p{L}_])/iu);
   });
 
   it('Điểm Xanh: một dòng "Dùng 48 Điểm Xanh (-48đ)" thay vì "48/65000"; phần đang giữ nằm trong tấm ⓘ', async () => {
@@ -693,16 +657,19 @@ describe('CheckoutPage — Điểm Xanh hai lô và đơn 0đ (PD-3)', () => {
       expect(within(paymentBox()).queryAllByRole('radio')).toHaveLength(0);
     });
 
-    it('đã chọn chuyển khoản rồi mới dùng điểm phủ hết đơn → gửi COD, KHÔNG sang màn QR chuyển khoản 0đ', async () => {
+    it('đơn 0đ máy chủ trả CONFIRMED → màn đặt hàng thành công, không sang màn xác nhận Zalo, kể cả khi Zalo chưa mở', async () => {
+      mocks.getZaloConfig.mockResolvedValueOnce({ enabled: false, methods: [] });
       mocks.getLoyalty.mockResolvedValue({ pointsBalance: 0, pointsConvertedBalance: 50, redeemablePoints: 0 });
       mocks.checkoutQuote.mockImplementation(async (_a: string, pts: number) => (pts > 0 ? ZERO : QUOTE));
+      mocks.placeOrder.mockResolvedValue({ id: 'o1', code: 'TT001', status: 'CONFIRMED', paymentMethod: 'COD' });
       renderPage();
-      fireEvent.click(await screen.findByRole('radio', { name: /Chuyển khoản ngân hàng/ }));
       fireEvent.click(await pointsSwitch('Dùng 50 Điểm Xanh (-50đ)'));
       await screen.findByText(/Đơn đã được trả đủ bằng Điểm Xanh/);
       const body = await placeOrderClick();
       expect(body.paymentMethod).toBe('COD');
-      expect(mocks.navigate).not.toHaveBeenCalledWith(expect.stringContaining('/bank-payment'), expect.anything());
+      expect(await screen.findByTestId('order-success')).toBeInTheDocument();
+      expect(mocks.navigate).not.toHaveBeenCalledWith(expect.stringContaining('/zalo-payment'), expect.anything());
+      expect(screen.queryByText(fillCopy('zaloCod.unavailable'))).toBeNull();
     });
 
     it('review C2: đơn 0đ gửi cờ quotedZeroTotal để BE từ chối nếu lúc đặt tổng không còn 0đ (không tạo COD khách không chọn)', async () => {
@@ -1124,7 +1091,7 @@ describe('CheckoutPage — hàng chọn không chứa phần tử focus được
     await screen.findByText('Phương thức thanh toán');
     await pointsSwitch();
     const rows = container.querySelectorAll('[role="radio"], [role="checkbox"], [role="switch"]');
-    expect(rows.length).toBeGreaterThanOrEqual(4);
+    expect(rows.length).toBeGreaterThanOrEqual(3);
     expect(findNestedInteractive(container).map(describeNested)).toEqual([]);
   });
 
@@ -1143,16 +1110,6 @@ describe('CheckoutPage — hàng chọn không chứa phần tử focus được
     } finally {
       mocks.publicConfig.giftWrapEnabled = false;
     }
-  });
-
-  it('bấm chấm chọn bên trong hàng vẫn chọn đúng một lần (click nổi lên hàng cha, không bắn đôi)', async () => {
-    renderPage();
-    const box = await waitFor(() => paymentBox());
-    const rows = within(box).getAllByRole('radio');
-    const second = rows.find((r) => r.getAttribute('aria-checked') === 'false')!;
-    fireEvent.click(second.querySelector('input')!);
-    await waitFor(() => expect(second).toHaveAttribute('aria-checked', 'true'));
-    expect(within(box).getAllByRole('radio').filter((r) => r.getAttribute('aria-checked') === 'true')).toHaveLength(1);
   });
 });
 
@@ -1425,13 +1382,11 @@ describe('CheckoutPage — tách đơn theo nơi giao (D4)', () => {
     expect(screen.queryByTestId('zone-delivery-notes')).toBeNull();
   });
 
-  it('chuyển khoản bị máy chủ khoá: dòng bị vô hiệu kèm đúng lý do; đặt hàng gửi COD', async () => {
+  it('giỏ tách đơn, máy chủ khoá chuyển khoản: Mini chỉ bày COD, không nhắc gì tới chuyển khoản; đặt hàng gửi COD', async () => {
     renderPage();
-    const bank = await screen.findByRole('radio', { name: /Chuyển khoản ngân hàng/ });
-    await waitFor(() => expect(bank).toHaveAttribute('aria-disabled', 'true'));
-    expect(document.getElementById(bank.getAttribute('aria-describedby')!)!.textContent).toBe(BLOCK_REASON);
-    fireEvent.click(bank);
-    expect(bank).toHaveAttribute('aria-checked', 'false');
+    await screen.findByRole('radio', { name: /Thanh toán khi nhận hàng/ });
+    expect(screen.queryByRole('radio', { name: /Chuyển khoản ngân hàng/ })).toBeNull();
+    expect(screen.queryByText(BLOCK_REASON)).toBeNull();
     const body = await placeOrderClick();
     expect(body.paymentMethod).toBe('COD');
   });
@@ -1460,14 +1415,12 @@ describe('CheckoutPage — tách đơn theo nơi giao (D4)', () => {
     const response = { status: 400, data: { statusCode: 400, code: 'PAYMENT_METHOD_NOT_ALLOWED', message: BLOCK_REASON } };
     mocks.placeOrder.mockRejectedValueOnce(new HttpError('Bad Request', 'ERR_BAD_REQUEST', response));
     renderPage();
-    const bank = await screen.findByRole('radio', { name: /Chuyển khoản ngân hàng/ });
-    await waitFor(() => expect(bank).not.toHaveAttribute('aria-disabled', 'true'));
-    fireEvent.click(bank);
-    await waitFor(() => expect(bank).toHaveAttribute('aria-checked', 'true'));
+    const cod = await screen.findByRole('radio', { name: /Thanh toán khi nhận hàng/ });
+    await waitFor(() => expect(cod).toHaveAttribute('aria-checked', 'true'));
 
     changed = true;
     const body = await placeOrderClick();
-    expect(body.paymentMethod).toBe('BANK_TRANSFER');
+    expect(body.paymentMethod).toBe('COD');
     await waitFor(() => expect(mocks.openSnackbar).toHaveBeenCalledWith({ text: BLOCK_REASON, type: 'error' }));
     const shop = await screen.findByRole('region', { name: 'Mật ong Linh giao' });
     await waitFor(() => expect(shop.textContent).toContain('Mật ong rừng'));
@@ -1490,12 +1443,8 @@ describe('CheckoutPage — tách đơn theo nơi giao (D4)', () => {
 describe('CheckoutPage — COD theo từng đơn, báo giá quyết định phương thức dùng được (R4-CHECKOUT-2)', () => {
   const COD_OVER =
     'Thanh toán khi nhận hàng (COD) chỉ nhận đơn tối đa 5.000.000đ, đơn này là 5.400.000đ. Vui lòng chuyển khoản hoặc trả bằng Ví Tubu.';
-  const COD_SPLIT_OVER =
-    'Thanh toán khi nhận hàng (COD) chỉ nhận mỗi đơn tối đa 5.000.000đ, mà đơn do Tubu Tree giao là 5.400.000đ. Bạn có thể trả bằng Ví Tubu nếu số dư đủ, hoặc đặt riêng phần hàng Tubu Tree giao để chuyển khoản.';
-  const SPLIT = 'Đơn gồm hàng do nhiều nơi giao nên chỉ thanh toán được khi nhận hàng (COD) hoặc bằng Ví Tubu.';
-  const NONE = 'Đơn này chưa có cách thanh toán dùng được. Xem hướng dẫn dưới từng cách thanh toán ở trên.';
-  const PICK = 'Chọn một cách thanh toán cho đơn này để đặt hàng.';
-  const BOTH_BLOCKED = { ...QUOTE, total: 5_600_000, blockedPaymentMethods: { COD: COD_SPLIT_OVER, BANK_TRANSFER: SPLIT } };
+  const NONE = 'Đơn này chưa đặt được. Xem hướng dẫn ngay phía trên.';
+  const PLACED = { id: 'o1', code: 'TT001', status: 'PENDING_PAYMENT', paymentMethod: 'COD' };
 
   beforeEach(() => {
     mocks.publicConfig.waste.pickup = false;
@@ -1517,19 +1466,50 @@ describe('CheckoutPage — COD theo từng đơn, báo giá quyết định phư
   const placeButton = async () => (await screen.findByText(/(Đặt hàng|Thử lại) · /)).closest('button')!;
   const describedBy = (el: HTMLElement) => document.getElementById(el.getAttribute('aria-describedby')!)!.textContent;
 
-  it('COD bị khoá: dòng COD vô hiệu kèm đúng lý do máy chủ, tự chọn chuyển khoản, đặt hàng gửi BANK_TRANSFER', async () => {
+  it('COD bị khoá: dòng COD vô hiệu kèm đúng lý do máy chủ, không còn cách nào, nút đặt hàng khoá và nói rõ', async () => {
     mocks.checkoutQuote.mockResolvedValue({ ...QUOTE, total: 5_400_000, blockedPaymentMethods: { COD: COD_OVER } });
     renderPage();
     const cod = await screen.findByRole('radio', { name: /^Thanh toán khi nhận hàng/ });
     await waitFor(() => expect(cod).toHaveAttribute('aria-disabled', 'true'));
     expect(describedBy(cod)).toBe(COD_OVER);
-    await waitFor(() => expect(screen.getByRole('radio', { name: /^Chuyển khoản ngân hàng/ })).toHaveAttribute('aria-checked', 'true'));
+    expect(await screen.findByText(NONE)).toBeInTheDocument();
     expect(cod).toHaveAttribute('aria-checked', 'false');
-    const body = await placeOrderClick();
-    expect(body.paymentMethod).toBe('BANK_TRANSFER');
+    expect(await placeButton()).toBeDisabled();
+    fireEvent.click(await placeButton());
+    expect(mocks.placeOrder).not.toHaveBeenCalled();
   });
 
-  it('máy chủ từ chối cách đang chọn lúc đặt (PAYMENT_METHOD_NOT_ALLOWED) → báo lỗi, tải lại báo giá, khoá COD và tự chọn chuyển khoản; đặt lại gửi BANK_TRANSFER (R7 review #4)', async () => {
+  it('đơn có tiền về PENDING_PAYMENT + COD → sang màn xác nhận Zalo, mang theo đơn vừa đặt, không hiện màn thành công', async () => {
+    mocks.checkoutQuote.mockResolvedValue(QUOTE);
+    mocks.placeOrder.mockResolvedValue(PLACED);
+    renderPage();
+    const body = await placeOrderClick();
+    expect(body.paymentMethod).toBe('COD');
+    await waitFor(() => expect(mocks.navigate).toHaveBeenCalledWith('/zalo-payment/TT001', { replace: true, state: { placed: PLACED } }));
+    expect(screen.queryByTestId('order-success')).toBeNull();
+  });
+
+  it('máy chủ chưa mở Checkout SDK (enabled: false): câu báo chưa đặt được, nút đặt hàng khoá', async () => {
+    mocks.getZaloConfig.mockResolvedValueOnce({ enabled: false, methods: ['COD'] });
+    mocks.checkoutQuote.mockResolvedValue(QUOTE);
+    renderPage();
+    expect(await screen.findByText(fillCopy('zaloCod.unavailable'))).toBeInTheDocument();
+    expect(await placeButton()).toBeDisabled();
+    fireEvent.click(await placeButton());
+    expect(mocks.placeOrder).not.toHaveBeenCalled();
+  });
+
+  it('hỏi cấu hình bị lỗi: không khoá, vẫn đặt COD được (máy chủ vẫn chặn khi chưa mở)', async () => {
+    mocks.getZaloConfig.mockRejectedValueOnce(new Error('mạng'));
+    mocks.checkoutQuote.mockResolvedValue(QUOTE);
+    renderPage();
+    await waitFor(() => expect(mocks.getZaloConfig).toHaveBeenCalled());
+    const body = await placeOrderClick();
+    expect(body.paymentMethod).toBe('COD');
+    expect(screen.queryByText(fillCopy('zaloCod.unavailable'))).toBeNull();
+  });
+
+  it('máy chủ từ chối cách đang chọn lúc đặt (PAYMENT_METHOD_NOT_ALLOWED) → báo lỗi, tải lại báo giá, khoá COD và nút đặt hàng (R7 review #4)', async () => {
     let blocked = false;
     mocks.checkoutQuote.mockImplementation(async () => (blocked ? { ...QUOTE, blockedPaymentMethods: { COD: COD_OVER } } : QUOTE));
     const response = { status: 400, data: { statusCode: 400, code: 'PAYMENT_METHOD_NOT_ALLOWED', message: COD_OVER } };
@@ -1548,49 +1528,9 @@ describe('CheckoutPage — COD theo từng đơn, báo giá quyết định phư
     await waitFor(() => expect(mocks.checkoutQuote.mock.calls.length).toBeGreaterThan(quotesBefore));
     await waitFor(() => expect(cod).toHaveAttribute('aria-disabled', 'true'));
     expect(describedBy(cod)).toBe(COD_OVER);
-    await waitFor(() => expect(screen.getByRole('radio', { name: /^Chuyển khoản ngân hàng/ })).toHaveAttribute('aria-checked', 'true'));
-
-    fireEvent.click(await placeButton());
-    await waitFor(() => expect(mocks.placeOrder).toHaveBeenCalledTimes(2));
-    expect(mocks.placeOrder.mock.calls[1]![0]).toMatchObject({ paymentMethod: 'BANK_TRANSFER' });
-  });
-
-  it('R-28: số dư Ví 0đ thì ẩn dòng Ví Tubu, không hiện câu "cần thêm"', async () => {
-    mocks.getWallet.mockResolvedValue({ walletBalance: 0 });
-    renderPage();
-    await screen.findByRole('radio', { name: /^Thanh toán khi nhận hàng/ });
-    expect(screen.queryByRole('radio', { name: /^Ví Tubu/ })).toBeNull();
-    expect(screen.queryByText(/Số dư chưa đủ/)).toBeNull();
-  });
-
-  it('COD và chuyển khoản đều khoá, Ví thiếu: không phương thức nào được chọn, nút đặt hàng khoá, nói rõ chưa có cách thanh toán', async () => {
-    mocks.getWallet.mockResolvedValue({ walletBalance: 1_000 });
-    mocks.checkoutQuote.mockResolvedValue(BOTH_BLOCKED);
-    renderPage();
     expect(await screen.findByText(NONE)).toBeInTheDocument();
-    for (const name of [/^Thanh toán khi nhận hàng/, /^Chuyển khoản ngân hàng/, /^Ví Tubu/]) {
-      const row = screen.getByRole('radio', { name });
-      expect(row).toHaveAttribute('aria-disabled', 'true');
-      expect(row).toHaveAttribute('aria-checked', 'false');
-    }
     expect(await placeButton()).toBeDisabled();
-    fireEvent.click(await placeButton());
-    expect(mocks.placeOrder).not.toHaveBeenCalled();
-  });
-
-  it('COD và chuyển khoản đều khoá, Ví đủ: không tự trừ Ví, nhắc chọn; khách chọn Ví thì đặt được và gửi WALLET', async () => {
-    mocks.getWallet.mockResolvedValue({ walletBalance: 9_000_000 });
-    mocks.checkoutQuote.mockResolvedValue(BOTH_BLOCKED);
-    renderPage();
-    expect(await screen.findByText(PICK)).toBeInTheDocument();
-    const wallet = screen.getByRole('radio', { name: /^Ví Tubu/ });
-    expect(wallet).toHaveAttribute('aria-checked', 'false');
-    expect(await placeButton()).toBeDisabled();
-    fireEvent.click(wallet);
-    await waitFor(() => expect(wallet).toHaveAttribute('aria-checked', 'true'));
-    expect(screen.queryByText(PICK)).toBeNull();
-    const body = await placeOrderClick();
-    expect(body.paymentMethod).toBe('WALLET');
+    expect(mocks.placeOrder).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -1629,13 +1569,14 @@ describe('CheckoutPage — bấm lại sau lỗi mạng không đặt đơn th�
     expect(k2).toBe(k1);
   });
 
-  it('lỗi 5xx rồi bấm lại → cùng key; đổi cách thanh toán rồi bấm → key mới', async () => {
+  it('lỗi 5xx rồi bấm lại → cùng key; đổi địa chỉ rồi bấm → key mới', async () => {
     const response = { status: 502, data: { message: 'Bad Gateway' } };
+    mocks.getAddresses.mockResolvedValue([ADDRESS, SECOND_ADDRESS]);
     mocks.placeOrder.mockRejectedValue(new HttpError('Bad Gateway', 'ERR_BAD_RESPONSE', response));
     renderPage();
     await clickPlace(1);
     await clickPlace(2);
-    fireEvent.click(within(paymentBox()).getByRole('radio', { name: /Chuyển khoản ngân hàng/ }));
+    await switchToSecondAddress();
     // Khách tự đổi lựa chọn sau lần chưa rõ kết quả: lần bấm đầu chỉ nhắc kiểm tra Đơn hàng, lần sau mới đặt đơn mới.
     fireEvent.click(await screen.findByText(/(Đặt hàng|Thử lại) · /));
     await waitFor(() => expect(mocks.openSnackbar).toHaveBeenCalledWith({ text: 'Đơn trước có thể đã được tạo. Kiểm tra mục Đơn hàng trước khi đặt lại.', type: 'error' }));
@@ -2228,31 +2169,36 @@ describe('CheckoutPage — đóng băng yêu cầu sau lần đặt chưa rõ k�
     await waitFor(() => expect(btn.closest('button')).not.toBeDisabled());
   }
 
-  it('lỗi mạng, ví/báo giá nạp lại làm phương thức tự đổi: bấm lại gửi đúng body và Idempotency-Key cũ', async () => {
+  it('lỗi mạng, báo giá nạp lại khoá COD rồi mở lại: phương thức tự đổi không tính là đổi lựa chọn, bấm lại gửi đúng body và Idempotency-Key cũ', async () => {
     mocks.placeOrder.mockRejectedValueOnce(networkError()).mockResolvedValueOnce({ id: 'o1', code: 'TT001' });
     mount();
     await click(1);
     mocks.checkoutQuote.mockResolvedValue({ ...QUOTE, total: 75_000, blockedPaymentMethods: { COD: COD_OVER } });
     await qc.invalidateQueries({ queryKey: ['quote'] });
-    await waitFor(() => expect(screen.getByRole('radio', { name: /^Chuyển khoản ngân hàng/ })).toHaveAttribute('aria-checked', 'true'));
+    const cod = screen.getByRole('radio', { name: /^Thanh toán khi nhận hàng/ });
+    await waitFor(() => expect(cod).toHaveAttribute('aria-checked', 'false'));
+    mocks.checkoutQuote.mockResolvedValue({ ...QUOTE, total: 75_000 });
+    await qc.invalidateQueries({ queryKey: ['quote'] });
+    await waitFor(() => expect(cod).toHaveAttribute('aria-checked', 'true'));
     await click(2);
     expect(mocks.placeOrder.mock.calls[1]![0]).toEqual(mocks.placeOrder.mock.calls[0]![0]);
     expect(mocks.placeOrder.mock.calls[1]![1]).toBe(mocks.placeOrder.mock.calls[0]![1]);
     expect(await screen.findByTestId('order-success')).toBeInTheDocument();
   });
 
-  it('lỗi mạng rồi khách tự đổi phương thức: chặn một lần kèm lời nhắc kiểm tra Đơn hàng, bấm sau gửi đơn mới với key mới', async () => {
+  it('lỗi mạng rồi khách tự đổi địa chỉ: chặn một lần kèm lời nhắc kiểm tra Đơn hàng, bấm sau gửi đơn mới với key mới', async () => {
+    mocks.getAddresses.mockResolvedValue([ADDRESS, SECOND_ADDRESS]);
     mocks.placeOrder.mockRejectedValueOnce(networkError()).mockResolvedValue({ id: 'o2', code: 'TT002' });
     mount();
     await click(1);
-    fireEvent.click(within(paymentBox()).getByRole('radio', { name: /Chuyển khoản ngân hàng/ }));
+    await switchToSecondAddress();
     fireEvent.click(await screen.findByText(/(Đặt hàng|Thử lại) · /));
     await waitFor(() => expect(mocks.openSnackbar).toHaveBeenCalledWith({ text: PREVIOUS, type: 'error' }));
     expect(mocks.placeOrder).toHaveBeenCalledTimes(1);
     await click(2);
     const [first, second] = mocks.placeOrder.mock.calls;
     expect(second![1]).not.toBe(first![1]);
-    expect(second![0]).toMatchObject({ paymentMethod: 'BANK_TRANSFER' });
+    expect(second![0]).toMatchObject({ addressId: 'a2' });
   });
 
   it('lỗi mạng rồi khách chạm lại đúng phương thức đang chọn: không mở băng, bấm lại gửi đúng body và key cũ, không báo PREVIOUS', async () => {
@@ -2278,10 +2224,11 @@ describe('CheckoutPage — đóng băng yêu cầu sau lần đặt chưa rõ k�
   });
 
   it('chặn PREVIOUS: khối báo cố định nói bấm lần nữa sẽ đặt đơn mới, có lối sang Đơn hàng', async () => {
+    mocks.getAddresses.mockResolvedValue([ADDRESS, SECOND_ADDRESS]);
     mocks.placeOrder.mockRejectedValueOnce(networkError());
     mount();
     await click(1);
-    fireEvent.click(within(paymentBox()).getByRole('radio', { name: /Chuyển khoản ngân hàng/ }));
+    await switchToSecondAddress();
     fireEvent.click(await screen.findByText(/(Đặt hàng|Thử lại) · /));
     const notice = await screen.findByTestId('place-notice');
     await waitFor(() => expect(notice).toHaveTextContent('bấm Đặt hàng lần nữa để đặt đơn mới với lựa chọn hiện tại'));
@@ -2302,13 +2249,14 @@ describe('CheckoutPage — đóng băng yêu cầu sau lần đặt chưa rõ k�
       .mockRejectedValueOnce(networkError())
       .mockRejectedValueOnce(apiError(400, 'TOTAL_CHANGED', 'Tổng đơn đã thay đổi.'))
       .mockResolvedValue({ id: 'o3', code: 'TT003' });
+    mocks.getAddresses.mockResolvedValue([ADDRESS, SECOND_ADDRESS]);
     mount();
     await click(1);
     await click(2);
-    fireEvent.click(within(paymentBox()).getByRole('radio', { name: /Chuyển khoản ngân hàng/ }));
+    await switchToSecondAddress();
     await click(3);
     expect(mocks.openSnackbar).not.toHaveBeenCalledWith({ text: PREVIOUS, type: 'error' });
-    expect(mocks.placeOrder.mock.calls[2]![0]).toMatchObject({ paymentMethod: 'BANK_TRANSFER' });
+    expect(mocks.placeOrder.mock.calls[2]![0]).toMatchObject({ addressId: 'a2' });
   });
 
   it('401 khi gửi lại không nói gì về đơn trước: giữ đóng băng, lần sau vẫn gửi đúng body và key cũ', async () => {
@@ -3122,12 +3070,13 @@ describe('CheckoutPage — gửi lỗi mạng (hk)', () => {
     expect(notice).not.toHaveTextContent('Bấm Đặt hàng lần nữa');
   });
 
-  it('đổi lựa chọn sau lỗi chưa rõ kết quả (đổi cách thanh toán): nút về "Đặt hàng · tổng", không còn câu "không tạo đơn trùng"; bấm kế bị chặn, bấm sau gửi với khoá khác', async () => {
+  it('đổi lựa chọn sau lỗi chưa rõ kết quả (đổi địa chỉ): nút về "Đặt hàng · tổng", không còn câu "không tạo đơn trùng"; bấm kế bị chặn, bấm sau gửi với khoá khác', async () => {
+    mocks.getAddresses.mockResolvedValue([ADDRESS, SECOND_ADDRESS]);
     mocks.placeOrder.mockRejectedValueOnce(new HttpError('Network Error', 'ERR_NETWORK')).mockResolvedValue({ id: 'o2', code: 'TT002' });
     renderPage();
     await placeOrderClick();
     expect(await screen.findByText('Thử lại · 70.000đ')).toBeInTheDocument();
-    fireEvent.click(within(paymentBox()).getByRole('radio', { name: /Chuyển khoản ngân hàng/ }));
+    await switchToSecondAddress();
     expect(await screen.findByText('Đặt hàng · 70.000đ')).toBeInTheDocument();
     expect(screen.queryByText(/Thử lại · /)).not.toBeInTheDocument();
     expect(screen.queryByText(/Tubu không tạo đơn trùng/)).not.toBeInTheDocument();
@@ -3767,41 +3716,6 @@ describe('CheckoutPage — khoá chéo Đặt hàng với đổi mã, "Thử l�
     });
   });
 
-  describe('đổi cách trả tiền khi đơn đang gửi (hồi quy: đơn về theo cách ĐÃ GỬI, không theo ô đang chọn)', () => {
-    it('gửi COD rồi đổi sang Chuyển khoản trước khi đơn về: ở lại màn thành công, không nhảy sang màn QR', async () => {
-      const place = pending<{ id: string; code: string }>();
-      mocks.placeOrder.mockReturnValue(place.promise);
-      renderPage();
-      const button = await placeButton();
-      await waitFor(() => expect(button).not.toBeDisabled());
-      fireEvent.click(button);
-      await waitFor(() => expect(mocks.placeOrder).toHaveBeenCalledTimes(1));
-      expect(mocks.placeOrder.mock.calls[0]![0]).toMatchObject({ paymentMethod: 'COD' });
-      const bank = within(paymentBox()).getByRole('radio', { name: /Chuyển khoản ngân hàng/ });
-      fireEvent.click(bank);
-      expect(bank).toHaveAttribute('aria-checked', 'true');
-      await act(async () => place.resolve({ id: 'o1', code: 'TT001' }));
-      expect(await screen.findByTestId('order-success')).toBeInTheDocument();
-      expect(mocks.navigate).not.toHaveBeenCalledWith(expect.stringContaining('/bank-payment'), expect.anything());
-    });
-
-    it('gửi Chuyển khoản rồi đổi sang COD trước khi đơn về: vẫn sang màn QR của đúng đơn', async () => {
-      const place = pending<{ id: string; code: string }>();
-      mocks.placeOrder.mockReturnValue(place.promise);
-      renderPage();
-      const button = await placeButton();
-      await waitFor(() => expect(button).not.toBeDisabled());
-      fireEvent.click(within(paymentBox()).getByRole('radio', { name: /Chuyển khoản ngân hàng/ }));
-      fireEvent.click(button);
-      await waitFor(() => expect(mocks.placeOrder).toHaveBeenCalledTimes(1));
-      expect(mocks.placeOrder.mock.calls[0]![0]).toMatchObject({ paymentMethod: 'BANK_TRANSFER' });
-      fireEvent.click(within(paymentBox()).getByRole('radio', { name: /Thanh toán khi nhận hàng/ }));
-      await act(async () => place.resolve({ id: 'o1', code: 'TT001' }));
-      await waitFor(() => expect(mocks.navigate).toHaveBeenCalledWith('/bank-payment/TT001', { replace: true }));
-      expect(screen.queryByTestId('order-success')).toBeNull();
-    });
-  });
-
   describe('báo giá về trễ không đè kết quả mới hơn (hồi quy: khoá truy vấn theo địa chỉ)', () => {
     it('đổi địa chỉ khi báo giá địa chỉ cũ chưa về: số của địa chỉ cũ về muộn không hiện, đơn gửi theo địa chỉ và tổng mới', async () => {
       const slow = pending<typeof QUOTE>();
@@ -4248,17 +4162,16 @@ describe('CheckoutPage — phễu mua (checkout_started, checkout_step, checkout
     expect(events('checkout_started')).toHaveLength(0);
   });
 
-  it('các bước: địa chỉ có sẵn và báo giá đầu phát ngay sau checkout_started; đổi cách thanh toán và bấm Đặt hàng phát theo thao tác', async () => {
+  it('các bước: địa chỉ có sẵn và báo giá đầu phát ngay sau checkout_started; chạm lại COD đang chọn không phát bước mới, bấm Đặt hàng phát theo thao tác', async () => {
     renderPage();
     await started();
-    fireEvent.click(await screen.findByRole('radio', { name: /Chuyển khoản ngân hàng/ }));
+    fireEvent.click(await screen.findByRole('radio', { name: /Thanh toán khi nhận hàng/ }));
     await placeOrderClick();
     const funnel = vi.mocked(trackEvent).mock.calls.filter((c) => c[0] === 'checkout_started' || c[0] === 'checkout_step').map((c) => [c[0], c[2]]);
     expect(funnel).toEqual([
       ['checkout_started', { entry: 'cart', itemCount: 2, zones: 'household' }],
       ['checkout_step', { step: 'address_saved' }],
       ['checkout_step', { step: 'shipping_quote_shown' }],
-      ['checkout_step', { step: 'payment_method_selected', paymentMethod: 'BANK_TRANSFER' }],
       ['checkout_step', { step: 'place_order_click' }],
     ]);
   });
@@ -4266,9 +4179,8 @@ describe('CheckoutPage — phễu mua (checkout_started, checkout_step, checkout
   it('rời màn khi chưa đặt được đơn → checkout_abandoned đúng một lần, lastStep là bước xa nhất đã tới', async () => {
     const view = renderPage();
     await started();
-    fireEvent.click(await screen.findByRole('radio', { name: /Chuyển khoản ngân hàng/ }));
     view.unmount();
-    expect(events('checkout_abandoned')).toEqual([{ lastStep: 'payment_method_selected' }]);
+    expect(events('checkout_abandoned')).toEqual([{ lastStep: 'shipping_quote_shown' }]);
   });
 
   it('đặt đơn thành công rồi rời màn → không có checkout_abandoned', async () => {
@@ -4279,12 +4191,11 @@ describe('CheckoutPage — phễu mua (checkout_started, checkout_step, checkout
     expect(events('checkout_abandoned')).toEqual([]);
   });
 
-  it('chuyển khoản: đơn tạo xong sang màn QR → không có checkout_abandoned', async () => {
-    mocks.placeOrder.mockResolvedValue({ id: 'o1', code: 'TT001', paymentMethod: 'BANK_TRANSFER' });
+  it('đơn chờ xác nhận: tạo xong sang màn Zalo → không có checkout_abandoned', async () => {
+    mocks.placeOrder.mockResolvedValue({ id: 'o1', code: 'TT001', status: 'PENDING_PAYMENT', paymentMethod: 'COD' });
     const view = renderPage();
-    fireEvent.click(await screen.findByRole('radio', { name: /Chuyển khoản ngân hàng/ }));
     await placeOrderClick();
-    await waitFor(() => expect(mocks.navigate).toHaveBeenCalledWith('/bank-payment/TT001', { replace: true }));
+    await waitFor(() => expect(mocks.navigate).toHaveBeenCalledWith('/zalo-payment/TT001', expect.objectContaining({ replace: true })));
     view.unmount();
     expect(events('checkout_abandoned')).toEqual([]);
   });
@@ -4529,8 +4440,6 @@ describe('CheckoutPage — địa chỉ gọn, đổi trong 2 chạm, xem trư�
     fireEvent.click(await screen.findByRole('button', { name: /Đổi địa chỉ giao hàng/ }));
     fireEvent.click(await screen.findByRole('radio', { name }));
   };
-  const PREVIEW_ON = { enabled: true, bank: { name: 'Techcombank', accountName: 'CONG TY TUBU TREE' } };
-
   beforeEach(() => {
     mocks.publicConfig.waste.pickup = false;
     vi.clearAllMocks();
@@ -4581,50 +4490,15 @@ describe('CheckoutPage — địa chỉ gọn, đổi trong 2 chạm, xem trư�
     expect(screen.queryByText(/Đặt hàng · 70\.000/)).toBeNull();
   });
 
-  it('Chuyển khoản, cờ bật: thẻ có ngân hàng, chủ tài khoản, đúng tổng báo giá; KHÔNG có mã QR trước khi đặt', async () => {
+  it('chỉ COD dù máy chủ mở thêm cách khác: không chuyển khoản, Ví hay "Thanh toán qua Zalo"', async () => {
+    mocks.getZaloConfig.mockResolvedValueOnce({ enabled: true, methods: ['COD', 'BANK_TRANSFER', 'WALLET', 'ZALOPAY'] });
     mocks.checkoutQuote.mockResolvedValue(QUOTE);
-    mocks.coreGet.mockImplementation((path: string) => Promise.resolve(path === '/payments/bank-preview' ? PREVIEW_ON : undefined));
     renderPage();
     await placeBtn();
-    fireEvent.click(within(paymentBox()).getByRole('radio', { name: /Chuyển khoản ngân hàng/ }));
-    const card = await screen.findByTestId('transfer-preview');
-    expect(card).toHaveTextContent('Techcombank');
-    expect(card).toHaveTextContent('CONG TY TUBU TREE');
-    expect(card).toHaveTextContent('70.000');
-    expect(card).toHaveTextContent('Mã QR đúng số tiền, nội dung hiện ngay khi bạn bấm Đặt hàng.');
-    expect(document.querySelector('img[alt="VietQR"], img[src*="vietqr"], canvas')).toBeNull();
-    expect(vi.mocked(trackEvent)).toHaveBeenCalledWith('transfer_preview_shown', 'miniapp', {});
-  });
-
-  it('cờ tắt (hoặc API cũ): chọn Chuyển khoản không có thẻ nào, màn như trước', async () => {
-    mocks.checkoutQuote.mockResolvedValue(QUOTE);
-    mocks.coreGet.mockImplementation((path: string) => Promise.resolve(path === '/payments/bank-preview' ? { enabled: false, bank: null } : undefined));
-    renderPage();
-    await placeBtn();
-    fireEvent.click(within(paymentBox()).getByRole('radio', { name: /Chuyển khoản ngân hàng/ }));
-    await waitFor(() => expect(mocks.coreGet).toHaveBeenCalledWith('/payments/bank-preview'));
+    expect(within(paymentBox()).getAllByRole('radio').map((r) => r.textContent)).toEqual([
+      `Thanh toán khi nhận hàng (COD)${fillCopy('checkout.payCueCod')}`,
+    ]);
     expect(screen.queryByTestId('transfer-preview')).toBeNull();
-    expect(vi.mocked(trackEvent)).not.toHaveBeenCalledWith('transfer_preview_shown', expect.anything(), expect.anything());
-  });
-
-  it('đặt đơn Chuyển khoản: gọi QR của đúng đơn ngay khi đơn về rồi sang màn QR', async () => {
-    mocks.checkoutQuote.mockResolvedValue(QUOTE);
-    mocks.getBankQr.mockResolvedValue({ orderCode: 'TT009' });
-    mocks.placeOrder.mockResolvedValue({ id: 'o9', code: 'TT009', paymentMethod: 'BANK_TRANSFER' });
-    renderPage();
-    await placeBtn();
-    fireEvent.click(within(paymentBox()).getByRole('radio', { name: /Chuyển khoản ngân hàng/ }));
-    await placeOrderClick();
-    await waitFor(() => expect(mocks.navigate).toHaveBeenCalledWith('/bank-payment/TT009', { replace: true }));
-    expect(mocks.getBankQr).toHaveBeenCalledWith('TT009');
-  });
-
-  it('Mini không có Thanh toán qua Zalo (không tích hợp Checkout SDK): chỉ COD, chuyển khoản, Ví', async () => {
-    mocks.checkoutQuote.mockResolvedValue(QUOTE);
-    renderPage();
-    await placeBtn();
-    expect(within(paymentBox()).getByRole('radio', { name: /Chuyển khoản ngân hàng/ })).toBeInTheDocument();
-    expect(within(paymentBox()).queryByRole('radio', { name: /Thanh toán qua Zalo/ })).toBeNull();
   });
 });
 
@@ -4673,7 +4547,6 @@ describe('CheckoutPage — giữ địa chỉ và ghi chú qua một lần sang 
     fireEvent.click(await screen.findByRole('radio', { name: /Bình/ }));
     await waitFor(() => expect(screen.getByTestId('checkout-address-row')).toHaveTextContent('Bình'));
     fireEvent.change(await screen.findByLabelText(viCheckout.note), { target: { value: 'Để ở bảo vệ' } });
-    fireEvent.click(within(paymentBox()).getByRole('radio', { name: /Chuyển khoản ngân hàng/ }));
     await placeOrderClick();
     const banner = await screen.findByTestId('checkout-cart-issue');
     fireEvent.click(within(banner).getByRole('button', { name: 'Về giỏ hàng' }));
@@ -4716,12 +4589,16 @@ describe('CheckoutPage — giữ địa chỉ và ghi chú qua một lần sang 
 
   it('dòng phụ là mô tả của radio, tên giữ ngắn; cách bị khoá thì lý do khoá thay dòng phụ', async () => {
     const reason = 'Thanh toán khi nhận hàng (COD) chỉ nhận đơn tối đa 5.000.000đ.';
+    renderPage();
+    await screen.findByText('Phương thức thanh toán');
+    const free = await within(paymentBox()).findByRole('radio', { name: 'Thanh toán khi nhận hàng (COD)' });
+    expect(free).toHaveAccessibleDescription(fillCopy('checkout.payCueCod'));
+    cleanup();
+
     mocks.checkoutQuote.mockResolvedValue({ ...QUOTE, blockedPaymentMethods: { COD: reason } });
     renderPage();
     await screen.findByText('Phương thức thanh toán');
-    const bank = await within(paymentBox()).findByRole('radio', { name: 'Chuyển khoản ngân hàng' });
-    expect(bank).toHaveAccessibleDescription(fillCopy('checkout.payCueBank'));
-    const cod = within(paymentBox()).getByRole('radio', { name: /Thanh toán khi nhận hàng/ });
+    const cod = await within(paymentBox()).findByRole('radio', { name: /Thanh toán khi nhận hàng/ });
     await waitFor(() => expect(cod).toHaveAccessibleDescription(reason));
     expect(paymentBox()).not.toHaveTextContent(fillCopy('checkout.payCueCod'));
   });

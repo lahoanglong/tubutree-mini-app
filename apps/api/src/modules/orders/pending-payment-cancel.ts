@@ -1,3 +1,19 @@
+import { ZALO_COD_EXPIRED_CUSTOMER_NOTE, ZALO_COD_EXPIRED_NOTE, ZALO_COD_LATE_CUSTOMER_NOTE, ZALO_COD_LATE_NOTE } from './zalo-cod-hold';
+
+/**
+ * Huỷ đơn COD mà khách không xác nhận trong Zalo: tin huỷ thường (đơn không có tiền nào để nói tới hạn thanh toán), không có đơn Pancake để hỏi.
+ * `late`: đã quá giờ nhận đơn cho ngày giao, khách có thể đã bấm xác nhận nên không nói "chưa xác nhận".
+ */
+export function unconfirmedCodCancelOpts(late: boolean) {
+  return {
+    actorType: 'SYSTEM' as const,
+    note: late ? ZALO_COD_LATE_NOTE : ZALO_COD_EXPIRED_NOTE,
+    onlyIfUnpaid: true,
+    expectedStatus: 'PENDING_PAYMENT' as const,
+    notifyData: { refund_note: late ? ZALO_COD_LATE_CUSTOMER_NOTE : ZALO_COD_EXPIRED_CUSTOMER_NOTE },
+  };
+}
+
 /**
  * Cách huỷ một đơn trả trước quá hạn thanh toán, dùng chung cho cron tự huỷ (PendingPaymentExpiryCron) và webhook MSS báo quá hạn
  * chuyển khoản (MssPaymentRescueService): cùng một lần lật có điều kiện trong OrderStatusService.setStatus, nên hai đường chạy chồng

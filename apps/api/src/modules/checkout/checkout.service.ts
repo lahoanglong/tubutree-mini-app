@@ -7,6 +7,7 @@ import {
   Logger,
   Optional,
   ServiceUnavailableException,
+  UnprocessableEntityException,
 } from '@nestjs/common';
 import { parseIdempotencyKey } from './idempotency-key';
 import { flowerMatchesPlaced, resolveFlowerShipment, withoutFlower } from './flower-checkout';
@@ -133,6 +134,7 @@ import { GeoService } from '../integrations/pancake/geo.service';
 import { assertDeliverableAddress } from '../integrations/pancake/address-geo';
 import { SystemConfigService } from '../system-config/system-config.service';
 import { orderEditHistoryWhere } from '../orders/order-customer-edit';
+import { deliveryConfirmDeadline } from '../orders/delivery-confirm-deadline';
 import { readFlashHoldMinutes, readPendingPaymentTtlHours } from '../orders/pending-payment-ttl';
 import { formatVnd } from '../orders/refund-destination';
 import { standardPointsUsed } from '../orders/points-used-split';
@@ -162,6 +164,8 @@ import { MssOrderEventRecorder } from '../integrations/mss/mss-order-event.recor
 import { touchOrderMirror } from '../integrations/mss/mss-order-mirror.touch';
 import { GUEST_COD_OVER_MAX, guestCodOverMaxMessage } from './guest/guest-checkout.config';
 import { notifyRecipientZaloOf } from './notify-recipient';
+import { MINI_CHECKOUT_METHODS, MINI_COD_ONLY_MESSAGE, ZALO_COD_UNAVAILABLE_MESSAGE, type MiniCheckoutGate } from '../orders/zalo-cod-hold';
+import { currentClientChannel } from '../../common/client-channel';
 
 const DEFAULT_TTL_CONFIG: Pick<SystemConfigService, 'get'> = { get: async <T>(_key: string, fallback?: T) => fallback as T };
 
@@ -482,8 +486,12 @@ export class CheckoutService {
     // Quà tặng dùng thử 0đ theo mốc (cờ commerce.gift_trial_enabled): cùng hàm với giỏ, xét trên đúng phần hàng đang đặt.
     const giftTrial = (await this.giftTrial?.summaryFor(userId, cart.items)) ?? null;
     const blockedPaymentMethods: Record<string, string> = {};
+    const miniapp = currentClientChannel()?.miniapp === true;
     for (const method of QUOTED_PAYMENT_METHODS) {
-      const reason = paymentMethodBlockReason(computed.shipments, method);
+      const reason =
+        miniapp && !(MINI_CHECKOUT_METHODS as readonly string[]).includes(method)
+          ? MINI_COD_ONLY_MESSAGE
+          : paymentMethodBlockReason(computed.shipments, method, miniapp);
       if (reason) blockedPaymentMethods[method] = reason;
     }
     return {
@@ -564,11 +572,13 @@ export class CheckoutService {
     guest?: GuestCheckoutContext,
     /** IP đã băm của lần gọi (xem `quote`); khách web vãng lai mang IP trong `guest`. */
     buyerIpHash: string | null = null,
+    /** Có khi lần gọi đến từ Mini App: đơn có tiền phải qua Checkout SDK của Zalo. */
+    zaloCheckout: MiniCheckoutGate | null = null,
   ) {
     // Khoá rỗng → không khoá (không lưu '' vào cột duy nhất toàn cục); sai định dạng/quá dài → 400 trước mọi việc khác.
     const key = parseIdempotencyKey(idempotencyKey);
     try {
-      return await this.placeOrderInner(userId, dto, key, platform, guest, buyerIpHash);
+      return await this.placeOrderInner(userId, dto, key, platform, guest, buyerIpHash, zaloCheckout);
     } catch (err) {
       if (err instanceof BadRequestException) {
         const message = typeof err.getResponse() === 'string'
@@ -592,6 +602,7 @@ export class CheckoutService {
     platform: 'miniapp' | 'web' = 'miniapp',
     guest?: GuestCheckoutContext,
     buyerIpHash: string | null = null,
+    zaloCheckout: MiniCheckoutGate | null = null,
   ) {
     // Gửi cả phiếu có sẵn lẫn món rác chọn ngay là yêu cầu sai: báo trước mọi việc khác, kể cả lần gửi lại cùng Idempotency-Key.
     const pickupInput = pickupInputOf(dto);
@@ -704,10 +715,21 @@ export class CheckoutService {
     const giftSummary = giftSettings?.enabled ? await this.giftTrial!.summaryFor(userId, cart.items, { settings: giftSettings }) : null;
     const giftPick = resolveGiftTrial(giftSummary, dto.giftVariationId);
     const paymentMethod = computed.total === 0 ? 'COD' : dto.paymentMethod;
+    // Đơn có tiền của Mini App chỉ đi qua Checkout SDK của Zalo; đơn 0đ không có gì để thanh toán nên đặt như thường.
+    const awaitZaloCod = zaloCheckout !== null && computed.total > 0;
+    if (awaitZaloCod) {
+      if (!(MINI_CHECKOUT_METHODS as readonly string[]).includes(paymentMethod)) {
+        throw new BadRequestException({ statusCode: 400, error: 'Bad Request', code: PAYMENT_METHOD_NOT_ALLOWED, message: MINI_COD_ONLY_MESSAGE });
+      }
+      // 422 chứ không 503: 5xx khiến Mini App coi là "chưa rõ đơn đã tạo chưa" và khoá lại lần gửi, trong khi ở đây chắc chắn chưa có đơn.
+      if (!zaloCheckout.configured) {
+        throw new UnprocessableEntityException({ statusCode: 422, error: 'Unprocessable Entity', code: 'ZALO_CHECKOUT_UNAVAILABLE', message: ZALO_COD_UNAVAILABLE_MESSAGE });
+      }
+    }
     if (guest && paymentMethod === 'COD' && computed.total > guest.codMax) {
       throw new BadRequestException({ statusCode: 400, error: 'Bad Request', code: GUEST_COD_OVER_MAX, message: guestCodOverMaxMessage(guest.codMax) });
     }
-    const blocked = paymentMethodBlockReason(computed.shipments, paymentMethod);
+    const blocked = paymentMethodBlockReason(computed.shipments, paymentMethod, awaitZaloCod);
     if (blocked) {
       throw new BadRequestException({ statusCode: 400, error: 'Bad Request', code: PAYMENT_METHOD_NOT_ALLOWED, message: blocked });
     }
@@ -731,7 +753,7 @@ export class CheckoutService {
 
     // WALLET thanh toán ngay (đơn CONFIRMED + PAID).
     const paid = paymentMethod === 'WALLET';
-    const status = paymentMethod === 'COD' || paid ? 'CONFIRMED' : 'PENDING_PAYMENT';
+    const status = !awaitZaloCod && (paymentMethod === 'COD' || paid) ? 'CONFIRMED' : 'PENDING_PAYMENT';
     // 'ctv_assisted' dành riêng cho đơn CTV lên hộ khách (affiliate.service); khách tự mua qua gian hàng là 'storefront'.
     const orderSource = storefrontSlug ? 'storefront' : dto.itemIds?.length ? 'buy_now' : 'checkout';
     const codes: string[] = [];
@@ -753,7 +775,10 @@ export class CheckoutService {
     // Đơn trả trước có suất Giờ vàng chỉ giữ hàng ngắn (mặc định 15 phút) thay vì 24 giờ: bỏ không trả thì cron trả tồn + suất cho khách
     // khác. Áp cho MỌI đơn của lần đặt (tách theo nơi giao vẫn thanh toán cùng nhau). Đọc ngoài tx như windowDays.
     const holdMinutes = status === 'PENDING_PAYMENT' && cart.items.some((l) => l.flashSaleItemId) ? await readFlashHoldMinutes(this.config) : 0;
-    const paymentHoldUntil = holdMinutes > 0 ? new Date(Date.now() + holdMinutes * 60_000) : null;
+    // Đơn COD chờ khách xác nhận trong Zalo mà có ngày giao thì chỉ chờ tới hạn đặt của ngày đó; cả lần đặt chung một phiên nên chung một hạn.
+    const deliveryHold = awaitZaloCod ? deliveryConfirmDeadline({ food: foodDelivery, flower: flower ? storedFlowerOf(flower.value) : null }) : null;
+    const holds = [...(holdMinutes > 0 ? [Date.now() + holdMinutes * 60_000] : []), ...(deliveryHold ? [deliveryHold.getTime()] : [])];
+    const paymentHoldUntil = holds.length > 0 ? new Date(Math.min(...holds)) : null;
 
     // Cổng vào Giờ vàng (flash-admission.ts): hết suất thì trả như DB trả (PRICE_CHANGED), đông quá thì 503 "thử lại", đều TRƯỚC khi
     // mở giao dịch giữ một kết nối pool. Lần gửi lại cùng Idempotency-Key đã trả đơn cũ từ đầu hàm nên không tốn vé.
@@ -1146,6 +1171,9 @@ export class CheckoutService {
       // Không chờ: trả chỗ/vé là việc của cổng, lỗi ở đó tự hết hạn và không được làm chậm phản hồi đặt hàng.
       void flashPass.settle(flashPlaced, flashSoldOut);
     }
+
+    // Chờ khách xác nhận trong Zalo: chưa đẩy kho, chưa báo ai. ZaloCodService làm các việc bên dưới khi có xác nhận.
+    if (awaitZaloCod) return this.findOrderResponse(orders[0]!.id);
 
     for (const o of orders) await touchOrderMirror(o.id);
 

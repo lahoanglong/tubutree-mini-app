@@ -1,5 +1,6 @@
 import type { SystemConfigService } from '../system-config/system-config.service';
 import { PREPAID_METHODS } from './order-transition';
+import { isAwaitingZaloCod } from './zalo-cod-hold';
 
 export const PENDING_PAYMENT_TTL_KEY = 'orders.pending_payment_ttl_hours';
 export const DEFAULT_PENDING_PAYMENT_TTL_HOURS = 24;
@@ -92,7 +93,7 @@ export async function pendingPaymentDeadline(
 ): Promise<string | null> {
   if (order.status !== 'PENDING_PAYMENT' || order.paymentStatus !== 'UNPAID') return null;
   if (order.type !== 'RETAIL' && order.type !== 'DEALER') return null;
-  if (!(PREPAID_METHODS as readonly string[]).includes(order.paymentMethod)) return null;
+  if (!(PREPAID_METHODS as readonly string[]).includes(order.paymentMethod) && !isAwaitingZaloCod(order)) return null;
   if (order.autoCancelBlockedAt) return null;
   const hours =
     order.type === 'DEALER' ? await readDealerPendingPaymentTtlHours(systemConfig) : await readPendingPaymentTtlHours(systemConfig);
