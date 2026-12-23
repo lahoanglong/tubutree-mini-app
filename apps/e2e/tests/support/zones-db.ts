@@ -132,6 +132,10 @@ export const zonesOrdersSince = (since: Date): Promise<{ code: string; fulfiller
     p.order.findMany({ where: { userId: E2E_USER_ID, createdAt: { gte: since } }, select: { code: true, fulfiller: true, fulfillerStorefrontId: true, shippingAddress: true, paymentMethod: true }, orderBy: { createdAt: 'asc' } }),
   );
 
+/** Đơn khách vãng lai theo mã, để kiểm phần hoa đã lưu. */
+export const zonesGuestOrder = (code: string): Promise<{ status: string; paymentMethod: string; fulfiller: string; shippingAddress: any } | null> =>
+  withDb((p) => p.order.findFirst({ where: { code, guestPhone: { not: null } }, select: { status: true, paymentMethod: true, fulfiller: true, shippingAddress: true } }));
+
 /** Điều khoản phí giao đang cấu hình của hai gian hàng khu: phí riêng (null = dùng mặc định) và ngưỡng miễn phí. */
 export const zonesShippingTerms = (): Promise<{ defaultFee: number; food: { fee: number | null; freeFrom: number | null }; flower: { fee: number | null; freeFrom: number | null } }> =>
   withDb(async (p) => {

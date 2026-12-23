@@ -1859,6 +1859,7 @@ describe('CheckoutService — flash-sale server-authoritative (Task 5)', () => {
       it('lần trước gắn r1, lần này không gửi → 400; gửi r2 → 400; gửi r1 → trả lại đơn cũ', async () => {
         const { svc, prisma, orderCreate } = build();
         (prisma.order.findUnique as jest.Mock).mockResolvedValue({ ...EXISTING, checkoutGroup: 'TB-G1' });
+        Object.assign(prisma.order, { findMany: jest.fn().mockResolvedValue([{ shippingAddress: EXISTING.shippingAddress }]) });
         const findFirst = (prisma as unknown as { wasteRequest: { findFirst: jest.Mock } }).wasteRequest.findFirst;
         findFirst.mockResolvedValue({ id: 'r1' });
         await expect(svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'COD' } as never, 'idem-key-key-r')).rejects.toThrow('thông tin khác');

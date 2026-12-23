@@ -8,6 +8,7 @@ import {
   IsDefined,
   IsIn,
   IsInt,
+  IsObject,
   IsOptional,
   IsString,
   Matches,
@@ -20,6 +21,7 @@ import { Trim } from '../../../../common/decorators/trim.decorator';
 import { NO_HTML } from '../../../users/dto/address.dto';
 import { MAX_ITEM_QUANTITY } from '../../../cart/dto/cart.dto';
 import { toLocalPhone } from '../../../../common/phone';
+import { FlowerOrderDto } from '../../dto/checkout.dto';
 
 /** Số di động Việt Nam dạng 0xxxxxxxxx (đầu 03, 05, 07, 08, 09): web chuẩn hoá +84, dấu cách trước khi gửi. */
 export const GUEST_MOBILE_RE = /^0[35789]\d{8}$/;
@@ -71,6 +73,8 @@ export class GuestPlaceOrderDto extends GuestLinesDto {
   @IsOptional() @Trim() @IsString() @MaxLength(500) @Matches(NO_HTML, NO_HTML_MSG) note?: string;
   @IsOptional() @IsString() @MaxLength(64) giftVariationId?: string | null;
   @IsOptional() @IsBoolean() orderZaloConsent?: boolean;
+  /** Như PlaceOrderDto.flower: thiệp, người nhận, ngày và khung giờ giao hoa; chỉ nhận khi đơn có kiện hoa. */
+  @IsOptional() @IsObject() @ValidateNested() @Type(() => FlowerOrderDto) flower?: FlowerOrderDto;
   @IsString() @Matches(GUEST_TRACKING_KEY_RE, { message: 'Phiên đặt hàng không hợp lệ, bạn tải lại trang nhé.' }) trackingKey!: string;
   /** Ô bẫy ẩn khỏi người dùng: có giá trị là máy tự điền. */
   @IsOptional() @IsString() @MaxLength(200) website?: string;
