@@ -1,4 +1,4 @@
-import { FLOWER_OCCASIONS, type FlowerOccasionKey } from '@tubutree/shared-types';
+import { FLOWER_OCCASIONS, FLOWER_OCCASION_SOURCE_TAGS, type FlowerOccasionKey } from '@tubutree/shared-types';
 
 export const MEALKIT_MIN_BUDGET = 150_000;
 export const MEALKIT_MAX_BUDGET = 250_000;
@@ -21,23 +21,15 @@ export interface PickCandidate {
   parcel?: string;
 }
 
-/** Thẻ nguồn bộ sưu tập của tiệm hoa (cùng bảng với bộ lọc /hoa-tuoi), vì importer không gắn `dip-*` cho mọi mẫu. */
-const OCCASION_SOURCE_TAGS: Record<FlowerOccasionKey, readonly string[]> = {
-  'sinh-nhat': ['bo-hoa', 'hoa-hong-ecuador', 'set-hoa-qua'],
-  'khai-truong': ['ke-hoa-chuc-mung', 'hoa-su-kien'],
-  tet: [],
-  'chia-buon': ['ke-hoa-chia-buon'],
-  noel: [],
-};
-
 /** Hai khối trợ lý (chọn hoa + viết thiệp ở /hoa-tuoi, giỏ bữa cơm ở /thuc-pham): mặc định TẮT, chữ chờ PO duyệt. Tắt thì ba endpoint trả 404 và web không vẽ khối. */
 export const AI_CONCIERGE_ENABLED_KEY = 'zones.ai_concierge_enabled';
 
 export const isFlowerOccasion = (v: string): v is FlowerOccasionKey => FLOWER_OCCASIONS.some((o) => o.key === v);
 
+/** Cùng tập thẻ với bộ lọc dịp của /hoa-tuoi: trang chỉ mời dịp còn hàng theo tập thẻ này, nên hai bên phải khớp nhau. */
 export function flowerOccasionDbTags(occasion: FlowerOccasionKey): string[] {
   const occ = FLOWER_OCCASIONS.find((o) => o.key === occasion);
-  return occ ? [occ.tag, ...(OCCASION_SOURCE_TAGS[occasion] ?? [])] : [];
+  return occ ? [occ.tag, ...FLOWER_OCCASION_SOURCE_TAGS[occasion]] : [];
 }
 
 const byClosenessThenId = (budget: number) => (a: PickCandidate, b: PickCandidate) =>

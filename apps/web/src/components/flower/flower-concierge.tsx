@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useId, useState } from 'react';
 import { FLOWER_OCCASIONS } from '@tubutree/app-core/flower-zone';
-import { FLOWER_BUDGETS, pickFlowers, writeFlowerCard, type ConciergeOccasion, type ConciergeProduct, type ConciergeTone, type FlowerCardResult } from '@tubutree/app-core/api/concierge';
+import { FLOWER_BUDGETS, FLOWER_DEFAULT_BUDGET, pickFlowers, writeFlowerCard, type ConciergeOccasion, type ConciergeProduct, type ConciergeTone, type FlowerCardResult } from '@tubutree/app-core/api/concierge';
 import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
 import { coreHttp } from '@/lib/core-http';
 import { ApiError } from '@/lib/client-api';
@@ -39,11 +39,13 @@ function ConciergeError({ kind }: { kind: ErrorKind }) {
  * AI tư vấn chọn hoa theo dịp + ngân sách và viết thiệp, đặt trên trang /hoa-tuoi, gập sẵn thành một dòng để lưới hoa không bị đẩy xuống.
  * Chọn mẫu do máy chủ tính trên hàng thật còn tồn, khách chưa đăng nhập cũng xem được; AI chỉ viết lời chúc (cần đăng nhập; hỏng hay chưa bật thì ra
  * câu mẫu). Lời chúc đi vào ô thiệp của form đặt hoa qua sự kiện, không tự đặt đơn.
+ * `occasions`: các dịp đang còn mẫu bán; dịp không có mẫu nào thì không mời, không dịp nào thì không có hộp.
  */
-export function FlowerConcierge() {
+export function FlowerConcierge({ occasions }: { occasions: readonly ConciergeOccasion[] }) {
   const id = useId();
-  const [occasion, setOccasion] = useState<ConciergeOccasion>('sinh-nhat');
-  const [budget, setBudget] = useState<number>(FLOWER_BUDGETS[1]);
+  const [chosen, setOccasion] = useState<ConciergeOccasion | null>(null);
+  const occasion = chosen && occasions.includes(chosen) ? chosen : occasions[0];
+  const [budget, setBudget] = useState<number>(FLOWER_DEFAULT_BUDGET);
   const [picks, setPicks] = useState<{ products: ConciergeProduct[]; overBudget: boolean } | null>(null);
   const [tone, setTone] = useState<ConciergeTone>('am-ap');
   const [recipient, setRecipient] = useState('');
@@ -53,7 +55,9 @@ export function FlowerConcierge() {
   const [busy, setBusy] = useState<'pick' | 'card' | null>(null);
   const [error, setError] = useState<{ at: 'pick' | 'card'; kind: ErrorKind } | null>(null);
 
-  async function onPick() {
+  if (!occasion) return null;
+
+  async function onPick(occasion: ConciergeOccasion) {
     setBusy('pick');
     setError(null);
     try {
@@ -65,7 +69,7 @@ export function FlowerConcierge() {
     }
   }
 
-  async function onCard() {
+  async function onCard(occasion: ConciergeOccasion) {
     setBusy('card');
     setError(null);
     setUsed(false);
@@ -93,7 +97,7 @@ export function FlowerConcierge() {
       <div className="fz-field">
         <span id={`${id}-occ`}>Dịp tặng</span>
         <div className="fz-chips" role="group" aria-labelledby={`${id}-occ`}>
-          {FLOWER_OCCASIONS.map((o) => (
+          {FLOWER_OCCASIONS.filter((o) => occasions.includes(o.key)).map((o) => (
             <button key={o.key} type="button" className={`fz-chip ${occasion === o.key ? 'is-on' : ''}`} aria-pressed={occasion === o.key} onClick={() => setOccasion(o.key)}>
               {o.label}
             </button>
@@ -110,7 +114,7 @@ export function FlowerConcierge() {
           ))}
         </div>
       </div>
-      <button type="button" className="fz-chip is-on" disabled={busy !== null} onClick={onPick}>
+      <button type="button" className="fz-chip is-on" disabled={busy !== null} onClick={() => onPick(occasion)}>
         {busy === 'pick' ? '…' : fillWebCopy('concierge.flowerGo')}
       </button>
       {error?.at === 'pick' && <ConciergeError kind={error.kind} />}
@@ -154,7 +158,7 @@ export function FlowerConcierge() {
         <label htmlFor={`${id}-note`}>{fillWebCopy('concierge.cardNote')}</label>
         <input id={`${id}-note`} type="text" maxLength={120} value={note} onChange={(e) => setNote(e.target.value)} />
       </div>
-      <button type="button" className="fz-chip is-on" disabled={busy !== null} onClick={onCard}>
+      <button type="button" className="fz-chip is-on" disabled={busy !== null} onClick={() => onCard(occasion)}>
         {busy === 'card' ? '…' : fillWebCopy('concierge.cardGo')}
       </button>
       {error?.at === 'card' && <ConciergeError kind={error.kind} />}

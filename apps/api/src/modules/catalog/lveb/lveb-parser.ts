@@ -138,7 +138,7 @@ export function parseCollectionLinks(html: string): { slug: string; title: strin
 }
 
 /** Dịp tặng suy từ tên danh mục của cửa hàng. Không khớp thì không gắn dịp (không đoán). */
-const OCCASION_BY_COLLECTION: Record<string, string[]> = {
+export const OCCASION_BY_COLLECTION: Record<string, string[]> = {
   'ke-hoa-chia-buon': ['Chia buồn'],
   'ke-hoa-chuc-mung': ['Chúc mừng', 'Khai trương'],
   'hoa-cuoi': ['Cưới'],

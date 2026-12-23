@@ -73,7 +73,7 @@ export function FlowerZoneView({ products, zoneTabs = [], filter = NO_FILTER, to
           </li>
         </ul>
 
-        {concierge && <FlowerConcierge />}
+        {concierge && <FlowerConcierge occasions={availableOccasions ?? []} />}
 
         <section className="fz-compose" aria-label="Soạn thiệp và hẹn giờ giao">
           <FlowerOrderFields />
