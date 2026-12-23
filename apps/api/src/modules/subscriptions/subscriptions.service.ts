@@ -41,12 +41,16 @@ import { SUBSCRIPTION_ORDER_NOTE, composeSubscriptionNote } from './subscription
 import { touchOrderMirror } from '../integrations/mss/mss-order-mirror.touch';
 import {
   composeFlowerNote,
+  dayMonth,
   FLOWER_ZONE_FLAG,
   isChodeliMuaHoSku,
+  isDayOff,
   isHcmAddress,
   storedFlowerOf,
   validateFlowerOrder,
+  type DaysOff,
   type FlowerOrderValue,
+  type ZoneDaysOff,
 } from '@tubutree/shared-types';
 import { fulfillerOf } from '../checkout/checkout-split';
 import {
@@ -54,7 +58,7 @@ import {
   loadZoneHcmPolicy,
   type ZoneHcmPolicy,
 } from '../checkout/zone-delivery-rules';
-import { zoneCutoffOf } from '../catalog/zone-storefronts';
+import { zoneCutoffOf, zoneDaysOffOf } from '../catalog/zone-storefronts';
 import {
   DEFAULT_MERCHANT_COMMISSION_PCT,
   DEFAULT_MERCHANT_SHIPPING_FEE,
@@ -74,11 +78,13 @@ import {
   programLineStage,
   programNextRunAt,
   programOfStorefrontSlug,
+  programRunAfterDelivery,
   programScheduledRunKey,
   programShippingFee,
   programWelcomeTaken,
   PROGRAM_STOREFRONT_SLUG,
   runAtOfDelivery,
+  storedProgramDelivery,
   SUBSCRIBE_PROGRAMS,
   type ProgramHistoryOrder,
   type ProgramSettings,
@@ -481,7 +487,7 @@ export class SubscriptionsService {
       await this.assertProgramAddress(program.key, address);
       const cutoff = await zoneCutoffOf(this.config);
         const now = new Date();
-      firstRunAt = this.parseProgramStart(program.key, dto.startDate, now, cutoff);
+      firstRunAt = this.parseProgramStart(program.key, dto.startDate, now, cutoff, await zoneDaysOffOf(this.config));
       const extras = await this.programExtras(
         program.key,
         address,
@@ -688,6 +694,7 @@ export class SubscriptionsService {
           ? this.parseProgramRescheduleDate(dto.nextDeliveryDate)
           : undefined;
     const expectedNextRunAt = this.parseExpectedNextRunAt(dto.expectedNextRunAt, rescheduledAt !== undefined);
+    const daysOff = dto.nextDeliveryDate !== undefined ? await zoneDaysOffOf(this.config) : {};
     let productName = 'Sản phẩm';
     let variationId: string | null = null;
     try {
@@ -726,6 +733,7 @@ export class SubscriptionsService {
           throw new BadRequestException(
             'Ngày giao kỳ tới không hợp lệ, bạn tải lại trang rồi chọn lại nhé.',
           );
+        if (program && dto.nextDeliveryDate !== undefined) this.assertProgramDayOpen(dto.nextDeliveryDate, daysOff[program]);
         const newAddr =
           dto.addressId !== undefined && dto.addressId !== sub.addressId
             ? await tx.address.findUnique({ where: { id: dto.addressId } })
@@ -804,11 +812,17 @@ export class SubscriptionsService {
   private async intervalPatch(tx: Prisma.TransactionClient, sub: LockedSubRow, intervalWeeks: number | undefined) {
     if (intervalWeeks === undefined || intervalWeeks === sub.intervalWeeks) return {};
     if (!sub.lastOrderId) return { intervalWeeks };
-    const last = await tx.order.findUnique({ where: { id: sub.lastOrderId }, select: { createdAt: true } });
+    const last = await tx.order.findUnique({ where: { id: sub.lastOrderId }, select: { createdAt: true, shippingAddress: true } });
     if (!last) return { intervalWeeks };
     const earliest = new Date(startOfVnDay().getTime() + 864e5);
     const due = this.addWeeks(startOfVnDay(last.createdAt), intervalWeeks);
-    return { intervalWeeks, nextRunAt: due < earliest ? earliest : due, retryCount: 0 };
+    const nextRunAt = due < earliest ? earliest : due;
+    const program = this.programOfRow(sub);
+    if (!program) return { intervalWeeks, nextRunAt, retryCount: 0 };
+    // Đơn trước có thể đã bị đợt nghỉ dời tới ngày mở: kỳ theo nhịp mới không được dồn vào đúng ngày đó.
+    const off = (await zoneDaysOffOf(this.config))[program];
+    const delivered = storedProgramDelivery(last.shippingAddress) ?? deliveryOfRunAt(startOfVnDay(last.createdAt), off);
+    return { intervalWeeks, nextRunAt: programRunAfterDelivery(nextRunAt, delivered, intervalWeeks, off), retryCount: 0 };
   }
 
   /**
@@ -888,6 +902,7 @@ export class SubscriptionsService {
     // Bậc giảm chỉ tính gói hàng Tubu; gói chương trình đối tác giữ % đã chốt lúc đăng ký.
     const hasActive = subs.some((s) => s.status === 'ACTIVE' && !s.program);
     const hasProgram = subs.some((s) => isSubscribeProgram(s.program));
+    const daysOff = hasProgram ? await zoneDaysOffOf(this.config) : {};
     const [variations, tier, lastOrders, defaultShippingFee] = await Promise.all([
       this.prisma.variation.findMany({
         where: { id: { in: subs.map((s) => s.variationId) } },
@@ -959,7 +974,9 @@ export class SubscriptionsService {
         /** 'food' | 'flower' = gói chương trình đối tác (giao hôm sau ngày lên đơn); null = hàng Tubu. */
         program,
         /** Ngày giao dự kiến của kỳ tới (YYYY-MM-DD giờ VN): gói đối tác lên đơn trước một ngày, hàng Tubu lên đơn là giao. */
-        nextDeliveryDate: program ? deliveryOfRunAt(s.nextRunAt) : vnDateKey(s.nextRunAt),
+        nextDeliveryDate: program
+          ? deliveryOfRunAt(s.nextRunAt, isSubscribeProgram(program) ? daysOff[program] : null)
+          : vnDateKey(s.nextRunAt),
         deliverySlot: s.deliverySlot ?? null,
         cardMessage: s.cardMessage ?? null,
         quantity: s.quantity,
@@ -1168,8 +1185,9 @@ export class SubscriptionsService {
       if (sub.status !== 'ACTIVE') throw new BadRequestException('Chỉ bỏ qua kỳ khi lịch đang chạy.');
       if (expected && sub.nextRunAt.getTime() !== expected.getTime()) throw new ConflictException(SCHEDULE_CHANGED_MESSAGE);
       // Gói chương trình đang thử lại có nextRunAt đã dời khỏi ngày hẹn: cộng nhịp từ đó thì lệch thứ giao mọi kỳ sau, nên tính từ ngày hẹn như cron.
-      const nextRunAt = this.programOfRow(sub)
-        ? programNextRunAt(sub, new Date())
+      const program = this.programOfRow(sub);
+      const nextRunAt = program
+        ? programNextRunAt(sub, new Date(), (await zoneDaysOffOf(this.config))[program])
         : this.addWeeks(sub.nextRunAt, sub.intervalWeeks);
       return tx.subscription.update({ where: { id }, data: { nextRunAt, retryCount: 0 } });
     });
@@ -1234,6 +1252,7 @@ export class SubscriptionsService {
       // Đến hạn theo NGÀY VN: cron 03:00 phải lấy cả gói hẹn 14:23 của cùng ngày (gói cũ còn lưu giờ lẻ), nên mốc cắt là 0h VN ngày mai.
       const dueBefore = new Date(startOfVnDay(now).getTime() + 864e5);
       const claimBase = startOfVnDay(now);
+      const daysOff = await zoneDaysOffOf(this.config);
       let created = 0;
       // Cũ nhất trước và quét hết các trang: trước đây take 200 không orderBy nên phần dư dồn sang đêm sau, mà gói đã
       // claim thì rời tập "đến hạn" nên trang kế luôn là các gói chưa xử lý.
@@ -1246,7 +1265,7 @@ export class SubscriptionsService {
         for (const sub of due) {
           let claims: ClaimedCycle[] | null;
           try {
-            claims = await this.claimDue(sub, claimBase, dueBefore);
+            claims = await this.claimDue(sub, claimBase, dueBefore, daysOff);
           } catch (err) {
             // Chờ khoá quá hạn tx (khách đang giữ dòng gói), DB chập chờn: bỏ gói này đêm nay, các gói sau vẫn chạy.
             this.logger.error(`Subscription ${sub.id} claim lỗi: ${safeErrorText(err)}`);
@@ -1289,13 +1308,14 @@ export class SubscriptionsService {
     scanned: { id: string; nextRunAt: Date },
     claimBase: Date,
     dueBefore: Date,
+    daysOff: ZoneDaysOff,
   ): Promise<ClaimedCycle[] | null> {
     return this.prisma.$transaction(async (tx) => {
       const row = await this.lockSubscription(tx, scanned.id);
       if (!row || row.status !== 'ACTIVE') return null;
       const program = this.programOfRow(row);
       const nextOf = (r: LockedSubRow): Date =>
-        program ? programNextRunAt(r, claimBase) : this.addWeeks(claimBase, r.intervalWeeks);
+        program ? programNextRunAt(r, claimBase, daysOff[program]) : this.addWeeks(claimBase, r.intervalWeeks);
       const view = (r: LockedSubRow, cycleAt: Date, nextRunAt: Date): ClaimedCycle => ({
         sub: {
           id: r.id,
@@ -2231,13 +2251,14 @@ export class SubscriptionsService {
     startDate: string | undefined,
     now: Date,
     cutoff: string | null,
+    daysOff: ZoneDaysOff = {},
   ): Date | null {
     if (startDate === undefined || startDate === '') return null;
     const invalid = () => new BadRequestException('Ngày giao không hợp lệ.');
     if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate)) throw invalid();
     const at = new Date(`${startDate}T00:00:00+07:00`);
     if (Number.isNaN(at.getTime()) || vnDateKey(at) !== startDate) throw invalid();
-    const earliest = programDeliveryDate(program, now, cutoff);
+    const earliest = programDeliveryDate(program, now, cutoff, daysOff);
     if (startDate < earliest)
       throw new BadRequestException(
         `Ngày giao sớm nhất là ${formatVnDate(new Date(`${earliest}T00:00:00+07:00`))}, bạn chọn lại nhé.`,
@@ -2248,7 +2269,13 @@ export class SubscriptionsService {
         `Chỉ chọn ngày giao đầu tiên trong vòng ${MAX_START_DAYS_AHEAD} ngày tới.`,
       );
     }
+    this.assertProgramDayOpen(startDate, daysOff[program]);
     return runAtOfDelivery(startDate);
+  }
+
+  /** Khách tự chọn ngày thì từ chối ngày nghỉ của khu thay vì lặng lẽ dời: ngày trên màn hình phải là ngày giao thật. */
+  private assertProgramDayOpen(date: string, off: DaysOff | undefined): void {
+    if (isDayOff(date, off)) throw new BadRequestException(`Ngày ${dayMonth(date)} nghỉ giao. Bạn chọn ngày khác nhé.`);
   }
 
   /**
@@ -2376,15 +2403,16 @@ export class SubscriptionsService {
     }
     const now = new Date();
     const cutoff = await zoneCutoffOf(this.config);
+    const daysOff = await zoneDaysOffOf(this.config);
     let zone: Prisma.JsonObject;
     let flower: FlowerOrderValue | null = null;
     let deliveryDate: string;
     if (program === 'food') {
-      const food = programFoodPayload(now, cutoff);
+      const food = programFoodPayload(now, cutoff, daysOff);
       deliveryDate = food.date;
       zone = { food: food as unknown as Prisma.JsonObject };
     } else {
-      deliveryDate = programDeliveryDate('flower', now, cutoff);
+      deliveryDate = programDeliveryDate('flower', now, cutoff, daysOff);
       const r = validateFlowerOrder(
         {
           recipientName: addr.recipient,

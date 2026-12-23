@@ -631,7 +631,7 @@ export default function CheckoutPage() {
   const startPlace = () => {
     if (placingRef.current) return;
     // Cùng mốc giờ máy chủ với ô Hoa, kẻo máy lệch giờ thì nút Đặt hàng không làm gì mà ô không báo lỗi.
-    if (hasFlowerLines && !validateFlowerOrder(flowerInput, new Date(serverNow())).ok) {
+    if (hasFlowerLines && !validateFlowerOrder(flowerInput, new Date(serverNow()), configQ.data?.zoneDaysOff?.flower).ok) {
       setFlowerTried(true);
       document.querySelector('[data-flower-fields]')?.scrollIntoView?.({ block: 'center' });
       return;

@@ -633,6 +633,7 @@ export const SHOP_COPY: Record<string, string> = {
   'browse.brands': 'Thương hiệu',
   'zone.cutoffOpen': 'Đặt trước {time} để nhận ngày mai',
   'zone.cutoffClosed': 'Đã quá giờ chốt {time}: đơn nhận ngày kia',
+  'zone.cutoffDayOff': 'Đơn đặt bây giờ giao ngày {date}',
   'zone.priceSpoken': '{name}, {price} mỗi {unit}',
   'zone.freshTitle': 'Thực phẩm Chợ Deli',
   'zone.freshSub': 'Rau củ, thịt cá cho bữa cơm nhà',

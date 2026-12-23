@@ -1,9 +1,12 @@
 import {
+  dayMonth,
   flowerPromise,
   foodDeliveryFor,
   foodScheduleOf,
+  foodShiftedDay,
   ZONE_PROMISE_COPY,
   zonesInCart,
+  type ZoneDaysOff,
 } from '@tubutree/shared-types';
 import { fillTemplate } from '../copy-template';
 
@@ -85,25 +88,28 @@ export interface ParcelContext {
   now?: Date | null;
   /** Giờ chốt Thực phẩm HH:MM (cấu hình công khai `zoneCutoff`). */
   cutoff?: string | null;
+  /** Ngày nghỉ giao của từng khu (cấu hình công khai `zoneDaysOff`). */
+  daysOff?: ZoneDaysOff | null;
   /** Khu Thực phẩm đang bật công khai (Mini App: `foodZone`); false thì kiện thực phẩm bỏ badge ngày giao, vẫn giữ "Chỉ TP.HCM". Mặc định bật. */
   foodOn?: boolean;
 }
 
-const dm = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
-
-function foodBadge(ctx: Pick<ParcelContext, 'now' | 'cutoff'>): ParcelBadge {
-  const d = foodDeliveryFor(ctx.now ?? new Date(0), ctx.cutoff);
+function foodBadge(ctx: Pick<ParcelContext, 'now' | 'cutoff' | 'daysOff'>): ParcelBadge | null {
+  const off = ctx.daysOff?.food;
+  // Khu có ngày nghỉ mà chưa biết giờ: "Mai giao" có thể sai, chờ có giờ rồi mới nói ngày.
+  if (!ctx.now && off) return null;
+  const d = foodDeliveryFor(ctx.now ?? new Date(0), ctx.cutoff, off);
   // Không có giờ thật: nói theo giờ chốt (đúng với mọi lúc trước giờ chốt), không đoán ngày.
   const text =
-    ctx.now && d.afterCutoff
-      ? parcelCopy('foodLater', { date: dm(d.date) })
+    ctx.now && (d.afterCutoff || foodShiftedDay(ctx.now, ctx.cutoff, off))
+      ? parcelCopy('foodLater', { date: dayMonth(d.date) })
       : parcelCopy('foodNextDay', { cutoff: d.cutoff });
   return { key: 'food', text, tone: 'success' };
 }
 
-// Chưa biết giờ (lượt dựng đầu ở máy chủ) hay hôm nay hết khung kịp: không hứa hoả tốc.
-function flowerBadge(now: Date | null | undefined): ParcelBadge {
-  return { key: 'flower', text: flowerPromise('short', now), tone: 'success' };
+// Chưa biết giờ (lượt dựng đầu ở máy chủ), hôm nay nghỉ hay hết khung kịp: không hứa hoả tốc.
+function flowerBadge(ctx: ParcelContext): ParcelBadge {
+  return { key: 'flower', text: flowerPromise('short', ctx.now, ctx.daysOff?.flower), tone: 'success' };
 }
 
 /** Đầu một kiện: tên + badge lịch giao theo khu của các dòng trong kiện. */
@@ -139,8 +145,9 @@ export function parcelHeadView(
   const schedule = foodScheduleOf(lines);
   if (schedule === 'preorder')
     badges.push({ key: 'food', text: parcelCopy('foodPreorder'), tone: 'neutral' });
-  else if (schedule === 'next_day' && ctx.foodOn !== false) badges.push(foodBadge(ctx));
-  if (zones.includes('flower')) badges.push(flowerBadge(ctx.now));
+  const food = schedule === 'next_day' && ctx.foodOn !== false ? foodBadge(ctx) : null;
+  if (food) badges.push(food);
+  if (zones.includes('flower')) badges.push(flowerBadge(ctx));
   badges.push({ key: 'hcm', text: parcelCopy('hcmOnly'), tone: 'neutral' });
   return { name, blocked: false, badges };
 }
@@ -149,11 +156,11 @@ export function parcelHeadView(
 export function parcelLineNote(
   line: ParcelZoneLine,
   lines: readonly ParcelZoneLine[],
-  ctx: Pick<ParcelContext, 'now' | 'cutoff' | 'foodOn'>,
+  ctx: Pick<ParcelContext, 'now' | 'cutoff' | 'daysOff' | 'foodOn'>,
 ): string | null {
   if (!line.foodLine || foodScheduleOf(lines) !== 'mixed') return null;
   if (line.preorderLine) return parcelCopy('foodPreorder');
-  return ctx.foodOn === false ? null : foodBadge(ctx).text;
+  return ctx.foodOn === false ? null : (foodBadge(ctx)?.text ?? null);
 }
 
 /** Dòng tóm tắt cạnh "Chọn tất cả"/"Sản phẩm (n)": chỉ khi đơn tách từ hai kiện trở lên. */

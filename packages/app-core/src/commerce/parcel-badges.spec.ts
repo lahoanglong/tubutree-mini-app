@@ -145,6 +145,14 @@ describe('món đặt trước trong kiện Thực phẩm', () => {
     );
   });
 
+  it('ngày mai khu nghỉ giao: dòng hàng thường nói đúng ngày dời, món đặt trước giữ nguyên câu', () => {
+    const off = { ...ctx, daysOff: { food: { dates: ['2026-12-19'], weekdays: [] } } };
+    expect(parcelLineNote(FRESH, [FRESH, PRE], off)).toBe('Giao ngày 20/12');
+    expect(parcelLineNote(PRE, [FRESH, PRE], off)).toBe('Đặt trước · báo ngày sau');
+    expect(parcelLineNote(FRESH, [FRESH, PRE], { ...off, now: null })).toBeNull();
+    expect(texts([PRE], off)).toEqual(['Đặt trước · báo ngày sau', 'Chỉ TP.HCM']);
+  });
+
   it('kiện một loại, và dòng không phải thực phẩm: không có chữ ở dòng', () => {
     expect(parcelLineNote(FRESH, [FRESH], ctx)).toBeNull();
     expect(parcelLineNote(PRE, [PRE], ctx)).toBeNull();

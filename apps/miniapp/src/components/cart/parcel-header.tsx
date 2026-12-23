@@ -56,6 +56,7 @@ export function ParcelHeader({
     cartHasZone,
     now,
     cutoff: cfg.zoneCutoff ?? null,
+    daysOff: cfg.zoneDaysOff,
     foodOn: !!cfg.foodZone,
   });
   if (!parcelHeadShown(groups, fulfiller, view)) return null;
@@ -86,7 +87,7 @@ export function ParcelLineNote({ line, lines }: { line: ParcelZoneLine; lines: r
 function LineNote({ line, lines }: { line: ParcelZoneLine; lines: readonly ParcelZoneLine[] }) {
   const cfg = usePublicConfig();
   const now = useMinuteNow();
-  const note = parcelLineNote(line, lines, { now, cutoff: cfg.zoneCutoff ?? null, foodOn: !!cfg.foodZone });
+  const note = parcelLineNote(line, lines, { now, cutoff: cfg.zoneCutoff ?? null, daysOff: cfg.zoneDaysOff, foodOn: !!cfg.foodZone });
   if (!note) return null;
   return (
     <Text variant="caption" tone="secondary" as="div" data-testid="parcel-line-note">

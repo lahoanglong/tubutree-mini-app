@@ -1,5 +1,5 @@
 import { formatChatHours } from '../support-copy';
-import type { WastePublicFlags } from '@tubutree/shared-types';
+import type { WastePublicFlags, ZoneDaysOff } from '@tubutree/shared-types';
 import type { HttpClient } from '../http';
 
 export interface ShippingEta {
@@ -73,6 +73,8 @@ export interface PublicConfig {
   zoneCards?: { key: 'food' | 'gifts'; slug: string }[];
   /** Giờ chốt đơn của khu (HH:MM giờ Việt Nam) cho dải giờ chốt (TB-84); chỉ có khi có `zoneCards`. Chỉ là chữ nhắc, không chặn đặt hàng. */
   zoneCutoff?: string;
+  /** Ngày nghỉ giao của từng khu (`shipping.zone_days_off`), cùng hàm đọc với đặt đơn. Thiếu → giao mọi ngày. */
+  zoneDaysOff?: ZoneDaysOff;
   /** Khu thực phẩm B2C (cờ zones.food_enabled): đối tác giao + nhãn. Thiếu → khu giữ giao diện chợ thường. */
   foodZone?: { partner: 'CHODELI'; badge: string };
   /** Cờ xem trước công khai bảng tin cộng đồng (community.public_preview). Thiếu khi API cũ → phải đăng nhập mới thấy. */

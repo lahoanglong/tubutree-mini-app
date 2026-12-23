@@ -43,7 +43,12 @@ function ZoneNotesList({ lines, className, initialConfig }: { lines: readonly Zo
   const now = useTickingNow(new Date());
   const zones = visibleDeliveryZones(lines, cfg);
   if (zones.length === 0) return null;
-  const notes = zoneDeliveryNotes(zones, { cutoff: cfg.zoneCutoff ?? null, preorder: foodScheduleOf(lines) === 'preorder', ...(hydrated ? { now, vnMinutes: vnMinutesNow(now) } : {}) });
+  const notes = zoneDeliveryNotes(zones, {
+    cutoff: cfg.zoneCutoff ?? null,
+    preorder: foodScheduleOf(lines) === 'preorder',
+    daysOff: cfg.zoneDaysOff,
+    ...(hydrated ? { now, vnMinutes: vnMinutesNow(now) } : {}),
+  });
   return (
     <ul data-testid="zone-delivery-notes" aria-label="Lịch giao hàng" className={`flex flex-col gap-0.5 rounded-lg bg-chip px-3 py-2 text-caption text-[color:var(--color-text-primary)] ${className}`}>
       {notes.map((n, i) => (

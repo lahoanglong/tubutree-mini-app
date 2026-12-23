@@ -61,6 +61,7 @@ export * from './money-rate';
 export * from './money-rate-checked';
 export * from './food-zone';
 export * from './flower-zone';
+export * from './zone-days-off';
 export * from './zone-delivery';
 export * from './zone-promise-copy';
 export * from './product-description';

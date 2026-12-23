@@ -533,6 +533,18 @@ describe('buildPublicConfig — zoneCutoff (TB-84)', () => {
   });
 });
 
+describe('buildPublicConfig — zoneDaysOff', () => {
+  const withOff = (v: unknown) => buildPublicConfig({ get: jest.fn(async (key: string, fallback?: unknown) => (key === 'shipping.zone_days_off' ? v : fallback)) } as never);
+
+  it('mặc định rỗng hoặc cấu hình hỏng: không có khoá, phản hồi như trước', async () => {
+    for (const v of [null, 'x', { food: { dates: [], weekdays: [] }, flower: { dates: [], weekdays: [] } }]) expect(await withOff(v)).not.toHaveProperty('zoneDaysOff');
+  });
+
+  it('có ngày nghỉ: chỉ trả khu có ngày nghỉ, đã lọc phần tử hỏng', async () => {
+    expect((await withOff({ food: { dates: ['2027-01-01', 'x'], weekdays: [0] }, flower: { dates: [], weekdays: [] } })).zoneDaysOff).toEqual({ food: { dates: ['2027-01-01'], weekdays: [0] } });
+  });
+});
+
 describe('buildPublicConfig — reviewUploadSigned (client bỏ gọi ký khi tắt)', () => {
   const ENV = ['CLOUDINARY_CLOUD_NAME', 'CLOUDINARY_API_KEY', 'CLOUDINARY_API_SECRET', 'REVIEW_UPLOAD_SECRET'] as const;
   const saved: Record<string, string | undefined> = {};

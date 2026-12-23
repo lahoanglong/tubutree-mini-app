@@ -271,6 +271,7 @@ const APPROVED_LOADED_KEYS = [
     'shipping.eta_min_days',
     'shipping.pdp_eta_enabled',
     'shipping.warehouse_schedule',
+    'shipping.zone_days_off',
     'staff.grant_invite_ttl_days',
     'storefront.identifier_cooldown_days',
     'storefront.meta_pixel_id',

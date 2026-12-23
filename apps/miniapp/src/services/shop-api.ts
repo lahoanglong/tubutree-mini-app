@@ -28,6 +28,7 @@ import type {
   QuotePendingGiftDTO,
   ShippingFeeWaivedReason,
   WastePublicFlags,
+  ZoneDaysOff,
 } from '@tubutree/shared-types';
 import type { ReviewMediaGalleryItem, ReviewSource, ReviewSourceCounts } from '@tubutree/app-core/api/reviews';
 import { cartStorefrontSlug } from './cart-key';
@@ -350,6 +351,8 @@ export interface PublicConfig {
   aiAdvisorEnabled?: boolean;
   zoneCards?: { key: 'food' | 'gifts'; slug: string }[];
   zoneCutoff?: string;
+  /** Ngày nghỉ giao của từng khu, cùng hàm đọc với đặt đơn. Thiếu → giao mọi ngày. */
+  zoneDaysOff?: ZoneDaysOff;
   /** Khu thực phẩm B2C (cờ zones.food_enabled): đối tác giao + nhãn. Thiếu → khu giữ giao diện chợ thường. */
   foodZone?: { partner: 'CHODELI'; badge: string };
   /** Cờ zones.flower_enabled: khu Hoa bật thì thanh toán hỏi thiệp, người nhận và khung giao hoả tốc. Thiếu → không hỏi. */

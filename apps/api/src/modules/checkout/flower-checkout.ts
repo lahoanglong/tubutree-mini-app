@@ -1,5 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import { FLOWER_ZONE_FLAG, normalizeFlowerInput, parseStoredFlower, storedFlowerOf, validateFlowerOrder, type FlowerOrderInput, type FlowerOrderValue } from '@tubutree/shared-types';
+import { zoneDaysOffOf } from '../catalog/zone-storefronts';
 
 /** Kiện hàng tối thiểu để tìm kiện hoa (cùng dạng `CheckoutShipment.fulfiller`). */
 export interface FlowerShipmentLike {
@@ -37,7 +38,7 @@ export async function resolveFlowerShipment(
   }
   if (!deps.config || (await deps.config.get<unknown>(FLOWER_ZONE_FLAG, false)) !== true) throw new BadRequestException(FLOWER_ZONE_CLOSED);
   if (!input) throw new BadRequestException(FLOWER_FIELDS_MISSING);
-  const r = validateFlowerOrder(input, deps.now);
+  const r = validateFlowerOrder(input, deps.now, (await zoneDaysOffOf(deps.config)).flower);
   if (!r.ok) throw new BadRequestException(Object.values(r.errors)[0] ?? FLOWER_FIELDS_MISSING);
   return { index, value: r.value };
 }
