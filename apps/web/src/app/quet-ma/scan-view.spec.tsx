@@ -34,7 +34,10 @@ vi.mock('@/lib/core-http', () => ({
   },
 }));
 // Thẻ gợi ý sau khi quét nạp qua next/dynamic (không chạy đồng bộ trong jsdom): dùng đúng thành phần thật nhưng nạp thẳng.
-vi.mock('@/components/points/post-scan-offer-lazy', async () => ({ PostScanOffer: (await import('@/components/points/post-scan-offer')).default }));
+vi.mock('@/components/points/post-scan-offer-lazy', async () => ({
+  PostScanOffer: (await import('@/components/points/post-scan-offer')).default,
+  ScanShopShelf: () => <div data-testid="scan-shop-shelf" />,
+}));
 // Bộ đọc JS (ZXing) chỉ nạp khi máy không có BarcodeDetector; jsdom không có canvas nên giả lập kết quả đọc.
 vi.mock('@/lib/code-scan-zxing', () => ({ createDecoder: () => ({ decodeSource: (...args: unknown[]) => mocks.zxDecode(...(args as [])) }) }));
 
@@ -239,6 +242,43 @@ describe('/quet-ma — khách chưa đăng nhập (W44 U5)', () => {
     const text = sheet()!.querySelector('[role="alert"]')?.textContent;
     expect(text).toBe(PHONE_FULL_GUEST_WRONG);
     expect(text).not.toMatch(/chưa khớp|4 số cuối/);
+  });
+
+  describe('kệ mua tiếp sau khi quét (cờ scanShopShelfEnabled)', () => {
+    const SHELF_ON = { ...ON, loyalty: { ...ON.loyalty, scanShopShelfEnabled: true } };
+    const send = async (cfg: Record<string, unknown>, res: Record<string, unknown>) => {
+      mounted?.unmount();
+      mocks.cfg = cfg;
+      mocks.post.mockResolvedValue(res);
+      const c = await mount();
+      if (mocks.phase === 'guest') typeInto(phoneInput(c), '0912345678');
+      openManual(c);
+      typeInto(input(c), 'SPXVN123456789');
+      await submitForm(c);
+      return c;
+    };
+    const at = (c: Element, id: string) => c.querySelector(`[data-testid="${id}"]`);
+
+    it('cờ bật: kệ nằm giữa thẻ kết quả và nút mua sắm; đơn chưa thấy (SEARCHING) cũng có kệ', async () => {
+      const c = await send(SHELF_ON, claimed());
+      const shelf = at(c, 'scan-shop-shelf')!;
+      expect(shelf).not.toBeNull();
+      expect(at(c, 'claim-result')!.compareDocumentPosition(shelf) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(shelf.compareDocumentPosition(at(c, 'scan-shop-now')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(at(await send(SHELF_ON, claimed({ status: 'SEARCHING', points: null })), 'scan-shop-shelf')).not.toBeNull();
+    });
+
+    it('chưa gửi mã, lượt thử của admin, cờ tắt hay thiếu, khách đã đăng nhập: không có kệ', async () => {
+      mocks.cfg = SHELF_ON;
+      expect(at(await mount(), 'scan-shop-shelf')).toBeNull();
+      expect(at(await send(SHELF_ON, claimed({ test: true })), 'scan-shop-shelf')).toBeNull();
+      expect(at(await send(ON, claimed()), 'scan-shop-shelf')).toBeNull();
+      expect(at(await send({ ...ON, loyalty: { ...ON.loyalty, scanShopShelfEnabled: 'true' } }, claimed()), 'scan-shop-shelf')).toBeNull();
+      mocks.phase = 'authenticated';
+      const c = await send(SHELF_ON, claimed());
+      expect(at(c, 'claim-result')).not.toBeNull();
+      expect(at(c, 'scan-shop-shelf')).toBeNull();
+    });
   });
 
   describe('R66: khách vãng lai chưa xác nhận được đơn → bước gửi ảnh đơn (cờ marketplaceClaimGuestMaskedPhotoEnabled)', () => {

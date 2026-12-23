@@ -517,6 +517,8 @@ export default function CheckoutPage() {
     },
     onSuccess: (order) => {
       funnel.ordered(order.total);
+      // Nạp lúc cần: JS tải đầu của trang này sát trần (scripts/ci/web-budget.json).
+      void import('@/lib/scan-funnel').then((m) => m.trackScanOrder(), () => undefined);
       // Nháp hoa (tên, SĐT người nhận, lời chúc) lưu ở sessionStorage: đặt xong thì xoá, không để lại thông tin người thật trên máy.
       try {
         window.sessionStorage.removeItem(FLOWER_DRAFT_KEY);

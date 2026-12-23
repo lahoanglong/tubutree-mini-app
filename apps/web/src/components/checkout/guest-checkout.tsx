@@ -26,6 +26,7 @@ import { usePublicConfig } from '@/lib/use-public-config';
 import { StickyActionBar } from '@/components/sticky-action-bar';
 import { miniRadio, miniRadioGutter, mini } from '@/components/order-mobile/mobile-ui';
 import { trackWebEvent } from '@/lib/analytics';
+import { trackScanOrder } from '@/lib/scan-funnel';
 import { ApiError } from '@/lib/client-api';
 import { actionErrorText } from '@/lib/error-text';
 import { formatVnd } from '@/lib/format-vnd';
@@ -198,6 +199,7 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
       const key = res.keyAccepted ? trackingKey : (savedGuestOrderKey(res.code) ?? trackingKey);
       rememberGuestOrder(res.codes.length > 0 ? res.codes : [res.code], key);
       placed.current = true;
+      trackScanOrder();
       clearContentTouch();
       clearGuestDraft();
       keyRing.current.reset();

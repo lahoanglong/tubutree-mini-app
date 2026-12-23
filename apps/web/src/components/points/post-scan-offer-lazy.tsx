@@ -7,3 +7,6 @@ import dynamic from 'next/dynamic';
  * Không vẽ ở máy chủ: thẻ chỉ hiện sau khi có kết quả gửi mã.
  */
 export const PostScanOffer = dynamic(() => import('./post-scan-offer'), { ssr: false });
+
+/** Kệ mua tiếp của khách chưa đăng nhập. Tải mảnh JS hỏng (mạng rớt, bản web vừa đổi) thì bỏ kệ: để lỗi ném ra là mất cả thẻ kết quả vừa quét. */
+export const ScanShopShelf = dynamic(() => import('./scan-shop-shelf').catch(() => ({ default: () => null })), { ssr: false });

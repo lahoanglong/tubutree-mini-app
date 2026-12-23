@@ -9,6 +9,8 @@ export const MARKETPLACE_CLAIM_GUEST_ENABLED_KEY = 'loyalty.marketplace_claim_gu
 export const MARKETPLACE_CLAIM_GUEST_MASKED_PHOTO_KEY = 'loyalty.marketplace_claim_guest_masked_photo_enabled';
 /** Web đếm ẩn danh các bước trước lúc gửi mã của /quet-ma (`scan_funnel`). Mặc định TẮT; chỉ đúng boolean `true` mới bật. */
 export const SCAN_FUNNEL_EVENTS_ENABLED_KEY = 'loyalty.scan_funnel_events_enabled';
+/** Web hiện kệ món Tubu bán chạy dưới kết quả quét cho khách chưa đăng nhập. Mặc định TẮT; chỉ đúng boolean `true` mới bật. */
+export const SCAN_SHOP_SHELF_ENABLED_KEY = 'loyalty.scan_shop_shelf_enabled';
 export const MARKETPLACE_CLAIM_DAILY_ATTEMPTS_KEY = 'loyalty.marketplace_claim_daily_attempts';
 export const MARKETPLACE_CLAIM_DAILY_MAX_KEY = 'loyalty.marketplace_claim_daily_max';
 export const MARKETPLACE_CLAIM_MONTHLY_CAP_KEY = 'loyalty.marketplace_claim_monthly_points_cap';

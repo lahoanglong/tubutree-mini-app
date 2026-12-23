@@ -11,7 +11,7 @@ import { publicCommunityUrl } from './community-links';
 import { isAdvisorAvailable } from '../ai-advisor/advisor-config';
 import { DEFAULT_POINT_EXPIRE_MONTHS, normalizePointExpireMonths } from '../loyalty/points-expiry-date';
 import { DEFAULT_EARN_PCT, DEFAULT_MARKETPLACE_EARN_PCT, EARN_PCT_KEY, MARKETPLACE_EARN_PCT_KEY, MAX_MARKETPLACE_EARN_PCT } from '../loyalty/earn-rates';
-import { CLAIM_CONFIG_DEFAULTS, EXTERNAL_PENDING_DAYS_KEY, guestClaimFlagOn, guestMaskedPhotoFlagOn, MARKETPLACE_CLAIM_ENABLED_KEY, MARKETPLACE_CLAIM_GUEST_ENABLED_KEY, MARKETPLACE_CLAIM_GUEST_MASKED_PHOTO_KEY, SCAN_FUNNEL_EVENTS_ENABLED_KEY, MARKETPLACE_CLAIM_MAX_AGE_KEY, normalizeClaimMaxAgeDays } from '../external-points/external-claim.config';
+import { CLAIM_CONFIG_DEFAULTS, EXTERNAL_PENDING_DAYS_KEY, guestClaimFlagOn, guestMaskedPhotoFlagOn, MARKETPLACE_CLAIM_ENABLED_KEY, MARKETPLACE_CLAIM_GUEST_ENABLED_KEY, MARKETPLACE_CLAIM_GUEST_MASKED_PHOTO_KEY, SCAN_FUNNEL_EVENTS_ENABLED_KEY, SCAN_SHOP_SHELF_ENABLED_KEY, MARKETPLACE_CLAIM_MAX_AGE_KEY, normalizeClaimMaxAgeDays } from '../external-points/external-claim.config';
 import { CHAT_ENABLED_KEY, CHAT_HOURS_KEY, DEFAULT_CHAT_HOURS, chatHoursProblem } from '../support-chat/support-chat.config';
 import { computeWastePublicFlags } from '../waste-exchange/core/waste-public-config';
 import { readCompanyIdentity } from './company-config';
@@ -222,6 +222,7 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     phoneLinkFlag,
     homePersonalFeed,
     eventWheelEntry,
+    scanShopShelf,
   ] = await Promise.all([
     config.get<number>('shipping.free_threshold', FREE_SHIP_THRESHOLD_DEFAULT),
     config.get<number>('subscribe.discount_pct', 0.12),
@@ -326,6 +327,8 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     // Gợi ý theo món vừa xem ở Trang chủ: đọc lỗi thì tắt, phần còn lại của cấu hình công khai vẫn trả.
     config.get<unknown>(HOME_PERSONAL_FEED_ENABLED_KEY, false).catch(() => false),
     config.get<unknown>(EVENT_WHEEL_ENTRY_KEY, false).catch(() => false),
+    // Kệ mua tiếp sau khi quét ở /quet-ma: đọc lỗi thì tắt, phần còn lại của cấu hình công khai vẫn trả.
+    config.get<unknown>(SCAN_SHOP_SHELF_ENABLED_KEY, false).catch(() => false),
   ]);
   const zaloGate = orderZaloGate?.();
   const subscribePrograms = publicSubscribePrograms(await config.get<unknown>(PARTNER_PROGRAMS_KEY, null).catch(() => null));
@@ -370,6 +373,8 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
       marketplaceClaimGuestMaskedPhotoEnabled: guestClaimFlagOn(marketplaceClaimGuestEnabled) && guestMaskedPhotoFlagOn(marketplaceClaimGuestMaskedPhotoEnabled),
       // Web đếm các bước phần trên của phễu /quet-ma. Mặc định TẮT, chỉ boolean true thật mới bật.
       scanFunnelEventsEnabled: scanFunnelEventsEnabled === true,
+      // Kệ mua tiếp sau khi quét cho khách chưa đăng nhập: chỉ có khoá khi bật, tắt thì cấu hình công khai y như trước.
+      ...(scanShopShelf === true ? { scanShopShelfEnabled: true as const } : {}),
       marketplaceClaimMaxAgeDays: normalizeClaimMaxAgeDays(marketplaceClaimMaxAgeDays),
       // Số ngày giữ sau khi đơn giao xong (bước 2 của tiến trình trên màn quét), cùng luật đọc lỏng 1–90 với phía cộng điểm.
       externalPendingDays:

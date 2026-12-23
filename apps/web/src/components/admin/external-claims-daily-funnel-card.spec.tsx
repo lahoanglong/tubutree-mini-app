@@ -80,6 +80,20 @@ describe('ExternalClaimsDailyFunnelCard', () => {
     expect(r.container.querySelector('[data-top-note]')?.textContent).toContain('ẩn danh');
   });
 
+  it('có số đo mua sau quét: thêm 3 cột cuối; ngày thiếu `shop` hiện 0', async () => {
+    const { r } = mount({ ...BODY, days: [day('2026-12-13', { shop: { shelf: 6, add: 3, order: 1 } }), day('2026-12-12')] });
+    open(r);
+    await flush();
+    expect([...r.container.querySelectorAll('[data-shop-col]')].map((x) => x.textContent)).toEqual(['Thấy kệ hàng', 'Thêm giỏ từ kệ', 'Đặt đơn']);
+    const cells = (d: string) => [...r.container.querySelectorAll(`[data-daily-row="${d}"] td`)].slice(-3).map((x) => x.textContent);
+    expect(cells('2026-12-13')).toEqual(['6', '3', '1']);
+    expect(cells('2026-12-12')).toEqual(['0', '0', '0']);
+    const { r: r2 } = mount();
+    open(r2);
+    await flush();
+    expect(r2.container.querySelector('[data-shop-col]')).toBeNull();
+  });
+
   it('lỗi tải: có nút thử lại', async () => {
     const { r } = mount({ message: 'x' }, 500);
     open(r);
