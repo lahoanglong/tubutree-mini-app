@@ -8,7 +8,6 @@ import {
   isHcmWardCode,
   isWeekday,
   parseZoneDaysOff,
-  ZONE_DAYS_OFF_KEY,
   ZONE_DAYS_OFF_MAX_DATES,
   type DaysOff,
   type ZoneDaysOff,
@@ -32,6 +31,8 @@ const ZONE_HIDE_KEYS: readonly string[] = [...ZONE_NAMES, ...ZONE_HIDE_ONLY_NAME
 /** Khu Hoa & Quà tặng (La Vie Est Belle): cờ riêng, mặc định tắt. Chỉ boolean true thật mới bật. */
 export const ZONE_FLOWER_ENABLED_KEY = 'zones.flower_enabled';
 export const ZONE_CUTOFF_KEY = 'zones.cutoff_time';
+/** `{"food": {"dates": ["YYYY-MM-DD"], "weekdays": [0..6]}, "flower": {…}}`; mặc định rỗng = giao mọi ngày. */
+export const ZONE_DAYS_OFF_KEY = 'shipping.zone_days_off';
 /** Công tắc luật "Thực phẩm và Hoa chỉ giao TP.HCM" ở báo giá và đặt đơn (mặc định BẬT: tắt là cho giao ngoài khu, chỉ dùng khi chủ mở rộng vùng giao). */
 export const ZONE_HCM_ONLY_ENABLED_KEY = 'zones.hcm_only_enabled';
 /** Phường bị loại khỏi khu giao dù mã tỉnh là 79 (Bình Dương cũ, Bà Rịa-Vũng Tàu cũ): danh sách mã phường hoặc tên phường. */

@@ -2,7 +2,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { fetchRestockAlternatives } from '@tubutree/app-core/api/restock-guest';
-import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
+import { fillLazyCopy } from '@tubutree/app-core/commerce/web-lazy-copy';
 import { applyShelfDedupe } from '@tubutree/app-core/merch/shelves';
 import { ProductRail } from '@/components/mini/product-rail';
 import { coreHttp } from '@/lib/core-http';
@@ -19,7 +19,7 @@ export function RestockAlternatives({ productId, categoryId }: { productId: stri
   });
   const items = applyShelfDedupe([{ id: 'pdp.restockAlternatives', items: (q.data ?? []).filter((p) => p.id !== productId) }])[0]!.items;
   if (items.length === 0) return null;
-  const title = fillWebCopy('restock.guest.similar');
+  const title = fillLazyCopy('restock.guest.similar');
   return (
     <section data-testid="restock-alternatives" className={`mt-4 tubu-pdp-order-6 ${phoneBand}`}>
       <h2 className={ui.blockTitle}>{title}</h2>

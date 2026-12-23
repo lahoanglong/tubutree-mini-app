@@ -8,7 +8,7 @@ import { test, expect, type APIRequestContext } from '@playwright/test';
 const API = `http://localhost:${process.env.E2E_API_PORT}/api`;
 const MIN_PEERS = 4;
 
-type Trail = { id: string; name: string }[];
+type Trail = { id: string; name: string; slug?: string }[];
 type Ld = { '@type'?: string; itemListElement?: { name: string }[] } | null;
 
 async function json<T>(request: APIRequestContext, path: string): Promise<T> {
@@ -39,7 +39,7 @@ for (const vp of [
 ]) {
   test(`trang món ${vp.name}: khối Cùng danh mục và BreadcrumbList có nhóm hàng, theo API thật`, async ({ page, request }) => {
     const { slug, name, trail } = await pickProduct(request);
-    const hrefOf = (id: string) => `/san-pham?category=${encodeURIComponent(id)}`;
+    const hrefOf = (c: Trail[number]) => (c.slug ? `/danh-muc/${c.slug}` : `/san-pham?category=${encodeURIComponent(c.id)}`);
     await page.setViewportSize({ width: vp.width, height: vp.height });
     await page.goto(`/san-pham/${encodeURIComponent(slug)}`);
     await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
@@ -47,7 +47,7 @@ for (const vp of [
     const block = page.getByTestId('pdp-same-category');
     await expect(block).toHaveCount(1);
     const crumbs = block.getByTestId('pdp-category-trail').locator('a');
-    expect(await crumbs.evaluateAll((as) => as.map((a) => [a.textContent, a.getAttribute('href')]))).toEqual(trail.map((c) => [c.name, hrefOf(c.id)]));
+    expect(await crumbs.evaluateAll((as) => as.map((a) => [a.textContent, a.getAttribute('href')]))).toEqual(trail.map((c) => [c.name, hrefOf(c)]));
     const peers = await block.locator('ul a').evaluateAll((as) => as.map((a) => a.getAttribute('href')));
     expect(peers.length).toBeGreaterThanOrEqual(MIN_PEERS);
     expect(peers).not.toContain(`/san-pham/${encodeURIComponent(slug)}`);
@@ -69,6 +69,6 @@ for (const vp of [
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     if (process.env.PDP_CAT_SHOTS) await page.screenshot({ path: `${process.env.PDP_CAT_SHOTS}/${vp.name}.png`, fullPage: true });
 
-    expect((await request.get(hrefOf(trail.at(-1)!.id))).status()).toBe(200);
+    expect((await request.get(hrefOf(trail.at(-1)!))).status()).toBe(200);
   });
 }

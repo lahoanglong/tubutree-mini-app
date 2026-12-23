@@ -3,8 +3,6 @@
  * mọi nơi nói hay lưu ngày giao đi qua đây để trang món, giỏ, thanh toán và đơn ra cùng một ngày. Không import gì để Trang chủ web không kéo theo khu Hoa.
  */
 
-/** Khoá cấu hình `{"food": {"dates": ["YYYY-MM-DD"], "weekdays": [0..6]}, "flower": {…}}`; mặc định rỗng = giao mọi ngày. */
-export const ZONE_DAYS_OFF_KEY = 'shipping.zone_days_off';
 export const ZONE_DAYS_OFF_MAX_DATES = 60;
 
 export interface DaysOff {

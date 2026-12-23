@@ -95,8 +95,8 @@ const WARNING = phraseList([
   'an toàn', 'tai nạn', 'sơ cứu', 'cấp cứu', 'nguy hiểm', 'nguy cơ', 'rủi ro', 'cảnh báo', 'khuyến cáo', 'phòng tránh', 'tử vong', 'có hại', 'gây hại', 'độc hại',
   'nuốt', 'nuốt nhầm', 'nuốt phải', 'uống nhầm', 'uống phải', 'ăn nhầm', 'ăn phải', 'hít phải', 'dính mắt', 'vào mắt', 'hóc', 'dị vật', 'nghẹn', 'ngạt', 'sặc', 'đuối nước',
   'khí độc', 'ngộ độc', 'nhiễm độc', 'trúng độc', 'chất độc', 'dị ứng', 'kích ứng', 'ngứa',
-  'bỏng', 'phỏng', 'điện giật', 'giật điện', 'co giật', 'cháy', 'cháy nổ', 'hỏa hoạn', 'rò rỉ', 'té ngã', 'ngã', 'chảy máu', 'xa tầm tay', 'tầm tay trẻ',
-  'bảo hộ', 'thông gió', 'hóa chất', 'tẩy rửa', 'thuốc tẩy', 'không trộn', 'cất giữ chất',
+  'bỏng', 'phỏng', 'điện giật', 'giật điện', 'co giật', 'cháy', 'cháy nổ', 'hoả hoạn', 'rò rỉ', 'té ngã', 'ngã', 'chảy máu', 'xa tầm tay', 'tầm tay trẻ',
+  'bảo hộ', 'thông gió', 'hoá chất', 'tẩy rửa', 'thuốc tẩy', 'không trộn', 'cất giữ chất',
 ]);
 
 function mentions(texts: ReadonlyArray<string | null>, list: PhraseList): boolean {

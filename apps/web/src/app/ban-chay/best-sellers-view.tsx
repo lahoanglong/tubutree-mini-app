@@ -18,7 +18,7 @@ import { ListingBreadcrumb } from '@/components/layouts/listing-layout';
 import { Button, PRIORITY_CARDS, ProductGrid, SegmentedTabs } from '@/components/mini';
 import { ErrorState } from '@/components/ui/error-state';
 import { PageHeader } from '@/components/ui/page-header';
-import { browseHref, EMPTY_SEARCH_STATE } from '@/lib/search-state';
+import { browseUrl, EMPTY_SEARCH_STATE, serializeSearchState } from '@/lib/search-state';
 import { parsePage } from '@/lib/catalog-filter';
 import { browseText } from '@/lib/browse-text';
 import { coreHttp } from '@/lib/core-http';
@@ -115,8 +115,8 @@ export default function BestSellersView({ initial = null, categories: initialCat
   const title = heading.title;
   const lastPageMeta = products.data?.pages.at(-1)?.meta;
   const totalPages = lastPageMeta ? Math.max(1, Math.ceil(lastPageMeta.total / (lastPageMeta.limit || BEST_SELLERS_PAGE_LIMIT))) : page;
-  const emptyHref = browseHref(
-    scope.category ? { ...EMPTY_SEARCH_STATE, category: scope.category } : { ...EMPTY_SEARCH_STATE, all: true },
+  const emptyHref = browseUrl(
+    serializeSearchState({ ...EMPTY_SEARCH_STATE, ...(scope.category ? { category: scope.category } : { all: true }) }),
     (id) => findCategory(categoriesQ.data, id)?.slug,
   );
 

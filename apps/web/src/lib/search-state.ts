@@ -171,8 +171,10 @@ export function browseUrl(params: URLSearchParams, slugOf?: CategorySlugOf): str
   return qs ? `${path}?${qs}` : path;
 }
 
-export function browseHref(s: SearchState, slugOf?: CategorySlugOf): string {
-  return browseUrl(serializeSearchState(s), slugOf);
+/** Không đổi danh mục sang slug: ô tìm ở đầu mọi trang gọi hàm này, đi qua `browseUrl` thì trang nào cũng phải tải bộ đọc URL và bảng thương hiệu. */
+export function browseHref(s: SearchState): string {
+  const qs = serializeSearchState(s).toString();
+  return qs ? `${BROWSE_PATH}?${qs}` : BROWSE_PATH;
 }
 
 export function toCatalogQuery(s: SearchState, page: number, limit: number): CatalogQuery {

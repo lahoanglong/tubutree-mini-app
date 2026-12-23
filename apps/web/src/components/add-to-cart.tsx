@@ -704,9 +704,9 @@ export default function AddToCart({
               variationId={selectedId}
               onClose={restock.closeGuest}
               onLogin={restock.login}
-              onDone={() => {
+              onDone={(text) => {
                 restock.closeGuest();
-                setRestockMsg({ text: fillWebCopy('restock.guest.done'), ok: true });
+                setRestockMsg({ text, ok: true });
               }}
             />
           )}

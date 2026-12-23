@@ -3,7 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { categoryPath, categorySlugOf } from './category-path';
-import { EMPTY_SEARCH_STATE, browseHref, browseUrl, categoryOnlyId } from './search-state';
+import { EMPTY_SEARCH_STATE, browseUrl, categoryOnlyId, serializeSearchState } from './search-state';
 import { pagedHref } from '@/components/catalog/browse-pager';
 import { entryHref } from './browse-categories';
 import { shellPath } from './shell-pathname';
@@ -43,7 +43,7 @@ describe('địa chỉ danh sách', () => {
     expect(url('category=c1&sort=newest&ref=AN1')).toBe('/san-pham?category=c1&sort=newest&ref=AN1');
     for (const id of ['khong-biet', 'la']) expect(url(`category=${id}`)).toBe(`/san-pham?category=${id}`);
     expect(url('')).toBe('/san-pham');
-    expect(browseHref({ ...EMPTY_SEARCH_STATE, category: 'c1' }, slugOf)).toBe('/danh-muc/tay-rua');
+    expect(browseUrl(serializeSearchState({ ...EMPTY_SEARCH_STATE, category: 'c1' }), slugOf)).toBe('/danh-muc/tay-rua');
   });
 
   it('phân trang: trang 1 của danh mục về địa chỉ mới, trang 2 ở /san-pham', () => {

@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
 import type { PublicPlace } from '@tubutree/shared-types';
-import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
+import { fillLazyCopy } from '@tubutree/app-core/commerce/web-lazy-copy';
 import { formatDate } from '@/lib/format-date';
 import { ArticleImage } from './article-image';
 
@@ -33,20 +33,20 @@ export function ArticlePlaceCard({ place }: { place: PublicPlace }) {
         {place.kind} · {place.area}
       </p>
       <p style={{ ...LINE, color: 'var(--color-text-primary)' }}>{place.note}</p>
-      {place.openingHours && <p style={LINE}>{fillWebCopy('guide.placeHours', { hours: place.openingHours })}</p>}
+      {place.openingHours && <p style={LINE}>{fillLazyCopy('guide.placeHours', { hours: place.openingHours })}</p>}
       {place.stale && (
         <p data-testid="article-place-stale" style={{ ...LINE, ...type('caption') }}>
-          {fillWebCopy('guide.placeChecked', { date: formatDate(place.checkedAt) })}
+          {fillLazyCopy('guide.placeChecked', { date: formatDate(place.checkedAt) })}
         </p>
       )}
       <a
         href={place.mapsUrl}
         target="_blank"
         rel="nofollow noopener noreferrer"
-        aria-label={`${fillWebCopy('guide.placeMaps')}: ${place.name}`}
+        aria-label={`${fillLazyCopy('guide.placeMaps')}: ${place.name}`}
         className="mt-3 inline-flex min-h-11 items-center justify-center rounded-control bg-[var(--color-action-secondary-bg)] px-4 text-sm font-semibold text-[color:var(--color-action-secondary-fg)]"
       >
-        {fillWebCopy('guide.placeMaps')}
+        {fillLazyCopy('guide.placeMaps')}
       </a>
     </section>
   );

@@ -32,8 +32,8 @@ import { refillFirstOn } from '@tubutree/app-core/refill/refill-api';
 import { subscribePct } from '@tubutree/app-core/commerce/pdp-info';
 import { clearRecentSearches, pushRecentSearch, readRecentSearches, RECENT_SEARCHES_CHANGED_EVENT } from '@/lib/recent-searches';
 import {
-  BROWSE_PATH, CLEAR_SEARCH_PATCH, EMPTY_SEARCH_STATE, PAGE_LIMIT, activeFilterChips, activeFilterCount, browseHref, isBrowseHub, isBrowseRoot,
-  isKeywordOnly, toCatalogQuery, withListMode, type FilterDraft, type SearchState, type TitleScope,
+  BROWSE_PATH, CLEAR_SEARCH_PATCH, EMPTY_SEARCH_STATE, PAGE_LIMIT, activeFilterChips, activeFilterCount, browseUrl, isBrowseHub, isBrowseRoot,
+  isKeywordOnly, serializeSearchState, toCatalogQuery, withListMode, type FilterDraft, type SearchState, type TitleScope,
 } from '@/lib/search-state';
 import { categoryPath, type CategoryRef } from '@/lib/category-path';
 import { useBrowseState } from '@/lib/use-browse-state';
@@ -309,7 +309,7 @@ export default function BrowseView({ initial = null, brands: initialBrands, cate
   /** Mở MỚI từ hub: PUSH, để Back về hub (trong danh sách mọi thay đổi là replace). */
   const openFromHub = (patch: Partial<SearchState>) => {
     stopEditing();
-    router.push(browseHref({ ...EMPTY_SEARCH_STATE, ...patch }, slugOf));
+    router.push(browseUrl(serializeSearchState({ ...EMPTY_SEARCH_STATE, ...patch }), slugOf));
   };
   const commit = (term: string) => {
     const t = term.trim();

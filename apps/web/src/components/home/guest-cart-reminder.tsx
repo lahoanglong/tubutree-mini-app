@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from
 import Link from 'next/link';
 import { X } from 'lucide-react';
 import { freeshipProgress } from '@tubutree/app-core/commerce/freeship-progress';
-import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
+import { fillLazyCopy } from '@tubutree/app-core/commerce/web-lazy-copy';
 import { HOME_GIFT_HEIGHT } from '@tubutree/app-core/home-layout';
 import { IconButton, ProductThumbStack, Text } from '@/components/mini';
 import { trackPurchase } from '@/lib/analytics';
@@ -77,12 +77,12 @@ function useSummary(): Summary | null | undefined {
   const total = quote ? Math.max(0, quote.subtotal - quote.comboDiscount - Math.max(0, quote.discount ?? 0)) : view.subtotal;
   // Hàng gian hàng tự giao không tính vào mốc Miễn phí giao hàng, như trang giỏ.
   const base = view.hasMerchant ? view.tubuSubtotal : view.subtotal;
-  let note = fillWebCopy('guestCart.reminder.count', { n: ok.reduce((s, r) => s + r.quantity, 0) });
+  let note = fillLazyCopy('guestCart.reminder.count', { n: ok.reduce((s, r) => s + r.quantity, 0) });
   // Có món không giao tới địa chỉ gần nhất: trang giỏ nói rõ và cho đổi địa chỉ, ở đây chỉ tránh hứa miễn phí giao.
   if (threshold !== null && base > 0 && !quote?.zoneHint) {
     const { reached, remaining } = freeshipProgress({ base, threshold });
     const scope = view.hasMerchant ? 'Tubu' : '';
-    note = reached ? fillWebCopy(`guestCart.reminder.free${scope}`) : fillWebCopy(`guestCart.reminder.gap${scope}`, { price: formatVnd(remaining) });
+    note = reached ? fillLazyCopy(`guestCart.reminder.free${scope}`) : fillLazyCopy(`guestCart.reminder.gap${scope}`, { price: formatVnd(remaining) });
   }
   return { thumbs: ok.slice(0, MAX_THUMBS).map((r) => ({ id: r.variationId, src: r.thumbnail })), total, note, longNote: view.hasMerchant };
 }
@@ -111,20 +111,20 @@ export function GuestCartReminder({ fallback, paused, onShownChange, onHide }: G
         {thumbs > 0 && <ProductThumbStack items={last.thumbs.slice(0, thumbs)} size={THUMB} itemTestId="guest-cart-reminder-thumb" />}
         <span style={{ flex: 1, minWidth: 0 }}>
           <Text variant="label" as="div" style={ONE_LINE}>
-            {fillWebCopy('guestCart.reminder.title', { price: formatVnd(last.total) })}
+            {fillLazyCopy('guestCart.reminder.title', { price: formatVnd(last.total) })}
           </Text>
           <Text variant="caption" tone="secondary" as="div" style={TWO_LINES}>
             {last.note}
           </Text>
         </span>
         <span className="zaui-btn zaui-btn-primary tubu-btn" style={CTA}>
-          {fillWebCopy('guestCart.reminder.cta')}
+          {fillLazyCopy('guestCart.reminder.cta')}
         </span>
       </Link>
       <IconButton
         icon={X}
         size="sm"
-        label={fillWebCopy('guestCart.reminder.hideAria')}
+        label={fillLazyCopy('guestCart.reminder.hideAria')}
         onPress={() => {
           trackPurchase('guest_cart_reminder', { action: 'dismiss' });
           onHide();

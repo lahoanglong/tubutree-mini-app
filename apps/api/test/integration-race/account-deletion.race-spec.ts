@@ -65,7 +65,7 @@ describe('Xử lý yêu cầu xoá tài khoản (real Postgres)', () => {
   it('yêu cầu quà doanh nghiệp gửi lúc chưa đăng nhập bằng số của khách: tên công ty và số bị xoá, dòng ở lại; số khác còn nguyên', async () => {
     const { user, request } = await customerWithRequest();
     const mk = (phone: string, userId: string | null = null) =>
-      prisma.b2bInquiry.create({ data: { clientKey: `it-b2b-${randCode(12)}`, companyName: 'Công ty Thật', phone, quantity: 50, discountPct: 0, source: 'WEB', userId } });
+      prisma.b2bInquiry.create({ data: { clientKey: `it-b2b-${randCode(12)}`, companyName: 'Công ty Thật', phone, quantity: 50, discountPct: 0, source: 'web', userId } });
     const asGuest = await mk(user.phone!);
     const signedIn = await mk(randomPhone(), user.id);
     const stranger = await mk(randomPhone());

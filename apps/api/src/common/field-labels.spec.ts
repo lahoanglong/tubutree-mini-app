@@ -25,7 +25,7 @@ const EXEMPT: Record<string, string> = {
   ...exempt(FLAG_REASON, ['optIn', 'photoBeforeDelivery', 'hideSender']),
   ...exempt(FLAG_REASON, ['auto', 'keyed']),
   ...exempt(FLAG_REASON, ['apply']),
-  ...exempt('bộ lọc do ứng dụng dựng từ nút bấm (ai: chỉ ca đánh giá có gợi ý AI), không có ô gõ', ['ai']),
+  ...exempt('bộ lọc do ứng dụng dựng từ nút bấm (ai: chỉ ca đánh giá có gợi ý AI; view: thẻ lọc địa điểm; collection: bộ sưu tập đang mở), không có ô gõ', ['ai', 'collection', 'view']),
 };
 
 function walk(dir: string, out: string[] = []): string[] {

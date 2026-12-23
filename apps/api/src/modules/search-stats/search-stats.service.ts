@@ -64,9 +64,9 @@ export class SearchStatsService {
     const batches = files.map(({ name, text }) => {
       try {
         return parseSearchConsoleCsv(text);
-      } catch (e) {
-        if (e instanceof SearchCsvError) throw new BadRequestException(`${name}: ${e.message}`);
-        throw e;
+      } catch (csvError) {
+        if (csvError instanceof SearchCsvError) throw new BadRequestException(`${name}: ${csvError.message}`);
+        throw csvError;
       }
     });
     if (new Set(batches.map((b) => b.kind)).size < batches.length) throw new BadRequestException('Hai tệp cùng một bảng. Hãy chọn một tệp Trang và một tệp Truy vấn.');

@@ -2,7 +2,7 @@
 
 import { useId, useRef, useState } from 'react';
 import { registerRestockGuest } from '@tubutree/app-core/api/restock-guest';
-import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
+import { fillLazyCopy } from '@tubutree/app-core/commerce/web-lazy-copy';
 import { parseVnContactPhone } from '@tubutree/app-core/phone-input';
 import { BottomSheet } from '@/components/mini/bottom-sheet';
 import { Button } from '@/components/mini/button';
@@ -24,7 +24,8 @@ export function RestockGuestSheet({
   variationId: string;
   onClose: () => void;
   onLogin: () => void;
-  onDone: () => void;
+  /** Nhận câu báo đã ghi số: chữ nằm trong mã tải lười của hộp này, không vào JS tải đầu của trang món. */
+  onDone: (text: string) => void;
 }) {
   const consentErrorId = useId();
   const [phone, setPhone] = useState('');
@@ -34,14 +35,14 @@ export function RestockGuestSheet({
   const send = useLockedMutation({
     mutationFn: (normalized: string) =>
       registerRestockGuest(coreHttp, { variationId, phone: normalized, website: trapRef.current?.value ?? '' }, guestDeviceId()),
-    onSuccess: onDone,
+    onSuccess: () => onDone(fillLazyCopy('restock.guest.done')),
   });
   const normalized = parseVnContactPhone(phone);
   const phoneBad = checked && !normalized;
   const consentBad = checked && !consent;
 
   return (
-    <BottomSheet open onClose={onClose} title={fillWebCopy('restock.guest.title')}>
+    <BottomSheet open onClose={onClose} title={fillLazyCopy('restock.guest.title')}>
       <form
         noValidate
         className="space-y-3"
@@ -51,7 +52,7 @@ export function RestockGuestSheet({
           if (normalized && consent) send.mutate(normalized);
         }}
       >
-        <Field label={fillWebCopy('restock.guest.phone')} error={phoneBad ? fillWebCopy('restock.guest.phoneError') : undefined}>
+        <Field label={fillLazyCopy('restock.guest.phone')} error={phoneBad ? fillLazyCopy('restock.guest.phoneError') : undefined}>
           <input
             data-testid="restock-guest-phone"
             type="tel"
@@ -86,14 +87,14 @@ export function RestockGuestSheet({
               />
               <CheckMark />
             </span>
-            <span className="min-w-0 text-sm text-[color:var(--color-text-primary)]">{fillWebCopy('restock.guest.consent')}</span>
+            <span className="min-w-0 text-sm text-[color:var(--color-text-primary)]">{fillLazyCopy('restock.guest.consent')}</span>
           </label>
           {consentBad && (
             <p id={consentErrorId} className={ui.error}>
-              {fillWebCopy('restock.guest.consentError')}
+              {fillLazyCopy('restock.guest.consentError')}
             </p>
           )}
-          <p className="text-caption text-[color:var(--color-text-secondary)]">{fillWebCopy('restock.guest.privacy')}</p>
+          <p className="text-caption text-[color:var(--color-text-secondary)]">{fillLazyCopy('restock.guest.privacy')}</p>
         </div>
         {send.isError && (
           <p role="alert" className={ui.error}>
@@ -101,10 +102,10 @@ export function RestockGuestSheet({
           </p>
         )}
         <Button type="submit" fullWidth loading={send.isPending} data-testid="restock-guest-submit">
-          {fillWebCopy('restock.guest.submit')}
+          {fillLazyCopy('restock.guest.submit')}
         </Button>
         <button type="button" data-testid="restock-guest-login" onClick={onLogin} className={`${ui.btnText} w-full`}>
-          {fillWebCopy('restock.guest.login')}
+          {fillLazyCopy('restock.guest.login')}
         </button>
       </form>
     </BottomSheet>
