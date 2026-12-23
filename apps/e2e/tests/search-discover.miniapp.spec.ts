@@ -8,16 +8,16 @@ import { SHELF_ITEMS, SHELF_Q, SHELF_SLUG, mockShelf, shelfIsAboveGrid, trackCls
  */
 test.use({ browserName: 'chromium', viewport: { width: 360, height: 780 } });
 
-for (const { name, delayMs, above } of [
-  { name: 'kệ về kịp: đứng trên lưới', delayMs: 0, above: true },
-  { name: 'kệ về muộn 2 giây: đứng dưới lưới', delayMs: 2000, above: false },
+for (const { name, late } of [
+  { name: 'kệ về kịp: đứng trên lưới', late: false },
+  { name: 'kệ về muộn 2 giây: đứng dưới lưới', late: true },
 ]) {
   test(`${name}, CLS < 0,1`, async ({ page, api }) => {
     mockDiscovery(api);
-    mockShelf(api, delayMs);
+    mockShelf(api, late);
     const readCls = await trackCls(page);
     await page.goto(`/browse?q=${encodeURIComponent(SHELF_Q)}`);
-    expect(await shelfIsAboveGrid(page)).toBe(above);
+    expect(await shelfIsAboveGrid(page)).toBe(!late);
     const { cls, log } = await readCls();
     console.log(`CLS Mini 360px, ${name}: ${cls.toFixed(4)}`);
     expect(cls, log).toBeLessThan(0.1);
@@ -26,7 +26,7 @@ for (const { name, delayMs, above } of [
 
 test('lưới chỉ một món, kệ về muộn: CLS < 0,1', async ({ page, api }) => {
   mockDiscovery(api);
-  mockShelf(api, 2000);
+  mockShelf(api, true);
   api.get('/products', { data: [SHELF_ITEMS[0]!], meta: { page: 1, limit: 20, total: 1 } });
   const readCls = await trackCls(page);
   await page.goto(`/browse?q=${encodeURIComponent(SHELF_Q)}`);
@@ -38,7 +38,7 @@ test('lưới chỉ một món, kệ về muộn: CLS < 0,1', async ({ page, api
 
 test('"Xem tất cả" mở gian khu đã tìm sẵn từ khoá; đổi từ khoá ngay trong ô; lùi về trang tìm', async ({ page, api }) => {
   mockDiscovery(api);
-  mockShelf(api, 0);
+  mockShelf(api, false);
   api.get('/config/public', publicConfig({ zoneCards: [{ key: 'food', slug: SHELF_SLUG }] } as never));
   api.get(`/storefront/public/${SHELF_SLUG}`, { id: 'sf-food', slug: SHELF_SLUG, title: 'Chợ Deli', type: 'MERCHANT', collections: [], isPublished: true });
   const asked: string[] = [];

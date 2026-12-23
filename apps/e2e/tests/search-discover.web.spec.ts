@@ -21,17 +21,17 @@ function mockList(api: MockApi): void {
   api.allowUnmocked('GET /products/best-sellers', 'GET /me/coupons', 'GET /me/wishlist/ids', 'GET /cart', 'GET /products/for-you');
 }
 
-for (const { name, delayMs, above } of [
-  { name: 'kệ về kịp: đứng trên lưới', delayMs: 0, above: true },
-  { name: 'kệ về muộn 2 giây: đứng dưới lưới', delayMs: 2000, above: false },
+for (const { name, late } of [
+  { name: 'kệ về kịp: đứng trên lưới', late: false },
+  { name: 'kệ về muộn 2 giây: đứng dưới lưới', late: true },
 ]) {
   test(`${name}, CLS < 0,1`, async ({ page, api, browserName }) => {
     test.skip(browserName !== 'chromium', 'chỉ Chromium đo được CLS');
     mockList(api);
-    mockShelf(api, delayMs);
+    mockShelf(api, late);
     const readCls = await trackCls(page);
     await page.goto(`/san-pham?q=${encodeURIComponent(SHELF_Q)}`);
-    expect(await shelfIsAboveGrid(page)).toBe(above);
+    expect(await shelfIsAboveGrid(page)).toBe(!late);
     const { cls, log } = await readCls();
     console.log(`CLS web 360px, ${name}: ${cls.toFixed(4)}`);
     expect(cls, log).toBeLessThan(0.1);
@@ -41,7 +41,7 @@ for (const { name, delayMs, above } of [
 test('lưới chỉ một món, kệ về muộn: CLS < 0,1', async ({ page, api, browserName }) => {
   test.skip(browserName !== 'chromium', 'chỉ Chromium đo được CLS');
   mockList(api);
-  mockShelf(api, 2000);
+  mockShelf(api, true);
   api.get('/products', { data: [SHELF_ITEMS[0]!], meta: { page: 1, limit: 20, total: 1 } });
   const readCls = await trackCls(page);
   await page.goto(`/san-pham?q=${encodeURIComponent(SHELF_Q)}`);

@@ -453,11 +453,12 @@ export default function BrowsePage() {
             }}
           />
           {!railsBelow && railsShelf}
-          <div style={{ padding: '8px 16px 24px' }}>
-            {/* Đích nhận focus của ActiveFilters khi chip cuối bị gỡ bằng bàn phím (cùng id với bản web). */}
-            <h2 id="danh-sach-san-pham" tabIndex={-1} style={SR_ONLY}>
-              {vi.browse.resultList}
-            </h2>
+          {/* Đích nhận focus của ActiveFilters khi chip cuối bị gỡ bằng bàn phím (cùng id với bản web): nằm ngoài khung có `key` để không mất focus. */}
+          <h2 id="danh-sach-san-pham" tabIndex={-1} style={SR_ONLY}>
+            {vi.browse.resultList}
+          </h2>
+          {/* `key` theo pha: kệ hiện cùng lúc với lưới, dùng lại khung của khung chờ thì cả khung bị dời xuống và tính là xê dịch bố cục. */}
+          <div key={resultsLoading ? 'loading' : 'ready'} style={{ padding: '8px 16px 24px' }}>
             {didYouMean && list.length > 0 && (
               <Text variant="body-sm" tone="secondary" as="p" style={{ margin: '0 0 var(--space-stack-sm)' }}>
                 {fillCopy('search.showingFor', { q: didYouMean })}

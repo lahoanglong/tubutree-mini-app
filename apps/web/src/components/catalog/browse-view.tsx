@@ -619,10 +619,12 @@ export default function BrowseView({ initial = null, brands: initialBrands, cate
               }}
             />
             {!railsBelow && railsShelf}
-            <section aria-labelledby="danh-sach-san-pham" className="pb-6 pt-2">
-              <h2 id="danh-sach-san-pham" tabIndex={-1} className="sr-only">
-                Danh sách sản phẩm
-              </h2>
+            {/* Đích nhận focus của ActiveFilters: nằm ngoài khung có `key` để không mất focus. */}
+            <h2 id="danh-sach-san-pham" tabIndex={-1} className="sr-only">
+              Danh sách sản phẩm
+            </h2>
+            {/* `key` theo pha: kệ hiện cùng lúc với lưới, dùng lại khung của khung chờ thì cả khung bị dời xuống và tính là xê dịch bố cục. */}
+            <section key={resultsLoading ? 'loading' : 'ready'} aria-labelledby="danh-sach-san-pham" className="pb-6 pt-2">
               {didYouMean && list.length > 0 && <p className="pb-2 text-sm text-[color:var(--color-text-secondary)]">{fillCopy('search.showingFor', { q: didYouMean })}</p>}
               {resultsLoading ? (
                 <ProductGridSkeleton count={8} className={GRID_PRODUCTS_WITH_FILTER} />

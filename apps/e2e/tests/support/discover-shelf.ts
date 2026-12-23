@@ -1,16 +1,27 @@
 import { expect, type Page } from '@playwright/test';
 import type { MockApi } from './mock-api';
-import { CATALOG, toCard } from './discovery-mocks';
+import { CATALOG, catalogHandler, toCard } from './discovery-mocks';
 
 export const SHELF_Q = 'túi vải';
 export const SHELF_SLUG = 'cho-deli';
 export const SHELF_ITEMS = ['Thịt bò xay Úc', 'Rau muống 500g', 'Cá hồi phi lê'].map((name, i) => ({ ...toCard(CATALOG[4 + i]!), id: `zone-${i}`, slug: `zone-${i}`, name, thumbnail: null, brand: 'Chodeli' }));
 
-/** Kệ Thực phẩm trả sau `delayMs`: lưới kết quả trả ngay, nên `delayMs` dài là ca kệ về muộn. */
-export function mockShelf(api: MockApi, delayMs: number): void {
+/** Kệ Thực phẩm. `late`: trả sau lưới 2 giây; không thì lưới chỉ trả sau kệ, nên thứ tự không phụ thuộc máy nhanh hay chậm. */
+export function mockShelf(api: MockApi, late: boolean): void {
+  const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+  let served!: () => void;
+  const shelfServed = new Promise<void>((r) => (served = r));
   api.get('/search/discover', async () => {
-    await new Promise((r) => setTimeout(r, delayMs));
+    if (late) await wait(2000);
+    served();
     return { intent: null, rails: [{ zone: 'food', storefrontSlug: SHELF_SLUG, queryHit: true, items: SHELF_ITEMS }] };
+  });
+  if (late) return;
+  const list = catalogHandler();
+  api.get('/products', async (ctx) => {
+    await shelfServed;
+    await wait(100);
+    return list(ctx);
   });
 }
 
