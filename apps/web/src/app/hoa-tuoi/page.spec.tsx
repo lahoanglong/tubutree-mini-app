@@ -199,6 +199,32 @@ describe('/hoa-tuoi: bộ lọc + SEO', () => {
   });
 });
 
+describe('/hoa-tuoi: chip loại hoa không có món thì ẩn', () => {
+  const kinds = (c: HTMLElement) => [...c.querySelectorAll('[aria-label="Loại hoa"] a')].map((a) => a.textContent);
+  const view = async (sp: Record<string, string> = {}) => render((await FlowerZonePage({ searchParams: Promise.resolve(sp) })) as never).container;
+
+  it('chỉ hiện loại có món, không còn nút (0)', async () => {
+    serve(4, (i) => ['Hồ Điệp Phú Quý', 'Rustic Noel', 'Warm Xmas', 'Ophelia Lane'][i]!);
+    const c = await view();
+    expect(kinds(c)).toEqual(['Lan hồ điệp (1)', 'Thông Noel (2)']);
+    expect(c.querySelector('[data-testid="flower-filters"]')!.textContent).not.toContain('(0)');
+  });
+  it('loại đang chọn vẫn hiện dù 0 món, bấm vào thì bỏ lọc', async () => {
+    serve(1, () => 'Hồ Điệp Phú Quý');
+    const c = await view({ loai: 'gio-hoa' });
+    expect(kinds(c)).toEqual(['Lan hồ điệp (1)', 'Giỏ hoa']);
+    const on = c.querySelector('[aria-label="Loại hoa"] a[aria-current="true"]')!;
+    expect(on.textContent).toBe('Giỏ hoa');
+    expect(on.getAttribute('href')).toBe('/hoa-tuoi');
+  });
+  it('không loại nào có món: ẩn cả nhóm Loại hoa, nhóm Tầm giá còn', async () => {
+    serve(1, () => 'Ophelia Lane');
+    const c = await view();
+    expect(c.querySelector('[aria-label="Loại hoa"]')).toBeNull();
+    expect(c.querySelector('[aria-label="Tầm giá"]')).not.toBeNull();
+  });
+});
+
 describe('FlowerZoneView: thanh chuyển khu', () => {
   it('không truyền tab (cờ khu tắt hoặc chỉ khu hoa): không có thanh chuyển khu', () => {
     const { container } = render(<FlowerZoneView products={[]} />);

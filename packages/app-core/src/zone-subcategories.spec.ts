@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   FLOWER_SUBCATEGORIES, FOOD_SUBCATEGORIES, classifyFlowerSub, classifyFoodSub, countFlowerSubs, countFoodSubs, filterByFlowerSub, filterByFoodSub,
+  type FoodSubKey,
 } from './zone-subcategories';
 
 describe('classifyFoodSub', () => {
@@ -41,6 +42,145 @@ describe('classifyFoodSub', () => {
   });
 });
 
+/** Tên thật trên trang công khai (23/12/2026), nhãn do người đọc tên gán; null = không thuộc năm nhóm, chỉ hiện ở "Tất cả". */
+const REAL_FOOD: readonly (readonly [string, FoodSubKey | null])[] = [
+  // Rau củ mượn tên con vật hoặc trái cây
+  ['Rau càng cua (kg)', 'rau-cu'],
+  ['Cải bó xôi ( rau chân vịt ) (kg)', 'rau-cu'],
+  ['Nấm đùi gà nhỏ, 200g/túi (Túi)', 'rau-cu'],
+  ['Rau rừng (cóc, nhái, xị...) (kg)', 'rau-cu'],
+  ['Rau thơm 5 loại, túi 500gr (kg)', 'rau-cu'],
+  ['Ngải bún (ngãi cá) (kg)', 'rau-cu'],
+  ['Bắp chuối bào (kg)', 'rau-cu'],
+  ['Cây chuối bào (kg)', 'rau-cu'],
+  ['Lá chuối (kg)', 'rau-cu'],
+  ['Lá cóc (kg)', 'rau-cu'],
+  ['Lá dứa 800~1kg/bó', 'rau-cu'],
+  ['Rong nho tươi (kg)', 'rau-cu'],
+  ['Củ hủ dừa non (kg)', 'rau-cu'],
+  ['Ớt Ba Chi xanh (kg)', 'rau-cu'],
+  ['Tỏi lột tép loại 1 (kg)', 'rau-cu'],
+  ['Củ cải đỏ ( củ cải đường ), túi 1kg', 'rau-cu'],
+  ['Nấm Kim châm, 150g* 40 (6kg) (Thùng)', 'rau-cu'],
+  ['Bắp cải thảo, bao 25kg (Thùng)', 'rau-cu'],
+  ['Đậu bắp (kg)', 'rau-cu'],
+  ['Trái bắp nếp', 'rau-cu'],
+  // Rau củ trước đây không vào nhóm nào
+  ['Hẹ lá (kg)', 'rau-cu'],
+  ['Cần tây (kg)', 'rau-cu'],
+  ['Giá sống (kg)', 'rau-cu'],
+  ['Lá Lốt (kg)', 'rau-cu'],
+  ['Khổ qua rừng (khổ qua đèo) (kg)', 'rau-cu'],
+  ['Cà pháo tím nhỏ (kg)', 'rau-cu'],
+  ['Bạc hà (Dọc mùng) (kg)', 'rau-cu'],
+  ['Bông thiên lý (kg)', 'rau-cu'],
+  ['Ngó sen tươi (Cắt sẵn) (kg)', 'rau-cu'],
+  ['Kèo nèo lá 700~850g/bó', 'rau-cu'],
+  // Trái cây
+  ['Đu đủ mỏ vịt (Hườm chín) (kg)', 'trai-cay'],
+  ['Ổi hồng (ổi trân châu) (kg)', 'trai-cay'],
+  ['Chanh dây (kg)', 'trai-cay'],
+  ['Thơm chín (Trái)', 'trai-cay'],
+  ['Khế ( xanh ) (kg)', 'trai-cay'],
+  ['Dừa tươi nguyên vỏ (Trái)', 'trai-cay'],
+  ['Cam sành 3-4 trái/kg', 'trai-cay'],
+  ['Nhãn Thái (kg)', 'trai-cay'],
+  // Hải sản
+  ['HS, Thịt hến (kg)', 'hai-san'],
+  ['HS, Cá đối trứng LS, 8c/kg', 'hai-san'],
+  ['HS, Cá trứng đông lạnh (kg)', 'hai-san'],
+  ['HS, Mực trứng tươi full trứng, 18-22c/kg', 'hai-san'],
+  ['HS, Cá cam LS, 0.5-0.7kg/c', 'hai-san'],
+  ['HS, Bao tử cá basa (kg)', 'hai-san'],
+  ['HS, HS, Cá điêu hồng,1-1.2kg/c', 'hai-san'],
+  ['HS, Vẹm xanh, 20-30c/kg', 'hai-san'],
+  ['HS, Tép bạc, 50-56c/kg', 'hai-san'],
+  ['HS, Đùi ếch cắt sát eo (kg)', 'hai-san'],
+  // Thịt tươi
+  ['BN, Bắp rùa (kg)', 'thit-tuoi'],
+  ['BN, Bắp hoa (kg)', 'thit-tuoi'],
+  ['BN, Thịt giá/Bắp giá (kg)', 'thit-tuoi'],
+  ['GN, Đùi tỏi (kg)', 'thit-tuoi'],
+  ['GN, Phile không da (kg)', 'thit-tuoi'],
+  ['GN, Mề gà nóng (kg)', 'thit-tuoi'],
+  ['HN, Lá mía heo nóng (kg)', 'thit-tuoi'],
+  ['HN, Cốt lết (kg)', 'thit-tuoi'],
+  ['BN, Gân vụn (kg)', 'thit-tuoi'],
+  ['Thịt ba rọi rút sườn 500g', 'thit-tuoi'],
+  // Trứng
+  ['Trứng vịt bắc thảo VFood', 'trung'],
+  ['Trứng gà CN size 52-58gr, 10 trứng/vĩ (vĩ)', 'trung'],
+  // Hàng đóng gói, gia vị, đồ uống, đồ gia dụng: không phải hàng tươi
+  ['Nước Rửa Chén POWER Hương Chanh 9 Kg/can (Thùng)', null],
+  ['Bột Giặt POWER Hương Nước Hoa 5.3 Kg, 3 túi/thùng (Thùng)', null],
+  ['Phô Mai Con Bò Cười (Hộp 8 miếng) 112g, 36 hộp/thùng (Thùng)', null],
+  ['Nước Mắm Hồng Hạnh Cá Cơm 12 Độ Đạm 20 Lít/can (Thùng)', null],
+  ['Mì Hảo Hảo Premium (Tôm chua cay, Bò Sa Tế) 86g, 30 gói/thùng (Thùng)', null],
+  ['Mì Ký Kiwi (Cây 9kg - 160 vắt) 900g, 10 lốc/thùng (Thùng)', null],
+  ['Hạt Nêm Maggi Nấm Hương 2 Kg, 6 gói/thùng (Thùng)', null],
+  ['Tương Ớt Chinsu 250g, 24 chai/thùng (Thùng)', null],
+  ['Muối Tôm Tây Ninh DH Food 110g, 24 hủ/thùng (Thùng)', null],
+  ['Sa tế Tôm 90g 100g, 72 hủ/thùng (Thùng)', null],
+  ['Bột Bắp Meizan 1kg, 10 gói/thùng (Thùng)', null],
+  ['Bơ Đậu Phộng Golden Farm 510g, 12 hộp/thùng (Thùng)', null],
+  ['Trà Bí Đao Wonderfarm 310ml, 24 lon/thùng (Thùng)', null],
+  ['Sữa Đậu Nành Fami 200ml, 36 hộp/thùng (Thùng)', null],
+  ['Thịt Heo 2 Lát 155g, 48 hộp/thùng (Thùng)', null],
+  ['Đào Tươi 820g, 12 hộp/thùng (Thùng)', null],
+  ['Súp Nền Bò Knorr 1.5Kg, 6 hộp/thùng (Thùng)', null],
+  ['Đậu hủ trứng 240g/cây', null],
+  ['Tàu hủ ky lá tươi (kg)', null],
+  ['Lá hoành thánh (kg)', null],
+  ['Hành phi sẵn, loại ngon (kg)', null],
+  ['Tỏi phi sẵn (kg)', null],
+  ['Đậu phộng rang (kg)', null],
+  ['Chanh muối (kg)', null],
+  ['Găng Tay Cao Su (Thùng)', null],
+  ['Bông sen hồng', null],
+  ['Hoa lan tím (Bó)', null],
+];
+
+describe('classifyFoodSub: bộ mẫu tên thật', () => {
+  it('ít nhất 60 tên, không trùng', () => {
+    expect(REAL_FOOD.length).toBeGreaterThanOrEqual(60);
+    expect(new Set(REAL_FOOD.map(([n]) => n)).size).toBe(REAL_FOOD.length);
+  });
+  it.each(REAL_FOOD)('%s → %s', (name, key) => expect(classifyFoodSub(name)).toBe(key));
+
+  // Mã kho HS/HN/GN/BN sẽ được bỏ khỏi tên khách đọc, nên nhóm không được chỉ dựa vào mã đó.
+  it.each([
+    ['Bắp rùa (kg)', 'thit-tuoi'],
+    ['Bắp hoa (kg)', 'thit-tuoi'],
+    ['Đùi tỏi (kg)', 'thit-tuoi'],
+    ['Nạm gầu (kg)', 'thit-tuoi'],
+    ['Lá mía heo nóng (kg)', 'thit-tuoi'],
+    ['Thịt hến (kg)', 'hai-san'],
+    ['Đùi ếch cắt sát eo (kg)', 'hai-san'],
+    ['Phi lê cá hồi 300g', 'hai-san'],
+  ])('không có mã kho: %s → %s', (name, key) => expect(classifyFoodSub(name)).toBe(key));
+
+  it('hàng gia dụng và gia vị viết không kèm quy cách thùng vẫn không lọt vào nhóm tươi', () => {
+    for (const n of ['Nước rửa chén hương chanh', 'Nước lau sàn hương cam', 'Phô mai con bò cười', 'Bơ Tường An 200g', 'Gạo thơm 5kg', 'Khăn giấy hương đào', 'Tương ớt', 'Snack tôm']) {
+      expect([n, classifyFoodSub(n)]).toEqual([n, null]);
+    }
+  });
+  it('"súp lơ" là rau, không phải món súp đóng gói', () => expect(classifyFoodSub('Súp lơ xanh (kg)')).toBe('rau-cu'));
+});
+
+/** Hình thức đối chiếu với ảnh món trên trang công khai (23/12/2026). */
+describe('classifyFlowerSub: tên thật', () => {
+  it.each([
+    'Christmas Coming', 'Christmas Grace Posy', 'Embergrove Noel', 'Rustic Noel', 'Blue Xmas Tree', 'Holy Xmas', 'Warm Xmas', 'Xmas Rings',
+    'Hearthstone Fir', 'Winter Wonderland Fir', 'Spruce Island Tree', 'Starlit Spruce', 'Twinkle Pine Luxe',
+  ])('%s → thong-noel', (name) => expect(classifyFlowerSub(name)).toBe('thong-noel'));
+  it.each(['Hoa Khai Phú Quý', 'Sắc Hoa An Khang', 'Vinh Hoa Cát Tường'])('%s: ảnh là chậu lan, tên không nêu hình thức → null, không đoán bó hoa', (name) => {
+    expect(classifyFlowerSub(name)).toBeNull();
+  });
+  it.each(['Nến Candleholic Kỳ Hoa', 'Nến thơm Noel', 'Tinh dầu hoa hồng', 'Nước hoa vải The Joy Tea Time'])('%s: quà kèm, không phải hoa → null', (name) => {
+    expect(classifyFlowerSub(name)).toBeNull();
+  });
+});
+
 describe('classifyFlowerSub', () => {
   it.each([
     ['Bó hoa hồng đỏ 20 bông', 'bo-hoa'],
@@ -56,7 +196,7 @@ describe('classifyFlowerSub', () => {
   ])('%s → %s', (name, key) => expect(classifyFlowerSub(name)).toBe(key));
 
   it('lan hồ điệp thắng giỏ/bó khi tên có cả hai', () => expect(classifyFlowerSub('Giỏ lan hồ điệp')).toBe('lan-ho-diep'));
-  it('tên có "hoa" mà không nêu hình thức → bó hoa (mặc định của tiệm)', () => expect(classifyFlowerSub('Hoa hồng Ecuador')).toBe('bo-hoa'));
+  it('tên nêu loài hoa mà không nêu hình thức → bó hoa (mặc định của tiệm)',() => expect(classifyFlowerSub('Hoa hồng Ecuador')).toBe('bo-hoa'));
   it('nước hoa và món không có chữ hoa → null, không bị nhét vào Bó hoa', () => {
     expect(classifyFlowerSub('Nước hoa Ceryneian Stem')).toBeNull();
     expect(classifyFlowerSub('Gấu bông Teddy')).toBeNull();

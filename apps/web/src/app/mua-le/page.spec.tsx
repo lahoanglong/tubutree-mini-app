@@ -120,6 +120,15 @@ describe('/mua-le khi cờ bật', () => {
     expect(html).toContain('application/ld+json');
   });
 
+  it('kệ tiệc không lấy hàng đóng gói hay đồ gia dụng có tên thịt, cá, trái cây; kệ thông không lấy nến', async () => {
+    const goi = ['Phô Mai Con Bò Cười (Hộp 8 miếng) 112g, 36 hộp/thùng (Thùng)', 'Mì Omachi (Tôm Chua Cay, Bò Hầm, Sườn) 80g, 30 gói/thùng (Thùng)', 'Nước Rửa Chén POWER Hương Chanh 9 Kg/can (Thùng)', 'Tương Ớt Chinsu 250g, 24 chai/thùng (Thùng)', 'Đậu hủ trứng 240g/cây']
+      .map((n, i) => item(n, `goi-${i}`));
+    api(ON, { products: { [FLOWER_SF]: [item('Nến thơm Noel', 'nen-noel'), item('Warm Xmas', 'warm-xmas'), THONG], [FOOD_SF]: [...goi, THIT, CA, item('Rau càng cua (kg)', 'rau-cang-cua')] } });
+    const html = renderToStaticMarkup(await HolidayPage());
+    expect(slugsOf(shelfHtml(html, 'holiday-pine'))).toEqual(['warm-xmas', 'thong-noel-1m2']);
+    expect(slugsOf(shelfHtml(html, 'holiday-party'))).toEqual(['thit-ba-chi', 'ca-hoi', 'rau-cang-cua']);
+  });
+
   it('không lọc theo thẻ: chỉ hỏi cả gian hàng còn bán, rồi chọn theo tên món', async () => {
     api(ON, { products: { [FLOWER_SF]: [THONG], [FOOD_SF]: [THIT] } });
     renderToStaticMarkup(await HolidayPage());

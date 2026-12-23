@@ -2,27 +2,30 @@
  * Danh mục con tự động của khu Thực phẩm (/thuc-pham) và khu Hoa (/hoa-tuoi). Hàm thuần: đoán nhóm từ TÊN sản phẩm, không cần gắn thẻ tay
  * trên từng món (khu có hàng trăm món). Món không khớp nhóm nào chỉ hiện ở "Tất cả", không bao giờ bị đoán bừa vào một nhóm.
  * Khớp theo từ nguyên vẹn, giữ dấu tiếng Việt: "cá" (hải sản) không nhầm "cà chua" (rau củ).
+ *
+ * Thực phẩm: tiếng Việt đặt loại hàng ở đầu tên, chữ sau chỉ bổ nghĩa ("rau càng cua", "nấm đùi gà", "cá đối trứng"), nên từ khoá đứng
+ * TRƯỚC NHẤT trong tên quyết định nhóm. Hàng đóng gói, gia vị, đồ uống và đồ gia dụng ("nước rửa chén hương chanh") bị loại trước khi đoán.
  */
 
 export interface SubCategory<K extends string = string> {
   key: K;
   label: string;
-  /** Từ khoá (chữ thường, có dấu). Nhóm đứng trước thắng nhóm đứng sau khi tên chứa từ khoá của cả hai. */
+  /** Từ khoá (chữ thường, có dấu). Hoa: nhóm đứng trước thắng nhóm đứng sau. Thực phẩm: từ đứng trước trong tên thắng, cùng chỗ thì từ dài hơn thắng. */
   words: readonly string[];
 }
 
 export const FOOD_SUBCATEGORIES = [
   { key: 'trung', label: 'Trứng', words: ['trứng'] },
-  { key: 'hai-san', label: 'Hải sản', words: ['hải sản', 'cá', 'tôm', 'mực', 'cua', 'ghẹ', 'nghêu', 'sò', 'ốc', 'hàu', 'bạch tuộc', 'ngao', 'lươn', 'cá viên'] },
-  { key: 'thit-tuoi', label: 'Thịt tươi', words: ['thịt', 'ba chỉ', 'ba rọi', 'sườn', 'nạc', 'giò', 'chân giò', 'đùi gà', 'cánh gà', 'ức gà', 'gà ta', 'gà công nghiệp', 'heo', 'lợn', 'bò', 'vịt', 'dê', 'cừu', 'xương'] },
-  { key: 'trai-cay', label: 'Trái cây', words: ['trái cây', 'hoa quả', 'táo', 'cam', 'quýt', 'bưởi', 'nho', 'xoài', 'chuối', 'dưa hấu', 'ổi', 'lê', 'kiwi', 'dâu tây', 'cherry', 'thanh long', 'sầu riêng', 'măng cụt', 'chôm chôm', 'nhãn', 'vải', 'mận', 'đào', 'dứa', 'thơm', 'bơ', 'chanh', 'lựu', 'mít', 'na', 'sapoche', 'hồng', 'cóc'] },
-  { key: 'rau-cu', label: 'Rau củ', words: ['rau', 'củ', 'cải', 'cà chua', 'cà rốt', 'cà tím', 'hành', 'tỏi', 'ớt', 'bí', 'khoai', 'nấm', 'bắp', 'đậu', 'xà lách', 'dưa leo', 'dưa chuột', 'mướp', 'su su', 'su hào', 'bầu', 'gừng', 'sả', 'ngò', 'húng', 'rau muống', 'súp lơ', 'bông cải', 'măng', 'ngô', 'chanh dây'] },
+  { key: 'hai-san', label: 'Hải sản', words: ['hải sản', 'cá', 'tôm', 'mực', 'cua', 'ghẹ', 'nghêu', 'sò', 'ốc', 'hàu', 'bạch tuộc', 'ngao', 'lươn', 'cá viên', 'tép', 'ếch', 'đùi ếch', 'hến', 'thịt hến', 'vẹm'] },
+  { key: 'thit-tuoi', label: 'Thịt tươi', words: ['thịt', 'ba chỉ', 'ba rọi', 'sườn', 'nạc', 'giò', 'chân giò', 'đùi gà', 'cánh gà', 'ức gà', 'gà ta', 'gà công nghiệp', 'heo', 'lợn', 'bò', 'vịt', 'dê', 'cừu', 'xương', 'gà', 'đùi tỏi', 'cốt lết', 'thăn', 'nạm', 'gân', 'nọng', 'mề', 'phèo', 'lá mía', 'bắp bò', 'bắp giò', 'bắp rùa', 'bắp hoa', 'bắp giá'] },
+  { key: 'trai-cay', label: 'Trái cây', words: ['trái cây', 'hoa quả', 'táo', 'cam', 'quýt', 'bưởi', 'nho', 'xoài', 'chuối', 'dưa hấu', 'ổi', 'lê', 'kiwi', 'dâu tây', 'cherry', 'thanh long', 'sầu riêng', 'măng cụt', 'chôm chôm', 'nhãn', 'vải', 'mận', 'đào', 'dứa', 'thơm', 'bơ', 'chanh', 'chanh dây', 'lựu', 'mít', 'na', 'sapoche', 'hồng giòn', 'hồng treo', 'trái hồng', 'cóc', 'đu đủ', 'khế', 'dừa', 'gấc', 'trái vả'] },
+  { key: 'rau-cu', label: 'Rau củ', words: ['rau', 'củ', 'cải', 'cà chua', 'cà rốt', 'cà tím', 'hành', 'tỏi', 'ớt', 'bí', 'khoai', 'nấm', 'bắp', 'đậu', 'xà lách', 'dưa leo', 'dưa chuột', 'mướp', 'su su', 'su hào', 'bầu', 'gừng', 'sả', 'ngò', 'húng', 'rau muống', 'súp lơ', 'bông cải', 'măng', 'ngô', 'lá', 'hẹ', 'cần tây', 'cần tàu', 'cần nước', 'giá sống', 'giá đỗ', 'khổ qua', 'cà pháo', 'bạc hà', 'bông thiên lý', 'bông súng', 'bông hẹ', 'bông bí', 'ngó sen', 'kèo nèo', 'bồn bồn', 'đinh lăng', 'ngải bún', 'cây chuối', 'rong nho'] },
 ] as const satisfies readonly SubCategory[];
 export type FoodSubKey = (typeof FOOD_SUBCATEGORIES)[number]['key'];
 
 export const FLOWER_SUBCATEGORIES = [
   { key: 'lan-ho-diep', label: 'Lan hồ điệp', words: ['lan hồ điệp', 'hồ điệp', 'phalaenopsis'] },
-  { key: 'thong-noel', label: 'Thông Noel', words: ['thông noel', 'cây thông', 'thông giáng sinh', 'noel', 'giáng sinh', 'christmas'] },
+  { key: 'thong-noel', label: 'Thông Noel', words: ['thông noel', 'cây thông', 'thông giáng sinh', 'noel', 'giáng sinh', 'christmas', 'xmas', 'fir', 'pine', 'spruce'] },
   { key: 'ke-chuc-mung', label: 'Kệ chúc mừng', words: ['kệ chúc mừng', 'kệ hoa', 'kệ khai trương', 'kệ', 'hoa chúc mừng khai trương', 'hoa khai trương'] },
   { key: 'gio-hoa', label: 'Giỏ hoa', words: ['giỏ hoa', 'giỏ', 'lẵng hoa', 'lẵng', 'basket'] },
   { key: 'bo-hoa', label: 'Bó hoa', words: ['bó hoa', 'bó', 'hoa bó', 'bouquet'] },
@@ -30,32 +33,57 @@ export const FLOWER_SUBCATEGORIES = [
 export type FlowerSubKey = (typeof FLOWER_SUBCATEGORIES)[number]['key'];
 
 const escapeRe = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-const wordRegex = (words: readonly string[]): RegExp =>
-  new RegExp(`(^|[^\\p{L}\\p{N}])(?:${[...words].sort((a, b) => b.length - a.length).map(escapeRe).join('|')})(?![\\p{L}\\p{N}])`, 'iu');
+const alternatives = (words: readonly string[]): string => [...words].sort((a, b) => b.length - a.length).map(escapeRe).join('|');
+const WORD_START = '(?:^|[^\\p{L}\\p{N}])';
+const WORD_END = '(?![\\p{L}\\p{N}])';
+const wordRegex = (words: readonly string[]): RegExp => new RegExp(`${WORD_START}(${alternatives(words)})${WORD_END}`, 'iu');
+const headRegex = (words: readonly string[]): RegExp => new RegExp(`^(?:${alternatives(words)})${WORD_END}`, 'iu');
 
-const compile = <K extends string>(cats: readonly SubCategory<K>[]) => cats.map((c) => ({ key: c.key, re: wordRegex(c.words) }));
-const FOOD_RES = compile(FOOD_SUBCATEGORIES);
-const FLOWER_RES = compile(FLOWER_SUBCATEGORIES);
-const ANY_FLOWER_WORD = wordRegex(['hoa']);
+/** Mã kho của Chợ Deli ở đầu tên ("HS, Ếch"): mã nói thẳng nhóm hàng. Tên đã bỏ mã thì đoán theo từ khoá như thường. */
+const WAREHOUSE_PREFIX = /^\s*(hs|hn|gn|bn)\s*,/u;
+
+/** Tên BẮT ĐẦU bằng các chữ này là hàng đóng gói, gia vị, đồ uống hay đồ gia dụng, dù phía sau có tên thịt, cá, rau, trái. */
+const NOT_FRESH_HEAD = headRegex([
+  'mì', 'nui', 'bún', 'phở', 'miến', 'hủ tiếu', 'cháo', 'bánh', 'gạo', 'hoành thánh', 'lá hoành thánh', 'súp nền', 'snack', 'kẹo',
+  'nước', 'mắm', 'tương', 'sốt', 'xốt', 'dầu', 'giấm', 'muối', 'đường', 'bột', 'hạt nêm', 'gia vị', 'sa tế', 'chao', 'mayonnaise', 'chanh muối',
+  'bơ tường an', 'bơ đậu phộng', 'bơ lạt', 'bơ mặn', 'bơ thực vật', 'phô mai', 'sữa', 'trà', 'bia', 'rượu', 'cà phê', 'ca phê',
+  'đậu hủ', 'đậu hũ', 'đậu phụ', 'tàu hủ', 'tàu hũ', 'đậu phộng', 'lạp xưởng', 'xúc xích',
+  'găng tay', 'túi rác', 'khăn', 'giấy', 'xà phòng', 'xà bông',
+]);
+/** Quy cách thùng của hàng công nghiệp ("48 hộp/thùng"), và hành tỏi phi sẵn. */
+const NOT_FRESH_ANYWHERE = /\d\s*(?:chai|gói|hộp|lon|hủ|hũ|can|ly|tô|khay|lốc|tuýp|xô|ống)\s*\/\s*thùng|phi sẵn/u;
+/** "Phi lê" chứa chữ "lê" (trái cây) và không nói loại thịt nào. */
+const FILLET = /phi lê/gu;
+
+const FOOD_WORD = wordRegex(FOOD_SUBCATEGORIES.flatMap((c) => [...c.words]));
+const FOOD_KEY_OF_WORD = new Map<string, FoodSubKey>(FOOD_SUBCATEGORIES.flatMap((c) => c.words.map((w) => [w, c.key] as const)));
+
+const FLOWER_RES = FLOWER_SUBCATEGORIES.map((c) => ({ key: c.key, re: wordRegex(c.words) }));
+/** Quà kèm của tiệm hoa: tên hay có chữ hoa, Noel nhưng không phải hoa. */
+const FLOWER_GIFT_HEAD = headRegex(['nước hoa', 'nến', 'tinh dầu', 'rượu']);
+/** Phải nêu loài hoa: chữ "hoa" đứng một mình thường là chữ chúc ("Vinh Hoa Cát Tường" là chậu lan). */
+const NAMED_FLOWER = wordRegex(['hồng', 'cúc', 'hướng dương', 'tulip', 'ly', 'cẩm chướng', 'cẩm tú cầu', 'mẫu đơn', 'baby', 'đồng tiền', 'sen'].map((s) => `hoa ${s}`));
 
 /** Dạng chuẩn NFC: tên nhập từ nhiều nguồn có thể mang dấu dạng tổ hợp, regex theo chữ dựng sẵn. */
-const norm = (name: string): string => name.normalize('NFC').toLowerCase();
+const norm = (name: string): string => name.normalize('NFC').toLowerCase().trim();
 
 export function classifyFoodSub(name: string): FoodSubKey | null {
   const n = norm(name);
-  return FOOD_RES.find((c) => c.re.test(n))?.key ?? null;
+  const prefix = WAREHOUSE_PREFIX.exec(n)?.[1];
+  if (prefix) return prefix === 'hs' ? 'hai-san' : 'thit-tuoi';
+  if (NOT_FRESH_HEAD.test(n) || NOT_FRESH_ANYWHERE.test(n)) return null;
+  const word = FOOD_WORD.exec(n.replace(FILLET, ' '))?.[1];
+  return word ? FOOD_KEY_OF_WORD.get(word) ?? null : null;
 }
 
 /**
- * Hoa: ngoài từ khoá hình thức (lan, thông, kệ, giỏ, bó), món có chữ "hoa" mà không thuộc hình thức nào là bó hoa (hình thức mặc định của tiệm).
- * Món không có chữ "hoa" (nước hoa, quà kèm...) chỉ hiện ở "Tất cả".
+ * Hoa: ngoài từ khoá hình thức (lan, thông, kệ, giỏ, bó), món nêu loài hoa ("Hoa hồng Ecuador") mà không nêu hình thức là bó hoa (hình thức
+ * mặc định của tiệm). Quà kèm và tên không nêu gì ("Ophelia Lane") chỉ hiện ở "Tất cả".
  */
 export function classifyFlowerSub(name: string): FlowerSubKey | null {
   const n = norm(name);
-  const hit = FLOWER_RES.find((c) => c.re.test(n))?.key;
-  if (hit) return hit;
-  if (/nước hoa/iu.test(n)) return null;
-  return ANY_FLOWER_WORD.test(n) ? 'bo-hoa' : null;
+  if (FLOWER_GIFT_HEAD.test(n)) return null;
+  return FLOWER_RES.find((c) => c.re.test(n))?.key ?? (NAMED_FLOWER.test(n) ? 'bo-hoa' : null);
 }
 
 /** Lọc theo nhóm; `key` null = không lọc (trả nguyên danh sách). */
