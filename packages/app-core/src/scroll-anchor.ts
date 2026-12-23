@@ -83,8 +83,9 @@ export function holdScrollAnchor(box: ScrollBox, anchor: ScrollAnchor, fallbackY
   const started = Date.now();
   let timer: ReturnType<typeof setTimeout> | undefined;
   let steadySince: number | null = null;
-  // Số đo ở nhịp trước: khối không dịch, trang không đổi chiều cao mà vị trí cuộn đổi thì người cuộn là khách. Phải xét cả chiều cao trang: khung chờ nằm
-  // DƯỚI đỉnh khối thu lại (lưới Gợi ý web, 240px) thì trình duyệt cũng tự kéo vị trí cuộn dù khối đứng yên.
+  // Vị trí cuộn đổi khi trang đứng yên chưa chắc là khách: thẻ BÊN TRONG khối đổi cao thì trình duyệt cũng tự đẩy vài chục px mà khối và chiều cao trang
+  // không đổi. Cú đẩy đó nhảy một lần rồi thôi; khách cuộn thì trôi tiếp cùng chiều hoặc về tới đỉnh. Nên thấy lệch thì chờ thêm một nhịp (`drift`) rồi mới kéo.
+  let drift = 0;
   let lastOffset = 0;
   let lastMaxY = 0;
   let lastY = 0;
@@ -99,12 +100,18 @@ export function holdScrollAnchor(box: ScrollBox, anchor: ScrollAnchor, fallbackY
       // Trang vừa đổi thì đếm lại từ đầu: trình duyệt có thể kéo vị trí cuộn ở khung hình sau, không cùng nhịp với lần đổi chiều cao.
       if (Math.abs(offset - lastOffset) >= 1 || Math.abs(box.maxY() - lastMaxY) >= 1) steadySince = null;
       const steady = steadySince !== null && Date.now() - steadySince >= SETTLE_MS;
-      if (delta !== 0 && steady && Math.abs(y - lastY) >= 1) return onEnd();
-      if (delta !== 0) {
-        steadySince = null;
-        box.scrollTo(y + delta);
-      } else {
+      const moved = steady ? y - lastY : 0;
+      if (delta === 0) {
         steadySince ??= Date.now();
+        drift = 0;
+      } else if (steady && (y < 1 || moved * drift > 0)) {
+        return onEnd();
+      } else if (Math.abs(moved) >= 1) {
+        drift = moved;
+      } else {
+        steadySince = null;
+        drift = 0;
+        box.scrollTo(y + delta);
       }
       lastOffset = offset;
     }

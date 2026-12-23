@@ -148,6 +148,44 @@ describe('holdScrollAnchor', () => {
     expect(y).toBe(842);
   });
 
+  it('thẻ bên trong khối đổi cao nên trình duyệt đẩy trang 28px, khối và chiều cao trang không đổi: không coi là khách cuộn, đưa về đúng chỗ', () => {
+    const onEnd = vi.fn();
+    holdScrollAnchor(box, anchor, 842, onEnd);
+    vi.advanceTimersByTime(700);
+    y += 28;
+    vi.advanceTimersByTime(100);
+    expect(onEnd).not.toHaveBeenCalled();
+    expect(y).toBe(842);
+    maxY -= 240;
+    y -= 240;
+    vi.advanceTimersByTime(50);
+    expect(y).toBe(842);
+  });
+
+  it('trang trôi liên tiếp về đầu (chạm thanh trạng thái iPhone): là khách cuộn, thôi canh và không kéo ngược lần nào', () => {
+    const onEnd = vi.fn();
+    holdScrollAnchor(box, anchor, 842, onEnd);
+    vi.advanceTimersByTime(700);
+    sets = 0;
+    for (const to of [700, 420]) {
+      y = to;
+      vi.advanceTimersByTime(50);
+    }
+    expect(onEnd).toHaveBeenCalledTimes(1);
+    expect(sets).toBe(0);
+    expect(y).toBe(420);
+  });
+
+  it('trang nhảy thẳng về đỉnh khi đã đứng yên: là khách cuộn', () => {
+    const onEnd = vi.fn();
+    holdScrollAnchor(box, anchor, 842, onEnd);
+    vi.advanceTimersByTime(700);
+    y = 0;
+    vi.advanceTimersByTime(200);
+    expect(onEnd).toHaveBeenCalledTimes(1);
+    expect(y).toBe(0);
+  });
+
   it('đứng yên đúng chỗ thì không ghi vị trí cuộn lần nào nữa, và tự dừng sau 4 giây', () => {
     const onEnd = vi.fn();
     holdScrollAnchor(box, anchor, 842, onEnd);
