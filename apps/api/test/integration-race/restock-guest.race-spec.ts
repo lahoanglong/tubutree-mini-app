@@ -1,6 +1,7 @@
 import { Logger } from '@nestjs/common';
 import { RESTOCK_GUEST_CONSENT_VERSION, RESTOCK_GUEST_KEEP_DAYS } from '@tubutree/shared-types';
 import { hashIp } from '../../src/common/ip-hash';
+import { MSS_FLAG_KEYS } from '../../src/modules/integrations/mss/mss-flag-keys';
 import { RestockAlertsService, RESTOCK_ALERT_ENABLED_KEY, RESTOCK_MAX_PENDING_PER_USER } from '../../src/modules/restock-alerts/restock-alerts.service';
 import { RestockGuestCron } from '../../src/modules/restock-alerts/restock-guest.cron';
 import {
@@ -137,8 +138,31 @@ describe('restock guest: để lại số khi hết hàng (real Postgres)', () =
     await expect(svc.register(meta(), input(inStock.variations[0]!.id, phone))).rejects.toMatchObject({ status: 409 });
     for (const p of [hidden, merchant]) await expect(svc.register(meta(), input(p.variations[0]!.id, phone))).rejects.toMatchObject({ status: 404 });
     expect(await rowsOf(phone)).toEqual([]);
-    expect(await svc.enabledForProduct(merchant.id)).toBe(false);
-    expect(await svc.enabledForProduct(inStock.id)).toBe(true);
+    expect(await svc.forProduct(merchant.id)).toBeNull();
+    expect(await svc.forProduct(inStock.id)).toEqual({ guestEnabled: true, guestCategoryId: null });
+  });
+
+  it('nhóm để gợi ý món thay: lấy nhóm con khi gán cả cha lẫn con, bỏ nhóm đã xoá; cờ danh mục MSS bật thì theo nhóm MSS đã xuất bản', async () => {
+    const tag = letters();
+    const [parent, leaf, mss] = [`itrg-cha-${tag}`, `itrg-con-${tag}`, `itrg-mss-${tag}`];
+    const p = await product();
+    try {
+      await prisma.category.create({ data: { id: parent, name: parent, slug: parent } });
+      await prisma.category.create({ data: { id: leaf, name: leaf, slug: leaf, parentId: parent } });
+      await prisma.category.create({ data: { id: mss, name: mss, slug: mss } });
+      await prisma.product.update({ where: { id: p.id }, data: { categoryIds: ['itrg-da-xoa', parent, leaf] } });
+      expect(await svc.forProduct(p.id)).toEqual({ guestEnabled: true, guestCategoryId: leaf });
+      await prisma.productMssEnrichment.create({
+        data: { productId: p.id, pancakeProductId: tag, state: 'published', payload: {}, contentVersion: 1, mssUpdatedAt: new Date(), sha256: tag, categoryOverride: true, categoryIds: [mss] },
+      });
+      expect((await svc.forProduct(p.id))!.guestCategoryId).toBe(leaf);
+      flags[MSS_FLAG_KEYS.catalogEnrichment] = true;
+      expect((await svc.forProduct(p.id))!.guestCategoryId).toBe(mss);
+    } finally {
+      delete flags[MSS_FLAG_KEYS.catalogEnrichment];
+      await prisma.category.deleteMany({ where: { id: { in: [leaf, mss] } } });
+      await prisma.category.deleteMany({ where: { id: parent } });
+    }
   });
 
   it.each([RESTOCK_GUEST_ENABLED_KEY, RESTOCK_ALERT_ENABLED_KEY])('tắt %s: 404, không ghi, kế hoạch nhập hàng không có trường mới', async (key) => {
@@ -149,7 +173,7 @@ describe('restock guest: để lại số khi hết hàng (real Postgres)', () =
     const phone = uniquePhone();
     await expect(svc.register(meta(), input(v.id, phone))).rejects.toMatchObject({ status: 404 });
     expect(await rowsOf(phone)).toEqual([]);
-    expect(await svc.enabledForProduct(p.id)).toBe(false);
+    expect(await svc.forProduct(p.id)).toBeNull();
     const stat = (await new RestockPlannerService(prisma, svc).inputs()).find((s) => s.variationId === v.id)!;
     expect(stat.waiting).toBe(0);
     expect(stat).not.toHaveProperty('guestWaiting');
@@ -171,6 +195,27 @@ describe('restock guest: để lại số khi hết hàng (real Postgres)', () =
     const dump = JSON.stringify([p1, p2]);
     for (const phone of phones) expect(dump).not.toContain(phone);
     expect(p1.items[0]!.phoneMasked).toMatch(/^\d{3}\*{4}\d{3}$/);
+  });
+
+  it('hàng về rồi hết lại: người chờ đợt trước không còn cộng vào đề xuất nhập; để lại số lần nữa thì chờ đợt mới', async () => {
+    const v = (await product()).variations[0]!;
+    const phone = uniquePhone();
+    const t0 = new Date(Date.now() - 5 * DAY);
+    await svc.register(meta(), input(v.id, phone), t0);
+    const waiting = async () => (await new RestockPlannerService(prisma, svc).inputs()).find((s) => s.variationId === v.id)!;
+    expect(await waiting()).toMatchObject({ waiting: 1, guestWaiting: 1 });
+    await prisma.variation.update({ where: { id: v.id }, data: { stock: 5 } });
+    await new RestockGuestCron(prisma, svc).sweep();
+    await prisma.variation.update({ where: { id: v.id }, data: { stock: 0 } });
+    expect(await waiting()).toMatchObject({ waiting: 0, guestWaiting: 0 });
+    expect((await svc.waiters(v.id)).total).toBe(0);
+    expect(await rowsOf(phone)).toHaveLength(1);
+
+    await svc.register(meta(), input(v.id, phone));
+    expect(await waiting()).toMatchObject({ waiting: 1, guestWaiting: 1 });
+    const rows = await rowsOf(phone);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.createdAt.getTime()).toBeGreaterThan(t0.getTime());
   });
 
   describe('chuyển sang tài khoản', () => {
@@ -204,6 +249,57 @@ describe('restock guest: để lại số khi hết hàng (real Postgres)', () =
         expect(await rowsOf(phone)).toHaveLength(1);
         expect(await prisma.restockAlert.count({ where: { userId: u.id } })).toBe(0);
       }
+    });
+
+    it('không vượt trần đăng ký đang chờ của tài khoản: nhận dòng cũ nhất trước, món đang chờ sẵn không chiếm suất, phần dư bị xoá', async () => {
+      const p = await product(Array.from({ length: RESTOCK_MAX_PENDING_PER_USER + 2 }, () => 0));
+      const ids = p.variations.map((v) => v.id);
+      const phone = uniquePhone();
+      const u = await user({ phone, phoneVerifiedAt: new Date() });
+      const had = ids.slice(0, RESTOCK_MAX_PENDING_PER_USER - 1);
+      await prisma.restockAlert.createMany({ data: had.map((variationId) => ({ userId: u.id, variationId })) });
+      const [newer, older] = ids.slice(-2) as [string, string];
+      await svc.register(meta(), input(had[0]!, phone), new Date(Date.now() - 4 * DAY));
+      await svc.register(meta(), input(newer, phone), new Date(Date.now() - 2 * DAY));
+      await svc.register(meta(), input(older, phone), new Date(Date.now() - 3 * DAY));
+      await svc.convertVerified();
+      const pending = (await prisma.restockAlert.findMany({ where: { userId: u.id, notifiedAt: null } })).map((a) => a.variationId);
+      expect(pending).toHaveLength(RESTOCK_MAX_PENDING_PER_USER);
+      expect(pending).toContain(older);
+      expect(pending).not.toContain(newer);
+      expect(await rowsOf(phone)).toEqual([]);
+    });
+
+    it('tài khoản đã được báo món đó sau ngày để lại số: không chờ lại, chỉ một tin như đã hứa', async () => {
+      const v = (await product()).variations[0]!;
+      const phone = uniquePhone();
+      await svc.register(meta(), input(v.id, phone), new Date(Date.now() - 3 * DAY));
+      const u = await user({ phone, phoneVerifiedAt: new Date() });
+      await prisma.restockAlert.create({ data: { userId: u.id, variationId: v.id, createdAt: new Date(Date.now() - 2 * DAY), notifiedAt: new Date(Date.now() - DAY) } });
+      await svc.convertVerified();
+      expect(await prisma.restockAlert.count({ where: { userId: u.id, notifiedAt: null } })).toBe(0);
+      expect(await rowsOf(phone)).toEqual([]);
+    });
+
+    it('đua với xoá tài khoản (khoá users trước, xoá số sau): không deadlock, không để lại đăng ký hay số', async () => {
+      const v = (await product()).variations[0]!;
+      const phone = uniquePhone();
+      await svc.register(meta(), input(v.id, phone), new Date(Date.now() - DAY));
+      const u = await user({ phone, phoneVerifiedAt: new Date() });
+      let converting: Promise<unknown> = Promise.resolve();
+      const deleting = prisma.$transaction(async (tx) => {
+        await tx.$queryRaw`SELECT "id" FROM "users" WHERE "id" = ${u.id} FOR UPDATE`;
+        converting = svc.convertVerified();
+        converting.catch(() => undefined);
+        await new Promise((r) => setTimeout(r, 500));
+        await tx.restockGuestAlert.deleteMany({ where: { phone } });
+        await tx.user.update({ where: { id: u.id }, data: { phone: null, phoneVerifiedAt: null } });
+      });
+      const [del] = await Promise.allSettled([deleting]);
+      const [conv] = await Promise.allSettled([converting]);
+      expect([del.status, conv!.status]).toEqual(['fulfilled', 'fulfilled']);
+      expect(await rowsOf(phone)).toEqual([]);
+      expect(await prisma.restockAlert.count({ where: { userId: u.id } })).toBe(0);
     });
 
     it('cờ tắt: không chuyển', async () => {

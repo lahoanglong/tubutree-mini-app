@@ -8,6 +8,8 @@ export interface RestockStatus {
   variationIds: string[];
   /** Khách chưa đăng nhập để lại số được ở sản phẩm này (chỉ web dùng); không có khi cờ catalog.restock_guest_enabled tắt. */
   guestEnabled?: boolean;
+  /** Đi kèm `guestEnabled`: nhóm hàng sát nhất để gợi ý món thay còn hàng; null khi sản phẩm chưa gắn nhóm. */
+  guestCategoryId?: string | null;
 }
 
 export interface RestockToggleResult {

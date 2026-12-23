@@ -30,8 +30,8 @@ export class RestockAlertsController {
   @Header('Cache-Control', 'private, no-store')
   @Get('restock-alerts')
   async status(@Query() q: RestockStatusQuery, @CurrentUser('sub') userId?: string) {
-    const [status, guestEnabled] = await Promise.all([this.restock.status(q.productId, userId), this.guest.enabledForProduct(q.productId)]);
-    return guestEnabled ? { ...status, guestEnabled } : status;
+    const [status, guest] = await Promise.all([this.restock.status(q.productId, userId), this.guest.forProduct(q.productId)]);
+    return guest ? { ...status, ...guest } : status;
   }
 
   /** Trang Yêu thích: mọi phân loại khách đang chờ hàng về, kèm sản phẩm. Cần đăng nhập; chỉ đọc đăng ký của chính phiên. */

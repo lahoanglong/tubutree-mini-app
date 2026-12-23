@@ -358,7 +358,6 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
                     thumbnail={product.thumbnail}
                     pdpSlug={product.slug}
                     productId={product.id}
-                    categoryId={categoryTrail.at(-1)?.id}
                     initialConfig={publicConfig}
                     refillPair={chipPair}
                     beforeActions={subscribeBlock}

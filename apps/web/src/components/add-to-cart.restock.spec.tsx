@@ -47,8 +47,8 @@ const MIXED = [
 ];
 
 let mounted: Rendered[] = [];
-const mount = (variations = OUT, productId: string | null = 'p1', categoryId?: string) => {
-  const r = render(<AddToCart slug="dau-goi" variations={variations} productId={productId ?? undefined} categoryId={categoryId} />);
+const mount = (variations = OUT, productId: string | null = 'p1') => {
+  const r = render(<AddToCart slug="dau-goi" variations={variations} productId={productId ?? undefined} />);
   mounted.push(r);
   return r;
 };
@@ -220,6 +220,22 @@ describe('AddToCart — Báo tôi khi có hàng', () => {
       expect(mocks.subscribeRestock).not.toHaveBeenCalled();
     });
 
+    it('đổi sang phân loại khác cũng hết hàng: câu đã ghi số của phân loại trước biến mất', async () => {
+      const { container } = mount([OUT[0]!, { ...OUT[0]!, id: 'v2', name: '500ml' }]);
+      const chip = (name: string) => [...container.querySelectorAll('button')].find((b) => b.textContent?.includes(name))!;
+      await flush();
+      if (!restockButton(container)) click(chip('250ml'));
+      await open(container);
+      typeInto(inBody('[data-testid="restock-guest-phone"]'), '0912345678');
+      click(inBody('[data-testid="restock-guest-consent"]'));
+      await submit();
+      await flush();
+      expect(container.textContent).toContain('Tubu đã ghi số của bạn');
+      click(chip('500ml'));
+      await flush();
+      expect(container.textContent).not.toContain('Tubu đã ghi số của bạn');
+    });
+
     it('máy chủ từ chối: giữ biểu mẫu và số đã gõ, hiện câu của máy chủ', async () => {
       const { ApiError } = await import('@/lib/client-api');
       mocks.registerRestockGuest.mockRejectedValue(new ApiError('Hiện chưa nhận thêm được số.', 403));
@@ -251,11 +267,13 @@ describe('AddToCart — Báo tôi khi có hàng', () => {
     });
 
     const card = (id: string) => ({ id, slug: `sp-${id}`, name: `Món ${id}`, brand: 'Tubu', thumbnail: null, basePrice: 100000, variations: [{ id: `v-${id}`, name: '1L', retailPrice: 100000, salePrice: null, stock: 5 }] });
+    const WITH_CATEGORY = { enabled: true, variationIds: [], guestEnabled: true, guestCategoryId: 'cat-la' };
     const alternatives = (c: HTMLElement) => c.querySelector('[data-testid="restock-alternatives"]');
 
     it('món thay: hỏi đúng nhóm, bỏ chính món đang xem và cắt còn 3', async () => {
       mocks.fetchRestockAlternatives.mockResolvedValue(['p1', 'a', 'b', 'c', 'd'].map(card));
-      const { container } = mount(OUT, 'p1', 'cat-la');
+      mocks.fetchRestockStatus.mockResolvedValue(WITH_CATEGORY);
+      const { container } = mount();
       await flush();
       await vi.waitFor(() => expect(alternatives(container)).not.toBeNull());
       expect(mocks.fetchRestockAlternatives).toHaveBeenCalledWith(expect.anything(), 'cat-la');
@@ -266,17 +284,22 @@ describe('AddToCart — Báo tôi khi có hàng', () => {
     });
 
     it('món thay: không hỏi khi phân loại đang chọn còn hàng, khi không biết nhóm hoặc khi cờ khách tắt; rỗng thì không có tiêu đề trơ', async () => {
-      mount(MIXED, 'p1', 'cat-la');
-      mount(OUT, 'p1');
+      for (const guestCategoryId of [null, undefined]) {
+        mocks.fetchRestockStatus.mockResolvedValue({ ...WITH_CATEGORY, guestCategoryId });
+        mount();
+        await flush();
+      }
+      mocks.fetchRestockStatus.mockResolvedValue(WITH_CATEGORY);
+      mount(MIXED);
       await flush();
       expect(mocks.fetchRestockAlternatives).not.toHaveBeenCalled();
-      const empty = mount(OUT, 'p1', 'cat-la');
+      const empty = mount();
       await vi.waitFor(() => expect(mocks.fetchRestockAlternatives).toHaveBeenCalledTimes(1));
       await flush();
       expect(alternatives(empty.container)).toBeNull();
       mocks.fetchRestockAlternatives.mockClear();
       mocks.fetchRestockStatus.mockResolvedValue({ enabled: true, variationIds: [] });
-      mount(OUT, 'p1', 'cat-la');
+      mount();
       await flush();
       expect(mocks.fetchRestockAlternatives).not.toHaveBeenCalled();
     });

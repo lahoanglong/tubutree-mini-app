@@ -15,7 +15,7 @@ describe('POST /restock-alerts/guest và trạng thái (HTTP thật)', () => {
   let app: INestApplication;
   let base: string;
   const register = jest.fn();
-  const enabledForProduct = jest.fn();
+  const forProduct = jest.fn();
   const status = jest.fn();
 
   beforeAll(async () => {
@@ -23,7 +23,7 @@ describe('POST /restock-alerts/guest và trạng thái (HTTP thật)', () => {
       controllers: [RestockAlertsController, RestockGuestController],
       providers: [
         { provide: RestockAlertsService, useValue: { status } },
-        { provide: RestockGuestService, useValue: { register, enabledForProduct } },
+        { provide: RestockGuestService, useValue: { register, forProduct } },
       ],
     }).compile();
     app = moduleRef.createNestApplication({ logger: false });
@@ -70,11 +70,11 @@ describe('POST /restock-alerts/guest và trạng thái (HTTP thật)', () => {
     expect(register).not.toHaveBeenCalled();
   });
 
-  it('trạng thái: cờ khách tắt thì JSON y như cũ, bật thì thêm guestEnabled', async () => {
-    enabledForProduct.mockResolvedValue(false);
+  it('trạng thái: cờ khách tắt thì JSON y như cũ, bật thì thêm guestEnabled và nhóm hàng', async () => {
+    forProduct.mockResolvedValue(null);
     const get = async () => (await fetch(`${base}/restock-alerts?productId=p1`)).text();
     expect(await get()).toBe('{"enabled":true,"variationIds":[]}');
-    enabledForProduct.mockResolvedValue(true);
-    expect(await get()).toBe('{"enabled":true,"variationIds":[],"guestEnabled":true}');
+    forProduct.mockResolvedValue({ guestEnabled: true, guestCategoryId: 'cat-la' });
+    expect(await get()).toBe('{"enabled":true,"variationIds":[],"guestEnabled":true,"guestCategoryId":"cat-la"}');
   });
 });

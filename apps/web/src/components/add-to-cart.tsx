@@ -103,7 +103,6 @@ export default function AddToCart({
   thumbnail = null,
   pdpSlug,
   productId,
-  categoryId,
   initialConfig,
   beforeActions = null,
   refillPair = null,
@@ -118,8 +117,6 @@ export default function AddToCart({
   pdpSlug?: string;
   /** Có thì phân loại hết hàng hiện "Báo tôi khi có hàng" (khi cờ bật) thay cho nút xám. */
   productId?: string;
-  /** Nhóm hàng sát nhất của sản phẩm: có thì gợi ý món cùng nhóm còn hàng khi phân loại đang chọn hết hàng. */
-  categoryId?: string;
   /** Cấu hình công khai máy chủ đã đọc: cờ `catalog.unit_price_enabled` có ngay trong HTML nên dòng giá theo đơn vị của chip không chèn sau khi tải. */
   initialConfig?: PublicConfig;
   /**
@@ -268,6 +265,9 @@ export default function AddToCart({
     onNotice: (text, ok) => setRestockMsg({ text, ok }),
   });
   const showRestock = !available && restock.view.kind !== 'off';
+
+  // Câu báo hàng về chỉ nói về phân loại lúc bấm: giữ lại khi đổi phân loại thì khách tưởng đã chờ cả phân loại mới.
+  useEffect(() => setRestockMsg(null), [selectedId]);
 
   // Đổi phân loại → reset số lượng về 1 thay vì giữ số lượng cũ (có thể vượt tồn kho mới).
   // Chọn từ bảng phân loại thì giữ số lượng khách vừa chọn trong bảng.
@@ -698,7 +698,7 @@ export default function AddToCart({
 
       {showRestock && restock.guestEnabled && !refillActive && productId && (
         <>
-          {categoryId && <RestockAlternatives productId={productId} categoryId={categoryId} />}
+          {restock.guestCategoryId && <RestockAlternatives productId={productId} categoryId={restock.guestCategoryId} />}
           {restock.guestOpen && (
             <RestockGuestSheet
               variationId={selectedId}

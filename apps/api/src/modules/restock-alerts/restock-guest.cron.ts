@@ -22,6 +22,7 @@ export class RestockGuestCron {
     try {
       const run = await runExclusive(this.prisma, 'restock-guest', async () => {
         const purged = await this.guest.purgeExpired();
+        await this.guest.markRestocked();
         return { purged, moved: await this.guest.convertVerified() };
       });
       if (!run.acquired) return markCronSkipped('LOCKED');

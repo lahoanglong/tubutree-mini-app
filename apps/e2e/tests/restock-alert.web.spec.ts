@@ -153,7 +153,7 @@ test('cờ bật, chưa đăng nhập: bấm thì sang đăng nhập kèm đư�
 test('cờ khách bật, chưa đăng nhập: để lại số tại chỗ, có món thay còn hàng, không sang trang đăng nhập', async ({ page, api }) => {
   test.skip(!product, 'DB e2e chưa có sản phẩm');
   mockOutOfStockPdp(api, product!, { enabled: true, authed: false });
-  api.get('/restock-alerts', { enabled: true, variationIds: [], guestEnabled: true });
+  api.get('/restock-alerts', { enabled: true, variationIds: [], guestEnabled: true, guestCategoryId: 'cat-food' });
   const card = (id: string) => ({ id, slug: `mon-${id}`, brand: 'Tubu', name: `Món thay ${id}`, thumbnail: null, basePrice: 120_000, salePrice: null, isFeatured: false, inStock: true });
   api.get('/products', { data: ['a', 'b', 'c', 'd'].map(card), meta: { page: 1, limit: 4, total: 4 } });
   api.post('/restock-alerts/guest', { ok: true });

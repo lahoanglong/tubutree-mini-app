@@ -8,6 +8,7 @@ CREATE TABLE "restock_guest_alerts" (
     "variationId" TEXT NOT NULL,
     "consentVersion" TEXT NOT NULL,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "restockedAt" TIMESTAMP(3),
 
     CONSTRAINT "restock_guest_alerts_pkey" PRIMARY KEY ("id")
 );

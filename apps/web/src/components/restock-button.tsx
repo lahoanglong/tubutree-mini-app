@@ -34,6 +34,8 @@ export interface RestockControl {
   press: () => void;
   /** Cờ catalog.restock_guest_enabled có tác dụng cho sản phẩm này: khách chưa đăng nhập để lại số tại chỗ, và trang gợi ý món thay. */
   guestEnabled: boolean;
+  /** Nhóm hàng để gợi ý món thay; null khi sản phẩm chưa gắn nhóm. */
+  guestCategoryId: string | null;
   guestOpen: boolean;
   closeGuest: () => void;
   /** Nhớ phân loại, sang đăng nhập, quay lại thì đăng ký nốt. */
@@ -150,6 +152,7 @@ export function useRestock({
     pending: toggle.isPending,
     press,
     guestEnabled,
+    guestCategoryId: statusQ.data?.guestCategoryId ?? null,
     guestOpen: guestOpen && phase === 'guest',
     closeGuest: () => setGuestOpen(false),
     login,
