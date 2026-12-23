@@ -24,6 +24,7 @@ vi.mock('@/lib/guest-checkout/api', () => ({
   claimGuestOrdersRequest: (...a: unknown[]) => m.claim(...a),
   guestSwitchToCod: (...a: unknown[]) => m.switchCod(...a),
   guestReorder: (...a: unknown[]) => m.reorder(...a),
+  guestReviewOrderItem: vi.fn(),
 }));
 vi.mock('@/lib/guest-cart/flag', () => ({ useGuestCartFlag: () => ({ enabled: m.cartOn, pending: false }) }));
 vi.mock('@tubutree/app-core/queries/config', async (orig) => ({
@@ -413,6 +414,21 @@ describe('giao hàng trên trang theo dõi: ngày dự kiến, vận đơn, đơ
     ]);
     expect(sec.textContent).toContain('Đang giao');
     expect(sec.textContent).toContain('90.000đ');
+  });
+
+  it('mục đánh giá chỉ hiện khi máy chủ trả món; cờ tắt (không có trường), hết món hay đơn vừa về tài khoản thì không có', async () => {
+    const reviews = [{ slug: 'dau-goi', productName: 'Dầu gội', state: 'OPEN' }];
+    const delivered = { ...ORDER, status: 'DELIVERED', deliveredAt: '2026-11-20T03:00:00.000Z' };
+    m.track.mockResolvedValue({ ...delivered, reviews });
+    const on = await mount();
+    await vi.waitFor(async () => {
+      await flush(2);
+      expect(text(on, 'guest-review-dau-goi')).toContain('Dầu gội');
+    });
+    m.track.mockResolvedValue(delivered);
+    expect(text(await mount(), 'guest-order-reviews')).toBeNull();
+    m.track.mockResolvedValue({ ...delivered, reviews: [] });
+    expect(text(await mount(), 'guest-order-reviews')).toBeNull();
   });
 
   it('đơn một mình: không có khối đơn cùng lần đặt', async () => {

@@ -156,6 +156,16 @@ describe('giới hạn thân request (BAOMAT-01, BAOMAT-03, BAOMAT-08)', () => {
       const body = { images: Array.from({ length: 6 }, () => 'data:image/png;base64,' + 'A'.repeat(1_500_000)) };
       expect((await post('/api/orders/TUBU1/return-request', body)).status).toBe(200);
     });
+    it('đánh giá đơn khách vãng lai: 3 ảnh tối đa của DTO qua khi không có Bearer, trên 1 MB → 413, nhiều nút → 400', async () => {
+      const anon = { authorization: '' };
+      const path = '/api/checkout/guest/orders/TUBU1/reviews';
+      const photos = (n: number, length: number) => ({ slug: 'a', rating: 5, comment: 'ế'.repeat(2000), images: Array.from({ length: n }, () => 'x'.repeat(length)) });
+      expect((await post(path, photos(3, 300_000), anon)).status).toBe(200);
+      expect((await post(path, photos(4, 300_000), anon)).status).toBe(413);
+      expect((await post(path, { items: Array.from({ length: 7_000 }, () => 1) }, anon)).status).toBe(400);
+      expect((await post('/api/checkout/guest/orders', photos(3, 300_000), anon)).status).toBe(413);
+      expect((await post(`${path}/x`, photos(3, 300_000), anon)).status).toBe(413);
+    });
     it('Pancake (webhook 10 MB) nhận 800 KB, route thường thì không', async () => {
       const body = { data: 'x'.repeat(800_000) };
       expect((await post('/api/webhooks/pancake', body)).status).toBe(200);

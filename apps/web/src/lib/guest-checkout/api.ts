@@ -1,6 +1,6 @@
 import { syncServerClock } from '@tubutree/app-core/server-clock';
 import type { ContentTouch } from '@tubutree/app-core/content/content-touch';
-import type { CodSwitchResultDTO, GiftTrialSummaryDTO, GuestOrderLookupDTO, GuestOrderTrackDTO, GuestReorderDTO } from '@tubutree/shared-types';
+import type { CodSwitchResultDTO, GiftTrialSummaryDTO, GuestOrderLookupDTO, GuestOrderReviewResultDTO, GuestOrderTrackDTO, GuestReorderDTO } from '@tubutree/shared-types';
 import { apiFetch } from '../client-api';
 import type { BankQrDTO, QuoteShipment } from '../shop-client';
 import { guestDeviceId } from './keys';
@@ -149,6 +149,16 @@ export const guestSwitchToCod = (code: string, key: string) =>
 /** Món mua lại được của đơn đã giao/đã huỷ (đã bỏ quà 0đ, món ngừng bán và hết hàng; số lượng kẹp theo tồn). */
 export const guestReorder = (code: string, key: string) =>
   apiFetch<GuestReorderDTO>(`/checkout/guest/orders/${encodeURIComponent(code)}/reorder`, {
+    auth: false,
+    cache: 'no-store',
+    headers: { 'x-order-key': key },
+  });
+
+/** Đánh giá một món của đơn đã giao bằng khoá theo dõi. Món đã có đánh giá: máy chủ không sửa, trả `already: true`. */
+export const guestReviewOrderItem = (code: string, key: string, body: { slug: string; rating: number; comment?: string; images?: string[] }) =>
+  apiFetch<GuestOrderReviewResultDTO>(`/checkout/guest/orders/${encodeURIComponent(code)}/reviews`, {
+    method: 'POST',
+    body,
     auth: false,
     cache: 'no-store',
     headers: { 'x-order-key': key },

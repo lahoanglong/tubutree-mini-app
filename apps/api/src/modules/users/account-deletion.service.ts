@@ -553,6 +553,8 @@ export class AccountDeletionService {
         warehousePhone: null,
       },
     });
+    // Đánh giá viết khi chưa đăng nhập còn giữ tên người nhận nếu dòng khách được nâng thẳng thành tài khoản này (không qua bước gộp).
+    await tx.$executeRaw`UPDATE "reviews" SET "guestAuthorName" = NULL WHERE "userId" = ${userId} AND "guestAuthorName" IS NOT NULL`;
     // Bình luận bài Cẩm nang: tài khoản không bị xoá cứng nên ON DELETE CASCADE không chạy. Bình luận của người xoá thành REMOVED (hết hiện công khai, lời khách
     // tự gõ có thể chứa tên/địa chỉ); lượt thích và báo cáo của họ xoá hẳn và đếm trên bình luận người khác giảm tương ứng. UPDATE tự khoá dòng bình luận
     // nên không đua với lượt thích đang chạy (cùng khoá FOR UPDATE ở ArticleCommentsService.lockVisible).

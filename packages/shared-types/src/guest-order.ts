@@ -44,6 +44,30 @@ export interface GuestOrderTrackDTO {
   /** Hãng vận chuyển và mã vận đơn, chỉ khi đơn đã bàn giao (đang giao, đã giao). API cũ không trả. */
   shippingPartner?: string | null;
   shippingCode?: string | null;
+  /**
+   * Món của đơn đã giao và trạng thái đánh giá, mỗi sản phẩm một dòng (bỏ quà tặng và món đã trả hết). Chỉ có khi cờ `reviews.guest_order_enabled`
+   * bật và đơn còn của khách chưa đăng nhập; không có = không hiện mục đánh giá.
+   */
+  reviews?: GuestOrderReviewItemDTO[];
+}
+
+/** OPEN = viết được; PENDING = đã gửi, ảnh đang chờ duyệt; DONE = đã đánh giá. */
+export type GuestOrderReviewState = 'OPEN' | 'PENDING' | 'DONE';
+
+export interface GuestOrderReviewItemDTO {
+  slug: string;
+  productName: string;
+  state: GuestOrderReviewState;
+}
+
+/**
+ * POST /checkout/guest/orders/:code/reviews (header `x-order-key`). Mỗi món một đánh giá: gửi lại không sửa, trả trạng thái của đánh giá đã có
+ * kèm `already: true`.
+ */
+export interface GuestOrderReviewResultDTO {
+  slug: string;
+  state: Exclude<GuestOrderReviewState, 'OPEN'>;
+  already: boolean;
 }
 
 /**

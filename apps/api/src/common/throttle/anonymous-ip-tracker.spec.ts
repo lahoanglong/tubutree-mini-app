@@ -1,5 +1,6 @@
 import 'reflect-metadata';
 import { GuestCheckoutController } from '../../modules/checkout/guest/guest-checkout.controller';
+import { GuestOrderReviewController } from '../../modules/checkout/guest/guest-order-review.controller';
 import { ExternalGuestClaimsController } from '../../modules/external-points/external-claims.controller';
 import { ExternalGuestPhotoClaimsController } from '../../modules/external-points/external-photo-claims.controller';
 import { MssPreviewController } from '../../modules/integrations/mss/catalog/mss-preview';
@@ -15,6 +16,7 @@ const ANTI_PROBE_ROUTES: [string, object][] = [
   ['POST /checkout/guest/quote', GuestCheckoutController.prototype.quote],
   ['POST /checkout/guest/orders', GuestCheckoutController.prototype.placeOrder],
   ['POST /checkout/guest/orders/:code/switch-to-cod', GuestCheckoutController.prototype.switchToCod],
+  ['POST /checkout/guest/orders/:code/reviews', GuestOrderReviewController.prototype.create],
   ['GET /mss/preview/product', MssPreviewController.prototype.product],
 ];
 

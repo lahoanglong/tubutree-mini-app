@@ -3636,6 +3636,8 @@ model Review {
   sourceShopName     String?
   /// Tên người mua như sàn hiển thị (sàn đã che); chỉ có ở đánh giá nhập từ sàn.
   externalAuthorName String?
+  /// Tên người nhận đã rút gọn ("An N.") của đánh giá viết khi chưa đăng nhập (trang theo dõi đơn). Về NULL khi đơn gộp sang một tài khoản khác.
+  guestAuthorName    String?
   /// Mã đánh giá phía sàn, khoá nhập lại không tạo trùng (`<SÀN>:<mã>`).
   externalReviewId   String?      @unique
   /// Lúc khách viết đánh giá trên sàn; createdAt của đánh giá nhập lấy theo mốc này để xếp chung với đánh giá trong app.

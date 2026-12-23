@@ -44,7 +44,7 @@ function deviceOf(header: string | undefined): string {
   return header;
 }
 
-function codeOf(code: string): string {
+export function codeOf(code: string): string {
   if (!ORDER_CODE_RE.test(code)) throw new NotFoundException('Không tìm thấy đơn hàng.');
   return code;
 }

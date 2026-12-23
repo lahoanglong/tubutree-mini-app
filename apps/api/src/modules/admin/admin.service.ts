@@ -726,6 +726,7 @@ export class AdminService {
           source: true,
           sourceShopName: true,
           externalAuthorName: true,
+          guestAuthorName: true,
           variantLabel: true,
           externalReviewedAt: true,
           user: { select: { id: true, fullName: true, phone: true } },
@@ -746,7 +747,8 @@ export class AdminService {
       removedImages: removals.get(r.id) ?? [],
       ...(aiLabels ? { aiImages: aiLabels.get(r.id) ?? [] } : {}),
       // Đánh giá nhập từ sàn không có khách: màn duyệt đọc `user.fullName`/`user.phone` nên trả người viết phía sàn ở cùng chỗ (id rỗng).
-      user: user ?? { id: '', fullName: `${r.externalAuthorName?.trim() || 'Khách hàng'} (${r.sourceShopName ?? r.source})`, phone: null },
+      // Khách đặt không đăng nhập: dòng khách chỉ mang tên chung "Khách", nên hiện tên rút gọn của người nhận.
+      user: user ? (r.guestAuthorName ? { ...user, fullName: `${r.guestAuthorName} (chưa đăng nhập)` } : user) : { id: '', fullName: `${r.externalAuthorName?.trim() || 'Khách hàng'} (${r.sourceShopName ?? r.source})`, phone: null },
       mediaKey: reviewMediaKey(imageVersions, r.videoUrl),
       images: imageVersions.map((entry, i) => (r.isVisible ? reviewImageRefFromVersion(r.id, i, entry) : reviewAdminImageRefFromVersion(r.id, i, entry))),
     }));
