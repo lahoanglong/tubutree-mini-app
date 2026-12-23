@@ -96,9 +96,10 @@ export function holdScrollAnchor(box: ScrollBox, anchor: ScrollAnchor, fallbackY
       if (Math.abs(y - fallbackY) >= 1) box.scrollTo(fallbackY);
     } else {
       const offset = delta + y;
+      // Trang vừa đổi thì đếm lại từ đầu: trình duyệt có thể kéo vị trí cuộn ở khung hình sau, không cùng nhịp với lần đổi chiều cao.
+      if (Math.abs(offset - lastOffset) >= 1 || Math.abs(box.maxY() - lastMaxY) >= 1) steadySince = null;
       const steady = steadySince !== null && Date.now() - steadySince >= SETTLE_MS;
-      const still = Math.abs(offset - lastOffset) < 1 && Math.abs(box.maxY() - lastMaxY) < 1;
-      if (delta !== 0 && steady && still && Math.abs(y - lastY) >= 1) return onEnd();
+      if (delta !== 0 && steady && Math.abs(y - lastY) >= 1) return onEnd();
       if (delta !== 0) {
         steadySince = null;
         box.scrollTo(y + delta);

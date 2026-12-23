@@ -136,6 +136,18 @@ describe('holdScrollAnchor', () => {
     expect(y).toBe(842);
   });
 
+  it('trang co lại ở nhịp này, trình duyệt kéo vị trí cuộn ở nhịp sau: vẫn không coi là khách cuộn', () => {
+    const onEnd = vi.fn();
+    holdScrollAnchor(box, anchor, 842, onEnd);
+    vi.advanceTimersByTime(600);
+    maxY -= 240;
+    vi.advanceTimersByTime(50);
+    y -= 212;
+    vi.advanceTimersByTime(50);
+    expect(onEnd).not.toHaveBeenCalled();
+    expect(y).toBe(842);
+  });
+
   it('đứng yên đúng chỗ thì không ghi vị trí cuộn lần nào nữa, và tự dừng sau 4 giây', () => {
     const onEnd = vi.fn();
     holdScrollAnchor(box, anchor, 842, onEnd);
