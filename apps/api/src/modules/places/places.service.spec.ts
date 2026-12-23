@@ -166,6 +166,27 @@ describe('PlacesService: quản trị', () => {
   });
 
   it.each([
+    { area: 'Số 12 Phan Đình Phùng, Phường 2, Đà Lạt' },
+    { area: 'Số 1 Trần Phú, Đà Lạt' },
+    { area: 'Đông Hà, Quảng Trị' },
+    { name: 'Cửa hàng dâu tây Đà Lạt' },
+    { note: 'Đi cổng số 1, gửi xe bên trái.' },
+    { note: 'Hẻm số 15, cạnh tiệm sửa chữa xe.' },
+  ])('địa chỉ và tên thật không bị chặn nhầm: %j', async (over) => {
+    const { svc } = await setup();
+    await expect(svc.create({ ...CREATE, ...over }, 'u1')).resolves.toMatchObject(over);
+  });
+
+  it('tên có chữ nhạy cảm: phải xác nhận đúng câu mới lưu được; ghi chú thì không xác nhận để qua được', async () => {
+    const { svc } = await setup();
+    const name = 'Nhà vườn Số Một';
+    await expect(svc.create({ ...CREATE, name }, 'u1')).rejects.toThrow(/Còn chữ cần xác nhận/);
+    await expect(svc.create({ ...CREATE, name, warnAck: [name.toLowerCase()] }, 'u1')).resolves.toMatchObject({ name });
+    const note = 'Vườn dâu số 1 Đà Lạt.';
+    await expect(svc.create({ ...CREATE, note, warnAck: [note.toLowerCase()] }, 'u1')).rejects.toThrow(/Ghi chú có chữ không được dùng/);
+  });
+
+  it.each([
     'https://lh3.googleusercontent.com/p/x',
     'https://streetviewpixels-pa.googleapis.com/v1/x',
     'https://maps.google.com/x.jpg',

@@ -1,4 +1,4 @@
-import { parseArticleHtml, placeTokenSlug, placeTokenSlugs, serializeArticleHtml, type ArticleNode, type ArticleTag, type PublicPlace } from '@tubutree/shared-types';
+import { hasPlaceTokenLike, parseArticleHtml, placeTokenSlug, placeTokenSlugs, serializeArticleHtml, stripPlaceTokens, type ArticleNode, type ArticleTag, type PublicPlace } from '@tubutree/shared-types';
 import { formatVnDate } from '../../common/vn-time';
 
 /**
@@ -6,9 +6,7 @@ import { formatVnDate } from '../../common/vn-time';
  */
 export type PlaceRenderMode = 'cards' | 'text';
 
-const INLINE_TOKEN = /\{\{place:[^{}]*\}\}/g;
-
-export const hasPlaceToken = (html: string): boolean => html.includes('{{place:');
+export const hasPlaceToken = hasPlaceTokenLike;
 
 /** Slug địa điểm trong bài: không trùng, theo thứ tự xuất hiện, bỏ slug sai khuôn. */
 export const placeSlugsIn = (html: string): string[] => placeTokenSlugs(parseArticleHtml(html));
@@ -27,9 +25,9 @@ function placeAsText(place: PublicPlace): ArticleNode[] {
   ];
 }
 
-/** Thẻ gõ lẫn trong câu không phải chỗ đặt địa điểm: bỏ để khách không thấy ngoặc nhọn. */
+/** Thẻ gõ sai hoặc lẫn trong câu không phải chỗ đặt địa điểm: bỏ để khách không thấy ngoặc nhọn. */
 const stripInline = (n: ArticleNode): ArticleNode =>
-  n.type === 'text' ? { ...n, text: n.text.replace(INLINE_TOKEN, '') } : { ...n, children: n.children.map(stripInline) };
+  n.type === 'text' ? { ...n, text: stripPlaceTokens(n.text) } : { ...n, children: n.children.map(stripInline) };
 
 /** Thẻ không khớp địa điểm nào (gõ sai, đã xoá, chưa kiểm) thì bỏ cả đoạn, không để lại chỗ trống. */
 export function renderPlaceTokens(html: string, places: ReadonlyMap<string, PublicPlace>, mode: PlaceRenderMode): string {

@@ -38,7 +38,7 @@ export const INPUT_LIMITS: Record<string, { dto: string; max: number; stricter?:
   "components/admin/places-card.tsx::form.openingHours": { dto: "apps/api/src/modules/places/dto/place.dto.ts:CreatePlaceDto.openingHours", max: 160 },
   "components/admin/places-card.tsx::form.photoUrl": { dto: "apps/api/src/modules/places/dto/place.dto.ts:CreatePlaceDto.photoUrl", max: 2000 },
   "components/admin/places-card.tsx::form.googlePlaceId": { dto: "apps/api/src/modules/places/dto/place.dto.ts:CreatePlaceDto.googlePlaceId", max: 255 },
-  "components/admin/articles-card.tsx::form.title":{ dto: "apps/api/src/modules/articles/dto/article.dto.ts:CreateArticleDto.title", max: 200 },
+  "components/admin/articles-card.tsx::form.title": { dto: "apps/api/src/modules/articles/dto/article.dto.ts:CreateArticleDto.title", max: 200 },
   "components/admin/articles-card.tsx::form.slug": { dto: "apps/api/src/modules/articles/dto/article.dto.ts:CreateArticleDto.slug", max: 120 },
   "components/admin/articles-card.tsx::form.description": { dto: "apps/api/src/modules/articles/dto/article.dto.ts:CreateArticleDto.description", max: 300 },
   "components/admin/articles-card.tsx::form.coverImage ?? ''": { dto: "apps/api/src/modules/articles/dto/article.dto.ts:CreateArticleDto.coverImage", max: 2000 },

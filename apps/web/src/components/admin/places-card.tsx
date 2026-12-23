@@ -1,8 +1,8 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ARTICLE_SLUG_RE, articleClaimTexts, articleSlugFromTitle, type PlaceCheckStatus } from '@tubutree/shared-types';
+import { ARTICLE_SLUG_RE, articleSlugFromTitle, placeClaimReport, type PlaceCheckStatus } from '@tubutree/shared-types';
 import { actionErrorText, loadErrorText } from '@/lib/admin-error-text';
 import { copyText } from '@/lib/copy-text';
 import { formatDate } from '@/lib/format-date';
@@ -106,10 +106,15 @@ export function PlacesCard({ role }: { role: 'ADMIN' | 'STAFF' }) {
     setMsg(ok ? { ok: true, text: 'Đã chép thẻ. Dán vào một dòng riêng trong nội dung bài.' } : { ok: false, text: `Trình duyệt chặn sao chép. Gõ tay: ${tagOf(p.slug)}` });
   };
 
-  if (editing) return <PlaceEditor place={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />;
-
   const total = list.data?.meta.total ?? 0;
   const lastPage = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const pastEnd = list.data !== undefined && page > lastPage;
+  useEffect(() => {
+    if (pastEnd) setPage(lastPage);
+  }, [pastEnd, lastPage]);
+
+  if (editing) return <PlaceEditor place={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />;
+
   const dueCount = list.data?.dueCount ?? 0;
 
   return (
@@ -234,14 +239,7 @@ function PlaceEditor({ place, onClose }: { place: AdminPlace | null; onClose: ()
 
   // Cùng bộ lọc 2 mức với máy chủ; xác nhận không lưu lại nên mỗi lần lưu phải tích lại, như chủ đề.
   const report = useMemo(
-    () =>
-      articleClaimTexts([
-        { field: 'placeName', text: form.name },
-        { field: 'area', text: form.area },
-        { field: 'kind', text: form.kind },
-        { field: 'note', text: form.note },
-        { field: 'openingHours', text: form.openingHours },
-      ]),
+    () => placeClaimReport({ placeName: form.name, area: form.area, kind: form.kind, note: form.note, openingHours: form.openingHours }),
     [form.name, form.area, form.kind, form.note, form.openingHours],
   );
   const unacked = report.warn.filter((w) => !ack.has(lower(w)));

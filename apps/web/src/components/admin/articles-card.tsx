@@ -13,9 +13,10 @@ import {
   articleClaimReport,
   articleSlugFromTitle,
   legacyKeywordOverlap,
+  misplacedPlaceTokens,
   parseArticleHtml,
   PLACES_PER_ARTICLE_MAX,
-  placeTokenSlug,
+  placeTokenSlugs,
   type PublicPlace,
 } from '@tubutree/shared-types';
 import { fetchProductsBySlugs } from '@tubutree/app-core/api/catalog';
@@ -101,14 +102,14 @@ const adminPlaceToPublic = ({ slug, name, area, kind, note, photoUrl, openingHou
   checkedAt ? { slug, name, area, kind, note, photoUrl, openingHours, checkedAt, stale: status !== 'fresh', mapsUrl } : null;
 
 /** Máy chủ lặng lẽ bỏ thẻ không khớp để khách không thấy ngoặc nhọn, nên lỗi gõ phải hiện ngay ở màn soạn bài. */
-function placeTokenWarning(body: { shown: readonly string[]; over: readonly string[]; malformed: boolean }, rows: readonly AdminPlace[] | undefined): string | null {
+function placeTokenWarning(body: { shown: readonly string[]; over: readonly string[]; misplaced: number }, rows: readonly AdminPlace[] | undefined): string | null {
   const found = new Map((rows ?? []).map((p) => [p.slug, p]));
   const missing = rows ? body.shown.filter((s) => !found.has(s)) : [];
   const unchecked = body.shown.filter((s) => found.get(s)?.status === 'unchecked');
   const lines = [
     missing.length > 0 ? `Không có địa điểm: ${missing.join(', ')}.` : '',
     unchecked.length > 0 ? `Chưa kiểm nên khách chưa thấy: ${unchecked.join(', ')}.` : '',
-    body.malformed ? 'Có thẻ địa điểm sai slug, khách không thấy.' : '',
+    body.misplaced > 0 ? `Có ${body.misplaced} thẻ địa điểm khách không thấy. Mỗi thẻ phải đứng riêng một dòng, đúng dạng <p>{{place:slug}}</p>.` : '',
     body.over.length > 0 ? `Mỗi bài hiện tối đa ${PLACES_PER_ARTICLE_MAX} địa điểm, bỏ: ${body.over.join(', ')}.` : '',
   ].filter(Boolean);
   return lines.length > 0 ? lines.join(' ') : null;
@@ -449,9 +450,9 @@ function ArticleEditor({
   });
   const placesOn = useArticlePlacesEnabled();
   const bodyPlaces = useMemo(() => {
-    const tokens = parseArticleHtml(form.bodyHtml).map(placeTokenSlug);
-    const slugs = [...new Set(tokens.filter((s): s is string => !!s))];
-    return { shown: slugs.slice(0, PLACES_PER_ARTICLE_MAX), over: slugs.slice(PLACES_PER_ARTICLE_MAX), malformed: tokens.includes('') };
+    const nodes = parseArticleHtml(form.bodyHtml);
+    const slugs = placeTokenSlugs(nodes);
+    return { shown: slugs.slice(0, PLACES_PER_ARTICLE_MAX), over: slugs.slice(PLACES_PER_ARTICLE_MAX), misplaced: misplacedPlaceTokens(nodes) };
   }, [form.bodyHtml]);
   const placeRows = useQuery({
     queryKey: [...PLACES_KEY, 'by-slugs', bodyPlaces.shown.join(',')],

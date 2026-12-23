@@ -95,6 +95,24 @@ describe('bảng Địa điểm', () => {
     expect(mocks.check).toHaveBeenCalledWith('b', 90);
   });
 
+  it('trang cuối hết dòng thì lùi về trang còn dữ liệu', async () => {
+    let total = 21;
+    mocks.places.mockImplementation(async ({ page: n }: { page: number }) => ({ data: n === 1 ? [row('a', 'fresh')] : total > 20 ? [row('z', 'fresh')] : [], meta: { page: n, limit: 20, total }, dueCount: 0 }));
+    mocks.remove.mockImplementation(async () => {
+      total = 20;
+      return row('z', 'fresh');
+    });
+    const c = await mount(<PlacesCard role="ADMIN" />);
+    click(byText(c, 'button', 'Trang sau'));
+    await flush();
+    click(byText(c, 'button', /^Xoá$/));
+    await flush();
+    answerConfirm(true);
+    await flush(12);
+    expect(c.textContent).toContain('Địa điểm a');
+    expect(c.textContent).not.toContain('Chưa có địa điểm nào');
+  });
+
   it('nhân viên chỉ xem và chép thẻ', async () => {
     const c = await mount(<PlacesCard role="STAFF" />);
     for (const t of ['Thêm địa điểm', 'Sửa', 'Xoá']) expect(byText(c, 'button', new RegExp(`^${t}$`))).toBeNull();
@@ -142,5 +160,14 @@ describe('Cẩm nang theo cờ địa điểm', () => {
     expect(mocks.bySlugs).toHaveBeenLastCalledWith(['dia-diem-b', 'go-sai']);
     expect(c.textContent).toContain('Không có địa điểm: go-sai.');
     expect(c.textContent).toContain('Chưa kiểm nên khách chưa thấy: dia-diem-b.');
+  });
+
+  it.each(['<p>{{place:a}</p>', '<p>{{ place:a}}</p>', '<ul><li>{{place:a}}</li></ul>', '<p>{{place:a}} {{place:b}}</p>', '<p>{{place:SAI}}</p>'])('cờ bật: báo thẻ gõ sai hoặc đặt sai chỗ: %s', async (html) => {
+    const c = await mount(<ArticlesCard role="ADMIN" />);
+    click(byText(c, 'button', 'Viết bài mới'));
+    await flush();
+    typeInto(c.querySelector('textarea[aria-label="Nội dung (HTML)"]'), html);
+    await flush();
+    expect(c.textContent).toContain('khách không thấy. Mỗi thẻ phải đứng riêng một dòng');
   });
 });

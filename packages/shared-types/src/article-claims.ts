@@ -1,5 +1,6 @@
 import { articlePlainText, parseArticleHtml } from './article-html';
 import { MEDICAL_CLAIMS, NATURAL_CLAIMS, PROOF_CLAIMS, hasStandaloneTri, normalizePlainCopyText, splitSentences } from './copy-claims-guard';
+import { stripPlaceTokens } from './places';
 
 /**
  * Bộ lọc chữ cho bài viết (cẩm nang), hai mức khác với chữ sản phẩm ở `copy-claims-guard.ts`:
@@ -130,6 +131,30 @@ export function articleClaimTexts<F extends string>(fields: readonly { field: F;
   return { block, warn };
 }
 
+export type PlaceClaimField = 'placeName' | 'area' | 'kind' | 'note' | 'openingHours';
+
+/** Chữ thật của địa chỉ và tên tiệm mà bộ lọc bài viết bắt nhầm: "số 12", "cổng số 1", "Quảng Trị", "sửa chữa", "hàng dâu/đậu" (bỏ dấu trùng "hàng đầu"). */
+const plainPlaceText = (field: PlaceClaimField, text: string): string => {
+  const t = text
+    .normalize('NFC')
+    .replace(/(^|[^\p{L}])(?:quảng trị|sửa chữa)(?!\p{L})/giu, '$1')
+    .replace(/(hàng)\s+(?=(?:dâu|đậu)(?!\p{L}))/giu, '$1, ')
+    .replace(/(^|[^\p{L}])(cổng|cửa|hẻm|ngõ|nhà|kiệt|lô|quầy|sạp|kho|dãy)\s+số\s+\d+/giu, '$1$2')
+    .replace(/(^|[^\p{L}])số\s+\d{2,}/giu, '$1');
+  return field === 'area' ? t.replace(/(^|[^\p{L}])số\s+\d+/giu, '$1') : t;
+};
+
+/**
+ * Bộ lọc chữ của địa điểm (màn quản trị và máy chủ dùng chung). Tên và khu vực là danh từ riêng, người nhập không đổi được chữ, nên câu CHẶN ở hai ô này
+ * hạ xuống CẢNH BÁO phải xác nhận; loại, ghi chú và giờ mở cửa là chữ Tubu tự viết nên vẫn CHẶN.
+ */
+export function placeClaimReport(fields: { [K in PlaceClaimField]?: string | null }): ArticleClaimTextsResult<PlaceClaimField> {
+  const r = articleClaimTexts((Object.keys(fields) as PlaceClaimField[]).map((field) => ({ field, text: plainPlaceText(field, fields[field] ?? '') })));
+  const isProperNoun = (f: PlaceClaimField) => f === 'placeName' || f === 'area';
+  const demoted = r.block.filter((b) => isProperNoun(b.field)).map((b) => b.sentence.toLowerCase());
+  return { block: r.block.filter((b) => !isProperNoun(b.field)), warn: [...new Set([...demoted, ...r.warn])] };
+}
+
 export interface ArticleClaimProblem {
   field: 'title' | 'description' | 'body' | 'coverAlt' | 'faq' | 'byline' | 'expert';
   /** Câu bị chặn (cắt 120 ký tự) để admin biết sửa chỗ nào. */
@@ -159,7 +184,7 @@ export function articleClaimReport(a: ArticleClaimInput): { block: ArticleClaimP
   const fields: { field: ArticleClaimProblem['field']; text: string; level?: ArticleClaimScan }[] = [
     { field: 'title', text: a.title },
     { field: 'description', text: a.description },
-    { field: 'body', text: articlePlainText(parseArticleHtml(a.bodyHtml)) },
+    { field: 'body', text: stripPlaceTokens(articlePlainText(parseArticleHtml(a.bodyHtml))) },
     { field: 'coverAlt', text: a.coverAlt ?? '' },
   ];
   for (const f of a.faq ?? []) fields.push({ field: 'faq', text: f.q }, { field: 'faq', text: f.a });

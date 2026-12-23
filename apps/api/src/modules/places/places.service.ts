@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import type { Place, Prisma } from '@prisma/client';
-import { ARTICLE_SLUG_RE, articleClaimTexts, PLACES_PER_ARTICLE_MAX, safeArticleUrl, type PlaceCheckStatus, type PublicPlace } from '@tubutree/shared-types';
+import { ARTICLE_SLUG_RE, placeClaimReport, PLACES_PER_ARTICLE_MAX, safeArticleUrl, type PlaceCheckStatus, type PlaceClaimField, type PublicPlace } from '@tubutree/shared-types';
 import { paginated, skipTake } from '../../common/pagination';
 import { PrismaService } from '../../prisma/prisma.service';
 import { SystemConfigService } from '../system-config/system-config.service';
@@ -16,13 +16,11 @@ const GOOGLE_HOST = /(^|\.)(google(\.[a-z]{2,3}){1,2}|googleusercontent\.com|ggp
 const prismaCode = (e: unknown): string | undefined => (typeof e === 'object' && e !== null ? (e as { code?: string }).code : undefined);
 const notFound = () => new NotFoundException('Không tìm thấy địa điểm');
 
-const TEXT_LABEL = { name: 'Tên', area: 'Khu vực', kind: 'Loại', note: 'Ghi chú', openingHours: 'Giờ mở cửa' } as const;
-type TextField = keyof typeof TEXT_LABEL;
-const TEXT_FIELDS = Object.keys(TEXT_LABEL) as TextField[];
+const TEXT_LABEL: Record<PlaceClaimField, string> = { placeName: 'Tên', area: 'Khu vực', kind: 'Loại', note: 'Ghi chú', openingHours: 'Giờ mở cửa' };
 
-/** Chữ hiện công khai ngay, không qua bước duyệt như bài, nên qua cùng bộ lọc 2 mức của Cẩm nang. */
-function assertPlaceText(dto: { [K in TextField]?: string | null }, warnAck: readonly string[] | undefined): void {
-  const { block, warn } = articleClaimTexts(TEXT_FIELDS.flatMap((field) => (dto[field] ? [{ field, text: dto[field] }] : [])));
+/** Chữ hiện công khai ngay, không qua bước duyệt như bài, nên qua bộ lọc 2 mức của Cẩm nang (bản cho địa điểm). */
+function assertPlaceText(dto: Pick<UpdatePlaceDto, 'name' | 'area' | 'kind' | 'note' | 'openingHours'>, warnAck: readonly string[] | undefined): void {
+  const { block, warn } = placeClaimReport({ placeName: dto.name, area: dto.area, kind: dto.kind, note: dto.note, openingHours: dto.openingHours });
   const first = block[0];
   if (first) throw new BadRequestException(`${TEXT_LABEL[first.field]} có chữ không được dùng (hứa chữa bệnh, diệt khuẩn hoặc so sánh tuyệt đối): "${first.sentence}"`);
   const acked = new Set((warnAck ?? []).map((w) => w.trim().toLowerCase()));

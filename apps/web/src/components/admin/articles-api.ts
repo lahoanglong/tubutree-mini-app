@@ -174,7 +174,7 @@ export interface AdminPlacePage {
 }
 
 export const PLACES_KEY = ['admin', 'places'] as const;
-export const ARTICLES_KEY =['admin', 'articles'] as const;
+export const ARTICLES_KEY = ['admin', 'articles'] as const;
 export const TOPICS_KEY = ['admin', 'article-topics'] as const;
 
 const BASE = '/admin/articles';
@@ -206,6 +206,6 @@ export const checkPlace = (id: string, days: number) => apiFetch<AdminPlace>(pla
 export const removePlace = (id: string) => apiFetch<AdminPlace>(placeUrl(id), { method: 'DELETE' });
 export const restorePlace = (id: string) => apiFetch<AdminPlace>(placeUrl(id, '/restore'), { method: 'POST' });
 
-export const listAdminTopics =() => apiFetch<AdminArticleTopic[]>(TOPICS);
+export const listAdminTopics = () => apiFetch<AdminArticleTopic[]>(TOPICS);
 export const createTopic = (body: ArticleTopicSave) => apiFetch<AdminArticleTopic>(TOPICS, { method: 'POST', body });
 export const updateTopic = (id: string, body: ArticleTopicSave) => apiFetch<AdminArticleTopic>(`${TOPICS}/${encodeURIComponent(id)}`, { method: 'PATCH', body });

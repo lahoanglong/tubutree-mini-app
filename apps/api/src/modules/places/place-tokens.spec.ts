@@ -1,4 +1,4 @@
-import type { PublicPlace } from '@tubutree/shared-types';
+import { articleClaimReport, type PublicPlace } from '@tubutree/shared-types';
 import { hasPlaceToken, placeSlugsIn, renderPlaceTokens } from './place-tokens';
 
 const place = (slug: string, over: Partial<PublicPlace> = {}): PublicPlace => ({
@@ -43,6 +43,16 @@ describe('thẻ {{place:slug}} trong thân bài', () => {
   it('quá hạn kiểm: chữ có ngày kiểm gần nhất theo giờ Việt Nam', () => {
     const html = renderPlaceTokens('<p>{{place:a}}</p>', map(place('a', { stale: true, checkedAt: '2026-09-01T18:00:00.000Z' })), 'text');
     expect(html).toContain('Kiểm gần nhất 02/09/2026');
+  });
+
+  it.each(['<p>{{place:a}</p>', '<p>{{ place:a}}</p>', '<p>{{Place:a}}</p>', '<p>{{place: a</p>', '<ul><li>{{place:a}}</li></ul>', '<p>{{place:a}} {{place:a}}</p>'])('thẻ gõ sai hay đặt sai chỗ không lộ ngoặc nhọn: %s', (bad) => {
+    expect(hasPlaceToken(bad)).toBe(true);
+    for (const mode of ['cards', 'text'] as const) expect(renderPlaceTokens(`<p>Đầu bài</p>${bad}<p>Cuối bài</p>`, map(place('a')), mode)).not.toMatch(/[{}]/);
+  });
+
+  it('slug địa điểm trong thẻ không bị quét như chữ của bài', () => {
+    const report = articleClaimReport({ title: 'Bài', description: 'Mô tả.', bodyHtml: '<p>{{place:cua-hang-dau-tay-da-lat}}</p><p>Món này chữa ho.</p>' });
+    expect(report.block.map((b) => b.sentence)).toEqual(['Món này chữa ho.']);
   });
 
   it('thẻ sản phẩm và phần còn lại của bài giữ nguyên', () => {

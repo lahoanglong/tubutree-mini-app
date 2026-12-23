@@ -1,4 +1,4 @@
-import { ARTICLE_SLUG_RE, type ArticleNode } from './article-html';
+import { ARTICLE_SLUG_RE, articlePlainText, type ArticleNode } from './article-html';
 
 /**
  * Địa điểm biên tập (bảng `places`) và thẻ `{{place:<slug>}}` trong bài Cẩm nang.
@@ -60,6 +60,18 @@ export function placeTokenSlug(node: ArticleNode): string | null {
   const slug = m[1]!.trim();
   return ARTICLE_SLUG_RE.test(slug) ? slug : '';
 }
+
+const LOOSE_OPEN = /\{\{\s*place\b/gi;
+const LOOSE_TOKEN = /\{\{\s*place\b(?:[^{}]*\}{1,2}|[^\s{}]*)/gi;
+
+export const hasPlaceTokenLike = (text: string): boolean => text.search(LOOSE_OPEN) >= 0;
+
+/** Bỏ mọi thứ trông như thẻ địa điểm, kể cả gõ thiếu ngoặc, thừa dấu cách hay viết hoa: khách không được thấy ngoặc nhọn. */
+export const stripPlaceTokens = (text: string): string => text.replace(LOOSE_TOKEN, '');
+
+/** Số thẻ gõ sai hoặc không đứng riêng một đoạn. Những thẻ này bị bỏ khỏi bài, nên màn soạn phải báo. */
+export const misplacedPlaceTokens = (nodes: readonly ArticleNode[]): number =>
+  (articlePlainText([...nodes]).match(LOOSE_OPEN)?.length ?? 0) - nodes.filter((n) => !!placeTokenSlug(n)).length;
 
 /** Trần địa điểm mỗi bài, để một bài dán hỏng không đọc cả bảng. Thẻ vượt trần bị bỏ khỏi bài. */
 export const PLACES_PER_ARTICLE_MAX = 30;
