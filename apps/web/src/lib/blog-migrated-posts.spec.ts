@@ -46,11 +46,9 @@ function follow(start: string, server: Server): string[] {
 }
 
 describe('bài blog đã chuyển sang Cẩm nang: chuyển hướng giữa tubutree.com và blog.tubutree.com', () => {
-  it('bảng có đủ 5 bài Tết, khoá là đường dẫn ngày tháng, đích là slug hợp lệ', () => {
-    // Nguồn: TET_2027_POSTS của lõi nhập bài (đọc chữ, không import chéo app).
-    const tet = [...(read('apps/api/src/modules/articles/blog-import.core.ts').split('TET_2027_POSTS')[1] ?? '').split('];')[0]!.matchAll(/slug: '([^']+)'/g)].map((m) => m[1]);
-    expect(tet).toHaveLength(5);
-    expect(MOVED.map(([, slug]) => slug)).toEqual(expect.arrayContaining(tet));
+  // Không ghim danh sách bài: gỡ một bài khỏi Cẩm nang là xoá một dòng của bảng (README-chuyen-bai.md mục A6), không được làm đỏ test.
+  it('bảng không rỗng, khoá là đường dẫn ngày tháng, đích là slug hợp lệ', () => {
+    expect(MOVED.length).toBeGreaterThan(0);
     for (const [path, slug] of MOVED) {
       expect(path).toMatch(/^\/\d{4}\/\d{2}\/\d{2}\/[a-z0-9-]+$/);
       expect(slug).toMatch(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);

@@ -78,7 +78,11 @@ Sau khi đổi: trong Search Console, mở từng địa chỉ Cẩm nang và ch
 2. Cách 1: `nginx -t` rồi `systemctl reload nginx`. Cách 2: chọn Purge All.
 3. Mở `https://blog.tubutree.com/2026/11/30/qua-tet-ca-phe/` ở cửa sổ ẩn danh: phải ra bài cũ, mã `200`.
 
-Muốn bỏ hẳn một bài khỏi Cẩm nang thì làm thêm, **trước khi** gỡ bài đó xuống: xoá dòng của bài trong `apps/web/src/lib/blog-migrated-posts.json`, chạy `node scripts/ops/build-blog-article-redirects.mjs`, đưa web lên. Bỏ qua thì `tubutree.com/2026/11/30/<slug>/` dẫn vào trang 404.
+**Chỉ bỏ một bài khỏi Cẩm nang** thì không xoá cả khối. Làm các bước sau **trước khi** gỡ bài đó xuống:
+1. Xoá dòng của bài trong `apps/web/src/lib/blog-migrated-posts.json`.
+2. Chạy `node scripts/ops/build-blog-article-redirects.mjs`.
+3. Đưa web lên. Bỏ qua bước này thì `tubutree.com/2026/11/30/<slug>/` dẫn vào trang 404.
+4. Trên blog, thay khối cũ bằng khối vừa sinh, để các bài còn lại vẫn chuyển hướng.
 
 ## B. Cấu hình Apache của tubutree.com (VPS Vietnix)
 Bản cũ có một luật đẩy mọi địa chỉ `/năm/tháng/ngày/...` sang blog trước khi web kịp xử lý. Bản mới bỏ luật đó. Chỉ làm sau khi bản web mới đã chạy.
