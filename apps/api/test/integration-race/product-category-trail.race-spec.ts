@@ -129,7 +129,7 @@ describe('GET /products/:slug: categoryTrail (real Postgres)', () => {
     expect(ids(mini)).toEqual([cat.root, cat.leaf]);
   });
 
-  it('cây danh mục đọc một lần cho nhiều trang và cho bộ lọc; admin đổi cây thì vệt đổi ngay', async () => {
+  it('cây danh mục đọc một lần cho nhiều trang và cho bộ lọc; bỏ cây đã nhớ (admin đổi nhóm) thì service tính vệt theo cây mới', async () => {
     const a = await mkProduct('qa', [cat.leaf]);
     const b = await mkProduct('qb', [cat.other]);
     const reads = jest.spyOn(prisma.category, 'findMany');

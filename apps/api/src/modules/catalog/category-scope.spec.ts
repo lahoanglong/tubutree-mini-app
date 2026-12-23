@@ -44,6 +44,12 @@ describe('deepestCategoryTrail', () => {
     expect(trail([])).toEqual([]);
   });
 
+  it('nhóm tự trỏ vào chính nó là gốc, như cây /categories: nó và nhóm con vẫn có vệt', () => {
+    const self: Row[] = [{ id: 'x', parentId: 'x' }, { id: 'y', parentId: 'x' }];
+    expect(trail(['x'], self)).toEqual(['x']);
+    expect(trail(['y'], self)).toEqual(['x', 'y']);
+  });
+
   it('cha đã xoá coi như gốc; vòng parentId không treo và không thành vệt', () => {
     expect(trail(['x'], [{ id: 'x', parentId: 'da-xoa' }])).toEqual(['x']);
     expect(trail(['a', 'c'], [{ id: 'a', parentId: 'b' }, { id: 'b', parentId: 'a' }, { id: 'c', parentId: 'a' }])).toEqual([]);

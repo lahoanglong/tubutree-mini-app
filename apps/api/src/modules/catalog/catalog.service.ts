@@ -182,8 +182,9 @@ function standingOf(p: { id: string; basePrice: number; salePrice: number | null
   return cardPriceWithFlash(p, p.variations, offers.get(p.id));
 }
 
-/** Sản phẩm chưa có nhãn thật: `brand` đang lưu và nhãn suy từ tên (null khi tên không nói rõ một nhãn). */
 type CategoryIndex = { children: Map<string, string[]>; byId: Map<string, { id: string; parentId: string | null; name: string }>; expiresAt: number };
+
+/** Sản phẩm chưa có nhãn thật: `brand` đang lưu và nhãn suy từ tên (null khi tên không nói rõ một nhãn). */
 type GenericBrandEntry = { id: string; brand: string; inferred: string | null; slug: string; categoryIds: string[]; mssEnrichment: { categoryIds: string[] } | null };
 
 /**
