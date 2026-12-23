@@ -18,7 +18,7 @@ const card = (n: number, slug = `bs-sp-${n}`) => ({
 test.describe('Web khách: Trang chủ — Back giữ vị trí cuộn', () => {
   // 'cứng': món giả không có ở API nên PDP nạp cứng, Back nạp lại tài liệu (back_forward, không popstate).
   // 'mềm': món là sản phẩm thật của DB e2e nên PDP chuyển trang mềm của Next, Back là popstate trong cùng tài liệu.
-  const CASES: { mode: 'cứng' | 'mềm'; name: string; env: BackScrollEnv }[] = [
+  const CASES: { mode: 'cứng' | 'mềm'; name: string; env: BackScrollEnv; header?: boolean }[] = [
     { mode: 'cứng', name: 'máy thường', env: {} },
     { mode: 'mềm', name: 'máy thường', env: {} },
     // Khung chờ của lưới Gợi ý cao hơn lưới thật 240px: dữ liệu về muộn thì trang co lại và trình duyệt tự kéo vị trí cuộn theo.
@@ -26,9 +26,11 @@ test.describe('Web khách: Trang chủ — Back giữ vị trí cuộn', () => {
     { mode: 'mềm', name: 'API và ảnh chậm', env: { slowNet: true } },
     { mode: 'cứng', name: 'không giữ neo, API và ảnh chậm', env: { noAnchor: true, slowNet: true } },
     { mode: 'mềm', name: 'không giữ neo, API và ảnh chậm', env: { noAnchor: true, slowNet: true } },
+    // Khối đầu trang dính nên luôn ở một chỗ trên màn hình: phải về theo số px, không theo khối.
+    { mode: 'mềm', name: 'máy thường', env: {}, header: true },
   ];
-  for (const { mode, name, env } of CASES) {
-  test(`cuộn sâu, vào trang sản phẩm (chuyển ${mode}), Back: món về đúng chỗ trong 2px (${name})`, async ({ page, api, browserName, request }) => {
+  for (const { mode, name, env, header } of CASES) {
+  test(`cuộn sâu, ${header ? 'bấm giỏ ở thanh dính đầu trang' : 'vào trang sản phẩm'} (chuyển ${mode}), Back: ${header ? 'vẫn ở chỗ đang xem' : 'món về đúng chỗ'} trong 2px (${name})`, async ({ page, api, browserName, request }) => {
     // Chế độ mềm: chỉ dùng đúng số sản phẩm thật có trong DB (mỗi món một slug, không trùng để lưới không bỏ món).
     let realSlugs: string[] = [];
     if (mode === 'mềm') {
@@ -73,6 +75,15 @@ test.describe('Web khách: Trang chủ — Back giữ vị trí cuộn', () => {
     await page.waitForTimeout(800);
     const beforeY = await page.evaluate(() => Math.round(window.scrollY));
     expect(beforeY).toBeGreaterThan(1500);
+
+    if (header) {
+      await page.locator('[data-home-block="search"] a[href="/gio-hang"]').evaluate((a) => (a as HTMLElement).click());
+      await page.waitForURL(/\/gio-hang/, { timeout: 15_000 });
+      await page.goBack();
+      await page.waitForURL((u) => u.pathname === '/', { timeout: 15_000 });
+      await expectSettledAt(() => page.evaluate(() => window.scrollY), beforeY, 2, 12_000);
+      return;
+    }
 
     await page.evaluate(() => ((window as unknown as { __doc?: number }).__doc = 1));
     // Món gần giữa màn nhất trong lưới Gợi ý (dải "Đã xem gần đây" có thể mang cùng một link nên phải tìm trong đúng khối).

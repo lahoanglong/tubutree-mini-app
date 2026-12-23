@@ -65,11 +65,12 @@ test.describe('Mini App: Trang chủ — Back giữ vị trí cuộn', () => {
       const label = (await tiles.nth(index).textContent()) ?? '';
       const tile = tiles.filter({ hasText: label }).first();
       const tileTop = async () => ((await tile.count()) === 1 ? ((await tile.boundingBox())?.y ?? null) : null);
-      const before = await tileTop();
-      expect(before).not.toBeNull();
+      const box = await tile.boundingBox();
+      expect(box).not.toBeNull();
+      const before = box!.y;
 
-      // click() của Playwright tự cuộn món vào tầm nhìn nên chạm bằng DOM click.
-      await tile.evaluate((el) => (el as HTMLElement).click());
+      // Chạm thật (touchstart, pointerdown rồi click) đúng toạ độ: click() và tap() của locator tự cuộn món vào tầm nhìn.
+      await page.touchscreen.tap(box!.x + box!.width / 2, box!.y + 40);
       await expect(page).toHaveURL(/\/product\//, { timeout: 15_000 });
       // Trang '/' còn trượt ra trong 400ms của AnimationRoutes; Back lúc đó nhận lại DOM cũ và scrollTop còn nguyên dù không có hook.
       await expect(page.locator('[data-home-block]')).toHaveCount(0, { timeout: 5_000 });
@@ -78,9 +79,28 @@ test.describe('Mini App: Trang chủ — Back giữ vị trí cuộn', () => {
       await page.goBack();
       await expect(page).toHaveURL(/\/$/, { timeout: 15_000 });
       await expect(page.getByRole('region', { name: 'Gợi ý cho bạn' })).toBeVisible({ timeout: 15_000 });
-      await expectSettledAt(tileTop, before!, 2);
+      await expectSettledAt(tileTop, before, 2);
     });
   }
+
+  test('cuộn sâu, chạm ô tìm ở thanh dính đầu trang, Back: vẫn ở chỗ đang xem', async ({ page }) => {
+    await openHome(page);
+    await scrollDeep(page);
+    await scrollerOf(page).evaluate((el) => {
+      el.scrollTop = Math.round((el.scrollHeight - el.clientHeight) * 0.65);
+    });
+    await page.waitForTimeout(500);
+    const before = await scrollTop(page);
+    expect(before).toBeGreaterThan(300);
+    const box = (await page.getByTestId('home-search').boundingBox())!;
+    await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+    await expect(page).toHaveURL(/\/browse/, { timeout: 15_000 });
+    await expect(page.locator('[data-home-block]')).toHaveCount(0, { timeout: 5_000 });
+    await page.goBack();
+    await expect(page).toHaveURL(/\/$/, { timeout: 15_000 });
+    await expect(page.getByRole('region', { name: 'Gợi ý cho bạn' })).toBeVisible({ timeout: 15_000 });
+    await expectSettledAt(() => scrollTop(page), before, 2);
+  });
 
   async function expectHomeAtTop(page: Page): Promise<void> {
     await expect(page).toHaveURL(/\/$/, { timeout: 15_000 });
@@ -104,14 +124,17 @@ test.describe('Mini App: Trang chủ — Back giữ vị trí cuộn', () => {
     await openHome(page);
     expect(await scrollDeep(page)).toBeGreaterThan(400);
     // Hai cú chạm sát nhau trong cùng một lượt chạy: chờ qua Playwright thì hiệu ứng trượt có thể đã xong.
-    await page.evaluate(async () => {
+    const oldHomeStillThere = await page.evaluate(async () => {
       const tab = (label: string) => [...document.querySelectorAll<HTMLElement>('nav button')].find((b) => b.getAttribute('aria-label')?.startsWith(label));
       tab('Danh mục')!.click();
       const until = performance.now() + 5_000;
       while (location.pathname === '/' && performance.now() < until) await new Promise((ok) => setTimeout(ok, 5));
       await new Promise((ok) => setTimeout(ok, 60));
+      const still = document.querySelector('[data-home-block]') !== null;
       tab('Trang chủ')!.click();
+      return still;
     });
+    expect(oldHomeStillThere, 'Trang chủ cũ phải còn đang trượt ra lúc chạm lần hai, không thì ca chỉ kiểm đường mở mới').toBe(true);
     await expectHomeAtTop(page);
   });
 });

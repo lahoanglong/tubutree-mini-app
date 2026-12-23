@@ -16,6 +16,13 @@ describe('captureScrollAnchor', () => {
   it('vùng không phải khối được theo dõi thì dùng data-scroll-anchor', () => {
     expect(captureScrollAnchor(inside(block({ 'data-scroll-anchor': 'more-shelves' }, 40)), 0)).toEqual({ id: 'more-shelves', top: 40 });
   });
+  it('khối dính đầu trang (ô tìm, chuông, giỏ) luôn ở một chỗ trên màn hình dù cuộn tới đâu: không làm neo được', () => {
+    const header = block({ 'data-home-block': 'search' }, 0);
+    vi.stubGlobal('getComputedStyle', (el: unknown) => ({ position: el === header ? 'sticky' : 'static' }));
+    expect(captureScrollAnchor(inside(header), 0)).toBeNull();
+    expect(captureScrollAnchor(inside(block({ 'data-home-block': 'suggest' }, 40)), 0)).toEqual({ id: 'suggest', top: 40 });
+    vi.unstubAllGlobals();
+  });
   it('chạm ngoài mọi khối, hay không có phần tử: không có neo', () => {
     expect(captureScrollAnchor(inside(null), 0)).toBeNull();
     expect(captureScrollAnchor(null, 0)).toBeNull();
@@ -184,6 +191,54 @@ describe('holdScrollAnchor', () => {
     vi.advanceTimersByTime(200);
     expect(onEnd).toHaveBeenCalledTimes(1);
     expect(y).toBe(0);
+  });
+
+  it('trang còn trôi theo quán tính của cú vuốt trước lúc hook gắn (không có sự kiện chạm nào nữa): thôi canh sau vài nhịp, không giằng', () => {
+    const onEnd = vi.fn();
+    holdScrollAnchor(box, anchor, 842, onEnd);
+    for (let i = 0; i < 6; i++) {
+      y += 24;
+      vi.advanceTimersByTime(50);
+    }
+    expect(onEnd).toHaveBeenCalledTimes(1);
+    expect(sets).toBeLessThanOrEqual(3);
+  });
+
+  it('khối của neo không còn trên trang: giữ vị trí px tới khi đứng yên rồi thôi ép', () => {
+    built = false;
+    holdScrollAnchor(box, anchor, 842, vi.fn());
+    vi.advanceTimersByTime(600);
+    expect(y).toBe(842);
+    maxY += 292;
+    y += 292;
+    vi.advanceTimersByTime(500);
+    expect(y).toBe(1134);
+  });
+
+  it('trang mới ngắn hơn chỗ cũ: đứng ở đáy; khách về đỉnh thì không bị kéo xuống lại', () => {
+    const onEnd = vi.fn();
+    maxY = 500;
+    holdScrollAnchor(box, anchor, 842, onEnd);
+    vi.advanceTimersByTime(700);
+    expect(y).toBe(500);
+    y = 0;
+    vi.advanceTimersByTime(200);
+    expect(y).toBe(0);
+    expect(onEnd).toHaveBeenCalledTimes(1);
+  });
+
+  it('trang còn ngắn mà trình duyệt đặt lại vị trí cũ của nó một lần: kéo về, và tới đích khi trang đủ cao', () => {
+    const onEnd = vi.fn();
+    maxY = 700;
+    holdScrollAnchor(box, anchor, 842, onEnd);
+    vi.advanceTimersByTime(500);
+    y = 380;
+    vi.advanceTimersByTime(150);
+    expect(y).toBe(700);
+    maxY = 5000;
+    vi.advanceTimersByTime(50);
+    expect(y).toBe(842);
+    expect(onEnd).not.toHaveBeenCalled();
   });
 
   it('đứng yên đúng chỗ thì không ghi vị trí cuộn lần nào nữa, và tự dừng sau 4 giây', () => {

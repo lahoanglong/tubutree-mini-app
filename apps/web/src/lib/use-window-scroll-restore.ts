@@ -3,7 +3,8 @@ import { captureScrollAnchor, holdScrollAnchor, loadScrollAnchor, saveScrollAnch
 
 const PREFIX = 'tubu_scroll_web:';
 const ANCHOR_PREFIX = 'tubu_scroll_web_at:';
-const INPUTS = ['touchstart', 'pointerdown', 'wheel', 'keydown'] as const;
+// touchmove: tài liệu nạp lại thì khách có thể đã vuốt từ trước lúc hook gắn, touchstart khi đó đã qua.
+const INPUTS = ['touchstart', 'touchmove', 'pointerdown', 'wheel', 'keydown'] as const;
 const SAVE_DEBOUNCE_MS = 100;
 const RETRY_MS = 50;
 // Cuộn vô tận nạp từng trang: tới được độ sâu cũ cần vài vòng tải, máy chậm mất vài giây.

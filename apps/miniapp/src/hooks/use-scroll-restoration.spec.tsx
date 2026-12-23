@@ -449,6 +449,32 @@ describe('useScrollRestoration — neo theo khối đã chạm (Trang chủ)', (
     expect(scroller().scrollTop).toBe(300);
   });
 
+  it('khách vuốt từ trước lúc khôi phục (chỉ còn touchmove) → thôi canh', () => {
+    tapAt(842);
+    go('/pdp');
+    go(-1);
+    act(() => { scroller().dispatchEvent(new Event('touchmove', { bubbles: true })); });
+    scroller().scrollTop = 300;
+    wait(500);
+    expect(scroller().scrollTop).toBe(300);
+  });
+
+  it('đã sang trang sản phẩm mà Trang chủ cũ còn đang trượt ra: chạm thêm lên nó không xoá, không ghi đè neo', () => {
+    tapAt(842);
+    const saved = sessionStorage.getItem('tubu_scroll_at:home');
+    expect(saved).toBe('158.00|suggest');
+    window.history.pushState({}, '', '/product/x');
+    try {
+      touch();
+      blockAt += 48;
+      tapAt(842);
+      expect(sessionStorage.getItem('tubu_scroll_at:home')).toBe(saved);
+    } finally {
+      window.history.back();
+      window.history.replaceState({}, '', '/');
+    }
+  });
+
   it('trang cuộn mà không có cú chạm (chạm thanh trạng thái iPhone để về đầu trang) khi đã đứng yên → không giằng lại', () => {
     tapAt(842);
     go('/pdp');

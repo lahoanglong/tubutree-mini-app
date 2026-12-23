@@ -6,7 +6,8 @@ import { useNavigationType, usePreviousPathname } from './use-navigation-type';
 export const SCROLL_KEY_PREFIX = 'tubu_scroll:';
 const ANCHOR_KEY_PREFIX = 'tubu_scroll_at:';
 const CLICK_HOLD_MS = 1500;
-const INPUTS = ['touchstart', 'pointerdown', 'wheel', 'keydown', 'click'] as const;
+// touchmove: khách có thể đã đặt tay vuốt từ trước lúc khôi phục, touchstart khi đó đã qua.
+const INPUTS = ['touchstart', 'touchmove', 'pointerdown', 'wheel', 'keydown', 'click'] as const;
 const SAVE_DEBOUNCE_MS = 100;
 const RESTORE_RETRY_MS = 50;
 const RESTORE_MAX_MS = 1000;
@@ -93,19 +94,23 @@ export function useScrollRestoration(key: string, ready: boolean): { anchorRef: 
     if (!scroller) return;
     if (eligibleKey.current !== key) saveScrollAnchor(ANCHOR_KEY_PREFIX + key, null);
     let hold: ReturnType<typeof setTimeout> | undefined;
+    // Đã sang trang khác mà trang này còn trượt ra (~400ms) thì nó vẫn nhận chạm: các cú chạm đó không được đụng tới neo vừa ghi.
+    const here = location.pathname;
+    const leaving = () => location.pathname !== here;
     const forget = () => {
+      if (leaving()) return;
       clearTimeout(hold);
       saveScrollAnchor(ANCHOR_KEY_PREFIX + key, null);
     };
     const onClick = (e: Event) => {
       const target = e.target as Element | null;
       const capture = () => saveScrollAnchor(ANCHOR_KEY_PREFIX + key, captureScrollAnchor(target, scroller.getBoundingClientRect().top));
-      const url = location.href;
+      if (leaving()) return;
       capture();
       clearTimeout(hold);
       // Vẫn ở lại trang: cú chạm có thể đã làm trang tự cuộn chỗ khác. Đã sang trang khác thì đệm nút lùi đang làm lệch khối, đo lại là sai.
       hold = setTimeout(() => {
-        if (location.href === url && target?.isConnected) capture();
+        if (!leaving() && target?.isConnected) capture();
       }, CLICK_HOLD_MS);
     };
     scroller.addEventListener('click', onClick, true);

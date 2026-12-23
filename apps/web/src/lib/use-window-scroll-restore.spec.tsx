@@ -305,6 +305,21 @@ describe('useWindowScrollRestore — neo theo khối đã bấm', () => {
     expect(y).toBe(1000);
   });
 
+  it('khách đã vuốt từ trước lúc trang gắn JS (chỉ còn touchmove): thôi canh', () => {
+    leaveAndBack(0);
+    window.dispatchEvent(new Event('touchmove'));
+    y = 1000;
+    wait(500);
+    expect(y).toBe(1000);
+  });
+
+  it('bấm giỏ ở thanh đầu trang dính rồi Back: về đúng số px đã cuộn, không bị coi là đã đúng chỗ', () => {
+    document.querySelector<HTMLElement>('[data-home-block]')!.style.position = 'sticky';
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(() => ({ top: 0 }) as DOMRect);
+    leaveAndBack(0);
+    expect(y).toBe(4600);
+  });
+
   it('chỉ có click (bàn phím, trình đọc màn hình) lúc còn đang canh: thôi canh và ghi vị trí của cú bấm đó', () => {
     const second = leaveAndBack(100);
     expect(y).toBe(4700);
