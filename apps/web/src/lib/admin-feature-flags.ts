@@ -1011,6 +1011,16 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Đăng bài như trước: chỉ cần đủ ảnh bìa, mô tả, chủ đề, sản phẩm và nội dung. Bài đã đăng không đổi.',
   },
   {
+    key: 'articles.places_enabled',
+    group: 'display',
+    label: 'Địa điểm trong bài Cẩm nang',
+    description:
+      'Quản trị có thêm bảng Địa điểm ở trang Cẩm nang. Gõ thẻ {{place:slug}} vào bài thì khách thấy tên, ghi chú, giờ mở cửa Tubu tự kiểm và nút mở Google Maps. Địa điểm quá hạn kiểm hiện ngày kiểm gần nhất. Không có điểm sao hay đánh giá của Google.',
+    fallback: false,
+    onWarning: 'Bài Cẩm nang có thẻ địa điểm sẽ hiện địa điểm đã kiểm với khách. Bài không có thẻ giữ nguyên.',
+    offWarning: 'Địa điểm biến khỏi mọi bài sau vài phút, thẻ trong bài không lộ ra. Dữ liệu địa điểm giữ nguyên.',
+  },
+  {
     key: 'articles.comments_enabled',
     group: 'reviews',
     label: 'Bình luận bài Cẩm nang',

@@ -584,6 +584,14 @@ describe('buildPublicConfig — articleCommentsEnabled (L12-20, articles.comment
   });
 });
 
+describe('buildPublicConfig — articlePlacesEnabled (articles.places_enabled)', () => {
+  it('chỉ có khoá khi cờ là boolean true thật', async () => {
+    expect('articlePlacesEnabled' in (await build({}))).toBe(false);
+    for (const off of [false, 'true', 1]) expect('articlePlacesEnabled' in (await build({ 'articles.places_enabled': off }))).toBe(false);
+    expect((await build({ 'articles.places_enabled': true })).articlePlacesEnabled).toBe(true);
+  });
+});
+
 describe('buildPublicConfig — checkoutTrustStrip (tubu-w384, checkout.trust_strip_enabled)', () => {
   it('chưa có dòng: false; chỉ boolean true thật mới bật', async () => {
     expect((await build({})).checkoutTrustStrip).toBe(false);

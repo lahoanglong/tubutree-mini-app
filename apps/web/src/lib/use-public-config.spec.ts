@@ -45,5 +45,7 @@ describe('useArticleCommentsEnabled (L12-20)', () => {
   it('hook chỉ mở khi cấu hình đã tải VÀ khoá là true thật', () => {
     const src = readFileSync(new URL('./use-public-config.ts', import.meta.url), 'utf8');
     expect(src).toMatch(/useArticleCommentsEnabled\(\): boolean \{[\s\S]*?cfg\.isLoaded && cfg\.articleCommentsEnabled === true/);
+    expect(src).toMatch(/useArticlePlacesEnabled\(\): boolean \{[\s\S]*?cfg\.isLoaded && cfg\.articlePlacesEnabled === true/);
+    expect(resolvePublicConfig(undefined).articlePlacesEnabled).toBeUndefined();
   });
 });

@@ -391,6 +391,7 @@ const RULES: Record<string, (key: string, v: unknown) => void> = {
   'reviews.reminder_card_enabled': assertBoolean,
   'reviews.post_delivery_loop_enabled': assertBoolean,
   'reviews.helpful_enabled': assertBoolean,
+  'articles.places_enabled': assertBoolean,
   'articles.comments_enabled': assertBoolean,
   'articles.comments_premoderate': assertBoolean,
   'articles.comments_purchase_badge': assertBoolean,

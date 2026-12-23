@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { ARTICLE_PAGE_SIZE, articleCoverUrl, type ArticleDetail, type ArticleSummary, type ArticleTopicSummary } from '@tubutree/app-core/api/articles';
+import type { HttpClient } from '@tubutree/app-core/http';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { ogBase, OG_IMAGE, withBrand } from './og';
 import { articleReadingMinutes, articleWordCount } from './article-reader';
@@ -17,8 +18,11 @@ export const GUIDE_SEO = {
   description: 'Cẩm nang Tubu Tree: mẹo dọn nhà, giặt giũ, chọn quà Tết và sống xanh mỗi ngày, kèm gợi ý món dùng được ngay.',
 } as const;
 
+/** Trang bài ở web biết vẽ thẻ địa điểm nên xin bài còn thẻ kèm `places` (`?places=cards`). Mini App gọi `fetchArticle` của app-core và nhận thẻ đã thành chữ. API cũ bỏ qua tham số này. */
+export const fetchArticle = (http: HttpClient, slug: string): Promise<ArticleDetail> =>
+  http.get<ArticleDetail>(`/articles/${encodeURIComponent(slug)}`, { query: { places: 'cards' }, anonymous: true });
+
 export {
-  fetchArticle,
   fetchArticlePage,
   fetchArticleTopic,
   fetchArticleTopics,

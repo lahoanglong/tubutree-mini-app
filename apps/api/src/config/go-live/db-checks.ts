@@ -203,6 +203,8 @@ export const IMAGE_COMPATIBLE_MIGRATIONS: readonly string[] = [
   // Cột articles.noindex BOOLEAN NULL DEFAULT false (hằng, không viết lại bảng) và bảng mới article_redirects rỗng, FK CASCADE về articles, lock_timeout 5s;
   // image cũ không đọc, không ghi hai thứ này (link cũ của bài đã gộp trả 404 như bài gỡ).
   '20261223100000_article_noindex_redirects',
+  // Bảng mới `places` (địa điểm biên tập của Cẩm nang, cờ articles.places_enabled tắt), rỗng lúc tạo, không khoá ngoại, kèm một dòng cờ tắt; image cũ không đọc, không ghi.
+  '20261223150000_tubu_places',
 ];
 
 /**

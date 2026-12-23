@@ -1,6 +1,7 @@
 import { Controller, Get, Param, Query } from '@nestjs/common';
 import { Public } from '../../common/decorators/public.decorator';
 import { PublicCache } from '../../common/decorators/public-cache.decorator';
+import { PlacesService } from '../places/places.service';
 import { ArticleTopicsService } from './article-topics.service';
 import { ArticlesService } from './articles.service';
 import { ArticleListQuery } from './dto/article.dto';
@@ -14,6 +15,7 @@ export class ArticlesController {
   constructor(
     private readonly articles: ArticlesService,
     private readonly topics: ArticleTopicsService,
+    private readonly places: PlacesService,
   ) {}
 
   @Public()
@@ -61,10 +63,14 @@ export class ArticlesController {
     return this.articles.relatedForProduct(productSlug);
   }
 
+  /**
+   * `?places=cards`: màn biết vẽ thẻ địa điểm (web mới) nhận bài còn thẻ `{{place:…}}` kèm `places`. Không gửi thì thẻ đã thành chữ thường, nên Mini App đang phát hành
+   * và web bản cũ đọc được mà không cần đổi mã.
+   */
   @Public()
   @PublicCache('STATIC')
   @Get(':slug')
-  get(@Param('slug') slug: string) {
-    return this.articles.getPublished(slug);
+  async get(@Param('slug') slug: string, @Query('places') places?: string) {
+    return this.places.applyToArticle(await this.articles.getPublished(slug), places === 'cards' ? 'cards' : 'text');
   }
 }

@@ -4189,6 +4189,43 @@ model ArticleCommentReport {
   @@map("article_comment_reports")
 }
 
+/// Địa điểm biên tập, chèn vào bài Cẩm nang bằng thẻ `{{place:<slug>}}` (cờ articles.places_enabled, mặc định TẮT).
+/// Mọi cột nội dung có nguồn BIÊN TẬP: người của Tubu viết hoặc tự kiểm (`PLACE_FIELD_SOURCE` ở shared-types). Dữ liệu HIỂN THỊ TRỰC TIẾP của Google
+/// (điểm sao, lượt đánh giá, lời đánh giá, đang mở cửa) không được có cột ở đây.
+model Place {
+  id            String    @id @default(cuid())
+  slug          String    @unique @db.VarChar(80)
+  /// Biên tập.
+  name          String    @db.VarChar(120)
+  /// Biên tập: khu vực viết cho khách đọc (vd "Phường 1, Đà Lạt").
+  area          String    @db.VarChar(120)
+  /// Biên tập: loại địa điểm (vd "Chợ nông sản").
+  kind          String    @db.VarChar(60)
+  /// Biên tập nhập tay, tuỳ chọn: chỉ là mã để nút mở đúng địa điểm trên Google Maps.
+  googlePlaceId String?   @db.VarChar(255)
+  /// Biên tập: ghi chú của Tubu.
+  note          String    @db.VarChar(600)
+  /// Biên tập: ảnh Tubu tự chụp (link https, không nhận máy chủ ảnh của Google).
+  photoUrl      String?   @db.VarChar(2000)
+  /// Biên tập: giờ mở cửa Tubu tự kiểm.
+  openingHours  String?   @db.VarChar(160)
+  checkedById   String?
+  /// Null là chưa kiểm lần nào: không hiện với khách.
+  checkedAt     DateTime?
+  /// Quá mốc này thì khách thấy ngày kiểm gần nhất và địa điểm vào danh sách cần kiểm lại.
+  expiresAt     DateTime?
+  /// Xoá mềm: giữ chỗ slug để thẻ cũ trong bài không trỏ sang địa điểm khác.
+  deletedAt     DateTime?
+  createdById   String?
+  updatedById   String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([deletedAt, expiresAt])
+  @@index([deletedAt, updatedAt])
+  @@map("places")
+}
+
 enum ShortVideoStatus {
   DRAFT
   /// Chờ ADMIN duyệt. STAFF MARKETING tải lên, sửa và gửi duyệt; chỉ ADMIN chuyển sang PUBLISHED.

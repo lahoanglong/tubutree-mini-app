@@ -1,3 +1,4 @@
+import type { PublicPlace } from '@tubutree/shared-types';
 import type { HttpClient } from '../http';
 import type { ProductCard } from './catalog';
 
@@ -46,6 +47,8 @@ export interface ArticleDetail extends ArticleSummary {
   expertName?: string | null;
   expertTitle?: string | null;
   reviewedAt?: string | null;
+  /** Địa điểm của các thẻ `{{place:…}}` trong bài; chỉ có khi gọi với `?places=cards` và cờ `articles.places_enabled` bật. */
+  places?: PublicPlace[];
 }
 
 export interface ArticlePage {

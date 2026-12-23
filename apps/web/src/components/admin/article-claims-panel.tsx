@@ -13,6 +13,11 @@ const FIELD_NAME: Record<string, string> = {
   expert: 'Chuyên gia',
   name: 'Tên chủ đề',
   intro: 'Đoạn mở',
+  placeName: 'Tên địa điểm',
+  area: 'Khu vực',
+  kind: 'Loại',
+  note: 'Ghi chú',
+  openingHours: 'Giờ mở cửa',
 };
 
 const SHOWN_MAX = 10;
