@@ -69,12 +69,14 @@ function readBlocks(html: string): Block[] {
   return blocks;
 }
 
-/** Bài đã có liên kết tới đường dẫn này chưa (kể cả link đủ tên miền, có tham số). Hai nhóm hàng tính là một trang, như cổng chất lượng đếm. */
-export function hasArticleLink(html: string, href: string): boolean {
-  const target = sitePath(href);
-  for (const m of html.matchAll(HREF)) if (sitePath(m[1] ?? m[2] ?? m[3] ?? '') === target) return true;
-  return false;
+/** Các đường dẫn trong site mà bài đã dẫn tới, mỗi trang một lần. */
+export function articleLinkPaths(html: string): Set<string> {
+  const paths = [...html.matchAll(HREF)].map((m) => sitePath(m[1] ?? m[2] ?? m[3] ?? ''));
+  return new Set(paths.filter((p) => p.startsWith('/')));
 }
+
+/** Bài đã có liên kết tới đường dẫn này chưa (kể cả link đủ tên miền, có tham số). Hai nhóm hàng tính là một trang, như cổng chất lượng đếm. */
+export const hasArticleLink = (html: string, href: string): boolean => articleLinkPaths(html).has(sitePath(href));
 
 /**
  * Bọc cụm chữ trong bài bằng một liên kết nội bộ, không đụng ký tự nào khác của HTML (chèn thẳng vào chuỗi gốc, không đọc rồi ghi lại cây).

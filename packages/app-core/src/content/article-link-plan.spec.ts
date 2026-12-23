@@ -12,6 +12,7 @@ describe('applyArticleLinks', () => {
     expect(applyArticleLinks('bai', BODY, [WASH, MOLD])).toEqual({
       html: BODY.replace('<p>Rửa tay rồi lau nấm mốc', '<p><a href="/cam-nang/rua-tay">Rửa tay</a> rồi lau <a href="/cam-nang/nam-moc">nấm mốc</a>'),
       errors: [],
+      already: [],
     });
   });
 
@@ -19,6 +20,7 @@ describe('applyArticleLinks', () => {
     expect(applyArticleLinks('bai', BODY, [at('Rửa tay', '', '', '/cam-nang/rua-tay'), MOLD])).toEqual({
       html: BODY,
       errors: ['"Rửa tay" -> /cam-nang/rua-tay: không gắn được đúng chỗ'],
+      already: [],
     });
   });
 
@@ -31,6 +33,20 @@ describe('applyArticleLinks', () => {
   it('dưới 2 hoặc trên 4 liên kết là lỗi', () => {
     expect(applyArticleLinks('bai', BODY, [WASH]).errors).toEqual(['có 1 liên kết, cần 2 đến 4']);
     expect(applyArticleLinks('bai', BODY, [WASH, WASH, WASH, WASH, WASH]).errors).toContain('có 5 liên kết, cần 2 đến 4');
+  });
+
+  it('chỗ nhân viên đã chèn trong màn soạn được bỏ qua, các chỗ còn lại vẫn gắn', () => {
+    const half = BODY.replace('nấm mốc', '<a href="/cam-nang/nam-moc">nấm mốc</a>');
+    expect(applyArticleLinks('bai', half, [WASH, MOLD])).toEqual({
+      html: half.replace('<p>Rửa tay', '<p><a href="/cam-nang/rua-tay">Rửa tay</a>'),
+      errors: [],
+      already: ['/cam-nang/nam-moc'],
+    });
+  });
+
+  it('bài có sẵn liên kết khác: gắn thêm mà quá 4 đích thì là lỗi, không gắn', () => {
+    const three = `${BODY}<p>${['a', 'b', 'c'].map((s) => `<a href="/cam-nang/${s}">${s}</a>`).join(' ')} <a href="https://cdc.gov/x">CDC</a></p>`;
+    expect(applyArticleLinks('bai', three, [WASH, MOLD])).toEqual({ html: three, errors: ['cả bài thành 5 liên kết nội bộ, tối đa 4'], already: [] });
   });
 
   it('bài cũ còn dấu xuống dòng giữa các thẻ (bộ làm sạch nay bỏ): vẫn gắn được và giữ nguyên các dấu đó', () => {

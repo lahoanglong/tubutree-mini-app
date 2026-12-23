@@ -93,7 +93,7 @@ async function preview(only: Set<string> | null): Promise<number> {
   let repeated = 0;
   for (const [i, p] of plan.entries()) {
     const a = articles[i]!;
-    const { html, errors } = applyArticleLinks(p.slug, a.bodyHtml, p.links);
+    const { html, errors, already } = applyArticleLinks(p.slug, a.bodyHtml, p.links);
     const linkGate = (bodyHtml: string) => {
       const r = articleQualityReport({ ...a, bodyHtml }, []);
       return { n: r.stats.internalLinks, ok: !r.warn.some((w) => w.code === 'chat-luong:lien-ket') };
@@ -106,6 +106,7 @@ async function preview(only: Set<string> | null): Promise<number> {
     const dup = p.links.filter((l) => shown.has(l.href));
     repeated += dup.length;
     console.log(`\n### ${i + 1}. ${p.slug}: ${was.n} -> ${now.n} liên kết, ${errors.length === 0 ? 'ĐẠT' : 'KHÔNG ĐẠT'}`);
+    if (already.length > 0) console.log(`  (bài đã có sẵn: ${already.join(', ')})`);
     if (dup.length > 0) console.log(`  (đã có ở khối cuối bài: ${dup.map((l) => l.href).join(', ')})`);
     console.log(changedLines(a.bodyHtml, html));
   }
