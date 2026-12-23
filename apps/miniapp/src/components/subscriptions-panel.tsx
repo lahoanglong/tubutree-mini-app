@@ -159,6 +159,7 @@ export function SubscriptionsPanel({ showIntro = true }: { showIntro?: boolean }
   const runNowSub = subs.find((s) => s.id === runNowTarget) ?? null;
   const pending = statusMut.isPending ? statusMut.variables?.status : undefined;
   const sheetBusy = statusMut.isPending || skipMut.isPending || runNowMut.isPending;
+  const introShown = SUBSCRIPTIONS_IN_MINIAPP && showIntro && introPct != null;
   const tierText = SUBSCRIPTIONS_IN_MINIAPP ? nextTierText(tubuSubs) : null;
   const changeFromSheet = (status: SubStatus) => {
     if (!cancelTarget) return;
@@ -168,13 +169,13 @@ export function SubscriptionsPanel({ showIntro = true }: { showIntro?: boolean }
   return (
     <div style={{ padding: '4px 16px 24px', display: 'flex', flexDirection: 'column', gap: 12 }}>
       <div>
-        {showIntro && introPct != null && (
+        {introShown && (
           <Text variant="body-sm" tone="secondary" as="p" numeric>
             {viSubscriptions.intro(introPct)}
           </Text>
         )}
         {tubuSubs[0] && tubuSubs[0].effectiveDiscountPct > 0 && (
-          <Text variant="caption" tone="brand" as="p" numeric style={{ marginTop: showIntro && introPct != null ? 4 : 0 }}>
+          <Text variant="caption" tone="brand" as="p" numeric style={{ marginTop: introShown ? 4 : 0 }}>
             {viSubscriptions.discountLine(Math.round(tubuSubs[0].effectiveDiscountPct * 100))}
           </Text>
         )}

@@ -1387,6 +1387,7 @@ describe('SubscriptionsPanel: Mini App tắt đặt định kỳ (đơn của g�
     renderPanel();
     await screen.findByTestId('subscription-cycle-actions');
     expect(screen.queryByTestId('subscription-next-tier')).toBeNull();
+    expect(screen.queryByText(/Tự đặt lại món bạn hay dùng/)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /^Huỷ/ }));
     fireEvent.click(await screen.findByRole('button', { name: 'Vẫn huỷ' }));
     await waitFor(() => expect(mocks.setSubscriptionStatus).toHaveBeenCalledWith('s1', 'CANCELLED'));
