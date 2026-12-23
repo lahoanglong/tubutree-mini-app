@@ -37,9 +37,11 @@ export default function GuideArticlePage() {
   const navigate = useNavigate();
   const share = useShareWithFallback();
   const [saved, setSaved] = useState(false);
-  useEffect(() => setSaved(isReadLater(slug, browserStorage())), [slug]);
   const q = useQuery({ ...articleQuery(coreHttp, slug), staleTime: STALE_MS });
   const a = q.data;
+  // Mở bằng slug cũ của bài đã gộp thì API trả bài đích: phần lưu đọc sau theo slug của bài đang hiện.
+  const shownSlug = a?.slug ?? slug;
+  useEffect(() => setSaved(isReadLater(shownSlug, browserStorage())), [shownSlug]);
   const nodes = useMemo(() => (a ? parseArticleHtml(a.bodyHtml) : []), [a]);
   const tokenSlugs = useMemo(() => productTokenSlugs(nodes), [nodes]);
   const productsQ = useQuery({ ...articleProductsQuery(coreHttp, tokenSlugs), enabled: tokenSlugs.length > 0, staleTime: 60_000 });

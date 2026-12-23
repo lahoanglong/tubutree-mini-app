@@ -21,6 +21,15 @@ export interface AdminArticleRow {
   contentUpdatedAt: string;
   updatedAt: string;
   coverImage: string | null;
+  /** Ẩn khỏi Google; null như false. */
+  noindex?: boolean | null;
+}
+
+/** Bài mà link của một bài chưa đăng đang dẫn tới; `live` false khi bài đích đang bị gỡ (link cũ tạm 404). */
+export interface ArticleRedirectTo {
+  slug: string;
+  title: string;
+  live: boolean;
 }
 
 /** Cùng luật với `isScheduledArticle` của API (`apps/api/src/modules/articles/public-article.ts`). */
@@ -52,6 +61,7 @@ export interface AdminArticle extends AdminArticleRow {
   warnAck: string[];
   productIds: string[];
   products: { id: string; name: string; slug: string | null; onSale: boolean }[];
+  redirectTo?: ArticleRedirectTo | null;
 }
 
 /** Ý định của người soạn. Không có `status`: máy chủ không nhận, đổi trạng thái đi qua `submitArticle` / `publishArticle` / `unpublishArticle`. */
@@ -70,6 +80,7 @@ export interface ArticleInput {
   bylineName: string;
   expertName: string | null;
   expertTitle: string | null;
+  noindex: boolean;
 }
 
 export const listOfFaq = (v: unknown): ArticleFaqItem[] =>
@@ -177,6 +188,7 @@ export const publishArticle = (id: string, warnAck: string[] = [], expectedUpdat
     body: { warnAck, ...(expectedUpdatedAt ? { expectedUpdatedAt } : {}), ...(scheduledAt ? { scheduledAt } : {}) },
   });
 export const unpublishArticle = (id: string) => apiFetch<AdminArticle>(`${BASE}/${encodeURIComponent(id)}/unpublish`, { method: 'POST' });
+export const mergeArticle = (id: string, targetId: string) => apiFetch<AdminArticle>(`${BASE}/${encodeURIComponent(id)}/merge`, { method: 'POST', body: { targetId } });
 export const aiDraftArticle = (body: ArticleAiDraftInput) => apiFetch<ArticleAiDraft>(`${BASE}/ai-draft`, { method: 'POST', body, timeoutMs: AI_DRAFT_TIMEOUT_MS });
 export const aiSeoDraftArticle = (body: ArticleSeoDraftInput) => apiFetch<ArticleSeoDraft>(`${BASE}/ai-seo-draft`, { method: 'POST', body, timeoutMs: AI_DRAFT_TIMEOUT_MS });
 

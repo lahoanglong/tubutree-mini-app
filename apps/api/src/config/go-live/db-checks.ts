@@ -200,6 +200,9 @@ export const IMAGE_COMPATIBLE_MIGRATIONS: readonly string[] = [
   // Một cột NULL mới articles."scheduledAt" và chỉ mục thường trên bảng nhỏ này; lock_timeout 5s. Image cũ không đọc cột: trước khi lùi image phải đưa bài
   // hẹn giờ chưa tới về nháp (câu SQL ghi trong migration), nếu không bài hiện sớm.
   '20261223113000_tubu_article_scheduled_at',
+  // Cột articles.noindex BOOLEAN NULL DEFAULT false (hằng, không viết lại bảng) và bảng mới article_redirects rỗng, FK CASCADE về articles, lock_timeout 5s;
+  // image cũ không đọc, không ghi hai thứ này (link cũ của bài đã gộp trả 404 như bài gỡ).
+  '20261223100000_article_noindex_redirects',
 ];
 
 /**

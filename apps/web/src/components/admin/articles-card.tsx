@@ -49,6 +49,7 @@ import {
   listAdminTopics,
   listOfFaq,
   listOfSources,
+  mergeArticle,
   publishArticle,
   submitArticle,
   TOPICS_KEY,
@@ -90,6 +91,7 @@ const EMPTY: ArticleInput = {
   bylineName: BYLINE_DEFAULT,
   expertName: null,
   expertTitle: null,
+  noindex: false,
 };
 
 const STATUS_BADGE: Record<ArticleStatus, { tone: 'success' | 'info' | 'neutral'; label: string }> = {
@@ -175,6 +177,7 @@ export function ArticlesCard({ role }: { role: Role }) {
                       </p>
                     </div>
                     <ToneBadge tone={badgeOf(a).tone}>{badgeOf(a).label}</ToneBadge>
+                    {a.noindex && <ToneBadge tone="neutral">Ẩn khỏi Google</ToneBadge>}
                     <button type="button" className={BTN_XS_SECONDARY} onClick={() => open(a.id)}>
                       Sửa
                     </button>
@@ -274,7 +277,36 @@ const toInput = (a: AdminArticle): ArticleInput => ({
   bylineName: a.bylineName,
   expertName: a.expertName,
   expertTitle: a.expertTitle,
+  noindex: a.noindex === true,
 });
+
+/** Gộp bài đang mở vào một bài đang đăng. Đóng sẵn: việc hiếm, không chen vào luồng soạn bài. */
+function MergePanel({ id, busy, onMerge }: { id: string; busy: boolean; onMerge: (target: { id: string; title: string }) => void }) {
+  const list = useQuery({ queryKey: ARTICLES_KEY, queryFn: listAdminArticles });
+  const [targetId, setTargetId] = useState('');
+  const targets = (list.data ?? []).filter((a) => a.status === 'PUBLISHED' && a.id !== id);
+  const target = targets.find((a) => a.id === targetId);
+  return (
+    <details className="rounded-control border border-stone-200 px-3" data-testid="article-merge">
+      <summary className="flex min-h-[44px] cursor-pointer items-center text-sm font-medium text-stone-900">Gộp vào bài khác</summary>
+      <div className="flex flex-wrap items-end gap-2 pb-3">
+        <Field label="Bài giữ lại" className="min-w-0 flex-1" hint={list.isError ? loadErrorText(list.error) : 'Bài này về nháp, link cũ mở ra bài giữ lại.'}>
+          <select className={INPUT_CLASS} value={targetId} disabled={busy} onChange={(e) => setTargetId(e.target.value)}>
+            <option value="">Chọn bài đang đăng</option>
+            {targets.map((a) => (
+              <option key={a.id} value={a.id}>
+                {a.title}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <button type="button" className={BTN_DANGER_OUTLINE} disabled={!target || busy} onClick={() => target && onMerge(target)}>
+          Gộp bài
+        </button>
+      </div>
+    </details>
+  );
+}
 
 function ArticleEditor({
   id,
@@ -465,6 +497,18 @@ function ArticleEditor({
     },
   });
 
+  const merge = useMutation({
+    mutationFn: (target: { id: string; title: string }) => mergeArticle(id!, target.id),
+    onSuccess: (a, target) => {
+      setVersion(a.updatedAt);
+      setMsg({ ok: true, text: `Đã gộp vào "${target.title}". Link cũ chuyển sang bài đó sau ${PUBLISH_DELAY}.` });
+      qc.setQueryData([...ARTICLES_KEY, a.id], a);
+      void qc.invalidateQueries({ queryKey: ARTICLES_KEY, exact: true });
+      void qc.invalidateQueries({ queryKey: TOPICS_KEY });
+    },
+    onError: (e) => setMsg({ ok: false, text: actionErrorText(e) }),
+  });
+
   // Sau 409: bỏ chữ đang soạn dở và nạp lại bản mới nhất của máy chủ để người duyệt đọc lại rồi mới làm tiếp.
   const reload = useMutation({
     mutationFn: async () => {
@@ -506,7 +550,7 @@ function ArticleEditor({
   const readOnly = status === 'PUBLISHED' && !isAdmin;
   const whenPassed = when !== '' && Date.parse(localToIso(when)) <= Date.now();
   const whenOk = !whenTyping && !timeOnly && !whenPassed && !(scheduled && when === '');
-  const busy = run.isPending || ai.isPending;
+  const busy = run.isPending || ai.isPending || merge.isPending;
   const slugOk = ARTICLE_SLUG_RE.test(form.slug);
   const unacked = report.warn.filter((w) => !ack.has(lower(w)));
   const hasBody = form.bodyHtml.trim() !== '';
@@ -561,13 +605,23 @@ function ArticleEditor({
   const onUnpublish = async () => {
     const ok = await confirm(scheduled ? { title: 'Huỷ hẹn giờ đăng?', message: 'Bài về nháp và không tự đăng nữa.', confirmLabel: 'Huỷ hẹn', tone: 'danger' } : {
       title: published ? 'Gỡ bài về nháp?' : 'Trả bài về nháp?',
-      message: published ? `Khách sẽ không thấy bài nữa sau ${PUBLISH_DELAY}. Bài vẫn còn trong danh sách ở dạng nháp.` : 'Bài quay về nháp để người soạn sửa tiếp.',
+      message: published ? `Khách sẽ không thấy bài nữa sau ${PUBLISH_DELAY}. Bài vẫn còn trong danh sách ở dạng nháp. Link cũ đang chuyển sang bài này (nếu có) cũng tạm không mở được.` : 'Bài quay về nháp để người soạn sửa tiếp.',
       confirmLabel: published ? 'Gỡ bài' : 'Trả về nháp',
       tone: published ? 'danger' : 'default',
     });
     if (!ok) return;
     if (scheduled && loaded && !isScheduledArticle(loaded)) return setMsg({ ok: false, text: ALREADY_LIVE });
     run.mutate('unpublish');
+  };
+
+  const onMerge = async (target: { id: string; title: string }) => {
+    const ok = await confirm({
+      title: 'Gộp bài?',
+      message: `Bài này về nháp. Ai mở link cũ sẽ sang "${target.title}". Bình luận và số liệu của bài này vẫn được giữ. Nội dung đang sửa dở không được lưu.`,
+      confirmLabel: 'Gộp bài',
+      tone: 'danger',
+    });
+    if (ok) merge.mutate(target);
   };
 
   const topicRows = topics.data ?? [];
@@ -583,6 +637,15 @@ function ArticleEditor({
           ← Về danh sách
         </button>
       </div>
+      {loaded?.redirectTo && (
+        <div className="mt-3" data-testid="article-redirect-to">
+          <Notice tone={loaded.redirectTo.live ? 'info' : 'warning'} role="status">
+            {loaded.redirectTo.live
+              ? `Link bài này đang chuyển sang "${loaded.redirectTo.title}". Đăng lại bài này thì link thôi chuyển.`
+              : `Bài đã gộp vào "${loaded.redirectTo.title}" nhưng bài đó đang bị gỡ, nên link cũ chưa mở được.`}
+          </Notice>
+        </div>
+      )}
 
       <form
         className="mt-3 flex flex-col gap-3"
@@ -595,7 +658,7 @@ function ArticleEditor({
           <Field label="Tiêu đề" hint={`${form.title.length}/${ARTICLE_TITLE_MAX} ký tự. Là tiêu đề bài và tiêu đề trên Google.`}>
             <input className={INPUT_CLASS} value={form.title} maxLength={ARTICLE_TITLE_MAX} onChange={(e) => onTitle(e.target.value)} required />
           </Field>
-          <Field label="Slug (đường dẫn)" hint={slugOk || form.slug === '' ? `tubutree.com/cam-nang/${form.slug || '…'}` : 'Chỉ chữ thường không dấu, số và dấu gạch nối.'}>
+          <Field label="Slug (đường dẫn)" hint={slugOk || form.slug === '' ? `tubutree.com/cam-nang/${form.slug || '…'}${loaded?.publishedAt && form.slug !== loaded.slug ? '. Link cũ tự chuyển sang link mới.' : ''}` : 'Chỉ chữ thường không dấu, số và dấu gạch nối.'}>
             <input
               className={INPUT_CLASS}
               value={form.slug}
@@ -736,6 +799,10 @@ function ArticleEditor({
               <input className={INPUT_CLASS} value={form.expertTitle ?? ''} maxLength={120} onChange={(e) => set({ expertTitle: e.target.value })} />
             </Field>
           </div>
+          <label className="flex min-h-[44px] items-center gap-2 text-sm text-stone-900">
+            <input type="checkbox" checked={form.noindex} onChange={(e) => set({ noindex: e.target.checked })} />
+            Ẩn khỏi Google (khách có link vẫn đọc được)
+          </label>
         </fieldset>
 
         <ClaimsPanel block={report.block} warn={report.warn} acked={ack} canAck={isAdmin && !readOnly} onToggle={toggleAck} verb={published ? 'lưu' : 'đăng'} />
@@ -793,6 +860,7 @@ function ArticleEditor({
           </p>
         )}
         {loaded?.reviewedAt && status === 'PUBLISHED' && <p className="text-xs text-stone-500">Đã duyệt lúc {formatDateTime(loaded.reviewedAt)}.</p>}
+        {isAdmin && id && loaded?.publishedAt && <MergePanel id={id} busy={busy} onMerge={(target) => void onMerge(target)} />}
       </form>
       {dialog}
     </section>

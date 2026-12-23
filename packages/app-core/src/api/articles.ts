@@ -19,6 +19,8 @@ export interface ArticleSummary {
   publishedAt: string;
   updatedAt: string;
   topic?: ArticleTopicRef | null;
+  /** Bài ẩn khỏi Google: chỉ có mặt (true) khi bật. */
+  noindex?: boolean;
 }
 
 export interface ArticleFaq {

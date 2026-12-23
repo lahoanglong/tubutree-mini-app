@@ -45,7 +45,9 @@ export async function resolveContent(db: Db, type: ContentKind, id: string, now:
   const found =
     type === 'VIDEO'
       ? await db.shortVideo.findFirst({ where: { id, ...publicClipWhere(now) }, select })
-      : await db.article.findFirst({ where: { ...publicArticleWhere(now), OR: [{ id }, { slug: id }] }, select });
+      : ((await db.article.findFirst({ where: { ...publicArticleWhere(now), OR: [{ id }, { slug: id }] }, select })) ??
+        // Khách đọc bài trước khi bài được gộp hay đổi slug: máy khách còn giữ slug cũ tới 7 ngày.
+        (await db.article.findFirst({ where: { status: 'PUBLISHED', redirectsIn: { some: { fromSlug: id } } }, select })));
   return found ? { id: found.id, productIds: found.productIds } : null;
 }
 

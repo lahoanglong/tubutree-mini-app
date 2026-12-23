@@ -13,6 +13,12 @@ vi.mock('next/navigation', () => ({
   notFound: () => {
     throw new Error('NEXT_NOT_FOUND');
   },
+  permanentRedirect: (to: string) => {
+    throw new Error(`NEXT_REDIRECT 308 ${to}`);
+  },
+  redirect: (to: string) => {
+    throw new Error(`NEXT_REDIRECT 307 ${to}`);
+  },
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
   usePathname: () => '/cam-nang/qua-tet-cho-bo-me',
 }));
@@ -64,6 +70,24 @@ beforeEach(() => {
   });
 });
 afterEach(() => vi.clearAllMocks());
+
+describe('/cam-nang/[slug]: slug cũ và bài ẩn khỏi Google', () => {
+  it('API trả bài khác slug (đã gộp hoặc đổi slug) mà middleware chưa biết: chuyển hướng tạm (307, trình duyệt không nhớ), không dựng bài ở URL cũ', async () => {
+    mocks.get.mockImplementation(async () => ARTICLE);
+    await expect(GuideArticlePage({ params: Promise.resolve({ slug: 'slug-cu' }) })).rejects.toThrow('NEXT_REDIRECT 307 /cam-nang/qua-tet-cho-bo-me');
+  });
+
+  it('bài noindex: vẫn dựng đủ bài, robots noindex và không canonical', async () => {
+    mocks.get.mockImplementation(async (path: string) => {
+      if (path === '/articles/qua-tet-cho-bo-me') return { ...ARTICLE, noindex: true };
+      throw new mocks.FakeNotFound(path);
+    });
+    expect((await html()).querySelector('h1')!.textContent).toBe(ARTICLE.title);
+    const meta = await generateMetadata({ params });
+    expect(meta.robots).toEqual({ index: false, follow: true });
+    expect(meta.alternates).toBeUndefined();
+  });
+});
 
 describe('/cam-nang/[slug] — trang bài (server)', () => {
   it('dựng sẵn ở server: h1 là tiêu đề, ngày đăng và ngày sửa, ảnh đại diện, thân bài, thẻ sản phẩm, bài khác', async () => {

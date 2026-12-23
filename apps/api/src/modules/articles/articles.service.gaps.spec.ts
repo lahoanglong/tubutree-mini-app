@@ -26,6 +26,8 @@ function setup() {
       create: jest.fn(async ({ data }: { data: Record<string, unknown> }) => row(data)),
       update: jest.fn(async ({ data }: { data: Record<string, unknown> }) => row(data)),
     },
+    articleRedirect: { findUnique: jest.fn().mockResolvedValue(null), findMany: jest.fn().mockResolvedValue([]), deleteMany: jest.fn(async () => ({ count: 0 })), updateMany: jest.fn(async () => ({ count: 0 })), upsert: jest.fn(async () => ({})) },
+    $transaction: jest.fn((ops: Promise<unknown>[]) => Promise.all(ops)),
     articleTopic: { findUnique: jest.fn().mockResolvedValue({ id: 'topic-1' }) },
     product: { findMany: jest.fn().mockResolvedValue([{ id: 'p1' }]), findFirst: jest.fn().mockResolvedValue(null) },
   };
@@ -40,7 +42,7 @@ describe('danh sách: trần và thứ tự', () => {
     const { prisma, svc } = setup();
     prisma.article.findMany.mockResolvedValueOnce([{ slug: 'a', contentUpdatedAt: NOW }]);
     expect(await svc.publicSlugs()).toEqual([{ slug: 'a', updatedAt: NOW.toISOString() }]);
-    expect(prisma.article.findMany).toHaveBeenCalledWith(expect.objectContaining({ take: 5000, where: expect.objectContaining({ status: 'PUBLISHED', AND: expect.any(Array) }), select: { slug: true, contentUpdatedAt: true } }));
+    expect(prisma.article.findMany).toHaveBeenCalledWith(expect.objectContaining({ take: 5000, where: { status: 'PUBLISHED', AND: expect.any(Array), OR: [{ noindex: false }, { noindex: null }] }, select: { slug: true, contentUpdatedAt: true } }));
   });
 
   it('danh sách admin: mọi trạng thái, sửa gần nhất trước, trần 500, không kèm thân bài', async () => {

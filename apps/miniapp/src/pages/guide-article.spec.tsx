@@ -232,6 +232,20 @@ describe('Cẩm nang (Mini): đọc bài', () => {
     expect(mocks.track).toHaveBeenCalledTimes(1);
   });
 
+  it('mở bằng slug cũ của bài đã gộp: hiện bài đích, lưu và đo theo slug mới, mở lại thấy đã lưu', async () => {
+    window.localStorage.clear();
+    resetReadLaterMemoryForTest();
+    route({ ...DETAIL, slug: 'bai-moi', title: 'Bài mới' });
+    const first = renderPage();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Bài mới' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu đọc sau' }));
+    expect(readLaterList(window.localStorage).map((e) => e.slug)).toEqual(['bai-moi']);
+    expect(mocks.track).toHaveBeenCalledWith(expect.objectContaining({ contentId: 'bai-moi' }));
+    first.unmount();
+    renderPage();
+    expect(await screen.findByRole('button', { name: /^Đã lưu/ })).toBeInTheDocument();
+  });
+
   it('bài không có (404): không ghi lượt xem', async () => {
     route(httpError(404));
     renderPage();

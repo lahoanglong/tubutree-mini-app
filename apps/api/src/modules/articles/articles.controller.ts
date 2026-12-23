@@ -31,6 +31,14 @@ export class ArticlesController {
     return this.articles.publicSlugs();
   }
 
+  /** Slug cũ và slug bài đích (đã rút về một bước) cho middleware web trả 301. */
+  @Public()
+  @PublicCache('STATIC')
+  @Get('public-redirects')
+  redirects() {
+    return this.articles.publicRedirects();
+  }
+
   @Public()
   @PublicCache('STATIC')
   @Get('topics')

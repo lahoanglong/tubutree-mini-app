@@ -49,6 +49,8 @@ function setup() {
       create: jest.fn(async ({ data }: { data: Record<string, unknown> }) => row(data)),
       update: jest.fn(async ({ data }: { data: Record<string, unknown>; where?: unknown }) => row(data)),
     },
+    articleRedirect: { findUnique: jest.fn().mockResolvedValue(null), findMany: jest.fn().mockResolvedValue([]), deleteMany: jest.fn(async () => ({ count: 0 })), updateMany: jest.fn(async () => ({ count: 0 })), upsert: jest.fn(async () => ({})) },
+    $transaction: jest.fn((ops: Promise<unknown>[]) => Promise.all(ops)),
     articleTopic: { findUnique: jest.fn().mockResolvedValue({ id: 'topic-me-va-be' }) },
     product: { findMany: jest.fn().mockResolvedValue([]), findFirst: jest.fn().mockResolvedValue(null) },
   };
@@ -81,8 +83,8 @@ describe('linkSuggestions: gợi ý liên kết trong thân bài (chỉ đọc)'
     const { svc, prisma, topicMany } = linkSetup('<p>Lau nấm mốc bằng nước rửa chén, đừng dùng nước lau sàn. Sống xanh hơn.</p>');
     const out = await svc.linkSuggestions('a1');
     expect(out.map((s) => s.href)).toEqual(['/cam-nang/nam-moc', '/san-pham/chai', '/cam-nang/chu-de/song-xanh']);
-    expect(prisma.article.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { status: 'PUBLISHED', id: { not: 'a1' } }, take: expect.any(Number) }));
-    expect(topicMany).toHaveBeenCalledWith(expect.objectContaining({ where: { isActive: true, articles: { some: { status: 'PUBLISHED' } } } }));
+    expect(prisma.article.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { ...LIVE, id: { not: 'a1' } }, take: expect.any(Number) }));
+    expect(topicMany).toHaveBeenCalledWith(expect.objectContaining({ where: { isActive: true, articles: { some: LIVE } } }));
     expect(prisma.article.update).not.toHaveBeenCalled();
     expect(prisma.article.create).not.toHaveBeenCalled();
   });
@@ -171,7 +173,7 @@ describe('ArticlesService công khai', () => {
       topic: { slug: 'me-va-be', name: 'Mẹ & bé' },
     });
     await svc.publicSlugs();
-    expect(prisma.article.findMany).toHaveBeenLastCalledWith(expect.objectContaining({ where: { ...LIVE } }));
+    expect(prisma.article.findMany).toHaveBeenLastCalledWith(expect.objectContaining({ where: { ...LIVE, OR: [{ noindex: false }, { noindex: null }] } }));
   });
 
   it('lọc theo chủ đề: where có topic.slug, count dùng cùng điều kiện', async () => {
@@ -762,7 +764,7 @@ describe('ArticlesService.publish', () => {
 
     await svc.publish('a1', 'admin-1', ['vi khuẩn']);
     const call = prisma.article.update.mock.calls[0]![0];
-    expect(call.where).toEqual({ id: 'a1', status: 'DRAFT' });
+    expect(call.where).toEqual({ id: 'a1', status: 'DRAFT', slug: 'qua-tet-cho-bo-me' });
     expect(call.data).toMatchObject({ status: 'PUBLISHED', reviewedById: 'admin-1', warnAck: ['vi khuẩn'] });
     expect(call.data.reviewedAt).toBeInstanceOf(Date);
     expect(call.data.publishedAt).toBeInstanceOf(Date);
@@ -784,7 +786,7 @@ describe('ArticlesService.publish', () => {
       const { prisma, svc } = setup();
       prisma.article.findUnique.mockResolvedValue(row({ status }));
       await svc.publish('a1', 'admin-1', []);
-      expect(prisma.article.update.mock.calls[0]![0].where).toEqual({ id: 'a1', status });
+      expect(prisma.article.update.mock.calls[0]![0].where).toEqual({ id: 'a1', status, slug: 'qua-tet-cho-bo-me' });
     });
 
     it('nhân viên sửa bài IN_REVIEW (về DRAFT) xen giữa: lệnh ghi không khớp dòng nào (P2025) → 409, không đăng đè bản chưa duyệt', async () => {
@@ -874,14 +876,14 @@ describe('ArticlesService.publish', () => {
       const { prisma, svc } = setup();
       prisma.article.findUnique.mockResolvedValue(row());
       await svc.publish('a1', 'admin-1', [], NOW.toISOString());
-      expect(prisma.article.update.mock.calls[0]![0].where).toEqual({ id: 'a1', updatedAt: NOW, status: 'DRAFT' });
+      expect(prisma.article.update.mock.calls[0]![0].where).toEqual({ id: 'a1', updatedAt: NOW, status: 'DRAFT', slug: 'qua-tet-cho-bo-me' });
     });
 
     it('không gửi thì như cũ; chen ngang lúc ghi (P2025) cũng 409; sai khuôn 400', async () => {
       const { prisma, svc } = setup();
       prisma.article.findUnique.mockResolvedValue(row());
       await svc.publish('a1', 'admin-1', []);
-      expect(prisma.article.update.mock.calls[0]![0].where).toEqual({ id: 'a1', status: 'DRAFT' });
+      expect(prisma.article.update.mock.calls[0]![0].where).toEqual({ id: 'a1', status: 'DRAFT', slug: 'qua-tet-cho-bo-me' });
       prisma.article.update.mockRejectedValueOnce(Object.assign(new Error('nf'), { code: 'P2025' }));
       await expect(svc.publish('a1', 'admin-1', [], NOW.toISOString())).rejects.toThrow(STALE);
       await expect(svc.publish('a1', 'admin-1', [], 'xx')).rejects.toBeInstanceOf(BadRequestException);

@@ -14,6 +14,7 @@ const PUBLIC_ROUTES = [
   'GET /articles/:slug/comments',
   'GET /articles/comments/counts',
   'GET /articles/for-product/:productSlug',
+  'GET /articles/public-redirects',
   'GET /articles/public-slugs',
   'GET /articles/topics',
   'GET /articles/topics/:topicSlug',

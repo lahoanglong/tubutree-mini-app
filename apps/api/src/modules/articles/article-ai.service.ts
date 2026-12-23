@@ -208,7 +208,11 @@ export class ArticleAiService {
   /** Slug chưa bài nào dùng và không trùng đường dành riêng: thêm "-2", "-3"... khi trùng, vẫn trong `ARTICLE_SLUG_MAX`. Lưu trượt vì slug là đã mất lượt gọi AI. */
   private async freeSlug(base: string): Promise<string> {
     const head = base.slice(0, ARTICLE_SLUG_MAX - 4).replace(/-+$/, '') || SLUG_FALLBACK;
-    const taken = new Set((await this.prisma.article.findMany({ where: { slug: { startsWith: head } }, select: { slug: true } })).map((a) => a.slug));
+    const [used, redirected] = await Promise.all([
+      this.prisma.article.findMany({ where: { slug: { startsWith: head } }, select: { slug: true } }),
+      this.prisma.articleRedirect.findMany({ where: { fromSlug: { startsWith: head } }, select: { fromSlug: true } }),
+    ]);
+    const taken = new Set([...used.map((a) => a.slug), ...redirected.map((r) => r.fromSlug)]);
     RESERVED_SLUGS.forEach((s) => taken.add(s));
     if (!taken.has(base)) return base;
     for (let n = 2; ; n += 1) {

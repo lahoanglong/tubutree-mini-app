@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { ArrayMaxSize, ArrayMinSize, IsArray, IsISO8601, IsNotEmpty, IsOptional, IsString, Matches, MaxLength, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsISO8601, IsNotEmpty, IsOptional, IsString, Matches, MaxLength, ValidateNested } from 'class-validator';
 import { ARTICLE_BODY_MAX, ARTICLE_DESC_MAX, ARTICLE_PRODUCTS_MAX, ARTICLE_SLUG_MAX, ARTICLE_TITLE_MAX } from '@tubutree/shared-types';
 import { Trim } from '../../../common/decorators/trim.decorator';
 import { OptionalNotNull } from '../../../common/decorators/optional-not-null.decorator';
@@ -38,6 +38,8 @@ export class CreateArticleDto {
   @IsOptional() @Trim() @IsString() @MaxLength(80) bylineName?: string;
   @IsOptional() @Trim() @IsString() @MaxLength(80) expertName?: string | null;
   @IsOptional() @Trim() @IsString() @MaxLength(120) expertTitle?: string | null;
+  /** Ẩn khỏi Google: bài vẫn đọc được. */
+  @OptionalNotNull() @IsBoolean() noindex?: boolean;
 }
 
 /** Không có `status`: trạng thái chỉ đổi qua submit / publish / unpublish để luật duyệt không đi vòng được. */
@@ -58,6 +60,8 @@ export class UpdateArticleDto {
   @OptionalNotNull() @Trim() @IsString() @MaxLength(80) bylineName?: string;
   @IsOptional() @Trim() @IsString() @MaxLength(80) expertName?: string | null;
   @IsOptional() @Trim() @IsString() @MaxLength(120) expertTitle?: string | null;
+  /** Ẩn khỏi Google: bài vẫn đọc được. */
+  @OptionalNotNull() @IsBoolean() noindex?: boolean;
   /** Chỉ ADMIN sửa bài đang đăng mới dùng: các từ cảnh báo đã xem, như lúc đăng. Bài chưa đăng bỏ qua trường này. */
   @OptionalNotNull() @IsArray() @ArrayMaxSize(100) @IsString({ each: true }) @MaxLength(120, { each: true }) warnAck?: string[];
   /** `updatedAt` của bài mà máy khách đã tải về; khác với bản đang lưu thì máy chủ trả 409 thay vì đè lên bản người khác vừa sửa. */
@@ -71,6 +75,10 @@ export class PublishArticleDto {
   @IsOptional() @IsISO8601({ strict: true }) expectedUpdatedAt?: string;
   /** Mốc hiện với khách, bắt buộc kèm múi giờ (`Z` hoặc `+07:00`): thiếu múi giờ thì máy chủ sẽ hiểu theo giờ của chính nó và lệch 7 tiếng. Không gửi là đăng ngay. */
   @OptionalNotNull() @IsISO8601({ strict: true }) @Matches(/T.*(Z|[+-]\d{2}:\d{2})$/, { message: 'Giờ đăng phải kèm múi giờ' }) scheduledAt?: string;
+}
+
+export class MergeArticleDto {
+  @IsString() @IsNotEmpty() @MaxLength(40) targetId!: string;
 }
 
 /** Nhãn nguồn tham khảo lúc kiểm chữ: chưa cần link (người soạn đang gõ dở). */
