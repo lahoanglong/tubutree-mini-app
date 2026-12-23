@@ -55,7 +55,7 @@ export interface TrackCtx {
   returnDays?: number;
   /** Chữ đếm ngược tới hạn thanh toán ("2 giờ 05 phút"), do hook đếm ngược của app tính (giờ máy chủ). */
   deadlineLeft?: string;
-  /** Mini App đang mở thanh toán qua Zalo: đơn ZALOPAY chờ tiền cũng có nút Thanh toán (mặc định chỉ đơn chuyển khoản). */
+  /** Đang ở Mini App: nút chính của đơn chờ mở Checkout SDK của Zalo (mặc định là trang chuyển khoản của web). */
   zaloCheckout?: boolean;
   /** Đơn đã có yêu cầu đổi/trả đang chờ duyệt. */
   pendingReturn?: boolean;
@@ -90,9 +90,15 @@ function recyclingPickedUp(status: string | null | undefined): boolean {
 
 const deadlineMs = (o: TrackOrder): number => (o.paymentDeadline ? Date.parse(o.paymentDeadline) : Number.NaN);
 
-/** Đơn chuyển khoản còn chờ tiền, Tubu chưa nhận xử lý tay và chưa quá hạn. Không có hạn (hoặc hạn không đọc được) thì còn trả được. */
+/** Đơn COD đặt trong Mini App mà khách chưa xác nhận ở Checkout SDK của Zalo. */
+export const awaitsZaloCod = (o: Pick<TrackOrder, 'status' | 'paymentMethod'>): boolean => o.status === 'PENDING_PAYMENT' && o.paymentMethod === 'COD';
+
+/**
+ * Đơn còn chờ khách trả tiền hoặc xác nhận, Tubu chưa nhận xử lý tay và chưa quá hạn. Không có hạn (hoặc hạn không đọc được) thì còn trả được.
+ * Web trả bằng chuyển khoản; Mini App (`zaloCheckout`) chỉ mở Checkout SDK nên đơn chuyển khoản đặt trên web không có nút ở đó.
+ */
 export function canPayOrder(o: TrackOrder, now: number = Date.now(), zaloCheckout = false): boolean {
-  const payable = o.paymentMethod === 'BANK_TRANSFER' || (zaloCheckout && o.paymentMethod === 'ZALOPAY');
+  const payable = zaloCheckout ? o.paymentMethod === 'COD' || o.paymentMethod === 'ZALOPAY' : o.paymentMethod === 'BANK_TRANSFER';
   if (o.status !== 'PENDING_PAYMENT' || !payable || o.manualHandling) return false;
   const deadline = deadlineMs(o);
   return Number.isNaN(deadline) || deadline > now;
@@ -192,10 +198,16 @@ const SENTENCE: Record<OrderStage, string | null> = {
   OTHER: null,
 };
 
+const COD_SENTENCE: Partial<Record<OrderStage, string>> = {
+  PAY_WAIT: 'order.sentence.codWait',
+  PAY_OVERDUE: 'order.sentence.codOverdue',
+};
+
 export function orderHeadline(o: TrackOrder, ctx: TrackCtx = {}): OrderHeadline {
   const now = ctx.now ?? Date.now();
   const stage = orderStage(o, now);
-  const key = SENTENCE[stage];
+  const cod = awaitsZaloCod(o);
+  const key = (cod && COD_SENTENCE[stage]) || SENTENCE[stage];
   const sentence = key ? fillCopy(key) : '';
   const days = ctx.returnDays ?? 7;
   const eta = ctx.etaLabel ? orderCopy.etaLine(ctx.etaLabel) : null;
@@ -207,9 +219,10 @@ export function orderHeadline(o: TrackOrder, ctx: TrackCtx = {}): OrderHeadline 
     case 'PAY_WAIT': {
       if (o.paymentDeadline && !Number.isNaN(deadlineMs(o))) {
         const at = shortDateTime(o.paymentDeadline, now);
-        milestone = ctx.deadlineLeft ? fillCopy('order.payByLeft', { at, t: ctx.deadlineLeft }) : fillCopy('order.payBy', { at });
+        const by = cod ? 'order.confirmBy' : 'order.payBy';
+        milestone = ctx.deadlineLeft ? fillCopy(`${by}Left`, { at, t: ctx.deadlineLeft }) : fillCopy(by, { at });
       }
-      next = fillCopy('order.next.payWait');
+      next = fillCopy(cod ? 'order.next.codWait' : 'order.next.payWait');
       break;
     }
     case 'PAY_OVERDUE':
@@ -446,6 +459,7 @@ const ACTION_LABEL: Record<OrderActionKind, string> = {
   return: 'order.action.return',
 };
 
-export function orderActionLabel(kind: OrderActionKind, opts: { returnMore?: boolean } = {}): string {
+export function orderActionLabel(kind: OrderActionKind, opts: { returnMore?: boolean; codConfirm?: boolean } = {}): string {
+  if (kind === 'pay' && opts.codConfirm) return fillCopy('order.action.payCod');
   return fillCopy(kind === 'return' && opts.returnMore ? 'order.action.returnMore' : ACTION_LABEL[kind]);
 }

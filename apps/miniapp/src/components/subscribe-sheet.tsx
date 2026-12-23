@@ -131,7 +131,7 @@ export function SubscribeSheet({
       onClose();
       if (first?.paymentMethod === 'BANK_TRANSFER' && first.status === 'PENDING_PAYMENT') {
         openSnackbar({ text: t.createdAwaitTransfer(first.code), type: 'success' });
-        navigate(`/bank-payment/${first.code}`);
+        navigate(`/order/${first.code}`);
         return;
       }
       // Giao ngay mà không có đơn đầu = API trả lại gói y hệt đã có (bấm đúp/thử lại).

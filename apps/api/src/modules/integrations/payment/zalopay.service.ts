@@ -29,6 +29,7 @@ import { FLASH_HOLD_OVER_MESSAGE, isFlashHoldOver } from '../../orders/pending-p
 import { notifyAdmins } from '../../../common/notify-admins';
 import { MssOrderEventRecorder } from '../mss/mss-order-event.recorder';
 import type { Order } from '@prisma/client';
+import { isAwaitingZaloCod } from '../../orders/zalo-cod-hold';
 import { touchOrderMirror } from '../mss/mss-order-mirror.touch';
 
 interface ZalopayCreateResponse {
@@ -247,6 +248,12 @@ export class ZalopayService {
       }));
     if (!order) {
       this.logger.error(`ZaloPay (${source}) báo đã thanh toán ${appTransId} nhưng không khớp đơn nào — cần đối soát tay.`);
+      return;
+    }
+    // Đơn COD chờ khách xác nhận trong Zalo không có khoản tiền nào để ghi nhận: báo người xem, không lật PAID và không đẩy đơn đi tiếp.
+    if (isAwaitingZaloCod(order)) {
+      this.logger.error(`ZaloPay (${source}) báo đã thanh toán ${appTransId} cho đơn COD ${order.code} đang chờ xác nhận — không ghi nhận tiền.`);
+      await this.flagNeedsReview(order.id, `Cổng báo đã trả tiền cho lệnh ${appTransId} nhưng đơn là COD. Đối chiếu với Zalo, khách đã trả thật thì hoàn tay.`, 'tiền về đơn COD');
       return;
     }
     // MAC chỉ chứng minh callback đến từ ZaloPay, KHÔNG chứng minh số tiền khớp đơn. Thiếu, sai kiểu hay lệch số tiền

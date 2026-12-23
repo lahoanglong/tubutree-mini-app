@@ -10,6 +10,10 @@ const MODULES = join(__dirname, '..', 'modules');
 const FILES = [
   'integrations/payment/zalo-checkout.service.ts',
   'integrations/payment/zalo-checkout-reconcile.cron.ts',
+  'integrations/payment/zalo-checkout.client.ts',
+  'integrations/payment/zalo-cod.service.ts',
+  'integrations/payment/zalo-cod.cron.ts',
+  'integrations/payment/zalo-order-status.service.ts',
   'orders/order-status.service.ts',
   'orders/refund-queue.ts',
   'orders/order-returns.service.ts',
@@ -94,6 +98,8 @@ const RAW = [
 /** Dòng chứa đoạn này được phép: lý do ở cuối mỗi mục. */
 const ALLOWED: Array<{ file: string; snippet: string; why: string }> = [
   { file: 'orders/order-status.service.ts', snippet: 'chạy lại phần đảo sau huỷ/trả chưa xong — ${error}', why: 'error đã là safeErrorText(failure) ở dòng trên' },
+  { file: 'integrations/payment/zalo-order-status.service.ts', snippet: 'cho Zalo (lần ${attempts}): ${error}', why: 'retryLater chỉ nhận error đã là safeErrorText(err) ở send()' },
+  { file: 'integrations/payment/zalo-order-status.service.ts', snippet: 'cho Zalo sau ${attempts} lần: ${error}', why: 'retryLater chỉ nhận error đã là safeErrorText(err) ở send()' },
   { file: 'ops/ops-email.service.ts', snippet: 'Email báo động vận hành không gửi được: ${error}', why: 'error là chuỗi tự dựng từ lỗi cấu hình, không phải đối tượng lỗi' },
   { file: 'integrations/mss/catalog/mss-catalog.service.ts', snippet: 'dừng: ${error}', why: 'error đã qua safeErrorText ở dòng trên (hoặc tên lỗi MSS/chuỗi cố định)' },
   { file: 'ops/ops-health.service.ts', snippet: 'return { ok: false, error:', why: 'kết quả trả cho màn admin, không vào log' },

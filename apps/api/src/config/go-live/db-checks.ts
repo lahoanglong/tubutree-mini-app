@@ -138,6 +138,9 @@ export const IMAGE_COMPATIBLE_MIGRATIONS: readonly string[] = [
   '20261216120000_q_t67_seasonal_event_wheel',
   // Bảng partner_order_pushes mới (trạng thái bền đẩy/huỷ đơn Chợ Deli sang ERP; cờ tắt), không khoá ngoại, không đụng orders; image cũ không đọc, không ghi; lock_timeout 5s.
   '20261217200000_partner_order_pushes',
+  // COD qua Checkout SDK Zalo: hai cột NULL mới trên payment_attempts và hai bảng mới rỗng (zalo_checkout_notifies, zalo_order_status_reports); image cũ không đọc, không ghi,
+  // lock_timeout 5s. Trước khi lùi image phải xử lý hết đơn COD còn PENDING_PAYMENT: image cũ không có notify nên không xác nhận được các đơn đó.
+  '20261223200000_zalo_checkout_cod',
   // Một câu CREATE INDEX CONCURRENTLY IF NOT EXISTS trên orders(guestPhone) cho cầu MSS đọc đơn; không khoá ghi, image cũ không dùng chỉ mục.
   '20261217203000_orders_guest_phone_index',
   // Thêm cột ackedAt (nullable) vào partner_order_pushes cho nút "đã kiểm tay"; image cũ không đọc/ghi bảng này.

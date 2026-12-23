@@ -26,7 +26,7 @@
     { "lane": "order", "items": [
       { "miniapp": "/cart", "web": "/gio-hang", "private": true },
       { "miniapp": "/checkout", "web": "/thanh-toan", "private": true },
-      { "miniapp": "/bank-payment/:code", "web": "/thanh-toan/chuyen-khoan/:code", "private": true },
+      { "miniapp": "/zalo-payment/:code", "skip": "Xác nhận đơn bằng Checkout SDK của Zalo chỉ có trong Mini App; web trả bằng chuyển khoản ở /thanh-toan/chuyen-khoan/:code và trang đó không có trong Mini App", "private": true },
       { "miniapp": "/orders", "web": "/tai-khoan/don-hang", "private": true },
       { "miniapp": "/subscriptions", "web": "/tai-khoan/don-hang?tab=subscriptions", "private": true },
       { "miniapp": "/order/:code", "web": "/tai-khoan/don-hang/:code", "private": true },
@@ -95,6 +95,12 @@
     ]}
   ],
   "gaps": [
+    {
+      "id": "subscriptions-create-in-miniapp",
+      "flag": ["packages/app-core/src/features.ts", "SUBSCRIPTIONS_IN_MINIAPP"],
+      "missingOn": "miniapp",
+      "reason": "Đăng ký đặt định kỳ và Đặt kỳ này ngay tạo đơn có tiền mà không mở được Checkout SDK của Zalo, nên Mini App chỉ xem, sửa, tạm dừng và huỷ gói đã có. Web vẫn đăng ký như cũ."
+    },
     {
       "id": "guest-checkout-web-only",
       "flag": ["apps/api/src/modules/checkout/guest/guest-checkout.config.ts", "WEB_GUEST_CHECKOUT_ENABLED_KEY"],

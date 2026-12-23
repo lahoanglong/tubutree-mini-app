@@ -17,6 +17,7 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { DealerService } from './dealer.service';
 import { ApplyDealerDto, DEALER_ID_MAX, DEALER_ORDER_LINE_MAX_QTY, DealerOrderDto } from './dto/dealer.dto';
 import { Trim } from '../../common/decorators/trim.decorator';
+import { assertWebOrderPath } from '../orders/zalo-cod-hold';
 
 export class CreditPaymentDto {
   @IsInt() @Min(1) amount!: number;
@@ -70,6 +71,7 @@ export class DealerController {
     @Body() dto: DealerOrderDto,
     @Headers('idempotency-key') idempotencyKey?: string,
   ) {
+    assertWebOrderPath();
     return this.dealer.placeOrder(userId, dto, idempotencyKey);
   }
 

@@ -1,3 +1,16 @@
+import { ZALO_COD_EXPIRED_CUSTOMER_NOTE, ZALO_COD_EXPIRED_NOTE } from './zalo-cod-hold';
+
+/** Huỷ đơn COD mà khách không xác nhận trong Zalo: tin huỷ thường (đơn không có tiền nào để nói tới hạn thanh toán), không có đơn Pancake để hỏi. */
+export function unconfirmedCodCancelOpts() {
+  return {
+    actorType: 'SYSTEM' as const,
+    note: ZALO_COD_EXPIRED_NOTE,
+    onlyIfUnpaid: true,
+    expectedStatus: 'PENDING_PAYMENT' as const,
+    notifyData: { refund_note: ZALO_COD_EXPIRED_CUSTOMER_NOTE },
+  };
+}
+
 /**
  * Cách huỷ một đơn trả trước quá hạn thanh toán, dùng chung cho cron tự huỷ (PendingPaymentExpiryCron) và webhook MSS báo quá hạn
  * chuyển khoản (MssPaymentRescueService): cùng một lần lật có điều kiện trong OrderStatusService.setStatus, nên hai đường chạy chồng

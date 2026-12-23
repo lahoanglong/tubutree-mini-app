@@ -9,6 +9,7 @@ import { billMoneyConsistent, buildMssEventBody, greetingName, MssEventBodyError
 import { MSS_ORDER_LINK_ORIGIN, orderDetailUrl } from './mss-order-link';
 import { MSS_FIRST_JOB_DELAY_MS, MssOrderEventDispatcher } from './mss-order-event.dispatch';
 import { orderPhoneEditHistoryWhere } from '../../orders/order-customer-edit';
+import { isAwaitingZaloCod } from '../../orders/zalo-cod-hold';
 import {
   buyerPhoneOf,
   inRollout,
@@ -102,6 +103,7 @@ type RecordedOrder = Omit<Prisma.OrderGetPayload<{ select: typeof RECORD_SELECT 
 interface PlacedOrderLike {
   id: string;
   userId: string;
+  status?: string;
   paymentStatus: string;
   paymentMethod: string;
 }
@@ -217,9 +219,17 @@ export class MssOrderEventRecorder implements OnModuleInit {
     await tx.order.updateMany({ where: { id: { in: orders.map((o) => o.id) } }, data: { orderZaloConsent: granted, orderZaloConsentAt: capturedAt } });
     if (!granted) return;
     for (const order of orders) {
+      // Chưa xác nhận trong Zalo thì chưa báo "đã đặt": `onCodConfirmed` ghi sự kiện này khi khách xác nhận.
+      if (isAwaitingZaloCod(order)) continue;
       await this.record(tx, order.id, 'order.created');
       if (order.paymentStatus === 'PAID' && order.paymentMethod !== 'COD') await this.record(tx, order.id, 'order.payment_confirmed');
     }
+  }
+
+  /** Khách vừa xác nhận đơn COD trong Zalo Checkout: giờ mới là đơn đã đặt. Sự đồng ý nhận tin đã lưu lúc đặt. */
+  async onCodConfirmed(tx: Prisma.TransactionClient, orderId: string): Promise<void> {
+    if (!(await this.readyGate()).enabled) return;
+    await this.record(tx, orderId, 'order.created');
   }
 
   /** `paymentStatus` vừa lật sang PAID trong `tx` (ZaloPay, admin xác nhận chuyển khoản, đại lý). */

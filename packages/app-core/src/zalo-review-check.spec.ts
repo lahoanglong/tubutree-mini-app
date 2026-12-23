@@ -69,7 +69,7 @@ function goodRepo(): Record<string, string> {
     [FILES.accountApiCore]: "export const r = (http) => http.post('/me/deletion-request', {});",
     [FILES.usersController]: "export class UsersController { @Post('me/deletion-request') request() {} }",
     [FILES.consentWebhook]: "export const ZALO_REVOKE_CONSENT_EVENT = 'user.revoke.consent';",
-    [FILES.checkoutRules]: "export const CHECKOUT_PAYMENT_METHODS = ['COD', 'BANK_TRANSFER', 'WALLET'] as const;",
+    [FILES.checkoutRules]: "export const CHECKOUT_PAYMENT_METHODS = ['COD'] as const;",
     [FILES.webPortalScreens]: [
       'export const WEB_PORTAL_SCREENS = {',
       "  '/admin': { title: 'Q', audience: 'A', webPath: '/admin' },",
@@ -381,7 +381,7 @@ describe('scripts/zalo-review/check-submission: hồ sơ gửi duyệt Zalo Mini
         r[FILES.webPortalScreens] = "export const WEB_PORTAL_SCREENS = { '/pay': { title: 'T', audience: 'A', webPath: '/thanh-toan' } } as const;";
       });
       expect(failing(checks)).toEqual(['pay.bridge-hosts', 'pay.methods', 'pay.portal']);
-      expect(detail(checks, 'pay.methods')).toBe('CHECKOUT_PAYMENT_METHODS chỉ được gồm COD, BANK_TRANSFER, WALLET (thừa: ZALOPAY)');
+      expect(detail(checks, 'pay.methods')).toBe('CHECKOUT_PAYMENT_METHODS chỉ được gồm COD (thừa: BANK_TRANSFER, ZALOPAY)');
     });
   });
 

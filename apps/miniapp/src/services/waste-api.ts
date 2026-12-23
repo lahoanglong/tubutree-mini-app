@@ -26,8 +26,6 @@ import type {
   WasteRulesDTO,
   WasteTrackingRequest,
 } from '@tubutree/shared-types';
-import type { BankQr } from '@tubutree/app-core/api/payment';
-import { syncServerClock } from '@tubutree/app-core/server-clock';
 import { api } from './api';
 
 const enc = encodeURIComponent;
@@ -39,7 +37,6 @@ export const WASTE_QUERY_KEYS = {
   points: (province: string | null) => ['waste', 'points', province] as const,
   requests: ['waste', 'requests'],
   request: (id: string) => ['waste', 'request', id] as const,
-  feeQr: (id: string) => ['waste', 'fee-qr', id] as const,
   desk: ['waste', 'desk'],
   rewards: ['loyalty-rewards'],
   rewardsMine: ['loyalty-rewards', 'mine'],
@@ -71,11 +68,6 @@ export const cancelWasteRequest = (id: string) =>
 export const listWasteRequests = () => api.get<WasteRequestSummaryDTO[]>('/waste/requests').then((r) => r.data);
 export const getWasteRequest = (id: string) =>
   api.get<WasteRequestDetailDTO>(`/waste/requests/${enc(id)}`).then((r) => r.data);
-export const getWasteFeeQr = (id: string) =>
-  api.get<BankQr>(`/waste/requests/${enc(id)}/fee-qr`).then((r) => {
-    syncServerClock(r.data?.serverNow);
-    return r.data;
-  });
 export const getWasteRequestByOrder = (orderId: string) =>
   api.get<WasteRequestDetailDTO>(`/waste/requests/by-order/${enc(orderId)}`).then((r) => r.data);
 export const getReturnPackaging = (orderCode: string) =>
