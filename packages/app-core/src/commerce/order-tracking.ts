@@ -219,8 +219,9 @@ export function orderHeadline(o: TrackOrder, ctx: TrackCtx = {}): OrderHeadline 
     case 'PAY_WAIT': {
       if (o.paymentDeadline && !Number.isNaN(deadlineMs(o))) {
         const at = shortDateTime(o.paymentDeadline, now);
-        const by = cod ? 'order.confirmBy' : 'order.payBy';
-        milestone = ctx.deadlineLeft ? fillCopy(`${by}Left`, { at, t: ctx.deadlineLeft }) : fillCopy(by, { at });
+        milestone = ctx.deadlineLeft
+          ? fillCopy(cod ? 'order.confirmByLeft' : 'order.payByLeft', { at, t: ctx.deadlineLeft })
+          : fillCopy(cod ? 'order.confirmBy' : 'order.payBy', { at });
       }
       next = fillCopy(cod ? 'order.next.codWait' : 'order.next.payWait');
       break;
