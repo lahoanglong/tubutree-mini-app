@@ -31,6 +31,7 @@
     "images:import": "tsx scripts/import-product-images.ts",
     "price:audit": "tsx scripts/audit-price-hygiene.ts",
     "descriptions:sync": "tsx scripts/sync-product-descriptions.ts",
+    "food-names:clean": "tsx scripts/clean-chodeli-names.ts",
     "price:sheet-diff": "tsx scripts/price-sheet-diff.ts",
     "fuwa:sync-plan": "tsx scripts/fuwa-sync-plan.ts",
     "reviews:audit-match": "tsx scripts/audit-review-product-match.ts",
