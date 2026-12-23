@@ -1,6 +1,8 @@
 
 import { FLOWER_LEAD_MINUTES, flowerCountdownText, flowerExpressPolicy, formatMinutesLeft, ZONE_PROMISE_COPY, type ZonePromiseForm } from './zone-promise-copy';
 
+import { addCalendarDays, dayMonth, isDayOff, type DaysOff } from './zone-days-off';
+
 /**
  * Khu Hoa & Quà tặng ("Giao bởi La Vie Est Belle - Flower & Gift"). Module thuần dùng chung web, Mini App và API:
  * hằng số, khung giờ giao, kiểm các ô riêng của đơn hoa và khuôn dữ liệu gửi MSS để nhân viên chuyển đơn sang POS của tiệm hoa.
@@ -114,17 +116,17 @@ const INVISIBLE = /[\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF]/
 const INVISIBLE_CARD = /[\u200B\u200C\u200E\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF]/g;
 
 const vnToday = (now: Date) => new Date(now.getTime() + 7 * 3_600_000).toISOString().slice(0, 10);
-const addDays = (ymd: string, n: number) => new Date(Date.parse(`${ymd}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 const vnMinutesOfDay = (now: Date) => {
   const t = new Date(now.getTime() + 7 * 3_600_000);
   return t.getUTCHours() * 60 + t.getUTCMinutes();
 };
 
 /**
- * Khung giờ còn giao được vào `date` không. Ngày khác hôm nay: luôn còn. Hôm nay: giờ bắt đầu của khung phải cách bây giờ ít nhất FLOWER_LEAD_MINUTES
- * (giờ Việt Nam). Máy chủ và giao diện dùng chung hàm này để giao diện tắt đúng những khung máy chủ sẽ từ chối.
+ * Khung giờ còn giao được vào `date` không. Ngày nghỉ (`off`): không khung nào. Ngày khác hôm nay: luôn còn. Hôm nay: giờ bắt đầu của khung phải cách bây giờ
+ * ít nhất FLOWER_LEAD_MINUTES (giờ Việt Nam). Máy chủ và giao diện dùng chung hàm này để giao diện tắt đúng những khung máy chủ sẽ từ chối.
  */
-export function flowerSlotAvailable(date: string, slot: string, now: Date = new Date()): boolean {
+export function flowerSlotAvailable(date: string, slot: string, now: Date = new Date(), off?: DaysOff | null): boolean {
+  if (date && isDayOff(date, off)) return false;
   if (date !== vnToday(now)) return true;
   const m = /^(\d{2}):(\d{2})-/.exec(slot);
   if (!m) return false;
@@ -155,9 +157,10 @@ const FLOWER_CLOSED: FlowerExpressCountdown = { open: false, minutesLeft: 0, slo
 /**
  * Đếm ngược giao Hoa hoả tốc trong ngày: khung sớm nhất còn kịp và số phút còn lại để đặt. Hạn đặt là đúng giờ bắt đầu − FLOWER_LEAD_MINUTES (tròn phút).
  * Máy chủ (`flowerSlotAvailable`) còn nhận thêm tới hết phút đó: phần dư ấy là biên cho khách bấm đặt và đường truyền, nên không bao giờ mời một khung
- * mà máy chủ sẽ từ chối. `now` nên là giờ máy chủ đã đồng bộ.
+ * mà máy chủ sẽ từ chối. `now` nên là giờ máy chủ đã đồng bộ. Hôm nay là ngày nghỉ (`off`) thì hết khung.
  */
-export function flowerExpressCountdown(now: Date): FlowerExpressCountdown {
+export function flowerExpressCountdown(now: Date, off?: DaysOff | null): FlowerExpressCountdown {
+  if (isDayOff(vnToday(now), off)) return FLOWER_CLOSED;
   const vn = new Date(now.getTime() + 7 * 3_600_000);
   const secondsIntoDay = vn.getUTCHours() * 3600 + vn.getUTCMinutes() * 60 + vn.getUTCSeconds() + vn.getUTCMilliseconds() / 1000;
   for (const slot of FLOWER_DELIVERY_SLOTS) {
@@ -175,20 +178,36 @@ export function flowerExpressCountdown(now: Date): FlowerExpressCountdown {
  * Khung nên chọn sẵn khi khách đổi sang ngày `date`: khung đang chọn còn giao được thì giữ; ngày là hôm nay thì lấy đúng khung dòng đếm ngược đang mời
  * (hết khung thì bỏ chọn); ngày khác mà chưa chọn thì để trống, vì quà hẹn ngày thường có giờ tặng riêng.
  */
-export function pickFlowerSlotForDate(date: string, current: string, now: Date = new Date()): string {
-  if (current && flowerSlotAvailable(date, current, now)) return current;
-  if (date !== vnToday(now)) return current;
-  return flowerExpressCountdown(now).slot ?? '';
+export function pickFlowerSlotForDate(date: string, current: string, now: Date = new Date(), off?: DaysOff | null): string {
+  if (current && flowerSlotAvailable(date, current, now, off)) return current;
+  if (date !== vnToday(now)) return date && isDayOff(date, off) ? '' : current;
+  return flowerExpressCountdown(now, off).slot ?? '';
 }
 
 /** Chỉ được hứa "Hoả tốc" khi hàm này đúng; `now` nên là giờ máy chủ (`serverNow()`), không phải đồng hồ máy khách. */
-export function flowerExpressAvailable(now: Date): boolean {
-  return flowerExpressOpenAt(vnMinutesOfDay(now));
+export function flowerExpressAvailable(now: Date, off?: DaysOff | null): boolean {
+  return !isDayOff(vnToday(now), off) && flowerExpressOpenAt(vnMinutesOfDay(now));
 }
 
-/** Lời hứa Hoa theo giờ: còn khung hôm nay thì "Hoả tốc…", hết khung hoặc chưa biết giờ (`now` null) thì "Chọn giờ giao". */
-export function flowerPromise(form: ZonePromiseForm, now: Date | null | undefined): string {
-  return now && flowerExpressAvailable(now) ? flowerExpressPolicy(form) : ZONE_PROMISE_COPY.flowerPick;
+/** Lời hứa Hoa theo giờ: còn khung hôm nay thì "Hoả tốc…", hết khung, hôm nay nghỉ hoặc chưa biết giờ (`now` null) thì "Chọn giờ giao". */
+export function flowerPromise(form: ZonePromiseForm, now: Date | null | undefined, off?: DaysOff | null): string {
+  return now && flowerExpressAvailable(now, off) ? flowerExpressPolicy(form) : ZONE_PROMISE_COPY.flowerPick;
+}
+
+const flowerDayOffText = (date: string) => `Ngày ${dayMonth(date)} nghỉ giao hoa. Bạn chọn ngày khác nhé.`;
+
+/**
+ * Dòng nhắc dưới khung giờ hoa theo ngày khách vừa chọn: ngày nghỉ thì mời đổi ngày (ô ngày của trình duyệt không khoá được từng ngày); hôm nay thì
+ * đếm ngược khung hoả tốc hoặc báo hết khung. Ngày khác, hay chưa chọn ngày, thì null.
+ */
+export function flowerDateHint(date: string, now: Date, off?: DaysOff | null): string | null {
+  if (!DATE.test(date)) return null;
+  if (isDayOff(date, off)) return flowerDayOffText(date);
+  const today = vnToday(now);
+  if (date !== today) return null;
+  const express = flowerExpressCountdown(now, off);
+  if (express.open) return express.text;
+  return `Hôm nay đã hết khung hoả tốc. Bạn chọn ngày ${isDayOff(addCalendarDays(today, 1), off) ? 'khác' : 'mai'} nhé.`;
 }
 
 /**
@@ -214,7 +233,7 @@ export function normalizeFlowerInput(input: FlowerOrderInput | null | undefined)
   };
 }
 
-export function validateFlowerOrder(input: FlowerOrderInput, now: Date = new Date()): FlowerOrderResult {
+export function validateFlowerOrder(input: FlowerOrderInput, now: Date = new Date(), off?: DaysOff | null): FlowerOrderResult {
   const errors: Partial<Record<FlowerOrderField, string>> = {};
   const card = (input.cardMessage ?? '').replace(INVISIBLE_CARD, '').replace(/\r\n/g, '\n').trim();
   if ([...card].length > CARD_MESSAGE_MAX) errors.cardMessage = `Lời chúc tối đa ${CARD_MESSAGE_MAX} ký tự.`;
@@ -235,7 +254,8 @@ export function validateFlowerOrder(input: FlowerOrderInput, now: Date = new Dat
   const date = input.deliveryDate ?? '';
   if (!DATE.test(date) || Number.isNaN(Date.parse(`${date}T00:00:00Z`)) || new Date(`${date}T00:00:00Z`).toISOString().slice(0, 10) !== date) errors.deliveryDate = 'Chọn ngày giao hoa.';
   else if (date < vnToday(now)) errors.deliveryDate = 'Ngày giao không được ở quá khứ.';
-  else if (date > addDays(vnToday(now), FLOWER_MAX_DAYS_AHEAD)) errors.deliveryDate = `Chỉ nhận đặt hoa trước tối đa ${FLOWER_MAX_DAYS_AHEAD} ngày.`;
+  else if (date > addCalendarDays(vnToday(now), FLOWER_MAX_DAYS_AHEAD)) errors.deliveryDate = `Chỉ nhận đặt hoa trước tối đa ${FLOWER_MAX_DAYS_AHEAD} ngày.`;
+  else if (isDayOff(date, off)) errors.deliveryDate = flowerDayOffText(date);
   else if (!errors.deliverySlot && !flowerSlotAvailable(date, slot, now)) errors.deliverySlot = 'Khung giờ này đã qua hoặc không đủ thời gian chuẩn bị. Chọn khung muộn hơn hoặc ngày khác.';
 
   if (Object.keys(errors).length > 0) return { ok: false, errors };

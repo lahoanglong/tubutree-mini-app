@@ -113,6 +113,27 @@ describe('partner-programs (luật thuần)', () => {
     ).toBe(vn('2027-01-03').toISOString());
   });
 
+  it('ngày nghỉ của khu: ngày giao nhảy sang ngày mở kế tiếp, mỗi khu theo ngày nghỉ của mình', () => {
+    const now = new Date('2026-12-31T03:00:00+07:00');
+    const off = { dates: ['2027-01-01'], weekdays: [] };
+    expect(programDeliveryDate('food', now, '21:00', { food: off })).toBe('2027-01-02');
+    expect(programDeliveryDate('flower', now, '21:00', { flower: off })).toBe('2027-01-02');
+    expect(programDeliveryDate('flower', now, '21:00', { food: off })).toBe('2027-01-01');
+    expect(deliveryOfRunAt(runAtOfDelivery('2027-01-01'), off)).toBe('2027-01-02');
+  });
+
+  it('kỳ kế khi có ngày nghỉ: nghỉ ngắn thì giữ nhịp cũ; nghỉ dài hơn một nhịp thì không dồn hai đơn vào một ngày', () => {
+    const at = (s: string) => new Date(`${s}T00:00:00+07:00`);
+    const row = { nextRunAt: at('2027-02-04'), retryCount: 0, intervalWeeks: 1 };
+    const short = { dates: ['2027-02-05'], weekdays: [] };
+    expect(programNextRunAt(row, at('2027-02-04'), short)).toEqual(programNextRunAt(row, at('2027-02-04')));
+    // Nghỉ 05/02 tới 14/02: kỳ giao 05/02 và 12/02 đều dồn sang 15/02, nên kỳ kế là kỳ giao 19/02.
+    const tet = { dates: Array.from({ length: 10 }, (_, i) => `2027-02-${String(5 + i).padStart(2, '0')}`), weekdays: [] };
+    expect(deliveryOfRunAt(row.nextRunAt, tet)).toBe('2027-02-15');
+    expect(programNextRunAt(row, at('2027-02-04'), tet)).toEqual(at('2027-02-18'));
+    expect(programNextRunAt(row, at('2027-02-04'), { dates: [], weekdays: [] })).toEqual(at('2027-02-11'));
+  });
+
   it('U1: phí giao một đơn kỳ: phí gian hàng, chưa đặt thì phí mặc định, miễn từ ngưỡng tiền hàng trước giảm', () => {
     expect(
       programShippingFee({ shippingFee: 30_000, freeShipFrom: 300_000 }, 25_000, 105_000),

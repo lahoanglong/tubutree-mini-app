@@ -1,4 +1,4 @@
-import { zoneDeliveryNotes, zonesInCart, type DeliveryZone } from '@tubutree/shared-types';
+import { zoneDeliveryNotes, zonesInCart, type DeliveryZone, type ZoneDaysOff } from '@tubutree/shared-types';
 import { usePublicConfig } from '../hooks/use-public-config';
 import { useServerNow } from '../hooks/use-server-now';
 import type { PublicConfig } from '../services/shop-api';
@@ -29,12 +29,12 @@ export function ZoneDeliveryNotes({ lines }: { lines: readonly ZoneLine[] }) {
   const cfg = usePublicConfig();
   const zones = visibleDeliveryZones(lines, cfg);
   if (zones.length === 0) return null;
-  return <Notes zones={zones} cutoff={cfg.zoneCutoff ?? null} />;
+  return <Notes zones={zones} cutoff={cfg.zoneCutoff ?? null} daysOff={cfg.zoneDaysOff} />;
 }
 
-function Notes({ zones, cutoff }: { zones: DeliveryZone[]; cutoff: string | null }) {
+function Notes({ zones, cutoff, daysOff }: { zones: DeliveryZone[]; cutoff: string | null; daysOff?: ZoneDaysOff }) {
   const now = useServerNow();
-  const notes = zoneDeliveryNotes(zones, { cutoff, now, vnMinutes: vnMinutesOf(now) });
+  const notes = zoneDeliveryNotes(zones, { cutoff, daysOff, now, vnMinutes: vnMinutesOf(now) });
   return (
     <ul
       data-testid="zone-delivery-notes"

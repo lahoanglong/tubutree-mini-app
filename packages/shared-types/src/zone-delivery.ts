@@ -1,5 +1,6 @@
 import { isChodeliProduct } from './food-zone';
 import { flowerExpressCountdown, flowerExpressOpenAt, isFlowerProductSlug } from './flower-zone';
+import { dayMonth, foodDeliveryFor, foodShiftedDay, FOOD_CUTOFF_DEFAULT, hasDaysOff, isDayOff, type DaysOff, type ZoneDaysOff } from './zone-days-off';
 import { flowerExpressPolicy, formatMinutesLeft, ZONE_PROMISE_COPY } from './zone-promise-copy';
 
 /**
@@ -25,9 +26,6 @@ export const HCM_PROVINCE_CODES: readonly string[] = ['79', '129'];
 const HCM_PROVINCE_RE = new RegExp(`(^|\\D)(${HCM_PROVINCE_CODES.join('|')})$`);
 /** Mã phường (đã chuẩn hoá hay viết tay: hoa/thường, có hoặc không gạch dưới) thuộc mã tỉnh TP.HCM: `84_VN7926740`, `84_VN129100`. */
 export const isHcmWardCode = (code: string | null | undefined): boolean => new RegExp(`^84VN(${HCM_PROVINCE_CODES.join('|')})\\d+$`).test((code ?? '').trim().toUpperCase().replace(/_/g, ''));
-
-/** Giờ chốt đơn Thực phẩm do chủ chốt 09/12 (giờ Việt Nam): đặt trước giờ này giao ngày mai, quá giờ thì cộng thêm một ngày. */
-export const FOOD_CUTOFF_DEFAULT = '21:00';
 
 /**
  * Mã tỉnh 79 sau sáp nhập 2025 còn gồm Bình Dương cũ và Bà Rịa-Vũng Tàu cũ (kể cả Côn Đảo), nơi hai khu KHÔNG giao (chủ chốt 09/12: chỉ TP.HCM cũ,
@@ -110,19 +108,28 @@ export function zoneScopeNote(zones: readonly DeliveryZone[]): string | null {
 /**
  * Dòng chữ lịch giao cho khách theo khu có trong giỏ. Thực phẩm: đặt trước giờ chốt thì giao ngày mai, quá giờ chốt thì nói rõ giao ngày kia.
  * Hoa: giao hoả tốc trong ngày hoặc chọn ngày giờ. `cutoff` HH:MM giờ Việt Nam; `nowHour`/`nowMinute` là giờ Việt Nam hiện tại.
+ * `daysOff`: ngày nghỉ giao của từng khu; chưa biết ngày hôm nay (`now` thiếu) mà khu có ngày nghỉ thì không hứa "mai giao".
  */
-export function zoneDeliveryNotes(zones: readonly DeliveryZone[], opts: { cutoff?: string | null; vnMinutes?: number; now?: Date } = {}): string[] {
+export function zoneDeliveryNotes(zones: readonly DeliveryZone[], opts: { cutoff?: string | null; vnMinutes?: number; now?: Date; daysOff?: ZoneDaysOff | null } = {}): string[] {
   const notes: string[] = [];
   if (zones.length > 0) notes.push(ZONE_HCM_ONLY_LABEL);
   if (zones.includes('food') && opts.now) {
-    notes.push(`Thực phẩm: ${foodCutoffCountdown(opts.now, opts.cutoff).text}`);
+    notes.push(`Thực phẩm: ${foodCutoffCountdown(opts.now, opts.cutoff, opts.daysOff?.food).text}`);
   } else if (zones.includes('food')) {
     const cutoff = /^\d{2}:\d{2}$/.test(opts.cutoff ?? '') ? (opts.cutoff as string) : FOOD_CUTOFF_DEFAULT;
     const [h, m] = cutoff.split(':').map(Number) as [number, number];
     const past = typeof opts.vnMinutes === 'number' && opts.vnMinutes >= h * 60 + m;
-    notes.push(past ? `Thực phẩm: đã quá giờ chốt ${cutoff}, giao ngày kia` : `Thực phẩm: ${FOOD_NEXT_DAY_LABEL} (trước ${cutoff})`);
+    notes.push(
+      hasDaysOff(opts.daysOff?.food)
+        ? `Thực phẩm: chốt đơn ${cutoff} mỗi ngày`
+        : past
+          ? `Thực phẩm: đã quá giờ chốt ${cutoff}, giao ngày kia`
+          : `Thực phẩm: ${FOOD_NEXT_DAY_LABEL} (trước ${cutoff})`,
+    );
   }
-  if (zones.includes('flower') && opts.now) {
+  if (zones.includes('flower') && opts.now && isDayOff(vnDateOf(opts.now), opts.daysOff?.flower)) {
+    notes.push('Hoa tươi: hôm nay nghỉ giao, chọn ngày, giờ tặng');
+  } else if (zones.includes('flower') && opts.now) {
     const c = flowerExpressCountdown(opts.now);
     notes.push(c.open ? `Hoa tươi: ${c.text}` : 'Hoa tươi: hôm nay đã hết khung hoả tốc, chọn ngày, giờ tặng');
   } else if (zones.includes('flower')) {
@@ -140,27 +147,7 @@ export function zoneDeliveryNotes(zones: readonly DeliveryZone[], opts: { cutoff
   return notes;
 }
 
-export interface FoodDelivery {
-  /** Ngày giao dự kiến, YYYY-MM-DD theo giờ Việt Nam. */
-  date: string;
-  /** Giờ chốt đã áp (HH:MM). */
-  cutoff: string;
-  /** Đặt sau giờ chốt: ngày giao lùi thêm một ngày so với "mai". */
-  afterCutoff: boolean;
-}
-
-/**
- * Ngày giao của đơn Thực phẩm (chủ chốt 09/12): đặt trước giờ chốt hôm nay thì giao NGÀY MAI (D+1), từ giờ chốt trở đi thì giao ngày kia. Máy chủ tính lúc đặt đơn
- * (không tin ngày khách gửi). Chưa tính Chủ nhật hay ngày lễ: chủ chưa chốt. `cutoff` sai khuôn thì dùng 21:00.
- */
-export function foodDeliveryFor(now: Date, cutoff?: string | null): FoodDelivery {
-  const cut = /^([01]\d|2[0-3]):[0-5]\d$/.test(cutoff ?? '') ? (cutoff as string) : FOOD_CUTOFF_DEFAULT;
-  const [h, m] = cut.split(':').map(Number) as [number, number];
-  const vn = new Date(now.getTime() + 7 * 3_600_000);
-  const afterCutoff = vn.getUTCHours() * 60 + vn.getUTCMinutes() >= h * 60 + m;
-  const day = new Date(Date.UTC(vn.getUTCFullYear(), vn.getUTCMonth(), vn.getUTCDate() + (afterCutoff ? 2 : 1)));
-  return { date: day.toISOString().slice(0, 10), cutoff: cut, afterCutoff };
-}
+const vnDateOf = (now: Date) => new Date(now.getTime() + 7 * 3_600_000).toISOString().slice(0, 10);
 
 /**
  * Khu của một SẢN PHẨM để vẽ nhãn "Chỉ giao TP.HCM" trên thẻ và trang chi tiết (hoa theo slug `lveb-`, thực phẩm theo thương hiệu Chodeli hoặc SKU CDL-).
@@ -180,28 +167,30 @@ export interface FoodCountdown {
   /** Phút còn lại tới giờ chốt (0 khi đã chốt). */
   minutesLeft: number;
   cutoff: string;
-  /** Ngày giao dự kiến cho đơn đặt NGAY BÂY GIỜ (YYYY-MM-DD): mai nếu còn trước giờ chốt, ngày kia nếu đã quá. */
+  /** Ngày giao dự kiến cho đơn đặt NGAY BÂY GIỜ (YYYY-MM-DD): mai nếu còn trước giờ chốt, ngày kia nếu đã quá, rồi nhảy qua ngày nghỉ. */
   date: string;
   /** Câu hiển thị sẵn cho khách. */
   text: string;
 }
 
-const ddmm = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
-
 /**
  * Đếm ngược tới giờ chốt Thực phẩm theo GIỜ VIỆT NAM (UTC+7, không có giờ mùa hè), không phụ thuộc múi giờ máy khách. Quá giờ chốt thì tự chuyển sang ngày kia (D+2).
  * Phút làm tròn LÊN (còn 1 giây vẫn nói "1 phút") để không nói "0 phút" khi còn đặt được.
  */
-export function foodCutoffCountdown(now: Date, cutoff?: string | null): FoodCountdown {
-  const d = foodDeliveryFor(now, cutoff);
+export function foodCutoffCountdown(now: Date, cutoff?: string | null, off?: DaysOff | null): FoodCountdown {
+  const d = foodDeliveryFor(now, cutoff, off);
+  const shifted = foodShiftedDay(now, cutoff, off);
   const [h, m] = d.cutoff.split(':').map(Number) as [number, number];
   const vn = new Date(now.getTime() + 7 * 3_600_000);
   const secondsIntoDay = vn.getUTCHours() * 3600 + vn.getUTCMinutes() * 60 + vn.getUTCSeconds();
   const secondsLeft = h * 3600 + m * 60 - secondsIntoDay;
   const open = !d.afterCutoff && secondsLeft > 0;
   const minutesLeft = open ? Math.ceil(secondsLeft / 60) : 0;
-  const text = open
-    ? `Đặt trong ${formatMinutesLeft(minutesLeft)} nữa để giao ngày mai (${ddmm(d.date)}) · chốt ${d.cutoff}`
-    : `Đã quá giờ chốt ${d.cutoff} · đơn đặt bây giờ giao ngày kia (${ddmm(d.date)})`;
+  // Ngày giao bị ngày nghỉ dời: đặt trước hay sau giờ chốt có thể ra cùng một ngày, nên không đếm ngược để giục.
+  const text = shifted
+    ? `${open ? 'Ngày mai nghỉ giao' : `Đã quá giờ chốt ${d.cutoff}`} · đơn đặt bây giờ giao ngày ${shifted}`
+    : open
+      ? `Đặt trong ${formatMinutesLeft(minutesLeft)} nữa để giao ngày mai (${dayMonth(d.date)}) · chốt ${d.cutoff}`
+      : `Đã quá giờ chốt ${d.cutoff} · đơn đặt bây giờ giao ngày kia (${dayMonth(d.date)})`;
   return { open, minutesLeft, cutoff: d.cutoff, date: d.date, text };
 }

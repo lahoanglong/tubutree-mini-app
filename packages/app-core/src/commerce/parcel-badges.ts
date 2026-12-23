@@ -1,4 +1,4 @@
-import { flowerPromise, foodDeliveryFor, ZONE_PROMISE_COPY, zonesInCart } from '@tubutree/shared-types';
+import { dayMonth, flowerPromise, foodDeliveryFor, foodShiftedDay, ZONE_PROMISE_COPY, zonesInCart, type ZoneDaysOff } from '@tubutree/shared-types';
 import { fillTemplate } from '../copy-template';
 
 /**
@@ -75,25 +75,26 @@ export interface ParcelContext {
   now?: Date | null;
   /** Giờ chốt Thực phẩm HH:MM (cấu hình công khai `zoneCutoff`). */
   cutoff?: string | null;
+  /** Ngày nghỉ giao của từng khu (cấu hình công khai `zoneDaysOff`). */
+  daysOff?: ZoneDaysOff | null;
   /** Khu Thực phẩm đang bật công khai (Mini App: `foodZone`); false thì kiện thực phẩm bỏ badge ngày giao, vẫn giữ "Chỉ TP.HCM". Mặc định bật. */
   foodOn?: boolean;
 }
 
-const dm = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
-
 function foodBadge(ctx: ParcelContext): ParcelBadge {
-  const d = foodDeliveryFor(ctx.now ?? new Date(0), ctx.cutoff);
+  const off = ctx.daysOff?.food;
+  const d = foodDeliveryFor(ctx.now ?? new Date(0), ctx.cutoff, off);
   // Không có giờ thật: nói theo giờ chốt (đúng với mọi lúc trước giờ chốt), không đoán ngày.
   const text =
-    ctx.now && d.afterCutoff
-      ? parcelCopy('foodLater', { date: dm(d.date) })
+    ctx.now && (d.afterCutoff || foodShiftedDay(ctx.now, ctx.cutoff, off))
+      ? parcelCopy('foodLater', { date: dayMonth(d.date) })
       : parcelCopy('foodNextDay', { cutoff: d.cutoff });
   return { key: 'food', text, tone: 'success' };
 }
 
-// Chưa biết giờ (lượt dựng đầu ở máy chủ) hay hôm nay hết khung kịp: không hứa hoả tốc.
-function flowerBadge(now: Date | null | undefined): ParcelBadge {
-  return { key: 'flower', text: flowerPromise('short', now), tone: 'success' };
+// Chưa biết giờ (lượt dựng đầu ở máy chủ), hôm nay nghỉ hay hết khung kịp: không hứa hoả tốc.
+function flowerBadge(ctx: ParcelContext): ParcelBadge {
+  return { key: 'flower', text: flowerPromise('short', ctx.now, ctx.daysOff?.flower), tone: 'success' };
 }
 
 /** Đầu một kiện: tên + badge lịch giao theo khu của các dòng trong kiện. */
@@ -126,7 +127,7 @@ export function parcelHeadView(
   const badges: ParcelBadge[] = [];
   // Cờ khu Thực phẩm tắt (hay cấu hình chưa về) chỉ bỏ ngày giao; dòng Thực phẩm vẫn chỉ giao TP.HCM (máy chủ chặn đơn ngoài TP.HCM theo dòng).
   if (zones.includes('food') && ctx.foodOn !== false) badges.push(foodBadge(ctx));
-  if (zones.includes('flower')) badges.push(flowerBadge(ctx.now));
+  if (zones.includes('flower')) badges.push(flowerBadge(ctx));
   badges.push({ key: 'hcm', text: parcelCopy('hcmOnly'), tone: 'neutral' });
   return { name, blocked: false, badges };
 }

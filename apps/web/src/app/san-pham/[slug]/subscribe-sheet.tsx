@@ -12,7 +12,7 @@ import {
   type programOfferFor,
   type SubscriptionPaymentMethod,
 } from '@tubutree/app-core/api/subscriptions';
-import { CARD_MESSAGE_MAX, FLOWER_DELIVERY_SLOTS, foodDeliveryFor } from '@tubutree/shared-types';
+import { CARD_MESSAGE_MAX, dayMonth, FLOWER_DELIVERY_SLOTS, foodDeliveryFor, isDayOff, nextOpenDay } from '@tubutree/shared-types';
 import { Sheet } from '@/components/ui/sheet';
 import { Field } from '@/components/ui/field';
 import { LineItemSkeleton } from '@/components/ui/skeleton';
@@ -170,13 +170,16 @@ export function SubscribeSheet({
   }, [addressId, defaultAddr, addrQ.isSuccess, addrQ.data]);
 
   const range = startDateRange();
-  // Gói chương trình: ngày GIAO kỳ đầu, sớm nhất theo giờ chốt thực phẩm (hoa giao mai). Bỏ trống hoặc đúng ngày sớm nhất thì không gửi `startDate`
-  // để máy chủ tự chốt (qua giờ chốt giữa chừng thì ngày đoán ở đây lệch và bị từ chối 400).
-  const earliest = offer?.program === 'food' ? foodDeliveryFor(new Date(), cfg.zoneCutoff ?? null).date : range.min;
-  const programDateOk = startDate === '' || (/^\d{4}-\d{2}-\d{2}$/.test(startDate) && startDate >= earliest && startDate <= range.max);
+  // Gói chương trình: ngày GIAO kỳ đầu, sớm nhất theo giờ chốt thực phẩm (hoa giao mai), nhảy qua ngày nghỉ của khu. Bỏ trống hoặc đúng ngày sớm nhất
+  // thì không gửi `startDate` để máy chủ tự chốt (qua giờ chốt giữa chừng thì ngày đoán ở đây lệch và bị từ chối 400).
+  const daysOff = offer ? cfg.zoneDaysOff?.[offer.program] : undefined;
+  const earliest = offer?.program === 'food' ? foodDeliveryFor(new Date(), cfg.zoneCutoff ?? null, daysOff).date : nextOpenDay(range.min, daysOff);
+  const startInRange = /^\d{4}-\d{2}-\d{2}$/.test(startDate) && startDate >= earliest && startDate <= range.max;
+  const startDayOff = startInRange && isDayOff(startDate, daysOff);
+  const programDateOk = startDate === '' || (startInRange && !startDayOff);
   const dateOk = offer ? programDateOk : startMode === 'now' || isStartDateAllowed(startDate);
   const chosenStart = offer ? (startDate !== '' && startDate !== earliest ? startDate : null) : startMode === 'date' ? startDate : null;
-  const dateError = !dateOk && startDate !== '' ? (offer ? `Chọn ngày giao từ ${formatVnDate(earliest)} tới ${MAX_START_DAYS_AHEAD} ngày tới.` : `Ngày bắt đầu phải từ ngày mai tới ${MAX_START_DAYS_AHEAD} ngày tới.`) : undefined;
+  const dateError = !dateOk && startDate !== '' ? (startDayOff ? `Ngày ${dayMonth(startDate)} nghỉ giao. Bạn chọn ngày khác nhé.` : offer ? `Chọn ngày giao từ ${formatVnDate(earliest)} tới ${MAX_START_DAYS_AHEAD} ngày tới.` : `Ngày bắt đầu phải từ ngày mai tới ${MAX_START_DAYS_AHEAD} ngày tới.`) : undefined;
   const slotMissing = isFlower && slot === null;
 
   // Lời lỗi ở state riêng: `create.isError` chỉ bật sau khi `onError` (tải lại, tới 4 giây) xong, mà lời báo phải hiện ngay.

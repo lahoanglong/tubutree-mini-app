@@ -11,7 +11,7 @@ import {
 import { parseIdempotencyKey } from './idempotency-key';
 import { flowerMatchesPlaced, resolveFlowerShipment, withoutFlower } from './flower-checkout';
 import { assertZoneHcmOnly, loadZoneHcmPolicy, zoneHcmHintOf } from './zone-delivery-rules';
-import { zoneCutoffOf } from '../catalog/zone-storefronts';
+import { zoneCutoffOf, zoneDaysOffOf } from '../catalog/zone-storefronts';
 import { Prisma } from '@prisma/client';
 import {
   GIFT_WRAP_ENABLED_KEY,
@@ -666,8 +666,10 @@ export class CheckoutService {
       flowerStorefrontId: async () => (await this.prisma.storefront.findFirst({ where: { slug: FLOWER_STOREFRONT_SLUG }, select: { id: true } }))?.id ?? null,
     });
 
-    // Đơn có Thực phẩm Chợ Deli: máy chủ tính ngày giao D+1 theo giờ chốt (mặc định 21:00) và ghi vào kiện có hàng thực phẩm (`shippingAddress.food`, không thêm cột).
-    const foodDelivery = cart.items.some((l) => l.foodLine) ? foodDeliveryFor(new Date(), this.config ? await zoneCutoffOf(this.config) : null) : null;
+    // Đơn có Thực phẩm Chợ Deli: máy chủ tính ngày giao D+1 theo giờ chốt (mặc định 21:00), nhảy qua ngày nghỉ của khu, và ghi vào kiện có hàng thực phẩm (`shippingAddress.food`, không thêm cột).
+    const foodDelivery = cart.items.some((l) => l.foodLine)
+      ? foodDeliveryFor(new Date(), this.config ? await zoneCutoffOf(this.config) : null, this.config ? (await zoneDaysOffOf(this.config)).food : null)
+      : null;
     const foodLineIds = new Set(cart.items.filter((l) => l.foodLine).map((l) => l.id));
 
     // Mã "mỗi khách N lần" mà một người mở nhiều tài khoản cùng SĐT/địa chỉ (tubu-w125): chế độ report ghi báo cáo, block từ chối kèm lời nhắn bỏ mã.

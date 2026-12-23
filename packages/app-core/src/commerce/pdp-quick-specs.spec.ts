@@ -33,13 +33,13 @@ describe('PDP_SPECS_COPY', () => {
     for (const key of keys) {
       for (const { pattern, use } of FORBIDDEN_TERMS) expect(PDP_SPECS_COPY[key], `${key}: dùng "${use}"`).not.toMatch(pattern);
       expect(PDP_SPECS_COPY[key]).not.toMatch(/xuất xứ/i);
-      expect(claimsIn(pdpSpecsCopy(key, { cutoff: '21:00', lead: 2, open: '08:00', close: '20:00' })), key).toEqual([]);
+      expect(claimsIn(pdpSpecsCopy(key, { cutoff: '21:00', date: '02/01', lead: 2, open: '08:00', close: '20:00' })), key).toEqual([]);
     }
   });
   it('mỗi khoá có ngân sách và nằm trong ngân sách sau khi điền', () => {
     expect(Object.keys(PDP_SPECS_COPY_MAX).sort()).toEqual([...keys].sort());
     for (const key of keys) {
-      const text = pdpSpecsCopy(key, { cutoff: '21:00', lead: 2, open: '08:00', close: '20:00' });
+      const text = pdpSpecsCopy(key, { cutoff: '21:00', date: '02/01', lead: 2, open: '08:00', close: '20:00' });
       expect([...text].length, `${key}: "${text}"`).toBeLessThanOrEqual(PDP_SPECS_COPY_MAX[key]);
     }
   });

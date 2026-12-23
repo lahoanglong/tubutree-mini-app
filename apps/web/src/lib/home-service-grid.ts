@@ -23,13 +23,13 @@ export interface ServiceCell {
  * Lưới 8 icon dịch vụ nhanh 2x4 của Trang chủ web (kiểu sàn): Thực phẩm, Hoa tươi, Enzyme, Cẩm nang, Vườn Xanh (game), Đổi vỏ Refill, Combo, Mã giảm giá.
  * Luôn đủ 8 ô và không ô chết: khu Thực phẩm hay Hoa chưa bật cờ thì ô đó nhường chỗ cho Giờ vàng hay Mua chung (lối vào đang chạy thật).
  */
-export function serviceGridCells(cfg: Pick<PublicConfig, 'foodZone' | 'flowerZoneEnabled'>, opts: { gardenDot?: boolean; /** `false` = đã biết không có suất Giờ vàng nào có món: ô Giờ vàng nhường chỗ cho Giao định kỳ. */ flashLive?: boolean } = {}): ServiceCell[] {
+export function serviceGridCells(cfg: Pick<PublicConfig, 'foodZone' | 'flowerZoneEnabled' | 'zoneDaysOff'>, opts: { gardenDot?: boolean; /** `false` = đã biết không có suất Giờ vàng nào có món: ô Giờ vàng nhường chỗ cho Giao định kỳ. */ flashLive?: boolean } = {}): ServiceCell[] {
   // Cùng điều kiện với trang /thuc-pham (cần `foodZone`: khu bật, gian hàng Chợ Deli công khai và cờ Thực phẩm bật); nếu không bấm ô sẽ ra 404.
   const food = !!cfg.foodZone;
   const flower = cfg.flowerZoneEnabled === true;
   return [
     food
-      ? { id: 'food', label: 'Thực phẩm', ariaLabel: 'Thực phẩm giao bởi Chợ Deli, chỉ giao TP.HCM, nay đặt mai giao', href: '/thuc-pham', tint: 'sage' }
+      ? { id: 'food', label: 'Thực phẩm', ariaLabel: `Thực phẩm giao bởi Chợ Deli, chỉ giao TP.HCM${cfg.zoneDaysOff?.food ? '' : ', nay đặt mai giao'}`, href: '/thuc-pham', tint: 'sage' }
       : opts.flashLive === false
         ? { id: 'subscription', label: 'Định kỳ', ariaLabel: 'Định kỳ: giao định kỳ tiết kiệm', href: HOME_ECOSYSTEM_PILLARS.find((p) => p.id === 'subscription')!.webHref, tint: 'sage' }
         : { id: 'flash', label: 'Giờ vàng', ariaLabel: 'Giờ vàng giá tốt theo giờ', href: '/gio-vang', tint: 'amber' },

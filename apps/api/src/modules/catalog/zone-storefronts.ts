@@ -1,5 +1,18 @@
 import type { Prisma } from '@prisma/client';
-import { FOOD_PARTNER_BADGE, FULFILLMENT_PARTNER_CHODELI, isHcmWardCode } from '@tubutree/shared-types';
+import {
+  addCalendarDays,
+  FOOD_PARTNER_BADGE,
+  FULFILLMENT_PARTNER_CHODELI,
+  isCalendarDate,
+  isDayOff,
+  isHcmWardCode,
+  isWeekday,
+  parseZoneDaysOff,
+  ZONE_DAYS_OFF_KEY,
+  ZONE_DAYS_OFF_MAX_DATES,
+  type DaysOff,
+  type ZoneDaysOff,
+} from '@tubutree/shared-types';
 import { CHODELI_STOREFRONT_ID_KEY } from '../integrations/chodeli/chodeli-flags';
 
 /**
@@ -77,6 +90,7 @@ export const ZONE_JSON_RULES: Record<string, (value: unknown) => string | null> 
     return null;
   },
   [ZONE_CUTOFF_KEY]: (value) => (value === '' || (typeof value === 'string' && HHMM.test(value)) ? null : 'phải là giờ dạng HH:MM (00:00–23:59) hoặc để trống'),
+  [ZONE_DAYS_OFF_KEY]: (value) => zoneDaysOffProblem(value),
 };
 
 /**
@@ -128,6 +142,47 @@ export async function zoneCutoffOf(config: { get<T>(key: string, fallback?: T): 
   if ((await config.get<unknown>(ZONES_ENABLED_KEY, false)) !== true) return null;
   const v = await config.get<unknown>(ZONE_CUTOFF_KEY, '');
   return typeof v === 'string' && HHMM.test(v) ? v : null;
+}
+
+/** Ngày nghỉ giao của hai khu. MỘT hàm cho cấu hình công khai, đặt đơn và gói định kỳ, nên ngày web nói khớp ngày máy chủ lưu. */
+export async function zoneDaysOffOf(config: { get<T>(key: string, fallback?: T): Promise<T> }): Promise<ZoneDaysOff> {
+  return parseZoneDaysOff(await config.get<unknown>(ZONE_DAYS_OFF_KEY, null));
+}
+
+/**
+ * Chuỗi nghỉ liền dài nhất được lưu. Thực phẩm: đơn sau giờ chốt giao D+2 rồi nhảy qua chuỗi nghỉ, mà hợp đồng Chợ Deli ERP chỉ nhận `deliveryDate` trong
+ * 14 ngày. Hoa: đơn kỳ hẹn từ ngày mai và bộ kiểm đơn hoa nhận tối đa 30 ngày.
+ */
+const MAX_CLOSURE_DAYS = { food: 12, flower: 28 } as const;
+
+function longestClosure(off: DaysOff): number {
+  let longest = 0;
+  for (const start of off.dates) {
+    let first = start;
+    while (isDayOff(addCalendarDays(first, -1), off)) first = addCalendarDays(first, -1);
+    let days = 0;
+    while (isDayOff(addCalendarDays(first, days), off)) days++;
+    longest = Math.max(longest, days);
+  }
+  return longest;
+}
+
+/** Luật ghi của `shipping.zone_days_off`: phía đọc lặng lẽ bỏ phần tử hỏng (đơn sẽ hứa giao vào ngày nghỉ), nên chặn ngay lúc admin lưu. */
+export function zoneDaysOffProblem(value: unknown): string | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return 'phải là object {"food": {"dates": [], "weekdays": []}, "flower": {"dates": [], "weekdays": []}}';
+  for (const [zone, raw] of Object.entries(value)) {
+    if (zone !== 'food' && zone !== 'flower') return `khoá lạ "${zone}": chỉ nhận food, flower`;
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return `${zone} phải là object {"dates": [], "weekdays": []}`;
+    const unknownKey = Object.keys(raw).find((k) => k !== 'dates' && k !== 'weekdays');
+    if (unknownKey) return `${zone} có khoá lạ "${unknownKey}": chỉ nhận dates, weekdays`;
+    const { dates = [], weekdays = [] } = raw as { dates?: unknown; weekdays?: unknown };
+    if (!Array.isArray(dates) || dates.length > ZONE_DAYS_OFF_MAX_DATES || !dates.every(isCalendarDate)) return `${zone}.dates phải là mảng tối đa ${ZONE_DAYS_OFF_MAX_DATES} ngày có thật dạng "YYYY-MM-DD"`;
+    if (!Array.isArray(weekdays) || !weekdays.every(isWeekday)) return `${zone}.weekdays phải là mảng thứ 0–6 (0 = Chủ nhật)`;
+    if (new Set(weekdays).size === 7) return `${zone}.weekdays không được nghỉ cả bảy ngày; muốn đóng khu thì tắt cờ của khu`;
+    const max = MAX_CLOSURE_DAYS[zone];
+    if (longestClosure({ dates, weekdays }) > max) return `${zone} nghỉ liền quá ${max} ngày; muốn nghỉ dài hơn thì tắt cờ của khu`;
+  }
+  return null;
 }
 
 export type FoodZoneConfig = { partner: typeof FULFILLMENT_PARTNER_CHODELI; badge: string };

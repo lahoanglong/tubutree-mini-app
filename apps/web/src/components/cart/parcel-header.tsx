@@ -58,6 +58,7 @@ export function ParcelHeader({
     cartHasZone,
     now,
     cutoff: cfg.zoneCutoff ?? null,
+    daysOff: cfg.zoneDaysOff,
     foodOn: !!cfg.foodZone,
   });
   if (!parcelHeadShown(groups, fulfiller, view)) return null;

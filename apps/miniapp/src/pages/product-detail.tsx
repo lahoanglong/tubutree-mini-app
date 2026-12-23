@@ -1055,6 +1055,8 @@ export default function ProductDetailPage() {
     originView,
     fulfillerKind: p.fulfiller?.kind,
     foodCutoff: config.zoneCutoff,
+    daysOff: config.zoneDaysOff,
+    now: new Date(serverNow()),
     hcmNoteShown: visibleDeliveryZones(zoneLines, config).length > 0,
   });
   const hasDetails =

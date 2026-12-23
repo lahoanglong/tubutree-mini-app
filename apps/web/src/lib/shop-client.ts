@@ -15,6 +15,7 @@ import type {
   QuantityTier,
   QuotePendingGiftDTO,
   ShippingFeeWaivedReason,
+  ZoneDaysOff,
 } from '@tubutree/shared-types';
 
 import { syncServerClock } from '@tubutree/app-core/server-clock';
@@ -253,6 +254,8 @@ export interface PublicConfig {
   giftWrapEnabled?: boolean;
   /** Khu Hoa & Quà tặng (`zones.flower_enabled`): chỉ có khoá khi bật. */
   flowerZoneEnabled?: boolean;
+  /** Ngày nghỉ giao của từng khu, cùng hàm đọc với đặt đơn. Thiếu → giao mọi ngày. */
+  zoneDaysOff?: ZoneDaysOff;
   freeshipThreshold?: number;
   /** Số ngày được đổi/trả kể từ khi nhận hàng; API cũ chưa trả thì dùng 7 như Mini App. */
   returnWindowDays?: number;

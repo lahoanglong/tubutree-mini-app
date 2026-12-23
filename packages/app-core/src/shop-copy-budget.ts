@@ -660,6 +660,7 @@ export const SHOP_COPY_MAX: Record<string, number | null> = {
   'zone.cardSpoken': null,
   'zone.cutoffOpen': null,
   'zone.cutoffClosed': null,
+  'zone.cutoffDayOff': null,
   'zone.priceSpoken': null,
   'zone.freshTitle': 20,
   'zone.freshSub': 44,

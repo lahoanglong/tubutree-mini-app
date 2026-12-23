@@ -1,4 +1,4 @@
-import { foodZoneOf, zoneCardsOf, zoneCutoffOf, type ZoneSlugLoader } from '../catalog/zone-storefronts';
+import { foodZoneOf, zoneCardsOf, zoneCutoffOf, zoneDaysOffOf, type ZoneSlugLoader } from '../catalog/zone-storefronts';
 import type { SystemConfigService } from './system-config.service';
 import { WAREHOUSE_SCHEDULE_KEY, toShippingEta, toWarehouseSchedule } from './shipping-eta';
 import { DEFAULT_PIT_WITHHOLD_PCT, DEFAULT_PIT_WITHHOLD_THRESHOLD } from '../affiliate/affiliate.service';
@@ -130,6 +130,7 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
   const zoneCards = await zoneCardsOf(config, loadZoneSlugs);
   // Cùng hàm đọc giờ chốt với đặt đơn (checkout): câu "đặt trước HH:MM, giao ngày mai" web nói và ngày giao máy chủ lưu luôn khớp.
   const zoneCutoff = await zoneCutoffOf(config);
+  const zoneDaysOff = await zoneDaysOffOf(config);
   const foodZone = await foodZoneOf(config, zoneCards);
   const [
     freeshipThreshold,
@@ -390,6 +391,7 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     // Thẻ lối vào khu hàng (TB-83): chỉ có khi `zones.enabled` bật và khu có gian hàng mở được. Cờ tắt thì KHÔNG có khoá này, phản hồi y như trước.
     ...(zoneCards.length > 0 ? { zoneCards } : {}),
   ...(zoneCutoff ? { zoneCutoff } : {}),
+    ...(zoneDaysOff.food || zoneDaysOff.flower ? { zoneDaysOff } : {}),
     ...(foodZone ? { foodZone } : {}),
     // Miniapp chỉ gọi /feed/public-preview khi cờ này true (API vẫn tự kiểm cờ và trả 404 khi tắt).
     communityPublicPreview: communityPublicPreview === true,
