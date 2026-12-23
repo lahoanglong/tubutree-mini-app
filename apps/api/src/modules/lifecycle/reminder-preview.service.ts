@@ -170,7 +170,7 @@ export class ReminderPreviewService {
         'Chưa mua lại, chưa trả hàng',
       ],
       sampleText: await this.notifications.previewBody(REORDER_CYCLE_TEMPLATE, data),
-      sampleNote: null,
+      sampleNote: flags[0]!.on ? null : 'Bản nhắc mua lại cũ đang gửi mẫu này lúc 4h, số 7 ngày tính cả khách của bản đó. Bật cờ thì bản này thay bản cũ.',
     };
   }
 
@@ -212,7 +212,7 @@ export class ReminderPreviewService {
     return {
       channel: await this.channel(REFILL_REMINDER_TEMPLATE, await this.flag(REFILL_REMINDER_ZNS_KEY)),
       sampleText: await this.notifications.previewBody(REFILL_REMINDER_TEMPLATE, data),
-      sampleNote: null,
+      sampleNote: (await this.flag(REFILL_REMINDER_ENABLED_KEY)) ? 'Số 7 ngày tính cả khách đã nhận từ bản nhắc Refill còn lại, vì hai bản dùng chung mẫu.' : null,
     };
   }
 

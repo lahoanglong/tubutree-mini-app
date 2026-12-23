@@ -342,6 +342,18 @@ describe('Xem trước tin nhắc khách quay lại (real Postgres)', () => {
     for (const secret of [u.id, u.fullName!, u.phone!, u.referralCode]) expect(body).not.toContain(secret);
   });
 
+  it('ghi chú bản cũ đang gửi cùng mẫu: có khi cờ bản mới tắt, hết khi bật', async () => {
+    const notes = async () => new Map((await preview.list()).map((i) => [i.key, i.sampleNote]));
+    const off = await notes();
+    expect(off.get('cart')).toContain('Bản nhắc giỏ cũ');
+    expect(off.get('reorder_cycle')).toContain('Bản nhắc mua lại cũ');
+    expect(off.get('refill_21d')).toBeNull();
+    for (const k of ['remarketing.cart_recovery_safe_enabled', 'retention.reorder_cycle_enabled', 'retention.refill_21d_reminder_enabled']) values[k] = true;
+    const on = await notes();
+    expect([on.get('cart'), on.get('reorder_cycle')]).toEqual([null, null]);
+    expect(on.get('refill_smart')).toContain('dùng chung mẫu');
+  });
+
   it('hàm chọn người lỡ ghi thì Postgres từ chối, không có dòng nào', async () => {
     const u = await user();
     const writes = {
