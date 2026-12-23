@@ -5963,3 +5963,40 @@ model ZaloOaFollower {
   @@index([oaUserId])
   @@map("zalo_oa_followers")
 }
+
+/// Một lần nhập số liệu tìm kiếm Google cho một kỳ. Nhập lại cùng loại và cùng kỳ thì thay dòng cũ.
+model SearchStatImport {
+  id           String       @id @default(cuid())
+  /// PAGE hoặc QUERY (`SearchStatKind`). Để chữ thay vì enum: nguồn sau này thêm cách chia mà không phải đổi bảng.
+  kind         String       @db.VarChar(16)
+  fromDate     DateTime     @db.Date
+  toDate       DateTime     @db.Date
+  /// Nơi lấy số: CSV (tệp admin tải lên).
+  source       String       @db.VarChar(16)
+  /// Nguồn có thể đã cắt bớt dòng: trang vắng mặt là chưa biết, không phải 0.
+  truncated    Boolean      @default(false)
+  importedById String?
+  importedAt   DateTime     @default(now())
+  rows         SearchStat[]
+
+  @@unique([kind, toDate, fromDate])
+  @@map("search_stat_imports")
+}
+
+/// Số liệu một trang hoặc một truy vấn trong kỳ của `SearchStatImport`.
+model SearchStat {
+  importId    String
+  import      SearchStatImport @relation(fields: [importId], references: [id], onDelete: Cascade)
+  /// "/cam-nang/x" với tubutree.com, "blog.tubutree.com/…" với tên miền con; rỗng khi không chia theo trang.
+  page        String           @default("") @db.VarChar(400)
+  /// Rỗng khi không chia theo truy vấn.
+  query       String           @default("") @db.VarChar(200)
+  impressions Int
+  clicks      Int
+  /// clicks / impressions, từ 0 đến 1; tính lại sau khi gộp địa chỉ, không lấy số làm tròn của Google.
+  ctr         Float
+  position    Float
+
+  @@id([importId, page, query])
+  @@map("search_stats")
+}

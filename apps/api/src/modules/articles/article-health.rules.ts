@@ -94,8 +94,36 @@ const stripMarks = (key: string): string => key.replace(/\p{M}/gu, '').replace(/
 /** Số từ liền nhau chung để coi hai từ khoá là gần chủ đề (cùng mức với phép so từ khoá blog cũ). */
 const NEAR_WORDS = 3;
 
-/** Từ mở đầu chung của mọi bài hướng dẫn: không nói bài về chuyện gì nên không tính khi so gần chủ đề. */
-const GENERIC_WORDS: ReadonlySet<string> = new Set(keywordWords('cách hướng dẫn mẹo gợi ý các những'));
+/**
+ * Cụm đứng được trong từ khoá của mọi chủ đề: không nói bài về chuyện gì nên không tính khi so gần chủ đề. Từ có nghĩa khác khi đứng riêng
+ * ("bao bì", "không dầu", "giá đỗ") chỉ được liệt kê trong cụm.
+ */
+const GENERIC_PHRASES: readonly string[] = [
+  ...['cách', 'hướng dẫn', 'mẹo', 'gợi ý', 'các', 'những', 'chọn', 'cho', 'nên', 'top', 'review'],
+  ...['cách làm', 'tự làm', 'làm sao', 'làm sao để', 'làm thế nào', 'làm thế nào để', 'vì sao', 'tại sao', 'bí quyết', 'kinh nghiệm', 'phân biệt'],
+  ...['dấu hiệu', 'nhận biết', 'dấu hiệu nhận biết', 'công dụng', 'công dụng của', 'tác dụng', 'tác dụng của', 'lợi ích', 'lợi ích của'],
+  ...['loại nào', 'loại nào tốt', 'loại nào tốt nhất', 'nào tốt', 'nào tốt nhất', 'tốt nhất', 'hiện nay', 'là gì', 'như thế nào', 'thế nào', 'bao lâu', 'có nên'],
+  ...['có tốt không', 'có an toàn không', 'có hại không', 'có hiệu quả không', 'được không', 'có được không', 'nên mua', 'mua ở đâu', 'ở đâu', 'ở đâu tốt', 'uy tín'],
+  ...['giá bao nhiêu', 'bao nhiêu tiền', 'bao nhiêu', 'giá rẻ', 'tại nhà', 'ở nhà', 'đơn giản', 'hiệu quả', 'an toàn', 'đúng cách', 'nhanh chóng'],
+];
+const phraseKeys = GENERIC_PHRASES.map((p) => keywordWords(p).join(' '));
+const GENERIC: ReadonlySet<string> = new Set(phraseKeys);
+/** Cho từ khoá gõ không dấu. Không dùng cho từ khoá có dấu: "chọn" và "chồn" bỏ dấu là một. */
+const GENERIC_BARE: ReadonlySet<string> = new Set(phraseKeys.map(stripMarks));
+const GENERIC_MAX_WORDS = Math.max(...phraseKeys.map((k) => k.split(' ').length));
+
+/** Bỏ các cụm chung, cụm dài trước. */
+function topicWords(words: readonly string[]): string[] {
+  const generic = words.every((w) => w === stripMarks(w)) ? GENERIC_BARE : GENERIC;
+  const out: string[] = [];
+  for (let i = 0; i < words.length; ) {
+    let n = Math.min(GENERIC_MAX_WORDS, words.length - i);
+    while (n > 0 && !generic.has(words.slice(i, i + n).join(' '))) n--;
+    if (n === 0) out.push(words[i]!);
+    i += n || 1;
+  }
+  return out;
+}
 
 const byStrength = (a: HealthInput, b: HealthInput): number =>
   b.longOrders - a.longOrders || (b.recentClicks ?? 0) - (a.recentClicks ?? 0) || b.recentViews - a.recentViews || b.ageDays - a.ageDays || (a.id < b.id ? -1 : 1);
@@ -135,21 +163,23 @@ function keywordIndex(rows: readonly HealthInput[], t: HealthThresholds) {
   for (const row of sorted) if (keyOf(row.id) !== '') push(groups, groupKey(row.id), row);
   const same = (row: HealthInput): HealthInput[] => groups.get(groupKey(row.id)) ?? [row];
 
-  const runsOf = (id: string): Set<string> => {
-    const w = words.get(id)!.filter((x) => !GENERIC_WORDS.has(x));
-    return new Set(w.slice(NEAR_WORDS - 1).map((_, i) => w.slice(i, i + NEAR_WORDS).join(' ')));
+  // Tiếng Việt đặt danh từ chính ở đầu ("kem chống nắng cho trẻ sơ sinh"): chỉ so cụm đầu, vì cụm sau là đối tượng hay câu hỏi mà mọi chủ đề đều dùng.
+  const topicOf = (id: string): string | null => {
+    const w = topicWords(words.get(id)!);
+    return w.length < NEAR_WORDS ? null : w.slice(0, NEAR_WORDS).join(' ');
   };
   // Chỉ bài đứng vững mới nhận bài khác: không gộp vào bài mới, bài cũng đang chết, hay bài sắp gộp vào bài khác.
   const hosts = new Map<string, HealthInput>();
   for (const row of sorted) {
     if (!isMature(row) || isDead(row, t) || same(row).find(isMature) !== row) continue;
-    for (const run of runsOf(row.id)) if (!hosts.has(run)) hosts.set(run, row);
+    const topic = topicOf(row.id);
+    if (topic !== null && !hosts.has(topic)) hosts.set(topic, row);
   }
   return {
     /** Mọi bài cùng từ khoá chính, kể cả chính nó, bài mạnh trước. */
     same,
     /** Bài mạnh nhất đang đứng vững có từ khoá gần chủ đề. */
-    near: (row: HealthInput): HealthInput | null => [...runsOf(row.id)].flatMap((run) => hosts.get(run) ?? []).sort(byStrength)[0] ?? null,
+    near: (row: HealthInput): HealthInput | null => hosts.get(topicOf(row.id) ?? '') ?? null,
   };
 }
 
