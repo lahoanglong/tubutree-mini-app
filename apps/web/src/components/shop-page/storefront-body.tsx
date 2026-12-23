@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo, useRef, useState, type ReactNode } from 'react';
+import Link from 'next/link';
 import { Sparkles } from 'lucide-react';
 import { planShopSections, publicTier, shopTabs, uniqueShopProducts, type ShopTabKey } from '@tubutree/app-core/commerce/shop-page';
 import { shopStats } from '@tubutree/app-core/commerce/shop-stats';
@@ -10,12 +11,12 @@ import type { ProductCard as ProductCardData, StorefrontCollection, StorefrontDe
 import { StorefrontAction } from '@/components/affiliate/storefront-owner';
 import { StoreLayout } from '@/components/layouts/store-layout';
 import { Badge } from '@/components/mini/badge';
-import { ProductGrid } from '@/components/mini/product-grid';
 import { SegmentedTabs } from '@/components/mini/segmented-tabs';
 import { ShopHeader } from '@/components/mini/shop-header';
 import { ShopSection, type ShopSectionItem } from '@/components/mini/shop-section';
 import { ShopStatsRow } from '@/components/mini/shop-stats-row';
 import { ShopTopBar } from '@/components/mini/shop-top-bar';
+import { productHref } from '@/lib/product-href';
 import { useShallowTab } from '@/lib/use-shallow-tab';
 import { Text } from '@/components/mini/text';
 import { TierBadge } from '@/components/mini/tier-badge';
@@ -151,11 +152,17 @@ export function StorefrontBody({ storefront: sf, head: { collections, stats, fir
                 ))}
               </div>
             )}
-            {/* Trang đầu của tab Sản phẩm có sẵn trong HTML (đang ẩn) để máy tìm kiếm có liên kết thật tới món; `hidden` nên ảnh lười không tải. */}
+            {/* Món của trang đầu tab Sản phẩm có sẵn trong HTML để máy tìm kiếm có liên kết thật; chỉ tên, vì thẻ đầy đủ nặng gần 6 KB mỗi món và còn hỏi giá thành viên. */}
             {tab === 'shop' && firstCards && (
-              <div hidden data-testid="shop-products-prerender">
-                <ProductGrid items={firstCards.items} variant="grid" shelf="storefront" />
-              </div>
+              <ul hidden data-testid="shop-products-prerender">
+                {firstCards.items.map((p) => (
+                  <li key={p.id}>
+                    <Link href={productHref(p.slug, undefined, p.pinnedVariationId)} prefetch={false}>
+                      {p.name}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
             )}
             {tab === 'products' && (
               <ShopProductsTab

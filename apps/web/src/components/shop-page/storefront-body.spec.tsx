@@ -82,6 +82,10 @@ describe('trang gian hàng lớn: máy chủ chỉ gửi phần đầu', () => {
     box.innerHTML = renderToStaticMarkup(<QueryClientProvider client={new QueryClient()}>{page}</QueryClientProvider>);
     const hrefs = Array.from(box.querySelectorAll('a[href^="/san-pham/"]')).map((a) => a.getAttribute('href')!.replace('/san-pham/', ''));
     expect(hrefs).toEqual(expect.arrayContaining(names(1, 20)));
+    const list = box.querySelector('[data-testid="shop-products-prerender"]')!;
+    expect(list.hasAttribute('hidden')).toBe(true);
+    expect(Array.from(list.querySelectorAll('a')).every((a) => a.textContent!.trim() !== '')).toBe(true);
+    expect(list.querySelectorAll('img, button, svg')).toHaveLength(0);
     expect(JSON.stringify(page).match(/"slug":"sp-/g)!.length).toBeLessThan(80);
   });
 
