@@ -3,6 +3,7 @@ import { PACKING_PHOTOS_ENABLED_KEY } from '../system-config/packing-photos';
 import { MAX_TTL_HOURS, MIN_TTL_HOURS, PENDING_PAYMENT_TTL_KEY } from '../orders/pending-payment-expiry.cron';
 import { FLASH_HOLD_MINUTES_KEY, MAX_FLASH_HOLD_MINUTES, MIN_FLASH_HOLD_MINUTES } from '../orders/pending-payment-ttl';
 import { FLASH_ADMISSION_CAP_KEY, FLASH_ADMISSION_ENABLED_KEY, MAX_FLASH_ADMISSION_CAP } from '../flash-sale/flash-admission';
+import { PARTNER_TRANSFER_ENABLED_KEY, PARTNER_TRANSFER_SLUGS_KEY, PARTNER_TRANSFER_SUPPORTED_SLUGS } from '../checkout/partner-transfer';
 import { STAFF_PERMISSIONS } from '../../common/staff-permissions';
 import { QA_CUSTOMER_ANSWERS_KEY, QA_EXPERT_GROUPS_KEY } from '../feed/product-questions.service';
 import { deadConfigKeyReason } from '../system-config/dead-config-keys';
@@ -146,6 +147,15 @@ function assertZaloTesterIds(key: string, v: unknown) {
   if (!Array.isArray(v) || v.length > ZALO_LINK_TESTER_IDS_MAX) throw fail(key, `phải là danh sách tối đa ${ZALO_LINK_TESTER_IDS_MAX} mã tài khoản.`);
   if (v.some((id) => typeof id !== 'string' || !ZALO_LINK_TESTER_ID.test(id))) throw fail(key, 'mỗi mã tài khoản dài 1–64 ký tự, chỉ gồm chữ, số, _ và -.');
   if (new Set(v).size !== v.length) throw fail(key, 'có mã tài khoản bị lặp.');
+}
+
+/** Gian hàng máy chủ chưa tính được hạn trả tiền theo giờ giao sẽ bị bỏ qua lúc đọc: chặn lúc lưu để admin không thấy "đã lưu" mà khách vẫn bị chặn. */
+function assertPartnerTransferSlugs(key: string, v: unknown) {
+  if (!Array.isArray(v)) throw fail(key, 'phải là danh sách slug gian hàng.');
+  if (v.some((s) => typeof s !== 'string' || !PARTNER_TRANSFER_SUPPORTED_SLUGS.includes(s))) {
+    throw fail(key, `mỗi gian hàng phải là một trong ${PARTNER_TRANSFER_SUPPORTED_SLUGS.join(', ')}.`);
+  }
+  if (new Set(v).size !== v.length) throw fail(key, 'có gian hàng bị lặp.');
 }
 
 function assertIntInRange(key: string, v: unknown, min: number, max: number, unit: string) {
@@ -355,6 +365,8 @@ const RULES: Record<string, (key: string, v: unknown) => void> = {
   'web.nav_unified_back_enabled': assertBoolean,
   // Máy chủ đọc đúng boolean true (guest-checkout.config.ts); chuỗi "true" sẽ lặng lẽ thành tắt nên chặn ngay lúc lưu.
   'web.guest_checkout_enabled': assertBoolean,
+  [PARTNER_TRANSFER_ENABLED_KEY]: assertBoolean,
+  [PARTNER_TRANSFER_SLUGS_KEY]: assertPartnerTransferSlugs,
   'catalog.pdp_compare_enabled': assertBoolean,
   'catalog.pdp_nature_compare_enabled': assertBoolean,
   'catalog.pdp_eco_swap_enabled': assertBoolean,

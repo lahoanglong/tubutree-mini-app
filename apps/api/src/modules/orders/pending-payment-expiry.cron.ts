@@ -141,11 +141,13 @@ export class PendingPaymentExpiryCron {
               { pancakeAttention: null },
             ],
           },
-          select: { id: true, code: true, type: true, paymentMethod: true, _count: { select: { paymentAttempts: true } } },
+          select: { id: true, code: true, type: true, paymentMethod: true, fulfiller: true, _count: { select: { paymentAttempts: true } } },
           orderBy: { paymentHoldUntil: 'asc' },
           take: BATCH_SIZE,
         });
-        return this.cancelRows(stale, () => 'Tự huỷ: quá hạn giữ hàng Giờ vàng chưa thanh toán');
+        return this.cancelRows(stale, (o) =>
+          o.fulfiller === 'MERCHANT' ? 'Tự huỷ: quá hạn chuyển khoản trước giờ giao' : 'Tự huỷ: quá hạn giữ hàng Giờ vàng chưa thanh toán',
+        );
       });
       if (!run.acquired) { markCronSkipped('LOCKED'); return { skipped: 'LOCKED' as const }; }
       return run.value;
@@ -205,9 +207,9 @@ export class PendingPaymentExpiryCron {
   }
 
   /** Huỷ từng đơn qua đường huỷ chuẩn (guard onlyIfUnpaid); lỗi một đơn không chặn các đơn sau. */
-  private async cancelRows(
-    stale: readonly { id: string; code: string; type: string; paymentMethod: string; _count?: { paymentAttempts: number } }[],
-    reasonOf: (o: { type: string }) => string,
+  private async cancelRows<T extends { id: string; code: string; type: string; paymentMethod: string; _count?: { paymentAttempts: number } }>(
+    stale: readonly T[],
+    reasonOf: (o: T) => string,
   ): Promise<{ scanned: number; cancelled: number; failed: number }> {
     let cancelled = 0;
     let failed = 0;
