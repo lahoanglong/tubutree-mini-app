@@ -4,6 +4,7 @@ import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import { FLASH_IP_KEY_PREFIX } from '../../flash-sale/flash-buyer-keys';
 import { GuestPlaceOrderDto, GuestQuoteDto } from './dto/guest-checkout.dto';
+import { GuestCheckoutController } from './guest-checkout.controller';
 import { GuestCheckoutService } from './guest-checkout.service';
 
 /**
@@ -151,6 +152,25 @@ describe('GuestCheckoutService.quote không kèm địa chỉ (giỏ /gio-hang)'
     const { svc } = service({ savedAddressId: 'addr-last' });
     const q = await svc.quote(META, { lines: LINES, address: ADDRESS } as GuestQuoteDto);
     expect(q).not.toHaveProperty('shipTo');
+  });
+});
+
+describe('trần lượt báo giá mỗi IP (nhiều thuê bao di động chung một IP)', () => {
+  const handler = GuestCheckoutController.prototype.quote;
+  const meta = (key: string) => Reflect.getMetadata(`THROTTLER:${key}default`, handler);
+  const trackerOf = (body: object) => meta('TRACKER')({ ip: '203.0.113.5', body, headers: { authorization: 'Bearer x' } });
+  const limitOf = (body: object) => meta('LIMIT')({ switchToHttp: () => ({ getRequest: () => ({ body }) }) });
+
+  it('hỏi sớm (chưa đủ địa chỉ) đếm riêng, không ăn vào trần của báo giá có địa chỉ mà khách cần để đặt đơn', () => {
+    expect(trackerOf({ lines: LINES, address: ADDRESS })).toBe('ip:203.0.113.5');
+    expect(trackerOf({ lines: LINES })).toBe('ip:203.0.113.5:som');
+    expect(trackerOf({ lines: LINES, area: {} })).toBe('ip:203.0.113.5:som');
+  });
+
+  it('báo giá có địa chỉ giữ 30 lượt/phút, hỏi sớm 90 lượt/phút (mỗi khách hỏi tới ba lần: mở trang, chọn tỉnh, chọn phường)', () => {
+    expect(limitOf({ lines: LINES, address: ADDRESS })).toBe(30);
+    expect(limitOf({ lines: LINES })).toBe(90);
+    expect(limitOf({ lines: LINES, area: {} })).toBe(90);
   });
 });
 
