@@ -4083,10 +4083,27 @@ model Article {
   updatedAt        DateTime      @updatedAt
   videos           ShortVideo[]
   comments         ArticleComment[]
+  /// Ẩn khỏi Google (bài vẫn đọc được): thẻ robots noindex, không canonical, không vào sitemap và JSON-LD danh sách. NULL nghĩa như false.
+  noindex          Boolean?      @default(false)
+  redirectsIn      ArticleRedirect[]
 
   @@index([status, publishedAt])
   @@index([topicId])
   @@map("articles")
+}
+
+/// Slug cũ của Cẩm nang dẫn sang bài khác (gộp bài, đổi slug bài đã đăng). Đích là id bài nên đổi slug đích hay gộp tiếp không tạo chuỗi nhiều bước.
+/// Chỉ có hiệu lực khi bài đích đang PUBLISHED và không bài nào đang đăng dùng `fromSlug`.
+model ArticleRedirect {
+  id          String   @id @default(cuid())
+  fromSlug    String   @unique @db.VarChar(120)
+  articleId   String
+  article     Article  @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  createdById String?
+  createdAt   DateTime @default(now())
+
+  @@index([articleId])
+  @@map("article_redirects")
 }
 
 enum ArticleCommentStatus {

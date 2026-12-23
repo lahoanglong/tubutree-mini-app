@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
+import { notFound, permanentRedirect } from 'next/navigation';
 import { parseArticleHtml } from '@tubutree/shared-types';
 import { fetchProductsBySlugs, type ProductCard } from '@tubutree/app-core/api/catalog';
 import { productTokenSlugs } from '@tubutree/app-core/content/article-product-tokens';
@@ -105,6 +105,8 @@ export default async function GuideArticlePage({ params }: { params: Promise<{ s
   const { slug } = await params;
   const a = await loadArticle(slug);
   if (!a) notFound();
+  // Slug cũ thường đã 301 ở middleware; lối này đỡ lúc middleware chưa kịp có bảng mới.
+  if (a.slug !== slug) permanentRedirect(articlePath(a.slug));
   // Hai lần tải độc lập (thẻ sản phẩm giữa bài, link combo Tết) chạy song song: khối combo chỉ có ở bài Tết và không bao giờ ném.
   const [slotProducts, tetCombos] = await Promise.all([loadSlotProducts(a), loadTetComboLinks(createServerHttp({ revalidate }), a.slug)]);
   const cover = articleCover(a);

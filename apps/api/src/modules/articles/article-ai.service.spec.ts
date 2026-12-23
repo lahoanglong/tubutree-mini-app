@@ -165,7 +165,7 @@ describe('ArticleAiService.seoDraft', () => {
   };
   const card = (id: string, slug: string, name: string, over: Record<string, unknown> = {}) => ({ id, slug, name, brand: 'Pineboo', basePrice: 95_000, salePrice: null, inStock: true, ...over });
 
-  function seoSetup(opts: { reply?: string | (() => Promise<string>); rows?: { id: string; categoryIds: string[]; shortDesc: string | null }[]; taken?: string[] } = {}) {
+  function seoSetup(opts: { reply?: string | (() => Promise<string>); rows?: { id: string; categoryIds: string[]; shortDesc: string | null }[]; taken?: string[]; redirected?: string[] } = {}) {
     const complete = jest.fn(async () => (typeof opts.reply === 'function' ? opts.reply() : (opts.reply ?? JSON.stringify(SEO_REPLY))));
     const client = { isConfigured: jest.fn(() => true), complete };
     const prisma = {
@@ -188,6 +188,7 @@ describe('ArticleAiService.seoDraft', () => {
       },
       category: { findMany: jest.fn().mockResolvedValue([{ id: 'c-be', name: 'Đồ dùng em bé' }, { id: 'c-nha', name: 'Nhà cửa' }]) },
       article: { findMany: jest.fn().mockResolvedValue((opts.taken ?? []).map((slug) => ({ slug }))) },
+      articleRedirect: { findMany: jest.fn().mockResolvedValue((opts.redirected ?? []).map((fromSlug) => ({ fromSlug }))) },
     };
     const catalog = {
       cardsByIds: jest.fn().mockResolvedValue([
@@ -246,6 +247,12 @@ describe('ArticleAiService.seoDraft', () => {
     const { svc, articles } = seoSetup({ reply: JSON.stringify({ ...SEO_REPLY, title: 'Chủ đề' }) });
     await svc.seoDraft({ focusKeyword: 'rửa bình' }, 'admin-1');
     expect(articles.create).toHaveBeenCalledWith(expect.objectContaining({ slug: 'chu-de-2' }), 'admin-1');
+  });
+
+  it('slug đang chuyển hướng sang bài khác cũng bị tránh, không 409 sau khi đã gọi AI', async () => {
+    const { svc, articles } = seoSetup({ reply: JSON.stringify({ ...SEO_REPLY, title: 'Bài đã gộp' }), redirected: ['bai-da-gop'] });
+    await svc.seoDraft({ focusKeyword: 'rửa bình' }, 'admin-1');
+    expect(articles.create).toHaveBeenCalledWith(expect.objectContaining({ slug: 'bai-da-gop-2' }), 'admin-1');
   });
 
   it('chủ đề chọn sẵn: phải có thật (không có thì 400, không gọi model); có thì dùng đúng chủ đề đó', async () => {

@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
-import type { NextRequest } from 'next/server';
+import type { NextFetchEvent, NextRequest } from 'next/server';
+import { articleRedirectTarget, articleSlugOf } from './lib/article-redirects';
 import { HUB, isHubQuery } from './lib/browse-hub-route';
 import { HOME_HINT_COOKIE, SESSION_COOKIE, parseHintSlug } from './lib/home-restore-hint';
 import { GUEST_PREBUILT_ORIGINS, GUEST_PREBUILT_ROUTES, guestPrebuiltTarget } from './lib/guest-prebuilt';
@@ -36,6 +37,8 @@ function privatePerCookie(response: NextResponse): NextResponse {
 const LEGACY_CACHE_CONTROL = 'public, max-age=3600, s-maxage=86400';
 // 301 của app.* còn ngắn hơn (5 phút): cờ này tắt được bằng đổi biến lúc chạy, nên không để khách và CDN giữ chuyển hướng cả ngày.
 const LEGACY_APP_CACHE_CONTROL = 'public, max-age=300, s-maxage=300';
+// Gộp bài hoàn tác được (đăng lại bài cũ) nên trình duyệt không được nhớ 301 vô hạn.
+const ARTICLE_REDIRECT_CACHE_CONTROL = 'public, max-age=300, s-maxage=300';
 
 /**
  * Chuyển hướng của middleware dựng bằng `NextResponse.redirect` trên URL của chính request, KHÔNG tự đặt header Location: Next 15 từ chối Location tương đối do
@@ -60,8 +63,12 @@ function legacyResponse(request: NextRequest, legacy: LegacyResolution): NextRes
  * Host cũ `app.tubutree.com` vẫn phục vụ nội dung (Mini App bản cũ còn dựng chữ địa chỉ chính sách và ảnh chia sẻ dự phòng từ host này) nên mặc định không chuyển hướng (cờ LEGACY_APP_HOST_REDIRECT); mọi phản hồi của nó
  * (kể cả chuyển hướng, 404, robots.txt) mang `X-Robots-Tag: noindex, nofollow` để công cụ tìm kiếm chỉ giữ bản ở tên miền gốc. Không chặn cào bằng
  * robots.txt: crawler bị chặn thì không đọc được header này.
+ *
+ * Next luôn truyền `event`; chỉ khi có nó mới tra bảng chuyển hướng bài Cẩm nang (gọi API, nên trả Promise). Gọi một tham số thì chạy đồng bộ, không ra mạng.
  */
-export function middleware(request: NextRequest) {
+export function middleware(request: NextRequest): NextResponse;
+export function middleware(request: NextRequest, event: NextFetchEvent): NextResponse | Promise<NextResponse>;
+export function middleware(request: NextRequest, event?: NextFetchEvent): NextResponse | Promise<NextResponse> {
   const host = request.headers.get('host') ?? '';
   const legacyApp = isLegacyAppHost(host);
   // LEGACY_APP_HOST_REDIRECT bật (biến LÚC CHẠY, đọc từ process.env lúc khởi động server nên đổi biến cần khởi động lại web, không build lại): app.* chuyển 301 sang
@@ -80,9 +87,17 @@ export function middleware(request: NextRequest) {
       return redirect;
     }
   }
-  const response = route(request);
-  if (legacyApp) response.headers.set('x-robots-tag', 'noindex, nofollow');
-  return response;
+  const finish = (response: NextResponse): NextResponse => {
+    if (legacyApp) response.headers.set('x-robots-tag', 'noindex, nofollow');
+    return response;
+  };
+  const articleSlug = event ? articleSlugOf(request.method, request.nextUrl.pathname) : null;
+  if (event && articleSlug) {
+    return articleRedirectTarget(articleSlug, (p) => event.waitUntil(p)).then((to) =>
+      finish(to ? redirectTo(request, 301, `${to}${request.nextUrl.search}`, { 'cache-control': ARTICLE_REDIRECT_CACHE_CONTROL }) : route(request)),
+    );
+  }
+  return finish(route(request));
 }
 
 function route(request: NextRequest): NextResponse {

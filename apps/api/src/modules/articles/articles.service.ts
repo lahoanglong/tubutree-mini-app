@@ -31,7 +31,7 @@ import {
  * Slug trùng đường dẫn con của API công khai (`GET /articles/public-slugs`, `/topics`, `/for-product`) hoặc thư mục tĩnh của trang web
  * (`/cam-nang/video`, `/cam-nang/chu-de`) thì bài không mở được: route tĩnh thắng route `[slug]`.
  */
-export const RESERVED_SLUGS: ReadonlySet<string> = new Set(['public-slugs', 'topics', 'for-product', 'video', 'chu-de']);
+export const RESERVED_SLUGS: ReadonlySet<string> = new Set(['public-slugs', 'public-redirects', 'topics', 'for-product', 'video', 'chu-de']);
 /** Sitemap đọc hết slug một lần; trần để một request không quét bảng vô hạn. */
 const SITEMAP_MAX = 5000;
 export const RELATED_ARTICLES = 3;
@@ -52,6 +52,14 @@ export interface ArticleListItem {
   publishedAt: string;
   updatedAt: string;
   topic: ArticleTopicRef | null;
+  /** Chỉ có mặt khi bài ẩn khỏi Google: web bỏ bài khỏi JSON-LD danh sách và khai robots noindex. */
+  noindex?: true;
+}
+
+/** Một chuyển hướng đang có hiệu lực: slug cũ sang slug hiện tại của bài đích (luôn một bước). */
+export interface ArticleRedirectRow {
+  from: string;
+  to: string;
 }
 
 export type ArticleFaqItem = { q: string; a: string };
@@ -73,8 +81,11 @@ const LIST_SELECT = {
   coverAlt: true,
   publishedAt: true,
   contentUpdatedAt: true,
+  noindex: true,
   topic: { select: { slug: true, name: true, isActive: true } },
 } satisfies Prisma.ArticleSelect;
+
+const TOPIC_INCLUDE = { topic: { select: { slug: true, name: true, isActive: true } } } satisfies Prisma.ArticleInclude;
 
 type ListRow = Prisma.ArticleGetPayload<{ select: typeof LIST_SELECT }>;
 /** Như LIST_SELECT kèm id (để bù "bài liên quan" không trùng); id không ra ngoài API vì toListItem chỉ chép các trường công khai. */
@@ -91,6 +102,7 @@ const toListItem = (a: ListRow): ArticleListItem => ({
   updatedAt: a.contentUpdatedAt.toISOString(),
   // Chủ đề đã tắt không có trang: không trả để khỏi link sang 404.
   topic: a.topic && a.topic.isActive ? { slug: a.topic.slug, name: a.topic.name } : null,
+  ...(a.noindex ? { noindex: true as const } : {}),
 });
 
 const prismaCode = (e: unknown): string | undefined => (typeof e === 'object' && e !== null ? (e as { code?: string }).code : undefined);
@@ -267,14 +279,38 @@ export class ArticlesService {
     return paginated(hits.slice((page - 1) * limit, page * limit).map(toListItem), page, limit, hits.length);
   }
 
+  /** Bài ẩn khỏi Google không nộp sitemap. Viết bằng OR vì `not: true` của SQL loại luôn dòng NULL. */
   async publicSlugs(): Promise<ArticleSlugRow[]> {
     const rows = await this.prisma.article.findMany({
-      where: { status: 'PUBLISHED' },
+      where: { status: 'PUBLISHED', OR: [{ noindex: false }, { noindex: null }] },
       orderBy: [{ publishedAt: 'desc' }, { id: 'desc' }],
       take: SITEMAP_MAX,
       select: { slug: true, contentUpdatedAt: true },
     });
     return rows.map((r) => ({ slug: r.slug, updatedAt: r.contentUpdatedAt.toISOString() }));
+  }
+
+  /**
+   * Chuyển hướng đang có hiệu lực: bài đích đang đăng (đích bị gỡ thì link cũ 404 như chính đích, không 301 vào trang 404) và không bài đang đăng nào dùng slug cũ
+   * (script nhập bài ghi thẳng DB có thể đăng lại một slug đã chuyển hướng: bài thật thắng).
+   */
+  async publicRedirects(): Promise<ArticleRedirectRow[]> {
+    const rows = await this.prisma.articleRedirect.findMany({
+      where: { article: { status: 'PUBLISHED' } },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: SITEMAP_MAX,
+      select: { fromSlug: true, article: { select: { slug: true } } },
+    });
+    if (rows.length === 0) return [];
+    const live = await this.prisma.article.findMany({ where: { status: 'PUBLISHED', slug: { in: rows.map((r) => r.fromSlug) } }, select: { slug: true } });
+    const taken = new Set(live.map((a) => a.slug));
+    return rows.filter((r) => !taken.has(r.fromSlug)).map((r) => ({ from: r.fromSlug, to: r.article.slug }));
+  }
+
+  /** Bài đích của một slug cũ, chỉ khi bài đích đang đăng. */
+  private async redirectedArticle(slug: string) {
+    const r = await this.prisma.articleRedirect.findUnique({ where: { fromSlug: slug }, select: { article: { include: TOPIC_INCLUDE } } });
+    return r?.article.status === 'PUBLISHED' ? r.article : null;
   }
 
   /**
@@ -293,9 +329,12 @@ export class ArticlesService {
     return [...sameTopic, ...fill];
   }
 
-  /** Bài đã đăng + thẻ sản phẩm gắn kèm (sản phẩm ngừng bán tự rơi) + vài bài mới nhất khác. Không có hoặc chưa đăng: 404. */
+  /**
+   * Bài đã đăng + thẻ sản phẩm gắn kèm (sản phẩm ngừng bán tự rơi) + vài bài mới nhất khác. Slug cũ của bài đã gộp hay đổi slug trả bài đích (`slug` trong thân là
+   * slug mới): Mini App đã phát hành mở link cũ ra đúng bài, web so slug để chuyển hướng. Không có hoặc chưa đăng: 404.
+   */
   async getPublished(slug: string) {
-    const a = await this.prisma.article.findFirst({ where: { slug, status: 'PUBLISHED' }, include: { topic: { select: { slug: true, name: true, isActive: true } } } });
+    const a = (await this.prisma.article.findFirst({ where: { slug, status: 'PUBLISHED' }, include: TOPIC_INCLUDE })) ?? (await this.redirectedArticle(slug));
     if (!a || a.status !== 'PUBLISHED') throw new NotFoundException('Không tìm thấy bài viết');
     const attachedIds = a.productIds.slice(0, ARTICLE_PRODUCTS_MAX);
     const [attached, related] = await Promise.all([attachedIds.length > 0 ? this.catalog.cardsByIds(attachedIds) : Promise.resolve([]), this.relatedArticles(a.id, a.topicId)]);
@@ -354,7 +393,7 @@ export class ArticlesService {
   adminList() {
     return this.prisma.article.findMany({
       orderBy: [{ updatedAt: 'desc' }],
-      select: { id: true, slug: true, title: true, status: true, topicId: true, publishedAt: true, contentUpdatedAt: true, updatedAt: true, coverImage: true },
+      select: { id: true, slug: true, title: true, status: true, topicId: true, publishedAt: true, contentUpdatedAt: true, updatedAt: true, coverImage: true, noindex: true },
       take: 500,
     });
   }
@@ -382,7 +421,9 @@ export class ArticlesService {
       bylineName: dto.bylineName?.trim() || ARTICLE_BYLINE_DEFAULT,
       expertName: dto.expertName?.trim() || null,
       expertTitle: dto.expertTitle?.trim() || null,
+      noindex: dto.noindex ?? false,
     };
+    await this.assertSlugNotRedirecting(data.slug);
     try {
       const a = await this.prisma.article.create({
         data: { ...data, status: 'DRAFT', publishedAt: null, createdById: adminId, updatedById: adminId },
@@ -414,7 +455,10 @@ export class ArticlesService {
       bylineName: dto.bylineName !== undefined ? dto.bylineName.trim() || ARTICLE_BYLINE_DEFAULT : cur.bylineName,
       expertName: dto.expertName !== undefined ? dto.expertName?.trim() || null : cur.expertName,
       expertTitle: dto.expertTitle !== undefined ? dto.expertTitle?.trim() || null : cur.expertTitle,
+      noindex: dto.noindex ?? cur.noindex ?? false,
     };
+    const slugChanged = next.slug !== cur.slug;
+    if (slugChanged) await this.assertSlugNotRedirecting(next.slug, id);
     const warnAck = cur.status === 'PUBLISHED' ? this.assertStillPublishable(next, [...cur.warnAck, ...(dto.warnAck ?? [])]) : undefined;
     const contentChanged =
       next.title !== cur.title ||
@@ -434,22 +478,76 @@ export class ArticlesService {
     // Kiểm "đã đăng" và `backToDraft` ở trên chỉ dựa vào status đọc lúc đầu: người khác đổi status xen giữa lúc đọc và lúc ghi (ADMIN đăng, ADMIN trả về nháp)
     // thì nhân viên phải thua ngay trong lệnh ghi, không đè lên trạng thái mới.
     const staffWhere = role !== 'ADMIN' ? { status: cur.status } : {};
+    // Đổi slug ghi kèm chuyển hướng theo slug và status vừa đọc: người khác vừa gộp hay đổi slug bài này thì phải thua, không ghi đè đích của lần gộp đó.
+    const slugWhere = slugChanged ? { slug: cur.slug, status: cur.status } : {};
+    const write = this.prisma.article.update({
+      where: { ...writeWhere(id, cur, dto.expectedUpdatedAt), ...staffWhere, ...slugWhere },
+      data: {
+        ...next,
+        ...(warnAck ? { warnAck } : {}),
+        ...(backToDraft ? { status: 'DRAFT' as const } : {}),
+        ...(contentChanged ? { contentUpdatedAt: new Date() } : {}),
+        updatedById: adminId,
+      },
+    });
     try {
-      const a = await this.prisma.article.update({
-        where: { ...writeWhere(id, cur, dto.expectedUpdatedAt), ...staffWhere },
-        data: {
-          ...next,
-          ...(warnAck ? { warnAck } : {}),
-          ...(backToDraft ? { status: 'DRAFT' as const } : {}),
-          ...(contentChanged ? { contentUpdatedAt: new Date() } : {}),
-          updatedById: adminId,
-        },
-      });
+      const a = slugChanged ? (await this.prisma.$transaction([write, ...this.slugRedirectWrites(cur, next.slug, adminId)]))[0] : await write;
       return this.withProductNames(a);
     } catch (e) {
-      if (isP2025(e) && (dto.expectedUpdatedAt !== undefined || role !== 'ADMIN')) throw new ConflictException(ARTICLE_STALE_MESSAGE);
+      if (isP2025(e) && (dto.expectedUpdatedAt !== undefined || role !== 'ADMIN' || slugChanged)) throw new ConflictException(ARTICLE_STALE_MESSAGE);
       throw isP2002(e) ? new ConflictException('Slug này đã có bài khác dùng.') : e;
     }
+  }
+
+  /** Slug đang dẫn sang bài khác thì không cấp cho bài này: link cũ của khách sẽ mở nhầm bài. Slug cũ của chính bài này thì lấy lại được. */
+  private async assertSlugNotRedirecting(slug: string, ownId?: string): Promise<void> {
+    const r = await this.prisma.articleRedirect.findUnique({ where: { fromSlug: slug }, select: { articleId: true, article: { select: { title: true } } } });
+    if (r && r.articleId !== ownId) throw new ConflictException(`Đường dẫn này đang chuyển sang bài "${r.article.title}". Chọn đường dẫn khác.`);
+  }
+
+  /**
+   * Lệnh ghi đi kèm một lần đổi slug: slug mới không còn là slug cũ của ai; slug vừa bỏ của bài từng đăng dẫn về chính bài này. Bài nháp đã gộp sang bài khác thì giữ
+   * đích của lần gộp (update rỗng).
+   */
+  private slugRedirectWrites(cur: Article, nextSlug: string, userId: string) {
+    const drop = this.prisma.articleRedirect.deleteMany({ where: { fromSlug: nextSlug } });
+    if (cur.publishedAt === null) return [drop];
+    return [
+      drop,
+      this.prisma.articleRedirect.upsert({
+        where: { fromSlug: cur.slug },
+        create: { fromSlug: cur.slug, articleId: cur.id, createdById: userId },
+        update: cur.status === 'PUBLISHED' ? { articleId: cur.id, createdById: userId } : {},
+      }),
+    ];
+  }
+
+  /**
+   * Gộp bài vào bài khác: bài này về nháp (bình luận, số liệu giữ nguyên ở nó), slug của nó và mọi slug đang dẫn về nó sang thẳng bài đích. Đăng lại bài này là hoàn
+   * tác phần slug của chính nó. Khoá hai dòng theo thứ tự id nên hai lần gộp ngược chiều cùng lúc không thể cùng thành (sẽ mất cả hai bài).
+   */
+  async merge(id: string, targetId: string, adminId: string) {
+    if (id === targetId) throw new BadRequestException('Không gộp bài vào chính nó được.');
+    const a = await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "id" FROM "articles" WHERE "id" IN (${id}, ${targetId}) ORDER BY "id" FOR UPDATE`;
+      const [source, target] = await Promise.all([
+        tx.article.findUnique({ where: { id }, select: { slug: true, publishedAt: true } }),
+        tx.article.findUnique({ where: { id: targetId }, select: { slug: true, status: true } }),
+      ]);
+      if (!source) throw new NotFoundException('Không tìm thấy bài viết');
+      if (!target) throw new NotFoundException('Không tìm thấy bài đích');
+      if (target.status !== 'PUBLISHED') throw new BadRequestException('Bài đích phải đang đăng. Đăng bài đích trước rồi gộp.');
+      if (source.publishedAt === null) throw new BadRequestException('Bài này chưa từng đăng nên không có link cũ để chuyển.');
+      await tx.articleRedirect.deleteMany({ where: { fromSlug: target.slug } });
+      await tx.articleRedirect.updateMany({ where: { articleId: id }, data: { articleId: targetId } });
+      await tx.articleRedirect.upsert({
+        where: { fromSlug: source.slug },
+        create: { fromSlug: source.slug, articleId: targetId, createdById: adminId },
+        update: { articleId: targetId, createdById: adminId },
+      });
+      return tx.article.update({ where: { id }, data: { status: 'DRAFT', updatedById: adminId } });
+    });
+    return this.withProductNames(a);
   }
 
   /**
@@ -492,20 +590,24 @@ export class ArticlesService {
 
     const now = new Date();
     try {
-      const a = await this.prisma.article.update({
-        // Chữ chặn/cảnh báo ở trên kiểm theo bản vừa đọc: status đã đổi xen giữa (nhân viên sửa bài chờ duyệt về nháp) thì không đăng đè.
-        where: { ...writeWhere(id, cur, expectedUpdatedAt), status: cur.status },
-        data: {
-          status: 'PUBLISHED',
-          publishedAt: cur.publishedAt ?? now,
-          // Nháp soạn từ hôm trước rồi mới đăng: ngày sửa không được trước ngày đăng (dateModified, lastmod sitemap).
-          ...(cur.publishedAt ? {} : { contentUpdatedAt: now }),
-          reviewedById: adminId,
-          reviewedAt: now,
-          warnAck: report.warn,
-          updatedById: adminId,
-        },
-      });
+      const [a] = await this.prisma.$transaction([
+        this.prisma.article.update({
+          // Chữ chặn/cảnh báo ở trên kiểm theo bản vừa đọc: status đã đổi xen giữa (nhân viên sửa bài chờ duyệt về nháp) thì không đăng đè.
+          where: { ...writeWhere(id, cur, expectedUpdatedAt), status: cur.status, slug: cur.slug },
+          data: {
+            status: 'PUBLISHED',
+            publishedAt: cur.publishedAt ?? now,
+            // Nháp soạn từ hôm trước rồi mới đăng: ngày sửa không được trước ngày đăng (dateModified, lastmod sitemap).
+            ...(cur.publishedAt ? {} : { contentUpdatedAt: now }),
+            reviewedById: adminId,
+            reviewedAt: now,
+            warnAck: report.warn,
+            updatedById: adminId,
+          },
+        }),
+        // Đăng lại bài đã gộp: slug này là bài thật, thôi dẫn sang bài khác.
+        this.prisma.articleRedirect.deleteMany({ where: { fromSlug: cur.slug } }),
+      ]);
       return this.withProductNames(a);
     } catch (e) {
       if (isP2025(e)) throw new ConflictException(ARTICLE_STALE_MESSAGE);
@@ -563,8 +665,16 @@ export class ArticlesService {
     return wanted;
   }
 
-  /** Bản admin kèm tên sản phẩm gắn kèm và cờ đang bán, để form hiện tên thay vì mã. */
-  private async withProductNames(a: Article) {
+  /** Nơi link của một bài chưa đăng đang dẫn tới (bài đã gộp); `live` false khi bài đích đang bị gỡ nên link cũ tạm 404. */
+  private async redirectTo(a: Article) {
+    if (a.status === 'PUBLISHED') return null;
+    const r = await this.prisma.articleRedirect.findUnique({ where: { fromSlug: a.slug }, select: { article: { select: { slug: true, title: true, status: true } } } });
+    return r ? { slug: r.article.slug, title: r.article.title, live: r.article.status === 'PUBLISHED' } : null;
+  }
+
+  /** Bản admin kèm nơi link đang dẫn tới, tên sản phẩm gắn kèm và cờ đang bán, để form hiện tên thay vì mã. */
+  private async withProductNames(row: Article) {
+    const a = { ...row, redirectTo: await this.redirectTo(row) };
     if (a.productIds.length === 0) return { ...a, products: [] };
     const [rows, live] = await Promise.all([
       this.prisma.product.findMany({ where: { id: { in: a.productIds } }, select: { id: true, name: true, slug: true } }),

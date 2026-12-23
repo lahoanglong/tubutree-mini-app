@@ -22,6 +22,9 @@ interface Fixture {
   topic: { slug: string; name: string; intro: string };
   extraProduct: { slug: string; name: string };
   emptyTopic: { slug: string; name: string };
+  mergedSlug: string;
+  lateMergedSlug: string;
+  noindexSlug: string;
   articles: Article[];
   page2: Article[];
   detail: { faq: { q: string; a: string }[]; sources: { label: string; url: string }[]; bylineName: string; expertName: string; expertTitle: string };
@@ -213,6 +216,34 @@ test.describe('Cẩm nang trên web', () => {
       await expect(page).toHaveURL(/\/cam-nang$/, { timeout: 3000 });
     }).toPass({ timeout: 40_000 });
     await expect(page.getByTestId('article-card').first()).toBeVisible();
+  });
+
+  test('slug cũ của bài đã gộp: HTTP 301 thật một bước, giữ query; mở bằng trình duyệt ra đúng bài đích', async ({ page, api, request }) => {
+    allowShell(api);
+    for (const url of [`/cam-nang/${fx.mergedSlug}`, `/cam-nang/${fx.mergedSlug}/`]) {
+      const res = await request.get(`${url}?utm_source=zalo`, { maxRedirects: 0 });
+      expect(res.status(), url).toBe(301);
+      const to = new URL(res.headers().location!, 'http://x');
+      expect(`${to.pathname}${to.search}`).toBe(`/cam-nang/${A1.slug}?utm_source=zalo`);
+    }
+    // Middleware chưa có slug này: trang tự chuyển hướng vĩnh viễn (308 của Next), vẫn là mã HTTP chứ không phải 200 kèm thẻ meta.
+    const late = await request.get(`/cam-nang/${fx.lateMergedSlug}`, { maxRedirects: 0 });
+    expect(late.status()).toBe(308);
+    expect(late.headers().location).toContain(`/cam-nang/${A1.slug}`);
+
+    await page.goto(`/cam-nang/${fx.mergedSlug}`);
+    await expect(page).toHaveURL(new RegExp(`/cam-nang/${A1.slug}$`));
+    await expect(page.getByRole('heading', { level: 1, name: A1.title })).toBeVisible();
+  });
+
+  test('bài ẩn khỏi Google: vẫn đọc được, có robots noindex, không khai canonical', async ({ request }) => {
+    const hidden = await request.get(`/cam-nang/${fx.noindexSlug}`);
+    expect(hidden.status()).toBe(200);
+    const html = await hidden.text();
+    expect(html).toContain(A1.title);
+    expect(html).toMatch(/<meta name="robots" content="noindex, follow"/);
+    expect(html).not.toContain('rel="canonical"');
+    expect(await (await request.get(`/cam-nang/${A1.slug}`)).text()).toContain('rel="canonical"');
   });
 
   test('trang sản phẩm có bài gắn: khối "Cẩm nang liên quan" một dòng link, chạm mở bài', async ({ page, api }) => {

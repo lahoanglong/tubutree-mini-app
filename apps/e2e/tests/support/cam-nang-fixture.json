@@ -2,6 +2,9 @@
   "topic": { "slug": "ve-sinh-nha-cua", "name": "Vệ sinh nhà cửa", "intro": "Mẹo giữ nhà sạch bằng đồ sinh học, dùng được ngay trong bếp và phòng tắm.", "coverImage": null, "articleCount": 2 },
   "extraProduct": { "slug": "nuoc-rua-chen-khac-e2e", "name": "Nước rửa chén khác (e2e)" },
   "emptyTopic": { "slug": "chu-de-rong", "name": "Chủ đề chưa có bài", "intro": "", "coverImage": null, "articleCount": 0 },
+  "mergedSlug": "rua-chen-bai-cu",
+  "lateMergedSlug": "rua-chen-vua-gop",
+  "noindexSlug": "rua-chen-an-khoi-google",
   "articles": [
     {
       "slug": "rua-chen-bang-bo-hon",

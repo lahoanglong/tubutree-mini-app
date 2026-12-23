@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   submit: vi.fn(),
   publish: vi.fn(),
   unpublish: vi.fn(),
+  merge: vi.fn(),
   aiDraft: vi.fn(),
   aiSeo: vi.fn(),
   topics: vi.fn(),
@@ -30,6 +31,7 @@ vi.mock('./articles-api', async (orig) => ({
   submitArticle: mocks.submit,
   publishArticle: mocks.publish,
   unpublishArticle: mocks.unpublish,
+  mergeArticle: mocks.merge,
   aiDraftArticle: mocks.aiDraft,
   aiSeoDraftArticle: mocks.aiSeo,
   listAdminTopics: mocks.topics,
@@ -250,6 +252,7 @@ describe('ArticleEditor: bài mới', () => {
       bylineName: 'Biên tập Tubu Tree',
       expertName: null,
       expertTitle: null,
+      noindex: false,
     });
     expect('status' in body).toBe(false);
   });
@@ -584,6 +587,61 @@ describe('ArticleEditor: vùng báo chữ và duyệt đăng', () => {
     await flush(6);
     expect(mocks.bySlugs).toHaveBeenCalledWith(expect.anything(), ['kem-chong-nang']);
     expect(c.querySelector('[data-testid="preview"]')!.textContent).toContain('|kem-chong-nang');
+  });
+});
+
+describe('ArticleEditor: gộp bài, ẩn khỏi Google, đổi link', () => {
+  const PUBLISHED = 'Bài đang đăng A';
+  beforeEach(() => {
+    mocks.list.mockResolvedValue([row('a', 'PUBLISHED', { title: PUBLISHED }), row('b', 'PUBLISHED', { title: 'Bài giữ lại' }), row('n', 'DRAFT', { title: 'Bài nháp', noindex: true })]);
+    mocks.get.mockImplementation(async (id: string) => full(id, id === 'n' ? 'DRAFT' : 'PUBLISHED', { title: id === 'a' ? PUBLISHED : 'Bài nháp' }));
+    mocks.merge.mockReset().mockImplementation(async (id: string) => full(id, 'DRAFT', { publishedAt: LOADED_AT, redirectTo: { slug: 'bai-b', title: 'Bài giữ lại', live: true } }));
+  });
+
+  it('quản trị viên gộp: chỉ chọn được bài đang đăng khác, phải xác nhận, xong thì báo link đang chuyển', async () => {
+    const c = await mount();
+    await openArticle(c, PUBLISHED);
+    const select = labelled(c, 'Bài giữ lại') as HTMLSelectElement;
+    expect(Array.from(select.options).map((o) => o.textContent)).toEqual(['Chọn bài đang đăng', 'Bài giữ lại']);
+    expect(btn(c, 'Gộp bài')!.disabled).toBe(true);
+    selectValue(select, 'b');
+    click(btn(c, 'Gộp bài'));
+    await flush(2);
+    answerConfirm(false);
+    await flush(4);
+    expect(mocks.merge).not.toHaveBeenCalled();
+    click(btn(c, 'Gộp bài'));
+    await flush(2);
+    answerConfirm(true);
+    await flush(6);
+    expect(mocks.merge).toHaveBeenCalledWith('a', 'b');
+    expect(c.querySelector('[data-testid="article-redirect-to"]')!.textContent).toContain('đang chuyển sang "Bài giữ lại"');
+    expect(unlabeledFields(c)).toEqual([]);
+  });
+
+  it('nhân viên và bài chưa từng đăng không có ô gộp; bài đích bị gỡ thì báo link cũ chưa mở được', async () => {
+    const staff = await mount('STAFF');
+    await openArticle(staff, PUBLISHED);
+    expect(staff.querySelector('[data-testid="article-merge"]')).toBeNull();
+    mounted!.unmount();
+    mocks.get.mockImplementation(async (id: string) => full(id, 'DRAFT', { title: 'Bài nháp', redirectTo: { slug: 'b', title: 'Bài giữ lại', live: false } }));
+    const admin = await mount();
+    expect(Array.from(admin.querySelectorAll('li')).find((x) => x.textContent?.includes('Bài nháp'))!.textContent).toContain('Ẩn khỏi Google');
+    await openArticle(admin, 'Bài nháp');
+    expect(admin.querySelector('[data-testid="article-merge"]')).toBeNull();
+    expect(admin.querySelector('[data-testid="article-redirect-to"]')!.textContent).toContain('link cũ chưa mở được');
+  });
+
+  it('tích "Ẩn khỏi Google" gửi noindex; đổi slug bài đã đăng thì nhắc link cũ tự chuyển', async () => {
+    const c = await mount();
+    await openArticle(c, PUBLISHED);
+    click(labelled(c, 'Ẩn khỏi Google'));
+    expect(c.textContent).not.toContain('Link cũ tự chuyển');
+    typeInto(labelled(c, 'Slug (đường dẫn)'), 'slug-moi');
+    expect(c.textContent).toContain('Link cũ tự chuyển sang link mới');
+    click(btn(c, 'Lưu thay đổi'));
+    await flush(6);
+    expect(mocks.update).toHaveBeenCalledWith('a', expect.objectContaining({ noindex: true, slug: 'slug-moi' }), expect.anything());
   });
 });
 

@@ -192,6 +192,9 @@ export const IMAGE_COMPATIBLE_MIGRATIONS: readonly string[] = [
   '20261221220000_notify_quiet_minutes',
   // Chỉ INSERT một dòng system_configs (event_wheel.entry_enabled tắt), ON CONFLICT DO NOTHING: không đổi cấu trúc, không khoá bảng; image cũ không đọc khoá này.
   '20261222120000_event_wheel_entry_flag',
+  // Cột articles.noindex BOOLEAN NULL DEFAULT false (hằng, không viết lại bảng) và bảng mới article_redirects rỗng, FK CASCADE về articles, lock_timeout 5s;
+  // image cũ không đọc, không ghi hai thứ này (link cũ của bài đã gộp trả 404 như bài gỡ).
+  '20261223100000_article_noindex_redirects',
 ];
 
 /**

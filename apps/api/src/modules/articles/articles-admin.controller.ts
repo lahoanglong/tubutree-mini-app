@@ -5,7 +5,7 @@ import { Roles } from '../../common/decorators/roles.decorator';
 import { AllowStaff } from '../../common/staff-permissions';
 import { ArticleAiService } from './article-ai.service';
 import { ArticlesService } from './articles.service';
-import { ArticleAiDraftDto, ArticleClaimsCheckDto, ArticleSeoDraftDto, CreateArticleDto, PublishArticleDto, UpdateArticleDto } from './dto/article.dto';
+import { ArticleAiDraftDto, ArticleClaimsCheckDto, ArticleSeoDraftDto, CreateArticleDto, MergeArticleDto, PublishArticleDto, UpdateArticleDto } from './dto/article.dto';
 
 /**
  * Soạn bài "Cẩm nang" (/admin/cam-nang). ADMIN và STAFF nhóm MARKETING soạn, lưu nháp và gửi duyệt; chỉ ADMIN đăng và gỡ.
@@ -78,5 +78,13 @@ export class ArticlesAdminController {
   @Post(':id/unpublish')
   unpublish(@Param('id') id: string, @CurrentUser('sub') adminId: string) {
     return this.articles.unpublish(id, adminId);
+  }
+
+  /** Gộp bài này vào bài khác: bài này về nháp, link cũ của nó 301 sang bài đích. */
+  @Roles('ADMIN')
+  @AllowStaff()
+  @Post(':id/merge')
+  merge(@Param('id') id: string, @Body() dto: MergeArticleDto, @CurrentUser('sub') adminId: string) {
+    return this.articles.merge(id, dto.targetId, adminId);
   }
 }
