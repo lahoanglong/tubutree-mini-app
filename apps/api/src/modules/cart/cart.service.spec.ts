@@ -376,7 +376,7 @@ describe('CartService guard tồn kho', () => {
         },
       },
     });
-    const flagsOf = async (items: ReturnType<typeof line>[], chodeliId = CHODELI_SF) => {
+    const cartOf = async (items: ReturnType<typeof line>[], chodeliId = CHODELI_SF) => {
       const cfg = {
         get: async <T>(k: string, fb?: T): Promise<T> =>
           (k === 'food.chodeli_storefront_id' ? chodeliId : fb) as T,
@@ -398,11 +398,27 @@ describe('CartService guard tồn kho', () => {
         order: { findFirst: jest.fn() },
       } as unknown as PrismaService;
       const svc = new CartService(prisma, coupons, cfg, flash, analytics, combo);
-      const cart = await svc.getCart('u1', null);
+      return svc.getCart('u1', null);
+    };
+    const flagsOf = async (items: ReturnType<typeof line>[], chodeliId = CHODELI_SF) => {
+      const cart = await cartOf(items, chodeliId);
       return Object.fromEntries(
         cart.items.map((l) => [l.variationId, (l as { foodLine?: boolean }).foodLine === true]),
       );
     };
+
+    it('dòng Mua hộ (CDL-MH-) mang thêm preorderLine; hàng Chợ Deli thường và hàng Tubu không có khoá này', async () => {
+      const cart = await cartOf([
+        line('mh', { sku: 'CDL-MH-cm1', brand: 'Chợ Deli' }),
+        line('tuoi', { sku: 'CDL-cm2', brand: 'Chợ Deli' }),
+        line('thuong', { sku: 'TB-1', brand: 'Tubu' }),
+      ]);
+      const by = Object.fromEntries(cart.items.map((l) => [l.variationId, l]));
+      expect(by.mh).toMatchObject({ foodLine: true, preorderLine: true });
+      expect(by.tuoi).toMatchObject({ foodLine: true });
+      expect(by.tuoi).not.toHaveProperty('preorderLine');
+      expect(by.thuong).not.toHaveProperty('preorderLine');
+    });
 
     it('SKU CDL-, thương hiệu Chodeli (hoa thường), gian hàng Chợ Deli → foodLine; hàng thường → không', async () => {
       expect(

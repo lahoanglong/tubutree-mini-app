@@ -1,4 +1,4 @@
-import { isChodeliProduct } from './food-zone';
+import { isChodeliProduct, isPreorderVariations } from './food-zone';
 import { flowerExpressCountdown, flowerExpressOpenAt, isFlowerProductSlug } from './flower-zone';
 import { flowerExpressPolicy, formatMinutesLeft, ZONE_PROMISE_COPY } from './zone-promise-copy';
 
@@ -92,6 +92,19 @@ export function zonesInCart(lines: readonly { flowerLine?: boolean; foodLine?: b
   return (['food', 'flower'] as const).filter((z) => set.has(z));
 }
 
+/**
+ * Lịch giao của các dòng Thực phẩm: `next_day` = theo giờ chốt (nay đặt, mai giao); `preorder` = toàn món đặt trước (Mua hộ), chưa có ngày để hứa;
+ * `mixed` = lẫn hai loại, phải nói lịch theo từng món.
+ */
+export type FoodSchedule = 'none' | 'next_day' | 'preorder' | 'mixed';
+
+export function foodScheduleOf(lines: readonly { flowerLine?: boolean; foodLine?: boolean; preorderLine?: boolean }[]): FoodSchedule {
+  const food = lines.filter((l) => l.foodLine);
+  const pre = food.filter((l) => l.preorderLine).length;
+  if (food.length === 0) return 'none';
+  return pre === 0 ? 'next_day' : pre === food.length ? 'preorder' : 'mixed';
+}
+
 /** Lời báo khi giao ngoài TP.HCM: nói rõ khu nào, và cách gỡ (đổi địa chỉ HCM, hoặc bỏ hàng khu đó, mua Gia dụng Xanh giao toàn quốc). */
 export function zoneHcmOnlyMessage(zones: readonly DeliveryZone[]): string {
   const names = zones.map((z) => ZONE_LABEL[z]).join(' và ');
@@ -110,13 +123,15 @@ export function zoneScopeNote(zones: readonly DeliveryZone[]): string | null {
 /**
  * Dòng chữ lịch giao cho khách theo khu có trong giỏ. Thực phẩm: đặt trước giờ chốt thì giao ngày mai, quá giờ chốt thì nói rõ giao ngày kia.
  * Hoa: giao hoả tốc trong ngày hoặc chọn ngày giờ. `cutoff` HH:MM giờ Việt Nam; `nowHour`/`nowMinute` là giờ Việt Nam hiện tại.
+ * `preorder`: hàng Thực phẩm đều là món đặt trước, không theo giờ chốt nên không có dòng ngày giao.
  */
-export function zoneDeliveryNotes(zones: readonly DeliveryZone[], opts: { cutoff?: string | null; vnMinutes?: number; now?: Date } = {}): string[] {
+export function zoneDeliveryNotes(zones: readonly DeliveryZone[], opts: { cutoff?: string | null; vnMinutes?: number; now?: Date; preorder?: boolean } = {}): string[] {
   const notes: string[] = [];
   if (zones.length > 0) notes.push(ZONE_HCM_ONLY_LABEL);
-  if (zones.includes('food') && opts.now) {
+  const foodDated = zones.includes('food') && !opts.preorder;
+  if (foodDated && opts.now) {
     notes.push(`Thực phẩm: ${foodCutoffCountdown(opts.now, opts.cutoff).text}`);
-  } else if (zones.includes('food')) {
+  } else if (foodDated) {
     const cutoff = /^\d{2}:\d{2}$/.test(opts.cutoff ?? '') ? (opts.cutoff as string) : FOOD_CUTOFF_DEFAULT;
     const [h, m] = cutoff.split(':').map(Number) as [number, number];
     const past = typeof opts.vnMinutes === 'number' && opts.vnMinutes >= h * 60 + m;
@@ -166,8 +181,9 @@ export function foodDeliveryFor(now: Date, cutoff?: string | null): FoodDelivery
  * Khu của một SẢN PHẨM để vẽ nhãn "Chỉ giao TP.HCM" trên thẻ và trang chi tiết (hoa theo slug `lveb-`, thực phẩm theo thương hiệu Chodeli hoặc SKU CDL-).
  * Chỉ là gợi ý hiển thị: máy chủ mới quyết định theo gian hàng thật khi tính giá và đặt đơn.
  */
-export function productZoneFlags(p: { slug: string; brand?: string | null; skus?: readonly (string | null | undefined)[] }): { flowerLine?: boolean; foodLine?: boolean } {
+export function productZoneFlags(p: { slug: string; brand?: string | null; skus?: readonly (string | null | undefined)[] }): { flowerLine?: boolean; foodLine?: boolean; preorderLine?: boolean } {
   return {
+    ...(isPreorderVariations((p.skus ?? []).map((sku) => ({ sku }))) ? { preorderLine: true } : {}),
     ...(isFlowerProductSlug(p.slug) ? { flowerLine: true } : {}),
     // Hàng gian hàng thử nghiệm Chợ Deli mang slug `cdl-` (script pilot) và thương hiệu "Chợ Deli" (có dấu cách, không khớp CHODELI_BRAND): thẻ không có SKU nên nhận theo slug.
     ...(isChodeliProduct({ brand: p.brand }) || /^cdl-./i.test(p.slug) || (p.skus ?? []).some((sku) => isChodeliProduct({ sku })) ? { foodLine: true } : {}),

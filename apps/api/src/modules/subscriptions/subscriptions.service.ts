@@ -42,6 +42,7 @@ import { touchOrderMirror } from '../integrations/mss/mss-order-mirror.touch';
 import {
   composeFlowerNote,
   FLOWER_ZONE_FLAG,
+  isChodeliMuaHoSku,
   isHcmAddress,
   storedFlowerOf,
   validateFlowerOrder,
@@ -1062,6 +1063,7 @@ export class SubscriptionsService {
         where: { id: sub.variationId },
         select: {
           pancakeId: true,
+          sku: true,
           product: {
             select: { name: true, fulfilment: true, storefrontId: true,
               storefront: { select: PROGRAM_STOREFRONT_SELECT },
@@ -2186,7 +2188,9 @@ export class SubscriptionsService {
   }
 
   /** Hàng chương trình phải do chính gian hàng tự giao; gian hàng chưa nhận đơn (tạm nghỉ, chủ bị khoá) thì nói vậy, còn lại (kho Tubu giao hộ...) như hàng đối tác. */
-  private assertProgramFulfiller(variation: Parameters<typeof fulfillerOf>[0] & { product: { name: string } }): void {
+  private assertProgramFulfiller(variation: Parameters<typeof fulfillerOf>[0] & { sku: string; product: { name: string } }): void {
+    // Món đặt trước (Mua hộ) không có lịch D+1 mà đơn kỳ hứa.
+    if (isChodeliMuaHoSku(variation.sku)) throw partnerGoodsError('SUBSCRIPTION', variation.product.name);
     const f = fulfillerOf(variation);
     if (f.kind === 'MERCHANT') return;
     if (f.kind === 'UNAVAILABLE')
@@ -2321,6 +2325,7 @@ export class SubscriptionsService {
     program: SubscribeProgram,
     sub: LockedSubRow,
     variation: Parameters<typeof fulfillerOf>[0] & {
+      sku: string;
       product: {
         name: string;
         storefrontId: string | null;
@@ -2344,7 +2349,7 @@ export class SubscriptionsService {
     },
   ) {
     const store = variation.product.storefront;
-    if (!store || programOfStorefrontSlug(store.slug) !== program)
+    if (!store || programOfStorefrontSlug(store.slug) !== program || isChodeliMuaHoSku(variation.sku))
       throw new SubscriptionPartnerGoodsError(variation.product.name, true);
     if (!(await this.openProgramOf(store.slug)))
       throw new SubscriptionCycleHoldError(PROGRAM_CLOSED_MESSAGE, 'Đặt định kỳ đang tạm ngưng', 'program_closed');

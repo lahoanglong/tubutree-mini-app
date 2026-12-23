@@ -33,6 +33,8 @@ export interface CartLine {
   flowerLine?: boolean;
   /** Dòng Thực phẩm Chợ Deli (máy chủ đánh dấu theo SKU CDL-, thương hiệu hoặc gian hàng). */
   foodLine?: boolean;
+  /** Món đặt trước (Mua hộ Chợ Deli): chưa có ngày giao để hứa. API cũ chưa trả. */
+  preorderLine?: boolean;
   id: string;
   /** Sản phẩm của dòng: mã gắn riêng cho sản phẩm khác thì bảng chọn mã báo "Chỉ áp cho …" ngay cả khi chưa có xem trước. API cũ chưa trả. */
   productId?: string;

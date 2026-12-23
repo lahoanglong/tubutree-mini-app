@@ -1,4 +1,10 @@
-import { flowerPromise, foodDeliveryFor, ZONE_PROMISE_COPY, zonesInCart } from '@tubutree/shared-types';
+import {
+  flowerPromise,
+  foodDeliveryFor,
+  foodScheduleOf,
+  ZONE_PROMISE_COPY,
+  zonesInCart,
+} from '@tubutree/shared-types';
 import { fillTemplate } from '../copy-template';
 
 /**
@@ -14,6 +20,7 @@ export const PARCEL_COPY = {
   hcmOnly: 'Chỉ TP.HCM',
   foodNextDay: ZONE_PROMISE_COPY.foodShort,
   foodLater: 'Giao ngày {date}',
+  foodPreorder: 'Đặt trước · báo ngày sau',
   flowerPick: ZONE_PROMISE_COPY.flowerPick,
   summary: '{n} kiện giao riêng',
   paused: '{name} tạm nghỉ',
@@ -30,6 +37,7 @@ export const PARCEL_COPY_MAX: Record<ParcelCopyKey, number> = {
   hcmOnly: 12,
   foodNextDay: 24,
   foodLater: 18,
+  foodPreorder: 24,
   flowerPick: 14,
   summary: 20,
   paused: 40,
@@ -66,6 +74,8 @@ export type ParcelFulfiller =
 export interface ParcelZoneLine {
   foodLine?: boolean;
   flowerLine?: boolean;
+  /** Món đặt trước (Mua hộ Chợ Deli): không theo giờ chốt, chưa có ngày giao để hứa. */
+  preorderLine?: boolean;
 }
 
 export interface ParcelContext {
@@ -81,7 +91,7 @@ export interface ParcelContext {
 
 const dm = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 
-function foodBadge(ctx: ParcelContext): ParcelBadge {
+function foodBadge(ctx: Pick<ParcelContext, 'now' | 'cutoff'>): ParcelBadge {
   const d = foodDeliveryFor(ctx.now ?? new Date(0), ctx.cutoff);
   // Không có giờ thật: nói theo giờ chốt (đúng với mọi lúc trước giờ chốt), không đoán ngày.
   const text =
@@ -125,10 +135,25 @@ export function parcelHeadView(
   }
   const badges: ParcelBadge[] = [];
   // Cờ khu Thực phẩm tắt (hay cấu hình chưa về) chỉ bỏ ngày giao; dòng Thực phẩm vẫn chỉ giao TP.HCM (máy chủ chặn đơn ngoài TP.HCM theo dòng).
-  if (zones.includes('food') && ctx.foodOn !== false) badges.push(foodBadge(ctx));
+  // Kiện lẫn hàng tươi và món đặt trước không có một ngày chung: từng dòng tự nói (`parcelLineNote`).
+  const schedule = foodScheduleOf(lines);
+  if (schedule === 'preorder')
+    badges.push({ key: 'food', text: parcelCopy('foodPreorder'), tone: 'neutral' });
+  else if (schedule === 'next_day' && ctx.foodOn !== false) badges.push(foodBadge(ctx));
   if (zones.includes('flower')) badges.push(flowerBadge(ctx.now));
   badges.push({ key: 'hcm', text: parcelCopy('hcmOnly'), tone: 'neutral' });
   return { name, blocked: false, badges };
+}
+
+/** Lịch giao của một dòng, chỉ khi kiện lẫn hàng tươi và món đặt trước; kiện một loại đã có badge ở đầu kiện nên trả null. */
+export function parcelLineNote(
+  line: ParcelZoneLine,
+  lines: readonly ParcelZoneLine[],
+  ctx: Pick<ParcelContext, 'now' | 'cutoff' | 'foodOn'>,
+): string | null {
+  if (!line.foodLine || foodScheduleOf(lines) !== 'mixed') return null;
+  if (line.preorderLine) return parcelCopy('foodPreorder');
+  return ctx.foodOn === false ? null : foodBadge(ctx).text;
 }
 
 /** Dòng tóm tắt cạnh "Chọn tất cả"/"Sản phẩm (n)": chỉ khi đơn tách từ hai kiện trở lên. */

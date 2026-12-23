@@ -266,6 +266,19 @@ describe('CatalogService.getBySlug — cờ hàng của gian hàng đối tác (
     expect(await get('cho-deli', 'TUBU')).not.toHaveProperty('subscribeProgram');
     expect(await get('shop-khac', 'MERCHANT')).not.toHaveProperty('subscribeProgram');
   });
+
+  it('món đặt trước (Mua hộ) không mời đặt định kỳ: kỳ nào cũng hứa giao ngày mai', async () => {
+    const get = (sku: string) => {
+      const row = {
+        id: 'p1', slug: 'rau', isActive: true, approvalStatus: 'APPROVED', soldExternal: 0, soldApp: 0, fulfilment: 'MERCHANT', storefrontId: 'sf1',
+        variations: [{ id: 'v1', sku, name: '1 kg', attributes: {}, retailPrice: 50000, salePrice: null, stock: 5, weight: null }],
+        storefront: { id: 'sf1', slug: 'cho-deli', title: 'G', type: 'MERCHANT', shippingFee: null, freeShipFrom: null, ordersPausedAt: null, isPartner: true, owner: { role: 'DEALER', isBlocked: false } },
+      };
+      return new CatalogService({ review: NO_APP_REVIEWS, product: { findUnique: jest.fn().mockResolvedValue(row) } } as unknown as PrismaService).getBySlug('rau');
+    };
+    expect(await get('CDL-MH-cm1')).not.toHaveProperty('subscribeProgram');
+    expect((await get('CDL-cm1')).subscribeProgram).toBe('food');
+  });
 });
 
 // R2-ENGAGE-3: ảnh đánh giá có thể là base64 tới ~700 nghìn ký tự/ảnh; PDP là trang vào nhiều nhất và app đọc đánh giá

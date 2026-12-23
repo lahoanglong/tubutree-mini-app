@@ -392,7 +392,7 @@ export const SHOP_COPY: Record<string, string> = {
   // Nhãn trên ảnh đầu của thư viện khi sản phẩm có video (tubu-w68-03): chạm thì dải cuộn tới ô video đầu tiên.
   'pdp.videoJump': 'Video',
   'pdp.realPhoto': 'Ảnh thực tế',
-  'pdp.muaHo': 'Mua hộ đặt trước · giao TP.HCM từ ngày mai',
+  'pdp.muaHo': 'Mua hộ đặt trước · báo ngày giao sau khi đặt',
   'pdp.videoFailed': 'Không phát được video này.',
   // Xem ảnh/video đánh giá toàn màn hình (ReviewMediaLightbox): nhãn đọc của nút mở, nút trước/sau, nhãn người mua, nút thêm giỏ ở chân.
   'review.mediaOpenImage': 'Xem ảnh đánh giá {n}',

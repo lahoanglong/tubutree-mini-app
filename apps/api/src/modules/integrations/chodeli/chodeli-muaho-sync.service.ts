@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { Prisma, PrismaClient } from '@prisma/client';
-import { CHODELI_MUA_HO_SKU_PREFIX } from '@tubutree/shared-types';
+import { CHODELI_MUA_HO_SKU_PREFIX, CHODELI_SKU_PREFIX } from '@tubutree/shared-types';
 import { isStorefrontImageValue } from '../../../common/uploaded-image';
 import { ChodeliMenuClient } from './chodeli-client';
 import {
@@ -118,7 +118,11 @@ export class ChodeliMuaHoSyncService {
         'branch_mismatch',
         `hàng Mua hộ của gian hàng này đồng bộ từ chi nhánh ${otherBranch}, không phải ${opts.branchCode}`,
       );
-    const plan = planMuaHoSync(catalog, existing, { branchCode: opts.branchCode, takenSkus });
+    const plan = planMuaHoSync(catalog, existing, {
+      branchCode: opts.branchCode,
+      takenSkus,
+      legacySkus: takenSkus,
+    });
     const stock = stockOf(await this.config.get<unknown>(CHODELI_DEFAULT_STOCK_KEY, 0));
     const summary: MuaHoSyncSummary = {
       mode: opts.apply ? 'apply' : 'dry-run',
@@ -202,8 +206,9 @@ export class ChodeliMuaHoSyncService {
         held,
       });
     }
+    // Cả tiền tố `CDL-`: gồm mã cũ `CDL-<8 ký tự cuối>` để không tạo món thứ hai cho món chưa nhận mã.
     const all = await this.prisma.variation.findMany({
-      where: { sku: { startsWith: CHODELI_MUA_HO_SKU_PREFIX } },
+      where: { sku: { startsWith: CHODELI_SKU_PREFIX } },
       select: { sku: true },
     });
     return { existing, loadedAt, attrs, takenSkus: new Set(all.map((x) => x.sku)), otherBranch };

@@ -122,6 +122,8 @@ export interface CartLine {
   /** Dòng Thực phẩm Chợ Deli / hoa La Vie Est Belle (API chỉ trả khi đúng): chữ lịch giao ở giỏ và thanh toán. API cũ không có. */
   foodLine?: boolean;
   flowerLine?: boolean;
+  /** Món đặt trước (Mua hộ Chợ Deli): chưa có ngày giao để hứa. API cũ chưa trả. */
+  preorderLine?: boolean;
   id: string;
   variationId: string;
   /** API cũ chưa trả. */
