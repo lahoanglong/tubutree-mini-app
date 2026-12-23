@@ -169,6 +169,16 @@ describe('Luật xoá khoá JSON của đơn', () => {
     ]);
   });
 
+  // Đơn ghi nguyên DTO hoá đơn vào `invoiceRequest`, và cột này giữ khoá lạ khi xoá: trường mới của khuôn phải được khai giữ hay xoá.
+  it.each([
+    ['modules/checkout/dto/checkout.dto.ts', 'InvoiceRequestDto'],
+    ['modules/dealer/dealer-invoice.service.ts', 'DealerInvoiceInfo'],
+  ])('trường hoá đơn trong %s (%s) khớp đúng luật invoiceRequest', (file, type) => {
+    const sf = ts.createSourceFile(file, readFileSync(join(SRC, file), 'utf8'), ts.ScriptTarget.ES2022, true);
+    const decl = sf.statements.find((s): s is ts.ClassDeclaration | ts.InterfaceDeclaration => (ts.isClassDeclaration(s) || ts.isInterfaceDeclaration(s)) && s.name?.text === type)!;
+    expect((decl.members as ts.NodeArray<ts.Node>).map((m) => nameOf((m as ts.PropertyDeclaration).name)).sort()).toEqual(Object.keys(ORDER_JSON_ERASURE.invoiceRequest).sort());
+  });
+
   it('khuôn hoa và Thực phẩm mà hàm dùng chung sinh ra đều đã khai tới từng khoá lá', () => {
     const flower = storedFlowerOf({
       cardMessage: 'x', recipientName: 'x', recipientPhone: '0912345678', deliverySlot: '10:00-12:00', deliveryDate: '2099-01-02', photoBeforeDelivery: true, hideSender: true,

@@ -48,6 +48,16 @@ describe('buildFlowerReconciliation', () => {
     expect(r.rows[0]).toMatchObject({ deliveryDate: '2099-01-02', deliverySlot: '10:00-12:00', photoRequested: true, photoSent: true, hasCardMessage: false, netAmount: 950_000 });
   });
 
+  it('dữ liệu hoa sai khuôn (đối tác lạ, khung giờ lạ, SĐT người nhận sai) vẫn bị liệt là thiếu, kể cả đơn đã ẩn danh', () => {
+    const f = flower(true);
+    const r = buildFlowerReconciliation([
+      order('S1', { shippingAddress: { flower: { ...f, fulfillmentPartner: 'OTHER' } } }),
+      order('S2', { shippingAddress: { flower: { ...f, recipient: { name: 'x', phone: '' }, delivery: { date: '2099-01-02', slot: '01:00-02:00' } } } }),
+      order('S3', { shippingAddress: { flower: { ...f, recipient: { name: 'x', phone: '123' } } } }),
+    ]);
+    expect(r.missingFlowerData).toEqual(['S1', 'S2', 'S3']);
+  });
+
   it('ngày giao theo giờ Việt Nam: 18:00 UTC đã sang ngày sau', () => {
     expect(buildFlowerReconciliation([order('D1', { deliveredAt: new Date('2099-01-02T18:00:00Z') })]).rows[0]!.deliveredOn).toBe('2099-01-03');
   });
