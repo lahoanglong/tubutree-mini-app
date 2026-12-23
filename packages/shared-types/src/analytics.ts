@@ -74,6 +74,7 @@ export const CLIENT_EVENT_NAMES = [
   'campaign_landing_view',
   'noel_action',
   'gift_open',
+  'guest_cart_reminder',
 ] as const;
 
 /**
@@ -260,6 +261,8 @@ export interface PurchaseEventProps {
   /** Hiệu quả chiến dịch (admin Chiến dịch): khách chạm banner ở Trang chủ/Ưu đãi, hoặc mở trang chiến dịch. Chỉ id chiến dịch, không mang thông tin khách. */
   campaign_banner_click: { campaignId: string };
   campaign_landing_view: { campaignId: string };
+  /** Dòng nhắc giỏ của khách chưa đăng nhập ở Trang chủ web: hiện (một lần mỗi phiên), mở giỏ, ẩn, đặt hàng không đăng nhập sau khi đã thấy. Không mang món hay số tiền. */
+  guest_cart_reminder: { action: 'shown' | 'open' | 'dismiss' | 'ordered' };
 }
 export type PurchaseEventName = keyof PurchaseEventProps;
 

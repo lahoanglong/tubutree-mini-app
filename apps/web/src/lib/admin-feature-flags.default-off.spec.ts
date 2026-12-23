@@ -28,6 +28,7 @@ export const RELEASE_5_TO_8_FLAGS: readonly string[] = [
   'reviews.upload_signed_enabled',
   'reviews.upload_signed_required',
   'subscriptions.box_enabled',
+  'web.guest_cart_reminder_enabled',
   'wishlist.saved_price_enabled',
 ];
 

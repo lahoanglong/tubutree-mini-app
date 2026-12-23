@@ -60,3 +60,27 @@ export function ProductThumb({ src, alt, size = 64 }: ProductThumbProps) {
     </div>
   );
 }
+
+/** Vài ảnh món xếp chồng nửa ô, cho dòng tóm tắt giỏ. Ảnh trang trí: tên món không đọc ở đây. */
+export function ProductThumbStack({ items, size, itemTestId, itemClassName }: {
+  items: readonly { id: string; src: string | null }[];
+  size: number;
+  itemTestId?: string;
+  /** Lớp theo thứ tự ảnh, để màn hẹp bớt ảnh nhường chỗ cho chữ. */
+  itemClassName?: (index: number) => string | undefined;
+}) {
+  return (
+    <span aria-hidden style={{ display: 'flex', flex: '0 0 auto' }}>
+      {items.map((t, i) => (
+        <span
+          key={t.id}
+          data-testid={itemTestId}
+          className={itemClassName?.(i)}
+          style={{ marginLeft: i === 0 ? 0 : -size / 2, borderRadius: 'var(--radius-media)', boxShadow: '0 0 0 1px var(--color-bg-surface)' }}
+        >
+          <ProductThumb src={t.src} alt="" size={size} />
+        </span>
+      ))}
+    </span>
+  );
+}

@@ -202,6 +202,16 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Khách chưa đăng nhập bấm mua lại bị đưa sang trang đăng nhập như trước. Món khách đã chọn vẫn nằm trong trình duyệt của họ và hiện lại khi bạn bật lại.',
   },
   {
+    key: 'web.guest_cart_reminder_enabled',
+    group: 'checkout',
+    label: 'Nhắc khách chưa đăng nhập về giỏ còn bỏ dở',
+    description:
+      'Trang chủ website: khách chưa đăng nhập có món thêm vào giỏ từ hơn 30 phút trước thấy một dòng thay cho dòng Quà khách mới: ảnh món, tổng tiền hiện tại, còn thiếu bao nhiêu để miễn phí giao, nút "Xem giỏ". Khách bấm ẩn thì 7 ngày không hiện lại. Cần bật cùng "Giỏ hàng cho khách chưa đăng nhập trên web". Mini App không đổi.',
+    fallback: false,
+    onWarning: 'Khách chưa đăng nhập còn giỏ cũ sẽ thấy dòng nhắc giỏ thay lời mời Quà khách mới ở Trang chủ. Mỗi lần họ mở Trang chủ là thêm yêu cầu lấy giá các món trong giỏ.',
+    offWarning: 'Dòng nhắc ẩn, Quà khách mới hiện lại như trước. Giỏ trong trình duyệt của khách giữ nguyên.',
+  },
+  {
     key: 'web.guest_checkout_enabled',
     group: 'checkout',
     label: 'Cho khách chưa đăng nhập đặt hàng bằng số điện thoại trên web',

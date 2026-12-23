@@ -150,6 +150,13 @@ describe('checkEventProps', () => {
     expect(checkEventProps('order_zalo_friend_click', {})).not.toBe('ok');
   });
 
+  it('guest_cart_reminder: chỉ nhận hiện, mở giỏ, ẩn, đặt hàng; không mang món hay số tiền', () => {
+    for (const action of ['shown', 'open', 'dismiss', 'ordered']) expect(checkEventProps('guest_cart_reminder', { action })).toBe('ok');
+    expect(checkEventProps('guest_cart_reminder', { action: 'khac' })).toBe('bad_value');
+    expect(checkEventProps('guest_cart_reminder', {})).toBe('missing_key');
+    expect(checkEventProps('guest_cart_reminder', { action: 'shown', total: 1 })).toBe('unknown_key');
+  });
+
   it('campaign_banner_click / campaign_landing_view: chỉ nhận id chiến dịch; khoá lạ, thiếu id hay id sai khuôn thì bỏ', () => {
     for (const name of ['campaign_banner_click', 'campaign_landing_view']) {
       expect(checkEventProps(name, { campaignId: 'clx9campaign01' })).toBe('ok');

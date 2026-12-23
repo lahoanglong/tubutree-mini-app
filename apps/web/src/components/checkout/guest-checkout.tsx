@@ -33,6 +33,7 @@ import { ui, uiBar } from '@/lib/guest-ui';
 import { loginHref } from '@/lib/return-to';
 import { createOrderKeyRing } from '@/lib/order-key-ring';
 import { useGuestCartProducts } from '@/lib/guest-cart/products';
+import { trackReminderOrder } from '@/lib/guest-cart/reminder';
 import { clearGuestCart } from '@/lib/guest-cart/store';
 import { useGuestCartLines } from '@/lib/guest-cart/use-guest-cart';
 import { guestCartView } from '@/lib/guest-cart/view';
@@ -203,6 +204,7 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
       keyRing.current.reset();
       trackingKeys.current.clear();
       clearGuestCart();
+      trackReminderOrder();
       router.replace(res.paymentMethod === 'BANK_TRANSFER' ? guestBankHref(res.code, key) : guestTrackHref(res.code, key));
     },
     onError: (e) => {

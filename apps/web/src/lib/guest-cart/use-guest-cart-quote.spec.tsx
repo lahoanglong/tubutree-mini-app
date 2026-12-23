@@ -57,7 +57,7 @@ describe('useGuestCartQuote', () => {
     mount([L('v1', 1)], false);
     await sleep(900);
     expect(mocks.guestCartQuote).not.toHaveBeenCalled();
-    expect(latest).toEqual({ quote: null, shipTo: undefined });
+    expect(latest).toEqual({ quote: null, shipTo: undefined, failed: false });
     mounted!.unmount();
     mount([], true);
     await sleep(900);
@@ -116,7 +116,7 @@ describe('useGuestCartQuote', () => {
     mount([L('v1', 1)]);
     await until(() => latest!.shipTo === null);
     expect(mocks.guestCartQuote).toHaveBeenCalledTimes(1);
-    expect(latest).toEqual({ quote: null, shipTo: null });
+    expect(latest).toEqual({ quote: null, shipTo: null, failed: true });
   });
 
   it('shipTo: lấy từ báo giá xong; giữ qua lần đổi số lượng (không nháy về chờ)', async () => {

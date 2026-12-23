@@ -74,6 +74,8 @@ export const PDP_NATURE_COMPARE_KEY = 'catalog.pdp_nature_compare_enabled';
 export const GREEN_STARTER_QUIZ_KEY = 'catalog.green_starter_quiz_enabled';
 
 export const WEB_GUEST_CART_ENABLED_KEY = 'web.guest_cart_enabled';
+/** Web, Trang chủ: nhắc khách chưa đăng nhập về giỏ còn bỏ dở; mặc định tắt, không cần migration. */
+export const WEB_GUEST_CART_REMINDER_KEY = 'web.guest_cart_reminder_enabled';
 
 /** Thẻ "Gửi lại như lần trước" ở màn Đổi rác (tubu-w4-04): chỉ là lối tắt điền sẵn luồng tạo yêu cầu có sẵn, máy chủ đổi rác không đổi. */
 export const WASTE_REPEAT_REQUEST_KEY = 'waste.repeat_request_enabled';
@@ -222,6 +224,7 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     phoneLinkFlag,
     homePersonalFeed,
     eventWheelEntry,
+    guestCartReminder,
   ] = await Promise.all([
     config.get<number>('shipping.free_threshold', FREE_SHIP_THRESHOLD_DEFAULT),
     config.get<number>('subscribe.discount_pct', 0.12),
@@ -326,6 +329,7 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     // Gợi ý theo món vừa xem ở Trang chủ: đọc lỗi thì tắt, phần còn lại của cấu hình công khai vẫn trả.
     config.get<unknown>(HOME_PERSONAL_FEED_ENABLED_KEY, false).catch(() => false),
     config.get<unknown>(EVENT_WHEEL_ENTRY_KEY, false).catch(() => false),
+    config.get<unknown>(WEB_GUEST_CART_REMINDER_KEY, false).catch(() => false),
   ]);
   const zaloGate = orderZaloGate?.();
   const subscribePrograms = publicSubscribePrograms(await config.get<unknown>(PARTNER_PROGRAMS_KEY, null).catch(() => null));
@@ -510,6 +514,7 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     // Trang chủ cá nhân hoá (dải Đã xem gần đây cho cả khách mới, lưới Gợi ý ưu tiên món cùng loại món vừa xem): chỉ có khoá khi bật, như khu Hoa.
     ...(homePersonalFeed === true ? { homePersonalFeedEnabled: true as const } : {}),
     ...(eventWheelEntry === true ? { eventWheelEntryEnabled: true as const } : {}),
+    ...(guestCartReminder === true ? { guestCartReminderEnabled: true as const } : {}),
   };
 }
 

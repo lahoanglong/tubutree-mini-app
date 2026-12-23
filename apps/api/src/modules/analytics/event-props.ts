@@ -198,6 +198,8 @@ export const CLIENT_EVENT_RULES: Record<ClientEventName, EventRule> = {
   // Noel Xanh (wave tubu-w58-02): thao tác và món (một trong sáu món cố định), không mang mã khách, mã mời hay nội dung thiệp.
   noel_action: { props: { action: oneOf(NOEL_ACTIONS), slot: oneOf(NOEL_ORNAMENT_SLOTS) }, required: ['action'] },
   gift_open: { props: { season: oneOf(GIFT_OPEN_SEASONS), surface: oneOf(GIFT_OPEN_SURFACES) }, required: ['season', 'surface'] },
+  // Dòng nhắc giỏ của khách chưa đăng nhập ở Trang chủ web: chỉ thao tác, không mang món hay số tiền trong giỏ.
+  guest_cart_reminder: { props: { action: oneOf(['shown', 'open', 'dismiss', 'ordered']) }, required: ['action'] },
 };
 
 /**

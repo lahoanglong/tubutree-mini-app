@@ -643,6 +643,15 @@ describe('buildPublicConfig — homePersonalFeedEnabled (home.personal_feed_enab
   });
 });
 
+describe('buildPublicConfig — guestCartReminderEnabled (web.guest_cart_reminder_enabled)', () => {
+  it('tắt hay thiếu: không có khoá nào (payload y như cũ)', async () => {
+    for (const v of [undefined, false, 'true', 1, null]) expect('guestCartReminderEnabled' in (await build(v === undefined ? {} : { 'web.guest_cart_reminder_enabled': v }))).toBe(false);
+  });
+  it('chỉ boolean true thật mới thêm khoá', async () => {
+    expect((await build({ 'web.guest_cart_reminder_enabled': true })).guestCartReminderEnabled).toBe(true);
+  });
+});
+
 describe('buildPublicConfig — eventWheelEntryEnabled (event_wheel.entry_enabled)', () => {
   it('tắt hay thiếu: không có khoá nào (payload y như cũ)', async () => {
     for (const v of [undefined, false, 'true', 1, null]) expect('eventWheelEntryEnabled' in (await build(v === undefined ? {} : { 'event_wheel.entry_enabled': v }))).toBe(false);
