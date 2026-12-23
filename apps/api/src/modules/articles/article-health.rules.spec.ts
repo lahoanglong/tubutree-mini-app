@@ -253,8 +253,11 @@ describe('thiếu dữ liệu Google', () => {
 
 it('500 bài cùng lúc: chấm dưới 100 ms, không so từng cặp', () => {
   const rows = Array.from({ length: 500 }, (_, i) => ({ ...base, ...NO_TOUCH, id: `a${i}`, focusKeyword: `cách làm sạch món đồ số ${i} trong nhà`, google: G(i % 2 ? 0 : 5_000, 0) }));
-  judgeArticles(rows, T);
-  const t0 = performance.now();
-  expect(judgeArticles(rows, T).size).toBe(500);
-  expect(performance.now() - t0).toBeLessThan(100);
+  // Lấy lần nhanh nhất: máy CI chạy nhiều tiến trình có thể khựng ở một lần đo, còn thuật toán chậm thì chậm ở mọi lần.
+  const times = Array.from({ length: 5 }, () => {
+    const t0 = performance.now();
+    expect(judgeArticles(rows, T).size).toBe(500);
+    return performance.now() - t0;
+  });
+  expect(Math.min(...times)).toBeLessThan(100);
 });
