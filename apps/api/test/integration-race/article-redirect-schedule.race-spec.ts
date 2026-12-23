@@ -205,6 +205,65 @@ describe('ArticlesService: hẹn giờ và chuyển hướng (real Postgres)', (
     });
   });
 
+  describe('sau khi bài đã hiện theo lịch, hai admin làm cùng lúc', () => {
+    /** Dịch vụ mà giữa lúc đọc bài và lúc ghi có người khác chen vào. */
+    const interrupted = (between: () => Promise<unknown>) => {
+      const article = new Proxy(prisma.article, {
+        get: (d, k) =>
+          k === 'findUnique'
+            ? async (args: never) => {
+                const cur = await prisma.article.findUnique(args);
+                await between();
+                return cur;
+              }
+            : Reflect.get(d, k),
+      });
+      const db = new Proxy(prisma, {
+        get: (t, k) => {
+          if (k === 'article') return article;
+          const v: unknown = Reflect.get(t, k);
+          return typeof v === 'function' ? v.bind(t) : v;
+        },
+      });
+      return new ArticlesService(db as never, { cardsByIds: async () => [] } as never, { isEnabled: async () => false } as never);
+    };
+
+    it('gỡ bài chen với gộp bài: lần gỡ thua (409), link cũ vẫn sang bài giữ lại', async () => {
+      const { a } = await mergedPair();
+      const c = await article('c');
+      await schedule(a.id);
+      at(T);
+      expect(await failed(interrupted(() => svc.merge(a.id, c.id, 'x')).unpublish(a.id, 'y'))).toBe(409);
+      expect([await leadsTo('a'), await leadsTo('a0')]).toEqual(['c', 'c']);
+    });
+
+    it('gỡ bài chen với đổi slug: lần gỡ thua (409), link cũ vẫn mở ra bài', async () => {
+      const { a } = await mergedPair();
+      await schedule(a.id);
+      at(T);
+      expect(await failed(interrupted(() => svc.update(a.id, { slug: 'ars-a2' }, 'x', 'ADMIN')).unpublish(a.id, 'y'))).toBe(409);
+      expect([await leadsTo('a'), await leadsTo('a0'), await leadsTo('a2')]).toEqual(['a2', 'a2', 'a2']);
+    });
+
+    it('bài đích cũ không lấy được slug đang mở ra bài đã hiện lại', async () => {
+      const { a, b } = await mergedPair();
+      await schedule(a.id);
+      at(T);
+      expect(await failed(svc.update(b.id, { slug: 'ars-a0' }, 'x', 'ADMIN'))).toBe(409);
+      expect([await leadsTo('a0'), await leadsTo('b')]).toEqual(['a', 'b']);
+    });
+
+    it('gộp bài đang hẹn (từng hiện): rời lịch, không giữ ngày nào ở tương lai', async () => {
+      const { a } = await mergedPair();
+      const c = await article('c');
+      await schedule(a.id);
+      await svc.merge(a.id, c.id, 'x');
+      const row = await prisma.article.findUniqueOrThrow({ where: { id: a.id } });
+      expect(row).toMatchObject({ status: 'DRAFT', scheduledAt: null, publishedAt: null });
+      expect(row.contentUpdatedAt.getTime()).toBeLessThanOrEqual(START.getTime());
+    });
+  });
+
   describe('bài từng đăng (chưa gộp) được hẹn đăng lại', () => {
     it('huỷ hẹn rồi đổi slug và đăng: link khách đã lưu vẫn mở ra bài', async () => {
       const a = await article('a');
@@ -216,6 +275,19 @@ describe('ArticlesService: hẹn giờ và chuyển hướng (real Postgres)', (
       expect([await leadsTo('a'), await leadsTo('a2')]).toEqual([null, null]);
       await svc.publish(a.id, 'x');
       expect([await leadsTo('a'), await leadsTo('a2')]).toEqual(['a2', 'a2']);
+    });
+
+    it('huỷ hẹn rồi đổi slug đi, về, đi tiếp: link khách đã lưu vẫn còn, và bài vẫn gộp được', async () => {
+      const [a, b] = [await article('a'), await article('b')];
+      await svc.unpublish(a.id, 'x');
+      await schedule(a.id);
+      await svc.unpublish(a.id, 'x');
+      for (const slug of ['ars-a2', 'ars-a', 'ars-a3']) await svc.update(a.id, { slug }, 'x', 'ADMIN');
+      expect(await failed(svc.create({ slug: 'ars-a', title: 'Bài khác', description: 'Mô tả.', bodyHtml: '<p>Thân.</p>' } as never, 'x'))).toBe(409);
+      await svc.publish(a.id, 'x');
+      expect([await leadsTo('a'), await leadsTo('a3')]).toEqual(['a3', 'a3']);
+      await svc.merge(a.id, b.id, 'x');
+      expect([await leadsTo('a'), await leadsTo('a3')]).toEqual(['b', 'b']);
     });
 
     it('bài hẹn giờ chưa từng đăng đổi slug: không giữ chỗ slug khách chưa từng thấy', async () => {
