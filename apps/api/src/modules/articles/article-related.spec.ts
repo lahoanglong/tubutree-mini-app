@@ -207,6 +207,18 @@ describe('bài liên quan: bài tai nạn, an toàn không nằm dưới bài qu
     expect(await s.related('qua')).toEqual([]);
   });
 
+  it.each(['Phòng hoả hoạn dịp Tết', 'Phòng hỏa hoạn dịp Tết', 'HỎA HOẠN dịp Tết', 'Cất hoá chất trong nhà', 'Cất hóa chất trong nhà'].flatMap((t) => [['NFC', t.normalize('NFC')], ['NFD', t.normalize('NFD')]]))(
+    'chữ cảnh báo đặt dấu kiểu nào cũng bị chặn dưới bài quà (%s "%s")',
+    async (_, title) => {
+      const s = serve([
+        article(0, 'qua', 'qua-bieu', 'Hộp quà Tết', ['p1', 'p2']),
+        article(1, 'canh-bao', 'qua-bieu', title!, ['p1', 'p2']),
+        article(2, 'thuong', 'qua-bieu', 'Hoa chất lượng cho mẹ', ['p1', 'p2']),
+      ]);
+      expect(await s.related('qua')).toEqual(['thuong']);
+    },
+  );
+
   it.each([
     ['tiêu đề có "quà"', 'song-xanh', 'Gói quà bằng vải', null],
     ['chủ đề quà biếu', 'qua-bieu-suc-khoe', 'Trà gạo lứt cho bố mẹ', null],

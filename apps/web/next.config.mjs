@@ -85,7 +85,9 @@ const nextConfig = {
           test(module, { chunkGraph }) {
             const file = module.nameForCondition?.();
             if (!file || /node_modules/.test(file) || !/\.[cm]?[jt]sx?$/.test(file)) return false;
-            return [...chunkGraph.getModuleChunksIterable(module)].some((chunk) => chunk.name === 'app/layout');
+            // Trang lỗi gốc phải chạy được cả khi tệp `shell` không tải nổi, nên mã của nó không nằm trong `shell`.
+            const entries = [...chunkGraph.getModuleChunksIterable(module)].map((chunk) => chunk.name);
+            return entries.includes('app/layout') && !entries.includes('app/global-error');
           },
         },
       };

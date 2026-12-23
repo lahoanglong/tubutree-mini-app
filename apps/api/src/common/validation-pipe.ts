@@ -82,6 +82,7 @@ export const FIELD_LABELS: Record<string, string> = {
   body: 'Nội dung',
   bodyHtml: 'Nội dung bài',
   area: 'Khu vực',
+  kind: 'Loại',
   brief: 'Phiếu soạn bài',
   ownFacts: 'Thông tin riêng của Tubu',
   detail: 'Chi tiết',

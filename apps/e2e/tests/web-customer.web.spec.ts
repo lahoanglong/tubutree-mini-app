@@ -127,4 +127,19 @@ test.describe('Web khách (smoke)', () => {
     await expect(page.locator('#site-search-q')).toHaveValue('xanh');
     await expect(page.locator('body')).not.toHaveAttribute('data-hydrated', 'true');
   });
+
+  test('tệp shell của layout không tải được: tự tải lại một lần rồi hiện nút Tải lại trang', async ({ page }) => {
+    test.skip(!process.env.E2E_WEB_PROD, 'tệp shell chỉ có ở bản next build');
+    let blocked = 0;
+    await page.route(/\/_next\/static\/chunks\/shell-[^/]+\.js/, (route) => {
+      blocked++;
+      return route.abort();
+    });
+    let loads = 0;
+    page.on('domcontentloaded', () => loads++);
+    await page.goto('/', { waitUntil: 'commit' });
+    await expect(page.getByRole('button', { name: 'Tải lại trang' })).toBeVisible({ timeout: 20_000 });
+    expect(blocked).toBeGreaterThan(0);
+    expect(loads).toBe(2);
+  });
 });
