@@ -159,7 +159,7 @@ export function SubscriptionsPanel({ showIntro = true }: { showIntro?: boolean }
   const runNowSub = subs.find((s) => s.id === runNowTarget) ?? null;
   const pending = statusMut.isPending ? statusMut.variables?.status : undefined;
   const sheetBusy = statusMut.isPending || skipMut.isPending || runNowMut.isPending;
-  const tierText = nextTierText(tubuSubs);
+  const tierText = SUBSCRIPTIONS_IN_MINIAPP ? nextTierText(tubuSubs) : null;
   const changeFromSheet = (status: SubStatus) => {
     if (!cancelTarget) return;
     exclusive(() => statusMut.mutate({ id: cancelTarget, status }));
