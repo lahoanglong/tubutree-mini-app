@@ -46,11 +46,12 @@ export function searchPageKey(raw: string): string | null {
   if (host !== SITE && !host.endsWith(`.${SITE}`)) return null;
   let path = url.pathname.replace(/\/+$/, '') || '/';
   try {
-    path = decodeURI(path);
+    const readable = decodeURI(path);
+    // Postgres không lưu được ký tự NUL trong cột chữ.
+    if (!readable.includes(String.fromCharCode(0))) path = readable;
   } catch {
     // Đường dẫn mã hoá hỏng vẫn là một trang có số liệu: giữ nguyên dạng thô.
   }
-  if (path.includes(String.fromCharCode(0))) return null;
   return clip(host === SITE ? path : host + path, PAGE_MAX);
 }
 

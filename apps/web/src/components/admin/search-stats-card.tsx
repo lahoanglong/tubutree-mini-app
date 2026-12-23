@@ -78,63 +78,63 @@ function ImportForm({ open, onImported }: { open: boolean; onImported: (period: 
   };
   return (
     <>
-    <details open={open}className="rounded-control border border-stone-200 px-3 text-sm">
-      <summary className="flex min-h-[44px] cursor-pointer items-center font-medium text-stone-900">Nhập tệp Search Console</summary>
-      <form
-        className="flex flex-col gap-3 pb-3"
-        onSubmit={(e) => {
-          e.preventDefault();
-          run.mutate();
-        }}
-      >
-        <p className="text-xs text-stone-600">Trong Search Console, chọn đúng khoảng ngày, không bật bộ lọc, bấm Xuất › CSV rồi giải nén.</p>
-        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Chọn nhanh khoảng ngày">
-          {SEARCH_RANGES.map((days) => {
-            const range = searchRangeFor(days);
-            const active = periodKey(range) === periodKey(period);
-            return (
-              <button key={days} type="button" aria-pressed={active} className={chipClass(active)} onClick={() => set(range)}>
-                {`${days} ngày`}
-              </button>
-            );
-          })}
-        </div>
-        <div className="grid grid-cols-2 gap-2">
-          <Field label="Từ ngày">
-            <input type="date" required className={INPUT_CLASS} value={period.from} max={period.to} onChange={(e) => set({ ...period, from: e.target.value })} />
+      <details open={open} className="rounded-control border border-stone-200 px-3 text-sm">
+        <summary className="flex min-h-[44px] cursor-pointer items-center font-medium text-stone-900">Nhập tệp Search Console</summary>
+        <form
+          className="flex flex-col gap-3 pb-3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            run.mutate();
+          }}
+        >
+          <p className="text-xs text-stone-600">Trong Search Console, chọn đúng khoảng ngày, không bật bộ lọc, bấm Xuất › CSV rồi giải nén.</p>
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Chọn nhanh khoảng ngày">
+            {SEARCH_RANGES.map((days) => {
+              const range = searchRangeFor(days);
+              const active = periodKey(range) === periodKey(period);
+              return (
+                <button key={days} type="button" aria-pressed={active} className={chipClass(active)} onClick={() => set(range)}>
+                  {`${days} ngày`}
+                </button>
+              );
+            })}
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <Field label="Từ ngày">
+              <input type="date" required className={INPUT_CLASS} value={period.from} max={period.to} onChange={(e) => set({ ...period, from: e.target.value })} />
+            </Field>
+            <Field label="Đến ngày">
+              <input type="date" required className={INPUT_CLASS} value={period.to} min={period.from} onChange={(e) => set({ ...period, to: e.target.value })} />
+            </Field>
+          </div>
+          <Field label="Tệp Trang và tệp Truy vấn (CSV)">
+            <input
+              key={round}
+              type="file"
+              multiple
+              accept=".csv,text/csv"
+              className="block min-h-[44px] w-full text-xs"
+              onChange={(e) => {
+                setFiles([...(e.target.files ?? [])]);
+                run.reset();
+              }}
+            />
           </Field>
-          <Field label="Đến ngày">
-            <input type="date" required className={INPUT_CLASS} value={period.to} min={period.from} onChange={(e) => set({ ...period, to: e.target.value })} />
-          </Field>
-        </div>
-        <Field label="Tệp Trang và tệp Truy vấn (CSV)">
-          <input
-            key={round}
-            type="file"
-            multiple
-            accept=".csv,text/csv"
-            className="block min-h-[44px] w-full text-xs"
-            onChange={(e) => {
-              setFiles([...(e.target.files ?? [])]);
-              run.reset();
-            }}
-          />
-        </Field>
-        <button type="submit" className={`${BTN_PRIMARY} self-start`} disabled={files.length === 0 || run.isPending}>
-          {run.isPending ? 'Đang nhập…' : 'Nhập'}
-        </button>
-        {run.isError && (
-          <Notice tone="danger" role="alert">
-            {errorText(run.error)}
-          </Notice>
-        )}
-      </form>
-    </details>
-    {run.isSuccess && (
-      <Notice tone="success" role="status">
-        {`Đã nhập ${run.data.imported.map((x) => `${formatVnNumber(x.rows)} ${x.kind === 'PAGE' ? 'trang' : 'truy vấn'}`).join(', ')}.`}
-      </Notice>
-    )}
+          <button type="submit" className={`${BTN_PRIMARY} self-start`} disabled={files.length === 0 || run.isPending}>
+            {run.isPending ? 'Đang nhập…' : 'Nhập'}
+          </button>
+          {run.isError && (
+            <Notice tone="danger" role="alert">
+              {errorText(run.error)}
+            </Notice>
+          )}
+        </form>
+      </details>
+      {run.isSuccess && (
+        <Notice tone="success" role="status">
+          {`Đã nhập ${run.data.imported.map((x) => `${formatVnNumber(x.rows)} ${x.kind === 'PAGE' ? 'trang' : 'truy vấn'}`).join(', ')}.`}
+        </Notice>
+      )}
     </>
   );
 }
@@ -228,7 +228,8 @@ function StatTable({ title, kind, table, period, empty }: { title: string; kind:
   );
 }
 
-const percent = (n: SearchNumbers) => round1(n.ctr * 100);
+/** Làm tròn xuống: 0,97% không được hiện thành "1%" ngay dưới tiêu đề "dưới 1%". Làm tròn 6 số trước để 0,29 × 100 không thành 28,999. */
+const percent = (n: SearchNumbers) => Math.floor(Number((n.ctr * 1000).toFixed(6))) / 10;
 const delta = (n: number) => (n > 0 ? `+${formatVnNumber(n)}` : n < 0 ? `−${formatVnNumber(-n)}` : 'không đổi');
 
 function Stat({ label, value, old, unit = '' }: { label: string; value: number; old?: number | null; unit?: string }) {

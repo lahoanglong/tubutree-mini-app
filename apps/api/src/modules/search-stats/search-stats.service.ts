@@ -11,10 +11,10 @@ import { pageUrl, type SearchStatBatch, type SearchStatKind } from './search-sta
 const DAY_MS = 86_400_000;
 /** Search Console giữ 16 tháng. */
 const PERIOD_MAX_DAYS = 500;
-/** "3 tháng qua" của Google dài 90 đến 92 ngày tuỳ tháng: lệch chừng này vẫn so được với nhau. */
+/** "3 tháng qua" của Google dài 90 đến 92 ngày tuỳ tháng: kỳ dài lệch chừng này vẫn so được với nhau, kỳ ngắn hơn thì phải bằng đúng độ dài. */
 const PERIOD_SLACK_DAYS = 3;
+const SLACK_FROM_DAYS = 80;
 const TOP = 20;
-const PERIODS_SHOWN = 60;
 
 export interface SearchPeriod {
   from: string;
@@ -105,11 +105,13 @@ export class SearchStatsService {
 
   async overview(wanted?: SearchPeriod): Promise<SearchStatsOverview> {
     const [imports, lowCtrPct] = await Promise.all([
-      this.prisma.searchStatImport.findMany({ orderBy: [{ toDate: 'desc' }, { fromDate: 'desc' }], take: PERIODS_SHOWN * 2 }),
+      // Chỉ dòng đầu kỳ, mỗi lần nhập tay thêm nhiều nhất hai dòng: lấy hết để kỳ cũ vẫn xem và xoá được.
+      this.prisma.searchStatImport.findMany({ orderBy: [{ toDate: 'desc' }, { fromDate: 'desc' }] }),
       this.config.get<number>(HEALTH_CONFIG_KEYS.lowCtrPct, DEFAULT_HEALTH_THRESHOLDS.lowCtrPct),
     ]);
     const periods = [...new Map(imports.map((i) => [`${keyOf(i.fromDate)} ${keyOf(i.toDate)}`, { from: keyOf(i.fromDate), to: keyOf(i.toDate) }])).values()];
-    const period = periods.find((p) => p.from === wanted?.from && p.to === wanted.to) ?? periods[0] ?? null;
+    const period = (wanted ? periods.find((p) => p.from === wanted.from && p.to === wanted.to) : periods[0]) ?? null;
+    if (wanted && !period) throw new NotFoundException('Không có số liệu của kỳ này.');
     const [pages, queries] = await Promise.all([this.table(imports, period, 'PAGE', lowCtrPct), this.table(imports, period, 'QUERY', lowCtrPct)]);
     return { periods, period, lowCtrPct, pages, queries };
   }
@@ -138,7 +140,8 @@ export class SearchStatsService {
     const current = imports.find((i) => i.kind === kind && keyOf(i.fromDate) === period?.from && keyOf(i.toDate) === period.to);
     if (!current) return null;
     // Danh sách xếp kỳ mới trước, nên kỳ khớp đầu tiên là kỳ liền trước. Kỳ chồng ngày hay dài ngắn khác nhau thì so sẽ sai.
-    const before = imports.find((i) => i.kind === kind && i.toDate < current.fromDate && Math.abs(daysIn(i) - daysIn(current)) <= PERIOD_SLACK_DAYS);
+    const slack = daysIn(current) >= SLACK_FROM_DAYS ? PERIOD_SLACK_DAYS : 0;
+    const before = imports.find((i) => i.kind === kind && i.toDate < current.fromDate && Math.abs(daysIn(i) - daysIn(current)) <= slack);
     const field = kind === 'PAGE' ? 'page' : 'query';
     const [rows, totals, oldTotals] = await Promise.all([
       this.prisma.searchStat.findMany({

@@ -9,7 +9,7 @@ vi.mock('@/components/admin/articles-card', () => ({ ArticlesCard: ({ role, open
 vi.mock('@/components/admin/article-health-card', () => ({ ArticleHealthCard: ({ onEdit }: { onEdit: (id: string) => void }) => <button onClick={() => onEdit('bai-7')}>Mở bai-7</button> }));
 
 vi.mock('@/components/admin/search-stats-card', () => ({ SearchStatsCard: () => <div data-testid="search-card" /> }));
-vi.mock('@/components/admin/article-comments-card',() => ({ ArticleCommentsCard: () => <div data-testid="comments-card" /> }));
+vi.mock('@/components/admin/article-comments-card', () => ({ ArticleCommentsCard: () => <div data-testid="comments-card" /> }));
 
 let mounted: Rendered | null = null;
 afterEach(() => {

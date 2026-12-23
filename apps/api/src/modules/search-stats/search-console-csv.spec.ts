@@ -83,7 +83,7 @@ describe('chuẩn hoá địa chỉ', () => {
     ['https://blog.tubutree.com/', 'blog.tubutree.com/'],
     ['https://tubutree.com/cam-nang/r%E1%BB%ADa-tay', '/cam-nang/rửa-tay'],
     ['https://tubutree.com/a%ZZ', '/a%ZZ'],
-    ['https://tubutree.com/a%00b', null],
+    ['https://tubutree.com/a%00b', '/a%00b'],
     ['ftp://tubutree.com/a', null],
     ['không phải địa chỉ', null],
   ])('%s', (raw, key) => {
@@ -91,6 +91,6 @@ describe('chuẩn hoá địa chỉ', () => {
   });
 
   it('xuất ra lại thành địa chỉ đọc được, nhập lại ra đúng trang cũ', () => {
-    for (const key of ['/', '/cam-nang/rửa-tay', 'blog.tubutree.com/2026/11/30/qua-tet']) expect(searchPageKey(pageUrl(key))).toBe(key);
+    for (const key of ['/', '/cam-nang/rửa-tay', 'blog.tubutree.com/2026/11/30/qua-tet', '/a%2Fb', '/giam-50%']) expect(searchPageKey(pageUrl(key))).toBe(key);
   });
 });

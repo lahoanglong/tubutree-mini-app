@@ -94,6 +94,24 @@ describe('SearchStatsService', () => {
     expect((await stats.overview(JUNE)).pages!.previous).toBeNull();
   });
 
+  it('kỳ ngắn chỉ so với kỳ đúng bằng độ dài; kỳ "3 tháng" được lệch 3 ngày', async () => {
+    const text = PAGES + page('/a', 1, 10);
+    const previousOf = async (old: typeof JUNE, now: typeof JUNE) => {
+      await wipe();
+      await stats.importCsv(old, [file(text)], null);
+      await stats.importCsv(now, [file(text)], null);
+      return (await stats.overview(now)).pages!.previous;
+    };
+    expect(await previousOf({ from: '2016-06-11', to: '2016-06-20' }, { from: '2016-06-21', to: '2016-06-27' })).toBeNull();
+    expect(await previousOf({ from: '2016-06-14', to: '2016-06-20' }, { from: '2016-06-21', to: '2016-06-27' })).toMatchObject({ from: '2016-06-14' });
+    expect(await previousOf({ from: '2015-12-29', to: '2016-03-29' }, { from: '2016-03-30', to: '2016-06-27' })).toMatchObject({ from: '2015-12-29' });
+  });
+
+  it('hỏi kỳ không có thì báo không có, không trả số của kỳ khác', async () => {
+    await stats.importCsv(JUNE, [file(PAGES + page('/a', 1, 10))], null);
+    await expect(stats.overview(MAY)).rejects.toThrow('Không có số liệu của kỳ này.');
+  });
+
   it('truy vấn nhiều lượt hiện mà ít người bấm: bỏ truy vấn có tỉ lệ bấm tốt', async () => {
     await stats.importCsv(JUNE, [file(`${QUERIES}tốt,10,900,1.1%,3\nkém,5,800,0.6%,8\nkhông ai bấm,0,30,0%,20\n`, 'Queries.csv')], null);
     const { queries, lowCtrPct } = await stats.overview(JUNE);

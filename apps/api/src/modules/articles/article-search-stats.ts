@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import type { SearchStatImport } from '@prisma/client';
 import { vnDateKey } from '../../common/vn-time';
 import { PrismaService } from '../../prisma/prisma.service';
 
@@ -6,7 +7,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 export interface SearchWindow {
   from: string;
   to: string;
-  /** Bảng Trang có thể thiếu trang (bị Google cắt, hoặc xuất khi đang lọc): bài vắng mặt là chưa biết, không phải 0. */
+  /** Bảng Trang có thể thiếu dòng (bị Google cắt, hoặc xuất khi đang lọc): bài vắng mặt là chưa biết chứ không phải 0, số của bài có mặt chỉ là mức tối thiểu. */
   partial?: boolean;
   /** Theo slug của bài trong Cẩm nang. */
   pages: ReadonlyMap<string, { impressions: number; clicks: number }>;
@@ -47,15 +48,25 @@ export class StoredArticleSearchStats extends ArticleSearchStats {
     });
     if (!found) return null;
     const rows = await this.prisma.searchStat.findMany({
-      where: { importId: found.id, OR: [{ page: '/' }, { page: { startsWith: ARTICLE_PATH } }] },
-      select: { page: true, impressions: true, clicks: true },
+      where: {
+        OR: [
+          { importId: { in: recent.map((p) => p.id) }, page: '/' },
+          { importId: found.id, page: { startsWith: ARTICLE_PATH } },
+        ],
+      },
+      select: { importId: true, page: true, impressions: true, clicks: true },
     });
+    const home = new Map(rows.filter((r) => r.page === '/').map((r) => [r.importId, r.impressions]));
+    const pages = new Map(rows.filter((r) => r.importId === found.id && r.page !== '/').map(({ page, impressions, clicks }) => [page.slice(ARTICLE_PATH.length), { impressions, clicks }]));
+    // Kỳ dài phải có nhiều lượt hiện Trang chủ hơn kỳ ngắn nằm trong nó. Không thì một trong hai tệp đã lọc hoặc nhập nhầm khoảng ngày.
+    const clash = (long: SearchStatImport, short: SearchStatImport): boolean =>
+      long.id !== short.id && long.fromDate <= short.fromDate && long.toDate >= short.toDate && home.has(long.id) && home.has(short.id) && home.get(long.id)! <= home.get(short.id)!;
     return {
       from: found.fromDate.toISOString().slice(0, 10),
       to: found.toDate.toISOString().slice(0, 10),
-      pages: new Map(rows.filter((r) => r.page !== '/').map(({ page, impressions, clicks }) => [page.slice(ARTICLE_PATH.length), { impressions, clicks }])),
-      // Bản xuất trọn website luôn có Trang chủ. Thiếu Trang chủ là tệp đã bật bộ lọc hoặc của tên miền khác.
-      partial: found.truncated || !rows.some((r) => r.page === '/'),
+      pages,
+      // Bản xuất trọn website luôn có Trang chủ và vài bài Cẩm nang. Thiếu một trong hai là tệp đã bật bộ lọc hoặc của tên miền khác.
+      partial: found.truncated || !home.has(found.id) || pages.size === 0 || recent.some((p) => clash(found, p) || clash(p, found)),
     };
   }
 }

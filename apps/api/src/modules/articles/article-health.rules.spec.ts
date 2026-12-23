@@ -197,6 +197,15 @@ describe('90 ngày gần như không ai thấy trên Google: gộp hoặc ẩn',
     ['sữa hạt mua ở đâu uy tín', 'nến thơm mua ở đâu uy tín'],
     ['tẩy tế bào chết tại nhà đơn giản', 'làm sữa chua tại nhà đơn giản'],
     ['quà tết cho bố mẹ', 'thực phẩm bổ sung cho bố mẹ'],
+    ['baking soda dùng để làm gì', 'giấm trắng dùng để làm gì'],
+    ['tinh dầu tràm có tác dụng gì', 'giấm táo có tác dụng gì'],
+    ['nến thơm có độc không', 'nhựa pp có độc không'],
+    ['kem chống nắng cho trẻ sơ sinh', 'nước giặt cho trẻ sơ sinh'],
+    ['kem chống nắng cho da nhạy cảm', 'nước giặt cho da nhạy cảm'],
+    ['kem chống nắng cho mẹ và bé', 'quà tặng cho mẹ và bé'],
+    ['túi rác thân thiện môi trường', 'quà tặng thân thiện môi trường'],
+    ['làm sao để giặt áo trắng', 'làm sao để rửa chén nhanh'],
+    ['dấu hiệu nhận biết da dầu', 'dấu hiệu nhận biết mật ong giả'],
   ])('cụm hỏi chung không làm hai bài thành gần chủ đề: %s / %s', (a, b) => {
     expect(judge({ ...dead, focusKeyword: a }, [{ focusKeyword: b }]).verdict).toBe('HIDE');
   });
@@ -209,7 +218,7 @@ describe('90 ngày gần như không ai thấy trên Google: gộp hoặc ẩn',
     expect(judge({ ...dead, focusKeyword: a }, [{ focusKeyword: b }]).verdict).toBe('MERGE');
   });
 
-  it('không gộp vào bài cũng đang chết, bài dưới 28 ngày,hay bài sắp gộp vào bài khác', () => {
+  it('không gộp vào bài cũng đang chết, bài dưới 28 ngày, hay bài sắp gộp vào bài khác', () => {
     const near = { focusKeyword: 'rửa bình sữa bằng gì' };
     expect(judge(dead, [{ ...near, ...NO_TOUCH, google: G(0, 0) }]).verdict).toBe('HIDE');
     expect(judge(dead, [{ ...near, ageDays: 5, unchangedDays: 5 }]).verdict).toBe('HIDE');

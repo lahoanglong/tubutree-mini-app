@@ -95,6 +95,11 @@ describe('SearchStatsCard (admin Google Tìm kiếm)', () => {
     expect(c.querySelector('details')!.open).toBe(false);
   });
 
+  it('tỉ lệ bấm 0,97% không hiện thành 1% ngay dưới tiêu đề "dưới 1%"', async () => {
+    const c = await mount({ ...FULL, queries: table({ items: [{ label: 'x', impressions: 1_000, clicks: 9, ctr: 0.0097, position: 3, previous: null }] }) });
+    expect(c.querySelector('[data-testid="search-query"] li')!.textContent).toContain('0,9%');
+  });
+
   it('nói rõ khi thiếu bảng, thiếu kỳ trước, và khi Google cắt tệp', async () => {
     const c = await mount({ ...FULL, pages: table({ previous: null, truncated: true }) });
     expect(c.textContent).toContain('Kỳ này chưa nhập tệp Truy vấn.');
