@@ -194,6 +194,7 @@ type Opts = {
   storePaused?: boolean;
   ownerBlocked?: boolean;
   flowerZone?: boolean;
+  daysOff?: unknown;
   hcmOnly?: boolean;
   shippingFee?: number | null;
   freeShipFrom?: number | null;
@@ -349,6 +350,7 @@ function makeSvc(opts: Opts = {}) {
     'subscribe.partner_programs': opts.programs === undefined ? ON : opts.programs,
     'zones.flower_enabled': opts.flowerZone ?? true,
     'zones.hcm_only_enabled': opts.hcmOnly ?? false,
+    'shipping.zone_days_off': opts.daysOff ?? null,
   };
   const config = {
     get: async <T>(k: string, fb?: T): Promise<T> =>
@@ -773,6 +775,21 @@ describe('SubscriptionsService — sửa gói chương trình', () => {
     expect(wrong.subUpdate).not.toHaveBeenCalled();
   });
 
+  it('tạo gói hoặc dời kỳ vào ngày nghỉ của khu → 400, không ghi; ngày nghỉ của khu kia không ảnh hưởng', async () => {
+    const day = later(5);
+    const message = `Ngày ${day.slice(8)}/${day.slice(5, 7)} nghỉ giao. Bạn chọn ngày khác nhé.`;
+    const off = { dates: [day], weekdays: [] };
+    const made = makeSvc({ daysOff: { food: off } });
+    await expect(made.svc.create('u1', foodDto())).rejects.toThrow(message);
+    expect(made.subCreate).not.toHaveBeenCalled();
+    const moved = withLocked({ daysOff: { food: off } });
+    await expect(moved.svc.update('u1', 's1', { nextDeliveryDate: day, expectedNextRunAt: moved.expected })).rejects.toThrow(message);
+    expect(moved.subUpdate).not.toHaveBeenCalled();
+    const other = makeSvc({ daysOff: { flower: off } });
+    await other.svc.create('u1', foodDto());
+    expect(other.subCreate).toHaveBeenCalled();
+  });
+
   it('ngày giao sớm nhất khi dời là ngày kia', async () => {
     const { svc } = withLocked();
     await expect(
@@ -887,6 +904,7 @@ describe('SubscriptionsService — gom đơn kỳ cùng gian hàng (U1) và gi�
     walletBalance?: number;
     outOfStock?: string[];
     storePaused?: boolean;
+    daysOff?: unknown;
     /** Gói đã có đơn kỳ trước đã giao (kỳ này là "từ đơn 2"), mỗi gói một đơn riêng. */
     delivered?: string[];
   }) {
@@ -1103,6 +1121,7 @@ describe('SubscriptionsService — gom đơn kỳ cùng gian hàng (U1) và gi�
       'subscribe.partner_programs': ON,
       'zones.flower_enabled': true,
       'zones.hcm_only_enabled': false,
+      'shipping.zone_days_off': o.daysOff ?? null,
     };
     const config = {
       get: async <T>(k: string, fb?: T): Promise<T> => (k in cfg ? (cfg[k] as T) : (fb as T)),
@@ -1270,6 +1289,54 @@ describe('SubscriptionsService — gom đơn kỳ cùng gian hàng (U1) và gi�
     expect(w.rows()[0]).toMatchObject({ retryCount: 3 });
     expect(vnDateKey(w.rows()[0]!.nextRunAt)).toBe('2026-12-27');
     expect(programScheduledRunKey(w.rows()[0]!)).toBe('2026-12-24');
+  });
+
+  // Nghỉ 05/02 tới 14/02/2027: kỳ giao 05/02 và 12/02 đều dồn sang ngày mở 15/02.
+  const TET_OFF = { food: { dates: Array.from({ length: 10 }, (_, i) => `2027-02-${String(5 + i).padStart(2, '0')}`), weekdays: [] } };
+  const foodDate = (ord: Ord) => (ord.shippingAddress as { food: { date: string } }).food.date;
+
+  it('ngày nghỉ: cron lưu ngày giao đã dời vào đơn, kỳ kế không trùng ngày; cả đợt nghỉ chỉ ra một đơn', async () => {
+    fakeNow('2027-02-04T03:00:00');
+    const w = makeWorld({ rows: [{ nextRunAt: at('2027-02-04T00:00:00') }], daysOff: TET_OFF });
+    await w.svc.processDue();
+    expect(w.orders().map(foodDate)).toEqual(['2027-02-15']);
+    expect(w.rows()[0]!.nextRunAt.toISOString()).toBe(at('2027-02-18T00:00:00').toISOString());
+    jest.setSystemTime(at('2027-02-11T03:00:00'));
+    await w.svc.processDue();
+    expect(w.orders()).toHaveLength(1);
+    jest.setSystemTime(at('2027-02-18T03:00:00'));
+    await w.svc.processDue();
+    expect(w.orders().map(foodDate)).toEqual(['2027-02-15', '2027-02-19']);
+  });
+
+  it('ngày nghỉ: khách đổi từ 2 tuần sang mỗi tuần giữa đợt nghỉ thì không ra hai đơn giao cùng ngày', async () => {
+    fakeNow('2027-02-04T03:00:00');
+    const w = makeWorld({ rows: [{ nextRunAt: at('2027-02-04T00:00:00'), intervalWeeks: 2 }], daysOff: TET_OFF });
+    await w.svc.processDue();
+    jest.setSystemTime(at('2027-02-06T10:00:00'));
+    await w.svc.update('u1', 's1', { intervalWeeks: 1 });
+    expect(w.rows()[0]!.nextRunAt.toISOString()).toBe(at('2027-02-18T00:00:00').toISOString());
+    for (const day of ['2027-02-11', '2027-02-18']) {
+      jest.setSystemTime(at(`${day}T03:00:00`));
+      await w.svc.processDue();
+    }
+    expect(w.orders().map(foodDate)).toEqual(['2027-02-15', '2027-02-19']);
+  });
+
+  it('không có ngày nghỉ: đổi nhịp tính kỳ kế như cũ', async () => {
+    fakeNow('2027-02-04T03:00:00');
+    const w = makeWorld({ rows: [{ nextRunAt: at('2027-02-04T00:00:00'), intervalWeeks: 2 }] });
+    await w.svc.processDue();
+    jest.setSystemTime(at('2027-02-06T10:00:00'));
+    await w.svc.update('u1', 's1', { intervalWeeks: 1 });
+    expect(w.rows()[0]!.nextRunAt.toISOString()).toBe(at('2027-02-11T00:00:00').toISOString());
+  });
+
+  it('ngày nghỉ: bỏ qua kỳ này cũng không để kỳ kế dồn trùng ngày với kỳ vừa bỏ', async () => {
+    fakeNow('2027-02-03T10:00:00');
+    const w = makeWorld({ rows: [{ nextRunAt: at('2027-02-04T00:00:00') }], daysOff: TET_OFF });
+    await w.svc.skipCycle('u1', 's1', undefined);
+    expect(w.rows()[0]!.nextRunAt.toISOString()).toBe(at('2027-02-18T00:00:00').toISOString());
   });
 
   // Chủ chốt 18/12 20:53 (OWNER-DECISIONS mục 1, U3) trên đơn gom.
@@ -1486,8 +1553,8 @@ describe('SubscriptionsService — đơn 1 nguyên giá, tặng Điểm Xanh; t�
 });
 
 describe('SubscriptionsService — thẻ gói và phiếu đăng ký theo luật đơn 1 / từ đơn 2', () => {
-  function listCtx(history: HistoryRow[], more: Record<string, unknown>[] = []) {
-    const ctx = makeSvc({ history });
+  function listCtx(history: HistoryRow[], more: Record<string, unknown>[] = [], daysOff?: unknown) {
+    const ctx = makeSvc({ history, daysOff });
     const sub = {
       id: 's1',
       userId: 'u1',
@@ -1530,6 +1597,13 @@ describe('SubscriptionsService — thẻ gói và phiếu đăng ký theo luật
     ]);
     return ctx;
   }
+
+  it('thẻ gói: ngày giao kỳ tới nhảy qua ngày nghỉ của khu', async () => {
+    const [plain] = await listCtx([]).svc.list('u1');
+    expect(plain!.nextDeliveryDate).toBe(later(2));
+    const [moved] = await listCtx([], [], { food: { dates: [later(2)], weekdays: [] } }).svc.list('u1');
+    expect(moved!.nextDeliveryDate).toBe(later(3));
+  });
 
   it('gói chưa có đơn giao: kỳ tới nguyên giá, có % điểm chào gói, % giảm từ đơn 2, phí giao của gian hàng', async () => {
     const [row] = await listCtx([]).svc.list('u1');

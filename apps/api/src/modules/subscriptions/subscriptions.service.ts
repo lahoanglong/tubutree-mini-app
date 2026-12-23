@@ -77,11 +77,13 @@ import {
   programLineStage,
   programNextRunAt,
   programOfStorefrontSlug,
+  programRunAfterDelivery,
   programScheduledRunKey,
   programShippingFee,
   programWelcomeTaken,
   PROGRAM_STOREFRONT_SLUG,
   runAtOfDelivery,
+  storedProgramDelivery,
   SUBSCRIBE_PROGRAMS,
   type ProgramHistoryOrder,
   type ProgramSettings,
@@ -809,11 +811,17 @@ export class SubscriptionsService {
   private async intervalPatch(tx: Prisma.TransactionClient, sub: LockedSubRow, intervalWeeks: number | undefined) {
     if (intervalWeeks === undefined || intervalWeeks === sub.intervalWeeks) return {};
     if (!sub.lastOrderId) return { intervalWeeks };
-    const last = await tx.order.findUnique({ where: { id: sub.lastOrderId }, select: { createdAt: true } });
+    const last = await tx.order.findUnique({ where: { id: sub.lastOrderId }, select: { createdAt: true, shippingAddress: true } });
     if (!last) return { intervalWeeks };
     const earliest = new Date(startOfVnDay().getTime() + 864e5);
     const due = this.addWeeks(startOfVnDay(last.createdAt), intervalWeeks);
-    return { intervalWeeks, nextRunAt: due < earliest ? earliest : due, retryCount: 0 };
+    const nextRunAt = due < earliest ? earliest : due;
+    const program = this.programOfRow(sub);
+    if (!program) return { intervalWeeks, nextRunAt, retryCount: 0 };
+    // Đơn trước có thể đã bị đợt nghỉ dời tới ngày mở: kỳ theo nhịp mới không được dồn vào đúng ngày đó.
+    const off = (await zoneDaysOffOf(this.config))[program];
+    const delivered = storedProgramDelivery(last.shippingAddress) ?? deliveryOfRunAt(startOfVnDay(last.createdAt), off);
+    return { intervalWeeks, nextRunAt: programRunAfterDelivery(nextRunAt, delivered, intervalWeeks, off), retryCount: 0 };
   }
 
   /**
@@ -1168,7 +1176,6 @@ export class SubscriptionsService {
    */
   async skipCycle(userId: string, id: string, expectedNextRunAt: string | undefined) {
     const expected = this.parseExpectedNextRunAt(expectedNextRunAt, false);
-    const daysOff = await zoneDaysOffOf(this.config);
     return this.prisma.$transaction(async (tx) => {
       const sub = await this.lockSubscription(tx, id);
       if (!sub || sub.userId !== userId) throw new NotFoundException('Không tìm thấy lịch đặt định kỳ.');
@@ -1178,7 +1185,7 @@ export class SubscriptionsService {
       // Gói chương trình đang thử lại có nextRunAt đã dời khỏi ngày hẹn: cộng nhịp từ đó thì lệch thứ giao mọi kỳ sau, nên tính từ ngày hẹn như cron.
       const program = this.programOfRow(sub);
       const nextRunAt = program
-        ? programNextRunAt(sub, new Date(), daysOff[program])
+        ? programNextRunAt(sub, new Date(), (await zoneDaysOffOf(this.config))[program])
         : this.addWeeks(sub.nextRunAt, sub.intervalWeeks);
       return tx.subscription.update({ where: { id }, data: { nextRunAt, retryCount: 0 } });
     });

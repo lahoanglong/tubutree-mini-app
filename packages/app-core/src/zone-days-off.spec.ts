@@ -116,6 +116,21 @@ describe('chữ khi ngày giao bị dời', () => {
     expect(checkZoneDelivery({ provinceCode: '84_VN129', wardCode: '84_VN12911', now: food.now, daysOff: food.daysOff }).food!.date).toBe(saved);
   });
 
+  it('sau giờ chốt mà ngày mai nghỉ: trang món không quay lại hứa "mai giao", cùng ngày với giỏ và đơn', () => {
+    const sat = { now: vn('2026-12-26T21:01:00'), daysOff: { food: SUNDAY } };
+    expect(foodDeliveryFor(sat.now, null, SUNDAY).date).toBe('2026-12-28');
+    const pdp = pdpQuickSpecs({ product: rau, originView: null, fulfillerKind: 'MERCHANT', ...sat });
+    expect(pdp.promise!.text).toBe('Thực phẩm tươi · Giao ngày 28/12');
+    const head = parcelHeadView({ kind: 'MERCHANT', name: 'Chợ Deli' }, [{ foodLine: true }], { cartHasZone: true, ...sat });
+    expect(head.badges[0]!.text).toBe('Giao ngày 28/12');
+  });
+
+  it('nhãn kiện khi chưa biết giờ: khu có ngày nghỉ thì không hứa "Mai giao", khu không có thì như cũ', () => {
+    const badges = (daysOff?: object) => parcelHeadView({ kind: 'MERCHANT', name: 'Chợ Deli' }, [{ foodLine: true }], { cartHasZone: true, now: null, ...(daysOff ? { daysOff } : {}) }).badges.map((b) => b.text);
+    expect(badges()).toEqual(['Mai giao · chốt 21:00', 'Chỉ TP.HCM']);
+    expect(badges({ food: SUNDAY })).toEqual(['Chỉ TP.HCM']);
+  });
+
   it('ngày thường của khu có ngày nghỉ: trang món vẫn nói "mai giao"', () => {
     const pdp = pdpQuickSpecs({ product: rau, originView: null, fulfillerKind: 'MERCHANT', now: vn('2026-12-29T10:00:00'), daysOff: { food: NEW_YEAR } });
     expect(pdp.promise!.text).toContain('mai giao');

@@ -81,8 +81,10 @@ export interface ParcelContext {
   foodOn?: boolean;
 }
 
-function foodBadge(ctx: ParcelContext): ParcelBadge {
+function foodBadge(ctx: ParcelContext): ParcelBadge | null {
   const off = ctx.daysOff?.food;
+  // Khu có ngày nghỉ mà chưa biết giờ: "Mai giao" có thể sai, chờ có giờ rồi mới nói ngày.
+  if (!ctx.now && off) return null;
   const d = foodDeliveryFor(ctx.now ?? new Date(0), ctx.cutoff, off);
   // Không có giờ thật: nói theo giờ chốt (đúng với mọi lúc trước giờ chốt), không đoán ngày.
   const text =
@@ -126,7 +128,8 @@ export function parcelHeadView(
   }
   const badges: ParcelBadge[] = [];
   // Cờ khu Thực phẩm tắt (hay cấu hình chưa về) chỉ bỏ ngày giao; dòng Thực phẩm vẫn chỉ giao TP.HCM (máy chủ chặn đơn ngoài TP.HCM theo dòng).
-  if (zones.includes('food') && ctx.foodOn !== false) badges.push(foodBadge(ctx));
+  const food = zones.includes('food') && ctx.foodOn !== false ? foodBadge(ctx) : null;
+  if (food) badges.push(food);
   if (zones.includes('flower')) badges.push(flowerBadge(ctx));
   badges.push({ key: 'hcm', text: parcelCopy('hcmOnly'), tone: 'neutral' });
   return { name, blocked: false, badges };

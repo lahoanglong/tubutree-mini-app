@@ -6,6 +6,7 @@ import {
   type SubscriptionPatch,
 } from '@tubutree/app-core/api/subscriptions';
 import { dayKeyText, isRescheduleDateAllowed, rescheduleOptions, rescheduleRange, selfServeCopy } from '@tubutree/app-core/subscription-self-serve';
+import { dayMonth, isDayOff } from '@tubutree/shared-types';
 import { useSnackbar } from 'zmp-ui';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { getAddresses } from '../services/shop-api';
@@ -128,13 +129,15 @@ export function SubscriptionEditSheet({ sub, onClose, startPicking = false }: { 
   // máy chủ trả 409 không mã và sheet đóng sau khi danh sách mới về (isTargetGoneError bên dưới).
   const [shownRunAt] = useState(sub.nextRunAt);
   const shownSub = { ...sub, nextRunAt: shownRunAt };
+  const daysOff = program ? cfg.zoneDaysOff?.[program] : undefined;
+  const runDayOff = runDate !== null && isDayOff(runDate, daysOff);
 
   const patch = subscriptionPatch(shownSub, {
     quantity,
     addressId,
     paymentMethod: payment,
     intervalWeeks: weeks,
-    ...(program ? { nextDeliveryDate: runDate } : { nextRunDate: runDate }),
+    ...(program ? { nextDeliveryDate: runDayOff ? null : runDate } : { nextRunDate: runDate }),
     ...(program === 'flower' ? { deliverySlot: slot, cardMessage: card } : {}),
   });
   // Gói đối tác: khách đọc và chọn NGÀY GIAO (máy chủ tự suy ngày lên đơn), nên không tự tính ngày giao mới khi đổi nhịp.
@@ -228,7 +231,7 @@ export function SubscriptionEditSheet({ sub, onClose, startPicking = false }: { 
               <Chip
                 key={o.days}
                 selected={!picking && runDate === o.date}
-                disabled={save.isPending || !o.allowed}
+                disabled={save.isPending || !o.allowed || isDayOff(o.date, daysOff)}
                 onPress={() => {
                   setPicking(false);
                   setRunDate(!picking && runDate === o.date ? null : o.date);
@@ -264,7 +267,7 @@ export function SubscriptionEditSheet({ sub, onClose, startPicking = false }: { 
           {/* Ô ngày giới hạn min/max; ngày ngoài khoảng không vào PATCH nên câu gợi ý ở lại tới khi chọn được ngày hợp lệ. */}
           {(picked || picking) && (
             <Text variant="caption" tone="tertiary" as="div" numeric>
-              {picked ? selfServeCopy('rescheduleNext', { date: dayKeyText(picked) }) : selfServeCopy('rescheduleHint', { max: RESCHEDULE_MAX_DAYS_AHEAD })}
+              {runDate && runDayOff ? selfServeCopy('dayOff', { date: dayMonth(runDate) }) : picked ? selfServeCopy('rescheduleNext', { date: dayKeyText(picked) }) : selfServeCopy('rescheduleHint', { max: RESCHEDULE_MAX_DAYS_AHEAD })}
             </Text>
           )}
         </>

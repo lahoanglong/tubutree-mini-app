@@ -59,7 +59,7 @@ export function FoodZoneView({ zone, products, now, filterBar, concierge, emptyT
       </header>
       <div className={`${PAGE_WIDE} pt-4`}>
         <ZoneDeliveryNotes lines={[{ foodLine: true }]} labelOnly className="mb-3" />
-        <FoodCutoffCountdown cutoff={zone.cutoff} daysOff={zone.daysOff}serverNow={now.toISOString()} />
+        <FoodCutoffCountdown cutoff={zone.cutoff} daysOff={zone.daysOff} serverNow={now.toISOString()} />
         {concierge}
         <ZoneSearch storefront={zone.slug} zone="food" />
         <MealKitSection />

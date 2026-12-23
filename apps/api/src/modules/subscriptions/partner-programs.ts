@@ -3,6 +3,7 @@ import {
   FLOWER_STOREFRONT_SLUG,
   foodDeliveryFor,
   hasDaysOff,
+  isCalendarDate,
   nextOpenDay,
   PROGRAM_PCT_MAX,
   PROGRAM_PCT_MIN,
@@ -180,12 +181,25 @@ export function programNextRunAt(
   const step = 7 * row.intervalWeeks;
   let next = addDaysKey(scheduled, step);
   if (next < floor) next = floor;
-  if (hasDaysOff(off)) {
-    const deliveryOf = (runKey: string) => nextOpenDay(addDaysKey(runKey, PROGRAM_LEAD_DAYS), off);
-    const current = deliveryOf(scheduled > claimed ? scheduled : claimed);
-    while (deliveryOf(next) <= current) next = addDaysKey(next, step);
-  }
-  return new Date(`${next}T00:00:00+07:00`);
+  const nextRunAt = new Date(`${next}T00:00:00+07:00`);
+  if (!hasDaysOff(off)) return nextRunAt;
+  const current = nextOpenDay(addDaysKey(scheduled > claimed ? scheduled : claimed, PROGRAM_LEAD_DAYS), off);
+  return programRunAfterDelivery(nextRunAt, current, row.intervalWeeks, off);
+}
+
+/** Ngày giao đã lưu trong `shippingAddress` của đơn kỳ (Thực phẩm: `food.date`, Hoa: `flower.delivery.date`); đơn cũ không có thì null. */
+export function storedProgramDelivery(shippingAddress: unknown): string | null {
+  const a = shippingAddress as { food?: { date?: unknown }; flower?: { delivery?: { date?: unknown } } } | null | undefined;
+  const date = a?.food?.date ?? a?.flower?.delivery?.date;
+  return isCalendarDate(date) ? date : null;
+}
+
+/** Kỳ đầu tiên theo nhịp, từ `runAt` trở đi, có ngày giao SAU `delivered` (ngày giao của đơn trước). Khu không có ngày nghỉ thì giữ nguyên `runAt`. */
+export function programRunAfterDelivery(runAt: Date, delivered: string, intervalWeeks: number, off?: DaysOff | null): Date {
+  if (!hasDaysOff(off)) return runAt;
+  let key = vnDateKey(runAt);
+  while (nextOpenDay(addDaysKey(key, PROGRAM_LEAD_DAYS), off) <= delivered) key = addDaysKey(key, 7 * intervalWeeks);
+  return new Date(`${key}T00:00:00+07:00`);
 }
 
 /**

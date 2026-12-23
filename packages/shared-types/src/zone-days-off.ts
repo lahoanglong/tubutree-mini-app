@@ -93,9 +93,13 @@ export function foodDeliveryFor(now: Date, cutoff?: string | null, off?: DaysOff
 /** "2027-01-02" → "02/01". */
 export const dayMonth = (iso: string): string => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 
-/** Ngày giao của đơn đặt lúc `now` bị ngày nghỉ dời đi: trả "dd/mm" để thay câu "mai giao". Không bị dời thì null. */
+/**
+ * Ngày giao của đơn đặt lúc `now` khi ngày nghỉ làm câu "mai giao" sai: trả "dd/mm" để thay câu đó. Gồm cả lúc quá giờ chốt mà ngày mai nghỉ: ngày giao
+ * vẫn là ngày kia như thường, nhưng câu chung "nay đặt, mai giao" trỏ vào đúng ngày nghỉ. Ngày nghỉ không đụng tới đơn này thì null.
+ */
 export function foodShiftedDay(now: Date, cutoff?: string | null, off?: DaysOff | null): string | null {
   if (!hasDaysOff(off)) return null;
   const { date } = foodDeliveryFor(now, cutoff, off);
-  return date === foodDeliveryFor(now, cutoff).date ? null : dayMonth(date);
+  const tomorrow = addCalendarDays(new Date(now.getTime() + 7 * 3_600_000).toISOString().slice(0, 10), 1);
+  return isDayOff(tomorrow, off) || date !== foodDeliveryFor(now, cutoff).date ? dayMonth(date) : null;
 }

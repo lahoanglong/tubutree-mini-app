@@ -60,7 +60,7 @@ const cartOf = (items: object[]) => {
 const VN = (hh: string, mm = '00') => new Date(`2026-12-12T${hh}:${mm}:00+07:00`);
 const state = (over: Partial<CheckoutState>): CheckoutState => ({ key: 'zones', name: 'zones', ready: () => undefined, ...over });
 
-async function open(page: Page, api: MockApi, width: 360 | 768, opts: { now: Date; items?: object[]; shipments?: ReturnType<typeof shipment>[]; flowerOpen?: boolean; daysOff?: object; routes?:(api: MockApi) => void }): Promise<void> {
+async function open(page: Page, api: MockApi, width: 360 | 768, opts: { now: Date; items?: object[]; shipments?: ReturnType<typeof shipment>[]; flowerOpen?: boolean; daysOff?: object; routes?: (api: MockApi) => void }): Promise<void> {
   const items = opts.items ?? [TUBU_LINE, FOOD_LINE, FLOWER_LINE];
   const shipments = opts.shipments ?? THREE_SHIPMENTS;
   await mockWorld(api, page, 'web', state({ world: (w) => { w.cart = cartOf(items) as never; w.quote = quoteOf(shipments) as never; w.walletBalance = 1_000_000; } }), Promise.resolve());
@@ -151,7 +151,7 @@ for (const width of [360, 768] as const) {
       await noHScroll(page);
     });
 
-    test('múi giờ máy khách không đổi ngày giao:21:30 giờ VN (14:30Z) vẫn là sau giờ chốt', async ({ page, api }) => {
+    test('múi giờ máy khách không đổi ngày giao: 21:30 giờ VN (14:30Z) vẫn là sau giờ chốt', async ({ page, api }) => {
       await open(page, api, width, { now: new Date('2026-12-12T14:30:00Z') });
       await expect.poll(async () => (await heads(page)).some((t) => /Giao ngày 14\/12/.test(t))).toBe(true);
     });
