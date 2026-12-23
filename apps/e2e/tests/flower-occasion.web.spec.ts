@@ -41,6 +41,7 @@ test.beforeEach(async ({ page, api, request }, testInfo) => {
   api.get('/flash-sales/upcoming', []);
   api.get(`/products/${FIRST}/reviews`, { average: 0, count: 0, videoCount: 0, distribution: {}, items: [] });
   api.allowUnmocked(
+    'GET /config/time',
     'GET /products',
     'GET /products/:slug/related',
     'GET /products/:slug/bought-together',
@@ -57,6 +58,14 @@ test.beforeEach(async ({ page, api, request }, testInfo) => {
     'POST /events',
     'POST /events/web',
   );
+  // Nhãn "N" của `next dev` nằm đè lên nút giỏ ở thanh đáy trang món; bản build không có nhãn này.
+  await page.addInitScript(() => {
+    document.addEventListener('DOMContentLoaded', () => {
+      const style = document.createElement('style');
+      style.textContent = 'nextjs-portal { display: none !important; }';
+      document.head.append(style);
+    });
+  });
   await page.route(/images\.e2e-flower\.test/, (route) => route.fulfill({ status: 200, contentType: 'image/svg+xml', body: SVG }));
 });
 
