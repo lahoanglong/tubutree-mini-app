@@ -460,6 +460,18 @@ describe('/cam-nang/[slug] — 5 bài Tết: JSON-LD, canonical và link combo T
     expect(box.querySelectorAll('[data-testid="article-related"] [data-testid="article-card"]').length).toBeLessThanOrEqual(3);
   });
 
+  it.each([0, 1, 2])('API trả %i bài liên quan: hiện đúng số thẻ, không có bài nào thì bỏ cả khối', async (n) => {
+    const related = ['bai-mot', 'bai-hai'].slice(0, n).map((slug) => ({ ...ARTICLE.related[0]!, slug }));
+    mocks.get.mockImplementation(async (path: string) => {
+      if (path === '/articles/qua-tet-cho-bo-me') return { ...ARTICLE, related };
+      throw new mocks.FakeNotFound(path);
+    });
+    const box = await html();
+    expect(box.querySelectorAll('[data-testid="article-related"]')).toHaveLength(n === 0 ? 0 : 1);
+    expect([...box.querySelectorAll('[data-testid="article-related"] [data-testid="article-card"]')].map((c) => c.getAttribute('href'))).toEqual(related.map((r) => `/cam-nang/${r.slug}`));
+    expect(box.querySelector('[data-testid="article-products"]')).not.toBeNull();
+  });
+
   it('khối sản phẩm gắn kèm là kệ ngang gọn (tối đa 4 thẻ, không còn lưới), vẫn đủ sản phẩm gắn kèm và không thêm chữ quảng cáo', async () => {
     const box = await html();
     const products = box.querySelector('[data-testid="article-products"]')!;

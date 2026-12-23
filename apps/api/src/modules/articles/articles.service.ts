@@ -1,6 +1,7 @@
 import { suggestArticleLinks, type ArticleLinkSuggestion } from './article-link-suggest';
 import { articleLinksToProduct, productLinkNeedle } from './article-product-links';
 import { ArticleQualityService } from './article-quality.service';
+import { pickRelated, type RelatedSignals } from './article-related';
 import { foldVi } from './article-seo-prompt';
 import { isPublicArticle, isScheduledArticle, publicArticleWhere } from './public-article';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
@@ -44,6 +45,8 @@ const LINK_ARTICLES_MAX = 300;
 const LINK_TOPICS_MAX = 100;
 const LINK_PRODUCTS_MAX = 2000;
 const LINK_PRODUCT_ORDER: Prisma.ProductOrderByWithRelationInput[] = [{ soldExternal: 'desc' }, { id: 'asc' }];
+/** Số bài mới nhất được chấm điểm cho "bài liên quan"; chặn để một lượt xem không đọc cả bảng khi kho bài lớn. */
+const RELATED_SCAN_MAX = 500;
 /** Số thẻ sản phẩm gợi ý tối đa cho bài chưa gắn sản phẩm. */
 const ARTICLE_SUGGEST_MAX = 3;
 
@@ -97,7 +100,7 @@ const LIST_SELECT = {
 const TOPIC_INCLUDE = { topic: { select: { slug: true, name: true, isActive: true } } } satisfies Prisma.ArticleInclude;
 
 type ListRow = Prisma.ArticleGetPayload<{ select: typeof LIST_SELECT }>;
-/** Như LIST_SELECT kèm id (để bù "bài liên quan" không trùng); id không ra ngoài API vì toListItem chỉ chép các trường công khai. */
+/** Như LIST_SELECT kèm id (để xếp "bài liên quan" theo điểm); id không ra ngoài API vì toListItem chỉ chép các trường công khai. */
 const RELATED_SELECT = { ...LIST_SELECT, id: true } satisfies Prisma.ArticleSelect;
 
 const toListItem = (a: ListRow): ArticleListItem => ({
@@ -339,24 +342,25 @@ export class ArticlesService {
   }
 
   /**
-   * "Bài liên quan" cuối bài: tối đa 3 bài ĐÃ ĐĂNG, bài cùng chủ đề đứng trước (mới nhất trước); thiếu thì bù bằng bài mới nhất khác (không trùng, không phải chính bài này).
-   * Bài không có chủ đề thì chỉ lấy mới nhất như trước.
+   * "Bài liên quan" cuối bài: tối đa 3 bài ĐÃ ĐĂNG đạt điểm liên quan tối thiểu (`pickRelated`). Ít bài gần nghĩa thì trả ít hơn 3, kể cả rỗng: không bù bài lạ.
+   * Lần đọc đầu chỉ lấy vài cột ngắn để chấm điểm; mô tả, ảnh và chủ đề chỉ đọc cho các bài được chọn.
    */
-  private async relatedArticles(articleId: string, topicId: string | null) {
-    const order = [{ publishedAt: 'desc' as const }, { id: 'desc' as const }];
-    const visible = publicArticleWhere(new Date());
-    const sameTopic = topicId
-      ? await this.prisma.article.findMany({ where: { ...visible, id: { not: articleId }, topicId }, orderBy: order, take: RELATED_ARTICLES, select: RELATED_SELECT })
-      : [];
-    if (sameTopic.length >= RELATED_ARTICLES) return sameTopic;
-    const exclude = [articleId, ...sameTopic.map((r) => r.id)];
-    const idFilter = sameTopic.length === 0 ? { not: articleId } : { notIn: exclude };
-    const fill = await this.prisma.article.findMany({ where: { ...visible, id: idFilter }, orderBy: order, take: RELATED_ARTICLES - sameTopic.length, select: RELATED_SELECT });
-    return [...sameTopic, ...fill];
+  private async relatedArticles(a: RelatedSignals & { id: string; topic: { slug: string; name: string } | null }) {
+    const shown = publicArticleWhere(new Date());
+    const candidates = await this.prisma.article.findMany({
+      where: { ...shown, id: { not: a.id } },
+      orderBy: [{ publishedAt: 'desc' }, { id: 'desc' }],
+      take: RELATED_SCAN_MAX,
+      select: { id: true, title: true, focusKeyword: true, topicId: true, productIds: true },
+    });
+    const ids = pickRelated(a, a.topic, candidates, RELATED_ARTICLES).map((c) => c.id);
+    if (ids.length === 0) return [];
+    const rows = await this.prisma.article.findMany({ where: { ...shown, id: { in: ids } }, select: RELATED_SELECT });
+    return ids.flatMap((id) => rows.find((r) => r.id === id) ?? []);
   }
 
   /**
-   * Bài đã đăng + thẻ sản phẩm gắn kèm (sản phẩm ngừng bán tự rơi) + vài bài mới nhất khác. Slug cũ của bài đã gộp hay đổi slug trả bài đích (`slug` trong thân là
+   * Bài đã đăng + thẻ sản phẩm gắn kèm (sản phẩm ngừng bán tự rơi) + bài liên quan. Slug cũ của bài đã gộp hay đổi slug trả bài đích (`slug` trong thân là
    * slug mới): Mini App đã phát hành mở link cũ ra đúng bài, web so slug để chuyển hướng. Không có hoặc chưa đăng: 404.
    */
   async getPublished(slug: string) {
@@ -364,7 +368,7 @@ export class ArticlesService {
     const a = (await this.prisma.article.findFirst({ where: { slug, ...publicArticleWhere(now) }, include: TOPIC_INCLUDE })) ?? (await this.redirectedArticle(slug));
     if (!a || a.status !== 'PUBLISHED') throw new NotFoundException('Không tìm thấy bài viết');
     const attachedIds = a.productIds.slice(0, ARTICLE_PRODUCTS_MAX);
-    const [attached, related] = await Promise.all([attachedIds.length > 0 ? this.catalog.cardsByIds(attachedIds) : Promise.resolve([]), this.relatedArticles(a.id, a.topicId)]);
+    const [attached, related] = await Promise.all([attachedIds.length > 0 ? this.catalog.cardsByIds(attachedIds) : Promise.resolve([]), this.relatedArticles(a)]);
     // Bài chưa gắn sản phẩm nào (biên tập chưa chọn) mà có từ khoá chính thì gợi ý theo từ khoá: khách đọc về một nhu cầu thấy ngay món đúng nhu cầu đó.
     const suggested = attachedIds.length === 0 ? await this.suggestProducts(a.focusKeyword) : [];
     return {
