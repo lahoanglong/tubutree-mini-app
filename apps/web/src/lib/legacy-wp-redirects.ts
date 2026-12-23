@@ -4,7 +4,8 @@
  * Nguồn số liệu: sitemap Rank Math công khai đo ngày 13/11/2026: 91 sản phẩm `/product/<slug>/`, 40 trang thật, 67 trang demo của theme
  * (`/elements/*`, `/demos/*`), cộng `/blocks/*` và `/featured_item/*` cũng là nội dung mẫu của theme.
  * - 200+ bài blog `/YYYY/MM/DD/<slug>/`, chuyên mục `/category/*`, thẻ `/tag/*`, tác giả `/author/*`, `/blog/*`, `/feed/*`, `/wp-json/*` được chuyển hướng
- *   vĩnh viễn 301 sang `https://blog.tubutree.com/...` (nơi WordPress cũ tiếp tục vận hành như chuyên trang nội dung độc lập).
+ *   vĩnh viễn 301 sang `https://blog.tubutree.com/...` (nơi WordPress cũ tiếp tục vận hành như chuyên trang nội dung độc lập). Bài đã chuyển sang
+ *   Cẩm nang (`blog-migrated-posts.json`) đi thẳng tới `/cam-nang/<slug>`, không vòng qua blog.
  * - Riêng kho ảnh tĩnh `/wp-content/uploads/*` KHÔNG chuyển hướng ở đây (`resolveLegacyWpPath` trả `null`, `isWpUploadPath` trả `true`): Apache trên VPS Vietnix
  *   (`ops/vietnix-vhost-apex.conf.cutover`) phục vụ thẳng từ đĩa `/www/wwwroot/tubutree.com/wp-content/uploads/` để mọi link ảnh sản phẩm/bài chia sẻ cũ giữ 200 OK vĩnh viễn.
  *
@@ -22,11 +23,18 @@
  * - `/sitemap_index.xml` (Rank Math) có dòng trong `LEGACY_FILE_REDIRECTS` để Search Console không gặp 404 sau cutover; middleware phải xét nó
  *   TRƯỚC luật bỏ qua đường dẫn có dấu chấm.
  *
- * Tệp này chỉ import bản đồ JSON (có `with { type: 'json' }`, Node bắt buộc) và chỉ dùng cú pháp TypeScript xoá được, để
+ * Tệp này chỉ import các bảng JSON (có `with { type: 'json' }`, Node bắt buộc) và chỉ dùng cú pháp TypeScript xoá được, để
  * `scripts/ops/check-cutover-redirects.mjs` và `build-legacy-wp-product-map.mjs` nạp thẳng bằng Node.
  */
 
+import BLOG_MIGRATED_POSTS_JSON from './blog-migrated-posts.json' with { type: 'json' };
 import LEGACY_WP_PRODUCT_MAP_JSON from './legacy-wp-product-map.json' with { type: 'json' };
+
+/**
+ * Bài blog đã chuyển sang Cẩm nang: đường dẫn cũ `/YYYY/MM/DD/<slug>` (không dấu `/` cuối) -> slug Cẩm nang. Chỉ thêm bài khi `/cam-nang/<slug>` đã
+ * đăng (bài nháp trả 404). `scripts/ops/build-blog-article-redirects.mjs` sinh luật cho máy chủ blog từ cùng bảng này.
+ */
+export const BLOG_MIGRATED_POSTS: Readonly<Record<string, string>> = BLOG_MIGRATED_POSTS_JSON;
 
 /** Slug sản phẩm WordPress -> slug sản phẩm mới, sinh tự động (xem đầu tệp). */
 export const LEGACY_WP_PRODUCT_MAP: Readonly<Record<string, string>> = LEGACY_WP_PRODUCT_MAP_JSON;
@@ -289,9 +297,17 @@ const WP_BLOG_PATTERNS: readonly RegExp[] = [
   /^\/(?:comments\/)?feed(?:\/|$)/,
 ];
 
+/** Đích Cẩm nang của bài đã chuyển, kể cả đường con (`/feed`, `/amp`); `undefined` = bài còn ở blog. */
+function migratedPostDestination(path: string): string | undefined {
+  const post = /^\/\d{4}\/\d{2}\/\d{2}\/[^/]+/.exec(path)?.[0];
+  const slug = post ? own(BLOG_MIGRATED_POSTS, post) : undefined;
+  return slug ? `/cam-nang/${slug}` : undefined;
+}
+
+/** Đường dẫn còn do blog phục vụ (bài đã chuyển sang Cẩm nang không tính). */
 export function isWpBlogPath(pathname: string): boolean {
   const path = normalizePath(pathname);
-  return path !== null && !isWpUploadPath(path) && WP_BLOG_PATTERNS.some((re) => re.test(path));
+  return path !== null && !isWpUploadPath(path) && !migratedPostDestination(path) && WP_BLOG_PATTERNS.some((re) => re.test(path));
 }
 
 function blogDestination(path: string): string {
@@ -335,6 +351,9 @@ export function resolveLegacyWpPath(pathname: string): LegacyResolution | null {
 
   const prefix = LEGACY_PREFIX_REDIRECTS.find(([p]) => underPrefix(path, p));
   if (prefix) return redirect(prefix[1]);
+
+  const migrated = migratedPostDestination(path);
+  if (migrated) return redirect(migrated);
 
   if (WP_BLOG_PATTERNS.some((re) => re.test(path))) return redirect(blogDestination(path));
 

@@ -1,4 +1,20 @@
-import { applyApprovedRewrites, excerptDescription, importSkipReason, importStatus, metaDescriptionOf, pickProductIds, planImport, rewriteLinks, toArticle, unlinkProducts, type WpPost } from './blog-import.core';
+import {
+  applyApprovedRewrites,
+  excerptDescription,
+  focusKeywordOf,
+  importSkipReason,
+  importStatus,
+  linkedPostSlugs,
+  metaDescriptionOf,
+  parseImportArgs,
+  parsePostRefs,
+  pickProductIds,
+  planImport,
+  rewriteLinks,
+  toArticle,
+  unlinkProducts,
+  type WpPost,
+} from './blog-import.core';
 
 const MIGRATED = new Set(['qua-tet-cho-bo-me', 'qua-tet-ca-phe']);
 
@@ -118,6 +134,95 @@ describe('chuyển bài blog sang Cẩm nang', () => {
       const forced = planImport([at('qua-tet-cho-bo-me', TO_CA_PHE), at('qua-tet-ca-phe', '<p>Chọn loại an toàn.</p>')], existing, true);
       expect(forced.live.has('qua-tet-ca-phe')).toBe(false);
       expect(forced.items[0]!.article.bodyHtml).toContain('href="https://blog.tubutree.com/2026/11/30/qua-tet-ca-phe/"');
+    });
+  });
+
+  describe('tham số dòng lệnh', () => {
+    it('cờ lạ, cờ viết rời, tham số thừa: dừng, không rơi về 5 bài Tết', () => {
+      for (const argv of [['--post=abc', '--apply'], ['--files=a.txt'], ['--posts', 'abc'], ['--posts'], ['abc'], ['--aply'], ['--posts=']]) expect(() => parseImportArgs(argv)).toThrow('tham số không hợp lệ');
+    });
+
+    it('đọc đúng cờ hợp lệ, bỏ qua "--" mà pnpm chèn', () => {
+      expect(parseImportArgs(['--'])).toEqual({ apply: false, overwrite: false, confirmDb: undefined, posts: undefined, file: undefined });
+      expect(parseImportArgs(['--', '--posts=a,b', '--file=/x/y.txt', '--apply', '--overwrite', '--confirm-db=h:1/d'])).toEqual({ apply: true, overwrite: true, confirmDb: 'h:1/d', posts: 'a,b', file: '/x/y.txt' });
+    });
+  });
+
+  it('ảnh máy chủ khác viết bằng nháy đơn cũng bị bỏ', () => {
+    const a = toArticle(post("<p>x</p><p><img src='https://evil.com/a.jpg'></p>"), 'mô tả', MIGRATED);
+    expect(a.bodyHtml).not.toContain('<img');
+    expect(a.droppedImages).toEqual(['https://evil.com/a.jpg']);
+  });
+
+  describe('danh sách bất kỳ', () => {
+    const one = (content: string, slug = 'bai-cu') => ({ post: { ...post(content), slug, link: `https://blog.tubutree.com/2021/06/22/${slug}/` }, description: null });
+
+    it('đọc danh sách: id, slug hoặc địa chỉ bài trên blog; bỏ trùng, bỏ dòng trống và chú thích; mục lạ thì ném lỗi', () => {
+      expect(parsePostRefs('10145, qua-tet-ca-phe\n# chú thích\n\nhttps://blog.tubutree.com/2021/06/22/bai-cu/?x=1\n10145')).toEqual([{ id: 10145 }, { slug: 'qua-tet-ca-phe' }, { slug: 'bai-cu' }]);
+      for (const bad of ['', 'https://fuwa.com.vn/2021/06/22/bai-cu/', 'bài có dấu', '../x', 'https://blog.tubutree.com/category/tin-tuc/']) expect(() => parsePostRefs(bad)).toThrow();
+    });
+
+    it('luôn là NHÁP dù bài sạch chữ; không có cờ nào đưa bài đang đăng về nháp', () => {
+      const clean = one('<p>Rửa rau dưới vòi nước chảy.</p>');
+      expect(planImport([clean], new Map(), false).items[0]!.status).toBe('PUBLISHED');
+      const { items, live } = planImport([clean], new Map(), false, { draftOnly: true });
+      expect(items[0]).toMatchObject({ status: 'DRAFT', skip: null });
+      expect(live.size).toBe(0);
+
+      const published = new Map([['bai-cu', { status: 'PUBLISHED', updatedById: null }]]);
+      for (const overwrite of [false, true]) expect(planImport([clean], published, overwrite, { draftOnly: true }).items[0]!.skip).toMatch(/đang đăng/);
+      const edited = new Map([['bai-cu', { status: 'DRAFT', updatedById: 'admin-1' }]]);
+      expect(planImport([clean], edited, false, { draftOnly: true }).items[0]!.skip).toMatch(/admin/);
+      expect(planImport([clean], edited, true, { draftOnly: true }).items[0]!.skip).toBeNull();
+    });
+
+    it('link tới bài khác trong lô giữ địa chỉ blog (bài đích là nháp); link tới bài đang đăng thành /cam-nang/', () => {
+      const a = one('<p><a href="https://blog.tubutree.com/2021/07/01/bai-hai/">hai</a> <a href="https://blog.tubutree.com/2026/11/30/qua-tet-ca-phe/">tết</a></p>');
+      const { items } = planImport([a, one('<p>Hai.</p>', 'bai-hai')], new Map([['qua-tet-ca-phe', { status: 'PUBLISHED', updatedById: null }]]), false, { draftOnly: true });
+      expect(items[0]!.article.bodyHtml).toBe('<p><a href="https://blog.tubutree.com/2021/07/01/bai-hai/">hai</a> <a href="/cam-nang/qua-tet-ca-phe">tết</a></p>');
+      expect(linkedPostSlugs(a.post.content.rendered)).toEqual(['bai-hai', 'qua-tet-ca-phe']);
+    });
+
+    it('link cửa hàng thành đường dẫn gọn, bỏ utm; link /product/ cũ đổi qua bảng chuyển hướng và tính là sản phẩm của bài', () => {
+      const resolveOldPath = (p: string) => (p.startsWith('/product/nuoc-giat') ? '/san-pham/nuoc-giat-moi' : p.startsWith('/2021/') ? 'https://blog.tubutree.com/2021/x/' : null);
+      const html =
+        '<a href="https://tubutree.com/product/nuoc-giat/">a</a><a href="https://tubutree.com/brand/fuwa3e?utm_source=blog&amp;ref=A">b</a>' +
+        '<a href="https://tubutree.com/">c</a><a href="https://tubutree.com/2021/06/22/bai/">d</a><a href="https://tubutree.com/wp-content/uploads/a.pdf">e</a><a href="https://hello.tubutree.com/x">f</a>';
+      expect(rewriteLinks(html, new Set(), resolveOldPath)).toBe(
+        '<a href="/san-pham/nuoc-giat-moi">a</a><a href="/brand/fuwa3e?ref=A">b</a>' +
+          '<a href="/">c</a><a href="https://tubutree.com/2021/06/22/bai/">d</a><a href="https://tubutree.com/wp-content/uploads/a.pdf">e</a><a href="https://hello.tubutree.com/x">f</a>',
+      );
+      expect(planImport([one(html)], new Map(), false, { draftOnly: true, resolveOldPath }).items[0]!.article.productSlugs).toEqual(['nuoc-giat-moi']);
+    });
+
+    it('chỉ giữ ảnh của Tubu Tree; ảnh máy chủ khác bị bỏ cùng khung và được liệt kê', () => {
+      const a = toArticle(
+        post(
+          '<p>Mở bài.</p><figure class="wp-block-image"><img decoding="async" src="https://blog.tubutree.com/wp-content/uploads/2026/06/a.png" alt="Rửa chén" width="800"/></figure>' +
+            '<figure><img src="https://placehold.co/800x400?text=x" alt="mẫu"/><figcaption>chú thích</figcaption></figure><p>Giữa <img src="https://fuwa.com.vn/wp-content/uploads/b.jpg"> bài.</p>' +
+            '<p><img src="https://tubutree.com/product/nham/"></p>',
+        ),
+        null,
+        MIGRATED,
+      );
+      expect(a.bodyHtml).toContain('src="https://blog.tubutree.com/wp-content/uploads/2026/06/a.png"');
+      expect(a.bodyHtml.match(/<img/g)).toHaveLength(1);
+      expect(a.bodyHtml).not.toContain('chú thích');
+      expect(a.droppedImages).toEqual(['https://placehold.co/800x400?text=x', 'https://fuwa.com.vn/wp-content/uploads/b.jpg', 'https://tubutree.com/product/nham/']);
+    });
+
+    it('bài vượt giới hạn cột hoặc rỗng thì bỏ qua kèm lý do, không để DB ném lỗi giữa chừng', () => {
+      const long = one('<p>Rửa rau.</p>');
+      long.post.title = { rendered: 'a'.repeat(201) };
+      expect(planImport([long], new Map(), true, { draftOnly: true }).items[0]!.skip).toMatch(/tiêu đề/);
+      expect(planImport([one('')], new Map(), true, { draftOnly: true }).items[0]!.skip).toMatch(/rỗng/);
+      expect(planImport([one('<p>x</p>', 'a'.repeat(121))], new Map(), true, { draftOnly: true }).items[0]!.skip).toMatch(/slug/);
+    });
+
+    it('từ khoá chính Rank Math lấy từ JSON-LD của trang, chỉ cụm đầu', () => {
+      expect(focusKeywordOf('<script>{"@type":"BlogPosting","keywords":"n\\u01b0\\u1edbc lau s\\u00e0n g\\u1ed7,s\\u00e0n g\\u1ed7"}</script>')).toBe('nước lau sàn gỗ');
+      expect(focusKeywordOf('<html></html>')).toBeNull();
+      expect(focusKeywordOf('"keywords":""')).toBeNull();
     });
   });
 

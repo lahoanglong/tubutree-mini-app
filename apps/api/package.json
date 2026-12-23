@@ -25,6 +25,7 @@
     "wp-image:sync": "tsx scripts/wp-image-sync.ts",
     "blog:import-articles": "tsx scripts/import-blog-articles.ts",
     "articles:suggest-links": "tsx scripts/suggest-article-links.ts",
+    "blog:inventory": "tsx scripts/blog-inventory.ts",
     "articles:import-health": "tsx scripts/import-health-articles.ts",
     "articles:preview-links": "tsx scripts/preview-article-links.ts",
     "images:import": "tsx scripts/import-product-images.ts",
