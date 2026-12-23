@@ -264,7 +264,7 @@ describe('ArticleAiService.seoDraft', () => {
 
   it('slug đang chuyển hướng sang bài khác cũng bị tránh, không 409 sau khi đã gọi AI', async () => {
     const { svc, articles } = seoSetup({ reply: JSON.stringify({ ...SEO_REPLY, title: 'Bài đã gộp' }), redirected: ['bai-da-gop'] });
-    await svc.seoDraft({ focusKeyword: 'rửa bình' }, 'admin-1');
+    await svc.seoDraft({ brief: BRIEF, focusKeyword: 'rửa bình' }, 'admin-1');
     expect(articles.create).toHaveBeenCalledWith(expect.objectContaining({ slug: 'bai-da-gop-2' }), 'admin-1');
   });
 

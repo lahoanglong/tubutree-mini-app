@@ -59,6 +59,7 @@ export const WEB_DYNAMIC_ROUTES = [
   '/doi-rac/yeu-cau/:id',
   '/doi-rac/yeu-cau/:id/sua',
   '/don/:code',
+  '/hoa-tuoi/:dip',
   '/hoc-vien/:courseId',
   '/khoi-phuc/:hint',
   '/moi/:code',

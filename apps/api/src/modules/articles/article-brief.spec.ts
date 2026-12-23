@@ -8,10 +8,12 @@ import type { CatalogService } from '../catalog/catalog.service';
 import { ArticleAiService } from './article-ai.service';
 import { finishArticleDraft } from './article-brief';
 import { buildArticleDraftMessages } from './article-draft-prompt';
+import type { ArticleQualityService } from './article-quality.service';
 import { buildArticleSeoMessages } from './article-seo-prompt';
 import { ArticlesService, normalizeSources } from './articles.service';
 import { ArticleAiDraftDto, ArticleSeoDraftDto } from './dto/article.dto';
 
+const QUALITY_OFF = { isEnabled: async () => false } as unknown as ArticleQualityService;
 const BRIEF: ArticleBrief = {
   question: 'Rửa bình sữa bao lâu một lần?',
   type: 'QUICK',
@@ -220,7 +222,13 @@ describe('AI giả lập theo 4 loại bài', () => {
     };
     const update = jest.fn(async ({ data }: { data: object }) => ({ ...row, ...data }));
     const findUnique = jest.fn().mockResolvedValue(row);
-    const articles = new ArticlesService({ article: { findUnique, update }, product: { findMany: jest.fn().mockResolvedValue([]) } } as unknown as PrismaService, {} as CatalogService);
+    const prisma = {
+      article: { findUnique, update },
+      product: { findMany: jest.fn().mockResolvedValue([]) },
+      articleRedirect: { deleteMany: jest.fn(async () => ({ count: 0 })), updateMany: jest.fn(async () => ({ count: 0 })) },
+      $transaction: (ops: Promise<unknown>[]) => Promise.all(ops),
+    };
+    const articles = new ArticlesService(prisma as unknown as PrismaService, {} as CatalogService, QUALITY_OFF);
     await expect(articles.publish('a1', 'admin-1')).rejects.toThrow(/\[CẦN KIỂM\]/);
     await expect(articles.submit('a1', 'nv-1')).rejects.toThrow(/\[CẦN KIỂM\]/);
     expect(update).not.toHaveBeenCalled();
@@ -277,7 +285,7 @@ describe('lời báo khi còn dấu', () => {
       expertName: null, expertTitle: null, focusKeyword: null, status: 'PUBLISHED', publishedAt: new Date(), warnAck: [], updatedAt: new Date(),
     };
     const update = jest.fn();
-    const articles = new ArticlesService({ article: { findUnique: jest.fn().mockResolvedValue(row), update } } as unknown as PrismaService, {} as CatalogService);
+    const articles = new ArticlesService({ article: { findUnique: jest.fn().mockResolvedValue(row), update } } as unknown as PrismaService, {} as CatalogService, QUALITY_OFF);
     const err = (await articles.update('a1', { bodyHtml: '<p>Ngâm 3 phút [CẦN KIỂM].</p>' }, 'admin-1', 'ADMIN').catch((e: Error) => e)) as Error;
     expect(err.message).toContain('Ngâm 3 phút [CẦN KIỂM]');
     expect(err.message).not.toContain('chữa bệnh');
