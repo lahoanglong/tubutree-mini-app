@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -32,6 +32,14 @@ export interface RestockControl {
   view: RestockButtonView;
   pending: boolean;
   press: () => void;
+  /** Cờ catalog.restock_guest_enabled có tác dụng cho sản phẩm này: khách chưa đăng nhập để lại số tại chỗ, và trang gợi ý món thay. */
+  guestEnabled: boolean;
+  /** Nhóm hàng để gợi ý món thay; null khi sản phẩm chưa gắn nhóm. */
+  guestCategoryId: string | null;
+  guestOpen: boolean;
+  closeGuest: () => void;
+  /** Nhớ phân loại, sang đăng nhập, quay lại thì đăng ký nốt. */
+  login: () => void;
 }
 
 /**
@@ -119,6 +127,12 @@ export function useRestock({
   }, [phase, authed, status]);
 
   const view = restockButtonView(statusQ.data, selectedId || undefined);
+  const guestEnabled = statusQ.data?.guestEnabled === true;
+  const [guestOpen, setGuestOpen] = useState(false);
+  const login = () => {
+    rememberPendingRestock({ variationId: selectedId });
+    router.push(loginHref(`/san-pham/${encodeURIComponent(slug)}`));
+  };
   const press = () => {
     if (view.kind === 'off' || phase === 'loading') return;
     if (phase === 'unavailable') {
@@ -126,13 +140,23 @@ export function useRestock({
       return;
     }
     if (phase === 'guest') {
-      rememberPendingRestock({ variationId: selectedId });
-      router.push(loginHref(`/san-pham/${encodeURIComponent(slug)}`));
+      if (guestEnabled) setGuestOpen(true);
+      else login();
       return;
     }
     toggle.mutate({ variationId: selectedId, subscribed: view.kind === 'subscribed' });
   };
-  return { enabled: statusQ.data?.enabled === true, view, pending: toggle.isPending, press };
+  return {
+    enabled: statusQ.data?.enabled === true,
+    view,
+    pending: toggle.isPending,
+    press,
+    guestEnabled,
+    guestCategoryId: statusQ.data?.guestCategoryId ?? null,
+    guestOpen: guestOpen && phase === 'guest',
+    closeGuest: () => setGuestOpen(false),
+    login,
+  };
 }
 
 /** Nút chính khi phân loại đang chọn hết hàng: đặc khi chưa đăng ký, viền khi đã đăng ký (bấm lại để huỷ). */

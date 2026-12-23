@@ -97,6 +97,12 @@
   ],
   "gaps": [
     {
+      "id": "restock-guest-web-only",
+      "flag": ["apps/api/src/modules/restock-alerts/restock-guest.service.ts", "RESTOCK_GUEST_ENABLED_KEY"],
+      "missingOn": "miniapp",
+      "reason": "Để lại số điện thoại ở món hết hàng khi chưa đăng nhập, kèm tối đa 3 món tương tự còn hàng, chỉ có trên web: trong Mini App khách luôn có tài khoản Zalo nên nút \"Báo tôi khi có hàng\" đăng ký thẳng bằng phiên."
+    },
+    {
       "id": "guest-checkout-web-only",
       "flag": ["apps/api/src/modules/checkout/guest/guest-checkout.config.ts", "WEB_GUEST_CHECKOUT_ENABLED_KEY"],
       "missingOn": "miniapp",

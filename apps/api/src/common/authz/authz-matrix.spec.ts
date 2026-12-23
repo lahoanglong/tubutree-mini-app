@@ -147,6 +147,7 @@ const PUBLIC_ROUTES = [
   'POST /integrations/mss/order-event-results',
   'POST /integrations/mss/order-status',
   'POST /internal/zalo-bridge/events',
+  'POST /restock-alerts/guest',
   'POST /webhooks/accesstrade',
   'POST /webhooks/cashback/:provider',
   'POST /webhooks/gomdon',

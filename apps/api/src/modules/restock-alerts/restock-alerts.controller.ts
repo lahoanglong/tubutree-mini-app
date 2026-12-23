@@ -3,6 +3,7 @@ import { IsString, MaxLength } from 'class-validator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Public } from '../../common/decorators/public.decorator';
 import { OptionalJwtAuthGuard } from '../../common/guards/optional-jwt-auth.guard';
+import { RestockGuestService } from './restock-guest.service';
 import { RestockAlertsService } from './restock-alerts.service';
 
 class RestockStatusQuery {
@@ -15,7 +16,10 @@ class SubscribeRestockDto {
 
 @Controller()
 export class RestockAlertsController {
-  constructor(private readonly restock: RestockAlertsService) {}
+  constructor(
+    private readonly restock: RestockAlertsService,
+    private readonly guest: RestockGuestService,
+  ) {}
 
   /**
    * Trang sản phẩm hỏi khi biến thể đang chọn hết hàng: cờ có bật không và khách đã đăng ký biến thể nào. Công khai (khách chưa đăng nhập
@@ -25,8 +29,9 @@ export class RestockAlertsController {
   @UseGuards(OptionalJwtAuthGuard)
   @Header('Cache-Control', 'private, no-store')
   @Get('restock-alerts')
-  status(@Query() q: RestockStatusQuery, @CurrentUser('sub') userId?: string) {
-    return this.restock.status(q.productId, userId);
+  async status(@Query() q: RestockStatusQuery, @CurrentUser('sub') userId?: string) {
+    const [status, guest] = await Promise.all([this.restock.status(q.productId, userId), this.guest.forProduct(q.productId)]);
+    return guest ? { ...status, ...guest } : status;
   }
 
   /** Trang Yêu thích: mọi phân loại khách đang chờ hàng về, kèm sản phẩm. Cần đăng nhập; chỉ đọc đăng ký của chính phiên. */
