@@ -95,9 +95,9 @@ const isStaleConflict = (e: unknown): boolean => e instanceof ApiError && e.stat
  * Trang "Cẩm nang": hai bảng, "Bài viết" và "Chủ đề". Nhân viên nhóm MARKETING soạn, lưu nháp và gửi duyệt; chỉ quản trị viên đăng, gỡ, sửa bài đang đăng
  * và thêm/sửa chủ đề (API chặn từng bước, form chỉ ẩn nút cho khỏi bấm nhầm). Máy chủ chạy bộ chặn tuyên bố 2 mức khi gửi duyệt, đăng và sửa bài đang đăng.
  */
-export function ArticlesCard({ role }: { role: Role }) {
+export function ArticlesCard({ role, initialArticleId = null }: { role: Role; /** Mở thẳng form của bài này (từ tab "Ý tưởng"). */ initialArticleId?: string | null }) {
   const [tab, setTab] = useState<'articles' | 'topics'>('articles');
-  const [editing, setEditing] = useState<string | null>(null);
+  const [editing, setEditing] = useState<string | null>(initialArticleId);
   const [notice, setNotice] = useState<AdminMsg | null>(null);
   const list = useQuery({ queryKey: ARTICLES_KEY, queryFn: listAdminArticles });
   const open = (id: string | null, msg: AdminMsg | null = null) => {

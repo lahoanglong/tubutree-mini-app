@@ -5,7 +5,14 @@ import GuideAdminPage from './page';
 
 const auth = vi.hoisted(() => ({ value: { user: { role: 'ADMIN' } as { role: string } | null, status: 'authenticated', initialized: true } }));
 vi.mock('@/lib/auth-context', () => ({ useAuth: () => auth.value }));
-vi.mock('@/components/admin/articles-card', () => ({ ArticlesCard: ({ role }: { role: string }) => <div data-testid="articles-card" data-role={role} /> }));
+vi.mock('@/components/admin/articles-card', () => ({
+  ArticlesCard: ({ role, initialArticleId }: { role: string; initialArticleId?: string | null }) => <div data-testid="articles-card" data-role={role} data-open={initialArticleId ?? ''} />,
+}));
+vi.mock('@/components/admin/article-ideas-card', () => ({
+  ArticleIdeasCard: ({ role, onOpenArticle }: { role: string; onOpenArticle: (id: string) => void }) => (
+    <button data-testid="ideas-card" data-role={role} onClick={() => onOpenArticle('bai-moi')} />
+  ),
+}));
 
 vi.mock('@/components/admin/article-comments-card', () => ({ ArticleCommentsCard: () => <div data-testid="comments-card" /> }));
 
@@ -64,6 +71,21 @@ describe('/admin/cam-nang: ai vào được', () => {
     r = await mount();
     expect(r.c.querySelector('[data-testid="articles-card"]')).toBeNull();
     expect(r.c.textContent).toContain('Chỉ quản trị viên');
+  });
+});
+
+describe('/admin/cam-nang: tab Ý tưởng', () => {
+  it('nhân viên MARKETING mở được; bấm viết thì sang form của bài, bấm lại tab Bài viết thì về danh sách', async () => {
+    auth.value = { user: { role: 'STAFF' }, status: 'authenticated', initialized: true };
+    const { c } = await mount(['MARKETING']);
+    click(byText(c, 'button', 'Ý tưởng'));
+    const card = c.querySelector('[data-testid="ideas-card"]');
+    expect(card?.getAttribute('data-role')).toBe('STAFF');
+    click(card);
+    expect(c.querySelector('[data-testid="articles-card"]')?.getAttribute('data-open')).toBe('bai-moi');
+    click(byText(c, 'button', 'Bình luận'));
+    click(byText(c, 'button', 'Bài viết'));
+    expect(c.querySelector('[data-testid="articles-card"]')?.getAttribute('data-open')).toBe('');
   });
 });
 

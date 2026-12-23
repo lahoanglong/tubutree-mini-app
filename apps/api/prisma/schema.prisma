@@ -4083,10 +4083,60 @@ model Article {
   updatedAt        DateTime      @updatedAt
   videos           ShortVideo[]
   comments         ArticleComment[]
+  ideas            ArticleIdea[]
 
   @@index([status, publishedAt])
   @@index([topicId])
   @@map("articles")
+}
+
+enum ArticleIdeaStatus {
+  IDEA
+  APPROVED
+  /// Đã gắn bài (`articleId`). "Đã đăng" không lưu ở đây: suy ra từ trạng thái của bài gắn kèm nên gỡ bài là tự về "đang viết".
+  WRITING
+  DROPPED
+}
+
+enum ArticleIdeaSource {
+  ZERO_RESULT
+  POPULAR_SEARCH
+  LEGACY_BLOG
+  DRAFT_DOC
+  EDITORIAL
+  MANUAL
+}
+
+/// Hàng đợi chủ đề bài Cẩm nang (admin /admin/cam-nang, tab "Ý tưởng"). Cụm khách gõ chỉ vào bảng này sau khi qua bộ lọc số điện thoại, email
+/// (`isSafeIdeaTerm`); cụm bị lọc không lưu ở đâu cả.
+model ArticleIdea {
+  id          String              @id @default(cuid())
+  keyword     String              @db.VarChar(100)
+  /// `ideaKey(keyword)`: gấp dấu, bỏ chữ đệm, xếp thứ tự chữ. Duy nhất nên nạp lại không sinh dòng trùng.
+  dedupeKey   String              @unique @db.VarChar(120)
+  /// Các cách viết khác đã gộp vào ý tưởng này.
+  aliases     String[]            @default([])
+  /// Khoá của `ARTICLE_IDEA_CLUSTERS` (mã API).
+  cluster     String              @db.VarChar(24)
+  sources     ArticleIdeaSource[] @default([])
+  /// Tối đa 4, chép sang bài khi bắt đầu viết.
+  productIds  String[]            @default([])
+  status      ArticleIdeaStatus   @default(IDEA)
+  pinned      Boolean             @default(false)
+  /// Số lượt tìm của lần nạp gần nhất (không cộng dồn) và lúc nạp.
+  searchCount Int                 @default(0)
+  searchedAt  DateTime?
+  articleId   String?
+  article     Article?            @relation(fields: [articleId], references: [id], onDelete: SetNull)
+  createdById String?
+  decidedById String?
+  decidedAt   DateTime?
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+
+  @@index([status, pinned, searchCount])
+  @@index([articleId])
+  @@map("article_ideas")
 }
 
 enum ArticleCommentStatus {

@@ -6,6 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/lib/auth-context';
 import { getOpsAccess } from '@/lib/admin-client';
 import { ArticleCommentsCard } from '@/components/admin/article-comments-card';
+import { ArticleIdeasCard } from '@/components/admin/article-ideas-card';
 import { ArticlesCard } from '@/components/admin/articles-card';
 import { ClipsCard } from '@/components/admin/clips-card';
 import { ContentStatsCard } from '@/components/admin/content-stats-card';
@@ -14,6 +15,7 @@ import BackLink from '@/components/back-link';
 
 const TABS = [
   { id: 'articles', label: 'Bài viết' },
+  { id: 'ideas', label: 'Ý tưởng' },
   { id: 'comments', label: 'Bình luận' },
   { id: 'clips', label: 'Video' },
   { id: 'stats', label: 'Hiệu quả' },
@@ -28,6 +30,7 @@ export default function GuideAdminPage() {
   const role = user?.role;
   const accessQ = useQuery({ queryKey: ['admin-ops-access'], queryFn: getOpsAccess, enabled: status === 'authenticated' && role === 'STAFF' });
   const [tab, setTab] = useState<(typeof TABS)[number]['id']>('articles');
+  const [openArticleId, setOpenArticleId] = useState<string | null>(null);
 
   if (!initialized || status === 'loading') return <Center>Đang tải…</Center>;
   if (status !== 'authenticated')
@@ -64,10 +67,19 @@ export default function GuideAdminPage() {
           ? 'Bài đăng vào sitemap và hiện trên web sau tối đa 10 phút (gỡ bài cũng vậy). Câu nêu công dụng y tế, chứng nhận, con số hay lời hứa bị chặn khi đăng, cùng luật với mô tả sản phẩm. Tab Bình luận: duyệt, ẩn, xoá, ghim bình luận của khách (mục Chờ duyệt có bình luận chờ duyệt, dính từ cấm hoặc link lạ). Tab Video: tải tệp mp4, gắn sản phẩm, đăng hoặc hẹn giờ. Tab Hiệu quả: lượt xem, bấm sản phẩm, thêm giỏ và doanh thu theo từng bài, video.'
           : 'Soạn xong bấm "Gửi duyệt", quản trị viên sẽ đọc và đăng.'}
       </p>
-      {/* Bình luận: API cho ADMIN và MARKETING như quản bài; Video và Hiệu quả chỉ ADMIN. */}
+      {/* Ý tưởng, Bình luận: API cho ADMIN và MARKETING như quản bài; Video và Hiệu quả chỉ ADMIN. */}
       <div className="mt-4 flex flex-wrap gap-1.5" role="group" aria-label="Chọn mục">
-          {TABS.filter((t) => isAdmin || t.id === 'articles' || t.id === 'comments').map((t) => (
-            <button key={t.id} type="button" aria-pressed={tab === t.id} className={chipClass(tab === t.id)} onClick={() => setTab(t.id)}>
+          {TABS.filter((t) => isAdmin || t.id === 'articles' || t.id === 'ideas' || t.id === 'comments').map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              aria-pressed={tab === t.id}
+              className={chipClass(tab === t.id)}
+              onClick={() => {
+                setOpenArticleId(null);
+                setTab(t.id);
+              }}
+            >
               {t.label}
             </button>
           ))}
@@ -75,8 +87,16 @@ export default function GuideAdminPage() {
       <div className="mt-3">
         {tab === 'comments' ? (
           <ArticleCommentsCard />
+        ) : tab === 'ideas' ? (
+          <ArticleIdeasCard
+            role={isAdmin ? 'ADMIN' : 'STAFF'}
+            onOpenArticle={(id) => {
+              setOpenArticleId(id);
+              setTab('articles');
+            }}
+          />
         ) : !isAdmin || tab === 'articles' ? (
-          <ArticlesCard role={isAdmin ? 'ADMIN' : 'STAFF'} />
+          <ArticlesCard role={isAdmin ? 'ADMIN' : 'STAFF'} initialArticleId={openArticleId} />
         ) : tab === 'clips' ? (
           <ClipsCard />
         ) : (

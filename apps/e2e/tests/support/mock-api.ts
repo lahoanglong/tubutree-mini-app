@@ -630,6 +630,8 @@ export const test = base.extend<{ api: MockApi; visualCapture: void }>({
       // Khối "Cẩm nang liên quan" ở trang sản phẩm tự ẩn khi rỗng: mặc định sản phẩm chưa có bài nào.
       api.fallback('GET', '/articles/for-product/:slug', []);
       api.fallback('GET', '/admin/articles', []);
+      // Tab "Ý tưởng" ở /admin/cam-nang: mặc định hàng đợi trống như PROD trước lần nạp gợi ý đầu.
+      api.fallback('GET', '/admin/article-ideas', { data: [], meta: { page: 1, limit: 20, total: 0 }, counts: { IDEA: 0, APPROVED: 0, WRITING: 0, PUBLISHED: 0, DROPPED: 0 }, clusters: [] });
       // Ô "Chủ đề" của form soạn bài và bảng Chủ đề ở /admin/cam-nang: mặc định chưa có chủ đề nào.
       api.fallback('GET', '/admin/article-topics', []);
       api.fallback('GET', '/admin/articles/:id', reply(404, { statusCode: 404, message: 'Không tìm thấy bài viết' }));
