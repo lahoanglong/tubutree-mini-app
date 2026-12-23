@@ -23,6 +23,15 @@ describe('articleClaimReport: dấu [CẦN KIỂM] chặn đăng', () => {
     ['mã ký tự', '&#91;CẦN&nbsp;KIỂM&#93;'],
     ['không dấu', '[CAN KIEM]'],
     ['ngoặc tròn viết hoa', '(CẦN KIỂM)'],
+    ['ngoặc tròn kèm lời dặn', '(CẦN KIỂM: hỏi hãng)'],
+    ['ngoặc tròn "CẦN KIỂM TRA"', '(CẦN KIỂM TRA)'],
+    ['dấu nối', '[CẦN-KIỂM]'],
+    ['gạch dưới', '[CẦN_KIỂM]'],
+    ['dấu sao', '[*CẦN KIỂM*]'],
+    ['ngoặc vuông toàn khổ', '［CẦN KIỂM］'],
+    ['ngoặc kiểu Nhật', '【CẦN KIỂM】'],
+    ['chữ đứng trước', '[Câu này CẦN KIỂM]'],
+    ['không ngoặc', 'CẦN KIỂM'],
   ])('nhận dạng %s', (_n, mark) => {
     expect(marks({ bodyHtml: `<p>Ngâm 3 phút ${mark}</p>` })).toHaveLength(1);
   });
@@ -35,6 +44,7 @@ describe('articleClaimReport: dấu [CẦN KIỂM] chặn đăng', () => {
 
   it('câu thường "cần kiểm tra" không bị chặn', () => {
     expect(marks({ bodyHtml: '<p>Bạn cần kiểm tra nhãn (cần kiểm tra hạn dùng) trước khi mua.</p>' })).toEqual([]);
+    expect(marks({ bodyHtml: '<h2>5 ĐIỀU CẦN KIỂM TRA KHI MUA</h2><p>[CẦN KIỂM SOÁT CÂN NẶNG]</p><p>[Ảnh: bạn cần kiểm tra nhãn]</p>' })).toEqual([]);
   });
 
   it('bài đầy dấu vẫn xét xong nhanh', () => {

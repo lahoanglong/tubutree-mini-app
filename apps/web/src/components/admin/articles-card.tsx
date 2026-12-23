@@ -488,7 +488,7 @@ function ArticleEditor({
     setBriefOpen((v) => !v);
   };
   const onAi = async (b: ArticleBrief) => {
-    const losesSource = cleanSources(form.sources).some((s) => !b.sources.some((x) => x.url === s.url));
+    const losesSource = cleanSources(form.sources).some((s) => !b.sources.some((x) => x.url === s.url && x.label === s.label));
     if (
       (hasBody || losesSource) &&
       !(await confirm({

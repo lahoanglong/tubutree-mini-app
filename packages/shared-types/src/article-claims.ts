@@ -133,8 +133,12 @@ export function articleClaimTexts<F extends string>(fields: readonly { field: F;
 /** Dấu trợ lý soạn bài đặt sau câu chưa có căn cứ. Bài còn dấu này không gửi duyệt, không đăng được. */
 export const ARTICLE_UNVERIFIED_MARK = '[CẦN KIỂM]';
 
-/** Bắt cả dấu gõ khác kiểu ("[cần kiểm: hỏi hãng]", "[can kiem]", "(CẦN KIỂM)"). Ngoặc tròn chỉ tính khi viết hoa: "(cần kiểm tra hạn dùng)" là câu thường. */
-const UNVERIFIED_RE = /\[\s*(?:[Cc][Ầầ][Nn]\s+[Kk][Ii][Ểể][Mm]|[Cc][Aa][Nn]\s+[Kk][Ii][Ee][Mm])[^\][\n]{0,80}\]?|\(\s*CẦN\s+KIỂM\s*\)/g;
+/**
+ * Bắt cả dấu gõ khác kiểu ("[cần kiểm: hỏi hãng]", "[can kiem]", "[CẦN-KIỂM]", "(CẦN KIỂM: hỏi hãng)", "CẦN KIỂM" không ngoặc). Ngoài ngoặc vuông chỉ tính khi
+ * viết hoa: "(cần kiểm tra hạn dùng)" là câu thường. "CẦN KIỂM TRA" không ngoặc và "KIỂM SOÁT" là chữ của tiêu đề, không phải dấu.
+ */
+const UNVERIFIED_RE =
+  /[[［【][\s*]{0,10}(?:[Cc][Ầầ][Nn][\s_-]+[Kk][Ii][Ểể][Mm]|[Cc][Aa][Nn][\s_-]+[Kk][Ii][Ee][Mm])(?!\s+[Ss][Oo][Áá][Tt])[^\][［］【】\n]{0,80}[\]］】]?|\([\s*]{0,10}CẦN[\s_-]+KIỂM(?!\s+SOÁT)[^()\n]{0,80}\)?|CẦN[\s_-]+KIỂM(?!\s*[A-Za-zÀ-ỹ])/g;
 const UNVERIFIED_SHOWN_MAX = 50;
 const CONTEXT_WINDOW = 400;
 

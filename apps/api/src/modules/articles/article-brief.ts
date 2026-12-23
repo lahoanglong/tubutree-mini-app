@@ -55,18 +55,22 @@ export function assertArticleBrief(brief: ArticleBrief): void {
 
 const EMAIL_RE = /[\p{L}\p{N}._%+-]+@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+/gu;
 
-/** Chữ người biên tập gõ, trước khi gửi đi hoặc lên trang: họ hay dán nguyên tin nhắn của khách. */
-export const hidePii = (text: string): string => maskVnPhonesInText(text.replace(EMAIL_RE, '(email đã ẩn)'), { strict: true }).trim();
+const URL_IN_TEXT_RE = /https?:\/\/[^\s<>"']+/gi;
 
-/** Bỏ tài khoản, tham số và phần sau `#` của link: chỗ hay mang mã truy cập. */
+const maskContacts = (text: string): string => maskVnPhonesInText(text.replace(EMAIL_RE, '(email đã ẩn)'), { strict: true }).trim();
+
+/** Bỏ tài khoản, tham số và phần sau `#` của link (chỗ hay mang mã truy cập), che số điện thoại và email trong đường dẫn. */
 function promptUrl(raw: string): string {
   try {
     const u = new URL(raw.trim());
-    return `${u.origin}${u.pathname}`;
+    return maskContacts(`${u.origin}${u.pathname}`);
   } catch {
     return '';
   }
 }
+
+/** Chữ người biên tập gõ, trước khi gửi đi hoặc lên trang: họ hay dán nguyên tin nhắn của khách. */
+export const hidePii = (text: string): string => maskContacts(text.replace(URL_IN_TEXT_RE, promptUrl));
 
 const photosOf = (brief: ArticleBrief) => brief.ownFacts.flatMap((f) => (f.kind === 'PHOTO' && f.imageUrl ? [{ url: f.imageUrl.trim(), alt: hidePii(f.detail).slice(0, 200) }] : []));
 
@@ -84,15 +88,18 @@ export function articleBriefData(brief: ArticleBrief): Record<string, unknown> {
   };
 }
 
-/** Cắt theo trần của ô mà không làm mất dấu kiểm nằm ở phần bị cắt. */
-export function cutKeepingMark(text: string, max: number): string {
+const MARK_VARIANT_RE = /[[(［【][\s*]{0,10}cần[\s_-]+kiểm(?:\s+(?:chứng|tra|lại|định))?[\s*]{0,10}[\])］】]/giu;
+const normalizeMarks = (text: string): string => text.normalize('NFC').replace(MARK_VARIANT_RE, ARTICLE_UNVERIFIED_MARK);
+
+/** Cắt theo trần của ô mà không làm mất dấu kiểm nằm ở phần bị cắt; dấu viết kiểu khác được đưa về một dạng trước. */
+export function cutKeepingMark(raw: string, max: number): string {
+  const text = normalizeMarks(raw);
   if (text.length <= max) return text;
   const head = text.slice(0, max);
   if (!text.includes(ARTICLE_UNVERIFIED_MARK) || head.includes(ARTICLE_UNVERIFIED_MARK)) return head;
   return `${text.slice(0, max - ARTICLE_UNVERIFIED_MARK.length - 1)} ${ARTICLE_UNVERIFIED_MARK}`;
 }
 
-const MARK_VARIANT_RE = /[[(]\s*cần\s+kiểm(?:\s+(?:chứng|tra|lại|định))?\s*[\])]/giu;
 const SELF_RE =
   /(?<![\p{L}\p{M}])(?:(?:chúng |tụi |nhà |bản thân )?(?:tôi|mình))\s+(?:(?:cũng|đều)\s+)?(?:vừa|đã|từng|mới|hay|thường)\s+(?:(?:từng|mới|tự|hay)\s+)?(?:đi|dùng|xài|sử dụng|thử|trải nghiệm|mua|ghé|đến|tới|ăn|uống|nấu|giặt|rửa|lau|đo|kiểm tra|thấy|nhận)(?![\p{L}\p{M}])/iu;
 const SELF_STORY_RE = /(?<![\p{L}\p{M}])(?:trải nghiệm|kinh nghiệm) (?:thật |thực tế |riêng )?(?:của )?(?:chúng |tụi |nhà )?(?:tôi|mình)(?![\p{L}\p{M}])/iu;
@@ -103,11 +110,52 @@ const claimsExperience = (text: string, brief: ArticleBrief): boolean => {
   return SELF_RE.test(t) || SELF_STORY_RE.test(t) || (SHOP_TEST_RE.test(t) && !brief.ownFacts.some((f) => f.kind === 'TEST'));
 };
 
-const TOKEN_RE = /\{\{\s*(nguon|anh)\s*:?\s*(\d*)[^{}]*\}\}/gi;
-const PHOTO_ONLY_RE = /^\s*\{\{\s*anh\s*:\s*(\d+)\s*\}\}\s*$/i;
+// Mọi đoạn lặp đều có trần: chữ do AI trả về, mã hỏng kèm hàng nghìn khoảng trắng không được làm nghẽn máy chủ.
+const TOKEN_RE = /\{\{[ \t]{0,5}(nguồn|nguon|ảnh|anh)[^{}\d]{0,20}(\d{0,3})[^{}]{0,40}\}\}/giu;
+const PHOTO_ONLY_RE = /^\{\{[ \t]{0,5}(?:ảnh|anh)[^{}\d]{0,20}(\d{1,3})[^{}\d]{0,20}\}\}$/iu;
+const LEFTOVER_TOKEN_RE = /\{\{(?![ \t]{0,5}product:)/i;
+const isSourceToken = (kind: string): boolean => /^ngu/i.test(kind);
 const INLINE_TAGS = new Set(['strong', 'em', 'a', 'br']);
 
 const textOf = (nodes: readonly ArticleNode[]): string => nodes.map((n) => (n.type === 'text' ? n.text : n.tag === 'br' ? ' ' : textOf(n.children))).join('');
+
+const SENTENCE_RE = /(?:[^.!?…]|[.!?…](?!\s|$))+[.!?…]*/g;
+
+/** Vị trí cần đặt dấu: cuối mỗi câu tự nhận trải nghiệm hoặc còn mã hỏng, trừ câu đã có dấu trong câu hay ngay sau câu. */
+function markSpots(text: string, brief: ArticleBrief): number[] {
+  const out: number[] = [];
+  for (const m of text.matchAll(SENTENCE_RE)) {
+    const sentence = m[0].trimEnd();
+    const end = m.index + sentence.length;
+    if (!claimsExperience(sentence, brief) && !LEFTOVER_TOKEN_RE.test(sentence)) continue;
+    if (sentence.includes(ARTICLE_UNVERIFIED_MARK) || text.slice(end, end + 40).trimStart().startsWith(ARTICLE_UNVERIFIED_MARK)) continue;
+    out.push(end);
+  }
+  return out;
+}
+
+const insertMarks = (text: string, spots: readonly number[]): string => [...spots].reverse().reduce((t, at) => `${t.slice(0, at)} ${ARTICLE_UNVERIFIED_MARK}${t.slice(at)}`, text);
+
+/** Đặt dấu vào đúng nút chữ chứa vị trí; vị trí tính theo `textOf` của cả dãy nút. */
+function insertMarksInNodes(nodes: readonly ArticleNode[], spots: readonly number[]): ArticleNode[] {
+  let from = 0;
+  const walk = (list: readonly ArticleNode[]): ArticleNode[] =>
+    list.map((n): ArticleNode => {
+      if (n.type === 'el') {
+        if (n.tag === 'br') {
+          from += 1;
+          return n;
+        }
+        return { ...n, children: walk(n.children) };
+      }
+      const start = from;
+      from += n.text.length;
+      const mine = spots.filter((at) => at > start && at <= from).map((at) => at - start);
+      return mine.length > 0 ? { ...n, text: insertMarks(n.text, mine) } : n;
+    });
+  return walk(nodes);
+}
+
 const hasImage = (n: ArticleNode): boolean => n.type === 'el' && (n.tag === 'img' || n.children.some(hasImage));
 
 /** Chỉ viện dẫn được nguồn có trong phiếu và có ý chính do người biên tập ghi. */
@@ -117,13 +165,11 @@ const citedUrl = (brief: ArticleBrief, n: string): string | null => {
 };
 
 function plainField(text: string, max: number, brief: ArticleBrief): string {
-  const clean = text
-    .normalize('NFC')
-    .replace(TOKEN_RE, (_m, kind: string, n: string) => (kind.toLowerCase() === 'nguon' && !citedUrl(brief, n) ? ` ${ARTICLE_UNVERIFIED_MARK}` : ''))
-    .replace(/\s*\([\s,;]*\)/g, '')
-    .replace(MARK_VARIANT_RE, ARTICLE_UNVERIFIED_MARK)
+  const clean = normalizeMarks(text)
+    .replace(TOKEN_RE, (_m, kind: string, n: string) => (isSourceToken(kind) && !citedUrl(brief, n) ? ` ${ARTICLE_UNVERIFIED_MARK}` : ''))
+    .replace(/ ?\([ ,;]{0,20}\)/g, '')
     .trim();
-  return cutKeepingMark(claimsExperience(clean, brief) && !clean.endsWith(ARTICLE_UNVERIFIED_MARK) ? `${clean} ${ARTICLE_UNVERIFIED_MARK}` : clean, max);
+  return cutKeepingMark(insertMarks(clean, markSpots(clean, brief)), max);
 }
 
 /**
@@ -144,16 +190,17 @@ export function finishArticleDraft<T extends ArticleDraftReply>(draft: T, brief:
   const inline = (nodes: readonly ArticleNode[]): ArticleNode[] =>
     nodes.flatMap((n): ArticleNode[] => {
       if (n.type === 'el') {
+        if (n.tag === 'img') return [];
         const children = inline(n.children);
         return n.tag === 'a' ? children : [{ ...n, children }];
       }
-      const text = n.text.normalize('NFC').replace(MARK_VARIANT_RE, ARTICLE_UNVERIFIED_MARK);
+      const text = normalizeMarks(n.text);
       const out: ArticleNode[] = [];
       let last = 0;
       for (const m of text.matchAll(TOKEN_RE)) {
         out.push({ type: 'text', text: text.slice(last, m.index) });
         last = m.index + m[0].length;
-        if (m[1]!.toLowerCase() !== 'nguon') continue;
+        if (!isSourceToken(m[1]!)) continue;
         const href = citedUrl(brief, m[2]!);
         out.push(href ? { type: 'el', tag: 'a', attrs: { href }, children: [{ type: 'text', text: `nguồn ${Number(m[2])}` }] } : { type: 'text', text: ARTICLE_UNVERIFIED_MARK });
       }
@@ -166,9 +213,8 @@ export function finishArticleDraft<T extends ArticleDraftReply>(draft: T, brief:
     let run: ArticleNode[] = [];
     const flush = () => {
       if (run.length === 0) return;
-      const text = textOf(run);
-      out.push(...inline(run));
-      if (claimsExperience(text, brief) && !text.trim().endsWith(ARTICLE_UNVERIFIED_MARK)) out.push({ type: 'text', text: ` ${ARTICLE_UNVERIFIED_MARK}` });
+      const nodes = inline(run);
+      out.push(...insertMarksInNodes(nodes, markSpots(textOf(nodes), brief)));
       run = [];
     };
     for (const n of nodes) {
@@ -178,7 +224,7 @@ export function finishArticleDraft<T extends ArticleDraftReply>(draft: T, brief:
       }
       flush();
       if (n.tag === 'img' || (n.tag === 'figure' && hasImage(n))) continue;
-      const photo = n.tag === 'p' ? PHOTO_ONLY_RE.exec(textOf(n.children)) : null;
+      const photo = n.tag === 'p' ? PHOTO_ONLY_RE.exec(textOf(n.children).normalize('NFC').trim()) : null;
       if (photo) {
         const fig = figure(Number(photo[1]) - 1);
         if (fig) out.push(fig);

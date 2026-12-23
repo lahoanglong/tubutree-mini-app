@@ -1,5 +1,5 @@
 import { BadGatewayException, BadRequestException, GatewayTimeoutException, Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
-import { ARTICLE_PRODUCTS_MAX, ARTICLE_SLUG_MAX, articleClaimReport, articleSlugFromTitle, legacyKeywordOverlap, type ArticleBrief } from '@tubutree/shared-types';
+import { ARTICLE_PRODUCTS_MAX, ARTICLE_SLUG_MAX, articleClaimReport, articleSlugFromTitle, legacyKeywordOverlap, ARTICLE_UNVERIFIED_MARK, type ArticleBrief } from '@tubutree/shared-types';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AnthropicCallError, AnthropicClient } from '../ai-advisor/anthropic.client';
 import { CatalogService } from '../catalog/catalog.service';
@@ -43,6 +43,9 @@ export interface ArticleSeoDraftInput {
   topicId?: string | null;
   brief: ArticleBrief;
 }
+
+/** Slug giữ nguyên khi người biên tập xoá dấu ở tiêu đề, nên dấu không được vào slug từ đầu. */
+const slugOf = (title: string) => articleSlugFromTitle(title.split(ARTICLE_UNVERIFIED_MARK).join(' '));
 
 /** Nguồn của phiếu điền sẵn vào ô nguồn của bài, giữ thứ tự: chữ "nguồn 1" trong bài khớp dòng 1 ở cuối bài. */
 const sourcesOf = (brief: ArticleBrief) => brief.sources.map((s) => ({ label: s.label.trim(), url: s.url.trim() }));
@@ -123,7 +126,7 @@ export class ArticleAiService {
     return {
       ...draft,
       sources,
-      slug: articleSlugFromTitle(draft.title),
+      slug: slugOf(draft.title),
       claims: articleClaimReport({ title: draft.title, description: draft.description, bodyHtml: draft.bodyHtml, faq: draft.faq, sources }),
       legacyOverlap: legacyKeywordOverlap(focusKeyword),
     };
@@ -154,7 +157,7 @@ export class ArticleAiService {
     const pickedTopic = topicId ?? (draft.topicName ? (topics.find((t) => foldVi(t.name) === foldVi(draft.topicName!))?.id ?? null) : null);
     const article = await this.articles.create(
       {
-        slug: await this.freeSlug(articleSlugFromTitle(draft.title) || SLUG_FALLBACK),
+        slug: await this.freeSlug(slugOf(draft.title) || SLUG_FALLBACK),
         title: draft.title,
         description: draft.description,
         bodyHtml: draft.bodyHtml,

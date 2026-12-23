@@ -185,8 +185,8 @@ export function normalizeFaq(faq: readonly ArticleFaqItem[] | undefined): Articl
 
 /** Nguồn tham khảo: link chỉ http(s) (không đường dẫn gốc, không scheme khác). */
 const httpUrlOrNull = (raw: string): string | null => {
-  const safe = safeArticleUrl(raw, 'src');
-  return safe && !safe.startsWith('/') ? safe : null;
+  const safe = safeArticleUrl(raw, 'href');
+  return safe && /^https?:/i.test(safe) ? safe : null;
 };
 
 /** Nguồn tham khảo 0–10: nhãn ≤ 120, link chỉ http(s). */
