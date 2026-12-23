@@ -6,6 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/lib/auth-context';
 import { getOpsAccess } from '@/lib/admin-client';
 import { ArticleCommentsCard } from '@/components/admin/article-comments-card';
+import { ArticleHealthCard } from '@/components/admin/article-health-card';
 import { ArticlesCard } from '@/components/admin/articles-card';
 import { ClipsCard } from '@/components/admin/clips-card';
 import { ContentStatsCard } from '@/components/admin/content-stats-card';
@@ -17,17 +18,23 @@ const TABS = [
   { id: 'comments', label: 'Bình luận' },
   { id: 'clips', label: 'Video' },
   { id: 'stats', label: 'Hiệu quả' },
+  { id: 'health', label: 'Sức khoẻ' },
 ] as const;
 
 /**
  * "Cẩm nang": bài SEO ở tubutree.com/cam-nang và video ngắn. ADMIN và nhân viên nhóm MARKETING soạn, lưu nháp và gửi duyệt bài (API `admin/articles` cho
- * `@AllowStaff('MARKETING')`); chỉ ADMIN đăng và gỡ. Tab Video và Hiệu quả chỉ ADMIN thấy: thẻ video có nút Đăng / Hẹn giờ mà API chỉ nhận ADMIN.
+ * `@AllowStaff('MARKETING')`); chỉ ADMIN đăng và gỡ. Tab Video, Hiệu quả và Sức khoẻ chỉ ADMIN thấy: thẻ video có nút Đăng / Hẹn giờ mà API chỉ nhận ADMIN.
  */
 export default function GuideAdminPage() {
   const { user, status, initialized } = useAuth();
   const role = user?.role;
   const accessQ = useQuery({ queryKey: ['admin-ops-access'], queryFn: getOpsAccess, enabled: status === 'authenticated' && role === 'STAFF' });
   const [tab, setTab] = useState<(typeof TABS)[number]['id']>('articles');
+  const [openId, setOpenId] = useState<string | null>(null);
+  const goTo = (next: typeof tab, articleId: string | null = null) => {
+    setOpenId(articleId);
+    setTab(next);
+  };
 
   if (!initialized || status === 'loading') return <Center>Đang tải…</Center>;
   if (status !== 'authenticated')
@@ -61,13 +68,13 @@ export default function GuideAdminPage() {
       <p className="mt-1 text-sm text-stone-600">
         Bài viết mẹo, hướng dẫn, gợi ý quà ở tubutree.com/cam-nang. Bài nháp khách không thấy.{' '}
         {isAdmin
-          ? 'Bài đăng vào sitemap và hiện trên web sau tối đa 10 phút (gỡ bài cũng vậy). Câu nêu công dụng y tế, chứng nhận, con số hay lời hứa bị chặn khi đăng, cùng luật với mô tả sản phẩm. Tab Bình luận: duyệt, ẩn, xoá, ghim bình luận của khách (mục Chờ duyệt có bình luận chờ duyệt, dính từ cấm hoặc link lạ). Tab Video: tải tệp mp4, gắn sản phẩm, đăng hoặc hẹn giờ. Tab Hiệu quả: lượt xem, bấm sản phẩm, thêm giỏ và doanh thu theo từng bài, video.'
+          ? 'Bài đăng vào sitemap và hiện trên web sau tối đa 10 phút (gỡ bài cũng vậy). Câu nêu công dụng y tế, chứng nhận, con số hay lời hứa bị chặn khi đăng, cùng luật với mô tả sản phẩm. Tab Bình luận: duyệt, ẩn, xoá, ghim bình luận của khách (mục Chờ duyệt có bình luận chờ duyệt, dính từ cấm hoặc link lạ). Tab Video: tải tệp mp4, gắn sản phẩm, đăng hoặc hẹn giờ. Tab Hiệu quả: lượt xem, bấm sản phẩm, thêm giỏ và doanh thu theo từng bài, video. Tab Sức khoẻ: bài nào cần làm mới, gộp hoặc ẩn khỏi Google.'
           : 'Soạn xong bấm "Gửi duyệt", quản trị viên sẽ đọc và đăng.'}
       </p>
-      {/* Bình luận: API cho ADMIN và MARKETING như quản bài; Video và Hiệu quả chỉ ADMIN. */}
+      {/* Bình luận: API cho ADMIN và MARKETING như quản bài; Video, Hiệu quả và Sức khoẻ chỉ ADMIN. */}
       <div className="mt-4 flex flex-wrap gap-1.5" role="group" aria-label="Chọn mục">
           {TABS.filter((t) => isAdmin || t.id === 'articles' || t.id === 'comments').map((t) => (
-            <button key={t.id} type="button" aria-pressed={tab === t.id} className={chipClass(tab === t.id)} onClick={() => setTab(t.id)}>
+            <button key={t.id} type="button" aria-pressed={tab === t.id} className={chipClass(tab === t.id)} onClick={() => goTo(t.id)}>
               {t.label}
             </button>
           ))}
@@ -76,9 +83,11 @@ export default function GuideAdminPage() {
         {tab === 'comments' ? (
           <ArticleCommentsCard />
         ) : !isAdmin || tab === 'articles' ? (
-          <ArticlesCard role={isAdmin ? 'ADMIN' : 'STAFF'} />
+          <ArticlesCard role={isAdmin ? 'ADMIN' : 'STAFF'} openId={openId} />
         ) : tab === 'clips' ? (
           <ClipsCard />
+        ) : tab === 'health' ? (
+          <ArticleHealthCard onEdit={(id) => goTo('articles', id)} />
         ) : (
           <ContentStatsCard />
         )}

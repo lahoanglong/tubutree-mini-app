@@ -636,6 +636,7 @@ export const test = base.extend<{ api: MockApi; visualCapture: void }>({
       // Video mẹo (web /cam-nang/video, Mini /clips, dải Trang chủ, thư viện PDP) tự ẩn khi rỗng: mặc định chưa có video nào như PROD trước khi nhập Shorts; video lạ 404 như video nháp.
       api.fallback('GET', '/admin/clips', []);
       api.fallback('GET', '/admin/content-stats', { from: '2026-11-02', to: '2026-12-01', items: [], totals: { views: 0, completes: 0, productTaps: 0, addToCarts: 0, orders: 0, revenue: 0 } });
+      api.fallback('GET', '/admin/article-health', { google: false, thresholds: { minImpressions: 100, lowCtrPct: 1, minViews: 50, nearZeroImpressions: 10 }, items: [] });
       // Đo lường Cẩm nang (POST công khai, 204): màn đọc bài/xem video gửi và bỏ qua kết quả.
       api.fallback('POST', '/content-events', replyEmptyBody(204));
       api.fallback('GET', '/clips', { items: [], nextCursor: null });

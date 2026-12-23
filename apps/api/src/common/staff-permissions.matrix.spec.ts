@@ -341,6 +341,7 @@ const EXPECTED: Record<string, Access> = {
   'POST /admin/catalog-wp-images/:productId/approve': ADMIN_ONLY,
   'POST /admin/catalog-wp-images/:productId/skip': ADMIN_ONLY,
   'POST /admin/catalog-wp-images/:productId/restore': ADMIN_ONLY,
+  'GET /admin/article-health': [MARKETING],
   'GET /admin/articles': [MARKETING],
   'GET /admin/articles/:id': [MARKETING],
   'POST /admin/articles': [MARKETING],

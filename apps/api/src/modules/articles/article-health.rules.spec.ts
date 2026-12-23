@@ -1,0 +1,164 @@
+import { DEFAULT_HEALTH_THRESHOLDS as T, judgeArticles, milestoneOf, type HealthInput } from './article-health.rules';
+
+const G = (impressions: number, clicks: number) => ({ impressions, clicks });
+
+/** Bài 100 ngày tuổi, khoẻ: đủ lượt xem, có người bấm sản phẩm, Google hiện nhiều và bấm đều. */
+const base: HealthInput = {
+  id: 'a',
+  title: 'Bài A',
+  focusKeyword: 'rửa bình sữa',
+  ageDays: 100,
+  unchangedDays: 100,
+  productCount: 2,
+  views: 500,
+  recentViews: 100,
+  productTaps: 20,
+  addToCarts: 5,
+  orders: 0,
+  google: G(5_000, 200),
+  recentClicks: 50,
+};
+const judge = (patch: Partial<HealthInput>, others: Partial<HealthInput>[] = [], t = T) =>
+  judgeArticles([{ ...base, ...patch }, ...others.map((o, i) => ({ ...base, id: `o${i}`, title: `Bài O${i}`, focusKeyword: `từ khoá riêng số ${i}`, ...o }))], t).get(patch.id ?? 'a')!;
+const codes = (patch: Partial<HealthInput>, others: Partial<HealthInput>[] = [], t = T) => judge(patch, others, t).reasons.map((r) => r.code);
+
+describe('mốc tuổi', () => {
+  it.each([
+    [0, null],
+    [27, null],
+    [28, 28],
+    [55, 28],
+    [56, 56],
+    [89, 56],
+    [90, 90],
+    [400, 90],
+  ])('%d ngày → mốc %s', (days, want) => expect(milestoneOf(days)).toBe(want));
+});
+
+describe('luật đề xuất ở từng ngưỡng', () => {
+  it.each<[string, Partial<HealthInput>, string, string[]]>([
+    ['bài khoẻ', {}, 'KEEP', ['HEALTHY']],
+    ['27 ngày dù số rất xấu', { ageDays: 27, unchangedDays: 27, google: G(0, 0), views: 500, productTaps: 0, addToCarts: 0 }, 'NOT_ENOUGH_DATA', ['TOO_NEW']],
+    ['đúng 28 ngày, số xấu', { ageDays: 28, unchangedDays: 28, productTaps: 0, addToCarts: 0 }, 'REFRESH', ['NO_PRODUCT_TAP']],
+    ['bài cũ vừa sửa 27 ngày trước: đo lại từ đầu', { unchangedDays: 27, google: G(0, 0), productTaps: 0, addToCarts: 0 }, 'NOT_ENOUGH_DATA', ['JUST_EDITED']],
+
+    ['lượt hiện dưới ngưỡng 1', { google: G(T.minImpressions - 1, 0) }, 'KEEP', ['HEALTHY']],
+    ['lượt hiện đúng ngưỡng, 0 lượt bấm', { google: G(T.minImpressions, 0) }, 'REFRESH', ['LOW_CTR']],
+    ['tỉ lệ bấm đúng ngưỡng 1%', { google: G(1_000, 10) }, 'KEEP', ['HEALTHY']],
+    ['tỉ lệ bấm ngay dưới 1%', { google: G(1_000, 9) }, 'REFRESH', ['LOW_CTR']],
+
+    ['lượt xem đúng ngưỡng, không ai bấm', { views: T.minViews, productTaps: 0, addToCarts: 0 }, 'REFRESH', ['NO_PRODUCT_TAP']],
+    ['lượt xem dưới ngưỡng 1, không ai bấm', { views: T.minViews - 1, productTaps: 0, addToCarts: 0 }, 'KEEP', ['HEALTHY']],
+    ['lượt xem đúng ngưỡng, 1 người bấm', { views: T.minViews, productTaps: 1, addToCarts: 0 }, 'KEEP', ['HEALTHY']],
+    ['không bấm nhưng có thêm giỏ', { views: T.minViews, productTaps: 0, addToCarts: 1 }, 'KEEP', ['HEALTHY']],
+    ['không bấm nhưng có đơn', { productTaps: 0, addToCarts: 0, orders: 1 }, 'KEEP', ['HEALTHY']],
+    ['cả hai lỗi cùng lúc', { google: G(1_000, 1), productTaps: 0, addToCarts: 0 }, 'REFRESH', ['LOW_CTR', 'NO_PRODUCT_TAP']],
+
+    ['90 ngày, lượt hiện đúng ngưỡng gần như không có', { google: G(T.nearZeroImpressions, 0) }, 'HIDE', ['NO_IMPRESSIONS']],
+    ['90 ngày, hơn ngưỡng 1 lượt', { google: G(T.nearZeroImpressions + 1, 0) }, 'KEEP', ['HEALTHY']],
+    ['89 ngày, 0 lượt hiện: chưa đề xuất ẩn', { ageDays: 89, unchangedDays: 89, google: G(0, 0) }, 'KEEP', ['HEALTHY']],
+    ['200 ngày nhưng sửa 89 ngày trước: chưa đề xuất ẩn', { ageDays: 200, unchangedDays: 89, google: G(0, 0) }, 'KEEP', ['HEALTHY']],
+    ['90 ngày, 0 lượt hiện nhưng có đơn', { google: G(0, 0), orders: 1 }, 'KEEP', ['HEALTHY']],
+
+    ['ít lượt ở mọi chỗ', { views: 3, productTaps: 0, addToCarts: 0, google: G(50, 1) }, 'NOT_ENOUGH_DATA', ['LOW_TRAFFIC']],
+    ['ít xem nhưng Google hiện nhiều, bấm đều', { views: 3, productTaps: 0, addToCarts: 0, google: G(1_000, 50) }, 'KEEP', ['HEALTHY']],
+  ])('%s', (_name, patch, verdict, want) => {
+    expect(judge(patch).verdict).toBe(verdict);
+    expect(codes(patch)).toEqual(want);
+  });
+
+  it('ngưỡng lấy từ tham số, không nằm chết trong luật', () => {
+    const patch = { google: G(1_000, 20) };
+    expect(judge(patch).verdict).toBe('KEEP');
+    expect(judge(patch, [], { ...T, lowCtrPct: 3 }).verdict).toBe('REFRESH');
+    expect(judge({ google: G(40, 0) }, [], { ...T, nearZeroImpressions: 40 }).verdict).toBe('HIDE');
+    expect(judge({ views: 60, productTaps: 0, addToCarts: 0 }, [], { ...T, minViews: 61 }).verdict).toBe('KEEP');
+    expect(judge({ google: G(300, 0) }, [], { ...T, minImpressions: 301 }).verdict).toBe('KEEP');
+  });
+
+  it('lý do nêu đúng số để người đọc tự kiểm', () => {
+    expect(judge({ google: G(1_200, 5) }).reasons[0]!.text).toBe('Google hiện 1.200 lần, chỉ 5 lượt bấm (0,4%). Sửa tiêu đề và mô tả.');
+    expect(judge({ productTaps: 0, addToCarts: 0 }).reasons[0]!.text).toBe('500 lượt xem, chưa ai bấm sản phẩm. Sửa đoạn dẫn và sản phẩm gắn kèm.');
+    expect(judge({ productTaps: 0, addToCarts: 0, productCount: 0 }).reasons[0]!.text).toBe('500 lượt xem nhưng bài chưa gắn sản phẩm nào. Gắn sản phẩm và viết đoạn dẫn.');
+  });
+});
+
+describe('gộp bài', () => {
+  it('hai bài cùng từ khoá chính: cả hai đều đề xuất gộp, giữ bài mạnh hơn', () => {
+    const rows = [
+      { ...base, id: 'yeu', title: 'Bài yếu', recentClicks: 1 },
+      { ...base, id: 'manh', title: 'Bài mạnh', focusKeyword: '  Rửa BÌNH sữa ', recentClicks: 9 },
+    ];
+    const out = judgeArticles(rows, T);
+    expect(out.get('yeu')).toMatchObject({ verdict: 'MERGE', mergeInto: 'manh' });
+    expect(out.get('yeu')!.reasons[0]!.text).toBe('Cùng từ khoá chính “rửa bình sữa” với bài “Bài mạnh”. Gộp bài này vào bài đó.');
+    expect(out.get('manh')).toMatchObject({ verdict: 'MERGE', mergeInto: null });
+    expect(out.get('manh')!.reasons[0]!.text).toBe('Cùng từ khoá chính “Rửa BÌNH sữa” với bài “Bài yếu”. Giữ bài này, gộp bài kia vào.');
+  });
+
+  it('ba bài cùng từ khoá: chỉ một bài được giữ', () => {
+    const out = judgeArticles(['x', 'y', 'z'].map((id, i) => ({ ...base, id, title: id, recentClicks: i })), T);
+    expect([...out.values()].map((v) => v.mergeInto)).toEqual(['z', 'z', null]);
+    expect(out.get('z')!.reasons[0]!.text).toContain('và 1 bài nữa');
+  });
+
+  it.each<[string, string | null, string | null, boolean]>([
+    ['khác dấu là từ khác', 'mứt dừa', 'mứt dứa', false],
+    ['một bên gõ không dấu', 'mut dua', 'mứt dừa', true],
+    ['khoẻ và khỏe', 'sống khoẻ', 'sống khỏe', true],
+    ['cả hai để trống', '', null, false],
+    ['toàn dấu câu', '...', '???', false],
+  ])('so từ khoá: %s', (_n, a, b, same) => {
+    expect(judge({ focusKeyword: a }, [{ focusKeyword: b }]).verdict).toBe(same ? 'MERGE' : 'KEEP');
+  });
+
+  it('bài dưới 28 ngày trùng từ khoá vẫn là chưa đủ dữ liệu; bài cũ kia vẫn được báo trùng', () => {
+    const out = judgeArticles([{ ...base, id: 'moi', ageDays: 5, unchangedDays: 5 }, { ...base, id: 'cu' }], T);
+    expect(out.get('moi')!.verdict).toBe('NOT_ENOUGH_DATA');
+    expect(out.get('cu')!.verdict).toBe('MERGE');
+  });
+
+  it('bài cũ vừa sửa vẫn báo trùng từ khoá: sửa bài không làm hết trùng', () => {
+    expect(judge({ unchangedDays: 3 }, [{ focusKeyword: 'rửa bình sữa' }]).verdict).toBe('MERGE');
+  });
+
+  it('90 ngày không ai thấy trên Google: có bài gần chủ đề thì gộp, không thì ẩn', () => {
+    const dead = { focusKeyword: 'cách rửa bình sữa cho bé', google: G(0, 0), recentClicks: 0 };
+    expect(judge(dead, [{ focusKeyword: 'rửa bình sữa bằng gì' }])).toMatchObject({ verdict: 'MERGE', mergeInto: 'o0' });
+    expect(codes(dead, [{ focusKeyword: 'rửa bình sữa bằng gì' }])).toEqual(['NO_IMPRESSIONS']);
+    expect(judge(dead, [{ focusKeyword: 'rửa bình nước' }]).verdict).toBe('HIDE');
+  });
+});
+
+describe('thiếu dữ liệu Google', () => {
+  const none = { google: null, recentClicks: null };
+
+  it('không bao giờ đề xuất ẩn, dù tuổi, lượt xem, lượt bấm thế nào', () => {
+    for (const ageDays of [27, 28, 56, 90, 1_000])
+      for (const views of [0, 49, 50, 5_000])
+        for (const productTaps of [0, 1])
+          for (const orders of [0, 1])
+            for (const nearZeroImpressions of [0, 1_000])
+              expect(judge({ ...none, ageDays, unchangedDays: ageDays, views, productTaps, addToCarts: 0, orders }, [], { ...T, nearZeroImpressions }).verdict).not.toBe('HIDE');
+  });
+
+  it('ít lượt xem thì chưa kết luận và nói rõ thiếu dữ liệu Google', () => {
+    const r = judge({ ...none, views: 3, productTaps: 0, addToCarts: 0 });
+    expect(r.verdict).toBe('NOT_ENOUGH_DATA');
+    expect(r.reasons[0]!.text).toContain('chưa có dữ liệu Google');
+  });
+
+  it('luật không cần Google vẫn chạy', () => {
+    expect(judge({ ...none, productTaps: 0, addToCarts: 0 }).verdict).toBe('REFRESH');
+    expect(judge(none).verdict).toBe('KEEP');
+    expect(judge(none, [{ ...none, focusKeyword: 'rửa bình sữa' }]).verdict).toBe('MERGE');
+  });
+});
+
+it('500 bài cùng lúc: chấm dưới 100 ms, không so từng cặp', () => {
+  const rows = Array.from({ length: 500 }, (_, i) => ({ ...base, id: `a${i}`, focusKeyword: `cách làm sạch món đồ số ${i} trong nhà`, google: G(0, 0) }));
+  judgeArticles(rows, T);
+  const t0 = performance.now();
+  expect(judgeArticles(rows, T).size).toBe(500);
+  expect(performance.now() - t0).toBeLessThan(100);
+});

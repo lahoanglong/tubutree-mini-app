@@ -49,6 +49,7 @@ export const REFERENCE_CONFIG_PREFIXES: readonly string[] = [
   'staff',
   'packing',
   'pricing',
+  'articles',
 ];
 
 /**
@@ -231,7 +232,14 @@ const PACKING_LOOKUP = 'src/modules/staff/packing/packing-lookup.service.ts';
 const GAME_ARCADE_CONFIG = 'src/modules/game/game-arcade.constants.ts';
 const MEMBER_PRICING = 'src/modules/member-pricing/member-pricing.service.ts';
 
+const ARTICLE_HEALTH = 'src/modules/articles/article-health.rules.ts';
+
 export const EXTRA_CONFIGS: readonly ExtraConfig[] = [
+  // Ngưỡng của bảng Sức khoẻ bài viết (Cẩm nang › Sức khoẻ): nạp bằng mặc định trong mã để admin thấy và chỉnh ở tab Cấu hình.
+  { key: 'articles.health_min_impressions', value: 100, category: 'articles', description: 'Sức khoẻ bài viết: từ chừng này lượt hiện trên Google trong kỳ mới xét tỉ lệ bấm.', fallbackSource: { file: ARTICLE_HEALTH, text: 'minImpressions: 100,' } },
+  { key: 'articles.health_low_ctr_pct', value: 1, category: 'articles', description: 'Sức khoẻ bài viết: tỉ lệ bấm trên Google dưới mức này (%) thì đề xuất sửa tiêu đề và mô tả. 1 = 1%.', fallbackSource: { file: ARTICLE_HEALTH, text: 'lowCtrPct: 1,' } },
+  { key: 'articles.health_min_views', value: 50, category: 'articles', description: 'Sức khoẻ bài viết: từ chừng này lượt xem trong kỳ mà không ai bấm sản phẩm thì đề xuất sửa đoạn dẫn và sản phẩm gắn kèm.', fallbackSource: { file: ARTICLE_HEALTH, text: 'minViews: 50,' } },
+  { key: 'articles.health_near_zero_impressions', value: 10, category: 'articles', description: 'Sức khoẻ bài viết: 90 ngày mà lượt hiện trên Google không quá mức này thì đề xuất gộp hoặc ẩn khỏi Google.', fallbackSource: { file: ARTICLE_HEALTH, text: 'nearZeroImpressions: 10,' } },
   // Đặt định kỳ cho gian hàng đối tác: nạp bằng mặc định trong mã (cả hai TẮT) để chủ thấy khoá ở tab Cấu hình và bật khi sẵn sàng.
   {
     key: 'subscribe.partner_programs',
