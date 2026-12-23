@@ -147,7 +147,7 @@ describe('Chuyển khoản trước cho đơn hoa (real Postgres)', () => {
     const addr = await prisma.address.create({
       data: { userId: u.id, recipient: 'Khach IT', phone, province: 'TP. Ho Chi Minh', provinceCode: '84_VN79', district: '', districtCode: '', ward: 'Phuong Ben Nghe', wardCode: '84_VN79_IT', street: '1 IT' },
     });
-    for (const id of variationIds) await cart.addItem(u.id, id, 1);
+    for (const id of variationIds) await cart.addItem(u.id, { variationId: id, quantity: 1 });
     return { userId: u.id, addressId: addr.id };
   }
 
