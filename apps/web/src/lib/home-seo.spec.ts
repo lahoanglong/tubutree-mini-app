@@ -11,6 +11,7 @@ describe('browseCanonicalPath', () => {
     expect(browseCanonicalPath({ page: 1 })).toBe('/san-pham');
     expect(browseCanonicalPath({ brand: 'A&B' })).toBe('/san-pham?brand=A%26B');
     expect(browseCanonicalPath({ page: 3 })).toBe('/san-pham?page=3');
+    expect(browseCanonicalPath({ category: { id: 'c1', slug: 'cham-soc-da', name: 'Da' } })).toBe('/danh-muc/cham-soc-da');
     expect(browseCanonicalPath({ category: { id: 'c1', name: 'Da' } })).toBe('/san-pham?category=c1');
     expect(browseCanonicalPath({ brand: 'Hector', page: 2 })).toBe('/san-pham?brand=Hector&page=2');
   });

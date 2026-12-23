@@ -11,6 +11,8 @@ import {
   type FacetFilterState,
 } from '@tubutree/app-core/browse/facet-filters';
 import { browseText, formatVndShort } from './browse-text';
+import { parsePage } from './catalog-filter';
+import { CATEGORY_PATH, isCategorySlug } from './category-path';
 
 export type FilterType = 'price' | 'in_stock' | 'brand' | 'rating' | 'on_sale' | 'has_refill' | 'use' | 'scent';
 
@@ -147,9 +149,30 @@ export const BROWSE_PATH = '/san-pham';
 /** Số sản phẩm mỗi trang Danh mục (20, như Mini App). Đặt ở module không 'use client': trang máy chủ import từ file client chỉ nhận một hàm giữ chỗ, không phải số. */
 export const PAGE_LIMIT = BROWSE_PAGE_LIMIT;
 
-export function browseHref(s: SearchState): string {
-  const qs = serializeSearchState(s).toString();
-  return qs ? `${BROWSE_PATH}?${qs}` : BROWSE_PATH;
+/** Tra slug theo id danh mục (từ cây danh mục đã tải); không biết thì trả rỗng và địa chỉ giữ dạng `/san-pham?category=<id>`. */
+export type CategorySlugOf = (id: string) => string | null | undefined;
+
+/**
+ * Id danh mục khi URL danh sách không có gì ngoài danh mục (utm, ref, src không tính): trạng thái này có địa chỉ riêng `/danh-muc/<slug>`.
+ * Middleware, trang máy chủ và liên kết cùng hỏi hàm này để không chuyển hướng qua lại.
+ */
+export function categoryOnlyId(params: URLSearchParams): string | null {
+  if (params.has('focus') || parsePage(params.get('page')) > 1) return null;
+  const canonical = serializeSearchState(parseSearchState(params));
+  return canonical.size === 1 ? canonical.get('category') : null;
+}
+
+/** Địa chỉ của một bộ tham số danh sách, giữ tham số lạ: `/danh-muc/<slug>` khi chỉ có danh mục và biết slug, còn lại `/san-pham?…`. */
+export function browseUrl(params: URLSearchParams, slugOf?: CategorySlugOf): string {
+  const id = slugOf ? categoryOnlyId(params) : null;
+  const slug = id ? slugOf?.(id) : null;
+  const [path, query] = isCategorySlug(slug) ? [`${CATEGORY_PATH}/${slug}`, appendForeignParams(new URLSearchParams(), params)] : [BROWSE_PATH, params];
+  const qs = query.toString();
+  return qs ? `${path}?${qs}` : path;
+}
+
+export function browseHref(s: SearchState, slugOf?: CategorySlugOf): string {
+  return browseUrl(serializeSearchState(s), slugOf);
 }
 
 export function toCatalogQuery(s: SearchState, page: number, limit: number): CatalogQuery {

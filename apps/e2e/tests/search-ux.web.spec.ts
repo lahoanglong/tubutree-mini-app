@@ -13,7 +13,8 @@ const SHOTS = process.env.SEARCH_SHOTS;
 const ZERO_Q = 'nuoc giat zz';
 const POPULAR = ['nước rửa chén', 'túi vải', 'cho bé', 'kem dưỡng', 'xà phòng', 'bình sữa', 'cà phê', 'đông trùng hạ thảo'];
 const CATEGORIES = [
-  { id: 'cat-giat', parentId: null, name: 'Nước giặt', slug: 'nuoc-giat', image: null, sortOrder: 1, productCount: 5 },
+  // id và slug có thật trong prisma/seed.ts: trang /danh-muc/<slug> dựng ở máy chủ bằng DB e2e, slug bịa là 404.
+  { id: 'cat-personal', parentId: null, name: 'Nước giặt', slug: 'cham-soc-ca-nhan', image: null, sortOrder: 1, productCount: 5 },
   { id: 'cat-giat-tay', parentId: null, name: 'Giặt tay', slug: 'giat-tay', image: null, sortOrder: 2, productCount: 0 },
   { id: 'cat-cleaning', parentId: null, name: 'Tẩy rửa sinh học', slug: 'tay-rua-sinh-hoc', image: null, sortOrder: 3, productCount: 4 },
 ];
@@ -110,7 +111,7 @@ test.describe('Tìm kiếm web — 1440', () => {
     await cat.hover();
     await expect(cat).toHaveAttribute('aria-selected', 'true');
     await cat.click();
-    await expect(page).toHaveURL(/\/san-pham\?category=cat-giat$/);
+    await expect(page).toHaveURL(/\/danh-muc\/cham-soc-ca-nhan$/);
   });
 
   test('API đã sửa từ khoá: nhóm sản phẩm của hộp gợi ý ghi "Đang hiện kết quả cho …"', async ({ page, api }) => {

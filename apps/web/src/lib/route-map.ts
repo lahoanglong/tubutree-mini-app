@@ -1,4 +1,5 @@
 import routeMapJson from '@tubutree/app-core/route-map.json';
+import { categorySlugOf } from './category-path';
 import { buildMiniappRedirects, type MiniappRedirect } from './miniapp-redirects.mjs';
 
 interface RouteItem {
@@ -37,7 +38,8 @@ interface Match {
 }
 
 function matchWeb(webPath: string): Match | null {
-  const input = splitWeb(webPath);
+  // Mini App lọc danh mục theo id, không theo slug: trang một danh mục mở ra Danh mục của Mini.
+  const input = splitWeb(categorySlugOf(webPath.split(/[?#]/, 1)[0]) ? '/san-pham' : webPath);
   const found: Match[] = [];
   for (const item of webItems) {
     const pattern = splitWeb(item.web);

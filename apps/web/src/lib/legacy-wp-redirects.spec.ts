@@ -24,7 +24,7 @@ import {
   volumes,
 } from '../../../../scripts/ops/build-legacy-wp-product-map.mjs';
 import { LEGAL_SLUGS } from '@/lib/legal';
-import { middleware } from '../middleware';
+import { respond as middleware } from '../middleware';
 import { MINIAPP_PERMANENT_SOURCES, buildMiniappRedirects } from './miniapp-redirects.mjs';
 import {
   BLOG_ORIGIN,

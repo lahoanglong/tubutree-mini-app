@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { TUBU_SAME_AS_URLS, channelUrlKey } from '@tubutree/app-core/channels/official-channels';
 import { normalizeSearchQuery } from './catalog-filter';
+import { categoryPath, type CategoryRef } from './category-path';
 import { homeText } from './home-text';
 import { SITE_URL } from './site';
 import type { SupportContact } from './api';
@@ -18,8 +19,8 @@ const BROWSE_PATH = '/san-pham';
 interface BrowseSeoFilter {
   brand?: string;
   page?: number;
-  /** Danh mục đã xác nhận có trong cây (id đúng như trên URL) và là bộ lọc duy nhất: trang danh mục được lập chỉ mục. */
-  category?: { id: string; name: string };
+  /** Danh mục đã xác nhận có trong cây và là bộ lọc duy nhất: trang danh mục (`/danh-muc/<slug>`) được lập chỉ mục. */
+  category?: CategoryRef & { name: string };
 }
 
 /** Tham số URL làm kết quả khác "danh sách gốc" (khách tự lọc/sắp xếp/tìm): trang lọc là bản trùng nên không lập chỉ mục. */
@@ -37,12 +38,12 @@ export function browseNoindex(params: URLSearchParams): boolean {
 }
 
 /**
- * Đường dẫn canonical của trang danh mục theo bộ lọc: trang 1 không lọc là "/san-pham", còn lại tự trỏ về chính nó
+ * Đường dẫn canonical của trang danh mục theo bộ lọc: trang 1 không lọc là "/san-pham", danh mục là "/danh-muc/<slug>", còn lại tự trỏ về chính nó
  * (không từ khoá tìm kiếm — trang tìm kiếm đã noindex). Dựng riêng: canonical không được mang tham số theo dõi (utm, ref, s).
  */
 export function browseCanonicalPath({ brand, page, category }: BrowseSeoFilter): string {
+  if (category) return categoryPath(category);
   const params = new URLSearchParams();
-  if (category) params.set('category', category.id);
   if (brand) params.set('brand', brand);
   if (page && page > 1) params.set('page', String(Math.floor(page)));
   const qs = params.toString();
@@ -99,10 +100,10 @@ export function browseMetadata(filter: BrowseSeoFilter, brandKnown: boolean, opt
 }
 
 /** Đường dẫn chữ "Trang chủ › Danh mục › …" của trang danh mục theo nhãn hoặc danh mục (cùng dãy với vệt breadcrumb của BrowseView). */
-export function browseBreadcrumb(opts: { home: string; browse: string; brand?: string; category?: { id: string; name: string }[] }): Crumb[] {
+export function browseBreadcrumb(opts: { home: string; browse: string; brand?: string; category?: readonly (CategoryRef & { name: string })[] }): Crumb[] {
   const crumbs: Crumb[] = [{ name: opts.home, href: '/' }, { name: opts.browse, href: BROWSE_PATH }];
   if (opts.category && opts.category.length > 0) {
-    for (const n of opts.category) crumbs.push({ name: n.name, href: `${BROWSE_PATH}?category=${encodeURIComponent(n.id)}` });
+    for (const n of opts.category) crumbs.push({ name: n.name, href: categoryPath(n) });
   } else if (opts.brand) {
     crumbs.push({ name: opts.brand, href: browseCanonicalPath({ brand: opts.brand }) });
   }

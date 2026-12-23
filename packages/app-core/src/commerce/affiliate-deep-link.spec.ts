@@ -36,9 +36,10 @@ describe('affiliateLinkPath', () => {
     expect(affiliateLinkPath({ ...p, targetSlug: 'a b/c' }, 'LINH123', 'web')).toBe('/san-pham/a%20b%2Fc?ref=LINH123&l=Ab3_-xY');
   });
 
-  it('Danh mục: web /san-pham?category=<id>, Mini /browse?category=<id> (khoá mà trang duyệt hàng đọc)', () => {
+  it('Danh mục: web /danh-muc/<slug> (thiếu slug thì theo id), Mini /browse?category=<id>', () => {
     const c = link({ targetType: 'CATEGORY', targetId: 'cat_1', targetSlug: 'nha-bep' });
-    expect(affiliateLinkPath(c, 'LINH123', 'web')).toBe('/san-pham?category=cat_1&ref=LINH123&l=Ab3_-xY');
+    expect(affiliateLinkPath(c, 'LINH123', 'web')).toBe('/danh-muc/nha-bep?ref=LINH123&l=Ab3_-xY');
+    expect(affiliateLinkPath({ ...c, targetSlug: null }, 'LINH123', 'web')).toBe('/san-pham?category=cat_1&ref=LINH123&l=Ab3_-xY');
     expect(affiliateLinkPath(c, 'LINH123', 'miniapp')).toBe('/browse?category=cat_1&ref=LINH123&l=Ab3_-xY');
   });
 

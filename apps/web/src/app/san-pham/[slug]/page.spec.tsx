@@ -1432,7 +1432,7 @@ describe('/san-pham/[slug] — khối Hỏi nhanh · Cùng danh mục · Bản R
     expect(c.querySelector('[data-testid="pdp-usage"] p')!.textContent).toBe('Thoa lên tóc ướt, xả sạch.');
     // Cùng danh mục: danh mục sâu nhất, mỗi mục của vệt một liên kết; bỏ món đang xem và món đã ở dải Cùng thương hiệu.
     const trail = Array.from(hub.querySelectorAll<HTMLAnchorElement>('[data-testid="pdp-category-trail"] a')).map((a) => [a.textContent, a.getAttribute('href')]);
-    expect(trail).toEqual([['Nhà cửa', '/san-pham?category=c-nha'], ['Gội & xả', '/san-pham?category=c-goi']]);
+    expect(trail).toEqual([['Nhà cửa', '/danh-muc/nha-cua'], ['Gội & xả', '/danh-muc/goi-xa']]);
     expect(api.catalogCalls).toEqual([expect.objectContaining({ category: 'c-goi', sort: 'best_seller', page: 1 })]);
     const same = Array.from(hub.querySelectorAll<HTMLAnchorElement>('[data-testid="pdp-same-category"] ul a')).map((a) => [a.textContent, a.getAttribute('href')]);
     expect(same).toEqual([['Dầu xả bưởi', '/san-pham/sp-k1'], ['Sữa tắm sả', '/san-pham/sp-k2']]);

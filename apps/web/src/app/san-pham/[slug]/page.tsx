@@ -136,7 +136,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
         const trail = pdpCategoryTrail(tree, product.categoryIds);
         const leaf = trail.at(-1);
         const list = leaf ? await orUndefined(fetchCatalog(http, { page: 1, limit: CATEGORY_LINKS_SOURCE_LIMIT, category: leaf.id, sort: 'best_seller' })) : undefined;
-        return { trail: trail.map((c) => ({ id: c.id, name: c.name })), products: list?.data };
+        return { trail: trail.map((c) => ({ id: c.id, slug: c.slug, name: c.name })), products: list?.data };
       }),
     ),
     // "Cẩm nang liên quan" (tối đa 3 bài đã đăng gắn sản phẩm này): khối phụ, lỗi hay API bản cũ chưa có endpoint thì bỏ khối, trang vẫn dựng.

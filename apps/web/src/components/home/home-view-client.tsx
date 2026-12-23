@@ -10,7 +10,7 @@ import { meSummaryQuery } from '@tubutree/app-core/api/me-summary';
 import { categoriesQuery } from '@tubutree/app-core/queries/catalog';
 import { flashUpcomingQuery } from '@tubutree/app-core/queries/flash-sale';
 import { HOME_CONTEXT_HEIGHT, HOME_SETTLING_HEIGHTS, homeContextBlockName, homeKeptOrder, homeRenderOrder, writeFlashHint, type HomeRenderBlock } from '@tubutree/app-core/home-layout';
-import { categoryEntries } from '@/lib/browse-categories';
+import { categoryEntries, entryHref } from '@/lib/browse-categories';
 import { useAuth } from '@/lib/auth-context';
 import { useAuthPhase, useAuthRestoring } from '@/lib/auth-phase';
 import { coreHttp } from '@/lib/core-http';
@@ -207,7 +207,7 @@ function HomeViewBody({ initial }: { initial: HomeInitial }) {
         entries={entries}
         isLoading={categories.isLoading}
         onSelect={(e) =>
-          smartPush(router, browseHref({ ...EMPTY_SEARCH_STATE, ...(e.kind === 'category' ? { category: e.key } : { segment: e.key }) }))
+          smartPush(router, entryHref(e))
         }
         onSeeAll={() => smartPush(router, browseHref(EMPTY_SEARCH_STATE))}
       />
