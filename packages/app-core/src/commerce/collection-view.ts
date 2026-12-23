@@ -23,9 +23,10 @@ const LAYOUT_OF = { CAROUSEL: 'rail', GRID: 'grid', STACK: 'line' } as const;
 /**
  * Bộ sưu tập của gian hàng/thương hiệu thành thứ cần vẽ: bố cục theo `layout` của API (trước đây bị bỏ qua, mọi thứ thành lưới
  * hiện hết món), cắt theo ngân sách. COMBO vẽ đủ món vì khoản giảm tính trên cả bộ; `layout` lạ rơi về lưới như màn hiện nay.
+ * `total`: số món thật khi `items` chỉ là phần đầu (`storefrontHead`); thiếu thì `items` là đủ.
  */
-export function collectionView<T>(c: { kind: string; layout: string; items: T[]; comboDiscountPct?: number | null }): SectionView<T> {
-  const total = c.items.length;
+export function collectionView<T>(c: { kind: string; layout: string; items: T[]; total?: number; comboDiscountPct?: number | null }): SectionView<T> {
+  const total = c.total ?? c.items.length;
   if (c.kind === 'COMBO') {
     const pct = c.comboDiscountPct;
     return { layout: 'combo', items: [...c.items], total, hasMore: false, comboPct: typeof pct === 'number' && Number.isFinite(pct) && pct > 0 ? pct : null };

@@ -23,6 +23,7 @@ import { isStorefrontApprovalRequired, isStorefrontSubdomainEnabled, MAX_ITEMS_P
 import { isStorefrontApproved, ownerStorefrontState, publicStorefrontWhere } from './storefront-visibility';
 import { assertCanPublish, isLostToTakeDown, PUBLISH_WHERE_NOT_TAKEN_DOWN, takenDownError } from './storefront-publish';
 import { contentChangedPatch } from './storefront-content-change';
+import { COLLECTION_ITEM_ORDER, COLLECTION_ORDER } from './collection-order';
 import { childrenByParent, expandCategoryScope } from '../catalog/category-scope';
 import { RESTRICTION_FACTS_SELECT, channelMssFactsSelect, channelProductWhere, isChannelVisible } from '../catalog/miniapp-restricted';
 import { PUBLIC_VARIATION_WHERE } from '../catalog/price-hygiene';
@@ -338,10 +339,10 @@ export class StorefrontService {
       include: {
         owner: { select: { referralCode: true } },
         collections: {
-          orderBy: { sortOrder: 'asc' },
+          orderBy: COLLECTION_ORDER,
           include: {
             items: {
-              orderBy: [{ isPinned: 'desc' }, { sortOrder: 'asc' }],
+              orderBy: COLLECTION_ITEM_ORDER,
               include: {
                 product: {
                   select: {

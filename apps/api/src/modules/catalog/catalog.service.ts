@@ -20,13 +20,14 @@ import { Prisma, type Category } from '@prisma/client';
 import { CARD_PRODUCT_SELECT, CARD_VARIATION_SELECT, cardInStock, withCoverImages } from './card-select';
 import { returnedByVariation, type DeliveredItemRow } from './sold-returns';
 import { SOLD_EXTERNAL_AUDIT_ACTION, SOLD_EXTERNAL_MAX, jumpOf, type HeldSoldChange, type SoldJump, type SoldSourceRow } from './sold-external-guard';
-import { VARIATION_ORDER_BY, cardPriceWithFlash, cardPrices, sortVariationsByPrice, type FlashOffer } from './variation-order';
+import { VARIATION_ORDER_BY, cardPriceWithFlash, cardPrices, pinnedCardPrices, sortVariationsByPrice, type FlashOffer } from './variation-order';
 import { activeFlashWhere } from '../flash-sale/flash-active';
 import { flashHiddenReason, readFlashBoundsOrDefault } from '../flash-sale/flash-hidden';
 import { PrismaService } from '../../prisma/prisma.service';
 import { paginated, skipTake } from '../../common/pagination';
 import { safeErrorText } from '../../common/prisma-log-safe';
-import { ProductQuery } from './dto/product-query.dto';
+import { ProductQuery, type ProductSort } from './dto/product-query.dto';
+import { loadCollectionItems } from './storefront-collection-items';
 import type { BrandProductsQuery } from './dto/brand-products-query.dto';
 import { foldVietnamese, likeContainsPattern, likePrefixPattern, likeTermPatterns } from './search-text';
 import { NO_EXPANSION, relevanceMatchSql, type SearchExpansion } from './search-relevance';
@@ -200,6 +201,7 @@ export type CategoryWithCount = Category & { productCount: number };
 /** Nút của cây danh mục: `productCount` của cha đã cộng cả con (mỗi sản phẩm một lần). */
 export type CategoryNode = CategoryWithCount & { children: CategoryNode[] };
 
+type CollectionRow = { id: string; createdAt: Date; soldApp: number; soldExternal: number; ratingAvg: number };
 type PricedFields = { basePrice: number; salePrice: number | null; variations: CardVariation[] };
 
 /** Cột Product thẻ cần; `fulfilment`/`storefrontId` thiếu (mẫu cũ, dữ liệu trước cột) thì coi như hàng Tubu giao. */
@@ -442,11 +444,56 @@ export class CatalogService {
    * nguyên từng khoá như trước. Client cũ bỏ qua hai trường này.
    */
   async list(query: ProductQuery) {
+    if (query.collection !== undefined) return this.listStorefrontCollection(query, query.collection);
     const relevance: string[][] = [];
     const text: { match?: TextMatch } = {};
     const where = await this.listWhere(query, relevance, text);
     const page = await this.listPage(where, query, relevance[0], await this.merchPlan(query));
     return text.match?.corrected ? { ...page, corrected: true, didYouMean: text.match.didYouMean } : page;
+  }
+
+  /**
+   * Món chủ gian hàng đã bày (`?storefront=&collection=`), phân trang cho tab Sản phẩm của `/s/:slug`. Cách xếp là của trang gian hàng chứ không phải của
+   * catalog chung: mặc định theo thứ tự bày, "Bán chạy" theo tổng đã bán, giá theo giá trên thẻ của gian hàng (phân loại chủ ghim); hoà thì theo thứ tự
+   * bày. Các bộ lọc khác của `/products` vẫn áp.
+   */
+  private async listStorefrontCollection(query: ProductQuery, collection: string) {
+    const { page, limit, sort } = query;
+    const pins = query.storefront ? await loadCollectionItems(this.prisma, this.config, query.storefront, collection) : new Map<string, string | null>();
+    if (pins.size === 0) return paginated([], page, limit, 0);
+    const pos = new Map([...pins.keys()].map((id, i) => [id, i]));
+    const where: Prisma.ProductWhereInput = { AND: [await this.listWhere(query), { id: { in: [...pins.keys()] }, affiliateBlocked: false }] };
+    const range = priceRange(query.minPrice, query.maxPrice);
+    const byPrice = sort === 'price_asc' || sort === 'price_desc';
+    const rows = (await this.prisma.product.findMany({
+      where,
+      select: {
+        id: true, createdAt: true, soldApp: true, soldExternal: true, ratingAvg: true,
+        ...(byPrice || range ? { basePrice: true, salePrice: true, variations: { where: PUBLIC_VARIATION_WHERE, select: CARD_VARIATION_SELECT } } : {}),
+      },
+    })) as unknown as (CollectionRow & PricedFields)[];
+    const priceOf = new Map<string, number>();
+    if (byPrice || range) {
+      for (const r of rows) {
+        const card = pinnedCardPrices(r, r.variations, pins.get(r.id));
+        priceOf.set(r.id, card.salePrice ?? card.basePrice);
+      }
+    }
+    const price = (r: CollectionRow) => priceOf.get(r.id) ?? 0;
+    const bySold = (x: CollectionRow, y: CollectionRow) => y.soldApp + y.soldExternal - (x.soldApp + x.soldExternal);
+    const compare: Record<ProductSort, (x: CollectionRow, y: CollectionRow) => number> = {
+      price_asc: (x, y) => price(x) - price(y),
+      price_desc: (x, y) => price(y) - price(x),
+      newest: (x, y) => y.createdAt.getTime() - x.createdAt.getTime(),
+      best_seller: bySold,
+      best_seller_30d: bySold,
+      rating: (x, y) => y.ratingAvg - x.ratingAvg,
+    };
+    const ids = rows
+      .filter((r) => !range || inPriceRange(price(r), range))
+      .sort((x, y) => (sort ? compare[sort](x, y) : 0) || pos.get(x.id)! - pos.get(y.id)!)
+      .map((r) => r.id);
+    return paginated(await this.pageCards(where, ids, page, limit, pins), page, limit, ids.length);
   }
 
   /**
@@ -643,7 +690,7 @@ export class CatalogService {
   }
 
   /** Thẻ của trang `page` trong danh sách id đã xếp, giữ thứ tự; sản phẩm vừa ẩn/gỡ bị loại vì thẻ luôn đọc lại với `where`. */
-  private async pageCards(where: Prisma.ProductWhereInput, ids: readonly string[], page: number, limit: number) {
+  private async pageCards(where: Prisma.ProductWhereInput, ids: readonly string[], page: number, limit: number, pins?: ReadonlyMap<string, string | null>) {
     const { skip, take } = skipTake(page, limit);
     const pageIds = ids.slice(skip, skip + take);
     if (pageIds.length === 0) return [];
@@ -652,7 +699,7 @@ export class CatalogService {
       select: CARD_PRODUCT_SELECT,
     });
     const byId = new Map(rows.map((r) => [r.id, r]));
-    return this.toCards(pageIds.map((id) => byId.get(id)).filter((p): p is NonNullable<typeof p> => Boolean(p)));
+    return this.toCards(pageIds.map((id) => byId.get(id)).filter((p): p is NonNullable<typeof p> => Boolean(p)), pins);
   }
 
   /**
@@ -805,11 +852,12 @@ export class CatalogService {
     // Gian hàng khu (TB-82): lọc đúng một gian hàng thì chỉ hàng của gian hàng đó; không lọc thì các gian hàng khu bị ẩn.
     // Cấu hình rỗng hoặc cờ tắt: `zoneExclusionWhere` trả null, không thêm điều kiện nào, kết quả y hệt trước.
     let filteredStorefront: string | null = null;
-    if (query.storefront) {
+    if (query.storefront && query.collection === undefined) {
       filteredStorefront = await this.storefrontIdOf(query.storefront);
       where.storefrontId = filteredStorefront ?? { in: [] };
     }
-    if (slugs !== undefined) {
+    if (slugs !== undefined || query.collection !== undefined) {
+      // Món đã bày ở một gian hàng (`collection`) cũng theo luật này: khách đang ở đúng gian hàng đó nên khu đang mở không bị ẩn.
       // Tra đúng món theo slug (dải "Đã xem gần đây" lấy giá hiện hành của món khách đã mở): theo luật của trang sản phẩm, chỉ loại hàng khu đang đóng.
       // Ẩn cả khu đã mở như danh sách chung thì dải không thấy món khu và còn xoá nó khỏi lịch sử trên máy khách (pruneRecentlyViewed).
       const closed = this.config ? closedZonesExclusionWhere(await closedZones(this.config)) : null;
@@ -2027,7 +2075,8 @@ export class CatalogService {
    * Thẻ sản phẩm công khai. `fulfiller` (cùng dạng với trang chi tiết) cho nhãn "Miễn phí giao hàng", `isLoved` cho nhãn "Được yêu thích":
    * tính ở máy chủ để ngưỡng chỉnh được ở cấu hình và hai app không chép luật.
    */
-  private async toCards(rows: readonly CardRow[]) {
+  /** `pins`: phân loại chủ gian hàng ghim cho từng món; còn hàng thì thẻ ghi giá phân loại đó (`pinnedCardPrices`). */
+  private async toCards(rows: readonly CardRow[], pins?: ReadonlyMap<string, string | null>) {
     if (rows.length === 0) return [];
     const [loved, stores, withImages, overrides] = await Promise.all([
       this.lovedThresholds(),
@@ -2036,7 +2085,7 @@ export class CatalogService {
       this.cardOverrides(rows.map((r) => r.id)),
     ]);
     const cards = overrides.size ? withImages.map((p) => (overrides.has(p.id) ? mergeCardOverride(p, overrides.get(p.id)!) : p)) : withImages;
-    const prices = new Map(cards.map((p) => [p.id, cardPrices(p, p.variations)]));
+    const prices = new Map(cards.map((p) => [p.id, pinnedCardPrices(p, p.variations, pins?.get(p.id))]));
     // Cờ `eco.product_badges_enabled` tắt: Map rỗng, không truy vấn, thẻ không có khoá `ecoFacts` (như trước cờ).
     const eco = this.eco ? await this.eco.cardFactsFor(cards.map((p) => ({ id: p.id, repVariationId: prices.get(p.id)?.repVariationId }))) : new Map();
     return Promise.all(

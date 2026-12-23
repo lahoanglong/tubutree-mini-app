@@ -15,9 +15,11 @@ import {
   type ShopSort,
 } from '@tubutree/app-core/commerce/shop-page';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
+import type { PageResponse } from '@tubutree/app-core/api/catalog';
 import type { ProductCard as ProductCardData } from '@/lib/api';
 import { loadErrorText } from '@/lib/error-text';
 import { fetchBrandProductsPage } from '@/lib/shop-brand-products';
+import { fetchStorefrontProductsPage } from '@/lib/shop-storefront-products';
 import { useMediaQuery } from '@/lib/use-media-query';
 import { Button } from '@/components/mini/button';
 import { Chip } from '@/components/mini/chip';
@@ -27,7 +29,11 @@ import { SortBar } from '@/components/mini/sort-bar';
 import { ErrorState } from '@/components/ui/error-state';
 import { ShopPager } from './shop-pager';
 
-export type ShopProductsSource = { kind: 'local'; products: ProductCardData[] } | { kind: 'brand'; slug: string };
+/** Nguồn phân trang từ API. `firstPage` của gian hàng: 20 món đầu theo thứ tự bày mà trang đã mang sẵn, nên mở tab không phải chờ mạng. */
+export type PagedShopSource =
+  | { kind: 'brand'; slug: string }
+  | { kind: 'storefront'; slug: string; collection: string; firstPage?: { items: ProductCardData[]; total: number } };
+export type ShopProductsSource = { kind: 'local'; products: ProductCardData[] } | PagedShopSource;
 
 export interface ShopProductsTabProps {
   source: ShopProductsSource;
@@ -51,7 +57,7 @@ function MoreButton({ loading, onPress }: { loading?: boolean; onPress: () => vo
   );
 }
 
-/** Gian hàng CTV chưa có endpoint sản phẩm theo gian hàng: sắp xếp và cắt trang ngay trên danh sách đã tải. `key` theo kiểu sắp xếp nên đổi kiểu thì về trang đầu. */
+/** Gian hàng nhỏ (`STOREFRONT_INLINE_MAX`) có đủ món trong trang: sắp xếp và cắt trang ngay trên danh sách đã tải. `key` theo kiểu sắp xếp nên đổi kiểu thì về trang đầu. */
 function LocalList({ products, sort, showBrand, wide, onPage }: { products: ProductCardData[]; sort: ShopSort; showBrand?: boolean; wide: boolean; onPage: () => void }) {
   const [shown, setShown] = useState(SHOP_PAGE_SIZE);
   const [page, setPage] = useState(1);
@@ -74,48 +80,67 @@ function LocalList({ products, sort, showBrand, wide, onPage }: { products: Prod
   );
 }
 
+/** Khoá truy vấn của nguồn: `list` cho danh sách nối dài, `page` cho từng trang. */
+const keysOf = (source: PagedShopSource) =>
+  source.kind === 'brand'
+    ? { list: ['brand-products', source.slug], page: ['brand-products-page', source.slug] }
+    : { list: ['storefront-products', source.slug, source.collection], page: ['storefront-products-page', source.slug, source.collection] };
+
+/** Trang 1 theo thứ tự bày mà trang gian hàng đã mang sẵn, dạng trả lời của API. */
+const seededPage = (source: PagedShopSource, sort: ShopSort): PageResponse<ProductCardData> | undefined =>
+  source.kind === 'storefront' && source.firstPage && sort === 'popular'
+    ? { data: source.firstPage.items, meta: { page: 1, limit: SHOP_PAGE_SIZE, total: source.firstPage.total } }
+    : undefined;
+
 /**
- * Một trang sản phẩm của thương hiệu, một khoá cho cả hai chế độ (nối dài ở điện thoại, phân trang số từ lg): đổi khổ giữa chừng
+ * Một trang sản phẩm, một khoá cho cả hai chế độ (nối dài ở điện thoại, phân trang số từ lg): đổi khổ giữa chừng
  * (xoay máy, kéo rộng cửa sổ qua 1024px) thì chế độ mới dùng lại trang đã tải thay vì gọi trang 1 lần nữa.
  */
-const brandPage = (slug: string, sort: ShopSort, page: number) => ({
-  queryKey: ['brand-products-page', slug, sort, page] as const,
-  queryFn: () => fetchBrandProductsPage(slug, { page, limit: SHOP_PAGE_SIZE, sort: shopSortToCatalog(sort) }),
+const pageQuery = (source: PagedShopSource, sort: ShopSort, page: number) => ({
+  queryKey: [...keysOf(source).page, sort, page],
+  queryFn: async (): Promise<PageResponse<ProductCardData>> => {
+    const q = { page, limit: SHOP_PAGE_SIZE, sort: shopSortToCatalog(sort) };
+    if (source.kind === 'storefront') return fetchStorefrontProductsPage(source.slug, { ...q, collection: source.collection });
+    return (await fetchBrandProductsPage(source.slug, q)) as PageResponse<ProductCardData>;
+  },
   staleTime: 60_000,
 });
 
-function BrandInfinite({ slug, sort, showBrand }: { slug: string; sort: ShopSort; showBrand?: boolean }) {
+function InfiniteList({ source, sort, showBrand }: { source: PagedShopSource; sort: ShopSort; showBrand?: boolean }) {
   const qc = useQueryClient();
+  const seed = seededPage(source, sort);
   const q = useInfiniteQuery({
-    queryKey: ['brand-products', slug, sort],
+    queryKey: [...keysOf(source).list, sort],
     initialPageParam: 1,
-    queryFn: ({ pageParam }) => qc.fetchQuery(brandPage(slug, sort, pageParam)),
+    queryFn: ({ pageParam }) => qc.fetchQuery(pageQuery(source, sort, pageParam)),
     getNextPageParam: (last, all) => (all.length * SHOP_PAGE_SIZE < last.meta.total ? all.length + 1 : undefined),
+    initialData: seed ? { pages: [seed], pageParams: [1] } : undefined,
     staleTime: 60_000,
   });
-  const items = useMemo(() => (q.data?.pages.flatMap((p) => p.data) ?? []) as ProductCardData[], [q.data]);
+  // Gian hàng đổi giữa hai lượt tải thì trang sau có thể lặp món của trang trước: mỗi món chỉ hiện một lần.
+  const items = useMemo(() => uniqueShopProducts([{ items: (q.data?.pages ?? []).flatMap((p) => p.data).map((product) => ({ product })) }]), [q.data]);
   if (q.isPending) return <ProductGrid items={[]} variant="grid" loading showBrand={showBrand} />;
   if (q.isError && items.length === 0) return <ErrorState variant="inline" message={loadErrorText(q.error)} onRetry={() => q.refetch()} />;
   if (items.length === 0) return <EmptyState variant="inline" art="basket" heading={fillCopy('shop.emptyProducts')} />;
   return (
     <>
-      <ProductGrid items={items} variant="grid" showBrand={showBrand} shelf="brand" />
+      <ProductGrid items={items} variant="grid" showBrand={showBrand} shelf={source.kind} />
       {q.isFetchNextPageError && <ErrorState variant="inline" message={loadErrorText(q.error)} onRetry={() => q.fetchNextPage()} />}
       {q.hasNextPage && !q.isFetchNextPageError && <MoreButton loading={q.isFetchingNextPage} onPress={() => q.fetchNextPage()} />}
     </>
   );
 }
 
-function BrandPaged({ slug, sort, showBrand, onPage }: { slug: string; sort: ShopSort; showBrand?: boolean; onPage: () => void }) {
+function PagedList({ source, sort, showBrand, onPage }: { source: PagedShopSource; sort: ShopSort; showBrand?: boolean; onPage: () => void }) {
   const [page, setPage] = useState(1);
-  const q = useQuery({ ...brandPage(slug, sort, page), placeholderData: keepPreviousData });
+  const q = useQuery({ ...pageQuery(source, sort, page), initialData: page === 1 ? seededPage(source, sort) : undefined, placeholderData: keepPreviousData });
   if (q.isPending) return <ProductGrid items={[]} variant="grid" loading showBrand={showBrand} />;
   if (q.isError) return <ErrorState variant="inline" message={loadErrorText(q.error)} onRetry={() => q.refetch()} />;
-  const items = q.data.data as ProductCardData[];
+  const items = q.data.data;
   if (items.length === 0 && page === 1) return <EmptyState variant="inline" art="basket" heading={fillCopy('shop.emptyProducts')} />;
   return (
     <>
-      <ProductGrid items={items} variant="grid" showBrand={showBrand} shelf="brand" />
+      <ProductGrid items={items} variant="grid" showBrand={showBrand} shelf={source.kind} />
       <ShopPager page={page} pages={Math.ceil(q.data.meta.total / SHOP_PAGE_SIZE)} onChange={(n) => { setPage(n); onPage(); }} />
     </>
   );
@@ -146,9 +171,9 @@ export function ShopProductsTab({ source, showBrand, initialSort = 'popular', sc
         {source.kind === 'local' ? (
           <LocalList key={sort} products={source.products} sort={sort} showBrand={showBrand} wide={wide} onPage={toTop} />
         ) : wide ? (
-          <BrandPaged key={sort} slug={source.slug} sort={sort} showBrand={showBrand} onPage={toTop} />
+          <PagedList key={sort} source={source} sort={sort} showBrand={showBrand} onPage={toTop} />
         ) : (
-          <BrandInfinite key={sort} slug={source.slug} sort={sort} showBrand={showBrand} />
+          <InfiniteList key={sort} source={source} sort={sort} showBrand={showBrand} />
         )}
       </div>
     </div>
