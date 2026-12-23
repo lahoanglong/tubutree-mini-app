@@ -1,6 +1,6 @@
 'use client';
 
-import type { ArticleClaimProblem } from '@tubutree/shared-types';
+import type { ArticleClaimProblem, ArticleQualityInput, ArticleQualityReport } from '@tubutree/shared-types';
 import { apiFetch } from '@/lib/client-api';
 
 export type ArticleStatus = 'DRAFT' | 'IN_REVIEW' | 'PUBLISHED';
@@ -149,6 +149,9 @@ export const updateArticle = (id: string, body: ArticleInput, extras: ArticleSav
 export const submitArticle = (id: string) => apiFetch<AdminArticle>(`${BASE}/${encodeURIComponent(id)}/submit`, { method: 'POST' });
 export const publishArticle = (id: string, warnAck: string[] = [], expectedUpdatedAt?: string) =>
   apiFetch<AdminArticle>(`${BASE}/${encodeURIComponent(id)}/publish`, { method: 'POST', body: { warnAck, ...(expectedUpdatedAt ? { expectedUpdatedAt } : {}) } });
+/** Cờ `articles.quality_gate_enabled`; tắt thì màn soạn không gọi `checkArticleQuality` và không vẽ khối chất lượng. */
+export const getQualityGate = () => apiFetch<{ enabled: boolean }>(`${BASE}/quality-gate`);
+export const checkArticleQuality = (body: ArticleQualityInput & { id?: string }) => apiFetch<ArticleQualityReport>(`${BASE}/quality-check`, { method: 'POST', body });
 export const unpublishArticle = (id: string) => apiFetch<AdminArticle>(`${BASE}/${encodeURIComponent(id)}/unpublish`, { method: 'POST' });
 export const aiDraftArticle = (body: ArticleAiDraftInput) => apiFetch<ArticleAiDraft>(`${BASE}/ai-draft`, { method: 'POST', body, timeoutMs: AI_DRAFT_TIMEOUT_MS });
 export const aiSeoDraftArticle = (body: ArticleSeoDraftInput) => apiFetch<ArticleSeoDraft>(`${BASE}/ai-seo-draft`, { method: 'POST', body, timeoutMs: AI_DRAFT_TIMEOUT_MS });

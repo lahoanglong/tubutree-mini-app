@@ -630,6 +630,8 @@ export const test = base.extend<{ api: MockApi; visualCapture: void }>({
       // Khối "Cẩm nang liên quan" ở trang sản phẩm tự ẩn khi rỗng: mặc định sản phẩm chưa có bài nào.
       api.fallback('GET', '/articles/for-product/:slug', []);
       api.fallback('GET', '/admin/articles', []);
+      // Cổng chất lượng bài Cẩm nang: cờ articles.quality_gate_enabled TẮT mặc định.
+      api.fallback('GET', '/admin/articles/quality-gate', { enabled: false });
       // Ô "Chủ đề" của form soạn bài và bảng Chủ đề ở /admin/cam-nang: mặc định chưa có chủ đề nào.
       api.fallback('GET', '/admin/article-topics', []);
       api.fallback('GET', '/admin/articles/:id', reply(404, { statusCode: 404, message: 'Không tìm thấy bài viết' }));

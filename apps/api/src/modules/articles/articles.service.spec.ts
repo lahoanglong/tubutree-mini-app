@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import type { PrismaService } from '../../prisma/prisma.service';
 import type { CatalogService } from '../catalog/catalog.service';
+import type { ArticleQualityService } from './article-quality.service';
 import { ArticlesService, assertArticleSlug, normalizeCover, normalizeFaq, normalizeProductIds, normalizeSources } from './articles.service';
 
 const NOW = new Date('2026-11-30T15:00:00.000Z');
@@ -49,7 +50,7 @@ function setup() {
     product: { findMany: jest.fn().mockResolvedValue([]), findFirst: jest.fn().mockResolvedValue(null) },
   };
   const catalog = { cardsByIds: jest.fn().mockResolvedValue([]), list: jest.fn().mockResolvedValue({ data: [] }) };
-  const svc = new ArticlesService(prisma as unknown as PrismaService, catalog as unknown as CatalogService);
+  const svc = new ArticlesService(prisma as unknown as PrismaService, catalog as unknown as CatalogService, { isEnabled: async () => false } as unknown as ArticleQualityService);
   return { prisma, catalog, svc };
 }
 

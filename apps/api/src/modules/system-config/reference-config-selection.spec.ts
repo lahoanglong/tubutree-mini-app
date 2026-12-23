@@ -29,6 +29,7 @@ const APPROVED_LOADED_KEYS = [
     'affiliate.max_rate_pct',
     'affiliate.pit_withhold_pct',
     'affiliate.pit_withhold_threshold',
+    'articles.quality_gate_enabled',
     'attendance.cancel_notice_days',
     'attendance.checkin_early_min',
     'attendance.emergency_cap_month',

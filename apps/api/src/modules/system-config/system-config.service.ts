@@ -362,6 +362,7 @@ export class SystemConfigService {
     [COMMISSION_ELIGIBLE_ROLES_KEY]: eligibleRolesProblem,
     // Chuỗi "false" là truthy ở chỗ đọc lỏng: chỉ nhận đúng boolean để khoá mua chịu quá hạn không bị tắt/bật nhầm.
     'dealer.block_credit_when_overdue': (value) => (typeof value === 'boolean' ? null : 'phải là true hoặc false'),
+    'articles.quality_gate_enabled': (value) => (typeof value === 'boolean' ? null : 'phải là true hoặc false'),
     [DEALER_BONUS_TIERS_KEY]: dealerBonusTiersProblem,
     // Cờ gian hàng: chuỗi "false" là truthy ở chỗ đọc lỏng, nên chỉ nhận đúng boolean.
     // Cờ tự chuyển hoa hồng vào Ví: chuỗi "false" là truthy ở chỗ đọc lỏng, nên chỉ nhận đúng boolean (đây là đường ghi tiền).

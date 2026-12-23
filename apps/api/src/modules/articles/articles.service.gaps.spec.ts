@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import type { PrismaService } from '../../prisma/prisma.service';
 import type { CatalogService } from '../catalog/catalog.service';
+import type { ArticleQualityService } from './article-quality.service';
 import { ArticlesService } from './articles.service';
 
 /**
@@ -29,7 +30,7 @@ function setup() {
     product: { findMany: jest.fn().mockResolvedValue([{ id: 'p1' }]), findFirst: jest.fn().mockResolvedValue(null) },
   };
   const catalog = { cardsByIds: jest.fn().mockResolvedValue([]) };
-  return { prisma, svc: new ArticlesService(prisma as unknown as PrismaService, catalog as unknown as CatalogService) };
+  return { prisma, svc: new ArticlesService(prisma as unknown as PrismaService, catalog as unknown as CatalogService, { isEnabled: async () => false } as unknown as ArticleQualityService) };
 }
 const dup = () => Object.assign(new Error('Unique constraint failed'), { code: 'P2002' });
 const base = { slug: 'qua-tet', title: 'Quà Tết', description: 'Gợi ý quà Tết.', bodyHtml: '<p>Gói quà gọn.</p>', topicId: 'topic-1', productIds: ['p1'] };
