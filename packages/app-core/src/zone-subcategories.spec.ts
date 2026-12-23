@@ -42,7 +42,7 @@ describe('classifyFoodSub', () => {
   });
 });
 
-/** Tên thật trên trang công khai (23/12/2026), nhãn do người đọc tên gán; null = không thuộc năm nhóm, chỉ hiện ở "Tất cả". */
+/** Tên thật của gian hàng (23/12/2026, gồm vài món đang ẩn có thể bán lại), nhãn do người đọc tên gán; null = không thuộc năm nhóm, chỉ hiện ở "Tất cả". */
 const REAL_FOOD: readonly (readonly [string, FoodSubKey | null])[] = [
   // Rau củ mượn tên con vật hoặc trái cây
   ['Rau càng cua (kg)', 'rau-cu'],
@@ -65,7 +65,12 @@ const REAL_FOOD: readonly (readonly [string, FoodSubKey | null])[] = [
   ['Bắp cải thảo, bao 25kg (Thùng)', 'rau-cu'],
   ['Đậu bắp (kg)', 'rau-cu'],
   ['Trái bắp nếp', 'rau-cu'],
+  ['Diếp cá (kg)', 'rau-cu'],
   // Rau củ trước đây không vào nhóm nào
+  ['Mồng tơi (kg)', 'rau-cu'],
+  ['Kinh giới (kg)', 'rau-cu'],
+  ['Tía tô (kg)', 'rau-cu'],
+  ['Nha đam (kg)', 'rau-cu'],
   ['Hẹ lá (kg)', 'rau-cu'],
   ['Cần tây (kg)', 'rau-cu'],
   ['Giá sống (kg)', 'rau-cu'],
@@ -157,6 +162,13 @@ describe('classifyFoodSub: bộ mẫu tên thật', () => {
     ['Thịt hến (kg)', 'hai-san'],
     ['Đùi ếch cắt sát eo (kg)', 'hai-san'],
     ['Phi lê cá hồi 300g', 'hai-san'],
+    ['Phile cá hồi 300g', 'hai-san'],
+    ['Cánh tỏi gà (kg)', 'thit-tuoi'],
+    ['Phile không da (xay nhuyễn) (kg)', 'thit-tuoi'],
+    ['Phile có da (kg)', 'thit-tuoi'],
+    ['Tái đùi/mông ngang - Chuyên Phở (kg)', 'thit-tuoi'],
+    ['Mỡ (kg)', 'thit-tuoi'],
+    ['Sứa tươi LS, bịch 1kg', 'hai-san'],
   ])('không có mã kho: %s → %s', (name, key) => expect(classifyFoodSub(name)).toBe(key));
 
   it('hàng gia dụng và gia vị viết không kèm quy cách thùng vẫn không lọt vào nhóm tươi', () => {
