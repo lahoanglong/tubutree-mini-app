@@ -8,6 +8,6 @@ export const READER_COPY = {
   shareDone: 'Đã sao chép liên kết',
   shareFail: 'Chưa sao chép được liên kết, bạn thử lại nhé',
   relatedTitle: 'Bài liên quan',
-  /** Khi danh sách không cùng chủ đề với bài (thiếu bài cùng chủ đề nên bù bằng bài mới nhất). */
+  /** Khi danh sách không cùng chủ đề với bài (có bài khác chủ đề nhưng chung sản phẩm hoặc từ khoá). */
   moreTitle: 'Bài khác',
 } as const;

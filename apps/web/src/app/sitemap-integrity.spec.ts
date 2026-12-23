@@ -30,6 +30,7 @@ const ARTICLE = {
   slug: 'qua-tet-cho-bo-me', title: 'Quà Tết cho bố mẹ', description: 'Gợi ý quà Tết theo thói quen ăn uống.', coverImage: null, coverAlt: null,
   publishedAt: '2026-11-30T03:00:00.000Z', updatedAt: '2026-11-30T04:00:00.000Z', bodyHtml: '<p>Gói quà gọn.</p>', products: [], related: [],
 };
+const HIDDEN_ARTICLE = { ...ARTICLE, slug: 'bai-an-khoi-google', noindex: true };
 const TOPIC = { slug: 'me-va-be', name: 'Mẹ & bé', intro: 'Mẹo giữ nhà sạch, đồ dùng của bé gọn gàng và an tâm mỗi ngày.', coverImage: null, articleCount: 1 };
 const EMPTY_TOPIC = { slug: 'mua-lanh', name: 'Mùa lạnh', intro: 'Chuẩn bị cho những ngày se lạnh.', coverImage: null, articleCount: 0 };
 const CLIP = {
@@ -65,6 +66,8 @@ vi.mock('@/lib/core-http-server', async (importOriginal) => {
     if (p === `/campaigns/${CAMPAIGN.slug}`) return CAMPAIGN;
     if (p === '/articles/public-slugs') return [{ slug: ARTICLE.slug, updatedAt: ARTICLE.updatedAt }];
     if (p === `/articles/${ARTICLE.slug}`) return ARTICLE;
+    // API không trả bài noindex trong public-slugs (article-redirects.race-spec.ts), nhưng trang bài vẫn mở được.
+    if (p === `/articles/${HIDDEN_ARTICLE.slug}`) return HIDDEN_ARTICLE;
     if (p === '/articles') return { data: [ARTICLE], meta: { page: 1, limit: 12, total: 1 } };
     // Chủ đề rỗng có trong danh sách của API (để Mini ẩn theo `articleCount`) nhưng sitemap không được nộp trang mỏng đó.
     if (p === '/articles/topics') return [TOPIC, EMPTY_TOPIC];
@@ -354,6 +357,14 @@ describe('sitemap ↔ canonical ↔ robots (bản dựng NEXT_PUBLIC_SITE_URL=ht
   it('chủ đề chưa có bài: sitemap bỏ trang vì chính trang tự noindex — hai bên không mâu thuẫn', async () => {
     expect(urls.map((url) => new URL(url).pathname)).not.toContain(`/cam-nang/chu-de/${EMPTY_TOPIC.slug}`);
     expect(await audit(`${SITE}/cam-nang/chu-de/${EMPTY_TOPIC.slug}`, ctx)).toEqual([
+      expect.stringMatching(/^metadata robots noindex/),
+      'metadata không có alternates.canonical',
+    ]);
+  });
+
+  it('bài Cẩm nang ẩn khỏi Google: không có trong sitemap, trang tự noindex và không khai canonical', async () => {
+    expect(urls.map((url) => new URL(url).pathname)).not.toContain(`/cam-nang/${HIDDEN_ARTICLE.slug}`);
+    expect(await audit(`${SITE}/cam-nang/${HIDDEN_ARTICLE.slug}`, ctx)).toEqual([
       expect.stringMatching(/^metadata robots noindex/),
       'metadata không có alternates.canonical',
     ]);

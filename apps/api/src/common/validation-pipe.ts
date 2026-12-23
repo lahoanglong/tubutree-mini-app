@@ -412,6 +412,7 @@ export const FIELD_LABELS: Record<string, string> = {
   new: 'Trọng số khách mới',
   buyer: 'Trọng số khách đã mua',
   loyal: 'Trọng số khách thân thiết',
+  noindex: 'Ẩn khỏi Google',
 };
 
 /** Nhãn riêng của một trường trong một DTO, khi chữ trên màn hình khác nhãn toàn cục (cùng tên `category` mà là "Nhóm", "Chủ đề" hay "Danh mục"). */

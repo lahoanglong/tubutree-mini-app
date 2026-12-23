@@ -19,6 +19,7 @@
 import { PrismaClient } from '@prisma/client';
 import { claimProblemsMessage } from '../src/modules/articles/articles.service';
 import { TET_2027_POSTS, metaDescriptionOf, pickProductIds, planImport, unlinkProducts, type WpPost } from '../src/modules/articles/blog-import.core';
+import { isScheduledArticle } from '../src/modules/articles/public-article';
 
 const BLOG = 'https://blog.tubutree.com';
 const prisma = new PrismaClient();
@@ -66,9 +67,11 @@ async function main() {
 
   const rows = await prisma.article.findMany({
     where: { slug: { in: TET_2027_POSTS.map((p) => p.slug) } },
-    select: { slug: true, status: true, updatedById: true, publishedAt: true },
+    select: { slug: true, status: true, updatedById: true, publishedAt: true, scheduledAt: true },
   });
-  const existing = new Map(rows.map((r) => [r.slug, r]));
+  // Bài hẹn giờ chưa tới thì khách chưa đọc được: tính như nháp để bài khác không trỏ link sang 404, và ghi đè thì không giữ ngày đăng tương lai.
+  const now = new Date();
+  const existing = new Map(rows.map((r) => [r.slug, isScheduledArticle(r, now) ? { ...r, status: 'DRAFT' as const, publishedAt: null } : r]));
   const plan = planImport(fetched, existing, overwrite);
   console.log(`Bài đọc được trên web sau lượt này (link giữa các bài chỉ trỏ tới những bài này): ${[...plan.live].join(', ') || '(chưa có)'}\n`);
 
@@ -99,6 +102,7 @@ async function main() {
           bodyHtml: a.bodyHtml,
           productIds,
           status,
+          scheduledAt: null,
           publishedAt: status === 'PUBLISHED' ? (prior?.publishedAt ?? a.publishedAt) : null,
           contentUpdatedAt: a.contentUpdatedAt,
           updatedById: null,

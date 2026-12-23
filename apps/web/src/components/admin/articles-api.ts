@@ -15,11 +15,26 @@ export interface AdminArticleRow {
   title: string;
   status: ArticleStatus;
   topicId: string | null;
+  /** Mốc hẹn đăng. Bài `PUBLISHED` có mốc ở tương lai là đang hẹn giờ, khách chưa thấy; lúc đó `publishedAt` bằng chính mốc này. */
+  scheduledAt: string | null;
   publishedAt: string | null;
   contentUpdatedAt: string;
   updatedAt: string;
   coverImage: string | null;
+  /** Ẩn khỏi Google; null như false. */
+  noindex?: boolean | null;
 }
+
+/** Bài mà link của một bài chưa đăng đang dẫn tới; `live` false khi bài đích đang bị gỡ (link cũ tạm 404). */
+export interface ArticleRedirectTo {
+  slug: string;
+  title: string;
+  live: boolean;
+}
+
+/** Cùng luật với `isScheduledArticle` của API (`apps/api/src/modules/articles/public-article.ts`). */
+export const isScheduledArticle = (a: Pick<AdminArticleRow, 'status' | 'scheduledAt'>): boolean =>
+  a.status === 'PUBLISHED' && !!a.scheduledAt && Date.parse(a.scheduledAt) > Date.now();
 
 export interface ArticleFaqItem {
   q: string;
@@ -46,6 +61,7 @@ export interface AdminArticle extends AdminArticleRow {
   warnAck: string[];
   productIds: string[];
   products: { id: string; name: string; slug: string | null; onSale: boolean }[];
+  redirectTo?: ArticleRedirectTo | null;
 }
 
 /** Ý định của người soạn. Không có `status`: máy chủ không nhận, đổi trạng thái đi qua `submitArticle` / `publishArticle` / `unpublishArticle`. */
@@ -64,6 +80,7 @@ export interface ArticleInput {
   bylineName: string;
   expertName: string | null;
   expertTitle: string | null;
+  noindex: boolean;
 }
 
 export const listOfFaq = (v: unknown): ArticleFaqItem[] =>
@@ -161,12 +178,17 @@ export const createArticle = (body: ArticleInput) => apiFetch<AdminArticle>(BASE
 export const updateArticle = (id: string, body: ArticleInput, extras: ArticleSaveExtras = {}) =>
   apiFetch<AdminArticle>(`${BASE}/${encodeURIComponent(id)}`, { method: 'PATCH', body: { ...body, ...extras } });
 export const submitArticle = (id: string) => apiFetch<AdminArticle>(`${BASE}/${encodeURIComponent(id)}/submit`, { method: 'POST' });
-export const publishArticle = (id: string, warnAck: string[] = [], expectedUpdatedAt?: string) =>
-  apiFetch<AdminArticle>(`${BASE}/${encodeURIComponent(id)}/publish`, { method: 'POST', body: { warnAck, ...(expectedUpdatedAt ? { expectedUpdatedAt } : {}) } });
 /** Cờ `articles.quality_gate_enabled`; tắt thì màn soạn không gọi `checkArticleQuality` và không vẽ khối chất lượng. */
 export const getQualityGate = () => apiFetch<{ enabled: boolean }>(`${BASE}/quality-gate`);
 export const checkArticleQuality = (body: ArticleQualityInput & { id?: string }) => apiFetch<ArticleQualityReport>(`${BASE}/quality-check`, { method: 'POST', body });
+/** `scheduledAt` (ISO, tương lai): hẹn giờ hoặc đổi giờ hẹn. Không gửi là đăng ngay. */
+export const publishArticle = (id: string, warnAck: string[] = [], expectedUpdatedAt?: string, scheduledAt?: string) =>
+  apiFetch<AdminArticle>(`${BASE}/${encodeURIComponent(id)}/publish`, {
+    method: 'POST',
+    body: { warnAck, ...(expectedUpdatedAt ? { expectedUpdatedAt } : {}), ...(scheduledAt ? { scheduledAt } : {}) },
+  });
 export const unpublishArticle = (id: string) => apiFetch<AdminArticle>(`${BASE}/${encodeURIComponent(id)}/unpublish`, { method: 'POST' });
+export const mergeArticle = (id: string, targetId: string) => apiFetch<AdminArticle>(`${BASE}/${encodeURIComponent(id)}/merge`, { method: 'POST', body: { targetId } });
 export const aiDraftArticle = (body: ArticleAiDraftInput) => apiFetch<ArticleAiDraft>(`${BASE}/ai-draft`, { method: 'POST', body, timeoutMs: AI_DRAFT_TIMEOUT_MS });
 export const aiSeoDraftArticle = (body: ArticleSeoDraftInput) => apiFetch<ArticleSeoDraft>(`${BASE}/ai-seo-draft`, { method: 'POST', body, timeoutMs: AI_DRAFT_TIMEOUT_MS });
 

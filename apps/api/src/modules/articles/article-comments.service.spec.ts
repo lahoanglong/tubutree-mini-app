@@ -67,7 +67,7 @@ describe('list', () => {
   it('bài không có hoặc chưa đăng: 404', async () => {
     const t = setup({ article: null });
     await expect(t.svc.list('x', {})).rejects.toBeInstanceOf(NotFoundException);
-    expect(t.prisma.article.findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: { slug: 'x', status: 'PUBLISHED' } }));
+    expect(t.prisma.article.findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: { slug: 'x', status: 'PUBLISHED', AND: [{ OR: [{ scheduledAt: null }, { scheduledAt: { lte: expect.any(Date) } }] }] } }));
   });
 
   it('chỉ bình luận gốc đang hiện của bài; thứ tự "mới": ghim, mới → cũ; trang mặc định 20', async () => {
@@ -140,7 +140,7 @@ describe('counts — số bình luận trên thẻ bài', () => {
     const out = await t.svc.counts(['s1', 's2', 'khong-co']);
     expect(out).toEqual({ counts: { s1: 4, s2: 0 } });
     expect(t.prisma.articleComment.groupBy).toHaveBeenCalledTimes(1);
-    expect(t.prisma.article.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { slug: { in: ['s1', 's2', 'khong-co'] }, status: 'PUBLISHED' } }));
+    expect(t.prisma.article.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { slug: { in: ['s1', 's2', 'khong-co'] }, status: 'PUBLISHED', AND: [{ OR: [{ scheduledAt: null }, { scheduledAt: { lte: expect.any(Date) } }] }] } }));
     expect(t.prisma.articleComment.groupBy).toHaveBeenCalledWith(expect.objectContaining({ by: ['articleId'], where: { articleId: { in: ['a1', 'a2'] }, status: 'PUBLISHED', OR: [{ parentId: null }, { parent: { status: 'PUBLISHED' } }] } }));
   });
 

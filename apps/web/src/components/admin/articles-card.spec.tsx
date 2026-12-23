@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   submit: vi.fn(),
   publish: vi.fn(),
   unpublish: vi.fn(),
+  merge: vi.fn(),
   aiDraft: vi.fn(),
   aiSeo: vi.fn(),
   topics: vi.fn(),
@@ -34,6 +35,7 @@ vi.mock('./articles-api', async (orig) => ({
   submitArticle: mocks.submit,
   publishArticle: mocks.publish,
   unpublishArticle: mocks.unpublish,
+  mergeArticle: mocks.merge,
   aiDraftArticle: mocks.aiDraft,
   aiSeoDraftArticle: mocks.aiSeo,
   listArticleLinkSuggestions: mocks.links,
@@ -144,6 +146,90 @@ afterEach(() => {
   mounted?.unmount();
   mounted = null;
   document.body.innerHTML = '';
+});
+
+describe('ArticlesCard: không mất chữ đang soạn', () => {
+  const editTitle = async (c: HTMLElement) => {
+    await openArticle(c, 'a');
+    typeInto(labelled(c, 'Tiêu đề') as HTMLInputElement, 'Tiêu đề vừa sửa');
+    await flush();
+  };
+  const back = async (c: HTMLElement) => {
+    click(btn(c, '← Về danh sách'));
+    await flush();
+  };
+
+  it('sửa dở mà bấm "Về danh sách": hỏi trước; Tiếp tục sửa giữ nguyên chữ, Bỏ thay đổi mới về danh sách', async () => {
+    const c = await mount();
+    await editTitle(c);
+    await back(c);
+    expect(confirmDialog()?.textContent).toContain('Bỏ thay đổi chưa lưu?');
+    answerConfirm(false);
+    await flush();
+    expect((labelled(c, 'Tiêu đề') as HTMLInputElement).value).toBe('Tiêu đề vừa sửa');
+    await back(c);
+    answerConfirm(true);
+    await flush();
+    expect(btn(c, 'Viết bài mới')).not.toBeNull();
+  });
+
+  it('chưa sửa gì hoặc vừa lưu xong thì về danh sách ngay, không hỏi', async () => {
+    const c = await mount();
+    await openArticle(c, 'a');
+    await back(c);
+    expect(btn(c, 'Viết bài mới')).not.toBeNull();
+    await editTitle(c);
+    click(btn(c, 'Lưu nháp'));
+    await flush(6);
+    expect(mocks.update).toHaveBeenCalledTimes(1);
+    await back(c);
+    expect(confirmDialog()).toBeNull();
+    expect(btn(c, 'Viết bài mới')).not.toBeNull();
+  });
+
+  it('gõ tiếp trong lúc đang lưu thì phần gõ thêm vẫn tính là chưa lưu', async () => {
+    let finish: (v: unknown) => void = () => undefined;
+    mocks.update.mockImplementation(() => new Promise((r) => { finish = r; }));
+    const c = await mount();
+    await editTitle(c);
+    click(btn(c, 'Lưu nháp'));
+    await flush();
+    typeInto(labelled(c, 'Tiêu đề') as HTMLInputElement, 'Tiêu đề gõ thêm');
+    await flush();
+    finish(full('a', 'DRAFT', { updatedAt: SAVED_AT }));
+    await flush(6);
+    await back(c);
+    expect(confirmDialog()).not.toBeNull();
+  });
+
+  it('bài mới đang lưu lần đầu thì khoá ô nhập: form được dựng lại theo bản đã lưu, chữ gõ thêm sẽ mất', async () => {
+    mocks.create.mockImplementation(() => new Promise(() => undefined));
+    const c = await mount();
+    click(btn(c, 'Viết bài mới'));
+    await flush(4);
+    typeInto(labelled(c, 'Tiêu đề') as HTMLInputElement, 'Bài mới');
+    typeInto(labelled(c, 'Mô tả SEO') as HTMLInputElement, 'Mô tả bài mới.');
+    await flush();
+    expect(labelled(c, 'Tiêu đề')!.matches(':disabled')).toBe(false);
+    click(btn(c, 'Lưu nháp'));
+    await flush();
+    expect(mocks.create).toHaveBeenCalledTimes(1);
+    expect(labelled(c, 'Tiêu đề')!.matches(':disabled')).toBe(true);
+  });
+
+  it('sửa dở mà đóng hay tải lại trang thì trình duyệt hỏi; chưa sửa thì không', async () => {
+    const leaveBlocked = () => {
+      const e = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(e);
+      return e.defaultPrevented;
+    };
+    const c = await mount();
+    await openArticle(c, 'a');
+    expect(leaveBlocked()).toBe(false);
+    typeInto(labelled(c, 'Tiêu đề') as HTMLInputElement, 'Tiêu đề vừa sửa');
+    await flush();
+    expect(leaveBlocked()).toBe(true);
+  });
 });
 
 describe('ArticlesCard: danh sách và hai bảng', () => {
@@ -261,6 +347,7 @@ describe('ArticleEditor: bài mới', () => {
       bylineName: 'Biên tập Tubu Tree',
       expertName: null,
       expertTitle: null,
+      noindex: false,
     });
     expect('status' in body).toBe(false);
   });
@@ -481,6 +568,138 @@ describe('ArticleEditor: vùng báo chữ và duyệt đăng', () => {
     await flush(6);
     expect(mocks.unpublish).toHaveBeenCalledWith('c');
     expect(c.textContent).toContain('Đã gỡ về nháp.');
+  });
+
+  describe('hẹn giờ đăng', () => {
+    const AT = '2099-01-05T00:00:00.000Z';
+    const pending = (id: string, over: Record<string, unknown> = {}) => full(id, 'PUBLISHED', { scheduledAt: AT, publishedAt: AT, contentUpdatedAt: AT, ...over });
+    const pickDay = async (c: HTMLElement, vn: string) => {
+      typeInto(field(c, 'Hẹn giờ đăng: ngày'), vn);
+      await flush(2);
+    };
+
+    it('chọn ngày giờ thì nút Đăng thành "Hẹn giờ đăng": lưu nội dung rồi gửi mốc theo giờ VN', async () => {
+      mocks.publish.mockImplementation(async (id: string) => pending(id));
+      const c = await mount();
+      await openArticle(c, 'Bài b');
+      await pickDay(c, '05/01/2099');
+      selectValue(field(c, 'Hẹn giờ đăng: giờ'), '07');
+      await flush(2);
+      expect(btn(c, 'Đăng')).toBeNull();
+      click(btn(c, 'Hẹn giờ đăng'));
+      await flush(6);
+      expect(mocks.update).toHaveBeenCalled();
+      expect(mocks.publish).toHaveBeenCalledWith('b', [], SAVED_AT, AT);
+      expect(c.textContent).toContain('Đã hẹn đăng lúc 07:00 05/01/2099');
+    });
+
+    it('ngày gõ dở hoặc đã qua thì khoá nút, không lỡ đăng ngay', async () => {
+      const c = await mount();
+      await openArticle(c, 'Bài b');
+      await pickDay(c, '05/01');
+      expect(btn(c, 'Đăng')!.disabled).toBe(true);
+      await pickDay(c, '05/01/2020');
+      expect(btn(c, 'Hẹn giờ đăng')!.disabled).toBe(true);
+      expect(c.querySelector('[data-testid="article-why"]')!.textContent).toContain('Giờ hẹn đã qua');
+    });
+
+    it('bài đang hẹn: nhãn Hẹn giờ, có Huỷ hẹn, không có Xem trên web; lưu làm bài về chờ duyệt thì nói rõ', async () => {
+      mocks.get.mockImplementation(async (id: string) => pending(id));
+      mocks.update.mockImplementation(async (id: string) => full(id, 'IN_REVIEW', { scheduledAt: null, updatedAt: SAVED_AT }));
+      const c = await mount();
+      await openArticle(c, 'Bài c');
+      expect(btn(c, 'Huỷ hẹn')).not.toBeNull();
+      expect(byText(c, 'a', 'Xem trên web')).toBeNull();
+      expect((field(c, 'Hẹn giờ đăng: ngày') as HTMLInputElement).value).toBe('05/01/2099');
+      click(btn(c, 'Lưu thay đổi'));
+      await flush(6);
+      expect(mocks.publish).not.toHaveBeenCalled();
+      expect(c.textContent).toContain('Bài về Chờ duyệt');
+    });
+
+    it('bài đang hẹn mà xoá ngày thì khoá nút: muốn đăng ngay phải huỷ hẹn trước', async () => {
+      mocks.get.mockImplementation(async (id: string) => pending(id));
+      const c = await mount();
+      await openArticle(c, 'Bài c');
+      await pickDay(c, '');
+      expect(btn(c, 'Hẹn giờ đăng')!.disabled).toBe(true);
+    });
+
+    it('bài mới: đặt giờ rồi Lưu nháp thì giờ vẫn còn trong ô, nút không quay về "Đăng"', async () => {
+      const c = await mount();
+      click(btn(c, 'Viết bài mới'));
+      await flush(4);
+      typeInto(labelled(c, 'Tiêu đề'), 'Bài mới');
+      typeInto(labelled(c, 'Mô tả SEO'), 'Mô tả.');
+      await pickDay(c, '05/01/2099');
+      click(btn(c, 'Lưu nháp'));
+      await flush(8);
+      expect(mocks.create).toHaveBeenCalled();
+      expect((field(c, 'Hẹn giờ đăng: ngày') as HTMLInputElement).value).toBe('05/01/2099');
+      expect(btn(c, 'Đăng')).toBeNull();
+      click(btn(c, '← Về danh sách'));
+      await flush(3);
+      await openArticle(c, 'Bài a');
+      expect((field(c, 'Hẹn giờ đăng: ngày') as HTMLInputElement).value).toBe('');
+    });
+
+    it('409 rồi "Tải lại bài": giờ đã chọn vẫn còn', async () => {
+      const c = await mount();
+      await openArticle(c, 'Bài b');
+      await pickDay(c, '05/01/2099');
+      mocks.update.mockRejectedValueOnce(new ApiError('Bài vừa được người khác sửa. Tải lại để xem bản mới rồi duyệt lại.', 409));
+      click(btn(c, 'Hẹn giờ đăng'));
+      await flush(6);
+      click(btn(c, 'Tải lại bài'));
+      await flush(6);
+      expect((field(c, 'Hẹn giờ đăng: ngày') as HTMLInputElement).value).toBe('05/01/2099');
+      expect(btn(c, 'Đăng')).toBeNull();
+    });
+
+    it('chọn giờ mà quên ngày: khoá nút Đăng và nói rõ, không đăng ngay', async () => {
+      const c = await mount();
+      await openArticle(c, 'Bài b');
+      selectValue(field(c, 'Hẹn giờ đăng: giờ'), '07');
+      await flush(2);
+      expect(btn(c, 'Đăng')!.disabled).toBe(true);
+      expect(c.querySelector('[data-testid="article-why"]')!.textContent).toContain('chưa có ngày');
+      selectValue(field(c, 'Hẹn giờ đăng: giờ'), '00');
+      await flush(2);
+      expect(btn(c, 'Đăng')!.disabled).toBe(false);
+    });
+
+    it('bấm Huỷ hẹn khi bài vừa tới giờ và đã hiện: không gỡ, báo bài đã lên', async () => {
+      const soon = new Date(Date.now() + 60_000).toISOString();
+      mocks.get.mockImplementation(async (id: string) => pending(id, { scheduledAt: soon, publishedAt: soon }));
+      const c = await mount();
+      await openArticle(c, 'Bài c');
+      const now = vi.spyOn(Date, 'now').mockReturnValue(Date.parse(soon) + 1000);
+      click(btn(c, 'Huỷ hẹn'));
+      await flush(2);
+      answerConfirm(true);
+      await flush(4);
+      now.mockRestore();
+      expect(mocks.unpublish).not.toHaveBeenCalled();
+      expect(c.textContent).toContain('Bài đã tới giờ và đang hiện');
+    });
+
+    it('nhân viên không thấy ô hẹn giờ', async () => {
+      const c = await mount('STAFF');
+      await openArticle(c, 'Bài a');
+      expect(field(c, 'Hẹn giờ đăng: ngày')).toBeNull();
+    });
+
+    it('danh sách: bài hẹn hiện mốc hẹn, không có link web; có bảng Lịch đăng', async () => {
+      mocks.list.mockResolvedValue([row('h', 'PUBLISHED', { scheduledAt: AT, publishedAt: AT, contentUpdatedAt: AT })]);
+      const c = await mount();
+      const li = Array.from(c.querySelectorAll('li')).find((x) => x.textContent?.includes('Bài h'))!;
+      expect(li.textContent).toContain('hẹn đăng 07:00 05/01/2099');
+      expect(li.textContent).not.toContain('Đang đăng');
+      expect(byText(li, 'a', 'Xem trên web')).toBeNull();
+      click(btn(c, 'Lịch đăng'));
+      await flush(3);
+      expect(c.querySelectorAll('[data-day]')).toHaveLength(28);
+    });
   });
 
   it('quản trị viên sửa bài đang đăng: từ cảnh báo đã xác nhận trước đó hiện sẵn dấu tích; Lưu gửi warnAck và phiên bản đã tải', async () => {
@@ -796,6 +1015,76 @@ describe('ArticleEditor: gợi ý liên kết', () => {
     click(btn(c, 'Viết bài mới'));
     await flush(2);
     expect(btn(c, 'Gợi ý liên kết')).toBeNull();
+  });
+});
+
+describe('ArticleEditor: gộp bài, ẩn khỏi Google, đổi link', () => {
+  const PUBLISHED = 'Bài đang đăng A';
+  beforeEach(() => {
+    mocks.list.mockResolvedValue([row('a', 'PUBLISHED', { title: PUBLISHED }), row('b', 'PUBLISHED', { title: 'Bài giữ lại' }), row('n', 'DRAFT', { title: 'Bài nháp', noindex: true })]);
+    mocks.get.mockImplementation(async (id: string) => full(id, id === 'n' ? 'DRAFT' : 'PUBLISHED', { title: id === 'a' ? PUBLISHED : 'Bài nháp' }));
+    mocks.merge.mockReset().mockImplementation(async (id: string) => full(id, 'DRAFT', { publishedAt: LOADED_AT, redirectTo: { slug: 'bai-b', title: 'Bài giữ lại', live: true } }));
+  });
+
+  it('quản trị viên gộp: chỉ chọn được bài đang đăng khác, phải xác nhận, xong thì báo link đang chuyển', async () => {
+    const c = await mount();
+    await openArticle(c, PUBLISHED);
+    const select = labelled(c, 'Bài giữ lại') as HTMLSelectElement;
+    expect(Array.from(select.options).map((o) => o.textContent)).toEqual(['Chọn bài đang đăng', 'Bài giữ lại']);
+    expect(btn(c, 'Gộp bài')!.disabled).toBe(true);
+    selectValue(select, 'b');
+    click(btn(c, 'Gộp bài'));
+    await flush(2);
+    answerConfirm(false);
+    await flush(4);
+    expect(mocks.merge).not.toHaveBeenCalled();
+    click(btn(c, 'Gộp bài'));
+    await flush(2);
+    answerConfirm(true);
+    await flush(6);
+    expect(mocks.merge).toHaveBeenCalledWith('a', 'b');
+    expect(c.querySelector('[data-testid="article-redirect-to"]')!.textContent).toContain('đang chuyển sang "Bài giữ lại"');
+    expect(unlabeledFields(c)).toEqual([]);
+  });
+
+  it('nhân viên và bài chưa từng đăng không có ô gộp; bài đích bị gỡ thì báo link cũ chưa mở được', async () => {
+    const staff = await mount('STAFF');
+    await openArticle(staff, PUBLISHED);
+    expect(staff.querySelector('[data-testid="article-merge"]')).toBeNull();
+    mounted!.unmount();
+    mocks.get.mockImplementation(async (id: string) => full(id, 'DRAFT', { title: 'Bài nháp', redirectTo: { slug: 'b', title: 'Bài giữ lại', live: false } }));
+    const admin = await mount();
+    expect(Array.from(admin.querySelectorAll('li')).find((x) => x.textContent?.includes('Bài nháp'))!.textContent).toContain('Ẩn khỏi Google');
+    await openArticle(admin, 'Bài nháp');
+    expect(admin.querySelector('[data-testid="article-merge"]')).toBeNull();
+    expect(admin.querySelector('[data-testid="article-redirect-to"]')!.textContent).toContain('link cũ chưa mở được');
+  });
+
+  it('bài đang hẹn giờ: không có trong ô chọn bài giữ lại, không có ô gộp, và đổi slug không hứa link cũ tự chuyển', async () => {
+    const later = '2099-01-05T00:00:00.000Z';
+    mocks.list.mockResolvedValue([row('a', 'PUBLISHED', { title: PUBLISHED }), row('b', 'PUBLISHED', { title: 'Bài giữ lại' }), row('s', 'PUBLISHED', { title: 'Bài đang hẹn', scheduledAt: later, publishedAt: later })]);
+    mocks.get.mockImplementation(async (id: string) => (id === 's' ? full(id, 'PUBLISHED', { title: 'Bài đang hẹn', scheduledAt: later, publishedAt: later }) : full(id, 'PUBLISHED', { title: PUBLISHED })));
+    const c = await mount();
+    await openArticle(c, PUBLISHED);
+    expect(Array.from((labelled(c, 'Bài giữ lại') as HTMLSelectElement).options).map((o) => o.textContent)).toEqual(['Chọn bài đang đăng', 'Bài giữ lại']);
+    click(btn(c, '← Về danh sách'));
+    await flush(4);
+    await openArticle(c, 'Bài đang hẹn');
+    expect(c.querySelector('[data-testid="article-merge"]')).toBeNull();
+    typeInto(labelled(c, 'Slug (đường dẫn)'), 'slug-moi');
+    expect(c.textContent).not.toContain('Link cũ tự chuyển');
+  });
+
+  it('tích "Ẩn khỏi Google" gửi noindex; đổi slug bài đã đăng thì nhắc link cũ tự chuyển', async () => {
+    const c = await mount();
+    await openArticle(c, PUBLISHED);
+    click(labelled(c, 'Ẩn khỏi Google'));
+    expect(c.textContent).not.toContain('Link cũ tự chuyển');
+    typeInto(labelled(c, 'Slug (đường dẫn)'), 'slug-moi');
+    expect(c.textContent).toContain('Link cũ tự chuyển sang link mới');
+    click(btn(c, 'Lưu thay đổi'));
+    await flush(6);
+    expect(mocks.update).toHaveBeenCalledWith('a', expect.objectContaining({ noindex: true, slug: 'slug-moi' }), expect.anything());
   });
 });
 

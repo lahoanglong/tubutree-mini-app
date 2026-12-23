@@ -2,6 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { ARTICLE_QUALITY_GATE_KEY, articleQualityReport, articleShingles, type ArticleQualityInput, type ArticleQualityPeer, type ArticleQualityReport } from '@tubutree/shared-types';
 import { PrismaService } from '../../prisma/prisma.service';
 import { SystemConfigService } from '../system-config/system-config.service';
+import { approvedArticleWhere } from './public-article';
 
 /** Trần số bài đã đăng đem so, bằng trần sitemap. */
 const PEERS_MAX = 5000;
@@ -37,7 +38,7 @@ export class ArticleQualityService {
 
   private async peers(excludeId: string | undefined): Promise<ArticleQualityPeer[]> {
     const rows = await this.prisma.article.findMany({
-      where: { status: 'PUBLISHED' },
+      where: approvedArticleWhere,
       orderBy: [{ publishedAt: 'desc' }, { id: 'desc' }],
       take: PEERS_MAX,
       select: { id: true, slug: true, title: true, focusKeyword: true, updatedAt: true },

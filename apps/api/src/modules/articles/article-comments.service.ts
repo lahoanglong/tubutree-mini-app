@@ -7,6 +7,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { DEFAULT_BANNED_KEYWORDS, parseBannedKeywords } from '../feed/content-filter';
 import { SystemConfigService } from '../system-config/system-config.service';
 import { prepareCommentBody } from './article-comment-text';
+import { isPublicArticle, publicArticleWhere } from './public-article';
 import {
   ARTICLE_COMMENTS_ENABLED_KEY,
   ARTICLE_COMMENTS_PREMODERATE_KEY,
@@ -65,6 +66,7 @@ interface LockedComment {
   role: string;
   parentStatus: string | null;
   articleStatus: string;
+  articleScheduledAt: Date | null;
 }
 
 interface CommentRow {
@@ -115,7 +117,7 @@ export class ArticleCommentsService {
   }
 
   private async publishedArticle(slug: string): Promise<{ id: string }> {
-    const article = await this.prisma.article.findFirst({ where: { slug, status: 'PUBLISHED' }, select: { id: true } });
+    const article = await this.prisma.article.findFirst({ where: { slug, ...publicArticleWhere(new Date()) }, select: { id: true } });
     if (!article) throw new NotFoundException('Không tìm thấy bài viết');
     return article;
   }
@@ -181,7 +183,7 @@ export class ArticleCommentsService {
     const unique = [...new Set(slugs.map((s) => (typeof s === 'string' ? s.trim() : '')).filter(Boolean))];
     if (unique.length > COMMENT_COUNTS_MAX_SLUGS) throw new BadRequestException(`Tối đa ${COMMENT_COUNTS_MAX_SLUGS} bài mỗi lần.`);
     if (unique.length === 0) return { counts: {} };
-    const articles = await this.prisma.article.findMany({ where: { slug: { in: unique }, status: 'PUBLISHED' }, select: { id: true, slug: true } });
+    const articles = await this.prisma.article.findMany({ where: { slug: { in: unique }, ...publicArticleWhere(new Date()) }, select: { id: true, slug: true } });
     if (articles.length === 0) return { counts: {} };
     const grouped = await this.prisma.articleComment.groupBy({ by: ['articleId'], where: { articleId: { in: articles.map((a) => a.id) }, ...visible() }, _count: { _all: true }, orderBy: { articleId: 'asc' } });
     const byId = new Map(grouped.map((g) => [g.articleId, (g._count as { _all: number })._all]));
@@ -235,7 +237,7 @@ export class ArticleCommentsService {
   private async lockVisible(tx: Prisma.TransactionClient, commentId: string): Promise<LockedComment> {
     const rows = await tx.$queryRaw<LockedComment[]>`
       SELECT c.id, c."userId", c.status::text AS status, c."likeCount", c."isPinned", u.role::text AS role,
-             p.status::text AS "parentStatus", a.status::text AS "articleStatus"
+             p.status::text AS "parentStatus", a.status::text AS "articleStatus", a."scheduledAt" AS "articleScheduledAt"
       FROM article_comments c
       JOIN users u ON u.id = c."userId"
       JOIN articles a ON a.id = c."articleId"
@@ -243,7 +245,8 @@ export class ArticleCommentsService {
       WHERE c.id = ${commentId}
       FOR UPDATE OF c`;
     const c = rows[0];
-    if (!c || c.status !== 'PUBLISHED' || c.articleStatus !== 'PUBLISHED' || (c.parentStatus !== null && c.parentStatus !== 'PUBLISHED')) throw new NotFoundException('Không tìm thấy bình luận.');
+    const articleShown = !!c && isPublicArticle({ status: c.articleStatus, scheduledAt: c.articleScheduledAt }, new Date());
+    if (!c || c.status !== 'PUBLISHED' || !articleShown || (c.parentStatus !== null && c.parentStatus !== 'PUBLISHED')) throw new NotFoundException('Không tìm thấy bình luận.');
     return c;
   }
 

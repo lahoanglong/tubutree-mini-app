@@ -259,19 +259,23 @@ export default function AdminPage() {
     setTab(t);
     if (anchor) window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}#${anchor}`);
   };
+  // Ba hàng đợi dưới đây bỏ `orderSeed` cũ: bộ lọc ngày hay ô tìm của lần mở trước mà còn thì danh sách thiếu đơn so với số trên thẻ.
   const openRecyclingQueue = () => {
+    setOrderSeed(null);
     setOrdersRecycling('attention');
     setOrdersPancake('');
     setTabState('orders');
     writeUrlState('orders', 'attention');
   };
   const openPancakeQueue = () => {
+    setOrderSeed(null);
     setOrdersRecycling('');
     setOrdersPancake('attention');
     setTabState('orders');
     writeUrlState('orders', '', 'attention');
   };
   const openUnsyncedQueue = () => {
+    setOrderSeed(null);
     setOrdersRecycling('');
     setOrdersPancake('unsynced');
     setTabState('orders');
