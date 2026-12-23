@@ -527,6 +527,8 @@ export const test = base.extend<{ api: MockApi; visualCapture: void }>({
         refill: { remindersSent: 0, remindersReordered: 0, wasteCompleted: 0, wasteCompletedCustomers: 0, pointsAwarded: 0 },
         topVouchers: [],
       } satisfies CustomerRetentionDto);
+      // Danh sách số đã che của khách để lại số, chỉ tải khi mở một dòng có khách chờ: mặc định rỗng.
+      api.fallback('GET', '/admin/restock-planner/guest-waiters', { variationId: '', total: 0, items: [], nextCursor: null });
       // Tab "Kế hoạch nhập hàng" ở /admin/doi-soat-kho?tab=nhap-hang đọc bảng đề xuất mỗi lần mở: mặc định chưa có biến thể nào cần nhập.
       api.fallback('GET', '/admin/restock-planner', {
         generatedAt: '2026-11-24T01:00:00.000Z',

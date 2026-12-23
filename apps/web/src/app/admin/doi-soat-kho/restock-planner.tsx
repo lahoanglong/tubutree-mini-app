@@ -8,6 +8,7 @@ import { BTN_SECONDARY, FIELD_XS, ListSkeleton, LoadError, Notice, ToneBadge } f
 import { actionErrorText } from '@/lib/admin-error-text';
 import type { Tone } from '@/lib/recycling';
 import { useDebounced } from '@/lib/use-debounced';
+import { GuestWaiters } from './guest-waiters';
 import {
   RESTOCK_TARGET_DAYS_DEFAULT,
   RESTOCK_TARGET_DAYS_OPTIONS,
@@ -179,6 +180,7 @@ export function RestockPlanner() {
                         </span>
                       )}
                     </div>
+                    {(r.guestWaiting ?? 0) > 0 && <GuestWaiters variationId={r.variationId} count={r.guestWaiting!} />}
                   </li>
                 );
               })}

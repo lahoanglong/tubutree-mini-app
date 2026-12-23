@@ -192,6 +192,9 @@ export const IMAGE_COMPATIBLE_MIGRATIONS: readonly string[] = [
   '20261221220000_notify_quiet_minutes',
   // Chỉ INSERT một dòng system_configs (event_wheel.entry_enabled tắt), ON CONFLICT DO NOTHING: không đổi cấu trúc, không khoá bảng; image cũ không đọc khoá này.
   '20261222120000_event_wheel_entry_flag',
+  // Hai bảng mới rỗng restock_guest_alerts, restock_guest_counters và một dòng system_configs (catalog.restock_guest_enabled tắt): image cũ
+  // không đọc, không ghi. Khoá ngoại tới variations tạo trên bảng rỗng nên giữ khoá rất ngắn, lock_timeout 5s.
+  '20261223200000_restock_guest_alerts',
 ];
 
 /**

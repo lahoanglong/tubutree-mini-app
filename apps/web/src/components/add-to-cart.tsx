@@ -56,6 +56,9 @@ import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
 
 // Bảng chỉ dùng ở khổ điện thoại khi khách bấm mua: tách khỏi First Load của trang sản phẩm.
 const VariationSheet = dynamic(() => import('./variation-sheet').then((m) => m.VariationSheet), { ssr: false });
+// Chỉ dùng khi phân loại đang chọn hết hàng và cờ catalog.restock_guest_enabled bật.
+const RestockGuestSheet = dynamic(() => import('./restock-guest-sheet').then((m) => m.RestockGuestSheet), { ssr: false });
+const RestockAlternatives = dynamic(() => import('./restock-alternatives').then((m) => m.RestockAlternatives), { ssr: false });
 
 interface Variation {
   id: string;
@@ -100,6 +103,7 @@ export default function AddToCart({
   thumbnail = null,
   pdpSlug,
   productId,
+  categoryId,
   initialConfig,
   beforeActions = null,
   refillPair = null,
@@ -114,6 +118,8 @@ export default function AddToCart({
   pdpSlug?: string;
   /** Có thì phân loại hết hàng hiện "Báo tôi khi có hàng" (khi cờ bật) thay cho nút xám. */
   productId?: string;
+  /** Nhóm hàng sát nhất của sản phẩm: có thì gợi ý món cùng nhóm còn hàng khi phân loại đang chọn hết hàng. */
+  categoryId?: string;
   /** Cấu hình công khai máy chủ đã đọc: cờ `catalog.unit_price_enabled` có ngay trong HTML nên dòng giá theo đơn vị của chip không chèn sau khi tải. */
   initialConfig?: PublicConfig;
   /**
@@ -689,6 +695,23 @@ export default function AddToCart({
       <div role="status" className={`hidden space-y-1 text-sm md:block ${hasStatus ? 'mt-3' : ''}`}>
         {statusBody}
       </div>
+
+      {showRestock && restock.guestEnabled && !refillActive && productId && (
+        <>
+          {categoryId && <RestockAlternatives productId={productId} categoryId={categoryId} />}
+          {restock.guestOpen && (
+            <RestockGuestSheet
+              variationId={selectedId}
+              onClose={restock.closeGuest}
+              onLogin={restock.login}
+              onDone={() => {
+                restock.closeGuest();
+                setRestockMsg({ text: fillWebCopy('restock.guest.done'), ok: true });
+              }}
+            />
+          )}
+        </>
+      )}
 
       {needsVariationPicker(variations) && sheetOpened && (
         <VariationSheet

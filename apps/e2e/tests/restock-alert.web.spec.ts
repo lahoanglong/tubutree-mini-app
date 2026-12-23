@@ -150,6 +150,46 @@ test('cờ bật, chưa đăng nhập: bấm thì sang đăng nhập kèm đư�
   expect(api.callsTo('POST', '/me/restock-alerts')).toHaveLength(0);
 });
 
+test('cờ khách bật, chưa đăng nhập: để lại số tại chỗ, có món thay còn hàng, không sang trang đăng nhập', async ({ page, api }) => {
+  test.skip(!product, 'DB e2e chưa có sản phẩm');
+  mockOutOfStockPdp(api, product!, { enabled: true, authed: false });
+  api.get('/restock-alerts', { enabled: true, variationIds: [], guestEnabled: true });
+  const card = (id: string) => ({ id, slug: `mon-${id}`, brand: 'Tubu', name: `Món thay ${id}`, thumbnail: null, basePrice: 120_000, salePrice: null, isFeatured: false, inStock: true });
+  api.get('/products', { data: ['a', 'b', 'c', 'd'].map(card), meta: { page: 1, limit: 4, total: 4 } });
+  api.post('/restock-alerts/guest', { ok: true });
+  await openPdp(page, product!.slug);
+
+  const button = stickyBar(page).getByTestId('pdp-restock');
+  await expect(button).toHaveText('Báo tôi khi có hàng', { timeout: 30_000 });
+  const alternatives = page.getByTestId('restock-alternatives');
+  await expect(alternatives.getByText(/^Món thay/)).toHaveCount(3);
+  expect(await noHorizontalScroll(page)).toBe(true);
+  if (SHOTS) {
+    await alternatives.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: `${SHOTS}/web-360-pdp-guest-alternatives.png`, animations: 'disabled' });
+  }
+
+  await button.click();
+  const sheet = page.getByRole('dialog', { name: 'Báo bạn khi có hàng' });
+  const submit = sheet.getByRole('button', { name: 'Gửi số' });
+  await expect(sheet.getByRole('checkbox')).not.toBeChecked();
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/web-360-pdp-guest-sheet.png`, animations: 'disabled' });
+  await submit.click();
+  await expect(sheet.getByText('Bạn chọn ô đồng ý trước khi gửi nhé.')).toBeVisible();
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/web-360-pdp-guest-errors.png`, animations: 'disabled' });
+  expect(api.callsTo('POST', '/restock-alerts/guest')).toHaveLength(0);
+
+  await sheet.getByLabel('Số điện thoại').fill('0912 345 678');
+  await sheet.getByRole('checkbox').check();
+  const sent = api.waitForCall('POST', '/restock-alerts/guest');
+  await submit.click();
+  expect((await sent).body).toMatchObject({ phone: '0912345678', consent: true, website: '' });
+  await expect(sheet).toHaveCount(0);
+  await expect(stickyBar(page).getByText('Tubu đã ghi số của bạn và sẽ gửi một tin khi có hàng.')).toBeVisible();
+  expect(new URL(page.url()).pathname).toBe(`/san-pham/${product!.slug}`);
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/web-360-pdp-guest-done.png`, animations: 'disabled' });
+});
+
 test('quay lại sau đăng nhập: đăng ký nốt phân loại đã bấm đúng một lần, nút thành "Đã đăng ký"', async ({ page, api }) => {
   test.skip(!product, 'DB e2e chưa có sản phẩm');
   const target = product!.variations[0]!.id;

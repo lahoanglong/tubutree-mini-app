@@ -461,6 +461,7 @@ const RULES: Record<string, (key: string, v: unknown) => void> = {
   'notify.proactive_per_week': (k, v) => assertIntInRange(k, v, 1, 50, 'tin'),
   'notify.order_email_fallback_enabled': assertBoolean,
   'catalog.restock_alert_enabled': assertBoolean,
+  'catalog.restock_guest_enabled': assertBoolean,
   'catalog.qa_enabled': assertBoolean,
   [CONFIG_CROSS_INVALIDATE_KEY]: assertBoolean,
   // Chỉ nhận "memory" hoặc "redis": giá trị lạ trên máy chủ lặng lẽ thành memory (parseServerErrorStore), nên chặn ngay lúc lưu.

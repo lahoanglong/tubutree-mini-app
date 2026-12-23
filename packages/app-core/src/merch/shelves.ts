@@ -44,6 +44,8 @@ export const SHELVES: readonly ShelfSpec[] = [
   // "Thường được mua cùng" (FrequentlyBoughtTogether): món đang xem + tối đa 3 món bổ trợ tick chọn; các món này chiếm chỗ của dải "Khách thường mua cùng" bên dưới (`pdpShelves`).
   { id: 'pdp.frequentlyBought', screen: 'pdp', intent: 'chọn mua cả bộ gợi ý', layout: 'line', maxItems: 2, minItems: 1, dedupeRank: null, seeAllRoute: null },
   { id: 'pdp.boughtTogether', screen: 'pdp', intent: 'khách thường mua cùng', layout: 'rail', maxItems: 6, minItems: 3, dedupeRank: 4, seeAllRoute: null },
+  // Món cùng nhóm còn hàng khi phân loại đang chọn đã hết (chỉ web, cờ catalog.restock_guest_enabled).
+  { id: 'pdp.restockAlternatives', screen: 'pdp', intent: 'món thay khi hết hàng', layout: 'rail', maxItems: 3, minItems: 1, dedupeRank: null, seeAllRoute: null },
   { id: 'pdp.related', screen: 'pdp', intent: 'khám phá', layout: 'feed', maxItems: 20, minItems: 4, dedupeRank: 6, seeAllRoute: null },
 
   // Bố cục thật của khối shop theo `layout` của bộ sưu tập (`collectionView`); sàn 1 vì chủ shop tự chọn món, không ẩn khối ít món.

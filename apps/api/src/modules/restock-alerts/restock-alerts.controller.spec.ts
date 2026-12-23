@@ -15,6 +15,7 @@ import { SessionStateService } from '../auth/session-state.service';
 import { JwtStrategy } from '../auth/strategies/jwt.strategy';
 import { RestockAlertsController } from './restock-alerts.controller';
 import { RESTOCK_ALERT_ENABLED_KEY, RestockAlertsService } from './restock-alerts.service';
+import { RestockGuestService } from './restock-guest.service';
 
 const mineHandler = RestockAlertsController.prototype.mine as unknown as object;
 
@@ -95,6 +96,7 @@ describe('GET /me/restock-alerts qua JwtAuthGuard toàn app (HTTP thật)', () =
         JwtStrategy,
         { provide: APP_GUARD, useClass: JwtAuthGuard },
         { provide: RestockAlertsService, useValue: { mine } },
+        { provide: RestockGuestService, useValue: {} },
         { provide: ConfigService, useValue: { get: () => SECRET } },
         { provide: SessionStateService, useValue: { get: async () => ({ role: 'CUSTOMER', isBlocked: false }) } },
       ],

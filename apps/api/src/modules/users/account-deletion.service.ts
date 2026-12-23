@@ -486,6 +486,8 @@ export class AccountDeletionService {
   private async anonymize(tx: Db, userId: string, requestId: string, now: Date) {
     // Mã giới thiệu TRƯỚC khi bị thay bằng mã xoá bên dưới: gian hàng trống đã gỡ chủ của người này nhận diện bằng slug = mã này.
     const refCode = (await tx.user.findUnique({ where: { id: userId }, select: { referralCode: true } }))?.referralCode;
+    // Số để lại lúc chưa đăng nhập (báo hàng về) không gắn userId: xoá theo số trước khi số trên hồ sơ bị bỏ.
+    await tx.$executeRaw`DELETE FROM "restock_guest_alerts" WHERE "phone" = (SELECT u."phone" FROM "users" u WHERE u."id" = ${userId})`;
     await tx.user.update({
       where: { id: userId },
       data: {
