@@ -1,3 +1,4 @@
+import { parseDescriptionSections } from '@tubutree/shared-types';
 import type { ProductDetail, VariationDetail } from './api';
 import { SITE_URL } from './site';
 import { formatVnd } from './format-vnd';
@@ -221,11 +222,22 @@ function dropNameEcho(text: string, name: string): string {
   return norm(m[1]!) === norm(name) && m[2]!.length >= 40 ? m[2]! : text;
 }
 
+/**
+ * Chữ của chính sản phẩm cho máy tìm kiếm: mô tả ngắn, rồi mô tả đầy đủ. Mô tả 5 mục chỉ lấy tên và Điểm nổi bật: cả chuỗi thì kết quả tìm kiếm mở
+ * bằng tên đề mục và nhãn "Hỏi:/Đáp:".
+ */
+function ownText(p: Pick<ProductDetail, 'name' | 'shortDesc' | 'description'>): string {
+  const short = plainText(p.shortDesc);
+  if (short) return short;
+  const highlights = plainText(parseDescriptionSections(p.description)?.highlights).replace(/\s+/g, ' ');
+  return highlights ? `${p.name}. ${highlights}` : plainText(p.description);
+}
+
 /** Mô tả gốc và trần độ dài của nó: `metaDesc` đã duyệt, rồi mô tả ngắn, rồi mô tả đầy đủ (chuỗi rỗng từ Pancake không rơi xuống `??`), cuối cùng dựng từ tên + nhãn. */
 function baseDescription(p: DescribedProduct): [text: string, max: number] {
   const approved = p.metaDesc?.trim();
   if (approved) return [trimAtWord(approved, META_DESC_APPROVED_MAX), META_DESC_APPROVED_MAX];
-  const own = dropNameEcho(plainText(p.shortDesc) || plainText(p.description), p.name);
+  const own = dropNameEcho(ownText(p), p.name);
   if (own) return [trimAtWord(own), META_DESCRIPTION_MAX];
   const brand = p.brand?.trim();
   return [isOwnBrand(brand) ? `${p.name} — sản phẩm thiên nhiên.` : `${p.name} — ${brand}.`, META_DESCRIPTION_MAX];
@@ -433,7 +445,7 @@ export function productJsonLd(p: ProductDetail & ApprovedSeo, url: string, polic
     brand: { '@type': 'Brand', name: p.brand?.trim() || BRAND_NAME },
     // Chuỗi rỗng từ Pancake không rơi xuống `??`; mô tả JSON-LD không bao giờ rỗng vì Google coi thiếu `description` là cảnh báo.
     // Không dùng mô tả meta: câu nơi bán ("Hàng chính hãng tại Tubu Tree…") là lời mời cho kết quả tìm kiếm, không phải mô tả sản phẩm.
-    description: (plainText(p.shortDesc) || plainText(p.description) || baseDescription(p)[0]).slice(0, JSON_LD_DESCRIPTION_MAX),
+    description: (ownText(p) || baseDescription(p)[0]).slice(0, JSON_LD_DESCRIPTION_MAX),
     offers,
   };
   if (images.length > 0) ld.image = images;

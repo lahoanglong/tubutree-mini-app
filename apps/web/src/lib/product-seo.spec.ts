@@ -37,6 +37,18 @@ describe('galleryImages — ảnh sản phẩm cho thư viện ảnh và og:imag
   });
 });
 
+describe('mô tả 5 mục, không có mô tả ngắn: meta và JSON-LD lấy Điểm nổi bật', () => {
+  const p: ProductDetail = {
+    ...BASE, brand: 'Chợ Deli', name: 'Tương Ớt Chinsu 250g', shortDesc: null, partnerOwned: true,
+    description: '## Điểm nổi bật\nMỗi chai 250g, bán nguyên thùng.\n\n## Câu hỏi thường gặp\nHỏi: Một thùng có bao nhiêu chai?\nĐáp: 24 chai, tổng 6kg.',
+  };
+  it('không mang tên đề mục hay nhãn Hỏi/Đáp ra kết quả tìm kiếm', () => {
+    for (const text of [productMetaDescription(p), productJsonLd(p, `${SITE_URL}/san-pham/x`).description as string]) {
+      expect(text).toBe('Tương Ớt Chinsu 250g. Mỗi chai 250g, bán nguyên thùng.');
+    }
+  });
+});
+
 describe('plainText — mô tả sản phẩm đã làm sạch HTML (BUYERWEB-17)', () => {
   it('văn bản thường giữ nguyên, xuống dòng giữ nguyên', () => {
     expect(plainText('Dòng 1\nDòng 2')).toBe('Dòng 1\nDòng 2');
