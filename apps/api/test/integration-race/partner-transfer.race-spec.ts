@@ -281,6 +281,14 @@ describe('Chuyển khoản trước cho đơn hoa (real Postgres)', () => {
     expect(await walletOf(member.id)).toBe(680_000);
   });
 
+  it('khách chưa đăng nhập, tiền về sau khi đơn đã tự huỷ: khoản chờ hoàn có SĐT để admin gọi', async () => {
+    const { order } = await placed();
+    await prisma.order.update({ where: { id: order.id }, data: { guestPhone: '0912345678' } });
+    await cron.expireFlashHolds(new Date(order.paymentHoldUntil!.getTime() + FLASH_HOLD_BANK_TRANSFER_GRACE_MS + 1_000));
+    await admin.confirmOrderPayment(adminId, order.id);
+    expect(await refunds(order.id)).toEqual([expect.objectContaining({ kind: 'LATE_PAYMENT', amount: 680_000, status: 'PENDING', phone: '0912345678' })]);
+  });
+
   /** Lý do chặn từng cách trả ở báo giá và ở đặt đơn cho cùng một giỏ. */
   async function reasons(variationIds: string[], f?: object) {
     const b = await buyer(variationIds);

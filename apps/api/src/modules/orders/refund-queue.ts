@@ -86,15 +86,17 @@ export const isUnverifiedRefundRow = (row: { kind: CustomerRefundKind; status: C
   row.status === 'UNVERIFIED' &&
   (row.kind === 'OVERPAYMENT' || (row.kind === 'RETURN' && (row.refKey === COD_RETURN_UNVERIFIED_REF || row.refKey === HELD_RETURN_UNVERIFIED_REF)));
 
-type RefundOwnerFacts = Pick<Order, 'userId' | 'placedForCustomer' | 'endCustomerKey' | 'shippingAddress'>;
+type RefundOwnerFacts = Pick<Order, 'userId' | 'placedForCustomer' | 'endCustomerKey' | 'shippingAddress' | 'guestPhone'>;
 
 /**
  * Ai là chủ khoản hoàn tiền về muộn / trả dư. Đơn thường: người đặt (thấy khoản ở chi tiết đơn và tự chọn nơi nhận). Đơn CTV
  * lên hộ: userId là CTV nhưng tiền là của khách cuối (C-001) — khoản không có chủ tài khoản, mang SĐT + tên người nhận, CTV không
- * thấy và không chọn được nơi nhận (chọn Ví sẽ cộng tiền khách cuối vào Ví CTV).
+ * thấy và không chọn được nơi nhận (chọn Ví sẽ cộng tiền khách cuối vào Ví CTV). Đơn khách đặt không đăng nhập: kèm SĐT đặt hàng, vì khách
+ * không có màn chọn nơi nhận và admin phải gọi.
  */
 function refundOwner(order: RefundOwnerFacts): { userId: string | null; phone?: string | null; recipientName?: string | null } {
-  return order.placedForCustomer ? { userId: null, ...endCustomerPayee(order) } : { userId: order.userId };
+  if (order.placedForCustomer) return { userId: null, ...endCustomerPayee(order) };
+  return { userId: order.userId, ...(order.guestPhone ? { phone: order.guestPhone } : {}) };
 }
 
 /**

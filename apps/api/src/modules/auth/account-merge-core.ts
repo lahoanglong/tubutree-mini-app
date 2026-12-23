@@ -96,6 +96,8 @@ export async function lockMergeRows(tx: Tx, gid: string, tid: string): Promise<v
   // đơn/yêu cầu trả thì đảo chiều với lần duyệt đang giữ yêu cầu + đơn và chờ ví/điểm của khách ⇒ 40P01 (UAT R6-SYNC-2).
   await tx.$queryRaw`SELECT "id" FROM "return_requests" WHERE "userId" = ${gid} ORDER BY "id" FOR NO KEY UPDATE`;
   await tx.$queryRaw`SELECT "id" FROM "orders" WHERE "userId" = ${gid} ORDER BY "id" FOR NO KEY UPDATE`;
+  // Khoản hoàn (bước 3 chuyển chủ): sau đơn vì ghi khoản tiền về muộn khoá đơn trước, trước users vì khách chọn nhận về Ví ghi khoản hoàn rồi mới cộng Ví.
+  await tx.$queryRaw`SELECT "id" FROM "order_customer_refunds" WHERE "userId" = ${gid} ORDER BY "id" FOR NO KEY UPDATE`;
   // Giỏ của khách (bước 1 xoá) và của target (nhận dòng của khách): đặt đơn khoá giỏ của người đặt trước mọi khoá khác rồi
   // mới chạm users. Gộp khoá users rồi mới xoá giỏ khách là chờ ngược chiều với lần khách đang đặt (40P01). Lần target
   // đang đặt chỉ dọn đúng các dòng nó đã đọc, nhưng bước 1 cộng dồn dòng khách trùng biến thể vào chính dòng đó: không chờ
