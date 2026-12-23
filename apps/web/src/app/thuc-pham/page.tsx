@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { zoneSearchTerm } from '@tubutree/app-core/browse/discover';
 import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
 import { countFoodSubs, filterByFoodSub } from '@tubutree/app-core/zone-subcategories';
 import { foodFilterHref, foodFilterLabel, isFiltered, parseFoodFilter, type FoodFilter, type SearchParamsLike } from '@tubutree/app-core/zone-filters';
@@ -9,7 +10,7 @@ import { API_MAX_PAGE, FOOD_PAGE_SIZE, parsePage } from '@/lib/zone-paging';
 import { fetchWholeZoneCatalog, sliceZonePage } from '@/lib/zone-catalog';
 import { FoodFilterBar } from '@/components/food-zone/food-filter-bar';
 import { MealKitConcierge } from '@/components/food-zone/meal-kit-concierge';
-import { FoodZoneView } from '@/components/food-zone/food-zone-view';
+import { FoodZoneSearchView, FoodZoneView } from '@/components/food-zone/food-zone-view';
 import { getFoodZonePage, type StorefrontItem } from '@/lib/api';
 
 export const revalidate = 300;
@@ -27,6 +28,7 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
   const sp = await searchParams;
   const filter = parseFoodFilter(sp);
   const page = parsePage(sp?.trang);
+  if (zoneSearchTerm(sp?.q)) return { title: fillWebCopy('foodZone.metaTitle'), description: fillWebCopy('foodZone.metaDescription'), alternates: { canonical: '/thuc-pham' }, robots: { index: false, follow: true } };
   if (isFiltered(filter)) return { title: `${fillWebCopy('foodZone.metaTitle')}: ${foodFilterLabel(filter)}`, description: fillWebCopy('foodZone.metaDescription'), alternates: { canonical: '/thuc-pham' }, robots: { index: false, follow: true } };
   return { title: fillWebCopy('foodZone.metaTitle'), description: fillWebCopy('foodZone.metaDescription'), alternates: { canonical: pageHref(page, filter) } };
 }
@@ -47,6 +49,14 @@ export default async function FoodZonePage({ searchParams }: Props) {
   const zone = await getFoodZonePage();
   if (!zone) notFound();
   const sp = await searchParams;
+  const term = zoneSearchTerm(sp?.q);
+  if (term) {
+    return (
+      <main>
+        <FoodZoneSearchView zone={zone} q={term} now={new Date()} />
+      </main>
+    );
+  }
   const filter = parseFoodFilter(sp);
   const { products, page, pages, counts } = await pageOf(zone.slug, filter, Math.min(parsePage(sp?.trang), API_MAX_PAGE));
   return (

@@ -162,4 +162,25 @@ describe('Tìm theo nhu cầu liên khu: từ khoá trong bảng khớp nguyên 
     expect(nameHasTerm('Uc ga phi le', 'ức gà')).toBe(true);
     expect(nameHasTerm('Ca rot', 'cá')).toBe(true);
   });
+
+  it('tên viết dấu nửa vời: từ viết thiếu dấu vẫn khớp từ khoá nhiều từ khi các từ đứng liền nhau', () => {
+    expect(nameHasTerm('Thit bo xay Úc', 'thịt bò')).toBe(true);
+    expect(nameHasTerm('Thịt bo xay Úc', 'thịt bò')).toBe(true);
+    expect(nameHasTerm('Dau hu Vị Nguyên 200g', 'đậu hũ')).toBe(true);
+    expect(nameHasTerm('Banh mi sandwich lúa mạch', 'bánh mì')).toBe(true);
+  });
+
+  it('tên nửa dấu, từ khoá một từ: chỉ nhận chữ chắc chắn thiếu dấu (vần kết p, t, c, ch không thể không dấu)', () => {
+    expect(nameHasTerm('Thit bo xay Úc', 'thịt')).toBe(true);
+    // Không dấu cũng là chữ thật: "Ca cao", "Việt Nam", "Miền Trung" không được thành cá, nấm, trứng.
+    expect(nameHasTerm('Ca cao nguyên chất', 'cá')).toBe(false);
+    expect(nameHasTerm('Gạo Việt Nam', 'nấm')).toBe(false);
+    expect(nameHasTerm('Bún Miền Trung', 'trứng')).toBe(false);
+  });
+
+  it('chữ có dấu khác, hay chữ thiếu dấu đứng rời nhau, vẫn không khớp', () => {
+    expect(nameHasTerm('Thịt sốt bơ', 'thịt bò')).toBe(false);
+    expect(nameHasTerm('Thịt bơ tỏi', 'thịt bò')).toBe(false);
+    expect(nameHasTerm('Thịt heo gói bo tròn', 'thịt bò')).toBe(false);
+  });
 });

@@ -1,13 +1,12 @@
 import { ZoneDeliveryNotes } from '@/components/zone/zone-delivery-notes';
 import Link from 'next/link';
-import { FlowerThumb } from './flower-thumb';
 import type { ProductCard } from '@tubutree/app-core/api/catalog';
 import { FLOWER_BADGE_TEXT, FLOWER_STOREFRONT_SLUG, FLOWER_ZONE_PATH, type FlowerOccasionKey } from '@tubutree/app-core/flower-zone';
 import { flowerExpressPolicy } from '@tubutree/shared-types';
+import { FlowerCard } from '@/components/flower/flower-card';
 import { FlowerPartnerBadge } from '@/components/flower/flower-partner-badge';
-import { cardMetaLine } from '@tubutree/app-core/commerce/card-meta';
-import { formatVnd } from '@/lib/format-vnd';
 import { ZoneSearch } from '@/components/zone/zone-search';
+import { ZoneSearchResults } from '@/components/zone/zone-search-results';
 import { FlowerOrderFields } from '@/components/flower/flower-order-fields';
 import { FlowerConcierge } from '@/components/flower/flower-concierge';
 import { ZoneSwitcher } from '@/components/zones/zone-switcher';
@@ -38,6 +37,19 @@ const pageHref = (filter: FlowerFilter, n: number) => {
   const base = flowerFilterHref(FLOWER_ZONE_PATH, filter);
   return n <= 1 ? base : `${base}${base.includes('?') ? '&' : '?'}trang=${n}`;
 };
+
+/** Trang khu mở bằng `?q=`: chỉ ô tìm và kết quả trong khu, bỏ phần giới thiệu, soạn thiệp và bộ lọc để mẫu khớp hiện ngay màn đầu. */
+export function FlowerZoneSearchView({ q }: { q: string }) {
+  return (
+    <div className="fz-root" data-testid="flower-zone">
+      <div className="fz-wrap pt-4">
+        <h1 className="fz-kicker">Hoa &amp; Quà tặng</h1>
+        <ZoneDeliveryNotes lines={[{ flowerLine: true }]} className="mb-4" />
+        <ZoneSearchResults zone="flower" storefront={FLOWER_STOREFRONT_SLUG} base={FLOWER_ZONE_PATH} q={q} />
+      </div>
+    </div>
+  );
+}
 
 export function FlowerZoneView({ products, zoneTabs = [], filter = NO_FILTER, total = products.length, page = 1, pages = 1, counts, availableOccasions, concierge = false }: { availableOccasions?: readonly FlowerOccasionKey[]; counts?: Readonly<Record<string, number>>; products: ProductCard[]; zoneTabs?: readonly ZoneTab[]; filter?: FlowerFilter; total?: number; page?: number; pages?: number; /** Cờ `zones.ai_concierge_enabled`: vẽ khối Trợ lý chọn hoa. */ concierge?: boolean }) {
   const filtered = isFiltered(filter);
@@ -93,15 +105,7 @@ export function FlowerZoneView({ products, zoneTabs = [], filter = NO_FILTER, to
           <ul className="fz-grid">
             {products.map((p) => (
               <li key={p.id}>
-                <Link className="fz-card" href={`/san-pham/${p.slug}`}>
-                  <div className="fz-frame">
-                    {p.thumbnail && <FlowerThumb src={p.thumbnail} alt={p.name} />}
-                  </div>
-                  <h3 className="fz-name">{p.name}</h3>
-                  <span className="fz-price">{formatVnd(p.salePrice ?? p.basePrice)}</span>
-                  {cardMetaLine(p) && <span className="fz-meta">{cardMetaLine(p)}</span>}
-                  <FlowerPartnerBadge />
-                </Link>
+                <FlowerCard product={p} />
               </li>
             ))}
           </ul>

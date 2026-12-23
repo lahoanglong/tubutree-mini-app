@@ -128,11 +128,19 @@ const wordsOf =(s: string) => s.toLowerCase().normalize('NFC').split(/[^\p{L}\p{
 /**
  * Tên có đủ các từ của từ khoá bảng (nguyên từ, giữ dấu) không. Đường khớp chữ chung so chuỗi con không dấu, nên "cá" khớp "cà rốt", "cải"; từ khoá
  * của bảng nhu cầu đi qua lọc này, chữ khách gõ thì không (khách có thể gõ thiếu dấu, sai chính tả). Tên không dấu nào thì so không dấu.
+ *
+ * Tên viết dấu nửa vời ("Thit bo xay Úc"): từ không dấu trong tên có thể là thiếu dấu, cũng có thể là chữ thật ("ca cao", "Việt Nam"). Chỉ nhận khi chắc:
+ * từ khoá nhiều từ thì các từ phải đứng liền nhau; từ khoá một từ thì chữ phải kết bằng p, t, c, ch (âm tiết như vậy luôn có dấu sắc hay nặng).
  */
 export function nameHasTerm(name: string, term: string): boolean {
   const plain = foldVietnamese(name) === name.normalize('NFC').toLowerCase().replace(/\s+/g, ' ').trim();
-  const words = new Set(wordsOf(plain ? foldVietnamese(name) : name));
-  return wordsOf(plain ? foldVietnamese(term) : term).every((w) => words.has(w));
+  const words = wordsOf(plain ? foldVietnamese(name) : name);
+  const wanted = wordsOf(plain ? foldVietnamese(term) : term);
+  if (wanted.every((w) => words.includes(w))) return true;
+  if (plain) return false;
+  const bare = wanted.map((w) => foldVietnamese(w));
+  if (wanted.length === 1) return /(?:p|t|c|ch)$/.test(bare[0]!) && words.includes(bare[0]!);
+  return words.some((_, at) => wanted.every((w, i) => words[at + i] === w || words[at + i] === bare[i]));
 }
 
 /**

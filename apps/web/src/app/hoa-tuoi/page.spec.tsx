@@ -7,6 +7,7 @@ import { render as renderInto, type Rendered } from '@/test-utils/dom';
 const mocks = vi.hoisted(() => ({ get: vi.fn(), notFound: vi.fn(() => { throw new Error('NEXT_NOT_FOUND'); }) }));
 vi.mock('@/lib/core-http-server', () => ({ createServerHttp: () => ({ get: mocks.get }) }));
 vi.mock('next/navigation', () => ({ notFound: mocks.notFound }));
+vi.mock('@/components/zone/zone-search-results', () => ({ ZoneSearchResults: (p: { q: string; storefront: string; base: string; zone: string }) => <i data-search-results="" data-q={p.q} data-storefront={p.storefront} data-base={p.base} data-zone={p.zone} /> }));
 
 import FlowerZonePage, { generateMetadata } from './page';
 import { FlowerZoneView } from './flower-zone-view';
@@ -66,6 +67,19 @@ describe('/hoa-tuoi', () => {
     expect(productCalls()[0]).toEqual({ storefront: 'la-vie-est-belle', limit: 100, page: 1 });
     expect(productCalls().filter((c) => (c as { limit?: number }).limit === 100)).toHaveLength(6);
     expect(propsOf(el).products).toHaveLength(24);
+  });
+
+  it('?q= từ "Xem tất cả": kết quả tìm trong khu, máy chủ không đọc danh mục hoa, không lập chỉ mục', async () => {
+    serve(522);
+    const { container } = render(await FlowerZonePage({ searchParams: Promise.resolve({ q: 'hoa hồng' }) }));
+    const box = container.querySelector<HTMLElement>('[data-search-results]')!;
+    expect({ ...box.dataset }).toMatchObject({ q: 'hoa hồng', storefront: 'la-vie-est-belle', base: '/hoa-tuoi', zone: 'flower' });
+    expect(container.querySelectorAll('h1')).toHaveLength(1);
+    expect(container.querySelector('.fz-compose')).toBeNull();
+    expect(productCalls()).toEqual([]);
+    const meta = await generateMetadata({ searchParams: Promise.resolve({ q: 'hoa hồng' }) });
+    expect(meta.robots).toEqual({ index: false, follow: true });
+    expect(meta.alternates).toEqual({ canonical: '/hoa-tuoi' });
   });
 
   it('cờ bật nhưng danh sách lỗi: vẫn hiện trang với bộ sưu tập rỗng, không 404', async () => {

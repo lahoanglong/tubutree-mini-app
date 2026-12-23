@@ -10,6 +10,7 @@ import { ProductCard } from '@/components/mini/product-card';
 import { PRIORITY_CARDS } from '@/components/mini/priority-cards';
 import { HomeQuickAddProvider } from '@/components/home/home-quick-add';
 import { ZoneSearch } from '@/components/zone/zone-search';
+import { ZoneSearchResults } from '@/components/zone/zone-search-results';
 import { MealKitSection } from './meal-kit-section';
 import { PAGE_WIDE } from '@/lib/page-frame';
 import type { StorefrontItem } from '@/lib/api';
@@ -36,6 +37,20 @@ const toCard = (p: Product): ProductCardData => ({
   ...(p.preorder === true && { preorder: true }),
   ...(p.illustrative === true && { illustrative: true }),
 });
+
+/** Trang khu mở bằng `?q=`: chỉ ô tìm và kết quả trong khu, bỏ phần giới thiệu, thực đơn và bộ lọc để món khớp hiện ngay màn đầu. */
+export function FoodZoneSearchView({ zone, q, now }: { zone: FoodZonePage; q: string; now: Date }) {
+  return (
+    <div data-zone-theme="fresh-market" className="bg-[var(--fm-cream)] pb-6">
+      <div className={`${PAGE_WIDE} pt-4`}>
+        <h1 className="mb-2 text-lg font-bold text-[var(--fm-leaf)]">{fillCopy('zone.freshTitle')}</h1>
+        <ZoneDeliveryNotes lines={[{ foodLine: true }]} labelOnly className="mb-3" />
+        <FoodCutoffCountdown cutoff={zone.cutoff} serverNow={now.toISOString()} />
+        <ZoneSearchResults zone="food" storefront={zone.slug} base="/thuc-pham" q={q} badge={zone.badge} />
+      </div>
+    </div>
+  );
+}
 
 /**
  * Trang khu Thực phẩm B2C trên web: cùng giao diện chợ tươi, cùng chữ và nhãn "Giao bởi Chợ Deli" như Mini App (fresh-market.css ↔ globals.css `[data-zone-theme]`).

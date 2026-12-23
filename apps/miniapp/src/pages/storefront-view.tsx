@@ -33,7 +33,7 @@ import { ShopCategoriesTab } from '../components/shop-page/shop-categories-tab';
 import { ShopProductsTab } from '../components/shop-page/shop-products-tab';
 import { StorefrontTrustChips } from '../components/shop-page/storefront-trust-chips';
 import { FreshMarketHero } from '../components/shop-page/fresh-market-hero';
-import { ZoneCatalog, ZoneCutoffStrip, useZoneCatalog } from '../components/shop-page/zone-market-grid';
+import { ZoneCatalog, ZoneCutoffStrip, ZoneSearchBox, useZoneCatalog, useZoneSearch } from '../components/shop-page/zone-market-grid';
 import { ZoneSwitcher } from '../components/shop-page/zone-switcher';
 import { zoneOfSlug } from '@tubutree/app-core/zone-switcher';
 import { usePublicConfig } from '../hooks/use-public-config';
@@ -114,11 +114,13 @@ function StorefrontShop({ sf }: { sf: Storefront }) {
     [sf.collections],
   );
   const plan = useMemo(() => planShopSections(collections), [collections]);
-  const zoneCatalog = useZoneCatalog(isZone ? sf.slug : null);
+  const zoneSearch = useZoneSearch();
+  const zoneCatalog = useZoneCatalog(isZone ? sf.slug : null, zoneSearch.term);
   const zoneTotal = zoneCatalog.data?.pages[0]?.meta?.total;
   const collectionStats = useMemo(() => storefrontStatsInput(collections), [collections]);
   // Gian khu: số món là tổng của API theo gian (như web), không phải số món trong bộ sưu tập; sao/đã bán không tính được trên một trang nên bỏ.
-  const stats = isZone ? (zoneTotal === undefined ? null : { productCount: zoneTotal, ratingAvg: null, sold: null }) : collectionStats;
+  // Đang tìm trong gian thì tổng là số kết quả, không phải số món của gian: không vẽ.
+  const stats = isZone ? (zoneTotal === undefined || zoneSearch.open ? null : { productCount: zoneTotal, ratingAvg: null, sold: null }) : collectionStats;
   const allProducts = useMemo(() => uniqueShopProducts(collections), [collections]);
   const scope = scopeId ? collections.find((c) => c.id === scopeId) : undefined;
   const scopedProducts = useMemo(
@@ -180,11 +182,17 @@ function StorefrontShop({ sf }: { sf: Storefront }) {
           <Skeleton style={{ aspectRatio: '3 / 2', minHeight: '12rem', borderRadius: 'var(--radius-control)' }} />
         </Box>
       ) : isZone ? (
-        <div data-zone-body="" data-zone-theme={foodBadge ? 'fresh-market' : undefined} style={{ paddingTop: foodBadge ? undefined : 'var(--space-inset-card)' }}>
-          {foodBadge && <FreshMarketHero badge={foodBadge} />}
-          <ZoneSwitcher config={{ zoneCards }} current={zoneKey} />
+        <div data-zone-body="" data-zone-theme={foodBadge ? 'fresh-market' : undefined} style={{ paddingTop: foodBadge && !zoneSearch.open ? undefined : 'var(--space-inset-card)' }}>
+          {zoneSearch.open ? (
+            <ZoneSearchBox initial={zoneSearch.raw} onSearch={zoneSearch.search} />
+          ) : (
+            <>
+              {foodBadge && <FreshMarketHero badge={foodBadge} />}
+              <ZoneSwitcher config={{ zoneCards }} current={zoneKey} />
+            </>
+          )}
           <ZoneCutoffStrip cutoff={foodBadge ? zoneCutoff : null} />
-          <ZoneCatalog q={zoneCatalog} badge={foodBadge} />
+          <ZoneCatalog q={zoneCatalog} badge={foodBadge} term={zoneSearch.term} />
         </div>
       ) : collections.length === 0 ? (
         <EmptyState

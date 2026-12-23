@@ -12,10 +12,12 @@ export type DiscoverIntentKey = 'birthday' | 'love' | 'celebrate' | 'sympathy' |
 /**
  * Một kệ, `items` đã xếp còn hàng trước. `storefrontSlug`: gian hàng của khu Hoa/Thực phẩm cho "Xem tất cả" ở Mini App (`/s/<slug>`); null ở kệ
  * Hộp quà xanh và khi gian hàng khu chưa có slug công khai. Web dẫn về trang khu cố định (/hoa-tuoi, /thuc-pham, /bo-qua-tang).
+ * `queryHit`: chính chữ khách gõ có món trong khu, nên "Xem tất cả" mang được từ khoá sang trang khu; false hay vắng khi kệ chỉ ra từ bảng nhu cầu.
  */
 export interface DiscoverRail<Card> {
   zone: DiscoverZone;
   storefrontSlug: string | null;
+  queryHit?: boolean;
   items: Card[];
 }
 

@@ -44,11 +44,11 @@ async function productsOfStorefront(params: Record<string, string | number>) {
   return { data: all.slice((page - 1) * limit, page * limit), meta: { total: all.length, page, limit, totalPages: Math.ceil(all.length / limit) } };
 }
 
-function renderPage(slug: string) {
+function renderPage(slug: string, search = '') {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
-      <MemoryRouter initialEntries={[`/s/${slug}`]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+      <MemoryRouter initialEntries={[`/s/${slug}${search}`]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
         <Routes><Route path="/s/:slug" element={<StorefrontViewPage />} /></Routes>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -103,6 +103,49 @@ describe('StorefrontViewPage — gian hàng khu kiểu chợ (TB-84)', () => {
     await waitFor(() => expect(container.querySelectorAll('[data-zone-market] li').length).toBe(20));
     fireEvent.click(screen.getByRole('button', { name: 'Xem thêm' }));
     await waitFor(() => expect(container.querySelectorAll('[data-zone-market] li').length).toBe(21));
+  });
+
+  describe('mở từ "Xem tất cả" ở trang tìm (?q=)', () => {
+    const searchCalls = () => mocks.fetchProducts.mock.calls.map(([p]) => p as Record<string, unknown>);
+    beforeEach(() => mocks.getPublicConfig.mockResolvedValue({ zoneCards: [{ key: 'food', slug: 'an-ngon' }] }));
+
+    it('ô tìm điền sẵn, lưới tìm trong gian theo từ khoá, không loại món hết hàng (như ô tìm khu ở web)', async () => {
+      const { container } = renderPage('an-ngon', '?q=th%E1%BB%8Bt%20b%C3%B2');
+      await waitFor(() => expect(container.querySelector('[data-zone-market]')).not.toBeNull());
+      expect((screen.getByRole('searchbox', { name: 'Tìm trong khu' }) as HTMLInputElement).value).toBe('thịt bò');
+      expect(searchCalls()).toEqual([{ storefront: 'an-ngon', q: 'thịt bò', page: 1, limit: 20 }]);
+      expect(container.querySelector('[data-zone-switcher]')).toBeNull();
+    });
+
+    it('gửi từ khoá khác hay xoá ô: ghi vào URL bằng replace, giữ ô tìm', async () => {
+      renderPage('an-ngon', '?q=th%E1%BB%8Bt');
+      const box = await screen.findByRole('searchbox', { name: 'Tìm trong khu' });
+      fireEvent.change(box, { target: { value: ' cá hồi ' } });
+      fireEvent.submit(box.closest('form')!);
+      expect(mocks.navigate).toHaveBeenLastCalledWith('/s/an-ngon?q=c%C3%A1%20h%E1%BB%93i', expect.objectContaining({ replace: true }));
+      fireEvent.click(screen.getByRole('button', { name: 'Xoá ô tìm' }));
+      expect(mocks.navigate).toHaveBeenLastCalledWith('/s/an-ngon?q=', expect.objectContaining({ replace: true }));
+    });
+
+    it('?q= trống: cả gian hàng, ô tìm trống vẫn còn', async () => {
+      const { container } = renderPage('an-ngon', '?q=');
+      await waitFor(() => expect(container.querySelector('[data-zone-market]')).not.toBeNull());
+      expect((screen.getByRole('searchbox', { name: 'Tìm trong khu' }) as HTMLInputElement).value).toBe('');
+      expect(searchCalls()[0]).toMatchObject({ inStock: 'true' });
+    });
+
+    it('không có món khớp: nói rõ từ khoá, không bảo gian hàng trống', async () => {
+      mocks.fetchProducts.mockResolvedValue({ data: [], meta: { total: 0, page: 1, limit: 20, totalPages: 0 } });
+      renderPage('an-ngon', '?q=zzz');
+      expect(await screen.findByText('Không thấy món nào khớp “zzz” trong khu này.')).toBeTruthy();
+      expect(screen.queryByText(viStorefront.emptyHeading)).toBeNull();
+    });
+
+    it('vào thẳng gian khu (không có ?q=): không có ô tìm, như cũ', async () => {
+      const { container } = renderPage('an-ngon');
+      await waitFor(() => expect(container.querySelector('[data-zone-market]')).not.toBeNull());
+      expect(screen.queryByRole('searchbox')).toBeNull();
+    });
   });
 
   it('gian khu chưa có món nào: trạng thái rỗng, không lưới trống', async () => {

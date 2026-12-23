@@ -62,6 +62,7 @@ vi.mock('@/lib/analytics', async (orig) => ({ ...(await orig<typeof import('@/li
 
 import BrowseView from './browse-view';
 import { browseText } from '@/lib/browse-text';
+import { DISCOVER_HOLD_MS } from '@tubutree/app-core/browse/discover';
 import { PRIORITY_CARDS } from '@/components/mini';
 
 // Cột lọc và màn không kết quả nạp lười: nạp sẵn chunk để ca đầu không phải chờ.
@@ -1601,21 +1602,37 @@ describe('BrowseView — kệ liên khu (GET /search/discover)', () => {
     expect(headings(container)).not.toContain('Hoa tươi');
   });
 
-  it('lưới có hàng thì hiện ngay, không chờ kệ còn đang tải', async () => {
-    nav.search = 'q=hoa';
-    routes['/search/discover'] = () => new Promise(() => {});
+  const FOOD = { intent: null, rails: [{ zone: 'food', storefrontSlug: 'cho-deli', queryHit: true, items: [{ ...product(43), name: 'Thịt bò xay' }] }] };
+  const railBeforeGrid = (root: ParentNode) => {
+    const rail = root.querySelector('#browse-discover-food')!;
+    return Boolean(rail.compareDocumentPosition(root.querySelector('[data-testid="catalog-grid"]')!) & Node.DOCUMENT_POSITION_FOLLOWING);
+  };
+
+  it('kệ về kịp đứng trên lưới; "Xem tất cả" mang từ khoá sang trang khu', async () => {
+    nav.search = 'q=th%E1%BB%8Bt+b%C3%B2';
+    routes['/search/discover'] = () => FOOD;
+    routes['/config/public'] = () => ({ foodZone: { partner: 'CHODELI', badge: 'Giao bởi Chợ Deli' }, zoneCards: [{ key: 'food', slug: 'cho-deli' }] });
     const { container } = mount();
     await flush();
-    expect(container.querySelector('a[href="/san-pham/sp-1"]')).not.toBeNull();
+    expect(railBeforeGrid(container)).toBe(true);
+    expect(container.querySelector('a[href="/thuc-pham?q=th%E1%BB%8Bt%20b%C3%B2"]')).not.toBeNull();
   });
 
-  it('kệ dựng sẵn từ máy chủ: có ngay ở lần vẽ đầu, trình duyệt không gọi lại', async () => {
-    nav.search = 'q=hoa';
-    const { container } = mount({ initial: { urlKey: 'q=hoa', startPage: 1, page: { ...pageOf([product(1)], 1), filtersIgnored: false }, discover: BIRTHDAY as never } });
-    expect(headings(container)).toContain('Hoa tươi');
+  it('kệ về muộn: lưới hiện sau hạn chờ ngắn, kệ vào DƯỚI lưới nên không đẩy lưới xuống', async () => {
+    vi.useFakeTimers();
+    nav.search = 'q=th%E1%BB%8Bt';
+    let answer!: (v: unknown) => void;
+    routes['/search/discover'] = () => new Promise((r) => (answer = r));
+    const { container } = mount();
+    const tick = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
+    await tick(50);
+    expect(container.querySelector('a[href="/san-pham/sp-1"]')).toBeNull();
+    await tick(DISCOVER_HOLD_MS);
     expect(container.querySelector('a[href="/san-pham/sp-1"]')).not.toBeNull();
-    await flush();
-    expect(http.get.mock.calls.some(([p]) => p === '/search/discover')).toBe(false);
+    answer(FOOD);
+    await tick(50);
+    expect(container.querySelector('#browse-discover-food')).not.toBeNull();
+    expect(railBeforeGrid(container)).toBe(false);
   });
 
   it('cờ tắt hay API lỗi: không có kệ, màn "Không tìm thấy" như cũ', async () => {

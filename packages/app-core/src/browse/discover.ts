@@ -31,12 +31,12 @@ export function normalizeDiscover(body: unknown): DiscoverRails {
   if (!Array.isArray(b.rails)) return EMPTY;
   const seen = new Set<DiscoverZone>();
   const rails: DiscoverRail<ProductCard>[] = [];
-  for (const r of b.rails as { zone?: unknown; storefrontSlug?: unknown; items?: unknown }[]) {
+  for (const r of b.rails as { zone?: unknown; storefrontSlug?: unknown; queryHit?: unknown; items?: unknown }[]) {
     if (rails.length >= MAX_RAILS) break;
     if (!r || !isZone(r.zone) || seen.has(r.zone) || !Array.isArray(r.items) || r.items.length === 0) continue;
     seen.add(r.zone);
     const slug = r.zone !== 'gift' && typeof r.storefrontSlug === 'string' && r.storefrontSlug !== '' ? r.storefrontSlug : null;
-    rails.push({ zone: r.zone, storefrontSlug: slug, items: r.items as ProductCard[] });
+    rails.push({ zone: r.zone, storefrontSlug: slug, queryHit: r.queryHit === true, items: r.items as ProductCard[] });
   }
   if (rails.length === 0) return EMPTY;
   return { intent: typeof b.intent === 'string' ? (b.intent as DiscoverIntentKey) : null, rails };
@@ -49,8 +49,16 @@ const NO_ZONE_PAGES: DiscoverZonePages = { food: false, flower: false };
 /**
  * Đích "Xem tất cả": Mini mở gian hàng khu (`/s/<slug>`, không có slug thì không có nút) hay trang combo quà; web về trang khu khi trang đó đang mở
  * (kệ có hàng khu chỉ cần cờ công khai của khu, còn trang khu web cần thêm cấu hình), không thì kệ không có nút.
+ * Từ khoá đi kèm (`?q=`) chỉ khi trong khu có món khớp chính chữ khách gõ (`queryHit`): kệ ra từ bảng nhu cầu ("bữa tối nhanh") mà mang chữ đó sang thì
+ * trang khu rỗng.
  */
-export function discoverSeeAll(rail: Pick<DiscoverRail<unknown>, 'zone' | 'storefrontSlug'>, platform: DiscoverPlatform, zonePages: DiscoverZonePages = NO_ZONE_PAGES): string | null {
+export function discoverSeeAll(rail: Pick<DiscoverRail<unknown>, 'zone' | 'storefrontSlug' | 'queryHit'>, platform: DiscoverPlatform, zonePages: DiscoverZonePages = NO_ZONE_PAGES, q = ''): string | null {
+  const base = zoneBase(rail, platform, zonePages);
+  const term = zoneSearchTerm(q);
+  return base && term && rail.zone !== 'gift' && rail.queryHit === true ? zoneSearchHref(base, term) : base;
+}
+
+function zoneBase(rail: Pick<DiscoverRail<unknown>, 'zone' | 'storefrontSlug'>, platform: DiscoverPlatform, zonePages: DiscoverZonePages): string | null {
   if (platform === 'web') {
     if (rail.zone === 'gift') return '/bo-qua-tang';
     if (rail.zone === 'flower') return zonePages.flower ? '/hoa-tuoi' : null;
@@ -60,7 +68,33 @@ export function discoverSeeAll(rail: Pick<DiscoverRail<unknown>, 'zone' | 'store
   return rail.storefrontSlug ? `/s/${encodeURIComponent(rail.storefrontSlug)}` : null;
 }
 
-/** `GET /search/discover` đã chuẩn hoá. Web gọi ở máy chủ để kệ có sẵn trong HTML đầu (lưới cũng dựng sẵn, nên kệ về sau sẽ đẩy lưới xuống). */
+const MAX_TERM = 100;
+
+/** Trang khu đang tìm `term`. */
+export const zoneSearchHref = (base: string, term: string): string => `${base}?q=${encodeURIComponent(term)}`;
+
+/** Từ khoá ở `?q=` của trang khu; null khi không có hay quá ngắn (trang khu hiện như thường). */
+export function zoneSearchTerm(v: string | string[] | null | undefined): string | null {
+  const term = ((Array.isArray(v) ? v[0] : v) ?? '').trim().slice(0, MAX_TERM).trim();
+  return term.length >= MIN_CHARS ? term : null;
+}
+
+/** Lưới đã có hàng chờ kệ tối đa chừng này rồi mới hiện: đủ cho phần lớn lượt gọi, chưa tới mức khách thấy trang chậm. */
+export const DISCOVER_HOLD_MS = 400;
+
+export type DiscoverPlacement = { key: string; place: 'top' | 'bottom' };
+
+/**
+ * Chỗ đứng của kệ so với lưới, chốt MỘT lần cho mỗi lượt tìm (`key`): kệ về trước khi lưới hiện thì đứng trên, về sau thì đứng dưới, vì chen lên trên
+ * sẽ đẩy lưới khách đang xem xuống. null = chưa chốt, lưới giữ khung chờ.
+ */
+export function discoverPlacement(prev: DiscoverPlacement | null, s: { key: string; gridReady: boolean; railsPending: boolean; hasRails: boolean; timedOut: boolean }): DiscoverPlacement | null {
+  if (prev && prev.key === s.key) return prev;
+  if (!s.gridReady || (s.railsPending && !s.timedOut)) return null;
+  return { key: s.key, place: s.hasRails ? 'top' : 'bottom' };
+}
+
+/** `GET /search/discover` đã chuẩn hoá. */
 export const fetchDiscover = (http: HttpClient, q: string): Promise<DiscoverRails> =>
   http.get<unknown>('/search/discover', { query: { q: q.trim() }, anonymous: true }).then(normalizeDiscover);
 

@@ -134,6 +134,20 @@ describe('CatalogService.discover: tìm theo nhu cầu liên khu', () => {
     ]);
   });
 
+  it('queryHit: chữ khách gõ có món trong khu thì true ("Xem tất cả" mang từ khoá); kệ chỉ ra từ bảng nhu cầu thì false', async () => {
+    const hits = async (q: string) => (await build(BASE_CFG).svc.discover(q)).rails.map((r) => [r.zone, r.queryHit]);
+    expect(await hits('hoa hồng')).toEqual([
+      ['flower', true],
+      ['food', true],
+    ]);
+    expect(await hits('sườn nướng')).toEqual([['food', true]]);
+    expect(await hits('bữa tối nhanh')).toEqual([['food', false]]);
+    expect(await hits('quà sinh nhật')).toEqual([
+      ['flower', false],
+      ['gift', false],
+    ]);
+  });
+
   it('khu đóng công khai (cờ khu tắt): không có kệ của khu đó', async () => {
     const out = await build({ ...BASE_CFG, [ZONE_FLOWER_ENABLED_KEY]: false }).svc.discover('quà sinh nhật');
     expect(railIds(out)).toEqual([['gift', ['t1']]]);
