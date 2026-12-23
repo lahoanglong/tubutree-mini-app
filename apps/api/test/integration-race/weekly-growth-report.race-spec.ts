@@ -152,7 +152,7 @@ describe('WeeklyReportService (real Postgres)', () => {
     const back = await user();
     const guest = await user({ zaloId: `guest_${randCode(12)}` });
     const staff = await user({ role: 'STAFF' });
-    const ctv = await user({ role: 'CTV' });
+    const ctv = await user({ role: 'AFFILIATE' });
     const once = await user();
 
     await order({ userId: back.id, createdAt: prevWeek });
