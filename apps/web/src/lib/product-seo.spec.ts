@@ -47,6 +47,14 @@ describe('mô tả 5 mục, không có mô tả ngắn: meta và JSON-LD lấy �
       expect(text).toBe('Tương Ớt Chinsu 250g. Mỗi chai 250g, bán nguyên thùng.');
     }
   });
+  it('thiếu mục Điểm nổi bật: dựng từ tên và nhãn, không lùi về cả chuỗi có đề mục', () => {
+    const q = { ...p, name: 'Cần tây ép nước', description: '## Hướng dẫn sử dụng\nÉp nước.\n\n## Câu hỏi thường gặp\nHỏi: Giá tính theo đơn vị nào?\nĐáp: 1 kg.' };
+    for (const text of [productMetaDescription(q), productJsonLd(q, `${SITE_URL}/san-pham/x`).description as string]) expect(text).toBe('Cần tây ép nước — Chợ Deli.');
+  });
+  it('Điểm nổi bật mở bằng tên sản phẩm thì không nhắc tên lần nữa', () => {
+    const q = { ...p, description: p.description!.replace('Mỗi chai', 'Tương Ớt Chinsu 250g mỗi chai') };
+    expect(productJsonLd(q, `${SITE_URL}/san-pham/x`).description).toBe('Tương Ớt Chinsu 250g mỗi chai 250g, bán nguyên thùng.');
+  });
 });
 
 describe('plainText — mô tả sản phẩm đã làm sạch HTML (BUYERWEB-17)', () => {

@@ -1,6 +1,6 @@
 import { parseDescriptionSections } from '@tubutree/shared-types';
 import { planDescriptionSync, type DescriptionSyncRow } from './description-sync-plan';
-import { approvedFoodWrites, attachErpStorage,checkFoodDescription,draftFoodDescription, isTemplateDescription, planFoodDescriptions, type FoodDescriptionRow } from './food-description-plan';
+import { approvedFoodWrites, attachErpStorage, checkFoodDescription, draftFoodDescription, foodRollbackWrites, isTemplateDescription, planFoodDescriptions, type FoodDescriptionRow } from './food-description-plan';
 
 const TEMPLATE = [
   '• Điểm nổi bật: Thu hoạch mới mỗi ngày từ nhà vườn Đà Lạt & vùng nguyên liệu sạch, nhặt gọn tươi xanh không dập úa.',
@@ -10,8 +10,10 @@ const TEMPLATE = [
   '• Cam kết chất lượng: Đổi trả nhanh trong ngày nếu sản phẩm không đúng độ tươi cam kết.',
 ].join('\n');
 
+const SHORT = 'Rau củ quả tươi mỗi ngày Chợ Deli — Thu hoạch mới mỗi ngày từ nhà vườn Đà Lạt & vùng nguyên liệu sạch, nhặt gọn tươi xanh không dập úa.';
+
 const row = (name: string, o: Partial<FoodDescriptionRow> = {}): FoodDescriptionRow => ({
-  id: 'p1', slug: 'cdl-x', sku: 'CDL-X', name, description: TEMPLATE, shortDesc: 'Rau củ quả tươi mỗi ngày Chợ Deli — câu mẫu', ...o,
+  id: 'p1', slug: 'cdl-x', sku: 'CDL-X', name, description: TEMPLATE, shortDesc: SHORT, ...o,
 });
 const sections = (name: string, storage?: string) => parseDescriptionSections(draftFoodDescription(name, { storage }).text);
 
@@ -45,11 +47,15 @@ describe('draftFoodDescription: chỉ nói điều đọc được từ tên', (
     expect(s.highlights).toBe('Loại 200g, bán nguyên thùng.');
     expect(s.faq[0]!.a).toBe('10 lốc.');
   });
-  it('độ đạm, đường và cách dùng ghi trên tên vào đúng mục', () => {
-    expect(sections('Nước Mắm Hồng Hạnh Cốt Nhỉ 40 Độ Đạm 500ml, 12 chai/thùng (Thùng)')!.ingredients).toBe('Độ đạm: 40.');
-    expect(sections('Sữa Tươi Tiệt Trùng Vinamilk Không Đường 1 Lít, 12 hộp/thùng (Thùng)')!.ingredients).toBe('Không đường.');
-    expect(sections('Hành Ấn lột, để xay (kg)')!.usage).toBe('Dùng để xay.');
-    expect(sections('Hành Ấn lột, để xay (kg)')!.highlights).toBe('Đã lột sẵn.');
+  // Mục Hướng dẫn sử dụng làm trang tự thêm ô "Cách dùng" (lặp) và "Hạn dùng: In trên bao bì" (thịt cân ký không có bao bì); đề mục Thành phần có chữ
+  // "Chứng nhận an toàn" mà không có chứng nhận nào.
+  it('độ đạm, đường và cách dùng ghi trên tên nằm trong Điểm nổi bật, không mở mục riêng', () => {
+    expect(sections('Nước Mắm Hồng Hạnh Cốt Nhỉ 40 Độ Đạm 500ml, 12 chai/thùng (Thùng)')!.highlights).toBe('Mỗi chai 500ml, bán nguyên thùng.\nĐộ đạm: 40.');
+    expect(sections('Sữa Tươi Tiệt Trùng Vinamilk Không Đường 1 Lít, 12 hộp/thùng (Thùng)')!.highlights).toContain('Không đường.');
+    const s = sections('Hành Ấn lột, để xay (kg)')!;
+    expect([s.highlights, s.usage, s.ingredients]).toEqual(['Đã lột sẵn.\nDùng để xay.', '', '']);
+    expect(sections('HN, Huyết heo nóng luộc (kg)')!.highlights).toBe('Đã luộc.');
+    expect(sections('HN, Sườn đông lạnh (kg)')!.highlights).toBe('Hàng đông lạnh.');
     expect(sections('Đậu phộng chưa rang (kg)')!.highlights).toBe('Chưa rang.');
   });
   it('các loại ghi trong ngoặc; tên có chữ viết tắt không rõ thì bỏ', () => {
@@ -74,6 +80,15 @@ describe('draftFoodDescription: chỉ nói điều đọc được từ tên', (
     expect(s.storage).toBe('Ngăn mát 4-8°C, dùng trong 3 ngày');
     expect(s.faq).toHaveLength(1);
   });
+  it.each([
+    ['Ngăn mát 0-4°C\nDùng trong 2 ngày', 'Ngăn mát 0-4°C\nDùng trong 2 ngày'],
+    ['- Ngăn mát 0-4°C\r\n- Dùng trong 2 ngày', 'Ngăn mát 0-4°C\nDùng trong 2 ngày'],
+    ['Cấp đông:\n-18°C', 'Cấp đông: -18°C'],
+    ['Ngăn mát.\nBáo NCC đổi nếu dập', 'Ngăn mát.'],
+  ])('cột ERP nhiều dòng hay gạch đầu dòng vẫn soạn được và qua bộ kiểm; ghi chú nội bộ bị bỏ: %j', (storage, out) => {
+    const item = planFoodDescriptions([row('Cà tím (kg)', { storage })]).items[0]!;
+    expect(parseDescriptionSections(item.after.description)!.storage).toBe(out);
+  });
 });
 
 describe('checkFoodDescription', () => {
@@ -92,6 +107,15 @@ describe('checkFoodDescription', () => {
     ['Bảo quản 0–4°C.', 'han-dung'],
     ['Đạt chuẩn vệ sinh an toàn thực phẩm.', 'chung-nhan'],
     ['Mỗi con 999g.', 'so-la'],
+    ['Bổ\u00a0dưỡng.', 'suc-khoe'],
+    ['Thanh\u200b nhiệt.', 'suc-khoe'],
+    ['Giàu đạm, giàu canxi.', 'suc-khoe'],
+    ['Xương chắc khoẻ.', 'suc-khoe'],
+    ['Không chất bảo quản.', 'chung-nhan'],
+    ['Để được hai ngày trong tủ lạnh.', 'han-dung'],
+    ['Hàng Nhật.', 'nguon-goc'],
+    ['Sản xuất tại Việt Nam.', 'nguon-goc'],
+    ['Cá lưới ở Phú Quốc.', 'nguon-goc'],
   ])('chặn câu bịa: %s', (line, code) => {
     expect(codes(ok().text.replace('Đã làm sạch, bỏ đầu.', line))).toContain(code);
   });
@@ -100,6 +124,10 @@ describe('checkFoodDescription', () => {
     expect(codes(`${ok().text}\n\nHỏi: Còn gì nữa?`)).toContain('muc-rong');
     expect(codes('## Điểm nổi bật\nĐã làm sạch.')).toContain('thieu-muc');
     expect(codes('')).toContain('thieu-muc');
+    expect(codes(ok().text.replace(/Đã làm sạch[^#]*/, '-\n\n'))).toContain('muc-rong');
+  });
+  it('đề mục tự chế bị chặn, và chữ của nó vẫn bị soát', () => {
+    expect(codes(`${ok().text}\n\n## Tốt cho sức khoẻ\nĐã làm sạch.`)).toEqual(expect.arrayContaining(['de-muc-la', 'suc-khoe']));
   });
   it('nhiệt độ và số ngày chỉ được nói khi có trong cột bảo quản ERP', () => {
     const storage = 'Ngăn mát 0-4°C, dùng trong 2 ngày';
@@ -120,6 +148,26 @@ describe('planFoodDescriptions', () => {
     const p = planFoodDescriptions([row('Cà tím (kg)', { description: 'Cà tím dài, ruột dẻo, chị Hai chọn từng trái.' })]);
     expect(p.items[0]!.status).toBe('giu-nguyen');
     expect(p.items[0]!.after).toEqual(p.items[0]!.before);
+  });
+  it('mô tả ngắn người viết được giữ, cả ở lần đầu lẫn khi chạy lại sau đợt ghi', () => {
+    const mine = 'Mực lá câu trong đêm, chị Hai tự chọn.';
+    const first = planFoodDescriptions([row('HS, Mực lá LS, Kđ, 5-8c/kg', { shortDesc: mine })]).items[0]!;
+    expect(first.after.shortDesc).toBe(mine);
+    expect(first.after.description).toContain('Đã làm sạch');
+    const again = planFoodDescriptions([row('HS, Mực lá LS, Kđ, 5-8c/kg', { ...first.after, shortDesc: mine })]).items[0]!;
+    expect(again.changed).toBe(false);
+  });
+  it('bản đã có mục Bảo quản: chạy lại vẫn đếm là thiếu mục, không đổi; mục Bảo quản khác cột ERP có thể do admin sửa nên giữ nguyên', () => {
+    const first = planFoodDescriptions([row('Cà tím (kg)', { storage: 'Ngăn mát.' })]).items[0]!;
+    const again = planFoodDescriptions([row('Cà tím (kg)', { ...first.after, storage: 'Ngăn mát.' })]).items[0]!;
+    expect([again.status, again.changed]).toEqual(['thieu', false]);
+    const next = planFoodDescriptions([row('Cà tím (kg)', { ...first.after, storage: 'Nơi thoáng.' })]).items[0]!;
+    expect([next.status, next.changed]).toEqual(['giu-nguyen', false]);
+  });
+  it('lần chạy không có cột ERP không xoá mục Bảo quản đã ghi', () => {
+    const first = planFoodDescriptions([row('Cà tím (kg)', { storage: 'Ngăn mát.' })]).items[0]!;
+    const again = planFoodDescriptions([row('Cà tím (kg)', first.after)]).items[0]!;
+    expect([again.status, again.changed]).toEqual(['giu-nguyen', false]);
   });
   it('nhận ra câu mẫu 17/12 dù khác tên món; thêm một câu lạ thì không còn là câu mẫu', () => {
     expect(isTemplateDescription(TEMPLATE)).toBe(true);
@@ -146,26 +194,43 @@ describe('attachErpStorage', () => {
     const erp = [{ id: 'cmx000ab12cd34', storage: 'Ngăn mát.' }, { id: 'cmx1zz99zz99', storage: 'A.' }, { id: 'cmx2zz99zz99', storage: 'B.' }];
     expect(attachErpStorage(rows, erp).map((r) => r.storage ?? null)).toEqual(['Ngăn mát.', null, null]);
   });
+  it('khớp cả SKU đầy đủ `CDL-<Product.id>` mà bộ đồng bộ đối tác ghi', () => {
+    expect(attachErpStorage([row('Cà tím (kg)', { sku: 'CDL-cmx000ab12cd34' })], [{ id: 'cmx000ab12cd34', storage: 'Ngăn mát.' }])[0]!.storage).toBe('Ngăn mát.');
+  });
 });
 
 describe('approvedFoodWrites: chỉ ghi đúng tệp chủ đã duyệt', () => {
   const plan = () => planFoodDescriptions([row('HS, Mực lá LS, Kđ, 5-8c/kg', { id: 'a' }), row('Cà tím (kg)', { id: 'b' }), row('Bí nụ (kg)', { id: 'c', description: 'Chữ tay.' })]).items;
   it('mặc định chỉ ghi món có mô tả mới; món để trống cần cờ riêng; chữ người viết không bao giờ ghi', () => {
-    expect(approvedFoodWrites(plan(), { clearEmpty: false }).map((w) => w.id)).toEqual(['a']);
-    expect(approvedFoodWrites(plan(), { clearEmpty: true }).map((w) => w.id)).toEqual(['a', 'b']);
+    expect(approvedFoodWrites(plan(), { clearEmpty: false, allowEdited: false }).map((w) => w.id)).toEqual(['a']);
+    expect(approvedFoodWrites(plan(), { clearEmpty: true, allowEdited: false }).map((w) => w.id)).toEqual(['a', 'b']);
   });
   it('chữ sửa lúc duyệt vẫn phải qua bộ kiểm; sai một món thì không ghi món nào', () => {
     const items = plan();
     items[0]!.after.description = items[0]!.after.description.replace('Đã làm sạch, bỏ đầu.', 'Bổ dưỡng, tốt cho tim mạch.');
-    expect(() => approvedFoodWrites(items, { clearEmpty: false })).toThrow(/suc-khoe/);
+    expect(() => approvedFoodWrites(items, { clearEmpty: false, allowEdited: true })).toThrow(/suc-khoe/);
   });
-  it('mô tả ngắn có hứa hẹn cũng bị chặn; món ngoài gian cdl- bị từ chối', () => {
+  it('chữ khác bản máy soạn thì phải có cờ riêng, vì không bộ lọc nào bắt được mọi câu bịa', () => {
     const items = plan();
-    items[0]!.after.shortDesc = 'Thu hoạch từ nhà vườn Đà Lạt';
-    expect(() => approvedFoodWrites(items, { clearEmpty: false })).toThrow(/nguon-goc/);
+    items[0]!.after.description = items[0]!.after.description.replace('bỏ đầu', 'bỏ đầu, giữ da');
+    expect(() => approvedFoodWrites(items, { clearEmpty: false, allowEdited: false })).toThrow(/sửa tay/);
+    expect(approvedFoodWrites(items, { clearEmpty: false, allowEdited: true })).toHaveLength(1);
+  });
+  it('mô tả ngắn sửa tay bị soát đủ: nguồn gốc, hạn dùng, số lạ', () => {
+    const items = plan();
+    items[0]!.after.shortDesc = 'Thu hoạch từ nhà vườn, dùng trong 24 giờ, 999g mỗi con';
+    expect(() => approvedFoodWrites(items, { clearEmpty: false, allowEdited: true })).toThrow(/nguon-goc.*han-dung.*so-la/);
+  });
+  it('món ngoài gian cdl- bị từ chối', () => {
     const other = plan();
     other[0]!.slug = 'nuoc-rua-chen';
-    expect(() => approvedFoodWrites(other, { clearEmpty: false })).toThrow(/cdl-/);
+    expect(() => approvedFoodWrites(other, { clearEmpty: false, allowEdited: false })).toThrow(/cdl-/);
+  });
+  it('lùi: đảo đúng những món đã đổi, trả nguyên chữ cũ, không qua bộ kiểm chữ', () => {
+    const items = plan();
+    const back = foodRollbackWrites(items);
+    expect(back.map((b) => b.id)).toEqual(['a', 'b']);
+    expect(back[0]).toMatchObject({ before: items[0]!.after, after: { description: TEMPLATE, shortDesc: SHORT } });
   });
 });
 

@@ -229,8 +229,10 @@ function dropNameEcho(text: string, name: string): string {
 function ownText(p: Pick<ProductDetail, 'name' | 'shortDesc' | 'description'>): string {
   const short = plainText(p.shortDesc);
   if (short) return short;
-  const highlights = plainText(parseDescriptionSections(p.description)?.highlights).replace(/\s+/g, ' ');
-  return highlights ? `${p.name}. ${highlights}` : plainText(p.description);
+  const sections = parseDescriptionSections(p.description);
+  if (!sections) return plainText(p.description);
+  const highlights = plainText(sections.highlights).replace(/\s+/g, ' ');
+  return !highlights || highlights.toLowerCase().startsWith(p.name.trim().toLowerCase()) ? highlights : `${p.name}. ${highlights}`;
 }
 
 /** Mô tả gốc và trần độ dài của nó: `metaDesc` đã duyệt, rồi mô tả ngắn, rồi mô tả đầy đủ (chuỗi rỗng từ Pancake không rơi xuống `??`), cuối cùng dựng từ tên + nhãn. */

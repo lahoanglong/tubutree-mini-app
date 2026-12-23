@@ -2,7 +2,9 @@ import {
   claimsIn,
   composeDescriptionSections,
   DESCRIPTION_SECTION_KEYS,
+  DESCRIPTION_SECTION_TITLES,
   normalizeCopyText,
+  normalizePlainCopyText,
   parseDescriptionSections,
   splitSentences,
   type DescriptionFaq,
@@ -151,13 +153,12 @@ export function draftFoodDescription(rawName: string, opts: { storage?: string |
 
   const lines: string[] = [];
   const faq: DescriptionFaq[] = [];
-  const ingredients: string[] = [];
   const derive = (s: string): string => {
     out.derived.push(s);
     return s;
   };
 
-  if (FRESH_CODE.test(name)) lines.push('Hàng tươi, không cấp đông.');
+  if (FRESH_CODE.test(name) && !word('đông lạnh|luộc').test(name)) lines.push('Hàng tươi, không cấp đông.');
 
   const carton = CARTON.exec(name);
   const star = STAR.exec(name);
@@ -243,42 +244,70 @@ export function draftFoodDescription(rawName: string, opts: { storage?: string |
   }
 
   const protein = /(\d+)\s*độ đạm/iu.exec(name);
-  if (protein) ingredients.push(`Độ đạm: ${protein[1]}.`);
-  if (word('không đường').test(name)) ingredients.push('Không đường.');
-  else if (word('có đường').test(name)) ingredients.push('Có đường.');
+  if (protein) lines.push(`Độ đạm: ${protein[1]}.`);
+  if (word('không đường').test(name)) lines.push('Không đường.');
+  else if (word('có đường').test(name)) lines.push('Có đường.');
+  // Độ đạm, đường và cách dùng nằm trong Điểm nổi bật chứ không mở mục riêng: đề mục Thành phần có chữ "Chứng nhận an toàn", còn mục Hướng dẫn sử dụng
+  // làm trang sản phẩm tự thêm "Hạn dùng: In trên bao bì" (`pdpQuickSpecs`), sai với thịt, rau cân ký.
+  const usage = USAGE.find(([re]) => re.test(name))?.[1];
+  if (usage) lines.push(usage);
 
-  let storage = '';
-  if (opts.storage) {
-    const kept: string[] = [];
-    for (const s of splitSentences(normalizeCopyText(opts.storage).replace(/^#+\s*/gm, '')).map((x) => x.trim()).filter(Boolean)) {
-      if (claimProblems(s).length > 0) out.dropped.push(s);
-      else kept.push(s);
-    }
-    storage = kept.join(' ');
-  }
-
-  const parts = { highlights: lines.join('\n'), ingredients: ingredients.join('\n'), usage: USAGE.find(([re]) => re.test(name))?.[1] ?? '', storage, faq };
-  const text = composeDescriptionSections(parts);
+  const storage = erpStorage(opts.storage);
+  out.dropped.push(...storage.dropped);
+  const text = composeDescriptionSections({ highlights: lines.join('\n'), storage: storage.lines.join('\n'), faq });
   return parseDescriptionSections(text) ? { ...out, text } : { ...out, derived: [] };
 }
 
-export type FoodProblemCode = 'suc-khoe' | 'chung-nhan' | 'nguon-goc' | 'han-dung' | 'so-la' | 'muc-rong' | 'thieu-muc';
+/** Ghi chú cho kho hay mua hàng lẫn trong cột ERP, cùng ý với `looksInternalOnly` bên ERP. */
+const INTERNAL_NOTE = word('ncc|nhà cung cấp|giá vốn|hao hụt|wo|đặt trước|nội bộ|qc|soạn hàng|nhập kho|xuất kho|tồn kho|chợ đầu mối|thu mua|po|không đạt|trả (?:lại )?hàng|cảnh báo');
+/** Dấu trừ đứng trước chữ số là nhiệt độ âm ("-18°C"), không phải gạch đầu dòng. */
+const BULLET = /^(?:#+|[-+•*·–]+)(?:\s+|(?=[^\d\s]))/;
+
+/** Cột bảo quản của ERP lấy từ sheet nên có thể nhiều dòng, có gạch đầu dòng. Giữ nguyên chữ từng dòng; bỏ ghi chú nội bộ và câu có tuyên bố. */
+function erpStorage(raw: string | null | undefined): { lines: string[]; dropped: string[] } {
+  const out = { lines: [] as string[], dropped: [] as string[] };
+  let header = '';
+  for (const l of normalizeCopyText(raw ?? '').split('\n')) {
+    const line = l.trim().replace(BULLET, '').trim();
+    if (!line) continue;
+    if (line.endsWith(':')) {
+      header = `${line} `;
+      continue;
+    }
+    const full = header + line;
+    header = '';
+    // "- 18°C": không rõ là gạch đầu dòng hay âm 18 độ.
+    if (INTERNAL_NOTE.test(full) || /^[-–]\s+\d+\s*°/.test(l.trim())) {
+      out.dropped.push(full);
+      continue;
+    }
+    const sentences = splitSentences(full).map((s) => s.trim()).filter(Boolean);
+    const kept = sentences.filter((s) => claimProblems(s).length === 0);
+    out.dropped.push(...sentences.filter((s) => !kept.includes(s)));
+    if (kept.length > 0) out.lines.push(kept.join(' '));
+  }
+  return out;
+}
+
+export type FoodProblemCode = 'suc-khoe' | 'chung-nhan' | 'nguon-goc' | 'han-dung' | 'so-la' | 'muc-rong' | 'thieu-muc' | 'de-muc-la';
 export interface FoodDescriptionProblem {
   code: FoodProblemCode;
   detail: string;
 }
 
 /** Hứa hẹn sức khoẻ hay gặp ở đồ ăn mà `MEDICAL_CLAIMS` (viết cho mỹ phẩm, tẩy rửa) chưa có. */
-const HEALTH = /sức kho[ẻẽ]|sức khỏe|bổ dưỡng|bồi bổ|bổ máu|(?<!\p{L})mát gan|thanh nhiệt|giải nhiệt|giải độc|thanh lọc|tăng cường|đề kháng|miễn dịch|tim mạch|tiêu hoá|tiêu hóa|huyết áp|cholesterol|giảm cân|giữ dáng|đẹp da|chống lão hoá|chống lão hóa|chống oxy|vitamin|collagen|dinh dưỡng|lành mạnh|tốt cho/iu;
-const ORIGIN = /nguồn gốc|xuất xứ|nhập khẩu|chính hãng|nhà vườn|nông trại|trang trại|vùng nguyên liệu|thu hoạch|đánh bắt|đà lạt|vietgap|globalgap/iu;
-const SHELF_LIFE = /hạn (?:sử )?dùng|dùng (?:\p{L}+ ){0,3}trong|°\s*c|(?<!\p{L})độ c(?!\p{L})|\d\s*(?:ngày|giờ|tuần|tháng|năm)(?!\p{L})/iu;
+const HEALTH = /khoẻ|khỏe|giàu \p{L}|bổ dưỡng|bồi bổ|bổ máu|(?<!\p{L})mát gan|thanh nhiệt|giải nhiệt|giải độc|thanh lọc|tăng cường|đề kháng|miễn dịch|tim mạch|tiêu hoá|tiêu hóa|huyết áp|cholesterol|giảm cân|giữ dáng|đẹp da|chống lão hoá|chống lão hóa|chống oxy|vitamin|collagen|dinh dưỡng|lành mạnh|tốt cho/iu;
+const ORIGIN = /nguồn gốc|xuất xứ|nhập khẩu|chính hãng|nhà vườn|nông trại|trang trại|vùng nguyên liệu|thu hoạch|đánh bắt|đà lạt|phú quốc|lý sơn|sản xuất (?:tại|ở)|hàng (?:nhật|hàn|thái|mỹ|úc|pháp|đức|trung quốc|việt|ngoại)(?!\p{L})|vietgap|globalgap/iu;
+const NO_ADDITIVE = /không (?:có |chứa |dùng )?(?:chất|hoá chất|hóa chất|phụ gia)|hữu cơ|organic/iu;
+const SHELF_LIFE = /hạn (?:sử )?dùng|dùng (?:\p{L}+ ){0,3}trong|để được|(?<!\p{L})(?:một|hai|ba|bốn|năm|sáu|bảy|tám|chín|mười|vài) (?:ngày|giờ|tuần|tháng|năm)(?!\p{L})|°\s*c|(?<!\p{L})độ c(?!\p{L})|\d\s*(?:ngày|giờ|tuần|tháng|năm)(?!\p{L})/iu;
 
 function claimProblems(text: string): FoodDescriptionProblem[] {
   const out: FoodDescriptionProblem[] = [];
   const claims = claimsIn(text, 'strict');
   const health = HEALTH.exec(text);
   if (health || claims.includes('medical')) out.push({ code: 'suc-khoe', detail: health?.[0] ?? 'công dụng y tế' });
-  if (claims.some((c) => c !== 'medical')) out.push({ code: 'chung-nhan', detail: claims.join(', ') });
+  const additive = NO_ADDITIVE.exec(text);
+  if (additive || claims.some((c) => c !== 'medical')) out.push({ code: 'chung-nhan', detail: additive?.[0] ?? claims.join(', ') });
   const origin = ORIGIN.exec(text);
   if (origin) out.push({ code: 'nguon-goc', detail: origin[0] });
   return out;
@@ -286,32 +315,52 @@ function claimProblems(text: string): FoodDescriptionProblem[] {
 
 const numbersIn = (s: string): number[] => [...s.normalize('NFC').replace(/(\d)\s*kg(\d)(?!\d)/giu, '$1.$2kg').matchAll(/\d+(?:[.,]\d+)?/g)].map((m) => toNum(m[0]));
 
-/** Cửa cuối trước khi ghi: chặn mục rỗng, hứa sức khoẻ, chứng nhận, nguồn gốc, hạn dùng và mọi con số không có trong nguồn. Rỗng = đạt. */
-export function checkFoodDescription(raw: string, source: { name: string; storage?: string | null; derived: readonly string[] }): FoodDescriptionProblem[] {
+interface FoodSource {
+  name: string;
+  storage?: string | null;
+  derived: readonly string[];
+}
+
+/** Soát chữ không kể cấu trúc: tuyên bố, hạn dùng, số lạ. Dòng chép nguyên từ cột bảo quản ERP được nói nhiệt độ và số ngày. */
+function wordingProblems(body: string, source: FoodSource): FoodDescriptionProblem[] {
+  const out = claimProblems(body);
+  const fromErp = new Set(erpStorage(source.storage).lines);
+  const own = body.split('\n').filter((l) => !fromErp.has(l.trim())).join('\n');
+  const shelf = SHELF_LIFE.exec(own);
+  if (shelf) out.push({ code: 'han-dung', detail: shelf[0] });
+  const known = new Set([1, ...numbersIn(source.name), ...source.derived.flatMap(numbersIn)]);
+  const strange = numbersIn(own).filter((n) => !known.has(n));
+  if (strange.length > 0) out.push({ code: 'so-la', detail: strange.join(', ') });
+  return out;
+}
+
+const STANDARD_TITLES: ReadonlySet<string> = new Set(Object.values(DESCRIPTION_SECTION_TITLES));
+
+/**
+ * Cửa cuối trước khi ghi: chặn mục rỗng, hứa sức khoẻ, chứng nhận, nguồn gốc, hạn dùng và mọi con số không có trong nguồn. Rỗng = đạt.
+ * Danh sách từ cấm không thể đủ cho chữ người sửa tay, nên `approvedFoodWrites` còn đòi cờ riêng khi chữ khác bản máy soạn.
+ */
+export function checkFoodDescription(raw: string, source: FoodSource): FoodDescriptionProblem[] {
   const out: FoodDescriptionProblem[] = [];
-  const text = raw.normalize('NFC');
+  const text = normalizePlainCopyText(raw);
   const sections = parseDescriptionSections(text);
   const chunks = text.split(/^##\s+/m).slice(1);
   for (const c of chunks) {
     const [title = '', ...body] = c.split('\n');
-    if (body.join('').trim() === '') out.push({ code: 'muc-rong', detail: title.trim() });
+    if (!/[\p{L}\d]/u.test(body.join(''))) out.push({ code: 'muc-rong', detail: title.trim() });
   }
+  const isHeading = (l: string) => /^\s*#/.test(l);
+  const isStandard = (l: string) => STANDARD_TITLES.has(l.replace(/^##\s+/, '').trim());
+  const lines = text.split('\n');
+  const foreign = lines.filter((l) => isHeading(l) && !isStandard(l));
+  if (foreign.length > 0) out.push({ code: 'de-muc-la', detail: foreign.join(', ') });
   const asked = (text.match(/^Hỏi\s*:/gim) ?? []).length;
   if (sections && asked !== sections.faq.length) out.push({ code: 'muc-rong', detail: 'câu hỏi thiếu câu đáp' });
   const filled = sections ? DESCRIPTION_SECTION_KEYS.filter((k) => sections[k].length > 0).length : 0;
   if (filled < 2) out.push({ code: 'thieu-muc', detail: `có ${filled} mục` });
 
   // Tên đề mục chuẩn có chữ "Chứng nhận an toàn" nên phải bỏ trước khi tìm tuyên bố.
-  const body = text.replace(/^##\s+.*$/gm, '');
-  out.push(...claimProblems(body));
-
-  const storage = source.storage ? normalizeCopyText(source.storage) : '';
-  const own = splitSentences(sections?.storage ?? '').map((s) => s.trim()).filter((s) => s && storage.includes(s)).reduce((acc, s) => acc.replace(s, ' '), body);
-  const shelf = SHELF_LIFE.exec(own);
-  if (shelf) out.push({ code: 'han-dung', detail: shelf[0] });
-  const known = new Set([1, ...numbersIn(source.name), ...source.derived.flatMap(numbersIn)]);
-  const strange = numbersIn(own).filter((n) => !known.has(n));
-  if (strange.length > 0) out.push({ code: 'so-la', detail: strange.join(', ') });
+  out.push(...wordingProblems(lines.filter((l) => !isHeading(l) || !isStandard(l)).join('\n'), source));
   return out;
 }
 
@@ -363,6 +412,12 @@ export function isTemplateDescription(raw: string): boolean {
   });
 }
 
+/** Mô tả ngắn sau khi soạn: câu mẫu ("… Chợ Deli — <câu mẫu>") thì null, vì chép Điểm nổi bật sang sẽ hiện hai lần trên trang; chữ người viết thì giữ. */
+function keptShortDesc(shortDesc: string | null): string | null {
+  const m = /^[^—\n]+ Chợ Deli — ([^\n]+)$/u.exec((shortDesc ?? '').normalize('NFC').trim());
+  return !shortDesc?.trim() || (m && TEMPLATE_BODIES.has(m[1]!)) ? null : shortDesc;
+}
+
 /** `du`: đủ 5 mục. `thieu`: có 2–4 mục có nguồn. `khong-du-nguon`: để trống. `giu-nguyen`: chữ người viết, không đụng. */
 export type FoodDescriptionStatus = 'du' | 'thieu' | 'khong-du-nguon' | 'giu-nguyen';
 interface FoodCopy {
@@ -383,32 +438,46 @@ export interface FoodDescriptionItem {
   conflict: string | null;
   dropped: string[];
 }
-/** Gắn cột bảo quản của ERP theo SKU `CDL-` + 8 ký tự cuối của `Product.id`. Trùng đuôi thì không biết là món nào, nên không gắn. */
+
+/**
+ * Gắn cột bảo quản của ERP theo SKU: `CDL-<Product.id>` (bộ đồng bộ đối tác ghi) hoặc `CDL-` + 8 ký tự cuối của id (lần nhập đầu).
+ * Trùng đuôi thì không biết là món nào, nên không gắn.
+ */
 export function attachErpStorage(rows: readonly FoodDescriptionRow[], erp: readonly { id: string; storage: string | null }[]): FoodDescriptionRow[] {
   const bySku = new Map<string, string | null>();
   for (const p of erp) {
     const sku = `CDL-${p.id.slice(-8).toUpperCase()}`;
     bySku.set(sku, bySku.has(sku) ? null : p.storage);
+    bySku.set(`CDL-${p.id.toUpperCase()}`, p.storage);
   }
   return rows.map((r) => ({ ...r, storage: (r.sku && bySku.get(r.sku.toUpperCase())) || null }));
 }
 
 /**
  * Những dòng được ghi từ tệp chủ đã duyệt. Kiểm lại từng món vì chữ có thể được sửa tay lúc duyệt; một món sai thì ném lỗi, không ghi món nào.
- * `clearEmpty`: cho phép xoá câu mẫu ở món không đủ nguồn (trang không còn khối mô tả).
+ * `clearEmpty`: cho phép xoá câu mẫu ở món không đủ nguồn (trang không còn khối mô tả). `allowEdited`: cho phép chữ khác bản máy soạn; chữ đó vẫn qua
+ * bộ kiểm, nhưng người đặt cờ phải tự đọc lại vì bộ kiểm chỉ bắt được từ đã biết.
  */
-export function approvedFoodWrites(items: readonly FoodDescriptionItem[], opts: { clearEmpty: boolean }): FoodDescriptionItem[] {
+export function approvedFoodWrites(items: readonly FoodDescriptionItem[], opts: { clearEmpty: boolean; allowEdited: boolean }): FoodDescriptionItem[] {
   const todo = items.filter((i) => i.changed && i.status !== 'giu-nguyen' && (i.after.description !== '' || opts.clearEmpty));
   const bad: string[] = [];
   for (const i of todo) {
     if (!i.slug.startsWith('cdl-')) bad.push(`${i.slug}: không phải món cdl-`);
-    const { derived } = draftFoodDescription(i.name, { storage: i.storage });
-    const problems = i.after.description === '' ? [] : checkFoodDescription(i.after.description, { name: i.name, storage: i.storage, derived });
-    if (i.after.shortDesc) problems.push(...claimProblems(i.after.shortDesc.normalize('NFC')));
+    const { text, derived } = draftFoodDescription(i.name, { storage: i.storage });
+    const source: FoodSource = { name: i.name, storage: i.storage, derived };
+    const problems = i.after.description === '' ? [] : checkFoodDescription(i.after.description, source);
+    const shortEdited = i.after.shortDesc !== keptShortDesc(i.before.shortDesc);
+    if (shortEdited && i.after.shortDesc) problems.push(...wordingProblems(normalizePlainCopyText(i.after.shortDesc), source));
+    if (!opts.allowEdited && (shortEdited || i.after.description !== text)) bad.push(`${i.slug}: chữ đã sửa tay, khác bản máy soạn`);
     if (problems.length > 0) bad.push(`${i.slug}: ${problems.map((p) => `${p.code} (${p.detail})`).join('; ')}`);
   }
   if (bad.length > 0) throw new Error(`Tệp duyệt có ${bad.length} món không qua bộ kiểm, chưa ghi gì:\n${bad.join('\n')}`);
   return todo;
+}
+
+/** Bản lùi của một tệp đã ghi: trả chữ cũ cho mọi món đã đổi. Không qua bộ kiểm vì chữ cũ chính là câu mẫu; chỉ khớp khi DB còn đúng chữ đã ghi. */
+export function foodRollbackWrites(items: readonly FoodDescriptionItem[]): Pick<FoodDescriptionItem, 'id' | 'slug' | 'name' | 'before' | 'after'>[] {
+  return items.filter((i) => i.changed && i.slug.startsWith('cdl-')).map((i) => ({ id: i.id, slug: i.slug, name: i.name, before: i.after, after: i.before }));
 }
 
 export interface FoodDescriptionPlan {
@@ -424,16 +493,15 @@ export function planFoodDescriptions(rows: readonly FoodDescriptionRow[]): FoodD
       const s = parseDescriptionSections(text);
       return DESCRIPTION_SECTION_KEYS.filter((k) => !s || s[k].length === 0);
     };
-    const ours = isTemplateDescription(r.description) || r.description === draftFoodDescription(r.name).text;
+    const draft = draftFoodDescription(r.name, { storage: r.storage });
+    const ours = isTemplateDescription(r.description) || r.description === draft.text || r.description === draftFoodDescription(r.name).text;
     if (!ours) return { ...base, status: 'giu-nguyen', missing: missingOf(r.description), after: before, changed: false, conflict: null, dropped: [] };
 
-    const draft = draftFoodDescription(r.name, { storage: r.storage });
     if (draft.text) {
       const problems = checkFoodDescription(draft.text, { name: r.name, storage: r.storage, derived: draft.derived });
       if (problems.length > 0) throw new Error(`Bản soạn của ${r.slug} không qua bộ kiểm: ${problems.map((p) => `${p.code} (${p.detail})`).join('; ')}`);
     }
-    // Mô tả ngắn cũng là câu mẫu; để null thay vì chép Điểm nổi bật, vì trang sản phẩm vẽ cả hai cạnh nhau.
-    const after: FoodCopy = { shortDesc: null, description: draft.text };
+    const after: FoodCopy = { shortDesc: keptShortDesc(r.shortDesc), description: draft.text };
     const missing = missingOf(draft.text);
     return {
       ...base,
