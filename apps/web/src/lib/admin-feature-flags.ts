@@ -766,6 +766,16 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Ngừng quét đêm. Kết quả lượt quét gần nhất vẫn giữ, admin vẫn bấm "Quét ngay" được.',
   },
   {
+    key: 'catalog.merchant_feed_enabled',
+    group: 'ops',
+    label: 'Danh sách sản phẩm cho quảng cáo mua sắm',
+    description:
+      'Mở trang tubutree.com/feed/san-pham.xml theo khuôn Google Merchant (Meta đọc được): tên, giá, giá giảm, còn hàng, ảnh, thương hiệu. Chỉ hàng Tubu; không có khu Thực phẩm, khu Hoa, bia rượu, món thiếu ảnh hay giá.',
+    fallback: false,
+    onWarning: 'Ai có đường dẫn cũng xem được danh sách này. Google và Meta chỉ đọc sau khi bạn tự nộp đường dẫn vào tài khoản quảng cáo. Giá và tồn chậm tối đa khoảng 20 phút. Danh sách chưa có giá Giờ vàng, nên món đang Giờ vàng có thể bị Google từ chối vì lệch giá.',
+    offWarning: 'Trang trả 404 trong tối đa 15 phút. Nếu đã nộp cho Google hay Meta, quảng cáo mua sắm có thể ngừng.',
+  },
+  {
     key: 'commerce.freeship_booster_enabled',
     group: 'checkout',
     label: 'Dải "Thêm 1 món nhỏ để đủ Miễn phí giao hàng" ở giỏ',

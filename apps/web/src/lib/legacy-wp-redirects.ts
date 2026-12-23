@@ -294,7 +294,8 @@ const WP_BLOG_PATTERNS: readonly RegExp[] = [
   /^\/wp-content\/(?!uploads(?:\/|$)).+/,
   /^\/wp-includes\/./,
   /^\/wp-json(?:\/|$)/,
-  /^\/(?:comments\/)?feed(?:\/|$)/,
+  // `/feed/san-pham.xml` là feed quảng cáo của web này. Hai vhost trong `ops/` chừa cùng đường đó.
+  /^\/(?!feed\/san-pham\.xml$)(?:comments\/)?feed(?:\/|$)/,
 ];
 
 /** Đích Cẩm nang của bài đã chuyển, kể cả đường con (`/feed`, `/amp`); `undefined` = bài còn ở blog. */

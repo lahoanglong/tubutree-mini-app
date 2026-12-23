@@ -111,6 +111,8 @@
     # tháng ở đây sẽ bắt bài đã dời đi vòng qua blog.
     # Sitemap Rank Math (/sitemap_index.xml, /post-sitemap1.xml...) cố ý KHÔNG nằm ở đây để middleware Next chuyển 301 về /sitemap.xml của web mới.
     RewriteEngine On
+    # /feed/san-pham.xml là feed quảng cáo của web mới (Google Merchant, Meta), phải tới Next.
+    RewriteCond %{REQUEST_URI} !^/feed/san-pham\.xml$
     RewriteRule ^/((?:blog|feed|comments/feed)(?:/.*[^/])?)/*$ https://blog.tubutree.com/$1/ [R=301,L]
     RewriteRule ^/((?:category|tag|author)/(?:.*[^/]))/*$ https://blog.tubutree.com/$1/ [R=301,L]
     RewriteRule ^/wp-json/*$ https://blog.tubutree.com/wp-json/ [R=301,L]
