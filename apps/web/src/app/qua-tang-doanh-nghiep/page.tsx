@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation';
 import { getPublicConfig } from '@tubutree/app-core/api/config';
 import { JsonLd } from '@/components/seo/json-ld';
 import { ApiUnavailableError } from '@/lib/api';
-import { createServerHttp } from '@/lib/core-http-server';
+import { ApiNotFoundError, createServerHttp } from '@/lib/core-http-server';
 import { staticPageJsonLd, staticPageMetadata } from '@/lib/page-seo';
 import { CorporateGiftsView } from './corporate-gifts-view';
 
@@ -20,7 +20,7 @@ async function loadTiers() {
   try {
     return (await getPublicConfig(createServerHttp({ revalidate })))?.b2bGifting?.tiers ?? null;
   } catch (e) {
-    if (e instanceof ApiUnavailableError && process.env.NEXT_PHASE === 'phase-production-build') return null;
+    if (e instanceof ApiNotFoundError || (e instanceof ApiUnavailableError && process.env.NEXT_PHASE === 'phase-production-build')) return null;
     throw e;
   }
 }

@@ -40,11 +40,24 @@ describe('bảng chiết khấu quà doanh nghiệp', () => {
 });
 
 describe('biểu mẫu báo giá', () => {
-  it('số lượng chỉ giữ chữ số, kẹp trần 100.000', () => {
+  it('số lượng chỉ giữ chữ số', () => {
     expect(parseB2bQty('1.200')).toBe(1200);
     expect(parseB2bQty('')).toBeNull();
     expect(parseB2bQty('abc')).toBeNull();
-    expect(parseB2bQty('9999999')).toBe(100000);
+  });
+
+  it('quá 100.000 phần: báo lỗi ở ô, không âm thầm gửi số khác số khách gõ', () => {
+    const errorFor = (raw: string) => b2bFormErrors({ company: 'Lá Xanh', phone: '0901234567', qty: parseB2bQty(raw) }, TIERS).quantity;
+    expect(errorFor('100.000')).toBeUndefined();
+    expect(errorFor('100.001')).toBe('Tối đa 100.000 phần quà');
+    expect(errorFor('500.000')).toBe('Tối đa 100.000 phần quà');
+    expect(errorFor('1000000')).toBe('Tối đa 100.000 phần quà');
+  });
+
+  it('mở trang quá 24 giờ vẫn gửi được: fillMs không vượt trần máy chủ nhận', async () => {
+    const { http, calls } = fakeHttp();
+    await submitB2bInquiry(http, { companyName: 'Lá Xanh', phone: '0901234567', quantity: 120, source: 'web', clientKey: 'k-0123456789abcdef', website: '', fillMs: 90_000_000 });
+    expect(calls[0]!.body).toMatchObject({ fillMs: 86_400_000 });
   });
 
   it('SĐT doanh nghiệp: di động hoặc số bàn, nhận +84 và dấu ngăn', () => {

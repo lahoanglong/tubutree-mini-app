@@ -72,7 +72,9 @@ export class B2bGiftingService {
       created = await this.prisma.$transaction(async (tx) => {
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`b2b-inquiry-phone:${dto.phone}`}))`;
         const recent = await tx.b2bInquiry.count({ where: { phone: dto.phone, createdAt: { gte: new Date(Date.now() - DAY_MS) } } });
-        if (recent >= B2B_PHONE_DAILY_CAP) throw new HttpException(PHONE_CAPPED, HttpStatus.TOO_MANY_REQUESTS);
+        if (recent >= B2B_PHONE_DAILY_CAP) {
+          throw new HttpException({ statusCode: 429, error: 'Too Many Requests', code: 'B2B_PHONE_DAILY_LIMIT', message: PHONE_CAPPED }, HttpStatus.TOO_MANY_REQUESTS);
+        }
         return tx.b2bInquiry.create({
           data: {
             clientKey: dto.clientKey,

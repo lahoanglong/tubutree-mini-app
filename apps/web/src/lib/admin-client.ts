@@ -2229,6 +2229,7 @@ export type InboxKey =
   | 'merchantToSettle'
   | 'merchantPayoutsPending'
   | 'dealerApplications'
+  | 'b2bInquiries'
   | 'dealerClaims'
   | 'dealerClaimsToPay'
   | 'dealerCreditReported'

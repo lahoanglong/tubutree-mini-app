@@ -198,7 +198,7 @@ export function CorporateGiftsView({ tiers }: { tiers: readonly B2bGiftingTier[]
               </p>
             )}
             <div className="hidden md:block">
-              <Button loading={busy} onPress={() => void submit()}>
+              <Button type="submit" loading={busy}>
                 {fillB2b('b2b.submit')}
               </Button>
             </div>

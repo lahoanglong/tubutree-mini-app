@@ -403,6 +403,7 @@ export default function AdminPage() {
       merchantToSettle: 'merchantFulfilment',
       merchantPayoutsPending: 'merchantFulfilment',
       dealerApplications: 'dealers',
+      b2bInquiries: 'b2bInquiries',
       dealerClaims: 'dealerClaims',
       dealerClaimsToPay: 'dealerClaims',
       dealerCreditReported: 'dealerAccounts',

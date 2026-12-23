@@ -25,6 +25,7 @@ export const B2B_COPY: Record<string, string> = {
   'b2b.err.company': 'Nhập tên công ty',
   'b2b.err.phone': 'Số điện thoại chưa đúng',
   'b2b.err.quantity': 'Đặt từ {n} phần quà',
+  'b2b.err.quantityMax': 'Tối đa {n} phần quà',
   'b2b.err.send': 'Chưa gửi được, bạn thử lại sau ít phút',
   'b2b.done.title': 'Tubu đã nhận yêu cầu',
   'b2b.done.body': 'Tubu gọi lại trong giờ làm việc để báo giá giảm {pct}%.',

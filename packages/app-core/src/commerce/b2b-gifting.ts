@@ -32,12 +32,13 @@ export function b2bTierRows(tiers: readonly B2bGiftingTier[], qty: number | null
   });
 }
 
-/** Số phần quà khách gõ: chỉ giữ chữ số (bỏ dấu chấm nghìn), rỗng là null, kẹp ở trần máy chủ nhận. */
+/** Số phần quà khách gõ: chỉ giữ chữ số (bỏ dấu chấm nghìn), rỗng là null. Vượt trần thì giữ nguyên để ô báo lỗi, không tự đổi số của khách. */
 export function parseB2bQty(raw: string): number | null {
-  const digits = raw.replace(/\D/g, '').slice(0, 6);
-  if (digits === '') return null;
-  return Math.min(Number(digits), B2B_GIFTING_MAX_QTY);
+  const digits = raw.replace(/\D/g, '');
+  return digits === '' ? null : Number(digits);
 }
+
+const overMaxText = () => fillB2b('b2b.err.quantityMax', { n: B2B_GIFTING_MAX_QTY.toLocaleString('vi-VN') });
 
 export type B2bField = 'company' | 'phone' | 'quantity';
 
@@ -49,11 +50,13 @@ export function b2bFormErrors(v: { company: string; phone: string; qty: number |
   if (!parseB2bPhone(v.phone)) e.phone = fillB2b('b2b.err.phone');
   const min = b2bGiftingMinQty(tiers);
   if (v.qty === null || v.qty < min) e.quantity = fillB2b('b2b.err.quantity', { n: min });
+  else if (v.qty > B2B_GIFTING_MAX_QTY) e.quantity = overMaxText();
   return e;
 }
 
 /** Dòng gợi ý dưới ô số lượng: mức giảm khớp số đang gõ, chưa đủ bậc đầu thì nhắc số tối thiểu. */
 export function b2bQtyHint(tiers: readonly B2bGiftingTier[], qty: number | null): string {
+  if (qty !== null && qty > B2B_GIFTING_MAX_QTY) return overMaxText();
   const tier = qty === null ? null : b2bGiftingTierFor(tiers, qty);
   if (qty !== null && tier) return fillB2b('b2b.qtyPreview', { n: qty, pct: tier.discountPct });
   return fillB2b('b2b.qtyHint', { n: b2bGiftingMinQty(tiers) });

@@ -16,6 +16,7 @@ vi.mock('@/lib/core-http-server', async (importOriginal) => ({
 }));
 
 import { ApiUnavailableError } from '@/lib/api';
+import { ApiNotFoundError } from '@/lib/core-http-server';
 import CorporateGiftsPage, { generateMetadata } from './page';
 
 const TIERS = [
@@ -42,6 +43,19 @@ describe('/qua-tang-doanh-nghiep', () => {
     await expect(CorporateGiftsPage()).rejects.toBeInstanceOf(ApiUnavailableError);
     vi.stubEnv('NEXT_PHASE', 'phase-production-build');
     await expect(CorporateGiftsPage()).rejects.toThrow('NEXT_NOT_FOUND');
+  });
+
+  it('image API cũ chưa có /config/public lúc next build: dựng như đang tắt, không hỏng bản build', async () => {
+    mocks.get.mockRejectedValue(new ApiNotFoundError('/config/public'));
+    vi.stubEnv('NEXT_PHASE', 'phase-production-build');
+    await expect(CorporateGiftsPage()).rejects.toThrow('NEXT_NOT_FOUND');
+  });
+
+  it('form có nút gửi thật để phím Enter gửi được', async () => {
+    mocks.get.mockResolvedValue({ b2bGifting: { tiers: TIERS } });
+    const box = document.createElement('div');
+    box.innerHTML = renderToStaticMarkup(await CorporateGiftsPage());
+    expect(box.querySelectorAll('form button[type="submit"]')).toHaveLength(1);
   });
 
   it('cờ bật: HTML máy chủ có ngay bảng 5/8/12/15% và canonical', async () => {

@@ -1085,6 +1085,7 @@ export const SHOP_COPY_MAX: Record<string, number | null> = {
   'b2b.err.company': 32,
   'b2b.err.phone': 32,
   'b2b.err.quantity': 32,
+  'b2b.err.quantityMax': 32,
   'b2b.err.send': 48,
   'b2b.done.title': 28,
   'b2b.done.body': 64,

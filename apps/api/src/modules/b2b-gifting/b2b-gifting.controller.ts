@@ -5,6 +5,7 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Public } from '../../common/decorators/public.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { OptionalJwtAuthGuard } from '../../common/guards/optional-jwt-auth.guard';
+import { anonymousIpTracker } from '../../common/throttle/throttle.config';
 import { B2bGiftingOpenGuard } from './b2b-gifting-open.guard';
 import { CreateB2bInquiryDto, ListB2bInquiriesQuery, UpdateB2bInquiryDto } from './b2b-gifting.dto';
 import { B2bGiftingService } from './b2b-gifting.service';
@@ -16,7 +17,7 @@ export class B2bGiftingController {
 
   @Public()
   @UseGuards(B2bGiftingOpenGuard, OptionalJwtAuthGuard)
-  @Throttle({ default: { ttl: 60_000, limit: 5 } })
+  @Throttle({ default: { ttl: 60_000, limit: 5, getTracker: anonymousIpTracker } })
   @Post('inquiries')
   @HttpCode(HttpStatus.OK)
   submit(@CurrentUser() user: JwtPayload | undefined, @Body() dto: CreateB2bInquiryDto) {

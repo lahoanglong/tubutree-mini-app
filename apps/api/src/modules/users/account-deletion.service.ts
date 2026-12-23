@@ -536,6 +536,7 @@ export class AccountDeletionService {
       where: { userId },
       data: { ownerName: ANONYMIZED_NAME, phone: '', address: '', cccdFrontUrl: '', cccdBackUrl: '', storeFrontUrl: null },
     });
+    await tx.b2bInquiry.updateMany({ where: { userId }, data: { companyName: ANONYMIZED_NAME, phone: '' } });
     // Gồm gian hàng trống tự tạo đã bị admin GỠ CHỦ khi giao họ gian hàng khác (không chủ, slug = mã giới thiệu của họ): vẫn mang tên, ảnh, kho của người này.
     await tx.storefront.updateMany({
       where: { OR: [{ ownerUserId: userId }, ...(refCode ? [{ ownerUserId: null, slug: { equals: refCode, mode: 'insensitive' as const } }] : [])] },

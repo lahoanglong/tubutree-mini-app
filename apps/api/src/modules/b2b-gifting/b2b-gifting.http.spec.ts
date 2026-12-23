@@ -5,6 +5,7 @@ import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { B2B_GIFTING_DEFAULT_TIERS } from '@tubutree/shared-types';
 import type { AddressInfo } from 'net';
+import { anonymousIpTracker } from '../../common/throttle/throttle.config';
 import { createValidationPipe } from '../../common/validation-pipe';
 import { PrismaService } from '../../prisma/prisma.service';
 import { SystemConfigService } from '../system-config/system-config.service';
@@ -83,6 +84,11 @@ describe('POST /b2b-gifting/inquiries qua HTTP', () => {
     cfg['b2b.gifting_enabled'] = true;
     expect((await send(valid(19))).status).toBe(400);
     expect(create).not.toHaveBeenCalled();
+  });
+
+  it('trần 5 lần/phút đếm theo IP, bỏ qua Bearer: xoay token khách không nhân được trần', () => {
+    expect(Reflect.getMetadata('THROTTLER:LIMITdefault', B2bGiftingController.prototype.submit)).toBe(5);
+    expect(Reflect.getMetadata('THROTTLER:TRACKERdefault', B2bGiftingController.prototype.submit)).toBe(anonymousIpTracker);
   });
 
   it('migration ghi cờ TẮT và đúng bảng mặc định trong mã', () => {

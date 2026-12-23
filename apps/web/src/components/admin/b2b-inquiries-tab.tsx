@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { B2B_INQUIRY_STATUSES, type B2bInquiryStatus } from '@tubutree/shared-types';
 import { B2B_INQUIRY_PAGE_SIZE, B2B_KIND_LABEL, B2B_STATUS_LABEL, listB2bInquiries, setB2bInquiryStatus } from '@/lib/admin-b2b-inquiries';
@@ -34,6 +34,10 @@ export function B2bInquiriesTab() {
   const rows = q.data?.data ?? [];
   const total = q.data?.meta.total ?? 0;
   const lastPage = Math.max(1, Math.ceil(total / B2B_INQUIRY_PAGE_SIZE));
+  const beyondLast = q.isSuccess && !q.isPlaceholderData && page > lastPage;
+  useEffect(() => {
+    if (beyondLast) setPage(lastPage);
+  }, [beyondLast, lastPage]);
 
   return (
     <section aria-label="Quà doanh nghiệp" className="space-y-3 rounded-card border border-stone-200 bg-stone-0 p-4 shadow-card">

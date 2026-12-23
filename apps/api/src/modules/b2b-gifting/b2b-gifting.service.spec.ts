@@ -104,6 +104,8 @@ describe('B2bGiftingService.submit', () => {
     const err = await svc.submit(dto(), null).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(HttpException);
     expect((err as HttpException).getStatus()).toBe(429);
+    // Web và Mini chỉ hiện lời máy chủ của 429 khi có `code`; thiếu thì khách thấy "thao tác hơi nhanh, đợi vài giây" và thử lại mãi.
+    expect((err as HttpException).getResponse()).toMatchObject({ statusCode: 429, code: 'B2B_PHONE_DAILY_LIMIT', message: expect.stringContaining('đã gửi đủ yêu cầu hôm nay') });
     expect(prisma.b2bInquiry.create).not.toHaveBeenCalled();
     await flush();
     expect(notifications.notify).not.toHaveBeenCalled();
