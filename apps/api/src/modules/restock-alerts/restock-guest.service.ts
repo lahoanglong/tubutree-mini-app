@@ -5,6 +5,7 @@ import { hashIp } from '../../common/ip-hash';
 import type { Env } from '../../config/env.validation';
 import { PrismaService } from '../../prisma/prisma.service';
 import { maskPhone } from '../auth/web-login/phone-otp.rules';
+import { deepestCategoryTrail } from '../catalog/category-scope';
 import { effectiveCategoryIds } from '../catalog/mss-enrichment';
 import { MSS_FLAG_KEYS } from '../integrations/mss/mss-flag-keys';
 import { SystemConfigService } from '../system-config/system-config.service';
