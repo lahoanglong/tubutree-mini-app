@@ -158,6 +158,30 @@ describe('NewCustomerGift: nhắc giỏ khách quay lại', () => {
     expect(row(await mount())!.textContent).toContain('Đã được miễn phí giao hàng');
   });
 
+  it('máy chủ báo giỏ ngoài khu giao: không hứa miễn phí giao, chỉ nói số món', async () => {
+    products.a = product('a', 250_000);
+    m.quote.mockResolvedValue({ subtotal: 250_000, comboDiscount: 0, shippingFee: null, total: null, shipTo: null, zoneHint: { code: 'X', zones: [], message: 'x' } });
+    put(['a', HOUR]);
+    const r = row(await mount())!;
+    expect(r.textContent).toContain('1 món trong giỏ');
+    expect(r.textContent).not.toContain('miễn phí');
+  });
+
+  it('giỏ hết sạch hàng: mở rồi gập chi tiết quà không dựng lại nút, con trỏ bàn phím ở nguyên', async () => {
+    products.a = product('a', 80_000, 0);
+    put(['a', HOUR]);
+    const c = await mount();
+    const btn = c.querySelector<HTMLButtonElement>('button[aria-expanded]')!;
+    btn.focus();
+    for (const expanded of ['true', 'false']) {
+      click(btn);
+      await flush(3);
+      expect(btn.isConnected).toBe(true);
+      expect(document.activeElement).toBe(btn);
+      expect(btn.getAttribute('aria-expanded')).toBe(expanded);
+    }
+  });
+
   it('bấm ẩn: trả lại Quà khách mới ngay, nhớ 7 ngày, ghi sự kiện', async () => {
     put(['a', HOUR]);
     const c = await mount();

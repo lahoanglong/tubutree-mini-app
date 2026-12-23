@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import type { PublicConfig } from '@tubutree/app-core/api/config';
-import { trackOncePerSession, trackPurchase } from '@/lib/analytics';
+import { trackOncePerSession } from '@/lib/analytics';
 import { guestCartOn } from './flag';
 import type { GuestCartLine } from './store';
 import { useGuestCartLines } from './use-guest-cart';
@@ -24,7 +24,7 @@ export function guestCartReminderDue(lines: readonly GuestCartLine[], now: numbe
   return lines.some((l) => now - l.addedAt > GUEST_CART_REMINDER_AFTER_MS);
 }
 
-export function reminderHidden(now: number): boolean {
+export function reminderHidden(now: number = Date.now()): boolean {
   try {
     const until = Number(window.localStorage.getItem(GUEST_CART_REMINDER_KEY));
     // Mốc xa hơn 7 ngày chỉ có khi đồng hồ máy bị vặn lùi hoặc dữ liệu hỏng: không để nó ẩn mãi.
@@ -62,7 +62,7 @@ export function trackReminderOrder(): void {
   } catch {
     return;
   }
-  trackPurchase('guest_cart_reminder', { action: 'ordered' });
+  trackOncePerSession('guest_cart_reminder_ordered', 'guest_cart_reminder', { action: 'ordered' });
 }
 
 /**
@@ -73,7 +73,7 @@ export function useGuestCartReminder(enabled: boolean): { due: boolean; hide: ()
   const lines = useGuestCartLines();
   const [openedAt] = useState(() => Date.now());
   const [hidden, setHidden] = useState(false);
-  const due = useMemo(() => enabled && guestCartReminderDue(lines, openedAt) && !reminderHidden(openedAt), [enabled, lines, openedAt]);
+  const due = useMemo(() => enabled && guestCartReminderDue(lines, openedAt) && !reminderHidden(), [enabled, lines, openedAt]);
   return {
     due: due && !hidden,
     hide: () => {

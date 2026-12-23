@@ -46,12 +46,15 @@ describe('nhắc giỏ khách quay lại', () => {
 
   it('đặt hàng sau khi thấy dòng nhắc: ghi một lần rồi thôi; chưa thấy dòng nhắc thì không ghi', () => {
     trackReminderOrder();
-    expect(track).not.toHaveBeenCalled();
+    expect(once).not.toHaveBeenCalled();
     trackReminderShown();
-    expect(once).toHaveBeenCalledWith('guest_cart_reminder', 'guest_cart_reminder', { action: 'shown' });
     trackReminderOrder();
     trackReminderOrder();
-    expect(track.mock.calls).toEqual([['guest_cart_reminder', { action: 'ordered' }]]);
+    // Cả hai đi qua trackOncePerSession với khoá riêng: nhiều đơn trong một phiên vẫn tính một, tỉ lệ không vượt 100%.
+    expect(once.mock.calls).toEqual([
+      ['guest_cart_reminder', 'guest_cart_reminder', { action: 'shown' }],
+      ['guest_cart_reminder_ordered', 'guest_cart_reminder', { action: 'ordered' }],
+    ]);
   });
 
   it('cần cả cờ nhắc lẫn cờ giỏ khách (tắt giỏ khách thì /gio-hang là tường đăng nhập)', () => {

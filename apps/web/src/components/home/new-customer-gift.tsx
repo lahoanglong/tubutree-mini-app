@@ -187,10 +187,9 @@ export function NewCustomerGift({ initialConfig, fallback }: { initialConfig?: P
   return (
     <section aria-label={reminderShown ? fillWebCopy('guestCart.reminder.region') : homeText.newGift.title}>
       <Card variant="flat" padding={0}>
-        {/* Khách đang mở xem quyền lợi thì không đổi hàng dưới tay họ. */}
-        {reminder.due && !expanded ? (
+        {reminder.due ? (
           <Suspense fallback={giftRow}>
-            <GuestCartReminder fallback={giftRow} onShownChange={setReminderShown} onHide={reminder.hide} />
+            <GuestCartReminder fallback={giftRow} paused={expanded} onShownChange={setReminderShown} onHide={reminder.hide} />
           </Suspense>
         ) : (
           giftRow

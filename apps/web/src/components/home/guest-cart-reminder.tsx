@@ -18,6 +18,7 @@ import { guestCheckoutOn } from '@/lib/guest-checkout/flag';
 import { useFlashListExpiry } from '@/lib/use-flash-expiry';
 import { useRunningFlash } from '@/lib/use-flash-sales';
 import { useFreeShipThreshold } from '@/lib/use-free-ship-threshold';
+import { useMediaQuery } from '@/lib/use-media-query';
 import { usePublicConfig } from '@/lib/use-public-config';
 
 const MAX_THUMBS = 3;
@@ -31,13 +32,15 @@ interface Summary {
   longNote: boolean;
 }
 
-// Màn hẹp bớt ảnh để câu mốc giao đủ hai dòng, không bị cắt số tiền. 22.5rem = 360, 27.5rem = 440.
-const thumbClass = (i: number) => (i > 0 ? 'max-[22.5rem]:hidden' : undefined);
-const thumbClassLong = (i: number) => (i > 0 ? 'max-[27.5rem]:hidden' : 'max-[22.5rem]:hidden');
+// Dưới 360 và dưới 440. Màn hẹp bớt ảnh để câu mốc giao đủ hai dòng, không bị cắt số tiền.
+const UNDER_360 = '(max-width: 22.49rem)';
+const UNDER_440 = '(max-width: 27.49rem)';
 
 export interface GuestCartReminderProps {
   /** Vẽ khi chưa có đủ số thật, hoặc giỏ không còn món mua được. */
   fallback: ReactNode;
+  /** Khách đang mở xem quyền lợi: giữ hàng quà, không đổi dưới tay họ. */
+  paused: boolean;
   /** Báo cho vỏ ngoài dòng nhắc đang hiện, để đổi tên vùng. */
   onShownChange: (shown: boolean) => void;
   onHide: () => void;
@@ -45,7 +48,8 @@ export interface GuestCartReminderProps {
 
 /**
  * `undefined` = đang chờ số; `null` = không có gì để nhắc. Cùng dữ liệu, cùng hàm tính với /gio-hang (`guestCartView`, `useGuestCartQuote`,
- * `freeshipProgress`) và cùng khoá đệm, nên hai nơi không lệch số và mở giỏ sau đó không tải lại.
+ * `freeshipProgress`) và cùng khoá đệm, nên mở giỏ sau đó không tải lại. `total` là tiền hàng đã trừ giảm giá,
+ * chưa gồm phí giao: "Tổng tạm tính" ở trang giỏ có thể cao hơn đúng phần phí đó.
  */
 function useSummary(): Summary | null | undefined {
   const lines = useGuestCartLines();
@@ -74,7 +78,8 @@ function useSummary(): Summary | null | undefined {
   // Hàng gian hàng tự giao không tính vào mốc Miễn phí giao hàng, như trang giỏ.
   const base = view.hasMerchant ? view.tubuSubtotal : view.subtotal;
   let note = fillWebCopy('guestCart.reminder.count', { n: ok.reduce((s, r) => s + r.quantity, 0) });
-  if (threshold !== null && base > 0) {
+  // Có món không giao tới địa chỉ gần nhất: trang giỏ nói rõ và cho đổi địa chỉ, ở đây chỉ tránh hứa miễn phí giao.
+  if (threshold !== null && base > 0 && !quote?.zoneHint) {
     const { reached, remaining } = freeshipProgress({ base, threshold });
     const scope = view.hasMerchant ? 'Tubu' : '';
     note = reached ? fillWebCopy(`guestCart.reminder.free${scope}`) : fillWebCopy(`guestCart.reminder.gap${scope}`, { price: formatVnd(remaining) });
@@ -83,12 +88,14 @@ function useSummary(): Summary | null | undefined {
 }
 
 /** Dòng nhắc giỏ, cao đúng `HOME_GIFT_HEIGHT` để thế chỗ hàng đầu của Quà khách mới mà không đẩy khối nào. */
-export function GuestCartReminder({ fallback, onShownChange, onHide }: GuestCartReminderProps) {
+export function GuestCartReminder({ fallback, paused, onShownChange, onHide }: GuestCartReminderProps) {
   const next = useSummary();
+  const under360 = useMediaQuery(UNDER_360);
+  const under440 = useMediaQuery(UNDER_440);
   // Khách thêm món ngay trên Trang chủ: giữ số cũ tới khi số mới về, không chớp về Quà khách mới.
   const [last, setLast] = useState<Summary | null>(null);
   if (next !== undefined && JSON.stringify(next) !== JSON.stringify(last)) setLast(next);
-  const shown = last !== null;
+  const shown = last !== null && !paused;
 
   useEffect(() => {
     onShownChange(shown);
@@ -96,11 +103,12 @@ export function GuestCartReminder({ fallback, onShownChange, onHide }: GuestCart
     return () => onShownChange(false);
   }, [shown, onShownChange]);
 
-  if (!last) return <>{fallback}</>;
+  if (!last || paused) return <>{fallback}</>;
+  const thumbs = last.longNote ? (under360 ? 0 : under440 ? 1 : MAX_THUMBS) : under360 ? 1 : MAX_THUMBS;
   return (
     <div data-testid="guest-cart-reminder" style={ROW}>
       <Link href="/gio-hang" onClick={() => trackPurchase('guest_cart_reminder', { action: 'open' })} className="tubu-press" style={LINK}>
-        <ProductThumbStack items={last.thumbs} size={THUMB} itemTestId="guest-cart-reminder-thumb" itemClassName={last.longNote ? thumbClassLong : thumbClass} />
+        {thumbs > 0 && <ProductThumbStack items={last.thumbs.slice(0, thumbs)} size={THUMB} itemTestId="guest-cart-reminder-thumb" />}
         <span style={{ flex: 1, minWidth: 0 }}>
           <Text variant="label" as="div" style={ONE_LINE}>
             {fillWebCopy('guestCart.reminder.title', { price: formatVnd(last.total) })}
@@ -134,7 +142,7 @@ const TWO_LINES: CSSProperties = { display: '-webkit-box', WebkitLineClamp: 2, W
 const CTA: CSSProperties = {
   flex: '0 0 auto',
   minWidth: 0,
-  paddingInline: 'var(--space-inline-md)',
+  paddingInline: 'var(--space-inline-sm)',
   borderRadius: 'var(--radius-control)',
   fontWeight: 600,
   display: 'inline-flex',
