@@ -76,12 +76,12 @@ afterEach(() => {
 });
 
 describe('ScanShopShelf', () => {
-  it('hỏi API bán chạy đúng món còn hàng; tối đa 6 thẻ, món hết hàng không xuất hiện; dòng quyền lợi theo cấu hình; ghi bước shelf', async () => {
+  it('hỏi API bán chạy đúng món còn hàng; tối đa 6 thẻ, món hết hàng không xuất hiện; dòng mời đăng nhập không nêu số tiền; ghi bước shelf', async () => {
     const c = await mount();
     expect(mocks.get).toHaveBeenCalledWith('/products', { query: expect.objectContaining({ sort: 'best_seller_30d', inStock: 'true' }) });
     expect(adds(c)).toHaveLength(6);
     expect(c.textContent).not.toContain('Món het');
-    expect(c.querySelector('[data-testid="scan-shop-offer"]')?.textContent).toContain('30.000đ');
+    expect(c.querySelector('[data-testid="scan-shop-offer"]')?.textContent).toBe('Đăng nhập Zalo để nhận ưu đãi thành viên');
     expect(steps()).toEqual(['shelf']);
   });
 
@@ -92,8 +92,8 @@ describe('ScanShopShelf', () => {
     expect(c.querySelector('[data-testid="scan-shop-offer"]')).toBeNull();
   });
 
-  it('ưu đãi khách mới tắt: không có dòng quyền lợi', async () => {
-    mocks.cfg = { ...mocks.cfg, newCustomer: { welcomeVoucher: { amount: 0, minOrder: 0 }, firstOrderFreeShip: { enabled: false, minSubtotal: 0 } } };
+  it('đăng nhập Zalo chưa mở: không có dòng mời', async () => {
+    mocks.cfg = { ...mocks.cfg, loginZaloFirst: false };
     expect((await mount()).querySelector('[data-testid="scan-shop-offer"]')).toBeNull();
   });
 

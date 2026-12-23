@@ -149,7 +149,7 @@ test('quét mã giả → kệ bán chạy → có hàng trong giỏ → đặt 
   await expect(shelf).toBeVisible({ timeout: 20_000 });
   await expect(shelf.getByRole('button', { name: /^Thêm .* vào giỏ/ })).toHaveCount(6);
   await expect(page.getByText('Món đã hết hàng')).toHaveCount(0);
-  await expect(page.getByTestId('scan-shop-offer')).toHaveText('Khách mới đăng nhập Zalo để nhận miễn phí giao đơn đầu từ 99.000đ và mã 30.000đ cho đơn từ 199.000đ.');
+  await expect(page.getByTestId('scan-shop-offer')).toHaveText('Đăng nhập Zalo để nhận ưu đãi thành viên');
   await expect(page.getByTestId('scan-shop-now')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
   await shoot(page, `quet-ma-ke-mua-tiep-${width}`);

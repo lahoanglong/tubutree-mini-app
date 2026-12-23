@@ -32,47 +32,17 @@ describe('scanShopPicks', () => {
 });
 
 describe('scanShopOfferLine', () => {
-  const cfg = (amount: number, minOrder: number, enabled: boolean, minSubtotal = 0) => ({
-    loginZaloFirst: true as unknown,
-    freeshipThreshold: 199_000,
-    newCustomer: { welcomeVoucher: { amount, minOrder }, firstOrderFreeShip: { enabled, minSubtotal } },
+  it('đăng nhập Zalo chưa mở (tắt, thiếu, chuỗi "true") hoặc chưa có cấu hình: không mời', () => {
+    for (const v of [false, undefined, 'true']) expect(scanShopOfferLine({ loginZaloFirst: v })).toBeNull();
+    expect(scanShopOfferLine(undefined)).toBeNull();
   });
 
-  it('đăng nhập Zalo chưa mở (tắt, thiếu, chuỗi "true"): không hứa gì vì tài khoản Email/Google không nhận được', () => {
-    for (const v of [false, undefined, 'true']) expect(scanShopOfferLine({ ...cfg(30_000, 199_000, true, 99_000), loginZaloFirst: v })).toBeNull();
-  });
-
-  it('ngưỡng đơn đầu không thấp hơn ngưỡng miễn phí giao chung thì không gọi là ưu đãi khách mới', () => {
-    expect(scanShopOfferLine(cfg(30_000, 199_000, true, 199_000))).toBe('Khách mới đăng nhập Zalo để nhận mã 30.000đ cho đơn từ 199.000đ.');
-    expect(scanShopOfferLine(cfg(0, 0, true, 250_000))).toBeNull();
-    expect(scanShopOfferLine({ ...cfg(0, 0, true, 99_000), freeshipThreshold: undefined })).toBeNull();
+  it('khách chưa đăng nhập không thấy số tiền hay mã, dù cấu hình có ưu đãi khách mới', () => {
+    const cfg = { loginZaloFirst: true, freeshipThreshold: 199_000, newCustomer: { welcomeVoucher: { amount: 30_000, minOrder: 199_000 } } };
+    expect(scanShopOfferLine(cfg)).toBe('Đăng nhập Zalo để nhận ưu đãi thành viên');
   });
 
   it('chữ không dính từ cấm', () => {
     for (const [k, v] of Object.entries(SCAN_SHOP_COPY)) for (const t of FORBIDDEN_TERMS) expect(t.pattern.test(v), `${k}: ${t.use}`).toBe(false);
-  });
-
-  it('cả hai đang bật: nói đủ hai quyền lợi, số lấy từ cấu hình', () => {
-    expect(scanShopOfferLine(cfg(30_000, 199_000, true, 99_000))).toBe(
-      'Khách mới đăng nhập Zalo để nhận miễn phí giao đơn đầu từ 99.000đ và mã 30.000đ cho đơn từ 199.000đ.',
-    );
-  });
-
-  it('mức tối thiểu 0 thì không ghi "từ 0đ"', () => {
-    expect(scanShopOfferLine(cfg(30_000, 0, true, 0))).toBe('Khách mới đăng nhập Zalo để nhận miễn phí giao đơn đầu và mã 30.000đ.');
-  });
-
-  it('chỉ nói quyền lợi đang bật', () => {
-    expect(scanShopOfferLine(cfg(0, 0, true, 99_000))).toBe('Khách mới đăng nhập Zalo để nhận miễn phí giao đơn đầu từ 99.000đ.');
-    expect(scanShopOfferLine(cfg(20_000, 150_000, false))).toBe('Khách mới đăng nhập Zalo để nhận mã 20.000đ cho đơn từ 150.000đ.');
-  });
-
-  it('tắt cả hai, thiếu cấu hình hay số hỏng: không có dòng nào', () => {
-    expect(scanShopOfferLine(cfg(0, 0, false))).toBeNull();
-    expect(scanShopOfferLine({})).toBeNull();
-    expect(scanShopOfferLine(undefined)).toBeNull();
-    const on = { loginZaloFirst: true, freeshipThreshold: 199_000 };
-    expect(scanShopOfferLine({ ...on, newCustomer: { welcomeVoucher: { amount: '30000' }, firstOrderFreeShip: { enabled: 'true', minSubtotal: 0 } } })).toBeNull();
-    expect(scanShopOfferLine({ ...on, newCustomer: { welcomeVoucher: null, firstOrderFreeShip: { enabled: true, minSubtotal: Number.NaN } } })).toBeNull();
   });
 });
