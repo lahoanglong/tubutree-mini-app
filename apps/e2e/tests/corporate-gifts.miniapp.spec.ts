@@ -1,4 +1,4 @@
-import { test, expect, publicConfig } from './support/mock-api';
+import { test, expect, makeUser, mockSession, publicConfig } from './support/mock-api';
 
 const TIERS = [
   { minQty: 20, discountPct: 5 },
@@ -9,6 +9,10 @@ const TIERS = [
 const SHOTS = process.env.B2B_SHOT_DIR;
 
 test.use({ viewport: { width: 375, height: 812 } });
+
+test.beforeEach(({ api }) => {
+  mockSession(api, makeUser({ id: 'user-b2b' }));
+});
 
 test('cờ tắt: mở thẳng /corporate-gifts ra màn không tìm thấy trang, không lộ tên', async ({ page, api }) => {
   api.get('/config/public', publicConfig());

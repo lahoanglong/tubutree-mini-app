@@ -31,7 +31,7 @@ import { coreHttp } from '../services/core-http';
 import NotFoundPage from './not-found';
 
 const PAGE_STYLE: CSSProperties = { background: 'var(--color-bg-canvas)', paddingBottom: 'calc(var(--sticky-bar-h, 6rem) + var(--space-stack-md))' };
-const BODY: CSSProperties = { padding: '0 var(--space-inset-page)', display: 'grid', gap: 'var(--space-stack-md)' };
+const BODY: CSSProperties = { padding: 'var(--space-inset-page) var(--space-inset-page) 0', display: 'grid', gap: 'var(--space-stack-md)' };
 const STACK: CSSProperties = { display: 'grid', gap: 'var(--space-stack-sm)' };
 const CHIPS: CSSProperties = { display: 'flex', flexWrap: 'wrap', gap: 'var(--space-inline-sm)' };
 

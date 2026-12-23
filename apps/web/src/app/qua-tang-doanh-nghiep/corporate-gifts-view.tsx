@@ -21,7 +21,7 @@ import { PageHeader } from '@/components/ui/page-header';
 import { Card } from '@/components/mini/card';
 import { Chip } from '@/components/mini/chip';
 import { KeyValueRow } from '@/components/mini/key-value-row';
-import { StickyActionBar } from '@/components/mini/sticky-action-bar';
+import { StickyActionBar } from '@/components/sticky-action-bar';
 import { Button } from '@/components/mini/button';
 import { EmptyState } from '@/components/mini/empty-state';
 import { Heading, Text } from '@/components/mini/text';
@@ -31,7 +31,7 @@ import { actionErrorText } from '@/lib/error-text';
 import { ui } from '@/lib/guest-ui';
 import { PAGE_NARROW } from '@/lib/page-frame';
 
-const BODY: CSSProperties = { display: 'grid', gap: 'var(--space-stack-md)', paddingBottom: 'calc(var(--sticky-bar-h, 6rem) + var(--space-stack-md))' };
+const BODY: CSSProperties = { display: 'grid', gap: 'var(--space-stack-md)' };
 const STACK: CSSProperties = { display: 'grid', gap: 'var(--space-stack-sm)' };
 const CHIPS: CSSProperties = { display: 'flex', flexWrap: 'wrap', gap: 'var(--space-inline-sm)' };
 
@@ -62,7 +62,7 @@ export function CorporateGiftsView({ tiers }: { tiers: readonly B2bGiftingTier[]
 
   if (done) {
     return (
-      <div className={PAGE_NARROW}>
+      <div className={`${PAGE_NARROW} md:py-6`}>
         <PageHeader title={title} />
         <div role="status" data-testid="b2b-done">
           <EmptyState art="sprout" heading={fillB2b('b2b.done.title')} body={fillB2b('b2b.done.body', { pct: done.discountPct })} ctaLabel={fillB2b('b2b.done.cta')} onCta={goHome} />
@@ -115,9 +115,9 @@ export function CorporateGiftsView({ tiers }: { tiers: readonly B2bGiftingTier[]
   });
 
   return (
-    <div className={PAGE_NARROW}>
+    <div className={`${PAGE_NARROW} pb-4 md:py-6`}>
       <PageHeader title={title} />
-      <div style={BODY}>
+      <div style={BODY} className="pt-4 md:pt-2">
         <Text variant="body-sm" tone="secondary" as="p">
           {fillB2b('b2b.lead')}
         </Text>
@@ -197,17 +197,19 @@ export function CorporateGiftsView({ tiers }: { tiers: readonly B2bGiftingTier[]
                 {sendError}
               </p>
             )}
+            <div className="hidden md:block">
+              <Button loading={busy} onPress={() => void submit()}>
+                {fillB2b('b2b.submit')}
+              </Button>
+            </div>
           </form>
         </Card>
       </div>
-      <StickyActionBar
-        label={title}
-        primary={
-          <Button fullWidth loading={busy} onPress={() => void submit()} data-testid="b2b-submit">
-            {fillB2b('b2b.submit')}
-          </Button>
-        }
-      />
+      <StickyActionBar label={title}>
+        <Button fullWidth loading={busy} onPress={() => void submit()}>
+          {fillB2b('b2b.submit')}
+        </Button>
+      </StickyActionBar>
     </div>
   );
 }
