@@ -87,9 +87,10 @@ test('375px: điền phiếu, AI soạn, nguồn vào sẵn ô nguồn, còn [C�
   expect((await run.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
   if (process.env.ARTICLE_SHOTS) await form.screenshot({ path: `${process.env.ARTICLE_SHOTS}/phieu-375.png` });
+  const sent = api.waitForCall('POST', '/admin/articles/ai-draft');
   await run.click();
 
-  const call = await api.waitForCall('POST', '/admin/articles/ai-draft');
+  const call = await sent;
   expect((call.body as { brief: unknown }).brief).toEqual({
     question: 'Bình sữa bao lâu nên rửa một lần?',
     type: 'QUICK',
