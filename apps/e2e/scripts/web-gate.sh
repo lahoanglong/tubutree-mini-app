@@ -119,6 +119,10 @@ export E2E_LOG_DIR="${E2E_LOG_DIR:-$E2E_DIR/server-logs}"
       npx tsx -e "require('../e2e/tests/support/muaho-db').seedMuaHoOn().then((ok) => { if (!ok) { console.error('seedMuaHoOn không ghi được DB tạm'); process.exit(1); } })"
     fi
   fi
+  # E2E_PERSONAL_FEED_ON=1 (cần E2E_ZONES_ON=1): bật home.personal_feed_enabled, đóng khu Hoa và gieo món e2e-pf-* (chỉ DB tạm) cho personal-feed-real-api.*.spec.ts.
+  if [[ "${E2E_PERSONAL_FEED_ON:-}" == "1" ]]; then
+    npx tsx -e "require('../e2e/tests/support/personal-feed-db').seedPersonalFeedOn().then((ok) => { if (!ok) { console.error('seedPersonalFeedOn không ghi được DB tạm'); process.exit(1); } })"
+  fi
   # Q-T67: E2E_WHEEL_ON=1 bật event_wheel.enabled (chỉ DB tạm) cho event-wheel-real-api.web.spec.ts.
   if [[ "${E2E_WHEEL_ON:-}" == "1" ]]; then
     npx tsx -e "require('../e2e/tests/support/wheel-db').seedWheelFlagOn().then((ok) => { if (!ok) { console.error('seedWheelFlagOn không ghi được DB tạm'); process.exit(1); } })"

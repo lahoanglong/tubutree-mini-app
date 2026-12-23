@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import { test, expect, type MockApi } from './support/mock-api';
 import { CATALOG, mockDiscovery, mockHomeEngagement } from './support/discovery-mocks';
 import { CAMPAIGN_CODE, CAMPAIGN_SLUG, CAMPAIGN_TITLE, campaignBanner, campaignDetail, mockCampaigns } from './support/campaign-mocks';
+import { mockWheel, wheelState } from './support/event-wheel-mocks';
 
 /**
  * Zalo Mini App E2E — banner và trang chiến dịch (gói P11), 375×812. API mock toàn bộ (ảnh banner là data-URI, không qua mạng); không dùng waitForTimeout.
@@ -80,6 +81,23 @@ test.describe('Banner chiến dịch ở Trang chủ', () => {
     await carousel(page).getByRole('link').first().click();
     await expect(page.getByRole('heading', { level: 1, name: CAMPAIGN_TITLE })).toBeVisible({ timeout: 15_000 });
     expect(new URL(page.url()).pathname).toBe(`/campaign/${CAMPAIGN_SLUG}`);
+  });
+
+  test('banner trỏ trang quay quà: bấm slide mở vòng quay; đích app chưa biết không thành slide', async ({ page, api }) => {
+    mockDiscovery(api);
+    mockWheel(api);
+    api.get('/event-wheel/events/christmas-2026', wheelState(3, 0));
+    mockCampaigns(api, {
+      home: [
+        campaignBanner('la', { title: 'Đích bản sau', linkType: 'URL_INTERNAL', linkValue: '/dich-ban-sau' }),
+        campaignBanner('quay', { title: 'Quay quà Giáng Sinh', linkType: 'URL_INTERNAL', linkValue: '/quay-qua' }),
+      ],
+    });
+    await page.goto('/');
+    await expect(slides(page)).toHaveCount(1, { timeout: 15_000 });
+    await carousel(page).getByRole('link', { name: /Quay quà Giáng Sinh/ }).click();
+    await expect(page.getByText('Vòng quay Giáng Sinh 2026')).toBeVisible({ timeout: 60_000 });
+    expect(new URL(page.url()).pathname).toBe('/quay-qua');
   });
 
   test('một chiến dịch duy nhất: không chấm, không nút Dừng', async ({ page, api }) => {

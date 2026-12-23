@@ -167,7 +167,7 @@ export class HomeService {
       // Mini App lấy cấu hình công khai từ khối này ở lần đầu: thiếu cổng MSS thì ô đồng ý Zalo không bao giờ hiện trên Mini.
       this.block('publicConfig', () => buildPublicConfig(this.config, tierLoaderOf(this.prisma), () => this.mssEvents?.gate(), zoneSlugLoaderOf(this.prisma))),
       // Banner đầu Trang chủ: không lọc đối tượng ở đây vì blob dùng chung cho mọi khách; app-core lọc NEW/RETURNING theo loại khách.
-      this.block('campaigns', () => listLiveBanners(this.prisma, 'HOME_TOP')),
+      this.block('campaigns', () => listLiveBanners(this.prisma, 'HOME_TOP', { config: this.config })),
       // Kệ combo toàn sàn: cùng dữ liệu `GET /bundles/combos?limit=4`, gộp vào đây để Trang chủ không tốn thêm request.
       this.block('combos', () => this.bundles.homeCombos(HOME_COMBOS_LIMIT)),
     ]);

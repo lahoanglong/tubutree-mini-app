@@ -4,7 +4,6 @@ import type { OrderStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { SELLABLE_PANCAKE_VARIATION_WHERE } from '../cart/sellable';
 import { SystemConfigService } from '../system-config/system-config.service';
-import { EVENT_WHEEL_ENABLED_KEY } from './event-wheel.rules';
 import { cancelHandover, type HandoverFacts } from '../orders/order-transition';
 
 /** Quà sự kiện đang nằm trong giỏ của khách, đủ để báo giá và ghi dòng đơn 0đ. */
@@ -70,9 +69,8 @@ export class EventWheelGiftService {
     private readonly config: SystemConfigService,
   ) {}
 
-  /** Món quà khách đã bấm "Nhận quà ngay", còn hạn, còn bán và còn hàng. Cờ tắt = null. */
+  /** Món quà khách đã bấm "Nhận quà ngay", còn hạn, còn bán và còn hàng. Không xét cờ hay ngày kết thúc: quà đã trúng dùng được tới hết hạn. */
   async pending(userId: string): Promise<EventGiftLine | null> {
-    if ((await this.config.get<unknown>(EVENT_WHEEL_ENABLED_KEY, false)) !== true) return null;
     const claim = await this.prisma.seasonalEventGiftClaim.findFirst({
       where: { userId, status: 'IN_CART', expiresAt: { gt: new Date() } },
       orderBy: { updatedAt: 'desc' },

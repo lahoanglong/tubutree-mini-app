@@ -261,6 +261,24 @@ describe('evaluateEnv', () => {
     });
   });
 
+  describe('Checkout SDK Zalo', () => {
+    it('thiếu Private Key thì WARN, nói rõ cổng tắt và chỉ Callback URL', () => {
+      const r = evaluateEnv(envWith({ ZALO_CHECKOUT_PRIVATE_KEY: '' })).find((x) => x.id === 'env.zalo.checkout')!;
+      expect(r.status).toBe('WARN');
+      expect(r.detail).toContain('ZALO_CHECKOUT_PRIVATE_KEY chưa đặt');
+      expect(JSON.stringify(r)).toContain('/api/webhooks/zalo-checkout');
+    });
+    it('có khoá mà thiếu ZALO_MINIAPP_ID thì FAIL (cổng vẫn tắt)', () => {
+      expect(status({ ZALO_MINIAPP_ID: '' }, 'env.zalo.checkout')).toBe('FAIL');
+    });
+    it('khoá quá ngắn thì FAIL; đủ thì PASS và không in giá trị khoá', () => {
+      expect(status({ ZALO_CHECKOUT_PRIVATE_KEY: 'abc' }, 'env.zalo.checkout')).toBe('FAIL');
+      const r = evaluateEnv(envWith({})).find((x) => x.id === 'env.zalo.checkout')!;
+      expect(r.status).toBe('PASS');
+      expect(JSON.stringify(r)).not.toContain('Bn7Cv4Xz1Lk9Jh6Gf3Ds0Aq5');
+    });
+  });
+
   describe('ZaloPay', () => {
     it('chưa đặt thì WARN, không chặn', () => {
       expect(status({ ZALOPAY_APP_ID: '', ZALOPAY_KEY1: '', ZALOPAY_KEY2: '' }, 'env.zalopay')).toBe('WARN');

@@ -97,6 +97,8 @@ export interface PublicConfig {
   freeshipBoosterEnabled?: boolean;
   /** Vòng quay sự kiện theo mùa (cờ `event_wheel.enabled`). */
   eventWheelEnabled?: boolean;
+  /** Cờ `event_wheel.entry_enabled`: dòng vào vòng quay / Túi quà ở Tài khoản và màn Đặt hàng thành công. Chỉ có khoá khi bật. */
+  eventWheelEntryEnabled?: true;
   /** Cờ `checkout.gift_wrap_enabled`: ô "Gói quà + thiệp lời chúc" ở bước thanh toán (miễn phí). Thiếu khi API cũ → không có ô. */
   giftWrapEnabled?: boolean;
   /** Trang Quà tặng doanh nghiệp: chỉ có khi cờ `b2b.gifting_enabled` bật; `tiers` là bảng chiết khấu đã kiểm (tăng dần). Thiếu = trang và lối vào ẩn. */
@@ -125,6 +127,8 @@ export interface PublicConfig {
   pdpNatureCompareEnabled?: boolean;
   /** Cờ `catalog.green_starter_quiz_enabled`: web trang Bộ quà tặng hiện bài hỏi 3 câu chọn combo (bảng từ khoá chờ PO duyệt). Thiếu khi API cũ → tắt. */
   greenStarterQuizEnabled?: boolean;
+  /** Cờ `catalog.eco_home_quiz_enabled`: Mini App + web mở bài hỏi 3 câu "Chọn đồ sạch cho nhà bạn". Thiếu khi API cũ → tắt. */
+  ecoHomeQuizEnabled?: boolean;
   /** Lịch kho của ngày nhận dự kiến; thiếu khi API cũ → trang chi tiết và thanh toán dùng `shippingEta` như trước. */
   deliverySchedule?: DeliverySchedule;
   /** Cờ `catalog.refill_first_enabled`: gợi ý gói Refill cho chai khách đã có ở giỏ và kệ Mua lại (`GET /catalog/refill-pairs/mine`). Thiếu khi API cũ → tắt, không gọi. */

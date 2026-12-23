@@ -185,6 +185,10 @@ export const SETUPS: Record<string, (api: MockApi) => void> = {
       giftTrialMinOrder: 299_000,
     });
   },
+  '/eco-quiz': (api) => {
+    api.get('/config/public', { ...publicConfig(), ecoHomeQuizEnabled: true } as never);
+    api.get('/eco-home-quiz', catalogCards().slice(0, 3));
+  },
   '/refill-deals': (api) => {
     const [a, b, c, d] = catalogCards();
     // Tên ghi dung tích: thẻ chỉ lên trang khi so được và rẻ hơn chai cùng lượng (10 chai 500ml so với gói 5L).

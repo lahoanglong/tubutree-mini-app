@@ -1,0 +1,81 @@
+// @vitest-environment jsdom
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { flush, render, type Rendered } from '@/test-utils/dom';
+
+/** Quà vòng quay đang trong giỏ phải còn thấy khi admin tắt cờ `event_wheel.enabled` (cấu hình công khai trả `eventWheelEnabled: false`). */
+const state = vi.hoisted(() => ({ items: [] as unknown[], gift: null as unknown, asked: 0 }));
+vi.mock('next/navigation', async (orig) => ({
+  ...(await orig<typeof import('next/navigation')>()),
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn(), forward: vi.fn(), refresh: vi.fn(), prefetch: vi.fn() }),
+}));
+vi.mock('@/lib/auth-context', () => ({ useOptionalAuth: () => null, useAuth: () => ({ user: { id: 'u' }, status: 'authenticated', initialized: true }) }));
+vi.mock('@/lib/shop-client', async (orig) => ({
+  ...(await orig<typeof import('@/lib/shop-client')>()),
+  getCart: async () => ({ items: state.items, couponCode: null, subtotal: 150_000, discount: 0, freeship: false, freeshipThreshold: 199_000, itemCount: state.items.length }),
+  getPublicConfig: async () => ({ freeshipThreshold: 199_000, eventWheelEnabled: false }),
+  getMyCoupons: async () => [],
+  getCouponPreviews: async () => [],
+}));
+vi.mock('@/lib/core-http', async (orig) => {
+  const real = await orig<typeof import('@/lib/core-http')>();
+  return {
+    ...real,
+    coreHttp: {
+      ...real.coreHttp,
+      get: async (path: string) => {
+        if (path !== '/event-wheel/cart-gift') throw new Error(`chưa mock ${path}`);
+        state.asked += 1;
+        return { gift: state.gift, suggestions: [] };
+      },
+    },
+  };
+});
+
+import CartPage from './cart-page';
+
+const GIFT = {
+  claimId: 'c1', label: 'Ly tre', productName: 'Ly tre Pineboo', imageUrl: null, expiresAt: '2027-01-05T00:00:00Z',
+  freeshipThresholdVnd: 199_000, flatFee: 19_000, freeLine: 'Đơn đã được miễn phí giao', moreLine: 'Mua thêm {0} để được miễn phí giao',
+};
+const LINE = { id: 'i1', variationId: 'v1', productName: 'Dầu gội bồ kết', variationName: '500ml', slug: 'dau-goi', thumbnail: null, unitPrice: 150_000, quantity: 1, stock: 5, total: 150_000 };
+
+let mounted: Rendered[] = [];
+const mount = async () => {
+  const r = render(<CartPage />);
+  mounted.push(r);
+  await flush(8);
+  return r.container;
+};
+beforeAll(async () => {
+  await import('@/components/event-wheel/gift-card');
+});
+beforeEach(() => {
+  state.asked = 0;
+  state.gift = GIFT;
+  state.items = [LINE];
+});
+afterEach(() => {
+  mounted.forEach((x) => x.unmount());
+  mounted = [];
+});
+
+describe('/gio-hang: quà vòng quay khi cờ vòng quay tắt', () => {
+  it('giỏ có hàng: vẫn thấy quà', async () => {
+    expect((await mount()).textContent).toContain('Ly tre Pineboo');
+  });
+
+  it('giỏ chỉ có quà: vẫn có lối đặt đơn nhận quà', async () => {
+    state.items = [];
+    const c = await mount();
+    const go = [...c.querySelectorAll('a')].find((a) => a.textContent === 'Đặt đơn nhận quà');
+    expect(go?.getAttribute('href')).toBe('/thanh-toan');
+  });
+
+  it('khách không có quà: giỏ như cũ', async () => {
+    state.gift = null;
+    const c = await mount();
+    expect(c.textContent).toContain('Dầu gội bồ kết');
+    expect(c.querySelector('[aria-label="Quà tặng sự kiện"]')).toBeNull();
+    expect(state.asked).toBe(1);
+  });
+});

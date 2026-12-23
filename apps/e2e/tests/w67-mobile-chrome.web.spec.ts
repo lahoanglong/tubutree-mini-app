@@ -83,6 +83,8 @@ base.describe('w67: tiêu đề Cộng đồng Vườn Tubu một dòng', () => 
       await page.setViewportSize({ width, height: HEIGHT });
       await page.goto('/');
       await expect(page.locator('[data-bottom-nav]')).toBeVisible();
+      // Router của Next bỏ mất `push` gọi trước khi hydrate xong (đo: 12/12 lượt kẹt, sau hydrate 0/12). Khách không gọi sớm được: `<Link>` lúc đó là link thường.
+      await page.waitForSelector('body[data-hydrated="true"]', { state: 'attached' });
       // Thanh đáy không có tab Cộng đồng; điều hướng client thật bằng router của Next (cùng đường với <Link>), để độ sâu lịch sử > 0 và nút lùi nổi hiện.
       await page.evaluate(() => (window as unknown as { next: { router: { push(href: string): void } } }).next.router.push('/cong-dong'));
       await expect(page).toHaveURL(/\/cong-dong$/);

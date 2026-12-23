@@ -396,6 +396,7 @@ export const test = base.extend<{ api: MockApi; visualCapture: void }>({
       // Cờ mới đều tắt như PROD: xuất dữ liệu, tra mã đóng gói và ảnh đóng gói trả 404; danh sách rỗng ở nơi API trả mảng.
       api.fallback('GET', '/me/data-export', reply(404, { statusCode: 404, message: 'Not Found' }));
       api.fallback('GET', '/me/subscriptions/boxes', []);
+      api.fallback('GET', '/eco-home-quiz', []);
       api.fallback('GET', '/meal-kits', reply(404, { statusCode: 404, message: 'Not Found' }));
       // Lượt quay thêm (nhiệm vụ, đố vui, Phân loại rác): mặc định như PROD khi cờ event_quests.enabled tắt.
       api.fallback('GET', '/event-quests/:slug', { enabled: false });
@@ -418,12 +419,14 @@ export const test = base.extend<{ api: MockApi; visualCapture: void }>({
       api.fallback('GET', '/event-wheel/active', { slug: null });
       // Gợi ý theo món vừa xem ở Trang chủ (cờ home.personal_feed_enabled): cờ tắt thì API trả mảng rỗng.
       api.fallback('GET', '/products/viewed-picks', []);
+      api.fallback('GET', '/event-wheel/gifts', { gifts: [] });
       api.fallback('GET', '/event-wheel/cart-gift', { gift: null, suggestions: [] });
       api.fallback('GET', '/event-wheel/events/:slug', reply(404, { statusCode: 404, message: 'Not Found' }));
       api.fallback('GET', '/admin/event-wheel/events', []);
       api.fallback('GET', '/admin/event-wheel/gift-products', { sellableCount: 0, items: [] });
       api.fallback('GET', '/admin/event-wheel/events/:id', reply(404, { statusCode: 404, message: 'Not Found' }));
       api.fallback('GET', '/admin/event-wheel/events/:id/stats', reply(404, { statusCode: 404, message: 'Not Found' }));
+      api.fallback('GET', '/admin/event-wheel/events/:id/campaign', reply(404, { statusCode: 404, message: 'Not Found' }));
       api.fallback('GET', '/admin/winback-preview', { enabled: false, cap: null, eligible: 0, blockedByCap: false, days: 60, amount: 50000 });
       api.fallback('GET', '/admin/subscriptions/mrr', {
         generatedAt: '2026-12-18T00:00:00.000Z',

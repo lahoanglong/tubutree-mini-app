@@ -40,6 +40,24 @@ test.describe('Vòng quay quà (web)', () => {
     await expect(dialog.getByRole('button', { name: /^Quay tiếp/ })).toBeVisible();
   });
 
+  test('/quay-qua khi vòng quay đã đóng, khách còn quà: hiện Túi quà, bấm nhận thì mở giỏ', async ({ page, api }, testInfo) => {
+    await seedSession(page);
+    mockBuyer(api);
+    api.get('/event-wheel/active', { slug: null });
+    api.get('/event-wheel/gifts', { gifts: wheelState(0, 0).me.gifts });
+    api.post('/event-wheel/gifts/c1/cart', { ok: true });
+    await page.goto('/quay-qua');
+    await expect(page.getByRole('heading', { name: 'Túi quà của tôi' })).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByText('Vòng quay đã đóng.')).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+    expect(await runAxeRules(page, ['color-contrast'])).toEqual([]);
+    await page.screenshot({ path: testInfo.outputPath('tui-qua-375.png') });
+    const taken = api.waitForCall('POST', '/event-wheel/gifts/c1/cart');
+    await page.getByRole('button', { name: 'Nhận quà ngay' }).click();
+    expect((await taken).body).toMatchObject({ on: true });
+    await expect(page).toHaveURL(/\/gio-hang$/);
+  });
+
   for (const width of [360, 375]) {
     test(`/quay-qua khách chưa đăng nhập ở ${width}px: thấy vòng quay, giải và lời mời đăng nhập, không tràn ngang`, async ({ page, api }, testInfo) => {
       await page.setViewportSize({ width, height: 800 });

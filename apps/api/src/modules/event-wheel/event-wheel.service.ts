@@ -11,8 +11,10 @@ import { randomInt } from 'node:crypto';
 import {
   Prisma,
   type SeasonalEvent,
+  type SeasonalEventGiftClaim,
   type SeasonalEventMission,
   type SeasonalEventPrize,
+  type SeasonalGiftClaimStatus,
   type SeasonalPrizeType,
 } from '@prisma/client';
 import { normalizeEntryToken } from '../../common/attribution';
@@ -26,16 +28,19 @@ import { gameCouponCode } from '../game/game-coupon-code';
 import { applyPointsDelta } from '../loyalty/points-ledger';
 import { LoyaltyService } from '../loyalty/loyalty.service';
 import { SystemConfigService } from '../system-config/system-config.service';
+import { findActiveWheelEvent } from './active-wheel-event';
 import {
   DAILY_CHECKIN,
   EVENT_WHEEL_ENABLED_KEY,
   FOLLOW_MIN_WAIT_MS,
   FRIEND_FIRST_ORDER,
   LOGIN_BONUS,
+  NEED_ZALO_MESSAGE,
   ORDER_199K,
   REFER_FRIEND,
   VIEW_PRODUCTS_3,
   VOUCHER_VALID_DAYS,
+  assertZaloAccount,
   isFollowCode,
   parseEventConfig,
   phoneHashOf,
@@ -84,7 +89,7 @@ export interface WheelPrizeResult {
 export const EVENT_WHEEL_MESSAGES = {
   closed: 'Sự kiện chưa mở hoặc đã kết thúc.',
   needPhone: 'Bạn đăng nhập bằng tài khoản có số điện thoại để tham gia vòng quay nhé.',
-  needZalo: 'Bạn đăng nhập bằng Zalo để quay nhé.',
+  needZalo: NEED_ZALO_MESSAGE,
   noTicket: 'Bạn đã hết lượt quay. Làm thêm nhiệm vụ để nhận lượt nhé.',
   soldOut: 'Quà của vòng quay vừa phát hết. Lượt của bạn chưa bị trừ.',
   notReached: 'Bạn chưa quay đủ lượt để mở rương này.',
@@ -248,14 +253,15 @@ export class EventWheelService {
     return event.isActive && event.startsAt <= now && now < event.endsAt;
   }
 
-  private async participant(userId: string, requireZalo = false) {
+  private async participant(userId: string, requireZalo: boolean) {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
       select: { phone: true, phoneVerifiedAt: true, zaloId: true, isBlocked: true },
     });
+    // Cùng thứ tự với event-quests: Zalo trước SĐT.
+    if (user && !user.isBlocked) assertZaloAccount(requireZalo, user.zaloId);
     if (!user || user.isBlocked || !user.phone || !isRealUser(user))
       throw new BadRequestException(M.needPhone);
-    if (requireZalo && !isZaloAccountId(user.zaloId)) throw new BadRequestException(M.needZalo);
     return {
       phone: user.phone,
       phoneHash: phoneHashOf(user.phone, this.env.get('JWT_ACCESS_SECRET', { infer: true })),
@@ -270,13 +276,7 @@ export class EventWheelService {
       (c) => (this.activeCache = c),
       GUEST_CACHE_MS,
       async () => {
-        if (!(await this.enabled())) return { slug: null };
-        const now = new Date();
-        const event = await this.prisma.seasonalEvent.findFirst({
-          where: { isActive: true, startsAt: { lte: now }, endsAt: { gt: now } },
-          orderBy: [{ startsAt: 'desc' }, { id: 'asc' }],
-          select: { slug: true },
-        });
+        const event = await findActiveWheelEvent(this.prisma, this.config, new Date());
         return { slug: event?.slug ?? null };
       },
     );
@@ -542,8 +542,9 @@ export class EventWheelService {
         where: { eventId: event.id, userId },
         select: { milestoneAt: true },
       }),
+      // Kèm quà còn hạn của mùa trước: mùa mới mở thì đây là chỗ duy nhất khách thấy Túi quà.
       this.prisma.seasonalEventGiftClaim.findMany({
-        where: { eventId: event.id, userId },
+        where: { userId, OR: [{ eventId: event.id }, liveGiftWhere(new Date())] },
         orderBy: { createdAt: 'desc' },
       }),
       Promise.all(
@@ -592,19 +593,7 @@ export class EventWheelService {
         ),
         spins: spins.filter((s) => s.milestoneAt === null).length,
         groups: missionGroups(missions),
-        gifts: claims.map((c) => {
-          const status =
-            (c.status === 'AVAILABLE' || c.status === 'IN_CART') && c.expiresAt.getTime() <= now
-              ? ('EXPIRED' as const)
-              : c.status;
-          return {
-            id: c.id,
-            label: c.label,
-            status,
-            expiresAt: c.expiresAt.toISOString(),
-            ...giftView(status, c.expiresAt, now),
-          };
-        }),
+        gifts: claims.map((c) => giftOf(c, now)),
       },
     };
   }
@@ -614,7 +603,7 @@ export class EventWheelService {
     if (!this.isOpen(event)) throw new BadRequestException(M.closed);
     const mission = event.missions.find((m) => m.code === code);
     if (!mission || !isFollowCode(code) || !mission.url) throw new NotFoundException(M.notDone);
-    await this.participant(userId);
+    await this.participant(userId, parseEventConfig(event.configJson).requireZalo);
     // skipDuplicates: bấm lại không dời mốc bắt đầu.
     await this.prisma.seasonalEventTicketLedger.createMany({
       data: [
@@ -636,7 +625,7 @@ export class EventWheelService {
     if (!this.isOpen(event)) throw new BadRequestException(M.closed);
     const mission = event.missions.find((m) => m.code === code);
     if (!mission || code === LOGIN_BONUS) throw new NotFoundException(M.notDone);
-    await this.participant(userId);
+    await this.participant(userId, parseEventConfig(event.configJson).requireZalo);
     // Đếm đơn, đọc dòng đã nhận và chèn dòng mới chạy dưới cùng khoá người dùng với quay và trả đơn (revokeOrderMissionTickets):
     // đếm trước khoá thì đơn vừa trả vẫn được đếm và lượt bị cấp lại sau khi đã trừ.
     await this.prisma.$transaction(async (tx) => {
@@ -1035,9 +1024,18 @@ export class EventWheelService {
     return resultOf(spin);
   }
 
-  /** Bấm "Nhận quà ngay" (on) hoặc bỏ quà khỏi giỏ. Mỗi lúc chỉ một món quà nằm trong giỏ. */
+  /** Quà còn nhận được của khách từ mọi sự kiện, kể cả khi sự kiện đã hết, về nháp hay cờ tắt. Chỉ trả quà của chính khách, không trả giải. */
+  async myGifts(userId: string) {
+    const now = new Date();
+    const claims = await this.prisma.seasonalEventGiftClaim.findMany({
+      where: { userId, ...liveGiftWhere(now) },
+      orderBy: { createdAt: 'desc' },
+    });
+    return { gifts: claims.map((c) => giftOf(c, now.getTime())) };
+  }
+
+  /** Bấm "Nhận quà ngay" (on) hoặc bỏ quà khỏi giỏ. Mỗi lúc chỉ một món quà nằm trong giỏ. Vòng quay đóng vẫn dùng được: chỉ hạn của quà quyết định. */
   async setInCart(userId: string, claimId: string, on: boolean, attribution?: WheelAttribution): Promise<{ ok: true }> {
-    if (!(await this.enabled())) throw new NotFoundException(M.closed);
     const moved = await this.prisma.$transaction(async (tx) => {
       await lockKey(tx, `event-wheel:user:${userId}`);
       if (!on) {
@@ -1078,6 +1076,15 @@ export class EventWheelService {
     if (moved) this.track(userId, attribution, [{ eventName: 'event_wheel_claim', props: { claimId, auto: false } }]);
     return { ok: true };
   }
+}
+
+const LIVE_GIFT: SeasonalGiftClaimStatus[] = ['AVAILABLE', 'IN_CART'];
+const liveGiftWhere = (now: Date) => ({ status: { in: LIVE_GIFT }, expiresAt: { gt: now } });
+
+/** Một dòng Túi quà. DB chỉ ghi EXPIRED khi có lượt quay mới (expireLapsedGiftClaims), nên trạng thái phải tính lại theo hạn. */
+function giftOf(c: Pick<SeasonalEventGiftClaim, 'id' | 'label' | 'status' | 'expiresAt'>, nowMs: number) {
+  const status = LIVE_GIFT.includes(c.status) && c.expiresAt.getTime() <= nowMs ? ('EXPIRED' as const) : c.status;
+  return { id: c.id, label: c.label, status, expiresAt: c.expiresAt.toISOString(), ...giftView(status, c.expiresAt, nowMs) };
 }
 
 function resultOf(s: {

@@ -16,6 +16,8 @@ import { isRetailOnly } from '../../utils/retail-only';
 import { checkoutEtaLabel, etaSchedule, placedOrderKinds } from '@tubutree/app-core/shipping-eta';
 import { showOrderZaloFriend } from '@tubutree/app-core/order-zalo';
 import { referralViralOn } from '@tubutree/app-core/referral/viral-flag';
+import { wheelEntryOn } from '@tubutree/app-core/commerce/wheel-entry';
+import { SilentBoundary } from '../route-shell';
 import { OrderZaloFriend, useOrderZaloFriendKnown } from './order-zalo';
 import { viSuccess } from '../../i18n/vi-checkout';
 import { SubscribeSheet } from '../subscribe-sheet';
@@ -35,6 +37,7 @@ const MAX_SUBSCRIBE_CHECKS = 3;
 const OrderInviteNudge = lazy(() => import('../referral/order-invite-nudge'));
 // Ô đăng ký nhận tin ưu đãi (tubu-w142): chỉ khách đã đăng nhập thấy, nên mã của nó không vào gói đầu của trang.
 const NewsletterOptIn = lazy(() => import('../newsletter-optin'));
+const WheelEntry = lazy(() => import('../event-wheel/wheel-entry'));
 
 export interface SubscribeCandidate {
   variationId: string;
@@ -278,6 +281,13 @@ export function OrderSuccess({
         <Suspense fallback={null}>
           <NewsletterOptIn place="post_order" />
         </Suspense>
+        {wheelEntryOn(cfg) && (
+          <SilentBoundary>
+            <Suspense fallback={null}>
+              <WheelEntry surface="order" />
+            </Suspense>
+          </SilentBoundary>
+        )}
       </section>
 
       {candidate && (

@@ -390,6 +390,8 @@ export interface PublicConfig {
   /** Cờ `home.personal_feed_enabled`: cùng nghĩa với `PublicConfig.homePersonalFeedEnabled` ở app-core. Chỉ có khoá khi bật. */
   homePersonalFeedEnabled?: true;
   eventWheelEnabled?: boolean;
+  /** Cờ `event_wheel.entry_enabled`: cùng nghĩa với `PublicConfig.eventWheelEntryEnabled` ở app-core. Chỉ có khoá khi bật. */
+  eventWheelEntryEnabled?: true;
   /** Cờ `checkout.gift_wrap_enabled`: ô "Gói quà + thiệp" ở thanh toán. Thiếu khi API cũ → không có ô. */
   giftWrapEnabled?: boolean;
   /** Cùng nghĩa với `PublicConfig.b2bGifting` ở app-core: thiếu = trang Quà tặng doanh nghiệp và lối vào ẩn. */
@@ -400,6 +402,8 @@ export interface PublicConfig {
   returnPackagingNudgeEnabled?: boolean;
   /** Cờ `catalog.unit_price_enabled`: cùng nghĩa với `PublicConfig.unitPriceEnabled` ở app-core. Thiếu khi API cũ → tắt. */
   unitPriceEnabled?: boolean;
+  /** Cờ `catalog.eco_home_quiz_enabled`: cùng nghĩa với `PublicConfig.ecoHomeQuizEnabled` ở app-core. Thiếu khi API cũ → tắt. */
+  ecoHomeQuizEnabled?: boolean;
   /** Cờ `product_story.v2_enabled`: cùng nghĩa với `PublicConfig.storyV2Enabled` ở app-core. API chỉ trả khoá khi bật; thiếu → tắt. */
   storyV2Enabled?: boolean;
   /** Cờ `shipping.pdp_eta_enabled`: cùng nghĩa với `PublicConfig.pdpEtaEnabled` ở app-core. Thiếu khi API cũ → tắt. */

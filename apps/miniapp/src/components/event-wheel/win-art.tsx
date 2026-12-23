@@ -112,6 +112,7 @@ export function WinArt({ imageUrl, theme, glyph }: { imageUrl?: string | null; t
               <img
                 src={sizedImage(imageUrl, 120).src}
                 alt=""
+                loading="eager"
                 onError={hideBrokenImage}
                 style={{ width: '100%', height: '100%', objectFit: 'contain' }}
               />

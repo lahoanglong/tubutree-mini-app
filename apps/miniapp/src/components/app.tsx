@@ -71,6 +71,7 @@ const ClipsPage = lazy(() => import('../pages/clips'));
 const BrowsePage = lazy(loadBrowse);
 const BestSellersPage = lazy(() => import('../pages/best-sellers'));
 const GiftCombosPage = lazy(() => import('../pages/gift-combos'));
+const EcoQuizPage = lazy(() => import('../pages/eco-quiz'));
 const RefillDealsPage = lazy(() => import('../pages/refill-deals'));
 const GreenBoxPage = lazy(() => import('../pages/green-box'));
 const loadProductDetail = () => import('../pages/product-detail');
@@ -235,6 +236,7 @@ export default function MyApp() {
                     <Route path="/browse" element={<RouteShell skeleton="grid"><BrowsePage /></RouteShell>} />
                     <Route path="/best-sellers" element={<RouteShell skeleton="grid"><BestSellersPage /></RouteShell>} />
                     <Route path="/gift-combos" element={<RouteShell skeleton="grid"><GiftCombosPage /></RouteShell>} />
+                    <Route path="/eco-quiz" element={<RouteShell skeleton="list"><EcoQuizPage /></RouteShell>} />
                     <Route path="/refill-deals" element={<RouteShell><RefillDealsPage /></RouteShell>} />
                     <Route path="/green-box" element={<RouteShell skeleton="grid"><GreenBoxPage /></RouteShell>} />
                     <Route path="/vouchers" element={<LegacyVouchersRedirect />} />

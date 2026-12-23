@@ -199,6 +199,20 @@ describe('buildPublicConfig — greenStarterQuizEnabled', () => {
   });
 });
 
+describe('buildPublicConfig — thẻ "Đổi xanh"', () => {
+  it('cờ catalog.pdp_eco_swap_enabled không ra cấu hình công khai: API tự gửi ProductDetail.ecoSwap khi cờ bật', async () => {
+    expect(await build({ 'catalog.pdp_eco_swap_enabled': true })).not.toHaveProperty('pdpEcoSwapEnabled');
+  });
+});
+
+describe('buildPublicConfig — ecoHomeQuizEnabled', () => {
+  it('mặc định tắt; chỉ boolean true thật mới bật', async () => {
+    expect((await build({})).ecoHomeQuizEnabled).toBe(false);
+    expect((await build({ 'catalog.eco_home_quiz_enabled': true })).ecoHomeQuizEnabled).toBe(true);
+    for (const v of ['true', 1, null]) expect((await build({ 'catalog.eco_home_quiz_enabled': v })).ecoHomeQuizEnabled).toBe(false);
+  });
+});
+
 describe('buildPublicConfig — pdpNatureCompareEnabled', () => {
   it('mặc định tắt; chỉ boolean true thật mới bật', async () => {
     expect((await build({})).pdpNatureCompareEnabled).toBe(false);
@@ -636,6 +650,15 @@ describe('buildPublicConfig — b2bGifting (b2b.gifting_enabled)', () => {
   });
   it('chỉ boolean true thật mới thêm khoá, kèm bảng 5/8/12/15%', async () => {
     expect((await build({ 'b2b.gifting_enabled': true })).b2bGifting).toEqual({ tiers });
+  });
+});
+
+describe('buildPublicConfig — eventWheelEntryEnabled (event_wheel.entry_enabled)', () => {
+  it('tắt hay thiếu: không có khoá nào (payload y như cũ)', async () => {
+    for (const v of [undefined, false, 'true', 1, null]) expect('eventWheelEntryEnabled' in (await build(v === undefined ? {} : { 'event_wheel.entry_enabled': v }))).toBe(false);
+  });
+  it('chỉ boolean true thật mới thêm khoá; không phụ thuộc cờ vòng quay vì quà còn hạn vẫn cần lối vào khi vòng quay đã tắt', async () => {
+    expect((await build({ 'event_wheel.entry_enabled': true, 'event_wheel.enabled': false })).eventWheelEntryEnabled).toBe(true);
   });
 });
 

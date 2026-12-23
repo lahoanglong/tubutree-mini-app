@@ -10,6 +10,7 @@ import {
   type EventQuestsState,
 } from '@tubutree/app-core/api/event-quests';
 import { questAction, questSub, questsCopy, todayLine } from '@tubutree/app-core/commerce/event-quests';
+import { isNeedZaloError } from '@tubutree/app-core/commerce/event-wheel';
 import * as FX from '@tubutree/app-core/commerce/wheel-fx';
 import { useOptionalAuth } from '@/lib/auth-context';
 import { coreHttp } from '@/lib/core-http';
@@ -86,6 +87,8 @@ export function EventQuestsPanel({ slug, onTickets }: { slug: string; onTickets?
     } catch (e) {
       // Khách đóng bảng chia sẻ: không báo lỗi.
       if (e instanceof DOMException && e.name === 'AbortError') return;
+      // Trang quay tải lại rồi tự hiện nút nối Zalo, khối này biến mất.
+      if (isNeedZaloError(e) && onTickets) return onTickets();
       setNotice(actionErrorText(e));
     } finally {
       busy.current = false;

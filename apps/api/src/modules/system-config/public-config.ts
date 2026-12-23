@@ -20,7 +20,8 @@ import { readGreenCornerConfig } from '../reviews/review-green-corner';
 import { GREEN_CORNER_MAX_PHOTOS } from '@tubutree/shared-types';
 import { GIFT_WRAP_ENABLED_KEY } from '@tubutree/shared-types';
 import { FREESHIP_BOOSTER_ENABLED_KEY } from '../catalog/upsell/freeship-upsell';
-import { EVENT_WHEEL_ENABLED_KEY } from '../event-wheel/event-wheel.rules';
+import { ECO_HOME_QUIZ_KEY } from '../catalog/eco-home-quiz';
+import { EVENT_WHEEL_ENABLED_KEY, EVENT_WHEEL_ENTRY_KEY } from '../event-wheel/event-wheel.rules';
 import { RETURN_PACKAGING_NUDGE_KEY } from '../waste-exchange/customer/waste-return-packaging';
 import { WEB_GUEST_CHECKOUT_ENABLED_KEY } from '../checkout/guest/guest-checkout.config';
 import { PERF_RUM_ENABLED_KEY, PERF_RUM_SAMPLE_PCT_DEFAULT, PERF_RUM_SAMPLE_PCT_KEY, normalizeSamplePct } from '../analytics/vitals/vitals-rules';
@@ -188,6 +189,7 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     pdpEta,
     pdpNatureCompare,
     greenStarterQuiz,
+    ecoHomeQuiz,
     warehouseSchedule,
     perfRumEnabled,
     perfRumSamplePct,
@@ -220,6 +222,7 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     miniappLive,
     phoneLinkFlag,
     homePersonalFeed,
+    eventWheelEntry,
     b2bGifting,
   ] = await Promise.all([
     config.get<number>('shipping.free_threshold', FREE_SHIP_THRESHOLD_DEFAULT),
@@ -280,6 +283,7 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     config.get<unknown>(PDP_ETA_ENABLED_KEY, false),
     config.get<unknown>(PDP_NATURE_COMPARE_KEY, false),
     config.get<unknown>(GREEN_STARTER_QUIZ_KEY, false),
+    config.get<unknown>(ECO_HOME_QUIZ_KEY, false),
     config.get<unknown>(WAREHOUSE_SCHEDULE_KEY, null),
     config.get<unknown>(PERF_RUM_ENABLED_KEY, false),
     config.get<unknown>(PERF_RUM_SAMPLE_PCT_KEY, PERF_RUM_SAMPLE_PCT_DEFAULT),
@@ -323,6 +327,7 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     config.get<unknown>(PHONE_LINK_ENABLED_KEY, false).catch(() => false),
     // Gợi ý theo món vừa xem ở Trang chủ: đọc lỗi thì tắt, phần còn lại của cấu hình công khai vẫn trả.
     config.get<unknown>(HOME_PERSONAL_FEED_ENABLED_KEY, false).catch(() => false),
+    config.get<unknown>(EVENT_WHEEL_ENTRY_KEY, false).catch(() => false),
     // Quà tặng doanh nghiệp: tự bắt lỗi đọc (cờ tắt, bảng mặc định).
     readB2bGifting(config),
   ]);
@@ -441,6 +446,7 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     pdpEtaEnabled: pdpEta === true,
     pdpNatureCompareEnabled: pdpNatureCompare === true,
     greenStarterQuizEnabled: greenStarterQuiz === true,
+    ecoHomeQuizEnabled: ecoHomeQuiz === true,
     // Lịch kho (cắt đơn, ngày làm, ngày lễ, số ngày giao TP.HCM / tỉnh khác): khi cờ trên bật, trang chi tiết và thanh toán tính ngày nhận theo lịch này
     // thay cho khoảng ngày lịch `shippingEta`. Luôn đủ trường (trường hỏng về lịch chuẩn), app cũ không đọc thì bỏ qua.
     deliverySchedule: toWarehouseSchedule(warehouseSchedule),
@@ -509,6 +515,7 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     ...(homePersonalFeed === true ? { homePersonalFeedEnabled: true as const } : {}),
     // Trang Quà tặng doanh nghiệp: chỉ có khoá khi cờ `b2b.gifting_enabled` bật (cờ tắt thì cấu hình công khai không đổi một byte); bảng bậc luôn hợp lệ.
     ...(b2bGifting.enabled ? { b2bGifting: { tiers: b2bGifting.tiers } } : {}),
+    ...(eventWheelEntry === true ? { eventWheelEntryEnabled: true as const } : {}),
   };
 }
 

@@ -1282,12 +1282,34 @@ describe('OrdersService — ảnh + tồn kho từng dòng đơn (join theo vari
     } as unknown as PrismaService;
     const view = await new OrdersService(prisma, loyalty, cart, notifications, config, affiliate, reversal).detailView('u1', 'TUBU2');
     expect(view.fulfilment).toEqual({ kind: 'MERCHANT', name: 'Xanh Shop', phone: '0909000111' });
-    expect(view.siblings).toEqual([{ code: 'TUBU1', status: 'CONFIRMED', total: 120_000, fulfillerName: 'Tubu Tree' }]);
+    expect(view.siblings).toEqual([{ code: 'TUBU1', status: 'CONFIRMED', total: 120_000, fulfillerName: 'Tubu Tree', parcel: { kind: 'tubu', deliveryDate: null, slot: null } }]);
     expect((prisma.order.findMany as jest.Mock).mock.calls[0][0].where).toEqual({
       checkoutGroup: 'TUBU1',
       userId: 'u1',
       code: { not: 'TUBU2' },
     });
+  });
+
+  it('đơn tách kiện: chi tiết đơn trả loại kiện + lịch giao của đơn này và của từng đơn cùng lần đặt (Thực phẩm D+1, Hoa khung giờ)', async () => {
+    const order = { ...baseOrder, code: 'TUBU3', items: [], fulfiller: 'TUBU', checkoutGroup: 'TUBU3', shippingAddress: { ward: 'P1', food: { date: '2026-12-17', cutoff: '21:00', afterCutoff: false } } };
+    const siblings = [
+      { code: 'TUBU4', status: 'CONFIRMED', total: 90_000, fulfiller: 'MERCHANT', fulfillerStorefront: { title: 'La Vie Est Belle' }, shippingAddress: { flower: { delivery: { date: '2026-12-16', slot: '10:00-12:00' } } } },
+      { code: 'TUBU5', status: 'CONFIRMED', total: 50_000, fulfiller: 'TUBU', fulfillerStorefront: null, shippingAddress: { ward: 'P1' } },
+    ];
+    const prisma = {
+      order: { findUnique: jest.fn().mockResolvedValue(order), findMany: jest.fn().mockResolvedValue(siblings) },
+      storefront: { findUnique: jest.fn() },
+      variation: { findMany: jest.fn() },
+      flashSaleItem: { findMany: jest.fn().mockResolvedValue([]) },
+      orderStatusHistory: { findMany: jest.fn().mockResolvedValue([]) },
+    } as unknown as PrismaService;
+    const view = await new OrdersService(prisma, loyalty, cart, notifications, config, affiliate, reversal).detailView('u1', 'TUBU3');
+    expect(view.parcel).toEqual({ kind: 'food', deliveryDate: '2026-12-17', slot: null });
+    expect(view.siblings!.map((sb) => sb.parcel)).toEqual([
+      { kind: 'flower', deliveryDate: '2026-12-16', slot: '10:00-12:00' },
+      { kind: 'tubu', deliveryDate: null, slot: null },
+    ]);
+    expect((prisma.order.findMany as jest.Mock).mock.calls[0][0].select.shippingAddress).toBe(true);
   });
 
   describe('R4-BUYER-6: đơn tách của gian hàng đối tác nêu mã giảm giá của lần đặt', () => {

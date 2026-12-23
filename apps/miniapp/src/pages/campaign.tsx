@@ -105,6 +105,7 @@ export default function CampaignPage() {
           <img
             src={c.image}
             alt=""
+            loading="lazy"
             decoding="async"
             style={{ display: 'block', width: '100%', aspectRatio: 'var(--banner-ratio)', objectFit: 'cover', borderRadius: 'var(--radius-media)' }}
             onError={hideBrokenImage}

@@ -9,11 +9,11 @@ const EventWheelPage = lazy(() => import('./event-wheel'));
 /** Trang 404 — "trang lạc đường". Hình là SVG của EmptyState: emoji 72px đặt trong Text (line-height ~20px) tràn xuống đè tiêu đề. */
 export default function NotFoundPage() {
   const navigate = useNavigate();
-  const path = useLocation().pathname;
+  const { pathname: path, search } = useLocation();
   if (/^\/(quay-qua|su-kien\/[^/]+)$/.test(path)) {
     return (
       <Suspense fallback={null}>
-        <EventWheelPage path={path} />
+        <EventWheelPage path={path} search={search} />
       </Suspense>
     );
   }

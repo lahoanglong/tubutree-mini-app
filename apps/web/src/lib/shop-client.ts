@@ -10,6 +10,7 @@ import type {
   CheckoutPickupQuote,
   CodSwitchResultDTO,
   GiftTrialSummaryDTO,
+  ParcelDelivery,
   PendingGiftRedemptionDTO,
   QuantityTier,
   QuotePendingGiftDTO,
@@ -240,7 +241,9 @@ export interface OrderDTO {
   /** Ai giao đơn này (chi tiết đơn). */
   fulfilment?: { kind: 'TUBU' | 'MERCHANT'; name: string; phone: string | null };
   /** Các đơn khác cùng lần đặt (chi tiết đơn). */
-  siblings?: { code: string; status: string; total: number; fulfillerName: string }[];
+  siblings?: { code: string; status: string; total: number; fulfillerName: string; parcel?: ParcelDelivery }[];
+  /** Loại kiện + lịch giao của chính đơn này (chi tiết đơn; API cũ chưa trả). */
+  parcel?: ParcelDelivery;
 }
 
 /** GET /config/public — chỉ những giá trị vốn đã hiển thị công khai (xem system-config.controller.ts). */

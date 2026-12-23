@@ -184,6 +184,16 @@ export const IMAGE_COMPATIBLE_MIGRATIONS: readonly string[] = [
   '20261221200000_seasonal_prize_short_label',
   // Bảng b2b_inquiries mới (yêu cầu báo giá quà doanh nghiệp), khoá ngoại tới users SET NULL, 2 dòng cấu hình và 1 mẫu thông báo; image cũ không đọc, không ghi.
   '20261223090000_b2b_gifting_inquiries',
+  // Chỉ INSERT hai dòng system_configs (referral.order2_guard_enabled tắt, referral.order2_monthly_cap 0), ON CONFLICT DO NOTHING; image cũ không đọc hai khoá này.
+  '20261222230000_referral_order2_guard_config',
+  // Một cột game_profiles.bonusSpins INTEGER NOT NULL DEFAULT 0 (hằng, không viết lại bảng): lượt quay tặng của thưởng giới thiệu;
+  // image cũ không đọc, không ghi. lock_timeout 5s.
+  '20261220200000_referral_bonus_spins',
+  // Chỉ thêm hai dòng system_configs khoá phút giờ nghỉ Zalo (INSERT ... ON CONFLICT DO NOTHING); không sửa dòng có sẵn, không đổi cấu trúc.
+  // Image cũ không đọc khoá phút.
+  '20261221220000_notify_quiet_minutes',
+  // Chỉ INSERT một dòng system_configs (event_wheel.entry_enabled tắt), ON CONFLICT DO NOTHING: không đổi cấu trúc, không khoá bảng; image cũ không đọc khoá này.
+  '20261222120000_event_wheel_entry_flag',
 ];
 
 /**

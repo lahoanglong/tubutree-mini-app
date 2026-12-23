@@ -101,7 +101,8 @@
       "screens": [
         "/s/:slug",
         "/gift-combos",
-        "/product/:slug"
+        "/product/:slug",
+        "/eco-quiz"
       ]
     },
     {
@@ -1232,6 +1233,15 @@
       "miniapp": "apps/miniapp/src/components/product/pdp-highlights.tsx",
       "web": "apps/web/src/components/mini/pdp-highlights.tsx",
       "props": "PdpHighlightsProps",
+      "screens": [
+        "/product/:slug"
+      ]
+    },
+    {
+      "name": "EcoSwapCard",
+      "miniapp": "apps/miniapp/src/components/product/eco-swap-card.tsx",
+      "web": "apps/web/src/components/mini/eco-swap-card.tsx",
+      "props": "EcoSwapCardProps",
       "screens": [
         "/product/:slug"
       ]

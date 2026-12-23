@@ -34,6 +34,7 @@ function setup() {
     membershipTier: { findMany: jest.fn().mockResolvedValue([]) },
     wasteRequest: { count: jest.fn().mockResolvedValue(2) },
     campaign: { findMany: jest.fn().mockResolvedValue([]) },
+    seasonalEvent: { findFirst: jest.fn().mockResolvedValue(null) },
     bundle: { findMany: jest.fn().mockResolvedValue([]) },
     variation: { findMany: jest.fn().mockResolvedValue([]) },
     flashSaleItem: { findMany: jest.fn().mockResolvedValue([]) },
@@ -187,6 +188,14 @@ describe('HomeService.getPublic — banner chiến dịch', () => {
     const where = prisma.campaign.findMany.mock.calls[0]![0].where;
     expect(where).toMatchObject({ placement: 'HOME_TOP', isActive: true });
     expect(where).not.toHaveProperty('audience');
+  });
+
+  it.each<[boolean, string[]]>([[true, ['c1']], [false, []]])('banner quay quà theo cờ event_wheel.enabled = %p', async (flag, ids) => {
+    const { svc, prisma, config } = setup();
+    config.get.mockImplementation(async (key: string, fallback?: unknown) => (key === 'event_wheel.enabled' ? flag : fallback));
+    prisma.campaign.findMany.mockResolvedValue([{ ...liveRow, linkType: 'URL_INTERNAL', linkValue: '/quay-qua' }]);
+    prisma.seasonalEvent.findFirst.mockResolvedValue({ slug: 'noel', endsAt: new Date('2099-01-01T00:00:00Z') });
+    expect((await svc.getPublic(1000)).campaigns?.map((b) => b.id)).toEqual(ids);
   });
 
   it('không có chiến dịch: mảng rỗng (khác null = lỗi), client ẩn cả khối', async () => {

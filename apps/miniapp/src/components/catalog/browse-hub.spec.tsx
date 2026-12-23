@@ -148,13 +148,13 @@ describe('BrowseHub', () => {
     expect(container.querySelector('[data-zone-cards]')).toBeNull();
   });
 
-  it('cờ khu bật: hub có thẻ Đồ ăn / Quà tặng dẫn tới /s/<slug>, không có thẻ Tubu', async () => {
+  it('cờ khu bật: hub có thẻ Thực phẩm / Quà tặng dẫn tới /s/<slug>, không có thẻ Tubu', async () => {
     const { getPublicConfig } = await import('../../services/shop-api');
     vi.mocked(getPublicConfig).mockResolvedValueOnce({ zoneCards: [{ key: 'food', slug: 'an-ngon' }, { key: 'gifts', slug: 'qua-tang' }] } as never);
     renderHub();
-    fireEvent.click(await screen.findByLabelText('Vào khu Đồ ăn'));
+    fireEvent.click(await screen.findByLabelText('Vào khu Thực phẩm'));
     expect(mocks.navigate).toHaveBeenLastCalledWith('/s/an-ngon');
-    expect(screen.queryByLabelText('Vào khu Tubu')).toBeNull();
+    expect(screen.queryByLabelText('Vào khu Tubu Tree')).toBeNull();
     expect(screen.getByLabelText('Vào khu Quà tặng')).toBeTruthy();
   });
 });

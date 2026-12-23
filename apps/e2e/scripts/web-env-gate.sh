@@ -52,6 +52,14 @@ E2E_API_PORT=$WA E2E_WEB_PORT=$WW E2E_MINIAPP_PORT=$WM E2E_WHEEL_ON=1 E2E_SPLIT=
   PLAYWRIGHT_JSON_OUTPUT_NAME="$OUT/wheel.json" \
   bash "$E2E_DIR/scripts/web-gate.sh" tests/event-wheel-real-api.web.spec.ts --project="Web Customer Wheel DB" --workers=1 --retries=0 --reporter=line,json || RC=1
 
+# Gợi ý theo món vừa xem (cờ home.personal_feed_enabled BẬT): lượt riêng vì cờ bật đổi lưới Gợi ý Trang chủ của mọi spec khác; khu Hoa bị đóng trong lượt này.
+PA=$(free_port 3261); PW=$(free_port $((PA + 1)) "$PA"); PM=$(free_port $((PW + 1)) "$PA" "$PW")
+# Kèm bản Mini App (E2E_GATE_SCOPE=all) để so 360px với web; chỉ truyền đúng hai tệp nên các spec khác không chạy với cờ bật.
+E2E_API_PORT=$PA E2E_WEB_PORT=$PW E2E_MINIAPP_PORT=$PM E2E_ZONES_ON=1 E2E_PERSONAL_FEED_ON=1 E2E_GATE_SCOPE=all \
+  PLAYWRIGHT_JSON_OUTPUT_NAME="$OUT/personal-feed.json" \
+  bash "$E2E_DIR/scripts/web-gate.sh" tests/personal-feed-real-api.web.spec.ts tests/personal-feed-real-api.miniapp.spec.ts \
+    --project="Web Customer" --project="Zalo Mini App" --workers=1 --retries=0 --reporter=line,json || RC=1
+
 # Soát khu Thực phẩm (793 món) + Hoa (637 mẫu) cỡ thật trên DB tạm có danh mục đúng số PROD; spec này bị ẩn khỏi lượt web thường (playwright.config.ts) nên phải chạy ở đây.
 BA=$(free_port 3221); BW=$(free_port $((BA + 1)) "$BA"); BM=$(free_port $((BW + 1)) "$BA" "$BW")
 E2E_API_PORT=$BA E2E_WEB_PORT=$BW E2E_MINIAPP_PORT=$BM E2E_ZONES_ON=1 E2E_ZONES_BULK=1 \

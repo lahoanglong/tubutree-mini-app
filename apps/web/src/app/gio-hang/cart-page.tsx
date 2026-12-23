@@ -127,6 +127,7 @@ import {
   canSaveRemovedLine,
   saveRemovedLine,
 } from '@tubutree/app-core/commerce/cart-save';
+import { CART_EVENT_GIFT_KEY, fetchCartEventGift } from '@tubutree/app-core/api/event-wheel';
 import { addWishlist } from '@tubutree/app-core/api/wishlist';
 import { wishlistIdsQuery } from '@tubutree/app-core/queries/wishlist';
 import { coreHttp } from '@/lib/core-http';
@@ -295,7 +296,9 @@ export default function CartPage() {
     queryFn: getPublicConfig,
     staleTime: 5 * 60_000,
   });
-  const eventGiftOn = phase === 'authenticated' && configQ.data?.eventWheelEnabled === true;
+  // Quà vòng quay còn hạn thì hiện cả khi vòng quay đã đóng, nên hỏi theo khách chứ không theo cờ. Luôn đọc mới: khách vừa bấm nhận quà rồi mở giỏ.
+  const eventGiftQ = useQuery({ queryKey: CART_EVENT_GIFT_KEY, queryFn: () => fetchCartEventGift(coreHttp), enabled: phase === 'authenticated', staleTime: 0 });
+  const eventGiftOn = phase === 'authenticated' && !!eventGiftQ.data?.gift;
   const cartQ = useQuery({
     queryKey: cartKeyNow,
     queryFn: getCart,
