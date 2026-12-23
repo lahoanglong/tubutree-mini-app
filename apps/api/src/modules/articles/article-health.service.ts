@@ -69,7 +69,7 @@ export class ArticleHealthService {
 
     const pageOf = (days: number, slug: string) => {
       const w = google.get(days);
-      return w ? (w.pages.get(slug) ?? { impressions: 0, clicks: 0 }) : null;
+      return w ? (w.pages.get(slug) ?? (w.partial ? null : { impressions: 0, clicks: 0 })) : null;
     };
     const rows = aged.map((x) => {
       const n = counts.get(x.a.id);

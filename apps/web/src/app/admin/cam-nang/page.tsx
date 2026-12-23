@@ -10,6 +10,7 @@ import { ArticleHealthCard } from '@/components/admin/article-health-card';
 import { ArticlesCard } from '@/components/admin/articles-card';
 import { ClipsCard } from '@/components/admin/clips-card';
 import { ContentStatsCard } from '@/components/admin/content-stats-card';
+import { SearchStatsCard } from '@/components/admin/search-stats-card';
 import { chipClass, LoadError } from '@/components/admin/ui';
 import BackLink from '@/components/back-link';
 
@@ -19,11 +20,12 @@ const TABS = [
   { id: 'clips', label: 'Video' },
   { id: 'stats', label: 'Hiệu quả' },
   { id: 'health', label: 'Sức khoẻ' },
+  { id: 'google', label: 'Google' },
 ] as const;
 
 /**
  * "Cẩm nang": bài SEO ở tubutree.com/cam-nang và video ngắn. ADMIN và nhân viên nhóm MARKETING soạn, lưu nháp và gửi duyệt bài (API `admin/articles` cho
- * `@AllowStaff('MARKETING')`); chỉ ADMIN đăng và gỡ. Tab Video, Hiệu quả và Sức khoẻ chỉ ADMIN thấy: thẻ video có nút Đăng / Hẹn giờ mà API chỉ nhận ADMIN.
+ * `@AllowStaff('MARKETING')`); chỉ ADMIN đăng và gỡ. Tab Video, Hiệu quả, Sức khoẻ và Google chỉ ADMIN thấy: thẻ video có nút Đăng / Hẹn giờ mà API chỉ nhận ADMIN.
  */
 export default function GuideAdminPage() {
   const { user, status, initialized } = useAuth();
@@ -68,10 +70,10 @@ export default function GuideAdminPage() {
       <p className="mt-1 text-sm text-stone-600">
         Bài viết mẹo, hướng dẫn, gợi ý quà ở tubutree.com/cam-nang. Bài nháp khách không thấy.{' '}
         {isAdmin
-          ? 'Bài đăng vào sitemap và hiện trên web sau tối đa 10 phút (gỡ bài cũng vậy). Câu nêu công dụng y tế, chứng nhận, con số hay lời hứa bị chặn khi đăng, cùng luật với mô tả sản phẩm. Tab Bình luận: duyệt, ẩn, xoá, ghim bình luận của khách (mục Chờ duyệt có bình luận chờ duyệt, dính từ cấm hoặc link lạ). Tab Video: tải tệp mp4, gắn sản phẩm, đăng hoặc hẹn giờ. Tab Hiệu quả: lượt xem, bấm sản phẩm, thêm giỏ và doanh thu theo từng bài, video. Tab Sức khoẻ: bài nào cần làm mới, gộp hoặc ẩn khỏi Google.'
+          ? 'Bài đăng vào sitemap và hiện trên web sau tối đa 10 phút (gỡ bài cũng vậy). Câu nêu công dụng y tế, chứng nhận, con số hay lời hứa bị chặn khi đăng, cùng luật với mô tả sản phẩm. Tab Bình luận: duyệt, ẩn, xoá, ghim bình luận của khách (mục Chờ duyệt có bình luận chờ duyệt, dính từ cấm hoặc link lạ). Tab Video: tải tệp mp4, gắn sản phẩm, đăng hoặc hẹn giờ. Tab Hiệu quả: lượt xem, bấm sản phẩm, thêm giỏ và doanh thu theo từng bài, video. Tab Sức khoẻ: bài nào cần làm mới, gộp hoặc ẩn khỏi Google. Tab Google: nhập số liệu Search Console.'
           : 'Soạn xong bấm "Gửi duyệt", quản trị viên sẽ đọc và đăng.'}
       </p>
-      {/* Bình luận: API cho ADMIN và MARKETING như quản bài; Video, Hiệu quả và Sức khoẻ chỉ ADMIN. */}
+      {/* Bình luận: API cho ADMIN và MARKETING như quản bài; các tab còn lại chỉ ADMIN. */}
       <div className="mt-4 flex flex-wrap gap-1.5" role="group" aria-label="Chọn mục">
           {TABS.filter((t) => isAdmin || t.id === 'articles' || t.id === 'comments').map((t) => (
             <button key={t.id} type="button" aria-pressed={tab === t.id} className={chipClass(tab === t.id)} onClick={() => goTo(t.id)}>
@@ -88,6 +90,8 @@ export default function GuideAdminPage() {
           <ClipsCard />
         ) : tab === 'health' ? (
           <ArticleHealthCard onEdit={(id) => goTo('articles', id)} />
+        ) : tab === 'google' ? (
+          <SearchStatsCard />
         ) : (
           <ContentStatsCard />
         )}

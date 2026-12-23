@@ -188,7 +188,28 @@ describe('90 ngày gần như không ai thấy trên Google: gộp hoặc ẩn',
       expect(judge({ ...dead, focusKeyword: a }, [{ focusKeyword: b }]).verdict).toBe('HIDE');
   });
 
-  it('không gộp vào bài cũng đang chết, bài dưới 28 ngày, hay bài sắp gộp vào bài khác', () => {
+  it.each([
+    ['máy lọc nước loại nào tốt', 'kem chống nắng loại nào tốt'],
+    ['may loc nuoc loai nao tot', 'kem chong nang loai nao tot'],
+    ['nồi chiên không dầu loại nào tốt nhất', 'sữa tắm loại nào tốt nhất hiện nay'],
+    ['tinh dầu sả có tốt không', 'nước rửa chén hữu cơ có tốt không'],
+    ['bột giặt hữu cơ giá bao nhiêu', 'máy hút ẩm giá bao nhiêu'],
+    ['sữa hạt mua ở đâu uy tín', 'nến thơm mua ở đâu uy tín'],
+    ['tẩy tế bào chết tại nhà đơn giản', 'làm sữa chua tại nhà đơn giản'],
+    ['quà tết cho bố mẹ', 'thực phẩm bổ sung cho bố mẹ'],
+  ])('cụm hỏi chung không làm hai bài thành gần chủ đề: %s / %s', (a, b) => {
+    expect(judge({ ...dead, focusKeyword: a }, [{ focusKeyword: b }]).verdict).toBe('HIDE');
+  });
+
+  it.each([
+    ['nước rửa chén loại nào tốt', 'nước rửa chén có tốt không'],
+    ['cách chọn máy lọc nước', 'máy lọc nước giá bao nhiêu'],
+    ['bao bì giấy tái chế là gì', 'bao bì giấy tái chế mua ở đâu'],
+  ])('cùng chủ đề thật, khác câu hỏi thì vẫn gần nhau: %s / %s', (a, b) => {
+    expect(judge({ ...dead, focusKeyword: a }, [{ focusKeyword: b }]).verdict).toBe('MERGE');
+  });
+
+  it('không gộp vào bài cũng đang chết, bài dưới 28 ngày,hay bài sắp gộp vào bài khác', () => {
     const near = { focusKeyword: 'rửa bình sữa bằng gì' };
     expect(judge(dead, [{ ...near, ...NO_TOUCH, google: G(0, 0) }]).verdict).toBe('HIDE');
     expect(judge(dead, [{ ...near, ageDays: 5, unchangedDays: 5 }]).verdict).toBe('HIDE');

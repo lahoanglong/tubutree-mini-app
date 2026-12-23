@@ -8,7 +8,8 @@ vi.mock('@/lib/auth-context', () => ({ useAuth: () => auth.value }));
 vi.mock('@/components/admin/articles-card', () => ({ ArticlesCard: ({ role, openId }: { role: string; openId?: string | null }) => <div data-testid="articles-card" data-role={role} data-open={openId ?? ''} /> }));
 vi.mock('@/components/admin/article-health-card', () => ({ ArticleHealthCard: ({ onEdit }: { onEdit: (id: string) => void }) => <button onClick={() => onEdit('bai-7')}>Mở bai-7</button> }));
 
-vi.mock('@/components/admin/article-comments-card', () => ({ ArticleCommentsCard: () => <div data-testid="comments-card" /> }));
+vi.mock('@/components/admin/search-stats-card', () => ({ SearchStatsCard: () => <div data-testid="search-card" /> }));
+vi.mock('@/components/admin/article-comments-card',() => ({ ArticleCommentsCard: () => <div data-testid="comments-card" /> }));
 
 let mounted: Rendered | null = null;
 afterEach(() => {
@@ -111,9 +112,17 @@ describe('/admin/cam-nang: tab Sức khoẻ', () => {
     expect(card()?.getAttribute('data-open')).toBe('');
   });
 
-  it('nhân viên Marketing không thấy tab Sức khoẻ, như tab Hiệu quả', async () => {
+  it('nhân viên Marketing không thấy tab Sức khoẻ và tab Google, như tab Hiệu quả', async () => {
     auth.value = { user: { role: 'STAFF' }, status: 'authenticated', initialized: true };
     const { c } = await mount(['MARKETING']);
     expect(byText(c, 'button', 'Sức khoẻ')).toBeNull();
+    expect(byText(c, 'button', 'Google')).toBeNull();
+  });
+
+  it('quản trị viên mở được tab Google', async () => {
+    const { c } = await mount();
+    click(byText(c, 'button', 'Google'));
+    await flush();
+    expect(c.querySelector('[data-testid="search-card"]')).not.toBeNull();
   });
 });

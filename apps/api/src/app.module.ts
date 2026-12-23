@@ -37,6 +37,7 @@ import { AiAdvisorModule } from './modules/ai-advisor/ai-advisor.module';
 import { FaqModule } from './modules/faq/faq.module';
 import { ArticlesModule } from './modules/articles/articles.module';
 import { ClipsModule } from './modules/clips/clips.module';
+import { SearchStatsModule } from './modules/search-stats/search-stats.module';
 import { GroupBuyModule } from './modules/groupbuy/groupbuy.module';
 import { WasteExchangeModule } from './modules/waste-exchange/waste-exchange.module';
 import { ReviewsModule } from './modules/reviews/reviews.module';
@@ -120,6 +121,7 @@ import { throttlerRootModule } from './common/throttle/throttle.config';
     FeedModule,
     FaqModule,
     ArticlesModule,
+    SearchStatsModule,
     ClipsModule,
     AiAdvisorModule,
     GroupBuyModule,

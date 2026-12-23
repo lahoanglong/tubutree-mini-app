@@ -36,7 +36,7 @@ export function ArticleHealthCard({ onEdit }: { onEdit: (articleId: string) => v
         <>
           {!q.data.google && (
             <Notice tone="warning" role="status">
-              Chưa có dữ liệu Google nên chưa xét được tiêu đề và không đề xuất ẩn bài nào.
+              Chưa có dữ liệu Google của kỳ gần nhất nên chưa xét được tiêu đề và không đề xuất ẩn bài nào. Nhập tệp 28, 56 và 90 ngày ở tab Google.
             </Notice>
           )}
           <HealthList items={q.data.items} onEdit={onEdit} />
