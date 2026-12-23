@@ -155,10 +155,44 @@ export function placeClaimReport(fields: { [K in PlaceClaimField]?: string | nul
   return { block: r.block.filter((b) => !isProperNoun(b.field)), warn: [...new Set([...demoted, ...r.warn])] };
 }
 
+/** Dấu trợ lý soạn bài đặt sau câu chưa có căn cứ. Bài còn dấu này không gửi duyệt, không đăng được. */
+export const ARTICLE_UNVERIFIED_MARK = '[CẦN KIỂM]';
+
+/**
+ * Bắt cả dấu gõ khác kiểu ("[cần kiểm: hỏi hãng]", "[can kiem]", "[CẦN-KIỂM]", "(CẦN KIỂM: hỏi hãng)", "CẦN KIỂM" không ngoặc). Ngoài ngoặc vuông chỉ tính khi
+ * viết hoa: "(cần kiểm tra hạn dùng)" là câu thường. "CẦN KIỂM TRA" không ngoặc và "KIỂM SOÁT" là chữ của tiêu đề, không phải dấu.
+ */
+const UNVERIFIED_RE =
+  /[[［【][\s*]{0,10}(?:[Cc][Ầầ][Nn][\s_-]+[Kk][Ii][Ểể][Mm]|[Cc][Aa][Nn][\s_-]+[Kk][Ii][Ee][Mm])(?!\s+[Ss][Oo][Áá][Tt])[^\][［］【】\n]{0,80}[\]］】]?|\([\s*]{0,10}CẦN[\s_-]+KIỂM(?!\s+SOÁT)[^()\n]{0,80}\)?|CẦN[\s_-]+KIỂM(?!\s*[A-Za-zÀ-ỹ])/g;
+const UNVERIFIED_SHOWN_MAX = 50;
+const CONTEXT_WINDOW = 400;
+
+/** Mỗi dấu một dòng kèm câu đứng ngay trước nó (dấu ở đầu chữ thì lấy câu đứng sau). */
+function unverifiedSentences(raw: string): string[] {
+  const text = normalizePlainCopyText(raw);
+  const out: string[] = [];
+  const re = new RegExp(UNVERIFIED_RE.source, 'g');
+  let m: RegExpExecArray | null;
+  while (out.length < UNVERIFIED_SHOWN_MAX && (m = re.exec(text)) !== null) {
+    const before = splitSentences(text.slice(Math.max(0, m.index - CONTEXT_WINDOW), m.index).trim());
+    const prev = (before[before.length - 1] ?? '').trim();
+    const room = SENTENCE_MAX - ARTICLE_UNVERIFIED_MARK.length - 1;
+    if (prev !== '') {
+      out.push(`${prev.length > room ? `…${prev.slice(prev.length - room + 1)}` : prev} ${ARTICLE_UNVERIFIED_MARK}`);
+      continue;
+    }
+    const after = splitSentences(text.slice(re.lastIndex, re.lastIndex + CONTEXT_WINDOW).trim());
+    out.push(cutSentence(`${ARTICLE_UNVERIFIED_MARK} ${(after[0] ?? '').trim()}`.trim()));
+  }
+  return out;
+}
+
 export interface ArticleClaimProblem {
-  field: 'title' | 'description' | 'body' | 'coverAlt' | 'faq' | 'byline' | 'expert';
+  field: 'title' | 'description' | 'body' | 'coverAlt' | 'faq' | 'byline' | 'expert' | 'source';
   /** Câu bị chặn (cắt 120 ký tự) để admin biết sửa chỗ nào. */
   sentence: string;
+  /** `unverified`: câu còn dấu `[CẦN KIỂM]`. Không có: câu dính chữ mức CHẶN. */
+  reason?: 'unverified';
 }
 
 export interface ArticleClaimInput {
@@ -178,7 +212,7 @@ export interface ArticleClaimInput {
  * Báo cáo chữ của một bài: quét tiêu đề, mô tả, chữ khách đọc được trong thân bài (kể cả chú thích và chữ thay thế của ảnh), chữ thay thế ảnh bìa,
  * từng câu hỏi lẫn câu trả lời của FAQ; tên người viết, tên và chức danh chuyên gia ở mức CHẶN (chức danh như "bác sĩ dinh dưỡng" là bình thường, chỉ lời hứa mới cấm);
  * nhãn nguồn tham khảo ở mức CẢNH BÁO (tên văn bản nguồn có thể có chữ y tế thật, người duyệt xác nhận). Dòng lưu ý cuối bài và link nguồn không nằm trong đầu vào nên không bị quét.
- * `block` rỗng mới đăng được; mỗi từ trong `warn` phải được người duyệt xác nhận (`warnAck`).
+ * Dấu `[CẦN KIỂM]` ở bất kỳ ô nào, kể cả nhãn nguồn, cũng vào `block`. `block` rỗng mới đăng được; mỗi từ trong `warn` phải được người duyệt xác nhận (`warnAck`).
  */
 export function articleClaimReport(a: ArticleClaimInput): { block: ArticleClaimProblem[]; warn: string[] } {
   const fields: { field: ArticleClaimProblem['field']; text: string; level?: ArticleClaimScan }[] = [
@@ -195,7 +229,10 @@ export function articleClaimReport(a: ArticleClaimInput): { block: ArticleClaimP
   );
   const { block, warn } = articleClaimTexts(fields);
   for (const s of a.sources ?? []) for (const w of scan(s.label, 'warn').warn) if (!warn.includes(w)) warn.push(w);
-  return { block, warn };
+  const marked: ArticleClaimProblem[] = [];
+  for (const f of [...fields, ...(a.sources ?? []).map((s) => ({ field: 'source' as const, text: s.label }))])
+    for (const sentence of unverifiedSentences(f.text)) marked.push({ field: f.field, sentence, reason: 'unverified' });
+  return { block: [...block, ...marked], warn };
 }
 
 /** Chỉ mức CHẶN của `articleClaimReport`: rỗng nghĩa là không có câu nào cấm đăng. Chữ CẢNH BÁO không nằm ở đây. */

@@ -10,6 +10,7 @@ import type { Article, Prisma } from '@prisma/client';
 import {
   ARTICLE_PRODUCTS_MAX,
   ARTICLE_SLUG_RE,
+  ARTICLE_UNVERIFIED_MARK,
   articleClaimReport,
   safeArticleUrl,
   sanitizeArticleHtml,
@@ -130,6 +131,7 @@ const FIELD_LABEL: Record<ArticleClaimProblem['field'], string> = {
   faq: 'Câu hỏi thường gặp',
   byline: 'Tên người viết',
   expert: 'Chuyên gia',
+  source: 'Nguồn tham khảo',
 };
 
 /** Lời báo cho admin: từng câu bị chặn kèm ô chứa nó. `action` là việc đang làm ("đăng", "gửi duyệt") để lời báo nói đúng nút vừa bấm. */
@@ -137,7 +139,11 @@ export function claimProblemsMessage(problems: readonly ArticleClaimProblem[], a
   const lines = problems.slice(0, 8).map((p) => `${FIELD_LABEL[p.field]}: "${p.sentence}"`);
   const more = problems.length > 8 ? ` (và ${problems.length - 8} câu khác)` : '';
   const again = action === 'đăng' ? 'đăng lại' : 'gửi lại';
-  return `Chưa ${action} được: có câu hứa chữa bệnh, diệt khuẩn hoặc so sánh tuyệt đối ("chữa", "điều trị", "tốt nhất", "cam kết"...). Sửa các câu sau rồi ${again}: ${lines.join('; ')}${more}.`;
+  const why = [
+    ...(problems.some((p) => p.reason === undefined) ? ['có câu hứa chữa bệnh, diệt khuẩn hoặc so sánh tuyệt đối ("chữa", "điều trị", "tốt nhất", "cam kết"...)'] : []),
+    ...(problems.some((p) => p.reason === 'unverified') ? [`còn dấu ${ARTICLE_UNVERIFIED_MARK} ở câu chưa có căn cứ`] : []),
+  ].join('; ');
+  return `Chưa ${action} được: ${why}. Sửa các câu sau rồi ${again}: ${lines.join('; ')}${more}.`;
 }
 
 export const ARTICLE_STALE_MESSAGE = 'Bài vừa được người khác sửa. Tải lại để xem bản mới rồi duyệt lại.';
@@ -217,8 +223,8 @@ export function normalizeFaq(faq: readonly ArticleFaqItem[] | undefined): Articl
 
 /** Nguồn tham khảo: link chỉ http(s) (không đường dẫn gốc, không scheme khác). */
 const httpUrlOrNull = (raw: string): string | null => {
-  const safe = safeArticleUrl(raw, 'src');
-  return safe && !safe.startsWith('/') ? safe : null;
+  const safe = safeArticleUrl(raw, 'href');
+  return safe && /^https?:/i.test(safe) ? safe : null;
 };
 
 /** Nguồn tham khảo 0–10: nhãn ≤ 120, link chỉ http(s). */

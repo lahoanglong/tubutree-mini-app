@@ -1,6 +1,22 @@
 import { Type } from 'class-transformer';
-import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsISO8601, IsNotEmpty, IsOptional, IsString, Matches, MaxLength, ValidateNested } from 'class-validator';
-import { ARTICLE_BODY_MAX, ARTICLE_DESC_MAX, ARTICLE_PRODUCTS_MAX, ARTICLE_SLUG_MAX, ARTICLE_TITLE_MAX } from '@tubutree/shared-types';
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsIn, IsISO8601, IsNotEmpty, IsObject, IsOptional, IsString, Matches, MaxLength, ValidateNested } from 'class-validator';
+import {
+  ARTICLE_BODY_MAX,
+  ARTICLE_BRIEF_FACT_MAX,
+  ARTICLE_BRIEF_FACTS_MAX,
+  ARTICLE_BRIEF_NOTE_MAX,
+  ARTICLE_BRIEF_QUESTION_MAX,
+  ARTICLE_BRIEF_SOURCES_MAX,
+  ARTICLE_BRIEF_SOURCES_MIN,
+  ARTICLE_BRIEF_TYPES,
+  ARTICLE_DESC_MAX,
+  ARTICLE_OWN_FACT_KINDS,
+  ARTICLE_PRODUCTS_MAX,
+  ARTICLE_SLUG_MAX,
+  ARTICLE_TITLE_MAX,
+  type ArticleBriefType,
+  type ArticleOwnFactKind,
+} from '@tubutree/shared-types';
 import { Trim } from '../../../common/decorators/trim.decorator';
 import { OptionalNotNull } from '../../../common/decorators/optional-not-null.decorator';
 import { PaginationQuery } from '../../../common/pagination';
@@ -121,17 +137,37 @@ export class ArticleQualityCheckDto {
   @IsOptional() @IsArray() @ArrayMaxSize(ARTICLE_SOURCES_MAX) @ValidateNested({ each: true }) @Type(() => ArticleQualitySourceDto) sources?: ArticleQualitySourceDto[];
 }
 
+export class ArticleBriefSourceDto extends ArticleSourceDto {
+  @IsOptional() @Trim() @IsString() @MaxLength(ARTICLE_BRIEF_NOTE_MAX) note?: string | null;
+}
+
+export class ArticleOwnFactDto {
+  @IsIn(ARTICLE_OWN_FACT_KINDS) kind!: ArticleOwnFactKind;
+  @Trim() @IsString() @IsNotEmpty() @MaxLength(ARTICLE_BRIEF_FACT_MAX) detail!: string;
+  @IsOptional() @Trim() @IsString() @MaxLength(ARTICLE_SOURCE_URL_MAX) @Matches(/^https:\/\/[^\s/\\]\S*$/i, { message: 'imageUrl must be an https link' }) imageUrl?: string | null;
+}
+
+/** Phiếu người biên tập điền trước khi gọi AI, dùng ở cả hai đường soạn. Luật chéo giữa các ô (nguồn trùng, ảnh thiếu link) ở `articleBriefProblems`. */
+export class ArticleBriefDto {
+  @Trim() @IsString() @IsNotEmpty() @MaxLength(ARTICLE_BRIEF_QUESTION_MAX) question!: string;
+  @IsIn(ARTICLE_BRIEF_TYPES) type!: ArticleBriefType;
+  @IsArray() @ArrayMinSize(ARTICLE_BRIEF_SOURCES_MIN) @ArrayMaxSize(ARTICLE_BRIEF_SOURCES_MAX) @ValidateNested({ each: true }) @Type(() => ArticleBriefSourceDto) sources!: ArticleBriefSourceDto[];
+  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(ARTICLE_BRIEF_FACTS_MAX) @ValidateNested({ each: true }) @Type(() => ArticleOwnFactDto) ownFacts!: ArticleOwnFactDto[];
+}
+
 /** AI soạn nháp: máy chủ tự lấy chủ đề và dữ liệu sản phẩm theo mã, không nhận chữ mô tả sản phẩm từ máy khách. */
 export class ArticleAiDraftDto {
   @Trim() @IsString() @IsNotEmpty() @MaxLength(120) focusKeyword!: string;
   @IsString() @IsNotEmpty() @MaxLength(40) topicId!: string;
   @IsArray() @ArrayMinSize(1) @ArrayMaxSize(2) @IsString({ each: true }) @IsNotEmpty({ each: true }) @MaxLength(40, { each: true }) productIds!: string[];
+  @IsObject() @ValidateNested() @Type(() => ArticleBriefDto) brief!: ArticleBriefDto;
 }
 
-/** AI soạn bài SEO: chỉ từ khoá và chủ đề (tuỳ chọn); máy chủ tự lấy hàng đang bán còn hàng, không nhận danh sách sản phẩm từ máy khách. */
+/** AI soạn bài SEO: từ khoá, phiếu và chủ đề (tuỳ chọn); máy chủ tự lấy hàng đang bán còn hàng, không nhận danh sách sản phẩm từ máy khách. */
 export class ArticleSeoDraftDto {
   @Trim() @IsString() @IsNotEmpty() @MaxLength(120) focusKeyword!: string;
   @IsOptional() @IsString() @MaxLength(40) topicId?: string | null;
+  @IsObject() @ValidateNested() @Type(() => ArticleBriefDto) brief!: ArticleBriefDto;
 }
 
 export class ArticleListQuery extends PaginationQuery {

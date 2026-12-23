@@ -27,6 +27,7 @@ export * from './copy-claims-guard';
 export * from './article-html';
 export * from './article-claims';
 export * from './places';
+export * from './article-brief';
 export * from './legacy-blog-keywords';
 export * from './article-quality';
 export * from './catalog-copy';

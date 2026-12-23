@@ -1,4 +1,5 @@
 import { BadGatewayException, BadRequestException, GatewayTimeoutException, ServiceUnavailableException } from '@nestjs/common';
+import type { ArticleBrief } from '@tubutree/shared-types';
 import { AnthropicCallError, type AnthropicClient } from '../ai-advisor/anthropic.client';
 import type { PrismaService } from '../../prisma/prisma.service';
 import type { CatalogService } from '../catalog/catalog.service';
@@ -17,7 +18,17 @@ const REPLY = {
 const flush = () => new Promise<void>((res) => setImmediate(res));
 
 const PRODUCT = { slug: 'nuoc-rua-binh-sua', name: 'Nước rửa bình sữa', brand: 'Pineboo', shortDesc: null, description: 'Mô tả.', ingredients: null };
-const INPUT = { focusKeyword: 'vệ sinh bình sữa', topicId: 'topic-me-va-be', productIds: ['p1'] };
+const SOURCES = [
+  { label: 'Sổ tay nuôi con', url: 'https://a.vn/1' },
+  { label: 'WHO', url: 'https://who.int/b' },
+];
+const BRIEF: ArticleBrief = {
+  question: 'Rửa bình sữa bao lâu một lần?',
+  type: 'GUIDE',
+  sources: [{ ...SOURCES[0]!, note: 'Rửa sau mỗi cữ.' }, SOURCES[1]!],
+  ownFacts: [{ kind: 'STAFF', detail: 'Nhân viên khuyên phơi úp bình.' }],
+};
+const INPUT = { focusKeyword: 'vệ sinh bình sữa', topicId: 'topic-me-va-be', productIds: ['p1'], brief: BRIEF };
 
 function setup(opts: { configured?: boolean; reply?: string | (() => Promise<string>) } = {}) {
   const complete = jest.fn(async () => (typeof opts.reply === 'function' ? opts.reply() : (opts.reply ?? JSON.stringify(REPLY))));
@@ -53,6 +64,7 @@ describe('ArticleAiService.draft', () => {
       description: REPLY.description,
       bodyHtml: expect.stringContaining('<h2>Rửa đúng cách</h2>'),
       faq: REPLY.faq,
+      sources: SOURCES,
       slug: 'cach-ve-sinh-binh-sua-cho-be',
       claims: { block: [], warn: [] },
       legacyOverlap: [],
@@ -210,7 +222,7 @@ describe('ArticleAiService.seoDraft', () => {
 
   it('đưa Claude hàng đang bán còn hàng (bỏ nhóm Mini ẩn), xếp theo từ khoá, có JSON Schema; lưu bài nháp với món có thật và chủ đề khớp tên', async () => {
     const { svc, complete, prisma, articles } = seoSetup({ taken: ['cach-rua-binh-sua-cho-be'] });
-    const r = await svc.seoDraft({ focusKeyword: '  rửa bình sữa ' }, 'admin-1');
+    const r = await svc.seoDraft({ brief: BRIEF, focusKeyword: '  rửa bình sữa ' }, 'admin-1');
 
     const where = (prisma.product.findMany.mock.calls[0] as unknown as [{ where: { AND: unknown[] } }])[0].where;
     expect(where.AND[0]).toMatchObject({ isActive: true, approvalStatus: 'APPROVED', variations: { some: { isActive: true, stock: { gt: 0 } } } });
@@ -232,6 +244,7 @@ describe('ArticleAiService.seoDraft', () => {
         topicId: 't-be',
         focusKeyword: 'rửa bình sữa',
         faq: SEO_REPLY.faq,
+        sources: SOURCES,
       }),
       'admin-1',
     );
@@ -245,7 +258,7 @@ describe('ArticleAiService.seoDraft', () => {
 
   it('tiêu đề ra đúng slug dành riêng (vd "chu-de") thì lưu "chu-de-2", không báo lỗi sau khi đã gọi AI', async () => {
     const { svc, articles } = seoSetup({ reply: JSON.stringify({ ...SEO_REPLY, title: 'Chủ đề' }) });
-    await svc.seoDraft({ focusKeyword: 'rửa bình' }, 'admin-1');
+    await svc.seoDraft({ brief: BRIEF, focusKeyword: 'rửa bình' }, 'admin-1');
     expect(articles.create).toHaveBeenCalledWith(expect.objectContaining({ slug: 'chu-de-2' }), 'admin-1');
   });
 
@@ -257,34 +270,34 @@ describe('ArticleAiService.seoDraft', () => {
 
   it('chủ đề chọn sẵn: phải có thật (không có thì 400, không gọi model); có thì dùng đúng chủ đề đó', async () => {
     const missing = seoSetup();
-    await expect(missing.svc.seoDraft({ focusKeyword: 'rửa bình', topicId: 't-x' }, 'admin-1')).rejects.toBeInstanceOf(BadRequestException);
+    await expect(missing.svc.seoDraft({ brief: BRIEF, focusKeyword: 'rửa bình', topicId: 't-x' }, 'admin-1')).rejects.toBeInstanceOf(BadRequestException);
     expect(missing.complete).not.toHaveBeenCalled();
 
     const given = seoSetup();
     given.prisma.articleTopic.findUnique.mockResolvedValue({ id: 't-nha', name: 'Nhà sạch', intro: 'Dọn nhà.' });
-    await given.svc.seoDraft({ focusKeyword: 'rửa bình', topicId: 't-nha' }, 'admin-1');
+    await given.svc.seoDraft({ brief: BRIEF, focusKeyword: 'rửa bình', topicId: 't-nha' }, 'admin-1');
     expect(given.prisma.articleTopic.findMany).not.toHaveBeenCalled();
     expect(given.articles.create).toHaveBeenCalledWith(expect.objectContaining({ topicId: 't-nha' }), 'admin-1');
   });
 
   it('không còn món nào để gợi ý: 400, không gọi model', async () => {
     const { svc, complete } = seoSetup({ rows: [] });
-    await expect(svc.seoDraft({ focusKeyword: 'rửa bình' }, 'admin-1')).rejects.toBeInstanceOf(BadRequestException);
+    await expect(svc.seoDraft({ brief: BRIEF, focusKeyword: 'rửa bình' }, 'admin-1')).rejects.toBeInstanceOf(BadRequestException);
     expect(complete).not.toHaveBeenCalled();
   });
 
   it('Claude trả chữ không đọc được: 502, không lưu bài; Claude quá hạn: 504', async () => {
     const bad = seoSetup({ reply: 'xin lỗi' });
-    await expect(bad.svc.seoDraft({ focusKeyword: 'rửa bình' }, 'admin-1')).rejects.toBeInstanceOf(BadGatewayException);
+    await expect(bad.svc.seoDraft({ brief: BRIEF, focusKeyword: 'rửa bình' }, 'admin-1')).rejects.toBeInstanceOf(BadGatewayException);
     expect(bad.articles.create).not.toHaveBeenCalled();
     const slow = seoSetup({ reply: () => Promise.reject(new AnthropicCallError('hết giờ', 'timeout')) });
-    await expect(slow.svc.seoDraft({ focusKeyword: 'rửa bình' }, 'admin-1')).rejects.toBeInstanceOf(GatewayTimeoutException);
+    await expect(slow.svc.seoDraft({ brief: BRIEF, focusKeyword: 'rửa bình' }, 'admin-1')).rejects.toBeInstanceOf(GatewayTimeoutException);
   });
 
   it('chung cổng một lượt với soạn nháp thường: đang soạn SEO thì soạn nháp bị 503', async () => {
     let release!: (v: string) => void;
     const { svc } = seoSetup({ reply: () => new Promise<string>((res) => (release = res)) });
-    const first = svc.seoDraft({ focusKeyword: 'rửa bình' }, 'admin-1');
+    const first = svc.seoDraft({ brief: BRIEF, focusKeyword: 'rửa bình' }, 'admin-1');
     await flush();
     await expect(svc.draft(INPUT)).rejects.toBeInstanceOf(ServiceUnavailableException);
     release(JSON.stringify(SEO_REPLY));

@@ -112,6 +112,37 @@ const openArticle = async (c: HTMLElement, title: string) => {
   await flush(6);
 };
 
+const BRIEF = {
+  question: 'Bé mấy tháng dùng được kem chống nắng?',
+  type: 'QUICK',
+  sources: [
+    { label: 'Bộ Y tế', url: 'https://moh.gov.vn/a', note: 'Bé dưới 6 tháng nên tránh nắng.' },
+    { label: 'WHO', url: 'https://who.int/b', note: null },
+  ],
+  ownFacts: [{ kind: 'STAFF', detail: 'Nhân viên gợi ý thử ở cổ tay trước.', imageUrl: null }],
+};
+const BRIEF_SOURCES = BRIEF.sources.map(({ label, url }) => ({ label, url }));
+const fillBrief = (c: HTMLElement) => {
+  typeInto(labelled(c, 'Câu hỏi khách hỏi thật'), ` ${BRIEF.question} `);
+  click(btn(c, 'Trả lời nhanh'));
+  BRIEF.sources.forEach((s, i) => {
+    typeInto(field(c, `Phiếu: tên nguồn ${i + 1}`), s.label);
+    typeInto(field(c, `Phiếu: link nguồn ${i + 1}`), s.url);
+    if (s.note) typeInto(field(c, `Phiếu: ý chính nguồn ${i + 1}`), s.note);
+  });
+  selectValue(field(c, 'Phiếu: loại thông tin 1') as HTMLSelectElement, 'STAFF');
+  typeInto(field(c, 'Phiếu: thông tin riêng 1'), BRIEF.ownFacts[0]!.detail);
+};
+/** Form bài mới đã đủ từ khoá, chủ đề, sản phẩm và đang mở phiếu. */
+const openBrief = async (c: HTMLElement) => {
+  typeInto(labelled(c, 'Từ khoá chính'), 'kem chống nắng cho bé');
+  selectValue(labelled(c, 'Chủ đề') as HTMLSelectElement, 't1');
+  click(btn(c, 'Chọn: Thêm sản phẩm'));
+  await flush(1);
+  click(btn(c, 'AI soạn nháp'));
+  await flush(1);
+};
+
 beforeEach(() => {
   mocks.list.mockReset().mockResolvedValue([row('a', 'DRAFT'), row('b', 'IN_REVIEW'), row('c', 'PUBLISHED')]);
   mocks.get.mockReset().mockImplementation(async (id: string) => full(id, id === 'b' ? 'IN_REVIEW' : id === 'c' ? 'PUBLISHED' : 'DRAFT'));
@@ -125,6 +156,7 @@ beforeEach(() => {
     description: 'Cách chọn kem chống nắng cho bé.',
     bodyHtml: '<p>Bài do AI soạn.</p>',
     faq: [{ q: 'Có cần thoa lại không?', a: 'Có, sau 2 giờ.' }],
+    sources: BRIEF_SOURCES,
     slug: 'chon-kem-chong-nang-cho-be',
     claims: { block: [], warn: [] },
     legacyOverlap: [],
@@ -392,8 +424,11 @@ describe('ArticleEditor: bài mới', () => {
     await flush(1);
     expect(btn(c, 'AI soạn nháp')!.disabled).toBe(false);
     click(btn(c, 'AI soạn nháp'));
+    await flush(1);
+    fillBrief(c);
+    click(btn(c, 'Soạn theo phiếu'));
     await flush(6);
-    expect(mocks.aiDraft).toHaveBeenCalledWith({ focusKeyword: 'kem chống nắng cho bé', topicId: 't1', productIds: ['p1'] });
+    expect(mocks.aiDraft).toHaveBeenCalledWith({ focusKeyword: 'kem chống nắng cho bé', topicId: 't1', productIds: ['p1'], brief: BRIEF });
     expect((labelled(c, 'Tiêu đề') as HTMLInputElement).value).toBe('Chọn kem chống nắng cho bé');
     expect((labelled(c, 'Slug (đường dẫn)') as HTMLInputElement).value).toBe('chon-kem-chong-nang-cho-be');
     expect((field(c, 'Nội dung (HTML)') as HTMLTextAreaElement).value).toBe('<p>Bài do AI soạn.</p>');
@@ -404,18 +439,17 @@ describe('ArticleEditor: bài mới', () => {
 
   it('bài đã có nội dung thì hỏi xác nhận trước khi AI ghi đè; huỷ thì không gọi AI', async () => {
     const c = await startNew();
-    typeInto(labelled(c, 'Từ khoá chính'), 'kem chống nắng cho bé');
-    selectValue(labelled(c, 'Chủ đề'), 't1');
-    click(btn(c, 'Chọn: Thêm sản phẩm'));
-    await flush(1);
+    await openBrief(c);
+    fillBrief(c);
     typeInto(field(c, 'Nội dung (HTML)'), '<p>Đã viết dở.</p>');
-    click(btn(c, 'AI soạn nháp'));
+    click(btn(c, 'Soạn theo phiếu'));
     await flush(2);
     expect(confirmDialog()?.textContent).toContain('Soạn lại bằng AI?');
+    expect(confirmDialog()?.textContent).toContain('nguồn tham khảo');
     answerConfirm(false);
     await flush(2);
     expect(mocks.aiDraft).not.toHaveBeenCalled();
-    click(btn(c, 'AI soạn nháp'));
+    click(btn(c, 'Soạn theo phiếu'));
     await flush(2);
     answerConfirm(true);
     await flush(6);
@@ -426,14 +460,80 @@ describe('ArticleEditor: bài mới', () => {
   it('AI lỗi thì hiện lời báo và không đổi nội dung đang soạn', async () => {
     mocks.aiDraft.mockRejectedValue(new Error('boom'));
     const c = await startNew();
-    typeInto(labelled(c, 'Từ khoá chính'), 'kem chống nắng cho bé');
-    selectValue(labelled(c, 'Chủ đề'), 't1');
-    click(btn(c, 'Chọn: Thêm sản phẩm'));
-    await flush(1);
-    click(btn(c, 'AI soạn nháp'));
+    await openBrief(c);
+    fillBrief(c);
+    click(btn(c, 'Soạn theo phiếu'));
     await flush(6);
     expect(c.querySelector('[role="alert"]')).not.toBeNull();
     expect((labelled(c, 'Tiêu đề') as HTMLInputElement).value).toBe('');
+    expect((labelled(c, 'Câu hỏi khách hỏi thật') as HTMLInputElement).value).toContain(BRIEF.question);
+  });
+
+  it('phiếu thiếu mục nào thì nói mục đó và khoá nút; ảnh tự chụp đòi link https', async () => {
+    const c = await startNew();
+    await openBrief(c);
+    const problem = () => c.querySelector('[data-testid="brief-problem"]')?.textContent ?? '';
+    expect(btn(c, 'Soạn theo phiếu')!.disabled).toBe(true);
+    expect(problem()).toContain('câu hỏi');
+    fillBrief(c);
+    expect(problem()).toBe('');
+    expect(btn(c, 'Soạn theo phiếu')!.disabled).toBe(false);
+    typeInto(field(c, 'Phiếu: thông tin riêng 1'), ' ');
+    expect(problem()).toContain('thông tin riêng');
+    typeInto(field(c, 'Phiếu: thông tin riêng 1'), 'Ảnh vỉ kem.');
+    selectValue(field(c, 'Phiếu: loại thông tin 1') as HTMLSelectElement, 'PHOTO');
+    expect(problem()).toContain('ảnh');
+    typeInto(field(c, 'Phiếu: link ảnh 1'), 'https://cdn.example.com/a.jpg');
+    expect(btn(c, 'Soạn theo phiếu')!.disabled).toBe(false);
+    typeInto(field(c, 'Phiếu: tên nguồn 2'), '');
+    typeInto(field(c, 'Phiếu: link nguồn 2'), '');
+    expect(problem()).toContain('nguồn');
+    expect(unlabeledFields(c)).toEqual([]);
+  });
+
+  it('AI xong: nguồn trong phiếu nằm sẵn ở ô nguồn của bài; còn [CẦN KIỂM] thì báo số chỗ và khoá Đăng tới khi sửa hết', async () => {
+    mocks.aiDraft.mockResolvedValue({
+      title: 'Chọn kem chống nắng cho bé',
+      description: 'Cách chọn kem.',
+      bodyHtml: '<p>Bé nên tránh nắng trưa. Kem chịu nước 80 phút. [CẦN KIỂM]</p>',
+      faq: [],
+      sources: BRIEF_SOURCES,
+      slug: 'chon-kem-chong-nang-cho-be',
+      claims: { block: [{ field: 'body', sentence: 'Kem chịu nước 80 phút. [CẦN KIỂM]', reason: 'unverified' }], warn: [] },
+      legacyOverlap: [],
+    });
+    const c = await startNew();
+    await openBrief(c);
+    fillBrief(c);
+    typeInto(labelled(c, 'Ảnh đại diện'), 'https://cdn.example.com/c.jpg');
+    click(btn(c, 'Soạn theo phiếu'));
+    await flush(6);
+    expect((field(c, 'Tên nguồn 1') as HTMLInputElement).value).toBe('Bộ Y tế');
+    expect((field(c, 'Link nguồn 2') as HTMLInputElement).value).toBe('https://who.int/b');
+    expect(c.textContent).toContain('Còn 1 chỗ [CẦN KIỂM]');
+    expect(c.querySelector('[data-testid="article-claims-unverified"]')!.textContent).toContain('Kem chịu nước 80 phút');
+    expect(c.querySelector('[data-testid="article-claims-block"]')).toBeNull();
+    expect(btn(c, 'Đăng')!.disabled).toBe(true);
+    expect(btn(c, 'Lưu nháp')!.disabled).toBe(false);
+    typeInto(field(c, 'Nội dung (HTML)'), '<p>Bé nên tránh nắng trưa.</p>');
+    expect(btn(c, 'Đăng')!.disabled).toBe(false);
+  });
+
+  it('bài đã có nguồn thì phiếu điền sẵn nguồn đó; phiếu bỏ bớt nguồn của bài thì hỏi trước khi thay', async () => {
+    const c = await mount();
+    await openArticle(c, 'Bài a');
+    click(btn(c, 'AI soạn nháp'));
+    await flush(1);
+    expect((field(c, 'Phiếu: tên nguồn 1') as HTMLInputElement).value).toBe('Bộ Y tế');
+    expect((field(c, 'Phiếu: link nguồn 1') as HTMLInputElement).value).toBe('https://moh.gov.vn');
+    typeInto(field(c, 'Nội dung (HTML)'), '');
+    fillBrief(c);
+    click(btn(c, 'Soạn theo phiếu'));
+    await flush(2);
+    expect(confirmDialog()?.textContent).toContain('Soạn lại bằng AI?');
+    answerConfirm(false);
+    await flush(2);
+    expect(mocks.aiDraft).not.toHaveBeenCalled();
   });
 
   it('mọi ô gõ và chọn đều có nhãn đọc được', async () => {
@@ -1089,9 +1189,13 @@ describe('ArticleEditor: gộp bài, ẩn khỏi Google, đổi link', () => {
 });
 
 describe('ArticlesCard: AI soạn bài SEO', () => {
-  it('chỉ cần từ khoá; chủ đề chỉ liệt kê chủ đề đang bật, mặc định để AI tự chọn; xong thì mở bài nháp vừa lưu kèm dàn ý', async () => {
+  it('cần từ khoá và phiếu; chủ đề chỉ liệt kê chủ đề đang bật, mặc định để AI tự chọn; xong thì mở bài nháp vừa lưu kèm dàn ý', async () => {
     const c = await mount('STAFF');
     const panel = c.querySelector<HTMLElement>('[data-testid="seo-draft-panel"]')!;
+    expect(btn(panel, 'AI soạn bài SEO')).toBeNull();
+    click(btn(panel, 'Điền phiếu'));
+    expect(btn(panel, 'AI soạn bài SEO')!.disabled).toBe(true);
+    fillBrief(panel);
     expect(btn(panel, 'AI soạn bài SEO')!.disabled).toBe(true);
     const topic = labelled(panel, 'Chủ đề') as HTMLSelectElement;
     await flush(2);
@@ -1099,7 +1203,7 @@ describe('ArticlesCard: AI soạn bài SEO', () => {
     typeInto(labelled(panel, 'Từ khoá chính'), '  rửa bình sữa ');
     click(btn(panel, 'AI soạn bài SEO'));
     await flush(8);
-    expect(mocks.aiSeo).toHaveBeenCalledWith({ focusKeyword: 'rửa bình sữa', topicId: null });
+    expect(mocks.aiSeo).toHaveBeenCalledWith({ focusKeyword: 'rửa bình sữa', topicId: null, brief: BRIEF });
     expect(mocks.create).not.toHaveBeenCalled();
     expect((labelled(c, 'Tiêu đề') as HTMLInputElement).value).toBe('Cách rửa bình sữa cho bé');
     expect(c.textContent).toContain('AI đã soạn và lưu thành bản nháp, chưa đăng. Dàn ý: Rửa ngay sau cữ bú · Phơi khô.');
@@ -1111,9 +1215,11 @@ describe('ArticlesCard: AI soạn bài SEO', () => {
     const panel = c.querySelector<HTMLElement>('[data-testid="seo-draft-panel"]')!;
     typeInto(labelled(panel, 'Từ khoá chính'), 'kem chống nắng');
     selectValue(labelled(panel, 'Chủ đề'), 't1');
+    click(btn(panel, 'Điền phiếu'));
+    fillBrief(panel);
     click(btn(panel, 'AI soạn bài SEO'));
     await flush(8);
-    expect(mocks.aiSeo).toHaveBeenCalledWith({ focusKeyword: 'kem chống nắng', topicId: 't1' });
+    expect(mocks.aiSeo).toHaveBeenCalledWith({ focusKeyword: 'kem chống nắng', topicId: 't1', brief: BRIEF });
     expect(panel.querySelector('[role="alert"]')!.textContent).toContain('AI đang soạn bài khác');
     expect(c.querySelector('[aria-label="Danh sách bài"]')).not.toBeNull();
     expect(unlabeledFields(panel)).toEqual([]);
