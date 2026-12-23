@@ -31,6 +31,10 @@ describe('forBuyer — cột đồng bộ Pancake/Gomdon của Order (R5-SYNC-4)
     expect(out).toMatchObject({ code: 'TUBU1', total: 100_000 });
   });
 
+  it('nguồn chạm đầu của đơn chỉ admin đọc, không tới người mua', () => {
+    expect(forBuyer({ code: 'TUBU1', firstTouchSource: 'shopee', firstTouchCampaign: 'noel', firstTouchAt: new Date() })).toEqual({ code: 'TUBU1' });
+  });
+
   it('paymentUnlinkedAt (khoản Pancake báo đã thanh toán chờ đối chiếu) không tới người mua', () => {
     const out = forBuyer({ code: 'TUBU1', total: 100_000, paymentUnlinkedAt: new Date(), paymentUnlinkedFirstAt: new Date() }) as Record<string, unknown>;
     expect(out).not.toHaveProperty('paymentUnlinkedAt');

@@ -21,6 +21,7 @@ describe('sourceLabel', () => {
     ['card-2610', 'Thẻ hộp hàng 2610'],
     ['unknown', 'Không rõ'],
     ['abc-xyz', 'abc-xyz'],
+    ['constructor', 'constructor'],
     ['__other', 'Nguồn khác'],
     ['__nocampaign', 'Không thuộc chiến dịch nào'],
     ['c:card-2611', 'Thẻ hộp hàng 2611'],

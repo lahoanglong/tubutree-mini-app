@@ -3358,6 +3358,56 @@ describe('CheckoutService.placeOrder — chạm đầu của khách trên order_
   });
 });
 
+describe('CheckoutService.placeOrder — nguồn chạm đầu đóng dấu lên đơn (Order.firstTouch*)', () => {
+  const DAY = 24 * 3600_000;
+  const GUEST_CTX = { phone: '0901234567', tokenHash: 'hash', ipHash: 'ip', codMax: 5_000_000, assertCaps: jest.fn().mockResolvedValue(undefined) };
+  const place = async (b: ReturnType<typeof build>, firstTouch: unknown, guest = true) => {
+    const dto = { addressId: 'addr1', paymentMethod: 'COD', ...(firstTouch === undefined ? {} : { firstTouch }) };
+    await b.svc.placeOrder('u1', dto as never, undefined, 'web', guest ? (GUEST_CTX as never) : undefined);
+    const { firstTouchSource: source, firstTouchCampaign: campaign, firstTouchAt: at } = b.orderCreate.mock.calls[0][0].data;
+    const props = (b.analytics.record as jest.Mock).mock.calls.map((c) => c[1]).find((e) => e.eventName === 'order_placed').props;
+    return { stamp: { source, campaign, at }, props };
+  };
+
+  it('đơn vãng lai có nguồn: đơn và order_placed cùng mang nguồn, chiến dịch, giờ chạm', async () => {
+    const at = new Date(Date.now() - 3 * DAY).toISOString();
+    const { stamp, props } = await place(build({ stockCount: 1 }), { source: 'Shopee', campaign: 'card-2612', at });
+    expect(stamp).toEqual({ source: 'shopee', campaign: 'card-2612', at: new Date(at) });
+    expect(props).toMatchObject({ firstTouchSource: 'shopee', firstTouchCampaign: 'card-2612' });
+  });
+
+  it.each([
+    ['không gửi', undefined],
+    ['chuỗi', 'shopee'],
+    ['mảng', ['shopee']],
+    ['thẻ HTML', { source: '<script>alert(1)</script>' }],
+    ['byte NUL', { source: 'fb\u0000' }],
+    ['nguồn là object', { source: { not: null } }],
+    ['chạm quá 90 ngày', { source: 'fb', at: new Date(Date.now() - 91 * DAY).toISOString() }],
+  ])('nguồn vắng hay bẩn (%s): đơn vẫn đặt, ba cột null', async (_n, bad) => {
+    const { stamp, props } = await place(build({ stockCount: 1 }), bad);
+    expect(stamp).toEqual({ source: null, campaign: null, at: null });
+    expect(props).toMatchObject({ firstTouchSource: null, firstTouchCampaign: null });
+  });
+
+  it('tài khoản đã có nguồn: lấy trọn bộ của tài khoản, không trộn với nguồn trình duyệt gửi', async () => {
+    const b = build({ stockCount: 1 });
+    const accountAt = new Date('2026-10-20T00:00:00.000Z');
+    (b.prisma.user.findUniqueOrThrow as jest.Mock).mockResolvedValue({
+      id: 'u1', walletBalance: 1000, pointsBalance: 1000, pointsConvertedBalance: 0, pointsMarketplaceBalance: 0, tierId: null,
+      firstTouchSource: 'oa', firstTouchCampaign: null, firstTouchAt: accountAt,
+    });
+    const { stamp, props } = await place(b, { source: 'fb', campaign: 'noel' }, false);
+    expect(stamp).toEqual({ source: 'oa', campaign: null, at: accountAt });
+    expect(props).toMatchObject({ firstTouchSource: 'oa', firstTouchCampaign: null });
+  });
+
+  it('tài khoản chưa có nguồn: dùng nguồn trình duyệt gửi', async () => {
+    const { stamp } = await place(build({ stockCount: 1 }), { source: 'fb' }, false);
+    expect(stamp).toEqual({ source: 'fb', campaign: null, at: expect.any(Date) });
+  });
+});
+
 // D3-18: đơn khách tự mua qua gian hàng mang nguồn `storefront`, tách khỏi `ctv_assisted` (đơn CTV lên hộ, do affiliate.service ghi).
 describe('CheckoutService.placeOrder: nguồn của đơn (Order.source)', () => {
   const placedSource = (analytics: AnalyticsEventsService) =>

@@ -52,7 +52,9 @@ import {
   ADMIN_SEARCH_USER_CAP,
   BANK_TRANSFER_TO_CONFIRM_WHERE,
   buildAdminOrderWhere,
+  ENTRY_SOURCE_OPTIONS_MAX,
   findSearchUserIds,
+  NO_ENTRY_SOURCE,
   NO_SUCH_STOREFRONT_ID,
   FLASH_ORDER_WHERE,
   normalizeAdminOrderSearch,
@@ -69,7 +71,7 @@ import {
 import { orderCsvChunks, userCsvChunks } from './admin-export';
 import { GMV_ORDER_SQL, REVENUE_ORDER_SQL } from './admin-revenue';
 import { couponRoiBatch, ZERO_COUPON_ROI } from './coupon-roi';
-import { NEW_CUSTOMER_SQL } from './admin-source-report';
+import { NEW_CUSTOMER_SQL, sourceLabel } from './admin-source-report';
 import { redactConfigRows, redactValueForKey, restoreRedactedSecrets } from './config-redaction';
 import { isDeadConfigKey } from '../system-config/dead-config-keys';
 import { ZALO_LINK_TESTER_IDS_KEY } from '../system-config/zalo-link-public';
@@ -1404,17 +1406,21 @@ export class AdminService {
     ttlHours: number;
     /** Số đơn Giờ vàng theo MỌI bộ lọc đang chọn kể cả trạng thái và hàng đợi (trừ chính bộ lọc Giờ vàng); null khi cờ `admin.orders_flash_filter_enabled` tắt. */
     flashOrders: number | null;
+    /** Lựa chọn của ô lọc "Nguồn khách" kèm số đơn theo mọi bộ lọc đang chọn (trừ chính nó), nhiều đơn nhất trước. */
+    entrySources: { value: string; label: string; count: number }[];
   }> {
     const { queue, guest: _guest, status, flash: _flash, ...rest } = f;
     const exactPhoneOnly = !seesFullOrderPhones(viewer);
     // Bấm ô vãng lai giữ trạng thái và hàng đợi đang chọn, nên số của ô đếm theo chúng; hai ô CK tự đặt trạng thái riêng nên bỏ qua.
     const overdueMeta: { overdueCapped?: boolean } = {};
     const flashOn = await this.flashFilterEnabled();
-    const [noGuest, withGuest, overdueWhere, ttlHours] = await Promise.all([
+    const { entrySource: _entrySource, ...anySource } = f;
+    const [noGuest, withGuest, overdueWhere, ttlHours, sourceWhere] = await Promise.all([
       this.adminOrderWhere({ ...rest, ...(status ? { status } : {}), ...(queue ? { queue } : {}), guest: 'web' }, { exactPhoneOnly }),
       this.adminOrderWhere(f.guest ? { ...rest, guest: f.guest } : rest, { exactPhoneOnly }),
       this.adminOrderWhere({ ...rest, ...(f.guest ? { guest: f.guest } : {}), queue: 'bank_transfer_overdue_cancelled' }, { exactPhoneOnly, meta: overdueMeta }),
       readPendingPaymentTtlHours(this.config),
+      this.adminOrderWhere(anySource, { exactPhoneOnly }),
     ]);
     // Số của lựa chọn "Chỉ đơn Giờ vàng" = số dòng danh sách sẽ hiện khi chọn nó: giữ cả trạng thái, hàng đợi và ô vãng lai đang chọn
     // (withGuest bỏ trạng thái và hàng đợi nên số lệch với danh sách khi đang chọn chip trạng thái).
@@ -1422,7 +1428,7 @@ export class AdminService {
       ? await this.adminOrderWhere({ ...rest, ...(status ? { status } : {}), ...(queue ? { queue } : {}), ...(f.guest ? { guest: f.guest } : {}) }, { exactPhoneOnly })
       : null;
     const cutoff = new Date(now.getTime() - ttlHours * 3_600_000);
-    const [guestWeb, guestWebUnmerged, bankTransferPending, bankTransferOverdue, overdueCancelled, flashOrders] = await Promise.all([
+    const [guestWeb, guestWebUnmerged, bankTransferPending, bankTransferOverdue, overdueCancelled, flashOrders, sources] = await Promise.all([
       this.prisma.order.count({ where: noGuest }),
       this.prisma.order.count({ where: { AND: [noGuest, { user: { phone: null, zaloId: { startsWith: 'guest_' } } }] } }),
       this.prisma.order.count({ where: { AND: [withGuest, BANK_TRANSFER_TO_CONFIRM_WHERE] } }),
@@ -1433,8 +1439,14 @@ export class AdminService {
       }),
       this.prisma.order.count({ where: overdueWhere }),
       flashBase ? this.prisma.order.count({ where: { AND: [flashBase, FLASH_ORDER_WHERE] } }) : Promise.resolve(null),
+      this.prisma.order.groupBy({ by: ['firstTouchSource'], where: sourceWhere, _count: { id: true }, orderBy: { _count: { id: 'desc' } }, take: ENTRY_SOURCE_OPTIONS_MAX }),
     ]);
-    return { guestWeb, guestWebUnmerged, bankTransferPending, bankTransferOverdue, overdueCancelled, overdueCancelledCapped: overdueMeta.overdueCapped === true, ttlHours, flashOrders };
+    const entrySources = sources.map((r) => ({
+      value: r.firstTouchSource ?? NO_ENTRY_SOURCE,
+      label: r.firstTouchSource ? sourceLabel(r.firstTouchSource) : 'Không rõ nguồn',
+      count: r._count.id,
+    }));
+    return { guestWeb, guestWebUnmerged, bankTransferPending, bankTransferOverdue, overdueCancelled, overdueCancelledCapped: overdueMeta.overdueCapped === true, ttlHours, flashOrders, entrySources };
   }
 
   /** Số đơn theo trạng thái với cùng điều kiện lọc của danh sách (bỏ `status`): chip "Tất cả" là tổng các trạng thái. */
@@ -1564,6 +1576,7 @@ export class AdminService {
         user: user ? { id: user.id, phone: user.phone, fullName: user.fullName } : user,
         // Nguồn khách: đơn vãng lai (web không đăng nhập hay phiên `guest_`) và đơn vãng lai đã gộp vào tài khoản Zalo.
         guestSource: orderGuestSource({ guestPhone: o.guestPhone, user }),
+        entrySourceLabel: o.firstTouchSource ? sourceLabel(o.firstTouchSource) : null,
         paymentDeadline: deadlines.get(o.id) ?? null,
         cancellation: cancellations.get(o.id) ?? null,
         // Ghi chú nội bộ CSKH cho kho (bảng order_staff_notes): tên người lưu kèm theo, chữ của người mua vẫn ở `note`.

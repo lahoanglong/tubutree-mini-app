@@ -158,6 +158,9 @@ export class PlaceOrderDto extends CheckoutPickupFieldsDto {
    */
   @IsOptional() @Allow() contentSource?: unknown;
 
+  /** Nguồn chạm đầu trình duyệt lưu ({source, campaign?, at?}): đóng dấu lên đơn khi tài khoản chưa có nguồn. Bẩn thì bỏ qua (common/attribution.ts), không trả 400. */
+  @IsOptional() @Allow() firstTouch?: unknown;
+
   /** ID các dòng giỏ được CHỌN để thanh toán. Rỗng/thiếu = toàn giỏ (tương thích ngược). */
   // Giới hạn để 1 request không ép server duyệt mảng vô hạn (giỏ thật tối đa vài chục dòng).
   @IsOptional() @IsArray() @ArrayMaxSize(200) @IsString({ each: true }) @MaxLength(64, { each: true }) itemIds?: string[];

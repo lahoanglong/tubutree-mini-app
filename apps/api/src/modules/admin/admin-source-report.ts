@@ -44,8 +44,8 @@ export function sourceLabel(source: string): string {
     const card = /^card-(.+)$/.exec(campaign);
     return card ? `Thẻ hộp hàng ${card[1]}` : campaign;
   }
-  const known = SOURCE_LABEL[source];
-  if (known) return known;
+  // Mã nguồn do máy khách khai: tên như "constructor" không được trúng thuộc tính kế thừa của object.
+  if (Object.prototype.hasOwnProperty.call(SOURCE_LABEL, source)) return SOURCE_LABEL[source]!;
   const card = /^card-(.+)$/.exec(source);
   return card ? `Thẻ hộp hàng ${card[1]}` : source;
 }

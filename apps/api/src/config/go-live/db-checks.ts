@@ -192,6 +192,11 @@ export const IMAGE_COMPATIBLE_MIGRATIONS: readonly string[] = [
   '20261221220000_notify_quiet_minutes',
   // Chỉ INSERT một dòng system_configs (event_wheel.entry_enabled tắt), ON CONFLICT DO NOTHING: không đổi cấu trúc, không khoá bảng; image cũ không đọc khoá này.
   '20261222120000_event_wheel_entry_flag',
+  // ADD COLUMN firstTouchSource/firstTouchCampaign/firstTouchAt (nullable, không mặc định) vào orders: chỉ sửa catalog, không viết lại bảng, lock_timeout 5s;
+  // image cũ không chọn, không ghi ba cột này.
+  '20261223090000_orders_first_touch',
+  // Một CREATE INDEX CONCURRENTLY trên orders("firstTouchSource", "createdAt"): không chặn ghi đơn; image cũ không phụ thuộc chỉ mục này.
+  '20261223090100_orders_first_touch_index',
 ];
 
 /**

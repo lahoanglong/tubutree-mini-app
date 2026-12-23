@@ -35,11 +35,21 @@ describe('contentSource qua đường đặt đơn khách vãng lai', () => {
       trackingKey: 'k'.repeat(32),
       fillMs: 60_000,
       contentSource,
+      firstTouch: { source: 'shopee' },
     } as unknown as GuestPlaceOrderDto;
     await svc.placeOrder({ deviceId: 'd1', ip: '1.1.1.1' } as never, dto, 'a'.repeat(32));
 
     expect(placeOrder).toHaveBeenCalledTimes(1);
-    expect(placeOrder.mock.calls[0]![1]).toMatchObject({ contentSource });
+    expect(placeOrder.mock.calls[0]![1]).toMatchObject({ contentSource, firstTouch: { source: 'shopee' } });
+  });
+
+  it('firstTouch kiểu nào cũng qua hai DTO: nguồn bẩn không được trả 400 cho khách mua', async () => {
+    for (const firstTouch of [{ source: 'shopee' }, 'rác', 42, [], { source: { a: 1 } }]) {
+      const out = (await pipe.transform({ addressId: 'a1', paymentMethod: 'COD', firstTouch }, { type: 'body', metatype: PlaceOrderDto, data: undefined })) as { firstTouch?: unknown };
+      expect(out.firstTouch).toEqual(firstTouch);
+      const errors = validateSync(plainToInstance(GuestPlaceOrderDto, { firstTouch }), { whitelist: true, forbidNonWhitelisted: true });
+      expect(errors.filter((e) => e.property === 'firstTouch')).toEqual([]);
+    }
   });
 
   const CASES: unknown[] = [{ type: 'VIDEO', id: 'v1', at: new Date().toISOString() }, 'rác', 42, [], { type: 'PRODUCT' }];

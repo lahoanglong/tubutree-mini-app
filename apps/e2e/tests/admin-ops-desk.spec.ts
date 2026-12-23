@@ -112,6 +112,47 @@ test.describe('Admin — bàn vận hành đơn (w7-03)', () => {
   }
 });
 
+test.describe('Admin — nguồn khách trên đơn', () => {
+  for (const vp of VIEWPORTS) {
+    test(`lọc đơn theo nguồn khách và chi tiết đơn có dòng Nguồn (${vp.tag} px)`, async ({ page: p, api }) => {
+      mockAdminSession(api);
+      await p.setViewportSize({ width: vp.width, height: vp.height });
+      await p.addInitScript(() => window.localStorage.setItem('tubu_web_session', '1'));
+      api.get('/admin/orders/status-counts', { all: 2, byStatus: { PENDING_PAYMENT: 1, CANCELLED: 1 } });
+      api.get('/admin/orders/ops-counts', {
+        ...COUNTS,
+        entrySources: [
+          { value: '_none', label: 'Không rõ nguồn', count: 5 },
+          { value: 'card-2612', label: 'Thẻ hộp hàng 2612', count: 2 },
+        ],
+      } satisfies OrderOpsCounts);
+      api.get('/admin/orders', page([{ ...GUEST_ORDER, entrySourceLabel: 'Thẻ hộp hàng 2612', firstTouchCampaign: 'noel' }, { ...OVERDUE_ORDER, entrySourceLabel: null }]));
+
+      await p.goto('/admin?tab=orders');
+      const narrow = vp.width < 768;
+      if (narrow) await p.getByRole('button', { name: /^Lọc/ }).click({ timeout: 15_000 });
+      const select = p.getByLabel('Lọc đơn theo nguồn khách');
+      await expect(select).toBeVisible({ timeout: 15_000 });
+      await expect(select.locator('option')).toHaveText(['Mọi nguồn khách', 'Không rõ nguồn (5)', 'Thẻ hộp hàng 2612 (2)']);
+      await select.selectOption('card-2612');
+      await expect.poll(() => api.callsTo('GET', '/admin/orders').at(-1)?.query.get('entrySource')).toBe('card-2612');
+      await expect.poll(() => api.callsTo('GET', '/admin/orders/ops-counts').at(-1)?.query.get('entrySource')).toBe('card-2612');
+      expect(await noHorizontalOverflow(p)).toBeLessThanOrEqual(0);
+      await shot(p, `entry-source-filter-${vp.tag}`);
+
+      if (narrow) {
+        await p.getByRole('button', { name: /^Xem .*đơn$/ }).click();
+        await p.getByRole('button', { name: new RegExp(GUEST_ORDER.code) }).click();
+      } else {
+        await p.getByRole('row', { name: new RegExp(GUEST_ORDER.code) }).getByRole('button', { name: 'Xem & Sửa' }).click();
+      }
+      await expect(p.locator('[data-order-entry-source]')).toHaveText('Nguồn: Thẻ hộp hàng 2612 · noel');
+      expect(await noHorizontalOverflow(p)).toBeLessThanOrEqual(0);
+      await shot(p, `entry-source-detail-${vp.tag}`);
+    });
+  }
+});
+
 const ROW: AdminWasteRequestRowDTO = {
   id: 'wr-1',
   code: 'TR-7K3M9Q',
