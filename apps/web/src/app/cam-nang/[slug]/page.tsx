@@ -144,7 +144,7 @@ export default async function GuideArticlePage({ params }: { params: Promise<{ s
           />
         )}
         <ArticleToc headings={articleHeadings(a.bodyHtml)} />
-        <ArticleBody html={a.bodyHtml} products={slotProducts} suggested={inBody} places={a.places} />
+        <ArticleBody html={a.bodyHtml} products={slotProducts} suggested={inBody} places={a.places} articleSlug={a.slug} />
         <ArticleFaq items={a.faq ?? []} />
         <ArticleSources items={a.sources ?? []} />
         <p
@@ -162,7 +162,7 @@ export default async function GuideArticlePage({ params }: { params: Promise<{ s
         {shopProducts.length > 0 ? (
           <>
             <SectionHeader title={shopTitle} as="h2" action={{ label: fillCopy('guide.seeProducts'), to: '/san-pham' }} />
-            <ArticleProductsRail items={shopProducts} label={shopTitle} shelf="guide.products" />
+            <ArticleProductsRail items={shopProducts} label={shopTitle} shelf="guide.products" articleSlug={a.slug} />
           </>
         ) : (
           <Link href="/san-pham" className="inline-flex min-h-11 items-center font-semibold underline" style={{ color: 'var(--color-text-link)' }}>

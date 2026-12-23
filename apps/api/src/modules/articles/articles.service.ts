@@ -529,6 +529,7 @@ export class ArticlesService {
     if (slugChanged) await this.assertSlugNotRedirecting(next.slug, id, isPublicArticle(cur, now));
     const warnAck = cur.status === 'PUBLISHED' && !scheduled ? this.assertStillPublishable(next, [...cur.warnAck, ...(dto.warnAck ?? [])]) : undefined;
     const contentChanged =
+      next.slug !== cur.slug ||
       next.title !== cur.title ||
       next.description !== cur.description ||
       next.coverImage !== cur.coverImage ||

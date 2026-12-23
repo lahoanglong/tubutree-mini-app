@@ -1,0 +1,224 @@
+import { formatVndDigits as num } from '../../common/format-vnd';
+
+/** Mốc tuổi đo một bài. Dưới mốc đầu thì không kết luận; "Ẩn khỏi Google" chỉ xét ở mốc cuối. Cố định: cấu hình không được nới lỏng hai chốt an toàn này. */
+export const HEALTH_MILESTONES = [28, 56, 90] as const;
+export type HealthMilestone = (typeof HEALTH_MILESTONES)[number];
+export const MIN_DAYS = HEALTH_MILESTONES[0];
+const HIDE_DAYS = HEALTH_MILESTONES[2];
+
+export interface HealthThresholds {
+  /** Từ chừng này lượt hiện trên Google mới xét tỉ lệ bấm. */
+  minImpressions: number;
+  /** Tỉ lệ bấm (%) dưới mức này là thấp. */
+  lowCtrPct: number;
+  /** Từ chừng này lượt xem mới xét chuyện không ai bấm sản phẩm. */
+  minViews: number;
+  /** Trong 90 ngày, tới chừng này lượt hiện vẫn coi là gần như không có. */
+  nearZeroImpressions: number;
+}
+
+export const DEFAULT_HEALTH_THRESHOLDS: HealthThresholds = {
+  minImpressions: 100,
+  lowCtrPct: 1,
+  minViews: 50,
+  nearZeroImpressions: 10,
+};
+
+export const HEALTH_CONFIG_KEYS: Readonly<Record<keyof HealthThresholds, string>> = {
+  minImpressions: 'articles.health_min_impressions',
+  lowCtrPct: 'articles.health_low_ctr_pct',
+  minViews: 'articles.health_min_views',
+  nearZeroImpressions: 'articles.health_near_zero_impressions',
+};
+
+export const HEALTH_CONFIG_RANGES: Record<string, { min: number; max: number; note: string; integer?: true }> = {
+  [HEALTH_CONFIG_KEYS.minImpressions]: { min: 1, max: 1_000_000, note: 'số lượt hiện trên Google', integer: true },
+  [HEALTH_CONFIG_KEYS.lowCtrPct]: { min: 0.1, max: 100, note: 'phần trăm (1 = 1%)' },
+  [HEALTH_CONFIG_KEYS.minViews]: { min: 1, max: 1_000_000, note: 'số lượt xem', integer: true },
+  [HEALTH_CONFIG_KEYS.nearZeroImpressions]: { min: 0, max: 10_000, note: 'số lượt hiện trên Google trong 90 ngày', integer: true },
+};
+
+export type HealthVerdict = 'KEEP' | 'REFRESH' | 'MERGE' | 'HIDE' | 'NOT_ENOUGH_DATA';
+export type HealthReasonCode = 'TOO_NEW' | 'JUST_EDITED' | 'SAME_KEYWORD' | 'NO_IMPRESSIONS' | 'LOW_CTR' | 'NO_PRODUCT_TAP' | 'TAPS_UNMEASURED' | 'LOW_TRAFFIC' | 'HEALTHY';
+
+export interface HealthInput {
+  id: string;
+  title: string;
+  focusKeyword: string | null;
+  /** Số ngày từ lúc bài lên trang. */
+  ageDays: number;
+  /** Số ngày từ lần đăng hoặc sửa gần nhất: số liệu chỉ nói về bản hiện tại từ mốc này. */
+  unchangedDays: number;
+  productCount: number;
+  /** Các số trong kỳ của mốc hiện tại. */
+  views: number;
+  /** Phần của `views` đến từ nơi (web, Mini App) đã đo lượt bấm sản phẩm suốt cả kỳ. Chỉ phần này mới nói được "không ai bấm". */
+  measuredViews: number;
+  productTaps: number;
+  addToCarts: number;
+  orders: number;
+  /** null: chưa có dữ liệu Google phủ kỳ này (khác với có dữ liệu mà bằng 0). */
+  google: { impressions: number; clicks: number } | null;
+  /** Ba số cùng kỳ cho mọi bài, chỉ dùng để chọn bài giữ lại khi gộp: đơn 90 ngày, lượt xem và lượt bấm Google 28 ngày. */
+  longOrders: number;
+  recentViews: number;
+  recentClicks: number | null;
+}
+
+export interface HealthResult {
+  verdict: HealthVerdict;
+  reasons: { code: HealthReasonCode; text: string }[];
+  /** Mã bài nên gộp vào; null khi chính bài này là bài được giữ, hoặc đề xuất không phải là gộp. */
+  mergeInto: string | null;
+}
+
+export function milestoneOf(days: number): HealthMilestone | null {
+  return [...HEALTH_MILESTONES].reverse().find((m) => days >= m) ?? null;
+}
+
+/** Huyền, sắc, ngã, hỏi, nặng ở dạng tổ hợp (NFD). Viết bằng mã số vì ký tự tổ hợp trần trong mã nguồn không nhìn thấy được. */
+const TONES = new RegExp(`[${String.fromCharCode(0x300, 0x301, 0x303, 0x309, 0x323)}]`, 'g');
+
+/** Chữ thường, bỏ dấu câu, dấu thanh dời về cuối từ để "khoẻ" và "khỏe" là một từ. */
+function keywordWords(text: string | null): string[] {
+  return (text ?? '')
+    .normalize('NFD')
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}\p{M}]+/u)
+    .filter(Boolean)
+    .map((w) => w.replace(TONES, '') + (w.match(TONES) ?? []).join(''));
+}
+
+const stripMarks = (key: string): string => key.replace(/\p{M}/gu, '').replace(/đ/g, 'd');
+
+/** Số từ liền nhau chung để coi hai từ khoá là gần chủ đề (cùng mức với phép so từ khoá blog cũ). */
+const NEAR_WORDS = 3;
+
+/** Từ mở đầu chung của mọi bài hướng dẫn: không nói bài về chuyện gì nên không tính khi so gần chủ đề. */
+const GENERIC_WORDS: ReadonlySet<string> = new Set(keywordWords('cách hướng dẫn mẹo gợi ý các những'));
+
+const byStrength = (a: HealthInput, b: HealthInput): number =>
+  b.longOrders - a.longOrders || (b.recentClicks ?? 0) - (a.recentClicks ?? 0) || b.recentViews - a.recentViews || b.ageDays - a.ageDays || (a.id < b.id ? -1 : 1);
+
+const isMature = (a: HealthInput): boolean => a.ageDays >= MIN_DAYS;
+
+/** Đủ người đọc nhưng phần lớn ở kỳ chưa đo lượt bấm: 0 lượt bấm lúc này là chưa biết, không phải không có. */
+const tapsUnknown = (a: HealthInput, t: HealthThresholds): boolean => a.views >= t.minViews && a.measuredViews < t.minViews;
+
+/** 90 ngày gần như không ai thấy trên Google và cũng không ai mua hay bấm mua từ bài. Thiếu dữ liệu Google thì không bao giờ. */
+const isDead = (a: HealthInput, t: HealthThresholds): boolean =>
+  a.google !== null && a.unchangedDays >= HIDE_DAYS && a.google.impressions <= t.nearZeroImpressions && a.orders + a.productTaps + a.addToCarts === 0 && !tapsUnknown(a, t);
+
+function push(map: Map<string, HealthInput[]>, key: string, row: HealthInput): void {
+  const list = map.get(key);
+  if (list) list.push(row);
+  else map.set(key, [row]);
+}
+
+/** Chỉ mục từ khoá của cả danh sách, để chấm mỗi bài không phải so với mọi bài khác. Các nhóm xếp sẵn bài mạnh trước. */
+function keywordIndex(rows: readonly HealthInput[], t: HealthThresholds) {
+  const sorted = [...rows].sort((a, b) => Number(isDead(a, t)) - Number(isDead(b, t)) || byStrength(a, b));
+  const words = new Map(rows.map((r) => [r.id, keywordWords(r.focusKeyword)]));
+  const keyOf = (id: string): string => words.get(id)!.join(' ');
+  const accents = new Map<string, Set<string>>();
+  for (const { id } of rows) {
+    const key = keyOf(id);
+    const bare = stripMarks(key);
+    if (key !== bare) accents.set(bare, (accents.get(bare) ?? new Set()).add(key));
+  }
+  // So có dấu ("mứt dừa" khác "mứt dứa"). Từ khoá gõ không dấu chỉ được ghép khi nó khớp đúng một từ có dấu: khớp hai từ mà vẫn ghép thì kéo hai chủ đề vào nhau.
+  const groupKey = (id: string): string => {
+    const bare = stripMarks(keyOf(id));
+    return (accents.get(bare)?.size ?? 0) > 1 ? keyOf(id) : bare;
+  };
+  const groups = new Map<string, HealthInput[]>();
+  for (const row of sorted) if (keyOf(row.id) !== '') push(groups, groupKey(row.id), row);
+  const same = (row: HealthInput): HealthInput[] => groups.get(groupKey(row.id)) ?? [row];
+
+  const runsOf = (id: string): Set<string> => {
+    const w = words.get(id)!.filter((x) => !GENERIC_WORDS.has(x));
+    return new Set(w.slice(NEAR_WORDS - 1).map((_, i) => w.slice(i, i + NEAR_WORDS).join(' ')));
+  };
+  // Chỉ bài đứng vững mới nhận bài khác: không gộp vào bài mới, bài cũng đang chết, hay bài sắp gộp vào bài khác.
+  const hosts = new Map<string, HealthInput>();
+  for (const row of sorted) {
+    if (!isMature(row) || isDead(row, t) || same(row).find(isMature) !== row) continue;
+    for (const run of runsOf(row.id)) if (!hosts.has(run)) hosts.set(run, row);
+  }
+  return {
+    /** Mọi bài cùng từ khoá chính, kể cả chính nó, bài mạnh trước. */
+    same,
+    /** Bài mạnh nhất đang đứng vững có từ khoá gần chủ đề. */
+    near: (row: HealthInput): HealthInput | null => [...runsOf(row.id)].flatMap((run) => hosts.get(run) ?? []).sort(byStrength)[0] ?? null,
+  };
+}
+
+/** Làm tròn xuống: 0,99% không được hiện thành "1%" khi nó đang bị báo là dưới 1%. */
+const pct = (part: number, whole: number): string => `${String(Math.floor((part * 1000) / whole) / 10).replace('.', ',')}%`;
+
+const single = (verdict: HealthVerdict, code: HealthReasonCode, text: string, mergeInto: string | null = null): HealthResult => ({ verdict, reasons: [{ code, text }], mergeInto });
+
+function judgeOne(a: HealthInput, index: ReturnType<typeof keywordIndex>, t: HealthThresholds): HealthResult {
+  if (!isMature(a)) return single('NOT_ENOUGH_DATA', 'TOO_NEW', `Mới đăng ${a.ageDays} ngày, cần đủ ${MIN_DAYS} ngày mới kết luận.`);
+
+  const twins = index.same(a).filter((r) => r.id !== a.id);
+  const [twin, ...moreTwins] = twins.filter(isMature);
+  if (twin) {
+    const lead = `Cùng từ khoá chính “${a.focusKeyword!.trim()}” với bài “${twin.title}”${moreTwins.length > 0 ? ` và ${moreTwins.length} bài nữa` : ''}.`;
+    return index.same(a).find(isMature) === a
+      ? single('MERGE', 'SAME_KEYWORD', `${lead} Giữ bài này, gộp bài kia vào.`)
+      : single('MERGE', 'SAME_KEYWORD', `${lead} Gộp bài này vào bài đó.`, twin.id);
+  }
+  const result = judgeAlone(a, index, t);
+  const [young] = twins;
+  if (!young) return result;
+  const note = `Trùng từ khoá chính với bài mới “${young.title}”. Chờ bài đó đủ ${MIN_DAYS} ngày rồi chọn bài giữ lại.`;
+  return { ...result, reasons: [...result.reasons, { code: 'SAME_KEYWORD', text: note }] };
+}
+
+/** Chấm một bài không trùng từ khoá với bài nào đã đủ 28 ngày. */
+function judgeAlone(a: HealthInput, index: ReturnType<typeof keywordIndex>, t: HealthThresholds): HealthResult {
+  if (a.unchangedDays < MIN_DAYS) return single('NOT_ENOUGH_DATA', 'JUST_EDITED', `Mới sửa ${a.unchangedDays} ngày trước, chờ đủ ${MIN_DAYS} ngày để đo lại.`);
+
+  const g = a.google;
+  if (g && isDead(a, t)) {
+    const lead = `${HIDE_DAYS} ngày qua Google chỉ hiện ${num(g.impressions)} lần.`;
+    const near = index.near(a);
+    if (near) return single('MERGE', 'NO_IMPRESSIONS', `${lead} Gộp vào bài gần chủ đề “${near.title}”.`, near.id);
+    const read = a.views >= t.minViews ? ` Bài vẫn có ${num(a.views)} lượt xem từ nơi khác, đừng gỡ bài.` : '';
+    return single('HIDE', 'NO_IMPRESSIONS', `${lead} Không có bài gần chủ đề để gộp.${read}`);
+  }
+
+  const fixes: HealthResult['reasons'] = [];
+  const shown = g !== null && g.impressions >= t.minImpressions;
+  if (shown && (g.clicks / g.impressions) * 100 < t.lowCtrPct)
+    fixes.push({ code: 'LOW_CTR', text: `Google hiện ${num(g.impressions)} lần, chỉ ${num(g.clicks)} lượt bấm (${pct(g.clicks, g.impressions)}). Sửa tiêu đề và mô tả.` });
+  const touches = a.productTaps + a.addToCarts;
+  const untouched = touches === 0 && a.orders === 0;
+  if (untouched && a.measuredViews >= t.minViews)
+    fixes.push({
+      code: 'NO_PRODUCT_TAP',
+      text:
+        a.productCount === 0
+          ? `${num(a.measuredViews)} lượt xem nhưng bài chưa gắn sản phẩm nào. Gắn sản phẩm và viết đoạn dẫn.`
+          : `${num(a.measuredViews)} lượt xem, chưa ai bấm thẻ sản phẩm. Sửa đoạn dẫn và sản phẩm gắn kèm.`,
+    });
+  if (fixes.length > 0) return { verdict: 'REFRESH', reasons: fixes, mergeInto: null };
+
+  if (!shown && untouched && a.views >= t.minViews)
+    return single('NOT_ENOUGH_DATA', 'TAPS_UNMEASURED', `${num(a.views)} lượt xem nhưng chưa đo đủ kỳ lượt bấm sản phẩm. Chưa đủ để kết luận.`);
+  if (!shown && a.views < t.minViews && a.orders === 0)
+    return single('NOT_ENOUGH_DATA', 'LOW_TRAFFIC', `Mới có ${num(a.views)} lượt xem${g ? `, Google hiện ${num(g.impressions)} lần` : ', chưa có dữ liệu Google'}. Chưa đủ để kết luận.`);
+
+  const good: string[] = [];
+  if (a.orders > 0) good.push(`${num(a.orders)} đơn`);
+  if (touches > 0) good.push(`${num(touches)} lượt bấm sản phẩm hoặc thêm giỏ`);
+  if (shown) good.push(`tỉ lệ bấm trên Google ${pct(g.clicks, g.impressions)}`);
+  return single('KEEP', 'HEALTHY', `Đang ổn: ${good.join(', ')}.`);
+}
+
+/** Chấm mọi bài đang đăng. Hàm thuần: chỉ trả đề xuất, không sửa và không gỡ bài nào. */
+export function judgeArticles(rows: readonly HealthInput[], thresholds: HealthThresholds): Map<string, HealthResult> {
+  const index = keywordIndex(rows, thresholds);
+  return new Map(rows.map((r) => [r.id, judgeOne(r, index, thresholds)]));
+}

@@ -133,17 +133,20 @@ export function autoInsertedSlugs(html: string, suggested: readonly ProductCardD
  * chữ và thuộc tính đều được React thoát, không dùng dangerouslySetInnerHTML, nên dù dữ liệu trong DB bị sửa tay cũng không chạy được mã.
  * Đoạn chỉ có `{{product:<slug>}}` thành thẻ sản phẩm lấy từ `products` (theo slug). Slug không có trong `products` (ẩn, ngừng bán, chưa tải được) thì bỏ cả đoạn:
  * không để lại chữ `{{product:…}}` hay chỗ trống. Đoạn `{{place:<slug>}}` thành thẻ địa điểm lấy từ `places`, cùng luật bỏ đoạn khi không có.
+ * `articleSlug` để đo lượt bấm sản phẩm của bài; xem trước ở admin không truyền nên không đo.
  */
 export function ArticleBody({
   html,
   products,
   suggested,
   places,
+  articleSlug,
 }: {
   html: string;
   products?: ReadonlyMap<string, ProductCardData>;
   suggested?: readonly ProductCardData[];
   places?: readonly PublicPlace[];
+  articleSlug?: string;
 }) {
   let slot = 0;
   const placeOf = new Map((places ?? []).map((p) => [p.slug, p]));
@@ -155,7 +158,7 @@ export function ArticleBody({
     return (
       <div data-testid="article-body">
         {auto.map((part, i) =>
-          'nodes' in part ? <Fragment key={i}>{renderNodes(part.nodes, `n${i}.`, idOf, placeOf)}</Fragment> : <ArticleProductSlot key={i} product={part.product} position={++slot} hint={fillWebCopy('guide.slotHint')} />,
+          'nodes' in part ? <Fragment key={i}>{renderNodes(part.nodes, `n${i}.`, idOf, placeOf)}</Fragment> : <ArticleProductSlot key={i} product={part.product} position={++slot} hint={fillWebCopy('guide.slotHint')} articleSlug={articleSlug} />,
         )}
       </div>
     );
@@ -165,7 +168,7 @@ export function ArticleBody({
       {blocks.map((block, i) => {
         if (block.kind === 'nodes') return <Fragment key={i}>{renderNodes(block.nodes, `n${i}.`, idOf, placeOf)}</Fragment>;
         const product = products?.get(block.slug);
-        return product ? <ArticleProductSlot key={i} product={product} position={++slot} /> : null;
+        return product ? <ArticleProductSlot key={i} product={product} position={++slot} articleSlug={articleSlug} /> : null;
       })}
     </div>
   );

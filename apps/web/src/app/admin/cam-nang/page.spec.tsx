@@ -6,8 +6,8 @@ import GuideAdminPage from './page';
 const auth = vi.hoisted(() => ({ value: { user: { role: 'ADMIN' } as { role: string } | null, status: 'authenticated', initialized: true } }));
 vi.mock('@/lib/auth-context', () => ({ useAuth: () => auth.value }));
 vi.mock('@/components/admin/articles-card', () => ({
-  ArticlesCard: ({ role, onDirtyChange }: { role: string; onDirtyChange?: (dirty: boolean) => void }) => (
-    <div data-testid="articles-card" data-role={role}>
+  ArticlesCard: ({ role, openId, onDirtyChange }: { role: string; openId?: string | null; onDirtyChange?: (dirty: boolean) => void }) => (
+    <div data-testid="articles-card" data-role={role} data-open={openId ?? ''}>
       <button type="button" onClick={() => onDirtyChange?.(true)}>
         gõ dở
       </button>
@@ -16,6 +16,7 @@ vi.mock('@/components/admin/articles-card', () => ({
 }));
 const push = vi.hoisted(() => vi.fn());
 vi.mock('next/navigation', async (orig) => ({ ...(await orig<typeof import('next/navigation')>()), useRouter: () => ({ push }) }));
+vi.mock('@/components/admin/article-health-card', () => ({ ArticleHealthCard: ({ onEdit }: { onEdit: (id: string) => void }) => <button onClick={() => onEdit('bai-7')}>Mở bai-7</button> }));
 
 vi.mock('@/components/admin/article-comments-card', () => ({ ArticleCommentsCard: () => <div data-testid="comments-card" /> }));
 
@@ -156,5 +157,29 @@ describe('/admin/cam-nang: tab Bình luận', () => {
   it('lời giới thiệu đầu trang nhắc cả tab Bình luận (chủ biết chỗ duyệt bình luận)', async () => {
     const { c } = await mount();
     expect(c.textContent).toContain('Tab Bình luận: duyệt, ẩn, xoá, ghim bình luận của khách');
+  });
+});
+
+describe('/admin/cam-nang: tab Sức khoẻ', () => {
+  it('bấm sửa một bài thì sang màn soạn đúng bài đó; tự bấm lại tab Bài viết thì về danh sách', async () => {
+    const { c } = await mount();
+    const card = () => c.querySelector('[data-testid="articles-card"]');
+    click(byText(c, 'button', 'Sức khoẻ'));
+    await flush();
+    expect(card()).toBeNull();
+    click(byText(c, 'button', 'Mở bai-7'));
+    await flush();
+    expect(card()?.getAttribute('data-open')).toBe('bai-7');
+    click(byText(c, 'button', 'Sức khoẻ'));
+    await flush();
+    click(byText(c, 'button', 'Bài viết'));
+    await flush();
+    expect(card()?.getAttribute('data-open')).toBe('');
+  });
+
+  it('nhân viên Marketing không thấy tab Sức khoẻ, như tab Hiệu quả', async () => {
+    auth.value = { user: { role: 'STAFF' }, status: 'authenticated', initialized: true };
+    const { c } = await mount(['MARKETING']);
+    expect(byText(c, 'button', 'Sức khoẻ')).toBeNull();
   });
 });

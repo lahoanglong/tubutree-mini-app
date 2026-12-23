@@ -415,6 +415,13 @@ describe('ArticlesService admin: soạn', () => {
     expect(data.contentUpdatedAt).toBeInstanceOf(Date);
   });
 
+  it('đổi đường dẫn bài cũng đặt lại ngày sửa: số liệu Google của đường dẫn cũ không nói về bài nữa', async () => {
+    const { prisma, svc } = setup();
+    prisma.article.findUnique.mockResolvedValue(row({ status: 'PUBLISHED', publishedAt: new Date('2026-11-01T00:00:00.000Z') }));
+    await svc.update('a1', { slug: 'qua-tet-cho-ong-ba' }, 'u2', 'ADMIN');
+    expect(prisma.article.update.mock.calls[0]![0].data.contentUpdatedAt).toBeInstanceOf(Date);
+  });
+
   it('nhân viên sửa bài đang đăng: 403, không ghi (bài đã đăng chỉ ADMIN sửa)', async () => {
     const { prisma, svc } = setup();
     prisma.article.findUnique.mockResolvedValue(row({ status: 'PUBLISHED', publishedAt: NOW }));

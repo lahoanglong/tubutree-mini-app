@@ -143,10 +143,20 @@ const isStaleConflict = (e: unknown): boolean => e instanceof ApiError && e.stat
  * Trang "Cẩm nang": ba bảng, "Bài viết", "Lịch đăng" và "Chủ đề". Nhân viên nhóm MARKETING soạn, lưu nháp và gửi duyệt; chỉ quản trị viên đăng, gỡ, sửa bài đang đăng
  * và thêm/sửa chủ đề (API chặn từng bước, form chỉ ẩn nút cho khỏi bấm nhầm). Máy chủ chạy bộ chặn tuyên bố 2 mức khi gửi duyệt, đăng và sửa bài đang đăng.
  */
-export function ArticlesCard({ role, onDirtyChange }: { role: Role; /** Báo cho trang chứa biết form có chữ chưa lưu, để trang hỏi trước khi gỡ thẻ này. */ onDirtyChange?: (dirty: boolean) => void }) {
+export function ArticlesCard({
+  role,
+  openId = null,
+  onDirtyChange,
+}: {
+  role: Role;
+  /** Mở thẳng bài này trong màn soạn (nút "Sửa bài" ở tab Sức khoẻ). */
+  openId?: string | null;
+  /** Báo cho trang chứa biết form có chữ chưa lưu, để trang hỏi trước khi gỡ thẻ này. */
+  onDirtyChange?: (dirty: boolean) => void;
+}) {
   const [tab, setTab] = useState<'articles' | 'schedule' | 'topics' | 'places'>('articles');
   const placesOn = useArticlePlacesEnabled();
-  const [editing, setEditing] = useState<string | null>(null);
+  const [editing, setEditing] = useState<string | null>(openId);
   const [notice, setNotice] = useState<AdminMsg | null>(null);
   const list = useQuery({ queryKey: ARTICLES_KEY, queryFn: listAdminArticles });
   // Giờ hẹn đang chọn ở bài mới: lưu lần đầu xong form dựng lại theo mã bài, mất giờ này thì nút "Hẹn giờ đăng" thành "Đăng" và bài lên ngay.
