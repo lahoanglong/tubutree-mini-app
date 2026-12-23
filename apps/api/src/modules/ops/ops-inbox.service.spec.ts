@@ -19,7 +19,7 @@ import {
 } from '../waste-exchange/core/waste-queue-filters';
 
 const build = (
-  over: { products?: number; links?: number; slips?: number; settle?: number; refunds?: number; communityPending?: number; unanswered?: number; invoices?: number; toPay?: number; dealerPending?: number; dealerToPay?: number; extReview?: number; extAttempts?: number; extPartial?: number; extClosed?: number; extStuck?: number; config?: Record<string, unknown>; noConfig?: boolean; supportUnforwarded?: number; deletions?: number; shifts?: number; creditReports?: number; stores?: number; returnsPending?: number; storeOldest?: Date; returnsOldest?: Date; deletionsOldest?: Date; shiftsOldest?: Date; creditOldest?: Date; bridge?: { state: string; since: Date }; bridgeUrl?: string } = {},
+  over: { products?: number; links?: number; slips?: number; settle?: number; refunds?: number; communityPending?: number; unanswered?: number; invoices?: number; toPay?: number; dealerPending?: number; dealerToPay?: number; extReview?: number; extAttempts?: number; extPartial?: number; extClosed?: number; extStuck?: number; extPhotos?: number; config?: Record<string, unknown>; noConfig?: boolean; supportUnforwarded?: number; deletions?: number; shifts?: number; creditReports?: number; stores?: number; returnsPending?: number; storeOldest?: Date; returnsOldest?: Date; deletionsOldest?: Date; shiftsOldest?: Date; creditOldest?: Date; bridge?: { state: string; since: Date }; bridgeUrl?: string } = {},
 ) => {
   const zero = { count: jest.fn().mockResolvedValue(0) };
   const orderCount = jest.fn((args?: { where?: { paymentMethod?: string } }) => Promise.resolve(args?.where?.paymentMethod === 'BANK_TRANSFER' ? 0 : (over.invoices ?? 0)));
@@ -42,6 +42,7 @@ const build = (
     ),
   );
   const extAttemptCount = jest.fn().mockResolvedValue(over.extAttempts ?? 0);
+  const extPhotoCount = jest.fn().mockResolvedValue(over.extPhotos ?? 0);
   const wasteReqCount = jest.fn().mockResolvedValue(0);
   const unmatchedCount = jest.fn().mockResolvedValue(0);
   const pointCount = jest.fn().mockResolvedValue(0);
@@ -67,6 +68,7 @@ const build = (
     merchantPayout: { count: payoutCount },
     externalPointsClaim: { count: extClaimCount },
     externalClaimAttempt: { count: extAttemptCount },
+    externalPhotoClaim: { count: extPhotoCount },
     supportConversation: { count: supportConvCount },
     supportBridgeStatus: { findUnique: bridgeFind },
     accountDeletionRequest: { count: jest.fn().mockResolvedValue(over.deletions ?? 0), findFirst: jest.fn().mockResolvedValue(over.deletionsOldest ? { createdAt: over.deletionsOldest } : null) },
@@ -79,7 +81,7 @@ const build = (
     countStoresToSettle: jest.fn().mockResolvedValue(over.settle ?? 0),
   } as unknown as MerchantFulfilmentService;
   const svc = new OpsInboxService(prisma, merchant, over.noConfig ? undefined : (config as unknown as SystemConfigService), { get: (k: string) => (k.startsWith('OPS_') ? 0 : (over.bridgeUrl ?? 'http://bridge:3110')) } as never);
-  return { svc, config, dealerClaimCount, productCount, linkCount, payoutCount, withdrawalCount, refundCount, merchant, orderCount, postCount, queryRaw, extClaimCount, extAttemptCount, wasteReqCount, unmatchedCount, pointCount, giftCount, supportConvCount, bridgeFind };
+  return { svc, config, dealerClaimCount, productCount, linkCount, payoutCount, withdrawalCount, refundCount, merchant, orderCount, postCount, queryRaw, extClaimCount, extAttemptCount, extPhotoCount, wasteReqCount, unmatchedCount, pointCount, giftCount, supportConvCount, bridgeFind };
 };
 
 describe('OpsInboxService — merchantProducts', () => {
@@ -250,8 +252,15 @@ describe('OpsInboxService — externalPoints', () => {
   it('trả parts từng phần (chờ duyệt, lần gửi mã, hoàn một phần, đã đóng, kẹt) và tổng parts đúng bằng số trên thẻ', async () => {
     const { svc } = build({ extReview: 2, extAttempts: 3, extPartial: 1, extClosed: 4, extStuck: 5 });
     const item = (await svc.counts({ role: 'ADMIN' }, new Date('2026-10-20T00:00:00.000Z'))).items.find((i) => i.key === 'externalPoints');
-    expect(item?.parts).toEqual({ review: 2, attempts: 3, partial: 1, closed: 4, stale: 5 });
+    expect(item?.parts).toEqual({ review: 2, photos: 0, attempts: 3, partial: 1, closed: 4, stale: 5 });
     expect(Object.values(item?.parts ?? {}).reduce((a, b) => a + b, 0)).toBe(item?.count);
+  });
+
+  it('chỉ có ảnh đơn khách gửi chờ duyệt: thẻ vẫn hiện, đếm đúng hàng ảnh đang REVIEW', async () => {
+    const { svc, extPhotoCount } = build({ extPhotos: 2 });
+    const item = (await svc.counts({ role: 'ADMIN' })).items.find((i) => i.key === 'externalPoints');
+    expect(item).toMatchObject({ count: 2, parts: { photos: 2 } });
+    expect(extPhotoCount).toHaveBeenCalledWith({ where: { state: 'REVIEW' } });
   });
 
   it('thẻ rỗng thì không có parts; các thẻ khác không bao giờ có parts', async () => {

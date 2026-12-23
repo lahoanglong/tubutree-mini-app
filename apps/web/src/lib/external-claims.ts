@@ -216,10 +216,11 @@ export const ATTENTION_FILTER_LABEL: Record<AdminExternalClaimAttentionFilter, s
 };
 
 /** Các phần cộng nên số trên thẻ "Tích điểm đơn sàn cần xử lý" của Hôm nay (khớp `parts` của API). */
-export type ExternalAttentionPart = 'review' | 'partial' | 'closed' | 'stale' | 'attempts';
-export const ATTENTION_PART_ORDER: ExternalAttentionPart[] = ['review', 'partial', 'closed', 'stale', 'attempts'];
+export type ExternalAttentionPart = 'review' | 'photos' | 'partial' | 'closed' | 'stale' | 'attempts';
+export const ATTENTION_PART_ORDER: ExternalAttentionPart[] = ['review', 'photos', 'partial', 'closed', 'stale', 'attempts'];
 export const ATTENTION_PART_LABEL: Record<ExternalAttentionPart, string> = {
   review: 'Chờ duyệt',
+  photos: 'Ảnh đơn chờ duyệt',
   partial: ATTENTION_FILTER_LABEL.partial_refund,
   closed: ATTENTION_FILTER_LABEL.closed_credited,
   stale: ATTENTION_FILTER_LABEL.stale,
@@ -233,7 +234,8 @@ export function firstAttentionPart(parts: Partial<Record<ExternalAttentionPart, 
 
 /** Bộ lọc danh sách của từng phần; "lần gửi mã" nằm ở khối riêng bên dưới nên chỉ cuộn tới đó (null). */
 export function attentionPartView(part: ExternalAttentionPart): { state: ExternalClaimState | ''; attention: AdminExternalClaimAttentionFilter | '' } | null {
-  if (part === 'review') return { state: 'REVIEW', attention: '' };
+  // Khối ảnh đơn nằm ngay trong màn "Đang kiểm duyệt".
+  if (part === 'review' || part === 'photos') return { state: 'REVIEW', attention: '' };
   if (part === 'partial') return { state: '', attention: 'partial_refund' };
   if (part === 'closed') return { state: '', attention: 'closed_credited' };
   if (part === 'stale') return { state: '', attention: 'stale' };

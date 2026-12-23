@@ -104,8 +104,11 @@ describe('độ dài ghi chú duyệt', () => {
 });
 
 describe('các phần việc của thẻ Tích điểm đơn sàn', () => {
-  it('mở phần có việc đầu tiên theo thứ tự chờ duyệt, hoàn một phần, đã đóng, kẹt, lần gửi mã', () => {
-    expect(ATTENTION_PART_ORDER).toEqual(['review', 'partial', 'closed', 'stale', 'attempts']);
+  it('mở phần có việc đầu tiên theo thứ tự chờ duyệt, ảnh đơn, hoàn một phần, đã đóng, kẹt, lần gửi mã', () => {
+    expect(ATTENTION_PART_ORDER).toEqual(['review', 'photos', 'partial', 'closed', 'stale', 'attempts']);
+    expect(firstAttentionPart({ review: 0, photos: 1, partial: 2 })).toBe('photos');
+    // Khối ảnh đơn chỉ hiện ở màn "Đang kiểm duyệt".
+    expect(attentionPartView('photos')).toEqual({ state: 'REVIEW', attention: '' });
     expect(firstAttentionPart({ review: 0, partial: 2, closed: 1, stale: 0, attempts: 5 })).toBe('partial');
     expect(firstAttentionPart({ review: 3, partial: 2 })).toBe('review');
     expect(firstAttentionPart({ review: 0, attempts: 4 })).toBe('attempts');

@@ -148,6 +148,90 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
+describe('ArticlesCard: không mất chữ đang soạn', () => {
+  const editTitle = async (c: HTMLElement) => {
+    await openArticle(c, 'a');
+    typeInto(labelled(c, 'Tiêu đề') as HTMLInputElement, 'Tiêu đề vừa sửa');
+    await flush();
+  };
+  const back = async (c: HTMLElement) => {
+    click(btn(c, '← Về danh sách'));
+    await flush();
+  };
+
+  it('sửa dở mà bấm "Về danh sách": hỏi trước; Tiếp tục sửa giữ nguyên chữ, Bỏ thay đổi mới về danh sách', async () => {
+    const c = await mount();
+    await editTitle(c);
+    await back(c);
+    expect(confirmDialog()?.textContent).toContain('Bỏ thay đổi chưa lưu?');
+    answerConfirm(false);
+    await flush();
+    expect((labelled(c, 'Tiêu đề') as HTMLInputElement).value).toBe('Tiêu đề vừa sửa');
+    await back(c);
+    answerConfirm(true);
+    await flush();
+    expect(btn(c, 'Viết bài mới')).not.toBeNull();
+  });
+
+  it('chưa sửa gì hoặc vừa lưu xong thì về danh sách ngay, không hỏi', async () => {
+    const c = await mount();
+    await openArticle(c, 'a');
+    await back(c);
+    expect(btn(c, 'Viết bài mới')).not.toBeNull();
+    await editTitle(c);
+    click(btn(c, 'Lưu nháp'));
+    await flush(6);
+    expect(mocks.update).toHaveBeenCalledTimes(1);
+    await back(c);
+    expect(confirmDialog()).toBeNull();
+    expect(btn(c, 'Viết bài mới')).not.toBeNull();
+  });
+
+  it('gõ tiếp trong lúc đang lưu thì phần gõ thêm vẫn tính là chưa lưu', async () => {
+    let finish: (v: unknown) => void = () => undefined;
+    mocks.update.mockImplementation(() => new Promise((r) => { finish = r; }));
+    const c = await mount();
+    await editTitle(c);
+    click(btn(c, 'Lưu nháp'));
+    await flush();
+    typeInto(labelled(c, 'Tiêu đề') as HTMLInputElement, 'Tiêu đề gõ thêm');
+    await flush();
+    finish(full('a', 'DRAFT', { updatedAt: SAVED_AT }));
+    await flush(6);
+    await back(c);
+    expect(confirmDialog()).not.toBeNull();
+  });
+
+  it('bài mới đang lưu lần đầu thì khoá ô nhập: form được dựng lại theo bản đã lưu, chữ gõ thêm sẽ mất', async () => {
+    mocks.create.mockImplementation(() => new Promise(() => undefined));
+    const c = await mount();
+    click(btn(c, 'Viết bài mới'));
+    await flush(4);
+    typeInto(labelled(c, 'Tiêu đề') as HTMLInputElement, 'Bài mới');
+    typeInto(labelled(c, 'Mô tả SEO') as HTMLInputElement, 'Mô tả bài mới.');
+    await flush();
+    expect(labelled(c, 'Tiêu đề')!.matches(':disabled')).toBe(false);
+    click(btn(c, 'Lưu nháp'));
+    await flush();
+    expect(mocks.create).toHaveBeenCalledTimes(1);
+    expect(labelled(c, 'Tiêu đề')!.matches(':disabled')).toBe(true);
+  });
+
+  it('sửa dở mà đóng hay tải lại trang thì trình duyệt hỏi; chưa sửa thì không', async () => {
+    const leaveBlocked = () => {
+      const e = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(e);
+      return e.defaultPrevented;
+    };
+    const c = await mount();
+    await openArticle(c, 'a');
+    expect(leaveBlocked()).toBe(false);
+    typeInto(labelled(c, 'Tiêu đề') as HTMLInputElement, 'Tiêu đề vừa sửa');
+    await flush();
+    expect(leaveBlocked()).toBe(true);
+  });
+});
+
 describe('ArticlesCard: danh sách và hai bảng', () => {
   it('mỗi bài có nhãn trạng thái Nháp / Chờ duyệt / Đang đăng; bảng Chủ đề liệt kê chủ đề kèm bật/tắt', async () => {
     const c = await mount();
