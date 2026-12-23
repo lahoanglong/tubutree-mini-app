@@ -33,6 +33,8 @@ vi.mock('@/lib/shop-client', async (importOriginal) => ({
   placeOrder: (...args: unknown[]) => m.placeOrder(...args),
 }));
 
+import { CHECKOUT_LINES_COLLAPSED } from '@tubutree/app-core/commerce/checkout-display';
+import { DesktopLines, NO_LINE_FIX } from '@/components/checkout/checkout-lines';
 import CheckoutPage from './page';
 
 import { loadCheckoutPanels } from '@/components/checkout/checkout-panels-load';
@@ -76,6 +78,28 @@ describe('/thanh-toan — tách đơn theo nơi giao (D4)', () => {
     expect(summary.textContent).toBe('2 kiện giao riêng');
     expect(summary.parentElement!.textContent).toMatch(/Sản phẩm \(\d+\)/);
     expect(r.container.textContent).not.toContain('sẽ thành 2 đơn riêng');
+  });
+
+  it('kiện lẫn hàng tươi và món đặt trước: dòng đặt trước nói "báo ngày sau" ở cả danh sách máy tính và điện thoại', async () => {
+    const fresh = { ...SHOP_LINE, id: 'm1', productName: 'Rau muống', foodLine: true };
+    const pre = { ...SHOP_LINE, id: 'm2', variationId: 'v3', productName: 'Bánh phở', foodLine: true, preorderLine: true };
+    m.cart.mockResolvedValue({ ...CART, items: [fresh, pre], subtotal: 400000, itemCount: 2 });
+    m.quote.mockResolvedValue({ ...QUOTE, subtotal: 400000, shippingFee: 25000, total: 425000, shipments: [{ ...QUOTE.shipments[1]!, itemIds: ['m1', 'm2'], subtotal: 400000, total: 425000 }] });
+    const r = await mount();
+    const notes = Array.from(r.container.querySelectorAll('[data-testid="parcel-line-note"]'));
+    expect(notes.map((n) => n.textContent)).toEqual(['Đặt trước · báo ngày sau', 'Đặt trước · báo ngày sau']);
+    for (const n of notes) expect(n.parentElement!.textContent).toContain('Bánh phở');
+    expect(r.container.textContent).not.toContain('Mai giao');
+  });
+
+  it('danh sách máy tính đang gập (chưa có báo giá): món hàng tươi bị gập vẫn tính, đầu kiện không nói như thể cả kiện là món đặt trước', () => {
+    const at = (n: number, preorderLine: boolean) => ({ ...SHOP_LINE, id: `g${n}`, productName: `Món ${n}`, foodLine: true, ...(preorderLine ? { preorderLine } : {}) });
+    const items = [...Array.from({ length: CHECKOUT_LINES_COLLAPSED }, (_, n) => at(n, true)), at(99, false)];
+    const r = render(<DesktopLines items={items as never} shipments={null} fix={NO_LINE_FIX} />);
+    mounted.push(r);
+    expect(r.container.querySelectorAll('[data-testid="checkout-line"]')).toHaveLength(CHECKOUT_LINES_COLLAPSED);
+    expect(r.container.querySelector('[data-testid="parcel-head"]')!.textContent).toBe('Mật ong LinhChỉ TP.HCM');
+    expect(r.container.querySelectorAll('[data-testid="parcel-line-note"]')).toHaveLength(CHECKOUT_LINES_COLLAPSED);
   });
 
   it('R5-CHECKOUT-4: giỏ chỉ hàng gian hàng tự giao (một kiện) → đầu kiện nói gian hàng nào giao, không có "1 kiện giao riêng" và không nói "1 nơi giao… 1 đơn riêng"', async () => {

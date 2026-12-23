@@ -1,4 +1,4 @@
-import { zoneDeliveryNotes, zonesInCart, type DeliveryZone } from '@tubutree/shared-types';
+import { foodScheduleOf, zoneDeliveryNotes, zonesInCart, type DeliveryZone } from '@tubutree/shared-types';
 import { usePublicConfig } from '../hooks/use-public-config';
 import { useServerNow } from '../hooks/use-server-now';
 import { Text } from './ui/text';
@@ -14,16 +14,16 @@ const vnMinutesOf = (now: Date) => {
  * Hoa: đếm ngược hạn đặt để kịp khung hoả tốc sớm nhất hôm nay. Chỉ hiện khi khu đang bật ở cấu hình công khai (`foodZone`, `flowerZoneEnabled`): cờ tắt
  * thì không vẽ gì. Giờ là giờ máy chủ đã đồng bộ. Chỉ là chữ báo khách, luật chặn nằm ở máy chủ.
  */
-export function ZoneDeliveryNotes({ lines }: { lines: readonly { flowerLine?: boolean; foodLine?: boolean }[] }) {
+export function ZoneDeliveryNotes({ lines }: { lines: readonly { flowerLine?: boolean; foodLine?: boolean; preorderLine?: boolean }[] }) {
   const cfg = usePublicConfig();
   const zones = zonesInCart(lines).filter((z: DeliveryZone) => (z === 'food' ? !!cfg.foodZone : cfg.flowerZoneEnabled === true));
   if (zones.length === 0) return null;
-  return <Notes zones={zones} cutoff={cfg.zoneCutoff ?? null} />;
+  return <Notes zones={zones} preorder={foodScheduleOf(lines) === 'preorder'} cutoff={cfg.zoneCutoff ?? null} />;
 }
 
-function Notes({ zones, cutoff }: { zones: DeliveryZone[]; cutoff: string | null }) {
+function Notes({ zones, preorder, cutoff }: { zones: DeliveryZone[]; preorder: boolean; cutoff: string | null }) {
   const now = useServerNow();
-  const notes = zoneDeliveryNotes(zones, { cutoff, now, vnMinutes: vnMinutesOf(now) });
+  const notes = zoneDeliveryNotes(zones, { cutoff, preorder, now, vnMinutes: vnMinutesOf(now) });
   return (
     <ul
       data-testid="zone-delivery-notes"

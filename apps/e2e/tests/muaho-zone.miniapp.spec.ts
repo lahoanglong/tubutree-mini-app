@@ -60,7 +60,7 @@ test.describe('Mini App: Mua hộ trong khu Thực phẩm (API thật)', () => {
 
   test('trang món 375px: nhãn Mua hộ đặt trước + Hình minh hoạ', async ({ page }) => {
     await page.goto(`/product/${MUAHO_E2E_SLUG(PHO.sku)}`);
-    await expect(page.getByText('Mua hộ đặt trước · giao TP.HCM từ ngày mai')).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByText('Mua hộ đặt trước · báo ngày giao sau khi đặt')).toBeVisible({ timeout: 20_000 });
     await expect(page.getByText('Hình minh hoạ').first()).toBeVisible();
     await shot(page, 'muaho-pdp-mini-375');
   });

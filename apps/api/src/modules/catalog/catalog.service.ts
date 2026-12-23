@@ -1126,7 +1126,9 @@ export class CatalogService {
       _avg: { rating: true },
       _count: { _all: true },
     });
-    const subscribeProgram = product.fulfilment === 'MERCHANT' ? programOfStorefrontSlug(storefront?.slug) : null;
+    // Món đặt trước (Mua hộ) không có lịch D+1 mà đơn định kỳ hứa, nên không mời.
+    const subscribeProgram =
+      product.fulfilment === 'MERCHANT' && !isPreorderVariations(product.variations) ? programOfStorefrontSlug(storefront?.slug) : null;
     const defaultQuantityTiers = product.quantityTiers == null ? await loadDefaultQuantityTiers(this.config) : [];
     const quantityTiers = effectiveQuantityTiers(product, defaultQuantityTiers);
     return {

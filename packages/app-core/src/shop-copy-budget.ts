@@ -434,7 +434,7 @@ export const SHOP_COPY_MAX: Record<string, number | null> = {
   'pdp.videoPlayAria': null,
   'pdp.videoJump': 8,
   'pdp.realPhoto': 12,
-  'pdp.muaHo': 42,
+  'pdp.muaHo': 44,
   'pdp.videoFailed': 30,
   'review.mediaOpenImage': 24,
   'review.mediaOpenVideo': 24,

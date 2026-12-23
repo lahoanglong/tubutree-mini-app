@@ -1,6 +1,6 @@
 import { Fragment, lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import type { CartEventGift } from '@tubutree/app-core/api/event-wheel';
-import { ParcelHeader } from '../components/cart/parcel-header';
+import { ParcelHeader, ParcelLineNote } from '../components/cart/parcel-header';
 import { parcelSummary } from '@tubutree/app-core/commerce/parcel-badges';
 import { checkoutZonesProp, zonesInCart } from '@tubutree/shared-types';
 import type { CheckoutLastStep, CheckoutStep, QuotePendingGiftDTO } from '@tubutree/shared-types';
@@ -1026,6 +1026,7 @@ export default function CheckoutPage() {
                   <Text variant="caption" tone="tertiary" as="div" style={{ lineHeight: 18 / 13, fontVariantNumeric: 'tabular-nums' }}>
                     {lineMeta(it.variationName, `${formatVnd(it.unitPrice)} × ${it.quantity}`)}
                   </Text>
+                  <ParcelLineNote line={it} lines={grp.items} />
                   {lineProblems[it.id] && (
                     <Box data-testid="checkout-line-problem" role="alert" mt={1} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
                       <Text variant="caption" tone="danger">{lineProblems[it.id]!.text}</Text>

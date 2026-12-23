@@ -664,6 +664,20 @@ describe('SubscriptionsService — đơn kỳ của gói chương trình đối 
     expect(paused?.[2].reason).not.toContain('không đặt định kỳ được');
   });
 
+  it('món đặt trước (Mua hộ, CDL-MH-): không mở gói mới; gói đang chạy tạm dừng, không ra đơn hứa giao ngày mai', async () => {
+    const { svc, orderCreate, subCreate, updateMany, prisma } = makeSvc();
+    const v = await (prisma.variation.findUnique as jest.Mock)();
+    (prisma.variation.findUnique as jest.Mock).mockResolvedValue({ ...v, sku: 'CDL-MH-cm1' });
+    await expect(svc.create('u1', foodDto())).rejects.toThrow(BadRequestException);
+    expect(subCreate).not.toHaveBeenCalled();
+    await svc.processDue();
+    expect(orderCreate).not.toHaveBeenCalled();
+    expect(updateMany).toHaveBeenCalledWith({
+      where: { id: 's1', status: 'ACTIVE' },
+      data: { status: 'PAUSED', pausedReason: 'partner_goods' },
+    });
+  });
+
   it('U7: gian hàng thôi tự giao (chủ bị khoá) → câu riêng của chương trình; "Đặt kỳ này ngay" cũng báo câu đó', async () => {
     const cron = makeSvc({ ownerBlocked: true });
     await cron.svc.processDue();

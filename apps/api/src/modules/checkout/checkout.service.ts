@@ -667,8 +667,9 @@ export class CheckoutService {
     });
 
     // Đơn có Thực phẩm Chợ Deli: máy chủ tính ngày giao D+1 theo giờ chốt (mặc định 21:00) và ghi vào kiện có hàng thực phẩm (`shippingAddress.food`, không thêm cột).
-    const foodDelivery = cart.items.some((l) => l.foodLine) ? foodDeliveryFor(new Date(), this.config ? await zoneCutoffOf(this.config) : null) : null;
-    const foodLineIds = new Set(cart.items.filter((l) => l.foodLine).map((l) => l.id));
+    // Món đặt trước (Mua hộ) không theo giờ chốt: kiện chỉ có món này không ghi ngày giao, kiện lẫn thì ngày là của hàng thường.
+    const foodLineIds = new Set(cart.items.filter((l) => l.foodLine && !l.preorderLine).map((l) => l.id));
+    const foodDelivery = foodLineIds.size > 0 ? foodDeliveryFor(new Date(), this.config ? await zoneCutoffOf(this.config) : null) : null;
 
     // Mã "mỗi khách N lần" mà một người mở nhiều tài khoản cùng SĐT/địa chỉ (tubu-w125): chế độ report ghi báo cáo, block từ chối kèm lời nhắn bỏ mã.
     // Khách vãng lai không dùng được mã giảm giá nên không qua bước này.

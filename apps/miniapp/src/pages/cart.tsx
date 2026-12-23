@@ -156,7 +156,7 @@ import { refillSavingBadge } from '@tubutree/app-core/refill/refill-saving';
 import { RefillSwapLink } from '../components/refill/refill-swap-link';
 import { useCartRefill } from '../components/refill/use-cart-refill';
 import { CartNudges } from '../components/cart/cart-nudges';
-import { ParcelHeader } from '../components/cart/parcel-header';
+import { ParcelHeader, ParcelLineNote } from '../components/cart/parcel-header';
 import { parcelSummary } from '@tubutree/app-core/commerce/parcel-badges';
 import { zonesInCart } from '@tubutree/shared-types';
 import { joinVariationLine, variationLabel } from '../utils/variation-label';
@@ -943,6 +943,7 @@ export default function CartPage() {
                 <CartLineRow
                   key={line.id}
                   line={line}
+                  note={<ParcelLineNote line={line} lines={g.items} />}
                   selected={!deselected.has(line.id)}
                   onToggleSelect={() => !isPendingAddonLine(line) && toggleSelect(line.id)}
                   onQty={(qty) => !isPendingAddonLine(line) && update.mutate({ id: line.id, qty })}
@@ -1256,6 +1257,7 @@ function Shell({ children }: { children: React.ReactNode }) {
 
 function CartLineRow({
   line,
+  note,
   selected,
   onToggleSelect,
   onQty,
@@ -1266,6 +1268,8 @@ function CartLineRow({
   refill,
 }: {
   line: CartLine;
+  /** Lịch giao riêng của dòng (kiện lẫn hàng tươi và món đặt trước). */
+  note?: ReactNode;
   selected: boolean;
   onToggleSelect: () => void;
   onQty: (qty: number) => void;
@@ -1358,6 +1362,7 @@ function CartLineRow({
             {lineVariation}
           </Text>
         )}
+        {note}
         {line.isFlash && (
           <Box flex alignItems="center" style={{ gap: 6, marginTop: 4, flexWrap: 'wrap' }}>
             <Badge tone="promo" size="sm" icon={Zap}>

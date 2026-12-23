@@ -509,6 +509,13 @@ describe('CheckoutService — Thực phẩm Chợ Deli và Hoa chỉ giao TP.HCM
       expect((await placeAt('2026-12-09T14:30:00Z', foodCart)).food).toEqual({ date: '2026-12-11', cutoff: '21:00', afterCutoff: true });
     });
 
+    it('kiện chỉ có món đặt trước: không ghi ngày giao; kiện lẫn hai loại: ngày giao là của hàng thường', async () => {
+      const pre = { ...CART, items: [{ ...CART.items[0]!, foodLine: true, preorderLine: true }] };
+      expect(await placeAt('2026-12-09T13:00:00Z', pre)).not.toHaveProperty('food');
+      const mixed = { ...CART, items: [{ ...CART.items[0]!, foodLine: true }, { ...CART.items[0]!, id: 'ci-pre', variationId: 'v-pre', foodLine: true, preorderLine: true }] };
+      expect((await placeAt('2026-12-09T13:00:00Z', mixed)).food).toEqual({ date: '2026-12-10', cutoff: '21:00', afterCutoff: false });
+    });
+
     it('giỏ không có thực phẩm: shippingAddress không có khoá food', async () => {
       expect(await placeAt('2026-12-09T13:00:00Z', CART)).not.toHaveProperty('food');
     });
