@@ -76,6 +76,8 @@ export const PDP_NATURE_COMPARE_KEY = 'catalog.pdp_nature_compare_enabled';
 export const GREEN_STARTER_QUIZ_KEY = 'catalog.green_starter_quiz_enabled';
 
 export const WEB_GUEST_CART_ENABLED_KEY = 'web.guest_cart_enabled';
+/** Web, Trang chủ: nhắc khách chưa đăng nhập về giỏ còn bỏ dở; mặc định tắt, không cần migration. */
+export const WEB_GUEST_CART_REMINDER_KEY = 'web.guest_cart_reminder_enabled';
 
 /** Thẻ "Gửi lại như lần trước" ở màn Đổi rác (tubu-w4-04): chỉ là lối tắt điền sẵn luồng tạo yêu cầu có sẵn, máy chủ đổi rác không đổi. */
 export const WASTE_REPEAT_REQUEST_KEY = 'waste.repeat_request_enabled';
@@ -228,6 +230,7 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     eventWheelEntry,
     scanShopShelf,
     b2bGifting,
+    guestCartReminder,
   ] = await Promise.all([
     config.get<number>('shipping.free_threshold', FREE_SHIP_THRESHOLD_DEFAULT),
     config.get<number>('subscribe.discount_pct', 0.12),
@@ -337,6 +340,7 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     config.get<unknown>(SCAN_SHOP_SHELF_ENABLED_KEY, false).catch(() => false),
     // Quà tặng doanh nghiệp: tự bắt lỗi đọc (cờ tắt, bảng mặc định).
     readB2bGifting(config),
+    config.get<unknown>(WEB_GUEST_CART_REMINDER_KEY, false).catch(() => false),
   ]);
   const zaloGate = orderZaloGate?.();
   const subscribePrograms = publicSubscribePrograms(await config.get<unknown>(PARTNER_PROGRAMS_KEY, null).catch(() => null));
@@ -528,6 +532,7 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     // Trang Quà tặng doanh nghiệp: chỉ có khoá khi cờ `b2b.gifting_enabled` bật (cờ tắt thì cấu hình công khai không đổi một byte); bảng bậc luôn hợp lệ.
     ...(b2bGifting.enabled ? { b2bGifting: { tiers: b2bGifting.tiers } } : {}),
     ...(eventWheelEntry === true ? { eventWheelEntryEnabled: true as const } : {}),
+    ...(guestCartReminder === true ? { guestCartReminderEnabled: true as const } : {}),
   };
 }
 

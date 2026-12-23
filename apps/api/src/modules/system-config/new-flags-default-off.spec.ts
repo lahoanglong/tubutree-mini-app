@@ -39,6 +39,7 @@ const FLAG_KEYS = [
   'reviews.upload_signed_enabled',
   'reviews.upload_signed_required',
   'subscriptions.box_enabled',
+  'web.guest_cart_reminder_enabled',
   'wishlist.saved_price_enabled',
 ] as const;
 

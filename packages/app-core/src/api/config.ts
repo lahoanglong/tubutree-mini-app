@@ -89,6 +89,8 @@ export interface PublicConfig {
   chat?: { enabled: boolean; hours: { start: string; end: string } };
   /** Giỏ cho khách chưa đăng nhập trên web (`web.guest_cart_enabled`). Thiếu khi API cũ → tắt, khách bấm mua thì sang đăng nhập như cũ. */
   webGuestCartEnabled?: boolean;
+  /** Cờ `web.guest_cart_reminder_enabled`: Trang chủ web nhắc khách chưa đăng nhập về giỏ còn bỏ dở. Chỉ có khoá khi bật. */
+  guestCartReminderEnabled?: true;
   /** ID Meta Pixel (15–16 chữ số) do admin đặt; rỗng hay thiếu = pixel tắt. Chỉ web đọc, gắn cho mọi khách. */
   metaPixelId?: string;
   /** Đặt hàng trên web không cần đăng nhập Zalo (`web.guest_checkout_enabled`). Thiếu khi API cũ → tắt, /thanh-toan mời đăng nhập như cũ. */

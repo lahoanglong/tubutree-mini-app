@@ -214,6 +214,7 @@ describe('/thanh-toan chưa đăng nhập, cờ bật', () => {
 
   it('điền đủ: báo giá với SĐT chuẩn 0xxxxxxxxx; Đặt hàng gửi COD, khoá theo dõi 43 ký tự, Idempotency-Key, rồi sang /don/<mã>#k=<khoá> và xoá giỏ khách', async () => {
     m.place.mockResolvedValue({ code: 'TB123', status: 'PENDING', paymentMethod: 'COD', total: 240_000, codes: ['TB123'], keyAccepted: true });
+    sessionStorage.setItem('tubu.guestCartReminder.seen', '1');
     const r = await mount();
     await fillForm(r);
     expect(m.quote).toHaveBeenCalledTimes(1);
@@ -233,6 +234,8 @@ describe('/thanh-toan chưa đăng nhập, cờ bật', () => {
     expect(m.replace).toHaveBeenCalledWith(`/don/TB123#k=${body.trackingKey as string}`);
     expect(m.clear).toHaveBeenCalled();
     expect(JSON.parse(localStorage.getItem('tubu.guestCheckout.orders')!)).toHaveProperty('TB123');
+    // Dấu "đã thấy nhắc giỏ" được dùng để ghi sự kiện đặt hàng rồi bỏ.
+    expect(sessionStorage.getItem('tubu.guestCartReminder.seen')).toBeNull();
   });
 
   it('báo giá theo địa chỉ về: xoá đệm báo giá của giỏ /gio-hang (địa chỉ gần nhất vừa đổi nên phí và tổng giỏ đã đệm có thể sai)', async () => {
