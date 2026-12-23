@@ -72,4 +72,15 @@ describe('insertArticleLink', () => {
   it('chỉ nhận đích nội bộ của Cẩm nang và sản phẩm', () => {
     for (const href of ['https://evil.test', 'javascript:alert(1)', '//evil.test', '/cam-nang/a"onclick="x']) expect(insertArticleLink('<p>nấm mốc</p>', { ...alone, href })).toBeNull();
   });
+
+  it('nhận trang nhóm hàng và ba trang mua sắm cố định; đường dẫn gần giống thì không', () => {
+    const html = '<p>nấm mốc</p>';
+    for (const href of ['/san-pham?category=cat-coffee', '/tiet-kiem-refill', '/doi-rac', '/bo-qua-tang']) expect(insertArticleLink(html, { ...alone, href })).toBe(`<p><a href="${href}">nấm mốc</a></p>`);
+    for (const href of ['/san-pham', '/san-pham?brand=x', '/san-pham?category=a&q=b', '/san-pham?category=', '/doi-rac/tao', '/gio-hang']) expect(insertArticleLink(html, { ...alone, href })).toBeNull();
+  });
+
+  it('trang nhóm hàng đã có trong bài thì không chèn lần hai', () => {
+    const html = '<p><a href="/san-pham?category=cat-coffee">xem</a></p><p>nấm mốc</p>';
+    expect(insertArticleLink(html, { ...alone, href: '/san-pham?category=cat-coffee' })).toBeNull();
+  });
 });
