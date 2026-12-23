@@ -635,6 +635,8 @@ export const test = base.extend<{ api: MockApi; visualCapture: void }>({
       api.fallback('GET', '/admin/articles', []);
       // Cổng chất lượng bài Cẩm nang: cờ articles.quality_gate_enabled TẮT mặc định.
       api.fallback('GET', '/admin/articles/quality-gate', { enabled: false });
+      // Tab "Ý tưởng" ở /admin/cam-nang: mặc định hàng đợi trống như PROD trước lần nạp gợi ý đầu.
+      api.fallback('GET', '/admin/article-ideas', { data: [], meta: { page: 1, limit: 20, total: 0 }, counts: { IDEA: 0, APPROVED: 0, WRITING: 0, PUBLISHED: 0, DROPPED: 0 }, clusters: [] });
       // Ô "Chủ đề" của form soạn bài và bảng Chủ đề ở /admin/cam-nang: mặc định chưa có chủ đề nào.
       api.fallback('GET', '/admin/article-topics', []);
       api.fallback('GET', '/admin/places', { data: [], meta: { page: 1, limit: 20, total: 0 }, dueCount: 0 });

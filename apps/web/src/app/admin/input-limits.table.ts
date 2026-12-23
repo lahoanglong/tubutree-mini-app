@@ -59,6 +59,7 @@ export const INPUT_LIMITS: Record<string, { dto: string; max: number; stricter?:
   "components/admin/article-brief-form.tsx::s.note ?? ''": { dto: "apps/api/src/modules/articles/dto/article.dto.ts:ArticleBriefSourceDto.note", max: 600 },
   "components/admin/article-brief-form.tsx::f.detail": { dto: "apps/api/src/modules/articles/dto/article.dto.ts:ArticleOwnFactDto.detail", max: 600 },
   "components/admin/article-brief-form.tsx::f.imageUrl ?? ''": { dto: "apps/api/src/modules/articles/dto/article.dto.ts:ArticleOwnFactDto.imageUrl", max: 2000 },
+  "components/admin/article-ideas-card.tsx::keyword": { dto: "apps/api/src/modules/article-ideas/dto/article-idea.dto.ts:CreateArticleIdeaDto.keyword", max: 100 },
   "components/admin/article-topics-card.tsx::form.name": { dto: "apps/api/src/modules/articles/dto/article-topic.dto.ts:CreateArticleTopicDto.name", max: 80 },
   "components/admin/article-topics-card.tsx::form.slug": { dto: "apps/api/src/modules/articles/dto/article-topic.dto.ts:CreateArticleTopicDto.slug", max: 80 },
   "components/admin/article-topics-card.tsx::form.intro": { dto: "apps/api/src/modules/articles/dto/article-topic.dto.ts:CreateArticleTopicDto.intro", max: 600 },

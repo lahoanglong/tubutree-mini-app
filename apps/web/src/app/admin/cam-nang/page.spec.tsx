@@ -17,6 +17,11 @@ vi.mock('@/components/admin/articles-card', () => ({
 const push = vi.hoisted(() => vi.fn());
 vi.mock('next/navigation', async (orig) => ({ ...(await orig<typeof import('next/navigation')>()), useRouter: () => ({ push }) }));
 vi.mock('@/components/admin/article-health-card', () => ({ ArticleHealthCard: ({ onEdit }: { onEdit: (id: string) => void }) => <button onClick={() => onEdit('bai-7')}>Mở bai-7</button> }));
+vi.mock('@/components/admin/article-ideas-card', () => ({
+  ArticleIdeasCard: ({ role, onOpenArticle }: { role: string; onOpenArticle: (id: string) => void }) => (
+    <button data-testid="ideas-card" data-role={role} onClick={() => onOpenArticle('bai-moi')} />
+  ),
+}));
 
 vi.mock('@/components/admin/search-stats-card', () => ({ SearchStatsCard: () => <div data-testid="search-card" /> }));
 vi.mock('@/components/admin/article-comments-card', () => ({ ArticleCommentsCard: () => <div data-testid="comments-card" /> }));
@@ -132,6 +137,21 @@ describe('/admin/cam-nang: ai vào được', () => {
     r = await mount();
     expect(r.c.querySelector('[data-testid="articles-card"]')).toBeNull();
     expect(r.c.textContent).toContain('Chỉ quản trị viên');
+  });
+});
+
+describe('/admin/cam-nang: tab Ý tưởng', () => {
+  it('nhân viên MARKETING mở được; bấm viết thì sang form của bài, bấm lại tab Bài viết thì về danh sách', async () => {
+    auth.value = { user: { role: 'STAFF' }, status: 'authenticated', initialized: true };
+    const { c } = await mount(['MARKETING']);
+    click(byText(c, 'button', 'Ý tưởng'));
+    const card = c.querySelector('[data-testid="ideas-card"]');
+    expect(card?.getAttribute('data-role')).toBe('STAFF');
+    click(card);
+    expect(c.querySelector('[data-testid="articles-card"]')?.getAttribute('data-open')).toBe('bai-moi');
+    click(byText(c, 'button', 'Bình luận'));
+    click(byText(c, 'button', 'Bài viết'));
+    expect(c.querySelector('[data-testid="articles-card"]')?.getAttribute('data-open')).toBe('');
   });
 });
 

@@ -149,7 +149,7 @@ export function ArticlesCard({
   onDirtyChange,
 }: {
   role: Role;
-  /** Mở thẳng bài này trong màn soạn (nút "Sửa bài" ở tab Sức khoẻ). */
+  /** Mở thẳng bài này trong màn soạn (từ tab Sức khoẻ hoặc tab Ý tưởng). */
   openId?: string | null;
   /** Báo cho trang chứa biết form có chữ chưa lưu, để trang hỏi trước khi gỡ thẻ này. */
   onDirtyChange?: (dirty: boolean) => void;
