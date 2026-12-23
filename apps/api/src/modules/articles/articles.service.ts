@@ -232,8 +232,13 @@ export class ArticlesService {
     private readonly catalog: CatalogService,
   ) {}
 
-  async listPublished(page: number, limit: number, topicSlug?: string, search?: string) {
-    const where = { status: 'PUBLISHED', ...(topicSlug ? { topic: { slug: topicSlug } } : {}) } as const;
+  async listPublished(page: number, limit: number, topicSlug?: string, search?: string, slugsCsv?: string) {
+    const slugs = (slugsCsv ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+    const where = {
+      status: 'PUBLISHED',
+      ...(topicSlug ? { topic: { slug: topicSlug } } : {}),
+      ...(slugs.length > 0 ? { slug: { in: slugs } } : {}),
+    } satisfies Prisma.ArticleWhereInput;
     const tokens = foldVi(search ?? '').split(/\s+/).filter(Boolean);
     if (tokens.length > 0) return this.searchPublished(where, tokens, page, limit);
     const [rows, total] = await Promise.all([

@@ -133,6 +133,15 @@ describe('ArticlesService công khai', () => {
     expect(prisma.article.count).toHaveBeenCalledWith({ where });
   });
 
+  it('lọc theo danh sách slug (khối bài Tết của /tet): một câu đọc, vẫn chỉ bài đã đăng', async () => {
+    const { prisma, svc } = setup();
+    await svc.listPublished(1, 12, undefined, undefined, ' qua-tet-ca-phe,,qua-tet-cho-bo-me ');
+    const where = { status: 'PUBLISHED', slug: { in: ['qua-tet-ca-phe', 'qua-tet-cho-bo-me'] } };
+    expect(prisma.article.findMany).toHaveBeenCalledTimes(1);
+    expect(prisma.article.findMany).toHaveBeenCalledWith(expect.objectContaining({ where }));
+    expect(prisma.article.count).toHaveBeenCalledWith({ where });
+  });
+
   describe('tìm theo từ khoá (q)', () => {
     const rows = [
       { ...row({ id: 'a1', status: 'PUBLISHED', publishedAt: NOW, title: 'Cách rửa rau củ sạch', description: 'Ngâm nước muối loãng.' }), focusKeyword: 'rửa rau' },

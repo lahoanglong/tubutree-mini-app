@@ -66,11 +66,16 @@ export interface ArticlePageQuery {
   topic?: string;
   /** Từ khoá tìm bài (không phân biệt dấu, hoa/thường); rỗng thì không gửi. */
   q?: string;
+  /** Vài bài chọn sẵn theo slug (tối đa 12). API cũ trả 400 với tham số này: nơi gọi phải tự bắt lỗi. */
+  slugs?: readonly string[];
 }
 
 // Công khai và cache được: `anonymous` để khách đã đăng nhập không bị preflight CORS/refresh token vì dữ liệu không theo người.
-export const fetchArticlePage = (http: HttpClient, { page, limit = ARTICLE_PAGE_SIZE, topic, q }: ArticlePageQuery): Promise<ArticlePage> =>
-  http.get<ArticlePage>('/articles', { query: { page: String(page), limit: String(limit), ...(topic ? { topic } : {}), ...(q?.trim() ? { q: q.trim() } : {}) }, anonymous: true });
+export const fetchArticlePage = (http: HttpClient, { page, limit = ARTICLE_PAGE_SIZE, topic, q, slugs }: ArticlePageQuery): Promise<ArticlePage> =>
+  http.get<ArticlePage>('/articles', {
+    query: { page: String(page), limit: String(limit), ...(topic ? { topic } : {}), ...(q?.trim() ? { q: q.trim() } : {}), ...(slugs?.length ? { slugs: slugs.join(',') } : {}) },
+    anonymous: true,
+  });
 
 export const fetchArticle = (http: HttpClient, slug: string): Promise<ArticleDetail> =>
   http.get<ArticleDetail>(`/articles/${encodeURIComponent(slug)}`, { anonymous: true });

@@ -21,9 +21,9 @@ export function remainingUntil(endsAtMs: number, nowMs: number): Remaining | nul
 
 /**
  * Đếm ngược tới `endsAt`. Lượt vẽ đầu dùng `initialNowMs` (giờ máy chủ lúc dựng HTML) để khớp lượt hydrate; sau đó chạy theo giờ máy mỗi giây.
- * Qua mốc thì ẩn khối (không bao giờ ra số âm).
+ * Qua mốc thì ẩn khối (không bao giờ ra số âm). `lead`: câu dẫn, mặc định là hạn ưu đãi.
  */
-export function TetCountdown({ endsAt, initialNowMs }: { endsAt: string; initialNowMs: number }) {
+export function TetCountdown({ endsAt, initialNowMs, lead = TET_COPY.countdownLead }: { endsAt: string; initialNowMs: number; lead?: string }) {
   const endsAtMs = Date.parse(endsAt);
   const [now, setNow] = useState(initialNowMs);
   useEffect(() => {
@@ -37,8 +37,8 @@ export function TetCountdown({ endsAt, initialNowMs }: { endsAt: string; initial
   const cells: [keyof Remaining, number][] = [['d', left.d], ['h', left.h], ['m', left.m], ['s', left.s]];
   return (
     <div data-testid="tet-countdown">
-      <p className="text-sm font-medium text-stone-700">{TET_COPY.countdownLead}</p>
-      <ol className="mt-2 flex gap-2 tabular-nums" aria-label={TET_COPY.countdownLead}>
+      <p className="text-sm font-medium text-stone-700">{lead}</p>
+      <ol className="mt-2 flex gap-2 tabular-nums" aria-label={lead}>
         {cells.map(([k, v]) => (
           <li key={k} className="min-w-14 rounded-control bg-forest-50 px-2 py-2 text-center">
             <span className="block text-xl font-semibold text-forest-800">{String(v).padStart(2, '0')}</span>

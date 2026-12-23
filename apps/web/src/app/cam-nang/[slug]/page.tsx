@@ -23,7 +23,7 @@ import { SectionHeader } from '@/components/mini';
 import { ArticleProductsRail } from '@/components/articles/article-products-rail';
 import { JsonLd } from '@/components/seo/json-ld';
 import { PageHeader } from '@/components/ui/page-header';
-import { loadTetComboLinks } from '@/lib/article-tet-combos';
+import { loadTetComboLinks, loadTetPageOpen } from '@/lib/article-tet-combos';
 import { articleHeadings, articleReadingMinutes } from '@/lib/article-reader';
 import { READER_COPY } from '@/lib/article-reader-copy';
 import { articleCover, articleCrumbs, articleJsonLd, articleMetadata, articlePath, fetchArticle, GUIDE_PATH, topicPath, type ArticleDetail } from '@/lib/articles';
@@ -105,8 +105,9 @@ export default async function GuideArticlePage({ params }: { params: Promise<{ s
   const { slug } = await params;
   const a = await loadArticle(slug);
   if (!a) notFound();
-  // Hai lần tải độc lập (thẻ sản phẩm giữa bài, link combo Tết) chạy song song: khối combo chỉ có ở bài Tết và không bao giờ ném.
-  const [slotProducts, tetCombos] = await Promise.all([loadSlotProducts(a), loadTetComboLinks(createServerHttp({ revalidate }), a.slug)]);
+  // Các lần tải độc lập chạy song song. Combo Tết và cờ trang Tết chỉ đọc ở bài Tết và không bao giờ ném.
+  const http = createServerHttp({ revalidate });
+  const [slotProducts, tetCombos, tetOpen] = await Promise.all([loadSlotProducts(a), loadTetComboLinks(http, a.slug), loadTetPageOpen(http, a.slug)]);
   const cover = articleCover(a);
   // Món do máy chủ gợi ý theo từ khoá (biên tập chưa gắn) không được gọi là "Mua chính hãng" như món biên tập chọn.
   const isSuggested = a.products.length === 0 && (a.suggestedProducts?.length ?? 0) > 0;
@@ -169,7 +170,7 @@ export default async function GuideArticlePage({ params }: { params: Promise<{ s
         )}
       </section>
 
-      <ArticleTetCombos links={tetCombos} />
+      <ArticleTetCombos links={tetCombos} tetOpen={tetOpen} />
 
       {a.related.length > 0 && (
         <section aria-label={relatedTitle} className="mt-8" data-testid="article-related">

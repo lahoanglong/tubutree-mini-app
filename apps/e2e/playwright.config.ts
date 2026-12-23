@@ -130,6 +130,9 @@ const DB_SPECS = [FLASH_DB_SPEC, THUMBS_DB_SPEC, MEDIA_DB_SPEC, WHEEL_DB_SPEC, E
 const ZONES_BULK_AUDIT = process.env.E2E_ZONES_BULK === '1' ? [] : [/zones-live-audit\.web\.spec\.ts/];
 // Cờ "Gợi ý theo món vừa xem" BẬT trên API thật: chỉ chạy ở lượt riêng của web-env-gate.sh (E2E_ZONES_ON=1 E2E_PERSONAL_FEED_ON=1), vì cờ bật đổi lưới Gợi ý của mọi spec Trang chủ.
 const PERSONAL_FEED_ON = process.env.E2E_PERSONAL_FEED_ON === '1' ? [] : [/personal-feed-real-api\.(web|miniapp)\.spec\.ts/];
+// Trang /tet BẬT trên API thật: chỉ chạy ở lượt riêng (E2E_TET_ON=1); spec chờ ISR thật hai lần nên không nằm trong lượt web thường.
+const TET_LANDING_SPEC = /tet-landing-real-api\.web\.spec\.ts/;
+const TET_LANDING_ON = process.env.E2E_TET_ON === '1' ? [] : [TET_LANDING_SPEC];
 // Luồng lõi của khách ở đúng hai khổ chuẩn 390×844 và 1440×900: "Web Customer Mobile" là Pixel 7 (412px), "Web Customer" là 1280px.
 // Tên tệp không đuôi .web.spec.ts nên chỉ chạy ở hai project dưới.
 const CORE_VIEWPORT_SPEC = /(core-flows|legal-compliance)\.viewport\.spec\.ts/;
@@ -159,14 +162,14 @@ const allProjects: NonNullable<PlaywrightTestConfig['projects']> = [
     name: 'Web Customer',
     use: { ...devices['Desktop Chrome'], baseURL: WEB_URL },
     testMatch: /.*\.web\.spec\.ts/,
-    testIgnore: [...VISUAL_TOUR, ...DB_SPECS, ...ZONES_BULK_AUDIT, ...PERSONAL_FEED_ON, ...MOBILE_ONLY_WEB],
+    testIgnore: [...VISUAL_TOUR, ...DB_SPECS, ...ZONES_BULK_AUDIT, ...PERSONAL_FEED_ON, ...TET_LANDING_ON, ...MOBILE_ONLY_WEB],
   },
   {
     name: 'Web Customer Mobile',
     use: { ...devices['Pixel 7'], baseURL: WEB_URL },
     // ds-parity.shop.spec.ts chạy ở project này và ở "Zalo Mini App": mỗi bên đo trang của mình so với bảng chuẩn chung (support/ds-parity.ts).
     testMatch: [/.*\.web\.spec\.ts/, /.*ds-parity\.shop\.spec\.ts/],
-    testIgnore: [...VISUAL_TOUR, ...DB_SPECS, ...ZONES_BULK_AUDIT, ...PERSONAL_FEED_ON, ...DESKTOP_ONLY_WEB],
+    testIgnore: [...VISUAL_TOUR, ...DB_SPECS, ...ZONES_BULK_AUDIT, ...PERSONAL_FEED_ON, TET_LANDING_SPEC, ...DESKTOP_ONLY_WEB],
   },
   {
     // Chỉ chạy khi hai project trên đã xong (và xanh): không trang web khách nào khác được dựng trong lúc đợt Giờ vàng gieo còn sống.

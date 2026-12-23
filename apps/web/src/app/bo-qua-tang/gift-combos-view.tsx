@@ -9,7 +9,8 @@ import { Gift, Sparkles, Truck } from 'lucide-react';
 import type { GiftLanding } from '@tubutree/app-core/api/bundle';
 import { GIFT_AI_ENTRY_COPY } from '@tubutree/app-core/commerce/gift-ai-entry';
 import { comboAddedCue, giftCombosCallouts, giftCombosViews, type CueCart, type GiftCombosCallout } from '@tubutree/app-core/commerce/gift-combos';
-import { pickStarterCombos, starterQuizShown, type StarterAnswers } from '@tubutree/app-core/commerce/starter-quiz';
+import { applyGiftFilter, giftFilterOptions, NO_GIFT_FILTER, type GiftFilter } from '@tubutree/app-core/commerce/gift-filter';
+import { pickStarterCombos,starterQuizShown, type StarterAnswers } from '@tubutree/app-core/commerce/starter-quiz';
 import { bundleKeys, giftLandingQuery } from '@tubutree/app-core/queries/bundle';
 import { serverNow } from '@tubutree/app-core/server-clock';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
@@ -24,6 +25,7 @@ import { loadErrorText } from '@/lib/error-text';
 import { comboBundleLines, useBundleAdd } from '@/lib/use-bundle-add';
 import { useHydrated } from '@/lib/use-hydrated';
 import { useAiAdvisorEnabled, usePublicConfig } from '@/lib/use-public-config';
+import { GiftFilters } from './gift-filters';
 import { StarterQuiz } from './starter-quiz';
 
 const GRID = 'grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3 md:gap-4';
@@ -61,8 +63,11 @@ function GiftCombosCallouts({ items }: { items: readonly GiftCombosCallout[] }) 
  * Kết quả hiện ngay dưới thẻ vừa bấm (web không có thông báo nổi): "Đã thêm…" kèm câu còn thiếu bao nhiêu tới Miễn phí giao hàng, rồi quà dùng thử 0đ,
  * đọc từ giỏ máy chủ trả về. HTML máy chủ (ISR 5 phút) vẽ sẵn; lượt hydrate đầu lọc hạn theo đúng giờ dựng HTML, sau đó theo giờ máy chủ hiện tại.
  */
-/** `bare`: trang khác (như /tet) tự đặt tiêu đề và lời dẫn; khối chỉ vẽ phần combo. */
-export default function GiftCombosView({ initial, initialFetchedAt, bare = false }: { initial?: GiftLanding; initialFetchedAt?: number; bare?: boolean }) {
+/**
+ * `bare`: trang khác (như /tet) tự đặt tiêu đề và lời dẫn; khối chỉ vẽ phần combo. `filters`: thêm lọc theo tầm giá và người nhận, thay cho bài hỏi
+ * "Bộ khởi đầu" (hai khối cùng hỏi "chọn combo nào").
+ */
+export default function GiftCombosView({ initial, initialFetchedAt, bare = false, filters = false }: { initial?: GiftLanding; initialFetchedAt?: number; bare?: boolean; filters?: boolean }) {
   const q = useQuery({ ...giftLandingQuery(coreHttp), ...(initial ? { initialData: initial, initialDataUpdatedAt: initialFetchedAt } : {}) });
   const hydrated = useHydrated();
   const { add, busyId, result } = useBundleAdd([bundleKeys.giftLanding]);
@@ -71,8 +76,9 @@ export default function GiftCombosView({ initial, initialFetchedAt, bare = false
   const title = fillCopy('giftCombos.title');
   const publicConfig = usePublicConfig();
   const xmas = publicConfig.seasonalTheme === 'christmas';
-  const quizOn = starterQuizShown(publicConfig.greenStarterQuizEnabled);
+  const quizOn = !filters && starterQuizShown(publicConfig.greenStarterQuizEnabled);
   const [answers, setAnswers] = useState<StarterAnswers>({ areas: [], household: null });
+  const [gift, setGift] = useState<GiftFilter>(NO_GIFT_FILTER);
   const aiEnabled = useAiAdvisorEnabled();
   // `aiOpened` giữ tấm đã nạp sau lần mở đầu để lần đóng chạy hết hiệu ứng trượt và lần mở sau không tải lại.
   const [aiOpen, setAiOpen] = useState(false);
@@ -82,10 +88,11 @@ export default function GiftCombosView({ initial, initialFetchedAt, bare = false
   const allViews = giftCombosViews(q.data, now);
   // Bài hỏi chỉ xếp lại: combo hợp lên đầu (tối đa 2), phần còn lại giữ nguyên thứ tự admin; không combo nào hợp thì giữ nguyên cả danh sách.
   const picked = quizOn ? pickStarterCombos(allViews, answers) : [];
-  const views = picked.length > 0 ? [...picked, ...allViews.filter((v) => !picked.some((p) => p.id === v.id))] : allViews;
+  const ordered = picked.length > 0 ? [...picked, ...allViews.filter((v) => !picked.some((p) => p.id === v.id))] : allViews;
+  const views = filters ? applyGiftFilter(allViews, gift) : ordered;
   const callouts = giftCombosCallouts(q.data);
   // Máy chủ từ chối vì món hết hàng thì danh sách tải lại và thẻ vừa bấm có thể biến mất cùng vùng báo của nó: lời báo khi đó hiện ở vùng chung của trang.
-  const orphan = result && !views.some((v) => v.id === result.id) ? result : null;
+  const orphan = result && !allViews.some((v) => v.id === result.id) ? result : null;
 
   return (
     <>
@@ -127,6 +134,11 @@ export default function GiftCombosView({ initial, initialFetchedAt, bare = false
           <StarterQuiz answers={answers} onChange={setAnswers} picked={picked.length} total={allViews.length} />
         </div>
       )}
+      {filters && (
+        <div style={{ marginTop: 'var(--space-stack-md)' }}>
+          <GiftFilters {...giftFilterOptions(allViews)} value={gift} onChange={setGift} shown={views.length} />
+        </div>
+      )}
       {aiOpened && <GiftAiSheet open={aiOpen} onClose={() => setAiOpen(false)} />}
       <div role="status" data-testid="gift-combos-status" className={orphan ? 'mt-3 text-sm' : 'sr-only'}>
         {orphan && <p className={orphan.ok ? 'text-success-fg' : 'text-danger-fg'}>{orphan.text}</p>}
@@ -140,9 +152,9 @@ export default function GiftCombosView({ initial, initialFetchedAt, bare = false
           </div>
         ) : q.isError && !q.data ? (
           <ErrorState message={loadErrorText(q.error)} onRetry={() => void q.refetch()} />
-        ) : views.length === 0 ? (
+        ) : allViews.length === 0 ? (
           <EmptyState title={fillCopy('giftCombos.empty')} actionHref="/san-pham" actionLabel={fillCopy('flash.emptyCta')} />
-        ) : (
+        ) : views.length === 0 ? null : (
           <section aria-labelledby="gift-combos-list-title" data-testid="gift-combos-list" className={`${GRID} tabular-nums`}>
             <h2 id="gift-combos-list-title" className="sr-only">
               {fillCopy('giftCombos.listLabel', { n: views.length })}

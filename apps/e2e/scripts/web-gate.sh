@@ -127,6 +127,10 @@ export E2E_LOG_DIR="${E2E_LOG_DIR:-$E2E_DIR/server-logs}"
   if [[ "${E2E_WHEEL_ON:-}" == "1" ]]; then
     npx tsx -e "require('../e2e/tests/support/wheel-db').seedWheelFlagOn().then((ok) => { if (!ok) { console.error('seedWheelFlagOn không ghi được DB tạm'); process.exit(1); } })"
   fi
+  # E2E_TET_ON=1: bật /tet, gieo combo và bài Tết (chỉ DB tạm) cho tet-landing-real-api.web.spec.ts.
+  if [[ "${E2E_TET_ON:-}" == "1" ]]; then
+    npx tsx -e "require('../e2e/tests/support/tet-db').seedTetOn().then((ok) => { if (!ok) { console.error('seedTetOn không ghi được DB tạm'); process.exit(1); } })"
+  fi
   if [[ "${E2E_W176_FLAGS_ON:-}" == "1" ]]; then
     npx tsx -e "require('../e2e/tests/support/w176-flags-db').seedW176FlagsOn().then((ok) => { if (!ok) { console.error('seedW176FlagsOn không ghi được DB tạm'); process.exit(1); } })"
   fi

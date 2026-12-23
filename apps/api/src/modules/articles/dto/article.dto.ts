@@ -1,6 +1,7 @@
 import { Type } from 'class-transformer';
 import { ArrayMaxSize, ArrayMinSize, IsArray, IsISO8601, IsNotEmpty, IsOptional, IsString, Matches, MaxLength, ValidateNested } from 'class-validator';
 import { ARTICLE_BODY_MAX, ARTICLE_DESC_MAX, ARTICLE_PRODUCTS_MAX, ARTICLE_SLUG_MAX, ARTICLE_TITLE_MAX } from '@tubutree/shared-types';
+import { MaxCsvItems } from '../../../common/decorators/max-csv-items.decorator';
 import { Trim } from '../../../common/decorators/trim.decorator';
 import { OptionalNotNull } from '../../../common/decorators/optional-not-null.decorator';
 import { PaginationQuery } from '../../../common/pagination';
@@ -11,7 +12,8 @@ export const ARTICLE_FAQ_A_MAX = 1000;
 export const ARTICLE_SOURCES_MAX = 10;
 export const ARTICLE_SOURCE_LABEL_MAX = 120;
 export const ARTICLE_SOURCE_URL_MAX = 2000;
-export const ARTICLE_BYLINE_DEFAULT = 'Biên tập Tubu Tree';
+export const ARTICLE_LIST_SLUGS_MAX = 12;
+export const ARTICLE_BYLINE_DEFAULT ='Biên tập Tubu Tree';
 
 export class ArticleFaqDto {
   @Trim() @IsString() @IsNotEmpty() @MaxLength(ARTICLE_FAQ_Q_MAX) q!: string;
@@ -106,4 +108,6 @@ export class ArticleListQuery extends PaginationQuery {
   @IsOptional() @Trim() @IsString() @MaxLength(80) topic?: string;
   /** Từ khoá tìm trong tiêu đề, mô tả, từ khoá chính và tên chủ đề; không phân biệt dấu và hoa/thường. */
   @IsOptional() @Trim() @IsString() @MaxLength(80) q?: string;
+  /** Vài bài chọn sẵn theo slug, cách nhau bằng dấu phẩy (khối bài Tết của /tet). Bài chưa đăng hay không có thì vắng trong kết quả. */
+  @IsOptional() @IsString() @MaxLength(ARTICLE_LIST_SLUGS_MAX * (ARTICLE_SLUG_MAX + 1)) @MaxCsvItems(ARTICLE_LIST_SLUGS_MAX) slugs?: string;
 }

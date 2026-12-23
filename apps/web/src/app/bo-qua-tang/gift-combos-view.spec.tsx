@@ -58,6 +58,68 @@ afterEach(() => {
   mounted = [];
 });
 
+describe('GiftCombosView có bộ lọc quà (trang /tet)', () => {
+  const named = (id: string, names: [string, string], price: number): BundleDTO => {
+    const b = combo(id, [`${id}1`, price], [`${id}2`, price]);
+    return { ...b, items: b.items.map((it, i) => ({ ...it, product: { ...it.product, name: names[i]! } })) };
+  };
+  const mixed = () => landing({ combos: [named('sach', ['Nước lau sàn', 'Nước rửa chén'], 150_000), named('ngon', ['Cà phê rang xay', 'Trà gừng'], 400_000)] });
+  const mountFiltered = async (data: GiftLanding) => {
+    mocks.get.mockResolvedValue(data);
+    const r = render(<GiftCombosView initial={data} initialFetchedAt={Date.now()} bare filters />);
+    mounted.push(r);
+    await flush(8);
+    return r.container;
+  };
+  const titles = (c: HTMLElement) => Array.from(c.querySelectorAll('[data-testid="gift-combos-list"] h3')).map((h) => h.textContent);
+  const chip = (c: HTMLElement, text: string | RegExp) => Array.from(c.querySelectorAll<HTMLButtonElement>('[data-testid="gift-filters"] button')).find((b) => (typeof text === 'string' ? b.textContent === text : text.test(b.textContent ?? '')))!;
+
+  it('không bật filters (trang Bộ quà tặng): không có bộ lọc', async () => {
+    expect((await mount(mixed())).querySelector('[data-testid="gift-filters"]')).toBeNull();
+  });
+
+  it('chọn tầm giá rồi chạm lại để bỏ; nút báo aria-pressed; đủ vùng chạm và tên đọc', async () => {
+    const c = await mountFiltered(mixed());
+    expect(titles(c)).toEqual(['Combo sach', 'Combo ngon']);
+    click(chip(c, /^Dưới/));
+    await flush(4);
+    expect(titles(c)).toEqual(['Combo sach']);
+    expect(chip(c, /^Dưới/).getAttribute('aria-pressed')).toBe('true');
+    click(chip(c, /^Dưới/));
+    await flush(4);
+    expect(titles(c)).toEqual(['Combo sach', 'Combo ngon']);
+    expect(unnamedControls(c)).toEqual([]);
+    expect(smallTouchTargets(c)).toEqual([]);
+  });
+
+  it('hai điều kiện không có combo chung: nói rõ, có nút bỏ lọc trả lại cả danh sách', async () => {
+    const c = await mountFiltered(mixed());
+    click(chip(c, /^Dưới/));
+    click(chip(c, 'Đối tác, đồng nghiệp'));
+    await flush(4);
+    expect(titles(c)).toEqual([]);
+    const none = c.querySelector('[data-testid="gift-filters-none"]')!;
+    expect(none.textContent).toContain('Chưa có combo hợp');
+    click(none.querySelector('button'));
+    await flush(4);
+    expect(titles(c)).toEqual(['Combo sach', 'Combo ngon']);
+  });
+
+  it('một combo, hay mọi combo cùng tầm giá và cùng người nhận: không hỏi gì', async () => {
+    const c = await mountFiltered(landing({ combos: [named('sach', ['Nước lau sàn', 'Nước rửa chén'], 150_000)] }));
+    expect(c.querySelector('[data-testid="gift-filters"]')).toBeNull();
+    expect(titles(c)).toEqual(['Combo sach']);
+  });
+
+  it('có bộ lọc thì không hỏi thêm bài "Bộ khởi đầu" (cùng một câu hỏi chọn combo)', async () => {
+    mocks.quiz = true;
+    const c = await mountFiltered(mixed());
+    mocks.quiz = false;
+    expect(c.querySelector('[data-testid="starter-quiz"]')).toBeNull();
+    expect(c.querySelector('[data-testid="gift-filters"]')).not.toBeNull();
+  });
+});
+
 describe('GiftCombosView (/bo-qua-tang): chia sẻ (tubu-w119)', () => {
   const shareBtn = (c: HTMLElement) => Array.from(c.querySelectorAll('button')).find((b) => b.textContent?.includes('Chia sẻ'))!;
   afterEach(() => {

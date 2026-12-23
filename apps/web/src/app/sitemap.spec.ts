@@ -12,10 +12,15 @@ vi.mock('@/lib/route-map', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/route-map')>()),
   publicStaticRoutes: routeMocks.publicStaticRoutes,
 }));
-const http = vi.hoisted(() => ({ get: vi.fn() }));
+const http = vi.hoisted(() => ({ get: vi.fn(), init: vi.fn() }));
 vi.mock('@/lib/core-http-server', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/core-http-server')>()),
-  createServerHttp: () => ({ get: http.get }),
+  createServerHttp: (init?: { revalidate?: number }) => ({
+    get: (path: string, ...rest: unknown[]) => {
+      http.init(path, init?.revalidate);
+      return http.get(path, ...rest);
+    },
+  }),
 }));
 vi.mock('@/lib/api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/api')>()),
@@ -405,6 +410,13 @@ describe('sitemap trang landing Tết (/tet, cờ mặc định tắt)', () => {
   it('cờ bật: nộp đúng một URL /tet', async () => {
     answer({ enabled: true, countdownTo: '2026-12-12T16:59:59.000Z', coupon: null });
     expect(tetEntries(await sitemap())).toEqual([{ url: 'https://tubutree.com/tet', changeFrequency: 'daily', priority: 0.8 }]);
+  });
+
+  it('đọc cờ với hạn 60 giây: tắt cờ thì URL rời sitemap theo, không nằm lại cả giờ trỏ vào trang 404', async () => {
+    http.init.mockReset();
+    answer({ enabled: true, countdownTo: null, coupon: null });
+    await sitemap();
+    expect(http.init.mock.calls.filter(([p]) => p === '/campaigns/tet-landing')).toEqual([['/campaigns/tet-landing', 60]]);
   });
 
   it('cờ tắt hoặc thân lạ: không có URL /tet', async () => {
