@@ -70,7 +70,26 @@ const nextConfig = {
     // chữ hỗ trợ, nav-depth, guest-ui...) nhỏ hơn mức đó thì không được tách mà bị chép vào từng điểm vào, và chỉ cần một trang đổi import là nhóm
     // vỡ, mỗi route khách nặng thêm 2–4 KB gzip. Đo 19/12 trên cùng một cây: 10.000 B làm JS tải lần đầu nhẹ hơn 7–10 KB gzip ở cả sáu route của
     // scripts/ci/web-budget.json, thêm 3–5 tệp mỗi route; 5.000 B nhiều tệp hơn mà nén kém hơn, 30.000 B nặng hơn mặc định.
-    if (!isServer && !nextRuntime && !dev && config.optimization?.splitChunks) config.optimization.splitChunks.minSize = 10_000;
+    if (!isServer && !nextRuntime && !dev && config.optimization?.splitChunks) {
+      const { splitChunks } = config.optimization;
+      splitChunks.minSize = 10_000;
+      // Layout gốc có mặt ở mọi trang: mã của nó nằm trong một chunk riêng thì trang và mã tải lười dùng lại, không chép thêm bản nào, dù nhóm nhỏ hơn
+      // minSize. Đo 24/12 trên cùng một cây: sáu route của web-budget.json nhẹ 16–33 KB gzip, ít hơn 6–13 tệp mỗi route.
+      splitChunks.cacheGroups = {
+        ...splitChunks.cacheGroups,
+        shell: {
+          name: 'shell',
+          chunks: 'all',
+          enforce: true,
+          priority: 30,
+          test(module, { chunkGraph }) {
+            const file = module.nameForCondition?.();
+            if (!file || /node_modules/.test(file) || !/\.[cm]?[jt]sx?$/.test(file)) return false;
+            return [...chunkGraph.getModuleChunksIterable(module)].some((chunk) => chunk.name === 'app/layout');
+          },
+        },
+      };
+    }
     return config;
   },
   reactStrictMode: true,
