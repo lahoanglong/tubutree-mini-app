@@ -196,6 +196,21 @@ describe('sitemap', () => {
     }
   });
 
+  it('trang hoa theo dịp: chỉ nộp dịp có từ 8 mẫu còn bán; khu hoa tắt thì không nộp và không hỏi danh mục', async () => {
+    const totals: Record<string, number> = { 'dip-sinh-nhat': 117, 'dip-khai-truong': 8, 'dip-chia-buon': 7, 'dip-tet': 0, 'dip-noel': 48 };
+    const serve = (flowerZoneEnabled: boolean) => (path: string, o?: { query?: { tags?: string } }) => {
+      if (path === '/config/public') return Promise.resolve({ flowerZoneEnabled });
+      if (path === '/products') return Promise.resolve({ data: [], meta: { page: 1, limit: 1, total: totals[o!.query!.tags!.split(',')[0]!] } });
+      return Promise.resolve([]);
+    };
+    const pages = (out: Awaited<ReturnType<typeof sitemap>>) => out.map((e) => new URL(e.url).pathname).filter((p) => p.startsWith('/hoa-tuoi/'));
+    http.get.mockImplementation(serve(true));
+    expect(pages(await sitemap())).toEqual(['/hoa-tuoi/sinh-nhat', '/hoa-tuoi/khai-truong', '/hoa-tuoi/noel']);
+    http.get.mockReset().mockImplementation(serve(false));
+    expect(pages(await sitemap())).toEqual([]);
+    expect(http.get.mock.calls.some((c) => c[0] === '/products')).toBe(false);
+  });
+
   it('/vuon-xanh/chon-chuan-xanh: lỗi lúc build hay 404 (API cũ) thì không nộp, lỗi tạm lúc chạy thì ném (Next giữ bản trước)', async () => {
     const actual = await vi.importActual<typeof import('@/lib/route-map')>('@/lib/route-map');
     const PATH = '/game/matcher/status';

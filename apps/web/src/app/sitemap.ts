@@ -16,6 +16,7 @@ import { browseCanonicalPath } from '@/lib/home-seo';
 import { LEGAL_SLUGS } from '@/lib/legal';
 import { articlePath, articleSlugRows, articleTopicRows, GUIDE_PATH, topicPath } from '@/lib/articles';
 import { clipIdRows, clipPath, VIDEO_PATH } from '@/lib/clips';
+import { flowerOccasionPages, flowerOccasionPath } from '@/lib/flower-occasions';
 
 export const revalidate = 3600;
 
@@ -189,6 +190,16 @@ async function zonesIndexed(): Promise<{ food: boolean; flower: boolean }> {
   }
 }
 
+/** Trang hoa theo dịp còn đủ mẫu (dưới 8 mẫu trang là 404). Lúc build API chưa lên thì không nộp; lỗi tạm lúc chạy thì ném như các danh sách khác. */
+async function flowerOccasionPaths(): Promise<string[]> {
+  try {
+    return (await flowerOccasionPages(createServerHttp({ revalidate: 300 }))).map(flowerOccasionPath);
+  } catch (err) {
+    if (process.env.NEXT_PHASE === 'phase-production-build') return [];
+    throw err;
+  }
+}
+
 /**
  * Trang chính sách có nội dung đã duyệt (cùng quy tắc với generateMetadata của /chinh-sach/[loai]: `content === null` thì trang noindex nên không nộp).
  * Lúc `next build` dùng đúng lối thoát của getProducts/getBrands: API trả lời thì nộp ngay cả các trang (sitemap đủ URL từ lúc deploy, không chờ
@@ -246,6 +257,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const zones = await zonesIndexed();
   if (zones.food) base.push({ url: `${SITE_URL}/thuc-pham`, changeFrequency: 'weekly', priority: 0.7 });
   if (zones.flower) base.push({ url: `${SITE_URL}${FLOWER_ZONE_PATH}`, changeFrequency: 'weekly', priority: 0.7 });
+  for (const path of zones.flower ? await flowerOccasionPaths() : []) base.push({ url: `${SITE_URL}${path}`, changeFrequency: 'weekly', priority: 0.7 });
   // Trang chỉ có trên web nên không nằm trong route-map.
   base.push({ url: `${SITE_URL}${CHANNELS_PATH}`, changeFrequency: 'monthly', priority: 0.5 });
   // Cẩm nang: trang danh sách chỉ nộp khi có bài (trang rỗng không đáng lập chỉ mục); mỗi bài đã đăng một URL, `lastmod` là lần sửa

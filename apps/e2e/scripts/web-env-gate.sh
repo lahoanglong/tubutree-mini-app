@@ -35,6 +35,8 @@ fixture_run() { # <tên> <script API giả> <cổng API> <cổng web> <spec...>
 P1=$(free_port 3181); P2=$(free_port $((P1 + 1)) "$P1"); P3=$(free_port $((P2 + 1)) "$P1" "$P2"); P4=$(free_port $((P3 + 1)) "$P1" "$P2" "$P3")
 fixture_run fixture cam-nang-fixture-api.mjs "$P1" "$P2" tests/cam-nang.web.spec.ts tests/clips.web.spec.ts
 MSS_PREVIEW_FRAME_ANCESTORS=https://mss.e2e.test E2E_WEB_PROD=1 fixture_run mss mss-preview-fixture-api.mjs "$P3" "$P4" tests/mss-catalog-preview.web.spec.ts
+HA=$(free_port 3301); HW=$(free_port $((HA + 1)) "$HA")
+fixture_run flower flower-occasion-fixture-api.mjs "$HA" "$HW" tests/flower-occasion.web.spec.ts
 
 FA=$(free_port 3201); FW=$(free_port $((FA + 1)) "$FA"); FM=$(free_port $((FW + 1)) "$FA" "$FW")
 E2E_API_PORT=$FA E2E_WEB_PORT=$FW E2E_MINIAPP_PORT=$FM \

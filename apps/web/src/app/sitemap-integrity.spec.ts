@@ -76,6 +76,8 @@ vi.mock('@/lib/core-http-server', async (importOriginal) => {
     if (p === '/brands') return [{ brand: BRAND.name, count: 4 }];
     if (p === '/game/matcher/status') return { enabled: api.matcherEnabled };
     if (p === '/config/public') return ZONES_ON;
+    // Mọi dịp hoa đủ mẫu: sitemap nộp cả năm trang /hoa-tuoi/<dịp> và bài kiểm đi qua từng trang.
+    if (p === '/products') return { data: Array.from({ length: 8 }, (_, i) => ({ ...PRODUCT, id: `h${i}`, slug: `lveb-h${i}` })), meta: { page: 1, limit: 100, total: 8 } };
     throw new Error(`GET ${p} chưa có trong dữ liệu giả của sitemap-integrity.spec`);
   };
   return { ...actual, createServerHttp: () => ({ get }) };
