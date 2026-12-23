@@ -42,7 +42,7 @@ import { defaultVariationFor, runningFlash } from '@/lib/flash-price';
 import { FlashSalesSeed } from '@/lib/use-flash-sales';
 import { isRetailOnly } from '@/lib/pdp-logic';
 import { galleryImages, jsonLdScript, plainText, productMetaDescription, productTitle, shareCardDescription } from '@/lib/product-seo';
-import { pdpJsonLd } from '@/lib/seo/pdp-structured-data';
+import { pdpBrandHref, pdpJsonLd } from '@/lib/seo/pdp-structured-data';
 import { ogBase, withBrand } from '@/lib/og';
 import { SITE_URL } from '@/lib/site';
 import { ProductReviews, ProductReviewsFallback } from './product-reviews-lazy';
@@ -247,7 +247,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
         href="/"
         crumbs={[
           { label: 'Trang chủ', href: '/' },
-          { label: product.brand, href: `/san-pham?brand=${encodeURIComponent(product.brand)}` },
+          { label: product.brand, href: pdpBrandHref(product) },
           { label: product.name },
         ]}
       >
@@ -292,9 +292,9 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
               <div className="flex items-start justify-between gap-2">
                 {/* Nhãn và chip xuất xứ xuống dòng trong nhóm này (flex-wrap, min-w-0) để cụm Tim/Chia sẻ bên phải không bị đẩy tràn ở 320px. */}
                 <div className="flex min-w-0 flex-wrap items-center gap-x-3">
-                {/* Như Mini App: tên nhãn mở danh mục lọc theo nhãn (brandBrowsePath), không rẽ sang trang nhãn. */}
+                {/* Như Mini App: tên nhãn mở danh mục lọc theo nhãn (brandBrowsePath), không rẽ sang trang nhãn; hàng của khu Thực phẩm, Hoa mở trang khu. */}
                 <Link
-                  href={`/san-pham?brand=${encodeURIComponent(product.brand)}`}
+                  href={pdpBrandHref(product)}
                   aria-label={`Xem sản phẩm thương hiệu ${product.brand}`}
                   className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-[color:var(--color-text-link)] underline max-md:text-xs max-md:text-[var(--color-text-secondary)] max-md:no-underline"
                 >

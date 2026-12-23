@@ -217,6 +217,21 @@ describe('/san-pham/[slug] — tên nhãn dẫn sang trang nhãn hàng (BUYERWEB
       expect(a.getAttribute('href')).toBe('/san-pham?brand=Xanh%20Vi%E1%BB%87t');
     }
   });
+
+  // Danh sách chung ẩn hàng của khu Thực phẩm và khu Hoa, nên `/san-pham?brand=` của hai nhãn này luôn ra 0 món.
+  it.each([
+    ['món Chợ Deli', { slug: 'cdl-tom-su', brand: 'Chợ Deli', sku: 'CDL-TOM-500' }, '/thuc-pham', '/thuc-pham'],
+    ['hoa La Vie Est Belle', { slug: 'lveb-bo-hong', brand: 'La Vie Est Belle', sku: 'LVEB-1' }, '/hoa-tuoi', '/hoa-tuoi'],
+    ['hàng Tubu', { slug: 'nuoc-giat', brand: 'Tubu Tree', sku: 'NG-1' }, '/san-pham?brand=Tubu%20Tree', '/san-pham?brand=Tubu+Tree'],
+  ])('%s: breadcrumb, nút thương hiệu và JSON-LD cùng về đích đúng khu', async (_ten, { slug, brand, sku }, href, ldPath) => {
+    api.product = { ...PRODUCT, slug, brand, variations: [{ ...PRODUCT.variations[0]!, sku }] };
+    const c = await mount();
+    const crumb = [...c.querySelectorAll<HTMLAnchorElement>('nav[aria-label="Đường dẫn"] a')].find((a) => a.textContent === brand)!;
+    const button = c.querySelector(`a[aria-label="Xem sản phẩm thương hiệu ${brand}"]`)!;
+    const trail = [...c.querySelectorAll('script[type="application/ld+json"]')].map((s) => JSON.parse(s.textContent!)).find((ld) => ld['@type'] === 'BreadcrumbList');
+    expect([crumb.getAttribute('href'), button.getAttribute('href'), trail.itemListElement[1].item]).toEqual([href, href, `https://tubutree.com${ldPath}`]);
+    if (!href.startsWith('/san-pham')) expect(c.innerHTML).not.toContain('/san-pham?brand=');
+  });
 });
 
 describe('/san-pham/[slug] — thông số nhanh & cách dùng trong thẻ Chi tiết sản phẩm (w27-03)', () => {
