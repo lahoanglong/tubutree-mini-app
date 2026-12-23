@@ -1,7 +1,8 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type MouseEvent } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/lib/auth-context';
 import { getOpsAccess } from '@/lib/admin-client';
@@ -10,6 +11,7 @@ import { ArticlesCard } from '@/components/admin/articles-card';
 import { ClipsCard } from '@/components/admin/clips-card';
 import { ContentStatsCard } from '@/components/admin/content-stats-card';
 import { chipClass, LoadError } from '@/components/admin/ui';
+import { useDiscardGuard } from '@/components/admin/use-discard-guard';
 import BackLink from '@/components/back-link';
 
 const TABS = [
@@ -28,6 +30,15 @@ export default function GuideAdminPage() {
   const role = user?.role;
   const accessQ = useQuery({ queryKey: ['admin-ops-access'], queryFn: getOpsAccess, enabled: status === 'authenticated' && role === 'STAFF' });
   const [tab, setTab] = useState<(typeof TABS)[number]['id']>('articles');
+  const router = useRouter();
+  const [dirty, setDirty] = useState(false);
+  const { guard, dialog } = useDiscardGuard(dirty);
+  // Mở tab mới (Ctrl, Cmd, Shift) không rời trang này nên không hỏi.
+  const onLeave = (e: MouseEvent) => {
+    if (!dirty || e.metaKey || e.ctrlKey || e.shiftKey || !(e.target as HTMLElement).closest('a')) return;
+    e.preventDefault();
+    guard(() => router.push('/admin'));
+  };
 
   if (!initialized || status === 'loading') return <Center>Đang tải…</Center>;
   if (status !== 'authenticated')
@@ -54,10 +65,13 @@ export default function GuideAdminPage() {
     <main id="admin-main" className="mx-auto w-full max-w-2xl px-4 py-6 text-stone-900 md:max-w-4xl">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="min-w-0 break-words font-display text-xl font-semibold">Cẩm nang</h1>
-        <BackLink href="/admin" showOnPhone>
-          ← Trang quản trị
-        </BackLink>
+        <div onClickCapture={onLeave}>
+          <BackLink href="/admin" showOnPhone>
+            ← Trang quản trị
+          </BackLink>
+        </div>
       </div>
+      {dialog}
       <p className="mt-1 text-sm text-stone-600">
         Bài viết mẹo, hướng dẫn, gợi ý quà ở tubutree.com/cam-nang. Bài nháp khách không thấy.{' '}
         {isAdmin
@@ -67,7 +81,7 @@ export default function GuideAdminPage() {
       {/* Bình luận: API cho ADMIN và MARKETING như quản bài; Video và Hiệu quả chỉ ADMIN. */}
       <div className="mt-4 flex flex-wrap gap-1.5" role="group" aria-label="Chọn mục">
           {TABS.filter((t) => isAdmin || t.id === 'articles' || t.id === 'comments').map((t) => (
-            <button key={t.id} type="button" aria-pressed={tab === t.id} className={chipClass(tab === t.id)} onClick={() => setTab(t.id)}>
+            <button key={t.id} type="button" aria-pressed={tab === t.id} className={chipClass(tab === t.id)} onClick={() => t.id !== tab && guard(() => setTab(t.id))}>
               {t.label}
             </button>
           ))}
@@ -76,7 +90,7 @@ export default function GuideAdminPage() {
         {tab === 'comments' ? (
           <ArticleCommentsCard />
         ) : !isAdmin || tab === 'articles' ? (
-          <ArticlesCard role={isAdmin ? 'ADMIN' : 'STAFF'} />
+          <ArticlesCard role={isAdmin ? 'ADMIN' : 'STAFF'} onDirtyChange={setDirty} />
         ) : tab === 'clips' ? (
           <ClipsCard />
         ) : (

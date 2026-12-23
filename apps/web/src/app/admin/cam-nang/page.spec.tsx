@@ -1,11 +1,21 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { byText, click, flush, mockFetch, render, type Rendered } from '@/test-utils/dom';
+import { answerConfirm, byText, click, flush, mockFetch, render, type Rendered } from '@/test-utils/dom';
 import GuideAdminPage from './page';
 
 const auth = vi.hoisted(() => ({ value: { user: { role: 'ADMIN' } as { role: string } | null, status: 'authenticated', initialized: true } }));
 vi.mock('@/lib/auth-context', () => ({ useAuth: () => auth.value }));
-vi.mock('@/components/admin/articles-card', () => ({ ArticlesCard: ({ role }: { role: string }) => <div data-testid="articles-card" data-role={role} /> }));
+vi.mock('@/components/admin/articles-card', () => ({
+  ArticlesCard: ({ role, onDirtyChange }: { role: string; onDirtyChange?: (dirty: boolean) => void }) => (
+    <div data-testid="articles-card" data-role={role}>
+      <button type="button" onClick={() => onDirtyChange?.(true)}>
+        gõ dở
+      </button>
+    </div>
+  ),
+}));
+const push = vi.hoisted(() => vi.fn());
+vi.mock('next/navigation', async (orig) => ({ ...(await orig<typeof import('next/navigation')>()), useRouter: () => ({ push }) }));
 
 vi.mock('@/components/admin/article-comments-card', () => ({ ArticleCommentsCard: () => <div data-testid="comments-card" /> }));
 
@@ -25,6 +35,34 @@ async function mount(access: string[] | 'fail' = []) {
   await flush(8);
   return { c: mounted.container, calls: m.calls };
 }
+
+describe('/admin/cam-nang: bài đang soạn dở', () => {
+  it('bấm tab khác thì hỏi trước; Tiếp tục sửa giữ form, Bỏ thay đổi mới chuyển tab', async () => {
+    const { c } = await mount();
+    click(byText(c, 'button', 'gõ dở'));
+    click(byText(c, 'button', 'Bình luận'));
+    await flush();
+    answerConfirm(false);
+    await flush();
+    expect(c.querySelector('[data-testid="articles-card"]')).not.toBeNull();
+    click(byText(c, 'button', 'Bình luận'));
+    await flush();
+    answerConfirm(true);
+    await flush();
+    expect(c.querySelector('[data-testid="comments-card"]')).not.toBeNull();
+  });
+
+  it('bấm "Trang quản trị" cũng hỏi trước, đồng ý bỏ mới rời trang', async () => {
+    const { c } = await mount();
+    click(byText(c, 'button', 'gõ dở'));
+    click(c.querySelector('a[href="/admin"]'));
+    await flush();
+    expect(push).not.toHaveBeenCalled();
+    answerConfirm(true);
+    await flush();
+    expect(push).toHaveBeenCalledWith('/admin');
+  });
+});
 
 describe('/admin/cam-nang: ai vào được', () => {
   it('quản trị viên vào ngay, không hỏi quyền nhân viên, form nhận vai ADMIN', async () => {

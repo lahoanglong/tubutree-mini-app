@@ -56,7 +56,7 @@ export const INBOX_LABELS: Record<InboxKey, { title: string; hint: string }> = {
   communityReports: { title: 'Báo cáo vi phạm cộng đồng', hint: 'Khách báo bài hoặc bình luận, chưa ai xem' },
   productsMissingImage: { title: 'Sản phẩm đang bán thiếu ảnh', hint: 'Khách không thấy hình, khó chốt đơn' },
   productsUncategorized: { title: 'Sản phẩm đang bán chưa có danh mục', hint: 'Mini App chỉ xếp được sản phẩm vào mục khi đã có danh mục' },
-  externalPoints: { title: 'Tích điểm đơn sàn cần xử lý', hint: 'Yêu cầu cần duyệt, mã chưa ghép được đơn, đơn đã cộng điểm bị hoàn một phần hoặc đã đóng' },
+  externalPoints: { title: 'Tích điểm đơn sàn cần xử lý', hint: 'Yêu cầu và ảnh đơn cần duyệt, mã chưa ghép được đơn, đơn đã cộng điểm bị hoàn một phần hoặc đã đóng' },
 };
 
 /** Hai thẻ lệnh rút cũ cùng mở tab "Thuế TNCN hoa hồng": mỗi thẻ phải mở đúng hàng nó đếm, ADMIN mặc định đứng ở hàng chờ duyệt. */

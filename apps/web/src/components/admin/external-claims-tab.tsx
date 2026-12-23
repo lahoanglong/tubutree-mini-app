@@ -140,8 +140,8 @@ export function ExternalClaimsTab({ isAdmin, canAct, meId, seed }: Who & { seed?
     setAttention('');
     setTyped('');
   };
-  // Chờ duyệt đã có pill riêng ở đầu thanh lọc: hàng "Cần xử lý" chỉ còn các phần khác, khỏi hai nút cùng việc.
-  const otherParts = ATTENTION_PART_ORDER.filter((p) => p !== 'review' && (parts?.[p] ?? 0) > 0);
+  // Chờ duyệt đã có pill riêng ở đầu thanh lọc: hàng "Cần xử lý" chỉ còn các phần khác, khỏi hai nút cùng việc. Ảnh đơn hiện sẵn ở màn đó nên cũng ẩn chip khi đang đứng ở đó.
+  const otherParts = ATTENTION_PART_ORDER.filter((p) => p !== 'review' && !(p === 'photos' && reviewActive) && (parts?.[p] ?? 0) > 0);
   const scrolledSeed = useRef<number | null>(null);
   useEffect(() => {
     if (seed?.part !== 'attempts' || !settled || scrolledSeed.current === seed.n) return;
