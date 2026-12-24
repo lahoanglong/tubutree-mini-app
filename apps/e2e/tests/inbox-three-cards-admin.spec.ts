@@ -17,6 +17,7 @@ const COMMENT = {
 
 for (const size of [{ width: 375, height: 800 }, { width: 1280, height: 900 }]) {
   test(`ba thẻ Hôm nay mở đúng danh sách (${size.width} px)`, async ({ page, api }) => {
+    await page.addInitScript(() => window.localStorage.setItem('tubu_web_session', '1'));
     await page.setViewportSize(size);
     api.post('/auth/refresh', ADMIN_LOGIN);
     api.get('/admin/ops/inbox', {

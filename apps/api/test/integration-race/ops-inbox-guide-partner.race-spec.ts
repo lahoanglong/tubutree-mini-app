@@ -24,7 +24,7 @@ describe('OpsInboxService: đơn đối tác, bài và bình luận Cẩm nang (
     prisma = new PrismaService();
     await prisma.$connect();
     const queue = { getFailed: async () => [] } as never;
-    inbox = new OpsInboxService(prisma, { countStoresToSettle: async () => 0 } as never, undefined, undefined, new ChodeliPartnerFailedOrders(queue, prisma));
+    inbox = new OpsInboxService(prisma, { countOverdue: async () => 0, countStoresToSettle: async () => 0 } as never, undefined, undefined, new ChodeliPartnerFailedOrders(queue, prisma));
     await cleanup();
   });
   afterAll(async () => {
