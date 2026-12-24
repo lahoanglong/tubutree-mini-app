@@ -68,6 +68,7 @@ describe('Danh sách gọi mua lại (real Postgres)', () => {
     if (!prisma) return;
     await prisma.adminAuditLog.deleteMany({ where: { actorId: staffId } });
     await prisma.order.deleteMany({ where: { id: { in: orderIds } } });
+    await prisma.subscription.deleteMany({ where: { userId: { in: userIds } } });
     await prisma.address.deleteMany({ where: { userId: { in: userIds } } });
     await prisma.variation.deleteMany({ where: { productId: { in: productIds } } });
     await prisma.product.deleteMany({ where: { id: { in: productIds } } });
@@ -124,12 +125,21 @@ describe('Danh sách gọi mua lại (real Postgres)', () => {
     const linked = await guestOrder(28);
     await member({ phone: linked.phone, notifyPromo: false });
     const blocked = await guestOrder(28, uniquePhone(), {}, { isBlocked: true });
+    const leaving = await guestOrder(28);
+    await prisma.accountDeletionRequest.create({ data: { userId: leaving.user.id } });
+    const optOutEvent = (o: { id: string; code: string }) =>
+      prisma.mssOrderEventOutbox.create({
+        data: { eventId: `IT${randCode(20)}`, orderId: o.id, orderCode: o.code, eventType: 'order.delivered', sequence: 1, occurredAt: now, body: '{}', bodySha256: 'x', status: 'RESULT_SKIPPED', resultReason: 'opted_out', resultAt: new Date(now.getTime() - 5 * DAY), expiresAt: now },
+      });
     const event = await guestOrder(28);
-    await prisma.mssOrderEventOutbox.create({
-      data: { eventId: `IT${randCode(20)}`, orderId: event.order.id, orderCode: event.order.code, eventType: 'order.delivered', sequence: 1, occurredAt: now, body: '{}', bodySha256: 'x', status: 'RESULT_SKIPPED', resultReason: 'opted_out', expiresAt: now },
-    });
+    await optOutEvent(event.order);
+    const optedBackIn = await member({ notifyOrderZalo: true, notifyOrderZaloAt: new Date(now.getTime() - DAY), notifyOrderZaloSource: 'account_settings' });
+    const backInOrder = await order(optedBackIn.id, 28);
+    await optOutEvent(backInOrder);
     const ids = (await service().list(now)).rows.map((r) => r.orderId);
-    for (const o of [promo, zalo, linked, blocked, event]) expect(ids).not.toContain(o.order.id);
+    for (const o of [promo, zalo, linked, blocked, leaving, event]) expect(ids).not.toContain(o.order.id);
+    expect(ids).toContain(backInOrder.id);
+    await prisma.accountDeletionRequest.deleteMany({ where: { userId: leaving.user.id } });
   });
 
   it('đơn CTV lên hộ, đơn đã hoàn tiền và món đang đặt định kỳ không hiện', async () => {
@@ -137,7 +147,7 @@ describe('Danh sách gọi mua lại (real Postgres)', () => {
     const refunded = await guestOrder(28, uniquePhone(), { paymentStatus: 'REFUNDED' });
     const sub = await member();
     const subOrder = await order(sub.id, 28);
-    const address = await prisma.address.create({ data: { userId: sub.id, recipient: 'A', phone: sub.phone!, province: 'HN', district: '', ward: 'P', street: '1' } });
+    const address = await prisma.address.create({ data: { userId: sub.id, recipient: 'A', phone: sub.phone!, province: 'HN', provinceCode: '84_VN01', district: '', districtCode: '', ward: 'P', wardCode: '00001', street: '1' } });
     await prisma.subscription.create({ data: { userId: sub.id, variationId: dish, intervalWeeks: 4, addressId: address.id, nextRunAt: now } });
     const ids = (await service().list(now)).rows.map((r) => r.orderId);
     for (const id of [ctv.order.id, refunded.order.id, subOrder.id]) expect(ids).not.toContain(id);
