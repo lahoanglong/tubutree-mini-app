@@ -48,7 +48,10 @@ test.describe('Mini App 375: luồng thanh toán sửa lỗi rồi đặt', () =
 
     await expect(page.getByText('Giá ưu đãi đã thay đổi')).toBeVisible();
     await page.getByRole('button', { name: 'Cập nhật giá mới' }).click();
-    await expect(page.getByText(`Đã cập nhật giá. Tổng mới ${money(NEW_TOTAL)}.`)).toBeVisible({ timeout: 10_000 });
+    // Lời báo có hai bản cùng chữ, hiện không cùng lúc: snackbar khách thấy và vùng cho trình đọc màn hình. Kiểm riêng từng bản.
+    const updated = `Đã cập nhật giá. Tổng mới ${money(NEW_TOTAL)}.`;
+    await expect(page.locator('.zaui-snackbar-desc', { hasText: updated })).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByTestId('notify-status')).toHaveText(updated);
     expect(new URL(page.url()).pathname).toBe('/checkout');
 
     const retry = page.getByRole('button', { name: new RegExp(`Đặt hàng · ${money(NEW_TOTAL).replace('.', '\\.')}`) });
