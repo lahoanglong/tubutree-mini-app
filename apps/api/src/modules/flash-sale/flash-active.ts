@@ -49,9 +49,12 @@ export function publicSoldPct(it: FlashStockRow): number {
   return quota > 0 ? Math.round((it.soldCount / quota) * 100) : 0;
 }
 
-/** Chỉ để hiển thị: phân loại hết hàng không được quảng bá Giờ vàng. Giỏ và thanh toán dùng điều kiện riêng, không bị ảnh hưởng. */
-export const activeFlashWhere = (now: Date) =>
+/**
+ * Chỉ để hiển thị: phân loại hết hàng không được quảng bá Giờ vàng. Giỏ và thanh toán dùng điều kiện riêng, không bị ảnh hưởng.
+ * `startBy` xa hơn `now` thì lấy cả đợt sẽ mở tới mốc đó (feed quảng cáo khai trước khung giờ).
+ */
+export const activeFlashWhere = (now: Date, startBy: Date = now) =>
   ({
     variation: { ...SELLABLE_VARIATION_WHERE, stock: { gt: 0 } },
-    flashSale: { isActive: true, startAt: { lte: now }, endAt: { gt: now } },
+    flashSale: { isActive: true, startAt: { lte: startBy }, endAt: { gt: now } },
   }) satisfies Prisma.FlashSaleItemWhereInput;
