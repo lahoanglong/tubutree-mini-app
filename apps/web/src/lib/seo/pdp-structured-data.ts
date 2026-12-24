@@ -1,4 +1,4 @@
-import { FLOWER_ZONE_PATH, productZoneFlags, zoneOfLine } from '@tubutree/shared-types';
+import { pdpBrandLink } from '@tubutree/app-core/commerce/pdp-brand-link';
 import { canonicalBrandName } from '@tubutree/app-core/brand-origins';
 import type { ProductQuestions } from '@tubutree/app-core/api/product-questions';
 import type { ProductDetail } from '../api';
@@ -15,25 +15,24 @@ export { vnDateOf } from '../product-seo';
 
 type BrandedProduct = Pick<ProductDetail, 'brand' | 'slug' | 'variations' | 'subscribeProgram'>;
 
-/**
- * Đích của tên thương hiệu trên trang sản phẩm. Danh sách chung ẩn hàng của khu Thực phẩm và khu Hoa, nên `/san-pham?brand=` của hai khu luôn
- * ra 0 món: hàng của khu về trang khu. Hàng khác về `listHref`, mặc định là danh mục lọc theo nhãn. `subscribeProgram` theo gian hàng thật nên
- * nhận cả món đối tác tự đăng (slug, SKU thường); API không trả thì xét slug, SKU, nhãn.
- */
-export function pdpBrandHref(p: BrandedProduct, listHref = `/san-pham?brand=${encodeURIComponent(p.brand)}`): string {
-  const zone = p.subscribeProgram ?? zoneOfLine(productZoneFlags({ slug: p.slug, brand: p.brand, skus: p.variations.map((v) => v.sku) }));
-  if (zone === 'flower') return FLOWER_ZONE_PATH;
-  return zone === 'food' ? '/thuc-pham' : listHref;
+/** Cấu hình công khai, chỉ để biết khu Thực phẩm và khu Hoa có đang mở không. */
+type ZoneConfig = Parameters<typeof pdpBrandLink>[1];
+
+/** Đích của tên thương hiệu trên trang sản phẩm (luật ở `pdpBrandLink`); null khi khu của món đang đóng. `listHref` mặc định là danh mục lọc theo nhãn. */
+export function pdpBrandHref(p: BrandedProduct, config: ZoneConfig, listHref = `/san-pham?brand=${encodeURIComponent(p.brand)}`): string | null {
+  return pdpBrandLink(p, config, 'web', listHref);
 }
 
 /**
  * Vệt "Trang chủ › nhãn › sản phẩm" của trang sản phẩm. Mục nhãn trỏ về trang khu (`pdpBrandHref`) hoặc canonical của trang danh mục theo nhãn
- * (cùng dạng URL với `/san-pham?brand=` và sitemap), dùng tên nhãn hiện hành (chính tả cũ như "Sokfram" không hiển thị). Nhãn trống thì bỏ mục đó.
+ * (cùng dạng URL với `/san-pham?brand=` và sitemap), dùng tên nhãn hiện hành (chính tả cũ như "Sokfram" không hiển thị). Nhãn trống hoặc khu của món
+ * đang đóng thì bỏ mục đó: Google đòi mọi mục trước mục cuối phải có địa chỉ.
  */
-export function pdpCrumbs(p: BrandedProduct & Pick<ProductDetail, 'name'>): Crumb[] {
+export function pdpCrumbs(p: BrandedProduct & Pick<ProductDetail, 'name'>, config?: ZoneConfig): Crumb[] {
   const crumbs: Crumb[] = [{ name: fillWebCopy('browse.crumbHome'), href: '/' }];
   const brand = p.brand?.trim() ? canonicalBrandName(p.brand.trim()) : '';
-  if (brand) crumbs.push({ name: brand, href: pdpBrandHref(p, browseCanonicalPath({ brand })) });
+  const brandHref = brand ? pdpBrandHref(p, config, browseCanonicalPath({ brand })) : null;
+  if (brandHref) crumbs.push({ name: brand, href: brandHref });
   crumbs.push({ name: p.name, href: `/san-pham/${encodeURIComponent(p.slug)}` });
   return crumbs;
 }
@@ -65,6 +64,8 @@ interface PdpJsonLdInput {
   categoryTrail?: readonly { id: string; name: string }[];
   /** Hỏi đáp của khối "Hỏi đáp" (`GET /products/:slug/questions`): chỉ các câu khối đang vẽ (`shownProductQuestions`) được khai. */
   questions?: ProductQuestions;
+  /** Thiếu thì coi như hai khu đang đóng: vệt của món thuộc khu không có mục nhãn. */
+  config?: ZoneConfig;
 }
 
 const questionKey = (q: string) => q.replace(/\s+/g, ' ').trim().toLowerCase();
@@ -74,13 +75,13 @@ const questionKey = (q: string) => q.replace(/\s+/g, ' ').trim().toLowerCase();
  * BreadcrumbList theo nhãn (vệt hiển thị đầu trang) và theo danh mục khi có, và một FAQPage của trang gộp hỏi–đáp mô tả viết sẵn với hỏi–đáp của khối
  * "Hỏi nhanh" (câu trùng giữ câu của mô tả), cộng các câu của khối "Hỏi đáp" mà nhân viên Tubu đã trả lời (câu trả lời của khách thường không khai). AggregateRating chỉ có khi API báo ít nhất một đánh giá hiển thị (xem `productJsonLd`).
  */
-export function pdpJsonLd({ product, url, policy, flash, now, faq, categoryTrail, questions }: PdpJsonLdInput): Record<string, unknown>[] {
+export function pdpJsonLd({ product, url, policy, flash, now, faq, categoryTrail, questions, config }: PdpJsonLdInput): Record<string, unknown>[] {
   const running = runningFlash(flash ?? [], now);
   const priceOf = (v: ProductDetail['variations'][number]) => {
     const r = variationPricing(v, running);
     return r.isFlash && r.endAt ? { price: r.price, endAt: r.endAt } : { price: r.price };
   };
-  const blocks = [productJsonLd(product, url, policy, priceOf), breadcrumbJsonLd(pdpCrumbs(product))];
+  const blocks = [productJsonLd(product, url, policy, priceOf), breadcrumbJsonLd(pdpCrumbs(product, config))];
   const byCategory = pdpCategoryCrumbs(product, categoryTrail);
   if (byCategory.length > 0) blocks.push(breadcrumbJsonLd(byCategory));
   const items = [...productFaqItems(product.description)];

@@ -44,6 +44,8 @@ const SOURCE_LABEL: Record<string, string> = {
   blog: 'Blog Tubu Tree',
   'web-khac': 'Trang web khác',
   oa: 'Zalo OA',
+  'zalo-nhom': 'Nhóm Zalo khách quen',
+  'the-hop-hang': 'Thẻ trong hộp hàng',
   linkbio: 'Link bio',
   ctv: 'CTV',
   ref: 'Giới thiệu (mã ref)',

@@ -3,6 +3,7 @@ import type { PrismaService } from '../../prisma/prisma.service';
 import { GOMDON_CANCEL, GOMDON_CARRIER, GOMDON_STATE } from '../integrations/gomdon/gomdon-status';
 import { DEALER_AWAITING_STOCK_WHERE } from '../dealer/dealer-awaiting-stock';
 import { TUBU_FULFILLED_ORDER_WHERE } from '../integrations/pancake/pancake-fulfilment';
+import { PREPAID_METHODS } from '../orders/order-transition';
 import { escapePrismaLike, foldVietnamese } from '../catalog/search-text';
 
 // "Cần xử lý thu gom": trạng thái vận đơn Gomdon mà KHÔNG ai tự xử lý được — tạo vận đơn thất bại /
@@ -131,7 +132,7 @@ export type OrderListPlatform = (typeof ORDER_LIST_PLATFORMS)[number];
  * thẻ ra đúng bấy nhiêu đơn, không lẫn đơn ZaloPay, VNPay, ví hay đơn đại lý chưa trả. Đơn đại lý "Trả trước" có hàng đợi riêng vì
  * hạn tự huỷ khác (TTL đại lý) và người xác nhận tiền là kế toán đại lý.
  */
-export const ORDER_QUEUES = ['bank_transfer_to_confirm', 'dealer_transfer_to_confirm', 'bank_transfer_overdue_cancelled'] as const;
+export const ORDER_QUEUES = ['bank_transfer_to_confirm', 'dealer_transfer_to_confirm', 'bank_transfer_overdue_cancelled', 'to_pack'] as const;
 export type OrderQueue = (typeof ORDER_QUEUES)[number];
 export const BANK_TRANSFER_TO_CONFIRM_WHERE = {
   type: 'RETAIL',
@@ -157,6 +158,18 @@ export const BANK_TRANSFER_OVERDUE_CANCELLED_WHERE = {
   status: 'CANCELLED',
   paymentMethod: 'BANK_TRANSFER',
 } as const;
+/**
+ * Đơn kho Tubu đóng gói được ngay: đúng những đơn Bàn đóng gói cho bấm "Đã đóng gói" (`packBlockReason` ở packing-lookup.service.ts, hai bên
+ * được đối chiếu trên Postgres thật ở packing-done.race-spec.ts). Đơn trả trước chưa nhận tiền, gian hàng tự giao và đơn đại lý còn thiếu hàng
+ * không vào hàng đợi; đơn đại lý đủ hàng thì vào cả khi ghi công nợ.
+ */
+export const ORDER_TO_PACK_WHERE = {
+  status: 'CONFIRMED',
+  ...TUBU_FULFILLED_ORDER_WHERE,
+  NOT: DEALER_AWAITING_STOCK_WHERE,
+  OR: [{ paymentMethod: { notIn: [...PREPAID_METHODS] } }, { paymentStatus: 'PAID' }, { type: 'DEALER' }],
+} satisfies Prisma.OrderWhereInput;
+
 /** Trần tập id đơn tự huỷ quá hạn tra trước; Postgres nhận tối đa 32767 tham số mỗi câu. */
 export const OVERDUE_CANCELLED_ID_CAP = 20_000;
 
@@ -439,6 +452,7 @@ export function buildAdminOrderWhere(f: AdminOrderFilter): Prisma.OrderWhereInpu
   if (f.queue === 'bank_transfer_to_confirm') and.push(BANK_TRANSFER_TO_CONFIRM_WHERE);
   else if (f.queue === 'dealer_transfer_to_confirm') and.push(DEALER_TRANSFER_TO_CONFIRM_WHERE);
   else if (f.queue === 'bank_transfer_overdue_cancelled') and.push(BANK_TRANSFER_OVERDUE_CANCELLED_WHERE, { id: { in: f.overdueCancelledIds ?? [] } });
+  else if (f.queue === 'to_pack') and.push(ORDER_TO_PACK_WHERE);
   if (f.guest === 'web') and.push(GUEST_WEB_ORDER_WHERE);
   if (f.paymentUnlinked === 'open') and.push(PAYMENT_UNLINKED_OPEN_WHERE);
   else if (f.paymentUnlinked === 'closed') and.push(PAYMENT_UNLINKED_CLOSED_WHERE);

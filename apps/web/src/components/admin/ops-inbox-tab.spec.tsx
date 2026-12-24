@@ -170,7 +170,7 @@ describe('OpsInboxTab — việc với đối tác (R4-ADMIN-7)', () => {
 });
 
 describe('OpsInboxTab — trang "Hôm nay" (R-13, R-74, R-75, R-144)', () => {
-  const stub = (items: { key: string; count: number; hoursLeft?: number; oldestAt?: string }[], extra: Record<string, { status?: number; body: unknown }> = {}) => {
+  const stub = (items: { key: string; count: number; hoursLeft?: number; oldestAt?: string; parts?: Record<string, number> }[], extra: Record<string, { status?: number; body: unknown }> = {}) => {
     const api = mockFetch({
       '/admin/ops/inbox': { body: { generatedAt: '2026-10-28T03:00:00.000Z', items } },
       ...extra,
@@ -304,6 +304,39 @@ describe('OpsInboxTab — trang "Hôm nay" (R-13, R-74, R-75, R-144)', () => {
     expect(text('returnsPending')).toContain('Cũ nhất: 3 giờ');
     expect(text('dealerTransferToConfirm')).toContain('Cũ nhất: 2 ngày');
     expect(text('communityReports')).not.toContain('Cũ nhất');
+  });
+
+  it('thẻ "Đơn cần đóng gói" ghi số đơn quá 24 giờ, đứng trước việc mới hơn, mở đúng khoá và cộng vào huy hiệu Đơn hàng', async () => {
+    const ago = (h: number) => new Date(Date.parse('2026-10-28T03:00:00.000Z') - h * 3_600_000).toISOString();
+    stub([
+      { key: 'returnsPending', count: 1, oldestAt: ago(20) },
+      { key: 'ordersToPack', count: 5, oldestAt: ago(24 * 38), parts: { over24h: 4 } },
+    ]);
+    const onOpen = vi.fn();
+    const r = render(<OpsInboxTab onOpen={onOpen} />);
+    mounted.push(r);
+    await flush();
+    const cards = [...r.container.querySelectorAll<HTMLButtonElement>('[data-inbox]')];
+    expect(cards.map((c) => c.getAttribute('data-inbox'))).toEqual(['ordersToPack', 'returnsPending']);
+    expect(cards[0]!.textContent).toContain('Đơn cần đóng gói');
+    expect(cards[0]!.textContent).toContain('4 đơn quá 24 giờ');
+    expect(cards[0]!.textContent).toContain('Cũ nhất: 38 ngày');
+    click(cards[0]!);
+    expect(onOpen).toHaveBeenCalledWith('ordersToPack');
+    const badge = render(<InboxBadge tab="orders" />);
+    mounted.push(badge);
+    await flush();
+    expect(badge.container.querySelector('[data-inbox-badge="orders"]')!.textContent).toContain('5');
+  });
+
+  it('thẻ "Đơn cần đóng gói" chưa có đơn nào quá 24 giờ thì không ghi dòng quá giờ', async () => {
+    stub([{ key: 'ordersToPack', count: 1, oldestAt: '2026-10-28T01:00:00.000Z', parts: { over24h: 0 } }]);
+    const r = render(<OpsInboxTab onOpen={vi.fn()} />);
+    mounted.push(r);
+    await flush();
+    const text = r.container.querySelector('[data-inbox="ordersToPack"]')!.textContent;
+    expect(text).toContain('Cũ nhất: 2 giờ');
+    expect(text).not.toContain('quá 24 giờ');
   });
 
   it('việc vừa tạo dưới một giờ ghi "Cũ nhất: dưới 1 giờ"', async () => {

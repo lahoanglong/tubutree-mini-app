@@ -536,7 +536,7 @@ describe('/gio-hang — khách chưa đăng nhập, lời báo "Mua lại đơn 
 // PO A4 (30/11): đặt hàng không đăng nhập bật thì giỏ khách hỏi máy chủ (`POST /checkout/guest/quote` không kèm địa chỉ) khi giỏ đứng yên,
 // để giảm combo, Hộp Xanh, phí giao và tổng cùng số với /thanh-toan. Chưa có báo giá khớp giỏ hiện tại thì giữ cách tính trên máy.
 describe('GuestCartView — số tiền của máy chủ khi đặt hàng không đăng nhập bật', () => {
-  type Quote = { subtotal: number; comboDiscount: number; greenBoxDiscount?: number; shippingFee: number | null; total: number | null; shipTo?: { ward: string; province: string } | null };
+  type Quote = { subtotal: number; comboDiscount: number; greenBoxDiscount?: number; shippingFee: number | null; total: number | null; shipTo?: { ward: string; province: string } | null; shippingEstimate?: number; totalEstimate?: number };
   let quote: (lines: { variationId: string; quantity: number }[]) => Response;
   let quoteBodies: { lines: { variationId: string; quantity: number }[]; address?: unknown }[];
   let quoteDevices: (string | null)[];
@@ -612,6 +612,14 @@ describe('GuestCartView — số tiền của máy chủ khi đặt hàng không
     expect(summary(c)).toContain(`Tổng cộng${formatVnd(270_000)}`);
     expect(c.querySelector('[data-testid="cart-green-box-discount"]')).toBeNull();
     expect(text(c, 'cart-combo-discount')).toBe(`Giảm giá combo-${formatVnd(30_000)}`);
+  });
+
+  it('chưa có địa chỉ mà máy chủ trả phí giao ước tính (giỏ có hàng gian hàng tự giao): hiện phí và tổng đã gồm phí ngay ở giỏ', async () => {
+    quote = reply({ subtotal: 300_000, comboDiscount: 0, shippingFee: null, total: null, shippingEstimate: 30_000, totalEstimate: 330_000 });
+    putGuestLines([{ variationId: 'v1', slug: 'dau-goi', quantity: 2 }]);
+    const c = await mountOn((el) => text(el, 'cart-total-value') === formatVnd(330_000));
+    expect(text(c, 'cart-ship-estimate')).toBe(`${fillCopy('cart.shipEstimate')}${formatVnd(30_000)}`);
+    expect(summary(c)).toContain(`${fillCopy('cart.totalEstimate')}${formatVnd(330_000)}`);
   });
 
   it('dòng "Giao tới …" (tubu-w75-03): phường, tỉnh của địa chỉ máy chủ vừa tính phí, chạm mở Thanh toán', async () => {

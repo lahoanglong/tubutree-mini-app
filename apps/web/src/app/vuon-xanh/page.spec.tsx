@@ -125,6 +125,7 @@ const panel = (c: HTMLElement, label: string) => c.querySelector<HTMLElement>(`[
 const visible = (c: HTMLElement, label: string) => !panel(c, label).hidden;
 
 beforeEach(() => {
+  window.sessionStorage.clear();
   state.phase = 'authenticated';
   state.search = '';
   state.wasteReady = false;

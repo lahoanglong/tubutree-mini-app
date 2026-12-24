@@ -81,6 +81,22 @@ function mergeLines(lines: readonly GuestLineDto[]): Map<string, number> {
   return merged;
 }
 
+/**
+ * Cách trả tiền bị khoá với khách vãng lai: luật chung của đơn cộng trần COD khi chưa đăng nhập. `loginRequired` khi cả hai cách đều khoá
+ * (hàng gian hàng đối tác không nhận chuyển khoản, COD vượt trần): khách chỉ đặt được sau khi đăng nhập, web đổi nút đặt thành nút đăng nhập.
+ */
+function guestPayment(blocked: Record<string, string>, total: number, codMax: number): { blockedPaymentMethods: Record<string, string>; loginRequired?: true } {
+  const out: Record<string, string> = {};
+  for (const method of ['COD', 'BANK_TRANSFER'] as const) {
+    const reason = blocked[method];
+    if (reason) out[method] = reason;
+  }
+  const canTransfer = !out.BANK_TRANSFER;
+  if (!out.COD && total > codMax) out.COD = guestCodOverMaxMessage(codMax, canTransfer);
+  if (!out.COD) return { blockedPaymentMethods: out };
+  return { blockedPaymentMethods: out, ...(canTransfer ? {} : { loginRequired: true as const }) };
+}
+
 const ADDRESS_FIELDS = ['recipient', 'phone', 'province', 'district', 'ward', 'street', 'provinceCode', 'districtCode', 'wardCode'] as const;
 const sameAddress = (snapshot: unknown, a: GuestAddressDto) =>
   typeof snapshot === 'object' && snapshot !== null && ADDRESS_FIELDS.every((k) => (snapshot as Record<string, unknown>)[k] === a[k]);
@@ -229,19 +245,26 @@ export class GuestCheckoutService {
 
   /**
    * Báo giá có `address` (trang thanh toán) như trước. Không có `address` (giỏ /gio-hang): theo địa chỉ khách nhập gần nhất trên thiết bị này
-   * (cùng dòng địa chỉ nên cùng số với trang thanh toán), kèm `shipTo` (phường, tỉnh của địa chỉ đó) cho dòng "Giao tới …"; chưa từng nhập thì chỉ
-   * tiền hàng, giảm combo và Hộp Xanh, `shippingFee`, `total` và `shipTo` là null (web hiện phí giao ước tính và lời mời chọn địa chỉ).
+   * (cùng dòng địa chỉ nên cùng số với trang thanh toán), kèm `shipTo` (phường, tỉnh của địa chỉ đó) cho dòng "Giao tới …"; chưa từng nhập thì
+   * tiền hàng, giảm combo, Hộp Xanh kèm phí giao và tổng ước tính; `shippingFee`, `total` và `shipTo` là null. Có `area` (đang chọn dở nơi giao): như chưa
+   * từng nhập, kèm `zoneHint` khi khu giao từ chối nơi đó.
    */
   async quote(meta: GuestRequestMeta, dto: GuestQuoteDto) {
     const settings = await this.settingsOrNotFound();
     const user = await this.guestUser(meta.deviceId);
     await this.syncCart(user.id, dto.lines);
     const ipHash = this.ipHashOf(meta.ip);
-    const last = dto.address ? null : await this.lastAddress(user.id);
+    const last = dto.address || dto.area ? null : await this.lastAddress(user.id);
     const addressId = dto.address ? await this.addressFor(user.id, dto.address) : (last?.id ?? null);
     if (!addressId) {
-      const goods = await this.checkout.goodsQuote(user.id, buyerFlashLimitKeys(user, { phone: null, ipHash }));
-      return { ...goods, shippingFee: null, total: null, shipTo: null };
+      const goods = await this.checkout.goodsQuote(user.id, buyerFlashLimitKeys(user, { phone: null, ipHash }), dto.area);
+      return {
+        ...goods,
+        ...(goods.totalEstimate != null ? guestPayment(goods.blockedPaymentMethods, goods.totalEstimate, settings.codMax) : {}),
+        shippingFee: null,
+        total: null,
+        shipTo: null,
+      };
     }
     let q: Awaited<ReturnType<CheckoutService['quote']>>;
     try {
@@ -254,20 +277,14 @@ export class GuestCheckoutService {
       const hint = !dto.address ? zoneHcmHintOf(err) : null;
       if (!hint) throw err;
       const goods = await this.checkout.goodsQuote(user.id, buyerFlashLimitKeys(user, { phone: null, ipHash }));
-      return { ...goods, shippingFee: null, total: null, shipTo: last ? { ward: last.ward, province: last.province } : null, zoneHint: hint };
+      return { ...goods, shippingEstimate: null, totalEstimate: null, shippingFee: null, total: null, shipTo: last ? { ward: last.ward, province: last.province } : null, zoneHint: hint };
     }
-    const blockedPaymentMethods: Record<string, string> = {};
-    for (const method of ['COD', 'BANK_TRANSFER'] as const) {
-      const reason = q.blockedPaymentMethods[method];
-      if (reason) blockedPaymentMethods[method] = reason;
-    }
-    if (!blockedPaymentMethods.COD && q.total > settings.codMax) blockedPaymentMethods.COD = guestCodOverMaxMessage(settings.codMax);
     return {
       ...(last ? { shipTo: { ward: last.ward, province: last.province } } : {}),
       // Món đang Giờ vàng mà lần mua này tính giá thường (SĐT, IP hay thiết bị đã mua hết suất của món): web mời đăng nhập Zalo.
       flashNotice: q.items.some((it) => it.flashLimitNotice != null),
       shipments: q.shipments,
-      blockedPaymentMethods,
+      ...guestPayment(q.blockedPaymentMethods, q.total, settings.codMax),
       codMax: settings.codMax,
       subtotal: q.subtotal,
       discount: q.discount,

@@ -81,6 +81,26 @@ export async function seedMediaPdp(request: APIRequestContext): Promise<MediaPdp
   }
 }
 
+/**
+ * Chờ API trả bản đã gieo. `seedMediaPdp` đọc chi tiết từng sản phẩm ngay trước khi ghi DB, nên bản CŨ vừa vào cache RAM của API (tươi 10 giây, dùng tạm
+ * tới 30 giây). Hỏi trang web trong lúc đó thì Next dựng trang từ bản cũ rồi giữ 300 giây (revalidate của trang chi tiết).
+ */
+export async function waitForSeededApi(request: APIRequestContext, m: MediaPdp): Promise<void> {
+  const deadline = Date.now() + 60_000;
+  let last = 'chưa hỏi lần nào';
+  while (Date.now() < deadline) {
+    try {
+      const res = await request.get(`${API_ORIGIN}/api/products/${encodeURIComponent(m.slug)}`);
+      if (res.ok() && (await res.text()).includes(MEDIA_VIDEO)) return;
+      last = `HTTP ${res.status()}, chưa có video`;
+    } catch (err) {
+      last = `lỗi gọi API: ${String(err)}`;
+    }
+    await new Promise((r) => setTimeout(r, 1_000));
+  }
+  throw new Error(`API chưa trả video đã gieo cho ${m.slug} sau 60 giây (lần cuối: ${last})`);
+}
+
 export async function restoreMediaPdp(m: MediaPdp): Promise<void> {
   const url = seedDatabaseUrl();
   if (!writableTempDb(url)) return;

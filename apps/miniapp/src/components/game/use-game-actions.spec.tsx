@@ -659,8 +659,34 @@ describe('(W118A) vòng quay (handleSpin): lỗi thì tải lại điểm và l�
 describe('Idempotency-Key của vòng quay và vé giữ lửa: MỘT khoá cho mỗi ý định (T-SPIN-KEY-REUSE)', () => {
   const keyOf = (mock: { mock: { calls: unknown[][] } }, i: number) => mock.mock.calls[i]![0] as string;
   beforeEach(() => {
+    window.sessionStorage.clear();
     mocks.spin.mockReset();
     mocks.buyStreakFreeze.mockReset();
+  });
+
+  it('spin và vé giữ lửa: mất phản hồi, mở lại màn rồi bấm lại vẫn gửi ĐÚNG khoá cũ; có kết quả rồi thì khoá mới', async () => {
+    const lost = new HttpError('Network Error', 'ERR_NETWORK');
+    mocks.spin.mockRejectedValueOnce(lost).mockResolvedValue({ prize: { id: 'a' } });
+    mocks.buyStreakFreeze.mockRejectedValueOnce(lost).mockResolvedValue({ streakFreezes: 1, totalSeeds: 5 });
+    for (let visit = 1; visit <= 3; visit++) {
+      const { hook } = setup();
+      const out = startSpin(hook);
+      await waitFor(() => expect(out.settled).toBe(true));
+      await act(async () => hook.result.current.freezeM.mutate());
+      await waitFor(() => expect(mocks.buyStreakFreeze).toHaveBeenCalledTimes(visit));
+      await waitFor(() => expect(hook.result.current.freezeM.isPending).toBe(false));
+      hook.unmount();
+      if (visit > 1) continue;
+      // Mô-đun còn sống giữa hai lần dựng, nên phải kiểm thẳng sessionStorage: đó là thứ duy nhất còn lại sau khi tải lại WebView thật.
+      const saved = Object.values({ ...window.sessionStorage }).join();
+      expect(saved).toContain(keyOf(mocks.spin, 0));
+      expect(saved).toContain(keyOf(mocks.buyStreakFreeze, 0));
+    }
+    for (const mock of [mocks.spin, mocks.buyStreakFreeze]) {
+      expect(keyOf(mock, 1)).toBe(keyOf(mock, 0));
+      expect(keyOf(mock, 2)).not.toBe(keyOf(mock, 0));
+    }
+    expect(keyOf(mocks.spin, 0)).not.toBe(keyOf(mocks.buyStreakFreeze, 0));
   });
 
   it('spin: mất mạng rồi bấm lại gửi ĐÚNG khoá cũ (lần trước có thể đã trừ điểm); thành công thì lần sau là khoá mới', async () => {

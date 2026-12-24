@@ -1,4 +1,5 @@
 import { test, expect, type MockApi } from './support/mock-api';
+import { observeCls, readClsTotal } from './support/cls-observer';
 
 const USER = {
   id: 'u-fcls', fullName: 'Nguyễn Văn An', referralCode: 'AN123', phone: '0912345678', role: 'CUSTOMER',
@@ -229,4 +230,51 @@ test('CLS /tai-khoan/thong-bao 375: chuyển trang client, tệp JS trang chậm
   console.log(`CLS /tai-khoan/thong-bao@chuyen-trang = ${cls.toFixed(4)} footerHiddenWhileLoading=${footerHidden} project=${test.info().project.name} max=${CLS_SETTLED_MAX}`);
   expect(drop).toBe(0);
   expect(cls).toBeLessThan(CLS_SETTLED_MAX);
+});
+
+/**
+ * Danh sách về trước số chưa đọc thì nút "Đọc tất cả" (cao 44px) hiện theo danh sách rồi ẩn khi số về 0. Dải tiêu đề điện thoại cao theo dòng chữ 30px:
+ * nút làm dải cao thêm thì cả trang nhảy xuống rồi lên 14px (CLS 0,0338 = 2 × 0,0169). Ca chuyển trang ở trên chỉ gặp thứ tự này khi mạng ngẫu nhiên xếp vậy.
+ */
+test('CLS /tai-khoan/thong-bao 375: nút "Đọc tất cả" hiện rồi ẩn thì trang đứng yên', async ({ page, api }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.context().addCookies([{ name: 'tubu_web_session', value: '1', domain: 'localhost', path: '/' }]);
+  await page.addInitScript(() => { try { localStorage.setItem('tubu_web_session', '1'); } catch { /* không có localStorage */ } });
+  await observeCls(page);
+  let releaseList!: () => void;
+  const listHeld = new Promise<void>((r) => { releaseList = r; });
+  let releaseUnread!: () => void;
+  const unreadHeld = new Promise<void>((r) => { releaseUnread = r; });
+  api.post('/auth/refresh', () => ({ accessToken: 'e2e-token', user: USER }));
+  api.get('/me', () => USER);
+  api.get('/me/subscriptions', []);
+  api.get('/me/wishlist/ids', []);
+  api.get('/cart', { items: [], couponCode: null, subtotal: 0, discount: 0, freeship: false, freeshipThreshold: 350000, itemCount: 0 });
+  api.get('/config/public', { freeshipThreshold: 500000, waste: { enabled: true, dropoff: true, mailin: true, pickup: false } });
+  api.get('/me/notifications', async () => { await listHeld; return Array.from({ length: 12 }, (_, i) => notif(i)); });
+  // /me/summary của mock dựng từ số này nên cũng chờ theo.
+  api.get('/me/notifications/unread-count', async () => { await unreadHeld; return { count: 0 }; });
+  await page.goto('/tai-khoan/thong-bao');
+  await expect(page.locator('main [aria-busy="true"]:not([role="status"])').first()).toBeVisible({ timeout: 20_000 });
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  const header = page.locator('header[data-page-bleed]');
+  const headerHeight = () => header.evaluate((el) => el.getBoundingClientRect().height);
+  const readAll = page.getByRole('button', { name: 'Đọc tất cả' });
+  await expect(readAll).toHaveCount(0);
+  const before = await headerHeight();
+  const clsBefore = (await readClsTotal(page)).cls;
+
+  releaseList();
+  await expect(readAll).toBeVisible();
+  const during = await headerHeight();
+  expect((await readAll.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await page.waitForTimeout(300);
+
+  releaseUnread();
+  await expect(readAll).toHaveCount(0);
+  await page.waitForTimeout(300);
+  const { cls, sources } = await readClsTotal(page);
+  console.log(`NUT-DOC-TAT-CA dai-tieu-de=${before}/${during}/${await headerHeight()} nhay=${(cls - clsBefore).toFixed(4)}`);
+  expect.soft(during, 'dải tiêu đề cao thêm khi nút hiện').toBe(before);
+  expect(cls - clsBefore, sources.join('\n')).toBeLessThan(0.001);
 });

@@ -31,7 +31,7 @@ import { DealerCreditPanel } from '@/components/admin/dealer-credit-panel';
 import { OrderStatusActions } from '@/components/admin/order-status-actions';
 import { InvoiceFilterChips } from '@/components/admin/invoice-filter-chips';
 import { VnDateInput, datePresets } from '@/components/admin/vn-date-input';
-import { OrderExtraFilters } from '@/components/admin/order-extra-filters';
+import { ORDER_QUEUE_NOTES, OrderExtraFilters } from '@/components/admin/order-extra-filters';
 import { searchEmptyHint } from '@/components/admin/search-empty-hint';
 import { OrderInvoiceBreakdown, OrderInvoicePanel, OrderReferralPanel, OrderShippingAddress, OrderStatusHistory } from '@/components/admin/order-detail-extras';
 import {
@@ -247,7 +247,7 @@ export function OrdersTab({
   const invoicePendingQ = useQuery({ queryKey: ['admin-invoice-pending-count'], queryFn: countInvoicePending, enabled: narrow });
   // Vãng lai và hai hàng đợi tự huỷ/chờ CK bật bằng ô KPI ngoài ngăn lọc, không đếm vào nút "Lọc".
   const { guest: _guest, ...drawerExtra } = orderExtraFilters(extra);
-  const drawerQueue = drawerExtra.queue === 'dealer_transfer_to_confirm' ? 1 : 0;
+  const drawerQueue = drawerExtra.queue === 'dealer_transfer_to_confirm' || drawerExtra.queue === 'to_pack' ? 1 : 0;
   const activeFilterCount =
     (from || to ? 1 : 0) + Object.keys(drawerExtra).length - (drawerExtra.queue ? 1 : 0) + drawerQueue + (recycling ? 1 : 0) + (pancake ? 1 : 0) + (invoice ? 1 : 0);
   const setRange = (f: string, t: string) => {
@@ -357,9 +357,11 @@ export function OrdersTab({
     const { guest: _g, ...rest } = extra;
     setExtra(extra.guest ? rest : { ...extra, guest: 'web' });
   };
-  // Chuyển khoản lẻ chờ tiền bật ở ô KPI "Chờ chuyển khoản" đầu tab (một lối vào cho một việc); ở đây còn hàng đợi đại lý.
+  // Chuyển khoản lẻ chờ tiền bật ở ô KPI "Chờ chuyển khoản" đầu tab (một lối vào cho một việc); ở đây là hàng đợi đóng gói và đại lý.
+  const withInboxCount = (label: string, k: InboxKey) => (inboxCount(k) !== undefined ? `${label} (${inboxCount(k)})` : label);
   const queueChips = [
-    { id: 'queue-dealer', label: `Đại lý chờ tiền${inboxCount('dealerTransferToConfirm') !== undefined ? ` (${inboxCount('dealerTransferToConfirm')})` : ''}`, on: extra.queue === 'dealer_transfer_to_confirm', flip: () => toggleQueue('dealer_transfer_to_confirm') },
+    { id: 'queue-pack', label: withInboxCount('Cần đóng gói', 'ordersToPack'), on: extra.queue === 'to_pack', flip: () => toggleQueue('to_pack') },
+    { id: 'queue-dealer', label: withInboxCount('Đại lý chờ tiền', 'dealerTransferToConfirm'), on: extra.queue === 'dealer_transfer_to_confirm', flip: () => toggleQueue('dealer_transfer_to_confirm') },
   ];
   // Xác nhận tiền xong đơn rời hàng đợi: giữ câu báo trên danh sách, và trên điện thoại mở luôn đơn kế tiếp thay vì đóng ngăn kéo.
   const onPaid = (o: AdminOrder, message: string, alreadyPaid: boolean) => {
@@ -428,8 +430,8 @@ export function OrdersTab({
     </div>
   ) : (
     <>
-      {/* Hàng đợi chờ nhận tiền chuyển khoản (số từ hộp việc) */}
-      <div role="group" aria-label="Chờ nhận tiền chuyển khoản" className="flex flex-wrap items-center gap-2">
+      {/* Hàng đợi chờ đóng gói và chờ nhận tiền đại lý (số từ hộp việc) */}
+      <div role="group" aria-label="Cần đóng gói, chờ nhận tiền" className="flex flex-wrap items-center gap-2">
         {queueChips.map((c) => (
           <button key={c.id} type="button" aria-pressed={c.on} onClick={c.flip} className={chipClass(c.on)}>
             {c.label}
@@ -652,11 +654,7 @@ export function OrdersTab({
       )}
       {narrow && extra.queue && (
         <p className="flex flex-wrap items-center gap-2 text-xs text-stone-600">
-          {extra.queue === 'dealer_transfer_to_confirm'
-            ? 'Đang xem đơn đại lý trả trước chưa nhận tiền, cũ nhất trước.'
-            : extra.queue === 'bank_transfer_overdue_cancelled'
-              ? 'Đang xem đơn chuyển khoản hệ thống tự huỷ vì quá hạn, mới nhất trước.'
-              : 'Đang xem đơn lẻ chuyển khoản chưa nhận tiền, cũ nhất trước.'}
+          {ORDER_QUEUE_NOTES[extra.queue]}
           <button
             type="button"
             onClick={() => {
@@ -666,7 +664,7 @@ export function OrdersTab({
             }}
             className={BTN_SMALL}
           >
-            Bỏ lọc chuyển khoản
+            {extra.queue === 'to_pack' ? 'Bỏ lọc đóng gói' : 'Bỏ lọc chuyển khoản'}
           </button>
         </p>
       )}

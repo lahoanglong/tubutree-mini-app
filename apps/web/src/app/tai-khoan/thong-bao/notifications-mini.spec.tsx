@@ -75,8 +75,11 @@ describe('thông báo như Mini App (điện thoại)', () => {
     const { container } = await mount();
     const readAll = Array.from(container.querySelectorAll('button')).find((b) => b.textContent?.includes('Đọc tất cả'))!;
     expect(readAll.closest('[data-page-bleed]')).not.toBeNull();
-    expect(readAll.className).toContain('max-md:no-underline');
-    expect(readAll.className).toContain('max-md:text-[color:var(--color-text-brand)]');
+    // So từng lớp, không so chuỗi con: hai lớp dính nhau vẫn chứa chuỗi con mà Tailwind không sinh luật nào.
+    const classes = readAll.className.split(/\s+/);
+    expect(classes).toContain('max-md:no-underline');
+    expect(classes).toContain('max-md:text-[color:var(--color-text-brand)]');
+    expect(classes).toContain('-my-2.5');
     const tile = container.querySelector('li button span')!;
     expect(tile.className).toContain('max-md:bg-[var(--color-bg-subtle)]');
   });

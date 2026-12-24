@@ -410,13 +410,16 @@ export default function NotificationsPage() {
         title="Thông báo"
         actions={
           unreadCount > 0 ? (
-            <DsButton
-              variant="ghost"
-              loading={readAllMut.isPending}
-              onPress={readAll}
-            >
-              Đọc tất cả
-            </DsButton>
+            // Lề dọc âm bằng đệm 12px của tiêu đề: nút cao 48px (ZaUI) lấn vào đệm. Không có thì tiêu đề cao thêm 18px mỗi khi nút hiện, cả danh sách nhảy theo.
+            <div style={{ marginBlock: 'calc(-1 * var(--space-inline-md))', flex: 'none' }}>
+              <DsButton
+                variant="ghost"
+                loading={readAllMut.isPending}
+                onPress={readAll}
+              >
+                Đọc tất cả
+              </DsButton>
+            </div>
           ) : undefined
         }
       />

@@ -405,6 +405,10 @@ export const test = base.extend<{ api: MockApi; visualCapture: void }>({
       api.fallback('GET', '/staff/packing/lookup', reply(404, { statusCode: 404, message: 'Not Found' }));
       api.fallback('GET', '/staff/packing/photos', reply(404, { statusCode: 404, message: 'Not Found' }));
       api.fallback('GET', '/admin/short-links', []);
+      api.fallback('POST', '/admin/screen-views', replyEmptyBody(204));
+      api.fallback('GET', '/admin/screen-views', { days: 30, from: '2026-11-25', since: null, screens: [] });
+      api.fallback('GET', '/admin/product-list-edits', []);
+      api.fallback('GET', '/admin/product-list-edits/:id/lines', []);
       // Quét dữ liệu sản phẩm (tab Kiểm tra catalog): như PROD khi chưa quét lần nào.
       api.fallback('GET', '/admin/catalog-quality/hygiene', {
         lastScan: null,
