@@ -45,10 +45,12 @@ describe('OpsInboxService: đơn đối tác, bài và bình luận Cẩm nang (
     await comment('PENDING');
     await comment('PUBLISHED');
     await comment('HIDDEN');
-    const push = (key: string, ageMs: number, extra: { pushState?: string; ackedAt?: Date } = {}) =>
-      prisma.partnerOrderPush.create({ data: { orderCode: `${tag}-${key}`, ...extra, updatedAt: new Date(now - ageMs) } });
+    // updatedAt để Prisma đặt là lúc này, như sau khi bộ quét báo rồi dời mốc: đơn vẫn phải nằm trên thẻ.
+    const push = (key: string, ageMs: number, extra: { pushState?: string; ackedAt?: Date; pushInFlightUntil?: Date } = {}) =>
+      prisma.partnerOrderPush.create({ data: { orderCode: `${tag}-${key}`, ...extra, createdAt: new Date(now - ageMs) } });
     await push('cu', 60 * min);
     await push('moi', 5 * min);
+    await push('dang-gui', 60 * min, { pushInFlightUntil: new Date(now + 60 * min) });
     await push('kiem', 60 * min, { ackedAt: new Date() });
     await push('xong', 60 * min, { pushState: 'CONFIRMED' });
 
@@ -62,7 +64,7 @@ describe('OpsInboxService: đơn đối tác, bài và bình luận Cẩm nang (
 
   it('migration đã tạo hai chỉ mục', async () => {
     const rows = await prisma.$queryRaw<{ indexname: string }[]>`
-      SELECT indexname::text FROM pg_indexes WHERE indexname IN ('article_comments_status_createdAt_idx', 'partner_order_pushes_pushState_updatedAt_idx')`;
+      SELECT indexname::text FROM pg_indexes WHERE indexname IN ('article_comments_status_createdAt_idx', 'partner_order_pushes_pushState_createdAt_idx')`;
     expect(rows).toHaveLength(2);
   });
 });

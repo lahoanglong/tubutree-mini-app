@@ -1550,7 +1550,7 @@ model PartnerOrderPush {
   createdAt         DateTime  @default(now())
   updatedAt         DateTime  @updatedAt
 
-  @@index([pushState, updatedAt])
+  @@index([pushState, createdAt])
   @@map("partner_order_pushes")
 }
 

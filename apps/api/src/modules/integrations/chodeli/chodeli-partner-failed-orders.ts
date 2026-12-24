@@ -8,7 +8,7 @@ import { CHODELI_PARTNER_ORDER_QUEUE } from './chodeli-partner-order.queue';
 
 export interface PartnerB2cFailedOrder {
   externalRef: string;
-  /** tao: lệnh tạo đơn hỏng | huy: lệnh huỷ hỏng | chua_ro: đơn đã thử gửi, ERP chưa xác nhận, nằm yên quá 30 phút (không có job hỏng). */
+  /** tao: lệnh tạo đơn hỏng | huy: lệnh huỷ hỏng | chua_ro: đơn đã thử gửi, quá 30 phút ERP chưa xác nhận (không có job hỏng); `failedAt` là lúc gửi lần đầu. */
   kind: 'tao' | 'huy' | 'chua_ro';
   /** Mã lỗi ERP trả hoặc `network`/`timeout`/`http_5xx`: không có SĐT hay địa chỉ. */
   reason: string;
@@ -59,16 +59,23 @@ export class ChodeliPartnerFailedOrders {
   /** Đơn "chưa rõ" nằm yên trong DB (không có job hỏng để liệt kê): hiện để người kiểm ERP rồi bấm "đã kiểm tay". */
   private async withUnknown(failed: PartnerB2cFailedOrder[]): Promise<PartnerB2cFailedOrder[]> {
     const now = Date.now();
+    // Lọc theo createdAt (lúc gửi lần đầu): bộ quét dời updatedAt về hiện tại mỗi lần báo, lọc theo cột đó thì đơn kẹt biến khỏi danh sách.
     const rows = await this.prisma.partnerOrderPush.findMany({
-      where: { pushState: 'UNKNOWN', ackedAt: null, cancelConfirmedAt: null, updatedAt: { lt: new Date(now - UNKNOWN_AFTER_MS) }, createdAt: { gte: new Date(now - UNKNOWN_LOOKBACK_MS) } },
-      select: { orderCode: true, pushAttempts: true, updatedAt: true },
-      orderBy: { updatedAt: 'asc' },
+      where: {
+        pushState: 'UNKNOWN',
+        ackedAt: null,
+        cancelConfirmedAt: null,
+        createdAt: { gte: new Date(now - UNKNOWN_LOOKBACK_MS), lt: new Date(now - UNKNOWN_AFTER_MS) },
+        OR: [{ pushInFlightUntil: null }, { pushInFlightUntil: { lte: new Date(now) } }],
+      },
+      select: { orderCode: true, pushAttempts: true, createdAt: true },
+      orderBy: { createdAt: 'asc' },
       take: MAX_LISTED,
     });
     const seen = new Set(failed.map((o) => o.externalRef));
     const unknown = rows
       .filter((r) => !seen.has(r.orderCode))
-      .map((r): PartnerB2cFailedOrder => ({ externalRef: r.orderCode, kind: 'chua_ro', reason: 'chua_ro', attempts: r.pushAttempts, failedAt: r.updatedAt.toISOString() }));
+      .map((r): PartnerB2cFailedOrder => ({ externalRef: r.orderCode, kind: 'chua_ro', reason: 'chua_ro', attempts: r.pushAttempts, failedAt: r.createdAt.toISOString() }));
     return [...failed, ...unknown];
   }
 }

@@ -3,4 +3,4 @@ SET LOCAL lock_timeout = '5s';
 
 CREATE INDEX "article_comments_status_createdAt_idx" ON "article_comments"("status", "createdAt");
 
-CREATE INDEX "partner_order_pushes_pushState_updatedAt_idx" ON "partner_order_pushes"("pushState", "updatedAt");
+CREATE INDEX "partner_order_pushes_pushState_createdAt_idx" ON "partner_order_pushes"("pushState", "createdAt");

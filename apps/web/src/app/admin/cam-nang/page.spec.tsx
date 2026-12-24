@@ -110,6 +110,7 @@ describe('/admin/cam-nang: mở từ thẻ ở Hôm nay', () => {
     click(byText(c, 'button', 'Bài viết'));
     await flush();
     expect(c.querySelector('[data-testid="articles-card"]')?.getAttribute('data-review')).toBe('false');
+    expect(window.location.search).toBe('');
   });
 
   it('?xem=binh-luan-cho-duyet mở tab Bình luận', async () => {

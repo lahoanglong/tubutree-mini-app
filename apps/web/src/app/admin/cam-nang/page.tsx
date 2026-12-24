@@ -48,6 +48,8 @@ export default function GuideAdminPage() {
   const goTo = (next: typeof tab, articleId: string | null = null) => {
     setOpenId(articleId);
     setReviewOnly(false);
+    // Bỏ ?xem= để tải lại trang không quay về danh sách của thẻ Hôm nay.
+    if (readUrlParam('xem')) window.history.replaceState(null, '', window.location.pathname);
     setTab(next);
   };
   const router = useRouter();
