@@ -23,6 +23,7 @@ import { pdpHasVideo } from '@tubutree/app-core/commerce/pdp-media';
 import { parseRichText } from '@tubutree/app-core/rich-text';
 import { fetchActiveFlashSalesNoSync, toFlashSeed } from '@/lib/server-flash';
 import { RelatedArticles } from '@/components/articles/related-articles';
+import { programOfferFor } from '@tubutree/app-core/api/subscriptions';
 import { publicConfigQuery } from '@tubutree/app-core/queries/config';
 import { formatSold, getProduct, pdpFulfillerText, pdpPartnerNote, pdpUnavailableText } from '@/lib/api';
 import AddToCart from '@/components/add-to-cart';
@@ -155,7 +156,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   const unavailableText = pdpUnavailableText(product);
   const originLink = pdpOriginLink(product.brand);
   const originView = pdpOriginView(product, { originChip: originLink !== null });
-  const partnerNote = unavailableText ? null : pdpPartnerNote(product);
+  const partnerNote = unavailableText ? null : pdpPartnerNote(product, programOfferFor(publicConfig?.subscribePrograms, product.subscribeProgram) !== null);
   const fulfillerIsTubu = fulfillerText === 'Tubu Tree giao hàng';
   const retailOnly = isRetailOnly(product);
   const refillPair = refillPairs?.[product.id];

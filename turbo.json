@@ -25,7 +25,7 @@
     "@tubutree/api#test": {
       "dependsOn": ["^build"],
       "outputs": ["coverage/**"],
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/scripts/audit/**", "$TURBO_ROOT$/scripts/uiux/**", "$TURBO_ROOT$/docs/**", "$TURBO_ROOT$/README.md"]
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/scripts/audit/**", "$TURBO_ROOT$/scripts/uiux/**", "$TURBO_ROOT$/docs/**", "$TURBO_ROOT$/README.md", "$TURBO_ROOT$/apps/web/src/**", "$TURBO_ROOT$/apps/miniapp/src/**", "$TURBO_ROOT$/packages/app-core/src/**"]
     },
     "prisma:generate": {
       "cache": false

@@ -90,6 +90,8 @@ test.beforeAll(async ({ request }) => {
 test.afterAll(async ({ request }) => {
   if (!rgReady()) return;
   await clearReviews();
+  // `restoreFlags` xoá dòng cờ mới tạo ngay trong DB, API còn nhớ giá trị cũ tới 60 giây: tắt chương trình qua API trước.
+  await setFlags(request, { 'subscribe.partner_programs': { food: { enabled: false, discountPct: 0.05 } } });
   await restoreFlags(request);
 });
 
@@ -114,6 +116,7 @@ for (const size of SIZES) {
     await expect(subscribe).toBeVisible();
     await expect(subscribe).toContainText('Định kỳ');
     await expect(subscribe).toContainText('5%');
+    await expect(page.getByTestId('pdp-partner-note')).toHaveText('Hàng của gian hàng đối tác không dùng Điểm Xanh.');
     await subscribe.click();
     await expect(page.getByTestId('pdp-buy-mode-detail')).toBeVisible();
     expect(await noOverflow(page)).toBe(true);

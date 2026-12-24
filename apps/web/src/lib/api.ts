@@ -173,10 +173,14 @@ export function pdpFulfillerText(p: Pick<ProductDetail, 'fulfilment' | 'fulfille
       : 'phí vận chuyển riêng';
   return `${who}, đi kiện riêng · ${fee} · thanh toán COD hoặc Ví Tubu, không nhận chuyển khoản`;
 }
-/** Khách phải biết từ trang sản phẩm: hàng của gian hàng đối tác chỉ bán giá lẻ và không dùng Điểm Xanh (D4). null = hàng Tubu. */
-export function pdpPartnerNote(p: Pick<ProductDetail, 'partnerOwned' | 'fulfilment' | 'fulfiller'>): string | null {
+/**
+ * Khách phải biết từ trang sản phẩm: hàng của gian hàng đối tác chỉ bán giá lẻ và không dùng Điểm Xanh (D4). null = hàng Tubu.
+ * `programOpen`: trang đang mời Đặt định kỳ có giảm giá nên không nói "chỉ bán theo giá lẻ" (Mini App cũng vậy).
+ */
+export function pdpPartnerNote(p: Pick<ProductDetail, 'partnerOwned' | 'fulfilment' | 'fulfiller'>, programOpen = false): string | null {
   const partner = p.partnerOwned === true || p.fulfiller?.kind === 'MERCHANT' || (!p.fulfiller && p.fulfilment === 'MERCHANT');
-  return partner ? 'Hàng của gian hàng đối tác: chỉ bán theo giá lẻ, không dùng Điểm Xanh.' : null;
+  if (!partner) return null;
+  return programOpen ? 'Hàng của gian hàng đối tác không dùng Điểm Xanh.' : 'Hàng của gian hàng đối tác: chỉ bán theo giá lẻ, không dùng Điểm Xanh.';
 }
 interface Page<T> {
   data: T[];

@@ -40,17 +40,19 @@ function sources(dir: string): string[] {
   });
 }
 
+/** Tên biến mang nguyên sản phẩm ở ba bên đọc (`full`: sản phẩm đủ trường của phần Câu chuyện trên web). */
+const PRODUCT_VARS = 'p|product|full';
 /** Trường đọc lách kiểu khai: `(product as { x?: unknown }).x`, `(p as {...}).x`. */
 function castReads(): { file: string; key: string }[] {
   const out: { file: string; key: string }[] = [];
   // Màn quản trị đọc API /admin riêng, `p` ở đó không phải sản phẩm công khai.
   for (const file of CLIENT_DIRS.flatMap(sources).filter((f) => !f.includes('/admin/'))) {
     const text = readFileSync(path.join(ROOT, file), 'utf8');
-    if (!/\((?:p|product) as (?:unknown as )?\{/.test(text)) continue;
+    if (!new RegExp(`\\((?:${PRODUCT_VARS}) as (?:unknown as )?\\{`).test(text)) continue;
     const visit = (n: ts.Node): void => {
       if (ts.isAsExpression(n) && ts.isTypeLiteralNode(n.type)) {
         const inner = ts.isAsExpression(n.expression) ? n.expression.expression : n.expression;
-        if (ts.isIdentifier(inner) && /^(p|product)$/.test(inner.text)) for (const key of memberNames(n.type.members)) out.push({ file, key });
+        if (ts.isIdentifier(inner) && PRODUCT_VARS.split('|').includes(inner.text)) for (const key of memberNames(n.type.members)) out.push({ file, key });
       }
       ts.forEachChild(n, visit);
     };
@@ -86,7 +88,8 @@ const ROW: Row = {
   images: ['https://cdn/a.jpg'],
   videos: ['https://cdn/v.mp4', 'https://www.youtube.com/watch?v=dQw4w9WgXcQ'],
   thumbnail: 'https://cdn/a.jpg',
-  categoryIds: [],
+  // Món khu đã phân loại: API chỉ gửi khoá nhóm khu trên thẻ khi món có danh mục khu.
+  categoryIds: ['cat-zone-food-rau-cu'],
   tags: ['rau'],
   isActive: true,
   isFeatured: false,
@@ -195,7 +198,9 @@ describe('hợp đồng sản phẩm: bên đọc chỉ dùng trường API có 
     const reads = castReads();
     expect(reads.length).toBeGreaterThan(0);
     // `curated` chỉ có trên kệ Bán chạy chọn tay (catalog.service `listCurated`), không có ở thẻ thường.
-    const unserved = reads.filter(({ key }) => key !== 'curated' && !(key in detail) && !(key in card));
+    // Tệp dựng thẻ chỉ nhận dữ liệu thẻ: trường có ở trang chi tiết mà thiếu trên thẻ vẫn là thiếu.
+    const forCard = (file: string) => /card/.test(path.basename(file));
+    const unserved = reads.filter(({ file, key }) => key !== 'curated' && !(key in card) && (forCard(file) || !(key in detail)));
     expect(unserved).toEqual([]);
   });
 

@@ -968,6 +968,14 @@ describe('/san-pham/[slug] — hàng của gian hàng đối tác không dùng �
     expect(c.querySelector('[data-testid="pdp-partner-note"]')!.textContent).toContain('không dùng Điểm Xanh');
   });
 
+  it('chương trình Đặt định kỳ của gian khu đang mở: nút Định kỳ hiện nên lời báo không còn nói "chỉ bán theo giá lẻ"', async () => {
+    api.config = { freeshipThreshold: 199000, subscribeDiscountPct: 0.12, subscribePrograms: { food: { pct: 0.05, weeks: [1, 2] } } };
+    api.product = { ...PRODUCT, fulfilment: 'MERCHANT', subscribeProgram: 'food', fulfiller: { kind: 'MERCHANT', name: 'Chợ Deli', shippingFee: 25000, freeShipFrom: null } };
+    const c = await mount();
+    expect(c.querySelector('[data-testid="pdp-buy-modes"] [data-mode="subscribe"]')).not.toBeNull();
+    expect(c.querySelector('[data-testid="pdp-partner-note"]')!.textContent).toBe('Hàng của gian hàng đối tác không dùng Điểm Xanh.');
+  });
+
   it('hàng Tubu: không có lời báo; gian hàng tạm nghỉ: chỉ có thông báo tạm nghỉ', async () => {
     api.product = { ...PRODUCT, fulfilment: 'TUBU', fulfiller: { kind: 'TUBU', name: 'Tubu Tree', shippingFee: null, freeShipFrom: null } };
     expect((await mount()).querySelector('[data-testid="pdp-partner-note"]')).toBeNull();
