@@ -117,6 +117,20 @@ describe('AddToCart — giỏ khách (cờ bật)', () => {
     expect(guestQty()).toBe(2);
   });
 
+  it('thêm được vào giỏ khách thì bỏ món chờ cũ của chính trang này (nút ở trang đăng nhập không cộng đôi); món chờ của trang khác giữ nguyên', async () => {
+    const pend = (slug: string) => sessionStorage.setItem(PENDING_ADD_KEY, JSON.stringify({ variationId: 'v1', quantity: 1, slug, at: Date.now() }));
+    const { container } = await mount(clientWith(true));
+    pend('mon-khac');
+    await tap(addBtn(container));
+    await wait(450);
+    expect(sessionStorage.getItem(PENDING_ADD_KEY)).not.toBeNull();
+    pend('dau-goi');
+    await tap(addBtn(container));
+    await flush();
+    expect(guestQty()).toBe(2);
+    expect(sessionStorage.getItem(PENDING_ADD_KEY)).toBeNull();
+  });
+
   it('chạm đúp trong cùng một khung hình chỉ thêm một lần', async () => {
     const { container } = await mount(clientWith(true));
     await tap(addBtn(container), addBtn(container));

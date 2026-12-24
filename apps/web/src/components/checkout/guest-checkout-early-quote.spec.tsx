@@ -169,7 +169,7 @@ describe('GuestCheckout: báo giá sớm khi chưa đủ địa chỉ', () => {
     const login = document.querySelectorAll<HTMLAnchorElement>('[data-testid="guest-login-to-order"]');
     expect(login.length).toBeGreaterThan(0);
     expect(login[0]!.textContent).toBe('Đăng nhập để đặt hàng');
-    expect(login[0]!.getAttribute('href')).toBe('/dang-nhap?returnTo=%2Fthanh-toan');
+    expect(login[0]!.getAttribute('href')).toBe('/dang-nhap?returnTo=%2Fthanh-toan%3Fcan-dang-nhap%3D1');
     expect(c.textContent).toContain('Đơn trên 500.000đ cần đăng nhập Zalo để trả tiền khi nhận hàng.');
   });
 

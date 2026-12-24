@@ -376,7 +376,7 @@ describe('/thanh-toan chưa đăng nhập, cờ bật', () => {
     await flush(6);
     const alert = r.container.querySelector('[data-testid="guest-place-error"]');
     expect(alert?.textContent).toContain('Hiện chưa đặt thêm được đơn khi chưa đăng nhập.');
-    expect(byText(alert!, 'a', 'Đăng nhập Zalo')?.getAttribute('href')).toBe('/dang-nhap?returnTo=%2Fthanh-toan');
+    expect(byText(alert!, 'a', 'Đăng nhập Zalo')?.getAttribute('href')).toBe('/dang-nhap?returnTo=%2Fthanh-toan%3Fcan-dang-nhap%3D1');
     expect(m.replace).not.toHaveBeenCalled();
   });
 });

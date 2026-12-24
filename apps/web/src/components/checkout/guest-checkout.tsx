@@ -63,6 +63,8 @@ const NOTE_MAX = 500;
 /** Chờ khách ngừng gõ rồi mới báo giá: mỗi lần báo giá chép giỏ lên máy chủ, và đường báo giá có trần 30 lần/phút mỗi IP. */
 const QUOTE_DEBOUNCE_MS = 600;
 const LOGIN_RETURN = loginHref('/thanh-toan');
+/** Đơn này không đặt được khi chưa đăng nhập: dấu trong nơi quay lại để trang đăng nhập không mời "Mua không cần đăng nhập" (khách sẽ đi vòng tròn). */
+const LOGIN_REQUIRED_RETURN = loginHref('/thanh-toan?can-dang-nhap=1');
 
 type Pay = 'COD' | 'BANK_TRANSFER';
 type Field = 'name' | 'phone' | 'province' | 'ward' | 'street';
@@ -420,7 +422,7 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
   }
 
   const placeButton = (className: string) => loginRequired ? (
-    <Link href={LOGIN_RETURN} data-testid="guest-login-to-order" className={className}>
+    <Link href={LOGIN_REQUIRED_RETURN} data-testid="guest-login-to-order" className={className}>
       {fillWebCopy('guestCart.loginCta')}
     </Link>
   ) : (
@@ -626,7 +628,7 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
                 {loginHint && (
                   <>
                     {' '}
-                    <Link href={LOGIN_RETURN} className="font-semibold underline">
+                    <Link href={LOGIN_REQUIRED_RETURN} className="font-semibold underline">
                       Đăng nhập Zalo
                     </Link>
                   </>

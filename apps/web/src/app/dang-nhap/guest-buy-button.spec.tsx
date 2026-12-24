@@ -57,7 +57,7 @@ afterEach(() => {
 });
 
 describe('/dang-nhap: lối mua không cần đăng nhập', () => {
-  it.each(['/gio-hang', '/thanh-toan', '/thanh-toan?x=1'])('tới từ %s, giỏ còn món: bấm thì về thanh toán, giỏ còn nguyên', async (from) => {
+  it.each(['/gio-hang', '/thanh-toan'])('tới từ %s, giỏ còn món: bấm thì về thanh toán, giỏ còn nguyên', async (from) => {
     addGuestLine({ variationId: 'v1', slug: 'dau-goi', quantity: 2 });
     const c = await open(from);
     expect(button(c)!.className).toBe(`${ui.btnSecondary} w-full`);
@@ -84,6 +84,17 @@ describe('/dang-nhap: lối mua không cần đăng nhập', () => {
     click(b);
     expect(cart()).toEqual([['v2', 'dau-goi', 3]]);
     expect(mocks.replace.mock.calls.every(([to]) => to === '/thanh-toan')).toBe(true);
+  });
+
+  it('món chờ quá hạn lúc trang còn mở, giỏ có món khác: về trang món, không mở thanh toán thiếu món', async () => {
+    addGuestLine({ variationId: 'y1', slug: 'mon-khac', quantity: 1 });
+    rememberPendingAdd({ variationId: 'v2', quantity: 1, slug: 'dau-goi' });
+    const c = await open('/san-pham/dau-goi');
+    const late = Date.now() + 31 * 60_000;
+    vi.spyOn(Date, 'now').mockReturnValue(late);
+    click(button(c)!);
+    expect(mocks.replace.mock.calls).toEqual([['/san-pham/dau-goi']]);
+    expect(cart()).toEqual([['y1', 'mon-khac', 1]]);
   });
 
   it('giỏ đã có đủ số còn hàng của món: không vượt tồn, vẫn sang thanh toán', async () => {
@@ -131,6 +142,7 @@ describe('/dang-nhap: lối mua không cần đăng nhập', () => {
 
   it.each([
     ['tự mở trang đăng nhập', undefined],
+    ['thanh toán báo đơn này phải đăng nhập', '/thanh-toan?can-dang-nhap=1'],
     ['tới từ tài khoản', '/tai-khoan'],
     ['tới từ trang chuyển khoản của đơn đã đặt', '/thanh-toan/chuyen-khoan/TUBU1'],
     ['nơi quay lại ngoài site', 'https://evil.com/gio-hang'],

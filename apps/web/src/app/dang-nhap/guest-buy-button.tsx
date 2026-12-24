@@ -37,7 +37,8 @@ export function GuestBuyButton({ returnTo, config }: { returnTo: string | null; 
   const isGuest = phase === 'guest';
   // Giữ kết quả lúc mở trang: bấm xong món chờ bị xoá nhưng nút không được biến mất trước khi trang thanh toán hiện ra.
   const hasPending = useMemo(() => isGuest && slug !== null && peekPendingAdd(slug) !== null, [isGuest, slug]);
-  const fromCart = /^\/(?:gio-hang|thanh-toan)(?:[?#]|$)/.test(returnTo ?? '');
+  // Đúng đường dẫn trần: `/thanh-toan?can-dang-nhap=1` là đơn bắt buộc đăng nhập.
+  const fromCart = returnTo === '/gio-hang' || returnTo === '/thanh-toan';
 
   if (!isGuest || !guestCheckoutOn(config) || !guestCartOn(config)) return null;
   if (!(fromCart ? lines.length > 0 : hasPending)) return null;
@@ -54,8 +55,9 @@ export function GuestBuyButton({ returnTo, config }: { returnTo: string | null; 
       }
       clearPendingAdd();
     }
-    // Món chờ quá hạn trong lúc trang mở: về trang món thay vì mở thanh toán trống.
-    router.replace(readGuestCart().length > 0 ? '/thanh-toan' : (returnTo ?? '/gio-hang'));
+    // Món chờ quá hạn trong lúc trang mở: về trang món thay vì mở thanh toán thiếu món.
+    const ready = readGuestCart().some((l) => slug === null || l.slug === slug);
+    router.replace(ready ? '/thanh-toan' : (returnTo ?? '/gio-hang'));
   };
 
   return (
