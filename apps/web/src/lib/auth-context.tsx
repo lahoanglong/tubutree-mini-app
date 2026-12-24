@@ -290,7 +290,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const handleCallback = useCallback(async (code: string, state: string | null) => {
     const attempt = takeZaloAttempt(state);
-    if (!attempt) {
+    if (!attempt || attempt.link !== null) {
       // Chỉ gỡ 'loading' (nếu không các trang khác chờ mãi); phiên đang có vẫn giữ nguyên.
       setStatus((s) => (s === 'loading' ? 'idle' : s));
       throw new Error('Phiên đăng nhập không hợp lệ hoặc đã hết hạn. Đăng nhập lại để tiếp tục.');
@@ -301,7 +301,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // Giữ nguyên phiên đang có (không qua 'loading'): khách vẫn là chính tài khoản Email đó, chỉ nhận cặp token mới mang Zalo ID.
   const completeZaloLink = useCallback(async (code: string, state: string | null): Promise<ZaloLinkOutcome> => {
     const attempt = takeZaloAttempt(state);
-    if (!attempt) {
+    if (!attempt || attempt.link === null) {
       throw new Error('Phiên xác minh không hợp lệ hoặc đã hết hạn. Bạn bấm "Xác minh bằng Zalo" lại nhé.');
     }
     const res = await apiFetch<LoginResponse & { zaloLink: ZaloLinkOutcome }>('/auth/link-zalo', {

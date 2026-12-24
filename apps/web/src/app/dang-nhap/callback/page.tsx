@@ -37,7 +37,8 @@ function CallbackInner() {
   const params = useSearchParams();
   const { handleCallback, completeZaloLink, initialized, status, user } = useAuth();
   const [failure, setFailure] = useState<LoginFailure | null>(null);
-  const [linking, setLinking] = useState(false);
+  // Khác null: đang gắn Zalo cho tài khoản Email; giá trị là trang có ô xác minh, nơi khách quay về để thử lại.
+  const [linkBack, setLinkBack] = useState<string | null>(null);
   const ran = useRef(false);
 
   useEffect(() => {
@@ -54,8 +55,11 @@ function CallbackInner() {
     } else if (!code && !peekReturnTo()) {
       rememberReturnTo(pendingZaloLogin()?.to);
     }
+    // State lạ là một địa chỉ cũ được mở lại: không dọn lượt đang chờ ở tab khác.
+    const ownsPending = fresh !== null || !state;
     // Trang nhận mã bị tải lại hay mở lần hai sau khi lượt này đã xong: khách đã đăng nhập thì đi tiếp, không báo "Phiên không hợp lệ".
-    if (code && !fresh && zaloLinkIntentUser() === null && hasSessionMarker()) {
+    const linkUserId = fresh ? fresh.link : zaloLinkIntentUser();
+    if (code && !fresh && linkUserId === null && hasSessionMarker()) {
       if (!initialized) return;
       if (status === 'authenticated') {
         ran.current = true;
@@ -64,17 +68,16 @@ function CallbackInner() {
       }
     }
     // Lượt "Xác minh bằng Zalo" của tài khoản Email (W75-01): cần phiên Email đã khôi phục xong mới gọi API gắn.
-    const linkUserId = zaloLinkIntentUser();
     const link = linkUserId !== null;
     if (link && !initialized) {
-      setLinking(true);
+      setLinkBack(peekReturnTo() ?? ZALO_VERIFY_PATH);
       return;
     }
     ran.current = true;
     if (link) {
-      setLinking(true);
       clearZaloLinkIntent();
       const back = takeReturnTo() ?? ZALO_VERIFY_PATH;
+      setLinkBack(back);
       // Phiên Email đã hết: trang hồ sơ chỉ còn màn đăng nhập, không có ô nào đọc lời báo; đăng nhập lại rồi về đúng ô xác minh.
       if (status !== 'authenticated') {
         router.replace(loginHref(back));
@@ -83,7 +86,7 @@ function CallbackInner() {
       // Mọi kết quả về lại trang hồ sơ, ô xác minh đọc lời báo; không dùng màn "Đăng nhập lại" vì khách vẫn đang đăng nhập.
       const finish = (result: ZaloLinkResult, reason?: ZaloLoginFailReason) => {
         trackZaloLogin(result.kind === 'linked' ? 'ok' : 'error', { link: true, to: back, reason });
-        settleZaloAttempts();
+        if (ownsPending) settleZaloAttempts();
         if (result.kind !== 'linked') console.warn('[xac-minh-zalo] chưa gắn được Zalo', result);
         saveZaloLinkResult(result);
         router.replace(back);
@@ -100,8 +103,7 @@ function CallbackInner() {
     }
     const trackEnd = (step: 'ok' | 'error', reason?: ZaloLoginFailReason) => {
       trackZaloLogin(step, { link: false, to: peekReturnTo(), reason });
-      // State lạ là một địa chỉ cũ được mở lại: lượt đang chờ ở tab khác vẫn còn dùng được.
-      if (reason !== 'state') settleZaloAttempts();
+      if (ownsPending) settleZaloAttempts();
     };
     const fail = (reason: ZaloLoginFailReason, message: string, detail?: unknown, transient = false) => {
       trackEnd('error', reason);
@@ -136,10 +138,10 @@ function CallbackInner() {
         trackPurchase('login_completed', { from: routeTemplate(to) });
         router.replace(to);
       })
-      .catch((e) => (isZaloNotApproved(e) ? toEmailLogin(e) : fail(!fresh ? 'state' : e instanceof NetworkError ? 'network' : 'exchange', loginFailureMessage(e), e, isTransientLoginFailure(e))));
+      .catch((e) => (isZaloNotApproved(e) ? toEmailLogin(e) : fail(!fresh ? 'state' : e instanceof NetworkError ? 'network' : 'exchange', attempt?.used ? 'Đăng nhập Zalo chưa xong. Đăng nhập lại để tiếp tục.' : loginFailureMessage(e), e, isTransientLoginFailure(e))));
   }, [params, handleCallback, completeZaloLink, router, initialized, status, user]);
 
-  return <LoginCompletionScreen failure={failure} pendingTitle={linking ? zaloVerifyCopy.working : undefined} />;
+  return <LoginCompletionScreen failure={failure} pendingTitle={linkBack ? zaloVerifyCopy.working : undefined} slowHref={linkBack ?? undefined} />;
 }
 
 export default function CallbackPage() {

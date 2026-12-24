@@ -23,15 +23,15 @@ export function loginFailure(message: string, detail?: unknown, transient = fals
   return { message, retryHref: loginHref(takeReturnTo()), transient };
 }
 
-/** Màn chờ "Đang đăng nhập…" hoặc màn lỗi, dùng chung cho trang nhận mã Zalo và Google. */
-export function LoginCompletionScreen({ failure, pendingTitle }: { failure: LoginFailure | null; pendingTitle?: string }) {
+/** Màn chờ "Đang đăng nhập…" hoặc màn lỗi, dùng chung cho trang nhận mã Zalo và Google. `slowHref`: nơi thử lại khi không phải trang đăng nhập. */
+export function LoginCompletionScreen({ failure, pendingTitle, slowHref }: { failure: LoginFailure | null; pendingTitle?: string; slowHref?: string }) {
   const waiting = failure === null;
   const [retryHref, setRetryHref] = useState<string | null>(null);
   useEffect(() => {
     if (!waiting) return;
-    const t = setTimeout(() => setRetryHref(loginHref(peekReturnTo())), LOGIN_SLOW_MS);
+    const t = setTimeout(() => setRetryHref(slowHref ?? loginHref(peekReturnTo())), LOGIN_SLOW_MS);
     return () => clearTimeout(t);
-  }, [waiting]);
+  }, [waiting, slowHref]);
   return (
     <main className="mx-auto flex min-h-[60vh] max-w-md flex-col items-center justify-center px-6 py-10 text-center">
       {failure ? (

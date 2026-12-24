@@ -1275,6 +1275,55 @@ describe('Vòng Zalo bị đứt giữa chừng (-14007, 24/12)', () => {
     act(() => void vi.advanceTimersByTime(5_000));
     expect(retryBox(container)?.textContent).toContain('Zalo mở hơi lâu.');
     expect((byText(container, 'button', 'Thử lại') as HTMLButtonElement).disabled).toBe(false);
+    click(byText(container, 'button', 'Thử lại'));
+    expect((byText(container, 'button', 'Đang chuyển tới Zalo…') as HTMLButtonElement).disabled).toBe(true);
+    act(() => void vi.advanceTimersByTime(5_000));
+    expect((byText(container, 'button', 'Thử lại') as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it('máy đang nhớ Zalo chưa duyệt mà khách vẫn thử rồi bấm lùi: vẫn có lời báo, vẫn một nút Zalo', async () => {
+    mocks.config.mockResolvedValue({ emailLoginConfigured: true, loginZaloFirst: true });
+    rememberZaloUnavailable();
+    attempt();
+    const { container } = mount(<LoginPage />);
+    await flush();
+    expect(retryBox(container)?.textContent).toContain('Đăng nhập Zalo chưa xong.');
+    expect(Array.from(container.querySelectorAll('button')).filter((b) => /Zalo|Thử lại/.test(b.textContent ?? ''))).toHaveLength(1);
+  });
+
+  it('gắn Zalo cho tài khoản Email quá 5 giây: Thử lại về trang có ô xác minh, không sang trang đăng nhập', async () => {
+    attempt({ link: 'u-mail', to: '/tai-khoan/ho-so#xac-minh-zalo' });
+    mocks.auth = { ...mocks.auth, status: 'authenticated', user: { id: 'u-mail' } };
+    mocks.auth.completeZaloLink.mockReturnValue(new Promise(() => undefined));
+    mocks.search = new URLSearchParams({ code: 'c', state: 's1' });
+    vi.useFakeTimers();
+    const { container } = mount(<CallbackPage />);
+    act(() => void vi.advanceTimersByTime(5_000));
+    expect(mocks.auth.completeZaloLink).toHaveBeenCalledWith('c', 's1');
+    expect(byText(container, 'a', 'Thử lại')?.getAttribute('href')).toBe('/tai-khoan/ho-so#xac-minh-zalo');
+  });
+
+  it('lượt gắn Zalo không bao giờ thành đăng nhập, kể cả khi sessionStorage không ghi được', async () => {
+    attempt({ link: 'u-mail' });
+    const real = Storage.prototype.setItem;
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, k: string, v: string) {
+      if (this === sessionStorage) throw new DOMException('quota');
+      real.call(this, k, v);
+    });
+    mocks.auth = { ...mocks.auth, status: 'authenticated', user: { id: 'u-mail' } };
+    mocks.search = new URLSearchParams({ code: 'c', state: 's1' });
+    mount(<CallbackPage />);
+    await flush();
+    expect(mocks.auth.handleCallback).not.toHaveBeenCalled();
+    expect(mocks.auth.completeZaloLink).toHaveBeenCalledWith('c', 's1');
+  });
+
+  it('mở lại địa chỉ lỗi cũ ở tab khác: không dọn lượt đang chờ', async () => {
+    attempt({ state: 's2' });
+    mocks.search = new URLSearchParams({ error: 'access_denied', state: 's-cu' });
+    mount(<CallbackPage />);
+    await flush();
+    expect(pendingZaloLogin()?.state).toBe('s2');
   });
 
   it('Zalo trả về ở tab mới (sessionStorage trống): vẫn đổi mã và về đúng /quay-qua', async () => {
