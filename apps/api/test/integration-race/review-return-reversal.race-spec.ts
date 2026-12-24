@@ -14,7 +14,7 @@ import { OrderReturnsService } from '../../src/modules/orders/order-returns.serv
 import { ReviewsService } from '../../src/modules/reviews/reviews.service';
 import { FlashSaleService } from '../../src/modules/flash-sale/flash-sale.service';
 import { CouponsService } from '../../src/modules/coupons/coupons.service';
-import { createOrder, createUser, randCode, setConfig, summarize, warmPool } from './helpers';
+import { createOrder, createRealUser, randCode, setConfig, summarize, warmPool } from './helpers';
 
 const UNIT = 100_000;
 const PHOTO = ['https://res.cloudinary.com/it/review.jpg'];
@@ -64,7 +64,7 @@ describe('Trả hàng thu hồi điểm thưởng đánh giá (real Postgres)', 
     returns = moduleRef.get(OrderReturnsService);
     await setConfig(prisma, 'returns.window_days', 7);
     await setConfig(prisma, 'loyalty.point_expire_months', 12);
-    admin = await createUser(prisma, { role: 'ADMIN' });
+    admin = await createRealUser(prisma, { role: 'ADMIN' });
   });
 
   afterEach(async () => {
@@ -87,7 +87,7 @@ describe('Trả hàng thu hồi điểm thưởng đánh giá (real Postgres)', 
 
   /** Khách đã đánh giá có ảnh sản phẩm của đơn COD đã giao: A mua 2 chai, B mua 1 chai; điểm thưởng 10.000 mỗi đánh giá (B bỏ qua nếu reviewB=false). */
   async function setup(opts: { reviewA?: boolean; reviewB?: boolean } = {}) {
-    const user = await createUser(prisma);
+    const user = await createRealUser(prisma);
     touched.push(user.id);
     const tag = randCode(8);
     const a = await product(`${tag}A`);

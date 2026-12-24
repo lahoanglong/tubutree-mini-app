@@ -255,7 +255,7 @@ export async function moveAccountRows(tx: Tx, gid: string, tid: string): Promise
        AND EXISTS (SELECT 1 FROM "flash_sale_purchases" t WHERE t."userId" = ${tid} AND t."flashSaleItemId" = g."flashSaleItemId")`;
   await tx.flashSalePurchase.updateMany({ where: { userId: gid }, data: { userId: tid } });
   await tx.$executeRaw`
-    UPDATE "reviews" g SET "userId" = ${tid}
+    UPDATE "reviews" g SET "userId" = ${tid}, "guestAuthorName" = NULL
      WHERE g."userId" = ${gid}
        AND NOT EXISTS (SELECT 1 FROM "reviews" t
                         WHERE t."userId" = ${tid} AND t."productId" = g."productId" AND t."orderId" = g."orderId")`;

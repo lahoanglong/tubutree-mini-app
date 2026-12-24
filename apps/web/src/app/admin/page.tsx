@@ -12,7 +12,6 @@ import {
   type InvoiceFilter,
   type OrderListExtra,
   getOpsAccess,
-  type InboxKey,
   type OpsInbox,
   OPS_INBOX_QUERY_KEY,
   getPosCreditEnabled,
@@ -27,7 +26,7 @@ import { AccountDeletionPanel } from '@/components/admin/account-deletion-panel'
 import { AccountMergePanel } from '@/components/admin/account-merge-panel';
 import { reportSectionsFor } from '@/components/admin/report-sections';
 import { AdminNav } from '@/components/admin/admin-nav';
-import { InboxBadge, OpsInboxTab, type TodayStatKey } from '@/components/admin/ops-inbox-tab';
+import { InboxBadge, OpsInboxTab, type TabInboxKey, type TodayStatKey } from '@/components/admin/ops-inbox-tab';
 import { seedDealerClaimFilter, seedPayoutFilter } from '@/components/admin/inbox-filter-seeds';
 import { OpsInboxPoller } from '@/components/admin/use-ops-inbox';
 import { vnTodayKey } from '@/lib/admin-reports';
@@ -179,6 +178,7 @@ export default function AdminPage() {
   const [productsSeed, setProductsSeed] = useState<{ n: number; view: 'missingImage' | 'uncategorized' } | null>(null);
   const [storefrontSeed, setStorefrontSeed] = useState(0);
   const [deletionSeed, setDeletionSeed] = useState(0);
+  const [partnerFailedSeed, setPartnerFailedSeed] = useState(0);
   const [reportsSeed, setReportsSeed] = useState(0);
   const [externalSeed, setExternalSeed] = useState<ExternalClaimsSeed | null>(null);
   const [communitySeed, setCommunitySeed] = useState<{ view: CommunityView; n: number } | null>(null);
@@ -250,6 +250,7 @@ export default function AdminPage() {
     setConsignmentSeed(0);
     setExternalSeed(null);
     setDeletionSeed(0);
+    setPartnerFailedSeed(0);
     setReportsSeed(0);
     // Tab Chi trả / Yêu cầu thưởng tải lười: đổi sang mục khác trước khi chúng nạp xong thì bộ lọc đã gieo không được kẹt tới lần mở sau.
     if (t !== 'payouts') seedPayoutFilter(null);
@@ -320,7 +321,11 @@ export default function AdminPage() {
     }
     return setTab('users');
   };
-  const openInbox = (k: InboxKey) => {
+  const openInbox = (k: TabInboxKey) => {
+    if (k === 'partnerPushFailed') {
+      setTab('opsHealth');
+      return setPartnerFailedSeed(Date.now());
+    }
     if (k === 'externalPoints') {
       // Thẻ cộng nhiều phần: mở phần có việc đầu tiên (đọc từ số liệu thẻ vừa hiển thị); không biết thì giữ mặc định "Chờ duyệt".
       const parts = qc.getQueryData<OpsInbox>(OPS_INBOX_QUERY_KEY)?.items.find((i) => i.key === 'externalPoints')?.parts;
@@ -385,7 +390,8 @@ export default function AdminPage() {
     }
     const target: Record<
       Exclude<
-        InboxKey,
+        TabInboxKey,
+        | 'partnerPushFailed'
         | 'ordersToPack'
         | 'pancakeAttention'
         | 'pancakeUnsynced'
@@ -484,7 +490,7 @@ export default function AdminPage() {
             if (isTabKey(k)) preloadTab(k);
           }}
           summaryBadge={<InboxBadge tab="inbox" enabled={allowed.has('inbox')} />}
-          badge={(k) => (!isTabKey(k) ? null : k === 'customerRefunds' ? <CustomerRefundsPendingBadge /> : <InboxBadge tab={k} enabled={allowed.has('inbox')} />)}
+          badge={(k) => (!isTabKey(k) && k !== 'guide' ? null : k === 'customerRefunds' ? <CustomerRefundsPendingBadge /> : <InboxBadge tab={k} enabled={allowed.has('inbox')} />)}
         />
         <div className="mt-4 min-w-0 flex-1 lg:mt-0">
           <TabErrorBoundary key={active} tabLabel={TABS.find((t) => t.k === active)?.label ?? ''} onGoHome={!allowed.has('inbox') || active === 'inbox' ? undefined : () => setTab('inbox')}>
@@ -548,7 +554,7 @@ export default function AdminPage() {
           {active === 'subscriptions' && <SubscriptionsTab />}
           {active === 'waste' && <WasteTab key={wasteSeed?.n ?? 0} isAdmin={isAdmin} seed={wasteSeed} canFulfil={isAdmin || (accessQ.data?.staffPermissions ?? []).includes('KHO')} />}
           {active === 'config' && <ConfigTab onOpenSupportChat={allowed.has('supportChat') ? () => setTab('supportChat') : undefined} />}
-          {active === 'opsHealth' && <OpsHealthTab onOpenOrder={openOrderByCode} isAdmin={isAdmin} />}
+          {active === 'opsHealth' && <OpsHealthTab key={partnerFailedSeed} onOpenOrder={openOrderByCode} isAdmin={isAdmin} partnerFailedFirst={partnerFailedSeed > 0} />}
           {active === 'opsHealth' && <MssConnectionCard />}
           {active === 'opsHealth' && isAdmin && <MssOrderEventsCard />}
           {active === 'opsHealth' && isAdmin && <MssCatalogCard />}

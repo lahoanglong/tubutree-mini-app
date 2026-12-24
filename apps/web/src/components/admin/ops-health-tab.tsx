@@ -329,7 +329,8 @@ export const CRON_JOB_LABELS: Record<string, string> = {
   'ZnsStuckLogCron.expireStaleRetryingZnsLogs': 'Đóng tin ZNS chờ gửi lại quá 24 giờ thành thất bại, ca đang chờ đối soát tay thì báo Sentry',
 };
 
-export function OpsHealthTab({ onOpenOrder, isAdmin = true }: { onOpenOrder?: (code: string) => void; isAdmin?: boolean }) {
+/** `partnerFailedFirst`: mở từ thẻ "Đơn đối tác đẩy lỗi" ở Hôm nay, danh sách đó đứng đầu để phần sức khoẻ tải sau không đẩy nó khỏi màn hình. */
+export function OpsHealthTab({ onOpenOrder, isAdmin = true, partnerFailedFirst = false }: { onOpenOrder?: (code: string) => void; isAdmin?: boolean; partnerFailedFirst?: boolean }) {
   const qc = useQueryClient();
   const { confirm, dialog } = useConfirm();
   const [msg, setMsg] = useState<{ tone: 'success' | 'warning' | 'danger'; text: string } | null>(null);
@@ -439,6 +440,7 @@ export function OpsHealthTab({ onOpenOrder, isAdmin = true }: { onOpenOrder?: (c
           Làm mới
         </button>
       </div>
+      {isAdmin && partnerFailedFirst && <PartnerB2cFailedOrdersCard focus />}
       {q.isLoading && <p className="text-sm text-stone-500">Đang kiểm tra…</p>}
       {q.isError && <LoadError onRetry={() => void q.refetch()} retrying={q.isFetching}>Không tải được tình trạng hệ thống.</LoadError>}
       {msg && (
@@ -461,7 +463,7 @@ export function OpsHealthTab({ onOpenOrder, isAdmin = true }: { onOpenOrder?: (c
         />
       )}
 
-      {isAdmin && <PartnerB2cFailedOrdersCard />}
+      {isAdmin && !partnerFailedFirst && <PartnerB2cFailedOrdersCard />}
 
       {isAdmin && <ClientVitalsCard />}
 

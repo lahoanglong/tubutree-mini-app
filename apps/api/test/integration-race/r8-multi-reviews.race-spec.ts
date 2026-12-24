@@ -8,7 +8,7 @@ import { AnalyticsEventsService } from '../../src/modules/analytics/analytics-ev
 import { LoyaltyService } from '../../src/modules/loyalty/loyalty.service';
 import { ReviewsService } from '../../src/modules/reviews/reviews.service';
 import { orderLineReviews, pendingReviewCounts } from '../../src/modules/reviews/review-eligibility';
-import { barrierOnFirstCalls, createOrder, createUser, randCode, summarize, warmPool } from './helpers';
+import { barrierOnFirstCalls, createOrder, createRealUser, randCode, summarize, warmPool } from './helpers';
 
 /**
  * Mỗi lần mua một đánh giá: khách mua lại viết được đánh giá mới cho đơn sau, nhưng Điểm Xanh chỉ thưởng cho đánh giá đầu
@@ -95,7 +95,7 @@ describe('Review: mỗi lần mua một đánh giá, thưởng một lần cho m
 
   /** Khách đã nhận `n` đơn có sản phẩm, đơn nhận sớm hơn đứng trước. */
   async function buyerWithOrders(variationId: string, n: number) {
-    const u = await createUser(prisma);
+    const u = await createRealUser(prisma);
     const orders = [];
     for (let i = 0; i < n; i++) {
       orders.push(
@@ -346,7 +346,7 @@ describe('Review: mỗi lần mua một đánh giá, thưởng một lần cho m
 
   it('đơn không tính là lần mua của khách (CTV lên hộ, đơn đại lý, chưa giao, đơn người khác) → không viết được, không đếm', async () => {
     const { p, v } = await product();
-    const u = await createUser(prisma);
+    const u = await createRealUser(prisma);
     const placed = await createOrder(prisma, { userId: u.id, status: 'DELIVERED', placedForCustomer: true, items: line(v.id) });
     const dealer = await createOrder(prisma, { userId: u.id, type: 'DEALER', status: 'DELIVERED', items: line(v.id) });
     const shipping = await createOrder(prisma, { userId: u.id, status: 'SHIPPING', items: line(v.id) });
@@ -368,7 +368,7 @@ describe('Review: mỗi lần mua một đánh giá, thưởng một lần cho m
   it('chi tiết đơn: từng dòng biết đã có đánh giá của ĐƠN NÀY chưa (đánh giá ở đơn khác không tính)', async () => {
     const a = await product();
     const b = await product();
-    const u = await createUser(prisma);
+    const u = await createRealUser(prisma);
     const both = { create: [...line(a.v.id).create, ...line(b.v.id).create] };
     const first = await createOrder(prisma, { userId: u.id, status: 'DELIVERED', items: both });
     const again = await createOrder(prisma, { userId: u.id, status: 'DELIVERED', items: both });
@@ -398,7 +398,7 @@ describe('Review: mỗi lần mua một đánh giá, thưởng một lần cho m
   it('chi tiết đơn khớp số "Đánh giá (n SP)": món đã trả thôi mời viết, refundDone theo khoản hoàn đã xong', async () => {
     const a = await product();
     const b = await product();
-    const u = await createUser(prisma);
+    const u = await createRealUser(prisma);
     const order = await createOrder(prisma, {
       userId: u.id,
       status: 'DELIVERED',

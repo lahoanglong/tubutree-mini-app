@@ -6,11 +6,15 @@ import GuideAdminPage from './page';
 const auth = vi.hoisted(() => ({ value: { user: { role: 'ADMIN' } as { role: string } | null, status: 'authenticated', initialized: true } }));
 vi.mock('@/lib/auth-context', () => ({ useAuth: () => auth.value }));
 vi.mock('@/components/admin/articles-card', () => ({
-  ArticlesCard: ({ role, openId, onDirtyChange }: { role: string; openId?: string | null; onDirtyChange?: (dirty: boolean) => void }) => (
-    <div data-testid="articles-card" data-role={role} data-open={openId ?? ''}>
+  ArticlesCard: ({ role, openId, initialReviewOnly, onDirtyChange }: { role: string; openId?: string | null; initialReviewOnly?: boolean; onDirtyChange?: (dirty: boolean) => void }) => (
+    <div data-testid="articles-card" data-role={role} data-open={openId ?? ''} data-review={String(initialReviewOnly ?? false)}>
       <button type="button" onClick={() => onDirtyChange?.(true)}>
         gõ dở
       </button>
+      <div data-inert-links="">
+        {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- cần thẻ a trần để thử trình bắt link của trang, không cần router */}
+        <a href="/cam-nang/chu-de/me-va-be">link trong bản xem trước</a>
+      </div>
     </div>
   ),
 }));
@@ -70,6 +74,16 @@ describe('/admin/cam-nang: bài đang soạn dở', () => {
     expect(push).toHaveBeenCalledWith('/admin');
   });
 
+  it('link trong bản xem trước không rời trang nên không hỏi bỏ thay đổi', async () => {
+    push.mockClear();
+    const { c } = await mount();
+    click(byText(c, 'button', 'gõ dở'));
+    click(c.querySelector('[data-inert-links] a'));
+    await flush();
+    expect(confirmDialog()).toBeNull();
+    expect(push).not.toHaveBeenCalled();
+  });
+
   it('link ngoài trang này như "Về cửa hàng" ở thanh đầu cũng hỏi; link mở tab mới và khi chưa gõ gì thì không', async () => {
     push.mockClear();
     const { c } = await mount();
@@ -96,6 +110,33 @@ describe('/admin/cam-nang: bài đang soạn dở', () => {
     answerConfirm(true);
     await flush();
     expect(push).toHaveBeenCalledWith('/');
+  });
+});
+
+describe('/admin/cam-nang: mở từ thẻ ở Hôm nay', () => {
+  afterEach(() => window.history.replaceState(null, '', '/'));
+
+  it('?xem=bai-cho-duyet mở danh sách bài đã lọc chờ duyệt; đổi tab rồi quay lại thì hiện đủ bài', async () => {
+    window.history.replaceState(null, '', '/admin/cam-nang?xem=bai-cho-duyet');
+    const { c } = await mount();
+    expect(c.querySelector('[data-testid="articles-card"]')?.getAttribute('data-review')).toBe('true');
+    click(byText(c, 'button', 'Bình luận'));
+    click(byText(c, 'button', 'Bài viết'));
+    await flush();
+    expect(c.querySelector('[data-testid="articles-card"]')?.getAttribute('data-review')).toBe('false');
+    expect(window.location.search).toBe('');
+  });
+
+  it('?xem=binh-luan-cho-duyet mở tab Bình luận', async () => {
+    window.history.replaceState(null, '', '/admin/cam-nang?xem=binh-luan-cho-duyet');
+    const { c } = await mount();
+    expect(c.querySelector('[data-testid="comments-card"]')).not.toBeNull();
+  });
+
+  it('giá trị lạ thì mở như thường', async () => {
+    window.history.replaceState(null, '', '/admin/cam-nang?xem=la');
+    const { c } = await mount();
+    expect(c.querySelector('[data-testid="articles-card"]')?.getAttribute('data-review')).toBe('false');
   });
 });
 

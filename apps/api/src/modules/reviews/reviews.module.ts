@@ -8,5 +8,6 @@ import { ReviewShopReplyService } from './review-shop-reply.service';
 @Module({
   controllers: [ReviewsController],
   providers: [ReviewsService, ReviewReminderService, ReviewHelpfulService, ReviewShopReplyService],
+  exports: [ReviewsService],
 })
 export class ReviewsModule {}

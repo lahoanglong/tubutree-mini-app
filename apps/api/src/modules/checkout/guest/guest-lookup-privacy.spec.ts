@@ -52,6 +52,7 @@ function service(
     gate?: { enabled: boolean; open: boolean; rolloutPct: number };
     friendRow?: { id: string } | null;
     bankTransfer?: { getBankQr: jest.Mock };
+    reviewsOn?: boolean;
   } = {},
 ) {
   const order = { orderZaloConsent: null, ...ORDER, ...opts.order };
@@ -66,13 +67,23 @@ function service(
     },
     orderItem: {
       findMany: jest.fn().mockResolvedValue([
-        { productName: 'Dầu gội', variationName: 'Chai 500ml', quantity: 2, unitPrice: 120_000, total: 240_000, isGift: false, note: 'x' },
+        { id: 'it1', variationId: 'v1', productName: 'Dầu gội', variationName: 'Chai 500ml', quantity: 2, unitPrice: 120_000, total: 240_000, isGift: false, note: 'x' },
       ]),
     },
+    variation: {
+      findMany: jest.fn().mockResolvedValue([{ id: 'v1', productId: 'p1', product: { slug: 'dau-goi', isActive: true, approvalStatus: 'APPROVED' } }]),
+    },
+    returnRequestItem: { findMany: jest.fn().mockResolvedValue([]) },
+    review: { findMany: jest.fn().mockResolvedValue([]) },
     user: { findUnique: jest.fn().mockResolvedValue({ phone: null, zaloId: 'guest_abc', mergedIntoId: null }) },
     paymentAttempt: { count: jest.fn().mockResolvedValue(0) },
   };
-  const config = { get: jest.fn(async (_key: string, fallback: unknown) => (_key === 'web.guest_checkout_enabled' ? true : fallback)) };
+  const config = {
+    get: jest.fn(async (_key: string, fallback: unknown) => {
+      if (_key === 'web.guest_checkout_enabled') return true;
+      return _key === 'reviews.guest_order_enabled' ? (opts.reviewsOn ?? fallback) : fallback;
+    }),
+  };
   const env = { get: jest.fn(() => 'test-jwt-access-secret-test-jwt-access-secret') };
   const none = {} as never;
   const mss = opts.gate ? ({ gate: () => opts.gate } as never) : undefined;
@@ -135,6 +146,29 @@ describe('bản xem đơn khách (/don) không lộ dữ liệu cá nhân', () =
     expect(res.trackPath).toBe(`/don/${ORDER.code}#k=${res.trackingKey}`);
     expect(res.trackingKey).not.toBe(KEY);
     expectNoPii(res);
+  });
+});
+
+describe('reviews: món đánh giá được ở /don', () => {
+  const DELIVERED = { status: 'DELIVERED', type: 'RETAIL', placedForCustomer: false } as Partial<typeof ORDER>;
+
+  it('cờ tắt: đơn đã giao vẫn đúng danh sách trường cũ, không đọc bảng đánh giá', async () => {
+    const { svc, prisma } = service({ order: DELIVERED });
+    expect(Object.keys(await svc.track(ORDER.code, KEY)).sort()).toEqual(TRACK_FIELDS);
+    expect(prisma.review.findMany).not.toHaveBeenCalled();
+  });
+
+  it('cờ bật, đơn chưa giao: không có trường reviews', async () => {
+    const { svc } = service({ reviewsOn: true });
+    expect(Object.keys(await svc.track(ORDER.code, KEY)).sort()).toEqual(TRACK_FIELDS);
+  });
+
+  it('cờ bật, đơn đã giao: chỉ thêm slug, tên món và trạng thái', async () => {
+    const { svc } = service({ order: DELIVERED, reviewsOn: true });
+    const view = await svc.track(ORDER.code, KEY);
+    expect(Object.keys(view).sort()).toEqual([...TRACK_FIELDS, 'reviews'].sort());
+    expect(view.reviews).toEqual([{ slug: 'dau-goi', productName: 'Dầu gội', state: 'OPEN' }]);
+    expectNoPii(view);
   });
 });
 

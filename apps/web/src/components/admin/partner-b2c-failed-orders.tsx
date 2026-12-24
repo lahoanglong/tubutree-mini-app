@@ -1,10 +1,11 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ackPartnerB2cOrder,
   getPartnerB2cFailedOrders,
+  invalidateInbox,
   retryPartnerB2cOrder,
   type PartnerB2cFailedOrder,
 } from '@/lib/admin-client';
@@ -42,8 +43,12 @@ function reasonText(reason: string): string {
  * Đơn Chợ Deli ERP "Đối tác B2C" gửi hỏng hoặc chưa rõ kết quả (cờ PARTNER_B2C_ORDER_WEBHOOK_ENABLED). Admin xem lý do, bấm "Thử lại" (xếp lại job hỏng)
  * hoặc "Đã kiểm tay" (đã tự xử lý bên ERP: bộ quét thôi nhặt và báo đơn này).
  */
-export function PartnerB2cFailedOrdersCard() {
+export function PartnerB2cFailedOrdersCard({ focus = false }: { focus?: boolean }) {
   const qc = useQueryClient();
+  const sectionRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (focus) sectionRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+  }, [focus]);
   const { confirm, dialog } = useConfirm();
   const [msg, setMsg] = useState<{ tone: 'success' | 'danger'; text: string } | null>(null);
   const q = useQuery({
@@ -54,6 +59,7 @@ export function PartnerB2cFailedOrdersCard() {
   const done = (text: string) => {
     setMsg({ tone: 'success', text });
     void qc.invalidateQueries({ queryKey: KEY });
+    void invalidateInbox(qc);
   };
   const fail = (err: unknown) => setMsg({ tone: 'danger', text: actionErrorText(err) });
   const retry = useMutation({
@@ -79,8 +85,9 @@ export function PartnerB2cFailedOrdersCard() {
   const orders = q.data?.orders ?? [];
   return (
     <section
+      ref={sectionRef}
       aria-label="Đơn ERP bị từ chối"
-      className="rounded-card border border-stone-200 bg-stone-0 p-4 shadow-card"
+      className="scroll-mt-20 rounded-card border border-stone-200 bg-stone-0 p-4 shadow-card"
     >
       {dialog}
       <h3 className="font-display text-sm font-semibold text-stone-900">Đơn ERP bị từ chối</h3>

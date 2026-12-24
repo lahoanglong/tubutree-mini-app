@@ -507,6 +507,47 @@ describe('OpsInboxTab — trang "Hôm nay" (R-13, R-74, R-75, R-144)', () => {
   });
 });
 
+describe('OpsInboxTab: đơn đối tác đẩy lỗi, bài và bình luận Cẩm nang chờ duyệt', () => {
+  const show = async (items: { key: string; count: number }[]) => {
+    stubInbox(items);
+    const onOpen = vi.fn();
+    const r = render(
+      <>
+        <OpsInboxTab onOpen={onOpen} />
+        <InboxBadge tab="guide" />
+      </>,
+    );
+    mounted.push(r);
+    await flush();
+    return { c: r.container, onOpen };
+  };
+
+  it('bài và bình luận là link mở đúng danh sách đã lọc; đơn đối tác mở trong trang quản trị; menu Cẩm nang cộng hai số', async () => {
+    const { c, onOpen } = await show([
+      { key: 'partnerPushFailed', count: 1 },
+      { key: 'articlesInReview', count: 2 },
+      { key: 'articleCommentsPending', count: 3 },
+    ]);
+    expect(c.querySelector('[data-inbox="articlesInReview"]')?.getAttribute('href')).toBe('/admin/cam-nang?xem=bai-cho-duyet');
+    expect(c.querySelector('[data-inbox="articleCommentsPending"]')?.getAttribute('href')).toBe('/admin/cam-nang?xem=binh-luan-cho-duyet');
+    click(c.querySelector('[data-inbox="partnerPushFailed"]')!);
+    expect(onOpen).toHaveBeenCalledWith('partnerPushFailed');
+    expect(c.querySelector('[data-inbox-badge="guide"]')?.textContent).toContain('5');
+  });
+
+  it('0 việc thì ẩn cả ba thẻ, chỉ còn trong danh sách hàng đợi trống', async () => {
+    const { c } = await show([
+      { key: 'partnerPushFailed', count: 0 },
+      { key: 'articlesInReview', count: 0 },
+      { key: 'articleCommentsPending', count: 0 },
+    ]);
+    expect(c.querySelector('[data-inbox]')).toBeNull();
+    const toggle = [...c.querySelectorAll('button')].find((b) => b.textContent?.includes('3 hàng đợi đang trống'))!;
+    click(toggle);
+    expect(c.querySelector('a[href="/admin/cam-nang?xem=bai-cho-duyet"]')?.textContent).toBe('Bài Cẩm nang chờ duyệt');
+  });
+});
+
 describe('OpsInboxTab — khoản Pancake báo đã thanh toán chờ đối chiếu', () => {
   it('hai thẻ ra đúng nhãn và bấm mở đúng khoá', async () => {
     stubInbox([

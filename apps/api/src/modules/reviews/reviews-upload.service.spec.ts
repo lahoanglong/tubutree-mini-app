@@ -28,7 +28,7 @@ function makePrisma(over: { existing?: { images: string[]; videoUrl: string | nu
     order: { findMany: jest.fn().mockResolvedValue(over.purchases ?? [{ id: 'o1', code: 'TB-1', deliveredAt: new Date('2026-09-01') }]) },
     review,
     pointsTransaction: { create: jest.fn(), findFirst: jest.fn().mockResolvedValue(null), findMany: jest.fn().mockResolvedValue([]) },
-    user: { update: jest.fn() },
+    user: { update: jest.fn(), findUnique: jest.fn().mockResolvedValue({ zaloId: '123456789', phone: null }) },
     returnRequestItem: { findMany: jest.fn().mockResolvedValue([]) },
     orderItem: { findMany: jest.fn().mockResolvedValue([]) },
     $queryRaw: jest.fn().mockResolvedValue([{ status: 'DELIVERED' }]),
