@@ -91,7 +91,7 @@ export function FulfilOrdersTab() {
         <h2 className="font-display font-semibold text-stone-900">Đơn cần giao</h2>
         {sla && (
           <p className="text-xs text-stone-500">
-            Hạn: xác nhận trong {sla.confirmHours} giờ, gửi hàng trong {sla.shipHours} giờ kể từ lúc khách đặt.
+            Hạn: xác nhận trong {sla.confirmHours} giờ, gửi hàng trong {sla.shipHours} giờ kể từ lúc đơn được xác nhận.
           </p>
         )}
       </div>
