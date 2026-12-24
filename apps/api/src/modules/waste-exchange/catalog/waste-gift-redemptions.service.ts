@@ -232,9 +232,17 @@ export class WasteGiftRedemptionsService {
     const isAdmin = viewer.role === 'ADMIN';
     const now = new Date();
     const where: Prisma.WasteGiftRedemptionWhereInput = q.overdue ? wasteGiftOverdueWhere(now) : { status: q.status ?? 'READY' };
+    // Chỉ trả 200 dòng và màn không phân trang: danh sách đã xong phải xếp mới nhất trước, nếu không lượt vừa trao không bao giờ hiện khi đã quá 200 lượt.
+    const status = q.overdue ? 'READY' : (q.status ?? 'READY');
+    const orderBy: Prisma.WasteGiftRedemptionOrderByWithRelationInput[] =
+      status === 'FULFILLED'
+        ? [{ fulfilledAt: { sort: 'desc', nulls: 'last' } }, { createdAt: 'desc' }]
+        : status === 'CANCELLED'
+          ? [{ cancelledAt: { sort: 'desc', nulls: 'last' } }, { createdAt: 'desc' }]
+          : [{ claimExpiresAt: 'asc' }, { createdAt: 'asc' }];
     const rows = await this.prisma.wasteGiftRedemption.findMany({
       where,
-      orderBy: [{ claimExpiresAt: 'asc' }, { createdAt: 'asc' }],
+      orderBy,
       take: 200,
       include: { user: { select: { id: true, fullName: true, phone: true } } },
     });

@@ -4988,6 +4988,20 @@ describe('admin/page: Hôm nay, đơn chuyển khoản, người dùng thật (R
     expect(window.location.search).toBe('?tab=users');
   });
 
+  it('xem "Đơn hôm nay" xong mở hàng đợi Pancake: bộ lọc ngày không dính sang, danh sách đủ đơn như số trên nút', async () => {
+    mocks.pancake = 3;
+    const { container } = await mount();
+    const nav = (label: string) => click([...container.querySelectorAll('nav[aria-label="Mục quản trị"] button')].find((b) => navLabel(b) === label)!);
+    click(container.querySelector<HTMLButtonElement>('[role="group"][aria-label="Đơn hôm nay"] button')!);
+    await flush();
+    nav('Tổng quan chỉ số');
+    await flush();
+    click([...container.querySelectorAll('button')].find((b) => b.textContent?.includes('báo cáo Pancake'))!);
+    await flush();
+    expect(mocks.listOrders).toHaveBeenLastCalledWith(1, undefined, undefined, undefined, 20, undefined, 'attention', undefined, undefined, {});
+    expect(window.location.search).toBe('?tab=orders&pancake=attention');
+  });
+
   it('số "Đã thu từ đơn hôm nay" mở tab Báo cáo ở mốc Hôm nay (E-56)', async () => {
     const today = vnTodayKey();
     const api = mockFetch({

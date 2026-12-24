@@ -26,6 +26,7 @@ import { articlePath } from '@/lib/articles';
 import { ArticleBody } from '@/components/articles/article-body';
 import { useToastedMessage, type AdminMsg } from '@/components/admin/admin-toast';
 import { useConfirm } from '@/components/admin/confirm-dialog';
+import { useDiscardGuard } from '@/components/admin/use-discard-guard';
 import { ProductPicker } from '@/components/admin/product-picker';
 import { BTN_DANGER_OUTLINE, BTN_PRIMARY, BTN_SECONDARY, BTN_XS_DANGER, BTN_XS_SECONDARY, chipClass, Field, INPUT_CLASS, ListSkeleton, LoadError, Notice, ToneBadge } from '@/components/admin/ui';
 import { ClaimsPanel } from './article-claims-panel';
@@ -104,7 +105,7 @@ const isStaleConflict = (e: unknown): boolean => e instanceof ApiError && e.stat
  * Trang "Cẩm nang": hai bảng, "Bài viết" và "Chủ đề". Nhân viên nhóm MARKETING soạn, lưu nháp và gửi duyệt; chỉ quản trị viên đăng, gỡ, sửa bài đang đăng
  * và thêm/sửa chủ đề (API chặn từng bước, form chỉ ẩn nút cho khỏi bấm nhầm). Máy chủ chạy bộ chặn tuyên bố 2 mức khi gửi duyệt, đăng và sửa bài đang đăng.
  */
-export function ArticlesCard({ role }: { role: Role }) {
+export function ArticlesCard({ role, onDirtyChange }: { role: Role; /** Báo cho trang chứa biết form có chữ chưa lưu, để trang hỏi trước khi gỡ thẻ này. */ onDirtyChange?: (dirty: boolean) => void }) {
   const [tab, setTab] = useState<'articles' | 'topics'>('articles');
   const [editing, setEditing] = useState<string | null>(null);
   const [notice, setNotice] = useState<AdminMsg | null>(null);
@@ -115,7 +116,7 @@ export function ArticlesCard({ role }: { role: Role }) {
   };
 
   if (editing)
-    return <ArticleEditor key={editing} id={editing === 'new' ? null : editing} role={role} notice={notice} onClose={() => open(null)} onCreated={(id) => open(id)} />;
+    return <ArticleEditor key={editing} id={editing === 'new' ? null : editing} role={role} notice={notice} onClose={() => open(null)} onCreated={(id) => open(id)} onDirtyChange={onDirtyChange} />;
 
   return (
     <div className="flex flex-col gap-3">
@@ -263,12 +264,28 @@ const toInput = (a: AdminArticle): ArticleInput => ({
   expertTitle: a.expertTitle,
 });
 
+/** Nội dung gửi lên máy chủ. Cũng là thước đo "đã sửa gì chưa": so bản này với bản của lần nạp hoặc lần lưu gần nhất. */
+const toPayload = (form: ArticleInput, productIds: string[]): ArticleInput => ({
+  ...form,
+  productIds,
+  coverImage: form.coverImage?.trim() || null,
+  coverAlt: form.coverAlt?.trim() || null,
+  focusKeyword: form.focusKeyword?.trim() || null,
+  faq: cleanFaq(form.faq),
+  sources: cleanSources(form.sources),
+  bylineName: form.bylineName.trim() || BYLINE_DEFAULT,
+  expertName: form.expertName?.trim() || null,
+  expertTitle: form.expertTitle?.trim() || null,
+});
+const snapshot = (p: ArticleInput) => JSON.stringify(p);
+
 function ArticleEditor({
   id,
   role,
   notice = null,
   onClose,
   onCreated,
+  onDirtyChange,
 }: {
   id: string | null;
   role: Role;
@@ -276,6 +293,7 @@ function ArticleEditor({
   notice?: AdminMsg | null;
   onClose: () => void;
   onCreated: (id: string) => void;
+  onDirtyChange?: (dirty: boolean) => void;
 }) {
   const qc = useQueryClient();
   const { confirm, dialog } = useConfirm();
@@ -298,8 +316,10 @@ function ArticleEditor({
 
   // Nạp bài vào form một lần mỗi id: bản lưu xong được ghi vào cache cùng khoá, không được đè lên chữ admin đang gõ tiếp. "Tải lại bài" (sau 409) nạp lại có chủ ý.
   const [seeded, setSeeded] = useState<string | null>(null);
+  const [baseline, setBaseline] = useState(() => snapshot(toPayload(EMPTY, [])));
   const apply = useCallback((a: AdminArticle) => {
     setForm(toInput(a));
+    setBaseline(snapshot(toPayload(toInput(a), a.products.map((p) => p.id))));
     setPicked(a.products.map((p) => ({ id: p.id, label: p.name, slug: p.slug, onSale: p.onSale })));
     setAck(new Set(a.warnAck.map(lower)));
     setSlugTouched(true);
@@ -370,18 +390,22 @@ function ArticleEditor({
   // Báo cáo của bản chữ cũ không được mở nút Đăng cho bản đang gõ.
   const qualityFresh = checkedInput === qualityInput && !quality.isPlaceholderData && !quality.isPending;
 
-  const payload = (): ArticleInput => ({
-    ...form,
-    productIds: picked.map((p) => p.id),
-    coverImage: form.coverImage?.trim() || null,
-    coverAlt: form.coverAlt?.trim() || null,
-    focusKeyword: form.focusKeyword?.trim() || null,
-    faq: cleanFaq(form.faq),
-    sources: cleanSources(form.sources),
-    bylineName: form.bylineName.trim() || BYLINE_DEFAULT,
-    expertName: form.expertName?.trim() || null,
-    expertTitle: form.expertTitle?.trim() || null,
-  });
+  const payload = useMemo(() => toPayload(form, picked.map((p) => p.id)), [form, picked]);
+  const dirty = useMemo(() => snapshot(payload) !== baseline, [payload, baseline]);
+  const { guard, dialog: discardDialog } = useDiscardGuard(dirty);
+  useEffect(() => {
+    if (!dirty) return;
+    onDirtyChange?.(true);
+    const warn = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => {
+      window.removeEventListener('beforeunload', warn);
+      onDirtyChange?.(false);
+    };
+  }, [dirty, onDirtyChange]);
 
   // Lưu nội dung trước, rồi mới đổi trạng thái (máy chủ tách hai việc). Đổi không được thì nội dung vẫn đã lưu và lời báo của máy chủ hiện ra.
   const run = useMutation({
@@ -390,8 +414,10 @@ function ArticleEditor({
       const ackedWords = report.warn.filter((w) => ack.has(lower(w)));
       // Bài đang đăng: ADMIN xác nhận từ cảnh báo ngay lúc lưu (máy chủ chỉ nhận warnAck ở bài đang đăng).
       const saved = id
-        ? await updateArticle(id, payload(), { ...(version ? { expectedUpdatedAt: version } : {}), ...(status === 'PUBLISHED' && isAdmin ? { warnAck: ackedWords } : {}) })
-        : await createArticle(payload());
+        ? await updateArticle(id, payload, { ...(version ? { expectedUpdatedAt: version } : {}), ...(status === 'PUBLISHED' && isAdmin ? { warnAck: ackedWords } : {}) })
+        : await createArticle(payload);
+      // `payload` là bản lúc bấm lưu: chữ gõ thêm trong lúc chờ vẫn khác mốc này nên vẫn tính là chưa lưu.
+      setBaseline(snapshot(payload));
       try {
         if (step === 'submit') return { step, article: await submitArticle(saved.id) };
         if (step === 'publish') {
@@ -538,7 +564,7 @@ function ArticleEditor({
           <h2 className="text-sm font-semibold text-stone-900">{id ? 'Sửa bài' : 'Viết bài mới'}</h2>
           {id && <ToneBadge tone={STATUS_BADGE[status].tone}>{STATUS_BADGE[status].label}</ToneBadge>}
         </div>
-        <button type="button" className={BTN_SECONDARY} onClick={onClose}>
+        <button type="button" className={BTN_SECONDARY} onClick={() => guard(onClose)}>
           ← Về danh sách
         </button>
       </div>
@@ -550,7 +576,8 @@ function ArticleEditor({
           if (canSave) run.mutate('save');
         }}
       >
-        <fieldset disabled={readOnly} className="m-0 flex min-w-0 flex-col gap-3 border-0 p-0">
+        {/* Bài mới lưu xong thì form dựng lại theo id vừa có: khoá ô trong lúc chờ để không ai gõ vào bản sắp bị thay. */}
+        <fieldset disabled={readOnly || (id === null && run.isPending)}className="m-0 flex min-w-0 flex-col gap-3 border-0 p-0">
           <Field label="Tiêu đề" hint={`${form.title.length}/${ARTICLE_TITLE_MAX} ký tự. Là tiêu đề bài và tiêu đề trên Google.`}>
             <input className={INPUT_CLASS} value={form.title} maxLength={ARTICLE_TITLE_MAX} onChange={(e) => onTitle(e.target.value)} required />
           </Field>
@@ -746,6 +773,7 @@ function ArticleEditor({
         {loaded?.reviewedAt && published && <p className="text-xs text-stone-500">Đã duyệt lúc {formatDateTime(loaded.reviewedAt)}.</p>}
       </form>
       {dialog}
+      {discardDialog}
     </section>
   );
 }
