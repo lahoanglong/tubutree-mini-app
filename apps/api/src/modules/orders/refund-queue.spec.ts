@@ -42,7 +42,7 @@ function setup(opts: { recordedAmount?: number | null } = {}) {
     },
   };
   const prisma = {
-    user: { findMany: jest.fn().mockResolvedValue([{ id: 'adm1' }]) },
+    user: { findMany: jest.fn().mockResolvedValue([{ id: 'adm1' }]), findUnique: jest.fn().mockResolvedValue({ phone: null, zaloId: 'guest_abc', mergedIntoId: null }) },
     order: { findUnique: jest.fn(), updateMany: jest.fn().mockResolvedValue({ count: 0 }) },
     $transaction: jest.fn(async (fn: (t: typeof tx) => unknown) => fn(tx)),
   };

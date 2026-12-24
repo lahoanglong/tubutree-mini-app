@@ -265,7 +265,7 @@ describe('PendingPaymentExpiryCron: hạn giữ hàng ngắn của đơn Giờ v
 describe('PendingPaymentExpiryCron: nhắc chuyển khoản ~2 giờ trước hạn tự huỷ', () => {
   function makeWithNotify(opts: { due?: unknown[]; template?: boolean; ttl?: number; remindedKeys?: string[] } = {}) {
     (runExclusive as jest.Mock).mockImplementation(holdsLease(true));
-    const findMany = jest.fn().mockResolvedValueOnce([]).mockResolvedValueOnce(opts.due ?? []);
+    const findMany = jest.fn().mockResolvedValue([]).mockResolvedValueOnce([]).mockResolvedValueOnce(opts.due ?? []);
     const prisma = {
       order: { findMany },
       notificationTemplate: { findUnique: jest.fn().mockResolvedValue(opts.template === false ? null : { id: 'tpl' }) },

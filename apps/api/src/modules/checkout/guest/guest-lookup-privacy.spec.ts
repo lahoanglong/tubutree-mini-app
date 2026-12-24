@@ -71,6 +71,7 @@ function service(
     },
     user: { findUnique: jest.fn().mockResolvedValue({ phone: null, zaloId: 'guest_abc', mergedIntoId: null }) },
     paymentAttempt: { count: jest.fn().mockResolvedValue(0) },
+    orderCustomerRefund: { findMany: jest.fn().mockResolvedValue([]) },
   };
   const config = { get: jest.fn(async (_key: string, fallback: unknown) => (_key === 'web.guest_checkout_enabled' ? true : fallback)) };
   const env = { get: jest.fn(() => 'test-jwt-access-secret-test-jwt-access-secret') };
@@ -90,9 +91,11 @@ const TRACK_FIELDS = [
   'etaEligible',
   'expiresAt',
   'items',
+  'paymentDeadline',
   'paymentMethod',
   'paymentStatus',
   'phoneMasked',
+  'refundStatus',
   'shippingCode',
   'shippingFee',
   'shippingPartner',
