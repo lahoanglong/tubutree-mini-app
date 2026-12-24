@@ -91,7 +91,7 @@ describe('ArticlesService.linkSuggestions (real Postgres)', () => {
     await setSeeded(false);
     try {
       expect(await hrefs()).toContain('/san-pham?category=cat-coffee');
-      await prisma.productVariation.updateMany({ where: { productId: 'als-ly' }, data: { stock: 0 } });
+      await prisma.variation.updateMany({ where: { productId: 'als-ly' }, data: { stock: 0 } });
       expect(await hrefs()).not.toContain('/san-pham?category=cat-coffee');
     } finally {
       await setSeeded(true);
