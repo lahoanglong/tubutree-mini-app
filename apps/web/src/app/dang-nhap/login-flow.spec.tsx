@@ -8,6 +8,7 @@ import { ApiError, NetworkError } from '@/lib/client-api';
 import { ZALO_UNAVAILABLE_NOTICE, ZALO_UNAVAILABLE_NOTICE_PHONE } from '@/lib/login-errors';
 import { rememberZaloUnavailable, zaloUnavailableRemembered } from '@/lib/zalo-unavailable';
 import { ui } from '@/lib/guest-ui';
+import { pendingZaloLogin, saveZaloAttempt, takeZaloAttempt } from '@/lib/zalo-oauth-attempt';
 
 // BUYERWEB-15 (quay lại đúng trang sau đăng nhập), BUYERWEB-19 (lỗi thân thiện), BUYERWEB-4 (thiếu App ID).
 
@@ -28,11 +29,16 @@ const mocks = vi.hoisted(() => ({
   replace: vi.fn(),
   config: vi.fn(),
   apiFetch: vi.fn(),
+  track: vi.fn(),
 }));
 vi.mock('@/lib/auth-context', () => ({ useAuth: () => mocks.auth }));
 vi.mock('@/lib/client-api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/client-api')>()),
   apiFetch: (...a: unknown[]) => mocks.apiFetch(...a),
+}));
+vi.mock('@/lib/analytics', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/analytics')>()),
+  trackPurchase: (...a: unknown[]) => mocks.track(...a),
 }));
 vi.mock('@/lib/core-http', () => ({ coreHttp: { get: (...a: unknown[]) => mocks.config(...a) } }));
 vi.mock('next/navigation', () => ({
@@ -77,6 +83,7 @@ beforeEach(() => {
   mocks.auth.completeGoogleLogin.mockReset().mockResolvedValue(undefined);
   mocks.auth.loginWithEmailOtp.mockReset().mockResolvedValue(undefined);
   mocks.apiFetch.mockReset();
+  mocks.track.mockReset();
   mocks.search = new URLSearchParams();
   mocks.replace.mockReset();
   mocks.config.mockReset().mockResolvedValue({});
@@ -1213,5 +1220,170 @@ describe('/dang-nhap — Email kèm Cloudflare Turnstile (w75-02)', () => {
     await openEmail(container);
     await sendEmail(container);
     expect(resendButton(container).textContent).toBe('Gửi lại mã (10 phút)');
+  });
+});
+
+describe('Vòng Zalo bị đứt giữa chừng (-14007, 24/12)', () => {
+  const attempt = (over: Partial<Parameters<typeof saveZaloAttempt>[0]> = {}) => saveZaloAttempt({ state: 's1', verifier: 'v1', to: '/quay-qua', link: null, ...over });
+  const zaloEvents = () => mocks.track.mock.calls.filter((c) => c[0] === 'zalo_login').map((c) => c[1] as Record<string, unknown>);
+  const retryBox = (c: HTMLElement) => c.querySelector('[data-testid="zalo-retry"]');
+  afterEach(() => vi.useRealTimers());
+
+  it('bấm lùi từ trang lỗi của Zalo, trang tải lại: báo chưa xong, nút Thử lại, cách khác vẫn còn, chỉ một nút Zalo; ghi "back" một lần', async () => {
+    mocks.config.mockResolvedValue({ emailLoginConfigured: true, loginZaloFirst: true });
+    attempt();
+    const { container } = mount(<LoginPage />);
+    await flush();
+    expect(retryBox(container)?.textContent).toContain('Đăng nhập Zalo chưa xong. Bạn bấm Thử lại hoặc chọn cách khác bên dưới.');
+    expect(byText(container, 'button', 'Dùng email')).not.toBeNull();
+    expect(byText(container, 'button', 'Đăng nhập với Zalo')).toBeNull();
+    click(byText(container, 'button', 'Thử lại'));
+    await flush();
+    expect(mocks.auth.startZaloLogin).toHaveBeenCalledTimes(1);
+    expect(sessionStorage.getItem('tubu_return_to')).toBe('/quay-qua');
+    mount(<LoginPage />);
+    await flush();
+    expect(zaloEvents()).toEqual([{ step: 'back', flow: 'login', webview: false, from: '/quay-qua' }]);
+  });
+
+  it('bấm lùi, trang dựng lại từ bộ nhớ đệm: nút hết "Đang chuyển…" và hiện Thử lại', async () => {
+    const { container } = mount(<LoginPage />);
+    await flush();
+    click(byText(container, 'button', 'Đăng nhập với Zalo'));
+    await flush();
+    expect(byText(container, 'button', 'Đang chuyển tới Zalo…')).not.toBeNull();
+    attempt();
+    const back = new Event('pageshow');
+    Object.defineProperty(back, 'persisted', { value: true });
+    act(() => void window.dispatchEvent(back));
+    expect((byText(container, 'button', 'Thử lại') as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it('không có lượt dở: không báo gì', async () => {
+    const { container } = mount(<LoginPage />);
+    await flush();
+    expect(retryBox(container)).toBeNull();
+    expect(zaloEvents()).toEqual([]);
+  });
+
+  it('bấm rồi mà 5 giây sau vẫn ở đây: có lời và bấm lại được', async () => {
+    const { container } = mount(<LoginPage />);
+    await flush();
+    vi.useFakeTimers();
+    click(byText(container, 'button', 'Đăng nhập với Zalo'));
+    expect((byText(container, 'button', 'Đang chuyển tới Zalo…') as HTMLButtonElement).disabled).toBe(true);
+    act(() => void vi.advanceTimersByTime(5_000));
+    expect(retryBox(container)?.textContent).toContain('Zalo mở hơi lâu.');
+    expect((byText(container, 'button', 'Thử lại') as HTMLButtonElement).disabled).toBe(false);
+    click(byText(container, 'button', 'Thử lại'));
+    expect((byText(container, 'button', 'Đang chuyển tới Zalo…') as HTMLButtonElement).disabled).toBe(true);
+    act(() => void vi.advanceTimersByTime(5_000));
+    expect((byText(container, 'button', 'Thử lại') as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it('máy đang nhớ Zalo chưa duyệt mà khách vẫn thử rồi bấm lùi: vẫn có lời báo, vẫn một nút Zalo', async () => {
+    mocks.config.mockResolvedValue({ emailLoginConfigured: true, loginZaloFirst: true });
+    rememberZaloUnavailable();
+    attempt();
+    const { container } = mount(<LoginPage />);
+    await flush();
+    expect(retryBox(container)?.textContent).toContain('Đăng nhập Zalo chưa xong.');
+    expect(Array.from(container.querySelectorAll('button')).filter((b) => /Zalo|Thử lại/.test(b.textContent ?? ''))).toHaveLength(1);
+  });
+
+  it('gắn Zalo cho tài khoản Email quá 5 giây: Thử lại về trang có ô xác minh, không sang trang đăng nhập', async () => {
+    attempt({ link: 'u-mail', to: '/tai-khoan/ho-so#xac-minh-zalo' });
+    mocks.auth = { ...mocks.auth, status: 'authenticated', user: { id: 'u-mail' } };
+    mocks.auth.completeZaloLink.mockReturnValue(new Promise(() => undefined));
+    mocks.search = new URLSearchParams({ code: 'c', state: 's1' });
+    vi.useFakeTimers();
+    const { container } = mount(<CallbackPage />);
+    act(() => void vi.advanceTimersByTime(5_000));
+    expect(mocks.auth.completeZaloLink).toHaveBeenCalledWith('c', 's1');
+    expect(byText(container, 'a', 'Thử lại')?.getAttribute('href')).toBe('/tai-khoan/ho-so#xac-minh-zalo');
+  });
+
+  it('lượt gắn Zalo không bao giờ thành đăng nhập, kể cả khi sessionStorage không ghi được', async () => {
+    attempt({ link: 'u-mail' });
+    const real = Storage.prototype.setItem;
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, k: string, v: string) {
+      if (this === sessionStorage) throw new DOMException('quota');
+      real.call(this, k, v);
+    });
+    mocks.auth = { ...mocks.auth, status: 'authenticated', user: { id: 'u-mail' } };
+    mocks.search = new URLSearchParams({ code: 'c', state: 's1' });
+    mount(<CallbackPage />);
+    await flush();
+    expect(mocks.auth.handleCallback).not.toHaveBeenCalled();
+    expect(mocks.auth.completeZaloLink).toHaveBeenCalledWith('c', 's1');
+  });
+
+  it('mở lại địa chỉ lỗi cũ ở tab khác: không dọn lượt đang chờ', async () => {
+    attempt({ state: 's2' });
+    mocks.search = new URLSearchParams({ error: 'access_denied', state: 's-cu' });
+    mount(<CallbackPage />);
+    await flush();
+    expect(pendingZaloLogin()?.state).toBe('s2');
+  });
+
+  it('Zalo trả về ở tab mới (sessionStorage trống): vẫn đổi mã và về đúng /quay-qua', async () => {
+    attempt();
+    mocks.search = new URLSearchParams({ code: 'c', state: 's1' });
+    mount(<CallbackPage />);
+    await flush();
+    expect(mocks.auth.handleCallback).toHaveBeenCalledWith('c', 's1');
+    expect(mocks.replace).toHaveBeenCalledWith('/quay-qua');
+    expect(zaloEvents()).toEqual([{ step: 'ok', flow: 'login', webview: false, from: '/quay-qua' }]);
+  });
+
+  it('đổi mã hỏng ở tab mới: "Đăng nhập lại" vẫn mang /quay-qua', async () => {
+    attempt();
+    mocks.auth.handleCallback.mockRejectedValue(new ApiError('invalid code', 401));
+    mocks.search = new URLSearchParams({ code: 'c', state: 's1' });
+    const { container } = mount(<CallbackPage />);
+    await flush();
+    expect(byText(container, 'a', 'Đăng nhập lại')?.getAttribute('href')).toBe('/dang-nhap?returnTo=%2Fquay-qua');
+    expect(zaloEvents()).toEqual([{ step: 'error', flow: 'login', webview: false, from: '/quay-qua', reason: 'exchange' }]);
+  });
+
+  it('WebView tải lại trang nhận mã sau khi đã đăng nhập: chờ khôi phục phiên rồi đi tiếp, không đổi mã lần hai, không báo lỗi', async () => {
+    attempt();
+    takeZaloAttempt('s1');
+    localStorage.setItem('tubu_web_session', '1');
+    mocks.auth.initialized = false;
+    mocks.search = new URLSearchParams({ code: 'c', state: 's1' });
+    const r = mount(<CallbackPage />);
+    await flush();
+    expect(mocks.replace).not.toHaveBeenCalled();
+    mocks.auth = { ...mocks.auth, initialized: true, status: 'authenticated' };
+    act(() => r.root.render(<QueryClientProvider client={new QueryClient()}><CallbackPage /></QueryClientProvider>));
+    await flush();
+    expect(mocks.replace).toHaveBeenCalledWith('/quay-qua');
+    expect(mocks.auth.handleCallback).not.toHaveBeenCalled();
+    expect(r.container.textContent).not.toContain('chưa thành công');
+  });
+
+  it('khách từ chối và Zalo không trả state: vẫn giữ nơi quay lại, lượt dở được dọn', async () => {
+    attempt();
+    mocks.search = new URLSearchParams({ error: 'access_denied' });
+    const { container } = mount(<CallbackPage />);
+    await flush();
+    expect(byText(container, 'a', 'Đăng nhập lại')?.getAttribute('href')).toBe('/dang-nhap?returnTo=%2Fquay-qua');
+    expect(pendingZaloLogin()).toBeNull();
+    expect(zaloEvents()[0]).toMatchObject({ step: 'error', reason: 'denied' });
+  });
+
+  it('đổi mã quá 5 giây: có lời, có Thử lại giữ nơi quay lại và Về trang chủ', async () => {
+    attempt();
+    mocks.auth.handleCallback.mockReturnValue(new Promise(() => undefined));
+    mocks.search = new URLSearchParams({ code: 'c', state: 's1' });
+    vi.useFakeTimers();
+    const { container } = mount(<CallbackPage />);
+    expect(container.textContent).toContain('Đang đăng nhập…');
+    expect(byText(container, 'a', 'Thử lại')).toBeNull();
+    act(() => void vi.advanceTimersByTime(5_000));
+    expect(container.textContent).toContain('Mạng đang chậm. Bạn chờ thêm chút hoặc thử lại nhé.');
+    expect(byText(container, 'a', 'Thử lại')?.getAttribute('href')).toBe('/dang-nhap?returnTo=%2Fquay-qua');
+    expect(byText(container, 'a', 'Về trang chủ')).not.toBeNull();
   });
 });

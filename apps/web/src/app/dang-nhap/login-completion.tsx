@@ -1,9 +1,13 @@
 'use client';
 
+import { useEffect, useState } from 'react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { AlertCircle } from 'lucide-react';
 import { ui } from '@/lib/guest-ui';
-import { loginHref, takeReturnTo } from '@/lib/return-to';
+import { loginHref, peekReturnTo, takeReturnTo } from '@/lib/return-to';
+
+/** Quá mốc này mà chưa xong thì phải có lời và lối ra. */
+export const LOGIN_SLOW_MS = 5_000;
 
 export interface LoginFailure {
   message: string;
@@ -19,8 +23,15 @@ export function loginFailure(message: string, detail?: unknown, transient = fals
   return { message, retryHref: loginHref(takeReturnTo()), transient };
 }
 
-/** Màn chờ "Đang đăng nhập…" hoặc màn lỗi, dùng chung cho trang nhận mã Zalo và Google. */
-export function LoginCompletionScreen({ failure, pendingTitle }: { failure: LoginFailure | null; pendingTitle?: string }) {
+/** Màn chờ "Đang đăng nhập…" hoặc màn lỗi, dùng chung cho trang nhận mã Zalo và Google. `slowHref`: nơi thử lại khi không phải trang đăng nhập. */
+export function LoginCompletionScreen({ failure, pendingTitle, slowHref }: { failure: LoginFailure | null; pendingTitle?: string; slowHref?: string }) {
+  const waiting = failure === null;
+  const [retryHref, setRetryHref] = useState<string | null>(null);
+  useEffect(() => {
+    if (!waiting) return;
+    const t = setTimeout(() => setRetryHref(slowHref ?? loginHref(peekReturnTo())), LOGIN_SLOW_MS);
+    return () => clearTimeout(t);
+  }, [waiting, slowHref]);
   return (
     <main className="mx-auto flex min-h-[60vh] max-w-md flex-col items-center justify-center px-6 py-10 text-center">
       {failure ? (
@@ -49,6 +60,20 @@ export function LoginCompletionScreen({ failure, pendingTitle }: { failure: Logi
           <h1 className="mt-4 text-base font-normal text-stone-700">
             {pendingTitle ?? 'Đang đăng nhập…'}
           </h1>
+          <div role="status" className="mt-2 text-sm text-stone-700">
+            {retryHref && 'Mạng đang chậm. Bạn chờ thêm chút hoặc thử lại nhé.'}
+          </div>
+          {retryHref && (
+            <div className="mt-6 flex flex-wrap justify-center gap-3">
+              <a href={retryHref} className={ui.btnPrimary}>
+                Thử lại
+              </a>
+              {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+              <a href="/" className={ui.btnSecondary}>
+                Về trang chủ
+              </a>
+            </div>
+          )}
         </>
       )}
     </main>

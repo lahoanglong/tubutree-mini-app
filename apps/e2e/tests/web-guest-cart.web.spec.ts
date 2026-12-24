@@ -123,9 +123,7 @@ test.describe('Giỏ khách trên web, cờ bật', () => {
     });
     api.allowUnmocked('GET /me/coupons', 'GET /coupons/available', 'POST /coupons/preview', 'GET /flash-sales/me/allowance', 'GET /products/:slug/bought-together');
     await page.evaluate(() => {
-      sessionStorage.setItem('tubu_oauth_state', 'e2e-state');
-      sessionStorage.setItem('tubu_pkce_verifier', 'e2e-verifier');
-      sessionStorage.setItem('tubu_return_to', '/');
+      localStorage.setItem('tubu_zalo_attempts', JSON.stringify([{ state: 'e2e-state', verifier: 'e2e-verifier', at: Date.now(), to: '/', link: null }]));
     });
     const merged = api.waitForCall('POST', '/cart/items', 20_000);
     await page.goto('/dang-nhap/callback?code=e2e-code&state=e2e-state');

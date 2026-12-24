@@ -30,6 +30,7 @@ export const CLIENT_EVENT_NAMES = [
   'login_wall_shown',
   'login_started',
   'login_completed',
+  'zalo_login',
   'review_started',
   'review_submitted',
   'return_requested',
@@ -247,6 +248,9 @@ export function toRouteTemplate(pathname: string, patterns: readonly string[]): 
   return '/' + segs.slice(0, 6).map((s) => (/^[a-z][a-z0-9-]{0,39}$/.test(s) ? s : ':x')).join('/');
 }
 
+export type ZaloLoginStep = 'start' | 'ok' | 'error' | 'back';
+export type ZaloLoginFailReason = 'denied' | 'not_approved' | 'zalo' | 'no_code' | 'state' | 'exchange' | 'network';
+
 /** Khoá trong `props` mà mỗi sự kiện của phễu mua mang (máy chủ bỏ sự kiện có khoá ngoài danh sách trắng). */
 export interface PurchaseEventProps {
   screen_viewed: { route: string; referrerRoute: string | null };
@@ -261,6 +265,8 @@ export interface PurchaseEventProps {
   login_wall_shown: { from: string };
   login_started: { from: string };
   login_completed: { from: string };
+  /** Vòng đăng nhập Zalo trên web: rời sang Zalo, về thành công, về lỗi, quay lại trang đăng nhập khi chưa xong. Khách bỏ hẳn = start trừ ok, error, back. */
+  zalo_login: { step: ZaloLoginStep; flow: 'login' | 'link'; webview: boolean; from: string; reason?: ZaloLoginFailReason };
   review_started: { orderAgeDays: number };
   review_submitted: { orderAgeDays: number };
   return_requested: { orderAgeDays: number };
