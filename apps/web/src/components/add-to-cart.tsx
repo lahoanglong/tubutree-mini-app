@@ -162,6 +162,9 @@ export default function AddToCart({
   }, []);
   // Đang làm "Mua ngay" (thêm giỏ rồi đi tiếp) hay chỉ "Thêm vào giỏ": quyết định chữ trên nút nào đang quay.
   const [buying, setBuying] = useState(false);
+  // Khách bấm mua lúc trang còn đang khôi phục phiên: nhớ việc đó, nút báo bận, và làm khi biết khách là ai. Trước đây nút xám suốt 3 tới 4,5 giây đầu
+  // (mạng 4G, máy tầm trung) nên trông như hết hàng.
+  const [queued, setQueued] = useState<{ buyNow: boolean; chosen?: { id: string; quantity: number } } | null>(null);
   // Giỏ lúc khách bấm "Mua ngay". Thêm xong, giỏ mới (có món vừa thêm) được ghi vào cache trước khi `router.push` xong, và PDP còn đứng đó: nếu số nút
   // và câu ghi chú tính lại theo giỏ mới thì `inCart` đã gồm số vừa thêm, nên giá nút nhảy sai chốc lát (trình đọc màn hình đọc câu sai). Giữ giỏ cũ tới khi lỗi hoặc rời trang.
   const [buyFreeze, setBuyFreeze] = useState<{ lines: CartLines } | null>(null);
@@ -459,14 +462,20 @@ export default function AddToCart({
   };
 
   // Thêm giỏ và Mua ngay chung cửa kiểm tra phiên: chưa đăng nhập thì nhớ món + ý định rồi sang đăng nhập, quay lại làm nốt.
-  const submit = async (buyNow: boolean, chosen?: { id: string; quantity: number }) => {
-    if (phase === 'loading' || blockedReason || busy) return;
+  const submit = async (buyNow: boolean, chosen?: { id: string; quantity: number }, fromQueue = false) => {
+    if (blockedReason || busy || (queued && !fromQueue)) return;
     // Điện thoại: từ 2 phân loại thì hỏi chọn trong bảng như Mini App, trừ khi khách đã tự bấm chip còn hàng (chip đã là lựa chọn, bảng chỉ hỏi lại).
     // Phân loại mở sẵn do trang tự chọn không tính. Máy tính đã có ô chọn ngay cạnh nút.
     if (!chosen && shouldOpenVariationPicker(variations, userPicked.current ? selectedId : null) && isPhoneWidth()) {
       if (pdpSlug) trackPdpAction('open_variant_sheet', pdpSlug);
       setSheetOpened(true);
       setSheetMode(buyNow ? 'buy' : 'add');
+      return;
+    }
+    if (phase === 'loading') {
+      // Bấm mua là đã chọn: dữ liệu về muộn không được đổi phân loại trong lúc chờ.
+      userPicked.current = true;
+      setQueued({ buyNow, chosen });
       return;
     }
     // Chạm mở bảng chọn đã đếm ở trên; lần xác nhận trong bảng mới là lần thêm giỏ/mua thật.
@@ -537,6 +546,11 @@ export default function AddToCart({
   // Hết hàng hoặc bị chặn mua thì không đăng ký, để lightbox không hiện nút mà bấm vô tác dụng.
   const submitRef = useRef(submit);
   submitRef.current = submit;
+  useEffect(() => {
+    if (!queued || phase === 'loading') return;
+    setQueued(null);
+    void submitRef.current(queued.buyNow, queued.chosen, true);
+  }, [phase, queued]);
   useEffect(() => (buyable ? onPdpQuickAdd(() => void submitRef.current(false)) : undefined), [buyable]);
   const onBuyNow = () => submit(true);
 
@@ -555,13 +569,15 @@ export default function AddToCart({
 
   const addTotal = formatVnd(line?.total ?? 0);
   const buyTotal = formatVnd(line?.lineTotal ?? 0);
-  const addLabel = !available ? fillTileCopy('stock.out') : busy && !buying ? 'Đang thêm…' : `Thêm vào giỏ · ${addTotal}`;
-  const buyLabel = busy && buying ? 'Đang xử lý…' : 'Mua ngay';
   // Chỉ nút đang chạy báo aria-busy (như `Button` của Mini App khi loading); cả hai cùng aria-disabled vì chung một khoá ghi giỏ.
-  const addBusy = (busy && !buying) || undefined;
-  const buyBusy = (busy && buying) || undefined;
+  const locked = busy || queued !== null;
+  const onBuying = queued ? queued.buyNow : buying;
+  const addBusy = (locked && !onBuying) || undefined;
+  const buyBusy = (locked && onBuying) || undefined;
+  const addLabel = !available ? fillTileCopy('stock.out') : addBusy ? 'Đang thêm…' : `Thêm vào giỏ · ${addTotal}`;
+  const buyLabel = buyBusy ? 'Đang xử lý…' : 'Mua ngay';
   // `busy` chỉ aria-disabled (nút đang giữ focus không bị trình duyệt đẩy về body); trạng thái cố định mới `disabled`.
-  const cannotBuy = !available || phase === 'loading';
+  const cannotBuy = !available;
   const hasStatus = !!(msg || warn || restockMsg);
   const statusBody = (
     <>
@@ -686,7 +702,7 @@ export default function AddToCart({
         }}
         disabled={cannotBuy}
         aria-busy={addBusy}
-        aria-disabled={busy || undefined}
+        aria-disabled={locked || undefined}
         className={`${ui.btnSecondary} mt-4 hidden w-full whitespace-nowrap tabular-nums md:inline-flex`}
       >
         {addLabel}
@@ -700,7 +716,7 @@ export default function AddToCart({
           secondaryClass={`${ui.btnSecondary} mt-3 hidden w-full md:inline-flex`}
         />
       ) : (
-        <button type="button" data-testid="pdp-buy-now" onClick={onBuyNow} disabled={cannotBuy} aria-busy={buyBusy} aria-disabled={busy || undefined} className={`${ui.btnPrimary} mt-3 hidden w-full md:inline-flex`}>
+        <button type="button" data-testid="pdp-buy-now" onClick={onBuyNow} disabled={cannotBuy} aria-busy={buyBusy} aria-disabled={locked || undefined} className={`${ui.btnPrimary} mt-3 hidden w-full md:inline-flex`}>
           {buyLabel}
         </button>
       )}
@@ -790,14 +806,14 @@ export default function AddToCart({
             </div>
           ) : available ? (
             <div className="flex min-w-0 flex-1 gap-2.5">
-              <button type="button" data-testid="pdp-add-to-cart" onClick={(e) => { addSource.current = e.currentTarget; onAdd(); }} disabled={cannotBuy} aria-busy={addBusy} aria-disabled={busy || undefined} className={`${uiBar.secondary} ${phoneSecondary} min-w-0 flex-1`}>
-                {busy && !buying ? 'Đang thêm…' : 'Thêm vào giỏ'}
+              <button type="button" data-testid="pdp-add-to-cart" onClick={(e) => { addSource.current = e.currentTarget; onAdd(); }} disabled={cannotBuy} aria-busy={addBusy} aria-disabled={locked || undefined} className={`${uiBar.secondary} ${phoneSecondary} min-w-0 flex-1`}>
+                {addBusy ? 'Đang thêm…' : 'Thêm vào giỏ'}
               </button>
               {/* Một dòng như Mini App (w47-01): giá đã có ở đầu trang và ở bảng chọn; tên đọc vẫn kèm giá, bắt đầu bằng chữ thấy được (WCAG 2.5.3). */}
               <button
                 type="button"
                 onClick={onBuyNow}
-                disabled={cannotBuy} aria-busy={buyBusy} aria-disabled={busy || undefined}
+                disabled={cannotBuy} aria-busy={buyBusy} aria-disabled={locked || undefined}
                 aria-label={`${buyLabel} ${buyTotal}`}
                 data-testid="buy-now"
                 className={`${uiBar.primary} min-w-0 flex-1`}

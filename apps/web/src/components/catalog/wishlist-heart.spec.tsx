@@ -17,6 +17,7 @@ vi.mock('@/lib/auth-phase', () => ({ useAuthPhase: () => mocks.phase }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: mocks.push }) }));
 vi.mock('@/lib/core-http', () => ({ coreHttp: mocks.http }));
 
+import { NOTICE_EVENT } from '@/lib/notice';
 import { WishlistHeart } from './wishlist-heart';
 
 let server: string[] = [];
@@ -128,6 +129,20 @@ describe('WishlistHeart', () => {
     expect(qc.getQueryData(['wishlist-ids'])).toEqual(['p1']);
     await flush(10);
     expect(heart(c).getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('một lệnh lỗi: nói cho khách biết, không lặng lẽ đổi tim lại', async () => {
+    const heard: string[] = [];
+    const onNotice = (e: Event) => void heard.push((e as CustomEvent<string>).detail);
+    window.addEventListener(NOTICE_EVENT, onNotice);
+    const c = mount();
+    await flush();
+    mocks.http.post.mockRejectedValueOnce(new Error('500'));
+    click(heart(c));
+    await flush(10);
+    window.removeEventListener(NOTICE_EVENT, onNotice);
+    expect(heard).toHaveLength(1);
+    expect(heard[0]).not.toBe('');
   });
 });
 

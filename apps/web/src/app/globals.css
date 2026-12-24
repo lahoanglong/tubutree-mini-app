@@ -188,6 +188,35 @@ html {
   }
 }
 
+/* Đang chuyển trang (components/nav-progress.tsx, lib/tap-boot.ts): thanh tiến độ ở mép trên và nút/link vừa chạm mờ nhịp nhàng. Chỉ dùng transform và
+   opacity để chạy trên luồng ghép hình: JS đang bận dựng trang mới thì thanh vẫn chạy. Trễ 100ms để trang có sẵn trong bộ nhớ không nháy thanh. */
+html[data-nav-pending]::after {
+  content: '';
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 70;
+  height: 3px;
+  background: var(--color-action-primary-bg);
+  transform-origin: left;
+  pointer-events: none;
+  animation: tubu-nav-progress 10s 100ms cubic-bezier(0.1, 0.7, 0.2, 1) both;
+}
+[data-tap-wait] {
+  animation: tubu-tap-wait 900ms 100ms ease-in-out infinite alternate;
+}
+@keyframes tubu-nav-progress {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(0.95); }
+}
+@keyframes tubu-tap-wait {
+  from { opacity: 1; }
+  to { opacity: 0.45; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-nav-pending]::after { animation: none; }
+  [data-tap-wait] { animation: none; opacity: 0.6; }
+}
+
 /* Thanh đáy điện thoại nhường chỗ cho thanh hành động dính của trang (giá/tổng + nút mua). */
 body.has-sticky-bar [data-bottom-nav] {
   display: none;

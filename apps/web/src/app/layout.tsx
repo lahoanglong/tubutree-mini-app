@@ -9,6 +9,7 @@ import { apiImageOrigin } from '@/lib/image-origin';
 import { miniAppBarBootScript } from '@/lib/mini-app-auto-open';
 import { searchQueryBootScript } from '@/lib/search-boot';
 import { SITE_URL, fontScaleBootScript, offersHintBootScript, recentlyViewedBootScript, restoringBootScript, tenantHostBootScript } from '@/lib/site';
+import { tapBootScript } from '@/lib/tap-boot';
 import { zaloWebViewBootScript } from '@/lib/zalo-webview';
 import { BROWSER_THEME_COLOR } from '@/lib/theme-color';
 
@@ -52,12 +53,13 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     preconnect(imageOrigin);
   }
   return (
-    // suppressHydrationWarning: script ở <head> thêm data-tenant-host / data-restoring / data-has-recent / data-has-offers / data-miniapp-bar / data-font-scale / data-zalo-webview + font-size lên <html> trước khi React hydrate.
+    // suppressHydrationWarning: script ở <head> thêm data-tenant-host / data-restoring / data-has-recent / data-has-offers / data-miniapp-bar / data-font-scale / data-zalo-webview / data-nav-pending + font-size lên <html> trước khi React hydrate.
     <html lang="vi" suppressHydrationWarning>
       <head>
         {PRELOAD_FONTS.map((u) => (
           <link key={u.pathname} rel="preload" href={u.pathname} as="font" type="font/woff2" crossOrigin="anonymous" />
         ))}
+        <script dangerouslySetInnerHTML={{ __html: tapBootScript() }} />
         <script dangerouslySetInnerHTML={{ __html: tenantHostBootScript() }} />
         <script dangerouslySetInnerHTML={{ __html: restoringBootScript() }} />
         <script dangerouslySetInnerHTML={{ __html: recentlyViewedBootScript() }} />
