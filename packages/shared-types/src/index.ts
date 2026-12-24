@@ -76,3 +76,4 @@ export * from './cross-zone-discover';
 export * from './parcel';
 export * from './eco-swap';
 export * from './restock-guest';
+export * from './cart-share';

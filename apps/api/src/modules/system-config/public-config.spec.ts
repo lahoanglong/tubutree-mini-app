@@ -693,6 +693,15 @@ describe('buildPublicConfig — guestCartReminderEnabled (web.guest_cart_reminde
   });
 });
 
+describe('buildPublicConfig — cartShareEnabled (cart.share_enabled)', () => {
+  it('tắt hay thiếu: không có khoá nào (payload y như cũ)', async () => {
+    for (const v of [undefined, false, 'true', 1, null]) expect('cartShareEnabled' in (await build(v === undefined ? {} : { 'cart.share_enabled': v }))).toBe(false);
+  });
+  it('chỉ boolean true thật mới thêm khoá', async () => {
+    expect((await build({ 'cart.share_enabled': true })).cartShareEnabled).toBe(true);
+  });
+});
+
 describe('buildPublicConfig — eventWheelEntryEnabled (event_wheel.entry_enabled)', () => {
   it('tắt hay thiếu: không có khoá nào (payload y như cũ)', async () => {
     for (const v of [undefined, false, 'true', 1, null]) expect('eventWheelEntryEnabled' in (await build(v === undefined ? {} : { 'event_wheel.entry_enabled': v }))).toBe(false);

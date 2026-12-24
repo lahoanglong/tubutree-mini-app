@@ -47,6 +47,7 @@ const SOURCE_LABEL: Record<string, string> = {
   'zalo-nhom': 'Nhóm Zalo khách quen',
   'the-hop-hang': 'Thẻ trong hộp hàng',
   linkbio: 'Link bio',
+  'chia-se-gio': 'Chia sẻ giỏ',
   ctv: 'CTV',
   ref: 'Giới thiệu (mã ref)',
   organic: 'Tự nhiên (không có link)',
