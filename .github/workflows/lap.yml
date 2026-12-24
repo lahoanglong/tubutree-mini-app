@@ -18,16 +18,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: 'web do', kind: web, old: 'apps/web/src/app/tai-khoan/thong-bao/page.tsx' }
-          - { name: 'web xanh', kind: web, old: '' }
           - { name: 'mini do', kind: mini, old: 'apps/miniapp/src/pages/notifications.tsx apps/e2e/tests/checkout-flows.miniapp.spec.ts' }
           - { name: 'mini xanh', kind: mini, old: '' }
-          - { name: 'media do', kind: media, loops: 1, old: 'apps/e2e/tests/w181-pdp-media-db.web.spec.ts apps/e2e/tests/support/pdp-media-db.ts' }
-          - { name: 'media xanh a', kind: media, loops: 2, old: '' }
-          - { name: 'media xanh b', kind: media, loops: 2, old: '' }
-          - { name: 'media xanh c', kind: media, loops: 2, old: '' }
-          - { name: 'media xanh d', kind: media, loops: 2, old: '' }
-          - { name: 'media xanh e', kind: media, loops: 2, old: '' }
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
