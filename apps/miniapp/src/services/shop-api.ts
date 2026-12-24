@@ -845,6 +845,8 @@ export interface CanReview {
   canReview: boolean;
   reason: 'NOT_PURCHASED' | 'ALL_REVIEWED' | null;
   rewardAvailable?: boolean;
+  /** GUEST = phiên khách chưa đăng nhập: không được cộng điểm. API cũ không trả. */
+  rewardUnavailableReason?: 'GUEST' | 'ALREADY_KEPT' | 'RETURNED' | 'NO_ORDER' | null;
   purchaseCount?: number;
   reviewableOrders?: ReviewableOrder[];
   myReviews?: MyReviewRef[];

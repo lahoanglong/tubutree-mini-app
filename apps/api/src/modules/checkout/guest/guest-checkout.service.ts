@@ -25,7 +25,7 @@ import { codSwitchEligible } from '../../orders/cod-switch';
 import type { GuestAddressDto, GuestLineDto, GuestLookupDto, GuestPlaceOrderDto, GuestQuoteDto } from './dto/guest-checkout.dto';
 import { isLiveGuestOwner, signGuestLookupKey, verifyGuestLookupKey } from './guest-track-link';
 import { guestOrderReviews } from './guest-order-reviews';
-import { publicDisplayName } from '../../../common/mask-name';
+import { guestReviewerName } from '../../../common/mask-name';
 import { firstStatusTimes } from '../../orders/order-status-times';
 import {
   GUEST_CLOSED_STATUSES,
@@ -505,7 +505,7 @@ export class GuestCheckoutService {
     if (!isLiveGuestOwner(owner)) throw orderClaimed();
     if (owner?.isBlocked) throw new BadRequestException('Đơn này hiện chưa đánh giá được.');
     const { recipient } = (order.shippingAddress ?? {}) as { recipient?: unknown };
-    return { userId: order.userId, orderId: order.id, authorName: publicDisplayName(typeof recipient === 'string' ? recipient : null, 'Khách Tubu') };
+    return { userId: order.userId, orderId: order.id, authorName: guestReviewerName(typeof recipient === 'string' ? recipient : null) };
   }
 
   /**

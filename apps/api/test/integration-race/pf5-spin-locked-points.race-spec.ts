@@ -8,7 +8,7 @@ import { LoyaltyService } from '../../src/modules/loyalty/loyalty.service';
 import { GameService } from '../../src/modules/game/game.service';
 import { findPointsLotDrift } from '../../src/modules/loyalty/points-reconcile';
 import { ReviewsService } from '../../src/modules/reviews/reviews.service';
-import { createOrder, createUser, randCode, setConfig, summarize, warmPool } from './helpers';
+import { createOrder, createRealUser, randCode, setConfig, summarize, warmPool } from './helpers';
 
 const DAY = 864e5;
 const COST = 10;
@@ -71,7 +71,7 @@ describe('PF-5a vòng quay không tiêu điểm đơn còn trong hạn đổi/tr
    * Số dư khớp sổ. Đơn ở trạng thái DELIVERED.
    */
   async function holder(opts: { lockedPts: number; freePts: number }) {
-    const user = await createUser(prisma, { pointsBalance: opts.lockedPts + opts.freePts });
+    const user = await createRealUser(prisma, { pointsBalance: opts.lockedPts + opts.freePts });
     touched.push(user.id);
     const deliveredAt = new Date(Date.now() - 2 * DAY);
     const order = await createOrder(prisma, {

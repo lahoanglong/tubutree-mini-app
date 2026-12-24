@@ -52,6 +52,13 @@ export function publicDisplayName(fullName: string | null | undefined, fallback 
   return `${parts.at(-1)} ${Array.from(parts[0]!)[0]!.toLocaleUpperCase('vi')}.`;
 }
 
+const GUEST_SINGLE_WORD_MAX = 8;
+
+/**
+ * Tên người đánh giá chưa đăng nhập, lấy từ tên người nhận. Âm tiết tiếng Việt dài nhất 7 chữ, nên một chữ dài hơn 8 thường là họ tên viết liền
+ * ("NguyenVanAn"): dùng tên chung để không lộ họ tên. Đếm theo dạng NFC để dấu kết hợp không tính là chữ.
+ */
 export function guestReviewerName(recipient: string | null | undefined): string {
-  return publicDisplayName(recipient, 'Khách Tubu');
+  const name = publicDisplayName(recipient, 'Khách Tubu');
+  return !name.includes(' ') && Array.from(name.normalize('NFC')).length > GUEST_SINGLE_WORD_MAX ? 'Khách Tubu' : name;
 }

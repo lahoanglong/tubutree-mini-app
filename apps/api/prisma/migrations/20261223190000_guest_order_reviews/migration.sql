@@ -1,4 +1,5 @@
 -- Đánh giá của khách đặt không đăng nhập: tên người nhận đã rút gọn ("An N."), chỉ có tới khi đơn về một tài khoản. Cột trống nên không viết lại bảng.
+SET LOCAL lock_timeout = '5s';
 ALTER TABLE "reviews" ADD COLUMN "guestAuthorName" TEXT;
 
 -- Công tắc ở /admin chỉ nhận khoá đã có dòng. Chỉ thêm khi chưa có, không đổi giá trị admin đã đặt.
