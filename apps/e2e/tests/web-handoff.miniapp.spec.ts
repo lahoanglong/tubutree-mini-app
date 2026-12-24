@@ -26,7 +26,7 @@ test('360px: giỏ từ web vào giỏ tài khoản một lần, giữ nguồn v
 
   const url = `/cart?src=facebook&via=button&cart=${Date.now().toString(36)}*var-1.3`;
   await page.goto(url);
-  await expect(page.getByText('Đã chuyển 1 món từ giỏ trên web.')).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator('.zaui-snackbar-desc', { hasText: 'Đã chuyển 1 món từ giỏ trên web.' })).toBeVisible({ timeout: 15_000 });
   expect(api.callsTo('POST', '/cart/items').map((c) => c.body)).toEqual([{ variationId: 'var-1', quantity: 2, addSource: 'web_cart' }]);
   await expect(page.getByTestId('cart-line')).toHaveCount(1);
   await expect(page.getByTestId('cart-line')).toContainText('3');
