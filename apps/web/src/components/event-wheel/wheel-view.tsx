@@ -447,7 +447,7 @@ export function EventWheelView({ slug: named }: { slug?: string }) {
                       <small className={sub}>{m.sub}</small>
                       {note(m.code)}
                     </span>
-                    <button type="button" className={a.kind === 'claim' ? ui.btnPrimary : ui.btnSecondary} disabled={a.kind === 'done' || a.kind === 'wait' || !event.open || pending !== null} onClick={() => act(m, a)}>
+                    <button type="button" className={a.kind === 'claim' ? ui.btnPrimary : ui.btnSecondary} disabled={a.kind === 'done' || a.kind === 'wait' || !event.open || busy || pending !== null} onClick={() => act(m, a)}>
                       {pending === m.code ? W.wheelCopy.working : a.label}
                     </button>
                   </div>

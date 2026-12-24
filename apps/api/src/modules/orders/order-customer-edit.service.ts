@@ -3,6 +3,7 @@ import { BadRequestException, ConflictException, Injectable, Logger, NotFoundExc
 import { safeErrorText } from '../../common/prisma-log-safe';
 import type { Order, Prisma } from '@prisma/client';
 import type { OrderEditResultDTO } from '@tubutree/shared-types';
+import { assertGiftOrderPhoneFree } from '../event-wheel/event-wheel-gift';
 import { PrismaService } from '../../prisma/prisma.service';
 import { SystemConfigService } from '../system-config/system-config.service';
 import { GeoService } from '../integrations/pancake/geo.service';
@@ -96,6 +97,7 @@ export class OrderCustomerEditService {
     if (order.pancakeOrderId) await this.precheckPancake(order);
 
     const outcome = await this.prisma.$transaction(async (tx): Promise<TxOutcome> => {
+      if (edit.address) await assertGiftOrderPhoneFree(tx, order.id, edit.address.phone);
       await tx.$queryRaw`SELECT "id" FROM "orders" WHERE "id" = ${order.id} FOR UPDATE`;
       const current = await tx.order.findUnique({ where: { id: order.id } });
       if (!current) throw new NotFoundException('Không tìm thấy đơn hàng.');

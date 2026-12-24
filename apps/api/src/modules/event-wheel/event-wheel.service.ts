@@ -107,6 +107,16 @@ const M = EVENT_WHEEL_MESSAGES;
 /** Dòng 0 lượt đi kèm lượt chào mừng, giữ khoá duy nhất cho danh tính thứ hai của khách. */
 const LOGIN_BONUS_MARK = 'LOGIN_BONUS_MARK';
 
+/** Danh tính của khách sau khi băm; null là khách không có. */
+interface WheelIdentity {
+  phoneHash: string | null;
+  zaloHash: string | null;
+}
+
+/** Khoá sổ lượt chào mừng của từng danh tính; dòng giữ khoá cũng cho biết tài khoản nào từng mang danh tính đó. */
+const loginKeys = (eventId: string, who: WheelIdentity) =>
+  [who.phoneHash, who.zaloHash && `zalo:${who.zaloHash}`].flatMap((k) => (k ? [`login:${eventId}:${k}`] : []));
+
 const random01 = () => randomInt(0, 2 ** 32) / 2 ** 32;
 
 /** Nguồn khách vào trang quay (link mời Zalo, bài FB...), máy khách đọc từ `?src`/`utm_*`/`ref` của link. Giá trị bẩn bị bỏ, không đoán. */
@@ -377,7 +387,7 @@ export class EventWheelService {
           });
           if (had) return 0;
           // Mỗi danh tính (SĐT đã xác minh, tài khoản Zalo) nhận một lần. SĐT tự gõ chưa xác minh không được khoá lượt của chủ SĐT thật.
-          const keys = [who.phoneHash, who.zaloHash && `zalo:${who.zaloHash}`].flatMap((k) => (k ? [`login:${event.id}:${k}`] : []));
+          const keys = loginKeys(event.id, who);
           if (keys.length === 0) keys.push(`login:${event.id}:user:${userId}`);
           if (await tx.seasonalEventTicketLedger.findFirst({ where: { idempotencyKey: { in: keys } }, select: { id: true } })) return 0;
           const row = { eventId: event.id, userId };
@@ -905,11 +915,13 @@ export class EventWheelService {
     tx: Tx,
     event: SeasonalEvent,
     userId: string,
-    who: { phoneHash: string | null; zaloHash: string | null },
+    who: WheelIdentity,
   ): Promise<boolean> {
     const hashes = [who.phoneHash, who.zaloHash].filter((h): h is string => h !== null);
+    // Quà chỉ ghi một mã băm. Tài khoản cũ có cả SĐT lẫn Zalo rồi bị xoá thì lần ra qua sổ lượt chào mừng, nơi giữ cả hai.
+    const past = await tx.seasonalEventTicketLedger.findMany({ where: { idempotencyKey: { in: loginKeys(event.id, who) } }, select: { userId: true } });
     const count = await tx.seasonalEventGiftClaim.count({
-      where: { eventId: event.id, OR: [{ userId }, { phoneHash: { in: hashes } }] },
+      where: { eventId: event.id, OR: [{ userId: { in: [userId, ...past.map((r) => r.userId)] } }, { phoneHash: { in: hashes } }] },
     });
     return count >= event.maxPhysicalGiftsPerUser;
   }

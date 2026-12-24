@@ -1,6 +1,6 @@
 import { ConflictException } from '@nestjs/common';
 import { Test, type TestingModule } from '@nestjs/testing';
-import { assertGiftPhoneFree, redeemEventGiftInTx } from '../../src/modules/event-wheel/event-wheel-gift';
+import { assertGiftOrderPhoneFree, assertGiftPhoneFree, redeemEventGiftInTx } from '../../src/modules/event-wheel/event-wheel-gift';
 import { PrismaModule } from '../../src/prisma/prisma.module';
 import { PrismaService } from '../../src/prisma/prisma.service';
 import { createOrder, createUser, deleteItData, randCode, warmPool } from './helpers';
@@ -72,6 +72,16 @@ describe('Quà sự kiện: tối đa 1 quà mỗi SĐT giao hàng (real Postgre
     await expect(place(b, `+84 ${p.slice(1)}`)).rejects.toBeInstanceOf(ConflictException);
     expect((await prisma.seasonalEventGiftClaim.findUniqueOrThrow({ where: { id: b.claimId } })).status).toBe('IN_CART');
     await place(b, phone());
+  });
+
+  it('đặt bằng số khác rồi sửa đơn về số đã nhận quà: bị từ chối; giữ nguyên số của chính đơn đó thì được', async () => {
+    const eventId = await newEvent();
+    const [a, b] = [await winner(eventId), await winner(eventId)];
+    const [p, q] = [phone(), phone()];
+    const first = await place(a, p);
+    const second = await place(b, q);
+    await expect(prisma.$transaction((tx) => assertGiftOrderPhoneFree(tx, second.id, p))).rejects.toBeInstanceOf(ConflictException);
+    await prisma.$transaction((tx) => assertGiftOrderPhoneFree(tx, first.id, p));
   });
 
   it('6 tài khoản Zalo đặt cùng lúc về một số: đúng một đơn có quà', async () => {

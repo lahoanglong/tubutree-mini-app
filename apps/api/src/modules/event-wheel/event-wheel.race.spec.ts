@@ -1460,11 +1460,14 @@ describe('24/12: khách đăng nhập Zalo chưa có SĐT vẫn quay được', 
     expect(w.claims).toHaveLength(1);
   });
 
-  it('lúc đầu có SĐT đã xác minh, xoá tài khoản rồi vào lại cùng Zalo không có SĐT: không nhận lại lượt chào mừng', async () => {
+  it('lúc đầu có SĐT đã xác minh, xoá tài khoản rồi vào lại cùng Zalo không có SĐT: không nhận lại lượt chào mừng, không trúng quà thứ hai', async () => {
     const w = zaloOnly({ users: { u1: '0901234567', u2: '' }, zaloIds: { u1: 'same', u2: 'same' } });
     expect((await w.svc.enter(slug, 'u1')).welcome).toBe(3);
+    expect((await w.svc.spin(slug, 'u1', 'key-zalo-5a')).result.type).toBe('PHYSICAL_GIFT');
     expect((await w.svc.enter(slug, 'u2')).welcome).toBe(0);
-    expect(w.tickets('u1')).toBe(3);
+    expect(w.tickets('u1')).toBe(2);
+    w.ledger.push({ eventId: 'e1', userId: 'u2', delta: 1, reason: 'M:DAILY_CHECKIN', idempotencyKey: 'y', createdAt: new Date() });
+    expect((await w.svc.spin(slug, 'u2', 'key-zalo-5b')).result.type).toBe('POINTS');
   });
 
   it('làm nhiệm vụ follow không cần SĐT', async () => {

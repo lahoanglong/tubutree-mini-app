@@ -384,7 +384,7 @@ export default function EventWheelPage({ path, search }: { path: string; search?
                     {m.title}
                     <small style={sub}>{m.sub}</small>
                   </span>
-                  <Button variant={a.kind === 'claim' ? 'primary' : 'secondary'} disabled={a.kind === 'done' || a.kind === 'wait' || !event.open} loading={pending === m.code} onPress={() => act(m, a)}>
+                  <Button variant={a.kind === 'claim' ? 'primary' : 'secondary'} disabled={a.kind === 'done' || a.kind === 'wait' || !event.open || busy || (pending !== null && pending !== m.code)} loading={pending === m.code} onPress={() => act(m, a)}>
                     {a.kind === 'open' && m.url && !isAllowedExternalUrl(m.url) ? 'Chép link & Follow' : a.label}
                   </Button>
                 </div>
