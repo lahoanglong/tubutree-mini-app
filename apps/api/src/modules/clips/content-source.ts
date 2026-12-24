@@ -1,4 +1,6 @@
 import type { PrismaService } from '../../prisma/prisma.service';
+import { redirectTargetId } from '../articles/article-redirects';
+import { publicArticleWhere } from '../articles/public-article';
 import { publicClipWhere } from './clips.service';
 
 export type ContentKind = 'ARTICLE' | 'VIDEO';
@@ -33,7 +35,7 @@ export function parseContentSource(raw: unknown, now: Date): ContentTarget | nul
   return { type, id };
 }
 
-type Db = Pick<PrismaService, 'article' | 'shortVideo'>;
+type Db = Pick<PrismaService, 'article' | 'articleRedirect' | 'shortVideo'>;
 
 /**
  * Nội dung khách thấy được kèm các sản phẩm gắn trên đó (null nếu không có hoặc chưa/không còn đăng). Bài viết nhận cả mã lẫn slug vì trang bài chỉ
@@ -41,10 +43,14 @@ type Db = Pick<PrismaService, 'article' | 'shortVideo'>;
  */
 export async function resolveContent(db: Db, type: ContentKind, id: string, now: Date): Promise<{ id: string; productIds: string[] } | null> {
   const select = { id: true, productIds: true } as const;
-  const found =
-    type === 'VIDEO'
-      ? await db.shortVideo.findFirst({ where: { id, ...publicClipWhere(now) }, select })
-      : await db.article.findFirst({ where: { status: 'PUBLISHED', OR: [{ id }, { slug: id }] }, select });
+  const article = async () => {
+    const direct = await db.article.findFirst({ where: { ...publicArticleWhere(now), OR: [{ id }, { slug: id }] }, select });
+    if (direct) return direct;
+    // Khách đọc bài trước khi bài được gộp hay đổi slug: máy khách còn giữ slug cũ tới 7 ngày.
+    const movedTo = await redirectTargetId(db, id, now);
+    return movedTo ? db.article.findFirst({ where: { ...publicArticleWhere(now), id: movedTo }, select }) : null;
+  };
+  const found = type === 'VIDEO' ? await db.shortVideo.findFirst({ where: { id, ...publicClipWhere(now) }, select }) : await article();
   return found ? { id: found.id, productIds: found.productIds } : null;
 }
 

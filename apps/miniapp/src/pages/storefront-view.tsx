@@ -95,7 +95,7 @@ function StorefrontShop({ sf }: { sf: Storefront }) {
   const [scopeId, setScopeId] = useState<string | null>(null);
   const tabsRef = useRef<HTMLDivElement>(null);
   const myReferralCode = useAuthStore((s) => s.user?.referralCode);
-  const { returnWindowDays, zoneCards, zoneCutoff, foodZone, isSettled: configSettled } = usePublicConfig();
+  const { returnWindowDays, zoneCards, zoneCutoff, zoneDaysOff, foodZone, isSettled: configSettled } = usePublicConfig();
   const zoneKey = zoneOfSlug({ zoneCards }, sf.slug);
   // Gian hàng khu = slug nằm trong `zoneCards` của cấu hình công khai (cờ tắt thì API không trả, nên mọi gian hàng giữ giao diện cũ).
   const isZone = Boolean(zoneCards?.some((c) => c.slug === sf.slug));
@@ -183,7 +183,7 @@ function StorefrontShop({ sf }: { sf: Storefront }) {
         <div data-zone-body="" data-zone-theme={foodBadge ? 'fresh-market' : undefined} style={{ paddingTop: foodBadge ? undefined : 'var(--space-inset-card)' }}>
           {foodBadge && <FreshMarketHero badge={foodBadge} />}
           <ZoneSwitcher config={{ zoneCards }} current={zoneKey} />
-          <ZoneCutoffStrip cutoff={foodBadge ? zoneCutoff : null} />
+          <ZoneCutoffStrip cutoff={foodBadge ? zoneCutoff : null} daysOff={zoneDaysOff?.food} />
           <ZoneCatalog q={zoneCatalog} badge={foodBadge} />
         </div>
       ) : collections.length === 0 ? (

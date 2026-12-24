@@ -9,28 +9,39 @@ vi.mock('next/link', () => ({ default: ({ href, rel, children, 'aria-current': c
 vi.mock('@/components/food-zone/meal-kit-section', () => ({ MealKitSection: () => null }));
 vi.mock('next/navigation', () => ({ notFound: mocks.notFound }));
 vi.mock('@/components/home/home-quick-add', () => ({ HomeQuickAddProvider: ({ children }: { children: unknown }) => <>{children as never}</> }));
-vi.mock('@/components/mini/product-card', () => ({ PRIORITY_CARDS: 4, ProductCard: ({ note }: { note?: string }) => <b data-partner-badge="">{note}</b> }));
+vi.mock('@/components/mini/product-card', () => ({ PRIORITY_CARDS: 4, ProductCard: ({ note, product }: { note?: string; product: { slug: string } }) => <b data-partner-badge="" data-slug={product.slug}>{note}</b> }));
 
 import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
 import { classifyFoodSub } from '@tubutree/app-core/zone-subcategories';
+import { fillCopy } from '@tubutree/app-core/shop-copy';
+import type { ArticleSummary } from '@/lib/articles';
+import { withBrand } from '@/lib/og';
+import { SITE_URL } from '@/lib/site';
 import FoodZonePage, { generateMetadata } from './page';
 import { FOOD_PAGE_SIZE, parsePage } from '@/lib/zone-paging';
 
 const ZONE = { slug: 'an-ngon', badge: 'Giao bởi Chợ Deli', cutoff: null };
 const NAMES = ['Cá hồi 300g', 'Tôm sú 500g', 'Trứng gà 10 quả', 'Thịt ba chỉ 500g', 'Táo Envy 1kg', 'Cà chua 500g', 'Muối biển 1kg'];
 const prod = (i: number) => ({ id: `p${i}`, slug: `p${i}`, name: `${NAMES[i % NAMES.length]} #${i}`, basePrice: 10000, inStock: true });
-/** Máy chủ giả: danh mục `total` món, trả đúng `page`/`limit` như API thật. */
-const serve = (total: number) => mocks.http.mockImplementation(async (_p: string, o: { query: { page: number; limit: number } }) => {
+const guide = (slug: string, topic: string | null, day = 9): ArticleSummary => ({ slug, title: `Bài ${slug}`, description: 'd', coverImage: null, coverAlt: null, publishedAt: `2026-12-${String(day).padStart(2, '0')}T00:00:00Z`, updatedAt: '2026-12-09T00:00:00Z', topic: topic ? { slug: topic, name: topic } : null });
+let guides: Record<string, ArticleSummary[] | Error> = {};
+/** Máy chủ giả: danh mục `total` món, trả đúng `page`/`limit` như API thật; `/articles` trả bài theo chủ đề trong `guides`. */
+const serve = (total: number, make: (i: number) => ReturnType<typeof prod> = prod) => mocks.http.mockImplementation(async (path: string, o: { query: { page: number; limit: number; topic?: string } }) => {
+  if (path === '/articles') {
+    const rows = guides[o.query.topic!] ?? [];
+    if (rows instanceof Error) throw rows;
+    return { data: rows.slice(0, Number(o.query.limit)), meta: { page: 1, limit: Number(o.query.limit), total: rows.length } };
+  }
   const { page, limit } = o.query;
   const from = (page - 1) * limit;
-  return { data: Array.from({ length: Math.max(0, Math.min(limit, total - from)) }, (_, i) => prod(from + i)), meta: { page, limit, total } };
+  return { data: Array.from({ length: Math.max(0, Math.min(limit, total - from)) }, (_, i) => make(from + i)), meta: { page, limit, total } };
 });
 const all = (total: number) => Array.from({ length: total }, (_, i) => prod(i));
 const render = async (sp?: Record<string, string>) => new DOMParser().parseFromString(renderToStaticMarkup(await FoodZonePage({ searchParams: Promise.resolve(sp ?? {}) })), 'text/html');
 const chips = (doc: Document) => [...doc.querySelectorAll('[data-testid=food-filters] a')];
 
 describe('/thuc-pham', () => {
-  beforeEach(() => { vi.clearAllMocks(); mocks.getFoodZonePage.mockResolvedValue(ZONE); });
+  beforeEach(() => { vi.clearAllMocks(); guides = {}; mocks.getFoodZonePage.mockResolvedValue(ZONE); });
 
   it('cờ tắt (không có foodZone): 404, không gọi danh sách món', async () => {
     mocks.getFoodZonePage.mockResolvedValue(null);
@@ -42,7 +53,7 @@ describe('/thuc-pham', () => {
   it('793 món: đọc cả danh mục theo trang 100 (8 lần gọi), HTML chỉ dựng 48 thẻ, canonical trang gốc, metadata đúng chữ', async () => {
     serve(793);
     const doc = await render();
-    expect(mocks.http).toHaveBeenCalledTimes(8);
+    expect(mocks.http.mock.calls.filter(([p]) => p === '/products')).toHaveLength(8);
     expect(mocks.http).toHaveBeenCalledWith('/products', { query: { storefront: 'an-ngon', inStock: 'true', limit: 100, page: 1 } });
     expect(doc.querySelectorAll('[data-zone-market] li')).toHaveLength(FOOD_PAGE_SIZE);
     expect(doc.querySelector('[data-zone-pager]')!.textContent).toContain('Trang 1/17');
@@ -142,5 +153,100 @@ describe('/thuc-pham', () => {
     const doc = await render({ nhom: 'trai-cay' });
     expect(doc.body.textContent).toContain(fillWebCopy('foodZone.emptyFiltered'));
     expect(chips(doc).length).toBeGreaterThan(3);
+  });
+
+  const ldOf = (doc: Document) => [...doc.querySelectorAll('script[type="application/ld+json"]')].map((s) => JSON.parse(s.textContent!) as { '@context': string; '@graph': Record<string, unknown>[] });
+  type Item = { '@type': string; position: number; url: string; name: string };
+  const itemsOf = (doc: Document) => ldOf(doc)[0]!['@graph'].find((n) => n['@type'] === 'ItemList') as { itemListElement: Item[]; numberOfItems: number } | undefined;
+  const cardSlugs = (doc: Document) => [...doc.querySelectorAll('[data-zone-market] [data-slug]')].map((e) => e.getAttribute('data-slug'));
+
+  it('trang gốc: một khối JSON-LD đúng cấu trúc CollectionPage + ItemList + BreadcrumbList; ItemList bằng số thẻ, cùng thứ tự', async () => {
+    serve(793);
+    const doc = await render();
+    const lds = ldOf(doc);
+    expect(lds).toHaveLength(1);
+    expect(lds[0]!['@context']).toBe('https://schema.org');
+    const g = lds[0]!['@graph'];
+    expect(g.map((n) => n['@type'])).toEqual(['CollectionPage', 'ItemList', 'BreadcrumbList']);
+    const ids = new Set(g.map((n) => n['@id']));
+    expect(ids.size).toBe(3);
+    expect(ids).toContain((g[0]!.mainEntity as { '@id': string })['@id']);
+    expect(ids).toContain((g[0]!.breadcrumb as { '@id': string })['@id']);
+    expect(g[0]).toMatchObject({ url: `${SITE_URL}/thuc-pham`, name: fillWebCopy('foodZone.metaTitle'), description: fillWebCopy('foodZone.metaDescription') });
+    const list = itemsOf(doc)!;
+    expect(list.numberOfItems).toBe(FOOD_PAGE_SIZE);
+    expect(list.itemListElement.map((i) => i.url)).toEqual(cardSlugs(doc).map((s) => `${SITE_URL}/san-pham/${s}`));
+    expect(list.itemListElement.map((i) => i.position)).toEqual(Array.from({ length: FOOD_PAGE_SIZE }, (_, i) => i + 1));
+    expect(list.itemListElement.every((i) => i['@type'] === 'ListItem' && i.name.length > 0)).toBe(true);
+    expect((g[2]!.itemListElement as { name: string; item: string }[]).map((c) => [c.name, c.item])).toEqual([['Trang chủ', `${SITE_URL}/`], [fillWebCopy('foodZone.metaTitle'), `${SITE_URL}/thuc-pham`]]);
+    expect(JSON.stringify(g)).not.toMatch(/price|offers|availability|aggregateRating/i);
+  });
+
+  it('tẩy rửa, găng tay, bia rượu có thẻ trong HTML nhưng không vào ItemList; vị trí đánh lại liền mạch', async () => {
+    const odd: Record<number, string> = { 0: 'Nước Rửa Chén POWER 9 Kg', 2: 'Găng Tay Cao Su (Thùng)', 3: 'Bia Tiger 330ml', 5: 'Rượu nếp 500ml' };
+    serve(10, (i) => ({ ...prod(i), ...(odd[i] && { name: odd[i] }) }));
+    const doc = await render();
+    expect(cardSlugs(doc)).toHaveLength(10);
+    const list = itemsOf(doc)!;
+    expect(list.itemListElement.map((i) => i.url.split('/').pop())).toEqual(['p1', 'p4', 'p6', 'p7', 'p8', 'p9']);
+    expect(list.itemListElement.map((i) => i.position)).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(list.numberOfItems).toBe(6);
+  });
+
+  it('trang lọc và trang sau: không JSON-LD, không khối Cẩm nang, không gọi /articles; danh mục rỗng: không ItemList', async () => {
+    guides = { 'an-sach-rau-cu': [guide('a', 'an-sach-rau-cu')] };
+    serve(793);
+    for (const sp of [{ nhom: 'hai-san' }, { trang: '2' }, { nhom: 'hai-san', trang: '2' }]) {
+      const doc = await render(sp as Record<string, string>);
+      expect(ldOf(doc)).toHaveLength(0);
+      expect(doc.querySelector('[data-testid=food-guides]')).toBeNull();
+    }
+    expect(mocks.http.mock.calls.some(([p]) => p === '/articles')).toBe(false);
+    serve(0);
+    expect(ldOf(await render())[0]!['@graph'].map((n) => n['@type'])).toEqual(['CollectionPage', 'BreadcrumbList']);
+  });
+
+  it('khối Cẩm nang: tối đa 3 bài thuộc chủ đề đồ ăn, mới trước; bỏ bài có chủ đề đã tắt', async () => {
+    guides = {
+      'an-sach-rau-cu': [guide('tat', null, 20), guide('rau', 'an-sach-rau-cu', 9)],
+      'an-uong-lanh-manh': [guide('ca-phe', 'an-uong-lanh-manh', 12), guide('duong', 'an-uong-lanh-manh', 10), guide('cu', 'an-uong-lanh-manh', 1)],
+    };
+    serve(60);
+    const box = (await render()).querySelector('[data-testid=food-guides]')!;
+    expect([...box.querySelectorAll('li a')].map((a) => a.getAttribute('href'))).toEqual(['/cam-nang/ca-phe', '/cam-nang/duong', '/cam-nang/rau']);
+    expect(box.querySelector('h2')!.textContent).toContain(fillCopy('guide.relatedGuides'));
+  });
+
+  it('không có bài hoặc API bài lỗi: ẩn cả khối, trang và JSON-LD vẫn đủ; một chủ đề lỗi thì chủ đề kia vẫn hiện', async () => {
+    serve(60);
+    expect((await render()).querySelector('[data-testid=food-guides]')).toBeNull();
+    guides = { 'an-sach-rau-cu': new Error('down'), 'an-uong-lanh-manh': new Error('down') };
+    const down = await render();
+    expect(down.querySelector('[data-testid=food-guides]')).toBeNull();
+    expect(itemsOf(down)!.numberOfItems).toBe(FOOD_PAGE_SIZE);
+    guides = { 'an-sach-rau-cu': new Error('down'), 'an-uong-lanh-manh': [guide('duong', 'an-uong-lanh-manh')] };
+    expect((await render()).querySelectorAll('[data-testid=food-guides] li')).toHaveLength(1);
+  });
+
+  it.each([
+    [{}, '/thuc-pham', undefined],
+    [{ trang: '1' }, '/thuc-pham', undefined],
+    [{ trang: '2' }, '/thuc-pham?trang=2', undefined],
+    [{ trang: 'abc' }, '/thuc-pham', undefined],
+    [{ nhom: 'hai-san' }, '/thuc-pham', { index: false, follow: true }],
+    [{ nhom: 'hai-san', trang: '2' }, '/thuc-pham', { index: false, follow: true }],
+    [{ nhom: 'khong-co' }, '/thuc-pham', undefined],
+    [{ sap_xep: 'gia-tang' }, '/thuc-pham', undefined],
+    [{ sap_xep: 'gia-tang', trang: '2' }, '/thuc-pham?trang=2', undefined],
+    [{ utm_source: 'zalo' }, '/thuc-pham', undefined],
+  ])('canonical và robots %j', async (sp, canonical, robots) => {
+    const meta = await generateMetadata({ searchParams: Promise.resolve(sp as Record<string, string>) });
+    expect(meta.alternates).toEqual({ canonical });
+    expect(meta.robots).toEqual(robots);
+  });
+
+  it('thẻ chia sẻ: og:url là /thuc-pham (như khu Hoa), og:title có tên thương hiệu', async () => {
+    const meta = await generateMetadata({});
+    expect(meta.openGraph).toMatchObject({ url: '/thuc-pham', title: withBrand(fillWebCopy('foodZone.metaTitle')), description: fillWebCopy('foodZone.metaDescription') });
   });
 });

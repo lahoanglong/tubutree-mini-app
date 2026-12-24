@@ -13,6 +13,12 @@ vi.mock('next/navigation', () => ({
   notFound: () => {
     throw new Error('NEXT_NOT_FOUND');
   },
+  permanentRedirect: (to: string) => {
+    throw new Error(`NEXT_REDIRECT 308 ${to}`);
+  },
+  redirect: (to: string) => {
+    throw new Error(`NEXT_REDIRECT 307 ${to}`);
+  },
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
   usePathname: () => '/cam-nang/qua-tet-cho-bo-me',
 }));
@@ -64,6 +70,24 @@ beforeEach(() => {
   });
 });
 afterEach(() => vi.clearAllMocks());
+
+describe('/cam-nang/[slug]: slug cũ và bài ẩn khỏi Google', () => {
+  it('API trả bài khác slug (đã gộp hoặc đổi slug) mà middleware chưa biết: chuyển hướng tạm (307, trình duyệt không nhớ), không dựng bài ở URL cũ', async () => {
+    mocks.get.mockImplementation(async () => ARTICLE);
+    await expect(GuideArticlePage({ params: Promise.resolve({ slug: 'slug-cu' }) })).rejects.toThrow('NEXT_REDIRECT 307 /cam-nang/qua-tet-cho-bo-me');
+  });
+
+  it('bài noindex: vẫn dựng đủ bài, robots noindex và không canonical', async () => {
+    mocks.get.mockImplementation(async (path: string) => {
+      if (path === '/articles/qua-tet-cho-bo-me') return { ...ARTICLE, noindex: true };
+      throw new mocks.FakeNotFound(path);
+    });
+    expect((await html()).querySelector('h1')!.textContent).toBe(ARTICLE.title);
+    const meta = await generateMetadata({ params });
+    expect(meta.robots).toEqual({ index: false, follow: true });
+    expect(meta.alternates).toBeUndefined();
+  });
+});
 
 describe('/cam-nang/[slug] — trang bài (server)', () => {
   it('dựng sẵn ở server: h1 là tiêu đề, ngày đăng và ngày sửa, ảnh đại diện, thân bài, thẻ sản phẩm, bài khác', async () => {
@@ -434,6 +458,18 @@ describe('/cam-nang/[slug] — 5 bài Tết: JSON-LD, canonical và link combo T
     expect(box.querySelector('[data-testid="article-related"] h2')!.textContent).toContain('Bài khác');
     expect(box.querySelector('[data-testid="article-related"] h2')!.textContent).not.toContain('liên quan');
     expect(box.querySelectorAll('[data-testid="article-related"] [data-testid="article-card"]').length).toBeLessThanOrEqual(3);
+  });
+
+  it.each([0, 1, 2])('API trả %i bài liên quan: hiện đúng số thẻ, không có bài nào thì bỏ cả khối', async (n) => {
+    const related = ['bai-mot', 'bai-hai'].slice(0, n).map((slug) => ({ ...ARTICLE.related[0]!, slug }));
+    mocks.get.mockImplementation(async (path: string) => {
+      if (path === '/articles/qua-tet-cho-bo-me') return { ...ARTICLE, related };
+      throw new mocks.FakeNotFound(path);
+    });
+    const box = await html();
+    expect(box.querySelectorAll('[data-testid="article-related"]')).toHaveLength(n === 0 ? 0 : 1);
+    expect([...box.querySelectorAll('[data-testid="article-related"] [data-testid="article-card"]')].map((c) => c.getAttribute('href'))).toEqual(related.map((r) => `/cam-nang/${r.slug}`));
+    expect(box.querySelector('[data-testid="article-products"]')).not.toBeNull();
   });
 
   it('khối sản phẩm gắn kèm là kệ ngang gọn (tối đa 4 thẻ, không còn lưới), vẫn đủ sản phẩm gắn kèm và không thêm chữ quảng cáo', async () => {

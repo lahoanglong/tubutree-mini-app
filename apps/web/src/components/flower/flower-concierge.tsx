@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useId, useState } from 'react';
 import { FLOWER_OCCASIONS } from '@tubutree/app-core/flower-zone';
 import { FLOWER_BUDGETS, FLOWER_DEFAULT_BUDGET, pickFlowers, writeFlowerCard, type ConciergeOccasion, type ConciergeProduct, type ConciergeTone, type FlowerCardResult } from '@tubutree/app-core/api/concierge';
-import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
+import { fillLazyCopy } from '@tubutree/app-core/commerce/web-lazy-copy';
 import { coreHttp } from '@/lib/core-http';
 import { ApiError } from '@/lib/client-api';
 import { formatVnd } from '@/lib/format-vnd';
@@ -28,10 +28,10 @@ const errorKind = (e: unknown): ErrorKind => (e instanceof ApiError && e.status 
 function ConciergeError({ kind }: { kind: ErrorKind }) {
   return kind === 'signIn' ? (
     <p role="alert">
-      {fillWebCopy('concierge.signIn')} <Link href={loginHref('/hoa-tuoi')}>Đăng nhập</Link>
+      {fillLazyCopy('concierge.signIn')} <Link href={loginHref('/hoa-tuoi')}>Đăng nhập</Link>
     </p>
   ) : (
-    <p role="alert">{fillWebCopy('concierge.error')}</p>
+    <p role="alert">{fillLazyCopy('concierge.error')}</p>
   );
 }
 
@@ -88,11 +88,11 @@ export function FlowerConcierge({ occasions }: { occasions: readonly ConciergeOc
   }
 
   return (
-    <details className="fz-compose fz-fold" aria-label={fillWebCopy('concierge.flowerTitle')} data-testid="flower-concierge">
+    <details className="fz-compose fz-fold" aria-label={fillLazyCopy('concierge.flowerTitle')} data-testid="flower-concierge">
       <summary>
-        <h2>{fillWebCopy('concierge.flowerTitle')}</h2>
+        <h2>{fillLazyCopy('concierge.flowerTitle')}</h2>
       </summary>
-      <p>{fillWebCopy('concierge.flowerSub')}</p>
+      <p>{fillLazyCopy('concierge.flowerSub')}</p>
 
       <div className="fz-field">
         <span id={`${id}-occ`}>Dịp tặng</span>
@@ -115,14 +115,14 @@ export function FlowerConcierge({ occasions }: { occasions: readonly ConciergeOc
         </div>
       </div>
       <button type="button" className="fz-chip is-on" disabled={busy !== null} onClick={() => onPick(occasion)}>
-        {busy === 'pick' ? '…' : fillWebCopy('concierge.flowerGo')}
+        {busy === 'pick' ? '…' : fillLazyCopy('concierge.flowerGo')}
       </button>
       {error?.at === 'pick' && <ConciergeError kind={error.kind} />}
 
       {picks && (
         <div data-testid="flower-concierge-picks">
           {picks.products.length === 0 ? (
-            <p className="fz-empty">{fillWebCopy('concierge.flowerEmpty')}</p>
+            <p className="fz-empty">{fillLazyCopy('concierge.flowerEmpty')}</p>
           ) : (
             <>
               <ul className="fz-grid">
@@ -136,13 +136,13 @@ export function FlowerConcierge({ occasions }: { occasions: readonly ConciergeOc
                   </li>
                 ))}
               </ul>
-              {picks.overBudget && <p role="note">{fillWebCopy('concierge.flowerOver')}</p>}
+              {picks.overBudget && <p role="note">{fillLazyCopy('concierge.flowerOver')}</p>}
             </>
           )}
         </div>
       )}
 
-      <h3>{fillWebCopy('concierge.cardTitle')}</h3>
+      <h3>{fillLazyCopy('concierge.cardTitle')}</h3>
       <div className="fz-chips" role="group" aria-label="Giọng văn">
         {TONES.map((t) => (
           <button key={t.key} type="button" className={`fz-chip ${tone === t.key ? 'is-on' : ''}`} aria-pressed={tone === t.key} onClick={() => setTone(t.key)}>
@@ -151,29 +151,29 @@ export function FlowerConcierge({ occasions }: { occasions: readonly ConciergeOc
         ))}
       </div>
       <div className="fz-field">
-        <label htmlFor={`${id}-to`}>{fillWebCopy('concierge.cardRecipient')}</label>
+        <label htmlFor={`${id}-to`}>{fillLazyCopy('concierge.cardRecipient')}</label>
         <input id={`${id}-to`} type="text" maxLength={60} value={recipient} onChange={(e) => setRecipient(e.target.value)} />
       </div>
       <div className="fz-field">
-        <label htmlFor={`${id}-note`}>{fillWebCopy('concierge.cardNote')}</label>
+        <label htmlFor={`${id}-note`}>{fillLazyCopy('concierge.cardNote')}</label>
         <input id={`${id}-note`} type="text" maxLength={120} value={note} onChange={(e) => setNote(e.target.value)} />
       </div>
       <button type="button" className="fz-chip is-on" disabled={busy !== null} onClick={() => onCard(occasion)}>
-        {busy === 'card' ? '…' : fillWebCopy('concierge.cardGo')}
+        {busy === 'card' ? '…' : fillLazyCopy('concierge.cardGo')}
       </button>
       {error?.at === 'card' && <ConciergeError kind={error.kind} />}
       {card && (
         <div data-testid="flower-concierge-card">
-          {card.source === 'template' && <p role="note">{fillWebCopy('concierge.cardTemplate')}</p>}
+          {card.source === 'template' && <p role="note">{fillLazyCopy('concierge.cardTemplate')}</p>}
           <ul>
             {card.cards.map((text) => (
               <li key={text}>
                 <blockquote>{text}</blockquote>
-                <button type="button" className="fz-chip" onClick={() => applyCard(text)}>{fillWebCopy('concierge.cardUse')}</button>
+                <button type="button" className="fz-chip" onClick={() => applyCard(text)}>{fillLazyCopy('concierge.cardUse')}</button>
               </li>
             ))}
           </ul>
-          {used && <p role="status">{fillWebCopy('concierge.cardUsed')}</p>}
+          {used && <p role="status">{fillLazyCopy('concierge.cardUsed')}</p>}
         </div>
       )}
 

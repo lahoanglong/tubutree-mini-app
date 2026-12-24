@@ -35,6 +35,8 @@ export interface RestockPlanInput {
   sold: number;
   /** Số khách đang chờ chuông "Báo tôi khi có hàng" của biến thể (đăng ký chưa được báo). */
   waiting: number;
+  /** Phần của `waiting` là khách chưa đăng nhập để lại số; chỉ có khi cờ catalog.restock_guest_enabled bật. */
+  guestWaiting?: number;
   /** Số đơn vị đại lý đã đặt trước mà kho chưa có hàng để giữ (đơn chưa huỷ/trả). */
   backordered: number;
 }

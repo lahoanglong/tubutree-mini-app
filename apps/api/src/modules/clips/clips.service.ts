@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException, ForbiddenException, Injectable,
 import type { Prisma, ShortVideo } from '@prisma/client';
 import { articleClaimTexts } from '@tubutree/shared-types';
 import { PrismaService } from '../../prisma/prisma.service';
+import { publicArticleWhere } from '../articles/public-article';
 import { CatalogService } from '../catalog/catalog.service';
 import { isPublicProduct, PUBLIC_PRODUCT_WHERE } from '../catalog/public-product';
 import { MINIAPP_RESTRICTED_PRODUCT_WHERE, channelProductWhere } from '../catalog/miniapp-restricted';
@@ -373,7 +374,7 @@ export class ClipsService {
     const articleIds = [...new Set(rows.flatMap((r) => (r.articleId ? [r.articleId] : [])))];
     const [products, articles] = await Promise.all([
       productIds.length ? this.prisma.product.findMany({ where: { id: { in: productIds }, ...PUBLIC_PRODUCT_WHERE }, select: { id: true } }) : [],
-      articleIds.length ? this.prisma.article.findMany({ where: { id: { in: articleIds }, status: 'PUBLISHED' }, select: { id: true } }) : [],
+      articleIds.length ? this.prisma.article.findMany({ where: { id: { in: articleIds }, ...publicArticleWhere(new Date()) }, select: { id: true } }) : [],
     ]);
     return { products: new Set(products.map((p) => p.id)), articles: new Set(articles.map((a) => a.id)) };
   }

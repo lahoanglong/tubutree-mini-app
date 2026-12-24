@@ -46,6 +46,8 @@ function setup(flag: unknown, cur = row(), published: ReturnType<typeof row>[] =
   const prisma = {
     article: { findMany, findUnique: jest.fn().mockResolvedValue(cur), update: jest.fn(async ({ data }: { data: Record<string, unknown> }) => row({ ...cur, ...data })) },
     product: { findMany: jest.fn().mockResolvedValue([]) },
+    articleRedirect: { findUnique: jest.fn().mockResolvedValue(null), deleteMany: jest.fn(async () => ({ count: 0 })), updateMany: jest.fn(async () => ({ count: 0 })), upsert: jest.fn(async () => ({})) },
+    $transaction: jest.fn((ops: Promise<unknown>[]) => Promise.all(ops)),
   };
   const config = { get: jest.fn(async () => flag) };
   const quality = new ArticleQualityService(prisma as unknown as PrismaService, config as unknown as SystemConfigService);
@@ -110,6 +112,15 @@ describe('publish khi cờ BẬT', () => {
     const { svc } = setup(true, row(), [other({ bodyHtml: GOOD })]);
     expect(await messageOf(svc.publish('a1', 'admin', ['chat-luong:giong-100:bai-cu']))).toContain('Giống 100%');
     await expect(svc.publish('a1', 'admin', ['chat-luong:giong-100:bai-khac'])).resolves.toBeDefined();
+  });
+
+  it('hẹn giờ và đổi giờ hẹn đều qua cổng: khách chưa thấy bài nên bài kém vẫn chặn được', async () => {
+    const [soon, later] = [1, 2].map((d) => new Date(Date.now() + d * 86_400_000));
+    const fresh = setup(true, row({ bodyHtml: THIN }));
+    expect(await messageOf(fresh.svc.publish('a1', 'admin', [], undefined, later!.toISOString()))).toContain('Chưa đăng được.');
+    const waiting = setup(true, row({ bodyHtml: THIN, status: 'PUBLISHED', scheduledAt: soon, publishedAt: soon }));
+    expect(await messageOf(waiting.svc.publish('a1', 'admin', [], undefined, later!.toISOString()))).toContain('Chưa đăng được.');
+    for (const s of [fresh, waiting]) expect(s.prisma.article.update).not.toHaveBeenCalled();
   });
 
   it('bài đang đăng: sửa và đăng lại không qua cổng', async () => {

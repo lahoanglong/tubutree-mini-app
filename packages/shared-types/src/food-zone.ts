@@ -13,7 +13,7 @@ export const isChodeliProduct = (p: { brand?: string | null; sku?: string | null
 
 export const isChodeliSku = (sku: string | null | undefined): boolean => typeof sku === 'string' && sku.startsWith(CHODELI_SKU_PREFIX) && sku.length > CHODELI_SKU_PREFIX.length;
 
-/** Món Mua hộ của Chợ Deli (đặt trước, giao D+1 HCM): SKU `CDL-MH…`, cùng dấu hiệu bộ đồng bộ dùng để gạt Mua hộ khỏi hàng tươi. */
+/** Món Mua hộ của Chợ Deli (đặt trước, giao theo chuyến của từng nhà cung cấp nên chưa biết ngày; ERP chưa công bố ngày): SKU `CDL-MH…`, cùng dấu hiệu bộ đồng bộ dùng để gạt Mua hộ khỏi hàng tươi. */
 export const isChodeliMuaHoSku = (sku: string | null | undefined): boolean => isChodeliSku(sku) && /^MH/i.test((sku as string).slice(CHODELI_SKU_PREFIX.length));
 
 /** Mã món Mua hộ trên Tubu: `CDL-MH-<mã sản phẩm ERP>`. Tiền tố `MH-` làm `isChodeliMuaHoSku` nhận ra món, mã ERP (cuid) giữ nguyên phía sau. */

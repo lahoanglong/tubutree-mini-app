@@ -571,7 +571,7 @@ describe('admin/page — khung, đăng nhập, thanh tab', () => {
       'Cài đặt',
     ]);
     const items = [...nav.querySelectorAll('button:not([aria-expanded])')];
-    expect(items).toHaveLength(59);
+    expect(items).toHaveLength(60);
     for (const b of items) expect(b.className).toContain('min-h-[44px]');
     const group = (label: string) =>
       [...nav.querySelector(`[role="group"][aria-label="${label}"]`)!.querySelectorAll('button:not([aria-expanded])')].map(navLabel);
@@ -4988,6 +4988,20 @@ describe('admin/page: Hôm nay, đơn chuyển khoản, người dùng thật (R
     expect(window.location.search).toBe('?tab=users');
   });
 
+  it('xem "Đơn hôm nay" xong mở hàng đợi Pancake: bộ lọc ngày không dính sang, danh sách đủ đơn như số trên nút', async () => {
+    mocks.pancake = 3;
+    const { container } = await mount();
+    const nav = (label: string) => click([...container.querySelectorAll('nav[aria-label="Mục quản trị"] button')].find((b) => navLabel(b) === label)!);
+    click(container.querySelector<HTMLButtonElement>('[role="group"][aria-label="Đơn hôm nay"] button')!);
+    await flush();
+    nav('Tổng quan chỉ số');
+    await flush();
+    click([...container.querySelectorAll('button')].find((b) => b.textContent?.includes('báo cáo Pancake'))!);
+    await flush();
+    expect(mocks.listOrders).toHaveBeenLastCalledWith(1, undefined, undefined, undefined, 20, undefined, 'attention', undefined, undefined, {});
+    expect(window.location.search).toBe('?tab=orders&pancake=attention');
+  });
+
   it('số "Đã thu từ đơn hôm nay" mở tab Báo cáo ở mốc Hôm nay (E-56)', async () => {
     const today = vnTodayKey();
     const api = mockFetch({
@@ -5046,14 +5060,14 @@ describe('admin/page: Hôm nay, đơn chuyển khoản, người dùng thật (R
     expect(container.querySelector('nav[aria-label="Mục quản trị"]')!.textContent).not.toContain('Bổ sung ảnh hàng loạt');
   });
 
-  it('quản trị viên có lối vào bảy trang riêng "Sự thật xanh", "Từ khoá tìm kiếm", "Cẩm nang", "Sự kiện quay quà", "Chiến dịch vòng quay", "Hiệu quả khuyến mãi" và "Link rút gọn" cuối nhóm Nội dung: liên kết đúng trang, đủ 44px, bấm không đổi tab', async () => {
+  it('quản trị viên có lối vào tám trang riêng "Sự thật xanh", "Từ khoá tìm kiếm", "Cẩm nang", "Sự kiện quay quà", "Chiến dịch vòng quay", "Hiệu quả khuyến mãi", "Xem trước tin nhắc" và "Link rút gọn" cuối nhóm Nội dung: liên kết đúng trang, đủ 44px, bấm không đổi tab', async () => {
     window.history.replaceState(null, '', '/admin?tab=orders');
     const api = mockFetch({});
     vi.stubGlobal('fetch', vi.fn(api.fn));
     const { container } = await mount();
     const group = container.querySelector('nav[aria-label="Mục quản trị"] [role="group"][aria-label="Nội dung"]')!;
     const rows = [...group.querySelectorAll('li')].map((li) => navLabel(li));
-    expect(rows.slice(-7)).toEqual(['Sự thật xanh', 'Từ khoá tìm kiếm', 'Cẩm nang', 'Sự kiện quay quà', 'Chiến dịch vòng quay', 'Hiệu quả khuyến mãi', 'Link rút gọn']);
+    expect(rows.slice(-8)).toEqual(['Sự thật xanh', 'Từ khoá tìm kiếm', 'Cẩm nang', 'Sự kiện quay quà', 'Chiến dịch vòng quay', 'Hiệu quả khuyến mãi', 'Xem trước tin nhắc', 'Link rút gọn']);
     for (const [key, href] of [
       ['ecoFacts', '/admin/su-that-xanh'],
       ['searchTerms', '/admin/tu-khoa-tim'],
@@ -5061,6 +5075,7 @@ describe('admin/page: Hôm nay, đơn chuyển khoản, người dùng thật (R
       ['eventWheel', '/admin/su-kien-quay-qua'],
       ['wheelCampaign', '/admin/chien-dich-vong-quay'],
       ['promoRoi', '/admin/hieu-qua-khuyen-mai'],
+      ['reminderPreview', '/admin/xem-truoc-tin-nhac'],
       ['shortLinks', '/admin/link-ngan'],
     ] as const) {
       const a = group.querySelector<HTMLAnchorElement>(`a[data-nav-item="${key}"]`)!;
@@ -5071,6 +5086,20 @@ describe('admin/page: Hôm nay, đơn chuyển khoản, người dùng thật (R
       await flush();
       expect(window.location.search).toBe('?tab=orders');
     }
+  });
+
+  it('quản trị viên có lối vào "Báo cáo tuần" ngay sau "Trung tâm tăng trưởng"; nhân viên đủ mọi nhóm việc thì không', async () => {
+    vi.stubGlobal('fetch', vi.fn(mockFetch({}).fn));
+    const { container } = await mount();
+    const group = container.querySelector('nav[aria-label="Mục quản trị"] [role="group"][aria-label="Tổng quan"]')!;
+    const rows = [...group.querySelectorAll('li')].map((li) => navLabel(li));
+    expect(rows[rows.indexOf('Trung tâm tăng trưởng') + 1]).toBe('Báo cáo tuần');
+    expect(group.querySelector('a[data-nav-item="weeklyReport"]')!.getAttribute('href')).toBe('/admin/bao-cao-tuan');
+
+    mocks.auth = { user: { role: 'STAFF' }, status: 'authenticated', initialized: true };
+    mocks.access = { role: 'STAFF', staffPermissions: ['CSKH', 'KHO', 'MARKETING', 'KE_TOAN'] };
+    const staff = await mount();
+    expect(staff.container.querySelector('a[href="/admin/bao-cao-tuan"]')).toBeNull();
   });
 
   it('nhân viên (kể cả đủ mọi nhóm việc) không thấy lối vào "Sự thật xanh" và "Từ khoá tìm kiếm": API admin/eco-facts, admin/search-synonyms chỉ nhận ADMIN', async () => {

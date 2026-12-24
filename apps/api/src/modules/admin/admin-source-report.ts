@@ -4,12 +4,15 @@ import { Prisma } from '@prisma/client';
  * Báo cáo nguồn chạm đầu × tuần (D2-02): phần thuần (nhãn, gộp, cờ kỳ đã đóng). Truy vấn nằm ở AdminReportsService.
  */
 
+/** Không phải tài khoản nội bộ (bí danh bảng `u`). */
+export const NOT_INTERNAL_ACCOUNT_SQL = Prisma.sql`u.role NOT IN ('ADMIN', 'STAFF')`;
+
 /**
  * Thế nào là "khách mới" (bí danh bảng `u`), dùng chung cho bảng nguồn × tuần và thẻ "Khách mới" của KPI doanh thu để hai nơi khớp nhau:
  * không tính tài khoản nội bộ, phiên khách vãng lai (`guest_`, không SĐT), dòng khách vãng lai đã gộp vào tài khoản khác (mergedIntoId), và khách cũ được gắn nguồn lúc gộp
  * (chạm đầu muộn hơn ngày tạo hơn một ngày; xem impl/source.md mục 3).
  */
-export const NEW_CUSTOMER_SQL = Prisma.sql`u.role NOT IN ('ADMIN', 'STAFF')
+export const NEW_CUSTOMER_SQL = Prisma.sql`${NOT_INTERNAL_ACCOUNT_SQL}
   AND u."mergedIntoId" IS NULL
   AND NOT (u.role = 'CUSTOMER' AND u.phone IS NULL AND COALESCE(left(u."zaloId", 6), '') = 'guest_')
   AND (u."firstTouchAt" IS NULL OR u."firstTouchAt" <= u."createdAt" + interval '1 day')`;

@@ -6,6 +6,7 @@ export interface MiniappRedirect {
   statusCode?: 301;
 }
 export const MINIAPP_PERMANENT_SOURCES: readonly string[];
+export const FEED_POST_SOURCE: string;
 export function buildMiniappRedirects(
   groups: ReadonlyArray<{ items: ReadonlyArray<{ miniapp: string; web?: string }> }>,
 ): MiniappRedirect[];

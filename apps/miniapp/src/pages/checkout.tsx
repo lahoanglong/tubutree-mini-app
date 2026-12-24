@@ -1,6 +1,6 @@
 import { Fragment, lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import type { CartEventGift } from '@tubutree/app-core/api/event-wheel';
-import { ParcelHeader } from '../components/cart/parcel-header';
+import { ParcelHeader, ParcelLineNote } from '../components/cart/parcel-header';
 import { parcelSummary } from '@tubutree/app-core/commerce/parcel-badges';
 import { checkoutZonesProp, zonesInCart } from '@tubutree/shared-types';
 import type { CheckoutLastStep, CheckoutStep, QuotePendingGiftDTO } from '@tubutree/shared-types';
@@ -863,7 +863,7 @@ export default function CheckoutPage() {
   // Thiếu địa chỉ hoặc ô hoá đơn thì nút vẫn bấm được: bấm để chỉ ra ô thiếu (lỗi ngay dưới ô, con trỏ nhảy tới). Chỉ những lý do
   // không phải ô nhập (đang tính tiền, dòng cần sửa, chưa có cách thanh toán, đang áp mã) mới khoá hẳn, và đã có chữ nói lý do.
   // Cùng mốc giờ máy chủ với ô Hoa, kẻo máy lệch giờ thì nút Đặt hàng không làm gì mà ô không báo lỗi.
-  const flowerBad = hasFlowerLines && !validateFlowerOrder(flowerInput, new Date(serverNow())).ok;
+  const flowerBad = hasFlowerLines && !validateFlowerOrder(flowerInput, new Date(serverNow()), publicConfig.zoneDaysOff?.flower).ok;
   const formBlocked = !addressId || !invoiceValid || flowerBad;
   // Đang lưu quà 0đ: đơn gửi lúc này mang quà cũ trong khi giỏ đã đổi, máy chủ trả 409; chờ lưu xong và báo giá mới về.
   const placeLocked =
@@ -1026,6 +1026,7 @@ export default function CheckoutPage() {
                   <Text variant="caption" tone="tertiary" as="div" style={{ lineHeight: 18 / 13, fontVariantNumeric: 'tabular-nums' }}>
                     {lineMeta(it.variationName, `${formatVnd(it.unitPrice)} × ${it.quantity}`)}
                   </Text>
+                  <ParcelLineNote line={it} lines={grp.items} />
                   {lineProblems[it.id] && (
                     <Box data-testid="checkout-line-problem" role="alert" mt={1} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
                       <Text variant="caption" tone="danger">{lineProblems[it.id]!.text}</Text>

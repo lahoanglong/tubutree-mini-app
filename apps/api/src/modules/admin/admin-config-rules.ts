@@ -3,6 +3,7 @@ import { PACKING_PHOTOS_ENABLED_KEY } from '../system-config/packing-photos';
 import { MAX_TTL_HOURS, MIN_TTL_HOURS, PENDING_PAYMENT_TTL_KEY } from '../orders/pending-payment-expiry.cron';
 import { FLASH_HOLD_MINUTES_KEY, MAX_FLASH_HOLD_MINUTES, MIN_FLASH_HOLD_MINUTES } from '../orders/pending-payment-ttl';
 import { FLASH_ADMISSION_CAP_KEY, FLASH_ADMISSION_ENABLED_KEY, MAX_FLASH_ADMISSION_CAP } from '../flash-sale/flash-admission';
+import { PARTNER_TRANSFER_ENABLED_KEY, PARTNER_TRANSFER_SLUGS_KEY, PARTNER_TRANSFER_SUPPORTED_SLUGS } from '../checkout/partner-transfer';
 import { STAFF_PERMISSIONS } from '../../common/staff-permissions';
 import { QA_CUSTOMER_ANSWERS_KEY, QA_EXPERT_GROUPS_KEY } from '../feed/product-questions.service';
 import { deadConfigKeyReason } from '../system-config/dead-config-keys';
@@ -29,7 +30,8 @@ import {
   STAFF_COUPON_MAX_USAGE_KEY,
 } from './coupon-input-rules';
 import { MINI_ENABLED_KEY, MINI_NUMERIC_SETTINGS, miniGameFlagKey } from '../game/mini/game-mini.settings';
-import { MINI_GAME_IDS, quantityTiersProblem } from '@tubutree/shared-types';
+import { MINI_GAME_IDS, b2bGiftingTiersProblem, quantityTiersProblem } from '@tubutree/shared-types';
+import { B2B_GIFTING_ENABLED_KEY, B2B_GIFTING_TIERS_KEY } from '../b2b-gifting/b2b-gifting-config';
 import { DEFAULT_QUANTITY_TIERS_KEY } from '../pricing/quantity-tiers';
 import { POPULAR_FALLBACK_MAX, SEARCH_POPULAR_FLAG, SEARCH_POPULAR_TERMS_KEY, isPopularCandidate } from '../catalog/search-popular.service';
 import { SEARCH_FUZZY_FLAG } from '../catalog/search-fuzzy';
@@ -146,6 +148,15 @@ function assertZaloTesterIds(key: string, v: unknown) {
   if (!Array.isArray(v) || v.length > ZALO_LINK_TESTER_IDS_MAX) throw fail(key, `phải là danh sách tối đa ${ZALO_LINK_TESTER_IDS_MAX} mã tài khoản.`);
   if (v.some((id) => typeof id !== 'string' || !ZALO_LINK_TESTER_ID.test(id))) throw fail(key, 'mỗi mã tài khoản dài 1–64 ký tự, chỉ gồm chữ, số, _ và -.');
   if (new Set(v).size !== v.length) throw fail(key, 'có mã tài khoản bị lặp.');
+}
+
+/** Gian hàng máy chủ chưa tính được hạn trả tiền theo giờ giao sẽ bị bỏ qua lúc đọc: chặn lúc lưu để admin không thấy "đã lưu" mà khách vẫn bị chặn. */
+function assertPartnerTransferSlugs(key: string, v: unknown) {
+  if (!Array.isArray(v)) throw fail(key, 'phải là danh sách slug gian hàng.');
+  if (v.some((s) => typeof s !== 'string' || !PARTNER_TRANSFER_SUPPORTED_SLUGS.includes(s))) {
+    throw fail(key, `mỗi gian hàng phải là một trong ${PARTNER_TRANSFER_SUPPORTED_SLUGS.join(', ')}.`);
+  }
+  if (new Set(v).size !== v.length) throw fail(key, 'có gian hàng bị lặp.');
 }
 
 function assertIntInRange(key: string, v: unknown, min: number, max: number, unit: string) {
@@ -352,14 +363,18 @@ const RULES: Record<string, (key: string, v: unknown) => void> = {
   'waste.simple_pick_enabled': assertBoolean,
   'waste.collect_guide_enabled': assertBoolean,
   'web.guest_cart_enabled': assertBoolean,
+  'web.guest_cart_reminder_enabled': assertBoolean,
   'web.nav_unified_back_enabled': assertBoolean,
   // Máy chủ đọc đúng boolean true (guest-checkout.config.ts); chuỗi "true" sẽ lặng lẽ thành tắt nên chặn ngay lúc lưu.
   'web.guest_checkout_enabled': assertBoolean,
+  [PARTNER_TRANSFER_ENABLED_KEY]: assertBoolean,
+  [PARTNER_TRANSFER_SLUGS_KEY]: assertPartnerTransferSlugs,
   'catalog.pdp_compare_enabled': assertBoolean,
   'catalog.pdp_nature_compare_enabled': assertBoolean,
   'catalog.pdp_eco_swap_enabled': assertBoolean,
   'catalog.green_starter_quiz_enabled': assertBoolean,
   'catalog.eco_home_quiz_enabled': assertBoolean,
+  'catalog.merchant_feed_enabled': assertBoolean,
   'web.client_error_report_enabled': assertBoolean,
   'loyalty.scan_funnel_events_enabled': assertBoolean,
   'loyalty.scan_shop_shelf_enabled': assertBoolean,
@@ -379,6 +394,7 @@ const RULES: Record<string, (key: string, v: unknown) => void> = {
   'reviews.reminder_card_enabled': assertBoolean,
   'reviews.post_delivery_loop_enabled': assertBoolean,
   'reviews.helpful_enabled': assertBoolean,
+  'articles.places_enabled': assertBoolean,
   'articles.comments_enabled': assertBoolean,
   'articles.comments_premoderate': assertBoolean,
   'articles.comments_purchase_badge': assertBoolean,
@@ -462,6 +478,7 @@ const RULES: Record<string, (key: string, v: unknown) => void> = {
   'notify.proactive_per_week': (k, v) => assertIntInRange(k, v, 1, 50, 'tin'),
   'notify.order_email_fallback_enabled': assertBoolean,
   'catalog.restock_alert_enabled': assertBoolean,
+  'catalog.restock_guest_enabled': assertBoolean,
   'catalog.qa_enabled': assertBoolean,
   [CONFIG_CROSS_INVALIDATE_KEY]: assertBoolean,
   // Chỉ nhận "memory" hoặc "redis": giá trị lạ trên máy chủ lặng lẽ thành memory (parseServerErrorStore), nên chặn ngay lúc lưu.
@@ -497,6 +514,11 @@ const RULES: Record<string, (key: string, v: unknown) => void> = {
   [REFILL_SWAP_POINTS_KEY]: (k, v) => assertIntInRange(k, v, 0, REFILL_SWAP_MAX_POINTS, 'Điểm Xanh'),
   [DEFAULT_QUANTITY_TIERS_KEY]: (k, v) => {
     const err = quantityTiersProblem(v);
+    if (err) throw fail(k, err);
+  },
+  [B2B_GIFTING_ENABLED_KEY]: assertBoolean,
+  [B2B_GIFTING_TIERS_KEY]: (k, v) => {
+    const err = b2bGiftingTiersProblem(v);
     if (err) throw fail(k, err);
   },
 };

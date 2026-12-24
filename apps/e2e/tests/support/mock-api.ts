@@ -414,6 +414,7 @@ export const test = base.extend<{ api: MockApi; visualCapture: void }>({
         nextCursor: null,
       });
       api.fallback('GET', '/admin/partner-sync', { enabled: false, sources: [], run: null });
+      api.fallback('GET', '/admin/b2b-inquiries', { data: [], meta: { page: 1, limit: 30, total: 0 } });
       // Vòng quay quà sự kiện: mặc định như PROD khi cờ event_wheel.enabled tắt.
       api.fallback('GET', '/event-wheel/active', { slug: null });
       // Gợi ý theo món vừa xem ở Trang chủ (cờ home.personal_feed_enabled): cờ tắt thì API trả mảng rỗng.
@@ -527,6 +528,8 @@ export const test = base.extend<{ api: MockApi; visualCapture: void }>({
         refill: { remindersSent: 0, remindersReordered: 0, wasteCompleted: 0, wasteCompletedCustomers: 0, pointsAwarded: 0 },
         topVouchers: [],
       } satisfies CustomerRetentionDto);
+      // Danh sách số đã che của khách để lại số, chỉ tải khi mở một dòng có khách chờ: mặc định rỗng.
+      api.fallback('GET', '/admin/restock-planner/guest-waiters', { variationId: '', total: 0, items: [], nextCursor: null });
       // Tab "Kế hoạch nhập hàng" ở /admin/doi-soat-kho?tab=nhap-hang đọc bảng đề xuất mỗi lần mở: mặc định chưa có biến thể nào cần nhập.
       api.fallback('GET', '/admin/restock-planner', {
         generatedAt: '2026-11-24T01:00:00.000Z',
@@ -556,6 +559,20 @@ export const test = base.extend<{ api: MockApi; visualCapture: void }>({
       api.fallback('GET', '/admin/analytics/coupon-abuse', { days: 14, total: 0, truncated: false, blocked: 0, accounts: 0, byCoupon: [], byMatch: { phone: 0, address: 0, both: 0 }, recent: [] });
       api.fallback('GET', '/admin/pancake-reconcile/catalog-diff', { generatedAt: '2026-12-04T00:00:00.000Z', minDrift: 2, pancakeVariations: 0, webLinked: 0, counts: { withIssues: 0, REMOVED_ON_PANCAKE: 0, MISSING_ON_PANCAKE: 0, PRICE_DIFF: 0, OFF_ON_WEB: 0, MISSING_ON_WEB: 0, STOCK_DIFF: 0, HIDDEN_ON_PANCAKE: 0 }, rows: [], truncated: false });
       api.fallback('GET', '/admin/analytics/funnel-daily', []);
+      // Trang Báo cáo tuần (admin): mặc định tuần chưa có số liệu.
+      api.fallback('GET', '/admin/growth/weekly', {
+        generatedAt: '2026-10-28T03:00:00.000Z',
+        week: { from: '2026-10-19', to: '2026-10-25' },
+        previousWeek: { from: '2026-10-12', to: '2026-10-18' },
+        minSessions: 30,
+        metrics: ['sessions', 'product_viewed', 'add_or_buy', 'checkout_started', 'orders', 'repeat_orders'].map((key) => ({ key, current: 0, previous: 0, changePct: null })),
+        pendingOrders: 0,
+        sources: [],
+        unknownSourceSessions: 0,
+        worstDrop: null,
+        articles: [],
+        zeroResults: [],
+      });
       // Trang Hiệu quả khuyến mãi (admin): mặc định chưa có sự kiện quay quà nào.
       api.fallback('GET', '/admin/analytics/promo-roi', {
         generatedAt: '2026-10-28T03:00:00.000Z',
@@ -564,6 +581,18 @@ export const test = base.extend<{ api: MockApi; visualCapture: void }>({
         assumptions: { shipFeeVnd: 19000, vndPerPoint: 1, shopFreeThresholdVnd: 199000, marginPct: null },
         wheel: null,
         shop: null,
+      });
+      // Trang Xem trước tin nhắc (admin): mặc định không có loại tin nào, số đếm bằng 0.
+      api.fallback('GET', '/admin/notifications/reminder-previews', []);
+      api.fallback('GET', '/admin/notifications/reminder-previews/:key/counts', {
+        key: 'cart',
+        countedAt: '2026-10-28T03:00:00.000Z',
+        today: { eligible: 0, excluded: [] },
+        last7Days: { eligible: 0, excluded: [] },
+        zns: null,
+        truncated: false,
+        last7Truncated: false,
+        problem: null,
       });
       // Tab Noel (admin) chỉ mở khi `theme.seasonal` = christmas; mặc định mùa tắt nên số liệu rỗng, đủ khối để vẽ không lỗi.
       api.fallback('GET', '/admin/analytics/noel', {
@@ -632,12 +661,17 @@ export const test = base.extend<{ api: MockApi; visualCapture: void }>({
       api.fallback('GET', '/admin/articles', []);
       // Cổng chất lượng bài Cẩm nang: cờ articles.quality_gate_enabled TẮT mặc định.
       api.fallback('GET', '/admin/articles/quality-gate', { enabled: false });
+      // Tab "Ý tưởng" ở /admin/cam-nang: mặc định hàng đợi trống như PROD trước lần nạp gợi ý đầu.
+      api.fallback('GET', '/admin/article-ideas', { data: [], meta: { page: 1, limit: 20, total: 0 }, counts: { IDEA: 0, APPROVED: 0, WRITING: 0, PUBLISHED: 0, DROPPED: 0 }, clusters: [] });
       // Ô "Chủ đề" của form soạn bài và bảng Chủ đề ở /admin/cam-nang: mặc định chưa có chủ đề nào.
       api.fallback('GET', '/admin/article-topics', []);
+      api.fallback('GET', '/admin/places', { data: [], meta: { page: 1, limit: 20, total: 0 }, dueCount: 0 });
       api.fallback('GET', '/admin/articles/:id', reply(404, { statusCode: 404, message: 'Không tìm thấy bài viết' }));
       // Video mẹo (web /cam-nang/video, Mini /clips, dải Trang chủ, thư viện PDP) tự ẩn khi rỗng: mặc định chưa có video nào như PROD trước khi nhập Shorts; video lạ 404 như video nháp.
       api.fallback('GET', '/admin/clips', []);
       api.fallback('GET', '/admin/content-stats', { from: '2026-11-02', to: '2026-12-01', items: [], totals: { views: 0, completes: 0, productTaps: 0, addToCarts: 0, orders: 0, revenue: 0 } });
+      api.fallback('GET', '/admin/search-stats', { periods: [], period: null, lowCtrPct: 1, pages: null, queries: null });
+      api.fallback('GET', '/admin/article-health', { google: false, thresholds: { minImpressions: 100, lowCtrPct: 1, minViews: 50, nearZeroImpressions: 10 }, items: [] });
       // Đo lường Cẩm nang (POST công khai, 204): màn đọc bài/xem video gửi và bỏ qua kết quả.
       api.fallback('POST', '/content-events', replyEmptyBody(204));
       api.fallback('GET', '/clips', { items: [], nextCursor: null });

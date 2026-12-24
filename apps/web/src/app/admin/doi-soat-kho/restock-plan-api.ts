@@ -1,3 +1,4 @@
+import type { RestockGuestWaitersPage } from '@tubutree/shared-types';
 import { apiDownload, apiFetch } from '@/lib/client-api';
 
 /** `/admin/doi-soat-kho?tab=nhap-hang` mở thẳng "Kế hoạch nhập hàng" (lối vào riêng ở menu quản trị); không có thì là bàn đối soát. */
@@ -24,6 +25,8 @@ export interface RestockPlanRow {
   sold: number;
   /** Khách đang chờ chuông "Báo tôi khi có hàng". */
   waiting: number;
+  /** Phần của `waiting` là khách chưa đăng nhập để lại số; không có khi cờ catalog.restock_guest_enabled tắt. */
+  guestWaiting?: number;
   /** Đại lý đã đặt trước mà kho chưa có hàng. */
   backordered: number;
   perDay: number;
@@ -62,6 +65,10 @@ function planParams(days: number, q: string, supplier: string | null): string {
 
 export const getRestockPlan = (days: number, q: string, supplier: string | null) =>
   apiFetch<RestockPlanReport>(`/admin/restock-planner?${planParams(days, q, supplier)}`);
+
+/** `GET /admin/restock-planner/guest-waiters`: khách chưa đăng nhập để lại số chờ một biến thể, số đã che ở máy chủ. */
+export const getGuestWaiters = (variationId: string, cursor: string | null) =>
+  apiFetch<RestockGuestWaitersPage>(`/admin/restock-planner/guest-waiters?${new URLSearchParams({ variationId, ...(cursor ? { cursor } : {}) })}`);
 
 /** `GET /admin/restock-planner/export`: CSV (BOM UTF-8) "Đơn đặt hàng nhà cung cấp", MỌI dòng cần nhập khớp bộ lọc, xếp theo nhà cung cấp. */
 export const downloadRestockPoCsv = (days: number, q: string, supplier: string | null) =>

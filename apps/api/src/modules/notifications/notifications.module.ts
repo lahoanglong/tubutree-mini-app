@@ -17,6 +17,7 @@ import { OrderConfirmEmailService } from './order-email/order-confirm-email.serv
   controllers: [NotificationsController, NotificationTemplatesAdminController, PromoConsentGapController],
   providers: [NotificationsService, NotificationFeedService, NotificationTemplatesAdminService, ZnsClient, ZaloOaTokenService, ZaloOaTokenCron, ZnsStuckLogCron, RefillReminderService, OrderConfirmEmailService],
   // ZaloOaTokenService cũng cần cho ZaloOaMessageClient (module zalo-oa, CSKH quick-reply/auto-reply). OrderConfirmEmailService: đường lui tin đơn MSS.
-  exports: [NotificationsService, ZaloOaTokenService, OrderConfirmEmailService],
+  // RefillReminderService: màn xem trước tin nhắc (LifecycleModule) đếm bằng chính hàm chọn người của nó.
+  exports: [NotificationsService, ZaloOaTokenService, OrderConfirmEmailService, RefillReminderService],
 })
 export class NotificationsModule {}

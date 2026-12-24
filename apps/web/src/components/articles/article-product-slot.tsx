@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import type { ProductCard as ProductCardData } from '@tubutree/app-core/api/catalog';
 import { ProductCard } from '@/components/mini';
 import { guestQuickAddLogin, useQuickAdd } from '@/app/tai-khoan/yeu-thich/quick-add';
+import { articleProductEvents } from './article-product-events';
 
 /** Nhãn kệ của lượt chạm thẻ sản phẩm giữa bài (`product_card_click.shelf`), cùng tên với Mini App. */
 export const ARTICLE_SLOT_SHELF = 'guide_article';
@@ -14,11 +15,12 @@ export const ARTICLE_SLOT_SHELF = 'guide_article';
  * thêm giỏ ngay (đường giỏ nhanh chung: một phân loại còn hàng thì thêm thẳng, nhiều thì mở bảng chọn, hết hàng thì báo), thẻ vẫn mở trang sản phẩm.
  * `position` đếm từ 1 theo thứ tự thẻ trong bài.
  */
-export function ArticleProductSlot({ product, position, hint }: { product: ProductCardData; position: number; hint?: string }) {
+export function ArticleProductSlot({ product, position, hint, articleSlug }: { product: ProductCardData; position: number; hint?: string; articleSlug?: string }) {
   const router = useRouter();
+  const events = articleProductEvents(articleSlug);
   // Cẩm nang là trang công khai, phần lớn người đọc chưa đăng nhập: cùng đường giỏ khách với Trang chủ (cờ giỏ khách bật thì vào giỏ trình duyệt, tắt thì nhớ món rồi sang đăng nhập).
   const guest = useMemo(() => ({ login: guestQuickAddLogin(router) }), [router]);
-  const { quickAdd, feedback } = useQuickAdd('pdp', ['article-product-slot', product.slug], { guest });
+  const { quickAdd, feedback } = useQuickAdd('pdp', ['article-product-slot', product.slug], { guest, onAdded: events.onAdded });
   return (
     <div style={{ margin: 'var(--space-stack-lg) 0 0' }} data-testid="article-product-slot">
       {hint && (
@@ -32,6 +34,7 @@ export function ArticleProductSlot({ product, position, hint }: { product: Produ
         showWishlist={false}
         shelf={ARTICLE_SLOT_SHELF}
         position={position}
+        onOpen={() => events.onOpen(product)}
         addLabel="Thêm"
         onAdd={product.inStock === false ? undefined : () => void quickAdd(product)}
       />

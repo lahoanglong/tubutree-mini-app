@@ -156,6 +156,21 @@ describe('/hoa-tuoi: chip dịp chỉ hiện khi có món đang bán gắn thẻ
 });
 
 describe('/hoa-tuoi: bộ lọc + SEO', () => {
+  it('chip dịp và nút về trang 1 dẫn thẳng tới trang dịp khi dịp có từ 8 mẫu; thiếu mẫu hay kèm bộ lọc khác thì giữ địa chỉ lọc', async () => {
+    const total: Record<string, number> = { 'dip-sinh-nhat': 30, 'dip-chia-buon': 4 };
+    mocks.get.mockImplementation(async (path: string, o?: { query?: { tags?: string } }) => {
+      if (path === '/config/public') return { flowerZoneEnabled: true };
+      const n = total[o?.query?.tags?.split(',')[0] ?? ''] ?? (o?.query?.tags ? 0 : 30);
+      return { data: Array.from({ length: n }, (_, i) => ({ ...PRODUCT, id: `p${i}` })), meta: { page: 1, limit: 100, total: n } };
+    });
+    const hrefs = async (sp: Record<string, string>) => {
+      const { container } = render((await FlowerZonePage({ searchParams: Promise.resolve(sp) })) as never);
+      return { chips: [...container.querySelectorAll('[aria-label="Dịp tặng"] a')].map((a) => a.getAttribute('href')), prev: container.querySelector('a[rel=prev]')?.getAttribute('href') };
+    };
+    expect((await hrefs({})).chips).toEqual(['/hoa-tuoi/sinh-nhat', '/hoa-tuoi?dip=chia-buon']);
+    expect((await hrefs({ gia: 'tren-1tr' })).chips[0]).toBe('/hoa-tuoi?dip=sinh-nhat&gia=tren-1tr');
+    expect((await hrefs({ dip: 'sinh-nhat', trang: '2' })).prev).toBe('/hoa-tuoi/sinh-nhat');
+  });
   it('không lọc: có CollectionPage JSON-LD', async () => {
     serve(30);
     const el = (await FlowerZonePage({ searchParams: Promise.resolve({}) })) as { props: { children: [{ props: { dangerouslySetInnerHTML: { __html: string } } }] } };

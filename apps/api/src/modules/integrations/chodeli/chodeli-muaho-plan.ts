@@ -1,10 +1,10 @@
 import { z } from 'zod';
-import { CHODELI_MUA_HO_SKU_PREFIX, claimsIn } from '@tubutree/shared-types';
+import { CHODELI_MUA_HO_SKU_PREFIX, CHODELI_SKU_PREFIX, claimsIn } from '@tubutree/shared-types';
 import { CHODELI_ID, cleanText } from './chodeli-feed.schema';
 import { toVnd } from './chodeli-plan';
 
 /**
- * Lập kế hoạch đồng bộ hàng Mua hộ (đặt trước, giao D+1 TP.HCM) từ danh mục B2C đã duyệt của ERP (`GET /api/public/b2c-catalog`) vào gian hàng
+ * Lập kế hoạch đồng bộ hàng Mua hộ (đặt trước, ERP chưa công bố ngày giao) từ danh mục B2C đã duyệt của ERP (`GET /api/public/b2c-catalog`) vào gian hàng
  * Thực phẩm Tubu. THUẦN: không DB, không mạng, không đồng hồ. Chỉ lấy dòng `catalogType = "MUA_HO"`; hàng thường vẫn đi bộ đồng bộ thực đơn DAILY
  * (`chodeli-plan.ts`, nguồn giá của đơn ERP).
  *
@@ -122,6 +122,8 @@ export type MuaHoRejectReason =
   | 'INVALID_ITEM'
   | 'DUPLICATE_ID'
   | 'SKU_OWNED_BY_OTHER'
+  /** Món đang bán bằng mã cũ `CDL-<8 ký tự cuối>`: chạy `--adopt-only` trước, tạo mới là thành hai món. */
+  | 'LEGACY_SKU'
   | 'PRICE_INVALID'
   | 'PRICE_JUMP'
   | 'PRICE_JUMP_HELD'
@@ -215,6 +217,8 @@ export interface MuaHoPlanOptions {
   branchCode: string;
   /** Mọi Variation.sku bắt đầu bằng `CDL-MH-` trong cả DB (sku là duy nhất toàn bảng); `existing` chỉ gồm món của gian hàng này. */
   takenSkus: ReadonlySet<string>;
+  /** Mã cũ `CDL-<8 ký tự cuối của mã ERP>` đang có trong DB. */
+  legacySkus?: ReadonlySet<string>;
   maxPriceRatio?: number;
   priceHoldPct?: number;
   deactivateFloor?: number;
@@ -411,6 +415,11 @@ export function planMuaHoSync(
     }
     if (opts.takenSkus.has(sku)) {
       plan.reject.push({ externalId: item.sku, reason: 'SKU_OWNED_BY_OTHER', detail: sku });
+      continue;
+    }
+    const legacySku = `${CHODELI_SKU_PREFIX}${item.sku.slice(-8).toUpperCase()}`;
+    if (opts.legacySkus?.has(legacySku)) {
+      plan.reject.push({ externalId: item.sku, reason: 'LEGACY_SKU', detail: legacySku });
       continue;
     }
     const images = httpsImages(item);

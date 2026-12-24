@@ -181,7 +181,7 @@ describe('SiteSearch — hộp gợi ý (combobox)', () => {
     });
     expect(down.defaultPrevented).toBe(true);
     act(() => options(c)[1]!.click());
-    expect(push).toHaveBeenCalledWith('/san-pham?category=c-giat');
+    expect(push).toHaveBeenCalledWith('/danh-muc/nuoc-giat');
     expect(document.activeElement).toBe(el);
     typeInto(el, 'nuoc giat');
     await settle();

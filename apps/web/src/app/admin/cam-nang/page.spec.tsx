@@ -1,12 +1,29 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { byText, click, flush, mockFetch, render, type Rendered } from '@/test-utils/dom';
+import { answerConfirm, byText, click, confirmDialog, flush, mockFetch, render, type Rendered } from '@/test-utils/dom';
 import GuideAdminPage from './page';
 
 const auth = vi.hoisted(() => ({ value: { user: { role: 'ADMIN' } as { role: string } | null, status: 'authenticated', initialized: true } }));
 vi.mock('@/lib/auth-context', () => ({ useAuth: () => auth.value }));
-vi.mock('@/components/admin/articles-card', () => ({ ArticlesCard: ({ role }: { role: string }) => <div data-testid="articles-card" data-role={role} /> }));
+vi.mock('@/components/admin/articles-card', () => ({
+  ArticlesCard: ({ role, openId, onDirtyChange }: { role: string; openId?: string | null; onDirtyChange?: (dirty: boolean) => void }) => (
+    <div data-testid="articles-card" data-role={role} data-open={openId ?? ''}>
+      <button type="button" onClick={() => onDirtyChange?.(true)}>
+        gõ dở
+      </button>
+    </div>
+  ),
+}));
+const push = vi.hoisted(() => vi.fn());
+vi.mock('next/navigation', async (orig) => ({ ...(await orig<typeof import('next/navigation')>()), useRouter: () => ({ push }) }));
+vi.mock('@/components/admin/article-health-card', () => ({ ArticleHealthCard: ({ onEdit }: { onEdit: (id: string) => void }) => <button onClick={() => onEdit('bai-7')}>Mở bai-7</button> }));
+vi.mock('@/components/admin/article-ideas-card', () => ({
+  ArticleIdeasCard: ({ role, onOpenArticle }: { role: string; onOpenArticle: (id: string) => void }) => (
+    <button data-testid="ideas-card" data-role={role} onClick={() => onOpenArticle('bai-moi')} />
+  ),
+}));
 
+vi.mock('@/components/admin/search-stats-card', () => ({ SearchStatsCard: () => <div data-testid="search-card" /> }));
 vi.mock('@/components/admin/article-comments-card', () => ({ ArticleCommentsCard: () => <div data-testid="comments-card" /> }));
 
 let mounted: Rendered | null = null;
@@ -25,6 +42,62 @@ async function mount(access: string[] | 'fail' = []) {
   await flush(8);
   return { c: mounted.container, calls: m.calls };
 }
+
+describe('/admin/cam-nang: bài đang soạn dở', () => {
+  it('bấm tab khác thì hỏi trước; Tiếp tục sửa giữ form, Bỏ thay đổi mới chuyển tab', async () => {
+    const { c } = await mount();
+    click(byText(c, 'button', 'gõ dở'));
+    click(byText(c, 'button', 'Bình luận'));
+    await flush();
+    answerConfirm(false);
+    await flush();
+    expect(c.querySelector('[data-testid="articles-card"]')).not.toBeNull();
+    click(byText(c, 'button', 'Bình luận'));
+    await flush();
+    answerConfirm(true);
+    await flush();
+    expect(c.querySelector('[data-testid="comments-card"]')).not.toBeNull();
+  });
+
+  it('bấm "Trang quản trị" cũng hỏi trước, đồng ý bỏ mới rời trang', async () => {
+    const { c } = await mount();
+    click(byText(c, 'button', 'gõ dở'));
+    click(c.querySelector('a[href="/admin"]'));
+    await flush();
+    expect(push).not.toHaveBeenCalled();
+    answerConfirm(true);
+    await flush();
+    expect(push).toHaveBeenCalledWith('/admin');
+  });
+
+  it('link ngoài trang này như "Về cửa hàng" ở thanh đầu cũng hỏi; link mở tab mới và khi chưa gõ gì thì không', async () => {
+    push.mockClear();
+    const { c } = await mount();
+    const link = (href: string, target = '') => {
+      const a = document.createElement('a');
+      a.setAttribute('href', href);
+      if (target) a.target = target;
+      a.addEventListener('click', (e) => e.preventDefault());
+      document.body.appendChild(a);
+      return a;
+    };
+    const shop = link('/');
+    const newTab = link('/cam-nang/bai-a', '_blank');
+    click(shop);
+    await flush();
+    expect(confirmDialog()).toBeNull();
+    click(byText(c, 'button', 'gõ dở'));
+    click(newTab);
+    await flush();
+    expect(confirmDialog()).toBeNull();
+    click(shop);
+    await flush();
+    expect(confirmDialog()).not.toBeNull();
+    answerConfirm(true);
+    await flush();
+    expect(push).toHaveBeenCalledWith('/');
+  });
+});
 
 describe('/admin/cam-nang: ai vào được', () => {
   it('quản trị viên vào ngay, không hỏi quyền nhân viên, form nhận vai ADMIN', async () => {
@@ -67,6 +140,21 @@ describe('/admin/cam-nang: ai vào được', () => {
   });
 });
 
+describe('/admin/cam-nang: tab Ý tưởng', () => {
+  it('nhân viên MARKETING mở được; bấm viết thì sang form của bài, bấm lại tab Bài viết thì về danh sách', async () => {
+    auth.value = { user: { role: 'STAFF' }, status: 'authenticated', initialized: true };
+    const { c } = await mount(['MARKETING']);
+    click(byText(c, 'button', 'Ý tưởng'));
+    const card = c.querySelector('[data-testid="ideas-card"]');
+    expect(card?.getAttribute('data-role')).toBe('STAFF');
+    click(card);
+    expect(c.querySelector('[data-testid="articles-card"]')?.getAttribute('data-open')).toBe('bai-moi');
+    click(byText(c, 'button', 'Bình luận'));
+    click(byText(c, 'button', 'Bài viết'));
+    expect(c.querySelector('[data-testid="articles-card"]')?.getAttribute('data-open')).toBe('');
+  });
+});
+
 describe('/admin/cam-nang: tab Bình luận', () => {
   it('quản trị viên có tab "Bình luận"; bấm thì thấy thẻ duyệt bình luận, không còn thẻ bài', async () => {
     const { c } = await mount();
@@ -90,5 +178,37 @@ describe('/admin/cam-nang: tab Bình luận', () => {
   it('lời giới thiệu đầu trang nhắc cả tab Bình luận (chủ biết chỗ duyệt bình luận)', async () => {
     const { c } = await mount();
     expect(c.textContent).toContain('Tab Bình luận: duyệt, ẩn, xoá, ghim bình luận của khách');
+  });
+});
+
+describe('/admin/cam-nang: tab Sức khoẻ', () => {
+  it('bấm sửa một bài thì sang màn soạn đúng bài đó; tự bấm lại tab Bài viết thì về danh sách', async () => {
+    const { c } = await mount();
+    const card = () => c.querySelector('[data-testid="articles-card"]');
+    click(byText(c, 'button', 'Sức khoẻ'));
+    await flush();
+    expect(card()).toBeNull();
+    click(byText(c, 'button', 'Mở bai-7'));
+    await flush();
+    expect(card()?.getAttribute('data-open')).toBe('bai-7');
+    click(byText(c, 'button', 'Sức khoẻ'));
+    await flush();
+    click(byText(c, 'button', 'Bài viết'));
+    await flush();
+    expect(card()?.getAttribute('data-open')).toBe('');
+  });
+
+  it('nhân viên Marketing không thấy tab Sức khoẻ và tab Google, như tab Hiệu quả', async () => {
+    auth.value = { user: { role: 'STAFF' }, status: 'authenticated', initialized: true };
+    const { c } = await mount(['MARKETING']);
+    expect(byText(c, 'button', 'Sức khoẻ')).toBeNull();
+    expect(byText(c, 'button', 'Google')).toBeNull();
+  });
+
+  it('quản trị viên mở được tab Google', async () => {
+    const { c } = await mount();
+    click(byText(c, 'button', 'Google'));
+    await flush();
+    expect(c.querySelector('[data-testid="search-card"]')).not.toBeNull();
   });
 });

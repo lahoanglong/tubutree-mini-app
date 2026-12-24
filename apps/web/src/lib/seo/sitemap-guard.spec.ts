@@ -110,6 +110,7 @@ describe('tín hiệu của trang', () => {
     expect(kindOf(`${SITE}/chinh-sach/bao-mat`)).toBe('legal');
     expect(kindOf(`${SITE}/san-pham/nuoc-giat`)).toBe('product');
     expect(kindOf(`${SITE}/san-pham?category=c1`)).toBe('category');
+    expect(kindOf(`${SITE}/danh-muc/tay-rua`)).toBe('category');
     expect(kindOf(`${SITE}/san-pham`)).toBe('static');
     expect(kindOf(`${SITE}/brand/sokfarm`)).toBe('brand');
     expect(kindOf(`${SITE}/s/chi-lan`)).toBe('storefront');

@@ -4,9 +4,11 @@ import {
   programCtaText,
   programGroupNote,
   programSheetLines,
+  selfServeCopy,
   type ProgramShipping,
 } from '@tubutree/app-core/subscription-self-serve';
 import type { SubscribeProgram, SubscribeProgramOffer } from '@tubutree/app-core/api/subscriptions';
+import { dayMonth, foodDeliveryFor, isDayOff, nextOpenDay } from '@tubutree/shared-types';
 import { useNavigate, useSnackbar } from 'zmp-ui';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { getAddresses } from '../services/shop-api';
@@ -112,8 +114,17 @@ export function SubscribeSheet({
   }, [addressId, defaultAddr, addrQ.isSuccess, addrQ.data]);
 
   const range = startDateRange();
-  const dateOk = startMode === 'now' || isStartDateAllowed(startDate);
-  const dateError = startMode === 'date' && startDate !== '' && !dateOk ? L.startDateInvalid(MAX_START_DAYS_AHEAD) : undefined;
+  // Khu có ngày nghỉ: ngày sớm nhất tính như máy chủ (giờ chốt rồi nhảy qua ngày nghỉ), nếu không ô ngày mặc định "mai" sẽ bị từ chối 400.
+  const daysOff = offer ? cfg.zoneDaysOff?.[offer.program] : undefined;
+  if (daysOff) range.min = offer?.program === 'food' ? foodDeliveryFor(new Date(), cfg.zoneCutoff, daysOff).date : nextOpenDay(range.min, daysOff);
+  const earliestText = daysOff && range.min !== startDateRange().min ? selfServeCopy('earliestOn', { date: dayMonth(range.min) }) : null;
+  const dateOk = startMode === 'now' || (isStartDateAllowed(startDate) && startDate >= range.min && !isDayOff(startDate, daysOff));
+  const dateError =
+    startMode === 'date' && startDate !== '' && !dateOk
+      ? isStartDateAllowed(startDate) && isDayOff(startDate, daysOff)
+        ? selfServeCopy('dayOff', { date: dayMonth(startDate) })
+        : (earliestText ?? L.startDateInvalid(MAX_START_DAYS_AHEAD))
+      : undefined;
 
   // Payload dựng ở onPress (closure của lần render vừa commit) rồi truyền vào mutate: mutationFn trong options chỉ
   // được cập nhật ở effect, chạm ngay khi địa chỉ mặc định vừa hiện có thể gửi addressId cũ (undefined).
@@ -233,7 +244,7 @@ export function SubscribeSheet({
       </div>
       {startMode === 'now' ? (
         <Text variant="caption" tone="tertiary" as="p" style={{ marginTop: 4 }}>
-          {L.startNowHint}
+          {earliestText ?? L.startNowHint}
         </Text>
       ) : (
         <div style={{ marginTop: 8 }}>

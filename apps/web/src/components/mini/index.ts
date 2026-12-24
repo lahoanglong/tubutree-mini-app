@@ -15,7 +15,7 @@ export { Badge, StatusPill, CountBadge } from './badge';
 export { Chip } from './chip';
 export { KeyValueRow } from './key-value-row';
 export { PriceTag, Money, Points } from './price-tag';
-export { ProductThumb } from './product-thumb';
+export { ProductThumb, ProductThumbStack } from './product-thumb';
 export { ProductImage, ProductImageFallback, LeafGlyph } from './product-image';
 export { ProductTile } from './product-tile';
 export { ProductCard, PRIORITY_CARDS } from './product-card';

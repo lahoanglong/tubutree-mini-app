@@ -5,6 +5,7 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { SystemConfigService } from '../system-config/system-config.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { emptySample, type ReadDb, type ReminderSample } from '../notifications/reminder-sample';
 import { CRON_TZ } from '../../common/cron-tz';
 import { SIGNED_IN_ACTIVE_USER_SQL } from '../../common/real-user';
 import { markCronSkipped, TrackCron } from '../../common/cron-run/track-cron';
@@ -52,6 +53,27 @@ interface DueLine {
   productSlug: string | null;
   orderedAt: Date;
   remindAt: Date;
+}
+
+/** `SEND`: khách sẽ được nhắc. Ba nhóm còn lại chỉ dùng khi xem thử: món tới hạn nhưng khách bị đúng một điều kiện đó chặn. */
+type Audience = 'SEND' | 'OPTED_OUT' | 'CAP' | 'ALREADY_REMINDED';
+
+interface CycleScan {
+  cfg: ReorderCycleConfig;
+  foodId: string | null;
+  gapSince: Date;
+  /** Số dòng ngoài hạn, cộng dồn trong lúc duyệt. */
+  stats: { notYet: number; lapsed: number };
+  capped: boolean;
+}
+
+/** Tin và khoá chống trùng của một khách từ các món tới hạn; khoá theo chu kỳ của món dẫn (đơn cuối của nó). */
+export function reorderCycleMessage(due: readonly DueLine[]): { data: Record<string, string>; dedupeKey: string } {
+  const { lead, label } = pickReorderLead(due);
+  // Cùng khoá dữ liệu với tin nhắc mua lại cũ: mẫu REORDER_REMINDER và nút "Mua lại" ở hai app dùng chung, không đổi gì phía khách.
+  const data: Record<string, string> = { product: label, variation_id: lead.variationId };
+  if (lead.productSlug) data.product_slug = lead.productSlug;
+  return { data, dedupeKey: `reorder-cycle:${lead.variationId}:${lead.orderedAt.getTime()}` };
 }
 
 type UserOutcome = 'SENT' | 'GAP' | 'TAKEN' | 'FAILED';
@@ -124,7 +146,7 @@ export class ReorderCycleReminderService {
     return (await this.config.get<unknown>(key, false)) === true;
   }
 
-  private async loadConfig(): Promise<ReorderCycleConfig> {
+  async loadConfig(): Promise<ReorderCycleConfig> {
     const keys = [REORDER_CYCLE_FOOD_DAYS_KEY, REORDER_CYCLE_DISH_DAYS_KEY, REORDER_CYCLE_LAUNDRY_DAYS_KEY, REORDER_DEFAULT_DAYS_KEY, REORDER_REMIND_RATIO_KEY];
     const values = new Map<string, unknown>();
     for (const k of keys) values.set(k, await this.config.get<unknown>(k, undefined));
@@ -133,20 +155,64 @@ export class ReorderCycleReminderService {
 
   private async runOnce(now: Date): Promise<Exclude<ReorderCycleRun, { skipped: string }>> {
     const stats = { users: 0, sent: 0, gap: 0, taken: 0, failed: 0, notYet: 0, lapsed: 0 };
-    const cfg = await this.loadConfig();
     const zns = await this.flag(REORDER_CYCLE_ZNS_KEY);
+    const scan = await this.openScan(now, stats);
+    for await (const { userId, due } of this.dueUsers(this.prisma, now, scan)) {
+      if (stats.users >= ReorderCycleReminderService.MAX_USERS) {
+        scan.capped = true;
+        break;
+      }
+      stats.users++;
+      const outcome = await this.remindUser(userId, due, now, scan.gapSince, zns).catch((err: unknown): UserOutcome => {
+        this.logger.error(`Nhắc mua lại theo chu kỳ lỗi (user=${userId}): ${safeErrorText(err)}`);
+        return 'FAILED';
+      });
+      if (outcome === 'SENT') stats.sent++;
+      else if (outcome === 'GAP') stats.gap++;
+      else if (outcome === 'TAKEN') stats.taken++;
+      else stats.failed++;
+    }
+    if (scan.capped) this.logger.warn('Nhắc mua lại theo chu kỳ: chạm trần lượt chạy, phần còn lại để lượt sau.');
+    if (stats.users > 0) this.logger.log(`Nhắc mua lại theo chu kỳ: ${JSON.stringify(stats)}.`);
+    return stats;
+  }
+
+  private async openScan(now: Date, stats: CycleScan['stats']): Promise<CycleScan> {
+    const cfg = await this.loadConfig();
     const foodStorefront = await this.config.get<unknown>(CHODELI_STOREFRONT_ID_KEY, '');
     const foodId = typeof foodStorefront === 'string' && foodStorefront ? foodStorefront : null;
-    const w = reorderCycleQueryWindow(now, cfg);
     // Lùi một giờ: lượt 10:00 ba ngày sau có thể bắt đầu sớm hơn lượt trước vài mili giây, vẫn phải được nhắc (thực phẩm chỉ có 3 ngày hạn bù).
     const gapSince = new Date(now.getTime() - ReorderCycleReminderService.USER_GAP_DAYS * 864e5 + 3600e3);
+    return { cfg, foodId, gapSince, stats, capped: false };
+  }
 
+  /** Xem thử, chỉ đọc: khách sẽ nhận tin nếu runOnce(now) chạy khi cờ bật, và khách có món tới hạn nhưng bị chặn. */
+  async preview(db: ReadDb, now: Date): Promise<ReminderSample> {
+    const out = emptySample();
+    for (const audience of ['SEND', 'OPTED_OUT', 'CAP', 'ALREADY_REMINDED'] as const) {
+      const scan = await this.openScan(now, { notYet: 0, lapsed: 0 });
+      for await (const { userId, due } of this.dueUsers(db, now, scan, audience)) {
+        if (audience !== 'SEND') out.excluded.push({ userId, reason: audience });
+        else if (out.picks.length < ReorderCycleReminderService.MAX_USERS) out.picks.push({ userId, dedupeKey: reorderCycleMessage(due).dedupeKey });
+        else {
+          scan.capped = true;
+          break;
+        }
+      }
+      out.truncated ||= scan.capped;
+    }
+    return out;
+  }
+
+  /** Từng khách kèm các món tới hạn, đọc theo trang; trang sau chỉ đọc khi nơi gọi đã xử lý xong trang trước. `audience` chỉ có khi xem thử. */
+  private async *dueUsers(db: ReadDb, now: Date, scan: CycleScan, audience?: Audience): AsyncGenerator<{ userId: string; due: DueLine[] }> {
+    const { cfg, foodId, gapSince, stats } = scan;
+    const w = reorderCycleQueryWindow(now, cfg);
     let cursor: { userId: string; variationId: string } | null = null;
     // Dòng của khách cuối trang có thể tràn sang trang sau: giữ lại, xử lý khi đã đọc đủ dòng của khách đó.
     let pending: CandidateRow[] = [];
-    let capped = false;
     for (let page = 0; page < ReorderCycleReminderService.MAX_PAGES; page++) {
-      const rows = await this.fetchPage(w, foodId, gapSince, cursor);
+      const rows = await this.fetchPage(db, w, foodId, gapSince, cursor, audience && { audience, asOf: now });
       const last = rows[rows.length - 1];
       const done = rows.length < ReorderCycleReminderService.PAGE;
       pending.push(...rows);
@@ -170,47 +236,44 @@ export class ReorderCycleReminderService {
               remindAt: reorderCycleTiming(deliveredAt, cycleDays, cfg.ratio).remindAt,
             });
         }
-        if (due.length === 0) continue;
-        if (stats.users >= ReorderCycleReminderService.MAX_USERS) {
-          capped = true;
-          break;
-        }
-        stats.users++;
-        const outcome = await this.remindUser(userId, due, now, gapSince, zns).catch((err: unknown): UserOutcome => {
-          this.logger.error(`Nhắc mua lại theo chu kỳ lỗi (user=${userId}): ${safeErrorText(err)}`);
-          return 'FAILED';
-        });
-        if (outcome === 'SENT') stats.sent++;
-        else if (outcome === 'GAP') stats.gap++;
-        else if (outcome === 'TAKEN') stats.taken++;
-        else stats.failed++;
+        if (due.length > 0) yield { userId, due };
       }
-      if (capped || done || !last) break;
+      if (done || !last) break;
       cursor = { userId: last.userId, variationId: last.variationId };
-      if (page === ReorderCycleReminderService.MAX_PAGES - 1) capped = true;
+      if (page === ReorderCycleReminderService.MAX_PAGES - 1) scan.capped = true;
     }
-    if (capped) this.logger.warn('Nhắc mua lại theo chu kỳ: chạm trần lượt chạy, phần còn lại để lượt sau.');
-    if (stats.users > 0) this.logger.log(`Nhắc mua lại theo chu kỳ: ${JSON.stringify(stats)}.`);
-    return stats;
   }
 
   /**
    * Đơn DELIVERED gần nhất của mỗi cặp (khách × phân loại) giao trong cửa sổ, chưa nhắc cho chu kỳ đó, chưa đặt lại, chưa trả hàng, hàng
    * còn bán, khách đã đăng nhập và còn nhận tin khuyến mãi (tin nhắc mua lại thuộc nhóm đó: không nhận việc của khách sẽ không nhận tin).
+   * `view` chỉ có khi xem thử: đảo đúng một điều kiện để đếm khách bị nó chặn, và bỏ qua đơn hay lần nhắc xảy ra sau `asOf`.
    */
   private fetchPage(
+    db: ReadDb,
     w: ReorderCycleQueryWindow,
     foodId: string | null,
     gapSince: Date,
     cursor: { userId: string; variationId: string } | null,
+    view?: { audience: Audience; asOf: Date },
   ): Promise<CandidateRow[]> {
+    const audience = view?.audience ?? 'SEND';
+    const until = (column: Prisma.Sql) => (view ? Prisma.sql`AND ${column} <= ${view.asOf}` : Prisma.empty);
+    const not = (blocked: Audience) => (audience === blocked ? Prisma.empty : Prisma.sql`NOT`);
+    // Khách vừa được nhắc chính món này nằm trong cả hai nhóm: tính vào "đã nhắc", nên nhóm đó không xét khoảng cách ngày.
+    const gap =
+      audience === 'ALREADY_REMINDED'
+        ? Prisma.empty
+        : Prisma.sql`AND ${not('CAP')} EXISTS (
+           SELECT 1 FROM reorder_reminders g
+            WHERE g."userId" = o."userId" AND g."remindedAt" >= ${gapSince} ${until(Prisma.sql`g."remindedAt"`)})`;
     const after = cursor ? Prisma.sql`AND (o."userId", oi."variationId") > (${cursor.userId}, ${cursor.variationId})` : Prisma.empty;
     // Hàng thực phẩm chỉ đọc trong cửa sổ thực phẩm (chu kỳ ngắn, nhiều món): dòng chưa tới hạn hay đã quá hạn bù không chiếm chỗ đọc.
     const window = foodId
       ? Prisma.sql`AND ((p."storefrontId" = ${foodId} AND o."deliveredAt" > ${w.food.oldest} AND o."deliveredAt" <= ${w.food.dueBefore})
                      OR (p."storefrontId" IS DISTINCT FROM ${foodId} AND o."deliveredAt" > ${w.other.oldest} AND o."deliveredAt" <= ${w.other.dueBefore}))`
       : Prisma.sql`AND o."deliveredAt" <= ${w.other.dueBefore}`;
-    return this.prisma.$queryRaw<CandidateRow[]>`
+    return db.$queryRaw<CandidateRow[]>`
       SELECT DISTINCT ON (o."userId", oi."variationId")
              o."userId", oi."variationId", oi."productName", oi."variationName", oi."productSlug", oi.quantity,
              o."createdAt" AS "orderedAt", o."deliveredAt", p."storefrontId"
@@ -231,22 +294,20 @@ export class ReorderCycleReminderService {
          -- Khách MSS báo đã từ chối tin Zalo không nhận tin nhắc (như nhắc Refill, refillReminderOptedOut).
          AND EXISTS (
            SELECT 1 FROM users u
-            WHERE u.id = o."userId" AND ${SIGNED_IN_ACTIVE_USER_SQL} AND u."notifyPromo" = true
-              AND u."notifyOrderZaloSource" IS DISTINCT FROM 'mss_opt_out')
+            WHERE u.id = o."userId" AND ${SIGNED_IN_ACTIVE_USER_SQL}
+              AND ${audience === 'OPTED_OUT' ? Prisma.sql`NOT` : Prisma.empty} (u."notifyPromo" = true AND u."notifyOrderZaloSource" IS DISTINCT FROM 'mss_opt_out'))
          -- Khách vừa được nhắc mua lại (kể cả tin Refill) trong USER_GAP_DAYS: bỏ ngay trong câu đọc, không chiếm chỗ đọc và trần khách mỗi lượt.
-         AND NOT EXISTS (
-           SELECT 1 FROM reorder_reminders g
-            WHERE g."userId" = o."userId" AND g."remindedAt" >= ${gapSince})
+         ${gap}
          -- Đã đặt lại món này (đơn mới hơn chưa huỷ): chu kỳ tính từ đơn mới, đơn này không nhắc nữa.
          AND NOT EXISTS (
            SELECT 1 FROM order_items oi2 JOIN orders o2 ON o2.id = oi2."orderId"
-            WHERE oi2."variationId" = oi."variationId" AND o2."userId" = o."userId" AND o2."createdAt" > o."createdAt"
+            WHERE oi2."variationId" = oi."variationId" AND o2."userId" = o."userId" AND o2."createdAt" > o."createdAt" ${until(Prisma.sql`o2."createdAt"`)}
               AND oi2."isGift" = false AND o2.type::text = 'RETAIL' AND o2."placedForCustomer" = false
               AND o2.status::text IN ('PENDING_PAYMENT', 'CONFIRMED', 'PACKED', 'SHIPPING', 'DELIVERED'))
          -- Đã nhắc cho chu kỳ này (kể cả tin Refill đã đánh dấu sổ).
-         AND NOT EXISTS (
+         AND ${not('ALREADY_REMINDED')} EXISTS (
            SELECT 1 FROM reorder_reminders rr
-            WHERE rr."userId" = o."userId" AND rr."variationId" = oi."variationId" AND rr."remindedAt" >= o."createdAt")
+            WHERE rr."userId" = o."userId" AND rr."variationId" = oi."variationId" AND rr."remindedAt" >= o."createdAt" ${until(Prisma.sql`rr."remindedAt"`)})
          -- Món đã gửi yêu cầu trả (chưa bị từ chối): khách không dùng món đó nữa.
          AND NOT EXISTS (
            SELECT 1 FROM return_request_items ri JOIN return_requests r ON r.id = ri."returnRequestId"
@@ -281,15 +342,12 @@ export class ReorderCycleReminderService {
     if (claim.kind === 'GAP') return 'GAP';
     if (claim.got.length === 0) return 'TAKEN';
 
-    const { lead, label } = pickReorderLead(claim.got);
-    // Cùng khoá dữ liệu với tin nhắc mua lại cũ: mẫu REORDER_REMINDER và nút "Mua lại" ở hai app dùng chung, không đổi gì phía khách.
-    const data: Record<string, string> = { product: label, variation_id: lead.variationId };
-    if (lead.productSlug) data.product_slug = lead.productSlug;
+    const { data, dedupeKey } = reorderCycleMessage(claim.got);
     try {
       // Khoá theo chu kỳ của món dẫn (đơn cuối của nó): tin trong app đã lưu mà bước ZNS lỗi thì lượt sau chỉ gửi nốt ZNS, không lưu tin
       // thứ hai. retryZns hợp lệ vì các lượt đã tuần tự (khoá lượt chạy + khoá advisory theo khách).
       await this.notifications.notify(userId, REORDER_CYCLE_TEMPLATE, data, {
-        dedupeKey: `reorder-cycle:${lead.variationId}:${lead.orderedAt.getTime()}`,
+        dedupeKey,
         inAppOnly: !zns,
         retryZns: zns,
       });

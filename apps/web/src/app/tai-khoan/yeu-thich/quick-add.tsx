@@ -72,8 +72,11 @@ export function useQuickAdd(
      * như khách đã đăng nhập), không rời trang. Cờ tắt hay chưa về, hoặc trình duyệt chặn bộ nhớ: gọi `login` để nơi gọi nhớ món rồi sang đăng nhập như trước.
      */
     guest?: { login: (product: ProductCard, variations: VariationDetail[]) => void };
+    /** Gọi sau khi món đã thật sự vào giỏ (giỏ tài khoản hay giỏ khách) qua `quickAdd` hoặc bảng chọn phân loại. */
+    onAdded?: (product: ProductCard) => void;
   } = {},
 ): QuickAdd {
+  const { onAdded } = opts;
   const qc = useQueryClient();
   const flash = useActiveFlashSales();
   const phase = useAuthPhase();
@@ -107,6 +110,7 @@ export function useQuickAdd(
     if (res.ok) {
       show({ ok: true, text: 'Đã thêm vào giỏ!' });
       playCartFeedback(origin?.isConnected ? origin : null);
+      onAdded?.(product);
       return;
     }
     if (res.reason === 'storage') {
@@ -160,7 +164,10 @@ export function useQuickAdd(
         void reloadStale(product.slug);
       } else if (plan.kind === 'pick') setPicker({ product, variations: detail.variations, initialId: opts?.initialId ?? null, guestCart: guestOn });
       else if (guestOn) addGuest(product, detail.variations, detail.variations.find((v) => v.id === plan.variationId) ?? { id: plan.variationId }, 1, opts?.origin ?? null);
-      else await addLine(plan.variationId, 1, opts?.origin ?? null);
+      else {
+        await addLine(plan.variationId, 1, opts?.origin ?? null);
+        onAdded?.(product);
+      }
     }, product.slug);
     login?.();
   };
@@ -175,7 +182,10 @@ export function useQuickAdd(
     await run(async () => {
       setBusyId(picker?.product.id ?? null);
       if (picker?.guestCart && isGuestNow(phase)) addGuest(picker.product, picker.variations, variation, qty);
-      else await addLine(variation.id, qty);
+      else {
+        await addLine(variation.id, qty);
+        if (picker) onAdded?.(picker.product);
+      }
       setPicker(null);
     }, picker?.product.slug);
   };

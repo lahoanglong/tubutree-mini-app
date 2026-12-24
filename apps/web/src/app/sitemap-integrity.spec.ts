@@ -30,6 +30,7 @@ const ARTICLE = {
   slug: 'qua-tet-cho-bo-me', title: 'Quà Tết cho bố mẹ', description: 'Gợi ý quà Tết theo thói quen ăn uống.', coverImage: null, coverAlt: null,
   publishedAt: '2026-11-30T03:00:00.000Z', updatedAt: '2026-11-30T04:00:00.000Z', bodyHtml: '<p>Gói quà gọn.</p>', products: [], related: [],
 };
+const HIDDEN_ARTICLE = { ...ARTICLE, slug: 'bai-an-khoi-google', noindex: true };
 const TOPIC = { slug: 'me-va-be', name: 'Mẹ & bé', intro: 'Mẹo giữ nhà sạch, đồ dùng của bé gọn gàng và an tâm mỗi ngày.', coverImage: null, articleCount: 1 };
 const EMPTY_TOPIC = { slug: 'mua-lanh', name: 'Mùa lạnh', intro: 'Chuẩn bị cho những ngày se lạnh.', coverImage: null, articleCount: 0 };
 const CLIP = {
@@ -65,6 +66,8 @@ vi.mock('@/lib/core-http-server', async (importOriginal) => {
     if (p === `/campaigns/${CAMPAIGN.slug}`) return CAMPAIGN;
     if (p === '/articles/public-slugs') return [{ slug: ARTICLE.slug, updatedAt: ARTICLE.updatedAt }];
     if (p === `/articles/${ARTICLE.slug}`) return ARTICLE;
+    // API không trả bài noindex trong public-slugs (article-redirects.race-spec.ts), nhưng trang bài vẫn mở được.
+    if (p === `/articles/${HIDDEN_ARTICLE.slug}`) return HIDDEN_ARTICLE;
     if (p === '/articles') return { data: [ARTICLE], meta: { page: 1, limit: 12, total: 1 } };
     // Chủ đề rỗng có trong danh sách của API (để Mini ẩn theo `articleCount`) nhưng sitemap không được nộp trang mỏng đó.
     if (p === '/articles/topics') return [TOPIC, EMPTY_TOPIC];
@@ -78,6 +81,8 @@ vi.mock('@/lib/core-http-server', async (importOriginal) => {
     if (p === '/brands') return [{ brand: BRAND.name, count: 4 }];
     if (p === '/game/matcher/status') return { enabled: api.matcherEnabled };
     if (p === '/config/public') return ZONES_ON;
+    // Mọi dịp hoa đủ mẫu: sitemap nộp cả năm trang /hoa-tuoi/<dịp> và bài kiểm đi qua từng trang.
+    if (p === '/products') return { data: Array.from({ length: 8 }, (_, i) => ({ ...PRODUCT, id: `h${i}`, slug: `lveb-h${i}` })), meta: { page: 1, limit: 100, total: 8 } };
     throw new Error(`GET ${p} chưa có trong dữ liệu giả của sitemap-integrity.spec`);
   };
   return { ...actual, createServerHttp: () => ({ get }) };
@@ -246,7 +251,7 @@ async function audit(
     }
   }
 
-  const res = middleware(new NextRequest(url, { headers: { host } }));
+  const res = await middleware(new NextRequest(url,{ headers: { host } }));
   const location = res.headers.get('location');
   if (location) return [...problems, `middleware chuyển hướng ${res.status} → ${location}`];
   if (res.status >= 400) return [...problems, `middleware trả ${res.status}`];
@@ -305,7 +310,7 @@ describe('sitemap ↔ canonical ↔ robots (bản dựng NEXT_PUBLIC_SITE_URL=ht
         '/',
         '/gioi-thieu',
         ...Object.values(PRODUCT_SLUGS).map((slug) => `/san-pham/${slug}`),
-        `/san-pham?category=${CATEGORY.id}`,
+        `/danh-muc/${CATEGORY.slug}`,
         `/brand/${BRAND.slug}`,
         ...LEGAL_SLUGS.map((s) => `/chinh-sach/${s}`),
         `/s/${STOREFRONT.slug}`,
@@ -359,6 +364,14 @@ describe('sitemap ↔ canonical ↔ robots (bản dựng NEXT_PUBLIC_SITE_URL=ht
     ]);
   });
 
+  it('bài Cẩm nang ẩn khỏi Google: không có trong sitemap, trang tự noindex và không khai canonical', async () => {
+    expect(urls.map((url) => new URL(url).pathname)).not.toContain(`/cam-nang/${HIDDEN_ARTICLE.slug}`);
+    expect(await audit(`${SITE}/cam-nang/${HIDDEN_ARTICLE.slug}`, ctx)).toEqual([
+      expect.stringMatching(/^metadata robots noindex/),
+      'metadata không có alternates.canonical',
+    ]);
+  });
+
   it('Chọn Chuẩn Xanh tắt (game.matcher_enabled): sitemap bỏ trang vì chính trang tự noindex', async () => {
     api.matcherEnabled = false;
     try {
@@ -390,7 +403,7 @@ describe('bộ kiểm tự bắt lỗi (không phải kiểm cho có)', () => {
   });
 
   it('host cũ app.* gắn X-Robots-Tag noindex: bản dựng đặt sai NEXT_PUBLIC_SITE_URL thì mọi URL đều bị loại', async () => {
-    const res = middleware(new NextRequest('https://app.tubutree.com/gioi-thieu', { headers: { host: 'app.tubutree.com' } }));
+    const res = await middleware(new NextRequest('https://app.tubutree.com/gioi-thieu', { headers: { host: 'app.tubutree.com' } }));
     expect(res.headers.get('x-robots-tag')).toMatch(/noindex/);
   });
 

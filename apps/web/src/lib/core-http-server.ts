@@ -32,7 +32,7 @@ function readOnly(): Promise<never> {
  * HttpClient cho server component và trang ISR. Lỗi mạng và 429/5xx ném ApiUnavailableError (Next giữ bản đã render
  * thay vì lưu trang rỗng), 404 ném ApiNotFoundError. Chỉ `get` dùng được.
  */
-export function createServerHttp(init?: { revalidate?: number }): HttpClient {
+export function createServerHttp(init?: { revalidate?: number; timeoutMs?: number }): HttpClient {
   const revalidate = init?.revalidate ?? DEFAULT_REVALIDATE_S;
   return {
     async get<T>(path: string, opts?: RequestOptions): Promise<T> {
@@ -40,7 +40,11 @@ export function createServerHttp(init?: { revalidate?: number }): HttpClient {
       const headers = serverHeaders(opts?.headers);
       let res: Response;
       try {
-        res = await fetch(`${BASE}${full}`, { next: { revalidate }, ...(headers ? { headers } : {}) });
+        res = await fetch(`${BASE}${full}`, {
+          next: { revalidate },
+          ...(headers ? { headers } : {}),
+          ...(init?.timeoutMs ? { signal: AbortSignal.timeout(init.timeoutMs) } : {}),
+        });
       } catch (err) {
         throw new ApiUnavailableError(full, null, { cause: err });
       }

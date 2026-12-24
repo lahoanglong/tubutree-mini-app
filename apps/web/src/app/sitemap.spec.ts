@@ -12,10 +12,15 @@ vi.mock('@/lib/route-map', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/route-map')>()),
   publicStaticRoutes: routeMocks.publicStaticRoutes,
 }));
-const http = vi.hoisted(() => ({ get: vi.fn() }));
+const http = vi.hoisted(() => ({ get: vi.fn(), revalidateOf: new Map<string, number | undefined>() }));
 vi.mock('@/lib/core-http-server', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/core-http-server')>()),
-  createServerHttp: () => ({ get: http.get }),
+  createServerHttp: (opts?: { revalidate?: number }) => ({
+    get: (path: string, ...rest: unknown[]) => {
+      http.revalidateOf.set(path, opts?.revalidate);
+      return http.get(path, ...rest);
+    },
+  }),
 }));
 vi.mock('@/lib/api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/api')>()),
@@ -47,6 +52,12 @@ beforeEach(() => {
 });
 
 describe('sitemap', () => {
+  it('bài và chủ đề Cẩm nang đọc với hạn 300 giây: bài hẹn giờ không chờ cả giờ mới vào sitemap', async () => {
+    await sitemap();
+    expect(http.revalidateOf.get('/articles/public-slugs')).toBe(300);
+    expect(http.revalidateOf.get('/articles/topics')).toBe(300);
+  });
+
   it('nộp mọi danh mục còn sản phẩm đang bán (cả danh mục con) theo đúng dạng canonical của trang danh mục; danh mục rỗng hay thiếu số đếm thì bỏ', async () => {
     mocks.getCategories.mockResolvedValue([
       { id: 'cat-tay-rua', name: 'Tẩy rửa', slug: 'tay-rua', sortOrder: 1, productCount: 40, children: [
@@ -57,10 +68,10 @@ describe('sitemap', () => {
       { id: 'cat-tay-rua', name: 'Lặp vòng', slug: 'lap', sortOrder: 3, productCount: 5 },
     ]);
     const out = await sitemap();
-    const urls = out.filter((e) => e.url.includes('?category=')).map((e) => e.url);
-    expect(urls).toEqual(['https://tubutree.com/san-pham?category=cat-tay-rua', 'https://tubutree.com/san-pham?category=cat-nuoc-giat']);
+    const urls = out.filter((e) => /category=|\/danh-muc\//.test(e.url)).map((e) => e.url);
+    expect(urls).toEqual(['https://tubutree.com/danh-muc/tay-rua', 'https://tubutree.com/danh-muc/nuoc-giat']);
     const { browseCanonicalPath } = await import('@/lib/home-seo');
-    expect(urls[1]).toBe(`https://tubutree.com${browseCanonicalPath({ category: { id: 'cat-nuoc-giat', name: 'Nước giặt' } })}`);
+    expect(urls[1]).toBe(`https://tubutree.com${browseCanonicalPath({ category: { id: 'cat-nuoc-giat', slug: 'nuoc-giat', name: 'Nước giặt' } })}`);
   });
 
   it('không nộp trang riêng tư (giỏ, thanh toán, theo dõi đơn, quản trị) dù dùng route map thật', async () => {
@@ -194,6 +205,32 @@ describe('sitemap', () => {
       expect(entryOf(off, '/thuc-pham')).toBeUndefined();
       expect(entryOf(off, '/hoa-tuoi')).toBeUndefined();
     }
+  });
+
+  it('/qua-tang-doanh-nghiep chỉ vào sitemap khi cấu hình công khai có b2bGifting (cờ tắt thì trang 404)', async () => {
+    const cfg = (body: unknown) => (path: string) => Promise.resolve(path === '/config/public' ? body : []);
+    const count = async (body: unknown) => {
+      routeMocks.publicStaticRoutes.mockReturnValueOnce(['/', '/qua-tang-doanh-nghiep']);
+      http.get.mockImplementation(cfg(body));
+      return (await sitemap()).filter((e) => e.url.endsWith('/qua-tang-doanh-nghiep')).length;
+    };
+    expect(await count({ b2bGifting: { tiers: [{ minQty: 20, discountPct: 5 }] } })).toBe(1);
+    for (const body of [{}, null]) expect(await count(body)).toBe(0);
+  });
+
+  it('trang hoa theo dịp: chỉ nộp dịp có từ 8 mẫu còn bán; khu hoa tắt thì không nộp và không hỏi danh mục', async () => {
+    const totals: Record<string, number> = { 'dip-sinh-nhat': 117, 'dip-khai-truong': 8, 'dip-chia-buon': 7, 'dip-tet': 0, 'dip-noel': 48 };
+    const serve = (flowerZoneEnabled: boolean) => (path: string, o?: { query?: { tags?: string } }) => {
+      if (path === '/config/public') return Promise.resolve({ flowerZoneEnabled });
+      if (path === '/products') return Promise.resolve({ data: [], meta: { page: 1, limit: 1, total: totals[o!.query!.tags!.split(',')[0]!] } });
+      return Promise.resolve([]);
+    };
+    const pages = (out: Awaited<ReturnType<typeof sitemap>>) => out.map((e) => new URL(e.url).pathname).filter((p) => p.startsWith('/hoa-tuoi/'));
+    http.get.mockImplementation(serve(true));
+    expect(pages(await sitemap())).toEqual(['/hoa-tuoi/sinh-nhat', '/hoa-tuoi/khai-truong', '/hoa-tuoi/noel']);
+    http.get.mockReset().mockImplementation(serve(false));
+    expect(pages(await sitemap())).toEqual([]);
+    expect(http.get.mock.calls.some((c) => c[0] === '/products')).toBe(false);
   });
 
   it('/vuon-xanh/chon-chuan-xanh: lỗi lúc build hay 404 (API cũ) thì không nộp, lỗi tạm lúc chạy thì ném (Next giữ bản trước)', async () => {

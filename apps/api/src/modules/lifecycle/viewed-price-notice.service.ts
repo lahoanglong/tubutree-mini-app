@@ -1,10 +1,12 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { mergedFamilies } from '../../common/merged-family';
 import { Cron } from '@nestjs/schedule';
 import { PRICE_ANOMALY_MAX_VND } from '@tubutree/shared-types';
 import { PrismaService } from '../../prisma/prisma.service';
 import { SystemConfigService } from '../system-config/system-config.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { emptySample, type ReadDb, type ReminderSample } from '../notifications/reminder-sample';
 import { CRON_TZ } from '../../common/cron-tz';
 import { SIGNED_IN_USER_SQL } from '../../common/real-user';
 import { vnDateKey } from '../../common/vn-time';
@@ -37,6 +39,20 @@ export interface ViewedCandidate {
   name: string;
   slug: string;
   discountPct: number;
+}
+
+/** Dữ liệu điền vào mẫu VIEWED_PRICE_NOTICE. */
+export const viewedNoticeData = (c: Omit<ViewedCandidate, 'userId'>): Record<string, string> => ({
+  product: c.name,
+  percent: String(Math.floor(c.discountPct)),
+  product_slug: c.slug,
+  product_id: c.productId,
+});
+
+/** Chỉ có khi xem thử. `NOTICED`: món đáng báo nhưng đã báo cho khách rồi. Sự kiện xem, đơn và tin sau `asOf` coi như chưa có. */
+interface NoticeView {
+  audience: 'SEND' | 'NOTICED';
+  asOf: Date;
 }
 
 /**
@@ -90,16 +106,46 @@ export class ViewedPriceNoticeService {
   }
 
   async processAll(now: Date): Promise<{ users: number; notified: number }> {
-    const rows = await this.loadCandidates(now);
-    if (rows.length === 0) return { users: 0, notified: 0 };
+    const { best, truncated } = await this.selectNotices(this.prisma, now);
+    let notified = 0;
+    for (const c of best) {
+      try {
+        await this.notifications.notify(c.userId, VIEWED_PRICE_NOTICE_TEMPLATE, viewedNoticeData(c), { dedupeKey: viewedNoticeDedupeKey(now), inAppOnly: true });
+        notified++;
+      } catch (err) {
+        // Một khách lỗi không dừng cả lô; không đánh dấu gì nên lượt sau (ngày sau) thử lại.
+        this.logger.error(`Báo giá món đã xem lỗi (user=${c.userId}): ${err instanceof Error ? err.message : err}`);
+      }
+    }
+    if (truncated) this.logger.warn(`Báo giá món đã xem: chạm trần ${ViewedPriceNoticeService.ROW_CAP} dòng, khách ở sau trần không được xét hôm nay.`);
+    if (best.length) this.logger.log(`Báo giá món đã xem: gọi gửi ${notified}/${best.length} khách.`);
+    return { users: best.length, notified };
+  }
+
+  /** Xem thử, chỉ đọc: khách sẽ nhận tin nếu processAll(now) chạy khi cờ bật, và khách có món đang giảm nhưng món đó đã báo rồi. */
+  async preview(db: ReadDb, now: Date): Promise<ReminderSample> {
+    const send = await this.selectNotices(db, now, { audience: 'SEND', asOf: now });
+    const noticed = await this.selectNotices(db, now, { audience: 'NOTICED', asOf: now });
+    return {
+      ...emptySample(),
+      picks: send.best.map((c) => ({ userId: c.userId, dedupeKey: viewedNoticeDedupeKey(now) })),
+      excluded: noticed.best.map((c) => ({ userId: c.userId, reason: 'ALREADY_REMINDED' as const })),
+      truncated: send.truncated || noticed.truncated,
+    };
+  }
+
+  /** Chọn người nhận, không gửi và không ghi: mỗi khách món giảm sâu nhất chưa báo. */
+  private async selectNotices(db: ReadDb, now: Date, view?: NoticeView): Promise<{ best: ViewedCandidate[]; truncated: boolean }> {
+    const rows = await this.loadCandidates(db, now, view);
+    if (rows.length === 0) return { best: [], truncated: false };
     const hide = (await this.config.get<boolean>(MINIAPP_HIDE_RESTRICTED_KEY, true)) !== false;
-    const restricted = hide ? await this.restrictedIds(rows) : new Set<string>();
+    const restricted = hide ? await this.restrictedIds(db, rows) : new Set<string>();
     // Sự kiện xem của tài khoản nguồn đã gộp quy về đích: một khách một dòng "tốt nhất", tin đã báo tra theo họ của đích.
-    const families = await mergedFamilies(this.prisma, [...new Set(rows.map((r) => r.userId))]);
+    const families = await mergedFamilies(db, [...new Set(rows.map((r) => r.userId))]);
     const rootOf = (id: string) => families.owner.get(id) ?? id;
     const roots = [...new Set(rows.map((r) => rootOf(r.userId)))];
-    const seen = await this.seenProducts(roots, families, now);
-    const taken = await this.wishedOrBought(rows, rootOf, families, now);
+    const seen = view?.audience === 'NOTICED' ? new Map<string, Set<string>>() : await this.seenProducts(roots, families, now, db, view?.asOf);
+    const taken = await this.wishedOrBought(db, rows, rootOf, families, now, view?.asOf);
     // Mỗi khách giữ món giảm sâu nhất chưa báo (hoà thì theo slug cho ổn định).
     const best = new Map<string, ViewedCandidate>();
     for (const row of rows) {
@@ -108,24 +154,7 @@ export class ViewedPriceNoticeService {
       const cur = best.get(r.userId);
       if (!cur || r.discountPct > cur.discountPct || (r.discountPct === cur.discountPct && r.slug < cur.slug)) best.set(r.userId, r);
     }
-    let notified = 0;
-    for (const c of best.values()) {
-      try {
-        await this.notifications.notify(
-          c.userId,
-          VIEWED_PRICE_NOTICE_TEMPLATE,
-          { product: c.name, percent: String(Math.floor(c.discountPct)), product_slug: c.slug, product_id: c.productId },
-          { dedupeKey: viewedNoticeDedupeKey(now), inAppOnly: true },
-        );
-        notified++;
-      } catch (err) {
-        // Một khách lỗi không dừng cả lô; không đánh dấu gì nên lượt sau (ngày sau) thử lại.
-        this.logger.error(`Báo giá món đã xem lỗi (user=${c.userId}): ${err instanceof Error ? err.message : err}`);
-      }
-    }
-    if (rows.length >= ViewedPriceNoticeService.ROW_CAP) this.logger.warn(`Báo giá món đã xem: chạm trần ${ViewedPriceNoticeService.ROW_CAP} dòng, khách ở sau trần không được xét hôm nay.`);
-    if (best.size) this.logger.log(`Báo giá món đã xem: gọi gửi ${notified}/${best.size} khách.`);
-    return { users: best.size, notified };
+    return { best: [...best.values()], truncated: rows.length >= ViewedPriceNoticeService.ROW_CAP };
   }
 
   /**
@@ -133,17 +162,18 @@ export class ViewedPriceNoticeService {
    * thẻ (giá đang bán thấp nhất còn hàng, hoà thì sku rồi id), khách là tài khoản thật, KHÔNG trong yêu thích và chưa mua món trong `VIEWED_NOTICE_BOUGHT_DAYS` ngày
    * (đơn không tính đơn huỷ). Món nối từ sự kiện bằng slug (`props.productSlug`); sự kiện thiếu userId/slug bị loại.
    */
-  private async loadCandidates(now: Date): Promise<ViewedCandidate[]> {
+  private async loadCandidates(db: ReadDb, now: Date, view?: NoticeView): Promise<ViewedCandidate[]> {
+    const until = (column: Prisma.Sql) => (view ? Prisma.sql`AND ${column} <= ${view.asOf}` : Prisma.empty);
     const viewedSince = new Date(now.getTime() - VIEWED_NOTICE_VIEW_DAYS * 864e5);
     const noticedSince = new Date(now.getTime() - VIEWED_NOTICE_SEEN_DAYS * 864e5);
     const boughtSince = new Date(now.getTime() - VIEWED_NOTICE_BOUGHT_DAYS * 864e5);
-    return this.prisma.$queryRaw<ViewedCandidate[]>`
+    return db.$queryRaw<ViewedCandidate[]>`
       SELECT v."userId", p.id AS "productId", p.name, p.slug,
              (100.0 * (rep."retailPrice" - rep."salePrice") / rep."retailPrice")::float AS "discountPct"
       FROM (
         SELECT DISTINCT e."userId", e.props ->> 'productSlug' AS slug
         FROM analytics_events e
-        WHERE e."eventName" = 'product_viewed' AND e."occurredAt" >= ${viewedSince}
+        WHERE e."eventName" = 'product_viewed' AND e."occurredAt" >= ${viewedSince} ${until(Prisma.sql`e."occurredAt"`)}
           AND e."userId" IS NOT NULL AND (e.props ->> 'productSlug') IS NOT NULL
       ) v
       JOIN products p ON p.slug = v.slug AND p."isActive" = true AND p."approvalStatus"::text = 'APPROVED'
@@ -161,15 +191,15 @@ export class ViewedPriceNoticeService {
         AND EXISTS (SELECT 1 FROM users u WHERE u.id = v."userId" AND ${SIGNED_IN_USER_SQL})
         AND NOT EXISTS (SELECT 1 FROM wishlists w WHERE w."userId" = v."userId" AND w."productId" = p.id)
         -- Món đã báo trong VIEWED_NOTICE_SEEN_DAYS ngày loại ngay trong SQL để chúng không chiếm trần dòng của khách khác.
-        AND NOT EXISTS (
+        AND ${view?.audience === 'NOTICED' ? Prisma.empty : Prisma.sql`NOT`} EXISTS (
           SELECT 1 FROM notification_logs nl
-          WHERE nl."userId" = v."userId" AND nl."templateCode" = ${VIEWED_PRICE_NOTICE_TEMPLATE} AND nl."sentAt" >= ${noticedSince}
+          WHERE nl."userId" = v."userId" AND nl."templateCode" = ${VIEWED_PRICE_NOTICE_TEMPLATE} AND nl."sentAt" >= ${noticedSince} ${until(Prisma.sql`nl."sentAt"`)}
             AND nl.payload -> 'data' ->> 'product_id' = p.id
         )
         AND NOT EXISTS (
           SELECT 1 FROM order_items oi JOIN orders o ON o.id = oi."orderId"
           JOIN variations ov ON ov.id = oi."variationId"
-          WHERE o."userId" = v."userId" AND ov."productId" = p.id AND o.status::text <> 'CANCELLED' AND o."createdAt" >= ${boughtSince}
+          WHERE o."userId" = v."userId" AND ov."productId" = p.id AND o.status::text <> 'CANCELLED' AND o."createdAt" >= ${boughtSince} ${until(Prisma.sql`o."createdAt"`)}
         )
       ORDER BY v."userId", p.slug
       LIMIT ${ViewedPriceNoticeService.ROW_CAP}`;
@@ -180,10 +210,12 @@ export class ViewedPriceNoticeService {
    * theo cả họ đã gộp: "khách|món" nào cả họ đã yêu thích hoặc đã mua trong `VIEWED_NOTICE_BOUGHT_DAYS` ngày thì không báo. Họ không có gộp thì SQL đã đủ, khỏi tra.
    */
   private async wishedOrBought(
+    db: ReadDb,
     rows: ViewedCandidate[],
     rootOf: (id: string) => string,
     { family, owner }: Families,
     now: Date,
+    until?: Date,
   ): Promise<Set<string>> {
     const out = new Set<string>();
     const merged = (id: string) => (family.get(rootOf(id))?.length ?? 1) > 1;
@@ -192,12 +224,12 @@ export class ViewedPriceNoticeService {
     const userIds = [...new Set(mergedRows.flatMap((r) => family.get(rootOf(r.userId))!))];
     const productIds = [...new Set(mergedRows.map((r) => r.productId))];
     const boughtSince = new Date(now.getTime() - VIEWED_NOTICE_BOUGHT_DAYS * 864e5);
-    const variations = await this.prisma.variation.findMany({ where: { productId: { in: productIds } }, select: { id: true, productId: true } });
+    const variations = await db.variation.findMany({ where: { productId: { in: productIds } }, select: { id: true, productId: true } });
     const productOf = new Map(variations.map((v) => [v.id, v.productId]));
     const [wished, bought] = await Promise.all([
-      this.prisma.wishlist.findMany({ where: { userId: { in: userIds }, productId: { in: productIds } }, select: { userId: true, productId: true } }),
-      this.prisma.orderItem.findMany({
-        where: { variationId: { in: [...productOf.keys()] }, order: { userId: { in: userIds }, status: { not: 'CANCELLED' }, createdAt: { gte: boughtSince } } },
+      db.wishlist.findMany({ where: { userId: { in: userIds }, productId: { in: productIds } }, select: { userId: true, productId: true } }),
+      db.orderItem.findMany({
+        where: { variationId: { in: [...productOf.keys()] }, order: { userId: { in: userIds }, status: { not: 'CANCELLED' }, createdAt: { gte: boughtSince, ...(until ? { lte: until } : {}) } } },
         select: { variationId: true, order: { select: { userId: true } } },
       }),
     ]);
@@ -206,19 +238,19 @@ export class ViewedPriceNoticeService {
     return out;
   }
 
-  private async restrictedIds(rows: ViewedCandidate[]): Promise<Set<string>> {
+  private async restrictedIds(db: ReadDb, rows: ViewedCandidate[]): Promise<Set<string>> {
     const ids = [...new Set(rows.map((r) => r.productId))];
-    const facts = await this.prisma.product.findMany({ where: { id: { in: ids } }, select: { id: true, ...RESTRICTION_FACTS_SELECT } });
+    const facts = await db.product.findMany({ where: { id: { in: ids } }, select: { id: true, ...RESTRICTION_FACTS_SELECT } });
     return new Set(facts.filter((f) => isMiniappRestricted(f)).map((f) => f.id));
   }
 
   /** Món đã báo cho từng khách trong `VIEWED_NOTICE_SEEN_DAYS` ngày (đọc `data.product_id` của log trong app). */
-  private async seenProducts(userIds: string[], { family, owner }: Families, now: Date): Promise<Map<string, Set<string>>> {
+  private async seenProducts(userIds: string[], { family, owner }: Families, now: Date, db: ReadDb = this.prisma, until?: Date): Promise<Map<string, Set<string>>> {
     const out = new Map<string, Set<string>>();
     if (userIds.length === 0) return out;
     // Log của tài khoản nguồn đã gộp tính cho khách đích: tra cả họ, ghi nhận về id đích.
-    const logs = await this.prisma.notificationLog.findMany({
-      where: { userId: { in: [...new Set(userIds.flatMap((id) => family.get(id) ?? [id]))] }, templateCode: VIEWED_PRICE_NOTICE_TEMPLATE, sentAt: { gte: new Date(now.getTime() - VIEWED_NOTICE_SEEN_DAYS * 864e5) } },
+    const logs = await db.notificationLog.findMany({
+      where: { userId: { in: [...new Set(userIds.flatMap((id) => family.get(id) ?? [id]))] }, templateCode: VIEWED_PRICE_NOTICE_TEMPLATE, sentAt: { gte: new Date(now.getTime() - VIEWED_NOTICE_SEEN_DAYS * 864e5), ...(until ? { lte: until } : {}) } },
       select: { userId: true, payload: true },
     });
     for (const l0 of logs) {

@@ -2,6 +2,7 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { REVENUE_ORDER_SQL } from '../admin/admin-revenue';
+import { PUBLIC_PRODUCT_WHERE } from '../catalog/public-product';
 import { CONTENT_ID_RE, resolveContent } from './content-source';
 import type { ContentEventDto } from './dto/content-event.dto';
 
@@ -61,16 +62,24 @@ export class ContentEventsService {
 
   /**
    * Ghi một sự kiện. Nội dung không có hoặc chưa/không còn đăng thì bỏ qua êm (không lỗi, không hàng rác): người gửi ẩn danh không dò được mã nào có thật.
-   * Bấm sản phẩm / thêm giỏ chỉ ghi khi sản phẩm đó thật sự gắn trên video hoặc bài; mã sản phẩm lạ cũng bỏ qua êm.
+   * Bấm sản phẩm / thêm giỏ chỉ ghi khi sản phẩm đó gắn trên video hoặc bài. Bài còn vẽ món chèn bằng `{{product:slug}}` và món gợi ý theo từ khoá, không nằm
+   * trong `productIds`, nên với bài thì mọi món đang bán đều nhận. Mã sản phẩm lạ cũng bỏ qua êm.
    */
   async record(dto: ContentEventDto, userId: string | null, now = new Date()): Promise<void> {
     if (!CONTENT_ID_RE.test(dto.contentId)) return;
     const content = await resolveContent(this.prisma, dto.contentType, dto.contentId, now);
     if (!content) return;
-    if (PRODUCT_KINDS.has(dto.kind) && (!dto.productId || !content.productIds.includes(dto.productId))) return;
+    if (PRODUCT_KINDS.has(dto.kind) && !(await this.showsProduct(dto.contentType, content.productIds, dto.productId))) return;
     await this.prisma.contentEvent.create({
       data: { kind: dto.kind, contentType: dto.contentType, contentId: content.id, productId: dto.productId ?? null, userId, sessionId: dto.sessionId, platform: dto.platform },
     });
+  }
+
+  private async showsProduct(type: ContentEventDto['contentType'], attachedIds: readonly string[], productId: string | undefined): Promise<boolean> {
+    if (!productId) return false;
+    if (attachedIds.includes(productId)) return true;
+    if (type !== 'ARTICLE' || !CONTENT_ID_RE.test(productId)) return false;
+    return (await this.prisma.product.findFirst({ where: { id: productId, ...PUBLIC_PRODUCT_WHERE }, select: { id: true } })) !== null;
   }
 
   /**
@@ -80,6 +89,30 @@ export class ContentEventsService {
    */
   async stats(fromDay: string | undefined, toDay: string | undefined, now = new Date()): Promise<ContentStats> {
     const { start, end, from, to } = statsRange(fromDay, toDay, now);
+    const all = await this.countRows(start, end);
+    // Tổng tính trên mọi dòng, không chỉ phần hiện ra: cắt danh sách không được làm tổng hụt.
+    const totals = all.reduce(
+      (t, r) => ({ views: t.views + r.views, completes: t.completes + r.completes, productTaps: t.productTaps + r.productTaps, addToCarts: t.addToCarts + r.addToCarts, orders: t.orders + r.orders, revenue: t.revenue + r.revenue }),
+      { views: 0, completes: 0, productTaps: 0, addToCarts: 0, orders: 0, revenue: 0 },
+    );
+    const items = all.sort((a, b) => b.revenue - a.revenue || b.views - a.views || a.contentId.localeCompare(b.contentId)).slice(0, STATS_MAX_ROWS);
+    await this.fillTitles(items);
+    return { from, to, items, totals };
+  }
+
+  /** Bài (không gồm video) có nhiều lượt bấm sản phẩm nhất: cùng số với `stats` cùng khoảng ngày, nhưng xếp trên mọi bài thay vì `STATS_MAX_ROWS` dòng đầu. */
+  async topArticlesByProductTaps(fromDay: string, toDay: string, limit: number): Promise<ContentStatRow[]> {
+    const { start, end } = statsRange(fromDay, toDay, new Date());
+    const items = (await this.countRows(start, end))
+      .filter((r) => r.contentType === 'ARTICLE' && r.productTaps > 0)
+      .sort((a, b) => b.productTaps - a.productTaps || b.orders - a.orders || a.contentId.localeCompare(b.contentId))
+      .slice(0, limit);
+    await this.fillTitles(items);
+    return items;
+  }
+
+  /** Mọi nội dung có sự kiện hoặc đơn trong [start, end); `title` còn trống. */
+  private async countRows(start: Date, end: Date): Promise<ContentStatRow[]> {
     const createdAt = { gte: start, lt: end };
     const [events, orders] = await Promise.all([
       this.prisma.contentEvent.groupBy({ by: ['contentType', 'contentId', 'kind'], where: { createdAt }, _count: { _all: true } }),
@@ -121,15 +154,7 @@ export class ContentEventsService {
       r.revenue += Number(o.revenue);
     }
 
-    const all = [...rows.values()];
-    // Tổng tính trên mọi dòng, không chỉ phần hiện ra: cắt danh sách không được làm tổng hụt.
-    const totals = all.reduce(
-      (t, r) => ({ views: t.views + r.views, completes: t.completes + r.completes, productTaps: t.productTaps + r.productTaps, addToCarts: t.addToCarts + r.addToCarts, orders: t.orders + r.orders, revenue: t.revenue + r.revenue }),
-      { views: 0, completes: 0, productTaps: 0, addToCarts: 0, orders: 0, revenue: 0 },
-    );
-    const items = all.sort((a, b) => b.revenue - a.revenue || b.views - a.views || a.contentId.localeCompare(b.contentId)).slice(0, STATS_MAX_ROWS);
-    await this.fillTitles(items);
-    return { from, to, items, totals };
+    return [...rows.values()];
   }
 
   private async fillTitles(items: ContentStatRow[]): Promise<void> {

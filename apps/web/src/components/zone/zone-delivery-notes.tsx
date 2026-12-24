@@ -1,13 +1,13 @@
 'use client';
 
 import type { PublicConfig } from '@tubutree/app-core/api/config';
-import { ZONE_HCM_ONLY_LABEL, zoneDeliveryNotes, zonesInCart } from '@tubutree/shared-types';
+import { foodScheduleOf, ZONE_HCM_ONLY_LABEL, zoneDeliveryNotes, zonesInCart } from '@tubutree/shared-types';
 import { useHydrated } from '@/lib/use-hydrated';
 import { useTickingNow } from './food-cutoff-countdown';
 import { usePublicConfig } from '@/lib/use-public-config';
 import { visibleDeliveryZones } from '@/lib/visible-delivery-zones';
 
-type ZoneLine = { flowerLine?: boolean; foodLine?: boolean };
+type ZoneLine = { flowerLine?: boolean; foodLine?: boolean; preorderLine?: boolean };
 
 /** Phút trong ngày theo giờ Việt Nam (UTC+7, không có giờ mùa hè): chạy ở trình duyệt khách ở bất kỳ múi giờ nào vẫn đúng. */
 export function vnMinutesNow(now: Date = new Date()): number {
@@ -43,7 +43,12 @@ function ZoneNotesList({ lines, className, initialConfig }: { lines: readonly Zo
   const now = useTickingNow(new Date());
   const zones = visibleDeliveryZones(lines, cfg);
   if (zones.length === 0) return null;
-  const notes = zoneDeliveryNotes(zones, { cutoff: cfg.zoneCutoff ?? null, ...(hydrated ? { now, vnMinutes: vnMinutesNow(now) } : {}) });
+  const notes = zoneDeliveryNotes(zones, {
+    cutoff: cfg.zoneCutoff ?? null,
+    preorder: foodScheduleOf(lines) === 'preorder',
+    daysOff: cfg.zoneDaysOff,
+    ...(hydrated ? { now, vnMinutes: vnMinutesNow(now) } : {}),
+  });
   return (
     <ul data-testid="zone-delivery-notes" aria-label="Lịch giao hàng" className={`flex flex-col gap-0.5 rounded-lg bg-chip px-3 py-2 text-caption text-[color:var(--color-text-primary)] ${className}`}>
       {notes.map((n, i) => (

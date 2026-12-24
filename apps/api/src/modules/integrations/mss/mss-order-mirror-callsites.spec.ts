@@ -73,8 +73,10 @@ describe('phản chiếu đơn sang MSS: mọi chỗ ghi đơn đều có touch,
 
   it('markPaid: touch ngay sau commit tiền, trước các bước có thể ném', () => {
     const src = read('orders/order-status.service.ts');
-    const at = src.indexOf('await touchOrderMirror(order.id);\n\n      await clearPancakeAttention');
-    expect(at).toBeGreaterThan(0);
+    const underpaid = src.indexOf('await clearPancakeAttention(this.prisma, order.id, ATTENTION_UNDERPAID)');
+    const committed = src.lastIndexOf('if (!won) continue;', underpaid);
+    expect(committed).toBeGreaterThan(0);
+    expect(src.slice(committed, underpaid).match(/\bawait ([\w.?]+)\(/)?.[1]).toBe('touchOrderMirror');
   });
 
   it('danh sách miễn không còn mục thừa (file đã móc touch hoặc không còn ghi cột đó)', () => {

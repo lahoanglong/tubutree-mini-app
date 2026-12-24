@@ -38,8 +38,10 @@ export interface CartLine {
   fulfiller?: LineFulfiller;
   /** Dòng của gian hàng hoa La Vie Est Belle: màn thanh toán hiện ô thiệp, người nhận, khung giờ giao. Chỉ có khi đúng là hoa. */
   flowerLine?: boolean;
-  /** Dòng Thực phẩm Chợ Deli: chỉ giao TP.HCM, đặt hôm nay giao ngày mai. Chỉ có khi đúng là hàng Chợ Deli. */
+  /** Dòng Thực phẩm Chợ Deli: chỉ giao TP.HCM, đặt hôm nay giao ngày mai (trừ `preorderLine`). Chỉ có khi đúng là hàng Chợ Deli. */
   foodLine?: boolean;
+  /** Món đặt trước (Mua hộ Chợ Deli): chưa có ngày giao để hứa. API cũ chưa trả. */
+  preorderLine?: boolean;
   /** Mốc miễn phí giao (đồng) của kiện gian hàng tự giao chứa dòng này; chỉ có khi gian hàng đặt mốc và kiện có mất phí. API cũ chưa trả → không gợi ý theo kiện. */
   zoneFreeShipFrom?: number;
   /** Bậc "Mua nhiều giảm sâu" của dòng (chỉ hàng Tubu có cấu hình bậc). */

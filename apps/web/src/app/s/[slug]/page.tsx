@@ -2,6 +2,7 @@ import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import { Globe, MapPin, Phone } from 'lucide-react';
 import { sampleShareText } from '@tubutree/app-core/storefront-signup';
+import { storefrontHead } from '@tubutree/app-core/commerce/storefront-head';
 import { getPublicConfig } from '@tubutree/app-core/api/config';
 import { zoneOfSlug, zoneTabsOf } from '@tubutree/app-core/zone-switcher';
 import { createServerHttp } from '@/lib/core-http-server';
@@ -76,11 +77,15 @@ export default async function StorefrontPage({
   const fullWarehouseAddress = selfFulfils && warehouseParts.length > 0 ? warehouseParts.join(', ') : null;
   const contactPhone = selfFulfils ? sf.warehousePhone : null;
   const badgeLabel = storefrontBadgeLabel(sf);
-  const collections = (sf.collections ?? [])
-    .map((c) => ({ ...c, items: (c.items ?? []).filter((it) => Boolean(it?.product)) }))
-    .filter((c) => c.items.length > 0);
+  // Thân trang chạy ở máy khách nên mọi thứ truyền vào đều nằm trong HTML: gian hàng lớn chỉ gửi phần đầu, tab Sản phẩm tải tiếp theo trang.
+  const { collections, stats, firstPage } = storefrontHead(
+    (sf.collections ?? [])
+      .map((c) => ({ ...c, kind: c.kind ?? 'NORMAL', layout: c.layout ?? 'GRID', items: (c.items ?? []).filter((it) => Boolean(it?.product)) }))
+      .filter((c) => c.items.length > 0),
+  );
   // Gian hàng đã đăng, không phải gian hàng mẫu: OnlineStore + ItemList đúng các sản phẩm có trong HTML.
-  const jsonLd = storefrontJsonLd({ slug: sf.slug, title: sf.title, headerNote: sf.headerNote, isSample: sf.isSample, avatarUrl: sf.avatarUrl, collections });
+  const inHtml = firstPage ? [{ items: firstPage.items.map((product) => ({ product })) }] : collections;
+  const jsonLd = storefrontJsonLd({ slug: sf.slug, title: sf.title, headerNote: sf.headerNote, isSample: sf.isSample, avatarUrl: sf.avatarUrl, collections: inHtml });
 
   const intro = (
     <>
@@ -150,8 +155,9 @@ export default async function StorefrontPage({
           avatarUrl: sf.avatarUrl,
           ownerTier: sf.ownerTier,
           referralCode: sf.referralCode,
-          collections,
         }}
+        head={{ collections, stats, firstPage }}
+        builtAt={Date.now()}
         badgeLabel={badgeLabel}
         intro={intro}
       />

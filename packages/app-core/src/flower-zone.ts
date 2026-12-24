@@ -21,6 +21,7 @@ export {
   FLOWER_DELIVERY_WINDOW,
   FLOWER_LEAD_MINUTES,
   FLOWER_MAX_DAYS_AHEAD,
+  flowerDateHint,
   flowerSlotAvailable,
   pickFlowerSlotForDate,
   validateFlowerOrder,

@@ -6,7 +6,7 @@ import { AllowStaff } from '../../common/staff-permissions';
 import { ArticleAiService } from './article-ai.service';
 import { ArticleQualityService } from './article-quality.service';
 import { ArticlesService } from './articles.service';
-import { ArticleAiDraftDto, ArticleClaimsCheckDto, ArticleQualityCheckDto, ArticleSeoDraftDto, CreateArticleDto, PublishArticleDto, UpdateArticleDto } from './dto/article.dto';
+import { ArticleAiDraftDto, ArticleClaimsCheckDto, ArticleQualityCheckDto, ArticleSeoDraftDto, CreateArticleDto, MergeArticleDto, PublishArticleDto, UpdateArticleDto } from './dto/article.dto';
 
 /**
  * Soạn bài "Cẩm nang" (/admin/cam-nang). ADMIN và STAFF nhóm MARKETING soạn, lưu nháp và gửi duyệt; chỉ ADMIN đăng và gỡ.
@@ -90,7 +90,7 @@ export class ArticlesAdminController {
   @AllowStaff()
   @Post(':id/publish')
   publish(@Param('id') id: string, @Body() dto: PublishArticleDto, @CurrentUser('sub') adminId: string) {
-    return this.articles.publish(id, adminId, dto.warnAck ?? [], dto.expectedUpdatedAt);
+    return this.articles.publish(id, adminId, dto.warnAck ?? [], dto.expectedUpdatedAt, dto.scheduledAt);
   }
 
   @Roles('ADMIN')
@@ -98,5 +98,13 @@ export class ArticlesAdminController {
   @Post(':id/unpublish')
   unpublish(@Param('id') id: string, @CurrentUser('sub') adminId: string) {
     return this.articles.unpublish(id, adminId);
+  }
+
+  /** Gộp bài này vào bài khác: bài này về nháp, link cũ của nó 301 sang bài đích. */
+  @Roles('ADMIN')
+  @AllowStaff()
+  @Post(':id/merge')
+  merge(@Param('id') id: string, @Body() dto: MergeArticleDto, @CurrentUser('sub') adminId: string) {
+    return this.articles.merge(id, dto.targetId, adminId);
   }
 }
