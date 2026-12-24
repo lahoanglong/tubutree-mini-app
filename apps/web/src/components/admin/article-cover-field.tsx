@@ -75,6 +75,8 @@ export function ArticleCoverField({
           key={cover}
           src={cover}
           alt=""
+          loading="lazy"
+          decoding="async"
           onError={hideBrokenImage}
           className="aspect-video w-full max-w-sm rounded-control border border-stone-200 object-cover"
         />
