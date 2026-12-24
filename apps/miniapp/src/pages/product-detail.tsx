@@ -75,6 +75,7 @@ import { RelatedGuides } from '../components/guides/related-guides';
 import { SR_ONLY } from '../components/ui/sr-only';
 import { QuantitySelector } from '../components/ui/quantity-selector';
 import { brandAccent, brandBrowseLabel, brandBrowsePath } from '../utils/brands';
+import { pdpBrandLink } from '@tubutree/app-core/commerce/pdp-brand-link';
 import { pdpOriginLink } from '../utils/brand-origins';
 import { pdpOriginView } from '@tubutree/app-core/commerce/pdp-origin';
 import { formatVnd, formatSold } from '../utils/format';
@@ -1048,6 +1049,16 @@ export default function ProductDetailPage() {
     eco: ecoFactLines((p as { ecoFacts?: unknown }).ecoFacts, selected?.id),
   });
   const descriptionLead = pdpDescriptionLead(benefitText);
+  // Lọc theo tên nhãn đúng như catalog (p.brand), không phải slug: API so khớp chính xác tên.
+  const brandTo = pdpBrandLink(p, config, 'miniapp', brandBrowsePath(p.brand));
+  const brandName = (
+    <>
+      <span aria-hidden style={{ width: 8, height: 8, borderRadius: '50%', background: brandAccent(p.brand) }} />
+      <Text variant="caption" tone="secondary" style={{ fontWeight: 600 }}>
+        {p.brand}
+      </Text>
+    </>
+  );
   // Gian tạm nghỉ/ngừng bán: trang đã báo "chưa nhận đơn", nên không vẽ lịch giao (như pdpQuickSpecs bỏ ô Khung giao).
   const zoneLines = unavailable ? [] : [productZoneFlags({ slug: p.slug, brand: p.brand, skus: p.variations.map((v) => v.sku) })];
   const quickSpecs = pdpQuickSpecs({
@@ -1346,28 +1357,16 @@ export default function ProductDetailPage() {
               minWidth: 0,
             }}
           >
-            {/* Lọc theo tên nhãn đúng như catalog (p.brand), không phải slug: API so khớp chính xác tên. */}
-            <button
-              type="button"
-              className="tubu-press"
-              aria-label={brandBrowseLabel(p.brand)}
-              onClick={() => navigate(brandBrowsePath(p.brand))}
-              style={LINK_BUTTON_STYLE}
-            >
-              <span
-                aria-hidden
-                style={{
-                  width: 8,
-                  height: 8,
-                  borderRadius: '50%',
-                  background: brandAccent(p.brand),
-                }}
-              />
-              <Text variant="caption" tone="secondary" style={{ fontWeight: 600 }}>
-                {p.brand}
-              </Text>
-              <Icon icon={ChevronRight} size="sm" tone="muted" />
-            </button>
+            {brandTo ? (
+              <button type="button" className="tubu-press" aria-label={brandBrowseLabel(p.brand)} onClick={() => navigate(brandTo)} style={LINK_BUTTON_STYLE}>
+                {brandName}
+                <Icon icon={ChevronRight} size="sm" tone="muted" />
+              </button>
+            ) : (
+              <span data-testid="pdp-brand-name" style={{ ...LINK_BUTTON_STYLE, cursor: 'default' }}>
+                {brandName}
+              </span>
+            )}
             {originLink && (
               <button
                 type="button"

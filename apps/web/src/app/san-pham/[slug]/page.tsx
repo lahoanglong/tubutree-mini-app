@@ -241,13 +241,21 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
     </div>
   );
 
+  const brandHref = pdpBrandHref(product, publicConfig);
+  const brandName = (
+    <>
+      <span data-testid="brand-dot" aria-hidden="true" className="hidden h-2 w-2 rounded-full max-md:block" style={{ background: brandAccent(product.brand) }} />
+      {product.brand}
+    </>
+  );
+
   return (
     <main data-page-bleed className={`${PAGE_WIDE} py-6 max-md:px-0 max-md:py-0`}>
       <BackLink
         href="/"
         crumbs={[
           { label: 'Trang chủ', href: '/' },
-          { label: product.brand, href: pdpBrandHref(product) },
+          { label: product.brand, href: brandHref ?? undefined },
           { label: product.name },
         ]}
       >
@@ -292,21 +300,21 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
               <div className="flex items-start justify-between gap-2">
                 {/* Nhãn và chip xuất xứ xuống dòng trong nhóm này (flex-wrap, min-w-0) để cụm Tim/Chia sẻ bên phải không bị đẩy tràn ở 320px. */}
                 <div className="flex min-w-0 flex-wrap items-center gap-x-3">
-                {/* Như Mini App: tên nhãn mở danh mục lọc theo nhãn (brandBrowsePath), không rẽ sang trang nhãn; hàng của khu Thực phẩm, Hoa mở trang khu. */}
-                <Link
-                  href={pdpBrandHref(product)}
-                  aria-label={`Xem sản phẩm thương hiệu ${product.brand}`}
-                  className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-[color:var(--color-text-link)] underline max-md:text-xs max-md:text-[var(--color-text-secondary)] max-md:no-underline"
-                >
-                  <span
-                    data-testid="brand-dot"
-                    aria-hidden="true"
-                    className="hidden h-2 w-2 rounded-full max-md:block"
-                    style={{ background: brandAccent(product.brand) }}
-                  />
-                  {product.brand}
-                  <ChevronRight className="hidden h-4 w-4 text-[var(--color-text-tertiary)] max-md:block" aria-hidden="true" />
-                </Link>
+                {/* Như Mini App: tên nhãn mở danh mục lọc theo nhãn (brandBrowsePath), không rẽ sang trang nhãn; hàng của khu Thực phẩm, Hoa mở trang khu, khu đóng thì chỉ là chữ. */}
+                {brandHref ? (
+                  <Link
+                    href={brandHref}
+                    aria-label={`Xem sản phẩm thương hiệu ${product.brand}`}
+                    className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-[color:var(--color-text-link)] underline max-md:text-xs max-md:text-[var(--color-text-secondary)] max-md:no-underline"
+                  >
+                    {brandName}
+                    <ChevronRight className="hidden h-4 w-4 text-[var(--color-text-tertiary)] max-md:block" aria-hidden="true" />
+                  </Link>
+                ) : (
+                  <span data-testid="pdp-brand-name" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-[var(--color-text-secondary)] max-md:text-xs">
+                    {brandName}
+                  </span>
+                )}
                 {originLink && (
                   <Link
                     href={`/cau-chuyen?brand=${encodeURIComponent(originLink.id)}`}
@@ -503,7 +511,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
       </PdpSelectionProvider>
       </FlashSalesSeed>
 
-      {pdpJsonLd({ product, url: productUrl, policy: productPolicy, flash, now: generatedAt, faq: linkFaq, categoryTrail, questions }).map((ld, i) => (
+      {pdpJsonLd({ product, url: productUrl, policy: productPolicy, flash, now: generatedAt, faq: linkFaq, categoryTrail, questions, config: publicConfig }).map((ld, i) => (
         <script key={i} type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(ld) }} />
       ))}
     </main>

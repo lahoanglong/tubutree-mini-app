@@ -218,12 +218,15 @@ describe('/san-pham/[slug] — tên nhãn dẫn sang trang nhãn hàng (BUYERWEB
     }
   });
 
+  const ZONES_ON = { foodZone: { partner: 'CHODELI', badge: 'Giao bởi Chợ Deli' }, zoneCards: [{ key: 'food', slug: 'cho-deli' }], flowerZoneEnabled: true };
+
   // Danh sách chung ẩn hàng của khu Thực phẩm và khu Hoa, nên `/san-pham?brand=` của hai nhãn này luôn ra 0 món.
   it.each([
     ['món Chợ Deli', { slug: 'cdl-tom-su', brand: 'Chợ Deli', sku: 'CDL-TOM-500' }, '/thuc-pham', '/thuc-pham'],
     ['hoa La Vie Est Belle', { slug: 'lveb-bo-hong', brand: 'La Vie Est Belle', sku: 'LVEB-1' }, '/hoa-tuoi', '/hoa-tuoi'],
     ['hàng Tubu', { slug: 'nuoc-giat', brand: 'Tubu Tree', sku: 'NG-1' }, '/san-pham?brand=Tubu%20Tree', '/san-pham?brand=Tubu+Tree'],
   ])('%s: breadcrumb, nút thương hiệu và JSON-LD cùng về đích đúng khu', async (_ten, { slug, brand, sku }, href, ldPath) => {
+    api.config = ZONES_ON;
     api.product = { ...PRODUCT, slug, brand, variations: [{ ...PRODUCT.variations[0]!, sku }] };
     const c = await mount();
     const crumb = [...c.querySelectorAll<HTMLAnchorElement>('nav[aria-label="Đường dẫn"] a')].find((a) => a.textContent === brand)!;
@@ -231,6 +234,25 @@ describe('/san-pham/[slug] — tên nhãn dẫn sang trang nhãn hàng (BUYERWEB
     const trail = [...c.querySelectorAll('script[type="application/ld+json"]')].map((s) => JSON.parse(s.textContent!)).find((ld) => ld['@type'] === 'BreadcrumbList');
     expect([crumb.getAttribute('href'), button.getAttribute('href'), trail.itemListElement[1].item]).toEqual([href, href, `https://tubutree.com${ldPath}`]);
     if (!href.startsWith('/san-pham')) expect(c.innerHTML).not.toContain('/san-pham?brand=');
+  });
+
+  // Trang khu trả 404 khi cờ khu tắt: tên nhãn chỉ còn là chữ, và JSON-LD bỏ mục nhãn (mục giữa vệt bắt buộc có địa chỉ).
+  it.each([
+    ['Thực phẩm tắt', { slug: 'cdl-tom-su', brand: 'Chợ Deli', sku: 'CDL-TOM-500' }, { ...ZONES_ON, foodZone: undefined }],
+    ['cả cụm khu tắt', { slug: 'cdl-tom-su', brand: 'Chợ Deli', sku: 'CDL-TOM-500' }, { flowerZoneEnabled: true }],
+    ['Hoa tắt', { slug: 'lveb-bo-hong', brand: 'La Vie Est Belle', sku: 'LVEB-1' }, { ...ZONES_ON, flowerZoneEnabled: undefined }],
+  ])('%s: tên nhãn vẫn hiện nhưng không dẫn đi đâu', async (_ten, { slug, brand, sku }, config) => {
+    api.config = config;
+    api.product = { ...PRODUCT, slug, brand, variations: [{ ...PRODUCT.variations[0]!, sku }] };
+    const c = await mount();
+    const nav = c.querySelector('nav[aria-label="Đường dẫn"]')!;
+    const trail = [...c.querySelectorAll('script[type="application/ld+json"]')].map((s) => JSON.parse(s.textContent!)).find((ld) => ld['@type'] === 'BreadcrumbList');
+    expect(c.querySelector('[data-testid="pdp-brand-name"]')?.textContent).toBe(brand);
+    expect(c.querySelector(`a[aria-label="Xem sản phẩm thương hiệu ${brand}"]`)).toBeNull();
+    expect(nav.textContent).toContain(brand);
+    expect([...nav.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual(['/']);
+    expect(trail.itemListElement.map((i: { name: string }) => i.name)).toEqual(['Trang chủ', PRODUCT.name]);
+    expect(c.innerHTML).not.toMatch(/\/thuc-pham|\/hoa-tuoi|\/san-pham\?brand=/);
   });
 });
 
