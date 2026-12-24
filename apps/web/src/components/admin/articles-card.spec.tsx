@@ -1442,6 +1442,7 @@ describe('ArticleEditor: xem trước đúng khung trang bài', () => {
     click(btn(c, 'Xem trước'));
     await flush(6);
     const view = c.querySelector('[data-testid="article-preview"]')!;
+    expect(view.hasAttribute('data-inert-links')).toBe(true);
     expect(view.querySelector('h1')!.textContent).toBe('Tiêu đề chưa lưu');
     expect(view.textContent).toContain('Mẹ và bé');
     expect(view.querySelector('img[src="https://cdn.example.com/c.jpg"]')!.getAttribute('alt')).toBe('Tuýp kem chống nắng trên khăn');

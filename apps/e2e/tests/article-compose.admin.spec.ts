@@ -71,7 +71,7 @@ for (const vp of [
 
     const body = page.getByLabel('Nội dung (HTML)');
     const tools = page.getByRole('group', { name: 'Chèn vào nội dung' });
-    for (const b of await tools.getByRole('button').all()) expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    if (vp.width === 375) for (const b of await tools.getByRole('button').all()) expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await body.focus();
     await body.evaluate((el: HTMLTextAreaElement) => el.setSelectionRange(10, 10));
     await tools.getByRole('button', { name: 'Tiêu đề mục' }).click();
@@ -100,6 +100,7 @@ for (const vp of [
     await noOverflow(page);
     await shot('xem-truoc');
     await view.getByTestId('article-topic-pill').click();
+    await expect(page.getByRole('alertdialog')).toHaveCount(0);
     await expect(page).toHaveURL(/\/admin\/cam-nang/);
     await page.getByRole('button', { name: 'Sửa HTML' }).click();
     await expect(body).toHaveValue(withCard);

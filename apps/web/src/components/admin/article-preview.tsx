@@ -21,6 +21,7 @@ export function ArticlePreview({ article, slotProducts, productsFailed }: { arti
     <section
       aria-label="Xem trước bài"
       data-testid="article-preview"
+      data-inert-links=""
       onClickCapture={holdStill}
       className="mt-1 max-h-[80vh] overflow-y-auto rounded-control border border-stone-200 bg-[var(--color-bg-canvas)] py-4 max-md:mx-[calc(50%-50vw)] max-md:rounded-none max-md:border-x-0"
     >
