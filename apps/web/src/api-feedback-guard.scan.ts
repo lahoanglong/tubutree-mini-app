@@ -21,7 +21,6 @@ const OWNS_PROMISE = new Set(['AddressForm', 'AddressFormLazy']);
 const MUTATION_HOOK = /^use(Locked)?Mutation$/;
 const HANDLER_PROP = /^on(Click|Press|Submit|Confirm|Save|Select|Pick|Toggle|Change|Retry)$/;
 const PENDING_NAME = /busy|pending|loading|saving|sending|submitting|uploading|working|inflight|locked|claiming|joining|adding|checking|starting|removing|voting|buying|posting|phase|status|step/i;
-const CATCH_WITH_BODY = /catch\s*(\([^)]*\))?\s*\{\s*[^}\s]/;
 const LOCK_HOOK = /^use(PressLock|ActionLock|UploadBusy)$/;
 
 type Fn = ts.ArrowFunction | ts.FunctionExpression | ts.FunctionDeclaration;
@@ -31,6 +30,42 @@ function walk(node: ts.Node, visit: (n: ts.Node) => boolean | void) {
   if (visit(node) === false) return;
   ts.forEachChild(node, (c) => walk(c, visit));
 }
+
+/** `undefined`, `null`, `void …`, `console.…(…)`: chạy xong khách không thấy gì khác. */
+function says(e: ts.Expression | undefined): boolean {
+  if (!e || ts.isVoidExpression(e) || e.kind === ts.SyntaxKind.NullKeyword) return false;
+  if (ts.isParenthesizedExpression(e)) return says(e.expression);
+  if (ts.isIdentifier(e)) return e.text !== 'undefined';
+  if (ts.isCallExpression(e) && ts.isPropertyAccessExpression(e.expression) && e.expression.expression.getText() === 'console') return false;
+  return true;
+}
+const acts = (block: ts.Block): boolean =>
+  block.statements.some((s) => (ts.isExpressionStatement(s) ? says(s.expression) : ts.isReturnStatement(s) ? says(s.expression) : !ts.isEmptyStatement(s)));
+/** Hàm nhận lỗi có làm gì với lỗi không. Truyền tên hàm (không phải viết tại chỗ) thì coi như có. */
+const handles = (fn: ts.Node | undefined): boolean => {
+  if (!fn) return false;
+  if (!isFn(fn)) return says(fn as ts.Expression);
+  return fn.body ? (ts.isBlock(fn.body) ? acts(fn.body) : says(fn.body)) : false;
+};
+/** Lỗi của lời gọi `inner` được bắt: nằm trong `try` có `catch` làm gì đó, hoặc nối `.catch(fn)`, `.then(_, fn)`. */
+function caught(inner: ts.Node): boolean {
+  for (let n: ts.Node = inner; n.parent; n = n.parent) {
+    const p = n.parent;
+    if (ts.isTryStatement(p) && p.tryBlock === n && p.catchClause) return acts(p.catchClause.block);
+    if (ts.isPropertyAccessExpression(p) && ts.isCallExpression(p.parent) && p.parent.expression === p) {
+      const arg = p.name.text === 'catch' ? p.parent.arguments[0] : p.name.text === 'then' ? p.parent.arguments[1] : undefined;
+      if (handles(arg)) return true;
+    }
+  }
+  return false;
+}
+const optionOf = (o: ts.Expression | undefined, name: string): ts.Node | undefined => {
+  if (!o || !ts.isObjectLiteralExpression(o)) return undefined;
+  const p = o.properties.find((x) => x.name?.getText() === name);
+  return p && (ts.isPropertyAssignment(p) ? p.initializer : ts.isShorthandPropertyAssignment(p) ? p.name : ts.isMethodDeclaration(p) ? p : undefined);
+};
+/** `onError` viết dạng phương thức `onError() {…}` cũng là một chỗ nhận lỗi. */
+const handlesOption = (n: ts.Node | undefined): boolean => (n && ts.isMethodDeclaration(n) ? !!n.body && acts(n.body) : handles(n));
 
 export function scanApiFeedback(file: string, source: string): ApiFeedbackIssue[] {
   const sf = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
@@ -77,16 +112,28 @@ export function scanApiFeedback(file: string, source: string): ApiFeedbackIssue[
 
   for (const m of mutations) {
     const opts = m.call.arguments[0];
-    const fnText = opts && ts.isObjectLiteralExpression(opts) ? (opts.properties.find((p) => p.name?.getText(sf) === 'mutationFn')?.getText(sf) ?? '') : '';
-    const hasOnError = !!opts && ts.isObjectLiteralExpression(opts) && opts.properties.some((p) => p.name?.getText(sf) === 'onError' || (ts.isSpreadAssignment(p) && !p.name));
+    const spread = !!opts && ts.isObjectLiteralExpression(opts) && opts.properties.some((p) => ts.isSpreadAssignment(p));
     let pending = false;
-    let error = hasOnError || CATCH_WITH_BODY.test(fnText);
+    let error = spread || handlesOption(optionOf(opts, 'onError'));
+    const work = optionOf(opts, 'mutationFn');
+    if (work)
+      walk(work, (c) => {
+        if (ts.isCatchClause(c) && acts(c.block)) error = true;
+        return undefined;
+      });
     if (m.name) {
       const id = m.name;
       const read = (prop: string) => new RegExp(`\\b${id}\\.(${prop})\\b`).test(text);
       const handedOver = new RegExp(`(return|[=:,(\\[{])\\s*${id}\\s*[,)}\\];]|\\{\\s*${id}\\s*\\}|\\.\\.\\.${id}\\b`).test(text);
       pending = read('isPending|status|isIdle|submittedAt') || handedOver || readsMutationCache || flaggedAtCall(id);
-      error ||= read('isError|error|status') || handedOver || (new RegExp(`${id}\\.mutateAsync`).test(text) && CATCH_WITH_BODY.test(text)) || new RegExp(`${id}\\.mutate\\([^;]*onError`, 's').test(text);
+      error ||= read('isError|error|status') || handedOver;
+      if (!error)
+        walk(sf, (c) => {
+          if (!ts.isCallExpression(c) || !ts.isPropertyAccessExpression(c.expression) || c.expression.expression.getText(sf) !== id) return undefined;
+          if (c.expression.name.text === 'mutate' && handlesOption(optionOf(c.arguments[1], 'onError'))) error = true;
+          if (c.expression.name.text === 'mutateAsync' && caught(c)) error = true;
+          return undefined;
+        });
     } else if (m.pattern) {
       const names = m.pattern.getText(sf);
       pending = /isPending|status/.test(names);
@@ -140,9 +187,9 @@ export function scanApiFeedback(file: string, source: string): ApiFeedbackIssue[
           if (/^set[A-Z]/.test(root) && PENDING_NAME.test(root)) pending = true;
           const tail = ts.isPropertyAccessExpression(c.expression) ? c.expression.name.text : '';
           const failArg = tail === 'catch' ? c.arguments[0] : tail === 'then' ? c.arguments[1] : undefined;
-          if (failArg && !(isFn(failArg) && (/^(undefined|null)$/.test(failArg.body?.getText(sf) ?? '') || /^\{\s*\}$/.test(failArg.body?.getText(sf) ?? '')))) error = true;
+          if (handles(failArg)) error = true;
         }
-        if (ts.isCatchClause(c) && c.block.statements.length > 0) error = true;
+        if (ts.isCatchClause(c) && acts(c.block)) error = true;
         return undefined;
       });
     if (!calls) return undefined;

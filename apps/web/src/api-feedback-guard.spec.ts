@@ -21,6 +21,31 @@ describe('bộ dò nút gọi API im lặng', () => {
     expect(kinds(`${IMPORTS}export function A() { const m = useMutation({ mutationFn: () => claim(coreHttp) }); return <button onClick={() => m.mutate()} />; }`)).toEqual(['chờ+lỗi']);
     expect(kinds(`${IMPORTS}export function A() { const m = useLockedMutation({ mutationFn: () => claim(coreHttp), onError: show }); return <button onClick={() => m.mutate()} />; }`)).toEqual(['chờ']);
   });
+  it.each([
+    ['onError trả undefined', 'const m = useMutation({ mutationFn: () => claim(coreHttp), onError: () => undefined });', 'm.mutate()'],
+    ['onError rỗng', 'const m = useMutation({ mutationFn: () => claim(coreHttp), onError: () => {} });', 'm.mutate()'],
+    ['onError dạng phương thức rỗng', 'const m = useMutation({ mutationFn: () => claim(coreHttp), onError() {} });', 'm.mutate()'],
+    ['onError chỉ ghi log', 'const m = useMutation({ mutationFn: () => claim(coreHttp), onError: (e) => console.error(e) });', 'm.mutate()'],
+    ['onError rỗng ở chỗ gọi', 'const m = useMutation({ mutationFn: () => claim(coreHttp) });', 'm.mutate(undefined, { onError: () => undefined })'],
+    ['mutateAsync, catch chỉ có chú thích', 'const m = useMutation({ mutationFn: () => claim(coreHttp) }); const go = async () => { try { await m.mutateAsync(); } catch { /* bỏ qua */ } };', 'go()'],
+    ['mutateAsync không bắt, catch ở việc khác', 'const m = useMutation({ mutationFn: () => claim(coreHttp) }); const other = () => { try { read(); } catch { show(); } };', 'm.mutateAsync()'],
+  ])('đỏ: %s', (_name, body, call) => {
+    expect(kinds(`${IMPORTS}export function A() { ${body} return <button disabled={m.isPending} onClick={() => ${call}} />; }`)).toEqual(['lỗi']);
+  });
+  it.each([
+    ['chỉ có chú thích', '/* bỏ qua */'],
+    ['chỉ ghi log', 'console.log(e);'],
+    ['chỉ return', 'return;'],
+  ])('đỏ: gọi thẳng, catch %s', (_name, body) => {
+    expect(kinds(`${IMPORTS}export function A() { const go = async () => { setBusy(true); try { await claim(coreHttp); } catch (e) { ${body} } }; return <button onClick={go} />; }`)).toEqual(['lỗi']);
+  });
+  it('xanh: lỗi có người lo ở chỗ gọi', () => {
+    const m = 'const m = useMutation({ mutationFn: () => claim(coreHttp) });';
+    const tapped = (call: string) => kinds(`${IMPORTS}export function A() { ${m} return <button disabled={m.isPending} onClick={async () => { ${call} }} />; }`);
+    expect(tapped('m.mutate(undefined, { onError: (e) => setMsg(e) });')).toEqual([]);
+    expect(tapped('try { await m.mutateAsync(); } catch (e) { setMsg(e); }')).toEqual([]);
+    expect(tapped('m.mutateAsync().catch(show);')).toEqual([]);
+  });
   it('xanh: có trạng thái chờ và có chỗ cho lỗi', () => {
     expect(kinds(`${IMPORTS}export function A() { const m = useMutation({ mutationFn: () => claim(coreHttp), onError: show }); return <button aria-busy={m.isPending} onClick={() => m.mutate()} />; }`)).toEqual([]);
     expect(kinds(`${IMPORTS}export function A() { const go = async () => { setBusy(true); try { await claim(coreHttp); } catch (e) { setError(e); } finally { setBusy(false); } }; return <button onClick={go} />; }`)).toEqual([]);

@@ -16,7 +16,7 @@ vi.mock('@/lib/shop-client', async (importOriginal) => ({
   getCart: vi.fn().mockResolvedValue({ items: [], itemCount: 0 }),
 }));
 
-import AddToCart from './add-to-cart';
+import AddToCart, { QUEUE_WAIT_MS } from './add-to-cart';
 
 const ui = () => <AddToCart slug="dau-goi" variations={[{ id: 'v1', name: '250ml', retailPrice: 200000, salePrice: 150000, stock: 5 }]} />;
 let r: Rendered;
@@ -59,6 +59,22 @@ describe('bấm mua lúc trang còn đang khôi phục phiên', () => {
     expect(mocks.addToCart).toHaveBeenCalledTimes(1);
     expect(mocks.addToCart).toHaveBeenCalledWith('v1', 1);
     expect(btn('pdp-add-to-cart').getAttribute('aria-busy')).toBeNull();
+  });
+
+  it('khôi phục phiên quá lâu: thôi chờ, nói lý do, và không mua hộ khi phiên về muộn', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      await act(async () => {
+        btn('pdp-buy-now').click();
+      });
+      await act(async () => void vi.advanceTimersByTime(QUEUE_WAIT_MS + 10));
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(btn('pdp-buy-now').getAttribute('aria-busy')).toBeNull();
+    expect(r.container.textContent).toContain('Chưa kết nối được tới Tubu Tree nên chưa mua được');
+    await login();
+    expect(mocks.addToCart).not.toHaveBeenCalled();
   });
 
   it('Mua ngay: có phiên thì thêm rồi sang thanh toán', async () => {

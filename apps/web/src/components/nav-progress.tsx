@@ -5,7 +5,7 @@ import { useIsFetching } from '@tanstack/react-query';
 import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
 import { NetworkError } from '@/lib/client-api';
 import { loadErrorText } from '@/lib/error-text';
-import { NOTICE_EVENT } from '@/lib/notice';
+import { NAV_FAILED_EVENT, NOTICE_EVENT } from '@/lib/notice';
 import { useShellPathname } from '@/lib/shell-pathname';
 import { isPortalPath } from '@/lib/site';
 import { NAV_PENDING_ATTR, TAP_WAIT_ATTR } from '@/lib/tap-boot';
@@ -50,21 +50,27 @@ export function NavProgress() {
 
   useEffect(() => {
     const html = document.documentElement;
-    let active: { path: string; href: string; timer: ReturnType<typeof setInterval>; el: Element | null } | null = null;
+    // `failed`: đã báo lỗi. Vẫn theo dõi tới khi địa chỉ đổi, vì Next không huỷ yêu cầu: trang có thể về muộn (câu lỗi phải tắt), hoặc hỏng muộn (vẫn phải chặn
+    // lượt chuyển của trình duyệt).
+    let active: { path: string; href: string; timer: ReturnType<typeof setInterval>; el: Element | null; failed: boolean } | null = null;
     let tapped: { el: Element; at: number } | null = null;
     let bypass = false;
 
-    const end = () => {
-      if (active) {
-        clearInterval(active.timer);
-        active.el?.removeAttribute(TAP_WAIT_ATTR);
-      }
-      active = null;
+    const still = () => {
+      active?.el?.removeAttribute(TAP_WAIT_ATTR);
       html.removeAttribute(NAV_PENDING_ATTR);
     };
+    const end = () => {
+      if (active) clearInterval(active.timer);
+      still();
+      active = null;
+    };
     const fail = (href: string, timedOut: boolean) => {
-      end();
+      if (active) active.failed = true;
+      // Hết 15 giây thì yêu cầu vẫn đang chạy, thanh còn đúng; mất mạng thì không còn gì chạy.
+      if (!timedOut) still();
       setNote({ kind: 'failed', href, text: loadErrorText(new NetworkError(timedOut)) });
+      window.dispatchEvent(new Event(NAV_FAILED_EVENT));
     };
     const start = (href: string) => {
       const path = pathOf(href);
@@ -81,20 +87,22 @@ export function NavProgress() {
         if (window.location.pathname + window.location.search !== from) {
           end();
           setNote(null);
-        } else if (waited > NAV_STUCK_MS) fail(href, true);
+        } else if (active?.failed) return;
+        else if (waited > NAV_STUCK_MS) fail(href, true);
         else if (waited > NAV_SLOW_MS && !said) {
           said = true;
           setNote({ kind: 'slow' });
         }
       }, POLL_MS);
-      active = { path, href, timer, el };
+      active = { path, href, timer, el, failed: false };
     };
     const go = async (href: string) => {
       setNote(null);
-      if (active?.href !== href) start(href);
+      if (!active || active.failed || active.path !== pathOf(href)) start(href);
+      const mine = active;
       const up = await serverAnswers();
-      // Trong lúc hỏi máy chủ khách đã bấm sang chỗ khác: lượt này thôi.
-      if (active?.href !== href) return;
+      // Trong lúc hỏi máy chủ khách đã bấm sang chỗ khác, hoặc trang đã về: lượt này thôi.
+      if (!mine || active !== mine) return;
       if (up) {
         bypass = true;
         window.location.assign(href);
@@ -108,10 +116,15 @@ export function NavProgress() {
     };
     const onHardNavigate = (event: Event) => {
       const e = event as HardNavigateEvent;
-      if (!active || bypass || !e.cancelable || e.hashChange || e.downloadRequest !== null || e.destination.sameDocument) return;
+      if (bypass) {
+        bypass = false;
+        return;
+      }
+      if (!active || !e.cancelable || e.hashChange || e.downloadRequest !== null || e.destination.sameDocument) return;
       if (pathOf(e.destination.url) !== active.path) return;
       e.preventDefault();
-      void go(active.href);
+      // Địa chỉ đầy đủ của lượt này: khoá theo dõi đơn nằm sau dấu #.
+      void go(e.destination.url);
     };
     // Capture ở window: chạy trước Link của Next (React nghe ở document), nên chặn được lượt chuyển chắc chắn hỏng trên máy không có Navigation API.
     const onClick = (e: MouseEvent) => {

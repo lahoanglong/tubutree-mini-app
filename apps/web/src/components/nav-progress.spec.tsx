@@ -10,7 +10,7 @@ vi.mock('@/lib/use-chunk-recovery', () => ({ serverAnswers: mocks.up }));
 
 import { DATA_SLOW_MS, NAV_SLOW_MS, NAV_STUCK_MS, NOTICE_MS, NavProgress } from './nav-progress';
 import { onRouterTransitionStart } from '../instrumentation-client';
-import { announceNotice } from '@/lib/notice';
+import { announceNotice, NAV_FAILED_EVENT } from '@/lib/notice';
 
 let r: Rendered | null = null;
 const html = document.documentElement;
@@ -71,7 +71,37 @@ describe('NavProgress', () => {
     expect(note()).toBe('Mạng chậm, vẫn đang tải…');
     await wait(NAV_STUCK_MS - NAV_SLOW_MS);
     expect(note()).toBe('Tải chậm quá, thử lại nhé.Thử lại');
+    expect(pending(), 'yêu cầu vẫn đang chạy').toBe(true);
+  });
+
+  it('trang về muộn sau 15 giây, chỉ đổi phần lọc trên địa chỉ: câu lỗi và thanh đều tắt', async () => {
+    window.history.replaceState({}, '', '/san-pham');
+    act(() => onRouterTransitionStart('/san-pham?loc=a', 'push'));
+    await wait(NAV_STUCK_MS + 5_000);
+    expect(note()).toContain('Tải chậm quá');
+    window.history.pushState({}, '', '/san-pham?loc=a');
+    await wait(200);
+    expect(note()).toBe('');
     expect(pending()).toBe(false);
+  });
+
+  it('yêu cầu hỏng sau 15 giây: vẫn chặn được trang lỗi trống', async () => {
+    act(() => onRouterTransitionStart('/uu-dai', 'push'));
+    await wait(NAV_STUCK_MS + 5_000);
+    expect(hardNavigate('/uu-dai').defaultPrevented).toBe(true);
+    await wait(10);
+    expect(note()).toContain('Thử lại');
+    expect(pending()).toBe(false);
+  });
+
+  it('chuyển trang hỏng: báo cho nút đang khoá chờ rời trang biết để nhả', async () => {
+    const heard = vi.fn();
+    window.addEventListener(NAV_FAILED_EVENT, heard);
+    act(() => onRouterTransitionStart('/thanh-toan', 'push'));
+    hardNavigate('/thanh-toan');
+    await wait(10);
+    window.removeEventListener(NAV_FAILED_EVENT, heard);
+    expect(heard).toHaveBeenCalledOnce();
   });
 
   it('mất mạng: chặn lượt chuyển của trình duyệt (ra trang lỗi trống), giữ khách lại kèm Thử lại', async () => {

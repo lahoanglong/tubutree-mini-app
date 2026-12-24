@@ -37,6 +37,7 @@ import { actionErrorText } from '@/lib/error-text';
 import { serverRejectedState } from '@/lib/server-rejected-state';
 import { settleWithin } from '@/lib/settle-within';
 import { firstMeasurable, playCartFeedback } from '@/lib/cart-feedback';
+import { NAV_FAILED_EVENT } from '@/lib/notice';
 import { onPdpQuickAdd } from '@/lib/pdp-quick-add';
 import { markCheckoutEntry } from '@/lib/analytics';
 import { trackPdpAction } from '@/components/analytics/funnel';
@@ -69,6 +70,9 @@ interface Variation {
   salePrice: number | null;
   stock: number;
 }
+
+/** Bấm mua lúc đang khôi phục phiên: chờ tối đa chừng này. */
+export const QUEUE_WAIT_MS = 9_000;
 
 function isPhoneWidth(): boolean {
   try {
@@ -165,6 +169,8 @@ export default function AddToCart({
   // Khách bấm mua lúc trang còn đang khôi phục phiên: nhớ việc đó, nút báo bận, và làm khi biết khách là ai. Trước đây nút xám suốt 3 tới 4,5 giây đầu
   // (mạng 4G, máy tầm trung) nên trông như hết hàng.
   const [queued, setQueued] = useState<{ buyNow: boolean; chosen?: { id: string; quantity: number } } | null>(null);
+  // "Mua ngay" đã thêm món nào và đang đi đâu.
+  const leavingFor = useRef<{ id: string; quantity: number; href: string } | null>(null);
   // Giỏ lúc khách bấm "Mua ngay". Thêm xong, giỏ mới (có món vừa thêm) được ghi vào cache trước khi `router.push` xong, và PDP còn đứng đó: nếu số nút
   // và câu ghi chú tính lại theo giỏ mới thì `inCart` đã gồm số vừa thêm, nên giá nút nhảy sai chốc lát (trình đọc màn hình đọc câu sai). Giữ giỏ cũ tới khi lỗi hoặc rời trang.
   const [buyFreeze, setBuyFreeze] = useState<{ lines: CartLines } | null>(null);
@@ -399,6 +405,7 @@ export default function AddToCart({
           return;
         }
         markCheckoutEntry('buy_now');
+        leavingFor.current = { id: variationId, quantity, href: '/thanh-toan' };
         router.push('/thanh-toan');
         return;
       }
@@ -448,7 +455,9 @@ export default function AddToCart({
     setWarn(null);
     // Mua ngay mà giỏ khách đã có đủ số còn hàng: món đã nằm trong giỏ, vẫn đi tiếp để đặt.
     if (buyNow && (res.ok || res.reason === 'max')) {
-      router.push(checkoutOn ? '/thanh-toan' : '/gio-hang');
+      const href = checkoutOn ? '/thanh-toan' : '/gio-hang';
+      leavingFor.current = { id: target.id, quantity, href };
+      router.push(href);
       return true;
     }
     setSuccess(res.ok);
@@ -461,8 +470,14 @@ export default function AddToCart({
     return true;
   };
 
+  const sayUnreachable = (buyNow: boolean) => {
+    setSuccess(false);
+    setWarn(null);
+    setMsg(`Chưa kết nối được tới Tubu Tree nên chưa ${buyNow ? 'mua được' : 'thêm được vào giỏ'}. Bạn kiểm tra mạng rồi bấm lại nhé.`);
+  };
+
   // Thêm giỏ và Mua ngay chung cửa kiểm tra phiên: chưa đăng nhập thì nhớ món + ý định rồi sang đăng nhập, quay lại làm nốt.
-  const submit = async (buyNow: boolean, chosen?: { id: string; quantity: number }, fromQueue = false) => {
+  const submit =async (buyNow: boolean, chosen?: { id: string; quantity: number }, fromQueue = false) => {
     if (blockedReason || busy || (queued && !fromQueue)) return;
     // Điện thoại: từ 2 phân loại thì hỏi chọn trong bảng như Mini App, trừ khi khách đã tự bấm chip còn hàng (chip đã là lựa chọn, bảng chỉ hỏi lại).
     // Phân loại mở sẵn do trang tự chọn không tính. Máy tính đã có ô chọn ngay cạnh nút.
@@ -478,20 +493,24 @@ export default function AddToCart({
       setQueued({ buyNow, chosen });
       return;
     }
+    // Lượt "Mua ngay" trước đã thêm đúng món này rồi mà trang sau không mở được: chỉ đi tiếp, thêm nữa là đặt gấp đôi.
+    const last = leavingFor.current;
+    const want = Math.min(chosen?.quantity ?? qty, qtyPickMax(variations.find((v) => v.id === (chosen?.id ?? selected?.id))?.stock ?? 0));
+    if (buyNow && last && last.id === (chosen?.id ?? selected?.id) && last.quantity === want) {
+      cartWrite.current = true;
+      setBusy(true);
+      setBuying(true);
+      router.push(last.href);
+      return;
+    }
+    leavingFor.current = null;
     // Chạm mở bảng chọn đã đếm ở trên; lần xác nhận trong bảng mới là lần thêm giỏ/mua thật.
     if (pdpSlug) trackPdpAction(buyNow ? 'buy_now' : 'add_to_cart', pdpSlug);
     if (!buyNow) {
       const v = chosen ? variations.find((x) => x.id === chosen.id) : selected;
       if (v) trackMeta('AddToCart', [{ sku: v.sku, unitPrice: v.salePrice ?? v.retailPrice, quantity: chosen?.quantity ?? qty }]);
     }
-    if (phase === 'unavailable') {
-      setSuccess(false);
-      setWarn(null);
-      setMsg(
-        `Chưa kết nối được tới Tubu Tree nên chưa ${buyNow ? 'mua được' : 'thêm được vào giỏ'}. Bạn kiểm tra mạng rồi bấm lại nhé.`,
-      );
-      return;
-    }
+    if (phase === 'unavailable') return sayUnreachable(buyNow);
     if (phase === 'guest') {
       if (cartWrite.current) return;
       const pick = chosen ?? (selected && available ? { id: selected.id, quantity: qty } : null);
@@ -551,6 +570,36 @@ export default function AddToCart({
     setQueued(null);
     void submitRef.current(queued.buyNow, queued.chosen, true);
   }, [phase, queued]);
+  // Khôi phục phiên có thể thử lại nhiều lượt, tới hơn một phút. Quá hạn thì bỏ việc đang nhớ và nói lý do: mua hộ khách sau một phút là bất ngờ.
+  useEffect(() => {
+    if (!queued) return undefined;
+    const timer = window.setTimeout(() => {
+      setQueued(null);
+      sayUnreachable(queued.buyNow);
+    }, QUEUE_WAIT_MS);
+    return () => window.clearTimeout(timer);
+  }, [queued]);
+  // Đã thêm giỏ và đang sang trang sau mà không tới nơi: nhả hai nút, kẻo khách kẹt ở "Đang xử lý…" tới khi tải lại trang.
+  useEffect(() => {
+    const release = () => {
+      if (!leavingFor.current) return;
+      cartWrite.current = false;
+      setBusy(false);
+      setBuyFreeze(null);
+    };
+    // Back về bản trang trình duyệt giữ nguyên (bfcache): lượt mua đó đã xong, bấm "Mua ngay" lần này là mua mới.
+    const onPageShow = (e: PageTransitionEvent) => {
+      if (!e.persisted) return;
+      release();
+      leavingFor.current = null;
+    };
+    window.addEventListener(NAV_FAILED_EVENT, release);
+    window.addEventListener('pageshow', onPageShow);
+    return () => {
+      window.removeEventListener(NAV_FAILED_EVENT, release);
+      window.removeEventListener('pageshow', onPageShow);
+    };
+  }, []);
   useEffect(() => (buyable ? onPdpQuickAdd(() => void submitRef.current(false)) : undefined), [buyable]);
   const onBuyNow = () => submit(true);
 
