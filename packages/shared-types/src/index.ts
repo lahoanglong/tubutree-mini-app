@@ -51,6 +51,7 @@ export * from './goodwill';
 export * from './noel-metrics';
 export * from './promo-roi';
 export * from './reminder-preview';
+export * from './repurchase-call';
 export * from './quantity-tier';
 export * from './b2b-gifting';
 export * from './campaign-readiness';
