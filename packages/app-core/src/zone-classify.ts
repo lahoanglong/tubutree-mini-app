@@ -1,6 +1,6 @@
 /**
- * Xếp hàng hai khu đối tác vào cây `ZONE_CATEGORY_TREE` cho lệnh `apps/api/scripts/classify-zone-products.ts`. Kết quả sẽ được ghi vào danh mục, nên chặt hơn phần
- * đoán tạm lúc hiển thị (`zone-subcategories.ts`): không có căn cứ rõ thì trả null kèm lý do để người xem, không đoán.
+ * Xếp hàng hai khu đối tác vào cây `ZONE_CATEGORY_TREE` cho lệnh `apps/api/scripts/classify-zone-products.ts`. Hàng đóng gói dùng chung bảng chữ đầu tên với
+ * nút lọc (`zone-subcategories.ts`). Hàng tươi chặt hơn nút lọc vì kết quả được ghi vào danh mục: từ khoá không đứng đầu tên thì trả null kèm lý do để người xem, không đoán.
  */
 import { classifyFlowerSub, classifyFoodPackaged, classifyFoodSub, foodWordAtHead } from './zone-subcategories';
 

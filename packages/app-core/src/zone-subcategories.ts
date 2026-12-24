@@ -66,7 +66,7 @@ const FOOD_PACKAGED_HEADS = {
     'dầu ăn', 'dầu hào', 'dầu mè', 'dầu ớt', 'dầu giấm', 'dầu dừa tường an', 'dầu cái lân', 'dầu happy koki', 'dầu meizan', 'dầu olita', 'dầu tường an', 'giấm',
     'muối iốt', 'muối ớt', 'muối tiêu', 'muối tôm', 'muối chấm', 'muối sấy', 'đường an khê', 'đường biên', 'đường cô ba', 'đường đen', 'đường làm bánh', 'đường mía', 'đường phèn',
     'đường thốt nốt', 'đường vàng', 'bột ngọt', 'bột canh', 'bột chanh', 'bột ngũ vị hương', 'ngũ vị hương', 'hạt nêm', 'gia vị', 'sa tế', 'chao', 'mayonnaise', 'mù tạt', 'hắc xì dầu',
-    'súp nền', 'tiêu đen', 'me cục', 'me vắt', 'hành phi', 'tỏi phi',
+    'súp nền', 'tiêu đen', 'mì chính', 'me cục', 'me vắt', 'hành phi', 'tỏi phi',
   ],
   'do-kho': [
     'mì', 'nui', 'bún', 'phở', 'miến', 'hủ tiếu', 'cháo', 'bánh tráng', 'bánh phở', 'bánh đa', 'sợi bánh canh', 'hoành thánh', 'lá hoành thánh', 'gạo',
