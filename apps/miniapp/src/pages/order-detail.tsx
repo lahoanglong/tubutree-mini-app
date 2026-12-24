@@ -55,14 +55,13 @@ import { OrderTimelineTracker } from '../components/orders/order-timeline-tracke
 import { buildOrderJourney, buildOrderTimelineSteps, formatOrderShareSummary, orderTimelineStamps } from '@tubutree/app-core/commerce/order-timeline';
 import { OrderShipping } from '../components/orders/order-shipping';
 import { OrderParcels } from '../components/orders/order-parcels';
-import { CodSwitchAction } from '../components/orders/cod-switch-action';
 import { OrderRefillShortcut } from '../components/orders/order-refill-shortcut';
 import { OrderCsatCard } from '../components/orders/order-csat-card';
 import { FlowerProofCard } from '../components/orders/flower-proof-card';
 import { refillFirstOn } from '@tubutree/app-core/refill/refill-api';
 import { refillLandingQuery } from '@tubutree/app-core/refill/refill-landing';
 import { OrderActionBar } from '../components/orders/order-action-bar';
-import { orderActionPlan, orderHeadline, orderTrack, shippingEvents, trackAddsDetail, type OrderActionKind, type TrackOrder } from '@tubutree/app-core/commerce/order-tracking';
+import { awaitsZaloCod, orderActionPlan, orderHeadline, orderTrack, shippingEvents, trackAddsDetail, type OrderActionKind, type TrackOrder } from '@tubutree/app-core/commerce/order-tracking';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { useCountdown } from '../hooks/use-countdown';
 import { serverNow } from '../utils/server-clock';
@@ -359,7 +358,9 @@ export default function OrderDetailPage() {
     deadlineLeft,
     pendingReturn: orderReturns.some((r) => r.status === 'REQUESTED'),
     returnableLeft: [...remaining.values()].some((q) => q > 0),
+    zaloCheckout: true,
   };
+  const codWait = awaitsZaloCod(o);
   const headline = orderHeadline(tOrder, ctx);
   const plan = orderActionPlan(tOrder, ctx);
   const trackView = orderTrack(tOrder, { etaLabel });
@@ -376,7 +377,7 @@ export default function OrderDetailPage() {
   });
   // Đơn không có hành trình 5 bước (huỷ/hoàn) mới in mốc hãng riêng; lịch sử toàn dòng rác thì không dựng khung trống.
   const historyEvents = trackView ? [] : shippingEvents(o.shippingHistory);
-  const payNote = plan.primary === 'pay' && deadlineLeft ? fillCopy('order.action.payLeft', { t: deadlineLeft }) : null;
+  const payNote = plan.primary === 'pay' && deadlineLeft ? fillCopy(codWait ? 'order.action.payCodLeft' : 'order.action.payLeft', { t: deadlineLeft }) : null;
   const giftWrap = orderGiftWrap(o);
 
   // Mua lại một chạm: gửi mọi dòng của đơn với số lượng cũ, máy chủ thêm phần còn hàng (kẹp theo tồn) và trả lý do từng dòng bị bỏ, nên câu báo nêu
@@ -397,7 +398,7 @@ export default function OrderDetailPage() {
 
   const onAction = (kind: OrderActionKind) => {
     haptic('light');
-    if (kind === 'pay') navigate(`/bank-payment/${o.code}`);
+    if (kind === 'pay') navigate(`/zalo-payment/${o.code}`);
     else if (kind === 'cancel') {
       if (!cancel.isPending) setConfirmCancel(true);
     } else if (kind === 'contact') setContactOpen(true);
@@ -598,11 +599,6 @@ export default function OrderDetailPage() {
         />
         <KeyValueRow label={viCheckout.total} value={formatVnd(o.total)} emphasis />
         <KeyValueRow label={viOrders.paymentLabel} value={viPaymentMethod[o.paymentMethod] ?? viPaymentMethodUnknown} />
-        {o.codSwitchable && (
-          <Box mt={2} data-testid="cod-switch">
-            <CodSwitchAction code={o.code} total={o.total} />
-          </Box>
-        )}
         {pointsNote && (
           <Text
             variant="caption"
@@ -834,7 +830,7 @@ export default function OrderDetailPage() {
         <SupportContact orderCode={o.code} />
       </Box>
 
-      <OrderActionBar plan={plan} returnMore={orderReturns.some((r) => r.status === 'APPROVED')} note={payNote} busy={cancel.isPending || reorder.isPending} onAction={onAction} />
+      <OrderActionBar plan={plan} returnMore={orderReturns.some((r) => r.status === 'APPROVED')} note={payNote} codConfirm={codWait} busy={cancel.isPending || reorder.isPending} onAction={onAction} />
 
       <BottomSheet open={contactOpen} onClose={() => setContactOpen(false)} title={fillCopy('order.action.contact')}>
         <SupportContact orderCode={o.code} />

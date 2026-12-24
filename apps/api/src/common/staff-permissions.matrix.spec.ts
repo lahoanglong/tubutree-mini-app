@@ -762,6 +762,7 @@ const NO_ROLES_ALLOWLIST: Record<string, string> = {
   'POST /webhooks/gomdon/:token': WEBHOOK_SECRET,
   'POST /webhooks/zalopay': WEBHOOK_SECRET,
   'POST /webhooks/zalo-checkout': WEBHOOK_SECRET,
+  'POST /webhooks/zalo-checkout/notify': WEBHOOK_SECRET,
   'POST /webhooks/accesstrade': WEBHOOK_SECRET,
   'POST /webhooks/cashback/:provider': WEBHOOK_SECRET,
 };

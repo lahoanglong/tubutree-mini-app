@@ -66,14 +66,8 @@ describe('platform-bridge (Mini App)', () => {
     expect(zmp.openExternal).not.toHaveBeenCalled();
   });
 
-  it('saveImage lưu ảnh vào thư viện máy: saved, SDK lỗi: failed, URL không phải http(s): failed không gọi SDK', async () => {
-    sdk.saveImageToGallery.mockResolvedValue(undefined);
-    expect(await platformBridge.saveImage('https://img.vietqr.io/x.png', 'qr.png')).toBe('saved');
-    expect(sdk.saveImageToGallery).toHaveBeenCalledWith({ imageUrl: 'https://img.vietqr.io/x.png' });
-    sdk.saveImageToGallery.mockRejectedValue(new Error('denied'));
+  it('saveImage: Mini App không lưu ảnh vào máy, luôn failed và không gọi SDK', async () => {
     expect(await platformBridge.saveImage('https://img.vietqr.io/x.png', 'qr.png')).toBe('failed');
-    sdk.saveImageToGallery.mockClear();
-    expect(await platformBridge.saveImage('javascript:1', 'qr.png')).toBe('failed');
     expect(sdk.saveImageToGallery).not.toHaveBeenCalled();
   });
 

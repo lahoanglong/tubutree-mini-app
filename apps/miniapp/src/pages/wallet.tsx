@@ -114,8 +114,8 @@ export default function WalletPage() {
                 (walletEmpty
                 ? walletCopy.empty
                 : showCommission
-                ? `Tiền thật từ hoa hồng${CASHBACK_ENABLED ? ' & hoàn tiền sàn ngoài' : ''} — dùng để trả tiền hàng.`
-                : 'Dùng để trả tiền hàng ở bước thanh toán')}
+                ? `Tiền thật từ hoa hồng${CASHBACK_ENABLED ? ' & hoàn tiền sàn ngoài' : ''} — dùng để trả tiền hàng trên website.`
+                : 'Dùng để trả tiền hàng ở bước thanh toán trên website')}
             </Text>
           </div>
 
@@ -208,7 +208,7 @@ export default function WalletPage() {
             >
               <Icon icon={Wallet} size="md" style={{ flex: '0 0 auto', color: 'var(--color-promo-fg)' }} />
               <Text variant="caption" as="div" style={{ color: 'var(--color-promo-fg)' }}>
-                Mẹo: tiền hoàn đơn và hoa hồng CTV vào Ví Tubu, dùng <b>trả đơn sau</b> ở bước thanh toán.
+                Mẹo: tiền hoàn đơn và hoa hồng CTV vào Ví Tubu, dùng <b>trả đơn sau</b> ở bước thanh toán trên website.
               </Text>
             </div>
           )}

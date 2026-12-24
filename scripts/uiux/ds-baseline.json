@@ -14,7 +14,6 @@
     "components/waste-point-picker.tsx": 1
    },
    "tile-custom": {
-    "components/affiliate/ctv-order-sheet.tsx": 1,
     "components/catalog/suggest-list.tsx": 1,
     "components/community/post-card.tsx": 1,
     "components/orders/order-card.tsx": 1,
@@ -196,7 +195,6 @@
   "apps/miniapp/src/components/address-form.tsx": 3,
   "apps/miniapp/src/components/advisor-paused.tsx": 5,
   "apps/miniapp/src/components/affiliate/choice-card.tsx": 3,
-  "apps/miniapp/src/components/affiliate/ctv-order-sheet.tsx": 47,
   "apps/miniapp/src/components/affiliate/ctv-shortcuts.tsx": 7,
   "apps/miniapp/src/components/affiliate/milestone-rewards.tsx": 18,
   "apps/miniapp/src/components/app.tsx": 3,
@@ -359,7 +357,6 @@
   "apps/miniapp/src/pages/addresses.tsx": 21,
   "apps/miniapp/src/pages/affiliate.tsx": 87,
   "apps/miniapp/src/pages/ai-advisor.tsx": 23,
-  "apps/miniapp/src/pages/bank-payment.tsx": 39,
   "apps/miniapp/src/pages/best-sellers.tsx": 10,
   "apps/miniapp/src/pages/brand-story.tsx": 1,
   "apps/miniapp/src/pages/brand-view.tsx": 35,

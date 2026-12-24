@@ -260,6 +260,7 @@ describe('seed mẫu thông báo', () => {
     const CODES = [
       'SUBSCRIPTION_PAUSED',
       'SUBSCRIPTION_ORDER_AWAITING_PAYMENT',
+      'ORDER_PAYMENT_REMINDER',
       'SECOND_ORDER_VOUCHER',
       'REVIEW_REQUEST',
       'RETURN_APPROVED_POINTS',

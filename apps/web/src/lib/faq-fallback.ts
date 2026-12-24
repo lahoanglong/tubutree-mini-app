@@ -44,7 +44,7 @@ function pointsAnswer(loyalty: FaqConfig['loyalty']): string {
 }
 
 /**
- * Dùng khi admin chưa nhập FAQ nào hoặc gọi API lỗi, để trang không trống (cùng nội dung với `fallbackFaq` của Mini App).
+ * Dùng khi admin chưa nhập FAQ nào hoặc gọi API lỗi, để trang không trống (cùng nội dung với `fallbackFaq` của Mini App, trừ câu thanh toán: Mini App chỉ nhận COD).
  * `cfg` là cấu hình công khai (/config/public): chưa có (đang tải, API cũ, lỗi mạng) thì câu nói chung, không con số.
  */
 export function fallbackFaq(cfg?: FaqConfig): FaqView[] {

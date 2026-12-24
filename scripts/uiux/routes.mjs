@@ -19,7 +19,7 @@ export function miniappRoutes({ product, brand }) {
     r('product-detail', `/product/${product}`),
     r('cart', '/cart'),
     r('checkout', '/checkout'),
-    r('bank-payment', '/bank-payment/TUBU26100901'),
+    r('zalo-payment', '/zalo-payment/TUBU26100901'),
     r('orders', '/orders'),
     r('orders-subscriptions', '/orders?tab=subscriptions'),
     r('order-detail', '/order/TUBU26100901'),

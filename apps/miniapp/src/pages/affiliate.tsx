@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
-import { Page, Sheet, useSnackbar, useNavigate } from 'zmp-ui';
+import { Page, useSnackbar, useNavigate } from 'zmp-ui';
 import { useSmartNavigate } from '../lib/smart-nav';
 import { useTabParam } from '../hooks/use-tab-param';
 import { useQuery, useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
@@ -41,7 +41,7 @@ import { newIdempotencyKey } from '../utils/idempotency';
 import { PERSONAL_TAX_ID_PATTERN } from '../utils/tax-id';
 import { viOrderStatus } from '../i18n/vi-orders';
 import { Badge } from '../components/ui/badge';
-import { BottomSheet, SheetLayer } from '../components/ui/bottom-sheet';
+import { BottomSheet } from '../components/ui/bottom-sheet';
 import { Button } from '../components/ui/button';
 import { Card } from '../components/ui/card';
 import { Checkbox } from '../components/ui/form';
@@ -52,13 +52,12 @@ import { ProgressBar } from '../components/ui/progress-bar';
 import { Skeleton } from '../components/ui/skeleton';
 import { EmptyState, ErrorState } from '../components/ui/empty-state';
 import { Heading, Text } from '../components/ui/text';
-import { CtvOrderSheet } from '../components/affiliate/ctv-order-sheet';
 import { CtvShortcuts } from '../components/affiliate/ctv-shortcuts';
 import { MilestoneRewards } from '../components/affiliate/milestone-rewards';
 import { CtvLeaderboardPanel } from '../components/affiliate/ctv-leaderboard';
 import { progressPct, tierRewardLabel } from '../components/affiliate/milestone-copy';
-import { Handshake, BadgePercent, Link2, Landmark, TrendingUp, Receipt, Store, GraduationCap, Wallet, ChevronDown, ChevronRight, ChevronUp, QrCode as QrCodeIcon } from 'lucide-react';
-import { viAcademy, viCtvOrder, viCtvTerms } from '../i18n/vi-affiliate';
+import { Handshake, BadgePercent, Link2, Landmark, TrendingUp, Store, GraduationCap, Wallet, ChevronDown, ChevronRight, ChevronUp, QrCode as QrCodeIcon } from 'lucide-react';
+import { viAcademy, viCtvTerms } from '../i18n/vi-affiliate';
 import { usePublicConfig } from '../hooks/use-public-config';
 import { copyText } from '../utils/clipboard';
 import { miniAppLink } from '../utils/miniapp-link';
@@ -221,7 +220,7 @@ function RegisterGate() {
     { Icon: BadgePercent, text: 'Hoa hồng theo từng sản phẩm + thưởng bậc doanh số tháng' },
     { Icon: Link2, text: 'Tạo link chia sẻ riêng, theo dõi lượt bấm & chuyển đổi' },
     // Chuyển vào Ví luôn là 1:1, không nhân hệ số.
-    { Icon: Landmark, text: 'Hoa hồng vào Ví Tubu 1:1, dùng trả tiền hàng' },
+    { Icon: Landmark, text: 'Hoa hồng vào Ví Tubu 1:1, dùng trả tiền hàng trên website' },
     { Icon: TrendingUp, text: 'Bảng hoa hồng cập nhật liên tục, minh bạch' },
   ];
 
@@ -363,7 +362,6 @@ function Dashboard() {
   const [transferring, setTransferring] = useState(false);
   // Cờ ở app-core: nút khoá tới khi lần làm mới dashboard sau lúc chuyển xong đã về, để không mở form với số dư đã cũ.
   const transferRefreshing = useSyncExternalStore(subscribeTransferRefreshing, isTransferRefreshing, () => false);
-  const [ctvOrdering, setCtvOrdering] = useState(false);
   const [sharing, setSharing] = useState(false);
 
   const [builderOpen, setBuilderOpen] = useState(false);
@@ -484,20 +482,6 @@ function Dashboard() {
             { key: 'share', label: 'Chia sẻ', ariaLabel: 'Chia sẻ link và mã giới thiệu', icon: Link2, onPress: () => { haptic('light'); setSharing(true); } },
             ...(meQ.data?.canOpenStorefront !== false
               ? [{ key: 'store', label: 'Gian hàng', ariaLabel: 'Gian hàng của tôi', icon: Store, onPress: () => navigate('/storefront') }]
-              : []),
-            ...(meQ.data?.canOrderForCustomer !== false
-              ? [
-                  {
-                    key: 'order',
-                    label: 'Lên đơn hộ',
-                    ariaLabel: viCtvOrder.entry,
-                    icon: Receipt,
-                    onPress: () => {
-                      haptic('light');
-                      setCtvOrdering(true);
-                    },
-                  },
-                ]
               : []),
             {
               key: 'transfer',
@@ -1076,11 +1060,6 @@ function Dashboard() {
         captions={captions}
       />
 
-      <Sheet visible={ctvOrdering} onClose={() => setCtvOrdering(false)} autoHeight>
-        {/* Mount khi mở để reset state form mỗi lần lên đơn mới. */}
-        {/* SheetLayer: tấm Tỉnh/Phường của form lên đơn là sheet lồng, phải dựng ngoài sheet này (ui/bottom-sheet.tsx). */}
-        <SheetLayer>{ctvOrdering && <CtvOrderSheet onClose={() => setCtvOrdering(false)} />}</SheetLayer>
-      </Sheet>
     </Page>
   );
 }

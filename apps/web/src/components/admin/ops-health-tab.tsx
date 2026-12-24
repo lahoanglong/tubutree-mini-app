@@ -273,6 +273,8 @@ export const CRON_JOB_LABELS: Record<string, string> = {
   'PancakeSyncService.nightlyFullSync': 'Quét toàn bộ danh mục Pancake mỗi đêm',
   'payments.zalopay-reconcile': 'Đối chiếu thanh toán ZaloPay',
   'payments.zalo-checkout-reconcile': 'Đối chiếu thanh toán Checkout Zalo',
+  'payments.zalo-cod-notify': 'Khớp xác nhận đơn COD từ Checkout Zalo',
+  'payments.zalo-order-status': 'Báo kết quả đơn COD cho Checkout Zalo',
   'ZaloOaTokenCron.refresh': 'Làm mới khoá kết nối Zalo OA khi sắp hết hạn',
   'zalo-oa.events-reconcile': 'Cứu tin khách nhắn vào Zalo OA bị kẹt',
   'LifecycleService.sendReorderReminders': 'Nhắc khách mua lại',

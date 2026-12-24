@@ -8,6 +8,14 @@ const mocks = vi.hoisted(() => ({
   navigate: vi.fn(), openSnackbar: vi.fn(), getSubscriptions: vi.fn(), setSubscriptionStatus: vi.fn(), skipSubscriptionCycle: vi.fn(),
   updateSubscription: vi.fn(), getAddresses: vi.fn(), getWallet: vi.fn(),
   getSuggestions: vi.fn(), trackEvent: vi.fn(), runSubscriptionNow: vi.fn(),
+  subsInMini: true,
+}));
+// Mặc định bật để các ca đặt mới còn đường chạy; ca "Mini App tắt đặt định kỳ" tự hạ xuống false.
+vi.mock('../utils/features', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  get SUBSCRIPTIONS_IN_MINIAPP() {
+    return mocks.subsInMini;
+  },
 }));
 const NO_SUGGESTIONS = { enabled: false, items: [] };
 mocks.getSuggestions.mockResolvedValue(NO_SUGGESTIONS);
@@ -190,9 +198,9 @@ describe('SubscriptionsPanel', () => {
     expect(screen.getByText('Thanh toán: Ví Tubu')).toBeInTheDocument();
   });
 
-  it('"Sửa" mở sheet; đổi số lượng + địa chỉ + cách trả → PATCH chỉ các trường đã đổi', async () => {
+  it('"Sửa" mở sheet; đổi số lượng + địa chỉ → PATCH chỉ các trường đã đổi', async () => {
     mocks.getSubscriptions.mockResolvedValue([SUB]);
-    mocks.updateSubscription.mockResolvedValue({ ...SUB, quantity: 3, addressId: 'a2', paymentMethod: 'BANK_TRANSFER' });
+    mocks.updateSubscription.mockResolvedValue({ ...SUB, quantity: 3, addressId: 'a2' });
     renderPanel();
     fireEvent.click(await screen.findByRole('button', { name: 'Sửa' }));
     expect(await screen.findByText('Sửa gói định kỳ')).toBeInTheDocument();
@@ -200,11 +208,8 @@ describe('SubscriptionsPanel', () => {
     expect(save).toBeDisabled();
     fireEvent.click(screen.getByRole('button', { name: 'Tăng số lượng' }));
     fireEvent.click(await screen.findByRole('radio', { name: /9 Hai Bà Trưng/ }));
-    fireEvent.click(screen.getByRole('radio', { name: /Chuyển khoản ngân hàng/ }));
     fireEvent.click(save);
-    await waitFor(() =>
-      expect(mocks.updateSubscription).toHaveBeenCalledWith('s1', { quantity: 3, addressId: 'a2', paymentMethod: 'BANK_TRANSFER' }),
-    );
+    await waitFor(() => expect(mocks.updateSubscription).toHaveBeenCalledWith('s1', { quantity: 3, addressId: 'a2' }));
     await waitFor(() => expect(mocks.openSnackbar).toHaveBeenCalledWith({ text: 'Đã cập nhật gói định kỳ', type: 'success' }));
   });
 
@@ -298,10 +303,9 @@ describe('SubscriptionsPanel', () => {
   });
 
   it.each([
-    ['insufficient_wallet', 'Ví Tubu chưa đủ tiền cho kỳ này', /Chuyển khoản ngân hàng/],
-    ['invalid_address', 'Địa chỉ giao hàng không còn dùng được', /9 Hai Bà Trưng/],
-    ['cod_limit', 'Đơn kỳ vượt hạn mức thanh toán khi nhận hàng', /Chuyển khoản ngân hàng/],
-  ])('gói tạm dừng vì %s: một chạm "Sửa" mở thẳng sheet có ô đổi cách thanh toán và địa chỉ, chọn lại được ngay', async (reason, title, option) => {
+    ['invalid_address', 'Địa chỉ giao hàng không còn dùng được', () => screen.findByRole('radio', { name: /9 Hai Bà Trưng/ })],
+    ['cod_limit', 'Đơn kỳ vượt hạn mức thanh toán khi nhận hàng', () => screen.findByRole('button', { name: 'Giảm số lượng' })],
+  ])('gói tạm dừng vì %s: một chạm "Sửa" mở thẳng sheet, chỉnh lại được ngay', async (reason, title, control) => {
     mocks.getSubscriptions.mockResolvedValue([{ ...SUB, status: 'PAUSED' as const, pausedReason: reason }]);
     renderPanel();
     expect(await screen.findByText(title)).toBeInTheDocument();
@@ -311,7 +315,7 @@ describe('SubscriptionsPanel', () => {
     expect(screen.getByText('Giao tới')).toBeInTheDocument();
     const save = screen.getByRole('button', { name: 'Lưu thay đổi' });
     expect(save).toBeDisabled();
-    fireEvent.click(await screen.findByRole('radio', { name: option }));
+    fireEvent.click(await control());
     expect(save).toBeEnabled();
   });
 
@@ -1347,6 +1351,74 @@ describe('SubscriptionsPanel: tự phục vụ trên thẻ (bỏ qua một chạ
     renderPanel();
     await screen.findByTestId('subscription-cycle-actions');
     expect(screen.queryByTestId('subscription-next-tier')).not.toBeInTheDocument();
+  });
+});
+
+describe('SubscriptionsPanel: Mini App tắt đặt định kỳ (đơn của gói không qua Checkout SDK)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.subsInMini = false;
+    mocks.getAddresses.mockResolvedValue([ADDR('a1', '1 Lê Lợi')]);
+    mocks.getSuggestions.mockResolvedValue({
+      enabled: true,
+      items: [{ variationId: 'v-giat', productName: 'Nước giặt Tubu', variationName: null, slug: 'nuoc-giat', thumbnail: null, unitPrice: 189000, intervalWeeks: 8, lastDeliveredAt: '2026-11-01T00:00:00.000Z' }],
+    });
+  });
+  afterEach(() => {
+    mocks.subsInMini = true;
+    mocks.getSuggestions.mockResolvedValue(NO_SUGGESTIONS);
+  });
+
+  it('gói đã có vẫn bỏ qua / đổi lịch được, không có "Đặt kỳ này ngay"', async () => {
+    mocks.getSubscriptions.mockResolvedValue([SUB]);
+    renderPanel();
+    const actions = await screen.findByTestId('subscription-cycle-actions');
+    expect(within(actions).getByRole('button', { name: 'Bỏ qua kỳ này' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Đặt kỳ này ngay' })).toBeNull();
+  });
+
+  it('gói đã có vẫn huỷ được; không mời thêm gói để lên bậc giảm (Mini App không tạo gói được)', async () => {
+    mocks.getSubscriptions.mockResolvedValue([{ ...SUB, nextTier: { countNeeded: 2, discountPct: 0.15 } }]);
+    mocks.setSubscriptionStatus.mockResolvedValue({ ...SUB, status: 'CANCELLED' });
+    renderPanel();
+    await screen.findByTestId('subscription-cycle-actions');
+    expect(screen.queryByTestId('subscription-next-tier')).toBeNull();
+    expect(screen.queryByText(/Tự đặt lại món bạn hay dùng/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /^Huỷ/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Vẫn huỷ' }));
+    await waitFor(() => expect(mocks.setSubscriptionStatus).toHaveBeenCalledWith('s1', 'CANCELLED'));
+  });
+
+  it('gói đang tạm dừng: không có nút "Tiếp tục" và không có gợi ý bảo bấm nút đó; vẫn sửa và huỷ được', async () => {
+    mocks.getSubscriptions.mockResolvedValue(
+      ['customer', 'invalid_address', 'insufficient_wallet', 'cod_limit'].map((pausedReason, i) => ({ ...SUB, id: `s${i + 1}`, status: 'PAUSED' as const, pausedReason })),
+    );
+    mocks.setSubscriptionStatus.mockResolvedValue({ ...SUB, status: 'CANCELLED' });
+    renderPanel();
+    expect(await screen.findByText('Bạn đã tạm dừng gói này')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Tiếp tục' })).toBeNull();
+    expect(screen.queryByText(/Tiếp tục/)).toBeNull();
+    expect(screen.getAllByRole('button', { name: 'Sửa' })).toHaveLength(4);
+    fireEvent.click(screen.getAllByRole('button', { name: /^Huỷ/ })[0]!);
+    fireEvent.click(await screen.findByRole('button', { name: 'Vẫn huỷ' }));
+    await waitFor(() => expect(mocks.setSubscriptionStatus).toHaveBeenCalledWith('s1', 'CANCELLED'));
+  });
+
+  it('gói dừng vì món ngừng bán: gợi ý huỷ gói vẫn hiện; gói đang chạy vẫn tạm dừng được', async () => {
+    mocks.getSubscriptions.mockResolvedValue([{ ...SUB, id: 's1', status: 'PAUSED' as const, pausedReason: 'inactive_product' }, { ...SUB, id: 's2' }]);
+    mocks.setSubscriptionStatus.mockResolvedValue({ ...SUB, id: 's2', status: 'PAUSED' });
+    renderPanel();
+    expect(await screen.findByText('Gói không giao được nữa. Bạn huỷ gói rồi chọn món khác nhé.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Tạm dừng' }));
+    await waitFor(() => expect(mocks.setSubscriptionStatus).toHaveBeenCalledWith('s2', 'PAUSED'));
+  });
+
+  it('chưa có gói: không hỏi gợi ý, không mời đặt định kỳ', async () => {
+    mocks.getSubscriptions.mockResolvedValue([]);
+    renderPanel();
+    await screen.findByRole('button', { name: 'Khám phá sản phẩm' });
+    expect(mocks.getSuggestions).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('subscription-suggestion')).toBeNull();
   });
 });
 

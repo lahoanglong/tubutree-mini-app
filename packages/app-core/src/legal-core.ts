@@ -363,7 +363,7 @@ Tubu Tree do ${legalCompanyName(vars)} vận hành. Khi dùng website, mini app 
 
 - Bạn đăng nhập bằng tài khoản Zalo, cung cấp thông tin đúng và tự giữ an toàn cho tài khoản.
 - Đơn được xác nhận khi bạn nhận thông báo xác nhận từ Tubu Tree. Phí vận chuyển và tổng số tiền phải trả hiện ở bước thanh toán, trước khi bạn bấm đặt hàng.
-- Thanh toán khi nhận hàng (COD), chuyển khoản (quét mã QR) hoặc Ví Tubu; cách khả dụng của từng đơn hiện ở bước thanh toán, xem [Chính sách và hình thức thanh toán](/chinh-sach/thanh-toan).
+- Trong Mini App Zalo, bạn thanh toán khi nhận hàng (COD). Trên website, bạn có thể chọn COD, chuyển khoản ngân hàng quét mã QR hoặc Ví Tubu. Cách khả dụng của từng đơn hiện ở bước thanh toán, xem [Chính sách và hình thức thanh toán](/chinh-sach/thanh-toan).
 - Mã giảm giá, Điểm Xanh và ưu đãi áp dụng theo điều kiện của từng chương trình.
 
 ## 3. Chính sách liên quan
@@ -427,9 +427,13 @@ ${deliveryTimes}
 - ${refund} Xem [Chính sách đổi trả](/chinh-sach/doi-tra).`,
     'thanh-toan': `## 1. Các hình thức thanh toán
 
+Trong Mini App Zalo, bạn thanh toán khi nhận hàng (COD). Các hình thức khác dưới đây chỉ áp dụng khi mua trên website.
+
 - Thanh toán khi nhận hàng (COD): trả tiền cho nhân viên giao hàng khi nhận. Một số đơn có thể không áp dụng COD (ví dụ đơn giá trị cao), hệ thống báo ở bước thanh toán.
-- Chuyển khoản ngân hàng (quét mã VietQR) đúng số tiền và nội dung hiển thị ở bước thanh toán.
-- Ví Tubu và Điểm Xanh theo điều kiện hiển thị.
+- Chuyển khoản ngân hàng (quét mã VietQR), chỉ trên website: chuyển đúng số tiền và nội dung hiển thị ở bước thanh toán.
+- Ví Tubu, chỉ trên website: dùng số dư trong ví.
+
+Điểm Xanh dùng để giảm giá ở cả Mini App và website, theo điều kiện hiển thị ở bước thanh toán.
 
 ## 2. Thu tiền và hoàn tiền
 

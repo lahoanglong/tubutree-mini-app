@@ -76,6 +76,7 @@ import { MssOrderEventRecorder } from '../integrations/mss/mss-order-event.recor
 import { touchOrderMirror } from '../integrations/mss/mss-order-mirror.touch';
 import { usesExpiringPoints } from './points-used-split';
 import { DELIVERED_REVIEW_TEMPLATE, DeliveredReviewInvite } from './delivered-review-invite';
+import { isAwaitingZaloCod } from './zalo-cod-hold';
 
 /** Mã lỗi (body.code) khi người bấm huỷ mà kho Pancake chưa trả lời — client có thể gợi ý thử lại. */
 export const PANCAKE_UNREACHABLE = 'PANCAKE_UNREACHABLE';
@@ -494,6 +495,13 @@ export class OrderStatusService {
       return current;
     }
     await touchOrderMirror(order.id);
+    // Lúc đặt chưa báo gian hàng. Khách xác nhận trong Zalo thì ZaloCodService báo; admin xác nhận tay hoặc bấm thẳng đóng gói đi qua đây.
+    if ((targetStatus === 'CONFIRMED' || targetStatus === 'PACKED') && isAwaitingZaloCod(order)) {
+      await notifyMerchantOwner(this.prisma, this.notifications, this.logger, order.id, 'MERCHANT_ORDER_NEW', {
+        order_code: order.code,
+        total: order.total.toLocaleString('vi-VN'),
+      });
+    }
     if (targetStatus === 'CANCELLED') {
       await this.wastePickupHooks?.onOrderCancelled(order.id).catch((err: unknown) => this.logger.error(`Hook thu kèm rác (huỷ) lỗi cho đơn ${order.code}: ${safeErrorText(err)}`));
     }
@@ -542,7 +550,8 @@ export class OrderStatusService {
       });
       await this.enqueueGomdonCancel(order);
       if (opts.actorType !== 'PANCAKE' && (await this.pancakeHooks?.afterLocalCancel(order.id, pancakeDecision)) === false) swallowedFailure = true;
-      if (opts.actorType !== 'MERCHANT') {
+      // Gian hàng chỉ biết đơn COD của Mini App sau khi khách xác nhận trong Zalo: đơn huỷ trước đó thì không báo.
+      if (opts.actorType !== 'MERCHANT' && !isAwaitingZaloCod(order)) {
         await notifyMerchantOwner(this.prisma, this.notifications, this.logger, order.id, 'MERCHANT_ORDER_CANCELLED', {
           order_code: order.code,
           reason: MERCHANT_CANCEL_REASON[opts.actorType ?? 'SYSTEM'],
@@ -672,7 +681,7 @@ export class OrderStatusService {
       // Dòng ghi chú cùng trạng thái (fromStatus = toStatus: dấu PANCAKE, "Đã xử lý" của admin…) không phải lần đóng đơn.
       where: { orderId: order.id, toStatus: order.status, fromStatus: { not: order.status } },
       orderBy: { createdAt: 'desc' },
-      select: { actorType: true, createdAt: true },
+      select: { actorType: true, createdAt: true, fromStatus: true },
     });
     const actor = (closure?.actorType ?? 'SYSTEM') as StatusActor;
     const cancelled = order.status === 'CANCELLED';
@@ -726,7 +735,8 @@ export class OrderStatusService {
       );
     }
     const ownerId = order.fulfiller === 'MERCHANT' && !isPartnerAwaitingMoney(order) ? order.fulfillerStorefront?.ownerUserId : null;
-    if (cancelled && actor !== 'MERCHANT' && ownerId && !(await this.closureNoticeSent(ownerId, order.code, since))) {
+    const neverPlaced = !!closure && isAwaitingZaloCod({ status: closure.fromStatus, paymentMethod: order.paymentMethod });
+    if (cancelled && actor !== 'MERCHANT' && ownerId && !neverPlaced && !(await this.closureNoticeSent(ownerId, order.code, since))) {
       await this.notifications.notifySafe(
         ownerId,
         'MERCHANT_ORDER_CANCELLED',

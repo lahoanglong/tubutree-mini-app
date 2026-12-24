@@ -936,18 +936,36 @@ describe('OrderDetailPage — huỷ đơn chọn nơi nhận tiền hoàn, hạn
   it.each([
     ['còn hạn', 3_600_000, true],
     ['quá hạn (cron sắp huỷ)', -60_000, false],
-  ])('đơn chuyển khoản chờ tiền %s: nút "Thanh toán ngay" theo hạn', async (_label, offsetMs, shown) => {
+  ])('đơn COD chờ xác nhận %s: nút "Xác nhận đặt hàng" theo hạn, mở màn xác nhận Zalo', async (_label, offsetMs, shown) => {
     mocks.fetchOrder.mockResolvedValue({
       ...ORDER,
       status: 'PENDING_PAYMENT',
-      paymentMethod: 'BANK_TRANSFER',
+      paymentMethod: 'COD',
       paymentStatus: 'UNPAID',
       paymentDeadline: new Date(Date.now() + offsetMs).toISOString(),
       manualHandling: false,
     });
     renderPage();
     const bar = await screen.findByTestId('sticky-bar');
-    expect(within(bar).queryByRole('button', { name: 'Thanh toán ngay' }) !== null).toBe(shown);
+    const confirm = within(bar).queryByRole('button', { name: 'Xác nhận đặt hàng' });
+    expect(confirm !== null).toBe(shown);
+    if (confirm) {
+      fireEvent.click(confirm);
+      expect(mocks.navigate).toHaveBeenCalledWith('/zalo-payment/TT001');
+    }
+  });
+
+  it('đơn chuyển khoản đặt trên web còn hạn: Mini App không có nút trả tiền', async () => {
+    mocks.fetchOrder.mockResolvedValue({
+      ...ORDER,
+      status: 'PENDING_PAYMENT',
+      paymentMethod: 'BANK_TRANSFER',
+      paymentStatus: 'UNPAID',
+      paymentDeadline: new Date(Date.now() + 3_600_000).toISOString(),
+    });
+    renderPage();
+    await screen.findByTestId('sticky-bar');
+    expect(screen.queryByRole('button', { name: /Thanh toán ngay|Xác nhận đặt hàng/ })).toBeNull();
   });
 
   it('đã duyệt trả một phần: hiện số tiền, dòng trả, trạng thái nhận hàng và cho trả thêm', async () => {

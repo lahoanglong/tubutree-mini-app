@@ -366,7 +366,7 @@ describe('WalletPage — xu đã gộp vào Điểm Xanh, không còn đường 
   it('Ví 0đ và chưa có biến động: nói tiền vào Ví từ đâu, không lặp thêm khối Mẹo', async () => {
     stubLoaded({ ...WALLET, walletBalance: 0 }, { data: [], meta: { page: 1, limit: 20, total: 0 } });
     renderPage();
-    const note = await screen.findByText('Tiền hoàn đơn và hoa hồng CTV về Ví Tubu, dùng để trả đơn.');
+    const note = await screen.findByText('Tiền hoàn đơn và hoa hồng CTV về Ví Tubu, dùng để trả đơn trên website.');
     expect(note.textContent).not.toMatch(/rút|ngân hàng/i);
     expect(screen.queryByText(/Mẹo:/)).toBeNull();
   });
@@ -382,7 +382,7 @@ describe('WalletPage — xu đã gộp vào Điểm Xanh, không còn đường 
     stubLoaded();
     renderPage();
     const tip = await screen.findByText(/Mẹo:/);
-    expect(tip.textContent).toMatch(/trả đơn sau/);
+    expect(tip.textContent).toBe('Mẹo: tiền hoàn đơn và hoa hồng CTV vào Ví Tubu, dùng trả đơn sau ở bước thanh toán trên website.');
     expect(tip.textContent).not.toMatch(/rút|ngân hàng|3\.000đ/i);
   });
 
@@ -414,7 +414,7 @@ describe('WalletPage — ẩn lối vào Hoàn tiền sàn ngoài (C-086, Q-15)'
     stubLoaded();
     renderPage();
     const caption = await screen.findByText(/Tiền thật từ hoa hồng/);
-    expect(caption.textContent).not.toMatch(/sàn ngoài/i);
+    expect(caption.textContent).toBe('Tiền thật từ hoa hồng — dùng để trả tiền hàng trên website.');
   });
 
   it('hết khoản đã duyệt chờ về Ví: không còn thẻ "Hoàn tiền đã duyệt, chờ về Ví"', async () => {
@@ -465,7 +465,7 @@ describe('WalletPage — khách thường (R6-BUYER-13)', () => {
   it('không phải CTV và chưa có hoa hồng: ẩn hai thẻ hoa hồng, mô tả nói về thanh toán đơn', async () => {
     stubLoaded(PLAIN_WALLET, REFUND_TXNS);
     renderPage();
-    expect(await screen.findByText('Dùng để trả tiền hàng ở bước thanh toán')).toBeInTheDocument();
+    expect(await screen.findByText('Dùng để trả tiền hàng ở bước thanh toán trên website')).toBeInTheDocument();
     expect(screen.queryByText('Hoa hồng đang chờ')).toBeNull();
     expect(screen.queryByText('Hoa hồng có thể chuyển vào Ví')).toBeNull();
     expect(screen.queryByText(/Tiền thật từ hoa hồng/)).toBeNull();

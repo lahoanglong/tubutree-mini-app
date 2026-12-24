@@ -42,11 +42,9 @@ const STANDALONE_XU = /(^|[^\p{L}])xu([^\p{L}]|$)/iu;
 describe('fallbackFaq sau khi gộp TubuXu vào Điểm Xanh (PD-3)', () => {
   const answer = (q: RegExp, cfg?: Parameters<typeof fallbackFaq>[0]) => fallbackFaq(cfg).find((f) => q.test(f.q))?.a ?? '';
 
-  it('câu thanh toán chỉ nêu COD, chuyển khoản, Ví Tubu và dùng Điểm Xanh để giảm giá — không còn TubuXu', () => {
-    const a = answer(/thanh toán/);
-    expect(a).toContain('Ví Tubu');
-    expect(a).toContain('Điểm Xanh');
-    expect(a).not.toMatch(/xu/i);
+  it('câu thanh toán chỉ nêu COD và Điểm Xanh: Mini App không mời cách trả tiền nào khác', () => {
+    expect(answer(/thanh toán/)).toBe('Bạn trả tiền khi nhận hàng (COD). Dùng Điểm Xanh để giảm giá ngay ở bước thanh toán.');
+    for (const f of fallbackFaq()) expect(`${f.q} ${f.a}`, f.q).not.toMatch(/chuyển khoản|Ví Tubu|VietQR|ZaloPay|VNPAY/i);
   });
 
   // D14-06: chưa có khách thật nên không có điểm quy đổi từ xu; nhắc "xu cũ" và "trừ tới 100%" chỉ làm khách mới hiểu lầm.
