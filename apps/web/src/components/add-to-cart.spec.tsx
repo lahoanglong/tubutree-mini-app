@@ -690,10 +690,10 @@ describe('AddToCart — link chia sẻ ?v= và tồn kho thật', () => {
     return null;
   };
   const openedFrom = (search: string) => window.history.replaceState(null, '', `/san-pham/dau-goi${search}`);
-  const mountWithLink = () => {
+  const mountWithLink = (variations = VARIATIONS) => {
     const r = render(
-      <PdpSelectionProvider initialId="v1" variations={VARIATIONS.map((v) => ({ id: v.id, stock: v.stock }))}>
-        <AddToCart slug="dau-goi" variations={VARIATIONS} />
+      <PdpSelectionProvider initialId="v1" variations={variations.map((v) => ({ id: v.id, stock: v.stock }))}>
+        <AddToCart slug="dau-goi" variations={variations} />
         <Probe />
       </PdpSelectionProvider>,
     );
@@ -720,6 +720,15 @@ describe('AddToCart — link chia sẻ ?v= và tồn kho thật', () => {
     expect(shared!.sharedPick.current).toBeNull();
     expect(container.querySelector('button[aria-pressed="true"]')!.textContent).toContain('250ml');
     expect(shared!.buyable).toBe(true);
+  });
+
+  it('trang ISR còn ghi phân loại của link hết hàng, tồn thật đã có hàng lại: mở đúng phân loại của link', async () => {
+    openedFrom('?v=v2');
+    mocks.getProductStock.mockResolvedValue({ v1: 5, v2: 9 });
+    const { container } = mountWithLink([VARIATIONS[0]!, { ...VARIATIONS[1]!, stock: 0 }]);
+    await flush();
+    expect(shared!.selectedId).toBe('v2');
+    expect(container.querySelector('button[aria-pressed="true"]')!.textContent).toContain('500ml');
   });
 
   it('khách tự chọn phân loại khác trước khi tồn thật về: không bị đổi lại', async () => {

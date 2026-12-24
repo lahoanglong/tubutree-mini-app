@@ -84,7 +84,9 @@ for (const vp of [{ width: 375, height: 812 }, { width: 1280, height: 800 }]) {
       const [other, target] = [p.variations[0]!, p.variations[p.variations.length - 1]!];
       await open(page, api, p, `?v=${target.id}`, { flashOn: target });
       await expect(pressedChip(page)).toContainText(target.name);
-      await expect(page.getByTestId('flash-price-bar')).toContainText(vnd(FLASH_PRICE));
+      const flashPrice = page.getByTestId(vp.width >= 1024 ? 'pdp-flash-price-value' : 'flash-price-bar');
+      await expect(flashPrice).toBeVisible();
+      await expect(flashPrice).toContainText(vnd(FLASH_PRICE));
       await open(page, api, p, `?v=${other.id}`, { flashOn: target });
       await expect(pressedChip(page)).toContainText(other.name);
       await expect(page.getByTestId('pdp-price')).toHaveText(vnd(priceOf(other)));
