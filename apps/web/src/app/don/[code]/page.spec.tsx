@@ -100,6 +100,43 @@ describe('/don/[code] theo dõi đơn không đăng nhập', () => {
     expect(off.textContent).not.toContain('Nhận tin và theo dõi đơn');
   });
 
+  it.each([
+    ['WAITING_CALL', 'Đang chờ hoàn tiền', 'gọi số điện thoại đặt hàng'],
+    ['WAITING_CHOICE', 'Đang chờ hoàn tiền', 'chọn nơi nhận tiền'],
+    ['SENDING', 'Đang hoàn tiền', 'đang chuyển tiền'],
+    ['DONE', 'Đã hoàn tiền', 'đã chuyển khoản'],
+    ['DONE_WALLET', 'Đã hoàn tiền', 'Ví Tubu'],
+  ])('đơn đã huỷ, khoản hoàn %s: nói rõ trạng thái và cách liên hệ, không in số tiền hoàn; chỉ một chỗ nhắn Zalo', async (refundStatus, title, line) => {
+    m.track.mockResolvedValue({ ...ORDER, status: 'CANCELLED', refundStatus });
+    const c = (await mount()).container;
+    const block = c.querySelector('[data-testid="guest-order-refund"]')!;
+    expect(block.textContent).toContain(title);
+    expect(block.textContent).toContain(line);
+    expect(block.textContent).not.toMatch(/\d[\d.]*\s*đ/);
+    expect(block.querySelector('a[href="tel:0901234567"]')).not.toBeNull();
+    expect(c.querySelectorAll('[data-testid="guest-support-zalo"]')).toHaveLength(1);
+    expect(block.querySelector('[data-testid="guest-support-zalo"]')).not.toBeNull();
+  });
+
+  it('không có khoản hoàn, hoặc API cũ không trả: không có khối hoàn tiền, khối hỗ trợ như cũ', async () => {
+    m.track.mockResolvedValue({ ...ORDER, status: 'CANCELLED', refundStatus: null });
+    const c = (await mount()).container;
+    expect(c.querySelector('[data-testid="guest-order-refund"]')).toBeNull();
+    expect(c.querySelector('[data-testid="guest-return-cancel"]')).not.toBeNull();
+  });
+
+  it('chờ chuyển khoản: hạn trả và thời gian còn lại nằm cạnh nút mở mã QR; hết chờ tiền thì không còn', async () => {
+    const paymentDeadline = new Date(Date.now() + 40 * 60_000 + 20_000).toISOString();
+    m.track.mockResolvedValue({ ...ORDER, status: 'PENDING_PAYMENT', paymentMethod: 'BANK_TRANSFER', paymentDeadline });
+    const text = (await mount()).container.querySelector('[data-testid="guest-order-deadline"]')!.textContent!;
+    expect(text).toContain('Chuyển khoản trước');
+    expect(text).toContain('Còn 40 phút');
+    mounted.forEach((x) => x.unmount());
+    mounted = [];
+    m.track.mockResolvedValue({ ...ORDER, paymentDeadline: null });
+    expect((await mount()).container.querySelector('[data-testid="guest-order-deadline"]')).toBeNull();
+  });
+
   it('metadata: noindex và no-referrer ở chính layout của app/don', () => {
     expect(metadata.robots).toEqual({ index: false, follow: false });
     expect(metadata.referrer).toBe('no-referrer');

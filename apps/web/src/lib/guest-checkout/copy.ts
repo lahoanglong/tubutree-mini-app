@@ -79,6 +79,14 @@ export const GUEST_CHECKOUT_COPY = {
   supportZalo: 'Nhắn Zalo cho Tubu về đơn này',
   supportCopied: 'Đã chép “{text}”. Bạn dán vào khung chat Zalo nhé.',
   supportCopyFailed: 'Bạn nhắn kèm mã đơn {code} để Tubu tra nhanh nhé.',
+  refundWaitingTitle: 'Đang chờ hoàn tiền',
+  refundWaitingCall: 'Tubu Tree sẽ gọi số điện thoại đặt hàng để hỏi tài khoản nhận tiền. Bạn cũng có thể nhắn Tubu trước.',
+  refundWaitingChoice: 'Đăng nhập Zalo rồi mở Đơn của tôi để chọn nơi nhận tiền.',
+  refundSendingTitle: 'Đang hoàn tiền',
+  refundSending: 'Tubu Tree đang chuyển tiền về tài khoản bạn đã báo.',
+  refundDoneTitle: 'Đã hoàn tiền',
+  refundDone: 'Tubu Tree đã chuyển khoản. Chưa thấy tiền thì nhắn Tubu nhé.',
+  refundDoneWallet: 'Tiền đã vào Ví Tubu. Đăng nhập Zalo để xem, hoặc nhắn Tubu để được giúp.',
 } as const;
 
 export type GuestCopyKey = keyof typeof GUEST_CHECKOUT_COPY;
@@ -159,6 +167,14 @@ export const GUEST_CHECKOUT_COPY_BUDGET: Record<GuestCopyKey, number | null> = {
   supportZalo: 32,
   supportCopied: null,
   supportCopyFailed: null,
+  refundWaitingTitle: 24,
+  refundWaitingCall: null,
+  refundWaitingChoice: null,
+  refundSendingTitle: 24,
+  refundSending: null,
+  refundDoneTitle: 24,
+  refundDone: null,
+  refundDoneWallet: null,
 };
 
 export function guestCopy(key: GuestCopyKey, vars: Record<string, string | number> = {}): string {

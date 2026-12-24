@@ -327,7 +327,7 @@ describe('OpsInboxService — mỗi nhóm việc chỉ thấy hàng đợi mình
   });
 
   it('KE_TOAN: hoàn tiền khách, thưởng đại lý đã duyệt chờ chi, VAT chờ xuất, gian hàng chờ lập phiếu, phiếu đối soát chờ chuyển, rút tiền đã duyệt chờ chi — không thấy rút tiền chờ DUYỆT (việc của ADMIN)', async () => {
-    expect(await keysFor(['KE_TOAN'])).toEqual(['bankTransferToConfirm', 'customerRefunds', 'dealerClaimsToPay', 'dealerCreditReported', 'dealerTransferToConfirm', 'invoicePending', 'merchantPayoutsPending', 'merchantToSettle', 'paymentUnlinked', 'payoutsToPay', 'wasteToCount', 'wasteUnmatched']);
+    expect(await keysFor(['KE_TOAN'])).toEqual(['bankTransferToConfirm', 'customerRefunds', 'dealerClaimsToPay', 'dealerCreditReported', 'dealerTransferToConfirm', 'invoicePending', 'merchantPayoutsPending', 'merchantToSettle', 'partnerTransferToConfirm', 'paymentUnlinked', 'payoutsToPay', 'wasteToCount', 'wasteUnmatched']);
   });
 
   it('CSKH, KHO và nhân viên chưa có nhóm giữ nguyên hàng đợi như trước', async () => {
@@ -347,7 +347,7 @@ describe('OpsInboxService — đổi rác (spec 13.2)', () => {
     const res = await svc.counts({ role: 'ADMIN' }, now);
 
     expect(keys(res)).toEqual([
-      'pancakeAttention', 'pancakeUnsynced', 'gomdonAttention', 'customerRefunds', 'paymentUnlinked', 'paymentUnlinkedClosed', 'returnsPending', 'returnsToReceive', 'bankTransferToConfirm', 'dealerTransferToConfirm', 'storefrontsPending', 'accountDeletionPending', 'shiftsPending', 'productsMissingImage', 'productsUncategorized', 'merchantOverdue', 'merchantProducts',
+      'pancakeAttention', 'pancakeUnsynced', 'gomdonAttention', 'customerRefunds', 'paymentUnlinked', 'paymentUnlinkedClosed', 'returnsPending', 'returnsToReceive', 'partnerTransferToConfirm', 'bankTransferToConfirm', 'dealerTransferToConfirm', 'storefrontsPending', 'accountDeletionPending', 'shiftsPending', 'productsMissingImage', 'productsUncategorized', 'merchantOverdue', 'merchantProducts',
       'consignmentPending', 'merchantToSettle', 'merchantPayoutsPending', 'dealerApplications', 'dealerClaims', 'dealerClaimsToPay', 'dealerCreditReported', 'payouts', 'payoutsToPay', 'communityReports', 'communityPending',
       'communityUnanswered', 'invoicePending', 'externalPoints', 'supportChatUnforwarded', 'zaloBridgeDown', 'wasteToCount', 'wasteUnmatched', 'wasteBlockedPending', 'wastePointsPending', 'wastePerksPending',
       'wasteTransitOverdue', 'wasteGiftOverdue', 'wasteOrderMismatch',
@@ -478,11 +478,16 @@ describe('OpsInboxService: hàng đợi đã có ở tab nhưng từng thiếu t
   const now = new Date('2026-10-28T03:00:00Z');
   const find = (res: { items: { key: string; count: number; hoursLeft?: number }[] }, key: string) => res.items.find((i) => i.key === key);
 
+  // Đơn hoa chuyển khoản trước có hàng đợi riêng nên không nằm trong hàng đơn lẻ chờ tiền.
+  const RETAIL_TRANSFER = {
+    type: 'RETAIL', status: 'PENDING_PAYMENT', paymentStatus: 'UNPAID', paymentMethod: 'BANK_TRANSFER', NOT: { fulfiller: 'MERCHANT', paymentHoldUntil: { not: null } },
+  };
+
   const withMocks = (over: { bank?: number; oldest?: Date | null; dealerBank?: number; dealerOldest?: Date | null; stores?: number; reports?: number; noImage?: number; uncategorized?: number }) => {
     const base = build({ config: { 'orders.pending_payment_ttl_hours': 24, 'orders.dealer_pending_payment_ttl_hours': 72 } });
     const prisma = (base.svc as unknown as { prisma: Record<string, any> }).prisma;
-    prisma.order.count.mockImplementation((a?: { where?: { paymentMethod?: string; type?: string } }) =>
-      Promise.resolve(a?.where?.paymentMethod === 'BANK_TRANSFER' ? (a.where.type === 'DEALER' ? (over.dealerBank ?? 0) : (over.bank ?? 0)) : 0),
+    prisma.order.count.mockImplementation((a?: { where?: { paymentMethod?: string; type?: string; fulfiller?: string } }) =>
+      Promise.resolve(a?.where?.paymentMethod === 'BANK_TRANSFER' && a.where.fulfiller !== 'MERCHANT' ? (a.where.type === 'DEALER' ? (over.dealerBank ?? 0) : (over.bank ?? 0)) : 0),
     );
     prisma.order.findFirst.mockImplementation((a?: { where?: { type?: string } }) => {
       const at = a?.where?.type === 'DEALER' ? over.dealerOldest : over.oldest;
@@ -502,7 +507,7 @@ describe('OpsInboxService: hàng đợi đã có ở tab nhưng từng thiếu t
     const res = await svc.counts({ role: 'ADMIN' }, now);
 
     expect(find(res, 'bankTransferToConfirm')).toEqual({ key: 'bankTransferToConfirm', count: 2, hoursLeft: 7, oldestAt: '2026-10-27T10:00:00.000Z' });
-    expect(prisma.order.count).toHaveBeenCalledWith({ where: { type: 'RETAIL', status: 'PENDING_PAYMENT', paymentStatus: 'UNPAID', paymentMethod: 'BANK_TRANSFER' } });
+    expect(prisma.order.count).toHaveBeenCalledWith({ where: RETAIL_TRANSFER });
     const kt = await svc.counts({ role: 'STAFF', staffPermissions: ['KE_TOAN'] }, now);
     expect(find(kt, 'bankTransferToConfirm')?.count).toBe(2);
     const kho = await svc.counts({ role: 'STAFF', staffPermissions: ['KHO'] }, now);
@@ -512,7 +517,7 @@ describe('OpsInboxService: hàng đợi đã có ở tab nhưng từng thiếu t
   it('bankTransferToConfirm: hạn tự huỷ chỉ tính đơn mà cron có thể huỷ (autoCancelBlockedAt rỗng)', async () => {
     const { svc, prisma } = withMocks({ bank: 2, oldest: new Date('2026-10-27T10:00:00Z') });
     await svc.counts({ role: 'ADMIN' }, now);
-    expect(prisma.order.findFirst.mock.calls[0][0].where).toEqual({ type: 'RETAIL', status: 'PENDING_PAYMENT', paymentStatus: 'UNPAID', paymentMethod: 'BANK_TRANSFER', autoCancelBlockedAt: null });
+    expect(prisma.order.findFirst.mock.calls[0][0].where).toEqual({ ...RETAIL_TRANSFER, autoCancelBlockedAt: null });
   });
 
   it('bankTransferToConfirm: đơn đã quá hạn chờ thì hoursLeft = 0, không âm; không có đơn thì không có hoursLeft', async () => {
@@ -520,6 +525,25 @@ describe('OpsInboxService: hàng đợi đã có ở tab nhưng từng thiếu t
     expect(find(late, 'bankTransferToConfirm')?.hoursLeft).toBe(0);
     const none = await withMocks({ bank: 0 }).svc.counts({ role: 'ADMIN' }, now);
     expect(find(none, 'bankTransferToConfirm')).toEqual({ key: 'bankTransferToConfirm', count: 0 });
+  });
+
+  it('partnerTransferToConfirm: đơn hoa trả trước đếm riêng, kèm mốc tự huỷ của đơn gấp nhất; thẻ chuyển khoản thường không đếm lại', async () => {
+    const { svc, prisma } = withMocks({});
+    const partner = (w?: any) => w?.fulfiller === 'MERCHANT';
+    prisma.order.count.mockImplementation((a?: any) => Promise.resolve(partner(a?.where) ? 2 : 0));
+    prisma.order.findFirst.mockImplementation((a?: any) => Promise.resolve(partner(a?.where) ? { createdAt: new Date('2026-10-27T10:00:00Z') } : null));
+    const row = (hold: string, over = {}) => ({
+      ...RETAIL_TRANSFER, fulfiller: 'MERCHANT', createdAt: new Date('2026-10-27T10:00:00Z'), paymentHoldUntil: new Date(hold), autoCancelBlockedAt: null, paymentUnlinkedAt: null, ...over,
+    });
+    // Đơn hạn 02:00 đang bị giữ, hệ thống không tự huỷ: không được lấy làm mốc gấp nhất.
+    prisma.order.findMany = jest.fn().mockResolvedValue([row('2026-10-28T02:00:00Z', { autoCancelBlockedAt: now }), row('2026-10-28T03:10:00Z')]);
+    const res = await svc.counts({ role: 'STAFF', staffPermissions: ['KE_TOAN'] }, now);
+    expect(find(res, 'partnerTransferToConfirm')).toEqual({
+      key: 'partnerTransferToConfirm', count: 2, hoursLeft: 1, dueAt: '2026-10-28T03:40:00.000Z', oldestAt: '2026-10-27T10:00:00.000Z',
+    });
+    expect(find(res, 'bankTransferToConfirm')?.count).toBe(0);
+    expect(prisma.order.count).toHaveBeenCalledWith({ where: RETAIL_TRANSFER });
+    expect(find(await svc.counts({ role: 'STAFF', staffPermissions: ['KHO'] }, now), 'partnerTransferToConfirm')).toBeUndefined();
   });
 
   it('dealerTransferToConfirm: chỉ đếm đơn đại lý chuyển khoản chưa trả; giờ còn lại theo TTL đại lý (72 giờ), không theo TTL đơn lẻ', async () => {

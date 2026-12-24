@@ -735,7 +735,7 @@ export class OrdersService {
     if (refund?.to === 'BANK' && (bank || refund.awaitingDestination)) {
       await announceBankRefund(
         { prisma: this.prisma, notifications: this.notifications, logger: this.logger },
-        { orderCode: code, amount: refund.amount, userId, ...(bank ?? { bankName: null, bankAccountNo: null }) },
+        { orderCode: code, amount: refund.amount, userId, guestPhone: order.guestPhone, ...(bank ?? { bankName: null, bankAccountNo: null }) },
         { notifyCustomer: false },
       );
     }

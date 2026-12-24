@@ -2,6 +2,7 @@
 
 import type { AdminOrder, OrderOpsCounts } from '@/lib/admin-client';
 import { formatDateTime } from '@/lib/format-date';
+import { useRemaining } from '@/lib/use-remaining';
 import { ToneBadge } from './ui';
 
 /** Ô KPI đầu tab Đơn hàng: mỗi ô là một bộ lọc nhanh, bấm lần nữa để tắt. */
@@ -112,6 +113,15 @@ function OrderPaymentReminders({ order: o }: { order: AdminOrder }) {
  */
 export function OrderPaymentDeadline({ order: o, now = Date.now() }: { order: AdminOrder; now?: number }) {
   const reminders = o.status === 'PENDING_PAYMENT' ? <OrderPaymentReminders order={o} /> : null;
+  const partnerDeadline = o.autoCancelAt === undefined ? null : (o.paymentHoldUntil ?? o.paymentDeadline);
+  if (partnerDeadline) {
+    return (
+      <>
+        <PartnerDeadlineLine deadline={partnerDeadline} autoCancelAt={o.autoCancelAt ?? null} />
+        {reminders}
+      </>
+    );
+  }
   if (!o.paymentDeadline) return reminders;
   const overdue = Date.parse(o.paymentDeadline) <= now;
   return (
@@ -121,6 +131,22 @@ export function OrderPaymentDeadline({ order: o, now = Date.now() }: { order: Ad
       </span>
       {reminders}
     </>
+  );
+}
+
+/** Hạn của đơn hoa chuyển khoản trước, đếm ngược: còn hạn đếm tới hạn khách trả, quá hạn đếm tới lúc hệ thống tự huỷ. */
+function PartnerDeadlineLine({ deadline, autoCancelAt }: { deadline: string; autoCancelAt: string | null }) {
+  const toDeadline = useRemaining(deadline);
+  const toCancel = useRemaining(autoCancelAt);
+  const cancelText = !autoCancelAt
+    ? 'Hệ thống không tự huỷ, cần xem đơn'
+    : toCancel.expired
+      ? 'Hệ thống sắp tự huỷ'
+      : toCancel.text.replace(/^Còn /, 'Tự huỷ sau ');
+  return (
+    <span data-payment-deadline className={`block text-[11px] font-medium tabular-nums ${toDeadline.expired ? 'text-danger-fg' : 'text-stone-600'}`}>
+      {toDeadline.expired ? `Quá hạn CK từ ${formatDateTime(deadline)} · ${cancelText}` : `Hạn CK ${formatDateTime(deadline)} · ${toDeadline.text}`}
+    </span>
   );
 }
 

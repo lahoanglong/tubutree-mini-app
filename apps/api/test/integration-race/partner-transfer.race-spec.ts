@@ -1,5 +1,7 @@
-import { randomInt } from 'node:crypto';
-import { HttpException } from '@nestjs/common';
+import { randomBytes, randomInt } from 'node:crypto';
+import { HttpException, ValidationPipe } from '@nestjs/common';
+import type { ConfigService } from '@nestjs/config';
+import { JwtService } from '@nestjs/jwt';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { FLOWER_STOREFRONT_SLUG, FLOWER_ZONE_FLAG } from '@tubutree/shared-types';
 import { PrismaModule } from '../../src/prisma/prisma.module';
@@ -29,12 +31,19 @@ import { OrderStatusService } from '../../src/modules/orders/order-status.servic
 import { CustomerRefundsService } from '../../src/modules/orders/customer-refunds.service';
 import { moveAccountRows } from '../../src/modules/auth/account-merge-core';
 import { OrdersService } from '../../src/modules/orders/orders.service';
-import { PendingPaymentExpiryCron } from '../../src/modules/orders/pending-payment-expiry.cron';
+import { ORDER_PAYMENT_REMINDER_TEMPLATE, PendingPaymentExpiryCron } from '../../src/modules/orders/pending-payment-expiry.cron';
 import { FLASH_HOLD_BANK_TRANSFER_GRACE_MS } from '../../src/modules/orders/pending-payment-ttl';
 import { AdminService } from '../../src/modules/admin/admin.service';
 import { MerchantFulfilmentService } from '../../src/modules/merchant/merchant-fulfilment.service';
 import { buildFlowerReconciliation } from '../../src/modules/flower-partner/flower-reconcile';
-import { createUser, pinConfig, randCode, setConfig, warmPool } from './helpers';
+import { AuthService } from '../../src/modules/auth/auth.service';
+import { RbacService } from '../../src/modules/staff/rbac/rbac.service';
+import { BankTransferService } from '../../src/modules/integrations/payment/bank-transfer.service';
+import { GuestCheckoutService } from '../../src/modules/checkout/guest/guest-checkout.service';
+import { WEB_GUEST_CHECKOUT_ENABLED_KEY } from '../../src/modules/checkout/guest/guest-checkout.config';
+import { GuestPlaceOrderDto } from '../../src/modules/checkout/guest/dto/guest-checkout.dto';
+import type { Env } from '../../src/config/env.validation';
+import { createUser, pinConfig, randCode, setConfig, uniquePhone, warmPool } from './helpers';
 
 const FLAG = 'checkout.partner_transfer_enabled';
 const SLUGS = 'checkout.partner_transfer_slugs';
@@ -54,6 +63,7 @@ describe('Chuyển khoản trước cho đơn hoa (real Postgres)', () => {
   let admin: AdminService;
   let fulfilment: MerchantFulfilmentService;
   let cron: PendingPaymentExpiryCron;
+  let guest: GuestCheckoutService;
   let store: { id: string; ownerUserId: string };
   let otherStore: { id: string; ownerUserId: string };
   let adminId = '';
@@ -88,6 +98,13 @@ describe('Chuyển khoản trước cho đơn hoa (real Postgres)', () => {
     fulfilment = new MerchantFulfilmentService(prisma, status, notifications, config);
     admin = new AdminService(prisma, config, loyalty, affiliate, notifications, reversal, status, {} as never, {} as never, {} as never, fulfilment);
     cron = new PendingPaymentExpiryCron(prisma, config, status);
+    const cfg: Record<string, unknown> = { JWT_ACCESS_SECRET: 'it-secret-partner-transfer', JWT_ACCESS_TTL: '15m', JWT_REFRESH_TTL_DAYS: 30, JWT_REFRESH_REUSE_GRACE_SECONDS: 30 };
+    const env = { get: (k: string) => cfg[k] } as unknown as ConfigService<Env, true>;
+    const auth = new AuthService(prisma, new JwtService(), env, {} as never, new RbacService(prisma, fulfilment));
+    guest = new GuestCheckoutService(prisma, checkout, auth, new BankTransferService(prisma, config), config, moduleRef.get(AnalyticsEventsService), env, {} as never);
+    restores.push(await pinConfig(prisma, WEB_GUEST_CHECKOUT_ENABLED_KEY, true));
+    restores.push(await pinConfig(prisma, 'payment.bank_bin', '970436'));
+    restores.push(await pinConfig(prisma, 'payment.bank_account_no', '1234567890'));
 
     adminId = (await createUser(prisma, { role: 'ADMIN' })).id;
     store = await shop(FLOWER_STOREFRONT_SLUG);
@@ -290,6 +307,81 @@ describe('Chuyển khoản trước cho đơn hoa (real Postgres)', () => {
     await cron.expireFlashHolds(new Date(order.paymentHoldUntil!.getTime() + FLASH_HOLD_BANK_TRANSFER_GRACE_MS + 1_000));
     await admin.confirmOrderPayment(adminId, order.id);
     expect(await refunds(order.id)).toEqual([expect.objectContaining({ kind: 'LATE_PAYMENT', amount: 680_000, status: 'PENDING', phone: '0912345678' })]);
+  });
+
+  describe('khách chưa đăng nhập, từ đặt tới nhận lại tiền (service đặt đơn khách vãng lai và trang QR là bản thật)', () => {
+    const key = () => randomBytes(32).toString('base64url');
+
+    async function guestPlaced() {
+      const phone = uniquePhone();
+      const trackingKey = key();
+      const variationId = await variation(650_000, store.id);
+      const address = { recipient: 'Khach IT', phone, province: 'TP. Ho Chi Minh', provinceCode: '84_VN79', district: '', districtCode: '', ward: 'Phuong Ben Nghe', wardCode: '84_VN79_IT', street: '1 IT' };
+      const body = { lines: [{ variationId, quantity: 1 }], address, paymentMethod: 'BANK_TRANSFER', trackingKey, fillMs: 20_000, flower: flower() };
+      const dto = (await new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }).transform(body, { type: 'body', metatype: GuestPlaceOrderDto })) as GuestPlaceOrderDto;
+      const meta = { deviceId: `w_${randomBytes(24).toString('base64url')}`, ip: `10.9.${randomInt(0, 250)}.${randomInt(0, 250)}` };
+      const { code } = await guest.placeOrder(meta, dto, `itpt-${randCode(16)}`);
+      return { phone, trackingKey, order: await prisma.order.findUniqueOrThrow({ where: { code } }) };
+    }
+
+    it('đặt, xem hạn trả, trả đủ, tiệm huỷ, Tubu gọi rồi chuyển khoản lại: mỗi bước trang theo dõi nói đúng và không lộ SĐT hay tài khoản', async () => {
+      const { phone, trackingKey, order } = await guestPlaced();
+      const track = () => guest.track(order.code, trackingKey);
+      expect(order).toMatchObject({ status: 'PENDING_PAYMENT', paymentStatus: 'UNPAID', fulfiller: 'MERCHANT', guestPhone: phone, total: 680_000 });
+      expect(await track()).toMatchObject({ status: 'PENDING_PAYMENT', refundStatus: null, paymentDeadline: order.paymentHoldUntil!.toISOString() });
+      expect(await guest.bankQr(order.code, trackingKey)).toMatchObject({ memo: order.code, paymentDeadline: order.paymentHoldUntil!.toISOString() });
+      expect(told(store.ownerUserId, 'MERCHANT_ORDER_NEW')).toHaveLength(0);
+
+      await admin.confirmOrderPayment(adminId, order.id, { amount: 680_000 });
+      expect(await track()).toMatchObject({ status: 'CONFIRMED', paymentStatus: 'PAID', refundStatus: null, paymentDeadline: null });
+      expect(told(store.ownerUserId, 'MERCHANT_ORDER_NEW')).toHaveLength(1);
+
+      await fulfilment.cancel(store.ownerUserId, order.id, 'Hết hoa');
+      expect(await track()).toMatchObject({ status: 'CANCELLED', refundStatus: 'WAITING_CALL' });
+      const alert = notify.mock.calls.find((c) => c[1] === 'OPS_REFUND_ALERT' && c[2].order_code === order.code)!;
+      expect(alert[2].message).toContain('phải gọi khách hỏi tài khoản nhận');
+
+      const queue = new CustomerRefundsService(prisma);
+      const row = (await queue.list('OPEN', 1, 20, undefined, { q: order.code })).data[0]!;
+      expect(row).toMatchObject({ mustCall: true, phone, amount: 680_000 });
+      await queue.claim(adminId, row.id, { bankName: 'Vietcombank', accountNumber: '0099887766', accountName: 'KHACH IT' });
+      expect((await track()).refundStatus).toBe('SENDING');
+      await queue.markPaid(adminId, row.id, { bankRef: `FT${randCode(10)}` });
+      const done = await track();
+      expect(done.refundStatus).toBe('DONE');
+      const shown = JSON.stringify(done);
+      for (const secret of [phone, '0099887766', 'KHACH IT', 'Vietcombank', row.id]) expect(shown).not.toContain(secret);
+      expect(await refunds(order.id)).toHaveLength(1);
+      expect(await walletOf(order.userId)).toBe(0);
+    });
+
+    it('không trả đúng hạn: đơn tự huỷ, trang không hứa hoàn; tiền về sau thì trang báo đang chờ hoàn', async () => {
+      const { trackingKey, order } = await guestPlaced();
+      await cron.expireFlashHolds(new Date(order.paymentHoldUntil!.getTime() + FLASH_HOLD_BANK_TRANSFER_GRACE_MS + 1_000));
+      expect(await guest.track(order.code, trackingKey)).toMatchObject({ status: 'CANCELLED', refundStatus: null, paymentDeadline: null });
+      await admin.confirmOrderPayment(adminId, order.id);
+      expect((await guest.track(order.code, trackingKey)).refundStatus).toBe('WAITING_CALL');
+    });
+  });
+
+  it('nhắc trước hạn: khách có tài khoản được nhắc đúng một lần', async () => {
+    const { order, userId } = await placed();
+    const real = new NotificationsService(prisma, {} as never, moduleRef.get(AnalyticsEventsService));
+    const reminder = new PendingPaymentExpiryCron(prisma, config, {} as never, real);
+    await prisma.notificationTemplate.upsert({
+      where: { code: ORDER_PAYMENT_REMINDER_TEMPLATE },
+      create: { id: 'nt-order-payment-reminder', code: ORDER_PAYMENT_REMINDER_TEMPLATE, channel: 'INAPP', bodyTemplate: '{{order_code}} {{deadline}}' },
+      update: {},
+    });
+    const hold = order.paymentHoldUntil!.getTime();
+    // Đơn đặt từ hôm trước để cả ba mốc đều đã qua nửa thời gian chờ, bất kể test chạy giờ nào.
+    await prisma.order.update({ where: { id: order.id }, data: { createdAt: new Date(hold - 10 * HOUR) } });
+    const mine = () => prisma.notificationLog.count({ where: { userId, templateCode: ORDER_PAYMENT_REMINDER_TEMPLATE } });
+    await reminder.remindBeforeExpiry(new Date(hold - 90 * 60_000));
+    expect(await mine()).toBe(0);
+    await reminder.remindBeforeExpiry(new Date(hold - 50 * 60_000));
+    await reminder.remindBeforeExpiry(new Date(hold - 40 * 60_000));
+    expect(await mine()).toBe(1);
   });
 
   /** Lý do chặn từng cách trả ở báo giá và ở đặt đơn cho cùng một giỏ. */

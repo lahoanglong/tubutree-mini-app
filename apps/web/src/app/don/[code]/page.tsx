@@ -5,7 +5,8 @@ import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { Check, Copy } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { COD_SWITCH_DONE } from '@tubutree/app-core/bank-payment-copy';
+import type { GuestRefundStatus } from '@tubutree/shared-types';
+import { BANK_DEADLINE_LEAD, BANK_DEADLINE_TAIL, COD_SWITCH_DONE } from '@tubutree/app-core/bank-payment-copy';
 import { orderDeliveryEtaLabel } from '@tubutree/app-core/shipping-eta';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { CodSwitchAction } from '@/components/orders/cod-switch-action';
@@ -21,7 +22,7 @@ import { usePublicConfig } from '@/lib/use-public-config';
 import { ApiError } from '@/lib/client-api';
 import { copyText } from '@/lib/copy-text';
 import { actionErrorText } from '@/lib/error-text';
-import { formatDate } from '@/lib/format-date';
+import { formatDate, formatDateTime } from '@/lib/format-date';
 import { formatVnd } from '@/lib/format-vnd';
 import { ui } from '@/lib/guest-ui';
 import { customerPaymentMethodLabel, orderDetailHref, orderStatusLabel } from '@/lib/order-view';
@@ -33,7 +34,16 @@ import { guestOrderMilestones } from '@/lib/guest-checkout/milestones';
 import { guestBankHref, guestTrackHref, hashTrackingKey, savedGuestOrderKey } from '@/lib/guest-checkout/keys';
 import { useGuestCartFlag } from '@/lib/guest-cart/flag';
 import { addReorderLines, saveGuestReorderNote, type GuestReorderNote } from '@/lib/guest-cart/reorder';
-import { GuestReturnCancelNote, GuestSupportLink } from '../guest-support-link';
+import { useRemaining } from '@/lib/use-remaining';
+import { GuestHotlineLink, GuestReturnCancelNote, GuestSupportLink } from '../guest-support-link';
+
+const REFUND_COPY = {
+  WAITING_CALL: { title: 'refundWaitingTitle', body: 'refundWaitingCall' },
+  WAITING_CHOICE: { title: 'refundWaitingTitle', body: 'refundWaitingChoice' },
+  SENDING: { title: 'refundSendingTitle', body: 'refundSending' },
+  DONE: { title: 'refundDoneTitle', body: 'refundDone' },
+  DONE_WALLET: { title: 'refundDoneTitle', body: 'refundDoneWallet' },
+} as const satisfies Record<GuestRefundStatus, object>;
 
 function readCode(raw: string | undefined): string {
   try {
@@ -124,6 +134,8 @@ export default function GuestOrderPage() {
       return saved ? guestTrackHref(sib, saved) : `/don?ma=${encodeURIComponent(sib)}`;
     };
     const awaitingTransfer = o.paymentMethod === 'BANK_TRANSFER' && o.status === 'PENDING_PAYMENT' && o.paymentStatus !== 'PAID';
+    // Web cũ hơn API có thể nhận trạng thái chưa biết: bỏ khối, vẫn còn khối liên hệ cuối trang.
+    const refund = o.refundStatus ? REFUND_COPY[o.refundStatus] : undefined;
     // Mua lại vào giỏ khách: chỉ khi chưa đăng nhập (đã đăng nhập thì Mua lại nằm ở Đơn của tôi) và giỏ khách đang bật.
     const canReorder = (o.status === 'DELIVERED' || o.status === 'CANCELLED') && phase === 'guest' && guestCart.enabled;
     body = (
@@ -146,6 +158,7 @@ export default function GuestOrderPage() {
           <div className="mt-3">
             <OrderTimelineTracker steps={steps} layout="journey" />
           </div>
+          {awaitingTransfer && o.paymentDeadline && <TransferDeadline deadline={o.paymentDeadline} />}
           {awaitingTransfer && key && (
             <Link href={guestBankHref(o.code, key)} className={`mt-3 w-full ${ui.btnPrimary}`}>
               Mở mã QR chuyển khoản
@@ -170,6 +183,17 @@ export default function GuestOrderPage() {
           )}
           {canReorder && <GuestReorderButton code={o.code} trackingKey={key} />}
         </section>
+
+        {refund && (
+          <section data-testid="guest-order-refund" className={`p-4 ${ui.card} ${mini.band}`} aria-labelledby="guest-order-refund-title">
+            <h2 id="guest-order-refund-title" className={`${ui.sectionTitle} ${mini.sectionLabel}`}>
+              {guestCopy(refund.title)}
+            </h2>
+            <p className="mt-2 text-sm text-[color:var(--color-text-secondary)]">{guestCopy(refund.body)}</p>
+            <GuestHotlineLink testId="guest-order-refund-hotline" />
+            <GuestSupportLink code={o.code} className="mt-3" />
+          </section>
+        )}
 
         {o.zaloFriendCard && (
           <section data-testid="guest-order-zalo-friend" className={`p-4 ${ui.card} ${mini.band}`} aria-label="Zalo Tubu Tree">
@@ -238,13 +262,16 @@ export default function GuestOrderPage() {
           <p className="text-caption text-[color:var(--color-text-secondary)]">{guestCopy('placedNote')}</p>
         </section>
 
-        <section className={`p-4 ${ui.card} ${mini.band}`} aria-labelledby="guest-order-support">
-          <h2 id="guest-order-support" className={`${ui.sectionTitle} ${mini.sectionLabel}`}>
-            {fillCopy('support.title')}
-          </h2>
-          <GuestReturnCancelNote />
-          <GuestSupportLink code={o.code} className="mt-3" />
-        </section>
+        {/* Khối hoàn tiền đã có đúng nút nhắn và hotline này. */}
+        {!refund && (
+          <section className={`p-4 ${ui.card} ${mini.band}`} aria-labelledby="guest-order-support">
+            <h2 id="guest-order-support" className={`${ui.sectionTitle} ${mini.sectionLabel}`}>
+              {fillCopy('support.title')}
+            </h2>
+            <GuestReturnCancelNote />
+            <GuestSupportLink code={o.code} className="mt-3" />
+          </section>
+        )}
       </div>
     );
   }
@@ -254,6 +281,17 @@ export default function GuestOrderPage() {
       <PageHeader title={guestCopy('trackTitle')} />
       <div className="mt-2 pb-6 md:pb-0">{body}</div>
     </main>
+  );
+}
+
+/** Hạn chuyển khoản cạnh nút mở mã QR: khách vãng lai không có tin nhắc trong app nên phải thấy hạn ngay ở trang đơn. */
+function TransferDeadline({ deadline }: { deadline: string }) {
+  const remaining = useRemaining(deadline);
+  return (
+    <p data-testid="guest-order-deadline" className="mt-3 text-sm text-[color:var(--color-text-secondary)]">
+      {BANK_DEADLINE_LEAD} <b className="tabular-nums">{formatDateTime(deadline)}</b> {BANK_DEADLINE_TAIL}{' '}
+      <span className={remaining.expired ? 'font-semibold text-danger-fg' : 'font-semibold text-[color:var(--color-text-primary)]'}>{remaining.text}</span>
+    </p>
   );
 }
 

@@ -20,6 +20,8 @@ import { GUEST_ORDER_CLAIMED, type CodSwitchResultDTO, type GuestOrderLookupDTO,
 import { OrderCodSwitchService } from '../../orders/order-cod-switch.service';
 import { MssOrderEventRecorder } from '../../integrations/mss/mss-order-event.recorder';
 import { guestTrackExtras } from './guest-track-extras';
+import { guestRefundStatus } from './guest-refund-status';
+import { pendingPaymentDeadline } from '../../orders/pending-payment-ttl';
 import { zoneHcmHintOf } from '../zone-delivery-rules';
 import { orderZaloFriendCard } from '../../integrations/mss/order-zalo-friend-card';
 import { codSwitchEligible } from '../../orders/cod-switch';
@@ -451,7 +453,7 @@ export class GuestCheckoutService {
 
   private async viewOf({ order, statusTimes, closedAt }: Awaited<ReturnType<GuestCheckoutService['trackable']>>): Promise<GuestOrderTrackDTO> {
     const address = (order.shippingAddress ?? {}) as { ward?: unknown; province?: unknown };
-    const [items, siblings, codSwitchable, zaloFriendCard] = await Promise.all([
+    const [items, siblings, codSwitchable, zaloFriendCard, refundStatus, paymentDeadline] = await Promise.all([
       this.prisma.orderItem.findMany({ where: { orderId: order.id }, orderBy: { id: 'asc' } }),
       order.checkoutGroup
         ? this.prisma.order.findMany({
@@ -462,6 +464,8 @@ export class GuestCheckoutService {
         : Promise.resolve([]),
       readGuestCheckoutSettings(this.config).then((settings) => codSwitchEligible(this.prisma, order, settings.codMax)),
       orderZaloFriendCard(this.prisma, this.mssEvents?.gate(), order, 'order'),
+      this.refundStatusOf(order),
+      pendingPaymentDeadline(order, this.config),
     ]);
     return {
       code: order.code,
@@ -492,8 +496,15 @@ export class GuestCheckoutService {
       expiresAt: closedAt ? new Date(closedAt.getTime() + GUEST_TRACK_TTL_DAYS * DAY_MS).toISOString() : null,
       codSwitchable,
       zaloFriendCard,
+      refundStatus,
+      paymentDeadline,
       ...guestTrackExtras(order, items),
     };
+  }
+
+  private async refundStatusOf(order: { id: string; userId: string }) {
+    const rows = await this.prisma.orderCustomerRefund.findMany({ where: { orderId: order.id }, select: { method: true, status: true, bankAccountNo: true } });
+    return rows.length === 0 ? null : guestRefundStatus(rows, !(await this.claimedByAccount(order.userId)));
   }
 
   /**

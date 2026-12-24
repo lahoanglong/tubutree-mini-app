@@ -139,7 +139,10 @@ export function OrderExtraFilters({
       </div>
       {value.queue && (
         <p className="text-xs text-stone-500">
-          {value.queue === 'dealer_transfer_to_confirm' ? 'Đang xem đơn đại lý trả trước chưa nhận tiền' : 'Đang xem đơn lẻ chuyển khoản chưa nhận tiền'}, cũ nhất trước. Bấm Xoá bộ lọc để xem tất cả.
+          {value.queue === 'partner_transfer_to_confirm'
+            ? 'Đang xem đơn hoa chuyển khoản trước chưa nhận tiền, sắp hết hạn trước'
+            : `${value.queue === 'dealer_transfer_to_confirm' ? 'Đang xem đơn đại lý trả trước chưa nhận tiền' : 'Đang xem đơn lẻ chuyển khoản chưa nhận tiền'}, cũ nhất trước`}
+          . Bấm Xoá bộ lọc để xem tất cả.
         </p>
       )}
       {value.paymentUnlinked && (

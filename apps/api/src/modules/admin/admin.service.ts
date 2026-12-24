@@ -47,6 +47,7 @@ import { GOMDON_RECYCLING_TOGGLE_KEY } from '../integrations/gomdon/gomdon-confi
 import { computeWastePublicFlags } from '../waste-exchange/core/waste-public-config';
 import { findOverdueCancelledIds, latestCancellations, orderGuestSource } from './admin-order-ops';
 import { pendingPaymentDeadlines, readPendingPaymentTtlHours } from '../orders/pending-payment-ttl';
+import { isPartnerPrepaid, partnerAutoCancelAt } from '../orders/partner-prepaid';
 import { paymentUnlinkedHoldOverWhere } from '../orders/pending-payment-hold';
 import {
   ADMIN_SEARCH_USER_CAP,
@@ -1498,7 +1499,8 @@ export class AdminService {
     const [items, total] = await Promise.all([
       this.prisma.order.findMany({
         where,
-        orderBy: [{ createdAt: order }, { id: order }],
+        // Đơn hoa: hạn tính theo khung giao, đơn đặt sau vẫn có thể hết hạn trước nên xếp theo hạn.
+        orderBy: extra.queue === 'partner_transfer_to_confirm' ? [{ paymentHoldUntil: order }, { id: order }] : [{ createdAt: order }, { id: order }],
         ...skipTake(page, limit),
         include: {
           items: true,
@@ -1554,6 +1556,8 @@ export class AdminService {
       ),
       staffNoteViews(this.prisma, new Map(items.flatMap((o) => (o.staffNote ? [[o.id, o.staffNote] as const] : [])))),
     ]);
+    const partnerWaiting = (o: Parameters<typeof partnerAutoCancelAt>[0]) => isPartnerPrepaid(o) && o.status === 'PENDING_PAYMENT' && o.paymentStatus === 'UNPAID';
+    const partnerTtl = items.some(partnerWaiting) ? await readPendingPaymentTtlHours(this.config) : 0;
     // allowedTransitions/canConfirmPayment: web admin chỉ hiện nút API sẽ nhận (C-024) — cùng luật với
     // OrderStatusService.setStatus và confirmOrderPayment, không để UI tự đoán theo điều kiện cứng.
     const data = items.map(({ guestTokenHash: _token, guestIpHash: _ip, placedIpHash: _placedIp, user, ...o }) => {
@@ -1565,6 +1569,7 @@ export class AdminService {
         // Nguồn khách: đơn vãng lai (web không đăng nhập hay phiên `guest_`) và đơn vãng lai đã gộp vào tài khoản Zalo.
         guestSource: orderGuestSource({ guestPhone: o.guestPhone, user }),
         paymentDeadline: deadlines.get(o.id) ?? null,
+        ...(partnerWaiting(o) ? { autoCancelAt: partnerAutoCancelAt(o, partnerTtl)?.toISOString() ?? null } : {}),
         cancellation: cancellations.get(o.id) ?? null,
         // Ghi chú nội bộ CSKH cho kho (bảng order_staff_notes): tên người lưu kèm theo, chữ của người mua vẫn ở `note`.
         staffNote: staffNotes.get(o.id) ?? null,

@@ -233,6 +233,10 @@ export interface AdminOrder {
   guestSource?: 'guest' | 'merged' | null;
   /** Hạn chuyển khoản ghi cho khách (ISO), đúng mốc cron tự huỷ; null = đơn không chờ tiền hay hệ thống đã thôi tự huỷ. */
   paymentDeadline?: string | null;
+  /** Hạn khách trả của đơn giữ chỗ ngắn (Giờ vàng, đơn hoa chuyển khoản trước). */
+  paymentHoldUntil?: string | null;
+  /** Chỉ có ở đơn hoa chuyển khoản trước đang chờ tiền: lúc hệ thống tự huỷ (ISO); null = không tự huỷ, người trực phải xem. API cũ không trả. */
+  autoCancelAt?: string | null;
   /** Lần huỷ mới nhất của đơn đã huỷ: lý do, ai huỷ, lúc huỷ (cũng là lúc nhả giữ kho). */
   cancellation?: AdminOrderCancellation | null;
   /** Số tin MSS đã nhắc khách chuyển khoản (webhook payment_rescue, hợp đồng W4-02); null/vắng = MSS chưa báo. */
@@ -637,11 +641,11 @@ export type OrderKind = 'retail' | 'ctv' | 'dealer' | 'ctv_assisted' | 'storefro
 export type OrderPaymentFilter = 'UNPAID' | 'PAID' | 'REFUNDED' | 'FAILED';
 export type OrderListPlatform = 'miniapp' | 'web';
 /**
- * Hàng đợi của hộp việc và ô KPI đầu tab, đúng điều kiện của số đếm: chờ chuyển khoản (lẻ / đại lý), và đơn lẻ chuyển khoản hệ thống
- * tự huỷ vì quá hạn thanh toán.
+ * Hàng đợi của hộp việc và ô KPI đầu tab, đúng điều kiện của số đếm: chờ chuyển khoản (lẻ / đơn hoa trả trước / đại lý), và đơn lẻ chuyển khoản
+ * hệ thống tự huỷ vì quá hạn thanh toán.
  */
-export type OrderQueue = 'bank_transfer_to_confirm' | 'dealer_transfer_to_confirm' | 'bank_transfer_overdue_cancelled';
-export const ORDER_QUEUE_VALUES: readonly OrderQueue[] = ['bank_transfer_to_confirm', 'dealer_transfer_to_confirm', 'bank_transfer_overdue_cancelled'];
+export type OrderQueue = 'bank_transfer_to_confirm' | 'partner_transfer_to_confirm' | 'dealer_transfer_to_confirm' | 'bank_transfer_overdue_cancelled';
+export const ORDER_QUEUE_VALUES: readonly OrderQueue[] = ['bank_transfer_to_confirm', 'partner_transfer_to_confirm', 'dealer_transfer_to_confirm', 'bank_transfer_overdue_cancelled'];
 /** web = đơn khách vãng lai đặt trên web không đăng nhập (kể cả đơn đã gộp vào tài khoản Zalo). */
 export type OrderGuestFilter = 'web';
 /** Pancake báo đã thanh toán mà đơn chưa gắn đúng đơn Pancake: open = đơn còn mở (Kế toán đóng bằng "Đã nhận tiền"), closed = đơn đã huỷ/trả (ADMIN đóng). */
@@ -1808,6 +1812,8 @@ export interface AdminCustomerRefund {
   claimedAt?: string | null;
   /** Tên admin đang chuyển khoản — chỉ người này được xác nhận/trả về hàng chờ, admin khác phải tiếp quản kèm lý do. */
   claimedByName?: string | null;
+  /** Khách không tự chọn nơi nhận được (đặt không đăng nhập, khách cuối đơn CTV): phải có người gọi hỏi. API cũ chưa trả. */
+  mustCall?: boolean;
 }
 /** Admin khác người đang chuyển khoản: tiếp quản tường minh, lý do lưu vào lịch sử đơn (R3-MONEY-4). */
 export interface RefundTakeOver {
@@ -1816,9 +1822,12 @@ export interface RefundTakeOver {
 const takeOverBody = (t?: RefundTakeOver) => (t ? { takeOver: true, takeOverReason: t.takeOverReason.trim() } : {});
 /** Bộ lọc hàng đợi: một trạng thái, hoặc OPEN = mọi khoản còn việc (chờ đối soát + chờ chuyển khoản + đang chuyển khoản). */
 export type AdminCustomerRefundFilter = AdminCustomerRefundStatus | 'OPEN';
-/** `q`: mã đơn chính xác, SĐT hoặc tên khách. */
+/**
+ * `q`: mã đơn chính xác, SĐT hoặc tên khách. `callContacts`: tên nhân viên CSKH để nhờ gọi, chỉ có khi người xem bị che SĐT và trang có khoản
+ * phải gọi khách.
+ */
 export const listCustomerRefunds = (status?: AdminCustomerRefundFilter, page = 1, limit = 20, kind?: AdminCustomerRefundKind, q?: string) =>
-  apiFetch<Page<AdminCustomerRefund>>(
+  apiFetch<Page<AdminCustomerRefund> & { callContacts?: string[] }>(
     `/admin/customer-refunds?page=${page}&limit=${limit}${status ? `&status=${status}` : ''}${kind ? `&kind=${kind}` : ''}${q?.trim() ? `&q=${encodeURIComponent(q.trim())}` : ''}`,
   );
 const bankBody = (input: { bankName?: string; accountNumber?: string; accountName?: string }) =>
@@ -2249,6 +2258,7 @@ export type InboxKey =
   | 'supportChatUnforwarded'
   | 'zaloBridgeDown'
   | 'bankTransferToConfirm'
+  | 'partnerTransferToConfirm'
   | 'dealerTransferToConfirm'
   | 'storefrontsPending'
   | 'accountDeletionPending'
@@ -2263,6 +2273,8 @@ export interface OpsInbox {
     count: number;
     /** Hai thẻ chuyển khoản chờ tiền: giờ còn lại của đơn chờ lâu nhất trước khi tự huỷ. */
     hoursLeft?: number;
+    /** Thẻ đơn hoa chờ tiền: lúc đơn gấp nhất tự huỷ (ISO), để đếm ngược tới phút. */
+    dueAt?: string;
     /** Mốc của việc chờ lâu nhất trong thẻ (ISO); thẻ không có cột thời gian rõ thì không trả. */
     oldestAt?: string;
     /** Thẻ gồm nhiều phần (Tích điểm đơn sàn): số của từng phần, cộng lại bằng `count`. */

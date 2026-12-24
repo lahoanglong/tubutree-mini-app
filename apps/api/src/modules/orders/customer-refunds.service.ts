@@ -11,6 +11,7 @@ import { ATTENTION_COD_RETURN_UNVERIFIED, ATTENTION_PARTIAL_RETURN_HELD_REASONS,
 import { formatVnDateTime } from '../../common/vn-time';
 import { maskPhone } from '../../common/mask-pii';
 import { toLocalPhone } from '../../common/phone';
+import { isLiveGuestOwner } from '../checkout/guest/guest-track-link';
 import { findSearchUserIds, normalizeAdminOrderSearch, orderCodeVariants, userPhoneClauses } from '../admin/admin-order-filter';
 
 /** Khoản khách thấy ở chi tiết đơn (không lộ cột nội bộ như completedBy). */
@@ -39,6 +40,9 @@ export interface MyRefundView {
  * đã bỏ qua (DISMISSED) không phải tiền Tubu nợ khách.
  */
 const CUSTOMER_VISIBLE: CustomerRefundStatus[] = ['PENDING', 'PROCESSING', 'COMPLETED'];
+
+/** Số tên CSKH ghi trên khoản phải gọi khách: đủ để có người thay khi một người nghỉ, vẫn vừa một dòng ở 390px. */
+const CALL_CONTACTS_MAX = 3;
 
 /** Lý do tối thiểu khi admin bỏ qua một khoản chờ đối soát — khớp web admin. */
 const DISMISS_REASON_MIN = 5;
@@ -154,8 +158,11 @@ export class CustomerRefundsService {
       ? await this.prisma.order.findMany({ where: { id: { in: [...new Set(items.map((r) => r.orderId))] } }, select: { id: true, paymentMethod: true } })
       : [];
     const methodOf = new Map(orders.map((o) => [o.id, o.paymentMethod]));
+    const mustCall = await this.mustCallIds(items);
     const named = items.map((r) => ({
       ...r,
+      // Khách không tự chọn nơi nhận được: màn admin nói phải gọi, hoặc nhờ ai gọi nếu người xem không thấy SĐT.
+      mustCall: mustCall.has(r.id),
       // Màn admin nói đúng theo cách khách đã trả (Ví hoàn thẳng, đơn khác chờ khách chọn) và gộp hai việc kiểm khi khoản COD cũng có "hoàn tay".
       paymentMethod: methodOf.get(r.orderId) ?? null,
       handRefundPossible: r.status === 'UNVERIFIED' && r.kind === 'RETURN' && isCodReturnRef(r.refKey) && r.adminNote === COD_HAND_REFUND_NOTE,
@@ -163,6 +170,30 @@ export class CustomerRefundsService {
       completedByName: r.completedBy ? (names.get(r.completedBy) ?? null) : null,
     }));
     return paginated(named, page, limit, total);
+  }
+
+  /** Khoản còn chờ, chưa có tài khoản nhận, mà người nhận không có tài khoản Tubu để tự chọn: khách vãng lai hoặc khách cuối đơn CTV lên hộ. */
+  private async mustCallIds(
+    rows: { id: string; userId: string | null; phone: string | null; method: string; status: CustomerRefundStatus; bankAccountNo: string | null }[],
+  ): Promise<Set<string>> {
+    const waiting = rows.filter((r) => r.method === 'MANUAL_TRANSFER' && (r.status === 'PENDING' || r.status === 'PROCESSING') && !r.bankAccountNo && r.phone);
+    const ownerIds = [...new Set(waiting.flatMap((r) => (r.userId ? [r.userId] : [])))];
+    const owners = ownerIds.length
+      ? await this.prisma.user.findMany({ where: { id: { in: ownerIds } }, select: { id: true, phone: true, zaloId: true, mergedIntoId: true } })
+      : [];
+    const guests = new Set(owners.filter(isLiveGuestOwner).map((u) => u.id));
+    return new Set(waiting.filter((r) => r.userId === null || guests.has(r.userId)).map((r) => r.id));
+  }
+
+  /** Tên nhân viên CSKH đang làm (nhóm thấy SĐT khách và lo liên hệ khách) để người bị che SĐT biết nhờ ai gọi. Chỉ tên, không SĐT. */
+  async callContacts(): Promise<string[]> {
+    const staff = await this.prisma.user.findMany({
+      where: { role: 'STAFF', isBlocked: false, staffPermissions: { has: 'CSKH' } },
+      select: { fullName: true },
+      orderBy: { createdAt: 'asc' },
+      take: CALL_CONTACTS_MAX,
+    });
+    return staff.flatMap((s) => s.fullName?.trim() || []);
   }
 
   private async adminNames(ids: (string | null)[]): Promise<Map<string, string>> {
@@ -687,7 +718,7 @@ export class CustomerRefundsService {
       if (res.count === 0) throw new BadRequestException(await this.customerLostReason(id));
       await announceBankRefund(
         { prisma: this.prisma, notifications: this.notifications, logger: this.logger },
-        { orderCode: row.orderCode, amount: row.amount, userId, bankName: bank.bankName, bankAccountNo: bank.accountNumber },
+        { orderCode: row.orderCode, amount: row.amount, userId, guestPhone: null, bankName: bank.bankName, bankAccountNo: bank.accountNumber },
       );
     }
     const fresh = await this.prisma.orderCustomerRefund.findUniqueOrThrow({ where: { id }, select: MINE_SELECT });

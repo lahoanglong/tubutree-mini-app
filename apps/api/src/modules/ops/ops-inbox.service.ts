@@ -13,6 +13,7 @@ import {
   BANK_TRANSFER_TO_CONFIRM_WHERE,
   buildAdminOrderWhere,
   DEALER_TRANSFER_TO_CONFIRM_WHERE,
+  PARTNER_TRANSFER_TO_CONFIRM_WHERE,
   PAYMENT_UNLINKED_CLOSED_WHERE,
   PAYMENT_UNLINKED_OPEN_WHERE,
   pancakeUnsyncedWhere,
@@ -20,7 +21,8 @@ import {
 } from '../admin/admin-order-filter';
 import { OPEN_CUSTOMER_REFUND_STATUSES } from '../orders/refund-queue';
 import { countUnansweredQuestions, DEFAULT_UNANSWERED_ALERT_HOURS, UNANSWERED_ALERT_HOURS_KEY, unansweredCutoff } from '../feed/community-unanswered';
-import { FLASH_HOLD_BANK_TRANSFER_GRACE_MS, readDealerPendingPaymentTtlHours, readPendingPaymentTtlHours } from '../orders/pending-payment-ttl';
+import { PARTNER_AUTO_CANCEL_SELECT, partnerAutoCancelAt } from '../orders/partner-prepaid';
+import { DEFAULT_PENDING_PAYMENT_TTL_HOURS, FLASH_HOLD_BANK_TRANSFER_GRACE_MS, readDealerPendingPaymentTtlHours, readPendingPaymentTtlHours } from '../orders/pending-payment-ttl';
 import { isStorefrontApprovalRequired, STOREFRONT_PENDING_APPROVAL_WHERE } from '../storefront/storefront-config';
 import { SystemConfigService } from '../system-config/system-config.service';
 import { externalPointsAttentionParts } from '../external-points/external-points-attention';
@@ -72,6 +74,7 @@ export type InboxKey =
   | 'wasteGiftOverdue'
   | 'wasteOrderMismatch'
   | 'bankTransferToConfirm'
+  | 'partnerTransferToConfirm'
   | 'dealerTransferToConfirm'
   | 'storefrontsPending'
   | 'accountDeletionPending'
@@ -100,7 +103,11 @@ export const DEFAULT_STORES_TO_SETTLE_TTL_MS = 60_000;
 /** Lượt tính treo (DB không trả lời) không được giữ cache mãi: quá chừng này request sau bỏ lượt đó và tính lại. */
 const INFLIGHT_MAX_MS = 30_000;
 
-type InboxResult = { generatedAt: string; items: { key: InboxKey; count: number; hoursLeft?: number; oldestAt?: string; parts?: Record<string, number> }[] };
+/** Trần đơn hoa chờ tiền đọc cho một lần tính mốc gấp nhất; đơn hạn sớm đọc trước. */
+const PARTNER_DUE_SCAN_MAX = 500;
+const hoursUntil = (at: number, now: Date) => Math.max(0, Math.ceil((at - now.getTime()) / 3_600_000));
+
+type InboxResult = { generatedAt: string; items: { key: InboxKey; count: number; hoursLeft?: number; dueAt?: string; oldestAt?: string; parts?: Record<string, number> }[] };
 interface CacheEntry<T> {
   value: Promise<T>;
   /** Lúc lượt tính còn chạy là hạn tối đa của lượt đó (INFLIGHT_MAX_MS): các lượt gọi tới sau dùng chung, quá hạn thì tính lượt mới. */
@@ -116,6 +123,8 @@ interface InboxDef {
   count: () => Promise<number>;
   /** Giờ còn lại trước khi hệ thống tự huỷ việc này; chỉ hỏi khi `count` > 0. */
   hoursLeft?: () => Promise<number | undefined>;
+  /** Mốc tự huỷ của đơn gấp nhất, cho thẻ cần đếm tới phút; `hoursLeft` tính từ mốc này. Chỉ hỏi khi `count` > 0. */
+  dueAt?: () => Promise<Date | undefined>;
   /** Mốc của việc chờ lâu nhất (một findFirst sắp theo cột thời gian); chỉ hỏi khi `count` > 0. */
   oldest?: () => Promise<Date | null | undefined>;
   /** Các phần cộng nên số trên thẻ, để màn đích mở đúng phần có việc; chỉ hỏi khi `count` > 0 và dùng chung truy vấn với `count`. */
@@ -218,6 +227,14 @@ export class OpsInboxService {
                AND EXISTS (SELECT 1 FROM "return_request_items" i WHERE i."returnRequestId" = rr."id")`;
           return row?.n ?? 0;
         },
+      },
+      // Đơn hoa chuyển khoản trước: hạn chỉ vài giờ nên đếm riêng và trả mốc tự huỷ tới phút, để thẻ đếm ngược được.
+      {
+        key: 'partnerTransferToConfirm',
+        audience: ['KE_TOAN'],
+        count: () => p.order.count({ where: PARTNER_TRANSFER_TO_CONFIRM_WHERE }),
+        dueAt: () => this.partnerDueAt(),
+        oldest: async () => (await p.order.findFirst({ where: PARTNER_TRANSFER_TO_CONFIRM_WHERE, orderBy: { createdAt: 'asc' }, select: { createdAt: true } }))?.createdAt,
       },
       // Đơn chuyển khoản chờ kế toán bấm "Đã nhận tiền": quá hạn chờ thanh toán thì cron tự huỷ (pending-payment-expiry.cron), nên là việc gấp.
       {
@@ -347,7 +364,22 @@ export class OpsInboxService {
     const ttl = await readTtl(this.config);
     let dueAt = oldest.createdAt.getTime() + ttl * 3_600_000;
     if (flash?.paymentHoldUntil) dueAt = Math.min(dueAt, flash.paymentHoldUntil.getTime() + FLASH_HOLD_BANK_TRANSFER_GRACE_MS);
-    return Math.max(0, Math.ceil((dueAt - now.getTime()) / 3_600_000));
+    return hoursUntil(dueAt, now);
+  }
+
+  /** Mốc tự huỷ sớm nhất trong các đơn hoa chờ tiền; bỏ đơn hệ thống không tự huỷ. Đơn bị giữ có thể hạn sớm nhất nên phải tính trên cả hàng đợi. */
+  private async partnerDueAt(): Promise<Date | undefined> {
+    const [orders, ttl] = await Promise.all([
+      this.prisma.order.findMany({
+        where: PARTNER_TRANSFER_TO_CONFIRM_WHERE,
+        orderBy: { paymentHoldUntil: 'asc' },
+        take: PARTNER_DUE_SCAN_MAX,
+        select: PARTNER_AUTO_CANCEL_SELECT,
+      }),
+      this.config ? readPendingPaymentTtlHours(this.config) : DEFAULT_PENDING_PAYMENT_TTL_HOURS,
+    ]);
+    const due = orders.flatMap((o) => partnerAutoCancelAt(o, ttl)?.getTime() ?? []);
+    return due.length ? new Date(Math.min(...due)) : undefined;
   }
 
   async counts(viewer: InboxViewer, now = new Date()): Promise<InboxResult> {
@@ -369,18 +401,20 @@ export class OpsInboxService {
     // Mỗi hộp là một việc: đếm xong mới hỏi các phần phụ (tuần tự trong hộp) để tổng số truy vấn song song không vượt trần.
     const rows = await mapLimit(visible, INBOX_COUNT_CONCURRENCY, async (d) => {
       const count = await d.count();
-      if (count <= 0) return { d, count, hoursLeft: undefined, oldest: undefined, parts: undefined };
-      const hoursLeft = await d.hoursLeft?.();
+      if (count <= 0) return { d, count, hoursLeft: undefined, dueAt: undefined, oldest: undefined, parts: undefined };
+      const dueAt = await d.dueAt?.();
+      const hoursLeft = dueAt ? hoursUntil(dueAt.getTime(), now) : await d.hoursLeft?.();
       const oldest = await d.oldest?.();
       const parts = await d.parts?.();
-      return { d, count, hoursLeft, oldest, parts };
+      return { d, count, hoursLeft, dueAt, oldest, parts };
     });
     return {
       generatedAt: now.toISOString(),
-      items: rows.map(({ d, count, hoursLeft, oldest, parts }) => ({
+      items: rows.map(({ d, count, hoursLeft, dueAt, oldest, parts }) => ({
         key: d.key,
         count,
         ...(hoursLeft !== undefined ? { hoursLeft } : {}),
+        ...(dueAt ? { dueAt: dueAt.toISOString() } : {}),
         ...(oldest ? { oldestAt: oldest.toISOString() } : {}),
         ...(parts ? { parts } : {}),
       })),

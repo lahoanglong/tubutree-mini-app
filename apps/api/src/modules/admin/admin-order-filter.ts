@@ -129,16 +129,20 @@ export type OrderListPlatform = (typeof ORDER_LIST_PLATFORMS)[number];
 /**
  * Hàng đợi "Đơn chuyển khoản chờ xác nhận tiền" ở hộp việc: đúng bộ điều kiện của số đếm (đơn lẻ chuyển khoản chưa trả), để bấm vào
  * thẻ ra đúng bấy nhiêu đơn, không lẫn đơn ZaloPay, VNPay, ví hay đơn đại lý chưa trả. Đơn đại lý "Trả trước" có hàng đợi riêng vì
- * hạn tự huỷ khác (TTL đại lý) và người xác nhận tiền là kế toán đại lý.
+ * hạn tự huỷ khác (TTL đại lý) và người xác nhận tiền là kế toán đại lý. Đơn đối tác trả trước (đơn hoa, cùng dấu hiệu với `isPartnerPrepaid`)
+ * cũng tách riêng vì hạn chỉ vài giờ: mỗi đơn chờ tiền nằm ở đúng một hàng đợi.
  */
-export const ORDER_QUEUES = ['bank_transfer_to_confirm', 'dealer_transfer_to_confirm', 'bank_transfer_overdue_cancelled'] as const;
+export const ORDER_QUEUES = ['bank_transfer_to_confirm', 'partner_transfer_to_confirm', 'dealer_transfer_to_confirm', 'bank_transfer_overdue_cancelled'] as const;
 export type OrderQueue = (typeof ORDER_QUEUES)[number];
-export const BANK_TRANSFER_TO_CONFIRM_WHERE = {
+const RETAIL_TRANSFER_WAITING = {
   type: 'RETAIL',
   status: 'PENDING_PAYMENT',
   paymentStatus: 'UNPAID',
   paymentMethod: 'BANK_TRANSFER',
 } as const;
+const PARTNER_HOLD = { fulfiller: 'MERCHANT', paymentHoldUntil: { not: null } } as const;
+export const BANK_TRANSFER_TO_CONFIRM_WHERE = { ...RETAIL_TRANSFER_WAITING, NOT: PARTNER_HOLD } as const;
+export const PARTNER_TRANSFER_TO_CONFIRM_WHERE = { ...RETAIL_TRANSFER_WAITING, ...PARTNER_HOLD } as const;
 export const DEALER_TRANSFER_TO_CONFIRM_WHERE = {
   type: 'DEALER',
   status: 'PENDING_PAYMENT',
@@ -427,6 +431,7 @@ export function buildAdminOrderWhere(f: AdminOrderFilter): Prisma.OrderWhereInpu
   if (f.payment) and.push({ paymentStatus: f.payment });
   if (f.platform) and.push({ platform: f.platform });
   if (f.queue === 'bank_transfer_to_confirm') and.push(BANK_TRANSFER_TO_CONFIRM_WHERE);
+  else if (f.queue === 'partner_transfer_to_confirm') and.push(PARTNER_TRANSFER_TO_CONFIRM_WHERE);
   else if (f.queue === 'dealer_transfer_to_confirm') and.push(DEALER_TRANSFER_TO_CONFIRM_WHERE);
   else if (f.queue === 'bank_transfer_overdue_cancelled') and.push(BANK_TRANSFER_OVERDUE_CANCELLED_WHERE, { id: { in: f.overdueCancelledIds ?? [] } });
   if (f.guest === 'web') and.push(GUEST_WEB_ORDER_WHERE);
