@@ -369,6 +369,20 @@ describe('Đặt hàng không đăng nhập trên web (real Postgres)', () => {
       const o = await prisma.order.findUniqueOrThrow({ where: { code: placed.code } });
       expect({ source: o.firstTouchSource, campaign: o.firstTouchCampaign, at: o.firstTouchAt }).toEqual(want);
     });
+
+    it.each<[string, { source?: string; link?: string }, string | undefined]>([
+      ['còn chạm đầu cũ', { source: 'shopee', link: 'ban-zalo-khach-refill' }, 'ban-zalo-khach-refill'],
+      ['chạm đầu đã hết hạn', { link: 'ban-nhom-q7' }, 'ban-nhom-q7'],
+      ['link mang số điện thoại', { source: 'shopee', link: 'ban-zalo-0912345678' }, undefined],
+      ['không có link', { source: 'shopee' }, undefined],
+    ])('link gửi tay, %s: sự kiện đặt đơn ghi đúng link, chạm đầu trên đơn không đổi', async (_n, firstTouch, want) => {
+      const v = (await product(120_000)).variationId;
+      const placed = await guest.placeOrder({ deviceId: device(), ip: ip() }, placeDto([{ variationId: v, quantity: 1 }], uniquePhone(), { firstTouch }), idem());
+      const o = await prisma.order.findUniqueOrThrow({ where: { code: placed.code } });
+      const event = await prisma.analyticsEvent.findFirstOrThrow({ where: { eventName: 'order_placed', props: { path: ['orderId'], equals: o.id } } });
+      expect((event.props as Record<string, unknown>).sellerLink).toBe(want);
+      expect(o.firstTouchSource).toBe(firstTouch.source ?? null);
+    });
   });
 
   describe('đơn hoa La Vie Est Belle của khách vãng lai', () => {

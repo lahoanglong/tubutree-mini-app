@@ -20,6 +20,8 @@ const SOURCE_LABELS: Record<string, string> = {
   ctv: 'CTV giới thiệu',
   zalo_oa: 'Zalo OA',
   zalo: 'Zalo',
+  'zalo-nhom': 'Nhóm Zalo khách quen',
+  'the-hop-hang': 'Thẻ trong hộp hàng',
   google: 'Google',
   coccoc: 'Cốc Cốc',
   bing: 'Bing',
@@ -39,7 +41,7 @@ const SOURCE_LABELS: Record<string, string> = {
 };
 export const sourceLabel = (key: string): string => SOURCE_LABELS[key] ?? key;
 
-export const getFunnelBySource = (win: LaunchWatchWindow, by: FunnelSourceDimension) =>
+export const getFunnelBySource = (win: LaunchWatchWindow, by: FunnelSourceDimension | 'link') =>
   // wave-preflight-ignore mock-api-fallback: màn quản trị (ADMIN), không có trong Mini App và không nằm trong bộ e2e khách
   apiFetch<PurchaseFunnelBySourceDTO>(`/admin/analytics/funnel-by-source?window=${win}&by=${by}`);
 
