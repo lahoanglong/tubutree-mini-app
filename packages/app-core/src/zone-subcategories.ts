@@ -134,7 +134,8 @@ function countGroups<B extends string, X extends string>(
 ): Record<B, number> & Partial<Record<X, number>> {
   const n = new Map<string, number>();
   for (const p of items) { const k = groupOf(p); if (k) n.set(k, (n.get(k) ?? 0) + 1); }
-  const assigned = zone.map((p) => assignedGroup(p, [...base, ...extra])).filter((k) => k !== null);
+  const groups: { key: B | X }[] = [...base, ...extra];
+  const assigned = zone.map((p) => assignedGroup<B | X>(p, groups)).filter((k) => k !== null);
   const ready = zone.length > 0 && assigned.length / zone.length >= EXTRA_MIN_COVERAGE;
   const shownExtra = ready ? extra.filter((g) => assigned.filter((k) => k === g.key).length >= EXTRA_MIN_ITEMS) : [];
   return Object.fromEntries([...base, ...shownExtra].map((g) => [g.key, n.get(g.key) ?? 0])) as Record<B, number> & Partial<Record<X, number>>;
