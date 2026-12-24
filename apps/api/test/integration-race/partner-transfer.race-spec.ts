@@ -27,7 +27,7 @@ import { CashbackProviderRegistry } from '../../src/modules/cashback/providers/c
 import { OrderReversalService } from '../../src/modules/orders/order-reversal.service';
 import { OrderStatusService } from '../../src/modules/orders/order-status.service';
 import { deliveryConfirmDeadline } from '../../src/modules/orders/delivery-confirm-deadline';
-import { CustomerRefundsService }from '../../src/modules/orders/customer-refunds.service';
+import { CustomerRefundsService } from '../../src/modules/orders/customer-refunds.service';
 import { moveAccountRows } from '../../src/modules/auth/account-merge-core';
 import { OrdersService } from '../../src/modules/orders/orders.service';
 import { PendingPaymentExpiryCron } from '../../src/modules/orders/pending-payment-expiry.cron';
