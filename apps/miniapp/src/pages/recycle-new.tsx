@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { dropOffDayLimitText, itemQtyMax } from '@tubutree/app-core/waste-copy';
+import { dropOffDayLimitText, homePickupCopy, itemQtyMax } from '@tubutree/app-core/waste-copy';
 import { consentStillValid, WASTE_RULES_UPDATED_NOTE } from '@tubutree/app-core/waste-consent';
 import { sameProvince } from '@tubutree/app-core/waste-province';
 import { findGeoOption, geoOptionKey } from '@tubutree/app-core/geo-option';
@@ -15,7 +15,6 @@ import {
 import {
   homePickupCreateState,
   homePickupQuoteView,
-  homePickupSubmitLabel,
   homePickupUnavailableText,
 } from '@tubutree/app-core/recycle-home-pickup-view';
 import { Page, useLocation, useNavigate, useSnackbar } from 'zmp-ui';
@@ -857,11 +856,6 @@ export default function RecycleNewPage() {
               view={hpView}
               quoteErrorText={hp.quoteErrorText}
               onRetryQuote={hp.refetchQuote}
-              selectedPayment={hp.effective.payment ?? null}
-              onSelectPayment={(pay) => {
-                trackRecycleStep(pay === 'WALLET' ? 'fee_path_wallet' : 'fee_path_bank', 'HOME_PICKUP');
-                setHomePickup({ payment: pay });
-              }}
               onAttachNextOrder={
                 enabledMethods.includes('PICKUP')
                   ? () => {
@@ -961,7 +955,7 @@ export default function RecycleNewPage() {
       }
       primary={
         <Button fullWidth disabled={!canCreate} loading={create.isPending} onPress={() => create.mutate()}>
-          {selected === 'HOME_PICKUP' ? homePickupSubmitLabel(hpView, hp.effective.payment) : 'Tạo yêu cầu'}
+          {selected === 'HOME_PICKUP' ? homePickupCopy.createButton : 'Tạo yêu cầu'}
         </Button>
       }
     />,

@@ -88,6 +88,12 @@ describe('slaStateOf', () => {
     expect(r.state).toBeNull();
     expect(r.dueAt).toEqual(new Date(base.createdAt.getTime() + 48 * H));
   });
+  it('đơn COD khách xác nhận muộn: cả hạn nhận đơn lẫn hạn gửi hàng tính từ lúc xác nhận', () => {
+    const codConfirmedAt = new Date(NOW.getTime() - H);
+    const late = { ...base, createdAt: new Date(NOW.getTime() - 60 * H), codConfirmedAt };
+    expect(slaStateOf({ ...late, status: 'CONFIRMED' }, SLA, NOW)).toEqual({ state: null, dueAt: new Date(codConfirmedAt.getTime() + 24 * H) });
+    expect(slaStateOf({ ...late, status: 'PACKED', merchantAcceptedAt: NOW }, SLA, NOW)).toEqual({ state: null, dueAt: new Date(codConfirmedAt.getTime() + 48 * H) });
+  });
   it('đang giao quá 7 ngày → DELIVER_OVERDUE; đơn đã giao → không có hạn', () => {
     expect(slaStateOf({ ...base, status: 'SHIPPING', shippedAt: new Date(NOW.getTime() - 8 * 24 * H) }, SLA, NOW).state).toBe(
       'DELIVER_OVERDUE',

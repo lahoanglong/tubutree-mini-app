@@ -55,20 +55,20 @@ export async function expectShippingTracking(page: Page): Promise<void> {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1)).toBe(true);
 }
 
-/** Đơn chờ thanh toán: hạn trả và thời gian còn lại ở hero, nút chính "Thanh toán ngay", "Huỷ đơn" chỉ nằm trong menu. */
-export async function expectPendingPayment(page: Page): Promise<void> {
+/** Đơn còn chờ khách: hạn và thời gian còn lại ở hero, một nút chính, "Huỷ đơn" chỉ nằm trong menu. Web trả tiền, Mini App xác nhận đơn COD. */
+export async function expectPendingPayment(page: Page, { pay = 'Thanh toán ngay', by = 'Thanh toán trước', heading = 'Chờ thanh toán' } = {}): Promise<void> {
   const hero = page.getByTestId('status-hero');
   // W47: hero chỉ ba phần (mốc giờ, trạng thái, một câu mốc kế tiếp): câu "Đơn đang chờ bạn thanh toán." lặp trạng thái nên nhường chỗ cho hạn trả.
-  await expect(hero.getByRole('heading', { level: 2 })).toHaveText('Chờ thanh toán');
+  await expect(hero.getByRole('heading', { level: 2 })).toHaveText(heading);
   await expect(hero).not.toContainText('Đơn đang chờ bạn thanh toán.');
-  await expect(page.getByTestId('order-milestone')).toContainText(/Thanh toán trước \d{2}:\d{2} \d{2}\/\d{2}, còn 2 giờ \d+ phút/);
+  await expect(page.getByTestId('order-milestone')).toContainText(new RegExp(`${by} \\d{2}:\\d{2} \\d{2}/\\d{2}, còn 2 giờ \\d+ phút`));
 
-  await expect(shown(page, 'Thanh toán ngay')).toHaveCount(1);
+  await expect(shown(page, pay)).toHaveCount(1);
   await expect(page.getByRole('button', { name: 'Huỷ đơn' })).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Thêm thao tác' }).locator('visible=true').click();
   const menu = page.getByRole('group', { name: 'Thao tác với đơn' });
   await expect(menu).toBeVisible();
   await expect(menu).toContainText('Huỷ đơn');
-  await expect(menu).not.toContainText('Thanh toán ngay');
+  await expect(menu).not.toContainText(pay);
 }

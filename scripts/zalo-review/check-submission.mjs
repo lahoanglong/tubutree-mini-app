@@ -99,8 +99,8 @@ export const PAYMENT_HOSTS = [
   'dl.vietqr.io',
 ];
 
-/** Cách thanh toán Mini App được cho chọn ngày mở bán: đều trả trong app hoặc khi nhận hàng, không chuyển sang trang ngoài. */
-export const ALLOWED_PAYMENT_METHODS = ['COD', 'BANK_TRANSFER', 'WALLET'];
+/** Cách trả tiền Mini App được chào: đúng các cách xác nhận trong Checkout SDK của Zalo. Zalo từ chối bản có đơn phát sinh tiền ngoài SDK (23/12). */
+export const ALLOWED_PAYMENT_METHODS = ['COD'];
 /** Trang mua hàng của web: cổng web trong Mini App không được trỏ thẳng tới đây. */
 export const WEB_SHOPPING_PATHS = ['/thanh-toan', '/gio-hang'];
 /** Trang web có thanh toán đơn sỉ đại lý (PO A3): Mini App chỉ cho chép link sang trình duyệt, không mở trong webview Zalo. */

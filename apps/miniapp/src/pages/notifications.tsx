@@ -39,6 +39,7 @@ import { EmptyState, ErrorState } from '../components/ui/empty-state';
 import { haptic } from '../utils/haptic';
 import { settleWithin } from '../utils/settle-within';
 import { SUBSCRIPTIONS_IN_MINIAPP } from '../utils/features';
+import { isHiddenSubscriptionPath } from '../utils/subscription-links';
 import { useLockedMutation } from '../components/game/use-locked-mutation';
 import { useHasSubscription } from '../hooks/use-has-subscription';
 import { useMeSummary } from '../hooks/use-me-summary';
@@ -125,6 +126,7 @@ export function notificationAction(
   if (!a || a.kind === 'direct') return null;
   if (a.kind === 'reorder') return { kind: 'reorder', label: vi.reorder.reminderCta };
   if (a.kind === 'review') return { kind: 'link', label: a.label, to: `/product/${encodeURIComponent(a.productSlug)}`, state: { reviewOrderId: a.orderId } };
+  if (isHiddenSubscriptionPath(a.to)) return null;
   return a;
 }
 
