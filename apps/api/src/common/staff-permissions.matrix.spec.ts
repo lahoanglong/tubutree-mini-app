@@ -71,6 +71,7 @@ const EXPECTED: Record<string, Access> = {
   'GET /admin/analytics/promo-roi': ADMIN_ONLY,
   'GET /admin/analytics/purchase-funnel': ADMIN_ONLY,
   'GET /admin/analytics/retention-daily': ADMIN_ONLY,
+  'GET /admin/analytics/web-to-mini': ADMIN_ONLY,
   'GET /admin/analytics/zone-funnel': ADMIN_ONLY,
   'GET /admin/growth/overview': ADMIN_ONLY,
   'GET /admin/growth/weekly': ADMIN_ONLY,
@@ -762,6 +763,7 @@ const NO_ROLES_ALLOWLIST: Record<string, string> = {
   'POST /webhooks/gomdon/:token': WEBHOOK_SECRET,
   'POST /webhooks/zalopay': WEBHOOK_SECRET,
   'POST /webhooks/zalo-checkout': WEBHOOK_SECRET,
+  'POST /webhooks/zalo-checkout/notify': WEBHOOK_SECRET,
   'POST /webhooks/accesstrade': WEBHOOK_SECRET,
   'POST /webhooks/cashback/:provider': WEBHOOK_SECRET,
 };

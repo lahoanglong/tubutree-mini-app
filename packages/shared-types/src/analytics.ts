@@ -86,9 +86,39 @@ export const CLIENT_EVENT_NAMES = [
 export const MINIAPP_AUTO_OPEN_RESULTS = ['navigated', 'stayed', 'suppressed', 'blocked_cookie'] as const;
 export type MiniappAutoOpenResult = (typeof MINIAPP_AUTO_OPEN_RESULTS)[number];
 
-/** Dải mời mở Mini App ở đầu trang web điện thoại (`miniapp_smartbar_click.action`): bấm "Mở" hay đóng (ẩn 24 giờ). */
-export const MINIAPP_SMARTBAR_ACTIONS = ['open', 'dismiss'] as const;
+/**
+ * Lối mở Mini App ở đầu trang web điện thoại (`miniapp_smartbar_click.action`): `open` bấm "Mở" trên dải mời, `dismiss` đóng dải (ẩn 24 giờ),
+ * `open_button` bấm nút gọn "Mở trong Zalo" (cờ `app.mobile_miniapp_open_button_enabled`).
+ */
+export const MINIAPP_SMARTBAR_ACTIONS = ['open', 'dismiss', 'open_button'] as const;
 export type MiniappSmartbarAction = (typeof MINIAPP_SMARTBAR_ACTIONS)[number];
+
+/** Cách khách đi từ web sang Mini App: tham số `via` của link và `app_opened.via`. `button` nút gọn, `bar` dải mời, `auto` web tự mở. */
+export const WEB_TO_MINI_VIAS = ['button', 'bar', 'auto'] as const;
+export type WebToMiniVia = (typeof WEB_TO_MINI_VIAS)[number];
+
+/** Số phiên bấm mở (web), mở được và có đơn (Mini App) của một cách mở; phiên web và phiên Mini App là hai phiên khác nhau. */
+export interface WebToMiniFunnelRowDTO {
+  via: WebToMiniVia;
+  clicked: number;
+  opened: number;
+  ordered: number;
+}
+
+/** GET /admin/analytics/web-to-mini?window=h72|d7|d30: đủ ba dòng theo thứ tự `WEB_TO_MINI_VIAS`. */
+export interface WebToMiniFunnelDTO {
+  generatedAt: string;
+  window: 'h72' | 'd7' | 'd30';
+  rows: WebToMiniFunnelRowDTO[];
+}
+
+/** GET /products/miniapp-hidden: hàng web đang bán nhưng Mini App đang ẩn (`miniapp.hide_restricted_products`); cờ tắt thì mọi mảng rỗng. */
+export interface MiniappHiddenDTO {
+  slugs: string[];
+  categoryIds: string[];
+  brands: string[];
+  brandSlugs: string[];
+}
 
 /**
  * Nơi hiện gợi ý đổi chai sang gói Refill (`refill_swap_*.surface`); `pdp` là thẻ gói Refill ở trang chi tiết chai (hiện và "+ Thêm"), `landing` là

@@ -81,6 +81,12 @@ describe('thông báo như Mini App (điện thoại)', () => {
     expect(tile.className).toContain('max-md:bg-[var(--color-bg-subtle)]');
   });
 
+  it('"Đọc tất cả" hiện muộn hay biến mất không đổi chiều cao dải tiêu đề: vùng chạm 44px ăn vào đệm của dải', async () => {
+    const { container } = await mount();
+    const readAll = Array.from(container.querySelectorAll('button')).find((b) => b.textContent?.includes('Đọc tất cả'))!;
+    expect(readAll.className.split(' ')).toEqual(expect.arrayContaining(['min-h-11', '-my-2']));
+  });
+
   it('thẻ "Đánh giá món đã mua" (W146): API trả thẻ thì nằm trên danh sách và mỗi món là liên kết tới form đánh giá; cờ tắt hoặc API cũ thì không có thẻ', async () => {
     const CARD = {
       orderId: 'o1',

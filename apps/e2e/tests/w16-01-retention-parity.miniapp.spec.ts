@@ -7,7 +7,7 @@ import { expectNoHorizontalOverflow } from './support/game-mini-mocks';
 
 /**
  * tubu-w16-01, Mini App: dòng mời bạn ở màn Đặt hàng thành công (cờ growth.referral_viral_enabled + earnsPoints của /me/green-card) và gợi ý
- * giao định kỳ theo nhịp mua (GET /me/subscriptions/suggestions) ở tab Định kỳ, cùng chữ và test-id với web. API mock toàn bộ.
+ * giao định kỳ theo nhịp mua: Mini App không tạo gói mới nên không hỏi gợi ý. API mock toàn bộ.
  */
 
 const CARD = { referralCode: 'LAN2026', album: null, wasteItems: 0, firstOrderReward: { points: 100, minOrderAmount: 199_000 }, earnsPoints: true };
@@ -28,6 +28,8 @@ async function placeOrder(page: Page) {
   await expect(placeBtn).toBeEnabled({ timeout: 15_000 });
   await placeBtn.click();
   await expect(page.getByRole('heading', { name: 'Cảm ơn bạn đã chọn Tubu' })).toBeVisible({ timeout: 10_000 });
+  // Màn thành công nằm ở trang xác nhận đơn vừa chuyển tới: đợi trượt trang xong rồi mới đo.
+  await expect.poll(async () => (await page.getByTestId('order-success').boundingBox())?.x).toBe(0);
 }
 
 test.describe('w16-01 Mini: lời mời bạn sau khi đặt hàng', () => {
@@ -104,29 +106,17 @@ test.describe('w16-01 Mini: lời mời bạn sau khi đặt hàng', () => {
 });
 
 test.describe('w16-01 Mini: gợi ý giao định kỳ theo nhịp mua', () => {
-  test('tab Định kỳ chưa có gói: dòng gợi ý trên trạng thái rỗng; chạm mở sheet Đặt định kỳ chọn sẵn 6 tuần', async ({ page, api }) => {
-    await page.setViewportSize({ width: 375, height: 812 });
+  test('khách chưa có gói: không có tab Định kỳ, không hỏi gợi ý đặt định kỳ', async ({ page, api }) => {
     mockBuyFlowSession(api);
     mockOrdersTab(api);
     api.get('/me/subscriptions', []);
     api.get('/me/subscriptions/suggestions', { enabled: true, items: [SUGGESTION] });
-    api.get('/me/addresses', []);
-    api.allowUnmocked('GET /me/wallet', 'POST /events');
     await page.goto('/orders?tab=subscriptions');
 
-    const row = page.getByTestId('subscription-suggestion');
-    await expect(row).toBeVisible({ timeout: 15_000 });
-    await expect(row).toHaveText('Bạn thường mua Nước giặt Tubu khoảng 6 tuần một lần. Đặt giao định kỳ, giảm 12%');
-    const rowBox = (await row.boundingBox())!;
-    expect(rowBox.height).toBeGreaterThanOrEqual(44);
-    const empty = (await page.getByRole('button', { name: 'Khám phá sản phẩm' }).boundingBox())!;
-    expect(rowBox.y, 'gợi ý nằm trên lối khám phá sản phẩm').toBeLessThan(empty.y);
-    await expectNoHorizontalOverflow(page);
-
-    await row.click();
-    const interval = page.getByRole('group', { name: 'Chu kỳ giao' });
-    await expect(interval).toBeVisible({ timeout: 10_000 });
-    await expect(interval.getByRole('button', { name: '6 tuần' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByRole('tab', { name: 'Tất cả' })).toHaveAttribute('aria-selected', 'true', { timeout: 15_000 });
+    await expect(page.getByRole('tab', { name: 'Định kỳ' })).toHaveCount(0);
+    await expect(page.getByTestId('subscription-suggestion')).toHaveCount(0);
+    expect(api.callsTo('GET', '/me/subscriptions/suggestions')).toHaveLength(0);
   });
 
   test('khách đang có gói: không hỏi gợi ý, không có dòng', async ({ page, api }) => {

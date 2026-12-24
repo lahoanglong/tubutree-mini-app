@@ -1,6 +1,9 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vitest } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+
+vitest.mock('../services/first-touch', () => ({ loadFirstTouch: vitest.fn(async () => undefined) }));
+
 import { PUBLIC_CONFIG_FALLBACK, resolvePublicConfig } from './use-public-config';
 import { vi } from '../i18n/vi';
 import { formatVnd } from '../utils/format';

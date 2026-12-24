@@ -249,6 +249,16 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Web điện thoại không tự chuyển sang Zalo nữa, kể cả dải mời mở Zalo ở đầu trang. Web nhận thay đổi trong tối đa 1 giờ.',
   },
   {
+    key: 'app.mobile_miniapp_open_button_enabled',
+    group: 'display',
+    label: 'Nút "Mở trong Zalo" trên web điện thoại',
+    description:
+      'Web điện thoại có một nút nhỏ "Mở trong Zalo" ở đầu trang, khách bấm mới chuyển, web không tự chuyển. Nút mở đúng trang đang xem và mang theo giỏ hàng của khách chưa đăng nhập. Trang sản phẩm, giỏ hàng, thanh toán, tài khoản và trang chỉ có trên web không có nút. Chỉ hiện khi cờ Mini App đã Live đang bật. Nếu cờ Tự mở Mini App cũng bật thì tự mở được dùng, nút này ẩn.',
+    fallback: false,
+    onWarning: 'Khách dùng điện thoại thấy nút "Mở trong Zalo" ở đầu trang. Web nhận thay đổi trong tối đa 1 giờ.',
+    offWarning: 'Web điện thoại không còn nút "Mở trong Zalo". Web nhận thay đổi trong tối đa 1 giờ.',
+  },
+  {
     key: 'miniapp.live_enabled',
     group: 'display',
     label: 'Mini App đã Live trên Zalo (hiện link mở Mini App trên web)',

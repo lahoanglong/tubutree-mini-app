@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 vi.mock('zmp-sdk/apis', () => ({ getStorage: vi.fn(), setStorage: vi.fn(), removeStorage: vi.fn() }));
 
 import { getStorage, removeStorage, setStorage } from 'zmp-sdk/apis';
-import { __resetEntrySourceForTest } from '../utils/entry-source';
+import { __resetEntrySourceForTest, restartSessionFrom } from '../utils/entry-source';
 import { FIRST_TOUCH_KEY, __resetFirstTouchForTest, loadFirstTouch } from './first-touch';
 
 const mockedGet = vi.mocked(getStorage);
@@ -154,6 +154,13 @@ describe('loadFirstTouch — nguồn chạm đầu bền trên máy', () => {
       await vi.advanceTimersByTimeAsync(600);
       await expect(p).resolves.toBeUndefined();
     });
+  });
+
+  it('mở app trần, sau đó mở lại từ link có nguồn: lần đọc sau nhận nguồn của link', async () => {
+    launchWith('');
+    expect(await loadFirstTouch()).toBeUndefined();
+    restartSessionFrom(new URLSearchParams('src=facebook&via=button'));
+    expect(await loadFirstTouch()).toMatchObject({ source: 'facebook' });
   });
 
   it('gọi nhiều lần cùng một lần mở → chỉ đọc/ghi storage một lần', async () => {

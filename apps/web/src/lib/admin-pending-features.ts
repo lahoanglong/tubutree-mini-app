@@ -22,7 +22,7 @@ export type PendingZone = (typeof PENDING_ZONES)[number];
 const ZONE_RULES: readonly (readonly [RegExp, PendingZone])[] = [
   [/^(zones\.enabled|zones\.food_enabled|food\.)/, 'Thực phẩm'],
   [/^(zones\.flower_enabled|zones\.ai_concierge_enabled|checkout\.gift_wrap_enabled|catalog\.green_starter_quiz_enabled|b2b\.)/, 'Hoa & Quà'],
-  [/^(miniapp\.|app\.mobile_miniapp_redirect_enabled)/, 'Mini App'],
+  [/^(miniapp\.|app\.mobile_miniapp_)/, 'Mini App'],
   [/^(reviews\.|admin\.review_funnel_enabled)/, 'Đánh giá'],
   [/refill|^retention\./, 'Refill & mua lại'],
   [/^(loyalty\.|pancake\.|packing\.|mss\.external_points)/, 'Tích điểm đơn sàn & Pancake'],
@@ -49,6 +49,7 @@ export const EXTRA_NEEDS: Readonly<Record<string, readonly string[]>> = {
   'food.sync.enabled': ['Chạy chodeli:sync --apply do kỹ thuật làm; món mới chờ duyệt trước khi khách thấy'],
   'zones.flower_enabled': ['Sản phẩm hoa của La Vie Est Belle đã duyệt và có ảnh', 'Phường loại trừ và giờ chốt đơn trong ngày đã chốt với đối tác'],
   'miniapp.live_enabled': ['Zalo duyệt Mini App'],
+  'app.mobile_miniapp_open_button_enabled': ['Zalo duyệt Mini App và bản Mini App nhận giỏ từ web đã phát hành'],
   'app.mobile_miniapp_redirect_enabled': ['Zalo duyệt Mini App và chủ đồng ý bật'],
   'auth.zalo_link_public': ['Zalo duyệt ứng dụng'],
 };

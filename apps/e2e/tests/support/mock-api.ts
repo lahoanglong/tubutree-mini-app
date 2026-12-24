@@ -1,5 +1,6 @@
 import { test as base, expect, type Request, type Route } from '@playwright/test';
 import { waitForHydrationAfterGoto } from './hydrate';
+import { installZaloSdkFake } from './zalo-sdk-fake';
 import { captureByPathname, installVisualMode, recordTourUnmocked } from './visual';
 import type { AuthUser, CampaignReadinessDto, CustomerRetentionDto, AdminExternalPhotoClaimListResponse, ExternalClaimFunnel, GoodwillCreditList, LoginResponse, OrderDTO, WasteMeDTO, ZonesReadinessDto } from '@tubutree/shared-types';
 import type { MeProfile, NewCustomerOffer } from '../../../miniapp/src/services/account-api';
@@ -396,6 +397,8 @@ export const test = base.extend<{ api: MockApi; visualCapture: void }>({
       // Cờ mới đều tắt như PROD: xuất dữ liệu, tra mã đóng gói và ảnh đóng gói trả 404; danh sách rỗng ở nơi API trả mảng.
       api.fallback('GET', '/me/data-export', reply(404, { statusCode: 404, message: 'Not Found' }));
       api.fallback('GET', '/me/subscriptions/boxes', []);
+      // Web hỏi hàng Mini App đang ẩn trước khi mở sang Zalo; chỉ gọi khi cờ tự mở hoặc cờ nút "Mở trong Zalo" bật.
+      api.fallback('GET', '/products/miniapp-hidden', { slugs: [], categoryIds: [], brands: [], brandSlugs: [] });
       api.fallback('GET', '/eco-home-quiz', []);
       api.fallback('GET', '/meal-kits', reply(404, { statusCode: 404, message: 'Not Found' }));
       // Lượt quay thêm (nhiệm vụ, đố vui, Phân loại rác): mặc định như PROD khi cờ event_quests.enabled tắt.
@@ -803,10 +806,26 @@ export const test = base.extend<{ api: MockApi; visualCapture: void }>({
           activeSubscriptions: subs.filter((x) => x.status === 'ACTIVE' || x.status === 'PAUSED').length,
         };
       });
-      // Màn thanh toán (Mini và web) hỏi máy chủ đã có khoá Checkout SDK chưa; mặc định chưa có nên không hiện "Thanh toán qua Zalo".
-      api.fallback('GET', '/payments/zalo-checkout/config', { enabled: false });
+      // Mini App chỉ đặt được đơn có tiền khi máy chủ có khoá Checkout SDK (COD xác nhận trong Zalo), nên mặc định bật như PROD; web giữ tắt nên không bày cách trả qua Zalo.
+      // Phiên ký, gắn mã đơn Zalo và đồng bộ chỉ Mini gọi: mặc định cho spec đặt đơn rồi rời màn, spec cần kết quả khác thì tự mock.
+      if (testInfo.project.name.startsWith('Web ')) {
+        api.fallback('GET', '/payments/zalo-checkout/config', { enabled: false });
+      } else {
+        api.fallback('GET', '/payments/zalo-checkout/config', { enabled: true, methods: ['COD'] });
+        api.fallback('POST', '/payments/zalo-checkout/session', {
+          amount: 149000,
+          desc: 'Đơn hàng Tubu Tree',
+          item: [{ id: 'e2e-item', amount: 149000 }],
+          extradata: '{}',
+          method: '{"id":"COD"}',
+          mac: 'e2e-mac',
+        });
+        api.fallback('POST', '/payments/zalo-checkout/bind', { bound: true });
+        api.fallback('POST', '/payments/zalo-checkout/sync', { status: 'CONFIRMED' });
+      }
       if (testInfo.project.name.startsWith('Web ')) shellDefaults(api);
       if (testInfo.project.name === 'Web Admin') adminShellDefaults(api);
+      if (testInfo.project.name === 'Zalo Mini App') await installZaloSdkFake(page, (message) => api.handlerErrors.push(message));
       // Đăng ký TRƯỚC → ưu tiên THẤP NHẤT (Playwright chạy route đăng ký sau trước).
       await page.route(
         (url) => !LOCAL_HOSTS.has(url.hostname),
@@ -994,7 +1013,7 @@ export function mockSession(api: MockApi, user: AuthUser): AuthUser {
 }
 
 /** Cấu hình công khai của Mini App cộng cờ chỉ web đọc (tự mở Mini App trên web điện thoại W42, mời xác minh bằng Zalo W80-01). */
-export type MockPublicConfig = PublicConfig & { mobileMiniappRedirectEnabled?: boolean; zaloLinkPublic?: boolean };
+export type MockPublicConfig = PublicConfig & { mobileMiniappRedirectEnabled?: boolean; mobileMiniappOpenButtonEnabled?: boolean; zaloLinkPublic?: boolean };
 
 export function publicConfig(over: Partial<MockPublicConfig> = {}): MockPublicConfig {
   return {
@@ -1004,6 +1023,7 @@ export function publicConfig(over: Partial<MockPublicConfig> = {}): MockPublicCo
     cashbackHoldDays: 30,
     waste: { enabled: false, dropoff: false, mailin: false, pickup: false },
     mobileMiniappRedirectEnabled: false,
+    mobileMiniappOpenButtonEnabled: false,
     // Như DB tạm của web-gate.sh / e2e.yml (seedSeasonalThemeNone): Trang chủ không có khối mùa lễ trừ khi spec bật.
     seasonalTheme: 'none',
     ...over,

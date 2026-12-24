@@ -6,6 +6,7 @@ import { PrismaService } from '../../src/prisma/prisma.service';
 import { SystemConfigService } from '../../src/modules/system-config/system-config.service';
 import { CatalogController } from '../../src/modules/catalog/catalog.controller';
 import { CatalogService } from '../../src/modules/catalog/catalog.service';
+import { MiniappHiddenService } from '../../src/modules/catalog/miniapp-hidden.service';
 import { ProductCompareService } from '../../src/modules/catalog/product-compare.service';
 import { SEARCH_POPULAR_FLAG, SEARCH_POPULAR_TERMS_KEY, SearchPopularService, popularSql } from '../../src/modules/catalog/search-popular.service';
 import { foldVietnamese } from '../../src/modules/catalog/search-text';
@@ -82,7 +83,7 @@ describe('Mini App ẩn mỹ phẩm và thực phẩm bảo vệ sức khoẻ, w
     moduleRef = await Test.createTestingModule({
       imports: [PrismaModule],
       controllers: [CatalogController],
-      providers: [SystemConfigService, CatalogService, ProductCompareService, SearchPopularService, SearchMatchService],
+      providers: [SystemConfigService, CatalogService, ProductCompareService, SearchPopularService, SearchMatchService, MiniappHiddenService],
     }).compile();
     app = moduleRef.createNestApplication();
     sys = moduleRef.get(SystemConfigService);

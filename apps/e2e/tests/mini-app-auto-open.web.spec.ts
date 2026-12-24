@@ -10,7 +10,7 @@ import { firstProduct } from './support/pdp-product';
  */
 const SHOTS = process.env.MINIAPP_AUTO_SHOTS_DIR;
 const PAGE = '/cau-chuyen';
-const DEEP_LINK_RE = /^https:\/\/zalo\.me\/s\/\d+\/brand-story$/;
+const DEEP_LINK_RE = /^https:\/\/zalo\.me\/s\/\d+\/brand-story\?via=auto$/;
 
 test.beforeEach(({}, testInfo) => {
   test.skip(testInfo.project.name !== 'Web Customer Mobile', 'cần UA điện thoại (Pixel 7), chỉ chạy ở một project');
@@ -321,6 +321,95 @@ test.describe('Web điện thoại: chỗ giữ dải mời không đẩy trang 
     expect(m.reservedAtDcl).toBe(false);
     await expect(bar(page)).toHaveCount(0);
     expect(await page.locator('.tubu-miniapp-slot').evaluate((el) => el.getBoundingClientRect().height)).toBe(0);
+  });
+});
+
+/** Mức chỉ một nút "Mở trong Zalo" (cờ `app.mobile_miniapp_open_button_enabled`), ở 360px. */
+test.describe('Web điện thoại: chỉ một nút "Mở trong Zalo"', () => {
+  test.use({ viewport: { width: 360, height: 800 } });
+  const button = (page: Page) => page.getByTestId('miniapp-open-button');
+  const HIDDEN = { slugs: ['mon-dang-an'], categoryIds: [], brands: [], brandSlugs: [] };
+
+  function mockButton(api: MockApi): void {
+    mockPage(api, false);
+    api.get('/config/public', { ...publicConfig(), mobileMiniappOpenButtonEnabled: true, miniappLiveEnabled: true });
+    api.get('/products/miniapp-hidden', HIDDEN);
+  }
+  const putCart = (page: Page, slug: string) =>
+    page.addInitScript((s) => localStorage.setItem('tubu.guestCart.v1', JSON.stringify([{ variationId: 'v1', slug: s, quantity: 2, addedAt: 1 }])), slug);
+
+  for (const path of ['/', PAGE, '/san-pham']) {
+    test(`360px ${path}: một nút trong luồng, vùng chạm 44px, không đè nút lùi, không đẩy trang, không tự chuyển`, async ({ page, api }) => {
+      mockButton(api);
+      const zalo = zaloRequests(page);
+      // Máy chủ e2e để cờ tắt nên script ở <head> không giữ chỗ; đặt sẵn giá trị mà nó sẽ đặt khi cờ bật.
+      await page.addInitScript(() => {
+        new MutationObserver((_, o) => {
+          if (!document.documentElement) return;
+          document.documentElement.setAttribute('data-miniapp-bar', 'button');
+          o.disconnect();
+        }).observe(document, { childList: true });
+      });
+      await watchLayout(page);
+      await page.goto(path);
+      await expect(button(page)).toBeVisible({ timeout: 20_000 });
+      await expect(button(page)).toHaveText('Mở trong Zalo');
+      await page.waitForTimeout(2500);
+      await expect(button(page)).toHaveCount(1);
+      await expect(bar(page)).toHaveCount(0);
+      await expect(page.getByTestId('miniapp-opening')).toHaveCount(0);
+      const b = (await button(page).boundingBox())!;
+      expect(b.height).toBeGreaterThanOrEqual(44);
+      expect(b.width).toBeGreaterThanOrEqual(44);
+      expect(b.x + b.width).toBeLessThanOrEqual(360);
+      const back = page.getByRole('button', { name: 'Quay lại' });
+      if ((await back.count()) > 0 && (await back.first().isVisible())) {
+        const k = (await back.first().boundingBox())!;
+        expect(k.x + k.width <= b.x || k.y + k.height <= b.y || b.y + b.height <= k.y, `nút lùi ${JSON.stringify(k)} đè nút ${JSON.stringify(b)}`).toBe(true);
+      }
+      const m = await layoutNow(page);
+      const slot = await page.locator('.tubu-miniapp-slot').evaluate((el) => ({ h: el.getBoundingClientRect().height, gap: parseFloat(getComputedStyle(el).paddingTop) }));
+      console.log(`OPEN_BUTTON_360 ${path} cls=${m.cls} slot=${slot.h} gap=${slot.gap} button=${b.x},${b.y},${b.width}x${b.height}`);
+      expect(Math.abs(slot.h - slot.gap - 44), 'chỗ giữ bằng đúng khe và nút').toBeLessThanOrEqual(0.5);
+      expect(Math.abs(m.top! - m.topAtDcl!), `đỉnh nội dung ${m.topAtDcl} rồi ${m.top}`).toBeLessThanOrEqual(1);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+      expect(await cookieOf(page, 'tubu_mini_auto')).toBeNull();
+      expect(zalo).toEqual([]);
+      if (SHOTS) {
+        mkdirSync(SHOTS, { recursive: true });
+        await page.screenshot({ path: `${SHOTS}/web360-open-button-${path === '/' ? 'home' : path.slice(1)}.png` });
+      }
+    });
+  }
+
+  test('bấm nút: mở đúng màn kèm nguồn, mã giới thiệu và giỏ khách vãng lai', async ({ page, api }) => {
+    mockButton(api);
+    await putCart(page, 'mon-thuong');
+    await page.route('https://zalo.me/**', (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><title>Zalo</title>' }));
+    await page.goto(`${PAGE}?ref=A1&utm_source=facebook`);
+    const nav = page.waitForRequest((r) => r.url().startsWith('https://zalo.me/'), { timeout: 20_000 });
+    await button(page).click();
+    const url = new URL((await nav).url());
+    expect(url.pathname).toMatch(/\/brand-story$/);
+    expect(url.searchParams.get('src')).toBe('facebook');
+    expect(url.searchParams.get('ref')).toBe('A1');
+    expect(url.searchParams.get('via')).toBe('button');
+    expect(url.searchParams.get('cart')).toMatch(/^[0-9a-z]+\*v1\.2\.0$/);
+  });
+
+  test('giỏ có món Mini App đang ẩn, trang chỉ có trên web, trang giỏ: không nút', async ({ page, api }) => {
+    mockButton(api);
+    await page.goto('/chinh-sach/doi-tra');
+    await page.waitForTimeout(2000);
+    await expect(button(page)).toHaveCount(0);
+    await page.goto('/gio-hang');
+    await page.waitForTimeout(2000);
+    await expect(button(page)).toHaveCount(0);
+    await putCart(page, 'mon-dang-an');
+    await page.goto(PAGE);
+    await expect.poll(() => api.callsTo('GET', '/products/miniapp-hidden').length, { timeout: 15_000 }).toBeGreaterThan(0);
+    await page.waitForTimeout(1000);
+    await expect(button(page)).toHaveCount(0);
   });
 });
 

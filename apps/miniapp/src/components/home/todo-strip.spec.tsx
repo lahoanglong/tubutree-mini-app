@@ -34,7 +34,7 @@ import type { HomeTodo } from '../../services/shop-api';
 import { TodoStrip, useHomeTodoQueries } from './todo-strip';
 
 const FUTURE = new Date(Date.now() + 3 * 3600_000).toISOString();
-const pendingOrder = { code: 'TUBU1', total: 250000, status: 'PENDING_PAYMENT', paymentMethod: 'BANK_TRANSFER', paymentStatus: 'UNPAID', paymentDeadline: FUTURE };
+const pendingOrder = { code: 'TUBU1', total: 250000, status: 'PENDING_PAYMENT', paymentMethod: 'COD', paymentStatus: 'UNPAID', paymentDeadline: FUTURE };
 const shippingOrder = { code: 'TUBU2', total: 100000, status: 'SHIPPING' };
 const prepOrder = { code: 'TUBU3', total: 90000, status: 'CONFIRMED' };
 const todo = (o: Partial<Record<'pending' | 'shipping' | 'processing', { order: object; total: number } | null>>): HomeTodo =>
@@ -54,26 +54,36 @@ describe('TodoStrip — dải ngữ cảnh một dòng', () => {
     expect(renderStrip(todo({})).container).toBeEmptyDOMElement();
   });
 
-  it('chỉ một đơn chờ chuyển khoản: nút "Thanh toán" mở trang chuyển khoản, không có mũi tên "việc khác"', () => {
+  it('chỉ một đơn COD chờ xác nhận: nút "Xác nhận" mở lại màn xác nhận Zalo, không có mũi tên "việc khác"', () => {
     renderStrip(todo({ pending: { order: pendingOrder, total: 1 } }));
-    fireEvent.click(screen.getByRole('button', { name: /Thanh toán ngay đơn TUBU1/ }));
-    expect(mocks.navigate).toHaveBeenCalledWith('/bank-payment/TUBU1');
+    expect(screen.getByText(/^Chờ xác nhận 250\.000/)).toBeInTheDocument();
+    const confirm = screen.getByRole('button', { name: 'Xác nhận đơn TUBU1' });
+    expect(confirm).toHaveTextContent('Xác nhận');
+    fireEvent.click(confirm);
+    expect(mocks.navigate).toHaveBeenCalledWith('/zalo-payment/TUBU1');
     expect(screen.queryByRole('button', { name: /việc khác/ })).toBeNull();
   });
 
-  it('chờ chuyển khoản + đang giao: dòng chỉ nói về đơn chờ chuyển khoản, chữ phụ giữ hạn chuyển khoản kèm "+1 việc khác", không thêm mũi tên cạnh nút "Thanh toán"', () => {
+  it('chờ xác nhận + đang giao: dòng chỉ nói về đơn chờ xác nhận, chữ phụ giữ hạn xác nhận kèm "+1 việc khác", không thêm mũi tên cạnh nút "Xác nhận"', () => {
     renderStrip(todo({ pending: { order: pendingOrder, total: 1 }, shipping: { order: shippingOrder, total: 1 } }));
     expect(screen.queryByText(/TUBU2/)).toBeNull();
     expect(screen.getByText(/^Còn .+ · \+1 việc khác$/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /việc khác/ })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: /Thanh toán ngay đơn TUBU1/ }));
-    expect(mocks.navigate).toHaveBeenLastCalledWith('/bank-payment/TUBU1');
+    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận đơn TUBU1' }));
+    expect(mocks.navigate).toHaveBeenLastCalledWith('/zalo-payment/TUBU1');
   });
 
-  it('đơn chờ chuyển khoản đã quá hạn (không còn nút "Thanh toán") + đang giao: mũi tên "việc khác" mở danh sách đơn', () => {
-    const overdue = { ...pendingOrder, paymentStatus: 'FAILED', paymentDeadline: new Date(Date.now() - 3600_000).toISOString() };
+  it('đơn chuyển khoản đặt trên web: Mini App không có nút trả tiền', () => {
+    renderStrip(todo({ pending: { order: { ...pendingOrder, paymentMethod: 'BANK_TRANSFER' }, total: 1 } }));
+    expect(screen.getByText(/^Chờ chuyển khoản 250\.000/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Thanh toán|Xác nhận đơn/ })).toBeNull();
+  });
+
+  it('đơn chờ xác nhận đã quá hạn (không còn nút "Xác nhận") + đang giao: mũi tên "việc khác" mở danh sách đơn', () => {
+    const overdue = { ...pendingOrder, paymentDeadline: new Date(Date.now() - 3600_000).toISOString() };
     renderStrip(todo({ pending: { order: overdue, total: 1 }, shipping: { order: shippingOrder, total: 1 } }));
-    expect(screen.queryByRole('button', { name: /Thanh toán ngay/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Xác nhận đơn/ })).toBeNull();
+    expect(screen.getByText('Đã quá hạn xác nhận · +1 việc khác')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Xem 1 việc khác trong Đơn hàng' }));
     expect(mocks.navigate).toHaveBeenLastCalledWith('/orders');
   });

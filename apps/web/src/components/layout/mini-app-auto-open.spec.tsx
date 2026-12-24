@@ -20,6 +20,7 @@ const mocks = vi.hoisted(() => ({
   cfg: { isLoaded: true, mobileMiniappRedirectEnabled: true, miniappLiveEnabled: true } as Record<string, unknown>,
   pathname: '/',
   track: vi.fn(),
+  hidden: vi.fn(),
   assign: vi.fn(),
   cookieAtAssign: '' as string,
   reducedMotion: false,
@@ -27,11 +28,18 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@/lib/use-public-config', () => ({ usePublicConfig: () => mocks.cfg }));
 vi.mock('@/lib/shell-pathname', () => ({ useShellPathname: () => mocks.pathname }));
 vi.mock('@/lib/analytics', () => ({ routeTemplate: (p: string) => p, trackOncePerSession: (...a: unknown[]) => mocks.track(...a) }));
+vi.mock('@/lib/client-api', async (importOriginal) => ({ ...(await importOriginal<Record<string, unknown>>()), apiFetch: (path: string) => mocks.hidden(path) }));
 
 import { MiniAppAutoOpen } from './mini-app-auto-open';
 
 const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1';
 const DEEP_LINK = 'https://zalo.me/s/2070857098114207963/';
+const HIDDEN = { slugs: ['kem-visante'], categoryIds: ['cat-skincare'], brands: ['Visante'], brandSlugs: ['visante'] };
+const openButton = (c: HTMLElement) => c.querySelector<HTMLButtonElement>('[data-testid="miniapp-open-button"]');
+const putGuestCart = (lines: { variationId: string; slug: string; quantity: number }[]) =>
+  window.localStorage.setItem('tubu.guestCart.v1', JSON.stringify(lines.map((l) => ({ ...l, addedAt: 1 }))));
+/** Để lời gọi danh sách món ẩn trả về khi đồng hồ là giả. */
+const settle = () => act(async () => void (await vi.advanceTimersByTimeAsync(1)));
 
 let mounted: Rendered | null = null;
 const mount = (search = '', client?: QueryClient) => {
@@ -68,6 +76,10 @@ beforeEach(() => {
   mocks.cfg = { isLoaded: true, mobileMiniappRedirectEnabled: true, miniappLiveEnabled: true };
   mocks.pathname = '/';
   mocks.track.mockReset();
+  mocks.hidden.mockReset();
+  mocks.hidden.mockResolvedValue(HIDDEN);
+  window.localStorage.clear();
+  window.sessionStorage.clear();
   mocks.assign.mockReset();
   mocks.assign.mockImplementation(() => {
     mocks.cookieAtAssign = document.cookie;
@@ -120,7 +132,7 @@ describe('MiniAppAutoOpen — tự mở Mini App trên web điện thoại (W42)
     advance(AUTO_OPEN_DELAY_MS - 1);
     expect(mocks.assign).not.toHaveBeenCalled();
     advance(1);
-    expect(mocks.assign).toHaveBeenCalledWith(DEEP_LINK);
+    expect(mocks.assign).toHaveBeenCalledWith(`${DEEP_LINK}?via=auto`);
     expect(mocks.cookieAtAssign).toContain(`${MINI_AUTO_COOKIE}=1`);
     expect(tracked()).toEqual(['navigated']);
   });
@@ -245,7 +257,7 @@ describe('MiniAppAutoOpen — tự mở Mini App trên web điện thoại (W42)
     pastFade();
     mocks.assign.mockClear();
     click(Array.from(banner(c)!.querySelectorAll('button')).find((b) => b.textContent === COPY.bannerOpen) ?? null);
-    expect(mocks.assign).toHaveBeenCalledWith(DEEP_LINK);
+    expect(mocks.assign).toHaveBeenCalledWith(`${DEEP_LINK}?via=bar`);
     click(banner(c)!.querySelector(`button[aria-label="${COPY.bannerClose}"]`));
     expect(banner(c)).toBeNull();
     expect(cookie(STAY_WEB_COOKIE)).toBe(true);
@@ -486,14 +498,146 @@ describe('MiniAppAutoOpen — chỗ giữ cho dải mời (W44 U4)', () => {
     expect(reserved()).toBe(true);
   });
 
-  it('W46 (PO A2): vào thẳng trang sản phẩm vẫn tự mở đúng màn sản phẩm Mini App (chỉ dải mời bị ẩn ở trang này)', () => {
+  it('W46 (PO A2): vào thẳng trang sản phẩm vẫn tự mở đúng màn sản phẩm Mini App (chỉ dải mời bị ẩn ở trang này)', async () => {
     mocks.pathname = '/san-pham/nuoc-rua-chen';
     const c = mount();
+    expect(overlay(c), 'chưa biết món có bị ẩn trong Mini App không thì chưa mở').toBeNull();
+    await settle();
+    expect(mocks.hidden).toHaveBeenCalledWith('/products/miniapp-hidden');
     expect(overlay(c)).not.toBeNull();
     advance(AUTO_OPEN_DELAY_MS);
-    expect(mocks.assign).toHaveBeenCalledWith(`${DEEP_LINK}product/nuoc-rua-chen`);
+    expect(mocks.assign).toHaveBeenCalledWith(`${DEEP_LINK}product/nuoc-rua-chen?via=auto`);
     pastFade();
     expect(overlay(c)).toBeNull();
     expect(banner(c)).toBeNull();
+  });
+
+  it('món Mini App đang ẩn, hoặc không đọc được danh sách ẩn: ở lại web, không lớp phủ, không cookie tự mở', async () => {
+    for (const setup of [() => mocks.hidden.mockResolvedValue(HIDDEN), () => mocks.hidden.mockRejectedValue(new Error('mất mạng'))]) {
+      setup();
+      mocks.pathname = '/san-pham/kem-visante';
+      const c = mount();
+      await settle();
+      advance(10_000);
+      await settle();
+      expect(c.innerHTML).toBe('');
+      mounted!.unmount();
+      mounted = null;
+    }
+    expect(cookie(MINI_AUTO_COOKIE)).toBe(false);
+    expect(mocks.assign).not.toHaveBeenCalled();
+    expect(tracked()).toEqual([]);
+  });
+
+  it('giỏ khách vãng lai đi cùng link tự mở', async () => {
+    putGuestCart([{ variationId: 'v1', slug: 'nuoc-rua-chen', quantity: 2 }]);
+    mount();
+    await settle();
+    advance(AUTO_OPEN_DELAY_MS);
+    expect(mocks.assign.mock.calls[0]![0]).toMatch(/\?via=auto&cart=[0-9a-z]+\*v1\.2\.0$/);
+  });
+});
+
+describe('Mức chỉ một nút "Mở trong Zalo" (app.mobile_miniapp_open_button_enabled)', () => {
+  const BUTTON = { isLoaded: true, mobileMiniappOpenButtonEnabled: true, miniappLiveEnabled: true };
+  beforeEach(() => {
+    mocks.cfg = { ...BUTTON };
+  });
+
+  it('chỉ có nút, không lớp phủ, không dải, không cookie, không tự chuyển; bấm thì mở đúng màn và ghi open_button', () => {
+    mocks.pathname = '/cam-nang/song-xanh';
+    const c = mount('?ref=A1');
+    const b = openButton(c)!;
+    expect(b.textContent).toBe('Mở trong Zalo');
+    expect(document.documentElement.getAttribute(MINI_APP_BAR_ATTR)).toBe('button');
+    advance(10_000);
+    expect(overlay(c)).toBeNull();
+    expect(banner(c)).toBeNull();
+    expect(cookie(MINI_AUTO_COOKIE)).toBe(false);
+    expect(mocks.assign).not.toHaveBeenCalled();
+    click(b);
+    expect(mocks.assign).toHaveBeenCalledWith(`${DEEP_LINK}guides/song-xanh?ref=A1&via=button`);
+    expect(tracked()).toEqual(['open_button']);
+  });
+
+  it('Mini App chưa Live hoặc cờ tắt: không nút, gỡ chỗ giữ; cả hai mức cùng bật thì tự mở thắng', () => {
+    for (const cfg of [{ ...BUTTON, miniappLiveEnabled: false }, { isLoaded: true, miniappLiveEnabled: true }]) {
+      mocks.cfg = cfg;
+      document.documentElement.setAttribute(MINI_APP_BAR_ATTR, 'button');
+      const c = mount();
+      expect(c.innerHTML).toBe('');
+      expect(reserved()).toBe(false);
+      mounted!.unmount();
+      mounted = null;
+    }
+    mocks.cfg = { ...BUTTON, mobileMiniappRedirectEnabled: true };
+    const c = mount();
+    expect(openButton(c)).toBeNull();
+    expect(overlay(c)).not.toBeNull();
+  });
+
+  it('trang chỉ có trên web, giỏ hàng, trang sản phẩm: không nút, không giữ chỗ', () => {
+    for (const pathname of ['/hoa-tuoi', '/gio-hang', '/san-pham/nuoc-rua-chen', '/trang-la']) {
+      mocks.pathname = pathname;
+      document.documentElement.setAttribute(MINI_APP_BAR_ATTR, 'button');
+      const c = mount();
+      expect(openButton(c), pathname).toBeNull();
+      expect(reserved(), pathname).toBe(false);
+      mounted!.unmount();
+      mounted = null;
+    }
+  });
+
+  it('?stay=web: ghi cookie ở lại web, xoá tham số, không nút', () => {
+    const replaceState = vi.spyOn(window.history, 'replaceState');
+    const c = mount('?ref=A1&stay=web');
+    expect(openButton(c)).toBeNull();
+    expect(cookie(STAY_WEB_COOKIE)).toBe(true);
+    expect(replaceState).toHaveBeenCalledWith(window.history.state, '', '/?ref=A1');
+    replaceState.mockRestore();
+  });
+
+  it('giỏ có món: chờ danh sách ẩn (chỗ giữ còn nguyên), rồi nút mang theo giỏ', async () => {
+    putGuestCart([{ variationId: 'v1', slug: 'nuoc-rua-chen', quantity: 2 }]);
+    document.documentElement.setAttribute(MINI_APP_BAR_ATTR, 'button');
+    const c = mount();
+    expect(openButton(c)).toBeNull();
+    expect(reserved()).toBe(true);
+    await settle();
+    click(openButton(c));
+    expect(mocks.assign.mock.calls[0]![0]).toMatch(/\?via=button&cart=[0-9a-z]+\*v1\.2\.0$/);
+  });
+
+  it('giỏ có món Mini App đang ẩn: không nút, gỡ chỗ giữ', async () => {
+    putGuestCart([{ variationId: 'v1', slug: 'kem-visante', quantity: 1 }]);
+    const c = mount();
+    await settle();
+    expect(openButton(c)).toBeNull();
+    expect(reserved()).toBe(false);
+  });
+
+  it('trang một danh mục: đổi slug sang mã rồi mở đúng danh mục; không đọc được danh mục thì không nút', async () => {
+    mocks.pathname = '/danh-muc/nha-bep';
+    const tree = [{ id: 'cat-bep', parentId: null, name: 'Nhà bếp', slug: 'nha-bep', image: null }];
+    mocks.hidden.mockImplementation(async (path: string) => (path === '/categories' ? tree : HIDDEN));
+    const c = mount();
+    expect(openButton(c)).toBeNull();
+    await settle();
+    click(openButton(c));
+    expect(mocks.assign).toHaveBeenCalledWith(`${DEEP_LINK}browse?category=cat-bep&via=button`);
+    mounted!.unmount();
+    mocks.hidden.mockImplementation(async (path: string) => {
+      if (path === '/categories') throw new Error('mất mạng');
+      return HIDDEN;
+    });
+    const again = mount();
+    await settle();
+    expect(openButton(again)).toBeNull();
+    expect(reserved()).toBe(false);
+  });
+
+  it('trang không cần biết món ẩn: không gọi danh sách', () => {
+    mount();
+    expect(mocks.hidden).not.toHaveBeenCalled();
   });
 });

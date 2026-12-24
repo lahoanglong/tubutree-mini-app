@@ -8,6 +8,7 @@ import { Public } from '../../common/decorators/public.decorator';
 import { PublicCache, markPrivateResponse } from '../../common/decorators/public-cache.decorator';
 import { OptionalJwtAuthGuard } from '../../common/guards/optional-jwt-auth.guard';
 import { CatalogService } from './catalog.service';
+import { MiniappHiddenService } from './miniapp-hidden.service';
 import { ProductCompareService } from './product-compare.service';
 import { toPublicProductDetail } from './catalog-public';
 import { parseEcoQuizAnswers } from './eco-home-quiz';
@@ -57,6 +58,13 @@ export class CatalogController {
     maxEntries: 1000,
   });
 
+  private readonly miniappHiddenCache = new SwrCache<Awaited<ReturnType<MiniappHiddenService['list']>>>({
+    name: 'miniapp-hidden',
+    freshMs: PUBLIC_READ_FRESH_MS,
+    staleMs: PUBLIC_READ_STALE_MS,
+    maxEntries: 1,
+  });
+
   constructor(private readonly catalog: CatalogService) {
     // Admin lưu kệ đổi thứ tự danh sách ngay: bỏ bản đã nhớ như khối Trang chủ. Spec dựng controller với service giả không có hàm này.
     if (typeof catalog.onMerchShelvesChanged === 'function') {
@@ -71,6 +79,7 @@ export class CatalogController {
   // Tiêm qua thuộc tính để chữ ký constructor giữ một tham số: nhiều spec dựng controller trực tiếp chỉ với CatalogService.
   @Inject(ProductCompareService) private readonly productCompare!: ProductCompareService;
   @Inject(SearchPopularService) private readonly searchPopular!: SearchPopularService;
+  @Inject(MiniappHiddenService) private readonly miniappHidden!: MiniappHiddenService;
 
   // Thử nghiệm nội bộ khu Thực phẩm và Hoa: bắt buộc đăng nhập (JwtAuthGuard mặc định), theo người xem nên KHÔNG cache chung.
   @Header('Cache-Control', 'private, no-store')
@@ -98,6 +107,14 @@ export class CatalogController {
   @Get('products/facets')
   facets() {
     return this.catalog.facets();
+  }
+
+  // Giống nhau cho mọi khách và mọi kênh nên một khoá cache. Đặt TRƯỚC ':slug'.
+  @Public()
+  @PublicCache('CATALOG')
+  @Get('products/miniapp-hidden')
+  miniappHiddenProducts() {
+    return this.miniappHiddenCache.get('all', () => this.miniappHidden.list());
   }
 
   // Cần đăng nhập — gợi ý cá nhân hoá theo lịch sử mua + nhãn theo dõi (Feed "Dành cho bạn").

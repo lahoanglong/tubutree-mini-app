@@ -1,7 +1,7 @@
 import { mkdirSync, appendFileSync } from 'fs';
 import path from 'path';
 import { expect, test } from './support/mock-api';
-import { tourEntries } from './support/tour';
+import { tourEntry } from './support/tour';
 import { mockTourWorld, tourUser } from './support/tour-world';
 import { probe, screenReady } from './support/uiux-probe';
 
@@ -32,7 +32,7 @@ const SIZES = [
 for (const size of SIZES) {
   for (const screen of SCREENS) {
     test(`web ${screen.file} ${size.name}: không tràn ngang, vùng chạm đủ 44px`, async ({ page, api }) => {
-      const entry = tourEntries().find((e) => e.key === screen.key)!;
+      const entry = tourEntry(screen.key);
       await page.addInitScript(() => {
         try {
           localStorage.setItem('tubu_web_session', '1');

@@ -6,6 +6,7 @@ import type { SubscribeProgram, SubscribePrograms } from '@tubutree/app-core/api
 import { flashAllowancePath } from '@tubutree/app-core/api/flash-allowance';
 import { normalizeSuggestMeta, type BrandCount, type SuggestMeta } from '@tubutree/app-core/api/catalog';
 import { api, getAccessToken } from './api';
+import { loadFirstTouch } from './first-touch';
 import { isHttpError } from './http';
 import { syncServerClock } from '../utils/server-clock';
 import { homeProductSlot, takeMeBlock, takePublicBlock, takePurchasedItems } from './home-feed';
@@ -693,7 +694,7 @@ export const getCart = () => api.get<CartSummary>('/cart', cartParams()).then((r
 /** Giá của MỘT PHẦN giỏ (các dòng đang chọn): combo, mã và hạng tính trên đúng phần đó, cùng số báo giá thanh toán trừ. Chỉ đọc. */
 export const getCartSelection = (itemIds: string[]) =>
   api.get<CartSummary>('/cart', { params: { ...cartParams().params, itemIds: itemIds.join(',') } }).then((r) => r.data);
-export type AddToCartSource = 'pdp' | 'buy_now' | 'repurchase' | 'wishlist' | 'ctv_sheet' | 'reorder_notification' | 'repurchase_due';
+export type AddToCartSource = 'pdp' | 'buy_now' | 'repurchase' | 'wishlist' | 'ctv_sheet' | 'reorder_notification' | 'repurchase_due' | 'web_cart';
 export const addToCart = (variationId: string, quantity: number, addSource?: AddToCartSource) =>
   api
     .post<CartSummary>('/cart/items', { variationId, quantity, ...(addSource ? { addSource } : {}) }, cartParams())
@@ -736,7 +737,7 @@ export interface InvoiceRequest {
   address: string;
   email: string;
 }
-export const placeOrder = (
+export const placeOrder = async (
   body: {
     addressId: string;
     paymentMethod: string;
@@ -765,12 +766,20 @@ export const placeOrder = (
     flower?: FlowerOrderInput;
   } & CheckoutPickupFields,
   idempotencyKey: string,
-) =>
-  api
-    .post<PlacedOrder>('/checkout/place-order', body, {
-      headers: { 'Idempotency-Key': idempotencyKey },
-    })
-    .then((r) => r.data);
+): Promise<PlacedOrder> => {
+  const send = (sent: object) =>
+    api.post<PlacedOrder>('/checkout/place-order', sent, { headers: { 'Idempotency-Key': idempotencyKey } }).then((r) => r.data);
+  // Ghép lúc gửi, không đưa vào thân mà màn thanh toán dùng để sinh khoá chống đặt trùng.
+  const firstTouch = await loadFirstTouch();
+  if (!firstTouch) return send(body);
+  try {
+    return await send({ ...body, firstTouch });
+  } catch (e) {
+    // API bản cũ từ chối trường lạ trước khi đụng tới đơn: số liệu nguồn không được chặn khách mua.
+    if (!isHttpError(e) || e.response?.status !== 400 || !/firstTouch/.test(JSON.stringify(e.response.data))) throw e;
+    return send(body);
+  }
+};
 
 // Reviews
 export type { ReviewMediaGalleryItem, ReviewSource, ReviewSourceCounts };

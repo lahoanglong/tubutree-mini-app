@@ -1,5 +1,5 @@
 import { test, expect, type MockApi } from './support/mock-api';
-import { PURCHASE_FUNNEL_STEPS, RECYCLE_FUNNEL_STEPS, type LaunchWatchDTO, type LaunchWatchFraud, type PurchaseFunnelDTO } from '@tubutree/shared-types';
+import { PURCHASE_FUNNEL_STEPS, RECYCLE_FUNNEL_STEPS, WEB_TO_MINI_VIAS, type LaunchWatchDTO, type LaunchWatchFraud, type PurchaseFunnelDTO, type WebToMiniFunnelDTO } from '@tubutree/shared-types';
 
 /**
  * Admin — tab "Theo dõi 72h sau launch": phễu Đổi rác, chống gian lận, tỉ lệ đơn thứ hai. Mock mọi lệnh gọi /api/ nên KHÔNG cần API/DB.
@@ -59,6 +59,15 @@ const PURCHASE_FUNNEL: PurchaseFunnelDTO = {
   windows: { h72: purchaseWindow(1), d7: purchaseWindow(10), d30: purchaseWindow(100) },
 };
 
+const webToMini = (window: WebToMiniFunnelDTO['window']): WebToMiniFunnelDTO => {
+  const scale = window === 'h72' ? 1 : 10;
+  return {
+    generatedAt: PURCHASE_FUNNEL.generatedAt,
+    window,
+    rows: WEB_TO_MINI_VIAS.map((via) => (via === 'button' ? { via, clicked: 40 * scale, opened: 20 * scale, ordered: 5 * scale } : { via, clicked: 0, opened: 0, ordered: 0 })),
+  };
+};
+
 test.describe('Admin — Theo dõi 72h sau launch', () => {
   test.beforeEach(async ({ page, api }) => {
     mockAdminSession(api);
@@ -70,6 +79,7 @@ test.describe('Admin — Theo dõi 72h sau launch', () => {
     api.get('/admin/analytics/launch-watch', SNAPSHOT);
     api.get('/admin/analytics/purchase-funnel', PURCHASE_FUNNEL);
     api.get('/admin/analytics/funnel-by-source', { generatedAt: PURCHASE_FUNNEL.generatedAt, window: 'h72', dimension: 'source', rows: [], other: null });
+    api.get('/admin/analytics/web-to-mini', ({ call }) => webToMini(call.query.get('window') as WebToMiniFunnelDTO['window']));
   });
 
   test('mở tab: phễu, chống gian lận, đơn thứ hai; đổi cửa sổ sang 7 ngày thì hiện cảnh báo đỏ', async ({ page }) => {
@@ -91,15 +101,20 @@ test.describe('Admin — Theo dõi 72h sau launch', () => {
     await expect(purchase.getByRole('row', { name: /Xem trang sản phẩm/ })).toContainText('9');
     await expect(purchase).toContainText('Tổng số phiên: 20 (web 12 · Mini App 8)');
 
+    const buttonRow = page.getByRole('row', { name: /Nút "Mở trong Zalo"/ });
+    await expect(buttonRow.getByRole('cell')).toHaveText(['40', '20', '50%', '5', '25%']);
+
     await page.getByRole('button', { name: '7 ngày' }).click();
     await expect(giftAlerts).toContainText('1 đơn mang hơn 1 quà 0đ');
     await expect(purchase).toContainText('Tổng số phiên: 200 (web 120 · Mini App 80)');
+    await expect(buttonRow.getByRole('cell').first()).toHaveText('400');
   });
 
   test('375px: không tràn ngang cả trang; bảng phễu cuộn trong khung riêng', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 800 });
     await page.goto('/admin?tab=launchWatch');
     await expect(page.getByRole('heading', { name: 'Phễu Đổi rác' })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole('row', { name: /Nút "Mở trong Zalo"/ })).toBeVisible();
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(overflow).toBeLessThanOrEqual(1);
     await page.screenshot({ path: process.env.W180_SHOT ?? 'test-results/launch-watch-375.png', fullPage: true });

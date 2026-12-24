@@ -1,5 +1,8 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { LayoutGrid } from 'lucide-react';
+
+vi.mock('../services/first-touch', () => ({ loadFirstTouch: vi.fn(async () => undefined) }));
+
 import { SEGMENT_ENTRIES, categoryEntries, segmentLabel } from './use-categories';
 
 const cat = (id: string, productCount?: number) => ({ id, parentId: null, name: `DM ${id}`, slug: id, image: null, sortOrder: 1, productCount });

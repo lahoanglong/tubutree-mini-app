@@ -107,6 +107,17 @@ describe('nguồn khách của phiên trên phong bì sự kiện', () => {
     });
   });
 
+  it.each([
+    ['?via=button', { via: 'button' }],
+    ['?via=xyz', {}],
+  ])('app_opened mở từ web bằng %s: mang cách mở kể cả khi link không có nguồn, giá trị lạ thì bỏ', async (search, props) => {
+    launchWith(search);
+    trackAppOpened();
+    const [e] = await sent();
+    expect(e).toMatchObject({ entrySource: 'organic' });
+    expect(e!.props).toEqual(props);
+  });
+
   it('app_opened không nguồn → props rỗng, không refCode', async () => {
     launchWith('');
     trackAppOpened();

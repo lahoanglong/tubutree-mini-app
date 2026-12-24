@@ -45,6 +45,8 @@ export const SUPPRESSED_CHECK_MS = STAY_LINK_HIDE_MS - AUTO_OPEN_DELAY_MS;
  */
 export const OVERLAY_FADE_MS = 300;
 export { MINI_APP_BAR_ATTR };
+/** Giá trị của `data-miniapp-bar` khi chỗ giữ dành cho nút gọn (thấp hơn dải mời). */
+export const BAR_SLOT_BUTTON = 'button';
 
 /**
  * Crawler, công cụ xem trước link và đo tốc độ: không bao giờ bị chuyển trang (Google coi chuyển hướng theo UA là cloaking) và không thấy dải mời.
@@ -68,9 +70,26 @@ export const EXCLUDED_PREFIXES: readonly string[] = [
   '/ctv/gian-hang',
   '/dai-ly',
   '/doi-rac/quay',
-  // Vòng quay: link mời, mã QR in và thẻ trúng chia sẻ mở trang quay web; Mini App chưa phát hành, tự mở sẽ đưa khách về Trang chủ.
-  '/quay-qua',
-  '/su-kien',
+  // Chỉ có trên web: Mini App chưa có màn tương ứng, mở sang sẽ rơi về Trang chủ.
+  '/hoa-tuoi',
+  '/tet',
+  '/mua-le',
+  '/hop-dinh-ky',
+  '/channels',
+  '/chinh-sach',
+  '/kiem-tra-giao-hang',
+  '/merchant',
+  '/hoan-tien',
+  '/san-pham/_preview',
+  // Dữ liệu của riêng tài khoản web (đơn, địa chỉ, điểm, yêu cầu thu gom): tài khoản Zalo có thể là tài khoản khác, mở sang sẽ thấy trống.
+  '/tai-khoan',
+  '/ho-tro',
+  '/kho-qua/cua-toi',
+  '/vuon-xanh/so-tay',
+  '/doi-rac/tao',
+  '/doi-rac/diem-nhan',
+  '/doi-rac/yeu-cau',
+  '/doi-rac/xong',
   '/dang-nhap',
   '/thanh-toan',
   '/gio-hang',
@@ -85,6 +104,9 @@ export const EXCLUDED_PREFIXES: readonly string[] = [
   '/checkout/return',
 ];
 
+/** Trang chơi phụ của sự kiện (`/su-kien/<slug>/do-vui`...) chỉ có trên web; trang quay `/su-kien/<slug>` có màn Mini App. */
+const EXCLUDED_PATTERN = /^\/su-kien\/[^/]+\/./;
+
 /** Tham số được chuyển sang Mini App (nguồn, giới thiệu, slug gian hàng CTV `s`, thẻ, tab); mọi tham số khác bị bỏ để không mang dữ liệu lạ sang Zalo. */
 export const MINIAPP_KEEP_PARAMS: readonly string[] = ['ref', 's', 'src', 'card', 'l', 'tab', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'];
 
@@ -95,15 +117,14 @@ const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1']);
 /**
  * Trang vẫn được tự mở (link chia sẻ sản phẩm sang đúng màn Mini App) nhưng không có dải mời: chỉ trang con của các đường này, trang gốc vẫn có dải.
  * `/san-pham/<slug>` (trang sản phẩm, PO 27/11 22:25 A2): nút lùi nổi nằm trên ảnh sản phẩm, dải không chen cạnh nó; `/san-pham` (Danh mục) giữ dải.
- * `/hoa-tuoi/<dịp>`: có trang chia buồn, dải mời "Tích điểm Xanh" không hợp ở đó; `/hoa-tuoi` giữ dải.
  */
-export const SMARTBAR_HIDDEN_CHILD_PREFIXES: readonly string[] = ['/san-pham', '/hoa-tuoi'];
+export const SMARTBAR_HIDDEN_CHILD_PREFIXES: readonly string[] = ['/san-pham'];
 
 const normalizePath = (pathname: string): string => (pathname.split(/[?#]/)[0] ?? '').replace(/\/{2,}/g, '/').toLowerCase();
 
 export function isExcludedPath(pathname: string): boolean {
   const path = normalizePath(pathname);
-  return EXCLUDED_PREFIXES.some((p) => path === p || path.startsWith(`${p}/`));
+  return EXCLUDED_PATTERN.test(path) || EXCLUDED_PREFIXES.some((p) => path === p || path.startsWith(`${p}/`));
 }
 
 /** Trang không vẽ dải mời: trang bị loại hẳn, cộng trang con trong `SMARTBAR_HIDDEN_CHILD_PREFIXES` (vẫn tự mở được). */
@@ -193,13 +214,26 @@ export interface AutoOpenDecision {
 
 const NONE: AutoOpenDecision = { autoOpen: false, banner: false };
 
+function canOfferMiniApp(ctx: AutoOpenContext): boolean {
+  return (
+    ctx.flagOn &&
+    isPrimaryWebHost(ctx.hostname, ctx.siteHost) &&
+    isMobileUserAgent(ctx.userAgent) &&
+    ctx.narrowViewport &&
+    !isExcludedPath(ctx.pathname) &&
+    !hasStayWebParam(ctx.search) &&
+    !hasCookie(ctx.cookies, STAY_WEB_COOKIE)
+  );
+}
+
+/** Mức chỉ một nút "Mở trong Zalo" (cờ `app.mobile_miniapp_open_button_enabled`): ẩn ở cùng những trang không có dải mời. */
+export function canShowMiniAppButton(ctx: AutoOpenContext): boolean {
+  return canOfferMiniApp(ctx) && !isSmartBarHiddenPath(ctx.pathname);
+}
+
 /** Bảng quyết định đầy đủ. `autoOpen` và `banner` không bao giờ cùng true. */
 export function decideMiniAppAutoOpen(ctx: AutoOpenContext): AutoOpenDecision {
-  if (!ctx.flagOn) return NONE;
-  if (!isPrimaryWebHost(ctx.hostname, ctx.siteHost)) return NONE;
-  if (isBotUserAgent(ctx.userAgent) || !isMobileUserAgent(ctx.userAgent) || !ctx.narrowViewport) return NONE;
-  if (isExcludedPath(ctx.pathname)) return NONE;
-  if (hasStayWebParam(ctx.search) || hasCookie(ctx.cookies, STAY_WEB_COOKIE)) return NONE;
+  if (!canOfferMiniApp(ctx)) return NONE;
   if (ctx.webdriver || hasCookie(ctx.cookies, MINI_AUTO_COOKIE)) return { autoOpen: false, banner: true };
   return { autoOpen: true, banner: false };
 }
@@ -215,8 +249,9 @@ export function shouldAutoOpenMiniApp(ctx: AutoOpenContext): boolean {
  * khung nhìn điện thoại (và UA di động, không bot), đã có cookie `tubu_mini_auto=1` (lần trước đã tự mở), chưa chọn ở lại (`tubu_stay_web`,
  * `?stay=web`), host chính và đường dẫn không bị loại; cộng thêm trang không ẩn dải (`isSmartBarHiddenPath`, vd trang sản phẩm). Đoán sai (cờ tắt, chưa tải được cấu hình) thì `mini-app-auto-open.tsx` gỡ thuộc tính.
  * Hằng số sinh từ cùng nguồn với luật ở trên (JSON), không chép tay.
+ * `button`: đang ở mức chỉ một nút, chỗ giữ thấp hơn (giá trị `button`) và không cần cookie tự mở.
  */
-export function miniAppBarBootScript(siteHost?: string | null): string {
+export function miniAppBarBootScript(siteHost?: string | null, button = false): string {
   const hosts = [...PRIMARY_HOSTS, ...LOCAL_HOSTS, ...(siteHost ? [siteHost.toLowerCase()] : [])];
   const j = JSON.stringify;
   return (
@@ -225,12 +260,13 @@ export function miniAppBarBootScript(siteHost?: string | null): string {
     `if(!new RegExp(${j(MOBILE_UA_RE.source)},"i").test(u)||new RegExp(${j(BOT_UA_RE.source)},"i").test(u))return;` +
     `if(${j(hosts)}.indexOf(l.hostname.toLowerCase())<0)return;` +
     `var p=l.pathname.replace(/\\/{2,}/g,"/").toLowerCase(),x=${j(EXCLUDED_PREFIXES)},y=${j(SMARTBAR_HIDDEN_CHILD_PREFIXES)},i;` +
+    `if(new RegExp(${j(EXCLUDED_PATTERN.source)}).test(p))return;` +
     'for(i=0;i<x.length;i++)if(p===x[i]||p.indexOf(x[i]+"/")===0)return;' +
     'for(i=0;i<y.length;i++)if(p.indexOf(y[i]+"/")===0)return;' +
     `if(new URLSearchParams(l.search).get(${j(STAY_WEB_PARAM)})===${j(STAY_WEB_VALUE)})return;` +
     'var c={};d.cookie.split(";").forEach(function(s){var k=s.trim().split("=");c[k[0]]=k[1]});' +
-    `if(c[${j(STAY_WEB_COOKIE)}]==="1"||c[${j(MINI_AUTO_COOKIE)}]!=="1")return;` +
-    `d.documentElement.setAttribute(${j(MINI_APP_BAR_ATTR)},"")}catch(e){}})()`
+    `if(c[${j(STAY_WEB_COOKIE)}]==="1"${button ? '' : `||c[${j(MINI_AUTO_COOKIE)}]!=="1"`})return;` +
+    `d.documentElement.setAttribute(${j(MINI_APP_BAR_ATTR)},${j(button ? BAR_SLOT_BUTTON : '')})}catch(e){}})()`
   );
 }
 
@@ -245,4 +281,5 @@ export const MINI_APP_AUTO_OPEN_COPY = {
   bannerSub: 'Mua nhanh · Tích điểm Xanh',
   bannerOpen: 'Mở',
   bannerClose: 'Đóng, ở lại web',
+  openButton: 'Mở trong Zalo',
 } as const;

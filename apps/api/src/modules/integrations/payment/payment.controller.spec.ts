@@ -9,6 +9,8 @@ import { PaymentController } from './payment.controller';
 import { ZalopayService } from './zalopay.service';
 import { ZaloCheckoutService } from './zalo-checkout.service';
 import { BankTransferService } from './bank-transfer.service';
+import { ZaloCodService } from './zalo-cod.service';
+import { IS_PUBLIC_KEY } from '../../../common/decorators/public.decorator';
 
 const KEY2 = 'controller-key2';
 
@@ -123,6 +125,47 @@ describe('POST /webhooks/zalopay qua ValidationPipe toàn cục', () => {
     expect(res.status).toBe(200);
     expect(res.json.return_code).toBe(1);
     expect(updateMany).not.toHaveBeenCalled();
+  });
+});
+
+describe('POST /webhooks/zalo-checkout/notify và cấu hình Mini App', () => {
+  const handleNotify = jest.fn().mockResolvedValue({ returnCode: 1, returnMessage: 'success' });
+  let app: INestApplication;
+
+  beforeAll(async () => {
+    const moduleRef = await Test.createTestingModule({
+      controllers: [PaymentController],
+      providers: [
+        { provide: ZalopayService, useValue: {} },
+        { provide: BankTransferService, useValue: {} },
+        { provide: ZaloCodService, useValue: { handleNotify } },
+      ],
+    }).compile();
+    app = moduleRef.createNestApplication({ logger: false });
+    app.useGlobalPipes(createValidationPipe());
+    await app.listen(0, '127.0.0.1');
+  });
+
+  afterAll(async () => {
+    await app?.close();
+  });
+
+  it('notify là @Public, trả 200 và chuyển nguyên thân (kể cả trường lạ) cho handleNotify', async () => {
+    expect(Reflect.getMetadata(IS_PUBLIC_KEY, PaymentController.prototype.checkoutNotify)).toBe(true);
+    const body = { data: { appId: '1', orderId: 'ZMP-1', method: 'COD', extra: 'x' }, mac: 'm', version: 2 };
+    const res = await fetch(`${await app.getUrl()}/webhooks/zalo-checkout/notify`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ returnCode: 1, returnMessage: 'success' });
+    expect(handleNotify).toHaveBeenCalledWith(body);
+  });
+
+  it.each([
+    [{ configured: true }, { enabled: true, methods: ['COD'] }],
+    [{ configured: false }, { enabled: false, methods: [] }],
+    [undefined, { enabled: false, methods: [] }],
+  ])('config với máy chủ %j', (checkout, expected) => {
+    const controller = new PaymentController({} as never, {} as never, checkout as never);
+    expect(controller.checkoutConfig()).toEqual(expected);
   });
 });
 

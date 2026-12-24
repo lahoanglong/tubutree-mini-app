@@ -20,6 +20,7 @@ import {
   VITAL_NET_TYPES,
   VITAL_RATINGS,
   VITAL_VIEWPORTS,
+  WEB_TO_MINI_VIAS,
   WEB_VITAL_NAMES,
   type ClientEventName,
   type ScanShopStep,
@@ -94,7 +95,7 @@ interface EventRule {
  * luật khi thêm tên sự kiện mới.
  */
 export const CLIENT_EVENT_RULES: Record<ClientEventName, EventRule> = {
-  app_opened: { props: { medium: LOWER_TOKEN } },
+  app_opened: { props: { medium: LOWER_TOKEN, via: oneOf(WEB_TO_MINI_VIAS) } },
   screen_viewed: {
     props: { route: ROUTE, referrerRoute: orNull(ROUTE), prevRoute: orNull(ROUTE), msToContent: int(0, 86_400_000) },
     required: ['route'],

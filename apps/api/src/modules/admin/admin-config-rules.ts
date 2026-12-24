@@ -49,7 +49,7 @@ import {
 } from '../lifecycle/reorder-cycle.rules';
 import { REFILL_SWAP_MAX_POINTS, REFILL_SWAP_POINTS_ENABLED_KEY, REFILL_SWAP_POINTS_KEY } from '../loyalty/refill-swap-reward.rules';
 import { REPURCHASE_DUE_CARD_ENABLED_KEY, REPURCHASE_DUE_REPEAT_ONLY_KEY } from '../orders/repurchase-due.rules';
-import { MOBILE_MINIAPP_REDIRECT_KEY } from '../system-config/mobile-miniapp-redirect';
+import { MOBILE_MINIAPP_OPEN_BUTTON_KEY, MOBILE_MINIAPP_REDIRECT_KEY } from '../system-config/mobile-miniapp-redirect';
 import { LOGIN_ZALO_FIRST_KEY } from '../system-config/login-zalo-first';
 import { MINIAPP_LIVE_KEY } from '../system-config/miniapp-live';
 import { CHECKOUT_TRUST_STRIP_KEY } from '../system-config/checkout-trust-strip';
@@ -429,6 +429,7 @@ const RULES: Record<string, (key: string, v: unknown) => void> = {
   [REFERRAL_VIRAL_ENABLED_KEY]: assertBoolean,
   // Web đọc đúng boolean true (public-config.ts); chuỗi "true" sẽ lặng lẽ thành tắt nên chặn ngay lúc lưu.
   [MOBILE_MINIAPP_REDIRECT_KEY]: assertBoolean,
+  [MOBILE_MINIAPP_OPEN_BUTTON_KEY]: assertBoolean,
   // Web đọc đúng boolean true (public-config.ts). Chưa có dòng DB (mặc định trong mã là tắt): luật ở đây cho admin bật được khi Zalo đã duyệt.
   [ZALO_LINK_PUBLIC_KEY]: assertBoolean,
   [MINIAPP_LIVE_KEY]: assertBoolean,

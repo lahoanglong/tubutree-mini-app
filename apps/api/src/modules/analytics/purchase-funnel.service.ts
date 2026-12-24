@@ -8,11 +8,13 @@ import {
   type PurchaseFunnelRow,
   type PurchaseFunnelStep,
   type PurchaseFunnelWindowDTO,
+  type WebToMiniFunnelDTO,
 } from '@tubutree/shared-types';
 import { PrismaService } from '../../prisma/prisma.service';
 import { countFunnelBySource } from './purchase-funnel-source';
 import { countFunnelBySellerLink } from './seller-link-funnel';
 import { VITAL_EVENT_NAMES } from './vitals/vitals-rules';
+import { countWebToMini } from './web-to-mini-funnel';
 
 const HOUR_MS = 3_600_000;
 const DAY_MS = 24 * HOUR_MS;
@@ -136,6 +138,7 @@ export async function countPurchaseFunnel(
 export class PurchaseFunnelService {
   private cache: { at: number; value: Promise<PurchaseFunnelDTO> } | null = null;
   private readonly sourceCache = new Map<string, { at: number; value: Promise<PurchaseFunnelBySourceDTO> }>();
+  private readonly webToMiniCache = new Map<Window, { at: number; value: Promise<WebToMiniFunnelDTO> }>();
 
   constructor(private readonly prisma: PrismaService) {}
 
@@ -169,6 +172,24 @@ export class PurchaseFunnelService {
     this.sourceCache.set(key, entry);
     value.catch(() => {
       if (this.sourceCache.get(key) === entry) this.sourceCache.delete(key);
+    });
+    return value;
+  }
+
+  /** Khách từ web sang Mini App của MỘT cửa sổ; đệm 60 giây riêng cho từng cửa sổ. */
+  getWebToMini(window: Window, now: Date = new Date()): Promise<WebToMiniFunnelDTO> {
+    const hit = this.webToMiniCache.get(window);
+    const age = hit ? now.getTime() - hit.at : -1;
+    if (hit && age >= 0 && age < CACHE_TTL_MS) return hit.value;
+    const value = countWebToMini(this.prisma, new Date(now.getTime() - WINDOW_MS[window]), now).then((rows) => ({
+      generatedAt: now.toISOString(),
+      window,
+      rows,
+    }));
+    const entry = { at: now.getTime(), value };
+    this.webToMiniCache.set(window, entry);
+    value.catch(() => {
+      if (this.webToMiniCache.get(window) === entry) this.webToMiniCache.delete(window);
     });
     return value;
   }

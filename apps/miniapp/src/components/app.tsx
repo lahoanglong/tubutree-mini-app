@@ -14,7 +14,7 @@ import { NotifyRegion } from './notify-region';
 import { RouteShell, RouteSkeleton, SilentBoundary } from './route-shell';
 import ErrorBoundary, { hashMessage } from './error-boundary';
 import { useAuthStore, setLogoutCleanup } from '../store/auth';
-import { useStorefrontContext } from '../store/storefront-context';
+import { applyLaunchParams, useWebHandoff } from '../store/web-handoff';
 import { reportLaunchLinkClick } from '../services/affiliate-launch-api';
 import { hasPartnerLinkParams } from './onboarding-rules';
 import { readClaimParam, savePendingClaim } from '../services/coupon-claim';
@@ -29,9 +29,8 @@ import { trackEvent, trackAppOpened, flushEventQueueOnHide } from '../services/a
 import { useLegacyNotifyPrefsSync } from '../pages/settings-legacy-sync';
 
 import { applyFontScale } from '../utils/font-scale';
-import { getSessionAttribution } from '../utils/entry-source';
 import { installPressFeedback } from '../utils/press-feedback';
-import { CASHBACK_ENABLED } from '../utils/features';
+import { CASHBACK_ENABLED, SUBSCRIPTIONS_IN_MINIAPP } from '../utils/features';
 import { LegacyRewardsRedirect, LegacyVouchersRedirect } from './offers/legacy-redirects';
 
 const FONT_PX: Record<string, string> = { small: '15px', normal: '16px', large: '18px' };
@@ -53,6 +52,20 @@ function applySavedFontScale(): void {
 // Đọc một lần lúc mở app: khách vào bằng link CTV/gian hàng thì cả phiên không bị quiz chặn.
 const OPENED_FROM_PARTNER_LINK =
   typeof window !== 'undefined' && hasPartnerLinkParams(window.location.search, window.location.hash);
+
+const WebCartImport = lazy(() => import('./web-cart-import').then((m) => ({ default: m.WebCartImport })));
+
+/** Chunk nhập giỏ chỉ tải khi link mở app mang giỏ từ web. */
+function WebCartGate() {
+  const hasCart = useWebHandoff((s) => s.cart !== null);
+  return hasCart ? (
+    <SilentBoundary>
+      <Suspense fallback={null}>
+        <WebCartImport />
+      </Suspense>
+    </SilentBoundary>
+  ) : null;
+}
 
 // Mã `?claim=` đã lưu ở entry (useEffect bên dưới) nên chunk này tải chậm hay lỗi cũng không mất mã.
 const CouponClaimGate = lazy(() => import('./coupon-claim-gate').then((m) => ({ default: m.CouponClaimGate })));
@@ -80,9 +93,10 @@ const loadCart = () => import('../pages/cart');
 const CartPage = lazy(loadCart);
 const loadCheckout = () => import('../pages/checkout');
 const CheckoutPage = lazy(loadCheckout);
-const BankPaymentPage = lazy(() => import('../pages/bank-payment'));
+const ZaloPaymentPage = lazy(() => import('../pages/zalo-payment'));
 const OrdersPage = lazy(() => import('../pages/orders'));
-const SubscriptionsPage = lazy(() => import('../pages/subscriptions'));
+// Đặt định kỳ đang ẩn trong Mini App: cờ là hằng nên bản build chỉ có trang chuyển hướng, không có chunk trang Mua xoay vòng (mã trang giữ để bật lại).
+const SubscriptionsPage = SUBSCRIPTIONS_IN_MINIAPP ? lazy(() => import('../pages/subscriptions')) : lazy(() => import('../pages/subscriptions-redirect'));
 const OrderDetailPage = lazy(() => import('../pages/order-detail'));
 const GamePage = lazy(() => import('../pages/game'));
 const GamePlayPage = lazy(() => import('../pages/game-play'));
@@ -162,7 +176,6 @@ function FlashSalesPoller() {
 export default function MyApp() {
   const restore = useAuthStore((s) => s.restore);
   const authed = useAuthStore((s) => s.status === 'authenticated');
-  const setSfContext = useStorefrontContext((s) => s.setContext);
 
   useEffect(() => {
     void restore(); // silent login từ refresh token đã lưu
@@ -202,18 +215,7 @@ export default function MyApp() {
 
   useReferralTouch(authed);
 
-  useEffect(() => {
-    const parse = (qs: string) => new URLSearchParams(qs);
-    const search = parse(window.location.search);
-    const hash = window.location.hash.includes('?')
-      ? parse(window.location.hash.slice(window.location.hash.indexOf('?') + 1))
-      : new URLSearchParams();
-    const slug = search.get('s') ?? hash.get('s');
-    const ref = search.get('ref') ?? hash.get('ref');
-    // ?s= = link gian hàng CTV → kind 'ctv'. (Trang nhãn /brand tự set kind 'brand' khi mở.) ?l= (mã link CTV, đã lọc khuôn) đi kèm đơn.
-    const link = getSessionAttribution()?.linkCode ?? null;
-    if (slug || ref) setSfContext({ slug: slug ?? null, referralCode: ref ?? null, clickedAt: Date.now(), linkCode: link, ...(slug ? { kind: 'ctv' as const } : {}) });
-  }, [setSfContext]);
+  useEffect(applyLaunchParams, []);
 
   return (
     <ErrorBoundary>
@@ -249,7 +251,7 @@ export default function MyApp() {
                     <Route path="/product/:slug" element={<RouteShell skeleton="detail"><ProductDetailPage /></RouteShell>} />
                     <Route path="/cart" element={<RouteShell><CartPage /></RouteShell>} />
                     <Route path="/checkout" element={<RouteShell><CheckoutPage /></RouteShell>} />
-                    <Route path="/bank-payment/:code" element={<RouteShell><BankPaymentPage /></RouteShell>} />
+                    <Route path="/zalo-payment/:code" element={<RouteShell><ZaloPaymentPage /></RouteShell>} />
                     <Route path="/orders" element={<RouteShell><OrdersPage /></RouteShell>} />
                     <Route path="/order/:code" element={<RouteShell><OrderDetailPage /></RouteShell>} />
                     <Route path="/game" element={<RouteShell><GamePage /></RouteShell>} />
@@ -298,7 +300,7 @@ export default function MyApp() {
                     <Route path="/settings" element={<RouteShell><SettingsPage /></RouteShell>} />
                     <Route path="/brand-story" element={<RouteShell><BrandStoryPage /></RouteShell>} />
                     <Route path="/corporate-gifts" element={<RouteShell><CorporateGiftsPage /></RouteShell>} />
-                    {/* Trang đích Mua xoay vòng (W171): khách vãng lai xem ngay quyền lợi + sản phẩm đặt định kỳ; quản lý gói vẫn ở cả đây và /orders?tab=subscriptions. */}
+                    {/* Cờ bật: trang Mua xoay vòng (W171). Cờ tắt: link cũ chuyển về Trang chủ, khách có gói thì tới /orders?tab=subscriptions. */}
                     <Route path="/subscriptions" element={<RouteShell><SubscriptionsPage /></RouteShell>} />
                     <Route path="/storefront" element={<RouteShell><WebPortalRedirectPage screen="/storefront" /></RouteShell>} />
                     <Route path="/s/:slug" element={<RouteShell><StorefrontViewPage /></RouteShell>} />
@@ -329,6 +331,7 @@ export default function MyApp() {
                   <CouponClaimGate />
                 </Suspense>
               </SilentBoundary>
+              <WebCartGate />
               <OpenAppRouter />
             </ZMPRouter>
           </SnackbarProvider>

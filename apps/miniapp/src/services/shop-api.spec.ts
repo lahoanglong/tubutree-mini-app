@@ -1,5 +1,7 @@
 import { describe, it, expect, expectTypeOf, vi, beforeEach, afterEach } from 'vitest';
 
+const loadTouch = vi.hoisted(() => vi.fn());
+vi.mock('./first-touch', () => ({ loadFirstTouch: loadTouch }));
 vi.mock('./api', () => ({ api: { get: vi.fn(), post: vi.fn() } }));
 vi.mock('../store/storefront-context', () => ({ useStorefrontContext: { getState: vi.fn(() => ({ kind: 'ctv', slug: null })) } }));
 
@@ -22,6 +24,7 @@ import {
   fetchPurchasedItems,
   fetchReviews,
   normalizeRepurchaseResponse,
+  placeOrder,
   repurchaseOrder,
   type CartSummary,
 } from './shop-api';
@@ -279,6 +282,35 @@ describe('shop-api — giỏ gửi gian hàng CTV đang ghi công để máy ch�
     ctx.mockReturnValue({ kind: 'ctv', slug: null });
     await getCart();
     expect(get).toHaveBeenLastCalledWith('/cart', {});
+  });
+});
+
+describe('placeOrder — đơn mang nguồn chạm đầu của máy', () => {
+  const body = { addressId: 'ad1', paymentMethod: 'COD' };
+  const firstTouch = { source: 'facebook', at: '2026-12-23T00:00:00.000Z' };
+  const headers = { 'Idempotency-Key': 'k1' };
+  beforeEach(() => {
+    post.mockReset().mockResolvedValue({ data: { code: 'TB1' } });
+    loadTouch.mockReset().mockResolvedValue(firstTouch);
+  });
+
+  it('có nguồn: gửi kèm lệnh đặt đơn; không có thì gửi thân như cũ', async () => {
+    await placeOrder(body, 'k1');
+    expect(post).toHaveBeenLastCalledWith('/checkout/place-order', { ...body, firstTouch }, { headers });
+    loadTouch.mockResolvedValue(undefined);
+    await placeOrder(body, 'k1');
+    expect(post).toHaveBeenLastCalledWith('/checkout/place-order', body, { headers });
+  });
+
+  it('API cũ từ chối trường firstTouch: gửi lại một lần không kèm, cùng khoá; lỗi khác thì báo nguyên lỗi', async () => {
+    const refused = (message: string) => new HttpError(message, undefined, { status: 400, data: { message } } as never);
+    post.mockRejectedValueOnce(refused('Không nhận trường «firstTouch»'));
+    await expect(placeOrder(body, 'k1')).resolves.toEqual({ code: 'TB1' });
+    expect(post).toHaveBeenCalledTimes(2);
+    expect(post).toHaveBeenLastCalledWith('/checkout/place-order', body, { headers });
+    post.mockReset().mockRejectedValue(refused('Hết hàng'));
+    await expect(placeOrder(body, 'k1')).rejects.toThrow('Hết hàng');
+    expect(post).toHaveBeenCalledTimes(1);
   });
 });
 

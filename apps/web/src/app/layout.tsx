@@ -6,7 +6,7 @@ import { LayoutShell } from './layout-shell';
 import SiteFooter from '@/components/site-footer';
 import { VitalsGate } from '@/lib/vitals/vitals-gate';
 import { apiImageOrigin } from '@/lib/image-origin';
-import { miniAppBarBootScript } from '@/lib/mini-app-auto-open';
+import { MiniAppBarBoot } from '@/components/layout/mini-app-bar-boot';
 import { searchQueryBootScript } from '@/lib/search-boot';
 import { SITE_URL, fontScaleBootScript, offersHintBootScript, recentlyViewedBootScript, restoringBootScript, tenantHostBootScript } from '@/lib/site';
 import { zaloWebViewBootScript } from '@/lib/zalo-webview';
@@ -63,7 +63,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script dangerouslySetInnerHTML={{ __html: recentlyViewedBootScript() }} />
         <script dangerouslySetInnerHTML={{ __html: fontScaleBootScript() }} />
         <script dangerouslySetInnerHTML={{ __html: offersHintBootScript() }} />
-        <script dangerouslySetInnerHTML={{ __html: miniAppBarBootScript(siteHost) }} />
+        <MiniAppBarBoot siteHost={siteHost} />
         <script dangerouslySetInnerHTML={{ __html: zaloWebViewBootScript() }} />
       </head>
       <body className="flex min-h-screen flex-col font-ui">

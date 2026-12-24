@@ -1,6 +1,6 @@
 import { test, expect, makeOrder, reply, type MockApi, type MockHandler } from './support/mock-api';
 import type { Page } from '@playwright/test';
-import { DELIVERED_CODE, HOME_PRODUCT, PURCHASED, PURCHASED_PAGE, REMINDER, THUMB, mockBuyFlowSession, mockHomeBestSellers, mockOrdersTab } from './support/buy-flow-mocks';
+import { DELIVERED_CODE, PURCHASED, PURCHASED_PAGE, REMINDER, THUMB, mockBuyFlowSession, mockHomeBestSellers, mockOrdersTab } from './support/buy-flow-mocks';
 import { mockCheckout, placedOrderFor, publicConfig, ORDER_CODE_COD } from './support/checkout-mocks';
 import { mockWorld as mockCheckoutWorld, openState as openCheckoutState } from './support/checkout-states';
 import { FLOW_PLAIN } from './support/checkout-flow-states';
@@ -164,22 +164,21 @@ test.describe('Buy-flow 4a — mua lại, tab Đơn hàng', () => {
     await expect(page.getByRole('heading', { name: 'Đơn hàng' })).toBeVisible({ timeout: 15_000 });
   });
 
-  test('Trang Đơn hàng: kệ Mua lại + 7 tab (Định kỳ luôn hiện vì cờ bật, W143); "Đang xử lý" gửi group=processing', async ({ page, api }) => {
+  test('Trang Đơn hàng: kệ Mua lại + 6 tab (khách chưa có gói thì không có tab Định kỳ); "Đang xử lý" gửi group=processing', async ({ page, api }) => {
     mockBuyFlowSession(api);
     mockOrdersTab(api);
-    // Cờ SUBSCRIPTIONS_IN_MINIAPP bật: tab Định kỳ hiện cả khi khách chưa có gói.
+    // Mini App không tạo gói định kỳ mới: tab Định kỳ chỉ còn cho khách đã có gói.
     api.get('/me/subscriptions', []);
     await page.goto('/orders');
 
     await expect(page.getByRole('region', { name: 'Mua lại' })).toBeVisible({ timeout: 15_000 });
     await expect(page.getByRole('button', { name: `Đơn ${DELIVERED_CODE}` })).toBeVisible();
     const tabs = page.getByRole('tablist');
-    for (const t of ['Tất cả', 'Chờ thanh toán', 'Đang xử lý', 'Đang giao', 'Đã giao', 'Đã huỷ/hoàn', 'Định kỳ']) {
+    for (const t of ['Tất cả', 'Chờ thanh toán', 'Đang xử lý', 'Đang giao', 'Đã giao', 'Đã huỷ/hoàn']) {
       await expect(tabs.getByRole('tab', { name: t, exact: true })).toBeVisible();
     }
-    await expect(tabs.getByRole('tab')).toHaveCount(7);
-    // Cờ bật: kệ Mua lại ở tab Đơn hàng mời "Định kỳ" cho món đủ điều kiện (retailOnly=false, còn hàng); ở Trang chủ thì không (home-h.miniapp.spec.ts).
-    await expect(page.getByRole('region', { name: 'Mua lại' }).getByRole('button', { name: /^Định kỳ -\d+%$/ })).toBeVisible();
+    await expect(tabs.getByRole('tab')).toHaveCount(6);
+    await expect(page.getByRole('region', { name: 'Mua lại' }).getByRole('button', { name: /định kỳ/i })).toHaveCount(0);
 
     const filtered = api.waitForCall('GET', '/orders');
     await tabs.getByRole('tab', { name: 'Đang xử lý' }).click();
@@ -196,20 +195,14 @@ test.describe('Buy-flow 4a — mua lại, tab Đơn hàng', () => {
     await expect(page.getByRole('button', { name: `Đơn ${DELIVERED_CODE}` })).toBeVisible();
   });
 
-  test('/subscriptions là trang đích Mua xoay vòng (W171), không còn redirect: khách chưa có gói thấy dải quyền lợi + kệ sản phẩm; lối "Lịch của tôi" mở thẳng tab Định kỳ', async ({ page, api }) => {
+  test('link sâu cũ /subscriptions (Mini App ẩn đặt định kỳ): khách chưa có gói về Trang chủ, không trắng trang', async ({ page, api }) => {
     mockBuyFlowSession(api);
     mockOrdersTab(api);
     api.get('/me/subscriptions', []);
-    api.get('/products/best-sellers', { data: [HOME_PRODUCT], meta: { page: 1, limit: 12, total: 1 } });
-    await page.goto('/subscriptions');
-    await expect(page.getByTestId('subscription-hero')).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByTestId('subscription-products')).toBeVisible();
-    await expect(page).toHaveURL(/\/subscriptions$/);
-
-    await page.getByTestId('subscription-hero').getByRole('button', { name: /^Lịch của tôi/ }).click();
-    await expect(page).toHaveURL(/\/orders\?tab=subscriptions$/, { timeout: 15_000 });
-    await expect(page.getByRole('tab', { name: 'Định kỳ' })).toHaveAttribute('aria-selected', 'true', { timeout: 15_000 });
-    await expect(page.getByRole('tab', { name: 'Tất cả' })).toHaveAttribute('aria-selected', 'false');
+    await page.goto('/subscriptions?utm_source=zns');
+    await expect(page.getByTestId('shortcut-grid')).toBeVisible({ timeout: 15_000 });
+    await expect(page).toHaveURL(/:\d+\/$/);
+    await expect(page.getByTestId('subscription-hero')).toHaveCount(0);
   });
 
   test('Thẻ đơn: ảnh SP đầu, "3 món"; "Mua lại" → sheet khoá dòng hết hàng, chỉ gửi dòng còn hàng → /cart', async ({ page, api }) => {
@@ -259,11 +252,9 @@ test.describe('Buy-flow 4a — mua lại, tab Đơn hàng', () => {
     await expect(page).toHaveURL(new RegExp(`/order/${DELIVERED_CODE}$`), { timeout: 10_000 });
   });
 
-  test('/subscriptions là trang đích thật (không redirect): không thêm mục lịch sử nào ngoài lần vào, nút Back về trang trước, không vòng lặp', async ({ page, api }) => {
+  test('/subscriptions chuyển bằng replace: khách có gói tới tab Định kỳ, lịch sử chỉ thêm lần vào, nút Back về trang trước, không vòng lặp', async ({ page, api }) => {
     mockBuyFlowSession(api);
     mockOrdersTab(api);
-    api.get('/me/subscriptions', []);
-    api.get('/products/best-sellers', { data: [HOME_PRODUCT], meta: { page: 1, limit: 12, total: 1 } });
     await page.goto('/');
     await expect(page.getByRole('region', { name: 'Mua lại' })).toBeVisible({ timeout: 15_000 });
 
@@ -273,14 +264,13 @@ test.describe('Buy-flow 4a — mua lại, tab Đơn hàng', () => {
       history.pushState({}, '', '/subscriptions');
       window.dispatchEvent(new PopStateEvent('popstate'));
     });
-    await expect(page.getByTestId('subscription-hero')).toBeVisible({ timeout: 15_000 });
-    await expect(page).toHaveURL(/\/subscriptions$/);
-    // Giữ nguyên URL, không bị chuyển sang /orders; lịch sử chỉ thêm ĐÚNG 1 mục (pushState của chính test).
+    await expect(page).toHaveURL(/\/orders\?tab=subscriptions$/, { timeout: 15_000 });
+    await expect(page.getByRole('tab', { name: 'Định kỳ' })).toHaveAttribute('aria-selected', 'true');
+    // Lịch sử chỉ thêm ĐÚNG 1 mục (pushState của chính test).
     expect(await page.evaluate(() => history.length)).toBe(historyBefore + 1);
 
     await page.goBack();
-    await expect(page).toHaveURL(/\/$/);
-    await expect(page.getByTestId('subscription-hero')).toHaveCount(0);
+    await expect(page).toHaveURL(/:\d+\/$/);
     await expect(page.getByRole('button', { name: 'Tìm sản phẩm', exact: true })).toBeVisible();
   });
 
@@ -457,7 +447,7 @@ test.describe('Buy-flow 4a — nhắc mua lại, đặt hàng thành công, bố
     });
   }
 
-  test('Đặt hàng thành công (DS v2): mã đơn sao chép được, tổng, điểm, giao dự kiến, 3 bước; có gợi ý Đặt định kỳ dưới hai CTA (cờ bật, W143); không lá rơi', async ({ page, api }) => {
+  test('Đặt hàng thành công (DS v2): mã đơn sao chép được, tổng, điểm, giao dự kiến, 3 bước; không gợi ý Đặt định kỳ; không lá rơi', async ({ page, api }) => {
     mockCheckout(api);
     api.get('/config/public', publicConfig({ shippingEta: { minDays: 2, maxDays: 4 } }));
     await page.goto('/checkout');
@@ -479,18 +469,10 @@ test.describe('Buy-flow 4a — nhắc mua lại, đặt hàng thành công, bố
     }
     const rowTops = await steps.getByRole('listitem').evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)));
     expect(new Set(rowTops).size, `3 bước phải cùng một hàng: ${rowTops.join(', ')}`).toBe(1);
-    // Cờ SUBSCRIPTIONS_IN_MINIAPP bật: sản phẩm của đơn (PILOT_PRODUCT, còn hàng, không phải hàng gian hàng) đủ điều kiện nên có gợi ý;
-    // nó nằm DƯỚI hai CTA để lúc sản phẩm tải xong không đẩy "Theo dõi đơn" đi chỗ khác.
-    const subscribe = page.getByRole('button', { name: 'Đặt định kỳ' });
-    await expect(subscribe).toHaveCount(1);
+    // Mini App không tạo gói định kỳ: màn thành công không gợi ý dù sản phẩm của đơn đủ điều kiện.
     await expect(page.getByRole('button', { name: 'Theo dõi đơn' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Tiếp tục mua sắm' })).toBeVisible();
-    const trackBox = (await page.getByRole('button', { name: 'Theo dõi đơn' }).boundingBox())!;
-    const continueBox = (await page.getByRole('button', { name: 'Tiếp tục mua sắm' }).boundingBox())!;
-    await expect(subscribe).toBeVisible();
-    const subscribeBox = (await subscribe.boundingBox())!;
-    expect(subscribeBox.y, 'gợi ý định kỳ nằm dưới nút Theo dõi đơn').toBeGreaterThan(trackBox.y + trackBox.height - 1);
-    expect(subscribeBox.y, 'gợi ý định kỳ nằm dưới nút Tiếp tục mua sắm').toBeGreaterThan(continueBox.y + continueBox.height - 1);
+    await expect(page.getByRole('button', { name: 'Đặt định kỳ' })).toHaveCount(0);
     await expect(page.locator('.tubu-leaf')).toHaveCount(0);
   });
 
@@ -544,7 +526,9 @@ test.describe('Buy-flow 4a — nhắc mua lại, đặt hàng thành công, bố
       await expect(placeBtn).toBeEnabled({ timeout: 15_000 });
       await placeBtn.click();
       await expect(page.getByRole('heading', { name: 'Cảm ơn bạn đã chọn Tubu' })).toBeVisible({ timeout: 10_000 });
-      for (const name of ['Theo dõi đơn', 'Tiếp tục mua sắm', 'Sao chép mã đơn']) {
+      // Màn thành công nằm ở trang xác nhận đơn vừa chuyển tới: đợi trượt trang xong rồi mới đo.
+      await expect.poll(async () => (await page.getByTestId('order-success').boundingBox())?.x).toBe(0);
+      for (const name of ['Theo dõi đơn','Tiếp tục mua sắm', 'Sao chép mã đơn']) {
         const b = await page.getByRole('button', { name }).boundingBox();
         expect(b, name).not.toBeNull();
         expect(b!.x, `${name} tràn trái`).toBeGreaterThanOrEqual(0);
@@ -555,26 +539,26 @@ test.describe('Buy-flow 4a — nhắc mua lại, đặt hàng thành công, bố
     });
   }
 
-  test('Chi tiết đơn 320px (followups DS v2): "Thanh toán ngay" + "Thêm thao tác" nằm trọn và không bị cắt chữ, "Huỷ đơn" ở menu', async ({ page, api }) => {
+  test('Chi tiết đơn 320px (followups DS v2): "Xác nhận đặt hàng" + "Thêm thao tác" nằm trọn và không bị cắt chữ, "Huỷ đơn" ở menu', async ({ page, api }) => {
     await page.setViewportSize({ width: 320, height: 700 });
     mockBuyFlowSession(api);
-    api.get('/orders/:code', makeOrder({ code: 'TUBU-PAY-320', status: 'PENDING_PAYMENT', paymentMethod: 'BANK_TRANSFER' }));
+    api.get('/orders/:code', makeOrder({ code: 'TUBU-PAY-320', status: 'PENDING_PAYMENT', paymentMethod: 'COD' }));
     await page.goto('/order/TUBU-PAY-320');
 
     const bar = page.getByTestId('sticky-bar');
-    const pay = bar.getByRole('button', { name: 'Thanh toán ngay' });
+    const pay = bar.getByRole('button', { name: 'Xác nhận đặt hàng' });
     const more = bar.getByRole('button', { name: 'Thêm thao tác' });
     await expect(pay).toBeVisible({ timeout: 15_000 });
     await expect(bar.getByRole('button', { name: 'Huỷ đơn' })).toHaveCount(0);
-    for (const [name, btn] of [['Thanh toán ngay', pay], ['Thêm thao tác', more]] as const) {
+    for (const [name, btn] of [['Xác nhận đặt hàng', pay], ['Thêm thao tác', more]] as const) {
       const b = await btn.boundingBox();
       expect(b!.x).toBeGreaterThanOrEqual(0);
       expect(b!.x + b!.width, `${name} tràn phải`).toBeLessThanOrEqual(320);
       expect(b!.height, `${name} thấp hơn vùng chạm 44px`).toBeGreaterThanOrEqual(44);
       expect(b!.width, `${name} hẹp hơn vùng chạm 44px`).toBeGreaterThanOrEqual(44);
     }
-    const label = pay.getByText('Thanh toán ngay', { exact: true });
-    expect(await label.evaluate((el) => el.scrollWidth <= el.clientWidth), '"Thanh toán ngay" bị rút gọn').toBe(true);
+    const label = pay.getByText('Xác nhận đặt hàng', { exact: true });
+    expect(await label.evaluate((el) => el.scrollWidth <= el.clientWidth), '"Xác nhận đặt hàng" bị rút gọn').toBe(true);
 
     await more.click();
     const cancel = page.getByRole('group', { name: 'Thao tác với đơn' }).getByRole('button', { name: 'Huỷ đơn' });
@@ -678,7 +662,7 @@ test.describe('DS Button trên trình duyệt thật — nhãn hai dấu và vù
 
 /**
  * tubu-w19-01: màn Đặt hàng thành công của Mini App cùng bố cục MobileSuccess của web (order-success-fold.web.spec.ts). Khi mọi khối phụ cùng hiện
- * (COD, điểm, Giao dự kiến, kết bạn Zalo, Đặt định kỳ, mời bạn), ở 375×812 trạng thái đơn, mã đơn và nút "Theo dõi đơn" nằm trọn trong màn đầu,
+ * (COD, điểm, Giao dự kiến, kết bạn Zalo, mời bạn), ở 375×812 trạng thái đơn, mã đơn và nút "Theo dõi đơn" nằm trọn trong màn đầu,
  * không nút nào trùng tên, mọi chỗ chạm cao ≥ 44px, không tràn ngang. API mock toàn bộ.
  */
 test.describe('tubu-w19-01 Mini: màn Đặt hàng thành công gọn ở 375×812 như web', () => {
@@ -704,7 +688,7 @@ test.describe('tubu-w19-01 Mini: màn Đặt hàng thành công gọn ở 375×8
     api.get('/config/order-zalo', ORDER_ZALO_STATUS);
     api.allowUnmocked('GET /checkout/shipping-estimate');
     api.post('/checkout/place-order', ({ call }) => ({
-      ...placedOrderFor((call.body ?? {}) as Record<string, unknown>),
+      ...placedOrderFor((call.body ?? {}) as Record<string, unknown>, true),
       orderZaloConsent: true,
       pointsEarned: 120,
       ...(split ? { code: SPLIT[0]!.code, splitOrders: SPLIT } : {}),
@@ -735,8 +719,7 @@ test.describe('tubu-w19-01 Mini: màn Đặt hàng thành công gọn ở 375×8
     await placeWithEverything(page, api);
     const view = page.getByTestId('order-success');
     await expect(view.getByTestId('order-invite-nudge')).toBeVisible({ timeout: 10_000 });
-    const subscribe = view.getByRole('button', { name: /Đặt định kỳ/ });
-    await expect(subscribe).toBeVisible();
+    await expect(view.getByRole('button', { name: /Đặt định kỳ/ })).toHaveCount(0);
 
     const fold = await foldBottom(page);
     const heading = (await view.getByRole('heading', { name: 'Cảm ơn bạn đã chọn Tubu' }).boundingBox())!;
@@ -754,7 +737,7 @@ test.describe('tubu-w19-01 Mini: màn Đặt hàng thành công gọn ở 375×8
     const keep = (await view.getByRole('button', { name: 'Tiếp tục mua sắm' }).boundingBox())!;
     const steps = (await view.getByRole('region', { name: 'Tiếp theo' }).boundingBox())!;
     expect(steps.y, 'Tiếp theo nằm dưới hai nút chính').toBeGreaterThan(keep.y + keep.height - 1);
-    for (const extra of [view.getByRole('button', { name: 'Mở Zalo Tubu Tree', exact: true }), subscribe, view.getByTestId('order-invite-nudge')]) {
+    for (const extra of [view.getByRole('button', { name: 'Mở Zalo Tubu Tree', exact: true }), view.getByTestId('order-invite-nudge')]) {
       const box = (await extra.boundingBox())!;
       expect(box.y).toBeGreaterThan(steps.y + steps.height - 1);
     }

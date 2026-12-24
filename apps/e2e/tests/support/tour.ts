@@ -121,3 +121,8 @@ export function tourEntries(): TourEntry[] {
     return { key: i.miniapp, ...e, setup: SETUPS[i.miniapp] };
   });
 }
+
+/** Một màn theo khoá, kể cả màn chỉ còn ở web nên không còn trong route-map theo đường Mini App (trang chuyển khoản). */
+export function tourEntry(key: string): TourEntry {
+  return { key, ...TOUR[key]!, setup: SETUPS[key] };
+}

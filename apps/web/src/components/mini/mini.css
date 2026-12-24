@@ -2072,7 +2072,50 @@ body:has([data-back-bar]):has([data-page-bleed]) {
 .tubu-miniapp-bar__open:active .tubu-miniapp-bar__pill {
   background: var(--color-action-primary-bg-pressed);
 }
+/* Mức chỉ một nút "Mở trong Zalo": viên thuốc kiểu phụ 32px canh phải trong vùng chạm 44px, trong luồng. Trang tràn viền có nút lùi nổi thì nút nằm
+   cùng hàng với nút lùi (đỉnh 8px, cao 44px), bên phải. */
+.tubu-miniapp-open {
+  display: flex;
+  justify-content: flex-end;
+  padding: 0 var(--space-gutter);
+}
+.tubu-miniapp-open__btn {
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  height: 44px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-pill);
+  background: transparent;
+}
+.tubu-miniapp-open__pill {
+  display: inline-flex;
+  align-items: center;
+  height: 32px;
+  padding: 0 var(--space-inline-md);
+  border: 1px solid var(--miniapp-bar-border);
+  border-radius: var(--radius-pill);
+  background: var(--miniapp-bar-tint);
+  color: var(--color-text-primary);
+  font-size: var(--type-caption-size);
+  line-height: 1;
+  font-weight: 600;
+  box-sizing: border-box;
+}
+body:has([data-back-bar]):has([data-page-bleed]) {
+  --miniapp-open-gap: var(--space-inline-sm);
+}
+@media (max-width: 767.98px) {
+  .tubu-miniapp-slot:has(> .tubu-miniapp-open) {
+    padding-top: var(--miniapp-open-gap, 0px);
+  }
+  html[data-miniapp-bar='button'] .tubu-miniapp-slot {
+    min-height: calc(var(--miniapp-open-gap, 0px) + 44px);
+  }
+}
 @media (min-width: 768px) {
+  .tubu-miniapp-open,
   .tubu-miniapp-bar,
   .tubu-miniapp-opening {
     display: none;

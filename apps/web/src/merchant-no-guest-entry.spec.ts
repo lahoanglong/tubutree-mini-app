@@ -43,6 +43,8 @@ const OWNERS = [
   'components/dealer/dealer-hub.tsx',
   'lib/admin-',
   'lib/site.ts',
+  // Danh sách trang KHÔNG mời mở Mini App: nêu /merchant để loại ra, không phải lối dẫn.
+  'lib/mini-app-auto-open.ts',
   'app/robots.ts',
   'test-utils/',
 ];

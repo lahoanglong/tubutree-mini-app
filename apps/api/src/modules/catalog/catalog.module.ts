@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { CatalogService } from './catalog.service';
+import { MiniappHiddenService } from './miniapp-hidden.service';
 import { ProductCompareService } from './product-compare.service';
 import { SearchMatchService } from './search-match.service';
 import { SearchPopularService } from './search-popular.service';
@@ -54,7 +55,7 @@ import { EcoImpactModule } from '../eco-impact/eco-impact.module';
 @Module({
   imports: [ImageRegistryModule, FlashSaleModule, OrdersModule, SubscriptionsModule, AiAdvisorModule, EcoImpactModule],
   controllers: [CatalogController, SearchSynonymsAdminController, HomeController, CategoryAdminController, ProductCategoryAdminController, CategorySuggestionController, ProductAdminController, StoryAssetsController, StoryDraftController, CatalogQualityController, WpImageSyncController, PublicImageController, ImageResizeController, FreeshipUpsellController, MealKitController, RefillPairsController, RefillPairsAdminController, ProductListEditController],
-  providers: [CatalogService, ProductCompareService, SearchMatchService, SearchPopularService, SearchZeroResultsService, HomeService, CategoryAdminService, ProductCategoryAdminService, CategorySuggestionService, ProductAdminService, StoryAssetsService, StoryDraftService, StoryDraftV2Service, CatalogAuditService, CatalogHygieneService, PriceSheetPreviewService, CopyDraftService, CopyApproveService, IngredientEnrichService, SeoEnrichService, WpImageSyncService, PublicImageService, ImageResizeService, FreeshipUpsellService, MealKitService, RefillPairsService, ProductListEditService],
+  providers: [CatalogService, MiniappHiddenService, ProductCompareService, SearchMatchService, SearchPopularService, SearchZeroResultsService, HomeService, CategoryAdminService, ProductCategoryAdminService, CategorySuggestionService, ProductAdminService, StoryAssetsService, StoryDraftService, StoryDraftV2Service, CatalogAuditService, CatalogHygieneService, PriceSheetPreviewService, CopyDraftService, CopyApproveService, IngredientEnrichService, SeoEnrichService, WpImageSyncService, PublicImageService, ImageResizeService, FreeshipUpsellService, MealKitService, RefillPairsService, ProductListEditService],
   exports: [CatalogService, ImageResizeService, RefillPairsService, SearchZeroResultsService],
 })
 export class CatalogModule {}

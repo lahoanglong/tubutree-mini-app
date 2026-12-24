@@ -66,6 +66,13 @@ describe('checkEventProps', () => {
     expect(checkEventProps('reorder_clicked', { source: 'order_card', orderCode: 'TT-2511-AB', variationId: 'v1' })).toBe('ok');
   });
 
+  it('web sang Mini App: app_opened.via chỉ ba cách mở cố định; nút gọn ghi open_button', () => {
+    for (const via of ['button', 'bar', 'auto']) expect(checkEventProps('app_opened', { via })).toBe('ok');
+    expect(checkEventProps('app_opened', { via: 'qr' })).toBe('bad_value');
+    expect(checkEventProps('app_opened', { cart: 'v1.2' })).toBe('unknown_key');
+    expect(checkEventProps('miniapp_smartbar_click', { action: 'open_button', path: '/' })).toBe('ok');
+  });
+
   it('checkout_started.zones: chỉ tên khu cố định, đúng thứ tự, không lặp; thiếu khoá vẫn nhận (bản app cũ)', () => {
     for (const zones of ['household', 'food', 'flower', 'household+food', 'food+flower', 'household+food+flower']) {
       expect([zones, checkEventProps('checkout_started', { entry: 'cart', itemCount: 2, zones })]).toEqual([zones, 'ok']);

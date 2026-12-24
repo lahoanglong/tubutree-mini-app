@@ -23,6 +23,7 @@ import {
 } from '@/components/admin/launch-watch-format';
 import { PurchaseFunnelBlock } from '@/components/admin/purchase-funnel-block';
 import { PurchaseFunnelSourceBlock } from '@/components/admin/purchase-funnel-source-block';
+import { WebToMiniBlock } from '@/components/admin/web-to-mini-block';
 
 const LEVEL_CLASS: Record<AlertLevel, string> = {
   ok: 'text-stone-900',
@@ -72,6 +73,7 @@ export function LaunchWatchTab() {
           <WebhookRejectAlerts alerts={webhookRejectAlerts(data.webhookRejects)} />
           <PurchaseFunnelBlock win={win} />
           <PurchaseFunnelSourceBlock win={win} />
+          <WebToMiniBlock win={win} />
           <FunnelBlock window={data.windows[win]} />
           <FraudBlock window={data.windows[win]} />
           <SecondOrderBlock secondOrder={data.secondOrder} />
