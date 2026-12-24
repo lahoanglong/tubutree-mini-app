@@ -24,6 +24,8 @@ import { clearAdminSearches, scopeAdminSearchesToUser } from './admin-url-filter
 import { forgetRecentSearchesOfSignedOutUser, scopeRecentSearchesToUser } from './recent-searches';
 import { browserStorage } from './recently-viewed';
 import { readGuestCart } from './guest-cart/store';
+import { clearGuestDraft } from './guest-checkout/draft';
+import { forgetRecipient, readSavedRecipient } from './guest-checkout/saved-recipient';
 import { rememberReturnTo } from './return-to';
 import { clearZaloLinkIntent, markZaloLinkIntent, ZALO_LINK_SIGNED_OUT } from './zalo-link-intent';
 import type { PhoneLinkOutcome, PhoneLinkVerifyBody } from '@tubutree/app-core/api/phone-otp';
@@ -177,6 +179,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
     await restore();
   }, [restore]);
+
+  useEffect(() => {
+    // Đọc là đủ để bản người nhận quá 90 ngày bị xoá khỏi máy.
+    readSavedRecipient();
+  }, []);
 
   useEffect(() => {
     if (!hasSessionMarker()) {
@@ -351,6 +358,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     qc.clear(); // xoá cache giỏ/đơn để không hiện dữ liệu user cũ
     clearSavedInvoices();
     clearRecentCustomers();
+    forgetRecipient();
+    clearGuestDraft();
     clearWizardStorage();
     clearCtvTouched();
     forgetRecentSearchesOfSignedOutUser();

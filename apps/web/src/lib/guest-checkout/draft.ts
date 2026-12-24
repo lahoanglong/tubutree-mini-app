@@ -13,11 +13,14 @@ export interface GuestDraftGeo {
   wardCode: string;
 }
 
-export interface GuestCheckoutDraft {
+export interface GuestRecipient {
   name: string;
   phone: string;
   geo: GuestDraftGeo;
   street: string;
+}
+
+export interface GuestCheckoutDraft extends GuestRecipient {
   note: string;
 }
 
@@ -50,25 +53,25 @@ function geoOf(v: unknown): GuestDraftGeo {
   return geo;
 }
 
+/** Đọc người nhận từ dữ liệu lưu trên máy, cắt theo trần của từng ô: dùng chung cho nháp và bản khách chọn nhớ. */
+export function recipientOf(d: Record<string, unknown>): GuestRecipient {
+  return { name: text(d.name, MAX.name), phone: text(d.phone, MAX.phone), geo: geoOf(d.geo), street: text(d.street, MAX.street) };
+}
+
 export function readGuestDraft(): GuestCheckoutDraft {
   try {
     const raw = storage()?.getItem(DRAFT_KEY);
     const parsed: unknown = raw ? JSON.parse(raw) : null;
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return EMPTY_GUEST_DRAFT;
     const d = parsed as Record<string, unknown>;
-    return {
-      name: text(d.name, MAX.name),
-      phone: text(d.phone, MAX.phone),
-      geo: geoOf(d.geo),
-      street: text(d.street, MAX.street),
-      note: text(d.note, MAX.note),
-    };
+    return { ...recipientOf(d), note: text(d.note, MAX.note) };
   } catch {
     return EMPTY_GUEST_DRAFT;
   }
 }
 
-const isEmpty = (d: GuestCheckoutDraft) => !d.name && !d.phone && !d.geo.provinceCode && !d.street && !d.note;
+export const isRecipientEmpty = (r: GuestRecipient) => !r.name && !r.phone && !r.geo.provinceCode && !r.street;
+const isEmpty = (d: GuestCheckoutDraft) => isRecipientEmpty(d) && !d.note;
 
 /** Lưu nháp; biểu mẫu trống thì xoá bản lưu. Không ghi được (chế độ riêng tư, hết chỗ) thì thôi: biểu mẫu vẫn chạy. */
 export function saveGuestDraft(d: GuestCheckoutDraft): void {

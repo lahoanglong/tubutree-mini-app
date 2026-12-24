@@ -17,7 +17,7 @@ import { EmptyState } from '@/components/mini/empty-state';
 import { comboOnlyDiscount } from '@tubutree/app-core/commerce/green-box';
 import { quantityTierDiscountOf } from '@tubutree/app-core/commerce/quantity-tier';
 import { paymentMethodCue } from '@tubutree/app-core/commerce/checkout-display';
-import { GeoPicker, type GeoValue } from '@/components/geo-picker';
+import { EMPTY_GEO, GeoPicker, type GeoValue } from '@/components/geo-picker';
 import { GiftTrialRow } from '@/components/checkout/gift-rows';
 import { GuestField } from '@/components/checkout/guest-field';
 import { DesktopLines, MobileItems, NO_LINE_FIX, RECALC_DIM, Row, type CheckoutLineView } from '@/components/checkout/checkout-lines';
@@ -25,7 +25,7 @@ import { OrderConsent } from '@/components/order-consent';
 import { OrderZaloConsentRow } from '@/components/checkout/order-zalo';
 import { usePublicConfig } from '@/lib/use-public-config';
 import { StickyActionBar } from '@/components/sticky-action-bar';
-import { miniRadio, miniRadioGutter, mini } from '@/components/order-mobile/mobile-ui';
+import { CheckMark, miniCheckbox, miniCheckboxWrap, miniRadio, miniRadioGutter, mini } from '@/components/order-mobile/mobile-ui';
 import { trackWebEvent } from '@/lib/analytics';
 import { trackScanOrder } from '@/lib/scan-funnel';
 import { ApiError } from '@/lib/client-api';
@@ -44,7 +44,8 @@ import { useRunningFlash } from '@/lib/use-flash-sales';
 import { getStorefrontContext, guestReferralFields } from '@/lib/storefront-context';
 import { guestEarlyQuote, guestPlaceOrder, guestQuote, type GuestAddressInput, type GuestAreaInput, type GuestCartQuote, type GuestLineInput, type GuestPlaceBody } from '@/lib/guest-checkout/api';
 import { guestCopy } from '@/lib/guest-checkout/copy';
-import { clearGuestDraft, readGuestDraft, saveGuestDraft } from '@/lib/guest-checkout/draft';
+import { clearGuestDraft, isRecipientEmpty, readGuestDraft, saveGuestDraft } from '@/lib/guest-checkout/draft';
+import { forgetRecipient, readSavedRecipient, rememberRecipient } from '@/lib/guest-checkout/saved-recipient';
 import { guestBankHref, guestTrackHref, newTrackingKey, rememberGuestOrder, savedGuestOrderKey } from '@/lib/guest-checkout/keys';
 import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
 import { isFlowerProductSlug, validateFlowerOrder, type FlowerOrderInput } from '@tubutree/app-core/flower-zone';
@@ -117,7 +118,16 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
   const buyable: GuestLineInput[] = view.rows.filter((r) => r.state === 'ok').map((r) => ({ variationId: r.variationId, quantity: r.quantity }));
 
   // Trang chỉ dựng ở trình duyệt (dynamic ssr:false) nên đọc nháp ngay lúc khởi tạo, không lệch với HTML máy chủ.
-  const [draft] = useState(readGuestDraft);
+  const [saved, setSaved] = useState(() => readSavedRecipient());
+  // Khách đang gõ dở trong tab thì giữ nguyên bản đó, không trộn hai người nhận.
+  const [draft] = useState(() => {
+    const d = readGuestDraft();
+    return saved && isRecipientEmpty(d) ? { ...d, ...saved } : d;
+  });
+  // Máy đang nhớ tức là khách đã chọn ở lần trước; chưa từng chọn thì luôn để trống.
+  const [remember, setRemember] = useState(saved !== null);
+  const [forgot, setForgot] = useState(false);
+  const rememberRef = useRef<HTMLInputElement>(null);
   const [name, setName] = useState(draft.name);
   const [phone, setPhone] = useState(draft.phone);
   const [geo, setGeo] = useState<GeoValue>(draft.geo);
@@ -141,7 +151,7 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
   // Lần đặt mất phản hồi: đơn có thể đã tạo. Khách đổi lựa chọn rồi bấm lại là thân mới, khoá mới, tức đơn thứ hai: báo một lần trước khi gửi.
   const unknownChoice = useRef<string | null>(null);
   const [maybePlaced, setMaybePlaced] = useState(false);
-  const ids = { name: useId(), phone: useId(), street: useId(), note: useId(), pay: useId() };
+  const ids = { name: useId(), phone: useId(), street: useId(), note: useId(), pay: useId(), remember: useId() };
 
   const started = useRef(false);
   useEffect(() => {
@@ -154,6 +164,26 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
   useEffect(() => {
     if (!placed.current) saveGuestDraft({ name, phone, geo, street, note });
   }, [name, phone, geo, street, note]);
+
+  const onRemember = (on: boolean) => {
+    setRemember(on);
+    setForgot(false);
+    if (on) return;
+    forgetRecipient();
+    setSaved(null);
+  };
+  const onForget = () => {
+    if (!saved) return;
+    onRemember(false);
+    setName((v) => (v === saved.name ? '' : v));
+    setPhone((v) => (v === saved.phone ? '' : v));
+    setGeo((v) => (v.provinceCode === saved.geo.provinceCode && v.wardCode === saved.geo.wardCode ? EMPTY_GEO : v));
+    setStreet((v) => (v === saved.street ? '' : v));
+    setTouched({});
+    setAttempted(false);
+    setForgot(true);
+    rememberRef.current?.focus();
+  };
 
   const errors = fieldErrors({ name, phone, geo, street });
   const shown = (f: Field) => (attempted || touched[f] ? errors[f] : undefined);
@@ -260,14 +290,23 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
   }, [payment, blocked.COD, blocked.BANK_TRANSFER]);
 
   const place = useMutation({
-    mutationFn: async (vars: { body: Omit<GuestPlaceBody, 'trackingKey' | 'fillMs' | 'website'>; choice: string; idem: string; trackingKey: string }) => {
+    mutationFn: async (vars: { body: Omit<GuestPlaceBody, 'trackingKey' | 'fillMs' | 'website'>; choice: string; idem: string; trackingKey: string; remember: boolean }) => {
       const res = await guestPlaceOrder(
         { ...vars.body, trackingKey: vars.trackingKey, website: trapRef.current?.value ?? '', fillMs: Date.now() - openedAt.current },
         vars.idem,
       );
       return { res, trackingKey: vars.trackingKey };
     },
-    onSuccess: ({ res, trackingKey }) => {
+    onSuccess: ({ res, trackingKey }, vars) => {
+      if (vars.remember) {
+        const a = vars.body.address;
+        rememberRecipient({
+          name: a.recipient,
+          phone: a.phone,
+          geo: { province: a.province, provinceCode: a.provinceCode, ward: a.ward, wardCode: a.wardCode },
+          street: a.street,
+        });
+      }
       if (typeof quote?.total === 'number') trackMeta('Purchase', metaLines, quote.total);
       const key = res.keyAccepted ? trackingKey : (savedGuestOrderKey(res.code) ?? trackingKey);
       rememberGuestOrder(res.codes.length > 0 ? res.codes : [res.code], key);
@@ -339,7 +378,7 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
       trackingKey = newTrackingKey();
       trackingKeys.current.set(idem, trackingKey);
     }
-    place.mutate({ body, choice, idem, trackingKey });
+    place.mutate({ body, choice, idem, trackingKey, remember });
   };
 
   const items: CheckoutLineView[] = quote
@@ -513,6 +552,35 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
                   className={`${shown('street') ? ui.fieldError : ui.field} mt-1`}
                 />
               </GuestField>
+              <div data-testid="guest-remember">
+                <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm text-[color:var(--color-text-primary)]">
+                  <span className={miniCheckboxWrap}>
+                    <input
+                      ref={rememberRef}
+                      type="checkbox"
+                      checked={remember}
+                      onChange={(e) => onRemember(e.target.checked)}
+                      disabled={busy}
+                      aria-describedby={saved ? undefined : ids.remember}
+                      className={miniCheckbox}
+                    />
+                    <CheckMark />
+                  </span>
+                  {guestCopy('remember')}
+                </label>
+                {saved ? (
+                  <button type="button" onClick={onForget} disabled={busy} className={`${ui.btnText} ml-7`}>
+                    {guestCopy('forget')}
+                  </button>
+                ) : (
+                  <p id={ids.remember} className="pl-9 text-caption text-[color:var(--color-text-secondary)]">
+                    {guestCopy('rememberHint')}
+                  </p>
+                )}
+                <p role="status" className="sr-only">
+                  {forgot ? guestCopy('forgot') : ''}
+                </p>
+              </div>
               <GuestField id={ids.note} label={guestCopy('note')}>
                 <input
                   id={ids.note}
