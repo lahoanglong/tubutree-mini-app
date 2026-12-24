@@ -36,6 +36,7 @@ import { GUEST_ORDER_BLOCKED_EVENT, GUEST_ORDER_PLACED_EVENT } from './guest-ord
 import { guestOrderReviews } from './guest-order-reviews';
 import { guestReviewerName } from '../../../common/mask-name';
 import { firstStatusTimes } from '../../orders/order-status-times';
+import { readGuestInviteOffer, type GuestInviteOffer } from '../../referral/guest-invite';
 import {
   GUEST_CLOSED_STATUSES,
   GUEST_DEVICE_DAILY_CAP,
@@ -725,6 +726,25 @@ export class GuestCheckoutService {
       wardCode: text('wardCode'),
       street: text('street'),
     };
+  }
+
+  /**
+   * Cấp link mời bạn cho khách vãng lai đang giữ đơn (cờ referral.guest_invite_enabled). Ghi dấu TRƯỚC khi trả mã: ai cầm mã qua đường này
+   * đều phải xác minh SĐT mới được thưởng. Cờ tắt, đơn huỷ hay hoàn, đơn đã về tài khoản, khách bị khoá: cùng một 404 với sai khoá.
+   */
+  async invite(code: string, key: string | undefined): Promise<GuestInviteOffer & { referralCode: string }> {
+    const offer = await readGuestInviteOffer(this.config);
+    if (!offer) throw new NotFoundException(NOT_FOUND_MESSAGE);
+    const { order } = await this.orderByKey(code, key);
+    const owner = await this.prisma.user.findUnique({
+      where: { id: order.userId },
+      select: { phone: true, zaloId: true, mergedIntoId: true, isBlocked: true, referralCode: true },
+    });
+    if (order.status === 'CANCELLED' || order.status === 'RETURNED' || !owner || !isLiveGuestOwner(owner) || owner.isBlocked) {
+      throw new NotFoundException(NOT_FOUND_MESSAGE);
+    }
+    await this.prisma.guestReferralInvite.createMany({ data: [{ userId: order.userId }], skipDuplicates: true });
+    return { referralCode: owner.referralCode, ...offer };
   }
 
   /** Đưa đơn vãng lai của trình duyệt này về tài khoản Zalo đang đăng nhập (chạy được cả khi cờ đã tắt, cho đơn đã đặt). */

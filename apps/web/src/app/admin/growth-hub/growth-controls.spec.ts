@@ -81,6 +81,11 @@ describe('danh sách điều khiển', () => {
     expect([num('growth.referral_monthly_cap').min, num('growth.referral_monthly_cap').max, num('growth.referral_monthly_cap').fallback]).toEqual([0, 1_000, 10]);
   });
 
+  it('mời bạn cho khách không đăng nhập: tắt sẵn, cần cờ thưởng đơn đầu', () => {
+    const invite = sw('referral.guest_invite_enabled');
+    expect([invite.fallback, invite.needsRow, invite.requires]).toEqual([false, true, 'growth.referral_viral_enabled']);
+  });
+
   it('thưởng đơn thứ hai: trần tháng 0 là không giới hạn, cùng biên máy chủ (referral/order2-config.ts)', () => {
     const cap = num('referral.order2_monthly_cap');
     expect([cap.min, cap.max, cap.fallback, cap.needsRow]).toEqual([0, 1_000, 0, true]);

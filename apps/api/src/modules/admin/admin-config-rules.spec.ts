@@ -314,6 +314,8 @@ describe('validateAdminConfigValue', () => {
 
 describe('chống tự mời ở thưởng đơn thứ hai (referral.order2_*)', () => {
   it('cờ chỉ nhận boolean (chuỗi "true" sẽ lặng lẽ thành tắt)', () => {
+    for (const v of [true, false]) ok('referral.guest_invite_enabled', v);
+    for (const v of ['true', 1, null]) bad('referral.guest_invite_enabled', v);
     for (const v of [true, false]) ok('referral.order2_guard_enabled', v);
     for (const v of ['true', 1, null]) bad('referral.order2_guard_enabled', v);
   });

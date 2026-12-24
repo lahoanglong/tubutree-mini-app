@@ -84,6 +84,7 @@ import {
   REFERRAL_VOUCHER_CODE_RE,
   REFERRAL_MONTHLY_CAP_MAX,
   REFERRAL_VIRAL_ENABLED_KEY,
+  GUEST_INVITE_ENABLED_KEY,
 } from '../referral/viral-config';
 import { REFERRAL_ORDER2_GUARD_ENABLED_KEY, REFERRAL_ORDER2_MONTHLY_CAP_KEY, REFERRAL_ORDER2_MONTHLY_CAP_MAX } from '../referral/order2-config';
 
@@ -435,6 +436,7 @@ const RULES: Record<string, (key: string, v: unknown) => void> = {
   'referral.share_card_enabled': assertBoolean,
   // Cùng biên với lúc đọc (referral/viral-config.ts): admin không lưu được số mà máy chủ sẽ lặng lẽ đổi về mặc định.
   [REFERRAL_VIRAL_ENABLED_KEY]: assertBoolean,
+  [GUEST_INVITE_ENABLED_KEY]: assertBoolean,
   // Web đọc đúng boolean true (public-config.ts); chuỗi "true" sẽ lặng lẽ thành tắt nên chặn ngay lúc lưu.
   [MOBILE_MINIAPP_REDIRECT_KEY]: assertBoolean,
   // Web đọc đúng boolean true (public-config.ts). Chưa có dòng DB (mặc định trong mã là tắt): luật ở đây cho admin bật được khi Zalo đã duyệt.

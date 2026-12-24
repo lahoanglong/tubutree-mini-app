@@ -8,9 +8,11 @@ import {
   guestDeviceId,
   guestTrackHref,
   hashTrackingKey,
+  markJustPlaced,
   newTrackingKey,
   rememberGuestOrder,
   savedGuestOrderKey,
+  wasJustPlaced,
 } from './keys';
 import { guestCheckoutOn, welcomeAmountOf } from './flag';
 
@@ -30,6 +32,17 @@ describe('khoá theo dõi và deviceId của khách đặt không đăng nhập'
     expect(d).toMatch(/^w_[A-Za-z0-9_-]{32}$/);
     expect(guestDeviceId()).toBe(d);
     expect(existingGuestDeviceId()).toBe(d);
+  });
+
+  it('dấu vừa đặt: chỉ mã của lần đặt mới nhất, chỉ trong tab này', () => {
+    sessionStorage.clear();
+    expect(wasJustPlaced('TB1')).toBe(false);
+    markJustPlaced(['TB1', 'TB2']);
+    expect([wasJustPlaced('TB1'), wasJustPlaced('TB2'), wasJustPlaced('TB3')]).toEqual([true, true, false]);
+    markJustPlaced(['TB3']);
+    expect([wasJustPlaced('TB1'), wasJustPlaced('TB3')]).toEqual([false, true]);
+    sessionStorage.setItem('tubu.guestCheckout.justPlaced', '{hỏng');
+    expect(wasJustPlaced('TB3')).toBe(false);
   });
 
   it('nhớ khoá cho mọi mã của lần đặt (đơn tách kiện) và bật dấu chờ đưa đơn về tài khoản', () => {
