@@ -59,10 +59,10 @@ describe('addReorderLines', () => {
 
 describe('đơn giá lần trước (cờ web.guest_reorder_enabled)', () => {
   it('món vào giỏ mang theo giá đã trả, kể cả khi không có món nào bị bỏ; ghi rồi đọc lại giữ nguyên', () => {
-    const out = addReorderLines(dto([{ ...line('v1', 1, 5), paidPrice: 110_000 }, line('v2', 1, 5)]));
-    expect(out).toEqual({ kind: 'added', note: { skipped: [], paid: { v1: 110_000 } } });
-    saveGuestReorderNote(out.note!, 1_000);
-    expect(takeGuestReorderNote(2_000)).toEqual({ skipped: [], paid: { v1: 110_000 } });
+    const note = { skipped: [], paid: { v1: 110_000 } };
+    expect(addReorderLines(dto([{ ...line('v1', 1, 5), paidPrice: 110_000 }, line('v2', 1, 5)]))).toEqual({ kind: 'added', note });
+    saveGuestReorderNote(note, 1_000);
+    expect(takeGuestReorderNote(2_000)).toEqual(note);
   });
 
   it('giá hỏng trong bộ nhớ bị bỏ, không còn gì để báo thì null', () => {
