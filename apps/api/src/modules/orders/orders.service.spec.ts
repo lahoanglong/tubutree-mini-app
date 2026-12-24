@@ -1705,15 +1705,16 @@ describe('OrdersService.list — hạn thanh toán trên thẻ đơn (D7-2)', ()
     return { svc: new OrdersService(prisma, loyalty, cart, notifications, cfg, affiliate, reversal), get };
   }
 
-  it('đơn chuyển khoản chờ tiền có paymentDeadline = lúc đặt + TTL (mặc định 24 giờ); đơn khác để null', async () => {
+  it('đơn chuyển khoản chờ tiền có paymentDeadline = lúc đặt + TTL (mặc định 24 giờ), đơn COD chờ xác nhận trong Zalo cũng vậy; đơn khác để null', async () => {
     const { svc } = listService([
       { ...waiting, id: 'o1', code: 'A' },
-      { ...waiting, id: 'o2', code: 'B', paymentMethod: 'COD' },
+      { ...waiting, id: 'o5', code: 'E', paymentMethod: 'COD' },
+      { ...waiting, id: 'o2', code: 'B', paymentMethod: 'COD', status: 'CONFIRMED' },
       { ...waiting, id: 'o3', code: 'C', status: 'CONFIRMED', paymentStatus: 'PAID' },
       { ...waiting, id: 'o4', code: 'D', autoCancelBlockedAt: new Date('2026-10-15T02:30:00Z') },
     ]);
     const res = await svc.list('u1', {}, 1, 20);
-    expect(res.data.map((o) => o.paymentDeadline)).toEqual(['2026-10-15T01:20:56.000Z', null, null, null]);
+    expect(res.data.map((o) => o.paymentDeadline)).toEqual(['2026-10-15T01:20:56.000Z', '2026-10-15T01:20:56.000Z', null, null, null]);
   });
 
   it('đọc TTL MỘT lần cho cả trang dù nhiều đơn chờ tiền; đơn đại lý dùng TTL riêng', async () => {

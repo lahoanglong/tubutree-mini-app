@@ -35,7 +35,7 @@ export class ZaloCheckoutReconcileCron {
     try {
       const res = await this.reconcile();
       if ('scanned' in res && res.scanned > 0) {
-        this.logger.log(`Đối soát Checkout Zalo: hỏi ${res.scanned} lệnh — đã trả ${res.paid}, thất bại ${res.failed}, chưa trả ${res.pending}, lỗi ${res.errors}.`);
+        this.logger.log(`Đối soát Checkout Zalo: hỏi ${res.scanned} lệnh — đã trả hoặc đã chọn COD ${res.paid}, thất bại ${res.failed}, chưa trả ${res.pending}, lỗi ${res.errors}.`);
       }
     } catch (err) {
       this.logger.error(`Cron đối soát Checkout Zalo lỗi: ${safeErrorText(err)}`);
@@ -75,7 +75,7 @@ export class ZaloCheckoutReconcileCron {
       for (const a of attempts) {
         try {
           const status = await this.checkout.reconcileAttempt(a.appTransId, a.gatewayOrderId!);
-          if (status === 'PAID') result.paid += 1;
+          if (status === 'PAID' || status === 'CONFIRMED') result.paid += 1;
           else if (status === 'FAILED') result.failed += 1;
           else result.pending += 1;
         } catch (err) {

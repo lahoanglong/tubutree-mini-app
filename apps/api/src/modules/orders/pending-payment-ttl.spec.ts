@@ -69,10 +69,14 @@ describe('pendingPaymentDeadline', () => {
     ['không còn chờ thanh toán', { status: 'CANCELLED' }],
     ['đã xác nhận', { status: 'CONFIRMED' }],
     ['loại đơn khác (WHOLESALE)', { type: 'WHOLESALE' }],
-    ['COD (không phải trả trước)', { paymentMethod: 'COD' }],
+    ['đơn COD đã xác nhận', { paymentMethod: 'COD', status: 'CONFIRMED' }],
     ['đã thôi tự huỷ vì hàng đã bàn giao', { autoCancelBlockedAt: new Date('2026-12-01T05:00:00Z') }],
   ])('không có hạn khi %s', async (_n, over) => {
     expect(await pendingPaymentDeadline(facts(over as Partial<PaymentDeadlineFacts>), cfg({}))).toBeNull();
+  });
+
+  it('COD còn PENDING_PAYMENT (chờ khách xác nhận trong Zalo) có hạn như đơn chờ thanh toán', async () => {
+    expect(await pendingPaymentDeadline(facts({ paymentMethod: 'COD' }), cfg({}))).toBe('2026-12-02T00:00:00.000Z');
   });
 
   it('autoCancelBlockedAt = null vẫn có hạn', async () => {

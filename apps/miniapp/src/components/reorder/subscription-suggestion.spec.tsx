@@ -9,7 +9,18 @@ const mocks = vi.hoisted(() => ({
   getPublicConfig: vi.fn(),
   trackEvent: vi.fn(),
   subscribeSheet: vi.fn(),
+  /** null = giá trị thật của cờ. */
+  subsInMini: null as boolean | null,
 }));
+vi.mock('../../utils/features', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../../utils/features')>();
+  return {
+    ...real,
+    get SUBSCRIPTIONS_IN_MINIAPP() {
+      return mocks.subsInMini ?? real.SUBSCRIPTIONS_IN_MINIAPP;
+    },
+  };
+});
 vi.mock('zmp-ui', async (importOriginal) => ({
   ...(await importOriginal<typeof ZmpUi>()),
   useNavigate: () => vi.fn(),
@@ -81,11 +92,21 @@ function renderUi(ui: ReactElement) {
 describe('Gợi ý giao định kỳ trong sheet Mua lại (Mini, cùng web)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.subsInMini = true;
     useAuthStore.setState({ status: 'authenticated' });
     mocks.getPublicConfig.mockResolvedValue({ freeshipThreshold: 199000, subscribeDiscountPct: 0.12 });
     mocks.getSuggestions.mockResolvedValue({ enabled: true, items: [SUGGESTION('v-giat')] });
   });
   afterEach(() => useAuthStore.setState({ status: 'idle' }));
+
+  it('cờ thật của Mini App (tắt đặt định kỳ): không hỏi máy chủ, không có dòng gợi ý', async () => {
+    mocks.subsInMini = null;
+    renderUi(<ReorderSheet target={itemReorderTarget(purchased('v-giat'))} source="home_rail" onClose={() => {}} />);
+    await waitFor(() => expect(mocks.getPublicConfig).toHaveBeenCalled());
+    await act(async () => {});
+    expect(mocks.getSuggestions).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('subscription-suggestion')).toBeNull();
+  });
 
   it('món đang mua lại có nhịp mua: dòng gợi ý đúng chữ và số % của cấu hình, báo shown một lần', async () => {
     renderUi(<ReorderSheet target={itemReorderTarget(purchased('v-giat'))} source="home_rail" onClose={() => {}} />);

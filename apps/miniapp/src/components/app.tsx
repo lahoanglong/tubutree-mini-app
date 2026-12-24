@@ -31,7 +31,7 @@ import { useLegacyNotifyPrefsSync } from '../pages/settings-legacy-sync';
 import { applyFontScale } from '../utils/font-scale';
 import { getSessionAttribution } from '../utils/entry-source';
 import { installPressFeedback } from '../utils/press-feedback';
-import { CASHBACK_ENABLED } from '../utils/features';
+import { CASHBACK_ENABLED, SUBSCRIPTIONS_IN_MINIAPP } from '../utils/features';
 import { LegacyRewardsRedirect, LegacyVouchersRedirect } from './offers/legacy-redirects';
 
 const FONT_PX: Record<string, string> = { small: '15px', normal: '16px', large: '18px' };
@@ -80,9 +80,10 @@ const loadCart = () => import('../pages/cart');
 const CartPage = lazy(loadCart);
 const loadCheckout = () => import('../pages/checkout');
 const CheckoutPage = lazy(loadCheckout);
-const BankPaymentPage = lazy(() => import('../pages/bank-payment'));
+const ZaloPaymentPage = lazy(() => import('../pages/zalo-payment'));
 const OrdersPage = lazy(() => import('../pages/orders'));
-const SubscriptionsPage = lazy(() => import('../pages/subscriptions'));
+// Đặt định kỳ đang ẩn trong Mini App: cờ là hằng nên bản build chỉ có trang chuyển hướng, không có chunk trang Mua xoay vòng (mã trang giữ để bật lại).
+const SubscriptionsPage = SUBSCRIPTIONS_IN_MINIAPP ? lazy(() => import('../pages/subscriptions')) : lazy(() => import('../pages/subscriptions-redirect'));
 const OrderDetailPage = lazy(() => import('../pages/order-detail'));
 const GamePage = lazy(() => import('../pages/game'));
 const GamePlayPage = lazy(() => import('../pages/game-play'));
@@ -249,7 +250,7 @@ export default function MyApp() {
                     <Route path="/product/:slug" element={<RouteShell skeleton="detail"><ProductDetailPage /></RouteShell>} />
                     <Route path="/cart" element={<RouteShell><CartPage /></RouteShell>} />
                     <Route path="/checkout" element={<RouteShell><CheckoutPage /></RouteShell>} />
-                    <Route path="/bank-payment/:code" element={<RouteShell><BankPaymentPage /></RouteShell>} />
+                    <Route path="/zalo-payment/:code" element={<RouteShell><ZaloPaymentPage /></RouteShell>} />
                     <Route path="/orders" element={<RouteShell><OrdersPage /></RouteShell>} />
                     <Route path="/order/:code" element={<RouteShell><OrderDetailPage /></RouteShell>} />
                     <Route path="/game" element={<RouteShell><GamePage /></RouteShell>} />
@@ -298,7 +299,7 @@ export default function MyApp() {
                     <Route path="/settings" element={<RouteShell><SettingsPage /></RouteShell>} />
                     <Route path="/brand-story" element={<RouteShell><BrandStoryPage /></RouteShell>} />
                     <Route path="/corporate-gifts" element={<RouteShell><CorporateGiftsPage /></RouteShell>} />
-                    {/* Trang đích Mua xoay vòng (W171): khách vãng lai xem ngay quyền lợi + sản phẩm đặt định kỳ; quản lý gói vẫn ở cả đây và /orders?tab=subscriptions. */}
+                    {/* Cờ bật: trang Mua xoay vòng (W171). Cờ tắt: link cũ chuyển về Trang chủ, khách có gói thì tới /orders?tab=subscriptions. */}
                     <Route path="/subscriptions" element={<RouteShell><SubscriptionsPage /></RouteShell>} />
                     <Route path="/storefront" element={<RouteShell><WebPortalRedirectPage screen="/storefront" /></RouteShell>} />
                     <Route path="/s/:slug" element={<RouteShell><StorefrontViewPage /></RouteShell>} />

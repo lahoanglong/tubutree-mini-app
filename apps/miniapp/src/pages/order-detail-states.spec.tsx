@@ -113,18 +113,18 @@ interface StateRow {
 
 const STATES: StateRow[] = [
   {
-    name: 'chờ chuyển khoản còn hạn',
-    order: { status: 'PENDING_PAYMENT', paymentMethod: 'BANK_TRANSFER', paymentStatus: 'UNPAID', paymentDeadline: hoursFromNow(2), canCancel: true },
-    primary: 'Thanh toán ngay',
+    name: 'chờ xác nhận COD còn hạn',
+    order: { status: 'PENDING_PAYMENT', paymentMethod: 'COD', paymentStatus: 'UNPAID', paymentDeadline: hoursFromNow(2), canCancel: true },
+    primary: 'Xác nhận đặt hàng',
     menu: ['Huỷ đơn', 'Liên hệ Tubu'],
-    absent: ['Mua lại đơn này', 'Yêu cầu đổi/trả', 'Đánh giá sản phẩm'],
+    absent: ['Thanh toán ngay', 'Mua lại đơn này', 'Yêu cầu đổi/trả', 'Đánh giá sản phẩm'],
   },
   {
-    name: 'chờ chuyển khoản, Tubu xử lý tay',
-    order: { status: 'PENDING_PAYMENT', paymentMethod: 'BANK_TRANSFER', paymentStatus: 'UNPAID', paymentDeadline: hoursFromNow(2), canCancel: false, manualHandling: true },
+    name: 'chờ xác nhận COD, Tubu xử lý tay',
+    order: { status: 'PENDING_PAYMENT', paymentMethod: 'COD', paymentStatus: 'UNPAID', paymentDeadline: hoursFromNow(2), canCancel: false, manualHandling: true },
     primary: 'Liên hệ Tubu',
     menu: [],
-    absent: ['Thanh toán ngay', 'Huỷ đơn', 'Mua lại đơn này'],
+    absent: ['Thanh toán ngay', 'Xác nhận đặt hàng', 'Huỷ đơn', 'Mua lại đơn này'],
   },
   {
     name: 'đã xác nhận, huỷ được',
@@ -189,6 +189,13 @@ const STATES: StateRow[] = [
     menu: ['Liên hệ Tubu'],
     absent: ['Huỷ đơn', 'Thanh toán ngay'],
   },
+  {
+    name: 'chờ chuyển khoản đặt trên web: Mini App không trả được, chỉ liên hệ hoặc huỷ',
+    order: { status: 'PENDING_PAYMENT', paymentMethod: 'BANK_TRANSFER', paymentStatus: 'UNPAID', paymentDeadline: hoursFromNow(2), canCancel: true },
+    primary: 'Liên hệ Tubu',
+    menu: ['Huỷ đơn'],
+    absent: ['Thanh toán ngay', 'Xác nhận đặt hàng', 'Mua lại đơn này'],
+  },
 ];
 
 describe('OrderDetailPage — nút theo trạng thái (gói hl)', () => {
@@ -222,25 +229,19 @@ describe('OrderDetailPage — nút theo trạng thái (gói hl)', () => {
     }
   });
 
-  it('chờ chuyển khoản mà máy chủ mời đổi COD: nút phụ dưới dòng Thanh toán, không chen vào thanh nút đáy', async () => {
-    mocks.fetchOrder.mockResolvedValue({ ...ORDER, ...STATES[0]!.order, createdAt: hoursFromNow(-1), updatedAt: hoursFromNow(-1), codSwitchable: true });
-    renderPage();
-    const cta = await screen.findByRole('button', { name: 'Đổi sang trả tiền khi nhận (COD)' });
-    expect(screen.getByTestId('cod-switch')).toContainElement(cta);
-    expect(within(bar()).queryByRole('button', { name: 'Đổi sang trả tiền khi nhận (COD)' })).toBeNull();
-  });
-
-  it('chờ chuyển khoản mà máy chủ không mời đổi (API cũ): không có nút đổi COD', async () => {
-    mocks.fetchOrder.mockResolvedValue({ ...ORDER, ...STATES[0]!.order, createdAt: hoursFromNow(-1), updatedAt: hoursFromNow(-1) });
+  it('đơn chuyển khoản đặt trên web mà máy chủ còn mời đổi COD: Mini App không có nút đổi', async () => {
+    mocks.fetchOrder.mockResolvedValue({ ...ORDER, ...STATES.at(-1)!.order, createdAt: hoursFromNow(-1), updatedAt: hoursFromNow(-1), codSwitchable: true });
     renderPage();
     await screen.findByTestId('sticky-bar');
+    expect(screen.queryByRole('button', { name: 'Đổi sang trả tiền khi nhận (COD)' })).toBeNull();
     expect(screen.queryByTestId('cod-switch')).toBeNull();
   });
 
-  it('chờ chuyển khoản: hero ghi hạn trả kèm thời gian còn lại, nút chính nằm cạnh dòng còn bao lâu', async () => {
+  it('chờ xác nhận COD: hero ghi hạn xác nhận kèm thời gian còn lại, nút chính nằm cạnh dòng còn bao lâu', async () => {
     mocks.fetchOrder.mockResolvedValue({ ...ORDER, ...STATES[0]!.order, createdAt: hoursFromNow(-1), updatedAt: hoursFromNow(-1) });
     renderPage();
-    expect(await screen.findByText(/Thanh toán trước 14:00 05\/11, còn 2 giờ/)).toBeInTheDocument();
+    expect(await screen.findByText(/Xác nhận trước 14:00 05\/11, còn 2 giờ/)).toBeInTheDocument();
+    expect(bar()).toHaveTextContent(/Còn .+ để xác nhận/);
     // Thẻ trạng thái chỉ một câu (W47): hạn thanh toán thay cho câu "Đơn đang chờ bạn thanh toán." lặp nhãn trạng thái.
     expect(screen.getByTestId('status-hero').children).toHaveLength(3);
     expect(within(bar()).getByText(/Còn 2 giờ/)).toBeInTheDocument();

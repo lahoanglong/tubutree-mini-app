@@ -45,7 +45,12 @@ describe('GomdonReconcileService', () => {
     const where = prisma.order.findMany.mock.calls[0][0].where;
     expect(where).toMatchObject({ hasRecyclingPickup: true, gomdonOrderId: null, gomdonPartnerCode: null });
     expect(where.status).toEqual({ notIn: ['CANCELLED', 'RETURNED'] });
-    expect(where.OR).toEqual([{ gomdonStatus: null }, { gomdonStatus: 'AWAITING_PAYMENT', paymentStatus: 'PAID' }]);
+    expect(where.OR).toEqual([
+      { gomdonStatus: null },
+      { gomdonStatus: 'AWAITING_PAYMENT', paymentStatus: 'PAID' },
+      // COD đã được khách xác nhận trong Zalo; đơn còn PENDING_PAYMENT không được đặt bưu tá.
+      { gomdonStatus: 'AWAITING_PAYMENT', paymentMethod: 'COD', status: { not: 'PENDING_PAYMENT' } },
+    ]);
     expect(gomdonOrder.enqueuePush).toHaveBeenCalledWith('o1');
   });
 

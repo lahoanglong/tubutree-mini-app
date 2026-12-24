@@ -217,7 +217,7 @@ export default function OrdersPage() {
                   onReorder={() => setReorderTarget(orderReorderTarget(o))}
                   onPay={() => {
                     haptic('light');
-                    navigate(`/bank-payment/${o.code}`);
+                    navigate(`/zalo-payment/${o.code}`);
                   }}
                   onReview={() => {
                     haptic('light');

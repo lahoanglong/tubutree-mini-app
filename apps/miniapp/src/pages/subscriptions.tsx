@@ -20,6 +20,7 @@ import { useSmartNavigate } from '../lib/smart-nav';
 import { getLoadErrorMessage } from '../services/api';
 import { coreHttp } from '../services/core-http';
 import { getSubscriptions } from '../services/subscriptions-api';
+import { SUBSCRIPTIONS_IN_MINIAPP } from '../utils/features';
 import { uniqueById } from '../utils/unique-by-id';
 import '../css/ecosystem-hub.css';
 
@@ -56,9 +57,12 @@ export default function SubscriptionsPage() {
         {/* Một dải 40px (UAT iPhone): số % tiết kiệm + lối sang lịch định kỳ, để thẻ sản phẩm lên ngay nửa trên màn; cùng chữ với web /san-pham?filter=subscription. */}
         <section aria-label="Quyền lợi Mua xoay vòng" data-testid="subscription-hero" className="tubu-subs-strip">
           <span className="tubu-subs-strip-text">{pct ? fillCopy('subs.heroEyebrow', { pct }) : fillCopy('subs.heroEyebrowNoPct')}</span>
-          <button type="button" className="tubu-subs-strip-link tubu-press" onClick={() => goSmart('/orders?tab=subscriptions')}>
-            {fillCopy('subs.myScheduleLink')}
-          </button>
+          {/* Mini App tắt lối tạo gói thì tab Định kỳ chỉ có khi khách đang có gói, mà gói đó đã hiện ngay dưới đây. */}
+          {SUBSCRIPTIONS_IN_MINIAPP && (
+            <button type="button" className="tubu-subs-strip-link tubu-press" onClick={() => goSmart('/orders?tab=subscriptions')}>
+              {fillCopy('subs.myScheduleLink')}
+            </button>
+          )}
         </section>
         {noOpenSub && suggestion && <SubscriptionSuggestionRow suggestion={suggestion} discountFraction={discountFraction} onAccept={setSubscribeTo} />}
 

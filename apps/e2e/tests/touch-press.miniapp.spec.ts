@@ -63,7 +63,7 @@ for (const width of NARROW_WIDTHS) {
       await expect(page.getByTestId('order-card')).toHaveCount(4, { timeout: 15_000 });
       const card = page.getByTestId('order-card').filter({ has: page.getByRole('button', { name: `Đơn ${SHIPPING_CODE}` }) });
       await expectPressFeedback(page, page.getByRole('button', { name: 'Mua lại', exact: true }).first(), 'nút Mua lại');
-      await expectPressFeedback(page, page.getByRole('button', { name: 'Thanh toán ngay' }).first(), 'nút Thanh toán ngay');
+      await expectPressFeedback(page, page.getByRole('button', { name: 'Xác nhận', exact: true }).first(), 'nút Xác nhận');
       await expectPressFeedback(page, page.getByRole('button', { name: `Đơn ${SHIPPING_CODE}` }), 'thẻ đơn', card);
     });
 
@@ -74,7 +74,7 @@ for (const width of NARROW_WIDTHS) {
       await expect(page.getByTestId('order-card')).toHaveCount(4, { timeout: 15_000 });
       const card = page.getByTestId('order-card').filter({ has: page.getByRole('button', { name: `Đơn ${SHIPPING_CODE}` }) });
       await expectNoPressMotion(page, page.getByRole('button', { name: 'Mua lại', exact: true }).first(), 'nút Mua lại');
-      await expectNoPressMotion(page, page.getByRole('button', { name: 'Thanh toán ngay' }).first(), 'nút Thanh toán ngay');
+      await expectNoPressMotion(page, page.getByRole('button', { name: 'Xác nhận', exact: true }).first(), 'nút Xác nhận');
       await expectNoPressMotion(page, page.getByRole('button', { name: `Đơn ${SHIPPING_CODE}` }), 'thẻ đơn', card);
     });
   });

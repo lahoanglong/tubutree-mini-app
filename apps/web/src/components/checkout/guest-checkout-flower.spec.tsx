@@ -135,16 +135,48 @@ describe('/thanh-toan chưa đăng nhập: đơn hoa', () => {
     }
   });
 
-  it('chưa điền ô hoa: không gửi đơn, báo lỗi từng ô, con trỏ vào ô hoa đầu tiên còn thiếu', async () => {
+  it('chưa điền ô hoa: không gửi đơn, báo lỗi ngày và khung giờ, con trỏ vào ô hoa đầu tiên còn thiếu', async () => {
     const c = await mount();
     expect(section(c)).not.toBeNull();
     await fillContact(c);
     await flowerReady(c);
     await press();
     expect(m.place).not.toHaveBeenCalled();
-    expect(section(c)!.querySelectorAll('[role="alert"]').length).toBeGreaterThanOrEqual(3);
-    expect(document.activeElement).toBe(field(c, 'Tên người nhận hoa'));
+    expect(section(c)!.querySelectorAll('[role="alert"]')).toHaveLength(2);
+    expect(document.activeElement).toBe(field(c, 'Ngày giao'));
     expect(c.textContent).toContain('Điền đủ thông tin nhận hàng để đặt hàng.');
+  });
+
+  it('không hỏi lại tên và SĐT người nhận: ô hoa điền sẵn theo Thông tin nhận hàng, đơn gửi đúng hai giá trị đó', async () => {
+    const c = await mount();
+    await flowerReady(c);
+    await fillContact(c);
+    expect(field(c, 'Tên người nhận hoa').value).toBe('An');
+    expect(field(c, 'Số điện thoại người nhận').value).toBe('0901234567');
+    typeInto(field(c, 'Ngày giao'), tomorrow());
+    click(section(c)!.querySelector('input[type="radio"][value="10:00-12:00"]')!);
+    await flush(2);
+    await press();
+    expect((m.place.mock.calls[0]![0] as { flower: object }).flower).toMatchObject({ recipientName: 'An', recipientPhone: '0901234567' });
+  });
+
+  it('khách sửa hoặc xoá tên người nhận hoa: giữ đúng chữ khách gõ, không chép đè theo ô trên', async () => {
+    const c = await mount();
+    await flowerReady(c);
+    await fillContact(c);
+    typeInto(field(c, 'Tên người nhận hoa'), 'Lan');
+    typeInto(field(c, 'Họ tên người nhận'), 'Bình');
+    await flush(2);
+    expect(field(c, 'Tên người nhận hoa').value).toBe('Lan');
+    typeInto(field(c, 'Tên người nhận hoa'), '');
+    await flush(2);
+    expect(field(c, 'Tên người nhận hoa').value).toBe('');
+    // Đổi tên ở Thông tin nhận hàng làm báo giá chạy lại; nút chỉ nhận bấm khi số đã về.
+    await new Promise((res) => setTimeout(res, 700));
+    await flush(6);
+    await press();
+    expect(m.place).not.toHaveBeenCalled();
+    expect(section(c)!.textContent).toContain('Nhập tên người nhận hoa.');
   });
 
   it('bấm lại sau lỗi: không đổi gì thì giữ khoá Idempotency, đổi người nhận hoa thì khoá khác', async () => {

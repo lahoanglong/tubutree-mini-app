@@ -76,7 +76,8 @@ const apiServer: WebServer = {
   url: `${API_URL}/api/health`,
   cwd: '../..',
   // PORT truyền thẳng: main.ts đọc process.env.PORT → server Playwright spawn nghe đúng cổng đang chờ.
-  env: { PORT: API_PORT },
+  // Khoá Checkout SDK giả: thiếu khoá thì API từ chối mọi đơn có tiền của Mini App. Không khớp Mini App thật nào nên Zalo không nhận được gì.
+  env: { PORT: API_PORT, ZALO_CHECKOUT_PRIVATE_KEY: 'e2e-fake-checkout-key', ZALO_MINIAPP_ID: '2222222222' },
   timeout: 180_000,
   // scripts/web-gate.sh tự bật API và chờ nó trả dữ liệu trước (E2E_API_PREBOOTED=1) để `next build` của webServer dưới không dựng trang ISR
   // khi API chưa lên; dùng lại API đó thay vì báo cổng đã bận.
@@ -152,7 +153,7 @@ const allProjects: NonNullable<PlaywrightTestConfig['projects']> = [
     // Mảng: "admin.spec.ts" (spec gốc) + "admin-analytics.spec.ts" (Task 21) — regex đơn trước đây
     // chỉ khớp đúng "admin.spec.ts" nên file spec admin mới thứ 2 bị bỏ sót hoàn toàn (không match
     // project nào cả → CI `playwright test` không chạy, không báo lỗi).
-    testMatch: [/.*admin\.spec\.ts/, /.*admin-analytics\.spec\.ts/, /.*admin-customer-refunds\.spec\.ts/, /.*admin-external-claims\.spec\.ts/, /.*admin-waste\.spec\.ts/, /.*admin-support-chat\.spec\.ts/, /.*admin-all-tabs\.spec\.ts/, /.*admin-category-tree\.spec\.ts/, /.*admin-campaign-health\.spec\.ts/, /.*admin-uat-1440\.spec\.ts/, /.*admin-uat-r2\.spec\.ts/, /.*admin-uat-r3\.spec\.ts/, /.*admin-reviews-paging\.spec\.ts/, /.*admin-discount-split\.spec\.ts/, /.*admin-launch-watch\.spec\.ts/, /.*admin-growth-hub\.spec\.ts/, /.*admin-ops-desk\.spec\.ts/, /.*admin-refill-pairs\.spec\.ts/, /.*admin-eco-facts\.spec\.ts/, /.*admin-gio-g-handover\.spec\.ts/, /.*admin-noel\.spec\.ts/, /.*admin-campaign-watch\.spec\.ts/, /.*admin-entry-r70\.spec\.ts/, /.*admin-w297-new-screens-375\.spec\.ts/, /.*admin-partner-b2c-failed-orders\.spec\.ts/, /.*admin-flag-groups-21-12\.spec\.ts/, /.*admin-promo-roi\.spec\.ts/, /.*admin-article-quality\.spec\.ts/, /.*admin-article-brief\.spec\.ts/, /.*admin-reminder-preview\.spec\.ts/, /.*admin-weekly-report\.spec\.ts/],
+    testMatch: [/.*admin\.spec\.ts/, /.*admin-analytics\.spec\.ts/, /.*admin-customer-refunds\.spec\.ts/, /.*admin-external-claims\.spec\.ts/, /.*admin-waste\.spec\.ts/, /.*admin-support-chat\.spec\.ts/, /.*admin-all-tabs\.spec\.ts/, /.*admin-category-tree\.spec\.ts/, /.*admin-campaign-health\.spec\.ts/, /.*admin-uat-1440\.spec\.ts/, /.*admin-uat-r2\.spec\.ts/, /.*admin-uat-r3\.spec\.ts/, /.*admin-reviews-paging\.spec\.ts/, /.*admin-discount-split\.spec\.ts/, /.*admin-launch-watch\.spec\.ts/, /.*admin-growth-hub\.spec\.ts/, /.*admin-ops-desk\.spec\.ts/, /.*admin-refill-pairs\.spec\.ts/, /.*admin-eco-facts\.spec\.ts/, /.*admin-gio-g-handover\.spec\.ts/, /.*admin-noel\.spec\.ts/, /.*admin-campaign-watch\.spec\.ts/, /.*admin-entry-r70\.spec\.ts/, /.*admin-w297-new-screens-375\.spec\.ts/, /.*admin-partner-b2c-failed-orders\.spec\.ts/, /.*admin-flag-groups-21-12\.spec\.ts/, /.*admin-promo-roi\.spec\.ts/, /.*admin-article-quality\.spec\.ts/, /.*admin-article-brief\.spec\.ts/, /.*admin-reminder-preview\.spec\.ts/, /.*admin-weekly-report\.spec\.ts/, /.*admin-seller-links\.spec\.ts/],
     // Spec admin UAT seed đơn đã trả vào DB tạm dùng chung rồi so doanh thu toàn cục với ảnh chụp đầu tệp. Chạy song song thì
     // đơn E2EW13-A/B của admin-uat-r3 (1.500.000 + 2.000.000) lọt vào khoảng 30 ngày của admin-uat-r2 và ca Báo cáo lệch +3.500.000.
     workers: 1,

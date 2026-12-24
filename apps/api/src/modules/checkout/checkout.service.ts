@@ -7,11 +7,12 @@ import {
   Logger,
   Optional,
   ServiceUnavailableException,
+  UnprocessableEntityException,
 } from '@nestjs/common';
 import { parseIdempotencyKey } from './idempotency-key';
 import { partnerTransferDeadline, transferPartnersOf } from './partner-transfer';
 import { flowerMatchesPlaced, resolveFlowerShipment, withoutFlower } from './flower-checkout';
-import { assertZoneHcmOnly, loadZoneHcmPolicy, zoneHcmHintOf } from './zone-delivery-rules';
+import { assertZoneHcmOnly, loadZoneHcmPolicy, zoneHcmHintOf, type ZoneHcmHint } from './zone-delivery-rules';
 import { zoneCutoffOf, zoneDaysOffOf } from '../catalog/zone-storefronts';
 import { Prisma } from '@prisma/client';
 import {
@@ -25,12 +26,13 @@ import {
   type CheckoutPickupQuote,
   type CouponPreviewDTO,
   type CouponPreviewsResponse,
+  type HcmAddressInput,
   type PickupOptionsResponse,
   type ReturnPackagingSuggestion,
   foodDeliveryFor,
 } from '@tubutree/shared-types';
 import { ORDER_PLACE_TRANSACTION_OPTIONS, PrismaService } from '../../prisma/prisma.service';
-import { orderFirstTouchColumns } from '../../common/attribution';
+import { orderFirstTouchColumns, orderSellerLink } from '../../common/attribution';
 import { generateUniqueOrderCode } from '../../common/order-code';
 import { safeErrorText } from '../../common/prisma-log-safe';
 import { warnThrottled } from '../../common/warn-throttled';
@@ -134,6 +136,7 @@ import { GeoService } from '../integrations/pancake/geo.service';
 import { assertDeliverableAddress } from '../integrations/pancake/address-geo';
 import { SystemConfigService } from '../system-config/system-config.service';
 import { orderEditHistoryWhere } from '../orders/order-customer-edit';
+import { deliveryConfirmDeadline } from '../orders/delivery-confirm-deadline';
 import { readFlashHoldMinutes, readPendingPaymentTtlHours } from '../orders/pending-payment-ttl';
 import { formatVnd } from '../orders/refund-destination';
 import { standardPointsUsed } from '../orders/points-used-split';
@@ -163,6 +166,8 @@ import { MssOrderEventRecorder } from '../integrations/mss/mss-order-event.recor
 import { touchOrderMirror } from '../integrations/mss/mss-order-mirror.touch';
 import { GUEST_COD_OVER_MAX, guestCodOverMaxMessage } from './guest/guest-checkout.config';
 import { notifyRecipientZaloOf } from './notify-recipient';
+import { MINI_CHECKOUT_METHODS, MINI_COD_ONLY_MESSAGE, ZALO_COD_UNAVAILABLE_MESSAGE, type MiniCheckoutGate } from '../orders/zalo-cod-hold';
+import { currentClientChannel } from '../../common/client-channel';
 
 const DEFAULT_TTL_CONFIG: Pick<SystemConfigService, 'get'> = { get: async <T>(_key: string, fallback?: T) => fallback as T };
 
@@ -248,6 +253,18 @@ export interface GuestCheckoutContext {
   codMax: number;
   /** Kiểm trần chống lạm dụng ngay đầu tx đặt đơn (dưới khoá theo SĐT); ném lỗi khi chạm trần. */
   assertCaps: (tx: Prisma.TransactionClient) => Promise<void>;
+}
+
+/** Tiền hàng của giỏ khách vãng lai chưa có địa chỉ, kèm phí giao và tổng ước tính (null khi khu giao từ chối hoặc có dòng không giao được). */
+export interface GoodsQuote {
+  subtotal: number;
+  comboDiscount: number;
+  greenBoxDiscount?: number;
+  quantityTierDiscount?: number;
+  shippingEstimate: number | null;
+  totalEstimate: number | null;
+  blockedPaymentMethods: Record<string, string>;
+  zoneHint?: ZoneHcmHint;
 }
 
 /** Kết quả đánh giá phần thu rác kèm đơn của một lần tính tiền (báo giá và đặt đơn dùng chung). */
@@ -484,8 +501,12 @@ export class CheckoutService {
     const giftTrial = (await this.giftTrial?.summaryFor(userId, cart.items)) ?? null;
     const blockedPaymentMethods: Record<string, string> = {};
     const transferPartners = await transferPartnersOf(computed.shipments, { config: this.config, prisma: this.prisma });
+    const miniapp = currentClientChannel()?.miniapp === true;
     for (const method of QUOTED_PAYMENT_METHODS) {
-      const reason = paymentMethodBlockReason(computed.shipments, method, transferPartners);
+      const reason =
+        miniapp && !(MINI_CHECKOUT_METHODS as readonly string[]).includes(method)
+          ? MINI_COD_ONLY_MESSAGE
+          : paymentMethodBlockReason(computed.shipments, method, transferPartners, miniapp);
       if (reason) blockedPaymentMethods[method] = reason;
     }
     return {
@@ -566,11 +587,13 @@ export class CheckoutService {
     guest?: GuestCheckoutContext,
     /** IP đã băm của lần gọi (xem `quote`); khách web vãng lai mang IP trong `guest`. */
     buyerIpHash: string | null = null,
+    /** Có khi lần gọi đến từ Mini App: đơn có tiền phải qua Checkout SDK của Zalo. */
+    zaloCheckout: MiniCheckoutGate | null = null,
   ) {
     // Khoá rỗng → không khoá (không lưu '' vào cột duy nhất toàn cục); sai định dạng/quá dài → 400 trước mọi việc khác.
     const key = parseIdempotencyKey(idempotencyKey);
     try {
-      return await this.placeOrderInner(userId, dto, key, platform, guest, buyerIpHash);
+      return await this.placeOrderInner(userId, dto, key, platform, guest, buyerIpHash, zaloCheckout);
     } catch (err) {
       if (err instanceof BadRequestException) {
         const message = typeof err.getResponse() === 'string'
@@ -594,6 +617,7 @@ export class CheckoutService {
     platform: 'miniapp' | 'web' = 'miniapp',
     guest?: GuestCheckoutContext,
     buyerIpHash: string | null = null,
+    zaloCheckout: MiniCheckoutGate | null = null,
   ) {
     // Gửi cả phiếu có sẵn lẫn món rác chọn ngay là yêu cầu sai: báo trước mọi việc khác, kể cả lần gửi lại cùng Idempotency-Key.
     const pickupInput = pickupInputOf(dto);
@@ -654,6 +678,7 @@ export class CheckoutService {
     if (!guest) referrerUserId = await this.withoutSelfDealReferrer(referrerUserId, [address.phone, user.phone]);
     // Tính một lần cho cả lần đặt: mọi kiện của đơn tách mang cùng nguồn và cùng giờ chạm.
     const firstTouch = orderFirstTouchColumns(user, dto.firstTouch);
+    const sellerLink = orderSellerLink(dto.firstTouch);
     // Đơn chỉ có quà phải do khách đặt đích danh: giỏ vừa thành đơn ở lần bấm trước không được sinh thêm một đơn quà.
     if (cart.items.length === 0 && !(eventGift && dto.eventGiftClaimId === eventGift.claimId)) {
       const recent = await this.recentlyPlacedOrder(userId, dto);
@@ -710,11 +735,22 @@ export class CheckoutService {
     const giftSummary = giftSettings?.enabled ? await this.giftTrial!.summaryFor(userId, cart.items, { settings: giftSettings }) : null;
     const giftPick = resolveGiftTrial(giftSummary, dto.giftVariationId);
     const paymentMethod = computed.total === 0 ? 'COD' : dto.paymentMethod;
+    // Đơn có tiền của Mini App chỉ đi qua Checkout SDK của Zalo; đơn 0đ không có gì để thanh toán nên đặt như thường.
+    const awaitZaloCod = zaloCheckout !== null && computed.total > 0;
+    if (awaitZaloCod) {
+      if (!(MINI_CHECKOUT_METHODS as readonly string[]).includes(paymentMethod)) {
+        throw new BadRequestException({ statusCode: 400, error: 'Bad Request', code: PAYMENT_METHOD_NOT_ALLOWED, message: MINI_COD_ONLY_MESSAGE });
+      }
+      // 422 chứ không 503: 5xx khiến Mini App coi là "chưa rõ đơn đã tạo chưa" và khoá lại lần gửi, trong khi ở đây chắc chắn chưa có đơn.
+      if (!zaloCheckout.configured) {
+        throw new UnprocessableEntityException({ statusCode: 422, error: 'Unprocessable Entity', code: 'ZALO_CHECKOUT_UNAVAILABLE', message: ZALO_COD_UNAVAILABLE_MESSAGE });
+      }
+    }
     if (guest && paymentMethod === 'COD' && computed.total > guest.codMax) {
-      throw new BadRequestException({ statusCode: 400, error: 'Bad Request', code: GUEST_COD_OVER_MAX, message: guestCodOverMaxMessage(guest.codMax) });
+      throw new BadRequestException({ statusCode: 400, error: 'Bad Request', code: GUEST_COD_OVER_MAX, message: guestCodOverMaxMessage(guest.codMax, paymentMethodBlockReason(computed.shipments, 'BANK_TRANSFER') === null) });
     }
     const transferPartners = await transferPartnersOf(computed.shipments, { config: this.config, prisma: this.prisma });
-    const blocked = paymentMethodBlockReason(computed.shipments, paymentMethod, transferPartners);
+    const blocked = paymentMethodBlockReason(computed.shipments, paymentMethod, transferPartners, awaitZaloCod);
     if (blocked) {
       throw new BadRequestException({ statusCode: 400, error: 'Bad Request', code: PAYMENT_METHOD_NOT_ALLOWED, message: blocked });
     }
@@ -738,7 +774,7 @@ export class CheckoutService {
 
     // WALLET thanh toán ngay (đơn CONFIRMED + PAID).
     const paid = paymentMethod === 'WALLET';
-    const status = paymentMethod === 'COD' || paid ? 'CONFIRMED' : 'PENDING_PAYMENT';
+    const status = !awaitZaloCod && (paymentMethod === 'COD' || paid) ? 'CONFIRMED' : 'PENDING_PAYMENT';
     // 'ctv_assisted' dành riêng cho đơn CTV lên hộ khách (affiliate.service); khách tự mua qua gian hàng là 'storefront'.
     const orderSource = storefrontSlug ? 'storefront' : dto.itemIds?.length ? 'buy_now' : 'checkout';
     const codes: string[] = [];
@@ -761,11 +797,15 @@ export class CheckoutService {
     // khác. Áp cho MỌI đơn của lần đặt (tách theo nơi giao vẫn thanh toán cùng nhau). Đọc ngoài tx như windowDays.
     const holdMinutes = status === 'PENDING_PAYMENT' && cart.items.some((l) => l.flashSaleItemId) ? await readFlashHoldMinutes(this.config) : 0;
     // Đơn đối tác chuyển khoản trước: hạn trả sớm hơn khung giao. Cột này cũng là dấu nhận ra loại đơn đó (orders/partner-prepaid.ts).
+    // Xét đúng BANK_TRANSFER: đơn hoa COD của Mini App cũng chờ ở PENDING_PAYMENT nhưng theo hạn xác nhận trong Zalo bên dưới.
     const partnerDeadline =
-      status === 'PENDING_PAYMENT' && transferPartners.size > 0 && flower
+      paymentMethod === 'BANK_TRANSFER' && transferPartners.size > 0 && flower
         ? partnerTransferDeadline(flower.value, new Date(), await readPendingPaymentTtlHours(this.config ?? DEFAULT_TTL_CONFIG))
         : null;
-    const holds = [holdMinutes > 0 ? Date.now() + holdMinutes * 60_000 : null, partnerDeadline?.getTime() ?? null].filter((t) => t !== null);
+    // Đơn COD chờ khách xác nhận trong Zalo mà có ngày giao thì chỉ chờ tới hạn đặt của ngày đó; cả lần đặt chung một phiên nên chung một hạn.
+    const deliveryHold = awaitZaloCod ? deliveryConfirmDeadline({ food: foodDelivery, flower: flower ? storedFlowerOf(flower.value) : null }) : null;
+    const flashHold = holdMinutes > 0 ? Date.now() + holdMinutes * 60_000 : null;
+    const holds = [flashHold, partnerDeadline?.getTime() ?? null, deliveryHold?.getTime() ?? null].filter((t) => t !== null);
     const paymentHoldUntil = holds.length > 0 ? new Date(Math.min(...holds)) : null;
 
     // Cổng vào Giờ vàng (flash-admission.ts): hết suất thì trả như DB trả (PRICE_CHANGED), đông quá thì 503 "thử lại", đều TRƯỚC khi
@@ -1108,6 +1148,7 @@ export class CheckoutService {
               orderSource,
               firstTouchSource: firstTouch.firstTouchSource,
               firstTouchCampaign: firstTouch.firstTouchCampaign,
+              ...(sellerLink ? { sellerLink } : {}),
             },
           });
           if (paid) {
@@ -1159,6 +1200,9 @@ export class CheckoutService {
       // Không chờ: trả chỗ/vé là việc của cổng, lỗi ở đó tự hết hạn và không được làm chậm phản hồi đặt hàng.
       void flashPass.settle(flashPlaced, flashSoldOut);
     }
+
+    // Chờ khách xác nhận trong Zalo: chưa đẩy kho, chưa báo ai. ZaloCodService làm các việc bên dưới khi có xác nhận.
+    if (awaitZaloCod) return this.findOrderResponse(orders[0]!.id);
 
     for (const o of orders) await touchOrderMirror(o.id);
 
@@ -1584,21 +1628,67 @@ export class CheckoutService {
 
   /**
    * Tiền hàng của cả giỏ khi chưa có địa chỉ (giỏ khách web /gio-hang chưa từng nhập địa chỉ): cùng dòng giỏ, cùng khoá Giờ vàng và cùng bước
-   * combo + Hộp Xanh với báo giá của khách web (`compute`, không gian hàng, không mã), nên tạm tính và mức giảm khớp trang thanh toán. Phí giao
-   * cần địa chỉ nên không có ở đây.
+   * combo + Hộp Xanh với báo giá của khách web (`compute`, không gian hàng, không mã), nên tạm tính và mức giảm khớp trang thanh toán.
+   *
+   * Phí giao tính theo kiện, không theo địa chỉ (`shipmentTerms`), nên có sẵn số ước tính cùng phép tính với `compute`. Địa chỉ chỉ quyết định có
+   * giao hay không: có `area` thì kiểm luôn khu giao TP.HCM, bị từ chối thì trả `zoneHint` và không có số ước tính. Giỏ có dòng không giao được cũng
+   * không có số ước tính (báo giá có địa chỉ sẽ nói lý do).
    */
-  async goodsQuote(
-    userId: string,
-    flashLimitKeys: readonly string[],
-  ): Promise<{ subtotal: number; comboDiscount: number; greenBoxDiscount?: number; quantityTierDiscount?: number }> {
+  async goodsQuote(userId: string, flashLimitKeys: readonly string[], area?: HcmAddressInput): Promise<GoodsQuote> {
     const cart = await this.checkoutLines(userId, undefined, flashLimitKeys);
     if (cart.items.length === 0) throw new BadRequestException('Chưa chọn sản phẩm để thanh toán.');
     const { combo, greenBox, quantityTier } = await this.couponBase(cart.items, undefined, userId, null);
+    const zoneHint = area ? await this.zoneHintFor(cart.items, area) : null;
+    const estimate = zoneHint ? null : await this.shippingEstimateFor(userId, cart.items, combo);
     return {
       subtotal: cart.subtotal,
       comboDiscount: combo.total,
       ...(greenBox ? { greenBoxDiscount: greenBox.total } : {}),
       ...(quantityTier.total > 0 ? { quantityTierDiscount: quantityTier.total } : {}),
+      shippingEstimate: estimate?.shippingFee ?? null,
+      totalEstimate: estimate?.total ?? null,
+      blockedPaymentMethods: estimate?.blockedPaymentMethods ?? {},
+      ...(zoneHint ? { zoneHint } : {}),
+    };
+  }
+
+  private async zoneHintFor(items: CheckoutLine[], area: HcmAddressInput): Promise<ZoneHcmHint | null> {
+    if (!items.some((l) => l.flowerLine || l.foodLine)) return null;
+    try {
+      assertZoneHcmOnly(items, area, await loadZoneHcmPolicy(this.config));
+      return null;
+    } catch (err) {
+      const hint = zoneHcmHintOf(err);
+      if (!hint) throw err;
+      return hint;
+    }
+  }
+
+  /** Phí giao, tổng và cách trả tiền bị khoá của khách vãng lai (không mã, không hạng, không điểm) khi chưa có địa chỉ; null khi có dòng không giao được. */
+  private async shippingEstimateFor(userId: string, items: CheckoutLine[], combo: { total: number; perLine: Record<string, number> }) {
+    const groups = groupByFulfiller(items);
+    if (groups.some((g) => g.fulfiller.kind === 'UNAVAILABLE')) return null;
+    const amounts = allocateGroupAmounts(groups, {
+      comboPerLine: combo.perLine,
+      comboTotal: combo.total,
+      couponDiscount: 0,
+      tierDiscount: 0,
+      pointsDiscount: 0,
+      pointsUsed: 0,
+      pointsUsedConverted: 0,
+    });
+    const firstOrderFrom = await firstOrderFreeShipFrom(this.config, this.prisma, userId);
+    const terms = await this.shipmentTerms(groups, amounts.map((a) => a.subtotal), null, false, firstOrderFrom);
+    const shipments = groups.map((g, i) => ({ fulfiller: g.fulfiller, total: amounts[i]!.goodsAfterAll + terms[i]!.shippingFee }));
+    const blockedPaymentMethods: Record<string, string> = {};
+    for (const method of QUOTED_PAYMENT_METHODS) {
+      const reason = paymentMethodBlockReason(shipments, method);
+      if (reason) blockedPaymentMethods[method] = reason;
+    }
+    return {
+      shippingFee: terms.reduce((s, t) => s + t.shippingFee, 0),
+      total: shipments.reduce((s, x) => s + x.total, 0),
+      blockedPaymentMethods,
     };
   }
 

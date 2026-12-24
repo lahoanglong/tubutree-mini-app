@@ -5,7 +5,7 @@ import { STATES, mockWorld, openState, shootState } from './support/checkout-sta
  * Màn /checkout của Mini App ở 375×812 qua từng trạng thái của khách (support/checkout-states.ts). Đặt HK_SHOT_DIR để chụp ảnh;
  * không đặt thì chỉ kiểm màn dựng được ở trạng thái đó.
  */
-for (const state of STATES) {
+for (const state of STATES.filter((s) => !s.webOnly)) {
   test(`checkout 375: ${state.name}`, async ({ page, api }) => {
     let release: () => void = () => undefined;
     const gate = new Promise<void>((resolve) => {

@@ -174,7 +174,7 @@ describe('SubscribeSheet (C-015: ngày bắt đầu + cách trả + địa chỉ
     expect(mocks.createSubscription).not.toHaveBeenCalled();
   });
 
-  it('chuyển khoản: đơn đầu chờ thanh toán → mở trang chuyển khoản của đơn', async () => {
+  it('chuyển khoản: đơn đầu chờ thanh toán → mở chi tiết đơn (Mini App không có trang chuyển khoản)', async () => {
     mocks.createSubscription.mockResolvedValue({
       ...SUB, firstOrder: { id: 'o2', code: 'TB-2', status: 'PENDING_PAYMENT', paymentMethod: 'BANK_TRANSFER', total: 160000 },
     });
@@ -182,7 +182,7 @@ describe('SubscribeSheet (C-015: ngày bắt đầu + cách trả + địa chỉ
     await screen.findByRole('radio', { name: /1 Lê Lợi/ });
     fireEvent.click(screen.getByRole('radio', { name: /Chuyển khoản ngân hàng/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Bắt đầu đặt định kỳ' }));
-    await waitFor(() => expect(mocks.navigate).toHaveBeenCalledWith('/bank-payment/TB-2'));
+    await waitFor(() => expect(mocks.navigate).toHaveBeenCalledWith('/order/TB-2'));
     expect(mocks.createSubscription).toHaveBeenCalledWith(expect.objectContaining({ paymentMethod: 'BANK_TRANSFER' }));
   });
 

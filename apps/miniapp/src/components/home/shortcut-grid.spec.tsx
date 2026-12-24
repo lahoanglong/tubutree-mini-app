@@ -7,7 +7,18 @@ const mocks = vi.hoisted(() => ({
   openRequests: false,
   recycleHook: vi.fn(),
   gardenDot: false,
+  /** null = giá trị thật của cờ. */
+  subsInMini: null as boolean | null,
 }));
+vi.mock('../../utils/features', async (importOriginal) => {
+  const real = await importOriginal<{ SUBSCRIPTIONS_IN_MINIAPP: boolean }>();
+  return {
+    ...real,
+    get SUBSCRIPTIONS_IN_MINIAPP() {
+      return mocks.subsInMini ?? real.SUBSCRIPTIONS_IN_MINIAPP;
+    },
+  };
+});
 vi.mock('zmp-ui', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   useNavigate: () => mocks.navigate,
@@ -43,6 +54,7 @@ beforeEach(() => {
   mocks.cfg = { isLoaded: true, waste: { enabled: true }, loyalty: { marketplaceClaimEnabled: true } };
   mocks.openRequests = false;
   mocks.gardenDot = false;
+  mocks.subsInMini = null;
 });
 
 const recycleRow = () => screen.getByTestId('home-recycle-row');
@@ -81,15 +93,15 @@ describe('ShortcutGrid Mini App: hàng "Đổi rác lấy quà" + MỘT hàng 4 
     expect(recycleRow().getAttribute('aria-label')).toBe('Đổi rác lấy quà. Miễn ship đơn sau, nhận Điểm Xanh');
   });
 
-  it('"Thêm" mở hộp thoại các lối vào chưa lên lưới (Định kỳ, Kho quà, Mã giảm giá, Cộng đồng, Bộ quà tặng, Kiếm tiền, Cẩm nang): không lặp Giờ vàng hay Đổi rác', async () => {
+  it('"Thêm" mở hộp thoại các lối vào chưa lên lưới (Kho quà, Mã giảm giá, Cộng đồng, Bộ quà tặng, Kiếm tiền, Cẩm nang): không lặp Giờ vàng hay Đổi rác, không có Định kỳ', async () => {
     render(<ShortcutGrid />);
     expect(screen.queryByRole('dialog')).toBeNull();
     const dialog = await openMore();
     const names = rows(dialog).map((b) => b.textContent ?? '');
-    expect(names).toHaveLength(7);
-    expect(names.some((t) => /Giờ vàng|Đơn hàng|Đổi rác/.test(t))).toBe(false);
-    fireEvent.click(within(dialog).getByRole('button', { name: /Định kỳ/ }));
-    expect(mocks.navigate).toHaveBeenLastCalledWith('/subscriptions');
+    expect(names).toHaveLength(6);
+    expect(names.some((t) => /Giờ vàng|Đơn hàng|Đổi rác|định kỳ|xoay vòng/i.test(t))).toBe(false);
+    fireEvent.click(within(dialog).getByRole('button', { name: /Kho quà/ }));
+    expect(mocks.navigate).toHaveBeenLastCalledWith('/offers?tab=rewards');
     await waitFor(() => expect(screen.queryByRole('dialog', { name: MORE })).toBeNull());
     fireEvent.click(within(await openMore()).getByRole('button', { name: /Mã giảm giá/ }));
     expect(mocks.navigate.mock.calls.at(-1)![0]).toBe(SHORTCUT_ROUTES.coupons);
@@ -148,10 +160,10 @@ describe('ShortcutGrid Mini App: hàng "Đổi rác lấy quà" + MỘT hàng 4 
 });
 
 describe('ShortcutGrid Mini App: Giờ vàng đã biết và con số tiết kiệm lấy từ cấu hình', () => {
-  it('flashLive=false: bỏ ô Giờ vàng, Định kỳ lên lưới, vẫn 4 ô; hộp thoại "Thêm" không liệt kê Giờ vàng', async () => {
+  it('flashLive=false: bỏ ô Giờ vàng, Kho quà lên lưới (không phải Định kỳ), vẫn 4 ô; hộp thoại "Thêm" không liệt kê Giờ vàng', async () => {
     const { container } = render(<ShortcutGrid flashLive={false} />);
     expect(container.querySelector('[data-pillar="retail"]')).toBeNull();
-    expect(cellIds(container)).toEqual(['garden', 'groupBuy', 'subscription', 'more']);
+    expect(cellIds(container)).toEqual(['garden', 'groupBuy', 'rewards', 'more']);
     const dialog = await openMore();
     expect(rows(dialog).some((b) => /Giờ vàng/.test(b.textContent ?? ''))).toBe(false);
   });
@@ -164,7 +176,8 @@ describe('ShortcutGrid Mini App: Giờ vàng đã biết và con số tiết ki�
     }
   });
 
-  it('Mua xoay vòng nói con số tiết kiệm CHỈ khi cấu hình đã về: 0,12 → 12% từ máy chủ, không còn số cố định trong mã', () => {
+  it('bật lại định kỳ ở Mini App: Mua xoay vòng nói con số tiết kiệm CHỈ khi cấu hình đã về: 0,12 → 12% từ máy chủ, không còn số cố định trong mã', () => {
+    mocks.subsInMini = true;
     mocks.cfg = { isLoaded: true, subscribeDiscountPct: 0.12, waste: { enabled: true }, loyalty: { marketplaceClaimEnabled: true } };
     const first = render(<ShortcutGrid flashLive={false} />);
     const label = (c: HTMLElement) => c.querySelector('[data-pillar="subscription"]')!.getAttribute('aria-label') ?? '';
