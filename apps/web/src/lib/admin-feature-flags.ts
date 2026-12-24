@@ -92,11 +92,11 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   {
     key: 'packing.photos_enabled',
     group: 'pancake',
-    label: 'Quét đóng gói: tra mã đơn',
-    description: 'Kho quét mã ở bàn đóng gói để tra đơn (đơn web hoặc đơn sàn/chat từ Pancake): loại đơn, mã, kênh, trạng thái, số dòng hàng. Chỉ đọc, không hiện SĐT hay địa chỉ.',
+    label: 'Quét đóng gói: tra mã đơn và bấm "Đã đóng gói"',
+    description: 'Kho quét mã ở bàn đóng gói để xem món và số lượng, chụp ảnh, rồi bấm "Đã đóng gói" cho đơn web. Đơn sàn/chat từ Pancake chỉ tra được, không có nút. Không hiện SĐT hay địa chỉ.',
     fallback: false,
-    onWarning: 'Nhân viên kho tra được đơn theo mã quét. Chỉ xem, không đổi đơn nào.',
-    offWarning: 'Tra mã ở bàn đóng gói ngừng. Không dữ liệu nào bị đổi.',
+    onWarning: 'Nhân viên kho đổi được đơn web sang "Đã đóng gói" ngay ở bàn đóng gói. Khách của đơn đó nhận thông báo như khi đổi ở màn Đơn hàng.',
+    offWarning: 'Màn quét ở bàn đóng gói ngừng. Đơn đã đóng gói giữ nguyên; đổi trạng thái tiếp ở màn Đơn hàng.',
   },
   {
     key: 'loyalty.goodwill_oa_enabled',

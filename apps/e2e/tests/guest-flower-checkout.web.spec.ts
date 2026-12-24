@@ -46,8 +46,11 @@ test.describe('Đơn hoa không đăng nhập', () => {
     await expect(place).toContainText(/\d{3}\.\d{3}đ/, { timeout: 20_000 });
     await expect(place).toBeEnabled();
     await place.click();
-    await expect(form.getByText('Nhập tên người nhận hoa.')).toBeVisible();
-    await expect(form.getByLabel('Tên người nhận hoa')).toBeFocused();
+    // Tên và SĐT người nhận theo Thông tin nhận hàng nên ô thiếu đầu tiên là ngày giao.
+    await expect(form.getByLabel('Tên người nhận hoa')).toHaveValue('Nguyễn Văn An');
+    await expect(form.getByLabel('Số điện thoại người nhận')).toHaveValue(mobile ? '0912345671' : '0912345672');
+    await expect(form.locator('[data-flower-fields] [role="alert"]')).toHaveCount(2);
+    await expect(form.getByLabel('Ngày giao')).toBeFocused();
     expect(new URL(page.url()).pathname).toBe('/thanh-toan');
 
     const date = inTwoDays();

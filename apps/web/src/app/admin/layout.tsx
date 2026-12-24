@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { AdminPageTracker } from '@/components/admin/admin-screen-tracker';
 import { AdminToastProvider } from '@/components/admin/admin-toast';
 import { ADMIN_TABULAR } from '@/components/admin/tabular-nums';
 
@@ -21,6 +22,7 @@ export default function PrivateLayout({ children }: { children: React.ReactNode 
   return (
     <div className={`bg-stone-50 text-stone-900 ${ADMIN_TABULAR}`}>
       <AdminToastProvider>{children}</AdminToastProvider>
+      <AdminPageTracker />
     </div>
   );
 }

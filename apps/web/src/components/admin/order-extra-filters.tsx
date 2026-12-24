@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import type { OrderKind, OrderListExtra, OrderListPlatform, OrderOpsCounts, OrderPaymentFilter } from '@/lib/admin-client';
+import type { OrderKind, OrderListExtra, OrderListPlatform, OrderOpsCounts, OrderPaymentFilter, OrderQueue } from '@/lib/admin-client';
 import { paymentStatusLabel } from '@/lib/order-view';
 import { BTN_SECONDARY, FIELD_CLASS, TOUCH_H } from './ui';
 import type { PickedItem } from './search-picker';
@@ -23,6 +23,15 @@ const PLATFORM_OPTIONS: { k: OrderListPlatform; label: string }[] = [
   { k: 'miniapp', label: 'Mini App' },
   { k: 'web', label: 'Web' },
 ];
+
+/** Câu giải thích hàng đợi đang lọc, dùng chung cho máy tính (dưới bộ lọc) và điện thoại (trên danh sách). */
+export const ORDER_QUEUE_NOTES: Record<OrderQueue, string> = {
+  bank_transfer_to_confirm: 'Đang xem đơn lẻ chuyển khoản chưa nhận tiền, cũ nhất trước.',
+  partner_transfer_to_confirm: 'Đang xem đơn hoa chuyển khoản trước chưa nhận tiền, sắp hết hạn trước.',
+  dealer_transfer_to_confirm: 'Đang xem đơn đại lý trả trước chưa nhận tiền, cũ nhất trước.',
+  bank_transfer_overdue_cancelled: 'Đang xem đơn chuyển khoản hệ thống tự huỷ vì quá hạn, mới nhất trước.',
+  to_pack: 'Đang xem đơn cần đóng gói, cũ nhất trước.',
+};
 
 /** Bỏ khoá không có giá trị để ô "tất cả" trả về đúng object rỗng, không để lại `kind: undefined`. */
 const without = (v: OrderListExtra, key: keyof OrderListExtra): OrderListExtra => {
@@ -160,10 +169,7 @@ export function OrderExtraFilters({
       </div>
       {value.queue && (
         <p className="text-xs text-stone-500">
-          {value.queue === 'partner_transfer_to_confirm'
-            ? 'Đang xem đơn hoa chuyển khoản trước chưa nhận tiền, sắp hết hạn trước'
-            : `${value.queue === 'dealer_transfer_to_confirm' ? 'Đang xem đơn đại lý trả trước chưa nhận tiền' : 'Đang xem đơn lẻ chuyển khoản chưa nhận tiền'}, cũ nhất trước`}
-          . Bấm Xoá bộ lọc để xem tất cả.
+          {ORDER_QUEUE_NOTES[value.queue]} Bấm Xoá bộ lọc để xem tất cả.
         </p>
       )}
       {value.paymentUnlinked && (

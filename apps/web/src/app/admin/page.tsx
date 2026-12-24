@@ -34,6 +34,7 @@ import { vnTodayKey } from '@/lib/admin-reports';
 import type { WasteSeed } from '@/components/admin/waste-tab';
 import type { ExternalClaimsSeed } from '@/components/admin/external-claims-tab';
 import type { CommunityView } from '@/components/admin/community-moderation-tab';
+import { AdminScreenTracker } from '@/components/admin/admin-screen-tracker';
 import { lazyTab, Center } from './_tabs/shared';
 import {
   DEFAULT_TAB,
@@ -350,6 +351,13 @@ export default function AdminPage() {
       setTabState('orders');
       return writeUrlState('orders', '');
     }
+    if (k === 'ordersToPack') {
+      setOrdersRecycling('');
+      setOrdersPancake('');
+      setOrderSeed({ search: '', n: Date.now(), status: 'CONFIRMED', extra: { queue: 'to_pack', order: 'asc' } });
+      setTabState('orders');
+      return writeUrlState('orders', '');
+    }
     if (k === 'paymentUnlinked' || k === 'paymentUnlinkedClosed') {
       setOrdersRecycling('');
       setOrdersPancake('');
@@ -379,6 +387,7 @@ export default function AdminPage() {
     const target: Record<
       Exclude<
         InboxKey,
+        | 'ordersToPack'
         | 'pancakeAttention'
         | 'pancakeUnsynced'
         | 'gomdonAttention'
@@ -456,6 +465,7 @@ export default function AdminPage() {
     <main className="mx-auto max-w-7xl px-4 py-3 sm:py-6">
       {/* Nơi duy nhất giữ nhịp một phút cho hộp việc; các nơi khác chỉ đọc chung khoá. */}
       <OpsInboxPoller enabled={allowed.has('inbox')} />
+      <AdminScreenTracker screen={active} />
       <div className={`${isAdmin ? 'hidden sm:flex' : 'flex'} items-center justify-between gap-2`}>
         <h1 className="hidden min-w-0 truncate font-display text-lg font-semibold text-stone-900 sm:block sm:text-xl">Quản trị Tubu Tree</h1>
         {/* Điện thoại: bỏ tiêu đề; quản trị viên vào màn thu ngân từ mục "Tích điểm tại quầy" trong menu, nhân viên quầy giữ nút này. */}

@@ -8,6 +8,7 @@
  *
  * Web chỉ giữ CHẠM ĐẦU: cookie 30 ngày, gửi kèm đăng nhập Zalo để API ghi vào tài khoản MỚI và kèm lúc đặt đơn để ghi lên đơn; `lib/analytics.ts` (phễu Đổi rác) cũng đọc cookie này.
  */
+import { readSellerLink } from './seller-link';
 import { TENANT_ROOT_DOMAIN, tenantSubdomain } from './tenant-subdomain';
 
 export const ENTRY_TOKEN_PATTERN = /^[a-z0-9][a-z0-9_-]{0,39}$/;
@@ -32,6 +33,9 @@ export interface FirstTouch {
   medium?: string;
   inferred?: true;
 }
+
+/** `firstTouch` gửi kèm lệnh đặt đơn. */
+export type OrderTouch = Partial<FirstTouch> & { link?: string };
 
 export function normalizeEntryToken(raw: unknown): string | undefined {
   if (typeof raw !== 'string') return undefined;
@@ -169,13 +173,15 @@ export function readFirstTouchCookie(): FirstTouch | undefined {
 /**
  * Gửi lệnh đặt đơn kèm nguồn chạm đầu. Ghép lúc gửi, không đưa vào thân mà trang dùng để sinh khoá chống đặt trùng: cookie đổi giữa hai
  * lần bấm không được làm đổi khoá. API cũ (quay về bản trước) từ chối trường lạ bằng 400 «Không nhận trường «firstTouch»» trước khi đụng tới
- * đơn: gửi lại một lần không kèm nguồn, vì số liệu nguồn không được chặn khách mua.
+ * đơn: gửi lại một lần không kèm nguồn, vì số liệu nguồn không được chặn khách mua. `link` là link người bán gửi tay mở gần nhất, đi cùng kể cả
+ * khi máy không còn chạm đầu; API đọc riêng, không ghi vào cột chạm đầu.
  */
-export async function sendWithFirstTouch<T extends object, R>(body: T, send: (body: T & { firstTouch?: FirstTouch }) => Promise<R>): Promise<R> {
-  const firstTouch = readFirstTouchCookie();
-  if (!firstTouch) return send(body);
+export async function sendWithFirstTouch<T extends object, R>(body: T, send: (body: T & { firstTouch?: OrderTouch }) => Promise<R>): Promise<R> {
+  const touch = readFirstTouchCookie();
+  const link = readSellerLink();
+  if (!touch && !link) return send(body);
   try {
-    return await send({ ...body, firstTouch });
+    return await send({ ...body, firstTouch: { ...touch, ...(link ? { link } : {}) } });
   } catch (err) {
     const e = err as { status?: number; message?: string };
     if (e?.status !== 400 || !/firstTouch/.test(e.message ?? '')) throw err;

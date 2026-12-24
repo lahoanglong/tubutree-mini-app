@@ -59,7 +59,7 @@ describe('CategorySuggestionService.list', () => {
     });
     const r = await svc.list();
     const args = (prisma.product.findMany as jest.Mock).mock.calls[0][0];
-    expect(args.where).toEqual({ categoryIds: { isEmpty: true } });
+    expect(args.where).toEqual({ categoryIds: { isEmpty: true }, NOT: { fulfilment: 'MERCHANT', storefront: { is: { isPartner: true } } } });
     expect(args.select).not.toHaveProperty('images');
     // cat-food có mục con nên không phải lá: không gợi ý vào đó.
     expect(r.categories.map((c) => c.id)).toEqual(['cat-skincare', 'cat-cleaning', 'cat-baby', 'cat-personal', 'cat-food-hat']);

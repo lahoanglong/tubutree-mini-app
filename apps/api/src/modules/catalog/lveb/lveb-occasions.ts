@@ -17,10 +17,10 @@ const HAPPY_MARKS: readonly string[] = [
   ...new Set([...OCCASION_TAGS, ...FLOWER_OCCASIONS.map((o) => o.label), ...Object.keys(OCCASION_BY_COLLECTION), ...Object.values(OCCASION_BY_COLLECTION).flat()]),
 ].filter((t) => !CONDOLENCE_MARKS.includes(t));
 export const OCCASION_MARKS: readonly string[] = [...CONDOLENCE_MARKS, ...HAPPY_MARKS];
-const oppositeMarks = (tag: string): readonly string[] => (tag === CONDOLENCE_TAG ? HAPPY_MARKS : CONDOLENCE_MARKS);
+export const oppositeMarks = (tag: string): readonly string[] => (tag === CONDOLENCE_TAG ? HAPPY_MARKS : CONDOLENCE_MARKS);
 
 const CONDOLENCE_NAME = /(^|[^\p{L}])(chia[\s-]+bu[ồo]n|viếng|phúng điếu|phân ưu|tang lễ|đám (tang|ma)|hoa tang|sympathy|condolences?|in loving memory|remembrance)([^\p{L}]|$)/iu;
-const isCondolenceName = (name: string): boolean => CONDOLENCE_NAME.test(name.normalize('NFC'));
+export const isCondolenceName = (name: string): boolean => CONDOLENCE_NAME.test(name.normalize('NFC'));
 const NOT_FLOWER_COLLECTIONS: ReadonlySet<string> = new Set(['nen', 'nuoc-hoa', 'nuoc-hoa-toc', 'nuoc-hoa-vai', 'tinh-dau', 'ruou']);
 const NOT_FLOWER_NAME = /^(nến|nước hoa|tinh dầu|rượu)([^\p{L}]|$)/iu;
 

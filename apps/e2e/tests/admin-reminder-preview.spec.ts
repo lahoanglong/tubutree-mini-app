@@ -57,6 +57,8 @@ for (const vp of [
     mock(api, 'ADMIN');
     const writes: string[] = [];
     page.on('request', (r) => {
+      // Khung quản trị tự đếm lượt mở màn ở mọi trang; đó không phải lệnh ghi của màn này.
+      if (r.method() === 'POST' && new URL(r.url()).pathname === '/api/admin/screen-views') return;
       if (r.method() !== 'GET' && r.url().includes('/admin/')) writes.push(`${r.method()} ${r.url()}`);
     });
     await page.addInitScript(() => window.localStorage.setItem('tubu_web_session', '1'));

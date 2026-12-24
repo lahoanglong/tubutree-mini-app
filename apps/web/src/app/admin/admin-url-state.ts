@@ -71,7 +71,7 @@ export function writeUrlState(tab: Tab, recycling: RecyclingFilter | '', pancake
   window.history.replaceState(null, '', `${window.location.pathname}${qs ? `?${qs}` : ''}`);
 }
 
-/** Hàng đợi chờ tiền xem cũ nhất trước (sắp hết hạn); đơn đã tự huỷ xem mới nhất trước. */
+/** Hàng đợi chờ tiền và chờ đóng gói xem cũ nhất trước; đơn đã tự huỷ xem mới nhất trước. */
 export const queueSort = (q: OrderQueue): 'asc' | 'desc' => (q === 'bank_transfer_overdue_cancelled' ? 'desc' : 'asc');
-/** Trạng thái đi kèm hàng đợi: chờ tiền là PENDING_PAYMENT, tự huỷ quá hạn là CANCELLED. */
-export const queueStatus = (q: OrderQueue) => (q === 'bank_transfer_overdue_cancelled' ? 'CANCELLED' : 'PENDING_PAYMENT');
+/** Trạng thái đi kèm hàng đợi: chờ tiền là PENDING_PAYMENT, tự huỷ quá hạn là CANCELLED, cần đóng gói là CONFIRMED. */
+export const queueStatus = (q: OrderQueue) => (q === 'bank_transfer_overdue_cancelled' ? 'CANCELLED' : q === 'to_pack' ? 'CONFIRMED' : 'PENDING_PAYMENT');
