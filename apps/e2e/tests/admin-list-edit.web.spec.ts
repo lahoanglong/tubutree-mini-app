@@ -42,7 +42,7 @@ function mockAdmin(api: MockApi) {
   // Các khối khác của khung quản trị và hai tab này không thuộc spec: để chúng 404 thay vì mock giả.
   api.allowUnmocked(
     'GET /admin/ops/inbox', 'GET /admin/customer-refunds', 'GET /admin/orders', 'GET /admin/dealer-reward-claims', 'GET /admin/payouts', 'GET /me/loyalty/member-card', 'GET /admin/dashboard/stats',
-    'GET /admin/catalog-quality/pancake-zero-price', 'GET /admin/catalog-quality/advisor-stats', 'GET /admin/ops/health', 'GET /admin/partner-b2c/failed-orders', 'GET /admin/perf/vitals',
+    'GET /admin/catalog-quality/pancake-zero-price', 'GET /admin/ai-advisor/stats', 'GET /admin/ops/health', 'GET /admin/mss/order-events', 'GET /admin/mss/catalog', 'GET /admin/partner-b2c/failed-orders', 'GET /admin/perf/vitals',
   );
 }
 const open = async (page: Page, api: MockApi, width: number, tab: string) => {

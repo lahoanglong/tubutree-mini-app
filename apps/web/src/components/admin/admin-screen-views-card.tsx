@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { formatVnNumber } from '@tubutree/app-core/number-format';
 import { ADMIN_SCREENS } from '@/app/admin/admin-tabs';
 import { apiFetch } from '@/lib/client-api';
 import { formatDate } from '@/lib/format-date';
@@ -65,10 +66,10 @@ export function ScreenViewsCard() {
                     <td className="px-3 py-2">
                       <span className="block font-medium text-stone-900">{LABELS.get(s.screen) ?? s.screen}</span>
                       <span className="block text-xs text-stone-500">
-                        {s.roles.map((r) => `${roleLabel(r.role)} ${r.views.toLocaleString('vi-VN')}`).join(' · ')} · gần nhất {formatDate(s.lastDay)}
+                        {s.roles.map((r) => `${roleLabel(r.role)} ${formatVnNumber(r.views)}`).join(' · ')} · gần nhất {formatDate(s.lastDay)}
                       </span>
                     </td>
-                    <td className="px-3 py-2 text-right align-top font-semibold tabular-nums text-stone-900">{s.views.toLocaleString('vi-VN')}</td>
+                    <td className="px-3 py-2 text-right align-top font-semibold tabular-nums text-stone-900">{formatVnNumber(s.views)}</td>
                   </tr>
                 ))}
               </tbody>

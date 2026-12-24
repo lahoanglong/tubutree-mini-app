@@ -2,6 +2,7 @@
 
 import { useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { formatVnNumber as num } from '@tubutree/app-core/number-format';
 import { FLOWER_OCCASIONS } from '@tubutree/shared-types';
 import { useConfirm } from '@/components/admin/confirm-dialog';
 import { BTN_PRIMARY, BTN_SECONDARY, BTN_XS_DANGER, BTN_XS_SECONDARY, chipClass, FIELD_CLASS, Notice, ToneBadge } from '@/components/admin/ui';
@@ -33,7 +34,6 @@ const KINDS: { key: ListEditKind; label: string; hint: string; example: string }
   { key: 'DESCRIPTION', label: 'Mô tả', hint: 'Thay toàn bộ mô tả của món. Chép thẳng hai cột từ bảng tính, ô có xuống dòng vẫn đọc đúng.', example: 'nuoc-rua-chen, Nước rửa chén từ bồ hòn…' },
 ];
 const kindLabel = (k: string) => KINDS.find((x) => x.key === k)?.label ?? k;
-const num = (n: number) => n.toLocaleString('vi-VN');
 
 type View = 'ERROR' | 'CHANGE' | 'SAME';
 const STATE_LABEL: Record<string, string> = { APPLIED: 'Đã sửa', CONFLICT: 'Không ghi', UNDONE: 'Đã hoàn tác', UNDO_SKIPPED: 'Giữ nguyên' };
