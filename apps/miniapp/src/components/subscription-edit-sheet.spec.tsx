@@ -532,7 +532,7 @@ describe('SubscriptionEditSheet: Lưu bị từ chối vì gói đã đổi thì
   });
 });
 
-// W114A: sheet sửa gói có ô chọn (số lượng, chu kỳ, cách trả, địa chỉ) nên chỉ báo đóng (onClose) khi gói không còn hoặc vừa đổi (404, 409 không mã), SAU khi danh sách gói + địa chỉ mới về (nút Lưu báo bận tới lúc đó); 400/422 và 409 trùng gói (SUBSCRIPTION_DUPLICATE) là lỗi ở lựa chọn, giữ sheet để khách đổi địa chỉ. Mất mạng, quá hạn, 5xx, 401: sheet ở lại, nhả khoá ngay.
+// W114A: sheet sửa gói có ô chọn (số lượng, chu kỳ, địa chỉ) nên chỉ báo đóng (onClose) khi gói không còn hoặc vừa đổi (404, 409 không mã), SAU khi danh sách gói + địa chỉ mới về (nút Lưu báo bận tới lúc đó); 400/422 và 409 trùng gói (SUBSCRIPTION_DUPLICATE) là lỗi ở lựa chọn, giữ sheet để khách đổi địa chỉ. Mất mạng, quá hạn, 5xx, 401: sheet ở lại, nhả khoá ngay.
 describe('SubscriptionEditSheet: đóng khi gói không còn hoặc vừa đổi, sau khi dữ liệu mới về (W114A)', () => {
   beforeEach(() => {
     vi.clearAllMocks();

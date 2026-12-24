@@ -55,7 +55,7 @@ const STATUS_TONE: Record<SubStatus, BadgeTone> = { ACTIVE: 'success', PAUSED: '
 
 /**
  * Nội dung "Đặt định kỳ" — nhúng làm tab "Định kỳ" của trang Đơn hàng (spec 4a.2): tạm dừng/tiếp tục,
- * sửa số lượng/chu kỳ/ngày giao kỳ tới/địa chỉ/cách trả (C-015), bỏ qua kỳ này và "Đặt kỳ này ngay" ngay trên thẻ gói đang chạy,
+ * sửa số lượng/chu kỳ/ngày giao kỳ tới/địa chỉ (C-015), bỏ qua kỳ này và "Đặt kỳ này ngay" ngay trên thẻ gói đang chạy,
  * viên bậc giảm kế tiếp, huỷ qua sheet giữ chân (tạm dừng / bỏ qua kỳ / vẫn huỷ). Cùng web `components/orders/subscriptions-panel.tsx`.
  */
 export function SubscriptionsPanel({ showIntro = true }: { showIntro?: boolean } = {}) {

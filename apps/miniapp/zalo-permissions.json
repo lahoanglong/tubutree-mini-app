@@ -27,7 +27,7 @@
     "EventName": "Hằng tên sự kiện đi kèm events.",
     "CheckoutSDK": "Khách bấm Đặt hàng hoặc Xác nhận đặt hàng: mở màn thanh toán của Zalo để chọn trả tiền khi nhận hàng (COD). Mọi đơn có tiền trong Mini App đều qua bước này.",
     "openShareSheet": "Khách bấm Chia sẻ sản phẩm hoặc link mời.",
-    "openWebview": "Chỉ mở link Zalo (zalo.me, oa.zalo.me) và cổng web của shop cho quản trị, đối tác, nhân sự; không mở trang thanh toán.",
+    "openWebview": "Chỉ mở link Zalo (zalo.me, oa.zalo.me); không mở trang thanh toán.",
     "openChat": "Khách bấm Nhắn hỗ trợ: mở chat với Zalo OA của shop.",
     "openPhone": "Khách bấm số hotline.",
     "followOA": "Khách bấm Theo dõi OA sau đơn đầu tiên, hoặc bấm nút nhiệm vụ Quan tâm OA ở khối Thêm lượt quay của vòng quay; mỗi lần bấm hỏi một lần.",
