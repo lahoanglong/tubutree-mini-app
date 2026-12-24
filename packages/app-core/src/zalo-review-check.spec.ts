@@ -512,6 +512,6 @@ describe('scripts/zalo-review/check-submission: hồ sơ gửi duyệt Zalo Mini
     const { checks } = checkSubmission(diskFiles(root));
     expect(checks.filter((c) => !c.ok).map((c) => `${c.id}: ${c.detail}`)).toEqual([]);
     expect(checks.length).toBeGreaterThanOrEqual(27);
-    expect(checks.find((c) => c.id === 'pay.portal-browser-only')?.detail).toMatch(/^\/dai-ly chỉ mở bằng trình duyệt: 1 màn cổng web có browserOnly: true, 1 lời gọi openWebPortal/);
+    expect(checks.find((c) => c.id === 'pay.portal-browser-only')?.detail).toMatch(/^\/dai-ly chỉ mở bằng trình duyệt: 1 màn cổng web có browserOnly: true, 0 lời gọi openWebPortal/);
   });
 });

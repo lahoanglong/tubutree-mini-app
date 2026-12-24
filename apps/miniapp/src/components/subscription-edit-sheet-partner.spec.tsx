@@ -100,7 +100,7 @@ describe('SubscriptionEditSheet: gói đối tác', () => {
   });
   afterEach(() => vi.useRealTimers());
 
-  it('Thực phẩm: nhịp theo chương trình (nhãn "Mỗi tuần"), chỉ COD và Ví, không khung giờ', async () => {
+  it('Thực phẩm: nhịp theo chương trình (nhãn "Mỗi tuần"), chỉ hiện cách trả đang dùng, không khung giờ', async () => {
     renderSheet(FOOD);
     const group = await screen.findByRole('group', { name: 'Chu kỳ giao' });
     expect(
@@ -112,9 +112,9 @@ describe('SubscriptionEditSheet: gói đối tác', () => {
       'aria-pressed',
       'true',
     );
-    expect(
-      within(screen.getByRole('radiogroup', { name: 'Thanh toán mỗi kỳ' })).getAllByRole('radio'),
-    ).toHaveLength(2);
+    expect(screen.getByText('Thanh toán khi nhận hàng (COD)')).toBeInTheDocument();
+    expect(screen.queryByRole('radiogroup', { name: 'Thanh toán mỗi kỳ' })).toBeNull();
+    expect(screen.queryByText(/Ví Tubu|Chuyển khoản/)).toBeNull();
     expect(screen.queryByRole('group', { name: 'Khung giờ giao' })).toBeNull();
   });
 

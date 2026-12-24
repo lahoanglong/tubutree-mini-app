@@ -198,9 +198,9 @@ describe('SubscriptionsPanel', () => {
     expect(screen.getByText('Thanh toán: Ví Tubu')).toBeInTheDocument();
   });
 
-  it('"Sửa" mở sheet; đổi số lượng + địa chỉ + cách trả → PATCH chỉ các trường đã đổi', async () => {
+  it('"Sửa" mở sheet; đổi số lượng + địa chỉ → PATCH chỉ các trường đã đổi', async () => {
     mocks.getSubscriptions.mockResolvedValue([SUB]);
-    mocks.updateSubscription.mockResolvedValue({ ...SUB, quantity: 3, addressId: 'a2', paymentMethod: 'BANK_TRANSFER' });
+    mocks.updateSubscription.mockResolvedValue({ ...SUB, quantity: 3, addressId: 'a2' });
     renderPanel();
     fireEvent.click(await screen.findByRole('button', { name: 'Sửa' }));
     expect(await screen.findByText('Sửa gói định kỳ')).toBeInTheDocument();
@@ -208,11 +208,8 @@ describe('SubscriptionsPanel', () => {
     expect(save).toBeDisabled();
     fireEvent.click(screen.getByRole('button', { name: 'Tăng số lượng' }));
     fireEvent.click(await screen.findByRole('radio', { name: /9 Hai Bà Trưng/ }));
-    fireEvent.click(screen.getByRole('radio', { name: /Chuyển khoản ngân hàng/ }));
     fireEvent.click(save);
-    await waitFor(() =>
-      expect(mocks.updateSubscription).toHaveBeenCalledWith('s1', { quantity: 3, addressId: 'a2', paymentMethod: 'BANK_TRANSFER' }),
-    );
+    await waitFor(() => expect(mocks.updateSubscription).toHaveBeenCalledWith('s1', { quantity: 3, addressId: 'a2' }));
     await waitFor(() => expect(mocks.openSnackbar).toHaveBeenCalledWith({ text: 'Đã cập nhật gói định kỳ', type: 'success' }));
   });
 
@@ -306,10 +303,9 @@ describe('SubscriptionsPanel', () => {
   });
 
   it.each([
-    ['insufficient_wallet', 'Ví Tubu chưa đủ tiền cho kỳ này', /Chuyển khoản ngân hàng/],
-    ['invalid_address', 'Địa chỉ giao hàng không còn dùng được', /9 Hai Bà Trưng/],
-    ['cod_limit', 'Đơn kỳ vượt hạn mức thanh toán khi nhận hàng', /Chuyển khoản ngân hàng/],
-  ])('gói tạm dừng vì %s: một chạm "Sửa" mở thẳng sheet có ô đổi cách thanh toán và địa chỉ, chọn lại được ngay', async (reason, title, option) => {
+    ['invalid_address', 'Địa chỉ giao hàng không còn dùng được', () => screen.findByRole('radio', { name: /9 Hai Bà Trưng/ })],
+    ['cod_limit', 'Đơn kỳ vượt hạn mức thanh toán khi nhận hàng', () => screen.findByRole('button', { name: 'Giảm số lượng' })],
+  ])('gói tạm dừng vì %s: một chạm "Sửa" mở thẳng sheet, chỉnh lại được ngay', async (reason, title, control) => {
     mocks.getSubscriptions.mockResolvedValue([{ ...SUB, status: 'PAUSED' as const, pausedReason: reason }]);
     renderPanel();
     expect(await screen.findByText(title)).toBeInTheDocument();
@@ -319,7 +315,7 @@ describe('SubscriptionsPanel', () => {
     expect(screen.getByText('Giao tới')).toBeInTheDocument();
     const save = screen.getByRole('button', { name: 'Lưu thay đổi' });
     expect(save).toBeDisabled();
-    fireEvent.click(await screen.findByRole('radio', { name: option }));
+    fireEvent.click(await control());
     expect(save).toBeEnabled();
   });
 

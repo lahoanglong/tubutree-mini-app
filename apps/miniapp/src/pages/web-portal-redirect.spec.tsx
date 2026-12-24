@@ -19,8 +19,8 @@ import WebPortalRedirectPage from './web-portal-redirect';
 import { WEB_PORTAL_SCREENS, webPortalUrl, type WebPortalScreen, type WebPortalScreenKey } from './web-portal-screens';
 
 const KEYS = Object.keys(WEB_PORTAL_SCREENS) as WebPortalScreenKey[];
-/** Màn mở được trong webview Zalo; màn `browserOnly` (chỉ /dealer) có khối kiểm riêng ở cuối tệp. */
-const OPENABLE = KEYS.filter((key) => !(WEB_PORTAL_SCREENS[key] as WebPortalScreen).browserOnly);
+/** Màn dùng câu hướng dẫn chung; màn `browserOnly` (chỉ /dealer) có câu riêng, kiểm ở khối cuối tệp. */
+const OPENABLE =KEYS.filter((key) => !(WEB_PORTAL_SCREENS[key] as WebPortalScreen).browserOnly);
 const DEALER_NOTE = 'Đăng ký đại lý, đặt hàng sỉ và thanh toán đơn sỉ trên trình duyệt (Chrome, Safari) tại tubutree.com/dai-ly. Mini App chỉ nhận đơn lẻ.';
 
 beforeEach(() => {
@@ -31,7 +31,7 @@ beforeEach(() => {
 });
 
 describe('WebPortalRedirectPage — thẻ chuyển sang website', () => {
-  it('bảy màn mở được trong Zalo, chỉ /dealer là màn chỉ mở bằng trình duyệt', () => {
+  it('bảy màn dùng câu hướng dẫn chung, chỉ /dealer có câu riêng', () => {
     expect(KEYS.filter((key) => !OPENABLE.includes(key))).toEqual(['/dealer']);
     expect(OPENABLE).toHaveLength(7);
   });
@@ -45,39 +45,25 @@ describe('WebPortalRedirectPage — thẻ chuyển sang website', () => {
     expect(screen.getByText(webPortalUrl(key))).toBeInTheDocument();
   });
 
-  it('đúng hai nút (Mở trên website, Sao chép liên kết), không vẽ thêm nút Quay lại vì vỏ app đã có nút nổi', () => {
-    render(<WebPortalRedirectPage screen="/admin" />);
-    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['Mở trên website', 'Sao chép liên kết']);
-  });
-
-  it.each(OPENABLE)('%s: nút chính cao tối thiểu 48px khai báo và mở đúng link web', async (key) => {
+  // Website có luồng mua hàng và trả tiền: mở ngay trong Zalo là lối dẫn tới trang thanh toán ngoài Mini App.
+  it.each(KEYS)('%s: chỉ một nút Sao chép liên kết (nút chính, cao ≥ 44px), chép đúng link và không mở website trong Zalo', async (key) => {
     render(<WebPortalRedirectPage screen={key} />);
-    const open = screen.getByRole('button', { name: 'Mở trên website' });
-    expect(parseInt(open.style.minHeight, 10)).toBeGreaterThanOrEqual(44);
-    fireEvent.click(open);
-    await waitFor(() => expect(openWebPortal).toHaveBeenCalledWith(webPortalUrl(key)));
-    expect(openWebPortal).toHaveBeenCalledTimes(1);
-    expect(screen.queryByText(/Chưa mở được website/)).toBeNull();
+    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['Sao chép liên kết']);
+    const copy = screen.getByRole('button', { name: 'Sao chép liên kết' });
+    expect(copy.className).toContain('zaui-btn-primary');
+    expect(parseInt(copy.style.minHeight, 10)).toBeGreaterThanOrEqual(44);
+    fireEvent.click(copy);
+    await waitFor(() => expect(copyText).toHaveBeenCalledWith(webPortalUrl(key)));
+    expect(openWebPortal).not.toHaveBeenCalled();
   });
 
-  it('mở không được: hiện lời hướng dẫn sao chép liên kết, không ném lỗi', async () => {
-    openWebPortal.mockResolvedValue(false);
-    render(<WebPortalRedirectPage screen="/staff" />);
-    fireEvent.click(screen.getByRole('button', { name: 'Mở trên website' }));
-    expect(await screen.findByText(/Chưa mở được website ngay trong Zalo/)).toBeInTheDocument();
+  it.each(OPENABLE)('%s: lời hướng dẫn bảo chép link sang trình duyệt, không bảo mở trang', (key) => {
+    render(<WebPortalRedirectPage screen={key} />);
+    expect(screen.getByText(`${WEB_PORTAL_SCREENS[key].audience} thao tác đầy đủ trên website. Sao chép liên kết rồi dán vào trình duyệt nhé.`)).toBeInTheDocument();
+    expect(screen.queryByText(/Mở trang bên dưới/)).toBeNull();
   });
 
-  it('mở được lần sau thì lời cảnh báo cũ biến mất', async () => {
-    openWebPortal.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
-    render(<WebPortalRedirectPage screen="/staff" />);
-    const open = screen.getByRole('button', { name: 'Mở trên website' });
-    fireEvent.click(open);
-    await screen.findByText(/Chưa mở được website/);
-    fireEvent.click(open);
-    await waitFor(() => expect(screen.queryByText(/Chưa mở được website/)).toBeNull());
-  });
-
-  it('children (việc chỉ làm được trong Mini App) hiện trên lời giải thích và hai nút chuyển web vẫn đủ', () => {
+  it('children (việc chỉ làm được trong Mini App) hiện trên lời giải thích và nút chép link vẫn đủ', () => {
     render(
       <WebPortalRedirectPage screen="/staff">
         <div data-testid="extra" />
@@ -86,7 +72,7 @@ describe('WebPortalRedirectPage — thẻ chuyển sang website', () => {
     const extra = screen.getByTestId('extra');
     const explanation = screen.getByText(/thao tác đầy đủ trên website/);
     expect(extra.compareDocumentPosition(explanation) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['Mở trên website', 'Sao chép liên kết']);
+    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['Sao chép liên kết']);
   });
 
   it('Sao chép liên kết: chép đúng link và báo thành công', async () => {
@@ -106,13 +92,11 @@ describe('WebPortalRedirectPage — thẻ chuyển sang website', () => {
     expect(shown.text).not.toMatch(/Đã sao chép/);
   });
 
-  it('query vô hại của link cũ đi theo sang link web (hiện, mở và chép cùng một link), khoá nhạy cảm bị bỏ', async () => {
+  it('query vô hại của link cũ đi theo sang link web (hiện và chép cùng một link), khoá nhạy cảm bị bỏ', async () => {
     routerSearch.value = '?khoi=gian-hang-moi&token=abc&code=1';
     const expected = 'https://tubutree.com/ctv/gian-hang?khoi=gian-hang-moi&stay=web';
     render(<WebPortalRedirectPage screen="/storefront" />);
     expect(screen.getByText(expected)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Mở trên website' }));
-    await waitFor(() => expect(openWebPortal).toHaveBeenCalledWith(expected));
     fireEvent.click(screen.getByRole('button', { name: 'Sao chép liên kết' }));
     await waitFor(() => expect(copyText).toHaveBeenCalledWith(expected));
   });

@@ -1,34 +1,28 @@
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { Page, useLocation, useSnackbar } from 'zmp-ui';
 import { Button } from '../components/ui/button';
 import { PageHeader } from '../components/ui/page-header';
 import { Text } from '../components/ui/text';
-import { openWebPortal } from '../services/zmp-bridge';
 import { copyText } from '../utils/clipboard';
 import { WEB_PORTAL_SCREENS, webPortalUrl, type WebPortalScreen, type WebPortalScreenKey } from './web-portal-screens';
 
 /**
  * Thay cho 8 màn quản trị, đối tác và nhân sự đã rời gói Mini App: giữ nguyên đường dẫn, nói rõ việc làm đầy đủ ở
- * website và đưa khách sang đúng trang. Nút Quay lại là nút nổi của vỏ app (back-button.tsx), PageHeader chừa chỗ
+ * website và cho chép link đúng trang. Nút Quay lại là nút nổi của vỏ app (back-button.tsx), PageHeader chừa chỗ
  * cho nó; vẽ thêm một nút ở đây sẽ thành hai nút cùng tên ở cùng chỗ. `children` là việc chỉ làm được trong Mini App
  * (hiện chỉ chấm công của /staff), đặt trên cùng vì đó là việc nhân viên mở màn này để làm.
  *
- * Màn `browserOnly` (chỉ /dealer: web có thanh toán đơn sỉ) không có nút "Mở trên website" và không gọi `openWebPortal`:
- * khách chép link sang Chrome/Safari. Câu hướng dẫn viết cho kênh đại lý; thêm màn `browserOnly` khác thì viết câu riêng.
+ * Không màn nào mở website ngay trong Zalo: từ mọi trang web đều đi tiếp được sang phần mua hàng có chuyển khoản, trong khi Mini App
+ * nộp duyệt chỉ nhận COD. Khách chép link sang Chrome/Safari. Màn `browserOnly` (chỉ /dealer) có câu hướng dẫn riêng cho kênh đại lý;
+ * thêm màn `browserOnly` khác thì viết câu riêng.
  */
 export default function WebPortalRedirectPage({ screen, children }: { screen: WebPortalScreenKey; children?: ReactNode }) {
   const { openSnackbar } = useSnackbar();
   const { search } = useLocation();
-  const [openFailed, setOpenFailed] = useState(false);
   const { title, audience, browserOnly }: WebPortalScreen = WEB_PORTAL_SCREENS[screen];
   const url = webPortalUrl(screen, search);
   const site = new URL(url);
 
-  const open = async () => {
-    if (browserOnly) return;
-    const ok = await openWebPortal(url);
-    setOpenFailed(!ok);
-  };
   const copy = async () => {
     const ok = await copyText(url);
     openSnackbar(ok ? { text: 'Đã sao chép liên kết', type: 'success' } : { text: 'Chưa sao chép được, hãy giữ vào liên kết để chép', type: 'error' });
@@ -42,20 +36,12 @@ export default function WebPortalRedirectPage({ screen, children }: { screen: We
         <Text variant="body-md" as="p" style={{ margin: 0 }}>
           {browserOnly
             ? `Đăng ký đại lý, đặt hàng sỉ và thanh toán đơn sỉ trên trình duyệt (Chrome, Safari) tại ${site.host}${site.pathname}. Mini App chỉ nhận đơn lẻ.`
-            : `${audience} thao tác đầy đủ trên website. Mở trang bên dưới để làm việc với đủ công cụ.`}
+            : `${audience} thao tác đầy đủ trên website. Sao chép liên kết rồi dán vào trình duyệt nhé.`}
         </Text>
         <div style={{ padding: 'var(--space-inset-card)', borderRadius: 'var(--radius-card)', background: 'var(--color-bg-surface)' }}>
           <Text variant="body-sm" tone="secondary" as="div" numeric style={{ overflowWrap: 'anywhere' }}>{url}</Text>
         </div>
-        {!browserOnly && <Button size="lg" fullWidth onPress={open}>Mở trên website</Button>}
-        <Button size="lg" fullWidth variant={browserOnly ? 'primary' : 'secondary'} onPress={copy}>Sao chép liên kết</Button>
-        <div role="status">
-          {openFailed && (
-            <Text variant="body-sm" tone="warning" as="p" style={{ margin: 0 }}>
-              Chưa mở được website ngay trong Zalo. Sao chép liên kết rồi dán vào trình duyệt nhé.
-            </Text>
-          )}
-        </div>
+        <Button size="lg" fullWidth onPress={copy}>Sao chép liên kết</Button>
       </div>
     </Page>
   );

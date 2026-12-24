@@ -3,7 +3,7 @@ import { test, expect, makeUser, mockSession } from './support/mock-api';
 
 /**
  * Zalo Mini App (W177): tám màn quản trị, đối tác và nhân sự đã rời gói Mini App. Mỗi đường dẫn giữ nguyên và hiện cùng một thẻ chuyển sang website
- * (apps/miniapp/src/pages/web-portal-redirect.tsx); riêng /dealer chỉ cho chép link sang trình duyệt (PO A3). Spec không mock API nào của tám màn cũ: nếu thẻ còn gọi API quản trị/đối tác, fixture `api`
+ * (apps/miniapp/src/pages/web-portal-redirect.tsx); mọi màn chỉ cho chép link sang trình duyệt. Spec không mock API nào của tám màn cũ: nếu thẻ còn gọi API quản trị/đối tác, fixture `api`
  * báo lời gọi chưa mock và spec đỏ.
  */
 const SCREENS = [
@@ -31,7 +31,7 @@ for (const width of WIDTHS) {
     test.use({ viewport: { width, height: 700 } });
 
     for (const { route, title, url } of SCREENS) {
-      test(`${route}: tiêu đề, link web, nút chính ≥44px, nút Sao chép, nút Quay lại nổi, không tràn ngang`, async ({ page, api }) => {
+      test(`${route}: tiêu đề, link web, chỉ nút Sao chép ≥44px, nút Quay lại nổi, không tràn ngang`, async ({ page, api }) => {
         mockSession(api, makeUser({ id: 'u-portal', fullName: 'Nhân sự thử' }));
         await page.goto(route);
 
@@ -39,16 +39,15 @@ for (const width of WIDTHS) {
         await expect(page.getByText(/thao tác đầy đủ trên website/)).toBeVisible();
         await expect(page.getByText(url, { exact: true })).toBeVisible();
 
-        const open = page.getByRole('button', { name: 'Mở trên website' });
+        // Website có luồng trả tiền ngoài COD nên Mini App chỉ cho chép link, không mở ngay trong Zalo.
+        await expect(page.getByRole('button', { name: 'Mở trên website' })).toHaveCount(0);
         const copy = page.getByRole('button', { name: 'Sao chép liên kết' });
-        await expect(open).toBeVisible();
         await expect(copy).toBeVisible();
-        for (const button of [open, copy]) {
-          const box = (await button.boundingBox())!;
-          expect(box.height, `${route}: nút cao ${box.height}px`).toBeGreaterThanOrEqual(44);
-          expect(box.x, `${route}: nút lệch trái`).toBeGreaterThanOrEqual(0);
-          expect(box.x + box.width, `${route}: nút tràn phải`).toBeLessThanOrEqual(width);
-        }
+        await expect(copy).toHaveClass(/zaui-btn-primary/);
+        const box = (await copy.boundingBox())!;
+        expect(box.height, `${route}: nút cao ${box.height}px`).toBeGreaterThanOrEqual(44);
+        expect(box.x, `${route}: nút lệch trái`).toBeGreaterThanOrEqual(0);
+        expect(box.x + box.width, `${route}: nút tràn phải`).toBeLessThanOrEqual(width);
 
         // Một nút Quay lại duy nhất: nút nổi của vỏ app (thẻ không vẽ thêm nút thứ hai).
         const back = page.getByRole('button', { name: 'Quay lại' });
@@ -129,19 +128,6 @@ test.describe('Thẻ chuyển sang website — hành vi nút', () => {
     const copied = await page.evaluate(() => navigator.clipboard.readText().catch(() => null));
     if (copied !== null) expect(copied).toBe('https://tubutree.com/admin?stay=web');
   });
-
-  // Lời báo "Chưa mở được website" khi SDK từ chối được kiểm ở web-portal-redirect.spec.tsx; ở đây SDK của dev server (mpWeb) nhận lệnh.
-  test('Mở trên website: giao lệnh cho SDK, không đổi location của app và không hiện lời báo lỗi', async ({ page, api }) => {
-    mockSession(api, makeUser({ id: 'u-portal' }));
-    await page.goto('/admin');
-    await expect(page.getByRole('heading', { level: 1, name: 'Quản trị Tubu Tree' })).toBeVisible({ timeout: 15_000 });
-    const before = page.url();
-    await page.getByRole('button', { name: 'Mở trên website' }).click();
-    await expect(page.getByRole('button', { name: 'Mở trên website' })).toBeEnabled();
-    expect(page.url()).toBe(before);
-    await expect(page.getByText(/Chưa mở được website/)).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Sao chép liên kết' })).toBeEnabled();
-  });
 });
 
 // Web chỉ xem được trạng thái chấm công (vào/ra ca cần token vị trí Zalo) nên /staff giữ thẻ chấm công của nhân viên trong Mini App.
@@ -150,7 +136,7 @@ test.describe('/staff — chấm công vẫn làm trong Mini App', () => {
     test.describe(`${width}px`, () => {
       test.use({ viewport: { width, height: 700 } });
 
-      test('nhân viên có ca đã duyệt: thẻ Chấm công hôm nay với nút Vào ca ≥44px, hai nút chuyển web vẫn đủ, không tràn ngang', async ({ page, api }) => {
+      test('nhân viên có ca đã duyệt: thẻ Chấm công hôm nay với nút Vào ca ≥44px, nút chép link vẫn đủ, không tràn ngang', async ({ page, api }) => {
         mockSession(api, makeUser({ id: 'u-staff', role: 'STAFF' }));
         api.get('/staff/attendance/status', {
           shifts: [{ id: 'shift-1', startAt: '2026-11-16T01:00:00.000Z', endAt: '2026-11-16T05:00:00.000Z', approvedStart: null, approvedEnd: null }],
@@ -161,7 +147,7 @@ test.describe('/staff — chấm công vẫn làm trong Mini App', () => {
         await expect(page.getByRole('heading', { level: 2, name: 'Chấm công hôm nay' })).toBeVisible();
         const checkin = page.getByRole('button', { name: 'Vào ca' });
         await expect(checkin).toBeVisible();
-        for (const name of ['Vào ca', 'Mở trên website', 'Sao chép liên kết']) {
+        for (const name of ['Vào ca', 'Sao chép liên kết']) {
           const box = (await page.getByRole('button', { name }).boundingBox())!;
           expect(box.height, `${name}: cao ${box.height}px`).toBeGreaterThanOrEqual(44);
           expect(box.x + box.width, `${name}: tràn phải`).toBeLessThanOrEqual(width);
@@ -177,6 +163,6 @@ test.describe('/staff — chấm công vẫn làm trong Mini App', () => {
     await page.goto('/staff');
     await expect(page.getByRole('heading', { level: 1, name: 'Ca làm của tôi' })).toBeVisible({ timeout: 15_000 });
     await expect(page.getByRole('heading', { name: 'Chấm công hôm nay' })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Mở trên website' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Sao chép liên kết' })).toBeVisible();
   });
 });
