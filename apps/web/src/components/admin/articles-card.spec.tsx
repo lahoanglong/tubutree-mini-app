@@ -1291,6 +1291,41 @@ describe('ArticleEditor: ảnh bìa', () => {
     expect(alt(c).value).toBe('Đã tả trước');
   });
 
+  it('gõ chữ tả mới rồi mới bấm đổi ảnh: chữ vừa gõ còn nguyên; đổi tiếp ảnh nữa thì phải tả lại', async () => {
+    const c = await mount();
+    await openArticle(c, 'Bài a');
+    typeInto(alt(c), 'Tả cho ảnh sắp thay');
+    pickCover(c);
+    await flush(4);
+    expect(alt(c).value).toBe('Tả cho ảnh sắp thay');
+    mocks.upload.mockResolvedValueOnce('https://res.cloudinary.com/tubu/nua.jpg');
+    pickCover(c);
+    await flush(4);
+    expect(link(c).value).toBe('https://res.cloudinary.com/tubu/nua.jpg');
+    expect(alt(c).value).toBe('');
+  });
+
+  it('đang tải ảnh mà bấm về danh sách thì hỏi lại', async () => {
+    mocks.upload.mockImplementation(() => new Promise(() => undefined));
+    const c = await mount();
+    await openArticle(c, 'Bài a');
+    pickCover(c);
+    await flush(2);
+    click(btn(c, '← Về danh sách'));
+    await flush(1);
+    expect(confirmDialog()).not.toBeNull();
+  });
+
+  it('tải lỗi rồi dán link thay: lời báo lỗi tự mất', async () => {
+    mocks.upload.mockResolvedValueOnce(null);
+    const c = await mount();
+    await openArticle(c, 'Bài a');
+    pickCover(c);
+    await flush(3);
+    typeInto(link(c), 'https://cdn.example.com/khac.jpg');
+    expect(c.textContent).not.toContain('Chưa tải được ảnh lên');
+  });
+
   it('ảnh bị từ chối hoặc tải lỗi: nói lý do, ảnh cũ và chữ tả giữ nguyên', async () => {
     const { ArticleCoverError } = await import('@/components/account/prepare-for-cloudinary');
     const c = await mount();
@@ -1358,6 +1393,17 @@ describe('ArticleEditor: thanh chèn', () => {
     expect(body(c).value).toBe('<p>Một</p>\n<ul>\n  <li></li>\n</ul>\n<p>Hai</p>');
     expect(document.activeElement).toBe(body(c));
     expect(mocks.update).not.toHaveBeenCalled();
+  });
+
+  it('danh sách chèn rồi bỏ trống: không gửi lên máy chủ, và không được tính là đã có nội dung', async () => {
+    const c = await mount();
+    await openArticle(c, 'Bài a');
+    click(btn(c, 'Gạch đầu dòng'));
+    click(btn(c, 'Lưu nháp'));
+    await flush(6);
+    expect((mocks.update.mock.calls[0]![1] as { bodyHtml: string }).bodyHtml.trim()).toBe('<p>Nội dung bài.</p>');
+    typeInto(body(c), '<ul>\n  <li></li>\n</ul>');
+    expect(btn(c, 'Đăng')!.disabled).toBe(true);
   });
 
   it('chèn thẻ sản phẩm đã gắn chỉ một chạm; món tìm thêm thì chèn và gắn luôn vào bài', async () => {

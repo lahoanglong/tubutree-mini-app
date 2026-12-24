@@ -96,7 +96,9 @@ export async function prepareArticleCover(file: File): Promise<Blob> {
     throw new ArticleCoverError('broken');
   }
   if (img.width < COVER_MIN_WIDTH) throw new ArticleCoverError('small');
-  if (file.size <= UPLOAD_KEEP_BYTES && Math.max(img.width, img.height) <= UPLOAD_MAX_DIM) return file;
-  const dataUrl = renderJpeg(img, UPLOAD_MAX_DIM, UPLOAD_QUALITY);
+  if (file.size <= UPLOAD_KEEP_BYTES && img.width <= UPLOAD_MAX_DIM) return file;
+  // Giới hạn theo chiều rộng: thu theo cạnh dài thì ảnh dọc của điện thoại ra hẹp hơn mức tối thiểu ở trên.
+  const maxDim = Math.round(UPLOAD_MAX_DIM * Math.max(1, img.height / img.width));
+  const dataUrl = renderJpeg(img, maxDim, UPLOAD_QUALITY);
   return dataUrl ? dataUrlToBlob(dataUrl) : file;
 }

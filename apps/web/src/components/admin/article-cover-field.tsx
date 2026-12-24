@@ -19,12 +19,15 @@ const UPLOAD_FAILED = 'Chưa tải được ảnh lên. Kiểm tra mạng rồi 
 export function ArticleCoverField({
   cover,
   alt,
+  saved,
   disabled,
   onChange,
   onUploadingChange,
 }: {
   cover: string;
   alt: string;
+  /** Ảnh và chữ tả ở bản máy chủ đang giữ. */
+  saved: { cover: string; alt: string };
   disabled: boolean;
   onChange: (patch: { coverImage?: string; coverAlt?: string }) => void;
   onUploadingChange: (uploading: boolean) => void;
@@ -50,8 +53,9 @@ export function ArticleCoverField({
         setError(UPLOAD_FAILED);
         return;
       }
-      // Chữ tả của ảnh cũ sai với ảnh mới; chữ vừa gõ trong lúc chờ tải là của ảnh mới nên giữ.
-      const oldAlt = before.cover.trim() !== '' && latest.current.alt === before.alt;
+      // Chữ tả của ảnh cũ sai với ảnh mới nên xoá; chữ gõ trong lúc chờ tải, hoặc gõ sẵn khi ảnh đã lưu chưa đổi, là của ảnh mới nên giữ.
+      const typedAhead = before.cover === saved.cover && before.alt !== saved.alt;
+      const oldAlt = before.cover.trim() !== '' && latest.current.alt === before.alt && !typedAhead;
       onChange({ coverImage: url, ...(oldAlt ? { coverAlt: '' } : {}) });
     } catch (e) {
       setError(e instanceof ArticleCoverError ? REFUSED[e.reason] : UPLOAD_FAILED);
@@ -92,7 +96,19 @@ export function ArticleCoverField({
       )}
       <div className="grid gap-3 md:grid-cols-2">
         <Field label="Link ảnh bìa" hint="Tải ảnh lên thì link tự điền. Có sẵn link https thì dán vào đây.">
-          <input className={INPUT_CLASS} type="url" inputMode="url" value={cover} maxLength={2000} disabled={uploading} onChange={(e) => onChange({ coverImage: e.target.value })} placeholder="https://…" />
+          <input
+            className={INPUT_CLASS}
+            type="url"
+            inputMode="url"
+            value={cover}
+            maxLength={2000}
+            disabled={uploading}
+            onChange={(e) => {
+              setError(null);
+              onChange({ coverImage: e.target.value });
+            }}
+            placeholder="https://…"
+          />
         </Field>
         <Field label="Chữ thay thế ảnh" hint="Tả ngắn ảnh cho người dùng trình đọc màn hình. Có ảnh thì phải tả mới đăng được.">
           <input className={INPUT_CLASS} value={alt} maxLength={200} onChange={(e) => onChange({ coverAlt: e.target.value })} />

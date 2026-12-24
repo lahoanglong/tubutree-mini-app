@@ -42,6 +42,16 @@ describe('prepareArticleCover', () => {
     expect([canvas.width, canvas.height]).toEqual([1600, 1200]);
   });
 
+  it('ảnh dọc: thu theo chiều rộng, không để bản gửi đi hẹp hơn mức tối thiểu', async () => {
+    const tall = stub({ width: 1080, height: 2400 });
+    await prepareArticleCover(file('image/jpeg', 3_000_000));
+    expect([tall.width, tall.height]).toEqual([1080, 2400]);
+    vi.restoreAllMocks();
+    const big = stub({ width: 3024, height: 4032 });
+    await prepareArticleCover(file('image/jpeg', 3_000_000));
+    expect([big.width, big.height]).toEqual([1600, 2133]);
+  });
+
   it('chỉ nhận JPEG, PNG, WebP; quá 20MB, hẹp hơn 800px hoặc tệp hỏng thì nói đúng lý do', async () => {
     stub({ width: 800, height: 450 });
     for (const t of ['image/svg+xml', 'image/gif', 'image/heic', 'application/pdf', '']) expect(await reason(prepareArticleCover(file(t))), t).toBe('type');

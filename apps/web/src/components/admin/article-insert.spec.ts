@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseArticleHtml, sanitizeArticleHtml } from '@tubutree/shared-types';
 import { productTokenSlugs } from '@tubutree/app-core/content/article-product-tokens';
-import { insertBlock, insertProduct, type TextEdit } from './article-insert';
+import { dropEmptyLists, insertBlock, insertProduct, type TextEdit } from './article-insert';
 
 /** `|` là con trỏ, `[` `]` là vùng chọn. */
 const at = (marked: string) => {
@@ -63,6 +63,23 @@ describe('insertBlock: đang chọn chữ thì đổi cả đoạn chứa chữ 
     const token = '<p>a</p>\n<p>{{product:kem}}</p>';
     expect(shown(token, insertBlock(token, 0, token.length, 'ul'))).toBe(`${token}\n<ul>\n  <li>|</li>\n</ul>`);
     expect(block('<figure>[<img src="https://a.b/c.jpg">]</figure>', 'h2')).toBe('<figure><img src="https://a.b/c.jpg"></figure>\n<h2>|</h2>');
+  });
+});
+
+describe('HTML dán chưa qua máy chủ', () => {
+  it('danh sách có chữ nằm ngoài các dòng: không đổi loại, chữ đó không mất', () => {
+    const html = '<ul>Lưu ý<li>một</li></ul>';
+    const e = insertBlock(html, 0, html.length, 'ol');
+    expect(html.slice(0, e.from) + e.text + html.slice(e.to)).toContain(html);
+  });
+
+  it('chữ ngoài khối có thẻ xuống dòng giữa chừng: khối mới nằm sau cả cụm', () => {
+    expect(block('<a|\nhref="https://a.b/z">xem</a>', 'h2')).toBe('<a\nhref="https://a.b/z">xem</a>\n<h2>|</h2>');
+    expect(block('<strong>Một|\nHai</strong>', 'p')).toBe('<strong>Một\nHai</strong>\n<p>|</p>');
+  });
+
+  it('dropEmptyLists: bỏ danh sách không có dòng nào có chữ, giữ nguyên phần còn lại', () => {
+    expect(dropEmptyLists('<p>a</p>\n<ul>\n  <li></li>\n</ul>\n<ol><li>b</li></ol><ol></ol>')).toBe('<p>a</p>\n\n<ol><li>b</li></ol>');
   });
 });
 

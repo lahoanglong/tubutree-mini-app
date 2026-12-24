@@ -40,6 +40,7 @@ import { ArticleBodyEditor } from './article-body-editor';
 import { ArticleBriefForm, newBrief } from './article-brief-form';
 import { ClaimsPanel } from './article-claims-panel';
 import { ArticleCoverField } from './article-cover-field';
+import { dropEmptyLists } from './article-insert';
 import { ArticlePreview } from './article-preview';
 import { ArticleQualityPanel } from './article-quality-panel';
 import { ArticleLinkSuggestions } from './article-link-suggestions';
@@ -377,6 +378,7 @@ function MergePanel({ id, busy, onMerge }: { id: string; busy: boolean; onMerge:
 /** Nội dung gửi lên máy chủ. Cũng là thước đo "đã sửa gì chưa": so bản này với bản của lần nạp hoặc lần lưu gần nhất. */
 const toPayload = (form: ArticleInput, productIds: string[]): ArticleInput => ({
   ...form,
+  bodyHtml: dropEmptyLists(form.bodyHtml),
   productIds,
   coverImage: form.coverImage?.trim() || null,
   coverAlt: form.coverAlt?.trim() || null,
@@ -517,7 +519,8 @@ function ArticleEditor({
   const qualityFresh = checkedInput === qualityInput && !quality.isPlaceholderData && !quality.isPending;
 
   const payload = useMemo(() => toPayload(form, picked.map((p) => p.id)), [form, picked]);
-  const dirty = useMemo(() => snapshot(payload) !== baseline, [payload, baseline]);
+  const changed = useMemo(() => snapshot(payload) !== baseline, [payload, baseline]);
+  const dirty = changed || uploading;
   const { guard, dialog: discardDialog } = useDiscardGuard(dirty);
   useEffect(() => {
     if (!dirty) return;
@@ -667,7 +670,7 @@ function ArticleEditor({
   const busy = run.isPending || ai.isPending || merge.isPending;
   const slugOk = ARTICLE_SLUG_RE.test(form.slug);
   const unacked = report.warn.filter((w) => !ack.has(lower(w)));
-  const hasBody = form.bodyHtml.trim() !== '';
+  const hasBody = payload.bodyHtml.trim() !== '';
   const cover = form.coverImage?.trim() ?? '';
   // Bài đăng từ trước khi có luật này (41 bài nhập từ blog) chưa có chữ tả: vẫn sửa được phần khác, chỉ đòi khi đổi ảnh.
   const altExempt = status === 'PUBLISHED' && !loaded?.coverAlt?.trim() && cover === (loaded?.coverImage ?? '').trim();
@@ -774,7 +777,7 @@ function ArticleEditor({
       publishedAt,
       updatedAt: published && loaded ? loaded.contentUpdatedAt : publishedAt,
       topic: topic ? { slug: topic.slug, name: topic.name } : null,
-      bodyHtml: form.bodyHtml,
+      bodyHtml: payload.bodyHtml,
       products: picked.flatMap((p) => (p.slug && previewMap.get(p.slug)) || []),
       related: [],
       faq: cleanFaq(form.faq),
@@ -860,7 +863,14 @@ function ArticleEditor({
           <Field label="Mô tả SEO" hint={`${form.description.length}/${DESC_SOFT_MAX} ký tự nên có (Google cắt phần dư). Cũng là mô tả ngắn ở thẻ bài trên trang Cẩm nang.`}>
             <textarea className={INPUT_CLASS} rows={3} value={form.description} maxLength={ARTICLE_DESC_MAX} onChange={(e) => set({ description: e.target.value })} required />
           </Field>
-          <ArticleCoverField cover={form.coverImage ?? ''} alt={form.coverAlt ?? ''} disabled={readOnly || busy} onChange={set} onUploadingChange={setUploading} />
+          <ArticleCoverField
+            cover={form.coverImage ?? ''}
+            alt={form.coverAlt ?? ''}
+            saved={{ cover: loaded?.coverImage ?? '', alt: loaded?.coverAlt ?? '' }}
+            disabled={readOnly || busy}
+            onChange={set}
+            onUploadingChange={setUploading}
+          />
 
           <div>
             <div className="flex flex-wrap items-center justify-between gap-2">

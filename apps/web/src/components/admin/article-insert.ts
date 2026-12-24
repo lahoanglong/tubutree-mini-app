@@ -65,7 +65,9 @@ function scan(html: string): El[] {
 function unitsOf(html: string, els: readonly El[]): Unit[] {
   const units: Unit[] = [];
   const loose = (from: number, to: number) => {
-    for (const line of html.slice(from, to).matchAll(/[^\n]+/g)) {
+    const chunk = html.slice(from, to);
+    // Có thẻ hay ghi chú thì chúng có thể trải nhiều dòng: coi cả cụm là một, tách theo dòng sẽ cắt đôi thẻ.
+    for (const line of chunk.matchAll(chunk.includes('<') ? /^[\s\S]+$/g : /[^\n]+/g)) {
       const text = line[0].trim();
       if (text === '') continue;
       const start = from + line.index + line[0].indexOf(text);
@@ -95,6 +97,8 @@ function linesOf(html: string, unit: Unit, els: readonly El[]): string[] | null 
   if (el.tag !== 'ul' && el.tag !== 'ol') return null;
   const inside = els.filter((x) => x !== el && x.from >= el.from && x.to <= el.to);
   if (inside.some((x) => x.tag !== 'li' || x.parent !== el)) return null;
+  const between = inside.map((li, i) => html.slice(i === 0 ? el.innerFrom : inside[i - 1]!.to, li.from)).join('') + html.slice(inside.at(-1)?.to ?? el.innerFrom, el.innerTo);
+  if (between.trim() !== '') return null;
   return inside.map((li) => innerOf(html, li).trim());
 }
 
@@ -143,6 +147,9 @@ export function insertBlock(html: string, start: number, end: number, kind: Inse
   const block = render(kind, ['']);
   return place(html, end, els, block, block.indexOf('></') + 1);
 }
+
+/** Danh sách chèn rồi bỏ trống: máy chủ tự bỏ đoạn và tiêu đề rỗng nhưng giữ `<ul></ul>`, khách sẽ thấy khoảng hở. */
+export const dropEmptyLists = (html: string): string => html.replace(/<(ul|ol)>\s*(?:<li>\s*<\/li>\s*)*<\/\1>/g, '');
 
 /** Thẻ sản phẩm giữa bài: phải là một đoạn riêng ở gốc bài, nếu không trang khách in nguyên chữ `{{product:…}}`. */
 export function insertProduct(html: string, caret: number, slug: string): TextEdit {
