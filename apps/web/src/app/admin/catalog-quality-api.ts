@@ -235,3 +235,58 @@ export interface BulkApplyResult {
 }
 export const postBulkPreview = (op: BulkOp) => apiFetch<BulkPlan>('/admin/catalog-products/bulk/preview', { method: 'POST', body: op });
 export const postBulkApply = (op: BulkOp, planHash: string) => apiFetch<BulkApplyResult>('/admin/catalog-products/bulk/apply', { method: 'POST', body: { ...op, planHash } });
+
+// ── Dán danh sách sửa món: mỗi món một giá trị, có sổ và hoàn tác cả lượt (ProductListEditService) ──
+export type ListEditKind = 'OCCASION_ADD' | 'OCCASION_REMOVE' | 'VISIBILITY' | 'CATEGORY' | 'DESCRIPTION';
+export interface ListEditLine {
+  line: number;
+  code: string;
+  productId: string | null;
+  productName: string | null;
+  before: string;
+  after: string;
+  status: 'CHANGE' | 'SAME' | 'ERROR';
+  reason: string | null;
+}
+export interface ListEditPlan {
+  kind: ListEditKind;
+  lines: ListEditLine[];
+  counts: { total: number; change: number; same: number; error: number };
+  planHash: string;
+}
+export interface ListEditIssue {
+  line: number;
+  productName: string;
+  reason: string;
+}
+export interface ListEditRun {
+  id: string;
+  kind: string;
+  actorName: string | null;
+  total: number;
+  planned: number;
+  applied: number;
+  conflicts: number;
+  createdAt: string;
+  /** null = lượt dừng giữa chừng hoặc đang ghi. */
+  finishedAt: string | null;
+  undoneAt: string | null;
+}
+export interface ListEditRunLine {
+  line: number;
+  productId: string;
+  productName: string;
+  before: string;
+  after: string;
+  state: string;
+  reason: string | null;
+}
+/** Vài nghìn món ghi theo từng lô nên lâu hơn hạn chờ mặc định. */
+export const LIST_EDIT_TIMEOUT_MS = 180_000;
+const LIST_EDITS = '/admin/product-list-edits';
+export const postListEditPreview = (kind: ListEditKind, text: string) => apiFetch<ListEditPlan>(`${LIST_EDITS}/preview`, { method: 'POST', body: { kind, text }, timeoutMs: LIST_EDIT_TIMEOUT_MS });
+export const postListEditApply = (kind: ListEditKind, text: string, planHash: string) =>
+  apiFetch<{ id: string; applied: number; conflicts: ListEditIssue[] }>(`${LIST_EDITS}/apply`, { method: 'POST', body: { kind, text, planHash }, timeoutMs: LIST_EDIT_TIMEOUT_MS });
+export const postListEditUndo = (id: string) => apiFetch<{ id: string; undone: number; skipped: ListEditIssue[] }>(`${LIST_EDITS}/${encodeURIComponent(id)}/undo`, { method: 'POST', timeoutMs: LIST_EDIT_TIMEOUT_MS });
+export const getListEditRuns = () => apiFetch<ListEditRun[]>(LIST_EDITS, { cache: 'no-store' });
+export const getListEditLines = (id: string) => apiFetch<ListEditRunLine[]>(`${LIST_EDITS}/${encodeURIComponent(id)}/lines`, { cache: 'no-store' });

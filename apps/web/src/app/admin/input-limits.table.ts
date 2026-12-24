@@ -24,6 +24,7 @@ export const INPUT_LIMITS: Record<string, { dto: string; max: number; stricter?:
   "components/admin/product-story-studio.tsx::link": { dto: "apps/api/src/modules/catalog/story-assets.controller.ts:ExtractStoryAssetsDto.pageUrl", max: 2048 },
   "app/admin/dong-goi/packing-desk.tsx::value": { dto: "apps/api/src/modules/staff/packing/packing-lookup.controller.ts:PackingLookupQuery.code", max: 64, stricter: "mã đơn và mã vận đơn dài tối đa vài chục ký tự; ô chặn 64, chặt hơn trần 512 của DTO" },
   "app/admin/link-ngan/short-links-desk.tsx::target": { dto: "apps/api/src/modules/short-links/short-links.controller.ts:CreateShortLinkDto.targetUrl", max: 2048 },
+  "app/admin/catalog-list-edit.tsx::text": { dto: "apps/api/src/modules/catalog/list-edit/product-list-edit.controller.ts:ProductListEditDto.text", max: 3000000 },
   "app/admin/catalog-bulk-edit.tsx::q": { dto: "apps/api/src/modules/admin/admin.controller.ts:ProductSearchQuery.q", max: 100 },
   "app/admin/catalog-bulk-edit.tsx::form.title": { dto: "apps/api/src/modules/admin/bulk-ops/product-bulk.controller.ts:ProductBulkOpDto.title", max: 120 },
   "app/admin/pricing-preview-card.tsx::userId": { dto: "apps/api/src/modules/member-pricing/pricing-preview.controller.ts:PricingPreviewQuery.userId", max: 64 },

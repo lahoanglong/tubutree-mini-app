@@ -30,6 +30,7 @@ import { actionErrorText } from '@/lib/admin-error-text';
 import { failingCronJobs, recomputeSoldMessage } from './ops-health-crons';
 import { PartnerB2cFailedOrdersCard } from './partner-b2c-failed-orders';
 import { SoldExternalPanel } from './sold-external-panel';
+import { ScreenViewsCard } from './admin-screen-views-card';
 import {
   formatVital,
   getClientVitals,
@@ -462,6 +463,8 @@ export function OpsHealthTab({ onOpenOrder, isAdmin = true }: { onOpenOrder?: (c
       {isAdmin && <PartnerB2cFailedOrdersCard />}
 
       {isAdmin && <ClientVitalsCard />}
+
+      {isAdmin && <ScreenViewsCard />}
 
       <section aria-label="Công cụ vận hành" className="rounded-card border border-stone-200 bg-stone-0 p-4 shadow-card">
         <h3 className="font-display text-sm font-semibold text-stone-900">Công cụ vận hành</h3>

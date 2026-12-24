@@ -33,6 +33,8 @@ describe('ProductAdminService.updateQuantityTiers (W85)', () => {
 
   const makeSvc = (product = baseProduct) => {
     const prisma = {
+      adminAuditLog: { create: jest.fn().mockResolvedValue({}) },
+      $transaction: jest.fn(async (fn: (tx: unknown) => unknown): Promise<unknown> => fn(prisma)),
       product: {
         findUnique: jest.fn().mockResolvedValue(product),
         update: jest.fn().mockImplementation(async ({ data }: { data: { quantityTiers: unknown } }) => ({
@@ -62,6 +64,20 @@ describe('ProductAdminService.updateQuantityTiers (W85)', () => {
     const reset = await svc.updateQuantityTiers('admin1', 'p1', null);
     expect(prisma.product.update).toHaveBeenLastCalledWith(expect.objectContaining({ data: { quantityTiers: Prisma.DbNull } }));
     expect(reset.quantityTiers).toBeNull();
+  });
+
+  it('ghi sổ bậc cũ và mới', async () => {
+    const { svc, prisma } = makeSvc();
+    await svc.updateQuantityTiers('admin1', 'p1', [{ minQty: 2, discountPct: 5 }]);
+    expect(prisma.adminAuditLog.create).toHaveBeenCalledWith({
+      data: {
+        actorId: 'admin1',
+        action: 'PRODUCT_EDIT_TIERS',
+        targetType: 'PRODUCT',
+        targetIds: ['p1'],
+        payload: { name: baseProduct.name, before: { quantityTiers: null }, after: { quantityTiers: [{ minQty: 2, discountPct: 5 }] } },
+      },
+    });
   });
 
   it('chặn bậc sai và chặn sản phẩm gian hàng đối tác', async () => {

@@ -27,6 +27,7 @@ import { CatalogContentGaps } from './catalog-content-gaps';
 import { CatalogHygieneCard } from './catalog-hygiene-card';
 import { CatalogIngredientsFill } from './catalog-ingredients-fill';
 import { CatalogIssueList } from './catalog-issue-list';
+import { CatalogListEdit } from './catalog-list-edit';
 import { CatalogSeoBulk } from './catalog-seo-bulk';
 import { downloadCsvText, getCatalogAudit } from './catalog-quality-api';
 import { PancakeZeroPriceCard } from './pancake-zero-price-card';
@@ -282,6 +283,7 @@ export function CatalogQualityTab() {
         </div>
       </section>
       <CatalogCategoryBulk />
+      <CatalogListEdit />
       <CatalogBulkEdit />
       <PancakeZeroPriceCard />
       <AdvisorStatsCard />
