@@ -101,7 +101,7 @@ export function sellerQrCardSvg(url: string, { unit = 'px', freeShipFrom }: { un
     badge: '',
     invite: 'Quét mã để mua lại trên web',
     below: freeShipFrom
-      ? `<text x="${A6_CARD_PX.widthPx / 2}" y="1510" text-anchor="middle" font-size="52" font-weight="700" fill="${FOREST_700}">Đơn từ ${esc(formatVnd(freeShipFrom))} được miễn phí giao</text>`
+      ? `<text x="${A6_CARD_PX.widthPx / 2}" y="1510" text-anchor="middle" font-size="52" font-weight="700" fill="${FOREST_700}">Hàng Tubu Tree từ ${esc(formatVnd(freeShipFrom))} được miễn phí giao</text>`
       : '',
     footer: '',
   });

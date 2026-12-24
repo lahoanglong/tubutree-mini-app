@@ -22,6 +22,9 @@ describe('tạo link gửi tay', () => {
     ['', 'Đặt tên'],
     ['!!!', 'Đặt tên'],
     ['chị Lan 0912 345 678', 'số điện thoại'],
+    // Số nằm vắt qua chỗ cắt 30 ký tự: phần còn lại trong link vẫn là gần trọn số của khách.
+    ['khach quen o quan bay 0912345678', 'số điện thoại'],
+    ['Đợt 2 24/12/2026', 'Bớt số'],
   ])('tên %j bị chặn, nói rõ lý do', (name, part) => {
     const r = buildSellerLink({ channel: 'zalo', name, target: '/' });
     expect(r.ok).toBe(false);
@@ -69,7 +72,7 @@ describe('sáu mẫu tin nháp', () => {
 
   it('mức miễn phí giao lấy từ cấu hình; chưa biết hoặc bằng 0 thì không hứa', () => {
     const s = SITUATIONS[0]!;
-    expect(sellerMessage(s, url, 250_000)).toContain('Đơn từ 250.000đ được miễn phí giao.');
+    expect(sellerMessage(s, url, 250_000)).toContain('Hàng Tubu Tree từ 250.000đ được miễn phí giao.');
     expect(sellerMessage(s, url, null)).not.toContain('miễn phí');
     expect(sellerMessage(s, url, null)).not.toMatch(/ {2}/);
     expect(sellerMessage(s, url, 0)).not.toContain('miễn phí');
@@ -79,5 +82,14 @@ describe('sáu mẫu tin nháp', () => {
   it('mẫu mời quay quà tự ẩn khi hết 31/12/2026 giờ Việt Nam', () => {
     expect(activeSituations(Date.parse('2026-12-31T16:59:59Z')).map((s) => s.key)).toContain('nguoi-quen');
     expect(activeSituations(Date.parse('2026-12-31T17:00:00Z')).map((s) => s.key)).not.toContain('nguoi-quen');
+  });
+
+  it('mẫu theo mùa tự ẩn: quà cuối năm khi sang 2027, quà Tết từ mùng 1 (06/02/2027)', () => {
+    expect(activeSituations(Date.parse('2026-12-31T17:00:00Z')).map((s) => s.key)).toEqual(['san', 'refill', 'tet', 'bo-gio']);
+    expect(activeSituations(Date.parse('2027-02-05T17:00:00Z')).map((s) => s.key)).toEqual(['san', 'refill', 'bo-gio']);
+  });
+
+  it('mẫu bỏ giỏ nói đúng nơi giỏ còn: trình duyệt đã chọn món, không phải cả máy', () => {
+    expect(SITUATIONS.find((s) => s.key === 'bo-gio')!.text).toContain('đúng trình duyệt');
   });
 });

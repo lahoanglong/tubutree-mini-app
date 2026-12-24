@@ -40,7 +40,8 @@ export function SellerLinkResults() {
       <div className="mt-2">
         {q.isLoading ? (
           <ListSkeleton label="Đang tải kết quả theo link" rows={3} className="h-12" />
-        ) : q.isError || !q.data ? (
+        ) : // API bản cũ không biết `by=link` và trả số theo nguồn.
+        q.isError || q.data?.dimension !== 'link' ? (
           <LoadError message="Không tải được kết quả theo link." onRetry={() => q.refetch()} retrying={q.isFetching} />
         ) : rows.length === 0 ? (
           <p className="text-sm text-stone-700">Chưa có ai mở link trong khoảng này.</p>
@@ -91,7 +92,7 @@ export function SellerLinkResults() {
           </table>
         )}
       </div>
-      <p className="mt-2 text-xs text-stone-600">Tính cho link khách mở gần nhất trong 7 ngày, chỉ trên web. Đơn COD vào cột Đã trả khi đã giao xong.</p>
+      <p className="mt-2 text-xs text-stone-600">Tính cho link khách mở gần nhất trong 7 ngày, chỉ trên web. Thêm giỏ chưa gồm nút thêm cả bộ quà. Đặt gồm cả đơn đã huỷ. Đơn COD vào cột Đã trả khi đã giao xong.</p>
     </section>
   );
 }

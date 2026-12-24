@@ -96,11 +96,19 @@ describe('Màn Link bán hàng', () => {
   it('in thẻ A6: đúng link đang hiện, có mức miễn phí giao từ cấu hình', async () => {
     print.mockResolvedValue(undefined);
     const { c } = await open();
+    // Thẻ in từ link kênh khác sẽ dồn lượt quét thẻ vào dòng của kênh đó.
+    expect(button(c, 'In thẻ A6')).toBeNull();
     click(button(c, 'Thẻ trong hộp hàng'));
     click(button(c, 'In thẻ A6'));
     await flush();
     expect(print).toHaveBeenCalledTimes(1);
-    expect(print.mock.calls[0]![0]).toContain('Đơn từ 199.000đ được miễn phí giao');
+    expect(print.mock.calls[0]![0]).toContain('Hàng Tubu Tree từ 199.000đ được miễn phí giao');
+  });
+
+  it('API bản cũ trả số theo nguồn thay cho theo link: báo lỗi, không vẽ bảng sai', async () => {
+    const { c } = await open({ body: { ...FUNNEL, dimension: 'source', rows: [{ key: 'google', sessions: 5, steps: steps(1, 1) }] } });
+    expect(c.querySelector('[data-seller-results] table')).toBeNull();
+    expect(c.querySelector('[data-seller-results]')!.textContent).toContain('Không tải được kết quả theo link');
   });
 
   it('mẫu tin là bản nháp: có link đang hiện, ghi rõ chờ duyệt, chưa cho chép; kênh thẻ giấy thì không có mẫu tin', async () => {

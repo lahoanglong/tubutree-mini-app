@@ -95,9 +95,11 @@ export function SellerLinkDesk() {
             <button type="button" disabled={busy} onClick={() => void run(async () => downloadBlob(await qrPngBlob(result.url), `qr-${result.link}.png`))} className={`${BTN_XS_SECONDARY} min-h-11`}>
               Tải mã QR
             </button>
-            <button type="button" disabled={busy} onClick={() => void run(() => printInsertQrCard(sellerQrCardSvg(result.url, { unit: 'mm', freeShipFrom })))} className={`${BTN_XS_SECONDARY} min-h-11`}>
-              In thẻ A6
-            </button>
+            {channel === 'the' && (
+              <button type="button" disabled={busy} onClick={() => void run(() => printInsertQrCard(sellerQrCardSvg(result.url, { unit: 'mm', freeShipFrom })))} className={`${BTN_XS_SECONDARY} min-h-11`}>
+                In thẻ A6
+              </button>
+            )}
           </div>
         </>
       ) : (

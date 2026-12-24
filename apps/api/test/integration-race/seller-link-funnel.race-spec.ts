@@ -15,6 +15,7 @@ describe('countFunnelBySellerLink (real Postgres)', () => {
   const A = `ban-zalo-${tok}-a`;
   const B = `ban-fb-${tok}-b`;
   const OLD = `ban-nhom-${tok}-old`;
+  const REFILL = `ban-nhom-${tok}-refill`;
   const T0 = new Date('2026-12-03T02:00:00.000Z');
   const DAY = 24 * 60;
   const at = (min: number) => new Date(T0.getTime() + min * 60_000);
@@ -70,6 +71,12 @@ describe('countFunnelBySellerLink (real Postgres)', () => {
     const staff = await createUser(prisma, { role: 'ADMIN' });
     await open('m6', 's6', 0, A, { userId: staff.id });
     await add('m6', 's6', 1);
+    // Cùng máy đó, sự kiện gửi lúc đóng tab không kèm tài khoản.
+    await open('m6', 's6b', 10, A);
+    await add('m6', 's6b', 11);
+    // Khách chưa đăng nhập thêm gói Refill: chỉ có sự kiện Refill, không có `pdp_action`.
+    await open('m7', 's7', 0, REFILL);
+    await ev('m7', 's7', 'refill_swap_applied', 2, { surface: 'landing' });
 
     await place(A, { paymentStatus: 'PAID' });
     await place(A, { status: 'CONFIRMED' });
@@ -98,6 +105,10 @@ describe('countFunnelBySellerLink (real Postgres)', () => {
 
   it('link B: nhận phần thêm giỏ của lần mở gần nhất; đơn tách kiện tính một; không tính đơn chỉ có quà, đơn nhân viên, đơn ngoài cửa sổ', async () => {
     expect(await rowOf(B)).toEqual({ sessions: 3, cart: 2, placed: 1, paid: 1 });
+  });
+
+  it('thêm gói Refill từ trang gói Refill cũng là thêm giỏ', async () => {
+    expect(await rowOf(REFILL)).toEqual({ sessions: 1, cart: 1, placed: 0, paid: 0 });
   });
 
   it('link mở trước cửa sổ và đã quá 7 ngày: không có dòng', async () => {

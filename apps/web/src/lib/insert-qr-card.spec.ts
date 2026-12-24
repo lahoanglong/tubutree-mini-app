@@ -128,7 +128,7 @@ describe('sellerQrCardSvg: thẻ cho khách đã mua, không gắn sàn', () => 
     expect(doc.querySelector('[data-qr] path')!.getAttribute('d')).toBe(qrPath(url).d);
     expect(doc.querySelector('[data-channel-badge], [data-step]')).toBeNull();
     const all = texts(svg);
-    expect(all).toEqual(expect.arrayContaining(['Tubu Tree', 'Cảm ơn bạn đã mua Tubu Tree!', 'Quét mã để mua lại trên web', 'Đơn từ 199.000đ được miễn phí giao', 'tubutree.com/tiet-kiem-refill']));
+    expect(all).toEqual(expect.arrayContaining(['Tubu Tree', 'Cảm ơn bạn đã mua Tubu Tree!', 'Quét mã để mua lại trên web', 'Hàng Tubu Tree từ 199.000đ được miễn phí giao','tubutree.com/tiet-kiem-refill']));
     expect(all.join('\n')).not.toMatch(/Điểm Xanh|utm_|ban-the/);
     for (const t of all) for (const f of FORBIDDEN_TERMS) expect(t, `"${t}" dính ${f.pattern}`).not.toMatch(f.pattern);
     expect(parse(sellerQrCardSvg(url, { unit: 'mm' })).documentElement.getAttribute('width')).toBe('105mm');

@@ -63,6 +63,7 @@ export const SITUATIONS: readonly Situation[] = [
     name: 'qua-cuoi-nam',
     target: '/bo-qua-tang',
     text: 'Chào bạn, cuối năm bạn cần quà cho người thân hay đồng nghiệp thì xem thử mấy bộ quà của Tubu Tree: {link}. Bạn nhắn mình số người nhận và khoảng tiền, mình gợi ý món phù hợp. {ship}',
+    until: '2027-01-01T00:00:00+07:00',
   },
   {
     key: 'tet',
@@ -71,6 +72,7 @@ export const SITUATIONS: readonly Situation[] = [
     name: 'qua-tet',
     target: '/bo-qua-tang',
     text: 'Chào bạn, Tết này bạn định biếu quà nhà ai chưa? Tubu Tree có bộ quà đồ dùng trong nhà, xem ở đây: {link}. Bạn đặt sớm để kịp giao trước Tết; ngày giao mình xác nhận khi bạn chốt đơn. {ship}',
+    until: '2027-02-06T00:00:00+07:00',
   },
   {
     key: 'bo-gio',
@@ -78,31 +80,33 @@ export const SITUATIONS: readonly Situation[] = [
     channel: 'zalo',
     name: 'bo-gio',
     target: '/gio-hang',
-    text: 'Chào bạn, hôm trước bạn chọn món ở Tubu Tree mà chưa đặt. Giỏ mở lại được trên chính máy bạn đã chọn: {link}. Vướng phí giao hay cách trả tiền, bạn nhắn mình giúp ngay. {ship}',
+    text: 'Chào bạn, hôm trước bạn chọn món ở Tubu Tree mà chưa đặt. Mở link này bằng đúng trình duyệt bạn đã chọn món thì giỏ vẫn còn: {link}. Vướng phí giao hay cách trả tiền, bạn nhắn mình giúp ngay. {ship}',
   },
 ];
 
 export const activeSituations = (now: number): Situation[] => SITUATIONS.filter((s) => !s.until || now < Date.parse(s.until));
 
 export function sellerMessage(s: Situation, url: string, freeShipFrom: number | null): string {
-  const ship = freeShipFrom ? `Đơn từ ${formatVnd(freeShipFrom)} được miễn phí giao.` : '';
+  const ship = freeShipFrom ? `Hàng Tubu Tree từ ${formatVnd(freeShipFrom)} được miễn phí giao.` : '';
   return s.text.replace('{ship}', () => ship).replace(/ {2,}/g, ' ').trim().replace('{link}', () => url);
 }
 
 export const LINK_NAME_MAX = 30;
 
-/** "Nhóm Q.7" thành "nhom-q-7". */
-export function linkName(raw: string): string {
-  return raw
+const slugOf = (raw: string): string =>
+  raw
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
     .replace(/đ/g, 'd')
     .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+/, '')
-    .slice(0, LINK_NAME_MAX)
-    .replace(/-+$/, '');
-}
+    .replace(/^-+/, '');
+
+/** "Nhóm Q.7" thành "nhom-q-7". */
+export const linkName = (raw: string): string => slugOf(raw).slice(0, LINK_NAME_MAX).replace(/-+$/, '');
+
+/** Xét tên CHƯA cắt: số điện thoại nằm vắt qua chỗ cắt vẫn để lại gần trọn số trong link. */
+const hasLongNumber = (raw: string): boolean => /\d{9}/.test(slugOf(raw).replace(/-/g, ''));
 
 const ORIGIN = 'https://tubutree.com';
 const SOURCE_PARAMS = ['src', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'card', 'l', 'ref'];
@@ -129,7 +133,7 @@ export function buildSellerLink({ channel, name, target }: { channel: ChannelKey
   const slug = linkName(name);
   if (!slug) return { ok: false, problem: 'Đặt tên cho link, ví dụ khach-quen.' };
   const link = `ban-${channel}-${slug}`;
-  if (!isSellerLink(link)) return { ok: false, problem: 'Tên link không được chứa số điện thoại.' };
+  if (hasLongNumber(name) || !isSellerLink(link)) return { ok: false, problem: 'Tên link có dãy số dài như số điện thoại. Bớt số đi.' };
   const path = cleanTarget(target);
   if (!path) return { ok: false, problem: 'Trang mở ra phải là trang của tubutree.com, ví dụ /san-pham/…' };
   const u = new URL(path, ORIGIN);
