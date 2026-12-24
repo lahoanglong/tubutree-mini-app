@@ -403,7 +403,7 @@ export class ReviewsService {
     // nhau của cùng sản phẩm do khoá advisory trong createFirst giữ.
     for (let attempt = 0; attempt < SAVE_ATTEMPTS; attempt++) {
       const existing = await this.prisma.review.findFirst({ where: { userId, productId: product.id, orderId } });
-      if (existing && guestSession) throw new ForbiddenException('Món này đã có đánh giá. Bạn đăng nhập để sửa nhé.');
+      if (existing && guestSession) throw new ForbiddenException('Món này đã có đánh giá.');
       // Góc Sống Xanh: đánh giá mới tối đa 3 ảnh; đánh giá cũ đã có nhiều ảnh hơn vẫn sửa được nhưng không thêm.
       const photoCap = Math.max(GREEN_CORNER_MAX_PHOTOS, existing?.images?.length ?? 0);
       if (program.enabled && (dto.images?.length ?? 0) > photoCap) {
