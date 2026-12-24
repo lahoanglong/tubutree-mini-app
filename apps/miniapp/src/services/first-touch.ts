@@ -10,7 +10,7 @@ const STORAGE_TIMEOUT_MS = 500;
 /** Cùng hạn với API (apps/api/src/common/attribution.ts): API bỏ chạm quá 90 ngày, nên máy cũng không giữ bản quá hạn. */
 const FIRST_TOUCH_MAX_AGE_MS = 90 * 24 * 60 * 60 * 1000;
 
-/** Nguồn chạm đầu trên máy, gửi kèm đăng nhập để API ghi vào tài khoản MỚI (API không bao giờ ghi đè). */
+/** Nguồn chạm đầu trên máy: gửi kèm đăng nhập để API ghi vào tài khoản MỚI, và kèm lệnh đặt đơn cho tài khoản chưa có nguồn (API không bao giờ ghi đè). */
 export interface FirstTouch {
   source: string;
   campaign?: string;
@@ -88,9 +88,15 @@ async function resolveFirstTouch(): Promise<FirstTouch | undefined> {
 
 let pending: Promise<FirstTouch | undefined> | null = null;
 
-/** Một lần mỗi lần mở app: đọc hoặc tạo chạm đầu của máy. Không bao giờ ném. */
+/**
+ * Đọc hoặc tạo chạm đầu của máy, có rồi thì nhớ tới hết lần mở app. Chưa có thì lần sau đọc lại: app đang chạy nền có thể được mở lại từ một
+ * link có nguồn. Không bao giờ ném.
+ */
 export function loadFirstTouch(): Promise<FirstTouch | undefined> {
-  pending ??= resolveFirstTouch();
+  pending ??= resolveFirstTouch().then((ft) => {
+    if (!ft) pending = null;
+    return ft;
+  });
   return pending;
 }
 

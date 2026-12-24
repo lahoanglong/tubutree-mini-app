@@ -394,7 +394,7 @@ test.describe('Web điện thoại: chỉ một nút "Mở trong Zalo"', () => {
     expect(url.searchParams.get('src')).toBe('facebook');
     expect(url.searchParams.get('ref')).toBe('A1');
     expect(url.searchParams.get('via')).toBe('button');
-    expect(url.searchParams.get('cart')).toMatch(/^[0-9a-z]+\*v1\.2$/);
+    expect(url.searchParams.get('cart')).toMatch(/^[0-9a-z]+\*v1\.2\.0$/);
   });
 
   test('giỏ có món Mini App đang ẩn, trang chỉ có trên web, trang giỏ: không nút', async ({ page, api }) => {

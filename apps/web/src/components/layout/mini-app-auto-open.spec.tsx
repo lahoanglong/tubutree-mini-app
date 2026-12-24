@@ -534,7 +534,7 @@ describe('MiniAppAutoOpen — chỗ giữ cho dải mời (W44 U4)', () => {
     mount();
     await settle();
     advance(AUTO_OPEN_DELAY_MS);
-    expect(mocks.assign.mock.calls[0]![0]).toMatch(/\?via=auto&cart=[0-9a-z]+\*v1\.2$/);
+    expect(mocks.assign.mock.calls[0]![0]).toMatch(/\?via=auto&cart=[0-9a-z]+\*v1\.2\.0$/);
   });
 });
 
@@ -605,7 +605,7 @@ describe('Mức chỉ một nút "Mở trong Zalo" (app.mobile_miniapp_open_butt
     expect(reserved()).toBe(true);
     await settle();
     click(openButton(c));
-    expect(mocks.assign.mock.calls[0]![0]).toMatch(/\?via=button&cart=[0-9a-z]+\*v1\.2$/);
+    expect(mocks.assign.mock.calls[0]![0]).toMatch(/\?via=button&cart=[0-9a-z]+\*v1\.2\.0$/);
   });
 
   it('giỏ có món Mini App đang ẩn: không nút, gỡ chỗ giữ', async () => {

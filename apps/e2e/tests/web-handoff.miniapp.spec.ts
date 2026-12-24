@@ -7,7 +7,7 @@ import type { CartSummary } from '../../miniapp/src/services/shop-api';
 const SHOTS = process.env.WEB_HANDOFF_SHOTS_DIR;
 test.use({ viewport: { width: 360, height: 800 } });
 
-test('360px: giỏ từ web vào giỏ tài khoản một lần, giữ nguồn và mã giới thiệu; tải lại không thêm lần nữa', async ({ page, api }) => {
+test('360px: giỏ từ web vào giỏ tài khoản một lần, giữ nguồn và mã giới thiệu; bấm lại từ cùng giỏ web không thêm lần nữa', async ({ page, api }) => {
   mockPilotCart(api);
   let quantity = 1;
   const cart = (): CartSummary => {
@@ -24,8 +24,9 @@ test('360px: giỏ từ web vào giỏ tài khoản một lần, giữ nguồn v
     if (r.method() === 'POST' && r.url().includes('/events')) events.push(...((r.postDataJSON() as { events?: typeof events } | null)?.events ?? []));
   });
 
-  const url = `/cart?src=facebook&via=button&cart=${Date.now().toString(36)}*var-1.3`;
-  await page.goto(url);
+  const addedAt = Math.floor(Date.now() / 1000).toString(36);
+  const linkMadeAt = (ms: number) => `/cart?src=facebook&via=button&cart=${ms.toString(36)}*var-1.3.${addedAt}`;
+  await page.goto(linkMadeAt(Date.now()));
   await expect(page.locator('.zaui-snackbar-desc', { hasText: 'Đã chuyển 1 món từ giỏ trên web.' })).toBeVisible({ timeout: 15_000 });
   expect(api.callsTo('POST', '/cart/items').map((c) => c.body)).toEqual([{ variationId: 'var-1', quantity: 2, addSource: 'web_cart' }]);
   await expect(page.getByTestId('cart-line')).toHaveCount(1);
@@ -37,7 +38,9 @@ test('360px: giỏ từ web vào giỏ tài khoản một lần, giữ nguồn v
   }
   await expect.poll(() => events.find((e) => e.eventName === 'app_opened') ?? null, { timeout: 15_000 }).toMatchObject({ entrySource: 'facebook', props: { via: 'button' } });
 
-  await page.goto(url);
+  // Khách đã bớt món trong app rồi bấm lại trên web: link mới, cùng giỏ web cũ.
+  quantity = 1;
+  await page.goto(linkMadeAt(Date.now() + 1000));
   await expect(page.getByTestId('cart-line')).toHaveCount(1);
   await page.waitForTimeout(1500);
   expect(api.callsTo('POST', '/cart/items')).toHaveLength(1);

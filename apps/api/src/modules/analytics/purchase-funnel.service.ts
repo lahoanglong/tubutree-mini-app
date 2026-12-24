@@ -191,7 +191,7 @@ export class PurchaseFunnelService {
     return value;
   }
 
-  /** Tuần tự từng cửa sổ:mỗi lần hết cache chỉ chiếm một kết nối. */
+  /** Tuần tự từng cửa sổ: mỗi lần hết cache chỉ chiếm một kết nối. */
   private async compute(now: Date): Promise<PurchaseFunnelDTO> {
     const windows = {} as Record<Window, PurchaseFunnelWindowDTO>;
     for (const w of WINDOWS) windows[w] = await this.windowSnapshot(new Date(now.getTime() - WINDOW_MS[w]), now);

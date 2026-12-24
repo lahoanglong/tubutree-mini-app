@@ -40,6 +40,10 @@ describe('link sâu web sang Mini App: đúng màn, không có màn thì ở l�
     (pathname) => expect(link({ pathname })).toBeNull(),
   );
 
+  it('Danh mục ở chế độ Mua xoay vòng: Mini App không lọc được nên ở lại web', () => {
+    expect(link({ pathname: '/san-pham', search: '?filter=subscription' })).toBeNull();
+  });
+
   it('trang của riêng tài khoản (đơn, địa chỉ, điểm...): ở lại web vì tài khoản Zalo có thể là tài khoản khác', () => {
     for (const pathname of ['/tai-khoan', '/tai-khoan/don-hang/TB1', '/ho-tro/chat', '/kho-qua/cua-toi', '/doi-rac/yeu-cau/1', '/vuon-xanh/so-tay']) {
       expect(link({ pathname }), pathname).toBeNull();
@@ -96,7 +100,12 @@ describe('link sâu web sang Mini App: đúng màn, không có màn thì ở l�
 describe('giỏ khách vãng lai đi cùng link', () => {
   it('mang đủ món và số lượng', () => {
     const q = opened({ cart: [line('v1', 'a', 2), line('v2', 'b')] })!.q;
-    expect(decodeWebCart(q.cart!, NOW)!.lines).toEqual([{ variationId: 'v1', quantity: 2 }, { variationId: 'v2', quantity: 1 }]);
+    expect(decodeWebCart(q.cart!, NOW)).toMatchObject([{ variationId: 'v1', quantity: 2 }, { variationId: 'v2', quantity: 1 }]);
+  });
+  it('bấm lại hôm sau với giỏ không đổi: từng dòng giữ nguyên dấu để Mini App không nhập lại', () => {
+    const cart = [line('v1', 'a', 2)];
+    const later = NOW + 86_400_000;
+    expect(decodeWebCart(opened({ cart, now: later })!.q.cart!, later)).toEqual(decodeWebCart(opened({ cart })!.q.cart!, NOW));
   });
   it('giỏ có món Mini App đang ẩn, hoặc chưa biết danh sách ẩn: ở lại web để giỏ không bị tách đôi', () => {
     expect(link({ cart: [line('v1', 'a'), line('v2', 'kem-visante')] })).toBeNull();
@@ -117,6 +126,10 @@ describe('nguồn đơn đi cùng link', () => {
     const context = { ...CTX, slug: 'an', kind: 'CTV', referralCode: 'AN01', linkCode: 'lk12' };
     expect(opened({ context })!.q).toEqual({ ref: 'AN01', s: 'an', l: 'lk12', via: 'button' });
     expect(opened({ context: { ...context, kind: 'BRAND' } })!.q).toEqual({ ref: 'AN01', l: 'lk12', via: 'button' });
+  });
+  it('phiên chỉ nhớ gian hàng CTV (link `?s=` không kèm mã): vẫn gửi gian hàng, như đơn đặt trên web', () => {
+    expect(opened({ context: { ...CTX, slug: 'an', kind: 'CTV' } })!.q).toEqual({ s: 'an', via: 'button' });
+    expect(opened({ context: { ...CTX, slug: 'nhan', kind: 'BRAND' } })!.q).toEqual({ via: 'button' });
   });
   it('mã máy chủ đã báo không phải của CTV: không gửi; địa chỉ có mã thì theo địa chỉ, không trộn với phiên', () => {
     expect(opened({ context: { ...CTX, referralCode: 'KHACH', referralEligible: false } })!.q).toEqual({ via: 'button' });

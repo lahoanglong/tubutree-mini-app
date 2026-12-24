@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { encodeWebCart } from '@tubutree/app-core/commerce/web-cart-link';
+import { cartLineStock } from '@tubutree/shared-types';
 
 const mocks = vi.hoisted(() => ({ storage: {} as Record<string, string>, getCart: vi.fn(), addToCart: vi.fn() }));
 vi.mock('zmp-sdk/apis', () => ({
@@ -12,13 +13,16 @@ import { HttpError } from './http';
 import { WEB_CART_DONE_KEY, importWebCart } from './web-cart';
 
 const NOW = Date.UTC(2026, 11, 23, 3, 0, 0);
-const raw = (...lines: [string, number][]) => encodeWebCart(lines.map(([variationId, quantity]) => ({ variationId, quantity })), NOW)!;
+const DAY = 86_400_000;
+const raw = (...lines: [string, number][]) => encodeWebCart(lines.map(([variationId, quantity]) => ({ variationId, quantity, addedAt: NOW })), NOW)!;
+/** Link khách bấm hôm sau từ cùng giỏ web (món vẫn là món bỏ vào giỏ lúc NOW). */
+const rawLater = (...lines: [string, number][]) => encodeWebCart(lines.map(([variationId, quantity]) => ({ variationId, quantity, addedAt: NOW })), NOW + DAY)!;
 const httpError = (status: number) => new HttpError('lỗi', undefined, { status, data: {} } as never);
 
-/** Giỏ máy chủ giả: cộng dồn, từ chối cả lần thêm khi vượt tồn (như cart.service). */
+/** Giỏ máy chủ giả: cộng dồn, từ chối cả lần thêm khi vượt tồn, che tồn thật (như cart.service). */
 function server(initial: Record<string, number>, stock: Record<string, number> = {}) {
   const have = { ...initial };
-  const view = () => ({ items: Object.entries(have).map(([variationId, quantity]) => ({ variationId, quantity, stock: stock[variationId] ?? 999 })) });
+  const view = () => ({ items: Object.entries(have).map(([variationId, quantity]) => ({ variationId, quantity, stock: cartLineStock(stock[variationId] ?? 999, quantity) })) });
   mocks.getCart.mockImplementation(async () => view());
   mocks.addToCart.mockImplementation(async (id: string, qty: number) => {
     if ((have[id] ?? 0) + qty > (stock[id] ?? 999)) throw httpError(400);
@@ -40,15 +44,52 @@ describe('importWebCart: đưa giỏ khách từ web vào giỏ tài khoản', (
     await expect(importWebCart(raw(['a', 2], ['b', 1]), NOW)).resolves.toEqual({ moved: 2, short: 0 });
     expect(have).toEqual({ a: 2, b: 1 });
     expect(mocks.addToCart).toHaveBeenCalledWith('a', 2, 'web_cart');
-    expect(mocks.storage[WEB_CART_DONE_KEY]).toBe(String(NOW));
     await expect(importWebCart(raw(['a', 2], ['b', 1]), NOW)).resolves.toBeNull();
     expect(have).toEqual({ a: 2, b: 1 });
   });
 
-  it('món đã có trong giỏ: lấy số lớn hơn, không cộng dồn thành gấp đôi', async () => {
+  it('đã mua hoặc đã xoá món rồi bấm lại từ cùng giỏ web (link mới, hôm sau): không đưa món cũ vào lại', async () => {
+    const have = server({});
+    await importWebCart(raw(['a', 2]), NOW);
+    delete have.a;
+    await expect(importWebCart(rawLater(['a', 2]), NOW + DAY)).resolves.toBeNull();
+    await expect(importWebCart(raw(['a', 2]), NOW + 1000)).resolves.toBeNull();
+    expect(have).toEqual({});
+  });
+
+  it('thêm món mới trên web sau khi đã chuyển: chỉ món mới sang', async () => {
+    const have = server({});
+    await importWebCart(raw(['a', 2]), NOW);
+    delete have.a;
+    await expect(importWebCart(rawLater(['a', 2], ['c', 1]), NOW + DAY)).resolves.toEqual({ moved: 1, short: 0 });
+    expect(have).toEqual({ c: 1 });
+  });
+
+  it('món hết hàng chưa vào được: lần bấm sau vẫn thử lại', async () => {
+    const stock: Record<string, number> = { b: 0 };
+    const have = server({}, stock);
+    await expect(importWebCart(raw(['b', 1]), NOW)).resolves.toEqual({ moved: 0, short: 1 });
+    stock.b = 5;
+    await expect(importWebCart(rawLater(['b', 1]), NOW + DAY)).resolves.toEqual({ moved: 1, short: 0 });
+    expect(have).toEqual({ b: 1 });
+  });
+
+  it('hai link đến gần như cùng lúc: chạy lần lượt, không gấp đôi', async () => {
+    const have = server({});
+    await Promise.all([importWebCart(raw(['a', 2]), NOW), importWebCart(raw(['a', 3]), NOW)]);
+    expect(have).toEqual({ a: 3 });
+  });
+
+  it('món đã có trong giỏ: lấy số lớn hơn, không cộng dồn thành gấp đôi; món đã đủ không tính là đã chuyển', async () => {
     const have = server({ a: 3, b: 1 });
-    await importWebCart(raw(['a', 2], ['b', 4]), NOW);
+    await expect(importWebCart(raw(['a', 2], ['b', 4]), NOW)).resolves.toEqual({ moved: 1, short: 0 });
     expect(have).toEqual({ a: 3, b: 4 });
+  });
+
+  it('tồn trên 20 bị máy chủ che số: kéo về 20 thay vì chỉ thêm một món', async () => {
+    const have = server({}, { a: 30 });
+    await expect(importWebCart(raw(['a', 35]), NOW)).resolves.toEqual({ moved: 1, short: 1 });
+    expect(have).toEqual({ a: 20 });
   });
 
   it('không đủ tồn: thêm tới mức còn; hết hàng: bỏ món đó, món khác vẫn vào; đếm riêng món thiếu', async () => {
@@ -57,15 +98,17 @@ describe('importWebCart: đưa giỏ khách từ web vào giỏ tài khoản', (
     expect(have).toEqual({ a: 3, c: 1 });
   });
 
-  it('mất mạng giữa chừng: ném lỗi, không đánh dấu xong, lần sau làm nốt mà không nhân đôi', async () => {
+  it('mất mạng giữa chừng: ném lỗi, chỉ đánh dấu món đã vào, lần sau làm nốt mà không nhân đôi', async () => {
     const have = server({});
     const real = mocks.addToCart.getMockImplementation()!;
     mocks.addToCart.mockImplementationOnce(real).mockImplementationOnce(async () => {
       throw httpError(503);
     });
-    await expect(importWebCart(raw(['a', 2], ['b', 1]), NOW)).rejects.toBeTruthy();
-    expect(mocks.storage[WEB_CART_DONE_KEY]).toBeUndefined();
-    await importWebCart(raw(['a', 2], ['b', 1]), NOW);
+    const progress = { moved: new Set<string>(), short: new Set<string>() };
+    await expect(importWebCart(raw(['a', 2], ['b', 1]), NOW, progress)).rejects.toBeTruthy();
+    expect(mocks.storage[WEB_CART_DONE_KEY]).toMatch(/^a\.2\./);
+    expect(mocks.storage[WEB_CART_DONE_KEY]).not.toContain('b.1');
+    await expect(importWebCart(raw(['a', 2], ['b', 1]), NOW, progress)).resolves.toEqual({ moved: 2, short: 0 });
     expect(have).toEqual({ a: 2, b: 1 });
   });
 

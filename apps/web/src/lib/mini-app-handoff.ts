@@ -4,7 +4,7 @@ import type { FirstTouch } from './entry-source';
 import type { GuestCartLine } from './guest-cart/store';
 import { MINIAPP_KEEP_PARAMS, isExcludedPath } from './mini-app-auto-open';
 import { miniappPathFor } from './route-map';
-import type { StorefrontContext } from './storefront-context';
+import { ctvSlugFor, type StorefrontContext } from './storefront-context';
 import { miniAppLink } from './zalo-mini-app';
 
 /**
@@ -81,6 +81,8 @@ export function miniAppHandoffLink(input: HandoffInput): string | null {
   const target = targetPath(path, input.foodSlug);
   if (!target) return null;
   const from = new URLSearchParams(input.search);
+  // Chế độ Mua xoay vòng của Danh mục: `/browse` của Mini App không có bộ lọc này.
+  if (path === '/san-pham' && from.get('filter') === 'subscription') return null;
   if (needsMiniHiddenList(path, input.search, input.cart.length) && (!input.hidden || isHiddenInMini(path, from, input.cart, input.hidden))) return null;
 
   const out = new URLSearchParams();
@@ -102,9 +104,10 @@ export function miniAppHandoffLink(input: HandoffInput): string | null {
     if (input.firstTouch.medium) out.set('utm_medium', input.firstTouch.medium);
   }
   const { context } = input;
-  if (!['ref', 's', 'l'].some((k) => from.get(k)) && context.referralCode && context.referralEligible !== false) {
-    out.set('ref', context.referralCode);
-    if (context.slug && context.kind === 'CTV') out.set('s', context.slug);
+  const ctvSlug = ctvSlugFor(context);
+  if (!['ref', 's', 'l'].some((k) => from.get(k)) && (context.referralCode || ctvSlug) && context.referralEligible !== false) {
+    if (context.referralCode) out.set('ref', context.referralCode);
+    if (ctvSlug) out.set('s', ctvSlug);
     if (context.linkCode) out.set('l', context.linkCode);
   }
   out.set('via', input.via);

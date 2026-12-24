@@ -54,6 +54,14 @@ describe('WebCartImport', () => {
     expect(mocks.notify).not.toHaveBeenCalled();
   });
 
+  it('giỏ tài khoản đã có sẵn đủ món: im lặng, không báo "đã chuyển"', async () => {
+    mocks.importWebCart.mockResolvedValue({ moved: 0, short: 0 });
+    useAuthStore.setState({ status: 'authenticated' });
+    mount();
+    await waitFor(() => expect(useWebHandoff.getState().cart).toBeNull());
+    expect(mocks.notify).not.toHaveBeenCalled();
+  });
+
   it('mất mạng: tự thử lại, hết lượt mới báo', async () => {
     vi.useFakeTimers();
     mocks.importWebCart.mockRejectedValue(new Error('mạng'));
