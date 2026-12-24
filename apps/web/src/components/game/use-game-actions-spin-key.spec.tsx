@@ -72,6 +72,8 @@ describe.each(ACTIONS)('$name trên web: một Idempotency-Key cho mỗi ý đ�
     const first = openPage(press);
     await first.tap();
     first.leave();
+    // Mô-đun còn sống giữa hai lần dựng, nên phải kiểm thẳng sessionStorage: đó là thứ duy nhất còn lại sau khi tải lại trang thật.
+    expect(Object.values({ ...window.sessionStorage }).join()).toContain(keys()[0]);
     const { tap } = openPage(press);
     await tap();
     expect(keys()[0]).toBeTruthy();

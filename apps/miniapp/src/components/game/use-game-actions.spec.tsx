@@ -676,6 +676,11 @@ describe('Idempotency-Key của vòng quay và vé giữ lửa: MỘT khoá cho 
       await waitFor(() => expect(mocks.buyStreakFreeze).toHaveBeenCalledTimes(visit));
       await waitFor(() => expect(hook.result.current.freezeM.isPending).toBe(false));
       hook.unmount();
+      if (visit > 1) continue;
+      // Mô-đun còn sống giữa hai lần dựng, nên phải kiểm thẳng sessionStorage: đó là thứ duy nhất còn lại sau khi tải lại WebView thật.
+      const saved = Object.values({ ...window.sessionStorage }).join();
+      expect(saved).toContain(keyOf(mocks.spin, 0));
+      expect(saved).toContain(keyOf(mocks.buyStreakFreeze, 0));
     }
     for (const mock of [mocks.spin, mocks.buyStreakFreeze]) {
       expect(keyOf(mock, 1)).toBe(keyOf(mock, 0));
