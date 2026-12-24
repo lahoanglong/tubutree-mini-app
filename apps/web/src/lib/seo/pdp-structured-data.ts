@@ -42,10 +42,10 @@ export function pdpCrumbs(p: BrandedProduct & Pick<ProductDetail, 'name'>): Crum
  * Vệt thứ hai "Trang chủ › Danh mục › … › danh mục của sản phẩm › sản phẩm": cùng vệt với breadcrumb của chính trang danh mục (`browseBreadcrumb`),
  * nối thêm sản phẩm. Khối "Cùng danh mục" cuối trang hiện đủ các danh mục của vệt thành liên kết. Không có danh mục thì rỗng.
  */
-export function pdpCategoryCrumbs(p: Pick<ProductDetail, 'name' | 'slug'>, trail: readonly { id: string; name: string }[] | undefined): Crumb[] {
+export function pdpCategoryCrumbs(p: Pick<ProductDetail, 'name' | 'slug'>, trail: readonly { id: string; slug?: string; name: string }[] | undefined): Crumb[] {
   if (!trail || trail.length === 0) return [];
   return [
-    ...browseBreadcrumb({ home: fillWebCopy('browse.crumbHome'), browse: browseText.title, category: [...trail] }),
+    ...browseBreadcrumb({ home: fillWebCopy('browse.crumbHome'), browse: browseText.title, category: trail }),
     { name: p.name, href: `/san-pham/${encodeURIComponent(p.slug)}` },
   ];
 }
@@ -61,7 +61,7 @@ interface PdpJsonLdInput {
   now: number;
   /** Hỏi–đáp mà khối "Hỏi nhanh" cuối trang đang vẽ (`pdpGeneratedFaq`): chỉ truyền đúng các câu đã nằm trong HTML. */
   faq?: readonly { q: string; a: string }[];
-  /** Vệt danh mục của sản phẩm (gốc → lá, `pdpCategoryTrail`): có thì thêm BreadcrumbList thứ hai theo danh mục. */
+  /** Vệt danh mục của sản phẩm (gốc → lá, `ProductDetail.categoryTrail`): có thì thêm BreadcrumbList thứ hai theo danh mục. */
   categoryTrail?: readonly { id: string; name: string }[];
   /** Hỏi đáp của khối "Hỏi đáp" (`GET /products/:slug/questions`): chỉ các câu khối đang vẽ (`shownProductQuestions`) được khai. */
   questions?: ProductQuestions;

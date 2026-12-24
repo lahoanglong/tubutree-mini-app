@@ -2,7 +2,7 @@
 import { NextRequest } from 'next/server';
 import { describe, expect, it } from 'vitest';
 import { LEGAL_SLUGS } from '@/lib/legal';
-import { middleware } from './middleware';
+import { respond as middleware } from './middleware';
 
 const visit = (host: string, path = '/') => middleware(new NextRequest(`https://${host}${path}`, { headers: { host } }));
 const rewriteOf = (res: Response) => res.headers.get('x-middleware-rewrite');

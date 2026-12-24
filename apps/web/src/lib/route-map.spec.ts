@@ -8,7 +8,7 @@ import {
   publicAllowPaths,
   publicStaticRoutes,
 } from './route-map';
-import { MINIAPP_PERMANENT_SOURCES, buildMiniappRedirects } from './miniapp-redirects.mjs';
+import { FEED_POST_SOURCE, MINIAPP_PERMANENT_SOURCES, buildMiniappRedirects } from './miniapp-redirects.mjs';
 
 const groups = (items: unknown[]) => [{ lane: 't', items }] as never;
 
@@ -207,8 +207,9 @@ describe('miniappRedirects', () => {
 
   it('đường tĩnh đứng trước đường động', () => {
     const sources = list.map((r) => r.source);
-    expect(sources.indexOf('/feed/events')).toBeLessThan(sources.indexOf('/feed/:id'));
-    expect(sources.indexOf('/feed/leaderboard')).toBeLessThan(sources.indexOf('/feed/:id'));
+    expect(sources).toContain(FEED_POST_SOURCE);
+    expect(sources.indexOf('/feed/events')).toBeLessThan(sources.indexOf(FEED_POST_SOURCE));
+    expect(sources.indexOf('/feed/leaderboard')).toBeLessThan(sources.indexOf(FEED_POST_SOURCE));
     expect(sources.indexOf('/recycle/requests')).toBeLessThan(sources.indexOf('/recycle/r/:id'));
   });
 

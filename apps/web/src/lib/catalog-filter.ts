@@ -8,6 +8,18 @@ export function firstParam(v: string | string[] | null | undefined): string | un
   return Array.isArray(v) ? v[0] : (v ?? undefined);
 }
 
+export type PageSearchParams = Promise<Record<string, string | string[] | undefined>>;
+
+/** Tham số lặp thì lấy giá trị đầu của mỗi khoá, như `useSearchParams().get`. */
+export function toSearchParams(sp: Awaited<PageSearchParams>): URLSearchParams {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(sp)) {
+    const v = firstParam(value);
+    if (v !== undefined) params.set(key, v);
+  }
+  return params;
+}
+
 export function normalizeSearchQuery(raw: string | string[] | null | undefined): string {
   return clipQuery((firstParam(raw) ?? '').replace(/\s+/g, ' ').trim(), SEARCH_MAX_LENGTH).trim();
 }

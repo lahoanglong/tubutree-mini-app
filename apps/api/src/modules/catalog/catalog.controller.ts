@@ -134,6 +134,23 @@ export class CatalogController {
     return this.viewedPicksCache.get(`${channelCacheKey()}|${key}`, () => this.catalog.viewedPicks(key));
   }
 
+  /** Đọc cả danh mục nên giữ lâu hơn danh sách thường; web còn nhớ thêm 15 phút. */
+  private readonly merchantFeedCache = new SwrCache<Awaited<ReturnType<CatalogService['merchantFeed']>>>({
+    name: 'merchant-feed',
+    freshMs: 60_000,
+    staleMs: 5 * 60_000,
+    maxEntries: 2,
+  });
+
+  // Nguồn feed quảng cáo mua sắm (web dựng XML ở /feed/san-pham.xml). Cờ xét trước cache nên tắt là 404 ngay. Đặt TRƯỚC ':slug'.
+  @Public()
+  @PublicCache('CATALOG')
+  @Get('products/merchant-feed')
+  async merchantFeed() {
+    if (!(await this.catalog.merchantFeedEnabled())) throw new NotFoundException('Không tìm thấy');
+    return this.merchantFeedCache.get(channelCacheKey(), () => this.catalog.merchantFeed());
+  }
+
   // Đọc người xem nếu có Bearer hợp lệ (thiếu/sai vẫn là khách): hàng khu Thực phẩm/Hoa đang đóng chỉ mở cho người thử nghiệm nội bộ, và bản đó không được cache chung.
   @Public()
   @UseGuards(OptionalJwtAuthGuard)

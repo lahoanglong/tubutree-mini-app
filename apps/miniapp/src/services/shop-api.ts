@@ -29,6 +29,7 @@ import type {
   QuotePendingGiftDTO,
   ShippingFeeWaivedReason,
   WastePublicFlags,
+  ZoneDaysOff,
 } from '@tubutree/shared-types';
 import type { ReviewMediaGalleryItem, ReviewSource, ReviewSourceCounts } from '@tubutree/app-core/api/reviews';
 import { cartStorefrontSlug } from './cart-key';
@@ -123,6 +124,8 @@ export interface CartLine {
   /** Dòng Thực phẩm Chợ Deli / hoa La Vie Est Belle (API chỉ trả khi đúng): chữ lịch giao ở giỏ và thanh toán. API cũ không có. */
   foodLine?: boolean;
   flowerLine?: boolean;
+  /** Món đặt trước (Mua hộ Chợ Deli): chưa có ngày giao để hứa. API cũ chưa trả. */
+  preorderLine?: boolean;
   id: string;
   variationId: string;
   /** API cũ chưa trả. */
@@ -349,6 +352,8 @@ export interface PublicConfig {
   aiAdvisorEnabled?: boolean;
   zoneCards?: { key: 'food' | 'gifts'; slug: string }[];
   zoneCutoff?: string;
+  /** Ngày nghỉ giao của từng khu, cùng hàm đọc với đặt đơn. Thiếu → giao mọi ngày. */
+  zoneDaysOff?: ZoneDaysOff;
   /** Khu thực phẩm B2C (cờ zones.food_enabled): đối tác giao + nhãn. Thiếu → khu giữ giao diện chợ thường. */
   foodZone?: { partner: 'CHODELI'; badge: string };
   /** Cờ zones.flower_enabled: khu Hoa bật thì thanh toán hỏi thiệp, người nhận và khung giao hoả tốc. Thiếu → không hỏi. */
@@ -395,6 +400,8 @@ export interface PublicConfig {
   eventWheelEntryEnabled?: true;
   /** Cờ `checkout.gift_wrap_enabled`: ô "Gói quà + thiệp" ở thanh toán. Thiếu khi API cũ → không có ô. */
   giftWrapEnabled?: boolean;
+  /** Cùng nghĩa với `PublicConfig.b2bGifting` ở app-core: thiếu = trang Quà tặng doanh nghiệp và lối vào ẩn. */
+  b2bGifting?: { tiers: { minQty: number; discountPct: number }[] };
   /** Cờ `flashsale.green_hour_enabled`: cùng nghĩa với `PublicConfig.flashGreenHourEnabled` ở app-core. Thiếu khi API cũ → như tắt. */
   flashGreenHourEnabled?: boolean;
   /** Cờ `checkout.return_packaging_nudge_enabled`: thẻ gửi lại bao bì ở chi tiết đơn đã giao và thanh toán. Thiếu khi API cũ → tắt. */

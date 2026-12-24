@@ -11,6 +11,7 @@ import {
   CART_WAITING_ENABLED_KEY,
   FLOWER_STOREFRONT_SLUG,
   cartLineStock,
+  isChodeliMuaHoSku,
   isChodeliProduct,
   strikePrice,
   type QuantityTier,
@@ -436,6 +437,8 @@ export class CartService {
           it.variation.product.storefrontId === chodeliStorefrontId)
           ? { foodLine: true as const }
           : {}),
+        // Món đặt trước (Mua hộ): không theo giờ chốt, client và checkout không hứa ngày giao.
+        ...(isChodeliMuaHoSku(it.variation.sku) ? { preorderLine: true as const } : {}),
         // Mốc miễn phí giao của kiện gian hàng tự giao (Giỏ gợi ý món cùng gian hàng khi kiện còn thiếu ít). Chỉ có khi gian hàng đặt mốc và kiện có mất phí.
         ...(zoneMark !== null ? { zoneFreeShipFrom: zoneMark } : {}),
         ...(quantityTiers.length > 0 ? { quantityTiers } : {}),

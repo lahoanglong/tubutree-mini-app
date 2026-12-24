@@ -10,6 +10,7 @@ import {
 } from '@nestjs/common';
 import { Prisma, type MerchantPayoutStatus } from '@prisma/client';
 import { FLOWER_STOREFRONT_SLUG, type OrderStatus } from '@tubutree/shared-types';
+import { VISIBLE_TO_PARTNER_WHERE } from '../orders/partner-prepaid';
 import { PrismaService } from '../../prisma/prisma.service';
 import { paginated, skipTake } from '../../common/pagination';
 import { formatVnDate } from '../../common/vn-time';
@@ -148,18 +149,31 @@ export interface SlaConfig {
 
 export type SlaState = 'CONFIRM_OVERDUE' | 'SHIP_OVERDUE' | 'DELIVER_OVERDUE' | null;
 
+interface SlaFacts {
+  status: string;
+  createdAt: Date;
+  merchantAcceptedAt: Date | null;
+  shippedAt: Date | null;
+  paymentHoldUntil?: Date | null;
+  paidAt?: Date | null;
+}
+
+/** Lúc đơn tới tay gian hàng: đơn chuyển khoản trước (orders/partner-prepaid.ts) là lúc Tubu nhận tiền, đơn khác là lúc đặt. */
+const slaStartOf = (o: SlaFacts): Date => (o.paymentHoldUntil && o.paidAt ? o.paidAt : o.createdAt);
+
+/** Thêm hạn xử lý và bỏ hai mốc tiền chỉ dùng để tính hạn khỏi đáp API. */
+function withSla<T extends SlaFacts>({ paymentHoldUntil, paidAt, ...rest }: T, sla: SlaConfig, now: Date) {
+  return { ...rest, sla: slaStateOf({ ...rest, paymentHoldUntil, paidAt }, sla, now) };
+}
+
 /** Hạn của bước đối tác đang phải làm và đơn đã quá hạn chưa (null: không có bước nào đang chờ đối tác). */
-export function slaStateOf(
-  o: { status: string; createdAt: Date; merchantAcceptedAt: Date | null; shippedAt: Date | null },
-  sla: SlaConfig,
-  now: Date,
-): { state: SlaState; dueAt: Date | null } {
+export function slaStateOf(o: SlaFacts, sla: SlaConfig, now: Date): { state: SlaState; dueAt: Date | null } {
   if (o.status === 'CONFIRMED' && !o.merchantAcceptedAt) {
-    const dueAt = new Date(o.createdAt.getTime() + sla.confirmHours * HOUR);
+    const dueAt = new Date(slaStartOf(o).getTime() + sla.confirmHours * HOUR);
     return { state: dueAt < now ? 'CONFIRM_OVERDUE' : null, dueAt };
   }
   if (o.status === 'CONFIRMED' || o.status === 'PACKED') {
-    const dueAt = new Date(o.createdAt.getTime() + sla.shipHours * HOUR);
+    const dueAt = new Date(slaStartOf(o).getTime() + sla.shipHours * HOUR);
     return { state: dueAt < now ? 'SHIP_OVERDUE' : null, dueAt };
   }
   if (o.status === 'SHIPPING' && o.shippedAt) {
@@ -480,11 +494,16 @@ export class MerchantFulfilmentService {
 
   async listOrders(userId: string, status: string | undefined, page = 1, limit = 20, now = new Date()) {
     const store = await this.merchantStore(userId);
-    const base: Prisma.OrderWhereInput = { fulfiller: 'MERCHANT', fulfillerStorefrontId: store.id };
+    const base: Prisma.OrderWhereInput = { fulfiller: 'MERCHANT', fulfillerStorefrontId: store.id, ...VISIBLE_TO_PARTNER_WHERE };
     const where: Prisma.OrderWhereInput = { ...base, ...(status ? { status: status as OrderStatus } : {}) };
     const [total, rows, grouped, sla] = await Promise.all([
       this.prisma.order.count({ where }),
-      this.prisma.order.findMany({ where, orderBy: { createdAt: 'desc' }, select: FULFIL_ORDER_SELECT, ...skipTake(page, limit) }),
+      this.prisma.order.findMany({
+        where,
+        orderBy: { createdAt: 'desc' },
+        select: { ...FULFIL_ORDER_SELECT, paymentHoldUntil: true, paidAt: true },
+        ...skipTake(page, limit),
+      }),
       this.prisma.order.groupBy({
         by: ['status'],
         where: { ...base, status: { in: ['CONFIRMED', 'PACKED', 'SHIPPING'] } },
@@ -493,7 +512,7 @@ export class MerchantFulfilmentService {
       this.slaConfig(),
     ]);
     const counts = Object.fromEntries(grouped.map((g) => [g.status, g._count._all]));
-    const data = rows.map((o) => ({ ...o, sla: slaStateOf(o, sla, now) }));
+    const data = rows.map((o) => withSla(o, sla, now));
     // `flowerProof`: gian hàng Hoa mới có khối "Ảnh bó hoa" ở thẻ đơn (modules/flower-proof).
     return { ...paginated(data, page, limit, total), counts, slaConfig: sla, flowerProof: store.slug === FLOWER_STOREFRONT_SLUG };
   }
@@ -501,7 +520,7 @@ export class MerchantFulfilmentService {
   private async ownOrder(userId: string, orderId: string) {
     const store = await this.merchantStore(userId);
     const order = await this.prisma.order.findFirst({
-      where: { id: orderId, fulfiller: 'MERCHANT', fulfillerStorefrontId: store.id },
+      where: { id: orderId, fulfiller: 'MERCHANT', fulfillerStorefrontId: store.id, ...VISIBLE_TO_PARTNER_WHERE },
       select: { id: true, code: true, status: true, merchantAcceptedAt: true },
     });
     if (!order) throw new NotFoundException('Không tìm thấy đơn cần giao của gian hàng bạn.');
@@ -1403,7 +1422,7 @@ export class MerchantFulfilmentService {
       slaConfig: sla,
       defaultCommissionPct,
       stores: out,
-      overdue: overdue.map((o) => ({ ...o, sla: slaStateOf(o, sla, now) })),
+      overdue: overdue.map((o) => withSla(o, sla, now)),
     };
   }
 
@@ -1750,6 +1769,8 @@ export class MerchantFulfilmentService {
         merchantAcceptedAt: true,
         shippedAt: true,
         merchantSlaNotifiedAt: true,
+        paymentHoldUntil: true,
+        paidAt: true,
         fulfillerStorefrontId: true,
         fulfillerStorefront: { select: { title: true, ownerUserId: true, owner: { select: { phone: true } } } },
       },
@@ -1786,6 +1807,13 @@ export class MerchantFulfilmentService {
   }
 }
 
+/**
+ * Cùng mốc với `slaStartOf`: đơn chuyển khoản trước mà tiền mới về sau `cut` thì chưa quá hạn dù đặt đã lâu. Viết thẳng ca `paidAt` null: đơn COD của
+ * Mini App có `paymentHoldUntil` mà chưa có `paidAt`, dạng NOT (…) ra NULL trong SQL nên sẽ loại đơn đó khỏi danh sách quá hạn.
+ */
+const notPaidSince = (cut: Date) =>
+  ({ OR: [{ paymentHoldUntil: null }, { paidAt: null }, { paidAt: { lt: cut } }] }) satisfies Prisma.OrderWhereInput;
+
 function overdueWhere(sla: SlaConfig, now: Date): Prisma.OrderWhereInput {
   const confirmCut = new Date(now.getTime() - sla.confirmHours * HOUR);
   const shipCut = new Date(now.getTime() - sla.shipHours * HOUR);
@@ -1793,8 +1821,8 @@ function overdueWhere(sla: SlaConfig, now: Date): Prisma.OrderWhereInput {
   return {
     fulfiller: 'MERCHANT',
     OR: [
-      { status: 'CONFIRMED', merchantAcceptedAt: null, createdAt: { lt: confirmCut } },
-      { status: { in: ['CONFIRMED', 'PACKED'] }, createdAt: { lt: shipCut } },
+      { status: 'CONFIRMED', merchantAcceptedAt: null, createdAt: { lt: confirmCut }, ...notPaidSince(confirmCut) },
+      { status: { in: ['CONFIRMED', 'PACKED'] }, createdAt: { lt: shipCut }, ...notPaidSince(shipCut) },
       { status: 'SHIPPING', shippedAt: { lt: deliverCut } },
     ],
   };

@@ -172,6 +172,18 @@ describe('planMuaHoSync', () => {
     expect(plan.reject[0]).toMatchObject({ reason: 'SKU_OWNED_BY_OTHER' });
   });
 
+  it('món đang bán bằng mã cũ CDL-<8 ký tự cuối>: không tạo món thứ hai, báo LEGACY_SKU để chạy lệnh nhận mã trước', () => {
+    const id = 'cmo1abcdefgh12345678';
+    const plan = planMuaHoSync(feed([item(id), item('X2')]), [], {
+      ...opts,
+      legacySkus: new Set(['CDL-12345678']),
+    });
+    expect(plan.create.map((c) => c.sku)).toEqual(['CDL-MH-X2']);
+    expect(plan.reject).toEqual([
+      { externalId: id, reason: 'LEGACY_SKU', detail: 'CDL-12345678' },
+    ]);
+  });
+
   it('không đổi gì thì không có dòng sửa (chạy lại vô hại)', () => {
     const plan = planMuaHoSync(feed([item('X1')]), [existing('CDL-MH-X1')], opts);
     expect(plan.update).toEqual([]);

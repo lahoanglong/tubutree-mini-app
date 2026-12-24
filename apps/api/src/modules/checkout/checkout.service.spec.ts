@@ -511,6 +511,23 @@ describe('CheckoutService — Thực phẩm Chợ Deli và Hoa chỉ giao TP.HCM
       expect((await placeAt('2026-12-09T14:30:00Z', foodCart)).food).toEqual({ date: '2026-12-11', cutoff: '21:00', afterCutoff: true });
     });
 
+    it('kiện chỉ có món đặt trước: không ghi ngày giao; kiện lẫn hai loại: ngày giao là của hàng thường', async () => {
+      const pre = { ...CART, items: [{ ...CART.items[0]!, foodLine: true, preorderLine: true }] };
+      expect(await placeAt('2026-12-09T13:00:00Z', pre)).not.toHaveProperty('food');
+      const mixed = { ...CART, items: [{ ...CART.items[0]!, foodLine: true }, { ...CART.items[0]!, id: 'ci-pre', variationId: 'v-pre', foodLine: true, preorderLine: true }] };
+      expect((await placeAt('2026-12-09T13:00:00Z', mixed)).food).toEqual({ date: '2026-12-10', cutoff: '21:00', afterCutoff: false });
+    });
+
+    it('đặt trước giờ chốt 31/12, khu nghỉ 01/01: đơn lưu ngày 02/01', async () => {
+      const plain = FENCE_OK.get.getMockImplementation()!;
+      FENCE_OK.get.mockImplementation(async (key: string, fb?: unknown) => (key === 'shipping.zone_days_off' ? { food: { dates: ['2027-01-01'], weekdays: [] } } : plain(key, fb)) as never);
+      try {
+        expect((await placeAt('2026-12-31T03:00:00Z', foodCart)).food).toEqual({ date: '2027-01-02', cutoff: '21:00', afterCutoff: false });
+      } finally {
+        FENCE_OK.get.mockImplementation(plain);
+      }
+    });
+
     it('giỏ không có thực phẩm: shippingAddress không có khoá food', async () => {
       expect(await placeAt('2026-12-09T13:00:00Z', CART)).not.toHaveProperty('food');
     });
@@ -1032,7 +1049,7 @@ describe('CheckoutService.placeOrder — nguồn nội dung Cẩm nang (contentS
         return (published.articles ?? []).includes(key) ? { id: key } : null;
       }),
     };
-    Object.assign(b.prisma, { shortVideo, article });
+    Object.assign(b.prisma, { shortVideo, article, articleRedirect: { findUnique: jest.fn().mockResolvedValue(null) } });
     return { ...b, shortVideo, article };
   }
 

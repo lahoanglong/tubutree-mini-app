@@ -5,7 +5,7 @@ import { useContext, useState } from 'react';
 import { QueryClientContext } from '@tanstack/react-query';
 import { MEALKIT_BUDGETS, suggestMealKit, type MealKitResult } from '@tubutree/app-core/api/concierge';
 import { addCartItemsBatch } from '@tubutree/app-core/api/cart';
-import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
+import { fillLazyCopy } from '@tubutree/app-core/commerce/web-lazy-copy';
 import { coreHttp } from '@/lib/core-http';
 import { ApiError } from '@/lib/client-api';
 import { cartKey } from '@/lib/cart-key';
@@ -20,11 +20,11 @@ function MealKitError({ kind }: { kind: ErrorKind }) {
   if (kind === 'signIn') {
     return (
       <p role="alert" className="mt-2 text-sm">
-        {fillWebCopy('concierge.signIn')} <Link href={loginHref('/thuc-pham')} className="underline">Đăng nhập</Link>
+        {fillLazyCopy('concierge.signIn')} <Link href={loginHref('/thuc-pham')} className="underline">Đăng nhập</Link>
       </p>
     );
   }
-  return <p role="alert" className="mt-2 text-sm">{fillWebCopy(kind === 'add' ? 'concierge.mealAddFail' : 'concierge.error')}</p>;
+  return <p role="alert" className="mt-2 text-sm">{fillLazyCopy(kind === 'add' ? 'concierge.mealAddFail' : 'concierge.error')}</p>;
 }
 
 /**
@@ -71,11 +71,11 @@ export function MealKitConcierge() {
   }
 
   return (
-    <details className={`${PAGE_WIDE} mb-4 rounded-lg border border-[var(--fm-leaf-soft)] bg-white px-4 py-1 text-[var(--fm-leaf)] open:pb-4`} aria-label={fillWebCopy('concierge.mealTitle')} data-testid="meal-kit-concierge">
+    <details className={`${PAGE_WIDE} mb-4 rounded-lg border border-[var(--fm-leaf-soft)] bg-white px-4 py-1 text-[var(--fm-leaf)] open:pb-4`} aria-label={fillLazyCopy('concierge.mealTitle')} data-testid="meal-kit-concierge">
       <summary className="min-h-11 cursor-pointer content-center">
-        <h2 className="inline text-base font-extrabold">{fillWebCopy('concierge.mealTitle')}</h2>
+        <h2 className="inline text-base font-extrabold">{fillLazyCopy('concierge.mealTitle')}</h2>
       </summary>
-      <p className="mt-1 text-sm">{fillWebCopy('concierge.mealSub')}</p>
+      <p className="mt-1 text-sm">{fillLazyCopy('concierge.mealSub')}</p>
       <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Ngân sách bữa cơm">
         {MEALKIT_BUDGETS.map((b) => (
           <button
@@ -90,11 +90,11 @@ export function MealKitConcierge() {
         ))}
       </div>
       <button type="button" disabled={busy !== null} onClick={onSuggest} className="mt-3 min-h-11 rounded-md bg-[var(--fm-leaf)] px-4 text-sm font-bold text-white disabled:opacity-60">
-        {busy === 'suggest' ? '…' : fillWebCopy('concierge.mealGo')}
+        {busy === 'suggest' ? '…' : fillLazyCopy('concierge.mealGo')}
       </button>
       {error?.at === 'suggest' && <MealKitError kind={error.kind} />}
 
-      {result && result.baskets.length === 0 && <p className="mt-3 text-sm">{fillWebCopy('concierge.mealEmpty')}</p>}
+      {result && result.baskets.length === 0 && <p className="mt-3 text-sm">{fillLazyCopy('concierge.mealEmpty')}</p>}
       {result?.baskets.map((b, i) => (
         <article key={b.items.map((x) => x.id).join('|')} className="mt-3 rounded-md border border-dashed border-[var(--fm-leaf-soft)] p-3" data-testid="meal-kit-basket">
           <ul className="grid gap-1 text-sm">
@@ -105,16 +105,16 @@ export function MealKitConcierge() {
               </li>
             ))}
           </ul>
-          <p className="mt-2 text-sm font-bold">{fillWebCopy('concierge.mealTotal', { total: formatVnd(b.total) })}</p>
+          <p className="mt-2 text-sm font-bold">{fillLazyCopy('concierge.mealTotal', { total: formatVnd(b.total) })}</p>
           {b.freeshipFrom !== null && (
             <p className="text-xs" data-testid="meal-kit-freeship">
-              {b.freeship ? fillWebCopy('concierge.mealFree') : fillWebCopy('concierge.mealGap', { gap: formatVnd(b.freeshipGap) })}
+              {b.freeship ? fillLazyCopy('concierge.mealFree') : fillLazyCopy('concierge.mealGap', { gap: formatVnd(b.freeshipGap) })}
             </p>
           )}
           <button type="button" disabled={busy !== null} onClick={() => onAdd(i)} className="mt-2 min-h-11 rounded-md bg-[var(--fm-carrot)] px-4 text-sm font-bold text-white disabled:opacity-60">
-            {busy === i ? '…' : fillWebCopy('concierge.mealAdd')}
+            {busy === i ? '…' : fillLazyCopy('concierge.mealAdd')}
           </button>
-          {added === i && <p role="status" className="mt-1 text-xs">{fillWebCopy('concierge.mealAdded')} <Link href="/gio-hang" className="underline">Xem giỏ</Link></p>}
+          {added === i && <p role="status" className="mt-1 text-xs">{fillLazyCopy('concierge.mealAdded')} <Link href="/gio-hang" className="underline">Xem giỏ</Link></p>}
           {error?.at === i && <MealKitError kind={error.kind} />}
         </article>
       ))}

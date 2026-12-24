@@ -178,6 +178,7 @@ export function VnDateTimeInput({
   ariaLabel,
   disabled,
   onPendingChange,
+  onTimeOnlyChange,
 }: {
   value: string;
   onChange: (local: string) => void;
@@ -185,6 +186,8 @@ export function VnDateTimeInput({
   ariaLabel?: string;
   disabled?: boolean;
   onPendingChange?: (pending: boolean) => void;
+  /** true khi đã chọn giờ khác 00:00 mà chưa có ngày: `value` vẫn rỗng, nên cha nào coi rỗng là "làm ngay" phải khoá nút. */
+  onTimeOnlyChange?: (timeOnly: boolean) => void;
 }) {
   const parsed = splitDateTime(value);
   const [held, setHeld] = useState(() => (parsed ? { hh: parsed.hh, mm: parsed.mm } : { hh: '00', mm: '00' }));
@@ -203,6 +206,7 @@ export function VnDateTimeInput({
   const setTime = (nh: string, nm: string) => {
     setHeld({ hh: nh, mm: nm });
     if (date) onChange(`${date}T${nh}:${nm}`);
+    else onTimeOnlyChange?.(nh !== '00' || nm !== '00');
   };
   return (
     <span className="inline-flex flex-wrap items-start gap-1">
@@ -212,7 +216,10 @@ export function VnDateTimeInput({
         className={className}
         disabled={disabled}
         onPendingChange={onPendingChange}
-        onChange={(iso) => onChange(iso ? `${iso}T${hh}:${mm}` : '')}
+        onChange={(iso) => {
+          onTimeOnlyChange?.(false);
+          onChange(iso ? `${iso}T${hh}:${mm}` : '');
+        }}
       />
       <select aria-label={label('giờ')} value={hh} disabled={disabled} onChange={(e) => setTime(e.target.value, mm)} className={className}>
         {HOURS.map((h) => (

@@ -42,6 +42,17 @@ describe('resolveFlowerShipment', () => {
     expect((await msg(resolveFlowerShipment(INPUT, [FLOWER], { ...deps(), config: undefined }))).message).toBe(FLOWER_ZONE_CLOSED);
   });
 
+  it('ngày khách chọn là ngày nghỉ của khu hoa: 400; ngày nghỉ của khu thực phẩm không ảnh hưởng', async () => {
+    const withOff = (off: unknown) => ({
+      ...deps(),
+      config: { get: jest.fn(async (k: string, f?: unknown) => (k === 'zones.flower_enabled' ? true : k === 'shipping.zone_days_off' ? off : f)) } as never,
+    });
+    const day = { dates: ['2026-12-08'], weekdays: [] };
+    expect((await msg(resolveFlowerShipment(INPUT, [FLOWER], withOff({ flower: day })))).message).toBe('Ngày 08/12 nghỉ giao hoa. Bạn chọn ngày khác nhé.');
+    expect(await resolveFlowerShipment(INPUT, [FLOWER], withOff({ food: day }))).toMatchObject({ index: 0 });
+    expect(await resolveFlowerShipment(INPUT, [FLOWER], withOff('hỏng'))).toMatchObject({ index: 0 });
+  });
+
   it('thiếu thông tin hoặc sai ô: 400 với lời cụ thể', async () => {
     expect((await msg(resolveFlowerShipment(undefined, [FLOWER], deps()))).message).toBe(FLOWER_FIELDS_MISSING);
     expect((await msg(resolveFlowerShipment({ ...INPUT, deliverySlot: '03:00-04:00' }, [FLOWER], deps()))).message).toContain('khung giờ');

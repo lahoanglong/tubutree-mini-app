@@ -1,6 +1,6 @@
 import { test, expect, makeOrder, reply, type MockApi, type MockHandler } from './support/mock-api';
 import type { Page } from '@playwright/test';
-import { DELIVERED_CODE, HOME_PRODUCT, PURCHASED, PURCHASED_PAGE, REMINDER, THUMB, mockBuyFlowSession, mockHomeBestSellers, mockOrdersTab } from './support/buy-flow-mocks';
+import { DELIVERED_CODE, PURCHASED, PURCHASED_PAGE, REMINDER, THUMB, mockBuyFlowSession, mockHomeBestSellers, mockOrdersTab } from './support/buy-flow-mocks';
 import { mockCheckout, placedOrderFor, publicConfig, ORDER_CODE_COD } from './support/checkout-mocks';
 import { mockWorld as mockCheckoutWorld, openState as openCheckoutState } from './support/checkout-states';
 import { FLOW_PLAIN } from './support/checkout-flow-states';
@@ -195,17 +195,14 @@ test.describe('Buy-flow 4a — mua lại, tab Đơn hàng', () => {
     await expect(page.getByRole('button', { name: `Đơn ${DELIVERED_CODE}` })).toBeVisible();
   });
 
-  test('/subscriptions là trang đích Mua xoay vòng (W171), không còn redirect: khách chưa có gói thấy dải quyền lợi + kệ sản phẩm; chưa có gói thì không có lối "Lịch của tôi"', async ({ page, api }) => {
+  test('link sâu cũ /subscriptions (Mini App ẩn đặt định kỳ): khách chưa có gói về Trang chủ, không trắng trang', async ({ page, api }) => {
     mockBuyFlowSession(api);
     mockOrdersTab(api);
     api.get('/me/subscriptions', []);
-    api.get('/products/best-sellers', { data: [HOME_PRODUCT], meta: { page: 1, limit: 12, total: 1 } });
-    await page.goto('/subscriptions');
-    await expect(page.getByTestId('subscription-hero')).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByTestId('subscription-products')).toBeVisible();
-    await expect(page).toHaveURL(/\/subscriptions$/);
-
-    await expect(page.getByRole('button', { name: /^Lịch của tôi/ })).toHaveCount(0);
+    await page.goto('/subscriptions?utm_source=zns');
+    await expect(page.getByTestId('shortcut-grid')).toBeVisible({ timeout: 15_000 });
+    await expect(page).toHaveURL(/:\d+\/$/);
+    await expect(page.getByTestId('subscription-hero')).toHaveCount(0);
   });
 
   test('Thẻ đơn: ảnh SP đầu, "3 món"; "Mua lại" → sheet khoá dòng hết hàng, chỉ gửi dòng còn hàng → /cart', async ({ page, api }) => {
@@ -255,11 +252,9 @@ test.describe('Buy-flow 4a — mua lại, tab Đơn hàng', () => {
     await expect(page).toHaveURL(new RegExp(`/order/${DELIVERED_CODE}$`), { timeout: 10_000 });
   });
 
-  test('/subscriptions là trang đích thật (không redirect): không thêm mục lịch sử nào ngoài lần vào, nút Back về trang trước, không vòng lặp', async ({ page, api }) => {
+  test('/subscriptions chuyển bằng replace: khách có gói tới tab Định kỳ, lịch sử chỉ thêm lần vào, nút Back về trang trước, không vòng lặp', async ({ page, api }) => {
     mockBuyFlowSession(api);
     mockOrdersTab(api);
-    api.get('/me/subscriptions', []);
-    api.get('/products/best-sellers', { data: [HOME_PRODUCT], meta: { page: 1, limit: 12, total: 1 } });
     await page.goto('/');
     await expect(page.getByRole('region', { name: 'Mua lại' })).toBeVisible({ timeout: 15_000 });
 
@@ -269,14 +264,13 @@ test.describe('Buy-flow 4a — mua lại, tab Đơn hàng', () => {
       history.pushState({}, '', '/subscriptions');
       window.dispatchEvent(new PopStateEvent('popstate'));
     });
-    await expect(page.getByTestId('subscription-hero')).toBeVisible({ timeout: 15_000 });
-    await expect(page).toHaveURL(/\/subscriptions$/);
-    // Giữ nguyên URL, không bị chuyển sang /orders; lịch sử chỉ thêm ĐÚNG 1 mục (pushState của chính test).
+    await expect(page).toHaveURL(/\/orders\?tab=subscriptions$/, { timeout: 15_000 });
+    await expect(page.getByRole('tab', { name: 'Định kỳ' })).toHaveAttribute('aria-selected', 'true');
+    // Lịch sử chỉ thêm ĐÚNG 1 mục (pushState của chính test).
     expect(await page.evaluate(() => history.length)).toBe(historyBefore + 1);
 
     await page.goBack();
-    await expect(page).toHaveURL(/\/$/);
-    await expect(page.getByTestId('subscription-hero')).toHaveCount(0);
+    await expect(page).toHaveURL(/:\d+\/$/);
     await expect(page.getByRole('button', { name: 'Tìm sản phẩm', exact: true })).toBeVisible();
   });
 

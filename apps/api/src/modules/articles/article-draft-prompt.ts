@@ -1,4 +1,5 @@
-import { ARTICLE_DESC_MAX, ARTICLE_TITLE_MAX, sanitizeArticleHtml } from '@tubutree/shared-types';
+import { ARTICLE_DESC_MAX, ARTICLE_TITLE_MAX, sanitizeArticleHtml, type ArticleBrief, type ArticleBriefType } from '@tubutree/shared-types';
+import { articleBodyTags, articleBriefData, articleBriefRules, cutKeepingMark, hidePii } from './article-brief';
 import { ARTICLE_FAQ_A_MAX, ARTICLE_FAQ_MAX, ARTICLE_FAQ_Q_MAX } from './dto/article.dto';
 
 export interface ArticleDraftProduct {
@@ -14,6 +15,7 @@ export interface ArticleDraftInput {
   focusKeyword: string;
   topic: { name: string; intro: string };
   products: ArticleDraftProduct[];
+  brief: ArticleBrief;
 }
 
 export interface ArticleDraftReply {
@@ -40,15 +42,18 @@ Luật nội dung (bắt buộc):
 - Bài nói về thói quen sống khoẻ, nhà sạch, ăn sạch hằng ngày. Không viết về bệnh và cách chữa bệnh.
 - TUYỆT ĐỐI không dùng các chữ sau, dưới bất kỳ dạng nào: chữa, điều trị, trị bệnh, trị mụn, trị nám, trị ho, trị cảm, trị viêm, trị sẹo, khỏi hẳn, kháng khuẩn, diệt khuẩn, sát khuẩn, khử khuẩn, tiệt trùng, trị liệu, giảm đau, hạ sốt, thải độc, detox, tốt nhất, số 1, số một, hàng đầu, tuyệt đối, cam kết, "gấp N lần".
 - Không hứa kết quả, không nêu công dụng y tế cho sản phẩm. Chỉ nói điều có trong dữ liệu sản phẩm; không có thì thôi.
-- Không bịa số liệu, phần trăm, tên viện, tên bác sĩ hay nguồn tham khảo. Cần nêu nguồn thì để trống, người biên tập sẽ tự thêm.
-- Không nhắc hay so sánh với hãng khác. Không dán link, không chèn ảnh.
+- Không bịa số liệu, phần trăm, tên viện, tên bác sĩ hay nguồn tham khảo.
+- Không nhắc hay so sánh với hãng khác.
 `;
 
-const SYSTEM = `Bạn là biên tập viên của Tubu Tree, cửa hàng sản phẩm xanh cho gia đình Việt. Bạn soạn NHÁP một bài "Cẩm nang sống khoẻ" bằng tiếng Việt. Người biên tập sẽ sửa rồi mới đăng.
+const systemFor = (type: ArticleBriefType) => `Bạn là biên tập viên của Tubu Tree, cửa hàng sản phẩm xanh cho gia đình Việt. Bạn soạn NHÁP một bài "Cẩm nang sống khoẻ" bằng tiếng Việt. Người biên tập sẽ sửa rồi mới đăng.
 
-${ARTICLE_VOICE_AND_CLAIM_RULES}- 1 từ khoá chính: đặt trong tiêu đề, đoạn mở đầu và 1 đến 2 tiêu đề h2.
-- Độ dài thân bài 900 đến 1400 chữ. Tiêu đề không quá 65 ký tự. Mô tả (description) 120 đến 155 ký tự.
-- Thân bài chỉ dùng các thẻ HTML: h2, h3, p, ul, ol, li, strong, em. Không dùng thẻ nào khác, không dùng h1.
+${ARTICLE_VOICE_AND_CLAIM_RULES}
+${articleBriefRules(type)}
+Dạng bài:
+- 1 từ khoá chính: đặt trong tiêu đề, đoạn mở đầu và 1 đến 2 tiêu đề h2.
+- Tiêu đề không quá 65 ký tự. Mô tả (description) 120 đến 155 ký tự.
+- Thân bài chỉ dùng các thẻ HTML: ${articleBodyTags(type)}. Không dùng thẻ nào khác, không dùng h1.
 - Nhắc mỗi sản phẩm được cung cấp một lần, đúng chỗ, tự nhiên như một gợi ý. Ngay sau đoạn nhắc sản phẩm, chèn đúng một dòng riêng <p>{{product:<slug>}}</p> với <slug> là slug của sản phẩm đó (không đổi, không thêm chữ).
 - 3 đến 5 câu hỏi thường gặp (faq): câu hỏi ngắn, trả lời 1 đến 3 câu.
 - Không viết dòng lưu ý cuối bài ("chỉ để tham khảo..."): hệ thống tự thêm.
@@ -64,7 +69,8 @@ const jsonInTag = (value: unknown): string => JSON.stringify(value).replace(/</g
 /** Cặp (system, user) cho một lượt soạn nháp. Dữ liệu admin gõ và dữ liệu sản phẩm đều bọc trong `<du_lieu>`. */
 export function buildArticleDraftMessages(input: ArticleDraftInput): { system: string; user: string } {
   const data = {
-    tuKhoaChinh: input.focusKeyword,
+    tuKhoaChinh: hidePii(input.focusKeyword),
+    phieu: articleBriefData(input.brief),
     chuDe: { ten: input.topic.name, moTa: input.topic.intro },
     sanPham: input.products.map((p) => ({
       slug: p.slug,
@@ -75,7 +81,7 @@ export function buildArticleDraftMessages(input: ArticleDraftInput): { system: s
       ingredients: cut(p.ingredients, INGREDIENTS_MAX),
     })),
   };
-  return { system: SYSTEM, user: `<du_lieu>${jsonInTag(data)}</du_lieu>\n` };
+  return { system: systemFor(input.brief.type), user: `<du_lieu>${jsonInTag(data)}</du_lieu>\n` };
 }
 
 const asText = (v: unknown): string | null => (typeof v === 'string' && v.trim() !== '' ? v.trim() : null);
@@ -107,9 +113,9 @@ export function parseArticleDraftReply(text: string): ArticleDraftReply | null {
       if (typeof f !== 'object' || f === null) continue;
       const q = asText((f as Record<string, unknown>).q);
       const a = asText((f as Record<string, unknown>).a);
-      if (q && a) faq.push({ q: q.slice(0, ARTICLE_FAQ_Q_MAX), a: a.slice(0, ARTICLE_FAQ_A_MAX) });
+      if (q && a) faq.push({ q: cutKeepingMark(q, ARTICLE_FAQ_Q_MAX), a: cutKeepingMark(a, ARTICLE_FAQ_A_MAX) });
       if (faq.length === ARTICLE_FAQ_MAX) break;
     }
   }
-  return { title: title.slice(0, ARTICLE_TITLE_MAX), description: description.slice(0, ARTICLE_DESC_MAX), bodyHtml: body, faq };
+  return { title: cutKeepingMark(title, ARTICLE_TITLE_MAX), description: cutKeepingMark(description, ARTICLE_DESC_MAX), bodyHtml: body, faq };
 }

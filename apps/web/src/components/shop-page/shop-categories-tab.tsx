@@ -6,7 +6,8 @@ import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { ProductThumb } from '@/components/mini/product-thumb';
 
 export interface ShopCategoriesTabProps {
-  collections: { id: string; title: string; items: { product: { thumbnail?: string | null } }[] }[];
+  /** `total`: số món thật khi `items` chỉ là phần đầu máy chủ gửi. */
+  collections: { id: string; title: string; total?: number; items: { product: { thumbnail?: string | null } }[] }[];
   /** Mở tab Sản phẩm đã lọc theo bộ này. */
   onOpen: (collectionId: string) => void;
 }
@@ -19,7 +20,7 @@ export function ShopCategoriesTab({ collections, onOpen }: ShopCategoriesTabProp
   return (
     <ul role="list" className="m-0 list-none px-4 pt-1 md:px-0 lg:grid lg:grid-cols-2 lg:gap-x-6">
       {collections.map((c) => {
-        const count = fillCopy('shop.categoryCount', { n: c.items.length });
+        const count = fillCopy('shop.categoryCount', { n: c.total ?? c.items.length });
         return (
           <li key={c.id} className="border-b border-stone-200">
             <button

@@ -22,7 +22,7 @@ const card = (n: number, over: Record<string, unknown> = {}) => ({
 const mount = async (items: ReturnType<typeof card>[]) => {
   mounted = render(
     <QueryClientProvider client={newTestClient()}>
-      <ArticleProductsRail items={items as never} label="Mua chính hãng" shelf="guide.products" />
+      <ArticleProductsRail items={items as never} label="Mua chính hãng" shelf="guide.products" articleSlug="rua-rau" />
     </QueryClientProvider>,
   );
   await flush(6);

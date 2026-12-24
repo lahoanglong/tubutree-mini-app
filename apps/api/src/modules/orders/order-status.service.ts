@@ -65,8 +65,9 @@ import {
 import { GOMDON_ALERT_KIND, GomdonAlertService, resolveGomdonAlertKinds } from '../integrations/gomdon/gomdon-alert.service';
 import { gomdonOwnsShipping } from '../integrations/gomdon/gomdon-status';
 import { COD_SWITCH_REVERTED_NOTE, beforeHandover, codCollectAfterRevertMessage, lockCodCollect, switchedFromTransfer } from './cod-switch';
-import { announceDeletedAccountRefund, receivedRefundNote, recordedPancakeUnderpayment, refundReportedUnderpayment } from './refund-queue';
+import { announceBankRefund, announceDeletedAccountRefund, receivedRefundNote, recordedPancakeUnderpayment, refundReportedUnderpayment } from './refund-queue';
 import { notifyMerchantOwner } from './merchant-order-notify';
+import { isPartnerAwaitingMoney, isPartnerPrepaid } from './partner-prepaid';
 import { sendReferralNotices } from '../wallet/referral-notify';
 import { WastePickupHooks } from '../waste-exchange/pickup/waste-pickup-hooks.service';
 import { GameOrderWaterService } from '../game/game-order-water.service';
@@ -551,6 +552,14 @@ export class OrderStatusService {
       }
     }
 
+    const refunded = (reversed as ReversalResult | null)?.refund;
+    if (refunded?.awaitingDestination) {
+      await announceBankRefund(
+        { prisma: this.prisma, notifications: this.notifications, logger: this.logger },
+        { orderCode: order.code, amount: refunded.amount, userId: order.userId, bankName: null, bankAccountNo: null },
+        { notifyCustomer: false },
+      );
+    }
     const notifyData: Record<string, string> = { ...opts.notifyData, order_code: order.code };
     // Admin/hệ thống/Pancake huỷ hoặc trả đơn đã trả tiền: khách được báo số tiền hoàn và nơi tiền về (R2-LIFECYCLE-5).
     if ((targetStatus === 'CANCELLED' || targetStatus === 'RETURNED') && notifyData.refund_note === undefined) {
@@ -649,9 +658,11 @@ export class OrderStatusService {
         reversalEffectsAt: true,
         hasRecyclingPickup: true,
         placedForCustomer: true,
-        paymentMethod: true,
         pancakeCancelStatus: true,
         fulfiller: true,
+        paymentMethod: true,
+        paymentHoldUntil: true,
+        paidAt: true,
         fulfillerStorefront: { select: { ownerUserId: true } },
       },
     });
@@ -716,7 +727,7 @@ export class OrderStatusService {
         `order=${order.code}`,
       );
     }
-    const ownerId = order.fulfiller === 'MERCHANT' ? order.fulfillerStorefront?.ownerUserId : null;
+    const ownerId = order.fulfiller === 'MERCHANT' && !isPartnerAwaitingMoney(order) ? order.fulfillerStorefront?.ownerUserId : null;
     const neverPlaced = !!closure && isAwaitingZaloCod({ status: closure.fromStatus, paymentMethod: order.paymentMethod });
     if (cancelled && actor !== 'MERCHANT' && ownerId && !neverPlaced && !(await this.closureNoticeSent(ownerId, order.code, since))) {
       await this.notifications.notifySafe(
@@ -910,6 +921,13 @@ export class OrderStatusService {
       if (!won) continue;
       // Ngay sau commit tiền: các bước dưới (xoá cảnh báo, Gomdon, Pancake) có thể ném, không được làm mất lần báo MSS.
       await touchOrderMirror(order.id);
+      // Đơn đối tác chuyển khoản trước: lúc đặt chưa báo gian hàng, tiền về mới báo.
+      if (isPartnerPrepaid(order)) {
+        await notifyMerchantOwner(this.prisma, this.notifications, this.logger, order.id, 'MERCHANT_ORDER_NEW', {
+          order_code: order.code,
+          total: order.total.toLocaleString('vi-VN'),
+        });
+      }
 
       await clearPancakeAttention(this.prisma, order.id, ATTENTION_UNDERPAID);
       if (revertCodSwitch) {

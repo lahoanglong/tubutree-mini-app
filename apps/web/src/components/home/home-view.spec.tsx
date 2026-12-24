@@ -367,7 +367,7 @@ describe('HomeView — nội dung các khối', () => {
     // D7-31: từ md thanh đầu website đã có ô tìm, ô này chỉ còn ở điện thoại.
     expect(search?.parentElement?.className).toMatch(/\bmd:hidden\b/);
     click(byText(c, 'button', 'Dầu gội'));
-    expect(mocks.push).toHaveBeenCalledWith('/san-pham?category=c-goi');
+    expect(mocks.push).toHaveBeenCalledWith('/danh-muc/dau-goi');
   });
 
   it('chưa có danh mục thật → lưới 4 phân khúc, chạm sang ?segment=', async () => {

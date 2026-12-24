@@ -21,7 +21,7 @@ export type PendingZone = (typeof PENDING_ZONES)[number];
 /** Khu theo khoá cờ: luật đầu tiên khớp thắng. Khoá chưa khớp luật nào vào "Khác" (spec kiểm không có cờ nào rơi vào đó). */
 const ZONE_RULES: readonly (readonly [RegExp, PendingZone])[] = [
   [/^(zones\.enabled|zones\.food_enabled|food\.)/, 'Thực phẩm'],
-  [/^(zones\.flower_enabled|zones\.ai_concierge_enabled|checkout\.gift_wrap_enabled|catalog\.green_starter_quiz_enabled)/, 'Hoa & Quà'],
+  [/^(zones\.flower_enabled|zones\.ai_concierge_enabled|checkout\.gift_wrap_enabled|catalog\.green_starter_quiz_enabled|b2b\.)/, 'Hoa & Quà'],
   [/^(miniapp\.|app\.mobile_miniapp_)/, 'Mini App'],
   [/^(reviews\.|admin\.review_funnel_enabled)/, 'Đánh giá'],
   [/refill|^retention\./, 'Refill & mua lại'],

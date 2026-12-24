@@ -601,6 +601,23 @@ describe('CartPage — chia theo nơi giao (D4)', () => {
     expect(screen.getByText('Thêm 150.000đ hàng Tubu để Miễn phí giao hàng')).toBeInTheDocument();
   });
 
+  it('kiện Chợ Deli lẫn hàng tươi và món đặt trước: chỉ dòng đặt trước mang "Đặt trước · báo ngày sau", đầu kiện không hứa ngày', async () => {
+    const DELI = { kind: 'MERCHANT', storefrontId: 'sf2', name: 'Chợ Deli' };
+    mocks.getCart.mockResolvedValue(
+      summary({
+        items: [
+          { ...OK_LINE, id: 'f1', variationId: 'vf1', productName: 'Rau muống', foodLine: true, fulfiller: DELI },
+          { ...OK_LINE, id: 'f2', variationId: 'vf2', productName: 'Bánh phở', foodLine: true, preorderLine: true, fulfiller: DELI },
+        ],
+      }),
+    );
+    renderPage();
+    const pre = (await screen.findByText('Bánh phở')).closest('[data-testid="cart-line"]') as HTMLElement;
+    expect(within(pre).getByTestId('parcel-line-note')).toHaveTextContent('Đặt trước · báo ngày sau');
+    expect(screen.getAllByText('Đặt trước · báo ngày sau')).toHaveLength(1);
+    expect(screen.getByTestId('parcel-head').textContent).toBe('Chợ DeliChỉ TP.HCM');
+  });
+
   it('bỏ chọn món gian hàng tự giao: tiến độ miễn phí giao tính trên phần đang chọn như web, không còn nói "phần hàng Tubu Tree giao" (tubu-w137)', async () => {
     mocks.getCart.mockResolvedValue(summary({ items: [HONEY, { ...OK_LINE, fulfiller: TUBU }], subtotal: 200_000, freeship: true }));
     renderPage();

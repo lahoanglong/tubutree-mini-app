@@ -1382,6 +1382,22 @@ describe('CheckoutPage — tách đơn theo nơi giao (D4)', () => {
     expect(screen.queryByTestId('zone-delivery-notes')).toBeNull();
   });
 
+  it('kiện lẫn hàng tươi và món đặt trước: chỉ dòng đặt trước nói "Đặt trước · báo ngày sau"', async () => {
+    const shop = SPLIT_CART.items[1]!;
+    const lines = [
+      { ...shop, id: 'ci2', productName: 'Rau muống', foodLine: true },
+      { ...shop, id: 'ci3', variationId: 'v3', productName: 'Bánh phở', foodLine: true, preorderLine: true },
+    ];
+    mocks.getCart.mockResolvedValue({ ...SPLIT_CART, items: lines, subtotal: 400_000 });
+    mocks.checkoutQuote.mockResolvedValue({ ...SPLIT_QUOTE, shipments: [{ ...SPLIT_QUOTE.shipments[1]!, itemIds: ['ci2', 'ci3'] }] });
+    renderPage();
+    await screen.findByText('Bánh phở');
+    const note = screen.getByTestId('parcel-line-note');
+    expect(note).toHaveTextContent('Đặt trước · báo ngày sau');
+    expect(note.parentElement).toHaveTextContent('Bánh phở');
+    expect(screen.queryByText(/Mai giao/)).toBeNull();
+  });
+
   it('giỏ tách đơn, máy chủ khoá chuyển khoản: Mini chỉ bày COD, không nhắc gì tới chuyển khoản; đặt hàng gửi COD', async () => {
     renderPage();
     await screen.findByRole('radio', { name: /Thanh toán khi nhận hàng/ });

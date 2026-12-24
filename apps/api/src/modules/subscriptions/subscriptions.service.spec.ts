@@ -1021,7 +1021,8 @@ describe('SubscriptionsService.skipCycle', () => {
       $queryRaw,
       $transaction: jest.fn((cb: (tx: unknown) => unknown) => cb(prisma)),
     } as unknown as PrismaService;
-    const svc = new SubscriptionsService(prisma, config, pricing, loyalty, notifications, pancakeStub(), makeAnalytics(), walletLedger());
+    const cfg = { get: jest.fn(async (_key: string, fallback?: unknown) => fallback) } as unknown as typeof config;
+    const svc = new SubscriptionsService(prisma, cfg, pricing, loyalty, notifications, pancakeStub(), makeAnalytics(), walletLedger());
     return { svc, update, updateMany, $queryRaw, row };
   }
 

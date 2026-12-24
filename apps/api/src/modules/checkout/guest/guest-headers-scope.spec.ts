@@ -7,6 +7,10 @@ import { join, relative, sep } from 'node:path';
  */
 const SRC = join(__dirname, '..', '..', '..');
 const ALLOWED_DIR = ['modules', 'checkout', 'guest'].join(sep) + sep;
+/** Ngoại lệ theo từng tệp và từng header. "Báo khi có hàng" chỉ băm mã thiết bị làm khoá đếm hạn mức ngày: không đọc đơn, không cấp phiên. */
+const ALLOWED_FILES: Record<string, readonly string[]> = {
+  'x-guest-device': [['modules', 'restock-alerts', 'restock-guest.controller.ts'].join(sep)],
+};
 
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
@@ -17,11 +21,11 @@ function sourceFiles(dir: string): string[] {
 }
 
 describe('guest checkout headers scope', () => {
-  it.each(['x-guest-device', 'x-order-key'])('%s chỉ xuất hiện trong modules/checkout/guest', (header) => {
+  it.each(['x-guest-device', 'x-order-key'])('%s chỉ xuất hiện trong modules/checkout/guest và các tệp miễn', (header) => {
     const users = sourceFiles(SRC)
       .filter((file) => readFileSync(file, 'utf8').toLowerCase().includes(header))
       .map((file) => relative(SRC, file));
     expect(users.length).toBeGreaterThan(0);
-    expect(users.filter((file) => !file.startsWith(ALLOWED_DIR))).toEqual([]);
+    expect(users.filter((file) => !file.startsWith(ALLOWED_DIR))).toEqual(ALLOWED_FILES[header] ?? []);
   });
 });

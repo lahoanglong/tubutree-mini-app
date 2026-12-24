@@ -229,7 +229,8 @@ export function checkSitemapXml(xml) {
 }
 
 const PRODUCT_PATH = /^\/san-pham\/[^/?#]+\/?$/;
-const CAMPAIGN_PATH = /^\/chien-dich\/[^/?#]+\/?$/;
+const CATEGORY_PATH = /^\/danh-muc\/[^/?#]+\/?$/;
+const CAMPAIGN_PATH =/^\/chien-dich\/[^/?#]+\/?$/;
 const isProductUrl = (loc) => {
   try {
     return PRODUCT_PATH.test(new URL(loc).pathname);
@@ -259,13 +260,13 @@ export function analyzeSitemap(locs, canonicalOrigin, { allowNoCampaigns = false
     }
     if (url.pathname === '/' && !url.search) home = true;
     if (PRODUCT_PATH.test(url.pathname)) counts.products += 1;
-    else if (url.pathname === '/san-pham' && url.searchParams.get('category')) counts.categories += 1;
+    else if (CATEGORY_PATH.test(url.pathname)) counts.categories += 1;
     else if (CAMPAIGN_PATH.test(url.pathname)) counts.campaigns += 1;
   }
   const bad = findBadHosts(locs, canonicalOrigin);
   if (bad.length) findings.push(finding('sitemap', 'FAIL', `${bad.length} URL không thuộc ${new URL(canonicalOrigin).origin}: ${sample(bad.map((b) => `${b.url} (${b.reason})`))}`));
   if (counts.products === 0) findings.push(finding('sitemap', 'FAIL', 'không có trang sản phẩm /san-pham/<slug> nào'));
-  if (counts.categories === 0) findings.push(finding('sitemap', 'FAIL', 'không có trang danh mục /san-pham?category=<id> nào'));
+  if (counts.categories === 0) findings.push(finding('sitemap', 'FAIL', 'không có trang danh mục /danh-muc/<slug> nào'));
   if (counts.campaigns === 0 && !allowNoCampaigns) {
     findings.push(finding('sitemap', 'WARN', 'không có /chien-dich/* (đúng nếu không có chiến dịch nào đang chạy có trang riêng; kiểm ở admin rồi chạy lại với --allow-no-campaigns)'));
   }

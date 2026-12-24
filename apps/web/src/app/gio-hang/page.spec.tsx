@@ -367,6 +367,19 @@ describe('/gio-hang — chia theo nơi giao (D4)', () => {
     expect(container.querySelector('[data-testid="sticky-bar"]')!.textContent).not.toContain('Miễn phí giao hàng');
   });
 
+  it('kiện Chợ Deli lẫn hàng tươi và món đặt trước: chỉ dòng đặt trước mang "Đặt trước · báo ngày sau", đầu kiện không hứa ngày', async () => {
+    const DELI = { kind: 'MERCHANT', storefrontId: 'sf2', name: 'Chợ Deli' };
+    state.cart = cartOf([
+      line({ id: 'f1', variationId: 'vf1', productName: 'Rau muống', foodLine: true, fulfiller: DELI }),
+      line({ id: 'f2', variationId: 'vf2', productName: 'Bánh phở', foodLine: true, preorderLine: true, fulfiller: DELI }),
+    ]);
+    const { container } = await mount();
+    const row = (id: string) => container.querySelector(`[data-testid="cart-line"][data-variation-id="${id}"]`)!;
+    expect(row('vf2').querySelector('[data-testid="parcel-line-note"]')?.textContent).toBe('Đặt trước · báo ngày sau');
+    expect(row('vf1').textContent).not.toContain('Đặt trước');
+    expect(container.querySelector('[data-testid="parcel-head"]')!.textContent).toBe('Chợ DeliChỉ TP.HCM');
+  });
+
   it('ngưỡng miễn phí giao hàng tính trên phần hàng Tubu Tree giao, không cộng hàng gian hàng tự giao', async () => {
     state.cart = {
       ...cartOf([

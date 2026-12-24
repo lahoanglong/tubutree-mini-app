@@ -290,6 +290,20 @@ describe('Zalo Checkout COD (real Postgres)', () => {
     expect((await fresh(order.id)).status).toBe('PENDING_PAYMENT');
   });
 
+  it('đơn có hạn giữ hàng đã qua mà Zalo đã báo khách chọn COD: cron hạn giữ chừa lại; đơn chưa ai báo thì vẫn huỷ', async () => {
+    const past = { paymentHoldUntil: new Date(Date.now() - 60_000) };
+    const told = await codOrder();
+    const silent = await codOrder();
+    const { id } = await openSdk(told);
+    await checkout.bindFromClient(told.userId, told.code, id);
+    http.get.mockRejectedValue(new Error('timeout'));
+    await hook(notifyBody(id));
+    await prisma.order.updateMany({ where: { id: { in: [told.id, silent.id] } }, data: past });
+    await new PendingPaymentExpiryCron(prisma, new SystemConfigService(prisma), orderStatus).expireFlashHolds();
+    expect((await fresh(told.id)).status).toBe('PENDING_PAYMENT');
+    expect((await fresh(silent.id)).status).toBe('CANCELLED');
+  });
+
   it('xác nhận sau giờ chốt của ngày giao: đơn thực phẩm không vào xử lý, cron huỷ; đơn Tubu cùng giỏ vẫn đi; báo Zalo theo cả giỏ', async () => {
     const a = await codOrder();
     const b = await codOrder({ userId: a.userId });

@@ -100,8 +100,8 @@ describe('ReorderCycleReminderService', () => {
   it('câu đọc loại sẵn khách MSS báo từ chối tin Zalo và khách vừa được nhắc trong 3 ngày (không chiếm chỗ đọc của khách khác)', async () => {
     const { runOnce, queryRaw } = setup({ pages: [[]] });
     await runOnce();
-    const [strings, ...params] = queryRaw.mock.calls[0] as [TemplateStringsArray, ...unknown[]];
-    const sql = strings.join('?');
+    // Ghép cả mảnh câu lồng nhau, đúng chữ gửi xuống Postgres.
+    const { sql, values: params } = Prisma.sql(...(queryRaw.mock.calls[0] as [TemplateStringsArray, ...unknown[]]));
     expect(sql).toContain(`"notifyOrderZaloSource" IS DISTINCT FROM 'mss_opt_out'`);
     expect(sql).toMatch(/NOT EXISTS \(\s*SELECT 1 FROM reorder_reminders g\s+WHERE g\."userId" = o\."userId" AND g\."remindedAt" >= \?/);
     // Trần cách ngày lùi 1 giờ: lượt 10:00 ba ngày sau bắt đầu sớm vài mili giây vẫn không bị chặn.

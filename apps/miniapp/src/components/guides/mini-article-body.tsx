@@ -5,6 +5,7 @@ import { miniPathForWebHref } from '@tubutree/app-core/content/article-link';
 import { ARTICLE_TOC_CLOSE, ARTICLE_TOC_OPEN, ARTICLE_TOC_TITLE, shouldShowToc, withHeadingIds, type TocItem } from '@tubutree/app-core/content/article-toc';
 import { splitProductTokens } from '@tubutree/app-core/content/article-product-tokens';
 import { hideBrokenImage } from '@tubutree/app-core/image-fallback';
+import { isHiddenSubscriptionPath } from '../../utils/subscription-links';
 import { ProductCard } from '../ui/product-card';
 import '../../css/guides.css';
 
@@ -31,7 +32,7 @@ function renderNodes(nodes: readonly ArticleNode[], keyPrefix: string, onOpenPat
     if (n.tag === 'a') {
       // Mini không mở link ra ngoài và không có WebView: chỉ link nội bộ có route Mini tương ứng thành nút, còn lại là chữ thường.
       const mini = miniPathForWebHref(n.attrs.href ?? '');
-      if (mini === null) return <span key={key}>{children}</span>;
+      if (mini === null || isHiddenSubscriptionPath(mini)) return <span key={key}>{children}</span>;
       return (
         <button key={key} type="button" className="tubu-guide-link" onClick={() => onOpenPath(mini)}>
           {children}
@@ -90,10 +91,12 @@ export function MiniArticleBody({
   nodes,
   products,
   onOpenPath,
+  onOpenProduct,
 }: {
   nodes: readonly ArticleNode[];
   products: ReadonlyMap<string, ProductCardData>;
   onOpenPath: (miniPath: string) => void;
+  onOpenProduct?: (product: ProductCardData) => void;
 }) {
   const { nodes: withIds, toc } = withHeadingIds(nodes);
   return (
@@ -105,7 +108,7 @@ export function MiniArticleBody({
         if (!product) return null;
         return (
           <div key={i} className="tubu-guide-product">
-            <ProductCard product={product} variant="line" showWishlist={false} listSource="guide_article" />
+            <ProductCard product={product} variant="line" showWishlist={false} listSource="guide_article" onOpen={() => onOpenProduct?.(product)} />
           </div>
         );
       })}

@@ -1,19 +1,19 @@
 import Link from 'next/link';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { pdpLinkHubCopy, type PdpFaqItem, type PdpLinkItem } from '@tubutree/app-core/commerce/pdp-link-hub';
+import { categoryPath } from '@/lib/category-path';
 import { pdpSectionTitle } from './pdp-ui';
 
 const BODY_SM = 'text-[length:var(--type-body-sm-size)] leading-[var(--type-body-sm-lh)]';
 const LINK = `${BODY_SM} inline-flex min-h-11 items-center text-[color:var(--color-text-brand)] underline-offset-2 hover:underline`;
 
 const productHref = (slug: string) => `/san-pham/${encodeURIComponent(slug)}`;
-const categoryHref = (id: string) => `/san-pham?category=${encodeURIComponent(id)}`;
 
 export interface PdpLinkHubProps {
   /** Hỏi–đáp dựng từ dữ liệu trang (`pdpGeneratedFaq`); trang khai đúng các câu này trong JSON-LD FAQPage. */
   faq: PdpFaqItem[];
   /** Vệt danh mục (gốc → lá, mỗi mục một liên kết) và sản phẩm cùng danh mục; null khi sản phẩm không thuộc danh mục công khai nào. */
-  category: { trail: { id: string; name: string }[]; products: PdpLinkItem[] } | null;
+  category: { trail: { id: string; slug?: string; name: string }[]; products: PdpLinkItem[] } | null;
   /** Gói Refill đã ghép với chai này (`pdpRefillLink`); null khi chưa ghép, gói hết hàng hay gian hàng chưa nhận đơn. */
   refill: { slug: string; title: string; text: string } | null;
 }
@@ -64,7 +64,7 @@ export function PdpLinkHub({ faq, category, refill }: PdpLinkHubProps) {
                 {category.trail.map((c, i) => (
                   <span key={c.id} className="inline-flex items-center gap-x-1">
                     {i > 0 && <ChevronRight aria-hidden="true" className="h-3.5 w-3.5 flex-none text-[var(--color-text-tertiary)]" />}
-                    <Link href={categoryHref(c.id)} className={`${LINK} font-semibold`}>
+                    <Link href={categoryPath(c)} className={`${LINK} font-semibold`}>
                       {c.name}
                     </Link>
                   </span>

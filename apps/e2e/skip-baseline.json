@@ -1,9 +1,9 @@
 {
   "comment": "Mốc ca bỏ qua của lượt pw-web chính (pw-skip-gate.mjs record). Chỉ ghi mốc mới có chủ đích, kèm lý do ở waves/tubu/pw-web-bo-qua.md.",
-  "total": 1332,
+  "total": 1340,
   "byGroup": {
-    "a": 1162,
-    "b": 162,
+    "a": 1166,
+    "b": 166,
     "c": 8
   },
   "bySpec": {
@@ -39,6 +39,7 @@
     "dai-ly-zalo-webview.web.spec.ts": 6,
     "deadtap-sweep.web.spec.ts": 21,
     "eco-impact.web.spec.ts": 14,
+    "flower-occasion.web.spec.ts": 8,
     "game-album.web.spec.ts": 13,
     "game-arcade.web.spec.ts": 6,
     "game-kitchen-swap.web.spec.ts": 4,

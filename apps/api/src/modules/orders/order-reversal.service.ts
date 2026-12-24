@@ -12,7 +12,8 @@ import { applyPointsDelta } from '../loyalty/points-ledger';
 import { loadPointExpiryTxns, lotRecoverable, orderLotKey } from '../loyalty/loyalty-expiry.service';
 import { canRefundToBank, WALLET_DESTINATION, type RefundDestination } from './refund-destination';
 import { createBankRefund, endCustomerPayee, holdRefundForDeletedAccount, recordWalletRefund } from './refund-queue';
-import { creditWalletUnlessAnonymized } from '../wallet/wallet-anonymized-guard';
+import { isPartnerPrepaid } from './partner-prepaid';
+import { creditWalletUnlessAnonymized, isAnonymizedLocked } from '../wallet/wallet-anonymized-guard';
 import {
   commissionHolding,
   debitCommissionFromWallet,
@@ -66,6 +67,8 @@ export interface RefundOutcome {
   to: 'WALLET' | 'BANK' | 'END_CUSTOMER' | 'DELETED_ACCOUNT';
   /** Khoản chờ chuyển khoản vừa ghi (to = BANK). */
   refundId?: string;
+  /** Khoản chờ (to = BANK) chưa có nơi nhận: khách chọn ở chi tiết đơn, hoặc admin hỏi khách rồi chuyển. */
+  awaitingDestination?: boolean;
 }
 
 export interface ReversalResult {
@@ -236,6 +239,9 @@ export class OrderReversalService {
         data: { paymentStatus: 'REFUNDED' },
       });
       paidBeforeReversal = refunded.count === 1;
+      // Khách đã chuyển khoản trước cho đơn đối tác mà chưa chọn nơi nhận: không tự cộng Ví, ghi khoản chờ hoàn cho admin. Chủ đơn đã xoá tài
+      // khoản thì không còn ai chọn: đi nhánh cuối như mọi đơn (holdRefundForDeletedAccount).
+      const awaitingDestination = refunded.count === 1 && !opts.destination && isPartnerPrepaid(order) && !(await isAnonymizedLocked(tx, order.userId));
       if (refunded.count === 1 && order.paymentMethod === 'XU') {
         // Đơn XU tạo trước PD-3. Xu không ra tiền (Q-03a) nên không hoàn Ví, kể cả nhánh lên hộ (lên hộ
         // chưa từng nhận XU, place-order-for-customer.dto.ts).
@@ -253,17 +259,18 @@ export class OrderReversalService {
         const creditedUserId = await this.refundEndCustomer(tx, order, refundable);
         moneyRefunded = creditedUserId === order.userId && refundable > 0;
         if (refundable > 0) refund = { amount: refundable, to: 'END_CUSTOMER' };
-      } else if (refunded.count === 1 && destination.method === 'BANK' && canRefundToBank(order.paymentMethod) && refundable > 0) {
+      } else if (refunded.count === 1 && (awaitingDestination || destination.method === 'BANK') && canRefundToBank(order.paymentMethod) && refundable > 0) {
         // D2: khách chọn nhận về tài khoản ngân hàng — ghi khoản chờ admin chuyển tay (miễn phí, không tối thiểu).
         const row = await createBankRefund(tx, {
           order,
           kind: order.status === 'DELIVERED' ? 'RETURN' : 'CANCEL',
           refKey: opts.returnRequestId,
           amount: refundable,
-          bank: destination.bank,
+          bank: destination.method === 'BANK' ? destination.bank : null,
+          contactPhone: awaitingDestination ? order.guestPhone : null,
           reason: order.status === 'DELIVERED' ? 'RETURNED' : 'CANCELLED',
         });
-        refund = { amount: refundable, to: 'BANK', refundId: row.id };
+        refund = { amount: refundable, to: 'BANK', refundId: row.id, ...(awaitingDestination ? { awaitingDestination } : {}) };
       } else if (refunded.count === 1) {
         // Mặc định và mọi đơn trả bằng Ví: hoàn về Ví Tubu ngay.
         const returned = order.status === 'DELIVERED';

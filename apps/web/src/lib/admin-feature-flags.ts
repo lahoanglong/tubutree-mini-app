@@ -202,6 +202,16 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Khách chưa đăng nhập bấm mua lại bị đưa sang trang đăng nhập như trước. Món khách đã chọn vẫn nằm trong trình duyệt của họ và hiện lại khi bạn bật lại.',
   },
   {
+    key: 'web.guest_cart_reminder_enabled',
+    group: 'checkout',
+    label: 'Nhắc khách chưa đăng nhập về giỏ còn bỏ dở',
+    description:
+      'Trang chủ website: khách chưa đăng nhập có món thêm vào giỏ từ hơn 30 phút trước thấy một dòng thay cho dòng Quà khách mới: ảnh món, tổng tiền hiện tại, còn thiếu bao nhiêu để miễn phí giao, nút "Xem giỏ". Khách bấm ẩn thì 7 ngày không hiện lại. Cần bật cùng "Giỏ hàng cho khách chưa đăng nhập trên web". Mini App không đổi.',
+    fallback: false,
+    onWarning: 'Khách chưa đăng nhập còn giỏ cũ sẽ thấy dòng nhắc giỏ thay lời mời Quà khách mới ở Trang chủ. Mỗi lần họ mở Trang chủ là thêm yêu cầu lấy giá các món trong giỏ.',
+    offWarning: 'Dòng nhắc ẩn, Quà khách mới hiện lại như trước. Giỏ trong trình duyệt của khách giữ nguyên.',
+  },
+  {
     key: 'web.guest_checkout_enabled',
     group: 'checkout',
     label: 'Cho khách chưa đăng nhập đặt hàng bằng số điện thoại trên web',
@@ -209,6 +219,15 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     fallback: false,
     onWarning: 'Khách chưa đăng nhập trên web đặt được đơn ngay mà không cần tài khoản; nút Mua ngay đưa thẳng tới thanh toán. Đơn không tích Điểm Xanh và không dùng mã giảm giá.',
     offWarning: 'Khách chưa đăng nhập bấm đặt hàng bị mời đăng nhập như trước, nút Mua ngay dừng ở giỏ. Trang theo dõi và tra cứu đơn đặt không đăng nhập (/don) ngừng mở được với khách; đơn đã đặt vẫn nằm trong hệ thống, nhân viên xem như thường.',
+  },
+  {
+    key: 'checkout.partner_transfer_enabled',
+    group: 'checkout',
+    label: 'Chuyển khoản trước cho đơn hoa',
+    description: 'Đơn chỉ có hoa của La Vie Est Belle được chuyển khoản trước vào tài khoản Tubu (Mini App và web, cả khách chưa đăng nhập). Tiệm chỉ nhận đơn sau khi admin hoặc Kế toán bấm "Đã nhận tiền". Đơn có hàng từ nhiều nơi giao vẫn chỉ COD hoặc Ví. Trần COD không đổi.',
+    fallback: false,
+    onWarning: 'Cần người trực đối soát: tiền của đơn hoa không tự ghép, phải bấm "Đã nhận tiền" trước hạn (2 giờ trước khung giao; khách đặt sát giờ thì chỉ có 30 phút). Quá hạn 30 phút mà chưa bấm thì đơn tự huỷ, tiền đã về phải hoàn lại khách.',
+    offWarning: 'Đơn hoa mới chỉ còn COD hoặc Ví Tubu như trước. Đơn hoa đã đặt bằng chuyển khoản vẫn trả tiền, giao và hoàn bình thường.',
   },
   {
     key: 'web.nav_unified_back_enabled',
@@ -586,6 +605,15 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Nút về lại "Tạm hết hàng" màu xám và không gửi tin hàng về nữa. Đăng ký khách đã bấm vẫn được giữ, bật lại thì gửi tiếp.',
   },
   {
+    key: 'catalog.restock_guest_enabled',
+    group: 'display',
+    label: 'Khách chưa đăng nhập để lại số ở món hết hàng',
+    description: 'Trên web, khách chưa đăng nhập bấm "Báo tôi khi có hàng" thì để lại số điện thoại thay vì phải đăng nhập, và thấy tối đa 3 món tương tự còn hàng. Chỉ có tác dụng khi nút "Báo tôi khi có hàng" đang bật. Xem số người chờ ở Kế hoạch nhập hàng.',
+    fallback: false,
+    onWarning: 'Hệ thống CHƯA gửi tin nào tới số khách để lại. Chỉ bật khi đã chốt kênh gửi, vì khách được hứa một tin khi có hàng.',
+    offWarning: 'Khách chưa đăng nhập lại phải đăng nhập mới chờ được hàng. Số đã lưu không chuyển sang tài khoản nữa và tự xoá khi đủ 90 ngày.',
+  },
+  {
     key: 'config.cross_process_invalidate_enabled',
     group: 'ops',
     label: 'Đổi cấu hình có hiệu lực ngay ở mọi máy chủ API',
@@ -765,6 +793,16 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     fallback: false,
     onWarning: 'Mỗi đêm máy chủ tải thử vài nghìn link ảnh của đối tác trong vài phút. Không sửa dữ liệu sản phẩm nào.',
     offWarning: 'Ngừng quét đêm. Kết quả lượt quét gần nhất vẫn giữ, admin vẫn bấm "Quét ngay" được.',
+  },
+  {
+    key: 'catalog.merchant_feed_enabled',
+    group: 'ops',
+    label: 'Danh sách sản phẩm cho quảng cáo mua sắm',
+    description:
+      'Mở trang tubutree.com/feed/san-pham.xml theo khuôn Google Merchant (Meta đọc được): tên, giá, giá giảm, còn hàng, ảnh, thương hiệu. Chỉ hàng Tubu; không có khu Thực phẩm, khu Hoa, bia rượu, món thiếu ảnh hay giá.',
+    fallback: false,
+    onWarning: 'Ai có đường dẫn cũng xem được danh sách này. Google và Meta chỉ đọc sau khi bạn tự nộp đường dẫn vào tài khoản quảng cáo. Giá và tồn chậm tối đa khoảng 20 phút. Danh sách chưa có giá Giờ vàng, nên món đang Giờ vàng có thể bị Google từ chối vì lệch giá.',
+    offWarning: 'Trang trả 404 trong tối đa 15 phút. Nếu đã nộp cho Google hay Meta, quảng cáo mua sắm có thể ngừng.',
   },
   {
     key: 'commerce.freeship_booster_enabled',
@@ -1012,6 +1050,16 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Đăng bài như trước: chỉ cần đủ ảnh bìa, mô tả, chủ đề, sản phẩm và nội dung. Bài đã đăng không đổi.',
   },
   {
+    key: 'articles.places_enabled',
+    group: 'display',
+    label: 'Địa điểm trong bài Cẩm nang',
+    description:
+      'Quản trị có thêm bảng Địa điểm ở trang Cẩm nang. Gõ thẻ {{place:slug}} vào bài thì khách thấy tên, ghi chú, giờ mở cửa Tubu tự kiểm và nút mở Google Maps. Địa điểm quá hạn kiểm hiện ngày kiểm gần nhất. Không có điểm sao hay đánh giá của Google.',
+    fallback: false,
+    onWarning: 'Bài Cẩm nang có thẻ địa điểm sẽ hiện địa điểm đã kiểm với khách. Bài không có thẻ giữ nguyên.',
+    offWarning: 'Địa điểm biến khỏi mọi bài sau vài phút, thẻ trong bài không lộ ra. Dữ liệu địa điểm giữ nguyên.',
+  },
+  {
     key: 'articles.comments_enabled',
     group: 'reviews',
     label: 'Bình luận bài Cẩm nang',
@@ -1170,5 +1218,15 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     fallback: false,
     onWarning: 'Từ lần tải kế tiếp (bộ đệm 5 phút), khách mới mua một lần sẽ không còn thấy thẻ.',
     offWarning: 'Thẻ về như cũ: mời cả khách mới mua một lần.',
+  },
+  {
+    key: 'b2b.gifting_enabled',
+    group: 'display',
+    label: 'Trang Quà tặng doanh nghiệp',
+    description:
+      'Trang /qua-tang-doanh-nghiep (web) và Quà tặng doanh nghiệp (Mini App, mục Hỗ trợ ở Tài khoản): bảng chiết khấu theo số phần quà và form 3 ô (tên công ty, SĐT, số phần quà). Mức giảm theo cấu hình b2b.gifting_tiers. Yêu cầu vào tab Quà doanh nghiệp và báo admin trong ứng dụng.',
+    fallback: false,
+    onWarning: 'Lối vào hiện ở Tài khoản sau lần tải kế tiếp (bộ đệm khoảng 5 phút). Kiểm trước bảng chiết khấu: khách thấy đúng mức giảm đó.',
+    offWarning: 'Trang trả "không tìm thấy" sau khoảng 2 phút, lối vào ẩn, không nhận yêu cầu mới. Yêu cầu đã gửi vẫn còn ở tab Quà doanh nghiệp.',
   },
 ];

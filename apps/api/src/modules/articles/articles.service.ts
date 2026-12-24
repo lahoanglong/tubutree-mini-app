@@ -1,12 +1,16 @@
 import { suggestArticleLinks, type ArticleLinkSuggestion } from './article-link-suggest';
 import { articleLinksToProduct, productLinkNeedle } from './article-product-links';
 import { ArticleQualityService } from './article-quality.service';
+import { liveRedirects, redirectTargetId } from './article-redirects';
+import { pickRelated, type RelatedSignals } from './article-related';
 import { foldVi } from './article-seo-prompt';
+import { isPublicArticle, isScheduledArticle, publicArticleWhere } from './public-article';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import type { Article, Prisma } from '@prisma/client';
 import {
   ARTICLE_PRODUCTS_MAX,
   ARTICLE_SLUG_RE,
+  ARTICLE_UNVERIFIED_MARK,
   articleClaimReport,
   safeArticleUrl,
   sanitizeArticleHtml,
@@ -34,7 +38,7 @@ import {
  * Slug trùng đường dẫn con của API công khai (`GET /articles/public-slugs`, `/topics`, `/for-product`) hoặc thư mục tĩnh của trang web
  * (`/cam-nang/video`, `/cam-nang/chu-de`) thì bài không mở được: route tĩnh thắng route `[slug]`.
  */
-export const RESERVED_SLUGS: ReadonlySet<string> = new Set(['public-slugs', 'topics', 'for-product', 'video', 'chu-de']);
+export const RESERVED_SLUGS: ReadonlySet<string> = new Set(['public-slugs', 'public-redirects', 'topics', 'for-product', 'video', 'chu-de']);
 /** Sitemap đọc hết slug một lần; trần để một request không quét bảng vô hạn. */
 const SITEMAP_MAX = 5000;
 export const RELATED_ARTICLES = 3;
@@ -43,6 +47,8 @@ const LINK_ARTICLES_MAX = 300;
 const LINK_TOPICS_MAX = 100;
 const LINK_PRODUCTS_MAX = 2000;
 const LINK_PRODUCT_ORDER: Prisma.ProductOrderByWithRelationInput[] = [{ soldExternal: 'desc' }, { id: 'asc' }];
+/** Số bài mới nhất được chấm điểm cho "bài liên quan"; chặn để một lượt xem không đọc cả bảng khi kho bài lớn. */
+const RELATED_SCAN_MAX = 500;
 /** Số thẻ sản phẩm gợi ý tối đa cho bài chưa gắn sản phẩm. */
 const ARTICLE_SUGGEST_MAX = 3;
 
@@ -60,6 +66,14 @@ export interface ArticleListItem {
   publishedAt: string;
   updatedAt: string;
   topic: ArticleTopicRef | null;
+  /** Chỉ có mặt khi bài ẩn khỏi Google: web bỏ bài khỏi JSON-LD danh sách và khai robots noindex. */
+  noindex?: true;
+}
+
+/** Một chuyển hướng đang có hiệu lực: slug cũ sang slug hiện tại của bài đích (luôn một bước). */
+export interface ArticleRedirectRow {
+  from: string;
+  to: string;
 }
 
 export type ArticleFaqItem = { q: string; a: string };
@@ -81,11 +95,14 @@ const LIST_SELECT = {
   coverAlt: true,
   publishedAt: true,
   contentUpdatedAt: true,
+  noindex: true,
   topic: { select: { slug: true, name: true, isActive: true } },
 } satisfies Prisma.ArticleSelect;
 
+const TOPIC_INCLUDE = { topic: { select: { slug: true, name: true, isActive: true } } } satisfies Prisma.ArticleInclude;
+
 type ListRow = Prisma.ArticleGetPayload<{ select: typeof LIST_SELECT }>;
-/** Như LIST_SELECT kèm id (để bù "bài liên quan" không trùng); id không ra ngoài API vì toListItem chỉ chép các trường công khai. */
+/** Như LIST_SELECT kèm id (để xếp "bài liên quan" theo điểm); id không ra ngoài API vì toListItem chỉ chép các trường công khai. */
 const RELATED_SELECT = { ...LIST_SELECT, id: true } satisfies Prisma.ArticleSelect;
 
 const toListItem = (a: ListRow): ArticleListItem => ({
@@ -99,6 +116,7 @@ const toListItem = (a: ListRow): ArticleListItem => ({
   updatedAt: a.contentUpdatedAt.toISOString(),
   // Chủ đề đã tắt không có trang: không trả để khỏi link sang 404.
   topic: a.topic && a.topic.isActive ? { slug: a.topic.slug, name: a.topic.name } : null,
+  ...(a.noindex ? { noindex: true as const } : {}),
 });
 
 const prismaCode = (e: unknown): string | undefined => (typeof e === 'object' && e !== null ? (e as { code?: string }).code : undefined);
@@ -113,6 +131,7 @@ const FIELD_LABEL: Record<ArticleClaimProblem['field'], string> = {
   faq: 'Câu hỏi thường gặp',
   byline: 'Tên người viết',
   expert: 'Chuyên gia',
+  source: 'Nguồn tham khảo',
 };
 
 /** Lời báo cho admin: từng câu bị chặn kèm ô chứa nó. `action` là việc đang làm ("đăng", "gửi duyệt") để lời báo nói đúng nút vừa bấm. */
@@ -120,7 +139,11 @@ export function claimProblemsMessage(problems: readonly ArticleClaimProblem[], a
   const lines = problems.slice(0, 8).map((p) => `${FIELD_LABEL[p.field]}: "${p.sentence}"`);
   const more = problems.length > 8 ? ` (và ${problems.length - 8} câu khác)` : '';
   const again = action === 'đăng' ? 'đăng lại' : 'gửi lại';
-  return `Chưa ${action} được: có câu hứa chữa bệnh, diệt khuẩn hoặc so sánh tuyệt đối ("chữa", "điều trị", "tốt nhất", "cam kết"...). Sửa các câu sau rồi ${again}: ${lines.join('; ')}${more}.`;
+  const why = [
+    ...(problems.some((p) => p.reason === undefined) ? ['có câu hứa chữa bệnh, diệt khuẩn hoặc so sánh tuyệt đối ("chữa", "điều trị", "tốt nhất", "cam kết"...)'] : []),
+    ...(problems.some((p) => p.reason === 'unverified') ? [`còn dấu ${ARTICLE_UNVERIFIED_MARK} ở câu chưa có căn cứ`] : []),
+  ].join('; ');
+  return `Chưa ${action} được: ${why}. Sửa các câu sau rồi ${again}: ${lines.join('; ')}${more}.`;
 }
 
 export const ARTICLE_STALE_MESSAGE = 'Bài vừa được người khác sửa. Tải lại để xem bản mới rồi duyệt lại.';
@@ -135,6 +158,19 @@ function assertFreshVersion(cur: { updatedAt: Date }, expected: string | undefin
 
 /** Điều kiện ghi: có kiểm phiên bản thì khoá thêm `updatedAt` đã đọc, để người khác chen vào giữa lúc đọc và lúc ghi cũng thành 409 (Prisma P2025) thay vì bị đè. */
 const writeWhere = (id: string, cur: { updatedAt: Date }, expected: string | undefined) => (expected === undefined ? { id } : { id, updatedAt: cur.updatedAt });
+
+/** Hẹn xa hơn chừng này gần như chắc là gõ nhầm năm. */
+const SCHEDULE_MAX_MS = 366 * 24 * 60 * 60 * 1000;
+
+/** Giờ hẹn đăng phải ở tương lai. Khác video: giờ đã qua là lỗi 400 chứ không đăng ngay, vì gõ nhầm giờ mà bài lên liền thì không rút lại được. */
+function futureSchedule(raw: string, now: Date): Date {
+  const at = new Date(raw);
+  const ms = at.getTime() - now.getTime();
+  if (Number.isNaN(ms)) throw new BadRequestException('Giờ hẹn đăng không hợp lệ.');
+  if (ms <= 0) throw new BadRequestException('Giờ hẹn đã qua. Chọn giờ khác, hoặc bấm Đăng để đăng ngay.');
+  if (ms > SCHEDULE_MAX_MS) throw new BadRequestException('Chỉ hẹn được trong vòng 1 năm tới.');
+  return at;
+}
 
 /** Slug hợp lệ hoặc lỗi 400 có lời. */
 export function assertArticleSlug(slug: string): string {
@@ -187,8 +223,8 @@ export function normalizeFaq(faq: readonly ArticleFaqItem[] | undefined): Articl
 
 /** Nguồn tham khảo: link chỉ http(s) (không đường dẫn gốc, không scheme khác). */
 const httpUrlOrNull = (raw: string): string | null => {
-  const safe = safeArticleUrl(raw, 'src');
-  return safe && !safe.startsWith('/') ? safe : null;
+  const safe = safeArticleUrl(raw, 'href');
+  return safe && /^https?:/i.test(safe) ? safe : null;
 };
 
 /** Nguồn tham khảo 0–10: nhãn ≤ 120, link chỉ http(s). */
@@ -229,9 +265,11 @@ export function readSources(json: unknown): ArticleSourceItem[] {
 }
 
 /**
- * Bài "Cẩm nang" của web. Công khai chỉ thấy bài PUBLISHED (nháp và chờ duyệt đều 404). Thân bài luôn được làm sạch khi lưu (`sanitizeArticleHtml`).
- * Trạng thái chỉ đổi qua `submit` (STAFF/ADMIN), `publish` và `unpublish` (ADMIN): bài lên PUBLISHED khi đủ ô bắt buộc, không còn chữ mức CHẶN
- * và mọi chữ mức CẢNH BÁO đã được người duyệt xác nhận (`warnAck`).
+ * Bài "Cẩm nang" của web. Công khai chỉ thấy bài qua `publicArticleWhere` (nháp, chờ duyệt và bài hẹn giờ chưa tới đều 404). Thân bài luôn được làm sạch
+ * khi lưu (`sanitizeArticleHtml`). Trạng thái chỉ đổi qua `submit` (STAFF/ADMIN), `publish` và `unpublish` (ADMIN), trừ một ngoại lệ: sửa nội dung bài đang hẹn giờ
+ * đưa bài về chờ duyệt. Bài lên PUBLISHED khi đủ ô bắt buộc, không còn chữ mức CHẶN và mọi chữ mức CẢNH BÁO đã được người duyệt xác nhận (`warnAck`).
+ *
+ * Bài hẹn giờ là PUBLISHED với `scheduledAt` ở tương lai và `publishedAt = scheduledAt`, nên xếp theo `publishedAt` luôn đúng và tới giờ không cần cron đổi gì.
  */
 @Injectable()
 export class ArticlesService {
@@ -242,7 +280,7 @@ export class ArticlesService {
   ) {}
 
   async listPublished(page: number, limit: number, topicSlug?: string, search?: string) {
-    const where = { status: 'PUBLISHED', ...(topicSlug ? { topic: { slug: topicSlug } } : {}) } as const;
+    const where = { ...publicArticleWhere(new Date()), ...(topicSlug ? { topic: { slug: topicSlug } } : {}) };
     const tokens = foldVi(search ?? '').split(/\s+/).filter(Boolean);
     if (tokens.length > 0) return this.searchPublished(where, tokens, page, limit);
     const [rows, total] = await Promise.all([
@@ -276,9 +314,10 @@ export class ArticlesService {
     return paginated(hits.slice((page - 1) * limit, page * limit).map(toListItem), page, limit, hits.length);
   }
 
+  /** Bài ẩn khỏi Google không nộp sitemap. Viết bằng OR vì `not: true` của SQL loại luôn dòng NULL. */
   async publicSlugs(): Promise<ArticleSlugRow[]> {
     const rows = await this.prisma.article.findMany({
-      where: { status: 'PUBLISHED' },
+      where: { ...publicArticleWhere(new Date()), OR: [{ noindex: false }, { noindex: null }] },
       orderBy: [{ publishedAt: 'desc' }, { id: 'desc' }],
       take: SITEMAP_MAX,
       select: { slug: true, contentUpdatedAt: true },
@@ -287,27 +326,47 @@ export class ArticlesService {
   }
 
   /**
-   * "Bài liên quan" cuối bài: tối đa 3 bài ĐÃ ĐĂNG, bài cùng chủ đề đứng trước (mới nhất trước); thiếu thì bù bằng bài mới nhất khác (không trùng, không phải chính bài này).
-   * Bài không có chủ đề thì chỉ lấy mới nhất như trước.
+   * Chuyển hướng đang có hiệu lực: bài đích đang đăng (đích bị gỡ thì link cũ 404 như chính đích, không 301 vào trang 404) và không bài đang đăng nào dùng slug cũ
+   * (script nhập bài ghi thẳng DB có thể đăng lại một slug đã chuyển hướng: bài thật thắng).
    */
-  private async relatedArticles(articleId: string, topicId: string | null) {
-    const order = [{ publishedAt: 'desc' as const }, { id: 'desc' as const }];
-    const sameTopic = topicId
-      ? await this.prisma.article.findMany({ where: { status: 'PUBLISHED', id: { not: articleId }, topicId }, orderBy: order, take: RELATED_ARTICLES, select: RELATED_SELECT })
-      : [];
-    if (sameTopic.length >= RELATED_ARTICLES) return sameTopic;
-    const exclude = [articleId, ...sameTopic.map((r) => r.id)];
-    const idFilter = sameTopic.length === 0 ? { not: articleId } : { notIn: exclude };
-    const fill = await this.prisma.article.findMany({ where: { status: 'PUBLISHED', id: idFilter }, orderBy: order, take: RELATED_ARTICLES - sameTopic.length, select: RELATED_SELECT });
-    return [...sameTopic, ...fill];
+  publicRedirects(): Promise<ArticleRedirectRow[]> {
+    return liveRedirects(this.prisma, new Date());
   }
 
-  /** Bài đã đăng + thẻ sản phẩm gắn kèm (sản phẩm ngừng bán tự rơi) + vài bài mới nhất khác. Không có hoặc chưa đăng: 404. */
+  /** Bài mà một slug cũ đang dẫn tới. */
+  private async redirectedArticle(slug: string, now: Date) {
+    const id = await redirectTargetId(this.prisma, slug, now);
+    return id ? this.prisma.article.findFirst({ where: { ...publicArticleWhere(now), id }, include: TOPIC_INCLUDE }) : null;
+  }
+
+  /**
+   * "Bài liên quan" cuối bài: tối đa 3 bài ĐÃ ĐĂNG đạt điểm liên quan tối thiểu (`pickRelated`). Ít bài gần nghĩa thì trả ít hơn 3, kể cả rỗng: không bù bài lạ.
+   * Lần đọc đầu chỉ lấy vài cột ngắn để chấm điểm; mô tả, ảnh và chủ đề chỉ đọc cho các bài được chọn.
+   */
+  private async relatedArticles(a: RelatedSignals & { id: string; topic: { slug: string; name: string } | null }) {
+    const shown = publicArticleWhere(new Date());
+    const candidates = await this.prisma.article.findMany({
+      where: { ...shown, id: { not: a.id } },
+      orderBy: [{ publishedAt: 'desc' }, { id: 'desc' }],
+      take: RELATED_SCAN_MAX,
+      select: { id: true, title: true, focusKeyword: true, topicId: true, productIds: true },
+    });
+    const ids = pickRelated(a, a.topic, candidates, RELATED_ARTICLES).map((c) => c.id);
+    if (ids.length === 0) return [];
+    const rows = await this.prisma.article.findMany({ where: { ...shown, id: { in: ids } }, select: RELATED_SELECT });
+    return ids.flatMap((id) => rows.find((r) => r.id === id) ?? []);
+  }
+
+  /**
+   * Bài đã đăng + thẻ sản phẩm gắn kèm (sản phẩm ngừng bán tự rơi) + bài liên quan. Slug cũ của bài đã gộp hay đổi slug trả bài đích (`slug` trong thân là
+   * slug mới): Mini App đã phát hành mở link cũ ra đúng bài, web so slug để chuyển hướng. Không có hoặc chưa đăng: 404.
+   */
   async getPublished(slug: string) {
-    const a = await this.prisma.article.findFirst({ where: { slug, status: 'PUBLISHED' }, include: { topic: { select: { slug: true, name: true, isActive: true } } } });
-    if (!a || a.status !== 'PUBLISHED') throw new NotFoundException('Không tìm thấy bài viết');
+    const now = new Date();
+    const a = (await this.prisma.article.findFirst({ where: { slug, ...publicArticleWhere(now) }, include: TOPIC_INCLUDE })) ?? (await this.redirectedArticle(slug, now));
+    if (!a || !isPublicArticle(a, now)) throw new NotFoundException('Không tìm thấy bài viết');
     const attachedIds = a.productIds.slice(0, ARTICLE_PRODUCTS_MAX);
-    const [attached, related] = await Promise.all([attachedIds.length > 0 ? this.catalog.cardsByIds(attachedIds) : Promise.resolve([]), this.relatedArticles(a.id, a.topicId)]);
+    const [attached, related] = await Promise.all([attachedIds.length > 0 ? this.catalog.cardsByIds(attachedIds) : Promise.resolve([]), this.relatedArticles(a)]);
     // Bài chưa gắn sản phẩm nào (biên tập chưa chọn) mà có từ khoá chính thì gợi ý theo từ khoá: khách đọc về một nhu cầu thấy ngay món đúng nhu cầu đó.
     const suggested = attachedIds.length === 0 ? await this.suggestProducts(a.focusKeyword) : [];
     return {
@@ -349,7 +408,7 @@ export class ArticlesService {
     const product = await this.prisma.product.findFirst({ where: channelProductWhere({ slug: productSlug, ...PUBLIC_PRODUCT_WHERE }), select: { id: true } });
     if (!product) return [];
     const rows = await this.prisma.article.findMany({
-      where: { status: 'PUBLISHED', OR: [{ productIds: { has: product.id } }, { bodyHtml: { contains: productLinkNeedle(productSlug) } }] },
+      where: { ...publicArticleWhere(new Date()), OR: [{ productIds: { has: product.id } }, { bodyHtml: { contains: productLinkNeedle(productSlug) } }] },
       orderBy: [{ publishedAt: 'desc' }, { id: 'desc' }],
       // Lấy dư: một số dòng chỉ khớp LIKE thô (slug dài hơn cùng tiền tố) sẽ bị loại ở bước kiểm lại.
       take: RELATED_ARTICLES * 4,
@@ -363,7 +422,7 @@ export class ArticlesService {
   adminList() {
     return this.prisma.article.findMany({
       orderBy: [{ updatedAt: 'desc' }],
-      select: { id: true, slug: true, title: true, status: true, topicId: true, publishedAt: true, contentUpdatedAt: true, updatedAt: true, coverImage: true },
+      select: { id: true, slug: true, title: true, status: true, topicId: true, scheduledAt: true, publishedAt: true, contentUpdatedAt: true, updatedAt: true, coverImage: true, noindex: true },
       take: 500,
     });
   }
@@ -383,10 +442,11 @@ export class ArticlesService {
     const a = await this.prisma.article.findUnique({ where: { id }, select: { ...select, productIds: true } });
     if (!a) throw new NotFoundException('Không tìm thấy bài viết');
     const shelf = await this.catalog.generalShelfWhere();
+    const shown = publicArticleWhere(new Date());
     const [others, topics, names, sellable] = await Promise.all([
-      this.prisma.article.findMany({ where: { status: 'PUBLISHED', id: { not: id } }, orderBy: [{ publishedAt: 'desc' }, { id: 'desc' }], take: LINK_ARTICLES_MAX, select }),
+      this.prisma.article.findMany({ where: { ...shown, id: { not: id } }, orderBy: [{ publishedAt: 'desc' }, { id: 'desc' }], take: LINK_ARTICLES_MAX, select }),
       this.prisma.articleTopic.findMany({
-        where: { isActive: true, articles: { some: { status: 'PUBLISHED' } } },
+        where: { isActive: true, articles: { some: shown } },
         orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
         take: LINK_TOPICS_MAX,
         select: { slug: true, name: true },
@@ -427,7 +487,9 @@ export class ArticlesService {
       bylineName: dto.bylineName?.trim() || ARTICLE_BYLINE_DEFAULT,
       expertName: dto.expertName?.trim() || null,
       expertTitle: dto.expertTitle?.trim() || null,
+      noindex: dto.noindex ?? false,
     };
+    await this.assertSlugNotRedirecting(data.slug);
     try {
       const a = await this.prisma.article.create({
         data: { ...data, status: 'DRAFT', publishedAt: null, createdById: adminId, updatedById: adminId },
@@ -459,9 +521,15 @@ export class ArticlesService {
       bylineName: dto.bylineName !== undefined ? dto.bylineName.trim() || ARTICLE_BYLINE_DEFAULT : cur.bylineName,
       expertName: dto.expertName !== undefined ? dto.expertName?.trim() || null : cur.expertName,
       expertTitle: dto.expertTitle !== undefined ? dto.expertTitle?.trim() || null : cur.expertTitle,
+      noindex: dto.noindex ?? cur.noindex ?? false,
     };
-    const warnAck = cur.status === 'PUBLISHED' ? this.assertStillPublishable(next, [...cur.warnAck, ...(dto.warnAck ?? [])]) : undefined;
+    const now = new Date();
+    const scheduled = isScheduledArticle(cur, now);
+    const slugChanged = next.slug !== cur.slug;
+    if (slugChanged) await this.assertSlugNotRedirecting(next.slug, id, isPublicArticle(cur, now));
+    const warnAck = cur.status === 'PUBLISHED' && !scheduled ? this.assertStillPublishable(next, [...cur.warnAck, ...(dto.warnAck ?? [])]) : undefined;
     const contentChanged =
+      next.slug !== cur.slug ||
       next.title !== cur.title ||
       next.description !== cur.description ||
       next.coverImage !== cur.coverImage ||
@@ -476,25 +544,118 @@ export class ArticlesService {
       JSON.stringify(next.sources) !== JSON.stringify(readSources(cur.sources));
     // Nhân viên sửa bài đang chờ duyệt thì bài thành nháp: ADMIN không được đăng bản sửa mà mình chưa đọc.
     const backToDraft = cur.status === 'IN_REVIEW' && role !== 'ADMIN';
-    // Kiểm "đã đăng" và `backToDraft` ở trên chỉ dựa vào status đọc lúc đầu: người khác đổi status xen giữa lúc đọc và lúc ghi (ADMIN đăng, ADMIN trả về nháp)
-    // thì nhân viên phải thua ngay trong lệnh ghi, không đè lên trạng thái mới.
-    const staffWhere = role !== 'ADMIN' ? { status: cur.status } : {};
+    // Bài hẹn giờ tự lên lúc không ai nhìn: bản duyệt chỉ có giá trị với đúng nội dung lúc duyệt, sửa là rời lịch và chờ duyệt lại (kể cả ADMIN sửa).
+    const leavesSchedule = scheduled && (contentChanged || slugChanged);
+    // Mọi quyết định ở trên dựa vào status và giờ hẹn đọc lúc đầu: người khác đổi xen giữa lúc đọc và lúc ghi (ADMIN đăng, hẹn giờ, trả về nháp) thì lần lưu này
+    // phải thua ngay trong lệnh ghi, không đè lên trạng thái mới hay lọt bản sửa vào bài vừa được hẹn giờ. Đổi slug ghi kèm chuyển hướng theo slug vừa đọc nên cũng
+    // phải thua khi người khác vừa đổi slug bài này.
+    const write = this.prisma.article.update({
+      where: { ...writeWhere(id, cur, dto.expectedUpdatedAt), status: cur.status, scheduledAt: cur.scheduledAt, ...(slugChanged ? { slug: cur.slug } : {}) },
+      data: {
+        ...next,
+        ...(warnAck ? { warnAck } : {}),
+        ...(backToDraft ? { status: 'DRAFT' as const } : {}),
+        ...(contentChanged ? { contentUpdatedAt: now } : {}),
+        ...(leavesSchedule ? { status: 'IN_REVIEW' as const, scheduledAt: null, publishedAt: null, warnAck: [], contentUpdatedAt: now } : {}),
+        updatedById: adminId,
+      },
+    });
     try {
-      const a = await this.prisma.article.update({
-        where: { ...writeWhere(id, cur, dto.expectedUpdatedAt), ...staffWhere },
-        data: {
-          ...next,
-          ...(warnAck ? { warnAck } : {}),
-          ...(backToDraft ? { status: 'DRAFT' as const } : {}),
-          ...(contentChanged ? { contentUpdatedAt: new Date() } : {}),
-          updatedById: adminId,
-        },
-      });
+      const a = slugChanged ? (await this.prisma.$transaction([write, ...this.settleReturn(cur, now), ...this.slugRedirectWrites(cur, next.slug, adminId, now)]))[0] : await write;
       return this.withProductNames(a);
     } catch (e) {
-      if (isP2025(e) && (dto.expectedUpdatedAt !== undefined || role !== 'ADMIN')) throw new ConflictException(ARTICLE_STALE_MESSAGE);
+      if (isP2025(e)) throw new ConflictException(ARTICLE_STALE_MESSAGE);
       throw isP2002(e) ? new ConflictException('Slug này đã có bài khác dùng.') : e;
     }
+  }
+
+  /**
+   * Slug đang dẫn sang bài khác thì không cấp cho bài này: link cũ của khách sẽ mở nhầm bài. Slug cũ của chính bài này thì lấy lại được, kể cả dòng còn ghi bài đích
+   * của lần gộp trước khi bài đã hiện lại theo lịch (`ownShown`).
+   */
+  private async assertSlugNotRedirecting(slug: string, ownId?: string, ownShown = false): Promise<void> {
+    const r = await this.prisma.articleRedirect.findUnique({ where: { fromSlug: slug }, select: { articleId: true, ownerId: true, article: { select: { title: true } } } });
+    if (!r) return;
+    // Bài từng dùng slug này đã hiện lại theo lịch thì link đang mở ra nó, dù dòng còn ghi bài đích cũ: bài đích cũ cũng không được lấy.
+    const owner = r.ownerId && r.ownerId !== ownId ? await this.prisma.article.findFirst({ where: { ...publicArticleWhere(new Date()), id: r.ownerId }, select: { title: true } }) : null;
+    if (!owner && (r.articleId === ownId || (ownShown && r.ownerId === ownId))) return;
+    throw new ConflictException(`Đường dẫn này đang chuyển sang bài "${(owner ?? r.article).title}". Chọn đường dẫn khác.`);
+  }
+
+  /** Bài hiện ra: slug của nó là bài thật nên thôi dẫn sang bài khác, các slug cũ hơn của chính nó cũng quay về. */
+  private returnSlugs(db: Pick<PrismaService, 'articleRedirect'>, a: { id: string; slug: string }): Prisma.PrismaPromise<unknown>[] {
+    return [db.articleRedirect.deleteMany({ where: { fromSlug: a.slug } }), db.articleRedirect.updateMany({ where: { ownerId: a.id }, data: { articleId: a.id } })];
+  }
+
+  /**
+   * Hẹn giờ thì chưa đụng đích của slug nào: khách vẫn được dẫn như trước cho tới lúc bài hiện. Hẹn giờ thay ngày đăng đầu bằng mốc hẹn, nên bài từng hiện phải
+   * để lại một dòng ghi slug khách đã biết; thiếu nó thì huỷ hẹn rồi đổi slug là link cũ mất hẳn. Dòng đã có (bài đã gộp) thì giữ nguyên.
+   */
+  private keepOldLink(cur: Article, now: Date, userId: string): Prisma.PrismaPromise<unknown>[] {
+    if (cur.publishedAt === null || isScheduledArticle(cur, now)) return [];
+    const row = { fromSlug: cur.slug, articleId: cur.id, ownerId: cur.id, createdById: userId };
+    return [this.prisma.articleRedirect.upsert({ where: { fromSlug: cur.slug }, create: row, update: {} })];
+  }
+
+  /**
+   * Bài hiện ra theo lịch thì chưa lệnh nào ghi việc slug quay về (`redirectTargetId` tính lúc đọc). Trước khi gỡ, gộp hay đổi slug bài đó phải ghi lại,
+   * kẻo bài vừa thôi hiện là link cũ nhảy về bài đích của lần gộp trước.
+   */
+  private settleReturn(cur: Article, now: Date) {
+    return cur.scheduledAt && isPublicArticle(cur, now) ? this.returnSlugs(this.prisma, cur) : [];
+  }
+
+  /**
+   * Lệnh ghi đi kèm một lần đổi slug: slug mới không còn là slug cũ của ai; slug vừa bỏ của bài từng hiện dẫn về chính bài này. Bài nháp đã gộp sang bài khác thì giữ
+   * đích của lần gộp (update rỗng). Bài đang hẹn giờ: khách chưa thấy slug này nên không giữ chỗ.
+   */
+  private slugRedirectWrites(cur: Article, nextSlug: string, userId: string, now: Date) {
+    // Không có ngày đăng thì không ghi lại được slug vừa bỏ, nên cũng không xoá gì: quay về slug khách đã biết rồi đi tiếp mà đã xoá là mất link cũ. Lúc bài hiện
+    // thì bài thật thắng dòng trỏ về chính nó.
+    if (cur.publishedAt === null || isScheduledArticle(cur, now)) return [];
+    // Chỉ xoá dòng của chính bài này: người khác vừa rời `nextSlug` xen giữa lúc kiểm và lúc ghi thì không mất chuyển hướng của họ.
+    const drop = this.prisma.articleRedirect.deleteMany({ where: { fromSlug: nextSlug, articleId: cur.id } });
+    return [
+      drop,
+      this.prisma.articleRedirect.upsert({
+        where: { fromSlug: cur.slug },
+        create: { fromSlug: cur.slug, articleId: cur.id, ownerId: cur.id, createdById: userId },
+        update: isPublicArticle(cur, now) ? { articleId: cur.id, ownerId: cur.id, createdById: userId } : {},
+      }),
+    ];
+  }
+
+  /**
+   * Gộp bài vào bài khác: bài này về nháp (bình luận, số liệu giữ nguyên ở nó), slug của nó và mọi slug đang dẫn về nó sang thẳng bài đích. Đăng lại bài này là hoàn
+   * tác: mọi slug từng là của nó (`ownerId`) quay về. Khoá hai dòng theo thứ tự id nên hai lần gộp ngược chiều cùng lúc không thể cùng thành (sẽ mất cả hai bài).
+   */
+  async merge(id: string, targetId: string, adminId: string) {
+    if (id === targetId) throw new BadRequestException('Không gộp bài vào chính nó được.');
+    const a = await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "id" FROM "articles" WHERE "id" IN (${id}, ${targetId}) ORDER BY "id" FOR UPDATE`;
+      const [source, target] = await Promise.all([
+        tx.article.findUnique({ where: { id }, select: { id: true, slug: true, status: true, scheduledAt: true, publishedAt: true } }),
+        tx.article.findUnique({ where: { id: targetId }, select: { slug: true, status: true, scheduledAt: true } }),
+      ]);
+      const now = new Date();
+      if (!source) throw new NotFoundException('Không tìm thấy bài viết');
+      if (!target) throw new NotFoundException('Không tìm thấy bài đích');
+      if (!isPublicArticle(target, now)) throw new BadRequestException('Bài đích phải đang đăng. Đăng bài đích trước rồi gộp.');
+      // Bài đang hẹn mang `publishedAt` là mốc tương lai; huỷ hẹn thì về NULL. Bài từng hiện mà hẹn lại vẫn nhận ra được nhờ dòng chuyển hướng của chính nó.
+      const pending = isScheduledArticle(source, now);
+      const onceShown = (source.publishedAt !== null && !pending) || (await tx.articleRedirect.count({ where: { ownerId: id } })) > 0;
+      if (!onceShown) throw new BadRequestException('Bài này chưa từng đăng nên không có link cũ để chuyển.');
+      if (source.scheduledAt && !pending) for (const write of this.returnSlugs(tx, source)) await write;
+      await tx.articleRedirect.deleteMany({ where: { fromSlug: target.slug } });
+      await tx.articleRedirect.updateMany({ where: { articleId: id }, data: { articleId: targetId } });
+      await tx.articleRedirect.upsert({
+        where: { fromSlug: source.slug },
+        create: { fromSlug: source.slug, articleId: targetId, ownerId: id, createdById: adminId },
+        update: { articleId: targetId, ownerId: id, createdById: adminId },
+      });
+      return tx.article.update({ where: { id }, data: { status: 'DRAFT', scheduledAt: null, ...(pending ? { publishedAt: null, contentUpdatedAt: now } : {}), updatedById: adminId } });
+    });
+    return this.withProductNames(a);
   }
 
   /**
@@ -508,19 +669,31 @@ export class ArticlesService {
     if (cur.bodyHtml.trim() === '') throw new BadRequestException('Bài chưa có nội dung nên chưa gửi duyệt được.');
     const { block } = articleClaimReport(claimInput(cur));
     if (block.length > 0) throw new BadRequestException(claimProblemsMessage(block, 'gửi duyệt'));
-    const a = await this.prisma.article.update({ where: { id }, data: { status: 'IN_REVIEW', updatedById: userId } });
-    return this.withProductNames(a);
+    try {
+      // ADMIN đăng hoặc hẹn giờ xen giữa lúc đọc và lúc ghi thì lần gửi duyệt này thua, không kéo bài về chờ duyệt.
+      return await this.withProductNames(await this.prisma.article.update({ where: { id, status: cur.status }, data: { status: 'IN_REVIEW', updatedById: userId } }));
+    } catch (e) {
+      if (isP2025(e)) throw new ConflictException(ARTICLE_STALE_MESSAGE);
+      throw e;
+    }
   }
 
   /**
    * Đăng bài (hoặc đăng lại để xác nhận thêm chữ cảnh báo): đủ ô bắt buộc, không còn chữ CHẶN, mọi chữ CẢNH BÁO nằm trong `warnAck`.
    * Người bấm là người duyệt. `contentUpdatedAt` không đổi: đăng không phải là sửa nội dung. Gửi `expectedUpdatedAt` thì chỉ đăng đúng bản người duyệt đã đọc:
    * bài đã bị sửa từ lúc đó là 409, kiểm trước mọi lỗi khác vì lời báo thiếu ô của bản cũ không còn đúng.
+   *
+   * Gửi `scheduledAt` (mốc tương lai) là hẹn giờ, hoặc đổi giờ của bài đang hẹn: qua đúng các kiểm tra trên NGAY LÚC HẸN, khách chỉ thấy bài từ mốc đó và thấy mốc đó
+   * là ngày đăng. Đổi giờ dùng lại xác nhận chữ cảnh báo đã lưu vì nội dung chưa đổi từ lúc duyệt. Không gửi `scheduledAt` trên bài đang hẹn thì giữ lịch cũ.
    */
-  async publish(id: string, adminId: string, warnAck: readonly string[] = [], expectedUpdatedAt?: string) {
+  async publish(id: string, adminId: string, warnAck: readonly string[] = [], expectedUpdatedAt?: string, scheduledAt?: string) {
     const cur = await this.prisma.article.findUnique({ where: { id } });
     if (!cur) throw new NotFoundException('Không tìm thấy bài viết');
     assertFreshVersion(cur, expectedUpdatedAt);
+    const now = new Date();
+    const at = scheduledAt === undefined ? null : futureSchedule(scheduledAt, now);
+    const scheduled = isScheduledArticle(cur, now);
+    if (at && isPublicArticle(cur, now)) throw new BadRequestException('Bài đang hiện với khách nên không hẹn giờ được. Gỡ bài về nháp trước nếu muốn đăng lại sau.');
     const missing: string[] = [];
     if (!cur.coverImage) missing.push('ảnh bìa');
     if (cur.description.trim() === '') missing.push('mô tả');
@@ -531,27 +704,30 @@ export class ArticlesService {
 
     const report = articleClaimReport(claimInput(cur));
     if (report.block.length > 0) throw new BadRequestException(claimProblemsMessage(report.block));
-    const acked = new Set(warnAck.map(lowerTrim));
+    const acked = new Set([...warnAck, ...(scheduled ? cur.warnAck : [])].map(lowerTrim));
     const unacked = report.warn.filter((w) => !acked.has(w));
     if (unacked.length > 0) throw new BadRequestException(`Còn chữ cần xác nhận: ${unacked.join(', ')}`);
-    const qualityAck = await this.assertQuality(cur, acked);
+    const qualityAck = await this.assertQuality(cur, acked, now);
 
-    const now = new Date();
     try {
-      const a = await this.prisma.article.update({
-        // Chữ chặn/cảnh báo ở trên kiểm theo bản vừa đọc: status đã đổi xen giữa (nhân viên sửa bài chờ duyệt về nháp) thì không đăng đè.
-        where: { ...writeWhere(id, cur, expectedUpdatedAt), status: cur.status },
-        data: {
-          status: 'PUBLISHED',
-          publishedAt: cur.publishedAt ?? now,
-          // Nháp soạn từ hôm trước rồi mới đăng: ngày sửa không được trước ngày đăng (dateModified, lastmod sitemap).
-          ...(cur.publishedAt ? {} : { contentUpdatedAt: now }),
-          reviewedById: adminId,
-          reviewedAt: now,
-          warnAck: [...report.warn, ...qualityAck],
-          updatedById: adminId,
-        },
-      });
+      const [a] = await this.prisma.$transaction([
+        this.prisma.article.update({
+          // Chữ chặn/cảnh báo ở trên kiểm theo bản vừa đọc: status đã đổi xen giữa (nhân viên sửa bài chờ duyệt về nháp) thì không đăng đè.
+          where: { ...writeWhere(id, cur, expectedUpdatedAt), status: cur.status, slug: cur.slug },
+          data: {
+            status: 'PUBLISHED',
+            publishedAt: at ?? cur.publishedAt ?? now,
+            ...(at ? { scheduledAt: at } : scheduled ? {} : { scheduledAt: null }),
+            // Nháp soạn từ hôm trước rồi mới đăng: ngày sửa không được trước ngày đăng (dateModified, lastmod sitemap).
+            ...(at ? { contentUpdatedAt: at } : cur.publishedAt ? {} : { contentUpdatedAt: now }),
+            reviewedById: adminId,
+            reviewedAt: now,
+            warnAck: [...report.warn, ...qualityAck],
+            updatedById: adminId,
+          },
+        }),
+        ...(at || scheduled ? this.keepOldLink(cur, now, adminId) : this.returnSlugs(this.prisma, cur)),
+      ]);
       return this.withProductNames(a);
     } catch (e) {
       if (isP2025(e)) throw new ConflictException(ARTICLE_STALE_MESSAGE);
@@ -559,9 +735,9 @@ export class ArticlesService {
     }
   }
 
-  /** Cổng chất lượng lúc đăng: trả các mã cảnh báo đã xác nhận để lưu cùng `warnAck`. Cờ tắt hoặc bài đang đăng sẵn thì không kiểm. */
-  private async assertQuality(cur: Article, acked: ReadonlySet<string>): Promise<string[]> {
-    if (cur.status === 'PUBLISHED' || !(await this.quality.isEnabled())) return [];
+  /** Cổng chất lượng lúc đăng: trả các mã cảnh báo đã xác nhận để lưu cùng `warnAck`. Cờ tắt hoặc bài đang hiện sẵn thì không kiểm; bài đang hẹn giờ vẫn kiểm. */
+  private async assertQuality(cur: Article, acked: ReadonlySet<string>, now: Date): Promise<string[]> {
+    if (isPublicArticle(cur, now) || !(await this.quality.isEnabled())) return [];
     const { block, warn } = await this.quality.report({ ...cur, faq: readFaq(cur.faq), sources: readSources(cur.sources) });
     if (block.length > 0) throw new BadRequestException(`Chưa đăng được. ${block.map((b) => b.message).join(' ')}`);
     const unacked = warn.filter((w) => !acked.has(lowerTrim(w.code)));
@@ -569,13 +745,30 @@ export class ArticlesService {
     return warn.map((w) => w.code);
   }
 
-  /** Gỡ về nháp (bài đang đăng) hoặc trả về nháp (bài chờ duyệt). Giữ ngày đăng đầu và người duyệt cũ để đăng lại không mất lịch sử. */
+  /**
+   * Gỡ về nháp (bài đang đăng), huỷ hẹn (bài hẹn giờ) hoặc trả về nháp (bài chờ duyệt). Giữ ngày đăng đầu và người duyệt cũ để đăng lại không mất lịch sử;
+   * riêng bài hẹn giờ chưa tới thì bỏ ngày đăng, vì mốc đó chưa từng xảy ra (bài từng đăng rồi mới hẹn lại thì ngày đầu đã được thay bằng mốc hẹn lúc hẹn).
+   */
   async unpublish(id: string, adminId: string) {
     const cur = await this.prisma.article.findUnique({ where: { id } });
     if (!cur) throw new NotFoundException('Không tìm thấy bài viết');
     if (cur.status === 'DRAFT') throw new BadRequestException('Bài đang là bản nháp.');
-    const a = await this.prisma.article.update({ where: { id }, data: { status: 'DRAFT', updatedById: adminId } });
-    return this.withProductNames(a);
+    const now = new Date();
+    const neverShown = isScheduledArticle(cur, now) ? { publishedAt: null, contentUpdatedAt: now } : {};
+    try {
+      const [a] = await this.prisma.$transaction([
+        // `settleReturn` ghi theo slug và lịch vừa đọc: người khác gộp hay đổi slug xen giữa thì lần gỡ này thua, không xoá chuyển hướng họ vừa ghi.
+        this.prisma.article.update({
+          where: { id, status: cur.status, slug: cur.slug, scheduledAt: cur.scheduledAt },
+          data: { status: 'DRAFT', scheduledAt: null, ...neverShown, updatedById: adminId },
+        }),
+        ...this.settleReturn(cur, now),
+      ]);
+      return this.withProductNames(a);
+    } catch (e) {
+      if (isP2025(e)) throw new ConflictException(ARTICLE_STALE_MESSAGE);
+      throw e;
+    }
   }
 
   /** Báo cáo chữ lúc đang soạn (không ghi gì): câu bị chặn theo ô, chữ cần xác nhận. */
@@ -619,8 +812,17 @@ export class ArticlesService {
     return wanted;
   }
 
-  /** Bản admin kèm tên sản phẩm gắn kèm và cờ đang bán, để form hiện tên thay vì mã. */
-  private async withProductNames(a: Article) {
+  /** Nơi link của một bài chưa đăng đang dẫn tới (bài đã gộp); `live` false khi bài đích đang bị gỡ nên link cũ tạm 404. */
+  private async redirectTo(a: Article) {
+    const now = new Date();
+    if (isPublicArticle(a, now)) return null;
+    const r = await this.prisma.articleRedirect.findUnique({ where: { fromSlug: a.slug }, select: { articleId: true, article: { select: { slug: true, title: true, status: true, scheduledAt: true } } } });
+    return r && r.articleId !== a.id ? { slug: r.article.slug, title: r.article.title, live: isPublicArticle(r.article, now) } : null;
+  }
+
+  /** Bản admin kèm nơi link đang dẫn tới, tên sản phẩm gắn kèm và cờ đang bán, để form hiện tên thay vì mã. */
+  private async withProductNames(row: Article) {
+    const a = { ...row, redirectTo: await this.redirectTo(row) };
     if (a.productIds.length === 0) return { ...a, products: [] };
     const [rows, live] = await Promise.all([
       this.prisma.product.findMany({ where: { id: { in: a.productIds } }, select: { id: true, name: true, slug: true } }),

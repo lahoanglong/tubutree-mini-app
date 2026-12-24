@@ -1381,6 +1381,42 @@ describe('SubscriptionsPanel: Mini App tắt đặt định kỳ (đơn của g�
     expect(screen.queryByRole('button', { name: 'Đặt kỳ này ngay' })).toBeNull();
   });
 
+  it('gói đã có vẫn huỷ được; không mời thêm gói để lên bậc giảm (Mini App không tạo gói được)', async () => {
+    mocks.getSubscriptions.mockResolvedValue([{ ...SUB, nextTier: { countNeeded: 2, discountPct: 0.15 } }]);
+    mocks.setSubscriptionStatus.mockResolvedValue({ ...SUB, status: 'CANCELLED' });
+    renderPanel();
+    await screen.findByTestId('subscription-cycle-actions');
+    expect(screen.queryByTestId('subscription-next-tier')).toBeNull();
+    expect(screen.queryByText(/Tự đặt lại món bạn hay dùng/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /^Huỷ/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Vẫn huỷ' }));
+    await waitFor(() => expect(mocks.setSubscriptionStatus).toHaveBeenCalledWith('s1', 'CANCELLED'));
+  });
+
+  it('gói đang tạm dừng: không có nút "Tiếp tục" và không có gợi ý bảo bấm nút đó; vẫn sửa và huỷ được', async () => {
+    mocks.getSubscriptions.mockResolvedValue(
+      ['customer', 'invalid_address', 'insufficient_wallet', 'cod_limit'].map((pausedReason, i) => ({ ...SUB, id: `s${i + 1}`, status: 'PAUSED' as const, pausedReason })),
+    );
+    mocks.setSubscriptionStatus.mockResolvedValue({ ...SUB, status: 'CANCELLED' });
+    renderPanel();
+    expect(await screen.findByText('Bạn đã tạm dừng gói này')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Tiếp tục' })).toBeNull();
+    expect(screen.queryByText(/Tiếp tục/)).toBeNull();
+    expect(screen.getAllByRole('button', { name: 'Sửa' })).toHaveLength(4);
+    fireEvent.click(screen.getAllByRole('button', { name: /^Huỷ/ })[0]!);
+    fireEvent.click(await screen.findByRole('button', { name: 'Vẫn huỷ' }));
+    await waitFor(() => expect(mocks.setSubscriptionStatus).toHaveBeenCalledWith('s1', 'CANCELLED'));
+  });
+
+  it('gói dừng vì món ngừng bán: gợi ý huỷ gói vẫn hiện; gói đang chạy vẫn tạm dừng được', async () => {
+    mocks.getSubscriptions.mockResolvedValue([{ ...SUB, id: 's1', status: 'PAUSED' as const, pausedReason: 'inactive_product' }, { ...SUB, id: 's2' }]);
+    mocks.setSubscriptionStatus.mockResolvedValue({ ...SUB, id: 's2', status: 'PAUSED' });
+    renderPanel();
+    expect(await screen.findByText('Gói không giao được nữa. Bạn huỷ gói rồi chọn món khác nhé.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Tạm dừng' }));
+    await waitFor(() => expect(mocks.setSubscriptionStatus).toHaveBeenCalledWith('s2', 'PAUSED'));
+  });
+
   it('chưa có gói: không hỏi gợi ý, không mời đặt định kỳ', async () => {
     mocks.getSubscriptions.mockResolvedValue([]);
     renderPanel();

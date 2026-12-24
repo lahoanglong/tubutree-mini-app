@@ -1,0 +1,50 @@
+import type { Prisma } from '@prisma/client';
+import { isChodeliProduct } from '@tubutree/shared-types';
+import { isAgeRestrictedName } from '../integrations/chodeli/chodeli-muaho-plan';
+import { PUBLIC_PRODUCT_WHERE } from './public-product';
+
+/** Cờ nguồn dữ liệu sản phẩm cho quảng cáo mua sắm (Google, Meta): `GET /products/merchant-feed` và trang web `/feed/san-pham.xml`. Tắt thì cả hai là 404. */
+export const MERCHANT_FEED_ENABLED_KEY = 'catalog.merchant_feed_enabled';
+
+/** Trần an toàn cho một lượt đọc cả danh mục; chạm trần thì service ghi log thay vì lặng lẽ cắt. */
+export const MERCHANT_FEED_MAX = 5_000;
+
+/**
+ * Hàng Tubu tự bán và tự giao. Hàng của mọi gian hàng (`storefrontId`), gồm khu Thực phẩm và khu Hoa, đứng ngoài. Món chỉ có ảnh minh hoạ cũng đứng
+ * ngoài: Google và Meta đòi ảnh của chính sản phẩm.
+ */
+export const MERCHANT_FEED_WHERE = {
+  ...PUBLIC_PRODUCT_WHERE,
+  fulfilment: 'TUBU',
+  storefrontId: null,
+  imageIllustrative: false,
+} satisfies Prisma.ProductWhereInput;
+
+/** Bia rượu theo tên món hoặc tên phân loại: cùng bộ nhận biết với Mua hộ Chợ Deli. */
+export const hasAgeRestrictedName = (names: readonly string[]): boolean => names.some(isAgeRestrictedName);
+
+/** Hàng khu Thực phẩm nhận theo nhãn hoặc SKU, cùng luật với giỏ và phí giao: dòng nhập thiếu `storefrontId` vẫn không lọt. */
+export const isFoodZoneProduct = (p: { brand: string; variations: readonly { sku: string }[] }): boolean =>
+  p.variations.some((v) => isChodeliProduct({ brand: p.brand, sku: v.sku }));
+
+export interface MerchantFeedVariation {
+  sku: string;
+  name: string;
+  retailPrice: number;
+  salePrice: number | null;
+  stock: number;
+  imageUrl: string | null;
+}
+
+/** Cùng tên và cùng giá trị với các trường của `GET /products/:slug`. */
+export interface MerchantFeedProduct {
+  id: string;
+  slug: string;
+  name: string;
+  brand: string;
+  shortDesc: string | null;
+  description: string;
+  thumbnail: string | null;
+  images: string[];
+  variations: MerchantFeedVariation[];
+}

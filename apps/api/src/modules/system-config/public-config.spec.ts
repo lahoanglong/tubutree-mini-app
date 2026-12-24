@@ -533,6 +533,18 @@ describe('buildPublicConfig — zoneCutoff (TB-84)', () => {
   });
 });
 
+describe('buildPublicConfig — zoneDaysOff', () => {
+  const withOff = (v: unknown) => buildPublicConfig({ get: jest.fn(async (key: string, fallback?: unknown) => (key === 'shipping.zone_days_off' ? v : fallback)) } as never);
+
+  it('mặc định rỗng hoặc cấu hình hỏng: không có khoá, phản hồi như trước', async () => {
+    for (const v of [null, 'x', { food: { dates: [], weekdays: [] }, flower: { dates: [], weekdays: [] } }]) expect(await withOff(v)).not.toHaveProperty('zoneDaysOff');
+  });
+
+  it('có ngày nghỉ: chỉ trả khu có ngày nghỉ, đã lọc phần tử hỏng', async () => {
+    expect((await withOff({ food: { dates: ['2027-01-01', 'x'], weekdays: [0] }, flower: { dates: [], weekdays: [] } })).zoneDaysOff).toEqual({ food: { dates: ['2027-01-01'], weekdays: [0] } });
+  });
+});
+
 describe('buildPublicConfig — reviewUploadSigned (client bỏ gọi ký khi tắt)', () => {
   const ENV = ['CLOUDINARY_CLOUD_NAME', 'CLOUDINARY_API_KEY', 'CLOUDINARY_API_SECRET', 'REVIEW_UPLOAD_SECRET'] as const;
   const saved: Record<string, string | undefined> = {};
@@ -581,6 +593,14 @@ describe('buildPublicConfig — articleCommentsEnabled (L12-20, articles.comment
     expect('articleCommentsEnabled' in (await build({ 'articles.comments_enabled': 'true' }))).toBe(false);
     expect('articleCommentsEnabled' in (await build({ 'articles.comments_enabled': 1 }))).toBe(false);
     expect((await build({ 'articles.comments_enabled': true })).articleCommentsEnabled).toBe(true);
+  });
+});
+
+describe('buildPublicConfig — articlePlacesEnabled (articles.places_enabled)', () => {
+  it('chỉ có khoá khi cờ là boolean true thật', async () => {
+    expect('articlePlacesEnabled' in (await build({}))).toBe(false);
+    for (const off of [false, 'true', 1]) expect('articlePlacesEnabled' in (await build({ 'articles.places_enabled': off }))).toBe(false);
+    expect((await build({ 'articles.places_enabled': true })).articlePlacesEnabled).toBe(true);
   });
 });
 
@@ -651,6 +671,25 @@ describe('buildPublicConfig — homePersonalFeedEnabled (home.personal_feed_enab
   });
   it('chỉ boolean true thật mới thêm khoá', async () => {
     expect((await build({ 'home.personal_feed_enabled': true })).homePersonalFeedEnabled).toBe(true);
+  });
+});
+
+describe('buildPublicConfig — b2bGifting (b2b.gifting_enabled)', () => {
+  const tiers = [{ minQty: 20, discountPct: 5 }, { minQty: 50, discountPct: 8 }, { minQty: 100, discountPct: 12 }, { minQty: 300, discountPct: 15 }];
+  it('tắt hay thiếu: không có khoá nào, kể cả khi bảng bậc đã có', async () => {
+    for (const v of [undefined, false, 'true', 1, null]) expect('b2bGifting' in (await build({ 'b2b.gifting_tiers': tiers, ...(v === undefined ? {} : { 'b2b.gifting_enabled': v }) }))).toBe(false);
+  });
+  it('chỉ boolean true thật mới thêm khoá, kèm bảng 5/8/12/15%', async () => {
+    expect((await build({ 'b2b.gifting_enabled': true })).b2bGifting).toEqual({ tiers });
+  });
+});
+
+describe('buildPublicConfig — guestCartReminderEnabled (web.guest_cart_reminder_enabled)', () => {
+  it('tắt hay thiếu: không có khoá nào (payload y như cũ)', async () => {
+    for (const v of [undefined, false, 'true', 1, null]) expect('guestCartReminderEnabled' in (await build(v === undefined ? {} : { 'web.guest_cart_reminder_enabled': v }))).toBe(false);
+  });
+  it('chỉ boolean true thật mới thêm khoá', async () => {
+    expect((await build({ 'web.guest_cart_reminder_enabled': true })).guestCartReminderEnabled).toBe(true);
   });
 });
 

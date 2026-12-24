@@ -190,6 +190,15 @@ describe('homeShortcutGrid (W47: MỘT lưới biểu tượng thay ba tầng th
     expect(ids(more)).toEqual(['rewards', 'coupons', 'community', 'gifts', 'earn', 'guides']);
   });
 
+  it('nền không cho đặt định kỳ (Mini App): không có ô Định kỳ ở cả lưới lẫn sheet "Thêm", lối kế tiếp lấp chỗ nên lưới vẫn đủ một hàng', () => {
+    const shown = homeShortcutGrid({ subscriptionReady: false });
+    expect(ids(shown.cells)).toEqual(['retail', 'garden', 'groupBuy']);
+    expect(ids(shown.more)).toEqual(['rewards', 'coupons', 'community', 'gifts', 'earn', 'guides']);
+    const noFlash = homeShortcutGrid({ subscriptionReady: false, flashLive: false });
+    expect(ids(noFlash.cells)).toEqual(['garden', 'groupBuy', 'rewards']);
+    expect(ids(noFlash.more)).toEqual(['coupons', 'community', 'gifts', 'earn', 'guides']);
+  });
+
   it('web bỏ lối tắt chưa có trang: lối đó không có cả ở lưới lẫn sheet "Thêm"', () => {
     const { cells, more } = homeShortcutGrid({ shortcutReady: (s) => s.id === 'coupons' || s.id === 'community' });
     expect(ids(cells)).toEqual(['retail', 'garden', 'groupBuy']);

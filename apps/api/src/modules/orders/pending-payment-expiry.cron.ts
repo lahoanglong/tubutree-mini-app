@@ -146,11 +146,25 @@ export class PendingPaymentExpiryCron {
               { pancakeAttention: null },
             ],
           },
-          select: { id: true, code: true, type: true, paymentMethod: true, checkoutGroup: true, shippingAddress: true, _count: { select: { paymentAttempts: true } } },
+          select: {
+            id: true,
+            code: true,
+            type: true,
+            paymentMethod: true,
+            fulfiller: true,
+            checkoutGroup: true,
+            shippingAddress: true,
+            _count: { select: { paymentAttempts: true } },
+          },
           orderBy: { paymentHoldUntil: 'asc' },
           take: BATCH_SIZE,
         });
-        return this.cancelRows(await this.withoutNotifiedCod(stale, now), () => 'Tự huỷ: quá hạn giữ hàng Giờ vàng chưa thanh toán', now);
+        // Đơn COD không dùng câu này: cancelRows ghi lý do riêng cho đơn chờ xác nhận trong Zalo.
+        return this.cancelRows(
+          await this.withoutNotifiedCod(stale, now),
+          (o) => (o.fulfiller === 'MERCHANT' ? 'Tự huỷ: quá hạn chuyển khoản trước giờ giao' : 'Tự huỷ: quá hạn giữ hàng Giờ vàng chưa thanh toán'),
+          now,
+        );
       });
       if (!run.acquired) { markCronSkipped('LOCKED'); return { skipped: 'LOCKED' as const }; }
       return run.value;
@@ -242,9 +256,11 @@ export class PendingPaymentExpiryCron {
   }
 
   /** Huỷ từng đơn qua đường huỷ chuẩn (guard onlyIfUnpaid); lỗi một đơn không chặn các đơn sau. */
-  private async cancelRows(
-    stale: readonly { id: string; code: string; type: string; paymentMethod: string; shippingAddress: unknown; _count?: { paymentAttempts: number } }[],
-    reasonOf: (o: { type: string }) => string,
+  private async cancelRows<
+    T extends { id: string; code: string; type: string; paymentMethod: string; shippingAddress: unknown; _count?: { paymentAttempts: number } },
+  >(
+    stale: readonly T[],
+    reasonOf: (o: T) => string,
     now: Date,
   ): Promise<{ scanned: number; cancelled: number; failed: number }> {
     let cancelled = 0;

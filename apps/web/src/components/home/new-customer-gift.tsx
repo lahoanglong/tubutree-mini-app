@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
-import { useContext, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useContext, useState, type ReactNode } from 'react';
 import { CalendarClock, ChevronDown, ChevronUp, Gift, Leaf, Ticket, Truck, type LucideIcon } from 'lucide-react';
 import type { PublicConfig } from '@tubutree/app-core/api/config';
 import { homeCopy } from '@tubutree/app-core/home-copy';
@@ -20,7 +20,18 @@ import { homeText } from '@/lib/home-text';
 import { earnPctOf, percentLabel } from '@/lib/points-boost';
 import { LG_UP, MD_UP } from '@/lib/use-media-query';
 import { Card, Icon, Skeleton, Text } from '@/components/mini';
+import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
+import { guestCartReminderOn, useGuestCartReminder } from '@/lib/guest-cart/reminder';
+import type { GuestCartReminderProps } from './guest-cart-reminder';
 import { useBreakpointSide } from './use-breakpoint-side';
+
+// Chỉ khách còn giỏ cũ mới tải mã này. Tải hỏng thì giữ nguyên Quà khách mới, không làm vỡ Trang chủ.
+const GuestCartReminder = lazy(() =>
+  import('./guest-cart-reminder').then(
+    (m) => ({ default: m.GuestCartReminder }),
+    () => ({ default: ({ fallback }: GuestCartReminderProps) => <>{fallback}</> }),
+  ),
+);
 
 interface Benefit {
   icon: LucideIcon;
@@ -90,6 +101,10 @@ export function NewCustomerGift({ initialConfig, fallback }: { initialConfig?: P
   const cfgQ = useQuery({ ...publicConfigQuery(coreHttp), staleTime: 5 * 60_000, ...(initialConfig ? { placeholderData: initialConfig } : {}) });
   const offerQ = useQuery({ ...newCustomerOfferQuery(coreHttp, userId), enabled: authed, retry: false });
 
+  // Khách chưa đăng nhập còn giỏ bỏ dở: hàng đầu của dải nhường chỗ cho dòng nhắc giỏ. Chỉ tin cấu hình vừa hỏi máy chủ, không tin bản dựng sẵn.
+  const reminder = useGuestCartReminder(phase === 'guest' && !cfgQ.isPlaceholderData && guestCartReminderOn(cfgQ.data));
+  const [reminderShown, setReminderShown] = useState(false);
+
   // Mất mạng lúc khôi phục phiên: chưa biết là ai nên không hứa gì. Đang khôi phục một phiên đã có, hay chưa biết có phải khách mới:
   // giữ chỗ bằng khung chờ cao bằng dải thật (cũng là chiều cao thẻ thành viên) để trang không nhảy. 'loading' mà không có cờ phiên là
   // khách vãng lai thật (HTML server dựng sẵn bản này nên Danh mục không nhảy sau hydrate).
@@ -117,9 +132,7 @@ export function NewCustomerGift({ initialConfig, fallback }: { initialConfig?: P
         .join(' · ')
     : null;
 
-  return (
-    <section aria-label={homeText.newGift.title}>
-      <Card variant="flat" padding={0}>
+  const giftRow = (
         <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-inline-sm)', height: HOME_GIFT_HEIGHT, boxSizing: 'border-box', padding: '0 var(--space-inline-md) 0 var(--space-inline-lg)' }}>
           <div style={{ flex: 1, minWidth: 0 }}>
             {/* Điện thoại: nút gập (Mini App). Từ khổ chi tiết luôn mở sẵn, nút ẩn hẳn (không còn trong cây trợ năng) và tiêu đề là chữ tĩnh. */}
@@ -169,6 +182,18 @@ export function NewCustomerGift({ initialConfig, fallback }: { initialConfig?: P
             </Link>
           )}
         </div>
+  );
+
+  return (
+    <section aria-label={reminderShown ? fillWebCopy('guestCart.reminder.region') : homeText.newGift.title}>
+      <Card variant="flat" padding={0}>
+        {reminder.due ? (
+          <Suspense fallback={giftRow}>
+            <GuestCartReminder fallback={giftRow} paused={expanded} onShownChange={setReminderShown} onHide={reminder.hide} />
+          </Suspense>
+        ) : (
+          giftRow
+        )}
         {/* Điện thoại: mở bằng nút gập. Từ md (khách có phiên: từ lg) luôn mở: bề ngang đủ chỗ cho quyền lợi, không bắt khách bấm mũi tên để thấy mã và ba lợi ích. */}
         {(expanded || side !== 'below') && (
           <div data-testid="new-customer-gift-details" className={expanded ? undefined : openFromMd ? 'hidden md:block' : 'hidden lg:block'}>

@@ -1264,7 +1264,10 @@
         "miniOnly": [
           "onOpenMap"
         ],
-        "reason": "web mở bản đồ nhãn bằng liên kết thật tới /cau-chuyen (thành phần máy chủ, công cụ tìm kiếm đi theo được); Mini điều hướng bằng router"
+        "webOnly": [
+          "foodSchedule"
+        ],
+        "reason": "web mở bản đồ nhãn bằng liên kết thật tới /cau-chuyen (thành phần máy chủ, công cụ tìm kiếm đi theo được); Mini điều hướng bằng router. `foodSchedule`: trang web dựng sẵn nên ngày giao Thực phẩm phải tính lại ở trình duyệt khi khu có ngày nghỉ; Mini luôn tính theo giờ hiện tại"
       },
       "screens": [
         "/product/:slug"

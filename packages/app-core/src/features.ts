@@ -14,7 +14,7 @@ export const GAME_SOCIAL_ON_WEB = false;
 
 /**
  * Giao định kỳ trong Mini App: tắt từ 23/12 vì gói định kỳ tạo đơn có tiền mà không qua Checkout SDK của Zalo (lý do Zalo từ chối bản 46). Web giữ nguyên;
- * khách đã có gói vẫn xem và sửa được. Chỉ bật lại khi đơn của gói cũng đi qua SDK.
+ * khách đã có gói vẫn xem, sửa và huỷ được ở tab Định kỳ của Đơn hàng. Trang Mua xoay vòng và mọi lối vào tới đó cũng ẩn theo cờ này. Chỉ bật lại khi đơn của gói cũng đi qua SDK.
  */
 export const SUBSCRIPTIONS_IN_MINIAPP = false;
 

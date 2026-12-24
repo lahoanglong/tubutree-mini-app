@@ -22,7 +22,8 @@ vi.mock('@/lib/shop-client', async (importOriginal) => ({
   getAddresses: mocks.getAddresses,
   getWallet: mocks.getWallet,
 }));
-vi.mock('@/lib/use-public-config', () => ({ usePublicConfig: () => ({ subscribeDiscountPct: 0.12, isLoaded: true }) }));
+const extraCfg = vi.hoisted(() => ({ current: {} as Record<string, unknown> }));
+vi.mock('@/lib/use-public-config', () => ({ usePublicConfig: () => ({ subscribeDiscountPct: 0.12, isLoaded: true, ...extraCfg.current }) }));
 
 // Bọc Sheet để đọc props mới nhất (open/dismissible/onClose): guard `onClose` không có đường bấm nào chạm tới khi
 // `dismissible=false` đã ẩn nút X, Esc và nền, nên chỉ gọi thẳng onClose mới chứng minh được nó.
@@ -947,6 +948,23 @@ describe('SubscribeSheet: gói chương trình đối tác (Thực phẩm, Hoa)'
       variationId: 'v1', quantity: 2, intervalWeeks: 4, addressId: 'a2', paymentMethod: 'WALLET', startDate: '2026-10-20',
     });
     expect(onNotice).toHaveBeenCalledWith(expect.stringContaining('20/10/2026'));
+  });
+
+  it('khu có ngày nghỉ: ngày sớm nhất nhảy qua ngày nghỉ; chọn trúng ngày nghỉ thì báo lỗi và khoá nút tạo', async () => {
+    extraCfg.current = { zoneDaysOff: { food: { dates: ['2026-10-11', '2026-10-20'], weekdays: [] }, flower: { dates: ['2026-10-12'], weekdays: [] } } };
+    try {
+      mountProgram(FOOD);
+      await flush();
+      expect(dateInput().min).toBe('2026-10-12');
+      expect(dateInput().value).toBe('2026-10-12');
+      typeInto(dateInput(), '2026-10-20');
+      expect(body().textContent).toContain('Ngày 20/10 nghỉ giao. Bạn chọn ngày khác nhé.');
+      expect(create().disabled).toBe(true);
+      typeInto(dateInput(), '2026-10-21');
+      expect(create().disabled).toBe(false);
+    } finally {
+      extraCfg.current = {};
+    }
   });
 
   it('chọn lại đúng ngày sớm nhất thì vẫn không gửi startDate', async () => {

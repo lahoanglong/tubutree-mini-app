@@ -639,6 +639,31 @@ describe('paymentMethodBlockReason', () => {
     expect(paymentMethodBlockReason([g(TUBU), g(SHOP_A)], 'ZALOPAY')).not.toBeNull();
   });
 
+  describe('gian hàng được nhận chuyển khoản trước', () => {
+    const open = new Set(['sf-a']);
+
+    it('đơn chỉ gồm một gian hàng trong danh sách: mở chuyển khoản, cổng ví vẫn chặn', () => {
+      expect(paymentMethodBlockReason([g(SHOP_A)], 'BANK_TRANSFER', open)).toBeNull();
+      expect(paymentMethodBlockReason([g(SHOP_A)], 'ZALOPAY', open)).toBe(paymentMethodBlockReason([g(SHOP_A)], 'ZALOPAY'));
+      expect(paymentMethodBlockReason([g(SHOP_A)], 'VNPAY', open)).toContain('đối tác tự giao');
+    });
+
+    it('gian hàng khác, hoặc nhiều nơi giao: chặn đúng câu cũ', () => {
+      for (const groups of [[g(SHOP_B)], [g(TUBU), g(SHOP_A)], [g(SHOP_A), g(SHOP_B)]]) {
+        const reason = paymentMethodBlockReason(groups, 'BANK_TRANSFER', open);
+        expect(reason).not.toBeNull();
+        expect(reason).toBe(paymentMethodBlockReason(groups, 'BANK_TRANSFER'));
+      }
+    });
+
+    it('vượt trần COD: trần giữ nguyên, câu gợi ý chỉ sang chuyển khoản vì cách đó đang mở', () => {
+      expect(paymentMethodBlockReason([g(SHOP_A, COD_MAX_PER_ORDER)], 'COD', open)).toBeNull();
+      expect(paymentMethodBlockReason([g(SHOP_A, 5_100_000)], 'COD', open)).toBe(
+        'Thanh toán khi nhận hàng (COD) chỉ nhận đơn tối đa 5.000.000đ, đơn này là 5.100.000đ. Bạn chuyển khoản hoặc trả bằng Ví Tubu nhé.',
+      );
+    });
+  });
+
   describe('R4-CHECKOUT-2: hạn mức COD tính trên từng đơn sau khi tách, không trên tổng lần đặt', () => {
     it('hai đơn đều dưới 5.000.000đ dù tổng 5.600.000đ → COD dùng được', () => {
       expect(paymentMethodBlockReason([g(TUBU, 2_600_000), g(SHOP_A, 3_000_000)], 'COD')).toBeNull();
@@ -682,13 +707,15 @@ describe('paymentMethodBlockReason', () => {
     });
 
     it('codOnly (Mini App chỉ có COD): chỉ bảo bớt số lượng, không chỉ sang Ví hay chuyển khoản', () => {
-      expect(paymentMethodBlockReason([g(TUBU, 5_600_000)], 'COD', true)).toBe(
+      expect(paymentMethodBlockReason([g(TUBU, 5_600_000)], 'COD', undefined, true)).toBe(
         'Thanh toán khi nhận hàng (COD) chỉ nhận đơn tối đa 5.000.000đ, đơn này là 5.600.000đ. Bạn bớt số lượng để mỗi đơn không quá 5.000.000đ nhé.',
       );
-      const split = paymentMethodBlockReason([g(TUBU, 5_200_000), g(SHOP_A, 300_000)], 'COD', true)!;
+      const split = paymentMethodBlockReason([g(TUBU, 5_200_000), g(SHOP_A, 300_000)], 'COD', undefined, true)!;
       expect(split).toContain('bớt số lượng');
       expect(split).not.toMatch(/Ví|chuyển khoản/);
-      expect(paymentMethodBlockReason([g(TUBU, 100_000)], 'COD', true)).toBeNull();
+      expect(paymentMethodBlockReason([g(TUBU, 100_000)], 'COD', undefined, true)).toBeNull();
+      // Tiệm hoa được nhận chuyển khoản trước trên web: Mini App vẫn không được chỉ khách sang chuyển khoản.
+      expect(paymentMethodBlockReason([g(SHOP_A, 5_100_000)], 'COD', new Set([SHOP_A.storefrontId!]), true)).not.toMatch(/chuyển khoản|Ví/);
     });
   });
 });
