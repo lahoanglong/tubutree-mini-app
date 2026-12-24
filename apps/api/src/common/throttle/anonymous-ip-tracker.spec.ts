@@ -14,6 +14,7 @@ const ANTI_PROBE_ROUTES: [string, object][] = [
   ['POST /external-points/guest-photo-claims', ExternalGuestPhotoClaimsController.prototype.submit],
   ['POST /checkout/guest/orders', GuestCheckoutController.prototype.placeOrder],
   ['POST /checkout/guest/orders/:code/switch-to-cod', GuestCheckoutController.prototype.switchToCod],
+  ['POST /checkout/guest/orders/:code/invite', GuestCheckoutController.prototype.invite],
   ['GET /mss/preview/product', MssPreviewController.prototype.product],
 ];
 

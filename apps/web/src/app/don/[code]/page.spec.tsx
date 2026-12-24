@@ -10,6 +10,9 @@ const m = vi.hoisted(() => ({
   claim: vi.fn(),
   switchCod: vi.fn(),
   reorder: vi.fn(),
+  invite: vi.fn(),
+  event: vi.fn(),
+  flags: {} as Record<string, unknown>,
   push: vi.fn(),
   cartOn: true,
   status: 'idle' as string,
@@ -24,18 +27,20 @@ vi.mock('@/lib/guest-checkout/api', () => ({
   claimGuestOrdersRequest: (...a: unknown[]) => m.claim(...a),
   guestSwitchToCod: (...a: unknown[]) => m.switchCod(...a),
   guestReorder: (...a: unknown[]) => m.reorder(...a),
+  guestInvite: (...a: unknown[]) => m.invite(...a),
 }));
+vi.mock('@/lib/analytics', async (orig) => ({ ...(await orig<typeof import('@/lib/analytics')>()), trackWebEvent: (...a: unknown[]) => m.event(...a) }));
 vi.mock('@/lib/guest-cart/flag', () => ({ useGuestCartFlag: () => ({ enabled: m.cartOn, pending: false }) }));
 vi.mock('@tubutree/app-core/queries/config', async (orig) => ({
   ...(await orig<typeof import('@tubutree/app-core/queries/config')>()),
   supportContactQuery: () => ({ queryKey: ['support-contact-test'], queryFn: async () => ({ hotline: '0901 234 567', email: 'a@b.vn', zaloOaName: null }) }),
 }));
-vi.mock('@/lib/use-public-config', () => ({ usePublicConfig: () => ({ tubuZaloPhone: '0899149229', shippingEta: m.eta, isLoaded: true, isPending: false }) }));
+vi.mock('@/lib/use-public-config', () => ({ usePublicConfig: () => ({ tubuZaloPhone: '0899149229', shippingEta: m.eta, isLoaded: true, isPending: false, ...m.flags }) }));
 
 import GuestOrderPage from './page';
 import metadataLayout, { metadata } from './layout';
 import { GUEST_CART_KEY } from '@/lib/guest-cart/store';
-import { rememberGuestOrder } from '@/lib/guest-checkout/keys';
+import { markJustPlaced, rememberGuestOrder } from '@/lib/guest-checkout/keys';
 import { GUEST_REORDER_NOTE_KEY } from '@/lib/guest-cart/reorder';
 
 const ORDER = {
@@ -70,6 +75,9 @@ beforeEach(() => {
   sessionStorage.clear();
   m.switchCod.mockReset().mockResolvedValue({ code: 'TB777', status: 'CONFIRMED', paymentMethod: 'COD' });
   m.reorder.mockReset();
+  m.invite.mockReset().mockResolvedValue({ referralCode: 'TUBUKHACH1', points: 100, minOrderAmount: 199_000 });
+  m.event.mockReset();
+  m.flags = {};
   m.push.mockReset();
   m.cartOn = true;
   window.history.replaceState(null, '', `/don/TB777#k=${KEY}`);
@@ -82,6 +90,96 @@ beforeEach(() => {
 afterEach(() => {
   mounted.forEach((x) => x.unmount());
   mounted = [];
+});
+
+describe('/don/[code] thẻ mời bạn của khách không đăng nhập (cờ referral.guest_invite_enabled)', () => {
+  const DELIVERED = { ...ORDER, status: 'DELIVERED', deliveredAt: '2026-11-20T03:00:00.000Z' };
+  const card = (r: Rendered) => r.container.querySelector<HTMLButtonElement>('[data-testid="guest-invite-card"]');
+  const stubNavigator = (over: Record<string, unknown>) => {
+    for (const [k, value] of Object.entries({ share: undefined, ...over })) Object.defineProperty(navigator, k, { value, configurable: true });
+  };
+  beforeEach(() => {
+    m.flags = { guestInviteEnabled: true };
+  });
+  afterEach(() => stubNavigator({}));
+
+  it('đơn đã giao: một thẻ, mức thưởng của máy chủ và điều kiện nhận điểm', async () => {
+    m.track.mockResolvedValue(DELIVERED);
+    const r = await mount();
+    expect(m.invite).toHaveBeenCalledTimes(1);
+    expect(m.invite).toHaveBeenCalledWith('TB777', KEY);
+    expect(r.container.querySelectorAll('[data-testid="guest-invite-card"]')).toHaveLength(1);
+    expect(card(r)!.textContent).toBe(
+      'Bạn bè mua đơn đầu từ 199k, cả hai nhận +100 Điểm XanhĐăng nhập ở máy này, xác nhận số điện thoại để nhận điểm.Gửi link',
+    );
+  });
+
+  it('vừa đặt xong ở tab này: có thẻ; mở lại đơn chưa giao thì không, và không xin link', async () => {
+    markJustPlaced(['TB777']);
+    expect(card(await mount())).not.toBeNull();
+    mounted.forEach((x) => x.unmount());
+    mounted = [];
+    sessionStorage.clear();
+    m.invite.mockClear();
+    expect(card(await mount())).toBeNull();
+    expect(m.invite).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['cờ tắt', {}, {}, 'idle'],
+    ['đang chờ chuyển khoản', { guestInviteEnabled: true }, { paymentMethod: 'BANK_TRANSFER', status: 'PENDING_PAYMENT' }, 'idle'],
+    ['đơn đã huỷ', { guestInviteEnabled: true }, { status: 'CANCELLED' }, 'idle'],
+    ['đơn đã trả', { guestInviteEnabled: true }, { status: 'RETURNED' }, 'idle'],
+    ['đã đăng nhập', { guestInviteEnabled: true }, { status: 'DELIVERED' }, 'authenticated'],
+  ])('không thẻ, không xin link: %s', async (_name, flags, order, status) => {
+    markJustPlaced(['TB777']);
+    m.flags = flags;
+    m.status = status;
+    m.user = status === 'authenticated' ? { id: 'u1' } : null;
+    m.track.mockResolvedValue({ ...ORDER, ...order });
+    expect(card(await mount())).toBeNull();
+    expect(m.invite).not.toHaveBeenCalled();
+  });
+
+  it('máy chủ từ chối cấp link: trang như cũ, không báo lỗi', async () => {
+    m.track.mockResolvedValue(DELIVERED);
+    m.invite.mockRejectedValue(new ApiError('Không tìm thấy', 404));
+    const r = await mount();
+    expect(card(r)).toBeNull();
+    expect(r.container.textContent).toContain('Dầu gội');
+    expect(r.container.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it('bấm: hộp chia sẻ nhận link ?ref= mang mã của khách, không kèm khoá đơn, không hứa điểm cho bạn; ghi surface guest_order', async () => {
+    const share = vi.fn().mockResolvedValue(undefined);
+    stubNavigator({ share });
+    m.track.mockResolvedValue(DELIVERED);
+    const r = await mount();
+    await act(async () => card(r)!.click());
+    expect(share).toHaveBeenCalledTimes(1);
+    const sent = JSON.stringify(share.mock.calls[0]![0]);
+    expect(sent).toContain(`${window.location.origin}/?ref=TUBUKHACH1`);
+    expect(sent).not.toContain(KEY);
+    expect(sent).not.toContain('TB777');
+    expect(sent).not.toContain('Điểm');
+    expect(m.event).toHaveBeenCalledWith('green_card_shared', { method: 'share', surface: 'guest_order' });
+  });
+
+  it('không có hộp chia sẻ thì chép lời mời và báo; khách đóng hộp thì thôi', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    stubNavigator({ clipboard: { writeText } });
+    m.flags = { guestInviteEnabled: true, referralShareCardEnabled: true };
+    m.track.mockResolvedValue(DELIVERED);
+    const r = await mount();
+    await act(async () => card(r)!.click());
+    expect(writeText).toHaveBeenCalledWith(`Sống xanh cùng mình nhé, vào Tubu Tree bằng link này: ${window.location.origin}/moi/TUBUKHACH1`);
+    expect(r.container.querySelector('[data-testid="guest-invite-status"]')?.textContent).toBe('Đã sao chép link mời bạn');
+
+    writeText.mockClear();
+    stubNavigator({ clipboard: { writeText }, share: vi.fn().mockRejectedValue(new DOMException('x', 'AbortError')) });
+    await act(async () => card(r)!.click());
+    expect(writeText).not.toHaveBeenCalled();
+  });
 });
 
 describe('/don/[code] theo dõi đơn không đăng nhập', () => {

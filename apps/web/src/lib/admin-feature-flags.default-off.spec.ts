@@ -22,6 +22,7 @@ export const RELEASE_5_TO_8_FLAGS: readonly string[] = [
   'catalog.qa_customer_answers_enabled',
   'config.cross_process_invalidate_enabled',
   'catalog.viewed_price_notice_enabled',
+  'referral.guest_invite_enabled',
   'referral.order2_guard_enabled',
   'loyalty.scan_shop_shelf_enabled',
   'reviews.helpful_enabled',

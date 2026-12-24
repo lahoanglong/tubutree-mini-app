@@ -30,7 +30,8 @@ import { guestReorder, guestSwitchToCod, guestTrackOrder } from '@/lib/guest-che
 import { guestCopy } from '@/lib/guest-checkout/copy';
 import { useGuestOrderClaim } from '@/lib/guest-checkout/claim';
 import { guestOrderMilestones } from '@/lib/guest-checkout/milestones';
-import { guestBankHref, guestTrackHref, hashTrackingKey, savedGuestOrderKey } from '@/lib/guest-checkout/keys';
+import { guestBankHref, guestTrackHref, hashTrackingKey, savedGuestOrderKey, wasJustPlaced } from '@/lib/guest-checkout/keys';
+import { GuestInviteCard } from '@/components/referral/guest-invite-card';
 import { useGuestCartFlag } from '@/lib/guest-cart/flag';
 import { addReorderLines, saveGuestReorderNote, type GuestReorderNote } from '@/lib/guest-cart/reorder';
 import { GuestReturnCancelNote, GuestSupportLink } from '../guest-support-link';
@@ -126,6 +127,11 @@ export default function GuestOrderPage() {
     const awaitingTransfer = o.paymentMethod === 'BANK_TRANSFER' && o.status === 'PENDING_PAYMENT' && o.paymentStatus !== 'PAID';
     // Mua lại vào giỏ khách: chỉ khi chưa đăng nhập (đã đăng nhập thì Mua lại nằm ở Đơn của tôi) và giỏ khách đang bật.
     const canReorder = (o.status === 'DELIVERED' || o.status === 'CANCELLED') && phase === 'guest' && guestCart.enabled;
+    // Mời bạn: lúc vừa đặt xong (ở tab này) và khi đơn đã giao. Còn chờ chuyển khoản thì trang chỉ có một việc là trả tiền.
+    const canInvite =
+      phase === 'guest' &&
+      cfg.guestInviteEnabled === true &&
+      (o.status === 'DELIVERED' || (o.status !== 'CANCELLED' && o.status !== 'RETURNED' && !awaitingTransfer && wasJustPlaced(o.code)));
     body = (
       <div className="space-y-2 md:space-y-3">
         {claimed !== null && claimed > 0 && (
@@ -191,6 +197,8 @@ export default function GuestOrderPage() {
             <span className="tabular-nums">{formatVnd(o.total)}</span>
           </div>
         </section>
+
+        {canInvite && <GuestInviteCard code={o.code} trackingKey={key} />}
 
         <section className={`p-4 ${ui.card} ${mini.band}`} aria-label="Giao hàng">
           <Row label={guestCopy('receiver')} value={<span data-testid="guest-order-phone">{o.phoneMasked}</span>} />

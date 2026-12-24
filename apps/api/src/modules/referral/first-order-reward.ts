@@ -68,6 +68,8 @@ export interface FirstOrderDeps {
   /** RewardPointsService.grant: cộng lô STANDARD, idempotent theo reason (refType REFERRAL). */
   grant: (userId: string, points: number, reason: string, refType: string, refId: string, tx: Prisma.TransactionClient, expiresAt: Date) => Promise<boolean>;
   expiresAt: () => Promise<Date>;
+  /** Người mời từng nhận link khi là khách vãng lai (guest-invite.ts); không truyền thì coi như không. */
+  invitedAsGuest?: (userId: string) => Promise<boolean>;
   now?: () => Date;
 }
 
@@ -170,7 +172,7 @@ async function evaluate(deps: FirstOrderDeps, rules: ViralRules, orderId: string
   });
   if (!referrer || !canEarnAsReferrer(referrer)) return { status: 'SKIPPED', reason: 'REFERRER_INELIGIBLE' };
   // Hạn điểm đọc TRƯỚC khi mở tx: đọc cấu hình trong tx xin kết nối pool thứ hai (RewardPointsService.grant).
-  const expiresAt = await deps.expiresAt();
+  const [expiresAt, guestInviter] = await Promise.all([deps.expiresAt(), deps.invitedAsGuest?.(referrerId) ?? false]);
   const now = deps.now?.() ?? new Date();
   const referrerReason = `${FIRST_ORDER_REFERRER_PREFIX}${refereeId}`;
   const refereeReason = `${FIRST_ORDER_REFEREE_PREFIX}${refereeId}`;
@@ -203,7 +205,7 @@ async function evaluate(deps: FirstOrderDeps, rules: ViralRules, orderId: string
 
     const blocked = await referralPairBlockReason(
       tx,
-      { id: referrerId, phone: referrer.phone, zaloId: referrer.zaloId },
+      { id: referrerId, phone: referrer.phone, zaloId: referrer.zaloId, guestInviter },
       { id: refereeId, phone: referee.phone, zaloId: referee.zaloId },
       [order],
     );

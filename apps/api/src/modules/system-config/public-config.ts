@@ -27,7 +27,7 @@ import { WEB_GUEST_CHECKOUT_ENABLED_KEY } from '../checkout/guest/guest-checkout
 import { PERF_RUM_ENABLED_KEY, PERF_RUM_SAMPLE_PCT_DEFAULT, PERF_RUM_SAMPLE_PCT_KEY, normalizeSamplePct } from '../analytics/vitals/vitals-rules';
 import { REFILL_FIRST_ENABLED_KEY, REFILL_VARIANT_UI_ENABLED_KEY } from '../catalog/refill/refill-pairs';
 import { MSS_ORDER_CONSENT_PRECHECKED_KEY, TUBU_ZALO_PHONE_DEFAULT, TUBU_ZALO_PHONE_KEY, orderZaloGateOpen, tubuZaloPhoneOf, type OrderZaloGate } from './order-zalo-config';
-import { REFERRAL_VIRAL_ENABLED_KEY } from '../referral/viral-config';
+import { GUEST_INVITE_ENABLED_KEY, REFERRAL_VIRAL_ENABLED_KEY } from '../referral/viral-config';
 import { MOBILE_MINIAPP_REDIRECT_KEY } from './mobile-miniapp-redirect';
 import { ARTICLE_COMMENTS_ENABLED_KEY } from '../articles/article-comments.constants';
 import { ARTICLE_PLACES_ENABLED_KEY } from '../places/places.constants';
@@ -231,6 +231,7 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     scanShopShelf,
     b2bGifting,
     guestCartReminder,
+    guestInvite,
   ] = await Promise.all([
     config.get<number>('shipping.free_threshold', FREE_SHIP_THRESHOLD_DEFAULT),
     config.get<number>('subscribe.discount_pct', 0.12),
@@ -341,6 +342,7 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     // Quà tặng doanh nghiệp: tự bắt lỗi đọc (cờ tắt, bảng mặc định).
     readB2bGifting(config),
     config.get<unknown>(WEB_GUEST_CART_REMINDER_KEY, false).catch(() => false),
+    config.get<unknown>(GUEST_INVITE_ENABLED_KEY, false).catch(() => false),
   ]);
   const zaloGate = orderZaloGate?.();
   const subscribePrograms = publicSubscribePrograms(await config.get<unknown>(PARTNER_PROGRAMS_KEY, null).catch(() => null));
@@ -533,6 +535,7 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     ...(b2bGifting.enabled ? { b2bGifting: { tiers: b2bGifting.tiers } } : {}),
     ...(eventWheelEntry === true ? { eventWheelEntryEnabled: true as const } : {}),
     ...(guestCartReminder === true ? { guestCartReminderEnabled: true as const } : {}),
+    ...(guestInvite === true && referralViral === true ? { guestInviteEnabled: true as const } : {}),
   };
 }
 

@@ -138,6 +138,7 @@ describe('checkEventProps', () => {
     expect(checkEventProps('green_card_shared', { method: 'share' })).toBe('ok');
     expect(checkEventProps('green_card_shared', { method: 'copy', surface: 'order' })).toBe('ok');
     expect(checkEventProps('green_card_shared', { method: 'share', surface: 'account' })).toBe('ok');
+    expect(checkEventProps('green_card_shared', { method: 'share', surface: 'guest_order' })).toBe('ok');
     expect(checkEventProps('green_card_shared', { method: 'copy', surface: 'home' })).toBe('bad_value');
     expect(checkEventProps('green_card_shared', { method: 'copy', surface: 'order', orderCode: 'TUBU1' })).toBe('unknown_key');
   });

@@ -25,6 +25,8 @@ export interface PairGuardParty {
   id: string;
   phone: string | null;
   zaloId: string | null;
+  /** Người mời từng mời khi là khách vãng lai: SĐT họ gõ ở các đơn đó cũng là SĐT của họ (sổ địa chỉ của phiên khách chỉ giữ vài dòng gần nhất). */
+  guestInviter?: boolean;
 }
 
 async function zaloIdsOf(db: Db, party: PairGuardParty): Promise<string[]> {
@@ -48,7 +50,7 @@ export async function referralPairBlockReason(
       where: { userId: referrer.id },
       orderBy: { createdAt: 'desc' },
       take: REFERRER_ORDER_SAMPLE,
-      select: { createdAt: true, shippingAddress: true, placedIpHash: true, guestIpHash: true },
+      select: { createdAt: true, shippingAddress: true, placedIpHash: true, guestIpHash: true, guestPhone: true },
     }),
     zaloIdsOf(db, referrer),
     zaloIdsOf(db, referee),
@@ -58,7 +60,12 @@ export async function referralPairBlockReason(
     phone: referrer.phone,
     zaloIds: referrerZalo,
     addresses,
-    orders: referrerOrders.map((o) => ({ createdAt: o.createdAt, shippingAddress: o.shippingAddress, ipHashes: [o.placedIpHash, o.guestIpHash] })),
+    orders: referrerOrders.map((o) => ({
+      createdAt: o.createdAt,
+      shippingAddress: o.shippingAddress,
+      ipHashes: [o.placedIpHash, o.guestIpHash],
+      guestPhone: referrer.guestInviter ? o.guestPhone : null,
+    })),
   };
   for (const o of orders) {
     const reason = firstOrderBlockReason({

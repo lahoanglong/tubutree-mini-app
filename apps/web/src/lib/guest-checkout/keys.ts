@@ -10,6 +10,7 @@
 const DEVICE_KEY = 'tubu.guestCheckout.device';
 const ORDERS_KEY = 'tubu.guestCheckout.orders';
 const CLAIM_KEY = 'tubu.guestCheckout.claimPending';
+const JUST_PLACED_KEY = 'tubu.guestCheckout.justPlaced';
 /** Giữ khoá của tối đa chừng này đơn gần nhất (đủ cho trần 4 đơn/30 ngày mỗi số). */
 const MAX_ORDERS = 20;
 /** Đường dẫn theo dõi hết hạn 60 ngày sau khi giao; khoá cũ hơn mốc này chắc chắn không còn dùng. */
@@ -128,6 +129,24 @@ export function clearGuestClaimPending(): void {
     storage()?.removeItem(CLAIM_KEY);
   } catch {
     /* lần sau gọi lại, máy chủ trả 0 */
+  }
+}
+
+/** Đánh dấu các mã vừa đặt ở tab này: trang /don/<mã> khi đó là màn đặt hàng xong, mở lại sau thì chỉ là trang theo dõi. */
+export function markJustPlaced(codes: readonly string[]): void {
+  try {
+    window.sessionStorage.setItem(JUST_PLACED_KEY, JSON.stringify(codes));
+  } catch {
+    /* trình duyệt chặn: trang vẫn chạy như trang theo dõi */
+  }
+}
+
+export function wasJustPlaced(code: string): boolean {
+  try {
+    const codes: unknown = JSON.parse(window.sessionStorage.getItem(JUST_PLACED_KEY) ?? '[]');
+    return Array.isArray(codes) && codes.includes(code);
+  } catch {
+    return false;
   }
 }
 

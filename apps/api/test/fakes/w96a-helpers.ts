@@ -113,6 +113,11 @@ export function addUserLockHandlers(db: RaceDb, { locks = true }: { locks?: bool
   );
 }
 
+/** Câu dò dấu "từng mời khi là khách vãng lai" (referral/guest-invite.ts): DB giả không có ai mang dấu, luồng có dấu chạy ở integration-race. */
+export function addGuestInviteMarkHandler(db: RaceDb): void {
+  db.handlers.push({ match: /FROM guest_referral_invites/, run: () => [{ marked: false }] });
+}
+
 export function addReferralRewardedOrdersHandler(db: RaceDb): void {
   db.handlers.push({
     match: /FROM "coin_transactions" WHERE "refType" = 'REFERRAL'/,

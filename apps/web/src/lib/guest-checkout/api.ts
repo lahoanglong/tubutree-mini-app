@@ -171,6 +171,22 @@ export const guestSwitchToCod = (code: string, key: string) =>
     headers: { 'x-order-key': key },
   });
 
+export interface GuestInvite {
+  referralCode: string;
+  /** Mức thưởng đơn đầu mỗi bên đang áp dụng. */
+  points: number;
+  minOrderAmount: number;
+}
+
+/** Link mời bạn của khách đang giữ đơn (cờ `referral.guest_invite_enabled`). Cờ tắt, đơn huỷ hay đã về tài khoản: ApiError 404. */
+export const guestInvite = (code: string, key: string) =>
+  apiFetch<GuestInvite>(`/checkout/guest/orders/${encodeURIComponent(code)}/invite`, {
+    method: 'POST',
+    auth: false,
+    cache: 'no-store',
+    headers: { 'x-order-key': key },
+  });
+
 /** Món mua lại được của đơn đã giao/đã huỷ (đã bỏ quà 0đ, món ngừng bán và hết hàng; số lượng kẹp theo tồn). */
 export const guestReorder = (code: string, key: string) =>
   apiFetch<GuestReorderDTO>(`/checkout/guest/orders/${encodeURIComponent(code)}/reorder`, {

@@ -45,7 +45,7 @@ import { getStorefrontContext, guestReferralFields } from '@/lib/storefront-cont
 import { guestEarlyQuote, guestPlaceOrder, guestQuote, type GuestAddressInput, type GuestAreaInput, type GuestCartQuote, type GuestLineInput, type GuestPlaceBody } from '@/lib/guest-checkout/api';
 import { guestCopy } from '@/lib/guest-checkout/copy';
 import { clearGuestDraft, readGuestDraft, saveGuestDraft } from '@/lib/guest-checkout/draft';
-import { guestBankHref, guestTrackHref, newTrackingKey, rememberGuestOrder, savedGuestOrderKey } from '@/lib/guest-checkout/keys';
+import { guestBankHref, guestTrackHref, markJustPlaced, newTrackingKey, rememberGuestOrder, savedGuestOrderKey } from '@/lib/guest-checkout/keys';
 import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
 import { isFlowerProductSlug, validateFlowerOrder, type FlowerOrderInput } from '@tubutree/app-core/flower-zone';
 import { serverNow } from '@tubutree/app-core/server-clock';
@@ -270,7 +270,9 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
     onSuccess: ({ res, trackingKey }) => {
       if (typeof quote?.total === 'number') trackMeta('Purchase', metaLines, quote.total);
       const key = res.keyAccepted ? trackingKey : (savedGuestOrderKey(res.code) ?? trackingKey);
-      rememberGuestOrder(res.codes.length > 0 ? res.codes : [res.code], key);
+      const codes = res.codes.length > 0 ? res.codes : [res.code];
+      rememberGuestOrder(codes, key);
+      markJustPlaced(codes);
       placed.current = true;
       trackScanOrder();
       clearContentTouch();

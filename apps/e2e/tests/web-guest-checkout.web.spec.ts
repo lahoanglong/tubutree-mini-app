@@ -105,7 +105,7 @@ function quoteFor(d: Detail, quantity: number, opts: QuoteOpts = {}) {
 function mockGuestOrders(
   api: MockApi,
   d: Detail,
-  opts: QuoteOpts & { method?: 'COD' | 'BANK_TRANSFER'; zaloFriendCard?: boolean } = {},
+  opts: QuoteOpts & { method?: 'COD' | 'BANK_TRANSFER'; zaloFriendCard?: boolean; delivered?: boolean } = {},
 ): { key: () => string | null } {
   let key: string | null = null;
   let lookupIssued = false;
@@ -127,7 +127,7 @@ function mockGuestOrders(
     const q = quoteFor(d, 1, opts);
     return {
       code: CODE,
-      status: method === 'COD' ? 'CONFIRMED' : 'PENDING_PAYMENT',
+      status: opts.delivered ? 'DELIVERED' : method === 'COD' ? 'CONFIRMED' : 'PENDING_PAYMENT',
       paymentMethod: method,
       paymentStatus: 'UNPAID',
       createdAt: new Date().toISOString(),
@@ -397,6 +397,37 @@ test.describe('Đặt hàng không đăng nhập trên web, cờ bật', () => {
     await expect(friend.getByTestId('order-zalo-friend-qr')).toBeVisible({ visible: !mobile });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     if (mobile) await shoot(page, SHOTS_DIR, 'don-zalo-friend-390');
+  });
+
+  test('thẻ mời bạn (cờ referral.guest_invite_enabled) ở đơn đã giao: 375px không tràn ngang, vùng chạm 44px, bấm thì chép link mang mã của khách', async ({ page, api, request }, testInfo) => {
+    const d = await inStockProduct(request);
+    test.skip(!d, 'DB e2e chưa có sản phẩm một phân loại còn hàng');
+    test.skip(!(await serverGuestCheckoutReady(testInfo.config.workers)), NEEDS_TEMP_DB);
+    await setServerGuestCheckout(request, true);
+    await page.setViewportSize({ width: 375, height: 812 });
+    mockShop(api, d!, true, { guestInviteEnabled: true });
+    mockGuestOrders(api, d!, { delivered: true });
+    api.post('/checkout/guest/orders/:code/invite', { referralCode: 'TUBUKHACH1', points: 100, minOrderAmount: 199000 });
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'share', { value: undefined, configurable: true });
+      Object.defineProperty(navigator, 'clipboard', {
+        value: { writeText: async (t: string) => void ((window as unknown as { copiedText: string }).copiedText = t) },
+        configurable: true,
+      });
+    });
+    await page.goto(`/don?ma=${CODE}`);
+    await page.getByTestId('guest-lookup-phone').fill(LOOKUP_PHONE);
+    await page.getByTestId('guest-lookup-submit').click();
+    await page.waitForURL(new RegExp(`/don/${CODE}#k=`), { timeout: 15_000 });
+
+    const card = page.getByTestId('guest-invite-card');
+    await expect(card).toHaveCount(1);
+    await expect(card).toContainText('Bạn bè mua đơn đầu từ 199k, cả hai nhận +100 Điểm Xanh');
+    expect((await card.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+    await card.click();
+    await expect(page.getByTestId('guest-invite-status')).toHaveText('Đã sao chép link mời bạn');
+    expect(await page.evaluate(() => (window as unknown as { copiedText: string }).copiedText)).toContain('/?ref=TUBUKHACH1');
   });
 
   test('/don: sai khoá, thiếu khoá và sai mã cùng một câu không tìm thấy', async ({ page, api, request }, testInfo) => {

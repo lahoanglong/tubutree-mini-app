@@ -693,6 +693,17 @@ describe('buildPublicConfig — guestCartReminderEnabled (web.guest_cart_reminde
   });
 });
 
+describe('buildPublicConfig — guestInviteEnabled (referral.guest_invite_enabled)', () => {
+  const viral = { 'growth.referral_viral_enabled': true };
+  it('tắt, thiếu hay vòng giới thiệu tắt: không có khoá nào (payload y như cũ)', async () => {
+    for (const v of [undefined, false, 'true', 1, null]) expect('guestInviteEnabled' in (await build({ ...viral, ...(v === undefined ? {} : { 'referral.guest_invite_enabled': v }) }))).toBe(false);
+    expect('guestInviteEnabled' in (await build({ 'referral.guest_invite_enabled': true }))).toBe(false);
+  });
+  it('cả hai cờ bật thì có khoá', async () => {
+    expect((await build({ ...viral, 'referral.guest_invite_enabled': true })).guestInviteEnabled).toBe(true);
+  });
+});
+
 describe('buildPublicConfig — eventWheelEntryEnabled (event_wheel.entry_enabled)', () => {
   it('tắt hay thiếu: không có khoá nào (payload y như cũ)', async () => {
     for (const v of [undefined, false, 'true', 1, null]) expect('eventWheelEntryEnabled' in (await build(v === undefined ? {} : { 'event_wheel.entry_enabled': v }))).toBe(false);
