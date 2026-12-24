@@ -11,6 +11,7 @@ import { serverGuestCheckoutReady, setServerGuestCheckout } from './support/gues
 
 const SHOTS_DIR = process.env.REORDER_SHOTS_DIR;
 const CODE = 'TUBU2026112000077';
+const NEW_CODE = 'TUBU2026122400078';
 const KEY = 'R'.repeat(43);
 const DEVICE = `w_${'d'.repeat(32)}`;
 const PROVINCE = { code: '84_VN79', name: 'TP. Hồ Chí Minh' };
@@ -53,6 +54,7 @@ function setup(api: MockApi): void {
     skipped: [{ productName: 'Xà phòng thảo mộc', variationName: null, reason: 'OUT_OF_STOCK' }],
     ...(call.headers['x-guest-device'] === DEVICE ? { address: ADDRESS } : {}),
   }));
+  api.post('/checkout/guest/orders', { code: NEW_CODE, status: 'PENDING', paymentMethod: 'COD', total: 2 * PRICE_NOW, codes: [NEW_CODE], keyAccepted: true });
   api.post('/checkout/guest/quote', ({ call }) => {
     const { lines, address } = call.body as { lines: { variationId: string; quantity: number }[]; address?: unknown };
     const subtotal = lines.reduce((s, l) => s + PRICE_NOW * l.quantity, 0);
@@ -101,7 +103,7 @@ test.describe('Đặt lại đơn cũ khi chưa đăng nhập, 360px', () => {
     await expect(page.getByTestId('cart-total-value')).toContainText('300.000đ');
   }
 
-  test('máy đã đặt: một chạm vào giỏ giá hôm nay, biểu mẫu điền sẵn địa chỉ', async ({ page }) => {
+  test('máy đã đặt: một chạm vào giỏ giá hôm nay, biểu mẫu điền sẵn địa chỉ, đặt được ngay', async ({ page, api }) => {
     await page.addInitScript((d) => localStorage.setItem('tubu.guestCheckout.device', d), DEVICE);
     await reorderToCart(page);
     expect(await noSideScroll(page)).toBe(true);
@@ -113,7 +115,15 @@ test.describe('Đặt lại đơn cũ khi chưa đăng nhập, 360px', () => {
     await expect(form.getByLabel('Phường/Xã')).toContainText(WARD.name);
     await expect(form.getByLabel('Số nhà, tên đường')).toHaveValue(ADDRESS.street);
     await expect(page.locator('[data-testid="guest-place-order"]:visible').first()).toBeEnabled({ timeout: 15_000 });
+    expect(await noSideScroll(page)).toBe(true);
     await shoot(page, 'thanh-toan-360');
+    await page.locator('[data-testid="guest-place-order"]:visible').first().click();
+    await page.waitForURL(new RegExp(`/don/${NEW_CODE}#k=`), { timeout: 20_000 });
+    const placed = api.callsTo('POST', '/checkout/guest/orders');
+    expect(placed).toHaveLength(1);
+    const body = placed[0]!.body as { fillMs: number; address: { street: string } };
+    expect(body.fillMs).toBeGreaterThanOrEqual(3_000);
+    expect(body.address.street).toBe(ADDRESS.street);
   });
 
   test('người nhận đường dẫn, máy khác: vẫn đưa món vào giỏ, biểu mẫu trống, trang không có tên, số, địa chỉ', async ({ page }) => {

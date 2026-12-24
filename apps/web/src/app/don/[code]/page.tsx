@@ -279,7 +279,7 @@ function GuestReorderButton({ code, trackingKey, quick }: { code: string; tracki
       const dto = await guestReorder(code, trackingKey);
       const out = addReorderLines(dto);
       if (out.kind === 'added') {
-        if (dto.address) prefillGuestDraft(dto.address);
+        prefillGuestDraft(dto.address);
         if (out.note) saveGuestReorderNote(out.note);
         router.push('/gio-hang');
         return;

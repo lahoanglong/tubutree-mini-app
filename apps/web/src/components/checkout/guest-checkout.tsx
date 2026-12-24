@@ -62,6 +62,8 @@ const STREET_MAX = 255;
 const NOTE_MAX = 500;
 /** Chờ khách ngừng gõ rồi mới báo giá: mỗi lần báo giá chép giỏ lên máy chủ, và đường báo giá có trần 30 lần/phút mỗi IP. */
 const QUOTE_DEBOUNCE_MS = 600;
+/** Máy chủ từ chối đơn gửi trong 3 giây đầu (GUEST_MIN_FILL_MS ở API); dư 100 ms vì setTimeout có thể nổ sớm. */
+const MIN_FILL_MS = 3_100;
 const LOGIN_RETURN = loginHref('/thanh-toan');
 
 type Pay = 'COD' | 'BANK_TRANSFER';
@@ -261,6 +263,9 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
 
   const place = useMutation({
     mutationFn: async (vars: { body: Omit<GuestPlaceBody, 'trackingKey' | 'fillMs' | 'website'>; choice: string; idem: string; trackingKey: string }) => {
+      // Biểu mẫu điền sẵn thì khách bấm được ngay, sớm hơn mức máy chủ coi là máy tự điền: chờ nốt rồi gửi, thay vì để khách nhận câu mời đăng nhập.
+      const early = draft.name ? MIN_FILL_MS - (Date.now() - openedAt.current) : 0;
+      if (early > 0) await new Promise((resolve) => setTimeout(resolve, early));
       const res = await guestPlaceOrder(
         { ...vars.body, trackingKey: vars.trackingKey, website: trapRef.current?.value ?? '', fillMs: Date.now() - openedAt.current },
         vars.idem,
