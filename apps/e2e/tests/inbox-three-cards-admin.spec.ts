@@ -14,6 +14,22 @@ const COMMENT = {
   id: 'c1', body: 'Bình này dùng cho bé 6 tháng được không?', status: 'PENDING', heldReason: 'premoderate', reportCount: 0, isPinned: false, parentId: null,
   author: 'Khách A', articleSlug: 'rua-binh', articleTitle: 'Cách rửa bình', createdAt: '2026-12-21T01:00:00.000Z',
 };
+/** Đủ trường như API thật: bản mặc định của mock-api thiếu `pancake` và `gomdon`, màn Sức khoẻ hệ thống sập khi đọc. */
+const HEALTH = {
+  generatedAt: '2026-12-23T03:00:00.000Z',
+  thresholds: { unsyncedMinutes: 30, stuckOrders: 1, webhookFailed: 1, queueFailed1h: 5, repeatHours: 6, gomdonBacklogMinutes: 15 },
+  pancake: {
+    configured: true, lastPushOkAt: '2026-12-23T02:55:00.000Z', lastWebhookAt: '2026-12-23T02:58:00.000Z', lastWebhookProcessedAt: '2026-12-23T02:58:00.000Z',
+    webhookFailed24h: 0, webhookFailedOpen: 0, webhookStuck: 0, failedEvents: [], unsynced: 0, stuck: 0, stuckOrders: [], attention: 0, attentionOrders: [],
+    catalog: { lastOkAt: '2026-12-23T02:45:00.000Z', lastErrorAt: null, lastError: null, detail: { count: 120, failed: 0 } },
+  },
+  gomdon: {
+    configured: true, connection: { lastOkAt: '2026-12-23T02:00:00.000Z', lastErrorAt: null, lastError: null, credentialsRejected: false }, credentialsRejected: false,
+    lastWebhookAt: null, webhookFailed24h: 0, webhookFailedOpen: 0, failedEvents: [], openAlerts: 0, alerts: [], attention: 0, backlog: 0, backlogOrders: [],
+  },
+  queues: { ok: true, items: [] },
+  problems: [],
+};
 
 for (const size of [{ width: 375, height: 800 }, { width: 1280, height: 900 }]) {
   test(`ba thẻ Hôm nay mở đúng danh sách (${size.width} px)`, async ({ page, api }) => {
@@ -29,6 +45,7 @@ for (const size of [{ width: 375, height: 800 }, { width: 1280, height: 900 }]) 
         { key: 'returnsPending', count: 0 },
       ],
     });
+    api.get('/admin/ops/health', HEALTH);
     api.get('/admin/partner-b2c/failed-orders', { orders: [{ externalRef: 'TB1234567', kind: 'tao', reason: 'timeout', attempts: 8, failedAt: '2026-12-23T01:00:00.000Z' }] });
     api.get('/admin/articles', [article('nhap', 'Bài còn nháp', 'DRAFT'), article('cho', 'Bài đang chờ', 'IN_REVIEW')]);
     api.get('/admin/article-comments', { page: 1, items: [COMMENT] });
