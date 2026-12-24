@@ -1,7 +1,7 @@
 import { InjectQueue } from '@nestjs/bullmq';
 import { Injectable, Logger } from '@nestjs/common';
 import type { Queue } from 'bullmq';
-import { maskPhoneLikeRuns } from '../../../common/mask-pii';
+import { safeErrorText } from '../../../common/prisma-log-safe';
 import { withQueueTimeout } from '../../../jobs/queue-timeout';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { CHODELI_PARTNER_ORDER_QUEUE } from './chodeli-partner-order.queue';
@@ -37,7 +37,7 @@ export class ChodeliPartnerFailedOrders {
   /** Redis lỗi hoặc treo thì chỉ đếm phần trong DB: một hàng đợi không đọc được không được kéo sập cả hộp việc. */
   async summary(): Promise<{ count: number; oldestAt: Date | null }> {
     const jobs = await withQueueTimeout(this.failedJobs(), 'partner-order getFailed', undefined, { breaker: false }).catch((err: unknown) => {
-      this.logger.warn(`Không đọc được job đơn đối tác hỏng, thẻ Hôm nay chỉ đếm đơn chưa rõ: ${maskPhoneLikeRuns(err instanceof Error ? err.message : String(err)).slice(0, 200)}`);
+      this.logger.warn(`Không đọc được job đơn đối tác hỏng, thẻ Hôm nay chỉ đếm đơn chưa rõ: ${safeErrorText(err)}`);
       return [];
     });
     const orders = await this.withUnknown(jobs);
