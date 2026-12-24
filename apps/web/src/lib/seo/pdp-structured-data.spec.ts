@@ -137,16 +137,22 @@ describe('pdpJsonLd — BreadcrumbList', () => {
   });
 
   it('pdpBrandHref: hàng của khu về trang khu, nhận theo slug, SKU hoặc nhãn; hàng khác giữ địa chỉ lọc theo nhãn', () => {
+    const zonesOn = { foodZone: { partner: 'CHODELI', badge: 'Giao bởi Chợ Deli' }, zoneCards: [{ key: 'food', slug: 'cho-deli' }], flowerZoneEnabled: true };
     const sku = (v: string) => [{ ...BASE.variations[0]!, sku: v }];
-    expect(pdpBrandHref({ slug: 'cdl-tom-su', brand: 'Chợ Deli', variations: sku('X') })).toBe('/thuc-pham');
-    expect(pdpBrandHref({ slug: 'tom-su', brand: 'Chợ Deli', variations: sku('CDL-MH-abc') })).toBe('/thuc-pham');
-    expect(pdpBrandHref({ slug: 'tom-su', brand: 'Chodeli', variations: [] })).toBe('/thuc-pham');
-    expect(pdpBrandHref({ slug: 'lveb-bo-hong', brand: 'La Vie Est Belle', variations: sku('X') })).toBe('/hoa-tuoi');
+    expect(pdpBrandHref({ slug: 'cdl-tom-su', brand: 'Chợ Deli', variations: sku('X') }, zonesOn)).toBe('/thuc-pham');
+    expect(pdpBrandHref({ slug: 'tom-su', brand: 'Chợ Deli', variations: sku('CDL-MH-abc') }, zonesOn)).toBe('/thuc-pham');
+    expect(pdpBrandHref({ slug: 'tom-su', brand: 'Chodeli', variations: [] }, zonesOn)).toBe('/thuc-pham');
+    expect(pdpBrandHref({ slug: 'lveb-bo-hong', brand: 'La Vie Est Belle', variations: sku('X') }, zonesOn)).toBe('/hoa-tuoi');
     // Món đối tác tự đăng ở cổng gian hàng: slug và SKU thường, chỉ API biết gian hàng thật (`subscribeProgram`).
-    expect(pdpBrandHref({ slug: 'rau-muong-a1b2', brand: 'Chợ Deli', variations: sku('MCH-1'), subscribeProgram: 'food' })).toBe('/thuc-pham');
-    expect(pdpBrandHref({ slug: 'bo-cuc-a1b2', brand: 'La Vie Est Belle', variations: sku('MCH-2'), subscribeProgram: 'flower' })).toBe('/hoa-tuoi');
-    expect(pdpBrandHref({ slug: 'nuoc-giat', brand: 'Tubu Tree', variations: sku('NG-1') })).toBe('/san-pham?brand=Tubu%20Tree');
-    expect(pdpBrandHref({ slug: 'x', brand: 'A&B', variations: [] })).toBe('/san-pham?brand=A%26B');
+    expect(pdpBrandHref({ slug: 'rau-muong-a1b2', brand: 'Chợ Deli', variations: sku('MCH-1'), subscribeProgram: 'food' }, zonesOn)).toBe('/thuc-pham');
+    expect(pdpBrandHref({ slug: 'bo-cuc-a1b2', brand: 'La Vie Est Belle', variations: sku('MCH-2'), subscribeProgram: 'flower' }, zonesOn)).toBe('/hoa-tuoi');
+    for (const config of [undefined, zonesOn]) {
+      expect(pdpBrandHref({ slug: 'nuoc-giat', brand: 'Tubu Tree', variations: sku('NG-1') }, config)).toBe('/san-pham?brand=Tubu%20Tree');
+      expect(pdpBrandHref({ slug: 'x', brand: 'A&B', variations: [] }, config)).toBe('/san-pham?brand=A%26B');
+    }
+    const food = { ...BASE, slug: 'cdl-tom-su', brand: 'Chợ Deli' };
+    expect(pdpCrumbs(food, zonesOn).map((c) => c.href)).toEqual(['/', '/thuc-pham', '/san-pham/cdl-tom-su']);
+    expect(pdpCrumbs(food, {}).map((c) => c.href)).toEqual(['/', '/san-pham/cdl-tom-su']);
   });
 
   it('có vệt danh mục: thêm BreadcrumbList thứ hai Trang chủ › Danh mục › cha › lá › sản phẩm, cùng URL với breadcrumb của trang danh mục', () => {
