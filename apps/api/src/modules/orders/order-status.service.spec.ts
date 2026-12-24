@@ -165,6 +165,8 @@ describe('OrderStatusService', () => {
 
   it.each([
     ['đơn COD chờ xác nhận trong Zalo', 'PENDING_PAYMENT', 'CONFIRMED', 1],
+    ['đơn COD chờ xác nhận, bấm thẳng đóng gói', 'PENDING_PAYMENT', 'PACKED', 1],
+    ['đơn COD chờ xác nhận nhưng hàng đã giao đi', 'PENDING_PAYMENT', 'SHIPPING', 0],
     ['đơn COD đã xác nhận, chuyển sang đóng gói', 'CONFIRMED', 'PACKED', 0],
   ])('xác nhận tay %s: gian hàng nhận MERCHANT_ORDER_NEW %s → %s đúng %i lần', async (_name, from, to, times) => {
     const order = makeOrder({ status: from, paymentMethod: 'COD', paymentStatus: 'UNPAID' });

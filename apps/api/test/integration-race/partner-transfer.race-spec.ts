@@ -396,6 +396,20 @@ describe('Chuyển khoản trước cho đơn hoa (real Postgres)', () => {
       expect((await shopRow(order.id))!.sla.state).toBe('CONFIRM_OVERDUE');
       expect(await overdue()).toBe(true);
       expect(await fulfilment.countOverdue()).toBe(before + 1);
+      const late = (await fulfilment.adminOverview()).overdue.find((o) => o.id === order.id)!;
+      expect(late.sla).toEqual({ state: 'CONFIRM_OVERDUE', dueAt: (await shopRow(order.id))!.sla.dueAt });
+    });
+
+    it('admin bấm thẳng "Đã đóng gói" khi đơn còn chờ xác nhận: tiệm vẫn nhận báo đơn mới, hạn gửi tính từ lúc bấm', async () => {
+      const order = await placedInMini();
+      await prisma.order.update({ where: { id: order.id }, data: { createdAt: new Date(Date.now() - 20 * 24 * HOUR) } });
+      await admin.updateOrderStatus({ id: adminId, role: 'ADMIN' } as never, order.id, 'PACKED' as never);
+      const sla = await fulfilment.slaConfig();
+      const packed = await prisma.orderStatusHistory.findFirstOrThrow({ where: { orderId: order.id, toStatus: 'PACKED' } });
+
+      expect(told(store.ownerUserId, 'MERCHANT_ORDER_NEW')).toHaveLength(1);
+      expect((await shopRow(order.id))!.sla).toEqual({ state: null, dueAt: new Date(packed.createdAt.getTime() + sla.shipHours * HOUR) });
+      expect((await fulfilment.overdueOrders(sla, new Date())).some((o) => o.id === order.id)).toBe(false);
     });
 
     it('đã xác nhận mà tiệm để quá giờ: vẫn vào danh sách quá hạn dù đơn có hạn giữ và chưa có ngày trả tiền', async () => {
