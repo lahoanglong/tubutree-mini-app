@@ -195,6 +195,8 @@ export const IMAGE_COMPATIBLE_MIGRATIONS: readonly string[] = [
   // Hai bảng mới rỗng restock_guest_alerts, restock_guest_counters và một dòng system_configs (catalog.restock_guest_enabled tắt): image cũ
   // không đọc, không ghi. Khoá ngoại tới variations tạo trên bảng rỗng nên giữ khoá rất ngắn, lock_timeout 5s.
   '20261223200000_restock_guest_alerts',
+  // Chỉ thêm hai cột NULL (contactedAt, contactedById) vào restock_guest_alerts, lock_timeout 5s: image cũ không đọc, không ghi hai cột này.
+  '20261224100000_restock_guest_contacted',
 ];
 
 /**

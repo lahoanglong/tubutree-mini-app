@@ -71,6 +71,7 @@ type Route = { status?: number; body: unknown };
 async function mount(opts: { url?: string; plan?: RestockPlanReport; access?: string[]; exportRes?: Route; extra?: Record<string, Route> } = {}) {
   const m = mockFetch({
     ...opts.extra,
+    '/admin/restock-planner/guest-ready': { body: { rows: [] } },
     '/admin/restock-planner/export': opts.exportRes ?? { body: 'Nhà cung cấp' },
     '/admin/restock-planner': { body: opts.plan ?? PLAN },
     '/admin/pancake-reconcile': { body: RECONCILE },
@@ -97,6 +98,7 @@ function NextHistoryUpdater({ url }: { url: string }) {
 
 async function navigateFromMenu(from: string, to: string) {
   const m = mockFetch({
+    '/admin/restock-planner/guest-ready': { body: { rows: [] } },
     '/admin/restock-planner': { body: PLAN },
     '/admin/pancake-reconcile': { body: RECONCILE },
   });
@@ -252,7 +254,7 @@ describe('/admin/doi-soat-kho?tab=nhap-hang: Kế hoạch nhập hàng', () => {
 
   it('khách chưa đăng nhập để lại số: bấm mới tải danh sách số đã che, tải tiếp trang sau; dòng không có thì không có nút', async () => {
     const plan = { ...PLAN, rows: [row('OUT', { waiting: 5, guestWaiting: 3 }), row('LOW', { waiting: 2, guestWaiting: 0 }), row('SLOW', {})] };
-    const waiter = (phoneMasked: string) => ({ phoneMasked, createdAt: '2026-12-20T03:00:00.000Z' });
+    const waiter = (phoneMasked: string) => ({ id: `w-${phoneMasked}`, phoneMasked, createdAt: '2026-12-20T03:00:00.000Z' });
     const { c, calls } = await mount({
       plan,
       extra: {
@@ -276,6 +278,88 @@ describe('/admin/doi-soat-kho?tab=nhap-hang: Kế hoạch nhập hàng', () => {
     expect(c.querySelectorAll('[data-guest-waiters] li')).toHaveLength(3);
     expect(byText(c, '[data-guest-waiters] button', 'Xem thêm')).toBeNull();
     expect(guestCalls()).toHaveLength(2);
+  });
+
+  describe('hàng đã về, kho gọi khách', () => {
+    const PHONE = '0912345111';
+    const READY = { rows: [{ variationId: 'var-VE', productName: 'Nước giặt sả', variationName: '2L', sku: 'VE', count: 2 }] };
+    const LIST = {
+      variationId: 'var-VE',
+      total: 2,
+      items: [
+        { id: 'w1', phoneMasked: '091****111', createdAt: '2026-12-20T03:00:00.000Z' },
+        { id: 'w2', phoneMasked: '093****222', createdAt: '2026-12-21T03:00:00.000Z' },
+      ],
+      nextCursor: null,
+    };
+    async function openReady(extra: Record<string, Route> = {}) {
+      const { c, calls } = await mount({
+        extra: {
+          ...extra,
+          '/guest-waiters/w1/phone': extra['/guest-waiters/w1/phone'] ?? { body: { phone: PHONE } },
+          '/guest-waiters/w1/contacted': extra['/guest-waiters/w1/contacted'] ?? { body: { contactedBy: 'me' } },
+          'guest-waiters?variationId=var-VE': { body: LIST },
+          'restock-planner/guest-ready': { body: READY },
+        },
+      });
+      const box = c.querySelector('[data-guest-ready]')!;
+      click(box.querySelector('[data-guest-waiters] button'));
+      await flush(8);
+      const li = box.querySelectorAll('[data-guest-waiters] li')[0]!;
+      const sent = () => calls.filter((x) => x.url.includes('/guest-waiters/')).map((x) => `${x.init?.method} ${x.url.split('/guest-waiters/')[1]}`);
+      return { c, box, li, sent };
+    }
+
+    it('không có khách nào cần báo: không hiện khối; món đang có hàng không lặp danh sách ở dòng kế hoạch', async () => {
+      const none = await mount();
+      expect(none.c.querySelector('[data-guest-ready]')).toBeNull();
+      const { c } = await mount({ plan: { ...PLAN, rows: [row('LOW', { stock: 3, waiting: 1, guestWaiting: 1 })] } });
+      expect(c.querySelector('[data-sku="LOW"] [data-guest-waiters]')).toBeNull();
+    });
+
+    it('bấm Xem số mới gọi máy chủ, đúng một dòng hiện số; dòng khác vẫn che', async () => {
+      const { box, li, sent } = await openReady();
+      expect(box.textContent).toContain('Nước giặt sả');
+      expect(box.textContent).not.toContain(PHONE);
+      expect(sent()).toEqual([]);
+      click(byText(li, 'button', 'Xem số'));
+      await flush(8);
+      expect(sent()).toEqual(['POST w1/phone']);
+      expect(li.querySelector('a')!.getAttribute('href')).toBe(`tel:${PHONE}`);
+      expect(li.textContent).toContain(PHONE);
+      expect(byText(li, 'button', 'Xem số')).toBeNull();
+      expect(box.querySelectorAll('li li')[1]!.textContent).toContain('093****222');
+    });
+
+    it('Đã báo khách: dòng đổi sang đã báo, hoàn tác thì trở lại', async () => {
+      const { li, sent } = await openReady();
+      click(byText(li, 'button', 'Đã báo khách'));
+      await flush(8);
+      expect(byText(li, 'button', 'Đã báo khách')).toBeNull();
+      expect(byText(li, 'button', 'Xem số')).toBeNull();
+      expect(li.querySelector('[role="status"]')!.textContent).toBe('Đã báo');
+      click(byText(li, 'button', 'Hoàn tác'));
+      await flush(8);
+      expect(sent()).toEqual(['POST w1/contacted', 'DELETE w1/contacted']);
+      expect(byText(li, 'button', 'Đã báo khách')).not.toBeNull();
+      expect(byText(li, 'button', 'Xem số')).not.toBeNull();
+    });
+
+    it('đồng nghiệp báo trước: nói rõ, không có nút hoàn tác', async () => {
+      const { li } = await openReady({ '/guest-waiters/w1/contacted': { body: { contactedBy: 'other' } } });
+      click(byText(li, 'button', 'Đã báo khách'));
+      await flush(8);
+      expect(li.textContent).toContain('Đồng nghiệp đã báo');
+      expect(li.querySelector('button')).toBeNull();
+    });
+
+    it('máy chủ từ chối: hiện lời của máy chủ ở đúng dòng, nút còn bấm lại được', async () => {
+      const { li } = await openReady({ '/guest-waiters/w1/phone': { status: 409, body: { message: 'Khách này đã được báo rồi.' } } });
+      click(byText(li, 'button', 'Xem số'));
+      await flush(8);
+      expect(li.querySelector('[role="alert"]')!.textContent).toContain('Khách này đã được báo rồi.');
+      expect(byText(li, 'button', 'Xem số')).not.toBeNull();
+    });
   });
 
   it('bảng bị cắt ở trần dòng: chỉ người dùng tới file đặt hàng', async () => {
