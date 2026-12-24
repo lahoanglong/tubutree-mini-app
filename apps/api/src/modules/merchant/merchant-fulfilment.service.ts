@@ -1766,7 +1766,7 @@ export class MerchantFulfilmentService {
     const rows = await this.prisma.$queryRaw<{ orderId: string; confirmedAt: Date }[]>`
       SELECT o."id" AS "orderId", MAX(h."createdAt") AS "confirmedAt"
         FROM "orders" o
-        JOIN "order_status_history" h ON h."orderId" = o."id" AND h."fromStatus" = 'PENDING_PAYMENT' AND h."toStatus" = 'CONFIRMED'
+        JOIN "order_status_history" h ON h."orderId" = o."id" AND h."fromStatus" = 'PENDING_PAYMENT' AND h."toStatus" IN ('CONFIRMED', 'PACKED')
        WHERE o."fulfiller" = 'MERCHANT' AND o."paymentMethod" = 'COD' AND o."status" IN ('CONFIRMED', 'PACKED')
          ${orderIds ? Prisma.sql`AND o."id" IN (${Prisma.join(orderIds)})` : Prisma.empty}
        GROUP BY o."id"`;

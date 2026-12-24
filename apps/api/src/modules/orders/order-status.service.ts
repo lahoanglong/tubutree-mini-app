@@ -495,8 +495,8 @@ export class OrderStatusService {
       return current;
     }
     await touchOrderMirror(order.id);
-    // Lúc đặt chưa báo gian hàng. Khách xác nhận trong Zalo thì ZaloCodService báo; admin xác nhận tay đi qua đây.
-    if (targetStatus === 'CONFIRMED' && isAwaitingZaloCod(order)) {
+    // Lúc đặt chưa báo gian hàng. Khách xác nhận trong Zalo thì ZaloCodService báo; admin xác nhận tay hoặc bấm thẳng đóng gói đi qua đây.
+    if ((targetStatus === 'CONFIRMED' || targetStatus === 'PACKED') && isAwaitingZaloCod(order)) {
       await notifyMerchantOwner(this.prisma, this.notifications, this.logger, order.id, 'MERCHANT_ORDER_NEW', {
         order_code: order.code,
         total: order.total.toLocaleString('vi-VN'),
