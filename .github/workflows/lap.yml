@@ -1,0 +1,99 @@
+name: Lap ca chap chon (nhanh dung mot lan, khong merge)
+on:
+  push:
+    branches: ['chore/tubu-lap-ca-chap-chon-23-12']
+
+permissions:
+  contents: read
+
+env:
+  BASE_SHA: 6df564a7c5ed20e56290e6c605f8cfcf2115ecaf
+
+jobs:
+  lap:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: 'web do', kind: web, old: 'apps/web/src/app/tai-khoan/thong-bao/page.tsx' }
+          - { name: 'web xanh', kind: web, old: '' }
+          - { name: 'mini do', kind: mini, old: 'apps/miniapp/src/pages/notifications.tsx apps/e2e/tests/checkout-flows.miniapp.spec.ts' }
+          - { name: 'mini xanh', kind: mini, old: '' }
+          - { name: 'media do', kind: media, loops: 1, old: 'apps/e2e/tests/w181-pdp-media-db.web.spec.ts apps/e2e/tests/support/pdp-media-db.ts' }
+          - { name: 'media xanh a', kind: media, loops: 5, old: '' }
+          - { name: 'media xanh b', kind: media, loops: 5, old: '' }
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: Dua tep ve ban goc (luot do)
+        if: matrix.old != ''
+        run: git checkout "$BASE_SHA" -- ${{ matrix.old }} && git status --short
+      - uses: pnpm/action-setup@v4
+        with: { version: 9.15.9 }
+      - uses: actions/setup-node@v4
+        with: { node-version-file: .nvmrc, cache: pnpm }
+      - run: pnpm install
+      - uses: actions/cache/restore@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - run: pnpm --filter @tubutree/e2e exec playwright install --with-deps chromium webkit
+      - name: DB, env API, migrate, gieo du lieu nhu e2e.yml
+        if: matrix.kind != 'mini'
+        run: |
+          docker compose -f docker-compose.dev.yml up -d --wait --wait-timeout 90
+          cat > apps/api/.env <<EOF
+          NODE_ENV=test
+          PORT=3111
+          DATABASE_URL=postgresql://tubu:tubu@localhost:5434/tubutree
+          REDIS_URL=redis://localhost:6381
+          JWT_ACCESS_SECRET=ci-access-secret-$(openssl rand -hex 16)
+          JWT_REFRESH_SECRET=ci-refresh-secret-$(openssl rand -hex 16)
+          EOF
+          export DATABASE_URL=postgresql://tubu:tubu@localhost:5434/tubutree
+          pnpm --filter @tubutree/api exec prisma generate
+          pnpm --filter @tubutree/api exec prisma migrate deploy
+          cd apps/api
+          pnpm exec tsx -e "const w = require('../e2e/tests/support/waste-db'); w.seedWasteRulesText(w.WASTE_RULES_TEXT).then((ok) => process.exit(ok ? 0 : 1))"
+          pnpm exec tsx -e "const w = require('../e2e/tests/support/waste-db'); w.seedSeasonalThemeNone().then((ok) => process.exit(ok ? 0 : 1))"
+          pnpm exec tsx -e "require('../e2e/tests/support/a11y-db').seedShopScreens().then((ok) => process.exit(ok ? 0 : 1))"
+      - name: Prisma generate (mini)
+        if: matrix.kind == 'mini'
+        run: pnpm --filter @tubutree/api exec prisma generate
+      - name: Build
+        run: pnpm build --filter='!@tubutree/web'
+        env: { VITE_API_BASE_URL: 'https://api.tubutree.com/api' }
+
+      - name: Web footer-cls trang Thong bao, 10 luot, khong thu lai
+        if: matrix.kind == 'web'
+        run: pnpm --filter @tubutree/e2e exec playwright test footer-cls.web.spec.ts -g "/tai-khoan/thong-bao" --project="Web Customer" --project="Web Customer Mobile" --repeat-each=10 --retries=0
+        env:
+          E2E_SPLIT: web
+          DATABASE_URL: postgresql://tubu:tubu@localhost:5434/tubutree
+          E2E_WEB_PROD: '1'
+          E2E_BRANDS_SEEDED_BEFORE_BUILD: '1'
+
+      - name: Mini gia doi va dai tieu de Thong bao, 10 luot (luot do 40), khong thu lai
+        if: matrix.kind == 'mini'
+        run: pnpm --filter @tubutree/e2e exec playwright test checkout-flows.miniapp.spec.ts notifications-header.miniapp.spec.ts --project="Zalo Mini App" --repeat-each=${{ matrix.old != '' && 40 || 10 }} --retries=0
+        env: { E2E_SCOPE: miniapp }
+
+      - name: Media PDP, moi luot mot may chu va ban build moi, khong thu lai
+        if: matrix.kind == 'media'
+        run: |
+          fail=0
+          for i in $(seq 1 ${{ matrix.loops }}); do
+            [ -d apps/web/.next ] && find apps/web/.next -delete
+            s=$(date +%s)
+            if pnpm --filter @tubutree/e2e exec playwright test w181-pdp-media-db.web.spec.ts --project="Web Customer Media DB" --no-deps --retries=0; then r=XANH; else r=DO; fail=1; fi
+            echo "MEDIA-LUOT $i $r $(( $(date +%s) - s ))s"
+          done
+          exit $fail
+        env:
+          E2E_SPLIT: db
+          DATABASE_URL: postgresql://tubu:tubu@localhost:5434/tubutree
+          E2E_WEB_PROD: '1'
+          E2E_BRANDS_SEEDED_BEFORE_BUILD: '1'
