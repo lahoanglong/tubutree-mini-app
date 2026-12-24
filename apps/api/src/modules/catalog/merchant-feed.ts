@@ -27,29 +27,16 @@ export const hasAgeRestrictedName = (names: readonly string[]): boolean => names
 export const isFoodZoneProduct = (p: { brand: string; variations: readonly { sku: string }[] }): boolean =>
   p.variations.some((v) => isChodeliProduct({ brand: p.brand, sku: v.sku }));
 
-/** Google đọc feed mỗi ngày một lần: đợt Giờ vàng mở trong hai ngày tới phải có mặt từ trước, kể cả khi một lượt đọc bị lỡ. */
-export const MERCHANT_FEED_FLASH_AHEAD_MS = 48 * 3_600_000;
-
-/** Cùng dạng với `FeedFlashWindow` ở app-core (`commerce/feed-price.ts`), nơi web tính giá cho feed. */
-export interface MerchantFeedFlash {
-  flashPrice: number;
-  startAt: string;
-  endAt: string;
-}
-
 export interface MerchantFeedVariation {
-  id: string;
   sku: string;
   name: string;
   retailPrice: number;
   salePrice: number | null;
   stock: number;
   imageUrl: string | null;
-  /** Khung Giờ vàng đang chạy và sắp tới, cùng điều kiện với danh sách Giờ vàng của trang món. */
-  flash: MerchantFeedFlash[];
 }
 
-/** Trừ `flash`, các trường cùng tên và cùng giá trị với `GET /products/:slug`. */
+/** Cùng tên và cùng giá trị với các trường của `GET /products/:slug`. */
 export interface MerchantFeedProduct {
   id: string;
   slug: string;
