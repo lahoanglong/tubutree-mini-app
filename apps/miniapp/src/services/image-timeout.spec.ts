@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => {
   return { get: vi.fn(ok), post: vi.fn(ok), put: vi.fn(ok), patch: vi.fn(ok), delete: vi.fn(ok) };
 });
 vi.mock('./api', () => ({ api: mocks }));
+vi.mock('./first-touch', () => ({ loadFirstTouch: vi.fn(async () => undefined) }));
 
 import { IMAGE_UPLOAD_TIMEOUT_MS, imageTimeout } from './http';
 import { createReview } from './shop-api';
