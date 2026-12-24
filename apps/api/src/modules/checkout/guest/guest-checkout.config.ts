@@ -25,8 +25,11 @@ export const GUEST_MIN_FILL_MS = 3_000;
 export const GUEST_TRACK_TTL_DAYS = 60;
 
 export const GUEST_COD_OVER_MAX = 'GUEST_COD_OVER_MAX';
-export const guestCodOverMaxMessage = (codMax: number) =>
-  `Đơn trên ${formatVndText(codMax)} khi chưa đăng nhập cần chuyển khoản trước. Bạn chọn Chuyển khoản nhé.`;
+/** `canTransfer` false: hàng gian hàng đối tác không nhận chuyển khoản, nên đường còn lại là đăng nhập (trần COD này chỉ áp cho khách chưa đăng nhập). */
+export const guestCodOverMaxMessage = (codMax: number, canTransfer = true) =>
+  canTransfer
+    ? `Đơn trên ${formatVndText(codMax)} khi chưa đăng nhập cần chuyển khoản trước. Bạn chọn Chuyển khoản nhé.`
+    : `Đơn trên ${formatVndText(codMax)} cần đăng nhập Zalo để trả tiền khi nhận hàng.`;
 
 /** Trạng thái đơn coi là đã xong: không tính vào trần "đơn chưa hoàn tất". */
 export const GUEST_CLOSED_STATUSES = ['DELIVERED', 'CANCELLED', 'RETURNED'] as const;
