@@ -51,6 +51,8 @@ export default function GuideAdminPage() {
     const onLeave = (e: MouseEvent) => {
       const link = e.target instanceof Element ? e.target.closest('a') : null;
       const href = link?.getAttribute('href');
+      // Bản xem trước tự giữ link của nó lại (article-preview.tsx), không rời trang.
+      if (link?.closest('[data-inert-links]')) return;
       if (!href?.startsWith('/') || link?.target || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       e.preventDefault();
       e.stopPropagation();
