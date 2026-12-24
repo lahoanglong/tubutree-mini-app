@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { test, expect, type MockApi } from './support/mock-api';
 import { observeCls, readClsTotal } from './support/cls-observer';
 import { assertSeededOnCi } from './support/a11y-db';
-import { MEDIA_IMAGES, MEDIA_VIDEO, restoreMediaPdp, seedMediaPdp, type MediaPdp } from './support/pdp-media-db';
+import { MEDIA_IMAGES, MEDIA_VIDEO, restoreMediaPdp, seedMediaPdp, waitForSeededApi, type MediaPdp } from './support/pdp-media-db';
 
 /**
  * W181, web ở 375×812 và 1280×800: thư viện media của trang chi tiết dựng từ dữ liệu THẬT của API (phần server của Next): ảnh, ô video cuối dải
@@ -17,13 +17,14 @@ let media: MediaPdp | null = null;
 test.describe.configure({ mode: 'serial' });
 
 test.beforeAll(async ({ request }, testInfo) => {
-  test.setTimeout(240_000);
+  test.setTimeout(480_000);
   if (testInfo.project.name !== 'Web Customer Media DB') return;
   media = await seedMediaPdp(request);
   assertSeededOnCi(media !== null);
   if (!media) return;
-  // Trang dựng sẵn có thể giữ bản cũ tới 60 giây (revalidate): hỏi chính trang tới khi HTML có ô video.
-  const deadline = Date.now() + 200_000;
+  await waitForSeededApi(request, media);
+  // Trang chưa ai mở thì lượt hỏi đầu đã có video. Spec khác vừa mở đúng trang này thì Next giữ bản cũ tới 300 giây (revalidate) nên hỏi lại tới khi có.
+  const deadline = Date.now() + 330_000;
   let last = 'chưa hỏi lần nào';
   while (Date.now() < deadline) {
     try {
@@ -35,7 +36,7 @@ test.beforeAll(async ({ request }, testInfo) => {
     }
     await new Promise((r) => setTimeout(r, 5_000));
   }
-  throw new Error(`HTML của /san-pham/${media.slug} không có thẻ video sau 200 giây (lần cuối: ${last})`);
+  throw new Error(`HTML của /san-pham/${media.slug} không có thẻ video sau 330 giây (lần cuối: ${last})`);
 });
 
 test.afterAll(async () => {
