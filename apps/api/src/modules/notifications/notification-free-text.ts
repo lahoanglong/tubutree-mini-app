@@ -14,6 +14,7 @@ export const FREE_TEXT_VARIABLES: readonly string[] = ['reason', 'note', 'detail
  * SUPPORT_CHAT_REPLY giữ không che có chủ ý (hotline); bỏ khỏi danh sách nếu chủ muốn che.
  */
 export const UNMASKED_TEMPLATE_CODES: ReadonlySet<string> = new Set([
+  'OPS_B2B_INQUIRY',
   'OPS_CRON_FAILED',
   'OPS_DEALER_APPLICATION_PENDING',
   'OPS_EXTERNAL_CLAIMS_DAILY',

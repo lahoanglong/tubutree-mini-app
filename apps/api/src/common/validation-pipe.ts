@@ -81,6 +81,16 @@ export const FIELD_LABELS: Record<string, string> = {
   noticeReason: 'Lý do báo khách',
   body: 'Nội dung',
   bodyHtml: 'Nội dung bài',
+  area: 'Khu vực',
+  kind: 'Loại',
+  brief: 'Phiếu soạn bài',
+  ownFacts: 'Thông tin riêng của Tubu',
+  detail: 'Chi tiết',
+  cluster: 'Cụm chủ đề',
+  keyword: 'Từ khoá',
+  files: 'Tệp',
+  googlePlaceId: 'Mã địa điểm Google',
+  photoUrl: 'Ảnh',
   title: 'Tiêu đề',
   question: 'Câu hỏi',
   answer: 'Câu trả lời',
@@ -412,6 +422,7 @@ export const FIELD_LABELS: Record<string, string> = {
   new: 'Trọng số khách mới',
   buyer: 'Trọng số khách đã mua',
   loyal: 'Trọng số khách thân thiết',
+  noindex: 'Ẩn khỏi Google',
 };
 
 /** Nhãn riêng của một trường trong một DTO, khi chữ trên màn hình khác nhãn toàn cục (cùng tên `category` mà là "Nhóm", "Chủ đề" hay "Danh mục"). */

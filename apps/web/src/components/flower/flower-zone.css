@@ -13,7 +13,24 @@
   color: var(--fz-ink);
   min-height: 100dvh;
 }
+/* Trang chia buồn: bỏ sắc hồng, chỉ còn trắng ngà, xanh lá trầm và đen. */
+.fz-solemn { --fz-ivory: #f8f8f6; --fz-cream: #efefec; --fz-rose: #2a2522; --fz-mute: #66625f; --fz-hair: #dcdcd7; }
 .fz-wrap { max-width: 72rem; margin: 0 auto; padding: 0 1.25rem; }
+
+/* Trang theo dịp: phần mở đầu thấp để lưới hoa hiện sớm ở điện thoại. */
+.fz-hero.fz-hero-compact { padding: 1.5rem 0; }
+.fz-hero-compact .fz-title { font-size: clamp(2rem, 8vw, 3.25rem); max-width: none; }
+.fz-hero-compact .fz-lede { margin-top: 0.75rem; }
+.fz-hero-compact .fz-badge { margin-top: 0.75rem; }
+.fz-range { margin: 0.75rem 0 0; font-size: 0.9375rem; font-weight: 600; color: var(--fz-ink); }
+.fz-more { margin: -2rem 0 2.5rem; text-align: center; }
+.fz-more a { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 1.5rem; border: 1px solid var(--fz-botanical); color: var(--fz-botanical); font-size: 0.875rem; text-decoration: none; }
+.fz-more a:focus-visible, .fz-faq summary:focus-visible { outline: 2px solid var(--fz-botanical); outline-offset: 2px; }
+.fz-faq { padding: 0 0 2.5rem; }
+.fz-faq h2 { font-family: var(--fz-serif); font-weight: 400; font-size: 1.5rem; margin: 0 0 0.75rem; }
+.fz-faq details { border-top: 1px solid var(--fz-hair); }
+.fz-faq summary { min-height: 2.75rem; align-content: center; cursor: pointer; font-size: 0.9375rem; }
+.fz-faq p { margin: 0; padding: 0 0 1rem; font-size: 0.875rem; line-height: 1.6; color: var(--fz-ink); }
 
 /* Mở đầu: tiêu đề lớn lệch trái, đường cành lá mảnh bên phải. */
 .fz-hero { position: relative; padding: 3rem 0 2.5rem; border-bottom: 1px solid var(--fz-hair); overflow: hidden; }

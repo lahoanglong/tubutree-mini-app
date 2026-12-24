@@ -128,6 +128,8 @@ const REVENUE_DB_SPEC = /revenue-guard-real-api\.web\.spec\.ts/;
 const DB_SPECS = [FLASH_DB_SPEC, THUMBS_DB_SPEC, MEDIA_DB_SPEC, WHEEL_DB_SPEC, ECO_SWAP_DB_SPEC, REVENUE_DB_SPEC];
 // Soát khu Thực phẩm/Hoa với danh mục cỡ thật (793 món + 637 hoa): chỉ chạy khi web-gate dựng DB tạm cỡ thật (E2E_ZONES_ON=1 E2E_ZONES_BULK=1), không nằm trong lượt web thường.
 const ZONES_BULK_AUDIT = process.env.E2E_ZONES_BULK === '1' ? [] : [/zones-live-audit\.web\.spec\.ts/];
+// Bật cờ b2b.gifting_enabled giữa lượt nên không được chạy cùng spec khác: chỉ chạy riêng với E2E_B2B_ON=1.
+const B2B_FLAG_FLIP = process.env.E2E_B2B_ON === '1' ? [] : [/corporate-gifts-real-api\.web\.spec\.ts/];
 // Cờ "Gợi ý theo món vừa xem" BẬT trên API thật: chỉ chạy ở lượt riêng của web-env-gate.sh (E2E_ZONES_ON=1 E2E_PERSONAL_FEED_ON=1), vì cờ bật đổi lưới Gợi ý của mọi spec Trang chủ.
 const PERSONAL_FEED_ON = process.env.E2E_PERSONAL_FEED_ON === '1' ? [] : [/personal-feed-real-api\.(web|miniapp)\.spec\.ts/];
 // Luồng lõi của khách ở đúng hai khổ chuẩn 390×844 và 1440×900: "Web Customer Mobile" là Pixel 7 (412px), "Web Customer" là 1280px.
@@ -150,7 +152,7 @@ const allProjects: NonNullable<PlaywrightTestConfig['projects']> = [
     // Mảng: "admin.spec.ts" (spec gốc) + "admin-analytics.spec.ts" (Task 21) — regex đơn trước đây
     // chỉ khớp đúng "admin.spec.ts" nên file spec admin mới thứ 2 bị bỏ sót hoàn toàn (không match
     // project nào cả → CI `playwright test` không chạy, không báo lỗi).
-    testMatch: [/.*admin\.spec\.ts/, /.*admin-analytics\.spec\.ts/, /.*admin-customer-refunds\.spec\.ts/, /.*admin-external-claims\.spec\.ts/, /.*admin-waste\.spec\.ts/, /.*admin-support-chat\.spec\.ts/, /.*admin-all-tabs\.spec\.ts/, /.*admin-category-tree\.spec\.ts/, /.*admin-campaign-health\.spec\.ts/, /.*admin-uat-1440\.spec\.ts/, /.*admin-uat-r2\.spec\.ts/, /.*admin-uat-r3\.spec\.ts/, /.*admin-reviews-paging\.spec\.ts/, /.*admin-discount-split\.spec\.ts/, /.*admin-launch-watch\.spec\.ts/, /.*admin-growth-hub\.spec\.ts/, /.*admin-ops-desk\.spec\.ts/, /.*admin-refill-pairs\.spec\.ts/, /.*admin-eco-facts\.spec\.ts/, /.*admin-gio-g-handover\.spec\.ts/, /.*admin-noel\.spec\.ts/, /.*admin-campaign-watch\.spec\.ts/, /.*admin-entry-r70\.spec\.ts/, /.*admin-w297-new-screens-375\.spec\.ts/, /.*admin-partner-b2c-failed-orders\.spec\.ts/, /.*admin-flag-groups-21-12\.spec\.ts/, /.*admin-promo-roi\.spec\.ts/, /.*admin-article-quality\.spec\.ts/],
+    testMatch: [/.*admin\.spec\.ts/, /.*admin-analytics\.spec\.ts/, /.*admin-customer-refunds\.spec\.ts/, /.*admin-external-claims\.spec\.ts/, /.*admin-waste\.spec\.ts/, /.*admin-support-chat\.spec\.ts/, /.*admin-all-tabs\.spec\.ts/, /.*admin-category-tree\.spec\.ts/, /.*admin-campaign-health\.spec\.ts/, /.*admin-uat-1440\.spec\.ts/, /.*admin-uat-r2\.spec\.ts/, /.*admin-uat-r3\.spec\.ts/, /.*admin-reviews-paging\.spec\.ts/, /.*admin-discount-split\.spec\.ts/, /.*admin-launch-watch\.spec\.ts/, /.*admin-growth-hub\.spec\.ts/, /.*admin-ops-desk\.spec\.ts/, /.*admin-refill-pairs\.spec\.ts/, /.*admin-eco-facts\.spec\.ts/, /.*admin-gio-g-handover\.spec\.ts/, /.*admin-noel\.spec\.ts/, /.*admin-campaign-watch\.spec\.ts/, /.*admin-entry-r70\.spec\.ts/, /.*admin-w297-new-screens-375\.spec\.ts/, /.*admin-partner-b2c-failed-orders\.spec\.ts/, /.*admin-flag-groups-21-12\.spec\.ts/, /.*admin-promo-roi\.spec\.ts/, /.*admin-article-quality\.spec\.ts/, /.*admin-article-brief\.spec\.ts/, /.*admin-reminder-preview\.spec\.ts/, /.*admin-weekly-report\.spec\.ts/],
     // Spec admin UAT seed đơn đã trả vào DB tạm dùng chung rồi so doanh thu toàn cục với ảnh chụp đầu tệp. Chạy song song thì
     // đơn E2EW13-A/B của admin-uat-r3 (1.500.000 + 2.000.000) lọt vào khoảng 30 ngày của admin-uat-r2 và ca Báo cáo lệch +3.500.000.
     workers: 1,
@@ -159,14 +161,14 @@ const allProjects: NonNullable<PlaywrightTestConfig['projects']> = [
     name: 'Web Customer',
     use: { ...devices['Desktop Chrome'], baseURL: WEB_URL },
     testMatch: /.*\.web\.spec\.ts/,
-    testIgnore: [...VISUAL_TOUR, ...DB_SPECS, ...ZONES_BULK_AUDIT, ...PERSONAL_FEED_ON, ...MOBILE_ONLY_WEB],
+    testIgnore: [...VISUAL_TOUR, ...DB_SPECS, ...ZONES_BULK_AUDIT, ...PERSONAL_FEED_ON, ...B2B_FLAG_FLIP, ...MOBILE_ONLY_WEB],
   },
   {
     name: 'Web Customer Mobile',
     use: { ...devices['Pixel 7'], baseURL: WEB_URL },
     // ds-parity.shop.spec.ts chạy ở project này và ở "Zalo Mini App": mỗi bên đo trang của mình so với bảng chuẩn chung (support/ds-parity.ts).
     testMatch: [/.*\.web\.spec\.ts/, /.*ds-parity\.shop\.spec\.ts/],
-    testIgnore: [...VISUAL_TOUR, ...DB_SPECS, ...ZONES_BULK_AUDIT, ...PERSONAL_FEED_ON, ...DESKTOP_ONLY_WEB],
+    testIgnore: [...VISUAL_TOUR, ...DB_SPECS, ...ZONES_BULK_AUDIT, ...PERSONAL_FEED_ON, ...DESKTOP_ONLY_WEB, /corporate-gifts-real-api\.web\.spec\.ts/],
   },
   {
     // Chỉ chạy khi hai project trên đã xong (và xanh): không trang web khách nào khác được dựng trong lúc đợt Giờ vàng gieo còn sống.

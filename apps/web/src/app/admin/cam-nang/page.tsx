@@ -7,29 +7,40 @@ import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/lib/auth-context';
 import { getOpsAccess } from '@/lib/admin-client';
 import { ArticleCommentsCard } from '@/components/admin/article-comments-card';
+import { ArticleHealthCard } from '@/components/admin/article-health-card';
+import { ArticleIdeasCard } from '@/components/admin/article-ideas-card';
 import { ArticlesCard } from '@/components/admin/articles-card';
 import { ClipsCard } from '@/components/admin/clips-card';
 import { ContentStatsCard } from '@/components/admin/content-stats-card';
+import { SearchStatsCard } from '@/components/admin/search-stats-card';
 import { chipClass, LoadError } from '@/components/admin/ui';
 import { useDiscardGuard } from '@/components/admin/use-discard-guard';
 import BackLink from '@/components/back-link';
 
 const TABS = [
   { id: 'articles', label: 'Bài viết' },
+  { id: 'ideas', label: 'Ý tưởng' },
   { id: 'comments', label: 'Bình luận' },
   { id: 'clips', label: 'Video' },
   { id: 'stats', label: 'Hiệu quả' },
+  { id: 'health', label: 'Sức khoẻ' },
+  { id: 'google', label: 'Google' },
 ] as const;
 
 /**
  * "Cẩm nang": bài SEO ở tubutree.com/cam-nang và video ngắn. ADMIN và nhân viên nhóm MARKETING soạn, lưu nháp và gửi duyệt bài (API `admin/articles` cho
- * `@AllowStaff('MARKETING')`); chỉ ADMIN đăng và gỡ. Tab Video và Hiệu quả chỉ ADMIN thấy: thẻ video có nút Đăng / Hẹn giờ mà API chỉ nhận ADMIN.
+ * `@AllowStaff('MARKETING')`); chỉ ADMIN đăng và gỡ. Tab Video, Hiệu quả, Sức khoẻ và Google chỉ ADMIN thấy: thẻ video có nút Đăng / Hẹn giờ mà API chỉ nhận ADMIN.
  */
 export default function GuideAdminPage() {
   const { user, status, initialized } = useAuth();
   const role = user?.role;
   const accessQ = useQuery({ queryKey: ['admin-ops-access'], queryFn: getOpsAccess, enabled: status === 'authenticated' && role === 'STAFF' });
   const [tab, setTab] = useState<(typeof TABS)[number]['id']>('articles');
+  const [openId, setOpenId] = useState<string | null>(null);
+  const goTo = (next: typeof tab, articleId: string | null = null) => {
+    setOpenId(articleId);
+    setTab(next);
+  };
   const router = useRouter();
   const [dirty, setDirty] = useState(false);
   const { guard, dialog } = useDiscardGuard(dirty);
@@ -82,13 +93,13 @@ export default function GuideAdminPage() {
       <p className="mt-1 text-sm text-stone-600">
         Bài viết mẹo, hướng dẫn, gợi ý quà ở tubutree.com/cam-nang. Bài nháp khách không thấy.{' '}
         {isAdmin
-          ? 'Bài đăng vào sitemap và hiện trên web sau tối đa 10 phút (gỡ bài cũng vậy). Câu nêu công dụng y tế, chứng nhận, con số hay lời hứa bị chặn khi đăng, cùng luật với mô tả sản phẩm. Tab Bình luận: duyệt, ẩn, xoá, ghim bình luận của khách (mục Chờ duyệt có bình luận chờ duyệt, dính từ cấm hoặc link lạ). Tab Video: tải tệp mp4, gắn sản phẩm, đăng hoặc hẹn giờ. Tab Hiệu quả: lượt xem, bấm sản phẩm, thêm giỏ và doanh thu theo từng bài, video.'
+          ? 'Bài đăng vào sitemap và hiện trên web sau tối đa 10 phút (gỡ bài cũng vậy). Câu nêu công dụng y tế, chứng nhận, con số hay lời hứa bị chặn khi đăng, cùng luật với mô tả sản phẩm. Tab Bình luận: duyệt, ẩn, xoá, ghim bình luận của khách (mục Chờ duyệt có bình luận chờ duyệt, dính từ cấm hoặc link lạ). Tab Video: tải tệp mp4, gắn sản phẩm, đăng hoặc hẹn giờ. Tab Hiệu quả: lượt xem, bấm sản phẩm, thêm giỏ và doanh thu theo từng bài, video. Tab Sức khoẻ: bài nào cần làm mới, gộp hoặc ẩn khỏi Google. Tab Google: nhập số liệu Search Console.'
           : 'Soạn xong bấm "Gửi duyệt", quản trị viên sẽ đọc và đăng.'}
       </p>
-      {/* Bình luận: API cho ADMIN và MARKETING như quản bài; Video và Hiệu quả chỉ ADMIN. */}
+      {/* Ý tưởng, Bình luận: API cho ADMIN và MARKETING như quản bài; các tab còn lại chỉ ADMIN. */}
       <div className="mt-4 flex flex-wrap gap-1.5" role="group" aria-label="Chọn mục">
-          {TABS.filter((t) => isAdmin || t.id === 'articles' || t.id === 'comments').map((t) => (
-            <button key={t.id} type="button" aria-pressed={tab === t.id} className={chipClass(tab === t.id)} onClick={() => t.id !== tab && guard(() => setTab(t.id))}>
+          {TABS.filter((t) => isAdmin || t.id === 'articles' || t.id === 'ideas' || t.id === 'comments').map((t) => (
+            <button key={t.id} type="button" aria-pressed={tab === t.id} className={chipClass(tab === t.id)} onClick={() => t.id !== tab && guard(() => goTo(t.id))}>
               {t.label}
             </button>
           ))}
@@ -96,10 +107,16 @@ export default function GuideAdminPage() {
       <div className="mt-3">
         {tab === 'comments' ? (
           <ArticleCommentsCard />
+        ) : tab === 'ideas' ? (
+          <ArticleIdeasCard role={isAdmin ? 'ADMIN' : 'STAFF'} onOpenArticle={(id) => goTo('articles', id)} />
         ) : !isAdmin || tab === 'articles' ? (
-          <ArticlesCard role={isAdmin ? 'ADMIN' : 'STAFF'} onDirtyChange={setDirty} />
+          <ArticlesCard role={isAdmin ? 'ADMIN' : 'STAFF'} openId={openId} onDirtyChange={setDirty} />
         ) : tab === 'clips' ? (
           <ClipsCard />
+        ) : tab === 'health' ? (
+          <ArticleHealthCard onEdit={(id) => goTo('articles', id)} />
+        ) : tab === 'google' ? (
+          <SearchStatsCard />
         ) : (
           <ContentStatsCard />
         )}

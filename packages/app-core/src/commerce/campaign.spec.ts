@@ -99,7 +99,7 @@ describe('campaignHref', () => {
     expect(campaignHref(banner({ linkType: 'PRODUCT', linkValue: 'tra-sen' }), 'mini')).toBe('/product/tra-sen');
     expect(campaignHref(banner({ linkType: 'PRODUCT', linkValue: 'tra-sen' }), 'web')).toBe('/san-pham/tra-sen');
     expect(campaignHref(banner({ linkType: 'CATEGORY', linkValue: 'nha-bep' }), 'mini')).toBe('/browse?category=nha-bep');
-    expect(campaignHref(banner({ linkType: 'CATEGORY', linkValue: 'nha-bep' }), 'web')).toBe('/san-pham?category=nha-bep');
+    expect(campaignHref(banner({ linkType: 'CATEGORY', linkValue: 'nha-bep' }), 'web')).toBe('/danh-muc/nha-bep');
   });
   it('sản phẩm/danh mục thiếu hoặc sai dạng slug → null (slide bị bỏ, không dẫn tới trang chết)', () => {
     for (const linkType of ['PRODUCT', 'CATEGORY'] as const) {

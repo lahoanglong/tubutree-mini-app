@@ -529,6 +529,7 @@ function makeGuestMergeFixture(opts: {
     'coinTransaction',
     'cashbackClick',
     'cashbackTransaction',
+    'orderCustomerRefund',
     'returnRequest',
     'couponRedemption',
     'subscription',

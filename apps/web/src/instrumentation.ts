@@ -4,4 +4,8 @@ export async function register(): Promise<void> {
     const { startServerSentry } = await import('./lib/sentry-server');
     startServerSentry();
   }
+  if (process.env.NEXT_RUNTIME === 'nodejs' && process.env.NODE_ENV === 'production') {
+    const { startGuideWarmer } = await import('./lib/guide-warmer');
+    startGuideWarmer(`http://127.0.0.1:${process.env.PORT || 3000}`);
+  }
 }

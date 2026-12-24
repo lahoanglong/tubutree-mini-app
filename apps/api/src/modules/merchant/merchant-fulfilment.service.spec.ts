@@ -193,7 +193,14 @@ describe('MerchantFulfilmentService — đối tác xử lý đơn', () => {
     const { svc, prisma } = build(null);
     await expect(svc.pack('u1', 'o-khac')).rejects.toThrow(NotFoundException);
     expect(prisma.order.findFirst).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { id: 'o-khac', fulfiller: 'MERCHANT', fulfillerStorefrontId: 'sf-a' } }),
+      expect.objectContaining({
+        where: {
+          id: 'o-khac',
+          fulfiller: 'MERCHANT',
+          fulfillerStorefrontId: 'sf-a',
+          NOT: { fulfiller: 'MERCHANT', paymentMethod: 'BANK_TRANSFER', paymentHoldUntil: { not: null }, paidAt: null },
+        },
+      }),
     );
   });
 

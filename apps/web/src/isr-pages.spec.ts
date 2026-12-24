@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 // Các trang này chạy ISR (cache theo đường dẫn). Thêm cookies()/headers() hoặc bỏ generateStaticParams sẽ lặng lẽ đưa chúng về dựng mỗi lượt.
-const ISR_PAGES = ['san-pham/[slug]', 'brand/[slug]', 'chinh-sach/[loai]', 's/[slug]', 'chien-dich/[slug]'];
+const ISR_PAGES = ['san-pham/[slug]', 'brand/[slug]', 'chinh-sach/[loai]', 's/[slug]', 'chien-dich/[slug]', 'hoa-tuoi/[dip]'];
 // Trang chỉ là khung, máy chủ không tải dữ liệu: không ISR để đường dẫn lạ không ghi file cache.
 const FRAME_PAGES = ['mua-chung/[id]', 'hoc-vien/[courseId]'];
 const read = (route: string) => readFileSync(join(__dirname, 'app', route, 'page.tsx'), 'utf8');

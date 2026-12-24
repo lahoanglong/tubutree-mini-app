@@ -11,7 +11,7 @@ export interface ArticleLinkToInsert {
 
 /** Phải khớp `AROUND` của `article-link-suggest.ts` ở API. */
 const AROUND = 40;
-const SAFE_TARGET = /^\/(?:cam-nang(?:\/chu-de)?|san-pham)\/[A-Za-z0-9-]+$/;
+const SAFE_TARGET = /^\/(?:(?:cam-nang(?:\/chu-de)?|san-pham)\/[A-Za-z0-9-]+|san-pham\?category=[A-Za-z0-9-]+|tiet-kiem-refill|doi-rac|bo-qua-tang)$/;
 const MARKUP = /<!--[\s\S]*?-->|<(\/?)([a-zA-Z][a-zA-Z0-9-]*)(?:"[^"]*"|'[^']*'|[^"'>])*>/g;
 const HREF = /\shref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/gi;
 /** Chữ nằm trong các thẻ này không bao giờ thành liên kết (cùng danh sách với phần gợi ý ở API, thêm các thẻ mà bộ làm sạch bỏ cả nội dung). */
@@ -69,16 +69,19 @@ function readBlocks(html: string): Block[] {
   return blocks;
 }
 
-/** Bài đã có liên kết tới đường dẫn này chưa (kể cả link đủ tên miền, có tham số). */
-export function hasArticleLink(html: string, href: string): boolean {
-  for (const m of html.matchAll(HREF)) if (sitePath(m[1] ?? m[2] ?? m[3] ?? '') === href) return true;
-  return false;
+/** Các đường dẫn trong site mà bài đã dẫn tới, mỗi trang một lần. */
+export function articleLinkPaths(html: string): Set<string> {
+  const paths = [...html.matchAll(HREF)].map((m) => sitePath(m[1] ?? m[2] ?? m[3] ?? ''));
+  return new Set(paths.filter((p) => p.startsWith('/')));
 }
+
+/** Bài đã có liên kết tới đường dẫn này chưa (kể cả link đủ tên miền, có tham số). Hai nhóm hàng tính là một trang, như cổng chất lượng đếm. */
+export const hasArticleLink = (html: string, href: string): boolean => articleLinkPaths(html).has(sitePath(href));
 
 /**
  * Bọc cụm chữ trong bài bằng một liên kết nội bộ, không đụng ký tự nào khác của HTML (chèn thẳng vào chuỗi gốc, không đọc rồi ghi lại cây).
  * Chỉ chèn đúng chỗ có `before` và `after` như đã gợi ý. Chỗ khác của cùng cụm có thể là câu cảnh báo hay một từ ghép mà API đã cố ý bỏ, nên không lấy thay.
- * Trả null khi chỗ đó không còn, đích đã có liên kết trong bài, hoặc đích không phải bài Cẩm nang, chủ đề hay sản phẩm.
+ * Trả null khi chỗ đó không còn, đích đã có liên kết trong bài, hoặc đích không phải bài Cẩm nang, chủ đề, sản phẩm, nhóm hàng hay ba trang mua sắm cố định.
  */
 export function insertArticleLink(html: string, { anchor, before, after, href }: ArticleLinkToInsert): string | null {
   if (!SAFE_TARGET.test(href) || anchor.trim() === '' || hasArticleLink(html, href)) return null;

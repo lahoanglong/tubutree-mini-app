@@ -111,6 +111,35 @@ function makeOrder(overrides: Record<string, unknown> = {}) {
   } as never;
 }
 
+describe('OrderReversalService: đơn đối tác chuyển khoản trước, chưa ai chọn nơi nhận', () => {
+  const prepaid = (over: Record<string, unknown> = {}) =>
+    makeOrder({ paymentMethod: 'BANK_TRANSFER', paymentStatus: 'PAID', status: 'CONFIRMED', fulfiller: 'MERCHANT', paymentHoldUntil: new Date(), total: 680_000, ...over });
+  const reverse = (order: never, tx: MockTx) =>
+    new OrderReversalService({ restore: jest.fn() } as never, { release: jest.fn() } as never).reverseFinancials(tx as never, order, {});
+
+  it('khách chưa đăng nhập: khoản chờ hoàn mang SĐT đặt hàng để admin liên hệ', async () => {
+    const order = prepaid({ guestPhone: '0912345678' });
+    const tx = makeTx(order);
+    const res = await reverse(order, tx);
+    expect(tx.orderCustomerRefund.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ userId: 'u1', phone: '0912345678', amount: 680_000, status: 'PENDING', bankAccountNo: null }),
+    });
+    expect(res.refund).toMatchObject({ to: 'BANK', awaitingDestination: true });
+  });
+
+  it('chủ đơn đã xoá tài khoản: ghi khoản của tài khoản đã xoá, không chờ một khách không còn đăng nhập được', async () => {
+    const order = prepaid({ shippingAddress: { phone: '0912345678', recipient: 'Lan' } });
+    const tx = makeTx(order);
+    tx.$queryRaw.mockResolvedValue([{ metadata: { anonymizedAt: '2026-10-20T03:00:00.000Z' } }]);
+    const res = await reverse(order, tx);
+    expect(res.refund).toEqual({ amount: 680_000, to: 'DELETED_ACCOUNT' });
+    expect(tx.orderCustomerRefund.create).not.toHaveBeenCalled();
+    expect(tx.orderCustomerRefund.createMany).toHaveBeenCalledWith(
+      expect.objectContaining({ data: [expect.objectContaining({ phone: '0912345678', amount: 680_000, status: 'PENDING' })] }),
+    );
+  });
+});
+
 describe('OrderReversalService', () => {
   let service: OrderReversalService;
   let flashSale: { restore: jest.Mock };

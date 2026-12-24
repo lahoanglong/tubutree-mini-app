@@ -1,5 +1,6 @@
 import type { HttpClient } from '../http';
 import type { StorefrontStatusCode } from '../storefront-signup';
+import type { CatalogSort, PageResponse, ProductCard } from './catalog';
 
 export interface StorefrontItem {
   id: string;
@@ -123,6 +124,19 @@ export const createStorefront = (http: HttpClient) => http.post<StorefrontEdit>(
 export const getMyStorefront = (http: HttpClient) => http.get<StorefrontEdit | null>('/storefront/me');
 export const getPublicStorefront = (http: HttpClient, slug: string) =>
   http.get<Storefront>(`/storefront/public/${slug}`);
+
+export interface StorefrontProductsQuery {
+  /** Mã một bộ sưu tập, hoặc `all` là mọi bộ (mỗi món một lần). */
+  collection: string;
+  page: number;
+  limit: number;
+  sort?: CatalogSort;
+}
+/** Món gian hàng đã bày, phân trang, cùng thứ tự và giá phân loại ghim với `getPublicStorefront`. API trước 23/12/2026 chưa biết `collection` và trả 400. */
+export const fetchStorefrontProducts = (http: HttpClient, slug: string, q: StorefrontProductsQuery) =>
+  http.get<PageResponse<ProductCard>>('/products', {
+    query: { storefront: slug, collection: q.collection, page: q.page, limit: q.limit, ...(q.sort ? { sort: q.sort } : {}) },
+  });
 export const updateStorefront = (
   http: HttpClient,
   dto: Partial<

@@ -1,4 +1,4 @@
-import { zoneDeliveryNotes, zonesInCart, type DeliveryZone } from '@tubutree/shared-types';
+import { foodScheduleOf, zoneDeliveryNotes, zonesInCart, type DeliveryZone, type ZoneDaysOff } from '@tubutree/shared-types';
 import { usePublicConfig } from '../hooks/use-public-config';
 import { useServerNow } from '../hooks/use-server-now';
 import type { PublicConfig } from '../services/shop-api';
@@ -10,7 +10,7 @@ const vnMinutesOf = (now: Date) => {
   return vn.getUTCHours() * 60 + vn.getUTCMinutes();
 };
 
-type ZoneLine = { flowerLine?: boolean; foodLine?: boolean };
+type ZoneLine = { flowerLine?: boolean; foodLine?: boolean; preorderLine?: boolean };
 
 /**
  * Khu sẽ có lịch giao (kèm dòng "Chỉ giao TP.HCM"). Trang sản phẩm đọc cùng hàm này để biết ô Khung giao có cần nhắc TP.HCM nữa không,
@@ -29,12 +29,12 @@ export function ZoneDeliveryNotes({ lines }: { lines: readonly ZoneLine[] }) {
   const cfg = usePublicConfig();
   const zones = visibleDeliveryZones(lines, cfg);
   if (zones.length === 0) return null;
-  return <Notes zones={zones} cutoff={cfg.zoneCutoff ?? null} />;
+  return <Notes zones={zones} preorder={foodScheduleOf(lines) === 'preorder'} cutoff={cfg.zoneCutoff ?? null} daysOff={cfg.zoneDaysOff} />;
 }
 
-function Notes({ zones, cutoff }: { zones: DeliveryZone[]; cutoff: string | null }) {
+function Notes({ zones, preorder, cutoff, daysOff }: { zones: DeliveryZone[]; preorder: boolean; cutoff: string | null; daysOff?: ZoneDaysOff }) {
   const now = useServerNow();
-  const notes = zoneDeliveryNotes(zones, { cutoff, now, vnMinutes: vnMinutesOf(now) });
+  const notes = zoneDeliveryNotes(zones, { cutoff, preorder, daysOff, now, vnMinutes: vnMinutesOf(now) });
   return (
     <ul
       data-testid="zone-delivery-notes"

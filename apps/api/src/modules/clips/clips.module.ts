@@ -12,6 +12,6 @@ import { VideoStorage } from './video-storage.service';
   imports: [CatalogModule],
   controllers: [ClipsController, ClipsAdminController, ContentEventsController, ContentStatsController],
   providers: [ClipsService, ContentEventsService, ContentEventsPruneCron, VideoStorage],
-  exports: [VideoStorage],
+  exports: [VideoStorage, ContentEventsService],
 })
 export class ClipsModule {}

@@ -182,6 +182,8 @@ export const IMAGE_COMPATIBLE_MIGRATIONS: readonly string[] = [
   '20261220120000_partner_catalog_sync_runs',
   // ADD COLUMN "shortLabel" TEXT (nullable) vào seasonal_event_prizes: image cũ không chọn cột này, không ghi, không chờ khoá lâu.
   '20261221200000_seasonal_prize_short_label',
+  // Bảng b2b_inquiries mới (yêu cầu báo giá quà doanh nghiệp), khoá ngoại tới users SET NULL, 2 dòng cấu hình và 1 mẫu thông báo; image cũ không đọc, không ghi.
+  '20261223090000_b2b_gifting_inquiries',
   // Chỉ INSERT hai dòng system_configs (referral.order2_guard_enabled tắt, referral.order2_monthly_cap 0), ON CONFLICT DO NOTHING; image cũ không đọc hai khoá này.
   '20261222230000_referral_order2_guard_config',
   // Một cột game_profiles.bonusSpins INTEGER NOT NULL DEFAULT 0 (hằng, không viết lại bảng): lượt quay tặng của thưởng giới thiệu;
@@ -200,6 +202,21 @@ export const IMAGE_COMPATIBLE_MIGRATIONS: readonly string[] = [
   // Ba bảng mới (product_list_edits, product_list_edit_lines, admin_screen_daily), không khoá ngoại tới bảng có sẵn: không khoá bảng nào đang dùng;
   // image cũ không đọc, không ghi.
   '20261224100000_product_list_edits_admin_screen_views',
+  // Một cột NULL mới articles."scheduledAt" và chỉ mục thường trên bảng nhỏ này; lock_timeout 5s. Image cũ không đọc cột: trước khi lùi image phải đưa bài
+  // hẹn giờ chưa tới về nháp (câu SQL ghi trong migration), nếu không bài hiện sớm.
+  '20261223113000_tubu_article_scheduled_at',
+  // Cột articles.noindex BOOLEAN NULL DEFAULT false (hằng, không viết lại bảng) và bảng mới article_redirects rỗng, FK CASCADE về articles, lock_timeout 5s;
+  // image cũ không đọc, không ghi hai thứ này (link cũ của bài đã gộp trả 404 như bài gỡ).
+  '20261223100000_article_noindex_redirects',
+  // Bảng mới `places` (địa điểm biên tập của Cẩm nang, cờ articles.places_enabled tắt), rỗng lúc tạo, không khoá ngoại, kèm một dòng cờ tắt; image cũ không đọc, không ghi.
+  '20261223150000_tubu_places',
+  // Hai bảng mới rỗng search_stat_imports, search_stats (số Google admin nhập tay), khoá ngoại chỉ nối hai bảng này: không khoá bảng cũ; image cũ không đọc, không ghi.
+  '20261223170000_search_stats',
+  // Hai bảng mới rỗng restock_guest_alerts, restock_guest_counters và một dòng system_configs (catalog.restock_guest_enabled tắt): image cũ
+  // không đọc, không ghi. Khoá ngoại tới variations tạo trên bảng rỗng nên giữ khoá rất ngắn, lock_timeout 5s.
+  '20261223200000_restock_guest_alerts',
+  // Bảng mới rỗng article_ideas và hai enum mới, khoá ngoại SET NULL tới articles tạo trên bảng rỗng nên giữ khoá rất ngắn; image cũ không đọc, không ghi.
+  '20261223200000_article_ideas',
 ];
 
 /**

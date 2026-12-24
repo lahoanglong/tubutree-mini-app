@@ -74,17 +74,24 @@ describe('ArticlesController (công khai)', () => {
     expect(Reflect.getMetadata(PUBLIC_CACHE_POLICY_KEY, proto[name]!)).toBe('STATIC');
   });
 
-  it('chuyển đủ trang, số bài và chủ đề vào listPublished; slug vào các hàm đọc', () => {
+  it('chuyển đủ trang, số bài và chủ đề vào listPublished; slug vào các hàm đọc', async () => {
     const articles = { listPublished: jest.fn(), publicSlugs: jest.fn(), relatedForProduct: jest.fn(), getPublished: jest.fn() };
     const topics = { listPublic: jest.fn(), getPublic: jest.fn() };
-    const ctl = new ArticlesController(articles as never, topics as never);
+    const places = { applyToArticle: jest.fn() };
+    const ctl = new ArticlesController(articles as never, topics as never, places as never);
     ctl.list({ page: 2, limit: 5, topic: 'me-va-be' } as never);
     expect(articles.listPublished).toHaveBeenCalledWith(2, 5, 'me-va-be', undefined);
     ctl.forProduct('dau-goi');
     expect(articles.relatedForProduct).toHaveBeenCalledWith('dau-goi');
     expect(articles.getPublished).not.toHaveBeenCalled();
-    ctl.get('bai-viet');
+    articles.getPublished.mockResolvedValue({ bodyHtml: '<p>x</p>' });
+    await ctl.get('bai-viet');
     expect(articles.getPublished).toHaveBeenCalledWith('bai-viet');
+    expect(places.applyToArticle).toHaveBeenLastCalledWith({ bodyHtml: '<p>x</p>' }, 'text');
+    await ctl.get('bai-viet', 'cards');
+    expect(places.applyToArticle).toHaveBeenLastCalledWith({ bodyHtml: '<p>x</p>' }, 'cards');
+    await ctl.get('bai-viet', 'la');
+    expect(places.applyToArticle).toHaveBeenLastCalledWith({ bodyHtml: '<p>x</p>' }, 'text');
     ctl.getTopic('me-va-be');
     expect(topics.getPublic).toHaveBeenCalledWith('me-va-be');
     ctl.slugs();

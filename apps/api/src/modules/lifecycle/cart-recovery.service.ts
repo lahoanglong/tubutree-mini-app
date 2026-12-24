@@ -1,9 +1,11 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
-import { CartRecoveryStatus } from '@prisma/client';
+import { CartRecoveryStatus, type Prisma } from '@prisma/client';
+import type { ReminderExcludeReason } from '@tubutree/shared-types';
 import { PrismaService } from '../../prisma/prisma.service';
 import { SystemConfigService } from '../system-config/system-config.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { emptySample, PREVIEW_ROW_CAP, type ReadDb, type ReminderSample } from '../notifications/reminder-sample';
 import { CRON_TZ } from '../../common/cron-tz';
 import { TrackCron } from '../../common/cron-run/track-cron';
 import { SIGNED_IN_ACTIVE_USER_WHERE } from '../../common/real-user';
@@ -27,6 +29,7 @@ import {
   CART_RECOVERY_SEND_END_HOUR_KEY,
   CART_RECOVERY_SEND_START_HOUR_KEY,
   type CartRecoveryCloseReason,
+  type CartRecoveryDecision,
   decideCartRecovery,
   inSendWindow,
   isValidSendWindow,
@@ -65,6 +68,35 @@ type CartForSend = {
   items: { quantity: number; variation: { stock: number; product: { name: string } } }[];
 };
 
+type CartRow = CartForSend & { id: string; updatedAt: Date };
+
+interface DispatchContext {
+  cartById: Map<string, CartRow>;
+  eligibleIds: Set<string>;
+  lastOrderAt: Map<string, Date | null>;
+}
+
+/** Dữ liệu điền vào mẫu CART_ABANDONED. */
+export function cartAbandonedData(
+  items: CartForSend['items'],
+  urgencyFor: (stocks: number[]) => string,
+): Record<string, string> {
+  return {
+    item_count: String(items.reduce((n, i) => n + i.quantity, 0)),
+    product: items[0]?.variation.product.name ?? '',
+    urgency: urgencyFor(items.map((i) => i.variation.stock)),
+  };
+}
+
+/** Lý do đóng dòng nhắc quy về lý do ở màn xem thử; giỏ trống hay quá cũ không phải khách bị loại nên không đếm. */
+const PREVIEW_REASON: Record<CartRecoveryCloseReason, ReminderExcludeReason | null> = {
+  ORDERED: 'BOUGHT_AGAIN',
+  REMINDED: 'ALREADY_REMINDED',
+  INELIGIBLE: 'OPTED_OUT',
+  EMPTY: null,
+  EXPIRED: null,
+};
+
 /**
  * Nhắc giỏ bỏ quên chế độ an toàn (cờ remarketing.cart_recovery_safe_enabled, tắt mặc định; công tắc tổng remarketing.cart_abandon_enabled
  * vẫn tắt được cả hai đường). Mỗi 15 phút:
@@ -93,7 +125,7 @@ export class CartRecoveryService {
     return (await this.config.get<unknown>(CART_ABANDON_ENABLED_KEY, true)) === true;
   }
 
-  private async loadSettings(): Promise<CartRecoverySettings | null> {
+  async loadSettings(): Promise<CartRecoverySettings | null> {
     const minHours = await this.config.get<number>(
       CART_RECOVERY_MIN_HOURS_KEY,
       CART_RECOVERY_DEFAULT_MIN_HOURS,
@@ -189,7 +221,6 @@ export class CartRecoveryService {
    * "giỏ chưa có dòng" rồi xếp hai dòng khác mốc. Unique (cartId, abandonedAt) là rào thứ hai.
    */
   async enqueue(now: Date, s: CartRecoverySettings): Promise<number> {
-    const nowMs = now.getTime();
     return this.prisma.$transaction(
       async (tx) => {
         const [lock] = await tx.$queryRaw<
@@ -197,33 +228,7 @@ export class CartRecoveryService {
         >`SELECT pg_try_advisory_xact_lock(hashtext(${ENQUEUE_LOCK})) AS ok`;
         if (!lock?.ok) return 0;
         const carts = await tx.cart.findMany({
-          where: {
-            updatedAt: {
-              lte: new Date(nowMs - s.minHours * HOUR_MS),
-              gte: new Date(nowMs - s.maxHours * HOUR_MS),
-            },
-            items: { some: { variation: SELLABLE_VARIATION_WHERE } },
-            user: SIGNED_IN_ACTIVE_USER_WHERE,
-            // Đường cũ đã nhắc lần bỏ quên này (bật cờ giữa chừng): không nhắc thêm.
-            OR: [
-              { abandonRemindedAt: null },
-              { abandonRemindedAt: { lt: this.prisma.cart.fields.updatedAt } },
-            ],
-            // Lọc ngay trong truy vấn (NOT EXISTS theo chỉ mục cartId, createdAt): lọc sau `take` thì giỏ đã nhắc chiếm hết lô.
-            // Dòng còn chờ hay đang gửi thì bỏ qua bất kể tuổi (cờ tổng tắt quá 7 ngày rồi bật lại không sinh dòng thứ hai cho cùng giỏ).
-            recoveryReminders: {
-              none: {
-                OR: [
-                  {
-                    createdAt: {
-                      gte: new Date(nowMs - CART_RECOVERY_COOLDOWN_DAYS * 24 * HOUR_MS),
-                    },
-                  },
-                  { status: { in: [CartRecoveryStatus.PENDING, CartRecoveryStatus.SENDING] } },
-                ],
-              },
-            },
-          },
+          where: this.abandonedWhere(now, s),
           select: { id: true, updatedAt: true },
           orderBy: { updatedAt: 'asc' },
           take: CART_RECOVERY_ENQUEUE_BATCH,
@@ -235,11 +240,7 @@ export class CartRecoveryService {
             abandonedAt: c.updatedAt,
             // Cùng đồng hồ với bộ lọc thời gian chờ ở trên (now của lượt), không để DB tự đặt.
             createdAt: now,
-            dueAt: snapToSendWindow(
-              new Date(Math.max(c.updatedAt.getTime() + s.minHours * HOUR_MS, nowMs)),
-              s.window,
-              c.id,
-            ),
+            dueAt: this.dueAtOf(c, now, s),
           })),
           skipDuplicates: true,
         });
@@ -247,6 +248,184 @@ export class CartRecoveryService {
       },
       { timeout: 30_000 },
     );
+  }
+
+  /**
+   * Giỏ bỏ quên trong khung giờ. `NEW`: sẽ được xếp hàng nhắc. Hai nhóm còn lại chỉ dùng khi xem thử, cùng khung giờ nhưng bị chặn:
+   * `COOLDOWN` đã có dòng nhắc trong thời gian chờ, `REMINDED` đường nhắc mỗi giờ đã nhắc lần bỏ quên này. `asOf` (chỉ khi xem thử) bỏ qua
+   * dòng nhắc và lần nhắc xảy ra sau thời điểm đó.
+   */
+  private abandonedWhere(
+    now: Date,
+    s: CartRecoverySettings,
+    audience: 'NEW' | 'COOLDOWN' | 'REMINDED' = 'NEW',
+    asOf?: Date,
+  ): Prisma.CartWhereInput {
+    const nowMs = now.getTime();
+    const updatedAt = this.prisma.cart.fields.updatedAt;
+    const blocking: Prisma.CartRecoveryReminderWhereInput = {
+      ...(asOf ? { AND: [{ createdAt: { lte: asOf } }] } : {}),
+      OR: [
+        { createdAt: { gte: new Date(nowMs - CART_RECOVERY_COOLDOWN_DAYS * 24 * HOUR_MS) } },
+        { status: { in: [CartRecoveryStatus.PENDING, CartRecoveryStatus.SENDING] } },
+      ],
+    };
+    return {
+      updatedAt: {
+        lte: new Date(nowMs - s.minHours * HOUR_MS),
+        gte: new Date(nowMs - s.maxHours * HOUR_MS),
+      },
+      items: { some: { variation: SELLABLE_VARIATION_WHERE } },
+      user: SIGNED_IN_ACTIVE_USER_WHERE,
+      // Đường cũ đã nhắc lần bỏ quên này (bật cờ giữa chừng): không nhắc thêm.
+      ...(audience === 'REMINDED'
+        ? { abandonRemindedAt: { gte: updatedAt, ...(asOf ? { lte: asOf } : {}) } }
+        : {
+            OR: [
+              { abandonRemindedAt: null },
+              { abandonRemindedAt: { lt: updatedAt } },
+              ...(asOf ? [{ abandonRemindedAt: { gt: asOf } }] : []),
+            ],
+          }),
+      // Lọc ngay trong truy vấn (NOT EXISTS theo chỉ mục cartId, createdAt): lọc sau `take` thì giỏ đã nhắc chiếm hết lô.
+      // Dòng còn chờ hay đang gửi thì bỏ qua bất kể tuổi (cờ tổng tắt quá 7 ngày rồi bật lại không sinh dòng thứ hai cho cùng giỏ).
+      recoveryReminders: audience === 'COOLDOWN' ? { some: blocking } : { none: blocking },
+    };
+  }
+
+  private dueAtOf(cart: { id: string; updatedAt: Date }, now: Date, s: CartRecoverySettings): Date {
+    const due = Math.max(cart.updatedAt.getTime() + s.minHours * HOUR_MS, now.getTime());
+    return snapToSendWindow(new Date(due), s.window, cart.id);
+  }
+
+  /** Dữ liệu để quyết từng dòng, ba truy vấn cho cả lô. `until` (chỉ khi xem thử) không tính đơn đặt sau thời điểm đó. */
+  private async loadDispatchContext(
+    db: ReadDb,
+    rows: readonly { cartId: string; abandonedAt: Date }[],
+    until?: Date,
+  ): Promise<DispatchContext> {
+    // Chủ giỏ lấy từ carts (gộp tài khoản chuyển giỏ thì tin theo tài khoản đích).
+    const carts = await db.cart.findMany({
+      where: { id: { in: rows.map((r) => r.cartId) } },
+      select: {
+        id: true,
+        userId: true,
+        updatedAt: true,
+        abandonRemindedAt: true,
+        items: {
+          where: { variation: SELLABLE_VARIATION_WHERE },
+          select: {
+            quantity: true,
+            variation: { select: { stock: true, product: { select: { name: true } } } },
+          },
+        },
+      },
+    });
+    const userIds = [...new Set(carts.map((c) => c.userId))];
+    const earliest = new Date(rows.reduce((min, r) => Math.min(min, r.abandonedAt.getTime()), Infinity));
+    const [eligible, orders] = userIds.length
+      ? await Promise.all([
+          db.user.findMany({
+            where: { AND: [{ id: { in: userIds } }, SIGNED_IN_ACTIVE_USER_WHERE] },
+            select: { id: true },
+          }),
+          db.order.groupBy({
+            by: ['userId'],
+            where: {
+              userId: { in: userIds },
+              createdAt: { gt: earliest, ...(until ? { lte: until } : {}) },
+            },
+            _max: { createdAt: true },
+          }),
+        ])
+      : [[], []];
+    return {
+      cartById: new Map(carts.map((c) => [c.id, c])),
+      eligibleIds: new Set(eligible.map((u) => u.id)),
+      lastOrderAt: new Map(orders.map((o) => [o.userId, o._max.createdAt])),
+    };
+  }
+
+  private decide(
+    row: { cartId: string; abandonedAt: Date },
+    cart: CartRow | undefined,
+    ctx: DispatchContext,
+    now: Date,
+    s: CartRecoverySettings,
+  ): CartRecoveryDecision {
+    return decideCartRecovery({
+      reminder: row,
+      cart: cart
+        ? {
+            updatedAt: cart.updatedAt,
+            abandonRemindedAt: cart.abandonRemindedAt,
+            sellableItemCount: cart.items.length,
+          }
+        : null,
+      eligibleUser: !!cart && ctx.eligibleIds.has(cart.userId),
+      lastOrderAt: (cart && ctx.lastOrderAt.get(cart.userId)) ?? null,
+      now,
+      minHours: s.minHours,
+      maxHours: s.maxHours,
+      window: s.window,
+    });
+  }
+
+  /**
+   * Xem thử, chỉ đọc: khách sẽ nhận tin nếu runOnce(now) chạy khi cờ bật. Dòng sẽ xếp hàng chỉ dựng trong bộ nhớ và đi qua đúng luật quyết của
+   * `dispatch`; lô xếp và lô gửi mỗi 15 phút không tính là trần vì phần dư đi ở lượt kế tiếp.
+   */
+  async preview(db: ReadDb, now: Date, s: CartRecoverySettings): Promise<ReminderSample> {
+    const out = emptySample();
+    const take = PREVIEW_ROW_CAP + 1;
+    const waiting = await db.cartRecoveryReminder.findMany({
+      where: { status: CartRecoveryStatus.PENDING, createdAt: { lte: now } },
+      select: { cartId: true, abandonedAt: true, dueAt: true },
+      orderBy: { dueAt: 'asc' },
+      take,
+    });
+    const fresh = await db.cart.findMany({
+      where: this.abandonedWhere(now, s, 'NEW', now),
+      select: { id: true, updatedAt: true },
+      orderBy: { updatedAt: 'asc' },
+      take,
+    });
+    const cooling = await db.cart.findMany({
+      where: this.abandonedWhere(now, s, 'COOLDOWN', now),
+      select: { id: true, userId: true },
+      take,
+    });
+    const reminded = await db.cart.findMany({
+      where: this.abandonedWhere(now, s, 'REMINDED', now),
+      select: { userId: true },
+      take,
+    });
+    out.truncated = [waiting, fresh, cooling, reminded].some((l) => l.length === take);
+
+    const rows = [
+      ...waiting,
+      ...fresh.map((c) => ({ cartId: c.id, abandonedAt: c.updatedAt, dueAt: this.dueAtOf(c, now, s) })),
+    ];
+    const queued = new Set(rows.map((r) => r.cartId));
+    for (const c of cooling) if (!queued.has(c.id)) out.excluded.push({ userId: c.userId, reason: 'CAP' });
+    for (const c of reminded) out.excluded.push({ userId: c.userId, reason: 'ALREADY_REMINDED' });
+    if (rows.length === 0) return out;
+
+    const ctx = await this.loadDispatchContext(db, rows, now);
+    const open = inSendWindow(now, s.window);
+    for (const row of rows) {
+      const loaded = ctx.cartById.get(row.cartId);
+      if (!loaded) continue;
+      const notYetReminded = loaded.abandonRemindedAt !== null && loaded.abandonRemindedAt > now;
+      const cart = notYetReminded ? { ...loaded, abandonRemindedAt: null } : loaded;
+      const decision = this.decide(row, cart, ctx, now, s);
+      const reason = decision.kind === 'cancel' ? PREVIEW_REASON[decision.reason] : null;
+      if (reason) out.excluded.push({ userId: cart.userId, reason });
+      if (decision.kind !== 'send') continue;
+      if (open && row.dueAt <= now) out.picks.push({ userId: cart.userId });
+      else out.excluded.push({ userId: cart.userId, reason: 'QUIET_HOURS' });
+    }
+    return out;
   }
 
   async dispatch(
@@ -264,47 +443,13 @@ export class CartRecoveryService {
     });
     if (!rows.length) return out;
 
-    // Ba truy vấn cho cả lô, không theo từng dòng. Chủ giỏ lấy từ carts (gộp tài khoản chuyển giỏ thì tin theo tài khoản đích).
-    const carts = await this.prisma.cart.findMany({
-      where: { id: { in: rows.map((r) => r.cartId) } },
-      select: {
-        id: true,
-        userId: true,
-        updatedAt: true,
-        abandonRemindedAt: true,
-        items: {
-          where: { variation: SELLABLE_VARIATION_WHERE },
-          select: {
-            quantity: true,
-            variation: { select: { stock: true, product: { select: { name: true } } } },
-          },
-        },
-      },
-    });
-    const userIds = [...new Set(carts.map((c) => c.userId))];
-    const earliest = new Date(Math.min(...rows.map((r) => r.abandonedAt.getTime())));
-    const [eligible, orders] = userIds.length
-      ? await Promise.all([
-          this.prisma.user.findMany({
-            where: { AND: [{ id: { in: userIds } }, SIGNED_IN_ACTIVE_USER_WHERE] },
-            select: { id: true },
-          }),
-          this.prisma.order.groupBy({
-            by: ['userId'],
-            where: { userId: { in: userIds }, createdAt: { gt: earliest } },
-            _max: { createdAt: true },
-          }),
-        ])
-      : [[], []];
-    const cartById = new Map(carts.map((c) => [c.id, c]));
-    const eligibleIds = new Set(eligible.map((u) => u.id));
-    const lastOrderAt = new Map(orders.map((o) => [o.userId, o._max.createdAt]));
+    const ctx = await this.loadDispatchContext(this.prisma, rows);
     const urgencyFor = await loadCartAbandonUrgency(this.config);
 
     const cancels = new Map<CartRecoveryCloseReason, string[]>();
     const seenCarts = new Set<string>();
     for (const row of rows) {
-      const cart = cartById.get(row.cartId);
+      const cart = ctx.cartById.get(row.cartId);
       // Hai dòng chờ cho cùng một giỏ (không nên có: xếp hàng bỏ qua giỏ còn dòng PENDING/SENDING) thì chỉ dòng tới hạn sớm nhất được xét.
       if (seenCarts.has(row.cartId)) continue;
       seenCarts.add(row.cartId);
@@ -312,10 +457,7 @@ export class CartRecoveryService {
         await this.handleRow(
           row,
           cart,
-          now,
-          s,
-          eligibleIds,
-          lastOrderAt,
+          this.decide(row, cart, ctx, now, s),
           urgencyFor,
           clock,
           cancels,
@@ -338,32 +480,13 @@ export class CartRecoveryService {
 
   private async handleRow(
     row: { id: string; cartId: string; abandonedAt: Date; attempts: number },
-    cart: (CartForSend & { updatedAt: Date }) | undefined,
-    now: Date,
-    s: CartRecoverySettings,
-    eligibleIds: Set<string>,
-    lastOrderAt: Map<string, Date | null>,
+    cart: CartRow | undefined,
+    decision: CartRecoveryDecision,
     urgencyFor: (stocks: number[]) => string,
     clock: () => Date,
     cancels: Map<CartRecoveryCloseReason, string[]>,
     out: { sent: number; rescheduled: number; cancelled: number; failed: number },
   ): Promise<void> {
-    const decision = decideCartRecovery({
-      reminder: row,
-      cart: cart
-        ? {
-            updatedAt: cart.updatedAt,
-            abandonRemindedAt: cart.abandonRemindedAt,
-            sellableItemCount: cart.items.length,
-          }
-        : null,
-      eligibleUser: !!cart && eligibleIds.has(cart.userId),
-      lastOrderAt: (cart && lastOrderAt.get(cart.userId)) ?? null,
-      now,
-      minHours: s.minHours,
-      maxHours: s.maxHours,
-      window: s.window,
-    });
     if (decision.kind === 'cancel') {
       cancels.set(decision.reason, [...(cancels.get(decision.reason) ?? []), row.id]);
     } else if (decision.kind === 'reschedule') {
@@ -410,11 +533,7 @@ export class CartRecoveryService {
       await this.notifications.notify(
         cart.userId,
         'CART_ABANDONED',
-        {
-          item_count: String(cart.items.reduce((n, i) => n + i.quantity, 0)),
-          product: cart.items[0]?.variation.product.name ?? '',
-          urgency: urgencyFor(cart.items.map((i) => i.variation.stock)),
-        },
+        cartAbandonedData(cart.items, urgencyFor),
         // Khoá theo id dòng, không cửa sổ: lần thử lại sau lỗi giữa chừng (tin trong app đã lưu) không lưu tin thứ hai.
         { dedupeKey: `cart-recovery:${row.id}` },
       );

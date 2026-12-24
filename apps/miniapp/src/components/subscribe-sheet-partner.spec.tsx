@@ -27,6 +27,7 @@ vi.mock('../services/subscriptions-api', async (importOriginal) => ({
 }));
 vi.mock('../utils/haptic', () => ({ haptic: vi.fn() }));
 
+import { getPublicConfig } from '../services/shop-api';
 import { SubscribeSheet } from './subscribe-sheet';
 
 const ADDR = {
@@ -256,6 +257,22 @@ describe('SubscribeSheet: gói đối tác (Thực phẩm, Hoa)', () => {
     renderSheet(food, { unitPrice: 35000, shipping: null });
     await ready();
     expect(screen.queryByTestId('subscribe-program-lines')).toBeNull();
+  });
+
+  it('khu có ngày nghỉ: nói ngày giao sớm nhất thật, ô ngày bắt đầu từ ngày đó, chọn ngày nghỉ thì không tạo được gói', async () => {
+    // 10:00 thứ Bảy 10/10/2026; Chủ nhật 11/10 nghỉ.
+    vi.mocked(getPublicConfig).mockResolvedValueOnce({ zoneDaysOff: { food: { dates: [], weekdays: [0] } } } as never);
+    renderSheet(food);
+    await ready();
+    expect(await screen.findByText('Giao sớm nhất ngày 12/10.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Chọn ngày' }));
+    const input = document.querySelector('input[type="date"]') as HTMLInputElement;
+    expect(input.min).toBe('2026-10-12');
+    fireEvent.change(input, { target: { value: '2026-10-18' } });
+    expect(screen.getByText('Ngày 18/10 nghỉ giao. Bạn chọn ngày khác nhé.')).toBeInTheDocument();
+    expect(createCta()).toBeDisabled();
+    fireEvent.change(input, { target: { value: '2026-10-19' } });
+    expect(createCta()).toBeEnabled();
   });
 
   it('hàng Tubu (không có offer): giữ nhịp 4/6/8/10, 3 cách trả, không khung giờ, body như cũ', async () => {

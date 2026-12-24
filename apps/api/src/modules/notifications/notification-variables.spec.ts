@@ -121,6 +121,16 @@ describe('Bảng biến khớp các chỗ gọi notify()', () => {
       reason: 'Dữ liệu dựng một lần cho cả đợt của một biến thể (messageData: product, product_slug) rồi gửi cho từng đăng ký.',
       codes: ['RESTOCK_AVAILABLE'],
     },
+    'modules/lifecycle/cart-recovery.service.ts|\'CART_ABANDONED\'|data:cartAbandonedData(cart.items, urgencyFor)': {
+      reason: 'Dữ liệu do cartAbandonedData() dựng (item_count, product, urgency), dùng chung với màn xem trước tin nhắc.',
+      codes: ['CART_ABANDONED'],
+    },
+    'modules/lifecycle/reorder-cycle-reminder.service.ts|REORDER_CYCLE_TEMPLATE|data:data': {
+      reason: 'Dữ liệu do reorderCycleMessage() dựng (product, variation_id, product_slug), dùng chung với màn xem trước tin nhắc.',
+    },
+    'modules/lifecycle/viewed-price-notice.service.ts|VIEWED_PRICE_NOTICE_TEMPLATE|data:viewedNoticeData(c)': {
+      reason: 'Dữ liệu do viewedNoticeData() dựng (product, percent, product_slug, product_id), dùng chung với màn xem trước tin nhắc.',
+    },
     'modules/vouchers/vouchers.service.ts|opts.templateCode': {
       reason: 'Hàm dùng chung cho mọi loại mã giảm giá; mã mẫu do người gọi truyền (templateCode) và dữ liệu là object literal ngay tại chỗ.',
       codes: ['WELCOME_VOUCHER', 'BIRTHDAY_VOUCHER', 'WINBACK_VOUCHER', 'MILESTONE_VOUCHER', 'SECOND_ORDER_VOUCHER'],

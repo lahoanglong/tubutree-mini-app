@@ -1761,6 +1761,22 @@ describe('SubscriptionsPanel: gói chương trình đối tác (Thực phẩm, H
     expect(sentPatch('f1')).toEqual({ nextDeliveryDate: '2026-10-22', expectedNextRunAt: FOOD_SUB.nextRunAt });
   });
 
+  it('khu có ngày nghỉ: +7 rơi vào ngày nghỉ bị khoá; chọn tay ngày nghỉ báo nghỉ giao, không lưu được', async () => {
+    cfgExtra = { zoneDaysOff: { food: { dates: ['2026-11-02'], weekdays: [] } } };
+    subs = [FOOD_SUB];
+    const c = await mount();
+    click(btn('Đổi ngày', c));
+    await flush(6);
+    const group = document.body.querySelector('[data-testid="subscription-reschedule"]') as HTMLElement;
+    expect(btn('+7 ngày', group).disabled).toBe(true);
+    expect(btn('+14 ngày', group).disabled).toBe(false);
+    typeInto(dateInput(), '2026-11-02');
+    expect(document.body.textContent).toContain('Ngày 02/11 nghỉ giao. Bạn chọn ngày khác nhé.');
+    expect(btn('Lưu thay đổi').disabled).toBe(true);
+    typeInto(dateInput(), '2026-11-03');
+    expect(btn('Lưu thay đổi').disabled).toBe(false);
+  });
+
   it('bước +7 / +14 tính từ ngày GIAO hiện có (26/10 → 02/11 và 09/11), gửi nextDeliveryDate', async () => {
     subs = [FOOD_SUB];
     const c = await mount();

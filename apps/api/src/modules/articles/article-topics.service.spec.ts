@@ -39,7 +39,7 @@ describe('ArticleTopicsService công khai', () => {
       expect.objectContaining({
         where: { isActive: true },
         orderBy: [{ sortOrder: 'asc' }, { slug: 'asc' }],
-        select: expect.objectContaining({ _count: { select: { articles: { where: { status: 'PUBLISHED' } } } } }),
+        select: expect.objectContaining({ _count: { select: { articles: { where: { status: 'PUBLISHED', AND: [{ OR: [{ scheduledAt: null }, { scheduledAt: { lte: expect.any(Date) } }] }] } } } } }),
       }),
     );
     expect(list).toEqual([{ slug: 'me-va-be', name: 'Mẹ & bé', intro: 'Gợi ý chăm sóc đồ dùng của bé mỗi ngày.', coverImage: null, articleCount: 3 }]);

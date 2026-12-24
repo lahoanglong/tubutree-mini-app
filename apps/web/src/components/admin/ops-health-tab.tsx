@@ -260,6 +260,7 @@ export const CRON_JOB_LABELS: Record<string, string> = {
   'FlashSaleService.notifyStartedFlashSales': 'Báo khách đã nhắc khi giờ vàng bắt đầu',
   'FlashSaleService.notifyHiddenFlashItems': 'Báo admin suất giờ vàng bị ẩn vì giá đổi',
   'FlashSaleService.notifyWishlistOfStartedSales': 'Báo khách đã thả tim sản phẩm khi sản phẩm vào giờ vàng',
+  'RestockGuestCron.sweep': 'Chuyển số khách để lại ở món hết hàng sang tài khoản đã xác minh, xoá số quá 90 ngày',
   'RestockAlertsDispatcher.dispatchRestocked': 'Báo khách đã bấm "Báo tôi khi có hàng" khi hàng về',
   'GameReminderService.sendDailyReminders': 'Nhắc khách điểm danh và tưới cây mỗi ngày',
   'BadgesService.grantNightly': 'Trao huy hiệu khách đã đạt (cờ engagement.badges_enabled, không gửi tin)',

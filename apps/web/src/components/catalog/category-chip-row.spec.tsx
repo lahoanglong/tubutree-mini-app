@@ -43,6 +43,28 @@ describe('CategoryChipRow', () => {
     expect(onSelect).not.toHaveBeenCalled();
   });
 
+  it('mở trang ở danh mục con cuối hàng: chỉ hàng chip tự trượt tới chip đang chọn, không kéo cả trang', () => {
+    const proto = HTMLElement.prototype;
+    const left = vi.spyOn(proto, 'offsetLeft', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.textContent === 'Chống nắng' ? 600 : 0;
+    });
+    const width = vi.spyOn(proto, 'offsetWidth', 'get').mockReturnValue(100);
+    const client = vi.spyOn(proto, 'clientWidth', 'get').mockReturnValue(300);
+    const pageScroll = vi.fn();
+    proto.scrollIntoView = pageScroll;
+    try {
+      expect(mount('chong-nang').group.scrollLeft).toBe(500);
+      mounted!.unmount();
+      expect(mount('da').group.scrollLeft).toBe(0);
+      expect(pageScroll).not.toHaveBeenCalled();
+    } finally {
+      left.mockRestore();
+      width.mockRestore();
+      client.mockRestore();
+      delete (proto as Partial<HTMLElement>).scrollIntoView;
+    }
+  });
+
   it('hàng cuộn ngang tràn mép màn hình điện thoại (như Mini), đệm dọc ≥ 4px để vùng chạm 44px không bị cắt, ẩn từ lg (cột lọc đã có cây)', () => {
     const { group } = mount('da');
     expect(group.className).toContain('scroll-x');

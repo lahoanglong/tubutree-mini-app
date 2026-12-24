@@ -19,7 +19,7 @@ import {
 } from '../waste-exchange/core/waste-queue-filters';
 
 const build = (
-  over: { products?: number; links?: number; slips?: number; settle?: number; refunds?: number; communityPending?: number; unanswered?: number; invoices?: number; toPay?: number; dealerPending?: number; dealerToPay?: number; extReview?: number; extAttempts?: number; extPartial?: number; extClosed?: number; extStuck?: number; extPhotos?: number; config?: Record<string, unknown>; noConfig?: boolean; supportUnforwarded?: number; deletions?: number; shifts?: number; creditReports?: number; stores?: number; returnsPending?: number; storeOldest?: Date; returnsOldest?: Date; deletionsOldest?: Date; shiftsOldest?: Date; creditOldest?: Date; bridge?: { state: string; since: Date }; bridgeUrl?: string } = {},
+  over: { products?: number; links?: number; slips?: number; settle?: number; refunds?: number; communityPending?: number; unanswered?: number; invoices?: number; toPay?: number; dealerPending?: number; dealerToPay?: number; extReview?: number; extAttempts?: number; extPartial?: number; extClosed?: number; extStuck?: number; extPhotos?: number; config?: Record<string, unknown>; noConfig?: boolean; supportUnforwarded?: number; deletions?: number; shifts?: number; creditReports?: number; b2b?: number; stores?: number; returnsPending?: number; storeOldest?: Date; returnsOldest?: Date; deletionsOldest?: Date; shiftsOldest?: Date; creditOldest?: Date; bridge?: { state: string; since: Date }; bridgeUrl?: string } = {},
 ) => {
   const zero = { count: jest.fn().mockResolvedValue(0) };
   const orderCount = jest.fn((args?: { where?: { paymentMethod?: string } }) => Promise.resolve(args?.where?.paymentMethod === 'BANK_TRANSFER' ? 0 : (over.invoices ?? 0)));
@@ -58,6 +58,7 @@ const build = (
     orderCustomerRefund: { count: refundCount },
     returnRequest: { count: jest.fn().mockResolvedValue(over.returnsPending ?? 0), findFirst: jest.fn().mockResolvedValue(over.returnsOldest ? { createdAt: over.returnsOldest } : null) },
     dealerApplication: zero,
+    b2bInquiry: { count: jest.fn().mockResolvedValue(over.b2b ?? 0) },
     dealerRewardClaim: { count: dealerClaimCount },
     payout: { count: withdrawalCount },
     wasteRequest: { count: wasteReqCount },
@@ -357,7 +358,7 @@ describe('OpsInboxService — đổi rác (spec 13.2)', () => {
 
     expect(keys(res)).toEqual([
       'pancakeAttention', 'pancakeUnsynced', 'gomdonAttention', 'customerRefunds', 'paymentUnlinked', 'paymentUnlinkedClosed', 'returnsPending', 'returnsToReceive', 'bankTransferToConfirm', 'dealerTransferToConfirm', 'storefrontsPending', 'accountDeletionPending', 'shiftsPending', 'productsMissingImage', 'productsUncategorized', 'merchantOverdue', 'merchantProducts',
-      'consignmentPending', 'merchantToSettle', 'merchantPayoutsPending', 'dealerApplications', 'dealerClaims', 'dealerClaimsToPay', 'dealerCreditReported', 'payouts', 'payoutsToPay', 'communityReports', 'communityPending',
+      'consignmentPending', 'merchantToSettle', 'merchantPayoutsPending', 'dealerApplications', 'b2bInquiries', 'dealerClaims', 'dealerClaimsToPay', 'dealerCreditReported', 'payouts', 'payoutsToPay', 'communityReports', 'communityPending',
       'communityUnanswered', 'invoicePending', 'externalPoints', 'supportChatUnforwarded', 'zaloBridgeDown', 'wasteToCount', 'wasteUnmatched', 'wasteBlockedPending', 'wastePointsPending', 'wastePerksPending',
       'wasteTransitOverdue', 'wasteGiftOverdue', 'wasteOrderMismatch',
     ]);
@@ -587,6 +588,14 @@ describe('OpsInboxService: hàng đợi đã có ở tab nhưng từng thiếu t
     expect(prisma.dealerCreditPaymentReport.count).toHaveBeenCalledWith({ where: { status: 'REPORTED' } });
     expect(find(await b.svc.counts({ role: 'STAFF', staffPermissions: ['KE_TOAN'] }, now), 'dealerCreditReported')?.count).toBe(2);
     expect(find(await b.svc.counts({ role: 'STAFF', staffPermissions: ['CSKH', 'KHO'] }, now), 'dealerCreditReported')).toBeUndefined();
+  });
+
+  it('yêu cầu quà doanh nghiệp chưa gọi: ADMIN thấy số, nhân viên không thấy', async () => {
+    const b = build({ b2b: 11 });
+    const prisma = (b.svc as unknown as { prisma: Record<string, any> }).prisma;
+    expect(find(await b.svc.counts({ role: 'ADMIN' }, now), 'b2bInquiries')).toEqual({ key: 'b2bInquiries', count: 11 });
+    expect(prisma.b2bInquiry.count).toHaveBeenCalledWith({ where: { status: 'NEW' } });
+    expect(find(await b.svc.counts({ role: 'STAFF', staffPermissions: ['CSKH', 'KE_TOAN'] }, now), 'b2bInquiries')).toBeUndefined();
   });
 
   it('oldestAt (E-55): thẻ có việc trả mốc của việc cũ nhất, mỗi thẻ một findFirst sắp theo cột thời gian; thẻ rỗng không tốn truy vấn', async () => {

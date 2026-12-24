@@ -24,7 +24,7 @@ import {
   volumes,
 } from '../../../../scripts/ops/build-legacy-wp-product-map.mjs';
 import { LEGAL_SLUGS } from '@/lib/legal';
-import { middleware } from '../middleware';
+import { respond as middleware } from '../middleware';
 import { MINIAPP_PERMANENT_SOURCES, buildMiniappRedirects } from './miniapp-redirects.mjs';
 import {
   BLOG_ORIGIN,
@@ -543,6 +543,31 @@ describe('isWpBlogPath và isWpUploadPath', () => {
   });
 });
 
+describe('/feed/san-pham.xml là feed quảng cáo của web mới, không phải feed bài viết WordPress', () => {
+  it('middleware cho đi thẳng tới route, không chuyển sang blog; feed WordPress vẫn về blog', () => {
+    for (const host of ['tubutree.com', 'localhost:3000']) {
+      const res = middleware(new NextRequest(`https://${host}/feed/san-pham.xml?utm_source=gg`, { headers: { host } }));
+      expect(res.headers.get('location'), host).toBeNull();
+      expect(res.headers.get('x-middleware-next'), host).toBe('1');
+    }
+    expect(isWpBlogPath('/feed/san-pham.xml')).toBe(false);
+    for (const path of ['/feed/', '/feed/atom', '/feed/khac.xml', '/feed/san-pham.xml/x', '/comments/feed/']) expect(isWpBlogPath(path), path).toBe(true);
+  });
+
+  it('hai vhost Apache chừa đúng đường này ngay trước luật blog|feed: Apache đứng trước Next nên thiếu là feed không bao giờ tới web', () => {
+    for (const file of ['ops/vietnix-vhost-apex.conf.cutover', 'ops/vietnix-vhost-apex.conf.phase1']) {
+      const lines = read(file).split('\n').map((l) => l.trim());
+      const at = lines.findIndex((l) => l.startsWith('RewriteRule ^/((?:blog|feed|comments/feed)'));
+      expect(at, file).toBeGreaterThan(0);
+      const cond = /^RewriteCond %\{REQUEST_URI\} !(\S+)$/.exec(lines[at - 1]!);
+      expect(cond, file).not.toBeNull();
+      const exempt = new RegExp(cond![1]!);
+      expect(exempt.test('/feed/san-pham.xml'), file).toBe(true);
+      for (const path of ['/feed/', '/feed/khac.xml', '/feed/san-pham.xml/x', '/blog/']) expect(exempt.test(path), `${file} ${path}`).toBe(false);
+    }
+  });
+});
+
 describe('middleware: URL WordPress cũ', () => {
   const visit = (host: string, path: string, scheme = 'https') => middleware(new NextRequest(`${scheme}://${host}${path}`, { headers: { host } }));
   // Next 15 không nhận Location tương đối từ middleware (500), nên Location là URL tuyệt đối; so đường dẫn + query ở đây, so gốc ở ca riêng.
@@ -707,7 +732,9 @@ describe('cấu hình cutover', () => {
     const activeLines = vhost.split('\n').filter((line) => !line.trimStart().startsWith('#'));
     expect(activeLines.some((line) => /includeSubDomains|preload/.test(line))).toBe(false);
     expect(vhost).toContain('ProxyPass / http://127.0.0.1:14000/ ttl=30');
-    const blogAt = vhost.indexOf('RewriteRule ^/([0-9]{4}/[0-9]{2}/[0-9]{2}/');
+    // Bài /YYYY/MM/DD/ phải tới được middleware: luật ngày tháng ở Apache sẽ bắt bài đã dời sang Cẩm nang đi vòng qua blog.
+    expect(activeLines.some((line) => line.includes('[0-9]{4}'))).toBe(false);
+    const blogAt = vhost.indexOf('RewriteRule ^/((?:blog|feed|comments/feed)');
     expect(blogAt).toBeGreaterThan(-1);
     expect(blogAt).toBeLessThan(vhost.indexOf('ProxyPass / http://127.0.0.1:14000/'));
   });
@@ -727,11 +754,9 @@ describe('cấu hình cutover', () => {
     const vhost = read('ops/vietnix-vhost-apex.conf.cutover');
     const active = vhost.split('\n').filter((line) => !line.trimStart().startsWith('#')).join('\n');
     const exclude = active.indexOf('ProxyPass /wp-content/uploads/ !');
-    const dateMatch = active.indexOf('RewriteRule ^/([0-9]{4}');
     const wpContentRule = active.indexOf('RewriteRule ^/((?:wp-content|wp-includes)/');
     const next = active.indexOf('ProxyPass / http://127.0.0.1:14000/');
     expect(exclude).toBeGreaterThan(-1);
-    expect(exclude).toBeLessThan(dateMatch);
     expect(exclude).toBeLessThan(wpContentRule);
     expect(wpContentRule).toBeLessThan(next);
     expect(active).toContain('RewriteCond %{REQUEST_URI} !^/wp-content/uploads(?:/|$)');

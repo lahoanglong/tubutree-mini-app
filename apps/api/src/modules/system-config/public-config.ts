@@ -1,4 +1,4 @@
-import { foodZoneOf, zoneCardsOf, zoneCutoffOf, type ZoneSlugLoader } from '../catalog/zone-storefronts';
+import { foodZoneOf, zoneCardsOf, zoneCutoffOf, zoneDaysOffOf, type ZoneSlugLoader } from '../catalog/zone-storefronts';
 import type { SystemConfigService } from './system-config.service';
 import { WAREHOUSE_SCHEDULE_KEY, toShippingEta, toWarehouseSchedule } from './shipping-eta';
 import { DEFAULT_PIT_WITHHOLD_PCT, DEFAULT_PIT_WITHHOLD_THRESHOLD } from '../affiliate/affiliate.service';
@@ -30,6 +30,7 @@ import { MSS_ORDER_CONSENT_PRECHECKED_KEY, TUBU_ZALO_PHONE_DEFAULT, TUBU_ZALO_PH
 import { REFERRAL_VIRAL_ENABLED_KEY } from '../referral/viral-config';
 import { MOBILE_MINIAPP_REDIRECT_KEY } from './mobile-miniapp-redirect';
 import { ARTICLE_COMMENTS_ENABLED_KEY } from '../articles/article-comments.constants';
+import { ARTICLE_PLACES_ENABLED_KEY } from '../places/places.constants';
 import { LOGIN_ZALO_FIRST_KEY } from './login-zalo-first';
 import { DATA_EXPORT_ENABLED_KEY } from '../data-export/data-export-config';
 import { SUBSCRIPTION_BOX_ENABLED_KEY } from '../subscriptions/subscription-box-rules';
@@ -40,6 +41,7 @@ import { META_PIXEL_ID_DEFAULT, META_PIXEL_ID_KEY, metaPixelIdOf } from './meta-
 import { emailLoginConfigured, googleLoginConfigured, phoneLinkConfigured, phoneLoginConfigured, turnstileSiteKey } from '../auth/web-login/web-login-config';
 import { PHONE_LINK_ENABLED_KEY } from './phone-link-enabled';
 import { HOME_PERSONAL_FEED_ENABLED_KEY } from '../catalog/viewed-picks';
+import { readB2bGifting } from '../b2b-gifting/b2b-gifting-config';
 import { STORY_V2_FLAG } from '@tubutree/shared-types';
 import { ZONE_FLOWER_ENABLED_KEY } from '../catalog/zone-storefronts';
 import { AI_CONCIERGE_ENABLED_KEY } from '../ai-advisor/concierge-picker';
@@ -74,6 +76,8 @@ export const PDP_NATURE_COMPARE_KEY = 'catalog.pdp_nature_compare_enabled';
 export const GREEN_STARTER_QUIZ_KEY = 'catalog.green_starter_quiz_enabled';
 
 export const WEB_GUEST_CART_ENABLED_KEY = 'web.guest_cart_enabled';
+/** Web, Trang chủ: nhắc khách chưa đăng nhập về giỏ còn bỏ dở; mặc định tắt, không cần migration. */
+export const WEB_GUEST_CART_REMINDER_KEY = 'web.guest_cart_reminder_enabled';
 
 /** Thẻ "Gửi lại như lần trước" ở màn Đổi rác (tubu-w4-04): chỉ là lối tắt điền sẵn luồng tạo yêu cầu có sẵn, máy chủ đổi rác không đổi. */
 export const WASTE_REPEAT_REQUEST_KEY = 'waste.repeat_request_enabled';
@@ -130,6 +134,7 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
   const zoneCards = await zoneCardsOf(config, loadZoneSlugs);
   // Cùng hàm đọc giờ chốt với đặt đơn (checkout): câu "đặt trước HH:MM, giao ngày mai" web nói và ngày giao máy chủ lưu luôn khớp.
   const zoneCutoff = await zoneCutoffOf(config);
+  const zoneDaysOff = await zoneDaysOffOf(config);
   const foodZone = await foodZoneOf(config, zoneCards);
   const [
     freeshipThreshold,
@@ -217,12 +222,15 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     aiConcierge,
     reviewUploadSignedFlag,
     articleCommentsFlag,
+    articlePlacesFlag,
     checkoutTrustStrip,
     miniappLive,
     phoneLinkFlag,
     homePersonalFeed,
     eventWheelEntry,
     scanShopShelf,
+    b2bGifting,
+    guestCartReminder,
   ] = await Promise.all([
     config.get<number>('shipping.free_threshold', FREE_SHIP_THRESHOLD_DEFAULT),
     config.get<number>('subscribe.discount_pct', 0.12),
@@ -319,6 +327,7 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     config.get<unknown>(REVIEW_UPLOAD_SIGNED_ENABLED_KEY, false).catch(() => undefined),
     // Bình luận bài Cẩm nang (L12-20): đọc lỗi thì coi là tắt; web chỉ gọi API bình luận khi cờ này bật nên cờ tắt không sinh request 404 trên mọi trang bài.
     config.get<unknown>(ARTICLE_COMMENTS_ENABLED_KEY, false).catch(() => false),
+    config.get<unknown>(ARTICLE_PLACES_ENABLED_KEY, false).catch(() => false),
     config.get<unknown>(CHECKOUT_TRUST_STRIP_KEY, false).catch(() => false),
     // Mini App đã Live trên Zalo: đọc lỗi thì tắt, web ẩn mọi lối mở Mini App.
     config.get<unknown>(MINIAPP_LIVE_KEY, false).catch(() => false),
@@ -329,6 +338,9 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     config.get<unknown>(EVENT_WHEEL_ENTRY_KEY, false).catch(() => false),
     // Kệ mua tiếp sau khi quét ở /quet-ma: đọc lỗi thì tắt, phần còn lại của cấu hình công khai vẫn trả.
     config.get<unknown>(SCAN_SHOP_SHELF_ENABLED_KEY, false).catch(() => false),
+    // Quà tặng doanh nghiệp: tự bắt lỗi đọc (cờ tắt, bảng mặc định).
+    readB2bGifting(config),
+    config.get<unknown>(WEB_GUEST_CART_REMINDER_KEY, false).catch(() => false),
   ]);
   const zaloGate = orderZaloGate?.();
   const subscribePrograms = publicSubscribePrograms(await config.get<unknown>(PARTNER_PROGRAMS_KEY, null).catch(() => null));
@@ -395,6 +407,7 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     // Thẻ lối vào khu hàng (TB-83): chỉ có khi `zones.enabled` bật và khu có gian hàng mở được. Cờ tắt thì KHÔNG có khoá này, phản hồi y như trước.
     ...(zoneCards.length > 0 ? { zoneCards } : {}),
   ...(zoneCutoff ? { zoneCutoff } : {}),
+    ...(zoneDaysOff.food || zoneDaysOff.flower ? { zoneDaysOff } : {}),
     ...(foodZone ? { foodZone } : {}),
     // Miniapp chỉ gọi /feed/public-preview khi cờ này true (API vẫn tự kiểm cờ và trả 404 khi tắt).
     communityPublicPreview: communityPublicPreview === true,
@@ -503,6 +516,8 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     ...(storyV2 === true ? { storyV2Enabled: true as const } : {}),
     // Chỉ thêm khoá khi bật (như storyV2): cờ tắt thì cấu hình công khai không đổi một byte, web thiếu khoá = không gọi API bình luận.
     ...(articleCommentsFlag === true ? { articleCommentsEnabled: true as const } : {}),
+    // Như bình luận bài: chỉ có khoá khi bật, để quản trị biết có bảng Địa điểm mà không phải gọi thử API rồi nhận 404.
+    ...(articlePlacesFlag === true ? { articlePlacesEnabled: true as const } : {}),
     // Khu Hoa & Quà tặng (zones.flower_enabled): chỉ thêm khoá khi bật, nên cờ tắt thì cấu hình công khai không đổi một byte.
     ...(flowerZone === true ? { flowerZoneEnabled: true as const } : {}),
     // Trợ lý chọn hoa / giỏ bữa cơm (web): chỉ có khoá khi bật, như khu Hoa.
@@ -514,7 +529,10 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     checkoutTrustStrip: checkoutTrustStrip === true,
     // Trang chủ cá nhân hoá (dải Đã xem gần đây cho cả khách mới, lưới Gợi ý ưu tiên món cùng loại món vừa xem): chỉ có khoá khi bật, như khu Hoa.
     ...(homePersonalFeed === true ? { homePersonalFeedEnabled: true as const } : {}),
+    // Trang Quà tặng doanh nghiệp: chỉ có khoá khi cờ `b2b.gifting_enabled` bật (cờ tắt thì cấu hình công khai không đổi một byte); bảng bậc luôn hợp lệ.
+    ...(b2bGifting.enabled ? { b2bGifting: { tiers: b2bGifting.tiers } } : {}),
     ...(eventWheelEntry === true ? { eventWheelEntryEnabled: true as const } : {}),
+    ...(guestCartReminder === true ? { guestCartReminderEnabled: true as const } : {}),
   };
 }
 

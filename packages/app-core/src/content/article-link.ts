@@ -30,7 +30,8 @@ export function miniPathForWebHref(href: string): string | null {
   else if (href.startsWith(`${SITE_ORIGIN}/`) || href.startsWith(`${SITE_ORIGIN}?`)) rest = href.slice(SITE_ORIGIN.length);
   else return null;
 
-  const input = split(rest.split('#', 1)[0]!);
+  // Trang một danh mục của web (`/danh-muc/<slug>`): Mini App lọc theo id, không theo slug, nên mở Danh mục chung thay vì mất liên kết.
+  const input = split(rest.split('#', 1)[0]!.replace(/^\/danh-muc\/[^/?]+(?=\?|$)/, '/san-pham'));
   let best: { row: RouteRow & { web: string }; params: Record<string, string>; hasQuery: boolean; paramCount: number } | null = null;
   for (const row of ROWS) {
     const pattern = split(row.web);
