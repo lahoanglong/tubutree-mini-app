@@ -18,7 +18,7 @@ type Props = {
   subtotal: number;
   /** Phí giao đã 0đ vì lý do khác (hạng, đơn đầu, mã freeship): không mời mua thêm. */
   free?: boolean;
-  /** Giỏ: kèm gợi ý mua thêm và nút bỏ quà. Thanh toán: chỉ dòng quà. */
+  /** Giỏ: kèm gợi ý mua thêm. Nút Bỏ quà có ở cả thanh toán: số nhận hàng đã nhận quà thì khách phải gỡ được quà ngay đó để đặt đơn. */
   cart?: boolean;
   empty?: boolean;
 };
@@ -43,7 +43,7 @@ export default function EventGiftCard({ subtotal, free, cart, empty }: Props) {
           {gift.productName}
           <small style={sub}>Quà tặng sự kiện · 0đ · số lượng 1</small>
         </span>
-        {cart && <Button variant="ghost" onPress={() => run(coreHttp.post(`/event-wheel/gifts/${gift.claimId}/cart`, { on: false }))}>Bỏ quà</Button>}
+        <Button variant="ghost" onPress={() => run(coreHttp.post(`/event-wheel/gifts/${gift.claimId}/cart`, { on: false }))}>Bỏ quà</Button>
       </div>
       <p role="status" style={{ marginTop: '.5rem' }}>{giftShipLine(subtotal, gift, formatVnd)}</p>
       {cart &&

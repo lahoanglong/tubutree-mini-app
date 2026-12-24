@@ -412,8 +412,14 @@ export function EventWheelView({ slug: named }: { slug?: string }) {
             </div>
           )}
         </div>
-        {ended && <p role="status" className={`${card} text-sm text-[color:var(--color-text-primary)]`}>{W.wheelCopy.ended(event)}</p>}
-        {outOfTurns && <p role="status" className={`${card} text-sm text-[color:var(--color-text-primary)]`}>{W.wheelCopy.outOfTickets(event)}</p>}
+        {(ended || outOfTurns) && (
+          <div className={card}>
+            <p role="status" className="text-sm text-[color:var(--color-text-primary)]">{ended ? W.wheelCopy.ended(event) : W.wheelCopy.outOfTickets(event)}</p>
+            <Link href={GO.products} className={`${ui.btnSecondary} mt-3 w-full`}>
+              {W.wheelCopy.viewProducts}
+            </Link>
+          </div>
+        )}
         {me?.needsZalo && <NeedZaloCard returnTo={returnTo} buttonRef={zaloBtn} />}
         {me?.needsPhone && !me.needsZalo && (
           <div ref={phoneCard} className={card}>

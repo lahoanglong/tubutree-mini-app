@@ -84,6 +84,12 @@ describe('sáu mẫu tin nháp', () => {
     expect(activeSituations(Date.parse('2026-12-31T17:00:00Z')).map((s) => s.key)).not.toContain('nguoi-quen');
   });
 
+  it('mẫu mời quay quà chỉ đòi đăng nhập Zalo, không đòi số điện thoại', () => {
+    const { text } = SITUATIONS.find((s) => s.key === 'nguoi-quen')!;
+    expect(text).toContain('đăng nhập bằng Zalo là có 3 lượt quay quà miễn phí');
+    expect(text).not.toContain('số điện thoại');
+  });
+
   it('mẫu theo mùa tự ẩn: quà cuối năm khi sang 2027, quà Tết từ mùng 1 (06/02/2027)', () => {
     expect(activeSituations(Date.parse('2026-12-31T17:00:00Z')).map((s) => s.key)).toEqual(['san', 'refill', 'tet', 'bo-gio']);
     expect(activeSituations(Date.parse('2027-02-05T17:00:00Z')).map((s) => s.key)).toEqual(['san', 'refill', 'bo-gio']);

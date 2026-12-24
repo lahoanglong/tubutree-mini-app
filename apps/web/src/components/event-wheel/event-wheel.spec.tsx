@@ -41,6 +41,7 @@ const render = (ui: React.ReactElement) => {
 };
 const button = (root: ParentNode, text: string) => [...root.querySelectorAll('button')].find((b) => b.textContent?.trim() === text)!;
 
+const shopLinks = (root: ParentNode) => [...root.querySelectorAll('a')].filter((a) => a.textContent === 'Xem sản phẩm').map((a) => a.getAttribute('href'));
 const wheelTap = (root: ParentNode) => root.querySelector<HTMLButtonElement>('button[aria-label="Chạm vòng để quay"]')!;
 
 const mission = () => ({ code: 'FOLLOW_SHOPEE_PINEBOO', title: 'Follow Shopee Pineboo', url: 'https://shopee.vn/pineboo', sub: '+1 lượt', kind: 'open', label: 'Mở & Follow', waitMs: null });
@@ -248,6 +249,7 @@ describe('Trang quay quà (web)', () => {
     await flush();
     expect(button(root, 'Đã hết lượt quay').disabled).toBe(true);
     expect(root.textContent).toContain('Bạn đã dùng hết 3 lượt quay. Cảm ơn bạn đã tham gia!');
+    expect(shopLinks(root)).toEqual(['/san-pham']);
   });
 
   it('đủ lượt mở rương: câu mời mở rương', async () => {
@@ -265,6 +267,7 @@ describe('Trang quay quà (web)', () => {
     await flush();
     await flush();
     expect(root.textContent).toContain('đã kết thúc ngày 31/12. Quà đã trúng vẫn giữ đủ 7 ngày');
+    expect(shopLinks(root)).toEqual(['/san-pham']);
   });
 
   it('lần đầu vào: báo 3 lượt chào mừng', async () => {
@@ -438,10 +441,13 @@ describe('Quà 0đ ở giỏ và thanh toán (web)', () => {
     expect(link?.getAttribute('href')).toBe('/thanh-toan');
   });
 
-  it('thanh toán: không có nút bỏ quà hay gợi ý', async () => {
+  it('thanh toán: không gợi ý mua thêm, vẫn có nút Bỏ quà để gỡ khi số nhận hàng đã nhận quà', async () => {
     const root = await show({ subtotal: 0 });
     expect(root.textContent).toContain('Ly tre Pineboo');
-    expect(root.querySelectorAll('button')).toHaveLength(0);
+    expect([...root.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Bỏ quà']);
+    m.post.mockResolvedValue({ ok: true });
+    await act(async () => click(button(root, 'Bỏ quà')));
+    expect(m.post).toHaveBeenLastCalledWith('/event-wheel/gifts/c1/cart', expect.objectContaining({ on: false }));
   });
 });
 

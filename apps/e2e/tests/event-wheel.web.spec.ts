@@ -161,7 +161,7 @@ test.describe('Vòng quay quà (web)', () => {
     expect((await removed).body).toEqual({ on: false });
   });
 
-  test('thanh toán: có dòng quà, không nút bỏ quà, đặt đơn gửi eventGiftClaimId', async ({ page, api }) => {
+  test('thanh toán: có dòng quà và nút Bỏ quà, đặt đơn gửi eventGiftClaimId', async ({ page, api }) => {
     await mockWorld(api, page, 'web', FLOW_PLAIN, Promise.resolve());
     mockEventGift(api);
     api.post('/checkout/quote', { ...CHECKOUT_QUOTE, eventGift: EVENT_GIFT });
@@ -169,7 +169,7 @@ test.describe('Vòng quay quà (web)', () => {
     await page.goto('/thanh-toan');
     const card = page.getByRole('region', { name: 'Quà tặng sự kiện' }).filter({ visible: true });
     await expect(card).toContainText('Ly tre Pineboo', { timeout: 30_000 });
-    await expect(card.getByRole('button')).toHaveCount(0);
+    await expect(card.getByRole('button')).toHaveText(['Bỏ quà']);
     const place = page.getByRole('button', { name: /Đặt hàng · / }).filter({ visible: true });
     await expect(place).toBeEnabled({ timeout: 20_000 });
     const placed = api.waitForCall('POST', '/checkout/place-order');

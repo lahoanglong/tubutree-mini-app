@@ -371,6 +371,8 @@ describe('Trang quay quà (Mini App)', () => {
     await openWheel(state({ tickets: 0, spins: 3, groups: [] }));
     expect(screen.getByRole('button', { name: 'Đã hết lượt quay' })).toBeDisabled();
     expect(screen.getByRole('status')).toHaveTextContent('Bạn đã dùng hết 3 lượt quay. Cảm ơn bạn đã tham gia!');
+    fireEvent.click(screen.getByRole('button', { name: 'Xem sản phẩm' }));
+    expect(m.navigate).toHaveBeenCalledWith('/browse');
   });
 
   it('hết lượt nhưng còn nhiệm vụ chưa xong: giữ chữ làm nhiệm vụ, không có lời cảm ơn', async () => {
@@ -384,6 +386,8 @@ describe('Trang quay quà (Mini App)', () => {
     await openWheel({ ...s, event: { ...s.event, open: false, endsAt: '2025-12-31T17:00:00.000Z' } });
     expect(screen.getByRole('button', { name: 'Sự kiện đã kết thúc' })).toBeDisabled();
     expect(screen.getByRole('status')).toHaveTextContent('đã kết thúc ngày 31/12. Quà đã trúng vẫn giữ đủ 7 ngày');
+    fireEvent.click(screen.getByRole('button', { name: 'Xem sản phẩm' }));
+    expect(m.navigate).toHaveBeenCalledWith('/browse');
   });
 
   it('sự kiện chưa mở: giữ nút Sự kiện chưa mở, không báo kết thúc', async () => {

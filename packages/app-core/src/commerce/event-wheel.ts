@@ -26,6 +26,7 @@ export const wheelCopy = {
   },
   giftsOnly: 'Vòng quay đã đóng. Quà còn hạn vẫn giao kèm đơn của bạn với giá 0đ.',
   viewCart: 'Xem giỏ hàng',
+  viewProducts: 'Xem sản phẩm',
   outButton: 'Đã hết lượt quay',
   /** Tên cho trình đọc màn hình của vùng chạm phủ cả vòng quay. */
   tapWheel: 'Chạm vòng để quay',
