@@ -22,12 +22,14 @@ import {
 } from '@tubutree/app-core/api/game';
 import { checkInSuccessText } from '@tubutree/app-core/daily-check-in-copy';
 import { gameNewbieCopy } from '@tubutree/app-core/game-newbie';
+import { createHeldKeys } from '@tubutree/app-core/held-key';
 import { coreHttp } from '@/lib/core-http';
 import { formatDrops, formatNumber, formatPoints } from './format';
 import { useLockedMutation } from './use-locked-mutation';
 import { NetworkError } from '@/lib/client-api';
 import { gameMoreCopy, isStaleQuizMessage } from '@tubutree/app-core/game-more-copy';
 import { actionErrorText } from '@/lib/error-text';
+import { newIdempotencyKey } from '@/lib/idempotency-key';
 import { serverRejectedState } from '@/lib/server-rejected-state';
 import { settleWithin } from '@/lib/settle-within';
 
@@ -77,6 +79,8 @@ const errText = actionErrorText;
 /** Khoá của lệnh tặng nước: nơi vẽ nút đọc `useMutationState` theo khoá này để biết MỌI bạn đang được tặng (`giftM.variables` chỉ giữ lệnh sau cùng). */
 export const GIFT_MUTATION_KEY = ['game', 'gift'] as const;
 
+/** Khoá của vòng quay và vé giữ lửa, cùng luật với Mini App. */
+const heldKeys = createHeldKeys({ storage: () => window.sessionStorage, newKey: newIdempotencyKey, isRejected: serverRejectedState });
 
 /**
  * Mọi lệnh ghi của trang Vườn Xanh. Trạng thái giao diện (hộp thu hoạch, đáp án quiz) ở lại trang và đi vào qua
@@ -144,9 +148,9 @@ export function useGameActions({
     onError: onRejectedOnce,
   });
   const freezeM = useLockedMutation({
-    mutationFn: () => buyStreakFreeze(coreHttp),
+    mutationFn: () => heldKeys.run('streak-freeze', (key) => buyStreakFreeze(coreHttp, key)),
     onSuccess: (r) => {
-      notify(`Đã mua vé giữ lửa 🧊 (còn ${r.streakFreezes} vé)`, 'success');
+      notify(r.replayed ? 'Lượt trước đã được ghi nhận.' : `Đã mua vé giữ lửa 🧊 (còn ${r.streakFreezes} vé)`, 'success');
       return settleWithin(refresh());
     },
     onError: onRejectedOnce,
@@ -173,12 +177,12 @@ export function useGameActions({
   );
   const handleSpin = async () => {
     try {
-      const r = await spin(coreHttp);
-      refresh();
+      const r = await heldKeys.run('spin', (key) => spin(coreHttp, key));
+      void refresh();
       return r;
     } catch (e) {
-      notify(errText(e), 'error');
-      if (e instanceof NetworkError && e.timedOut) refresh();
+      // Bánh xe giữ khoá quay tới khi Promise này xong: bị từ chối thì điểm và lượt quay đang hiện đã cũ nên tải lại trước khi nhả.
+      await onRejectedOnce(e);
       throw e;
     }
   };

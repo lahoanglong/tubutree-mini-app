@@ -52,6 +52,7 @@ export type InboxKey =
   | 'merchantToSettle'
   | 'merchantPayoutsPending'
   | 'dealerApplications'
+  | 'b2bInquiries'
   | 'dealerClaims'
   | 'dealerClaimsToPay'
   | 'dealerCreditReported'
@@ -269,6 +270,7 @@ export class OpsInboxService {
       { key: 'merchantToSettle', audience: ['KE_TOAN'], count: () => this.cachedStoresToSettle(now) },
       { key: 'merchantPayoutsPending', audience: ['KE_TOAN'], count: () => p.merchantPayout.count({ where: { status: 'PENDING' } }) },
       { key: 'dealerApplications', audience: 'ADMIN', count: () => p.dealerApplication.count({ where: { status: 'PENDING' } }) },
+      { key: 'b2bInquiries', audience: 'ADMIN', count: () => p.b2bInquiry.count({ where: { status: 'NEW' } }) },
       { key: 'dealerClaims', audience: 'ADMIN', count: () => p.dealerRewardClaim.count({ where: { status: 'PENDING' } }) },
       // ADMIN đã duyệt, đang chờ kế toán chi và bấm "Đã chi" (DealerAdminController.markPaid mở cho KE_TOAN; duyệt vẫn chỉ ADMIN).
       { key: 'dealerClaimsToPay', audience: ['KE_TOAN'], count: () => p.dealerRewardClaim.count({ where: { status: 'APPROVED' } }) },

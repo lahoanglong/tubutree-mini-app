@@ -3,8 +3,9 @@
  * (khoá lạ bị bỏ, không bao giờ đi thẳng vào truy vấn), đổi ra tham số `/products` và đường dẫn bộ lọc. Chỉ web dùng; Mini App không import tệp này.
  */
 import { FLOWER_OCCASION_SOURCE_TAGS } from '@tubutree/shared-types';
+import { chodeliNonFoodKind } from './commerce/chodeli-goods';
 import { FLOWER_OCCASIONS, type FlowerOccasionKey } from './flower-zone';
-import { FLOWER_SUBCATEGORIES, FOOD_SUBCATEGORIES, type FlowerSubKey, type FoodSubKey } from './zone-subcategories';
+import { FLOWER_GROUPS_ALL, FOOD_GROUPS_ALL, type FlowerGroupKey, type FoodGroupKey } from './zone-subcategories';
 
 export type SearchParamsLike = Record<string, string | string[] | undefined>;
 const first = (v: string | string[] | undefined): string | undefined => (Array.isArray(v) ? v[0] : v);
@@ -24,18 +25,17 @@ export const FLOWER_PRICE_BANDS: readonly PriceBand[] = [
 ];
 
 /**
- * Nhóm thực phẩm (`?nhom=`): danh mục con tự đoán từ tên món (`zone-subcategories.ts`), không cần gắn thẻ. Lọc chạy trên danh sách đã tải
+ * Nhóm thực phẩm (`?nhom=`): danh mục đã gán cho món, chưa gán thì đoán từ tên (`zone-subcategories.ts`). Lọc chạy trên danh sách đã tải
  * của gian hàng, nên không thêm tham số `/products`.
  */
-export const FOOD_GROUPS = FOOD_SUBCATEGORIES;
-export type FoodGroupKey = FoodSubKey;
-/** Hình thức hoa (`?loai=`): bó, giỏ, lan hồ điệp, kệ, thông Noel; cùng cách đoán theo tên. */
-export const FLOWER_KINDS = FLOWER_SUBCATEGORIES;
+export const FOOD_GROUPS = FOOD_GROUPS_ALL;
+/** Hình thức hoa (`?loai=`): bó, giỏ, bình, hộp, lan hồ điệp, kệ, thông Noel; cùng cách xếp nhóm. */
+export const FLOWER_KINDS = FLOWER_GROUPS_ALL;
 
 export interface FlowerFilter {
   occasion: FlowerOccasionKey | null;
   band: string | null;
-  kind: FlowerSubKey | null;
+  kind: FlowerGroupKey | null;
 }
 export interface FoodFilter {
   group: FoodGroupKey | null;
@@ -83,11 +83,23 @@ export function flowerFilterLabel(f: FlowerFilter): string {
 }
 export const foodFilterLabel = (f: FoodFilter): string => FOOD_GROUPS.find((g) => g.key === f.group)?.label ?? '';
 
+/** Đồ có cồn, khớp ở đầu tên như `chodeliNonFoodKind` ("Men rượu", "Chanh vàng" không phải đồ uống có cồn). */
+const ALCOHOL = /^(bia|rượu|vang|strongbow|soju|vodka|whisky|whiskey|champagne)(?!\p{L})/u;
+
+/**
+ * Món được khai trong ItemList của khu Thực phẩm. Gian Chợ Deli bán kèm tẩy rửa, găng tay, túi rác và bia rượu: thẻ vẫn hiện cho khách, nhưng không
+ * khai với Google như món của một trang thực phẩm. Nước ngọt, trà, cà phê vẫn khai.
+ */
+export function isFoodZoneLdItem(name: string): boolean {
+  const kind = chodeliNonFoodKind(name);
+  return kind !== 'cleaning' && kind !== 'supply' && !ALCOHOL.test(name.normalize('NFC').toLowerCase().trim());
+}
+
 export const COLLECTION_LD_MAX_ITEMS = 30;
 /**
  * schema.org CollectionPage + ItemList (một `@graph`) của đúng các sản phẩm đang hiện trong HTML. Không khai giá: giá đổi theo dữ liệu
  * và crawler coi chỗ lệch là khai sai (cùng quy ước với `staticPageJsonLd`). Chỉ trang gốc (chưa lọc) khai CollectionPage; trang đã lọc
- * dùng `name` kèm nhãn lọc nhưng `url` vẫn là trang gốc (canonical).
+ * dùng `name` kèm nhãn lọc nhưng `url` vẫn là trang gốc (canonical). `maxItems` đặt bằng cỡ trang khi trang có hơn 30 thẻ; `crumbs` thêm BreadcrumbList.
  */
 export function collectionPageJsonLd(o: {
   siteUrl: string;
@@ -95,10 +107,12 @@ export function collectionPageJsonLd(o: {
   name: string;
   description: string;
   products: readonly { slug: string; name: string; thumbnail?: string | null }[];
+  maxItems?: number;
+  crumbs?: readonly { name: string; path: string }[];
 }): Record<string, unknown> {
   const url = `${o.siteUrl}${o.path}`;
   const seen = new Set<string>();
-  const items = o.products.filter((p) => p.slug && !seen.has(p.slug) && seen.add(p.slug)).slice(0, COLLECTION_LD_MAX_ITEMS);
+  const items = o.products.filter((p) => p.slug && !seen.has(p.slug) && seen.add(p.slug)).slice(0, o.maxItems ?? COLLECTION_LD_MAX_ITEMS);
   const https = (u?: string | null) => (typeof u === 'string' && /^https:\/\/[^\s"<>]+$/.test(u) ? u : undefined);
   return {
     '@context': 'https://schema.org',
@@ -111,6 +125,7 @@ export function collectionPageJsonLd(o: {
         description: o.description,
         inLanguage: 'vi',
         isPartOf: { '@id': `${o.siteUrl}/#website` },
+        ...(o.crumbs ? { breadcrumb: { '@id': `${url}#breadcrumb` } } : {}),
         ...(items.length > 0 ? { mainEntity: { '@id': `${url}#items` } } : {}),
       },
       ...(items.length > 0
@@ -125,6 +140,13 @@ export function collectionPageJsonLd(o: {
               name: p.name,
               ...(https(p.thumbnail) ? { image: https(p.thumbnail) } : {}),
             })),
+          }]
+        : []),
+      ...(o.crumbs
+        ? [{
+            '@type': 'BreadcrumbList',
+            '@id': `${url}#breadcrumb`,
+            itemListElement: o.crumbs.map((c, i) => ({ '@type': 'ListItem', position: i + 1, name: c.name, item: `${o.siteUrl}${c.path}` })),
           }]
         : []),
     ],

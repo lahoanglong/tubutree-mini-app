@@ -517,6 +517,8 @@ export default function CheckoutPage() {
     },
     onSuccess: (order) => {
       funnel.ordered(order.total);
+      // Nạp lúc cần: JS tải đầu của trang này sát trần (scripts/ci/web-budget.json).
+      void import('@/lib/scan-funnel').then((m) => m.trackScanOrder(), () => undefined);
       // Nháp hoa (tên, SĐT người nhận, lời chúc) lưu ở sessionStorage: đặt xong thì xoá, không để lại thông tin người thật trên máy.
       try {
         window.sessionStorage.removeItem(FLOWER_DRAFT_KEY);
@@ -629,7 +631,7 @@ export default function CheckoutPage() {
   const startPlace = () => {
     if (placingRef.current) return;
     // Cùng mốc giờ máy chủ với ô Hoa, kẻo máy lệch giờ thì nút Đặt hàng không làm gì mà ô không báo lỗi.
-    if (hasFlowerLines && !validateFlowerOrder(flowerInput, new Date(serverNow())).ok) {
+    if (hasFlowerLines && !validateFlowerOrder(flowerInput, new Date(serverNow()), configQ.data?.zoneDaysOff?.flower).ok) {
       setFlowerTried(true);
       document.querySelector('[data-flower-fields]')?.scrollIntoView?.({ block: 'center' });
       return;

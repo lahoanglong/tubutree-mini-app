@@ -4,6 +4,7 @@ export type DescriptionScope = 'core' | 'partner' | 'all';
 
 export interface DescriptionSyncRow {
   id: string;
+  slug?: string;
   name: string;
   brand: string;
   description: string;
@@ -48,7 +49,8 @@ export function inScope(row: Pick<DescriptionSyncRow, 'storefrontId' | 'fulfilme
 export function planDescriptionSync(rows: DescriptionSyncRow[], scope: DescriptionScope): DescriptionSyncPlan {
   const plan: DescriptionSyncPlan = { changes: [], alreadyStructured: 0, outOfScope: 0 };
   for (const r of rows) {
-    if (!inScope(r, scope)) {
+    // Món Chợ Deli đi đường `--scope=food` (food-description-plan.ts): câu chung ở đây (bao bì, đổi trả, giao trong ngày) viết cho hàng Tubu.
+    if (!inScope(r, scope) || r.slug?.startsWith('cdl-')) {
       plan.outOfScope++;
       continue;
     }

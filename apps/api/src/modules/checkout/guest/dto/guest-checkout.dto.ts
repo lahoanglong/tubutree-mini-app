@@ -8,6 +8,7 @@ import {
   IsDefined,
   IsIn,
   IsInt,
+  IsObject,
   IsOptional,
   IsString,
   Matches,
@@ -20,6 +21,7 @@ import { Trim } from '../../../../common/decorators/trim.decorator';
 import { NO_HTML } from '../../../users/dto/address.dto';
 import { MAX_ITEM_QUANTITY } from '../../../cart/dto/cart.dto';
 import { toLocalPhone } from '../../../../common/phone';
+import { FlowerOrderDto } from '../../dto/checkout.dto';
 
 /** Số di động Việt Nam dạng 0xxxxxxxxx (đầu 03, 05, 07, 08, 09): web chuẩn hoá +84, dấu cách trước khi gửi. */
 export const GUEST_MOBILE_RE = /^0[35789]\d{8}$/;
@@ -55,12 +57,22 @@ class GuestLinesDto {
   @IsArray() @ArrayMinSize(1) @ArrayMaxSize(GUEST_MAX_LINES) @ValidateNested({ each: true }) @Type(() => GuestLineDto) lines!: GuestLineDto[];
 }
 
+/** Nơi giao khách đang chọn dở (có thể mới có tỉnh): chỉ để kiểm khu giao và ước tính phí, không lưu. */
+export class GuestAreaDto {
+  @Trim() @IsString() @MaxLength(120) province!: string;
+  @IsString() @MaxLength(20) @Matches(/^84_VN[0-9A-Za-z_]+$/, GEO_MSG) provinceCode!: string;
+  @Trim() @IsString() @MaxLength(120) ward!: string;
+  @IsString() @MaxLength(20) wardCode!: string;
+}
+
 /**
- * Báo giá của khách web. Trang thanh toán luôn gửi `address`; giỏ /gio-hang không có biểu mẫu địa chỉ nên bỏ trống, khi đó máy chủ báo giá theo
- * địa chỉ khách nhập gần nhất trên thiết bị này, chưa có thì chỉ tiền hàng (GuestCheckoutService.quote).
+ * Báo giá của khách web. Trang thanh toán gửi `address` khi biểu mẫu đã đủ, chưa đủ thì gửi `area` nếu đã chọn tỉnh. Giỏ /gio-hang không có biểu mẫu
+ * địa chỉ nên bỏ trống cả hai, khi đó máy chủ báo giá theo địa chỉ khách nhập gần nhất trên thiết bị này, chưa có thì tiền hàng kèm số ước tính
+ * (GuestCheckoutService.quote).
  */
 export class GuestQuoteDto extends GuestLinesDto {
   @IsOptional() @ValidateNested() @Type(() => GuestAddressDto) address?: GuestAddressDto;
+  @IsOptional() @ValidateNested() @Type(() => GuestAreaDto) area?: GuestAreaDto;
 }
 
 export class GuestPlaceOrderDto extends GuestLinesDto {
@@ -71,6 +83,8 @@ export class GuestPlaceOrderDto extends GuestLinesDto {
   @IsOptional() @Trim() @IsString() @MaxLength(500) @Matches(NO_HTML, NO_HTML_MSG) note?: string;
   @IsOptional() @IsString() @MaxLength(64) giftVariationId?: string | null;
   @IsOptional() @IsBoolean() orderZaloConsent?: boolean;
+  /** Như PlaceOrderDto.flower: thiệp, người nhận, ngày và khung giờ giao hoa; chỉ nhận khi đơn có kiện hoa. */
+  @IsOptional() @IsObject() @ValidateNested() @Type(() => FlowerOrderDto) flower?: FlowerOrderDto;
   @IsString() @Matches(GUEST_TRACKING_KEY_RE, { message: 'Phiên đặt hàng không hợp lệ, bạn tải lại trang nhé.' }) trackingKey!: string;
   /** Ô bẫy ẩn khỏi người dùng: có giá trị là máy tự điền. */
   @IsOptional() @IsString() @MaxLength(200) website?: string;
@@ -82,6 +96,8 @@ export class GuestPlaceOrderDto extends GuestLinesDto {
   @IsOptional() @Trim() @IsString() @MaxLength(64) affiliateLinkCode?: string;
   /** Như PlaceOrderDto.contentSource: bài/video Cẩm nang chạm gần nhất, sai thì bỏ qua. */
   @IsOptional() @Allow() contentSource?: unknown;
+  /** Như PlaceOrderDto.firstTouch: nguồn chạm đầu trình duyệt lưu, bẩn thì bỏ qua. */
+  @IsOptional() @Allow() firstTouch?: unknown;
 }
 
 /** Mã đơn trên đơn hàng: chữ hoa, số, gạch nối (mã ngắn TB…, DL…, TS…; mã dài cũ TUBU…, DLR…, TUBUSUB…). */

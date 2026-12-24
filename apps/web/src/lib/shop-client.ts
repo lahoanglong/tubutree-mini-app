@@ -15,6 +15,7 @@ import type {
   QuantityTier,
   QuotePendingGiftDTO,
   ShippingFeeWaivedReason,
+  ZoneDaysOff,
 } from '@tubutree/shared-types';
 
 import { syncServerClock } from '@tubutree/app-core/server-clock';
@@ -23,6 +24,7 @@ import { fetchFlashAllowance } from '@tubutree/app-core/api/flash-allowance';
 import type { OrderView } from '@tubutree/app-core/api/orders';
 import { apiFetch } from './client-api';
 import { coreHttp } from './core-http';
+import { sendWithFirstTouch } from './entry-source';
 import type { MyRefund, RefundBankInput, ReturnReasonCode } from './refund-rules';
 import type { FlashItem } from './flash-price';
 import { cartStorefrontSlug } from './cart-key';
@@ -32,6 +34,8 @@ export interface CartLine {
   flowerLine?: boolean;
   /** Dòng Thực phẩm Chợ Deli (máy chủ đánh dấu theo SKU CDL-, thương hiệu hoặc gian hàng). */
   foodLine?: boolean;
+  /** Món đặt trước (Mua hộ Chợ Deli): chưa có ngày giao để hứa. API cũ chưa trả. */
+  preorderLine?: boolean;
   id: string;
   /** Sản phẩm của dòng: mã gắn riêng cho sản phẩm khác thì bảng chọn mã báo "Chỉ áp cho …" ngay cả khi chưa có xem trước. API cũ chưa trả. */
   productId?: string;
@@ -253,6 +257,8 @@ export interface PublicConfig {
   giftWrapEnabled?: boolean;
   /** Khu Hoa & Quà tặng (`zones.flower_enabled`): chỉ có khoá khi bật. */
   flowerZoneEnabled?: boolean;
+  /** Ngày nghỉ giao của từng khu, cùng hàm đọc với đặt đơn. Thiếu → giao mọi ngày. */
+  zoneDaysOff?: ZoneDaysOff;
   freeshipThreshold?: number;
   /** Số ngày được đổi/trả kể từ khi nhận hàng; API cũ chưa trả thì dùng 7 như Mini App. */
   returnWindowDays?: number;
@@ -483,11 +489,13 @@ export const placeOrder = (
   } & CheckoutPickupFields,
   idempotencyKey: string,
 ) =>
-  apiFetch<OrderDTO>('/checkout/place-order', {
-    method: 'POST',
-    body,
-    headers: { 'Idempotency-Key': idempotencyKey },
-  }).then(memberPricesStale);
+  sendWithFirstTouch(body, (sent) =>
+    apiFetch<OrderDTO>('/checkout/place-order', {
+      method: 'POST',
+      body: sent,
+      headers: { 'Idempotency-Key': idempotencyKey },
+    }),
+  ).then(memberPricesStale);
 
 // Orders
 export interface OrderListFilter {

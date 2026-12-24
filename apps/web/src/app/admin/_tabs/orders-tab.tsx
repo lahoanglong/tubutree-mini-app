@@ -320,6 +320,7 @@ export function OrdersTab({
       userLabel={userLabel}
       referrerLabel={referrerPick?.id === extra.referrerUserId ? referrerPick?.label : undefined}
       flashOrders={opsCountsQ.data?.flashOrders}
+      entrySources={opsCountsQ.data?.entrySources}
       onChange={(v, label) => {
         setPage(1);
         setExpandedId(null);
@@ -1001,6 +1002,12 @@ function OrderDetailBody({
   return (
     <div className="space-y-3">
       <OrderCustomerLine order={o} onOpenProfile={onOpenProfile} />
+      {o.entrySourceLabel && (
+        <p data-order-entry-source className="break-words text-xs text-stone-700">
+          <span className="font-semibold">Nguồn:</span> {o.entrySourceLabel}
+          {o.firstTouchCampaign ? ` · ${o.firstTouchCampaign}` : ''}
+        </p>
+      )}
       <OrderPaymentSummary order={o} isAdmin={isAdmin} />
       <PaymentUnlinkedPanel order={o} isAdmin={isAdmin} canFinance={canFinance} />
       {canWarehouse && <PancakeAttentionPanel order={o} />}

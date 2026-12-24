@@ -38,6 +38,7 @@ const GET_ON_GLOBAL_ONLY = [
   'GET /articles/:slug/comments',
   'GET /articles/comments/counts',
   'GET /articles/for-product/:productSlug',
+  'GET /articles/public-redirects',
   'GET /articles/public-slugs',
   'GET /articles/topics',
   'GET /articles/topics/:topicSlug',
@@ -166,6 +167,7 @@ describe('quét giới hạn tốc độ route công khai', () => {
   it('đặt đơn khách vãng lai và AI gợi ý quà (tốn phí) có trần chặt', () => {
     const find = (k: string) => pub.find((r) => key(r) === k)!;
     expect(perMinute(find('POST /checkout/guest/orders'))).toBeLessThanOrEqual(10);
+    expect(perMinute(find('POST /restock-alerts/guest'))).toBeLessThanOrEqual(6);
     expect(perMinute(find('POST /bundles/ai-gift-combo'))).toBeLessThanOrEqual(20);
     expect(perMinute(find('POST /checkout/guest/orders/:code/switch-to-cod'))).toBeLessThanOrEqual(10);
   });

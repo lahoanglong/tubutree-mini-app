@@ -1,19 +1,10 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { NOT_PILOT_CLEANED_SQL } from '../admin/admin-revenue';
-import { TUBU_OWNED_VARIATION_WHERE } from '../cart/partner-goods';
-import { SELLABLE_VARIATION_WHERE } from '../cart/sellable';
+import { RestockGuestService } from './restock-guest.service';
+import { RESTOCK_PLAN_VARIATION_WHERE } from './restock-plan-scope';
 import { RESTOCK_NO_SUPPLIER, RESTOCK_VELOCITY_WINDOW_DAYS, type RestockPlanInput } from './restock-planner';
-
-/**
- * Biến thể lập kế hoạch nhập: bán được (SELLABLE_VARIATION_WHERE), kho Tubu giao và là hàng của Tubu (TUBU_OWNED_VARIATION_WHERE). Hàng của gian
- * hàng đối tác, kể cả loại "Tubu giao hộ", là tồn của đối tác: Tubu không đặt nhà cung cấp cho hàng đó.
- */
-export const RESTOCK_PLAN_VARIATION_WHERE = {
-  ...SELLABLE_VARIATION_WHERE,
-  product: { ...SELLABLE_VARIATION_WHERE.product, ...TUBU_OWNED_VARIATION_WHERE.product, fulfilment: 'TUBU' },
-} as const satisfies Prisma.VariationWhereInput;
 
 /** Cột đọc: không có mã Pancake, giá vốn hay cấu hình tích hợp nào. */
 export const RESTOCK_PLAN_VARIATION_SELECT = {
@@ -32,11 +23,14 @@ type CountRow = { variationId: string; n: number };
  */
 @Injectable()
 export class RestockPlannerService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly guest?: RestockGuestService,
+  ) {}
 
   async inputs(now: Date = new Date()): Promise<RestockPlanInput[]> {
     const since = new Date(now.getTime() - RESTOCK_VELOCITY_WINDOW_DAYS * 86_400_000);
-    const [variations, sold, waiting, backordered] = await Promise.all([
+    const [variations, sold, waiting, backordered, guestWaitingBy] = await Promise.all([
       this.prisma.variation.findMany({ where: RESTOCK_PLAN_VARIATION_WHERE, select: RESTOCK_PLAN_VARIATION_SELECT, orderBy: { sku: 'asc' } }),
       // Đơn đặt trong cửa sổ (theo lúc đặt, không theo lúc giao): cầu thật của khách. Cùng tập đơn của GMV (admin-revenue.ts): đã xác nhận
       // trở đi, chưa huỷ/trả, không phải đơn thử Giờ G đã dọn. Dòng quà 0đ không phải hàng khách mua. Đơn đại lý đặt theo lô nên không quy ra
@@ -65,6 +59,7 @@ export class RestockPlannerService {
          WHERE oi."backorderedQty" > 0
            AND o."status" NOT IN ('CANCELLED', 'RETURNED')
          GROUP BY oi."variationId"`,
+      this.guest?.waitingCounts(now) ?? null,
     ]);
     const toMap = (rows: CountRow[]) => new Map(rows.map((r) => [r.variationId, Number(r.n)]));
     const soldBy = toMap(sold);
@@ -79,7 +74,8 @@ export class RestockPlannerService {
       supplier: supplierName(v.product),
       stock: v.stock,
       sold: soldBy.get(v.id) ?? 0,
-      waiting: waitingBy.get(v.id) ?? 0,
+      waiting: (waitingBy.get(v.id) ?? 0) + (guestWaitingBy?.get(v.id) ?? 0),
+      ...(guestWaitingBy ? { guestWaiting: guestWaitingBy.get(v.id) ?? 0 } : {}),
       backordered: backorderBy.get(v.id) ?? 0,
     }));
   }

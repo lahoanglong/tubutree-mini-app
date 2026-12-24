@@ -47,6 +47,23 @@ describe('loadExternalClaimDailyFunnel: phần trên của phễu (scan_funnel)'
     expect(out.days[0]!.top).toEqual({ view: 0, form: 0, camera: 0, manual: 0, decoded: 0 });
   });
 
+  it('bước mua sau quét nằm ở `shop`, chỉ có khoá khi ngày đó có số liệu; `top` không đổi', async () => {
+    const out = await loadExternalClaimDailyFunnel(
+      fakePrisma({
+        top: [
+          { day: '2026-12-13', step: 'view', n: 9n },
+          { day: '2026-12-13', step: 'shelf', n: 6n },
+          { day: '2026-12-13', step: 'add', n: 3n },
+          { day: '2026-12-13', step: 'order', n: 1n },
+        ],
+      }),
+      NOW,
+    );
+    expect(out.days[13]!.shop).toEqual({ shelf: 6, add: 3, order: 1 });
+    expect(out.days[13]!.top).toEqual({ view: 9, form: 0, camera: 0, manual: 0, decoded: 0 });
+    expect('shop' in out.days[12]!).toBe(false);
+  });
+
   it('truy vấn đếm phiên khác nhau, chỉ đọc sự kiện scan_funnel và chỉ lấy cột step: không có SĐT hay mã đơn', async () => {
     const prisma = fakePrisma({});
     await loadExternalClaimDailyFunnel(prisma, NOW);

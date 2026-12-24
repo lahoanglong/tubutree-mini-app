@@ -141,9 +141,36 @@ describe('/hoa-tuoi: chip dịp chỉ hiện khi có món đang bán gắn thẻ
     });
     expect(chips(await view())).toEqual(['Sinh nhật']);
   });
+  it('hộp Trợ lý chọn hoa chỉ mời đúng các dịp còn mẫu; không dịp nào thì không có hộp', async () => {
+    const withConcierge = (tagged: Record<string, unknown[]>) => {
+      withTags(tagged);
+      const products = mocks.get.getMockImplementation()!;
+      mocks.get.mockImplementation(async (path: string, o?: unknown) => (path === '/config/public' ? { flowerZoneEnabled: true, aiConciergeEnabled: true } : products(path, o)));
+    };
+    withConcierge({ 'dip-khai-truong': [PRODUCT], 'dip-noel': [PRODUCT], 'dip-tet': [{ ...PRODUCT, inStock: false }] });
+    const box = (await view()).querySelector('[data-testid="flower-concierge"]')!;
+    expect([...box.querySelector('[role="group"]')!.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Khai trương', 'Noel']);
+    withConcierge({});
+    expect((await view()).querySelector('[data-testid="flower-concierge"]')).toBeNull();
+  });
 });
 
 describe('/hoa-tuoi: bộ lọc + SEO', () => {
+  it('chip dịp và nút về trang 1 dẫn thẳng tới trang dịp khi dịp có từ 8 mẫu; thiếu mẫu hay kèm bộ lọc khác thì giữ địa chỉ lọc', async () => {
+    const total: Record<string, number> = { 'dip-sinh-nhat': 30, 'dip-chia-buon': 4 };
+    mocks.get.mockImplementation(async (path: string, o?: { query?: { tags?: string } }) => {
+      if (path === '/config/public') return { flowerZoneEnabled: true };
+      const n = total[o?.query?.tags?.split(',')[0] ?? ''] ?? (o?.query?.tags ? 0 : 30);
+      return { data: Array.from({ length: n }, (_, i) => ({ ...PRODUCT, id: `p${i}` })), meta: { page: 1, limit: 100, total: n } };
+    });
+    const hrefs = async (sp: Record<string, string>) => {
+      const { container } = render((await FlowerZonePage({ searchParams: Promise.resolve(sp) })) as never);
+      return { chips: [...container.querySelectorAll('[aria-label="Dịp tặng"] a')].map((a) => a.getAttribute('href')), prev: container.querySelector('a[rel=prev]')?.getAttribute('href') };
+    };
+    expect((await hrefs({})).chips).toEqual(['/hoa-tuoi/sinh-nhat', '/hoa-tuoi?dip=chia-buon']);
+    expect((await hrefs({ gia: 'tren-1tr' })).chips[0]).toBe('/hoa-tuoi?dip=sinh-nhat&gia=tren-1tr');
+    expect((await hrefs({ dip: 'sinh-nhat', trang: '2' })).prev).toBe('/hoa-tuoi/sinh-nhat');
+  });
   it('không lọc: có CollectionPage JSON-LD', async () => {
     serve(30);
     const el = (await FlowerZonePage({ searchParams: Promise.resolve({}) })) as { props: { children: [{ props: { dangerouslySetInnerHTML: { __html: string } } }] } };
@@ -196,6 +223,56 @@ describe('/hoa-tuoi: bộ lọc + SEO', () => {
     expect(links.find((a) => a.textContent === 'Sinh nhật')!.getAttribute('href')).toBe('/hoa-tuoi?dip=sinh-nhat');
     expect(links.find((a) => a.textContent === 'Trên 1tr')!.getAttribute('href')).toBe('/hoa-tuoi?dip=tet&gia=tren-1tr');
     expect(container.textContent).toContain('Chưa có mẫu hợp với lựa chọn này');
+  });
+});
+
+describe('/hoa-tuoi: chip loại hoa không có món thì ẩn', () => {
+  const kinds = (c: HTMLElement) => [...c.querySelectorAll('[aria-label="Loại hoa"] a')].map((a) => a.textContent);
+  const view = async (sp: Record<string, string> = {}) => render((await FlowerZonePage({ searchParams: Promise.resolve(sp) })) as never).container;
+
+  it('chỉ hiện loại có món, không còn nút (0)', async () => {
+    serve(4, (i) => ['Hồ Điệp Phú Quý', 'Rustic Noel', 'Warm Xmas', 'Ophelia Lane'][i]!);
+    const c = await view();
+    expect(kinds(c)).toEqual(['Lan hồ điệp (1)', 'Thông Noel (2)']);
+    expect(c.querySelector('[data-testid="flower-filters"]')!.textContent).not.toContain('(0)');
+  });
+  it('tên bó hoa không nói hình thức: loại hoa lấy từ `zoneGroup`; loại mới (Bình hoa) chỉ hiện khi khu đã phân loại đủ', async () => {
+    const serveGrouped = (grouped: number) =>
+      mocks.get.mockImplementation(async (path: string) =>
+        path === '/config/public'
+          ? { flowerZoneEnabled: true }
+          : { data: Array.from({ length: 10 }, (_, i) => ({ ...PRODUCT, id: `g${i}`, slug: `lveb-g${i}`, name: `Ophelia ${i}`, ...(i < grouped ? { zoneGroup: i < 2 ? 'bo-hoa' : 'binh-hoa' } : {}) })), meta: { page: 1, limit: 100, total: 10 } },
+      );
+    serveGrouped(5);
+    expect(kinds(await view())).toEqual(['Bó hoa (2)']);
+    serveGrouped(8);
+    expect(kinds(await view())).toEqual(['Bó hoa (2)', 'Bình hoa (6)']);
+  });
+  it('lọc tầm giá còn ít món đã phân loại: loại mới vẫn hiện vì cả khu đã đủ; không lọc thì không tải danh mục hai lần', async () => {
+    const all = Array.from({ length: 10 }, (_, i) => ({ ...PRODUCT, id: `g${i}`, slug: `lveb-g${i}`, name: `Ophelia ${i}`, ...(i < 8 ? { zoneGroup: 'binh-hoa' } : {}) }));
+    mocks.get.mockImplementation(async (path: string, o?: { query?: { maxPrice?: number } }) => {
+      if (path === '/config/public') return { flowerZoneEnabled: true };
+      const data = o?.query?.maxPrice ? all.slice(7) : all;
+      return { data, meta: { page: 1, limit: 100, total: data.length } };
+    });
+    expect(kinds(await view({ gia: 'duoi-500k' }))).toEqual(['Bình hoa (1)']);
+    mocks.get.mockClear();
+    await view();
+    expect(productCalls().filter((c) => c.limit === 100)).toHaveLength(1);
+  });
+  it('loại đang chọn vẫn hiện dù 0 món, bấm vào thì bỏ lọc', async () => {
+    serve(1, () => 'Hồ Điệp Phú Quý');
+    const c = await view({ loai: 'gio-hoa' });
+    expect(kinds(c)).toEqual(['Lan hồ điệp (1)', 'Giỏ hoa']);
+    const on = c.querySelector('[aria-label="Loại hoa"] a[aria-current="true"]')!;
+    expect(on.textContent).toBe('Giỏ hoa');
+    expect(on.getAttribute('href')).toBe('/hoa-tuoi');
+  });
+  it('không loại nào có món: ẩn cả nhóm Loại hoa, nhóm Tầm giá còn', async () => {
+    serve(1, () => 'Ophelia Lane');
+    const c = await view();
+    expect(c.querySelector('[aria-label="Loại hoa"]')).toBeNull();
+    expect(c.querySelector('[aria-label="Tầm giá"]')).not.toBeNull();
   });
 });
 

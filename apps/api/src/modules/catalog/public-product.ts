@@ -17,6 +17,9 @@ export function isPublicProduct(p: { isActive: boolean; approvalStatus: string }
   return p.isActive && p.approvalStatus === PUBLIC_PRODUCT_WHERE.approvalStatus;
 }
 
+/** Hàng gian đối tác tự giao (Chợ Deli, tiệm hoa). Dùng trong `NOT` ở các màn chỉ dành cho hàng Tubu: gợi ý danh mục, gợi ý món cho kệ chung. */
+export const PARTNER_GOODS_WHERE = { fulfilment: 'MERCHANT', storefront: { is: { isPartner: true } } } as const satisfies Prisma.ProductWhereInput;
+
 /**
  * Sản phẩm đang bán mà chưa có danh mục nào: khách không tìm thấy qua danh mục. Một nguồn cho số trên hộp việc admin và
  * danh sách ở màn gán (`onSale` + `uncategorized`), để số trên thẻ bằng số dòng ở màn đích.

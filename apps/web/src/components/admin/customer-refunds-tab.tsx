@@ -798,6 +798,7 @@ function BankAccountLines({ refund: r }: { refund: AdminCustomerRefund }) {
     return (
       <div className="text-warning-fg">
         Khách chưa chọn nơi nhận. Khách tự chọn ở chi tiết đơn; nếu khách gửi tài khoản qua hỗ trợ, nhập khi bấm &quot;Bắt đầu chuyển khoản&quot;.
+        {r.phone && <div className="text-stone-800">Khách đặt không đăng nhập, gọi {r.phone} để hỏi tài khoản nhận.</div>}
       </div>
     );
   }

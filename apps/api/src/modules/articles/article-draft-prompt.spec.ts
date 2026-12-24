@@ -7,6 +7,15 @@ const input = (over: Partial<ArticleDraftInput> = {}): ArticleDraftInput => ({
   products: [
     { slug: 'nuoc-rua-binh-sua', name: 'Nước rửa bình sữa', brand: 'Pineboo', shortDesc: 'Rửa nhẹ', description: 'Chiết xuất từ thực vật.', ingredients: 'Nước, chất rửa gốc thực vật' },
   ],
+  brief: {
+    question: 'Rửa bình sữa bao lâu một lần?',
+    type: 'GUIDE',
+    sources: [
+      { label: 'Bộ Y tế', url: 'https://moh.gov.vn/a', note: 'Rửa sau mỗi cữ.' },
+      { label: 'WHO', url: 'https://who.int/b' },
+    ],
+    ownFacts: [{ kind: 'STAFF', detail: 'Nhân viên khuyên phơi úp bình.' }],
+  },
   ...over,
 });
 

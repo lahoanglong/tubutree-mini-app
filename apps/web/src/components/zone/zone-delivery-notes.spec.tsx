@@ -27,6 +27,16 @@ describe('ZoneDeliveryNotes', () => {
     expect(html).toMatch(/Nay đặt · Mai giao \(trước 21:00\)|đã quá giờ chốt 21:00/);
   });
 
+  it('món đặt trước (Mua hộ): chỉ nói phạm vi giao, không hứa ngày, cả trước và sau hydrate', () => {
+    for (const on of [false, true]) {
+      hyd.on = on;
+      const html = renderToStaticMarkup(<ZoneDeliveryNotes lines={[{ foodLine: true, preorderLine: true }]} />);
+      expect(html).toContain('Chỉ giao TP.HCM');
+      expect(html).not.toMatch(/mai|ngày kia|chốt/i);
+    }
+    hyd.on = false;
+  });
+
   it('HTML máy chủ không phụ thuộc giờ máy: sau giờ chốt vẫn ra câu "Nay đặt · Mai giao (trước …)" (hết lệch hydrate #418 của trang dựng sẵn)', () => {
     cfg.zoneCutoff = '21:00';
     vi.useFakeTimers({ now: new Date('2026-12-09T15:30:00Z') }); // 22:30 giờ VN, sau giờ chốt

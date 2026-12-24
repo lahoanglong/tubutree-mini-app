@@ -1,13 +1,17 @@
 import Link from 'next/link';
 import { FLOWER_OCCASIONS, type FlowerOccasionKey } from '@tubutree/app-core/flower-zone';
-import { FLOWER_KINDS, FLOWER_PRICE_BANDS, flowerFilterHref, isFiltered, type FlowerFilter } from '@tubutree/app-core/zone-filters';
+import { FLOWER_KINDS, FLOWER_PRICE_BANDS, isFiltered, type FlowerFilter } from '@tubutree/app-core/zone-filters';
+import { FLOWER_SUBCATEGORIES } from '@tubutree/app-core/zone-subcategories';
+import { flowerHref } from '@/lib/flower-occasions';
 
 /**
  * Bộ lọc khu hoa: loại hoa (bó, giỏ, lan hồ điệp, kệ, thông Noel), dịp tặng và tầm giá. Chỉ là liên kết (máy chủ render, không JS): mỗi lựa chọn là một địa chỉ `?loai=…&dip=…&gia=…`, bấm lại
  * lựa chọn đang chọn thì bỏ lọc. Kiểu dáng `.fz-filters` ở flower-zone.css (màu Editorial Floral).
  */
-export function FlowerFilterBar({ base, filter, counts, availableOccasions }: { base: string; filter: FlowerFilter; counts?: Readonly<Record<string, number>>; availableOccasions?: readonly FlowerOccasionKey[] }) {
+export function FlowerFilterBar({ base, filter, counts, availableOccasions, occasionPages }: { base: string; /** Dịp có trang riêng: chip dẫn thẳng tới đó thay vì qua một lượt 301. */ occasionPages?: readonly FlowerOccasionKey[]; filter: FlowerFilter; counts?: Readonly<Record<string, number>>; availableOccasions?: readonly FlowerOccasionKey[] }) {
   const toggleKind = (key: FlowerFilter['kind']): FlowerFilter => ({ ...filter, kind: filter.kind === key ? null : key });
+  // Loại không có món nào thì ẩn; loại đang chọn luôn hiện để bấm bỏ được. Thiếu số đếm thì chỉ hiện loại đoán được theo tên.
+  const kinds = FLOWER_KINDS.filter((k) => (counts ? (counts[k.key] ?? 0) > 0 : FLOWER_SUBCATEGORIES.some((s) => s.key === k.key)) || filter.kind === k.key);
   // Chip dịp chỉ hiện khi dữ liệu có ít nhất một món đang bán gắn thẻ dịp đó (trang đếm, không bật tay); dịp đang chọn luôn hiện để bấm bỏ được. Thiếu danh sách = hiện hết.
   const occasions = FLOWER_OCCASIONS.filter((o) => !availableOccasions || availableOccasions.includes(o.key) || filter.occasion === o.key);
 
@@ -15,25 +19,27 @@ export function FlowerFilterBar({ base, filter, counts, availableOccasions }: { 
   const toggleBand = (key: string): FlowerFilter => ({ ...filter, band: filter.band === key ? null : key });
   return (
     <section className="fz-filters" aria-label="Lọc hoa" data-testid="flower-filters">
-      <nav aria-label="Loại hoa">
-        <span className="fz-filters-label">Loại hoa</span>
-        <ul>
-          {FLOWER_KINDS.map((k) => (
-            <li key={k.key}>
-              <Link href={flowerFilterHref(base, toggleKind(k.key))} aria-current={filter.kind === k.key ? 'true' : undefined} className="fz-filter-chip" prefetch={false}>
-                {k.label}{counts && counts[k.key] !== undefined ? ` (${counts[k.key]})` : ''}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </nav>
+      {kinds.length > 0 && (
+        <nav aria-label="Loại hoa">
+          <span className="fz-filters-label">Loại hoa</span>
+          <ul>
+            {kinds.map((k) => (
+              <li key={k.key}>
+                <Link href={flowerHref(toggleKind(k.key), occasionPages)} aria-current={filter.kind === k.key ? 'true' : undefined} className="fz-filter-chip" prefetch={false}>
+                  {k.label}{counts?.[k.key] ? ` (${counts[k.key]})` : ''}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      )}
       {occasions.length > 0 && (
         <nav aria-label="Dịp tặng">
           <span className="fz-filters-label">Dịp tặng</span>
           <ul>
             {occasions.map((o) => (
               <li key={o.key}>
-                <Link href={flowerFilterHref(base, toggleOcc(o.key))} aria-current={filter.occasion === o.key ? 'true' : undefined} className="fz-filter-chip" prefetch={false}>
+                <Link href={flowerHref(toggleOcc(o.key), occasionPages)} aria-current={filter.occasion === o.key ? 'true' : undefined} className="fz-filter-chip" prefetch={false}>
                   {o.label}
                 </Link>
               </li>
@@ -46,7 +52,7 @@ export function FlowerFilterBar({ base, filter, counts, availableOccasions }: { 
         <ul>
           {FLOWER_PRICE_BANDS.map((b) => (
             <li key={b.key}>
-              <Link href={flowerFilterHref(base, toggleBand(b.key))} aria-current={filter.band === b.key ? 'true' : undefined} className="fz-filter-chip" prefetch={false}>
+              <Link href={flowerHref(toggleBand(b.key), occasionPages)} aria-current={filter.band === b.key ? 'true' : undefined} className="fz-filter-chip" prefetch={false}>
                 {b.label}
               </Link>
             </li>

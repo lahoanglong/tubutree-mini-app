@@ -340,7 +340,7 @@ describe('BestSellersView — rỗng và lỗi', () => {
     nav.search = 'category=c-baby';
     const second = mount();
     await flush();
-    expect(byText(second.container, 'a', 'Xem sản phẩm trong danh mục')!.getAttribute('href')).toBe('/san-pham?category=c-baby');
+    expect(byText(second.container, 'a', 'Xem sản phẩm trong danh mục')!.getAttribute('href')).toBe('/danh-muc/c-baby');
   });
 
   it('lỗi tải trang đầu: có "Thử lại" và sau đó hiện danh sách', async () => {

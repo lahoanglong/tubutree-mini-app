@@ -4,22 +4,23 @@ import { ARTICLE_SLUG_RE, articleClaimTexts } from '@tubutree/shared-types';
 import { PrismaService } from '../../prisma/prisma.service';
 import type { CreateArticleTopicDto, UpdateArticleTopicDto } from './dto/article-topic.dto';
 import { normalizeCover } from './articles.service';
+import { publicArticleWhere } from './public-article';
 
 export interface ArticleTopicSummary {
   slug: string;
   name: string;
   intro: string;
   coverImage: string | null;
-  /** Số bài PUBLISHED của chủ đề. */
+  /** Số bài khách đang thấy của chủ đề (không tính bài hẹn giờ chưa tới). */
   articleCount: number;
 }
 
-const PUBLISHED_COUNT = { select: { articles: { where: { status: 'PUBLISHED' } } } } as const;
+// Hàm chứ không phải hằng: mốc "bây giờ" phải lấy ở từng lần đọc.
+const publicSelect = () =>
+  ({ slug: true, name: true, intro: true, coverImage: true, _count: { select: { articles: { where: publicArticleWhere(new Date()) } } } }) satisfies Prisma.ArticleTopicSelect;
+const adminSelect = () => ({ ...publicSelect(), id: true, sortOrder: true, isActive: true }) satisfies Prisma.ArticleTopicSelect;
 
-const PUBLIC_SELECT = { slug: true, name: true, intro: true, coverImage: true, _count: PUBLISHED_COUNT } satisfies Prisma.ArticleTopicSelect;
-const ADMIN_SELECT = { ...PUBLIC_SELECT, id: true, sortOrder: true, isActive: true } satisfies Prisma.ArticleTopicSelect;
-
-type PublicRow = Prisma.ArticleTopicGetPayload<{ select: typeof PUBLIC_SELECT }>;
+type PublicRow = Prisma.ArticleTopicGetPayload<{ select: ReturnType<typeof publicSelect> }>;
 
 const toSummary = (t: PublicRow): ArticleTopicSummary => ({ slug: t.slug, name: t.name, intro: t.intro, coverImage: t.coverImage, articleCount: t._count.articles });
 
@@ -55,18 +56,18 @@ export class ArticleTopicsService {
   constructor(private readonly prisma: PrismaService) {}
 
   async listPublic(): Promise<ArticleTopicSummary[]> {
-    const rows = await this.prisma.articleTopic.findMany({ where: { isActive: true }, orderBy: [{ sortOrder: 'asc' }, { slug: 'asc' }], select: PUBLIC_SELECT });
+    const rows = await this.prisma.articleTopic.findMany({ where: { isActive: true }, orderBy: [{ sortOrder: 'asc' }, { slug: 'asc' }], select: publicSelect() });
     return rows.map(toSummary);
   }
 
   async getPublic(slug: string): Promise<ArticleTopicSummary> {
-    const t = await this.prisma.articleTopic.findFirst({ where: { slug, isActive: true }, select: PUBLIC_SELECT });
+    const t = await this.prisma.articleTopic.findFirst({ where: { slug, isActive: true }, select: publicSelect() });
     if (!t) throw new NotFoundException('Không tìm thấy chủ đề');
     return toSummary(t);
   }
 
   async adminList() {
-    const rows = await this.prisma.articleTopic.findMany({ orderBy: [{ sortOrder: 'asc' }, { slug: 'asc' }], select: ADMIN_SELECT });
+    const rows = await this.prisma.articleTopic.findMany({ orderBy: [{ sortOrder: 'asc' }, { slug: 'asc' }], select: adminSelect() });
     return rows.map((t) => ({ id: t.id, ...toSummary(t), sortOrder: t.sortOrder, isActive: t.isActive }));
   }
 
@@ -82,7 +83,7 @@ export class ArticleTopicsService {
           ...(dto.sortOrder !== undefined ? { sortOrder: dto.sortOrder } : {}),
           ...(dto.isActive !== undefined ? { isActive: dto.isActive } : {}),
         },
-        select: ADMIN_SELECT,
+        select: adminSelect(),
       });
       return { id: t.id, ...toSummary(t), sortOrder: t.sortOrder, isActive: t.isActive };
     } catch (e) {
@@ -105,7 +106,7 @@ export class ArticleTopicsService {
           ...(dto.sortOrder !== undefined ? { sortOrder: dto.sortOrder } : {}),
           ...(dto.isActive !== undefined ? { isActive: dto.isActive } : {}),
         },
-        select: ADMIN_SELECT,
+        select: adminSelect(),
       });
       return { id: t.id, ...toSummary(t), sortOrder: t.sortOrder, isActive: t.isActive };
     } catch (e) {

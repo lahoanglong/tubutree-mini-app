@@ -29,6 +29,12 @@ describe('ZoneDeliveryNotes (Mini)', () => {
     expect(list).toHaveTextContent(/Thực phẩm: .*giao ngày mai.*21:00/);
   });
 
+  it('món đặt trước (Mua hộ): chỉ nói phạm vi giao, không đếm ngược, không hứa ngày', () => {
+    vi.setSystemTime(new Date('2026-12-10T10:00:00Z')); // 17:00 giờ VN
+    render(<ZoneDeliveryNotes lines={[{ foodLine: true, preorderLine: true }]} />);
+    expect(screen.getByTestId('zone-delivery-notes').textContent).toBe('Chỉ giao TP.HCM');
+  });
+
   it('quá giờ chốt (theo giờ VN, không theo múi giờ máy): chuyển giao ngày kia', () => {
     vi.setSystemTime(new Date('2026-12-10T15:00:00Z')); // 22:00 giờ VN
     render(<ZoneDeliveryNotes lines={food} />);

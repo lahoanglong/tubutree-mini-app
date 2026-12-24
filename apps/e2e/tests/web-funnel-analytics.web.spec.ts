@@ -18,6 +18,7 @@ interface SentEvent {
   platform: string;
   anonymousId: string;
   sessionId: string;
+  entrySource?: string;
   props: Record<string, unknown>;
 }
 
@@ -83,6 +84,29 @@ test.describe('Web 390: phễu mua gửi đủ sự kiện', () => {
   test.beforeEach(async ({}, testInfo) => {
     test.skip(testInfo.project.name !== 'Web Customer Mobile', 'Khổ 390 do spec tự đặt, một project là đủ');
   });
+
+  for (const [name, referer, query, source] of [
+    ['Google', 'https://www.google.com.vn/', '', 'google'],
+    ['Facebook', 'https://l.facebook.com/', '', 'facebook'],
+    ['trang web lạ', 'https://webtretho.example/', '', 'web-khac'],
+    ['Google nhưng link có ?src=', 'https://www.google.com/', '?src=oa', 'oa'],
+    ['gõ thẳng', undefined, '', undefined],
+  ] as const) {
+    test(`Nguồn vào từ ${name}: product_viewed mang entrySource ${source ?? 'trống'}`, async ({ page, api, request }) => {
+      const p = await singleVariationProduct(request);
+      test.skip(!p, 'DB e2e chưa có sản phẩm nào chỉ một phân loại');
+      mockGuestPages(api, p!);
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.goto(`/san-pham/${p!.slug}${query}`, referer ? { referer } : undefined);
+      expect(await page.evaluate(() => document.referrer)).toBe(referer ?? '');
+      await expect(addButton(page)).toBeVisible({ timeout: 30_000 });
+      await flushEvents(page);
+      const viewed = () => sent(api).find((e) => e.eventName === 'product_viewed');
+      await expect.poll(() => viewed()?.eventName, { timeout: 10_000 }).toBe('product_viewed');
+      expect(viewed()!.entrySource).toBe(source);
+      if (referer) expect(JSON.stringify(sent(api)), 'Không gửi địa chỉ trang giới thiệu').not.toContain(new URL(referer).hostname);
+    });
+  }
 
   test('Trang chủ → sản phẩm → đăng nhập → giỏ → thanh toán → đặt đơn', async ({ page, api, request }) => {
     const p = await singleVariationProduct(request);

@@ -1264,6 +1264,13 @@ describe('MerchantService', () => {
           { items: { some: { variationId: { in: ['v-own'] } } } },
           { createdAt: { gte: LINKED_AT }, items: { some: { variationId: 'v-pk' } } },
         ],
+        NOT: {
+          fulfiller: 'MERCHANT',
+          paymentMethod: 'BANK_TRANSFER',
+          paymentHoldUntil: { not: null },
+          paidAt: null,
+          fulfillerStorefrontId: 'sf-m',
+        },
       });
     });
 

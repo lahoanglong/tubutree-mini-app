@@ -1,9 +1,13 @@
 /**
- * Chuyển 5 bài Tết từ blog WordPress (blog.tubutree.com) sang Cẩm nang của web (bảng `articles`).
+ * Chuyển bài từ blog WordPress (blog.tubutree.com) sang Cẩm nang của web (bảng `articles`).
  *
  * Dùng:
- *   pnpm --filter @tubutree/api blog:import-articles             # DRY-RUN: tải bài, in kết quả, KHÔNG ghi DB
+ *   pnpm --filter @tubutree/api blog:import-articles             # DRY-RUN 5 bài Tết: tải bài, in kết quả, KHÔNG ghi DB
  *   pnpm --filter @tubutree/api blog:import-articles -- --apply  # GHI: tạo hoặc cập nhật theo slug
+ *   ... -- --posts=<id | slug | địa chỉ blog>,<...>              # danh sách bất kỳ (hoặc --file=<tệp>, mỗi dòng một bài)
+ *
+ * Với --posts hoặc --file mọi bài LUÔN là NHÁP để admin đọc rồi đăng, và bài đang đăng không bao giờ bị ghi, kể cả có --overwrite. Danh sách nên lấy
+ * từ `blog:inventory`. Sau khi admin đăng bài: thêm bài vào apps/web/src/lib/blog-migrated-posts.json (xem ops/blog-wp/README-chuyen-bai.md).
  *
  * Script chỉ GET công khai từ blog (REST `wp/v2/posts/<id>` + trang bài để đọc mô tả Rank Math). Giữ slug, tiêu đề, mô tả, ảnh đại diện;
  * link sang bài sẽ đọc được trên web thành `/cam-nang/<slug>` (bài thành nháp thì giữ link blog), link sản phẩm thành `/san-pham/<slug>` (sản phẩm
@@ -16,11 +20,26 @@
  * Chạy lại: cập nhật bài cùng slug, NHƯNG bỏ qua bài admin đã sửa trên Web Admin và bài đang đăng mà bản blog sẽ thành nháp
  * (thêm `--overwrite` để ghi đè cả những bài đó).
  */
+import { readFileSync } from 'node:fs';
 import { PrismaClient } from '@prisma/client';
 import { claimProblemsMessage } from '../src/modules/articles/articles.service';
-import { TET_2027_POSTS, metaDescriptionOf, pickProductIds, planImport, unlinkProducts, type WpPost } from '../src/modules/articles/blog-import.core';
+import {
+  TET_2027_POSTS,
+  focusKeywordOf,
+  linkedPostSlugs,
+  metaDescriptionOf,
+  parseImportArgs,
+  parsePostRefs,
+  pickProductIds,
+  planImport,
+  unlinkProducts,
+  type PostRef,
+  type WpPost,
+} from '../src/modules/articles/blog-import.core';
+import { writeImportedArticle } from '../src/modules/articles/blog-import.write';
+import { isScheduledArticle } from '../src/modules/articles/public-article';
+import { brokenImages, getPage, getPost, resolveOldPath } from './blog-source';
 
-const BLOG = 'https://blog.tubutree.com';
 const prisma = new PrismaClient();
 
 function target(): { label: string } {
@@ -32,44 +51,47 @@ function target(): { label: string } {
   }
 }
 
-async function get(url: string): Promise<Response> {
-  const res = await fetch(url, { headers: { 'user-agent': 'tubutree-cam-nang-import' }, signal: AbortSignal.timeout(20_000) });
-  if (!res.ok) throw new Error(`GET ${url} → ${res.status}`);
-  return res;
-}
-
 async function main() {
-  const apply = process.argv.includes('--apply');
-  const overwrite = process.argv.includes('--overwrite');
+  const { apply, overwrite, confirmDb, posts, file } = parseImportArgs(process.argv.slice(2));
   const db = target();
   console.log(`\n=== CHUYỂN BÀI BLOG SANG CẨM NANG ${apply ? '(APPLY — sẽ ghi DB)' : '(DRY-RUN — chỉ xem)'} ===`);
   console.log(`DB đích: ${db.label}\n`);
-  const confirmed = process.argv.find((a) => a.startsWith('--confirm-db='))?.slice('--confirm-db='.length);
-  if (apply && confirmed !== db.label) {
+  if (apply && confirmDb !== db.label) {
     console.error(`Kiểm lại đúng DB đích rồi chạy lại với --confirm-db=${db.label}`);
     process.exitCode = 2;
     return;
   }
 
+  const draftOnly = posts !== undefined || file !== undefined;
+  const refs: readonly PostRef[] = draftOnly ? parsePostRefs([posts ?? '', file === undefined ? '' : readFileSync(file, 'utf8')].join('\n')) : TET_2027_POSTS;
   let failed = 0;
-  const fetched: { post: WpPost; description: string | null }[] = [];
-  for (const { id, slug } of TET_2027_POSTS) {
+  const fetched: { post: WpPost; description: string | null; focusKeyword: string | null }[] = [];
+  for (const ref of refs) {
     try {
-      const post = (await (await get(`${BLOG}/wp-json/wp/v2/posts/${id}?_embed=wp:featuredmedia`)).json()) as WpPost;
-      if (post.slug !== slug || post.status !== 'publish') throw new Error(`bài ${id} là "${post.slug}" (${post.status}), cần "${slug}" đã đăng`);
-      fetched.push({ post, description: metaDescriptionOf(await (await get(post.link)).text()) });
+      const post = await getPost(ref);
+      if (('slug' in ref && post.slug !== ref.slug) || post.status !== 'publish') throw new Error(`blog trả bài "${post.slug}" (${post.status}), cần đúng bài đang đăng`);
+      if (fetched.some((f) => f.post.id === post.id)) continue;
+      const page = await getPage(post.link);
+      // Trang không đọc được thì không có mô tả và từ khoá Rank Math: ghi tiếp sẽ đè mất hai ô đó của bài đã chuyển.
+      if (page.location) throw new Error(`blog đã chuyển hướng bài này sang ${page.location}, không nhập lại`);
+      if (page.status !== 200) throw new Error(`trang bài trả ${page.status || 'lỗi mạng'}`);
+      fetched.push({ post, description: metaDescriptionOf(page.html), focusKeyword: focusKeywordOf(page.html) });
     } catch (err) {
       failed += 1;
-      console.log(`• ${slug}: THẤT BẠI — ${err instanceof Error ? err.message : String(err)}`);
+      console.log(`• ${'slug' in ref ? ref.slug : ref.id}: THẤT BẠI — ${err instanceof Error ? err.message : String(err)}`);
     }
   }
 
+  const slugs = new Set([...fetched.map((f) => f.post.slug), ...fetched.flatMap((f) => linkedPostSlugs(f.post.content.rendered)), ...TET_2027_POSTS.map((p) => p.slug)]);
   const rows = await prisma.article.findMany({
-    where: { slug: { in: TET_2027_POSTS.map((p) => p.slug) } },
-    select: { slug: true, status: true, updatedById: true, publishedAt: true },
+    where: { slug: { in: [...slugs] } },
+    select: { slug: true, status: true, updatedById: true, publishedAt: true, updatedAt: true, scheduledAt: true },
   });
-  const existing = new Map(rows.map((r) => [r.slug, r]));
-  const plan = planImport(fetched, existing, overwrite);
+  // Bài hẹn giờ chưa tới thì khách chưa đọc được: tính như nháp để bài khác không trỏ link sang 404, và ghi đè thì không giữ ngày đăng tương lai.
+  const now = new Date();
+  const existing = new Map(rows.map((r) => [r.slug, isScheduledArticle(r, now) ? { ...r, status: 'DRAFT' as const, publishedAt: null } : r]));
+  const focusBySlug = new Map(fetched.map((f) => [f.post.slug.toLowerCase(), f.focusKeyword]));
+  const plan = planImport(fetched, existing, overwrite, { draftOnly, resolveOldPath });
   console.log(`Bài đọc được trên web sau lượt này (link giữa các bài chỉ trỏ tới những bài này): ${[...plan.live].join(', ') || '(chưa có)'}\n`);
 
   for (const { article: a0, status, skip } of plan.items) {
@@ -85,9 +107,12 @@ async function main() {
       console.log(`    Ảnh: ${a.coverImage ?? '(không có)'}`);
       console.log(`    Thân bài: ${a.bodyHtml.length} ký tự; link Cẩm nang: ${(a.bodyHtml.match(/href="\/cam-nang\//g) ?? []).length}; link sản phẩm: ${(a.bodyHtml.match(/href="\/san-pham\//g) ?? []).length}`);
       console.log(`    Sản phẩm: ${productIds.length} gắn kèm${missing.length ? `; không có trong DB (bỏ link trong bài): ${missing.join(', ')}` : ''}`);
+      const images = [...a.bodyHtml.matchAll(/<img\b[^>]*\bsrc="([^"]+)"/g)].map((m) => m[1]!.replace(/&amp;/g, '&'));
+      const broken = await brokenImages([...(a.coverImage ? [a.coverImage] : []), ...images]);
+      console.log(`    Ảnh trong bài: ${images.length}${a.droppedImages.length ? `; bỏ ${a.droppedImages.length} ảnh ở máy chủ khác: ${a.droppedImages.join(', ')}` : ''}${broken.length ? `; KHÔNG TẢI ĐƯỢC: ${broken.join(', ')}` : ''}`);
       if (a.problems.length) console.log(`    ${claimProblemsMessage(a.problems)}`);
       if (a.warn.length) console.log(`    Chữ cần ADMIN xác nhận trên Web Admin (nên lưu NHÁP): ${a.warn.join(', ')}`);
-      if (skip) console.log(`    BỎ QUA: ${skip} (thêm --overwrite để ghi đè)`);
+      if (skip) console.log(`    BỎ QUA: ${skip}${overwrite ? '' : ' (bài admin đã sửa thì thêm --overwrite để ghi đè)'}`);
 
       if (apply && !skip) {
         const prior = existing.get(a.slug);
@@ -99,11 +124,13 @@ async function main() {
           bodyHtml: a.bodyHtml,
           productIds,
           status,
+          scheduledAt: null,
           publishedAt: status === 'PUBLISHED' ? (prior?.publishedAt ?? a.publishedAt) : null,
           contentUpdatedAt: a.contentUpdatedAt,
           updatedById: null,
-        } as const;
-        await prisma.article.upsert({ where: { slug: a.slug }, create: { slug: a.slug, ...data, createdById: null }, update: data });
+          ...(draftOnly ? { focusKeyword: focusBySlug.get(a.slug) ?? null } : {}),
+        };
+        await writeImportedArticle(prisma, a.slug, prior, data);
         console.log('    ĐÃ GHI');
       }
     } catch (err) {

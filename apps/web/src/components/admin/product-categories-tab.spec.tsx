@@ -380,14 +380,16 @@ describe('ProductCategoriesTab (gán danh mục hàng loạt)', () => {
       expect(Object.keys(JSON.parse(String(patch.init?.body))).sort()).toEqual(['categoryIds']);
     });
 
-    it('chưa sửa gì thì nút Lưu khoá; chỉ đổi nổi bật thì chỉ gửi isFeatured; có ghi chú đồng bộ Pancake sẽ đè ảnh và mô tả', async () => {
+    it('chưa sửa gì thì nút Lưu khoá; chỉ đổi nổi bật thì chỉ gửi isFeatured; có ghi chú đồng bộ Pancake xếp ảnh ra sao và khi nào đè mô tả', async () => {
       const { m, container } = editSetup();
       await flush();
       click(container.querySelector('button[aria-label="Sửa Nước rửa chén"]'));
       await flush();
       const save = byText(document.body, 'button', 'Lưu') as HTMLButtonElement;
       expect(save.disabled).toBe(true);
-      expect(document.body.textContent).toContain('bị thay bằng ảnh của Pancake');
+      // Khớp `mergePancakeImages`: ảnh admin thêm được giữ, chỉ đứng sau ảnh Pancake.
+      expect(document.body.textContent).toContain('ảnh của Pancake đứng trước, ảnh bạn thêm ở đây vẫn giữ và xếp sau');
+      expect(document.body.textContent).not.toContain('bị thay bằng ảnh của Pancake');
       click(Array.from(document.body.querySelectorAll<HTMLInputElement>('[role="dialog"] input[type="checkbox"]'))[1]!);
       await flush();
       expect(save.disabled).toBe(false);

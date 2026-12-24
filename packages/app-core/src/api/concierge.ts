@@ -36,7 +36,10 @@ export interface FlowerCardResult {
 
 /** Ngân sách bữa cơm theo yêu cầu sản phẩm: 150k-250k, máy chủ cũng kiểm lại. */
 export const MEALKIT_BUDGETS = [150_000, 199_000, 250_000] as const;
-export const FLOWER_BUDGETS = [300_000, 500_000, 800_000, 1_200_000] as const;
+/** Theo giá thật của tiệm hoa: mẫu rẻ nhất 600k (sinh nhật), 1,7tr (Noel), 2tr (khai trương), 3,2tr (chia buồn). */
+export const FLOWER_BUDGETS = [800_000, 1_500_000, 3_000_000, 5_000_000] as const;
+/** Mức chọn sẵn mà mọi dịp đều có mẫu (máy chủ cho vượt tối đa 20%). */
+export const FLOWER_DEFAULT_BUDGET: (typeof FLOWER_BUDGETS)[number] = 3_000_000;
 
 export const pickFlowers = (http: HttpClient, occasion: ConciergeOccasion, budget: number) =>
   http.post<FlowerPickResult>('/ai-advisor/flower-pick', { occasion, budget });

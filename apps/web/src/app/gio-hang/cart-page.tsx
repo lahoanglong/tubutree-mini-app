@@ -74,7 +74,7 @@ import {
   type CartLine,
 } from '@/lib/shop-client';
 import { CartShipTo } from '@/components/cart/cart-ship-to';
-import { ParcelHeader } from '@/components/cart/parcel-header';
+import { ParcelHeader, ParcelLineNote } from '@/components/cart/parcel-header';
 import { parcelSummary } from '@tubutree/app-core/commerce/parcel-badges';
 import { zonesInCart } from '@tubutree/shared-types';
 import { cartShipToView, defaultShipAddress } from '@tubutree/app-core/commerce/cart-ship-to';
@@ -839,8 +839,8 @@ export default function CartPage() {
     }
   }
 
-  // Một dòng giỏ; dòng của bộ combo và dòng lẻ vẽ cùng một hàm.
-  const renderLine = (it: CartLine) => {
+  // Một dòng giỏ; dòng của bộ combo và dòng lẻ vẽ cùng một hàm. `lines` là cả kiện chứa dòng đó.
+  const renderLine = (it: CartLine, lines: readonly CartLine[]) => {
     // Hết hàng / vượt tồn: `+` chỉ làm khách mất dòng (quantity kẹp về 0 → API xoá) mà không báo gì.
     const soldOut = it.stock <= 0;
     const atMax = it.quantity >= qtyPickMax(it.stock) || it.quantity > it.stock;
@@ -896,6 +896,7 @@ export default function CartPage() {
               {lineVariation}
             </div>
           )}
+          <ParcelLineNote line={it} lines={lines} />
           <div className="mt-1 flex items-baseline gap-x-2 tabular-nums max-md:order-3 max-md:mt-1.5 max-md:flex-col max-md:items-start max-md:gap-0">
             {/* Điện thoại: giá 14/20 và giá gạch 12/16 như PriceTag sm + stack của Mini App, khối giá cao 36 bằng bộ đếm nên dòng giảm giá không cao hơn dòng thường. */}
             <span
@@ -1319,10 +1320,10 @@ export default function CartPage() {
                         block={block}
                         headingAs={withHeaders ? 'h3' : 'h2'}
                       >
-                        {block.lines.map(renderLine)}
+                        {block.lines.map((it) => renderLine(it, g.items))}
                       </CartComboBlock>
                     ))}
-                    {loose.map(renderLine)}
+                    {loose.map((it) => renderLine(it, g.items))}
                     {g.key === giftGroupKey && giftRow}
                   </section>
                 );

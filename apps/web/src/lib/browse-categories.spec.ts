@@ -33,7 +33,9 @@ describe('categoryEntries (plan 4b Ruling 4)', () => {
       expect(e.icon).toBeTruthy();
     }
     const real = categoryEntries([cat('a', 1)])[0]!;
-    expect(Object.keys(real).sort()).toEqual(Object.keys(SEGMENT_ENTRIES[0]!).sort());
+    // `slug` chỉ danh mục có: phân khúc mở bằng bộ lọc, không có trang riêng.
+    expect(Object.keys(real).filter((k) => k !== 'slug').sort()).toEqual(Object.keys(SEGMENT_ENTRIES[0]!).sort());
+    expect(SEGMENT_ENTRIES.some((e) => 'slug' in e)).toBe(false);
   });
 
   it('segmentLabel dùng nhãn tiếng Việt thống nhất (không emoji)', () => {

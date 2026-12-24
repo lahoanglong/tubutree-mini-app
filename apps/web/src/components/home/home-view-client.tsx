@@ -10,7 +10,7 @@ import { meSummaryQuery } from '@tubutree/app-core/api/me-summary';
 import { categoriesQuery } from '@tubutree/app-core/queries/catalog';
 import { flashUpcomingQuery } from '@tubutree/app-core/queries/flash-sale';
 import { HOME_CONTEXT_HEIGHT, HOME_SETTLING_HEIGHTS, homeContextBlockName, homeKeptOrder, homeRenderOrder, writeFlashHint, type HomeRenderBlock } from '@tubutree/app-core/home-layout';
-import { categoryEntries } from '@/lib/browse-categories';
+import { categoryEntries, entryHref } from '@/lib/browse-categories';
 import { useAuth } from '@/lib/auth-context';
 import { useAuthPhase, useAuthRestoring } from '@/lib/auth-phase';
 import { coreHttp } from '@/lib/core-http';
@@ -207,7 +207,7 @@ function HomeViewBody({ initial }: { initial: HomeInitial }) {
         entries={entries}
         isLoading={categories.isLoading}
         onSelect={(e) =>
-          smartPush(router, browseHref({ ...EMPTY_SEARCH_STATE, ...(e.kind === 'category' ? { category: e.key } : { segment: e.key }) }))
+          smartPush(router, entryHref(e))
         }
         onSeeAll={() => smartPush(router, browseHref(EMPTY_SEARCH_STATE))}
       />
@@ -254,7 +254,7 @@ function HomeViewBody({ initial }: { initial: HomeInitial }) {
   // Kệ lướt ngang theo mảng (Thực phẩm, Hoa tươi, Enzyme) và Cẩm nang nổi bật đứng ngay trên lưới Gợi ý, dưới màn đầu nên tải lười (không có trong HTML đầu, không giữ chỗ:
   // chưa có gì để chờ ở màn đầu). Khối ngắn (tối đa 8 món mỗi kệ, 4 bài), lưới Gợi ý phía dưới chỉ còn 10 món rồi "Xem thêm".
   const moreShelves = (
-    <div key="more-shelves" data-testid="home-more-shelves">
+    <div key="more-shelves" data-testid="home-more-shelves" data-scroll-anchor="more-shelves">
       <DeferUntilNear placeholderStyle={MORE_SHELVES_PLACEHOLDER} placeholderClassName="tubu-gph-slot" rootMargin="0px">
         {/* Khối Vườn Xanh (như Mini App): chuỗi điểm danh 7 ngày và quà Ngày 7, Chẩn đoán tổ ấm, 5 game có hình, trong một khối nền xanh. */}
         <div data-testid="home-game-block" className="tubu-gph-slot">

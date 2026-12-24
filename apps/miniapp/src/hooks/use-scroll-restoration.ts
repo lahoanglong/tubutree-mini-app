@@ -1,8 +1,13 @@
 import { useLayoutEffect, useRef, type RefObject } from 'react';
 import { useLocation } from 'react-router-dom';
-import { useNavigationType } from './use-navigation-type';
+import { captureScrollAnchor, holdScrollAnchor, loadScrollAnchor, saveScrollAnchor } from '@tubutree/app-core/scroll-anchor';
+import { useNavigationType, usePreviousPathname } from './use-navigation-type';
 
 export const SCROLL_KEY_PREFIX = 'tubu_scroll:';
+const ANCHOR_KEY_PREFIX = 'tubu_scroll_at:';
+const CLICK_HOLD_MS = 1500;
+// touchmove: khách có thể đã đặt tay vuốt từ trước lúc khôi phục, touchstart khi đó đã qua.
+const INPUTS = ['touchstart', 'touchmove', 'pointerdown', 'wheel', 'keydown', 'click'] as const;
 const SAVE_DEBOUNCE_MS = 100;
 const RESTORE_RETRY_MS = 50;
 const RESTORE_MAX_MS = 1000;
@@ -42,6 +47,9 @@ function load(key: string): number | null {
  *
  * Đổi khoá ngay trong trang (hub ↔ danh sách; trang không bị gỡ): loại điều hướng của LẦN ĐỔI ĐÓ quyết định. PUSH (chạm ô danh
  * mục) → đầu trang; POP (Back) → khôi phục vị trí đã lưu của khoá mới; REPLACE (đổi sắp xếp, gỡ chip) → giữ nguyên vị trí.
+ *
+ * Trang có khối mang `data-home-block` (Trang chủ) còn nhớ khối vừa chạm nằm đâu trên màn hình và khôi phục theo khối đó (app-core/scroll-anchor);
+ * số px đã lưu chỉ để dùng khi không có neo.
  */
 export function useScrollRestoration(key: string, ready: boolean): { anchorRef: RefObject<HTMLDivElement> } {
   const anchorRef = useRef<HTMLDivElement>(null);
@@ -80,9 +88,46 @@ export function useScrollRestoration(key: string, ready: boolean): { anchorRef: 
     };
   }, [key]);
 
+  // Neo của lần chạm gần nhất. Nghe trên khung cuộn, không trên window: trang đang trượt ra mà khách chạm trang mới thì neo vừa ghi phải còn nguyên.
+  useLayoutEffect(() => {
+    const scroller = scrollerOf(anchorRef.current);
+    if (!scroller) return;
+    if (eligibleKey.current !== key) saveScrollAnchor(ANCHOR_KEY_PREFIX + key, null);
+    let hold: ReturnType<typeof setTimeout> | undefined;
+    // Đã sang trang khác mà trang này còn trượt ra (~400ms) thì nó vẫn nhận chạm: các cú chạm đó không được đụng tới neo vừa ghi.
+    const here = location.pathname;
+    const leaving = () => location.pathname !== here;
+    const forget = () => {
+      if (leaving()) return;
+      clearTimeout(hold);
+      saveScrollAnchor(ANCHOR_KEY_PREFIX + key, null);
+    };
+    const onClick = (e: Event) => {
+      const target = e.target as Element | null;
+      const capture = () => saveScrollAnchor(ANCHOR_KEY_PREFIX + key, captureScrollAnchor(target, scroller.getBoundingClientRect().top));
+      if (leaving()) return;
+      capture();
+      clearTimeout(hold);
+      // Vẫn ở lại trang: cú chạm có thể đã làm trang tự cuộn chỗ khác. Đã sang trang khác thì đệm nút lùi đang làm lệch khối, đo lại là sai.
+      hold = setTimeout(() => {
+        if (!leaving() && target?.isConnected) capture();
+      }, CLICK_HOLD_MS);
+    };
+    scroller.addEventListener('click', onClick, true);
+    scroller.addEventListener('touchstart', forget, { passive: true });
+    scroller.addEventListener('wheel', forget, { passive: true });
+    return () => {
+      clearTimeout(hold);
+      scroller.removeEventListener('click', onClick, true);
+      scroller.removeEventListener('touchstart', forget);
+      scroller.removeEventListener('wheel', forget);
+    };
+  }, [key]);
+
   // Theo từng lượt điều hướng (`location.key`), không chỉ theo khoá: zmp-ui khoá phần tử trang theo pathname, nên PUSH lại đúng URL
   // lúc trang cũ còn đang trượt ra (Back rồi chạm ngay) dùng lại chính phần tử đó với scrollTop cũ, khoá không đổi.
-  const navKey = useLocation().key;
+  const { key: navKey, pathname } = useLocation();
+  const cameFrom = usePreviousPathname();
   const seenNav = useRef<string | null>(null);
   useLayoutEffect(() => {
     const first = seenNav.current === null;
@@ -93,11 +138,13 @@ export function useScrollRestoration(key: string, ready: boolean): { anchorRef: 
       eligibleKey.current = key;
       return;
     }
-    if (navType !== 'PUSH') return;
+    // Thanh đáy mở tab bằng REPLACE: từ trang khác về mà gặp lại phần tử cũ chưa trượt ra hết thì vẫn là mở mới, chỉ REPLACE trong cùng trang mới giữ chỗ.
+    if (navType !== 'PUSH' && (cameFrom === null || cameFrom === pathname)) return;
     const scroller = scrollerOf(anchorRef.current);
     if (scroller) scroller.scrollTop = 0;
     lastY.current = 0;
-    // navType cố ý không nằm trong deps: chỉ đọc nó đúng lúc điều hướng.
+    saveScrollAnchor(ANCHOR_KEY_PREFIX + key, null);
+    // navType, cameFrom cố ý không nằm trong deps: chỉ đọc chúng đúng lúc điều hướng.
   }, [key, navKey]);
 
   // Layout effect của trang chạy SAU layout effect của <Page> con (Page tự cuộn về 0 khi mount).
@@ -108,6 +155,31 @@ export function useScrollRestoration(key: string, ready: boolean): { anchorRef: 
     const scroller = scrollerOf(anchorRef.current);
     const y = load(key);
     if (!scroller || y == null) return;
+    const anchor = loadScrollAnchor(ANCHOR_KEY_PREFIX + key);
+    if (anchor) {
+      const end = () => INPUTS.forEach((type) => window.removeEventListener(type, cancel, true));
+      const release = holdScrollAnchor(
+        {
+          root: scroller,
+          top: () => scroller.getBoundingClientRect().top,
+          y: () => scroller.scrollTop,
+          maxY: () => scroller.scrollHeight - scroller.clientHeight,
+          scrollTo: (to) => {
+            scroller.scrollTop = to;
+            lastY.current = scroller.scrollTop;
+          },
+        },
+        anchor,
+        y,
+        end,
+      );
+      function cancel() {
+        release();
+        end();
+      }
+      INPUTS.forEach((type) => window.addEventListener(type, cancel, { capture: true, passive: true }));
+      return cancel;
+    }
     scroller.scrollTop = y;
     lastY.current = y;
     // Kiểm lại sau một nhịp và thử lại tới khi đạt hoặc quá RESTORE_MAX_MS: trang còn ngắn hơn lúc rời đi (lưới Gợi ý vẽ sau) làm trình duyệt kẹp

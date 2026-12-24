@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act } from 'react';
 import { click, flush, render } from '@/test-utils/dom';
+import { FLOWER_OCCASIONS } from '@tubutree/app-core/flower-zone';
 import { ApiError } from '@/lib/client-api';
 import { FlowerConcierge } from './flower-concierge';
 import { FlowerOrderFields } from './flower-order-fields';
@@ -18,10 +19,26 @@ beforeEach(() => {
 });
 afterEach(() => vi.useRealTimers());
 
+const ALL = FLOWER_OCCASIONS.map((o) => o.key);
+
 describe('FlowerConcierge', () => {
+  it('chỉ mời dịp còn mẫu đang bán; dịp đầu trong danh sách được chọn sẵn', async () => {
+    post.mockResolvedValue({ products: [flower], overBudget: false });
+    const { container } = render(<FlowerConcierge occasions={['khai-truong', 'noel']} />);
+    const chips = [...container.querySelectorAll('[role="group"]')][0]!.querySelectorAll('button');
+    expect([...chips].map((b) => [b.textContent, b.getAttribute('aria-pressed')])).toEqual([['Khai trương', 'true'], ['Noel', 'false']]);
+    await act(async () => { click(byText(container, 'Gợi ý hoa')); });
+    await flush();
+    expect(post).toHaveBeenCalledWith('/ai-advisor/flower-pick', expect.objectContaining({ occasion: 'khai-truong' }));
+  });
+
+  it('không dịp nào còn mẫu: không vẽ hộp', () => {
+    expect(render(<FlowerConcierge occasions={[]} />).container.innerHTML).toBe('');
+  });
+
   it('gửi dịp + ngân sách đã chọn và hiện mẫu với giá, link tới trang sản phẩm', async () => {
     post.mockResolvedValue({ products: [flower], overBudget: false });
-    const { container } = render(<FlowerConcierge />);
+    const { container } = render(<FlowerConcierge occasions={ALL} />);
     await act(async () => { click(byText(container, 'Khai trương')); click(byText(container, '800.000')); });
     await act(async () => { click(byText(container, 'Gợi ý hoa')); });
     await flush();
@@ -33,7 +50,7 @@ describe('FlowerConcierge', () => {
 
   it('mẫu vượt ngân sách thì nói rõ; không có mẫu thì mời nâng ngân sách', async () => {
     post.mockResolvedValueOnce({ products: [flower], overBudget: true });
-    const { container } = render(<FlowerConcierge />);
+    const { container } = render(<FlowerConcierge occasions={ALL} />);
     await act(async () => { click(byText(container, 'Gợi ý hoa')); });
     await flush();
     expect(container.textContent).toContain('cao hơn ngân sách tối đa 20%');
@@ -45,7 +62,7 @@ describe('FlowerConcierge', () => {
 
   it('chưa đăng nhập (401) → mời đăng nhập, quay lại /hoa-tuoi', async () => {
     post.mockRejectedValue(new ApiError('x', 401));
-    const { container } = render(<FlowerConcierge />);
+    const { container } = render(<FlowerConcierge occasions={ALL} />);
     await act(async () => { click(byText(container, 'Gợi ý hoa')); });
     await flush();
     expect(container.querySelector('[role="alert"] a')?.getAttribute('href')).toBe('/dang-nhap?returnTo=%2Fhoa-tuoi');
@@ -53,7 +70,7 @@ describe('FlowerConcierge', () => {
 
   it('gập sẵn: chỉ dòng tiêu đề; lời mời đăng nhập của "Viết lời chúc" nằm ngay dưới nút đó, không ở cuối khối', async () => {
     post.mockRejectedValue(new ApiError('x', 401));
-    const { container } = render(<FlowerConcierge />);
+    const { container } = render(<FlowerConcierge occasions={ALL} />);
     const fold = container.querySelector('details[data-testid="flower-concierge"]') as HTMLDetailsElement;
     expect(fold.open).toBe(false);
     expect(fold.querySelector('summary')?.textContent).toBe('Trợ lý chọn hoa');
@@ -66,7 +83,7 @@ describe('FlowerConcierge', () => {
 
   it('lỗi khác → câu báo chung, không lộ chi tiết', async () => {
     post.mockRejectedValue(new Error('boom'));
-    const { container } = render(<FlowerConcierge />);
+    const { container } = render(<FlowerConcierge occasions={ALL} />);
     await act(async () => { click(byText(container, 'Gợi ý hoa')); });
     await flush();
     expect(container.querySelector('[role="alert"]')?.textContent).toBe('Trợ lý đang bận, bạn thử lại sau ít phút nhé.');
@@ -76,7 +93,7 @@ describe('FlowerConcierge', () => {
     post.mockResolvedValue({ cards: ['Chúc Mai sinh nhật vui.', 'Mai tuổi mới thật hạnh phúc.', 'Sinh nhật vui vẻ Mai!'], source: 'ai' });
     const { container } = render(
       <>
-        <FlowerConcierge />
+        <FlowerConcierge occasions={ALL} />
         <FlowerOrderFields />
       </>,
     );
@@ -98,7 +115,7 @@ describe('FlowerConcierge', () => {
 
   it('thiệp là câu mẫu (AI tắt) → báo bạn sửa lại', async () => {
     post.mockResolvedValue({ cards: ['Chúc mừng sinh nhật!', 'Sinh nhật vui vẻ!', 'Tuổi mới nhiều niềm vui!'], source: 'template' });
-    const { container } = render(<FlowerConcierge />);
+    const { container } = render(<FlowerConcierge occasions={ALL} />);
     await act(async () => { click(byText(container, 'Viết lời chúc')); });
     await flush();
     expect(container.textContent).toContain('câu chúc mẫu');

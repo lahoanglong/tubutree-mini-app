@@ -35,6 +35,20 @@ export function findCategory(tree: CategoryNode[] | undefined, id: string): Cate
   return categoryTrail(tree, id).at(-1) ?? null;
 }
 
+export function findCategoryBySlug(tree: CategoryNode[] | undefined, slug: string): CategoryNode | null {
+  const visited = new Set<string>();
+  const walk = (nodes: CategoryNode[]): CategoryNode | null => {
+    for (const n of nodes) {
+      if (visited.has(n.id)) continue;
+      visited.add(n.id);
+      const found = n.slug === slug ? n : walk(kids(n));
+      if (found) return found;
+    }
+    return null;
+  };
+  return walk(tree ?? []);
+}
+
 /**
  * Hàng chip danh mục tầng 2: con của danh mục đang xem (gốc có con), hoặc anh em (đang ở lá). `parent` là danh mục mà chip
  * "Tất cả" chọn. Con hết hàng bị ẩn, trừ chính nút đang xem; gốc không có con thì không có hàng chip (null).

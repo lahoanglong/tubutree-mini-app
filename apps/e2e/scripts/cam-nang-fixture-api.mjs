@@ -67,6 +67,8 @@ createServer((req, res) => {
     return found ? send(res, 200, found) : notFound(res, 'Không tìm thấy video');
   }
   if (path === '/articles') return list(res, url.searchParams.get('topic'));
+  // Bảng của middleware chỉ có slug cũ thứ nhất; slug thứ hai giả lúc middleware chưa kịp có bảng mới (trang tự chuyển hướng).
+  if (path === '/articles/public-redirects') return send(res, 200, [{ from: fx.mergedSlug, to: FIRST.slug }]);
   if (path === '/articles/topics') return send(res, 200, [fx.topic, fx.emptyTopic]);
   if (path.startsWith('/articles/topics/')) {
     const slug = decodeURIComponent(path.slice('/articles/topics/'.length));
@@ -77,8 +79,9 @@ createServer((req, res) => {
   }
   if (path.startsWith('/articles/')) {
     const slug = decodeURIComponent(path.slice('/articles/'.length));
-    if (slug !== FIRST.slug) return notFound(res, 'Không tìm thấy bài viết');
-    return send(res, 200, { ...FIRST, ...fx.detail, products: [CARD, EXTRA], related: RELATED });
+    const hidden = slug === fx.noindexSlug;
+    if (!hidden && ![FIRST.slug, fx.mergedSlug, fx.lateMergedSlug].includes(slug)) return notFound(res, 'Không tìm thấy bài viết');
+    return send(res, 200, { ...FIRST, ...(hidden ? { slug, noindex: true } : {}), ...fx.detail, products: [CARD, EXTRA], related: RELATED });
   }
   if (path === '/products' && url.searchParams.has('slugs')) {
     const slugs = (url.searchParams.get('slugs') ?? '').split(',');

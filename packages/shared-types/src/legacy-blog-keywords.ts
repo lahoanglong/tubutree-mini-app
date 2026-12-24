@@ -31,7 +31,7 @@ export const LEGACY_BLOG_KEYWORDS: readonly string[] = [
 export const LEGACY_OVERLAP_MIN_WORDS = 3;
 
 /** Chữ thường, bỏ dấu ("đ" thành "d"), mỗi cụm ký tự không phải chữ-số là một khoảng cách. */
-function wordsOf(text: string): string[] {
+export function wordsOf(text: string): string[] {
   return text
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')

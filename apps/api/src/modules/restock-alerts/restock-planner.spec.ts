@@ -16,7 +16,8 @@ import {
 } from './restock-planner';
 import { RESTOCK_PO_CSV_HEADERS, restockPoCsvRow, restockReason } from './restock-planner-csv';
 import { RESTOCK_EXPORT_PER_MINUTE, RestockPlanQuery, RestockPlannerController } from './restock-planner.controller';
-import { RESTOCK_PLAN_VARIATION_SELECT, RESTOCK_PLAN_VARIATION_WHERE, RestockPlannerService, supplierName } from './restock-planner.service';
+import { RESTOCK_PLAN_VARIATION_WHERE } from './restock-plan-scope';
+import { RESTOCK_PLAN_VARIATION_SELECT, RestockPlannerService, supplierName } from './restock-planner.service';
 
 const NOW = new Date('2026-11-24T03:00:00.000Z');
 

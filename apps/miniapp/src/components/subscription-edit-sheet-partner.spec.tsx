@@ -30,6 +30,7 @@ vi.mock('../services/shop-api', () => ({
 vi.mock('../services/account-api', () => ({ getWallet: mocks.getWallet }));
 vi.mock('../utils/haptic', () => ({ haptic: vi.fn() }));
 
+import { getPublicConfig } from '../services/shop-api';
 import { SubscriptionEditSheet, subscriptionPatch } from './subscription-edit-sheet';
 
 const BASE = {
@@ -152,6 +153,21 @@ describe('SubscriptionEditSheet: gói đối tác', () => {
       }),
     );
     expect(mocks.updateSubscription.mock.calls[0]![1]).not.toHaveProperty('nextRunDate');
+  });
+
+  it('khu có ngày nghỉ: nút +7 ngày rơi vào ngày nghỉ bị khoá; ngày nghỉ chọn tay báo nghỉ giao và không lưu được', async () => {
+    vi.mocked(getPublicConfig).mockResolvedValueOnce({ zoneDaysOff: { food: { dates: ['2026-11-04'], weekdays: [] } } } as never);
+    renderSheet(FOOD);
+    const steps = await screen.findByTestId('subscription-reschedule');
+    await waitFor(() => expect(within(steps).getByRole('button', { name: '+7 ngày' })).toBeDisabled());
+    expect(within(steps).getByRole('button', { name: '+14 ngày' })).toBeEnabled();
+    fireEvent.click(within(steps).getByRole('button', { name: 'Chọn ngày' }));
+    const input = screen.getByLabelText('Ngày giao kỳ tới', { selector: 'input' });
+    fireEvent.change(input, { target: { value: '2026-11-04' } });
+    expect(screen.getByText('Ngày 04/11 nghỉ giao. Bạn chọn ngày khác nhé.')).toBeInTheDocument();
+    expect(save()).toBeDisabled();
+    fireEvent.change(input, { target: { value: '2026-11-05' } });
+    expect(save()).toBeEnabled();
   });
 
   it('chọn ngày giao: ô ngày nhận từ ngày kia (hôm nay + 2); giao 24/12 gửi nextDeliveryDate 24/12', async () => {

@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import type { PrismaService } from '../../prisma/prisma.service';
 import type { CatalogService } from '../catalog/catalog.service';
+import type { ArticleQualityService } from './article-quality.service';
 import { ArticlesService } from './articles.service';
 
 /**
@@ -25,11 +26,13 @@ function setup() {
       create: jest.fn(async ({ data }: { data: Record<string, unknown> }) => row(data)),
       update: jest.fn(async ({ data }: { data: Record<string, unknown> }) => row(data)),
     },
+    articleRedirect: { findUnique: jest.fn().mockResolvedValue(null), findMany: jest.fn().mockResolvedValue([]), deleteMany: jest.fn(async () => ({ count: 0 })), updateMany: jest.fn(async () => ({ count: 0 })), upsert: jest.fn(async () => ({})) },
+    $transaction: jest.fn((ops: Promise<unknown>[]) => Promise.all(ops)),
     articleTopic: { findUnique: jest.fn().mockResolvedValue({ id: 'topic-1' }) },
     product: { findMany: jest.fn().mockResolvedValue([{ id: 'p1' }]), findFirst: jest.fn().mockResolvedValue(null) },
   };
   const catalog = { cardsByIds: jest.fn().mockResolvedValue([]) };
-  return { prisma, svc: new ArticlesService(prisma as unknown as PrismaService, catalog as unknown as CatalogService) };
+  return { prisma, svc: new ArticlesService(prisma as unknown as PrismaService, catalog as unknown as CatalogService, { isEnabled: async () => false } as unknown as ArticleQualityService) };
 }
 const dup = () => Object.assign(new Error('Unique constraint failed'), { code: 'P2002' });
 const base = { slug: 'qua-tet', title: 'Quà Tết', description: 'Gợi ý quà Tết.', bodyHtml: '<p>Gói quà gọn.</p>', topicId: 'topic-1', productIds: ['p1'] };
@@ -39,7 +42,7 @@ describe('danh sách: trần và thứ tự', () => {
     const { prisma, svc } = setup();
     prisma.article.findMany.mockResolvedValueOnce([{ slug: 'a', contentUpdatedAt: NOW }]);
     expect(await svc.publicSlugs()).toEqual([{ slug: 'a', updatedAt: NOW.toISOString() }]);
-    expect(prisma.article.findMany).toHaveBeenCalledWith(expect.objectContaining({ take: 5000, where: { status: 'PUBLISHED' }, select: { slug: true, contentUpdatedAt: true } }));
+    expect(prisma.article.findMany).toHaveBeenCalledWith(expect.objectContaining({ take: 5000, where: { status: 'PUBLISHED', AND: expect.any(Array), OR: [{ noindex: false }, { noindex: null }] }, select: { slug: true, contentUpdatedAt: true } }));
   });
 
   it('danh sách admin: mọi trạng thái, sửa gần nhất trước, trần 500, không kèm thân bài', async () => {

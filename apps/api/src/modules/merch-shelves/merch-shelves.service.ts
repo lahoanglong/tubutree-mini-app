@@ -4,7 +4,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { bundleLiveWhere } from '../bundles/bundle-read';
 import { CatalogService } from '../catalog/catalog.service';
 import { childrenByParent, expandCategoryScope } from '../catalog/category-scope';
-import { PUBLIC_PRODUCT_WHERE, isPublicProduct } from '../catalog/public-product';
+import { PARTNER_GOODS_WHERE, PUBLIC_PRODUCT_WHERE, isPublicProduct } from '../catalog/public-product';
 import { activeFlashWhere } from '../flash-sale/flash-active';
 import type { MerchPinDto, SaveMerchShelfDto } from './dto/merch-shelf.dto';
 import {
@@ -235,6 +235,7 @@ export class MerchShelvesService {
     const ranked = await this.prisma.product.findMany({
       where: {
         ...PIN_SELLABLE_WHERE,
+        NOT: PARTNER_GOODS_WHERE,
         images: { isEmpty: false },
         categoryIds: shelf.scope ? { hasSome: shelf.scope } : { isEmpty: false },
         ...(skip.length > 0 ? { id: { notIn: skip } } : {}),

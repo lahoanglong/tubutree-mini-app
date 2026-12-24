@@ -40,6 +40,8 @@ const PUBLIC_PRODUCT_DETAIL_KEYS = [
   'ecoFacts',
   // Thẻ "Đổi xanh" tính sẵn từ chính các sự thật trên (catalog.service, chỉ khi cờ catalog.pdp_eco_swap_enabled bật).
   'ecoSwap',
+  // Vệt nhóm hàng đã tính sẵn (id, slug, tên). `categoryIds` thô vẫn không ra ngoài: có cả id đã xoá và nhóm chưa xét luật của bộ lọc.
+  'categoryTrail',
 ] as const;
 
 /**

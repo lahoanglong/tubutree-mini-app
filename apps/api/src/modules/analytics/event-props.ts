@@ -22,7 +22,9 @@ import {
   VITAL_VIEWPORTS,
   WEB_VITAL_NAMES,
   type ClientEventName,
+  type ScanShopStep,
 } from '@tubutree/shared-types';
+import { isSellerLink } from '../../common/attribution';
 import { NOEL_ORNAMENT_SLOTS } from './noel-metrics-window';
 import { isVitalRoute } from './vitals/vitals-rules';
 
@@ -39,6 +41,8 @@ export const NOEL_ACTIONS = ['ornament_unlock', 'ornament_on', 'ornament_off', '
 // khỏi khách chỉ điểm danh ở Vườn Xanh. Không có hằng này ở shared-types vì lý do trên; app-core/seasonal/gift-track.ts giữ bản trùng (spec so hai bên).
 export const GIFT_OPEN_SEASONS = ['christmas', 'tet'] as const;
 export const GIFT_OPEN_SURFACES = ['home'] as const;
+// Bước mua tiếp sau khi quét ở /quet-ma (kiểu `ScanShopStep`). Không có mảng này ở shared-types vì lý do trên.
+export const SCAN_SHOP_STEPS = ['shelf', 'add', 'order'] as const satisfies readonly ScanShopStep[];
 
 type Rule = (v: unknown) => boolean;
 
@@ -122,7 +126,7 @@ export const CLIENT_EVENT_RULES: Record<ClientEventName, EventRule> = {
   filter_applied: { props: { type: TOKEN } },
   ext_claim_scan: { props: { result: TOKEN, parsed: TOKEN } },
   ext_claim_phone: { props: { result: TOKEN } },
-  scan_funnel: { props: { step: oneOf(SCAN_FUNNEL_STEPS) }, required: ['step'] },
+  scan_funnel: { props: { step: oneOf([...SCAN_FUNNEL_STEPS, ...SCAN_SHOP_STEPS]) }, required: ['step'] },
   oa_follow_result: { props: { placement: TOKEN, result: TOKEN } },
   recycle_funnel_step: {
     props: { step: oneOf(RECYCLE_FUNNEL_STEPS), surface: oneOf(['web', 'miniapp']), lane: str(/^[A-Za-z0-9_-]{1,32}$/) },
@@ -198,6 +202,10 @@ export const CLIENT_EVENT_RULES: Record<ClientEventName, EventRule> = {
   // Noel Xanh (wave tubu-w58-02): thao tác và món (một trong sáu món cố định), không mang mã khách, mã mời hay nội dung thiệp.
   noel_action: { props: { action: oneOf(NOEL_ACTIONS), slot: oneOf(NOEL_ORNAMENT_SLOTS) }, required: ['action'] },
   gift_open: { props: { season: oneOf(GIFT_OPEN_SEASONS), surface: oneOf(GIFT_OPEN_SURFACES) }, required: ['season', 'surface'] },
+  // Dòng nhắc giỏ của khách chưa đăng nhập ở Trang chủ web: chỉ thao tác, không mang món hay số tiền trong giỏ.
+  guest_cart_reminder: { props: { action: oneOf(['shown', 'open', 'dismiss', 'ordered']) }, required: ['action'] },
+  // Mở link người bán gửi tay: chỉ mã link, không mang người gửi hay người nhận.
+  seller_link_opened: { props: { link: isSellerLink }, required: ['link'] },
 };
 
 /**

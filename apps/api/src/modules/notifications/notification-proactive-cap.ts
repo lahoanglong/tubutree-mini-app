@@ -83,7 +83,7 @@ export async function claimProactiveSlot(
        AND "dayKey" <= ${dayKey}::date`;
   const day = rows[0]?.day ?? 0;
   const week = rows[0]?.week ?? 0;
-  if (day < limits.perDay && week < limits.perWeek) {
+  if (hasProactiveRoom({ day, week }, limits)) {
     const bumped = await tx.$queryRaw<Array<{ count: number }>>`
       INSERT INTO "notification_proactive_counters" ("userId", "dayKey", "count")
       VALUES (${userId}, ${dayKey}::date, 1)
@@ -97,22 +97,48 @@ export async function claimProactiveSlot(
   return { ok: false, reason: day >= limits.perDay ? 'day_cap' : 'week_cap' };
 }
 
-async function preemptLowerPriority(
+export function hasProactiveRoom(used: { day: number; week: number }, limits: ProactiveCapLimits): boolean {
+  return used.day < limits.perDay && used.week < limits.perWeek;
+}
+
+/** Chỉ đọc, theo lô: lượt đã dùng trong ngày và trong 7 ngày của từng tài khoản (chưa cộng họ đã gộp), cùng khoảng ngày với claimProactiveSlot. */
+export async function proactiveUsageByUser(db: Prisma.TransactionClient, userIds: readonly string[], dayKey: string): Promise<Map<string, { day: number; week: number }>> {
+  if (userIds.length === 0) return new Map();
+  const rows = await db.$queryRaw<Array<{ userId: string; day: number; week: number }>>`
+    SELECT "userId",
+           COALESCE(SUM("count") FILTER (WHERE "dayKey" = ${dayKey}::date), 0)::int AS day,
+           COALESCE(SUM("count"), 0)::int AS week
+      FROM "notification_proactive_counters"
+     WHERE "userId" IN (${Prisma.join([...userIds])})
+       AND "dayKey" > (${dayKey}::date - ${WEEK_DAYS}::int)
+       AND "dayKey" <= ${dayKey}::date
+     GROUP BY "userId"`;
+  return new Map(rows.map((r) => [r.userId, { day: r.day, week: r.week }]));
+}
+
+/** Chỉ đọc: tin chủ động đang chờ của khách trong ngày mà nhóm `group` được giành lượt, tin nên nhường trước đứng đầu. */
+export async function preemptableLogs(
   tx: Prisma.TransactionClient,
-  args: { userId: string; userIds: readonly string[]; dayKey: string; group: ProactiveGroup; templateCode: string; releasedPayload: ReleasePayload },
-): Promise<{ id: string; templateCode: string } | null> {
+  args: { userId: string; userIds: readonly string[]; dayKey: string; group: ProactiveGroup },
+) {
   const mine = proactivePriority(args.group);
   const pending = await tx.notificationLog.findMany({
     // Tin chủ động đang chờ của tài khoản nguồn đã gộp cũng chiếm lượt của khách (bộ đếm đã tính cả họ), nên cũng được nhường.
     where: { userId: args.userIds.length > 1 ? { in: [...args.userIds] } : args.userId, channel: 'ZNS', status: 'PENDING', payload: { path: ['proactive', 'dayKey'], equals: args.dayKey } },
     select: { id: true, templateCode: true, payload: true, sentAt: true },
   });
-  const candidates = pending
+  return pending
     .map((log) => ({ log, mark: proactiveMarkOf(log.payload) }))
     .filter((c): c is { log: (typeof pending)[number]; mark: ProactiveMark } => !!c.mark && !c.mark.preemptedBy && proactivePriority(c.mark.group) > mine)
     // Nhường lượt tin kém ưu tiên nhất trước; cùng nhóm thì tin tạo sau nhường.
     .sort((a, b) => proactivePriority(b.mark.group) - proactivePriority(a.mark.group) || b.log.sentAt.getTime() - a.log.sentAt.getTime());
-  for (const { log, mark } of candidates) {
+}
+
+async function preemptLowerPriority(
+  tx: Prisma.TransactionClient,
+  args: { userId: string; userIds: readonly string[]; dayKey: string; group: ProactiveGroup; templateCode: string; releasedPayload: ReleasePayload },
+): Promise<{ id: string; templateCode: string } | null> {
+  for (const { log, mark } of await preemptableLogs(tx, args)) {
     const base = (args.releasedPayload(log.payload, log.id) ?? (log.payload as Prisma.InputJsonObject)) as Record<string, unknown>;
     const closed = await tx.notificationLog.updateMany({
       where: { id: log.id, status: 'PENDING' },

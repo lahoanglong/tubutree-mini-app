@@ -4,8 +4,9 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { AllowStaff } from '../../common/staff-permissions';
 import { ArticleAiService } from './article-ai.service';
+import { ArticleQualityService } from './article-quality.service';
 import { ArticlesService } from './articles.service';
-import { ArticleAiDraftDto, ArticleClaimsCheckDto, ArticleSeoDraftDto, CreateArticleDto, PublishArticleDto, UpdateArticleDto } from './dto/article.dto';
+import { ArticleAiDraftDto, ArticleClaimsCheckDto, ArticleQualityCheckDto, ArticleSeoDraftDto, CreateArticleDto, MergeArticleDto, PublishArticleDto, UpdateArticleDto } from './dto/article.dto';
 
 /**
  * Soạn bài "Cẩm nang" (/admin/cam-nang). ADMIN và STAFF nhóm MARKETING soạn, lưu nháp và gửi duyệt; chỉ ADMIN đăng và gỡ.
@@ -18,6 +19,7 @@ export class ArticlesAdminController {
   constructor(
     private readonly articles: ArticlesService,
     private readonly ai: ArticleAiService,
+    private readonly quality: ArticleQualityService,
   ) {}
 
   @Get()
@@ -29,6 +31,17 @@ export class ArticlesAdminController {
   @Post('claims-check')
   claimsCheck(@Body() dto: ArticleClaimsCheckDto) {
     return this.articles.claimsCheck(dto);
+  }
+
+  /** Màn soạn hỏi một lần để biết có vẽ khối chất lượng không; nhân viên MARKETING không đọc được trang cấu hình. */
+  @Get('quality-gate')
+  async qualityGate() {
+    return { enabled: await this.quality.isEnabled() };
+  }
+
+  @Post('quality-check')
+  qualityCheck(@Body() dto: ArticleQualityCheckDto) {
+    return this.quality.check(dto);
   }
 
   /** AI soạn nháp: không ghi DB, trả bản nháp để người biên tập xem và lưu. */
@@ -48,6 +61,13 @@ export class ArticlesAdminController {
   @Get(':id')
   get(@Param('id') id: string) {
     return this.articles.adminGet(id);
+  }
+
+  /** Gợi ý liên kết trong thân bài đã lưu: chỉ đọc. Mỗi lượt so với cả kho bài nên có trần riêng. */
+  @Get(':id/link-suggestions')
+  @Throttle({ default: { ttl: 60_000, limit: 20 } })
+  linkSuggestions(@Param('id') id: string) {
+    return this.articles.linkSuggestions(id);
   }
 
   @Post()
@@ -70,7 +90,7 @@ export class ArticlesAdminController {
   @AllowStaff()
   @Post(':id/publish')
   publish(@Param('id') id: string, @Body() dto: PublishArticleDto, @CurrentUser('sub') adminId: string) {
-    return this.articles.publish(id, adminId, dto.warnAck ?? [], dto.expectedUpdatedAt);
+    return this.articles.publish(id, adminId, dto.warnAck ?? [], dto.expectedUpdatedAt, dto.scheduledAt);
   }
 
   @Roles('ADMIN')
@@ -78,5 +98,13 @@ export class ArticlesAdminController {
   @Post(':id/unpublish')
   unpublish(@Param('id') id: string, @CurrentUser('sub') adminId: string) {
     return this.articles.unpublish(id, adminId);
+  }
+
+  /** Gộp bài này vào bài khác: bài này về nháp, link cũ của nó 301 sang bài đích. */
+  @Roles('ADMIN')
+  @AllowStaff()
+  @Post(':id/merge')
+  merge(@Param('id') id: string, @Body() dto: MergeArticleDto, @CurrentUser('sub') adminId: string) {
+    return this.articles.merge(id, dto.targetId, adminId);
   }
 }

@@ -5,6 +5,7 @@ import { Cron } from '@nestjs/schedule';
 import { PrismaService } from '../../prisma/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { SystemConfigService } from '../system-config/system-config.service';
+import { zoneDaysOffOf } from '../catalog/zone-storefronts';
 import { SUBSCRIPTION_BOX_ENABLED_KEY } from './subscription-box-rules';
 import { CRON_TZ } from '../../common/cron-tz';
 import { markCronSkipped, TrackCron } from '../../common/cron-run/track-cron';
@@ -80,6 +81,7 @@ export class SubscriptionUpcomingService {
     const from = new Date(startOfVnDay(now).getTime() + 864e5);
     const to = new Date(from.getTime() + 864e5);
     const stats = { due: 0, sent: 0, notSellable: 0, failed: 0 };
+    const daysOff = this.config ? await zoneDaysOffOf(this.config) : {};
     let afterId: string | null = null;
     for (let page = 0; page < SubscriptionUpcomingService.MAX_PAGES; page++) {
       const subs: Array<{ id: string; userId: string; variationId: string; nextRunAt: Date; program: string | null }> = await this.prisma.subscription.findMany({
@@ -98,7 +100,7 @@ export class SubscriptionUpcomingService {
         stats.due++;
         const v = byId.get(s.variationId);
         // Gói Thực phẩm/Hoa là hàng đối tác có chủ đích (cron vẫn ra đơn), nên vẫn nhắc; hàng đối tác lọt vào gói Tubu thì cron sẽ dừng gói, không nhắc.
-        const program = isSubscribeProgram(s.program);
+        const program = isSubscribeProgram(s.program) ? s.program : null;
         if (!v || !isSellableVariation(v) || (!program && isPartnerOwnedVariation(v))) {
           stats.notSellable++;
           continue;
@@ -109,7 +111,7 @@ export class SubscriptionUpcomingService {
           {
             // Gói đối tác giao sau ngày lên đơn một ngày: ghi rõ ngày giao để khách không tưởng hàng tới ngày mai.
             product: program
-              ? `${v.product.name} (giao ${formatVnDate(new Date(`${deliveryOfRunAt(s.nextRunAt)}T00:00:00+07:00`))})`
+              ? `${v.product.name} (giao ${formatVnDate(new Date(`${deliveryOfRunAt(s.nextRunAt, daysOff[program])}T00:00:00+07:00`))})`
               : v.product.name,
             date: formatVnDate(s.nextRunAt),
           },

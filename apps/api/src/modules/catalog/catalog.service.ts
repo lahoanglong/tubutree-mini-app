@@ -7,6 +7,8 @@ import {
   inferCatalogBrandFromTitle,
   isGenericCatalogBrand,
   isPreorderVariations,
+  isZoneCategory,
+  zoneGroupOf,
   type JwtPayload, PRODUCT_SLUGS_LIST_MAX, FLOWER_STOREFRONT_SLUG, PRODUCT_FACETS, parseFacetList, productFacetKeys, type ProductFacetKeys, type ProductFacetKind,
   VIEWED_PICKS_SLUGS_MAX, VIEWED_PICKS_TAKE, type DiscoverRail, type DiscoverResult, ecoSwapByVariation, withProductCopyFallback } from '@tubutree/shared-types';
 import {
@@ -30,13 +32,14 @@ import { Prisma, type Category } from '@prisma/client';
 import { CARD_PRODUCT_SELECT, CARD_VARIATION_SELECT, cardInStock, withCoverImages } from './card-select';
 import { returnedByVariation, type DeliveredItemRow } from './sold-returns';
 import { SOLD_EXTERNAL_AUDIT_ACTION, SOLD_EXTERNAL_MAX, jumpOf, type HeldSoldChange, type SoldJump, type SoldSourceRow } from './sold-external-guard';
-import { VARIATION_ORDER_BY, cardPriceWithFlash, cardPrices, sortVariationsByPrice, type FlashOffer } from './variation-order';
+import { VARIATION_ORDER_BY, cardPriceWithFlash, cardPrices, pinnedCardPrices, sortVariationsByPrice, type FlashOffer } from './variation-order';
 import { ACTIVE_FLASH_ORDER_BY, activeFlashWhere } from '../flash-sale/flash-active';
 import { flashHiddenReason, readFlashBoundsOrDefault } from '../flash-sale/flash-hidden';
 import { PrismaService } from '../../prisma/prisma.service';
 import { paginated, skipTake } from '../../common/pagination';
 import { safeErrorText } from '../../common/prisma-log-safe';
-import { ProductQuery } from './dto/product-query.dto';
+import { ProductQuery, type ProductSort } from './dto/product-query.dto';
+import { loadCollectionItems } from './storefront-collection-items';
 import type { BrandProductsQuery } from './dto/brand-products-query.dto';
 import { foldVietnamese, likeContainsPattern, likePrefixPattern, likeTermPatterns } from './search-text';
 import { NO_EXPANSION, relevanceMatchSql, type SearchExpansion } from './search-relevance';
@@ -71,7 +74,7 @@ import { publicImages, publicProductThumb } from '../../common/public-image';
 import { publicImage } from '../../common/public-image';
 import { seedHash, seededOrder } from './catalog-seed';
 import { MERCH_RANK_SELECT, arrangeByMerchTier, merchTier, stockTier, withImageFlags, type MerchRankFields } from './merch-rank';
-import { childrenByParent, expandCategoryScope } from './category-scope';
+import { childrenByParent, deepestCategoryTrail, expandCategoryScope } from './category-scope';
 import { CATALOG_LOVED_KEYS, DEFAULT_LOVED_THRESHOLDS, LOVED_THRESHOLD_MAX, isLoved, sanitizeLovedThreshold, type LovedThresholds } from './catalog-loved';
 import { MssFlagsService } from '../integrations/mss/mss-flags';
 import { EcoFactsReader } from '../eco-impact/eco-facts.reader';
@@ -192,6 +195,8 @@ function standingOf(p: { id: string; basePrice: number; salePrice: number | null
   return cardPriceWithFlash(p, p.variations, offers.get(p.id));
 }
 
+type CategoryIndex = { children: Map<string, string[]>; byId: Map<string, { id: string; parentId: string | null; slug: string; name: string }>; expiresAt: number };
+
 /** Sản phẩm chưa có nhãn thật: `brand` đang lưu và nhãn suy từ tên (null khi tên không nói rõ một nhãn). */
 type GenericBrandEntry = { id: string; brand: string; inferred: string | null; slug: string; categoryIds: string[]; mssEnrichment: { categoryIds: string[] } | null };
 
@@ -210,11 +215,13 @@ export type CategoryWithCount = Category & { productCount: number };
 /** Nút của cây danh mục: `productCount` của cha đã cộng cả con (mỗi sản phẩm một lần). */
 export type CategoryNode = CategoryWithCount & { children: CategoryNode[] };
 
+type CollectionRow = { id: string; createdAt: Date; soldApp: number; soldExternal: number; ratingAvg: number };
 type PricedFields = { basePrice: number; salePrice: number | null; variations: CardVariation[] };
 
 /** Cột Product thẻ cần; `fulfilment`/`storefrontId` thiếu (mẫu cũ, dữ liệu trước cột) thì coi như hàng Tubu giao. */
 type CardRow = {
   id: string;
+  categoryIds?: string[];
   slug: string;
   brand: string;
   name: string;
@@ -270,8 +277,8 @@ export class CatalogService {
   // Sản phẩm công khai chưa có nhãn thật ("Tubu Tree"/rỗng) kèm nhãn suy từ tên (xem catalog-brand.ts ở shared-types). Cùng hạn chế per-instance như brandsCache.
   private genericBrandCache: { value: GenericBrandEntry[]; expiresAt: number } | null = null;
   private readonly categoriesCache = new Map<string, { tree: CategoryNode[]; flat: CategoryWithCount[]; expiresAt: number; enriched: boolean }>();
-  // Id con theo id cha, cho lọc `?category=<cha>` gồm cả con. Cùng hạn chế per-instance như categoriesCache.
-  private categoryChildrenCache: { value: Map<string, string[]>; expiresAt: number } | null = null;
+  // Cho lọc `?category=<cha>` gồm cả con và vệt nhóm của trang sản phẩm. Cùng hạn chế per-instance như categoriesCache.
+  private categoryIndexCache: CategoryIndex | null = null;
   private readonly TTL_MS = 60_000;
 
   // "Thường mua kèm" quét order_items 90 ngày; chi phí tăng theo doanh số của sản phẩm nên cache phần co-occurrence (id sản phẩm),
@@ -519,11 +526,56 @@ export class CatalogService {
    * nguyên từng khoá như trước. Client cũ bỏ qua hai trường này.
    */
   async list(query: ProductQuery) {
+    if (query.collection !== undefined) return this.listStorefrontCollection(query, query.collection);
     const relevance: string[][] = [];
     const text: { match?: TextMatch } = {};
     const where = await this.listWhere(query, relevance, text);
     const page = await this.listPage(where, query, relevance[0], await this.merchPlan(query));
     return text.match?.corrected ? { ...page, corrected: true, didYouMean: text.match.didYouMean } : page;
+  }
+
+  /**
+   * Món chủ gian hàng đã bày (`?storefront=&collection=`), phân trang cho tab Sản phẩm của `/s/:slug`. Cách xếp là của trang gian hàng chứ không phải của
+   * catalog chung: mặc định theo thứ tự bày, "Bán chạy" theo tổng đã bán, giá theo giá trên thẻ của gian hàng (phân loại chủ ghim); hoà thì theo thứ tự
+   * bày. Các bộ lọc khác của `/products` vẫn áp, trừ `use`/`scent` không thấy hàng khu (chỉ mục của chúng dựng theo danh sách chung).
+   */
+  private async listStorefrontCollection(query: ProductQuery, collection: string) {
+    const { page, limit, sort } = query;
+    const pins = query.storefront ? await loadCollectionItems(this.prisma, this.config, query.storefront, collection) : new Map<string, string | null>();
+    if (pins.size === 0) return paginated([], page, limit, 0);
+    const pos = new Map([...pins.keys()].map((id, i) => [id, i]));
+    const where: Prisma.ProductWhereInput = { AND: [await this.listWhere(query), { id: { in: [...pins.keys()] }, affiliateBlocked: false }] };
+    const range = priceRange(query.minPrice, query.maxPrice);
+    const byPrice = sort === 'price_asc' || sort === 'price_desc';
+    const rows = (await this.prisma.product.findMany({
+      where,
+      select: {
+        id: true, createdAt: true, soldApp: true, soldExternal: true, ratingAvg: true,
+        ...(byPrice || range ? { basePrice: true, salePrice: true, variations: { where: PUBLIC_VARIATION_WHERE, select: CARD_VARIATION_SELECT } } : {}),
+      },
+    })) as unknown as (CollectionRow & PricedFields)[];
+    const priceOf = new Map<string, number>();
+    if (byPrice || range) {
+      for (const r of rows) {
+        const card = pinnedCardPrices(r, r.variations, pins.get(r.id));
+        priceOf.set(r.id, card.salePrice ?? card.basePrice);
+      }
+    }
+    const price = (r: CollectionRow) => priceOf.get(r.id) ?? 0;
+    const bySold = (x: CollectionRow, y: CollectionRow) => y.soldApp + y.soldExternal - (x.soldApp + x.soldExternal);
+    const compare: Record<ProductSort, (x: CollectionRow, y: CollectionRow) => number> = {
+      price_asc: (x, y) => price(x) - price(y),
+      price_desc: (x, y) => price(y) - price(x),
+      newest: (x, y) => y.createdAt.getTime() - x.createdAt.getTime(),
+      best_seller: bySold,
+      best_seller_30d: bySold,
+      rating: (x, y) => y.ratingAvg - x.ratingAvg,
+    };
+    const ids = rows
+      .filter((r) => !range || inPriceRange(price(r), range))
+      .sort((x, y) => (sort ? compare[sort](x, y) : 0) || pos.get(x.id)! - pos.get(y.id)!)
+      .map((r) => r.id);
+    return paginated(await this.pageCards(where, ids, page, limit, pins), page, limit, ids.length);
   }
 
   /**
@@ -720,7 +772,7 @@ export class CatalogService {
   }
 
   /** Thẻ của trang `page` trong danh sách id đã xếp, giữ thứ tự; sản phẩm vừa ẩn/gỡ bị loại vì thẻ luôn đọc lại với `where`. */
-  private async pageCards(where: Prisma.ProductWhereInput, ids: readonly string[], page: number, limit: number) {
+  private async pageCards(where: Prisma.ProductWhereInput, ids: readonly string[], page: number, limit: number, pins?: ReadonlyMap<string, string | null>) {
     const { skip, take } = skipTake(page, limit);
     const pageIds = ids.slice(skip, skip + take);
     if (pageIds.length === 0) return [];
@@ -729,7 +781,7 @@ export class CatalogService {
       select: CARD_PRODUCT_SELECT,
     });
     const byId = new Map(rows.map((r) => [r.id, r]));
-    return this.toCards(pageIds.map((id) => byId.get(id)).filter((p): p is NonNullable<typeof p> => Boolean(p)));
+    return this.toCards(pageIds.map((id) => byId.get(id)).filter((p): p is NonNullable<typeof p> => Boolean(p)), pins);
   }
 
   /**
@@ -888,11 +940,12 @@ export class CatalogService {
     // Gian hàng khu (TB-82): lọc đúng một gian hàng thì chỉ hàng của gian hàng đó; không lọc thì các gian hàng khu bị ẩn.
     // Cấu hình rỗng hoặc cờ tắt: `zoneExclusionWhere` trả null, không thêm điều kiện nào, kết quả y hệt trước.
     let filteredStorefront: string | null = null;
-    if (query.storefront) {
+    if (query.storefront && query.collection === undefined) {
       filteredStorefront = await this.storefrontIdOf(query.storefront);
       where.storefrontId = filteredStorefront ?? { in: [] };
     }
-    if (slugs !== undefined) {
+    if (slugs !== undefined || query.collection !== undefined) {
+      // Món đã bày ở một gian hàng (`collection`) cũng theo luật này: khách đang ở đúng gian hàng đó nên khu đang mở không bị ẩn.
       // Tra đúng món theo slug (dải "Đã xem gần đây" lấy giá hiện hành của món khách đã mở): theo luật của trang sản phẩm, chỉ loại hàng khu đang đóng.
       // Ẩn cả khu đã mở như danh sách chung thì dải không thấy món khu và còn xoá nó khỏi lịch sử trên máy khách (pruneRecentlyViewed).
       const closed = this.config ? closedZonesExclusionWhere(await closedZones(this.config)) : null;
@@ -952,6 +1005,11 @@ export class CatalogService {
       this.logger.warn(`Không đọc được gian hàng hoa để ẩn: ${safeErrorText(err)}`);
       return null;
     }
+  }
+
+  /** Điều kiện của danh sách chung (ẩn gian hàng khu theo cờ), cho mô-đun khác tự truy vấn sản phẩm; `{}` khi không ẩn gì. */
+  async generalShelfWhere(): Promise<Prisma.ProductWhereInput> {
+    return (await this.zoneHide()).where ?? {};
   }
 
   /** Điều kiện ẩn gian hàng khu cho các đường đếm/gợi ý không có bộ lọc gian hàng, kèm hậu tố khoá cache ('' khi không ẩn gì, nên khoá cũ không đổi). */
@@ -1229,11 +1287,15 @@ export class CatalogService {
       _avg: { rating: true },
       _count: { _all: true },
     });
-    const subscribeProgram = product.fulfilment === 'MERCHANT' ? programOfStorefrontSlug(storefront?.slug) : null;
+    // Món đặt trước (Mua hộ) không có lịch D+1 mà đơn định kỳ hứa, nên không mời.
+    const subscribeProgram =
+      product.fulfilment === 'MERCHANT' && !isPreorderVariations(product.variations) ? programOfStorefrontSlug(storefront?.slug) : null;
     const defaultQuantityTiers = product.quantityTiers == null ? await loadDefaultQuantityTiers(this.config) : [];
     const quantityTiers = effectiveQuantityTiers(product, defaultQuantityTiers);
+    const categoryTrail = internalPreviewOnly ? [] : await this.categoryTrailOf(publicProduct.categoryIds, storefront?.id);
     return {
       ...publicProduct,
+      ...(categoryTrail.length > 0 ? { categoryTrail } : {}),
       quantityTiers,
       brand: canonicalCatalogBrand(publicProduct.brand),
       images: publicImages('product', product.id, publicProduct.images ?? []),
@@ -1322,15 +1384,21 @@ export class CatalogService {
    * Sản phẩm cùng nhãn, tối đa RELATED_LIMIT, xếp theo tổng đã bán (soldApp + soldExternal) giảm dần, hoà theo id tăng. Prisma không
    * orderBy được theo biểu thức nên xếp ở TS trên vài cột nhỏ của mọi SP cùng nhãn (một nhãn chỉ vài chục SP), rồi lấy thẻ đầy đủ đúng các id.
    * Không dùng `rankCache`: khoá theo từng slug sẽ đẩy khoá Bán chạy ra khỏi bộ nhớ có trần.
+   * Món khu đối tác đã phân loại: cùng nhóm lên trước. Mỗi gian là một nhãn vài trăm món, nên chỉ theo nhãn thì tôm sú gợi ý cà chua.
    */
   async related(slug: string) {
-    const product = await this.prisma.product.findUnique({ where: { slug }, select: { id: true, brand: true, storefront: { select: { id: true, slug: true } } } });
+    const product = await this.prisma.product.findUnique({ where: { slug }, select: { id: true, brand: true, categoryIds: true, storefront: { select: { id: true, slug: true } } } });
     if (!product) throw new NotFoundException('Không tìm thấy sản phẩm.');
     await this.assertPubliclyOpen(product.storefront);
     const where = await this.withoutClosedZones(channelProductWhere({ ...PUBLIC_PRODUCT_WHERE, ...brandColumnWhere(product.brand), id: { not: product.id } }));
-    const siblings = await this.prisma.product.findMany({ where, select: { id: true, soldApp: true, soldExternal: true } });
+    const group = zoneGroupOf(product.categoryIds);
+    const siblings: { id: string; soldApp: number; soldExternal: number; categoryIds?: string[] }[] = await this.prisma.product.findMany({
+      where,
+      select: { id: true, soldApp: true, soldExternal: true, ...(group ? { categoryIds: true } : {}) },
+    });
+    const sameGroup = (r: { categoryIds?: string[] }) => (group && zoneGroupOf(r.categoryIds) === group ? 1 : 0);
     const ids = siblings
-      .sort((x, y) => y.soldApp + y.soldExternal - (x.soldApp + x.soldExternal) || (x.id < y.id ? -1 : x.id > y.id ? 1 : 0))
+      .sort((x, y) => sameGroup(y) - sameGroup(x) || y.soldApp + y.soldExternal - (x.soldApp + x.soldExternal) || (x.id < y.id ? -1 : x.id > y.id ? 1 : 0))
       .slice(0, RELATED_LIMIT)
       .map((r) => r.id);
     if (ids.length === 0) return [];
@@ -1747,19 +1815,43 @@ export class CatalogService {
     };
   }
 
-  /** `[id, ...mọi con cháu]` của một danh mục (xem `expandCategoryScope`), cây đọc từ cache 60 giây. */
-  private async categoryScope(id: string): Promise<string[]> {
-    if (!this.categoryChildrenCache || this.categoryChildrenCache.expiresAt <= Date.now()) {
-      const rows = await this.prisma.category.findMany({ select: { id: true, parentId: true } });
-      this.categoryChildrenCache = { value: childrenByParent(rows), expiresAt: Date.now() + this.TTL_MS };
+  /** Cây danh mục rút gọn (id, cha, slug, tên), nhớ 60 giây: phạm vi lọc `?category=` và vệt nhóm của trang sản phẩm đọc chung một bản. */
+  private async categoryIndex(): Promise<CategoryIndex> {
+    if (!this.categoryIndexCache || this.categoryIndexCache.expiresAt <= Date.now()) {
+      const rows = await this.prisma.category.findMany({ select: { id: true, parentId: true, slug: true, name: true } });
+      this.categoryIndexCache = { children: childrenByParent(rows), byId: new Map(rows.map((r) => [r.id, r])), expiresAt: Date.now() + this.TTL_MS };
     }
-    return expandCategoryScope(this.categoryChildrenCache.value, id);
+    return this.categoryIndexCache;
+  }
+
+  /** `[id, ...mọi con cháu]` của một danh mục (xem `expandCategoryScope`). */
+  private async categoryScope(id: string): Promise<string[]> {
+    return expandCategoryScope((await this.categoryIndex()).children, id);
+  }
+
+  /**
+   * Vệt nhóm hàng của trang sản phẩm. `categoryIds` là danh mục hiệu lực (đã theo bản MSS khi cờ bật), như bộ lọc `?category=`. Rỗng khi trang của nhóm
+   * không có món này: hàng gian hàng khu bị ẩn khỏi danh sách chung, hay nhóm Mini App đang ẩn. Phần phụ nên lỗi đọc cây không làm hỏng trang.
+   */
+  private async categoryTrailOf(categoryIds: readonly string[] | null | undefined, storefrontId: string | undefined): Promise<{ id: string; slug: string; name: string }[]> {
+    if (!categoryIds?.length) return [];
+    try {
+      if (storefrontId && (await this.zoneExcluded()).includes(storefrontId)) return [];
+      const trail = deepestCategoryTrail((await this.categoryIndex()).byId, categoryIds);
+      // Danh mục khu không có trong `/categories` nên không có trang `/danh-muc/<slug>` để dẫn tới.
+      if (trail.some(isZoneCategory)) return [];
+      if (channelCacheKey() === 'mini' && trail.some((c) => isMiniappRestrictedCategory(c.id))) return [];
+      return trail.map(({ id, slug, name }) => ({ id, slug, name }));
+    } catch (err) {
+      this.logger.warn(`Không đọc được nhóm hàng của trang sản phẩm: ${safeErrorText(err)}`);
+      return [];
+    }
   }
 
   /** Admin đổi cây danh mục: `/categories`, `?flat=1` và phạm vi lọc theo cha đọc lại ngay thay vì chờ hết 60 giây. */
   invalidateCategoryCache(): void {
     this.categoriesCache.clear();
-    this.categoryChildrenCache = null;
+    this.categoryIndexCache = null;
     // Thứ tự đã nhớ của `?category=` (danh sách mặc định, Bán chạy) vừa lệch với danh mục mới gán.
     this.rankCache.clear();
   }
@@ -1808,7 +1900,9 @@ export class CatalogService {
           }),
     ]);
     // Mini App đang ẩn nhóm hàng hạn chế: bỏ luôn danh mục của nhóm đó khỏi cây và danh sách phẳng, không chỉ đếm về 0.
-    const rows = channelCacheKey() === 'mini' ? allRows.filter((c) => !isMiniappRestrictedCategory(c.id)) : allRows;
+    // Danh mục của khu đối tác (`ZONE_CATEGORY_TREE`) cũng không ở đây: khu có trang và bộ lọc riêng.
+    const mini = channelCacheKey() === 'mini';
+    const rows = allRows.filter((c) => !isZoneCategory(c) && !(mini && isMiniappRestrictedCategory(c.id)));
     const parentOf = new Map(rows.map((c) => [c.id, c.parentId]));
     const counts = new Map<string, number>();
     for (const p of products) {
@@ -2110,7 +2204,8 @@ export class CatalogService {
    * Thẻ sản phẩm công khai. `fulfiller` (cùng dạng với trang chi tiết) cho nhãn "Miễn phí giao hàng", `isLoved` cho nhãn "Được yêu thích":
    * tính ở máy chủ để ngưỡng chỉnh được ở cấu hình và hai app không chép luật.
    */
-  private async toCards(rows: readonly CardRow[]) {
+  /** `pins`: phân loại chủ gian hàng ghim cho từng món; còn hàng thì thẻ ghi giá phân loại đó (`pinnedCardPrices`). */
+  private async toCards(rows: readonly CardRow[], pins?: ReadonlyMap<string, string | null>) {
     if (rows.length === 0) return [];
     const [loved, stores, withImages, overrides] = await Promise.all([
       this.lovedThresholds(),
@@ -2119,13 +2214,14 @@ export class CatalogService {
       this.cardOverrides(rows.map((r) => r.id)),
     ]);
     const cards = overrides.size ? withImages.map((p) => (overrides.has(p.id) ? mergeCardOverride(p, overrides.get(p.id)!) : p)) : withImages;
-    const prices = new Map(cards.map((p) => [p.id, cardPrices(p, p.variations)]));
+    const prices = new Map(cards.map((p) => [p.id, pinnedCardPrices(p, p.variations, pins?.get(p.id))]));
     // Cờ `eco.product_badges_enabled` tắt: Map rỗng, không truy vấn, thẻ không có khoá `ecoFacts` (như trước cờ).
     const eco = this.eco ? await this.eco.cardFactsFor(cards.map((p) => ({ id: p.id, repVariationId: prices.get(p.id)?.repVariationId }))) : new Map();
     return Promise.all(
       cards.map(async (p) => {
         const sold = (p.soldExternal ?? 0) + (p.soldApp ?? 0); // tổng "đã bán" (sàn ngoài + app)
         const ecoFacts = eco.get(p.id);
+        const zoneGroup = zoneGroupOf(p.categoryIds);
         return {
           id: p.id,
           slug: p.slug,
@@ -2145,6 +2241,7 @@ export class CatalogService {
           // Khoá chỉ có khi đúng: thẻ thường không nặng thêm byte nào.
           ...(p.imageIllustrative === true ? { illustrative: true } : {}),
           ...(isPreorderVariations(p.variations) ? { preorder: true } : {}),
+          ...(zoneGroup ? { zoneGroup } : {}),
         };
       }),
     );

@@ -42,7 +42,7 @@ import { markCheckoutEntry } from '@/lib/analytics';
 import { trackPdpAction } from '@/components/analytics/funnel';
 import { trackMeta } from '@/lib/meta-track';
 import { guestCheckoutOn } from '@/lib/guest-checkout/flag';
-import { useGuestCartFlag } from '@/lib/guest-cart/flag';
+import { GUEST_BUY_FLAG_WAIT_MS, guestCartOn, publicConfigNow, useGuestCartFlag } from '@/lib/guest-cart/flag';
 import { addGuestLine, GUEST_CART_MAX_LINES as GUEST_CART_LINE_CAP, guestCartCount, type GuestAddResult } from '@/lib/guest-cart/store';
 import { useGuestCartLines } from '@/lib/guest-cart/use-guest-cart';
 import { RestockButton, useRestock } from './restock-button';
@@ -56,6 +56,9 @@ import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
 
 // Bảng chỉ dùng ở khổ điện thoại khi khách bấm mua: tách khỏi First Load của trang sản phẩm.
 const VariationSheet = dynamic(() => import('./variation-sheet').then((m) => m.VariationSheet), { ssr: false });
+// Chỉ dùng khi phân loại đang chọn hết hàng và cờ catalog.restock_guest_enabled bật.
+const RestockGuestSheet = dynamic(() => import('./restock-guest-sheet').then((m) => m.RestockGuestSheet), { ssr: false });
+const RestockAlternatives = dynamic(() => import('./restock-alternatives').then((m) => m.RestockAlternatives), { ssr: false });
 
 interface Variation {
   id: string;
@@ -263,6 +266,9 @@ export default function AddToCart({
   });
   const showRestock = !available && restock.view.kind !== 'off';
 
+  // Câu báo hàng về chỉ nói về phân loại lúc bấm: giữ lại khi đổi phân loại thì khách tưởng đã chờ cả phân loại mới.
+  useEffect(() => setRestockMsg(null), [selectedId]);
+
   // Đổi phân loại → reset số lượng về 1 thay vì giữ số lượng cũ (có thể vượt tồn kho mới).
   // Chọn từ bảng phân loại thì giữ số lượng khách vừa chọn trong bảng.
   const keepQtyOnce = useRef(false);
@@ -431,7 +437,7 @@ export default function AddToCart({
 
   // Giỏ khách: ghi vào trình duyệt ngay, phản hồi như khách đã đăng nhập. "Mua ngay" thêm rồi sang thanh toán khi đặt hàng không đăng nhập bật, không thì sang giỏ (đặt hàng cần đăng nhập ở đó).
   // Trình duyệt chặn bộ nhớ thì trả false để đi lối cũ (nhớ món rồi sang đăng nhập).
-  const addToGuestCart = (target: Variation, quantity: number, buyNow: boolean): boolean => {
+  const addToGuestCart = (target: Variation, quantity: number, buyNow: boolean, checkoutOn: boolean): boolean => {
     const res: GuestAddResult = addGuestLine({ variationId: target.id, slug, quantity, maxQty: target.stock });
     if (!res.ok && res.reason === 'storage') return false;
     cartWrite.current = true;
@@ -440,7 +446,7 @@ export default function AddToCart({
     setWarn(null);
     // Mua ngay mà giỏ khách đã có đủ số còn hàng: món đã nằm trong giỏ, vẫn đi tiếp để đặt.
     if (buyNow && (res.ok || res.reason === 'max')) {
-      router.push(guestCheckout ? '/thanh-toan' : '/gio-hang');
+      router.push(checkoutOn ? '/thanh-toan' : '/gio-hang');
       return true;
     }
     setSuccess(res.ok);
@@ -482,11 +488,25 @@ export default function AddToCart({
       if (cartWrite.current) return;
       const pick = chosen ?? (selected && available ? { id: selected.id, quantity: qty } : null);
       const target = pick ? variations.find((v) => v.id === pick.id) : undefined;
-      // Cờ chưa về (cấu hình đang tải lần đầu) thì đi lối cũ ngay, không bắt khách chờ: cờ tắt thì bấm mua vẫn như trước.
-      const guestOn = !guestFlag.pending && guestFlag.enabled && !!target && target.stock > 0;
-      if (guestOn && target) {
+      if (target && target.stock > 0) {
+        // Bấm mua là đã chọn: dữ liệu về muộn không được đổi phân loại dưới tay khách.
         userPicked.current = true;
-        if (addToGuestCart(target, Math.min(pick!.quantity, qtyPickMax(target.stock)), buyNow)) return;
+        let guestOn = guestFlag.enabled;
+        let checkoutOn = guestCheckout;
+        // Cấu hình chưa có (mạng chậm, hoặc lần tải trước lỗi): hỏi và chờ có hạn. Đi thẳng sang đăng nhập là chặn khách lạ ngay lúc họ muốn mua dù cờ
+        // đang bật.
+        if (guestFlag.pending || !publicConfig.isLoaded) {
+          cartWrite.current = true;
+          setBusy(true);
+          setBuying(buyNow);
+          const cfg = await publicConfigNow(qc, GUEST_BUY_FLAG_WAIT_MS);
+          cartWrite.current = false;
+          if (!alive.current) return;
+          setBusy(false);
+          guestOn = guestCartOn(cfg);
+          checkoutOn = guestCheckoutOn(cfg);
+        }
+        if (guestOn && addToGuestCart(target, Math.min(pick!.quantity, qtyPickMax(target.stock)), buyNow, checkoutOn)) return;
       }
       if (pick) rememberPendingAdd({ variationId: pick.id, quantity: pick.quantity, ...(buyNow ? { buyNow: true } : {}) });
       router.push(loginHref(`/san-pham/${encodeURIComponent(slug)}`));
@@ -690,6 +710,23 @@ export default function AddToCart({
       <div role="status" className={`hidden space-y-1 text-sm md:block ${hasStatus ? 'mt-3' : ''}`}>
         {statusBody}
       </div>
+
+      {showRestock && restock.guestEnabled && !refillActive && productId && (
+        <>
+          {restock.guestCategoryId && <RestockAlternatives productId={productId} categoryId={restock.guestCategoryId} />}
+          {restock.guestOpen && (
+            <RestockGuestSheet
+              variationId={selectedId}
+              onClose={restock.closeGuest}
+              onLogin={restock.login}
+              onDone={(text) => {
+                restock.closeGuest();
+                setRestockMsg({ text, ok: true });
+              }}
+            />
+          )}
+        </>
+      )}
 
       {needsVariationPicker(variations) && sheetOpened && (
         <VariationSheet

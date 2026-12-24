@@ -30,6 +30,7 @@ import { actionErrorText } from '@/lib/admin-error-text';
 import { failingCronJobs, recomputeSoldMessage } from './ops-health-crons';
 import { PartnerB2cFailedOrdersCard } from './partner-b2c-failed-orders';
 import { SoldExternalPanel } from './sold-external-panel';
+import { ScreenViewsCard } from './admin-screen-views-card';
 import {
   formatVital,
   getClientVitals,
@@ -259,6 +260,7 @@ export const CRON_JOB_LABELS: Record<string, string> = {
   'FlashSaleService.notifyStartedFlashSales': 'Báo khách đã nhắc khi giờ vàng bắt đầu',
   'FlashSaleService.notifyHiddenFlashItems': 'Báo admin suất giờ vàng bị ẩn vì giá đổi',
   'FlashSaleService.notifyWishlistOfStartedSales': 'Báo khách đã thả tim sản phẩm khi sản phẩm vào giờ vàng',
+  'RestockGuestCron.sweep': 'Chuyển số khách để lại ở món hết hàng sang tài khoản đã xác minh, xoá số quá 90 ngày',
   'RestockAlertsDispatcher.dispatchRestocked': 'Báo khách đã bấm "Báo tôi khi có hàng" khi hàng về',
   'GameReminderService.sendDailyReminders': 'Nhắc khách điểm danh và tưới cây mỗi ngày',
   'BadgesService.grantNightly': 'Trao huy hiệu khách đã đạt (cờ engagement.badges_enabled, không gửi tin)',
@@ -462,6 +464,8 @@ export function OpsHealthTab({ onOpenOrder, isAdmin = true }: { onOpenOrder?: (c
       {isAdmin && <PartnerB2cFailedOrdersCard />}
 
       {isAdmin && <ClientVitalsCard />}
+
+      {isAdmin && <ScreenViewsCard />}
 
       <section aria-label="Công cụ vận hành" className="rounded-card border border-stone-200 bg-stone-0 p-4 shadow-card">
         <h3 className="font-display text-sm font-semibold text-stone-900">Công cụ vận hành</h3>

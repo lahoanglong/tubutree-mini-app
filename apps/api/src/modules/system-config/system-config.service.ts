@@ -30,6 +30,7 @@ import { ZONE_INTERNAL_PREVIEW_RULES } from '../catalog/zone-internal-preview';
 import { ZONES_ENABLED_KEY, ZONE_FLOWER_ENABLED_KEY, ZONE_FOOD_ENABLED_KEY, ZONE_HCM_EXCLUDED_WARDS_KEY, ZONE_HCM_ONLY_ENABLED_KEY, ZONE_JSON_RULES, hasValidExcludedWards } from '../catalog/zone-storefronts';
 import { CHODELI_CONFIG_RANGES, CHODELI_JSON_RULES } from '../integrations/chodeli/chodeli-flags';
 import { PARTNER_SYNC_CONFIG_RANGES, PARTNER_SYNC_JSON_RULES } from '../integrations/partner-catalog-sync/partner-sync.flags';
+import { HEALTH_CONFIG_RANGES } from '../articles/article-health.rules';
 import { HOLIDAY_LANDING_RULES } from '../campaigns/holiday-landing';
 import { TET_LANDING_RULES } from '../campaigns/tet-landing';
 import { DATA_EXPORT_RULES } from '../data-export/data-export-config';
@@ -340,6 +341,7 @@ export class SystemConfigService {
     ...MSS_CONFIG_RANGES,
     ...CHODELI_CONFIG_RANGES,
     ...PARTNER_SYNC_CONFIG_RANGES,
+    ...HEALTH_CONFIG_RANGES,
   };
 
   /** Khoá mà null có nghĩa ("chưa đặt" — ETA giao hàng null = ẩn dòng "Giao dự kiến"): admin được đặt lại null. */
@@ -362,6 +364,7 @@ export class SystemConfigService {
     [COMMISSION_ELIGIBLE_ROLES_KEY]: eligibleRolesProblem,
     // Chuỗi "false" là truthy ở chỗ đọc lỏng: chỉ nhận đúng boolean để khoá mua chịu quá hạn không bị tắt/bật nhầm.
     'dealer.block_credit_when_overdue': (value) => (typeof value === 'boolean' ? null : 'phải là true hoặc false'),
+    'articles.quality_gate_enabled': (value) => (typeof value === 'boolean' ? null : 'phải là true hoặc false'),
     [DEALER_BONUS_TIERS_KEY]: dealerBonusTiersProblem,
     // Cờ gian hàng: chuỗi "false" là truthy ở chỗ đọc lỏng, nên chỉ nhận đúng boolean.
     // Cờ tự chuyển hoa hồng vào Ví: chuỗi "false" là truthy ở chỗ đọc lỏng, nên chỉ nhận đúng boolean (đây là đường ghi tiền).

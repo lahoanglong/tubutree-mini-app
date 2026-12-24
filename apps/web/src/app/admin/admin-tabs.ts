@@ -15,6 +15,7 @@ export type Tab =
   | 'payroll'
   | 'dashboard'
   | 'dealers'
+  | 'b2bInquiries'
   | 'dealerClaims'
   | 'dealerAccounts'
   | 'dealerPrices'
@@ -97,7 +98,7 @@ const NAV_GROUPS: NavGroup<Tab>[] = [
     label: 'Bán hàng',
     items: [
       { k: 'productCategories', label: 'Sản phẩm', keywords: 'ảnh mô tả sửa sản phẩm danh mục ẩn hiện nổi bật' },
-      { k: 'catalogQuality', label: 'Kiểm tra catalog', keywords: 'chất lượng catalog quét dữ liệu ảnh vỡ thiếu phân loại mô tả ngắn thực phẩm hoa thiếu ảnh ảnh lệch tên mô tả trống pancake kiểm tra csv tồn kho giả biến thể giá 0 mô tả AI thống kê AI tư vấn' },
+      { k: 'catalogQuality', label: 'Kiểm tra catalog', keywords: 'dán danh sách sửa nhiều món thẻ dịp ẩn hiện hoàn tác chất lượng catalog quét dữ liệu ảnh vỡ thiếu phân loại mô tả ngắn thực phẩm hoa thiếu ảnh ảnh lệch tên mô tả trống pancake kiểm tra csv tồn kho giả biến thể giá 0 mô tả AI thống kê AI tư vấn' },
       { k: 'merchShelves', label: 'Xếp kệ', keywords: 'ghim món đầu kệ trang chủ bán chạy danh mục gợi ý hôm nay tubu chọn cho bạn sắp xếp nổi bật lối vào trống' },
       { k: 'refillPairs', label: 'Cặp Refill', keywords: 'refill túi can đổi chai ghép cặp mua lại món quen giỏ dung tích 10L' },
       { k: 'orders', label: 'Đơn hàng' },
@@ -140,6 +141,7 @@ const NAV_GROUPS: NavGroup<Tab>[] = [
     label: 'Đại lý và đối tác',
     items: [
       { k: 'dealers', label: 'Đại lý' },
+      { k: 'b2bInquiries', label: 'Quà doanh nghiệp', keywords: 'báo giá quà tặng doanh nghiệp b2b công ty hộp quà tết hoa sự kiện' },
       { k: 'dealerClaims', label: 'Thưởng đại lý' },
       { k: 'dealerAccounts', label: 'Đại lý & công nợ' },
       { k: 'dealerPrices', label: 'Lịch sử giá đại lý' },
@@ -181,9 +183,9 @@ export const TABS = NAV_GROUPS.flatMap((g) => g.items);
 export const DEFAULT_TAB: Tab = 'inbox';
 
 /** Mục menu dẫn sang trang riêng, không phải tab: nên không nằm trong `Tab`, `NAV_GROUPS` hay `STAFF_TABS` mà chỉ gắn vào menu của ADMIN (xem `adminNavGroups`). */
-type AdminPageKey = 'catalogWpImages' | 'ecoFacts' | 'searchTerms' | 'guide' | 'goLive' | 'stockReconcile' | 'restockPlan' | 'packingDesk' | 'shortLinks' | 'eventWheel' | 'wheelCampaign' | 'promoRoi' | 'campaignWatch';
+type AdminPageKey = 'catalogWpImages' | 'ecoFacts' | 'searchTerms' | 'guide' | 'goLive' | 'stockReconcile' | 'restockPlan' | 'packingDesk' | 'sellerLinks' | 'shortLinks' | 'eventWheel' | 'wheelCampaign' | 'promoRoi' | 'reminderPreview' | 'campaignWatch' | 'weeklyReport';
 type NavKey = Tab | AdminPageKey;
-const ADMIN_PAGE_KEYS: ReadonlySet<NavKey> = new Set<AdminPageKey>(['catalogWpImages', 'ecoFacts', 'searchTerms', 'guide', 'goLive', 'stockReconcile', 'restockPlan', 'packingDesk', 'shortLinks', 'eventWheel', 'wheelCampaign', 'promoRoi', 'campaignWatch']);
+const ADMIN_PAGE_KEYS: ReadonlySet<NavKey> = new Set<AdminPageKey>(['catalogWpImages', 'ecoFacts', 'searchTerms', 'guide', 'goLive', 'stockReconcile', 'restockPlan', 'packingDesk', 'sellerLinks', 'shortLinks', 'eventWheel', 'wheelCampaign', 'promoRoi', 'reminderPreview', 'campaignWatch', 'weeklyReport']);
 /** Trang riêng có API mở thêm cho một nhóm nhân viên (`@AllowStaff`): nhân viên có nhóm đó cũng thấy lối vào, miễn mục neo nằm trong menu của họ. */
 type AdminPageLink = NavItem<NavKey> & { staff?: StaffPermission };
 export const isTabKey = (k: NavKey): k is Tab => !ADMIN_PAGE_KEYS.has(k);
@@ -194,6 +196,14 @@ export const isTabKey = (k: NavKey): k is Tab => !ADMIN_PAGE_KEYS.has(k);
  * Cẩm nang có `staff: 'MARKETING'`: nhân viên nhóm đó soạn và gửi duyệt, chỉ ADMIN đăng.
  */
 const ADMIN_PAGE_LINKS: Partial<Record<Tab, AdminPageLink[]>> = {
+  growth: [
+    {
+      k: 'weeklyReport',
+      label: 'Báo cáo tuần',
+      href: '/admin/bao-cao-tuan',
+      keywords: 'báo cáo tuần tăng trưởng tuần này tuần trước khách từ đâu nguồn khách phễu rơi bài ra đơn tìm không ra chép tóm tắt',
+    },
+  ],
   catalogQuality: [
     {
       k: 'catalogWpImages',
@@ -241,6 +251,18 @@ const ADMIN_PAGE_LINKS: Partial<Record<Tab, AdminPageLink[]>> = {
       keywords: 'hiệu quả khuyến mãi roi lãi lỗ chi phí quà freeship miễn phí giao doanh thu tăng thêm vòng quay đơn 199k biên lãi giáng sinh tết',
     },
     {
+      k: 'reminderPreview',
+      label: 'Xem trước tin nhắc',
+      href: '/admin/xem-truoc-tin-nhac',
+      keywords: 'xem trước tin nhắc khách quay lại giỏ bỏ quên mua lại refill zalo zns báo giá món đã xem số khách nhận',
+    },
+    {
+      k: 'sellerLinks',
+      label: 'Link bán hàng',
+      href: '/admin/link-ban-hang',
+      keywords: 'link bán hàng gửi tay zalo nhóm khách quen facebook thẻ hộp hàng mã qr mẫu tin nguồn đơn kết quả theo link',
+    },
+    {
       k: 'shortLinks',
       label: 'Link rút gọn',
       href: '/admin/link-ngan',
@@ -285,6 +307,14 @@ const ADMIN_PAGE_LINKS: Partial<Record<Tab, AdminPageLink[]>> = {
     },
   ],
 };
+
+const SCREENS = [
+  ...TABS.map((t) => ({ key: t.k as string, label: t.label })),
+  ...Object.values(ADMIN_PAGE_LINKS).flatMap((links) => links.map((l) => ({ key: l.href?.split(/[/?#]/)[2] ?? l.k, label: l.label }))),
+  { key: 'pos', label: 'Màn thu ngân' },
+];
+/** Mọi màn quản trị được đếm lượt mở: tab theo khoá, trang riêng theo đoạn đường dẫn (`screenOfPath`). Hai lối vào cùng một trang chỉ tính một màn. */
+export const ADMIN_SCREENS: readonly { key: string; label: string }[] = SCREENS.filter((s, i) => SCREENS.findIndex((x) => x.key === s.key) === i);
 
 /** Menu theo quyền: chỉ mục `allowed` mở được; ADMIN (và nhân viên có nhóm `staff` của link) có thêm lối vào các trang riêng của `ADMIN_PAGE_LINKS` ngay sau mục neo. */
 export function adminNavGroups(allowed: ReadonlySet<Tab>, isAdmin: boolean, perms: readonly string[] = []): NavGroup<NavKey>[] {

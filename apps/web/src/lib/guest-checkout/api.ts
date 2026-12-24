@@ -1,7 +1,8 @@
 import { syncServerClock } from '@tubutree/app-core/server-clock';
 import type { ContentTouch } from '@tubutree/app-core/content/content-touch';
-import type { CodSwitchResultDTO, GiftTrialSummaryDTO, GuestOrderLookupDTO, GuestOrderTrackDTO, GuestReorderDTO } from '@tubutree/shared-types';
+import type { CodSwitchResultDTO, FlowerOrderInput, GiftTrialSummaryDTO, GuestOrderLookupDTO, GuestOrderTrackDTO, GuestReorderDTO } from '@tubutree/shared-types';
 import { apiFetch } from '../client-api';
+import { sendWithFirstTouch } from '../entry-source';
 import type { BankQrDTO, QuoteShipment } from '../shop-client';
 import { guestDeviceId } from './keys';
 
@@ -29,6 +30,7 @@ export interface GuestQuote {
   shipments?: QuoteShipment[];
   /** Lý do từng cách trả tiền đang khoá (COD trên trần, gian hàng không nhận COD…). */
   blockedPaymentMethods: Partial<Record<'COD' | 'BANK_TRANSFER', string>>;
+  loginRequired?: boolean;
   codMax: number;
   subtotal: number;
   discount: number;
@@ -51,6 +53,8 @@ export interface GuestQuote {
     isFlash?: boolean;
     quantity: number;
     total: number;
+    /** Dòng hoa theo gian hàng thật ở máy chủ (như `CartLine.flowerLine`): form hiện ô giao hoa. */
+    flowerLine?: boolean;
   }[];
 }
 
@@ -68,6 +72,8 @@ export interface GuestPlaceBody {
   affiliateLinkCode?: string;
   /** Bài/video Cẩm nang khách chạm gần nhất (7 ngày): máy chủ đóng dấu nguồn lên đơn. */
   contentSource?: ContentTouch;
+  /** Thiệp, người nhận, ngày và khung giờ giao hoa: chỉ gửi khi giỏ có hoa (máy chủ từ chối nếu đơn không có kiện hoa). */
+  flower?: FlowerOrderInput;
   trackingKey: string;
   website?: string;
   fillMs: number;
@@ -107,18 +113,37 @@ export interface GuestCartQuote {
   shipTo?: { ward: string; province: string } | null;
   /** Giỏ có Thực phẩm/Hoa mà địa chỉ gần nhất ngoài TP.HCM: không có phí giao, đây là lý do để trang giỏ nói rõ. */
   zoneHint?: { code: string; zones: string[]; message: string };
+  /** Phí giao và tổng ước tính khi chưa có địa chỉ; null khi nơi giao bị từ chối. API cũ không trả: undefined. */
+  shippingEstimate?: number | null;
+  totalEstimate?: number | null;
+  blockedPaymentMethods?: Partial<Record<'COD' | 'BANK_TRANSFER', string>>;
+  /** Chưa đăng nhập thì không còn cách trả tiền nào cho đơn này. */
+  loginRequired?: boolean;
 }
 
-export const guestCartQuote = (lines: readonly GuestLineInput[]) =>
-  apiFetch<GuestCartQuote>('/checkout/guest/quote', { method: 'POST', body: { lines }, auth: false, headers: deviceHeader() });
+/** Nơi giao khách đang chọn dở (chưa có số nhà, chưa chắc có phường). */
+export interface GuestAreaInput {
+  province: string;
+  provinceCode: string;
+  ward: string;
+  wardCode: string;
+}
+
+/** Báo giá khi biểu mẫu chưa đủ địa chỉ; máy chủ không lưu `area`. */
+export const guestEarlyQuote = (body: { lines: readonly GuestLineInput[]; area?: GuestAreaInput }) =>
+  apiFetch<GuestCartQuote>('/checkout/guest/quote', { method: 'POST', body, auth: false, headers: deviceHeader() });
+
+export const guestCartQuote = (lines: readonly GuestLineInput[]) => guestEarlyQuote({ lines });
 
 export const guestPlaceOrder = (body: GuestPlaceBody, idempotencyKey: string) =>
-  apiFetch<GuestPlaced>('/checkout/guest/orders', {
-    method: 'POST',
-    body,
-    auth: false,
-    headers: { ...deviceHeader(), 'Idempotency-Key': idempotencyKey },
-  });
+  sendWithFirstTouch(body, (sent) =>
+    apiFetch<GuestPlaced>('/checkout/guest/orders', {
+      method: 'POST',
+      body: sent,
+      auth: false,
+      headers: { ...deviceHeader(), 'Idempotency-Key': idempotencyKey },
+    }),
+  );
 
 export const guestTrackOrder = (code: string, key: string) =>
   apiFetch<GuestTrackedOrder>(`/checkout/guest/orders/${encodeURIComponent(code)}`, {

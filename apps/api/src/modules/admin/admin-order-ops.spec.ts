@@ -174,6 +174,7 @@ describe('AdminService.listOrders — dòng đơn cho màn vận hành', () => {
       guestPhone: '0901234567',
       guestTokenHash: 'tokenhash',
       guestIpHash: 'iphash',
+      firstTouchSource: 'card-2612',
       items: [],
       customerRefunds: [],
       user: { id: 'u1', phone: null, fullName: null, zaloId: 'guest_h_x' },
@@ -214,6 +215,8 @@ describe('AdminService.listOrders — dòng đơn cho màn vận hành', () => {
   it('ADMIN: nguồn khách, hạn chuyển khoản (TTL 24 giờ), lý do huỷ; không trả băm khoá theo dõi/IP, không trả zaloId', async () => {
     const [o1, o2] = await list(ADMIN);
     expect(o1!.guestSource).toBe('guest');
+    // Đơn cũ không có cột nguồn: null, màn đơn không hiện dòng nguồn.
+    expect([o1!.entrySourceLabel, o2!.entrySourceLabel]).toEqual(['Thẻ hộp hàng 2612', null]);
     expect(o1!.paymentDeadline).toBe('2026-11-19T01:00:00.000Z');
     expect(o1!.guestPhone).toBe('0901234567');
     expect(o1).not.toHaveProperty('guestTokenHash');
@@ -245,15 +248,34 @@ describe('AdminService.orderOpsCounts — KPI đầu tab Đơn hàng', () => {
   const run = async (f: Record<string, unknown>, viewer: object = ADMIN) => {
     const count = jest.fn().mockResolvedValueOnce(9).mockResolvedValueOnce(4).mockResolvedValueOnce(3).mockResolvedValueOnce(1).mockResolvedValueOnce(6);
     const $queryRaw = jest.fn().mockResolvedValue([{ id: 'c1' }]);
-    const prisma = { order: { count }, storefront: { findFirst: jest.fn(), findMany: jest.fn() }, $queryRaw };
+    const groupBy = jest.fn().mockResolvedValue([
+      { firstTouchSource: null, _count: { id: 7 } },
+      { firstTouchSource: 'card-2612', _count: { id: 2 } },
+    ]);
+    const prisma = { order: { count, groupBy }, storefront: { findFirst: jest.fn(), findMany: jest.fn() }, $queryRaw };
     const now = new Date('2026-11-19T12:00:00Z');
     const r = await mkAdmin(prisma, 24).orderOpsCounts(f as never, viewer as never, now);
-    return { r, where: (i: number) => count.mock.calls[i][0].where, $queryRaw };
+    return { r, where: (i: number) => count.mock.calls[i][0].where, $queryRaw, groupBy };
   };
+
+  it('số đơn theo nguồn: giữ trạng thái và ô vãng lai đang chọn, bỏ chính bộ lọc nguồn; các ô KPI khác vẫn theo nguồn', async () => {
+    const { r, where, groupBy } = await run({ entrySource: 'shopee', guest: 'web', status: 'CONFIRMED' });
+    expect(groupBy.mock.calls[0][0]).toMatchObject({ by: ['firstTouchSource'], where: { AND: [{ status: 'CONFIRMED' }, GUEST_WEB_ORDER_WHERE] } });
+    expect(where(0)).toEqual({ AND: [{ status: 'CONFIRMED' }, GUEST_WEB_ORDER_WHERE, { firstTouchSource: 'shopee' }] });
+    expect(r.entrySources).toEqual([
+      { value: '_none', label: 'Không rõ nguồn', count: 7 },
+      { value: 'card-2612', label: 'Thẻ hộp hàng 2612', count: 2 },
+    ]);
+  });
+
+  it('lọc _none: đơn không có nguồn (kể cả đơn đặt trước khi có cột)', async () => {
+    const { where } = await run({ entrySource: '_none' });
+    expect(where(0)).toEqual({ AND: [GUEST_WEB_ORDER_WHERE, { firstTouchSource: null }] });
+  });
 
   it('trả 5 số + TTL; mỗi số đúng where của ô đó', async () => {
     const { r, where, $queryRaw } = await run({});
-    expect(r).toEqual({ guestWeb: 9, guestWebUnmerged: 4, bankTransferPending: 3, bankTransferOverdue: 1, overdueCancelled: 6, overdueCancelledCapped: false, ttlHours: 24, flashOrders: null });
+    expect(r).toEqual({ guestWeb: 9, guestWebUnmerged: 4, bankTransferPending: 3, bankTransferOverdue: 1, overdueCancelled: 6, overdueCancelledCapped: false, ttlHours: 24, flashOrders: null, entrySources: expect.any(Array) });
     expect(where(0)).toEqual(GUEST_WEB_ORDER_WHERE);
     expect(where(1)).toEqual({ AND: [GUEST_WEB_ORDER_WHERE, { user: { phone: null, zaloId: { startsWith: 'guest_' } } }] });
     expect(where(2)).toEqual({ AND: [{}, BANK_TRANSFER_TO_CONFIRM_WHERE] });
@@ -283,7 +305,7 @@ describe('AdminService.orderOpsCounts — KPI đầu tab Đơn hàng', () => {
   it('tập id tự huỷ quá hạn chạm trần: ô báo overdueCancelledCapped để web ghi "20.000+", và ghi cảnh báo vận hành', async () => {
     const count = jest.fn().mockResolvedValue(OVERDUE_CANCELLED_ID_CAP);
     const rows = Array.from({ length: OVERDUE_CANCELLED_ID_CAP + 1 }, (_, i) => ({ id: `o${i}` }));
-    const prisma = { order: { count }, storefront: { findFirst: jest.fn() }, $queryRaw: jest.fn().mockResolvedValue(rows) };
+    const prisma = { order: { count, groupBy: jest.fn().mockResolvedValue([]) }, storefront: { findFirst: jest.fn() }, $queryRaw: jest.fn().mockResolvedValue(rows) };
     const admin = mkAdmin(prisma, 24);
     const warn = jest.spyOn((admin as unknown as { logger: { warn: (m: string) => void } }).logger, 'warn').mockImplementation(() => undefined);
     const r = await admin.orderOpsCounts({ from: '2026-01-01' }, ADMIN as never, new Date('2026-11-19T12:00:00Z'));
@@ -294,7 +316,7 @@ describe('AdminService.orderOpsCounts — KPI đầu tab Đơn hàng', () => {
 
   it('TTL cấu hình 48 giờ: mốc quá hạn lùi 48 giờ và trả về để web ghi đúng nhãn', async () => {
     const count = jest.fn().mockResolvedValue(0);
-    const prisma = { order: { count }, storefront: { findFirst: jest.fn() }, $queryRaw: jest.fn().mockResolvedValue([]) };
+    const prisma = { order: { count, groupBy: jest.fn().mockResolvedValue([]) }, storefront: { findFirst: jest.fn() }, $queryRaw: jest.fn().mockResolvedValue([]) };
     const r = await mkAdmin(prisma, 48).orderOpsCounts({}, ADMIN as never, new Date('2026-11-19T12:00:00Z'));
     expect(r.ttlHours).toBe(48);
     expect(count.mock.calls[3][0].where.AND[2]).toEqual({ createdAt: { lt: new Date('2026-11-17T12:00:00Z') }, autoCancelBlockedAt: null });
@@ -310,6 +332,22 @@ describe('Controller + DTO — guest và hàng đợi tự huỷ quá hạn', ()
       expect(await errs(cls, { guest: 'zalo' })).toEqual(['guest']);
       expect(await errs(cls, { queue: 'overdue' })).toEqual(['queue']);
     }
+  });
+
+  it('entrySource nhận mã nguồn hoặc _none, chặn giá trị lạ (danh sách, CSV, số đếm)', async () => {
+    for (const cls of [ListOrdersQuery, ExportOrdersQuery, OrderStatusCountsQuery, OrderOpsCountsQuery]) {
+      for (const ok of ['shopee', 'card-2612', '_none']) expect(await errs(cls, { entrySource: ok })).toEqual([]);
+      for (const bad of ['', '_all', "a' OR 1=1", 'a\u0000', 'x'.repeat(41), ['shopee', 'fb'], { not: null }]) {
+        expect(await errs(cls, { entrySource: bad })).toEqual(['entrySource']);
+      }
+    }
+  });
+
+  it('GET orders chuyển entrySource xuống listOrders', async () => {
+    const listOrders = jest.fn().mockResolvedValue({});
+    const ctl = new AdminController({ listOrders } as never, {} as never);
+    await ctl.orders(Object.assign(new ListOrdersQuery(), { entrySource: '_none' }), { sub: 'a', role: 'ADMIN' } as never);
+    expect(listOrders.mock.calls[0][10]).toEqual(expect.objectContaining({ entrySource: '_none' }));
   });
 
   it('GET orders chuyển guest xuống listOrders', async () => {
@@ -338,7 +376,7 @@ describe('Bộ lọc "Đơn Giờ vàng" (W289, cờ admin.orders_flash_filter_e
   const mkPrisma = () => {
     const findMany = jest.fn().mockResolvedValue([]);
     const count = jest.fn().mockResolvedValue(0);
-    return { findMany, count, prisma: { order: { findMany, count }, storefront: { findFirst: jest.fn() }, $queryRaw: jest.fn().mockResolvedValue([]) } };
+    return { findMany, count, prisma: { order: { findMany, count, groupBy: jest.fn().mockResolvedValue([]) }, storefront: { findFirst: jest.fn() }, $queryRaw: jest.fn().mockResolvedValue([]) } };
   };
 
   it('where: đơn có ít nhất một dòng mang flashSaleItemId, ghép AND với bộ lọc khác', () => {

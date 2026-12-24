@@ -1,12 +1,12 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { fetchProducts } from '@tubutree/app-core/api/catalog';
 import { getPublicConfig } from '@tubutree/app-core/api/config';
 import { zoneTabsOf } from '@tubutree/app-core/zone-switcher';
-import { FLOWER_BADGE_TEXT, FLOWER_OCCASIONS, FLOWER_STOREFRONT_SLUG, FLOWER_ZONE_PATH, type FlowerOccasionKey } from '@tubutree/app-core/flower-zone';
+import { FLOWER_BADGE_TEXT, FLOWER_OCCASIONS, FLOWER_STOREFRONT_SLUG, FLOWER_ZONE_PATH } from '@tubutree/app-core/flower-zone';
 import { collectionPageJsonLd, flowerFilterLabel, flowerFilterQuery, isFiltered, parseFlowerFilter, type SearchParamsLike } from '@tubutree/app-core/zone-filters';
 import { countFlowerSubs, filterByFlowerSub } from '@tubutree/app-core/zone-subcategories';
 import { createServerHttp } from '@/lib/core-http-server';
+import { countFlowerOccasion, hasOccasionPage } from '@/lib/flower-occasions';
 import { staticPageMetadata } from '@/lib/page-seo';
 import { jsonLdScript } from '@/lib/product-seo';
 import { SITE_URL } from '@/lib/site';
@@ -46,17 +46,19 @@ export default async function FlowerZonePage({ searchParams }: Props) {
   const http = createServerHttp({ revalidate });
   const config = await getPublicConfig(http).catch(() => undefined);
   if (config?.flowerZoneEnabled !== true) notFound();
-  const [base, availableOccasions] = await Promise.all([
-    fetchWholeZoneCatalog(http, { storefront: FLOWER_STOREFRONT_SLUG, ...flowerFilterQuery(filter) }),
-    // Mỗi dịp hỏi riêng "còn món đang bán gắn thẻ này không" (inStock do máy chủ lọc, chỉ cần 1 món), chạy song song với danh sách chính.
-    Promise.all(
-      FLOWER_OCCASIONS.map(async (o) => {
-        const r = await fetchProducts(http, { storefront: FLOWER_STOREFRONT_SLUG, limit: 1, inStock: 'true', ...flowerFilterQuery({ occasion: o.key, band: null, kind: null }) }).catch(() => undefined);
-        return r && r.data.length > 0 ? o.key : null;
-      }),
-    ).then((keys) => keys.filter((k): k is FlowerOccasionKey => k !== null)),
+  const query = flowerFilterQuery(filter);
+  const narrowed = Object.keys(query).length > 0;
+  const [base, wholeZone, occasionCounts] = await Promise.all([
+    fetchWholeZoneCatalog(http, { storefront: FLOWER_STOREFRONT_SLUG, ...query }),
+    // Loại hoa mới hiện theo mức phân loại của cả khu, nên khi lọc dịp hay giá cần thêm danh mục đầy đủ (cùng cache với trang gốc).
+    narrowed ? fetchWholeZoneCatalog(http, { storefront: FLOWER_STOREFRONT_SLUG }) : undefined,
+    // Mỗi dịp hỏi riêng số món đang bán (inStock do máy chủ lọc, chỉ cần 1 món), chạy song song với danh sách chính.
+    Promise.all(FLOWER_OCCASIONS.map((o) => countFlowerOccasion(http, o.key).catch(() => 0))),
   ]);
-  const counts = countFlowerSubs(base);
+  const occasionsWhere = (ok: (n: number) => boolean) => FLOWER_OCCASIONS.filter((_, i) => ok(occasionCounts[i]!)).map((o) => o.key);
+  const availableOccasions = occasionsWhere((n) => n > 0);
+  const occasionPages = occasionsWhere(hasOccasionPage);
+  const counts = countFlowerSubs(base, wholeZone);
   const matched = filterByFlowerSub(base, filter.kind);
   const { slice: products, page: pageNo, pages } = sliceZonePage(matched, wanted, FLOWER_PAGE_SIZE);
   const total = matched.length;
@@ -64,7 +66,7 @@ export default async function FlowerZonePage({ searchParams }: Props) {
   return (
     <>
       {ld && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(ld) }} />}
-      <FlowerZoneView products={products} zoneTabs={zoneTabsOf(config)} filter={filter} total={total} page={pageNo} pages={pages} counts={counts} availableOccasions={availableOccasions} concierge={config.aiConciergeEnabled === true} />
+      <FlowerZoneView products={products} zoneTabs={zoneTabsOf(config)} filter={filter} total={total} page={pageNo} pages={pages} counts={counts} availableOccasions={availableOccasions} occasionPages={occasionPages} concierge={config.aiConciergeEnabled === true} />
     </>
   );
 }

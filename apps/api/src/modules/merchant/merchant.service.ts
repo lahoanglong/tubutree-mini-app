@@ -10,6 +10,7 @@ import { paginated, skipTake } from '../../common/pagination';
 import { maskFullName, publicDisplayName } from '../../common/mask-name';
 import { maskPhoneOrNull } from '../../common/mask-pii';
 import { OrderStatusService, toHttpBadRequest } from '../orders/order-status.service';
+import { VISIBLE_TO_PARTNER_WHERE } from '../orders/partner-prepaid';
 import { assertManualStatusChange, manualOutcome } from '../orders/status-race';
 import {
   normalizeSubdomain,
@@ -1088,6 +1089,8 @@ export class MerchantService {
    * CTV giữ cách cũ: đơn khách đặt qua gian hàng (khoá ngoại chốt lúc đặt, SELLER-5) để CTV theo dõi hoa hồng.
    *
    * OR rỗng = điều kiện luôn sai trong Prisma, nên gian hàng chưa có gì tự nhiên ra danh sách rỗng.
+   *
+   * Đơn gian hàng này tự giao mà khách chuyển khoản trước chưa trả thì ẩn; CTV có đơn qua gian hàng mình vẫn thấy.
    */
   private orderWhereOf(scope: MerchantOrderScope): Prisma.OrderWhereInput {
     const or: Prisma.OrderWhereInput[] = [];
@@ -1099,7 +1102,7 @@ export class MerchantService {
         items: { some: { variationId: l.variationId } },
       });
     }
-    return { OR: or };
+    return { OR: or, NOT: { ...VISIBLE_TO_PARTNER_WHERE.NOT, fulfillerStorefrontId: scope.storeId } };
   }
 
   private async resolveMerchantOrderFilter(userId: string): Promise<Prisma.OrderWhereInput> {

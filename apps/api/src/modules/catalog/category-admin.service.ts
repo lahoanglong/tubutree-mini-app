@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
-import { CATEGORY_PARENT_HAS_PRODUCTS } from '@tubutree/shared-types';
+import { CATEGORY_PARENT_HAS_PRODUCTS, isZoneCategory } from '@tubutree/shared-types';
 import { PrismaService } from '../../prisma/prisma.service';
 import { CatalogService } from './catalog.service';
 import {
@@ -39,6 +39,9 @@ interface TreeRow {
   parentId: string | null;
   sortOrder: number;
 }
+
+/** Gốc của khu đối tác (`ZONE_CATEGORY_TREE`) không hiện trong menu chung nên không chiếm chỗ của `CATEGORY_MAX_ROOTS`. */
+const zoneRootCount = (rows: readonly TreeRow[]): number => rows.filter((r) => r.parentId === null && isZoneCategory(r)).length;
 
 const TREE_SELECT = { id: true, name: true, slug: true, parentId: true, sortOrder: true } as const;
 const TREE_ORDER = [{ sortOrder: 'asc' }, { id: 'asc' }] as const;
@@ -91,7 +94,7 @@ export class CategoryAdminService {
         productCount: direct.get(r.id) ?? 0,
         totalCount: total.get(r.id) ?? 0,
       })),
-      limits: { maxRoots: CATEGORY_MAX_ROOTS, maxChildren: CATEGORY_MAX_CHILDREN },
+      limits: { maxRoots: CATEGORY_MAX_ROOTS + zoneRootCount(rows), maxChildren: CATEGORY_MAX_CHILDREN },
     };
   }
 
@@ -244,7 +247,7 @@ export class CategoryAdminService {
   /** `count` = số mục đang ở nhóm đích (gốc khi parentId null). */
   private assertRoom(rows: readonly TreeRow[], parentId: string | null, count: number): void {
     if (parentId === null) {
-      if (count >= CATEGORY_MAX_ROOTS) throw new BadRequestException(CATEGORY_MSG.rootsFull());
+      if (count >= CATEGORY_MAX_ROOTS + zoneRootCount(rows)) throw new BadRequestException(CATEGORY_MSG.rootsFull());
       return;
     }
     if (count >= CATEGORY_MAX_CHILDREN) {

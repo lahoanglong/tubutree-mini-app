@@ -41,6 +41,7 @@ function setup(current: ReturnType<typeof row> | null = row(), alive: string[] |
       ),
     },
     variation: { count: jest.fn().mockResolvedValue(sellableVariations) },
+    adminAuditLog: { create: jest.fn().mockResolvedValue({}) },
     $executeRaw: jest.fn().mockResolvedValue(1),
     $transaction: jest.fn(),
   };
@@ -192,11 +193,11 @@ describe('ProductAdminService — sửa sản phẩm', () => {
   it('ghi danh mục trong transaction giữ khoá cây, rồi mới kiểm và ghi', async () => {
     const order: string[] = [];
     const { svc, prisma } = setup();
-    prisma.$executeRaw.mockImplementation((async () => void order.push('lock')) as never);
+    prisma.$executeRaw.mockImplementation((async (sql: readonly string[]) => void order.push(sql.join('?').includes('FOR UPDATE') ? 'row-lock' : 'lock')) as never);
     prisma.category.findMany.mockImplementation((async ({ where }: { where: { children?: unknown } }) => (where.children ? [] : (order.push('check'), [{ id: 'c1' }]))) as never);
     prisma.product.update.mockImplementation((async ({ data }: { data: object }) => (order.push('write'), { ...row(), ...data })) as never);
     await svc.update('a1', 'p1', { categoryIds: ['c1'] });
-    expect(order).toEqual(['lock', 'check', 'write']);
+    expect(order).toEqual(['lock', 'row-lock', 'check', 'write']);
   });
 
   it('danh mục ma đã nằm trên sản phẩm (bị xoá từ trước) được bỏ khi lưu, không chặn mãi mãi', async () => {
@@ -303,6 +304,52 @@ describe('UpdateProductDto', () => {
     ['mô tả quá dài', { description: 'x'.repeat(6001) }],
     ['images null', { images: null }],
   ])('từ chối: %s', (_l, b) => expect(bad(b)).toBeGreaterThan(0));
+});
+
+describe('ProductAdminService — nhật ký sửa một sản phẩm', () => {
+  it('ghi ai sửa món nào, từng trường cũ và mới, cùng giao dịch với lệnh ghi', async () => {
+    const { svc, prisma } = setup();
+    await svc.update('a1', 'p1', { description: ' Mô tả mới ', isFeatured: true });
+    expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+    expect(prisma.adminAuditLog.create).toHaveBeenCalledWith({
+      data: {
+        actorId: 'a1',
+        action: 'PRODUCT_EDIT',
+        targetType: 'PRODUCT',
+        targetIds: ['p1'],
+        payload: { name: 'Tinh dầu sả', before: { description: 'Mô tả cũ', isFeatured: false }, after: { description: 'Mô tả mới', isFeatured: true } },
+      },
+    });
+  });
+
+  it('người khác vừa lưu xen giữa: giá trị cũ trong sổ là bản thật sự bị thay, đọc lại sau khi khoá dòng', async () => {
+    const { svc, prisma } = setup();
+    prisma.product.findUnique.mockResolvedValueOnce(row()).mockResolvedValue(row({ description: 'Bản người khác vừa lưu' }));
+    await svc.update('a1', 'p1', { description: 'Mô tả mới' });
+    expect(prisma.adminAuditLog.create.mock.calls[0][0].data.payload.before).toEqual({ description: 'Bản người khác vừa lưu' });
+  });
+
+  it('sổ không thành thì sửa cũng không thành: lỗi ghi sổ trả ra ngoài', async () => {
+    const { svc, prisma } = setup();
+    prisma.adminAuditLog.create.mockRejectedValue(new Error('sổ hỏng'));
+    await expect(svc.update('a1', 'p1', { isFeatured: true })).rejects.toThrow('sổ hỏng');
+  });
+
+  it('ảnh tải lên (base64) chỉ ghi dung lượng, không chép cả ảnh vào sổ; link ảnh giữ nguyên', async () => {
+    const { svc, prisma } = setup();
+    await svc.update('a1', 'p1', { images: [PNG, 'https://cdn.example.com/a.jpg'] });
+    const { payload } = prisma.adminAuditLog.create.mock.calls[0][0].data;
+    expect(payload.after.images).toEqual([`(ảnh tải lên, ${PNG.length} ký tự)`, 'https://cdn.example.com/a.jpg']);
+    expect(JSON.stringify(payload)).not.toContain('base64');
+  });
+
+  it('bấm Lưu mà không đổi gì: không ghi sổ; danh mục ghi đúng bản đã lưu', async () => {
+    const { svc, prisma } = setup(row({ categoryIds: ['c0'] }));
+    await svc.update('a1', 'p1', { isFeatured: false, description: 'Mô tả cũ' });
+    expect(prisma.adminAuditLog.create).not.toHaveBeenCalled();
+    await svc.update('a1', 'p1', { categoryIds: ['c1'] });
+    expect(prisma.adminAuditLog.create.mock.calls[0][0].data.payload).toMatchObject({ before: { categoryIds: ['c0'] }, after: { categoryIds: ['c1'] } });
+  });
 });
 
 describe('ProductAdminService — câu chuyện sản phẩm (storyConfig)', () => {

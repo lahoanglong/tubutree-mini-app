@@ -78,6 +78,12 @@ export function buildRefillEventBody(input: MssRefillEventInput, now: Date): Mss
   return { json, idempotencyKey: refillIdempotencyKey(input.dedupeKey), eventId };
 }
 
+/** Số của khách chặn tin sang MSS; null là số dùng được. Màn xem trước tin nhắc dùng chung với `forward`. */
+export function refillPhoneBlock(input: Pick<MssRefillEventInput, 'phone' | 'phoneVerified'>): 'no_phone' | 'unverified_phone' | null {
+  if (!input.phone) return 'no_phone';
+  return input.phoneVerified ? null : 'unverified_phone';
+}
+
 /**
  * Chuyển tin nhắc châm Refill sang MSS, sau cờ `mss.refill_zalo_enabled` (mặc định tắt). Gửi một lần, không outbox: tin trong app đã lưu
  * trước đó là kênh chính; MSS lỗi thì chỉ mất tin Zalo. Lỗi liền MSS_REFILL_FAILURES_TO_PAUSE lần thì ngưng gọi MSS_REFILL_PAUSE_MS. Không bao giờ ném.
@@ -98,8 +104,8 @@ export class MssRefillEventSender implements MssRefillEventPort {
     try {
       if ((await this.config.get<unknown>(MSS_REFILL_ZALO_KEY, false)) !== true) return 'flag_off';
       if (!this.client.isConfigured()) return 'not_configured';
-      if (!input.phone) return 'no_phone';
-      if (!input.phoneVerified) return 'unverified_phone';
+      const block = refillPhoneBlock(input);
+      if (block) return block;
       const body = buildRefillEventBody(input, new Date(this.clock()));
       if (!body) {
         this.logger.warn('Bỏ tin nhắc Refill sang MSS: thiếu hay sai dữ liệu bắt buộc');

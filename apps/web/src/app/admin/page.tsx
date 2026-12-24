@@ -34,6 +34,7 @@ import { vnTodayKey } from '@/lib/admin-reports';
 import type { WasteSeed } from '@/components/admin/waste-tab';
 import type { ExternalClaimsSeed } from '@/components/admin/external-claims-tab';
 import type { CommunityView } from '@/components/admin/community-moderation-tab';
+import { AdminScreenTracker } from '@/components/admin/admin-screen-tracker';
 import { lazyTab, Center } from './_tabs/shared';
 import {
   DEFAULT_TAB,
@@ -52,6 +53,7 @@ import {
 import type { ReturnsFilter } from './_tabs/returns-tab';
 import { readUrlState, queueSort, writeUrlState, NO_ORDERS_URL_EXTRAS } from './admin-url-state';
 
+const B2bInquiriesTab = lazyTab(() => import('@/components/admin/b2b-inquiries-tab').then((m) => m.B2bInquiriesTab));
 const DealerClaimsTab = lazyTab(() => import('@/components/admin/dealer-claims-tab').then((m) => m.DealerClaimsTab));
 const DealerAccountsTab = lazyTab(() => import('@/components/admin/dealer-accounts-tab').then((m) => m.DealerAccountsTab));
 const DealerPriceHistoryTab = lazyTab(() => import('@/components/admin/dealer-price-history-tab').then((m) => m.DealerPriceHistoryTab));
@@ -113,6 +115,7 @@ const AcademyTab = lazyTab(() => import('./_tabs/group-content').then((m) => m.A
 const TAB_VIEWS: Record<Exclude<Tab, 'inbox'>, { preload: () => Promise<unknown> }> = {
   dashboard: DashboardTab,
   dealers: DealersTab,
+  b2bInquiries: B2bInquiriesTab,
   dealerClaims: DealerClaimsTab,
   dealerAccounts: DealerAccountsTab,
   dealerPrices: DealerPriceHistoryTab,
@@ -259,19 +262,23 @@ export default function AdminPage() {
     setTab(t);
     if (anchor) window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}#${anchor}`);
   };
+  // Ba hàng đợi dưới đây bỏ `orderSeed` cũ: bộ lọc ngày hay ô tìm của lần mở trước mà còn thì danh sách thiếu đơn so với số trên thẻ.
   const openRecyclingQueue = () => {
+    setOrderSeed(null);
     setOrdersRecycling('attention');
     setOrdersPancake('');
     setTabState('orders');
     writeUrlState('orders', 'attention');
   };
   const openPancakeQueue = () => {
+    setOrderSeed(null);
     setOrdersRecycling('');
     setOrdersPancake('attention');
     setTabState('orders');
     writeUrlState('orders', '', 'attention');
   };
   const openUnsyncedQueue = () => {
+    setOrderSeed(null);
     setOrdersRecycling('');
     setOrdersPancake('unsynced');
     setTabState('orders');
@@ -401,6 +408,7 @@ export default function AdminPage() {
       merchantToSettle: 'merchantFulfilment',
       merchantPayoutsPending: 'merchantFulfilment',
       dealerApplications: 'dealers',
+      b2bInquiries: 'b2bInquiries',
       dealerClaims: 'dealerClaims',
       dealerClaimsToPay: 'dealerClaims',
       dealerCreditReported: 'dealerAccounts',
@@ -447,6 +455,7 @@ export default function AdminPage() {
     <main className="mx-auto max-w-7xl px-4 py-3 sm:py-6">
       {/* Nơi duy nhất giữ nhịp một phút cho hộp việc; các nơi khác chỉ đọc chung khoá. */}
       <OpsInboxPoller enabled={allowed.has('inbox')} />
+      <AdminScreenTracker screen={active} />
       <div className={`${isAdmin ? 'hidden sm:flex' : 'flex'} items-center justify-between gap-2`}>
         <h1 className="hidden min-w-0 truncate font-display text-lg font-semibold text-stone-900 sm:block sm:text-xl">Quản trị Tubu Tree</h1>
         {/* Điện thoại: bỏ tiêu đề; quản trị viên vào màn thu ngân từ mục "Tích điểm tại quầy" trong menu, nhân viên quầy giữ nút này. */}
@@ -474,6 +483,7 @@ export default function AdminPage() {
           {active === 'inbox' && <OpsInboxTab onOpen={openInbox} onOpenStat={openStat} onOpenHealth={() => setTab('opsHealth')} onOpenQuick={openQuick} isAdmin={isAdmin} />}
           {active === 'dashboard' && <DashboardTab onSelectTab={setTab} onOpenRecyclingQueue={openRecyclingQueue} onOpenPancakeQueue={openPancakeQueue} onOpenOrder={openOrderByCode} />}
           {active === 'dealers' && <DealersTab />}
+          {active === 'b2bInquiries' && <B2bInquiriesTab />}
           {active === 'dealerClaims' && <DealerClaimsTab canReview={isAdmin} />}
           {active === 'dealerAccounts' && <DealerAccountsTab isAdmin={isAdmin} />}
           {active === 'dealerPrices' && <DealerPriceHistoryTab />}

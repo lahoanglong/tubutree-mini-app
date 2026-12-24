@@ -29,6 +29,8 @@ export interface GuestCartQuoteState {
    * theo số lượng) để dòng không nháy về khung chờ; `undefined` = chưa có lần nào xong; lần đầu lỗi = `null` (mời chọn địa chỉ).
    */
   shipTo: GuestCartQuote['shipTo'];
+  /** Lần hỏi cho đúng các dòng hiện tại đã xong mà không có số dùng được (lỗi, số hỏng); false khi còn đang chờ. */
+  failed: boolean;
 }
 
 /** Báo giá của giỏ khách (`POST /checkout/guest/quote` không kèm địa chỉ) cho đúng các dòng đang có. */
@@ -57,5 +59,5 @@ export function useGuestCartQuote(lines: readonly GuestLineInput[], enabled: boo
     if (quote) setShipTo(quote.shipTo ?? null);
     else if (current && (q.isError || q.isSuccess)) setShipTo((prev) => (prev === undefined ? null : prev));
   }, [quote, current, q.isError, q.isSuccess]);
-  return { quote, shipTo };
+  return { quote, shipTo, failed: current && !quote && (q.isError || q.isSuccess) };
 }

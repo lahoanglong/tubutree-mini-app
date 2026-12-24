@@ -3,11 +3,12 @@ import { ForbiddenException, type ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { plainToInstance } from 'class-transformer';
 import { validateSync } from 'class-validator';
+import { ARTICLE_BODY_MAX } from '@tubutree/shared-types';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { ArticlesAdminController } from './articles-admin.controller';
 import { ArticleTopicsAdminController } from './article-topics-admin.controller';
 import { ArticlesController } from './articles.controller';
-import { ArticleAiDraftDto, ArticleClaimsCheckDto, CreateArticleDto, PublishArticleDto, UpdateArticleDto } from './dto/article.dto';
+import { ArticleAiDraftDto, ArticleClaimsCheckDto, ArticleQualityCheckDto, CreateArticleDto, PublishArticleDto, UpdateArticleDto } from './dto/article.dto';
 import { CreateArticleTopicDto, UpdateArticleTopicDto } from './dto/article-topic.dto';
 
 const guard = new RolesGuard(new Reflector());
@@ -34,7 +35,7 @@ const canEnter = (controller: new (...a: never[]) => object, handler: string, us
 };
 
 describe('Phân quyền /admin/articles', () => {
-  it.each(['list', 'get', 'create', 'update', 'submit', 'claimsCheck', 'aiDraft'])('%s: ADMIN và STAFF nhóm MARKETING vào được, nhóm khác và khách không', (h) => {
+  it.each(['list', 'get', 'create', 'update', 'submit', 'claimsCheck', 'qualityGate', 'qualityCheck', 'aiDraft', 'linkSuggestions'])('%s: ADMIN và STAFF nhóm MARKETING vào được, nhóm khác và khách không', (h) => {
     expect(canEnter(ArticlesAdminController, h, ADMIN)).toBe(true);
     expect(canEnter(ArticlesAdminController, h, MARKETING)).toBe(true);
     expect(canEnter(ArticlesAdminController, h, CSKH)).toBe(false);
@@ -113,6 +114,19 @@ describe('DTO bài viết', () => {
     expect(errs(PublishArticleDto, { warnAck: 'vi khuẩn' }).length).toBeGreaterThan(0);
   });
 
+  it('hẹn giờ: phải là ISO kèm múi giờ; thiếu múi giờ, chỉ có ngày, null hoặc sai khuôn đều bị chặn', () => {
+    for (const scheduledAt of ['2027-01-05T07:00:00+07:00', '2027-01-05T00:00:00.000Z']) expect(errs(PublishArticleDto, { scheduledAt })).toHaveLength(0);
+    for (const scheduledAt of ['2027-01-05T07:00', '2027-01-05T07:00:00', '2027-01-05', '2027-02-30T07:00:00Z', 'mai', null, 5]) expect(errs(PublishArticleDto, { scheduledAt }).length).toBeGreaterThan(0);
+  });
+
+  it('publish chuyển đủ giờ hẹn xuống dịch vụ; không gửi thì là undefined', () => {
+    const publish = jest.fn();
+    const c = new ArticlesAdminController({ publish } as never, {} as never, {} as never);
+    c.publish('a1', { scheduledAt: '2027-01-05T07:00:00+07:00', expectedUpdatedAt: 'v' }, 'admin-1');
+    c.publish('a1', {}, 'admin-1');
+    expect(publish.mock.calls).toEqual([['a1', 'admin-1', [], 'v', '2027-01-05T07:00:00+07:00'], ['a1', 'admin-1', [], undefined, undefined]]);
+  });
+
   it('đăng và sửa: expectedUpdatedAt tuỳ chọn, phải là ngày giờ ISO; sửa bài nhận thêm warnAck', () => {
     expect(errs(PublishArticleDto, { expectedUpdatedAt: '2026-11-30T15:00:00.000Z' })).toHaveLength(0);
     expect(errs(PublishArticleDto, { expectedUpdatedAt: 'hôm qua' }).length).toBeGreaterThan(0);
@@ -132,11 +146,30 @@ describe('DTO bài viết', () => {
     expect(errs(ArticleClaimsCheckDto, { ...ok, bylineName: 'Biên tập', expertName: null, expertTitle: 'Bác sĩ', sources: [{ label: 'WHO' }] })).toHaveLength(0);
     expect(errs(ArticleClaimsCheckDto, { ...ok, sources: [{ label: 'x'.repeat(121) }] }).length).toBeGreaterThan(0);
   });
+
+  it('kiểm chất lượng: nhận bài đang gõ dở, chặn thân quá dài và nguồn sai dạng', () => {
+    const ok = { slug: '', title: '', description: '', bodyHtml: '' };
+    expect(errs(ArticleQualityCheckDto, ok)).toHaveLength(0);
+    expect(errs(ArticleQualityCheckDto, { ...ok, id: 'a1', focusKeyword: null, faq: [{ q: '', a: '' }], sources: [{ label: '', url: 'chưa gõ xong' }] })).toHaveLength(0);
+    expect(errs(ArticleQualityCheckDto, { ...ok, bodyHtml: 'x'.repeat(ARTICLE_BODY_MAX + 1) }).length).toBeGreaterThan(0);
+    expect(errs(ArticleQualityCheckDto, { ...ok, sources: [{ label: 'WHO' }] }).length).toBeGreaterThan(0);
+    expect(errs(ArticleQualityCheckDto, { title: 'a' }).length).toBeGreaterThan(0);
+  });
 });
+
+const BRIEF = {
+  question: 'Rửa bình sữa bao lâu một lần?',
+  type: 'QUICK',
+  sources: [
+    { label: 'Bộ Y tế', url: 'https://moh.gov.vn/a', note: 'Rửa sau mỗi cữ.' },
+    { label: 'WHO', url: 'https://who.int/b' },
+  ],
+  ownFacts: [{ kind: 'STAFF', detail: 'Nhân viên khuyên phơi úp bình.' }],
+};
 
 describe('DTO AI soạn nháp', () => {
   const errs = (plain: object) => validateSync(plainToInstance(ArticleAiDraftDto, plain), { whitelist: true, forbidNonWhitelisted: true });
-  const ok = { focusKeyword: 'vệ sinh bình sữa', topicId: 'topic-me-va-be', productIds: ['p1'] };
+  const ok = { focusKeyword: 'vệ sinh bình sữa', topicId: 'topic-me-va-be', productIds: ['p1'], brief: BRIEF };
 
   it('từ khoá ≤ 120, chủ đề bắt buộc, 1–2 sản phẩm', () => {
     expect(errs(ok)).toHaveLength(0);

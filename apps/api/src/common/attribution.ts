@@ -46,6 +46,39 @@ function clientTouchTime(raw: unknown, now: Date): Date | null {
   return age > FIRST_TOUCH_MAX_AGE_MS ? null : at;
 }
 
+/**
+ * Ba cột chạm đầu của Order. Tài khoản đã có nguồn thì lấy trọn bộ của tài khoản (không trộn nguồn này với chiến dịch kia); chưa có, như
+ * mọi khách vãng lai, thì lấy lần chạm trình duyệt gửi kèm đơn. Vắng hay bẩn → cả ba null, không ném: số liệu lỗi không được chặn khách mua.
+ */
+export function orderFirstTouchColumns(
+  account: { firstTouchSource?: string | null; firstTouchCampaign?: string | null; firstTouchAt?: Date | null },
+  raw: unknown,
+  now: Date = new Date(),
+): { firstTouchSource: string | null; firstTouchCampaign: string | null; firstTouchAt: Date | null } {
+  if (account.firstTouchSource) {
+    return { firstTouchSource: account.firstTouchSource, firstTouchCampaign: account.firstTouchCampaign ?? null, firstTouchAt: account.firstTouchAt ?? null };
+  }
+  const t = sanitizeFirstTouch(raw, now);
+  return { firstTouchSource: t?.source ?? null, firstTouchCampaign: t?.campaign ?? null, firstTouchAt: t?.at ?? null };
+}
+
+/**
+ * Link người bán gửi tay (`utm_campaign=ban-<kênh>-<tên>`, tạo ở /admin/link-ban-hang). Bản web ở apps/web/src/lib/seller-link.ts: sửa một nơi
+ * phải sửa cả hai.
+ */
+export const SELLER_LINK_PATTERN = /^ban-(?:zalo|nhom|the|fb)-[a-z0-9][a-z0-9-]{0,29}$/;
+
+/** Đúng khuôn và không chứa dãy từ 9 chữ số (số điện thoại, kể cả ngăn bằng gạch). */
+export function isSellerLink(v: unknown): v is string {
+  return typeof v === 'string' && SELLER_LINK_PATTERN.test(v) && !/\d{9}/.test(v.replace(/-/g, ''));
+}
+
+/** Link gửi tay trình duyệt kèm trong `firstTouch.link` lúc đặt đơn. Độc lập với chạm đầu: khách cũ giữ nguồn cũ mà vẫn biết đơn này do link nào. */
+export function orderSellerLink(raw: unknown): string | null {
+  const link = raw !== null && typeof raw === 'object' ? (raw as Record<string, unknown>).link : null;
+  return isSellerLink(link) ? link : null;
+}
+
 /** Ba cột chạm đầu của User để ghép vào `data` của lệnh tạo; vắng hay bẩn → {}. */
 export function firstTouchColumns(
   raw: unknown,

@@ -1,5 +1,5 @@
 /** Khu Thực phẩm B2C "Giao bởi Chợ Deli": phần thuần nằm ở shared-types (API cũng dùng); đây là cửa vào cho Mini App và web, cùng spec ở food-zone.spec.ts. */
-import { FOOD_PARTNER_BADGE as FOOD_PARTNER_BADGE_TEXT } from '@tubutree/shared-types';
+import { FOOD_PARTNER_BADGE as FOOD_PARTNER_BADGE_TEXT, parseZoneDaysOff, type DaysOff } from '@tubutree/shared-types';
 
 export {
   b2bPackGrams,
@@ -25,6 +25,8 @@ export interface FoodZonePage {
   badge: string;
   /** Giờ chốt HH:MM giờ Việt Nam, hoặc null (không vẽ dải). */
   cutoff: string | null;
+  /** Ngày nghỉ giao của khu; không có khoá khi khu giao mọi ngày. */
+  daysOff?: DaysOff;
 }
 
 /**
@@ -41,5 +43,6 @@ export function foodZonePageOf(json: unknown): FoodZonePage | null {
   const card = cards.find((c): c is { key: string; slug: string } => !!c && typeof c === 'object' && (c as Record<string, unknown>).key === 'food' && typeof (c as Record<string, unknown>).slug === 'string' && (c as Record<string, unknown>).slug !== '');
   if (!card) return null;
   const cutoff = typeof o.zoneCutoff === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(o.zoneCutoff) ? o.zoneCutoff : null;
-  return { slug: card.slug, badge: typeof badge === 'string' && badge.trim() !== '' ? badge : FOOD_PARTNER_BADGE_TEXT, cutoff };
+  const daysOff = parseZoneDaysOff(o.zoneDaysOff).food;
+  return { slug: card.slug, badge: typeof badge === 'string' && badge.trim() !== '' ? badge : FOOD_PARTNER_BADGE_TEXT, cutoff, ...(daysOff ? { daysOff } : {}) };
 }

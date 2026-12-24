@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { CHODELI_CLEANING, CHODELI_FOOD, CHODELI_SUPPLIES } from './commerce/chodeli-goods.fixture';
 import { flowerOccasionTags } from '@tubutree/shared-types';
 import {
-  collectionPageJsonLd, flowerFilterHref, flowerFilterLabel, flowerFilterQuery, foodFilterHref, foodFilterQuery, isFiltered, parseFlowerFilter, parseFoodFilter,
+  collectionPageJsonLd, isFoodZoneLdItem, flowerFilterHref, flowerFilterLabel, flowerFilterQuery, foodFilterHref, foodFilterQuery, isFiltered, parseFlowerFilter, parseFoodFilter,
 } from './zone-filters';
 
 describe('parseFlowerFilter / parseFoodFilter', () => {
@@ -73,6 +74,31 @@ describe('collectionPageJsonLd', () => {
     const ld = collectionPageJsonLd({ siteUrl: 'https://x.vn', path: '/p', name: 'n', description: 'd', products: many }) as { '@graph': { numberOfItems?: number }[] };
     expect(ld['@graph'][1]!.numberOfItems).toBe(30);
   });
+});
+
+describe('collectionPageJsonLd: vệt breadcrumb và trần riêng', () => {
+  const many = Array.from({ length: 50 }, (_, i) => ({ slug: `s${i}`, name: `n${i}` }));
+  const base = { siteUrl: 'https://x.vn', path: '/p', name: 'n', description: 'd', products: many };
+  it('có `crumbs`: thêm BreadcrumbList URL tuyệt đối, CollectionPage trỏ tới nó', () => {
+    const g = (collectionPageJsonLd({ ...base, crumbs: [{ name: 'Trang chủ', path: '/' }, { name: 'n', path: '/p' }] }) as { '@graph': Record<string, unknown>[] })['@graph'];
+    expect(g.map((n) => n['@type'])).toEqual(['CollectionPage', 'ItemList', 'BreadcrumbList']);
+    expect(g[0]!.breadcrumb).toEqual({ '@id': g[2]!['@id'] });
+    expect(g[2]!.itemListElement).toEqual([
+      { '@type': 'ListItem', position: 1, name: 'Trang chủ', item: 'https://x.vn/' },
+      { '@type': 'ListItem', position: 2, name: 'n', item: 'https://x.vn/p' },
+    ]);
+  });
+  it('không `crumbs`: khu Hoa giữ nguyên, không khai breadcrumb; `maxItems` nâng trần', () => {
+    expect(JSON.stringify(collectionPageJsonLd(base))).not.toMatch(/breadcrumb/i);
+    const g = (collectionPageJsonLd({ ...base, maxItems: 48 }) as { '@graph': { numberOfItems?: number }[] })['@graph'];
+    expect(g[1]!.numberOfItems).toBe(48);
+  });
+});
+
+describe('isFoodZoneLdItem: món được khai trong ItemList của khu Thực phẩm', () => {
+  it.each([...CHODELI_CLEANING, ...CHODELI_SUPPLIES])('tẩy rửa, vật dụng: bỏ %s', (n) => expect(isFoodZoneLdItem(n)).toBe(false));
+  it.each(['Bia Tiger (Nâu) 330ml, 24 lon/thùng (Thùng)', 'Bia Heineken 0.0 250ml', 'Strongbow Lon Mix 3 mùi 330ml', 'Rượu vang đỏ Đà Lạt', 'RƯỢU nếp', 'Soju Jinro', 'Vang Đà Lạt 750ml', 'Bia Việt'.normalize('NFD')])('đồ có cồn: bỏ %s', (n) => expect(isFoodZoneLdItem(n)).toBe(false));
+  it.each([...CHODELI_FOOD, 'Chanh vàng (kg)', 'Bìa đậu hũ', 'Coca Chai 390ml', 'Men rượu 100g', 'Trà C2 (Chanh) 355ml'])('đồ ăn, nước ngọt: giữ %s', (n) => expect(isFoodZoneLdItem(n)).toBe(true));
 });
 
 describe('flowerOccasionTags (importer)', () => {
