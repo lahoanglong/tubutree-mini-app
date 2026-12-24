@@ -141,6 +141,7 @@ const mocks = vi.hoisted(() => ({
   inbox: vi.fn(),
   inboxExternal: null as Record<string, number> | null,
   inboxUncategorized: 0,
+  inboxToPack: 0,
   inboxUnlinked: null as { open: number; closed: number } | null,
   access: { role: 'STAFF', staffPermissions: [] as string[] },
   refundsCalls: 0,
@@ -241,6 +242,7 @@ vi.mock('@/lib/admin-client', async (importOriginal) => {
           { key: 'productsMissingImage', count: 4 },
           ...(mocks.inboxUnlinked ? [{ key: 'paymentUnlinked', count: mocks.inboxUnlinked.open }, { key: 'paymentUnlinkedClosed', count: mocks.inboxUnlinked.closed }] : []),
           ...(mocks.inboxUncategorized ? [{ key: 'productsUncategorized', count: mocks.inboxUncategorized }] : []),
+          ...(mocks.inboxToPack ? [{ key: 'ordersToPack', count: mocks.inboxToPack, oldestAt: '2026-10-01T02:00:00.000Z', parts: { over24h: 4 } }] : []),
           ...(mocks.inboxExternal ? [{ key: 'externalPoints', count: Object.values(mocks.inboxExternal).reduce((a, b) => a + b, 0), parts: mocks.inboxExternal }] : []),
         ],
       };
@@ -477,6 +479,7 @@ beforeEach(() => {
   mocks.inbox.mockReset();
   mocks.inboxExternal = null;
   mocks.inboxUncategorized = 0;
+  mocks.inboxToPack = 0;
   mocks.inboxUnlinked = null;
   mocks.todayCalls = 0;
   mocks.guestCount = 7;
@@ -4955,6 +4958,38 @@ describe('admin/page: Hôm nay, đơn chuyển khoản, người dùng thật (R
     expect(container.textContent).not.toContain('Đang xem đơn lẻ chuyển khoản chưa nhận tiền');
   });
 
+  it('thẻ "Đơn cần đóng gói" mở tab Đơn hàng đúng hàng đợi, cũ nhất trước; chip "Cần đóng gói" đang bật và tắt được', async () => {
+    mocks.inboxToPack = 5;
+    const { container } = await mount();
+    click(container.querySelector('[data-inbox="ordersToPack"]')!);
+    await flush();
+    expect(window.location.search).toBe('?tab=orders&status=CONFIRMED&queue=to_pack');
+    expect(mocks.listOrders).toHaveBeenLastCalledWith(1, 'CONFIRMED', undefined, undefined, 20, undefined, undefined, undefined, undefined, { queue: 'to_pack', order: 'asc' });
+    expect(container.textContent).toContain('Đang xem đơn cần đóng gói, cũ nhất trước.');
+    const chip = [...container.querySelectorAll('button')].find((b) => b.textContent === 'Cần đóng gói (5)')!;
+    expect(chip.getAttribute('aria-pressed')).toBe('true');
+    click(chip);
+    await flush();
+    expect(window.location.search).toBe('?tab=orders');
+  });
+
+  it('390px: vào hàng đợi đóng gói từ thẻ Hôm nay thì có dòng giải thích và nút bỏ lọc, không nhắc chuyển khoản', async () => {
+    mocks.inboxToPack = 5;
+    window.matchMedia = vi.fn().mockImplementation((q: string) => ({ matches: q.includes('max-width'), media: q, addEventListener: vi.fn(), removeEventListener: vi.fn() })) as unknown as typeof window.matchMedia;
+    try {
+      const { container } = await mount();
+      click(container.querySelector('[data-inbox="ordersToPack"]')!);
+      await flush();
+      expect(container.textContent).toContain('Đang xem đơn cần đóng gói, cũ nhất trước.');
+      expect(container.textContent).not.toContain('Bỏ lọc chuyển khoản');
+      click([...container.querySelectorAll('button')].find((b) => b.textContent === 'Bỏ lọc đóng gói')!);
+      await flush();
+      expect(container.textContent).not.toContain('Đang xem đơn cần đóng gói');
+    } finally {
+      delete (window as { matchMedia?: unknown }).matchMedia;
+    }
+  });
+
   it('390px: vào hàng đợi chuyển khoản từ thẻ Hôm nay thì ngoài ngăn kéo vẫn có dòng giải thích và nút xem tất cả', async () => {
     const mm = vi.fn().mockImplementation((q: string) => ({ matches: q.includes('max-width'), media: q, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
     window.matchMedia = mm as unknown as typeof window.matchMedia;
@@ -5408,7 +5443,7 @@ describe('admin/page — 390px: hàng đợi và Gomdon nằm trong ngăn kéo "
       window.history.replaceState(null, '', '/admin?tab=orders&recycling=attention&invoice=pending&queue=bank_transfer_to_confirm');
       const { container } = await mount();
       expect(container.querySelector('[role="tablist"][aria-label="Lọc đơn thu kèm Gomdon"]')).toBeNull();
-      expect(container.querySelector('[role="group"][aria-label="Chờ nhận tiền chuyển khoản"]')).toBeNull();
+      expect(container.querySelector('[role="group"][aria-label="Cần đóng gói, chờ nhận tiền"]')).toBeNull();
       expect(container.querySelector('[role="group"][aria-label="Cần xử lý"]')).toBeNull();
       expect(container.querySelector('[role="tablist"][aria-label="Lọc đơn yêu cầu hoá đơn VAT"]')).toBeNull();
       expect([...container.querySelectorAll('button')].some((b) => b.textContent?.includes('Chưa lên Pancake'))).toBe(false);
@@ -5462,7 +5497,7 @@ describe('admin/page — đơn hàng: bộ lọc theo link, hồ sơ khách, xá
   const lastArgs = () => mocks.listOrders.mock.lastCall!;
   const group = (c: HTMLElement, label: string) => c.querySelector(`[role="group"][aria-label="${label}"]`)!;
   const chip = (c: HTMLElement, startsWith: string) =>
-    [...group(c, 'Chờ nhận tiền chuyển khoản').querySelectorAll('button')].find((b) => b.textContent?.startsWith(startsWith))!;
+    [...group(c, 'Cần đóng gói, chờ nhận tiền').querySelectorAll('button')].find((b) => b.textContent?.startsWith(startsWith))!;
   const tile = (c: HTMLElement, k: 'guest' | 'bankPending' | 'overdueCancelled') => c.querySelector<HTMLButtonElement>(`[data-ops-tile="${k}"]`)!;
   const narrowScreen = () => {
     const mm = vi.fn().mockImplementation((q: string) => ({ matches: q.includes('max-width'), media: q, addEventListener: vi.fn(), removeEventListener: vi.fn() }));

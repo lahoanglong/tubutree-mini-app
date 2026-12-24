@@ -13,6 +13,7 @@ import {
   BANK_TRANSFER_TO_CONFIRM_WHERE,
   buildAdminOrderWhere,
   DEALER_TRANSFER_TO_CONFIRM_WHERE,
+  ORDER_TO_PACK_WHERE,
   PAYMENT_UNLINKED_CLOSED_WHERE,
   PAYMENT_UNLINKED_OPEN_WHERE,
   pancakeUnsyncedWhere,
@@ -38,6 +39,7 @@ import {
 } from '../waste-exchange/core/waste-queue-filters';
 
 export type InboxKey =
+  | 'ordersToPack'
   | 'pancakeAttention'
   | 'pancakeUnsynced'
   | 'gomdonAttention'
@@ -107,6 +109,9 @@ interface CacheEntry<T> {
   expiresAt: number;
 }
 
+/** Đơn đặt quá chừng này mà chưa đóng gói là trễ. */
+const PACK_LATE_MS = 24 * 3_600_000;
+
 /** Ca chờ duyệt còn ý nghĩa: ngày làm việc từ hôm nay (giờ VN) trở đi. workDate là cột DATE lưu 00:00Z của ngày VN. */
 const PENDING_SHIFT_WHERE = (now: Date) => ({ status: 'PENDING' as const, workDate: { gte: new Date(vnDateKey(now)) } });
 
@@ -118,7 +123,7 @@ interface InboxDef {
   hoursLeft?: () => Promise<number | undefined>;
   /** Mốc của việc chờ lâu nhất (một findFirst sắp theo cột thời gian); chỉ hỏi khi `count` > 0. */
   oldest?: () => Promise<Date | null | undefined>;
-  /** Các phần cộng nên số trên thẻ, để màn đích mở đúng phần có việc; chỉ hỏi khi `count` > 0 và dùng chung truy vấn với `count`. */
+  /** Số chi tiết của thẻ (các phần cộng nên số trên thẻ, hoặc số đơn quá 24 giờ của `ordersToPack`); chỉ hỏi khi `count` > 0. */
   parts?: () => Promise<Record<string, number>>;
 }
 
@@ -181,6 +186,13 @@ export class OpsInboxService {
     let externalCache: ReturnType<typeof externalPointsAttentionParts> | undefined;
     const externalParts = () => (externalCache ??= externalPointsAttentionParts(p, now));
     return [
+      {
+        key: 'ordersToPack',
+        audience: ['KHO'],
+        count: () => p.order.count({ where: ORDER_TO_PACK_WHERE }),
+        oldest: async () => (await p.order.findFirst({ where: ORDER_TO_PACK_WHERE, orderBy: { createdAt: 'asc' }, select: { createdAt: true } }))?.createdAt,
+        parts: async () => ({ over24h: await p.order.count({ where: { AND: [ORDER_TO_PACK_WHERE, { createdAt: { lt: new Date(now.getTime() - PACK_LATE_MS) } }] } }) }),
+      },
       { key: 'pancakeAttention', audience: ['KHO'], count: () => p.order.count({ where: { pancakeAttentionAt: { not: null } } }) },
       { key: 'pancakeUnsynced', audience: ['KHO'], count: () => p.order.count({ where: pancakeUnsyncedWhere(now) }) },
       { key: 'gomdonAttention', audience: ['KHO'], count: () => p.order.count({ where: recyclingAttentionWhere() }) },

@@ -1,13 +1,19 @@
 'use client';
 
 import { hideBrokenImage } from '@tubutree/app-core/image-fallback';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Camera, ScanLine } from 'lucide-react';
+import { useRef, useState, type FormEvent } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { Camera, PackageCheck, ScanLine } from 'lucide-react';
 import { extractClaimCode } from '@tubutree/app-core/claim-code';
+import { useLockedMutation } from '@/components/game/use-locked-mutation';
 import { Button } from '@/components/mini/button';
 import { CLAIM_BARCODE_FORMATS } from '@/components/points/claim-scan-button';
+import { invalidateInbox, updateOrderStatus } from '@/lib/admin-client';
+import { actionErrorText } from '@/lib/admin-error-text';
 import { ApiError } from '@/lib/client-api';
 import { useCameraAvailable, useCameraScan } from '@/lib/code-scan';
+import { ORDER_STATUS_LABELS } from '@/lib/export-csv';
+import { ORDER_STATUS_LABEL as EXTERNAL_STATUS_LABELS } from '@/lib/external-claims';
 import { PackingPhotoError, listPackingPhotos, lookupPackingCode, uploadPackingPhoto, type PackingLookupResult, type PackingPhoto } from './packing-api';
 
 export const PACKING_COPY = {
@@ -21,6 +27,9 @@ export const PACKING_COPY = {
   disabled: 'Màn đóng gói đang tắt. Báo quản trị bật khi cần.',
   failed: 'Không tra được. Thử lại.',
   noCode: 'Không đọc được mã. Quét lại hoặc gõ tay.',
+  itemsTitle: 'Món trong đơn',
+  giftTag: 'Quà tặng',
+  packDone: 'Đã đóng gói',
   photosTitle: 'Ảnh đóng gói',
   photosAdd: 'Chụp ảnh',
   photosNote: 'Ảnh tự lưu vào đơn ngay sau khi chụp. Mỗi đơn tối đa 10 ảnh.',
@@ -36,7 +45,12 @@ export const PACKING_COPY = {
 const MAX_PHOTOS = 10;
 const KIND_LABEL: Record<'ORDER' | 'EXTERNAL_ORDER', string> = { ORDER: 'Đơn web Tubu', EXTERNAL_ORDER: 'Đơn sàn' };
 
+/** Máy chủ từ chối vì đơn đã đổi ở nơi khác: tra lại để màn hiện đúng trạng thái mới. */
+const STALE_ORDER_STATUSES: readonly number[] = [400, 404, 409];
+
 type Matched = Extract<PackingLookupResult, { result: 'MATCHED' }>;
+
+const statusLabel = (o: Matched) => (o.kind === 'ORDER' ? ORDER_STATUS_LABELS : EXTERNAL_STATUS_LABELS)[o.status] ?? o.status;
 type Phase = { kind: 'idle' } | { kind: 'loading' } | { kind: 'unmatched' } | { kind: 'disabled' } | { kind: 'failed' } | { kind: 'matched'; order: Matched };
 
 export function PackingDesk() {
@@ -49,12 +63,42 @@ export function PackingDesk() {
   const [photoMsg, setPhotoMsg] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
   // Đơn đang hiện: bài tải ảnh/danh sách về muộn của đơn trước không được chen vào đơn mới.
   const activeCode = useRef<string | null>(null);
+  const [packMsg, setPackMsg] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
+  const searchedValue = useRef('');
+  const inputRef = useRef<HTMLInputElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const cameraOk = useCameraAvailable();
+  const qc = useQueryClient();
+
+  const pack = useLockedMutation(
+    {
+      mutationFn: (code: string) => updateOrderStatus(code, 'PACKED'),
+      onSuccess: (_order, code) => {
+        void invalidateInbox(qc);
+        void qc.invalidateQueries({ queryKey: ['admin-orders'] });
+        if (activeCode.current !== code) return;
+        setPhase((p) => (p.kind === 'matched' ? { kind: 'matched', order: { ...p.order, status: 'PACKED', canPack: false, blockReason: null } } : p));
+        setPackMsg({ tone: 'ok', text: `Đã đóng gói đơn ${code}. Quét đơn tiếp theo.` });
+        setValue((v) => (v === searchedValue.current ? '' : v));
+        // Bàn có súng quét: con trỏ về lại ô mã để quét tiếp. Điện thoại thì không, vì bàn phím bật lên che màn hình.
+        if (window.matchMedia?.('(pointer: fine)').matches) inputRef.current?.focus();
+      },
+      onError: async (e, code) => {
+        if (activeCode.current !== code) return;
+        setPackMsg({ tone: 'error', text: actionErrorText(e) });
+        if (!(e instanceof ApiError) || !STALE_ORDER_STATUSES.includes(e.status)) return;
+        const fresh = await lookupPackingCode(code).catch(() => null);
+        if (fresh?.result === 'MATCHED' && activeCode.current === code) setPhase({ kind: 'matched', order: fresh });
+      },
+    },
+    (code) => code,
+  );
 
   async function search(raw: string) {
     const code = raw.trim();
     if (!code) return;
+    searchedValue.current = raw;
+    setPackMsg(null);
     setPhase({ kind: 'loading' });
     activeCode.current = null;
     setPhotos([]);
@@ -145,6 +189,7 @@ export function PackingDesk() {
         </label>
         <input
           id="packing-code"
+          ref={inputRef}
           value={value}
           onChange={(e) => setValue(e.target.value)}
           placeholder={PACKING_COPY.inputHint}
@@ -191,16 +236,46 @@ export function PackingDesk() {
           </div>
           <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-sm">
             <dt className="text-stone-600">Trạng thái</dt>
-            <dd className="font-medium">{phase.order.status}</dd>
+            <dd className="font-medium">{statusLabel(phase.order)}</dd>
             {phase.order.channel && (
               <>
                 <dt className="text-stone-600">Kênh</dt>
                 <dd className="font-medium">{phase.order.channel}</dd>
               </>
             )}
-            <dt className="text-stone-600">Số dòng hàng</dt>
-            <dd className="font-medium tabular-nums">{phase.order.itemCount ?? 'Chưa rõ'}</dd>
+            {!phase.order.items && (
+              <>
+                <dt className="text-stone-600">Số dòng hàng</dt>
+                <dd className="font-medium tabular-nums">{phase.order.itemCount ?? 'Chưa rõ'}</dd>
+              </>
+            )}
           </dl>
+
+          {phase.order.blockReason && (
+            <p role="alert" className="rounded-xl bg-danger-bg px-3 py-2 text-sm font-medium text-danger-fg">
+              {phase.order.blockReason}
+            </p>
+          )}
+
+          {phase.order.items && phase.order.items.length > 0 && (
+            <div className="border-t border-stone-200 pt-3">
+              <h2 className="text-sm font-semibold text-stone-800">
+                {PACKING_COPY.itemsTitle} ({phase.order.items.reduce((sum, i) => sum + i.quantity, 0)})
+              </h2>
+              <ul className="mt-1 divide-y divide-stone-100" data-packing-items>
+                {phase.order.items.map((i, n) => (
+                  <li key={n} className="flex items-start gap-3 py-2">
+                    <span className="min-w-[2.5rem] shrink-0 text-lg font-bold tabular-nums leading-6 text-stone-900">{i.quantity}×</span>
+                    <span className="min-w-0 flex-1 break-words text-base leading-6 text-stone-900">
+                      {i.name}
+                      {i.variant && <span className="block text-sm text-stone-600">{i.variant}</span>}
+                    </span>
+                    {i.gift && <span className="shrink-0 rounded-full bg-success-bg px-2 text-xs font-medium leading-6 text-success-fg">{PACKING_COPY.giftTag}</span>}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
 
           <div className="space-y-2 border-t border-stone-200 pt-3">
             <h2 className="text-sm font-semibold text-stone-800">{PACKING_COPY.photosTitle}</h2>
@@ -238,6 +313,30 @@ export function PackingDesk() {
             )}
             <p className="text-xs text-stone-600">{PACKING_COPY.photosNote}</p>
           </div>
+
+          {(phase.order.canPack || packMsg) && (
+            <div className="sticky bottom-0 z-10 -mx-4 -mb-4 space-y-2 rounded-b-2xl border-t border-stone-200 bg-white px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+              {packMsg && (
+                <p role={packMsg.tone === 'error' ? 'alert' : 'status'} className={`text-sm font-medium ${packMsg.tone === 'error' ? 'text-danger-fg' : 'text-success-fg'}`}>
+                  {packMsg.text}
+                </p>
+              )}
+              {phase.order.canPack && (
+                <Button
+                  fullWidth
+                  size="lg"
+                  icon={PackageCheck}
+                  loading={pack.isPending && pack.variables === phase.order.code}
+                  onPress={() => {
+                    setPackMsg(null);
+                    pack.mutate(phase.order.code);
+                  }}
+                >
+                  {PACKING_COPY.packDone}
+                </Button>
+              )}
+            </div>
+          )}
         </section>
       )}
     </div>

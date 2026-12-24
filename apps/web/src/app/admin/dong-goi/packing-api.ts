@@ -2,9 +2,28 @@ import { signedUploadEndpoint, signedUploadFields } from '@tubutree/app-core/rev
 import { apiFetch } from '@/lib/client-api';
 import { readAndCompressImage } from '@/lib/image-compress';
 
+export interface PackingItem {
+  name: string;
+  variant: string | null;
+  quantity: number;
+  gift: boolean;
+}
+
 export type PackingLookupResult =
   | { result: 'UNMATCHED' }
-  | { result: 'MATCHED'; kind: 'ORDER' | 'EXTERNAL_ORDER'; code: string; channel: string | null; status: string; itemCount: number | null; pancakeOrderId: string | null };
+  | {
+      result: 'MATCHED';
+      kind: 'ORDER' | 'EXTERNAL_ORDER';
+      code: string;
+      channel: string | null;
+      status: string;
+      itemCount: number | null;
+      pancakeOrderId: string | null;
+      /** null = đơn sàn (chỉ biết số dòng hàng). API cũ hơn web chưa trả ba trường này. */
+      items?: PackingItem[] | null;
+      canPack?: boolean;
+      blockReason?: string | null;
+    };
 
 /** GET /staff/packing/lookup (KHO, ADMIN; cờ `packing.photos_enabled` tắt thì 404). Chỉ đọc, không trả SĐT hay địa chỉ. */
 export const lookupPackingCode = (code: string): Promise<PackingLookupResult> =>

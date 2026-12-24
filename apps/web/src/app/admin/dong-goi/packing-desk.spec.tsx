@@ -59,6 +59,130 @@ describe('Quét đóng gói', () => {
     expect(r.container.textContent).toContain(PACKING_COPY.failed);
   });
 
+  it('trạng thái đơn hiện chữ tiếng Việt như màn Đơn hàng; đơn sàn hiện "Chưa giao xong" thay cho mã OPEN', async () => {
+    const web = await search('TB123', { body: { ...MATCHED, status: 'CONFIRMED' } });
+    expect(web.r.container.querySelector('[data-packing-order]')!.textContent).toContain('Đã xác nhận');
+    expect(web.r.container.textContent).not.toContain('CONFIRMED');
+    const ext = await search('SPX1', { body: { ...MATCHED, kind: 'EXTERNAL_ORDER', code: 'SPX1', channel: 'shopee', status: 'OPEN' } });
+    expect(ext.r.container.querySelector('[data-packing-order]')!.textContent).toContain('Chưa giao xong');
+    expect(ext.r.container.textContent).not.toContain('OPEN');
+  });
+
+  describe('món cần đóng và nút "Đã đóng gói"', () => {
+    const READY = {
+      ...MATCHED,
+      status: 'CONFIRMED',
+      canPack: true,
+      blockReason: null,
+      items: [
+        { name: 'Nước rửa chén bồ hòn', variant: 'Chai 500ml', quantity: 2, gift: false },
+        { name: 'Túi vải', variant: null, quantity: 1, gift: true },
+      ],
+    };
+    const packBtn = (r: Rendered) => byText(r.container, 'button', PACKING_COPY.packDone);
+    const puts = (f: { calls: { url: string; init?: RequestInit }[] }) => f.calls.filter((c) => c.init?.method === 'PUT');
+
+    async function open(status: Parameters<typeof mockFetch>[0][string], lookup: Parameters<typeof mockFetch>[0][string] = { body: READY }) {
+      const f = mockFetch({ '/staff/packing/lookup': lookup, '/staff/packing/photos': { body: [] }, '/status': status });
+      vi.stubGlobal('fetch', f.fn);
+      const r = render(<PackingPage />);
+      mounted.push(r);
+      await flush();
+      typeInto(r.container.querySelector('#packing-code'), 'TB123');
+      click(byText(r.container, 'button', PACKING_COPY.lookup));
+      await flush();
+      return { r, f };
+    }
+
+    it('quét xong hiện từng món kèm số lượng và tổng, quà có nhãn, nút nằm ngay đó', async () => {
+      const { r } = await open({ body: {} });
+      const rows = [...r.container.querySelectorAll('[data-packing-items] li')].map((li) => li.textContent);
+      expect(rows).toEqual(['2×Nước rửa chén bồ hònChai 500ml', '1×Túi vảiQuà tặng']);
+      expect(r.container.textContent).toContain('Món trong đơn (3)');
+      expect(packBtn(r)).not.toBeNull();
+    });
+
+    it('bấm hai lần liền: chỉ một lệnh PUT sang PACKED; xong thì báo đã đóng gói, mất nút, ô mã trống để quét đơn kế', async () => {
+      const { r, f } = await open({ body: { code: 'TB123', status: 'PACKED' } });
+      const b = packBtn(r);
+      click(b);
+      click(b);
+      await flush();
+      expect(puts(f)).toHaveLength(1);
+      expect(puts(f)[0]!.url).toContain('/admin/orders/TB123/status');
+      expect(JSON.parse(String(puts(f)[0]!.init?.body))).toEqual({ status: 'PACKED' });
+      expect(r.container.querySelector('[data-packing-order] [role="status"]')!.textContent).toContain('Đã đóng gói đơn TB123');
+      expect(packBtn(r)).toBeNull();
+      expect(r.container.querySelector<HTMLInputElement>('#packing-code')!.value).toBe('');
+    });
+
+    it('đơn không đóng gói được: hiện lý do máy chủ trả, không có nút', async () => {
+      const { r } = await open({ body: {} }, { body: { ...READY, status: 'CANCELLED', canPack: false, blockReason: 'Đơn TB123 đã huỷ: không soạn, không đóng gói.' } });
+      expect(r.container.querySelector('[data-packing-order] [role="alert"]')!.textContent).toContain('Đơn TB123 đã huỷ');
+      expect(packBtn(r)).toBeNull();
+    });
+
+    it('đơn vừa bị huỷ ở nơi khác (400): hiện lời máy chủ, tra lại đơn và bỏ nút', async () => {
+      let n = 0;
+      const { r } = await open({ status: 400, body: { message: 'Đơn đang ở «Đã huỷ», không chuyển sang «Đang đóng gói» được.' } }, () => {
+        n += 1;
+        return { body: n === 1 ? READY : { ...READY, status: 'CANCELLED', canPack: false, blockReason: 'Đơn TB123 đã huỷ.' } };
+      });
+      click(packBtn(r));
+      await flush(8);
+      expect(r.container.textContent).toContain('Đơn đang ở «Đã huỷ»');
+      expect(n).toBe(2);
+      expect(packBtn(r)).toBeNull();
+    });
+
+    it('mất mạng hoặc lỗi máy chủ: báo lỗi, nút còn đó và bấm lại được', async () => {
+      let n = 0;
+      const { r, f } = await open(() => ((n += 1) === 1 ? { status: 500, body: { message: 'x' } } : { body: { code: 'TB123', status: 'PACKED' } }));
+      click(packBtn(r));
+      await flush();
+      expect(r.container.querySelector('[data-packing-order] [role="alert"]')).not.toBeNull();
+      click(packBtn(r));
+      await flush();
+      expect(puts(f)).toHaveLength(2);
+      expect(r.container.textContent).toContain('Đã đóng gói đơn TB123');
+      expect(r.container.querySelector('[data-packing-order] [role="alert"]')).toBeNull();
+    });
+
+    it('quét đơn khác khi lệnh trước chưa xong: kết quả đơn trước không đè lên đơn đang xem', async () => {
+      const f = mockFetch({ '/staff/packing/photos': { body: [] } });
+      let finish: (r: Response) => void = () => undefined;
+      vi.stubGlobal('fetch', (url: string, init?: RequestInit) => {
+        const json = (b: unknown) => new Response(JSON.stringify(b), { status: 200, headers: { 'Content-Type': 'application/json' } });
+        if (init?.method === 'PUT') return new Promise<Response>((res) => (finish = res));
+        if (url.includes('/lookup')) return Promise.resolve(json(url.includes('TB999') ? { ...READY, code: 'TB999' } : READY));
+        return f.fn(url, init);
+      });
+      const r = render(<PackingPage />);
+      mounted.push(r);
+      await flush();
+      const go = async (code: string) => {
+        typeInto(r.container.querySelector('#packing-code'), code);
+        click(byText(r.container, 'button', PACKING_COPY.lookup));
+        await flush();
+      };
+      await go('TB123');
+      click(packBtn(r));
+      await go('TB999');
+      finish(new Response(JSON.stringify({ code: 'TB123', status: 'PACKED' }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+      await flush();
+      const card = r.container.querySelector('[data-packing-order]')!;
+      expect(card.textContent).toContain('TB999');
+      expect(card.textContent).not.toContain('Đã đóng gói đơn');
+      expect(packBtn(r)).not.toBeNull();
+    });
+
+    it('API cũ chưa trả món và quyền đóng gói: vẫn hiện số dòng hàng, không có nút', async () => {
+      const { r } = await open({ body: {} }, { body: { ...MATCHED, status: 'CONFIRMED' } });
+      expect(r.container.querySelector('[data-packing-order]')!.textContent).toContain('Số dòng hàng');
+      expect(packBtn(r)).toBeNull();
+    });
+  });
+
   describe('ảnh đóng gói (lưu thật)', () => {
     const SIG = { enabled: true, cloudName: 'demo', apiKey: 'k', timestamp: 1, publicId: 'packing/t/TB123/abc', signature: 'sig', resourceType: 'image', overwrite: 'false', allowedFormats: 'jpg' };
     const SAVED = { id: 'P1', url: 'https://res.cloudinary.com/demo/image/upload/packing/t/TB123/abc.jpg', createdAt: '2026-12-13T01:00:00Z', mine: true };
