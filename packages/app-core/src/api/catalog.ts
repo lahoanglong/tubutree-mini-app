@@ -47,6 +47,8 @@ export interface ProductCard {
   preorder?: boolean;
   /** Ảnh đầu là ảnh sản phẩm tương đương: thẻ ghi "Hình minh hoạ". API chỉ gửi khoá khi đúng. */
   illustrative?: boolean;
+  /** Nhóm trong khu Thực phẩm hoặc Hoa ("gia-vi", "bo-hoa") theo danh mục đã gán; API chỉ gửi khoá khi món đã phân loại. */
+  zoneGroup?: string;
 }
 
 export interface VariationDetail {

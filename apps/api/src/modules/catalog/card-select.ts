@@ -31,6 +31,8 @@ export const CARD_SELECT = {
 /** Thẻ kèm phân loại đang bán (không có `dealerPrices` và cột nội bộ) theo thứ tự giá để chọn phân loại đại diện. */
 export const CARD_PRODUCT_SELECT = {
   ...CARD_SELECT,
+  /** Chỉ để đọc nhóm khu (`zoneGroupOf`); không đưa nguyên cột vào payload thẻ. */
+  categoryIds: true,
   variations: { where: PUBLIC_VARIATION_WHERE, orderBy: VARIATION_ORDER_BY, select: CARD_VARIATION_SELECT },
 } satisfies Prisma.ProductSelect;
 
