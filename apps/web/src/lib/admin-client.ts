@@ -2162,7 +2162,7 @@ export const setReviewVisibility = (id: string, isVisible: boolean, mediaKey?: s
   });
 
 /** Vì sao lần duyệt không cộng điểm (khớp PhotoRewardSkip ở API). */
-export type PhotoRewardSkip = 'NOT_ENROLLED' | 'NO_MEDIA' | 'ALREADY_REWARDED' | 'RETURNED' | 'DAILY_CAP' | 'ZERO';
+export type PhotoRewardSkip = 'GUEST' | 'NOT_ENROLLED' | 'NO_MEDIA' | 'ALREADY_REWARDED' | 'RETURNED' | 'DAILY_CAP' | 'ZERO';
 export interface ApproveReviewResult {
   ok: true;
   isVisible: true;

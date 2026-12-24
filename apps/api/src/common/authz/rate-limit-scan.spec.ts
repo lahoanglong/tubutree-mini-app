@@ -170,6 +170,7 @@ describe('quét giới hạn tốc độ route công khai', () => {
     expect(perMinute(find('POST /restock-alerts/guest'))).toBeLessThanOrEqual(6);
     expect(perMinute(find('POST /bundles/ai-gift-combo'))).toBeLessThanOrEqual(20);
     expect(perMinute(find('POST /checkout/guest/orders/:code/switch-to-cod'))).toBeLessThanOrEqual(10);
+    expect(perMinute(find('POST /checkout/guest/orders/:code/reviews'))).toBeLessThanOrEqual(10);
   });
 
   it('nhận báo cáo CSP và sự kiện phân tích công khai có trần riêng, không chỉ trần chung', () => {

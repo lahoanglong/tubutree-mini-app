@@ -877,6 +877,16 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Đơn giao từ giờ nhận tin "Đã giao" thường và tin mời đánh giá 48 giờ sau như cũ.',
   },
   {
+    key: 'reviews.guest_order_enabled',
+    group: 'reviews',
+    label: 'Khách đặt không đăng nhập đánh giá món ở trang theo dõi đơn',
+    description:
+      'Đơn đặt không đăng nhập đã giao thì trang theo dõi (/don/<mã>) có mục "Đánh giá món đã mua": mỗi món một đánh giá, gửi rồi không sửa được. Tên hiện dạng rút gọn (An N.), không cộng Điểm Xanh. Đánh giá chỉ có sao và chữ hiện ngay; có ảnh thì chờ duyệt ở tab Đánh giá. Chỉ có trên web.',
+    fallback: false,
+    onWarning: 'Khách có đường dẫn theo dõi đơn (hoặc mã đơn và số điện thoại) gửi được đánh giá mà không cần đăng nhập. Đánh giá đang hiện được tính vào số sao của sản phẩm, kể cả số sao Google đọc.',
+    offWarning: 'Mục đánh giá ẩn khỏi trang theo dõi. Đánh giá đã gửi vẫn giữ và vẫn duyệt được.',
+  },
+  {
     key: 'reviews.reminder_card_enabled',
     group: 'reviews',
     label: 'Thẻ nhắc "Đánh giá món đã mua" trong hộp thông báo',

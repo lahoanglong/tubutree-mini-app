@@ -1,4 +1,24 @@
-import { maskFullName, maskName, publicDisplayName } from './mask-name';
+import { guestReviewerName, maskFullName, maskName, publicDisplayName } from './mask-name';
+
+describe('guestReviewerName (đánh giá của khách chưa đăng nhập)', () => {
+  it.each([
+    ['NguyenVanAn', 'Khách Tubu'],
+    ['  nguyenvanan 🌸 ', 'Khách Tubu'],
+    ['NguyễnVănAn'.normalize('NFD'), 'Khách Tubu'],
+    ['abcdefghi', 'Khách Tubu'],
+    ['abcdefgh', 'abcdefgh'],
+    ['Phượnggg'.normalize('NFD'), 'Phượnggg'.normalize('NFD')],
+    ['Nguyễn Văn An', 'An N.'],
+    ['0912345678', 'Khách Tubu'],
+    [null, 'Khách Tubu'],
+  ])('%j → %s', (name, want) => {
+    expect(guestReviewerName(name)).toBe(want);
+  });
+
+  it('tên của người đã đăng nhập không đổi', () => {
+    expect(publicDisplayName('NguyenVanAn')).toBe('NguyenVanAn');
+  });
+});
 
 // Bảng ca dùng chung với đặc tả ở game/game-gift/game-season/merchant (viết trước khi gom, xanh trên
 // bản chép tay): hai hàm phải cho đúng kết quả của các bản cũ trên cùng một tập đầu vào.

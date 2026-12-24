@@ -137,7 +137,11 @@ describe('gộp phiên khách với dòng thu hồi ghép lô, rồi cron hết 
       }
       case 'REVIEW_DELETE': {
         const product = await deliveredOrderWithProduct(userId);
+        // Phiên khách không được thưởng đánh giá, nhưng sổ cũ còn khoản này: tạo lúc dòng mang zaloId thật rồi trả lại zaloId cũ.
+        const { zaloId } = await prisma.user.findUniqueOrThrow({ where: { id: userId } });
+        await prisma.user.update({ where: { id: userId }, data: { zaloId: `zalo_it_${randCode(10)}` } });
         const review = await reviews.create(userId, product.slug, { rating: 5 });
+        await prisma.user.update({ where: { id: userId }, data: { zaloId } });
         await reviews.remove(userId, 'USER', review.id);
         return;
       }
