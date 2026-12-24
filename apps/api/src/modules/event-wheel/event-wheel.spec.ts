@@ -125,9 +125,9 @@ describe('cờ và nhiệm vụ', () => {
     });
   });
 
-  it('tài khoản không có SĐT không nhận được lượt', async () => {
-    const { svc } = make(true, { user: { findUnique: jest.fn().mockResolvedValue({ phone: null, phoneVerifiedAt: null, zaloId: 'z', isBlocked: false }) } });
-    await expect(svc.startMission(event.slug, 'FOLLOW_SHOPEE_TUBUTREE', 'u1')).rejects.toThrow('số điện thoại');
+  it('phiên khách vãng lai không nhận được lượt', async () => {
+    const { svc } = make(true, { user: { findUnique: jest.fn().mockResolvedValue({ phone: null, phoneVerifiedAt: null, zaloId: 'guest_ab12', isBlocked: false }) } });
+    await expect(svc.startMission(event.slug, 'FOLLOW_SHOPEE_TUBUTREE', 'u1')).rejects.toThrow('đăng nhập bằng Zalo');
   });
 });
 
