@@ -495,6 +495,13 @@ export class OrderStatusService {
       return current;
     }
     await touchOrderMirror(order.id);
+    // Lúc đặt chưa báo gian hàng. Khách xác nhận trong Zalo thì ZaloCodService báo; admin xác nhận tay đi qua đây.
+    if (targetStatus === 'CONFIRMED' && isAwaitingZaloCod(order)) {
+      await notifyMerchantOwner(this.prisma, this.notifications, this.logger, order.id, 'MERCHANT_ORDER_NEW', {
+        order_code: order.code,
+        total: order.total.toLocaleString('vi-VN'),
+      });
+    }
     if (targetStatus === 'CANCELLED') {
       await this.wastePickupHooks?.onOrderCancelled(order.id).catch((err: unknown) => this.logger.error(`Hook thu kèm rác (huỷ) lỗi cho đơn ${order.code}: ${safeErrorText(err)}`));
     }
