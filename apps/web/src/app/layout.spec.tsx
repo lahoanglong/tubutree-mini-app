@@ -10,6 +10,7 @@ vi.mock('@/components/site-footer', () => ({ default: () => <footer data-testid=
 vi.mock('@/components/admin/portal-header', () => ({ default: () => <header data-testid="portal-header" /> }));
 vi.mock('@/components/hide-on-portals', () => ({ default: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
 vi.mock('@/components/bottom-nav', () => ({ default: () => <nav data-testid="bottom-nav" /> }));
+vi.mock('@/components/layout/mini-app-bar-boot', () => ({ MiniAppBarBoot: () => <script data-testid="mini-app-bar-boot" /> }));
 vi.mock('@/components/app-gates', () => ({ AppGates: () => <i data-testid="app-gates" /> }));
 vi.mock('@/components/storefront-tracker', () => ({ ReferralCapture: () => null }));
 
@@ -80,7 +81,9 @@ describe('RootLayout — thứ tự Tab và liên kết bỏ qua', () => {
   it('layout server chỉ dựng MỘT thành phần client (LayoutShell): mỗi thành phần client dựng thẳng từ layout thêm ~0,8 KB tham chiếu RSC vào HTML mọi trang (tubu-w10-01)', () => {
     const src = readFileSync(fileURLToPath(new URL('./layout.tsx', import.meta.url)), 'utf8');
     const used = [...src.matchAll(/<([A-Z][A-Za-z]*)\b/g)].map((m) => m[1]);
-    expect([...new Set(used)].sort()).toEqual(['LayoutShell', 'SiteFooter', 'Suspense', 'VitalsGate']);
+    expect([...new Set(used)].sort()).toEqual(['LayoutShell', 'MiniAppBarBoot', 'SiteFooter', 'Suspense', 'VitalsGate']);
+    const boot = readFileSync(fileURLToPath(new URL('../components/layout/mini-app-bar-boot.tsx', import.meta.url)), 'utf8');
+    expect(boot).not.toMatch(/['"]use client['"]/);
   });
 });
 
