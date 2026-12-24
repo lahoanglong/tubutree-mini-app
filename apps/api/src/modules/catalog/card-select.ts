@@ -1,6 +1,7 @@
 import type { Prisma } from '@prisma/client';
 import { PUBLIC_VARIATION_WHERE } from './price-hygiene';
 import { VARIATION_ORDER_BY } from './variation-order';
+import { publicProductThumb } from '../../common/public-image';
 
 export const CARD_VARIATION_SELECT = { id: true, sku: true, retailPrice: true, salePrice: true, stock: true } satisfies Prisma.VariationSelect;
 
@@ -62,4 +63,23 @@ export async function withCoverImages<T extends { id: string; thumbnail: string 
     for (const f of found) if (f.cover) cover.set(f.id, f.cover);
   }
   return rows.map((r) => ({ ...r, images: r.images ?? (cover.has(r.id) ? [cover.get(r.id)!] : []) }));
+}
+
+/**
+ * Ảnh thẻ theo id sản phẩm: `thumbnail`, thiếu thì ảnh đầu. Ảnh dự phòng đọc lỗi thì trả ảnh của các sản phẩm còn lại và gọi `onError`:
+ * danh sách Giờ vàng và giỏ hàng vẫn phải bán được khi chỉ thiếu ảnh.
+ */
+export async function productThumbs(
+  db: RawReader,
+  products: readonly { id: string; thumbnail: string | null }[],
+  onError: (err: unknown) => void,
+): Promise<Map<string, string | null>> {
+  const unique = [...new Map(products.map((p) => [p.id, { id: p.id, thumbnail: p.thumbnail }])).values()];
+  let rows: readonly { id: string; thumbnail: string | null; images?: readonly string[] }[] = unique;
+  try {
+    rows = await withCoverImages(db, unique);
+  } catch (err) {
+    onError(err);
+  }
+  return new Map(rows.map((r) => [r.id, publicProductThumb(r)]));
 }
