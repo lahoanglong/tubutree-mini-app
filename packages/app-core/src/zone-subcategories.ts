@@ -6,6 +6,7 @@
  * Thực phẩm: tiếng Việt đặt loại hàng ở đầu tên, chữ sau chỉ bổ nghĩa ("rau càng cua", "nấm đùi gà", "cá đối trứng"), nên từ khoá đứng
  * TRƯỚC NHẤT trong tên quyết định nhóm. Hàng đóng gói, gia vị, đồ uống và đồ gia dụng ("nước rửa chén hương chanh") bị loại trước khi đoán.
  */
+import { ZONE_CATEGORY_TREE } from '@tubutree/shared-types';
 
 export interface SubCategory<K extends string = string> {
   key: K;
@@ -86,22 +87,58 @@ export function classifyFlowerSub(name: string): FlowerSubKey | null {
   return FLOWER_RES.find((c) => c.re.test(n))?.key ?? (NAMED_FLOWER.test(n) ? 'bo-hoa' : null);
 }
 
-/** Lọc theo nhóm; `key` null = không lọc (trả nguyên danh sách). */
-export function filterByFoodSub<T extends { name: string }>(items: readonly T[], key: FoodSubKey | null): T[] {
-  return key ? items.filter((p) => classifyFoodSub(p.name) === key) : [...items];
-}
-export function filterByFlowerSub<T extends { name: string }>(items: readonly T[], key: FlowerSubKey | null): T[] {
-  return key ? items.filter((p) => classifyFlowerSub(p.name) === key) : [...items];
+/** Từ khoá nhóm tươi có đứng ngay đầu tên (sau mã kho) không. Đứng giữa tên ("Combo lẩu cá") thì tên chưa chắc nói loại hàng. */
+export function foodWordAtHead(name: string): boolean {
+  const n = norm(name);
+  return WAREHOUSE_PREFIX.test(n) || FOOD_WORD.exec(n)?.index === 0;
 }
 
-/** Số món mỗi nhóm trên danh sách đã có (chip hiện số; nhóm 0 món vẫn có khoá). */
-export function countFoodSubs(items: readonly { name: string }[]): Record<FoodSubKey, number> {
-  const out = Object.fromEntries(FOOD_SUBCATEGORIES.map((c) => [c.key, 0])) as Record<FoodSubKey, number>;
-  for (const p of items) { const k = classifyFoodSub(p.name); if (k) out[k] += 1; }
-  return out;
+/** Món của khu: `zoneGroup` là nhóm theo danh mục đã gán (API trả từ `categoryIds`), thiếu khi món chưa phân loại. */
+export interface ZoneItem {
+  name: string;
+  zoneGroup?: string;
 }
-export function countFlowerSubs(items: readonly { name: string }[]): Record<FlowerSubKey, number> {
-  const out = Object.fromEntries(FLOWER_SUBCATEGORIES.map((c) => [c.key, 0])) as Record<FlowerSubKey, number>;
-  for (const p of items) { const k = classifyFlowerSub(p.name); if (k) out[k] += 1; }
-  return out;
+
+/** Nhóm chỉ có nhờ danh mục đã gán; tên không đủ để đoán nên hàng chưa phân loại không bao giờ rơi vào đây. */
+const labelled = <K extends string>(zone: keyof typeof ZONE_CATEGORY_TREE, keys: readonly K[]): { key: K; label: string }[] =>
+  keys.map((key) => ({ key, label: ZONE_CATEGORY_TREE[zone].groups.find((g) => g.key === key)!.name }));
+const FOOD_EXTRA = labelled('food', ['gia-vi', 'do-kho', 'do-uong'] as const);
+const FLOWER_EXTRA = labelled('flower', ['binh-hoa', 'hop-hoa', 'nen-nuoc-hoa'] as const);
+export type FoodGroupKey = FoodSubKey | (typeof FOOD_EXTRA)[number]['key'];
+export type FlowerGroupKey = FlowerSubKey | (typeof FLOWER_EXTRA)[number]['key'];
+export const FOOD_GROUPS_ALL: readonly { key: FoodGroupKey; label: string }[] = [...FOOD_SUBCATEGORIES, ...FOOD_EXTRA];
+export const FLOWER_GROUPS_ALL: readonly { key: FlowerGroupKey; label: string }[] = [...FLOWER_SUBCATEGORIES, ...FLOWER_EXTRA];
+
+/** Nhóm mới chỉ được đếm (và hiện nút) khi khu đã phân loại đủ: dưới mức này nút sẽ bỏ sót phần lớn hàng cùng loại. */
+const EXTRA_MIN_COVERAGE = 0.6;
+const EXTRA_MIN_ITEMS = 3;
+
+const assignedGroup = <K extends string>(p: ZoneItem, groups: readonly { key: K }[]): K | null => groups.find((g) => g.key === p.zoneGroup)?.key ?? null;
+const foodGroupOf = (p: ZoneItem): FoodGroupKey | null => assignedGroup(p, FOOD_GROUPS_ALL) ?? classifyFoodSub(p.name);
+const flowerGroupOf = (p: ZoneItem): FlowerGroupKey | null => assignedGroup(p, FLOWER_GROUPS_ALL) ?? classifyFlowerSub(p.name);
+
+/** Lọc theo nhóm: danh mục đã gán trước, chưa gán thì đoán theo tên. `key` null = không lọc (trả nguyên danh sách). */
+export function filterByFoodSub<T extends ZoneItem>(items: readonly T[], key: FoodGroupKey | null): T[] {
+  return key ? items.filter((p) => foodGroupOf(p) === key) : [...items];
 }
+export function filterByFlowerSub<T extends ZoneItem>(items: readonly T[], key: FlowerGroupKey | null): T[] {
+  return key ? items.filter((p) => flowerGroupOf(p) === key) : [...items];
+}
+
+function countGroups<B extends string, X extends string>(
+  items: readonly ZoneItem[],
+  base: readonly { key: B }[],
+  extra: readonly { key: X }[],
+  groupOf: (p: ZoneItem) => B | X | null,
+): Record<B, number> & Partial<Record<X, number>> {
+  const n = new Map<string, number>();
+  for (const p of items) { const k = groupOf(p); if (k) n.set(k, (n.get(k) ?? 0) + 1); }
+  const assigned = items.filter((p) => assignedGroup(p, [...base, ...extra]) !== null).length;
+  const ready = items.length > 0 && assigned / items.length >= EXTRA_MIN_COVERAGE;
+  const shownExtra = ready ? extra.filter((g) => (n.get(g.key) ?? 0) >= EXTRA_MIN_ITEMS) : [];
+  return Object.fromEntries([...base, ...shownExtra].map((g) => [g.key, n.get(g.key) ?? 0])) as Record<B, number> & Partial<Record<X, number>>;
+}
+
+/** Số món mỗi nhóm trên danh sách đã có. Nhóm đoán theo tên luôn có khoá (kể cả 0 món); nhóm mới chỉ có khoá khi đủ hàng phân loại. */
+export const countFoodSubs = (items: readonly ZoneItem[]) => countGroups(items, FOOD_SUBCATEGORIES, FOOD_EXTRA, foodGroupOf);
+export const countFlowerSubs = (items: readonly ZoneItem[]) => countGroups(items, FLOWER_SUBCATEGORIES, FLOWER_EXTRA, flowerGroupOf);

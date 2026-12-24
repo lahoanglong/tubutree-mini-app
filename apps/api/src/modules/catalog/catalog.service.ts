@@ -7,6 +7,8 @@ import {
   inferCatalogBrandFromTitle,
   isGenericCatalogBrand,
   isPreorderVariations,
+  isZoneCategoryId,
+  zoneGroupOf,
   type JwtPayload, PRODUCT_SLUGS_LIST_MAX, FLOWER_STOREFRONT_SLUG, PRODUCT_FACETS, parseFacetList, productFacetKeys, type ProductFacetKeys, type ProductFacetKind,
   VIEWED_PICKS_SLUGS_MAX, VIEWED_PICKS_TAKE, type DiscoverRail, type DiscoverResult, ecoSwapByVariation } from '@tubutree/shared-types';
 import { zoneOfProduct } from '../analytics/zone-checkout-funnel';
@@ -205,6 +207,7 @@ type PricedFields = { basePrice: number; salePrice: number | null; variations: C
 /** Cột Product thẻ cần; `fulfilment`/`storefrontId` thiếu (mẫu cũ, dữ liệu trước cột) thì coi như hàng Tubu giao. */
 type CardRow = {
   id: string;
+  categoryIds?: string[];
   slug: string;
   brand: string;
   name: string;
@@ -1244,15 +1247,21 @@ export class CatalogService {
    * Sản phẩm cùng nhãn, tối đa RELATED_LIMIT, xếp theo tổng đã bán (soldApp + soldExternal) giảm dần, hoà theo id tăng. Prisma không
    * orderBy được theo biểu thức nên xếp ở TS trên vài cột nhỏ của mọi SP cùng nhãn (một nhãn chỉ vài chục SP), rồi lấy thẻ đầy đủ đúng các id.
    * Không dùng `rankCache`: khoá theo từng slug sẽ đẩy khoá Bán chạy ra khỏi bộ nhớ có trần.
+   * Món khu đối tác đã phân loại: cùng nhóm lên trước. Mỗi gian là một nhãn vài trăm món, nên chỉ theo nhãn thì tôm sú gợi ý cà chua.
    */
   async related(slug: string) {
-    const product = await this.prisma.product.findUnique({ where: { slug }, select: { id: true, brand: true, storefront: { select: { id: true, slug: true } } } });
+    const product = await this.prisma.product.findUnique({ where: { slug }, select: { id: true, brand: true, categoryIds: true, storefront: { select: { id: true, slug: true } } } });
     if (!product) throw new NotFoundException('Không tìm thấy sản phẩm.');
     await this.assertPubliclyOpen(product.storefront);
     const where = await this.withoutClosedZones(channelProductWhere({ ...PUBLIC_PRODUCT_WHERE, ...brandColumnWhere(product.brand), id: { not: product.id } }));
-    const siblings = await this.prisma.product.findMany({ where, select: { id: true, soldApp: true, soldExternal: true } });
+    const group = zoneGroupOf(product.categoryIds);
+    const siblings: { id: string; soldApp: number; soldExternal: number; categoryIds?: string[] }[] = await this.prisma.product.findMany({
+      where,
+      select: { id: true, soldApp: true, soldExternal: true, ...(group ? { categoryIds: true } : {}) },
+    });
+    const sameGroup = (r: { categoryIds?: string[] }) => (group && zoneGroupOf(r.categoryIds) === group ? 1 : 0);
     const ids = siblings
-      .sort((x, y) => y.soldApp + y.soldExternal - (x.soldApp + x.soldExternal) || (x.id < y.id ? -1 : x.id > y.id ? 1 : 0))
+      .sort((x, y) => sameGroup(y) - sameGroup(x) || y.soldApp + y.soldExternal - (x.soldApp + x.soldExternal) || (x.id < y.id ? -1 : x.id > y.id ? 1 : 0))
       .slice(0, RELATED_LIMIT)
       .map((r) => r.id);
     if (ids.length === 0) return [];
@@ -1730,7 +1739,9 @@ export class CatalogService {
           }),
     ]);
     // Mini App đang ẩn nhóm hàng hạn chế: bỏ luôn danh mục của nhóm đó khỏi cây và danh sách phẳng, không chỉ đếm về 0.
-    const rows = channelCacheKey() === 'mini' ? allRows.filter((c) => !isMiniappRestrictedCategory(c.id)) : allRows;
+    // Danh mục của khu đối tác (`ZONE_CATEGORY_TREE`) cũng không ở đây: khu có trang và bộ lọc riêng.
+    const mini = channelCacheKey() === 'mini';
+    const rows = allRows.filter((c) => !isZoneCategoryId(c.id) && !(mini && isMiniappRestrictedCategory(c.id)));
     const parentOf = new Map(rows.map((c) => [c.id, c.parentId]));
     const counts = new Map<string, number>();
     for (const p of products) {
@@ -2048,6 +2059,7 @@ export class CatalogService {
       cards.map(async (p) => {
         const sold = (p.soldExternal ?? 0) + (p.soldApp ?? 0); // tổng "đã bán" (sàn ngoài + app)
         const ecoFacts = eco.get(p.id);
+        const zoneGroup = zoneGroupOf(p.categoryIds);
         return {
           id: p.id,
           slug: p.slug,
@@ -2067,6 +2079,7 @@ export class CatalogService {
           // Khoá chỉ có khi đúng: thẻ thường không nặng thêm byte nào.
           ...(p.imageIllustrative === true ? { illustrative: true } : {}),
           ...(isPreorderVariations(p.variations) ? { preorder: true } : {}),
+          ...(zoneGroup ? { zoneGroup } : {}),
         };
       }),
     );

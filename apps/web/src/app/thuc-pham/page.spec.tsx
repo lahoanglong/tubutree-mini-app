@@ -124,6 +124,19 @@ describe('/thuc-pham', () => {
     expect((await generateMetadata({ searchParams: Promise.resolve({ nhom: 'khong-co' }) })).robots).toBeUndefined();
   });
 
+  it('nhóm mới (Gia vị & dầu ăn) chỉ hiện khi khu đã phân loại đủ hàng; lọc ra đúng món', async () => {
+    const serveGrouped = (n: number) => mocks.http.mockResolvedValue({ data: Array.from({ length: 20 }, (_, i) => ({ ...prod(i), name: `Hộp lạ ${i}`, ...(i < n ? { zoneGroup: 'gia-vi' } : {}) })), meta: { page: 1, limit: 100, total: 20 } });
+    const labels = async (sp?: Record<string, string>) => chips(await render(sp)).map((a) => a.textContent);
+    serveGrouped(5);
+    expect((await labels()).map((l) => l!.replace(/ \(\d+\)/, ''))).toEqual(['Tất cả', 'Trứng', 'Hải sản', 'Thịt tươi', 'Trái cây', 'Rau củ']);
+    // Địa chỉ khách đã lưu lúc nhóm đang ẩn: nút đang chọn vẫn hiện để bấm bỏ được.
+    expect(await labels({ nhom: 'gia-vi' })).toContain('Gia vị & dầu ăn');
+    serveGrouped(15);
+    expect(await labels()).toContain('Gia vị & dầu ăn (15)');
+    expect(await labels()).not.toContain('Đồ uống & sữa (0)');
+    expect((await render({ nhom: 'gia-vi' })).querySelectorAll('[data-zone-market] li')).toHaveLength(15);
+  });
+
   it('nhóm trống: câu riêng cho trang lọc, bộ lọc vẫn hiện để đổi nhóm', async () => {
     serve(0);
     const doc = await render({ nhom: 'trai-cay' });

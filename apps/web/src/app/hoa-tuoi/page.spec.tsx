@@ -221,6 +221,18 @@ describe('/hoa-tuoi: chip loại hoa không có món thì ẩn', () => {
     expect(kinds(c)).toEqual(['Lan hồ điệp (1)', 'Thông Noel (2)']);
     expect(c.querySelector('[data-testid="flower-filters"]')!.textContent).not.toContain('(0)');
   });
+  it('tên bó hoa không nói hình thức: loại hoa lấy từ `zoneGroup`; loại mới (Bình hoa) chỉ hiện khi khu đã phân loại đủ', async () => {
+    const serveGrouped = (grouped: number) =>
+      mocks.get.mockImplementation(async (path: string) =>
+        path === '/config/public'
+          ? { flowerZoneEnabled: true }
+          : { data: Array.from({ length: 10 }, (_, i) => ({ ...PRODUCT, id: `g${i}`, slug: `lveb-g${i}`, name: `Ophelia ${i}`, ...(i < grouped ? { zoneGroup: i < 2 ? 'bo-hoa' : 'binh-hoa' } : {}) })), meta: { page: 1, limit: 100, total: 10 } },
+      );
+    serveGrouped(5);
+    expect(kinds(await view())).toEqual(['Bó hoa (2)']);
+    serveGrouped(8);
+    expect(kinds(await view())).toEqual(['Bó hoa (2)', 'Bình hoa (6)']);
+  });
   it('loại đang chọn vẫn hiện dù 0 món, bấm vào thì bỏ lọc', async () => {
     serve(1, () => 'Hồ Điệp Phú Quý');
     const c = await view({ loai: 'gio-hoa' });

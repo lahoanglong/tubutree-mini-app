@@ -4,7 +4,7 @@
  */
 import { FLOWER_OCCASION_SOURCE_TAGS } from '@tubutree/shared-types';
 import { FLOWER_OCCASIONS, type FlowerOccasionKey } from './flower-zone';
-import { FLOWER_SUBCATEGORIES, FOOD_SUBCATEGORIES, type FlowerSubKey, type FoodSubKey } from './zone-subcategories';
+import { FLOWER_GROUPS_ALL, FOOD_GROUPS_ALL, type FlowerGroupKey, type FoodGroupKey } from './zone-subcategories';
 
 export type SearchParamsLike = Record<string, string | string[] | undefined>;
 const first = (v: string | string[] | undefined): string | undefined => (Array.isArray(v) ? v[0] : v);
@@ -24,18 +24,17 @@ export const FLOWER_PRICE_BANDS: readonly PriceBand[] = [
 ];
 
 /**
- * Nhóm thực phẩm (`?nhom=`): danh mục con tự đoán từ tên món (`zone-subcategories.ts`), không cần gắn thẻ. Lọc chạy trên danh sách đã tải
+ * Nhóm thực phẩm (`?nhom=`): danh mục đã gán cho món, chưa gán thì đoán từ tên (`zone-subcategories.ts`). Lọc chạy trên danh sách đã tải
  * của gian hàng, nên không thêm tham số `/products`.
  */
-export const FOOD_GROUPS = FOOD_SUBCATEGORIES;
-export type FoodGroupKey = FoodSubKey;
-/** Hình thức hoa (`?loai=`): bó, giỏ, lan hồ điệp, kệ, thông Noel; cùng cách đoán theo tên. */
-export const FLOWER_KINDS = FLOWER_SUBCATEGORIES;
+export const FOOD_GROUPS = FOOD_GROUPS_ALL;
+/** Hình thức hoa (`?loai=`): bó, giỏ, bình, hộp, lan hồ điệp, kệ, thông Noel; cùng cách xếp nhóm. */
+export const FLOWER_KINDS = FLOWER_GROUPS_ALL;
 
 export interface FlowerFilter {
   occasion: FlowerOccasionKey | null;
   band: string | null;
-  kind: FlowerSubKey | null;
+  kind: FlowerGroupKey | null;
 }
 export interface FoodFilter {
   group: FoodGroupKey | null;

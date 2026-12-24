@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, Injectable, Logger } from '@nestjs/common';
-import { effectiveCatalogBrand } from '@tubutree/shared-types';
+import { effectiveCatalogBrand, isZoneCategoryId } from '@tubutree/shared-types';
 import { publicProductThumb } from '../../common/public-image';
 import { PrismaService } from '../../prisma/prisma.service';
 import { withCoverImages } from './card-select';
@@ -61,10 +61,11 @@ export class CategorySuggestionService {
   ) {}
 
   async list(): Promise<CategorySuggestionList> {
-    const [categories, rows] = await Promise.all([
+    const [allCategories, rows] = await Promise.all([
       this.prisma.category.findMany({ orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }], select: { id: true, name: true, parentId: true } }),
       this.prisma.product.findMany({
-        where: { categoryIds: { isEmpty: true } },
+        // Hàng gian đối tác có cây riêng (`ZONE_CATEGORY_TREE`) và lệnh phân loại riêng; luật gợi ý ở đây chỉ viết cho danh mục Tubu.
+        where: { categoryIds: { isEmpty: true }, NOT: { fulfilment: 'MERCHANT', storefront: { is: { isPartner: true } } } },
         orderBy: [{ name: 'asc' }, { id: 'asc' }],
         take: CATEGORY_SUGGEST_LIST_MAX + 1,
         // Không chọn `images` (base64 tới ~1,5 triệu ký tự mỗi ảnh): ảnh đầu chỉ đọc cho hàng thiếu ảnh đại diện, qua `withCoverImages`.
@@ -72,7 +73,7 @@ export class CategorySuggestionService {
       }),
     ]);
     const withCover = await withCoverImages(this.prisma, rows.slice(0, CATEGORY_SUGGEST_LIST_MAX));
-    const leaves = leafCategories(categories);
+    const leaves = leafCategories(allCategories.filter((c) => !isZoneCategoryId(c.id)));
     const validIds = new Set(leaves.map((c) => c.id));
     const items: CategorySuggestionRow[] = withCover.map((p) => ({
       id: p.id,

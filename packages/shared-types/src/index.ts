@@ -58,6 +58,7 @@ export * from './money-rate';
 export * from './money-rate-checked';
 export * from './food-zone';
 export * from './flower-zone';
+export * from './zone-category';
 export * from './zone-delivery';
 export * from './zone-promise-copy';
 export * from './product-description';
