@@ -5,8 +5,8 @@ import { countFlowerSubs, countFoodSubs, filterByFoodSub } from './zone-subcateg
 const items = (n: number, zoneGroup?: string, name = 'Hộp lạ') => Array.from({ length: n }, () => ({ name, ...(zoneGroup ? { zoneGroup } : {}) }));
 
 describe('nhóm theo danh mục đã gán (`zoneGroup` từ API)', () => {
-  it('chưa món nào được phân loại: kết quả y như đoán theo tên, nhóm mới không có số đếm', () => {
-    expect(countFoodSubs([{ name: 'Cà chua 1kg' }, { name: 'Tôm sú' }, { name: 'Nước mắm Nam Ngư' }])).toEqual({ trung: 0, 'hai-san': 1, 'thit-tuoi': 0, 'trai-cay': 0, 'rau-cu': 1 });
+  it('chưa món nào được phân loại: đếm theo tên; hoa có nhóm không đoán được từ tên thì nhóm đó không có số đếm', () => {
+    expect(countFoodSubs([{ name: 'Cà chua 1kg' }, { name: 'Tôm sú' }, { name: 'Nước mắm Nam Ngư' }, { name: 'Phở Bò Vifon 65g' }])).toEqual({ trung: 0, 'hai-san': 1, 'thit-tuoi': 0, 'trai-cay': 0, 'rau-cu': 1, 'gia-vi': 1, 'do-kho': 1, 'do-uong': 0 });
     expect(countFlowerSubs([{ name: 'Lan hồ điệp' }])).toEqual({ 'lan-ho-diep': 1, 'thong-noel': 0, 'ke-chuc-mung': 0, 'gio-hoa': 0, 'bo-hoa': 0 });
   });
 
@@ -17,15 +17,16 @@ describe('nhóm theo danh mục đã gán (`zoneGroup` từ API)', () => {
     expect(filterByFoodSub([{ name: 'Cà chua 1kg', zoneGroup: 'bo-hoa' }], 'rau-cu')).toHaveLength(1);
   });
 
-  it('nhóm mới chỉ hiện khi ít nhất 60% món của khu đã phân loại', () => {
-    expect(countFoodSubs([...items(59, 'gia-vi'), ...items(41)])).not.toHaveProperty('gia-vi');
-    expect(countFoodSubs([...items(60, 'gia-vi'), ...items(40)])).toMatchObject({ 'gia-vi': 60 });
+  it('thực phẩm: món đã gán và món đoán theo tên cộng chung một nhóm, không cần đủ tỉ lệ phân loại', () => {
+    const list = [...items(1, 'gia-vi'), { name: 'Hạt Nêm Knorr 400g' }, ...items(50)];
+    expect(countFoodSubs(list)).toMatchObject({ 'gia-vi': 2, 'do-kho': 0, 'do-uong': 0 });
+    expect(filterByFoodSub(list, 'gia-vi')).toHaveLength(2);
   });
 
-  it('nhóm mới dưới 3 món vẫn ẩn; nhóm cũ đếm như trước', () => {
-    const food = countFoodSubs([...items(10, 'gia-vi'), ...items(2, 'do-uong'), ...items(1, 'trung')]);
-    expect(food).not.toHaveProperty('do-uong');
-    expect(food.trung).toBe(1);
+  it('hoa: nhóm không đoán được từ tên chỉ hiện khi ít nhất 60% món của khu đã phân loại và nhóm có từ 3 món', () => {
+    expect(countFlowerSubs([...items(59, 'binh-hoa'), ...items(41)])).not.toHaveProperty('binh-hoa');
+    expect(countFlowerSubs([...items(60, 'binh-hoa'), ...items(40)])).toMatchObject({ 'binh-hoa': 60 });
+    expect(countFlowerSubs([...items(9, 'bo-hoa'), ...items(2, 'binh-hoa')])).not.toHaveProperty('binh-hoa');
     expect(countFlowerSubs([...items(9, 'bo-hoa'), ...items(3, 'binh-hoa')])).toMatchObject({ 'bo-hoa': 9, 'binh-hoa': 3 });
   });
 
@@ -38,7 +39,7 @@ describe('nhóm theo danh mục đã gán (`zoneGroup` từ API)', () => {
 
   it('đường dẫn và nhãn nhận nhóm mới, khoá lạ vẫn bị bỏ', () => {
     expect(parseFoodFilter({ nhom: 'gia-vi' })).toEqual({ group: 'gia-vi' });
-    expect(foodFilterLabel({ group: 'do-kho' })).toBe('Mì, bún & đồ khô');
+    expect(foodFilterLabel({ group: 'do-kho' })).toBe('Mì, bún, đồ khô');
     expect(parseFlowerFilter({ loai: 'binh-hoa' }).kind).toBe('binh-hoa');
     expect(flowerFilterLabel({ occasion: null, band: null, kind: 'nen-nuoc-hoa' })).toBe('Nến & nước hoa');
     expect(parseFoodFilter({ nhom: 'binh-hoa' })).toEqual({ group: null });

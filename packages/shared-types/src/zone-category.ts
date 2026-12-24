@@ -28,9 +28,9 @@ export const ZONE_CATEGORY_TREE = {
     ['thit-tuoi', 'Thịt tươi'],
     ['hai-san', 'Hải sản'],
     ['trung', 'Trứng'],
-    ['gia-vi', 'Gia vị & dầu ăn'],
-    ['do-kho', 'Mì, bún & đồ khô'],
-    ['do-uong', 'Đồ uống & sữa'],
+    ['gia-vi', 'Gia vị'],
+    ['do-kho', 'Mì, bún, đồ khô'],
+    ['do-uong', 'Đồ uống'],
   ]),
   flower: tree('flower', 'khu-hoa', 'Khu Hoa', [
     ['bo-hoa', 'Bó hoa'],

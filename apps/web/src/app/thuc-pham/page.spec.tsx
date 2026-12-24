@@ -135,24 +135,23 @@ describe('/thuc-pham', () => {
     expect((await generateMetadata({ searchParams: Promise.resolve({ nhom: 'khong-co' }) })).robots).toBeUndefined();
   });
 
-  it('nhóm mới (Gia vị & dầu ăn) chỉ hiện khi khu đã phân loại đủ hàng; lọc ra đúng món', async () => {
-    const serveGrouped = (n: number) => mocks.http.mockResolvedValue({ data: Array.from({ length: 20 }, (_, i) => ({ ...prod(i), name: `Hộp lạ ${i}`, ...(i < n ? { zoneGroup: 'gia-vi' } : {}) })), meta: { page: 1, limit: 100, total: 20 } });
+  it('ba nhóm đóng gói nhận theo tên: đứng sau nhóm tươi, có số món, lọc ra đúng món; nhóm 0 món thì ẩn', async () => {
+    const names = ['Rau muống (kg)', 'Tôm sú (kg)', 'Nước Mắm Nam Ngư 500ml', 'Dầu Hào Maggi 350g', 'Phở Bò Vifon 65g', 'Găng Tay Cao Su (Thùng)'];
     const labels = async (sp?: Record<string, string>) => chips(await render(sp)).map((a) => a.textContent);
-    serveGrouped(5);
-    expect((await labels()).map((l) => l!.replace(/ \(\d+\)/, ''))).toEqual(['Tất cả', 'Trứng', 'Hải sản', 'Thịt tươi', 'Trái cây', 'Rau củ']);
-    // Địa chỉ khách đã lưu lúc nhóm đang ẩn: nút đang chọn vẫn hiện để bấm bỏ được.
-    expect(await labels({ nhom: 'gia-vi' })).toContain('Gia vị & dầu ăn');
-    serveGrouped(15);
-    expect(await labels()).toContain('Gia vị & dầu ăn (15)');
-    expect(await labels()).not.toContain('Đồ uống & sữa (0)');
-    expect((await render({ nhom: 'gia-vi' })).querySelectorAll('[data-zone-market] li')).toHaveLength(15);
+    serve(names.length, (i) => ({ ...prod(i), name: names[i]! }));
+    expect(await labels()).toEqual(['Tất cả', 'Hải sản (1)', 'Rau củ (1)', 'Gia vị (2)', 'Mì, bún, đồ khô (1)']);
+    const cards = [...(await render({ nhom: 'gia-vi' })).querySelectorAll('[data-zone-market] [data-slug]')].map((e) => e.getAttribute('data-slug'));
+    expect(cards).toEqual(['p2', 'p3']);
+    // Địa chỉ khách đã lưu của nhóm nay hết hàng: nút đang chọn vẫn hiện để bấm bỏ được.
+    expect(await labels({ nhom: 'do-uong' })).toContain('Đồ uống (0)');
+    expect(String((await generateMetadata({ searchParams: Promise.resolve({ nhom: 'do-kho' }) })).title)).toContain('Mì, bún, đồ khô');
   });
 
   it('nhóm trống: câu riêng cho trang lọc, bộ lọc vẫn hiện để đổi nhóm', async () => {
-    serve(0);
+    serve(3, (i) => ({ ...prod(i), name: 'Rau muống (kg)' }));
     const doc = await render({ nhom: 'trai-cay' });
     expect(doc.body.textContent).toContain(fillWebCopy('foodZone.emptyFiltered'));
-    expect(chips(doc).length).toBeGreaterThan(3);
+    expect(chips(doc).map((a) => a.textContent)).toEqual(['Tất cả', 'Trái cây (0)', 'Rau củ (3)']);
   });
 
   const ldOf = (doc: Document) => [...doc.querySelectorAll('script[type="application/ld+json"]')].map((s) => JSON.parse(s.textContent!) as { '@context': string; '@graph': Record<string, unknown>[] });
