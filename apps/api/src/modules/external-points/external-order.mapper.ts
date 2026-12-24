@@ -162,15 +162,16 @@ export function goodsReadings(data: Data): GoodsReadings | null {
     const qty = finiteNumber(rec?.['quantity']);
     const retail = finiteNumber(asRecord(rec?.['variation_info'])?.['retail_price']);
     if (qty === null || !Number.isInteger(qty) || qty <= 0 || retail === null || retail < 0) return null;
-    const off = finiteNumber(rec?.['discount_each_product']) ?? 0;
+    const off = finiteNumber(rec?.['discount_each_product'] ?? 0);
+    if (off === null) return null;
     const each = rec?.['is_discount_percent'] === true ? (retail * off) / 100 : off;
     if (each < 0 || each > retail) return null;
     list += qty * retail;
     lines += qty * (retail - each);
   }
-  const discount = finiteNumber(data['total_discount']) ?? 0;
+  const discount = finiteNumber(data['total_discount'] ?? 0);
   const totalPrice = finiteNumber(data['total_price']);
-  if (totalPrice === null || discount < 0) return null;
+  if (totalPrice === null || discount === null || discount < 0) return null;
   const value = Math.round(lines - discount);
   if (!near(list, totalPrice) && !near(value, totalPrice - discount)) return null;
   const after = data['total_price_after_sub_discount'];
@@ -180,7 +181,7 @@ export function goodsReadings(data: Data): GoodsReadings | null {
 /**
  * Tiền hàng để tính điểm: số THẤP HƠN giữa tiền sau giảm tự tính và `total_price_after_sub_discount`, để không cộng thừa điểm. Số của Pancake tụt
  * thêm sau khi đơn giao (đo PROD: có đơn âm), nhiều khả năng vì đã trừ phí sàn, nên thường thấp hơn tiền khách trả. Đổi mức tính thì sửa đúng hàm này
- * rồi chạy lại `scripts/backfill-goods-value.ts`. Số không dương thì null: claim vào REVIEW cho người kiểm.
+ * rồi chạy lại `scripts/backfill-goods-value.ts`. Số không dương thì null: claim vào REVIEW, và chưa duyệt được cho tới khi có tiền hàng.
  */
 export function goodsValue(data: Data): number | null {
   const r = goodsReadings(data);

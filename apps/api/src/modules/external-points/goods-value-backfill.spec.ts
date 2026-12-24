@@ -37,6 +37,12 @@ describe('planGoodsValueBackfill', () => {
     });
     expect(assertGoodsValuePlan(JSON.parse(JSON.stringify(p)))).toEqual(p.changes);
   });
+
+  it('payload thiếu số của Pancake: không nâng số đang có, vẫn hạ số cao và điền số trống', async () => {
+    const noAfter = { ...(row('x', null, 0).lastPayload as Record<string, unknown>), total_price_after_sub_discount: undefined };
+    const p = await plan([row('a', 110_000, 0, noAfter), row('b', 200_000, 0, noAfter), row('c', null, 0, noAfter)]);
+    expect(p.changes.map((c) => [c.id, c.after])).toEqual([['b', 160_000], ['c', 160_000]]);
+  });
 });
 
 describe('assertGoodsValuePlan', () => {

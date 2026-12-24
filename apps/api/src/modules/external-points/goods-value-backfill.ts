@@ -1,4 +1,4 @@
-import type { PrismaClient } from '@prisma/client';
+import type { Prisma, PrismaClient } from '@prisma/client';
 import { goodsReadings, goodsValue } from './external-order.mapper';
 import { claimPoints } from './external-points-rate';
 
@@ -55,7 +55,10 @@ export async function planGoodsValueBackfill(prisma: Pick<PrismaClient, 'externa
     const payload = isRecord(row.lastPayload) ? (row.lastPayload as Data) : {};
     const readings = goodsReadings(payload);
     // Bản lưu không đủ dòng hàng để kết luận (vd đơn chỉ có webhook một phần): giữ số đang có.
-    const after = readings ? goodsValue(payload) : row.goodsValue;
+    const computed = goodsValue(payload);
+    // Thiếu số của Pancake: chỉ hạ, không nâng số đang có (cùng luật với lúc nạp đơn).
+    const keepLower = readings?.pancake === null && row.goodsValue !== null && computed !== null && computed > row.goodsValue;
+    const after = readings && !keepLower ? computed : row.goodsValue;
     if (after === null) nullAfter += 1;
     if (row.goodsValue !== null && after !== null && after < row.goodsValue) lowered += 1;
     if (after !== row.goodsValue) changes.push({ id: row.id, before: row.goodsValue, after, at: row.pancakeUpdatedAt?.toISOString() ?? null });
@@ -83,12 +86,18 @@ export function assertGoodsValuePlan(file: unknown): GoodsValueChange[] {
 }
 
 /**
- * Ghi (`apply`) hoặc trả lại (`undo`) đúng các dòng của kế hoạch bằng MỘT câu lệnh: hoặc ghi hết, hoặc không ghi gì. Chỉ đổi `goodsValue`; không tạo claim,
+ * Ghi (`apply`) hoặc trả lại (`undo`) đúng các dòng của kế hoạch trong một giao dịch: hoặc ghi hết, hoặc không ghi gì. Chỉ đổi `goodsValue`; không tạo claim,
  * không cộng điểm, không gửi tin. Bỏ qua dòng đã khác lúc lập kế hoạch và đơn có claim đã cộng điểm. Chạy lại không ghi thêm. Trả id đã ghi.
  */
-export async function writeGoodsValues(prisma: Pick<PrismaClient, '$queryRaw'>, changes: readonly GoodsValueChange[], mode: 'apply' | 'undo'): Promise<string[]> {
+export async function writeGoodsValues(prisma: Pick<PrismaClient, '$transaction'>, changes: readonly GoodsValueChange[], mode: 'apply' | 'undo'): Promise<string[]> {
   const rows = changes.map((c) => ({ id: c.id, from: mode === 'apply' ? c.before : c.after, to: mode === 'apply' ? c.after : c.before, at: c.at }));
-  const written = await prisma.$queryRaw<{ id: string }[]>`
+  return prisma.$transaction((tx) => writeRows(tx, rows), { timeout: 60_000, maxWait: 10_000 });
+}
+
+async function writeRows(tx: Prisma.TransactionClient, rows: readonly { id: string; from: number | null; to: number | null; at: string | null }[]): Promise<string[]> {
+  // Khoá đơn ở câu riêng: cron cộng điểm giữ đơn FOR SHARE mà không sửa dòng đơn, nên chỉ câu lệnh SAU khi chờ khoá mới thấy claim vừa CREDITED.
+  await tx.$queryRaw`SELECT "id" FROM "external_orders" WHERE "id" = ANY(${rows.map((r) => r.id)}::text[]) ORDER BY "id" FOR UPDATE`;
+  const written = await tx.$queryRaw<{ id: string }[]>`
     UPDATE "external_orders" o SET "goodsValue" = p."to"
       FROM jsonb_to_recordset(${JSON.stringify(rows)}::jsonb) AS p("id" text, "from" int, "to" int, "at" timestamptz)
      WHERE o."id" = p."id"

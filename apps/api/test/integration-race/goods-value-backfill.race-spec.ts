@@ -162,6 +162,37 @@ describe('Tính lại tiền hàng đơn sàn cũ (real Postgres)', () => {
     expect(await goodsOf(o.id)).toBe(110_000);
   });
 
+  it('claim đang chờ cộng: bản tin thiếu số Pancake không nâng điểm; số Pancake âm thì cron đưa về chờ kiểm, không cộng', async () => {
+    const o = await oldOrder({ goodsValue: 110_000 });
+    const user = await mkUser();
+    await claims().submit(user.id, o.code);
+    const send = (over: Record<string, unknown>) => ingestAndApply(prisma, { config: config(), notifier }, { ...payload(o.code, 0, new Date()), ...over }, MAP);
+    await send({ total_price_after_sub_discount: undefined });
+    expect(await goodsOf(o.id)).toBe(110_000);
+    await send({ total_price_after_sub_discount: -5_801 });
+    expect(await goodsOf(o.id)).toBeNull();
+    await releaseDueClaims(prisma, config(), notifier);
+    expect(await prisma.externalPointsClaim.findUniqueOrThrow({ where: { externalOrderId: o.id } })).toMatchObject({ state: 'REVIEW' });
+    expect(await ledger(user.id)).toHaveLength(0);
+  });
+
+  it('hoàn tác chen đúng lúc đơn đang được cộng điểm: chờ xong thì thấy claim đã cộng, không đổi tiền hàng', async () => {
+    const o = await oldOrder();
+    const user = await mkUser();
+    const plan = await planFor([o.id]);
+    await writeGoodsValues(prisma, plan, 'apply');
+    await claims().submit(user.id, o.code);
+    let undo: Promise<string[]> | undefined;
+    await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "id" FROM "external_orders" WHERE "id" = ${o.id} FOR SHARE`;
+      undo = writeGoodsValues(prisma, plan, 'undo');
+      await new Promise((r) => setTimeout(r, 500));
+      await tx.externalPointsClaim.updateMany({ where: { externalOrderId: o.id }, data: { state: 'CREDITED' } });
+    });
+    expect(await undo).toEqual([]);
+    expect(await goodsOf(o.id)).toBe(110_000);
+  });
+
   it('sau khi tính lại, khách quét đơn cũ lần đầu: vào thẳng PENDING, được cộng 5% của số thấp hơn', async () => {
     const o = await oldOrder();
     const user = await mkUser();

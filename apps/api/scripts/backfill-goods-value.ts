@@ -8,6 +8,8 @@
  *   npx tsx scripts/backfill-goods-value.ts --undo --plan-file=<kế-hoạch.json> --confirm-db=<nhãn DB>
  *     Trả lại số cũ cho đúng các đơn đó. Giữ tệp kế hoạch tới khi chắc không cần hoàn tác.
  *
+ * Trong container API chỉ ghi được vào /tmp và tệp ở đó mất khi thay container: `docker cp` tệp kế hoạch ra máy chủ TRƯỚC khi --apply, mất tệp là mất đường
+ * hoàn tác. Hoàn tác đưa đơn về trống thì yêu cầu đang chờ cộng của đơn đó quay về chờ kiểm, và nhân viên chưa duyệt được cho tới khi có lại tiền hàng.
  * DB từ xa (kể cả từ trong container API) cần thêm --allow-remote. Chỉ đổi tiền hàng của đơn: không cộng điểm, không tạo hay duyệt yêu cầu, không gửi tin.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
