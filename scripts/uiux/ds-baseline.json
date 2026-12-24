@@ -410,6 +410,7 @@
   "apps/web/src/app/dang-nhap/page.tsx": 2,
   "apps/web/src/app/gio-hang/cart-page.tsx": 8,
   "apps/web/src/app/gio-vang/flash-slots-view.tsx": 13,
+  "apps/web/src/app/gio/[code]/og-card.tsx": 12,
   "apps/web/src/app/gioi-thieu/about-view.tsx": 1,
   "apps/web/src/app/ho-tro/chat/page.tsx": 9,
   "apps/web/src/app/hoan-tien/page.tsx": 2,

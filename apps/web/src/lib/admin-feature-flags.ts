@@ -212,6 +212,16 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Dòng nhắc ẩn, Quà khách mới hiện lại như trước. Giỏ trong trình duyệt của khách giữ nguyên.',
   },
   {
+    key: 'cart.share_enabled',
+    group: 'checkout',
+    label: 'Gửi giỏ hàng cho người quen',
+    description:
+      'Giỏ hàng (web và Mini App) có nút "Gửi giỏ này" tạo link tubutree.com/gio/… để gửi qua Zalo. Người nhận thấy các món, giá hôm nay, món hết ghi rõ, bấm một lần là vào giỏ của mình. Link không mang tên, số điện thoại, địa chỉ hay mã giảm giá của người gửi, tự xoá sau 14 ngày. Mỗi máy tạo tối đa 20 link một ngày. Đơn từ link ghi nguồn "Chia sẻ giỏ".',
+    fallback: false,
+    onWarning: 'Khách đang có món trong giỏ sẽ thấy nút "Gửi giỏ này" ở đầu trang Giỏ hàng. Web nhận thay đổi trong vài phút.',
+    offWarning: 'Nút ẩn đi và mọi link giỏ hàng đã gửi không mở được nữa cho tới khi bật lại. Món đã vào giỏ người nhận giữ nguyên.',
+  },
+  {
     key: 'web.guest_checkout_enabled',
     group: 'checkout',
     label: 'Cho khách chưa đăng nhập đặt hàng bằng số điện thoại trên web',

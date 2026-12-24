@@ -112,6 +112,7 @@ import { subtotalBucket } from '@tubutree/shared-types';
 import { setCheckoutEntry, trackEvent } from '../services/analytics';
 import { isTransientError } from '../services/query-client';
 import { PageHeader } from '../components/ui/page-header';
+import { CartShareButton } from '../components/cart/cart-share-button';
 import { Checkbox } from '../components/ui/form';
 import { SR_ONLY } from '../components/ui/sr-only';
 import { IconButton } from '../components/ui/icon-button';
@@ -800,7 +801,7 @@ export default function CartPage() {
         paddingBottom: 'calc(var(--sticky-bar-h, 150px) + 16px)',
       }}
     >
-      <PageHeader title="Giỏ hàng" />
+      <PageHeader title="Giỏ hàng" actions={<CartShareButton lines={summary.items} />} />
       <StorefrontContextBar />
       <DiscontinuedNotice
         lines={summary.unavailableItems ?? []}

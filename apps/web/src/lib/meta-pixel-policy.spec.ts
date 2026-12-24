@@ -4,7 +4,7 @@ import { campaignOnlyQuery, pixelAllowedHere, pixelPathAllowed, referrerAllowed 
 describe('meta pixel: trang được phép', () => {
   it('trang công khai được phép, trang mang mã đơn/tài khoản/quản trị thì không', () => {
     for (const p of ['/', '/san-pham', '/san-pham/kem-duong-am', '/gio-hang', '/thanh-toan', '/thanh-toan/', '/cam-nang/bai-viet', '/brand/tubu']) expect(pixelPathAllowed(p)).toBe(true);
-    for (const p of ['/thanh-toan/chuyen-khoan/ABC123', '/don/ABC123', '/tai-khoan/don-hang/ABC', '/moi/ABCD', '/khoi-phuc/x', '/dang-nhap', '/admin', '/doi-rac/yeu-cau/1', '/s/gian-hang', '/quet-ma', '/tim-kiem']) expect(pixelPathAllowed(p)).toBe(false);
+    for (const p of ['/thanh-toan/chuyen-khoan/ABC123', '/don/ABC123', '/tai-khoan/don-hang/ABC', '/moi/ABCD', '/gio/GKW7M2QXRD', '/khoi-phuc/x', '/dang-nhap', '/admin', '/doi-rac/yeu-cau/1', '/s/gian-hang', '/quet-ma', '/tim-kiem']) expect(pixelPathAllowed(p)).toBe(false);
   });
   it('"/" chỉ khớp đúng trang chủ, không khớp mọi đường dẫn', () => {
     expect(pixelPathAllowed('/')).toBe(true);

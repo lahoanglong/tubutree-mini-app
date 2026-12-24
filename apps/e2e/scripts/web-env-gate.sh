@@ -5,6 +5,7 @@
 #   3. spec đọc cờ/DB tạm    : web-gate.sh với E2E_*_ON=1 (cờ W176, khu, hộp, W208) và Cloudinary giả lúc `next build`, một worker
 #   4. vòng quay             : web-gate.sh với E2E_WHEEL_ON=1, DB tạm riêng, một worker
 #   5. flower-occasion       : API giả scripts/flower-occasion-fixture-api.mjs
+#   6. cart-share            : API giả scripts/cart-share-fixture-api.mjs
 # Báo cáo JSON ghi vào $WEB_ENV_OUT (mặc định /tmp/web-env-<pid>): fixture.json, mss.json, flower.json, flags.json, wheel.json. Thoát khác 0 khi lượt nào đỏ.
 # Dùng: apps/e2e/scripts/web-env-gate.sh   (máy dev: qua /Users/longla/coding/waves/bin/run-locked-gate.sh)
 set -uo pipefail
@@ -38,6 +39,8 @@ fixture_run fixture cam-nang-fixture-api.mjs "$P1" "$P2" tests/cam-nang.web.spec
 MSS_PREVIEW_FRAME_ANCESTORS=https://mss.e2e.test E2E_WEB_PROD=1 fixture_run mss mss-preview-fixture-api.mjs "$P3" "$P4" tests/mss-catalog-preview.web.spec.ts
 HA=$(free_port 3301); HW=$(free_port $((HA + 1)) "$HA")
 fixture_run flower flower-occasion-fixture-api.mjs "$HA" "$HW" tests/flower-occasion.web.spec.ts
+GA=$(free_port 3311); GW=$(free_port $((GA + 1)) "$GA")
+fixture_run cart-share cart-share-fixture-api.mjs "$GA" "$GW" tests/cart-share.web.spec.ts
 
 FA=$(free_port 3201); FW=$(free_port $((FA + 1)) "$FA"); FM=$(free_port $((FW + 1)) "$FA" "$FW")
 E2E_API_PORT=$FA E2E_WEB_PORT=$FW E2E_MINIAPP_PORT=$FM \

@@ -97,6 +97,12 @@
   ],
   "gaps": [
     {
+      "id": "cart-share-page-web-only",
+      "flag": ["packages/shared-types/src/cart-share.ts", "CART_SHARE_ENABLED_KEY"],
+      "missingOn": "miniapp",
+      "reason": "Trang nhận giỏ /gio/<mã> chỉ có trên web: link gửi qua Zalo phải mở được với người chưa có Mini App. Nút \"Gửi giỏ này\" có ở cả hai app."
+    },
+    {
       "id": "restock-guest-web-only",
       "flag": ["apps/api/src/modules/restock-alerts/restock-guest.service.ts", "RESTOCK_GUEST_ENABLED_KEY"],
       "missingOn": "miniapp",

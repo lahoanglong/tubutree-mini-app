@@ -1,9 +1,9 @@
 {
   "comment": "Mốc ca bỏ qua của lượt pw-web chính (pw-skip-gate.mjs record). Chỉ ghi mốc mới có chủ đích, kèm lý do ở waves/tubu/pw-web-bo-qua.md.",
-  "total": 1340,
+  "total": 1347,
   "byGroup": {
-    "a": 1166,
-    "b": 166,
+    "a": 1170,
+    "b": 169,
     "c": 8
   },
   "bySpec": {
@@ -25,6 +25,7 @@
     "builder-polish.web.spec.ts": 16,
     "builder-tier-cls.web.spec.ts": 9,
     "cam-nang.web.spec.ts": 14,
+    "cart-share.web.spec.ts": 7,
     "checkout-flows.web.spec.ts": 2,
     "checkout-price-lines.web.spec.ts": 1,
     "checkout-states.web.spec.ts": 26,
