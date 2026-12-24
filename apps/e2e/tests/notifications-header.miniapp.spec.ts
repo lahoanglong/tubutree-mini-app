@@ -10,7 +10,11 @@ test('Thông báo 375: nút "Đọc tất cả" hiện rồi ẩn thì danh sác
   mockNotifications(api);
   let release!: () => void;
   const held = new Promise<void>((r) => { release = r; });
-  api.get('/me/summary', async () => { await held; return { unreadNotifications: 0 }; });
+  // Đủ mọi số: thiếu một trường thì parseMeSummary coi là lỗi, số chưa đọc không bao giờ về 0 và nút không ẩn.
+  api.get('/me/summary', async () => {
+    await held;
+    return { orders: { pending_payment: 0, processing: 0, shipping: 0, delivered: 0, closed: 0, active: 0 }, unreadNotifications: 0, activeSubscriptions: 0 };
+  });
   await page.goto('/notifications');
   const row = page.getByText('Nước Rửa Chén Sinh Học Tubu 500ml').first();
   await expect(row).toBeVisible({ timeout: 15_000 });
@@ -23,5 +27,7 @@ test('Thông báo 375: nút "Đọc tất cả" hiện rồi ẩn thì danh sác
 
   release();
   await expect(readAll).toHaveCount(0);
-  expect(await top(), 'danh sách nhảy khi nút ẩn').toBeCloseTo(withButton, 0);
+  const withoutButton = await top();
+  console.log(`NUT-DOC-TAT-CA mini danh-sach-top=${withButton}/${withoutButton}`);
+  expect(withoutButton, 'danh sách nhảy khi nút ẩn').toBeCloseTo(withButton, 0);
 });
