@@ -9,7 +9,16 @@ import {
   isPreorderVariations,
   type JwtPayload, PRODUCT_SLUGS_LIST_MAX, FLOWER_STOREFRONT_SLUG, PRODUCT_FACETS, parseFacetList, productFacetKeys, type ProductFacetKeys, type ProductFacetKind,
   VIEWED_PICKS_SLUGS_MAX, VIEWED_PICKS_TAKE, type DiscoverRail, type DiscoverResult, ecoSwapByVariation, withProductCopyFallback } from '@tubutree/shared-types';
-import { MERCHANT_FEED_ENABLED_KEY, MERCHANT_FEED_MAX, MERCHANT_FEED_WHERE, hasAgeRestrictedName, isFoodZoneProduct, type MerchantFeedProduct } from './merchant-feed';
+import {
+  MERCHANT_FEED_ENABLED_KEY,
+  MERCHANT_FEED_FLASH_AHEAD_MS,
+  MERCHANT_FEED_MAX,
+  MERCHANT_FEED_WHERE,
+  hasAgeRestrictedName,
+  isFoodZoneProduct,
+  type MerchantFeedFlash,
+  type MerchantFeedProduct,
+} from './merchant-feed';
 import { zoneOfProduct } from '../analytics/zone-checkout-funnel';
 import { CHODELI_STOREFRONT_ID_KEY } from '../integrations/chodeli/chodeli-flags';
 import { HOME_PERSONAL_FEED_ENABLED_KEY, VIEWED_PICKS_POOL, normalizeViewedSlugs, rankViewedPicks } from './viewed-picks';
@@ -22,7 +31,7 @@ import { CARD_PRODUCT_SELECT, CARD_VARIATION_SELECT, cardInStock, withCoverImage
 import { returnedByVariation, type DeliveredItemRow } from './sold-returns';
 import { SOLD_EXTERNAL_AUDIT_ACTION, SOLD_EXTERNAL_MAX, jumpOf, type HeldSoldChange, type SoldJump, type SoldSourceRow } from './sold-external-guard';
 import { VARIATION_ORDER_BY, cardPriceWithFlash, cardPrices, sortVariationsByPrice, type FlashOffer } from './variation-order';
-import { activeFlashWhere } from '../flash-sale/flash-active';
+import { ACTIVE_FLASH_ORDER_BY, activeFlashWhere } from '../flash-sale/flash-active';
 import { flashHiddenReason, readFlashBoundsOrDefault } from '../flash-sale/flash-hidden';
 import { PrismaService } from '../../prisma/prisma.service';
 import { paginated, skipTake } from '../../common/pagination';
@@ -416,10 +425,10 @@ export class CatalogService {
   }
 
   /**
-   * Mọi món vào feed quảng cáo, mỗi trường bằng đúng `getBySlug` (Google và Meta so feed với trang chi tiết). Giá Giờ vàng không nằm ở đây. Một câu cho sản phẩm và một câu cho bản
-   * MSS đã xuất bản, không đọc từng món.
+   * Mọi món vào feed quảng cáo, mỗi trường bằng đúng `getBySlug` (Google và Meta so feed với trang chi tiết), kèm các khung Giờ vàng của từng phân loại. Một câu cho
+   * sản phẩm, một câu cho bản MSS đã xuất bản và một câu cho Giờ vàng, không đọc từng món.
    */
-  async merchantFeed(): Promise<{ items: MerchantFeedProduct[] }> {
+  async merchantFeed(now: Date = new Date()): Promise<{ items: MerchantFeedProduct[] }> {
     const rows = await this.prisma.product.findMany({
       where: channelProductWhere(MERCHANT_FEED_WHERE),
       orderBy: { id: 'asc' },
@@ -431,6 +440,12 @@ export class CatalogService {
     });
     if (rows.length === MERCHANT_FEED_MAX) this.logger.warn(`Feed sản phẩm chạm trần ${MERCHANT_FEED_MAX} món, phần sau bị bỏ.`);
     const enrichments = await this.publishedEnrichments(rows.map((r) => r.id));
+    const flash = new Map<string, MerchantFeedFlash[]>();
+    for (const f of await this.shownFlashItems(now, new Date(now.getTime() + MERCHANT_FEED_FLASH_AHEAD_MS))) {
+      const list = flash.get(f.variationId) ?? [];
+      list.push({ flashPrice: f.flashPrice, startAt: f.flashSale.startAt.toISOString(), endAt: f.flashSale.endAt.toISOString() });
+      flash.set(f.variationId, list);
+    }
     const items: MerchantFeedProduct[] = [];
     for (const row of rows) {
       const enrichment = enrichments.get(row.id);
@@ -446,12 +461,14 @@ export class CatalogService {
         thumbnail: publicProductThumb(p),
         images: publicImages('product', p.id, p.images ?? []),
         variations: sortVariationsByPrice(p.variations).map((v) => ({
+          id: v.id,
           sku: v.sku,
           name: v.name,
           retailPrice: v.retailPrice,
           salePrice: v.salePrice,
           stock: exposedStock(v.stock),
           imageUrl: v.imageUrl,
+          flash: flash.get(v.id) ?? [],
         })),
       });
     }
@@ -784,22 +801,28 @@ export class CatalogService {
     return ids;
   }
 
-  /** Suất Giờ vàng đang chạy gom theo sản phẩm: một truy vấn, cùng điều kiện và cùng luật "còn rẻ hơn" với dải Giờ vàng. Dải bù đơn ở Giỏ (`FreeshipUpsellService`) cũng đọc. */
-  async activeFlashOffers(now: Date = new Date()): Promise<Map<string, FlashOffer[]>> {
+  /** Suất Giờ vàng khách thấy: đang chạy ở `now`, hoặc mở trước `startBy`; còn suất, còn hàng và còn rẻ hơn. Thứ tự như danh sách Giờ vàng công khai. */
+  private async shownFlashItems(now: Date, startBy: Date = now) {
     const rows = await this.prisma.flashSaleItem.findMany({
-      where: activeFlashWhere(now),
+      where: activeFlashWhere(now, startBy),
+      orderBy: ACTIVE_FLASH_ORDER_BY,
       select: {
         flashPrice: true,
         soldCount: true,
         quota: true,
         variationId: true,
+        flashSale: { select: { startAt: true, endAt: true } },
         variation: { select: { productId: true, retailPrice: true, salePrice: true } },
       },
     });
-    const byProduct = new Map<string, FlashOffer[]>();
     const bounds = await readFlashBoundsOrDefault(this.config);
-    for (const r of rows) {
-      if (r.soldCount >= r.quota || flashHiddenReason(r, bounds) !== null) continue;
+    return rows.filter((r) => r.soldCount < r.quota && flashHiddenReason(r, bounds) === null);
+  }
+
+  /** Suất Giờ vàng đang chạy gom theo sản phẩm: một truy vấn, cùng điều kiện và cùng luật "còn rẻ hơn" với dải Giờ vàng. Dải bù đơn ở Giỏ (`FreeshipUpsellService`) cũng đọc. */
+  async activeFlashOffers(now: Date = new Date()): Promise<Map<string, FlashOffer[]>> {
+    const byProduct = new Map<string, FlashOffer[]>();
+    for (const r of await this.shownFlashItems(now)) {
       const list = byProduct.get(r.variation.productId) ?? [];
       list.push({ variationId: r.variationId, flashPrice: r.flashPrice, retailPrice: r.variation.retailPrice, salePrice: r.variation.salePrice });
       byProduct.set(r.variation.productId, list);
