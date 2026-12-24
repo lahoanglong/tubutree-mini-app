@@ -1815,6 +1815,8 @@ export class CatalogService {
     try {
       if (storefrontId && (await this.zoneExcluded()).includes(storefrontId)) return [];
       const trail = deepestCategoryTrail((await this.categoryIndex()).byId, categoryIds);
+      // Danh mục khu không có trong `/categories` nên không có trang `/danh-muc/<slug>` để dẫn tới.
+      if (trail.some(isZoneCategory)) return [];
       if (channelCacheKey() === 'mini' && trail.some((c) => isMiniappRestrictedCategory(c.id))) return [];
       return trail.map(({ id, slug, name }) => ({ id, slug, name }));
     } catch (err) {

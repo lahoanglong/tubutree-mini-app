@@ -55,6 +55,14 @@ describe('CatalogService với danh mục khu', () => {
     expect((await svc.categoriesFlat()).map((c) => c.id)).toEqual(['cat-food']);
   });
 
+  it('vệt nhóm hàng của trang món: danh mục khu không có trang riêng nên không ra link, kể cả khi cờ khu tắt; danh mục Tubu giữ nguyên', async () => {
+    const rows = [{ id: 'cat-food', parentId: null, slug: 'thuc-pham-tubu', name: 'Thực phẩm' }, { id: ZONE_CATEGORY_TREE.food.id, parentId: null, slug: 'khu-thuc-pham', name: 'Khu Thực phẩm' }, { id: GIA_VI, parentId: ZONE_CATEGORY_TREE.food.id, slug: 'khu-thuc-pham-gia-vi', name: 'Gia vị & dầu ăn' }];
+    const svc = new CatalogService({ category: { findMany: jest.fn().mockResolvedValue(rows) } } as unknown as PrismaService);
+    const trail = (ids: string[]) => (svc as unknown as { categoryTrailOf(ids: string[], sf?: string): Promise<{ id: string }[]> }).categoryTrailOf(ids, undefined);
+    expect(await trail([GIA_VI])).toEqual([]);
+    expect((await trail(['cat-food'])).map((c) => c.id)).toEqual(['cat-food']);
+  });
+
   it('related: món đã phân loại thì cùng nhóm lên trước, rồi mới theo đã bán', async () => {
     const siblings = [
       { id: 'rau-ban-chay', soldApp: 90, soldExternal: 0, categoryIds: [RAU] },
