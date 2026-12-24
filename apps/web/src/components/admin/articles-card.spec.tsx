@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LEGACY_BLOG_KEYWORDS } from '@tubutree/shared-types';
 import { answerConfirm, byText, click, confirmDialog, flush, render, selectValue, typeInto, type Rendered } from '@/test-utils/dom';
@@ -19,6 +20,8 @@ const mocks = vi.hoisted(() => ({
   createTopic: vi.fn(),
   updateTopic: vi.fn(),
   bySlugs: vi.fn(),
+  gate: vi.fn(),
+  quality: vi.fn(),
   links: vi.fn(),
 }));
 
@@ -37,6 +40,8 @@ vi.mock('./articles-api', async (orig) => ({
   listAdminTopics: mocks.topics,
   createTopic: mocks.createTopic,
   updateTopic: mocks.updateTopic,
+  getQualityGate: mocks.gate,
+  checkArticleQuality: mocks.quality,
 }));
 vi.mock('@tubutree/app-core/api/catalog', async (orig) => ({ ...(await orig<typeof import('@tubutree/app-core/api/catalog')>()), fetchProductsBySlugs: mocks.bySlugs }));
 vi.mock('@/components/articles/article-body', () => ({
@@ -85,6 +90,8 @@ const full = (id: string, status: string, over: Record<string, unknown> = {}) =>
   ...over,
 });
 
+const QUALITY_OK = { block: [], warn: [], stats: { words: 812, internalLinks: 3, images: 2, sources: 1, similarity: 0.04, similarSlug: 'bai-khac' } };
+
 let mounted: Rendered | null = null;
 const mount = async (role: 'ADMIN' | 'STAFF' = 'ADMIN') => {
   mounted = render(<ArticlesCard role={role} />);
@@ -130,6 +137,8 @@ beforeEach(() => {
   mocks.createTopic.mockReset().mockResolvedValue(TOPIC);
   mocks.updateTopic.mockReset().mockResolvedValue(TOPIC);
   mocks.bySlugs.mockReset().mockResolvedValue([]);
+  mocks.gate.mockReset().mockResolvedValue({ enabled: false });
+  mocks.quality.mockReset().mockResolvedValue(QUALITY_OK);
 });
 afterEach(() => {
   mounted?.unmount();
@@ -586,6 +595,123 @@ describe('ArticleEditor: vùng báo chữ và duyệt đăng', () => {
     await flush(6);
     expect(mocks.bySlugs).toHaveBeenCalledWith(expect.anything(), ['kem-chong-nang']);
     expect(c.querySelector('[data-testid="preview"]')!.textContent).toContain('|kem-chong-nang');
+  });
+});
+
+describe('ArticleEditor: khối chất lượng bài', () => {
+  const BLOCK = { code: 'chat-luong:ngan', message: 'Bài mới có 3 chữ, cần ít nhất 600.' };
+  const WARN = { code: 'chat-luong:anh', message: 'Chưa có ảnh trong thân bài.' };
+  const panel = (c: HTMLElement) => c.querySelector<HTMLElement>('[data-testid="article-quality"]');
+  /** Màn soạn đợi người gõ dừng tay rồi mới hỏi máy chủ. */
+  const settle = async () => {
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 850));
+    });
+    await flush(4);
+  };
+
+  it('cờ tắt: không hỏi máy chủ, không có khối nào, Đăng và warnAck như cũ', async () => {
+    mocks.quality.mockResolvedValue({ ...QUALITY_OK, block: [BLOCK], warn: [WARN] });
+    const c = await mount();
+    await openArticle(c, 'Bài a');
+    await settle();
+    expect(mocks.quality).not.toHaveBeenCalled();
+    expect(panel(c)).toBeNull();
+    click(btn(c, 'Đăng'));
+    await flush(6);
+    expect(mocks.publish).toHaveBeenCalledWith('a', [], SAVED_AT);
+  });
+
+  it('cờ bật, có mục chặn: nêu mục đó, khoá Đăng nhưng vẫn lưu nháp được; sửa xong thì mở khoá', async () => {
+    mocks.gate.mockResolvedValue({ enabled: true });
+    mocks.quality.mockResolvedValue({ ...QUALITY_OK, block: [BLOCK] });
+    const c = await mount();
+    await openArticle(c, 'Bài a');
+    await settle();
+    expect(mocks.quality).toHaveBeenCalledTimes(1);
+    expect(mocks.quality).toHaveBeenCalledWith(expect.objectContaining({ id: 'a', slug: 'bai-a', focusKeyword: 'kem chống nắng cho bé', sources: [{ label: 'Bộ Y tế', url: 'https://moh.gov.vn' }] }));
+    expect(panel(c)!.textContent).toContain(BLOCK.message);
+    expect(btn(c, 'Đăng')!.disabled).toBe(true);
+    expect(btn(c, 'Lưu nháp')!.disabled).toBe(false);
+    expect(c.querySelector('[data-testid="article-why"]')!.textContent).toContain('chất lượng');
+
+    mocks.quality.mockResolvedValue(QUALITY_OK);
+    typeInto(field(c, 'Nội dung (HTML)'), '<p>Nội dung dài hơn.</p>');
+    expect(btn(c, 'Đăng')!.disabled).toBe(true);
+    await settle();
+    expect(panel(c)!.textContent).toContain('812 chữ');
+    expect(btn(c, 'Đăng')!.disabled).toBe(false);
+  });
+
+  it('mục cảnh báo: tích xác nhận rồi mới đăng, gửi mã trong warnAck', async () => {
+    mocks.gate.mockResolvedValue({ enabled: true });
+    mocks.quality.mockResolvedValue({ ...QUALITY_OK, warn: [WARN] });
+    const c = await mount();
+    await openArticle(c, 'Bài a');
+    await settle();
+    expect(btn(c, 'Đăng')!.disabled).toBe(true);
+    const box = panel(c)!.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+    click(box);
+    expect(btn(c, 'Đăng')!.disabled).toBe(false);
+    click(btn(c, 'Đăng'));
+    await flush(6);
+    expect(mocks.publish).toHaveBeenCalledWith('a', [WARN.code], SAVED_AT);
+  });
+
+  it('bài đang đăng: khối chỉ để xem, vẫn lưu được và không gửi mã chất lượng', async () => {
+    mocks.gate.mockResolvedValue({ enabled: true });
+    mocks.quality.mockResolvedValue({ ...QUALITY_OK, block: [BLOCK], warn: [WARN] });
+    const c = await mount();
+    await openArticle(c, 'Bài c');
+    await settle();
+    expect(panel(c)!.textContent).toContain('vẫn lưu được');
+    expect(panel(c)!.querySelector('input')).toBeNull();
+    expect(btn(c, 'Lưu thay đổi')!.disabled).toBe(false);
+    click(btn(c, 'Lưu thay đổi'));
+    await flush(6);
+    expect(mocks.update.mock.calls[0]![2]).toEqual({ expectedUpdatedAt: LOADED_AT, warnAck: [] });
+  });
+
+  it('nhân viên: thấy các mục, không có ô tích, vẫn gửi duyệt được', async () => {
+    mocks.gate.mockResolvedValue({ enabled: true });
+    mocks.quality.mockResolvedValue({ ...QUALITY_OK, warn: [WARN] });
+    const c = await mount('STAFF');
+    await openArticle(c, 'Bài a');
+    await settle();
+    expect(panel(c)!.textContent).toContain(WARN.message);
+    expect(panel(c)!.querySelector('input')).toBeNull();
+    expect(btn(c, 'Gửi duyệt')!.disabled).toBe(false);
+  });
+
+  it('không kiểm được (mất mạng): nói rõ và vẫn cho bấm Đăng, máy chủ quyết', async () => {
+    mocks.gate.mockResolvedValue({ enabled: true });
+    mocks.quality.mockRejectedValue(new ApiError('lỗi', 500));
+    const c = await mount();
+    await openArticle(c, 'Bài a');
+    await settle();
+    expect(panel(c)!.textContent).toContain('Chưa kiểm được');
+    expect(btn(c, 'Đăng')!.disabled).toBe(false);
+
+    mocks.quality.mockResolvedValue({ ...QUALITY_OK, warn: [WARN] });
+    click(btn(c, 'Kiểm lại'));
+    await flush(6);
+    expect(panel(c)!.querySelector('input[type="checkbox"]')).not.toBeNull();
+  });
+
+  it('cờ vừa bật ở nơi khác: máy chủ từ chối đăng thì khối hiện ra để tích, không phải mở lại bài', async () => {
+    mocks.gate.mockResolvedValueOnce({ enabled: false }).mockResolvedValue({ enabled: true });
+    mocks.quality.mockResolvedValue({ ...QUALITY_OK, warn: [WARN] });
+    mocks.publish.mockRejectedValueOnce(new ApiError('Còn mục chất lượng cần xác nhận', 400));
+    const c = await mount();
+    await openArticle(c, 'Bài a');
+    expect(panel(c)).toBeNull();
+    click(btn(c, 'Đăng'));
+    await flush(6);
+    await settle();
+    click(panel(c)!.querySelector('input[type="checkbox"]')!);
+    click(btn(c, 'Đăng'));
+    await flush(6);
+    expect(mocks.publish).toHaveBeenLastCalledWith('a', [WARN.code], SAVED_AT);
   });
 });
 

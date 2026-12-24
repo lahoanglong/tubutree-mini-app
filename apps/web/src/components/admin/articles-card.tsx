@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ARTICLE_BODY_MAX,
   ARTICLE_DESC_MAX,
@@ -29,6 +29,7 @@ import { useConfirm } from '@/components/admin/confirm-dialog';
 import { ProductPicker } from '@/components/admin/product-picker';
 import { BTN_DANGER_OUTLINE, BTN_PRIMARY, BTN_SECONDARY, BTN_XS_DANGER, BTN_XS_SECONDARY, chipClass, Field, INPUT_CLASS, ListSkeleton, LoadError, Notice, ToneBadge } from '@/components/admin/ui';
 import { ClaimsPanel } from './article-claims-panel';
+import { ArticleQualityPanel } from './article-quality-panel';
 import { ArticleLinkSuggestions } from './article-link-suggestions';
 import { ArticleTopicsCard } from './article-topics-card';
 import { cleanFaq, cleanSources, FaqEditor, faqIncomplete, SourcesEditor, sourcesIncomplete } from './article-list-editors';
@@ -37,8 +38,10 @@ import {
   aiSeoDraftArticle,
   ARTICLES_KEY,
   BYLINE_DEFAULT,
+  checkArticleQuality,
   createArticle,
   getAdminArticle,
+  getQualityGate,
   listAdminArticles,
   listAdminTopics,
   listOfFaq,
@@ -59,6 +62,11 @@ const DESC_SOFT_MAX = 155;
 /** Khớp `ARTICLE_AI_PRODUCTS_MAX` của API: mỗi lượt soạn chỉ nhận 1–2 sản phẩm. */
 const AI_PRODUCTS_MAX = 2;
 const PUBLISH_DELAY = 'tối đa 10 phút';
+
+/** Người soạn dừng gõ chừng này rồi mới gửi bài đi kiểm chất lượng. */
+const QUALITY_DEBOUNCE_MS = 800;
+const QUALITY_GATE_KEY = ['admin', 'article-quality-gate'];
+const QUALITY_KEY = ['admin', 'article-quality'];
 
 type Role = 'ADMIN' | 'STAFF';
 type Step = 'save' | 'submit' | 'publish' | 'unpublish';
@@ -331,6 +339,37 @@ function ArticleEditor({
   );
   const overlap = useMemo(() => legacyKeywordOverlap(form.focusKeyword ?? ''), [form.focusKeyword]);
 
+  const gate = useQuery({ queryKey: QUALITY_GATE_KEY, queryFn: getQualityGate, staleTime: 60_000 });
+  const gateOn = gate.data?.enabled === true;
+  const qualityInput = useMemo(
+    () => ({
+      ...(id ? { id } : {}),
+      slug: form.slug,
+      title: form.title,
+      description: form.description,
+      bodyHtml: form.bodyHtml,
+      focusKeyword: form.focusKeyword?.trim() || null,
+      faq: cleanFaq(form.faq),
+      sources: cleanSources(form.sources),
+    }),
+    [id, form.slug, form.title, form.description, form.bodyHtml, form.focusKeyword, form.faq, form.sources],
+  );
+  const [checkedInput, setCheckedInput] = useState<typeof qualityInput | null>(null);
+  useEffect(() => {
+    if (!gateOn || qualityInput.bodyHtml.trim() === '') return;
+    const t = setTimeout(() => setCheckedInput(qualityInput), QUALITY_DEBOUNCE_MS);
+    return () => clearTimeout(t);
+  }, [gateOn, qualityInput]);
+  const quality = useQuery({
+    queryKey: [...QUALITY_KEY, checkedInput],
+    queryFn: () => checkArticleQuality(checkedInput!),
+    enabled: gateOn && checkedInput !== null,
+    placeholderData: keepPreviousData,
+    gcTime: 30_000,
+  });
+  // Báo cáo của bản chữ cũ không được mở nút Đăng cho bản đang gõ.
+  const qualityFresh = checkedInput === qualityInput && !quality.isPlaceholderData && !quality.isPending;
+
   const payload = (): ArticleInput => ({
     ...form,
     productIds: picked.map((p) => p.id),
@@ -355,7 +394,10 @@ function ArticleEditor({
         : await createArticle(payload());
       try {
         if (step === 'submit') return { step, article: await submitArticle(saved.id) };
-        if (step === 'publish') return { step, article: await publishArticle(saved.id, ackedWords, saved.updatedAt) };
+        if (step === 'publish') {
+          const ackedQuality = gateOn ? (quality.data?.warn ?? []).map((w) => w.code).filter((code) => ack.has(code)) : [];
+          return { step, article: await publishArticle(saved.id, [...ackedWords, ...ackedQuality], saved.updatedAt) };
+        }
       } catch (e) {
         return { step, article: saved, failed: actionErrorText(e), staleConflict: isStaleConflict(e) };
       }
@@ -365,6 +407,9 @@ function ArticleEditor({
       setVersion(a.updatedAt);
       if (failed) {
         setStale(staleConflict === true);
+        // Máy chủ có thể từ chối vì cổng chất lượng vừa bật hoặc bài khác vừa đăng: hỏi lại để khối chất lượng có ô mà tích.
+        void qc.invalidateQueries({ queryKey: QUALITY_GATE_KEY });
+        void qc.invalidateQueries({ queryKey: QUALITY_KEY });
         setMsg({ ok: false, text: `Đã lưu nội dung nhưng chưa ${step === 'submit' ? 'gửi duyệt' : 'đăng'} được. ${failed}` });
       } else if (step === 'submit') {
         setMsg({ ok: true, text: 'Đã gửi duyệt. Quản trị viên sẽ đọc và đăng.' });
@@ -442,7 +487,18 @@ function ArticleEditor({
   const blockedPublished = published && (report.block.length > 0 || unacked.length > 0);
   const canSave = form.title.trim() !== '' && form.description.trim() !== '' && slugOk && listsOk && !busy && !readOnly && !blockedPublished;
   const canSubmit = canSave && hasBody && report.block.length === 0;
-  const canPublish = canSave && missing.length === 0 && report.block.length === 0 && unacked.length === 0;
+  // Không kiểm được thì vẫn cho bấm: máy chủ kiểm lại lúc đăng và nêu lý do.
+  const qualityWhy =
+    !gateOn || !hasBody || (qualityFresh && quality.isError)
+      ? null
+      : !qualityFresh
+        ? 'Đang kiểm chất lượng bài.'
+        : quality.data!.block.length > 0
+          ? 'Còn mục chất lượng phải sửa.'
+          : quality.data!.warn.some((w) => !ack.has(w.code))
+            ? 'Còn mục chất lượng chưa tích xác nhận.'
+            : null;
+  const canPublish = canSave && missing.length === 0 && report.block.length === 0 && unacked.length === 0 && qualityWhy === null;
   const aiReady = (form.focusKeyword ?? '').trim() !== '' && !!form.topicId && picked.length >= 1 && picked.length <= AI_PRODUCTS_MAX;
 
   const why: string[] = [];
@@ -454,6 +510,7 @@ function ArticleEditor({
     if (missing.length > 0) why.push(`Chưa đăng được, còn thiếu: ${missing.join(', ')}.`);
     if (report.block.length > 0) why.push('Còn câu bị chặn (khung đỏ).');
     if (unacked.length > 0) why.push('Còn từ cảnh báo chưa tích xác nhận.');
+    if (qualityWhy) why.push(qualityWhy);
   } else if (!isAdmin && status === 'DRAFT' && report.block.length > 0) why.push('Sửa các câu bị chặn (khung đỏ) trước khi gửi duyệt.');
   else if (!isAdmin && status === 'IN_REVIEW') why.push('Bài đang chờ quản trị viên duyệt. Bấm Lưu sẽ đưa bài về nháp, bạn cần gửi duyệt lại.');
 
@@ -641,6 +698,9 @@ function ArticleEditor({
         </fieldset>
 
         <ClaimsPanel block={report.block} warn={report.warn} acked={ack} canAck={isAdmin && !readOnly} onToggle={toggleAck} verb={published ? 'lưu' : 'đăng'} />
+        {gateOn && hasBody && (
+          <ArticleQualityPanel report={quality.isError ? undefined : quality.data} failed={quality.isError} acked={ack} canAck={isAdmin && !readOnly} live={published} onToggle={toggleAck} onRetry={() => void quality.refetch()} />
+        )}
 
         {shown && (
           <Notice tone={shown.ok ? 'success' : 'danger'} role={shown.ok ? 'status' : 'alert'}>

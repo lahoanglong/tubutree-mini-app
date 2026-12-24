@@ -3,11 +3,12 @@ import { ForbiddenException, type ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { plainToInstance } from 'class-transformer';
 import { validateSync } from 'class-validator';
+import { ARTICLE_BODY_MAX } from '@tubutree/shared-types';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { ArticlesAdminController } from './articles-admin.controller';
 import { ArticleTopicsAdminController } from './article-topics-admin.controller';
 import { ArticlesController } from './articles.controller';
-import { ArticleAiDraftDto, ArticleClaimsCheckDto, CreateArticleDto, PublishArticleDto, UpdateArticleDto } from './dto/article.dto';
+import { ArticleAiDraftDto, ArticleClaimsCheckDto, ArticleQualityCheckDto, CreateArticleDto, PublishArticleDto, UpdateArticleDto } from './dto/article.dto';
 import { CreateArticleTopicDto, UpdateArticleTopicDto } from './dto/article-topic.dto';
 
 const guard = new RolesGuard(new Reflector());
@@ -34,7 +35,7 @@ const canEnter = (controller: new (...a: never[]) => object, handler: string, us
 };
 
 describe('Phân quyền /admin/articles', () => {
-  it.each(['list', 'get', 'create', 'update', 'submit', 'claimsCheck', 'aiDraft', 'linkSuggestions'])('%s: ADMIN và STAFF nhóm MARKETING vào được, nhóm khác và khách không', (h) => {
+  it.each(['list', 'get', 'create', 'update', 'submit', 'claimsCheck', 'qualityGate', 'qualityCheck', 'aiDraft', 'linkSuggestions'])('%s: ADMIN và STAFF nhóm MARKETING vào được, nhóm khác và khách không', (h) => {
     expect(canEnter(ArticlesAdminController, h, ADMIN)).toBe(true);
     expect(canEnter(ArticlesAdminController, h, MARKETING)).toBe(true);
     expect(canEnter(ArticlesAdminController, h, CSKH)).toBe(false);
@@ -131,6 +132,15 @@ describe('DTO bài viết', () => {
     const ok = { title: 'a', description: 'b', bodyHtml: '<p>x</p>' };
     expect(errs(ArticleClaimsCheckDto, { ...ok, bylineName: 'Biên tập', expertName: null, expertTitle: 'Bác sĩ', sources: [{ label: 'WHO' }] })).toHaveLength(0);
     expect(errs(ArticleClaimsCheckDto, { ...ok, sources: [{ label: 'x'.repeat(121) }] }).length).toBeGreaterThan(0);
+  });
+
+  it('kiểm chất lượng: nhận bài đang gõ dở, chặn thân quá dài và nguồn sai dạng', () => {
+    const ok = { slug: '', title: '', description: '', bodyHtml: '' };
+    expect(errs(ArticleQualityCheckDto, ok)).toHaveLength(0);
+    expect(errs(ArticleQualityCheckDto, { ...ok, id: 'a1', focusKeyword: null, faq: [{ q: '', a: '' }], sources: [{ label: '', url: 'chưa gõ xong' }] })).toHaveLength(0);
+    expect(errs(ArticleQualityCheckDto, { ...ok, bodyHtml: 'x'.repeat(ARTICLE_BODY_MAX + 1) }).length).toBeGreaterThan(0);
+    expect(errs(ArticleQualityCheckDto, { ...ok, sources: [{ label: 'WHO' }] }).length).toBeGreaterThan(0);
+    expect(errs(ArticleQualityCheckDto, { title: 'a' }).length).toBeGreaterThan(0);
   });
 });
 

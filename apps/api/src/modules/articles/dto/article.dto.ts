@@ -89,6 +89,28 @@ export class ArticleClaimsCheckDto {
   @IsOptional() @IsArray() @ArrayMaxSize(ARTICLE_SOURCES_MAX) @ValidateNested({ each: true }) @Type(() => ArticleClaimsSourceDto) sources?: ArticleClaimsSourceDto[];
 }
 
+export class ArticleQualityFaqDto {
+  @IsString() @MaxLength(ARTICLE_FAQ_Q_MAX) q!: string;
+  @IsString() @MaxLength(ARTICLE_FAQ_A_MAX) a!: string;
+}
+
+export class ArticleQualitySourceDto {
+  @IsString() @MaxLength(ARTICLE_SOURCE_LABEL_MAX) label!: string;
+  @IsString() @MaxLength(ARTICLE_SOURCE_URL_MAX) url!: string;
+}
+
+/** Kiểm chất lượng khi đang soạn: ô còn rỗng vẫn được gửi. `id` để bài đang đăng không bị so với chính nó. */
+export class ArticleQualityCheckDto {
+  @IsOptional() @IsString() @MaxLength(40) id?: string;
+  @IsString() @MaxLength(ARTICLE_SLUG_MAX) slug!: string;
+  @IsString() @MaxLength(ARTICLE_TITLE_MAX) title!: string;
+  @IsString() @MaxLength(ARTICLE_DESC_MAX) description!: string;
+  @IsString() @MaxLength(ARTICLE_BODY_MAX) bodyHtml!: string;
+  @IsOptional() @IsString() @MaxLength(120) focusKeyword?: string | null;
+  @IsOptional() @IsArray() @ArrayMaxSize(ARTICLE_FAQ_MAX) @ValidateNested({ each: true }) @Type(() => ArticleQualityFaqDto) faq?: ArticleQualityFaqDto[];
+  @IsOptional() @IsArray() @ArrayMaxSize(ARTICLE_SOURCES_MAX) @ValidateNested({ each: true }) @Type(() => ArticleQualitySourceDto) sources?: ArticleQualitySourceDto[];
+}
+
 /** AI soạn nháp: máy chủ tự lấy chủ đề và dữ liệu sản phẩm theo mã, không nhận chữ mô tả sản phẩm từ máy khách. */
 export class ArticleAiDraftDto {
   @Trim() @IsString() @IsNotEmpty() @MaxLength(120) focusKeyword!: string;
