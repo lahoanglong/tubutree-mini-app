@@ -23,7 +23,6 @@ import { pdpHasVideo } from '@tubutree/app-core/commerce/pdp-media';
 import { parseRichText } from '@tubutree/app-core/rich-text';
 import { fetchActiveFlashSalesNoSync, toFlashSeed } from '@/lib/server-flash';
 import { RelatedArticles } from '@/components/articles/related-articles';
-import { programOfferFor } from '@tubutree/app-core/api/subscriptions';
 import { publicConfigQuery } from '@tubutree/app-core/queries/config';
 import { formatSold, getProduct, pdpFulfillerText, pdpPartnerNote, pdpUnavailableText } from '@/lib/api';
 import AddToCart from '@/components/add-to-cart';
@@ -49,7 +48,7 @@ import { SITE_URL } from '@/lib/site';
 import { ProductReviews, ProductReviewsFallback } from './product-reviews-lazy';
 import { RecordRecentlyViewed } from './record-recently-viewed';
 import { ProductViewTracker } from './product-view-tracker';
-import { PdpChatButton, PdpContentKitRow, PdpCoupons, PdpFlashBar, PdpFreeship, PdpGroupBuyRow, PdpLowStock, PdpPointsEarn, PdpQuantityTiers, PdpShippingRow, PdpSold } from './pdp-extras';
+import { PdpChatButton, PdpContentKitRow, PdpCoupons, PdpFlashBar, PdpFreeship, PdpGroupBuyRow, PdpLowStock, PdpPartnerNote, PdpPointsEarn, PdpQuantityTiers, PdpShippingRow, PdpSold } from './pdp-extras';
 import { PdpBuyModeStrip } from './pdp-buy-mode-strip';
 import { PdpHighlightsBlock } from './pdp-highlights-block';
 import { PdpAddOns, PdpAddOnScope } from './pdp-addons';
@@ -156,7 +155,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   const unavailableText = pdpUnavailableText(product);
   const originLink = pdpOriginLink(product.brand);
   const originView = pdpOriginView(product, { originChip: originLink !== null });
-  const partnerNote = unavailableText ? null : pdpPartnerNote(product, programOfferFor(publicConfig?.subscribePrograms, product.subscribeProgram) !== null);
+  const partnerNote = unavailableText ? null : pdpPartnerNote(product);
   const fulfillerIsTubu = fulfillerText === 'Tubu Tree giao hàng';
   const retailOnly = isRetailOnly(product);
   const refillPair = refillPairs?.[product.id];
@@ -393,9 +392,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
                       </p>
                     )}
                     {partnerNote && (
-                      <p data-testid="pdp-partner-note" className="text-xs text-[color:var(--color-text-secondary)]">
-                        {partnerNote}
-                      </p>
+                      <PdpPartnerNote note={partnerNote} openNote={pdpPartnerNote(product, true) ?? partnerNote} subscribeProgram={product.subscribeProgram} initialConfig={publicConfig} />
                     )}
                   </div>
                 )}

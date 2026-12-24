@@ -19,6 +19,8 @@ const api = vi.hoisted(() => ({
   auth: { status: 'idle', initialized: true, sessionUnavailable: false, user: null } as Record<string, unknown>,
   coupons: [] as unknown[],
   config: { freeshipThreshold: 199000, subscribeDiscountPct: 0.12 } as unknown,
+  /** Cấu hình trình duyệt tải lại; null = tải lỗi, trang giữ bản dựng sẵn trong HTML. */
+  clientConfig: null as unknown,
   compare: null as unknown,
   purchased: [] as unknown[],
   refillPairs: {} as unknown,
@@ -53,6 +55,7 @@ vi.mock('@/components/add-to-cart', async () => {
 vi.mock('@/lib/core-http', () => ({
   coreHttp: {
     get: async (path: string) => {
+      if (path === '/config/public' && api.clientConfig) return api.clientConfig;
       if (path === '/me/coupons') return api.coupons;
       if (path === '/me/purchased-items') return { items: api.purchased, nextCursor: null };
       return Promise.reject(new Error('offline'));
@@ -180,6 +183,7 @@ beforeEach(() => {
   api.purchased = [];
   api.refillPairs = {};
   api.config = { freeshipThreshold: 199000, subscribeDiscountPct: 0.12 };
+  api.clientConfig = null;
   api.categoryProductsError = false;
   api.categoryProducts = [];
   api.catalogCalls = [];
@@ -974,6 +978,20 @@ describe('/san-pham/[slug] — hàng của gian hàng đối tác không dùng �
     const c = await mount();
     expect(c.querySelector('[data-testid="pdp-buy-modes"] [data-mode="subscribe"]')).not.toBeNull();
     expect(c.querySelector('[data-testid="pdp-partner-note"]')!.textContent).toBe('Hàng của gian hàng đối tác không dùng Điểm Xanh.');
+  });
+
+  it('chương trình vừa bật hoặc vừa tắt khi HTML còn trong đệm: lời báo theo cùng cấu hình tươi với nút Định kỳ', async () => {
+    const off = { freeshipThreshold: 199000, subscribeDiscountPct: 0.12 };
+    const on = { ...off, subscribePrograms: { food: { pct: 0.05, weeks: [1, 2] } } };
+    api.product = { ...PRODUCT, fulfilment: 'MERCHANT', subscribeProgram: 'food', fulfiller: { kind: 'MERCHANT', name: 'Chợ Deli', shippingFee: 25000, freeShipFrom: null } };
+    for (const [html, fresh, open] of [[off, on, true], [on, off, false]] as const) {
+      api.config = html;
+      api.clientConfig = fresh;
+      const c = await mount();
+      await flush();
+      expect(c.querySelector('[data-testid="pdp-buy-modes"] [data-mode="subscribe"]') !== null).toBe(open);
+      expect(c.querySelector('[data-testid="pdp-partner-note"]')!.textContent!.includes('chỉ bán theo giá lẻ')).toBe(!open);
+    }
   });
 
   it('hàng Tubu: không có lời báo; gian hàng tạm nghỉ: chỉ có thông báo tạm nghỉ', async () => {

@@ -407,6 +407,17 @@ export function usePdpSubscribeOffer(slug: string, variations: PdpVariation[], i
   return { pct, offer, selected: stock > 0 ? selected : undefined, stock, quantity: sel?.quantity ?? 1 };
 }
 
+/** Lời báo hàng gian đối tác. HTML nằm trong đệm vài phút nên chương trình mở hay đóng phải đọc cùng cấu hình với nút "Định kỳ" ở trên, không lấy lúc dựng trang. */
+export function PdpPartnerNote({ note, openNote, subscribeProgram, initialConfig }: { note: string; openNote: string; subscribeProgram?: SubscribeProgram | null; initialConfig?: PublicConfig }) {
+  const cfg = usePublicConfig(initialConfig);
+  const open = programOfferFor(cfg.isLoaded ? cfg.subscribePrograms : initialConfig?.subscribePrograms, subscribeProgram) !== null;
+  return (
+    <p data-testid="pdp-partner-note" className="text-xs text-[color:var(--color-text-secondary)]">
+      {open ? openNote : note}
+    </p>
+  );
+}
+
 /** Khách vừa đăng nhập quay lại từ nút Đặt định kỳ (`?tiep=dinh-ky`): dải chọn cách mua chọn sẵn "Định kỳ" để dòng dưới đây tự mở tấm. */
 export function subscribeResumeRequested(): boolean {
   return typeof window !== 'undefined' && new URL(window.location.href).searchParams.get(RESUME_PARAM) === RESUME_SUBSCRIBE;
