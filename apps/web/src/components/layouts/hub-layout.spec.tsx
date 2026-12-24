@@ -40,6 +40,18 @@ describe('HubLayout — lưới 12 cột cho Trang chủ máy tính', () => {
     expect(c.innerHTML).not.toContain('max-md:');
   });
 
+  it('bannerFirst: dưới lg banner đứng trên aside; từ lg vị trí trong lưới không đổi', () => {
+    mounted = render(
+      <HubLayout bannerFirst banner={<div data-testid="banner" />} aside={<div data-testid="aside" />}>
+        <div data-testid="rest" />
+      </HubLayout>,
+    );
+    const c = mounted.container;
+    expect(follows(part(c, 'banner'), part(c, 'aside'))).toBe(true);
+    expect(wrapperOf(c, 'banner').className).toContain('lg:col-start-1');
+    expect(wrapperOf(c, 'aside').className).toContain('lg:col-start-9');
+  });
+
   it('dưới lg mọi khung bọc là display: contents (không thêm khung, bố cục như Mini)', () => {
     mounted = render(full());
     const c = mounted.container;

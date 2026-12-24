@@ -1,16 +1,21 @@
 import { describe, it, expect, vi } from 'vitest';
 import type { QueryClient } from '@tanstack/react-query';
 import { ApiError, NetworkError } from '@/lib/client-api';
-import { HOME_QUERY_PREFIXES, customerKind, dedupeAgainst, homeBlockOrder, isEndpointMissing, refreshHomeQueries } from './home-blocks';
+import { HOME_QUERY_PREFIXES, customerKind, dedupeAgainst, homeBlockOrder, homeKeptOrder, homeRenderOrder, isEndpointMissing, refreshHomeQueries } from './home-blocks';
 
-describe('homeBlockOrder (nguồn ở app-core, web chỉ re-export)', () => {
-  it('khách cũ: dải ngữ cảnh, danh mục, bán chạy nhất, Mua lại, lối tắt, dải Story, ô khuyến mãi, một lưới gợi ý (9 khối)', () => {
-    expect(homeBlockOrder('returning')).toEqual(['search', 'context', 'categories', 'bestSellers', 'purchased', 'shortcuts', 'stories', 'promo', 'suggest']);
+describe('homeBlockOrder (từ thứ tự chung ở app-core, web đưa các dải bán chạy lên trước Danh mục)', () => {
+  it('khách cũ: dải ngữ cảnh, bán chạy nhất, Mua lại, danh mục, lối tắt, dải Story, ô khuyến mãi, một lưới gợi ý (9 khối)', () => {
+    expect(homeBlockOrder('returning')).toEqual(['search', 'context', 'bestSellers', 'purchased', 'categories', 'shortcuts', 'stories', 'promo', 'suggest']);
   });
 
   it('khách mới và chưa biết loại: cùng thứ tự, không có Mua lại', () => {
-    expect(homeBlockOrder('new')).toEqual(['search', 'context', 'categories', 'bestSellers', 'shortcuts', 'stories', 'promo', 'suggest']);
+    expect(homeBlockOrder('new')).toEqual(['search', 'context', 'bestSellers', 'categories', 'shortcuts', 'stories', 'promo', 'suggest']);
     expect(homeBlockOrder('unknown')).toEqual(homeBlockOrder('new'));
+  });
+
+  it('Mua lại chen sau lối tắt (khách cũ nhận ra sau khung hình đầu) thì Danh mục đứng liền dưới kệ; khung chờ chung không đổi', () => {
+    expect(homeKeptOrder('returning')).toEqual(['search', 'context', 'bestSellers', 'categories', 'shortcuts', 'stories', 'purchased', 'promo', 'suggest']);
+    expect(homeRenderOrder('unknown', true)).toEqual(['search', 'context', 'settling']);
   });
 
   it('customerKind: ≥1 SP đã nhận → khách cũ; 0 / chưa biết (đang tải, 404 API cũ) → khách mới', () => {

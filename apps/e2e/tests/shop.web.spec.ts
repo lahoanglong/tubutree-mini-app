@@ -1017,8 +1017,9 @@ test.describe('Web khách: Trang chủ — chấm đỏ Ưu đãi, Cộng đồn
       return { html, blocks: Array.from(html.matchAll(/data-home-block="(\w+)"/g)).map((m) => m[1]!) };
     };
     const returning = await order('tubu_web_session=1; tubu_home_hint=returning-1');
-    // Dải ngữ cảnh (khung chờ "member") rồi Danh mục và Bán chạy như mọi khách: hai khối này giống nhau ở khách mới lẫn khách cũ nên HTML đầu dựng thật.
-    expect(returning.blocks.slice(0, 4)).toEqual(['search', 'member', 'categories', 'bestSellers']);
+    // Dải ngữ cảnh (khung chờ "member") rồi Bán chạy và Danh mục như mọi khách: hai khối này giống nhau ở khách mới lẫn khách cũ nên HTML đầu dựng thật.
+    expect(returning.blocks.slice(0, 4)).toEqual(['search', 'member', 'bestSellers', 'purchased']);
+    expect(returning.blocks.indexOf('purchased')).toBeLessThan(returning.blocks.indexOf('categories'));
     expect(returning.blocks).toContain('purchased');
     expect(returning.blocks.indexOf('bestSellers')).toBeLessThan(returning.blocks.indexOf('purchased'));
     expect(returning.blocks.indexOf('purchased')).toBeLessThan(returning.blocks.indexOf('shortcuts'));

@@ -115,7 +115,7 @@ const VISUAL_TOUR = process.env.VISUAL_DIR ? [] : [/visual-tour\./];
 // - gán ảnh tạm cho mọi sản phẩm chưa có ảnh: Trang chủ, PDP, hub server dựng đều đổi ảnh.
 // Chạy riêng một tệp: thêm `--project="<tên project>" --no-deps`, nếu không Playwright chạy cả hai project web khách trước.
 const FLASH_DB_SPEC = /pdp-flash-cls\.web\.spec\.ts/;
-const THUMBS_DB_SPEC = /lcp-priority-db\.web\.spec\.ts/;
+const THUMBS_DB_SPEC = /(lcp-priority-db|home-brand-rails-db)\.web\.spec\.ts/;
 // W181: gieo ảnh/video/ảnh phân loại vào một sản phẩm (từ vị trí 20 của danh sách) để E2E thư viện media PDP bằng dữ liệu API thật; trả lại sau spec.
 const MEDIA_DB_SPEC = /w181-pdp-media-db\.web\.spec\.ts/;
 // Q-T67: vòng quay Giáng Sinh trên API thật; cần E2E_WHEEL_ON=1 (web-gate.sh bật cờ event_wheel.enabled trong DB tạm), ghi người dùng, đơn, quà vào DB tạm.
@@ -182,6 +182,8 @@ const allProjects: NonNullable<PlaywrightTestConfig['projects']> = [
     name: 'Web Customer Thumbs DB',
     use: { ...devices['Pixel 7'], baseURL: WEB_URL },
     testMatch: THUMBS_DB_SPEC,
+    // Hai tệp cùng ghi cột ảnh sản phẩm và cùng dựng lại Trang chủ nên không chạy chồng nhau.
+    workers: 1,
     dependencies: ['Web Customer Flash DB'],
   },
   {

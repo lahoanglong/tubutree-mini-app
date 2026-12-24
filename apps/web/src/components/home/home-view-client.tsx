@@ -6,16 +6,20 @@ import { useRouter } from 'next/navigation';
 import { smartPush } from '@/lib/root-link-guard';
 import { useWindowScrollRestore } from '@/lib/use-window-scroll-restore';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import type { ProductCard } from '@tubutree/app-core/api/catalog';
 import { meSummaryQuery } from '@tubutree/app-core/api/me-summary';
 import { categoriesQuery } from '@tubutree/app-core/queries/catalog';
 import { flashUpcomingQuery } from '@tubutree/app-core/queries/flash-sale';
-import { HOME_CONTEXT_HEIGHT, HOME_SETTLING_HEIGHTS, homeContextBlockName, homeKeptOrder, homeRenderOrder, writeFlashHint, type HomeRenderBlock } from '@tubutree/app-core/home-layout';
+import { HOME_CONTEXT_HEIGHT, HOME_SETTLING_HEIGHTS, homeContextBlockName, writeFlashHint, type HomeRenderBlock } from '@tubutree/app-core/home-layout';
+import { CAMPAIGN_WHEEL_TARGET } from '@tubutree/shared-types';
 import { categoryEntries, entryHref } from '@/lib/browse-categories';
 import { useAuth } from '@/lib/auth-context';
 import { useAuthPhase, useAuthRestoring } from '@/lib/auth-phase';
 import { coreHttp } from '@/lib/core-http';
 import { armHomeFeed, disarmHomeFeed } from '@/lib/home-feed';
 import { HomeRestoreHintContext } from '@/lib/home-restore-context';
+import { BRAND_RAIL_KEY, BRAND_RAIL_MAX } from '@/lib/home-brands';
+import { homeText } from '@/lib/home-text';
 import { browserStorage } from '@/lib/recently-viewed';
 import type { HomeRestoreHint } from '@/lib/home-restore-hint';
 import { browseHref, EMPTY_SEARCH_STATE } from '@/lib/search-state';
@@ -37,13 +41,15 @@ import { HomeCombos } from './home-combos';
 const Sale1212Block = dynamic(() => import('./sale-1212-strip').then((m) => m.Sale1212Block));
 import { useSale1212 } from './use-sale-1212';
 import { FlashSale } from './flash-sale';
-import { refreshHomeQueries } from './home-blocks';
+import { homeKeptOrder, homeRenderOrder, refreshHomeQueries } from './home-blocks';
+import { HomeBrandRails } from './home-brand-rails';
+import { HomeWheelLine } from './home-wheel-line';
 import { HomeBlockErrorSuppressed } from './home-block-error';
 import { HomeHeader } from './home-header';
 import { HomePageError } from './home-page-error';
 import { HomeEditorialHero } from './home-editorial-hero';
 import { ShortcutGrid } from './shortcut-grid';
-import { SuggestFeed } from './suggest-feed';
+import { SuggestFeed, type SuggestFeedProps } from './suggest-feed';
 // Ba khối dưới màn đầu (Game, kệ theo mảng, Cẩm nang) chỉ dựng khi khách cuộn gần tới, nên mã của chúng tải lười, không nằm trong JS lần đầu của Trang chủ.
 const HomeGuides = dynamic(() => import('./home-guides').then((m) => m.HomeGuides));
 // Dải truyện kéo cả bộ cấu hình truyện sản phẩm (mẫu, sprite) nên nạp riêng. Khi có giữ chỗ, khung chờ trong lúc tải cao bằng chỗ giữ để khối dưới không nhảy.
@@ -64,10 +70,10 @@ import type { HomeInitial } from './home-view';
 const STALE = 60_000;
 
 /**
- * Trang chủ web, cùng thứ tự khối và hành vi với pages/home.tsx của Mini App (màn đầu gọn, tối đa 9 khối, thẻ sản phẩm lộ trong màn đầu). Ô tìm dính đầu trang, rồi MỘT dải
- * ngữ cảnh cao 64px (Việc cần làm một dòng, Quà khách mới, thẻ thành viên gọn hay khung chờ) → Danh mục một hàng → Bán chạy nhất → MỘT ô khuyến mãi (Giờ vàng đang chạy,
- * banner chiến dịch hay combo, tự ẩn khi không có gì) → Mua lại (khách cũ) → hai thẻ chính + bốn ô phụ → dải Story → MỘT lưới gợi ý cuộn vô tận, trong đó Chẩn đoán tổ ấm hoặc
- * Cộng đồng chen sau 8 thẻ đầu (luân phiên theo ngày). Từ md khối giới thiệu mặc định đứng trên dải ngữ cảnh (`HubLayout` hero). Thứ tự khối ở app-core (`homeBlockOrder`).
+ * Trang chủ web. Ô tìm dính đầu trang → Giá sốc (suất Giờ vàng đang chạy, ẩn khi không có) → lối vào vòng quay quà → MỘT dải ngữ cảnh cao 64px (Việc cần làm một dòng,
+ * Quà khách mới, thẻ thành viên gọn hay khung chờ) → bán chạy nhất của từng thương hiệu (`HomeBrandRails`; chưa có thương hiệu nào thì một kệ chung) → Mua lại (khách cũ) →
+ * Danh mục một hàng → hai thẻ chính + bốn ô phụ → dải Story → MỘT ô khuyến mãi (banner chiến dịch hay combo) → lưới Gợi ý. Từ md khối giới thiệu mặc định đứng cạnh dải ngữ cảnh
+ * (`HubLayout` hero), nhường chỗ cho banner vòng quay khi có. Thứ tự khối ở `home-blocks.ts`; Mini App giữ thứ tự riêng ở app-core.
  * Khối lỗi tải hiện thông báo gọn + "Thử lại" ngay tại chỗ, độc lập từng khối; Bán chạy lỗi hẳn thì một dải lỗi cấp trang.
  * Dải Story và lưới Gợi ý nằm dưới màn đầu ở mọi bề ngang: HTML đầu chỉ có khung giữ chỗ cao đúng như khối thật, khối dựng khi gần tới khung nhìn (`DeferUntilNear`).
  */
@@ -112,6 +118,10 @@ function HomeViewBody({ initial }: { initial: HomeInitial }) {
 
   // Cùng query key với khối banner (không thêm request): ô khuyến mãi chọn giữa Giờ vàng, banner và combo, và khung chờ chung phải chờ cả banner vì khối thật chưa mount trong lúc giữ khung chờ.
   const banners = useHomeBanners(kind, initial.campaigns);
+  // Banner vòng quay chỉ lên đầu trang khi HTML đầu đã có nó cho mọi khách; về sau mới có thì ở lại ô khuyến mãi, không chen vào trên thứ khách đang xem.
+  const [wheelOnTop] = useState(() => initial.campaigns?.some((c) => c.audience === 'ALL' && c.linkType === 'URL_INTERNAL' && c.linkValue === CAMPAIGN_WHEEL_TARGET) ?? false);
+  const wheelSlides = wheelOnTop ? banners.slides.filter((x) => x.href === CAMPAIGN_WHEEL_TARGET) : [];
+  const promoSlides = wheelSlides.length > 0 ? banners.slides.filter((x) => x.href !== CAMPAIGN_WHEEL_TARGET) : banners.slides;
   // Dữ liệu chung của các kệ hàng (Giờ vàng, Mua lại, Bán chạy nhất, combo): cùng khoá query với khối nên không thêm request, chống trùng ở một chỗ.
   const shelves = useHomeShelves(
     kind,
@@ -149,26 +159,39 @@ function HomeViewBody({ initial }: { initial: HomeInitial }) {
   // (mạng chậm) lẫn khi đã biết là khách cũ (Mua lại chen ngay trên lưới Gợi ý, xem `homeKeptOrder`), để nội dung đã vẽ không biến mất hay bị đẩy xuống.
   const order = startedNew ? homeKeptOrder(kind) : homeRenderOrder(kind, settling);
   const promo = shelves.promo;
+  // Cùng lý do với banner vòng quay: HTML đầu không có Giá sốc mà lúc sau mới mở bán thì khối vào ô khuyến mãi ở dưới, lần mở sau mới đứng đầu trang.
+  const [flashOnTop] = useState(() => (initial.flash?.length ?? 0) > 0);
+  const flashLead = flashOnTop && promo === 'flash';
+  // Vòng quay đã là khuyến mãi của trang: không còn banner nào khác thì bỏ trống ô dưới, không thay bằng combo cho trang dài thêm.
+  const lowerPromo = flashLead || (promo === 'banner' && wheelSlides.length > 0 && promoSlides.length === 0) ? null : promo;
+  const brandRails = initial.brandRails?.brands.length ? initial.brandRails : null;
+  const flashSlugs = useMemo(() => new Set(shelves.flash.map((it) => it.productSlug)), [shelves.flash]);
+  const leadPriority = flashLead ? 0 : BEST_SELLER_LEAD_PRIORITY;
   // Khối 12.12 (cờ tắt mặc định: null, không request): đứng TRONG vỏ khối `promo`, không thêm khối; combo nổi bật là kệ combo sẵn có (không vẽ trùng khi ô khuyến mãi đã là combo).
   const sale = useSale1212(initial.publicConfig);
 
+  const flashSale = (
+    <FlashSale
+      items={shelves.flash}
+      loading={shelves.flashQuery.isLoading}
+      error={shelves.flashQuery.error}
+      onRetry={shelves.flashQuery.refetch}
+      retrying={shelves.flashQuery.isFetching}
+      onExpire={shelves.onFlashEnd}
+      guardEndAts={shelves.flashQuery.data?.map((it) => it.endAt)}
+      initialConfig={initial.publicConfig}
+      heading={homeText.hotDeals}
+      priorityCount={flashLead ? FLASH_LEAD_PRIORITY : 0}
+    />
+  );
   const promoBody: ReactNode =
-      promo === 'flash' ? (
-        <FlashSale
-          items={shelves.flash}
-          loading={shelves.flashQuery.isLoading}
-          error={shelves.flashQuery.error}
-          onRetry={shelves.flashQuery.refetch}
-          retrying={shelves.flashQuery.isFetching}
-          onExpire={shelves.onFlashEnd}
-          guardEndAts={shelves.flashQuery.data?.map((it) => it.endAt)}
-          initialConfig={initial.publicConfig}
-        />
-      ) : promo === 'banner' ? (
+      lowerPromo === 'flash' ? (
+        flashSale
+      ) : lowerPromo === 'banner' ? (
         <div className="lg:w-2/3">
-          <HomeBanner slides={banners.slides} />
+          <HomeBanner slides={promoSlides} />
         </div>
-      ) : promo === 'combos' ? (
+      ) : lowerPromo === 'combos' ? (
         <HomeCombos views={shelves.combos} />
       ) : null;
 
@@ -179,7 +202,7 @@ function HomeViewBody({ initial }: { initial: HomeInitial }) {
     // Không có ô khuyến mãi nào thì không vẽ vỏ khối (xem `wrap`); banner không chiếm hết 12 cột từ lg để ảnh 5:2 không cao quá màn.
     promo: sale ? (
       <div className="grid gap-3">
-        <Sale1212Block view={sale} combosShownAbove={promo === 'combos'} />
+        <Sale1212Block view={sale} combosShownAbove={lowerPromo === 'combos'} />
         {promoBody}
       </div>
     ) : (
@@ -191,7 +214,7 @@ function HomeViewBody({ initial }: { initial: HomeInitial }) {
         // Dữ liệu server không đủ món có ảnh cho dải: dải không hiện, nên không giữ chỗ (khung 144px rồi co về 0 là một lần nhảy trang).
         <HomeStoriesUnreserved initialBestSellers={initial.bestSellers} reserve={false} />
       ) : (
-        <DeferUntilNear placeholderStyle={STORIES_PLACEHOLDER}>
+        <DeferUntilNear placeholderStyle={STORIES_PLACEHOLDER} rootMargin={LOWER_BLOCK_NEAR}>
           <HomeStories initialBestSellers={initial.bestSellers} />
         </DeferUntilNear>
       ),
@@ -212,8 +235,10 @@ function HomeViewBody({ initial }: { initial: HomeInitial }) {
         onSeeAll={() => smartPush(router, browseHref(EMPTY_SEARCH_STATE))}
       />
     ),
-    // Bán chạy nhất luôn là khối ảnh đầu tiên (header, dải ngữ cảnh và Danh mục không có ảnh sản phẩm; ô khuyến mãi và Mua lại nằm dưới nó): ảnh của kệ là LCP nên không được tải lười.
-    bestSellers: (
+    // Không có Giá sốc thì đây là khối ảnh sản phẩm đầu tiên: ảnh của dải đầu là LCP nên không được tải lười.
+    bestSellers: brandRails ? (
+      <HomeBrandRails data={brandRails} flashSlugs={flashSlugs} priorityCount={leadPriority} />
+    ) : (
       <BestSellerRail
         items={shelves.bestSellers}
         ranks={shelves.bestSellerRanks}
@@ -222,12 +247,12 @@ function HomeViewBody({ initial }: { initial: HomeInitial }) {
         error={shelves.bestSellerQuery.error}
         onRetry={shelves.bestSellerQuery.refetch}
         retrying={shelves.bestSellerQuery.isFetching}
-        priorityCount={BEST_SELLER_LEAD_PRIORITY}
+        priorityCount={leadPriority}
       />
     ),
     suggest: (
-      <DeferUntilNear placeholderStyle={SUGGEST_PLACEHOLDER} placeholderClassName={SUGGEST_PLACEHOLDER_CLASS}>
-        <SuggestFeed
+      <DeferUntilNear placeholderStyle={SUGGEST_PLACEHOLDER} placeholderClassName={SUGGEST_PLACEHOLDER_CLASS} rootMargin={LOWER_BLOCK_NEAR}>
+        <SuggestBelowRails
           initial={initial.suggest}
           seed={initial.suggestSeed}
           exclude={shelves.seen}
@@ -242,8 +267,8 @@ function HomeViewBody({ initial }: { initial: HomeInitial }) {
 
   // Tên ghi ở `data-home-block` của dải ngữ cảnh và ô khuyến mãi là biến thể đang hiện (giữ tên cũ của các khối đã gộp để số đo trước và sau so được với nhau).
   const wrap = (id: HomeRenderBlock) => {
-    if (id === 'promo' && promo === null && !sale) return null;
-    const name = id === 'context' ? homeContextBlockName(variant) : id === 'promo' ? (promo ?? 'sale1212') : id;
+    if (id === 'promo' && lowerPromo === null && !sale) return null;
+    const name = id === 'context' ? homeContextBlockName(variant) : id === 'promo' ? (lowerPromo ?? 'sale1212') : id;
     const style = id === 'search' || id === 'settling' ? undefined : id === 'context' ? CONTEXT_BLOCK : BLOCK_GAP;
     return (
       <div key={id} data-home-block={name} className={id === 'search' ? STICKY_SEARCH : undefined} style={style}>
@@ -273,6 +298,14 @@ function HomeViewBody({ initial }: { initial: HomeInitial }) {
   const body = (
     <HubLayout
       hero={<HomeEditorialHero />}
+      bannerFirst
+      banner={
+        wheelSlides.length > 0 ? (
+          <div data-home-block="wheel" style={BLOCK_GAP}>
+            <HomeBanner slides={wheelSlides} />
+          </div>
+        ) : undefined
+      }
       aside={
         <>
           {wrap('context')}
@@ -297,10 +330,28 @@ function HomeViewBody({ initial }: { initial: HomeInitial }) {
             )}
           </Fragment>
         ))}
+        {flashLead && (
+          <div data-home-block="flash" style={BLOCK_GAP}>
+            {flashSale}
+          </div>
+        )}
+        {wheelSlides.length === 0 && initial.wheelOpen && (
+          <div data-home-block="wheel" style={BLOCK_GAP}>
+            <HomeWheelLine />
+          </div>
+        )}
         {body}
       </HomeQuickAddProvider>
     </HomeBlockErrorSuppressed.Provider>
   );
+}
+
+/** Lưới Gợi ý bỏ thêm món đã nằm ở các dải thương hiệu. Đọc một lần lúc dựng (khách đã cuộn qua các dải nên chúng đã tải): đọc lại mỗi lần dải tải xong sẽ đảo lưới dưới tay khách. */
+function SuggestBelowRails({ exclude, ...rest }: SuggestFeedProps) {
+  const qc = useQueryClient();
+  const [inRails] = useState(() => qc.getQueriesData<ProductCard[]>({ queryKey: BRAND_RAIL_KEY }).flatMap(([, items]) => (items ?? []).slice(0, BRAND_RAIL_MAX).map((p) => p.slug)));
+  const all = useMemo(() => new Set([...exclude, ...inRails]), [exclude, inRails]);
+  return <SuggestFeed {...rest} exclude={all} />;
 }
 
 // Header 56px dính đầu trang khi cuộn ở điện thoại; từ md thanh đầu website đã có ô tìm nên trả về bình thường.
@@ -314,12 +365,16 @@ const CONTEXT_BLOCK: CSSProperties = { ...BLOCK_GAP, minHeight: HOME_CONTEXT_HEI
 // ngang, như khung chờ của Mini App.
 /** Cụm Game + kệ + Cẩm nang đứng DƯỚI lưới Gợi ý và chỉ dựng khi neo tới khung nhìn (rootMargin 0: lưới Gợi ý ngắn nên neo nằm sát, margin mặc định sẽ dựng cụm ngay ở màn đầu và làm DOM phình): không có trong HTML đầu, không đẩy lưới Gợi ý khi hiện. Neo giữ sẵn chiều cao khối Vườn Xanh (`.tubu-gph-slot`, cả lúc chunk của khối đang tải): ở màn rộng chân trang đã nằm trong khung nhìn, khối cao ~300px hiện ra sẽ đẩy chân trang (CLS). Kệ và Cẩm nang có khi rỗng nên không giữ chỗ. */
 const MORE_SHELVES_PLACEHOLDER: CSSProperties = {};
+/** Hai khối dưới các dải thương hiệu: dựng sớm ba phần tư màn là đủ, sớm hơn thì màn đầu gánh thêm nút và request của khối khách chưa thấy. */
+const LOWER_BLOCK_NEAR = '75% 0%';
+/** Ở 375px thấy trọn hai thẻ Giá sốc đầu; một trong hai là ảnh LCP. */
+const FLASH_LEAD_PRIORITY = 2;
 const STORIES_PLACEHOLDER: CSSProperties = { height: HOME_SETTLING_HEIGHTS.stories };
-// Lưới Gợi ý lần đầu (tiêu đề, 8 thẻ, thẻ chen, nút): ở điện thoại 2 cột nên cao theo bề ngang, 2 lần bề ngang cộng phần cố định
-// (360 → 1.469, 390 → 1.529); từ md và từ lg là số cố định.
-const SUGGEST_HEIGHT = { phoneFixed: 749, md: 1365, lg: 900 } as const;
+// Lưới Gợi ý (tiêu đề, 6 thẻ, thẻ chen, nút), đo trên trang thật: điện thoại 2 cột nên cao theo bề ngang, 1,5 lần bề ngang cộng phần cố định
+// (360 → 1.020, 375 → 1.043, 390 → 1.065); md 879; từ lg 443 (1280, 1440).
+const SUGGEST_HEIGHT = { phoneFixed: 480, md: 879, lg: 443 } as const;
 const SUGGEST_PLACEHOLDER: CSSProperties = {
-  ['--suggest-wait' as string]: `calc(200vw + ${SUGGEST_HEIGHT.phoneFixed}px)`,
+  ['--suggest-wait' as string]: `calc(150vw + ${SUGGEST_HEIGHT.phoneFixed}px)`,
   ['--suggest-wait-md' as string]: `${SUGGEST_HEIGHT.md}px`,
   ['--suggest-wait-lg' as string]: `${SUGGEST_HEIGHT.lg}px`,
 };
