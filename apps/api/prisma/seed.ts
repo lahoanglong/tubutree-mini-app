@@ -220,7 +220,7 @@ export const SYSTEM_CONFIGS: ConfigSeed[] = [
   { key: 'merchant.commission_pct', value: 0.15, category: 'merchant', description: 'Phí sàn Tubu thu trên tiền hàng đơn đối tác tự giao khi gian hàng chưa có mức riêng (phân số, 0.15 = 15%)', createOnly: true },
   { key: 'merchant.settlement_hold_days', value: 7, category: 'merchant', description: 'Số ngày sau khi giao đơn đối tác mới đưa vào bảng kê đối soát (nên bằng hạn đổi/trả)', createOnly: true },
   { key: 'merchant.confirm_sla_hours', value: 24, category: 'merchant', description: 'Đối tác phải xác nhận đơn tự giao trong chừng này giờ, quá hạn thì nhắc và hiện ở trang quản trị', createOnly: true },
-  { key: 'merchant.ship_sla_hours', value: 48, category: 'merchant', description: 'Đối tác phải gửi hàng (nhập mã vận đơn) trong chừng này giờ kể từ khi đơn được xác nhận', createOnly: true },
+  { key: 'merchant.ship_sla_hours', value: 48, category: 'merchant', description: 'Đối tác phải gửi hàng (nhập mã vận đơn) trong chừng này giờ kể từ khi đơn vào danh sách của gian hàng', createOnly: true },
   { key: 'merchant.deliver_sla_days', value: 7, category: 'merchant', description: 'Đơn đối tác đang giao quá chừng này ngày chưa xác nhận đã giao thì hiện ở danh sách quá hạn', createOnly: true },
   { key: 'merchant.negative_payout_due_days', value: 7, category: 'merchant', description: 'Số ngày đối tác phải nộp lại Tubu khoản của phiếu đối soát âm (đơn COD đối tác đã tự thu tiền), tính từ ngày lập phiếu', createOnly: true },
   // Ngưỡng báo động sức khoẻ vận hành (PLATFORM-5, ops-health.service). createOnly: admin chỉnh rồi thì seed không reset.

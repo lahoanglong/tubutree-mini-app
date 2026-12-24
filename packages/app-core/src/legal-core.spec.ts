@@ -100,7 +100,7 @@ describe('legalSummary — bản tóm tắt Mini App khi chưa có nội dung đ
     expect(others).toHaveLength(2);
     for (const line of others) expect(line).toContain('chỉ trên website');
     expect(legalSummary('dieu-khoan', VARS, DEFAULT_LEGAL_SUPPORT, WEB)).toContain(
-      'Trong Mini App Zalo, bạn thanh toán khi nhận hàng (COD). Trên website, bạn có thể chọn COD, chuyển khoản ngân hàng quét mã QR hoặc Ví Tubu.',
+      'Trong Mini App Zalo, bạn thanh toán khi nhận hàng (COD). Trên website, bạn có thể chọn COD, chuyển khoản ngân hàng quét mã QR hoặc Ví Tubu. Cách khả dụng của từng đơn hiện ở bước thanh toán,',
     );
   });
 

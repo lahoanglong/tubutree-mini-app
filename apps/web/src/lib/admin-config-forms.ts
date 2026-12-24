@@ -118,7 +118,7 @@ export const PARTNER_RULE_FIELDS = [
   { form: 'defaultRate', key: 'affiliate.default_rate_pct', label: 'Hoa hồng mặc định cho cộng tác viên (%)', hint: 'Áp cho sản phẩm Tubu chưa đặt % riêng. Sản phẩm của gian hàng đối tác chưa đặt % riêng thì hoa hồng là 0đ.', min: 0, max: 50, fallback: 8, unit: '%' },
   { form: 'maxRate', key: 'affiliate.max_rate_pct', label: 'Trần hoa hồng mỗi sản phẩm (%)', hint: 'Không đặt được % riêng cao hơn mức này. Hạ trần không đổi những % riêng đã đặt từ trước.', min: 0, max: 100, fallback: 50, unit: '%' },
   { form: 'confirmHours', key: 'merchant.confirm_sla_hours', label: 'Hạn gian hàng đối tác xác nhận đơn (giờ)', hint: 'Quá hạn thì nhắc và hiện ở Đơn đối tác & đối soát.', min: 1, max: 168, fallback: 24, unit: 'giờ' },
-  { form: 'shipHours', key: 'merchant.ship_sla_hours', label: 'Hạn gửi hàng (giờ kể từ khi đơn được xác nhận)', hint: 'Gian hàng phải nhập mã vận đơn trong chừng này giờ.', min: 1, max: 336, fallback: 48, unit: 'giờ' },
+  { form: 'shipHours', key: 'merchant.ship_sla_hours', label: 'Hạn gửi hàng (giờ kể từ khi đơn vào danh sách của gian hàng)', hint: 'Gian hàng phải nhập mã vận đơn trong chừng này giờ.', min: 1, max: 336, fallback: 48, unit: 'giờ' },
   { form: 'deliverDays', key: 'merchant.deliver_sla_days', label: 'Hạn giao xong (ngày)', hint: 'Đang giao quá chừng này ngày thì hiện ở danh sách quá hạn.', min: 1, max: 60, fallback: 7, unit: 'ngày' },
 ] as const;
 
