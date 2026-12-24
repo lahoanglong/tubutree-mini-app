@@ -79,7 +79,7 @@ test.describe('SEO organic (sitemap, robots, JSON-LD, FAQ)', () => {
     const slugs = (await activeProductSlugs(request)).slice(0, 12);
     let checked = 0;
     for (const slug of slugs) {
-      const api = await apiJson<{ name: string; ratingAvg: number; reviewCount: number; variations: { stock: number }[]; fulfiller?: { kind: string } }>(
+      const api = await apiJson<{ name: string; ratingAvg: number; reviewCount: number; appRating: { average: number; count: number }; variations: { stock: number }[]; fulfiller?: { kind: string } }>(
         request,
         `/products/${encodeURIComponent(slug)}`,
       );
@@ -106,7 +106,8 @@ test.describe('SEO organic (sitemap, robots, JSON-LD, FAQ)', () => {
       } else {
         expect(product!.offers, slug).toMatchObject({ '@type': 'Offer', itemCondition: 'https://schema.org/NewCondition' });
       }
-      if (api.reviewCount >= 1) {
+      // Có lẫn đánh giá nhập từ sàn thì số trong app khác số trên trang: không khai.
+      if (api.appRating.count >= 1 && api.appRating.count === api.reviewCount && api.appRating.average === api.ratingAvg) {
         expect(product!.aggregateRating, slug).toEqual({ '@type': 'AggregateRating', ratingValue: api.ratingAvg, reviewCount: api.reviewCount, bestRating: 5, worstRating: 1 });
       } else {
         expect(product!.aggregateRating, slug).toBeUndefined();
