@@ -455,9 +455,11 @@ export function productJsonLd(p: ProductDetail & ApprovedSeo, url: string, polic
   // AggregateRating chỉ lấy từ đánh giá khách viết trong app (`appRating`): hướng dẫn dữ liệu có cấu trúc của Google không cho khai đánh giá
   // lấy từ trang khác (đánh giá nhập từ sàn vẫn hiện trên trang với nhãn "Từ sàn"). Chưa có đánh giá trong app, hoặc API cũ không trả `appRating`,
   // thì không khai gì. `appRating` chỉ đếm đánh giá đang hiển thị. Số lệch thang 1–5 (dữ liệu hỏng) cũng không khai.
+  // Google đòi số khai trùng số khách thấy: trang in `ratingAvg`/`reviewCount` (gộp cả sàn), nên có lẫn đánh giá sàn thì hai số lệch và không khai.
   const reviewCount = p.appRating?.count ?? 0;
   const ratingAvg = p.appRating?.average ?? 0;
-  if (Number.isInteger(reviewCount) && reviewCount >= 1 && ratingAvg >= 1 && ratingAvg <= 5) {
+  const matchesPage = reviewCount === p.reviewCount && ratingAvg === p.ratingAvg;
+  if (matchesPage && Number.isInteger(reviewCount) && reviewCount >= 1 && ratingAvg >= 1 && ratingAvg <= 5) {
     ld.aggregateRating = { '@type': 'AggregateRating', ratingValue: ratingAvg, reviewCount, bestRating: 5, worstRating: 1 };
   }
   return ld;
