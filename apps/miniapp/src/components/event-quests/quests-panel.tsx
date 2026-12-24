@@ -25,9 +25,9 @@ const at = (slug: string) => `/event-quests/${encodeURIComponent(slug)}`;
 
 /**
  * Khối "Thêm lượt quay" dưới vòng quay Mini App (cờ event_quests.enabled): nhiệm vụ kênh, chia sẻ, mời bạn. Đố vui và Phân loại rác chỉ có trên web.
- * Cờ tắt thì không vẽ gì. `onTickets` báo trang quay tải lại số lượt.
+ * Cờ tắt thì không vẽ gì. `onTickets` báo trang quay tải lại số lượt; `onMore` báo hôm nay ở đây còn lượt để nhận không.
  */
-export function EventQuestsPanel({ slug, onTickets }: { slug: string; onTickets: () => void }) {
+export function EventQuestsPanel({ slug, onTickets, onMore }: { slug: string; onTickets: () => void; onMore?: (more: boolean) => void }) {
   const { notify } = useNotify();
   const referralCode = useAuthStore((s) => s.user?.referralCode);
   const [st, setSt] = useState<EventQuestsState | null>(null);
@@ -58,6 +58,9 @@ export function EventQuestsPanel({ slug, onTickets }: { slug: string; onTickets:
     const t = setInterval(() => tick((n) => n + 1), 1000);
     return () => clearInterval(t);
   }, [waiting]);
+
+  const more = !!live?.me && live.me.roomToday > 0 && live.quests.some((q) => questAction(q, 0).kind !== 'done');
+  useEffect(() => onMore?.(more), [more, onMore]);
 
   if (!live || !live.me || live.quests.length === 0) return null;
   const me = live.me;
@@ -124,7 +127,8 @@ export function EventQuestsPanel({ slug, onTickets }: { slug: string; onTickets:
             </span>
             <Button
               variant={a.kind === 'claim' ? 'primary' : 'secondary'}
-              disabled={a.kind === 'done' || a.kind === 'wait' || !live.open || busyId !== null}
+              disabled={a.kind === 'done' || a.kind === 'wait' || !live.open || (busyId !== null && busyId !== q.id)}
+              loading={busyId === q.id}
               onPress={() => act(q)}
             >
               {a.kind === 'open' && q.url && q.kind !== 'ZALO_OA' && !isAllowedExternalUrl(q.url) ? 'Chép link & Follow' : a.label}

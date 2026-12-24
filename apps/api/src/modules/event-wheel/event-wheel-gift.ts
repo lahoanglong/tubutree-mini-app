@@ -149,6 +149,41 @@ export class EventWheelGiftService {
   }
 }
 
+export const GIFT_PHONE_USED =
+  'Số điện thoại nhận hàng này đã nhận quà của sự kiện. Bạn chọn địa chỉ có số khác, hoặc bỏ quà khỏi giỏ để đặt đơn.';
+const GIFT_PHONE_USED_EDIT = 'Số điện thoại này đã nhận quà của sự kiện. Đơn có quà tặng, bạn chọn số khác nhé.';
+
+const phoneTail = (phone: string) => phone.replace(/\D/g, '').slice(-9);
+
+/** Cùng một số nhận hàng dù viết 0… hay 84…. */
+export const sameGiftPhone = (a: string, b: string): boolean => phoneTail(a) === phoneTail(b);
+
+/**
+ * Trần quà theo SĐT GIAO HÀNG, trong transaction đặt đơn: một người mở nhiều tài khoản Zalo vẫn chỉ nhận được số quà của một khách về
+ * cùng một số. Đếm quà đã theo đơn (kể cả đơn bom hàng); đơn huỷ trước khi gửi trả quà về túi nên không tính. Số so theo 9 chữ số cuối
+ * vì sổ địa chỉ có cả 0… lẫn 84…. Khoá theo số để hai tài khoản đặt cùng lúc không cùng lọt.
+ */
+export async function assertGiftPhoneFree(tx: Prisma.TransactionClient, claimId: string, phone: string, message = GIFT_PHONE_USED): Promise<void> {
+  const tail = phoneTail(phone);
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`event-wheel:ship-phone:${tail}`}, 0))`;
+  const [row] = await tx.$queryRaw<{ used: number; max: number }[]>`
+    SELECT e."maxPhysicalGiftsPerUser" AS max,
+           (SELECT count(*)::int FROM "seasonal_event_gift_claims" c
+              JOIN "orders" o ON o."id" = c."orderId"
+             WHERE c."eventId" = mine."eventId" AND c."id" <> mine."id" AND c."status" IN ('REDEEMED', 'CANCELLED')
+               AND right(regexp_replace(o."shippingAddress"->>'phone', '[^0-9]', '', 'g'), 9) = ${tail}) AS used
+      FROM "seasonal_event_gift_claims" mine
+      JOIN "seasonal_events" e ON e."id" = mine."eventId"
+     WHERE mine."id" = ${claimId}`;
+  if (row && row.used >= row.max) throw eventGiftChangedError(message);
+}
+
+/** Khách tự đổi SĐT nhận hàng của đơn kèm quà: kiểm lại trần theo số mới, không thì đặt bằng số khác rồi đổi về là lách được. Gọi trước khi khoá dòng đơn. */
+export async function assertGiftOrderPhoneFree(tx: Prisma.TransactionClient, orderId: string, phone: string): Promise<void> {
+  const claim = await tx.seasonalEventGiftClaim.findFirst({ where: { orderId, status: 'REDEEMED' }, select: { id: true } });
+  if (claim) await assertGiftPhoneFree(tx, claim.id, phone, GIFT_PHONE_USED_EDIT);
+}
+
 /**
  * Gắn quà vào đơn vừa tạo, TRONG transaction đặt đơn. Điều kiện nằm trong chính câu UPDATE: hai đơn cùng giành một món quà thì chỉ một
  * câu sửa được dòng, đơn kia ném 409 và rollback cả đơn.

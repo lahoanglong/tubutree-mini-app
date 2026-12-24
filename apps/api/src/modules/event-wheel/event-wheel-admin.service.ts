@@ -216,9 +216,9 @@ export class EventWheelAdminService {
             color: null,
             milestones: [3, 5],
             rules: [
-              'Đăng nhập bằng tài khoản có số điện thoại để nhận 3 lượt quay đầu tiên.',
+              'Đăng nhập bằng Zalo hoặc tài khoản có số điện thoại để nhận 3 lượt quay đầu tiên.',
               'Làm nhiệm vụ để nhận thêm lượt. Quay đủ 3 lượt mở Rương Bạc, đủ 5 lượt mở Rương Vàng.',
-              'Mỗi số điện thoại nhận tối đa 1 quà hiện vật trong sự kiện. Đã trúng rồi thì các lượt sau là Điểm Xanh, mã giảm giá hoặc thêm lượt.',
+              'Mỗi tài khoản và mỗi số điện thoại nhận hàng được tối đa 1 quà hiện vật trong sự kiện. Đã trúng rồi thì các lượt sau là Điểm Xanh, mã giảm giá hoặc thêm lượt.',
               'Quà hiện vật giữ 7 ngày trong Túi quà, giao kèm đơn với giá 0đ.',
               'Đơn có quà từ {nguong} được miễn phí giao. Dưới {nguong}, phí giao là {phi}.',
             ],

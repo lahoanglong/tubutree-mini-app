@@ -59,3 +59,42 @@ describe('Khách sửa địa chỉ đơn có hàng Hoa/Thực phẩm: luật Ch
     await expect(svc.editForOwner('u1', 'TT1', input('84_VN7926744', 'Bến Thành'))).rejects.toThrow('tới giao dịch');
   });
 });
+
+describe('Khách sửa đơn có quà sự kiện: chỉ kiểm trần quà theo số nhận hàng khi số đó thay đổi', () => {
+  /** Số nào cũng đã nhận đủ quà; `phoneUnderLock` là số trên đơn khi đã khoá dòng. */
+  async function save(phone: string, phoneUnderLock = '0900000000') {
+    const { svc, prisma } = setup({ [OK_WARD]: 'Bến Nghé' });
+    const findGift = jest.fn(async () => ({ id: 'c1' }));
+    const tx = {
+      seasonalEventGiftClaim: { findFirst: findGift },
+      $executeRaw: jest.fn(async () => 1),
+      $queryRaw: jest.fn(async () => [{ used: 1, max: 1 }]),
+      order: {
+        findUnique: jest.fn(async () => ({ ...order, shippingAddress: { ...order.shippingAddress, phone: phoneUnderLock } })),
+        updateMany: jest.fn(async () => Promise.reject(new Error('tới câu ghi'))),
+      },
+      orderStatusHistory: { findMany: jest.fn(async () => []) },
+    };
+    prisma.$transaction.mockImplementation(async (run: (t: unknown) => unknown) => run(tx));
+    const edit = input(OK_WARD, 'Bến Nghé');
+    const err = await svc.editForOwner('u1', 'TT1', { address: { ...edit.address, phone } }).then(
+      () => null,
+      (e: unknown) => e as Error & { response?: { code?: string } },
+    );
+    return { err, findGift };
+  }
+
+  it('chỉ đổi số nhà: không kiểm trần quà, đi tới câu ghi', async () => {
+    const { err, findGift } = await save('0900000000');
+    expect(err?.message).toBe('tới câu ghi');
+    expect(findGift).not.toHaveBeenCalled();
+  });
+
+  it('đổi sang số đã nhận quà: bị từ chối', async () => {
+    expect((await save('0911111111')).err?.response?.code).toBe('EVENT_GIFT_CHANGED');
+  });
+
+  it('lần sửa song song vừa đổi số trên đơn: gửi lại số cũ là đổi số, vẫn bị kiểm', async () => {
+    expect((await save('0900000000', '0922222222')).err?.response?.code).toBe('EVENT_GIFT_CHANGED');
+  });
+});

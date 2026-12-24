@@ -16,6 +16,7 @@ import {
   wheelShortLines,
   wheelSlicePath,
 } from '@tubutree/app-core/commerce/wheel-face';
+import { wheelCopy } from '@tubutree/app-core/commerce/event-wheel';
 import { prefersReducedMotion } from '@tubutree/app-core/commerce/wheel-fx';
 import { useSizedImage } from '@/lib/image-src';
 
@@ -131,7 +132,7 @@ export function PrizeThumb({ url, ring }: { url?: string | null; ring: string })
 
 /**
  * Mặt vòng quay "Đèn lễ hội": vành vàng kim có đèn chớp xen kẽ, ô hai tông theo mùa, mỗi ô một hình (ảnh sản phẩm, đồng tiền, cỏ bốn lá...) và nhãn ngắn 2 dòng,
- * tâm tròn "QUAY" và kim ở trên. Chỉ phần ô (`wheelRef`) và kim (`pointerRef`) chuyển động theo lượt quay; vành, đèn và tâm đứng yên.
+ * tâm tròn "QUAY" và kim ở trên. Chỉ phần ô (`wheelRef`) và kim (`pointerRef`) chuyển động theo lượt quay; vành, đèn và tâm đứng yên. Cả mặt vòng (kể cả chữ QUAY) là một vùng chạm.
  */
 export function WheelFace({
   prizes,
@@ -139,12 +140,14 @@ export function WheelFace({
   themeKey,
   wheelRef,
   pointerRef,
+  onPress,
 }: {
   prizes: Prize[];
   angle: number;
   themeKey: string;
   wheelRef: Ref<HTMLDivElement>;
   pointerRef: Ref<SVGSVGElement>;
+  onPress: () => void;
 }) {
   const pal = wheelFacePalette(themeKey);
   const n = prizes.length;
@@ -242,6 +245,12 @@ export function WheelFace({
         <path d="M-13 -10H13L0 18Z" fill="url(#wf-rim)" stroke={rimC} strokeWidth="1" />
         <circle cy="-4" r="5" fill={pal.hubB} stroke={rimA} strokeWidth="1.5" />
       </svg>
+      <button
+        type="button"
+        aria-label={wheelCopy.tapWheel}
+        onClick={onPress}
+        style={{ ...FILL, padding: 0, border: 0, borderRadius: '50%', background: 'transparent', cursor: 'pointer' }}
+      />
     </div>
   );
 }

@@ -4521,6 +4521,19 @@ describe('CheckoutService.placeOrder — quà vòng quay (cờ tắt/bật, đơ
     expect(executeRaw).toHaveBeenCalled();
   });
 
+  it('SĐT nhận hàng đã nhận quà của sự kiện (tài khoản khác): 409, không tạo đơn, không giữ kho', async () => {
+    const eventGifts = { pending: jest.fn().mockResolvedValue(GIFT) };
+    const { svc, prisma, orderCreate, executeRaw } = build({ eventGifts });
+    (prisma.$queryRaw as unknown as jest.Mock).mockImplementation(async (strings: TemplateStringsArray) =>
+      strings.join('?').includes('"seasonal_event_gift_claims"') ? [{ used: 1, max: 1 }] : [{ id: 'u1' }],
+    );
+    await expect(svc.placeOrder('u1', body({ eventGiftClaimId: 'c1' }))).rejects.toMatchObject({
+      response: { code: 'EVENT_GIFT_CHANGED', message: expect.stringContaining('đã nhận quà của sự kiện') },
+    });
+    expect(orderCreate).not.toHaveBeenCalled();
+    expect(executeRaw.mock.calls.every((c: unknown[]) => (c[0] as string[]).join('?').includes('pg_advisory_xact_lock'))).toBe(true);
+  });
+
   it('đơn có quà vòng quay: ghi event_wheel_order trong cùng transaction, nối về claimId để bàn admin tính theo nguồn mời', async () => {
     const eventGifts = { pending: jest.fn().mockResolvedValue(GIFT) };
     const { svc, prisma, analytics } = build({ eventGifts, cartData: { ...CART, items: [], subtotal: 0 } });

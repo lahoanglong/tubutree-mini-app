@@ -414,10 +414,10 @@ describe('EventQuestsService', () => {
       await expect(w.svc.startGame('noel-2026', 'u1')).rejects.toMatchObject(needZalo);
     });
 
-    it('thiếu cả SĐT lẫn Zalo: báo Zalo trước để màn hiện nút nối; đã có Zalo mà thiếu SĐT thì báo SĐT', async () => {
+    it('thiếu cả SĐT lẫn Zalo: báo Zalo để màn hiện nút nối; đã có Zalo mà chưa có SĐT vẫn chơi được', async () => {
       await expect(mk({ phone: null }).svc.startGame('noel-2026', 'u1')).rejects.toMatchObject(needZalo);
       await expect(mk({ zaloId: 'email_ab12' }).svc.quiz('noel-2026', 'u1')).rejects.toMatchObject(needZalo);
-      await expect(mk({ phone: null, zaloId: 'zapp1' }).svc.startGame('noel-2026', 'u1')).rejects.toThrow(/số điện thoại/);
+      await expect(mk({ phone: null, zaloId: 'zapp1' }).svc.startGame('noel-2026', 'u1')).resolves.toBeDefined();
     });
 
     it('lượt đã nhận trước khi sự kiện bật requireZalo còn nguyên', async () => {

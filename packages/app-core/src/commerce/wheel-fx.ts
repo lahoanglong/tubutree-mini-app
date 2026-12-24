@@ -88,6 +88,8 @@ export function animateSpin(o: {
    * lúc quay lại vòng đã ở đúng góc cuối, không quay lại từ đầu sau lưng hộp trúng. Bỏ trống thì tính từ khung đầu.
    */
   start?: number;
+  /** Vòng đang quay sẵn: bỏ pha tăng tốc, chỉ chậm dần. */
+  moving?: boolean;
 }): () => void {
   const { requestAnimationFrame: rq, cancelAnimationFrame: cancel } = raf();
   if (!rq) {
@@ -102,7 +104,7 @@ export function animateSpin(o: {
     if (!live) return;
     if (start < 0) start = now;
     const t = Math.min(1, Math.max(0, (now - start) / o.ms));
-    const deg = o.from + (o.to - o.from) * spinEase(t);
+    const deg = o.from + (o.to - o.from) * (o.moving ? 1 - (1 - t) ** 3 : spinEase(t));
     o.frame(deg);
     const s = wheelSlot(deg, o.n);
     if (s !== slot) {

@@ -68,10 +68,12 @@ describe('Quà 0đ ở giỏ và thanh toán (Mini App)', () => {
     expect(m.post).toHaveBeenCalledWith('/event-wheel/gifts/c1/cart', { on: false });
   });
 
-  it('thanh toán: chỉ dòng quà và câu phí giao, không nút', async () => {
+  it('thanh toán: không gợi ý mua thêm, vẫn có nút Bỏ quà để gỡ khi số nhận hàng đã nhận quà', async () => {
     show({ subtotal: 0 });
     expect(await screen.findByText('Ly tre Pineboo')).toBeInTheDocument();
-    expect(screen.queryAllByRole('button')).toHaveLength(0);
+    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['Bỏ quà']);
+    await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Bỏ quà' })));
+    expect(m.post).toHaveBeenCalledWith('/event-wheel/gifts/c1/cart', { on: false });
   });
 
   it('không có quà thì không vẽ gì', async () => {

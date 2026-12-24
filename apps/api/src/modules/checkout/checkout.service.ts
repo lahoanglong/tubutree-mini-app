@@ -113,7 +113,7 @@ import { assertVariationsSellable, productDiscontinuedError, SELLABLE_PANCAKE_VA
 import { unpricedCheckoutLine } from '../catalog/price-hygiene';
 import { GiftTrialService } from '../gift-tiers/gift-trial.service';
 import { giftTrialUnavailableError, resolveGiftTrial } from '../gift-tiers/gift-trial';
-import { giftFitsCart, EventWheelGiftService, eventGiftChangedError, publicEventGift, redeemEventGiftInTx, type EventGiftLine } from '../event-wheel/event-wheel-gift';
+import { assertGiftPhoneFree, giftFitsCart, EventWheelGiftService, eventGiftChangedError, publicEventGift, redeemEventGiftInTx, type EventGiftLine } from '../event-wheel/event-wheel-gift';
 import { AnalyticsEventsService } from '../analytics/analytics-events.service';
 import { classifyOrderError } from '../analytics/order-error-classifier';
 import { applyWalletDelta } from '../wallet/wallet-ledger.service';
@@ -811,6 +811,9 @@ export class CheckoutService {
         const pickup = pickupRequestId ? await lockPickupRequestForCheckout(tx, userId, pickupRequestId, address.province) : null;
         // Miễn phí giao đã tính theo điểm đọc trước tx; phiếu có sẵn bị sửa/đổi giữa chừng thì kiểm lại dưới khoá, không giao miễn phí cho phiếu thiếu điểm.
         if (pickup && freeShipMinPoints !== null && pickup.estimatedPoints < freeShipMinPoints) throw new ConflictException(PICKUP_CHANGED_MESSAGE);
+
+        // Khoá theo SĐT nhận hàng lấy trước mọi khoá kho, để không chờ ngược chiều với một đơn khác giao tới cùng số.
+        if (eventGift && tubuShipment) await assertGiftPhoneFree(tx, eventGift.claimId, address.phone);
 
         // Giữ chỗ tồn kho ATOMIC từng line — chống oversell khi flash-sale/hàng giới hạn:
         // 2 đơn cùng grab variation cuối → chỉ 1 câu UPDATE sửa được dòng; thua thì throw rollback.

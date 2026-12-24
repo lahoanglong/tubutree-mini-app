@@ -3,16 +3,18 @@ import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { click, flush, render as mount, type Rendered } from '@/test-utils/dom';
 
-const m = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), zaloLink: vi.fn(async () => {}), cfg: { zaloLinkPublic: true } as Record<string, unknown> }));
+const m = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), zaloLink: vi.fn(async () => {}), logout: vi.fn(async () => {}), push: vi.fn(), cfg: { zaloLinkPublic: true } as Record<string, unknown> }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: m.push }) }));
 vi.mock('@/lib/core-http', () => ({ coreHttp: { get: m.get, post: m.post } }));
 vi.mock('@/lib/use-public-config', () => ({ usePublicConfig: () => m.cfg }));
 vi.mock('@/lib/auth-phase', () => ({ useAuthPhase: () => 'authenticated' }));
-vi.mock('@/lib/auth-context', () => ({ useAuth: () => ({ startZaloLink: m.zaloLink }) }));
+vi.mock('@/lib/auth-context', () => ({ useAuth: () => ({ startZaloLink: m.zaloLink, logout: m.logout }) }));
 vi.mock('@/lib/error-text', () => ({ actionErrorText: (e: Error) => e.message, loadErrorText: (e: Error) => e.message }));
 vi.mock('@/components/ui/page-header', () => ({ PageHeader: ({ title }: { title: string }) => <h1>{title}</h1> }));
 vi.mock('@/components/login-required', () => ({ AuthLoading: () => null, SessionUnavailable: () => null, LoginRequired: () => null }));
 vi.mock('next/link', () => ({ default: ({ children }: { children: React.ReactNode }) => <a>{children}</a> }));
 
+import { loginHref } from '@/lib/return-to';
 import { saveZaloLinkResult, takeZaloLinkResult } from '@/lib/zalo-link';
 import { EcoQuizView } from './eco-quiz-view';
 import { SortGameView } from './sort-game-view';
@@ -78,12 +80,24 @@ describe('sự kiện bắt buộc Zalo, tài khoản chưa nối Zalo (web)', (
     expect(takeZaloLinkResult()).toBeNull();
   });
 
-  it('cờ nối Zalo trên web tắt: chỉ báo chữ, không có nút dẫn vào đường chưa mở', async () => {
+  it('Zalo đã thuộc tài khoản khác: nút đăng xuất rồi vào trang đăng nhập, quay lại đúng trang đố vui', async () => {
+    saveZaloLinkResult({ kind: 'conflict', message: 'Zalo này đã gắn với tài khoản khác.' });
+    m.get.mockRejectedValue(needZalo());
+    const root = await render(<EcoQuizView slug="noel-2026" />);
+    await act(async () => click(button(root, 'Đăng xuất và vào bằng Zalo')));
+    await flush();
+    expect(m.zaloLink).not.toHaveBeenCalled();
+    expect(m.logout).toHaveBeenCalledTimes(1);
+    expect(m.push).toHaveBeenCalledWith(loginHref('/su-kien/noel-2026/do-vui'));
+  });
+
+  it('cờ nối Zalo trên web tắt: vẫn có nút đăng nhập Zalo quay lại đúng trang, không để khách ở ngõ cụt chỉ có chữ', async () => {
     m.cfg = { zaloLinkPublic: false };
     m.get.mockRejectedValue(needZalo());
     const root = await render(<EcoQuizView slug="noel-2026" />);
     expect(root.textContent).toContain('dành cho tài khoản Zalo');
-    expect(button(root, LINK)).toBeUndefined();
+    await act(async () => click(button(root, LINK)));
+    expect(m.zaloLink).toHaveBeenCalledWith('/su-kien/noel-2026/do-vui');
   });
 
   it('lỗi khác vẫn báo như cũ', async () => {
