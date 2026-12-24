@@ -783,6 +783,39 @@ describe('Vườn Xanh: vòng quay may mắn', () => {
     expect(toastAlert().textContent).toContain('Không đủ điểm');
     expect(document.querySelector('[role="dialog"]')).toBeNull();
   });
+
+  it('mất phản hồi rồi bấm lại: cùng khoá, bánh xe đứng yên, hộp ghi rõ là kết quả lượt trước; lượt sau là khoá mới và lại "Chúc mừng!"', async () => {
+    const spinKeys = () => postsOf('/game/spin').map((p) => p.headers?.['Idempotency-Key']);
+    const prize = { id: 'p', name: '+50 Điểm Xanh', rewardType: 'POINTS', value: 50 };
+    state.posts['/game/spin'] = () => {
+      throw new Error('mất mạng');
+    };
+    const c = await mount();
+    const wheel = () => c.querySelector<HTMLElement>('#game-wheel [style*="transition"]')!.style.transform;
+    const before = wheel();
+    await spinNow(c);
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+
+    state.posts['/game/spin'] = () => ({ prize, replayed: true });
+    await spinNow(c);
+    expect(spinKeys()[0]).toBeTruthy();
+    expect(spinKeys()[1]).toBe(spinKeys()[0]);
+    expect(wheel()).toBe(before);
+    const old = document.querySelector<HTMLElement>('[role="dialog"]')!;
+    expect(old.textContent).toContain('Kết quả lượt trước');
+    expect(old.textContent).toContain('không trừ thêm Điểm Xanh');
+    expect(old.textContent).not.toContain('Chúc mừng!');
+    click(btn(old, 'Tuyệt vời!'));
+
+    state.posts['/game/spin'] = () => ({ prize });
+    await spinNow(c);
+    expect(spinKeys()[2]).toBeTruthy();
+    expect(spinKeys()[2]).not.toBe(spinKeys()[0]);
+    expect(wheel()).not.toBe(before);
+    const fresh = document.querySelector<HTMLElement>('[role="dialog"]')!;
+    expect(fresh.textContent).toContain('Chúc mừng!');
+    expect(fresh.textContent).not.toContain('không trừ thêm Điểm Xanh');
+  });
 });
 
 describe('Vườn Xanh: tác động xanh', () => {

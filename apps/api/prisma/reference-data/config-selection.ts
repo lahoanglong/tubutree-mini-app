@@ -11,6 +11,7 @@ import type { ConfigSeed } from '../../src/modules/system-config/config-seed';
  */
 export const REFERENCE_CONFIG_PREFIXES: readonly string[] = [
   'admin',
+  'articles',
   'campaign',
   'me',
   'loyalty',
@@ -49,6 +50,7 @@ export const REFERENCE_CONFIG_PREFIXES: readonly string[] = [
   'staff',
   'packing',
   'pricing',
+  'articles',
 ];
 
 /**
@@ -70,6 +72,7 @@ export const EXCLUDED_CONFIG_PREFIXES: Readonly<Record<string, string>> = {
   merch: 'Xếp kệ (merch.shelves_enabled, merch.best_seller_min_products, merch.best_seller_min_sold): migration 20261118211128_merch_shelf_pins đã tạo 3 dòng bằng mặc định trong mã (cờ TẮT, ON CONFLICT DO NOTHING), nên nạp lại ở seed-reference là thừa',
   theme: 'giao diện theo mùa của Trang chủ (theme.seasonal): migration 20261128190000_w57_01_theme_seasonal đã tạo dòng "christmas" (ON CONFLICT DO NOTHING) theo yêu cầu gói w57-01, mã mặc định là "none"; đổi ở Trung tâm tăng trưởng → Giao diện theo mùa',
   perf: 'đo tốc độ trên máy khách (perf.rum_enabled, perf.rum_sample_pct): migration 20261118211205_perf_rum_flags đã tạo 2 dòng bằng mặc định trong mã (cờ TẮT, lấy mẫu 100, ON CONFLICT DO NOTHING), nên nạp lại ở seed-reference là thừa; bật tắt ở thẻ Bật/tắt tính năng',
+  b2b: 'Quà tặng doanh nghiệp (b2b.gifting_enabled, b2b.gifting_tiers): migration 20261223090000_b2b_gifting_inquiries đã tạo 2 dòng bằng mặc định trong mã (cờ TẮT, ON CONFLICT DO NOTHING), nên nạp lại ở seed-reference là thừa',
   mss: 'cờ kết nối MSS; migration 20261117040000_mss_foundation đã tạo 10 dòng, đều TẮT và bằng giá trị mặc định trong mã (ON CONFLICT DO NOTHING), nên nạp lại ở seed-reference là thừa',
 };
 
@@ -80,6 +83,8 @@ export const EXCLUDED_CONFIG_KEYS: Readonly<Record<string, string>> = {
   'ops.server_error_store': 'nơi đếm lỗi 5xx cho trang Theo dõi 12.12 (tubu-w286): "memory" (mặc định trong mã, từng instance đếm riêng) hoặc "redis" (cộng mọi instance). Chỉ cần đặt "redis" khi chạy nhiều hơn một instance API; mặc định trong mã nên không nạp dòng nào, không cần migration',
   'catalog.qa_expert_groups': 'mặc định nằm trong mã (CSKH + MARKETING, W230): chưa có dòng seed, chỉ tạo khi admin chỉnh nhóm',
   'loyalty.scan_funnel_events_enabled': 'cờ tắt mặc định trong mã (web đếm các bước phần trên của phễu /quet-ma, ẩn danh): chưa có dòng seed, công tắc ở trang cờ tính năng tạo dòng ở lần lưu đầu (như web.client_error_report_enabled)',
+  'loyalty.scan_shop_shelf_enabled': 'cờ tắt mặc định trong mã (kệ món Tubu bán chạy dưới kết quả quét ở /quet-ma cho khách chưa đăng nhập): chưa có dòng seed, công tắc ở trang cờ tính năng tạo dòng ở lần lưu đầu (như loyalty.scan_funnel_events_enabled)',
+  'web.guest_cart_reminder_enabled': 'cờ tắt mặc định trong mã (Trang chủ web nhắc khách chưa đăng nhập về giỏ còn bỏ dở): chưa có dòng seed, công tắc ở trang cờ tính năng tạo dòng ở lần lưu đầu (luật ghi cho phép ghi khi chưa có dòng)',
   'web.client_error_report_enabled': 'cờ tắt mặc định trong mã (web báo lỗi màn lỗi về analytics, W346): chưa có dòng seed, công tắc ở trang cờ tính năng tạo dòng ở lần lưu đầu (như catalog.qa_enabled)',
   'admin.orders_moved_banner_enabled': 'cờ tắt mặc định trong mã (biển báo "Đơn hàng chuyển dần sang MSS" ở tab Đơn admin, W323): chưa có dòng seed, công tắc ở trang cờ tính năng tạo dòng ở lần lưu đầu (như catalog.qa_enabled)',
   'web.nav_labels_v2_enabled': 'cờ tắt mặc định trong mã (bộ nhãn đơn ở thanh đầu máy tính web, W327): chưa có dòng seed, công tắc ở trang cờ tính năng tạo dòng ở lần lưu đầu (như catalog.qa_enabled)',
@@ -122,6 +127,7 @@ export const EXCLUDED_CONFIG_KEYS: Readonly<Record<string, string>> = {
   'remarketing.cart_abandon_low_stock_threshold':'mặc định 10 trong mã (CART_ABANDON_DEFAULT_LOW_STOCK_THRESHOLD ở remarketing.service.ts), chỉ đọc khi cờ câu "hết hàng" bật: chưa có dòng seed, admin đặt khi cần',
   'seo.hide_genuine_claim': 'cờ tắt mặc định trong mã (SEO_HIDE_GENUINE_CLAIM_KEY ở public-config.ts): chưa có dòng seed, công tắc ở trang cờ tính năng tạo dòng ở lần lưu đầu, nên nạp ở seed-reference là thừa',
   'catalog.viewed_price_notice_enabled': 'cờ tắt mặc định trong mã (VIEWED_PRICE_NOTICE_ENABLED_KEY ở viewed-price-notice.service.ts): chưa có dòng seed, công tắc ở trang cờ tính năng tạo dòng ở lần lưu đầu, nên nạp ở seed-reference là thừa',
+  'articles.places_enabled': 'cờ địa điểm biên tập trong bài Cẩm nang: migration 20261223150000_tubu_places đã tạo dòng bằng mặc định trong mã (false, ON CONFLICT DO NOTHING), nên nạp lại ở seed-reference là thừa; bật tắt ở thẻ Bật/tắt tính năng',
   'articles.comments_enabled': 'cờ bình luận bài Cẩm nang, tắt mặc định trong mã (ARTICLE_COMMENTS_ENABLED_KEY ở article-comments.constants.ts): chưa có dòng seed, công tắc ở trang cờ tính năng tạo dòng ở lần lưu đầu, nên nạp ở seed-reference là thừa',
   'articles.comments_premoderate': 'cờ duyệt trước bình luận bài Cẩm nang: như articles.comments_enabled (tắt mặc định, bình luận hiện ngay trừ khi dính từ cấm/link)',
   'voucher.winback_max_per_run': 'trần số khách mỗi lượt win-back 02:00: không đặt = không trần (hành vi cũ, VouchersService.winbackCap); nạp một số sẽ tự đặt trần mà chưa ai quyết, chủ đặt ở tab Cấu hình khi cần',
@@ -136,16 +142,21 @@ export const EXCLUDED_CONFIG_KEYS: Readonly<Record<string, string>> = {
   'orders.timeline_v2_enabled': 'cờ một dòng thời gian ở chi tiết đơn: migration 20261118015753_order_timeline_v2_referral_share_card đã tạo dòng bằng mặc định trong mã (false, ON CONFLICT DO NOTHING), nên nạp lại ở seed-reference là thừa; bật tắt ở thẻ Bật/tắt tính năng',
   'orders.tracking_stale_hours': 'như orders.timeline_v2_enabled (mặc định 72 giờ)',
   'referral.share_card_enabled': 'cờ trang đích link mời /moi/<mã> và tiến độ mời: như orders.timeline_v2_enabled',
+  'referral.order2_guard_enabled': 'cờ chống tự mời ở thưởng đơn thứ hai: migration 20261222230000_referral_order2_guard_config đã tạo dòng bằng mặc định trong mã (false, ON CONFLICT DO NOTHING), nên nạp lại ở seed-reference là thừa; bật tắt ở thẻ Bật/tắt tính năng',
+  'referral.order2_monthly_cap': 'như referral.order2_guard_enabled (mặc định 0 = không giới hạn), sửa ở Trung tâm tăng trưởng',
   'growth.referral_viral_enabled': 'cờ thưởng đơn đầu của chương trình giới thiệu và thẻ thành tích Sổ tay Xanh: migration 20261119230000_referral_first_order_reward đã tạo dòng bằng mặc định trong mã (false, ON CONFLICT DO NOTHING), nên nạp lại ở seed-reference là thừa; bật tắt ở thẻ Bật/tắt tính năng',
   'growth.referral_first_order_points': 'như growth.referral_viral_enabled (mặc định 100 Điểm Xanh mỗi bên)',
   'growth.referral_first_order_min': 'như growth.referral_viral_enabled (mặc định 199.000đ)',
   'growth.referral_monthly_cap': 'như growth.referral_viral_enabled (mặc định 10 lần mỗi người mời mỗi tháng)',
+  'growth.referral_spins': 'lượt quay tặng mỗi bên khi thưởng đơn đầu: mặc định 0 (tắt) trong mã, không có dòng sẵn; PO đặt số ở trang Tăng trưởng (cột game_profiles.bonusSpins ở migration 20261220200000_referral_bonus_spins)',
   'growth.referral_voucher_code': 'mã voucher CLAIM bỏ vào ví cả người mời và bạn được mời cùng lúc thưởng đơn đầu; tắt mặc định trong mã (rỗng), không có migration: đặt ở trang cấu hình sau khi tạo mã CLAIM không tổng lượt',
   'catalog.search_fuzzy_enabled': 'cờ ô tìm chịu gõ sai: migration 20261118041423_search_fuzzy_popular đã tạo dòng bằng mặc định trong mã (false, ON CONFLICT DO NOTHING), nên nạp lại ở seed-reference là thừa; bật tắt ở thẻ Bật/tắt tính năng',
   'catalog.search_popular_enabled': 'cờ hàng "Tìm phổ biến": như catalog.search_fuzzy_enabled',
   'catalog.discover_search_enabled': 'cờ kệ liên khu ở trang kết quả tìm: migration 20261221170000_admin_flag_keys_seed đã tạo dòng bằng mặc định trong mã (false, ON CONFLICT DO NOTHING), nên nạp lại ở seed-reference là thừa; bật tắt ở thẻ Bật/tắt tính năng',
+  'event_wheel.entry_enabled': 'cờ lối vào vòng quay và Túi quà ở Tài khoản và màn Đặt hàng thành công: migration 20261222120000_event_wheel_entry_flag đã tạo dòng bằng mặc định trong mã (false, ON CONFLICT DO NOTHING), nên nạp lại ở seed-reference là thừa; bật tắt ở thẻ Bật/tắt tính năng',
   'catalog.search_popular_terms': 'từ khoá dự phòng của "Tìm phổ biến": như catalog.search_fuzzy_enabled (8 cụm lấy từ tên hàng thật), sửa ở /admin/tu-khoa-tim',
   'catalog.restock_alert_enabled': 'cờ nút "Báo tôi khi có hàng" trên trang sản phẩm: migration 20261117090000_notify_cap_restock đã tạo dòng bằng mặc định trong mã (false, ON CONFLICT DO NOTHING), nên nạp lại ở seed-reference là thừa; bật tắt ở thẻ Bật/tắt tính năng',
+  'catalog.restock_guest_enabled': 'cờ khách chưa đăng nhập để lại số điện thoại ở món hết hàng: migration 20261223200000_restock_guest_alerts đã tạo dòng bằng mặc định trong mã (false, ON CONFLICT DO NOTHING), nên nạp lại ở seed-reference là thừa; bật tắt ở thẻ Bật/tắt tính năng',
   'catalog.refill_first_enabled': 'cờ gợi ý gói Refill cho khách đã có chai (giỏ và kệ "Mua lại món quen"): migration 20261118234308_refill_first_and_repeat_request_flags đã tạo dòng bằng mặc định trong mã (false, ON CONFLICT DO NOTHING), nên nạp lại ở seed-reference là thừa; bật tắt ở thẻ Bật/tắt tính năng',
   'catalog.refill_pairs_override': 'cặp chai ↔ gói Refill ghép tay: như catalog.refill_first_enabled (mặc định [])',
   'catalog.refill_pairs_block': 'slug không ghép chai ↔ gói Refill: như catalog.refill_first_enabled (mặc định [])',
@@ -227,7 +238,15 @@ const PACKING_LOOKUP = 'src/modules/staff/packing/packing-lookup.service.ts';
 const GAME_ARCADE_CONFIG = 'src/modules/game/game-arcade.constants.ts';
 const MEMBER_PRICING = 'src/modules/member-pricing/member-pricing.service.ts';
 
+const ARTICLE_HEALTH = 'src/modules/articles/article-health.rules.ts';
+
 export const EXTRA_CONFIGS: readonly ExtraConfig[] = [
+  { key: 'articles.quality_gate_enabled', value: false, category: 'articles', description: 'Cổng chất lượng bài Cẩm nang lúc đăng: chặn bài dưới 600 chữ, bài có con số hoặc lời khẳng định về sức khoẻ, thành phần mà không có nguồn, bài trùng từ khoá chính với bài đã đăng; cảnh báo thiếu liên kết nội bộ, giống bài đã đăng, mở đầu chưa trả lời, thiếu ảnh. Bài đang đăng không bị ảnh hưởng. false = đăng như cũ', fallbackSource: { file: 'src/modules/articles/article-quality.service.ts', text: 'ARTICLE_QUALITY_GATE_KEY, false' } },
+  // Ngưỡng của bảng Sức khoẻ bài viết (Cẩm nang › Sức khoẻ): nạp bằng mặc định trong mã để admin thấy và chỉnh ở tab Cấu hình.
+  { key: 'articles.health_min_impressions', value: 100, category: 'articles', description: 'Sức khoẻ bài viết: từ chừng này lượt hiện trên Google trong kỳ mới xét tỉ lệ bấm.', fallbackSource: { file: ARTICLE_HEALTH, text: 'minImpressions: 100,' } },
+  { key: 'articles.health_low_ctr_pct', value: 1, category: 'articles', description: 'Sức khoẻ bài viết: tỉ lệ bấm trên Google dưới mức này (%) thì đề xuất sửa tiêu đề và mô tả. 1 = 1%.', fallbackSource: { file: ARTICLE_HEALTH, text: 'lowCtrPct: 1,' } },
+  { key: 'articles.health_min_views', value: 50, category: 'articles', description: 'Sức khoẻ bài viết: từ chừng này lượt xem trong kỳ mà không ai bấm sản phẩm thì đề xuất sửa đoạn dẫn và sản phẩm gắn kèm.', fallbackSource: { file: ARTICLE_HEALTH, text: 'minViews: 50,' } },
+  { key: 'articles.health_near_zero_impressions', value: 10, category: 'articles', description: 'Sức khoẻ bài viết: 90 ngày mà lượt hiện trên Google không quá mức này thì đề xuất gộp hoặc ẩn khỏi Google.', fallbackSource: { file: ARTICLE_HEALTH, text: 'nearZeroImpressions: 10,' } },
   // Đặt định kỳ cho gian hàng đối tác: nạp bằng mặc định trong mã (cả hai TẮT) để chủ thấy khoá ở tab Cấu hình và bật khi sẵn sàng.
   {
     key: 'subscribe.partner_programs',

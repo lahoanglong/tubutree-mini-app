@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { BadRequestException, Inject, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
-import type { Prisma } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import { formatPoints } from '../../common/format-points';
 import { formatVndText as vnd } from '../../common/format-vnd';
 import { recordUserAdminEvent } from '../../common/user-admin-events';
@@ -11,10 +11,11 @@ import { applyWalletDelta } from '../wallet/wallet-ledger.service';
 import { cartHeldByMssWhere, cartRecoveredRow } from '../integrations/mss/mss-cart-event-body';
 import { SystemConfigService } from '../system-config/system-config.service';
 import type { SettlementConfig } from '../merchant/merchant-fulfilment.service';
+import { ANONYMIZED_NAME, droppedKeys, erasedJsonSql, INVOICE_REQUEST_ERASURE, SHIPPING_ADDRESS_ERASURE } from './order-json-erasure';
 
 /** Mã lỗi ổn định để admin UI nhận diện (message tiếng Việt có thể đổi câu chữ). */
 export const ACCOUNT_DELETION_BLOCKED = 'ACCOUNT_DELETION_BLOCKED';
-export const ANONYMIZED_NAME = 'Người dùng đã xoá';
+export { ANONYMIZED_NAME };
 
 export type DeletionBlockerCode =
   | 'PRIVILEGED_ROLE'
@@ -486,6 +487,10 @@ export class AccountDeletionService {
   private async anonymize(tx: Db, userId: string, requestId: string, now: Date) {
     // Mã giới thiệu TRƯỚC khi bị thay bằng mã xoá bên dưới: gian hàng trống đã gỡ chủ của người này nhận diện bằng slug = mã này.
     const refCode = (await tx.user.findUnique({ where: { id: userId }, select: { referralCode: true } }))?.referralCode;
+    // Số để lại lúc chưa đăng nhập (báo hàng về) không gắn userId: xoá theo số trước khi số trên hồ sơ bị bỏ.
+    await tx.$executeRaw`DELETE FROM "restock_guest_alerts" WHERE "phone" = (SELECT u."phone" FROM "users" u WHERE u."id" = ${userId})`;
+    // Yêu cầu quà doanh nghiệp gửi lúc chưa đăng nhập cũng vậy; dòng có userId xoá ở bước b2bInquiry bên dưới.
+    await tx.$executeRaw`UPDATE "b2b_inquiries" SET "companyName" = ${ANONYMIZED_NAME}, "phone" = '', "updatedAt" = ${now} WHERE "userId" IS NULL AND "phone" = (SELECT u."phone" FROM "users" u WHERE u."id" = ${userId})`;
     await tx.user.update({
       where: { id: userId },
       data: {
@@ -512,17 +517,22 @@ export class AccountDeletionService {
     // Giữ dòng địa chỉ (gói định kỳ đã huỷ vẫn trỏ FK RESTRICT tới) nhưng xoá phần nhận diện; tỉnh/huyện
     // giữ lại vì đơn cũ và thống kê vùng giao còn dùng, một mình chúng không chỉ ra được ai.
     await tx.address.updateMany({ where: { userId }, data: { recipient: ANONYMIZED_NAME, phone: '', street: '' } });
+    // Gồm cả người nhận hoa và lời chúc trong `shippingAddress.flower` (người thứ ba): luật từng khoá ở order-json-erasure.ts.
     await tx.$executeRaw`
       UPDATE "orders"
-      SET "shippingAddress" = "shippingAddress" || jsonb_build_object('recipient', ${ANONYMIZED_NAME}::text, 'phone', '', 'street', '')
+      SET "shippingAddress" = ${erasedJsonSql(Prisma.sql`"shippingAddress"`, SHIPPING_ADDRESS_ERASURE)}
       WHERE "userId" = ${userId} AND jsonb_typeof("shippingAddress") = 'object'`;
+    // `note` của kiện hoa là dòng composeFlowerNote: tên, SĐT người nhận và lời chúc.
     await tx.order.updateMany({ where: { userId }, data: { note: null, recyclingNote: null } });
+    // Ảnh bó hoa có thể chụp thiệp, kèm lời nhắn của tiệm và góp ý của khách: đơn đã quá hạn đổi trả nên không còn cần làm bằng chứng.
+    await tx.orderFlowerProof.deleteMany({ where: { order: { userId } } });
+    await tx.subscription.updateMany({ where: { userId, cardMessage: { not: null } }, data: { cardMessage: null } });
     // Ghi chú nội bộ CSKH trên đơn của khách có thể chép SĐT, địa chỉ hay lời khách: xoá cùng lúc với ghi chú của khách.
     await tx.orderStaffNote.deleteMany({ where: { order: { userId } } });
     // Băm của bản sao MSS được dựng từ SĐT/tên/địa chỉ vừa xoá: bỏ để không còn dấu vết suy ra từ chúng (cột và đơn giữ nguyên, bản sao ở MSS không đổi).
     await tx.mssOrderMirrorOutbox.updateMany({ where: { order: { userId } }, data: { syncedBodyHash: null } });
     await tx.$executeRaw`
-      UPDATE "orders" SET "invoiceRequest" = "invoiceRequest" - 'email'
+      UPDATE "orders" SET "invoiceRequest" = "invoiceRequest" - ${droppedKeys(INVOICE_REQUEST_ERASURE)}::text[]
       WHERE "userId" = ${userId} AND jsonb_typeof("invoiceRequest") = 'object'`;
     await tx.refreshToken.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: now } });
     // MSS có thể đang giữ một lần nhắc giỏ chưa gửi tới SĐT này: ghi lệnh huỷ (`cart.recovered`, thân chỉ có mã giỏ) cho lượt gửi kế tiếp,
@@ -536,6 +546,7 @@ export class AccountDeletionService {
       where: { userId },
       data: { ownerName: ANONYMIZED_NAME, phone: '', address: '', cccdFrontUrl: '', cccdBackUrl: '', storeFrontUrl: null },
     });
+    await tx.b2bInquiry.updateMany({ where: { userId }, data: { companyName: ANONYMIZED_NAME, phone: '' } });
     // Gồm gian hàng trống tự tạo đã bị admin GỠ CHỦ khi giao họ gian hàng khác (không chủ, slug = mã giới thiệu của họ): vẫn mang tên, ảnh, kho của người này.
     await tx.storefront.updateMany({
       where: { OR: [{ ownerUserId: userId }, ...(refCode ? [{ ownerUserId: null, slug: { equals: refCode, mode: 'insensitive' as const } }] : [])] },

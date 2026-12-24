@@ -3,7 +3,7 @@ import { CASHBACK_ENABLED } from '@tubutree/app-core/features';
 import { MATCHER_PATH } from '@tubutree/app-core/game-mini/matcher';
 import { getMatcherStatus, matcherOn } from '@tubutree/app-core/game-mini/matcher-status';
 import { getPublicConfig } from '@tubutree/app-core/api/config';
-import { FLOWER_ZONE_PATH } from '@tubutree/app-core/flower-zone';
+import { FLOWER_STOREFRONT_SLUG, FLOWER_ZONE_PATH } from '@tubutree/app-core/flower-zone';
 import { foodZonePageOf } from '@tubutree/app-core/food-zone';
 import { fetchRefillLanding, REFILL_LANDING_PATH, refillLandingRows } from '@tubutree/app-core/refill/refill-landing';
 import { NOINDEX_PUBLIC_PATHS, SITE_URL } from '@/lib/site';
@@ -15,9 +15,14 @@ import { ApiNotFoundError, createServerHttp, getListOrEmptyAtBuild } from '@/lib
 import { browseCanonicalPath } from '@/lib/home-seo';
 import { LEGAL_SLUGS } from '@/lib/legal';
 import { articlePath, articleSlugRows, articleTopicRows, GUIDE_PATH, topicPath } from '@/lib/articles';
+import { GUIDE_REVALIDATE_S } from '@/lib/guide-warmer';
 import { clipIdRows, clipPath, VIDEO_PATH } from '@/lib/clips';
+import { flowerOccasionPages, flowerOccasionPath } from '@/lib/flower-occasions';
 
 export const revalidate = 3600;
+
+/** Bài hẹn giờ phải vào sitemap trong vòng 10 phút như trên trang: đọc cùng hạn với trang Cẩm nang thay vì hạn một giờ của sitemap. */
+const GUIDE_FETCH = { revalidate: GUIDE_REVALIDATE_S };
 
 /**
  * Trang sản phẩm là nội dung chính cần lập chỉ mục, nhưng trang chủ chỉ link tới 30 sản phẩm
@@ -114,7 +119,7 @@ async function isHolidayLandingOpen(): Promise<boolean> {
  */
 async function getArticleSlugs(): Promise<{ slug: string; updatedAt?: string }[]> {
   try {
-    return await getListOrEmptyAtBuild(createServerHttp({ revalidate }), '/articles/public-slugs', articleSlugRows);
+    return await getListOrEmptyAtBuild(createServerHttp(GUIDE_FETCH), '/articles/public-slugs', articleSlugRows);
   } catch (err) {
     if (err instanceof ApiNotFoundError) return [];
     throw err;
@@ -126,7 +131,7 @@ async function getArticleSlugs(): Promise<{ slug: string; updatedAt?: string }[]
  */
 async function getArticleTopicSlugs(): Promise<{ slug: string }[]> {
   try {
-    return await getListOrEmptyAtBuild(createServerHttp({ revalidate }), '/articles/topics', articleTopicRows);
+    return await getListOrEmptyAtBuild(createServerHttp(GUIDE_FETCH), '/articles/topics', articleTopicRows);
   } catch (err) {
     if (err instanceof ApiNotFoundError) return [];
     throw err;
@@ -176,16 +181,27 @@ async function matcherIndexed(): Promise<boolean> {
 }
 
 /**
- * Hai khu hàng tươi (/thuc-pham, /hoa-tuoi) chỉ có trang khi cờ khu bật; cờ tắt thì trang là 404, nên không nộp URL đó. Đọc cờ với hạn 60 giây như
+ * Hai khu hàng tươi (/thuc-pham, /hoa-tuoi) và trang Quà tặng doanh nghiệp chỉ có trang khi cờ của nó bật; cờ tắt thì trang là 404, nên không nộp URL đó. Đọc cờ với hạn 60 giây như
  * trang (tắt cờ thì sitemap không giữ URL thêm cả giờ). Lúc build API chưa chạy hoặc API cũ chưa có cấu hình: không nộp; lỗi tạm lúc chạy thì ném.
+ * Mỗi khu đang mở là slug gian hàng của nó (để đọc món của khu), khu đóng là null.
  */
-async function zonesIndexed(): Promise<{ food: boolean; flower: boolean }> {
+async function openZoneStorefronts(): Promise<{ food: string | null; flower: string | null; b2bGifting: boolean }> {
   try {
     const cfg = await getPublicConfig(createServerHttp({ revalidate: 60 }));
-    return { food: foodZonePageOf(cfg) !== null, flower: cfg?.flowerZoneEnabled === true };
+    return { food: foodZonePageOf(cfg)?.slug ?? null, flower: cfg?.flowerZoneEnabled === true ? FLOWER_STOREFRONT_SLUG : null, b2bGifting: !!cfg?.b2bGifting };
   } catch (err) {
-    if (err instanceof ApiNotFoundError || process.env.NEXT_PHASE === 'phase-production-build') return { food: false, flower: false };
+    if (err instanceof ApiNotFoundError || process.env.NEXT_PHASE === 'phase-production-build') return { food: null, flower: null, b2bGifting: false };
     throw err;
+  }
+}
+
+/** Trang hoa theo dịp còn đủ mẫu (dưới 8 mẫu trang là 404). Lỗi thì không nộp trang dịp nào và không ném, cùng luật với món của khu (`zoneProductSlugs`). */
+async function flowerOccasionPaths(): Promise<string[]> {
+  try {
+    return (await flowerOccasionPages(createServerHttp({ revalidate: 300 }))).map(flowerOccasionPath);
+  } catch (err) {
+    console.error('sitemap: không đếm được mẫu của các dịp hoa', err);
+    return [];
   }
 }
 
@@ -218,11 +234,37 @@ function lastModified(iso: string | null | undefined, now = Date.now()): Date | 
 
 /**
  * Món không còn phân loại nào khách được thấy (đã tắt hết hoặc giá lỗi) thì trang sản phẩm tự noindex (xem generateMetadata): không nộp URL đó.
- * API trả `repVariationId` cho thẻ có phân loại đại diện; trang nào không dòng nào có trường này là API bản cũ nên giữ nguyên, không đoán.
+ * API trả `repVariationId` cho thẻ có phân loại đại diện; cả danh sách không dòng nào có trường này là API bản cũ nên giữ nguyên, không đoán.
  */
 function sellableCards<T extends { repVariationId?: string }>(cards: readonly T[]): readonly T[] {
   return cards.some((c) => c.repVariationId) ? cards.filter((c) => c.repVariationId) : cards;
 }
+
+/**
+ * Slug mọi món công khai của danh sách chung, hoặc của một gian hàng khu (`storefront`). `sort: newest` vì thứ tự mặc định xếp theo tồn kho:
+ * tồn đổi giữa hai trang thì món nhảy trang và bị sót. `onError` nhận lỗi của trang đang đọc và giữ các trang đã đọc; không truyền thì ném.
+ */
+async function productSlugs(storefront?: string, onError?: (err: unknown) => void): Promise<string[]> {
+  const cards: Awaited<ReturnType<typeof getProducts>> = [];
+  try {
+    for (let page = 1; page <= MAX_PRODUCT_PAGES; page++) {
+      const products = await getProducts({ limit: String(PRODUCTS_PER_PAGE), page: String(page), sort: 'newest', ...(storefront ? { storefront } : {}) });
+      cards.push(...products);
+      if (products.length < PRODUCTS_PER_PAGE) break;
+    }
+  } catch (err) {
+    if (!onError) throw err;
+    onError(err);
+  }
+  return sellableCards(cards).map((c) => c.slug);
+}
+
+/**
+ * Món của khu đang mở: `/products` không kèm `storefront` bỏ hàng khu nên phải đọc riêng. Khác các danh sách còn lại, lỗi của một khu không ném: cửa hàng
+ * chính và khu kia vẫn được nộp. Bản thiếu chỉ sống tới lượt làm mới kế tiếp: quá 60 giây (hạn của lần đọc cờ khu) thì lượt gọi sau kích hoạt dựng lại.
+ */
+const zoneProductSlugs = (storefront: string) =>
+  productSlugs(storefront, (err) => console.error(`sitemap: không đọc đủ món của khu ${storefront}`, err));
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const base: MetadataRoute.Sitemap = [
@@ -231,6 +273,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const routes = publicStaticRoutes();
   const refillOn = routes.includes(REFILL_LANDING_PATH.web) && (await refillLandingIndexed());
   const matcherIndexOn = routes.includes(MATCHER_PATH) && (await matcherIndexed());
+  const zones = await openZoneStorefronts();
   for (const route of routes) {
     if (route === '/' || NOINDEX_PUBLIC_PATHS.includes(route)) continue;
     // Trang danh sách Cẩm nang nằm trong route-map (cho Mini ↔ web) nhưng chỉ nộp khi có bài: khối Cẩm nang bên dưới tự quyết.
@@ -241,11 +284,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     if (route === '/hoan-tien' && !CASHBACK_ENABLED) continue;
     if (route === REFILL_LANDING_PATH.web && !refillOn) continue;
     if (route === MATCHER_PATH && !matcherIndexOn) continue;
+    if (route === '/qua-tang-doanh-nghiep' && !zones.b2bGifting) continue;
     base.push({ url: `${SITE_URL}${route}`, changeFrequency: 'weekly', priority: 0.6 });
   }
-  const zones = await zonesIndexed();
   if (zones.food) base.push({ url: `${SITE_URL}/thuc-pham`, changeFrequency: 'weekly', priority: 0.7 });
   if (zones.flower) base.push({ url: `${SITE_URL}${FLOWER_ZONE_PATH}`, changeFrequency: 'weekly', priority: 0.7 });
+  for (const path of zones.flower ? await flowerOccasionPaths() : []) base.push({ url: `${SITE_URL}${path}`, changeFrequency: 'weekly', priority: 0.7 });
   // Trang chỉ có trên web nên không nằm trong route-map.
   base.push({ url: `${SITE_URL}${CHANNELS_PATH}`, changeFrequency: 'monthly', priority: 0.5 });
   // Cẩm nang: trang danh sách chỉ nộp khi có bài (trang rỗng không đáng lập chỉ mục); mỗi bài đã đăng một URL, `lastmod` là lần sửa
@@ -276,20 +320,18 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     const lastmod = lastModified(c.updatedAt);
     base.push({ url: `${SITE_URL}${clipPath(c.id)}`, ...(lastmod ? { lastModified: lastmod } : {}), changeFrequency: 'monthly', priority: 0.5 });
   }
-  // Không bắt lỗi: nếu nuốt lỗi rồi trả sitemap rút gọn thì ISR sẽ giữ bản thiếu cả giờ; để lỗi nổi lên
+  // Danh sách chung không bắt lỗi: nuốt lỗi rồi trả sitemap rút gọn thì ISR lưu đè bản thiếu; để lỗi nổi lên
   // thì Next giữ sitemap đầy đủ lần trước. Lúc build API chưa chạy đã được getProducts/getStorefrontList xử lý.
-  for (let page = 1; page <= MAX_PRODUCT_PAGES; page++) {
-    const products = await getProducts({ limit: String(PRODUCTS_PER_PAGE), page: String(page) });
-    for (const p of sellableCards(products)) {
-      base.push({ url: `${SITE_URL}/san-pham/${p.slug}`, changeFrequency: 'weekly', priority: 0.7 });
-    }
-    if (products.length < PRODUCTS_PER_PAGE) break;
+  const mainSlugs = await productSlugs();
+  const zoneSlugs = await Promise.all([zones.food, zones.flower].filter((s) => s !== null).map(zoneProductSlugs));
+  for (const slug of new Set([...mainSlugs, ...zoneSlugs.flat()])) {
+    base.push({ url: `${SITE_URL}/san-pham/${slug}`, changeFrequency: 'weekly', priority: 0.7 });
   }
-  // Trang danh mục (/san-pham?category=<id>, cả danh mục con) được lập chỉ mục với canonical tự trỏ về chính nó (browseMetadata), cùng dạng URL ở đây.
+  // Trang danh mục (/danh-muc/<slug>, cả danh mục con) được lập chỉ mục với canonical tự trỏ về chính nó (browseMetadata), cùng dạng URL ở đây.
   // Chỉ nộp danh mục còn sản phẩm đang bán: danh mục rỗng là trang trống. API cũ chưa trả productCount thì không nộp danh mục nào thay vì đoán.
   for (const c of flattenCategories(await getCategories())) {
     if ((c.productCount ?? 0) > 0) {
-      base.push({ url: `${SITE_URL}${browseCanonicalPath({ category: { id: c.id, name: c.name } })}`, changeFrequency: 'daily', priority: 0.7 });
+      base.push({ url: `${SITE_URL}${browseCanonicalPath({ category: { id: c.id, slug: c.slug, name: c.name } })}`, changeFrequency: 'daily', priority: 0.7 });
     }
   }
   // Nhãn đã công khai (có slug) mới có trang /brand/[slug]; nhãn chưa công khai không có URL để nộp.

@@ -31,6 +31,7 @@ export const INBOX_LABELS: Record<InboxKey, { title: string; hint: string }> = {
   merchantToSettle: { title: 'Gian hàng có khoản chờ lập phiếu', hint: 'Đơn đối tác đã hết hạn giữ tiền, chờ lập phiếu đối soát' },
   merchantPayoutsPending: { title: 'Phiếu đối soát chờ chuyển / thu', hint: 'Chờ chuyển cho đối tác hoặc chờ đối tác nộp lại' },
   dealerApplications: { title: 'Hồ sơ đại lý chờ duyệt', hint: 'Đăng ký đại lý mới' },
+  b2bInquiries: { title: 'Yêu cầu quà doanh nghiệp', hint: 'Khách chờ gọi lại báo giá' },
   dealerClaims: { title: 'Thưởng đại lý chờ duyệt', hint: 'Đại lý đã đạt mốc, chờ xác nhận' },
   dealerClaimsToPay: { title: 'Thưởng đại lý chờ chi', hint: 'Admin đã duyệt, chờ kế toán trao thưởng và bấm "Đã chi"' },
   dealerCreditReported: { title: 'Đại lý báo đã chuyển khoản trả nợ', hint: 'Đối chiếu sao kê rồi bấm "Ghi nhận", hoặc "Không thấy tiền" kèm lý do' },
@@ -58,7 +59,7 @@ export const INBOX_LABELS: Record<InboxKey, { title: string; hint: string }> = {
   communityReports: { title: 'Báo cáo vi phạm cộng đồng', hint: 'Khách báo bài hoặc bình luận, chưa ai xem' },
   productsMissingImage: { title: 'Sản phẩm đang bán thiếu ảnh', hint: 'Khách không thấy hình, khó chốt đơn' },
   productsUncategorized: { title: 'Sản phẩm đang bán chưa có danh mục', hint: 'Mini App chỉ xếp được sản phẩm vào mục khi đã có danh mục' },
-  externalPoints: { title: 'Tích điểm đơn sàn cần xử lý', hint: 'Yêu cầu cần duyệt, mã chưa ghép được đơn, đơn đã cộng điểm bị hoàn một phần hoặc đã đóng' },
+  externalPoints: { title: 'Tích điểm đơn sàn cần xử lý', hint: 'Yêu cầu và ảnh đơn cần duyệt, mã chưa ghép được đơn, đơn đã cộng điểm bị hoàn một phần hoặc đã đóng' },
 };
 
 /** Hai thẻ lệnh rút cũ cùng mở tab "Thuế TNCN hoa hồng": mỗi thẻ phải mở đúng hàng nó đếm, ADMIN mặc định đứng ở hàng chờ duyệt. */
@@ -77,7 +78,7 @@ const INBOX_TAB: Partial<Record<InboxKey, string>> = {
   returnsPending: 'returns', returnsToReceive: 'returns',
   merchantOverdue: 'merchantFulfilment', merchantToSettle: 'merchantFulfilment', merchantPayoutsPending: 'merchantFulfilment',
   merchantProducts: 'merchantProducts', consignmentPending: 'merchantProducts',
-  dealerApplications: 'dealers', dealerClaims: 'dealerClaims', dealerClaimsToPay: 'dealerClaims', dealerCreditReported: 'dealerAccounts', payouts: 'payouts', payoutsToPay: 'payouts',
+  dealerApplications: 'dealers', b2bInquiries: 'b2bInquiries', dealerClaims: 'dealerClaims', dealerClaimsToPay: 'dealerClaims', dealerCreditReported: 'dealerAccounts', payouts: 'payouts', payoutsToPay: 'payouts',
   communityPending: 'community', communityUnanswered: 'community', communityReports: 'community',
   externalPoints: 'externalClaims', supportChatUnforwarded: 'supportChat', zaloBridgeDown: 'supportChat',
   wasteToCount: 'waste', wasteUnmatched: 'waste', wasteBlockedPending: 'waste', wastePointsPending: 'waste', wastePerksPending: 'waste',

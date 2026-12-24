@@ -202,6 +202,16 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Khách chưa đăng nhập bấm mua lại bị đưa sang trang đăng nhập như trước. Món khách đã chọn vẫn nằm trong trình duyệt của họ và hiện lại khi bạn bật lại.',
   },
   {
+    key: 'web.guest_cart_reminder_enabled',
+    group: 'checkout',
+    label: 'Nhắc khách chưa đăng nhập về giỏ còn bỏ dở',
+    description:
+      'Trang chủ website: khách chưa đăng nhập có món thêm vào giỏ từ hơn 30 phút trước thấy một dòng thay cho dòng Quà khách mới: ảnh món, tổng tiền hiện tại, còn thiếu bao nhiêu để miễn phí giao, nút "Xem giỏ". Khách bấm ẩn thì 7 ngày không hiện lại. Cần bật cùng "Giỏ hàng cho khách chưa đăng nhập trên web". Mini App không đổi.',
+    fallback: false,
+    onWarning: 'Khách chưa đăng nhập còn giỏ cũ sẽ thấy dòng nhắc giỏ thay lời mời Quà khách mới ở Trang chủ. Mỗi lần họ mở Trang chủ là thêm yêu cầu lấy giá các món trong giỏ.',
+    offWarning: 'Dòng nhắc ẩn, Quà khách mới hiện lại như trước. Giỏ trong trình duyệt của khách giữ nguyên.',
+  },
+  {
     key: 'web.guest_checkout_enabled',
     group: 'checkout',
     label: 'Cho khách chưa đăng nhập đặt hàng bằng số điện thoại trên web',
@@ -306,6 +316,15 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Bảng biến mất khỏi trang sản phẩm trong vòng khoảng 1 giờ. Không dữ liệu nào bị xoá.',
   },
   {
+    key: 'catalog.pdp_eco_swap_enabled',
+    group: 'display',
+    label: 'Thẻ "Đổi xanh" trên trang sản phẩm (Mini App và web)',
+    description: 'Trang sản phẩm hiện một thẻ gọn ở món có sự thật Giảm nhựa đã duyệt: lượng nhựa bớt được, số chai tương đương, nguồn và tối đa hai thành phần chính kèm ghi chú đã nhập ở sản phẩm. Cần bật cả cờ nhãn xanh. Chữ thẻ cần PO duyệt trước khi bật.',
+    fallback: false,
+    onWarning: 'Khách thấy thẻ "Đổi xanh" ở các món có sự thật Giảm nhựa đã duyệt; dòng Giảm nhựa không còn lặp ở Điểm nổi bật. Mini có hiệu lực sau khoảng 2 phút, web sau khoảng 7 phút.',
+    offWarning: 'Thẻ biến mất khỏi trang sản phẩm (Mini sau khoảng 2 phút, web sau khoảng 7 phút), dòng Giảm nhựa trở lại Điểm nổi bật. Không dữ liệu nào bị xoá.',
+  },
+  {
     key: 'catalog.green_starter_quiz_enabled',
     group: 'display',
     label: 'Bài hỏi "Bộ khởi đầu nhà xanh" ở trang Bộ quà tặng web',
@@ -313,6 +332,15 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     fallback: false,
     onWarning: 'Khách thấy bài hỏi ở trang Bộ quà tặng. Việc khớp combo theo từ khoá ở tên món: chỉ bật sau khi PO duyệt bảng từ khoá. Có hiệu lực khi trang dựng lại (tối đa khoảng 5 phút).',
     offWarning: 'Bài hỏi biến mất khỏi trang Bộ quà tặng trong vòng khoảng 5 phút. Không dữ liệu nào bị xoá.',
+  },
+  {
+    key: 'catalog.eco_home_quiz_enabled',
+    group: 'display',
+    label: 'Bài hỏi "Chọn đồ sạch cho nhà bạn" (Mini App và web)',
+    description: 'Mở trang bài hỏi 3 câu chạm: nhà có trẻ nhỏ, có ai da nhạy cảm, có hay nấu ăn. Trả lời xong, trang gợi ý bộ 3 món còn hàng do Tubu giao, khách thêm cả bộ vào giỏ một chạm. Giá là giá bán thật của từng món, không có giảm riêng của bộ.',
+    fallback: false,
+    onWarning: 'Khách mở được trang bài hỏi (Mini App /eco-quiz, web /chon-do-sach). Món được chọn theo nhóm khách đã gắn ở sản phẩm (mẹ và bé, chăm sóc da, vệ sinh nhà). Có hiệu lực trong vòng khoảng 5 phút.',
+    offWarning: 'Trang bài hỏi báo không còn mở trong vòng khoảng 5 phút. Không dữ liệu nào bị xoá.',
   },
   {
     key: 'miniapp.hide_restricted_products',
@@ -358,6 +386,15 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     fallback: false,
     onWarning: 'Web bắt đầu gửi sự kiện scan_funnel (chỉ tên bước) khi khách dùng trang Quét mã. Khách bật Do Not Track thì không gửi.',
     offWarning: 'Web ngừng gửi sự kiện scan_funnel. Số đã ghi vẫn xem được ở thẻ Phễu theo ngày.',
+  },
+  {
+    key: 'loyalty.scan_shop_shelf_enabled',
+    group: 'points',
+    label: 'Kệ mua tiếp sau khi quét mã (khách chưa đăng nhập)',
+    description: 'Ở /quet-ma trên web, khách chưa đăng nhập gửi mã xong thấy thêm tối đa 6 món Tubu bán chạy còn hàng, có nút thêm giỏ, và dòng "Đăng nhập Zalo để nhận ưu đãi thành viên". Dòng này không nêu số tiền hay mã, và chỉ hiện khi đăng nhập Zalo trên web đã mở (auth.login_zalo_first). Không nhắc món khách đã mua trên sàn. Muốn khách thêm giỏ mà không phải đăng nhập thì cần bật cả giỏ hàng cho khách chưa đăng nhập (web.guest_cart_enabled). Muốn đếm số người thấy kệ, thêm giỏ, đặt đơn thì bật cả "Đếm các bước khách đi ở trang Quét mã"; giỏ khách tắt thì số thêm giỏ và đặt đơn luôn là 0.',
+    fallback: false,
+    onWarning: 'Khách chưa đăng nhập thấy kệ bán chạy ngay dưới kết quả quét. Kiểm một lượt trên điện thoại: quét thử, thêm một món, mở giỏ hàng.',
+    offWarning: 'Kệ bán chạy dưới kết quả quét biến mất. Món khách đã thêm vẫn nằm trong giỏ.',
   },
   {
     key: 'web.client_error_report_enabled',
@@ -540,6 +577,15 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Trang đích /moi/<mã> trả "Không tìm thấy", khối mời về lại link cũ. Link trang đích đã gửi đi sẽ không mở được tới khi bật lại.',
   },
   {
+    key: 'referral.order2_guard_enabled',
+    group: 'events',
+    label: 'Mời bạn: chống tự mời ở thưởng đơn thứ hai',
+    description: 'Đơn của bạn được mời trùng SĐT, Zalo, địa chỉ giao hoặc IP trong 24 giờ với người mời thì không cộng điểm đơn thứ hai, cùng luật với thưởng đơn đầu. Đang tắt: vẫn thưởng như cũ, chỉ đếm số cặp sẽ bị chặn.',
+    fallback: false,
+    onWarning: 'Cặp phạm luật từ lúc này không được thưởng và không xét lại. Bạn thật vẫn có thể bị chặn nhầm: chung nhà, chung Wi-Fi hoặc mạng 4G, từng được người mời gửi quà tới nhà. Nên hỏi kỹ thuật số cặp sẽ bị chặn (chỉ có trong log máy chủ) trước khi bật. Điểm đã trả giữ nguyên.',
+    offWarning: 'Thưởng đơn thứ hai về như cũ, trần tháng ngừng tác dụng. Cặp từng bị chặn có thể được thưởng khi có đơn giao mới.',
+  },
+  {
     key: 'catalog.restock_alert_enabled',
     group: 'display',
     label: 'Nút "Báo tôi khi có hàng" trên trang sản phẩm',
@@ -547,6 +593,15 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     fallback: false,
     onWarning: 'Khách thấy nút "Báo tôi khi có hàng" ở mọi biến thể hết hàng, trên Mini App và web. Hàng về là tin được gửi.',
     offWarning: 'Nút về lại "Tạm hết hàng" màu xám và không gửi tin hàng về nữa. Đăng ký khách đã bấm vẫn được giữ, bật lại thì gửi tiếp.',
+  },
+  {
+    key: 'catalog.restock_guest_enabled',
+    group: 'display',
+    label: 'Khách chưa đăng nhập để lại số ở món hết hàng',
+    description: 'Trên web, khách chưa đăng nhập bấm "Báo tôi khi có hàng" thì để lại số điện thoại thay vì phải đăng nhập, và thấy tối đa 3 món tương tự còn hàng. Chỉ có tác dụng khi nút "Báo tôi khi có hàng" đang bật. Xem số người chờ ở Kế hoạch nhập hàng.',
+    fallback: false,
+    onWarning: 'Hệ thống CHƯA gửi tin nào tới số khách để lại. Chỉ bật khi đã chốt kênh gửi, vì khách được hứa một tin khi có hàng.',
+    offWarning: 'Khách chưa đăng nhập lại phải đăng nhập mới chờ được hàng. Số đã lưu không chuyển sang tài khoản nữa và tự xoá khi đủ 90 ngày.',
   },
   {
     key: 'config.cross_process_invalidate_enabled',
@@ -730,6 +785,16 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Ngừng quét đêm. Kết quả lượt quét gần nhất vẫn giữ, admin vẫn bấm "Quét ngay" được.',
   },
   {
+    key: 'catalog.merchant_feed_enabled',
+    group: 'ops',
+    label: 'Danh sách sản phẩm cho quảng cáo mua sắm',
+    description:
+      'Mở trang tubutree.com/feed/san-pham.xml theo khuôn Google Merchant (Meta đọc được): tên, giá, giá giảm, còn hàng, ảnh, thương hiệu. Chỉ hàng Tubu; không có khu Thực phẩm, khu Hoa, bia rượu, món thiếu ảnh hay giá.',
+    fallback: false,
+    onWarning: 'Ai có đường dẫn cũng xem được danh sách này. Google và Meta chỉ đọc sau khi bạn tự nộp đường dẫn vào tài khoản quảng cáo. Giá và tồn chậm tối đa khoảng 20 phút. Danh sách chưa có giá Giờ vàng, nên món đang Giờ vàng có thể bị Google từ chối vì lệch giá.',
+    offWarning: 'Trang trả 404 trong tối đa 15 phút. Nếu đã nộp cho Google hay Meta, quảng cáo mua sắm có thể ngừng.',
+  },
+  {
     key: 'commerce.freeship_booster_enabled',
     group: 'checkout',
     label: 'Dải "Thêm 1 món nhỏ để đủ Miễn phí giao hàng" ở giỏ',
@@ -745,7 +810,16 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     description: 'Trang /quay-qua và /su-kien/<đường-dẫn> (Mini App và web): khách quay nhận Điểm Xanh, mã giảm giá hoặc quà hiện vật 0đ giao kèm đơn. Sự kiện, giải và nhiệm vụ cấu hình ở trang Sự kiện quay quà.',
     fallback: false,
     onWarning: 'Sự kiện đang bật và trong thời gian chạy sẽ mở cho khách ngay. Kiểm trước số suất quà hiện vật, tồn kho quà và mã giảm giá mẫu: quà hiện vật là hàng thật xuất kho.',
-    offWarning: 'Trang vòng quay đóng, quà trong Túi quà tạm không gắn được vào đơn mới. Lượt quay, quà đã trúng và đơn đã đặt không bị xoá.',
+    offWarning: 'Khách không quay, nhận lượt hay mở rương được nữa. Quà đã trúng còn hạn vẫn xem, bỏ vào giỏ và đặt đơn được, nên quà vẫn xuất kho và mức miễn phí giao đi kèm quà vẫn áp dụng tới khi quà hết hạn.',
+  },
+  {
+    key: 'event_wheel.entry_enabled',
+    group: 'events',
+    label: 'Lối vào vòng quay ở Tài khoản và sau khi đặt hàng',
+    description: 'Tài khoản và màn Đặt hàng thành công (Mini App và web) có thêm một dòng dẫn tới /quay-qua: "Vòng quay quà tặng" khi có sự kiện đang mở, "Quà của tôi" khi khách còn quà chưa dùng, kể cả lúc vòng quay đã đóng. Không có gì thì không hiện. Lượt quay từ hai dòng này ghi nguồn tai-khoan và dat-hang-xong.',
+    fallback: false,
+    onWarning: 'Mọi khách thấy dòng này ngay khi có sự kiện đang mở, nên lượt quay và quà phát ra có thể tăng nhanh. Kiểm số suất quà và tồn kho quà trước khi bật.',
+    offWarning: 'Hai dòng ẩn. Trang /quay-qua và quà đã trúng không đổi, nhưng khách còn quà chỉ vào lại được bằng link cũ.',
   },
   {
     key: 'event_quests.enabled',
@@ -956,6 +1030,26 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Cron vẫn chạy nhưng không đọc và không gửi gì. Tin đã gửi giữ nguyên trong hộp thông báo của khách.',
   },
   {
+    key: 'articles.quality_gate_enabled',
+    group: 'ops',
+    label: 'Kiểm chất lượng bài Cẩm nang trước khi đăng',
+    description:
+      'Chặn đăng bài dưới 600 chữ, bài nêu con số hoặc nói về sức khoẻ, thành phần mà không có nguồn, bài trùng từ khoá chính với bài đã đăng. Bài ít liên kết, giống bài cũ, mở đầu chưa trả lời câu hỏi chính hoặc thiếu ảnh thì người duyệt phải tích xác nhận. Kết quả hiện ngay trong màn soạn.',
+    fallback: false,
+    onWarning: 'Bài nháp và bài chờ duyệt chưa đạt sẽ không đăng được cho tới khi sửa. Bài đang đăng giữ nguyên và vẫn sửa được; gỡ về nháp rồi đăng lại thì phải đạt.',
+    offWarning: 'Đăng bài như trước: chỉ cần đủ ảnh bìa, mô tả, chủ đề, sản phẩm và nội dung. Bài đã đăng không đổi.',
+  },
+  {
+    key: 'articles.places_enabled',
+    group: 'display',
+    label: 'Địa điểm trong bài Cẩm nang',
+    description:
+      'Quản trị có thêm bảng Địa điểm ở trang Cẩm nang. Gõ thẻ {{place:slug}} vào bài thì khách thấy tên, ghi chú, giờ mở cửa Tubu tự kiểm và nút mở Google Maps. Địa điểm quá hạn kiểm hiện ngày kiểm gần nhất. Không có điểm sao hay đánh giá của Google.',
+    fallback: false,
+    onWarning: 'Bài Cẩm nang có thẻ địa điểm sẽ hiện địa điểm đã kiểm với khách. Bài không có thẻ giữ nguyên.',
+    offWarning: 'Địa điểm biến khỏi mọi bài sau vài phút, thẻ trong bài không lộ ra. Dữ liệu địa điểm giữ nguyên.',
+  },
+  {
     key: 'articles.comments_enabled',
     group: 'reviews',
     label: 'Bình luận bài Cẩm nang',
@@ -978,7 +1072,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     key: 'notify.proactive_cap_enabled',
     group: 'notify',
     label: 'Trần tin nhắc chủ động mỗi khách',
-    description: 'Tin nhắc qua Zalo (ZNS) như nhắc giỏ, mua lại, điểm sắp hết hạn, nhắc chuỗi, hàng về, khuyến mãi: tối đa 1 tin mỗi ngày và 4 tin mỗi tuần cho mỗi khách. Tin đơn hàng, thanh toán, đổi trả, đổi rác không bao giờ bị chặn. Tin trong app vẫn đủ.',
+    description: 'Tin nhắc qua Zalo (ZNS) như nhắc giỏ, mua lại, điểm sắp hết hạn, nhắc chuỗi, hàng về, khuyến mãi: mỗi khách nhận tối đa số tin mỗi ngày và mỗi tuần đặt ở tab Cấu hình, nhóm notify. Tin đơn hàng, thanh toán, đổi trả, đổi rác không bao giờ bị chặn. Tin trong app vẫn đủ.',
     fallback: false,
     onWarning: 'Tin nhắc vượt trần chỉ còn nằm trong app, không gửi qua Zalo. Nhiều tin cùng ngày thì tin hàng về và giỏ bỏ quên được ưu tiên.',
     offWarning: 'Tin nhắc qua Zalo gửi như trước, không giới hạn số tin mỗi ngày (vẫn giữ trần 2 tin khuyến mãi mỗi tháng).',
@@ -1114,5 +1208,15 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     fallback: false,
     onWarning: 'Từ lần tải kế tiếp (bộ đệm 5 phút), khách mới mua một lần sẽ không còn thấy thẻ.',
     offWarning: 'Thẻ về như cũ: mời cả khách mới mua một lần.',
+  },
+  {
+    key: 'b2b.gifting_enabled',
+    group: 'display',
+    label: 'Trang Quà tặng doanh nghiệp',
+    description:
+      'Trang /qua-tang-doanh-nghiep (web) và Quà tặng doanh nghiệp (Mini App, mục Hỗ trợ ở Tài khoản): bảng chiết khấu theo số phần quà và form 3 ô (tên công ty, SĐT, số phần quà). Mức giảm theo cấu hình b2b.gifting_tiers. Yêu cầu vào tab Quà doanh nghiệp và báo admin trong ứng dụng.',
+    fallback: false,
+    onWarning: 'Lối vào hiện ở Tài khoản sau lần tải kế tiếp (bộ đệm khoảng 5 phút). Kiểm trước bảng chiết khấu: khách thấy đúng mức giảm đó.',
+    offWarning: 'Trang trả "không tìm thấy" sau khoảng 2 phút, lối vào ẩn, không nhận yêu cầu mới. Yêu cầu đã gửi vẫn còn ở tab Quà doanh nghiệp.',
   },
 ];

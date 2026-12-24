@@ -16,7 +16,11 @@ vi.mock('../services/content-tracker', () => ({ trackContent: mocks.track }));
 vi.mock('../utils/haptic', () => ({ haptic: vi.fn() }));
 vi.mock('../components/share-sheet', () => ({ useShareWithFallback: () => mocks.share }));
 vi.mock('../components/ui/product-card', () => ({
-  ProductCard: ({ product }: { product: { name: string } }) => <div data-testid="product-card">{product.name}</div>,
+  ProductCard: ({ product, onOpen }: { product: { name: string }; onOpen?: () => void }) => (
+    <div data-testid="product-card" onClick={onOpen}>
+      {product.name}
+    </div>
+  ),
 }));
 
 import GuideArticlePage from './guide-article';
@@ -79,6 +83,15 @@ describe('Cẩm nang (Mini): đọc bài', () => {
     expect(screen.getByText('Biên tập Tubu Tree · Cập nhật 30/11/2026')).toBeInTheDocument();
     expect(screen.getByText('Nguyễn Văn A, Chuyên gia dinh dưỡng')).toBeInTheDocument();
     expect(screen.getByTestId('guide-disclaimer')).toHaveTextContent('Bài viết chỉ để tham khảo, không thay lời khuyên của bác sĩ.');
+  });
+
+  it.each([0, 1, 2])('API trả %i bài liên quan: bài vẫn mở đủ từ tiêu đề tới dòng lưu ý cuối (màn này không vẽ khối bài liên quan)', async (n) => {
+    const summary = { title: 'Bài kia', description: 'Mô tả', coverImage: null, coverAlt: null, publishedAt: DETAIL.publishedAt, updatedAt: DETAIL.updatedAt, topic: null };
+    route({ ...DETAIL, related: ['bai-mot', 'bai-hai'].slice(0, n).map((slug) => ({ ...summary, slug })) });
+    renderPage();
+    expect(await screen.findByRole('heading', { level: 1, name: DETAIL.title })).toBeInTheDocument();
+    expect(screen.getByTestId('guide-body')).toHaveTextContent('Khoảng 5 phút');
+    expect(screen.getByTestId('guide-disclaimer')).toBeInTheDocument();
   });
 
   it('thân bài có đoạn và tiêu đề con; thẻ sản phẩm giữa bài dựng bằng sản phẩm theo slug; link ngoài là chữ thường', async () => {
@@ -230,6 +243,31 @@ describe('Cẩm nang (Mini): đọc bài', () => {
     );
     await screen.findByRole('heading', { level: 1, name: 'Cách rửa rau củ sạch' });
     expect(mocks.track).toHaveBeenCalledTimes(1);
+  });
+
+  it('mở bằng slug cũ của bài đã gộp: hiện bài đích, lưu và đo theo slug mới, mở lại thấy đã lưu', async () => {
+    window.localStorage.clear();
+    resetReadLaterMemoryForTest();
+    route({ ...DETAIL, slug: 'bai-moi', title: 'Bài mới' });
+    const first = renderPage();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Bài mới' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu đọc sau' }));
+    expect(readLaterList(window.localStorage).map((e) => e.slug)).toEqual(['bai-moi']);
+    expect(mocks.track).toHaveBeenCalledWith(expect.objectContaining({ contentId: 'bai-moi' }));
+    first.unmount();
+    renderPage();
+    expect(await screen.findByRole('button', { name: /^Đã lưu/ })).toBeInTheDocument();
+  });
+
+  it('mở sản phẩm ở thẻ giữa bài và ở khối cuối bài đều ghi PRODUCT_TAP của bài', async () => {
+    route({ ...DETAIL, products: [product('nuoc-rua-rau'), product('khan-lau')] });
+    renderPage();
+    await screen.findByText('SP khan-lau');
+    mocks.track.mockClear();
+    fireEvent.click(within(screen.getByTestId('guide-body')).getByTestId('product-card'));
+    fireEvent.click(within(screen.getByTestId('guide-products')).getByTestId('product-card'));
+    const tap = (productId: string) => [{ kind: 'PRODUCT_TAP', contentType: 'ARTICLE', contentId: 'rua-rau', productId }];
+    expect(mocks.track.mock.calls).toEqual([tap('nuoc-rua-rau'), tap('khan-lau')]);
   });
 
   it('bài không có (404): không ghi lượt xem', async () => {

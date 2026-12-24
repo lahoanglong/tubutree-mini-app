@@ -6,6 +6,7 @@ import {
   SUGGESTION_POPULAR_TTL_MS,
   SearchZeroResultsService,
   ZERO_RESULT_LIMIT,
+  findZeroResultTerms,
   isZeroResultCandidate,
   liveKeywordsSql,
   suggestCanonicals,
@@ -21,6 +22,13 @@ const row = (term: string, over: Record<string, unknown> = {}) => ({
   people: 2,
   lastSeenAt: new Date('2026-11-22T08:00:00Z'),
   ...over,
+});
+
+it('findZeroResultTerms: xin ít cụm vẫn đọc dư như màn gốc, cụm rác đứng đầu không làm thiếu cụm thật', async () => {
+  const rows = [...Array.from({ length: 25 }, (_, i) => row(`a@b${i}.vn`)), row('nước rửa chén quế')];
+  const prisma = { $queryRaw: jest.fn((q: RawSql) => Promise.resolve(rows.slice(0, q.values.at(-1) as number))) };
+  const out = await findZeroResultTerms(prisma as unknown as PrismaService, NOW, NOW, 10);
+  expect(out.map((r) => r.term)).toEqual(['nước rửa chén quế']);
 });
 
 type RawSql = { sql: string; values: unknown[] };
@@ -88,6 +96,13 @@ describe('Từ khoá tìm chưa ra (search_zero_result)', () => {
     expect(sql.values).toContain('[^ ]{26,}');
     expect(sql.values).toEqual(expect.arrayContaining([since, until]));
     expect(sql.sql).not.toContain('2026-');
+    expect(sql.sql).not.toContain('HAVING');
+  });
+
+  it('zeroResultSql có ngưỡng người: đếm cả theo tài khoản lẫn theo máy, lọc trước LIMIT', () => {
+    const sql = zeroResultSql(new Date(0), new Date(1), 10, 3);
+    expect(sql.sql).toMatch(/HAVING LEAST\(COUNT\(DISTINCT s\.who\), COUNT\(DISTINCT s\.device\)\) >= \?[\s\S]*LIMIT/);
+    expect(sql.values).toContain(3);
   });
 
   it('report: khung 14 ngày tính từ bây giờ, lọc PII lần nữa ở TS, đánh dấu cụm đã có từ đồng nghĩa', async () => {

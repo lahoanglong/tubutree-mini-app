@@ -95,8 +95,9 @@ const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1']);
 /**
  * Trang vẫn được tự mở (link chia sẻ sản phẩm sang đúng màn Mini App) nhưng không có dải mời: chỉ trang con của các đường này, trang gốc vẫn có dải.
  * `/san-pham/<slug>` (trang sản phẩm, PO 27/11 22:25 A2): nút lùi nổi nằm trên ảnh sản phẩm, dải không chen cạnh nó; `/san-pham` (Danh mục) giữ dải.
+ * `/hoa-tuoi/<dịp>`: có trang chia buồn, dải mời "Tích điểm Xanh" không hợp ở đó; `/hoa-tuoi` giữ dải.
  */
-export const SMARTBAR_HIDDEN_CHILD_PREFIXES: readonly string[] = ['/san-pham'];
+export const SMARTBAR_HIDDEN_CHILD_PREFIXES: readonly string[] = ['/san-pham', '/hoa-tuoi'];
 
 const normalizePath = (pathname: string): string => (pathname.split(/[?#]/)[0] ?? '').replace(/\/{2,}/g, '/').toLowerCase();
 

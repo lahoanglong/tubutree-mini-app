@@ -86,6 +86,8 @@ export class GuestPlaceOrderDto extends GuestLinesDto {
   @IsOptional() @Trim() @IsString() @MaxLength(64) affiliateLinkCode?: string;
   /** Như PlaceOrderDto.contentSource: bài/video Cẩm nang chạm gần nhất, sai thì bỏ qua. */
   @IsOptional() @Allow() contentSource?: unknown;
+  /** Như PlaceOrderDto.firstTouch: nguồn chạm đầu trình duyệt lưu, bẩn thì bỏ qua. */
+  @IsOptional() @Allow() firstTouch?: unknown;
 }
 
 /** Mã đơn trên đơn hàng: chữ hoa, số, gạch nối (mã ngắn TB…, DL…, TS…; mã dài cũ TUBU…, DLR…, TUBUSUB…). */

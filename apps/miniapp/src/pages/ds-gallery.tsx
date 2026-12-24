@@ -54,6 +54,8 @@ import { cartShipToView } from '@tubutree/app-core/commerce/cart-ship-to';
 import { OrderConsent } from '../components/checkout/order-consent';
 import { pdpBuyModes } from '@tubutree/app-core/commerce/pdp-buy-modes';
 import { pdpHighlights } from '@tubutree/app-core/commerce/pdp-highlights';
+import { ecoSwapView } from '@tubutree/shared-types';
+import { EcoSwapCard } from '../components/product/eco-swap-card';
 import { Button } from '../components/ui/button';
 import { Burst } from '../components/game/burst';
 import { GardenHero } from '../components/game/garden-hero';
@@ -107,6 +109,11 @@ const GALLERY_HIGHLIGHTS = pdpHighlights({
   eco: [{ kind: 'REFILL_PACK', text: 'Có túi Refill 10L, giảm 20 chai nhựa', sourceUrl: 'https://tubutree.com/tiet-kiem-refill', sourceHost: 'tubutree.com' }],
 });
 const GALLERY_HIGHLIGHTS_SHORT = pdpHighlights({ benefit: 'Sạch dịu nhẹ', certifications: [], eco: [] });
+const GALLERY_ECO_SWAP = ecoSwapView({
+  ecoFacts: [{ kind: 'PLASTIC_AVOIDED', variationId: null, valueGrams: 1180, baselineText: 'so với 20 chai 500ml cùng loại', sourceUrl: 'https://tubutree.com/tiet-kiem-refill' }],
+  variationId: null,
+  ingredients: [{ name: 'Chiết xuất bồ hòn', benefit: 'Tạo bọt mịn' }, { name: 'Glycerin thực vật', benefit: 'Giữ ẩm cho da tay' }, { name: 'Nước' }],
+})!;
 const GALLERY_ADDON_ITEMS = [
   { slug: 'rau-muong', name: 'Rau muống', thumbnail: null, price: 29_000, variationId: 'v1' },
   { slug: 'mat-ong', name: 'Mật ong rừng', thumbnail: null, price: 39_000, compareAt: 49_000, variationId: 'v2' },
@@ -527,6 +534,9 @@ export default function DsGalleryPage() {
           </Variant>
           <Variant label="một dòng lợi ích">
             <PdpHighlights rows={GALLERY_HIGHLIGHTS_SHORT} productSlug="ds-gallery" />
+          </Variant>
+          <Variant label="thẻ Đổi xanh: nhựa bớt được + hai thành phần chính">
+            <EcoSwapCard view={GALLERY_ECO_SWAP} />
           </Variant>
         </Group>
 

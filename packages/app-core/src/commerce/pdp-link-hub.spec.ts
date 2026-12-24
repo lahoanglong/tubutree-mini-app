@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { FORBIDDEN_TERMS } from '../shop-copy';
-import type { CategoryNode } from '../browse/category-tree';
 import { claimsIn } from './copy-claims-guard';
 import {
   PDP_CATEGORY_LINKS_MAX,
@@ -8,7 +7,6 @@ import {
   PDP_LINK_HUB_COPY,
   PDP_LINK_HUB_COPY_MAX,
   pdpCategoryLinks,
-  pdpCategoryTrail,
   pdpGeneratedFaq,
   pdpLinkHubCopy,
   pdpRefillLink,
@@ -60,23 +58,6 @@ describe('pdpGeneratedFaq', () => {
     const [faq] = pdpGeneratedFaq({ name: NAME, ingredients });
     expect(faq!.a.split(', ')).toHaveLength(PDP_FAQ_INGREDIENTS_MAX);
     expect(faq!.a.endsWith(`Chất ${PDP_FAQ_INGREDIENTS_MAX}.`)).toBe(true);
-  });
-});
-
-const node = (id: string, children: CategoryNode[] = []): CategoryNode => ({ id, parentId: null, name: `Tên ${id}`, slug: id, image: null, children });
-const TREE: CategoryNode[] = [node('nha', [node('giat', [node('giat-long')]), node('rua')]), node('an')];
-
-describe('pdpCategoryTrail', () => {
-  it('lấy danh mục sâu nhất có trong cây; bằng sâu thì danh mục đứng trước', () => {
-    expect(pdpCategoryTrail(TREE, ['nha', 'giat-long', 'rua']).map((n) => n.id)).toEqual(['nha', 'giat', 'giat-long']);
-    expect(pdpCategoryTrail(TREE, ['rua', 'giat']).map((n) => n.id)).toEqual(['nha', 'rua']);
-  });
-
-  it('id không còn trong cây thì bỏ qua; không còn danh mục nào (hay cây/danh sách trống) thì rỗng', () => {
-    expect(pdpCategoryTrail(TREE, ['da-xoa', 'an']).map((n) => n.id)).toEqual(['an']);
-    expect(pdpCategoryTrail(TREE, ['da-xoa'])).toEqual([]);
-    expect(pdpCategoryTrail(undefined, ['nha'])).toEqual([]);
-    expect(pdpCategoryTrail(TREE, undefined)).toEqual([]);
   });
 });
 

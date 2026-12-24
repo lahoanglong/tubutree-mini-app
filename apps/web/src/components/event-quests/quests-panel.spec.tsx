@@ -51,4 +51,15 @@ describe('Nhiệm vụ chia sẻ thẻ trúng (web)', () => {
     expect(m.post).toHaveBeenCalledWith('/event-quests/christmas-2026/quests/q1/claim');
     expect(m.tickets).toHaveBeenCalled();
   });
+
+  it('máy chủ đòi nối Zalo: báo trang quay tải lại để hiện nút nối Zalo, không in lỗi trần', async () => {
+    m.post.mockRejectedValue(Object.assign(new Error('Bạn đăng nhập bằng Zalo để quay nhé.'), { code: 'NEED_ZALO' }));
+    const r = mount(<EventQuestsPanel slug="christmas-2026" onTickets={m.tickets} />);
+    mounted.push(r);
+    await flush();
+    click(button(r.container, 'Chia sẻ'));
+    await flush();
+    expect(m.tickets).toHaveBeenCalledTimes(1);
+    expect(r.container.querySelector('[role=status]')).toBeNull();
+  });
 });

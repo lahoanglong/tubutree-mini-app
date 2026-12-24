@@ -30,7 +30,8 @@ import {
   STAFF_COUPON_MAX_USAGE_KEY,
 } from './coupon-input-rules';
 import { MINI_ENABLED_KEY, MINI_NUMERIC_SETTINGS, miniGameFlagKey } from '../game/mini/game-mini.settings';
-import { MINI_GAME_IDS, quantityTiersProblem } from '@tubutree/shared-types';
+import { MINI_GAME_IDS, b2bGiftingTiersProblem, quantityTiersProblem } from '@tubutree/shared-types';
+import { B2B_GIFTING_ENABLED_KEY, B2B_GIFTING_TIERS_KEY } from '../b2b-gifting/b2b-gifting-config';
 import { DEFAULT_QUANTITY_TIERS_KEY } from '../pricing/quantity-tiers';
 import { POPULAR_FALLBACK_MAX, SEARCH_POPULAR_FLAG, SEARCH_POPULAR_TERMS_KEY, isPopularCandidate } from '../catalog/search-popular.service';
 import { SEARCH_FUZZY_FLAG } from '../catalog/search-fuzzy';
@@ -55,6 +56,7 @@ import { CHECKOUT_TRUST_STRIP_KEY } from '../system-config/checkout-trust-strip'
 import { META_PIXEL_ID_KEY, META_PIXEL_ID_RE } from '../system-config/meta-pixel';
 import { PHONE_LINK_ENABLED_KEY } from '../system-config/phone-link-enabled';
 import { HOME_PERSONAL_FEED_ENABLED_KEY } from '../catalog/viewed-picks';
+import { EVENT_WHEEL_ENTRY_KEY } from '../event-wheel/event-wheel.rules';
 import { ZALO_LINK_PUBLIC_KEY, ZALO_LINK_TESTER_ID, ZALO_LINK_TESTER_IDS_KEY, ZALO_LINK_TESTER_IDS_MAX } from '../system-config/zalo-link-public';
 import { CONFIG_CROSS_INVALIDATE_KEY } from '../system-config/config-invalidation-bus';
 import {
@@ -74,11 +76,14 @@ import {
   REFERRAL_FIRST_ORDER_POINTS_KEY,
   REFERRAL_FIRST_ORDER_POINTS_MAX,
   REFERRAL_MONTHLY_CAP_KEY,
+  REFERRAL_SPINS_KEY,
+  REFERRAL_SPINS_MAX,
   REFERRAL_VOUCHER_CODE_KEY,
   REFERRAL_VOUCHER_CODE_RE,
   REFERRAL_MONTHLY_CAP_MAX,
   REFERRAL_VIRAL_ENABLED_KEY,
 } from '../referral/viral-config';
+import { REFERRAL_ORDER2_GUARD_ENABLED_KEY, REFERRAL_ORDER2_MONTHLY_CAP_KEY, REFERRAL_ORDER2_MONTHLY_CAP_MAX } from '../referral/order2-config';
 
 /**
  * Luật ghi cho những khoá có FORM riêng trong web admin (Gomdon, tích điểm). SystemConfigService.set
@@ -358,6 +363,7 @@ const RULES: Record<string, (key: string, v: unknown) => void> = {
   'waste.simple_pick_enabled': assertBoolean,
   'waste.collect_guide_enabled': assertBoolean,
   'web.guest_cart_enabled': assertBoolean,
+  'web.guest_cart_reminder_enabled': assertBoolean,
   'web.nav_unified_back_enabled': assertBoolean,
   // Máy chủ đọc đúng boolean true (guest-checkout.config.ts); chuỗi "true" sẽ lặng lẽ thành tắt nên chặn ngay lúc lưu.
   'web.guest_checkout_enabled': assertBoolean,
@@ -365,9 +371,13 @@ const RULES: Record<string, (key: string, v: unknown) => void> = {
   [PARTNER_TRANSFER_SLUGS_KEY]: assertPartnerTransferSlugs,
   'catalog.pdp_compare_enabled': assertBoolean,
   'catalog.pdp_nature_compare_enabled': assertBoolean,
+  'catalog.pdp_eco_swap_enabled': assertBoolean,
   'catalog.green_starter_quiz_enabled': assertBoolean,
+  'catalog.eco_home_quiz_enabled': assertBoolean,
+  'catalog.merchant_feed_enabled': assertBoolean,
   'web.client_error_report_enabled': assertBoolean,
   'loyalty.scan_funnel_events_enabled': assertBoolean,
+  'loyalty.scan_shop_shelf_enabled': assertBoolean,
   'web.nav_labels_v2_enabled': assertBoolean,
   'cart.waiting_card_enabled': assertBoolean,
   'wishlist.saved_price_enabled': assertBoolean,
@@ -384,6 +394,7 @@ const RULES: Record<string, (key: string, v: unknown) => void> = {
   'reviews.reminder_card_enabled': assertBoolean,
   'reviews.post_delivery_loop_enabled': assertBoolean,
   'reviews.helpful_enabled': assertBoolean,
+  'articles.places_enabled': assertBoolean,
   'articles.comments_enabled': assertBoolean,
   'articles.comments_premoderate': assertBoolean,
   'articles.comments_purchase_badge': assertBoolean,
@@ -427,6 +438,8 @@ const RULES: Record<string, (key: string, v: unknown) => void> = {
   [PHONE_LINK_ENABLED_KEY]: assertBoolean,
   // Chưa có dòng DB (mặc định trong mã là tắt): luật ở đây cho admin bật ở thẻ Bật/tắt tính năng.
   [HOME_PERSONAL_FEED_ENABLED_KEY]: assertBoolean,
+  // App đọc đúng boolean true (public-config.ts); chuỗi "true" sẽ lặng lẽ thành tắt nên chặn ngay lúc lưu.
+  [EVENT_WHEEL_ENTRY_KEY]: assertBoolean,
   // Web đọc đúng boolean true (public-config.ts); chưa có dòng DB (mặc định trong mã là tắt): luật ở đây cho admin bật khi Zalo đã duyệt đăng nhập web.
   [LOGIN_ZALO_FIRST_KEY]: assertBoolean,
   [CHECKOUT_TRUST_STRIP_KEY]: assertBoolean,
@@ -442,6 +455,9 @@ const RULES: Record<string, (key: string, v: unknown) => void> = {
   [REFERRAL_FIRST_ORDER_POINTS_KEY]: (k, v) => assertIntInRange(k, v, 0, REFERRAL_FIRST_ORDER_POINTS_MAX, 'Điểm Xanh'),
   [REFERRAL_FIRST_ORDER_MIN_KEY]: (k, v) => assertIntInRange(k, v, 0, REFERRAL_FIRST_ORDER_MIN_MAX, 'đ'),
   [REFERRAL_MONTHLY_CAP_KEY]: (k, v) => assertIntInRange(k, v, 0, REFERRAL_MONTHLY_CAP_MAX, 'lần/tháng'),
+  [REFERRAL_ORDER2_GUARD_ENABLED_KEY]: assertBoolean,
+  [REFERRAL_ORDER2_MONTHLY_CAP_KEY]: (k, v) => assertIntInRange(k, v, 0, REFERRAL_ORDER2_MONTHLY_CAP_MAX, 'bạn/tháng'),
+  [REFERRAL_SPINS_KEY]: (k, v) => assertIntInRange(k, v, 0, REFERRAL_SPINS_MAX, 'lượt quay mỗi bên'),
   // Rỗng = tắt. Mã sai khuôn thì thưởng lặng lẽ bỏ voucher mà admin vẫn thấy "đã lưu": chặn lúc lưu (cùng khuôn mã của brands.follow_voucher_codes).
   [REFERRAL_VOUCHER_CODE_KEY]: (k, v) => {
     if (typeof v !== 'string' || (v.trim() !== '' && !REFERRAL_VOUCHER_CODE_RE.test(v.trim()))) throw fail(k, 'để trống (tắt) hoặc mã 3–40 ký tự, chỉ gồm chữ, số, _ và -.');
@@ -462,6 +478,7 @@ const RULES: Record<string, (key: string, v: unknown) => void> = {
   'notify.proactive_per_week': (k, v) => assertIntInRange(k, v, 1, 50, 'tin'),
   'notify.order_email_fallback_enabled': assertBoolean,
   'catalog.restock_alert_enabled': assertBoolean,
+  'catalog.restock_guest_enabled': assertBoolean,
   'catalog.qa_enabled': assertBoolean,
   [CONFIG_CROSS_INVALIDATE_KEY]: assertBoolean,
   // Chỉ nhận "memory" hoặc "redis": giá trị lạ trên máy chủ lặng lẽ thành memory (parseServerErrorStore), nên chặn ngay lúc lưu.
@@ -497,6 +514,11 @@ const RULES: Record<string, (key: string, v: unknown) => void> = {
   [REFILL_SWAP_POINTS_KEY]: (k, v) => assertIntInRange(k, v, 0, REFILL_SWAP_MAX_POINTS, 'Điểm Xanh'),
   [DEFAULT_QUANTITY_TIERS_KEY]: (k, v) => {
     const err = quantityTiersProblem(v);
+    if (err) throw fail(k, err);
+  },
+  [B2B_GIFTING_ENABLED_KEY]: assertBoolean,
+  [B2B_GIFTING_TIERS_KEY]: (k, v) => {
+    const err = b2bGiftingTiersProblem(v);
     if (err) throw fail(k, err);
   },
 };

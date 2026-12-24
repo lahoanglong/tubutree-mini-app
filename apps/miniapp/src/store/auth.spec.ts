@@ -583,6 +583,63 @@ describe('useAuthStore.ensurePhone — A7-01: không tự đăng nhập lại t�
   });
 });
 
+describe('useAuthStore.linkZalo — nối Zalo cho phiên khách khi khách bấm nút', () => {
+  const guest = (phone?: string) => useAuthStore.setState({ user: { id: 'guest-1', zaloId: 'guest_d1', phone } as AuthUser, status: 'authenticated' });
+
+  it('phiên khách đã có SĐT: nối qua ensurePhoneApi, không xin lại SĐT, không đăng nhập từ đầu', async () => {
+    guest('0900000000');
+    mockedGetZaloAccessToken.mockResolvedValue({ code: 'c1', accessToken: 'zalo-at' });
+    mockedEnsurePhoneApi.mockResolvedValue(loginResponse('real-1', 'z-real'));
+
+    await expect(useAuthStore.getState().linkZalo()).resolves.toBe(true);
+
+    expect(mockedEnsurePhoneApi).toHaveBeenCalledWith('c1', 'zalo-at');
+    expect(mockedRequestZaloPhoneToken).not.toHaveBeenCalled();
+    expect(mockedLoginZalo).not.toHaveBeenCalled();
+    expect(useAuthStore.getState().user?.id).toBe('real-1');
+  });
+
+  it('phiên khách chưa có SĐT: xin SĐT và nối Zalo trong một lần', async () => {
+    guest();
+    mockedRequestZaloPhoneToken.mockResolvedValue('phone-token');
+    mockedGetZaloAccessToken.mockResolvedValue({ code: 'c1', accessToken: 'zalo-at' });
+    const res = loginResponse('real-1', 'z-real');
+    mockedEnsurePhoneApi.mockResolvedValue({ ...res, user: { ...res.user, phone: '0911111111' } });
+
+    await expect(useAuthStore.getState().linkZalo()).resolves.toBe(true);
+    expect(mockedEnsurePhoneApi).toHaveBeenCalledWith('c1', 'zalo-at', 'phone-token');
+  });
+
+  it('nối xong mà SĐT chưa gắn được (số đã thuộc tài khoản khác): vẫn là true vì phiên đã là Zalo thật', async () => {
+    guest();
+    mockedRequestZaloPhoneToken.mockResolvedValue('phone-token');
+    mockedGetZaloAccessToken.mockResolvedValue({ code: 'c1', accessToken: 'zalo-at' });
+    mockedEnsurePhoneApi.mockResolvedValue(loginResponse('real-1', 'z-real'));
+
+    await expect(useAuthStore.getState().linkZalo()).resolves.toBe(true);
+    expect(useAuthStore.getState().user?.id).toBe('real-1');
+  });
+
+  it('khách từ chối chia sẻ SĐT hoặc máy không có Zalo: false, giữ phiên', async () => {
+    guest();
+    mockedRequestZaloPhoneToken.mockResolvedValue(null);
+    await expect(useAuthStore.getState().linkZalo()).resolves.toBe(false);
+    guest('0900000000');
+    mockedGetZaloAccessToken.mockRejectedValue(new Error('not in zalo'));
+    await expect(useAuthStore.getState().linkZalo()).resolves.toBe(false);
+    expect(mockedEnsurePhoneApi).not.toHaveBeenCalled();
+    expect(useAuthStore.getState().user?.id).toBe('guest-1');
+  });
+
+  it('máy chủ từ chối (Zalo trên máy khác phiên): ném lỗi để nút nói đúng lý do', async () => {
+    guest('0900000000');
+    mockedGetZaloAccessToken.mockResolvedValue({ code: 'c1', accessToken: 'zalo-at' });
+    mockedEnsurePhoneApi.mockRejectedValue(httpFail(409, { message: 'Tài khoản Zalo trên máy hiện khác' }));
+    await expect(useAuthStore.getState().linkZalo()).rejects.toThrow('fail');
+    expect(useAuthStore.getState().user?.id).toBe('guest-1');
+  });
+});
+
 describe.each([
   ['login()', () => useAuthStore.getState().login()],
   ['restore() chưa có phiên', () => useAuthStore.getState().restore()],

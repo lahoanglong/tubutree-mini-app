@@ -36,6 +36,8 @@ export const STOREFRONT_PUBLIC_TITLE = 'Gian hàng';
 export const STOREFRONT_NOT_FOUND = 'Gian hàng này không tồn tại hoặc đã ngừng hoạt động.';
 export const NOT_FOUND_TITLE = 'Không tìm thấy';
 export const GO_HOME_LABEL = 'Về trang chủ';
+/** Nút của trạng thái trống (đơn, thông báo, gian hàng không có món): dẫn khách về mua sắm. */
+export const EMPTY_SHOP_CTA = 'Mua sắm ngay';
 export const DEALER_PAY_AMOUNT_LABEL = 'Số tiền đã chuyển';
 
 export const ABOUT_MISSION =

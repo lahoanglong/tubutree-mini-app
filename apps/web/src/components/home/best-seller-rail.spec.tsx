@@ -55,12 +55,12 @@ describe('BestSellerRail web — Bán chạy nhất có hạng (Q18)', () => {
   });
 
   it('một danh sách cho mọi khổ (HTML không có bản thẻ thứ hai): kệ vuốt ngang dưới lg, lưới 5 cột từ lg bằng lớp CSS', () => {
-    mounted = render(<BestSellerRail items={cards(10)} loading={false} />);
+    mounted = render(<BestSellerRail items={cards(8)} loading={false} />);
     const c = mounted.container;
-    // Bản lưới riêng (hidden lg:block) từng nhân đôi 10 thẻ trong HTML Trang chủ (~58 KB): không còn bản nào bị display:none.
+    // Bản lưới riêng (hidden lg:block) từng nhân đôi các thẻ trong HTML Trang chủ (~58 KB): không còn bản nào bị display:none.
     expect(c.querySelector('[data-testid="best-seller-grid"]')).toBeNull();
-    expect(c.querySelectorAll('[data-ds="product-tile"]')).toHaveLength(10);
-    expect(c.querySelectorAll('a[href^="/san-pham/"]')).toHaveLength(10);
+    expect(c.querySelectorAll('[data-ds="product-tile"]')).toHaveLength(8);
+    expect(c.querySelectorAll('a[href^="/san-pham/"]')).toHaveLength(8);
     const rail = c.querySelector<HTMLElement>('[data-testid="best-seller-rail"]')!;
     expect(rail.className).not.toContain('hidden');
     const region = rail.querySelector<HTMLElement>('[role="region"][aria-label*="vuốt ngang"]')!;
@@ -69,7 +69,7 @@ describe('BestSellerRail web — Bán chạy nhất có hạng (Q18)', () => {
     const list = region.querySelector<HTMLElement>(':scope > ul')!;
     for (const cls of ['flex', 'w-max', 'gap-3', 'lg:grid', 'lg:grid-cols-5', 'lg:gap-4']) expect(list.className.split(' ')).toContain(cls);
     const cells = Array.from(list.querySelectorAll<HTMLElement>(':scope > li'));
-    expect(cells).toHaveLength(10);
+    expect(cells).toHaveLength(8);
     for (const li of cells) expect(li.className).toContain('w-[var(--tile-w-sm)]');
   });
 
@@ -87,15 +87,15 @@ describe('BestSellerRail web — Bán chạy nhất có hạng (Q18)', () => {
     for (const i of imgs) expect(i.getAttribute('sizes')).toBe('(max-width: 1023px) 128px, calc((min(100vw, 1200px) - 112px) / 5)');
   });
 
-  it('đang tải: 10 khung chờ (5 dưới lg, thêm 5 chỉ hiện từ lg cho hai hàng lưới); không có thẻ thật', () => {
+  it('đang tải: 8 khung chờ (5 dưới lg, thêm 3 chỉ hiện từ lg); không có thẻ thật', () => {
     mounted = render(<BestSellerRail items={[]} loading />);
     const c = mounted.container;
     expect(c.querySelector('[data-testid="best-seller-rail"] ul')).toBeNull();
     const track = c.querySelector<HTMLElement>('[data-testid="best-seller-rail"] [role="region"] > [aria-hidden="true"]')!;
     for (const cls of ['flex', 'lg:grid', 'lg:grid-cols-5']) expect(track.className.split(' ')).toContain(cls);
     const cells = Array.from(track.querySelectorAll<HTMLElement>(':scope > div'));
-    expect(cells).toHaveLength(10);
-    expect(cells.filter((d) => d.className.includes('max-lg:hidden'))).toHaveLength(5);
+    expect(cells).toHaveLength(8);
+    expect(cells.filter((d) => d.className.includes('max-lg:hidden'))).toHaveLength(3);
   });
 
   it('kệ đã bỏ món trùng kệ trên (hạng #2, #3, #5): không đánh lại từ #1 và không ghi số hụt', () => {

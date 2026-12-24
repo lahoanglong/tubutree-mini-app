@@ -121,8 +121,8 @@ describe('decideMiniAppAutoOpen — bảng quyết định', () => {
   });
 
   it('W46 (PO A2): trang sản phẩm vẫn tự mở (link chia sẻ sang đúng màn Mini App) nhưng không có dải mời; Danh mục /san-pham vẫn có dải', () => {
-    expect(SMARTBAR_HIDDEN_CHILD_PREFIXES).toEqual(['/san-pham']);
-    for (const pathname of ['/san-pham/nuoc-rua-chen', '/san-pham/x/danh-gia', '/SAN-PHAM/abc', '//san-pham/abc', '/san-pham/abc?ref=A1']) {
+    expect(SMARTBAR_HIDDEN_CHILD_PREFIXES).toEqual(['/san-pham', '/hoa-tuoi']);
+    for (const pathname of ['/hoa-tuoi/chia-buon', '/san-pham/nuoc-rua-chen', '/san-pham/x/danh-gia', '/SAN-PHAM/abc', '//san-pham/abc', '/san-pham/abc?ref=A1']) {
       expect(isSmartBarHiddenPath(pathname), pathname).toBe(true);
       expect(isExcludedPath(pathname), pathname).toBe(false);
     }

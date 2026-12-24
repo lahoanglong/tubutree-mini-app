@@ -5,7 +5,7 @@ import type { ProductQuestions } from '@tubutree/app-core/api/product-questions'
 import { jsonLdScript } from '../product-seo';
 import { shownProductQuestions } from '@tubutree/app-core/api/product-questions';
 import { checkProductJsonLd } from './rich-results-check';
-import { pdpCategoryCrumbs, pdpCrumbs, pdpJsonLd, vnDateOf } from './pdp-structured-data';
+import { pdpBrandHref, pdpCategoryCrumbs, pdpCrumbs, pdpJsonLd, vnDateOf } from './pdp-structured-data';
 
 const URL = 'https://tubutree.com/san-pham/dau-goi';
 const NOW = Date.parse('2026-11-21T05:00:00Z');
@@ -134,6 +134,19 @@ describe('pdpJsonLd — BreadcrumbList', () => {
   it('nhãn trống không tạo mục tên rỗng; chính tả cũ của nhãn đổi sang tên và canonical của nhãn hiện hành', () => {
     expect(pdpCrumbs({ ...BASE, brand: '  ' }).map((c) => c.name)).toEqual(['Trang chủ', 'Dầu gội bồ kết']);
     expect(pdpCrumbs({ ...BASE, brand: 'Sokfram' })[1]).toEqual({ name: 'Sokfarm', href: '/san-pham?brand=Sokfarm' });
+  });
+
+  it('pdpBrandHref: hàng của khu về trang khu, nhận theo slug, SKU hoặc nhãn; hàng khác giữ địa chỉ lọc theo nhãn', () => {
+    const sku = (v: string) => [{ ...BASE.variations[0]!, sku: v }];
+    expect(pdpBrandHref({ slug: 'cdl-tom-su', brand: 'Chợ Deli', variations: sku('X') })).toBe('/thuc-pham');
+    expect(pdpBrandHref({ slug: 'tom-su', brand: 'Chợ Deli', variations: sku('CDL-MH-abc') })).toBe('/thuc-pham');
+    expect(pdpBrandHref({ slug: 'tom-su', brand: 'Chodeli', variations: [] })).toBe('/thuc-pham');
+    expect(pdpBrandHref({ slug: 'lveb-bo-hong', brand: 'La Vie Est Belle', variations: sku('X') })).toBe('/hoa-tuoi');
+    // Món đối tác tự đăng ở cổng gian hàng: slug và SKU thường, chỉ API biết gian hàng thật (`subscribeProgram`).
+    expect(pdpBrandHref({ slug: 'rau-muong-a1b2', brand: 'Chợ Deli', variations: sku('MCH-1'), subscribeProgram: 'food' })).toBe('/thuc-pham');
+    expect(pdpBrandHref({ slug: 'bo-cuc-a1b2', brand: 'La Vie Est Belle', variations: sku('MCH-2'), subscribeProgram: 'flower' })).toBe('/hoa-tuoi');
+    expect(pdpBrandHref({ slug: 'nuoc-giat', brand: 'Tubu Tree', variations: sku('NG-1') })).toBe('/san-pham?brand=Tubu%20Tree');
+    expect(pdpBrandHref({ slug: 'x', brand: 'A&B', variations: [] })).toBe('/san-pham?brand=A%26B');
   });
 
   it('có vệt danh mục: thêm BreadcrumbList thứ hai Trang chủ › Danh mục › cha › lá › sản phẩm, cùng URL với breadcrumb của trang danh mục', () => {

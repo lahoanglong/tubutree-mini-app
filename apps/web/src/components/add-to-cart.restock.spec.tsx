@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { click, flush, render, type Rendered } from '@/test-utils/dom';
+import { click, flush, render, typeInto, type Rendered } from '@/test-utils/dom';
 
 // "Báo tôi khi có hàng" thay nút xám "Tạm hết hàng" khi cờ catalog.restock_alert_enabled bật (wave tubu-notify-cap-restock).
 
@@ -14,8 +14,14 @@ const mocks = vi.hoisted(() => ({
   fetchRestockStatus: vi.fn(),
   subscribeRestock: vi.fn(),
   unsubscribeRestock: vi.fn(),
+  registerRestockGuest: vi.fn(),
+  fetchRestockAlternatives: vi.fn(),
 }));
-vi.mock('@/lib/auth-context', () => ({ useAuth: () => mocks.auth }));
+vi.mock('@tubutree/app-core/api/restock-guest', () => ({
+  registerRestockGuest: mocks.registerRestockGuest,
+  fetchRestockAlternatives: mocks.fetchRestockAlternatives,
+}));
+vi.mock('@/lib/auth-context', () => ({ useAuth: () => mocks.auth, useOptionalAuth: () => mocks.auth }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: mocks.push, replace: vi.fn() }) }));
 vi.mock('@/lib/shop-client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/shop-client')>()),
@@ -63,6 +69,8 @@ beforeEach(() => {
   mocks.fetchRestockStatus.mockReset().mockResolvedValue({ enabled: true, variationIds: [] });
   mocks.subscribeRestock.mockReset().mockResolvedValue({ variationId: 'v1', subscribed: true });
   mocks.unsubscribeRestock.mockReset().mockResolvedValue({ variationId: 'v1', subscribed: false });
+  mocks.registerRestockGuest.mockReset().mockResolvedValue({ ok: true });
+  mocks.fetchRestockAlternatives.mockReset().mockResolvedValue([]);
 });
 afterEach(() => {
   mounted.forEach((m) => m.unmount());
@@ -159,6 +167,142 @@ describe('AddToCart — Báo tôi khi có hàng', () => {
     expect(mocks.push).toHaveBeenCalledWith('/dang-nhap?returnTo=%2Fsan-pham%2Fdau-goi');
     expect(JSON.parse(sessionStorage.getItem('tubu_pending_restock')!)).toMatchObject({ variationId: 'v1' });
     expect(mocks.subscribeRestock).not.toHaveBeenCalled();
+  });
+
+  describe('khách chưa đăng nhập để lại số (cờ catalog.restock_guest_enabled)', () => {
+    const inBody = <T extends HTMLElement>(sel: string) => document.body.querySelector<T>(sel);
+    const open = async (c: HTMLElement) => {
+      await flush();
+      click(restockButton(c));
+      await vi.waitFor(() => expect(inBody('[data-testid="restock-guest-phone"]')).not.toBeNull());
+    };
+    const submit = async () => {
+      click(inBody('[data-testid="restock-guest-submit"]'));
+      await flush();
+    };
+    beforeEach(() => {
+      mocks.fetchRestockStatus.mockResolvedValue({ enabled: true, variationIds: [], guestEnabled: true });
+    });
+
+    it('bấm nút: mở biểu mẫu tại chỗ, không chuyển trang; ô đồng ý chưa chọn sẵn', async () => {
+      const { container } = mount();
+      await open(container);
+      expect(mocks.push).not.toHaveBeenCalled();
+      expect(inBody<HTMLInputElement>('[data-testid="restock-guest-consent"]')!.checked).toBe(false);
+      expect(inBody<HTMLInputElement>('[data-testid="restock-guest-phone"]')!.type).toBe('tel');
+    });
+
+    it('số sai hoặc chưa đồng ý: báo lỗi tại ô, không gửi', async () => {
+      const { container } = mount();
+      await open(container);
+      typeInto(inBody('[data-testid="restock-guest-phone"]'), '0212345678');
+      await submit();
+      expect(inBody('[data-testid="restock-guest-phone"]')!.getAttribute('aria-invalid')).toBe('true');
+      expect(document.body.textContent).toContain('Số điện thoại chưa đúng');
+      expect(document.body.textContent).toContain('Bạn chọn ô đồng ý trước khi gửi nhé.');
+      expect(mocks.registerRestockGuest).not.toHaveBeenCalled();
+    });
+
+    it('đủ số và đồng ý: gửi đúng phân loại, số đã chuẩn hoá; đóng biểu mẫu, báo đã ghi số; bấm đúp chỉ gửi một lần', async () => {
+      const { container } = mount();
+      await open(container);
+      typeInto(inBody('[data-testid="restock-guest-phone"]'), '+84 912 345 678');
+      click(inBody('[data-testid="restock-guest-consent"]'));
+      const btn = inBody('[data-testid="restock-guest-submit"]');
+      click(btn);
+      click(btn);
+      await flush();
+      expect(mocks.registerRestockGuest).toHaveBeenCalledTimes(1);
+      expect(mocks.registerRestockGuest).toHaveBeenCalledWith(expect.anything(), { variationId: 'v1', phone: '0912345678', website: '' }, expect.stringMatching(/^[A-Za-z0-9_-]{16,128}$/));
+      await flush();
+      expect(inBody('[data-testid="restock-guest-phone"]')).toBeNull();
+      expect(container.textContent).toContain('Tubu đã ghi số của bạn và sẽ gửi một tin khi có hàng.');
+      expect(mocks.subscribeRestock).not.toHaveBeenCalled();
+    });
+
+    it('đổi sang phân loại khác cũng hết hàng: câu đã ghi số của phân loại trước biến mất', async () => {
+      const { container } = mount([OUT[0]!, { ...OUT[0]!, id: 'v2', name: '500ml' }]);
+      const chip = (name: string) => [...container.querySelectorAll('button')].find((b) => b.textContent?.includes(name))!;
+      await flush();
+      if (!restockButton(container)) click(chip('250ml'));
+      await open(container);
+      typeInto(inBody('[data-testid="restock-guest-phone"]'), '0912345678');
+      click(inBody('[data-testid="restock-guest-consent"]'));
+      await submit();
+      await flush();
+      expect(container.textContent).toContain('Tubu đã ghi số của bạn');
+      click(chip('500ml'));
+      await flush();
+      expect(container.textContent).not.toContain('Tubu đã ghi số của bạn');
+    });
+
+    it('máy chủ từ chối: giữ biểu mẫu và số đã gõ, hiện câu của máy chủ', async () => {
+      const { ApiError } = await import('@/lib/client-api');
+      mocks.registerRestockGuest.mockRejectedValue(new ApiError('Hiện chưa nhận thêm được số.', 403));
+      const { container } = mount();
+      await open(container);
+      typeInto(inBody('[data-testid="restock-guest-phone"]'), '0912345678');
+      click(inBody('[data-testid="restock-guest-consent"]'));
+      await submit();
+      expect(inBody('[role="alert"]')!.textContent).toContain('Hiện chưa nhận thêm được số.');
+      expect(inBody<HTMLInputElement>('[data-testid="restock-guest-phone"]')!.value).toBe('0912345678');
+    });
+
+    it('chọn đăng nhập trong biểu mẫu: nhớ phân loại và quay lại đúng trang như cũ', async () => {
+      const { container } = mount();
+      await open(container);
+      click(inBody('[data-testid="restock-guest-login"]'));
+      expect(mocks.push).toHaveBeenCalledWith('/dang-nhap?returnTo=%2Fsan-pham%2Fdau-goi');
+      expect(JSON.parse(sessionStorage.getItem('tubu_pending_restock')!)).toMatchObject({ variationId: 'v1' });
+    });
+
+    it('đã đăng nhập: bấm nút vẫn đăng ký thẳng, không hỏi số', async () => {
+      authed();
+      const { container } = mount();
+      await flush();
+      click(restockButton(container));
+      await flush();
+      expect(mocks.subscribeRestock).toHaveBeenCalledWith(expect.anything(), 'v1');
+      expect(inBody('[data-testid="restock-guest-phone"]')).toBeNull();
+    });
+
+    const card = (id: string) => ({ id, slug: `sp-${id}`, name: `Món ${id}`, brand: 'Tubu', thumbnail: null, basePrice: 100000, variations: [{ id: `v-${id}`, name: '1L', retailPrice: 100000, salePrice: null, stock: 5 }] });
+    const WITH_CATEGORY = { enabled: true, variationIds: [], guestEnabled: true, guestCategoryId: 'cat-la' };
+    const alternatives = (c: HTMLElement) => c.querySelector('[data-testid="restock-alternatives"]');
+
+    it('món thay: hỏi đúng nhóm, bỏ chính món đang xem và cắt còn 3', async () => {
+      mocks.fetchRestockAlternatives.mockResolvedValue(['p1', 'a', 'b', 'c', 'd'].map(card));
+      mocks.fetchRestockStatus.mockResolvedValue(WITH_CATEGORY);
+      const { container } = mount();
+      await flush();
+      await vi.waitFor(() => expect(alternatives(container)).not.toBeNull());
+      expect(mocks.fetchRestockAlternatives).toHaveBeenCalledWith(expect.anything(), 'cat-la');
+      const text = alternatives(container)!.textContent!;
+      for (const id of ['a', 'b', 'c']) expect(text).toContain(`Món ${id}`);
+      expect(text).not.toContain('Món d');
+      expect(text).not.toContain('Món p1');
+    });
+
+    it('món thay: không hỏi khi phân loại đang chọn còn hàng, khi không biết nhóm hoặc khi cờ khách tắt; rỗng thì không có tiêu đề trơ', async () => {
+      for (const guestCategoryId of [null, undefined]) {
+        mocks.fetchRestockStatus.mockResolvedValue({ ...WITH_CATEGORY, guestCategoryId });
+        mount();
+        await flush();
+      }
+      mocks.fetchRestockStatus.mockResolvedValue(WITH_CATEGORY);
+      mount(MIXED);
+      await flush();
+      expect(mocks.fetchRestockAlternatives).not.toHaveBeenCalled();
+      const empty = mount();
+      await vi.waitFor(() => expect(mocks.fetchRestockAlternatives).toHaveBeenCalledTimes(1));
+      await flush();
+      expect(alternatives(empty.container)).toBeNull();
+      mocks.fetchRestockAlternatives.mockClear();
+      mocks.fetchRestockStatus.mockResolvedValue({ enabled: true, variationIds: [] });
+      mount();
+      await flush();
+      expect(mocks.fetchRestockAlternatives).not.toHaveBeenCalled();
+    });
   });
 
   it('quay lại sau đăng nhập: đăng ký nốt đúng một lần (dù có hai nút điện thoại và máy tính), xoá ý định', async () => {

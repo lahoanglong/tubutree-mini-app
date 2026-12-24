@@ -40,7 +40,11 @@ import type {
   LaunchWatchDTO,
   NoelMetricsDTO,
   NoelWindowDays,
-  PromoRoiDTO } from '@tubutree/shared-types';
+  PromoRoiDTO,
+  ReminderPreviewCounts,
+  ReminderPreviewItem,
+  ReminderPreviewKey,
+  WeeklyGrowthDTO } from '@tubutree/shared-types';
 
 export interface DealerApp {
   id: string;
@@ -231,6 +235,9 @@ export interface AdminOrder {
   guestPhone?: string | null;
   /** guest = đơn vãng lai (web không đăng nhập, hay phiên `guest_` Mini App); merged = đơn vãng lai web đã gộp vào tài khoản Zalo. */
   guestSource?: 'guest' | 'merged' | null;
+  /** Tên nguồn khách chụp trên đơn lúc đặt (Shopee, Thẻ hộp hàng 2612…); null = không rõ nguồn. */
+  entrySourceLabel?: string | null;
+  firstTouchCampaign?: string | null;
   /** Hạn chuyển khoản ghi cho khách (ISO), đúng mốc cron tự huỷ; null = đơn không chờ tiền hay hệ thống đã thôi tự huỷ. */
   paymentDeadline?: string | null;
   /** Hạn khách trả của đơn giữ chỗ ngắn (Giờ vàng, đơn hoa chuyển khoản trước). */
@@ -664,6 +671,8 @@ export interface OrderListExtra {
   storefront?: string;
   /** only = chỉ đơn có dòng Giờ vàng. Máy chủ bỏ qua khi cờ `admin.orders_flash_filter_enabled` tắt. */
   flash?: 'only';
+  /** Mã nguồn khách của đơn, hoặc `_none` = không rõ nguồn. */
+  entrySource?: string;
   order?: 'asc' | 'desc';
 }
 /** Bộ lọc cho file CSV: bỏ thứ tự sắp xếp (file xuất không nhận `order`, API từ chối tham số lạ). */
@@ -717,6 +726,8 @@ export interface OrderOpsCounts {
   ttlHours: number;
   /** Số đơn Giờ vàng theo bộ lọc đang chọn; null khi cờ `admin.orders_flash_filter_enabled` tắt, vắng ở API cũ: ô lọc Giờ vàng ẩn. */
   flashOrders?: number | null;
+  /** Lựa chọn của ô lọc nguồn khách, nhiều đơn nhất trước; vắng ở API cũ: ô lọc ẩn. */
+  entrySources?: { value: string; label: string; count: number }[];
 }
 export const getOrderOpsCounts = (f: { status?: string; search?: string; recycling?: RecyclingFilter; invoice?: InvoiceFilter; pancake?: PancakeFilter; from?: string; to?: string } & Omit<OrderListExtra, 'order'>) =>
   apiFetch<OrderOpsCounts>(
@@ -1953,6 +1964,9 @@ export const getCouponAbuseReport = (days = 14) => apiFetch<CouponAbuseReportDTO
 /** Số liệu Noel Xanh cho tab Noel (chỉ ADMIN, 1/7/14 ngày giờ VN); API giữ kết quả 60 giây. */
 export const getNoelMetrics = (days: NoelWindowDays) => apiFetch<NoelMetricsDTO>(`/admin/analytics/noel?days=${days}`);
 
+/** Báo cáo tuần đã đóng so với tuần trước (chỉ ADMIN, chỉ đọc); API giữ kết quả 60 giây. */
+export const getWeeklyGrowth = () => apiFetch<WeeklyGrowthDTO>('/admin/growth/weekly');
+
 /** Hiệu quả khuyến mãi và vòng quay của một sự kiện (chỉ ADMIN, chỉ đọc); API giữ kết quả 60 giây, biên lãi áp sau cache. */
 export const getPromoRoi = (eventId: string | null, marginPct: number | null) => {
   const qs = new URLSearchParams();
@@ -1961,6 +1975,13 @@ export const getPromoRoi = (eventId: string | null, marginPct: number | null) =>
   const s = qs.toString();
   return apiFetch<PromoRoiDTO>(`/admin/analytics/promo-roi${s ? `?${s}` : ''}`);
 };
+
+/** Các tin nhắc khách quay lại: cờ, điều kiện, chữ mẫu (chỉ ADMIN, chỉ đọc). */
+export const getReminderPreviews = () => apiFetch<ReminderPreviewItem[]>('/admin/notifications/reminder-previews');
+
+/** Số khách sẽ nhận một loại tin nếu bật cờ; API đếm lần lượt từng loại (mỗi loại có thể tới 55 giây) và giữ kết quả 10 phút. */
+export const getReminderPreviewCounts = (key: ReminderPreviewKey) =>
+  apiFetch<ReminderPreviewCounts>(`/admin/notifications/reminder-previews/${key}/counts`, { timeoutMs: 60_000 });
 
 // ── Ô chọn (khách / sản phẩm / bậc đại lý), duyệt đánh giá, gói định kỳ (C-092) ──
 export interface AdminVariationHit {
@@ -2238,6 +2259,7 @@ export type InboxKey =
   | 'merchantToSettle'
   | 'merchantPayoutsPending'
   | 'dealerApplications'
+  | 'b2bInquiries'
   | 'dealerClaims'
   | 'dealerClaimsToPay'
   | 'dealerCreditReported'
@@ -2278,7 +2300,7 @@ export interface OpsInbox {
     /** Mốc của việc chờ lâu nhất trong thẻ (ISO); thẻ không có cột thời gian rõ thì không trả. */
     oldestAt?: string;
     /** Thẻ gồm nhiều phần (Tích điểm đơn sàn): số của từng phần, cộng lại bằng `count`. */
-    parts?: Partial<Record<'review' | 'partial' | 'closed' | 'stale' | 'attempts', number>>;
+    parts?: Partial<Record<'review' | 'photos' | 'partial' | 'closed' | 'stale' | 'attempts', number>>;
   }[];
 }
 export const getOpsInbox = () => apiFetch<OpsInbox>('/admin/ops/inbox');

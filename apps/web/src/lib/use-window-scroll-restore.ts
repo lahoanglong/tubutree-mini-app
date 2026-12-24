@@ -1,6 +1,10 @@
 import { useEffect } from 'react';
+import { captureScrollAnchor, holdScrollAnchor, loadScrollAnchor, saveScrollAnchor, type ScrollAnchor } from '@tubutree/app-core/scroll-anchor';
 
 const PREFIX = 'tubu_scroll_web:';
+const ANCHOR_PREFIX = 'tubu_scroll_web_at:';
+// touchmove: tài liệu nạp lại thì khách có thể đã vuốt từ trước lúc hook gắn, touchstart khi đó đã qua.
+const INPUTS = ['touchstart', 'touchmove', 'pointerdown', 'wheel', 'keydown'] as const;
 const SAVE_DEBOUNCE_MS = 100;
 const RETRY_MS = 50;
 // Cuộn vô tận nạp từng trang: tới được độ sâu cũ cần vài vòng tải, máy chậm mất vài giây.
@@ -52,6 +56,8 @@ function write(key: string, y: number): void {
  * Giữ vị trí cuộn của trang dài tải nội dung ở client (Trang chủ): Back từ PDP về đúng chỗ. Trang còn ngắn lúc mount nên trình duyệt kẹp
  * vị trí; thử lại tới khi đủ cao hoặc quá 4 giây, dừng ngay khi khách chạm/cuộn/gõ phím. Chỉ khôi phục khi mount ngay sau Back/Forward
  * (popstate, hoặc tài liệu mới nạp bằng Back/Forward khi trình duyệt không giữ trang trong bộ nhớ đệm).
+ *
+ * Rời trang bằng cách bấm vào một khối thì khôi phục theo chỗ của khối đó trên màn hình (app-core/scroll-anchor); số px chỉ để dùng khi không có neo.
  */
 export function useWindowScrollRestore(key: string): void {
   useEffect(() => {
@@ -67,21 +73,34 @@ export function useWindowScrollRestore(key: string): void {
       clearTimeout(saveTimer);
       saveTimer = setTimeout(() => write(key, lastY), SAVE_DEBOUNCE_MS);
     };
-    const onClick = () => {
-      if (restoring) return;
+    const anchorKey = ANCHOR_PREFIX + key;
+    // Lăn chuột bắn sự kiện liên tục: chỉ đụng sessionStorage khi thật sự có neo để xoá.
+    let anchored = true;
+    const keepAnchor = (anchor: ScrollAnchor | null) => {
+      if (anchor || anchored) saveScrollAnchor(anchorKey, anchor);
+      anchored = anchor != null;
+    };
+    const onClick = (e: Event) => {
+      // Bàn phím và trình đọc màn hình chỉ phát click, không có pointerdown: bấm lúc đang khôi phục cũng là khách đã chọn chỗ.
+      stop();
+      const target = e.target as Element | null;
       clickY = window.scrollY;
       // Ghi ngay: nạp cứng sang trang khác không chạy cleanup.
       write(key, clickY);
+      keepAnchor(captureScrollAnchor(target, 0));
       clearTimeout(saveTimer);
       clearTimeout(holdTimer);
       holdTimer = setTimeout(() => {
         clickY = null;
         lastY = window.scrollY;
         write(key, lastY);
+        // Khách đã tự cuộn trong nhịp này thì neo bị xoá rồi, đừng dựng lại.
+        if (anchored) keepAnchor(target?.isConnected ? captureScrollAnchor(target, 0) : null);
       }, CLICK_HOLD_MS);
     };
 
     let retryTimer: ReturnType<typeof setTimeout> | undefined;
+    let release: (() => void) | undefined;
     let stopped = false;
     const stop = () => {
       stopped = true;
@@ -89,23 +108,37 @@ export function useWindowScrollRestore(key: string): void {
       if (restoring) lastY = window.scrollY;
       restoring = false;
       clearTimeout(retryTimer);
-      window.removeEventListener('touchstart', stop);
-      window.removeEventListener('pointerdown', stop);
-      window.removeEventListener('wheel', stop);
-      window.removeEventListener('keydown', stop);
+      release?.();
+    };
+    // Khách tự cuộn từ đây nên chỗ của lần bấm trước hết đúng. Cú bấm (nếu có) tới sau các sự kiện này và ghi neo mới.
+    const onInput = () => {
+      stop();
+      keepAnchor(null);
     };
     const viaBackDoc = consumeBackForwardLoad();
     const y = viaBackDoc || Date.now() - lastPopAt < POP_WINDOW_MS ? read(key) : null;
-    if (y != null) {
+    const anchor = y != null ? loadScrollAnchor(anchorKey) : null;
+    if (y == null) keepAnchor(null);
+    if (y != null && anchor) {
+      restoring = true;
+      release = holdScrollAnchor(
+        {
+          root: document,
+          top: () => 0,
+          y: () => window.scrollY,
+          maxY: () => document.documentElement.scrollHeight - window.innerHeight,
+          scrollTo: (to) => window.scrollTo(0, to),
+        },
+        anchor,
+        y,
+        stop,
+      );
+    } else if (y != null) {
       const started = Date.now();
       window.scrollTo(0, y);
       lastY = window.scrollY;
       restoring = true;
       let stableMs = 0;
-      window.addEventListener('touchstart', stop, { passive: true });
-      window.addEventListener('pointerdown', stop, { passive: true });
-      window.addEventListener('wheel', stop, { passive: true });
-      window.addEventListener('keydown', stop);
       const tick = () => {
         if (stopped) return;
         window.scrollTo(0, y);
@@ -116,6 +149,7 @@ export function useWindowScrollRestore(key: string): void {
       };
       retryTimer = setTimeout(tick, RETRY_MS);
     }
+    for (const type of INPUTS) window.addEventListener(type, onInput, { passive: true });
     window.addEventListener('scroll', onScroll, { passive: true });
     document.addEventListener('click', onClick, true);
     return () => {
@@ -123,6 +157,7 @@ export function useWindowScrollRestore(key: string): void {
       stop();
       clearTimeout(saveTimer);
       clearTimeout(holdTimer);
+      for (const type of INPUTS) window.removeEventListener(type, onInput);
       window.removeEventListener('scroll', onScroll);
       document.removeEventListener('click', onClick, true);
       // Rời trang giữa lúc đang khôi phục: giữ vị trí đã lưu, không ghi vị trí bị kẹp.

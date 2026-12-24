@@ -12,7 +12,7 @@ import { parseIdempotencyKey } from './idempotency-key';
 import { partnerTransferDeadline, transferPartnersOf } from './partner-transfer';
 import { flowerMatchesPlaced, resolveFlowerShipment, withoutFlower } from './flower-checkout';
 import { assertZoneHcmOnly, loadZoneHcmPolicy, zoneHcmHintOf } from './zone-delivery-rules';
-import { zoneCutoffOf } from '../catalog/zone-storefronts';
+import { zoneCutoffOf, zoneDaysOffOf } from '../catalog/zone-storefronts';
 import { Prisma } from '@prisma/client';
 import {
   GIFT_WRAP_ENABLED_KEY,
@@ -30,6 +30,7 @@ import {
   foodDeliveryFor,
 } from '@tubutree/shared-types';
 import { ORDER_PLACE_TRANSACTION_OPTIONS, PrismaService } from '../../prisma/prisma.service';
+import { orderFirstTouchColumns } from '../../common/attribution';
 import { generateUniqueOrderCode } from '../../common/order-code';
 import { safeErrorText } from '../../common/prisma-log-safe';
 import { warnThrottled } from '../../common/warn-throttled';
@@ -651,6 +652,8 @@ export class CheckoutService {
       guest ? guest.ipHash : buyerIpHash,
     );
     if (!guest) referrerUserId = await this.withoutSelfDealReferrer(referrerUserId, [address.phone, user.phone]);
+    // Tính một lần cho cả lần đặt: mọi kiện của đơn tách mang cùng nguồn và cùng giờ chạm.
+    const firstTouch = orderFirstTouchColumns(user, dto.firstTouch);
     // Đơn chỉ có quà phải do khách đặt đích danh: giỏ vừa thành đơn ở lần bấm trước không được sinh thêm một đơn quà.
     if (cart.items.length === 0 && !(eventGift && dto.eventGiftClaimId === eventGift.claimId)) {
       const recent = await this.recentlyPlacedOrder(userId, dto);
@@ -668,9 +671,13 @@ export class CheckoutService {
       flowerStorefrontId: async () => (await this.prisma.storefront.findFirst({ where: { slug: FLOWER_STOREFRONT_SLUG }, select: { id: true } }))?.id ?? null,
     });
 
-    // Đơn có Thực phẩm Chợ Deli: máy chủ tính ngày giao D+1 theo giờ chốt (mặc định 21:00) và ghi vào kiện có hàng thực phẩm (`shippingAddress.food`, không thêm cột).
-    const foodDelivery = cart.items.some((l) => l.foodLine) ? foodDeliveryFor(new Date(), this.config ? await zoneCutoffOf(this.config) : null) : null;
-    const foodLineIds = new Set(cart.items.filter((l) => l.foodLine).map((l) => l.id));
+    // Đơn có Thực phẩm Chợ Deli: máy chủ tính ngày giao D+1 theo giờ chốt (mặc định 21:00), nhảy qua ngày nghỉ của khu, và ghi vào kiện có hàng thực phẩm (`shippingAddress.food`, không thêm cột).
+    // Món đặt trước (Mua hộ) không theo giờ chốt: kiện chỉ có món này không ghi ngày giao, kiện lẫn thì ngày là của hàng thường.
+    const foodLineIds = new Set(cart.items.filter((l) => l.foodLine && !l.preorderLine).map((l) => l.id));
+    const foodDelivery =
+      foodLineIds.size > 0
+        ? foodDeliveryFor(new Date(), this.config ? await zoneCutoffOf(this.config) : null, this.config ? (await zoneDaysOffOf(this.config)).food : null)
+        : null;
 
     // Mã "mỗi khách N lần" mà một người mở nhiều tài khoản cùng SĐT/địa chỉ (tubu-w125): chế độ report ghi báo cáo, block từ chối kèm lời nhắn bỏ mã.
     // Khách vãng lai không dùng được mã giảm giá nên không qua bước này.
@@ -873,6 +880,7 @@ export class CheckoutService {
                 storefrontId: storefront?.id ?? null,
                 contentSourceType: contentSource?.type ?? null,
                 contentSourceId: contentSource?.id ?? null,
+                ...firstTouch,
                 fulfiller: shipment.fulfiller.kind === 'MERCHANT' ? 'MERCHANT' : 'TUBU',
                 fulfillerStorefrontId: shipment.fulfiller.storefrontId,
                 merchantCommissionPct: shipment.commissionPct,
@@ -1098,8 +1106,8 @@ export class CheckoutService {
               pointsUsed: order.pointsUsed,
               pointsUsedConverted: order.pointsUsedConverted,
               orderSource,
-              firstTouchSource: user.firstTouchSource ?? null,
-              firstTouchCampaign: user.firstTouchCampaign ?? null,
+              firstTouchSource: firstTouch.firstTouchSource,
+              firstTouchCampaign: firstTouch.firstTouchCampaign,
             },
           });
           if (paid) {

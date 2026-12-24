@@ -6,7 +6,9 @@ import { coreHttp } from '@/lib/core-http';
 import { ProductCard, ProductTileSkeleton, ScrollRow, SectionHeader } from '@/components/mini';
 import { RANK_SHELF_IMAGE_SIZES } from '@/lib/image-sizes';
 import { HOME_SHELF_MAX, verticalShelves, type VerticalShelfSpec } from '@/lib/home-vertical-shelves';
+import { useHydrated } from '@/lib/use-hydrated';
 import { usePublicConfig } from '@/lib/use-public-config';
+import { serverNow } from '@tubutree/app-core/server-clock';
 
 // Cùng số đo kệ lướt ngang của kệ Bán chạy (best-seller-rail.tsx): từ lg thành lưới 5 cột, không cuộn ngang.
 const SHELF_SCROLL = 'tubu-bleed-rail p-[var(--rail-pad-block)] lg:mx-0 lg:overflow-visible lg:p-0';
@@ -20,7 +22,8 @@ const SKELETON_COUNT = 5;
  */
 export function HomeVerticalShelves() {
   const cfg = usePublicConfig();
-  const specs = verticalShelves(cfg);
+  const hydrated = useHydrated();
+  const specs = verticalShelves(cfg, hydrated ? new Date(serverNow()) : null);
   return (
     <>
       {specs.map((s) => (

@@ -21,7 +21,7 @@ describe('ArticlesService.relatedForProduct (real Postgres)', () => {
     moduleRef = await Test.createTestingModule({ imports: [PrismaModule] }).compile();
     await moduleRef.init();
     prisma = moduleRef.get(PrismaService);
-    svc = new ArticlesService(prisma as never, {} as never);
+    svc = new ArticlesService(prisma as never, {} as never, {} as never);
     await prisma.article.deleteMany({ where: { slug: { startsWith: 'arp-' } } });
     await prisma.product.deleteMany({ where: { id: { startsWith: 'arp' } } });
     await prisma.product.create({ data: { id: 'arp-p1', pancakeId: 'arp-1', brand: 'X', slug: 'arp-nuoc-rua-chen', name: 'Nước rửa chén', description: 'd', basePrice: 100000, isActive: true, approvalStatus: 'APPROVED' } as never });

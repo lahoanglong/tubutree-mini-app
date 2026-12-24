@@ -5,20 +5,22 @@ import { WheelOfFortune } from './wheel';
 
 export function LuckyWheelCard({
   cost,
+  bonusSpins,
   points,
   onEarnPoints,
   onSpin,
   onResult,
 }: {
   cost: number;
+  bonusSpins?: number;
   points: number | null;
   onEarnPoints: () => void;
   onSpin: () => Promise<SpinResult>;
-  onResult: (prize: SpinResult['prize'] | null) => void;
+  onResult: (prize: SpinResult['prize'] | null, replayed?: boolean) => void;
 }) {
   return (
     <GameCard title="Vòng quay may mắn" icon={FerrisWheel}>
-      <WheelOfFortune cost={cost} points={points} onEarnPoints={onEarnPoints} onSpin={onSpin} onResult={onResult} />
+      <WheelOfFortune cost={cost} bonusSpins={bonusSpins} points={points} onEarnPoints={onEarnPoints} onSpin={onSpin} onResult={onResult} />
     </GameCard>
   );
 }

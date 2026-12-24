@@ -27,6 +27,7 @@ import { usePublicConfig } from '@/lib/use-public-config';
 import { StickyActionBar } from '@/components/sticky-action-bar';
 import { miniRadio, miniRadioGutter, mini } from '@/components/order-mobile/mobile-ui';
 import { trackWebEvent } from '@/lib/analytics';
+import { trackScanOrder } from '@/lib/scan-funnel';
 import { ApiError } from '@/lib/client-api';
 import { isOutcomeUnknown } from '@/lib/checkout-waste';
 import { actionErrorText } from '@/lib/error-text';
@@ -35,6 +36,7 @@ import { ui, uiBar } from '@/lib/guest-ui';
 import { loginHref } from '@/lib/return-to';
 import { createOrderKeyRing } from '@/lib/order-key-ring';
 import { useGuestCartProducts } from '@/lib/guest-cart/products';
+import { trackReminderOrder } from '@/lib/guest-cart/reminder';
 import { clearGuestCart } from '@/lib/guest-cart/store';
 import { useGuestCartLines } from '@/lib/guest-cart/use-guest-cart';
 import { guestCartView } from '@/lib/guest-cart/view';
@@ -218,6 +220,7 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
       const key = res.keyAccepted ? trackingKey : (savedGuestOrderKey(res.code) ?? trackingKey);
       rememberGuestOrder(res.codes.length > 0 ? res.codes : [res.code], key);
       placed.current = true;
+      trackScanOrder();
       clearContentTouch();
       clearGuestDraft();
       // Nháp hoa mang tên, SĐT người nhận: đặt xong thì xoá khỏi máy.
@@ -229,6 +232,7 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
       keyRing.current.reset();
       trackingKeys.current.clear();
       clearGuestCart();
+      trackReminderOrder();
       router.replace(res.paymentMethod === 'BANK_TRANSFER' ? guestBankHref(res.code, key) : guestTrackHref(res.code, key));
     },
     onError: (e, vars) => {

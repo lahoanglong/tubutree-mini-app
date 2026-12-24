@@ -4,7 +4,7 @@ import { mockWorld } from './support/checkout-states';
 import { FLOW_PLAIN } from './support/checkout-flow-states';
 import { CHECKOUT_QUOTE } from './support/checkout-mocks';
 import { mockFooterCart } from './support/cart-footer-mocks';
-import { EVENT_GIFT, mixedShipments, mockEventGift, mockWheel } from './support/event-wheel-mocks';
+import { EVENT_GIFT, mixedShipments, mockEventGift, mockWheel, wheelState } from './support/event-wheel-mocks';
 import { miniPath, placeWithShortCodes } from './support/pre-submit';
 
 /** Vòng quay quà trên Mini App ở 375px: trang quay (chunk lười qua route `*`), dòng quà 0đ ở giỏ và thanh toán. Chạy cả Vite dev lẫn bản build `www`. */
@@ -31,6 +31,21 @@ test.describe('Vòng quay quà (Mini App)', () => {
     await page.getByRole('button', { name: 'QUAY NGAY. Còn 3 lượt' }).click();
     await expect(page.getByText('Điểm Xanh đã cộng vào tài khoản của bạn.')).toBeVisible({ timeout: 15_000 });
     await expect(page.getByRole('button', { name: /^Quay tiếp/ })).toBeVisible();
+  });
+
+  test('/quay-qua khi vòng quay đã đóng, khách còn quà: hiện Túi quà, bấm nhận thì gửi đúng món', async ({ page, api }, testInfo) => {
+    api.get('/event-wheel/active', { slug: null });
+    api.get('/event-wheel/gifts', { gifts: wheelState(0, 0).me.gifts });
+    api.post('/event-wheel/gifts/c1/cart', { ok: true });
+    await page.goto(miniPath('/quay-qua'));
+    await expect(page.getByRole('heading', { name: 'Túi quà của tôi' })).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByText('Vòng quay đã đóng.')).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+    expect(await runAxeRules(page, ['color-contrast'])).toEqual([]);
+    await page.screenshot({ path: testInfo.outputPath('tui-qua-375.png') });
+    const taken = api.waitForCall('POST', '/event-wheel/gifts/c1/cart');
+    await page.getByRole('button', { name: 'Nhận quà ngay' }).click();
+    expect((await taken).body).toMatchObject({ on: true });
   });
 
   test('giỏ: dòng quà 0đ, câu mua thêm để miễn phí giao, gợi ý, nút bỏ quà', async ({ page, api }) => {

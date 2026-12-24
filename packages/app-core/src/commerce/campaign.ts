@@ -34,7 +34,7 @@ export function campaignHref(c: Pick<CampaignBanner, 'slug' | 'linkType' | 'link
     case 'PRODUCT':
       return c.linkValue && CAMPAIGN_ENTITY_SLUG_RE.test(c.linkValue) ? `${mini ? '/product' : '/san-pham'}/${c.linkValue}` : null;
     case 'CATEGORY':
-      return c.linkValue && CAMPAIGN_ENTITY_SLUG_RE.test(c.linkValue) ? `${mini ? '/browse' : '/san-pham'}?category=${c.linkValue}` : null;
+      return c.linkValue && CAMPAIGN_ENTITY_SLUG_RE.test(c.linkValue) ? `${mini ? '/browse?category=' : '/danh-muc/'}${c.linkValue}` : null;
     case 'URL_INTERNAL': {
       const target = CAMPAIGN_INTERNAL_TARGETS.find((t) => t.value === c.linkValue);
       if (!target) return null;

@@ -29,6 +29,8 @@ export const PROFILE_MENU_COPY = {
   aiHint: 'Tư vấn sản phẩm',
   about: 'Về Tubu Tree & Hỗ trợ',
   brandStory: 'Câu chuyện thương hiệu',
+  b2bGifting: 'Quà tặng doanh nghiệp',
+  b2bGiftingHint: 'Đặt nhiều, giảm sâu',
   settings: 'Cài đặt',
   partner: 'Dành cho đối tác',
   dealerApproved: 'Kênh đại lý',
@@ -46,7 +48,7 @@ export const PROFILE_MENU_COPY = {
 export const PROFILE_ORDER_ROW = ORDER_STATUS_ROW.filter((r) => r.key !== 'subscriptions');
 
 export type ProfileRowKey = 'notifications' | 'offers' | 'invite' | 'addresses' | 'wishlist' | 'recycle' | 'support' | 'settings' | 'partner';
-export type ProfileLinkKey = 'chat' | 'ai' | 'about' | 'brandStory' | 'ctv' | 'academy' | 'dealer' | 'brandOwner' | 'staff' | 'payroll' | 'desk' | 'admin';
+export type ProfileLinkKey = 'chat' | 'ai' | 'about' | 'brandStory' | 'b2bGifting' | 'ctv' | 'academy' | 'dealer' | 'brandOwner' | 'staff' | 'payroll' | 'desk' | 'admin';
 
 export interface ProfileMenuLink {
   key: ProfileLinkKey;
@@ -91,6 +93,8 @@ export interface ProfileMenuContext {
   ctvAccess?: CtvAccessHint | null;
   /** Tên các điểm nhận hàng khách này vận hành (GET /waste/desk/points); rỗng hoặc chưa có thì không có mục quầy. */
   deskPointNames?: readonly string[];
+  /** Trang Quà tặng doanh nghiệp đang mở (cấu hình công khai có `b2bGifting`). */
+  b2bGiftingEnabled?: boolean;
 }
 
 const PARTNER_ROLES = new Set(['AFFILIATE', 'DEALER', 'STAFF', 'ADMIN']);
@@ -135,12 +139,15 @@ export function partnerLinks(c: ProfileMenuContext): ProfileMenuLink[] {
   return links;
 }
 
-export function supportLinks(c: Pick<ProfileMenuContext, 'chatEnabled' | 'aiEnabled' | 'badgesEnabled'>): ProfileMenuLink[] {
+export function supportLinks(c: Pick<ProfileMenuContext, 'chatEnabled' | 'aiEnabled' | 'badgesEnabled' | 'b2bGiftingEnabled'>): ProfileMenuLink[] {
   const t = PROFILE_MENU_COPY;
   return [
     ...(c.chatEnabled ? [{ key: 'chat' as const, label: t.chat, mini: '/chat', web: '/ho-tro/chat' }] : []),
     ...(c.aiEnabled ? [{ key: 'ai' as const, label: t.ai, hint: t.aiHint, mini: '/ai-advisor', web: '/tu-van' }] : []),
     { key: 'about', label: t.about, mini: '/about', web: '/gioi-thieu' },
+    ...(c.b2bGiftingEnabled
+      ? [{ key: 'b2bGifting' as const, label: t.b2bGifting, hint: t.b2bGiftingHint, mini: '/corporate-gifts', web: '/qua-tang-doanh-nghiep' }]
+      : []),
     ...(c.badgesEnabled ? [] : [{ key: 'brandStory' as const, label: t.brandStory, mini: '/brand-story', web: '/cau-chuyen' }]),
   ];
 }

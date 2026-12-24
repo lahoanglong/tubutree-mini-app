@@ -4,9 +4,9 @@ import type { ZnsClient } from '../integrations/zns/zns.client';
 import type { AnalyticsEventsService } from '../analytics/analytics-events.service';
 import type { SystemConfigService } from '../system-config/system-config.service';
 
-// 2026-10-31 15:00 UTC = 22:00 giờ VN ngày 31/10 (giờ yên tĩnh); tin tới tay khách 08:00 VN ngày 01/11 = 01:00 UTC.
+// 2026-10-31 15:00 UTC = 22:00 giờ VN ngày 31/10 (giờ nghỉ); tin tới tay khách 07:30 VN ngày 01/11 = 00:30 UTC.
 const AT_2200_VN_OCT_31 = new Date('2026-10-31T15:00:00.000Z');
-const DELIVER_AT = new Date('2026-11-01T01:00:00.000Z');
+const DELIVER_AT = new Date('2026-11-01T00:30:00.000Z');
 const AT_1200_VN = new Date('2026-10-20T05:00:00.000Z');
 
 function setup(opts: { templateCode: string; failQuietConfig?: boolean }) {
@@ -58,7 +58,7 @@ describe('NotificationsService: trần ZNS khuyến mãi theo tháng của thờ
   beforeEach(() => jest.useFakeTimers().setSystemTime(AT_2200_VN_OCT_31));
   afterEach(() => jest.useRealTimers());
 
-  it('tin khuyến mãi tạo 22:00 ngày 31/10 sẽ tới 08:00 ngày 01/11: đếm trần theo tháng 11 và ghi sentAt = lúc tới', async () => {
+  it('tin khuyến mãi tạo 22:00 ngày 31/10 sẽ tới 07:30 ngày 01/11: đếm trần theo tháng 11 và ghi sentAt = lúc tới', async () => {
     const { svc, add, count, znsLogs } = setup({ templateCode: 'REORDER_REMINDER' });
     await svc.notify('u1', 'REORDER_REMINDER', { product: 'X' });
 

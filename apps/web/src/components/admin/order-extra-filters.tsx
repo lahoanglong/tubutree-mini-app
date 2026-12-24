@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import type { OrderKind, OrderListExtra, OrderListPlatform, OrderPaymentFilter } from '@/lib/admin-client';
+import type { OrderKind, OrderListExtra, OrderListPlatform, OrderOpsCounts, OrderPaymentFilter } from '@/lib/admin-client';
 import { paymentStatusLabel } from '@/lib/order-view';
 import { BTN_SECONDARY, FIELD_CLASS, TOUCH_H } from './ui';
 import type { PickedItem } from './search-picker';
@@ -40,6 +40,7 @@ export function OrderExtraFilters({
   userLabel,
   referrerLabel,
   flashOrders,
+  entrySources,
 }: {
   value: OrderListExtra;
   /** `referrerLabel` đi kèm khi vừa chọn một CTV: cha giữ để ô CTV vẫn hiện tên khi component gắn lại (ngăn kéo điện thoại). */
@@ -48,13 +49,15 @@ export function OrderExtraFilters({
   referrerLabel?: string;
   /** Số đơn Giờ vàng theo bộ lọc đang chọn. null/undefined = cờ tắt hay API cũ: không có ô lọc Giờ vàng (trừ khi đang lọc, để còn bỏ được). */
   flashOrders?: number | null;
+  /** Nguồn khách có đơn theo bộ lọc đang chọn. undefined = chưa tải hay API cũ: không có ô lọc nguồn (trừ khi đang lọc, để còn bỏ được). */
+  entrySources?: OrderOpsCounts['entrySources'];
 }) {
   const [storeInput, setStoreInput] = useState(value.storefront ?? '');
   // Ô gõ chỉ là bản nháp: theo giá trị đang áp mỗi khi cha đổi nó (bỏ lọc, "Xem tất cả đơn" từ hồ sơ khách).
   useEffect(() => setStoreInput(value.storefront ?? ''), [value.storefront]);
   const picked: PickedItem | null = value.referrerUserId ? { id: value.referrerUserId, label: referrerLabel || 'CTV đang lọc' } : null;
   const set = <K extends keyof OrderListExtra>(key: K, v: OrderListExtra[K] | '') => onChange(v ? { ...value, [key]: v } : without(value, key));
-  const hasFilter = !!(value.kind || value.payment || value.platform || value.queue || value.paymentUnlinked || value.guest || value.referrerUserId || value.userId || value.storefront || value.flash);
+  const hasFilter = !!(value.kind || value.payment || value.platform || value.queue || value.paymentUnlinked || value.guest || value.referrerUserId || value.userId || value.storefront || value.flash || value.entrySource);
   const kindHint = ORDER_KIND_OPTIONS.find((o) => o.k === value.kind)?.hint;
 
   const submitStore = (e: React.FormEvent) => {
@@ -113,6 +116,24 @@ export function OrderExtraFilters({
           >
             <option value="">Mọi đơn</option>
             <option value="only">{flashOrders != null ? `Chỉ đơn Giờ vàng (${flashOrders})` : 'Chỉ đơn Giờ vàng'}</option>
+          </select>
+        )}
+        {(entrySources || value.entrySource) && (
+          <select
+            aria-label="Lọc đơn theo nguồn khách"
+            value={value.entrySource ?? ''}
+            onChange={(e) => set('entrySource', e.target.value)}
+            className={`${FIELD_CLASS} ${TOUCH_H}`}
+          >
+            <option value="">Mọi nguồn khách</option>
+            {value.entrySource && !entrySources?.some((s) => s.value === value.entrySource) && (
+              <option value={value.entrySource}>{value.entrySource === '_none' ? 'Không rõ nguồn' : value.entrySource}</option>
+            )}
+            {entrySources?.map((s) => (
+              <option key={s.value} value={s.value}>
+                {s.label} ({s.count})
+              </option>
+            ))}
           </select>
         )}
         <select

@@ -14,6 +14,8 @@ describe('miniPathForWebHref', () => {
 
   it('giữ query của link khi dòng route-map không dùng nó', () => {
     expect(miniPathForWebHref('/san-pham?category=abc')).toBe('/browse?category=abc');
+    expect(miniPathForWebHref('/danh-muc/tay-rua-sinh-hoc')).toBe('/browse');
+    expect(miniPathForWebHref('/danh-muc/a/b')).toBeNull();
   });
 
   it('bỏ phần #mục và dấu / cuối', () => {

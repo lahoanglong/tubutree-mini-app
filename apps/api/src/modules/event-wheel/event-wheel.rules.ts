@@ -1,8 +1,12 @@
 import { createHmac } from 'node:crypto';
+import { BadRequestException } from '@nestjs/common';
 import { normalizeZaloPhone } from '../../common/phone';
+import { isZaloAccountId } from '../../common/real-user';
 import { parseTierRules, type TierRules } from './event-wheel-tiers';
 
 export const EVENT_WHEEL_ENABLED_KEY = 'event_wheel.enabled';
+/** Dòng vào vòng quay / Túi quà ở Tài khoản và màn Đặt hàng thành công. Tách khỏi cờ vòng quay: quà còn hạn vẫn cần lối vào khi vòng quay đã tắt. */
+export const EVENT_WHEEL_ENTRY_KEY = 'event_wheel.entry_enabled';
 
 export const LOGIN_BONUS = 'LOGIN_BONUS';
 export const VIEW_PRODUCTS_3 = 'VIEW_PRODUCTS_3';
@@ -34,7 +38,10 @@ export interface EventWheelConfig {
   pointsPerUserCap: number | null;
   /** Suất từng giải và trần tổng Điểm Xanh mở dần theo giờ của cả sự kiện; phần chưa phát cộng dồn sang sau. */
   dailyPacing: boolean;
-  /** Chỉ tài khoản đăng nhập Zalo mới quay (chủ 20/12 13:55): Mini App lấy SĐT sẵn, web đăng nhập Zalo rồi gắn SĐT bằng mã. */
+  /**
+   * Chỉ tài khoản đăng nhập Zalo mới tham gia (chủ 20/12 13:55): Mini App lấy SĐT sẵn, web đăng nhập Zalo rồi gắn SĐT bằng mã.
+   * Áp cho quay, mở rương, nhiệm vụ, đố vui và trò chơi, để khách không gom lượt rồi mới bị từ chối lúc quay.
+   */
   requireZalo: boolean;
   /** Ngưỡng hạng khách (Thân thiết) để bốc theo trọng số từng hạng. */
   tiers: TierRules;
@@ -77,6 +84,14 @@ export function parseEventConfig(raw: unknown): EventWheelConfig {
     requireZalo: o.requireZalo === true,
     tiers: parseTierRules(o.tiers),
   };
+}
+
+export const NEED_ZALO_MESSAGE = 'Bạn đăng nhập bằng Zalo để quay nhé.';
+
+/** Một luật và một lỗi cho module vòng quay lẫn module nhiệm vụ. Máy khách nhận ra lỗi bằng `code` để vẽ nút nối Zalo. */
+export function assertZaloAccount(requireZalo: boolean, zaloId: string | null): void {
+  if (!requireZalo || isZaloAccountId(zaloId)) return;
+  throw new BadRequestException({ statusCode: 400, error: 'Bad Request', code: 'NEED_ZALO', message: NEED_ZALO_MESSAGE });
 }
 
 /** Nền hero luôn đi với chữ trắng: chỉ nhận màu đạt tương phản WCAG AA 4,5:1 với #ffffff. */

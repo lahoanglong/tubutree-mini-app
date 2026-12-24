@@ -89,6 +89,41 @@ describe('OrderExtraFilters (D1-17)', () => {
     expect(onChange).toHaveBeenLastCalledWith({ order: 'asc' });
   });
 
+  describe('Nguồn khách', () => {
+    const LABEL = 'Lọc đơn theo nguồn khách';
+    const SOURCES = [
+      { value: '_none', label: 'Không rõ nguồn', count: 7 },
+      { value: 'shopee', label: 'Shopee', count: 2 },
+    ];
+    const texts = (el: HTMLSelectElement | null) => Array.from(el!.options).map((o) => o.textContent);
+
+    it('liệt kê nguồn kèm số đơn; chọn thì lọc, chọn "Mọi nguồn khách" thì bỏ lọc', () => {
+      const onChange = vi.fn();
+      const a = mount(<OrderExtraFilters value={{ kind: 'retail' }} entrySources={SOURCES} onChange={onChange} />);
+      expect(texts(sel(a.container, LABEL))).toEqual(['Mọi nguồn khách', 'Không rõ nguồn (7)', 'Shopee (2)']);
+      selectValue(sel(a.container, LABEL), 'shopee');
+      expect(onChange).toHaveBeenLastCalledWith({ kind: 'retail', entrySource: 'shopee' });
+      const b = mount(<OrderExtraFilters value={{ entrySource: '_none' }} entrySources={SOURCES} onChange={onChange} />);
+      selectValue(sel(b.container, LABEL), '');
+      expect(onChange).toHaveBeenLastCalledWith({});
+      expect(byText(b.container, 'button', 'Xoá bộ lọc')).not.toBeNull();
+    });
+
+    it('API cũ không trả danh sách: ẩn ô; đang lọc nguồn không còn trong danh sách: vẫn hiện để bỏ được', () => {
+      expect(sel(mount(<OrderExtraFilters value={{}} onChange={() => undefined} />).container, LABEL)).toBeNull();
+      const el = sel(mount(<OrderExtraFilters value={{ entrySource: 'fb' }} entrySources={SOURCES} onChange={() => undefined} />).container, LABEL)!;
+      expect(el.value).toBe('fb');
+      expect(texts(el)).toContain('fb');
+    });
+
+    it('danh sách gửi entrySource xuống API', async () => {
+      const api = mockFetch({ '/admin/orders': { body: { data: [], meta: { page: 1, limit: 20, total: 0 } } } });
+      vi.stubGlobal('fetch', vi.fn(api.fn));
+      await listOrders(1, undefined, undefined, undefined, 20, undefined, undefined, undefined, undefined, { entrySource: '_none' });
+      expect(api.calls[0]!.url).toContain('entrySource=_none');
+    });
+  });
+
   it('mọi ô chọn có vùng chạm ≥ 44px trên điện thoại', () => {
     const { container } = mount(<OrderExtraFilters value={{ kind: 'dealer' }} onChange={() => undefined} />);
     container.querySelectorAll('select, button, input').forEach((el) => expect(el.className).toContain('min-h-[44px]'));

@@ -9,16 +9,21 @@ import { FEATURE_FLAGS } from './admin-feature-flags';
  * Bản API tương ứng (mặc định trong mã + seed) ở apps/api/src/modules/system-config/new-flags-default-off.spec.ts.
  */
 export const RELEASE_5_TO_8_FLAGS: readonly string[] = [
+  'articles.places_enabled',
   'admin.campaign_watch_enabled',
   'admin.campaign_alert_enabled',
   'admin.review_funnel_enabled',
+  'articles.quality_gate_enabled',
   'brands.follow_digest_enabled',
   'cart.waiting_card_enabled',
   'catalog.qa_enabled',
   'catalog.hygiene_scan_enabled',
+  'catalog.merchant_feed_enabled',
   'catalog.qa_customer_answers_enabled',
   'config.cross_process_invalidate_enabled',
   'catalog.viewed_price_notice_enabled',
+  'referral.order2_guard_enabled',
+  'loyalty.scan_shop_shelf_enabled',
   'reviews.helpful_enabled',
   'reviews.reminder_card_enabled',
   'reviews.post_delivery_loop_enabled',
@@ -27,6 +32,7 @@ export const RELEASE_5_TO_8_FLAGS: readonly string[] = [
   'reviews.upload_signed_enabled',
   'reviews.upload_signed_required',
   'subscriptions.box_enabled',
+  'web.guest_cart_reminder_enabled',
   'wishlist.saved_price_enabled',
 ];
 

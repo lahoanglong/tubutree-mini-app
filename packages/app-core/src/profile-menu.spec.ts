@@ -55,6 +55,12 @@ describe('dòng của trang Cá nhân', () => {
     expect(keys(buildProfileMenu(ctx({ unreadNotifications: undefined })))).not.toContain('notifications');
   });
 
+  it('Quà tặng doanh nghiệp: mục Hỗ trợ chỉ có khi cờ bật', () => {
+    const find = (over: Partial<ProfileMenuContext>) => children(buildProfileMenu(ctx(over)), 'support').find((c) => c.key === 'b2bGifting');
+    expect(find({ b2bGiftingEnabled: true })).toMatchObject({ mini: '/corporate-gifts', web: '/qua-tang-doanh-nghiep' });
+    for (const off of [false, undefined]) expect(JSON.stringify(buildProfileMenu(ctx({ b2bGiftingEnabled: off })))).not.toMatch(/doanh nghiệp|corporate-gifts/i);
+  });
+
   it('không có mã giới thiệu: không có dòng Mời bạn', () => {
     expect(keys(buildProfileMenu(ctx({ hasReferralCode: false })))).not.toContain('invite');
   });

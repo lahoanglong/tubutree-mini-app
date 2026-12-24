@@ -11,7 +11,7 @@ import {
   type SubscriptionPatch,
   type SubscriptionPaymentMethod,
 } from '@tubutree/app-core/api/subscriptions';
-import { CARD_MESSAGE_MAX, FLOWER_DELIVERY_SLOTS } from '@tubutree/shared-types';
+import { CARD_MESSAGE_MAX, dayMonth, FLOWER_DELIVERY_SLOTS, isDayOff, nextOpenDay } from '@tubutree/shared-types';
 import { dayKeyText, isRescheduleDateAllowed, rescheduleOptions, rescheduleRange, selfServeCopy } from '@tubutree/app-core/subscription-self-serve';
 import { addressesQuery } from '@tubutree/app-core/queries/checkout';
 import { walletQuery } from '@tubutree/app-core/queries/wallet';
@@ -21,6 +21,7 @@ import { useLockedMutation } from '@/components/game/use-locked-mutation';
 import { QuantitySelector } from '@/components/ui/quantity-selector';
 import { LineItemSkeleton } from '@/components/ui/skeleton';
 import { coreHttp } from '@/lib/core-http';
+import { usePublicConfig } from '@/lib/use-public-config';
 import { isStaleSubscriptionError } from '@/lib/subscription-stale-error';
 import { errorCode, errorStatus } from '@tubutree/app-core/api/error-status';
 import { ui } from '@/lib/guest-ui';
@@ -126,6 +127,9 @@ export function SubscriptionEditSheet({
   // API cũ chưa nhận intervalWeeks (400); chỉ API mới mới trả khoá lastOrderAt (kể cả null), dùng làm dấu hiệu hỗ trợ.
   const canEditInterval = 'lastOrderAt' in sub;
   const shownSub = { ...sub, nextRunAt: shownRunAt };
+  const zoneDaysOff = usePublicConfig().zoneDaysOff;
+  const daysOff = sub.program ? zoneDaysOff?.[sub.program] : undefined;
+  const runDayOff = runDate !== null && isDayOff(runDate, daysOff);
   const patch = subscriptionPatch(
     shownSub,
     {
@@ -133,7 +137,7 @@ export function SubscriptionEditSheet({
       addressId,
       paymentMethod: payment,
       intervalWeeks: weeks,
-      ...(isProgram ? { nextDeliveryDate: runDate } : { nextRunDate: runDate }),
+      ...(isProgram ? { nextDeliveryDate: runDayOff ? null : runDate } : { nextRunDate: runDate }),
       ...(isFlower ? { deliverySlot: slot, cardMessage: card } : {}),
     },
     canEditInterval,
@@ -142,12 +146,12 @@ export function SubscriptionEditSheet({
   const dirty = Object.keys(patch).length > 0;
   const pickedDate = patch.nextRunDate ?? patch.nextDeliveryDate;
   // Ngày giao dự kiến sau khi đổi chu kỳ: gói đối tác giao sau ngày lên đơn một ngày.
-  const nextDelivery = nextRun ? (isProgram ? vnDateOf(new Date(nextRun.getTime() + 864e5)) : vnDateOf(nextRun)) : null;
+  const nextDelivery = nextRun ? (isProgram ? nextOpenDay(vnDateOf(new Date(nextRun.getTime() + 864e5)), daysOff) : vnDateOf(nextRun)) : null;
   // +7/+14 ngày tính từ ngày giao kỳ tới đang thấy (kể cả ngày mới do đổi chu kỳ); ngày chọn thắng ngày do đổi chu kỳ ở máy chủ.
   const baseAt = isProgram ? `${nextDelivery ?? shownDelivery}T00:00:00+07:00` : nextRun ? nextRun.toISOString() : shownRunAt;
   const steps = (canEditInterval && sub.status !== 'CANCELLED' ? rescheduleOptions(baseAt) : []).map((o) => ({
     ...o,
-    allowed: isProgram ? isProgramDeliveryAllowed(o.date) : o.allowed,
+    allowed: isProgram ? isProgramDeliveryAllowed(o.date) && !isDayOff(o.date, daysOff) : o.allowed,
   }));
   const range = isProgram ? programDeliveryRange() : rescheduleRange();
   // Nhịp chọn được của gói đối tác: nhịp đang mở của chương trình cùng nhịp hiện tại (chủ có thể vừa tắt nó); chương trình tắt thì chỉ còn nhịp hiện tại.
@@ -280,7 +284,9 @@ export function SubscriptionEditSheet({
           {/* Ô ngày giới hạn min/max; ngày ngoài khoảng không vào PATCH nên câu gợi ý ở lại tới khi chọn được ngày hợp lệ. */}
           {(pickedDate || picking) && (
             <p className="text-xs tabular-nums text-stone-600">
-              {pickedDate && runDate
+              {runDate && runDayOff
+                ? selfServeCopy('dayOff', { date: dayMonth(runDate) })
+                : pickedDate && runDate
                 ? selfServeCopy('rescheduleNext', { date: dayKeyText(runDate) })
                 : isProgram
                   ? `Chọn ngày giao từ ${dayKeyText(range.min)} tới ${dayKeyText(range.max)}.`

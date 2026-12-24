@@ -1,4 +1,4 @@
-import { parseGiftNote, type CodSwitchResultDTO, type OrderDTO, type OrderItemDTO } from '@tubutree/shared-types';
+import { parseGiftNote, type CodSwitchResultDTO, type OrderDTO, type OrderItemDTO, type ParcelDelivery } from '@tubutree/shared-types';
 import type { CancelReasonBody } from '../cancel-reasons';
 import type { HttpClient } from '../http';
 import type { PageResponse } from './catalog';
@@ -98,7 +98,9 @@ export type OrderView = Omit<OrderDTO, 'items'> & {
   /** Ai giao đơn này (D4). API cũ chưa trả. */
   fulfilment?: { kind: 'TUBU' | 'MERCHANT'; name: string; phone: string | null };
   /** Các đơn khác cùng lần đặt (đơn bị tách theo nơi giao). */
-  siblings?: { code: string; status: string; total: number; fulfillerName: string }[];
+  siblings?: { code: string; status: string; total: number; fulfillerName: string; parcel?: ParcelDelivery }[];
+  /** Loại kiện + lịch giao của chính đơn này (chi tiết đơn; API cũ chưa trả). */
+  parcel?: ParcelDelivery;
   /** Lý do huỷ viết sẵn cho khách đọc (API đã lọc); API cũ chưa trả. */
   cancelReason?: string | null;
   /** Cờ `orders.timeline_v2_enabled`: chi tiết đơn vẽ một dòng thời gian (`buildOrderJourney`) thay hai khối. API cũ chưa trả. */

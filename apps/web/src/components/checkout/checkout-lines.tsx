@@ -1,6 +1,6 @@
 'use client';
 
-import { ParcelHeader } from '@/components/cart/parcel-header';
+import { ParcelHeader, ParcelLineNote } from '@/components/cart/parcel-header';
 import { zonesInCart } from '@tubutree/shared-types';
 import { Fragment, useState } from 'react';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
@@ -22,7 +22,7 @@ import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
 /** Đang tính lại báo giá: giữ số cũ nhưng mờ đi. */
 export const RECALC_DIM = 'opacity-50';
 
-export type CheckoutLineView = Pick<CartLine, 'id' | 'productName' | 'variationName' | 'quantity' | 'unitPrice' | 'total' | 'thumbnail'> & Partial<Pick<CartLine, 'flowerLine' | 'foodLine' | 'fulfiller'>>;
+export type CheckoutLineView = Pick<CartLine, 'id' | 'productName' | 'variationName' | 'quantity' | 'unitPrice' | 'total' | 'thumbnail'> & Partial<Pick<CartLine, 'flowerLine' | 'foodLine' | 'preorderLine' | 'fulfiller'>>;
 
 /** Không có dòng lỗi nào (thanh toán không đăng nhập: giỏ lỗi thì máy chủ trả lỗi chung). */
 export const NO_LINE_FIX: LineFixView = { problems: {}, pendingIds: [], errorFor: null, errorText: null, onFix: () => undefined };
@@ -46,7 +46,9 @@ export function DesktopLines({ items, shipments, fix }: { items: CheckoutLineVie
   const [expanded, setExpanded] = useState(false);
   // Dòng lỗi nằm sau chỗ gập thì khách thấy nút đặt bị khoá mà không thấy lý do: có dòng lỗi thì mở hết.
   const { shown, hiddenCount, hiddenTotal } = collapseCheckoutLines(items, expanded || Object.keys(fix.problems).length > 0);
-  const parcelCount = groupByFulfiller(items).length;
+  // Lịch giao đọc theo cả kiện, kể cả dòng đang gập: dòng gập là món đặt trước mà đầu kiện ghi "Mai giao" là hứa sai.
+  const parcels = groupByFulfiller(items);
+  const parcelLines = (key: string) => parcels.find((p) => p.key === key)?.items ?? [];
   const cartHasZone = zonesInCart(items).length > 0;
   return (
     <div role="region" aria-label="Sản phẩm trong đơn" className="mt-2 hidden space-y-1 text-sm md:block">
@@ -56,8 +58,8 @@ export function DesktopLines({ items, shipments, fix }: { items: CheckoutLineVie
               <ParcelHeader as="h3" fulfiller={sh.fulfiller} lines={items.filter((it) => sh.itemIds.includes(it.id))} groups={shipments.length} cartHasZone={cartHasZone} />
               {items
                 .filter((it) => sh.itemIds.includes(it.id))
-                .map((it) => (
-                  <LineRow key={it.id} item={it} fix={fix} />
+                .map((it, _i, lines) => (
+                  <LineRow key={it.id} item={it} lines={lines} fix={fix} />
                 ))}
               <div className="flex justify-between gap-2 text-caption text-[color:var(--color-text-secondary)]">
                 <span>Phí vận chuyển</span>
@@ -72,9 +74,9 @@ export function DesktopLines({ items, shipments, fix }: { items: CheckoutLineVie
         : // Chưa có báo giá (hay báo giá lỗi, ví dụ địa chỉ ngoài TP.HCM): vẫn nhóm theo nơi giao để kiện Thực phẩm/Hoa giữ badge "Chỉ TP.HCM".
           groupByFulfiller(shown).map((g) => (
             <Fragment key={g.key}>
-              <ParcelHeader as="h3" fulfiller={g.fulfiller} lines={g.items} groups={parcelCount} cartHasZone={cartHasZone} />
+              <ParcelHeader as="h3" fulfiller={g.fulfiller} lines={parcelLines(g.key)} groups={parcels.length} cartHasZone={cartHasZone} />
               {g.items.map((it) => (
-                <LineRow key={it.id} item={it} fix={fix} />
+                <LineRow key={it.id} item={it} lines={parcelLines(g.key)} fix={fix} />
               ))}
             </Fragment>
           ))}
@@ -98,7 +100,7 @@ function lineMeta(name: string, qty: string): string {
   return label ? `${label} · ${qty}` : qty;
 }
 
-function LineRow({ item, fix }: { item: CheckoutLineView; fix: LineFixView }) {
+function LineRow({ item, lines, fix }: { item: CheckoutLineView; lines: readonly CheckoutLineView[]; fix: LineFixView }) {
   const lineVariation = variationLabel(item.variationName);
   return (
     <>
@@ -109,6 +111,7 @@ function LineRow({ item, fix }: { item: CheckoutLineView; fix: LineFixView }) {
             {lineVariation && <span>{lineVariation}</span>}
             {lineVariation ? ' · ' : ''}×{item.quantity}
           </span>
+          <ParcelLineNote line={item} lines={lines} />
         </span>
         <span className="shrink-0 tabular-nums text-[color:var(--color-text-primary)]">{formatVnd(item.total)}</span>
       </div>
@@ -191,6 +194,7 @@ export function MobileItems({
                     <div className="text-caption tabular-nums text-[color:var(--color-text-tertiary)]">
                       {lineMeta(it.variationName, `${formatVnd(it.unitPrice)} × ${it.quantity}`)}
                     </div>
+                    <ParcelLineNote line={it} lines={g.lines} />
                     <LineProblemNote id={it.id} fix={fix} />
                   </div>
                   <div className="whitespace-nowrap text-sm font-semibold tabular-nums">{formatVnd(it.total)}</div>

@@ -7,27 +7,32 @@ import {
   enterWheel,
   fetchActiveWheel,
   fetchWheel,
+  fetchWheelGifts,
   openWheelChest,
   setWheelGiftInCart,
   spinWheel,
   startWheelMission,
   type WheelAttribution,
+  type WheelGift,
   type WheelMission,
   type WheelOutcome,
   type WheelResult,
   type WheelState,
 } from '@tubutree/app-core/api/event-wheel';
+import { errorStatus } from '@tubutree/app-core/api/error-status';
 import * as W from '@tubutree/app-core/commerce/event-wheel';
+import { isWheelEntrySource } from '@tubutree/app-core/commerce/wheel-entry';
 import * as FX from '@tubutree/app-core/commerce/wheel-fx';
 import { WHEEL_CTA, wheelFacePalette, wheelSpinButton, wheelStageBackground, wheelSubline } from '@tubutree/app-core/commerce/wheel-face';
 import { Volume2, VolumeX } from 'lucide-react';
 import { coreHttp } from '@/lib/core-http';
 import { useOptionalAuth } from '@/lib/auth-context';
 import { sfx, useSfxMuted } from '@/lib/sfx';
+import { GiftBag } from './gift-bag';
 import { WinArt, WinShare } from './win-reveal';
 import { PrizeGlyph, PrizeMedallion, WheelFace } from './wheel-face';
+import { NeedZaloCard } from './need-zalo-card';
 import { useAuthPhase } from '@/lib/auth-phase';
-import { useAuth } from '@/lib/auth-context';
 import { actionErrorText, loadErrorText } from '@/lib/error-text';
 import { ui } from '@/lib/guest-ui';
 import { usePublicConfig } from '@/lib/use-public-config';
@@ -40,13 +45,24 @@ import { EventQuestsPanel } from '@/components/event-quests/quests-panel';
 const GO = { products: '/san-pham', checkin: '/tai-khoan/diem-xanh', invite: '/tai-khoan' };
 const SRC_KEY = 'tubu_wheel_src';
 
-/** Nguồn mời của link đang mở; giữ trong phiên để bước đăng nhập (quay lại trang không còn `?src`) không làm mất nguồn. */
+function savedSource(): WheelAttribution {
+  try {
+    return JSON.parse(sessionStorage.getItem(SRC_KEY) ?? '{}') as WheelAttribution;
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * Nguồn mời của link đang mở; giữ trong phiên để bước đăng nhập (quay lại trang không còn `?src`) không làm mất nguồn. Link mời mới thay hẳn nguồn cũ;
+ * dòng trong web (Tài khoản, sau khi đặt hàng) chỉ đổi `source`.
+ */
 function wheelSource(): WheelAttribution {
   try {
     const fresh = W.wheelAttributionFrom(new URLSearchParams(window.location.search));
-    if (fresh) sessionStorage.setItem(SRC_KEY, JSON.stringify(fresh));
-    const saved = sessionStorage.getItem(SRC_KEY);
-    return { ...(saved ? (JSON.parse(saved) as WheelAttribution) : {}), platform: 'web' };
+    const now = fresh && !isWheelEntrySource(fresh.source) ? fresh : { ...savedSource(), ...fresh };
+    if (fresh) sessionStorage.setItem(SRC_KEY, JSON.stringify(now));
+    return { ...now, platform: 'web' };
   } catch {
     return { platform: 'web' };
   }
@@ -60,9 +76,9 @@ export function EventWheelView({ slug: named }: { slug?: string }) {
   const phase = useAuthPhase();
   const router = useRouter();
   const cfg = usePublicConfig();
-  const { startZaloLink } = useAuth();
   const from = useRef<WheelAttribution>({ platform: 'web' });
   const [st, setSt] = useState<WheelState | null>(null);
+  const [leftGifts, setLeftGifts] = useState<WheelGift[]>([]);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [angle, setAngle] = useState(0);
@@ -113,7 +129,21 @@ export function EventWheelView({ slug: named }: { slug?: string }) {
     loadedAt.current = Date.now();
     setSt(next);
   };
-  const fail = (e: unknown) => setNotice(actionErrorText(e));
+  const fail = (e: unknown) => {
+    if (!W.isNeedZaloError(e)) return setNotice(actionErrorText(e));
+    // Sự kiện vừa bật bắt buộc Zalo lúc trang đang mở: tải lại để hiện nút nối Zalo.
+    void fetchWheel(coreHttp, slug).then(apply, () => setNotice(actionErrorText(e)));
+  };
+  const take = async (gift?: WheelGift) => {
+    if (!gift) return;
+    try {
+      // Quà trúng đã tự vào giỏ: chỉ mở giỏ.
+      if (gift.status !== 'IN_CART') await setWheelGiftInCart(coreHttp, gift.id, true, from.current);
+      router.push('/gio-hang');
+    } catch (e) {
+      fail(e);
+    }
+  };
 
   useEffect(() => {
     from.current = wheelSource();
@@ -122,20 +152,28 @@ export function EventWheelView({ slug: named }: { slug?: string }) {
   useEffect(() => {
     if (phase !== 'authenticated' && phase !== 'guest') return;
     let alive = true;
+    setLeftGifts([]);
+    // Vòng quay đóng (hết sự kiện, về nháp, cờ tắt): khách còn quà thì hiện Túi quà, không thì báo `text`.
+    const closed = async (text: string) => {
+      const gifts = phase === 'guest' ? [] : (await fetchWheelGifts(coreHttp)).gifts;
+      if (!alive) return;
+      setLeftGifts(gifts);
+      setError(text);
+    };
     (named ? Promise.resolve({ slug: named }) : fetchActiveWheel(coreHttp))
       .then(async (r) => {
-        if (!r.slug) {
-          if (alive) setError('Hiện chưa có sự kiện quay quà nào.');
-          return;
-        }
+        if (!r.slug) return closed('Hiện chưa có sự kiện quay quà nào.');
         // Khách chưa đăng nhập xem vòng quay, giải và thể lệ trước (bản chung, máy chủ lưu ngắn), rồi mới mời đăng nhập.
         if (phase === 'guest') {
           const view = await fetchWheel(coreHttp, r.slug);
           if (alive) apply(view);
           return;
         }
-        const s = await enterWheel(coreHttp, r.slug);
-        if (!alive) return;
+        const s = await enterWheel(coreHttp, r.slug).catch((e: unknown) => {
+          if (errorStatus(e) !== 404) throw e;
+          return closed(loadErrorText(e));
+        });
+        if (!alive || !s) return;
         apply(s);
         if (s.welcomeText) setNotice(s.welcomeText);
       })
@@ -163,6 +201,11 @@ export function EventWheelView({ slug: named }: { slug?: string }) {
           <AuthLoading />
         ) : phase === 'unavailable' ? (
           <SessionUnavailable />
+        ) : !guest && leftGifts.length > 0 ? (
+          <div className="mx-auto max-w-xl px-4 md:px-0">
+            {notice && <p role="status" className={`${card} text-sm text-[color:var(--color-text-primary)]`}>{notice}</p>}
+            <GiftBag gifts={leftGifts} note={W.wheelCopy.giftsOnly} onTake={(g) => void take(g)} />
+          </div>
         ) : (
           <p role="status" className={`${card} text-center`}>{error || 'Đang mở vòng quay…'}</p>
         )}
@@ -230,17 +273,6 @@ export function EventWheelView({ slug: named }: { slug?: string }) {
     }
   };
   const liveGift = (label: string) => me?.gifts.find((g) => (g.status === 'AVAILABLE' || g.status === 'IN_CART') && g.label === label);
-  const take = async (label: string) => {
-    const gift = liveGift(label);
-    if (!gift) return;
-    try {
-      // Quà trúng đã tự vào giỏ: chỉ mở giỏ.
-      if (gift.status !== 'IN_CART') await setWheelGiftInCart(coreHttp, gift.id, true, from.current);
-      router.push('/gio-hang');
-    } catch (e) {
-      fail(e);
-    }
-  };
   const act = async (m: WheelMission, a: { kind: string }) => {
     setNotice('');
     try {
@@ -256,7 +288,7 @@ export function EventWheelView({ slug: named }: { slug?: string }) {
   };
 
   const top = st.milestones[st.milestones.length - 1]?.at ?? 0;
-  const chest = me ? st.milestones.findIndex((m) => !m.opened && me.spins >= m.at) : -1;
+  const chest = me && !me.needsZalo ? st.milestones.findIndex((m) => !m.opened && me.spins >= m.at) : -1;
   const btn = wheelSpinButton({ ended, open: event.open, tickets: me?.tickets ?? 0, moreMissions });
   const pal = wheelFacePalette(event.themeKey);
   const subline = wheelSubline(event);
@@ -309,18 +341,8 @@ export function EventWheelView({ slug: named }: { slug?: string }) {
             <LoginRequired message={W.wheelCopy.guest(event)} returnTo={returnTo} />
           </div>
         )}
-        {me?.needsZalo && !me.needsPhone && (
-          <div className={card}>
-            <p className="text-sm text-[color:var(--color-text-primary)]">{W.wheelCopy.needZalo}</p>
-            {/* Đăng nhập Zalo trên web chờ Zalo duyệt ứng dụng (cờ auth.zalo_link_public): cờ tắt thì chỉ báo chữ. */}
-            {cfg.zaloLinkPublic === true && (
-              <button type="button" className={`${ui.btnPrimary} mt-3 w-full`} onClick={() => void startZaloLink(returnTo).catch(fail)}>
-                {W.wheelCopy.loginZalo}
-              </button>
-            )}
-          </div>
-        )}
-        {me?.needsPhone && (
+        {me?.needsZalo && <NeedZaloCard returnTo={returnTo} />}
+        {me?.needsPhone && !me.needsZalo && (
           <div className={card}>
             <p className="text-sm text-[color:var(--color-text-primary)]">{W.wheelCopy.needPhone(event)}</p>
             {cfg.phoneLinkEnabled === true && (
@@ -372,7 +394,7 @@ export function EventWheelView({ slug: named }: { slug?: string }) {
               )}
               <h3 id="wheel-win" className="font-display text-lg font-semibold text-[color:var(--color-text-primary)]">{win.label}</h3>
               <p className="mt-1 text-sm text-[color:var(--color-text-secondary)]">{win.line}</p>
-              <button type="button" autoFocus className={`${ui.btnPrimary} mt-4 w-full`} onClick={() => (win.type === 'PHYSICAL_GIFT' ? void take(win.label) : setWin(null))}>
+              <button type="button" autoFocus className={`${ui.btnPrimary} mt-4 w-full`} onClick={() => (win.type === 'PHYSICAL_GIFT' ? void take(liveGift(win.label)) : setWin(null))}>
                 {win.type !== 'PHYSICAL_GIFT' ? (me && me.tickets > 0 ? `Quay tiếp · còn ${me.tickets} lượt` : 'Quay tiếp') : winInCart ? W.wheelCopy.viewCart : 'Nhận quà ngay'}
               </button>
               <WinShare key={`s-${win.id}`} win={win} theme={theme} eventTitle={event.title} link={FX.wheelInviteUrl(slug, referralCode, undefined, win.id)} />
@@ -400,25 +422,8 @@ export function EventWheelView({ slug: named }: { slug?: string }) {
             )}
           </div>
         )}
-        {me && me.gifts.length > 0 && (
-          <div className={card}>
-            <h3 className={h3}>Túi quà của tôi</h3>
-            {me.gifts.map((g) => (
-              <div key={g.id} className={row}>
-                <span className="flex-1">
-                  {g.label}
-                  <small className={sub}>{g.sub}</small>
-                </span>
-                {g.live && (
-                  <button type="button" className={ui.btnPrimary} onClick={() => void take(g.label)}>
-                    {g.status === 'IN_CART' ? 'Xem giỏ' : 'Nhận quà ngay'}
-                  </button>
-                )}
-              </div>
-            ))}
-          </div>
-        )}
-        {me?.groups.map((g) => {
+        {me && me.gifts.length > 0 && <GiftBag gifts={me.gifts} onTake={(g) => void take(g)} />}
+        {!me?.needsZalo && me?.groups.map((g) => {
           const items = g.items.map((m) => {
             const a = W.missionNow(m, Date.now() - loadedAt.current);
             return (
@@ -445,7 +450,7 @@ export function EventWheelView({ slug: named }: { slug?: string }) {
             </div>
           );
         })}
-        {me && <EventQuestsPanel slug={slug} onTickets={() => void fetchWheel(coreHttp, slug).then(apply).catch(() => undefined)} />}
+        {me && !me.needsZalo && <EventQuestsPanel slug={slug} onTickets={() => void fetchWheel(coreHttp, slug).then(apply).catch(() => undefined)} />}
         {event.rules.length > 0 && (
           <details className={card}>
             <summary className={`${h3} flex min-h-11 items-center`}>Thể lệ</summary>

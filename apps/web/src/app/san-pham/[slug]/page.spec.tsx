@@ -22,7 +22,7 @@ const api = vi.hoisted(() => ({
   compare: null as unknown,
   purchased: [] as unknown[],
   refillPairs: {} as unknown,
-  categories: [] as unknown,
+  categoryProductsError: false,
   categoryProducts: [] as unknown[],
   catalogCalls: [] as Record<string, unknown>[],
 }));
@@ -68,8 +68,8 @@ vi.mock('@/lib/core-http-server', () => ({
       if (path === '/flash-sales/active') return api.flash;
       if (path === '/config/public') return api.config;
       if (path === '/catalog/refill-pairs') return api.refillPairs;
-      if (path === '/categories') return api.categories;
       if (path === '/products') {
+        if (api.categoryProductsError) throw new Error('API tạm lỗi');
         api.catalogCalls.push(opts?.query ?? {});
         return { data: api.categoryProducts, meta: { page: 1, limit: 12, total: api.categoryProducts.length } };
       }
@@ -180,7 +180,7 @@ beforeEach(() => {
   api.purchased = [];
   api.refillPairs = {};
   api.config = { freeshipThreshold: 199000, subscribeDiscountPct: 0.12 };
-  api.categories = [];
+  api.categoryProductsError = false;
   api.categoryProducts = [];
   api.catalogCalls = [];
 });
@@ -217,6 +217,21 @@ describe('/san-pham/[slug] — tên nhãn dẫn sang trang nhãn hàng (BUYERWEB
       expect(a.getAttribute('href')).toBe('/san-pham?brand=Xanh%20Vi%E1%BB%87t');
     }
   });
+
+  // Danh sách chung ẩn hàng của khu Thực phẩm và khu Hoa, nên `/san-pham?brand=` của hai nhãn này luôn ra 0 món.
+  it.each([
+    ['món Chợ Deli', { slug: 'cdl-tom-su', brand: 'Chợ Deli', sku: 'CDL-TOM-500' }, '/thuc-pham', '/thuc-pham'],
+    ['hoa La Vie Est Belle', { slug: 'lveb-bo-hong', brand: 'La Vie Est Belle', sku: 'LVEB-1' }, '/hoa-tuoi', '/hoa-tuoi'],
+    ['hàng Tubu', { slug: 'nuoc-giat', brand: 'Tubu Tree', sku: 'NG-1' }, '/san-pham?brand=Tubu%20Tree', '/san-pham?brand=Tubu+Tree'],
+  ])('%s: breadcrumb, nút thương hiệu và JSON-LD cùng về đích đúng khu', async (_ten, { slug, brand, sku }, href, ldPath) => {
+    api.product = { ...PRODUCT, slug, brand, variations: [{ ...PRODUCT.variations[0]!, sku }] };
+    const c = await mount();
+    const crumb = [...c.querySelectorAll<HTMLAnchorElement>('nav[aria-label="Đường dẫn"] a')].find((a) => a.textContent === brand)!;
+    const button = c.querySelector(`a[aria-label="Xem sản phẩm thương hiệu ${brand}"]`)!;
+    const trail = [...c.querySelectorAll('script[type="application/ld+json"]')].map((s) => JSON.parse(s.textContent!)).find((ld) => ld['@type'] === 'BreadcrumbList');
+    expect([crumb.getAttribute('href'), button.getAttribute('href'), trail.itemListElement[1].item]).toEqual([href, href, `https://tubutree.com${ldPath}`]);
+    if (!href.startsWith('/san-pham')) expect(c.innerHTML).not.toContain('/san-pham?brand=');
+  });
 });
 
 describe('/san-pham/[slug] — thông số nhanh & cách dùng trong thẻ Chi tiết sản phẩm (w27-03)', () => {
@@ -251,6 +266,16 @@ describe('/san-pham/[slug] — thông số nhanh & cách dùng trong thẻ Chi t
     expect(c.querySelector('[data-testid="pdp-origin-link"]')).toBeNull();
   });
 
+  it('gian Chợ Deli: hàng tẩy rửa không có huy hiệu "Thực phẩm tươi", món tươi vẫn có; cả hai giữ khung giao', async () => {
+    const promise = (c: HTMLElement) => c.querySelector('[data-testid="pdp-promise"]')?.textContent ?? null;
+    for (const [name, badge] of [['Nước Lau Sàn Light Hương Hoa 30 Lít/can (Thùng)', null], ['Tôm sú tươi 500g (Size 20-25c)', 'Thực phẩm tươi · Nay đặt, mai giao']] as const) {
+      api.product = { ...PRODUCT, brand: 'Chợ Deli', name, fulfilment: 'MERCHANT', fulfiller: { kind: 'MERCHANT', name: 'Chợ Deli (TP.HCM)', shippingFee: 30000, freeShipFrom: null }, variations: [{ ...PRODUCT.variations[0]!, sku: 'CDL-1' }] };
+      const c = await mount();
+      expect(promise(c), name).toBe(badge);
+      expect(cellOf(c, 'delivery')!.textContent, name).toContain('mai giao');
+    }
+  });
+
   it('chip xuất xứ đầu trang đã có (Pineboo): ô Đến từ ghi "Nhà máy Fuwa3e" nhưng không thêm lối bản đồ thứ hai', async () => {
     api.product = { ...PRODUCT, brand: 'Pineboo', name: 'Xịt tràm cho bé Pineboo 150ml' };
     const c = await mount();
@@ -268,6 +293,47 @@ describe('/san-pham/[slug] — thông số nhanh & cách dùng trong thẻ Chi t
     expect(c.querySelector('[data-testid="pdp-origin-map"]')).toBeNull();
     expect(c.querySelector('[data-testid="pdp-usage"]')).toBeNull();
     expect(c.querySelector('[data-pdp-block="origin"]')).toBeNull();
+  });
+});
+
+describe('/san-pham/[slug] — "TP.HCM" chỉ nói một lần, ở lịch giao', () => {
+  const hcmCount = (c: HTMLElement) => (c.textContent ?? '').match(/TP\.HCM/g)?.length ?? 0;
+  const deliveryCell = (c: HTMLElement) => c.querySelector<HTMLElement>('[data-testid="pdp-spec-delivery"]');
+  const variation = (sku: string, name: string) => ({ id: `v-${sku}`, sku, name, retailPrice: 90000, salePrice: null, stock: 5 });
+
+  it('Thực phẩm Chợ Deli: lịch giao nói "Chỉ giao TP.HCM", ô Khung giao chỉ nói giờ', async () => {
+    api.product = { ...PRODUCT, slug: 'ca-chua-bi', brand: 'Chodeli', name: 'Cà chua bi', fulfiller: { kind: 'TUBU', storefrontId: null, name: 'Tubu Tree' }, variations: [variation('CDL-cm1', 'Hộp 500 g')] };
+    const c = await mount();
+    expect(c.querySelector('[data-testid="zone-delivery-notes"]')?.textContent).toContain('Chỉ giao TP.HCM');
+    expect(deliveryCell(c)?.textContent).toContain('Nay đặt trước 21:00, mai giao');
+    expect(deliveryCell(c)?.textContent).not.toContain('TP.HCM');
+    expect(hcmCount(c)).toBe(1);
+  });
+
+  it('Hoa khi cờ khu Hoa TẮT: không có lịch giao, ô Khung giao vẫn nói "TP.HCM" để khách biết phạm vi giao', async () => {
+    api.product = { ...PRODUCT, slug: 'lveb-bo-hong-pastel', brand: 'La Vie Est Belle', name: 'Bó hồng pastel', fulfiller: { kind: 'MERCHANT', storefrontId: 'sf-hoa', name: 'La Vie Est Belle' }, variations: [variation('LVEB-1', 'Size M')] };
+    const c = await mount();
+    expect(c.querySelector('[data-testid="zone-delivery-notes"]')).toBeNull();
+    expect(deliveryCell(c)?.textContent).toContain('TP.HCM');
+    expect(hcmCount(c)).toBe(1);
+  });
+
+  it('Hoa La Vie Est Belle, cờ khu Hoa bật: lịch giao nói "Chỉ giao TP.HCM", ô Khung giao chỉ nói khung hoả tốc', async () => {
+    api.config = { freeshipThreshold: 199000, subscribeDiscountPct: 0.12, flowerZoneEnabled: true };
+    api.product = { ...PRODUCT, slug: 'lveb-bo-hong-pastel', brand: 'La Vie Est Belle', name: 'Bó hồng pastel', fulfiller: { kind: 'MERCHANT', storefrontId: 'sf-hoa', name: 'La Vie Est Belle' }, variations: [variation('LVEB-1', 'Size M')] };
+    const c = await mount();
+    expect(c.querySelector('[data-testid="zone-delivery-notes"]')?.textContent).toContain('Chỉ giao TP.HCM');
+    expect(deliveryCell(c)?.textContent).toContain('Hoả tốc từ 2 giờ, 08:00–20:00');
+    expect(deliveryCell(c)?.textContent).not.toContain('TP.HCM');
+    expect(hcmCount(c)).toBe(1);
+  });
+
+  it('gian Hoa tạm nghỉ: trang đã báo chưa nhận đơn nên không có lịch giao, không hứa hoả tốc', async () => {
+    api.product = { ...PRODUCT, slug: 'lveb-bo-hong-pastel', brand: 'La Vie Est Belle', name: 'Bó hồng pastel', fulfiller: { kind: 'UNAVAILABLE', reason: 'STORE_PAUSED', storefrontId: 'sf-hoa', name: 'La Vie Est Belle' }, variations: [variation('LVEB-1', 'Size M')] };
+    const c = await mount();
+    expect(c.textContent).toContain('tạm nghỉ');
+    expect(c.querySelector('[data-testid="zone-delivery-notes"]')).toBeNull();
+    expect(c.textContent).not.toMatch(/Hoả tốc/);
   });
 });
 
@@ -1354,22 +1420,18 @@ describe('/san-pham/[slug] — So với món tương tự', () => {
 
 describe('/san-pham/[slug] — khối Hỏi nhanh · Cùng danh mục · Bản Refill tiết kiệm (w30-04)', () => {
   const card = (id: string, name: string) => ({ id, slug: `sp-${id}`, brand: 'Khác', name, thumbnail: null, basePrice: 90000, salePrice: null, isFeatured: false, inStock: true });
-  const TREE = [
-    { id: 'c-nha', parentId: null, name: 'Nhà cửa', slug: 'nha-cua', image: null, sortOrder: 0, children: [
-      { id: 'c-goi', parentId: 'c-nha', name: 'Gội & xả', slug: 'goi-xa', image: null, sortOrder: 0, children: [] },
-    ] },
-  ];
+  // Đúng khuôn `categoryTrail` của GET /products/:slug (product-category-trail.race-spec.ts ở apps/api giữ khuôn này trên API thật).
+  const TRAIL = [{ id: 'c-nha', slug: 'nha-cua', name: 'Nhà cửa' }, { id: 'c-goi', slug: 'goi-xa', name: 'Gội & xả' }];
   const lds = (c: Element) => Array.from(c.querySelectorAll('script[type="application/ld+json"]')).map((el) => JSON.parse(el.textContent!));
 
   it('đủ dữ liệu: hỏi–đáp gập sẵn, vệt danh mục và món cùng danh mục, gói Refill — tất cả là liên kết thật trong HTML máy chủ, chỉ hiện từ md', async () => {
     api.product = {
       ...PRODUCT,
-      categoryIds: ['c-nha', 'c-goi'],
+      categoryTrail: TRAIL,
       ingredients: [{ name: 'Bồ kết', percentage: '5%' }, { name: 'Gừng' }],
       description: `${PRODUCT.description}<p>Hướng dẫn sử dụng: thoa lên tóc ướt, xả sạch.</p>`,
     };
     api.refillPairs = { p1: REFILL_PAIR };
-    api.categories = TREE;
     api.related = [card('r1', 'Cùng nhãn 1')];
     api.categoryProducts = [card('p1', 'Chính nó'), card('r1', 'Cùng nhãn 1'), card('k1', 'Dầu xả bưởi'), card('k2', 'Sữa tắm sả')];
     const c = await mount();
@@ -1391,7 +1453,7 @@ describe('/san-pham/[slug] — khối Hỏi nhanh · Cùng danh mục · Bản R
     expect(c.querySelector('[data-testid="pdp-usage"] p')!.textContent).toBe('Thoa lên tóc ướt, xả sạch.');
     // Cùng danh mục: danh mục sâu nhất, mỗi mục của vệt một liên kết; bỏ món đang xem và món đã ở dải Cùng thương hiệu.
     const trail = Array.from(hub.querySelectorAll<HTMLAnchorElement>('[data-testid="pdp-category-trail"] a')).map((a) => [a.textContent, a.getAttribute('href')]);
-    expect(trail).toEqual([['Nhà cửa', '/san-pham?category=c-nha'], ['Gội & xả', '/san-pham?category=c-goi']]);
+    expect(trail).toEqual([['Nhà cửa', '/danh-muc/nha-cua'], ['Gội & xả', '/danh-muc/goi-xa']]);
     expect(api.catalogCalls).toEqual([expect.objectContaining({ category: 'c-goi', sort: 'best_seller', page: 1 })]);
     const same = Array.from(hub.querySelectorAll<HTMLAnchorElement>('[data-testid="pdp-same-category"] ul a')).map((a) => [a.textContent, a.getAttribute('href')]);
     expect(same).toEqual([['Dầu xả bưởi', '/san-pham/sp-k1'], ['Sữa tắm sả', '/san-pham/sp-k2']]);
@@ -1414,8 +1476,7 @@ describe('/san-pham/[slug] — khối Hỏi nhanh · Cùng danh mục · Bản R
   });
 
   it('không danh mục, không thành phần, không cách dùng, chưa ghép Refill: không có khối, không FAQPage, một BreadcrumbList', async () => {
-    api.product = { ...PRODUCT, categoryIds: ['da-xoa'] };
-    api.categories = TREE;
+    api.product = { ...PRODUCT };
     const c = await mount();
     expect(c.querySelector('[data-testid="pdp-link-hub"]')).toBeNull();
     expect(api.catalogCalls).toEqual([]);
@@ -1424,8 +1485,7 @@ describe('/san-pham/[slug] — khối Hỏi nhanh · Cùng danh mục · Bản R
   });
 
   it('có danh mục mà chưa có món nào khác: vẫn có vệt danh mục (liên kết sang trang danh mục), không có danh sách món', async () => {
-    api.product = { ...PRODUCT, categoryIds: ['c-nha'] };
-    api.categories = TREE;
+    api.product = { ...PRODUCT, categoryTrail: TRAIL.slice(0, 1) };
     api.categoryProducts = [card('p1', 'Chính nó')];
     const c = await mount();
     const hub = c.querySelector('[data-testid="pdp-link-hub"]')!;
@@ -1555,14 +1615,13 @@ describe('/san-pham/[slug] — khối Hỏi nhanh · Cùng danh mục · Bản R
     expect(c.querySelector('[data-testid="pdp-faq-ingredients"]')).not.toBeNull();
   });
 
-  it('API danh mục lỗi: trang vẫn dựng, khối chỉ còn phần có dữ liệu', async () => {
-    api.product = { ...PRODUCT, categoryIds: ['c-nha'], ingredients: [{ name: 'Bồ kết' }] };
-    api.categories = Promise.reject(new Error('API tạm lỗi'));
-    (api.categories as Promise<unknown>).catch(() => undefined);
+  it('danh sách món của nhóm lỗi: trang vẫn dựng, khối còn vệt danh mục', async () => {
+    api.product = { ...PRODUCT, categoryTrail: TRAIL };
+    api.categoryProductsError = true;
     const c = await mount();
     expect(c.querySelector('h1')!.textContent).toBe('Dầu gội bồ kết');
-    const hub = c.querySelector('[data-testid="pdp-link-hub"]')!;
-    expect(hub.querySelector('[data-testid="pdp-faq-ingredients"]')).not.toBeNull();
-    expect(hub.querySelector('[data-testid="pdp-same-category"]')).toBeNull();
+    const same = c.querySelector('[data-testid="pdp-same-category"]')!;
+    expect(Array.from(same.querySelectorAll('[data-testid="pdp-category-trail"] a')).map((a) => a.textContent)).toEqual(['Nhà cửa', 'Gội & xả']);
+    expect(same.querySelector('ul')).toBeNull();
   });
 });

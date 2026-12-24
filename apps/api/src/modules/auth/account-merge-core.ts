@@ -400,13 +400,25 @@ export async function moveAccountRows(tx: Tx, gid: string, tid: string): Promise
     ]);
     if (treesPlanted === 0 && trees === 0 && plots === 0 && guestProfile) {
       await tx.gameProfile.delete({ where: { userId: tid } });
-      // Vé giữ chuỗi khách đã mua bằng giọt của hồ sơ đích đi theo sang hồ sơ khách, không mất.
+      // Vé giữ chuỗi khách đã mua bằng giọt và lượt quay tặng (thưởng giới thiệu) của hồ sơ đích đi theo sang hồ sơ khách, không mất.
       await tx.gameProfile.update({
         where: { userId: gid },
-        data: { totalSeeds: { increment: targetProfile.totalSeeds }, streakFreezes: { increment: targetProfile.streakFreezes } },
+        data: {
+          totalSeeds: { increment: targetProfile.totalSeeds },
+          streakFreezes: { increment: targetProfile.streakFreezes },
+          bonusSpins: { increment: targetProfile.bonusSpins },
+        },
       });
       targetPlays = false;
     }
+  }
+  if (targetPlays) {
+    // Hồ sơ khách ở lại khách (đích đã chơi), nhưng lượt quay tặng là của người: dồn sang đích rồi xoá ở khách để không quay được hai lần.
+    await tx.$executeRaw`
+      UPDATE "game_profiles" t SET "bonusSpins" = t."bonusSpins" + g."bonusSpins"
+        FROM "game_profiles" g
+       WHERE t."userId" = ${tid} AND g."userId" = ${gid} AND g."bonusSpins" > 0`;
+    await tx.$executeRaw`UPDATE "game_profiles" SET "bonusSpins" = 0 WHERE "userId" = ${gid} AND "bonusSpins" > 0`;
   }
   if (!targetPlays) {
     await tx.gameProfile.updateMany({ where: { userId: gid }, data: { userId: tid } });

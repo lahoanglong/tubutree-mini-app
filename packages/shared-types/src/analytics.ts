@@ -74,6 +74,7 @@ export const CLIENT_EVENT_NAMES = [
   'campaign_landing_view',
   'noel_action',
   'gift_open',
+  'guest_cart_reminder',
 ] as const;
 
 /**
@@ -105,6 +106,14 @@ export type CheckoutAddressSwitchFrom = (typeof CHECKOUT_ADDRESS_SWITCH_FROM)[nu
  */
 export const SCAN_FUNNEL_STEPS = ['view', 'form', 'camera', 'manual', 'decoded'] as const;
 export type ScanFunnelStep = (typeof SCAN_FUNNEL_STEPS)[number];
+
+/**
+ * Bước mua tiếp sau khi quét, cùng sự kiện `scan_funnel` với các bước trên. Chỉ web, khách chưa đăng nhập, kệ sau cờ `loyalty.scan_shop_shelf_enabled`.
+ * shelf = kệ có món hiện ra; add = thêm được một món từ kệ vào giỏ; order = đặt đơn trong cùng tab đã có `add` (đơn có thể không còn món của kệ).
+ * Khách nghỉ quá 30 phút giữa hai bước thì `sessionId` đổi, nối theo `anonymousId`; bảng theo ngày tính mỗi bước vào ngày nó xảy ra.
+ * Chỉ có kiểu, không có mảng giá trị: gói này nằm trọn trong JS khởi động của web và gói Mini App.
+ */
+export type ScanShopStep = 'shelf' | 'add' | 'order';
 
 export type ClientEventName = (typeof CLIENT_EVENT_NAMES)[number];
 
@@ -260,6 +269,8 @@ export interface PurchaseEventProps {
   /** Hiệu quả chiến dịch (admin Chiến dịch): khách chạm banner ở Trang chủ/Ưu đãi, hoặc mở trang chiến dịch. Chỉ id chiến dịch, không mang thông tin khách. */
   campaign_banner_click: { campaignId: string };
   campaign_landing_view: { campaignId: string };
+  /** Dòng nhắc giỏ của khách chưa đăng nhập ở Trang chủ web: hiện (một lần mỗi phiên), mở giỏ, ẩn, đặt hàng không đăng nhập sau khi đã thấy. Không mang món hay số tiền. */
+  guest_cart_reminder: { action: 'shown' | 'open' | 'dismiss' | 'ordered' };
 }
 export type PurchaseEventName = keyof PurchaseEventProps;
 

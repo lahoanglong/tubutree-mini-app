@@ -37,9 +37,11 @@ export default function GuideArticlePage() {
   const navigate = useNavigate();
   const share = useShareWithFallback();
   const [saved, setSaved] = useState(false);
-  useEffect(() => setSaved(isReadLater(slug, browserStorage())), [slug]);
   const q = useQuery({ ...articleQuery(coreHttp, slug), staleTime: STALE_MS });
   const a = q.data;
+  // Mở bằng slug cũ của bài đã gộp thì API trả bài đích: phần lưu đọc sau theo slug của bài đang hiện.
+  const shownSlug = a?.slug ?? slug;
+  useEffect(() => setSaved(isReadLater(shownSlug, browserStorage())), [shownSlug]);
   const nodes = useMemo(() => (a ? parseArticleHtml(a.bodyHtml) : []), [a]);
   const tokenSlugs = useMemo(() => productTokenSlugs(nodes), [nodes]);
   const productsQ = useQuery({ ...articleProductsQuery(coreHttp, tokenSlugs), enabled: tokenSlugs.length > 0, staleTime: 60_000 });
@@ -96,6 +98,7 @@ export default function GuideArticlePage() {
   const shopProducts = articleShopProducts(isSuggested ? (a.suggestedProducts ?? []) : a.products, tokenSlugs);
   const dateLine = fillCopy('guide.updated', { date: formatDate(a.updatedAt) });
   const bylineLine = a.bylineName ? `${a.bylineName} · ${dateLine}` : dateLine;
+  const onOpenProduct = (p: ProductCardData) => trackContent({ kind: 'PRODUCT_TAP', contentType: 'ARTICLE', contentId: a.slug, productId: p.id });
   const onSave = () => {
     haptic('light');
     setSaved(toggleReadLater({ slug: a.slug, title: a.title }, Date.now(), browserStorage()).some((e) => e.slug === a.slug));
@@ -127,7 +130,7 @@ export default function GuideArticlePage() {
             </Text>
           )}
         </div>
-        <MiniArticleBody nodes={nodes} products={products} onOpenPath={(path) => navigate(path)} />
+        <MiniArticleBody nodes={nodes} products={products} onOpenPath={(path) => navigate(path)} onOpenProduct={onOpenProduct} />
         {faq.length > 0 && (
           <section className="tubu-guide-section" aria-labelledby="guide-faq-title">
             <SectionHeader id="guide-faq-title" title={fillCopy('guide.faqTitle')} />
@@ -153,7 +156,7 @@ export default function GuideArticlePage() {
             <SectionHeader id="guide-shop-title" title={shopTitle} action={{ label: fillCopy('guide.seeProducts'), to: '/browse' }} />
             <div className="tubu-guide-shop">
               {shopProducts.map((p) => (
-                <ProductCard key={p.slug} product={p} variant="line" showWishlist={false} listSource="guide_article" />
+                <ProductCard key={p.slug} product={p} variant="line" showWishlist={false} listSource="guide_article" onOpen={() => onOpenProduct(p)} />
               ))}
             </div>
           </section>

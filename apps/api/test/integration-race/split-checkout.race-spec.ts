@@ -181,7 +181,7 @@ describe('Checkout tách đơn theo nơi giao dưới tải song song (real Post
     try {
       results = await Promise.allSettled(
         Array.from({ length: 4 }, () =>
-          checkout.placeOrder(u.id, { addressId: addr.id, paymentMethod: 'COD' } as never, key),
+          checkout.placeOrder(u.id, { addressId: addr.id, paymentMethod: 'COD', firstTouch: { source: 'shopee', campaign: 'noel' } } as never, key),
         ),
       );
     } finally {
@@ -216,6 +216,10 @@ describe('Checkout tách đơn theo nơi giao dưới tải song song (real Post
     expect(new Set(orders.map((o) => o.checkoutGroup))).toEqual(new Set([tubuOrder!.code]));
     expect(tubuOrder!.idempotencyKey).toBe(key);
     expect(shopOrder!.idempotencyKey).toBeNull();
+    // Mọi kiện của một lần đặt mang cùng nguồn, cùng giờ chạm.
+    const touch = { firstTouchSource: 'shopee', firstTouchCampaign: 'noel', firstTouchAt: tubuOrder!.firstTouchAt };
+    expect(tubuOrder!.firstTouchAt).toBeInstanceOf(Date);
+    for (const o of orders) expect(o).toMatchObject(touch);
     const returned = new Set(s.fulfilled.map((r) => (r.value as { id: string }).id));
     expect(returned).toEqual(new Set([tubuOrder!.id]));
 

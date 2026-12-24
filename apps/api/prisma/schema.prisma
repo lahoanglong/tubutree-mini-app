@@ -322,6 +322,7 @@ model User {
   cashbackClicks          CashbackClick[]
   cashbackTxns            CashbackTransaction[]
   dealerApplications      DealerApplication[]
+  b2bInquiries            B2bInquiry[]
   dealerTemplates         DealerOrderTemplate[]
   gameProfile             GameProfile?
   gameWaterEvents         GameWaterEvent[]
@@ -1015,6 +1016,7 @@ model Variation {
   pancakeLinks       MerchantPancakeLink[]
   restockAlerts      RestockAlert[]
   restockAlertRounds RestockAlertRound[]
+  restockGuestAlerts RestockGuestAlert[]
   ecoFacts           ProductEcoFact[]
 
   @@index([productId])
@@ -1431,6 +1433,11 @@ model Order {
   /// Nội dung Cẩm nang khách chạm gần nhất (trong 7 ngày) trước khi đặt: bài viết hoặc video. Đóng dấu lúc tạo đơn, kể cả đơn khách vãng lai; không bao giờ đổi.
   contentSourceType       ContentType?
   contentSourceId         String?
+  /// Khách đến từ đâu, chụp lúc đặt (common/attribution.ts orderFirstTouchColumns): nguồn của tài khoản, chưa có thì lần chạm đầu trình duyệt gửi kèm.
+  /// Mọi kiện cùng lần đặt cùng giá trị. Null = không rõ, đơn đặt trước khi có cột, hoặc đơn không qua checkout (định kỳ, đại lý, CTV lên hộ).
+  firstTouchSource        String?
+  firstTouchCampaign      String?
+  firstTouchAt            DateTime?
   items                   OrderItem[]
   commissions             Commission[]
   paymentAttempts         PaymentAttempt[]
@@ -1482,6 +1489,8 @@ model Order {
   @@index([placedForCustomer, createdAt])
   // Màn "Cẩm nang › Hiệu quả" cộng đơn và doanh thu theo nội dung.
   @@index([contentSourceType, contentSourceId])
+  // Lọc đơn admin theo nguồn khách, kèm sắp xếp createdAt.
+  @@index([firstTouchSource, createdAt])
   @@index([guestPhone])
   /// Cầu MSS đọc đơn: đơn CTV lên hộ tra theo SĐT khách cuối.
   @@index([endCustomerKey])
@@ -2493,6 +2502,33 @@ model DealerApplication {
   @@map("dealer_applications")
 }
 
+/// Yêu cầu báo giá quà tặng doanh nghiệp (trang Quà tặng doanh nghiệp). Khách có thể chưa đăng nhập: `userId` null.
+/// `discountPct` là mức chiết khấu theo bảng `b2b.gifting_tiers` lúc gửi, để nhân viên báo đúng mức khách đã thấy.
+/// `clientKey` (khoá chống gửi đúp do máy khách sinh, mỗi lần mở biểu mẫu một khoá): gửi lại cùng khoá trả về đúng dòng cũ.
+model B2bInquiry {
+  id          String    @id @default(cuid())
+  clientKey   String    @unique
+  companyName String
+  phone       String
+  quantity    Int
+  kind        String?
+  discountPct Int
+  status      String    @default("NEW")
+  source      String
+  userId      String?
+  user        User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+  handledById String?
+  handledAt   DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([status, createdAt])
+  @@index([phone, createdAt])
+  @@index([createdAt])
+  @@index([userId])
+  @@map("b2b_inquiries")
+}
+
 model DealerTier {
   id             String  @id
   name           String
@@ -2632,6 +2668,7 @@ model GameProfile {
   brokenStreakAt     DateTime? // thời điểm mất chuỗi (cửa sổ hồi sinh 48h tính từ đây)
   lastStreakRepairAt DateTime? // lần hồi sinh gần nhất (cooldown 30 ngày)
   lastStreakFreezeAt DateTime? // lần điểm danh gần nhất phải dùng vé giữ lửa (ngày lỡ không phải ngày điểm danh thật)
+  bonusSpins         Int       @default(0) // lượt quay tặng (thưởng giới thiệu): quay dùng trước, không trừ Điểm Xanh
 
   @@map("game_profiles")
 }
@@ -3927,6 +3964,37 @@ model RestockAlertRound {
   @@map("restock_alert_rounds")
 }
 
+/// Khách chưa đăng nhập để lại số điện thoại ở món hết hàng (cờ catalog.restock_guest_enabled). Không gắn IP, thiết bị hay tên. Dòng bị xoá khi
+/// chuyển thành `restock_alerts` của tài khoản đã xác minh đúng số, khi xoá tài khoản mang số đó, hoặc sau 90 ngày (RestockGuestCron).
+model RestockGuestAlert {
+  id             String    @id @default(cuid())
+  /// Dạng 0xxxxxxxxx như users.phone.
+  phone          String
+  variationId    String
+  /// Bản câu đồng ý khách đã thấy lúc gửi số.
+  consentVersion String
+  createdAt      DateTime  @default(now())
+  /// Lúc cron thấy hàng về lần đầu sau khi để lại số; NULL = còn chờ. Có mốc thì không cộng vào Kế hoạch nhập hàng nữa.
+  restockedAt    DateTime?
+  variation      Variation @relation(fields: [variationId], references: [id], onDelete: Cascade)
+
+  @@unique([phone, variationId])
+  @@index([variationId, id])
+  @@index([createdAt])
+  @@map("restock_guest_alerts")
+}
+
+/// Số lượt gửi số điện thoại trong một ngày giờ Việt Nam theo IP hoặc thiết bị (khoá là HMAC, không lưu giá trị thô). Giữ hai ngày.
+model RestockGuestCounter {
+  key    String
+  dayKey DateTime @db.Date
+  count  Int      @default(0)
+
+  @@id([key, dayKey])
+  @@index([dayKey])
+  @@map("restock_guest_counters")
+}
+
 /// Trần tin chủ động ngoài app (cờ notify.proactive_cap_enabled): số tin PROACTIVE đã xếp kênh ngoài app cho khách trong một ngày giờ
 /// Việt Nam (ngày tin tới tay khách, sau giờ yên tĩnh). Tăng bằng UPSERT có điều kiện `count < trần` dưới khoá advisory theo khách.
 model NotificationProactiveCounter {
@@ -4041,7 +4109,7 @@ model ArticleTopic {
 
 /// Bài "Cẩm nang" của web (/cam-nang/<slug>): bài SEO mới viết thẳng trên tubutree.com thay vì blog WordPress. Admin soạn ở /admin/cam-nang.
 /// `bodyHtml` đã qua `sanitizeArticleHtml` (shared-types) lúc lưu; bài PUBLISHED đã qua bộ lọc 2 mức (`articleClaimReport`): không còn chữ CHẶN, và mọi chữ CẢNH BÁO nằm trong `warnAck`.
-/// Bài DRAFT trả 404 ở API công khai và không vào sitemap.
+/// Bài DRAFT, và bài hẹn giờ chưa tới mốc, trả 404 ở API công khai và không vào sitemap.
 model Article {
   id               String        @id @default(cuid())
   slug             String        @unique @db.VarChar(120)
@@ -4072,7 +4140,9 @@ model Article {
   /// Từ cảnh báo mà người duyệt đã xác nhận lúc đăng; sửa bài đang đăng mà có từ mới ngoài danh sách này thì phải đăng lại.
   warnAck          String[]      @default([])
   status           ArticleStatus @default(DRAFT)
-  /// Lần đăng đầu; đặt khi chuyển sang PUBLISHED lần đầu và giữ nguyên khi sửa (ngày đăng trên trang). Script chuyển bài có thể đặt ngày gốc.
+  /// Đăng theo lịch: PUBLISHED nhưng chưa hiện công khai cho tới mốc này (`publicArticleWhere`). Bài chưa PUBLISHED luôn để trống.
+  scheduledAt      DateTime?
+  /// Lần đăng đầu; đặt khi chuyển sang PUBLISHED lần đầu và giữ nguyên khi sửa (ngày đăng trên trang). Bài hẹn giờ: bằng `scheduledAt`. Script chuyển bài có thể đặt ngày gốc.
   publishedAt      DateTime?
   /// Lần sửa nội dung khách đọc được (tiêu đề, mô tả, ảnh, thân, sản phẩm): "Cập nhật" trên trang, `dateModified` của JSON-LD, `lastmod` của sitemap.
   contentUpdatedAt DateTime      @default(now())
@@ -4082,10 +4152,81 @@ model Article {
   updatedAt        DateTime      @updatedAt
   videos           ShortVideo[]
   comments         ArticleComment[]
+  /// Ẩn khỏi Google (bài vẫn đọc được): thẻ robots noindex, không canonical, không vào sitemap và JSON-LD danh sách. NULL nghĩa như false.
+  noindex          Boolean?      @default(false)
+  redirectsIn      ArticleRedirect[]
+  ideas            ArticleIdea[]
 
   @@index([status, publishedAt])
+  @@index([status, scheduledAt])
   @@index([topicId])
   @@map("articles")
+}
+
+/// Slug cũ của Cẩm nang dẫn sang bài khác (gộp bài, đổi slug bài đã đăng). Đích là id bài nên đổi slug đích hay gộp tiếp không tạo chuỗi nhiều bước.
+/// Chỉ có hiệu lực khi bài đích đang PUBLISHED và không bài nào đang đăng dùng `fromSlug`.
+model ArticleRedirect {
+  id          String   @id @default(cuid())
+  fromSlug    String   @unique @db.VarChar(120)
+  articleId   String
+  article     Article  @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  /// Bài từng dùng `fromSlug`; giữ nguyên qua các lần gộp để đăng lại bài đó thì mọi slug cũ của nó quay về. Không FK: bài bị xoá thì cột này thôi có nghĩa.
+  ownerId     String?
+  createdById String?
+  createdAt   DateTime @default(now())
+
+  @@index([articleId])
+  @@index([ownerId])
+  @@map("article_redirects")
+}
+
+enum ArticleIdeaStatus {
+  IDEA
+  APPROVED
+  /// Đã gắn bài (`articleId`). "Đã đăng" không lưu ở đây: suy ra từ trạng thái của bài gắn kèm nên gỡ bài là tự về "đang viết".
+  WRITING
+  DROPPED
+}
+
+enum ArticleIdeaSource {
+  ZERO_RESULT
+  POPULAR_SEARCH
+  LEGACY_BLOG
+  DRAFT_DOC
+  EDITORIAL
+  MANUAL
+}
+
+/// Hàng đợi chủ đề bài Cẩm nang (admin /admin/cam-nang, tab "Ý tưởng"). Cụm khách gõ chỉ vào bảng này sau khi qua bộ lọc số điện thoại, email
+/// (`isSafeIdeaTerm`); cụm bị lọc không lưu ở đâu cả.
+model ArticleIdea {
+  id          String              @id @default(cuid())
+  keyword     String              @db.VarChar(100)
+  /// `ideaKey(keyword)`: gấp dấu, bỏ chữ đệm, xếp thứ tự chữ. Duy nhất nên nạp lại không sinh dòng trùng.
+  dedupeKey   String              @unique @db.VarChar(120)
+  /// Các cách viết khác đã gộp vào ý tưởng này.
+  aliases     String[]            @default([])
+  /// Khoá của `ARTICLE_IDEA_CLUSTERS` (mã API).
+  cluster     String              @db.VarChar(24)
+  sources     ArticleIdeaSource[] @default([])
+  /// Tối đa 4, chép sang bài khi bắt đầu viết.
+  productIds  String[]            @default([])
+  status      ArticleIdeaStatus   @default(IDEA)
+  pinned      Boolean             @default(false)
+  /// Số lượt tìm của lần nạp gần nhất (không cộng dồn) và lúc nạp.
+  searchCount Int                 @default(0)
+  searchedAt  DateTime?
+  articleId   String?
+  article     Article?            @relation(fields: [articleId], references: [id], onDelete: SetNull)
+  createdById String?
+  decidedById String?
+  decidedAt   DateTime?
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+
+  @@index([status, pinned, searchCount])
+  @@index([articleId])
+  @@map("article_ideas")
 }
 
 enum ArticleCommentStatus {
@@ -4156,6 +4297,43 @@ model ArticleCommentReport {
   @@unique([commentId, userId])
   @@index([userId])
   @@map("article_comment_reports")
+}
+
+/// Địa điểm biên tập, chèn vào bài Cẩm nang bằng thẻ `{{place:<slug>}}` (cờ articles.places_enabled, mặc định TẮT).
+/// Mọi cột nội dung có nguồn BIÊN TẬP: người của Tubu viết hoặc tự kiểm (`PLACE_FIELD_SOURCE` ở shared-types). Dữ liệu HIỂN THỊ TRỰC TIẾP của Google
+/// (điểm sao, lượt đánh giá, lời đánh giá, đang mở cửa) không được có cột ở đây.
+model Place {
+  id            String    @id @default(cuid())
+  slug          String    @unique @db.VarChar(80)
+  /// Biên tập.
+  name          String    @db.VarChar(120)
+  /// Biên tập: khu vực viết cho khách đọc (vd "Phường 1, Đà Lạt").
+  area          String    @db.VarChar(120)
+  /// Biên tập: loại địa điểm (vd "Chợ nông sản").
+  kind          String    @db.VarChar(60)
+  /// Biên tập nhập tay, tuỳ chọn: chỉ là mã để nút mở đúng địa điểm trên Google Maps.
+  googlePlaceId String?   @db.VarChar(255)
+  /// Biên tập: ghi chú của Tubu.
+  note          String    @db.VarChar(600)
+  /// Biên tập: ảnh Tubu tự chụp (link https, không nhận máy chủ ảnh của Google).
+  photoUrl      String?   @db.VarChar(2000)
+  /// Biên tập: giờ mở cửa Tubu tự kiểm.
+  openingHours  String?   @db.VarChar(160)
+  checkedById   String?
+  /// Null là chưa kiểm lần nào: không hiện với khách.
+  checkedAt     DateTime?
+  /// Quá mốc này thì khách thấy ngày kiểm gần nhất và địa điểm vào danh sách cần kiểm lại.
+  expiresAt     DateTime?
+  /// Xoá mềm: giữ chỗ slug để thẻ cũ trong bài không trỏ sang địa điểm khác.
+  deletedAt     DateTime?
+  createdById   String?
+  updatedById   String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([deletedAt, expiresAt])
+  @@index([deletedAt, updatedAt])
+  @@map("places")
 }
 
 enum ShortVideoStatus {
@@ -5866,4 +6044,41 @@ model ZaloOaFollower {
 
   @@index([oaUserId])
   @@map("zalo_oa_followers")
+}
+
+/// Một lần nhập số liệu tìm kiếm Google cho một kỳ. Nhập lại cùng loại và cùng kỳ thì thay dòng cũ.
+model SearchStatImport {
+  id           String       @id @default(cuid())
+  /// PAGE hoặc QUERY (`SearchStatKind`). Để chữ thay vì enum: nguồn sau này thêm cách chia mà không phải đổi bảng.
+  kind         String       @db.VarChar(16)
+  fromDate     DateTime     @db.Date
+  toDate       DateTime     @db.Date
+  /// Nơi lấy số: CSV (tệp admin tải lên).
+  source       String       @db.VarChar(16)
+  /// Nguồn có thể đã cắt bớt dòng: trang vắng mặt là chưa biết, không phải 0.
+  truncated    Boolean      @default(false)
+  importedById String?
+  importedAt   DateTime     @default(now())
+  rows         SearchStat[]
+
+  @@unique([kind, toDate, fromDate])
+  @@map("search_stat_imports")
+}
+
+/// Số liệu một trang hoặc một truy vấn trong kỳ của `SearchStatImport`.
+model SearchStat {
+  importId    String
+  import      SearchStatImport @relation(fields: [importId], references: [id], onDelete: Cascade)
+  /// "/cam-nang/x" với tubutree.com, "blog.tubutree.com/…" với tên miền con; rỗng khi không chia theo trang.
+  page        String           @default("") @db.VarChar(400)
+  /// Rỗng khi không chia theo truy vấn.
+  query       String           @default("") @db.VarChar(200)
+  impressions Int
+  clicks      Int
+  /// clicks / impressions, từ 0 đến 1; tính lại sau khi gộp địa chỉ, không lấy số làm tròn của Google.
+  ctr         Float
+  position    Float
+
+  @@id([importId, page, query])
+  @@map("search_stats")
 }

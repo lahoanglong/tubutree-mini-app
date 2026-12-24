@@ -548,6 +548,20 @@ describe('WasteGiftRedemptionsService.cancel', () => {
 describe('WasteGiftRedemptionsService.queue', () => {
   const user = { id: 'u1', fullName: 'Nguyễn Văn An', phone: '0987654321' };
 
+  it('chờ trao xếp hạn gần nhất trước; đã trao và đã huỷ xếp mới nhất trước, để lượt vừa làm không rơi khỏi 200 dòng', async () => {
+    h.setRole('ADMIN');
+    h.prisma.wasteGiftRedemption.findMany.mockResolvedValue([]);
+    const orderOf = async (q: Parameters<typeof h.svc.queue>[1]) => {
+      await h.svc.queue('s1', q);
+      return h.prisma.wasteGiftRedemption.findMany.mock.lastCall![0].orderBy;
+    };
+    const byDeadline = [{ claimExpiresAt: 'asc' }, { createdAt: 'asc' }];
+    expect(await orderOf({})).toEqual(byDeadline);
+    expect(await orderOf({ overdue: true, status: 'FULFILLED' })).toEqual(byDeadline);
+    expect(await orderOf({ status: 'FULFILLED' })).toEqual([{ fulfilledAt: { sort: 'desc', nulls: 'last' } }, { createdAt: 'desc' }]);
+    expect(await orderOf({ status: 'CANCELLED' })).toEqual([{ cancelledAt: { sort: 'desc', nulls: 'last' } }, { createdAt: 'desc' }]);
+  });
+
   it('STAFF sees masked name and phone, the last two code characters, no code and no userId, and the overdue flag', async () => {
     h.setRole('STAFF');
     h.prisma.wasteGiftRedemption.findMany.mockResolvedValue([{ ...ready, claimExpiresAt: new Date(Date.now() - 86_400_000), user }]);

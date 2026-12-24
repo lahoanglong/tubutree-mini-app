@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect, useRef } from 'react';
 import type { CategoryNode } from '@tubutree/app-core/browse/category-tree';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { Chip } from '@/components/mini/chip';
@@ -21,8 +22,21 @@ export function CategoryChipRow({ parent, chips, activeId, onSelect }: CategoryC
   const pick = (id: string) => {
     if (id !== activeId) onSelect(id);
   };
+  const rowRef = useRef<HTMLDivElement>(null);
+  // Đổi danh mục là sang trang khác nên hàng chip dựng lại từ đầu. Trượt riêng hàng này: scrollIntoView kéo cả trang khi khách bấm Quay lại.
+  useEffect(() => {
+    const row = rowRef.current;
+    const chip = row?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (row && chip) row.scrollLeft = Math.max(0, chip.offsetLeft - row.offsetLeft - (row.clientWidth - chip.offsetWidth) / 2);
+  }, [activeId]);
   return (
-    <div role="group" aria-label={fillCopy('browse.chipsLabel')} className="scroll-x tubu-bleed px-4 md:px-0 lg:hidden" style={{ gap: 8, paddingTop: 6, paddingBottom: 6 }}>
+    <div
+      ref={rowRef}
+      role="group"
+      aria-label={fillCopy('browse.chipsLabel')}
+      className="scroll-x tubu-bleed px-4 md:px-0 lg:hidden"
+      style={{ gap: 8, paddingTop: 6, paddingBottom: 6 }}
+    >
       <Chip selected={activeId === parent.id} onPress={() => pick(parent.id)}>
         {fillCopy('browse.all')}
       </Chip>

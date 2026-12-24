@@ -1,14 +1,14 @@
 import type { Metadata } from 'next';
-import { redirect } from 'next/navigation';
+import { permanentRedirect, redirect } from 'next/navigation';
 import { fetchBrands, fetchCatalog, fetchCategories } from '@tubutree/app-core/api/catalog';
 import { fetchBestSellers } from '@tubutree/app-core/api/browse';
 import { EMPTY_DISCOVER, fetchDiscover } from '@tubutree/app-core/browse/discover';
 import { canonicalBrandName } from '@tubutree/app-core/brand-origins';
-import { categoryTrail } from '@tubutree/app-core/browse/category-tree';
+import { categoryTrail, findCategory } from '@tubutree/app-core/browse/category-tree';
 import { shelf } from '@tubutree/app-core/merch/shelves';
 import { fetchRefillLanding } from '@tubutree/app-core/refill/refill-landing';
 import BrowseView, { type BrowseInitial } from '@/components/catalog/browse-view';
-import { firstParam, parsePage } from '@/lib/catalog-filter';
+import { firstParam, parsePage, toSearchParams, type PageSearchParams } from '@/lib/catalog-filter';
 import { createServerHttp } from '@/lib/core-http-server';
 import { seoClaimOptions } from '@/lib/seo-claim';
 import { refillEntryOf } from '@/lib/refill-entry';
@@ -16,23 +16,15 @@ import { BROWSE_INDEX_MAX_PAGE, browseBreadcrumb, browseMetadata, browseNoindex 
 import { browseText } from '@/lib/browse-text';
 import { jsonLdScript, type SeoClaimOptions } from '@/lib/product-seo';
 import { browseCollectionJsonLd, withBrowseSocial } from '@/lib/seo/browse-structured-data';
-import { BROWSE_PATH, PAGE_LIMIT, appendForeignParams, isBrowseHub, isBrowseRoot, isKeywordOnly, parseSearchState, serializeSearchState, toCatalogQuery, type SearchState } from '@/lib/search-state';
+import { isCategorySlug } from '@/lib/category-path';
+import {
+  PAGE_LIMIT, appendForeignParams, browseUrl, categoryOnlyId, isBrowseHub, isBrowseRoot, isKeywordOnly, parseSearchState, serializeSearchState, toCatalogQuery,
+  type CategorySlugOf, type SearchState,
+} from '@/lib/search-state';
 import { PAGE_WIDE } from '@/lib/page-frame';
 import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
 
 export const revalidate = 300;
-
-type BrowseSearchParams = Promise<Record<string, string | string[] | undefined>>;
-
-/** Next đưa tham số lặp vào searchParams dưới dạng mảng; lấy giá trị đầu của mỗi khoá, như useSearchParams().get. */
-function toParams(sp: Record<string, string | string[] | undefined>): URLSearchParams {
-  const params = new URLSearchParams();
-  for (const [key, value] of Object.entries(sp)) {
-    const v = firstParam(value);
-    if (v !== undefined) params.set(key, v);
-  }
-  return params;
-}
 
 // Mỗi từ khoá và mỗi cách lọc/sắp xếp là một URL riêng: không để công cụ tìm kiếm lập chỉ mục vô số trang kết quả
 // (cùng sản phẩm với danh mục gốc, chỉ khác lối vào). Nhãn, danh mục (đứng một mình, có thật) và số trang thì mỗi biến thể có tiêu đề + canonical
@@ -61,7 +53,7 @@ function browseMetaFor(
     // Danh mục không có trong cây (id bịa) → noindex, như nhãn lạ.
     const node = categoryTrail(categories, categoryId).at(-1);
     if (!node) return { robots: { index: false, follow: true } };
-    return browseMetadata({ category: { id: categoryId, name: node.name } }, true, claim);
+    return browseMetadata({ category: node }, true, claim);
   }
   // Link cũ `?brand=Sokfram` dùng metadata và canonical của "Sokfarm", không bị noindex vì tên không có trong /brands.
   const brand = browseBrandOf(params);
@@ -75,8 +67,8 @@ function browseMetaFor(
   return meta;
 }
 
-export async function generateMetadata({ searchParams }: { searchParams: BrowseSearchParams }): Promise<Metadata> {
-  const params = toParams(await searchParams);
+export async function generateMetadata({ searchParams }: { searchParams: PageSearchParams }): Promise<Metadata> {
+  const params = toSearchParams(await searchParams);
   // Lỗi API thì để nổi lên (cả nhánh nhãn lẫn danh mục): nuốt lỗi sẽ trả 200 + noindex cho trang thật và làm URL rớt khỏi chỉ mục.
   const indexable = !browseNoindex(params);
   const needsCategories = indexable && !!params.get('category');
@@ -123,12 +115,12 @@ function isServerListState(state: SearchState, page: number, brands: { brand: st
 }
 
 /** URL vượt trang cuối (sản phẩm vừa bị gỡ, link cũ): về trang cuối thay vì hiện "chưa có sản phẩm", giữ tham số lạ (utm, ref) của link. */
-function redirectToLastPage(state: SearchState, total: number, params: URLSearchParams): never {
+function redirectToLastPage(state: SearchState, total: number, params: URLSearchParams, slugOf: CategorySlugOf): never {
   const lastPage = Math.max(1, Math.ceil(total / PAGE_LIMIT));
   const qs = serializeSearchState(state);
   if (lastPage > 1) qs.set('page', String(lastPage));
   appendForeignParams(qs, params);
-  redirect(`${BROWSE_PATH}${qs.size > 0 ? `?${qs.toString()}` : ''}`);
+  redirect(browseUrl(qs, slugOf));
 }
 
 /**
@@ -147,8 +139,8 @@ function breadcrumbOf(meta: Metadata | null, params: URLSearchParams, stateBrand
   return browseBreadcrumb({ home, browse: browseText.title, brand });
 }
 
-export default async function BrowsePage({ searchParams }: { searchParams: BrowseSearchParams }) {
-  const params = toParams(await searchParams);
+export default async function BrowsePage({ searchParams }: { searchParams: PageSearchParams }) {
+  const params = toSearchParams(await searchParams);
   const state = parseSearchState(params);
   const startPage = parsePage(params.get('page'));
   const http = createServerHttp();
@@ -169,12 +161,16 @@ export default async function BrowsePage({ searchParams }: { searchParams: Brows
     // đóng khu không còn kệ cũ tới 5 phút. Lỗi thì coi như không có kệ: lưới dựng sẵn vẫn ra ngay, trình duyệt không chờ hay gọi lại.
     !hub && isKeywordOnly(state) ? fetchDiscover(createServerHttp({ revalidate: 30 }), state.q).catch(() => EMPTY_DISCOVER) : undefined,
   ]);
+  const slugOf: CategorySlugOf = (id) => findCategory(categories, id)?.slug;
+  // Middleware đã 301 lượt này; tới đây là lúc middleware không hỏi được API, hoặc host gian hàng CTV.
+  const loneCategory = categoryOnlyId(params);
+  if (loneCategory && isCategorySlug(slugOf(loneCategory))) permanentRedirect(browseUrl(params, slugOf));
   const listed = plainList ? early : !hub && isServerListState(state, startPage, brands, categories) ? await loadList() : undefined;
   const catalog = startPage <= SSR_MAX_PAGE ? listed : undefined;
   const probe = startPage > SSR_MAX_PAGE ? listed : undefined;
 
-  if (catalog && catalog.data.length === 0 && catalog.meta.total > 0 && startPage > 1) redirectToLastPage(state, catalog.meta.total, params);
-  if (probe && probe.meta.total > 0 && startPage > Math.ceil(probe.meta.total / PAGE_LIMIT)) redirectToLastPage(state, probe.meta.total, params);
+  if (catalog && catalog.data.length === 0 && catalog.meta.total > 0 && startPage > 1) redirectToLastPage(state, catalog.meta.total, params, slugOf);
+  if (probe && probe.meta.total > 0 && startPage > Math.ceil(probe.meta.total / PAGE_LIMIT)) redirectToLastPage(state, probe.meta.total, params, slugOf);
 
   const initial: BrowseInitial | null = catalog
     ? { urlKey: serializeSearchState(state).toString(), page: catalog, startPage, ...(discover ? { discover } : {}) }

@@ -32,7 +32,7 @@ export type GoodwillInAppOutcome = 'SENT' | 'QUEUED' | 'LOST';
 
 /**
  * SENT: Zalo nhận tin. SKIPPED_*: không gửi, lý do ghi ở cột `error` của log (khách không đăng nhập bằng Zalo, OA chưa có token, thiếu
- * mẫu tin, khách không nhắn OA trong 48 giờ, khách không quan tâm OA hoặc Zalo không trả lời rõ, admin tắt GOODWILL_OA_ENABLED_KEY). DUPLICATE: lần tặng này đã có tin OA.
+ * mẫu tin, khách không nhắn OA trong 48 giờ, khách không quan tâm OA hoặc Zalo không trả lời rõ, admin tắt GOODWILL_OA_ENABLED_KEY, đang giờ nghỉ Zalo). DUPLICATE: lần tặng này đã có tin OA.
  * FAILED: Zalo từ chối, lỗi mạng hay lỗi DB.
  */
 export type GoodwillOaOutcome =
@@ -43,6 +43,7 @@ export type GoodwillOaOutcome =
   | 'SKIPPED_OUTSIDE_WINDOW'
   | 'SKIPPED_NOT_FOLLOWER'
   | 'SKIPPED_DISABLED'
+  | 'SKIPPED_QUIET_HOURS'
   | 'DUPLICATE'
   | 'FAILED';
 
@@ -113,6 +114,8 @@ export class GoodwillNoticeService {
       return outcome;
     };
     if (!(await this.oaEnabled())) return skip('SKIPPED_DISABLED', 'oa_disabled');
+    // Tin OA đi ngay hoặc không đi (không có hàng đợi để hẹn giờ): trong giờ nghỉ Zalo thì bỏ, tin trong app đã báo khách.
+    if ((await this.notifications.quietDelayMs()) > 0) return skip('SKIPPED_QUIET_HOURS', 'quiet_hours');
     const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { zaloId: true } });
     if (!isZaloAccountId(user?.zaloId)) return skip('SKIPPED_NO_ZALO', 'no_zalo');
     if (!(await this.oa.isConfigured())) return skip('SKIPPED_NOT_CONFIGURED', 'oa_not_configured');

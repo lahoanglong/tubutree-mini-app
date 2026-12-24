@@ -4,11 +4,13 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { fetchEcoQuiz, submitEcoQuiz, type QuizState } from '@tubutree/app-core/api/event-quests';
 import { questsCopy } from '@tubutree/app-core/commerce/event-quests';
+import { isNeedZaloError } from '@tubutree/app-core/commerce/event-wheel';
 import { coreHttp } from '@/lib/core-http';
 import { useAuthPhase } from '@/lib/auth-phase';
 import { actionErrorText, loadErrorText } from '@/lib/error-text';
 import { ui } from '@/lib/guest-ui';
 import { AuthLoading, LoginRequired, SessionUnavailable } from '@/components/login-required';
+import { NeedZaloCard } from '@/components/event-wheel/need-zalo-card';
 import { PageHeader } from '@/components/ui/page-header';
 import { PAGE_WIDE } from '@/lib/page-frame';
 
@@ -22,6 +24,7 @@ export function EcoQuizView({ slug }: { slug: string }) {
   const [st, setSt] = useState<QuizState | null>(null);
   const [picked, setPicked] = useState<(number | null)[]>([]);
   const [error, setError] = useState('');
+  const [needZalo, setNeedZalo] = useState(false);
   const [busy, setBusy] = useState(false);
   const back = `/su-kien/${encodeURIComponent(slug)}`;
 
@@ -34,7 +37,11 @@ export function EcoQuizView({ slug }: { slug: string }) {
         setSt(s);
         if (!s.done) setPicked(s.questions.map(() => null));
       })
-      .catch((e: unknown) => alive && setError(loadErrorText(e)));
+      .catch((e: unknown) => {
+        if (!alive) return;
+        if (isNeedZaloError(e)) setNeedZalo(true);
+        else setError(loadErrorText(e));
+      });
     return () => {
       alive = false;
     };
@@ -50,6 +57,15 @@ export function EcoQuizView({ slug }: { slug: string }) {
         <LoginRequired message={questsCopy.needLogin} returnTo={`${back}/do-vui`} />
       </main>
     );
+  if (needZalo)
+    return (
+      <main className={`${PAGE_WIDE} pb-8`}>
+        {header}
+        <div className="mx-auto max-w-xl px-4 md:px-0">
+          <NeedZaloCard returnTo={`${back}/do-vui`} />
+        </div>
+      </main>
+    );
 
   const submit = async () => {
     if (!st || st.done) return;
@@ -59,7 +75,8 @@ export function EcoQuizView({ slug }: { slug: string }) {
     try {
       setSt(await submitEcoQuiz(coreHttp, slug, picked, st.questions.map((q) => q.id)));
     } catch (e) {
-      setError(actionErrorText(e));
+      if (isNeedZaloError(e)) setNeedZalo(true);
+      else setError(actionErrorText(e));
     } finally {
       setBusy(false);
     }

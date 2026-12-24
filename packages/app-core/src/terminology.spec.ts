@@ -160,6 +160,7 @@ const REASON = {
 const EXEMPT: Exemption[] = [
   { file: 'apps/web/src/lib/member-prices.ts', use: 'Mã giảm giá', max: 1, reason: REASON.MEMBER_LABEL },
   { file: 'packages/app-core/src/zone-subcategories.ts', use: 'Thương hiệu', max: 1, reason: 'từ khoá nhận diện sản phẩm: "nhãn" ở đây là quả nhãn (trái cây), không phải nhãn hiệu; khách không đọc chuỗi này' },
+  { file: 'packages/app-core/src/commerce/chodeli-goods.fixture.ts', use: '… (một ký tự)', max: 1, reason: 'tên hàng thật ở ERP Chợ Deli ("Rau rừng (cóc, nhái, xị...)"), dữ liệu mẫu chỉ spec dùng; đổi chữ thì không còn đúng tên cần nhận loại' },
   { file: 'apps/miniapp/src/components/waste-point-picker.tsx', use: USE.store, max: 1, reason: REASON.STORE_PHYSICAL },
   { file: 'apps/miniapp/src/services/account-api.ts', use: USE.store, max: 1, reason: REASON.STORE_PHYSICAL },
   { file: 'apps/web/src/components/dealer/dealer-apply.tsx', use: USE.store, max: 1, reason: REASON.STORE_PHYSICAL },
@@ -167,6 +168,7 @@ const EXEMPT: Exemption[] = [
   { file: 'apps/web/src/components/recycle/recycle-desk.tsx', use: USE.store, max: 1, reason: REASON.STORE_PHYSICAL },
   { file: 'apps/web/src/components/recycle/waste-point-picker.tsx', use: USE.store, max: 1, reason: REASON.STORE_PHYSICAL },
   { file: 'apps/web/src/lib/ledger-labels.ts', use: USE.store, max: 1, reason: REASON.STORE_PHYSICAL },
+  { file: 'apps/web/src/lib/flower-occasion-copy.ts', use: USE.store, max: 2, reason: REASON.STORE_PHYSICAL },
   { file: 'packages/app-core/src/legal.ts', use: USE.voice, max: 6, reason: REASON.LEGAL },
   { file: 'packages/app-core/src/dealer-apply-copy.ts', use: USE.store, max: 1, reason: REASON.STORE_PHYSICAL },
 ];

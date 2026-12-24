@@ -11,8 +11,11 @@ import type { PrismaService } from '../../prisma/prisma.service';
 import { ORDER_MATCH_GRACE_MINUTES, SESSION_LOOKAHEAD_HOURS, SESSION_LOOKBACK_HOURS } from './purchase-funnel.service';
 import { VITAL_EVENT_NAMES } from './vitals/vitals-rules';
 
-/** Số kênh hiện riêng; phần còn lại gộp thành một dòng để bảng không dài vô hạn (`campaign` có thể rất nhiều giá trị). */
-export const FUNNEL_SOURCE_LIMIT = 12;
+/**
+ * Số kênh hiện riêng; phần còn lại gộp thành một dòng để bảng không dài vô hạn (`campaign` có thể rất nhiều giá trị).
+ * Đủ cho 12 nhãn web suy ra từ trang giới thiệu cộng các nguồn có mã (sàn, OA, CTV, thẻ hộp hàng) và "(không rõ)".
+ */
+export const FUNNEL_SOURCE_LIMIT = 24;
 
 type Count = number | bigint;
 interface SourceQueryRow {

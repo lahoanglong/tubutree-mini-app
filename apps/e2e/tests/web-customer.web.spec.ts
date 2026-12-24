@@ -88,7 +88,7 @@ test.describe('Web khách (smoke)', () => {
       await page.getByRole('link', { name: 'Tìm sản phẩm', exact: true }).click();
       input = page.locator('#browse-q');
     }
-    // Gõ ngay, có thể trước lúc hydrate xong: chữ gõ vào khung chờ của HTML server phải được giữ khi ô thật thay vào (R-179).
+    // Gõ ngay, có thể trước lúc hydrate xong: React dùng tiếp ô của HTML máy chủ nên chữ không mất (R-179).
     await input.fill('xanh');
     await input.press('Enter');
     await expect(page).toHaveURL(/\/san-pham\?q=xanh/);
@@ -96,5 +96,52 @@ test.describe('Web khách (smoke)', () => {
     await expect(page.locator('h1')).toHaveCount(1);
     expect(health.pageErrors).toEqual([]);
     expect(health.serverErrors).toEqual([]);
+  });
+
+  test('ô tìm kiếm: chạm trước lúc hydrate, gõ sau đó thì chữ vẫn vào ô và Enter vẫn tìm', async ({ page }) => {
+    // Ô tìm ở thanh đầu chỉ hiện từ md: project điện thoại chạy ca này ở khổ máy tính bảng.
+    if (isPhone(page)) await page.setViewportSize({ width: 820, height: 1180 });
+    // Giữ JS lại để cú chạm chắc chắn rơi trước hydrate, rồi thả.
+    let release = () => {};
+    const held = new Promise<void>((r) => (release = r));
+    await page.route(/\/_next\/static\/chunks\//, async (route) => {
+      await held;
+      await route.continue();
+    });
+    await page.goto('/', { waitUntil: 'commit' });
+    const input = page.locator('#site-search-q');
+    await input.click();
+    const fromServer = await input.elementHandle();
+    release();
+    await page.waitForSelector('body[data-hydrated="true"]', { state: 'attached' });
+    expect(await fromServer!.evaluate((el) => el.isConnected), 'ô của HTML máy chủ vẫn trên trang').toBe(true);
+    await page.keyboard.type('xanh');
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/\/san-pham\?q=xanh/);
+  });
+
+  test('ô tìm kiếm: mở /san-pham?q=... thì ô có sẵn từ khoá khi JS của trang chưa về', async ({ page }) => {
+    if (isPhone(page)) await page.setViewportSize({ width: 820, height: 1180 });
+    await page.route(/\/_next\/static\/chunks\//, (route) => route.abort());
+    await page.goto('/san-pham?q=xanh', { waitUntil: 'commit' });
+    await expect(page.locator('#site-search-q')).toHaveValue('xanh');
+    await expect(page.locator('body')).not.toHaveAttribute('data-hydrated', 'true');
+  });
+
+  test('tệp shell của layout rớt một lần: trang tự tải lại và chạy được, không trắng', async ({ page }) => {
+    test.skip(process.env.E2E_WEB_PROD !== '1', 'tệp shell chỉ có ở bản next build');
+    // Tệp có sẵn trong HTML mà rớt thì webpack chỉ báo lỗi khi hết 120 giây chờ: tua đồng hồ của trang qua mốc đó.
+    await page.clock.install();
+    let requests = 0;
+    await page.route(/\/_next\/static\/chunks\/shell-[^/]+\.js/, (route) => (++requests === 1 ? route.abort() : route.continue()));
+    let loads = 0;
+    page.on('domcontentloaded', () => loads++);
+    await page.goto('/', { waitUntil: 'commit' });
+    await expect(async () => {
+      if (loads < 2) await page.clock.fastForward(121_000);
+      expect(loads).toBe(2);
+    }).toPass({ timeout: 30_000, intervals: [1_000] });
+    await page.waitForSelector('body[data-hydrated="true"]', { state: 'attached' });
+    expect(requests).toBeGreaterThan(1);
   });
 });

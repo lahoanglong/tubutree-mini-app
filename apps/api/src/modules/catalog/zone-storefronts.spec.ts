@@ -6,6 +6,34 @@ import { ZONE_CUTOFF_KEY, ZONE_JSON_RULES, ZONES_ENABLED_KEY, ZONE_STOREFRONTS_K
 
 const ZONES = { food: 'sf_food', gifts: 'sf_gifts' };
 
+describe('shipping.zone_days_off: luật ghi', () => {
+  const problem = ZONE_JSON_RULES['shipping.zone_days_off']!;
+  const days = (from: string, n: number) => Array.from({ length: n }, (_, i) => new Date(Date.parse(`${from}T00:00:00Z`) + i * 86_400_000).toISOString().slice(0, 10));
+
+  it('nhận giá trị mặc định, một khu, Chủ nhật hằng tuần kèm ngày lễ', () => {
+    for (const v of [{}, { food: { dates: [], weekdays: [] }, flower: { dates: [], weekdays: [] } }, { food: { dates: ['2027-01-01'], weekdays: [0] } }, { flower: { dates: ['2027-01-01'] } }]) expect(problem(v)).toBeNull();
+  });
+
+  it('từ chối sai dạng, khoá lạ, ngày không có thật, thứ ngoài 0–6, nghỉ cả tuần', () => {
+    for (const v of [null, 'x', [], { gifts: {} }, { food: [] }, { food: { date: ['2027-01-01'] } }]) expect(problem(v)).toEqual(expect.any(String));
+    expect(problem({ food: { dates: ['01/01/2027'] } })).toMatch('food.dates');
+    expect(problem({ food: { dates: ['2027-02-30'] } })).toMatch('food.dates');
+    expect(problem({ food: { dates: days('2027-01-01', 61) } })).toMatch('60');
+    expect(problem({ flower: { weekdays: [7] } })).toMatch('flower.weekdays');
+    expect(problem({ flower: { weekdays: ['0'] } })).toMatch('flower.weekdays');
+    expect(problem({ food: { weekdays: [0, 1, 2, 3, 4, 5, 6] } })).toEqual(expect.any(String));
+  });
+
+  it('chuỗi nghỉ liền: Thực phẩm tối đa 12 ngày (ERP nhận ngày giao trong 14 ngày), tính cả thứ nghỉ nối hai đầu; Hoa tối đa 28', () => {
+    // 08/02/2027 là thứ Hai; 12 ngày tới thứ Sáu 19/02.
+    expect(problem({ food: { dates: days('2027-02-08', 12) } })).toBeNull();
+    expect(problem({ food: { dates: days('2027-02-08', 13) } })).toMatch('12');
+    expect(problem({ food: { dates: days('2027-02-08', 12), weekdays: [0] } })).toMatch('12');
+    expect(problem({ flower: { dates: days('2027-02-08', 28) } })).toBeNull();
+    expect(problem({ flower: { dates: days('2027-02-08', 29) } })).toMatch('28');
+  });
+});
+
 function build(cfg: Record<string, unknown> | null, storefronts: Record<string, string> = { sf_food: 'sf_food', 'quà-tặng': 'sf_gifts' }) {
   const findMany = jest.fn().mockResolvedValue([]);
   const count = jest.fn().mockResolvedValue(0);
@@ -100,6 +128,20 @@ describe('CatalogService.list: gian hàng khu (TB-82)', () => {
       await t.svc.list({ page: 1, limit: 24, sort });
       expect(wheres(t)).toContain('notIn');
     }
+  });
+
+  it('tra theo slug (dải "Đã xem gần đây"): khu đã mở công khai thì món khu vẫn trả về như trang sản phẩm, không bị ẩn như danh sách chung', async () => {
+    const t = build({ ...ON, [ZONE_STOREFRONTS_KEY]: { ...ZONES, flower: 'sf_flower' }, 'zones.food_enabled': true, 'zones.flower_enabled': true });
+    await t.svc.list({ page: 1, limit: 20, slugs: 'rau,bo-hong,binh-tre' });
+    expect(wheres(t)).not.toContain('sf_food');
+    expect(wheres(t)).not.toContain('sf_flower');
+  });
+
+  it('tra theo slug: khu đang đóng công khai vẫn bị loại (trang sản phẩm của nó trả 404), khu mở thì không', async () => {
+    const t = build({ ...ON, [ZONE_STOREFRONTS_KEY]: { ...ZONES, flower: 'sf_flower' }, 'zones.food_enabled': true });
+    await t.svc.list({ page: 1, limit: 20, slugs: 'rau,bo-hong' });
+    expect(wheres(t)).toContain('sf_flower');
+    expect(wheres(t)).not.toContain('sf_food');
   });
 
   it('lọc đúng một gian hàng khu: ra hàng của gian hàng đó, gian hàng khu còn lại vẫn bị ẩn', async () => {

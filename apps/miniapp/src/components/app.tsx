@@ -71,6 +71,7 @@ const ClipsPage = lazy(() => import('../pages/clips'));
 const BrowsePage = lazy(loadBrowse);
 const BestSellersPage = lazy(() => import('../pages/best-sellers'));
 const GiftCombosPage = lazy(() => import('../pages/gift-combos'));
+const EcoQuizPage = lazy(() => import('../pages/eco-quiz'));
 const RefillDealsPage = lazy(() => import('../pages/refill-deals'));
 const GreenBoxPage = lazy(() => import('../pages/green-box'));
 const loadProductDetail = () => import('../pages/product-detail');
@@ -120,6 +121,7 @@ const SupportChatPage = lazy(() => import('../pages/support-chat'));
 const EditProfilePage = lazy(() => import('../pages/edit-profile'));
 const SettingsPage = lazy(() => import('../pages/settings'));
 const BrandStoryPage = lazy(() => import('../pages/brand-story'));
+const CorporateGiftsPage = lazy(() => import('../pages/corporate-gifts'));
 const StorefrontViewPage = lazy(() => import('../pages/storefront-view'));
 const BrandViewPage = lazy(() => import('../pages/brand-view'));
 // Quản trị, đối tác và nhân sự làm đầy đủ trên website (W177): 8 đường dẫn giữ nguyên, cùng một thẻ chuyển sang web.
@@ -234,6 +236,7 @@ export default function MyApp() {
                     <Route path="/browse" element={<RouteShell skeleton="grid"><BrowsePage /></RouteShell>} />
                     <Route path="/best-sellers" element={<RouteShell skeleton="grid"><BestSellersPage /></RouteShell>} />
                     <Route path="/gift-combos" element={<RouteShell skeleton="grid"><GiftCombosPage /></RouteShell>} />
+                    <Route path="/eco-quiz" element={<RouteShell skeleton="list"><EcoQuizPage /></RouteShell>} />
                     <Route path="/refill-deals" element={<RouteShell><RefillDealsPage /></RouteShell>} />
                     <Route path="/green-box" element={<RouteShell skeleton="grid"><GreenBoxPage /></RouteShell>} />
                     <Route path="/vouchers" element={<LegacyVouchersRedirect />} />
@@ -294,6 +297,7 @@ export default function MyApp() {
                     <Route path="/edit-profile" element={<RouteShell><EditProfilePage /></RouteShell>} />
                     <Route path="/settings" element={<RouteShell><SettingsPage /></RouteShell>} />
                     <Route path="/brand-story" element={<RouteShell><BrandStoryPage /></RouteShell>} />
+                    <Route path="/corporate-gifts" element={<RouteShell><CorporateGiftsPage /></RouteShell>} />
                     {/* Trang đích Mua xoay vòng (W171): khách vãng lai xem ngay quyền lợi + sản phẩm đặt định kỳ; quản lý gói vẫn ở cả đây và /orders?tab=subscriptions. */}
                     <Route path="/subscriptions" element={<RouteShell><SubscriptionsPage /></RouteShell>} />
                     <Route path="/storefront" element={<RouteShell><WebPortalRedirectPage screen="/storefront" /></RouteShell>} />

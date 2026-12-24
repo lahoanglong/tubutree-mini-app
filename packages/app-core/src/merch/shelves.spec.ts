@@ -15,6 +15,16 @@ const ids = (list: { id: string }[]) => list.map((x) => x.id);
 const many = (prefix: string, n: number) => items(...Array.from({ length: n }, (_, i) => `${prefix}${i}`));
 
 describe('SHELVES: luật của sổ kệ', () => {
+  it('Trang chủ không có danh sách dài: mỗi kệ sản phẩm tối đa 8 món (6 với lưới Gợi ý) và có lối "Xem tất cả"', () => {
+    const home = SHELVES.filter((s) => s.screen === 'home');
+    expect(home.length).toBeGreaterThan(0);
+    for (const s of home) {
+      expect(s.maxItems, `${s.id} trần`).toBeLessThanOrEqual(8);
+      expect(s.seeAllRoute, `${s.id} Xem tất cả`).not.toBeNull();
+    }
+    expect(shelf('home.suggest').maxItems).toBeLessThanOrEqual(6);
+  });
+
   it('mọi kệ có maxItems và minItems hợp lệ, trong trần của bố cục', () => {
     for (const s of SHELVES) {
       expect(Number.isInteger(s.maxItems) && s.maxItems > 0, `${s.id} maxItems`).toBe(true);
@@ -68,7 +78,7 @@ describe('SHELVES: luật của sổ kệ', () => {
     expect(row('home.flash')).toEqual(['rail', 8, 3, 1, '/flash-sale']);
     expect(row('home.purchased')).toEqual(['rail', 8, 1, 2, '/orders']);
     expect(row('home.combos')).toEqual(['rail', 4, 2, 3, '/gift-combos']);
-    expect(row('home.bestSellers')).toEqual(['rail', 10, 3, 4, '/best-sellers']);
+    expect(row('home.bestSellers')).toEqual(['rail', 8, 3, 4, '/best-sellers']);
     expect(row('home.suggest')).toEqual(['feed', 6, 4, 6, '/browse']);
     expect(shelf('offers.flash').maxItems).toBe(4);
     expect(shelf('pdp.combos').maxItems).toBe(2);
@@ -95,7 +105,7 @@ describe('applyShelfDedupe', () => {
       { id: 'home.flash', items: items('a', 'b', 'c') },
       { id: 'home.bestSellers', items: [...items('a', 'b'), ...many('x', 12)] },
     ]);
-    expect(out[1]!.items).toHaveLength(10);
+    expect(out[1]!.items).toHaveLength(8);
     expect(ids(out[1]!.items)[0]).toBe('x0');
     expect(applyShelfDedupe([{ id: 'home.flash', items: many('f', 12) }])[0]!.items).toHaveLength(8);
   });

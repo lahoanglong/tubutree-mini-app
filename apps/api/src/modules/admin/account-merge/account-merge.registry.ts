@@ -128,6 +128,7 @@ export const KEPT_TABLES: readonly KeptTable[] = [
   kept('affiliate_links', 'Link CTV'),
   kept('ctv_milestone_claims', 'Thưởng mốc CTV'),
   kept('dealer_applications', 'Đơn đăng ký đại lý'),
+  kept('b2b_inquiries', 'Yêu cầu quà doanh nghiệp'),
   kept('dealer_credit_ledgers', 'Sổ công nợ đại lý'),
   kept('dealer_credit_payment_reports', 'Báo trả công nợ đại lý'),
   kept('dealer_order_templates', 'Mẫu đơn đại lý'),

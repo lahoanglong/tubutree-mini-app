@@ -48,3 +48,29 @@ export function LineItemSkeleton() {
     </div>
   );
 }
+
+/**
+ * Danh sách dòng chờ (địa chỉ, đánh giá, thông tin thanh toán…): thay dòng chữ "Đang tải…" bằng khung cùng cỡ dòng thật.
+ * Là vùng `status` kèm chữ đọc `label`, các khung bên trong aria-hidden. `busy` thêm aria-busy cho chỗ gọi cần báo "đang tải" cho khối (danh sách đánh giá).
+ */
+export function RowListSkeleton({ count = 2, label, rowHeight = 84, className = 'mt-3', busy = false }: { count?: number; label: string; rowHeight?: number; className?: string; busy?: boolean }) {
+  return (
+    <div role="status" {...(busy ? { 'aria-busy': true } : null)} data-testid="row-list-skeleton" className={`flex flex-col gap-2.5 ${className}`}>
+      <span className="sr-only">{label}</span>
+      {Array.from({ length: count }, (_, i) => (
+        <Skeleton key={i} height={rowHeight} rounded="rounded-card" />
+      ))}
+    </div>
+  );
+}
+
+/** Màn chờ ngắn của đăng nhập/gọi lại: khung thay cho vòng quay, giữ đúng chỗ của tiêu đề. */
+export function AuthWaitSkeleton({ label = 'Đang tải…' }: { label?: string }) {
+  return (
+    <div role="status" data-testid="auth-wait-skeleton" className="flex flex-col items-center gap-3 p-10">
+      <span className="sr-only">{label}</span>
+      <Skeleton width={40} height={40} rounded="rounded-full" />
+      <Skeleton width={160} height={16} />
+    </div>
+  );
+}

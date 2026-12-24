@@ -1,8 +1,8 @@
 import { safeErrorText } from '../../../common/prisma-log-safe';
-import { FLOWER_PRODUCT_SLUG_PREFIX, flowerOccasionTags } from '@tubutree/shared-types';
+import { FLOWER_PRODUCT_SLUG_PREFIX } from '@tubutree/shared-types';
+import { inferFlowerOccasions } from './lveb-occasions';
 import {
   LVEB_ORIGIN,
-  occasionsForCollections,
   parseCollectionCards,
   parseCollectionLinks,
   parseProductPage,
@@ -28,18 +28,20 @@ export interface LvebCrawlResult {
   failures: { url: string; reason: string }[];
 }
 
-export async function crawlLveb(fetchText: FetchText, onProgress?: (msg: string) => void): Promise<LvebCrawlResult> {
+const allowedOnly = (fetchText: FetchText): FetchText => async (url) => {
+  if (!isAllowedPath(url)) throw new Error('đường dẫn ngoài phạm vi cho phép');
+  return fetchText(url);
+};
+
+/** Chỉ đọc món nào thuộc bộ sưu tập nào (không mở từng trang sản phẩm). */
+export async function crawlLvebCollections(fetchText: FetchText, onProgress?: (msg: string) => void): Promise<Pick<LvebCrawlResult, 'collections' | 'failures'>> {
   const failures: LvebCrawlResult['failures'] = [];
-  const get = async (url: string) => {
-    if (!isAllowedPath(url)) throw new Error('đường dẫn ngoài phạm vi cho phép');
-    return fetchText(url);
-  };
+  const get = allowedOnly(fetchText);
   const home = await get(`${LVEB_ORIGIN}/`);
   if (home.status !== 200) throw new Error(`Trang chủ trả ${home.status}`);
   const links = parseCollectionLinks(home.text);
 
   const collections: LvebCrawlResult['collections'] = [];
-  const collectionsBySlug = new Map<string, string[]>();
   for (const c of links) {
     const found = new Set<string>();
     for (let page = 1; page <= MAX_PAGES_PER_COLLECTION; page++) {
@@ -62,8 +64,15 @@ export async function crawlLveb(fetchText: FetchText, onProgress?: (msg: string)
     }
     onProgress?.(`${c.slug}: ${found.size} sản phẩm`);
     collections.push({ ...c, productSlugs: [...found] });
-    for (const s of found) collectionsBySlug.set(s, [...(collectionsBySlug.get(s) ?? []), c.slug]);
   }
+  return { collections, failures };
+}
+
+export async function crawlLveb(fetchText: FetchText, onProgress?: (msg: string) => void): Promise<LvebCrawlResult> {
+  const { collections, failures } = await crawlLvebCollections(fetchText, onProgress);
+  const get = allowedOnly(fetchText);
+  const collectionsBySlug = new Map<string, string[]>();
+  for (const c of collections) for (const s of c.productSlugs) collectionsBySlug.set(s, [...(collectionsBySlug.get(s) ?? []), c.slug]);
 
   const products: LvebCrawlResult['products'] = [];
   for (const [slug, colls] of collectionsBySlug) {
@@ -121,7 +130,7 @@ export function planLvebProducts(products: LvebCrawlResult['products']): { items
       skipped.push({ slug: p.slug, reason: 'out_of_stock' });
       continue;
     }
-    const occasions = occasionsForCollections(p.collectionSlugs);
+    const occasions = inferFlowerOccasions(p);
     items.push({
       sku: `${LVEB_SKU_PREFIX}${p.slug}`,
       slug: `${FLOWER_PRODUCT_SLUG_PREFIX}${p.slug}`,
@@ -131,7 +140,7 @@ export function planLvebProducts(products: LvebCrawlResult['products']): { items
       basePrice: p.priceVnd,
       description: p.description || p.name,
       images: p.images,
-      tags: [...new Set([...p.categoryPath, ...occasions, ...flowerOccasionTags(occasions, p.name)])],
+      tags: [...new Set([...p.categoryPath, ...occasions.display, ...occasions.tags])],
       sourceUrl: p.url,
       fulfillmentPartner: 'LAVIEESTBELLE',
     });

@@ -199,7 +199,16 @@ export type OrderFlashFilter = (typeof ORDER_FLASH_FILTERS)[number];
 /** Đơn có ít nhất một dòng mua theo suất Giờ vàng (OrderItem.flashSaleItemId được checkout ghi lúc đặt). */
 export const FLASH_ORDER_WHERE: Prisma.OrderWhereInput = { items: { some: { flashSaleItemId: { not: null } } } };
 
+/** Giá trị lọc "không rõ nguồn" (Order.firstTouchSource null). Mã nguồn thật luôn bắt đầu bằng chữ hoặc số nên không trùng. */
+export const NO_ENTRY_SOURCE = '_none';
+/** Tham số `entrySource`: một mã nguồn đúng khuôn ENTRY_TOKEN_PATTERN (common/attribution.ts), hoặc NO_ENTRY_SOURCE. */
+export const ENTRY_SOURCE_FILTER_PATTERN = /^(?:_none|[a-z0-9][a-z0-9_-]{0,39})$/;
+/** Số nguồn tối đa trong ô chọn. Mã nguồn do trình duyệt khai nên số nguồn không có trần. */
+export const ENTRY_SOURCE_OPTIONS_MAX = 40;
+
 export interface AdminOrderFilter {
+  /** Nguồn khách chụp trên đơn (Order.firstTouchSource); NO_ENTRY_SOURCE = đơn không rõ nguồn. */
+  entrySource?: string;
   /** Chỉ đơn Giờ vàng. Chỉ có tác dụng khi cờ ORDERS_FLASH_FILTER_KEY bật (AdminService.adminOrderWhere bỏ nó khi tắt). */
   flash?: OrderFlashFilter;
   status?: string;
@@ -251,6 +260,7 @@ export interface OrderListExtra {
   userId?: string;
   storefront?: string;
   flash?: OrderFlashFilter;
+  entrySource?: string;
   order?: 'asc' | 'desc';
 }
 
@@ -441,6 +451,7 @@ export function buildAdminOrderWhere(f: AdminOrderFilter): Prisma.OrderWhereInpu
   if (f.userId) and.push({ userId: f.userId });
   if (f.storefrontId) and.push({ storefrontId: f.storefrontId });
   if (f.flash === 'only') and.push(FLASH_ORDER_WHERE);
+  if (f.entrySource) and.push({ firstTouchSource: f.entrySource === NO_ENTRY_SOURCE ? null : f.entrySource });
   if (and.length === 0) return {};
   return and.length === 1 ? and[0]! : { AND: and };
 }

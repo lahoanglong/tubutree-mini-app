@@ -23,6 +23,11 @@ describe('storefront — đúng route, query, body', () => {
       { method: 'get', path: '/storefront/public/ctv-an' },
     ],
     [
+      'fetchStorefrontProducts',
+      (h) => s.fetchStorefrontProducts(h, 'cho-deli', { collection: 'all', page: 2, limit: 20, sort: 'price_asc' }),
+      { method: 'get', path: '/products', opts: { query: { storefront: 'cho-deli', collection: 'all', page: 2, limit: 20, sort: 'price_asc' } } },
+    ],
+    [
       'updateStorefront',
       (h) => s.updateStorefront(h, { title: 'Shop', theme: 'green' }),
       { method: 'patch', path: '/storefront/me', body: { title: 'Shop', theme: 'green' } },

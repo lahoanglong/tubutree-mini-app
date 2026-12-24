@@ -2,10 +2,15 @@ import {
   FLOWER_DELIVERY_SLOTS,
   FLOWER_STOREFRONT_SLUG,
   foodDeliveryFor,
+  hasDaysOff,
+  isCalendarDate,
+  nextOpenDay,
   PROGRAM_PCT_MAX,
   PROGRAM_PCT_MIN,
   programWelcomePointsPct,
+  type DaysOff,
   type FoodDelivery,
+  type ZoneDaysOff,
 } from '@tubutree/shared-types';
 import { vnDateKey } from '../../common/vn-time';
 
@@ -123,21 +128,23 @@ export const addDaysKey = (key: string, days: number): string => {
 
 /**
  * Ngày giao (YYYY-MM-DD giờ VN) của đơn kỳ ghi lúc `now`: thực phẩm theo giờ chốt như giỏ (trước giờ chốt giao mai, sau giờ chốt
- * giao ngày kia); hoa giao ngày mai. Cron 03:00 luôn trước giờ chốt nên đơn kỳ giao đúng ngày sau ngày lên đơn.
+ * giao ngày kia); hoa giao ngày mai. Cron 03:00 luôn trước giờ chốt nên đơn kỳ giao đúng ngày sau ngày lên đơn. Rơi vào ngày nghỉ của khu
+ * (`daysOff`) thì cả hai dời sang ngày giao được kế tiếp.
  */
 export function programDeliveryDate(
   program: SubscribeProgram,
   now: Date,
   cutoff: string | null,
+  daysOff?: ZoneDaysOff,
 ): string {
   return program === 'food'
-    ? foodDeliveryFor(now, cutoff).date
-    : addDaysKey(vnDateKey(now), PROGRAM_LEAD_DAYS);
+    ? foodDeliveryFor(now, cutoff, daysOff?.food).date
+    : nextOpenDay(addDaysKey(vnDateKey(now), PROGRAM_LEAD_DAYS), daysOff?.flower);
 }
 
 /** Khuôn `shippingAddress.food` của đơn kỳ Thực phẩm: cùng hàm giỏ dùng, nên cầu nối Chợ Deli đọc `delivery.date` như mọi đơn. */
-export function programFoodPayload(now: Date, cutoff: string | null): FoodDelivery {
-  return foodDeliveryFor(now, cutoff);
+export function programFoodPayload(now: Date, cutoff: string | null, daysOff?: ZoneDaysOff): FoodDelivery {
+  return foodDeliveryFor(now, cutoff, daysOff?.food);
 }
 
 /** Ngày lên đơn (0h VN) của một ngày giao: trước ngày giao PROGRAM_LEAD_DAYS ngày. */
@@ -145,9 +152,9 @@ export function runAtOfDelivery(deliveryDate: string): Date {
   return new Date(`${addDaysKey(deliveryDate, -PROGRAM_LEAD_DAYS)}T00:00:00+07:00`);
 }
 
-/** Ngày giao dự kiến của kỳ hẹn lên đơn lúc `nextRunAt`. */
-export function deliveryOfRunAt(nextRunAt: Date): string {
-  return addDaysKey(vnDateKey(nextRunAt), PROGRAM_LEAD_DAYS);
+/** Ngày giao dự kiến của kỳ hẹn lên đơn lúc `nextRunAt`; `off` là ngày nghỉ của khu gói đó. */
+export function deliveryOfRunAt(nextRunAt: Date, off?: DaysOff | null): string {
+  return nextOpenDay(addDaysKey(vnDateKey(nextRunAt), PROGRAM_LEAD_DAYS), off);
 }
 
 /**
@@ -161,16 +168,38 @@ export function programScheduledRunKey(row: { nextRunAt: Date; retryCount: numbe
 /**
  * Kỳ kế của gói chương trình lúc cron nhận kỳ: ngày đã hẹn + nhịp, sàn là 0h VN ngày mai. Tính từ ngày chạy thật thì một lần thử lại
  * (gian hàng nghỉ một hôm, API sập lúc 03:00) dời thứ giao của mọi kỳ sau.
+ * Khu nghỉ dài hơn một nhịp thì kỳ này và kỳ kế cùng dồn vào ngày mở đầu tiên: bỏ các kỳ kế trùng ngày, để khách không nhận hai đơn một ngày.
  */
 export function programNextRunAt(
   row: { nextRunAt: Date; retryCount: number; intervalWeeks: number },
   claimBase: Date,
+  off?: DaysOff | null,
 ): Date {
-  const next = new Date(
-    `${addDaysKey(programScheduledRunKey(row), 7 * row.intervalWeeks)}T00:00:00+07:00`,
-  );
-  const floor = new Date(`${addDaysKey(vnDateKey(claimBase), 1)}T00:00:00+07:00`);
-  return next < floor ? floor : next;
+  const scheduled = programScheduledRunKey(row);
+  const claimed = vnDateKey(claimBase);
+  const floor = addDaysKey(claimed, 1);
+  const step = 7 * row.intervalWeeks;
+  let next = addDaysKey(scheduled, step);
+  if (next < floor) next = floor;
+  const nextRunAt = new Date(`${next}T00:00:00+07:00`);
+  if (!hasDaysOff(off)) return nextRunAt;
+  const current = nextOpenDay(addDaysKey(scheduled > claimed ? scheduled : claimed, PROGRAM_LEAD_DAYS), off);
+  return programRunAfterDelivery(nextRunAt, current, row.intervalWeeks, off);
+}
+
+/** Ngày giao đã lưu trong `shippingAddress` của đơn kỳ (Thực phẩm: `food.date`, Hoa: `flower.delivery.date`); đơn cũ không có thì null. */
+export function storedProgramDelivery(shippingAddress: unknown): string | null {
+  const a = shippingAddress as { food?: { date?: unknown }; flower?: { delivery?: { date?: unknown } } } | null | undefined;
+  const date = a?.food?.date ?? a?.flower?.delivery?.date;
+  return isCalendarDate(date) ? date : null;
+}
+
+/** Kỳ đầu tiên theo nhịp, từ `runAt` trở đi, có ngày giao SAU `delivered` (ngày giao của đơn trước). Khu không có ngày nghỉ thì giữ nguyên `runAt`. */
+export function programRunAfterDelivery(runAt: Date, delivered: string, intervalWeeks: number, off?: DaysOff | null): Date {
+  if (!hasDaysOff(off)) return runAt;
+  let key = vnDateKey(runAt);
+  while (nextOpenDay(addDaysKey(key, PROGRAM_LEAD_DAYS), off) <= delivered) key = addDaysKey(key, 7 * intervalWeeks);
+  return new Date(`${key}T00:00:00+07:00`);
 }
 
 /**

@@ -25,8 +25,8 @@ describe('composeHomeShelves', () => {
     expect(r.seen.has('a0')).toBe(true);
   });
 
-  it('Bán chạy nhất cắt 10 món; còn dưới 3 món sau chống trùng thì ẩn', () => {
-    expect(composeHomeShelves({ ...none, bestSellers: ids(12) }).bestSellers).toHaveLength(10);
+  it('Bán chạy nhất cắt 8 món; còn dưới 3 món sau chống trùng thì ẩn', () => {
+    expect(composeHomeShelves({ ...none, bestSellers: ids(12) }).bestSellers).toHaveLength(8);
     const r = composeHomeShelves({ ...none, purchased: [e('p0', 'p0'), e('p1', 'p1')], bestSellers: ids(4) });
     expect(r.bestSellers).toEqual([]);
   });
@@ -281,11 +281,11 @@ describe('merchFirst: còn hàng trước, có ảnh trước trong từng phầ
     expect(src.map((s) => s.slug)).toEqual(['x', 'y']);
   });
 
-  it('hạng thật đi theo món: xếp lại rồi chống trùng/cắt 10 vẫn ghi đúng hạng và hạng hụt thì kệ không đánh số', () => {
+  it('hạng thật đi theo món: xếp lại rồi chống trùng/cắt 8 vẫn ghi đúng hạng và hạng hụt thì kệ không đánh số', () => {
     const source = Array.from({ length: 12 }, (_, i) => ({ slug: `s${i + 1}`, thumbnail: i === 1 || i === 2 ? null : `s${i + 1}.webp`, inStock: true, rank: i + 1 }));
     const r = composeHomeShelves({ ...none, bestSellers: merchFirst(source, stock, has).map((x) => e(x.slug, x)) });
-    expect(r.bestSellers).toHaveLength(10);
-    expect(r.bestSellers.map((x) => x.slug)).toEqual(['s1', 's4', 's5', 's6', 's7', 's8', 's9', 's10', 's11', 's12']);
+    expect(r.bestSellers).toHaveLength(8);
+    expect(r.bestSellers.map((x) => x.slug)).toEqual(['s1', 's4', 's5', 's6', 's7', 's8', 's9', 's10']);
     expect(ranksAreSequential(r.bestSellers.map((x) => x.rank))).toBe(false);
   });
 });

@@ -1,5 +1,6 @@
 import { flowerExpressOpenAt } from './flower-zone';
-import { FLOWER_EXPRESS_CLOSE, FLOWER_EXPRESS_OPEN, foodDeliveryFor, isHcmAddress, type FoodDelivery } from './zone-delivery';
+import { FLOWER_EXPRESS_CLOSE, FLOWER_EXPRESS_OPEN, isHcmAddress } from './zone-delivery';
+import { foodDeliveryFor, foodShiftedDay, isDayOff, type FoodDelivery, type ZoneDaysOff } from './zone-days-off';
 
 /**
  * Máy kiểm tra "địa chỉ này có được giao Thực phẩm / Hoa không" và "điểm Refill nào gần nhất": phần thuần cho trang khách, không đọc mạng, đồng hồ hay DB.
@@ -88,14 +89,16 @@ export interface ZoneCheckInput {
   now: Date;
   /** Giờ chốt Thực phẩm HH:MM (cấu hình `zoneCutoff`); thiếu hoặc sai khuôn thì 21:00. */
   cutoff?: string | null;
+  /** Ngày nghỉ giao của từng khu (cấu hình `zoneDaysOff`). */
+  daysOff?: ZoneDaysOff | null;
 }
 
 export interface ZoneCheckResult {
   status: ZoneCheckStatus;
   /** Thực phẩm: giao ngày mai nếu đặt trước giờ chốt, ngày kia nếu quá giờ. Null khi địa chỉ ngoài vùng giao. */
-  food: FoodDelivery | null;
-  /** Hoa: hoả tốc hôm nay chỉ còn khi còn khung giao kịp (giờ Việt Nam). Null khi địa chỉ ngoài vùng giao. */
-  flower: { expressOpen: boolean; window: string } | null;
+  food: (FoodDelivery & { /** "dd/mm", chỉ có khi ngày nghỉ dời ngày giao. */ shiftedTo?: string }) | null;
+  /** Hoa: hoả tốc hôm nay chỉ còn khi còn khung giao kịp (giờ Việt Nam) và hôm nay không nghỉ (`dayOff` chỉ có khi nghỉ). Null khi địa chỉ ngoài vùng giao. */
+  flower: { expressOpen: boolean; dayOff?: true; window: string } | null;
 }
 
 export function checkZoneDelivery(input: ZoneCheckInput): ZoneCheckResult {
@@ -104,12 +107,16 @@ export function checkZoneDelivery(input: ZoneCheckInput): ZoneCheckResult {
   if (!ok) return { status: 'blocked', food: null, flower: null };
   const vn = new Date(input.now.getTime() + 7 * 3_600_000);
   const minutes = vn.getUTCHours() * 60 + vn.getUTCMinutes();
+  const foodOff = input.daysOff?.food;
+  const dayOff = isDayOff(vn.toISOString().slice(0, 10), input.daysOff?.flower);
+  const shiftedTo = foodShiftedDay(input.now, input.cutoff, foodOff);
   return {
     status: 'ok',
-    food: foodDeliveryFor(input.now, input.cutoff),
+    food: { ...foodDeliveryFor(input.now, input.cutoff, foodOff), ...(shiftedTo ? { shiftedTo } : {}) },
     flower: {
       // Cùng luật máy chủ dùng khi nhận đơn Hoa: còn ít nhất một khung hôm nay cách bây giờ đủ FLOWER_LEAD_MINUTES.
-      expressOpen: flowerExpressOpenAt(minutes),
+      expressOpen: !dayOff && flowerExpressOpenAt(minutes),
+      ...(dayOff ? { dayOff } : {}),
       window: `${FLOWER_EXPRESS_OPEN}–${FLOWER_EXPRESS_CLOSE}`,
     },
   };

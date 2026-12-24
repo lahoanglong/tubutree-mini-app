@@ -7,12 +7,17 @@ import {
   SavePrizeDto,
   UpdateSeasonalEventDto,
 } from './dto/event-wheel.dto';
+import { SetMissionsActiveDto, SetPrizeRatesDto } from './dto/event-wheel-campaign.dto';
 import { EventWheelAdminService } from './event-wheel-admin.service';
+import { EventWheelCampaignService } from './event-wheel-campaign.service';
 
 @Roles('ADMIN')
 @Controller('admin/event-wheel')
 export class EventWheelAdminController {
-  constructor(private readonly admin: EventWheelAdminService) {}
+  constructor(
+    private readonly admin: EventWheelAdminService,
+    private readonly campaign: EventWheelCampaignService,
+  ) {}
 
   @Get('events')
   list() {
@@ -68,5 +73,20 @@ export class EventWheelAdminController {
   @Get('events/:id/stats')
   stats(@Param('id') id: string) {
     return this.admin.stats(id);
+  }
+
+  @Get('events/:id/campaign')
+  campaignOverview(@Param('id') id: string) {
+    return this.campaign.overview(id);
+  }
+
+  @Put('events/:id/rates')
+  setRates(@Param('id') id: string, @Body() dto: SetPrizeRatesDto) {
+    return this.campaign.setRates(id, dto);
+  }
+
+  @Put('events/:id/missions-active')
+  setMissionsActive(@Param('id') id: string, @Body() dto: SetMissionsActiveDto) {
+    return this.campaign.setMissionsActive(id, dto);
   }
 }

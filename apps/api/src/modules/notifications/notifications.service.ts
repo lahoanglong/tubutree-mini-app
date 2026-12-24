@@ -5,7 +5,8 @@ import { znsTemplateData } from './notification-variables';
 import { buildNotificationCard, CARD_TEMPLATE_CODES, loadCardsEnabled } from './notification-card';
 import { InjectQueue } from '@nestjs/bullmq';
 import type { Queue } from 'bullmq';
-import type { Prisma } from '@prisma/client';
+import { Prisma } from '@prisma/client';
+import type { ReminderExcludeReason } from '@tubutree/shared-types';
 import { resolveMergedUserId } from '../wallet/referral-reward';
 import { PrismaService } from '../../prisma/prisma.service';
 import { ZnsClient } from '../integrations/zns/zns.client';
@@ -15,6 +16,7 @@ import { withQueueTimeout } from '../../jobs/queue-timeout';
 import { AnalyticsEventsService } from '../analytics/analytics-events.service';
 import { SystemConfigService } from '../system-config/system-config.service';
 import { maskFreeTextForCustomer } from './notification-free-text';
+import { mergedFamilies } from '../../common/merged-family';
 import { SIGNED_IN_ACTIVE_USER_WHERE } from '../../common/real-user';
 import { startOfNextVnMonth, startOfVnMonth, VN_OFFSET_MS } from '../../common/vn-time';
 import { getTemplateCached } from './notification-template-cache';
@@ -27,11 +29,15 @@ import { ZNS_REVIEW_PREFIX } from './zns-review-prefix';
 import { MSS_ZNS_HOLD, type MssZnsHoldPort } from '../integrations/mss/mss-order-event-types';
 import { isMssPointsTemplate, MSS_POINTS_EVENT_BRIDGE, type MssPointsEventPort } from '../integrations/mss/mss-points-event-types';
 import { notificationDelivery, type ProactiveGroup } from './notification-delivery';
+import type { ReadDb, ReminderPick } from './reminder-sample';
 import {
   claimProactiveSlot,
+  hasProactiveRoom,
   isPreemptedZnsLog,
+  preemptableLogs,
   proactiveDayKey,
   proactiveMarkOf,
+  proactiveUsageByUser,
   readProactiveCap,
   type ProactiveCapLimits,
   type ProactiveMark,
@@ -129,13 +135,27 @@ export const INAPP_RETRY_JOB_OPTIONS = {
 
 const QUIET_START_KEY = 'notifications.zns_quiet_start_hour';
 const QUIET_END_KEY = 'notifications.zns_quiet_end_hour';
+const QUIET_START_MINUTE_KEY = 'notifications.zns_quiet_start_minute';
+const QUIET_END_MINUTE_KEY = 'notifications.zns_quiet_end_minute';
 const PROMO_CAP_KEY = 'notifications.zns_promo_monthly_cap';
+/** Giờ nghỉ Zalo mặc định 21:30–07:30 giờ VN (chủ chốt 21/12): không tin Zalo nào tới khách trong khung này. */
 const DEFAULT_QUIET_START_HOUR = 21;
-const DEFAULT_QUIET_END_HOUR = 8;
+const DEFAULT_QUIET_START_MINUTE = 30;
+const DEFAULT_QUIET_END_HOUR = 7;
+const DEFAULT_QUIET_END_MINUTE = 30;
 const DEFAULT_PROMO_MONTHLY_CAP = 2;
-const HOUR_MS = 3_600_000;
+const MINUTE_MS = 60_000;
+const DAY_MS = 24 * 60 * MINUTE_MS;
 
 export { ZNS_REVIEW_PREFIX };
+
+/** Số khách mỗi lô của phần xem thử: dưới trần 32.767 tham số của một câu Postgres. */
+const PREVIEW_CHUNK = 5_000;
+
+/** Mã mẫu ZNS của lần gửi: mẫu kênh ZNS đã gắn mã, hoặc mã nơi gọi đưa; null là tin chỉ trong app. */
+function znsTemplateIdOf(tpl: { channel: string; zaloTemplateId: string | null } | null, fromCaller?: string): string | null {
+  return (tpl?.channel === 'ZNS' && tpl.zaloTemplateId) || fromCaller || null;
+}
 
 const releasedZnsDedupeKey = (dedupeKey: string, logId: string) => `${dedupeKey}:failed:${logId}`;
 
@@ -161,18 +181,20 @@ function isReleasedZnsLog(payload: unknown, logId: string): boolean {
 }
 
 /**
- * Số mili giây phải chờ để ZNS rời khỏi giờ yên tĩnh (giờ VN, từ `startHour` tới trước `endHour`, qua nửa đêm được);
- * 0 khi đang trong giờ gửi hoặc khi hai mốc bằng nhau (tắt giờ yên tĩnh).
+ * Số mili giây phải chờ để tin Zalo rời khỏi giờ nghỉ (giờ VN, từ `startHour:startMinute` tới trước `endHour:endMinute`, qua nửa đêm
+ * được); 0 khi đang trong giờ gửi hoặc khi hai mốc bằng nhau (tắt giờ nghỉ). Không truyền phút thì tính theo giờ chẵn.
  */
-export function znsQuietDelayMs(now: Date, startHour: number, endHour: number): number {
-  if (startHour === endHour) return 0;
+export function znsQuietDelayMs(now: Date, startHour: number, endHour: number, startMinute = 0, endMinute = 0): number {
+  const start = startHour * 60 + startMinute;
+  const end = endHour * 60 + endMinute;
+  if (start === end) return 0;
   const vnNow = now.getTime() + VN_OFFSET_MS;
-  const hour = new Date(vnNow).getUTCHours();
-  const quiet = startHour < endHour ? hour >= startHour && hour < endHour : hour >= startHour || hour < endHour;
-  if (!quiet) return 0;
   const day = new Date(vnNow);
-  const endToday = Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate(), endHour);
-  return (endToday > vnNow ? endToday : endToday + 24 * HOUR_MS) - vnNow;
+  const minuteOfDay = day.getUTCHours() * 60 + day.getUTCMinutes();
+  const quiet = start < end ? minuteOfDay >= start && minuteOfDay < end : minuteOfDay >= start || minuteOfDay < end;
+  if (!quiet) return 0;
+  const endToday = Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate()) + end * MINUTE_MS;
+  return (endToday > vnNow ? endToday : endToday + DAY_MS) - vnNow;
 }
 
 interface PromoCap {
@@ -299,7 +321,7 @@ export class NotificationsService {
     if (!tpl) {
       this.logger.warn(`Thiếu NotificationTemplate "${templateCode}" — đã gửi nội dung mặc định.`);
     }
-    const body = tpl ? this.render(tpl.bodyTemplate, data) : MISSING_TEMPLATE_BODY;
+    const body = this.bodyOf(tpl, data);
     // TB-53: cờ notify.cards_enabled (mặc định tắt). Tắt: payload y hệt cũ (không có khoá `card`). Bật: thẻ dữ liệu của tin điểm/tin đơn
     // dựng từ chính các chuỗi đã dùng cho thân tin; mẫu không có thẻ hay giá trị lạ thì không thêm gì.
     const card = znsOnly || !CARD_TEMPLATE_CODES.includes(templateCode) || !(await loadCardsEnabled(this.config)) ? null : buildNotificationCard(templateCode, data, opts.card);
@@ -353,7 +375,7 @@ export class NotificationsService {
 
     // ZNS nếu template là kênh ZNS + user có phone. `opts.znsTemplateId` (mã mẫu ZNS lấy từ cấu hình của nơi gọi) chỉ dùng khi
     // mẫu chưa gắn mã ZNS riêng.
-    const znsTemplateId = (tpl?.channel === 'ZNS' && tpl.zaloTemplateId) || opts.znsTemplateId || null;
+    const znsTemplateId = znsTemplateIdOf(tpl, opts.znsTemplateId);
     if (user?.phone && znsTemplateId && !opts.inAppOnly) {
       // Cổng đồng ý (TB-07, cờ notify.promo_require_confirmed_enabled, mặc định tắt): tin tiếp thị ngoài app chỉ đi khi khách có mốc đồng ý. Tin trong app đã lưu ở trên.
       if (notificationCategory(templateCode) === 'PROMO' && !promoAllowed(user, await this.promoRequireConfirmed())) {
@@ -625,12 +647,11 @@ export class NotificationsService {
     }
   }
 
-  private async configHour(key: string, fallback: number): Promise<number> {
+  private async configInt(key: string, fallback: number, max: number): Promise<number> {
     const raw = this.config ? await this.config.get<unknown>(key, fallback) : fallback;
-    return typeof raw === 'number' && Number.isInteger(raw) && raw >= 0 && raw <= 23 ? raw : fallback;
+    return typeof raw === 'number' && Number.isInteger(raw) && raw >= 0 && raw <= max ? raw : fallback;
   }
 
-  /** Số ms còn lại của giờ yên tĩnh ZNS (0 khi đang trong giờ gửi); processor dùng lại để dời cả lượt thử lại. */
   /**
    * Tin tích điểm đơn sàn gửi theo SĐT cho khách chưa có tài khoản (tích điểm không đăng nhập): không có dòng tin trong app, chỉ chuyển sang MSS.
    * SĐT khách tự gõ nên mang nguồn `checkout_contact`. Cờ `mss.external_points_zalo_enabled` tắt thì không gửi (cầu tự trả `flag_off`).
@@ -651,12 +672,24 @@ export class NotificationsService {
     }
   }
 
-  async quietDelayMs(): Promise<number> {
+  /**
+   * Số ms còn lại của giờ nghỉ Zalo (0 khi đang trong giờ gửi). Dùng ở: ZNS (lượt đầu và lượt thử lại ở processor), cầu điểm MSS (`quiet`),
+   * tin Zalo OA báo tặng thiện chí. KHÔNG áp: tin đơn gửi qua MSS (`/order-events`, hạn sống theo hợp đồng MSS mục 5.2), mã OTP, trả lời
+   * tự động khi khách vừa nhắn OA (khách tự mở lời).
+   */
+  async quietDelayMs(now: Date = new Date()): Promise<number> {
     const [start, end] = await Promise.all([
-      this.configHour(QUIET_START_KEY, DEFAULT_QUIET_START_HOUR),
-      this.configHour(QUIET_END_KEY, DEFAULT_QUIET_END_HOUR),
+      this.configInt(QUIET_START_KEY, DEFAULT_QUIET_START_HOUR, 23),
+      this.configInt(QUIET_END_KEY, DEFAULT_QUIET_END_HOUR, 23),
     ]);
-    return znsQuietDelayMs(new Date(), start, end);
+    // Thiếu dòng phút: phút 30 chỉ đi với khung mặc định 21 → 7 (như migration notify_quiet_minutes); khung giờ khác giữ giờ chẵn,
+    // để DB còn 21 → 8 không thành 21:30–08:30.
+    const defaultMinutes = start === DEFAULT_QUIET_START_HOUR && end === DEFAULT_QUIET_END_HOUR;
+    const [startMinute, endMinute] = await Promise.all([
+      this.configInt(QUIET_START_MINUTE_KEY, defaultMinutes ? DEFAULT_QUIET_START_MINUTE : 0, 59),
+      this.configInt(QUIET_END_MINUTE_KEY, defaultMinutes ? DEFAULT_QUIET_END_MINUTE : 0, 59),
+    ]);
+    return znsQuietDelayMs(now, start, end, startMinute, endMinute);
   }
 
   /** null khi trần tắt (0) hoặc giá trị không hợp lệ thì dùng mặc định. */
@@ -668,15 +701,97 @@ export class NotificationsService {
   }
 
   private promoZnsCount(db: Pick<PrismaService, 'notificationLog'>, cap: PromoCap): Promise<number> {
-    return db.notificationLog.count({
-      where: {
-        userId: cap.userIds && cap.userIds.length > 1 ? { in: cap.userIds } : cap.userId,
-        channel: 'ZNS',
-        templateCode: { in: [...PROMO_CAPPED_CODES] },
-        status: { in: ['PENDING', 'RETRYING', 'SENT'] },
-        sentAt: { gte: cap.from, lt: cap.to },
-      },
-    });
+    return db.notificationLog.count({ where: this.promoZnsWhere(cap.userIds && cap.userIds.length > 1 ? { in: cap.userIds } : cap.userId, cap) });
+  }
+
+  private promoZnsWhere(userId: string | { in: string[] }, cap: Pick<PromoCap, 'from' | 'to'>) {
+    return {
+      userId,
+      channel: 'ZNS',
+      templateCode: { in: [...PROMO_CAPPED_CODES] },
+      status: { in: ['PENDING', 'RETRYING', 'SENT'] },
+      sentAt: { gte: cap.from, lt: cap.to },
+    };
+  }
+
+  /**
+   * Xem thử, chỉ đọc, theo lô: `notify` sẽ làm gì với từng khách. Cùng cổng và cùng thứ tự với notifyWithOutcome (chống trùng, công tắc nhóm tin,
+   * chờ xoá tài khoản). Khoá kết quả là tài khoản ĐÍCH; null = tin sẽ được lưu. `asOf`: bỏ qua tin lưu sau thời điểm đó, để xem lại một ngày cũ.
+   */
+  async previewInApp(db: ReadDb, templateCode: string, picks: readonly Pick<ReminderPick, 'userId' | 'dedupeKey'>[], asOf: Date): Promise<Map<string, ReminderExcludeReason | null>> {
+    const out = new Map<string, ReminderExcludeReason | null>();
+    for (let i = 0; i < picks.length; i += PREVIEW_CHUNK) {
+      const chunk = picks.slice(i, i + PREVIEW_CHUNK);
+      const { family, owner } = await mergedFamilies(db, chunk.map((p) => p.userId));
+      const ownerOf = (id: string) => owner.get(id) ?? id;
+      const ids = [...new Set(chunk.map((p) => ownerOf(p.userId)))];
+      const keys = [...new Set(chunk.flatMap((p) => (p.dedupeKey ? [p.dedupeKey] : [])))];
+      const members = [...new Set(ids.flatMap((id) => family.get(id) ?? [id]))];
+      const seen = new Set<string>();
+      if (keys.length > 0) {
+        const logs = await db.$queryRaw<{ userId: string; key: string }[]>`
+          SELECT DISTINCT "userId", payload ->> 'dedupeKey' AS key FROM notification_logs
+           WHERE "userId" IN (${Prisma.join(members)}) AND channel = 'INAPP' AND payload ->> 'dedupeKey' IN (${Prisma.join(keys)})
+             AND "sentAt" <= ${asOf}`;
+        for (const l of logs) seen.add(`${ownerOf(l.userId)}|${l.key}`);
+      }
+      const rows = await db.user.findMany({ where: { id: { in: ids } }, select: { id: true, isBlocked: true, notifyPromo: true, notifyGarden: true, notifySocial: true } });
+      const users = new Map(rows.map((u) => [u.id, u]));
+      const deleting = isSuppressedWhileDeletionPending(templateCode)
+        ? new Set((await db.accountDeletionRequest.findMany({ where: { userId: { in: ids }, status: 'PENDING' }, select: { userId: true } })).map((d) => d.userId))
+        : new Set<string>();
+      for (const p of chunk) {
+        const id = ownerOf(p.userId);
+        if (out.get(id) === null) continue;
+        if (p.dedupeKey && seen.has(`${id}|${p.dedupeKey}`)) out.set(id, 'ALREADY_REMINDED');
+        else if (!isAllowedByPrefs(templateCode, users.get(id) ?? null) || deleting.has(id)) out.set(id, 'OPTED_OUT');
+        else out.set(id, null);
+      }
+    }
+    return out;
+  }
+
+  /**
+   * Xem thử, chỉ đọc, theo lô: bản ZNS của tin đã qua `previewInApp` (`userIds` là tài khoản đích). null khi mẫu chưa gắn mã ZNS. Cùng cổng với
+   * notify và dispatchZns: số điện thoại, mốc đồng ý, trần khuyến mãi tháng, trần tin chủ động. Giờ nghỉ chỉ dời giờ gửi nên trả riêng ở `delayed`.
+   */
+  async previewZns(db: ReadDb, templateCode: string, userIds: readonly string[], now: Date): Promise<{ reasons: Map<string, ReminderExcludeReason | null>; delayed: boolean } | null> {
+    if (!znsTemplateIdOf(await db.notificationTemplate.findUnique({ where: { code: templateCode } }))) return null;
+    const delay = await this.quietDelayMs(now);
+    const deliverAt = new Date(now.getTime() + delay);
+    const reasons = new Map<string, ReminderExcludeReason | null>();
+    const requireConfirmed = await this.promoRequireConfirmed();
+    const cap = PROMO_CAPPED_CODES.has(templateCode) ? await this.promoCap('', deliverAt) : null;
+    const proactive = await this.proactiveCtx(templateCode, deliverAt, []);
+    for (let i = 0; i < userIds.length; i += PREVIEW_CHUNK) {
+      const ids = userIds.slice(i, i + PREVIEW_CHUNK);
+      const rows = await db.user.findMany({ where: { id: { in: ids } }, select: { id: true, phone: true, notifyPromo: true, notifyPromoAt: true } });
+      const users = new Map(rows.map((u) => [u.id, u]));
+      const family = cap || proactive ? (await mergedFamilies(db, ids)).family : new Map<string, string[]>();
+      const members = [...new Set(ids.flatMap((id) => family.get(id) ?? [id]))];
+      const monthly = new Map<string, number>();
+      if (cap) {
+        const groups = await db.notificationLog.groupBy({ by: ['userId'], where: this.promoZnsWhere({ in: members }, cap), _count: { _all: true } });
+        for (const g of groups) monthly.set(g.userId, g._count._all);
+      }
+      const usage = proactive ? await proactiveUsageByUser(db, members, proactive.mark.dayKey) : new Map<string, { day: number; week: number }>();
+      for (const id of ids) {
+        const u = users.get(id);
+        const own = family.get(id) ?? [id];
+        const sum = (pick: (member: string) => number | undefined) => own.reduce((n, m) => n + (pick(m) ?? 0), 0);
+        let reason: ReminderExcludeReason | null = null;
+        if (!u?.phone) reason = 'NO_PHONE';
+        else if (notificationCategory(templateCode) === 'PROMO' && !promoAllowed(u, requireConfirmed)) reason = 'NO_CONSENT';
+        else if (cap && sum((m) => monthly.get(m)) >= cap.limit) reason = 'CAP';
+        else if (proactive && !hasProactiveRoom({ day: sum((m) => usage.get(m)?.day), week: sum((m) => usage.get(m)?.week) }, proactive.limits)) {
+          // Hết lượt nhưng tin kém ưu tiên hơn đang chờ thì tin này giành được lượt. Chỉ khách đã đủ trần mới tốn thêm truy vấn này.
+          const yielding = await preemptableLogs(db, { userId: id, userIds: own, dayKey: proactive.mark.dayKey, group: proactive.mark.group });
+          if (yielding.length === 0) reason = 'CAP';
+        }
+        reasons.set(id, reason);
+      }
+    }
+    return { reasons, delayed: delay > 0 };
   }
 
   /**
@@ -852,7 +967,7 @@ export class NotificationsService {
       where: { id: log.userId },
       select: { phone: true, mergedIntoId: true, isBlocked: true, notifyPromo: true, notifyGarden: true, notifySocial: true },
     });
-    // Khách có thể tắt nhóm tin sau lúc xếp job (job hẹn 08:00 hay lượt retry): tin tiếp thị không được gửi khi không còn đồng ý. Tin giao dịch không bị chặn.
+    // Khách có thể tắt nhóm tin sau lúc xếp job (job hẹn tới hết giờ nghỉ hay lượt retry): tin tiếp thị không được gửi khi không còn đồng ý. Tin giao dịch không bị chặn.
     if (user && !isAllowedByPrefs(log.templateCode, user)) {
       // Tài khoản khoá/xoá ẩn danh không phải là khách "tắt nhóm tin": không ghi lý do rút đồng ý không có thật vào log.
       const reason = user.isBlocked ? 'Tài khoản đã bị khoá: tin tiếp thị không gửi' : 'Khách đã tắt nhóm tin này sau khi tin được xếp hàng';
@@ -1166,6 +1281,20 @@ export class NotificationsService {
   async renderBody(templateCode: string, data: Record<string, string>): Promise<string | null> {
     const tpl = await getTemplateCached(this.prisma, templateCode);
     return tpl ? this.render(tpl.bodyTemplate, data) : null;
+  }
+
+  /** Xem thử thân tin trong app đúng như notify lưu, kể cả che chữ tự do và câu thay khi thiếu mẫu. */
+  async previewBody(templateCode: string, data: Record<string, string>): Promise<string> {
+    return this.bodyOf(await getTemplateCached(this.prisma, templateCode), maskFreeTextForCustomer(templateCode, data));
+  }
+
+  /** Mẫu này có đi thêm qua ZNS không (kênh ZNS và đã gắn mã). */
+  async hasZnsTemplate(templateCode: string): Promise<boolean> {
+    return znsTemplateIdOf(await getTemplateCached(this.prisma, templateCode)) !== null;
+  }
+
+  private bodyOf(tpl: { bodyTemplate: string } | null, data: Record<string, string>): string {
+    return tpl ? this.render(tpl.bodyTemplate, data) : MISSING_TEMPLATE_BODY;
   }
 
   private render(template: string, data: Record<string, string>): string {

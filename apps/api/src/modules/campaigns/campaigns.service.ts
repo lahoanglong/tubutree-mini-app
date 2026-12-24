@@ -79,7 +79,7 @@ export class CampaignsService {
   }
 
   listPublic(placement: CampaignPlacement, audience?: 'NEW' | 'RETURNING'): Promise<CampaignBannerDTO[]> {
-    return listLiveBanners(this.prisma, placement, { ...(audience ? { audience } : {}) });
+    return listLiveBanners(this.prisma, placement, { config: this.config, ...(audience ? { audience } : {}) });
   }
 
   listPublicSlugs(now: Date = new Date()): Promise<CampaignSlugDTO[]> {

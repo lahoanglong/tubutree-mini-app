@@ -1,9 +1,16 @@
+import { Logger } from '@nestjs/common';
 import type { Campaign, CampaignAudience, CampaignLinkType, CampaignPlacement, Prisma } from '@prisma/client';
+import { CAMPAIGN_WHEEL_TARGET } from '@tubutree/shared-types';
 import type { PrismaService } from '../../prisma/prisma.service';
+import { safeErrorText } from '../../common/prisma-log-safe';
 import { publicImage } from '../../common/public-image';
 import { hidesRestrictedProducts } from '../../common/client-channel';
 import { PUBLIC_PRODUCT_WHERE } from '../catalog/public-product';
 import { MINIAPP_RESTRICTED_BRANDS, MINIAPP_RESTRICTED_PRODUCT_WHERE, channelProductWhere, isMiniappRestrictedCategory } from '../catalog/miniapp-restricted';
+import { findActiveWheelEvent } from '../event-wheel/active-wheel-event';
+import type { ConfigReader } from '../referral/viral-config';
+
+const logger = new Logger('CampaignBanners');
 
 // Lấy dư số slide tối đa của carousel (5): app-core còn lọc đối tượng/lịch lần nữa trên máy khách nên cần chừa chỗ.
 export const BANNER_FETCH_LIMIT = 10;
@@ -61,21 +68,48 @@ export function compareBannerOrder(a: { id: string; sortOrder: number; startAt: 
   return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
 }
 
-type BannerPrisma = Pick<PrismaService, 'campaign'> & Partial<Pick<PrismaService, 'product' | 'category' | 'brand' | 'campaignProduct'>>;
+type BannerPrisma = Pick<PrismaService, 'campaign'> & Partial<Pick<PrismaService, 'product' | 'category' | 'brand' | 'campaignProduct' | 'seasonalEvent'>>;
 
+/** `config` để biết vòng quay sự kiện có đang mở không; thiếu thì banner trỏ trang quay quà không được trả. */
 export async function listLiveBanners(
   prisma: BannerPrisma,
   placement: CampaignPlacement,
-  opts: { now?: Date; audience?: 'NEW' | 'RETURNING' } = {},
+  opts: { now?: Date; audience?: 'NEW' | 'RETURNING'; config?: ConfigReader } = {},
 ): Promise<CampaignBannerDTO[]> {
-  const rows = await prisma.campaign.findMany({
-    where: { ...liveWhere(opts.now ?? new Date(), placement), ...audienceWhere(opts.audience) },
+  const now = opts.now ?? new Date();
+  const found = await prisma.campaign.findMany({
+    where: { ...liveWhere(now, placement), ...audienceWhere(opts.audience) },
     orderBy: BANNER_ORDER_BY,
     take: BANNER_FETCH_LIMIT,
     select: { id: true, slug: true, title: true, image: true, linkType: true, linkValue: true, audience: true, startAt: true, endAt: true },
   });
+  const rows = await onlyOpenWheelBanners(prisma, opts.config, found, now);
   const shown = hidesRestrictedProducts() ? await dropRestrictedBanners(prisma, rows) : rows;
   return shown.map(toBannerDTO).filter((b): b is CampaignBannerDTO => b !== null);
+}
+
+const toWheel = (r: Pick<BannerRow, 'linkType' | 'linkValue'>) => r.linkType === 'URL_INTERNAL' && r.linkValue === CAMPAIGN_WHEEL_TARGET;
+
+/**
+ * Banner trỏ trang quay quà chỉ còn khi có sự kiện đang mở, và hết hạn cùng sự kiện: máy khách lọc theo `endAt` mỗi lần mở trang, nên bản đang nằm
+ * trong cache hay HTML dựng sẵn không hiện sau giờ đó (trang đang mở sẵn thì tới lần tải sau). Đọc sự kiện lỗi thì chỉ bỏ banner này, không kéo mất
+ * các banner khác.
+ */
+async function onlyOpenWheelBanners<R extends BannerRow>(prisma: BannerPrisma, config: ConfigReader | undefined, rows: R[], now: Date): Promise<R[]> {
+  if (!rows.some(toWheel)) return rows;
+  const { seasonalEvent } = prisma;
+  const event =
+    seasonalEvent && config
+      ? await findActiveWheelEvent({ seasonalEvent }, config, now).catch((err: unknown) => {
+          logger.warn(`Không đọc được sự kiện quay quà, tạm bỏ banner trỏ tới nó: ${safeErrorText(err)}`);
+          return null;
+        })
+      : null;
+  return rows.flatMap((r) => {
+    if (!toWheel(r)) return [r];
+    if (!event) return [];
+    return [event.endsAt < r.endAt ? { ...r, endAt: event.endsAt } : r];
+  });
 }
 
 /** Đích của một banner, đọc từ `linkType` + `linkValue` (đường nội bộ Mini App: `/product/<slug>`, `/brand/<slug>`, `/browse?category=<id>`). */

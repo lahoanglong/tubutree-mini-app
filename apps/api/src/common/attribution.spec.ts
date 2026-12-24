@@ -12,6 +12,14 @@ describe('normalizeEntryToken', () => {
     expect(normalizeEntryToken(raw)).toBe(out);
   });
 
+  it.each([['google'], ['coccoc'], ['bing'], ['facebook'], ['instagram'], ['zalo'], ['tiktok'], ['youtube'], ['chatgpt'], ['perplexity'], ['blog'], ['web-khac']])(
+    'nhãn web suy ra từ trang giới thiệu (%s) qua khuôn, giữ nguyên',
+    (source) => {
+      expect(normalizeEntryToken(source)).toBe(source);
+      expect(sanitizeFirstTouch({ source, medium: 'organic', inferred: true })).toMatchObject({ source, campaign: null });
+    },
+  );
+
   it.each([
     [''],
     ['   '],

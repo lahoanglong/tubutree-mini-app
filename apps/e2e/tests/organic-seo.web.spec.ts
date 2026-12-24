@@ -28,6 +28,7 @@ async function apiJson<T>(request: APIRequestContext, path: string): Promise<T> 
 
 interface CategoryNode {
   id: string;
+  slug: string;
   productCount?: number;
   children?: CategoryNode[];
 }
@@ -63,8 +64,9 @@ test.describe('SEO organic (sitemap, robots, JSON-LD, FAQ)', () => {
     expect(slugs.filter((s) => !s.startsWith('w213-sp-') && !productLocs.has(s))).toEqual([]);
 
     const selling = flatten(await apiJson<CategoryNode[]>(request, '/categories')).filter((c) => (c.productCount ?? 0) > 0);
-    for (const c of selling) expect(locs, c.id).toContain(`/san-pham?category=${encodeURIComponent(c.id)}`);
-    expect(locs.filter((l) => l.startsWith('/san-pham?category=')).length).toBe(selling.length);
+    for (const c of selling) expect(locs, c.id).toContain(`/danh-muc/${c.slug}`);
+    expect(locs.filter((l) => l.startsWith('/danh-muc/')).length).toBe(selling.length);
+    expect(locs.filter((l) => l.includes('category='))).toEqual([]);
   });
 
   test('robots.txt chặn giỏ, thanh toán, quản trị và trỏ về sitemap; /don để ngỏ cho bot đọc noindex', async ({ request, baseURL }) => {
@@ -124,7 +126,7 @@ test.describe('SEO organic (sitemap, robots, JSON-LD, FAQ)', () => {
   }) => {
     const selling = flatten(await apiJson<CategoryNode[]>(request, '/categories')).filter((c) => (c.productCount ?? 0) > 0);
     expect(selling.length).toBeGreaterThan(0);
-    const category = `/san-pham?category=${encodeURIComponent(selling[0]!.id)}`;
+    const category = `/danh-muc/${selling[0]!.slug}`;
     type Node = { '@type': string; '@id'?: string; url?: string; breadcrumb?: { '@id': string }; mainEntity?: { itemListElement: { position: number; url: string }[] } };
     for (const path of ['/san-pham', category]) {
       const res = await request.get(`${baseURL}${path}`);
@@ -150,7 +152,7 @@ test.describe('SEO organic (sitemap, robots, JSON-LD, FAQ)', () => {
         expect(pathOf(it.url), path).toMatch(/^\/san-pham\/[^/?]+$/);
       });
     }
-    expect(ldBlocks(await (await request.get(`${baseURL}${category}&sort=newest`)).text())).toEqual([]);
+    expect(ldBlocks(await (await request.get(`${baseURL}/san-pham?category=${encodeURIComponent(selling[0]!.id)}&sort=newest`)).text())).toEqual([]);
   });
 
   test('verify-apex-cutover --base trên chính bản build này: robots, sitemap, canonical, JSON-LD, header không có FAIL', async ({ baseURL }) => {

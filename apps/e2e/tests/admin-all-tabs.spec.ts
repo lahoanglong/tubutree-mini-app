@@ -31,7 +31,7 @@ function navLabelsFromSource(): string[] {
   const end = src.indexOf('const TABS = NAV_GROUPS', start);
   expect(start).toBeGreaterThan(-1);
   expect(end).toBeGreaterThan(start);
-  return [...src.slice(start, end).matchAll(/\{ k: '[A-Za-z]+', label: '([^']+)'(?:, (?:keywords|total): [^}]+)? \}/g)].map((m) => m[1]!);
+  return [...src.slice(start, end).matchAll(/\{ k: '[A-Za-z0-9]+', label: '([^']+)'(?:, (?:keywords|total): [^}]+)? \}/g)].map((m) => m[1]!);
 }
 
 /** Phản hồi 4xx/5xx của /api/admin/* được chấp nhận khi mở tab. Mỗi dòng phải có lý do; để trống = mọi lỗi đều làm test đỏ. */

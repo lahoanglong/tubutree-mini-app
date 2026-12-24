@@ -46,6 +46,22 @@ function clientTouchTime(raw: unknown, now: Date): Date | null {
   return age > FIRST_TOUCH_MAX_AGE_MS ? null : at;
 }
 
+/**
+ * Ba cột chạm đầu của Order. Tài khoản đã có nguồn thì lấy trọn bộ của tài khoản (không trộn nguồn này với chiến dịch kia); chưa có, như
+ * mọi khách vãng lai, thì lấy lần chạm trình duyệt gửi kèm đơn. Vắng hay bẩn → cả ba null, không ném: số liệu lỗi không được chặn khách mua.
+ */
+export function orderFirstTouchColumns(
+  account: { firstTouchSource?: string | null; firstTouchCampaign?: string | null; firstTouchAt?: Date | null },
+  raw: unknown,
+  now: Date = new Date(),
+): { firstTouchSource: string | null; firstTouchCampaign: string | null; firstTouchAt: Date | null } {
+  if (account.firstTouchSource) {
+    return { firstTouchSource: account.firstTouchSource, firstTouchCampaign: account.firstTouchCampaign ?? null, firstTouchAt: account.firstTouchAt ?? null };
+  }
+  const t = sanitizeFirstTouch(raw, now);
+  return { firstTouchSource: t?.source ?? null, firstTouchCampaign: t?.campaign ?? null, firstTouchAt: t?.at ?? null };
+}
+
 /** Ba cột chạm đầu của User để ghép vào `data` của lệnh tạo; vắng hay bẩn → {}. */
 export function firstTouchColumns(
   raw: unknown,

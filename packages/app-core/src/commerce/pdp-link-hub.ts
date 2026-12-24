@@ -1,4 +1,3 @@
-import { categoryTrail, type CategoryNode } from '../browse/category-tree';
 import { fillTemplate } from '../copy-template';
 import type { PdpRefillOfferView } from '../refill/refill-saving';
 import { vnd } from './money';
@@ -113,19 +112,6 @@ export function pdpGeneratedFaq(input: FaqInput): PdpFaqItem[] {
     out.push({ key: 'refill', q: pdpLinkHubCopy('faqRefill', { name }), a, lines: [a] });
   }
   return out;
-}
-
-/**
- * Vệt danh mục của sản phẩm (gốc → lá) trong cây công khai: trong các danh mục của sản phẩm, lấy danh mục sâu nhất có trong cây (cụ thể nhất);
- * bằng sâu thì danh mục đứng trước. Id không còn trong cây (danh mục đã xoá) thì bỏ qua; không còn danh mục nào thì rỗng.
- */
-export function pdpCategoryTrail(tree: CategoryNode[] | undefined, categoryIds: readonly string[] | null | undefined): CategoryNode[] {
-  let best: CategoryNode[] = [];
-  for (const id of categoryIds ?? []) {
-    const trail = categoryTrail(tree, id);
-    if (trail.length > best.length) best = trail;
-  }
-  return best;
 }
 
 export interface PdpLinkItem {

@@ -36,7 +36,9 @@ import { FeedModule } from './modules/feed/feed.module';
 import { AiAdvisorModule } from './modules/ai-advisor/ai-advisor.module';
 import { FaqModule } from './modules/faq/faq.module';
 import { ArticlesModule } from './modules/articles/articles.module';
+import { ArticleIdeasModule } from './modules/article-ideas/article-ideas.module';
 import { ClipsModule } from './modules/clips/clips.module';
+import { SearchStatsModule } from './modules/search-stats/search-stats.module';
 import { GroupBuyModule } from './modules/groupbuy/groupbuy.module';
 import { WasteExchangeModule } from './modules/waste-exchange/waste-exchange.module';
 import { ReviewsModule } from './modules/reviews/reviews.module';
@@ -50,6 +52,7 @@ import { AffiliateModule } from './modules/affiliate/affiliate.module';
 import { CashbackModule } from './modules/cashback/cashback.module';
 import { WalletModule } from './modules/wallet/wallet.module';
 import { DealerModule } from './modules/dealer/dealer.module';
+import { B2bGiftingModule } from './modules/b2b-gifting/b2b-gifting.module';
 import { AdminModule } from './modules/admin/admin.module';
 import { PancakeModule } from './modules/integrations/pancake/pancake.module';
 import { GomdonModule } from './modules/integrations/gomdon/gomdon.module';
@@ -120,6 +123,8 @@ import { throttlerRootModule } from './common/throttle/throttle.config';
     FeedModule,
     FaqModule,
     ArticlesModule,
+    SearchStatsModule,
+    ArticleIdeasModule,
     ClipsModule,
     AiAdvisorModule,
     GroupBuyModule,
@@ -135,6 +140,7 @@ import { throttlerRootModule } from './common/throttle/throttle.config';
     CashbackModule,
     WalletModule,
     DealerModule,
+    B2bGiftingModule,
     AdminModule,
     PancakeModule,
     GomdonModule,

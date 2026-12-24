@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { homeCopy } from './home-copy';
 import { FORBIDDEN_TERMS, SHOP_COPY, fillCopy } from './shop-copy';
 import { ARCADE_COPY, fillArc } from './arcade-game-copy';
+import { B2B_COPY, fillB2b } from './b2b-gifting-copy';
 import { SHOP_COPY_MAX } from './shop-copy-budget';
 import { BOOT_COPY, fillBootCopy, type BootCopyKey } from './shop-copy-boot';
 import { TILE_COPY } from './commerce/tile-copy';
@@ -38,6 +39,9 @@ const WORST: Record<string, string> = {
 // Khoá cần giá trị xấu nhất riêng (số tiền rút gọn có thể ghi "999,9tr", dài hơn "999k" dùng chung cho x).
 const WORST_BY_KEY: Record<string, Record<string, string>> = {
   'coupon.hintShort': { x: '9.999.999đ' },
+  'parcel.eta.flowerSlot': { date: 'hôm nay', slot: '18:00–20:00' },
+  'parcel.eta.flowerDay': { date: 'hôm nay' },
+  'parcel.open': { code: 'TB-123456' },
   'review.replyTitle': { author: 'Tubu Tree' },
   'order.payBy': { at: '23:59 31/12' },
   'reorder.qtyReduced': { old: '99' },
@@ -78,9 +82,10 @@ const WORST_BY_KEY: Record<string, Record<string, string>> = {
   'checkout.pointsToggleNoAmount': { n: '999.999' },
 };
 
-/** `arcade.*` nằm ở `ARCADE_COPY` (tách khỏi gói đầu) nhưng cùng luật chữ và ngân sách với `SHOP_COPY`. */
-const ALL_COPY: Record<string, string> = { ...SHOP_COPY, ...ARCADE_COPY };
-const fillAny = (key: string, vars?: Record<string, string | number>): string => (key.startsWith('arcade.') ? fillArc(key, vars) : fillCopy(key, vars));
+/** `arcade.*` (`ARCADE_COPY`) và `b2b.*` (`B2B_COPY`) tách khỏi gói đầu nhưng cùng luật chữ và ngân sách với `SHOP_COPY`. */
+const ALL_COPY: Record<string, string> = { ...SHOP_COPY, ...ARCADE_COPY, ...B2B_COPY };
+const fillAny = (key: string, vars?: Record<string, string | number>): string =>
+  key.startsWith('arcade.') ? fillArc(key, vars) : key.startsWith('b2b.') ? fillB2b(key, vars) : fillCopy(key, vars);
 
 const hit = (text: string) => FORBIDDEN_TERMS.filter((t) => t.pattern.test(text)).map((t) => t.use);
 

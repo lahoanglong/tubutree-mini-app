@@ -29,7 +29,7 @@ import { Text } from '@/components/mini/text';
 import { ClaimScanner } from '@/components/points/claim-scan-button';
 import { PhoneConfirmSheet } from '@/components/points/phone-confirm-sheet';
 import { PHOTO_CLAIM_COPY, phoneFullErrorText, phoneFullGuestErrorText } from '@tubutree/app-core/marketplace-photo-claim-copy';
-import { PostScanOffer } from '@/components/points/post-scan-offer-lazy';
+import { PostScanOffer, ScanShopShelf } from '@/components/points/post-scan-offer-lazy';
 import { Field } from '@/components/ui/field';
 import { coreHttp } from '@/lib/core-http';
 import { actionErrorText } from '@/lib/error-text';
@@ -192,7 +192,7 @@ export function ClaimForm({
   codeParamRejected: boolean;
   verifyHref: string | null;
   /** r49: khách chưa đăng nhập: có ô SĐT, gửi qua `guest-claims`; `loginHref` là lối đăng nhập tuỳ chọn. */
-  guest?: { loginHref: string; maskedPhoto?: boolean };
+  guest?: { loginHref: string; maskedPhoto?: boolean; shopShelf?: boolean };
 }) {
   const qc = useQueryClient();
   const [phone, setPhone] = useState('');
@@ -446,6 +446,7 @@ export function ClaimForm({
         <PhotoClaimStep key={photoOffer} code={photoOffer} phone={parseVnContactPhone(phone) ?? phone} lead={PHOTO_CLAIM_COPY.maskedLead} />
       )}
       {shopNow && result && !guest && <PostScanOffer points={result.status === 'CLAIMED' ? result.points : null} />}
+      {guest?.shopShelf && result && !result.test && <ScanShopShelf />}
       {shopNow && (guest ? <GuestShopNow loginHref={guest.loginHref} /> : <ShopNowButton />)}
       {shopNow && <ScanAnotherLink onPress={scanAnother} />}
       <PhoneConfirmSheet

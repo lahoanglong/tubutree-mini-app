@@ -2,6 +2,7 @@ import { syncServerClock } from '@tubutree/app-core/server-clock';
 import type { ContentTouch } from '@tubutree/app-core/content/content-touch';
 import type { CodSwitchResultDTO, FlowerOrderInput, GiftTrialSummaryDTO, GuestOrderLookupDTO, GuestOrderTrackDTO, GuestReorderDTO } from '@tubutree/shared-types';
 import { apiFetch } from '../client-api';
+import { sendWithFirstTouch } from '../entry-source';
 import type { BankQrDTO, QuoteShipment } from '../shop-client';
 import { guestDeviceId } from './keys';
 
@@ -117,12 +118,14 @@ export const guestCartQuote = (lines: readonly GuestLineInput[]) =>
   apiFetch<GuestCartQuote>('/checkout/guest/quote', { method: 'POST', body: { lines }, auth: false, headers: deviceHeader() });
 
 export const guestPlaceOrder = (body: GuestPlaceBody, idempotencyKey: string) =>
-  apiFetch<GuestPlaced>('/checkout/guest/orders', {
-    method: 'POST',
-    body,
-    auth: false,
-    headers: { ...deviceHeader(), 'Idempotency-Key': idempotencyKey },
-  });
+  sendWithFirstTouch(body, (sent) =>
+    apiFetch<GuestPlaced>('/checkout/guest/orders', {
+      method: 'POST',
+      body: sent,
+      auth: false,
+      headers: { ...deviceHeader(), 'Idempotency-Key': idempotencyKey },
+    }),
+  );
 
 export const guestTrackOrder = (code: string, key: string) =>
   apiFetch<GuestTrackedOrder>(`/checkout/guest/orders/${encodeURIComponent(code)}`, {

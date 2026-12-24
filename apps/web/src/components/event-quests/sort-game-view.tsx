@@ -4,11 +4,13 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { finishSortGame, startSortGame, type GameResult, type GameRun, type SortBin } from '@tubutree/app-core/api/event-quests';
 import { SORT_BIN_LABELS, SORT_BIN_ORDER, canTapSort, gameSecondsLeft, questsCopy } from '@tubutree/app-core/commerce/event-quests';
+import { isNeedZaloError } from '@tubutree/app-core/commerce/event-wheel';
 import { coreHttp } from '@/lib/core-http';
 import { useAuthPhase } from '@/lib/auth-phase';
 import { actionErrorText } from '@/lib/error-text';
 import { ui } from '@/lib/guest-ui';
 import { AuthLoading, LoginRequired, SessionUnavailable } from '@/components/login-required';
+import { NeedZaloCard } from '@/components/event-wheel/need-zalo-card';
 import { PageHeader } from '@/components/ui/page-header';
 import { PAGE_WIDE } from '@/lib/page-frame';
 
@@ -30,6 +32,7 @@ export function SortGameView({ slug }: { slug: string }) {
   const [flash, setFlash] = useState<'right' | 'wrong' | null>(null);
   const [result, setResult] = useState<GameResult | null>(null);
   const [error, setError] = useState('');
+  const [needZalo, setNeedZalo] = useState(false);
   const [now, setNow] = useState(0);
   const startedAt = useRef(0);
   const sent = useRef(false);
@@ -53,7 +56,8 @@ export function SortGameView({ slug }: { slug: string }) {
         setPhase('done');
       })
       .catch((e: unknown) => {
-        setError(actionErrorText(e));
+        if (isNeedZaloError(e)) setNeedZalo(true);
+        else setError(actionErrorText(e));
         setPhase('idle');
       });
   }, [phase, left, run, slug, answers]);
@@ -66,6 +70,15 @@ export function SortGameView({ slug }: { slug: string }) {
       <main className={PAGE_WIDE}>
         {header}
         <LoginRequired message={questsCopy.needLogin} returnTo={`${back}/phan-loai-rac`} />
+      </main>
+    );
+  if (needZalo)
+    return (
+      <main className={`${PAGE_WIDE} pb-8`}>
+        {header}
+        <div className="mx-auto max-w-xl px-4 md:px-0">
+          <NeedZaloCard returnTo={`${back}/phan-loai-rac`} />
+        </div>
       </main>
     );
 
@@ -81,7 +94,8 @@ export function SortGameView({ slug }: { slug: string }) {
       setRun(r);
       setPhase('playing');
     } catch (e) {
-      setError(actionErrorText(e));
+      if (isNeedZaloError(e)) setNeedZalo(true);
+      else setError(actionErrorText(e));
     }
   };
 
