@@ -2,8 +2,8 @@ import { test, expect } from './support/mock-api';
 import { mockNotifications } from './support/touch-p5-mocks';
 
 /**
- * Mini App 375: danh sách thông báo về trước số chưa đọc thì nút "Đọc tất cả" (cao 44px) hiện theo danh sách rồi ẩn khi số về 0. Dải tiêu đề không được
- * đổi chiều cao, nếu không cả danh sách nhảy 14px. Cùng luật với ca web trong footer-cls.web.spec.ts. API mock toàn bộ.
+ * Mini App 375: danh sách thông báo về trước số chưa đọc thì nút "Đọc tất cả" (cao 48px) hiện theo danh sách rồi ẩn khi số về 0. Dải tiêu đề không được
+ * đổi chiều cao, nếu không cả danh sách nhảy 18px. Cùng luật với ca web trong footer-cls.web.spec.ts. API mock toàn bộ.
  */
 test('Thông báo 375: nút "Đọc tất cả" hiện rồi ẩn thì danh sách đứng yên', async ({ page, api }) => {
   await page.setViewportSize({ width: 375, height: 812 });

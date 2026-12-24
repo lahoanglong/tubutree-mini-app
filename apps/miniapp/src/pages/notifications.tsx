@@ -410,8 +410,8 @@ export default function NotificationsPage() {
         title="Thông báo"
         actions={
           unreadCount > 0 ? (
-            // Lề dọc âm: vùng chạm 44px lấn vào đệm 12px của tiêu đề. Không có thì tiêu đề cao thêm 14px mỗi khi nút hiện, cả danh sách nhảy theo.
-            <div style={{ marginBlock: 'calc(-1 * var(--space-stack-xs))', flex: 'none' }}>
+            // Lề dọc âm bằng đệm 12px của tiêu đề: nút cao 48px (ZaUI) lấn vào đệm. Không có thì tiêu đề cao thêm 18px mỗi khi nút hiện, cả danh sách nhảy theo.
+            <div style={{ marginBlock: 'calc(-1 * var(--space-inline-md))', flex: 'none' }}>
               <DsButton
                 variant="ghost"
                 loading={readAllMut.isPending}
