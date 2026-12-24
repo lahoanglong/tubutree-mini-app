@@ -212,6 +212,9 @@ export const IMAGE_COMPATIBLE_MIGRATIONS: readonly string[] = [
   '20261223150000_tubu_places',
   // Hai bảng mới rỗng search_stat_imports, search_stats (số Google admin nhập tay), khoá ngoại chỉ nối hai bảng này: không khoá bảng cũ; image cũ không đọc, không ghi.
   '20261223170000_search_stats',
+  // Một cột NULL mới reviews."guestAuthorName" (không viết lại bảng, lock_timeout 5s) và một dòng cờ tắt; image cũ không đọc, không ghi cột. Nếu cờ
+  // reviews.guest_order_enabled đã từng bật thì image cũ không xoá tên rút gọn ở cột này khi khách xoá tài khoản.
+  '20261223190000_guest_order_reviews',
   // Hai bảng mới rỗng restock_guest_alerts, restock_guest_counters và một dòng system_configs (catalog.restock_guest_enabled tắt): image cũ
   // không đọc, không ghi. Khoá ngoại tới variations tạo trên bảng rỗng nên giữ khoá rất ngắn, lock_timeout 5s.
   '20261223200000_restock_guest_alerts',
