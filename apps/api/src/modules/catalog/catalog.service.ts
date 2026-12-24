@@ -7,7 +7,7 @@ import {
   inferCatalogBrandFromTitle,
   isGenericCatalogBrand,
   isPreorderVariations,
-  isZoneCategoryId,
+  isZoneCategory,
   zoneGroupOf,
   type JwtPayload, PRODUCT_SLUGS_LIST_MAX, FLOWER_STOREFRONT_SLUG, PRODUCT_FACETS, parseFacetList, productFacetKeys, type ProductFacetKeys, type ProductFacetKind,
   VIEWED_PICKS_SLUGS_MAX, VIEWED_PICKS_TAKE, type DiscoverRail, type DiscoverResult, ecoSwapByVariation, withProductCopyFallback } from '@tubutree/shared-types';
@@ -1877,7 +1877,7 @@ export class CatalogService {
     // Mini App đang ẩn nhóm hàng hạn chế: bỏ luôn danh mục của nhóm đó khỏi cây và danh sách phẳng, không chỉ đếm về 0.
     // Danh mục của khu đối tác (`ZONE_CATEGORY_TREE`) cũng không ở đây: khu có trang và bộ lọc riêng.
     const mini = channelCacheKey() === 'mini';
-    const rows = allRows.filter((c) => !isZoneCategoryId(c.id) && !(mini && isMiniappRestrictedCategory(c.id)));
+    const rows = allRows.filter((c) => !isZoneCategory(c) && !(mini && isMiniappRestrictedCategory(c.id)));
     const parentOf = new Map(rows.map((c) => [c.id, c.parentId]));
     const counts = new Map<string, number>();
     for (const p of products) {

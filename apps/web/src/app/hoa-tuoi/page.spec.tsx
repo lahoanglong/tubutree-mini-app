@@ -248,6 +248,18 @@ describe('/hoa-tuoi: chip loại hoa không có món thì ẩn', () => {
     serveGrouped(8);
     expect(kinds(await view())).toEqual(['Bó hoa (2)', 'Bình hoa (6)']);
   });
+  it('lọc tầm giá còn ít món đã phân loại: loại mới vẫn hiện vì cả khu đã đủ; không lọc thì không tải danh mục hai lần', async () => {
+    const all = Array.from({ length: 10 }, (_, i) => ({ ...PRODUCT, id: `g${i}`, slug: `lveb-g${i}`, name: `Ophelia ${i}`, ...(i < 8 ? { zoneGroup: 'binh-hoa' } : {}) }));
+    mocks.get.mockImplementation(async (path: string, o?: { query?: { maxPrice?: number } }) => {
+      if (path === '/config/public') return { flowerZoneEnabled: true };
+      const data = o?.query?.maxPrice ? all.slice(7) : all;
+      return { data, meta: { page: 1, limit: 100, total: data.length } };
+    });
+    expect(kinds(await view({ gia: 'duoi-500k' }))).toEqual(['Bình hoa (1)']);
+    mocks.get.mockClear();
+    await view();
+    expect(productCalls().filter((c) => c.limit === 100)).toHaveLength(1);
+  });
   it('loại đang chọn vẫn hiện dù 0 món, bấm vào thì bỏ lọc', async () => {
     serve(1, () => 'Hồ Điệp Phú Quý');
     const c = await view({ loai: 'gio-hoa' });

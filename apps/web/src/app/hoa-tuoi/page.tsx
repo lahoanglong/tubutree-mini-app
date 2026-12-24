@@ -46,15 +46,19 @@ export default async function FlowerZonePage({ searchParams }: Props) {
   const http = createServerHttp({ revalidate });
   const config = await getPublicConfig(http).catch(() => undefined);
   if (config?.flowerZoneEnabled !== true) notFound();
-  const [base, occasionCounts] = await Promise.all([
-    fetchWholeZoneCatalog(http, { storefront: FLOWER_STOREFRONT_SLUG, ...flowerFilterQuery(filter) }),
+  const query = flowerFilterQuery(filter);
+  const narrowed = Object.keys(query).length > 0;
+  const [base, wholeZone, occasionCounts] = await Promise.all([
+    fetchWholeZoneCatalog(http, { storefront: FLOWER_STOREFRONT_SLUG, ...query }),
+    // Loại hoa mới hiện theo mức phân loại của cả khu, nên khi lọc dịp hay giá cần thêm danh mục đầy đủ (cùng cache với trang gốc).
+    narrowed ? fetchWholeZoneCatalog(http, { storefront: FLOWER_STOREFRONT_SLUG }) : undefined,
     // Mỗi dịp hỏi riêng số món đang bán (inStock do máy chủ lọc, chỉ cần 1 món), chạy song song với danh sách chính.
     Promise.all(FLOWER_OCCASIONS.map((o) => countFlowerOccasion(http, o.key).catch(() => 0))),
   ]);
   const occasionsWhere = (ok: (n: number) => boolean) => FLOWER_OCCASIONS.filter((_, i) => ok(occasionCounts[i]!)).map((o) => o.key);
   const availableOccasions = occasionsWhere((n) => n > 0);
   const occasionPages = occasionsWhere(hasOccasionPage);
-  const counts = countFlowerSubs(base);
+  const counts = countFlowerSubs(base, wholeZone);
   const matched = filterByFlowerSub(base, filter.kind);
   const { slice: products, page: pageNo, pages } = sliceZonePage(matched, wanted, FLOWER_PAGE_SIZE);
   const total = matched.length;

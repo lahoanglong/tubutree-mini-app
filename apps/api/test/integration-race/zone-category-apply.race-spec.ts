@@ -79,6 +79,15 @@ describe('Phân loại hàng khu (real Postgres)', () => {
     expect(await catsOf('bo')).toEqual(['cat-food']);
   });
 
+  it('gỡ món đang bị đồng bộ tắt tạm: `updatedAt` giữ nguyên (đồng bộ Chợ Deli so mốc này để biết món do nó tắt mà bật lại)', async () => {
+    const giaVi = zoneCategoryId('food', 'gia-vi');
+    const { updatedAt } = await prisma.product.update({ where: { slug: slug('an') }, data: { categoryIds: [giaVi] } });
+    expect(await undoZoneCategoryPlan(prisma, { [giaVi]: [slug('an')] })).toBe(1);
+    const row = await prisma.product.findUniqueOrThrow({ where: { slug: slug('an') } });
+    expect(row.categoryIds).toEqual([]);
+    expect(row.updatedAt).toEqual(updatedAt);
+  });
+
   it('hai lượt ghi cùng lúc: một danh mục mỗi món, không lỗi trùng khoá', async () => {
     const one = [entry('muoi', 'gia-vi')];
     await Promise.all([applyZoneCategoryPlan(prisma, one, shops), applyZoneCategoryPlan(prisma, one, shops)]);

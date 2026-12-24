@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
-import { CATEGORY_PARENT_HAS_PRODUCTS, isZoneCategoryId } from '@tubutree/shared-types';
+import { CATEGORY_PARENT_HAS_PRODUCTS, isZoneCategory } from '@tubutree/shared-types';
 import { PrismaService } from '../../prisma/prisma.service';
 import { CatalogService } from './catalog.service';
 import {
@@ -41,7 +41,7 @@ interface TreeRow {
 }
 
 /** Gốc của khu đối tác (`ZONE_CATEGORY_TREE`) không hiện trong menu chung nên không chiếm chỗ của `CATEGORY_MAX_ROOTS`. */
-const zoneRootCount = (rows: readonly TreeRow[]): number => rows.filter((r) => r.parentId === null && isZoneCategoryId(r.id)).length;
+const zoneRootCount = (rows: readonly TreeRow[]): number => rows.filter((r) => r.parentId === null && isZoneCategory(r)).length;
 
 const TREE_SELECT = { id: true, name: true, slug: true, parentId: true, sortOrder: true } as const;
 const TREE_ORDER = [{ sortOrder: 'asc' }, { id: 'asc' }] as const;

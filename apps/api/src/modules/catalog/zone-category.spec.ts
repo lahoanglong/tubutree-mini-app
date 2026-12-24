@@ -5,7 +5,7 @@ import { CategoryAdminService } from './category-admin.service';
 import { CategorySuggestionService } from './category-suggestion.service';
 import { CATEGORY_MAX_CHILDREN, CATEGORY_MSG } from './category-tree';
 import type { HomeService } from './home.service';
-import { assertZoneCategoryPlan } from './zone-category-plan';
+import { assertZoneCategoryPlan, assignedToUndo } from './zone-category-plan';
 
 const GIA_VI = zoneCategoryId('food', 'gia-vi');
 const RAU = zoneCategoryId('food', 'rau-cu');
@@ -47,7 +47,7 @@ describe('CatalogService với danh mục khu', () => {
   it('/categories (cây và phẳng) không có danh mục khu: menu, trang nhóm hàng và sitemap chung không có món khu', async () => {
     const row = (id: string, parentId: string | null = null) => ({ id, parentId, name: id, slug: id, image: null, sortOrder: 0 });
     const prisma = {
-      category: { findMany: jest.fn().mockResolvedValue([row('cat-food'), row(ZONE_CATEGORY_TREE.food.id), row(GIA_VI, ZONE_CATEGORY_TREE.food.id)]) },
+      category: { findMany: jest.fn().mockResolvedValue([row('cat-food'), row(ZONE_CATEGORY_TREE.food.id), row(GIA_VI, ZONE_CATEGORY_TREE.food.id), row('admin-tu-tao', ZONE_CATEGORY_TREE.food.id)]) },
       product: { findMany: jest.fn().mockResolvedValue([{ categoryIds: [GIA_VI] }, { categoryIds: ['cat-food'] }]) },
     } as unknown as PrismaService;
     const svc = new CatalogService(prisma);
@@ -109,4 +109,17 @@ describe('assertZoneCategoryPlan', () => {
     ['thiếu tên', { version: 1, assign: [{ ...row, name: '' }] }],
     ['món lặp', { version: 1, assign: [row, row] }],
   ])('từ chối: %s', (_n, file) => expect(() => assertZoneCategoryPlan(file)).toThrow());
+});
+
+describe('assignedToUndo', () => {
+  it('nhận tệp kết quả của --apply, và cả tệp kế hoạch (khi mất kết nối đúng lúc ghi xong nên không có tệp kết quả)', () => {
+    expect(assignedToUndo({ assigned: { [GIA_VI]: ['cdl-a'] }, skipped: [] })).toEqual({ [GIA_VI]: ['cdl-a'] });
+    expect(assignedToUndo({ version: 1, assign: [{ zone: 'food', slug: 'cdl-a', name: 'Muối', group: 'gia-vi' }, { zone: 'food', slug: 'cdl-b', name: 'Đường', group: 'gia-vi' }] })).toEqual({ [GIA_VI]: ['cdl-a', 'cdl-b'] });
+  });
+  it.each([
+    ['danh mục Tubu: gỡ sẽ xoá danh mục của hàng Tubu', { assigned: { 'cat-food': ['kem-duong'] } }],
+    ['id khu không có trong cây', { assigned: { 'cat-zone-food-la': ['cdl-a'] } }],
+    ['danh sách không phải slug', { assigned: { [GIA_VI]: [1] } }],
+    ['tệp lạ', {}],
+  ])('từ chối: %s', (_n, file) => expect(() => assignedToUndo(file)).toThrow());
 });

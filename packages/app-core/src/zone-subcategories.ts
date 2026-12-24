@@ -130,15 +130,17 @@ function countGroups<B extends string, X extends string>(
   base: readonly { key: B }[],
   extra: readonly { key: X }[],
   groupOf: (p: ZoneItem) => B | X | null,
+  zone: readonly ZoneItem[],
 ): Record<B, number> & Partial<Record<X, number>> {
   const n = new Map<string, number>();
   for (const p of items) { const k = groupOf(p); if (k) n.set(k, (n.get(k) ?? 0) + 1); }
-  const assigned = items.filter((p) => assignedGroup(p, [...base, ...extra]) !== null).length;
-  const ready = items.length > 0 && assigned / items.length >= EXTRA_MIN_COVERAGE;
-  const shownExtra = ready ? extra.filter((g) => (n.get(g.key) ?? 0) >= EXTRA_MIN_ITEMS) : [];
+  const assigned = zone.map((p) => assignedGroup(p, [...base, ...extra])).filter((k) => k !== null);
+  const ready = zone.length > 0 && assigned.length / zone.length >= EXTRA_MIN_COVERAGE;
+  const shownExtra = ready ? extra.filter((g) => assigned.filter((k) => k === g.key).length >= EXTRA_MIN_ITEMS) : [];
   return Object.fromEntries([...base, ...shownExtra].map((g) => [g.key, n.get(g.key) ?? 0])) as Record<B, number> & Partial<Record<X, number>>;
 }
 
-/** Số món mỗi nhóm trên danh sách đã có. Nhóm đoán theo tên luôn có khoá (kể cả 0 món); nhóm mới chỉ có khoá khi đủ hàng phân loại. */
-export const countFoodSubs = (items: readonly ZoneItem[]) => countGroups(items, FOOD_SUBCATEGORIES, FOOD_EXTRA, foodGroupOf);
-export const countFlowerSubs = (items: readonly ZoneItem[]) => countGroups(items, FLOWER_SUBCATEGORIES, FLOWER_EXTRA, flowerGroupOf);
+/** Số món mỗi nhóm trên danh sách đã có. Nhóm đoán theo tên luôn có khoá (kể cả 0 món); nhóm mới chỉ có khoá khi khu đủ hàng phân loại.
+ *  `zone` = cả khu; truyền vào khi `items` đã lọc bớt, để một lựa chọn dịp hay giá không làm nhóm mới lúc ẩn lúc hiện. */
+export const countFoodSubs = (items: readonly ZoneItem[], zone = items) => countGroups(items, FOOD_SUBCATEGORIES, FOOD_EXTRA, foodGroupOf, zone);
+export const countFlowerSubs = (items: readonly ZoneItem[], zone = items) => countGroups(items, FLOWER_SUBCATEGORIES, FLOWER_EXTRA, flowerGroupOf, zone);

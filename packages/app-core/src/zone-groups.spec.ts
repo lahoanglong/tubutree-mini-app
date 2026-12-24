@@ -29,6 +29,13 @@ describe('nhóm theo danh mục đã gán (`zoneGroup` từ API)', () => {
     expect(countFlowerSubs([...items(9, 'bo-hoa'), ...items(3, 'binh-hoa')])).toMatchObject({ 'bo-hoa': 9, 'binh-hoa': 3 });
   });
 
+  it('đang lọc theo dịp hay giá: xét đủ hàng trên cả khu, số đếm theo danh sách đã lọc', () => {
+    const zone = [...items(80, 'bo-hoa'), ...items(3, 'binh-hoa'), ...items(17)];
+    const filtered = [...items(2, 'binh-hoa'), ...items(8)];
+    expect(countFlowerSubs(filtered)).not.toHaveProperty('binh-hoa');
+    expect(countFlowerSubs(filtered, zone)).toMatchObject({ 'binh-hoa': 2, 'bo-hoa': 0 });
+  });
+
   it('đường dẫn và nhãn nhận nhóm mới, khoá lạ vẫn bị bỏ', () => {
     expect(parseFoodFilter({ nhom: 'gia-vi' })).toEqual({ group: 'gia-vi' });
     expect(foodFilterLabel({ group: 'do-kho' })).toBe('Mì, bún & đồ khô');

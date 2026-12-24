@@ -7,7 +7,7 @@
  *   npx tsx scripts/classify-zone-products.ts --apply --plan-file=<kế-hoạch.json> --confirm-db=<nhãn DB> --result-out=<đã-ghi.json>
  *     GHI đúng phần "assign" của tệp đã duyệt: chỉ món CHƯA có danh mục nào. KHÔNG chạy trên PROD khi chưa có lệnh của chủ (DB từ xa cần thêm --allow-remote).
  *   npx tsx scripts/classify-zone-products.ts --undo --plan-file=<đã-ghi.json> --confirm-db=<nhãn DB>
- *     Gỡ đúng phần một lượt --apply đã ghi.
+ *     Gỡ đúng phần một lượt --apply đã ghi. Không có tệp kết quả (mất kết nối đúng lúc ghi xong) thì đưa chính tệp kế hoạch.
  */
 import { existsSync, readFileSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { PrismaClient } from '@prisma/client';
@@ -16,7 +16,7 @@ import { classifyZoneFlower, classifyZoneFood } from '../../../packages/app-core
 import { dbFingerprint, exitCodeFor, formatFingerprint, guardDbTarget, guardedPrismaOptions } from '../src/common/db-target-guard';
 import { crawlLvebCollections, LVEB_STOREFRONT_SLUG } from '../src/modules/catalog/lveb/lveb-import';
 import { assertCollectionsReadable } from '../src/modules/catalog/lveb/lveb-occasions';
-import { applyZoneCategoryPlan, assertZoneCategoryPlan, undoZoneCategoryPlan } from '../src/modules/catalog/zone-category-plan';
+import { applyZoneCategoryPlan, assertZoneCategoryPlan, assignedToUndo, undoZoneCategoryPlan } from '../src/modules/catalog/zone-category-plan';
 import { lvebFetchText } from '../src/modules/integrations/partner-catalog-sync/partner-sync.sources';
 
 const arg = (name: string) => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
@@ -107,8 +107,7 @@ async function apply(planFile: string, resultOut: string) {
 }
 
 async function undo(resultFile: string) {
-  const { assigned } = JSON.parse(readFileSync(resultFile, 'utf8')) as { assigned?: Record<string, string[]> };
-  if (!assigned || typeof assigned !== 'object') throw new Error('Tệp không có phần "assigned": cần tệp --result-out của lượt --apply');
+  const assigned = assignedToUndo(JSON.parse(readFileSync(resultFile, 'utf8')));
   await withDb(async (prisma, label) => console.log(`Đã gỡ (${label}): ${await undoZoneCategoryPlan(prisma, assigned)}/${Object.values(assigned).flat().length} món`));
 }
 

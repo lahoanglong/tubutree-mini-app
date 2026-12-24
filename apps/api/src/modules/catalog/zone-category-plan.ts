@@ -1,5 +1,5 @@
 import type { Prisma, PrismaClient } from '@prisma/client';
-import { ZONE_CATEGORY_TREE, zoneCategoryId, type ZoneCategoryZone } from '@tubutree/shared-types';
+import { ZONE_CATEGORY_TREE, zoneCategoryId, zoneGroupOf, type ZoneCategoryZone } from '@tubutree/shared-types';
 import { CATEGORY_TREE_LOCK } from './category-tree';
 import { PUBLIC_PRODUCT_WHERE } from './public-product';
 
@@ -84,13 +84,31 @@ export async function applyZoneCategoryPlan(prisma: PrismaClient, entries: reado
   }, TX);
 }
 
-/** Gỡ đúng phần một lượt ghi đã gán (`assigned` của tệp kết quả). Món đã được sửa danh mục sau đó thì để nguyên. Cây danh mục giữ lại. */
+/** Danh sách cần gỡ, đọc từ tệp kết quả của --apply hoặc từ chính tệp kế hoạch. Chỉ nhận danh mục của khu: id khác là danh mục Tubu, gỡ sẽ mất dữ liệu. */
+export function assignedToUndo(file: unknown): Record<string, string[]> {
+  const assigned = (file as { assigned?: unknown } | null)?.assigned;
+  if (!assigned || typeof assigned !== 'object') {
+    const out: Record<string, string[]> = {};
+    for (const e of assertZoneCategoryPlan(file)) (out[zoneCategoryId(e.zone, e.group)] ??= []).push(e.slug);
+    return out;
+  }
+  for (const [id, slugs] of Object.entries(assigned)) {
+    if (!zoneGroupOf([id])) throw new Error(`Không phải danh mục khu: ${id}`);
+    if (!Array.isArray(slugs) || slugs.some((s) => typeof s !== 'string' || !s)) throw new Error(`Danh sách món hỏng ở ${id}`);
+  }
+  return assigned as Record<string, string[]>;
+}
+
+/**
+ * Gỡ đúng phần một lượt ghi đã gán. Món đã được sửa danh mục sau đó thì để nguyên; cây danh mục giữ lại. SQL thô để `updatedAt` đứng yên: đồng bộ Chợ Deli
+ * so mốc đó để biết món tắt là do chính nó tắt, Prisma đổi mốc thì món không bao giờ tự bật lại.
+ */
 export async function undoZoneCategoryPlan(prisma: PrismaClient, assigned: Readonly<Record<string, readonly string[]>>): Promise<number> {
   return prisma.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${CATEGORY_TREE_LOCK}))`;
     let undone = 0;
     for (const [categoryId, slugs] of Object.entries(assigned)) {
-      undone += (await tx.product.updateMany({ where: { slug: { in: [...slugs] }, categoryIds: { equals: [categoryId] } }, data: { categoryIds: [] } })).count;
+      undone += await tx.$executeRaw`UPDATE "products" SET "categoryIds" = '{}' WHERE "slug" = ANY(${[...slugs]}::text[]) AND "categoryIds" = ARRAY[${categoryId}]::text[]`;
     }
     return undone;
   }, TX);
