@@ -40,6 +40,14 @@ describe('link sâu web sang Mini App: đúng màn, không có màn thì ở l�
     (pathname) => expect(link({ pathname })).toBeNull(),
   );
 
+  it('trang một danh mục mở đúng danh mục trong Mini App; chưa rõ mã hoặc danh mục đang ẩn thì ở lại web', () => {
+    expect(opened({ pathname: '/danh-muc/nha-bep', categoryId: 'cat-bep' })).toEqual({ path: '/browse', q: { category: 'cat-bep', via: 'button' } });
+    expect(link({ pathname: '/danh-muc/nha-bep' })).toBeNull();
+    expect(link({ pathname: '/danh-muc/cham-soc-da', categoryId: 'cat-skincare' })).toBeNull();
+    expect(link({ pathname: '/danh-muc/nha-bep', categoryId: 'cat-bep', hidden: null })).toBeNull();
+    expect(needsMiniHiddenList('/danh-muc/nha-bep', '', 0)).toBe(true);
+  });
+
   it('Danh mục ở chế độ Mua xoay vòng: Mini App không lọc được nên ở lại web', () => {
     expect(link({ pathname: '/san-pham', search: '?filter=subscription' })).toBeNull();
   });
@@ -92,7 +100,7 @@ describe('link sâu web sang Mini App: đúng màn, không có màn thì ở l�
     expect(pages.length).toBeGreaterThan(60);
     const undecided = pages
       .map((p) => p.replace(/\/\[\[\.\.\.[^\]]+\]\]/g, '').replace(/\[[^\]]+\]/g, 'mau'))
-      .filter((p) => !isExcludedPath(p) && link({ pathname: p, foodSlug: 'khu' }) === null);
+      .filter((p) => !isExcludedPath(p) && link({ pathname: p, foodSlug: 'khu', categoryId: 'dm' }) === null);
     expect(undecided).toEqual([]);
   });
 });

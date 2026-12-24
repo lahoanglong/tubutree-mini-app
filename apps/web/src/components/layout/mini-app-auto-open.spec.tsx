@@ -616,6 +616,26 @@ describe('Mức chỉ một nút "Mở trong Zalo" (app.mobile_miniapp_open_butt
     expect(reserved()).toBe(false);
   });
 
+  it('trang một danh mục: đổi slug sang mã rồi mở đúng danh mục; không đọc được danh mục thì không nút', async () => {
+    mocks.pathname = '/danh-muc/nha-bep';
+    const tree = [{ id: 'cat-bep', parentId: null, name: 'Nhà bếp', slug: 'nha-bep', image: null }];
+    mocks.hidden.mockImplementation(async (path: string) => (path === '/categories' ? tree : HIDDEN));
+    const c = mount();
+    expect(openButton(c)).toBeNull();
+    await settle();
+    click(openButton(c));
+    expect(mocks.assign).toHaveBeenCalledWith(`${DEEP_LINK}browse?category=cat-bep&via=button`);
+    mounted!.unmount();
+    mocks.hidden.mockImplementation(async (path: string) => {
+      if (path === '/categories') throw new Error('mất mạng');
+      return HIDDEN;
+    });
+    const again = mount();
+    await settle();
+    expect(openButton(again)).toBeNull();
+    expect(reserved()).toBe(false);
+  });
+
   it('trang không cần biết món ẩn: không gọi danh sách', () => {
     mount();
     expect(mocks.hidden).not.toHaveBeenCalled();

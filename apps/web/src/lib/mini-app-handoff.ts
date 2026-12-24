@@ -1,5 +1,6 @@
 import type { MiniappHiddenDTO, WebToMiniVia } from '@tubutree/shared-types';
 import { WEB_CART_PARAM, encodeWebCart } from '@tubutree/app-core/commerce/web-cart-link';
+import { categorySlugOf } from './category-path';
 import type { FirstTouch } from './entry-source';
 import type { GuestCartLine } from './guest-cart/store';
 import { MINIAPP_KEEP_PARAMS, isExcludedPath } from './mini-app-auto-open';
@@ -32,6 +33,8 @@ export interface HandoffInput {
   hidden: MiniappHiddenDTO | null;
   /** Slug gian hàng khu Thực phẩm trong cấu hình công khai. */
   foodSlug?: string;
+  /** Mã của danh mục ở trang `/danh-muc/<slug>`: Mini App lọc theo mã, không theo slug. Trống khi chưa đọc được cây danh mục. */
+  categoryId?: string;
   now: number;
 }
 
@@ -51,7 +54,7 @@ const listParam = (params: URLSearchParams, key: string) => (params.get(key) ?? 
 export function needsMiniHiddenList(pathname: string, search: string, cartLines: number): boolean {
   if (cartLines > 0) return true;
   const path = cleanPath(pathname);
-  if (slugUnder(path, '/san-pham/') || slugUnder(path, '/brand/')) return true;
+  if (slugUnder(path, '/san-pham/') || slugUnder(path, '/brand/') || categorySlugOf(path)) return true;
   if (path !== '/san-pham') return false;
   const params = new URLSearchParams(search);
   return params.has('category') || params.has('brand');
@@ -77,13 +80,20 @@ function targetPath(path: string, foodSlug: string | undefined): string | null {
 }
 
 export function miniAppHandoffLink(input: HandoffInput): string | null {
-  const path = cleanPath(input.pathname);
+  const page = cleanPath(input.pathname);
+  const from = new URLSearchParams(input.search);
+  const isCategoryPage = categorySlugOf(page) !== null;
+  if (isCategoryPage) {
+    if (!input.categoryId) return null;
+    from.set('category', input.categoryId);
+  }
+  // Trang một danh mục là Danh mục lọc sẵn (cùng màn trên web).
+  const path = isCategoryPage ? '/san-pham' : page;
   const target = targetPath(path, input.foodSlug);
   if (!target) return null;
-  const from = new URLSearchParams(input.search);
   // Chế độ Mua xoay vòng của Danh mục: `/browse` của Mini App không có bộ lọc này.
   if (path === '/san-pham' && from.get('filter') === 'subscription') return null;
-  if (needsMiniHiddenList(path, input.search, input.cart.length) && (!input.hidden || isHiddenInMini(path, from, input.cart, input.hidden))) return null;
+  if (needsMiniHiddenList(page, input.search, input.cart.length) && (!input.hidden || isHiddenInMini(path, from, input.cart, input.hidden))) return null;
 
   const out = new URLSearchParams();
   const copy = (keys: readonly string[]) => {
