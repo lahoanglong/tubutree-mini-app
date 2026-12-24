@@ -53,8 +53,10 @@ function quotedCell(text: string, from: number): { value: string; end: number; e
     }
     const nl = text.indexOf('\n', i);
     const end = nl === -1 ? text.length : nl;
-    const extra = !/^[\s,;]*$/.test(text.slice(i + 1, end));
-    return extra && !value.includes('\n') ? null : { value, end, extra };
+    const rest = text.slice(i + 1, end);
+    const extra = !/^[\s,;]*$/.test(rest);
+    // Dấu ngăn dính liền chữ sau (`",185000`) là cột thứ ba của CSV; câu văn thường có dấu cách sau phẩy.
+    return extra && !value.includes('\n') && !/^ *[,;]\S/.test(rest) ? null : { value, end, extra };
   }
   return null;
 }
@@ -96,15 +98,18 @@ export function parseListText(raw: string): { rows: ListRow[]; blocked: string |
         continue;
       }
     }
+    const lines = text.slice(at, end).split('\n').length;
     const problem = code === ''
       ? 'Thiếu mã món.'
       : value === ''
         ? 'Thiếu giá trị sau mã món.'
         : cell?.extra || (!cell && value.includes('\t'))
-          ? EXTRA_COLUMNS
+          ? lines > 1
+            ? `Ô trong ngoặc kép từ dòng ${line} đến ${line + lines - 1} còn chữ phía sau. Kiểm tra dấu ngoặc kép và chỉ chép hai cột: mã món và giá trị.`
+            : EXTRA_COLUMNS
           : null;
     rows.push({ line, code, value, problem });
-    line += text.slice(at, end).split('\n').length;
+    line += lines;
     at = end + 1;
   }
   return { rows, blocked: null };

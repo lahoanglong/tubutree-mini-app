@@ -52,6 +52,21 @@ describe('parseListText', () => {
     expect(got[1]).toMatchObject({ line: 3, code: 'p2', value: 'Ngắn', problem: null });
   });
 
+  it.each(['p1,"Mô tả dài",185000', 'p1;"Mô tả dài";185000', 'p1, "Mô tả dài",ghi chú'])('CSV ba cột không tiêu đề, ô một dòng trong ngoặc kép: báo thừa cột, không kéo cột giá vào mô tả (%s)', (t) => {
+    expect(parseListText(t).rows).toEqual([expect.objectContaining({ code: 'p1', problem: expect.stringContaining('hai cột') })]);
+  });
+
+  it('câu văn có ngoặc kép rồi phẩy cách vẫn giữ nguyên văn', () => {
+    expect(rows('p1, "Xanh", rồi mới đẹp')).toEqual([[1, 'p1', '"Xanh", rồi mới đẹp']]);
+  });
+
+  it('ngoặc kép mở mà không đóng kéo theo dòng sau: câu lỗi nói rõ gồm những dòng nào', () => {
+    expect(parseListText('a, "Hoa đẹp\nb, "Xinh" lắm\nc, ổn').rows).toEqual([
+      expect.objectContaining({ line: 1, code: 'a', problem: expect.stringContaining('dòng 1 đến 2') }),
+      expect.objectContaining({ line: 3, code: 'c', problem: null }),
+    ]);
+  });
+
   it('tiêu đề có hơn hai cột ngăn bằng phẩy: chặn cả danh sách', () => {
     expect(parseListText('mã món, tên, danh mục\np1, Hoa hồng, Hoa').blocked).toContain('hai cột');
     expect(parseListText('mã món, tên, giá\np1, Hoa hồng, 185000').blocked).toContain('Pancake');
