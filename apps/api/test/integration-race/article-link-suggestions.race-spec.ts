@@ -84,11 +84,17 @@ describe('ArticlesService.linkSuggestions (real Postgres)', () => {
     const bodyHtml = '<p>Một gói cà phê hòa tan hay một ly pha sẵn có thể chứa lượng caffeine khác nhau.</p>';
     await prisma.article.create({ data: { id: 'als-caffeine', slug, title: 'Caffeine', description: 'd', status: 'DRAFT', bodyHtml } });
     await product('ly', 'Gạo rang Zuvex 500g', { categoryIds: ['cat-coffee'] });
-    const others = await prisma.product.findMany({ where: { categoryIds: { has: 'cat-coffee' }, id: { not: 'als-ly' } }, select: { id: true } });
-    expect(others).toEqual([]);
+    // Migration nạp sẵn vài món cà phê: ẩn tạm để nhóm chỉ còn món của ca này.
+    const seeded = await prisma.product.findMany({ where: { categoryIds: { has: 'cat-coffee' }, id: { not: 'als-ly' }, isActive: true }, select: { id: true } });
+    const setSeeded = (isActive: boolean) => prisma.product.updateMany({ where: { id: { in: seeded.map((p) => p.id) } }, data: { isActive } });
     const hrefs = async () => (await svc.linkSuggestions('als-caffeine')).map((s) => s.href);
-    expect(await hrefs()).toContain('/san-pham?category=cat-coffee');
-    await prisma.productVariation.updateMany({ where: { productId: 'als-ly' }, data: { stock: 0 } });
-    expect(await hrefs()).not.toContain('/san-pham?category=cat-coffee');
+    await setSeeded(false);
+    try {
+      expect(await hrefs()).toContain('/san-pham?category=cat-coffee');
+      await prisma.productVariation.updateMany({ where: { productId: 'als-ly' }, data: { stock: 0 } });
+      expect(await hrefs()).not.toContain('/san-pham?category=cat-coffee');
+    } finally {
+      await setSeeded(true);
+    }
   });
 });
