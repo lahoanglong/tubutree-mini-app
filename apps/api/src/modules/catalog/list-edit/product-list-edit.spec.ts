@@ -40,6 +40,22 @@ describe('parseListText', () => {
   it('ba cột trở lên (tab) báo lỗi ở đúng dòng, không ghi nhầm cột tên vào giá trị', () => {
     expect(parseListText('p1\tHoa hồng\tNoel').rows[0]).toMatchObject({ problem: expect.stringContaining('hai cột') });
   });
+
+  it.each(['p1\t"Câu một.\nCâu hai."\t\np2\tNgắn', 'p1,"Câu một.\nCâu hai.",,\np2,Ngắn'])('ô nhiều dòng còn cột trống phía sau: vẫn đọc trọn ô (%j)', (t) => {
+    expect(rows(t)).toEqual([[1, 'p1', 'Câu một.\nCâu hai.'], [3, 'p2', 'Ngắn']]);
+  });
+
+  it.each(['p1\t"Câu một.\nCâu hai."\tghi chú\np2\tNgắn', 'p1,"Câu một.\nCâu hai.",ghi chú\np2,Ngắn', 'p1\t"Câu một.\nCâu hai." thừa\np2\tNgắn'])('ô nhiều dòng còn chữ phía sau: báo lỗi cả ô, không lấy bản cụt (%j)', (t) => {
+    const got = parseListText(t).rows;
+    expect(got).toHaveLength(2);
+    expect(got[0]).toMatchObject({ line: 1, code: 'p1', problem: expect.stringMatching(/hai cột/) });
+    expect(got[1]).toMatchObject({ line: 3, code: 'p2', value: 'Ngắn', problem: null });
+  });
+
+  it('tiêu đề có hơn hai cột ngăn bằng phẩy: chặn cả danh sách', () => {
+    expect(parseListText('mã món, tên, danh mục\np1, Hoa hồng, Hoa').blocked).toContain('hai cột');
+    expect(parseListText('mã món, tên, giá\np1, Hoa hồng, 185000').blocked).toContain('Pancake');
+  });
 });
 
 describe('giá trị từng loại', () => {

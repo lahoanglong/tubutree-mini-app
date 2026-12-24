@@ -322,6 +322,13 @@ describe('ProductAdminService — nhật ký sửa một sản phẩm', () => {
     });
   });
 
+  it('người khác vừa lưu xen giữa: giá trị cũ trong sổ là bản thật sự bị thay, đọc lại sau khi khoá dòng', async () => {
+    const { svc, prisma } = setup();
+    prisma.product.findUnique.mockResolvedValueOnce(row()).mockResolvedValue(row({ description: 'Bản người khác vừa lưu' }));
+    await svc.update('a1', 'p1', { description: 'Mô tả mới' });
+    expect(prisma.adminAuditLog.create.mock.calls[0][0].data.payload.before).toEqual({ description: 'Bản người khác vừa lưu' });
+  });
+
   it('sổ không thành thì sửa cũng không thành: lỗi ghi sổ trả ra ngoài', async () => {
     const { svc, prisma } = setup();
     prisma.adminAuditLog.create.mockRejectedValue(new Error('sổ hỏng'));
