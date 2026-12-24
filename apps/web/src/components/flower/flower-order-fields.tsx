@@ -7,6 +7,7 @@ import {
   FLOWER_CARD_TEMPLATES,
   FLOWER_DELIVERY_SLOTS,
   FLOWER_MAX_DAYS_AHEAD,
+  flowerDateHint,
   flowerSlotAvailable,
   pickFlowerSlotForDate,
   validateFlowerOrder,
@@ -17,6 +18,7 @@ import { flowerExpressCountdown } from '@tubutree/shared-types';
 import { serverNow } from '@tubutree/app-core/server-clock';
 import { useTickingNow } from '@/components/zone/food-cutoff-countdown';
 import { useHydrated } from '@/lib/use-hydrated';
+import { usePublicConfig } from '@/lib/use-public-config';
 import './flower-zone.css';
 
 import { FLOWER_CARD_EVENT, FLOWER_DRAFT_KEY } from './flower-draft';
@@ -54,7 +56,8 @@ export function FlowerOrderFields({ mode = 'draft', initial, onInput, showErrors
   // Dòng đếm ngược đổi theo giờ: chỉ vẽ sau hydrate để HTML máy chủ và lượt hydrate đầu giống nhau (#418).
   const hydrated = useHydrated();
   const input: FlowerOrderInput = { cardMessage: card, recipientName: name, recipientPhone: phone, deliverySlot: slot, deliveryDate: date, photoBeforeDelivery: photo, hideSender };
-  const live = validateFlowerOrder(input, now);
+  const off = usePublicConfig().zoneDaysOff?.flower;
+  const live = validateFlowerOrder(input, now, off);
   const errors = checkout ? (showErrors && !live.ok ? live.errors : {}) : submitErrors;
   // Báo cha sau mỗi lần vẽ có đổi ô; cha so sánh giá trị nên không lặp vô hạn.
   const report = (patch: Partial<FlowerOrderInput>) => onInput?.({ ...input, ...patch });
@@ -71,15 +74,15 @@ export function FlowerOrderFields({ mode = 'draft', initial, onInput, showErrors
   }, [checkout]);
 
   const length = [...card].length;
-  // Hoả tốc trong ngày: chọn hôm nay thì một dòng đếm ngược tới khung sớm nhất còn kịp; hết khung thì mời chọn ngày mai.
-  // Chưa chọn ngày thì không vẽ: lịch giao phía trên (trang khu, trang sản phẩm) đã nói câu này.
+  // Hoả tốc trong ngày: chọn hôm nay thì một dòng đếm ngược tới khung sớm nhất còn kịp; hết khung hay chọn trúng ngày nghỉ thì mời chọn ngày khác.
+  // Chưa chọn ngày thì không vẽ: lịch giao phía trên (trang khu, trang sản phẩm) đã nói câu này. Ô ngày đã báo lỗi thì không nhắc lại cùng câu.
   const today = vnIso(now);
-  const express = hydrated ? flowerExpressCountdown(now) : null;
-  const expressHint = express && date === today ? (express.open ? express.text : 'Hôm nay đã hết khung hoả tốc. Bạn chọn ngày mai nhé.') : null;
+  const dateHint = hydrated && !errors.deliveryDate ? flowerDateHint(date, now, off) : null;
+  const counting = date === today && flowerExpressCountdown(now, off).open;
 
   function submit(e: FormEvent) {
     e.preventDefault();
-    const r = validateFlowerOrder({ cardMessage: card, recipientName: name, recipientPhone: phone, deliverySlot: slot, deliveryDate: date, photoBeforeDelivery: photo, hideSender }, new Date(serverNow()));
+    const r = validateFlowerOrder({ cardMessage: card, recipientName: name, recipientPhone: phone, deliverySlot: slot, deliveryDate: date, photoBeforeDelivery: photo, hideSender }, new Date(serverNow()), off);
     if (!r.ok) {
       setErrors(r.errors);
       setSaved(false);
@@ -135,7 +138,7 @@ export function FlowerOrderFields({ mode = 'draft', initial, onInput, showErrors
 
       <div className="fz-field">
         <label htmlFor={`${id}-date`}>Ngày giao</label>
-        <input id={`${id}-date`} type="date" min={today} max={vnIso(now, FLOWER_MAX_DAYS_AHEAD)} value={date} onChange={(e) => { const next = pickFlowerSlotForDate(e.target.value, slot, new Date(serverNow())); setDate(e.target.value); setSlot(next); setSaved(false); report({ deliveryDate: e.target.value, deliverySlot: next }); }} {...bad('deliveryDate')} />
+        <input id={`${id}-date`} type="date" min={today} max={vnIso(now, FLOWER_MAX_DAYS_AHEAD)} value={date} onChange={(e) => { const next = pickFlowerSlotForDate(e.target.value, slot, new Date(serverNow()), off); setDate(e.target.value); setSlot(next); setSaved(false); report({ deliveryDate: e.target.value, deliverySlot: next }); }} {...bad('deliveryDate')} />
         {err('deliveryDate')}
       </div>
 
@@ -144,14 +147,14 @@ export function FlowerOrderFields({ mode = 'draft', initial, onInput, showErrors
         <div className="fz-slot-list">
           {FLOWER_DELIVERY_SLOTS.map((s) => (
             <label key={s} className={`fz-slot ${slot === s ? 'is-on' : ''}`}>
-              <input type="radio" name={`${id}-slot`} value={s} checked={slot === s} disabled={!flowerSlotAvailable(date, s, now)} onChange={() => { setSlot(s); setSaved(false); report({ deliverySlot: s }); }} />
+              <input type="radio" name={`${id}-slot`} value={s} checked={slot === s} disabled={!flowerSlotAvailable(date, s, now, off)} onChange={() => { setSlot(s); setSaved(false); report({ deliverySlot: s }); }} />
               {s.replace('-', ' – ')}
             </label>
           ))}
         </div>
-        {expressHint && (
-          <p className="fz-hint" data-testid="flower-express-hint" role={express?.open ? 'timer' : 'status'}>
-            {expressHint}
+        {dateHint && (
+          <p className="fz-hint" data-testid="flower-express-hint" role={counting ? 'timer' : 'status'}>
+            {dateHint}
           </p>
         )}
         {err('deliverySlot')}

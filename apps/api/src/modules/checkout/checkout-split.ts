@@ -365,7 +365,7 @@ interface PaymentGroup {
 
 const vnd = (n: number) => `${n.toLocaleString('vi-VN')}đ`;
 
-function codBlockReason(groups: PaymentGroup[]): string | null {
+function codBlockReason(groups: PaymentGroup[], transferPartners: ReadonlySet<string>): string | null {
   const over = groups.filter((g) => g.total > COD_MAX_PER_ORDER);
   if (over.length === 0) return null;
   const cap = vnd(COD_MAX_PER_ORDER);
@@ -373,7 +373,7 @@ function codBlockReason(groups: PaymentGroup[]): string | null {
     groups.length > 1
       ? `Thanh toán khi nhận hàng (COD) chỉ nhận mỗi đơn tối đa ${cap}, mà ${over.map((g) => `đơn do ${g.fulfiller.name} giao là ${vnd(g.total)}`).join(', ')}.`
       : `Thanh toán khi nhận hàng (COD) chỉ nhận đơn tối đa ${cap}, đơn này là ${vnd(over[0]!.total)}.`;
-  if (transferBlockReason(groups) === null) return `${head} Bạn chuyển khoản hoặc trả bằng Ví Tubu nhé.`;
+  if (transferBlockReason(groups, transferPartners) === null) return `${head} Bạn chuyển khoản hoặc trả bằng Ví Tubu nhé.`;
   const ways = ['trả bằng Ví Tubu nếu số dư đủ'];
   if (over.some((g) => g.fulfiller.kind === 'TUBU')) ways.push(`đặt riêng phần hàng ${TUBU_FULFILLER_NAME} giao để chuyển khoản`);
   for (const g of over) {
@@ -382,11 +382,13 @@ function codBlockReason(groups: PaymentGroup[]): string | null {
   return `${head} Bạn có thể ${ways.join(', hoặc ')}.`;
 }
 
-function transferBlockReason(groups: PaymentGroup[]): string | null {
+const NO_TRANSFER_PARTNERS: ReadonlySet<string> = new Set();
+
+function transferBlockReason(groups: PaymentGroup[], transferPartners: ReadonlySet<string> = NO_TRANSFER_PARTNERS): string | null {
   if (groups.length > 1) {
     return 'Đơn gồm hàng do nhiều nơi giao nên chỉ thanh toán được khi nhận hàng (COD) hoặc bằng Ví Tubu. Muốn chuyển khoản, hãy đặt riêng phần hàng Tubu Tree giao.';
   }
-  if (groups.some((g) => g.fulfiller.kind === 'MERCHANT')) {
+  if (groups.some((g) => g.fulfiller.kind === 'MERCHANT' && !transferPartners.has(g.fulfiller.storefrontId ?? ''))) {
     return 'Hàng do gian hàng đối tác tự giao chỉ thanh toán được khi nhận hàng (COD) hoặc bằng Ví Tubu.';
   }
   return null;
@@ -395,11 +397,16 @@ function transferBlockReason(groups: PaymentGroup[]): string | null {
 /**
  * Lý do lần đặt (các đơn sau khi tách) không trả được bằng `method`, kèm cách xử lý; null = được. Báo giá trả đúng các câu này
  * trong `blockedPaymentMethods` và đặt hàng từ chối bằng đúng câu đó, nên FE không bao giờ cho chọn một cách sẽ bị từ chối.
+ * `transferPartners`: mã gian hàng được nhận chuyển khoản trước (partner-transfer.ts); chỉ mở chuyển khoản, không mở cổng ví.
  */
-export function paymentMethodBlockReason(groups: PaymentGroup[], method: string): string | null {
-  if (method === 'COD') return codBlockReason(groups);
+export function paymentMethodBlockReason(
+  groups: PaymentGroup[],
+  method: string,
+  transferPartners: ReadonlySet<string> = NO_TRANSFER_PARTNERS,
+): string | null {
+  if (method === 'COD') return codBlockReason(groups, transferPartners);
   if (MERCHANT_METHODS.includes(method as CheckoutPaymentMethod)) return null;
-  return transferBlockReason(groups);
+  return transferBlockReason(groups, method === 'BANK_TRANSFER' ? transferPartners : NO_TRANSFER_PARTNERS);
 }
 
 export interface PublicLineFulfiller {

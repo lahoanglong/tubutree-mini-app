@@ -49,7 +49,6 @@ const KIND_LABEL: Record<'ORDER' | 'EXTERNAL_ORDER', string> = { ORDER: 'Đơn w
 const STALE_ORDER_STATUSES: readonly number[] = [400, 404, 409];
 
 type Matched = Extract<PackingLookupResult, { result: 'MATCHED' }>;
-
 const statusLabel = (o: Matched) => (o.kind === 'ORDER' ? ORDER_STATUS_LABELS : EXTERNAL_STATUS_LABELS)[o.status] ?? o.status;
 type Phase = { kind: 'idle' } | { kind: 'loading' } | { kind: 'unmatched' } | { kind: 'disabled' } | { kind: 'failed' } | { kind: 'matched'; order: Matched };
 

@@ -10,7 +10,7 @@ interface ConfigReader {
  * Bảng cặp hiện hành (id chai → id gói Refill) đọc thẳng từ danh mục công khai và hai khoá ghép tay/chặn. Một nguồn cho
  * `RefillPairsService` (có đệm 60 giây) và job nhắc Refill 21 ngày (module thông báo, không kéo CatalogService vào).
  */
-export async function loadRefillPairTable(prisma: PrismaService, config: ConfigReader | undefined): Promise<Map<string, string>> {
+export async function loadRefillPairTable(prisma: Pick<PrismaService, 'product'>, config: ConfigReader | undefined): Promise<Map<string, string>> {
   const value = async (key: string): Promise<unknown> => (await config?.get<unknown>(key, [])) ?? [];
   const [products, overrides, block] = await Promise.all([
     prisma.product.findMany({ where: { ...PUBLIC_PRODUCT_WHERE }, select: { id: true, slug: true, name: true, brand: true, isCombo: true } }),

@@ -10,7 +10,7 @@ import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { HEADER_LISTBOX_ID, HeaderSuggestPanel, headerOptionId, type HeaderOption } from '@/components/catalog/header-suggest';
 import { announcePdpNavigation } from '@/components/skeletons/pdp-nav-event';
 import { browseText } from '@/lib/browse-text';
-import { categoryEntries } from '@/lib/browse-categories';
+import { categoryEntries, entryHref } from '@/lib/browse-categories';
 import { SEARCH_MAX_LENGTH, normalizeSearchQuery } from '@/lib/catalog-filter';
 import { coreHttp } from '@/lib/core-http';
 import { pushRecentSearch, readRecentSearches } from '@/lib/recent-searches';
@@ -110,7 +110,7 @@ function SearchBox({ inputId }: { inputId: string }) {
     if (!o) return;
     setCombo(COMBOBOX_CLOSED);
     if (o.kind === 'category') {
-      router.push(browseHref({ ...EMPTY_SEARCH_STATE, ...(o.entry.kind === 'category' ? { category: o.entry.key } : { segment: o.entry.key }) }));
+      router.push(entryHref(o.entry));
     } else if (o.kind === 'product') {
       const href = `/san-pham/${encodeURIComponent(o.product.slug)}`;
       announcePdpNavigation(href);

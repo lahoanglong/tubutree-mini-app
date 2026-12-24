@@ -250,6 +250,34 @@ describe('/admin/doi-soat-kho?tab=nhap-hang: Kế hoạch nhập hàng', () => {
     expect(r.c.querySelector('[data-restock-empty]')!.textContent).toBe('Không có SKU, sản phẩm hay nhà cung cấp nào khớp «zzz».');
   });
 
+  it('khách chưa đăng nhập để lại số: bấm mới tải danh sách số đã che, tải tiếp trang sau; dòng không có thì không có nút', async () => {
+    const plan = { ...PLAN, rows: [row('OUT', { waiting: 5, guestWaiting: 3 }), row('LOW', { waiting: 2, guestWaiting: 0 }), row('SLOW', {})] };
+    const waiter = (phoneMasked: string) => ({ phoneMasked, createdAt: '2026-12-20T03:00:00.000Z' });
+    const { c, calls } = await mount({
+      plan,
+      extra: {
+        'cursor=k2': { body: { variationId: 'var-OUT', total: 3, items: [waiter('097****333')], nextCursor: null } },
+        'guest-waiters?variationId=var-OUT': { body: { variationId: 'var-OUT', total: 3, items: [waiter('091****111'), waiter('093****222')], nextCursor: 'k2' } },
+      },
+    });
+    const guestCalls = () => calls.filter((x) => x.url.includes('/guest-waiters'));
+    expect(c.querySelectorAll('[data-guest-waiters]')).toHaveLength(1);
+    expect(guestCalls()).toHaveLength(0);
+    const toggle = c.querySelector<HTMLButtonElement>('[data-sku="OUT"] [data-guest-waiters] button')!;
+    expect(toggle.textContent).toContain('3 khách để lại số');
+    expect(toggle.className).toContain('min-h-[44px]');
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    click(toggle);
+    await flush(8);
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(c.querySelector('[data-guest-waiters] ul')!.textContent).toContain('091****111');
+    click(byText(c, '[data-guest-waiters] button', 'Xem thêm'));
+    await flush(8);
+    expect(c.querySelectorAll('[data-guest-waiters] li')).toHaveLength(3);
+    expect(byText(c, '[data-guest-waiters] button', 'Xem thêm')).toBeNull();
+    expect(guestCalls()).toHaveLength(2);
+  });
+
   it('bảng bị cắt ở trần dòng: chỉ người dùng tới file đặt hàng', async () => {
     const { c } = await mount({ plan: { ...PLAN, counts: { ...PLAN.counts, needReorder: 305 }, truncated: true } });
     expect(c.textContent).toContain('Còn 302 dòng chưa hiện');

@@ -56,6 +56,9 @@ import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
 
 // Bảng chỉ dùng ở khổ điện thoại khi khách bấm mua: tách khỏi First Load của trang sản phẩm.
 const VariationSheet = dynamic(() => import('./variation-sheet').then((m) => m.VariationSheet), { ssr: false });
+// Chỉ dùng khi phân loại đang chọn hết hàng và cờ catalog.restock_guest_enabled bật.
+const RestockGuestSheet = dynamic(() => import('./restock-guest-sheet').then((m) => m.RestockGuestSheet), { ssr: false });
+const RestockAlternatives = dynamic(() => import('./restock-alternatives').then((m) => m.RestockAlternatives), { ssr: false });
 
 interface Variation {
   id: string;
@@ -262,6 +265,9 @@ export default function AddToCart({
     onNotice: (text, ok) => setRestockMsg({ text, ok }),
   });
   const showRestock = !available && restock.view.kind !== 'off';
+
+  // Câu báo hàng về chỉ nói về phân loại lúc bấm: giữ lại khi đổi phân loại thì khách tưởng đã chờ cả phân loại mới.
+  useEffect(() => setRestockMsg(null), [selectedId]);
 
   // Đổi phân loại → reset số lượng về 1 thay vì giữ số lượng cũ (có thể vượt tồn kho mới).
   // Chọn từ bảng phân loại thì giữ số lượng khách vừa chọn trong bảng.
@@ -689,6 +695,23 @@ export default function AddToCart({
       <div role="status" className={`hidden space-y-1 text-sm md:block ${hasStatus ? 'mt-3' : ''}`}>
         {statusBody}
       </div>
+
+      {showRestock && restock.guestEnabled && !refillActive && productId && (
+        <>
+          {restock.guestCategoryId && <RestockAlternatives productId={productId} categoryId={restock.guestCategoryId} />}
+          {restock.guestOpen && (
+            <RestockGuestSheet
+              variationId={selectedId}
+              onClose={restock.closeGuest}
+              onLogin={restock.login}
+              onDone={(text) => {
+                restock.closeGuest();
+                setRestockMsg({ text, ok: true });
+              }}
+            />
+          )}
+        </>
+      )}
 
       {needsVariationPicker(variations) && sheetOpened && (
         <VariationSheet

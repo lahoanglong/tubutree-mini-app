@@ -121,6 +121,7 @@ const SupportChatPage = lazy(() => import('../pages/support-chat'));
 const EditProfilePage = lazy(() => import('../pages/edit-profile'));
 const SettingsPage = lazy(() => import('../pages/settings'));
 const BrandStoryPage = lazy(() => import('../pages/brand-story'));
+const CorporateGiftsPage = lazy(() => import('../pages/corporate-gifts'));
 const StorefrontViewPage = lazy(() => import('../pages/storefront-view'));
 const BrandViewPage = lazy(() => import('../pages/brand-view'));
 // Quản trị, đối tác và nhân sự làm đầy đủ trên website (W177): 8 đường dẫn giữ nguyên, cùng một thẻ chuyển sang web.
@@ -296,6 +297,7 @@ export default function MyApp() {
                     <Route path="/edit-profile" element={<RouteShell><EditProfilePage /></RouteShell>} />
                     <Route path="/settings" element={<RouteShell><SettingsPage /></RouteShell>} />
                     <Route path="/brand-story" element={<RouteShell><BrandStoryPage /></RouteShell>} />
+                    <Route path="/corporate-gifts" element={<RouteShell><CorporateGiftsPage /></RouteShell>} />
                     {/* Trang đích Mua xoay vòng (W171): khách vãng lai xem ngay quyền lợi + sản phẩm đặt định kỳ; quản lý gói vẫn ở cả đây và /orders?tab=subscriptions. */}
                     <Route path="/subscriptions" element={<RouteShell><SubscriptionsPage /></RouteShell>} />
                     <Route path="/storefront" element={<RouteShell><WebPortalRedirectPage screen="/storefront" /></RouteShell>} />

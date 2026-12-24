@@ -54,7 +54,7 @@ export function mergePopular(fromData: readonly string[], fallback: readonly unk
  */
 export function popularSql(since: Date, limit = POPULAR_MAX): Prisma.Sql {
   return Prisma.sql`
-    SELECT g.k, g.display, g.people
+    SELECT g.k, g.display, g.people, g.hits::int AS hits
     FROM (
       SELECT s.k, mode() WITHIN GROUP (ORDER BY s.q) AS display, COUNT(DISTINCT s.who)::int AS people, COUNT(*) AS hits
       FROM (

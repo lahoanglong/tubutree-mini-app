@@ -43,6 +43,20 @@ describe('Quét đóng gói', () => {
     expect(JSON.stringify(f.calls.map((c) => c.url))).toContain('code=TB%20123');
   });
 
+  it('trạng thái đơn hiện chữ tiếng Việt như màn Đơn hàng, không in mã CONFIRMED', async () => {
+    const { r } = await search('TB123', { body: { ...MATCHED, status: 'CONFIRMED' } });
+    const card = r.container.querySelector('[data-packing-order]')!;
+    expect(card.textContent).toContain('Đã xác nhận');
+    expect(card.textContent).not.toContain('CONFIRMED');
+  });
+
+  it('đơn sàn hiện "Chưa giao xong" thay cho mã OPEN', async () => {
+    const { r } = await search('SPX1', { body: { ...MATCHED, kind: 'EXTERNAL_ORDER', code: 'SPX1', channel: 'shopee', status: 'OPEN' } });
+    const card = r.container.querySelector('[data-packing-order]')!;
+    expect(card.textContent).toContain('Chưa giao xong');
+    expect(card.textContent).not.toContain('OPEN');
+  });
+
   it('mã không khớp: nhắc kiểm lại mã, không hiện thẻ đơn', async () => {
     const { r } = await search('XYZ', { body: { result: 'UNMATCHED' } });
     expect(r.container.textContent).toContain(PACKING_COPY.unmatched);

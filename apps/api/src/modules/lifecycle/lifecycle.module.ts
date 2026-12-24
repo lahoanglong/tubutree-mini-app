@@ -7,8 +7,11 @@ import { BrandFollowDigestService } from './brand-follow-digest.service';
 import { ViewedPriceNoticeService } from './viewed-price-notice.service';
 import { CartRecoveryService } from './cart-recovery.service';
 import { ReorderCycleReminderService } from './reorder-cycle-reminder.service';
+import { ReminderPreviewController } from './reminder-preview.controller';
+import { ReminderPreviewService } from './reminder-preview.service';
 
 @Module({
+  controllers: [ReminderPreviewController],
   providers: [
     LifecycleService,
     RemarketingService,
@@ -18,6 +21,7 @@ import { ReorderCycleReminderService } from './reorder-cycle-reminder.service';
     BrandFollowDigestService,
     ViewedPriceNoticeService,
     ReorderCycleReminderService,
+    ReminderPreviewService,
   ],
   exports: [LifecycleService, RemarketingService],
 })

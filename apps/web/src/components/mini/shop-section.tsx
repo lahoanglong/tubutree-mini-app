@@ -31,7 +31,8 @@ export interface ShopSectionItem {
 }
 
 export interface ShopSectionProps {
-  collection: { id: string; title: string; kind: string; layout: string; comboDiscountPct?: number | null; items: ShopSectionItem[] };
+  /** `total`: số món thật khi `items` chỉ là phần đầu máy chủ gửi. */
+  collection: { id: string; title: string; kind: string; layout: string; comboDiscountPct?: number | null; items: ShopSectionItem[]; total?: number };
   /** Thương hiệu truyền false: mọi thẻ cùng một thương hiệu nên bỏ dòng tên. */
   showBrand?: boolean;
   /** Có thì khối bị cắt hiện "Tất cả (n)" (chuyển sang tab Sản phẩm); không có thì không nút. */

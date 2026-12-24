@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ExternalPhotoClaimsSection, PHOTO_VOID_LABEL, suggestPoints } from './external-photo-claims';
+import { useOpsInbox } from './use-ops-inbox';
 import { answerConfirm, byText, click, confirmDialog, flush, mockFetch, render, selectValue, typeInto, type Rendered } from '@/test-utils/dom';
 
 let mounted: Rendered[] = [];
@@ -100,6 +101,29 @@ describe('R52 admin: ảnh đơn chờ duyệt', () => {
     await flush();
     expect(s.approvals).toEqual([{ points: 15_000, orderValue: 300_000 }]);
     expect(c.querySelector('[role="status"]')?.textContent).toContain('Đã cộng 15.000 điểm');
+  });
+
+  it('duyệt xong thì số trên thẻ Hôm nay được tải lại ngay, vì thẻ đếm cả ảnh đơn', async () => {
+    const inboxCalls = vi.fn();
+    const { m } = stub();
+    vi.stubGlobal('fetch', vi.fn(async (u: string, i?: RequestInit) => {
+      if (!u.includes('/admin/ops/inbox')) return m.fn(u, i);
+      inboxCalls();
+      return new Response(JSON.stringify({ generatedAt: '2026-12-23T03:00:00.000Z', items: [] }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }));
+    const Inbox = () => {
+      useOpsInbox({ enabled: true, retry: false });
+      return null;
+    };
+    const r = render(<><Inbox /><ExternalPhotoClaimsSection canAct /></>);
+    mounted.push(r);
+    await flush();
+    const before = inboxCalls.mock.calls.length;
+    expect(before).toBeGreaterThan(0);
+    typeInto(field(r.container, 'Số điểm cộng'), '1000');
+    click(r.container.querySelector('[data-photo-approve]'));
+    await flush();
+    expect(inboxCalls.mock.calls.length).toBeGreaterThan(before);
   });
 
   it('máy chủ đòi xác nhận lần hai: hỏi, đồng ý thì gửi lại với confirmHigh', async () => {

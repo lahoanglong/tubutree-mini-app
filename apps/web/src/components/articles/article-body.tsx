@@ -1,10 +1,11 @@
 import { createElement, Fragment, type CSSProperties, type ReactNode } from 'react';
-import { parseArticleHtml, type ArticleNode, type ArticleTag } from '@tubutree/shared-types';
+import { parseArticleHtml, placeTokenSlug, type ArticleNode, type ArticleTag, type PublicPlace } from '@tubutree/shared-types';
 import type { ProductCard as ProductCardData } from '@tubutree/app-core/api/catalog';
 import { splitProductTokens } from '@tubutree/app-core/content/article-product-tokens';
 import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
 import { headingIndex } from '@/lib/article-reader';
 import { ArticleImage } from './article-image';
+import { ArticlePlaceCard } from './article-place-card';
 import { ArticleProductSlot } from './article-product-slot';
 
 const type = (v: string, weight?: number): CSSProperties => ({
@@ -41,10 +42,16 @@ const STYLE: Partial<Record<ArticleTag, CSSProperties>> = {
 /** Link ra ngoài tubutree.com mở tab mới; link trong site (đường dẫn gốc, #) giữ tab để giỏ và phiên khách không đứt. */
 const isExternal = (href: string): boolean => /^https?:\/\//i.test(href);
 
-function renderNodes(nodes: readonly ArticleNode[], keyPrefix: string, idOf: ReadonlyMap<ArticleNode, string>): ReactNode[] {
+/** `places` chỉ truyền ở cấp cao nhất: thẻ địa điểm là một đoạn riêng, không nằm trong danh sách hay trích dẫn. */
+function renderNodes(nodes: readonly ArticleNode[], keyPrefix: string, idOf: ReadonlyMap<ArticleNode, string>, places?: ReadonlyMap<string, PublicPlace>): ReactNode[] {
   return nodes.map((n, i) => {
     const key = `${keyPrefix}${i}`;
     if (n.type === 'text') return n.text;
+    const placeSlug = places ? placeTokenSlug(n) : null;
+    if (placeSlug !== null) {
+      const place = places?.get(placeSlug);
+      return place ? <ArticlePlaceCard key={key} place={place} /> : null;
+    }
     const props: Record<string, unknown> = { key, style: STYLE[n.tag] };
     const headingId = idOf.get(n);
     if (headingId) {
@@ -125,10 +132,24 @@ export function autoInsertedSlugs(html: string, suggested: readonly ProductCardD
  * Thân bài Cẩm nang, vẽ ở máy chủ từ HTML đã lưu. HTML được đọc lại qua `parseArticleHtml` (danh sách thẻ và thuộc tính cho phép) rồi dựng bằng React:
  * chữ và thuộc tính đều được React thoát, không dùng dangerouslySetInnerHTML, nên dù dữ liệu trong DB bị sửa tay cũng không chạy được mã.
  * Đoạn chỉ có `{{product:<slug>}}` thành thẻ sản phẩm lấy từ `products` (theo slug). Slug không có trong `products` (ẩn, ngừng bán, chưa tải được) thì bỏ cả đoạn:
- * không để lại chữ `{{product:…}}` hay chỗ trống.
+ * không để lại chữ `{{product:…}}` hay chỗ trống. Đoạn `{{place:<slug>}}` thành thẻ địa điểm lấy từ `places`, cùng luật bỏ đoạn khi không có.
+ * `articleSlug` để đo lượt bấm sản phẩm của bài; xem trước ở admin không truyền nên không đo.
  */
-export function ArticleBody({ html, products, suggested }: { html: string; products?: ReadonlyMap<string, ProductCardData>; suggested?: readonly ProductCardData[] }) {
+export function ArticleBody({
+  html,
+  products,
+  suggested,
+  places,
+  articleSlug,
+}: {
+  html: string;
+  products?: ReadonlyMap<string, ProductCardData>;
+  suggested?: readonly ProductCardData[];
+  places?: readonly PublicPlace[];
+  articleSlug?: string;
+}) {
   let slot = 0;
+  const placeOf = new Map((places ?? []).map((p) => [p.slug, p]));
   const nodes = parseArticleHtml(html);
   const { idOf } = headingIndex(nodes);
   const blocks = splitProductTokens(nodes);
@@ -137,7 +158,7 @@ export function ArticleBody({ html, products, suggested }: { html: string; produ
     return (
       <div data-testid="article-body">
         {auto.map((part, i) =>
-          'nodes' in part ? <Fragment key={i}>{renderNodes(part.nodes, `n${i}.`, idOf)}</Fragment> : <ArticleProductSlot key={i} product={part.product} position={++slot} hint={fillWebCopy('guide.slotHint')} />,
+          'nodes' in part ? <Fragment key={i}>{renderNodes(part.nodes, `n${i}.`, idOf, placeOf)}</Fragment> : <ArticleProductSlot key={i} product={part.product} position={++slot} hint={fillWebCopy('guide.slotHint')} articleSlug={articleSlug} />,
         )}
       </div>
     );
@@ -145,9 +166,9 @@ export function ArticleBody({ html, products, suggested }: { html: string; produ
   return (
     <div data-testid="article-body">
       {blocks.map((block, i) => {
-        if (block.kind === 'nodes') return <Fragment key={i}>{renderNodes(block.nodes, `n${i}.`, idOf)}</Fragment>;
+        if (block.kind === 'nodes') return <Fragment key={i}>{renderNodes(block.nodes, `n${i}.`, idOf, placeOf)}</Fragment>;
         const product = products?.get(block.slug);
-        return product ? <ArticleProductSlot key={i} product={product} position={++slot} /> : null;
+        return product ? <ArticleProductSlot key={i} product={product} position={++slot} articleSlug={articleSlug} /> : null;
       })}
     </div>
   );

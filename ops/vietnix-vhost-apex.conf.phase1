@@ -36,6 +36,8 @@
     RewriteCond %{REQUEST_URI} !^/wp-content/uploads(?:/|$)
     RewriteRule ^/([0-9]{4}/[0-9]{2}/[0-9]{2}/[^/]+(?:/.*[^/])?)/*$ https://blog.tubutree.com/$1/ [R=301,L]
     RewriteCond %{REQUEST_URI} !^/\.well-known/acme-challenge/
+    # /feed/san-pham.xml là feed quảng cáo của web mới (Google Merchant, Meta), phải tới Next.
+    RewriteCond %{REQUEST_URI} !^/feed/san-pham\.xml$
     RewriteRule ^/((?:blog|feed|comments/feed)(?:/.*[^/])?)/*$ https://blog.tubutree.com/$1/ [R=301,L]
     RewriteCond %{REQUEST_URI} !^/\.well-known/acme-challenge/
     RewriteRule ^/((?:category|tag|author)/(?:.*[^/]))/*$ https://blog.tubutree.com/$1/ [R=301,L]

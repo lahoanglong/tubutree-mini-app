@@ -1,5 +1,5 @@
 import { formatChatHours } from '../support-copy';
-import type { WastePublicFlags } from '@tubutree/shared-types';
+import type { WastePublicFlags, ZoneDaysOff } from '@tubutree/shared-types';
 import type { HttpClient } from '../http';
 
 export interface ShippingEta {
@@ -73,6 +73,8 @@ export interface PublicConfig {
   zoneCards?: { key: 'food' | 'gifts'; slug: string }[];
   /** Giờ chốt đơn của khu (HH:MM giờ Việt Nam) cho dải giờ chốt (TB-84); chỉ có khi có `zoneCards`. Chỉ là chữ nhắc, không chặn đặt hàng. */
   zoneCutoff?: string;
+  /** Ngày nghỉ giao của từng khu (`shipping.zone_days_off`), cùng hàm đọc với đặt đơn. Thiếu → giao mọi ngày. */
+  zoneDaysOff?: ZoneDaysOff;
   /** Khu thực phẩm B2C (cờ zones.food_enabled): đối tác giao + nhãn. Thiếu → khu giữ giao diện chợ thường. */
   foodZone?: { partner: 'CHODELI'; badge: string };
   /** Cờ xem trước công khai bảng tin cộng đồng (community.public_preview). Thiếu khi API cũ → phải đăng nhập mới thấy. */
@@ -87,6 +89,8 @@ export interface PublicConfig {
   chat?: { enabled: boolean; hours: { start: string; end: string } };
   /** Giỏ cho khách chưa đăng nhập trên web (`web.guest_cart_enabled`). Thiếu khi API cũ → tắt, khách bấm mua thì sang đăng nhập như cũ. */
   webGuestCartEnabled?: boolean;
+  /** Cờ `web.guest_cart_reminder_enabled`: Trang chủ web nhắc khách chưa đăng nhập về giỏ còn bỏ dở. Chỉ có khoá khi bật. */
+  guestCartReminderEnabled?: true;
   /** ID Meta Pixel (15–16 chữ số) do admin đặt; rỗng hay thiếu = pixel tắt. Chỉ web đọc, gắn cho mọi khách. */
   metaPixelId?: string;
   /** Đặt hàng trên web không cần đăng nhập Zalo (`web.guest_checkout_enabled`). Thiếu khi API cũ → tắt, /thanh-toan mời đăng nhập như cũ. */
@@ -101,10 +105,14 @@ export interface PublicConfig {
   eventWheelEntryEnabled?: true;
   /** Cờ `checkout.gift_wrap_enabled`: ô "Gói quà + thiệp lời chúc" ở bước thanh toán (miễn phí). Thiếu khi API cũ → không có ô. */
   giftWrapEnabled?: boolean;
+  /** Trang Quà tặng doanh nghiệp: chỉ có khi cờ `b2b.gifting_enabled` bật; `tiers` là bảng chiết khấu đã kiểm (tăng dần). Thiếu = trang và lối vào ẩn. */
+  b2bGifting?: { tiers: { minQty: number; discountPct: number }[] };
   /** Cờ `seo.hide_genuine_claim`: bật thì thẻ meta (tiêu đề, mô tả) của web không có chữ "chính hãng". Thiếu khi API cũ → như tắt. */
   seoHideGenuineClaim?: boolean;
   /** Bình luận bài Cẩm nang đang bật (`articles.comments_enabled`); chỉ có khoá khi bật. Thiếu = tắt: web không gọi API bình luận (tắt thì API trả 404). */
   articleCommentsEnabled?: boolean;
+  /** Địa điểm biên tập trong Cẩm nang đang bật (`articles.places_enabled`); chỉ có khoá khi bật. Thiếu = tắt: quản trị không có bảng Địa điểm. */
+  articlePlacesEnabled?: boolean;
   /** Cờ `perf.rum_enabled` và `perf.rum_sample_pct`: đo tốc độ trên máy khách. Thiếu khi API cũ → không đo. */
   perfRum?: { enabled: boolean; samplePct: number };
   /** Cờ `checkout.return_packaging_nudge_enabled`: thẻ đổi rác kèm đơn điền sẵn bao bì của đơn đã giao. Thiếu khi API cũ → thẻ như trước. */

@@ -5,6 +5,9 @@
  *   pnpm --filter @tubutree/api chodeli:muaho-sync -- --branch=HCM --apply    # ghi; bị từ chối khi food.sync.enabled hoặc food.muaho.enabled tắt,
  *                                                                              # hoặc cầu đẩy đơn ERP (PARTNER_B2C_ORDER_WEBHOOK_*) tắt
  *
+ *   ... --branch=HCM --adopt-only [--apply]    # chỉ đổi mã cũ CDL-<8 ký tự cuối> của món Mua hộ đang bán về CDL-MH-<mã ERP>; không cần cờ food.*
+ *   ... --branch=HCM --undo-adopt [--apply]    # trả các mã đó về như cũ (không đọc ERP)
+ *
  * Cần CHODELI_BASE_URL (ERP chỉ bị đọc, GET /api/public/b2c-catalog). Gian hàng đích = system_configs food.chodeli_storefront_id.
  * Mã thoát: 0 xong, 3 xong nhưng chưa sạch (dòng bị từ chối, việc tắt bị giữ, chữ/ảnh người sửa trên Tubu khác ERP, chữ ERP vướng bộ chặn tuyên bố),
  * 2 bị từ chối, 1 lỗi khác.
@@ -18,6 +21,7 @@ import {
 } from '../../../common/db-target-guard';
 import { safeErrorText } from '../../../common/prisma-log-safe';
 import { ChodeliMenuClient } from './chodeli-client';
+import { ChodeliMuaHoAdoptService } from './chodeli-muaho-adopt';
 import { ChodeliMuaHoSyncService } from './chodeli-muaho-sync.service';
 import { ChodeliSyncError } from './chodeli-sync.service';
 
@@ -31,6 +35,12 @@ async function main(): Promise<number> {
   const branchCode = argOf('branch') ?? process.env.CHODELI_BRANCH_CODE ?? '';
   if (!branchCode) {
     console.error('Thiếu --branch=<mã chi nhánh> (hoặc CHODELI_BRANCH_CODE).');
+    return 2;
+  }
+  const undoAdopt = process.argv.includes('--undo-adopt');
+  const adoptOnly = process.argv.includes('--adopt-only');
+  if (undoAdopt && adoptOnly) {
+    console.error('Chọn một: --adopt-only hoặc --undo-adopt.');
     return 2;
   }
   let dbTarget;
@@ -57,11 +67,25 @@ async function main(): Promise<number> {
       get: async <T>(key: string, fallback?: T): Promise<T> =>
         ((await prisma.systemConfig.findUnique({ where: { key } }))?.value ?? fallback) as T,
     };
-    const s = await new ChodeliMuaHoSyncService(
-      prisma,
-      reader,
-      new ChodeliMenuClient(process.env.CHODELI_BASE_URL),
-    ).run({ apply, branchCode });
+    const client = new ChodeliMenuClient(process.env.CHODELI_BASE_URL);
+    if (adoptOnly || undoAdopt) {
+      const a = await new ChodeliMuaHoAdoptService(prisma, reader, client).run({
+        apply,
+        undo: undoAdopt,
+        branchCode,
+      });
+      for (const m of a.plan.adopt) console.log(`  ~ ${m.from} -> ${m.to}`);
+      for (const x of a.plan.ambiguous) console.log(`  ! ${x.sku} ${x.reason}`);
+      if (a.plan.notInFeed.length > 0)
+        console.log(
+          `  ? ${a.plan.notInFeed.length} mã cũ không có trong danh mục B2C của ERP, không biết là hàng thường hay Mua hộ, giữ nguyên: ${a.plan.notInFeed.join(' ')}`,
+        );
+      console.log(
+        `Gian hàng ${a.storefrontId} | đổi mã ${a.plan.adopt.length} | không chắc ${a.plan.ambiguous.length} | để yên ${a.plan.untouched} | ${apply ? `đã ghi ${a.written}` : 'dry-run: chưa ghi gì'}`,
+      );
+      return a.plan.ambiguous.length > 0 ? 3 : 0;
+    }
+    const s = await new ChodeliMuaHoSyncService(prisma, reader, client).run({ apply, branchCode });
     const p = s.plan;
     console.log(
       `Gian hàng ${s.storefrontId} | tồn cho món mới: ${s.stockForNew} | bỏ qua ${p.skippedStandard} dòng hàng thường (đi đồng bộ thực đơn)`,

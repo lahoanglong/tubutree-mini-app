@@ -1,6 +1,7 @@
 import { Prisma } from '@prisma/client';
 import { KEPT_TABLES, MOVED_TABLES, diffSnapshots, planHash, type AccountBalances, type SnapshotRow } from './account-merge.registry';
 import { normalizeConfirm } from './account-merge.service';
+import { lockMergeRows } from '../../auth/account-merge-core';
 
 const S = 'src';
 const T = 'dst';
@@ -22,6 +23,24 @@ describe('sổ bảng gộp tài khoản', () => {
     expect([...moved, ...kept].filter((t) => dead.includes(t))).toEqual([]);
     const listed = [...moved.filter((t) => t !== 'cart_items' && t !== 'coupons'), ...kept, ...dead].sort();
     expect(listed).toEqual(userTables);
+  });
+
+  it('khoản hoàn tiền đi theo đơn sang đích, không ở lại nguồn (khách phải chọn được nơi nhận sau khi đăng nhập)', () => {
+    expect(MOVED_TABLES.map((m) => m.table)).toContain('order_customer_refunds');
+    expect(KEPT_TABLES.map((k) => k.table)).not.toContain('order_customer_refunds');
+  });
+
+  it('gộp khoá khoản hoàn sau đơn và trước giỏ, users: cùng chiều với lần khách chọn nhận về Ví (khoản hoàn rồi users)', async () => {
+    const log: string[] = [];
+    const tx = {
+      $executeRaw: async () => 0,
+      $queryRaw: async (strings: TemplateStringsArray) => (log.push(strings.join('?').replace(/\s+/g, ' ').trim()), []),
+    };
+    await lockMergeRows(tx as never, 'src', 'dst');
+    const at = (re: RegExp) => log.findIndex((q) => re.test(q));
+    const refunds = at(/FROM "order_customer_refunds".*ORDER BY "id" FOR NO KEY UPDATE/);
+    expect(refunds).toBeGreaterThan(at(/FROM "orders".*FOR NO KEY UPDATE/));
+    expect(refunds).toBeLessThan(at(/FROM "carts".*FOR UPDATE/));
   });
 
   it('phân nhóm dòng: chuyển, gộp vào dòng của đích, ở lại, đích đổi/xoá, tạo mới', () => {

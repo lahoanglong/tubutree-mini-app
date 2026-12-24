@@ -1,0 +1,21 @@
+{
+  "merchant": "La Vie Est Belle",
+  "imageHost": "https://images.e2e-flower.test",
+  "config": {
+    "freeshipThreshold": 200000,
+    "subscribeDiscountPct": 0.12,
+    "affiliateWalletMultiplier": 1.5,
+    "cashbackHoldDays": 30,
+    "waste": { "enabled": false, "dropoff": false, "mailin": false, "pickup": false },
+    "mobileMiniappRedirectEnabled": false,
+    "seasonalTheme": "none",
+    "flowerZoneEnabled": true,
+    "webGuestCartEnabled": true
+  },
+  "groups": [
+    { "slug": "bo-hoa-mau", "name": "Bó hoa mẫu", "tag": "dip-sinh-nhat", "count": 30, "price": 350000, "step": 50000 },
+    { "slug": "ke-hoa-khai-truong", "name": "Kệ hoa khai trương", "tag": "dip-khai-truong", "count": 7, "price": 650000, "step": 100000 },
+    { "slug": "ke-hoa-vieng", "name": "Kệ hoa viếng mẫu", "tag": "dip-chia-buon", "count": 9, "price": 900000, "step": 100000 },
+    { "slug": "hoa-noel", "name": "Hoa Noel mẫu", "tag": "dip-noel", "count": 12, "price": 450000, "step": 50000 }
+  ]
+}

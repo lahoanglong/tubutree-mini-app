@@ -7,6 +7,12 @@ export function anonymizedAtOf(metadata: unknown): string | null {
   return typeof at === 'string' ? at : null;
 }
 
+/** Tài khoản đã ẩn danh chưa, đọc dưới cùng khoá dòng user với `creditWalletUnlessAnonymized` nên lần xoá chen giữa phải chờ. */
+export async function isAnonymizedLocked(tx: Prisma.TransactionClient, userId: string): Promise<boolean> {
+  const rows = await tx.$queryRaw<{ metadata: unknown }[]>`SELECT "metadata" FROM "users" WHERE "id" = ${userId} FOR NO KEY UPDATE`;
+  return anonymizedAtOf(rows?.[0]?.metadata) !== null;
+}
+
 /**
  * Cộng Ví trừ khi tài khoản đã ẩn danh (khách đã xoá: Ví đã bị trừ về 0 và không ai đăng nhập được, tiền cộng vào đó là mất).
  * Đọc cờ và cộng là một bước dưới cùng khoá dòng user (NO KEY UPDATE, mức khoá của sổ Ví) nên một lần xoá chen giữa không

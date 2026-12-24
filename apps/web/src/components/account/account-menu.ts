@@ -1,4 +1,4 @@
-import { Bell, BookOpen, CalendarClock, CircleHelp, Gift, GraduationCap, Heart, Info, MapPin, MessageCircle, Recycle, Settings, ShieldCheck, Sparkles, Store, Ticket, Users, Wallet, type LucideIcon } from 'lucide-react';
+import { Bell, BookOpen, Briefcase, CalendarClock, CircleHelp, Gift, GraduationCap, Heart, Info, MapPin, MessageCircle, Recycle, Settings, ShieldCheck, Sparkles, Store, Ticket, Users, Wallet, type LucideIcon } from 'lucide-react';
 import { buildProfileMenu, type ProfileLinkKey, type ProfileMenuContext, type ProfileRowKey } from '@tubutree/app-core/profile-menu';
 
 const ROW_ICON: Record<ProfileRowKey, LucideIcon> = {
@@ -18,6 +18,7 @@ const LINK_ICON: Record<ProfileLinkKey, LucideIcon> = {
   ai: Sparkles,
   about: Info,
   brandStory: BookOpen,
+  b2bGifting: Briefcase,
   ctv: Users,
   academy: GraduationCap,
   dealer: Store,

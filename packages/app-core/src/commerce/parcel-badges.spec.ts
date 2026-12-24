@@ -6,6 +6,7 @@ import {
   parcelCopy,
   parcelHeadShown,
   parcelHeadView,
+  parcelLineNote,
   parcelSummary,
   type ParcelCopyKey,
 } from './parcel-badges';
@@ -113,6 +114,49 @@ describe('parcelSummary / parcelHeadShown', () => {
     );
     expect(parcelHeadShown(1, FOOD, parcelHeadView(FOOD, [{}], { cartHasZone: false }))).toBe(true);
     expect(parcelHeadShown(2, TUBU, parcelHeadView(TUBU, [{}], { cartHasZone: false }))).toBe(true);
+  });
+});
+
+describe('món đặt trước trong kiện Thực phẩm', () => {
+  const FRESH = { foodLine: true };
+  const PRE = { foodLine: true, preorderLine: true };
+  const ctx = { cartHasZone: true, now: VN('10:00'), cutoff: '21:00' };
+  const texts = (lines: (typeof FRESH)[], over = {}) =>
+    parcelHeadView(FOOD, lines, { ...ctx, ...over }).badges.map((b) => b.text);
+
+  it('kiện toàn món đặt trước: nói báo ngày sau, không "Mai giao", kể cả sau giờ chốt hay khi khu tắt', () => {
+    expect(texts([PRE, PRE])).toEqual(['Đặt trước · báo ngày sau', 'Chỉ TP.HCM']);
+    expect(texts([PRE], { now: VN('22:00') })).toEqual(['Đặt trước · báo ngày sau', 'Chỉ TP.HCM']);
+    expect(texts([PRE], { foodOn: false })).toEqual(['Đặt trước · báo ngày sau', 'Chỉ TP.HCM']);
+  });
+
+  it('kiện lẫn hai loại: đầu kiện không hứa ngày cho cả kiện, từng dòng nói lịch của mình', () => {
+    const lines = [FRESH, PRE];
+    expect(texts(lines)).toEqual(['Chỉ TP.HCM']);
+    expect(parcelLineNote(FRESH, lines, ctx)).toBe('Mai giao · chốt 21:00');
+    expect(parcelLineNote(PRE, lines, ctx)).toBe('Đặt trước · báo ngày sau');
+    expect(parcelLineNote(FRESH, lines, { ...ctx, now: VN('21:00') })).toBe('Giao ngày 20/12');
+  });
+
+  it('khu tắt ở cấu hình: dòng hàng thường không nói ngày, dòng đặt trước vẫn nói', () => {
+    expect(parcelLineNote(FRESH, [FRESH, PRE], { ...ctx, foodOn: false })).toBeNull();
+    expect(parcelLineNote(PRE, [FRESH, PRE], { ...ctx, foodOn: false })).toBe(
+      'Đặt trước · báo ngày sau',
+    );
+  });
+
+  it('ngày mai khu nghỉ giao: dòng hàng thường nói đúng ngày dời, món đặt trước giữ nguyên câu', () => {
+    const off = { ...ctx, daysOff: { food: { dates: ['2026-12-19'], weekdays: [] } } };
+    expect(parcelLineNote(FRESH, [FRESH, PRE], off)).toBe('Giao ngày 20/12');
+    expect(parcelLineNote(PRE, [FRESH, PRE], off)).toBe('Đặt trước · báo ngày sau');
+    expect(parcelLineNote(FRESH, [FRESH, PRE], { ...off, now: null })).toBeNull();
+    expect(texts([PRE], off)).toEqual(['Đặt trước · báo ngày sau', 'Chỉ TP.HCM']);
+  });
+
+  it('kiện một loại, và dòng không phải thực phẩm: không có chữ ở dòng', () => {
+    expect(parcelLineNote(FRESH, [FRESH], ctx)).toBeNull();
+    expect(parcelLineNote(PRE, [PRE], ctx)).toBeNull();
+    expect(parcelLineNote({}, [{}, FRESH, PRE], ctx)).toBeNull();
   });
 });
 

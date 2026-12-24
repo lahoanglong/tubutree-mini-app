@@ -1,8 +1,9 @@
-import { ARTICLE_PRODUCTS_MAX } from '@tubutree/shared-types';
+import { ARTICLE_PRODUCTS_MAX, type ArticleBrief, type ArticleBriefType } from '@tubutree/shared-types';
+import { articleBodyTags, articleBriefData, articleBriefRules, hidePii } from './article-brief';
 import { ARTICLE_VOICE_AND_CLAIM_RULES, parseArticleDraftReply, type ArticleDraftReply } from './article-draft-prompt';
 
 /**
- * "AI soạn bài SEO" của admin Cẩm nang (tubu-w87-01): người soạn chỉ gõ từ khoá (chủ đề tuỳ chọn); máy chủ đưa Claude danh sách hàng thật đang bán còn hàng,
+ * "AI soạn bài SEO" của admin Cẩm nang (tubu-w87-01): người soạn gõ từ khoá và điền phiếu (chủ đề tuỳ chọn); máy chủ đưa Claude danh sách hàng thật đang bán còn hàng,
  * Claude tự chọn 2–4 món hợp từ khoá và chèn thẻ `{{product:<slug>}}`. Phần thuần: xếp hàng theo từ khoá, prompt, JSON Schema, đọc kết quả và lọc thẻ sản phẩm.
  */
 
@@ -63,12 +64,15 @@ export function rankByKeyword<T extends { name: string; shortDesc: string | null
     .map((x) => x.r);
 }
 
-const SYSTEM = `Bạn là biên tập viên SEO của Tubu Tree, cửa hàng sản phẩm xanh cho gia đình Việt. Bạn soạn NHÁP một bài "Cẩm nang sống khoẻ" bằng tiếng Việt, nhắm một từ khoá người dùng hay tìm trên Google. Người biên tập sẽ sửa rồi mới đăng.
+const systemFor = (type: ArticleBriefType) => `Bạn là biên tập viên SEO của Tubu Tree, cửa hàng sản phẩm xanh cho gia đình Việt. Bạn soạn NHÁP một bài "Cẩm nang sống khoẻ" bằng tiếng Việt, nhắm một từ khoá người dùng hay tìm trên Google. Người biên tập sẽ sửa rồi mới đăng.
 
-${ARTICLE_VOICE_AND_CLAIM_RULES}- Từ khoá chính: đặt trong tiêu đề, câu đầu của đoạn mở đầu, 1 đến 2 tiêu đề h2 và mô tả. Viết tự nhiên, không nhồi từ khoá.
+${ARTICLE_VOICE_AND_CLAIM_RULES}
+${articleBriefRules(type)}
+Dạng bài:
+- Từ khoá chính: đặt trong tiêu đề, câu đầu của đoạn mở đầu, 1 đến 2 tiêu đề h2 và mô tả. Viết tự nhiên, không nhồi từ khoá.
 - title: tiêu đề SEO không quá 65 ký tự. description: mô tả 120 đến 155 ký tự, nói bài giúp người đọc điều gì.
-- outline: dàn ý 4 đến 7 mục, mỗi mục là đúng chữ của một tiêu đề h2 trong thân bài, đúng thứ tự.
-- Độ dài thân bài 900 đến 1400 chữ. Thân bài chỉ dùng các thẻ HTML: h2, h3, p, ul, ol, li, strong, em. Không dùng thẻ nào khác, không dùng h1.
+- outline: dàn ý, mỗi mục là đúng chữ của một tiêu đề h2 trong thân bài, đúng thứ tự.
+- Thân bài chỉ dùng các thẻ HTML: ${articleBodyTags(type)}. Không dùng thẻ nào khác, không dùng h1.
 - Sản phẩm: chọn 2 đến 4 món hợp từ khoá nhất trong danh sách "hang" (chỉ dùng slug có trong danh sách). Nhắc mỗi món một lần, đúng chỗ, tự nhiên như một gợi ý. Ngay sau đoạn nhắc, chèn đúng một dòng riêng <p>{{product:<slug>}}</p> với <slug> chép nguyên từ danh sách. Không ghi giá trong bài: thẻ sản phẩm tự hiện giá.
 - 3 đến 5 câu hỏi thường gặp (faq) mà người tìm từ khoá này hay hỏi: câu hỏi ngắn, trả lời 1 đến 3 câu.
 - topic: chép đúng tên một chủ đề hợp nhất trong danh sách "chuDe"; không hợp chủ đề nào thì để "".
@@ -105,9 +109,11 @@ export function buildArticleSeoMessages(input: {
   focusKeyword: string;
   topics: readonly ArticleSeoTopic[];
   products: readonly ArticleSeoCandidate[];
+  brief: ArticleBrief;
 }): { system: string; user: string } {
   const data = {
-    tuKhoaChinh: input.focusKeyword,
+    tuKhoaChinh: hidePii(input.focusKeyword),
+    phieu: articleBriefData(input.brief),
     chuDe: input.topics.map((t) => ({ ten: t.name, moTa: cut(t.intro, SHORT_MAX) })),
     hang: input.products.map((p) => ({
       slug: p.slug,
@@ -118,7 +124,7 @@ export function buildArticleSeoMessages(input: {
       moTa: cut(p.shortDesc, SHORT_MAX),
     })),
   };
-  return { system: SYSTEM, user: `<du_lieu>${jsonInTag(data)}</du_lieu>\n` };
+  return { system: systemFor(input.brief.type), user: `<du_lieu>${jsonInTag(data)}</du_lieu>\n` };
 }
 
 const EMBED_RE = /<p>\s*\{\{product:([^{}\s<>]+)\}\}\s*<\/p>/g;

@@ -160,6 +160,7 @@ export function headSignals(head) {
 const PATH_KINDS = [
   ['legal', /^\/chinh-sach\/[^/]+$/],
   ['product', /^\/san-pham\/[^/]+$/],
+  ['category', /^\/danh-muc\/[^/]+$/],
   ['brand', /^\/brand\/[^/]+$/],
   ['storefront', /^\/s\/[^/]+$/],
   ['campaign', /^\/chien-dich\/[^/]+$/],

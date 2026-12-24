@@ -40,7 +40,11 @@ import type {
   LaunchWatchDTO,
   NoelMetricsDTO,
   NoelWindowDays,
-  PromoRoiDTO } from '@tubutree/shared-types';
+  PromoRoiDTO,
+  ReminderPreviewCounts,
+  ReminderPreviewItem,
+  ReminderPreviewKey,
+  WeeklyGrowthDTO } from '@tubutree/shared-types';
 
 export interface DealerApp {
   id: string;
@@ -1951,6 +1955,9 @@ export const getCouponAbuseReport = (days = 14) => apiFetch<CouponAbuseReportDTO
 /** Số liệu Noel Xanh cho tab Noel (chỉ ADMIN, 1/7/14 ngày giờ VN); API giữ kết quả 60 giây. */
 export const getNoelMetrics = (days: NoelWindowDays) => apiFetch<NoelMetricsDTO>(`/admin/analytics/noel?days=${days}`);
 
+/** Báo cáo tuần đã đóng so với tuần trước (chỉ ADMIN, chỉ đọc); API giữ kết quả 60 giây. */
+export const getWeeklyGrowth = () => apiFetch<WeeklyGrowthDTO>('/admin/growth/weekly');
+
 /** Hiệu quả khuyến mãi và vòng quay của một sự kiện (chỉ ADMIN, chỉ đọc); API giữ kết quả 60 giây, biên lãi áp sau cache. */
 export const getPromoRoi = (eventId: string | null, marginPct: number | null) => {
   const qs = new URLSearchParams();
@@ -1959,6 +1966,13 @@ export const getPromoRoi = (eventId: string | null, marginPct: number | null) =>
   const s = qs.toString();
   return apiFetch<PromoRoiDTO>(`/admin/analytics/promo-roi${s ? `?${s}` : ''}`);
 };
+
+/** Các tin nhắc khách quay lại: cờ, điều kiện, chữ mẫu (chỉ ADMIN, chỉ đọc). */
+export const getReminderPreviews = () => apiFetch<ReminderPreviewItem[]>('/admin/notifications/reminder-previews');
+
+/** Số khách sẽ nhận một loại tin nếu bật cờ; API đếm lần lượt từng loại (mỗi loại có thể tới 55 giây) và giữ kết quả 10 phút. */
+export const getReminderPreviewCounts = (key: ReminderPreviewKey) =>
+  apiFetch<ReminderPreviewCounts>(`/admin/notifications/reminder-previews/${key}/counts`, { timeoutMs: 60_000 });
 
 // ── Ô chọn (khách / sản phẩm / bậc đại lý), duyệt đánh giá, gói định kỳ (C-092) ──
 export interface AdminVariationHit {
@@ -2237,6 +2251,7 @@ export type InboxKey =
   | 'merchantToSettle'
   | 'merchantPayoutsPending'
   | 'dealerApplications'
+  | 'b2bInquiries'
   | 'dealerClaims'
   | 'dealerClaimsToPay'
   | 'dealerCreditReported'
@@ -2274,7 +2289,7 @@ export interface OpsInbox {
     /** Mốc của việc chờ lâu nhất trong thẻ (ISO); thẻ không có cột thời gian rõ thì không trả. */
     oldestAt?: string;
     /** Tích điểm đơn sàn: số của từng phần, cộng lại bằng `count`. Đơn cần đóng gói: `over24h` = số đơn đặt đã quá 24 giờ, nằm trong `count`. */
-    parts?: Partial<Record<'review' | 'partial' | 'closed' | 'stale' | 'attempts' | 'over24h', number>>;
+    parts?: Partial<Record<'review' | 'photos' | 'partial' | 'closed' | 'stale' | 'attempts' | 'over24h', number>>;
   }[];
 }
 export const getOpsInbox = () => apiFetch<OpsInbox>('/admin/ops/inbox');

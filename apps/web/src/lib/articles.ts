@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { ARTICLE_PAGE_SIZE, articleCoverUrl, type ArticleDetail, type ArticleSummary, type ArticleTopicSummary } from '@tubutree/app-core/api/articles';
+import type { HttpClient } from '@tubutree/app-core/http';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { ogBase, OG_IMAGE, withBrand } from './og';
 import { articleReadingMinutes, articleWordCount } from './article-reader';
@@ -17,8 +18,11 @@ export const GUIDE_SEO = {
   description: 'Cẩm nang Tubu Tree: mẹo dọn nhà, giặt giũ, chọn quà Tết và sống xanh mỗi ngày, kèm gợi ý món dùng được ngay.',
 } as const;
 
+/** Trang bài ở web biết vẽ thẻ địa điểm nên xin bài còn thẻ kèm `places` (`?places=cards`). Mini App gọi `fetchArticle` của app-core và nhận thẻ đã thành chữ. API cũ bỏ qua tham số này. */
+export const fetchArticle = (http: HttpClient, slug: string): Promise<ArticleDetail> =>
+  http.get<ArticleDetail>(`/articles/${encodeURIComponent(slug)}`, { query: { places: 'cards' }, anonymous: true });
+
 export {
-  fetchArticle,
   fetchArticlePage,
   fetchArticleTopic,
   fetchArticleTopics,
@@ -65,7 +69,8 @@ export function articleMetadata(a: ArticleSummary): Metadata {
   return {
     title: a.title,
     description: a.description,
-    alternates: { canonical: path },
+    // Noindex kèm canonical là hai tín hiệu trái nhau: bài ẩn khỏi Google chỉ khai noindex, như trang chủ đề rỗng.
+    ...(a.noindex ? { robots: { index: false, follow: true } } : { alternates: { canonical: path } }),
     openGraph: {
       ...ogBase,
       type: 'article',
@@ -158,10 +163,14 @@ export const topicCrumbs = (t: Pick<ArticleTopicSummary, 'slug' | 'name'>) => [
   { name: t.name, href: topicPath(t.slug) },
 ];
 
+type ListedArticle = Pick<ArticleSummary, 'slug' | 'title' | 'noindex'>;
+
 /**
- * CollectionPage + BreadcrumbList (một `@graph`) của trang chủ đề. Danh sách bài khai đúng các bài trang đầu đang hiện (cùng mảng vẽ lưới), mỗi bài một URL.
+ * CollectionPage + BreadcrumbList (một `@graph`) của trang chủ đề. Danh sách bài khai đúng các bài trang đầu đang hiện (cùng mảng vẽ lưới), mỗi bài một URL;
+ * bài ẩn khỏi Google vẫn hiện trong lưới nhưng không khai ở đây.
  */
-export function topicJsonLd(t: ArticleTopicSummary, articles: readonly Pick<ArticleSummary, 'slug' | 'title'>[]): Record<string, unknown> {
+export function topicJsonLd(t: ArticleTopicSummary, listed: readonly ListedArticle[]): Record<string, unknown> {
+  const articles = listed.filter((a) => !a.noindex);
   const url = `${SITE_URL}${topicPath(t.slug)}`;
   const { itemListElement } = breadcrumbJsonLd(topicCrumbs(t));
   return {
@@ -192,9 +201,10 @@ export function topicJsonLd(t: ArticleTopicSummary, articles: readonly Pick<Arti
 
 /**
  * JSON-LD của trang Cẩm nang `/cam-nang`: CollectionPage + BreadcrumbList (một `@graph`), cùng khuôn với trang chủ đề (`topicJsonLd`). Danh sách bài khai đúng các bài trang đầu đang hiện
- * (cùng mảng vẽ lưới), mỗi bài một URL tuyệt đối. Chưa có bài nào thì không khai `mainEntity` (không khai ItemList rỗng).
+ * (cùng mảng vẽ lưới, trừ bài ẩn khỏi Google), mỗi bài một URL tuyệt đối. Chưa có bài nào thì không khai `mainEntity` (không khai ItemList rỗng).
  */
-export function guideListJsonLd(articles: readonly Pick<ArticleSummary, 'slug' | 'title'>[]): Record<string, unknown> {
+export function guideListJsonLd(listed: readonly ListedArticle[]): Record<string, unknown> {
+  const articles = listed.filter((a) => !a.noindex);
   const url = `${SITE_URL}${GUIDE_SEO.path}`;
   const { itemListElement } = breadcrumbJsonLd([{ name: fillWebCopy('browse.crumbHome'), href: '/' }, { name: GUIDE_SEO.title, href: GUIDE_SEO.path }]);
   return {

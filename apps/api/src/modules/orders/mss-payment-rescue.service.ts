@@ -99,6 +99,7 @@ export class MssPaymentRescueService {
         createdAt: true,
         autoCancelBlockedAt: true,
         paymentHoldUntil: true,
+        fulfiller: true,
         paymentUnlinkedAt: true,
         pancakePaidReported: true,
       },
@@ -123,7 +124,9 @@ export class MssPaymentRescueService {
     if (now.getTime() < new Date(deadline).getTime()) return { outcome: 'not_due', deadline };
 
     const hours = Math.round((new Date(shown).getTime() - order.createdAt.getTime()) / 3_600_000);
-    const note = flashHold ? 'Tự động huỷ do quá hạn giữ hàng Giờ vàng chưa chuyển khoản' : overdueCancelNote(hours);
+    const holdNote =
+      order.fulfiller === 'MERCHANT' ? 'Tự động huỷ do quá hạn chuyển khoản trước giờ giao' : 'Tự động huỷ do quá hạn giữ hàng Giờ vàng chưa chuyển khoản';
+    const note = flashHold ? holdNote : overdueCancelNote(hours);
     const outcome: SetStatusOutcome = { flipped: false, heldReasons: [] };
     try {
       const after = await this.orderStatus.setStatus(order.id, 'CANCELLED', { ...pendingPaymentCancelOpts(note), outcome });

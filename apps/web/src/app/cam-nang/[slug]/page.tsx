@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { parseArticleHtml } from '@tubutree/shared-types';
 import { fetchProductsBySlugs, type ProductCard } from '@tubutree/app-core/api/catalog';
 import { productTokenSlugs } from '@tubutree/app-core/content/article-product-tokens';
@@ -105,6 +105,8 @@ export default async function GuideArticlePage({ params }: { params: Promise<{ s
   const { slug } = await params;
   const a = await loadArticle(slug);
   if (!a) notFound();
+  // Slug cũ thường đã 301 ở middleware; lối này đỡ lúc middleware chưa kịp có bảng mới. Dùng 307 vì trình duyệt nhớ 308 vô hạn, mà gộp bài còn hoàn tác được.
+  if (a.slug !== slug) redirect(articlePath(a.slug));
   // Hai lần tải độc lập (thẻ sản phẩm giữa bài, link combo Tết) chạy song song: khối combo chỉ có ở bài Tết và không bao giờ ném.
   const [slotProducts, tetCombos] = await Promise.all([loadSlotProducts(a), loadTetComboLinks(createServerHttp({ revalidate }), a.slug)]);
   const cover = articleCover(a);
@@ -114,7 +116,7 @@ export default async function GuideArticlePage({ params }: { params: Promise<{ s
   // Món tự chèn giữa bài chỉ lấy loại còn hàng; khối cuối bài không lặp lại chúng.
   const inBody = articleShopProducts(a.products);
   const shopProducts = articleShopProducts(isSuggested ? (a.suggestedProducts ?? []) : a.products, [...productTokenSlugs(parseArticleHtml(a.bodyHtml)), ...autoInsertedSlugs(a.bodyHtml, inBody)]);
-  // "Bài liên quan" chỉ khi mọi bài trong danh sách cùng chủ đề với bài này; thiếu bài cùng chủ đề (API bù bằng bài mới nhất) thì gọi là "Bài khác".
+  // "Bài liên quan" chỉ khi mọi bài trong danh sách cùng chủ đề với bài này; có bài khác chủ đề (API chọn vì chung sản phẩm hoặc từ khoá) thì gọi là "Bài khác". API trả 0 đến 3 bài.
   const relatedTitle = a.topic && a.related.length > 0 && a.related.every((r) => r.topic?.slug === a.topic?.slug) ? READER_COPY.relatedTitle : READER_COPY.moreTitle;
   return (
     <main className={`${PAGE_NARROW} pb-10 md:pt-6`}>
@@ -142,7 +144,7 @@ export default async function GuideArticlePage({ params }: { params: Promise<{ s
           />
         )}
         <ArticleToc headings={articleHeadings(a.bodyHtml)} />
-        <ArticleBody html={a.bodyHtml} products={slotProducts} suggested={inBody} />
+        <ArticleBody html={a.bodyHtml} products={slotProducts} suggested={inBody} places={a.places} articleSlug={a.slug} />
         <ArticleFaq items={a.faq ?? []} />
         <ArticleSources items={a.sources ?? []} />
         <p
@@ -160,7 +162,7 @@ export default async function GuideArticlePage({ params }: { params: Promise<{ s
         {shopProducts.length > 0 ? (
           <>
             <SectionHeader title={shopTitle} as="h2" action={{ label: fillCopy('guide.seeProducts'), to: '/san-pham' }} />
-            <ArticleProductsRail items={shopProducts} label={shopTitle} shelf="guide.products" />
+            <ArticleProductsRail items={shopProducts} label={shopTitle} shelf="guide.products" articleSlug={a.slug} />
           </>
         ) : (
           <Link href="/san-pham" className="inline-flex min-h-11 items-center font-semibold underline" style={{ color: 'var(--color-text-link)' }}>

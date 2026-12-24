@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 async function load() {
   vi.resetModules();
   vi.stubEnv('NEXT_PUBLIC_SITE_URL', 'https://tubutree.com');
-  const { middleware } = await import('./middleware');
+  const { respond: middleware } = await import('./middleware');
   return (host: string, path = '/', cookie?: string) =>
     middleware(new NextRequest(`https://${host}${path}`, { headers: { host, ...(cookie ? { cookie } : {}) } }));
 }
@@ -92,7 +92,7 @@ describe('middleware: cờ LEGACY_APP_HOST_REDIRECT bật', () => {
   it('SITE_URL còn là app.* (build sai): không 301, tránh vòng lặp', async () => {
     vi.resetModules();
     vi.stubEnv('NEXT_PUBLIC_SITE_URL', 'https://app.tubutree.com');
-    const { middleware } = await import('./middleware');
+    const { respond: middleware } = await import('./middleware');
     vi.stubEnv('LEGACY_APP_HOST_REDIRECT', '1');
     const res = middleware(new NextRequest('https://app.tubutree.com/san-pham/x?ref=A', { headers: { host: 'app.tubutree.com' } }));
     expect(res.status).toBe(200);

@@ -7,6 +7,7 @@ export const PIXEL_PATHS: readonly string[] = [
   '/san-pham',
   '/product',
   '/hub-san-pham',
+  '/danh-muc',
   '/brand',
   '/gio-hang',
   '/thanh-toan',

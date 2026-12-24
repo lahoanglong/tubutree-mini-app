@@ -819,7 +819,7 @@ describe('/ctv — bảng điều khiển', () => {
     await flush();
     expect(state.copied.map((u) => u.replace(/^https?:\/\/[^/]+/, ''))).toEqual([
       '/san-pham/nuoc-rua-chen?ref=TUBU88&l=prod01',
-      '/san-pham?category=c1&ref=TUBU88&l=cate01',
+      '/danh-muc/nha-bep?ref=TUBU88&l=cate01',
       '/gio-vang?ref=TUBU88&l=deal01',
       '/?ref=TUBU88&l=gone01',
     ]);

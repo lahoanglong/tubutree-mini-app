@@ -8,6 +8,7 @@ import { join } from 'node:path';
  * `(HẰNG_SỐ | 'khoá'), true` trong mã chạy thật là lỗi (mặc định bật); dòng seed của khoá (nếu có) phải có value false.
  */
 const FLAG_KEYS = [
+  'articles.places_enabled',
   'admin.campaign_watch_enabled',
   'admin.campaign_alert_enabled',
   'admin.review_funnel_enabled',
@@ -16,6 +17,7 @@ const FLAG_KEYS = [
   'cart.waiting_card_enabled',
   'catalog.qa_enabled',
   'catalog.hygiene_scan_enabled',
+  'catalog.merchant_feed_enabled',
   'config.cross_process_invalidate_enabled',
   'catalog.qa_customer_answers_enabled',
   'admin.orders_flash_filter_enabled',
@@ -37,6 +39,7 @@ const FLAG_KEYS = [
   'reviews.upload_signed_enabled',
   'reviews.upload_signed_required',
   'subscriptions.box_enabled',
+  'web.guest_cart_reminder_enabled',
   'wishlist.saved_price_enabled',
 ] as const;
 

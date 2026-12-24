@@ -64,6 +64,13 @@ export class ProductQuery extends PaginationQuery {
   @IsOptional() @IsString() @MaxLength(64) @Matches(/^[A-Za-z0-9_-]+$/)
   storefront?: string;
 
+  /**
+   * Đi cùng `storefront`: món chủ gian hàng đã bày (mã một bộ sưu tập, hoặc `all` là mọi bộ, mỗi món một lần), đúng thứ tự và giá phân loại ghim của
+   * trang `/s/:slug`. `storefront` đứng một mình là hàng gian hàng SỞ HỮU, nên gian hàng CTV (bày hàng của Tubu) chỉ lọc được bằng tham số này.
+   */
+  @IsOptional() @IsString() @MaxLength(64) @Matches(/^[A-Za-z0-9_-]+$/)
+  collection?: string;
+
   /** Thẻ sản phẩm, cách nhau dấu phẩy (tối đa 12, chữ thường/số/gạch): món có BẤT KỲ thẻ nào trong danh sách. Khu Hoa/Thực phẩm lọc theo thẻ bộ sưu tập nguồn. */
   @IsOptional() @IsString() @MaxLength(400) @Matches(/^[a-z0-9-]+(,[a-z0-9-]+)*$/) @MaxCsvItems(12)
   tags?: string;
