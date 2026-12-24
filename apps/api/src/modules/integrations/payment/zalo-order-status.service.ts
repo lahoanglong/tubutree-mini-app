@@ -117,16 +117,17 @@ export class ZaloOrderStatusService {
       RETURNING "id", "attemptId", "gatewayOrderId", "resultCode", "attempts"`;
   }
 
-  private async retryLater(row: ClaimedReport, error: string, now: Date): Promise<void> {
+  /** `safeError` đã qua safeErrorText ở nơi gọi. */
+  private async retryLater(row: ClaimedReport, safeError: string, now: Date): Promise<void> {
     const attempts = row.attempts + 1;
     if (attempts < MAX_REPORT_ATTEMPTS) {
       const wait = Math.min(60_000 * 2 ** (attempts - 1), MAX_BACKOFF_MS);
-      await this.settle(row, { status: 'PENDING', attempts, lastError: error, claimedAt: null, nextAttemptAt: new Date(now.getTime() + wait) });
-      this.logger.warn(`Chưa báo được kết quả đơn COD cho Zalo (lần ${attempts}): ${error}`);
+      await this.settle(row, { status: 'PENDING', attempts, lastError: safeError, claimedAt: null, nextAttemptAt: new Date(now.getTime() + wait) });
+      this.logger.warn(`Chưa báo được kết quả đơn COD cho Zalo (lần ${attempts}): ${safeError}`);
       return;
     }
-    await this.settle(row, { status: 'DEAD', attempts, lastError: error, claimedAt: null });
-    this.logger.error(`Thôi báo kết quả đơn COD cho Zalo sau ${attempts} lần: ${error}`);
+    await this.settle(row, { status: 'DEAD', attempts, lastError: safeError, claimedAt: null });
+    this.logger.error(`Thôi báo kết quả đơn COD cho Zalo sau ${attempts} lần: ${safeError}`);
     const attempt = await this.prisma.paymentAttempt.findUnique({ where: { id: row.attemptId }, select: { orderId: true } });
     if (!attempt) return;
     await this.zalopay
