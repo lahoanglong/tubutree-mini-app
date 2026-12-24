@@ -42,6 +42,13 @@ export class AnalyticsAdminController {
     return this.purchaseFunnel.getBySource(w, d);
   }
 
+  /** Số phiên bấm mở Mini App trên web, mở được và đặt được đơn, chia theo cách mở, cho một cửa sổ. Chỉ đọc, chỉ số đếm; cửa sổ lạ rơi về `d7`. */
+  @Get('web-to-mini')
+  webToMini(@Query('window') window?: string) {
+    const w: Window = (WINDOWS as readonly string[]).includes(window ?? '') ? (window as Window) : 'd7';
+    return this.purchaseFunnel.getWebToMini(w);
+  }
+
   /**
    * Phễu thanh toán theo ba khu (Gia dụng, Thực phẩm, Hoa) cho một cửa sổ (`window=h72|d7|d30`): xem trang sản phẩm, thêm giỏ, có địa chỉ giao hợp lệ,
    * đặt xong đơn. Chỉ đọc, chỉ số đếm; cửa sổ lạ rơi về `d7`.

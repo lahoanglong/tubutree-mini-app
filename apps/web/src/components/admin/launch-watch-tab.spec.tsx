@@ -79,15 +79,22 @@ const purchase = (scale: number) => ({
 });
 const funnelDto: PurchaseFunnelDTO = { generatedAt: '2026-11-16T07:05:00.000Z', windows: { h72: purchase(1), d7: purchase(10), d30: purchase(100) } };
 const sourceDto = { generatedAt: '2026-11-16T07:05:00.000Z', window: 'h72', dimension: 'source', rows: [], other: null };
-const FUNNEL_ROUTE = { '/admin/analytics/purchase-funnel': { body: funnelDto }, '/admin/analytics/funnel-by-source': { body: sourceDto } };
+const webToMiniDto = { generatedAt: '2026-11-16T07:05:00.000Z', window: 'h72', rows: [] };
+const FUNNEL_ROUTE = {
+  '/admin/analytics/purchase-funnel': { body: funnelDto },
+  '/admin/analytics/funnel-by-source': { body: sourceDto },
+  '/admin/analytics/web-to-mini': { body: webToMiniDto },
+};
 /** Bảng Phễu mua gọi API riêng: trả số mẫu cho nó, mọi URL khác đi qua `fn` của ca kiểm. */
 const withFunnel = (fn: (url: string, init?: RequestInit) => Promise<Response>) =>
   vi.fn(async (url: string, init?: RequestInit) =>
     url.includes('/admin/analytics/funnel-by-source')
       ? new Response(JSON.stringify(sourceDto), { status: 200, headers: { 'Content-Type': 'application/json' } })
-      : url.includes('/admin/analytics/purchase-funnel')
-        ? new Response(JSON.stringify(funnelDto), { status: 200, headers: { 'Content-Type': 'application/json' } })
-        : fn(url, init),
+      : url.includes('/admin/analytics/web-to-mini')
+        ? new Response(JSON.stringify(webToMiniDto), { status: 200, headers: { 'Content-Type': 'application/json' } })
+        : url.includes('/admin/analytics/purchase-funnel')
+          ? new Response(JSON.stringify(funnelDto), { status: 200, headers: { 'Content-Type': 'application/json' } })
+          : fn(url, init),
   );
 const lwCalls = (calls: { url: string }[]) => calls.filter((c) => c.url.includes('/admin/analytics/launch-watch'));
 

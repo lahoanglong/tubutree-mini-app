@@ -1,6 +1,9 @@
 import { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { events, EventName } from 'zmp-sdk/apis';
+import { trackAppOpened } from '../services/analytics';
+import { applyLaunchParams } from '../store/web-handoff';
+import { restartSessionFrom } from '../utils/entry-source';
 
 /** Zalo trả đường dẫn đầy đủ gồm tiền tố `/zapps/<appId>`; router của app đã có basename đó nên phải bỏ đi. */
 export function routerPathFromOpenApp(path: unknown): string | null {
@@ -20,7 +23,16 @@ export function OpenAppRouter() {
   useEffect(() => {
     const onOpen = (data?: { path?: unknown }) => {
       const to = routerPathFromOpenApp(data?.path);
-      if (to) navigate(to);
+      if (!to) return;
+      const q = to.indexOf('?');
+      const params = new URLSearchParams(q >= 0 ? to.slice(q + 1).split('#')[0] : '');
+      // Từ web sang (`via`) là một lượt mở mới: nguồn, mã giới thiệu và giỏ của link phải theo khách như khi app mở từ đầu.
+      if (params.has('via')) {
+        restartSessionFrom(params);
+        applyLaunchParams();
+        trackAppOpened();
+      }
+      navigate(to);
     };
     try {
       events.on(EventName.OpenApp, onOpen);

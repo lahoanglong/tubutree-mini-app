@@ -9,6 +9,7 @@ import {
   STAY_LINK_HIDE_MS,
   STAY_WEB_COOKIE,
   SUPPRESSED_CHECK_MS,
+  canShowMiniAppButton,
   decideMiniAppAutoOpen,
   hasCookie,
   hasStayWebParam,
@@ -110,9 +111,12 @@ describe('decideMiniAppAutoOpen — bảng quyết định', () => {
     '/ctv/gian-hang',
     '/dai-ly',
     '/doi-rac/quay',
-    // Vòng quay: link mời, mã QR in và thẻ trúng chia sẻ đều phải mở trang quay web (Mini App chưa có màn này, tự mở sẽ về Trang chủ).
-    '/quay-qua',
-    '/su-kien/christmas-2026',
+    // Chỉ có trên web, hoặc là dữ liệu riêng của tài khoản web.
+    '/su-kien/christmas-2026/do-vui',
+    '/hoa-tuoi',
+    '/tet',
+    '/tai-khoan/don-hang/TB1',
+    '/doi-rac/tao',
     '/GIO-HANG',
     '//thanh-toan',
   ])('trang bị loại %s: không tự mở, không dải', (pathname) => {
@@ -131,6 +135,10 @@ describe('decideMiniAppAutoOpen — bảng quyết định', () => {
     }
     expect(isSmartBarHiddenPath('/gio-hang')).toBe(true);
     expect(decideMiniAppAutoOpen(ctx({ pathname: '/san-pham/nuoc-rua-chen' }))).toEqual(AUTO);
+  });
+
+  it('vòng quay có màn trong Mini App: tự mở được (trang chơi phụ của sự kiện thì ở lại web)', () => {
+    for (const pathname of ['/quay-qua', '/su-kien/christmas-2026', '/su-kien/christmas-2026/']) expect(decideMiniAppAutoOpen(ctx({ pathname })), pathname).toEqual(AUTO);
   });
 
   it('chỉ loại theo ranh giới đoạn: /don-hang-mau, /moi-nhat, /doi-rac, /ctv không bị loại nhầm', () => {
@@ -168,6 +176,28 @@ describe('decideMiniAppAutoOpen — bảng quyết định', () => {
       const d = decideMiniAppAutoOpen(ctx(v));
       expect(d.autoOpen && d.banner, JSON.stringify(v)).toBe(false);
     }
+  });
+});
+
+describe('canShowMiniAppButton: mức chỉ một nút "Mở trong Zalo"', () => {
+  it('hiện trên điện thoại ở host chính, không cần cookie, không phụ thuộc lượt tự mở', () => {
+    expect(canShowMiniAppButton(ctx())).toBe(true);
+    expect(canShowMiniAppButton(ctx({ cookies: `${MINI_AUTO_COOKIE}=1`, webdriver: true }))).toBe(true);
+  });
+  it('cùng luật ẩn với dải mời: máy tính, bot, host lạ, trang bị loại, trang sản phẩm, khách chọn ở lại web', () => {
+    const off: Partial<AutoOpenContext>[] = [
+      { flagOn: false },
+      { userAgent: DESKTOP_CHROME },
+      { userAgent: GOOGLEBOT_MOBILE },
+      { narrowViewport: false },
+      { hostname: 'minh.tubutree.com' },
+      { pathname: '/gio-hang' },
+      { pathname: '/hoa-tuoi' },
+      { pathname: '/san-pham/nuoc-rua-chen' },
+      { search: '?stay=web' },
+      { cookies: `${STAY_WEB_COOKIE}=1` },
+    ];
+    for (const o of off) expect(canShowMiniAppButton(ctx(o)), JSON.stringify(o)).toBe(false);
   });
 });
 
@@ -246,6 +276,9 @@ describe('miniAppBarBootScript — giữ chỗ dải mời trước khi vẽ (W4
   }
   /** Chạy chuỗi script như trình duyệt ở <head>, trên một bộ window/document giả; trả về thuộc tính có được đặt không. */
   function runBoot(env: Env, siteHost?: string | null): boolean {
+    return bootValue(env, siteHost) !== null;
+  }
+  function bootValue(env: Env, siteHost?: string | null, button = false): string | null {
     const attrs = new Map<string, string>();
     const win = {
       matchMedia: (q: string) => ({ matches: q.includes('max-width') ? env.narrow !== false : false }),
@@ -253,9 +286,19 @@ describe('miniAppBarBootScript — giữ chỗ dải mời trước khi vẽ (W4
     };
     const doc = { cookie: env.cookie ?? `${MINI_AUTO_COOKIE}=1`, documentElement: { setAttribute: (k: string, v: string) => attrs.set(k, v) } };
     const nav = { userAgent: env.ua ?? IPHONE_SAFARI };
-    new Function('window', 'document', 'navigator', 'URLSearchParams', miniAppBarBootScript(siteHost))(win, doc, nav, URLSearchParams);
-    return attrs.has(MINI_APP_BAR_ATTR);
+    new Function('window', 'document', 'navigator', 'URLSearchParams', miniAppBarBootScript(siteHost, button))(win, doc, nav, URLSearchParams);
+    return attrs.get(MINI_APP_BAR_ATTR) ?? null;
   }
+
+  it('mức nút: giữ chỗ cho nút ngay lần đầu (không cần cookie tự mở); vẫn không giữ khi khách ở lại web hay ở trang không có nút', () => {
+    expect(bootValue({ cookie: '' }, null, true)).toBe('button');
+    expect(bootValue({ cookie: `${MINI_AUTO_COOKIE}=1` }, null, true)).toBe('button');
+    expect(bootValue({ cookie: `${MINI_AUTO_COOKIE}=1` })).toBe('');
+    for (const env of [{ cookie: `${STAY_WEB_COOKIE}=1` }, { search: '?stay=web' }, { pathname: '/san-pham/x' }, { pathname: '/su-kien/a/do-vui' }, { pathname: '/tet' }, { ua: DESKTOP_CHROME }, { ua: GOOGLEBOT_MOBILE }]) {
+      expect(bootValue({ cookie: '', ...env }, null, true), JSON.stringify(env)).toBeNull();
+    }
+    expect(bootValue({ cookie: '', pathname: '/su-kien/a' }, null, true)).toBe('button');
+  });
 
   it('đủ 5 điều kiện (điện thoại, có cookie tự mở, chưa ở lại, host chính, trang không bị loại): giữ chỗ', () => {
     expect(runBoot({})).toBe(true);

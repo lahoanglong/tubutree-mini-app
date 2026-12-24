@@ -681,6 +681,17 @@ describe('buildPublicConfig — miniappLiveEnabled (tubu-r49, miniapp.live_enabl
   });
 });
 
+describe('buildPublicConfig — mobileMiniappOpenButtonEnabled (app.mobile_miniapp_open_button_enabled)', () => {
+  it('mặc định tắt; chỉ boolean true thật mới bật; độc lập với cờ tự mở', async () => {
+    const key = 'app.mobile_miniapp_open_button_enabled';
+    expect((await build({})).mobileMiniappOpenButtonEnabled).toBe(false);
+    for (const v of ['true', 1, null]) expect((await build({ [key]: v })).mobileMiniappOpenButtonEnabled).toBe(false);
+    const on = await build({ [key]: true });
+    expect(on.mobileMiniappOpenButtonEnabled).toBe(true);
+    expect(on.mobileMiniappRedirectEnabled).toBe(false);
+  });
+});
+
 describe('buildPublicConfig — dataExportEnabled (me.data_export_enabled)', () => {
   it('chưa có dòng: false; chỉ boolean true thật mới bật', async () => {
     expect((await build({})).dataExportEnabled).toBe(false);

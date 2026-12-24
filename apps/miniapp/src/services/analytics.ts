@@ -1,6 +1,6 @@
 import type { CheckoutEntry, ClientEventName } from '@tubutree/shared-types';
 import { api } from './api';
-import { getSessionAttribution, sessionEntrySource } from '../utils/entry-source';
+import { getSessionAttribution, sessionEntrySource, sessionVia } from '../utils/entry-source';
 
 interface QueuedEvent {
   eventId: string;
@@ -78,13 +78,14 @@ export function trackEvent(
   ensureTimer();
 }
 
-/** Phát đúng một lần lúc mở app: kèm mã giới thiệu (`?ref=`) và `utm_medium` của link, để đếm lượt mở theo link. */
+/** Phát một lần lúc mở app (và mỗi lần web mở lại app đang chạy nền): kèm mã giới thiệu (`?ref=`), `utm_medium` và cách mở từ web (`via`). */
 export function trackAppOpened(): void {
   const launch = getSessionAttribution();
+  const via = sessionVia();
   trackEvent(
     'app_opened',
     'miniapp',
-    launch?.medium ? { medium: launch.medium } : {},
+    { ...(launch?.medium ? { medium: launch.medium } : {}), ...(via ? { via } : {}) },
     launch?.refCode ? { refCode: launch.refCode } : undefined,
   );
 }

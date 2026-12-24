@@ -1,3 +1,5 @@
+import { WEB_TO_MINI_VIAS, type WebToMiniVia } from '@tubutree/shared-types';
+
 /**
  * Khách vào app từ đâu (sàn, thẻ trong hộp hàng, OA, link bio, CTV...), đọc từ tham số link mở app:
  * `?src=` (hoặc `utm_source`, hoặc `card=<đợt>`), `utm_campaign`, `utm_medium`. Mã nguồn mặc định:
@@ -67,26 +69,49 @@ export function parseEntryParams(params: URLSearchParams): LaunchAttribution | n
 
 /** ZMPRouter là BrowserRouter có basename `/zapps/<appId>` nên tham số nằm ở `location.search`; vẫn đọc cả phần sau dấu `?` của `location.hash` cho link cũ, search thắng khi trùng khoá. */
 export function parseLaunchUrl(search: string, hash: string): LaunchAttribution | null {
+  return parseEntryParams(launchParams(search, hash));
+}
+
+function launchParams(search: string, hash: string): URLSearchParams {
   const params = new URLSearchParams(search);
   const q = hash.indexOf('?');
   if (q >= 0) {
     for (const [k, v] of new URLSearchParams(hash.slice(q + 1))) if (!params.has(k)) params.set(k, v);
   }
-  return parseEntryParams(params);
+  return params;
 }
 
 // undefined = chưa đọc. Đọc ĐÚNG MỘT lần lúc mở app: về sau ZMPRouter đổi URL theo từng màn nên đọc lại sẽ mất nguồn.
 let session: LaunchAttribution | null | undefined;
+let launch: URLSearchParams | undefined;
 
-export function getSessionAttribution(): LaunchAttribution | null {
-  if (session === undefined) {
+/** Tham số của link mở app. Màn sau đổi URL nên chỉ đọc một lần. */
+export function sessionLaunchParams(): URLSearchParams {
+  if (!launch) {
     try {
-      session = parseLaunchUrl(window.location.search || '', window.location.hash || '');
+      launch = launchParams(window.location.search || '', window.location.hash || '');
     } catch {
-      session = null;
+      launch = new URLSearchParams();
     }
   }
+  return launch;
+}
+
+/** App đang chạy nền được mở lại từ web: phiên nhận nguồn của link mới. */
+export function restartSessionFrom(params: URLSearchParams): void {
+  launch = params;
+  session = undefined;
+}
+
+export function getSessionAttribution(): LaunchAttribution | null {
+  if (session === undefined) session = parseEntryParams(sessionLaunchParams());
   return session;
+}
+
+/** Cách khách đi từ web sang (`via`); giá trị lạ thì bỏ. */
+export function sessionVia(): WebToMiniVia | undefined {
+  const via = sessionLaunchParams().get('via');
+  return WEB_TO_MINI_VIAS.find((v) => v === via);
 }
 
 /** Nguồn của phiên đang chạy, gắn vào phong bì mọi sự kiện analytics. */
@@ -96,4 +121,5 @@ export function sessionEntrySource(): string {
 
 export function __resetEntrySourceForTest(): void {
   session = undefined;
+  launch = undefined;
 }

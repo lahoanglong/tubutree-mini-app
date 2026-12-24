@@ -86,6 +86,20 @@ describe('AnalyticsAdminController.purchaseFunnelSnapshot', () => {
   });
 });
 
+describe('AnalyticsAdminController.webToMini', () => {
+  it('GET admin/analytics/web-to-mini, chỉ ADMIN; cửa sổ lạ hoặc thiếu rơi về d7', async () => {
+    const dto = { generatedAt: '2026-12-23T03:00:00.000Z', window: 'd7', rows: [] };
+    const getWebToMini = jest.fn().mockResolvedValue(dto);
+    const controller = new AnalyticsAdminController({} as PrismaService, noLaunchWatch, { getWebToMini } as unknown as PurchaseFunnelService, noZoneFunnel);
+    await expect(controller.webToMini('h72')).resolves.toBe(dto);
+    await controller.webToMini('d365');
+    await controller.webToMini(undefined);
+    expect(getWebToMini.mock.calls.map((c) => c[0])).toEqual(['h72', 'd7', 'd7']);
+    expect(Reflect.getMetadata('path', AnalyticsAdminController.prototype.webToMini)).toBe('web-to-mini');
+    expect(Reflect.getMetadata('method', AnalyticsAdminController.prototype.webToMini)).toBe(0);
+  });
+});
+
 describe('AnalyticsAdminController.zoneCheckoutFunnel', () => {
   it('GET admin/analytics/zone-funnel, chỉ ADMIN; cửa sổ hợp lệ đi thẳng, cửa sổ lạ hoặc thiếu rơi về d7', async () => {
     const dto = { generatedAt: '2026-12-18T03:00:00.000Z', window: 'd7', hcmOnly: true, rows: [] };

@@ -14,7 +14,7 @@ import { NotifyRegion } from './notify-region';
 import { RouteShell, RouteSkeleton, SilentBoundary } from './route-shell';
 import ErrorBoundary, { hashMessage } from './error-boundary';
 import { useAuthStore, setLogoutCleanup } from '../store/auth';
-import { useStorefrontContext } from '../store/storefront-context';
+import { applyLaunchParams, useWebHandoff } from '../store/web-handoff';
 import { reportLaunchLinkClick } from '../services/affiliate-launch-api';
 import { hasPartnerLinkParams } from './onboarding-rules';
 import { readClaimParam, savePendingClaim } from '../services/coupon-claim';
@@ -29,7 +29,6 @@ import { trackEvent, trackAppOpened, flushEventQueueOnHide } from '../services/a
 import { useLegacyNotifyPrefsSync } from '../pages/settings-legacy-sync';
 
 import { applyFontScale } from '../utils/font-scale';
-import { getSessionAttribution } from '../utils/entry-source';
 import { installPressFeedback } from '../utils/press-feedback';
 import { CASHBACK_ENABLED } from '../utils/features';
 import { LegacyRewardsRedirect, LegacyVouchersRedirect } from './offers/legacy-redirects';
@@ -53,6 +52,20 @@ function applySavedFontScale(): void {
 // Đọc một lần lúc mở app: khách vào bằng link CTV/gian hàng thì cả phiên không bị quiz chặn.
 const OPENED_FROM_PARTNER_LINK =
   typeof window !== 'undefined' && hasPartnerLinkParams(window.location.search, window.location.hash);
+
+const WebCartImport = lazy(() => import('./web-cart-import').then((m) => ({ default: m.WebCartImport })));
+
+/** Chunk nhập giỏ chỉ tải khi link mở app mang giỏ từ web. */
+function WebCartGate() {
+  const hasCart = useWebHandoff((s) => s.cart !== null);
+  return hasCart ? (
+    <SilentBoundary>
+      <Suspense fallback={null}>
+        <WebCartImport />
+      </Suspense>
+    </SilentBoundary>
+  ) : null;
+}
 
 // Mã `?claim=` đã lưu ở entry (useEffect bên dưới) nên chunk này tải chậm hay lỗi cũng không mất mã.
 const CouponClaimGate = lazy(() => import('./coupon-claim-gate').then((m) => ({ default: m.CouponClaimGate })));
@@ -161,7 +174,6 @@ function FlashSalesPoller() {
 export default function MyApp() {
   const restore = useAuthStore((s) => s.restore);
   const authed = useAuthStore((s) => s.status === 'authenticated');
-  const setSfContext = useStorefrontContext((s) => s.setContext);
 
   useEffect(() => {
     void restore(); // silent login từ refresh token đã lưu
@@ -201,18 +213,7 @@ export default function MyApp() {
 
   useReferralTouch(authed);
 
-  useEffect(() => {
-    const parse = (qs: string) => new URLSearchParams(qs);
-    const search = parse(window.location.search);
-    const hash = window.location.hash.includes('?')
-      ? parse(window.location.hash.slice(window.location.hash.indexOf('?') + 1))
-      : new URLSearchParams();
-    const slug = search.get('s') ?? hash.get('s');
-    const ref = search.get('ref') ?? hash.get('ref');
-    // ?s= = link gian hàng CTV → kind 'ctv'. (Trang nhãn /brand tự set kind 'brand' khi mở.) ?l= (mã link CTV, đã lọc khuôn) đi kèm đơn.
-    const link = getSessionAttribution()?.linkCode ?? null;
-    if (slug || ref) setSfContext({ slug: slug ?? null, referralCode: ref ?? null, clickedAt: Date.now(), linkCode: link, ...(slug ? { kind: 'ctv' as const } : {}) });
-  }, [setSfContext]);
+  useEffect(applyLaunchParams, []);
 
   return (
     <ErrorBoundary>
@@ -327,6 +328,7 @@ export default function MyApp() {
                   <CouponClaimGate />
                 </Suspense>
               </SilentBoundary>
+              <WebCartGate />
               <OpenAppRouter />
             </ZMPRouter>
           </SnackbarProvider>

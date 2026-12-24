@@ -99,6 +99,7 @@ const GET_ON_GLOBAL_ONLY = [
   'GET /products/:slug/related',
   'GET /products/:slug/reviews',
   'GET /products/facets',
+  'GET /products/miniapp-hidden',
   'GET /products/viewed-picks',
   'GET /restock-alerts',
   'GET /returns/:id/images/:index',

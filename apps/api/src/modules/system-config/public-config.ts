@@ -28,7 +28,7 @@ import { PERF_RUM_ENABLED_KEY, PERF_RUM_SAMPLE_PCT_DEFAULT, PERF_RUM_SAMPLE_PCT_
 import { REFILL_FIRST_ENABLED_KEY, REFILL_VARIANT_UI_ENABLED_KEY } from '../catalog/refill/refill-pairs';
 import { MSS_ORDER_CONSENT_PRECHECKED_KEY, TUBU_ZALO_PHONE_DEFAULT, TUBU_ZALO_PHONE_KEY, orderZaloGateOpen, tubuZaloPhoneOf, type OrderZaloGate } from './order-zalo-config';
 import { REFERRAL_VIRAL_ENABLED_KEY } from '../referral/viral-config';
-import { MOBILE_MINIAPP_REDIRECT_KEY } from './mobile-miniapp-redirect';
+import { MOBILE_MINIAPP_OPEN_BUTTON_KEY, MOBILE_MINIAPP_REDIRECT_KEY } from './mobile-miniapp-redirect';
 import { ARTICLE_COMMENTS_ENABLED_KEY } from '../articles/article-comments.constants';
 import { LOGIN_ZALO_FIRST_KEY } from './login-zalo-first';
 import { DATA_EXPORT_ENABLED_KEY } from '../data-export/data-export-config';
@@ -199,6 +199,7 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     wasteSimplePick,
     referralViral,
     mobileMiniappRedirect,
+    mobileMiniappOpenButton,
     seasonalTheme,
     zaloLinkPublic,
     sale1212Home,
@@ -295,6 +296,7 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     config.get<unknown>(WASTE_SIMPLE_PICK_KEY, false).catch(() => false),
     config.get<unknown>(REFERRAL_VIRAL_ENABLED_KEY, false),
     config.get<unknown>(MOBILE_MINIAPP_REDIRECT_KEY, false),
+    config.get<unknown>(MOBILE_MINIAPP_OPEN_BUTTON_KEY, false),
     config.get<unknown>(SEASONAL_THEME_KEY, SEASONAL_THEME_FALLBACK),
     config.get<unknown>(ZALO_LINK_PUBLIC_KEY, false),
     config.get<unknown>(SALE_1212_ENABLED_KEY, false),
@@ -466,6 +468,8 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     referralViralEnabled: referralViral === true,
     // Web điện thoại tự mở Zalo Mini App 1 lần mỗi 24 giờ (có lối ở lại web); chỉ boolean true mới bật, API cũ không trả thì web không tự mở.
     mobileMiniappRedirectEnabled: mobileMiniappRedirect === true,
+    // Web điện thoại chỉ hiện nút "Mở trong Zalo"; cờ tự mở bật thì web bỏ qua giá trị này.
+    mobileMiniappOpenButtonEnabled: mobileMiniappOpenButton === true,
     // Trang /dang-nhap: form mã 6 số qua email khi SMTP gửi được thư; nút Google chỉ khi có đủ GOOGLE_CLIENT_ID + GOOGLE_CLIENT_SECRET.
     // Chỉ boolean, không lộ khoá nào. API cũ không trả thì web coi như tắt.
     emailLoginConfigured: emailLoginConfigured(),

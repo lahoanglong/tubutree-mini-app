@@ -397,6 +397,8 @@ export const test = base.extend<{ api: MockApi; visualCapture: void }>({
       // Cờ mới đều tắt như PROD: xuất dữ liệu, tra mã đóng gói và ảnh đóng gói trả 404; danh sách rỗng ở nơi API trả mảng.
       api.fallback('GET', '/me/data-export', reply(404, { statusCode: 404, message: 'Not Found' }));
       api.fallback('GET', '/me/subscriptions/boxes', []);
+      // Web hỏi hàng Mini App đang ẩn trước khi mở sang Zalo; chỉ gọi khi cờ tự mở hoặc cờ nút "Mở trong Zalo" bật.
+      api.fallback('GET', '/products/miniapp-hidden', { slugs: [], categoryIds: [], brands: [], brandSlugs: [] });
       api.fallback('GET', '/eco-home-quiz', []);
       api.fallback('GET', '/meal-kits', reply(404, { statusCode: 404, message: 'Not Found' }));
       // Lượt quay thêm (nhiệm vụ, đố vui, Phân loại rác): mặc định như PROD khi cờ event_quests.enabled tắt.
@@ -973,7 +975,7 @@ export function mockSession(api: MockApi, user: AuthUser): AuthUser {
 }
 
 /** Cấu hình công khai của Mini App cộng cờ chỉ web đọc (tự mở Mini App trên web điện thoại W42, mời xác minh bằng Zalo W80-01). */
-export type MockPublicConfig = PublicConfig & { mobileMiniappRedirectEnabled?: boolean; zaloLinkPublic?: boolean };
+export type MockPublicConfig = PublicConfig & { mobileMiniappRedirectEnabled?: boolean; mobileMiniappOpenButtonEnabled?: boolean; zaloLinkPublic?: boolean };
 
 export function publicConfig(over: Partial<MockPublicConfig> = {}): MockPublicConfig {
   return {
@@ -983,6 +985,7 @@ export function publicConfig(over: Partial<MockPublicConfig> = {}): MockPublicCo
     cashbackHoldDays: 30,
     waste: { enabled: false, dropoff: false, mailin: false, pickup: false },
     mobileMiniappRedirectEnabled: false,
+    mobileMiniappOpenButtonEnabled: false,
     // Như DB tạm của web-gate.sh / e2e.yml (seedSeasonalThemeNone): Trang chủ không có khối mùa lễ trừ khi spec bật.
     seasonalTheme: 'none',
     ...over,
