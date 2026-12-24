@@ -42,6 +42,7 @@ import {
   GUEST_DAILY_IP_CAP_KEY,
   WEB_GUEST_CHECKOUT_ENABLED_KEY,
 } from '../../src/modules/checkout/guest/guest-checkout.config';
+import { PARTNER_TRANSFER_ENABLED_KEY } from '../../src/modules/checkout/partner-transfer';
 import { GuestPlaceOrderDto, type GuestLookupDto } from '../../src/modules/checkout/guest/dto/guest-checkout.dto';
 import type { Env } from '../../src/config/env.validation';
 import { MssOrderEventRecorder } from '../../src/modules/integrations/mss/mss-order-event.recorder';
@@ -481,6 +482,44 @@ describe('Đặt hàng không đăng nhập trên web (real Postgres)', () => {
       const goods = await guest.quote(meta, { lines: [{ variationId: (await product(60_000)).variationId, quantity: 1 }], area });
       expect(goods).not.toHaveProperty('zoneHint');
       expect(goods).toMatchObject({ shippingEstimate: 19_000, totalEstimate: 79_000 });
+    });
+
+    describe('khi tiệm hoa nhận chuyển khoản trước', () => {
+      let restore: () => Promise<void>;
+      beforeAll(async () => {
+        restore = await pinConfig(prisma, PARTNER_TRANSFER_ENABLED_KEY, true);
+        await config.set(PARTNER_TRANSFER_ENABLED_KEY, true as never, 'it');
+      });
+      afterAll(async () => {
+        await config.set(PARTNER_TRANSFER_ENABLED_KEY, false as never, 'it');
+        await restore();
+      });
+      const overCod = async () => [{ variationId: await bouquet(), quantity: 2 }];
+
+      it('chưa có địa chỉ: không khoá chuyển khoản, đúng như báo giá có địa chỉ', async () => {
+        const meta = { deviceId: device(), ip: ip() };
+        const lines = await overCod();
+        const early = await guest.quote(meta, { lines });
+        const full = await guest.quote(meta, { lines, address: hcm(uniquePhone()) });
+        expect(Object.keys(full.blockedPaymentMethods)).toEqual(['COD']);
+        expect(early.blockedPaymentMethods).toEqual(full.blockedPaymentMethods);
+        expect(early).not.toHaveProperty('loginRequired');
+      });
+
+      it('COD trên trần: lời từ chối lúc đặt mời chuyển khoản, đúng câu của báo giá; đặt chuyển khoản thì có hạn trả sớm hơn khung giao', async () => {
+        const meta = { deviceId: device(), ip: ip() };
+        const lines = await overCod();
+        const phone = uniquePhone();
+        const body = { ...placeDto(lines, phone), address: hcm(phone), flower: FLOWER };
+        const full = await guest.quote(meta, { lines, address: hcm(phone) });
+        const placed = await send(meta, { ...body, paymentMethod: 'BANK_TRANSFER' }, idem());
+        expect(placed).toMatchObject({ paymentMethod: 'BANK_TRANSFER', status: 'PENDING_PAYMENT' });
+        const [order] = await flowerOrders(phone);
+        expect(order!.paymentHoldUntil!.getTime()).toBeLessThan(new Date(`${FLOWER.deliveryDate}T10:00:00+07:00`).getTime());
+
+        const refused = (await send({ deviceId: device(), ip: ip() }, { ...body, address: hcm(uniquePhone()) }, idem()).catch((e: unknown) => e)) as HttpException;
+        expect(refused.getResponse()).toMatchObject({ code: GUEST_COD_OVER_MAX, message: full.blockedPaymentMethods.COD });
+      });
     });
 
     it('gửi chồng cùng Idempotency-Key: đúng một đơn hoa', async () => {
