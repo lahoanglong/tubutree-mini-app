@@ -21,20 +21,21 @@ const row = (id: string, over: Record<string, unknown> = {}) => ({
   metaTitle: null,
   metaDesc: null,
   variations: [
-    { sku: `${id}-to`, name: 'Chai to', retailPrice: 90_000, salePrice: null, stock: 0, imageUrl: null },
-    { sku: `${id}-nho`, name: 'Chai nhỏ', retailPrice: 60_000, salePrice: 50_000, stock: 99_999_988, imageUrl: null },
+    { id: `${id}-to`, sku: `${id}-to`, name: 'Chai to', retailPrice: 90_000, salePrice: null, stock: 0, imageUrl: null },
+    { id: `${id}-nho`, sku: `${id}-nho`, name: 'Chai nhỏ', retailPrice: 60_000, salePrice: 50_000, stock: 99_999_988, imageUrl: null },
   ],
   ...over,
 });
 
-function setup(flag: unknown, rows: ReturnType<typeof row>[] = [row('a')]) {
+function setup(flag: unknown, rows: ReturnType<typeof row>[] = [row('a')], flashRows: unknown[] = []) {
   const findMany = jest.fn(async (_args: { where: unknown }) => rows);
-  const prisma = { product: { findMany } } as unknown as PrismaService;
+  const flashFindMany = jest.fn(async (_args: { where: unknown }) => flashRows);
+  const prisma = { product: { findMany }, flashSaleItem: { findMany: flashFindMany } } as unknown as PrismaService;
   const state = { flag };
   const config = {
     get: jest.fn(async (key: string, fb?: unknown) => (key === MERCHANT_FEED_ENABLED_KEY && state.flag !== undefined ? state.flag : fb)),
   } as unknown as SystemConfigService;
-  return { controller: new CatalogController(new CatalogService(prisma, config)), findMany, state };
+  return { controller: new CatalogController(new CatalogService(prisma, config)), findMany, flashFindMany, state };
 }
 
 describe('GET /products/merchant-feed', () => {
@@ -90,11 +91,26 @@ describe('GET /products/merchant-feed', () => {
     const { controller } = setup(true);
     const [p] = (await controller.merchantFeed()).items;
     expect(Object.keys(p!).sort()).toEqual(['brand', 'description', 'id', 'images', 'name', 'shortDesc', 'slug', 'thumbnail', 'variations']);
-    expect(Object.keys(p!.variations[0]!).sort()).toEqual(['imageUrl', 'name', 'retailPrice', 'salePrice', 'sku', 'stock']);
+    expect(Object.keys(p!.variations[0]!).sort()).toEqual(['flash', 'id', 'imageUrl', 'name', 'retailPrice', 'salePrice', 'sku', 'stock']);
     expect(p!.brand).toBe('Sokfarm');
     expect(p!.thumbnail).toBe('https://cdn.example/1.jpg');
     expect(p!.variations.map((v) => v.sku)).toEqual(['a-nho', 'a-to']);
     expect(p!.variations[0]!.stock).toBeLessThan(99_999_988);
     expect(p!.variations[0]!.stock).toBeGreaterThan(0);
+  });
+
+  it('mỗi phân loại kèm các khung Giờ vàng đang chạy và sắp tới trong 48 giờ; bỏ suất hết và suất không còn rẻ hơn', async () => {
+    const startAt = new Date(Date.now() + 3_600_000);
+    const endAt = new Date(Date.now() + 7_200_000);
+    const flashRow = (variationId: string, flashPrice: number, soldCount = 0) => ({
+      variationId, flashPrice, soldCount, quota: 5, flashSale: { startAt, endAt }, variation: { productId: 'a', retailPrice: 90_000, salePrice: null },
+    });
+    const { controller, flashFindMany } = setup(true, [row('a')], [flashRow('a-to', 70_000), flashRow('a-nho', 40_000, 5), flashRow('a-nho', 95_000)]);
+    const [p] = (await controller.merchantFeed()).items;
+    const flashOf = (sku: string) => p!.variations.find((v) => v.sku === sku)!.flash;
+    expect(flashOf('a-to')).toEqual([{ flashPrice: 70_000, startAt: startAt.toISOString(), endAt: endAt.toISOString() }]);
+    expect(flashOf('a-nho')).toEqual([]);
+    const { flashSale } = flashFindMany.mock.calls[0]![0].where as { flashSale: { startAt: { lte: Date }; endAt: { gt: Date } } };
+    expect(flashSale.startAt.lte.getTime() - flashSale.endAt.gt.getTime()).toBe(48 * 3_600_000);
   });
 });

@@ -135,7 +135,7 @@ const PERSONAL_FEED_ON = process.env.E2E_PERSONAL_FEED_ON === '1' ? [] : [/perso
 const CORE_VIEWPORT_SPEC = /(core-flows|legal-compliance)\.viewport\.spec\.ts/;
 // Spec tự đặt khổ màn nên một project web là đủ: chạy thêm ở project kia chỉ sinh ca bỏ qua, vượt mốc của cổng pw-skips.
 const MOBILE_ONLY_WEB = [/mobile-flow-audit-360-393\.web\.spec\.ts/, /wheel-entry\.web\.spec\.ts/];
-const DESKTOP_ONLY_WEB = [/mobile-nav-safe-area\.web\.spec\.ts/];
+const DESKTOP_ONLY_WEB = [/mobile-nav-safe-area\.web\.spec\.ts/, /pdp-variation-link\.web\.spec\.ts/];
 
 const allProjects: NonNullable<PlaywrightTestConfig['projects']> = [
   {
