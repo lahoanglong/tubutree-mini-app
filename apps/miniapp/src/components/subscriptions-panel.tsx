@@ -342,6 +342,8 @@ function SubscriptionCard({
   const stage = programStageText(s);
   // Gói không chạy nói rõ vì sao và cách chạy lại; không biết lý do (gói dừng từ trước, API cũ) thì chỉ dòng chung.
   const pause = s.status === 'ACTIVE' ? null : subscriptionPauseView(s.pausedReason, s.program);
+  // Cờ tắt thì thẻ không có nút "Tiếp tục" (gói chạy lại sẽ tự tạo đơn không qua Checkout SDK), nên bỏ cả gợi ý bảo bấm nút đó.
+  const hint = SUBSCRIPTIONS_IN_MINIAPP || !pause?.hint.includes(viSubscriptions.resume) ? pause?.hint : undefined;
   // Gói chương trình: mỗi đơn kỳ tính phí giao của gian hàng, nên thẻ nói cả phí; API cũ chưa trả phí thì chỉ tiền hàng như trước.
   const programCost =
     typeof s.cycleShippingFee === 'number'
@@ -406,9 +408,9 @@ function SubscriptionCard({
               : viSubscriptions.nextRun(formatDate(s.nextRunAt))
             : viSubscriptions.scheduling}
       </Text>
-      {pause?.hint && (
+      {hint && (
         <Text variant="caption" tone="tertiary" as="div">
-          {pause.hint}
+          {hint}
         </Text>
       )}
       {canActOnCycle(s) && (
@@ -431,9 +433,11 @@ function SubscriptionCard({
         <Button variant="secondary" disabled={busy || refreshing} onPress={onEdit} style={{ flex: '1 1 auto', minWidth: 'max-content' }}>
           {viSubscriptions.edit}
         </Button>
-        <Button variant="secondary" loading={toggling} disabled={busy && !toggling} onPress={onToggle} style={{ flex: '1 1 auto', minWidth: 'max-content' }}>
-          {s.status === 'ACTIVE' ? viSubscriptions.pause : viSubscriptions.resume}
-        </Button>
+        {(s.status === 'ACTIVE' || SUBSCRIPTIONS_IN_MINIAPP) && (
+          <Button variant="secondary" loading={toggling} disabled={busy && !toggling} onPress={onToggle} style={{ flex: '1 1 auto', minWidth: 'max-content' }}>
+            {s.status === 'ACTIVE' ? viSubscriptions.pause : viSubscriptions.resume}
+          </Button>
+        )}
         <Button variant="ghost" disabled={busy} onPress={onCancel} style={{ flex: '1 1 auto', minWidth: 'max-content', color: 'var(--color-text-danger)' }}>
           {viSubscriptions.cancel}
         </Button>
