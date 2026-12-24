@@ -1,5 +1,5 @@
 /**
- * In bản trước/sau của các bài Cẩm nang đang đăng nếu gắn liên kết nội bộ theo bảng ở `scripts/data/article-links-2026-12-23.json`.
+ * In bản trước/sau của các bài Cẩm nang đang đăng nếu gắn liên kết nội bộ theo bảng ở `src/modules/articles/article-link-picks.ts`.
  * Chỉ đọc API công khai, không ghi đâu cả: nhân viên nội dung chèn từng chỗ trong màn soạn bài.
  *
  *   pnpm --filter @tubutree/api articles:preview-links
@@ -7,14 +7,12 @@
  *
  * Thoát mã 1 khi có bài không đạt luật liên kết của cổng chất lượng, hoặc có đích hỏng, chuyển hướng, bị noindex, hết hàng, đang ẩn trên Mini App.
  */
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { articleQualityReport } from '@tubutree/shared-types';
 import { miniPathForWebHref } from '../../../packages/app-core/src/content/article-link';
-import type { ArticleLinkToInsert } from '../../../packages/app-core/src/content/article-link-insert';
 import { applyArticleLinks } from '../../../packages/app-core/src/content/article-link-plan';
+import { ARTICLE_LINK_PICKS } from '../src/modules/articles/article-link-picks';
 
-const PLAN: { slug: string; links: ArticleLinkToInsert[] }[] = JSON.parse(readFileSync(join(__dirname, 'data/article-links-2026-12-23.json'), 'utf8'));
+const PLAN = Object.entries(ARTICLE_LINK_PICKS).map(([slug, links]) => ({ slug, links }));
 /** Một đích nhận liên kết từ quá một phần ba số bài là dồn. */
 const MAX_SHARE = 1 / 3;
 

@@ -14,7 +14,7 @@ describe('ArticlesService.linkSuggestions (real Postgres)', () => {
   let svc: ArticlesService;
 
   const clean = async () => {
-    await prisma.article.deleteMany({ where: { slug: { startsWith: 'als-' } } });
+    await prisma.article.deleteMany({ where: { OR: [{ slug: { startsWith: 'als-' } }, { id: 'als-caffeine' }] } });
     await prisma.articleTopic.deleteMany({ where: { slug: { startsWith: 'als-' } } });
     await prisma.product.deleteMany({ where: { id: { startsWith: 'als-' } } });
   };
@@ -77,5 +77,18 @@ describe('ArticlesService.linkSuggestions (real Postgres)', () => {
     const out = await svc.linkSuggestions('als-bai');
     expect(out.map((s) => s.href).sort()).toEqual(['/cam-nang/als-chu-de-tat', '/cam-nang/als-dang', '/cam-nang/chu-de/als-bat', '/san-pham/als-con']);
     expect(await prisma.article.findUniqueOrThrow({ where: { id: 'als-bai' } })).toEqual(before);
+  });
+
+  it('bài có chỗ chọn tay tới nhóm hàng: hiện khi nhóm còn món bán, hết hàng thì bỏ qua', async () => {
+    const slug = 'caffeine-moi-ngay-bao-nhieu-la-vua-moc-cua-efsa';
+    const bodyHtml = '<p>Một gói cà phê hòa tan hay một ly pha sẵn có thể chứa lượng caffeine khác nhau.</p>';
+    await prisma.article.create({ data: { id: 'als-caffeine', slug, title: 'Caffeine', description: 'd', status: 'DRAFT', bodyHtml } });
+    await product('ly', 'Gạo rang Zuvex 500g', { categoryIds: ['cat-coffee'] });
+    const others = await prisma.product.findMany({ where: { categoryIds: { has: 'cat-coffee' }, id: { not: 'als-ly' } }, select: { id: true } });
+    expect(others).toEqual([]);
+    const hrefs = async () => (await svc.linkSuggestions('als-caffeine')).map((s) => s.href);
+    expect(await hrefs()).toContain('/san-pham?category=cat-coffee');
+    await prisma.productVariation.updateMany({ where: { productId: 'als-ly' }, data: { stock: 0 } });
+    expect(await hrefs()).not.toContain('/san-pham?category=cat-coffee');
   });
 });

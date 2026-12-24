@@ -9,6 +9,7 @@
  * API công khai không trả từ khoá chính của bài, nên bảng này thiếu các gợi ý "trùng từ khoá chính" mà nút "Gợi ý liên kết" ở /admin/cam-nang có.
  * Nó cũng không trả món ngừng bán, nên tên của món đó không chặn được cụm ngắn hơn như ở API admin. Vì vậy bảng có thể lệch màn admin vài dòng.
  */
+import { curatedLinks, LINK_PAGES } from '../src/modules/articles/article-link-picks';
 import { suggestArticleLinks, type LinkArticle } from '../src/modules/articles/article-link-suggest';
 
 const API = (process.argv.find((a) => a.startsWith('--api=')) ?? '--api=https://api.tubutree.com/api').slice('--api='.length);
@@ -47,7 +48,7 @@ async function all<T>(path: string, headers?: Record<string, string>): Promise<T
 }
 
 const cell = (s: string): string => s.replace(/\|/g, '\\|').replace(/\s+/g, ' ').trim();
-const KIND = { article: 'Bài', topic: 'Chủ đề', product: 'Sản phẩm' } as const;
+const KIND = { article: 'Bài', topic: 'Chủ đề', product: 'Sản phẩm', page: 'Trang' } as const;
 
 async function main() {
   const [list, topics, products, miniProducts] = await Promise.all([
@@ -62,6 +63,12 @@ async function main() {
   for (const { slug } of list) articles.push(await get<PublicArticle>(`/articles/${encodeURIComponent(slug)}`));
   const corpus: LinkArticle[] = articles.map((a) => ({ slug: a.slug, title: a.title, bodyHtml: a.bodyHtml, topicSlug: a.topic?.slug ?? null, focusKeyword: null }));
 
+  const categories = new Set<string>();
+  for (const href of Object.keys(LINK_PAGES)) {
+    const id = /\?category=(.+)$/.exec(href)?.[1];
+    if (id && (await get<{ data: unknown[] }>(`/products?category=${id}&inStock=true&limit=1`, { 'x-client-platform': 'miniapp' })).data.length > 0) categories.add(id);
+  }
+
   const result = articles.map((a, i) => {
     const attached = new Set(a.products.map((p) => p.slug));
     const links = suggestArticleLinks({
@@ -69,6 +76,8 @@ async function main() {
       others: corpus,
       topics,
       products: products.map((p) => ({ slug: p.slug, name: p.name, brand: p.brand, sold: p.sold ?? 0, sellable: p.inStock === true && inMini.has(p.slug), attached: attached.has(p.slug) })),
+      categories,
+      ...curatedLinks(a.slug),
     });
     return { slug: a.slug, title: a.title, links };
   });
