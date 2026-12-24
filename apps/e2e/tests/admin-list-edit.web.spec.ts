@@ -1,16 +1,16 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { expect, test, type MockApi } from './support/mock-api';
 
 /**
  * Admin > Kiểm tra catalog > "Dán danh sách sửa món": dán, xem trước từng dòng, áp dụng, hoàn tác cả lượt; và thẻ số lượt mở màn ở Sức khoẻ hệ thống.
- * 390px và 1280px, không tràn ngang. Mock mọi lệnh gọi /api/: KHÔNG cần API/DB. Ảnh chụp ra `LIST_EDIT_SHOTS_DIR` khi đặt biến này.
+ * 390px và 1280px, không tràn ngang. Mock mọi lệnh gọi /api/: KHÔNG cần API/DB. Ảnh từng bước đính trong báo cáo HTML của Playwright.
  */
 const ADMIN_LOGIN = {
   accessToken: 'mock-admin-access-token',
   refreshToken: 'mock-admin-refresh-token',
   user: { id: 'admin-1', role: 'ADMIN', fullName: 'Test Admin', avatarUrl: null, pointsBalance: 0, walletBalance: 0, referralCode: 'ADMIN1' },
 };
-const SHOTS = process.env.LIST_EDIT_SHOTS_DIR;
+const shot = async (target: Page | Locator, name: string) => test.info().attach(name, { body: await target.screenshot(), contentType: 'image/png' });
 const LONG_NAME = 'Bó hoa hồng Ecuador đỏ phối baby trắng gói giấy kraft, size lớn 50 bông (đặt trước 1 ngày)';
 const PLAN = {
   kind: 'OCCASION_ADD',
@@ -65,14 +65,14 @@ for (const width of [390, 1280] as const) {
       await box.getByRole('button', { name: 'Xem trước' }).click();
       await expect(box.getByText('Không tìm thấy món nào có mã này')).toBeVisible();
       expect(await noOverflow(page)).toBe(true);
-      if (SHOTS) await box.screenshot({ path: `${SHOTS}/list-error-${width}.png` });
+      await shot(box, `list-error-${width}`);
 
       await box.getByRole('button', { name: 'Sẽ đổi (2)' }).click();
       await expect(box.getByText(LONG_NAME)).toBeVisible();
-      if (SHOTS) await box.screenshot({ path: `${SHOTS}/list-change-${width}.png` });
+      await shot(box, `list-change-${width}`);
 
       await box.getByRole('button', { name: 'Áp dụng 2 dòng' }).click();
-      if (SHOTS) await page.screenshot({ path: `${SHOTS}/list-confirm-${width}.png` });
+      await shot(page, `list-confirm-${width}`);
       const applied = page.waitForRequest((r) => r.url().endsWith('/product-list-edits/apply'));
       await page.getByRole('alertdialog').getByRole('button', { name: 'Áp dụng 2 dòng' }).click();
       expect((await applied).postDataJSON()).toMatchObject({ kind: 'OCCASION_ADD', planHash: 'hash-1' });
@@ -82,7 +82,7 @@ for (const width of [390, 1280] as const) {
       await page.getByRole('alertdialog').getByRole('button', { name: 'Hoàn tác' }).click();
       await expect(box.getByRole('status')).toContainText('Đã hoàn tác 2 dòng');
       expect(await noOverflow(page)).toBe(true);
-      if (SHOTS) await box.screenshot({ path: `${SHOTS}/list-undone-${width}.png` });
+      await shot(box, `list-undone-${width}`);
     });
 
     test('thẻ Lượt mở màn quản trị: số theo vai và các màn chưa ai mở', async ({ page, api }) => {
@@ -92,7 +92,7 @@ for (const width of [390, 1280] as const) {
       await card.getByText(/màn chưa ai mở/).click();
       await expect(card.getByText(/Kiểm tra catalog/)).toBeVisible();
       expect(await noOverflow(page)).toBe(true);
-      if (SHOTS) await card.screenshot({ path: `${SHOTS}/screens-${width}.png` });
+      await shot(card, `screens-${width}`);
     });
   });
 }
