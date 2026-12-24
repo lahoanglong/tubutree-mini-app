@@ -325,8 +325,17 @@ export function suggestArticleLinks(input: LinkSuggestInput): ArticleLinkSuggest
     });
     return [...found.filter((x) => segments[x.segment]!.prose), ...found.filter((x) => !segments[x.segment]!.prose)];
   };
-  const bannedSpots = bans.flatMap((b) => spotsOf(wordRuns(b.phrase).flat()));
-  const isBanned = (s: Spot): boolean => bannedSpots.some((x) => overlaps(x, s));
+  // Dò trên chữ cả khối chứ không trên từng khúc: bôi đậm một phần cụm cấm không làm nó lọt.
+  const banPhrases = bans.map((b) => wordRuns(b.phrase).flat());
+  const bannedAreas = [...new Set(banPhrases.length > 0 ? segments.map((s) => s.block) : [])].flatMap((block) =>
+    wordRuns(block.text).flatMap((run) =>
+      banPhrases.flatMap((phrase) => run.flatMap((w, i) => (matchesAt(run, i, phrase, false) ? [{ block, start: w.start, end: run[i + phrase.length - 1]!.end }] : []))),
+    ),
+  );
+  const isBanned = (s: Spot): boolean => {
+    const { block, offset } = segments[s.segment]!;
+    return bannedAreas.some((x) => x.block === block && x.start < offset + s.end && offset + s.start < x.end);
+  };
 
   const byPlace = (a: Chosen, b: Chosen): number => a.spot.segment - b.spot.segment || a.spot.start - b.spot.start;
   const handPicked = (weak: boolean): Chosen[] =>

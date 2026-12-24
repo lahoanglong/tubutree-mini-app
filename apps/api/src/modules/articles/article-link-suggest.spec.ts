@@ -263,6 +263,17 @@ describe('suggestArticleLinks: chỗ chọn tay', () => {
     expect(run({ body: `<p>${once}</p>`, products, bans, picks: [pick(once, 'cho bé', '/san-pham/giat')] })).toEqual([]);
   });
 
+  it.each([
+    '<p>Loại nước giặt <strong>cho bé</strong> để lại ít cặn hơn.</p>',
+    '<p>Loại <strong>nước giặt</strong> cho bé để lại ít cặn hơn.</p>',
+    '<p>Loại <em>nước</em> giặt cho bé để lại ít cặn hơn. Loại <strong>nước giặt</strong> <em>cho bé</em> này.</p>',
+  ])('cụm cấm có phần in đậm vẫn bị chặn trọn cụm: %s', (html) => {
+    const products = [prod('giat', 'Nước giặt Fuwa3e 500ml'), prod('giat-be', 'Nước giặt cho bé Pineboo 500ml', { brand: 'Pineboo' })];
+    const bans = [{ phrase: 'nước giặt cho bé', href: '/san-pham/giat-be' }];
+    expect(run({ body: html, products, bans })).toEqual([]);
+    expect(run({ body: `${html}<p>Đong nước giặt theo nhãn.</p>`, products, bans }).map((s) => s.before)).toEqual(['Đong ']);
+  });
+
   it('tối đa 6 kể cả chỗ chọn tay; bấm hết đều chèn được vì không chỗ nào chồng chữ nhau', () => {
     const words = ['nấm mốc', 'thông gió', 'bình sữa', 'chăn màn', 'bàn thờ', 'cà phê', 'dị ứng', 'thuốc tẩy'];
     const text = `${words.join(', ')}.`;

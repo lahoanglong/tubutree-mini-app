@@ -9,7 +9,7 @@ export interface LinkPick {
   href: string;
   /** Bỏ cũng được: xếp cuối danh sách. */
   weak?: true;
-  /** Máy tự gợi ý được nên màn soạn không lấy từ đây; chỉ lệnh `articles:preview-links` dùng, để thử đủ bộ của bài. */
+  /** Không thuộc bảng chủ duyệt cho màn soạn (máy vốn tự tìm ra đích này) nên màn soạn không lấy từ đây; chỉ lệnh `articles:preview-links` dùng, để thử đủ bộ của bài. */
   auto?: true;
 }
 
