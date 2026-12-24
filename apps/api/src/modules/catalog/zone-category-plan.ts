@@ -19,8 +19,8 @@ export function assertZoneCategoryPlan(file: unknown): ZoneCategoryAssign[] {
   return f.assign.map((raw: unknown) => {
     const { zone, slug, name, group } = (raw ?? {}) as Partial<ZoneCategoryAssign>;
     if (typeof slug !== 'string' || !slug || typeof name !== 'string' || !name) throw new Error(`Dòng thiếu slug hoặc tên: ${JSON.stringify(raw)}`);
-    if (zone !== 'food' && zone !== 'flower') throw new Error(`Khu lạ ở ${slug}: ${String(zone)}`);
-    if (typeof group !== 'string' || !ZONE_CATEGORY_TREE[zone].groups.some((g) => g.key === group)) throw new Error(`Nhóm không có trong khu ${zone} ở ${slug}: ${String(group)}`);
+    if (zone !== 'food' && zone !== 'flower') throw new Error(`Khu lạ ở ${slug}: ${JSON.stringify(zone)}`);
+    if (typeof group !== 'string' || !ZONE_CATEGORY_TREE[zone].groups.some((g) => g.key === group)) throw new Error(`Nhóm không có trong khu ${zone} ở ${slug}: ${JSON.stringify(group)}`);
     if (seen.has(slug)) throw new Error(`Món lặp trong kế hoạch: ${slug}`);
     seen.add(slug);
     return { zone, slug, name, group };
