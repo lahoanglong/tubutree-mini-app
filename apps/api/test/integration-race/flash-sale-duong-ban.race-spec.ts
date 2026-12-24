@@ -20,7 +20,7 @@ import { RewardPointsService } from '../../src/modules/wallet/reward-points.serv
 import { WalletService } from '../../src/modules/wallet/wallet.service';
 import { ComboService } from '../../src/modules/storefront/combo.service';
 import { FlashSaleService } from '../../src/modules/flash-sale/flash-sale.service';
-import { applyFlashSale, applyUndo, FLASH_CLI_CREATE_ACTION, FLASH_CLI_UNDO_ACTION, flashPriceOf, planFlashSale, planUndo, type FlashSpec } from '../../src/modules/flash-sale/create-flash-sale.cli';
+import { applyFlashSale, applyUndo, UNDO_END_MS, FLASH_CLI_CREATE_ACTION, FLASH_CLI_UNDO_ACTION, flashPriceOf, planFlashSale, planUndo, type FlashSpec } from '../../src/modules/flash-sale/create-flash-sale.cli';
 import { LifecycleService } from '../../src/modules/lifecycle/lifecycle.service';
 import { CashbackService } from '../../src/modules/cashback/cashback.service';
 import { CashbackProviderRegistry } from '../../src/modules/cashback/providers/cashback-provider.registry';
@@ -87,6 +87,7 @@ describe('Giờ vàng tạo bằng script: đúng giá trên cả đường bán
     if (prisma) {
       await prisma.adminAuditLog.deleteMany({ where: { actorId: adminId } });
       await prisma.seasonalEvent.deleteMany({ where: { id: { in: eventIds } } });
+      await prisma.couponRedemption.deleteMany({ where: { coupon: { code: { startsWith: 'ITFS' } } } });
       await prisma.coupon.deleteMany({ where: { code: { startsWith: 'ITFS' } } });
       await deleteItData(prisma, created);
       for (const restore of restores) await restore();
@@ -194,6 +195,18 @@ describe('Giờ vàng tạo bằng script: đúng giá trên cả đường bán
     ]);
     // Chạy lại cùng tệp không tạo đợt thứ hai.
     expect((await planFlashSale(prisma, spec, { adminId })).problems.join()).toContain('trùng giờ');
+  });
+
+  it('giá hoặc tồn đổi giữa lúc xem trước và lúc ghi: không ghi gì', async () => {
+    const a = await product(100_000);
+    const priced = specOf([a]);
+    const plan = await planFlashSale(prisma, priced, { adminId });
+    await prisma.variation.update({ where: { id: a.variationId }, data: { retailPrice: 110_000 } });
+    await expect(applyFlashSale(prisma, priced, plan)).rejects.toThrow('vừa đổi');
+    await prisma.variation.update({ where: { id: a.variationId }, data: { retailPrice: 100_000, stock: 7 } });
+    await expect(applyFlashSale(prisma, priced, plan)).rejects.toThrow();
+    expect(await prisma.flashSaleItem.count({ where: { variationId: a.variationId } })).toBe(0);
+    expect(await prisma.flashSale.count({ where: { title: priced.title } })).toBe(0);
   });
 
   it('suất ăn vào quà vòng quay thì dừng', async () => {
@@ -307,6 +320,11 @@ describe('Giờ vàng tạo bằng script: đúng giá trên cả đường bán
     await applyUndo(prisma, off);
     expect((await lineOf(u.userId, a.variationId)).unitPrice).toBe(100_000);
     expect((await planUndo(prisma, running)).mode).toBe('ALREADY_OFF');
+    const ended = await prisma.flashSale.findUniqueOrThrow({ where: { id: running } });
+    expect(ended.endAt.getTime()).toBeLessThanOrEqual(Date.now() + UNDO_END_MS);
+    // Qua giờ kết thúc mới thì cùng món vào được đợt đã sửa.
+    await prisma.flashSale.update({ where: { id: running }, data: { startAt: new Date(Date.now() - 2_000), endAt: new Date(Date.now() - 1_000) } });
+    await runSale(specOf([a]));
 
     const b = await product(100_000);
     const later = await runSale(specOf([b], { startAt: new Date(Date.now() + DAY).toISOString() }));

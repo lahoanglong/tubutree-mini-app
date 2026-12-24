@@ -7,9 +7,10 @@
  *   node dist/modules/flash-sale/create-flash-sale.cli.js --undo=<saleId> [--apply --confirm-db=…]
  *
  * Tệp ghi cả giá đang bán lúc duyệt (`standingPrice`): Pancake đổi giá sau khi duyệt thì dừng, không tự tính lại giá khác bảng đã duyệt.
- * Quà vòng quay lấy cùng kho mà không giữ chỗ trước, nên suất cộng số quà còn phải trao không được vượt tồn.
+ * Quà vòng quay lấy cùng kho mà không giữ chỗ trước, nên lúc tạo đợt suất cộng số quà còn phải trao không được vượt tồn. Đây chỉ là chốt lúc tạo:
+ * đơn mua giá thường sau đó vẫn lấy được phần hàng của quà.
  */
-import { PrismaClient } from '@prisma/client';
+import { PrismaClient, type Prisma } from '@prisma/client';
 import { readFileSync } from 'node:fs';
 import { exitCodeFor, guardDbTarget, guardedPrismaOptions, type GuardedDbTarget } from '../../common/db-target-guard';
 import { safeErrorText } from '../../common/prisma-log-safe';
@@ -18,12 +19,14 @@ import type { LifecycleService } from '../lifecycle/lifecycle.service';
 import type { NotificationsService } from '../notifications/notifications.service';
 import { SystemConfigService } from '../system-config/system-config.service';
 import { flashHiddenReason, readFlashBounds } from './flash-hidden';
-import { FlashSaleService } from './flash-sale.service';
+import { FLASH_MAX_DURATION_KEY, FLASH_SALE_NOT_SOLD_MESSAGE, FlashSaleService, isFlashSellable } from './flash-sale.service';
 
 export const FLASH_CLI_CREATE_ACTION = 'FLASH_SALE_CLI_CREATE';
 export const FLASH_CLI_UNDO_ACTION = 'FLASH_SALE_CLI_UNDO';
 const MAX_ITEMS = 50;
 const ROUND_TO = 1000;
+/** Giờ kết thúc mới phải ở tương lai (luật của updateSale), nên đợt bị tắt nhả món sau chừng này. */
+export const UNDO_END_MS = 60_000;
 
 export interface FlashSpecItem {
   variationId: string;
@@ -114,17 +117,18 @@ export interface FlashPlan {
 
 type Db = Pick<PrismaClient, 'variation' | 'user' | 'wishlist' | 'flashSaleItem' | 'seasonalEventPrize' | 'seasonalEventGiftClaim' | 'systemConfig'>;
 
-async function giftsToKeep(db: Db, ids: string[], now: Date): Promise<Map<string, number>> {
+async function giftsToKeep(db: Pick<Prisma.TransactionClient, 'seasonalEventPrize' | 'seasonalEventGiftClaim'>, ids: string[], now: Date): Promise<Map<string, number>> {
   const keep = new Map<string, number>();
   const add = (id: string | null, n: number) => id && keep.set(id, (keep.get(id) ?? 0) + n);
   const prizes = await db.seasonalEventPrize.findMany({
     where: { type: 'PHYSICAL_GIFT', isActive: true, variationId: { in: ids }, event: { endsAt: { gt: now } } },
-    select: { variationId: true, totalQuota: true, claimedCount: true },
+    select: { variationId: true, eventId: true, totalQuota: true, claimedCount: true },
   });
   for (const p of prizes) add(p.variationId, Math.max(0, (p.totalQuota ?? 0) - p.claimedCount));
+  // Quà quá hạn nhận của sự kiện đang chạy vẫn nằm trong claimedCount tới lượt quay kế tiếp mới trả suất: vẫn là quà còn phải trao.
   const held = await db.seasonalEventGiftClaim.groupBy({
     by: ['variationId'],
-    where: { variationId: { in: ids }, status: { in: ['AVAILABLE', 'IN_CART'] }, expiresAt: { gt: now } },
+    where: { variationId: { in: ids }, status: { in: ['AVAILABLE', 'IN_CART'] }, OR: [{ expiresAt: { gt: now } }, { eventId: { in: prizes.map((p) => p.eventId) } }] },
     _count: { _all: true },
   });
   for (const h of held) add(h.variationId, h._count._all);
@@ -137,6 +141,9 @@ export async function planFlashSale(db: Db, spec: FlashSpec, opts: { adminId?: s
   const startAt = spec.startAt === 'now' ? now : new Date(spec.startAt);
   const endAt = new Date(spec.endAt);
   const problems: string[] = [];
+  const config = new SystemConfigService(db as unknown as PrismaService);
+  const maxDays = await config.get<number>(FLASH_MAX_DURATION_KEY, 31);
+  if (endAt.getTime() - startAt.getTime() > maxDays * 86_400_000) problems.push(`Đợt dài quá ${maxDays} ngày cho phép.`);
   if (startAt >= endAt || endAt <= now) problems.push('Khung giờ không hợp lệ: giờ kết thúc phải sau giờ bắt đầu và ở tương lai.');
 
   const admins = await db.user.findMany({ where: { role: 'ADMIN', ...(opts.adminId ? { id: opts.adminId } : {}) }, select: { id: true }, orderBy: { id: 'asc' }, take: 10 });
@@ -150,11 +157,11 @@ export async function planFlashSale(db: Db, spec: FlashSpec, opts: { adminId?: s
   const ids = spec.items.map((it) => it.variationId);
   const rows = await db.variation.findMany({
     where: { id: { in: ids } },
-    select: { id: true, name: true, retailPrice: true, salePrice: true, stock: true, productId: true, product: { select: { name: true } } },
+    select: { id: true, name: true, retailPrice: true, salePrice: true, stock: true, isActive: true, productId: true, product: { select: { name: true, isActive: true, approvalStatus: true, storefrontId: true, fulfilment: true } } },
   });
   const byId = new Map(rows.map((r) => [r.id, r]));
   const keep = await giftsToKeep(db, ids, now);
-  const bounds = await readFlashBounds(new SystemConfigService(db as unknown as PrismaService));
+  const bounds = await readFlashBounds(config);
   const lines: FlashPlanLine[] = [];
   for (const it of spec.items) {
     const v = byId.get(it.variationId);
@@ -166,6 +173,8 @@ export async function planFlashSale(db: Db, spec: FlashSpec, opts: { adminId?: s
     const standing = v.salePrice ?? v.retailPrice;
     const gifts = keep.get(v.id) ?? 0;
     lines.push({ ...it, label, retailPrice: v.retailPrice, stock: v.stock, giftsToKeep: gifts });
+    if (!isFlashSellable(v)) problems.push(`${label}: ${FLASH_SALE_NOT_SOLD_MESSAGE}`);
+    if (v.salePrice !== null && v.salePrice > v.retailPrice) problems.push(`${label}: giá khuyến mãi cao hơn giá niêm yết, sửa giá trên Pancake trước.`);
     if (standing !== it.standingPrice) problems.push(`${label}: giá đang bán giờ là ${vnd(standing)}, bảng đã duyệt ghi ${vnd(it.standingPrice)}. Cần duyệt lại món này.`);
     const hidden = flashHiddenReason({ flashPrice: it.flashPrice, variation: v }, bounds);
     if (hidden) problems.push(`${label}: ${hidden}`);
@@ -220,11 +229,15 @@ export async function applyFlashSale(prisma: PrismaClient, spec: FlashSpec, plan
     { title: spec.title, startAt: plan.startAt.toISOString(), endAt: plan.endAt.toISOString() },
     spec.items.map((it, i) => ({ variationId: it.variationId, flashPrice: it.flashPrice, quota: it.quota, perUserLimit: it.perUserLimit, sortOrder: i })),
     async (tx, created, effective) => {
-      // Dưới khoá FOR SHARE của createSaleWithItems: giá Pancake vừa đổi sau lúc lập kế hoạch thì huỷ cả đợt.
-      const fresh = await tx.variation.findMany({ where: { id: { in: spec.items.map((it) => it.variationId) } }, select: { id: true, salePrice: true, retailPrice: true } });
+      // Dưới khoá FOR SHARE của createSaleWithItems: giá hay tồn vừa đổi sau lúc lập kế hoạch thì huỷ cả đợt.
+      const fresh = await tx.variation.findMany({ where: { id: { in: spec.items.map((it) => it.variationId) } }, select: { id: true, salePrice: true, retailPrice: true, stock: true } });
       const approved = new Map(spec.items.map((it) => [it.variationId, it.standingPrice]));
       const moved = fresh.find((v) => (v.salePrice ?? v.retailPrice) !== approved.get(v.id));
       if (moved) throw new Error(`Giá đang bán của ${moved.id} vừa đổi, không ghi gì. Chạy thử lại.`);
+      const keep = await giftsToKeep(tx, fresh.map((v) => v.id), new Date());
+      const quotas = new Map(spec.items.map((it) => [it.variationId, it.quota]));
+      const short = fresh.find((v) => (quotas.get(v.id) ?? 0) + (keep.get(v.id) ?? 0) > v.stock);
+      if (short) throw new Error(`Tồn của ${short.id} vừa giảm, không đủ suất cộng quà vòng quay. Không ghi gì, chạy thử lại.`);
       await tx.adminAuditLog.create({
         data: {
           actorId: adminId,
@@ -246,32 +259,40 @@ export interface UndoPlan {
   mode: 'DELETE' | 'TURN_OFF' | 'ALREADY_OFF';
   sold: number;
   actorId: string;
+  endAt: Date;
 }
 
 /** Chỉ hoàn tác đợt do chính script này tạo, không đụng đợt nhân viên tạo ở trang quản trị. */
 export async function planUndo(db: Pick<PrismaClient, 'flashSale' | 'adminAuditLog'>, saleId: string, now: Date = new Date()): Promise<UndoPlan> {
   const made = await db.adminAuditLog.findFirst({ where: { action: FLASH_CLI_CREATE_ACTION, targetIds: { has: saleId } }, select: { actorId: true } });
   if (!made) throw new Error(`Đợt ${saleId} không do script này tạo. Tắt ở trang quản trị, tab Giờ vàng.`);
-  const sale = await db.flashSale.findUnique({ where: { id: saleId }, select: { title: true, startAt: true, isActive: true, items: { select: { soldCount: true } } } });
+  const sale = await db.flashSale.findUnique({ where: { id: saleId }, select: { title: true, startAt: true, endAt: true, isActive: true, items: { select: { soldCount: true } } } });
   if (!sale) throw new Error(`Đợt ${saleId} không còn trong DB (đã xoá).`);
   const sold = sale.items.reduce((s, it) => s + it.soldCount, 0);
   const mode = sale.startAt > now && sold === 0 ? 'DELETE' : sale.isActive ? 'TURN_OFF' : 'ALREADY_OFF';
-  return { saleId, title: sale.title, mode, sold, actorId: made.actorId };
+  return { saleId, title: sale.title, mode, sold, actorId: made.actorId, endAt: sale.endAt };
 }
 
 export async function applyUndo(prisma: PrismaClient, undo: UndoPlan): Promise<void> {
   if (undo.mode === 'ALREADY_OFF') return;
   const flash = flashServiceFor(prisma);
-  if (undo.mode === 'DELETE') await flash.deleteSale(undo.saleId);
-  else await flash.updateSale(undo.saleId, { isActive: false });
+  // Nhật ký ghi trước: rớt kết nối giữa hai lệnh thì còn dấu "đã yêu cầu hoàn tác", chạy lại vẫn hoàn tác được.
   await prisma.adminAuditLog.create({
     data: { actorId: undo.actorId, action: FLASH_CLI_UNDO_ACTION, targetType: 'FLASH_SALE', targetIds: [undo.saleId], payload: { mode: undo.mode, sold: undo.sold } },
   });
+  if (undo.mode === 'DELETE') {
+    await flash.deleteSale(undo.saleId);
+    return;
+  }
+  // Đợt đã tắt vẫn chiếm món tới giờ kết thúc (quản trị viên có thể bật lại): kéo giờ kết thúc về gần ngay để tạo lại được đợt đã sửa.
+  await flash.updateSale(undo.saleId, { isActive: false });
+  const soon = new Date(Date.now() + UNDO_END_MS);
+  if (undo.endAt > soon) await flash.updateSale(undo.saleId, { endAt: soon.toISOString() });
 }
 
 const UNDO_TEXT: Record<UndoPlan['mode'], string> = {
   DELETE: 'xoá hẳn (chưa bắt đầu, chưa bán suất nào)',
-  TURN_OFF: 'tắt đợt: giá về giá đang bán ngay, đơn đã đặt giữ nguyên giá đã chốt',
+  TURN_OFF: 'tắt đợt: giá về giá đang bán ngay, đơn đã đặt giữ nguyên giá đã chốt; sau 1 phút tạo lại được đợt mới',
   ALREADY_OFF: 'đợt đã tắt sẵn, không làm gì',
 };
 
@@ -281,7 +302,7 @@ export async function main(argv: readonly string[] = process.argv.slice(2)): Pro
   const undoId = value('undo');
   const apply = argv.includes('--apply');
   const unknown = argv.filter((a) => !/^--(file=.+|undo=[A-Za-z0-9_-]+|admin-id=[A-Za-z0-9_-]+|apply|dry-run|allow-remote|confirm-db=.+)$/.test(a));
-  if (!file === !undoId || unknown.length || (apply && argv.includes('--dry-run'))) {
+  if (!file === !undoId || unknown.length || (apply && argv.includes('--dry-run')) || (undoId && value('admin-id'))) {
     console.error('Dùng: create-flash-sale.cli (--file=<json|-> [--admin-id=<id>] | --undo=<saleId>) [--allow-remote] [--dry-run | --apply --confirm-db=<user@host:port/db>]');
     process.exitCode = 2;
     return;

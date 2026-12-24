@@ -67,7 +67,7 @@ export async function withCoverImages<T extends { id: string; thumbnail: string 
 
 /**
  * Ảnh thẻ theo id sản phẩm: `thumbnail`, thiếu thì ảnh đầu. Ảnh dự phòng đọc lỗi thì trả ảnh của các sản phẩm còn lại và gọi `onError`:
- * danh sách Giờ vàng và giỏ hàng vẫn phải bán được khi chỉ thiếu ảnh.
+ * danh sách Giờ vàng vẫn phải bán được khi chỉ thiếu ảnh.
  */
 export async function productThumbs(
   db: RawReader,

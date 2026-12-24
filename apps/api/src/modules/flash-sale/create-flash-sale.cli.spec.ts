@@ -13,7 +13,7 @@ const spec = (over: Partial<FlashSpec> = {}): FlashSpec => ({
 
 function db(over: { variation?: object; admins?: string[]; prizes?: object[]; held?: object[]; clash?: object[] } = {}) {
   return {
-    variation: { findMany: async () => [{ id: 'v1', name: 'Hoa cam', retailPrice: 317_000, salePrice: 275_000, stock: 20, productId: 'p1', product: { name: 'Dầu gội' }, ...over.variation }] },
+    variation: { findMany: async () => [{ id: 'v1', name: 'Hoa cam', retailPrice: 317_000, salePrice: 275_000, stock: 20, isActive: true, productId: 'p1', product: { name: 'Dầu gội', isActive: true, approvalStatus: 'APPROVED', storefrontId: null, fulfilment: 'TUBU' }, ...over.variation }] },
     user: { findMany: async () => (over.admins ?? ['ad1']).map((id) => ({ id })) },
     wishlist: { findMany: async () => [] },
     flashSaleItem: { findMany: async () => over.clash ?? [] },
@@ -58,6 +58,12 @@ describe('planFlashSale', () => {
   it('dừng khi giá đang bán khác giá chủ đã duyệt', async () => {
     const plan = await planFlashSale(db({ variation: { salePrice: 260_000 } }), spec(), { now: NOW });
     expect(plan.problems.join()).toContain('Cần duyệt lại món này');
+  });
+
+  it('chạy thử báo trước những gì lúc ghi sẽ từ chối: món đang tắt, đợt quá dài', async () => {
+    const plan = await planFlashSale(db({ variation: { isActive: false } }), spec({ endAt: '2027-03-01T00:00:00+07:00' }), { now: NOW });
+    expect(plan.problems.join('\n')).toContain('Đợt dài quá 31 ngày');
+    expect(plan.problems).toHaveLength(2);
   });
 
   it('dừng khi món đã nằm trong đợt trùng giờ, hoặc không rõ quản trị viên đứng tên', async () => {

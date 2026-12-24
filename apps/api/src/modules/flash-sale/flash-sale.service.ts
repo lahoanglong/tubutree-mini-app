@@ -191,7 +191,7 @@ export const FLASH_SALE_NOT_SOLD_MESSAGE = 'Phân loại không còn bán (đã 
 // Thêm tay (`addItem`) chỉ dùng `flashAddBlock`: chặn giá bất thường, phân loại TẮT và sản phẩm bị TỪ CHỐI duyệt. Sản phẩm ẩn/chưa duyệt và hàng đối tác không bị chặn
 // (admin chuẩn bị Giờ vàng trước ngày mở bán, docs/2026-10-14-merchant-fulfilment-design.md:153-175); danh sách và giỏ vẫn lọc SELLABLE_VARIATION_WHERE nên khách không thấy tới khi sản phẩm mở.
 /** Điều kiện của ghi cả đợt (`createSaleWithItems`, hàng đối tác không vào Giờ vàng hàng loạt). Thêm tay (`addItem`) dùng `flashAddBlock`. */
-function isFlashSellable(v: Parameters<typeof isSellableVariation>[0] & { product: { storefrontId: string | null; fulfilment: string } }): boolean {
+export function isFlashSellable(v: Parameters<typeof isSellableVariation>[0] & { product: { storefrontId: string | null; fulfilment: string } }): boolean {
   return isSellableVariation(v) && v.product.storefrontId === null && v.product.fulfilment === 'TUBU';
 }
 
