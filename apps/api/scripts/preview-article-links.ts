@@ -47,9 +47,16 @@ async function all<T>(path: string, headers?: Record<string, string>): Promise<T
   return rows;
 }
 
-/** Trang đích phải trả 200 thẳng (không chuyển hướng) và cho lập chỉ mục. */
+/**
+ * Trang đích phải trả 200 thẳng (không chuyển hướng) và cho lập chỉ mục. Riêng lọc nhóm hàng được đúng một chặng 301 sang `/danh-muc/<slug>`:
+ * Mini App chỉ lọc được theo mã nhóm nên bài giữ địa chỉ `?category=`.
+ */
 async function brokenTarget(href: string): Promise<string | null> {
-  const res = await fetch(`${SITE}${href}`, { redirect: 'manual' });
+  let res = await fetch(`${SITE}${href}`, { redirect: 'manual' });
+  if (res.status === 301 && href.startsWith('/san-pham?category=')) {
+    const to = new URL(res.headers.get('location') ?? '', SITE);
+    if (to.origin === new URL(SITE).origin && /^\/danh-muc\/[^/]+$/.test(to.pathname)) res = await fetch(to, { redirect: 'manual' });
+  }
   const html = await res.text();
   if (res.status !== 200) return `trả ${res.status}`;
   return /<meta name="robots" content="[^"]*noindex/i.test(html) ? 'bị noindex' : null;

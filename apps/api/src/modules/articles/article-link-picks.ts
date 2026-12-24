@@ -154,7 +154,8 @@ export const newStyleTone = (text: string): string =>
     return vowel! + (pair[1]! + tone!).normalize('NFC');
   });
 
-export const curatedLinks =(slug: string): { picks: readonly LinkPick[]; bans: readonly LinkBan[] } => ({
-  picks: (ARTICLE_LINK_PICKS[slug] ?? []).filter((p) => !p.auto),
-  bans: ARTICLE_LINK_BANS[slug] ?? [],
+/** Bảng ghi slug lúc duyệt: bài đã đổi slug thì truyền kèm các slug cũ của nó, kẻo mất luật cấm. */
+export const curatedLinks = (...slugs: readonly string[]): { picks: readonly LinkPick[]; bans: readonly LinkBan[] } => ({
+  picks: slugs.flatMap((slug) => ARTICLE_LINK_PICKS[slug] ?? []).filter((p) => !p.auto),
+  bans: slugs.flatMap((slug) => ARTICLE_LINK_BANS[slug] ?? []),
 });

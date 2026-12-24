@@ -444,7 +444,7 @@ export class ArticlesService {
     if (!a) throw new NotFoundException('Không tìm thấy bài viết');
     const shelf = await this.catalog.generalShelfWhere();
     const shown = publicArticleWhere(new Date());
-    const [others, topics, names, sellable] = await Promise.all([
+    const [others, topics, names, sellable, oldSlugs] = await Promise.all([
       this.prisma.article.findMany({ where: { ...shown, id: { not: id } }, orderBy: [{ publishedAt: 'desc' }, { id: 'desc' }], take: LINK_ARTICLES_MAX, select }),
       this.prisma.articleTopic.findMany({
         where: { isActive: true, articles: { some: shown } },
@@ -459,6 +459,7 @@ export class ArticlesService {
         take: LINK_PRODUCTS_MAX,
         select: { id: true, categoryIds: true },
       }),
+      this.prisma.articleRedirect.findMany({ where: { ownerId: id }, select: { fromSlug: true } }),
     ]);
     const onSale = new Set(sellable.map((p) => p.id));
     const attached = new Set(a.productIds);
@@ -469,7 +470,7 @@ export class ArticlesService {
       topics,
       products: names.map((p) => ({ slug: p.slug, name: p.name, brand: p.brand, sold: p.soldExternal + p.soldApp, sellable: onSale.has(p.id), attached: attached.has(p.id) })),
       categories: new Set(sellable.flatMap((p) => p.categoryIds)),
-      ...curatedLinks(a.slug),
+      ...curatedLinks(...new Set([a.slug, ...oldSlugs.map((r) => r.fromSlug)])),
     });
   }
 
