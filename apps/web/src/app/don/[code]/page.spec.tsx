@@ -101,11 +101,11 @@ describe('/don/[code] theo dõi đơn không đăng nhập', () => {
   });
 
   it.each([
-    ['WAITING_CALL', 'Đang chờ hoàn tiền', 'gọi số điện thoại đặt hàng'],
-    ['WAITING_CHOICE', 'Đang chờ hoàn tiền', 'chọn nơi nhận tiền'],
-    ['SENDING', 'Đang hoàn tiền', 'đang chuyển tiền'],
-    ['DONE', 'Đã hoàn tiền', 'đã chuyển khoản'],
-    ['DONE_WALLET', 'Đã hoàn tiền', 'Ví Tubu'],
+    ['WAITING_CALL', 'Đang chờ hoàn tiền', 'Tubu Tree sẽ gọi số điện thoại đặt hàng để hỏi tài khoản nhận tiền. Bạn cũng có thể nhắn Tubu trước.'],
+    ['WAITING_CHOICE', 'Đang chờ hoàn tiền', 'Đăng nhập Zalo rồi mở Đơn của tôi để chọn nơi nhận tiền.'],
+    ['SENDING', 'Đang hoàn tiền', 'Tubu Tree đang chuyển tiền về tài khoản bạn đã báo.'],
+    ['DONE', 'Đã hoàn tiền', 'Tubu Tree đã chuyển khoản. Chưa thấy tiền thì nhắn Tubu nhé.'],
+    ['DONE_WALLET', 'Đã hoàn tiền', 'Tiền đã vào Ví Tubu. Đăng nhập Zalo để xem, hoặc nhắn Tubu để được giúp.'],
   ])('đơn đã huỷ, khoản hoàn %s: nói rõ trạng thái và cách liên hệ, không in số tiền hoàn; chỉ một chỗ nhắn Zalo', async (refundStatus, title, line) => {
     m.track.mockResolvedValue({ ...ORDER, status: 'CANCELLED', refundStatus });
     const c = (await mount()).container;
@@ -137,11 +137,13 @@ describe('/don/[code] theo dõi đơn không đăng nhập', () => {
     expect((await mount()).container.querySelector('[data-testid="guest-order-deadline"]')).toBeNull();
   });
 
-  it('quá hạn chuyển khoản mà đơn chưa huỷ: không mời mở mã QR nữa, nói tiền đã chuyển sẽ được hoàn', async () => {
+  it('quá hạn chuyển khoản mà đơn chưa huỷ: không mời mở mã QR nữa, nói chuyển đúng hạn thì đơn được nhận lại, không thì hoàn tiền', async () => {
     const waiting = { ...ORDER, status: 'PENDING_PAYMENT', paymentMethod: 'BANK_TRANSFER' };
     m.track.mockResolvedValue({ ...waiting, paymentDeadline: new Date(Date.now() - 60_000).toISOString() });
     const c = (await mount()).container;
-    expect(c.querySelector('[data-testid="guest-order-deadline"]')!.textContent).toBe('Đơn đã quá hạn chuyển khoản. Nếu bạn đã chuyển tiền, Tubu sẽ hoàn lại cho bạn.');
+    expect(c.querySelector('[data-testid="guest-order-deadline"]')!.textContent).toBe(
+      'Đơn đã quá hạn chuyển khoản. Nếu bạn chuyển đúng hạn, Tubu đang kiểm tra và sẽ nhận lại đơn; nếu không, Tubu hoàn tiền cho bạn.',
+    );
     expect(c.textContent).not.toContain('Mở mã QR chuyển khoản');
     mounted.forEach((x) => x.unmount());
     mounted = [];

@@ -352,7 +352,9 @@ describe('Thanh toán chuyển khoản: đếm ngược hạn thanh toán (D5-02
   it('quá hạn: nói thẳng "quá hạn chuyển khoản" thay vì đồng hồ về 0 (và không còn QR, D14-02)', async () => {
     mocks.getBankQr.mockResolvedValue({ ...QR, paymentDeadline: '2026-10-17T09:00:00Z' });
     renderPage();
-    expect(await screen.findByText(/Đơn đã quá hạn chuyển khoản/)).toBeInTheDocument();
+    expect(
+      await screen.findByText('Đơn đã quá hạn chuyển khoản. Nếu bạn chuyển đúng hạn, Tubu đang kiểm tra và sẽ nhận lại đơn; nếu không, Tubu hoàn tiền cho bạn.'),
+    ).toBeInTheDocument();
     expect(screen.queryByTestId('payment-countdown')).toBeNull();
     expect(screen.queryByAltText('VietQR')).toBeNull();
   });

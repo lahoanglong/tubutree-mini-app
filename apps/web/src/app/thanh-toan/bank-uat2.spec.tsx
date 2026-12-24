@@ -91,7 +91,9 @@ describe('QR chỉ hiện khi đơn còn chờ chuyển khoản (bfd3918d)', () 
     const { container } = mount(<BankTransferPanel order={order} />);
     await flush(6);
     expect(container.textContent).toContain('Đơn không còn chờ chuyển khoản');
-    expect(container.textContent).toContain('Đơn đã quá hạn chuyển khoản. Nếu bạn đã chuyển tiền, Tubu sẽ hoàn lại cho bạn.');
+    expect(container.textContent).toContain(
+      'Đơn đã quá hạn chuyển khoản. Nếu bạn chuyển đúng hạn, Tubu đang kiểm tra và sẽ nhận lại đơn; nếu không, Tubu hoàn tiền cho bạn.',
+    );
     expect(container.querySelector('img[alt="VietQR"]')).toBeNull();
     expect(container.querySelector('[data-testid="payment-countdown"]')).toBeNull();
   });
