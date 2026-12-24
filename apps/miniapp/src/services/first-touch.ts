@@ -6,7 +6,7 @@ export const FIRST_TOUCH_KEY = 'tubu_first_touch';
  * Storage Zalo có thể không bao giờ trả lời ngoài Zalo hay khi cầu nối native treo, mà đăng nhập đang đợi loadFirstTouch():
  * số liệu không được giữ đăng nhập lại quá hạn này. Lần ghi không được đợi (xem resolveFirstTouch), nên đây cũng là trần của cả hàm.
  */
-const STORAGE_TIMEOUT_MS = 500;
+export const STORAGE_TIMEOUT_MS = 500;
 /** Cùng hạn với API (apps/api/src/common/attribution.ts): API bỏ chạm quá 90 ngày, nên máy cũng không giữ bản quá hạn. */
 const FIRST_TOUCH_MAX_AGE_MS = 90 * 24 * 60 * 60 * 1000;
 
@@ -18,7 +18,7 @@ export interface FirstTouch {
   at?: string;
 }
 
-function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
+export function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
   return new Promise((resolve, reject) => {
     const t = setTimeout(() => reject(new Error('storage timeout')), ms);
     p.then(

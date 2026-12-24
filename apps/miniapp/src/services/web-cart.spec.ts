@@ -2,10 +2,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { encodeWebCart } from '@tubutree/app-core/commerce/web-cart-link';
 import { cartLineStock } from '@tubutree/shared-types';
 
-const mocks = vi.hoisted(() => ({ storage: {} as Record<string, string>, getCart: vi.fn(), addToCart: vi.fn() }));
+const mocks = vi.hoisted(() => ({ storage: {} as Record<string, string>, hang: false, getCart: vi.fn(), addToCart: vi.fn() }));
 vi.mock('zmp-sdk/apis', () => ({
-  getStorage: async ({ keys }: { keys: string[] }) => Object.fromEntries(keys.filter((k) => k in mocks.storage).map((k) => [k, mocks.storage[k]])),
-  setStorage: async ({ data }: { data: Record<string, string> }) => void Object.assign(mocks.storage, data),
+  getStorage: async ({ keys }: { keys: string[] }) => (mocks.hang ? new Promise(() => {}) : Object.fromEntries(keys.filter((k) => k in mocks.storage).map((k) => [k, mocks.storage[k]]))),
+  setStorage: async ({ data }: { data: Record<string, string> }) => (mocks.hang ? new Promise(() => {}) : void Object.assign(mocks.storage, data)),
 }));
 vi.mock('./shop-api', () => ({ getCart: () => mocks.getCart(), addToCart: (...a: unknown[]) => mocks.addToCart(...a) }));
 
@@ -35,6 +35,7 @@ function server(initial: Record<string, number>, stock: Record<string, number> =
 describe('importWebCart: đưa giỏ khách từ web vào giỏ tài khoản', () => {
   beforeEach(() => {
     mocks.storage = {};
+    mocks.hang = false;
     mocks.getCart.mockReset();
     mocks.addToCart.mockReset();
   });
@@ -110,6 +111,22 @@ describe('importWebCart: đưa giỏ khách từ web vào giỏ tài khoản', (
     expect(mocks.storage[WEB_CART_DONE_KEY]).not.toContain('b.1');
     await expect(importWebCart(raw(['a', 2], ['b', 1]), NOW, progress)).resolves.toEqual({ moved: 2, short: 0 });
     expect(have).toEqual({ a: 2, b: 1 });
+  });
+
+  it('bộ nhớ Zalo không trả lời: món vẫn vào giỏ, có kết quả, link sau không bị kẹt', async () => {
+    vi.useFakeTimers();
+    try {
+      const have = server({});
+      mocks.hang = true;
+      const first = importWebCart(raw(['a', 2]), NOW);
+      const second = importWebCart(raw(['b', 1]), NOW);
+      await vi.advanceTimersByTimeAsync(5_000);
+      await expect(Promise.race([first, Promise.resolve('treo')])).resolves.toEqual({ moved: 1, short: 0 });
+      await expect(Promise.race([second, Promise.resolve('treo')])).resolves.toEqual({ moved: 1, short: 0 });
+      expect(have).toEqual({ a: 2, b: 1 });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('chuỗi hỏng hoặc quá hạn: bỏ qua, không gọi máy chủ', async () => {

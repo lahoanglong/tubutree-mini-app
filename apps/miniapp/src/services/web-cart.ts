@@ -1,6 +1,7 @@
 import { getStorage, setStorage } from 'zmp-sdk/apis';
 import { decodeWebCart } from '@tubutree/app-core/commerce/web-cart-link';
 import { LOW_STOCK_NOTICE } from '@tubutree/shared-types';
+import { STORAGE_TIMEOUT_MS, withTimeout } from './first-touch';
 import { isHttpError } from './http';
 import { addToCart, getCart, type CartSummary } from './shop-api';
 
@@ -29,10 +30,10 @@ function isRefused(e: unknown): boolean {
   return status >= 400 && status < 500 && ![401, 408, 429].includes(status);
 }
 
-/** null khi không đọc được bộ nhớ: không ghi đè kẻo mất các dấu cũ. */
+/** null khi không đọc được bộ nhớ (lỗi, hoặc cầu nối Zalo treo quá hạn): không ghi đè kẻo mất các dấu cũ. */
 async function readDone(): Promise<string[] | null> {
   try {
-    const saved = ((await getStorage({ keys: [WEB_CART_DONE_KEY] })) as Record<string, unknown>)[WEB_CART_DONE_KEY];
+    const saved = ((await withTimeout(getStorage({ keys: [WEB_CART_DONE_KEY] }), STORAGE_TIMEOUT_MS)) as Record<string, unknown>)[WEB_CART_DONE_KEY];
     return typeof saved === 'string' && saved ? saved.split('*') : [];
   } catch {
     return null;
@@ -77,7 +78,8 @@ async function runImport(raw: string, now: number, progress: WebCartProgress): P
     }
   } finally {
     if (done && imported.length > 0) {
-      await setStorage({ data: { [WEB_CART_DONE_KEY]: [...done, ...imported].slice(-DONE_MAX).join('*') } }).catch(() => undefined);
+      const data = { [WEB_CART_DONE_KEY]: [...done, ...imported].slice(-DONE_MAX).join('*') };
+      await withTimeout(setStorage({ data }), STORAGE_TIMEOUT_MS).catch(() => undefined);
     }
   }
   return { moved: progress.moved.size, short: progress.short.size };
