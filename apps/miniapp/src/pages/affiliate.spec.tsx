@@ -310,6 +310,11 @@ describe('Đăng ký CTV — đồng ý điều khoản hoa hồng & thuế (C-1
     expect(await screen.findByText('Gian hàng riêng với đường dẫn mang tên bạn để gửi cho khách')).toBeInTheDocument();
   });
 
+  it('lợi ích về Ví Tubu nói rõ chỉ dùng trả tiền hàng trên website', async () => {
+    renderPage();
+    expect(await screen.findByText('Hoa hồng vào Ví Tubu 1:1, dùng trả tiền hàng trên website')).toBeInTheDocument();
+  });
+
   it('hiện điều khoản ngắn về hoa hồng và thuế trước nút đăng ký', async () => {
     renderPage();
     expect(await screen.findByText('Điều khoản hoa hồng & thuế')).toBeInTheDocument();

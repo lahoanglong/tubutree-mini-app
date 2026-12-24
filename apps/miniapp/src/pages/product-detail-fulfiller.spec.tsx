@@ -79,14 +79,15 @@ describe('ProductDetailPage — ai giao hàng (D4, R2-BUYERMINI-1)', () => {
     expect(screen.queryByText(/Miễn phí giao hàng cho đơn từ 200\.000đ/)).toBeNull();
   });
 
-  it('R3-MERCHANT-2: tên gian hàng mặc định đã có chữ "Gian hàng" thì không ghi lặp, và nói rõ chỉ nhận COD hoặc Ví Tubu', async () => {
+  it('R3-MERCHANT-2: tên gian hàng mặc định đã có chữ "Gian hàng" thì không ghi lặp, và nói rõ chỉ nhận COD', async () => {
     mocks.fetchProduct.mockResolvedValue(
       product({ fulfiller: { kind: 'MERCHANT', name: 'Gian hàng của Nguyễn Văn Shop A', shippingFee: 30_000, freeShipFrom: null } }),
     );
     renderPdp();
     expect(await screen.findByText('Gian hàng của Nguyễn Văn Shop A tự giao')).toBeInTheDocument();
     expect(screen.queryByText(/Gian hàng Gian hàng/)).toBeNull();
-    expect(screen.getByText(/Thanh toán khi nhận hàng \(COD\) hoặc bằng Ví Tubu, không nhận chuyển khoản hay ZaloPay/)).toBeInTheDocument();
+    expect(screen.getByText('Thanh toán khi nhận hàng (COD).')).toBeInTheDocument();
+    expect(screen.queryByText(/Ví Tubu|chuyển khoản|ZaloPay/)).toBeNull();
   });
 
   it('R3-MERCHANT-3: gian hàng tạm nghỉ → báo chưa nhận đơn, tắt nút mua, không mời đặt định kỳ/mua chung', async () => {

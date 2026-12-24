@@ -23,7 +23,7 @@ describe('R55: sửa chữ tin khách theo review', () => {
     ['ORDER_CONFIRMED', 'Tubu Tree đã nhận đơn {{order_code}}.{{payment_note}} Cảm ơn bạn đã mua sắm.'],
     [
       'ORDER_PAYMENT_REMINDER',
-      'Đơn {{order_code}} sẽ tự huỷ lúc {{deadline}} nếu Tubu Tree chưa nhận {{amount}}. Bạn mở đơn để thanh toán, hoặc đổi sang trả tiền khi nhận (COD) nếu đơn có nút đổi nhé.',
+      'Đơn {{order_code}} sẽ tự huỷ lúc {{deadline}} nếu Tubu Tree chưa nhận {{amount}}. Bạn mở đơn trên website để thanh toán, hoặc đổi sang trả tiền khi nhận (COD) nếu đơn có nút đổi nhé.',
     ],
     [
       'SUBSCRIPTION_ORDER_AWAITING_PAYMENT',
