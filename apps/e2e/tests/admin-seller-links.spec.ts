@@ -51,7 +51,8 @@ for (const vp of [
     if (dir) await page.screenshot({ path: `${dir}/link-ban-hang-${vp.width}.png`, fullPage: true });
 
     const copy = page.getByRole('button', { name: 'Sao chép link' });
-    expect((await copy.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    // Nút admin chỉ cao 44px ở khổ điện thoại, máy tính giữ hàng gọn.
+    if (vp.width < 640) expect((await copy.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await copy.click();
     await expect(page.getByRole('button', { name: 'Đã sao chép' })).toBeVisible();
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(url);
