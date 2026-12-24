@@ -1550,6 +1550,7 @@ model PartnerOrderPush {
   createdAt         DateTime  @default(now())
   updatedAt         DateTime  @updatedAt
 
+  @@index([pushState, createdAt])
   @@map("partner_order_pushes")
 }
 
@@ -4268,6 +4269,7 @@ model ArticleComment {
   @@index([articleId, status, isPinned, likeCount])
   @@index([parentId])
   @@index([userId, createdAt])
+  @@index([status, createdAt])
   @@map("article_comments")
 }
 
