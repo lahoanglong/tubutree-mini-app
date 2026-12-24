@@ -2277,7 +2277,11 @@ export type InboxKey =
   | 'shiftsPending'
   | 'communityReports'
   | 'productsMissingImage'
-  | 'productsUncategorized';
+  | 'productsUncategorized'
+  | 'partnerPushFailed'
+  | GuideInboxKey;
+/** Hai hàng đợi mở trang Cẩm nang (đường dẫn riêng) thay vì một tab của trang quản trị. */
+export type GuideInboxKey = 'articlesInReview' | 'articleCommentsPending';
 export interface OpsInbox {
   generatedAt: string;
   items: {

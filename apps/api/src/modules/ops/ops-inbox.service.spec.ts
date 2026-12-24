@@ -19,7 +19,7 @@ import {
 } from '../waste-exchange/core/waste-queue-filters';
 
 const build = (
-  over: { products?: number; links?: number; slips?: number; settle?: number; refunds?: number; communityPending?: number; unanswered?: number; invoices?: number; toPay?: number; dealerPending?: number; dealerToPay?: number; extReview?: number; extAttempts?: number; extPartial?: number; extClosed?: number; extStuck?: number; extPhotos?: number; config?: Record<string, unknown>; noConfig?: boolean; supportUnforwarded?: number; deletions?: number; shifts?: number; creditReports?: number; b2b?: number; stores?: number; returnsPending?: number; storeOldest?: Date; returnsOldest?: Date; deletionsOldest?: Date; shiftsOldest?: Date; creditOldest?: Date; bridge?: { state: string; since: Date }; bridgeUrl?: string } = {},
+  over: { products?: number; links?: number; slips?: number; settle?: number; refunds?: number; communityPending?: number; unanswered?: number; invoices?: number; toPay?: number; dealerPending?: number; dealerToPay?: number; extReview?: number; extAttempts?: number; extPartial?: number; extClosed?: number; extStuck?: number; extPhotos?: number; config?: Record<string, unknown>; noConfig?: boolean; supportUnforwarded?: number; deletions?: number; shifts?: number; creditReports?: number; b2b?: number; stores?: number; returnsPending?: number; storeOldest?: Date; returnsOldest?: Date; deletionsOldest?: Date; shiftsOldest?: Date; creditOldest?: Date; articles?: number; articleOldest?: Date; comments?: number; commentOldest?: Date; partner?: { count: number; oldestAt: Date | null }; bridge?: { state: string; since: Date }; bridgeUrl?: string } = {},
 ) => {
   const zero = { count: jest.fn().mockResolvedValue(0) };
   const orderCount = jest.fn((args?: { where?: { paymentMethod?: string } }) => Promise.resolve(args?.where?.paymentMethod === 'BANK_TRANSFER' ? 0 : (over.invoices ?? 0)));
@@ -49,7 +49,12 @@ const build = (
   const giftCount = jest.fn().mockResolvedValue(0);
   const supportConvCount = jest.fn().mockResolvedValue(over.supportUnforwarded ?? 0);
   const bridgeFind = jest.fn().mockResolvedValue(over.bridge ?? null);
+  const articleCount = jest.fn().mockResolvedValue(over.articles ?? 0);
+  const commentCount = jest.fn().mockResolvedValue(over.comments ?? 0);
+  const partnerSummary = jest.fn().mockResolvedValue(over.partner ?? { count: 0, oldestAt: null });
   const prisma = {
+    article: { count: articleCount, findFirst: jest.fn().mockResolvedValue(over.articleOldest ? { updatedAt: over.articleOldest } : null) },
+    articleComment: { count: commentCount, findFirst: jest.fn().mockResolvedValue(over.commentOldest ? { createdAt: over.commentOldest } : null) },
     product: { count: productCount },
     order: { count: orderCount, findFirst: jest.fn().mockResolvedValue(null) },
     storefront: { count: jest.fn().mockResolvedValue(over.stores ?? 0), findFirst: jest.fn().mockResolvedValue(over.storeOldest ? { publishedAt: over.storeOldest, createdAt: new Date('2026-01-01T00:00:00Z') } : null) },
@@ -81,9 +86,44 @@ const build = (
     countOverdue: jest.fn().mockResolvedValue(0),
     countStoresToSettle: jest.fn().mockResolvedValue(over.settle ?? 0),
   } as unknown as MerchantFulfilmentService;
-  const svc = new OpsInboxService(prisma, merchant, over.noConfig ? undefined : (config as unknown as SystemConfigService), { get: (k: string) => (k.startsWith('OPS_') ? 0 : (over.bridgeUrl ?? 'http://bridge:3110')) } as never);
-  return { svc, config, dealerClaimCount, productCount, linkCount, payoutCount, withdrawalCount, refundCount, merchant, orderCount, postCount, queryRaw, extClaimCount, extAttemptCount, extPhotoCount, wasteReqCount, unmatchedCount, pointCount, giftCount, supportConvCount, bridgeFind };
+  const svc = new OpsInboxService(prisma, merchant, over.noConfig ? undefined : (config as unknown as SystemConfigService), { get: (k: string) => (k.startsWith('OPS_') ? 0 : (over.bridgeUrl ?? 'http://bridge:3110')) } as never, { summary: partnerSummary } as never);
+  return { svc, articleCount, commentCount, partnerSummary, config, dealerClaimCount, productCount, linkCount, payoutCount, withdrawalCount, refundCount, merchant, orderCount, postCount, queryRaw, extClaimCount, extAttemptCount, extPhotoCount, wasteReqCount, unmatchedCount, pointCount, giftCount, supportConvCount, bridgeFind };
 };
+
+describe('OpsInboxService — đơn đối tác đẩy lỗi, bài và bình luận Cẩm nang chờ duyệt', () => {
+  const find = (res: { items: { key: string; count: number; oldestAt?: string }[] }, key: string) => res.items.find((i) => i.key === key);
+  const at = new Date('2026-12-20T03:00:00.000Z');
+
+  it('ADMIN thấy cả ba, đếm đúng điều kiện của danh sách mở ra, kèm mốc chờ lâu nhất', async () => {
+    const { svc, articleCount, commentCount, partnerSummary } = build({ articles: 2, articleOldest: at, comments: 4, commentOldest: at, partner: { count: 3, oldestAt: at } });
+
+    const res = await svc.counts({ role: 'ADMIN' });
+
+    expect(find(res, 'partnerPushFailed')).toEqual({ key: 'partnerPushFailed', count: 3, oldestAt: at.toISOString() });
+    expect(find(res, 'articlesInReview')).toEqual({ key: 'articlesInReview', count: 2, oldestAt: at.toISOString() });
+    expect(find(res, 'articleCommentsPending')).toEqual({ key: 'articleCommentsPending', count: 4, oldestAt: at.toISOString() });
+    expect(articleCount).toHaveBeenCalledWith({ where: { status: 'IN_REVIEW' } });
+    expect(commentCount).toHaveBeenCalledWith({ where: { status: 'PENDING' } });
+    expect(partnerSummary).toHaveBeenCalledTimes(1);
+  });
+
+  it('MARKETING chỉ thấy bình luận (duyệt được); đăng bài và đơn đối tác là việc của ADMIN', async () => {
+    const { svc, articleCount, partnerSummary } = build({ articles: 2, comments: 4, partner: { count: 3, oldestAt: null } });
+
+    const res = await svc.counts({ role: 'STAFF', staffPermissions: ['MARKETING'] });
+
+    expect(find(res, 'articleCommentsPending')?.count).toBe(4);
+    expect(find(res, 'articlesInReview')).toBeUndefined();
+    expect(find(res, 'partnerPushFailed')).toBeUndefined();
+    expect(articleCount).not.toHaveBeenCalled();
+    expect(partnerSummary).not.toHaveBeenCalled();
+  });
+
+  it('nhóm khác không thấy thẻ nào trong ba thẻ', async () => {
+    const res = await build({ articles: 1, comments: 1 }).svc.counts({ role: 'STAFF', staffPermissions: ['CSKH', 'KHO', 'KE_TOAN'] });
+    for (const k of ['partnerPushFailed', 'articlesInReview', 'articleCommentsPending']) expect(find(res, k)).toBeUndefined();
+  });
+});
 
 describe('OpsInboxService — merchantProducts', () => {
   it('R3-MERCHANT-4: đếm cả sản phẩm đang bán có bản sửa chờ duyệt, cùng điều kiện với màn Duyệt SP đối tác', async () => {
@@ -332,8 +372,8 @@ describe('OpsInboxService — dealerClaimsToPay', () => {
 describe('OpsInboxService — mỗi nhóm việc chỉ thấy hàng đợi mình xử lý được (D1-05)', () => {
   const keysFor = async (perms: string[]) => (await build().svc.counts({ role: 'STAFF', staffPermissions: perms })).items.map((i) => i.key).sort();
 
-  it('MARKETING: chỉ hai hàng đợi cộng đồng (cùng CSKH) và hai hàng đợi đổi rác của mọi nhân viên', async () => {
-    expect(await keysFor(['MARKETING'])).toEqual(['communityPending', 'communityReports', 'communityUnanswered', 'wasteToCount', 'wasteUnmatched']);
+  it('MARKETING: bình luận Cẩm nang, các hàng đợi cộng đồng (cùng CSKH) và hai hàng đợi đổi rác của mọi nhân viên', async () => {
+    expect(await keysFor(['MARKETING'])).toEqual(['articleCommentsPending', 'communityPending', 'communityReports', 'communityUnanswered', 'wasteToCount', 'wasteUnmatched']);
   });
 
   it('KE_TOAN: hoàn tiền khách, thưởng đại lý đã duyệt chờ chi, VAT chờ xuất, gian hàng chờ lập phiếu, phiếu đối soát chờ chuyển, rút tiền đã duyệt chờ chi — không thấy rút tiền chờ DUYỆT (việc của ADMIN)', async () => {
@@ -360,7 +400,7 @@ describe('OpsInboxService — đổi rác (spec 13.2)', () => {
       'pancakeAttention', 'pancakeUnsynced', 'gomdonAttention', 'customerRefunds', 'paymentUnlinked', 'paymentUnlinkedClosed', 'returnsPending', 'returnsToReceive', 'bankTransferToConfirm', 'dealerTransferToConfirm', 'storefrontsPending', 'accountDeletionPending', 'shiftsPending', 'productsMissingImage', 'productsUncategorized', 'merchantOverdue', 'merchantProducts',
       'consignmentPending', 'merchantToSettle', 'merchantPayoutsPending', 'dealerApplications', 'b2bInquiries', 'dealerClaims', 'dealerClaimsToPay', 'dealerCreditReported', 'payouts', 'payoutsToPay', 'communityReports', 'communityPending',
       'communityUnanswered', 'invoicePending', 'externalPoints', 'supportChatUnforwarded', 'zaloBridgeDown', 'wasteToCount', 'wasteUnmatched', 'wasteBlockedPending', 'wastePointsPending', 'wastePerksPending',
-      'wasteTransitOverdue', 'wasteGiftOverdue', 'wasteOrderMismatch',
+      'wasteTransitOverdue', 'wasteGiftOverdue', 'wasteOrderMismatch', 'partnerPushFailed', 'articlesInReview', 'articleCommentsPending',
     ]);
   });
 

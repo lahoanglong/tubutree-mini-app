@@ -214,6 +214,8 @@ export const IMAGE_COMPATIBLE_MIGRATIONS: readonly string[] = [
   '20261223200000_restock_guest_alerts',
   // Bảng mới rỗng article_ideas và hai enum mới, khoá ngoại SET NULL tới articles tạo trên bảng rỗng nên giữ khoá rất ngắn; image cũ không đọc, không ghi.
   '20261223200000_article_ideas',
+  // Chỉ thêm hai chỉ mục trên hai bảng nhỏ article_comments, partner_order_pushes, lock_timeout 5s; image cũ đọc và ghi như trước.
+  '20261224160000_inbox_queue_indexes',
 ];
 
 /**

@@ -264,6 +264,34 @@ describe('ArticlesCard: không mất chữ đang soạn', () => {
   });
 });
 
+describe('ArticlesCard: lọc bài chờ duyệt', () => {
+  const titles = (c: HTMLElement) => [...c.querySelectorAll('section[aria-label="Danh sách bài"] li')].map((li) => li.querySelector('p')?.textContent);
+  const mountReview = async () => {
+    mounted = render(<ArticlesCard role="ADMIN" initialReviewOnly />);
+    await flush(6);
+    return mounted.container;
+  };
+
+  it('mở từ Hôm nay chỉ hiện bài chờ duyệt; bấm nút lọc để hiện đủ', async () => {
+    const c = await mountReview();
+    expect(titles(c)).toEqual(['Bài b']);
+    expect(btn(c, 'Chờ duyệt (1)')?.getAttribute('aria-pressed')).toBe('true');
+    click(btn(c, 'Chờ duyệt (1)'));
+    await flush();
+    expect(titles(c)).toEqual(['Bài a', 'Bài b', 'Bài c']);
+  });
+
+  it('đã duyệt hết thì nói rõ; bỏ lọc khi không có bài chờ thì nút lọc biến mất', async () => {
+    mocks.list.mockResolvedValue([row('a', 'DRAFT')]);
+    const c = await mountReview();
+    expect(c.textContent).toContain('Không còn bài nào chờ duyệt.');
+    click(btn(c, 'Chờ duyệt (0)'));
+    await flush();
+    expect(titles(c)).toEqual(['Bài a']);
+    expect(btn(c, 'Chờ duyệt (0)')).toBeFalsy();
+  });
+});
+
 describe('ArticlesCard: danh sách và hai bảng', () => {
   it('mỗi bài có nhãn trạng thái Nháp / Chờ duyệt / Đang đăng; bảng Chủ đề liệt kê chủ đề kèm bật/tắt', async () => {
     const c = await mount();

@@ -25,6 +25,7 @@ import {
 import { fetchProductsBySlugs } from '@tubutree/app-core/api/catalog';
 import { productTokenSlugs } from '@tubutree/app-core/content/article-product-tokens';
 import { hideBrokenImage } from '@tubutree/app-core/image-fallback';
+import { invalidateInbox } from '@/lib/admin-client';
 import { actionErrorText, loadErrorText } from '@/lib/admin-error-text';
 import { ApiError } from '@/lib/client-api';
 import { coreHttp } from '@/lib/core-http';
@@ -146,9 +147,12 @@ const isStaleConflict = (e: unknown): boolean => e instanceof ApiError && e.stat
 export function ArticlesCard({
   role,
   openId = null,
+  initialReviewOnly = false,
   onDirtyChange,
 }: {
   role: Role;
+  /** Mở từ thẻ "Bài Cẩm nang chờ duyệt" ở Hôm nay: danh sách lọc sẵn bài chờ duyệt. */
+  initialReviewOnly?: boolean;
   /** Mở thẳng bài này trong màn soạn (từ tab Sức khoẻ hoặc tab Ý tưởng). */
   openId?: string | null;
   /** Báo cho trang chứa biết form có chữ chưa lưu, để trang hỏi trước khi gỡ thẻ này. */
@@ -159,6 +163,8 @@ export function ArticlesCard({
   const [editing, setEditing] = useState<string | null>(openId);
   const [notice, setNotice] = useState<AdminMsg | null>(null);
   const list = useQuery({ queryKey: ARTICLES_KEY, queryFn: listAdminArticles });
+  const [reviewOnly, setReviewOnly] = useState(initialReviewOnly);
+  const inReview = (list.data ?? []).filter((a) => a.status === 'IN_REVIEW');
   // Giờ hẹn đang chọn ở bài mới: lưu lần đầu xong form dựng lại theo mã bài, mất giờ này thì nút "Hẹn giờ đăng" thành "Đăng" và bài lên ngay.
   const [keptWhen, setKeptWhen] = useState('');
   const open = (id: string | null, msg: AdminMsg | null = null, when = '') => {
@@ -202,6 +208,11 @@ export function ArticlesCard({
             </button>
           </div>
           <SeoDraftPanel onDone={(r) => open(r.article.id, { ok: true, text: seoDoneText(r) })} />
+          {list.isSuccess && (reviewOnly || inReview.length > 0) && (
+            <button type="button" aria-pressed={reviewOnly} className={`mt-3 ${chipClass(reviewOnly)}`} onClick={() => setReviewOnly((v) => !v)}>
+              Chờ duyệt ({inReview.length})
+            </button>
+          )}
           <div className="mt-3">
             {list.isPending ? (
               <ListSkeleton label="Đang tải danh sách bài" />
@@ -209,9 +220,11 @@ export function ArticlesCard({
               <LoadError message={loadErrorText(list.error)} onRetry={() => list.refetch()} retrying={list.isFetching} />
             ) : list.data.length === 0 ? (
               <p className="text-sm text-stone-600">Chưa có bài nào. Bấm &quot;Viết bài mới&quot; để bắt đầu.</p>
+            ) : reviewOnly && inReview.length === 0 ? (
+              <p className="text-sm text-stone-600">Không còn bài nào chờ duyệt.</p>
             ) : (
               <ul className="divide-y divide-stone-100">
-                {list.data.map((a) => (
+                {(reviewOnly ? inReview : list.data).map((a) => (
                   <li key={a.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
                     <div className="min-w-0 flex-1">
                       <p className="break-words text-sm font-medium text-stone-900">{a.title}</p>
@@ -582,6 +595,7 @@ function ArticleEditor({
       qc.setQueryData([...ARTICLES_KEY, a.id], a);
       void qc.invalidateQueries({ queryKey: ARTICLES_KEY, exact: true });
       void qc.invalidateQueries({ queryKey: TOPICS_KEY });
+      void invalidateInbox(qc);
       if (!id) onCreated(a.id, when);
     },
     onError: (e) => {

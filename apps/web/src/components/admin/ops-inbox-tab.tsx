@@ -1,9 +1,10 @@
 'use client';
 
 import { useState, type ReactNode } from 'react';
+import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import { AlertTriangle, ChevronRight, CircleCheck } from 'lucide-react';
-import { getOpsHealth, getRetentionDaily, getTodaySummary, type AdminPayoutStatus, type DealerRewardClaimStatus, type InboxKey, type OpsInbox, type TodaySummary } from '@/lib/admin-client';
+import { getOpsHealth, getRetentionDaily, getTodaySummary, type AdminPayoutStatus, type DealerRewardClaimStatus, type GuideInboxKey, type InboxKey, type OpsInbox, type TodaySummary } from '@/lib/admin-client';
 import { formatVnd } from '@/lib/shop-client';
 import { summarizeNs1 } from './ns1-card';
 import { formatDateTime } from '@/lib/format-date';
@@ -58,7 +59,17 @@ export const INBOX_LABELS: Record<InboxKey, { title: string; hint: string }> = {
   productsMissingImage: { title: 'Sản phẩm đang bán thiếu ảnh', hint: 'Khách không thấy hình, khó chốt đơn' },
   productsUncategorized: { title: 'Sản phẩm đang bán chưa có danh mục', hint: 'Mini App chỉ xếp được sản phẩm vào mục khi đã có danh mục' },
   externalPoints: { title: 'Tích điểm đơn sàn cần xử lý', hint: 'Yêu cầu và ảnh đơn cần duyệt, mã chưa ghép được đơn, đơn đã cộng điểm bị hoàn một phần hoặc đã đóng' },
+  partnerPushFailed: { title: 'Đơn đối tác đẩy lỗi', hint: 'Đơn gửi sang ERP Chợ Deli bị lỗi hoặc chưa rõ kết quả' },
+  articlesInReview: { title: 'Bài Cẩm nang chờ duyệt', hint: 'Đã gửi duyệt, chờ quản trị viên đọc và đăng' },
+  articleCommentsPending: { title: 'Bình luận Cẩm nang chờ duyệt', hint: 'Đang chờ người duyệt xem' },
 };
+
+const GUIDE_HREF: Record<GuideInboxKey, string> = {
+  articlesInReview: '/admin/cam-nang?xem=bai-cho-duyet',
+  articleCommentsPending: '/admin/cam-nang?xem=binh-luan-cho-duyet',
+};
+const isGuideKey = (k: InboxKey): k is GuideInboxKey => k in GUIDE_HREF;
+export type TabInboxKey = Exclude<InboxKey, GuideInboxKey>;
 
 /** Hai thẻ lệnh rút cũ cùng mở tab "Thuế TNCN hoa hồng": mỗi thẻ phải mở đúng hàng nó đếm, ADMIN mặc định đứng ở hàng chờ duyệt. */
 const PAYOUT_FILTER: Partial<Record<InboxKey, AdminPayoutStatus>> = { payouts: 'REQUESTED', payoutsToPay: 'APPROVED' };
@@ -82,6 +93,7 @@ const INBOX_TAB: Partial<Record<InboxKey, string>> = {
   wasteToCount: 'waste', wasteUnmatched: 'waste', wasteBlockedPending: 'waste', wastePointsPending: 'waste', wastePerksPending: 'waste',
   wasteTransitOverdue: 'waste', wasteGiftOverdue: 'waste', wasteOrderMismatch: 'waste',
   storefrontsPending: 'storefronts', productsMissingImage: 'productCategories', productsUncategorized: 'productCategories', accountDeletionPending: 'users', shiftsPending: 'shiftApproval',
+  partnerPushFailed: 'opsHealth', articlesInReview: 'guide', articleCommentsPending: 'guide',
 };
 
 const QUALITY_KEYS: ReadonlySet<InboxKey> = new Set<InboxKey>(['productsMissingImage', 'productsUncategorized']);
@@ -135,8 +147,8 @@ function HealthNotice({ onOpen }: { onOpen: () => void }) {
 }
 
 /** Trang chủ quản trị "Hôm nay": số bán hàng trong ngày và thẻ điều phối (chỉ ADMIN), rồi các việc đang chờ; hàng đợi rỗng gom một dòng. */
-export function OpsInboxTab({ onOpen: openTab, onOpenStat, onOpenHealth, onOpenQuick, isAdmin = false }: { onOpen: (key: InboxKey) => void; onOpenStat?: (stat: TodayStatKey) => void; onOpenHealth?: () => void; onOpenQuick?: (target: QuickEntryTarget) => void; isAdmin?: boolean }) {
-  const onOpen = (key: InboxKey) => {
+export function OpsInboxTab({ onOpen: openTab, onOpenStat, onOpenHealth, onOpenQuick, isAdmin = false }: { onOpen: (key: TabInboxKey) => void; onOpenStat?: (stat: TodayStatKey) => void; onOpenHealth?: () => void; onOpenQuick?: (target: QuickEntryTarget) => void; isAdmin?: boolean }) {
+  const onOpen = (key: TabInboxKey) => {
     seedPayoutFilter(PAYOUT_FILTER[key] ?? null);
     seedDealerClaimFilter(CLAIM_FILTER[key] ?? null);
     openTab(key);
@@ -199,13 +211,9 @@ export function OpsInboxTab({ onOpen: openTab, onOpenStat, onOpenHealth, onOpenQ
             <ul className="mt-2 flex flex-wrap gap-2">
               {done.map((i) => (
                 <li key={i.key}>
-                  <button
-                    type="button"
-                    onClick={() => onOpen(i.key)}
-                    className="min-h-[44px] rounded-full bg-stone-100 px-3 py-1 text-xs text-stone-600 hover:bg-stone-200 sm:min-h-[32px]"
-                  >
+                  <InboxOpen k={i.key} onOpen={onOpen} className="inline-flex min-h-[44px] items-center rounded-full bg-stone-100 px-3 py-1 text-xs text-stone-600 hover:bg-stone-200 sm:min-h-[32px]">
                     {INBOX_LABELS[i.key].title}
-                  </button>
+                  </InboxOpen>
                 </li>
               ))}
             </ul>
@@ -329,15 +337,15 @@ function InboxCard({
   count: number;
   hoursLeft?: number;
   oldestAgeHours?: number;
-  onOpen: (key: InboxKey) => void;
+  onOpen: (key: TabInboxKey) => void;
 }) {
   const l = INBOX_LABELS[k];
   const urgent = hoursLeft !== undefined;
   return (
-    <button
-      type="button"
-      data-inbox={k}
-      onClick={() => onOpen(k)}
+    <InboxOpen
+      k={k}
+      card
+      onOpen={onOpen}
       className="flex min-h-[44px] w-full items-center gap-3 rounded-card border border-warning-fg bg-stone-0 p-4 text-left shadow-card hover:bg-warning-bg"
     >
       <span className="min-w-[3ch] text-2xl font-bold text-warning-fg">{count}</span>
@@ -352,6 +360,22 @@ function InboxCard({
         {oldestAgeHours !== undefined && <span className="mt-0.5 block text-xs text-stone-600">Cũ nhất: {ageLabel(oldestAgeHours)}</span>}
       </span>
       <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0 text-stone-500" />
+    </InboxOpen>
+  );
+}
+
+/** Hàng đợi có trang riêng là link (mở tab mới, chép địa chỉ được); hàng đợi nằm trong trang quản trị là nút đổi tab. */
+function InboxOpen({ k, card = false, onOpen, className, children }: { k: InboxKey; card?: boolean; onOpen: (key: TabInboxKey) => void; className: string; children: ReactNode }) {
+  const mark = card ? { 'data-inbox': k } : {};
+  if (isGuideKey(k))
+    return (
+      <Link href={GUIDE_HREF[k]} className={className} {...mark}>
+        {children}
+      </Link>
+    );
+  return (
+    <button type="button" onClick={() => onOpen(k)} className={className} {...mark}>
+      {children}
     </button>
   );
 }

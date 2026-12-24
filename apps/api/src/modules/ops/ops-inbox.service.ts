@@ -24,6 +24,7 @@ import { FLASH_HOLD_BANK_TRANSFER_GRACE_MS, readDealerPendingPaymentTtlHours, re
 import { isStorefrontApprovalRequired, STOREFRONT_PENDING_APPROVAL_WHERE } from '../storefront/storefront-config';
 import { SystemConfigService } from '../system-config/system-config.service';
 import { externalPointsAttentionParts } from '../external-points/external-points-attention';
+import { ChodeliPartnerFailedOrders } from '../integrations/chodeli/chodeli-partner-failed-orders';
 import { bridgeIsDown, unforwardedWhere } from '../support-chat/support-chat-health';
 import { CHAT_ENABLED_KEY } from '../support-chat/support-chat.config';
 import {
@@ -79,7 +80,10 @@ export type InboxKey =
   | 'shiftsPending'
   | 'communityReports'
   | 'productsMissingImage'
-  | 'productsUncategorized';
+  | 'productsUncategorized'
+  | 'partnerPushFailed'
+  | 'articlesInReview'
+  | 'articleCommentsPending';
 
 /** Ai thấy việc này ngoài ADMIN: nhóm việc của nhân viên, hoặc 'STAFF' = mọi nhân viên (route vốn mở cho STAFF). */
 type Audience = readonly StaffPermission[] | 'STAFF' | 'ADMIN';
@@ -136,6 +140,8 @@ export class OpsInboxService {
     @Optional() private readonly config?: SystemConfigService,
     // Optional: chỉ để biết cầu nối Zalo đã cấu hình chưa (zaloBridgeDown); thiếu thì coi như chưa.
     @Optional() private readonly env?: ConfigService<Env, true>,
+    // Optional: chỉ để đếm đơn đối tác đẩy lỗi (partnerPushFailed); thiếu thì 0.
+    @Optional() private readonly partnerFailed?: ChodeliPartnerFailedOrders,
   ) {}
 
   // Khoá = tập hộp người xem được thấy (không phải tên vai trò): hai người cùng nhóm quyền dùng chung, khác nhóm thì tách, nên
@@ -181,6 +187,8 @@ export class OpsInboxService {
     // Một lượt truy vấn cho cả số tổng lẫn các phần của thẻ điểm đơn sàn.
     let externalCache: ReturnType<typeof externalPointsAttentionParts> | undefined;
     const externalParts = () => (externalCache ??= externalPointsAttentionParts(p, now));
+    let partnerCache: ReturnType<ChodeliPartnerFailedOrders['summary']> | undefined;
+    const partnerFailed = () => (partnerCache ??= this.partnerFailed?.summary() ?? Promise.resolve({ count: 0, oldestAt: null }));
     return [
       { key: 'pancakeAttention', audience: ['KHO'], count: () => p.order.count({ where: { pancakeAttentionAt: { not: null } } }) },
       { key: 'pancakeUnsynced', audience: ['KHO'], count: () => p.order.count({ where: pancakeUnsyncedWhere(now) }) },
@@ -316,6 +324,21 @@ export class OpsInboxService {
       { key: 'wasteTransitOverdue', audience: 'ADMIN', count: async () => p.wasteRequest.count({ where: wasteTransitOverdueWhere(now, await this.transitReviewDays()) }) },
       { key: 'wasteGiftOverdue', audience: 'ADMIN', count: () => p.wasteGiftRedemption.count({ where: wasteGiftOverdueWhere(now) }) },
       { key: 'wasteOrderMismatch', audience: 'ADMIN', count: () => p.wasteRequest.count({ where: wasteOrderMismatchWhere() }) },
+      // Đơn gửi ERP Chợ Deli hỏng hoặc chưa rõ kết quả: cùng nguồn với thẻ "Đơn ERP bị từ chối" ở Sức khoẻ hệ thống (chỉ ADMIN mở được).
+      { key: 'partnerPushFailed', audience: 'ADMIN', count: async () => (await partnerFailed()).count, oldest: async () => (await partnerFailed()).oldestAt },
+      // Cẩm nang: MARKETING gửi duyệt, chỉ ADMIN đăng được nên chỉ ADMIN thấy bài chờ; bình luận thì cả hai cùng duyệt.
+      {
+        key: 'articlesInReview',
+        audience: 'ADMIN',
+        count: () => p.article.count({ where: { status: 'IN_REVIEW' } }),
+        oldest: async () => (await p.article.findFirst({ where: { status: 'IN_REVIEW' }, orderBy: { updatedAt: 'asc' }, select: { updatedAt: true } }))?.updatedAt,
+      },
+      {
+        key: 'articleCommentsPending',
+        audience: ['MARKETING'],
+        count: () => p.articleComment.count({ where: { status: 'PENDING' } }),
+        oldest: async () => (await p.articleComment.findFirst({ where: { status: 'PENDING' }, orderBy: { createdAt: 'asc' }, select: { createdAt: true } }))?.createdAt,
+      },
     ];
   }
 
