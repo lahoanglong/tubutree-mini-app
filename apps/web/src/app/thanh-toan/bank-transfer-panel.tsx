@@ -10,7 +10,7 @@ import { getBankQr, formatVnd, type BankQrDTO, type OrderDTO } from '@/lib/shop-
 import { CopyButton } from '@/components/copy-button';
 import { ui } from '@/lib/guest-ui';
 import { formatDateTime } from '@/lib/format-date';
-import { BANK_DEADLINE_LEAD, BANK_DEADLINE_TAIL, BANK_QR_HINT, BANK_QR_LOAD_FAILED, BANK_QR_SAVED, BANK_QR_SAVE_FAILED } from '@tubutree/app-core/bank-payment-copy';
+import { BANK_DEADLINE_EXPIRED, BANK_DEADLINE_LEAD, BANK_DEADLINE_TAIL, BANK_QR_HINT, BANK_QR_LOAD_FAILED, BANK_QR_SAVED, BANK_QR_SAVE_FAILED } from '@tubutree/app-core/bank-payment-copy';
 import type { SaveImageResult } from '@tubutree/app-core/bridge';
 import { platformBridge } from '@/lib/platform-bridge';
 import { StickyActionBar } from '@/components/sticky-action-bar';
@@ -43,7 +43,6 @@ const sessionExpiredText = (e: ApiError) =>
 /** Nút dò tay sau khi khách chuyển xong: nói rõ bấm là kiểm ngay, không phải chờ nhịp dò nền. */
 export const CHECK_LABEL = 'Tôi đã chuyển khoản — Kiểm tra ngay';
 
-const EXPIRED_MESSAGE = 'Đơn đã quá hạn chuyển khoản. Nếu bạn đã chuyển tiền, Tubu sẽ hoàn lại cho bạn.';
 // 503 kèm lý do (vd. chưa cấu hình tài khoản nhận tiền): lý do ấy là thứ khách cần đọc, như Mini App; lỗi khác theo loadErrorText.
 const errorMessage = (e: unknown) =>
   (e instanceof ApiError && e.status === 503 && isBusinessMessage(e.message)) || e instanceof NetworkError ? (e as Error).message : loadErrorText(e);
@@ -123,7 +122,7 @@ export function BankTransferPanel({
     if (paid) onPaid?.();
   }, [paid, onPaid]);
 
-  const closedMessage = paid ? null : isFinalRejection(error) ? errorMessage(error) : remaining.expired ? EXPIRED_MESSAGE : null;
+  const closedMessage = paid ? null : isFinalRejection(error) ? errorMessage(error) : remaining.expired ? BANK_DEADLINE_EXPIRED : null;
   const panelState: BankPanelState = isLoading ? 'loading' : paid ? 'paid' : closedMessage ? 'closed' : data ? 'ready' : 'error';
   useEffect(() => {
     if (isBankTransfer) onState?.(panelState);

@@ -10,7 +10,7 @@ import type { BankDetails } from './refund-destination';
 import { formatVnd, maskedBank } from './refund-destination';
 import { ATTENTION_UNDERPAID, clearPancakeAttention, overwriteAttentionKeepingMoneyCheck } from '../integrations/pancake/pancake-attention';
 import { beforeHandover, switchedFromTransfer } from './cod-switch';
-import { isLiveGuestOwner } from '../checkout/guest/guest-track-link';
+import { guestOwnerCannotLogin } from '../checkout/guest/guest-track-link';
 
 /** Phần của NotificationsService cần ở đây (khai báo cấu trúc: hàm tự do không kéo DI/vòng module). */
 export interface RefundNotifier {
@@ -256,7 +256,7 @@ async function destinationTask(ctx: { prisma: Pick<PrismaClient, 'user'> }, orde
   if (!order.guestPhone || !order.userId) return selfChoice;
   const mustCall = await ctx.prisma.user
     .findUnique({ where: { id: order.userId }, select: { phone: true, zaloId: true, mergedIntoId: true } })
-    .then(isLiveGuestOwner, () => true);
+    .then(guestOwnerCannotLogin, () => true);
   return mustCall ? 'phải gọi khách hỏi tài khoản nhận' : selfChoice;
 }
 

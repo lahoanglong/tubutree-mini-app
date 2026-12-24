@@ -46,7 +46,7 @@ export interface GuestOrderTrackDTO {
   shippingCode?: string | null;
   /** Trạng thái khoản hoàn, không kèm số tiền (người mở trang chưa đăng nhập). Null: không có khoản hoàn nào. API cũ không trả. */
   refundStatus?: GuestRefundStatus | null;
-  /** Hạn chuyển khoản (ISO), cùng mốc với trang QR. Null: đơn không chờ tiền. API cũ không trả. */
+  /** Hạn chuyển khoản (ISO) của đơn đối tác trả trước, cùng mốc với trang QR. Null: đơn khác, hoặc không chờ tiền. API cũ không trả. */
   paymentDeadline?: string | null;
 }
 

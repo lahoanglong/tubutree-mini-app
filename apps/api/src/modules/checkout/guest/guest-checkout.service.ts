@@ -21,12 +21,13 @@ import { OrderCodSwitchService } from '../../orders/order-cod-switch.service';
 import { MssOrderEventRecorder } from '../../integrations/mss/mss-order-event.recorder';
 import { guestTrackExtras } from './guest-track-extras';
 import { guestRefundStatus } from './guest-refund-status';
+import { isPartnerPrepaid } from '../../orders/partner-prepaid';
 import { pendingPaymentDeadline } from '../../orders/pending-payment-ttl';
 import { zoneHcmHintOf } from '../zone-delivery-rules';
 import { orderZaloFriendCard } from '../../integrations/mss/order-zalo-friend-card';
 import { codSwitchEligible } from '../../orders/cod-switch';
 import type { GuestAddressDto, GuestLineDto, GuestLookupDto, GuestPlaceOrderDto, GuestQuoteDto } from './dto/guest-checkout.dto';
-import { isLiveGuestOwner, signGuestLookupKey, verifyGuestLookupKey } from './guest-track-link';
+import { guestOwnerCannotLogin, isLiveGuestOwner, signGuestLookupKey, verifyGuestLookupKey } from './guest-track-link';
 import { firstStatusTimes } from '../../orders/order-status-times';
 import {
   GUEST_CLOSED_STATUSES,
@@ -420,8 +421,11 @@ export class GuestCheckoutService {
 
   /** Đơn vãng lai đã rời tay khách vãng lai (kiểm theo chiều ngược, xem `isLiveGuestOwner`): chỉ chủ còn sống mới tra được bằng mã + SĐT. */
   private async claimedByAccount(userId: string): Promise<boolean> {
-    const owner = await this.prisma.user.findUnique({ where: { id: userId }, select: { phone: true, zaloId: true, mergedIntoId: true } });
-    return !isLiveGuestOwner(owner);
+    return !isLiveGuestOwner(await this.ownerOf(userId));
+  }
+
+  private ownerOf(userId: string) {
+    return this.prisma.user.findUnique({ where: { id: userId }, select: { phone: true, zaloId: true, mergedIntoId: true } });
   }
 
   /** Đơn đã xong (giao, huỷ, hoàn) quá GUEST_TRACK_TTL_DAYS thì 404 như sai mã (cùng câu với nơi gọi). */
@@ -466,7 +470,7 @@ export class GuestCheckoutService {
       readGuestCheckoutSettings(this.config).then((settings) => codSwitchEligible(this.prisma, order, settings.codMax)),
       orderZaloFriendCard(this.prisma, this.mssEvents?.gate(), order, 'order'),
       this.refundStatusOf(order),
-      pendingPaymentDeadline(order, this.config),
+      isPartnerPrepaid(order) ? pendingPaymentDeadline(order, this.config) : null,
     ]);
     return {
       code: order.code,
@@ -505,7 +509,7 @@ export class GuestCheckoutService {
 
   private async refundStatusOf(order: { id: string; userId: string }) {
     const rows = await this.prisma.orderCustomerRefund.findMany({ where: { orderId: order.id }, select: { method: true, status: true, bankAccountNo: true } });
-    return rows.length === 0 ? null : guestRefundStatus(rows, !(await this.claimedByAccount(order.userId)));
+    return rows.length === 0 ? null : guestRefundStatus(rows, guestOwnerCannotLogin(await this.ownerOf(order.userId)));
   }
 
   /**

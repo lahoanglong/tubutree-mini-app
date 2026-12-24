@@ -137,6 +137,18 @@ describe('/don/[code] theo dõi đơn không đăng nhập', () => {
     expect((await mount()).container.querySelector('[data-testid="guest-order-deadline"]')).toBeNull();
   });
 
+  it('quá hạn chuyển khoản mà đơn chưa huỷ: không mời mở mã QR nữa, nói tiền đã chuyển sẽ được hoàn', async () => {
+    const waiting = { ...ORDER, status: 'PENDING_PAYMENT', paymentMethod: 'BANK_TRANSFER' };
+    m.track.mockResolvedValue({ ...waiting, paymentDeadline: new Date(Date.now() - 60_000).toISOString() });
+    const c = (await mount()).container;
+    expect(c.querySelector('[data-testid="guest-order-deadline"]')!.textContent).toBe('Đơn đã quá hạn chuyển khoản. Nếu bạn đã chuyển tiền, Tubu sẽ hoàn lại cho bạn.');
+    expect(c.textContent).not.toContain('Mở mã QR chuyển khoản');
+    mounted.forEach((x) => x.unmount());
+    mounted = [];
+    m.track.mockResolvedValue({ ...waiting, paymentDeadline: null });
+    expect((await mount()).container.textContent).toContain('Mở mã QR chuyển khoản');
+  });
+
   it('metadata: noindex và no-referrer ở chính layout của app/don', () => {
     expect(metadata.robots).toEqual({ index: false, follow: false });
     expect(metadata.referrer).toBe('no-referrer');

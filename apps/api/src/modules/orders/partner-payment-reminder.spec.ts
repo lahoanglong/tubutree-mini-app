@@ -52,6 +52,14 @@ describe('PendingPaymentExpiryCron: nhắc đơn hoa chuyển khoản trước',
     expect(await make([flower('GAP', 16, 14)]).cron.remindBeforeExpiry(NOW)).toBe(1);
   });
 
+  it('MSS đã gửi tin đặt đơn như bạn bè: vẫn nhắc, vì MSS không biết hạn vài giờ của đơn hoa', async () => {
+    const { cron, findMany } = make([]);
+    await cron.remindBeforeExpiry(NOW);
+    const wheres = findMany.mock.calls.map((c) => c[0].where);
+    expect(wheres.find((w) => w.fulfiller === 'MERCHANT')).not.toHaveProperty('mssOrderEvents');
+    expect(wheres.find((w) => w.fulfiller !== 'MERCHANT')).toHaveProperty('mssOrderEvents');
+  });
+
   it('chỉ nhắc một lần', async () => {
     const { cron, notifications } = make([flower('HOA1', 300, 30)], ['pay_remind:HOA1']);
     expect(await cron.remindBeforeExpiry(NOW)).toBe(0);

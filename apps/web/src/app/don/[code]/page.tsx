@@ -6,7 +6,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { Check, Copy } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { GuestRefundStatus } from '@tubutree/shared-types';
-import { BANK_DEADLINE_LEAD, BANK_DEADLINE_TAIL, COD_SWITCH_DONE } from '@tubutree/app-core/bank-payment-copy';
+import { BANK_DEADLINE_EXPIRED, BANK_DEADLINE_LEAD, BANK_DEADLINE_TAIL, COD_SWITCH_DONE } from '@tubutree/app-core/bank-payment-copy';
 import { orderDeliveryEtaLabel } from '@tubutree/app-core/shipping-eta';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { CodSwitchAction } from '@/components/orders/cod-switch-action';
@@ -158,12 +158,7 @@ export default function GuestOrderPage() {
           <div className="mt-3">
             <OrderTimelineTracker steps={steps} layout="journey" />
           </div>
-          {awaitingTransfer && o.paymentDeadline && <TransferDeadline deadline={o.paymentDeadline} />}
-          {awaitingTransfer && key && (
-            <Link href={guestBankHref(o.code, key)} className={`mt-3 w-full ${ui.btnPrimary}`}>
-              Mở mã QR chuyển khoản
-            </Link>
-          )}
+          {awaitingTransfer && key && <TransferCta href={guestBankHref(o.code, key)} deadline={o.paymentDeadline ?? null} />}
           {o.codSwitchable && !codSwitched && (
             <CodSwitchAction
               total={o.total}
@@ -284,14 +279,31 @@ export default function GuestOrderPage() {
   );
 }
 
-/** Hạn chuyển khoản cạnh nút mở mã QR: khách vãng lai không có tin nhắc trong app nên phải thấy hạn ngay ở trang đơn. */
-function TransferDeadline({ deadline }: { deadline: string }) {
+/**
+ * Nút mở mã QR, kèm hạn nếu đơn có hạn vài giờ (đơn hoa): khách vãng lai không có tin nhắc trong app nên phải thấy hạn ngay ở trang đơn. Quá hạn thì
+ * chỉ còn câu báo, như trang mã QR.
+ */
+function TransferCta({ href, deadline }: { href: string; deadline: string | null }) {
   const remaining = useRemaining(deadline);
+  if (remaining.expired) {
+    return (
+      <p data-testid="guest-order-deadline" className="mt-3 text-sm font-medium text-danger-fg">
+        {BANK_DEADLINE_EXPIRED}
+      </p>
+    );
+  }
   return (
-    <p data-testid="guest-order-deadline" className="mt-3 text-sm text-[color:var(--color-text-secondary)]">
-      {BANK_DEADLINE_LEAD} <b className="tabular-nums">{formatDateTime(deadline)}</b> {BANK_DEADLINE_TAIL}{' '}
-      <span className={remaining.expired ? 'font-semibold text-danger-fg' : 'font-semibold text-[color:var(--color-text-primary)]'}>{remaining.text}</span>
-    </p>
+    <>
+      {deadline && (
+        <p data-testid="guest-order-deadline" className="mt-3 text-sm text-[color:var(--color-text-secondary)]">
+          {BANK_DEADLINE_LEAD} <b className="tabular-nums">{formatDateTime(deadline)}</b> {BANK_DEADLINE_TAIL}{' '}
+          <span className="font-semibold text-[color:var(--color-text-primary)]">{remaining.text}</span>
+        </p>
+      )}
+      <Link href={href} className={`mt-3 w-full ${ui.btnPrimary}`}>
+        Mở mã QR chuyển khoản
+      </Link>
+    </>
   );
 }
 

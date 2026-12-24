@@ -268,16 +268,21 @@ export class PendingPaymentExpiryCron {
       paymentUnlinkedAt: null,
       guestTokenHash: null,
       OR: [{ pancakePaidReported: null }, { pancakePaidReported: 0 }],
-      // MSS đang giữ hoặc đã gửi tin đặt đơn như bạn bè: luồng nhắc của MSS lo phần nhắc, Tubu không gửi tin thứ hai cho cùng đơn.
-      mssOrderEvents: { none: MSS_CREATED_COVERS_PAYMENT_REMINDER_WHERE },
     } satisfies Prisma.OrderWhereInput;
     const regular = await this.prisma.order.findMany({
-      // Đơn Giờ vàng có hạn giữ ngắn riêng (lượt flash-hold huỷ trong vài chục phút): tin nhắc theo hạn 24 giờ sẽ ghi sai hạn.
-      where: { ...waiting, paymentHoldUntil: null, createdAt: { gt: expiredBefore, lte: remindFrom } },
+      where: {
+        ...waiting,
+        // Đơn Giờ vàng có hạn giữ ngắn riêng (lượt flash-hold huỷ trong vài chục phút): tin nhắc theo hạn 24 giờ sẽ ghi sai hạn.
+        paymentHoldUntil: null,
+        createdAt: { gt: expiredBefore, lte: remindFrom },
+        // MSS đang giữ hoặc đã gửi tin đặt đơn như bạn bè: luồng nhắc của MSS lo phần nhắc, Tubu không gửi tin thứ hai cho cùng đơn.
+        mssOrderEvents: { none: MSS_CREATED_COVERS_PAYMENT_REMINDER_WHERE },
+      },
       select: { userId: true, code: true, total: true, createdAt: true },
       orderBy: { createdAt: 'asc' },
       take: REMINDER_BATCH_SIZE,
     });
+    // Đơn hoa: sự kiện gửi MSS không có hạn trả và MSS nhắc theo mốc nhiều giờ, thường sau khi đơn đã huỷ. Tubu luôn tự nhắc.
     const partner = await this.prisma.order.findMany({
       where: { ...waiting, fulfiller: 'MERCHANT', paymentHoldUntil: { gt: now, lte: new Date(now.getTime() + PARTNER_REMINDER_LEAD_MINUTES * 60_000) } },
       select: { userId: true, code: true, total: true, createdAt: true, paymentHoldUntil: true },

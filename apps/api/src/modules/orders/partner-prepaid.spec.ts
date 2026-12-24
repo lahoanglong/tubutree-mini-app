@@ -31,10 +31,15 @@ describe('partnerAutoCancelAt: lúc hệ thống tự huỷ đơn đối tác ch
     }
   });
 
+  it('Pancake báo đã trả mà chưa gắn đúng đơn: chỉ hoãn 48 giờ kể từ khoản đầu, hết hoãn cron vẫn huỷ', () => {
+    const later = new Date('2026-12-24T03:00:00.000Z');
+    expect(partnerAutoCancelAt(order({ paymentUnlinkedAt: later, paymentUnlinkedFirstAt: T0 }), 24)?.toISOString()).toBe('2026-12-26T01:00:00.000Z');
+    expect(partnerAutoCancelAt(order({ paymentUnlinkedAt: later, paymentUnlinkedFirstAt: null }), 24)?.toISOString()).toBe('2026-12-26T03:00:00.000Z');
+  });
+
   it('đơn hệ thống không tự huỷ, đã trả, hay không phải đơn đối tác trả trước: không có mốc', () => {
     for (const over of [
       { autoCancelBlockedAt: T0 },
-      { paymentUnlinkedAt: T0 },
       { paymentStatus: 'PAID' },
       { status: 'CANCELLED' },
       { fulfiller: 'TUBU' },

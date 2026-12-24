@@ -11,7 +11,7 @@ import { ATTENTION_COD_RETURN_UNVERIFIED, ATTENTION_PARTIAL_RETURN_HELD_REASONS,
 import { formatVnDateTime } from '../../common/vn-time';
 import { maskPhone } from '../../common/mask-pii';
 import { toLocalPhone } from '../../common/phone';
-import { isLiveGuestOwner } from '../checkout/guest/guest-track-link';
+import { guestOwnerCannotLogin } from '../checkout/guest/guest-track-link';
 import { findSearchUserIds, normalizeAdminOrderSearch, orderCodeVariants, userPhoneClauses } from '../admin/admin-order-filter';
 
 /** Khoản khách thấy ở chi tiết đơn (không lộ cột nội bộ như completedBy). */
@@ -181,7 +181,7 @@ export class CustomerRefundsService {
     const owners = ownerIds.length
       ? await this.prisma.user.findMany({ where: { id: { in: ownerIds } }, select: { id: true, phone: true, zaloId: true, mergedIntoId: true } })
       : [];
-    const guests = new Set(owners.filter(isLiveGuestOwner).map((u) => u.id));
+    const guests = new Set(owners.filter(guestOwnerCannotLogin).map((u) => u.id));
     return new Set(waiting.filter((r) => r.userId === null || guests.has(r.userId)).map((r) => r.id));
   }
 

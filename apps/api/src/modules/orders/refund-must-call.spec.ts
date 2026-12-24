@@ -6,6 +6,7 @@ const CALL = 'phải gọi khách hỏi tài khoản nhận';
 const CHOOSE = 'chờ khách chọn nơi nhận';
 const LIVE_GUEST = { phone: null, zaloId: 'guest_abc', mergedIntoId: null };
 const CLAIMED = { phone: '0912345678', zaloId: 'z1', mergedIntoId: null };
+const DELETED = { phone: null, zaloId: null, mergedIntoId: null };
 
 describe('tin báo quản trị: khách tự chọn nơi nhận hay nhân viên phải gọi khách', () => {
   function setup(owner: object | Error = LIVE_GUEST) {
@@ -53,6 +54,12 @@ describe('tin báo quản trị: khách tự chọn nơi nhận hay nhân viên 
     expect(message()).toContain(CHOOSE);
   });
 
+  it('đơn vãng lai đã về một tài khoản rồi tài khoản bị xoá: không ai tự chọn được nữa, phải gọi', async () => {
+    const { ctx, message } = setup(DELETED);
+    await announceBankRefund(ctx, cancelled('0987654321'));
+    expect(message()).toContain(CALL);
+  });
+
   it('khách đã báo tài khoản: vẫn là câu cần chuyển khoản', async () => {
     const { ctx, message } = setup();
     await announceBankRefund(ctx, { ...cancelled('0987654321'), bankName: 'VCB', bankAccountNo: '0099887766' });
@@ -85,6 +92,7 @@ describe('CustomerRefundsService.list: khoản phải gọi khách (mustCall)', 
     const rows = [
       { id: 'guest', userId: 'g', phone: '0987654321' },
       { id: 'claimed', userId: 'z', phone: '0987654321' },
+      { id: 'deleted', userId: 'd', phone: '0987654321' },
       { id: 'end', userId: null, phone: '0911222333', kind: 'END_CUSTOMER' },
       { id: 'member', userId: 'm', phone: null },
       { id: 'hasBank', userId: 'g', phone: '0987654321', bankAccountNo: '0099' },
@@ -94,6 +102,7 @@ describe('CustomerRefundsService.list: khoản phải gọi khách (mustCall)', 
     const owners = [
       { id: 'g', ...LIVE_GUEST },
       { id: 'z', ...CLAIMED },
+      { id: 'd', ...DELETED },
       { id: 'm', phone: null, zaloId: 'm1', mergedIntoId: null },
     ];
     const prisma = {
@@ -104,7 +113,7 @@ describe('CustomerRefundsService.list: khoản phải gọi khách (mustCall)', 
     };
     const res = await new CustomerRefundsService(prisma as never).list('OPEN', 1, 20);
     expect((res.data as unknown as { id: string; mustCall: boolean }[]).map((r) => [r.id, r.mustCall])).toEqual([
-      ['guest', true], ['claimed', false], ['end', true], ['member', false], ['hasBank', false], ['done', false], ['unverified', false],
+      ['guest', true], ['claimed', false], ['deleted', true], ['end', true], ['member', false], ['hasBank', false], ['done', false], ['unverified', false],
     ]);
   });
 });

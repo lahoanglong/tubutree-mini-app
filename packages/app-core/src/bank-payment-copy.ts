@@ -4,6 +4,8 @@ export const BANK_QR_HINT = 'Lưu mã QR, mở app ngân hàng quét từ ảnh,
 /** Câu hạn chuyển khoản trước khi quá hạn, ghép: LEAD + ngày giờ (in đậm) + TAIL. Không hứa hoàn tiền ở đây. */
 export const BANK_DEADLINE_LEAD = 'Chuyển khoản trước';
 export const BANK_DEADLINE_TAIL = '— quá hạn đơn sẽ tự huỷ.';
+/** Thay câu hạn và lối mở mã QR khi đã quá hạn. */
+export const BANK_DEADLINE_EXPIRED = 'Đơn đã quá hạn chuyển khoản. Nếu bạn đã chuyển tiền, Tubu sẽ hoàn lại cho bạn.';
 
 /** Thay chỗ ảnh QR khi ảnh không tải được (mạng yếu, dịch vụ VietQR chậm): khách vẫn chuyển khoản được bằng số tài khoản hiển thị bên dưới. */
 export const BANK_QR_LOAD_FAILED = 'Chưa tải được mã QR. Bạn chép số tài khoản bên dưới nhé.';
