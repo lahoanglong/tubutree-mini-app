@@ -724,10 +724,11 @@ export class CheckoutService {
     const giftSummary = giftSettings?.enabled ? await this.giftTrial!.summaryFor(userId, cart.items, { settings: giftSettings }) : null;
     const giftPick = resolveGiftTrial(giftSummary, dto.giftVariationId);
     const paymentMethod = computed.total === 0 ? 'COD' : dto.paymentMethod;
-    if (guest && paymentMethod === 'COD' && computed.total > guest.codMax) {
-      throw new BadRequestException({ statusCode: 400, error: 'Bad Request', code: GUEST_COD_OVER_MAX, message: guestCodOverMaxMessage(guest.codMax, paymentMethodBlockReason(computed.shipments, 'BANK_TRANSFER') === null) });
-    }
     const transferPartners = await transferPartnersOf(computed.shipments, { config: this.config, prisma: this.prisma });
+    if (guest && paymentMethod === 'COD' && computed.total > guest.codMax) {
+      const canTransfer = paymentMethodBlockReason(computed.shipments, 'BANK_TRANSFER', transferPartners) === null;
+      throw new BadRequestException({ statusCode: 400, error: 'Bad Request', code: GUEST_COD_OVER_MAX, message: guestCodOverMaxMessage(guest.codMax, canTransfer) });
+    }
     const blocked = paymentMethodBlockReason(computed.shipments, paymentMethod, transferPartners);
     if (blocked) {
       throw new BadRequestException({ statusCode: 400, error: 'Bad Request', code: PAYMENT_METHOD_NOT_ALLOWED, message: blocked });
@@ -1652,8 +1653,9 @@ export class CheckoutService {
     const terms = await this.shipmentTerms(groups, amounts.map((a) => a.subtotal), null, false, firstOrderFrom);
     const shipments = groups.map((g, i) => ({ fulfiller: g.fulfiller, total: amounts[i]!.goodsAfterAll + terms[i]!.shippingFee }));
     const blockedPaymentMethods: Record<string, string> = {};
+    const transferPartners = await transferPartnersOf(shipments, { config: this.config, prisma: this.prisma });
     for (const method of QUOTED_PAYMENT_METHODS) {
-      const reason = paymentMethodBlockReason(shipments, method);
+      const reason = paymentMethodBlockReason(shipments, method, transferPartners);
       if (reason) blockedPaymentMethods[method] = reason;
     }
     return {
