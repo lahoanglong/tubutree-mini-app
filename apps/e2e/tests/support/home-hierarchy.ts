@@ -54,7 +54,7 @@ export async function homeHierarchyProblems(
       if (cells.some((el) => el.dataset.pillar === 'recycle')) problems.push('Đổi rác còn là ô của hàng (phải là dòng riêng phía trên)');
       if (cells.some((el) => el.dataset.shortcut)) problems.push('lối tắt phụ lên hàng (phải nằm trong hộp Thêm)');
       const pillars = cells.map((el) => el.dataset.pillar ?? '');
-      const wantPillars = retail ? ['retail', 'garden', 'groupBuy', ''] : ['garden', 'groupBuy', 'subscription', ''];
+      const wantPillars = retail ? ['retail', 'garden', 'groupBuy', ''] : ['garden', 'groupBuy', 'rewards', ''];
       if (cells.length === 4 && pillars.join('|') !== wantPillars.join('|')) problems.push(`thứ tự ô: ${pillars.map((p) => p || 'Thêm').join(', ')} (cần ${wantPillars.map((p) => p || 'Thêm').join(', ')})`);
       if (problems.length || !recycleRow) return problems;
 

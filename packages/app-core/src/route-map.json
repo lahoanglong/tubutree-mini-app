@@ -106,7 +106,7 @@
       "id": "subscriptions-create-in-miniapp",
       "flag": ["packages/app-core/src/features.ts", "SUBSCRIPTIONS_IN_MINIAPP"],
       "missingOn": "miniapp",
-      "reason": "Đăng ký đặt định kỳ và Đặt kỳ này ngay tạo đơn có tiền mà không mở được Checkout SDK của Zalo, nên Mini App chỉ xem, sửa, tạm dừng và huỷ gói đã có. Web vẫn đăng ký như cũ."
+      "reason": "Đăng ký đặt định kỳ và Đặt kỳ này ngay tạo đơn có tiền mà không mở được Checkout SDK của Zalo, nên Mini App chỉ xem, sửa, tạm dừng và huỷ gói đã có ở tab Định kỳ của Đơn hàng. Trang Mua xoay vòng và mọi lối vào tới đó bị ẩn; link cũ /subscriptions về Trang chủ, khách có gói thì tới tab Định kỳ. Web vẫn đăng ký như cũ."
     },
     {
       "id": "guest-checkout-web-only",

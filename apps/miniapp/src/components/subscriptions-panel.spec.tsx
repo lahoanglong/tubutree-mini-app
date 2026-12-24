@@ -1381,6 +1381,18 @@ describe('SubscriptionsPanel: Mini App tắt đặt định kỳ (đơn của g�
     expect(screen.queryByRole('button', { name: 'Đặt kỳ này ngay' })).toBeNull();
   });
 
+  it('gói đã có vẫn huỷ được; không mời thêm gói để lên bậc giảm (Mini App không tạo gói được)', async () => {
+    mocks.getSubscriptions.mockResolvedValue([{ ...SUB, nextTier: { countNeeded: 2, discountPct: 0.15 } }]);
+    mocks.setSubscriptionStatus.mockResolvedValue({ ...SUB, status: 'CANCELLED' });
+    renderPanel();
+    await screen.findByTestId('subscription-cycle-actions');
+    expect(screen.queryByTestId('subscription-next-tier')).toBeNull();
+    expect(screen.queryByText(/Tự đặt lại món bạn hay dùng/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /^Huỷ/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Vẫn huỷ' }));
+    await waitFor(() => expect(mocks.setSubscriptionStatus).toHaveBeenCalledWith('s1', 'CANCELLED'));
+  });
+
   it('chưa có gói: không hỏi gợi ý, không mời đặt định kỳ', async () => {
     mocks.getSubscriptions.mockResolvedValue([]);
     renderPanel();
