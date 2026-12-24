@@ -707,6 +707,13 @@ describe('cổng đối tác — ô tiền giao hàng đọc dấu chấm VN (P-
 });
 
 describe('cổng đối tác — tab Đơn cần giao (D4)', () => {
+  it('dòng hạn nói tính từ lúc đơn được xác nhận, không phải lúc khách đặt (đơn COD Mini App chờ khách xác nhận trong Zalo)', async () => {
+    const root = await mount();
+    await openTab('Đơn cần giao');
+    expect(root.textContent).toContain('Hạn: xác nhận trong 24 giờ, gửi hàng trong 48 giờ kể từ lúc đơn được xác nhận.');
+    expect(root.textContent).not.toContain('kể từ lúc khách đặt');
+  });
+
   it('đủ người nhận, địa chỉ, tiền thu hộ; quá hạn hiện huy hiệu; nút theo bước gọi đúng API', async () => {
     const root = await mount();
     await openTab('Đơn cần giao');

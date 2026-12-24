@@ -21,6 +21,14 @@ describe('R55: sửa chữ tin khách theo review', () => {
     ['ORDER_CANCELLED', 'Đơn {{order_code}} đã huỷ.{{refund_note}}'],
     ['VOUCHER_EXPIRING', 'Mã giảm giá {{code}} của bạn sẽ hết hạn vào {{expires}}.'],
     ['ORDER_CONFIRMED', 'Tubu Tree đã nhận đơn {{order_code}}.{{payment_note}} Cảm ơn bạn đã mua sắm.'],
+    [
+      'ORDER_PAYMENT_REMINDER',
+      'Đơn {{order_code}} sẽ tự huỷ lúc {{deadline}} nếu Tubu Tree chưa nhận {{amount}}. Bạn mở đơn để thanh toán, hoặc đổi sang trả tiền khi nhận (COD) nếu đơn có nút đổi nhé.',
+    ],
+    [
+      'SUBSCRIPTION_ORDER_AWAITING_PAYMENT',
+      'Đơn định kỳ {{order_code}} đã được tạo. Bạn thanh toán {{amount}}đ trong {{hours}} giờ để Tubu Tree giao hàng nhé. Quá hạn đơn kỳ này sẽ tự huỷ, lịch vẫn giữ cho kỳ sau.',
+    ],
   ])('%s: chữ đã duyệt', (code, text) => expect(body(code)).toBe(text));
 
   it('ORDER_SHIPPING / ORDER_PACKED không nói "Tubu Tree đã giao/đóng gói" (gian hàng cũng gửi mẫu này)', () => {

@@ -92,6 +92,23 @@ describe('legalSummary — bản tóm tắt Mini App khi chưa có nội dung đ
     expect(legalSummary('bao-mat', VARS, DEFAULT_LEGAL_SUPPORT, WEB)).toContain('248/2026/NĐ-CP');
   });
 
+  it('Mini App chỉ thu tiền khi nhận hàng: bản tóm tắt nói COD trước, cách trả tiền khác gắn với website', () => {
+    const pay = legalSummary('thanh-toan', VARS, DEFAULT_LEGAL_SUPPORT, WEB);
+    const methods = pay.slice(pay.indexOf('## 1.'), pay.indexOf('## 2.'));
+    expect(methods).toContain('Trong Mini App Zalo, bạn thanh toán khi nhận hàng (COD). Các hình thức khác dưới đây chỉ áp dụng khi mua trên website.');
+    const others = methods.split('\n').filter((l) => /chuyển khoản|VietQR|Ví Tubu/i.test(l));
+    expect(others).toHaveLength(2);
+    for (const line of others) expect(line).toContain('chỉ trên website');
+    expect(legalSummary('dieu-khoan', VARS, DEFAULT_LEGAL_SUPPORT, WEB)).toContain(
+      'Trong Mini App Zalo, bạn thanh toán khi nhận hàng (COD). Trên website, bạn có thể chọn COD, chuyển khoản ngân hàng quét mã QR hoặc Ví Tubu.',
+    );
+  });
+
+  it('Điểm Xanh dùng được ở cả Mini App và website nên đứng ngoài danh sách chỉ có trên website', () => {
+    const line = legalSummary('thanh-toan', VARS, DEFAULT_LEGAL_SUPPORT, WEB).split('\n').find((l) => l.includes('Điểm Xanh'));
+    expect(line).toBe('Điểm Xanh dùng để giảm giá ở cả Mini App và website, theo điều kiện hiển thị ở bước thanh toán.');
+  });
+
   it('bảo mật: đủ loại thông tin, mục đích và bên nhận như bản đầy đủ (không nói "chỉ dùng để" thiếu mục)', () => {
     const text = legalSummary('bao-mat', VARS, DEFAULT_LEGAL_SUPPORT, WEB);
     const full = defaultLegalContent('bao-mat', VARS, DEFAULT_LEGAL_SUPPORT);
