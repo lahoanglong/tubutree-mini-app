@@ -21,7 +21,7 @@ const ARTICLE = {
   updatedAt: AT,
   coverImage: 'https://tubutree.com/icon.png',
   description: 'Cách rửa bình sữa.',
-  coverAlt: null,
+  coverAlt: 'Bình sữa úp trên giá phơi',
   bodyHtml: '',
   focusKeyword: 'rửa bình sữa',
   faq: [],
