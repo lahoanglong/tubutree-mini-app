@@ -12,7 +12,7 @@ import {
 import { parseIdempotencyKey } from './idempotency-key';
 import { partnerTransferDeadline, transferPartnersOf } from './partner-transfer';
 import { flowerMatchesPlaced, resolveFlowerShipment, withoutFlower } from './flower-checkout';
-import { assertZoneHcmOnly, loadZoneHcmPolicy, zoneHcmHintOf } from './zone-delivery-rules';
+import { assertZoneHcmOnly, loadZoneHcmPolicy, zoneHcmHintOf, type ZoneHcmHint } from './zone-delivery-rules';
 import { zoneCutoffOf, zoneDaysOffOf } from '../catalog/zone-storefronts';
 import { Prisma } from '@prisma/client';
 import {
@@ -26,12 +26,13 @@ import {
   type CheckoutPickupQuote,
   type CouponPreviewDTO,
   type CouponPreviewsResponse,
+  type HcmAddressInput,
   type PickupOptionsResponse,
   type ReturnPackagingSuggestion,
   foodDeliveryFor,
 } from '@tubutree/shared-types';
 import { ORDER_PLACE_TRANSACTION_OPTIONS, PrismaService } from '../../prisma/prisma.service';
-import { orderFirstTouchColumns } from '../../common/attribution';
+import { orderFirstTouchColumns, orderSellerLink } from '../../common/attribution';
 import { generateUniqueOrderCode } from '../../common/order-code';
 import { safeErrorText } from '../../common/prisma-log-safe';
 import { warnThrottled } from '../../common/warn-throttled';
@@ -252,6 +253,18 @@ export interface GuestCheckoutContext {
   codMax: number;
   /** Kiểm trần chống lạm dụng ngay đầu tx đặt đơn (dưới khoá theo SĐT); ném lỗi khi chạm trần. */
   assertCaps: (tx: Prisma.TransactionClient) => Promise<void>;
+}
+
+/** Tiền hàng của giỏ khách vãng lai chưa có địa chỉ, kèm phí giao và tổng ước tính (null khi khu giao từ chối hoặc có dòng không giao được). */
+export interface GoodsQuote {
+  subtotal: number;
+  comboDiscount: number;
+  greenBoxDiscount?: number;
+  quantityTierDiscount?: number;
+  shippingEstimate: number | null;
+  totalEstimate: number | null;
+  blockedPaymentMethods: Record<string, string>;
+  zoneHint?: ZoneHcmHint;
 }
 
 /** Kết quả đánh giá phần thu rác kèm đơn của một lần tính tiền (báo giá và đặt đơn dùng chung). */
@@ -665,6 +678,7 @@ export class CheckoutService {
     if (!guest) referrerUserId = await this.withoutSelfDealReferrer(referrerUserId, [address.phone, user.phone]);
     // Tính một lần cho cả lần đặt: mọi kiện của đơn tách mang cùng nguồn và cùng giờ chạm.
     const firstTouch = orderFirstTouchColumns(user, dto.firstTouch);
+    const sellerLink = orderSellerLink(dto.firstTouch);
     // Đơn chỉ có quà phải do khách đặt đích danh: giỏ vừa thành đơn ở lần bấm trước không được sinh thêm một đơn quà.
     if (cart.items.length === 0 && !(eventGift && dto.eventGiftClaimId === eventGift.claimId)) {
       const recent = await this.recentlyPlacedOrder(userId, dto);
@@ -732,10 +746,11 @@ export class CheckoutService {
         throw new UnprocessableEntityException({ statusCode: 422, error: 'Unprocessable Entity', code: 'ZALO_CHECKOUT_UNAVAILABLE', message: ZALO_COD_UNAVAILABLE_MESSAGE });
       }
     }
-    if (guest && paymentMethod === 'COD' && computed.total > guest.codMax) {
-      throw new BadRequestException({ statusCode: 400, error: 'Bad Request', code: GUEST_COD_OVER_MAX, message: guestCodOverMaxMessage(guest.codMax) });
-    }
     const transferPartners = await transferPartnersOf(computed.shipments, { config: this.config, prisma: this.prisma });
+    if (guest && paymentMethod === 'COD' && computed.total > guest.codMax) {
+      const canTransfer = paymentMethodBlockReason(computed.shipments, 'BANK_TRANSFER', transferPartners) === null;
+      throw new BadRequestException({ statusCode: 400, error: 'Bad Request', code: GUEST_COD_OVER_MAX, message: guestCodOverMaxMessage(guest.codMax, canTransfer) });
+    }
     const blocked = paymentMethodBlockReason(computed.shipments, paymentMethod, transferPartners, awaitZaloCod);
     if (blocked) {
       throw new BadRequestException({ statusCode: 400, error: 'Bad Request', code: PAYMENT_METHOD_NOT_ALLOWED, message: blocked });
@@ -1134,6 +1149,7 @@ export class CheckoutService {
               orderSource,
               firstTouchSource: firstTouch.firstTouchSource,
               firstTouchCampaign: firstTouch.firstTouchCampaign,
+              ...(sellerLink ? { sellerLink } : {}),
             },
           });
           if (paid) {
@@ -1613,21 +1629,68 @@ export class CheckoutService {
 
   /**
    * Tiền hàng của cả giỏ khi chưa có địa chỉ (giỏ khách web /gio-hang chưa từng nhập địa chỉ): cùng dòng giỏ, cùng khoá Giờ vàng và cùng bước
-   * combo + Hộp Xanh với báo giá của khách web (`compute`, không gian hàng, không mã), nên tạm tính và mức giảm khớp trang thanh toán. Phí giao
-   * cần địa chỉ nên không có ở đây.
+   * combo + Hộp Xanh với báo giá của khách web (`compute`, không gian hàng, không mã), nên tạm tính và mức giảm khớp trang thanh toán.
+   *
+   * Phí giao tính theo kiện, không theo địa chỉ (`shipmentTerms`), nên có sẵn số ước tính cùng phép tính với `compute`. Địa chỉ chỉ quyết định có
+   * giao hay không: có `area` thì kiểm luôn khu giao TP.HCM, bị từ chối thì trả `zoneHint` và không có số ước tính. Giỏ có dòng không giao được cũng
+   * không có số ước tính (báo giá có địa chỉ sẽ nói lý do).
    */
-  async goodsQuote(
-    userId: string,
-    flashLimitKeys: readonly string[],
-  ): Promise<{ subtotal: number; comboDiscount: number; greenBoxDiscount?: number; quantityTierDiscount?: number }> {
+  async goodsQuote(userId: string, flashLimitKeys: readonly string[], area?: HcmAddressInput): Promise<GoodsQuote> {
     const cart = await this.checkoutLines(userId, undefined, flashLimitKeys);
     if (cart.items.length === 0) throw new BadRequestException('Chưa chọn sản phẩm để thanh toán.');
     const { combo, greenBox, quantityTier } = await this.couponBase(cart.items, undefined, userId, null);
+    const zoneHint = area ? await this.zoneHintFor(cart.items, area) : null;
+    const estimate = zoneHint ? null : await this.shippingEstimateFor(userId, cart.items, combo);
     return {
       subtotal: cart.subtotal,
       comboDiscount: combo.total,
       ...(greenBox ? { greenBoxDiscount: greenBox.total } : {}),
       ...(quantityTier.total > 0 ? { quantityTierDiscount: quantityTier.total } : {}),
+      shippingEstimate: estimate?.shippingFee ?? null,
+      totalEstimate: estimate?.total ?? null,
+      blockedPaymentMethods: estimate?.blockedPaymentMethods ?? {},
+      ...(zoneHint ? { zoneHint } : {}),
+    };
+  }
+
+  private async zoneHintFor(items: CheckoutLine[], area: HcmAddressInput): Promise<ZoneHcmHint | null> {
+    if (!items.some((l) => l.flowerLine || l.foodLine)) return null;
+    try {
+      assertZoneHcmOnly(items, area, await loadZoneHcmPolicy(this.config));
+      return null;
+    } catch (err) {
+      const hint = zoneHcmHintOf(err);
+      if (!hint) throw err;
+      return hint;
+    }
+  }
+
+  /** Phí giao, tổng và cách trả tiền bị khoá của khách vãng lai (không mã, không hạng, không điểm) khi chưa có địa chỉ; null khi có dòng không giao được. */
+  private async shippingEstimateFor(userId: string, items: CheckoutLine[], combo: { total: number; perLine: Record<string, number> }) {
+    const groups = groupByFulfiller(items);
+    if (groups.some((g) => g.fulfiller.kind === 'UNAVAILABLE')) return null;
+    const amounts = allocateGroupAmounts(groups, {
+      comboPerLine: combo.perLine,
+      comboTotal: combo.total,
+      couponDiscount: 0,
+      tierDiscount: 0,
+      pointsDiscount: 0,
+      pointsUsed: 0,
+      pointsUsedConverted: 0,
+    });
+    const firstOrderFrom = await firstOrderFreeShipFrom(this.config, this.prisma, userId);
+    const terms = await this.shipmentTerms(groups, amounts.map((a) => a.subtotal), null, false, firstOrderFrom);
+    const shipments = groups.map((g, i) => ({ fulfiller: g.fulfiller, total: amounts[i]!.goodsAfterAll + terms[i]!.shippingFee }));
+    const blockedPaymentMethods: Record<string, string> = {};
+    const transferPartners = await transferPartnersOf(shipments, { config: this.config, prisma: this.prisma });
+    for (const method of QUOTED_PAYMENT_METHODS) {
+      const reason = paymentMethodBlockReason(shipments, method, transferPartners);
+      if (reason) blockedPaymentMethods[method] = reason;
+    }
+    return {
+      shippingFee: terms.reduce((s, t) => s + t.shippingFee, 0),
+      total: shipments.reduce((s, x) => s + x.total, 0),
+      blockedPaymentMethods,
     };
   }
 

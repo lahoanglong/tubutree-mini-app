@@ -10,8 +10,8 @@ describe('game — đúng route, body, Idempotency-Key', () => {
     ['collectDew', (h) => g.collectDew(h), { method: 'post', path: '/game/dew/collect' }],
     [
       'buyStreakFreeze',
-      (h) => g.buyStreakFreeze(h),
-      { method: 'post', path: '/game/streak-freeze/buy' },
+      (h) => g.buyStreakFreeze(h, 'key-3'),
+      { method: 'post', path: '/game/streak-freeze/buy', opts: { headers: { 'Idempotency-Key': 'key-3' } } },
     ],
     ['repairStreak', (h) => g.repairStreak(h), { method: 'post', path: '/game/streak/repair' }],
     ['spin', (h) => g.spin(h, 'key-2'), { method: 'post', path: '/game/spin', opts: { headers: { 'Idempotency-Key': 'key-2' } } }],
@@ -90,11 +90,14 @@ describe('game — đúng route, body, Idempotency-Key', () => {
   });
 });
 
-describe('spin: Idempotency-Key là tham số bắt buộc', () => {
+describe('spin, buyStreakFreeze: Idempotency-Key là tham số bắt buộc', () => {
   it('gọi thiếu khoá là lỗi TypeScript (tsc đỏ nếu tham số thành tuỳ chọn)', () => {
     // @ts-expect-error thiếu Idempotency-Key: gửi lại sau khi mất phản hồi sẽ trừ điểm lần hai
     const missingKey = (h: HttpClient) => g.spin(h);
     expect(missingKey).toBeTypeOf('function');
+    // @ts-expect-error thiếu Idempotency-Key: gửi lại sau khi mất phản hồi sẽ trừ giọt nước lần hai
+    const missingFreezeKey = (h: HttpClient) => g.buyStreakFreeze(h);
+    expect(missingFreezeKey).toBeTypeOf('function');
   });
 });
 

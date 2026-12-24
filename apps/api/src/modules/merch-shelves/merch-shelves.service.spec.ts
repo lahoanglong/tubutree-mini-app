@@ -211,6 +211,8 @@ describe('MerchShelvesService.suggest', () => {
       variations: { some: { isActive: true, stock: { gt: 0 } } },
       images: { isEmpty: false },
       categoryIds: { isEmpty: false },
+      // Hàng gian đối tác có danh mục khu riêng nhưng không lên kệ chung.
+      NOT: { fulfilment: 'MERCHANT', storefront: { is: { isPartner: true } } },
       id: { notIn: ['p0', 'p1'] },
     });
     expect(s.prisma.$transaction).not.toHaveBeenCalled();

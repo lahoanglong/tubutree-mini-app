@@ -52,10 +52,12 @@ import { CampaignAlertService } from './campaign-alert.service';
 import { CampaignReadinessService } from './campaign-readiness.service';
 import { ZonesReadinessController } from './zones-readiness.controller';
 import { ZonesReadinessService } from './zones-readiness.service';
+import { ScreenViewsController } from './screen-views/screen-views.controller';
+import { ScreenViewsService } from './screen-views/screen-views.service';
 
 @Module({
   imports: [ImageRegistryModule, CatalogModule, FlashSaleModule, OrdersModule, StaffModule, GomdonModule, MerchantModule, PancakeSyncHooksModule],
-  controllers: [ZonesReadinessController, AdminController, ProductBulkController, AdminUsersController, AccountMergeController, AdminEngagementController, AdminGameSeasonController, AdminGameQuizController, AdminGameMiniController, AdminCouponBatchController, AdminReportsController, GoLiveController, BulkOpsController, PancakeReconcileController, AccountingExportController, OrderStaffNoteController, CampaignReadinessController, CustomerRetentionController, ReviewImageModerationController, MssAdminCommandsController],
-  providers: [ZonesReadinessService, PancakeCatalogDiffService, ProductBulkService, AdminService, UserBlockService, AccountMergeService, AdminEngagementService, AdminGameSeasonService, GameQuizService, GameMiniAdminService, GameMiniContentService, AdminCouponBatchService, AdminReportsService, GoLiveCockpitService, GoLivePilotService, OrderBulkStatusService, OrderStaffNoteService, CampaignReadinessService, CustomerRetentionService, CampaignAlertService, ReviewImageModerationService, ReviewImageAssessmentService, MssAdminCommandsService],
+  controllers: [ScreenViewsController, ZonesReadinessController,AdminController, ProductBulkController, AdminUsersController, AccountMergeController, AdminEngagementController, AdminGameSeasonController, AdminGameQuizController, AdminGameMiniController, AdminCouponBatchController, AdminReportsController, GoLiveController, BulkOpsController, PancakeReconcileController, AccountingExportController, OrderStaffNoteController, CampaignReadinessController, CustomerRetentionController, ReviewImageModerationController, MssAdminCommandsController],
+  providers: [ScreenViewsService, ZonesReadinessService,PancakeCatalogDiffService, ProductBulkService, AdminService, UserBlockService, AccountMergeService, AdminEngagementService, AdminGameSeasonService, GameQuizService, GameMiniAdminService, GameMiniContentService, AdminCouponBatchService, AdminReportsService, GoLiveCockpitService, GoLivePilotService, OrderBulkStatusService, OrderStaffNoteService, CampaignReadinessService, CustomerRetentionService, CampaignAlertService, ReviewImageModerationService, ReviewImageAssessmentService, MssAdminCommandsService],
 })
 export class AdminModule {}

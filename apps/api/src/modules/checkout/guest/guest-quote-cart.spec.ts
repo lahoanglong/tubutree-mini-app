@@ -4,6 +4,7 @@ import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import { FLASH_IP_KEY_PREFIX } from '../../flash-sale/flash-buyer-keys';
 import { GuestPlaceOrderDto, GuestQuoteDto } from './dto/guest-checkout.dto';
+import { GuestCheckoutController } from './guest-checkout.controller';
 import { GuestCheckoutService } from './guest-checkout.service';
 
 /**
@@ -94,6 +95,26 @@ describe('GuestCheckoutService.quote không kèm địa chỉ (giỏ /gio-hang)'
     expect(q).toEqual({ subtotal: 300_000, comboDiscount: 30_000, greenBoxDiscount: 10_000, shippingFee: null, total: null, shipTo: null });
   });
 
+  it('chưa có địa chỉ: kèm phí giao ước tính, tổng ước tính và cách trả tiền đang khoá, `shippingFee` và `total` vẫn null', async () => {
+    const { svc, checkout } = service({ savedAddressId: null });
+    checkout.goodsQuote.mockResolvedValue({ subtotal: 600_000, comboDiscount: 0, shippingEstimate: 30_000, totalEstimate: 630_000, blockedPaymentMethods: { BANK_TRANSFER: 'chỉ COD' } });
+    const q = await svc.quote(META, { lines: LINES } as GuestQuoteDto);
+    expect(q).toMatchObject({ shippingFee: null, total: null, shippingEstimate: 30_000, totalEstimate: 630_000, loginRequired: true });
+    expect(q.blockedPaymentMethods).toEqual({ BANK_TRANSFER: 'chỉ COD', COD: expect.stringContaining('500.000đ') });
+  });
+
+  it('có `area` (khách vừa chọn tỉnh/phường, chưa điền xong): kiểm khu giao theo area, không dùng địa chỉ cũ, không ghi địa chỉ', async () => {
+    const { svc, prisma, checkout, internals } = service({ savedAddressId: 'addr-last' });
+    const area = { province: 'Hà Nội', provinceCode: '84_VN101', ward: '', wardCode: '' };
+    const zoneHint = { code: 'ZONE_HCM_ONLY', zones: ['food'], message: 'Thực phẩm Chợ Deli chỉ giao trong TP.HCM.' };
+    checkout.goodsQuote.mockResolvedValue({ subtotal: 23_000, comboDiscount: 0, shippingEstimate: null, totalEstimate: null, blockedPaymentMethods: {}, zoneHint });
+    const q = await svc.quote(META, { lines: LINES, area } as GuestQuoteDto);
+    expect(checkout.goodsQuote).toHaveBeenCalledWith('u-guest', expect.any(Array), area);
+    expect(prisma.address.findFirst).not.toHaveBeenCalled();
+    expect(internals.addressFor).not.toHaveBeenCalled();
+    expect(q).toMatchObject({ zoneHint, shippingFee: null, total: null });
+  });
+
   it('giỏ có Thực phẩm/Hoa mà địa chỉ gần nhất ngoài TP.HCM: không lỗi, trả tiền hàng + shipTo + zoneHint (phí giao, tổng null)', async () => {
     const { svc, checkout } = service({ savedAddressId: 'addr-last' });
     checkout.quoteSilent.mockRejectedValueOnce(
@@ -131,6 +152,52 @@ describe('GuestCheckoutService.quote không kèm địa chỉ (giỏ /gio-hang)'
     const { svc } = service({ savedAddressId: 'addr-last' });
     const q = await svc.quote(META, { lines: LINES, address: ADDRESS } as GuestQuoteDto);
     expect(q).not.toHaveProperty('shipTo');
+  });
+});
+
+describe('trần lượt báo giá mỗi IP (nhiều thuê bao di động chung một IP)', () => {
+  const handler = GuestCheckoutController.prototype.quote;
+  const meta = (key: string) => Reflect.getMetadata(`THROTTLER:${key}default`, handler);
+  const trackerOf = (body: object) => meta('TRACKER')({ ip: '203.0.113.5', body, headers: { authorization: 'Bearer x' } });
+  const limitOf = (body: object) => meta('LIMIT')({ switchToHttp: () => ({ getRequest: () => ({ body }) }) });
+
+  it('hỏi sớm (chưa đủ địa chỉ) đếm riêng, không ăn vào trần của báo giá có địa chỉ mà khách cần để đặt đơn', () => {
+    expect(trackerOf({ lines: LINES, address: ADDRESS })).toBe('ip:203.0.113.5');
+    expect(trackerOf({ lines: LINES })).toBe('ip:203.0.113.5:som');
+    expect(trackerOf({ lines: LINES, area: {} })).toBe('ip:203.0.113.5:som');
+  });
+
+  it('báo giá có địa chỉ giữ 30 lượt/phút, hỏi sớm 90 lượt/phút (mỗi khách hỏi tới ba lần: mở trang, chọn tỉnh, chọn phường)', () => {
+    expect(limitOf({ lines: LINES, address: ADDRESS })).toBe(30);
+    expect(limitOf({ lines: LINES })).toBe(90);
+    expect(limitOf({ lines: LINES, area: {} })).toBe(90);
+  });
+});
+
+describe('đơn trên trần COD mà chuyển khoản cũng đang khoá (hàng đối tác)', () => {
+  const quoteWith = async (blockedPaymentMethods: Record<string, string>) => {
+    const { svc, checkout } = service();
+    checkout.quote.mockResolvedValueOnce({ ...FULL_QUOTE, total: 630_000, blockedPaymentMethods });
+    return svc.quote(META, { lines: LINES, address: ADDRESS } as GuestQuoteDto);
+  };
+
+  it('không bảo khách chọn Chuyển khoản khi cách đó đang khoá: mời đăng nhập và đánh dấu `loginRequired`', async () => {
+    const q = await quoteWith({ BANK_TRANSFER: 'Hàng do gian hàng đối tác tự giao chỉ thanh toán được khi nhận hàng (COD) hoặc bằng Ví Tubu.' });
+    expect(q).toMatchObject({ loginRequired: true });
+    expect(q.blockedPaymentMethods!.COD).toContain('500.000đ');
+    expect(q.blockedPaymentMethods!.COD).toContain('đăng nhập');
+    expect(q.blockedPaymentMethods!.COD).not.toContain('huyển khoản');
+  });
+
+  it('luật chung đã khoá cả hai cách (đơn đối tác trên trần COD chung): cũng `loginRequired`, giữ nguyên lý do', async () => {
+    const q = await quoteWith({ COD: 'Đơn trên 5.000.000đ không nhận COD.', BANK_TRANSFER: 'Hàng đối tác' });
+    expect(q).toMatchObject({ loginRequired: true, blockedPaymentMethods: { COD: 'Đơn trên 5.000.000đ không nhận COD.', BANK_TRANSFER: 'Hàng đối tác' } });
+  });
+
+  it('chuyển khoản còn dùng được: giữ câu mời chuyển khoản, không có `loginRequired`', async () => {
+    const q = await quoteWith({});
+    expect(q.blockedPaymentMethods!.COD).toContain('Bạn chọn Chuyển khoản nhé.');
+    expect(q).not.toHaveProperty('loginRequired');
   });
 });
 
@@ -177,6 +244,12 @@ describe('DTO: địa chỉ tuỳ chọn khi báo giá, bắt buộc khi đặt 
     const bad = await validate(plainToInstance(GuestQuoteDto, { lines: LINES, address: { ...ADDRESS, phone: '123' } }));
     expect(bad.map((e) => e.property)).toEqual(['address']);
     expect((await validate(plainToInstance(GuestQuoteDto, { lines: [] }))).map((e) => e.property)).toEqual(['lines']);
+  });
+
+  it('báo giá nhận `area` mới chỉ có tỉnh; mã tỉnh sai khuôn bị từ chối', async () => {
+    const area = { province: 'Hà Nội', provinceCode: '84_VN101', ward: '', wardCode: '' };
+    expect(await validate(plainToInstance(GuestQuoteDto, { lines: LINES, area }))).toHaveLength(0);
+    expect((await validate(plainToInstance(GuestQuoteDto, { lines: LINES, area: { ...area, provinceCode: 'HN' } }))).map((e) => e.property)).toEqual(['area']);
   });
 
   it('đặt đơn thiếu địa chỉ bị từ chối', async () => {

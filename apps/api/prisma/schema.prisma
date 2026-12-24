@@ -6092,6 +6092,60 @@ model ZaloOaFollower {
   @@map("zalo_oa_followers")
 }
 
+/// Một lượt "Dán danh sách sửa món" ở màn Kiểm tra catalog. Sổ để xem lại và hoàn tác cả lượt; `finishedAt` NULL = lượt dừng giữa chừng.
+model ProductListEdit {
+  id         String    @id @default(cuid())
+  actorId    String
+  /// OCCASION_ADD | OCCASION_REMOVE | VISIBILITY | CATEGORY | DESCRIPTION
+  kind       String
+  /// Số dòng đã dán.
+  total      Int
+  /// Số dòng sẽ đổi theo bản xem trước.
+  planned    Int
+  applied    Int       @default(0)
+  conflicts  Int       @default(0)
+  createdAt  DateTime  @default(now())
+  finishedAt DateTime?
+  undoneAt   DateTime?
+  undoneById String?
+  lines      ProductListEditLine[]
+
+  @@index([createdAt])
+  @@map("product_list_edits")
+}
+
+/// Giá trị cũ và mới của một dòng. Không khoá ngoại tới products: xoá sản phẩm không xoá sổ.
+model ProductListEditLine {
+  editId      String
+  edit        ProductListEdit @relation(fields: [editId], references: [id], onDelete: Cascade)
+  /// Số dòng trong chữ đã dán.
+  line        Int
+  productId   String
+  productName String
+  before      Json
+  after       Json
+  /// APPLIED | CONFLICT (món đổi giữa lúc xem và lúc ghi) | UNDONE | UNDO_SKIPPED
+  state       String
+  reason      String?
+
+  @@id([editId, line])
+  @@index([productId])
+  @@map("product_list_edit_lines")
+}
+
+/// Số lượt mở mỗi màn quản trị theo ngày (giờ Việt Nam) và vai. Cố ý không có cột người.
+model AdminScreenDaily {
+  /// YYYY-MM-DD giờ Việt Nam
+  day    String
+  screen String
+  /// ADMIN, STAFF, hoặc nhóm việc của nhân viên (vd KHO, CSKH+KHO)
+  role   String
+  views  Int    @default(0)
+
+  @@id([day, screen, role])
+  @@map("admin_screen_daily")
+}
+
 /// Một lần nhập số liệu tìm kiếm Google cho một kỳ. Nhập lại cùng loại và cùng kỳ thì thay dòng cũ.
 model SearchStatImport {
   id           String       @id @default(cuid())

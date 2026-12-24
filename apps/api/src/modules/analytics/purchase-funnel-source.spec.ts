@@ -1,7 +1,9 @@
 import { FUNNEL_OTHER_KEY, FUNNEL_UNKNOWN_KEY } from '@tubutree/shared-types';
 import type { PrismaService } from '../../prisma/prisma.service';
+import { AnalyticsAdminController } from './analytics-admin.controller';
 import { countFunnelBySource, FUNNEL_SOURCE_LIMIT } from './purchase-funnel-source';
 import { PurchaseFunnelService } from './purchase-funnel.service';
+import { countFunnelBySellerLink } from './seller-link-funnel';
 
 const row = (key: string | null, n: [number, number, number, number, number, number]) => ({
   key,
@@ -87,6 +89,23 @@ describe('PurchaseFunnelService.getBySource', () => {
     await svc.getBySource('d30', 'source', now);
     await svc.getBySource('d7', 'campaign', now);
     expect($queryRaw).toHaveBeenCalledTimes(3);
+  });
+  it('chia theo link gửi tay: qua endpoint `by=link`, có số đã trả tiền, đệm riêng', async () => {
+    const $queryRaw = jest.fn().mockResolvedValue([{ ...row('ban-zalo-a', [4, 3, 2, 1, 1, 1]), paid: BigInt(1) }]);
+    const svc = new PurchaseFunnelService({ $queryRaw } as unknown as PrismaService);
+    const ctl = new AnalyticsAdminController({} as never, {} as never, svc, {} as never);
+    const out = await ctl.purchaseFunnelBySource('d7', 'link');
+    expect(out.dimension).toBe('link');
+    expect(out.rows).toEqual([{ key: 'ban-zalo-a', sessions: 4, steps: { product_viewed: 3, add_or_buy: 2, checkout_started: 1, place_order_click: 1, order_placed: 1 }, paid: 1 }]);
+    await ctl.purchaseFunnelBySource('d7', 'link');
+    expect($queryRaw).toHaveBeenCalledTimes(1);
+    expect((await ctl.purchaseFunnelBySource('d7', 'la')).dimension).toBe('source');
+  });
+  it('quá giới hạn link: phần đuôi gộp một dòng, giữ tổng cả số đã trả tiền', async () => {
+    const many = [1, 2, 3].map((i) => ({ ...row(`ban-fb-${i}`, [i, i, i, i, i, i]), paid: BigInt(i) }));
+    const out = await countFunnelBySellerLink(db(many), since, until, 1);
+    expect(out.rows.map((r) => r.key)).toEqual(['ban-fb-1']);
+    expect(out.other).toEqual({ key: FUNNEL_OTHER_KEY, sessions: 5, steps: { product_viewed: 5, add_or_buy: 5, checkout_started: 5, place_order_click: 5, order_placed: 5 }, paid: 5 });
   });
   it('lỗi thì không đệm: lần sau tính lại', async () => {
     const $queryRaw = jest.fn().mockRejectedValueOnce(new Error('db')).mockResolvedValue([]);

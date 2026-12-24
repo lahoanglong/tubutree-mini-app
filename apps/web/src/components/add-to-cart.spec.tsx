@@ -86,6 +86,7 @@ describe('AddToCart — khách chưa đăng nhập', () => {
     click(container.querySelector('button[aria-label="Tăng số lượng"]'));
     click(container.querySelector('button[aria-label="Tăng số lượng"]'));
     click(addButton(container));
+    await flush(10);
     expect(mocks.push).toHaveBeenCalledWith('/dang-nhap?returnTo=%2Fsan-pham%2Fdau-goi');
     expect(JSON.parse(sessionStorage.getItem('tubu_pending_add')!)).toMatchObject({ variationId: 'v2', quantity: 3 });
     expect(mocks.addToCart).not.toHaveBeenCalled();
@@ -972,6 +973,7 @@ describe('AddToCart — Mua ngay', () => {
     click(byText(container, 'button', '500ml'));
     click(container.querySelector('button[aria-label="Tăng số lượng"]'));
     click(buyButtons(container)[0]!);
+    await flush(10);
     expect(mocks.push).toHaveBeenCalledWith('/dang-nhap?returnTo=%2Fsan-pham%2Fdau-goi');
     expect(JSON.parse(sessionStorage.getItem('tubu_pending_add')!)).toMatchObject({ variationId: 'v2', quantity: 2, buyNow: true });
     expect(mocks.addToCart).not.toHaveBeenCalled();

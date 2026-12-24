@@ -57,12 +57,22 @@ class GuestLinesDto {
   @IsArray() @ArrayMinSize(1) @ArrayMaxSize(GUEST_MAX_LINES) @ValidateNested({ each: true }) @Type(() => GuestLineDto) lines!: GuestLineDto[];
 }
 
+/** Nơi giao khách đang chọn dở (có thể mới có tỉnh): chỉ để kiểm khu giao và ước tính phí, không lưu. */
+export class GuestAreaDto {
+  @Trim() @IsString() @MaxLength(120) province!: string;
+  @IsString() @MaxLength(20) @Matches(/^84_VN[0-9A-Za-z_]+$/, GEO_MSG) provinceCode!: string;
+  @Trim() @IsString() @MaxLength(120) ward!: string;
+  @IsString() @MaxLength(20) wardCode!: string;
+}
+
 /**
- * Báo giá của khách web. Trang thanh toán luôn gửi `address`; giỏ /gio-hang không có biểu mẫu địa chỉ nên bỏ trống, khi đó máy chủ báo giá theo
- * địa chỉ khách nhập gần nhất trên thiết bị này, chưa có thì chỉ tiền hàng (GuestCheckoutService.quote).
+ * Báo giá của khách web. Trang thanh toán gửi `address` khi biểu mẫu đã đủ, chưa đủ thì gửi `area` nếu đã chọn tỉnh. Giỏ /gio-hang không có biểu mẫu
+ * địa chỉ nên bỏ trống cả hai, khi đó máy chủ báo giá theo địa chỉ khách nhập gần nhất trên thiết bị này, chưa có thì tiền hàng kèm số ước tính
+ * (GuestCheckoutService.quote).
  */
 export class GuestQuoteDto extends GuestLinesDto {
   @IsOptional() @ValidateNested() @Type(() => GuestAddressDto) address?: GuestAddressDto;
+  @IsOptional() @ValidateNested() @Type(() => GuestAreaDto) area?: GuestAreaDto;
 }
 
 export class GuestPlaceOrderDto extends GuestLinesDto {

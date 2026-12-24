@@ -27,6 +27,8 @@ describe('sourceLabel', () => {
     ['web-khac', 'Trang web khác'],
     ['fb', 'Facebook (link gắn mã fb)'],
     ['oa', 'Zalo OA'],
+    ['zalo-nhom', 'Nhóm Zalo khách quen'],
+    ['the-hop-hang', 'Thẻ trong hộp hàng'],
     ['linkbio', 'Link bio'],
     ['ctv', 'CTV'],
     ['card-2610', 'Thẻ hộp hàng 2610'],
