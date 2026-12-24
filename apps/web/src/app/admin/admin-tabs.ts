@@ -183,9 +183,9 @@ export const TABS = NAV_GROUPS.flatMap((g) => g.items);
 export const DEFAULT_TAB: Tab = 'inbox';
 
 /** Mục menu dẫn sang trang riêng, không phải tab: nên không nằm trong `Tab`, `NAV_GROUPS` hay `STAFF_TABS` mà chỉ gắn vào menu của ADMIN (xem `adminNavGroups`). */
-type AdminPageKey = 'catalogWpImages' | 'ecoFacts' | 'searchTerms' | 'guide' | 'goLive' | 'stockReconcile' | 'restockPlan' | 'packingDesk' | 'shortLinks' | 'eventWheel' | 'wheelCampaign' | 'promoRoi' | 'reminderPreview' | 'campaignWatch' | 'weeklyReport';
+type AdminPageKey = 'catalogWpImages' | 'ecoFacts' | 'searchTerms' | 'guide' | 'goLive' | 'stockReconcile' | 'restockPlan' | 'packingDesk' | 'sellerLinks' | 'shortLinks' | 'eventWheel' | 'wheelCampaign' | 'promoRoi' | 'reminderPreview' | 'campaignWatch' | 'weeklyReport';
 type NavKey = Tab | AdminPageKey;
-const ADMIN_PAGE_KEYS: ReadonlySet<NavKey> = new Set<AdminPageKey>(['catalogWpImages', 'ecoFacts', 'searchTerms', 'guide', 'goLive', 'stockReconcile', 'restockPlan', 'packingDesk', 'shortLinks', 'eventWheel', 'wheelCampaign', 'promoRoi', 'reminderPreview', 'campaignWatch', 'weeklyReport']);
+const ADMIN_PAGE_KEYS: ReadonlySet<NavKey> = new Set<AdminPageKey>(['catalogWpImages', 'ecoFacts', 'searchTerms', 'guide', 'goLive', 'stockReconcile', 'restockPlan', 'packingDesk', 'sellerLinks', 'shortLinks', 'eventWheel', 'wheelCampaign', 'promoRoi', 'reminderPreview', 'campaignWatch', 'weeklyReport']);
 /** Trang riêng có API mở thêm cho một nhóm nhân viên (`@AllowStaff`): nhân viên có nhóm đó cũng thấy lối vào, miễn mục neo nằm trong menu của họ. */
 type AdminPageLink = NavItem<NavKey> & { staff?: StaffPermission };
 export const isTabKey = (k: NavKey): k is Tab => !ADMIN_PAGE_KEYS.has(k);
@@ -255,6 +255,12 @@ const ADMIN_PAGE_LINKS: Partial<Record<Tab, AdminPageLink[]>> = {
       label: 'Xem trước tin nhắc',
       href: '/admin/xem-truoc-tin-nhac',
       keywords: 'xem trước tin nhắc khách quay lại giỏ bỏ quên mua lại refill zalo zns báo giá món đã xem số khách nhận',
+    },
+    {
+      k: 'sellerLinks',
+      label: 'Link bán hàng',
+      href: '/admin/link-ban-hang',
+      keywords: 'link bán hàng gửi tay zalo nhóm khách quen facebook thẻ hộp hàng mã qr mẫu tin nguồn đơn kết quả theo link',
     },
     {
       k: 'shortLinks',

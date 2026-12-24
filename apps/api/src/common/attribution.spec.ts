@@ -1,4 +1,29 @@
-import { firstTouchColumns, normalizeEntryToken, sanitizeFirstTouch } from './attribution';
+import { firstTouchColumns, normalizeEntryToken, orderSellerLink, sanitizeFirstTouch } from './attribution';
+
+describe('orderSellerLink: link người bán gửi tay đi kèm đơn', () => {
+  it.each(['ban-zalo-khach-refill', 'ban-nhom-q7', 'ban-the-hop-12', 'ban-fb-tet'])('nhận %s, kể cả khi chạm đầu đã hết hạn', (link) => {
+    expect(orderSellerLink({ source: 'zalo', link })).toBe(link);
+    expect(orderSellerLink({ link })).toBe(link);
+  });
+
+  it.each([
+    ['không có link', { source: 'zalo' }],
+    ['chuỗi trần', 'ban-zalo-a'],
+    ['mảng', ['ban-zalo-a']],
+    ['null', null],
+    ['undefined', undefined],
+    ['kênh lạ', { link: 'ban-sms-a' }],
+    ['chiến dịch khác', { link: 'xmas-wheel-2026' }],
+    ['thiếu tên', { link: 'ban-zalo-' }],
+    ['quá dài', { link: `ban-zalo-${'a'.repeat(31)}` }],
+    ['ký tự lạ', { link: "ban-zalo-a';--" }],
+    ['số điện thoại', { link: 'ban-zalo-0912345678' }],
+    ['số điện thoại có gạch', { link: 'ban-zalo-0912-345-678' }],
+    ['không phải chuỗi', { link: { a: 1 } }],
+  ])('%s: bỏ qua', (_label, raw) => {
+    expect(orderSellerLink(raw)).toBeNull();
+  });
+});
 
 describe('normalizeEntryToken', () => {
   it.each([

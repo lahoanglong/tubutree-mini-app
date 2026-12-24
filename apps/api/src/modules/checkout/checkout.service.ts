@@ -31,7 +31,7 @@ import {
   foodDeliveryFor,
 } from '@tubutree/shared-types';
 import { ORDER_PLACE_TRANSACTION_OPTIONS, PrismaService } from '../../prisma/prisma.service';
-import { orderFirstTouchColumns } from '../../common/attribution';
+import { orderFirstTouchColumns, orderSellerLink } from '../../common/attribution';
 import { generateUniqueOrderCode } from '../../common/order-code';
 import { safeErrorText } from '../../common/prisma-log-safe';
 import { warnThrottled } from '../../common/warn-throttled';
@@ -667,6 +667,7 @@ export class CheckoutService {
     if (!guest) referrerUserId = await this.withoutSelfDealReferrer(referrerUserId, [address.phone, user.phone]);
     // Tính một lần cho cả lần đặt: mọi kiện của đơn tách mang cùng nguồn và cùng giờ chạm.
     const firstTouch = orderFirstTouchColumns(user, dto.firstTouch);
+    const sellerLink = orderSellerLink(dto.firstTouch);
     // Đơn chỉ có quà phải do khách đặt đích danh: giỏ vừa thành đơn ở lần bấm trước không được sinh thêm một đơn quà.
     if (cart.items.length === 0 && !(eventGift && dto.eventGiftClaimId === eventGift.claimId)) {
       const recent = await this.recentlyPlacedOrder(userId, dto);
@@ -1121,6 +1122,7 @@ export class CheckoutService {
               orderSource,
               firstTouchSource: firstTouch.firstTouchSource,
               firstTouchCampaign: firstTouch.firstTouchCampaign,
+              ...(sellerLink ? { sellerLink } : {}),
             },
           });
           if (paid) {
