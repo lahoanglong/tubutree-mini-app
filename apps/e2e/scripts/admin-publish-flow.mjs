@@ -26,7 +26,7 @@ async function openEditor(p, titlePart) {
 }
 async function fillPublishFields(p, topicLabel) {
   await p.getByLabel(/Chủ đề \(cần có/).selectOption({ label: topicLabel });
-  await p.getByLabel(/Ảnh đại diện/).fill(COVER);
+  await p.getByLabel(/Link ảnh bìa/).fill(COVER);
   await p.getByLabel(/Chữ thay thế ảnh/).fill('Biểu tượng Tubu Tree (ảnh thử)');
   for (const c of await p.getByLabel(/Đã xem lại từ/).all()) await c.check();
 }

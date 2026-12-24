@@ -23,6 +23,9 @@ export const LARGE_BODY_LIMIT = '10mb';
 export const PANCAKE_WEBHOOK_BODY_LIMIT = '10mb';
 /** MSS đẩy nội dung + tồn (`POST /api/integrations/mss/catalog-sync`): tới 20 tài liệu sản phẩm ~25 KB và 200 dòng tồn mỗi lần. */
 export const MSS_CATALOG_SYNC_BODY_LIMIT = '1mb';
+/** Đánh giá của khách không đăng nhập (GuestOrderReviewDto): 3 ảnh × 300 nghìn ký tự + chữ. Người gửi không có Bearer nên không dùng được tầng 10 MB. */
+export const GUEST_REVIEW_BODY_LIMIT = '1mb';
+const GUEST_REVIEW_ROUTE = /^\/api\/checkout\/guest\/orders\/[^/]+\/reviews\/?$/i;
 
 /** Nhóm route nhận ảnh base64 hoặc CSV: đối chiếu với DTO dùng IsUploadedImage/IsImageRef/IMAGE_MAX/*_CSV_MAX_LENGTH. */
 const LARGE_BODY_ROUTES: readonly RegExp[] = [
@@ -67,9 +70,10 @@ export const BODY_TOO_LARGE_MESSAGE = 'Dữ liệu gửi lên quá lớn. Bạn 
 export const BODY_TOO_COMPLEX_MESSAGE = 'Dữ liệu gửi lên quá phức tạp. Bạn kiểm tra lại nhé.';
 export const NUL_CHAR_MESSAGE = 'Dữ liệu gửi lên có ký tự không hợp lệ.';
 
-type BodyTier = 'default' | 'webhook' | 'mssSync' | 'pancake' | 'large';
+type BodyTier = 'default' | 'webhook' | 'mssSync' | 'pancake' | 'large' | 'guestReview';
 
 function tierFor(path: string): BodyTier {
+  if (GUEST_REVIEW_ROUTE.test(path)) return 'guestReview';
   if (PANCAKE_WEBHOOK_ROUTE.test(path)) return 'pancake';
   if (LARGE_BODY_ROUTES.some((re) => re.test(path))) return 'large';
   if (MSS_CATALOG_SYNC_ROUTE.test(path)) return 'mssSync';
@@ -218,6 +222,7 @@ export function createBodyParsers(accessSecret: string, refreshTtlDays = 30): Re
     mssSync: { limit: MSS_CATALOG_SYNC_BODY_LIMIT, inflate: true, verify: keepRawBody(rawGuard(MAX_MSS_SYNC_BODY_NODES, MAX_WEBHOOK_BODY_DEPTH)) },
     pancake: { limit: PANCAKE_WEBHOOK_BODY_LIMIT, inflate: true, verify: rawGuard(MAX_PANCAKE_WEBHOOK_BODY_NODES, MAX_WEBHOOK_BODY_DEPTH) },
     large: { limit: LARGE_BODY_LIMIT, inflate: false, verify: rawGuard(MAX_BODY_NODES, MAX_BODY_DEPTH) },
+    guestReview: { limit: GUEST_REVIEW_BODY_LIMIT, inflate: false, verify: rawGuard(MAX_BODY_NODES, MAX_BODY_DEPTH) },
   };
   const tiers = new Map<BodyTier, { json: RequestHandler; urlencoded: RequestHandler }>();
   for (const [tier, { limit, inflate, verify }] of Object.entries(specs) as Array<[BodyTier, (typeof specs)[BodyTier]]>) {

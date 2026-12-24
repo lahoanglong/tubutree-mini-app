@@ -41,7 +41,7 @@ function makePrisma(over: Record<string, unknown> = {}) {
       aggregate: jest.fn().mockResolvedValue({ _avg: { rating: 4.5 }, _count: 2 }),
     },
     pointsTransaction: { create: jest.fn(), findFirst: jest.fn().mockResolvedValue(null), findMany: jest.fn().mockResolvedValue([]) },
-    user: { update: jest.fn() },
+    user: { update: jest.fn(), findUnique: jest.fn().mockResolvedValue({ zaloId: '123456789', phone: null }) },
     returnRequestItem: { findMany: jest.fn().mockResolvedValue([]) }, // chưa có lần trả nào được duyệt
     orderItem: { findMany: jest.fn().mockResolvedValue([]) },
     $queryRaw: jest.fn().mockResolvedValue([{ status: 'DELIVERED' }]), // khoá dòng đơn trong tx: đơn vẫn đã giao

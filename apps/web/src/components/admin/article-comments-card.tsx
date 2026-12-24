@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { invalidateInbox } from '@/lib/admin-client';
 import { actionErrorText, loadErrorText } from '@/lib/admin-error-text';
 import { formatDateTime } from '@/lib/format-date';
 import { articlePath } from '@/lib/articles';
@@ -36,6 +37,7 @@ export function ArticleCommentsCard() {
     onSuccess: () => {
       setError(null);
       void qc.invalidateQueries({ queryKey: ['admin', 'article-comments'] });
+      void invalidateInbox(qc);
     },
     onError: (e) => setError(actionErrorText(e)),
   });

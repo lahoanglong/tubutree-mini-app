@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { Check, Copy } from 'lucide-react';
@@ -34,6 +35,9 @@ import { guestBankHref, guestTrackHref, hashTrackingKey, savedGuestOrderKey } fr
 import { useGuestCartFlag } from '@/lib/guest-cart/flag';
 import { addReorderLines, saveGuestReorderNote, type GuestReorderNote } from '@/lib/guest-cart/reorder';
 import { GuestReturnCancelNote, GuestSupportLink } from '../guest-support-link';
+
+// Form và mã nén ảnh chỉ cần khi đơn đã giao còn món để đánh giá: tách khỏi lần tải đầu của trang theo dõi.
+const GuestOrderReviews = dynamic(() => import('@/components/orders/guest-order-reviews').then((m) => m.GuestOrderReviews), { ssr: false });
 
 function readCode(raw: string | undefined): string {
   try {
@@ -170,6 +174,10 @@ export default function GuestOrderPage() {
           )}
           {canReorder && <GuestReorderButton code={o.code} trackingKey={key} />}
         </section>
+
+        {(o.reviews?.length ?? 0) > 0 && !claimed && (
+          <GuestOrderReviews code={o.code} trackingKey={key} deliveredAt={o.deliveredAt} items={o.reviews!} onSettled={() => void q.refetch()} />
+        )}
 
         {o.zaloFriendCard && (
           <section data-testid="guest-order-zalo-friend" className={`p-4 ${ui.card} ${mini.band}`} aria-label="Zalo Tubu Tree">

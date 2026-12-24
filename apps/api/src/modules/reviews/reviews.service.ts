@@ -11,11 +11,12 @@ import { reviewAfter, reviewCursorFor, reviewOrderBy } from './review-sort';
 import { isAppReview, returnedProductsByOrder, REVIEWABLE_ORDER, reviewRewardLockKey } from './review-eligibility';
 import { reviewReturnReason, takeBackReviewReward } from './review-reward-reversal';
 import { publicDisplayName } from '../../common/mask-name';
+import { isSignedInUser } from '../../common/real-user';
 import { KEYSET_ORDER } from '../../common/keyset-cursor';
 import { endOfVnDay, startOfVnDay } from '../../common/vn-time';
 import { PUBLIC_PRODUCT_WHERE } from '../catalog/public-product';
 import { channelProductWhere } from '../catalog/miniapp-restricted';
-import { GREEN_CORNER_MAX_ITEMS, GREEN_CORNER_MAX_PHOTOS, normalizeEcoTags, type GreenCornerResponse } from '@tubutree/shared-types';
+import { GREEN_CORNER_MAX_ITEMS, GREEN_CORNER_MAX_PHOTOS, normalizeEcoTags, type GreenCornerResponse, type GuestOrderReviewResultDTO } from '@tubutree/shared-types';
 // Import giá trị (không `import type`): Nest đọc kiểu tham số constructor lúc chạy để tiêm SystemConfigService.
 import { SystemConfigService } from '../system-config/system-config.service';
 import { buyerVariantLabel, externalReviewKey, isBoughtMarketplaceOrder, normalizeMarketplaceOrderSn } from './external-review';
@@ -132,16 +133,30 @@ const PUBLIC_REVIEW_SELECT = {
   imageVersions: true,
   source: true,
   externalAuthorName: true,
+  guestAuthorName: true,
   user: { select: { fullName: true } },
 } as const satisfies Prisma.ReviewSelect;
 
 /**
- * Tên người viết hiện công khai. Đánh giá trong app: tên khách rút gọn (`publicDisplayName`). Đánh giá nhập từ sàn không có khách:
- * tên sàn hiển thị (sàn đã che), trống thì "Khách hàng".
+ * Tên người viết hiện công khai. Đánh giá trong app: tên khách rút gọn (`publicDisplayName`); viết khi chưa đăng nhập thì tên người nhận đã rút gọn
+ * lúc gửi. Đánh giá nhập từ sàn không có khách: tên sàn hiển thị (sàn đã che), trống thì "Khách hàng".
  */
-export function reviewAuthorName(r: { source?: string; externalAuthorName?: string | null; user: { fullName: string | null } | null }): string {
+export function reviewAuthorName(r: {
+  source?: string;
+  externalAuthorName?: string | null;
+  guestAuthorName?: string | null;
+  user: { fullName: string | null } | null;
+}): string {
   if ((r.source != null && r.source !== 'APP') || !r.user) return r.externalAuthorName?.trim() || 'Khách hàng';
-  return publicDisplayName(r.user.fullName, 'Khách Tubu');
+  return r.guestAuthorName || publicDisplayName(r.user.fullName, 'Khách Tubu');
+}
+
+/** Người đánh giá bằng mã đơn + khoá theo dõi: nơi gọi đã kiểm khoá và đơn còn của khách vãng lai. */
+export interface GuestReviewer {
+  userId: string;
+  orderId: string;
+  /** Tên người nhận đã rút gọn. */
+  authorName: string;
 }
 
 /** Điều kiện của bộ lọc nguồn: một sàn, mọi sàn (MARKETPLACE), hay chỉ đánh giá trong app. Không gửi = mọi nguồn. */
@@ -181,9 +196,10 @@ export type CanReviewResult =
       rewardAvailable: boolean;
       /**
        * Vì sao `rewardAvailable` là false, để FE nói đúng: ALREADY_KEPT = khách đang giữ thưởng của sản phẩm này; RETURNED =
-       * mọi đơn còn lại đã có dòng trả được duyệt cho sản phẩm này (khách chưa nhận thưởng nào); NO_ORDER = hết đơn để viết mới.
+       * mọi đơn còn lại đã có dòng trả được duyệt cho sản phẩm này (khách chưa nhận thưởng nào); NO_ORDER = hết đơn để viết mới;
+       * GUEST = phiên khách chưa đăng nhập.
        */
-      rewardUnavailableReason: 'ALREADY_KEPT' | 'RETURNED' | 'NO_ORDER' | null;
+      rewardUnavailableReason: 'GUEST' | 'ALREADY_KEPT' | 'RETURNED' | 'NO_ORDER' | null;
       /** Số lần mua đã nhận có sản phẩm này. */
       purchaseCount: number;
       /**
@@ -272,8 +288,8 @@ export class ReviewsService {
     const kept =
       reviewableOrders.length > 0 &&
       (program.enabled ? !!firstFresh && (await lineRewarded(firstFresh.orderId)) : await this.rewardAlreadyKept(this.prisma, userId, product));
-    const rewardUnavailableReason: 'ALREADY_KEPT' | 'RETURNED' | 'NO_ORDER' | null =
-      reviewableOrders.length === 0 ? 'NO_ORDER' : kept ? 'ALREADY_KEPT' : hasFreshOrder ? null : 'RETURNED';
+    const rewardUnavailableReason: 'GUEST' | 'ALREADY_KEPT' | 'RETURNED' | 'NO_ORDER' | null =
+      reviewableOrders.length === 0 ? 'NO_ORDER' : (await this.isGuestSession(this.prisma, userId)) ? 'GUEST' : kept ? 'ALREADY_KEPT' : hasFreshOrder ? null : 'RETURNED';
     const rewardAvailable = rewardUnavailableReason === null;
     return {
       canReview: reviewableOrders.length > 0,
@@ -379,7 +395,7 @@ export class ReviewsService {
     }
     const orderId = await this.targetOrder(userId, product.id, purchases, dto.orderId);
     await this.assertOwnedMedia(userId, product.id, orderId, dto);
-    const program = await this.program();
+    const [program, guestSession] = await Promise.all([this.program(), this.isGuestSession(this.prisma, userId)]);
 
     // Mỗi lần mua một đánh giá (unique một phần userId+productId+orderId, xem migration 20261201100000). Đơn đã có đánh giá thì gửi
     // lại = SỬA đánh giá đó và KHÔNG thưởng điểm. Khoá unique là chốt chặn cuối cho cùng một đơn: hai request tạo đồng thời thì request
@@ -387,6 +403,7 @@ export class ReviewsService {
     // nhau của cùng sản phẩm do khoá advisory trong createFirst giữ.
     for (let attempt = 0; attempt < SAVE_ATTEMPTS; attempt++) {
       const existing = await this.prisma.review.findFirst({ where: { userId, productId: product.id, orderId } });
+      if (existing && guestSession) throw new ForbiddenException('Món này đã có đánh giá.');
       // Góc Sống Xanh: đánh giá mới tối đa 3 ảnh; đánh giá cũ đã có nhiều ảnh hơn vẫn sửa được nhưng không thêm.
       const photoCap = Math.max(GREEN_CORNER_MAX_PHOTOS, existing?.images?.length ?? 0);
       if (program.enabled && (dto.images?.length ?? 0) > photoCap) {
@@ -395,8 +412,8 @@ export class ReviewsService {
       try {
         const review = existing
           ? await this.updateOwn(existing.id, userId, product, dto, program)
-          : await this.createFirst(userId, product, orderId, dto, program);
-        const { imageVersions: _versions, ...publicReview } = review;
+          : await this.createFirst(userId, product, orderId, dto, program, { guestSession });
+        const { imageVersions: _versions, guestAuthorName: _guestName, ...publicReview } = review;
         return { ...publicReview, images: review.images.map((img, i) => reviewImageRef(review.id, i, img)), updated: !!existing };
       } catch (err) {
         const lostRace = errCode(err) === (existing ? 'P2025' : 'P2002');
@@ -406,12 +423,70 @@ export class ReviewsService {
     throw new ConflictException('Không lưu được đánh giá do thao tác đồng thời, bạn thử lại nhé.');
   }
 
+  /**
+   * Đánh giá của khách không đăng nhập cho một món của đơn đã giao. Cùng luật mỗi lần mua một đánh giá, khác `create` ở chỗ: chỉ đúng đơn của khoá,
+   * không cộng điểm, có ảnh thì luôn chờ duyệt, và gửi lại KHÔNG sửa (ai có mã đơn + SĐT cũng mở được trang đơn, nên không cho đè lời người trước).
+   */
+  async createForGuestOrder(
+    guest: GuestReviewer,
+    slug: string,
+    dto: Pick<CreateReviewDto, 'rating' | 'comment' | 'images'>,
+  ): Promise<GuestOrderReviewResultDTO> {
+    const product = await this.prisma.product.findUnique({ where: { slug }, select: { id: true, slug: true } });
+    if (!product) throw new NotFoundException('Không tìm thấy sản phẩm.');
+    const purchases = await this.purchasesOf(guest.userId, product.id);
+    if (!purchases.some((o) => o.id === guest.orderId)) {
+      throw new BadRequestException('Đơn này chưa giao tới bạn hoặc không có sản phẩm này nên chưa đánh giá được.');
+    }
+    const existing = () =>
+      this.prisma.review.findFirst({
+        where: { userId: guest.userId, productId: product.id, orderId: guest.orderId },
+        select: { awaitingApproval: true },
+      });
+    const result = (r: { awaitingApproval: boolean }, already: boolean): GuestOrderReviewResultDTO => ({
+      slug: product.slug,
+      state: r.awaitingApproval ? 'PENDING' : 'DONE',
+      already,
+    });
+    const before = await existing();
+    if (before) return result(before, true);
+    try {
+      const { rating, comment, images } = dto;
+      return result(await this.createFirst(guest.userId, product, guest.orderId, { rating, comment, images }, PROGRAM_OFF, { guestSession: true, guest }), false);
+    } catch (err) {
+      const winner = errCode(err) === 'P2002' ? await existing() : null;
+      if (!winner) throw err;
+      return result(winner, true);
+    }
+  }
+
+  /** Dùng `isSignedInUser`, không dùng `isRealUser`: tài khoản Email chưa xác minh SĐT đã đăng nhập nên vẫn được thưởng và sửa đánh giá. */
+  private async isGuestSession(db: Db, userId: string): Promise<boolean> {
+    return !isSignedInUser(await db.user.findUnique({ where: { id: userId }, select: { phone: true, zaloId: true } }));
+  }
+
+  /** Mọi dòng (không phải quà) của sản phẩm trên đơn đều đã có yêu cầu trả được duyệt: cùng luật theo dòng với `orderLineReviews`. */
+  private async allLinesReturned(tx: Prisma.TransactionClient, orderId: string, productId: string): Promise<boolean> {
+    const variations = await tx.variation.findMany({ where: { productId }, select: { id: true } });
+    const lines = await tx.orderItem.findMany({
+      where: { orderId, isGift: false, variationId: { in: variations.map((v) => v.id) } },
+      select: { id: true },
+    });
+    const returned = await tx.returnRequestItem.findMany({
+      where: { orderItemId: { in: lines.map((l) => l.id) }, quantity: { gt: 0 }, returnRequest: { orderId, status: 'APPROVED' } },
+      select: { orderItemId: true },
+    });
+    return new Set(returned.map((l) => l.orderItemId)).size === lines.length;
+  }
+
   private async createFirst(
     userId: string,
     product: { id: string; slug: string },
     orderId: string,
     dto: CreateReviewDto,
-    program: GreenCornerConfig = PROGRAM_OFF,
+    program: GreenCornerConfig,
+    /** `guestSession`: người gửi chưa đăng nhập, không thưởng và ảnh luôn chờ duyệt. `guest`: gửi bằng khoá đơn ở trang theo dõi. */
+    { guestSession, guest }: { guestSession: boolean; guest?: GuestReviewer },
   ) {
     // Thưởng điểm theo độ phong phú UGC: video (§6.14.9) > ảnh > chỉ chữ.
     // Cùng luật với CreateReviewDto (MONEY-10): media lọt qua DTO bằng đường khác vẫn không được thưởng thêm.
@@ -419,8 +494,8 @@ export class ReviewsService {
     const hasImages = (dto.images ?? []).some((img) => isUploadedImage(img, PUBLIC_CONTENT_IMAGE));
     // Góc Sống Xanh bật: đánh giá có ảnh/video chờ admin duyệt (chưa công khai) và chỉ được thưởng lúc duyệt; bảng thưởng lúc gửi ngừng hẳn,
     // kể cả đánh giá chỉ chữ (nếu không, chỉ chữ 5.000 lại hơn ảnh thật được duyệt).
-    const awaiting = program.enabled && (hasVideo || hasImages);
-    const rewardPoints = program.enabled ? 0 : hasVideo ? 15_000 : hasImages ? 10_000 : 5_000;
+    const awaiting = (program.enabled || guestSession) && (hasVideo || hasImages);
+    const rewardPoints = program.enabled || guestSession ? 0 : hasVideo ? 15_000 : hasImages ? 10_000 : 5_000;
     const ecoTags = normalizeEcoTags(dto.ecoTags);
     // Điểm đánh giá là Điểm Xanh thường nên có hạn như mọi điểm thưởng khác. Đọc cấu hình NGOÀI tx để không giữ
     // kết nối tx; lượt thua race P2002 ở bước tạo chỉ tốn một lần đọc cấu hình.
@@ -444,6 +519,9 @@ export class ReviewsService {
       // cặp (khách, sản phẩm) nhưng đánh giá cho đơn khác không chạm khoá unique của đơn này: khoá theo cặp để sổ REVIEW
       // của cặp không đổi giữa lúc đọc và lúc ghi, lượt chờ khoá đọc được dòng thưởng lượt trước vừa ghi.
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${reviewRewardLockKey(userId, product.id)}))`;
+      if (guest && (await this.allLinesReturned(tx, orderId, product.id))) {
+        throw new BadRequestException('Món này đã trả hàng nên không đánh giá mới được.');
+      }
       // Sản phẩm đã bị trả (dù một phần) trên chính đơn này: lần duyệt trả không còn đánh giá nào để thu hồi nên thưởng ở
       // đây sẽ không bao giờ bị lấy lại. Lần duyệt giữ cùng khoá cặp tới khi commit nên đọc ở đây thấy đủ.
       const returned = rewardPoints > 0 && ((await returnedProductsByOrder(tx, [orderId])).get(orderId)?.has(product.id) ?? false);
@@ -460,6 +538,7 @@ export class ReviewsService {
           pointsEarned,
           ...(ecoTags.length > 0 ? { ecoTags } : {}),
           ...(awaiting ? { awaitingApproval: true, isVisible: false, photoQueuedAt: new Date() } : {}),
+          ...(guest ? { guestAuthorName: guest.authorName } : {}),
         },
       });
       if (pointsEarned > 0) {
@@ -474,7 +553,7 @@ export class ReviewsService {
       await this.analytics.record(tx, {
         eventName: 'engagement_action',
         userId,
-        platform: 'miniapp',
+        platform: guest ? 'web' : 'miniapp',
         props: { action: 'review_created', productSlug: product.slug, pointsEarned },
       });
       return r;
@@ -925,7 +1004,8 @@ export class ReviewsService {
         if (reviewMediaKey(r.imageVersions, r.videoUrl) !== mediaKey) throw new ConflictException(MEDIA_CHANGED);
 
         let skip: PhotoRewardSkip | null = null;
-        if (!r.photoQueuedAt) skip = 'NOT_ENROLLED';
+        if (await this.isGuestSession(tx, r.userId)) skip = 'GUEST';
+        else if (!r.photoQueuedAt) skip = 'NOT_ENROLLED';
         else if (r.imageVersions.length === 0 && r.videoUrl === null) skip = 'NO_MEDIA';
         else if (r.pointsEarned > 0) skip = 'ALREADY_REWARDED';
         else if (
@@ -1158,6 +1238,7 @@ export class ReviewsService {
         ecoTags: true,
         source: true,
         externalAuthorName: true,
+        guestAuthorName: true,
         user: { select: { fullName: true } },
         product: { select: { id: true, slug: true, name: true } },
       },

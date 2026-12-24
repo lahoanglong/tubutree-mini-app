@@ -21,7 +21,7 @@ const ARTICLE = {
   updatedAt: AT,
   coverImage: 'https://tubutree.com/icon.png',
   description: 'Thứ tự dọn bếp gọn trong một buổi.',
-  coverAlt: null,
+  coverAlt: 'Bếp gọn sau khi dọn',
   bodyHtml: '<p>Dọn từ trên xuống dưới.</p>',
   focusKeyword: 'dọn bếp cuối năm',
   faq: [],

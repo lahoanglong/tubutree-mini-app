@@ -2162,7 +2162,7 @@ export const setReviewVisibility = (id: string, isVisible: boolean, mediaKey?: s
   });
 
 /** Vì sao lần duyệt không cộng điểm (khớp PhotoRewardSkip ở API). */
-export type PhotoRewardSkip = 'NOT_ENROLLED' | 'NO_MEDIA' | 'ALREADY_REWARDED' | 'RETURNED' | 'DAILY_CAP' | 'ZERO';
+export type PhotoRewardSkip = 'GUEST' | 'NOT_ENROLLED' | 'NO_MEDIA' | 'ALREADY_REWARDED' | 'RETURNED' | 'DAILY_CAP' | 'ZERO';
 export interface ApproveReviewResult {
   ok: true;
   isVisible: true;
@@ -2278,7 +2278,11 @@ export type InboxKey =
   | 'shiftsPending'
   | 'communityReports'
   | 'productsMissingImage'
-  | 'productsUncategorized';
+  | 'productsUncategorized'
+  | 'partnerPushFailed'
+  | GuideInboxKey;
+/** Hai hàng đợi mở trang Cẩm nang (đường dẫn riêng) thay vì một tab của trang quản trị. */
+export type GuideInboxKey = 'articlesInReview' | 'articleCommentsPending';
 export interface OpsInbox {
   generatedAt: string;
   items: {
