@@ -1,9 +1,9 @@
 {
   "comment": "Mốc ca bỏ qua của lượt pw-web chính (pw-skip-gate.mjs record). Chỉ ghi mốc mới có chủ đích, kèm lý do ở waves/tubu/pw-web-bo-qua.md.",
-  "total": 1337,
+  "total": 1339,
   "byGroup": {
     "a": 1162,
-    "b": 167,
+    "b": 169,
     "c": 8
   },
   "bySpec": {
@@ -50,6 +50,7 @@
     "gift-combos-invite-share.web.spec.ts": 13,
     "gift-trial-green-hour.web.spec.ts": 10,
     "green-card.web.spec.ts": 6,
+    "guest-flower-checkout.web.spec.ts": 2,
     "home-banner-lg.web.spec.ts": 2,
     "home-slim-cls.web.spec.ts": 12,
     "image-fallback.web.spec.ts": 3,

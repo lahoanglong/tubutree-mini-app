@@ -14,6 +14,7 @@ import { AuthService } from '../../auth/auth.service';
 import { BankTransferService } from '../../integrations/payment/bank-transfer.service';
 import { CheckoutService, type GuestCheckoutContext } from '../checkout.service';
 import type { PlaceOrderDto, QuoteDto } from '../dto/checkout.dto';
+import { flowerMatchesPlaced } from '../flower-checkout';
 import { MAX_ITEM_QUANTITY } from '../../cart/dto/cart.dto';
 import { GUEST_ORDER_CLAIMED, type CodSwitchResultDTO, type GuestOrderLookupDTO, type GuestOrderTrackDTO, type GuestReorderDTO } from '@tubutree/shared-types';
 import { OrderCodSwitchService } from '../../orders/order-cod-switch.service';
@@ -133,13 +134,13 @@ export class GuestCheckoutService {
 
   /**
    * Chép giỏ trình duyệt vào giỏ máy chủ của khách (thay toàn bộ, bỏ mã giảm giá và lựa chọn quà cũ), dưới khoá dòng giỏ như đặt đơn.
-   * Không dựng lại khi lần gửi này là lần gửi lại của đơn đã có (cùng Idempotency-Key, hoặc tab khác gửi đúng các món, địa chỉ và cách
-   * trả của đơn vừa đặt): giỏ đã được đơn đó dọn, dựng lại là đặt thêm một đơn. Dòng trỏ biến thể không có thật bị bỏ (khoá ngoại).
+   * Không dựng lại khi lần gửi này là lần gửi lại của đơn đã có (cùng Idempotency-Key, hoặc tab khác gửi đúng các món, địa chỉ, cách
+   * trả và thông tin giao hoa của đơn vừa đặt): giỏ đã được đơn đó dọn, dựng lại là đặt thêm một đơn. Dòng trỏ biến thể không có thật bị bỏ (khoá ngoại).
    */
   private async syncCart(
     userId: string,
     lines: readonly GuestLineDto[],
-    replayGuard?: { idempotencyKey: string; address: GuestAddressDto; paymentMethod: string },
+    replayGuard?: { idempotencyKey: string; address: GuestAddressDto; paymentMethod: string; flower: GuestPlaceOrderDto['flower'] },
   ): Promise<void> {
     const merged = mergeLines(lines);
     const known = await this.prisma.variation.findMany({ where: { id: { in: [...merged.keys()] } }, select: { id: true } });
@@ -162,11 +163,13 @@ export class GuestCheckoutService {
           select: { id: true, checkoutGroup: true, paymentMethod: true, shippingAddress: true },
         });
         if (recent && recent.paymentMethod === replayGuard.paymentMethod && sameAddress(recent.shippingAddress, replayGuard.address)) {
-          const items = await tx.orderItem.findMany({
-            where: recent.checkoutGroup ? { order: { checkoutGroup: recent.checkoutGroup, userId } } : { orderId: recent.id },
-            select: { variationId: true, quantity: true, isGift: true },
+          // Đơn tách kiện: phần hoa nằm ở kiện hoa, có thể không phải đơn vừa đọc, nên so trên cả nhóm.
+          const placed = await tx.order.findMany({
+            where: recent.checkoutGroup ? { checkoutGroup: recent.checkoutGroup, userId } : { id: recent.id },
+            select: { shippingAddress: true, items: { select: { variationId: true, quantity: true, isGift: true } } },
           });
-          if (sameLines(new Map(wanted), items.filter((i) => !i.isGift))) return;
+          const items = placed.flatMap((o) => o.items).filter((i) => !i.isGift);
+          if (sameLines(new Map(wanted), items) && placed.every((o) => flowerMatchesPlaced(o.shippingAddress, replayGuard.flower))) return;
         }
       }
       await tx.cartItem.deleteMany({ where: { cartId, variationId: { notIn: wanted.map(([id]) => id) } } });
@@ -286,6 +289,7 @@ export class GuestCheckoutService {
         isFlash: it.isFlash,
         quantity: it.quantity,
         total: it.total,
+        ...(it.flowerLine ? { flowerLine: true as const } : {}),
         ...(it.quantityTiers?.length
           ? {
               quantityTiers: it.quantityTiers,
@@ -335,7 +339,7 @@ export class GuestCheckoutService {
     if ((dto.website ?? '').trim() !== '' || dto.fillMs < GUEST_MIN_FILL_MS || settings.blockedPhones.has(phone)) throw guestLimit();
     const user = await this.guestUser(meta.deviceId);
     const startedAt = new Date();
-    await this.syncCart(user.id, dto.lines, { idempotencyKey, address: dto.address, paymentMethod: dto.paymentMethod });
+    await this.syncCart(user.id, dto.lines, { idempotencyKey, address: dto.address, paymentMethod: dto.paymentMethod, flower: dto.flower });
     const addressId = await this.addressFor(user.id, dto.address);
     const tokenHash = sha256Hex(dto.trackingKey);
     const ipHash = this.ipHashOf(meta.ip);
@@ -351,6 +355,7 @@ export class GuestCheckoutService {
       paymentMethod: dto.paymentMethod,
       expectedTotal: dto.expectedTotal,
       note: dto.note,
+      flower: dto.flower,
       giftVariationId: dto.giftVariationId,
       orderZaloConsent: dto.orderZaloConsent === true,
       referralCode: dto.referralCode,
