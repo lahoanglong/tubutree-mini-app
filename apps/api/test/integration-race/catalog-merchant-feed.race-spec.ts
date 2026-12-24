@@ -51,13 +51,14 @@ describe('Catalog: nguồn feed sản phẩm (real Postgres)', () => {
     });
   }
 
-  it('mọi món khớp trang chi tiết từng trường; món ẩn, đối tác giao, ảnh minh hoạ và bia rượu vắng mặt', async () => {
-    const shown = await Promise.all([product('Nước rửa chén'), product('Nước giặt')]);
+  it('mọi món khớp trang chi tiết từng trường; món ẩn, đối tác giao, ảnh minh hoạ, bia rượu và hàng lên men vắng mặt', async () => {
+    const shown = await Promise.all([product('Nước rửa chén'), product('Nước giặt'), product('Mật hoa dừa tươi 250ml')]);
     const absent = await Promise.all([
       product('Món ẩn', { isActive: false }),
       product('Món đối tác', { fulfilment: 'MERCHANT' }),
       product('Món ảnh minh hoạ', { imageIllustrative: true }),
       product('Bia tươi 330ml'),
+      product('Mật hoa dừa lên men 375ml'),
     ]);
     const { items } = await catalog.merchantFeed();
     const ids = new Set(items.map((i) => i.id));

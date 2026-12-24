@@ -9,7 +9,7 @@ import {
   isPreorderVariations,
   type JwtPayload, PRODUCT_SLUGS_LIST_MAX, FLOWER_STOREFRONT_SLUG, PRODUCT_FACETS, parseFacetList, productFacetKeys, type ProductFacetKeys, type ProductFacetKind,
   VIEWED_PICKS_SLUGS_MAX, VIEWED_PICKS_TAKE, type DiscoverRail, type DiscoverResult, ecoSwapByVariation, withProductCopyFallback } from '@tubutree/shared-types';
-import { MERCHANT_FEED_ENABLED_KEY, MERCHANT_FEED_MAX, MERCHANT_FEED_WHERE, hasAgeRestrictedName, isFoodZoneProduct, type MerchantFeedProduct } from './merchant-feed';
+import { MERCHANT_FEED_ENABLED_KEY, MERCHANT_FEED_MAX, MERCHANT_FEED_WHERE, hasAgeRestrictedName, hasFermentedName, isFoodZoneProduct, type MerchantFeedProduct } from './merchant-feed';
 import { zoneOfProduct } from '../analytics/zone-checkout-funnel';
 import { CHODELI_STOREFRONT_ID_KEY } from '../integrations/chodeli/chodeli-flags';
 import { HOME_PERSONAL_FEED_ENABLED_KEY, VIEWED_PICKS_POOL, normalizeViewedSlugs, rankViewedPicks } from './viewed-picks';
@@ -435,7 +435,8 @@ export class CatalogService {
     for (const row of rows) {
       const enrichment = enrichments.get(row.id);
       const p = withProductCopyFallback((enrichment ? mergeEnrichment(row, enrichment) : row) as Parameters<typeof withProductCopyFallback>[0]) as typeof row;
-      if (p.variations.length === 0 || isFoodZoneProduct(row) || hasAgeRestrictedName([row.name, p.name, ...p.variations.map((v) => v.name)])) continue;
+      const names = [row.name, p.name, ...p.variations.map((v) => v.name)];
+      if (p.variations.length === 0 || isFoodZoneProduct(row) || hasAgeRestrictedName(names) || hasFermentedName(names)) continue;
       items.push({
         id: p.id,
         slug: p.slug,

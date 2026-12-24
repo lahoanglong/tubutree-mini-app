@@ -23,6 +23,14 @@ export const MERCHANT_FEED_WHERE = {
 /** Bia rượu theo tên món hoặc tên phân loại: cùng bộ nhận biết với Mua hộ Chợ Deli. */
 export const hasAgeRestrictedName = (names: readonly string[]): boolean => names.some(isAgeRestrictedName);
 
+const FERMENTED = /(?<!\p{L})(?<!(?:không|khong|chưa|chua)\s+)(?:lên|len)\s+men(?!\p{L})/u;
+
+/**
+ * Hàng lên men theo tên món hoặc tên phân loại. Không đọc mô tả: nước rửa chén và giấm cũng nhắc "lên men" ở đó mà vẫn được quảng cáo. Mật hoa dừa tươi,
+ * cô đặc không có chữ này trong tên nên vẫn còn.
+ */
+export const hasFermentedName = (names: readonly string[]): boolean => names.some((n) => FERMENTED.test(n.normalize('NFC').toLowerCase()));
+
 /** Hàng khu Thực phẩm nhận theo nhãn hoặc SKU, cùng luật với giỏ và phí giao: dòng nhập thiếu `storefrontId` vẫn không lọt. */
 export const isFoodZoneProduct = (p: { brand: string; variations: readonly { sku: string }[] }): boolean =>
   p.variations.some((v) => isChodeliProduct({ brand: p.brand, sku: v.sku }));

@@ -1,7 +1,7 @@
 import { NotFoundException } from '@nestjs/common';
 import { CatalogController } from './catalog.controller';
 import { CatalogService } from './catalog.service';
-import { MERCHANT_FEED_ENABLED_KEY, hasAgeRestrictedName } from './merchant-feed';
+import { MERCHANT_FEED_ENABLED_KEY, hasAgeRestrictedName, hasFermentedName } from './merchant-feed';
 import type { PrismaService } from '../../prisma/prisma.service';
 import type { SystemConfigService } from '../system-config/system-config.service';
 
@@ -75,6 +75,26 @@ describe('GET /products/merchant-feed', () => {
     ]);
     expect((await controller.merchantFeed()).items.map((p) => p.id)).toEqual(['giam']);
     expect(hasAgeRestrictedName(['Tinh dầu màu vàng'])).toBe(false);
+  });
+
+  it('bỏ hàng lên men theo tên món hoặc tên phân loại; mật hoa dừa không lên men và món chỉ nhắc lên men trong mô tả vẫn còn', async () => {
+    const variation = (name: string) => [{ sku: 's', name, retailPrice: 90_000, salePrice: null, stock: 1, imageUrl: null }];
+    const { controller } = setup(true, [
+      row('len-men', { name: 'Mật hoa dừa lên men Organic Sokfarm 375ml' }),
+      row('phan-loai', { name: 'Mật hoa dừa Sokfarm', variations: variation('Loại lên men 375ml') }),
+      row('tuoi', { name: 'Mật hoa dừa tươi Organic Sokfarm 250ml - Dòng thanh trùng' }),
+      row('co-dac', { name: 'Mật hoa dừa cô đặc Organic Sokfarm 65g' }),
+      row('giam', { name: 'Giấm mật hoa dừa Sokfarm 265ml', description: 'Giấm lên men từ mật hoa dừa Trà Vinh' }),
+      row('rua-chen', { name: 'Nước rửa chén Fuwa3e 500ml', shortDesc: 'Enzyme lên men từ vỏ dứa' }),
+    ]);
+    expect((await controller.merchantFeed()).items.map((p) => p.id)).toEqual(['tuoi', 'co-dac', 'giam', 'rua-chen']);
+  });
+
+  it('nhận chữ "lên men" bất kể hoa thường, dấu tổ hợp, khoảng trắng hay thiếu dấu; "không lên men" thì không tính', () => {
+    for (const name of ['MẬT HOA DỪA LÊN MEN', 'Mật hoa dừa lên men'.normalize('NFD'), 'Mật hoa dừa lên  men', 'Mat hoa dua len men 375ml', 'Trà (lên men)'])
+      expect([name, hasFermentedName([name])]).toEqual([name, true]);
+    for (const name of ['Mật hoa dừa không lên men', 'Mật hoa dừa chưa lên men', 'Mat hoa dua khong len men', 'Men vi sinh', 'Bát men lam', 'Lên menu mới'])
+      expect([name, hasFermentedName([name])]).toEqual([name, false]);
   });
 
   it('bỏ hàng khu Thực phẩm nhận theo nhãn Chodeli hoặc SKU CDL- dù không gắn gian hàng', async () => {
