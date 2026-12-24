@@ -342,7 +342,7 @@ describe('OpsInboxService — mỗi nhóm việc chỉ thấy hàng đợi mình
 
   it('CSKH, KHO và nhân viên chưa có nhóm giữ nguyên hàng đợi như trước', async () => {
     expect(await keysFor(['CSKH'])).toEqual(['communityPending', 'communityReports', 'communityUnanswered', 'externalPoints', 'returnsPending', 'supportChatUnforwarded', 'wasteToCount', 'wasteUnmatched']);
-    expect(await keysFor(['KHO'])).toEqual(['gomdonAttention', 'pancakeAttention', 'pancakeUnsynced', 'returnsToReceive', 'wasteToCount', 'wasteUnmatched']);
+    expect(await keysFor(['KHO'])).toEqual(['gomdonAttention', 'ordersToPack', 'pancakeAttention', 'pancakeUnsynced', 'returnsToReceive', 'wasteToCount', 'wasteUnmatched']);
     expect(await keysFor([])).toEqual(['wasteToCount', 'wasteUnmatched']);
   });
 });
@@ -357,7 +357,7 @@ describe('OpsInboxService — đổi rác (spec 13.2)', () => {
     const res = await svc.counts({ role: 'ADMIN' }, now);
 
     expect(keys(res)).toEqual([
-      'pancakeAttention', 'pancakeUnsynced', 'gomdonAttention', 'customerRefunds', 'paymentUnlinked', 'paymentUnlinkedClosed', 'returnsPending', 'returnsToReceive', 'bankTransferToConfirm', 'dealerTransferToConfirm', 'storefrontsPending', 'accountDeletionPending', 'shiftsPending', 'productsMissingImage', 'productsUncategorized', 'merchantOverdue', 'merchantProducts',
+      'ordersToPack', 'pancakeAttention', 'pancakeUnsynced', 'gomdonAttention', 'customerRefunds', 'paymentUnlinked', 'paymentUnlinkedClosed', 'returnsPending', 'returnsToReceive', 'bankTransferToConfirm', 'dealerTransferToConfirm', 'storefrontsPending', 'accountDeletionPending', 'shiftsPending', 'productsMissingImage', 'productsUncategorized', 'merchantOverdue', 'merchantProducts',
       'consignmentPending', 'merchantToSettle', 'merchantPayoutsPending', 'dealerApplications', 'b2bInquiries', 'dealerClaims', 'dealerClaimsToPay', 'dealerCreditReported', 'payouts', 'payoutsToPay', 'communityReports', 'communityPending',
       'communityUnanswered', 'invoicePending', 'externalPoints', 'supportChatUnforwarded', 'zaloBridgeDown', 'wasteToCount', 'wasteUnmatched', 'wasteBlockedPending', 'wastePointsPending', 'wastePerksPending',
       'wasteTransitOverdue', 'wasteGiftOverdue', 'wasteOrderMismatch',
@@ -381,7 +381,7 @@ describe('OpsInboxService — đổi rác (spec 13.2)', () => {
       'returnsPending', 'communityReports', 'communityPending', 'communityUnanswered', 'externalPoints', 'supportChatUnforwarded', 'wasteToCount', 'wasteUnmatched',
     ]);
     expect(keys(await svc.counts({ role: 'STAFF', staffPermissions: ['KHO'] }, now))).toEqual([
-      'pancakeAttention', 'pancakeUnsynced', 'gomdonAttention', 'returnsToReceive', 'wasteToCount', 'wasteUnmatched',
+      'ordersToPack', 'pancakeAttention', 'pancakeUnsynced', 'gomdonAttention', 'returnsToReceive', 'wasteToCount', 'wasteUnmatched',
     ]);
   });
 
@@ -517,6 +517,18 @@ describe('OpsInboxService: hàng đợi đã có ở tab nhưng từng thiếu t
     expect(find(kt, 'bankTransferToConfirm')?.count).toBe(2);
     const kho = await svc.counts({ role: 'STAFF', staffPermissions: ['KHO'] }, now);
     expect(find(kho, 'bankTransferToConfirm')).toBeUndefined();
+  });
+
+  it('ordersToPack: đếm đúng hàng đợi to_pack của màn Đơn hàng, kèm số đơn quá 24 giờ và mốc đơn cũ nhất; KHO và ADMIN thấy, nhóm khác không', async () => {
+    const { svc, prisma } = withMocks({});
+    const where = JSON.stringify(buildAdminOrderWhere({ queue: 'to_pack' }));
+    const late = JSON.stringify({ AND: [buildAdminOrderWhere({ queue: 'to_pack' }), { createdAt: { lt: new Date(now.getTime() - 24 * 3_600_000) } }] });
+    prisma.order.count.mockImplementation(async (a: { where: unknown }) => ({ [where]: 5, [late]: 4 })[JSON.stringify(a.where)] ?? 0);
+    prisma.order.findFirst.mockImplementation(async (a: { where: unknown }) => (JSON.stringify(a.where) === where ? { createdAt: new Date('2026-10-01T02:00:00Z') } : null));
+
+    expect(find(await svc.counts({ role: 'ADMIN' }, now), 'ordersToPack')).toEqual({ key: 'ordersToPack', count: 5, oldestAt: '2026-10-01T02:00:00.000Z', parts: { over24h: 4 } });
+    expect(find(await svc.counts({ role: 'STAFF', staffPermissions: ['KHO'] }, now), 'ordersToPack')?.count).toBe(5);
+    expect(find(await svc.counts({ role: 'STAFF', staffPermissions: ['CSKH', 'KE_TOAN', 'MARKETING'] }, now), 'ordersToPack')).toBeUndefined();
   });
 
   it('bankTransferToConfirm: hạn tự huỷ chỉ tính đơn mà cron có thể huỷ (autoCancelBlockedAt rỗng)', async () => {

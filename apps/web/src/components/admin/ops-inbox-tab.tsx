@@ -16,6 +16,7 @@ import { LoadError } from './ui';
 import { QuickEntryCard, type QuickEntryTarget } from './quick-entry-card';
 
 export const INBOX_LABELS: Record<InboxKey, { title: string; hint: string }> = {
+  ordersToPack: { title: 'Đơn cần đóng gói', hint: 'Đã xác nhận, kho đóng gói được ngay' },
   pancakeAttention: { title: 'Cần xử lý Pancake', hint: 'Pancake báo việc hệ thống không tự làm được' },
   pancakeUnsynced: { title: 'Đơn chưa lên Pancake', hint: 'Đơn còn ở kho mà kho Pancake chưa có' },
   gomdonAttention: { title: 'Cần xử lý thu gom', hint: 'Vận đơn Gomdon lỗi / hoàn / huỷ không được' },
@@ -71,6 +72,7 @@ const CLAIM_FILTER: Partial<Record<InboxKey, DealerRewardClaimStatus>> = { deale
  * `customerRefunds` đã có huy hiệu riêng nên không nằm ở đây.
  */
 const INBOX_TAB: Partial<Record<InboxKey, string>> = {
+  ordersToPack: 'orders',
   pancakeAttention: 'orders', pancakeUnsynced: 'orders', gomdonAttention: 'orders', invoicePending: 'orders', bankTransferToConfirm: 'orders', dealerTransferToConfirm: 'orders',
   paymentUnlinked: 'orders', paymentUnlinkedClosed: 'orders',
   returnsPending: 'returns', returnsToReceive: 'returns',
@@ -179,7 +181,7 @@ export function OpsInboxTab({ onOpen: openTab, onOpenStat, onOpenHealth, onOpenQ
         <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {open.map((i) => (
             <li key={i.key}>
-              <InboxCard k={i.key} count={i.count} hoursLeft={i.hoursLeft} oldestAgeHours={ageHours(i.oldestAt, q.data.generatedAt)} onOpen={onOpen} />
+              <InboxCard k={i.key} count={i.count} hoursLeft={i.hoursLeft} oldestAgeHours={ageHours(i.oldestAt, q.data.generatedAt)} over24h={i.parts?.over24h} onOpen={onOpen} />
             </li>
           ))}
         </ul>
@@ -323,12 +325,14 @@ function InboxCard({
   count,
   hoursLeft,
   oldestAgeHours,
+  over24h = 0,
   onOpen,
 }: {
   k: InboxKey;
   count: number;
   hoursLeft?: number;
   oldestAgeHours?: number;
+  over24h?: number;
   onOpen: (key: InboxKey) => void;
 }) {
   const l = INBOX_LABELS[k];
@@ -349,6 +353,7 @@ function InboxCard({
             {hoursLeft === 0 ? 'Đơn cũ nhất đã quá hạn, sắp tự huỷ' : `Đơn cũ nhất còn ${hoursLeft} giờ trước khi tự huỷ`}
           </span>
         )}
+        {over24h > 0 && <span className="mt-0.5 block text-xs font-medium text-danger-fg">{over24h} đơn quá 24 giờ</span>}
         {oldestAgeHours !== undefined && <span className="mt-0.5 block text-xs text-stone-600">Cũ nhất: {ageLabel(oldestAgeHours)}</span>}
       </span>
       <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0 text-stone-500" />

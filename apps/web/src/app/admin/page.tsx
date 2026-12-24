@@ -350,6 +350,13 @@ export default function AdminPage() {
       setTabState('orders');
       return writeUrlState('orders', '');
     }
+    if (k === 'ordersToPack') {
+      setOrdersRecycling('');
+      setOrdersPancake('');
+      setOrderSeed({ search: '', n: Date.now(), status: 'CONFIRMED', extra: { queue: 'to_pack', order: 'asc' } });
+      setTabState('orders');
+      return writeUrlState('orders', '');
+    }
     if (k === 'paymentUnlinked' || k === 'paymentUnlinkedClosed') {
       setOrdersRecycling('');
       setOrdersPancake('');
@@ -379,6 +386,7 @@ export default function AdminPage() {
     const target: Record<
       Exclude<
         InboxKey,
+        | 'ordersToPack'
         | 'pancakeAttention'
         | 'pancakeUnsynced'
         | 'gomdonAttention'

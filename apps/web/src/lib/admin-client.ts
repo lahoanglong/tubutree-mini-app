@@ -645,10 +645,10 @@ export type OrderPaymentFilter = 'UNPAID' | 'PAID' | 'REFUNDED' | 'FAILED';
 export type OrderListPlatform = 'miniapp' | 'web';
 /**
  * Hàng đợi của hộp việc và ô KPI đầu tab, đúng điều kiện của số đếm: chờ chuyển khoản (lẻ / đại lý), và đơn lẻ chuyển khoản hệ thống
- * tự huỷ vì quá hạn thanh toán.
+ * tự huỷ vì quá hạn thanh toán. `to_pack` = đơn kho Tubu đóng gói được ngay (đúng những đơn Bàn đóng gói cho bấm "Đã đóng gói").
  */
-export type OrderQueue = 'bank_transfer_to_confirm' | 'dealer_transfer_to_confirm' | 'bank_transfer_overdue_cancelled';
-export const ORDER_QUEUE_VALUES: readonly OrderQueue[] = ['bank_transfer_to_confirm', 'dealer_transfer_to_confirm', 'bank_transfer_overdue_cancelled'];
+export type OrderQueue = 'bank_transfer_to_confirm' | 'dealer_transfer_to_confirm' | 'bank_transfer_overdue_cancelled' | 'to_pack';
+export const ORDER_QUEUE_VALUES: readonly OrderQueue[] = ['bank_transfer_to_confirm', 'dealer_transfer_to_confirm', 'bank_transfer_overdue_cancelled', 'to_pack'];
 /** web = đơn khách vãng lai đặt trên web không đăng nhập (kể cả đơn đã gộp vào tài khoản Zalo). */
 export type OrderGuestFilter = 'web';
 /** Pancake báo đã thanh toán mà đơn chưa gắn đúng đơn Pancake: open = đơn còn mở (Kế toán đóng bằng "Đã nhận tiền"), closed = đơn đã huỷ/trả (ADMIN đóng). */
@@ -2236,6 +2236,7 @@ export const downloadUsersCsv = (search?: string, guests = false) => {
 
 // ── Việc cần xử lý + sức khoẻ vận hành (ADMINOPS-13, PLATFORM-5) ──
 export type InboxKey =
+  | 'ordersToPack'
   | 'pancakeAttention'
   | 'pancakeUnsynced'
   | 'gomdonAttention'
@@ -2287,8 +2288,8 @@ export interface OpsInbox {
     hoursLeft?: number;
     /** Mốc của việc chờ lâu nhất trong thẻ (ISO); thẻ không có cột thời gian rõ thì không trả. */
     oldestAt?: string;
-    /** Thẻ gồm nhiều phần (Tích điểm đơn sàn): số của từng phần, cộng lại bằng `count`. */
-    parts?: Partial<Record<'review' | 'photos' | 'partial' | 'closed' | 'stale' | 'attempts', number>>;
+    /** Tích điểm đơn sàn: số của từng phần, cộng lại bằng `count`. Đơn cần đóng gói: `over24h` = số đơn đặt đã quá 24 giờ, nằm trong `count`. */
+    parts?: Partial<Record<'review' | 'photos' | 'partial' | 'closed' | 'stale' | 'attempts' | 'over24h', number>>;
   }[];
 }
 export const getOpsInbox = () => apiFetch<OpsInbox>('/admin/ops/inbox');
