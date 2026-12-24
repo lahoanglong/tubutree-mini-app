@@ -34,17 +34,25 @@ function mockAdmin(api: MockApi) {
       { variationId: 'var-ve2', productName: 'Xà bông bồ hòn', variationName: 'Bánh 100g', sku: 'TB-XB-100', count: 1 },
     ],
   });
-  api.get('/admin/restock-planner/guest-waiters', {
-    variationId: 'var-ve', total: 3, nextCursor: null,
-    items: [
+  // Như máy chủ thật: dòng đã báo không còn trong lần tải sau.
+  const gone = new Set<string>();
+  api.get('/admin/restock-planner/guest-waiters', () => {
+    const items = [
       { id: 'w1', phoneMasked: '091****111', createdAt: '2026-12-20T03:00:00.000Z' },
       { id: 'w2', phoneMasked: '093****222', createdAt: '2026-12-21T03:00:00.000Z' },
       { id: 'w3', phoneMasked: '097****333', createdAt: '2026-12-22T03:00:00.000Z' },
-    ],
+    ].filter((i) => !gone.has(i.id));
+    return { variationId: 'var-ve', total: items.length, items, nextCursor: null };
   });
   api.post('/admin/restock-planner/guest-waiters/:id/phone', { phone: PHONE });
-  api.post('/admin/restock-planner/guest-waiters/:id/contacted', ({ params }) => ({ contactedBy: params.id === 'w3' ? 'other' : 'me' }));
-  api.delete('/admin/restock-planner/guest-waiters/:id/contacted', { ok: true });
+  api.post('/admin/restock-planner/guest-waiters/:id/contacted', ({ params }) => {
+    gone.add(params.id!);
+    return { contactedBy: params.id === 'w3' ? 'other' : 'me' };
+  });
+  api.delete('/admin/restock-planner/guest-waiters/:id/contacted', ({ params }) => {
+    gone.delete(params.id!);
+    return { ok: true };
+  });
 }
 
 for (const [width, height] of [[375, 812], [1280, 900]] as const) {
@@ -76,10 +84,17 @@ for (const [width, height] of [[375, 812], [1280, 900]] as const) {
     await expect(rows.nth(1).getByRole('button', { name: 'Hoàn tác' })).toBeFocused();
     await rows.nth(2).getByRole('button', { name: 'Đã báo khách' }).click();
     await expect(rows.nth(2)).toContainText('Đồng nghiệp đã báo');
+    // Quá 600 ms chống bấm đúp, và đủ lâu để một lần tải lại (nếu có) kịp gỡ dòng.
+    await page.waitForTimeout(1000);
     await shot('3-xem-so-da-bao');
 
     await rows.nth(1).getByRole('button', { name: 'Hoàn tác' }).click();
     await expect(rows.nth(1).getByRole('button', { name: 'Đã báo khách' })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+
+    await page.reload();
+    await box.getByRole('button', { name: '3 khách để lại số' }).click();
+    await expect(rows).toHaveCount(2);
+    await expect(rows.nth(1)).toContainText('093****222');
   });
 }

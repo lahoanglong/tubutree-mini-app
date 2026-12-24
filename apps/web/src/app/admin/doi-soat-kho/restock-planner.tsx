@@ -40,7 +40,8 @@ export function RestockPlanner() {
     queryFn: () => getRestockPlan(days, term, supplier),
     placeholderData: keepPreviousData,
   });
-  const csv = useMutation({ mutationFn: () => downloadRestockPoCsv(days, term, supplier) });
+  // Chỉ đọc. Làm cũ khoá admin ở đây sẽ gỡ nút Hoàn tác của khách vừa đánh dấu (guest-waiters.tsx).
+  const csv = useMutation({ mutationFn: () => downloadRestockPoCsv(days, term, supplier), meta: { skipAdminInvalidate: true } });
 
   const report = q.data;
   const shownTerm = report?.q ?? term;
