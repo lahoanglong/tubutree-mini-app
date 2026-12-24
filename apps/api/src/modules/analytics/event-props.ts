@@ -25,6 +25,7 @@ import {
   type ClientEventName,
   type ScanShopStep,
 } from '@tubutree/shared-types';
+import { isSellerLink } from '../../common/attribution';
 import { NOEL_ORNAMENT_SLOTS } from './noel-metrics-window';
 import { isVitalRoute } from './vitals/vitals-rules';
 
@@ -204,6 +205,8 @@ export const CLIENT_EVENT_RULES: Record<ClientEventName, EventRule> = {
   gift_open: { props: { season: oneOf(GIFT_OPEN_SEASONS), surface: oneOf(GIFT_OPEN_SURFACES) }, required: ['season', 'surface'] },
   // Dòng nhắc giỏ của khách chưa đăng nhập ở Trang chủ web: chỉ thao tác, không mang món hay số tiền trong giỏ.
   guest_cart_reminder: { props: { action: oneOf(['shown', 'open', 'dismiss', 'ordered']) }, required: ['action'] },
+  // Mở link người bán gửi tay: chỉ mã link, không mang người gửi hay người nhận.
+  seller_link_opened: { props: { link: isSellerLink }, required: ['link'] },
 };
 
 /**

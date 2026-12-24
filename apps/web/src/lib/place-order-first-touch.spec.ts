@@ -6,6 +6,7 @@ vi.mock('./client-api', async (orig) => ({ ...(await orig<typeof import('./clien
 
 import { FIRST_TOUCH_COOKIE } from './entry-source';
 import { guestPlaceOrder, type GuestPlaceBody } from './guest-checkout/api';
+import { captureSellerLink } from './seller-link';
 import { placeOrder } from './shop-client';
 
 const FT = { source: 'shopee', campaign: 'card-2612', at: '2026-12-20T00:00:00.000Z' };
@@ -32,6 +33,7 @@ describe.each(PATHS)('đặt đơn %s: nguồn chạm đầu đi kèm đơn', (_
   });
   afterEach(() => {
     document.cookie = `${FIRST_TOUCH_COOKIE}=; path=/; max-age=0`;
+    localStorage.clear();
   });
   const sent = () => m.apiFetch.mock.calls.find((c) => c[0] === path)![1] as { body: Record<string, unknown>; headers: Record<string, string> };
 
@@ -62,6 +64,23 @@ describe.each(PATHS)('đặt đơn %s: nguồn chạm đầu đi kèm đơn', (_
     m.apiFetch.mockRejectedValueOnce(err);
     await expect(send()).rejects.toBe(err);
     expect(m.apiFetch.mock.calls.filter((c) => c[0] === path)).toHaveLength(1);
+  });
+
+  it.each([
+    ['còn chạm đầu', JSON.stringify(FT), { ...FT, link: 'ban-zalo-a' }],
+    ['chạm đầu đã hết hạn', null, { link: 'ban-zalo-a' }],
+  ])('đang nhớ link gửi tay, %s: gửi kèm link, không đổi nguồn chạm đầu', async (_c, cookie, want) => {
+    if (cookie) setCookie(cookie);
+    captureSellerLink('?src=zalo&utm_campaign=ban-zalo-a');
+    await send();
+    expect(sent().body).toEqual({ ...body, firstTouch: want });
+  });
+
+  it('chỉ có link gửi tay mà API cũ từ chối: vẫn đặt được đơn', async () => {
+    captureSellerLink('?utm_campaign=ban-zalo-a');
+    m.apiFetch.mockRejectedValueOnce(rejected('Không nhận trường «firstTouch».'));
+    await send();
+    expect(m.apiFetch.mock.calls.filter((c) => c[0] === path).map((c) => c[1].body)).toEqual([{ ...body, firstTouch: { link: 'ban-zalo-a' } }, body]);
   });
 
   it.each([

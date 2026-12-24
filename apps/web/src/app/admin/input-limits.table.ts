@@ -24,6 +24,7 @@ export const INPUT_LIMITS: Record<string, { dto: string; max: number; stricter?:
   "components/admin/product-story-studio.tsx::link": { dto: "apps/api/src/modules/catalog/story-assets.controller.ts:ExtractStoryAssetsDto.pageUrl", max: 2048 },
   "app/admin/dong-goi/packing-desk.tsx::value": { dto: "apps/api/src/modules/staff/packing/packing-lookup.controller.ts:PackingLookupQuery.code", max: 64, stricter: "mã đơn và mã vận đơn dài tối đa vài chục ký tự; ô chặn 64, chặt hơn trần 512 của DTO" },
   "app/admin/link-ngan/short-links-desk.tsx::target": { dto: "apps/api/src/modules/short-links/short-links.controller.ts:CreateShortLinkDto.targetUrl", max: 2048 },
+  "app/admin/catalog-list-edit.tsx::text": { dto: "apps/api/src/modules/catalog/list-edit/product-list-edit.controller.ts:ProductListEditDto.text", max: 3000000 },
   "app/admin/catalog-bulk-edit.tsx::q": { dto: "apps/api/src/modules/admin/admin.controller.ts:ProductSearchQuery.q", max: 100 },
   "app/admin/catalog-bulk-edit.tsx::form.title": { dto: "apps/api/src/modules/admin/bulk-ops/product-bulk.controller.ts:ProductBulkOpDto.title", max: 120 },
   "app/admin/pricing-preview-card.tsx::userId": { dto: "apps/api/src/modules/member-pricing/pricing-preview.controller.ts:PricingPreviewQuery.userId", max: 64 },
@@ -219,6 +220,8 @@ export const INPUT_LIMITS: Record<string, { dto: string; max: number; stricter?:
 
 /** Ô gõ chữ không đặt `maxLength`, kèm lý do. */
 export const EXEMPT_INPUTS: Record<string, string> = {
+  "app/admin/link-ban-hang/seller-link-desk.tsx::name": "tên link dựng ngay trên trình duyệt, không gửi lên DTO nào; linkName cắt còn 30 ký tự",
+  "app/admin/link-ban-hang/seller-link-desk.tsx::target": "trang đích dựng ngay trên trình duyệt, không gửi lên DTO nào; cleanTarget chỉ nhận trang của tubutree.com",
   "app/admin/hieu-qua-khuyen-mai/promo-roi-board.tsx::marginRaw": "biên lãi % (0–90) gửi qua ?margin= của GET /admin/analytics/promo-roi, không có DTO trần chữ; parseMargin chỉ nhận 1–2 chữ số nên 2 là trần do chính màn đặt",
   "app/admin/su-kien-quay-qua/event-wheel-desk.tsx::q": "ô lọc gợi ý quà ngay trên màn hình, không gửi lên DTO nào (chỉ để tìm theo tên hoặc SKU)",
   "app/admin/su-kien-quay-qua/event-wheel-desk.tsx::?#2": "nhãn ngắn trên ô quay: tối đa 2 dòng ngăn bằng /, mỗi dòng ≤12 ký tự; kiểm bằng pattern ở ô và @Matches ở DTO, không có một trần độ dài",

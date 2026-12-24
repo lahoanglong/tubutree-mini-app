@@ -32,12 +32,13 @@ export class AnalyticsAdminController {
   }
 
   /**
-   * Phễu mua chia theo kênh vào (`by=source` nguồn chạm đầu | `by=campaign` chiến dịch) cho một cửa sổ (`window=h72|d7|d30`). Chỉ đọc,
-   * chỉ số đếm; tham số lạ rơi về `d7` và `source` thay vì trả 400 (thẻ admin luôn có số để xem).
+   * Phễu mua chia theo kênh vào (`by=source` nguồn chạm đầu | `by=campaign` chiến dịch | `by=link` link người bán gửi tay) cho một cửa sổ
+   * (`window=h72|d7|d30`). Chỉ đọc, chỉ số đếm; tham số lạ rơi về `d7` và `source` thay vì trả 400 (thẻ admin luôn có số để xem).
    */
   @Get('funnel-by-source')
   purchaseFunnelBySource(@Query('window') window?: string, @Query('by') by?: string) {
     const w: Window = (WINDOWS as readonly string[]).includes(window ?? '') ? (window as Window) : 'd7';
+    if (by === 'link') return this.purchaseFunnel.getBySource(w, by);
     const d: FunnelSourceDimension = (FUNNEL_SOURCE_DIMENSIONS as readonly string[]).includes(by ?? '') ? (by as FunnelSourceDimension) : 'source';
     return this.purchaseFunnel.getBySource(w, d);
   }

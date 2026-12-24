@@ -31,6 +31,8 @@ jobs:
           - { name: 'mini 5/6', split: mini, args: '--shard=5/6' }
           - { name: 'mini 6/6', split: mini, args: '--shard=6/6' }
           - { name: 'db', split: db, args: '' }
+          # Khu Thực phẩm + Hoa BẬT, trên runner và DB riêng: các việc trên vẫn kiểm lúc khu tắt.
+          - { name: 'khu hoa', split: web, zones: '1', args: 'tests/guest-flower-checkout.web.spec.ts' }
 
     steps:
     - uses: actions/checkout@v4
@@ -111,6 +113,17 @@ jobs:
       env:
         VITE_API_BASE_URL: https://api.tubutree.com/api
 
+    # 8a. Như web-gate.sh với E2E_ZONES_ON=1. Sau bước Build vì seedZonesOn nạp mã API cần shared-types; hàm chỉ ghi vào DB tạm hoặc DB CI,
+    #     không ghi được thì bước này đỏ.
+    - name: Seed food and flower zones for e2e
+      if: matrix.zones == '1'
+      working-directory: apps/api
+      env:
+        DATABASE_URL: postgresql://tubu:tubu@localhost:5434/tubutree
+      run: |
+        pnpm exec tsx prisma/seed.ts
+        pnpm exec tsx -e "require('../e2e/tests/support/zones-db').seedZonesOn().then((ok) => { if (!ok) { console.error('khu Thực phẩm + Hoa chưa gieo được vào DB CI'); process.exit(1); } })"
+
     # 9. Chạy Playwright — webServer trong playwright.config.ts TỰ start API/web/miniapp rồi chờ health.
     #    E2E_WEB_PROD=1: web chạy bằng `next build` + `next start`. `next dev` dịch trang lúc gọi lần đầu (có webpack-hmr), lệnh RSC còn treo
     #    khi `toHaveURL` hết 5 giây nên 10–15 ca web chập chờn mỗi lượt CI.
@@ -118,6 +131,7 @@ jobs:
       run: pnpm --filter @tubutree/e2e exec playwright test ${{ matrix.args }}
       env:
         E2E_SPLIT: ${{ matrix.split }}
+        E2E_ZONES_ON: ${{ matrix.zones }}
         # Spec axe web (a11y-shop.web.spec.ts) seed gian hàng và thương hiệu mẫu vào DB CI: cần DATABASE_URL trong env của Playwright (apps/api/.env chỉ là dự phòng).
         DATABASE_URL: postgresql://tubu:tubu@localhost:5434/tubutree
         E2E_WEB_PROD: '1'

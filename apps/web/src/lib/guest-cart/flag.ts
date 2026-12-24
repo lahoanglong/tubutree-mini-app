@@ -23,19 +23,29 @@ export function useGuestCartFlag(opts?: { enabled?: boolean }): { enabled: boole
   return { enabled: cfg.isLoaded && guestCartOn(cfg), pending: cfg.isPending };
 }
 
+/**
+ * Trang sản phẩm: mạng 4G chậm thì cấu hình về sau khi nút mua đã hiện vài giây. Sang đăng nhập sớm là mất khách lạ, nên nút báo đang xử lý và chờ
+ * lâu hơn mốc chung.
+ */
+export const GUEST_BUY_FLAG_WAIT_MS = 6_000;
+
 /** Đọc cờ lúc khách bấm: lấy bản đã có trong bộ nhớ đệm, chưa có thì hỏi máy chủ nhưng chờ không quá `GUEST_CART_FLAG_WAIT_MS`. */
 export async function guestCartFlagNow(qc: QueryClient, waitMs: number = GUEST_CART_FLAG_WAIT_MS): Promise<boolean> {
+  return guestCartOn(await publicConfigNow(qc, waitMs));
+}
+
+/** Cả cấu hình công khai lúc khách bấm, cùng cách chờ; quá hạn hay lỗi thì null. */
+export async function publicConfigNow(qc: QueryClient, waitMs: number): Promise<PublicConfig | null> {
   const cached = qc.getQueryData<PublicConfig>(publicConfigQuery(coreHttp).queryKey);
-  if (cached) return guestCartOn(cached);
+  if (cached) return cached;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<null>((resolve) => {
     timer = setTimeout(() => resolve(null), waitMs);
   });
   try {
-    const cfg = await Promise.race([qc.ensureQueryData({ ...publicConfigQuery(coreHttp), staleTime: 5 * 60_000 }), timeout]);
-    return guestCartOn(cfg);
+    return await Promise.race([qc.ensureQueryData({ ...publicConfigQuery(coreHttp), staleTime: 5 * 60_000 }), timeout]);
   } catch {
-    return false;
+    return null;
   } finally {
     clearTimeout(timer);
   }

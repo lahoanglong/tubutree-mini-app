@@ -176,6 +176,14 @@ describe('checkEventProps', () => {
     }
   });
 
+  it('seller_link_opened: chỉ nhận mã link gửi tay đúng khuôn; SĐT, chiến dịch khác hay khoá lạ thì bỏ', () => {
+    expect(checkEventProps('seller_link_opened', { link: 'ban-zalo-khach-refill' })).toBe('ok');
+    expect(checkEventProps('seller_link_opened', {})).toBe('missing_key');
+    expect(checkEventProps('seller_link_opened', { link: 'xmas-wheel-2026' })).toBe('bad_value');
+    expect(checkEventProps('seller_link_opened', { link: 'ban-zalo-0912345678' })).toBe('bad_value');
+    expect(checkEventProps('seller_link_opened', { link: 'ban-zalo-a', phone: '0912345678' })).toBe('unknown_key');
+  });
+
   it('noel_action (w58-02): chỉ thao tác và món cố định; mã khách, mã mời, nội dung thiệp thì bỏ', () => {
     expect(checkEventProps('noel_action', { action: 'share_tap' })).toBe('ok');
     expect(checkEventProps('noel_action', { action: 'snow_off' })).toBe('ok');

@@ -12,7 +12,6 @@ import { anonymousIpTracker } from './throttle.config';
 const ANTI_PROBE_ROUTES: [string, object][] = [
   ['POST /external-points/guest-claims', ExternalGuestClaimsController.prototype.submit],
   ['POST /external-points/guest-photo-claims', ExternalGuestPhotoClaimsController.prototype.submit],
-  ['POST /checkout/guest/quote', GuestCheckoutController.prototype.quote],
   ['POST /checkout/guest/orders', GuestCheckoutController.prototype.placeOrder],
   ['POST /checkout/guest/orders/:code/switch-to-cod', GuestCheckoutController.prototype.switchToCod],
   ['GET /mss/preview/product', MssPreviewController.prototype.product],
@@ -23,6 +22,15 @@ const tracked = (req: unknown) => anonymousIpTracker(req as Record<string, unkno
 describe('anonymousIpTracker', () => {
   it.each(ANTI_PROBE_ROUTES)('%s đếm trần theo IP, không theo tài khoản của Bearer', (_route, handler) => {
     expect(Reflect.getMetadata('THROTTLER:TRACKERdefault', handler)).toBe(anonymousIpTracker);
+  });
+
+  it('POST /checkout/guest/quote đếm theo IP ở cả hai bộ đếm (hỏi sớm, có địa chỉ), không theo Bearer', () => {
+    const tracker = Reflect.getMetadata('THROTTLER:TRACKERdefault', GuestCheckoutController.prototype.quote) as (req: unknown) => string;
+    for (const body of [{ lines: [] }, { lines: [], address: {} }]) {
+      const a = tracker({ ip: '203.0.113.5', body, headers: { authorization: 'Bearer a' } });
+      expect(a).toBe(tracker({ ip: '203.0.113.5', body, headers: { authorization: 'Bearer b' }, user: { sub: 'u2' } }));
+      expect(a.startsWith('ip:203.0.113.5')).toBe(true);
+    }
   });
 
   it('bỏ qua Bearer và req.user: hai token khác nhau trên một IP ra cùng một khoá', () => {

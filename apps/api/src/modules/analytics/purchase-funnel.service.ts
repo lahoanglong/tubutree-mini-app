@@ -12,6 +12,7 @@ import {
 } from '@tubutree/shared-types';
 import { PrismaService } from '../../prisma/prisma.service';
 import { countFunnelBySource } from './purchase-funnel-source';
+import { countFunnelBySellerLink } from './seller-link-funnel';
 import { VITAL_EVENT_NAMES } from './vitals/vitals-rules';
 import { countWebToMini } from './web-to-mini-funnel';
 
@@ -154,12 +155,14 @@ export class PurchaseFunnelService {
   }
 
   /** Phễu chia theo kênh vào (nguồn hoặc chiến dịch) của MỘT cửa sổ; đệm 60 giây riêng cho từng cặp cửa sổ + cách chia. */
-  getBySource(window: Window, dimension: FunnelSourceDimension, now: Date = new Date()): Promise<PurchaseFunnelBySourceDTO> {
+  getBySource(window: Window, dimension: FunnelSourceDimension | 'link', now: Date = new Date()): Promise<PurchaseFunnelBySourceDTO> {
     const key = `${window}:${dimension}`;
     const hit = this.sourceCache.get(key);
     const age = hit ? now.getTime() - hit.at : -1;
     if (hit && age >= 0 && age < CACHE_TTL_MS) return hit.value;
-    const value = countFunnelBySource(this.prisma, new Date(now.getTime() - WINDOW_MS[window]), now, dimension).then((r) => ({
+    const since = new Date(now.getTime() - WINDOW_MS[window]);
+    const counted = dimension === 'link' ? countFunnelBySellerLink(this.prisma, since, now) : countFunnelBySource(this.prisma, since, now, dimension);
+    const value = counted.then((r) => ({
       generatedAt: now.toISOString(),
       window,
       dimension,

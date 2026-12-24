@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Header, Headers, HttpCode, HttpStatus, NotFoundException, Param, Post, Req } from '@nestjs/common';
+import { Body, Controller, type ExecutionContext, Get, Header, Headers, HttpCode, HttpStatus, NotFoundException, Param, Post, Req } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import type { Request } from 'express';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
@@ -39,6 +39,15 @@ export function lookupPhoneThrottleId(req: Request): string | undefined {
   return typeof phone === 'string' && GUEST_MOBILE_RE.test(phone) ? phone : undefined;
 }
 
+/** Báo giá có địa chỉ mỗi IP mỗi phút. */
+export const GUEST_QUOTE_LIMIT = 30;
+/** Hỏi sớm (giỏ, biểu mẫu chưa đủ địa chỉ) mỗi IP mỗi phút: một khách hỏi tới ba lần, và nhiều thuê bao di động chung một IP. */
+export const GUEST_EARLY_QUOTE_LIMIT = 90;
+const isEarlyQuote = (req: { body?: unknown }) => (req.body as { address?: unknown } | undefined)?.address == null;
+/** Hai bộ đếm riêng: hỏi sớm hết lượt thì chỉ mất số ước tính, khách vẫn báo giá theo địa chỉ và đặt đơn được. */
+export const guestQuoteTracker = (req: Record<string, unknown>) => `${anonymousIpTracker(req)}${isEarlyQuote(req) ? ':som' : ''}`;
+export const guestQuoteLimit = (ctx: ExecutionContext) => (isEarlyQuote(ctx.switchToHttp().getRequest<Request>()) ? GUEST_EARLY_QUOTE_LIMIT : GUEST_QUOTE_LIMIT);
+
 function deviceOf(header: string | undefined): string {
   if (!header || !GUEST_DEVICE_RE.test(header)) throw new NotFoundException();
   return header;
@@ -59,7 +68,7 @@ export class GuestCheckoutController {
   constructor(private readonly guest: GuestCheckoutService) {}
 
   @Public()
-  @Throttle({ default: { ttl: 60_000, limit: 30, getTracker: anonymousIpTracker } })
+  @Throttle({ default: { ttl: 60_000, limit: guestQuoteLimit, getTracker: guestQuoteTracker } })
   @Post('quote')
   @HttpCode(HttpStatus.OK)
   quote(@Body() dto: GuestQuoteDto, @Headers('x-guest-device') device: string | undefined, @Req() req: Request) {

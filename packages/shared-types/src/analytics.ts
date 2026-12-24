@@ -75,6 +75,7 @@ export const CLIENT_EVENT_NAMES = [
   'noel_action',
   'gift_open',
   'guest_cart_reminder',
+  'seller_link_opened',
 ] as const;
 
 /**
@@ -342,12 +343,15 @@ export interface PurchaseFunnelSourceRowDTO {
   key: string;
   sessions: number;
   steps: Record<PurchaseFunnelStep, number>;
+  /** Chỉ có khi chia theo link gửi tay: số lần mua đã thu tiền (cùng luật với Doanh thu). */
+  paid?: number;
 }
 
 export interface PurchaseFunnelBySourceDTO {
   generatedAt: string;
   window: 'h72' | 'd7' | 'd30';
-  dimension: FunnelSourceDimension;
+  /** `link` = link người bán gửi tay mở gần nhất, không phải chạm đầu. */
+  dimension: FunnelSourceDimension | 'link';
   /** Nhiều phiên nhất trước; tối đa `limit` dòng, phần còn lại gộp ở `other`. */
   rows: PurchaseFunnelSourceRowDTO[];
   other: PurchaseFunnelSourceRowDTO | null;

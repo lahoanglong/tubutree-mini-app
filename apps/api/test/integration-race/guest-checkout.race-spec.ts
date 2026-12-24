@@ -42,6 +42,7 @@ import {
   GUEST_DAILY_IP_CAP_KEY,
   WEB_GUEST_CHECKOUT_ENABLED_KEY,
 } from '../../src/modules/checkout/guest/guest-checkout.config';
+import { PARTNER_TRANSFER_ENABLED_KEY } from '../../src/modules/checkout/partner-transfer';
 import { GuestPlaceOrderDto, type GuestLookupDto } from '../../src/modules/checkout/guest/dto/guest-checkout.dto';
 import type { Env } from '../../src/config/env.validation';
 import { MssOrderEventRecorder } from '../../src/modules/integrations/mss/mss-order-event.recorder';
@@ -369,6 +370,20 @@ describe('Đặt hàng không đăng nhập trên web (real Postgres)', () => {
       const o = await prisma.order.findUniqueOrThrow({ where: { code: placed.code } });
       expect({ source: o.firstTouchSource, campaign: o.firstTouchCampaign, at: o.firstTouchAt }).toEqual(want);
     });
+
+    it.each<[string, { source?: string; link?: string }, string | undefined]>([
+      ['còn chạm đầu cũ', { source: 'shopee', link: 'ban-zalo-khach-refill' }, 'ban-zalo-khach-refill'],
+      ['chạm đầu đã hết hạn', { link: 'ban-nhom-q7' }, 'ban-nhom-q7'],
+      ['link mang số điện thoại', { source: 'shopee', link: 'ban-zalo-0912345678' }, undefined],
+      ['không có link', { source: 'shopee' }, undefined],
+    ])('link gửi tay, %s: sự kiện đặt đơn ghi đúng link, chạm đầu trên đơn không đổi', async (_n, firstTouch, want) => {
+      const v = (await product(120_000)).variationId;
+      const placed = await guest.placeOrder({ deviceId: device(), ip: ip() }, placeDto([{ variationId: v, quantity: 1 }], uniquePhone(), { firstTouch }), idem());
+      const o = await prisma.order.findUniqueOrThrow({ where: { code: placed.code } });
+      const event = await prisma.analyticsEvent.findFirstOrThrow({ where: { eventName: 'order_placed', props: { path: ['orderId'], equals: o.id } } });
+      expect((event.props as Record<string, unknown>).sellerLink).toBe(want);
+      expect(o.firstTouchSource).toBe(firstTouch.source ?? null);
+    });
   });
 
   describe('đơn hoa La Vie Est Belle của khách vãng lai', () => {
@@ -435,6 +450,76 @@ describe('Đặt hàng không đăng nhập trên web (real Postgres)', () => {
       const q = (await guest.quote({ deviceId: device(), ip: ip() }, { lines, address: hcm(phone) })) as { items: { variationId: string; flowerLine?: boolean }[] };
       expect(q.items.find((i) => i.variationId === flowerId)!.flowerLine).toBe(true);
       expect('flowerLine' in q.items.find((i) => i.variationId === goodsId)!).toBe(false);
+    });
+
+    it('chưa có địa chỉ: phí giao, tổng ước tính và cách trả tiền bị khoá đúng bằng báo giá có địa chỉ (Tubu, hoa, giỏ trộn); không ghi địa chỉ nào', async () => {
+      const line = (variationId: string, quantity = 1) => ({ variationId, quantity });
+      const goodsId = (await product(60_000)).variationId;
+      const flowerId = await bouquet();
+      const area = { province: 'TP. Ho Chi Minh', provinceCode: '84_VN79', ward: '', wardCode: '' };
+      for (const lines of [[line(goodsId)], [line(goodsId, 4)], [line(flowerId)], [line(flowerId, 2)], [line(flowerId), line(goodsId)]]) {
+        const meta = { deviceId: device(), ip: ip() };
+        const phone = uniquePhone();
+        const early = [await guest.quote(meta, { lines }), await guest.quote(meta, { lines, area })];
+        const full = await guest.quote(meta, { lines, address: hcm(phone) });
+        expect(await prisma.address.count({ where: { user: { addresses: { some: { phone } } } } })).toBe(1);
+        for (const q of early) {
+          expect(q).toMatchObject({ shippingFee: null, total: null, shippingEstimate: full.shippingFee, totalEstimate: full.total });
+          expect(q.blockedPaymentMethods).toEqual(full.blockedPaymentMethods);
+        }
+      }
+    });
+
+    it('chọn tỉnh ngoài TP.HCM khi giỏ có hoa: báo khu giao ngay bằng `zoneHint`, cùng câu với báo giá có địa chỉ; giỏ chỉ có hàng Tubu thì không báo', async () => {
+      const area = { province: 'Ha Noi', provinceCode: '84_VN01', ward: '', wardCode: '' };
+      const meta = { deviceId: device(), ip: ip() };
+      const lines = [{ variationId: await bouquet(), quantity: 1 }];
+      const early = await guest.quote(meta, { lines, area });
+      expect(early).toMatchObject({ shippingEstimate: null, totalEstimate: null, zoneHint: { code: 'ZONE_HCM_ONLY', zones: ['flower'] } });
+      const [full] = await Promise.allSettled([guest.quote(meta, { lines, address: addressOf(uniquePhone()) })]);
+      const refused = (full as PromiseRejectedResult).reason.getResponse() as { message: string };
+      expect((early as { zoneHint?: { message: string } }).zoneHint!.message).toBe(refused.message);
+      const goods = await guest.quote(meta, { lines: [{ variationId: (await product(60_000)).variationId, quantity: 1 }], area });
+      expect(goods).not.toHaveProperty('zoneHint');
+      expect(goods).toMatchObject({ shippingEstimate: 19_000, totalEstimate: 79_000 });
+    });
+
+    describe('khi tiệm hoa nhận chuyển khoản trước', () => {
+      let restore: () => Promise<void>;
+      beforeAll(async () => {
+        restore = await pinConfig(prisma, PARTNER_TRANSFER_ENABLED_KEY, true);
+        await config.set(PARTNER_TRANSFER_ENABLED_KEY, true as never, 'it');
+      });
+      afterAll(async () => {
+        await config.set(PARTNER_TRANSFER_ENABLED_KEY, false as never, 'it');
+        await restore();
+      });
+      const overCod = async () => [{ variationId: await bouquet(), quantity: 2 }];
+
+      it('chưa có địa chỉ: không khoá chuyển khoản, đúng như báo giá có địa chỉ', async () => {
+        const meta = { deviceId: device(), ip: ip() };
+        const lines = await overCod();
+        const early = await guest.quote(meta, { lines });
+        const full = await guest.quote(meta, { lines, address: hcm(uniquePhone()) });
+        expect(Object.keys(full.blockedPaymentMethods)).toEqual(['COD']);
+        expect(early.blockedPaymentMethods).toEqual(full.blockedPaymentMethods);
+        expect(early).not.toHaveProperty('loginRequired');
+      });
+
+      it('COD trên trần: lời từ chối lúc đặt mời chuyển khoản, đúng câu của báo giá; đặt chuyển khoản thì có hạn trả sớm hơn khung giao', async () => {
+        const meta = { deviceId: device(), ip: ip() };
+        const lines = await overCod();
+        const phone = uniquePhone();
+        const body = { ...placeDto(lines, phone), address: hcm(phone), flower: FLOWER };
+        const full = await guest.quote(meta, { lines, address: hcm(phone) });
+        const placed = await send(meta, { ...body, paymentMethod: 'BANK_TRANSFER' }, idem());
+        expect(placed).toMatchObject({ paymentMethod: 'BANK_TRANSFER', status: 'PENDING_PAYMENT' });
+        const [order] = await flowerOrders(phone);
+        expect(order!.paymentHoldUntil!.getTime()).toBeLessThan(new Date(`${FLOWER.deliveryDate}T10:00:00+07:00`).getTime());
+
+        const refused = (await send({ deviceId: device(), ip: ip() }, { ...body, address: hcm(uniquePhone()) }, idem()).catch((e: unknown) => e)) as HttpException;
+        expect(refused.getResponse()).toMatchObject({ code: GUEST_COD_OVER_MAX, message: full.blockedPaymentMethods.COD });
+      });
     });
 
     it('gửi chồng cùng Idempotency-Key: đúng một đơn hoa', async () => {

@@ -150,6 +150,7 @@ const expectIdle = (b: HTMLElement) => {
 };
 
 beforeEach(() => {
+  window.sessionStorage.clear();
   state.search = '';
   state.seasonPass = false;
   state.usingCode = null;

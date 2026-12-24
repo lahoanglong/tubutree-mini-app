@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { FLOWER_OCCASIONS, type FlowerOccasionKey } from '@tubutree/app-core/flower-zone';
 import { FLOWER_KINDS, FLOWER_PRICE_BANDS, isFiltered, type FlowerFilter } from '@tubutree/app-core/zone-filters';
+import { FLOWER_SUBCATEGORIES } from '@tubutree/app-core/zone-subcategories';
 import { flowerHref } from '@/lib/flower-occasions';
 
 /**
@@ -9,8 +10,8 @@ import { flowerHref } from '@/lib/flower-occasions';
  */
 export function FlowerFilterBar({ base, filter, counts, availableOccasions, occasionPages }: { base: string; /** Dịp có trang riêng: chip dẫn thẳng tới đó thay vì qua một lượt 301. */ occasionPages?: readonly FlowerOccasionKey[]; filter: FlowerFilter; counts?: Readonly<Record<string, number>>; availableOccasions?: readonly FlowerOccasionKey[] }) {
   const toggleKind = (key: FlowerFilter['kind']): FlowerFilter => ({ ...filter, kind: filter.kind === key ? null : key });
-  // Loại không có món nào thì ẩn; loại đang chọn luôn hiện để bấm bỏ được. Thiếu số đếm = hiện hết.
-  const kinds = FLOWER_KINDS.filter((k) => !counts || (counts[k.key] ?? 0) > 0 || filter.kind === k.key);
+  // Loại không có món nào thì ẩn; loại đang chọn luôn hiện để bấm bỏ được. Thiếu số đếm thì chỉ hiện loại đoán được theo tên.
+  const kinds = FLOWER_KINDS.filter((k) => (counts ? (counts[k.key] ?? 0) > 0 : FLOWER_SUBCATEGORIES.some((s) => s.key === k.key)) || filter.kind === k.key);
   // Chip dịp chỉ hiện khi dữ liệu có ít nhất một món đang bán gắn thẻ dịp đó (trang đếm, không bật tay); dịp đang chọn luôn hiện để bấm bỏ được. Thiếu danh sách = hiện hết.
   const occasions = FLOWER_OCCASIONS.filter((o) => !availableOccasions || availableOccasions.includes(o.key) || filter.occasion === o.key);
 

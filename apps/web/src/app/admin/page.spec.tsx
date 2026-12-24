@@ -5060,14 +5060,14 @@ describe('admin/page: Hôm nay, đơn chuyển khoản, người dùng thật (R
     expect(container.querySelector('nav[aria-label="Mục quản trị"]')!.textContent).not.toContain('Bổ sung ảnh hàng loạt');
   });
 
-  it('quản trị viên có lối vào tám trang riêng "Sự thật xanh", "Từ khoá tìm kiếm", "Cẩm nang", "Sự kiện quay quà", "Chiến dịch vòng quay", "Hiệu quả khuyến mãi", "Xem trước tin nhắc" và "Link rút gọn" cuối nhóm Nội dung: liên kết đúng trang, đủ 44px, bấm không đổi tab', async () => {
+  it('quản trị viên có lối vào chín trang riêng "Sự thật xanh", "Từ khoá tìm kiếm", "Cẩm nang", "Sự kiện quay quà", "Chiến dịch vòng quay", "Hiệu quả khuyến mãi", "Xem trước tin nhắc", "Link bán hàng" và "Link rút gọn" cuối nhóm Nội dung: liên kết đúng trang, đủ 44px, bấm không đổi tab', async () => {
     window.history.replaceState(null, '', '/admin?tab=orders');
     const api = mockFetch({});
     vi.stubGlobal('fetch', vi.fn(api.fn));
     const { container } = await mount();
     const group = container.querySelector('nav[aria-label="Mục quản trị"] [role="group"][aria-label="Nội dung"]')!;
     const rows = [...group.querySelectorAll('li')].map((li) => navLabel(li));
-    expect(rows.slice(-8)).toEqual(['Sự thật xanh', 'Từ khoá tìm kiếm', 'Cẩm nang', 'Sự kiện quay quà', 'Chiến dịch vòng quay', 'Hiệu quả khuyến mãi', 'Xem trước tin nhắc', 'Link rút gọn']);
+    expect(rows.slice(-9)).toEqual(['Sự thật xanh', 'Từ khoá tìm kiếm', 'Cẩm nang', 'Sự kiện quay quà', 'Chiến dịch vòng quay', 'Hiệu quả khuyến mãi', 'Xem trước tin nhắc', 'Link bán hàng', 'Link rút gọn']);
     for (const [key, href] of [
       ['ecoFacts', '/admin/su-that-xanh'],
       ['searchTerms', '/admin/tu-khoa-tim'],
@@ -5076,6 +5076,7 @@ describe('admin/page: Hôm nay, đơn chuyển khoản, người dùng thật (R
       ['wheelCampaign', '/admin/chien-dich-vong-quay'],
       ['promoRoi', '/admin/hieu-qua-khuyen-mai'],
       ['reminderPreview', '/admin/xem-truoc-tin-nhac'],
+      ['sellerLinks', '/admin/link-ban-hang'],
       ['shortLinks', '/admin/link-ngan'],
     ] as const) {
       const a = group.querySelector<HTMLAnchorElement>(`a[data-nav-item="${key}"]`)!;
