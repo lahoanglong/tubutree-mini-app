@@ -19,7 +19,7 @@ test.describe('Vòng quay quà (web)', () => {
     api.allowUnmocked();
   });
 
-  test('/quay-qua: quay một lượt, hiện kết quả, không tràn ngang, tương phản đạt', async ({ page, api }) => {
+  test('/quay-qua: quay một lượt, hiện kết quả, không tràn ngang, tương phản đạt', async ({ page, api }, testInfo) => {
     await seedSession(page);
     mockBuyer(api);
     mockWheel(api);
@@ -27,9 +27,13 @@ test.describe('Vòng quay quà (web)', () => {
     await expect(page.getByText('Vòng quay Giáng Sinh 2026')).toBeVisible({ timeout: 60_000 });
     await expect(page.getByRole('button', { name: 'Mở & Follow' }).first()).toBeVisible();
     await expect(page.getByText('Còn 7 ngày để nhận')).toBeVisible();
+    // Nhiệm vụ nằm ngay dưới vòng, trước túi quà.
+    const topOf = async (text: string) => (await page.getByText(text).first().boundingBox())!.y;
+    expect(await topOf('Follow Shopee Pineboo')).toBeLessThan(await topOf('Túi quà của tôi'));
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
     await page.waitForTimeout(600);
     expect(await runAxeRules(page, ['color-contrast'])).toEqual([]);
+    await testInfo.attach('quay-qua-con-luot-375', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
 
     // Ô vòng quay: tên đầy đủ làm aria-label, nhãn ngắn hiện trên ô.
     await expect(page.locator('[data-testid=wheel] [role=img]')).toHaveCount(4);
@@ -71,6 +75,73 @@ test.describe('Vòng quay quà (web)', () => {
       await page.screenshot({ path: testInfo.outputPath(`quay-qua-khach-${width}.png`), fullPage: true });
     });
   }
+
+  test('khách chưa đăng nhập ở 375x812: nút Đăng nhập thấy ngay không cần cuộn; chạm chữ QUAY sang đăng nhập, giữ nơi quay lại', async ({ page, api }, testInfo) => {
+    mockWheel(api);
+    api.get('/event-wheel/events/christmas-2026', { ...wheelState(0, 0), me: null });
+    await page.goto('/quay-qua');
+    const login = page.getByRole('main').getByRole('link', { name: 'Đăng nhập', exact: true });
+    await expect(login).toBeVisible({ timeout: 60_000 });
+    await page.waitForTimeout(600);
+    await testInfo.attach('quay-qua-khach-375x812', { body: await page.screenshot(), contentType: 'image/png' });
+    // Trọn nút nằm trong màn đầu và không bị thanh đáy hay bong bóng nào che.
+    const seen = await login.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      const hit = (y: number) => el.contains(document.elementFromPoint(r.left + r.width / 2, y));
+      return { scrolled: window.scrollY, inside: r.top >= 0 && r.bottom <= window.innerHeight, top: hit(r.top + 4), bottom: hit(r.bottom - 4) };
+    });
+    expect(seen).toEqual({ scrolled: 0, inside: true, top: true, bottom: true });
+    expect(await runAxeRules(page, ['color-contrast'])).toEqual([]);
+    await page.getByRole('button', { name: 'Chạm vòng để quay' }).click();
+    await expect(page).toHaveURL(/\/dang-nhap\?returnTo=%2Fquay-qua$/);
+  });
+
+  test('chạm chữ QUAY lúc máy chủ chậm: đổi trạng thái trong 100 ms, quá 8 giây báo chậm, Thử lại ra kết quả với cùng khoá', async ({ page, api }, testInfo) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await seedSession(page);
+    mockBuyer(api);
+    mockWheel(api);
+    const keys: unknown[] = [];
+    const won = { result: { id: 's1', prizeId: 'p0', label: '50 Điểm Xanh', type: 'POINTS', line: 'Điểm Xanh đã cộng vào tài khoản của bạn.' }, state: wheelState(2, 1) };
+    api.post('/event-wheel/events/christmas-2026/spin', async ({ call }: { call: { body: unknown } }) => {
+      keys.push((call.body as { key: string }).key);
+      if (keys.length === 1) await new Promise((r) => setTimeout(r, 12_000));
+      return won;
+    });
+    await page.goto('/quay-qua');
+    const wheel = page.getByRole('button', { name: 'Chạm vòng để quay' });
+    await expect(wheel).toBeVisible({ timeout: 60_000 });
+    const ms = await wheel.evaluate(async (el) => {
+      const from = performance.now();
+      (el as HTMLButtonElement).click();
+      while (!document.body.innerText.includes('Đang quay…') && performance.now() - from < 2000) await new Promise((r) => requestAnimationFrame(r));
+      return performance.now() - from;
+    });
+    expect(ms).toBeLessThan(100);
+    const angle = () => page.getByTestId('wheel').evaluate((el) => (el as HTMLElement).style.transform);
+    const before = await angle();
+    await page.waitForTimeout(300);
+    expect(await angle()).not.toBe(before);
+    await testInfo.attach('quay-qua-dang-quay-375', { body: await page.screenshot(), contentType: 'image/png' });
+    const slow = page.getByRole('main').getByRole('alert');
+    await expect(slow).toContainText('lượt này không bị trừ hai lần', { timeout: 10_000 });
+    await testInfo.attach('quay-qua-mang-cham-375', { body: await page.screenshot(), contentType: 'image/png' });
+    await slow.getByRole('button', { name: 'Thử lại' }).click();
+    await expect(page.getByRole('dialog', { name: '50 Điểm Xanh' })).toBeVisible({ timeout: 15_000 });
+    expect(keys).toHaveLength(2);
+    expect(keys[1]).toBe(keys[0]);
+  });
+
+  test('tài khoản Email: có nút Đăng nhập bằng Zalo ngay dưới vòng', async ({ page, api }, testInfo) => {
+    await seedSession(page);
+    mockBuyer(api);
+    mockWheel(api);
+    const s = wheelState(0, 0);
+    api.post('/event-wheel/events/christmas-2026/enter', { ...s, me: { ...s.me, gifts: [], groups: [], needsZalo: true } });
+    await page.goto('/quay-qua');
+    await expect(page.getByRole('button', { name: 'Đăng nhập bằng Zalo' })).toBeEnabled({ timeout: 60_000 });
+    await testInfo.attach('quay-qua-email-375', { body: await page.screenshot(), contentType: 'image/png' });
+  });
 
   test('giỏ: dòng quà 0đ, câu mua thêm để miễn phí giao, gợi ý, nút bỏ quà', async ({ page, api }) => {
     await seedSession(page);

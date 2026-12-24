@@ -246,16 +246,22 @@ export const WHEEL_ICON = {
   bow: 'M60 28c-10-16-30-14-24-2 4 6 16 4 24 2Zm0 0c10-16 30-14 24-2-4 6-16 4-24 2Z',
 } as const;
 
-/** Chữ và trạng thái nút quay chính. Còn lượt: "QUAY NGAY" + "Còn N lượt"; các trạng thái khác giữ đúng câu đang chạy. */
-export function wheelSpinButton(s: { ended: boolean; open: boolean; tickets: number; moreMissions: boolean }): {
+/**
+ * Chữ và việc của nút quay chính (chạm vào vòng cũng làm đúng việc đó). Còn lượt thì quay; hết lượt mà còn nhiệm vụ thì đưa khách tới nhiệm vụ;
+ * `action` null là không có việc để làm, nút khoá.
+ */
+export function wheelSpinButton(s: { ended: boolean; open: boolean; tickets: number; moreMissions: boolean; busy?: boolean }): {
   title: string;
   sub: string | null;
-  enabled: boolean;
+  action: 'spin' | 'missions' | null;
 } {
-  if (s.ended) return { title: 'Sự kiện đã kết thúc', sub: null, enabled: false };
-  if (!s.open) return { title: 'Sự kiện chưa mở', sub: null, enabled: false };
-  if (s.tickets > 0) return { title: 'QUAY NGAY', sub: `Còn ${s.tickets} lượt`, enabled: true };
-  return { title: s.moreMissions ? 'Hết lượt, làm nhiệm vụ để quay tiếp' : 'Đã hết lượt quay', sub: null, enabled: false };
+  if (s.busy) return { title: 'Đang quay…', sub: null, action: null };
+  if (s.ended) return { title: 'Sự kiện đã kết thúc', sub: null, action: null };
+  if (!s.open) return { title: 'Sự kiện chưa mở', sub: null, action: null };
+  if (s.tickets > 0) return { title: 'QUAY NGAY', sub: `Còn ${s.tickets} lượt`, action: 'spin' };
+  return s.moreMissions
+    ? { title: 'Hết lượt, làm nhiệm vụ để quay tiếp', sub: null, action: 'missions' }
+    : { title: 'Đã hết lượt quay', sub: null, action: null };
 }
 
 const VN_MS = 7 * 3_600_000;

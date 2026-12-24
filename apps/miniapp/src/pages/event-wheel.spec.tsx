@@ -99,10 +99,35 @@ describe('Trang quay quà (Mini App)', () => {
     expect(m.get).not.toHaveBeenCalledWith('/event-wheel/active');
   });
 
-  it('hết lượt: nút quay bị khoá', async () => {
+  it('hết lượt còn nhiệm vụ: nút chính và vòng đưa khách xuống nhiệm vụ, nhiệm vụ nằm trước rương', async () => {
     m.post.mockResolvedValue({ ...state({ tickets: 0 }), welcome: 0 });
     render(<EventWheelPage path="/quay-qua" />);
-    expect(await screen.findByRole('button', { name: 'Hết lượt, làm nhiệm vụ để quay tiếp' })).toBeDisabled();
+    const cta = await screen.findByRole('button', { name: 'Hết lượt, làm nhiệm vụ để quay tiếp' });
+    const scroll = vi.fn();
+    (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView = scroll;
+    fireEvent.click(cta);
+    fireEvent.click(screen.getByRole('button', { name: 'Chạm vòng để quay' }));
+    expect(scroll).toHaveBeenCalledTimes(2);
+    delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+    expect(screen.getByText('Follow Shopee Pineboo').compareDocumentPosition(screen.getByText('Đã quay 0 lượt')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('chạm vào vòng (chữ QUAY) cũng quay, đổi trạng thái ngay; quá 8 giây thì báo chậm và Thử lại gửi đúng khoá cũ', async () => {
+    m.post.mockResolvedValue({ ...state(), welcome: 0 });
+    render(<EventWheelPage path="/quay-qua" />);
+    const wheel = await screen.findByRole('button', { name: 'Chạm vòng để quay' });
+    vi.useFakeTimers();
+    m.post.mockClear();
+    m.post.mockReturnValue(new Promise(() => undefined));
+    act(() => void fireEvent.click(wheel));
+    expect(screen.getByRole('button', { name: 'Đang quay…' })).toBeDisabled();
+    act(() => void fireEvent.click(wheel));
+    expect(m.post).toHaveBeenCalledTimes(1);
+    await act(async () => vi.advanceTimersByTime(8100));
+    expect(screen.getByRole('alert')).toHaveTextContent('lượt này không bị trừ hai lần');
+    await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Thử lại' })));
+    expect(m.post).toHaveBeenCalledTimes(2);
+    expect(m.post.mock.calls[1]![1]).toEqual(m.post.mock.calls[0]![1]);
   });
 
   describe('sự kiện bắt buộc Zalo, phiên chưa nối Zalo', () => {
@@ -350,7 +375,7 @@ describe('Trang quay quà (Mini App)', () => {
 
   it('hết lượt nhưng còn nhiệm vụ chưa xong: giữ chữ làm nhiệm vụ, không có lời cảm ơn', async () => {
     await openWheel(state({ tickets: 0 }));
-    expect(screen.getByRole('button', { name: 'Hết lượt, làm nhiệm vụ để quay tiếp' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Hết lượt, làm nhiệm vụ để quay tiếp' })).toBeEnabled();
     expect(screen.queryByRole('status')).toBeNull();
   });
 
