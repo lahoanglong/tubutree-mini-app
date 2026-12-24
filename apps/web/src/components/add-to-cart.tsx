@@ -507,7 +507,7 @@ export default function AddToCart({
         }
         if (guestOn && addToGuestCart(target, Math.min(pick!.quantity, qtyPickMax(target.stock)), buyNow, checkoutOn)) return;
       }
-      if (pick) rememberPendingAdd({ variationId: pick.id, quantity: pick.quantity, ...(buyNow ? { buyNow: true } : {}) });
+      if (pick) rememberPendingAdd({ variationId: pick.id, quantity: pick.quantity, slug, maxQty: target?.stock, ...(buyNow ? { buyNow: true } : {}) });
       router.push(loginHref(`/san-pham/${encodeURIComponent(slug)}`));
       return;
     }

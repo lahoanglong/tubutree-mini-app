@@ -239,7 +239,9 @@ export function useQuickAdd(
 export function guestQuickAddLogin(router: { push: (href: string) => void }): (product: ProductCard, variations: VariationDetail[]) => void {
   return (product, variations) => {
     const plan = quickAddPlan(variations);
-    if (plan.kind === 'add') rememberPendingAdd({ variationId: plan.variationId, quantity: 1 });
+    if (plan.kind === 'add') {
+      rememberPendingAdd({ variationId: plan.variationId, quantity: 1, slug: product.slug, maxQty: variations.find((v) => v.id === plan.variationId)?.stock });
+    }
     router.push(loginHref(`/san-pham/${encodeURIComponent(product.slug)}`));
   };
 }

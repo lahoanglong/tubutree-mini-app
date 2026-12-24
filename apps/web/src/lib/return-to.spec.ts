@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  clearPendingAdd,
   loginHref,
+  peekPendingAdd,
   rememberPendingAdd,
   rememberReturnTo,
   safeReturnPath,
@@ -113,5 +115,26 @@ describe('món chờ thêm vào giỏ', () => {
   it('số lượng hỏng thì về 1', () => {
     sessionStorage.setItem('tubu_pending_add', JSON.stringify({ variationId: 'v1', quantity: -4, at: Date.now() }));
     expect(takePendingAdd(['v1'])).toEqual({ variationId: 'v1', quantity: 1 });
+  });
+
+  it('đọc món đang chờ theo slug mà không xoá; slug khác hay món không ghi slug thì không trả', () => {
+    rememberPendingAdd({ variationId: 'v2', quantity: 3, buyNow: true, slug: 'dau-goi', maxQty: 5 });
+    expect(peekPendingAdd('sua-tam')).toBeNull();
+    expect(peekPendingAdd('dau-goi')).toEqual({ variationId: 'v2', quantity: 3, buyNow: true, slug: 'dau-goi', maxQty: 5 });
+    expect(takePendingAdd(['v2'])).toEqual({ variationId: 'v2', quantity: 3, buyNow: true });
+
+    rememberPendingAdd({ variationId: 'v2', quantity: 1 });
+    expect(peekPendingAdd('dau-goi')).toBeNull();
+  });
+
+  it('đọc theo slug: quá 30 phút thì thôi; clearPendingAdd xoá món đang chờ', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-10-01T00:00:00Z'));
+    rememberPendingAdd({ variationId: 'v1', quantity: 2, slug: 'dau-goi' });
+    vi.setSystemTime(new Date('2026-10-01T00:31:00Z'));
+    expect(peekPendingAdd('dau-goi')).toBeNull();
+    rememberPendingAdd({ variationId: 'v1', quantity: 2, slug: 'dau-goi' });
+    clearPendingAdd();
+    expect(sessionStorage.getItem('tubu_pending_add')).toBeNull();
   });
 });

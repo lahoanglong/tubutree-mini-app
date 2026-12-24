@@ -158,7 +158,7 @@ describe('Trang chủ: nút ＋ thêm nhanh trên thẻ sản phẩm', () => {
       expect(posts()).toHaveLength(0);
       expect(mocks.push).toHaveBeenCalledTimes(1);
       expect(String(mocks.push.mock.calls[0]![0])).toContain(encodeURIComponent('/san-pham/nuoc-rua-chen'));
-      expect(JSON.parse(sessionStorage.getItem('tubu_pending_add')!)).toMatchObject({ variationId: 'v1', quantity: 1 });
+      expect(JSON.parse(sessionStorage.getItem('tubu_pending_add')!)).toMatchObject({ variationId: 'v1', quantity: 1, slug: 'nuoc-rua-chen', maxQty: 5 });
     });
 
     it('cờ giỏ khách bật + một phân loại: thêm vào giỏ khách trên máy, không sang đăng nhập, không gọi API giỏ', async () => {

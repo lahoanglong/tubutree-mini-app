@@ -220,6 +220,7 @@ describe('PdpRefillOfferBlock (tubu-w13-01)', () => {
     click(c.querySelector('[data-testid="pdp-refill-add"]')!);
     expect(mocks.post).not.toHaveBeenCalled();
     expect(mocks.push).toHaveBeenCalledWith('/dang-nhap?returnTo=%2Fsan-pham%2Frefill-nuoc-rua-chen-10l');
+    expect(JSON.parse(sessionStorage.getItem('tubu_pending_add')!)).toMatchObject({ variationId: 'v-refill', quantity: 1, slug: 'refill-nuoc-rua-chen-10l' });
   });
 
   it('khách chưa đăng nhập, giỏ khách bật: thêm vào giỏ khách tại chỗ, không chuyển trang', async () => {

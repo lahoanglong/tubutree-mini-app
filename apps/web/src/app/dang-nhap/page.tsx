@@ -21,6 +21,7 @@ import { ui } from '@/lib/guest-ui';
 import { formatPhoneDisplay } from '@/lib/phone-display';
 import { miniAppLink } from '@/lib/zalo-mini-app';
 import { QrCode } from '@/components/ui/qr-code';
+import { GuestBuyButton } from './guest-buy-button';
 import { LoginSkeleton } from './login-skeleton';
 import { PhoneLoginForm } from './phone-login-form';
 import { EmailLoginForm } from './email-login-form';
@@ -150,6 +151,7 @@ function LoginInner() {
           {benefit}
         </p>
       )}
+      <GuestBuyButton returnTo={returnTo} config={cfg} />
 
       {unavailable ? (
         <>

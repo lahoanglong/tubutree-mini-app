@@ -167,7 +167,7 @@ describe('AddToCart — giỏ khách (cờ bật)', () => {
       await wait(250);
       await flush();
       expect(mocks.push.mock.calls).toEqual([['/dang-nhap?returnTo=%2Fsan-pham%2Fdau-goi']]);
-      expect(JSON.parse(sessionStorage.getItem(PENDING_ADD_KEY)!)).toMatchObject({ variationId: 'v1', quantity: 1, buyNow: true });
+      expect(JSON.parse(sessionStorage.getItem(PENDING_ADD_KEY)!)).toMatchObject({ variationId: 'v1', quantity: 1, buyNow: true, slug: 'dau-goi', maxQty: 5 });
       expect(readGuestCart()).toEqual([]);
       expect(buyBtn(container).hasAttribute('aria-busy')).toBe(false);
     }

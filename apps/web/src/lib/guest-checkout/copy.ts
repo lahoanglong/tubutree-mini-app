@@ -6,6 +6,7 @@ import { fillTemplate } from '@tubutree/app-core/copy-template';
  */
 export const GUEST_CHECKOUT_COPY = {
   loginLine: 'Đã có tài khoản? Đăng nhập Zalo để nhận ưu đãi thành viên',
+  loginGuestBuy: 'Mua không cần đăng nhập',
   contactTitle: 'Thông tin nhận hàng',
   name: 'Họ tên người nhận',
   phone: 'Số điện thoại',
@@ -88,6 +89,7 @@ export type GuestCopyKey = keyof typeof GUEST_CHECKOUT_COPY;
 /** Trần số ký tự của từng câu, cùng quy ước với shop-copy-budget: null là câu dài được phép xuống dòng. */
 export const GUEST_CHECKOUT_COPY_BUDGET: Record<GuestCopyKey, number | null> = {
   loginLine: null,
+  loginGuestBuy: 24,
   contactTitle: 24,
   name: 24,
   phone: 16,
