@@ -27,7 +27,7 @@
     { "lane": "order", "items": [
       { "miniapp": "/cart", "web": "/gio-hang", "private": true },
       { "miniapp": "/checkout", "web": "/thanh-toan", "private": true },
-      { "miniapp": "/bank-payment/:code", "web": "/thanh-toan/chuyen-khoan/:code", "private": true },
+      { "miniapp": "/zalo-payment/:code", "skip": "Xác nhận đơn bằng Checkout SDK của Zalo chỉ có trong Mini App; web trả bằng chuyển khoản ở /thanh-toan/chuyen-khoan/:code và trang đó không có trong Mini App", "private": true },
       { "miniapp": "/orders", "web": "/tai-khoan/don-hang", "private": true },
       { "miniapp": "/subscriptions", "web": "/tai-khoan/don-hang?tab=subscriptions", "private": true },
       { "miniapp": "/order/:code", "web": "/tai-khoan/don-hang/:code", "private": true },
@@ -101,6 +101,12 @@
       "flag": ["apps/api/src/modules/restock-alerts/restock-guest.service.ts", "RESTOCK_GUEST_ENABLED_KEY"],
       "missingOn": "miniapp",
       "reason": "Để lại số điện thoại ở món hết hàng khi chưa đăng nhập, kèm tối đa 3 món tương tự còn hàng, chỉ có trên web: trong Mini App khách luôn có tài khoản Zalo nên nút \"Báo tôi khi có hàng\" đăng ký thẳng bằng phiên."
+    },
+    {
+      "id": "subscriptions-create-in-miniapp",
+      "flag": ["packages/app-core/src/features.ts", "SUBSCRIPTIONS_IN_MINIAPP"],
+      "missingOn": "miniapp",
+      "reason": "Đăng ký đặt định kỳ và Đặt kỳ này ngay tạo đơn có tiền mà không mở được Checkout SDK của Zalo, nên Mini App chỉ xem, sửa, tạm dừng và huỷ gói đã có. Web vẫn đăng ký như cũ."
     },
     {
       "id": "guest-checkout-web-only",

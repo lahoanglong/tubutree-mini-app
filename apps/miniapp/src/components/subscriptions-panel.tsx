@@ -41,6 +41,7 @@ import { ConfirmSheet } from './ui/confirm-sheet';
 import { EmptyState, ErrorState } from './ui/empty-state';
 import { LineItemSkeleton } from './ui/skeleton';
 import { Text } from './ui/text';
+import { SUBSCRIPTIONS_IN_MINIAPP } from '../utils/features';
 import { useLockedMutation } from './game/use-locked-mutation';
 import { SubscriptionEditSheet } from './subscription-edit-sheet';
 import { addressText, deliveryDayText, slotText } from './subscription-options';
@@ -415,9 +416,11 @@ function SubscriptionCard({
           <Button variant="ghost" loading={skipping} disabled={(busy || refreshing) && !skipping} onPress={onSkip}>
             {selfServeCopy('skip')}
           </Button>
-          <Button variant="ghost" aria-haspopup="dialog" disabled={busy || refreshing} onPress={onRunNow}>
-            {selfServeCopy('runNow')}
-          </Button>
+          {SUBSCRIPTIONS_IN_MINIAPP && (
+            <Button variant="ghost" aria-haspopup="dialog" disabled={busy || refreshing} onPress={onRunNow}>
+              {selfServeCopy('runNow')}
+            </Button>
+          )}
           <Button variant="ghost" aria-haspopup="dialog" disabled={busy || refreshing} onPress={onReschedule}>
             {viSubscriptions.reschedule}
           </Button>

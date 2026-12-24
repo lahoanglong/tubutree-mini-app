@@ -154,8 +154,8 @@ describe('smartNavigate: đích chính là trang ngay trước', () => {
   it('replace tường minh (sau đặt đơn): replace, không lùi', () => {
     setIdx(2);
     const navigate = fakeNavigate();
-    smartNavigate(navigate, '/checkout', '/bank-payment/X1', { prevPath: '/bank-payment/X1', replace: true });
-    expect(navigate).toHaveBeenCalledWith('/bank-payment/X1', { replace: true });
+    smartNavigate(navigate, '/checkout', '/zalo-payment/X1', { prevPath: '/zalo-payment/X1', replace: true });
+    expect(navigate).toHaveBeenCalledWith('/zalo-payment/X1', { replace: true });
     expect(navigate).toHaveBeenCalledTimes(1);
   });
   it('prevPath truyền tay thắng vết (state.prevPath)', () => {

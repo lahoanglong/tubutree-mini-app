@@ -53,6 +53,7 @@ import {
   type WebhookFailureKind,
 } from './ops-state';
 import { markCronSkipped, TrackCron } from '../../common/cron-run/track-cron';
+import { AWAITING_ZALO_COD_WHERE } from '../orders/zalo-cod-hold';
 
 /** Phần của BullMQ Queue mà màn sức khoẻ đọc — khai báo cấu trúc để test dựng hàng đợi giả. */
 export interface OpsQueue {
@@ -112,6 +113,7 @@ export function gomdonBacklogWhere(now: Date, minutes: number): Prisma.OrderWher
     status: { in: ['PENDING_PAYMENT', 'CONFIRMED', 'PACKED'] },
     gomdonOrderId: null,
     gomdonPartnerCode: null,
+    NOT: AWAITING_ZALO_COD_WHERE,
     AND: [
       {
         OR: [

@@ -1,30 +1,34 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const mocks = vi.hoisted(() => ({ get: vi.fn() }));
-vi.mock('./api', () => ({ api: { get: mocks.get } }));
+const mocks = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }));
+vi.mock('./api', () => ({ api: { get: mocks.get, post: mocks.post } }));
 
-import { getBankQr } from './payment-api';
-import { serverNow, syncServerClock } from '../utils/server-clock';
+import { bindZaloCheckout, createZaloCheckoutSession, getZaloCheckoutConfig, syncZaloCheckout } from './payment-api';
 
-describe('getBankQr đồng bộ giờ máy chủ', () => {
-  const PHONE_NOW = new Date('2026-10-18T10:00:00.000Z');
-  beforeEach(() => {
-    vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(PHONE_NOW);
-    syncServerClock(PHONE_NOW.toISOString());
-  });
-  afterEach(() => vi.useRealTimers());
+describe('payment-api — Checkout SDK của Zalo: đúng route, body, trả về data', () => {
+  beforeEach(() => vi.clearAllMocks());
 
-  it('API trả serverNow: độ lệch giờ được đo, không cần suất giờ vàng nào', async () => {
-    const server = new Date(PHONE_NOW.getTime() - 10 * 60_000);
-    mocks.get.mockResolvedValue({ data: { orderCode: 'TT001', serverNow: server.toISOString() } });
-    await getBankQr('TT001');
-    expect(serverNow()).toBe(server.getTime());
+  it('getZaloCheckoutConfig', async () => {
+    mocks.get.mockResolvedValue({ data: { enabled: true, methods: ['COD'] } });
+    await expect(getZaloCheckoutConfig()).resolves.toEqual({ enabled: true, methods: ['COD'] });
+    expect(mocks.get).toHaveBeenCalledWith('/payments/zalo-checkout/config');
   });
 
-  it('API bản cũ không trả serverNow: giữ nguyên độ lệch đang có', async () => {
-    mocks.get.mockResolvedValue({ data: { orderCode: 'TT001' } });
-    await getBankQr('TT001');
-    expect(serverNow()).toBe(PHONE_NOW.getTime());
+  it('createZaloCheckoutSession chỉ gửi mã đơn: số tiền do máy chủ chọn', async () => {
+    mocks.post.mockResolvedValue({ data: { amount: 70_000, mac: 'm' } });
+    await expect(createZaloCheckoutSession('TT001')).resolves.toEqual({ amount: 70_000, mac: 'm' });
+    expect(mocks.post).toHaveBeenCalledWith('/payments/zalo-checkout/session', { orderCode: 'TT001' });
+  });
+
+  it('bindZaloCheckout', async () => {
+    mocks.post.mockResolvedValue({ data: { bound: true } });
+    await expect(bindZaloCheckout('TT001', 'Z1')).resolves.toEqual({ bound: true });
+    expect(mocks.post).toHaveBeenCalledWith('/payments/zalo-checkout/bind', { orderCode: 'TT001', gatewayOrderId: 'Z1' });
+  });
+
+  it('syncZaloCheckout', async () => {
+    mocks.post.mockResolvedValue({ data: { status: 'CONFIRMED' } });
+    await expect(syncZaloCheckout('TT001', 'Z1')).resolves.toEqual({ status: 'CONFIRMED' });
+    expect(mocks.post).toHaveBeenCalledWith('/payments/zalo-checkout/sync', { orderCode: 'TT001', gatewayOrderId: 'Z1' });
   });
 });

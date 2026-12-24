@@ -1807,8 +1807,12 @@ export class MerchantFulfilmentService {
   }
 }
 
-/** Cùng mốc với `slaStartOf`: đơn chuyển khoản trước mà tiền mới về sau `cut` thì chưa quá hạn dù đặt đã lâu. */
-const notPaidSince = (cut: Date) => ({ NOT: { paymentHoldUntil: { not: null }, paidAt: { gte: cut } } }) satisfies Prisma.OrderWhereInput;
+/**
+ * Cùng mốc với `slaStartOf`: đơn chuyển khoản trước mà tiền mới về sau `cut` thì chưa quá hạn dù đặt đã lâu. Viết thẳng ca `paidAt` null: đơn COD của
+ * Mini App có `paymentHoldUntil` mà chưa có `paidAt`, dạng NOT (…) ra NULL trong SQL nên sẽ loại đơn đó khỏi danh sách quá hạn.
+ */
+const notPaidSince = (cut: Date) =>
+  ({ OR: [{ paymentHoldUntil: null }, { paidAt: null }, { paidAt: { lt: cut } }] }) satisfies Prisma.OrderWhereInput;
 
 function overdueWhere(sla: SlaConfig, now: Date): Prisma.OrderWhereInput {
   const confirmCut = new Date(now.getTime() - sla.confirmHours * HOUR);

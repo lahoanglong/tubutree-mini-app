@@ -258,7 +258,6 @@
       },
       "screens": [
         "/",
-        "/bank-payment/:code",
         "/best-sellers",
         "/brand/:slug",
         "/browse",
@@ -770,7 +769,6 @@
       "web": "apps/web/src/components/mini/sticky-action-bar.tsx",
       "props": "StickyActionBarProps",
       "screens": [
-        "/bank-payment/:code",
         "/cart",
         "/checkout",
         "/dealer",
@@ -1050,10 +1048,13 @@
       "web": "apps/web/src/components/orders/order-action-bar.tsx",
       "props": "OrderActionBarProps",
       "propsDiff": {
+        "miniOnly": [
+          "codConfirm"
+        ],
         "webOnly": [
           "focusRef"
         ],
-        "reason": "web dời focus về nút chính sau khi đóng hộp xác nhận huỷ mở từ thanh (Safari không focus nút khi bấm); BottomSheet của Mini App tự trả focus về nơi mở"
+        "reason": "codConfirm: chỉ Mini App mở được Checkout SDK của Zalo để khách xác nhận đơn COD, web không có nút đó; focusRef: web dời focus về nút chính sau khi đóng hộp xác nhận huỷ mở từ thanh (Safari không focus nút khi bấm); BottomSheet của Mini App tự trả focus về nơi mở"
       },
       "screens": [
         "/order/:code"

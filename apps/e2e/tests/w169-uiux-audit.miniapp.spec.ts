@@ -4,14 +4,10 @@ import { expect, test, mockSession } from './support/mock-api';
 import { tourEntries } from './support/tour';
 import { mockTourWorld, seedCatalog, tourUser, TOUR_PRODUCT_SLUG } from './support/tour-world';
 import { installVisualMode, settle } from './support/visual';
-import { BANK_QR } from './support/checkout-mocks';
 import { probe, screenReady } from './support/uiux-probe';
 
-const QR_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240" viewBox="0 0 24 24"><rect width="24" height="24" fill="#fff"/>${Array.from({ length: 144 }, (_, i) => ((i * 7 + (i >> 3) * 3) % 5 < 2 ? `<rect x="${(i % 12) * 2}" y="${Math.floor(i / 12) * 2}" width="2" height="2"/>` : '')).join('')}</svg>`;
-const QR_URI = `data:image/svg+xml;utf8,${encodeURIComponent(QR_SVG)}`;
-
 /**
- * W169: kiểm toán 375x812 và 320x568 cho PDP, Đơn hàng, Chi tiết đơn, Chuyển khoản, Tài khoản, Sổ địa chỉ của Mini App.
+ * W169: kiểm toán 375x812 và 320x568 cho PDP, Đơn hàng, Chi tiết đơn, Tài khoản, Sổ địa chỉ của Mini App.
  * Mỗi màn: không tràn ngang, nút/link nhìn thấy >= 44px (cả hai chiều, tính cả vùng chạm mở rộng bằng ::after không đo được nên chỉ đếm hộp thật),
  * và chụp ảnh khi có W169_SHOTS (thư mục).
  */
@@ -22,7 +18,6 @@ const SCREENS = [
   { key: '/orders', file: 'orders' },
   { key: '/orders', file: 'orders-empty' },
   { key: '/order/:code', file: 'order-detail' },
-  { key: '/bank-payment/:code', file: 'bank' },
   { key: '/profile', file: 'account' },
   { key: '/addresses', file: 'addresses' },
 ] as const;
@@ -52,7 +47,6 @@ for (const size of SIZES) {
           variations: [variation(1, '30ml', x.retailPrice, x.salePrice), variation(2, '50ml', x.retailPrice * 1.5, null)],
         });
       }
-      if (screen.file === 'bank') api.get('/payments/bank-qr/:code', { ...BANK_QR, amount: 578_000, qrImageUrl: QR_URI });
       await page.addInitScript(() => window.localStorage.setItem('tubu_garden_hint_seen', '1'));
       await installVisualMode(page);
       await page.setViewportSize({ width: size.width, height: size.height });

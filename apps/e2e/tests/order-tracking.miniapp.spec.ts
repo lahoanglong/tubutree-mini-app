@@ -68,11 +68,12 @@ test.describe('Mini App theo dõi đơn 375', () => {
     });
   }
 
-  test('đơn chờ thanh toán: hạn trả + còn bao lâu, nút Thanh toán ngay, Huỷ đơn trong menu', async ({ page, api }) => {
+  test('đơn chờ xác nhận: hạn + còn bao lâu, nút Xác nhận đặt hàng, Huỷ đơn trong menu', async ({ page, api }) => {
     const state = stateOf('pending-payment');
     const w = await mockWorld(api, page, 'miniapp', state, Date.now());
+    api.get('/orders/:code', { ...w.order, paymentMethod: 'COD' });
     await openState(page, 'miniapp', 375, w.order.code);
-    await state.ready(page);
-    await expectPendingPayment(page);
+    await expect(page.getByTestId('status-hero')).toBeVisible({ timeout: 15_000 });
+    await expectPendingPayment(page, { pay: 'Xác nhận đặt hàng', by: 'Xác nhận trước', heading: 'Chờ xác nhận' });
   });
 });

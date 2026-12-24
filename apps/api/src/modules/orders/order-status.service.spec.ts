@@ -163,6 +163,20 @@ describe('OrderStatusService', () => {
     expect((notifications.notify as jest.Mock).mock.calls.filter((c) => c[0] === 'shop-owner' && c[1] === 'MERCHANT_ORDER_CANCELLED')).toHaveLength(0);
   });
 
+  it('đơn COD khách chưa xác nhận trong Zalo bị huỷ: gian hàng chưa từng biết đơn nên không nhận tin huỷ, khách vẫn nhận', async () => {
+    const order = makeOrder({ status: 'PENDING_PAYMENT', paymentMethod: 'COD', paymentStatus: 'UNPAID' });
+    prisma.order.findFirst.mockResolvedValue(order);
+    prisma.order.findUniqueOrThrow.mockResolvedValue({ ...order, status: 'CANCELLED' });
+    (prisma.order as unknown as { findUnique: jest.Mock }).findUnique = jest
+      .fn()
+      .mockResolvedValue({ fulfiller: 'MERCHANT', fulfillerStorefront: { ownerUserId: 'shop-owner' } });
+    mockTx();
+    await service.setStatus('o1', 'CANCELLED' as never, { actorType: 'SYSTEM', note: 'Tự huỷ' });
+    const events = notifications.notify.mock.calls.map((c) => c[1]);
+    expect(events).not.toContain('MERCHANT_ORDER_CANCELLED');
+    expect(events).toContain('ORDER_CANCELLED');
+  });
+
   it.each([
     ['CUSTOMER', 'Khách huỷ đơn'],
     ['ADMIN', 'Tubu Tree huỷ đơn'],

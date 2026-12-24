@@ -8,7 +8,7 @@ import { probeTapTargets, stickyBarBottomClearance } from './support/touch-probe
 
 /**
  * W39A: Giỏ hàng, Thanh toán và Đơn hàng của Mini App ở 320 / 360 / 375px.
- *  - Mọi điều khiển có vùng chạm thật ≥ 44 × 44px (nút +/−, ô mã giảm giá, địa chỉ, "Mua lại", "Thanh toán ngay", thẻ đơn).
+ *  - Mọi điều khiển có vùng chạm thật ≥ 44 × 44px (nút +/−, ô mã giảm giá, địa chỉ, "Mua lại", "Xác nhận", thẻ đơn).
  *  - Thanh dính đáy chừa vùng an toàn của iPhone có thanh home (34px): nút không chui xuống dưới, dòng cuối không bị che.
  *  - Danh sách đơn: số tiền, số món vẽ bằng số đều; huy hiệu trạng thái không cắt chữ.
  * Phản hồi khi nhấn giữ nằm ở touch-press.miniapp.spec.ts (chạy Chromium: phép đo hệ số co chập chờn trên WebKit Linux của CI). API mock toàn bộ.

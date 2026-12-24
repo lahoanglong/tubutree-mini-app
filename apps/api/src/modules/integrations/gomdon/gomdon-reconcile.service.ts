@@ -110,6 +110,7 @@ export class GomdonReconcileService {
         OR: [
           { gomdonStatus: null },
           { gomdonStatus: GOMDON_STATE.AWAITING_PAYMENT, paymentStatus: 'PAID' },
+          { gomdonStatus: GOMDON_STATE.AWAITING_PAYMENT, paymentMethod: 'COD', status: { not: 'PENDING_PAYMENT' } },
         ],
       },
       select: { id: true, code: true },

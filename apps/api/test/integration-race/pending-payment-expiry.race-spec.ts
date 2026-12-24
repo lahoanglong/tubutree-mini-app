@@ -325,12 +325,13 @@ describe('Pending-payment expiry cron vs payment race (real Postgres)', () => {
     const fresh = await staleOrder({ createdAt: new Date() });
     // Quá hạn khách lẻ (24 giờ) nhưng còn trong hạn đơn đại lý (72 giờ).
     const dealer = await staleOrder({ type: 'DEALER', createdAt: new Date(Date.now() - 48 * 3_600_000) });
-    const cod = await staleOrder({ paymentMethod: 'COD' });
+    // Đơn COD của web vào thẳng CONFIRMED; COD còn PENDING_PAYMENT là đơn Mini App chờ xác nhận trong Zalo (zalo-cod.race-spec.ts).
+    const cod = await staleOrder({ paymentMethod: 'COD', status: 'CONFIRMED' });
     const paid = await staleOrder({ paymentStatus: 'PAID' });
     await newCron().expireStale();
     for (const f of [fresh, dealer, cod, paid]) {
       const st = await state(f.order.id, f.variationId, f.user.id);
-      expect(st.order.status).toBe('PENDING_PAYMENT');
+      expect(st.order.status).toBe(f.order.status);
       expect(st.stock).toBe(START_STOCK);
       expect(st.history).toHaveLength(0);
     }
@@ -371,7 +372,7 @@ describe('Pending-payment expiry cron vs payment race (real Postgres)', () => {
       data: { orderId: zaloOpened.order.id, provider: 'ZALOPAY', appTransId: `it-ppx-${randCode(12)}`, amount: 200_000 },
     });
     const zaloNoAttempt = await staleOrder({ paymentMethod: 'ZALOPAY' });
-    const cod = await staleOrder({ paymentMethod: 'COD' });
+    const cod = await staleOrder({ paymentMethod: 'COD', status: 'CONFIRMED' });
     await newCron().expireStale();
 
     const cancelNote = async (f: { order: { id: string }; variationId: string; user: { id: string } }) => {
@@ -386,7 +387,7 @@ describe('Pending-payment expiry cron vs payment race (real Postgres)', () => {
     );
     expect(await cancelNote(zaloNoAttempt)).toBe('Tự huỷ: quá 24 giờ chưa thanh toán');
     const codSt = await state(cod.order.id, cod.variationId, cod.user.id);
-    expect(codSt.order).toMatchObject({ status: 'PENDING_PAYMENT', paymentStatus: 'UNPAID' });
+    expect(codSt.order).toMatchObject({ status: 'CONFIRMED', paymentStatus: 'UNPAID' });
     expect(codSt.stock).toBe(START_STOCK);
     expect(codSt.history).toHaveLength(0);
   });

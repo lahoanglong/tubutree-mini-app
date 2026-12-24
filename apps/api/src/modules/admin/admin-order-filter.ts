@@ -3,6 +3,7 @@ import type { PrismaService } from '../../prisma/prisma.service';
 import { GOMDON_CANCEL, GOMDON_CARRIER, GOMDON_STATE } from '../integrations/gomdon/gomdon-status';
 import { DEALER_AWAITING_STOCK_WHERE } from '../dealer/dealer-awaiting-stock';
 import { TUBU_FULFILLED_ORDER_WHERE } from '../integrations/pancake/pancake-fulfilment';
+import { AWAITING_ZALO_COD_WHERE } from '../orders/zalo-cod-hold';
 import { escapePrismaLike, foldVietnamese } from '../catalog/search-text';
 
 // "Cần xử lý thu gom": trạng thái vận đơn Gomdon mà KHÔNG ai tự xử lý được — tạo vận đơn thất bại /
@@ -76,7 +77,8 @@ export function pancakeUnsyncedWhere(now: Date = new Date()): Prisma.OrderWhereI
     // D4: đơn gian hàng đối tác tự giao không bao giờ lên Pancake — không phải "chưa đồng bộ".
     ...TUBU_FULFILLED_ORDER_WHERE,
     status: { in: ['PENDING_PAYMENT', 'CONFIRMED', 'PACKED'] },
-    NOT: DEALER_AWAITING_STOCK_WHERE,
+    // Đơn COD khách chưa xác nhận trong Zalo cũng chưa được phép lên kho.
+    NOT: [DEALER_AWAITING_STOCK_WHERE, AWAITING_ZALO_COD_WHERE],
     OR: [
       { pancakePushStatus: { in: PANCAKE_UNSYNCED_STATUSES } },
       { pancakePushStatus: null, createdAt: { lt: new Date(now.getTime() - PANCAKE_UNSYNCED_GRACE_MS) } },

@@ -244,20 +244,20 @@ describe('returnStatusLabel / returnLinesText', () => {
 });
 
 describe('canPayOrderNow (nút "Thanh toán ngay" ở chi tiết đơn và thẻ đơn)', () => {
-  it('đơn chuyển khoản đang chờ tiền → có', () => {
-    expect(canPayOrderNow({ status: 'PENDING_PAYMENT', paymentMethod: 'BANK_TRANSFER' })).toBe(true);
+  it('đơn COD chờ xác nhận trong Zalo → có', () => {
+    expect(canPayOrderNow({ status: 'PENDING_PAYMENT', paymentMethod: 'COD' })).toBe(true);
   });
-  it('COD, Ví (trừ ngay lúc đặt), đơn đã qua bước chờ → không', () => {
-    expect(canPayOrderNow({ status: 'PENDING_PAYMENT', paymentMethod: 'COD' })).toBe(false);
+  it('chuyển khoản đặt trên web, Ví, đơn đã qua bước chờ → không', () => {
+    expect(canPayOrderNow({ status: 'PENDING_PAYMENT', paymentMethod: 'BANK_TRANSFER' })).toBe(false);
     expect(canPayOrderNow({ status: 'PENDING_PAYMENT', paymentMethod: 'WALLET' })).toBe(false);
-    expect(canPayOrderNow({ status: 'CONFIRMED', paymentMethod: 'BANK_TRANSFER' })).toBe(false);
+    expect(canPayOrderNow({ status: 'CONFIRMED', paymentMethod: 'COD' })).toBe(false);
   });
   it('hàng đã bàn giao vận chuyển (manualHandling) → không, Tubu xử lý với khách', () => {
-    expect(canPayOrderNow({ status: 'PENDING_PAYMENT', paymentMethod: 'BANK_TRANSFER', manualHandling: true })).toBe(false);
+    expect(canPayOrderNow({ status: 'PENDING_PAYMENT', paymentMethod: 'COD', manualHandling: true })).toBe(false);
   });
-  describe('hạn thanh toán đã qua (cron sắp huỷ đơn)', () => {
+  describe('hạn xác nhận đã qua (cron sắp huỷ đơn)', () => {
     const NOW = Date.parse('2026-10-17T08:00:00.000Z');
-    const base = { status: 'PENDING_PAYMENT', paymentMethod: 'BANK_TRANSFER' } as const;
+    const base = { status: 'PENDING_PAYMENT', paymentMethod: 'COD' } as const;
     it('còn hạn → có; đúng mốc hạn hoặc quá hạn → không', () => {
       expect(canPayOrderNow({ ...base, paymentDeadline: '2026-10-17T08:00:01.000Z' }, NOW)).toBe(true);
       expect(canPayOrderNow({ ...base, paymentDeadline: '2026-10-17T08:00:00.000Z' }, NOW)).toBe(false);
