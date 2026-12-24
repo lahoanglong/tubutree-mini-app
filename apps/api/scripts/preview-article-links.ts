@@ -10,7 +10,7 @@
 import { articleQualityReport } from '@tubutree/shared-types';
 import { miniPathForWebHref } from '../../../packages/app-core/src/content/article-link';
 import { applyArticleLinks } from '../../../packages/app-core/src/content/article-link-plan';
-import { ARTICLE_LINK_PICKS } from '../src/modules/articles/article-link-picks';
+import { ARTICLE_LINK_PICKS, newStyleTone } from '../src/modules/articles/article-link-picks';
 
 const PLAN = Object.entries(ARTICLE_LINK_PICKS).map(([slug, links]) => ({ slug, links }));
 /** Một đích nhận liên kết từ quá một phần ba số bài là dồn. */
@@ -86,7 +86,7 @@ async function preview(only: Set<string> | null): Promise<number> {
   const broken = (await Promise.all([...targets.keys()].map(async (href) => ({ href, why: await brokenTarget(href) })))).filter((t) => t.why);
   for (const t of broken) problems.push(`${t.href}: ${t.why}`);
 
-  const articles = await Promise.all(plan.map((p) => get<PublicArticle>(`/articles/${p.slug}`)));
+  const articles = (await Promise.all(plan.map((p) => get<PublicArticle>(`/articles/${p.slug}`)))).map((a) => ({ ...a, bodyHtml: newStyleTone(a.bodyHtml) }));
   let passed = 0;
   let repeated = 0;
   for (const [i, p] of plan.entries()) {

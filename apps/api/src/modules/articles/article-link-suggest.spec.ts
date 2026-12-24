@@ -234,6 +234,23 @@ describe('suggestArticleLinks: chỗ chọn tay', () => {
     expect(anchors('<p>Lau nấm mốc xong nhớ rửa tay.</p>')).toEqual(['nấm mốc']);
   });
 
+  it.each([
+    ['bài viết kiểu cũ', 'Người khỏe pha cà phê hòa tan bằng cốc thủy tinh, đừng xóa nhãn.'],
+    ['bài viết kiểu mới', 'Người khoẻ pha cà phê hoà tan bằng cốc thuỷ tinh, đừng xoá nhãn.'],
+  ])('bảng ghi "hoà", "khoẻ", "thuỷ" vẫn nhận đúng chỗ, và trả cụm đúng như trong bài: %s', (_, text) => {
+    const picks = [pick('Người khoẻ pha cà phê hoà tan bằng cốc thuỷ tinh, đừng xoá nhãn.', 'cà phê hoà tan', '/cam-nang/nhan')];
+    const html = `<p>${text}</p>`;
+    const anchor = /cà phê \S+ tan/.exec(text)![0];
+    const [got] = run({ body: html, others: [art('nhan', 'Nhãn', '<p>x</p>')], picks });
+    expect(got).toMatchObject({ href: '/cam-nang/nhan', anchor });
+    expect(insertArticleLink(html, got!)).toBe(html.replace(anchor, `<a href="/cam-nang/nhan">${anchor}</a>`));
+  });
+
+  it('chỉ bỏ qua chỗ đặt dấu: khác dấu thanh thì vẫn là câu khác', () => {
+    const picks = [pick('Pha hoà tan nhanh.', 'hoà tan', '/cam-nang/nhan')];
+    expect(run({ body: '<p>Pha hoả tan nhanh.</p>', others: [art('nhan', 'Nhãn', '<p>x</p>')], picks })).toEqual([]);
+  });
+
   it('cụm không còn, nằm trong tiêu đề hay liên kết, đích đã gắn, bài gỡ đăng, món hết bán, nhóm hết hàng: bỏ qua', () => {
     const text = '<p>Pha cà phê sáng.</p>';
     const hrefs = (b: string, href: string, over: Partial<LinkSuggestInput> = {}) =>

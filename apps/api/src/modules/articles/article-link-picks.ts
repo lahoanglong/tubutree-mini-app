@@ -1,6 +1,7 @@
 /**
  * Liên kết chọn tay cho 23 bài Cẩm nang. Nút "Gợi ý liên kết" hiện các chỗ này trước chỗ máy tính ra; không nơi nào tự ghi vào bài.
  * `before` và `after` là chữ ngay hai bên cụm, tối đa 40 ký tự trong cùng khối: câu đã sửa thì chỗ đó tự rơi khỏi gợi ý.
+ * Chữ trong bảng theo kiểu "hoà, khoẻ, thuỷ" của repo; bài có thể đặt dấu kiểu kia nên so với bài phải qua `newStyleTone`.
  */
 export interface LinkPick {
   anchor: string;
@@ -52,7 +53,7 @@ export const ARTICLE_LINK_PICKS: Readonly<Record<string, readonly LinkPick[]>> =
     { anchor: 'can refill 10L để nạp lại chai', before: 'uwa3e thuộc dòng Fuwa3e Enzyme Cleaner, ', after: ', và gel rửa chén cho máy; thành phần và', href: '/tiet-kiem-refill' },
   ],
   'caffeine-moi-ngay-bao-nhieu-la-vua-moc-cua-efsa': [
-    { anchor: 'cà phê hòa tan', before: 'Một gói ', after: ' hay một ly pha sẵn có thể chứa lượng ca', href: '/san-pham?category=cat-coffee' },
+    { anchor: 'cà phê hoà tan', before: 'Một gói ', after: ' hay một ly pha sẵn có thể chứa lượng ca', href: '/san-pham?category=cat-coffee' },
     { anchor: 'cà phê muối, cà phê sầu riêng', before: 'iêng của một sản phẩm nào. Tubu Tree có ', after: ' dạng gói tiện pha; nếu bao bì có ghi hà', href: '/cam-nang/qua-tet-ca-phe' },
   ],
   'cho-be-an-dau-phong-va-hat-khuyen-cao-cua-my': [
@@ -101,17 +102,17 @@ export const ARTICLE_LINK_PICKS: Readonly<Record<string, readonly LinkPick[]>> =
     { anchor: 'nước lau nội thất', before: 'sổ một lúc sau khi dùng xịt khử mùi hay ', after: '.', href: '/san-pham/lau-noi-that-o-to-fuwa3e-300ml-b202d9' },
   ],
   'huong-lieu-56-chat-ghi-nhan-chau-au': [
-    { anchor: 'xịt thơm phòng', before: ' trường EU. Nước giặt, nước lau sàn hay ', after: ' thuộc nhóm hóa phẩm gia dụng, chịu sự đ', href: '/cam-nang/khong-khi-trong-nha-voc-xit-thom-nuoc-lau' },
+    { anchor: 'xịt thơm phòng', before: ' trường EU. Nước giặt, nước lau sàn hay ', after: ' thuộc nhóm hoá phẩm gia dụng, chịu sự đ', href: '/cam-nang/khong-khi-trong-nha-voc-xit-thom-nuoc-lau' },
     { anchor: '“chiết xuất từ thiên nhiên” trên bao bì', before: 'Bài học rút ra rất thực tế: dòng chữ ', after: ' tự nó chưa nói lên điều gì về khả năng ', href: '/cam-nang/doc-nhan-san-pham-tay-rua' },
     { anchor: 'viêm da tiếp xúc', before: ' Quốc gia Anh (NHS) cho biết cách phòng ', after: ' là tránh các tác nhân gây kích ứng hoặc', href: '/cam-nang/da-tay-kho-ngua-khi-rua-chen-lau-don' },
   ],
   'qua-tet-ca-phe': [
     { anchor: 'túi 20 gói', before: 'Le Plateau đóng hộp 10 gói, ngoài ra có ', after: ' cho người uống thường xuyên.', href: '/san-pham/ca-phe-sau-rieng-tui-20x20g-746f71', auto: true },
     { anchor: 'bao lì xì', before: 'Kèm thiệp viết tay và vài ', after: ' nếu người nhận có con nhỏ.', href: '/san-pham/bao-li-xi-tet-a62722' },
-    { anchor: 'mốc tham khảo đến 400 mg mỗi ngày', before: 'An toàn Thực phẩm châu Âu (EFSA) đưa ra ', after: ' cho người lớn khỏe mạnh nói chung, và đ', href: '/cam-nang/caffeine-moi-ngay-bao-nhieu-la-vua-moc-cua-efsa' },
+    { anchor: 'mốc tham khảo đến 400 mg mỗi ngày', before: 'An toàn Thực phẩm châu Âu (EFSA) đưa ra ', after: ' cho người lớn khoẻ mạnh nói chung, và đ', href: '/cam-nang/caffeine-moi-ngay-bao-nhieu-la-vua-moc-cua-efsa' },
   ],
   'qua-tet-cho-bo-me': [
-    { anchor: 'mật hoa dừa cô đặc', before: 'Bố mẹ hay nấu nướng có thể thích một hũ ', after: ' hoặc đường hoa dừa Sokfarm hũ thủy tinh', href: '/san-pham/mat-hoa-dua-co-dac-sokfarm-b0d1de' },
+    { anchor: 'mật hoa dừa cô đặc', before: 'Bố mẹ hay nấu nướng có thể thích một hũ ', after: ' hoặc đường hoa dừa Sokfarm hũ thuỷ tinh', href: '/san-pham/mat-hoa-dua-co-dac-sokfarm-b0d1de' },
     { anchor: 'đường hoa dừa và mật hoa dừa vẫn là đường', before: ' trong giỏ quà trông gọn và đẹp. Lưu ý: ', after: ', nên dùng điều độ như mọi loại đường kh', href: '/cam-nang/duong-hoa-dua-mat-hoa-dua-van-la-duong-tu-do' },
     { anchor: 'một giỏ quà nhỏ', before: 'uộc gọi hỏi han. Nếu muốn chuẩn bị thêm ', after: ', bạn có thể tham khảo Sữa hạt gạo lứt n', href: '/bo-qua-tang' },
   ],
@@ -146,7 +147,14 @@ export const LINK_PAGES: Readonly<Record<string, string>> = {
   '/san-pham?category=cat-coffee': 'Nhóm hàng Cà phê',
 };
 
-export const curatedLinks = (slug: string): { picks: readonly LinkPick[]; bans: readonly LinkBan[] } => ({
+/** Dời dấu thanh về chữ cái thứ hai của vần oa, oe, uy ở cuối tiếng. Độ dài chuỗi (NFC) không đổi, nên vị trí tìm được dùng thẳng trên chữ gốc. */
+export const newStyleTone = (text: string): string =>
+  text.replace(/(?:[òóỏõọ][ae]|[ùúủũụ]y)(?!\p{L})/giu, (pair) => {
+    const [vowel, tone] = pair[0]!.normalize('NFD');
+    return vowel! + (pair[1]! + tone!).normalize('NFC');
+  });
+
+export const curatedLinks =(slug: string): { picks: readonly LinkPick[]; bans: readonly LinkBan[] } => ({
   picks: (ARTICLE_LINK_PICKS[slug] ?? []).filter((p) => !p.auto),
   bans: ARTICLE_LINK_BANS[slug] ?? [],
 });

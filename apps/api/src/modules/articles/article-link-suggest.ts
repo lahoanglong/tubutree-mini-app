@@ -1,5 +1,5 @@
 import { parseArticleHtml, type ArticleNode } from '@tubutree/shared-types';
-import { LINK_PAGES, type LinkBan, type LinkPick } from './article-link-picks';
+import { LINK_PAGES, newStyleTone, type LinkBan, type LinkPick } from './article-link-picks';
 
 /**
  * Gợi ý liên kết trong thân bài Cẩm nang: cụm chữ CÓ SẴN trong bài và đích trong site (bài khác, trang chủ đề, sản phẩm còn hàng). Thuần tính toán, không gọi AI,
@@ -273,13 +273,15 @@ interface Candidate {
 type SpotsOf = (phrase: Phrase, loose?: boolean) => Spot[];
 type Chosen = Omit<Candidate, 'spots' | 'score'> & { spot: Spot };
 
-/** Chỗ chọn tay trong bài: đúng cụm và đúng chữ hai bên. Không thấy khi câu đã sửa, hoặc cụm nay nằm trong tiêu đề hay liên kết. */
+/** Chỗ chọn tay trong bài: đúng cụm và đúng chữ hai bên, không kể chỗ đặt dấu. Không thấy khi câu đã sửa, hoặc cụm nay nằm trong tiêu đề hay liên kết. */
 function pickSpot(segments: readonly Segment[], { anchor, before, after }: LinkPick): Spot | undefined {
-  for (const [segment, { text, block, offset }] of segments.entries()) {
+  for (const [segment, { text: raw, block, offset }] of segments.entries()) {
+    const text = newStyleTone(raw);
     for (let start = text.indexOf(anchor); start !== -1; start = text.indexOf(anchor, start + 1)) {
       const end = start + anchor.length;
       const [a, b] = [offset + start, offset + end];
-      if (block.text.slice(Math.max(0, a - AROUND), a) === before && block.text.slice(b, b + AROUND) === after) return { segment, start, end };
+      const around = newStyleTone(block.text);
+      if (around.slice(Math.max(0, a - AROUND), a) === before && around.slice(b, b + AROUND) === after) return { segment, start, end };
     }
   }
   return undefined;
