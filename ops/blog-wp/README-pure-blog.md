@@ -40,6 +40,9 @@ Chỉ khi tắt Woo làm vỡ giao diện hoặc bài. Plugin WooCommerce vẫn 
 
 ## C. Canonical 5 bài Tết trùng với Cẩm nang
 5 bài đã chuyển sang `https://tubutree.com/cam-nang/<slug>` (script `apps/api/scripts/import-blog-articles.ts`), bài gốc vẫn ở blog nên trùng nội dung. Mặc định: **bản Cẩm nang là bản chính**.
+
+Cách chính: luật chuyển hướng 301 theo [README-chuyen-bai.md](README-chuyen-bai.md). Cài luật rồi thì bỏ qua bảng dưới: Google không còn đọc trang blog của 5 bài này. Chưa cài được thì đặt canonical như sau.
+
 | Bước | Việc | Lệnh kiểm | Quay lại | Ai làm |
 |---|---|---|---|---|
 | C.1 | Với từng bài, Rank Math → Advanced → **Canonical URL** = địa chỉ Cẩm nang tương ứng: `cach-lau-ban-tho-ngay-tet` (ID 10145), `don-nha-don-tet-lich-don-tung-phong` (10146), `giat-chan-man-cuoi-nam` (10147), `qua-tet-cho-bo-me` (10148), `qua-tet-ca-phe` (10149). Đích: `https://tubutree.com/cam-nang/<slug>`. | `curl -s https://blog.tubutree.com/<slug>/ \| grep -io '<link rel="canonical"[^>]*>'` ra địa chỉ Cẩm nang; trang Cẩm nang đã có bài thật (không nháp). | Xoá ô Canonical (về tự trỏ). | chủ/WP |

@@ -5,6 +5,7 @@
       { "miniapp": "/browse", "web": "/san-pham", "private": false },
       { "miniapp": "/best-sellers", "web": "/ban-chay", "private": false },
       { "miniapp": "/gift-combos", "web": "/bo-qua-tang", "private": false },
+      { "miniapp": "/eco-quiz", "web": "/chon-do-sach", "private": false },
       { "miniapp": "/refill-deals", "web": "/tiet-kiem-refill", "private": false },
       { "miniapp": "/green-box", "web": "/hop-xanh", "private": false },
       { "miniapp": "/flash-sale", "web": "/gio-vang", "private": false },
@@ -20,7 +21,8 @@
       { "miniapp": "/guides/:slug", "web": "/cam-nang/:slug", "private": false },
       { "miniapp": "/clips", "web": "/cam-nang/video", "private": false },
       { "miniapp": "/clips/:id", "web": "/cam-nang/video/:id", "private": false },
-      { "miniapp": "/brand-story", "web": "/cau-chuyen", "private": false }
+      { "miniapp": "/brand-story", "web": "/cau-chuyen", "private": false },
+      { "miniapp": "/corporate-gifts", "web": "/qua-tang-doanh-nghiep", "private": false }
     ]},
     { "lane": "order", "items": [
       { "miniapp": "/cart", "web": "/gio-hang", "private": true },
@@ -94,6 +96,12 @@
     ]}
   ],
   "gaps": [
+    {
+      "id": "restock-guest-web-only",
+      "flag": ["apps/api/src/modules/restock-alerts/restock-guest.service.ts", "RESTOCK_GUEST_ENABLED_KEY"],
+      "missingOn": "miniapp",
+      "reason": "Để lại số điện thoại ở món hết hàng khi chưa đăng nhập, kèm tối đa 3 món tương tự còn hàng, chỉ có trên web: trong Mini App khách luôn có tài khoản Zalo nên nút \"Báo tôi khi có hàng\" đăng ký thẳng bằng phiên."
+    },
     {
       "id": "guest-checkout-web-only",
       "flag": ["apps/api/src/modules/checkout/guest/guest-checkout.config.ts", "WEB_GUEST_CHECKOUT_ENABLED_KEY"],

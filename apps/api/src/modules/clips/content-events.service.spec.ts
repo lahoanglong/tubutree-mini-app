@@ -16,10 +16,12 @@ interface SourceOrderRow {
   revenue: bigint | number;
 }
 
-function build(over: { video?: unknown; article?: unknown; events?: unknown[]; orders?: SourceOrderRow[]; videos?: unknown[]; articles?: unknown[] } = {}) {
+function build(over: { video?: unknown; article?: unknown; events?: unknown[]; orders?: SourceOrderRow[]; videos?: unknown[]; articles?: unknown[]; publicProducts?: string[] } = {}) {
   const prisma = {
+    product: { findFirst: jest.fn(async (q: { where: { id: string } }) => (over.publicProducts?.includes(q.where.id) ? { id: q.where.id } : null)) },
     shortVideo: { findFirst: jest.fn().mockResolvedValue(over.video ?? null), findMany: jest.fn().mockResolvedValue(over.videos ?? []) },
     article: { findFirst: jest.fn().mockResolvedValue(over.article ?? null), findMany: jest.fn().mockResolvedValue(over.articles ?? []) },
+    articleRedirect: { findUnique: jest.fn().mockResolvedValue(null) },
     contentEvent: { create: jest.fn().mockResolvedValue({}), groupBy: jest.fn().mockResolvedValue(over.events ?? []) },
     $queryRaw: jest.fn().mockResolvedValue(over.orders ?? []),
   };
@@ -54,13 +56,16 @@ describe('ContentEventsService.record', () => {
     expect(prisma.contentEvent.create).toHaveBeenCalledTimes(2);
   });
 
-  it('bấm sản phẩm trên bài viết: so với sản phẩm gắn trên bài', async () => {
-    const { svc, prisma } = build({ article: { id: 'a1', productIds: ['p9'] } });
+  it('bấm sản phẩm trên bài viết: món gắn kèm, hoặc món đang bán chèn giữa bài hay do máy chủ gợi ý; mã lạ thì bỏ qua êm', async () => {
+    const { svc, prisma } = build({ article: { id: 'a1', productIds: ['p9'] }, publicProducts: ['p-chen'] });
     const base = { ...EVENT, contentType: 'ARTICLE' as const, contentId: 'a1', kind: 'PRODUCT_TAP' as const };
-    await svc.record({ ...base, productId: 'p1' }, null, NOW);
+    await svc.record({ ...base, productId: 'p-la' }, null, NOW);
+    await svc.record({ ...base, productId: 'p\u0000' }, null, NOW);
     expect(prisma.contentEvent.create).not.toHaveBeenCalled();
+    expect(prisma.product.findFirst).toHaveBeenCalledTimes(1);
     await svc.record({ ...base, productId: 'p9' }, null, NOW);
-    expect(prisma.contentEvent.create).toHaveBeenCalledTimes(1);
+    await svc.record({ ...base, productId: 'p-chen' }, null, NOW);
+    expect(prisma.contentEvent.create).toHaveBeenCalledTimes(2);
   });
 
   it('mã nội dung ngoài khuôn (byte NUL...): bỏ qua êm, không chạm DB', async () => {

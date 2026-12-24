@@ -130,6 +130,8 @@ import {
   tubuSubtotal,
 } from '../utils/shipments';
 import { cartKey, useCartKey } from '../services/cart-key';
+import { coreHttp } from '../services/core-http';
+import type { CartEventGift } from '@tubutree/app-core/api/event-wheel';
 import { useNotify } from '../hooks/use-notify';
 import { ProductThumb } from '../components/ui/product-thumb';
 import { Countdown } from '../components/ui/countdown';
@@ -156,7 +158,7 @@ import { refillSavingBadge } from '@tubutree/app-core/refill/refill-saving';
 import { RefillSwapLink } from '../components/refill/refill-swap-link';
 import { useCartRefill } from '../components/refill/use-cart-refill';
 import { CartNudges } from '../components/cart/cart-nudges';
-import { ParcelHeader } from '../components/cart/parcel-header';
+import { ParcelHeader, ParcelLineNote } from '../components/cart/parcel-header';
 import { parcelSummary } from '@tubutree/app-core/commerce/parcel-badges';
 import { zonesInCart } from '@tubutree/shared-types';
 import { joinVariationLine, variationLabel } from '../utils/variation-label';
@@ -311,6 +313,14 @@ export default function CartPage() {
             countEdits(queryClient, 0) + queryClient.isMutating(),
           ),
   });
+  // Quà vòng quay còn hạn thì hiện cả khi vòng quay đã đóng, nên hỏi theo khách chứ không theo cờ. Luôn đọc mới: khách vừa bấm nhận quà rồi mở giỏ.
+  const eventGiftQ = useQuery({
+    queryKey: ['event-wheel', 'cart-gift'],
+    queryFn: () => coreHttp.get<CartEventGift>('/event-wheel/cart-gift'),
+    enabled: phase === 'authenticated',
+    staleTime: 0,
+  });
+  const hasEventGift = phase === 'authenticated' && !!eventGiftQ.data?.gift;
   // Dòng "Giao tới …" đầu giỏ (w75-03): địa chỉ Thanh toán chọn sẵn, cùng khoá sổ địa chỉ với Thanh toán nên đổi ở Sổ địa chỉ là giỏ thấy ngay;
   // khách vừa chọn địa chỉ khác ở Thanh toán rồi về giỏ sửa thì theo bản nháp mà Thanh toán sẽ mở lại.
   const userId = useAuthStore((s) => s.user?.id);
@@ -798,7 +808,7 @@ export default function CartPage() {
       />
       {empty ? (
         <>
-          {cartPublicConfig.eventWheelEnabled && (
+          {hasEventGift && (
             <Suspense fallback={null}>
               <EventGiftCard cart empty subtotal={0} />
             </Suspense>
@@ -943,6 +953,7 @@ export default function CartPage() {
                 <CartLineRow
                   key={line.id}
                   line={line}
+                  note={<ParcelLineNote line={line} lines={g.items} />}
                   selected={!deselected.has(line.id)}
                   onToggleSelect={() => !isPendingAddonLine(line) && toggleSelect(line.id)}
                   onQty={(qty) => !isPendingAddonLine(line) && update.mutate({ id: line.id, qty })}
@@ -1000,7 +1011,7 @@ export default function CartPage() {
               <GiftNote />
             </Box>
           )}
-          {cartPublicConfig.eventWheelEnabled && showFreeship && (
+          {hasEventGift && showFreeship && (
             <Suspense fallback={null}>
               <EventGiftCard cart subtotal={freeshipBase} free={freeship.reached} />
             </Suspense>
@@ -1256,6 +1267,7 @@ function Shell({ children }: { children: React.ReactNode }) {
 
 function CartLineRow({
   line,
+  note,
   selected,
   onToggleSelect,
   onQty,
@@ -1266,6 +1278,8 @@ function CartLineRow({
   refill,
 }: {
   line: CartLine;
+  /** Lịch giao riêng của dòng (kiện lẫn hàng tươi và món đặt trước). */
+  note?: ReactNode;
   selected: boolean;
   onToggleSelect: () => void;
   onQty: (qty: number) => void;
@@ -1358,6 +1372,7 @@ function CartLineRow({
             {lineVariation}
           </Text>
         )}
+        {note}
         {line.isFlash && (
           <Box flex alignItems="center" style={{ gap: 6, marginTop: 4, flexWrap: 'wrap' }}>
             <Badge tone="promo" size="sm" icon={Zap}>

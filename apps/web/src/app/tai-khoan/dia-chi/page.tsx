@@ -1,5 +1,6 @@
 'use client';
 
+import { RowListSkeleton } from '@/components/ui/skeleton';
 import { useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { Plus } from 'lucide-react';
@@ -162,7 +163,7 @@ export default function AddressBookPage() {
 
   return (
     <Shell>
-      {addrQ.isLoading && <p className="py-10 text-center text-[color:var(--color-text-secondary)]">Đang tải địa chỉ…</p>}
+      {addrQ.isLoading && <RowListSkeleton label="Đang tải địa chỉ…" className="mt-1" />}
       {addrQ.isError && <ErrorState message="Không tải được sổ địa chỉ." onRetry={retryLoad} />}
       {removedNotice && (
         <p role="status" className="mb-3 text-sm font-medium text-success-fg">

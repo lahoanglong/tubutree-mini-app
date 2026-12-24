@@ -64,7 +64,7 @@ import { SubscribeSheet } from '../components/subscribe-sheet';
 import { VariationSheet, type VariationSheetMode } from '../components/variation-sheet';
 import { fetchReviews } from '../services/shop-api';
 import { productZoneFlags, type PdpAction } from '@tubutree/shared-types';
-import { ZoneDeliveryNotes } from '../components/zone-delivery-notes';
+import { visibleDeliveryZones, ZoneDeliveryNotes } from '../components/zone-delivery-notes';
 import { setCheckoutEntry, trackEvent } from '../services/analytics';
 import { Skeleton } from '../components/ui/skeleton';
 import { useLockedMutation } from '../components/game/use-locked-mutation';
@@ -162,6 +162,8 @@ import { Button } from '../components/ui/button';
 import { StickyActionBar } from '../components/ui/sticky-action-bar';
 import { SectionTitle } from '../components/ui/section-title';
 import { PdpHighlights } from '../components/product/pdp-highlights';
+import { EcoSwapCard } from '../components/product/eco-swap-card';
+import { pickEcoSwap } from '@tubutree/app-core/commerce/eco-swap';
 import { PdpBuyModes } from '../components/product/pdp-buy-modes';
 import {
   pdpBuyModeOrRetail,
@@ -1037,17 +1039,25 @@ export default function ProductDetailPage() {
     subscribePct: subPct,
   });
   const activeMode = pdpBuyModeOrRetail(buyModes, buyMode);
+  // API tính sẵn thẻ cho từng phân loại và chỉ gửi khi cờ `catalog.pdp_eco_swap_enabled` bật (khi đó `ecoFacts` không còn sự thật Giảm nhựa:
+  // thẻ là chỗ duy nhất nói con số đó); ở đây chỉ chọn dòng của phân loại đang chọn.
+  const ecoSwap = pickEcoSwap((p as { ecoSwap?: unknown }).ecoSwap, selected?.id);
   const highlights = pdpHighlights({
     benefit: benefitText,
     certifications: p.certifications,
     eco: ecoFactLines((p as { ecoFacts?: unknown }).ecoFacts, selected?.id),
   });
   const descriptionLead = pdpDescriptionLead(benefitText);
+  // Gian tạm nghỉ/ngừng bán: trang đã báo "chưa nhận đơn", nên không vẽ lịch giao (như pdpQuickSpecs bỏ ô Khung giao).
+  const zoneLines = unavailable ? [] : [productZoneFlags({ slug: p.slug, brand: p.brand, skus: p.variations.map((v) => v.sku) })];
   const quickSpecs = pdpQuickSpecs({
     product: p,
     originView,
     fulfillerKind: p.fulfiller?.kind,
     foodCutoff: config.zoneCutoff,
+    daysOff: config.zoneDaysOff,
+    now: new Date(serverNow()),
+    hcmNoteShown: visibleDeliveryZones(zoneLines, config).length > 0,
   });
   const hasDetails =
     (p.ingredients?.length ?? 0) > 0 ||
@@ -1730,6 +1740,7 @@ export default function ProductDetailPage() {
 
       {/* ── Điểm nổi bật: tối đa 3 dòng gộp mô tả ngắn, Điểm cộng xanh, chứng nhận ── */}
       <PdpHighlights rows={highlights} productSlug={p.slug} />
+      {ecoSwap && <EcoSwapCard view={ecoSwap} />}
 
       {/* ── Chi tiết sản phẩm: một thẻ bo góc mở sẵn: cam kết theo vùng, thông số nhanh, Cách dùng, Mô tả (Xem thêm/Thu gọn); Thành phần là dòng gập cuối ── */}
       {hasDetails && (
@@ -1786,15 +1797,7 @@ export default function ProductDetailPage() {
 
       {/* ── Một khối mua kèm: Combo/Mua kèm giá tốt, hoặc Gợi ý mua kèm hợp vị, hoặc dải Khách thường mua cùng (§6.12; tên cũ "Thường mua kèm" nhường chữ "mua kèm" cho ưu đãi giảm giá) ── */}
       <div style={{ padding: '0 var(--space-inset-page) var(--space-inset-card)' }}>
-        <ZoneDeliveryNotes
-          lines={[
-            productZoneFlags({
-              slug: p.slug,
-              brand: p.brand,
-              skus: p.variations.map((v) => v.sku),
-            }),
-          ]}
-        />
+        <ZoneDeliveryNotes lines={zoneLines} />
       </div>
 
       {addOnSource === 'bundles' && slug && (

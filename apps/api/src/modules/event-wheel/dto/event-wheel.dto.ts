@@ -156,12 +156,12 @@ export class SavePrizeDto {
   @OptionalNotNull() @IsBoolean() isActive?: boolean;
 }
 
+/** Mã nhiệm vụ hợp lệ: một nguồn cho mọi DTO ghi nhiệm vụ (lưu từng cái, bật/tắt hàng loạt ở Campaign Manager). */
+export const MISSION_CODE_PATTERN = /^(?:FOLLOW_[A-Z0-9_]{1,60}|LOGIN_BONUS|VIEW_PRODUCTS_3|DAILY_CHECKIN|REFER_FRIEND|FRIEND_FIRST_ORDER|ORDER_199K)$/;
+
 export class SaveMissionDto {
   @IsString()
-  @Matches(
-    /^(?:FOLLOW_[A-Z0-9_]{1,60}|LOGIN_BONUS|VIEW_PRODUCTS_3|DAILY_CHECKIN|REFER_FRIEND|FRIEND_FIRST_ORDER|ORDER_199K)$/,
-    { message: 'Mã nhiệm vụ không hợp lệ. Nhiệm vụ kênh ngoài bắt đầu bằng FOLLOW_.' },
-  )
+  @Matches(MISSION_CODE_PATTERN, { message: 'Mã nhiệm vụ không hợp lệ. Nhiệm vụ kênh ngoài bắt đầu bằng FOLLOW_.' })
   code!: string;
   @IsString() @MaxLength(160) title!: string;
   @IsOptional()

@@ -1,6 +1,6 @@
 'use client';
 
-import { Suspense, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type InputHTMLAttributes, type ReactNode, type Ref } from 'react';
+import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type InputHTMLAttributes, type ReactNode, type Ref } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import { Search } from 'lucide-react';
@@ -10,16 +10,15 @@ import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { HEADER_LISTBOX_ID, HeaderSuggestPanel, headerOptionId, type HeaderOption } from '@/components/catalog/header-suggest';
 import { announcePdpNavigation } from '@/components/skeletons/pdp-nav-event';
 import { browseText } from '@/lib/browse-text';
-import { categoryEntries } from '@/lib/browse-categories';
+import { categoryEntries, entryHref } from '@/lib/browse-categories';
 import { SEARCH_MAX_LENGTH, normalizeSearchQuery } from '@/lib/catalog-filter';
 import { coreHttp } from '@/lib/core-http';
 import { pushRecentSearch, readRecentSearches } from '@/lib/recent-searches';
+import { SITE_SEARCH_INPUT_ID } from '@/lib/search-boot';
 import { BROWSE_PATH, EMPTY_SEARCH_STATE, browseHref } from '@/lib/search-state';
 import { tenantSubdomain } from '@/lib/tenant-subdomain';
 import { usePopularSearches, useHeaderSuggest } from '@/lib/use-suggest';
 import { foldVietnamese } from '@/lib/vn-fold';
-
-const INPUT_ID = 'site-search-q';
 
 const FIELD_CLASS =
   'min-h-11 min-w-0 flex-1 rounded-control border border-stone-450 bg-stone-0 px-3 text-sm text-stone-900 placeholder:text-stone-500';
@@ -33,60 +32,53 @@ const FIELD_CLASS =
  * vẫn hiện (luôn có đường tìm kiếm trên thanh đầu); ô tìm riêng của trang Danh mục (kèm gợi ý) chỉ dựng dưới md, nơi header ẩn,
  * nên không có hai ô trùng tên cùng lúc.
  */
-export default function SiteSearch({ inputId = INPUT_ID }: { inputId?: string } = {}) {
+export default function SiteSearch({ inputId = SITE_SEARCH_INPUT_ID }: { inputId?: string } = {}) {
   const [onTenantHost, setOnTenantHost] = useState(false);
   useEffect(() => {
     setOnTenantHost(tenantSubdomain(window.location.host) !== null);
   }, []);
   if (onTenantHost) return null;
 
-  // useSearchParams buộc trang tĩnh phải có Suspense; khung chờ vẫn là form GET dùng được khi chưa có JS.
-  return (
-    <Suspense fallback={<SearchFormShell inputId={inputId} />}>
-      <UrlSyncedSearch inputId={inputId} />
-    </Suspense>
-  );
+  return <SearchBox inputId={inputId} />;
 }
 
-/** Khung chờ của HTML server (cùng id) còn trên trang lúc ô thật dựng ở trình duyệt; null khi không có (điều hướng mềm). */
-function findShellInput(inputId: string): { el: HTMLInputElement; focused: boolean } | null {
-  if (typeof document === 'undefined') return null;
-  const el = document.getElementById(inputId);
-  return el instanceof HTMLInputElement ? { el, focused: document.activeElement === el } : null;
+/** Từ khoá trên URL. Đứng riêng vì `useSearchParams` buộc phần dùng nó chỉ dựng ở trình duyệt (trang tĩnh). */
+function UrlQuery({ onQuery }: { onQuery: (q: string) => void }) {
+  const q = useSearchParams().get('q') ?? '';
+  useLayoutEffect(() => onQuery(q), [q, onQuery]);
+  return null;
 }
 
-function UrlSyncedSearch({ inputId }: { inputId: string }) {
-  const urlQuery = useSearchParams().get('q') ?? '';
+/**
+ * Ô nhập nằm thẳng trong HTML máy chủ, ngoài Suspense: React dùng tiếp đúng ô đó. Để cả ô trong Suspense thì trình duyệt thay ô của
+ * máy chủ bằng ô khác lúc hydrate, cú chạm và chữ khách gõ đúng lúc thay bị mất, Enter không tìm gì.
+ */
+function SearchBox({ inputId }: { inputId: string }) {
   const router = useRouter();
-  // Ô này chỉ dựng ở trình duyệt rồi thay khung chờ: chữ khách đã kịp gõ vào khung chờ (máy chậm) không được mất, Enter ngay sau đó vẫn tìm đúng.
-  const [shell] = useState(() => findShellInput(inputId));
-  const [value, setValue] = useState(() => shell?.el.value || urlQuery);
+  const [value, setValue] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
-  useLayoutEffect(() => {
-    const input = inputRef.current;
-    if (!shell || !input) return;
-    // Đọc lại sau khi thay: lúc React còn đang dựng, khách vẫn gõ tiếp được vào khung chờ.
-    const typed = shell.el.value;
-    if (typed && typed !== input.value) {
-      input.value = typed;
-      setValue(typed);
-    }
-    if (!shell.focused) return;
-    input.focus();
-    const caret = shell.el.selectionStart ?? typed.length;
-    input.setSelectionRange(caret, caret);
-  }, [shell]);
-  // Điều hướng mềm đổi ?q= (gửi tìm kiếm, "Xóa tìm kiếm") thì ô nhập theo URL; không dùng effect để
-  // ô nhập không mất focus lúc khách vừa bấm gửi.
-  const [seenQuery, setSeenQuery] = useState(urlQuery);
-  if (seenQuery !== urlQuery) {
-    setSeenQuery(urlQuery);
-    setValue(urlQuery);
-  }
+  const urlRead = useRef(false);
+  // Lần đọc URL đầu tiên có thể đến sau khi khách đã gõ: chữ khách gõ thắng. Các lần sau (gửi tìm kiếm, "Xóa tìm kiếm") ô theo URL.
+  const syncUrl = useCallback((q: string) => {
+    const first = !urlRead.current;
+    urlRead.current = true;
+    setValue((v) => (first && v ? v : q));
+  }, []);
 
   const [combo, setCombo] = useState<ComboboxState>(COMBOBOX_CLOSED);
   const [recent, setRecent] = useState<string[]>([]);
   const formRef = useRef<HTMLFormElement>(null);
+  const openSuggest = useCallback(() => {
+    setRecent(readRecentSearches());
+    setCombo({ open: true, active: -1 });
+  }, []);
+  // Chữ gõ và tiêu điểm có từ trước hydrate không sinh sự kiện cho React: đọc lại từ ô một lần.
+  useLayoutEffect(() => {
+    const input = inputRef.current;
+    if (!input) return;
+    if (input.value) setValue(input.value);
+    if (document.activeElement === input) openSuggest();
+  }, [openSuggest]);
   const categoriesQ = useQuery({ ...categoriesQuery(coreHttp), staleTime: 60_000, retry: false, enabled: combo.open });
   const popular = usePopularSearches(combo.open);
   const suggest = useHeaderSuggest(value, combo.open);
@@ -118,7 +110,7 @@ function UrlSyncedSearch({ inputId }: { inputId: string }) {
     if (!o) return;
     setCombo(COMBOBOX_CLOSED);
     if (o.kind === 'category') {
-      router.push(browseHref({ ...EMPTY_SEARCH_STATE, ...(o.entry.kind === 'category' ? { category: o.entry.key } : { segment: o.entry.key }) }));
+      router.push(entryHref(o.entry));
     } else if (o.kind === 'product') {
       const href = `/san-pham/${encodeURIComponent(o.product.slug)}`;
       announcePdpNavigation(href);
@@ -129,7 +121,8 @@ function UrlSyncedSearch({ inputId }: { inputId: string }) {
   };
   const onSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    search(value);
+    // Đọc từ ô, không từ state: sửa chữ đúng lúc hydrate có thể không sinh sự kiện cho React, khách phải tìm được đúng chữ đang thấy.
+    search(inputRef.current?.value ?? value);
   };
 
   const meta = suggest.data;
@@ -150,10 +143,7 @@ function UrlSyncedSearch({ inputId }: { inputId: string }) {
         'aria-expanded': shown,
         ...(shown ? { 'aria-controls': HEADER_LISTBOX_ID } : {}),
         ...(active >= 0 ? { 'aria-activedescendant': headerOptionId(active) } : {}),
-        onFocus: () => {
-          setRecent(readRecentSearches());
-          setCombo({ open: true, active: -1 });
-        },
+        onFocus: openSuggest,
         onBlur: () => setCombo(COMBOBOX_CLOSED),
         onKeyDown: (e) => {
           // Đang gõ dấu bằng bộ gõ (IME): Enter/mũi tên thuộc về bộ gõ, không thuộc hộp gợi ý.
@@ -165,6 +155,9 @@ function UrlSyncedSearch({ inputId }: { inputId: string }) {
         },
       }}
     >
+      <Suspense fallback={null}>
+        <UrlQuery onQuery={syncUrl} />
+      </Suspense>
       {shown && (
         <HeaderSuggestPanel
           options={options}
@@ -182,7 +175,7 @@ function UrlSyncedSearch({ inputId }: { inputId: string }) {
 }
 
 function SearchFormShell({
-  inputId = INPUT_ID,
+  inputId,
   onSubmit,
   value,
   onChange,
@@ -192,16 +185,15 @@ function SearchFormShell({
   children,
 }: {
   /** Id của ô nhập; mặc định là ô ở thanh đầu. Chỗ dựng thêm một ô ở trang khác (404) truyền id riêng để một trang không có hai id trùng. */
-  inputId?: string;
-  onSubmit?: (e: FormEvent<HTMLFormElement>) => void;
-  value?: string;
-  onChange?: (v: string) => void;
-  inputRef?: Ref<HTMLInputElement>;
-  formRef?: Ref<HTMLFormElement>;
-  inputProps?: InputHTMLAttributes<HTMLInputElement>;
-  children?: ReactNode;
+  inputId: string;
+  onSubmit: (e: FormEvent<HTMLFormElement>) => void;
+  value: string;
+  onChange: (v: string) => void;
+  inputRef: Ref<HTMLInputElement>;
+  formRef: Ref<HTMLFormElement>;
+  inputProps: InputHTMLAttributes<HTMLInputElement>;
+  children: ReactNode;
 }) {
-  const controlled = value !== undefined && onChange !== undefined;
   return (
     <form ref={formRef} role="search" action={BROWSE_PATH} method="get" onSubmit={onSubmit} className="relative flex min-w-0 flex-1 items-center gap-2">
       <label htmlFor={inputId} className="sr-only">
@@ -212,7 +204,8 @@ function SearchFormShell({
         id={inputId}
         type="search"
         name="q"
-        {...(controlled ? { value, onChange: (e) => onChange(e.target.value) } : { defaultValue: '' })}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
         maxLength={SEARCH_MAX_LENGTH}
         placeholder="Tìm sản phẩm…"
         autoComplete="off"

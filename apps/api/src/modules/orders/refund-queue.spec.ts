@@ -101,6 +101,15 @@ describe('MONEY-1: tiền về muộn của đơn CTV lên hộ là khoản củ
     expect(createdRow()).toMatchObject({ userId: null, phone: '0912345678' });
   });
 
+  it('đơn khách đặt không đăng nhập: vẫn thuộc tài khoản của đơn, kèm SĐT đặt hàng để admin gọi; đơn có tài khoản thì không kèm SĐT', async () => {
+    const guest = setup();
+    await recordLatePaymentRefund(guest.ctx, regularOrder({ guestPhone: '0987654321' }) as never, { amount: 1_000, source: 'ADMIN', refKey: ADMIN_LATE_PAYMENT_REF });
+    expect(guest.createdRow()).toMatchObject({ userId: regularOrder().userId, phone: '0987654321' });
+    const member = setup();
+    await recordLatePaymentRefund(member.ctx, regularOrder() as never, { amount: 1_000, source: 'ADMIN', refKey: ADMIN_LATE_PAYMENT_REF });
+    expect(member.createdRow()).not.toHaveProperty('phone');
+  });
+
   it('admin ghi tay cũng của khách cuối, giữ ghi chú admin', async () => {
     const { ctx, createdRow } = setup();
     await recordLatePaymentRefund(ctx, assistedOrder() as never, { amount: 50_000, source: 'ADMIN', refKey: ADMIN_LATE_PAYMENT_REF, note: 'Mã GD FT1' });

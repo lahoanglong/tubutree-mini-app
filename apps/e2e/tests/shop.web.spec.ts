@@ -53,7 +53,8 @@ async function refetchStale(page: Page, api: MockApi, method: string, pattern: s
 
 function mockCatalog(api: MockApi) {
   api.get('/categories', [
-    { id: 'c-goi', parentId: null, name: 'Dầu gội', slug: 'dau-goi', image: null, sortOrder: 1, productCount: 4 },
+    // id và slug có thật trong prisma/seed.ts: trang /danh-muc/<slug> dựng ở máy chủ bằng DB e2e, slug bịa là 404.
+    { id: 'cat-personal', parentId: null, name: 'Dầu gội', slug: 'cham-soc-ca-nhan', image: null, sortOrder: 1, productCount: 4 },
     { id: 'c-xa', parentId: null, name: 'Xà phòng', slug: 'xa-phong', image: null, sortOrder: 2, productCount: 2 },
   ]);
   api.get('/brands', [{ brand: 'Tubu', count: 3 }, { brand: 'Mộc An', count: 2 }]);
@@ -91,17 +92,19 @@ test.describe('Web khách: danh mục /san-pham', () => {
     await expect(page.getByRole('button', { name: 'Dầu gội' })).toBeVisible();
     await expect(page.getByRole('group', { name: 'Sắp xếp' })).toHaveCount(0);
 
-    // Đổi URL làm Next dựng lại trang ở máy chủ với dữ liệu thật của DB e2e (không có danh mục c-goi), nên mỗi lần đổi đều kích tải lại qua mock.
+    // Đổi URL làm Next dựng lại trang ở máy chủ với dữ liệu thật của DB e2e (khác tên và món trong mock), nên mỗi lần đổi đều kích tải lại qua mock.
     const productCalls = () => api.callsTo('GET', '/products').length;
     await page.getByRole('button', { name: 'Dầu gội' }).click();
-    await expect(page).toHaveURL(/\/san-pham\?category=c-goi$/);
+    await expect(page).toHaveURL(/\/danh-muc\/cham-soc-ca-nhan$/);
     await refetchStale(page, api, 'GET', '/products', productCalls() + 1);
     await expect(page.getByRole('region', { name: 'Danh mục' })).toHaveCount(0);
     await expect(page.getByText('Sản phẩm 1')).toBeVisible();
 
     await page.getByRole('group', { name: 'Sắp xếp' }).getByRole('button', { name: /^Giá/ }).click();
-    await expect(page).toHaveURL(/category=c-goi&sort=price_asc/);
-    await refetchStale(page, api, 'GET', '/products', productCalls() + 1);
+    await expect(page).toHaveURL(/category=cat-personal&sort=price_asc/);
+    // Lọc trong cùng danh mục đổi URL tại chỗ, không dựng lại ở máy chủ: trình duyệt tự gọi API ngay, không cần kích tải lại.
+    const lastQuery = () => api.callsTo('GET', '/products').filter((c) => c.query.get('limit') !== '1').at(-1)!.query;
+    await expect.poll(() => lastQuery().get('sort')).toBe('price_asc');
 
     await page.getByRole('button', { name: 'Lọc', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: 'Bộ lọc' });
@@ -109,10 +112,10 @@ test.describe('Web khách: danh mục /san-pham', () => {
     await dialog.getByRole('button', { name: 'Từ 4★ trở lên' }).click();
     await dialog.getByRole('button', { name: 'Xem 5 sản phẩm' }).click();
     await expect(page).toHaveURL(/inStock=1&rating=4&sort=price_asc/);
-    await refetchStale(page, api, 'GET', '/products', productCalls() + 1);
+    await expect.poll(() => lastQuery().get('minRating')).toBe('4');
 
-    const last = api.callsTo('GET', '/products').at(-1)!.query;
-    expect(last.get('category')).toBe('c-goi');
+    const last = lastQuery();
+    expect(last.get('category')).toBe('cat-personal');
     expect(last.get('inStock')).toBe('true');
     expect(last.get('minRating')).toBe('4');
     expect(last.get('sort')).toBe('price_asc');
@@ -130,7 +133,7 @@ test.describe('Web khách: danh mục /san-pham', () => {
     await expect(side).toBeVisible();
     await expect(page.getByRole('button', { name: 'Lọc', exact: true })).toHaveCount(0);
     await side.getByRole('button', { name: /Dầu gội/ }).click();
-    await expect(page).toHaveURL(/category=c-goi/);
+    await expect(page).toHaveURL(/\/danh-muc\/cham-soc-ca-nhan$/);
     await side.getByRole('checkbox', { name: 'Chỉ hiện còn hàng' }).click();
     await expect(page).toHaveURL(/inStock=1/);
   });
@@ -233,7 +236,7 @@ function mockCustomer(api: MockApi) {
 }
 
 test.describe('Web khách: Trang chủ /', () => {
-  test('khách vãng lai: kệ Bán chạy và lưới Gợi ý cho bạn (không chip Thương hiệu), ô tìm sang /san-pham?focus=search, danh mục sang /san-pham?category=', async ({ page, api }) => {
+  test('khách vãng lai: kệ Bán chạy và lưới Gợi ý cho bạn (không chip Thương hiệu), ô tìm sang /san-pham?focus=search, danh mục sang /danh-muc/<slug>', async ({ page, api }) => {
     mockHome(api);
     await page.goto('/');
     await refetchStale(page, api, 'GET', '/products');
@@ -257,7 +260,7 @@ test.describe('Web khách: Trang chủ /', () => {
     expect(api.callsTo('GET', '/me/purchased-items')).toHaveLength(0);
 
     await page.getByRole('region', { name: 'Danh mục', exact: true }).getByRole('button', { name: 'Dầu gội' }).click();
-    await expect(page).toHaveURL(/\/san-pham\?category=c-goi$/);
+    await expect(page).toHaveURL(/\/danh-muc\/cham-soc-ca-nhan$/);
     await page.goBack();
     if (phone) {
       await page.getByRole('link', { name: 'Tìm sản phẩm', exact: true }).click();

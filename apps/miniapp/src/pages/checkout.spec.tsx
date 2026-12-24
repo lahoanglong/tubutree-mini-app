@@ -1425,6 +1425,22 @@ describe('CheckoutPage — tách đơn theo nơi giao (D4)', () => {
     expect(screen.queryByTestId('zone-delivery-notes')).toBeNull();
   });
 
+  it('kiện lẫn hàng tươi và món đặt trước: chỉ dòng đặt trước nói "Đặt trước · báo ngày sau"', async () => {
+    const shop = SPLIT_CART.items[1]!;
+    const lines = [
+      { ...shop, id: 'ci2', productName: 'Rau muống', foodLine: true },
+      { ...shop, id: 'ci3', variationId: 'v3', productName: 'Bánh phở', foodLine: true, preorderLine: true },
+    ];
+    mocks.getCart.mockResolvedValue({ ...SPLIT_CART, items: lines, subtotal: 400_000 });
+    mocks.checkoutQuote.mockResolvedValue({ ...SPLIT_QUOTE, shipments: [{ ...SPLIT_QUOTE.shipments[1]!, itemIds: ['ci2', 'ci3'] }] });
+    renderPage();
+    await screen.findByText('Bánh phở');
+    const note = screen.getByTestId('parcel-line-note');
+    expect(note).toHaveTextContent('Đặt trước · báo ngày sau');
+    expect(note.parentElement).toHaveTextContent('Bánh phở');
+    expect(screen.queryByText(/Mai giao/)).toBeNull();
+  });
+
   it('chuyển khoản bị máy chủ khoá: dòng bị vô hiệu kèm đúng lý do; đặt hàng gửi COD', async () => {
     renderPage();
     const bank = await screen.findByRole('radio', { name: /Chuyển khoản ngân hàng/ });
@@ -1814,6 +1830,16 @@ describe('CheckoutPage — không báo giá khi chưa có hàng (R5-BUYER-5)', (
     expect(await screen.findByText(viCopy.cart.emptyHeading)).toBeInTheDocument();
     await waitFor(() => expect(mocks.getAddresses).toHaveBeenCalled());
     expect(mocks.checkoutQuote).not.toHaveBeenCalled();
+  });
+
+  it('giỏ rỗng nhưng còn quà vòng quay, cờ event_wheel tắt: vẫn báo giá để đặt đơn nhận quà', async () => {
+    const gift = { claimId: 'c1', label: 'Ly tre', productName: 'Ly tre', imageUrl: null, expiresAt: '2027-01-05T00:00:00Z', freeshipThresholdVnd: 199_000, flatFee: 19_000, freeLine: 'a', moreLine: 'b' };
+    mocks.getCart.mockResolvedValue({ ...CART, items: [], itemCount: 0, subtotal: 0 });
+    mocks.coreGet.mockImplementation(async (url: string) => (url === '/event-wheel/cart-gift' ? { gift, suggestions: [] } : null));
+    renderPage();
+    await waitFor(() => expect(mocks.checkoutQuote).toHaveBeenCalled());
+    expect(screen.queryByText(viCopy.cart.emptyHeading)).toBeNull();
+    mocks.coreGet.mockReset();
   });
 
   it('địa chỉ về trước giỏ: chưa báo giá cho tới khi giỏ tải xong và có hàng', async () => {
@@ -4319,7 +4345,7 @@ describe('CheckoutPage — ô nhận hành trình đơn qua Zalo (wave tubu-mss-
     renderPage();
     const body = await placeOrderClick();
     expect(screen.queryByRole('checkbox', { name: /Nhận hành trình đơn hàng qua Zalo/ })).toBeNull();
-    expect(mocks.coreGet).not.toHaveBeenCalled();
+    expect(mocks.coreGet).not.toHaveBeenCalledWith('/config/order-zalo');
     expect('orderZaloConsent' in body).toBe(false);
   });
 

@@ -52,6 +52,7 @@ import {
 import type { ReturnsFilter } from './_tabs/returns-tab';
 import { readUrlState, queueSort, writeUrlState, NO_ORDERS_URL_EXTRAS } from './admin-url-state';
 
+const B2bInquiriesTab = lazyTab(() => import('@/components/admin/b2b-inquiries-tab').then((m) => m.B2bInquiriesTab));
 const DealerClaimsTab = lazyTab(() => import('@/components/admin/dealer-claims-tab').then((m) => m.DealerClaimsTab));
 const DealerAccountsTab = lazyTab(() => import('@/components/admin/dealer-accounts-tab').then((m) => m.DealerAccountsTab));
 const DealerPriceHistoryTab = lazyTab(() => import('@/components/admin/dealer-price-history-tab').then((m) => m.DealerPriceHistoryTab));
@@ -113,6 +114,7 @@ const AcademyTab = lazyTab(() => import('./_tabs/group-content').then((m) => m.A
 const TAB_VIEWS: Record<Exclude<Tab, 'inbox'>, { preload: () => Promise<unknown> }> = {
   dashboard: DashboardTab,
   dealers: DealersTab,
+  b2bInquiries: B2bInquiriesTab,
   dealerClaims: DealerClaimsTab,
   dealerAccounts: DealerAccountsTab,
   dealerPrices: DealerPriceHistoryTab,
@@ -259,19 +261,23 @@ export default function AdminPage() {
     setTab(t);
     if (anchor) window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}#${anchor}`);
   };
+  // Ba hàng đợi dưới đây bỏ `orderSeed` cũ: bộ lọc ngày hay ô tìm của lần mở trước mà còn thì danh sách thiếu đơn so với số trên thẻ.
   const openRecyclingQueue = () => {
+    setOrderSeed(null);
     setOrdersRecycling('attention');
     setOrdersPancake('');
     setTabState('orders');
     writeUrlState('orders', 'attention');
   };
   const openPancakeQueue = () => {
+    setOrderSeed(null);
     setOrdersRecycling('');
     setOrdersPancake('attention');
     setTabState('orders');
     writeUrlState('orders', '', 'attention');
   };
   const openUnsyncedQueue = () => {
+    setOrderSeed(null);
     setOrdersRecycling('');
     setOrdersPancake('unsynced');
     setTabState('orders');
@@ -401,6 +407,7 @@ export default function AdminPage() {
       merchantToSettle: 'merchantFulfilment',
       merchantPayoutsPending: 'merchantFulfilment',
       dealerApplications: 'dealers',
+      b2bInquiries: 'b2bInquiries',
       dealerClaims: 'dealerClaims',
       dealerClaimsToPay: 'dealerClaims',
       dealerCreditReported: 'dealerAccounts',
@@ -474,6 +481,7 @@ export default function AdminPage() {
           {active === 'inbox' && <OpsInboxTab onOpen={openInbox} onOpenStat={openStat} onOpenHealth={() => setTab('opsHealth')} onOpenQuick={openQuick} isAdmin={isAdmin} />}
           {active === 'dashboard' && <DashboardTab onSelectTab={setTab} onOpenRecyclingQueue={openRecyclingQueue} onOpenPancakeQueue={openPancakeQueue} onOpenOrder={openOrderByCode} />}
           {active === 'dealers' && <DealersTab />}
+          {active === 'b2bInquiries' && <B2bInquiriesTab />}
           {active === 'dealerClaims' && <DealerClaimsTab canReview={isAdmin} />}
           {active === 'dealerAccounts' && <DealerAccountsTab isAdmin={isAdmin} />}
           {active === 'dealerPrices' && <DealerPriceHistoryTab />}

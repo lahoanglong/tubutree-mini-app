@@ -37,8 +37,19 @@ describe('khoá cờ ở /admin đều có dòng system_configs trên DB thật'
     expect(flagKeys.filter((k) => !isWritable(k))).toEqual([]);
   });
 
-  it('hai khoá vòng quay được migration đặt giá trị false', () => {
-    for (const key of ['event_wheel.enabled', 'event_quests.enabled']) {
+  it('chống tự mời đơn thứ hai: migration đặt cờ TẮT và trần tháng 0 (không giới hạn tới khi chủ chọn số)', () => {
+    expect(migrationSql).toMatch(/\('referral\.order2_guard_enabled',\s*'false'::jsonb/);
+    expect(migrationSql).toMatch(/\('referral\.order2_monthly_cap',\s*'0'::jsonb/);
+  });
+
+  it('cờ lối vào vòng quay: có công tắc ở /admin, dòng seed TẮT và luật chỉ nhận boolean', () => {
+    expect(flagKeys).toContain('event_wheel.entry_enabled');
+    expect(SYSTEM_CONFIGS.find((c) => c.key === 'event_wheel.entry_enabled')).toMatchObject({ value: false, createOnly: true });
+    expect(hasAdminConfigRule('event_wheel.entry_enabled')).toBe(true);
+  });
+
+  it('các khoá vòng quay được migration đặt giá trị false', () => {
+    for (const key of ['event_wheel.enabled', 'event_quests.enabled', 'event_wheel.entry_enabled']) {
       expect(migrationSql).toMatch(new RegExp(`\\('${key.replace('.', '\\.')}',\\s*'false'::jsonb`));
     }
   });

@@ -37,6 +37,11 @@ vi.mock('@/lib/shop-client', async (importOriginal) => ({
   fetchOrdersPage: async () => ({ data: [], meta: { page: 1, limit: 20, total: 0 } }),
 }));
 
+vi.mock('@/lib/shell-pathname', () => ({ useShellPathname: () => '/tai-khoan' }));
+
+import { QueryClient } from '@tanstack/react-query';
+import { publicConfigQuery } from '@tubutree/app-core/queries/config';
+import { AccountShell } from '@/components/account/account-shell';
 import AccountPage from './page';
 import { ApiError } from '@/lib/client-api';
 
@@ -63,6 +68,7 @@ const headings2 = (c: HTMLElement) => Array.from(c.querySelectorAll('h2')).map((
 
 beforeEach(() => {
   mocks.auth.user = { id: 'u1', fullName: 'Nguyễn An', avatarUrl: null, role: 'CUSTOMER', referralCode: 'AN1', pointsBalance: 0, pointsConvertedBalance: 0, walletBalance: 0 };
+  mocks.auth.status = 'authenticated';
   mocks.auth.logout.mockReset();
   mocks.routes = defaults();
   mocks.calls = [];
@@ -108,6 +114,62 @@ describe('hub /tai-khoan như Mini App (điện thoại)', () => {
     expect(row.querySelectorAll('a.tubu-press').length).toBe(5);
     expect(row.querySelector('.grid-cols-4')!.children).toHaveLength(4);
     expect(row.querySelector('.grid-cols-5')).toBeNull();
+  });
+
+  describe('dòng vòng quay (cờ event_wheel.entry_enabled)', () => {
+    const wheelLinks = (c: HTMLElement) => [...c.querySelectorAll<HTMLAnchorElement>('a[href^="/quay-qua"]')];
+    beforeEach(() => {
+      mocks.routes['/event-wheel/active'] = () => ({ slug: 'noel' });
+      mocks.routes['/event-wheel/gifts'] = () => ({ gifts: [] });
+    });
+
+    it('cờ bật, sự kiện mở: dòng CUỐI thẻ danh sách, chỉ dưới md (từ md mục nằm ở cột trái)', async () => {
+      mocks.routes['/config/public'] = () => ({ eventWheelEntryEnabled: true });
+      const c = await mount();
+      const [row] = wheelLinks(c);
+      expect(row!.getAttribute('href')).toBe('/quay-qua?src=tai-khoan');
+      const li = row!.closest('li')!;
+      expect(li.className).toContain('md:hidden');
+      expect(li.parentElement!.lastElementChild).toBe(li);
+      expect(li.parentElement!.querySelector('a[href="/tai-khoan/cai-dat"]')).not.toBeNull();
+    });
+
+    it('cờ tắt: không có dòng, không gọi API vòng quay', async () => {
+      mocks.routes['/config/public'] = () => ({ eventWheelEnabled: true });
+      const c = await mount();
+      expect(wheelLinks(c)).toHaveLength(0);
+      expect(mocks.calls.filter((p) => p.startsWith('/event-wheel/'))).toEqual([]);
+    });
+
+    it('trang thật có cả cột trái: hai nơi hiện dùng chung một lượt gọi API', async () => {
+      mocks.routes['/config/public'] = () => ({ eventWheelEntryEnabled: true });
+      const r = render(<AccountShell><AccountPage /></AccountShell>);
+      mounted.push(r);
+      await flush(8);
+      expect(wheelLinks(r.container)).toHaveLength(2);
+      expect(mocks.calls.filter((p) => p.startsWith('/event-wheel/')).sort()).toEqual(['/event-wheel/active', '/event-wheel/gifts']);
+    });
+
+    it('khách chưa đăng nhập, cấu hình đã có sẵn trong bộ nhớ đệm: không hỏi API vòng quay cho màn mời đăng nhập', async () => {
+      mocks.auth.status = 'idle';
+      const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      qc.setQueryData(publicConfigQuery({} as never).queryKey, { eventWheelEntryEnabled: true } as never);
+      const r = render(<AccountPage />, qc);
+      mounted.push(r);
+      await flush(8);
+      expect(mocks.calls.filter((p) => p.startsWith('/event-wheel/'))).toEqual([]);
+    });
+
+    it('API lỗi: không để lại dòng trống trong thẻ', async () => {
+      mocks.routes['/config/public'] = () => ({ eventWheelEntryEnabled: true });
+      mocks.routes['/event-wheel/gifts'] = () => {
+        throw new ApiError('Lỗi', 500);
+      };
+      const c = await mount();
+      expect(wheelLinks(c)).toHaveLength(0);
+      const list = link(c, '/tai-khoan/cai-dat')!.closest('ul')!;
+      expect([...list.children].every((li) => (li.textContent ?? '') !== '')).toBe(true);
+    });
   });
 
   it('khối "Đơn hàng của tôi" ẩn ở điện thoại (Mini App không có)', async () => {

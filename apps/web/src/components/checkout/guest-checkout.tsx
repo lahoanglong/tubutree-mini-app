@@ -2,6 +2,7 @@
 
 import { trackMeta, type MetaLine } from '@/lib/meta-track';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { AlertTriangle, Zap } from 'lucide-react';
@@ -26,13 +27,16 @@ import { usePublicConfig } from '@/lib/use-public-config';
 import { StickyActionBar } from '@/components/sticky-action-bar';
 import { miniRadio, miniRadioGutter, mini } from '@/components/order-mobile/mobile-ui';
 import { trackWebEvent } from '@/lib/analytics';
+import { trackScanOrder } from '@/lib/scan-funnel';
 import { ApiError } from '@/lib/client-api';
+import { isOutcomeUnknown } from '@/lib/checkout-waste';
 import { actionErrorText } from '@/lib/error-text';
 import { formatVnd } from '@/lib/format-vnd';
 import { ui, uiBar } from '@/lib/guest-ui';
 import { loginHref } from '@/lib/return-to';
 import { createOrderKeyRing } from '@/lib/order-key-ring';
 import { useGuestCartProducts } from '@/lib/guest-cart/products';
+import { trackReminderOrder } from '@/lib/guest-cart/reminder';
 import { clearGuestCart } from '@/lib/guest-cart/store';
 import { useGuestCartLines } from '@/lib/guest-cart/use-guest-cart';
 import { guestCartView } from '@/lib/guest-cart/view';
@@ -43,6 +47,15 @@ import { guestCopy } from '@/lib/guest-checkout/copy';
 import { clearGuestDraft, readGuestDraft, saveGuestDraft } from '@/lib/guest-checkout/draft';
 import { guestBankHref, guestTrackHref, newTrackingKey, rememberGuestOrder, savedGuestOrderKey } from '@/lib/guest-checkout/keys';
 import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
+import { isFlowerProductSlug, validateFlowerOrder, type FlowerOrderInput } from '@tubutree/app-core/flower-zone';
+import { serverNow } from '@tubutree/app-core/server-clock';
+import { FLOWER_DRAFT_KEY, readFlowerDraft } from '@/components/flower/flower-draft';
+
+// Ô giao hoa chỉ hiện khi giỏ có hoa: tải riêng như trang thanh toán của tài khoản.
+const FlowerOrderFields = dynamic(() => import('@/components/flower/flower-order-fields').then((m) => m.FlowerOrderFields), {
+  ssr: false,
+  loading: () => <div aria-hidden="true" className="h-52" />,
+});
 
 const NAME_MAX = 120;
 const STREET_MAX = 255;
@@ -102,6 +115,7 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
   const [note, setNote] = useState(draft.note);
   const [payment, setPayment] = useState<Pay>('COD');
   const [gift, setGift] = useState<string | null | undefined>(undefined);
+  const [flowerInput, setFlowerInput] = useState<FlowerOrderInput>(readFlowerDraft);
   const [touched, setTouched] = useState<Partial<Record<Field, boolean>>>({});
   const [attempted, setAttempted] = useState(false);
   const [focusTick, setFocusTick] = useState(0);
@@ -110,6 +124,9 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
   const openedAt = useRef(Date.now());
   const keyRing = useRef(createOrderKeyRing());
   const trackingKeys = useRef(new Map<string, string>());
+  // Lần đặt mất phản hồi: đơn có thể đã tạo. Khách đổi lựa chọn rồi bấm lại là thân mới, khoá mới, tức đơn thứ hai: báo một lần trước khi gửi.
+  const unknownChoice = useRef<string | null>(null);
+  const [maybePlaced, setMaybePlaced] = useState(false);
   const ids = { name: useId(), phone: useId(), street: useId(), note: useId(), pay: useId() };
 
   const started = useRef(false);
@@ -165,6 +182,11 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
     placeholderData: (prev) => prev,
   });
   const quote = settledInput !== null ? quoteQ.data : undefined;
+  // Có báo giá thì theo máy chủ (gian hàng thật của dòng); chưa có (khách chưa nhập đủ địa chỉ) thì theo slug để ô hoa không nhảy vào giữa chừng.
+  const hasFlower =
+    publicConfig.flowerZoneEnabled === true &&
+    (quote ? quote.items.some((it) => it.flowerLine === true) : view.rows.some((r) => r.state === 'ok' && isFlowerProductSlug(r.slug)));
+  const flowerReady = () => !hasFlower || validateFlowerOrder(flowerInput, new Date(serverNow())).ok;
   // Giỏ khách chưa đăng nhập không có giá: InitiateCheckout chờ báo giá đầu tiên để gửi tổng thật thay vì 0.
   const metaStarted = useRef(false);
   const quoteTotal = typeof quote?.total === 'number' ? quote.total : null;
@@ -186,7 +208,7 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
   }, [payment, blocked.COD, blocked.BANK_TRANSFER]);
 
   const place = useMutation({
-    mutationFn: async (vars: { body: Omit<GuestPlaceBody, 'trackingKey' | 'fillMs' | 'website'>; idem: string; trackingKey: string }) => {
+    mutationFn: async (vars: { body: Omit<GuestPlaceBody, 'trackingKey' | 'fillMs' | 'website'>; choice: string; idem: string; trackingKey: string }) => {
       const res = await guestPlaceOrder(
         { ...vars.body, trackingKey: vars.trackingKey, website: trapRef.current?.value ?? '', fillMs: Date.now() - openedAt.current },
         vars.idem,
@@ -198,14 +220,24 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
       const key = res.keyAccepted ? trackingKey : (savedGuestOrderKey(res.code) ?? trackingKey);
       rememberGuestOrder(res.codes.length > 0 ? res.codes : [res.code], key);
       placed.current = true;
+      trackScanOrder();
       clearContentTouch();
       clearGuestDraft();
+      // Nháp hoa mang tên, SĐT người nhận: đặt xong thì xoá khỏi máy.
+      try {
+        window.sessionStorage.removeItem(FLOWER_DRAFT_KEY);
+      } catch {
+        /* trình duyệt chặn: không có gì để xoá */
+      }
       keyRing.current.reset();
       trackingKeys.current.clear();
       clearGuestCart();
+      trackReminderOrder();
       router.replace(res.paymentMethod === 'BANK_TRANSFER' ? guestBankHref(res.code, key) : guestTrackHref(res.code, key));
     },
-    onError: (e) => {
+    onError: (e, vars) => {
+      if (isOutcomeUnknown(e)) unknownChoice.current ??= vars.choice;
+      else if (!(e instanceof ApiError && [408, 429].includes(e.status))) unknownChoice.current = null;
       if (e instanceof ApiError && e.code === 'TOTAL_CHANGED') void quoteQ.refetch();
     },
   });
@@ -214,7 +246,8 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
   // (điện thoại) hay header dính không che ô đang được báo lỗi (WCAG 2.2 2.4.11).
   useEffect(() => {
     if (focusTick === 0) return;
-    const target = formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
+    // Khung giờ giao hoa là nhóm nút chọn, không mang aria-invalid: vào nút còn chọn được đầu tiên.
+    const target = formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"], .fz-slots[aria-describedby] input:enabled');
     target?.focus({ preventScroll: true });
     target?.scrollIntoView?.({ block: 'center' });
   }, [focusTick]);
@@ -222,7 +255,7 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
   const onPlace = () => {
     if (place.isPending || place.isSuccess) return;
     setAttempted(true);
-    if (!formValid || !address) {
+    if (!formValid || !address || !flowerReady()) {
       setFocusTick((n) => n + 1);
       return;
     }
@@ -233,22 +266,32 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
       paymentMethod: payment,
       expectedTotal: quote.total,
       ...(note.trim() ? { note: note.trim() } : {}),
+      ...(hasFlower ? { flower: flowerInput } : {}),
       ...(gift !== undefined ? { giftVariationId: gift } : {}),
       ...(zaloChecked !== undefined ? { orderZaloConsent: zaloChecked } : {}),
       ...guestReferralFields(getStorefrontContext()),
       ...contentSourceField(),
     };
+    // Tổng tiền do máy chủ tính lại, không phải khách đổi ý.
+    const choice = JSON.stringify({ ...body, expectedTotal: undefined });
+    if (unknownChoice.current !== null && unknownChoice.current !== choice) {
+      unknownChoice.current = null;
+      place.reset();
+      setMaybePlaced(true);
+      return;
+    }
+    setMaybePlaced(false);
     const idem = keyRing.current.keyFor(body);
     let trackingKey = trackingKeys.current.get(idem);
     if (!trackingKey) {
       trackingKey = newTrackingKey();
       trackingKeys.current.set(idem, trackingKey);
     }
-    place.mutate({ body, idem, trackingKey });
+    place.mutate({ body, choice, idem, trackingKey });
   };
 
   const items: CheckoutLineView[] = quote
-    ? quote.items.map((it) => ({ ...it, variationName: it.variationName ?? '' }))
+    ? quote.items.map((it) => ({ ...it, variationName: it.variationName ?? '', fulfiller: quote.shipments?.find((s) => s.itemIds.includes(it.id))?.fulfiller }))
     : view.rows
         .filter((r) => r.state === 'ok')
         .map((r) => ({
@@ -277,9 +320,11 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
     ? placeError instanceof ApiError && placeError.code === 'TOTAL_CHANGED'
       ? fillCopy('checkout.priceUpdated', { price: quote ? formatVnd(quote.total) : '' })
       : actionErrorText(placeError)
-    : null;
+    : maybePlaced
+      ? guestCopy('maybePlaced')
+      : null;
   const loginHint = placeError instanceof ApiError && !!placeError.code && LOGIN_HINT_CODES.has(placeError.code);
-  const hint = !formValid && attempted
+  const hint = attempted && (!formValid || !flowerReady())
     ? guestCopy('fixForm')
     : formValid && quoteQ.isError && !recalculating
       ? guestCopy('quoteFailed')
@@ -454,6 +499,14 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
               })}
             </div>
           </section>
+
+          {hasFlower && (
+            <section data-flower-fields className={BAND}>
+              <div className="fz-root fz-embedded">
+                <FlowerOrderFields mode="checkout" initial={flowerInput} onInput={setFlowerInput} showErrors={attempted} disabled={busy} />
+              </div>
+            </section>
+          )}
         </div>
 
         <div className={`mt-2 h-fit p-4 md:mt-3 ${ui.card} ${mini.band} lg:sticky lg:top-[calc(var(--header-h)+1rem)] lg:self-start`}>

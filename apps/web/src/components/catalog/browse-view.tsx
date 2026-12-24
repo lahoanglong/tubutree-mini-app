@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
@@ -32,9 +32,10 @@ import { refillFirstOn } from '@tubutree/app-core/refill/refill-api';
 import { subscribePct } from '@tubutree/app-core/commerce/pdp-info';
 import { clearRecentSearches, pushRecentSearch, readRecentSearches, RECENT_SEARCHES_CHANGED_EVENT } from '@/lib/recent-searches';
 import {
-  BROWSE_PATH, CLEAR_SEARCH_PATCH, EMPTY_SEARCH_STATE, PAGE_LIMIT, activeFilterChips, activeFilterCount, browseHref, isBrowseHub, isBrowseRoot,
-  isKeywordOnly, toCatalogQuery, withListMode, type FilterDraft, type SearchState, type TitleScope,
+  BROWSE_PATH, CLEAR_SEARCH_PATCH, EMPTY_SEARCH_STATE, PAGE_LIMIT, activeFilterChips, activeFilterCount, browseUrl, isBrowseHub, isBrowseRoot,
+  isKeywordOnly, serializeSearchState, toCatalogQuery, withListMode, type FilterDraft, type SearchState, type TitleScope,
 } from '@/lib/search-state';
+import { categoryPath, type CategoryRef } from '@/lib/category-path';
 import { useBrowseState } from '@/lib/use-browse-state';
 import { usePressLock } from '@/lib/use-press-lock';
 import { usePopularSearches, useSuggest } from '@/lib/use-suggest';
@@ -92,6 +93,10 @@ export interface BrowseViewProps {
   bestSellers?: BestSellersPage;
   /** Lối vào trang Tiết kiệm với Refill do server quyết định (xem `BrowseHubProps.refillEntry`); có thì gốc Danh mục mang link này ở mọi khổ màn hình. */
   refillEntry?: RefillEntryLink | null;
+  /** Danh mục của trang `/danh-muc/<slug>`; vắng khi màn mở ở `/san-pham`. */
+  category?: CategoryRef | null;
+  /** Khối giới thiệu cuối trang danh mục (dựng ở máy chủ): chỉ hiện khi danh sách đúng là danh mục đó, chưa lọc. */
+  about?: ReactNode;
 }
 
 const uniqueById = (list: ProductCardData[]) => {
@@ -140,9 +145,17 @@ function SubscriptionStrip() {
   );
 }
 
-export default function BrowseView({ initial = null, brands: initialBrands, categories: initialCategories, bestSellers, refillEntry }: BrowseViewProps) {
+export default function BrowseView({ initial = null, brands: initialBrands, categories: initialCategories, bestSellers, refillEntry, category, about }: BrowseViewProps) {
   const router = useRouter();
-  const { state, urlKey, focusSearch, page, update, consumeFocus } = useBrowseState();
+  const categoriesQ = useQuery({
+    ...categoriesQuery(coreHttp),
+    staleTime: 60_000,
+    retry: false,
+    ...(initialCategories ? { initialData: initialCategories } : {}),
+  });
+  const categoryTree = categoriesQ.data;
+  const slugOf = useCallback((id: string) => findCategory(categoryTree, id)?.slug, [categoryTree]);
+  const { state, urlKey, focusSearch, page, update, consumeFocus } = useBrowseState({ categories: categoryTree, category });
   const inputRef = useRef<HTMLInputElement>(null);
   // Từ md (máy tính bảng, máy tính) không có hub: trang đệm thưa với một nút "Xem tất cả" rộng cả khung không giúp gì khi có chỗ cho cột lọc và lưới. Gốc
   // /san-pham ở đó là danh sách "tất cả" (bộ lọc + lưới), còn HTML dựng sẵn (ISR) và lượt hydrate đầu vẫn là hub (`useMediaQuery` trả false), nên hub chỉ bị `md:hidden` che.
@@ -204,12 +217,6 @@ export default function BrowseView({ initial = null, brands: initialBrands, cate
   const brandsQ = useQuery({ ...brandsQuery(coreHttp), staleTime: 60_000, ...(initialBrands ? { initialData: initialBrands } : {}) });
   // "Công dụng" / "Mùi hương" còn sản phẩm: chưa có (API cũ, đang tải) thì Bộ lọc không mời hai nhóm.
   const facetsQ = useQuery({ ...productFacetsQuery(coreHttp), staleTime: 60_000 });
-  const categoriesQ = useQuery({
-    ...categoriesQuery(coreHttp),
-    staleTime: 60_000,
-    retry: false,
-    ...(initialCategories ? { initialData: initialCategories } : {}),
-  });
   const entries = categoryEntries(categoriesQ.data);
   // Chỉ gợi ý khi khách đang gõ: vào thẳng /san-pham?q=… (link, Back) không được bắn request gợi ý.
   const suggest = useSuggest(editing ? draft : '');
@@ -244,8 +251,8 @@ export default function BrowseView({ initial = null, brands: initialBrands, cate
   const lastPageOfTotal = firstPage && firstPage.meta.total > 0 ? Math.ceil(firstPage.meta.total / PAGE_LIMIT) : 0;
   const pastLastPage = !seeded && page > 1 && !!firstPage && firstPage.data.length === 0 && lastPageOfTotal > 0 && lastPageOfTotal < page;
   useEffect(() => {
-    if (pastLastPage) router.replace(pagedHref(state, lastPageOfTotal, new URLSearchParams(window.location.search)), { scroll: false });
-  }, [pastLastPage, lastPageOfTotal, router, state]);
+    if (pastLastPage) router.replace(pagedHref(state, lastPageOfTotal, new URLSearchParams(window.location.search), slugOf), { scroll: false });
+  }, [pastLastPage, lastPageOfTotal, router, state, slugOf]);
   const rawList = uniqueById(products.data?.pages.flatMap((pg) => pg.data) ?? []);
   // Kệ "Mua xoay vòng" chỉ hiển thị sản phẩm do kho Tubu thực hiện (hỗ trợ Đặt định kỳ trên PDP), ẩn hàng đối tác tự gửi (MERCHANT/UNAVAILABLE).
   const list =
@@ -302,7 +309,7 @@ export default function BrowseView({ initial = null, brands: initialBrands, cate
   /** Mở MỚI từ hub: PUSH, để Back về hub (trong danh sách mọi thay đổi là replace). */
   const openFromHub = (patch: Partial<SearchState>) => {
     stopEditing();
-    router.push(browseHref({ ...EMPTY_SEARCH_STATE, ...patch }));
+    router.push(browseUrl(serializeSearchState({ ...EMPTY_SEARCH_STATE, ...patch }), slugOf));
   };
   const commit = (term: string) => {
     const t = term.trim();
@@ -385,7 +392,7 @@ export default function BrowseView({ initial = null, brands: initialBrands, cate
     ...(hubState
       ? []
       : nodes.length > 0
-        ? nodes.map((n, i) => ({ label: n.name, href: i < nodes.length - 1 ? `${BROWSE_PATH}?category=${encodeURIComponent(n.id)}` : undefined }))
+        ? nodes.map((n, i) => ({ label: n.name, href: i < nodes.length - 1 ? categoryPath(n) : undefined }))
         : [{ label: h1Text }]),
   ];
   const lastPageMeta = products.data?.pages.at(-1)?.meta;
@@ -671,6 +678,7 @@ export default function BrowseView({ initial = null, brands: initialBrands, cate
                     lastPage={lastPageMeta?.page ?? page}
                     totalPages={totalPages}
                     hasNext={products.hasNextPage}
+                    slugOf={slugOf}
                   />
                 </>
               )}
@@ -694,6 +702,7 @@ export default function BrowseView({ initial = null, brands: initialBrands, cate
                 <RecentlyViewedRail />
               </>
             )}
+            {category && page === 1 && urlKey === new URLSearchParams({ category: category.id }).toString() && about}
           </>
         )}
       </ListingLayout>

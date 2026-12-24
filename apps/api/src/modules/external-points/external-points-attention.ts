@@ -46,11 +46,13 @@ export const stalePendingWhere = (now: Date): Prisma.ExternalPointsClaimWhereInp
   ],
 });
 
-type Db = Pick<PrismaService, 'externalPointsClaim' | 'externalClaimAttempt'>;
+type Db = Pick<PrismaService, 'externalPointsClaim' | 'externalClaimAttempt' | 'externalPhotoClaim'>;
 
 export type ExternalPointsAttentionParts = {
   /** Claim chờ duyệt (state REVIEW). */
   review: number;
+  /** Ảnh đơn khách gửi, chờ nhân viên xem (R52). */
+  photos: number;
   /** Lần gửi mã chưa ghép được đơn. */
   attempts: number;
   /** Claim đã cộng mà đơn hoàn một phần. */
@@ -62,14 +64,15 @@ export type ExternalPointsAttentionParts = {
 };
 
 /**
- * Các phần của việc "Cần xử lý" của điểm đơn ngoài app, cùng điều kiện với hai danh sách admin: claim REVIEW, lần gửi mã UNMATCHED chưa xử lý đã
+ * Các phần của việc "Cần xử lý" của điểm đơn ngoài app, cùng điều kiện với các danh sách admin: claim REVIEW, ảnh đơn REVIEW, lần gửi mã UNMATCHED chưa xử lý đã
  * hết 3 ngày tự ghép (hoặc đã thấy đơn nhưng nguồn lạ), claim đã cộng mà đơn hoàn một phần (cờ reviewReason), claim đã cộng mà đơn đã đóng
  * (huỷ, hoàn, xoá) vì lẽ ra phải đã đảo, và claim PENDING không đường tới hạn.
  */
 export async function externalPointsAttentionParts(db: Db, now: Date): Promise<ExternalPointsAttentionParts> {
   const stale = new Date(now.getTime() - UNMATCHED_RETRY_DAYS_FOR_ATTENTION * 864e5);
-  const [review, attempts, partial, closed, stuck] = await Promise.all([
+  const [review, photos, attempts, partial, closed, stuck] = await Promise.all([
     db.externalPointsClaim.count({ where: reviewQueueWhere }),
+    db.externalPhotoClaim.count({ where: { state: 'REVIEW' } }),
     db.externalClaimAttempt.count({ where: { result: 'UNMATCHED', resolvedAt: null, OR: [{ externalOrderId: { not: null } }, { createdAt: { lt: stale } }] } }),
     db.externalPointsClaim.count({ where: partialRefundWhere }),
     db.externalPointsClaim.count({ where: closedCreditedWhere }),
@@ -77,5 +80,5 @@ export async function externalPointsAttentionParts(db: Db, now: Date): Promise<E
     // đơn hoàn một phần chưa ai duyệt hoặc thiếu mốc cộng.
     db.externalPointsClaim.count({ where: stalePendingWhere(now) }),
   ]);
-  return { review, attempts, partial, closed, stale: stuck };
+  return { review, photos, attempts, partial, closed, stale: stuck };
 }

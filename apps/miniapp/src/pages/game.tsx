@@ -263,7 +263,7 @@ export default function GamePage() {
           </div>}
           <div id="game-wheel" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-stack-sm)' }}>
             <LuckyWheelCard
-              cost={profile?.spinCostPoints ?? 10_000}
+              cost={profile?.spinCostPoints ?? 10_000} bonusSpins={profile?.bonusSpins}
               points={wheelPoints}
               onEarnPoints={() => navigate('/loyalty')}
               onSpin={handleSpin}

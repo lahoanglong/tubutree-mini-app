@@ -9,9 +9,10 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { parseIdempotencyKey } from './idempotency-key';
+import { partnerTransferDeadline, transferPartnersOf } from './partner-transfer';
 import { flowerMatchesPlaced, resolveFlowerShipment, withoutFlower } from './flower-checkout';
 import { assertZoneHcmOnly, loadZoneHcmPolicy, zoneHcmHintOf } from './zone-delivery-rules';
-import { zoneCutoffOf } from '../catalog/zone-storefronts';
+import { zoneCutoffOf, zoneDaysOffOf } from '../catalog/zone-storefronts';
 import { Prisma } from '@prisma/client';
 import {
   GIFT_WRAP_ENABLED_KEY,
@@ -29,6 +30,7 @@ import {
   foodDeliveryFor,
 } from '@tubutree/shared-types';
 import { ORDER_PLACE_TRANSACTION_OPTIONS, PrismaService } from '../../prisma/prisma.service';
+import { orderFirstTouchColumns } from '../../common/attribution';
 import { generateUniqueOrderCode } from '../../common/order-code';
 import { safeErrorText } from '../../common/prisma-log-safe';
 import { warnThrottled } from '../../common/warn-throttled';
@@ -481,8 +483,9 @@ export class CheckoutService {
     // Quà tặng dùng thử 0đ theo mốc (cờ commerce.gift_trial_enabled): cùng hàm với giỏ, xét trên đúng phần hàng đang đặt.
     const giftTrial = (await this.giftTrial?.summaryFor(userId, cart.items)) ?? null;
     const blockedPaymentMethods: Record<string, string> = {};
+    const transferPartners = await transferPartnersOf(computed.shipments, { config: this.config, prisma: this.prisma });
     for (const method of QUOTED_PAYMENT_METHODS) {
-      const reason = paymentMethodBlockReason(computed.shipments, method);
+      const reason = paymentMethodBlockReason(computed.shipments, method, transferPartners);
       if (reason) blockedPaymentMethods[method] = reason;
     }
     return {
@@ -649,6 +652,8 @@ export class CheckoutService {
       guest ? guest.ipHash : buyerIpHash,
     );
     if (!guest) referrerUserId = await this.withoutSelfDealReferrer(referrerUserId, [address.phone, user.phone]);
+    // Tính một lần cho cả lần đặt: mọi kiện của đơn tách mang cùng nguồn và cùng giờ chạm.
+    const firstTouch = orderFirstTouchColumns(user, dto.firstTouch);
     // Đơn chỉ có quà phải do khách đặt đích danh: giỏ vừa thành đơn ở lần bấm trước không được sinh thêm một đơn quà.
     if (cart.items.length === 0 && !(eventGift && dto.eventGiftClaimId === eventGift.claimId)) {
       const recent = await this.recentlyPlacedOrder(userId, dto);
@@ -666,9 +671,13 @@ export class CheckoutService {
       flowerStorefrontId: async () => (await this.prisma.storefront.findFirst({ where: { slug: FLOWER_STOREFRONT_SLUG }, select: { id: true } }))?.id ?? null,
     });
 
-    // Đơn có Thực phẩm Chợ Deli: máy chủ tính ngày giao D+1 theo giờ chốt (mặc định 21:00) và ghi vào kiện có hàng thực phẩm (`shippingAddress.food`, không thêm cột).
-    const foodDelivery = cart.items.some((l) => l.foodLine) ? foodDeliveryFor(new Date(), this.config ? await zoneCutoffOf(this.config) : null) : null;
-    const foodLineIds = new Set(cart.items.filter((l) => l.foodLine).map((l) => l.id));
+    // Đơn có Thực phẩm Chợ Deli: máy chủ tính ngày giao D+1 theo giờ chốt (mặc định 21:00), nhảy qua ngày nghỉ của khu, và ghi vào kiện có hàng thực phẩm (`shippingAddress.food`, không thêm cột).
+    // Món đặt trước (Mua hộ) không theo giờ chốt: kiện chỉ có món này không ghi ngày giao, kiện lẫn thì ngày là của hàng thường.
+    const foodLineIds = new Set(cart.items.filter((l) => l.foodLine && !l.preorderLine).map((l) => l.id));
+    const foodDelivery =
+      foodLineIds.size > 0
+        ? foodDeliveryFor(new Date(), this.config ? await zoneCutoffOf(this.config) : null, this.config ? (await zoneDaysOffOf(this.config)).food : null)
+        : null;
 
     // Mã "mỗi khách N lần" mà một người mở nhiều tài khoản cùng SĐT/địa chỉ (tubu-w125): chế độ report ghi báo cáo, block từ chối kèm lời nhắn bỏ mã.
     // Khách vãng lai không dùng được mã giảm giá nên không qua bước này.
@@ -704,7 +713,8 @@ export class CheckoutService {
     if (guest && paymentMethod === 'COD' && computed.total > guest.codMax) {
       throw new BadRequestException({ statusCode: 400, error: 'Bad Request', code: GUEST_COD_OVER_MAX, message: guestCodOverMaxMessage(guest.codMax) });
     }
-    const blocked = paymentMethodBlockReason(computed.shipments, paymentMethod);
+    const transferPartners = await transferPartnersOf(computed.shipments, { config: this.config, prisma: this.prisma });
+    const blocked = paymentMethodBlockReason(computed.shipments, paymentMethod, transferPartners);
     if (blocked) {
       throw new BadRequestException({ statusCode: 400, error: 'Bad Request', code: PAYMENT_METHOD_NOT_ALLOWED, message: blocked });
     }
@@ -750,7 +760,13 @@ export class CheckoutService {
     // Đơn trả trước có suất Giờ vàng chỉ giữ hàng ngắn (mặc định 15 phút) thay vì 24 giờ: bỏ không trả thì cron trả tồn + suất cho khách
     // khác. Áp cho MỌI đơn của lần đặt (tách theo nơi giao vẫn thanh toán cùng nhau). Đọc ngoài tx như windowDays.
     const holdMinutes = status === 'PENDING_PAYMENT' && cart.items.some((l) => l.flashSaleItemId) ? await readFlashHoldMinutes(this.config) : 0;
-    const paymentHoldUntil = holdMinutes > 0 ? new Date(Date.now() + holdMinutes * 60_000) : null;
+    // Đơn đối tác chuyển khoản trước: hạn trả sớm hơn khung giao. Cột này cũng là dấu nhận ra loại đơn đó (orders/partner-prepaid.ts).
+    const partnerDeadline =
+      status === 'PENDING_PAYMENT' && transferPartners.size > 0 && flower
+        ? partnerTransferDeadline(flower.value, new Date(), await readPendingPaymentTtlHours(this.config ?? DEFAULT_TTL_CONFIG))
+        : null;
+    const holds = [holdMinutes > 0 ? Date.now() + holdMinutes * 60_000 : null, partnerDeadline?.getTime() ?? null].filter((t) => t !== null);
+    const paymentHoldUntil = holds.length > 0 ? new Date(Math.min(...holds)) : null;
 
     // Cổng vào Giờ vàng (flash-admission.ts): hết suất thì trả như DB trả (PRICE_CHANGED), đông quá thì 503 "thử lại", đều TRƯỚC khi
     // mở giao dịch giữ một kết nối pool. Lần gửi lại cùng Idempotency-Key đã trả đơn cũ từ đầu hàm nên không tốn vé.
@@ -864,6 +880,7 @@ export class CheckoutService {
                 storefrontId: storefront?.id ?? null,
                 contentSourceType: contentSource?.type ?? null,
                 contentSourceId: contentSource?.id ?? null,
+                ...firstTouch,
                 fulfiller: shipment.fulfiller.kind === 'MERCHANT' ? 'MERCHANT' : 'TUBU',
                 fulfillerStorefrontId: shipment.fulfiller.storefrontId,
                 merchantCommissionPct: shipment.commissionPct,
@@ -1089,8 +1106,8 @@ export class CheckoutService {
               pointsUsed: order.pointsUsed,
               pointsUsedConverted: order.pointsUsedConverted,
               orderSource,
-              firstTouchSource: user.firstTouchSource ?? null,
-              firstTouchCampaign: user.firstTouchCampaign ?? null,
+              firstTouchSource: firstTouch.firstTouchSource,
+              firstTouchCampaign: firstTouch.firstTouchCampaign,
             },
           });
           if (paid) {
@@ -1149,6 +1166,8 @@ export class CheckoutService {
     for (const [i, order] of orders.entries()) {
       const shipment = computed.shipments[i]!;
       if (shipment.fulfiller.kind === 'MERCHANT') {
+        // Chưa nhận tiền thì chưa báo gian hàng: OrderStatusService.markPaid báo khi tiền về.
+        if (order.status === 'PENDING_PAYMENT') continue;
         // Đơn đối tác tự giao không đi Pancake: báo chủ gian hàng vào xử lý ở /merchant.
         // Chủ đọc lại SAU khi ghi đơn: admin đổi chủ được lúc gian hàng chưa có đơn, nên chủ lúc tính giá có thể đã cũ.
         const ownerId = await merchantOrderRecipient(this.prisma, shipment.fulfiller.storefrontId, shipment.fulfiller.ownerUserId);
@@ -1291,7 +1310,11 @@ export class CheckoutService {
     const address = await this.prisma.address.findUnique({ where: { id: dto.addressId } });
     if (!address) return false;
     // Kiện hoa lưu thêm khoá `flower` trong shippingAddress: so địa chỉ không kèm nó, rồi so riêng phần hoa với `dto.flower` (người nhận/ngày/khung khác là yêu cầu khác).
-    if (!flowerMatchesPlaced(existing.shippingAddress, dto.flower)) return false;
+    // Đơn tách kiện: `existing` là đơn đầu nhóm, thường là kiện Tubu không mang phần hoa, nên so trên mọi đơn của nhóm.
+    const parcels = existing.checkoutGroup
+      ? await this.prisma.order.findMany({ where: { checkoutGroup: existing.checkoutGroup, userId: existing.userId }, select: { shippingAddress: true } })
+      : [existing];
+    if (!parcels.every((o) => flowerMatchesPlaced(o.shippingAddress, dto.flower))) return false;
     const placedAddress = withoutFlower(existing.shippingAddress);
     if (stableStringify(this.addressSnapshot(address)) === stableStringify(placedAddress)) return true;
     const placedProvince = (existing.shippingAddress as { provinceCode?: unknown } | null)?.provinceCode;

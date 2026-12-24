@@ -2,10 +2,14 @@ import { Baby, Coffee, Droplets, Flower2, HeartHandshake, LayoutGrid, Recycle, S
 import type { CategoryDTO } from '@tubutree/app-core/api/catalog';
 import { categoryIconKey, type CategoryIconKey } from '@tubutree/app-core/browse/category-icons';
 import { browseText } from './browse-text';
+import { categoryPath } from './category-path';
+import { EMPTY_SEARCH_STATE, browseHref } from './search-state';
 
 export interface CategoryEntry {
   kind: 'category' | 'segment';
   key: string;
+  /** Slug danh mục (địa chỉ `/danh-muc/<slug>`); phân khúc không có. */
+  slug?: string;
   label: string;
   icon: LucideIcon;
   /** Ảnh danh mục do quản trị đặt; có thì ô lưới vẽ ảnh thay icon. */
@@ -51,5 +55,9 @@ export function categoryEntries(categories: CategoryDTO[] | undefined): Category
   if (!all.some((c) => typeof c.productCount === 'number')) return SEGMENT_ENTRIES;
   const real = all.filter((c) => typeof c.productCount !== 'number' || c.productCount > 0);
   if (real.length === 0) return SEGMENT_ENTRIES;
-  return real.map((c) => ({ kind: 'category', key: c.id, label: c.name, icon: iconFor(c.slug), image: c.image }));
+  return real.map((c) => ({ kind: 'category', key: c.id, slug: c.slug, label: c.name, icon: iconFor(c.slug), image: c.image }));
 }
+
+/** Địa chỉ mở từ một ô danh mục hoặc phân khúc. */
+export const entryHref = (e: CategoryEntry): string =>
+  e.kind === 'category' ? categoryPath({ id: e.key, slug: e.slug }) : browseHref({ ...EMPTY_SEARCH_STATE, segment: e.key });

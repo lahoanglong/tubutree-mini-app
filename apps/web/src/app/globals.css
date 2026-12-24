@@ -174,6 +174,20 @@ html {
   }
 }
 
+/* Thông báo nổi (toast) neo trên chrome đáy, không bao giờ nằm dưới nó: có thanh đáy 5 tab (60px + vùng an toàn) thì cách lên 12px;
+   có thanh hành động dính thì theo chiều cao đã đo (--sticky-bar-h); không có gì thì cách mép 24px + vùng an toàn. Từ md trở lên không có chrome đáy. */
+.toast-dock {
+  bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px));
+}
+@media (max-width: 767.98px) {
+  body:has([data-bottom-nav]) .toast-dock {
+    bottom: calc(60px + 12px + env(safe-area-inset-bottom, 0px));
+  }
+  body.has-sticky-bar .toast-dock {
+    bottom: calc(var(--sticky-bar-h) + 12px);
+  }
+}
+
 /* Thanh đáy điện thoại nhường chỗ cho thanh hành động dính của trang (giá/tổng + nút mua). */
 body.has-sticky-bar [data-bottom-nav] {
   display: none;

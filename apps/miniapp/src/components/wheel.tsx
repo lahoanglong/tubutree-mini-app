@@ -11,12 +11,15 @@ const SPIN_MS = 3600;
 
 export function WheelOfFortune({
   cost,
+  bonusSpins = 0,
   points = null,
   onEarnPoints,
   onSpin,
   onResult,
 }: {
   cost: number;
+  /** Lượt quay tặng (thưởng giới thiệu): còn thì quay không trừ Điểm Xanh và không bị chặn vì thiếu điểm. */
+  bonusSpins?: number;
   /** Điểm Xanh dùng được; thiếu thì thay nút quay bằng số dư và lối "Cách kiếm Điểm Xanh". null = chưa biết, vẫn cho quay. */
   points?: number | null;
   onEarnPoints?: () => void;
@@ -56,7 +59,7 @@ export function WheelOfFortune({
     }
   };
 
-  const short = points != null && points < cost && !!onEarnPoints;
+  const short = bonusSpins <= 0 && points != null && points < cost && !!onEarnPoints;
 
   return (
     <div className="tubu-nums" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 16 }}>
@@ -171,7 +174,7 @@ export function WheelOfFortune({
         onPress={() => void handleSpin()}
         style={{ minWidth: 200 }}
       >
-        {spinning ? 'Đang quay…' : `Quay ngay (${formatNumber(cost)} Điểm Xanh)`}
+        {spinning ? 'Đang quay…' : bonusSpins > 0 ? `Quay miễn phí (còn ${bonusSpins} lượt tặng)` : `Quay ngay (${formatNumber(cost)} Điểm Xanh)`}
       </Button>
       )}
     </div>

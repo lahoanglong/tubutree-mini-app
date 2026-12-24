@@ -40,7 +40,7 @@ describe('ArticlesService.linkSuggestions (real Postgres)', () => {
     moduleRef = await Test.createTestingModule({ imports: [PrismaModule] }).compile();
     await moduleRef.init();
     prisma = moduleRef.get(PrismaService);
-    svc = new ArticlesService(prisma as never, new CatalogService(prisma));
+    svc = new ArticlesService(prisma as never, new CatalogService(prisma), { isEnabled: async () => false } as never);
     await clean();
     const on = await prisma.articleTopic.create({ data: { slug: 'als-bat', name: 'Quắn tròn', intro: 'i', isActive: true } });
     const off = await prisma.articleTopic.create({ data: { slug: 'als-tat', name: 'Loằng ngoằng', intro: 'i', isActive: false } });

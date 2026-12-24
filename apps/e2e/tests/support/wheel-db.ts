@@ -102,6 +102,27 @@ export async function setPrizeWeights(w: { gift: number; points: number }): Prom
   });
 }
 
+/** Đổi ngày hoặc trạng thái sự kiện giữa lượt, như admin đóng vòng quay. */
+export async function setWheelEvent(data: { endsAt?: Date; isActive?: boolean }): Promise<void> {
+  await withDb((db) => db.seasonalEvent.update({ where: { slug: WHEEL_SLUG }, data }));
+}
+
+/** Tắt/bật cờ giữa lượt; API còn giữ giá trị cũ tới khi cache cấu hình hết hạn. */
+export async function setWheelFlag(on: boolean): Promise<void> {
+  await withDb((db) => db.systemConfig.update({ where: { key: 'event_wheel.enabled' }, data: { value: on } }));
+}
+
+/** Đặt lại hai quà đã trúng của một khách: `live` còn 5 ngày, `lapsed` đã quá hạn. */
+export async function seedLateGifts(userId: string): Promise<{ live: string; lapsed: string }> {
+  const ids = { live: 'wheel-late-live', lapsed: 'wheel-late-lapsed' };
+  const row = (id: string, expiresAt: Date) => ({ id, spinId: `spin-${id}`, userId, eventId: 'wheel-ev', prizeId: 'wheel-prize-gift', variationId: 'wheel-v-gift', label: 'Ly tre E2E', phoneHash: id, expiresAt });
+  await withDb(async (db) => {
+    await db.seasonalEventGiftClaim.deleteMany({ where: { id: { in: Object.values(ids) } } });
+    await db.seasonalEventGiftClaim.createMany({ data: [row(ids.live, new Date(Date.now() + 5 * 864e5)), row(ids.lapsed, new Date(Date.now() - 60_000))] });
+  });
+  return ids;
+}
+
 export async function readDb(fn: (db: Prisma) => Promise<any>): Promise<any> {
   return withDb(fn);
 }

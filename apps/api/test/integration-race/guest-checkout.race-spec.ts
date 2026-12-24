@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { Test, type TestingModule } from '@nestjs/testing';
-import { BadRequestException, ConflictException, ForbiddenException, HttpException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, HttpException, NotFoundException, ValidationPipe } from '@nestjs/common';
+import { FLOWER_STOREFRONT_SLUG, FLOWER_ZONE_FLAG } from '@tubutree/shared-types';
 import { JwtService } from '@nestjs/jwt';
 import type { ConfigService } from '@nestjs/config';
 import { PrismaModule } from '../../src/prisma/prisma.module';
@@ -8,6 +9,7 @@ import { PrismaService } from '../../src/prisma/prisma.service';
 import { SystemConfigService } from '../../src/modules/system-config/system-config.service';
 import { AnalyticsEventsService } from '../../src/modules/analytics/analytics-events.service';
 import { CartService } from '../../src/modules/cart/cart.service';
+import { ZONE_HCM_EXCLUDED_WARDS_KEY } from '../../src/modules/catalog/zone-storefronts';
 import { CheckoutService } from '../../src/modules/checkout/checkout.service';
 import { CouponsService } from '../../src/modules/coupons/coupons.service';
 import { PricingService } from '../../src/modules/pricing/pricing.service';
@@ -40,7 +42,7 @@ import {
   GUEST_DAILY_IP_CAP_KEY,
   WEB_GUEST_CHECKOUT_ENABLED_KEY,
 } from '../../src/modules/checkout/guest/guest-checkout.config';
-import type { GuestLookupDto, GuestPlaceOrderDto } from '../../src/modules/checkout/guest/dto/guest-checkout.dto';
+import { GuestPlaceOrderDto, type GuestLookupDto } from '../../src/modules/checkout/guest/dto/guest-checkout.dto';
 import type { Env } from '../../src/config/env.validation';
 import { MssOrderEventRecorder } from '../../src/modules/integrations/mss/mss-order-event.recorder';
 import type { MssFlagsService } from '../../src/modules/integrations/mss/mss-flags';
@@ -350,6 +352,137 @@ describe('Đặt hàng không đăng nhập trên web (real Postgres)', () => {
       expect(await prisma.order.count({ where: { guestPhone: phone } })).toBe(0);
       const ok = await guest.placeOrder(meta, placeDto(lines, phone, { paymentMethod: 'BANK_TRANSFER' }), idem());
       expect(ok).toMatchObject({ paymentMethod: 'BANK_TRANSFER', status: 'PENDING_PAYMENT', keyAccepted: true });
+    });
+  });
+
+  describe('nguồn chạm đầu trên đơn vãng lai', () => {
+    const at = new Date(Date.now() - 24 * 3600_000).toISOString();
+    it.each<[string, unknown, { source: string | null; campaign: string | null; at: Date | null }]>([
+      ['có nguồn', { source: 'shopee', campaign: 'noel', at }, { source: 'shopee', campaign: 'noel', at: new Date(at) }],
+      ['không có nguồn', undefined, { source: null, campaign: null, at: null }],
+      ['nguồn bẩn', { source: "x'; DROP TABLE orders; --", campaign: { a: 1 }, at: 'hôm qua' }, { source: null, campaign: null, at: null }],
+      ['nguồn chứa byte NUL', { source: 'fb\u0000' }, { source: null, campaign: null, at: null }],
+    ])('%s: đơn vẫn đặt được, cột ghi đúng', async (_n, firstTouch, want) => {
+      const v = (await product(120_000)).variationId;
+      const phone = uniquePhone();
+      const placed = await guest.placeOrder({ deviceId: device(), ip: ip() }, placeDto([{ variationId: v, quantity: 1 }], phone, { firstTouch }), idem());
+      const o = await prisma.order.findUniqueOrThrow({ where: { code: placed.code } });
+      expect({ source: o.firstTouchSource, campaign: o.firstTouchCampaign, at: o.firstTouchAt }).toEqual(want);
+    });
+  });
+
+  describe('đơn hoa La Vie Est Belle của khách vãng lai', () => {
+    const pipe = new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true });
+    /** Qua đúng cửa kiểm của API (trường lạ là 400) rồi mới vào service, như một lời gọi thật. */
+    const send = async (meta: { deviceId: string; ip: string }, body: object, key: string) =>
+      guest.placeOrder(meta, (await pipe.transform(body, { type: 'body', metatype: GuestPlaceOrderDto })) as GuestPlaceOrderDto, key);
+    const day = (offset: number) => new Date(Date.now() + 7 * 3_600_000 + offset * 86_400_000).toISOString().slice(0, 10);
+    const FLOWER = {
+      cardMessage: 'Chúc mừng sinh nhật mẹ', recipientName: 'Lan', recipientPhone: '0912345678', deliveryDate: day(2), deliverySlot: '10:00-12:00', photoBeforeDelivery: true, hideSender: false,
+    };
+    const hcm = (phone: string) => ({ ...addressOf(phone), province: 'TP. Ho Chi Minh', provinceCode: '84_VN79', ward: 'Phuong Ben Nghe', wardCode: '84_VN79_IT' });
+    let storefrontId = '';
+    const zoneRestores: (() => Promise<void>)[] = [];
+
+    beforeAll(async () => {
+      const owner = await createRealUser(prisma, { role: 'DEALER' });
+      storefrontId = (
+        await prisma.storefront.create({
+          data: { type: 'MERCHANT', slug: FLOWER_STOREFRONT_SLUG, title: 'La Vie Est Belle', ownerUserId: owner.id, isPublished: true, publishedAt: new Date(), shippingFee: 30_000 },
+        })
+      ).id;
+      zoneRestores.push(await pinConfig(prisma, FLOWER_ZONE_FLAG, true));
+      // Chưa có danh sách phường loại thì hàng rào TP.HCM đóng mọi đơn hoa (zone-delivery-rules).
+      zoneRestores.push(await pinConfig(prisma, ZONE_HCM_EXCLUDED_WARDS_KEY, ['84_VN7926740']));
+    });
+    afterAll(async () => {
+      for (const restore of zoneRestores) await restore();
+      // Đơn đã trỏ tới gian hàng nên không xoá: trả lại slug cho spec khác.
+      if (storefrontId) await prisma.storefront.update({ where: { id: storefrontId }, data: { slug: `it-hoa-${randCode(8).toLowerCase()}` } });
+    });
+
+    async function bouquet() {
+      const p = await product(350_000);
+      await prisma.product.update({ where: { id: p.productId }, data: { fulfilment: 'MERCHANT', storefrontId, approvalStatus: 'APPROVED', approvedAt: new Date() } });
+      return p.variationId;
+    }
+    const flowerOrders = (phone: string) => prisma.order.findMany({ where: { guestPhone: phone, fulfillerStorefrontId: storefrontId }, orderBy: { createdAt: 'asc' } });
+    const flowerOf = (o: { shippingAddress: unknown }) => (o.shippingAddress as { flower?: unknown }).flower;
+
+    it('COD dưới trần: đặt được, đơn lưu đủ người nhận, ngày, khung giờ; gửi lại cùng Idempotency-Key trả đơn cũ', async () => {
+      const lines = [{ variationId: await bouquet(), quantity: 1 }];
+      const phone = uniquePhone();
+      const meta = { deviceId: device(), ip: ip() };
+      const body = { ...placeDto(lines, phone), address: hcm(phone), flower: FLOWER };
+      const key = idem();
+      const first = await send(meta, body, key);
+      expect(first).toMatchObject({ paymentMethod: 'COD', status: 'CONFIRMED', total: 380_000 });
+      expect((await send(meta, body, key)).code).toBe(first.code);
+
+      const orders = await flowerOrders(phone);
+      expect(orders).toHaveLength(1);
+      expect(flowerOf(orders[0]!)).toMatchObject({
+        recipient: { name: 'Lan', phone: '0912345678' },
+        delivery: { date: FLOWER.deliveryDate, slot: '10:00-12:00' },
+      });
+    });
+
+    it('báo giá đánh dấu dòng hoa theo gian hàng thật, dòng khác không có khoá', async () => {
+      const phone = uniquePhone();
+      const flowerId = await bouquet();
+      const goodsId = (await product(60_000)).variationId;
+      const lines = [flowerId, goodsId].map((variationId) => ({ variationId, quantity: 1 }));
+      const q = (await guest.quote({ deviceId: device(), ip: ip() }, { lines, address: hcm(phone) })) as { items: { variationId: string; flowerLine?: boolean }[] };
+      expect(q.items.find((i) => i.variationId === flowerId)!.flowerLine).toBe(true);
+      expect('flowerLine' in q.items.find((i) => i.variationId === goodsId)!).toBe(false);
+    });
+
+    it('gửi chồng cùng Idempotency-Key: đúng một đơn hoa', async () => {
+      const lines = [{ variationId: await bouquet(), quantity: 1 }];
+      const phone = uniquePhone();
+      const meta = { deviceId: device(), ip: ip() };
+      const body = { ...placeDto(lines, phone), address: hcm(phone), flower: FLOWER };
+      const key = idem();
+      const [a, b] = await Promise.all([send(meta, body, key), send(meta, body, key)]);
+      expect(a.code).toBe(b.code);
+      expect(await flowerOrders(phone)).toHaveLength(1);
+    });
+
+    // Chỉ hoa, và hoa đi cùng hàng Tubu (đơn tách hai kiện, phần hoa có thể không nằm ở đơn chính).
+    it.each([false, true])('tab thứ hai (khoá khác), kèm hàng Tubu = %s: cùng người nhận hoa thì trả đơn cũ, khác người nhận thì là đơn mới', async (mixed) => {
+      const lines = [{ variationId: await bouquet(), quantity: 1 }];
+      if (mixed) lines.push({ variationId: (await product(60_000)).variationId, quantity: 1 });
+      const phone = uniquePhone();
+      const meta = { deviceId: device(), ip: ip() };
+      const body = (flower: object) => ({ ...placeDto(lines, phone), address: hcm(phone), flower });
+      const first = await send(meta, body(FLOWER), idem());
+      expect((await send(meta, body(FLOWER), idem())).code).toBe(first.code);
+      expect(await flowerOrders(phone)).toHaveLength(1);
+
+      const other = await send(meta, body({ ...FLOWER, recipientName: 'Mai', recipientPhone: '0987654321' }), idem());
+      expect(other.code).not.toBe(first.code);
+      const names = (await flowerOrders(phone)).map((o) => (flowerOf(o) as { recipient: { name: string } }).recipient.name);
+      expect(names).toEqual(['Lan', 'Mai']);
+    });
+
+    it('đơn hoa kèm hàng Tubu, cùng Idempotency-Key nhưng khác người nhận hoa: báo khác thông tin, không trả đơn của người nhận cũ', async () => {
+      const lines = [await bouquet(), (await product(60_000)).variationId].map((variationId) => ({ variationId, quantity: 1 }));
+      const phone = uniquePhone();
+      const meta = { deviceId: device(), ip: ip() };
+      const key = idem();
+      await send(meta, { ...placeDto(lines, phone), address: hcm(phone), flower: FLOWER }, key);
+      await expect(send(meta, { ...placeDto(lines, phone), address: hcm(phone), flower: { ...FLOWER, recipientName: 'Mai' } }, key)).rejects.toThrow('thông tin khác');
+      expect(await flowerOrders(phone)).toHaveLength(1);
+    });
+
+    it('thiếu thông tin giao hoa, hoặc gửi thông tin hoa cho giỏ không có hoa: 400, không ghi đơn', async () => {
+      const phone = uniquePhone();
+      const meta = { deviceId: device(), ip: ip() };
+      const flowers = [{ variationId: await bouquet(), quantity: 1 }];
+      await expect(send(meta, { ...placeDto(flowers, phone), address: hcm(phone) }, idem())).rejects.toThrow('Đơn hoa cần tên');
+      const goods = [{ variationId: (await product(120_000)).variationId, quantity: 1 }];
+      await expect(send(meta, { ...placeDto(goods, phone), address: hcm(phone), flower: FLOWER }, idem())).rejects.toThrow('chỉ dùng cho đơn có hoa');
+      expect(await prisma.order.count({ where: { guestPhone: phone } })).toBe(0);
     });
   });
 

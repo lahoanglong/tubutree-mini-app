@@ -68,6 +68,14 @@ describe('Nhiệm vụ chia sẻ thẻ trúng (Mini App)', () => {
     expect(m.notify).not.toHaveBeenCalled();
   });
 
+  it('máy chủ đòi nối Zalo: báo trang quay tải lại để hiện nút nối Zalo, không báo lỗi trần', async () => {
+    m.post.mockRejectedValue(Object.assign(new Error('Bạn đăng nhập bằng Zalo để quay nhé.'), { response: { status: 400, data: { code: 'NEED_ZALO' } } }));
+    render(<EventQuestsPanel slug="christmas-2026" onTickets={m.tickets} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Chia sẻ' }));
+    await waitFor(() => expect(m.tickets).toHaveBeenCalledTimes(1));
+    expect(m.notify).not.toHaveBeenCalled();
+  });
+
   it('lỗi chia sẻ khác: báo lỗi và không nhận lượt', async () => {
     m.shareWeb.mockRejectedValue(new Error('hỏng'));
     render(<EventQuestsPanel slug="christmas-2026" onTickets={m.tickets} />);

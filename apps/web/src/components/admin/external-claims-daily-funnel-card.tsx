@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import type { ExternalClaimDailyFunnelDay, ScanFunnelStep } from '@tubutree/shared-types';
+import type { ExternalClaimDailyFunnelDay, ScanFunnelStep, ScanShopStep } from '@tubutree/shared-types';
 import { getExternalClaimDailyFunnel } from '@/lib/admin-client';
 import { groupThousands } from '@/lib/external-claims';
 import { LoadError, ScrollRegion } from './ui';
@@ -27,6 +27,13 @@ export const TOP_STEPS: readonly { key: ScanFunnelStep; label: string }[] = [
   { key: 'camera', label: 'Bật camera' },
   { key: 'manual', label: 'Gõ tay' },
   { key: 'decoded', label: 'Đọc được mã' },
+];
+
+/** Phần mua tiếp sau khi quét (kệ bán chạy cho khách chưa đăng nhập), cùng cách đếm phiên với phần trên. */
+const SHOP_STEPS: readonly { key: ScanShopStep; label: string }[] = [
+  { key: 'shelf', label: 'Thấy kệ hàng' },
+  { key: 'add', label: 'Thêm giỏ từ kệ' },
+  { key: 'order', label: 'Đặt đơn' },
 ];
 
 /** Máy chủ bản cũ chưa trả `top` (web và API lên lệch nhau vài phút): coi là 0. */
@@ -84,11 +91,12 @@ function DailyBody() {
   }
   const days = [...q.data.days].reverse();
   const hasTop = days.some((d) => TOP_STEPS.some((s) => topOf(d, s.key) > 0));
+  const hasShop = days.some((d) => d.shop !== undefined);
   const reasons = Array.from(new Set(days.flatMap((d) => Object.keys(d.errors)))).sort();
   return (
     <div className="space-y-2 border-t border-stone-200 p-3">
       <ScrollRegion label="Phễu tích điểm theo ngày">
-        <table className={`w-full ${hasTop ? 'min-w-[920px]' : 'min-w-[640px]'} text-left text-xs text-stone-800`}>
+        <table className={`w-full ${hasShop ? 'min-w-[1200px]' : hasTop ? 'min-w-[920px]' : 'min-w-[640px]'} text-left text-xs text-stone-800`}>
           <thead className="text-stone-600">
             <tr>
               <th scope="col" className="py-1 pr-2 font-medium">Ngày</th>
@@ -99,7 +107,8 @@ function DailyBody() {
               <th scope="col" className="px-2 py-1 text-right font-medium">Lỗi</th>
               <th scope="col" className="px-2 py-1 text-right font-medium">Ảnh đơn gửi</th>
               <th scope="col" className="px-2 py-1 text-right font-medium">Ảnh duyệt</th>
-              <th scope="col" className="py-1 pl-2 text-right font-medium">Ảnh từ chối</th>
+              <th scope="col" className={`py-1 pl-2 text-right font-medium ${hasShop ? 'pr-2' : ''}`}>Ảnh từ chối</th>
+              {hasShop && SHOP_STEPS.map((s) => <th key={s.key} scope="col" data-shop-col={s.key} className="px-2 py-1 text-right font-medium">{s.label}</th>)}
             </tr>
           </thead>
           <tbody>
@@ -113,7 +122,8 @@ function DailyBody() {
                 <td className="px-2 py-1 text-right">{n(errorTotal(d))}</td>
                 <td className="px-2 py-1 text-right">{n(d.photoSubmitted)}</td>
                 <td className="px-2 py-1 text-right">{n(d.photoApproved)}</td>
-                <td className="py-1 pl-2 text-right">{n(d.photoRejected)}</td>
+                <td className={`py-1 pl-2 text-right ${hasShop ? 'pr-2' : ''}`}>{n(d.photoRejected)}</td>
+                {hasShop && SHOP_STEPS.map((s) => <td key={s.key} className="px-2 py-1 text-right">{n(d.shop?.[s.key] ?? 0)}</td>)}
               </tr>
             ))}
           </tbody>

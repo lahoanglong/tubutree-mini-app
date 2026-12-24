@@ -60,7 +60,7 @@ const cartOf = (items: object[]) => {
 const VN = (hh: string, mm = '00') => new Date(`2026-12-12T${hh}:${mm}:00+07:00`);
 const state = (over: Partial<CheckoutState>): CheckoutState => ({ key: 'zones', name: 'zones', ready: () => undefined, ...over });
 
-async function open(page: Page, api: MockApi, width: 360 | 768, opts: { now: Date; items?: object[]; shipments?: ReturnType<typeof shipment>[]; flowerOpen?: boolean; routes?: (api: MockApi) => void }): Promise<void> {
+async function open(page: Page, api: MockApi, width: 360 | 768, opts: { now: Date; items?: object[]; shipments?: ReturnType<typeof shipment>[]; flowerOpen?: boolean; daysOff?: object; routes?: (api: MockApi) => void }): Promise<void> {
   const items = opts.items ?? [TUBU_LINE, FOOD_LINE, FLOWER_LINE];
   const shipments = opts.shipments ?? THREE_SHIPMENTS;
   await mockWorld(api, page, 'web', state({ world: (w) => { w.cart = cartOf(items) as never; w.quote = quoteOf(shipments) as never; w.walletBalance = 1_000_000; } }), Promise.resolve());
@@ -69,6 +69,7 @@ async function open(page: Page, api: MockApi, width: 360 | 768, opts: { now: Dat
     flowerZoneEnabled: opts.flowerOpen ?? true,
     zoneCards: [{ key: 'food', slug: 'cho-deli' }],
     foodZone: { partner: 'CHODELI', badge: 'Giao bởi Chợ Deli' },
+    ...(opts.daysOff ? { zoneDaysOff: opts.daysOff } : {}),
   }));
   opts.routes?.(api);
   await page.clock.setFixedTime(opts.now);
@@ -119,6 +120,35 @@ for (const width of [360, 768] as const) {
       await expect(vis(page, 'parcel-head').first()).toBeVisible();
       await expect.poll(async () => (await heads(page)).some((t) => /Giao ngày 14\/12/.test(t))).toBe(true);
       expect((await heads(page)).some((t) => /Mai giao/.test(t))).toBe(false);
+    });
+
+    test('hai khu nghỉ ngày 13/12: Thực phẩm đặt trước giờ chốt ghi "Giao ngày 14/12"; hoa chọn 13/12 thì khoá khung giờ và không đặt được', async ({ page, api }) => {
+      let placed = 0;
+      const off = { dates: ['2026-12-13'], weekdays: [] };
+      await open(page, api, width, {
+        now: VN('10'),
+        daysOff: { food: off, flower: off },
+        routes: (a) => {
+          a.post('/checkout/place-order', () => {
+            placed += 1;
+            return reply(200, {});
+          });
+        },
+      });
+      await expect.poll(async () => (await heads(page)).some((t) => /Giao ngày 14\/12/.test(t))).toBe(true);
+      expect((await heads(page)).some((t) => /Mai giao/.test(t))).toBe(false);
+      await page.getByLabel(/^Ví Tubu/).check();
+      await page.getByLabel('Tên người nhận hoa').fill('Lan');
+      await page.getByLabel('Số điện thoại người nhận').fill('0912345678');
+      await page.getByLabel('Ngày giao').fill('2026-12-13');
+      for (const s of ['08:00 – 10:00', '18:00 – 20:00']) await expect(page.getByLabel(s)).toBeDisabled();
+      await expect(page.getByText('Ngày 13/12 nghỉ giao hoa. Bạn chọn ngày khác nhé.')).toHaveCount(1);
+      await page.getByRole('button', { name: /^Đặt hàng/ }).click();
+      await expect(page.getByText('Ngày 13/12 nghỉ giao hoa. Bạn chọn ngày khác nhé.')).toHaveCount(1);
+      expect(placed).toBe(0);
+      await page.getByLabel('Ngày giao').fill('2026-12-14');
+      await expect(page.getByLabel('10:00 – 12:00')).toBeEnabled();
+      await noHScroll(page);
     });
 
     test('múi giờ máy khách không đổi ngày giao: 21:30 giờ VN (14:30Z) vẫn là sau giờ chốt', async ({ page, api }) => {

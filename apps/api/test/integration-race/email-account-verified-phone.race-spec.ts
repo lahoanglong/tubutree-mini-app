@@ -175,6 +175,7 @@ describe('Tài khoản Email chỉ nhận quà khi SĐT đã xác minh (real Pos
       referrerId: zaloReferrer.id,
       refereeId: verifiedReferee.id,
       points: REFERRAL_POINTS,
+      spins: 0,
     });
 
     const unverifiedReferrer = await createUser(prisma, { zaloId: emailZaloId(), phone: phone(), phoneVerifiedAt: null });

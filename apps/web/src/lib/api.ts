@@ -4,7 +4,7 @@ import { foodZonePageOf, type FoodZonePage } from '@tubutree/app-core/food-zone'
 import type { PublicQuickSpecs } from '@tubutree/shared-types';
 import { formatVnd } from './format-vnd';
 import { DEFAULT_LEGAL_VARS, isBctNoticeUrl, legalDeliveryOf, type LegalVars } from './legal';
-import type { WheelShareCard } from './wheel-share-meta';
+import type { OpenWheel, WheelShareCard } from './wheel-share-meta';
 // API_BASE_URL (server-runtime, ưu tiên) cho phép đổi endpoint khi deploy mà không rebuild;
 // NEXT_PUBLIC_* bị inline lúc build nên chỉ dùng làm fallback.
 const BASE =
@@ -38,10 +38,10 @@ export class ApiUnavailableError extends Error {
  * khác ném ra để Next hiện error boundary và ISR giữ bản đã render, thay vì báo "không tìm
  * thấy" cho Googlebot với một sản phẩm còn bán chỉ vì API đang 429/5xx.
  */
-async function fetchDetail<T>(path: string, revalidate: number): Promise<T | null> {
+async function fetchDetail<T>(path: string, revalidate: number, signal?: AbortSignal): Promise<T | null> {
   let res: Response;
   try {
-    res = await fetch(`${BASE}${path}`, serverInit({ revalidate }));
+    res = await fetch(`${BASE}${path}`, { ...serverInit({ revalidate }), ...(signal ? { signal } : {}) });
   } catch (err) {
     throw new ApiUnavailableError(path, null, { cause: err });
   }
@@ -128,8 +128,8 @@ export interface ProductDetail {
   sold?: number;
   /** Thành phần (niềm tin cho khách ngại hoá chất); null/thiếu thì không hiện mục. */
   ingredients?: { name: string; percentage?: string; benefit?: string; fromFallback?: true }[] | null;
-  /** Id danh mục của sản phẩm (đã theo danh mục MSS khi bản bổ sung ghi đè); thiếu khi API cũ. Khối "Cùng danh mục" và vệt danh mục JSON-LD đọc trường này. */
-  categoryIds?: string[];
+  /** Vệt nhóm hàng (gốc → nhóm sát nhất), máy chủ tính theo luật của `?category=`; thiếu khi sản phẩm không nằm ở trang nhóm nào hoặc API cũ. */
+  categoryTrail?: { id: string; slug?: string; name: string }[];
   fulfilment?: 'TUBU' | 'MERCHANT';
   /** Ai giao (D4): tên gian hàng lấy theo gian hàng hiện tại, phí giao riêng của gian hàng. API cũ chưa trả. */
   fulfiller?: ProductFulfiller;
@@ -206,6 +206,18 @@ export async function getProductsPage(params: Record<string, string> = {}): Prom
 /** Thẻ chia sẻ một lượt trúng vòng quay (Open Graph trang sự kiện); 404 = null. Lưu 5 phút: lượt trúng không đổi. */
 export async function getWheelShareCard(slug: string, spinId: string): Promise<WheelShareCard | null> {
   return fetchDetail<WheelShareCard>(`/event-wheel/events/${encodeURIComponent(slug)}/share/${encodeURIComponent(spinId)}`, 300);
+}
+
+/**
+ * Sự kiện vòng quay đang mở, cho thẻ chia sẻ /quay-qua; null = không có. Không lưu ở web (API đã nhớ 30 giây): bot Facebook, Zalo chỉ đọc
+ * một lần rồi nhớ lâu, trúng bản cũ thì thẻ sai theo. API có thể còn nhớ sự kiện vừa hết giờ nên so lại `endsAt`. Lỗi hoặc quá 3 giây thì ném.
+ */
+export async function getOpenWheel(now = Date.now()): Promise<OpenWheel | null> {
+  const signal = AbortSignal.timeout(3000);
+  const active = await fetchDetail<{ slug: string | null }>('/event-wheel/active', 0, signal);
+  if (!active?.slug) return null;
+  const wheel = await fetchDetail<OpenWheel>(`/event-wheel/events/${encodeURIComponent(active.slug)}`, 0, signal);
+  return wheel?.event.open && now < Date.parse(wheel.event.endsAt) ? wheel : null;
 }
 
 /** Chi tiết sản phẩm; mô tả và thành phần PROD để trống thì bù chữ dự phòng theo bao bì/tên (trang, meta, JSON-LD cùng đọc một nguồn). */

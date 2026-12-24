@@ -8,6 +8,8 @@ import { Button } from '@/components/mini/button';
 import { CLAIM_BARCODE_FORMATS } from '@/components/points/claim-scan-button';
 import { ApiError } from '@/lib/client-api';
 import { useCameraAvailable, useCameraScan } from '@/lib/code-scan';
+import { ORDER_STATUS_LABELS } from '@/lib/export-csv';
+import { ORDER_STATUS_LABEL as EXTERNAL_STATUS_LABELS } from '@/lib/external-claims';
 import { PackingPhotoError, listPackingPhotos, lookupPackingCode, uploadPackingPhoto, type PackingLookupResult, type PackingPhoto } from './packing-api';
 
 export const PACKING_COPY = {
@@ -37,6 +39,7 @@ const MAX_PHOTOS = 10;
 const KIND_LABEL: Record<'ORDER' | 'EXTERNAL_ORDER', string> = { ORDER: 'Đơn web Tubu', EXTERNAL_ORDER: 'Đơn sàn' };
 
 type Matched = Extract<PackingLookupResult, { result: 'MATCHED' }>;
+const statusLabel = (o: Matched) => (o.kind === 'ORDER' ? ORDER_STATUS_LABELS : EXTERNAL_STATUS_LABELS)[o.status] ?? o.status;
 type Phase = { kind: 'idle' } | { kind: 'loading' } | { kind: 'unmatched' } | { kind: 'disabled' } | { kind: 'failed' } | { kind: 'matched'; order: Matched };
 
 export function PackingDesk() {
@@ -191,7 +194,7 @@ export function PackingDesk() {
           </div>
           <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-sm">
             <dt className="text-stone-600">Trạng thái</dt>
-            <dd className="font-medium">{phase.order.status}</dd>
+            <dd className="font-medium">{statusLabel(phase.order)}</dd>
             {phase.order.channel && (
               <>
                 <dt className="text-stone-600">Kênh</dt>

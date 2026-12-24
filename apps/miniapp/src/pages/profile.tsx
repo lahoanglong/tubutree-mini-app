@@ -3,7 +3,7 @@ import { useSmartNavigate } from '../lib/smart-nav';
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
-  Bell, Heart, MapPin, MessageCircle, Leaf, GraduationCap, Users, Store, Settings, Info, ChevronDown, ChevronRight, Sparkles, BookOpen, ShieldCheck, CalendarClock, Wallet, CreditCard, Package, Truck, PackageCheck, Recycle, Gift, Ticket, CircleHelp, type LucideIcon,
+  Bell, Briefcase, Heart, MapPin, MessageCircle, Leaf, GraduationCap, Users, Store, Settings, Info, ChevronDown, ChevronRight, Sparkles, BookOpen, ShieldCheck, CalendarClock, Wallet, CreditCard, Package, Truck, PackageCheck, Recycle, Gift, Ticket, CircleHelp, type LucideIcon,
 } from 'lucide-react';
 import { tierAccountLine } from '@tubutree/app-core/tier-progress';
 import { orderRowLabel, profileCopy } from '@tubutree/app-core/account-copy';
@@ -12,6 +12,7 @@ import { homeCopy } from '@tubutree/app-core/home-copy';
 import { inviteBody, inviteLandingOn, inviteProgressLine, inviteShareLink } from '@tubutree/app-core/commerce/invite-card';
 import { trackEvent } from '../services/analytics';
 import { shareDescription, welcomeOfferOf } from '@tubutree/app-core/commerce/share-offer';
+import { wheelEntryOn } from '@tubutree/app-core/commerce/wheel-entry';
 import { buildProfileMenu, PROFILE_MENU_COPY, PROFILE_ORDER_ROW, type ProfileLinkKey, type ProfileMenuLink, type ProfileRowKey } from '@tubutree/app-core/profile-menu';
 import { PROFILE_REFERRAL_SECTION } from '@tubutree/app-core/profile-sections';
 import { inviteShareStats } from '@tubutree/app-core/referral/share-card';
@@ -70,6 +71,7 @@ const LINK_ICON: Record<ProfileLinkKey, LucideIcon> = {
   ai: Sparkles,
   about: Info,
   brandStory: BookOpen,
+  b2bGifting: Briefcase,
   ctv: Users,
   academy: GraduationCap,
   dealer: Store,
@@ -92,6 +94,7 @@ const DIVIDER = '1px solid var(--color-border-subtle)';
 // Dòng thành tích xanh trong khối mời (cờ growth.referral_viral_enabled): chunk riêng, chỉ nạp khi cờ bật và khối mời mở.
 const GreenCardBlock = lazy(() => import('../components/referral/green-card'));
 const RepurchaseDueCard = lazy(() => import('../components/refill/repurchase-due-card'));
+const WheelEntry = lazy(() => import('../components/event-wheel/wheel-entry'));
 
 /** Mỗi lần khối mời mở và có dòng tiến độ (chỉ số đếm, không tên) thì báo `invite_progress_viewed`. */
 function InviteProgressViewed() {
@@ -231,6 +234,7 @@ export default function ProfilePage() {
     ownedBrandName: ownedBrand?.name,
     ctvAccess: ctvAccessQ.data,
     deskPointNames: deskQ.data?.map((p) => p.name),
+    b2bGiftingEnabled: !!cfg.b2bGifting,
   });
 
   const countsFailed = summaryQ.isError;
@@ -498,6 +502,14 @@ export default function ProfilePage() {
               </div>
             );
           })}
+          {/* Cuối thẻ: dòng này chờ API riêng nên về sau các dòng khác, đứng trên sẽ đẩy cả danh sách. */}
+          {wheelEntryOn(cfg) && (
+            <SilentBoundary>
+              <Suspense fallback={null}>
+                <WheelEntry surface="account" icon={<RowIcon icon={Gift} />} />
+              </Suspense>
+            </SilentBoundary>
+          )}
         </Card>
       </div>
     </Page>

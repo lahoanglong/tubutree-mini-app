@@ -1,5 +1,6 @@
 'use client';
 
+import { RowListSkeleton } from '@/components/ui/skeleton';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { BANK_CHECK_NETWORK, BANK_NOT_RECEIVED, BANK_TX_FAILED, bankCopied, bankCopyFailed } from '@tubutree/app-core/client-copy';
 import Link from 'next/link';
@@ -171,9 +172,7 @@ export function BankTransferPanel({
   if (isLoading) {
     if (loadingFallback) return <>{loadingFallback}</>;
     return (
-      <section className={`mt-4 p-6 text-center ${ui.card}`}>
-        <p className="text-sm text-[color:var(--color-text-secondary)]">Đang tải thông tin chuyển khoản…</p>
-      </section>
+      <RowListSkeleton label="Đang tải thông tin chuyển khoản…" count={1} rowHeight={220} className="mt-4" />
     );
   }
 

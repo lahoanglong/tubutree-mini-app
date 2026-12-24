@@ -130,7 +130,7 @@ describe('hostProblem / findBadHosts — URL không thuộc host canonical', () 
 });
 
 describe('analyzeSitemap — đủ sản phẩm, danh mục, chiến dịch; không host lạ', () => {
-  const locs = ['https://tubutree.com/', 'https://tubutree.com/san-pham/a', 'https://tubutree.com/san-pham?category=c1', 'https://tubutree.com/chien-dich/sale-11'];
+  const locs = ['https://tubutree.com/', 'https://tubutree.com/san-pham/a', 'https://tubutree.com/danh-muc/tay-rua', 'https://tubutree.com/chien-dich/sale-11'];
 
   it('đủ cả ba nhóm, đúng host: không FAIL, không WARN', () => {
     const r = analyzeSitemap(locs, APEX);
@@ -140,7 +140,7 @@ describe('analyzeSitemap — đủ sản phẩm, danh mục, chiến dịch; kh�
 
   it('thiếu sản phẩm hoặc danh mục là FAIL; thiếu chiến dịch là WARN (có thể không có chiến dịch nào đang chạy)', () => {
     expect(fails(analyzeSitemap(locs.filter((l) => !l.includes('/san-pham/')), APEX).findings).join()).toMatch(/sản phẩm/);
-    expect(fails(analyzeSitemap(locs.filter((l) => !l.includes('category=')), APEX).findings).join()).toMatch(/danh mục/);
+    expect(fails(analyzeSitemap(locs.filter((l) => !l.includes('/danh-muc/')), APEX).findings).join()).toMatch(/danh mục/);
     const noCampaign = analyzeSitemap(locs.filter((l) => !l.includes('/chien-dich/')), APEX).findings;
     expect(fails(noCampaign)).toEqual([]);
     expect(noCampaign.some((f) => f.level === 'WARN' && /chien-dich/.test(f.message))).toBe(true);

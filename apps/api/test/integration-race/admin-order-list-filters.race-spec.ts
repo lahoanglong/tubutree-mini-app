@@ -142,6 +142,29 @@ describe('Admin order list filters (real Postgres)', () => {
     expect((await codesOf('', { userId: `khong-co-${s.tok}` })).total).toBe(0);
   });
 
+  it('nguồn khách: lọc theo mã, `_none` lấy đơn không rõ nguồn (đơn cũ); danh sách, CSV và số đếm khớp nhau', async () => {
+    const tok = randCode(8);
+    const buyer = await createUser(prisma, { fullName: `Nguồn ${tok}` });
+    const mk = (name: string, data: Partial<Parameters<typeof createOrder>[1]> = {}) =>
+      createOrder(prisma, { userId: buyer.id, ...data, code: `ITS${tok}${name}` }).then((o) => o.code);
+    const shopee = await mk('SHP', { firstTouchSource: 'shopee', firstTouchCampaign: 'noel', firstTouchAt: new Date() });
+    const card = await mk('CARD', { firstTouchSource: 'card-2612' });
+    const old = [await mk('OLD1'), await mk('OLD2')];
+    expect((await codesOf(tok, { entrySource: 'shopee' })).codes).toEqual([shopee]);
+    const none = await codesOf(tok, { entrySource: '_none' });
+    expect(new Set(none.codes)).toEqual(new Set(old));
+    expect(none.total).toBe(2);
+    expect((await codesOf(tok, { entrySource: 'tiktok' })).total).toBe(0);
+    expect((await codesOf(tok, {})).total).toBe(4);
+    const { entrySources } = await admin.orderOpsCounts({ search: tok, entrySource: 'shopee' });
+    expect(entrySources[0]).toEqual({ value: '_none', label: 'Không rõ nguồn', count: 2 });
+    expect(new Set(entrySources.map((s) => `${s.value}:${s.count}`))).toEqual(new Set(['_none:2', 'shopee:1', 'card-2612:1']));
+    let csv = '';
+    for await (const c of await admin.orderCsv({ search: tok, entrySource: 'card-2612' })) csv += c;
+    expect(csv).toContain(card);
+    expect(csv).not.toContain(shopee);
+  });
+
   it('đổi thứ tự: mặc định mới nhất trước, order=asc cũ nhất trước', async () => {
     const s = await seed();
     const t = (n: number) => new Date(Date.UTC(2026, 0, n, 3, 0, 0));
@@ -173,5 +196,6 @@ describe('Admin order list filters (real Postgres)', () => {
     expect(byName.get('orders_type_createdAt_idx')).toMatch(/\(type, "createdAt"\)/);
     expect(byName.get('orders_platform_createdAt_idx')).toMatch(/\(platform, "createdAt"\)/);
     expect(byName.get('orders_placedForCustomer_createdAt_idx')).toMatch(/\("placedForCustomer", "createdAt"\)/);
+    expect(byName.get('orders_firstTouchSource_createdAt_idx')).toMatch(/\("firstTouchSource", "createdAt"\)/);
   });
 });

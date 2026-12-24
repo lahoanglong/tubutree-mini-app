@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { StrictMode, act, type ReactElement } from 'react';
 import { createRoot } from 'react-dom/client';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { byText, click, flush, render, type Rendered } from '@/test-utils/dom';
 import { newTestClient } from '@/test-utils/render-hook';
@@ -74,6 +74,19 @@ const region = (c: HTMLElement, name: string) => c.querySelector(`section[aria-l
 const named = (order: readonly string[], context: 'welcome' | 'todo' | 'member', promo: string | null = null) =>
   order.flatMap((id) => (id === 'context' ? [context] : id === 'promo' ? (promo ? [promo] : []) : [id]));
 
+// Khối `dynamic()` nạp mã ở lần vẽ đầu; máy CI chậm cần lâu hơn số nhịp cố định của `mount()`.
+beforeAll(
+  () =>
+    Promise.all([
+      import('./sale-1212-strip'),
+      import('./home-guides'),
+      import('./home-stories'),
+      import('./green-play-hub'),
+      import('./home-vertical-shelves'),
+      import('@/components/mini/product-story-showcase'),
+    ]),
+  60_000,
+);
 beforeEach(() => {
   localStorage.clear();
   resetFlashSales();
@@ -115,8 +128,12 @@ afterEach(() => {
 describe('HomeView — kệ theo mảng và Cẩm nang trên lưới Gợi ý', () => {
   it('có kệ Enzyme (8 món) và gọi bài Cẩm nang 4 bài; không có khối này trong thứ tự homeBlockOrder (không phải khối đếm trong trần)', async () => {
     const container = await mount();
+    // Ca đầu tệp nạp mã các khối `dynamic()` lần đầu: máy CI chậm cần lâu hơn số nhịp cố định của mount().
+    await vi.waitFor(async () => {
+      await flush();
+      expect(calls('/articles').length).toBeGreaterThan(0);
+    }, 4_000);
     expect(shelfCalls()).toContainEqual({ q: 'enzyme', limit: 8 });
-    expect(calls('/articles').length).toBeGreaterThan(0);
     expect(container.querySelector('[data-testid="home-more-shelves"]')).not.toBeNull();
     expect(container.querySelector('[data-testid="home-more-shelves"]')!.hasAttribute('data-home-block')).toBe(false);
     const order = [...container.querySelectorAll('[data-home-block]')].map((e) => e.getAttribute('data-home-block'));
@@ -350,7 +367,7 @@ describe('HomeView — nội dung các khối', () => {
     // D7-31: từ md thanh đầu website đã có ô tìm, ô này chỉ còn ở điện thoại.
     expect(search?.parentElement?.className).toMatch(/\bmd:hidden\b/);
     click(byText(c, 'button', 'Dầu gội'));
-    expect(mocks.push).toHaveBeenCalledWith('/san-pham?category=c-goi');
+    expect(mocks.push).toHaveBeenCalledWith('/danh-muc/dau-goi');
   });
 
   it('chưa có danh mục thật → lưới 4 phân khúc, chạm sang ?segment=', async () => {

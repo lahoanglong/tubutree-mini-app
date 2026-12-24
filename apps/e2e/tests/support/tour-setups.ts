@@ -138,6 +138,10 @@ function wasteCustomer(api: MockApi) {
 /** Mock riêng của từng màn, theo route Mini App. Gọi SAU mockTourWorld nên đăng ký sau thắng. */
 export const SETUPS: Record<string, (api: MockApi) => void> = {
   '/game/matcher': (api) => mockMatcherOn(api),
+  // Cờ b2b.gifting_enabled bật: chụp bảng chiết khấu + form, không phải màn 404.
+  '/corporate-gifts': (api) => {
+    api.get('/config/public', publicConfig({ b2bGifting: { tiers: [{ minQty: 20, discountPct: 5 }, { minQty: 50, discountPct: 8 }, { minQty: 100, discountPct: 12 }, { minQty: 300, discountPct: 15 }] } } as never));
+  },
   '/checkout': (api) => {
     api.post('/checkout/quote', { subtotal: tourCart().subtotal, discount: 0, comboDiscount: 0, pointsUsed: 0, pointsDiscount: 0, shippingFee: 0, total: tourCart().subtotal, pointsEarned: 11, pointsBalance: 1800 });
     api.get('/me/wallet', { walletBalance: 350_000, cashbackPending: 0, commissionApproved: 0, commissionPending: 0 });
@@ -180,6 +184,10 @@ export const SETUPS: Record<string, (api: MockApi) => void> = {
       freeshipThreshold: 199_000,
       giftTrialMinOrder: 299_000,
     });
+  },
+  '/eco-quiz': (api) => {
+    api.get('/config/public', { ...publicConfig(), ecoHomeQuizEnabled: true } as never);
+    api.get('/eco-home-quiz', catalogCards().slice(0, 3));
   },
   '/refill-deals': (api) => {
     const [a, b, c, d] = catalogCards();

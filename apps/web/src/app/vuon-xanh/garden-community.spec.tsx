@@ -72,6 +72,8 @@ vi.mock('@/lib/core-http', () => ({
   },
 }));
 
+// Trang tải hộp mừng thu hoạch bằng import() sau khi dựng: nạp sẵn mô-đun để hộp có mặt trong đúng số nhịp flush của các ca thu hoạch.
+import '@/components/game/harvest-celebration';
 import GamePage from './garden-page';
 
 const HOME = { id: null, slot: 1, isHome: true, treeType: 'Sồi', speciesId: null, progress: 10, target: 50, treeStage: 1, treesPlanted: 3, treeHealth: 'HEALTHY' };

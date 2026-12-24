@@ -32,6 +32,7 @@ class Body {
   @IsOptional() @IsInt() @Min(1) @Max(5) rating?: number;
   @IsOptional() @IsString() @MinLength(3) @MaxLength(5) code?: string;
   @IsOptional() @IsIn(['A', 'B']) kind?: string;
+  @IsOptional() @IsIn(['A', 'B']) mode?: string;
   @IsOptional() @IsBoolean() flag?: boolean;
   @IsOptional() @IsDateString() startAt?: string;
   @IsOptional() @IsString() @MaxLength(10, { message: 'Tên tối đa 10 ký tự.' }) name?: string;
@@ -60,7 +61,8 @@ describe('createValidationPipe — thông báo kiểm tra dữ liệu bằng ti�
     expect(await messagesOf({ question: 'q', rating: 9 })).toEqual(['Số sao không được lớn hơn 5.']);
     expect(await messagesOf({ question: 'q', code: 'ab' })).toEqual(['Mã phải có ít nhất 3 ký tự.']);
     expect(await messagesOf({ question: 'q', code: 'abcdef' })).toEqual(['Mã không được dài quá 5 ký tự.']);
-    expect(await messagesOf({ question: 'q', kind: 'C' })).toEqual(['Trường «kind» chỉ nhận một trong: A, B.']);
+    expect(await messagesOf({ question: 'q', kind: 'C' })).toEqual(['Loại chỉ nhận một trong: A, B.']);
+    expect(await messagesOf({ question: 'q', mode: 'C' })).toEqual(['Trường «mode» chỉ nhận một trong: A, B.']);
     expect(await messagesOf({ question: 'q', flag: 'yes' })).toEqual(['Trường «flag» chỉ nhận đúng hoặc sai.']);
     expect(await messagesOf({ question: 'q', startAt: 'abc' })).toEqual(['Thời gian bắt đầu phải là ngày giờ hợp lệ (ISO 8601).']);
   });

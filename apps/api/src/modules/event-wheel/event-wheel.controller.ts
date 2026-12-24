@@ -85,7 +85,14 @@ export class EventWheelController {
     return this.wheel.claimMission(dto.slug, code, userId);
   }
 
-  /** Quà 0đ đang trong giỏ và ba món gợi ý mua thêm; `gift: null` khi không có hoặc cờ tắt. */
+  /** Túi quà khi vòng quay đã đóng: quà còn hạn của chính khách. */
+  @Header('Cache-Control', 'no-store')
+  @Get('gifts')
+  myGifts(@CurrentUser('sub') userId: string) {
+    return this.wheel.myGifts(userId);
+  }
+
+  /** Quà 0đ đang trong giỏ và ba món gợi ý mua thêm; `gift: null` khi không có. */
   @Header('Cache-Control', 'no-store')
   @Get('cart-gift')
   async cartGift(@CurrentUser('sub') userId: string) {

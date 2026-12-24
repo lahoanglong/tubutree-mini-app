@@ -90,10 +90,12 @@ export function MiniArticleBody({
   nodes,
   products,
   onOpenPath,
+  onOpenProduct,
 }: {
   nodes: readonly ArticleNode[];
   products: ReadonlyMap<string, ProductCardData>;
   onOpenPath: (miniPath: string) => void;
+  onOpenProduct?: (product: ProductCardData) => void;
 }) {
   const { nodes: withIds, toc } = withHeadingIds(nodes);
   return (
@@ -105,7 +107,7 @@ export function MiniArticleBody({
         if (!product) return null;
         return (
           <div key={i} className="tubu-guide-product">
-            <ProductCard product={product} variant="line" showWishlist={false} listSource="guide_article" />
+            <ProductCard product={product} variant="line" showWishlist={false} listSource="guide_article" onOpen={() => onOpenProduct?.(product)} />
           </div>
         );
       })}

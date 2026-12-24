@@ -509,6 +509,23 @@ describe('CheckoutService — Thực phẩm Chợ Deli và Hoa chỉ giao TP.HCM
       expect((await placeAt('2026-12-09T14:30:00Z', foodCart)).food).toEqual({ date: '2026-12-11', cutoff: '21:00', afterCutoff: true });
     });
 
+    it('kiện chỉ có món đặt trước: không ghi ngày giao; kiện lẫn hai loại: ngày giao là của hàng thường', async () => {
+      const pre = { ...CART, items: [{ ...CART.items[0]!, foodLine: true, preorderLine: true }] };
+      expect(await placeAt('2026-12-09T13:00:00Z', pre)).not.toHaveProperty('food');
+      const mixed = { ...CART, items: [{ ...CART.items[0]!, foodLine: true }, { ...CART.items[0]!, id: 'ci-pre', variationId: 'v-pre', foodLine: true, preorderLine: true }] };
+      expect((await placeAt('2026-12-09T13:00:00Z', mixed)).food).toEqual({ date: '2026-12-10', cutoff: '21:00', afterCutoff: false });
+    });
+
+    it('đặt trước giờ chốt 31/12, khu nghỉ 01/01: đơn lưu ngày 02/01', async () => {
+      const plain = FENCE_OK.get.getMockImplementation()!;
+      FENCE_OK.get.mockImplementation(async (key: string, fb?: unknown) => (key === 'shipping.zone_days_off' ? { food: { dates: ['2027-01-01'], weekdays: [] } } : plain(key, fb)) as never);
+      try {
+        expect((await placeAt('2026-12-31T03:00:00Z', foodCart)).food).toEqual({ date: '2027-01-02', cutoff: '21:00', afterCutoff: false });
+      } finally {
+        FENCE_OK.get.mockImplementation(plain);
+      }
+    });
+
     it('giỏ không có thực phẩm: shippingAddress không có khoá food', async () => {
       expect(await placeAt('2026-12-09T13:00:00Z', CART)).not.toHaveProperty('food');
     });
@@ -1030,7 +1047,7 @@ describe('CheckoutService.placeOrder — nguồn nội dung Cẩm nang (contentS
         return (published.articles ?? []).includes(key) ? { id: key } : null;
       }),
     };
-    Object.assign(b.prisma, { shortVideo, article });
+    Object.assign(b.prisma, { shortVideo, article, articleRedirect: { findUnique: jest.fn().mockResolvedValue(null) } });
     return { ...b, shortVideo, article };
   }
 
@@ -1859,6 +1876,7 @@ describe('CheckoutService — flash-sale server-authoritative (Task 5)', () => {
       it('lần trước gắn r1, lần này không gửi → 400; gửi r2 → 400; gửi r1 → trả lại đơn cũ', async () => {
         const { svc, prisma, orderCreate } = build();
         (prisma.order.findUnique as jest.Mock).mockResolvedValue({ ...EXISTING, checkoutGroup: 'TB-G1' });
+        Object.assign(prisma.order, { findMany: jest.fn().mockResolvedValue([{ shippingAddress: EXISTING.shippingAddress }]) });
         const findFirst = (prisma as unknown as { wasteRequest: { findFirst: jest.Mock } }).wasteRequest.findFirst;
         findFirst.mockResolvedValue({ id: 'r1' });
         await expect(svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'COD' } as never, 'idem-key-key-r')).rejects.toThrow('thông tin khác');
@@ -3355,6 +3373,56 @@ describe('CheckoutService.placeOrder — chạm đầu của khách trên order_
     const { svc, analytics } = build();
     await svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'COD' } as never);
     expect(placedEvent(analytics).props).toMatchObject({ firstTouchSource: null, firstTouchCampaign: null });
+  });
+});
+
+describe('CheckoutService.placeOrder — nguồn chạm đầu đóng dấu lên đơn (Order.firstTouch*)', () => {
+  const DAY = 24 * 3600_000;
+  const GUEST_CTX = { phone: '0901234567', tokenHash: 'hash', ipHash: 'ip', codMax: 5_000_000, assertCaps: jest.fn().mockResolvedValue(undefined) };
+  const place = async (b: ReturnType<typeof build>, firstTouch: unknown, guest = true) => {
+    const dto = { addressId: 'addr1', paymentMethod: 'COD', ...(firstTouch === undefined ? {} : { firstTouch }) };
+    await b.svc.placeOrder('u1', dto as never, undefined, 'web', guest ? (GUEST_CTX as never) : undefined);
+    const { firstTouchSource: source, firstTouchCampaign: campaign, firstTouchAt: at } = b.orderCreate.mock.calls[0][0].data;
+    const props = (b.analytics.record as jest.Mock).mock.calls.map((c) => c[1]).find((e) => e.eventName === 'order_placed').props;
+    return { stamp: { source, campaign, at }, props };
+  };
+
+  it('đơn vãng lai có nguồn: đơn và order_placed cùng mang nguồn, chiến dịch, giờ chạm', async () => {
+    const at = new Date(Date.now() - 3 * DAY).toISOString();
+    const { stamp, props } = await place(build({ stockCount: 1 }), { source: 'Shopee', campaign: 'card-2612', at });
+    expect(stamp).toEqual({ source: 'shopee', campaign: 'card-2612', at: new Date(at) });
+    expect(props).toMatchObject({ firstTouchSource: 'shopee', firstTouchCampaign: 'card-2612' });
+  });
+
+  it.each([
+    ['không gửi', undefined],
+    ['chuỗi', 'shopee'],
+    ['mảng', ['shopee']],
+    ['thẻ HTML', { source: '<script>alert(1)</script>' }],
+    ['byte NUL', { source: 'fb\u0000' }],
+    ['nguồn là object', { source: { not: null } }],
+    ['chạm quá 90 ngày', { source: 'fb', at: new Date(Date.now() - 91 * DAY).toISOString() }],
+  ])('nguồn vắng hay bẩn (%s): đơn vẫn đặt, ba cột null', async (_n, bad) => {
+    const { stamp, props } = await place(build({ stockCount: 1 }), bad);
+    expect(stamp).toEqual({ source: null, campaign: null, at: null });
+    expect(props).toMatchObject({ firstTouchSource: null, firstTouchCampaign: null });
+  });
+
+  it('tài khoản đã có nguồn: lấy trọn bộ của tài khoản, không trộn với nguồn trình duyệt gửi', async () => {
+    const b = build({ stockCount: 1 });
+    const accountAt = new Date('2026-10-20T00:00:00.000Z');
+    (b.prisma.user.findUniqueOrThrow as jest.Mock).mockResolvedValue({
+      id: 'u1', walletBalance: 1000, pointsBalance: 1000, pointsConvertedBalance: 0, pointsMarketplaceBalance: 0, tierId: null,
+      firstTouchSource: 'oa', firstTouchCampaign: null, firstTouchAt: accountAt,
+    });
+    const { stamp, props } = await place(b, { source: 'fb', campaign: 'noel' }, false);
+    expect(stamp).toEqual({ source: 'oa', campaign: null, at: accountAt });
+    expect(props).toMatchObject({ firstTouchSource: 'oa', firstTouchCampaign: null });
+  });
+
+  it('tài khoản chưa có nguồn: dùng nguồn trình duyệt gửi', async () => {
+    const { stamp } = await place(build({ stockCount: 1 }), { source: 'fb' }, false);
+    expect(stamp).toEqual({ source: 'fb', campaign: null, at: expect.any(Date) });
   });
 });
 

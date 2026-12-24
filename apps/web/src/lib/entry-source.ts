@@ -4,9 +4,11 @@
  * ENTRY_TOKEN_PATTERN. Khuôn dùng chung với API (apps/api/src/common/attribution.ts) và miniapp (utils/entry-source.ts):
  * sửa một nơi phải sửa cả ba. Tham số bẩn bị bỏ im lặng.
  *
- * Web chỉ giữ CHẠM ĐẦU: cookie 30 ngày, gửi kèm đăng nhập Zalo để API ghi vào tài khoản MỚI; `lib/analytics.ts` (phễu Đổi rác) cũng đọc cookie này.
+ * Link không có tham số nguồn thì suy ra từ tên miền trang giới thiệu (`inferReferrerSource`): google, facebook, blog, web-khac...
+ *
+ * Web chỉ giữ CHẠM ĐẦU: cookie 30 ngày, gửi kèm đăng nhập Zalo để API ghi vào tài khoản MỚI và kèm lúc đặt đơn để ghi lên đơn; `lib/analytics.ts` (phễu Đổi rác) cũng đọc cookie này.
  */
-import { tenantSubdomain } from './tenant-subdomain';
+import { TENANT_ROOT_DOMAIN, tenantSubdomain } from './tenant-subdomain';
 
 export const ENTRY_TOKEN_PATTERN = /^[a-z0-9][a-z0-9_-]{0,39}$/;
 const REF_CODE_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
@@ -26,6 +28,9 @@ export interface FirstTouch {
   source: string;
   campaign?: string;
   at?: string;
+  /** Chỉ có ở nguồn suy ra từ trang giới thiệu; API không đọc hai trường này. */
+  medium?: string;
+  inferred?: true;
 }
 
 export function normalizeEntryToken(raw: unknown): string | undefined {
@@ -70,6 +75,62 @@ export function parseEntryParams(params: URLSearchParams, pathname = '', host = 
   return out;
 }
 
+const underDomain = (host: string, domain: string) => host === domain || host.endsWith(`.${domain}`);
+
+/** Khách quay lại từ bước đăng nhập hay thanh toán: vẫn là lượt đang dở, không phải một nguồn mới. */
+const ROUND_TRIP_DOMAINS = [
+  'zaloapp.com',
+  'id.zalo.me',
+  'payment-mini.zalo.me',
+  'zalopay.vn',
+  'zalopay.com.vn',
+  'vnpay.vn',
+  'vnpayment.vn',
+  'momo.vn',
+  'onepay.vn',
+  'napas.com.vn',
+  'payos.vn',
+];
+const GOOGLE_LOGIN = /^accounts\.google\.(?:com?(?:\.[a-z]{2})?|[a-z]{2})$/;
+// Chỉ trang tìm kiếm của Google: mail.google.com, docs.google.com... là web khác.
+const GOOGLE_SEARCH = /^(?:(?:www|m|images|news)\.)?google\.(?:com?(?:\.[a-z]{2})?|[a-z]{2})$/;
+
+/** Nguồn, kênh, rồi tên miền (kèm mọi subdomain) hoặc mã ứng dụng Android (`android-app://<mã>/`). */
+const REFERRER_SOURCES: ReadonlyArray<readonly [source: string, medium: string, ...domains: string[]]> = [
+  ['google', 'organic', 'com.google.android.googlequicksearchbox'],
+  ['coccoc', 'organic', 'coccoc.com'],
+  ['bing', 'organic', 'bing.com'],
+  ['facebook', 'social', 'facebook.com', 'fb.com', 'fb.me', 'messenger.com', 'com.facebook.katana', 'com.facebook.lite', 'com.facebook.orca'],
+  ['instagram', 'social', 'instagram.com', 'com.instagram.android'],
+  ['zalo', 'social', 'zalo.me', 'com.zing.zalo'],
+  ['tiktok', 'social', 'tiktok.com', 'com.ss.android.ugc.trill', 'com.zhiliaoapp.musically'],
+  ['youtube', 'social', 'youtube.com', 'youtu.be', 'com.google.android.youtube'],
+  ['chatgpt', 'ai', 'chatgpt.com', 'chat.openai.com', 'com.openai.chatgpt'],
+  ['perplexity', 'ai', 'perplexity.ai', 'ai.perplexity.app.android'],
+];
+
+/**
+ * Nguồn suy ra từ `document.referrer` khi link không mang tham số nguồn. Chỉ trả nhãn trong danh sách cố định, không trả địa chỉ;
+ * tên miền lạ gộp `web-khac`. Trang nhà, bước đăng nhập, cổng thanh toán, referrer rỗng hay hỏng → null.
+ * `ownHost` là `location.host` (có thể kèm cổng).
+ */
+export function inferReferrerSource(referrer: string, ownHost = ''): LaunchAttribution | null {
+  let url: URL;
+  try {
+    url = new URL(referrer);
+  } catch {
+    return null;
+  }
+  if (!/^(?:https?|android-app):$/.test(url.protocol)) return null;
+  const host = url.hostname.toLowerCase();
+  if (!host || url.host === ownHost) return null;
+  if (host === `blog.${TENANT_ROOT_DOMAIN}`) return { source: 'blog', medium: 'referral' };
+  if (underDomain(host, TENANT_ROOT_DOMAIN) || GOOGLE_LOGIN.test(host) || ROUND_TRIP_DOMAINS.some((d) => underDomain(host, d))) return null;
+  if (GOOGLE_SEARCH.test(host)) return { source: 'google', medium: 'organic' };
+  const known = REFERRER_SOURCES.find(([, , ...domains]) => domains.some((d) => underDomain(host, d)));
+  return known ? { source: known[0], medium: known[1] } : { source: 'web-khac', medium: 'referral' };
+}
+
 function readCookie(name: string): string | undefined {
   if (typeof document === 'undefined') return undefined;
   for (const part of document.cookie.split(';')) {
@@ -96,6 +157,9 @@ export function readFirstTouchCookie(): FirstTouch | undefined {
     const campaign = normalizeEntryToken(v.campaign);
     if (campaign) out.campaign = campaign;
     if (typeof v.at === 'string' && !Number.isNaN(Date.parse(v.at))) out.at = v.at;
+    const medium = normalizeEntryToken(v.medium);
+    if (medium) out.medium = medium;
+    if (v.inferred === true) out.inferred = true;
     return out;
   } catch {
     return undefined;
@@ -103,20 +167,48 @@ export function readFirstTouchCookie(): FirstTouch | undefined {
 }
 
 /**
- * Lần đầu máy này vào bằng link có nguồn thì ghi cookie 30 ngày; đã có cookie thì giữ nguyên (chạm ĐẦU, không ghi đè). Vào trang
- * trần không phải một "nguồn" để lưu nên lần quét thẻ sau đó vẫn là chạm đầu có thật. Cookie không HttpOnly vì JS phải đọc để
- * gửi kèm đăng nhập; nó chỉ chứa nhãn kênh, không phải bí mật.
+ * Gửi lệnh đặt đơn kèm nguồn chạm đầu. Ghép lúc gửi, không đưa vào thân mà trang dùng để sinh khoá chống đặt trùng: cookie đổi giữa hai
+ * lần bấm không được làm đổi khoá. API cũ (quay về bản trước) từ chối trường lạ bằng 400 «Không nhận trường «firstTouch»» trước khi đụng tới
+ * đơn: gửi lại một lần không kèm nguồn, vì số liệu nguồn không được chặn khách mua.
+ */
+export async function sendWithFirstTouch<T extends object, R>(body: T, send: (body: T & { firstTouch?: FirstTouch }) => Promise<R>): Promise<R> {
+  const firstTouch = readFirstTouchCookie();
+  if (!firstTouch) return send(body);
+  try {
+    return await send({ ...body, firstTouch });
+  } catch (err) {
+    const e = err as { status?: number; message?: string };
+    if (e?.status !== 400 || !/firstTouch/.test(e.message ?? '')) throw err;
+    return send(body);
+  }
+}
+
+/**
+ * Lần đầu máy này vào bằng link có nguồn thì ghi cookie 30 ngày; đã có cookie thì giữ nguyên (chạm ĐẦU, không ghi đè). Link không
+ * có tham số thì lưu nguồn suy ra từ trang giới thiệu, đánh dấu `inferred`: nguồn có tham số đến sau được thay nó, nguồn suy ra đến
+ * sau thì không. Gõ thẳng địa chỉ không phải một "nguồn" để lưu nên lần quét thẻ sau đó vẫn là chạm đầu có thật. Cookie không
+ * HttpOnly vì JS phải đọc để gửi kèm đăng nhập; nó chỉ chứa nhãn kênh, không phải bí mật.
  */
 export function captureFirstTouch(
   loc: Pick<Location, 'search' | 'pathname' | 'protocol'> & { host?: string } = window.location,
   now: Date = new Date(),
+  referrer: string = document.referrer,
 ): void {
   try {
-    if (readFirstTouchCookie()) return;
-    const launch = parseEntryParams(new URLSearchParams(loc.search), loc.pathname, loc.host);
+    const prev = readFirstTouchCookie();
+    if (prev && !prev.inferred) return;
+    const params = new URLSearchParams(loc.search);
+    // Chỉ tham số thật mới thay nguồn suy ra: khu Thực phẩm, Hoa cũng nằm ở /s/<mã>, mở chúng không phải một lần vào mới từ CTV.
+    if (prev && !parseEntryParams(params)) return;
+    const explicit = parseEntryParams(params, loc.pathname, loc.host);
+    const launch = explicit ?? inferReferrerSource(referrer, loc.host);
     if (!launch) return;
     const ft: FirstTouch = { source: launch.source, at: now.toISOString() };
     if (launch.campaign) ft.campaign = launch.campaign;
+    if (!explicit) {
+      ft.medium = launch.medium;
+      ft.inferred = true;
+    }
     const secure = loc.protocol === 'https:' ? '; Secure' : '';
     document.cookie =
       `${FIRST_TOUCH_COOKIE}=${encodeURIComponent(JSON.stringify(ft))}; path=/; max-age=${COOKIE_MAX_AGE_SECONDS}; SameSite=Lax${secure}`;

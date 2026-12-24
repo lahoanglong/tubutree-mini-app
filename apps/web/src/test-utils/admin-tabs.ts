@@ -10,6 +10,11 @@ export const preloadAdminTabs = () =>
     import('@/app/admin/_tabs/dealers-tab'),
     import('@/app/admin/_tabs/faq-tab'),
     import('@/app/admin/_tabs/flash-sales-tab'),
+    // Trang nhập tab qua bốn khối này, nên nạp sẵn từng tab lẻ là chưa đủ.
+    import('@/app/admin/_tabs/group-accounts'),
+    import('@/app/admin/_tabs/group-content'),
+    import('@/app/admin/_tabs/group-ops'),
+    import('@/app/admin/_tabs/group-promo'),
     import('@/app/admin/_tabs/orders-tab'),
     import('@/app/admin/_tabs/quick-reply-tab'),
     import('@/app/admin/_tabs/returns-tab'),

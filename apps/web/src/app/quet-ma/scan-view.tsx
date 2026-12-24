@@ -106,13 +106,13 @@ function LoginOnlyCard({ search, miniLive }: { search: string; miniLive: boolean
  * r49: khách chưa đăng nhập quét được ngay: nhập SĐT đặt hàng rồi quét/nhập mã vận đơn (cùng khung quét và hộp 4 số cuối như khách đăng nhập).
  * Đăng nhập chỉ còn là lối chữ phụ để xem Ví Điểm Xanh.
  */
-function GuestCard({ search, miniLive, maskedPhoto }: { search: string; miniLive: boolean; maskedPhoto: boolean }) {
+function GuestCard({ search, miniLive, maskedPhoto, shopShelf }: { search: string; miniLive: boolean; maskedPhoto: boolean; shopShelf: boolean }) {
   const initialCode = codeOf(search) ?? '';
   const codeParam = new URLSearchParams(search).get('code');
   const loginHref = scanLoginHref(search);
   return (
     <div data-testid="scan-login">
-      <ClaimForm initialCode={initialCode} codeParamRejected={!!codeParam?.trim() && !initialCode} verifyHref={null} guest={{ loginHref, maskedPhoto }} />
+      <ClaimForm initialCode={initialCode} codeParamRejected={!!codeParam?.trim() && !initialCode} verifyHref={null} guest={{ loginHref, maskedPhoto, shopShelf }} />
       <Link href={loginHref} data-testid="scan-login-link" className="mt-3 flex min-h-11 items-center justify-center text-center text-sm font-medium text-forest-700 underline underline-offset-2">
         {WEB.guestLoginOptional}
       </Link>
@@ -153,6 +153,7 @@ export function ScanView({ initialConfig }: { initialConfig?: PublicConfig } = {
   const guestOn = cfg.loyalty?.marketplaceClaimGuestEnabled !== false;
   // R66: mặc định tắt; thiếu trường (API cũ) = tắt, chỉ boolean true thật mới mở bước gửi ảnh cho đơn che hết SĐT.
   const maskedPhotoOn = guestOn && cfg.loyalty?.marketplaceClaimGuestMaskedPhotoEnabled === true;
+  const shopShelfOn = cfg.loyalty?.scanShopShelfEnabled === true;
   // Đo phần trên của phễu: chỉ khi cả tính năng lẫn cờ đo đang bật. `view` = mở trang khi tính năng chạy (không tính trang "sắp mở").
   const funnelOn = enabled && cfg.loyalty?.scanFunnelEventsEnabled === true;
   // Layout effect: chạy trước effect của biểu mẫu con (`form`); nếu không, bước `form` của khách vãng lai bị bỏ vì cờ chưa kịp bật và thứ tự bước bị đảo.
@@ -172,7 +173,7 @@ export function ScanView({ initialConfig }: { initialConfig?: PublicConfig } = {
           <ScanGuide marketplaceEarnPct={cfg.loyalty?.marketplaceEarnPct} collapsed={guideCollapsed} />
           {phase === 'loading' && <Loading />}
           {phase === 'unavailable' && <SessionUnavailable />}
-          {phase === 'guest' && (guestOn ? <GuestCard search={search} miniLive={miniLive} maskedPhoto={maskedPhotoOn} /> : <LoginOnlyCard search={search} miniLive={miniLive} />)}
+          {phase === 'guest' && (guestOn ? <GuestCard search={search} miniLive={miniLive} maskedPhoto={maskedPhotoOn} shopShelf={shopShelfOn} /> : <LoginOnlyCard search={search} miniLive={miniLive} />)}
           {phase === 'authenticated' && <AuthedScan search={search} miniLive={miniLive} />}
         </>
       )}

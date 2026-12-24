@@ -11,45 +11,43 @@ import { smallTouchTargets, unnamedControls, unlabeledFields } from '@/test-util
 
 const nav = vi.hoisted(() => ({
   search: '',
+  path: '/san-pham',
   replaces: [] as string[],
   pushes: [] as string[],
   shallows: [] as string[],
   /** Giữ URL như cũ khi router.replace (mô phỏng điều hướng đang chạy). */
   hold: false,
   listeners: new Set<() => void>(),
+  go(url: string) {
+    const [path, search = ''] = url.split('?', 2);
+    nav.path = path!;
+    nav.search = search;
+    nav.listeners.forEach((l) => l());
+  },
 }));
 // URL hub đổi tại chỗ (History API) thay vì router: middleware sẽ đưa nó sang route tĩnh khác và BrowseView mount lại (lib/use-browse-state.ts).
 vi.mock('@/lib/shallow-url', () => ({
   shallowReplace: (url: string) => {
     nav.shallows.push(url);
-    nav.search = url.includes('?') ? url.slice(url.indexOf('?') + 1) : '';
-    nav.listeners.forEach((l) => l());
+    nav.go(url);
   },
 }));
 vi.mock('next/navigation', async () => {
   const React = await import('react');
+  const subscribe = (cb: () => void) => {
+    nav.listeners.add(cb);
+    return () => nav.listeners.delete(cb);
+  };
   return {
-    usePathname: () => '/san-pham',
+    usePathname: () => React.useSyncExternalStore(subscribe, () => nav.path, () => nav.path),
     useRouter: () => ({
       push: (url: string) => nav.pushes.push(url),
       replace: (url: string) => {
         nav.replaces.push(url);
-        if (nav.hold) return;
-        nav.search = url.includes('?') ? url.slice(url.indexOf('?') + 1) : '';
-        nav.listeners.forEach((l) => l());
+        if (!nav.hold) nav.go(url);
       },
     }),
-    useSearchParams: () =>
-      new URLSearchParams(
-        React.useSyncExternalStore(
-          (cb) => {
-            nav.listeners.add(cb);
-            return () => nav.listeners.delete(cb);
-          },
-          () => nav.search,
-          () => nav.search,
-        ),
-      ),
+    useSearchParams: () => new URLSearchParams(React.useSyncExternalStore(subscribe, () => nav.search, () => nav.search)),
   };
 });
 
@@ -101,6 +99,7 @@ const buttonByName = (root: ParentNode, name: string | RegExp) =>
   null;
 
 beforeEach(() => {
+  nav.path = '/san-pham';
   nav.search = '';
   nav.replaces = [];
   nav.pushes = [];
@@ -126,6 +125,42 @@ afterEach(() => {
   mounted?.unmount();
   mounted = null;
   vi.useRealTimers();
+});
+
+describe('BrowseView — mở từ /danh-muc/<slug>', () => {
+  const open = (search = '') => {
+    nav.path = '/danh-muc/dau-goi';
+    nav.search = search;
+    return mount({ categories: CATEGORIES, brands: BRANDS, category: { id: 'c-goi', slug: 'dau-goi' }, about: <p data-testid="about">giới thiệu</p> });
+  };
+
+  it('danh mục đọc từ đường dẫn: tải đúng danh mục, tiêu đề là tên danh mục, có khối giới thiệu', async () => {
+    const { container } = open('utm_source=zalo');
+    await flush();
+    expect(productCalls()[0]).toEqual({ page: 1, limit: 20, category: 'c-goi' });
+    expect(container.querySelector('h1')!.textContent).toBe('Dầu gội');
+    expect(container.querySelector('[data-testid="about"]')).not.toBeNull();
+  });
+
+  it('thêm rồi gỡ bộ lọc: đổi URL tại chỗ (không mount lại), giữ ref và utm; đang lọc thì ẩn khối giới thiệu', async () => {
+    const { container } = open('utm_source=zalo&ref=AN1');
+    await flush();
+    click(buttonByName(container.querySelector('[role="group"][aria-label="Sắp xếp"]')!, 'Mới'));
+    await flush();
+    expect(nav.shallows).toEqual(['/san-pham?category=c-goi&sort=newest&utm_source=zalo&ref=AN1']);
+    expect(productCalls().at(-1)).toMatchObject({ category: 'c-goi', sort: 'newest' });
+    expect(container.querySelector('[data-testid="about"]')).toBeNull();
+    click(buttonByName(container.querySelector('[role="group"][aria-label="Sắp xếp"]')!, 'Phổ biến'));
+    await flush();
+    expect(nav.replaces).toEqual(['/danh-muc/dau-goi?utm_source=zalo&ref=AN1']);
+    expect(container.querySelector('[data-testid="about"]')).not.toBeNull();
+  });
+
+  it('?focus=search: gỡ cờ mà vẫn ở trang danh mục', async () => {
+    open('focus=search&ref=AN1');
+    await flush();
+    expect(nav.replaces).toEqual(['/danh-muc/dau-goi?ref=AN1']);
+  });
 });
 
 describe('BrowseView — hub ở gốc', () => {
@@ -168,7 +203,7 @@ describe('BrowseView — hub ở gốc', () => {
     const { container } = mount();
     await flush();
     click(buttonByName(container, 'Dầu gội'));
-    expect(nav.pushes.at(-1)).toBe('/san-pham?category=c-goi');
+    expect(nav.pushes.at(-1)).toBe('/danh-muc/dau-goi');
     click(buttonByName(container, 'Tất cả'));
     expect(nav.pushes.at(-1)).toBe('/san-pham?all=1');
     click(buttonByName(container, 'Xem tất cả sản phẩm'));
@@ -414,7 +449,7 @@ describe('BrowseView — danh sách và trạng thái URL', () => {
     typeInto(input, 'dầu');
     await act(async () => { await vi.advanceTimersByTimeAsync(350); });
     click(buttonByName(hub.container, /Dầu gội/));
-    expect(nav.pushes.at(-1)).toBe('/san-pham?category=c-goi');
+    expect(nav.pushes.at(-1)).toBe('/danh-muc/dau-goi');
     expect(nav.replaces).toEqual([]);
     mounted!.unmount();
 
@@ -427,7 +462,7 @@ describe('BrowseView — danh sách và trạng thái URL', () => {
     typeInto(input2, 'dầu');
     await act(async () => { await vi.advanceTimersByTimeAsync(350); });
     click(buttonByName(list.container, /Dầu gội/));
-    expect(nav.replaces.at(-1)).toBe('/san-pham?category=c-goi');
+    expect(nav.replaces.at(-1)).toBe('/danh-muc/dau-goi');
     expect(nav.pushes).toEqual([]);
   });
 
@@ -436,7 +471,7 @@ describe('BrowseView — danh sách và trạng thái URL', () => {
     const { container } = mount();
     await flush();
     click(container.querySelector<HTMLElement>('[data-testid="filter-sidebar"] button[aria-pressed]:not([aria-pressed="true"])'));
-    expect(nav.replaces.at(-1)).toBe('/san-pham?category=c-goi');
+    expect(nav.replaces.at(-1)).toBe('/danh-muc/dau-goi');
     expect(nav.pushes).toEqual([]);
   });
 
@@ -451,7 +486,7 @@ describe('BrowseView — danh sách và trạng thái URL', () => {
     expect(buttonByName(group, 'Tất cả')!.getAttribute('aria-pressed')).toBe('true');
     expect(container.querySelector('button[aria-label="Bỏ lọc Chăm sóc da"]')).toBeNull();
     click(buttonByName(group, 'Chống nắng'));
-    expect(nav.replaces.at(-1)).toBe('/san-pham?category=c-nang');
+    expect(nav.replaces.at(-1)).toBe('/danh-muc/c-nang');
   });
 
   it('đang ở danh mục con: tiêu đề là tên con, chip của con được chọn, "Tất cả" quay về cha', async () => {
@@ -463,7 +498,7 @@ describe('BrowseView — danh sách và trạng thái URL', () => {
     const group = container.querySelector('[role="group"][aria-label="Danh mục con"]')!;
     expect(buttonByName(group, 'Chống nắng')!.getAttribute('aria-pressed')).toBe('true');
     click(buttonByName(group, 'Tất cả'));
-    expect(nav.replaces.at(-1)).toBe('/san-pham?category=c-da');
+    expect(nav.replaces.at(-1)).toBe('/danh-muc/cham-soc-da');
   });
 
   it('danh mục gốc không có con: không có hàng chip', async () => {
@@ -946,7 +981,7 @@ describe('BrowseView — khung danh sách cho máy tính (tiêu đề, breadcrum
     await flush();
     expect(crumbs(container)).toEqual(['Trang chủ', 'Danh mục', 'Chăm sóc da', 'Chống nắng']);
     const links = [...container.querySelectorAll('nav[aria-label="Breadcrumb"] a')].map((a) => a.getAttribute('href'));
-    expect(links).toEqual(['/', '/san-pham', '/san-pham?category=c-da']);
+    expect(links).toEqual(['/', '/san-pham', '/danh-muc/cham-soc-da']);
     expect(container.querySelector('nav[aria-label="Breadcrumb"] [aria-current="page"]')!.textContent).toBe('Chống nắng');
   });
 
@@ -1521,7 +1556,8 @@ describe('BrowseView — tìm không ra có lối đi tiếp (wave tubu-w2-05 D)
     await flush(10);
     click(byText(container.querySelector('[data-testid="zero-result-paths"] [role="group"]')!, 'button', 'Nước giặt')!);
     await flush(4);
-    expect(new URLSearchParams(nav.search).get('category')).toBe('c-giat');
+    expect(nav.path).toBe('/danh-muc/nuoc-giat');
+    expect(productCalls().at(-1)).toMatchObject({ category: 'c-giat' });
   });
 
   it('không có danh mục gần, không chat, không gợi ý: chỉ còn kệ bán chạy', async () => {

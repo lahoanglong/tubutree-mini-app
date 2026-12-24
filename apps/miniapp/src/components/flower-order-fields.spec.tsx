@@ -5,6 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FLOWER_CARD_TEMPLATES, FLOWER_DELIVERY_SLOTS, validateFlowerOrder, type FlowerOrderInput } from '@tubutree/app-core/flower-zone';
 import { FlowerOrderFields } from './flower-order-fields';
 
+vi.mock('../hooks/use-public-config', () => ({ usePublicConfig: () => ({}) }));
+
 // 10:00 giờ VN ngày 2026-12-10 (03:00 UTC).
 const NOW = new Date('2026-12-10T03:00:00Z');
 const TODAY = '2026-12-10';

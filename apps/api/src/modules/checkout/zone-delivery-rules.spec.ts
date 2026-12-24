@@ -1,5 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
-import { foodCutoffCountdown, foodDeliveryFor, isHcmAddress, productZoneFlags, zoneDeliveryNotes, zoneHcmOnlyMessage, zoneScopeNote, zonesInCart } from '@tubutree/shared-types';
+import { foodCutoffCountdown, foodDeliveryFor, foodScheduleOf, isHcmAddress, productZoneFlags, zoneDeliveryNotes, zoneHcmOnlyMessage, zoneScopeNote, zonesInCart } from '@tubutree/shared-types';
 import { assertZoneHcmOnly, loadZoneHcmPolicy, zoneLinesOfOrder } from './zone-delivery-rules';
 import { ZONE_JSON_RULES } from '../catalog/zone-storefronts';
 
@@ -317,6 +317,30 @@ describe('foodCutoffCountdown (đếm ngược giờ chốt 21:00 theo giờ Vi�
 
   it('zoneDeliveryNotes dùng chữ đếm ngược khi có `now`', () => {
     expect(zoneDeliveryNotes(['food'], { now: new Date('2026-12-09T11:45:00Z') })[1]).toBe('Thực phẩm: Đặt trong 2h15p nữa để giao ngày mai (10/12) · chốt 21:00');
+  });
+});
+
+describe('món đặt trước (Mua hộ, SKU CDL-MH-): không hứa ngày mai', () => {
+  const noon = new Date('2026-12-09T05:00:00Z');
+
+  it('productZoneFlags: mọi phân loại là Mua hộ thì có preorderLine; hàng thường, thiếu SKU, hay lẫn hai loại thì không', () => {
+    expect(productZoneFlags({ slug: 'cdl-x', skus: ['CDL-MH-cm1'] })).toEqual({ foodLine: true, preorderLine: true });
+    expect(productZoneFlags({ slug: 'cdl-x', skus: ['CDL-cm1'] })).toEqual({ foodLine: true });
+    expect(productZoneFlags({ slug: 'cdl-x' })).toEqual({ foodLine: true });
+    expect(productZoneFlags({ slug: 'cdl-x', skus: ['CDL-MH-cm1', 'CDL-cm2'] })).toEqual({ foodLine: true });
+  });
+
+  it('foodScheduleOf: không có thực phẩm, chỉ hàng thường, chỉ đặt trước, lẫn hai loại', () => {
+    expect(foodScheduleOf([{}, { flowerLine: true }])).toBe('none');
+    expect(foodScheduleOf([{ foodLine: true }, {}])).toBe('next_day');
+    expect(foodScheduleOf([{ foodLine: true, preorderLine: true }])).toBe('preorder');
+    expect(foodScheduleOf([{ foodLine: true, preorderLine: true }, { foodLine: true }])).toBe('mixed');
+  });
+
+  it('ghi chú trang món đặt trước: chỉ còn phạm vi giao, có hay không có giờ hiện tại', () => {
+    expect(zoneDeliveryNotes(['food'], { now: noon, preorder: true })).toEqual(['Chỉ giao TP.HCM']);
+    expect(zoneDeliveryNotes(['food'], { preorder: true })).toEqual(['Chỉ giao TP.HCM']);
+    expect(zoneDeliveryNotes(['food'], { now: noon, preorder: false })[1]).toContain('giao ngày mai');
   });
 });
 

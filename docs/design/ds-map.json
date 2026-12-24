@@ -101,7 +101,8 @@
       "screens": [
         "/s/:slug",
         "/gift-combos",
-        "/product/:slug"
+        "/product/:slug",
+        "/eco-quiz"
       ]
     },
     {
@@ -1237,6 +1238,15 @@
       ]
     },
     {
+      "name": "EcoSwapCard",
+      "miniapp": "apps/miniapp/src/components/product/eco-swap-card.tsx",
+      "web": "apps/web/src/components/mini/eco-swap-card.tsx",
+      "props": "EcoSwapCardProps",
+      "screens": [
+        "/product/:slug"
+      ]
+    },
+    {
       "name": "PdpDetailRow",
       "miniapp": "apps/miniapp/src/components/product/pdp-detail-row.tsx",
       "web": "apps/web/src/components/mini/pdp-detail-row.tsx",
@@ -1253,7 +1263,10 @@
         "miniOnly": [
           "onOpenMap"
         ],
-        "reason": "web mở bản đồ nhãn bằng liên kết thật tới /cau-chuyen (thành phần máy chủ, công cụ tìm kiếm đi theo được); Mini điều hướng bằng router"
+        "webOnly": [
+          "foodSchedule"
+        ],
+        "reason": "web mở bản đồ nhãn bằng liên kết thật tới /cau-chuyen (thành phần máy chủ, công cụ tìm kiếm đi theo được); Mini điều hướng bằng router. `foodSchedule`: trang web dựng sẵn nên ngày giao Thực phẩm phải tính lại ở trình duyệt khi khu có ngày nghỉ; Mini luôn tính theo giờ hiện tại"
       },
       "screens": [
         "/product/:slug"

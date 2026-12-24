@@ -1146,13 +1146,16 @@ describe('/dang-nhap — Email kèm Cloudflare Turnstile (w75-02)', () => {
       expect(api.render).toHaveBeenCalledTimes(1);
       expect(widgets[0]!.opts).toMatchObject({ sitekey: '0xSITE', action: 'email_otp', execution: 'execute', appearance: 'interaction-only' });
       expect(container.contains(widgets[0]!.el)).toBe(true);
+      // Chỉ nhìn lệnh xin mã: hàng đợi analytics dùng chung apiFetch, có thể gửi /events/web ngay sau đó.
+      const otpRequests = () => mocks.apiFetch.mock.calls.filter(([path]) => path === '/auth/email-otp/request').map(([, init]) => init);
+      const request = (captchaToken: string) => ({ method: 'POST', body: { email: 'khach@gmail.com', captchaToken }, auth: false, timeoutMs: 35_000 });
       await sendEmail(container);
-      expect(mocks.apiFetch).toHaveBeenLastCalledWith('/auth/email-otp/request', { method: 'POST', body: { email: 'khach@gmail.com', captchaToken: 'cf-token-1' }, auth: false, timeoutMs: 35_000 });
+      expect(otpRequests()).toEqual([request('cf-token-1')]);
       expect(container.contains(widgets[0]!.el)).toBe(true);
       act(() => vi.advanceTimersByTime(60_000));
       click(resendButton(container));
       await flush(8);
-      expect(mocks.apiFetch).toHaveBeenLastCalledWith('/auth/email-otp/request', { method: 'POST', body: { email: 'khach@gmail.com', captchaToken: 'cf-token-2' }, auth: false, timeoutMs: 35_000 });
+      expect(otpRequests()).toEqual([request('cf-token-1'), request('cf-token-2')]);
       expect(api.render).toHaveBeenCalledTimes(1);
       expect(api.reset).toHaveBeenCalledTimes(2);
     } finally {

@@ -4,9 +4,11 @@ import { useEffect, useState } from 'react';
 import {
   parcelHeadShown,
   parcelHeadView,
+  parcelLineNote,
   type ParcelFulfiller,
   type ParcelZoneLine,
 } from '@tubutree/app-core/commerce/parcel-badges';
+import { foodScheduleOf } from '@tubutree/shared-types';
 import { serverNow } from '@tubutree/app-core/server-clock';
 import { Badge } from '@/components/mini';
 import { usePublicConfig } from '@/lib/use-public-config';
@@ -58,6 +60,7 @@ export function ParcelHeader({
     cartHasZone,
     now,
     cutoff: cfg.zoneCutoff ?? null,
+    daysOff: cfg.zoneDaysOff,
     foodOn: !!cfg.foodZone,
   });
   if (!parcelHeadShown(groups, fulfiller, view)) return null;
@@ -77,5 +80,23 @@ export function ParcelHeader({
         </Badge>
       ))}
     </div>
+  );
+}
+
+/** Lịch giao riêng của một dòng trong kiện lẫn hàng tươi và món đặt trước (`parcelLineNote`, app-core); kiện một loại thì đầu kiện đã nói nên không vẽ gì. */
+export function ParcelLineNote({ line, lines }: { line: ParcelZoneLine; lines: readonly ParcelZoneLine[] }) {
+  if (!line.foodLine || foodScheduleOf(lines) !== 'mixed') return null;
+  return <LineNote line={line} lines={lines} />;
+}
+
+function LineNote({ line, lines }: { line: ParcelZoneLine; lines: readonly ParcelZoneLine[] }) {
+  const cfg = usePublicConfig();
+  const now = useMinuteNow();
+  const note = parcelLineNote(line, lines, { now, cutoff: cfg.zoneCutoff ?? null, daysOff: cfg.zoneDaysOff, foodOn: !!cfg.foodZone });
+  if (!note) return null;
+  return (
+    <span data-testid="parcel-line-note" className="block basis-full text-caption text-[color:var(--color-text-secondary)]">
+      {note}
+    </span>
   );
 }

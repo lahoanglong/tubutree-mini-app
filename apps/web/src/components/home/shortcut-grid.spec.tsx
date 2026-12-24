@@ -110,4 +110,11 @@ describe('ShortcutGrid web: hàng "Đổi rác lấy quà" + lưới 8 icon dị
       expect((el.getAttribute('aria-label') ?? '').toLowerCase().startsWith(visible), `${el.getAttribute('aria-label')} / ${visible}`).toBe(true);
     }
   });
+
+  it('không lặp dòng miễn phí giao dưới lưới (khối quà khách mới và thanh giỏ đã nói ngưỡng; Mini cũng không có)', () => {
+    mocks.cfg = { isLoaded: true, waste: { enabled: true }, freeshipThreshold: 199_000, foodZone: { partner: 'CHODELI' }, flowerZoneEnabled: true };
+    const c = mount();
+    expect(c.querySelector('[data-testid="zone-freeship-note"]')).toBeNull();
+    expect(c.textContent).not.toContain('miễn phí giao hàng từ');
+  });
 });

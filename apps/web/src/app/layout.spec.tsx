@@ -99,6 +99,15 @@ describe('RootLayout — đánh dấu host gian hàng trước khi vẽ', () => 
     expect(html.indexOf('</head>')).toBeLessThan(html.indexOf('<body'));
   });
 
+  it('script điền từ khoá trên URL đứng sau ô tìm trong <body>, để ô có chữ trước khi React hydrate', () => {
+    const at = html.indexOf("getElementById(\"site-search-q\")");
+    // SiteHeader (chứa ô tìm) là bản giả ở spec này: lấy khung của nó làm mốc.
+    const header = html.indexOf('data-testid="header"');
+    expect(header).toBeGreaterThan(-1);
+    expect(at).toBeGreaterThan(header);
+    expect(at).toBeLessThan(html.indexOf('</body>'));
+  });
+
   it('globals.css ẩn khung tìm kiếm khi <html> có data-tenant-host', () => {
     const css = readFileSync(fileURLToPath(new URL('./globals.css', import.meta.url)), 'utf8');
     expect(css).toMatch(/html\[data-tenant-host\]\s+\[data-site-search\]\s*\{[^}]*display:\s*none/);

@@ -14,18 +14,21 @@ const WHEEL_BG = `conic-gradient(${SLOTS.map((_, i) => `${i % 2 === 0 ? 'var(--s
 
 export function WheelOfFortune({
   cost,
+  bonusSpins = 0,
   points = null,
   onEarnPoints,
   onSpin,
   onResult,
 }: {
   cost: number;
+  /** Lượt quay tặng (thưởng giới thiệu): còn thì quay không trừ Điểm Xanh và không bị chặn vì thiếu điểm. */
+  bonusSpins?: number;
   /** Điểm Xanh dùng được; thiếu thì thay nút quay bằng số dư và lối "Cách kiếm Điểm Xanh". null = chưa biết, vẫn cho quay. */
   points?: number | null;
   onEarnPoints?: () => void;
   onSpin: () => Promise<SpinResult>;
   /** `null` = vừa bắt đầu lượt quay mới; có `prize` = kết quả thật của backend. Hộp kết quả do cấp trang dựng (xem WheelPrizeSheet). */
-  onResult: (prize: SpinResult['prize'] | null) => void;
+  onResult: (prize: SpinResult['prize'] | null, replayed?: boolean) => void;
 }) {
   const [rotation, setRotation] = useState(0);
   const [spinning, setSpinning] = useState(false);
@@ -40,6 +43,11 @@ export function WheelOfFortune({
     try {
       // Chờ giải thật của máy chủ rồi mới quay, để kim dừng đúng ô trúng. Lỗi thì bánh xe đứng yên.
       const result = await onSpin();
+      // Kết quả lưu của lượt trước (khoá cũ): không quay như trúng mới, chỉ mở hộp để khách thấy giải đã trúng.
+      if (result.replayed) {
+        onResult(result.prize, true);
+        return;
+      }
       const slot = pickWheelSlot(result.prize);
       setRotation((r) => wheelRotationFor(r, slot, 5, Math.random() - 0.5));
       await new Promise((r) => setTimeout(r, SPIN_MS));
@@ -52,7 +60,7 @@ export function WheelOfFortune({
     }
   };
 
-  const short = points != null && points < cost && !!onEarnPoints;
+  const short = bonusSpins <= 0 && points != null && points < cost && !!onEarnPoints;
 
   return (
     <div className="flex flex-col items-center gap-4">
@@ -116,7 +124,7 @@ export function WheelOfFortune({
           onClick={() => void handleSpin()}
           className={`${ui.btnPrimary} min-h-12 min-w-[200px] tabular-nums`}
         >
-          {spinning ? 'Đang quay…' : `Quay ngay (${formatNumber(cost)} Điểm Xanh)`}
+          {spinning ? 'Đang quay…' : bonusSpins > 0 ? `Quay miễn phí (còn ${bonusSpins} lượt tặng)` : `Quay ngay (${formatNumber(cost)} Điểm Xanh)`}
         </button>
       )}
     </div>

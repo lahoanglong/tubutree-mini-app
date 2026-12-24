@@ -148,6 +148,16 @@ test.describe('Cẩm nang trên Mini App', () => {
     await expect(page.getByTestId('guide-card').first()).toBeVisible({ timeout: 15_000 });
   });
 
+  test('mở slug cũ của bài đã gộp: hiện đúng bài đích, lưu đọc sau theo bài đích', async ({ page, api }) => {
+    mockGuides(api);
+    api.get('/articles/:slug', DETAIL);
+    await page.goto('/guides/rua-chen-bai-cu');
+    await expect(page.getByRole('heading', { level: 1, name: A1.title })).toBeVisible({ timeout: 30_000 });
+    await page.getByRole('button', { name: 'Lưu đọc sau' }).click();
+    await page.goto(`/guides/${A1.slug}`);
+    await expect(page.getByRole('button', { name: /^Đã lưu/ })).toBeVisible({ timeout: 30_000 });
+  });
+
   test('trang sản phẩm có 1 bài gắn: khối "Cẩm nang liên quan" hiện bài đó, chạm mở bài', async ({ page, api }) => {
     mockGuides(api);
     api.get('/articles/for-product/:slug', ({ params }) => (params.slug === NRC.slug ? [A1] : []));

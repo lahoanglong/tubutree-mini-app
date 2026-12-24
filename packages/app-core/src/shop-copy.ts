@@ -74,6 +74,17 @@ export const SHOP_COPY: Record<string, string> = {
   'order.timeline.delivered': 'Hoàn tất',
   'order.timeline.cancelled': 'Đã huỷ',
   'order.timeline.returned': 'Đã hoàn trả',
+  // Các kiện của một lần đặt tách theo nơi giao (commerce/parcel-timeline.ts); dùng ở chi tiết đơn Mini App và web
+  'parcel.title': 'Các kiện của lần đặt', // tối đa 28 ký tự
+  'parcel.kind.tubu': 'Kiện {name}', // tên bên giao, dài theo tên gian
+  'parcel.kind.food': 'Kiện Thực phẩm', // tối đa 20
+  'parcel.kind.flower': 'Kiện Hoa', // tối đa 20
+  'parcel.eta.date': 'Dự kiến giao {date}', // tối đa 24
+  'parcel.eta.flowerSlot': 'Giao {date}, khung {slot}', // tối đa 36
+  'parcel.eta.flowerDay': 'Giao {date}', // tối đa 16
+  'parcel.today': 'hôm nay', // tối đa 8
+  'parcel.here': 'Đang xem', // tối đa 12
+  'parcel.open': 'Xem kiện {code}', // tối đa 24
   // Nút chép thông tin đơn và đoạn tóm tắt khách dán vào Zalo
   'order.copy.button': 'Sao chép thông tin đơn',
   'order.copy.done': 'Đã sao chép',
@@ -381,7 +392,7 @@ export const SHOP_COPY: Record<string, string> = {
   // Nhãn trên ảnh đầu của thư viện khi sản phẩm có video (tubu-w68-03): chạm thì dải cuộn tới ô video đầu tiên.
   'pdp.videoJump': 'Video',
   'pdp.realPhoto': 'Ảnh thực tế',
-  'pdp.muaHo': 'Mua hộ đặt trước · giao TP.HCM từ ngày mai',
+  'pdp.muaHo': 'Mua hộ đặt trước · báo ngày giao sau khi đặt',
   'pdp.videoFailed': 'Không phát được video này.',
   // Xem ảnh/video đánh giá toàn màn hình (ReviewMediaLightbox): nhãn đọc của nút mở, nút trước/sau, nhãn người mua, nút thêm giỏ ở chân.
   'review.mediaOpenImage': 'Xem ảnh đánh giá {n}',
@@ -622,6 +633,7 @@ export const SHOP_COPY: Record<string, string> = {
   'browse.brands': 'Thương hiệu',
   'zone.cutoffOpen': 'Đặt trước {time} để nhận ngày mai',
   'zone.cutoffClosed': 'Đã quá giờ chốt {time}: đơn nhận ngày kia',
+  'zone.cutoffDayOff': 'Đơn đặt bây giờ giao ngày {date}',
   'zone.priceSpoken': '{name}, {price} mỗi {unit}',
   'zone.freshTitle': 'Thực phẩm Chợ Deli',
   'zone.freshSub': 'Rau củ, thịt cá cho bữa cơm nhà',

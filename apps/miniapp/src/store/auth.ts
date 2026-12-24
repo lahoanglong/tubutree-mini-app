@@ -110,6 +110,11 @@ interface AuthState {
   ensurePhone: () => Promise<string | null>;
   /** Như ensurePhone nhưng lỗi API (409 SĐT đã gắn tài khoản khác, mất mạng, 5xx) được ném để nút liên kết nói đúng lý do. Khách từ chối sheet thì vẫn trả null. */
   ensurePhoneOrThrow: () => Promise<string | null>;
+  /**
+   * Nối Zalo vào phiên khách (`guest_`) khi khách bấm nút, kể cả phiên đã có SĐT (ensurePhoneOrThrow bỏ qua ca này). false = khách từ
+   * chối hoặc Zalo không khả dụng trên máy; máy chủ từ chối (409 với tài khoản Email hay chỉ có SĐT) thì ném lỗi.
+   */
+  linkZalo: () => Promise<boolean>;
   logout: () => Promise<void>;
 }
 
@@ -327,6 +332,21 @@ let phoneLinkInFlight: Promise<string | null> | null = null;
 /** Số restore() đang đỗ chờ logout: login() không chờ chúng (chúng chờ login), kể cả khi logout vừa xong. */
 let restoreParked = 0;
 
+/** Nối Zalo trên máy vào phiên hiện tại, không xin SĐT. false = Zalo không khả dụng hoặc phiên đã đổi; lỗi API được ném. */
+async function linkSessionToZalo(): Promise<boolean> {
+  const epoch = sessionEpoch;
+  let creds: Awaited<ReturnType<typeof getZaloAccessToken>>;
+  try {
+    creds = await getZaloAccessToken();
+  } catch {
+    return false;
+  }
+  const res = await ensurePhoneApi(creds.code, creds.accessToken);
+  if (!(await adoptSession(res, epoch))) return false;
+  useAuthStore.setState({ user: res.user, status: 'authenticated' });
+  return true;
+}
+
 /**
  * Nâng cấp NGẦM một phiên khách sang Zalo thật khi Zalo giờ đã khả dụng (A7-01) — chạy NỀN sau
  * khi app đã vào được với phiên khách, KHÔNG chặn UI, KHÔNG xin SĐT (không gọi requestZaloPhoneToken()).
@@ -335,18 +355,12 @@ let restoreParked = 0;
  * lại giỏ/địa chỉ/điểm của phiên khách. Lỗi (Zalo vẫn chưa khả dụng, mất mạng...) bị nuốt — giữ
  * nguyên phiên khách hiện tại, không ảnh hưởng trải nghiệm, thử lại ở lần mở app kế tiếp.
  */
-function upgradeGuestSilently(): Promise<void> {
-  const epoch = sessionEpoch;
-  return (async () => {
-    try {
-      const { code, accessToken } = await getZaloAccessToken();
-      const res = await ensurePhoneApi(code, accessToken);
-      if (!(await adoptSession(res, epoch))) return;
-      useAuthStore.setState({ user: res.user, status: 'authenticated' });
-    } catch {
-      /* Zalo vẫn chưa khả dụng / lỗi khác — giữ nguyên phiên khách, thử lại ở lần mở app sau. */
-    }
-  })();
+async function upgradeGuestSilently(): Promise<void> {
+  try {
+    await linkSessionToZalo();
+  } catch {
+    /* Lỗi mạng/máy chủ: giữ nguyên phiên khách, thử lại ở lần mở app sau. */
+  }
 }
 
 export const useAuthStore = create<AuthState>((set, get) => ({
@@ -505,6 +519,15 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     });
     phoneLinkInFlight = tracked;
     return tracked;
+  },
+
+  linkZalo: async () => {
+    if (get().user?.phone) return linkSessionToZalo();
+    // Chưa có SĐT thì đi đường xin SĐT: một lần chạm xong cả hai, vòng quay cũng cần SĐT.
+    await get().ensurePhoneOrThrow();
+    // Xét Zalo chứ không xét SĐT: số đã thuộc tài khoản khác thì máy chủ vẫn nối Zalo và để trống SĐT.
+    const zaloId = get().user?.zaloId;
+    return !!zaloId && !/^(guest|email)_/.test(zaloId);
   },
 
   logout: () => {

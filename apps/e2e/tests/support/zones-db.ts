@@ -72,7 +72,18 @@ export const BULK_FOOD_RAU_CU = 21; // 20 hạt giống + món mẫu 'Rau cải 
 export const BULK_FOOD_THIT_TUOI = 15;
 export const BULK_FLOWER_TOTAL = 637;
 export const BULK_FLOWER_CHIA_BUON = 5;
+/** Bài Cẩm nang cho khối cuối /thuc-pham: ba bài mới nhất của hai chủ đề đồ ăn hiện, bài thứ tư cũ hơn và bài chủ đề khác không hiện. */
+export const BULK_FOOD_GUIDES = ['e2e-khu-an-1', 'e2e-khu-an-2', 'e2e-khu-an-3'] as const;
+async function seedFoodGuides(prisma: any): Promise<void> {
+  const rows: [string, string, number][] = [[BULK_FOOD_GUIDES[0], 'an-sach-rau-cu', 9], [BULK_FOOD_GUIDES[1], 'an-uong-lanh-manh', 8], [BULK_FOOD_GUIDES[2], 'an-sach-rau-cu', 7], ['e2e-khu-an-4', 'an-uong-lanh-manh', 6], ['e2e-khu-khac', 'song-xanh', 10]];
+  for (const [slug, topic, day] of rows) {
+    await prisma.article.create({
+      data: { slug, title: `Bài ${slug} có tiêu đề đủ dài để xuống hai dòng ở khổ điện thoại`, description: 'Bài kiểm thử.', bodyHtml: '<p>Bài kiểm thử.</p>', status: 'PUBLISHED', publishedAt: new Date(Date.UTC(2026, 11, day)), topic: { connect: { slug: topic } } },
+    });
+  }
+}
 async function seedBulk(prisma: any, foodSfId: string, flowerSfId: string): Promise<void> {
+  await seedFoodGuides(prisma);
   const groups: [string, number][] = [['veggie', 20], ['fruit', 10], ['fresh-meat', 15], ['seafood', 10], ['egg', 5], ['gia-vi-nuoc-cham-xot', 30], ['bun-pho-mi-o-kho', 20], ['bia-tra-ca-phe-o-uong', 10], ['others', 672]];
   const flowers: [string, number, number][] = [['bo-hoa', 576, 300_000], ['ke-hoa-chuc-mung', 15, 650_000], ['ke-hoa-chia-buon', 5, 900_000], ['hoa-su-kien', 5, 1_500_000], ['gio-hoa', 15, 450_000], ['nuoc-hoa', 20, 2_000_000]];
   const rows: { zone: 'food' | 'flower'; sf: string; tag: string; i: number; price: number }[] = [];
@@ -131,6 +142,10 @@ export const zonesOrdersSince = (since: Date): Promise<{ code: string; fulfiller
   withDb((p) =>
     p.order.findMany({ where: { userId: E2E_USER_ID, createdAt: { gte: since } }, select: { code: true, fulfiller: true, fulfillerStorefrontId: true, shippingAddress: true, paymentMethod: true }, orderBy: { createdAt: 'asc' } }),
   );
+
+/** Đơn khách vãng lai theo mã, để kiểm phần hoa đã lưu. */
+export const zonesGuestOrder = (code: string): Promise<{ status: string; paymentMethod: string; fulfiller: string; shippingAddress: any } | null> =>
+  withDb((p) => p.order.findFirst({ where: { code, guestPhone: { not: null } }, select: { status: true, paymentMethod: true, fulfiller: true, shippingAddress: true } }));
 
 /** Điều khoản phí giao đang cấu hình của hai gian hàng khu: phí riêng (null = dùng mặc định) và ngưỡng miễn phí. */
 export const zonesShippingTerms = (): Promise<{ defaultFee: number; food: { fee: number | null; freeFrom: number | null }; flower: { fee: number | null; freeFrom: number | null } }> =>

@@ -1,0 +1,25 @@
+import type { WheelGift } from '@tubutree/app-core/api/event-wheel';
+import { ui } from '@/lib/guest-ui';
+
+/** Túi quà của tôi: dùng dưới vòng quay và khi vòng quay đã đóng mà khách còn quà. */
+export function GiftBag({ gifts, note, onTake }: { gifts: WheelGift[]; note?: string; onTake: (gift: WheelGift) => void }) {
+  return (
+    <div className="mt-3 rounded-2xl bg-[var(--color-bg-surface)] p-4">
+      <h3 className="font-semibold text-[color:var(--color-text-primary)]">Túi quà của tôi</h3>
+      {note && <p role="status" className="mt-1 text-sm text-[color:var(--color-text-secondary)]">{note}</p>}
+      {gifts.map((g) => (
+        <div key={g.id} className="flex min-h-14 items-center gap-3">
+          <span className="flex-1">
+            {g.label}
+            <small className="block text-caption text-[color:var(--color-text-secondary)]">{g.sub}</small>
+          </span>
+          {g.live && (
+            <button type="button" className={ui.btnPrimary} onClick={() => onTake(g)}>
+              {g.status === 'IN_CART' ? 'Xem giỏ' : 'Nhận quà ngay'}
+            </button>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}

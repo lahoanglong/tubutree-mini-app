@@ -1,5 +1,7 @@
+import { readFileSync } from 'fs';
 import { test, expect, type APIRequestContext } from '@playwright/test';
-import { readDb, seedWheelWorld, setPrizeWeights, WHEEL_HELLO_MISSION, WHEEL_HELLO_URL, WHEEL_PRICE, WHEEL_SLUG, WHEEL_USERS, wheelToken } from './support/wheel-db';
+import { serverWithoutCampaigns } from './support/server-initial';
+import { readDb, seedLateGifts, seedWheelWorld, setPrizeWeights, setWheelEvent, setWheelFlag, WHEEL_HELLO_MISSION, WHEEL_HELLO_URL, WHEEL_PRICE, WHEEL_SLUG, WHEEL_USERS, wheelToken } from './support/wheel-db';
 
 /**
  * Vòng quay Giáng Sinh + Quà 0đ + Freeship 199k, API thật + Postgres tạm (web-gate.sh với E2E_WHEEL_ON=1).
@@ -10,6 +12,7 @@ import { readDb, seedWheelWorld, setPrizeWeights, WHEEL_HELLO_MISSION, WHEEL_HEL
 const API = `http://localhost:${process.env.E2E_API_PORT}/api`;
 const EVENT = `/event-wheel/events/${WHEEL_SLUG}`;
 const FLAT_FEE = 19_000;
+const TINY_PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
 const ready = process.env.E2E_WHEEL_ON === '1' && !!process.env.JWT_ACCESS_SECRET;
 
 type Reply = { status: number; body: any };
@@ -31,6 +34,22 @@ const ok = (r: Reply) => r.status >= 200 && r.status < 300;
 const mission = (state: any, code: string) => state.me.groups.flatMap((g: any) => g.items).find((m: any) => m.code === code);
 let keySeq = 0;
 const spinKey = (tag: string) => `e2e-${tag}-${Date.now()}-${keySeq++}`;
+
+/** Kiểm đúng câu "đã đóng", không chỉ mã lỗi: khách đã hết lượt thì quay lúc nào cũng bị từ chối, dù sự kiện còn mở. */
+async function expectWheelClosed(who: ReturnType<typeof asUser>, name: string): Promise<void> {
+  const mission = `/event-wheel/missions/${encodeURIComponent(WHEEL_HELLO_MISSION)}`;
+  const calls: Array<[string, unknown?]> = [
+    [`${EVENT}/spin`, { key: spinKey('closed') }],
+    [`${EVENT}/chests/3`],
+    [`${mission}/start`, { slug: WHEEL_SLUG }],
+    [`${mission}/claim`, { slug: WHEEL_SLUG }],
+  ];
+  for (const [path, body] of calls) {
+    const res = await who('POST', path, body);
+    expect(ok(res), `${name}: ${path}`).toBe(false);
+    expect(res.body.message, `${name}: ${path}`).toBe('Sự kiện chưa mở hoặc đã kết thúc.');
+  }
+}
 
 test.describe.configure({ mode: 'serial', retries: 0 });
 test.describe('API E2E - Vòng quay Giáng Sinh, quà 0đ, freeship 199k', () => {
@@ -172,5 +191,131 @@ test.describe('API E2E - Vòng quay Giáng Sinh, quà 0đ, freeship 199k', () =>
     expect(ok(quote)).toBe(true);
     expect(quote.body.eventGift ?? null).toBeNull();
     expect(quote.body.shippingFee).toBe(FLAT_FEE);
+  });
+
+  test('POST /event-wheel/gifts/:id/cart khi sự kiện hết ngày hoặc về nháp: bỏ vào, bỏ ra được; quà người khác và quà hết hạn bị từ chối', async ({ request }) => {
+    const owner = asUser(request, WHEEL_USERS.unverified);
+    const other = asUser(request, WHEEL_USERS.verified);
+    const { live, lapsed } = await seedLateGifts(WHEEL_USERS.unverified);
+    const cart = (who: typeof owner, id: string, on: boolean) => who('POST', `/event-wheel/gifts/${id}/cart`, { on });
+    const statusOf = async (id: string) => (await readDb((db) => db.seasonalEventGiftClaim.findUnique({ where: { id } })))?.status;
+
+    for (const [name, closed] of [['hết ngày', { endsAt: new Date(Date.now() - 60_000) }], ['về nháp', { isActive: false }]] as const) {
+      await setWheelEvent(closed);
+      expect((await cart(owner, live, true)).body, name).toEqual({ ok: true });
+      expect(await statusOf(live)).toBe('IN_CART');
+      expect((await owner('GET', '/event-wheel/cart-gift')).body.gift?.claimId).toBe(live);
+      expect((await cart(owner, live, false)).status).toBe(200);
+      expect(await statusOf(live)).toBe('AVAILABLE');
+
+      expect((await cart(other, live, true)).status, `${name}: quà của người khác`).toBe(409);
+      expect((await cart(owner, lapsed, true)).status, `${name}: quà hết hạn`).toBe(409);
+      await expectWheelClosed(owner, name);
+
+      const bag = await owner('GET', '/event-wheel/gifts');
+      expect(bag.status, `${name}: ${JSON.stringify(bag.body)}`).toBe(200);
+      expect(Object.keys(bag.body), `${name}: không kèm giải của sự kiện`).toEqual(['gifts']);
+      expect(bag.body.gifts.map((g: any) => g.id), name).toEqual([live]);
+      expect((await other('GET', '/event-wheel/gifts')).body, `${name}: khách không còn quà`).toEqual({ gifts: [] });
+    }
+    expect((await owner('GET', EVENT)).status, 'nháp không lộ giải').toBe(404);
+    expect((await request.post(`${API}/event-wheel/gifts/${live}/cart`, { data: { on: true } })).status(), 'chưa đăng nhập').toBe(401);
+    expect((await request.get(`${API}/event-wheel/gifts`)).status(), 'chưa đăng nhập').toBe(401);
+  });
+
+  // Đứng sau các ca quà và đơn, trước ca tắt cờ: ca này cần cờ vòng quay đang bật. Ca trước để sự kiện ở trạng thái nháp nên phải tự bật lại.
+  // BANNER_SHOTS=<thư mục> chụp lại từng khổ; E2E_BANNER_IMAGE=<tệp jpg> thay ảnh mẫu.
+  test('banner Trang chủ trỏ /quay-qua: bấm sang vòng quay ở 390px và 1280px, hết giờ sự kiện thì tự ẩn', async ({ page, request }) => {
+    test.setTimeout(240_000);
+    const title = 'Quay quà Giáng Sinh E2E';
+    const shots = process.env.BANNER_SHOTS;
+    const file = process.env.E2E_BANNER_IMAGE;
+    const image = file ? `data:image/jpeg;base64,${readFileSync(file).toString('base64')}` : TINY_PNG;
+    const day = 864e5;
+    const event = { where: { slug: WHEEL_SLUG } };
+    const openUntil = new Date(Date.now() + 7 * day);
+    const banner = async (path: string) => {
+      const body = await (await request.get(`${API}${path}`)).json();
+      const list = (Array.isArray(body) ? body : body.campaigns) as { title: string; endAt: string }[];
+      return list.find((c) => c.title === title);
+    };
+    const carousel = page.getByRole('region', { name: 'Chương trình nổi bật' });
+    try {
+      await readDb(async (db) => {
+        await db.seasonalEvent.update({ ...event, data: { isActive: true, endsAt: openUntil } });
+        await db.campaign.create({
+          data: { id: 'wheel-banner', slug: 'wheel-banner', title, placement: 'HOME_TOP', image, linkType: 'URL_INTERNAL', linkValue: '/quay-qua', startAt: new Date(Date.now() - day), endAt: new Date(Date.now() + 30 * day) },
+        });
+      });
+      expect((await banner('/campaigns?placement=HOME_TOP'))?.endAt, 'banner hết hạn cùng sự kiện').toBe(openUntil.toISOString());
+
+      // Trang chủ dựng sẵn trước khi có banner: gỡ danh sách trong HTML để trình duyệt hỏi API thật.
+      // Chrome coi HTML do page.route trả là trang ngoài và chặn nó gọi API ở localhost nếu không có quyền này.
+      await page.context().grantPermissions(['local-network-access']);
+      await serverWithoutCampaigns(page);
+      for (const [width, height] of [[390, 844], [1280, 900]] as const) {
+        await page.setViewportSize({ width, height });
+        await page.goto('/');
+        const link = carousel.getByRole('link', { name: new RegExp(title) });
+        await expect(link).toBeVisible({ timeout: 30_000 });
+        await link.scrollIntoViewIfNeeded();
+        // Không dùng naturalWidth: ảnh mẫu 1×1 đi qua srcset mô tả w cho ra 0 dù đã tải xong.
+        await expect.poll(() => link.locator('img').evaluate((el) => (el as HTMLImageElement).decode().then(() => true, () => false)), { timeout: 30_000 }).toBe(true);
+        if (shots) await page.screenshot({ path: `${shots}/trang-chu-${width}.png` });
+        await link.click();
+        await expect(page).toHaveURL(/\/quay-qua$/, { timeout: 30_000 });
+        await expect(page.getByText('Giáng Sinh E2E').first()).toBeVisible({ timeout: 30_000 });
+        if (shots) await page.screenshot({ path: `${shots}/quay-qua-${width}.png` });
+      }
+
+      await readDb((db) => db.seasonalEvent.update({ ...event, data: { endsAt: new Date(Date.now() - 1000) } }));
+      expect(await banner('/campaigns?placement=HOME_TOP')).toBeUndefined();
+      await expect.poll(() => banner('/home'), { timeout: 70_000, intervals: [2_000] }).toBeUndefined();
+      // Trang chủ lấy banner từ request gộp /home, chỉ hỏi /campaigns khi khối gộp thiếu. Cả hai có thể còn bản cũ vài giây: mở lại tới khi nhận danh sách mới.
+      await expect(async () => {
+        const listed = page.waitForResponse((r) => r.request().method() === 'GET' && /\/api\/(home|campaigns)$/.test(new URL(r.url()).pathname), { timeout: 20_000 });
+        await page.goto('/');
+        const body = await (await listed).json();
+        const list = Array.isArray(body) ? body : body.campaigns;
+        expect(Array.isArray(list), 'máy chủ phải trả danh sách banner').toBe(true);
+        expect(JSON.stringify(list)).not.toContain(title);
+      }).toPass({ timeout: 60_000 });
+      await expect(page.locator('[data-home-block="suggest"]')).toBeVisible({ timeout: 30_000 });
+      await expect(carousel).toHaveCount(0);
+    } finally {
+      await readDb(async (db) => {
+        await db.campaign.deleteMany({ where: { id: 'wheel-banner' } });
+        await db.seasonalEvent.update({ ...event, data: { endsAt: openUntil } });
+      });
+    }
+  });
+
+  test('admin tắt cờ khi quà đang trong giỏ: quà không biến mất, đơn đang mở đặt được', async ({ request }) => {
+    test.setTimeout(150_000);
+    const me = asUser(request, WHEEL_USERS.unverified);
+    const addressId = `addr-${WHEEL_USERS.unverified}`;
+    const { live } = await seedLateGifts(WHEEL_USERS.unverified);
+    await setWheelEvent({ isActive: true, endsAt: new Date(Date.now() + 7 * 864e5) });
+    expect((await me('POST', `/event-wheel/gifts/${live}/cart`, { on: true })).status).toBe(200);
+    expect((await me('GET', EVENT)).status, 'cờ còn bật').toBe(200);
+
+    await setWheelFlag(false);
+    // API giữ cấu hình tới 60 giây.
+    await expect.poll(async () => (await me('GET', EVENT)).status, { timeout: 90_000, intervals: [3_000] }).toBe(404);
+
+    expect((await me('GET', '/event-wheel/cart-gift')).body.gift?.claimId).toBe(live);
+    const off = await me('POST', `/event-wheel/gifts/${live}/cart`, { on: false });
+    const on = await me('POST', `/event-wheel/gifts/${live}/cart`, { on: true });
+    expect([off.status, on.status], JSON.stringify(on.body)).toEqual([200, 200]);
+    expect((await me('GET', '/event-wheel/gifts')).body.gifts?.map((g: any) => [g.id, g.status])).toEqual([[live, 'IN_CART']]);
+
+    const quote = await me('POST', '/checkout/quote', { addressId });
+    expect(quote.body.eventGift?.claimId, JSON.stringify(quote.body)).toBe(live);
+    const placed = await me('POST', '/checkout/place-order', { addressId, paymentMethod: 'COD', eventGiftClaimId: live });
+    expect(ok(placed), JSON.stringify(placed.body)).toBe(true);
+    const claim = await readDb((db) => db.seasonalEventGiftClaim.findUnique({ where: { id: live } }));
+    expect(claim).toMatchObject({ status: 'REDEEMED' });
+    expect(claim.orderId).toBeTruthy();
+    await expectWheelClosed(me, 'cờ tắt');
   });
 });

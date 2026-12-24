@@ -87,7 +87,7 @@ describe('checkEventProps', () => {
   });
 
   it('scan_funnel chỉ nhận một bước trong danh sách, không nhận khoá thừa (mã đơn, SĐT) hay bước tự do', () => {
-    for (const step of ['view', 'form', 'camera', 'manual', 'decoded']) expect(checkEventProps('scan_funnel', { step })).toBe('ok');
+    for (const step of ['view', 'form', 'camera', 'manual', 'decoded', 'shelf', 'add', 'order']) expect(checkEventProps('scan_funnel', { step })).toBe('ok');
     expect(checkEventProps('scan_funnel', { step: 'submit' })).not.toBe('ok');
     expect(checkEventProps('scan_funnel', {})).not.toBe('ok');
     expect(checkEventProps('scan_funnel', { step: 'view', code: 'SPX123456789' })).not.toBe('ok');
@@ -148,6 +148,13 @@ describe('checkEventProps', () => {
     expect(checkEventProps('order_zalo_friend_click', { from: 'order_detail' })).toBe('ok');
     expect(checkEventProps('order_zalo_friend_click', { from: 'checkout' })).toBe('bad_value');
     expect(checkEventProps('order_zalo_friend_click', {})).not.toBe('ok');
+  });
+
+  it('guest_cart_reminder: chỉ nhận hiện, mở giỏ, ẩn, đặt hàng; không mang món hay số tiền', () => {
+    for (const action of ['shown', 'open', 'dismiss', 'ordered']) expect(checkEventProps('guest_cart_reminder', { action })).toBe('ok');
+    expect(checkEventProps('guest_cart_reminder', { action: 'khac' })).toBe('bad_value');
+    expect(checkEventProps('guest_cart_reminder', {})).toBe('missing_key');
+    expect(checkEventProps('guest_cart_reminder', { action: 'shown', total: 1 })).toBe('unknown_key');
   });
 
   it('campaign_banner_click / campaign_landing_view: chỉ nhận id chiến dịch; khoá lạ, thiếu id hay id sai khuôn thì bỏ', () => {

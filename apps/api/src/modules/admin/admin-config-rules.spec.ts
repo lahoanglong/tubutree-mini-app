@@ -63,7 +63,7 @@ describe('validateAdminConfigValue', () => {
   });
 
   it('cờ web.guest_cart_enabled và web.guest_checkout_enabled: chỉ nhận boolean (máy chủ đọc đúng true, chuỗi "true" sẽ lặng lẽ thành tắt)', () => {
-    for (const key of ['web.guest_cart_enabled', 'web.guest_checkout_enabled', 'web.nav_unified_back_enabled']) {
+    for (const key of ['web.guest_cart_enabled', 'web.guest_cart_reminder_enabled', 'web.guest_checkout_enabled', 'web.nav_unified_back_enabled']) {
       expect(hasAdminConfigRule(key)).toBe(true);
       ok(key, true);
       ok(key, false);
@@ -300,6 +300,18 @@ describe('validateAdminConfigValue', () => {
     ok('packing.photos_enabled', false);
     bad('packing.photos_enabled', 'true');
     bad('packing.photos_enabled', 1);
+  });
+});
+
+describe('chống tự mời ở thưởng đơn thứ hai (referral.order2_*)', () => {
+  it('cờ chỉ nhận boolean (chuỗi "true" sẽ lặng lẽ thành tắt)', () => {
+    for (const v of [true, false]) ok('referral.order2_guard_enabled', v);
+    for (const v of ['true', 1, null]) bad('referral.order2_guard_enabled', v);
+  });
+
+  it('trần tháng là số nguyên 0..1.000 (0 = không giới hạn)', () => {
+    for (const v of [0, 1, 1_000]) ok('referral.order2_monthly_cap', v);
+    for (const v of [-1, 1.5, 1_001, '5', null]) bad('referral.order2_monthly_cap', v);
   });
 });
 

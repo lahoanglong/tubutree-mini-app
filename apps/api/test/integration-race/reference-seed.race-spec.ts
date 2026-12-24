@@ -116,6 +116,8 @@ describe('seed-reference trên DB trống sau migrate deploy (real Postgres)', (
   const noneCreated = (results: GroupResult[]) => expect(results.filter((r) => r.created > 0)).toEqual([]);
 
   describe('DB A: lệnh chạy thật trên prod, rồi chạy lại, sửa tay, xoá, rồi nạp giá trị kinh doanh', () => {
+    // Khoá `shipping.` duy nhất seed-reference được tạo: lịch nghỉ rỗng bằng đúng khi thiếu khoá, không đổi phí hay ngày giao.
+    const ZONE_DAYS_OFF_KEY = 'shipping.zone_days_off';
     const protectedState = async () => ({
       products: await pa.product.count(),
       variations: await pa.variation.count(),
@@ -124,7 +126,7 @@ describe('seed-reference trên DB trống sau migrate deploy (real Postgres)', (
       cashbackMerchants: await pa.cashbackMerchant.count(),
       roleGrants: await pa.roleGrant.count(),
       payment: await pa.systemConfig.findMany({ where: { key: { startsWith: 'payment.' } }, orderBy: { key: 'asc' } }),
-      shipping: await pa.systemConfig.findMany({ where: { key: { startsWith: 'shipping.', notIn: businessConfigKeys } }, orderBy: { key: 'asc' } }),
+      shipping: await pa.systemConfig.findMany({ where: { key: { startsWith: 'shipping.', notIn: [...businessConfigKeys, ZONE_DAYS_OFF_KEY] } }, orderBy: { key: 'asc' } }),
     });
 
     it('không cờ, NODE_ENV=production, DB vừa migrate: thoát 0, nhóm tham chiếu có dữ liệu, nhóm giá trị kinh doanh vắng, sản phẩm/người dùng/mã giảm giá/thanh toán/phí ship không đổi', async () => {
@@ -145,6 +147,7 @@ describe('seed-reference trên DB trống sau migrate deploy (real Postgres)', (
       await expectBaseReferencePresent(pa);
       await expectBusinessAbsent(pa);
       expect(await protectedState()).toEqual(before);
+      expect((await pa.systemConfig.findUniqueOrThrow({ where: { key: ZONE_DAYS_OFF_KEY } })).value).toEqual({ food: { dates: [], weekdays: [] }, flower: { dates: [], weekdays: [] } });
       // go-live:check WARN khi chưa có hai khoá này: nạp 200k/19k sẽ che mất cảnh báo trước khi chủ shop xác nhận.
       expect(await pa.systemConfig.count({ where: { key: { in: ['shipping.free_threshold', 'shipping.flat_fee_below_threshold'] } } })).toBe(0);
     }, 120_000);
@@ -374,6 +377,11 @@ describe('seed-reference trên DB trống sau migrate deploy (real Postgres)', (
         'packing.photos_enabled',
         'me.data_export_enabled',
         'subscribe.partner_programs',
+        'articles.quality_gate_enabled',
+        'articles.health_low_ctr_pct',
+        'articles.health_min_impressions',
+        'articles.health_min_views',
+        'articles.health_near_zero_impressions',
       ];
       // So theo tên trước (lỗi chỉ ra đúng khoá lệch), rồi mới so số đếm.
       expect((await configKeys()).filter((k) => !keysBefore.has(k)).sort()).toEqual([...extraKeys].sort());

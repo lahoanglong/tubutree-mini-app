@@ -10,10 +10,12 @@ import type {
   CheckoutPickupQuote,
   CodSwitchResultDTO,
   GiftTrialSummaryDTO,
+  ParcelDelivery,
   PendingGiftRedemptionDTO,
   QuantityTier,
   QuotePendingGiftDTO,
   ShippingFeeWaivedReason,
+  ZoneDaysOff,
 } from '@tubutree/shared-types';
 
 import { syncServerClock } from '@tubutree/app-core/server-clock';
@@ -22,6 +24,7 @@ import { fetchFlashAllowance } from '@tubutree/app-core/api/flash-allowance';
 import type { OrderView } from '@tubutree/app-core/api/orders';
 import { apiFetch } from './client-api';
 import { coreHttp } from './core-http';
+import { sendWithFirstTouch } from './entry-source';
 import type { MyRefund, RefundBankInput, ReturnReasonCode } from './refund-rules';
 import type { FlashItem } from './flash-price';
 import { cartStorefrontSlug } from './cart-key';
@@ -31,6 +34,8 @@ export interface CartLine {
   flowerLine?: boolean;
   /** Dòng Thực phẩm Chợ Deli (máy chủ đánh dấu theo SKU CDL-, thương hiệu hoặc gian hàng). */
   foodLine?: boolean;
+  /** Món đặt trước (Mua hộ Chợ Deli): chưa có ngày giao để hứa. API cũ chưa trả. */
+  preorderLine?: boolean;
   id: string;
   /** Sản phẩm của dòng: mã gắn riêng cho sản phẩm khác thì bảng chọn mã báo "Chỉ áp cho …" ngay cả khi chưa có xem trước. API cũ chưa trả. */
   productId?: string;
@@ -240,7 +245,9 @@ export interface OrderDTO {
   /** Ai giao đơn này (chi tiết đơn). */
   fulfilment?: { kind: 'TUBU' | 'MERCHANT'; name: string; phone: string | null };
   /** Các đơn khác cùng lần đặt (chi tiết đơn). */
-  siblings?: { code: string; status: string; total: number; fulfillerName: string }[];
+  siblings?: { code: string; status: string; total: number; fulfillerName: string; parcel?: ParcelDelivery }[];
+  /** Loại kiện + lịch giao của chính đơn này (chi tiết đơn; API cũ chưa trả). */
+  parcel?: ParcelDelivery;
 }
 
 /** GET /config/public — chỉ những giá trị vốn đã hiển thị công khai (xem system-config.controller.ts). */
@@ -250,6 +257,8 @@ export interface PublicConfig {
   giftWrapEnabled?: boolean;
   /** Khu Hoa & Quà tặng (`zones.flower_enabled`): chỉ có khoá khi bật. */
   flowerZoneEnabled?: boolean;
+  /** Ngày nghỉ giao của từng khu, cùng hàm đọc với đặt đơn. Thiếu → giao mọi ngày. */
+  zoneDaysOff?: ZoneDaysOff;
   freeshipThreshold?: number;
   /** Số ngày được đổi/trả kể từ khi nhận hàng; API cũ chưa trả thì dùng 7 như Mini App. */
   returnWindowDays?: number;
@@ -480,11 +489,13 @@ export const placeOrder = (
   } & CheckoutPickupFields,
   idempotencyKey: string,
 ) =>
-  apiFetch<OrderDTO>('/checkout/place-order', {
-    method: 'POST',
-    body,
-    headers: { 'Idempotency-Key': idempotencyKey },
-  }).then(memberPricesStale);
+  sendWithFirstTouch(body, (sent) =>
+    apiFetch<OrderDTO>('/checkout/place-order', {
+      method: 'POST',
+      body: sent,
+      headers: { 'Idempotency-Key': idempotencyKey },
+    }),
+  ).then(memberPricesStale);
 
 // Orders
 export interface OrderListFilter {

@@ -318,8 +318,9 @@ describe('MssSignedRoute qua HTTP thật: parser giữ thân thô cho /api/integ
     fetch(`${base}${path}`, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body });
 
   // Mỗi lần ký một giờ riêng (lùi dần, vẫn trong cửa sổ 300 giây): cùng thân, cùng giây là cùng chữ ký và cổng coi là phát lại.
-  let signs = 0;
-  const sign = (body: Buffer | string, ts = Math.floor(Date.now() / 1000) - signs++, secret = vectors.secret) => ({
+  // Mốc giờ lấy một lần: đọc lại đồng hồ mỗi lần ký thì lúc sang giây mới, số lùi bị bù mất và hai chữ ký trùng nhau.
+  let nextTs = Math.floor(Date.now() / 1000);
+  const sign = (body: Buffer | string, ts = nextTs--,secret = vectors.secret) => ({
     'x-mss-key-id': vectors.keyId,
     'x-mss-timestamp': String(ts),
     'x-mss-signature': computeMssSignature(secret, ts, body),

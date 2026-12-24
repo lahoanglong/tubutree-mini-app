@@ -30,6 +30,7 @@ const mocks = vi.hoisted(() => ({
   badges: null as unknown,
   recycleOpen: false,
   recycleHook: vi.fn(),
+  wheel: null as { slug: string | null; gifts: object[] } | null,
 }));
 vi.mock('../utils/features', () => ({
   get CASHBACK_ENABLED() {
@@ -57,6 +58,8 @@ vi.mock('../services/core-http', () => ({
         }));
       }
       if (path === '/game/badges' && mocks.badges) return Promise.resolve(mocks.badges);
+      if (path === '/event-wheel/active' && mocks.wheel) return Promise.resolve({ slug: mocks.wheel.slug });
+      if (path === '/event-wheel/gifts' && mocks.wheel) return Promise.resolve({ gifts: mocks.wheel.gifts });
       return Promise.reject(new Error(`không mock ${path}`));
     },
   },
@@ -145,6 +148,44 @@ async function openRow(name: RegExp) {
 const openInvite = () => openRow(/^Mời bạn nhận quà/);
 const openSupport = () => openRow(/^Hỗ trợ/);
 const openPartner = () => openRow(/^Dành cho đối tác/);
+
+describe('Dòng vòng quay ở hub Cá nhân (cờ event_wheel.entry_enabled)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    arrangeDefaults();
+    mocks.authStatus = 'authenticated';
+    mocks.notifications = [];
+    mocks.role = 'CUSTOMER';
+    mocks.wheel = { slug: 'noel', gifts: [] };
+  });
+  afterEach(() => {
+    mocks.wheel = null;
+    mocks.getPublicConfig.mockImplementation(async () => ({}));
+  });
+  const wheelCalls = () => mocks.coreGet.mock.calls.filter(([p]) => String(p).startsWith('/event-wheel/'));
+
+  it('cờ tắt: không có dòng, không gọi API vòng quay', async () => {
+    mocks.getPublicConfig.mockImplementation(async () => ({ eventWheelEnabled: true }));
+    renderPage();
+    await screen.findByText('Cài đặt');
+    await act(async () => void (await new Promise((r) => setTimeout(r, 30))));
+    expect(screen.queryByText('Vòng quay quà tặng')).toBeNull();
+    expect(wheelCalls()).toEqual([]);
+  });
+
+  it('cờ bật, sự kiện mở: dòng đứng CUỐI thẻ danh sách nên hiện muộn không đẩy dòng nào', async () => {
+    mocks.getPublicConfig.mockImplementation(async () => ({ eventWheelEntryEnabled: true }));
+    renderPage();
+    const row = await screen.findByRole('button', { name: /^Vòng quay quà tặng/ });
+    const settings = screen.getByRole('button', { name: /^Cài đặt/ });
+    const card = settings.parentElement as HTMLElement;
+    expect(card.contains(row)).toBe(true);
+    const inCard = within(card).getAllByRole('button');
+    expect(inCard[inCard.length - 1]).toBe(row);
+    fireEvent.click(row);
+    expect(mocks.navigate).toHaveBeenLastCalledWith('/quay-qua?src=tai-khoan');
+  });
+});
 
 describe('Thanh số dư ở hub Cá nhân (C-086)', () => {
   beforeEach(() => {
