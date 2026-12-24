@@ -61,33 +61,9 @@ export const getDealerMe = () => api.get<DealerMe>('/dealer/me').then((r) => r.d
 export const applyDealer = (data: DealerApplyInput) =>
   api.post('/dealer/apply', data, imageTimeout(data)).then((r) => r.data);
 export const getPricelist = () => api.get<PricelistRow[]>('/dealer/pricelist').then((r) => r.data);
-/** Đặt đơn đại lý kèm Idempotency-Key (mirror checkout.placeOrder/wallet.withdraw) — double-tap/retry mạng không tạo đơn công nợ đôi. */
-export const placeDealerOrder = (
-  items: { variationId: string; quantity: number }[],
-  paymentMethod: 'CREDIT' | 'PREPAID',
-  note?: string,
-  idempotencyKey?: string,
-) =>
-  api
-    .post<OrderDTO>(
-      '/dealer/orders',
-      { items, paymentMethod, note },
-      idempotencyKey ? { headers: { 'Idempotency-Key': idempotencyKey } } : undefined,
-    )
-    .then((r) => r.data);
 export const getDealerOrders = () => api.get<OrderDTO[]>('/dealer/orders').then((r) => r.data);
 export const getCreditLedger = () =>
   api.get<{ balance: number; entries: CreditEntry[] }>('/dealer/credit-ledger').then((r) => r.data);
-/** Báo đã chuyển khoản trả nợ, kèm Idempotency-Key BẮT BUỘC (mirror placeDealerOrder/wallet.withdraw)
- * — double-tap/retry mạng của 1 lần báo không được trừ nợ 2 lần. */
-export const payCredit = (amount: number, idempotencyKey: string, note?: string) =>
-  api
-    .post<{ ok: boolean }>(
-      '/dealer/credit-payment',
-      { amount, note },
-      { headers: { 'Idempotency-Key': idempotencyKey } },
-    )
-    .then((r) => r.data);
 
 // ── Báo cáo quý (#71) ──
 export interface QuarterlyReport {

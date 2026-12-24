@@ -164,6 +164,38 @@ describe('OrderStatusService', () => {
   });
 
   it.each([
+    ['đơn COD chờ xác nhận trong Zalo', 'PENDING_PAYMENT', 'CONFIRMED', 1],
+    ['đơn COD chờ xác nhận, bấm thẳng đóng gói', 'PENDING_PAYMENT', 'PACKED', 1],
+    ['đơn COD chờ xác nhận nhưng hàng đã giao đi', 'PENDING_PAYMENT', 'SHIPPING', 0],
+    ['đơn COD đã xác nhận, chuyển sang đóng gói', 'CONFIRMED', 'PACKED', 0],
+  ])('xác nhận tay %s: gian hàng nhận MERCHANT_ORDER_NEW %s → %s đúng %i lần', async (_name, from, to, times) => {
+    const order = makeOrder({ status: from, paymentMethod: 'COD', paymentStatus: 'UNPAID' });
+    prisma.order.findFirst.mockResolvedValue(order);
+    prisma.order.findUniqueOrThrow.mockResolvedValue({ ...order, status: to });
+    (prisma.order as unknown as { findUnique: jest.Mock }).findUnique = jest
+      .fn()
+      .mockResolvedValue({ fulfiller: 'MERCHANT', paymentMethod: 'COD', paymentHoldUntil: null, paidAt: null, fulfillerStorefront: { ownerUserId: 'shop-owner' } });
+    mockTx();
+    await service.setStatus('o1', to as never, { actorType: 'ADMIN', actorId: 'admin-1' });
+    const calls = notifications.notify.mock.calls.filter((c) => c[1] === 'MERCHANT_ORDER_NEW');
+    expect(calls).toEqual(Array.from({ length: times }, () => ['shop-owner', 'MERCHANT_ORDER_NEW', { order_code: 'TUBU1', total: '100.000' }]));
+  });
+
+  it('đơn COD khách chưa xác nhận trong Zalo bị huỷ: gian hàng chưa từng biết đơn nên không nhận tin huỷ, khách vẫn nhận', async () => {
+    const order = makeOrder({ status: 'PENDING_PAYMENT', paymentMethod: 'COD', paymentStatus: 'UNPAID' });
+    prisma.order.findFirst.mockResolvedValue(order);
+    prisma.order.findUniqueOrThrow.mockResolvedValue({ ...order, status: 'CANCELLED' });
+    (prisma.order as unknown as { findUnique: jest.Mock }).findUnique = jest
+      .fn()
+      .mockResolvedValue({ fulfiller: 'MERCHANT', fulfillerStorefront: { ownerUserId: 'shop-owner' } });
+    mockTx();
+    await service.setStatus('o1', 'CANCELLED' as never, { actorType: 'SYSTEM', note: 'Tự huỷ' });
+    const events = notifications.notify.mock.calls.map((c) => c[1]);
+    expect(events).not.toContain('MERCHANT_ORDER_CANCELLED');
+    expect(events).toContain('ORDER_CANCELLED');
+  });
+
+  it.each([
     ['CUSTOMER', 'Khách huỷ đơn'],
     ['ADMIN', 'Tubu Tree huỷ đơn'],
     ['PANCAKE', 'Kho Pancake báo huỷ đơn'],

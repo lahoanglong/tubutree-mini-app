@@ -45,6 +45,7 @@ import { customerFacingNote } from '../subscriptions/subscription-note';
 import { firstStatusTimes } from './order-status-times';
 import { buyerOrderNotices, lateConsentBlock, lateConsentOrderBlock, ORDER_ZALO_ACTIVE_STATUSES, ORDER_ZALO_CONSENT_TEXT_VERSION, type BuyerOrderNotice } from '../integrations/mss/mss-order-event-types';
 import { usesExpiringPoints } from './points-used-split';
+import { isAwaitingZaloCod } from './zalo-cod-hold';
 import { touchOrderMirror } from '../integrations/mss/mss-order-mirror.touch';
 
 export type CancelOrderInput = RefundDestinationInput & { cancelReasonCode?: string; cancelReasonText?: string };
@@ -643,6 +644,8 @@ export class OrdersService {
     // Đơn đối tác chuyển khoản trước: khách chưa chọn nơi nhận thì để trống cho reverseFinancials ghi khoản chờ hoàn, không mặc định Ví.
     const destinationOpt = refundInput.refundMethod || !isPartnerPrepaid(order) ? { destination } : {};
     let reversed: ReversalResult | null = null;
+    // Gian hàng chưa từng được báo đơn COD mà khách chưa xác nhận trong Zalo, nên cũng không nhận tin huỷ.
+    let neverPlaced = false;
     // D1: đơn đã lên Pancake → huỷ bên Pancake TRƯỚC; Pancake đã gửi hàng thì dừng ở đây (đồng bộ trạng thái, báo
     // khách liên hệ CSKH); không hỏi được Pancake thì cũng dừng ("Kho chưa phản hồi…") — webhook "Đã gửi hàng" có thể
     // chưa về, huỷ lúc này là hoàn tiền cho hàng đang ở hãng.
@@ -671,6 +674,7 @@ export class OrdersService {
         data: { status: 'CANCELLED' },
       });
       if (res.count === 0) return false;
+      neverPlaced = isAwaitingZaloCod(current);
       // Ghi vết trong cùng transaction — luồng khách tự huỷ không đi qua OrderStatusService
       // nhưng vẫn phải để lại actor, nếu không thì sổ lịch sử có lỗ đúng ở nhóm đơn đông nhất.
       await tx.orderStatusHistory.create({
@@ -756,10 +760,12 @@ export class OrdersService {
         order_code: code,
         refund_note: refundNote(refund, bank, pointsBack) + receivedRefundNote(receivedBack, !!order.placedForCustomer),
       }, undefined, `order=${code}`);
-    await notifyMerchantOwner(this.prisma, this.notifications, this.logger, order.id, 'MERCHANT_ORDER_CANCELLED', {
-      order_code: code,
-      reason: 'Khách huỷ đơn',
-    });
+    if (!neverPlaced) {
+      await notifyMerchantOwner(this.prisma, this.notifications, this.logger, order.id, 'MERCHANT_ORDER_CANCELLED', {
+        order_code: code,
+        reason: 'Khách huỷ đơn',
+      });
+    }
     // Đảo điểm/hoa hồng lỗi đã ném ở dòng trên nên tới đây là đảo xong: lỗi thì đơn không có mốc và ReversalEffectsResyncCron làm nốt
     // (bấm huỷ lại bị chặn vì đã huỷ).
     if (reversalFailure !== null) throw reversalFailure;

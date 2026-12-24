@@ -56,8 +56,8 @@ describe('PendingPaymentExpiryCron (C-024)', () => {
     const where = prisma.order.findMany.mock.calls[0][0].where;
     expect(where).toMatchObject({ status: 'PENDING_PAYMENT', paymentStatus: 'UNPAID' });
     expect(where.OR).toContainEqual({ type: 'RETAIL', createdAt: { lt: new Date(NOW.getTime() - 24 * HOUR) } });
-    expect(where.paymentMethod.in).toEqual(expect.arrayContaining(['BANK_TRANSFER', 'ZALOPAY', 'VNPAY']));
-    expect(where.paymentMethod.in).not.toContain('COD');
+    // COD ở PENDING_PAYMENT chỉ là đơn chờ khách xác nhận trong Zalo nên cũng tự huỷ.
+    expect(where.paymentMethod.in).toEqual(expect.arrayContaining(['BANK_TRANSFER', 'ZALOPAY', 'VNPAY', 'COD']));
   });
 
   // SELLER-7: đơn đại lý "Trả trước" không ai trả từng giữ tồn kho mãi mãi. Đơn "Ghi công nợ" CONFIRMED ngay nên không lọt vào.
@@ -215,7 +215,7 @@ describe('PendingPaymentExpiryCron: hạn giữ hàng ngắn của đơn Giờ v
     expect(runExclusive).toHaveBeenCalledWith(expect.anything(), 'cron:orders.flash_hold_expiry', expect.any(Function));
     const where = prisma.order.findMany.mock.calls[0][0].where;
     expect(where).toMatchObject({ status: 'PENDING_PAYMENT', paymentStatus: 'UNPAID', autoCancelBlockedAt: null, paymentHoldUntil: { lte: NOW } });
-    expect(where.paymentMethod.in).not.toContain('COD');
+    expect(where.paymentMethod.in).toContain('COD');
     const and = where.AND as Record<string, unknown>[];
     // Chuyển khoản: chỉ huỷ sau hạn giữ hàng + 30 phút ân hạn ghép tiền Pancake; cổng khác huỷ đúng hạn.
     expect(and).toContainEqual({

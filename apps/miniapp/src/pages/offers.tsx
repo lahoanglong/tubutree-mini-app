@@ -242,7 +242,7 @@ export default function OffersPage() {
 
   const activeLabel = OFFERS_TABS.find((t) => t.key === tab)!.label;
   return (
-    // Không dùng class "page": PageHeader đã cộng vùng an toàn, thêm .page sẽ cộng lần hai (như ghi ở bank-payment.tsx).
+    // Không dùng class "page": PageHeader đã cộng vùng an toàn, thêm .page sẽ cộng lần hai.
     <Page style={{ background: 'var(--color-bg-canvas)', paddingBottom: 100 }}>
       <div ref={anchorRef} />
       <PageHeader title={homeCopy.offers.title} back={false} />

@@ -33,8 +33,13 @@ const order = (over: Partial<GateOrder> = {}): GateOrder => ({
 
 describe('pancakePushGate: đơn có được đẩy sang kho Pancake lúc này không', () => {
   it('COD chưa thu tiền ở trạng thái còn trước kho: PUSH', () => {
-    for (const status of ['PENDING_PAYMENT', 'CONFIRMED', 'PACKED']) expect(pancakePushGate(order({ status }))).toBe('PUSH');
+    for (const status of ['CONFIRMED', 'PACKED']) expect(pancakePushGate(order({ status }))).toBe('PUSH');
     expect([...PANCAKE_PUSHABLE_STATUSES]).toEqual(['PENDING_PAYMENT', 'CONFIRMED', 'PACKED']);
+  });
+
+  it('COD còn PENDING_PAYMENT (chờ khách xác nhận trong Zalo): WAIT_PAYMENT, kể cả đơn có thu gom', () => {
+    expect(pancakePushGate(order({ status: 'PENDING_PAYMENT' }))).toBe('WAIT_PAYMENT');
+    expect(pancakePushGate(order({ status: 'PENDING_PAYMENT', hasRecyclingPickup: true }))).toBe('WAIT_PAYMENT');
   });
 
   it('đã rời kho (đang giao, đã giao): LEFT_WAREHOUSE, đẩy là kho giao lần hai', () => {

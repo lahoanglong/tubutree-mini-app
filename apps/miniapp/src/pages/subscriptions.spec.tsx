@@ -12,6 +12,8 @@ const mocks = vi.hoisted(() => ({
   getSuggestions: vi.fn(),
   trackEvent: vi.fn(),
   subscribeDiscountPct: 0.12 as unknown,
+  /** null = giá trị thật của cờ. */
+  subsInMini: null as boolean | null,
   bestSellers: {
     data: [
       { id: 'p1', slug: 'nuoc-rua-chen', name: 'Nước rửa chén sinh học', price: 89000, thumbnail: null, rating: 4.9, reviewCount: 12, soldCount: 50 },
@@ -24,6 +26,15 @@ vi.mock('zmp-ui', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   Page: ({ children, className }: { children: ReactNode; className?: string }) => <div className={className}>{children}</div>,
 }));
+vi.mock('../utils/features', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../utils/features')>();
+  return {
+    ...real,
+    get SUBSCRIPTIONS_IN_MINIAPP() {
+      return mocks.subsInMini ?? real.SUBSCRIPTIONS_IN_MINIAPP;
+    },
+  };
+});
 vi.mock('../lib/smart-nav', () => ({ useSmartNavigate: () => mocks.goSmart }));
 vi.mock('../hooks/use-auth-phase', () => ({ useAuthPhase: () => mocks.phase }));
 vi.mock('../services/subscriptions-api', () => ({ getSubscriptions: mocks.getSubscriptions }));
@@ -88,13 +99,24 @@ describe('SubscriptionsPage (/subscriptions — W171)', () => {
     mocks.getSubscriptions.mockImplementation(async () => mocks.subscriptions);
     mocks.getSuggestions.mockResolvedValue({ enabled: false, items: [] });
     mocks.subscribeDiscountPct = 0.12;
+    mocks.subsInMini = null;
+  });
+
+  it('Mini App không cho tạo gói (đơn định kỳ không qua được Checkout SDK): khách chưa có gói không thấy lối "Lịch của tôi" hay gợi ý đặt định kỳ', async () => {
+    mocks.phase = 'authenticated';
+    mocks.getSuggestions.mockResolvedValue({ enabled: true, items: [SUGGESTION] });
+    mount();
+    await screen.findByText('Nước rửa chén sinh học');
+    expect(screen.queryByRole('button', { name: 'Lịch của tôi →' })).toBeNull();
+    expect(screen.queryByTestId('subscription-suggestion')).toBeNull();
+    expect(mocks.getSuggestions).not.toHaveBeenCalled();
   });
 
   it('khách chưa đăng nhập vẫn xem rõ quyền lợi Mua xoay vòng và danh sách sản phẩm đủ điều kiện (không bị chặn đăng nhập)', async () => {
     mount();
     expect(screen.getByRole('heading', { level: 1, name: 'Mua xoay vòng' })).toBeInTheDocument();
-    // Dải 40px (w62-01): chỉ số % tiết kiệm và lối "Lịch của tôi →"; thẻ sản phẩm lên ngay nửa trên màn.
-    expect(screen.getByTestId('subscription-hero').textContent).toBe('Đặt định kỳ · Tiết kiệm 12%Lịch của tôi →');
+    // Dải 40px (w62-01): chỉ số % tiết kiệm; thẻ sản phẩm lên ngay nửa trên màn.
+    expect(screen.getByTestId('subscription-hero').textContent).toBe('Đặt định kỳ · Tiết kiệm 12%');
     expect(await screen.findByText('Nước rửa chén sinh học')).toBeInTheDocument();
     expect(screen.queryByTestId('subscriptions-panel-mock')).toBeNull();
 
@@ -135,12 +157,12 @@ describe('SubscriptionsPage (/subscriptions — W171)', () => {
     mount();
     expect(await screen.findByTestId('subscriptions-panel-mock')).toBeInTheDocument();
     expect(await screen.findByText('Nước rửa chén sinh học')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Lịch của tôi →' })).toBeInTheDocument();
     expect(screen.queryByTestId('subscription-suggestion')).toBeNull();
     expect(mocks.getSuggestions).not.toHaveBeenCalled();
   });
 
   it('lối "Lịch của tôi →" có sẵn trong dải, không chờ danh sách gói nên không hiện rồi mất', async () => {
+    mocks.subsInMini = true;
     mocks.phase = 'authenticated';
     let resolve!: (v: unknown) => void;
     mocks.getSubscriptions.mockImplementation(() => new Promise((r) => (resolve = r)));
@@ -153,6 +175,7 @@ describe('SubscriptionsPage (/subscriptions — W171)', () => {
   });
 
   it('đăng nhập, chưa có gói còn hiệu lực (chỉ gói đã huỷ): gợi ý theo nhịp mua ngay dưới dải quyền lợi, chạm mở sheet Đặt định kỳ chọn sẵn chu kỳ', async () => {
+    mocks.subsInMini = true;
     mocks.phase = 'authenticated';
     mocks.subscriptions = [{ status: 'CANCELLED' }];
     mocks.getSuggestions.mockResolvedValue({ enabled: true, items: [SUGGESTION] });

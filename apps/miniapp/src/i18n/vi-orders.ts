@@ -42,6 +42,7 @@ export const viOrders = {
 
 export const viOrderStatus = {
   PENDING_PAYMENT: 'Chờ thanh toán',
+  AWAITING_COD: 'Chờ xác nhận',
   CONFIRMED: 'Đã xác nhận',
   PACKED: 'Đang đóng gói',
   SHIPPING: 'Đang giao',

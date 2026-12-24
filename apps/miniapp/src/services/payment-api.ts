@@ -1,29 +1,34 @@
 import { api } from './api';
-import { syncServerClock } from '../utils/server-clock';
 
-export interface BankQr {
-  orderCode: string;
-  /** Số cần chuyển nốt: tổng đơn trừ phần Tubu đã nhận. */
-  amount: number;
-  /** Số Tubu đã nhận khi khách chuyển thiếu; thiếu hoặc 0 = chưa nhận đồng nào (API bản cũ không trả). */
-  paidSoFar?: number;
-  paymentStatus: 'UNPAID' | 'PAID' | 'REFUNDED' | 'FAILED';
-  /** Hạn chuyển khoản (ISO); quá hạn đơn tự huỷ. Null khi đơn không còn chờ tiền hoặc API bản cũ. */
-  paymentDeadline?: string | null;
-  /** Giờ máy chủ lúc trả lời; thiếu = API cũ, app dùng đồng hồ điện thoại. */
-  serverNow?: string;
-  bank: { bin: string; name: string; accountNo: string; accountName: string };
-  memo: string;
-  qrString: string;
-  qrImageUrl: string;
-  /** Đơn đổi được sang trả tiền khi nhận (nút phụ dưới mã QR). API cũ không trả. */
-  codSwitchable?: boolean;
-  /** Hiện thẻ kết bạn Zalo Tubu Tree dưới "Để sau" (máy chủ đã xét cổng MSS, đồng ý ở đơn, tin bạn bè). API cũ không trả: ẩn. */
-  zaloFriendCard?: boolean;
+/**
+ * Cách trả tiền Mini App được bày, do máy chủ quyết (hôm nay chỉ COD). `enabled: false` = máy chủ chưa có khoá Checkout SDK: Mini App báo chưa đặt được,
+ * không cho đặt ngoài SDK.
+ */
+export interface ZaloCheckoutConfig {
+  enabled: boolean;
+  methods?: string[];
 }
+export const ZALO_CHECKOUT_CONFIG_KEY = ['zalo-checkout-config'] as const;
+export const getZaloCheckoutConfig = () => api.get<ZaloCheckoutConfig>('/payments/zalo-checkout/config').then((r) => r.data);
 
-export const getBankQr = (code: string) =>
-  api.get<BankQr>(`/payments/bank-qr/${code}`).then((r) => {
-    syncServerClock(r.data.serverNow);
-    return r.data;
-  });
+/** Tham số cho CheckoutSDK.createOrder do máy chủ chọn và ký (số tiền và cách trả không lấy từ máy khách). */
+export interface ZaloCheckoutSession {
+  amount: number;
+  desc: string;
+  item: Array<Record<string, unknown>>;
+  extradata: string;
+  method?: string;
+  mac: string;
+}
+export const createZaloCheckoutSession = (orderCode: string) =>
+  api.post<ZaloCheckoutSession>('/payments/zalo-checkout/session', { orderCode }).then((r) => r.data);
+
+/** CONFIRMED = Zalo đã ghi nhận khách chọn COD: đơn vào xử lý, tiền vẫn thu khi giao. */
+export type ZaloCheckoutResult = { status: 'PAID' | 'CONFIRMED' | 'FAILED' | 'PENDING'; message?: string; held?: boolean };
+
+export const bindZaloCheckout = (orderCode: string, gatewayOrderId: string) =>
+  api.post<{ bound: boolean }>('/payments/zalo-checkout/bind', { orderCode, gatewayOrderId }).then((r) => r.data);
+
+/** Báo máy chủ đã đóng Checkout SDK; máy chủ hỏi Zalo kết quả thật (không tin con số của máy khách) rồi ghi nhận thành công/thất bại. */
+export const syncZaloCheckout = (orderCode: string, gatewayOrderId: string) =>
+  api.post<ZaloCheckoutResult>('/payments/zalo-checkout/sync', { orderCode, gatewayOrderId }).then((r) => r.data);
