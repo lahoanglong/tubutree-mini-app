@@ -2,7 +2,7 @@
 // đúng trang (và đúng món định thêm vào giỏ) thay vì rơi về trang chủ với giỏ trống.
 //
 // sessionStorage (không phải query của redirect_uri): Zalo chỉ nhận redirect_uri đã đăng ký nên không
-// đính thêm tham số vào được; sessionStorage sống qua vòng đi/về cùng tab, và cùng chỗ với PKCE verifier.
+// đính thêm tham số vào được. Zalo có thể trả khách về ở một tab khác, nên lượt Zalo mang theo bản sao ở zalo-oauth-attempt.ts và trang nhận mã ghi lại vào đây.
 const RETURN_KEY = 'tubu_return_to';
 const PENDING_ADD_KEY = 'tubu_pending_add';
 const PENDING_ADD_TTL_MS = 30 * 60_000;
@@ -52,6 +52,15 @@ export function rememberReturnTo(path: string | null | undefined): void {
     else s.removeItem(RETURN_KEY);
   } catch {
     /* không có storage thì chỉ mất việc quay lại đúng trang */
+  }
+}
+
+/** Đọc nơi cần quay lại mà không xoá. */
+export function peekReturnTo(): string | null {
+  try {
+    return safeReturnPath(store()?.getItem(RETURN_KEY));
+  } catch {
+    return null;
   }
 }
 

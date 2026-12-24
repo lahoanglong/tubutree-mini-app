@@ -1,6 +1,5 @@
 'use client';
 
-import { AuthWaitSkeleton } from '@/components/ui/skeleton';
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/lib/auth-context';
@@ -46,7 +45,7 @@ function GoogleInner() {
 
 export default function GoogleCallbackPage() {
   return (
-    <Suspense fallback={<AuthWaitSkeleton />}>
+    <Suspense fallback={<LoginCompletionScreen failure={null} />}>
       <GoogleInner />
     </Suspense>
   );

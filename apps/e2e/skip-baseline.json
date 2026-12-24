@@ -1,8 +1,8 @@
 {
   "comment": "Mốc ca bỏ qua của lượt pw-web chính (pw-skip-gate.mjs record). Chỉ ghi mốc mới có chủ đích, kèm lý do ở waves/tubu/pw-web-bo-qua.md.",
-  "total": 1340,
+  "total": 1342,
   "byGroup": {
-    "a": 1166,
+    "a": 1168,
     "b": 166,
     "c": 8
   },
@@ -58,6 +58,7 @@
     "layout-narrow.web.spec.ts": 9,
     "login-email-otp.web.spec.ts": 8,
     "login-zalo-fallback.web.spec.ts": 9,
+    "login-zalo-interrupted.web.spec.ts": 2,
     "loyalty.web.spec.ts": 9,
     "merch-shelves.web.spec.ts": 3,
     "meta-pixel-events.web.spec.ts": 2,
