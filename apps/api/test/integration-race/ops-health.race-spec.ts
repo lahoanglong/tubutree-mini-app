@@ -262,7 +262,7 @@ describe('Sức khoẻ vận hành + việc cần xử lý (real Postgres)', () 
     const kho = await inbox.counts({ role: 'STAFF', staffPermissions: ['KHO'] });
     expect(kho.items.map((i) => i.key).sort()).toEqual(['gomdonAttention', 'ordersToPack', 'pancakeAttention', 'pancakeUnsynced', 'returnsToReceive', 'wasteToCount', 'wasteUnmatched']);
     const marketing = await inbox.counts({ role: 'STAFF', staffPermissions: ['MARKETING'] });
-    expect(marketing.items.map((i) => i.key).sort()).toEqual(['communityPending', 'communityReports', 'communityUnanswered', 'wasteToCount', 'wasteUnmatched']);
+    expect(marketing.items.map((i) => i.key).sort()).toEqual(['articleCommentsPending', 'communityPending', 'communityReports', 'communityUnanswered', 'wasteToCount', 'wasteUnmatched']);
     const keToan = await inbox.counts({ role: 'STAFF', staffPermissions: ['KE_TOAN'] });
     expect(keToan.items.map((i) => i.key).sort()).toEqual([
       'bankTransferToConfirm',

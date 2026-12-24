@@ -4,17 +4,8 @@ import type { Queue } from 'bullmq';
 import { IsIn } from 'class-validator';
 import { Roles } from '../../../common/decorators/roles.decorator';
 import { PrismaService } from '../../../prisma/prisma.service';
+import { ChodeliPartnerFailedOrders, type PartnerB2cFailedOrder } from './chodeli-partner-failed-orders';
 import { CHODELI_PARTNER_ORDER_QUEUE } from './chodeli-partner-order.queue';
-
-export interface PartnerB2cFailedOrder {
-  externalRef: string;
-  /** tao: lệnh tạo đơn hỏng | huy: lệnh huỷ hỏng | chua_ro: đơn đã thử gửi, ERP chưa xác nhận, nằm yên quá 30 phút (không có job hỏng). */
-  kind: 'tao' | 'huy' | 'chua_ro';
-  /** Mã lỗi ERP trả hoặc `network`/`timeout`/`http_5xx`: không có SĐT hay địa chỉ. */
-  reason: string;
-  attempts: number;
-  failedAt: string | null;
-}
 
 const FAILED_KINDS = ['tao', 'huy', 'chua_ro'] as const;
 
@@ -23,9 +14,6 @@ class AckFailedOrderDto {
   @IsIn(FAILED_KINDS) kind!: PartnerB2cFailedOrder['kind'];
 }
 
-const MAX_LISTED = 100;
-const UNKNOWN_AFTER_MS = 30 * 60_000;
-const UNKNOWN_LOOKBACK_MS = 7 * 24 * 3600_000;
 const CODE_RE = /^[A-Za-z0-9_-]{1,64}$/;
 
 /** ADMIN xem đơn ERP "Đối tác B2C" từ chối hoặc hết lượt thử (hợp đồng mục C.7). Chỉ đọc. */
@@ -39,28 +27,7 @@ export class ChodeliPartnerOrderAdminController {
 
   @Get('failed-orders')
   async failedOrders(): Promise<{ orders: PartnerB2cFailedOrder[] }> {
-    const jobs = await this.queue.getFailed(0, MAX_LISTED - 1);
-    const orders: PartnerB2cFailedOrder[] = jobs.map((j) => ({
-      externalRef: String((j.data as { code?: unknown }).code ?? j.id ?? ''),
-      kind: j.name === 'cancel' ? 'huy' : 'tao',
-      reason: (j.failedReason ?? 'unknown').replace(/^chodeli_(http_)?/, '').slice(0, 80),
-      attempts: j.attemptsMade,
-      failedAt: j.finishedOn ? new Date(j.finishedOn).toISOString() : null,
-    }));
-    // Đơn "chưa rõ" nằm yên trong DB (không có job hỏng để liệt kê): hiện để người kiểm ERP rồi bấm "đã kiểm tay".
-    const now = Date.now();
-    const rows = await this.prisma.partnerOrderPush.findMany({
-      where: { pushState: 'UNKNOWN', ackedAt: null, cancelConfirmedAt: null, updatedAt: { lt: new Date(now - UNKNOWN_AFTER_MS) }, createdAt: { gte: new Date(now - UNKNOWN_LOOKBACK_MS) } },
-      select: { orderCode: true, pushAttempts: true, updatedAt: true },
-      orderBy: { updatedAt: 'asc' },
-      take: MAX_LISTED,
-    });
-    const seen = new Set(orders.map((o) => o.externalRef));
-    for (const r of rows) {
-      if (seen.has(r.orderCode)) continue;
-      orders.push({ externalRef: r.orderCode, kind: 'chua_ro', reason: 'chua_ro', attempts: r.pushAttempts, failedAt: r.updatedAt.toISOString() });
-    }
-    return { orders };
+    return { orders: await new ChodeliPartnerFailedOrders(this.queue, this.prisma).list() };
   }
 
   /** Xếp lại tay một đơn đã dừng (sau khi ERP/Admin sửa nguyên nhân). Không có đường nào khác tự xếp lại đơn đã hỏng. */

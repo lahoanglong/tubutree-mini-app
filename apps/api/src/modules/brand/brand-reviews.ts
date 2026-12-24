@@ -54,6 +54,7 @@ export async function getBrandReviews(
         imageVersions: true,
         source: true,
         externalAuthorName: true,
+        guestAuthorName: true,
         createdAt: true,
         user: { select: { fullName: true } },
         product: { select: { name: true, slug: true } },

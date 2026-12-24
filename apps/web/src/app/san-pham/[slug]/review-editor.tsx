@@ -4,7 +4,7 @@ import { RowListSkeleton } from '@/components/ui/skeleton';
 import { useEffect, useId, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Star } from 'lucide-react';
+import { StarPicker } from '@/components/star-picker';
 import { trackPurchase } from '@/lib/analytics';
 import { orderAgeDays } from '@/components/analytics/funnel';
 import { ui } from '@/lib/guest-ui';
@@ -258,29 +258,7 @@ function ReviewForm({
       <h3 className="text-base font-semibold text-[color:var(--color-text-primary)]">{isEdit ? 'Sửa đánh giá' : 'Đánh giá sản phẩm'}</h3>
       {note && <p className="mt-1 text-sm text-[color:var(--color-text-secondary)]">{note}</p>}
       {isEdit && wasHidden && <p className="mt-1 text-sm text-warning-fg">{EDIT_HIDDEN_NOTE}</p>}
-      <div
-        ref={starsGroup.ref}
-        onKeyDown={starsGroup.onKeyDown}
-        role="radiogroup"
-        aria-label="Số sao"
-        aria-invalid={issue?.field === 'rating' || undefined}
-        aria-describedby={issue?.field === 'rating' ? ratingErrorId : undefined}
-        className="mt-2 flex gap-1"
-      >
-        {[1, 2, 3, 4, 5].map((i) => (
-          <button
-            key={i}
-            type="button"
-            role="radio"
-            aria-checked={i === rating}
-            aria-label={`${i} sao`}
-            onClick={() => pickRating(i)}
-            className="tubu-press inline-flex h-11 w-11 items-center justify-center rounded-control"
-          >
-            <Star aria-hidden="true" className={`h-7 w-7 ${i <= rating ? 'fill-[var(--color-rating)] text-[color:var(--color-rating)]' : 'fill-[var(--color-border-strong)] text-[color:var(--color-border-strong)]'}`} />
-          </button>
-        ))}
-      </div>
+      <StarPicker value={rating} onChange={pickRating} group={starsGroup} errorId={issue?.field === 'rating' ? ratingErrorId : undefined} />
       {issue?.field === 'rating' && (
         <p id={ratingErrorId} role="alert" className={`mt-1 ${ui.error}`}>
           {issue.message}

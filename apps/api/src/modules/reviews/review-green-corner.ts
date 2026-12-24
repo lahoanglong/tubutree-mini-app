@@ -53,9 +53,10 @@ export const photoRewardCapLockKey = (userId: string): string => `review-photo-c
  * Vì sao lần duyệt không cộng điểm (để admin thấy và trả lời khách đúng):
  * NOT_ENROLLED = đánh giá không đi qua hàng chờ (đánh giá cũ admin chỉ chọn đưa lên dải); NO_MEDIA = không có ảnh/video thật;
  * ALREADY_REWARDED = đánh giá đã nhận thưởng lúc gửi (bảng cũ) hoặc dòng đơn đã nhận thưởng Góc Sống Xanh; RETURNED = dòng hàng đã trả;
- * DAILY_CAP = khách đã đủ số đánh giá được thưởng của ngày viết; ZERO = cấu hình thưởng 0 điểm.
+ * DAILY_CAP = khách đã đủ số đánh giá được thưởng của ngày viết; ZERO = cấu hình thưởng 0 điểm;
+ * GUEST = khách đánh giá khi chưa đăng nhập và đơn chưa về tài khoản nào.
  */
-export type PhotoRewardSkip = 'NOT_ENROLLED' | 'NO_MEDIA' | 'ALREADY_REWARDED' | 'RETURNED' | 'DAILY_CAP' | 'ZERO';
+export type PhotoRewardSkip = 'GUEST' | 'NOT_ENROLLED' | 'NO_MEDIA' | 'ALREADY_REWARDED' | 'RETURNED' | 'DAILY_CAP' | 'ZERO';
 
 export interface ApproveResult {
   ok: true;

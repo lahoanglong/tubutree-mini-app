@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/lib/auth-context';
 import { getOpsAccess } from '@/lib/admin-client';
+import { readUrlParam } from '@/lib/admin-url-filters';
 import { ArticleCommentsCard } from '@/components/admin/article-comments-card';
 import { ArticleHealthCard } from '@/components/admin/article-health-card';
 import { ArticleIdeasCard } from '@/components/admin/article-ideas-card';
@@ -37,8 +38,18 @@ export default function GuideAdminPage() {
   const accessQ = useQuery({ queryKey: ['admin-ops-access'], queryFn: getOpsAccess, enabled: status === 'authenticated' && role === 'STAFF' });
   const [tab, setTab] = useState<(typeof TABS)[number]['id']>('articles');
   const [openId, setOpenId] = useState<string | null>(null);
+  const [reviewOnly, setReviewOnly] = useState(false);
+  // Đọc sau khi gắn: HTML dựng sẵn không biết query, đọc lúc render sẽ lệch hydrate.
+  useEffect(() => {
+    const view = readUrlParam('xem');
+    if (view === 'binh-luan-cho-duyet') setTab('comments');
+    if (view === 'bai-cho-duyet') setReviewOnly(true);
+  }, []);
   const goTo = (next: typeof tab, articleId: string | null = null) => {
     setOpenId(articleId);
+    setReviewOnly(false);
+    // Bỏ ?xem= để tải lại trang không quay về danh sách của thẻ Hôm nay.
+    if (readUrlParam('xem')) window.history.replaceState(null, '', window.location.pathname);
     setTab(next);
   };
   const router = useRouter();
@@ -51,6 +62,8 @@ export default function GuideAdminPage() {
     const onLeave = (e: MouseEvent) => {
       const link = e.target instanceof Element ? e.target.closest('a') : null;
       const href = link?.getAttribute('href');
+      // Bản xem trước tự giữ link của nó lại (article-preview.tsx), không rời trang.
+      if (link?.closest('[data-inert-links]')) return;
       if (!href?.startsWith('/') || link?.target || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       e.preventDefault();
       e.stopPropagation();
@@ -110,7 +123,7 @@ export default function GuideAdminPage() {
         ) : tab === 'ideas' ? (
           <ArticleIdeasCard role={isAdmin ? 'ADMIN' : 'STAFF'} onOpenArticle={(id) => goTo('articles', id)} />
         ) : !isAdmin || tab === 'articles' ? (
-          <ArticlesCard role={isAdmin ? 'ADMIN' : 'STAFF'} openId={openId} onDirtyChange={setDirty} />
+          <ArticlesCard key={reviewOnly ? 'review' : 'all'} role={isAdmin ? 'ADMIN' : 'STAFF'} openId={openId} initialReviewOnly={reviewOnly} onDirtyChange={setDirty} />
         ) : tab === 'clips' ? (
           <ClipsCard />
         ) : tab === 'health' ? (

@@ -21,7 +21,7 @@ import { AuthService } from '../../src/modules/auth/auth.service';
 import type { ZaloService } from '../../src/modules/auth/zalo.service';
 import type { RbacService } from '../../src/modules/staff/rbac/rbac.service';
 import type { Env } from '../../src/config/env.validation';
-import { createOrder, createUser, randCode, setConfig, sleep, warmPool } from './helpers';
+import { createOrder, createRealUser, randCode, setConfig, sleep, warmPool } from './helpers';
 
 const UNIT = 100_000;
 const PHOTO = ['https://res.cloudinary.com/it/review.jpg'];
@@ -76,7 +76,7 @@ describe('Đánh giá sau trả hàng và gộp phiên khách (real Postgres)', 
     loyalty = moduleRef.get(LoyaltyService);
     await setConfig(prisma, 'returns.window_days', 7);
     await setConfig(prisma, 'loyalty.point_expire_months', 12);
-    admin = await createUser(prisma, { role: 'ADMIN' });
+    admin = await createRealUser(prisma, { role: 'ADMIN' });
 
     const cfg: Record<string, unknown> = { JWT_ACCESS_SECRET: 'it-secret-p3', JWT_ACCESS_TTL: '15m', JWT_REFRESH_TTL_DAYS: 30 };
     const config = { get: (k: string) => cfg[k] } as unknown as ConfigService<Env, true>;
@@ -141,7 +141,7 @@ describe('Đánh giá sau trả hàng và gộp phiên khách (real Postgres)', 
 
   describe('thưởng đánh giá sau lần trả (rewardAlreadyKept)', () => {
     it('đánh giá có thưởng, trả hết rồi mua lại: thưởng đã thu đủ nên đánh giá đơn mới được thưởng lại', async () => {
-      const user = await createUser(prisma);
+      const user = await createRealUser(prisma);
       touched.push(user.id);
       const a = await product(randCode(8));
       const o1 = await deliveredOrder(user.id, a.v, 1, 2 * DAY);
@@ -158,7 +158,7 @@ describe('Đánh giá sau trả hàng và gộp phiên khách (real Postgres)', 
     });
 
     it('thu hồi chỉ được một phần (khách đã tiêu bớt): phần còn lại vẫn là thưởng đang giữ nên đơn mới không được thưởng thêm', async () => {
-      const user = await createUser(prisma);
+      const user = await createRealUser(prisma);
       touched.push(user.id);
       const a = await product(randCode(8));
       const o1 = await deliveredOrder(user.id, a.v, 1, 2 * DAY);
@@ -179,7 +179,7 @@ describe('Đánh giá sau trả hàng và gộp phiên khách (real Postgres)', 
 
   describe('canReview.rewardAvailable theo từng đơn', () => {
     it('sản phẩm đã có dòng trả được duyệt trên đơn duy nhất có thể đánh giá: không hứa thưởng', async () => {
-      const user = await createUser(prisma);
+      const user = await createRealUser(prisma);
       touched.push(user.id);
       const a = await product(randCode(8));
       const o1 = await deliveredOrder(user.id, a.v, 2, 2 * DAY);
@@ -192,7 +192,7 @@ describe('Đánh giá sau trả hàng và gộp phiên khách (real Postgres)', 
     });
 
     it('có thêm đơn khác chưa trả: đơn đó đứng đầu danh sách (đơn FE chọn mặc định) và có thưởng', async () => {
-      const user = await createUser(prisma);
+      const user = await createRealUser(prisma);
       touched.push(user.id);
       const a = await product(randCode(8));
       const o1 = await deliveredOrder(user.id, a.v, 2, 3 * DAY);
@@ -209,8 +209,8 @@ describe('Đánh giá sau trả hàng và gộp phiên khách (real Postgres)', 
 
   describe('khoá đơn của đánh giá và gộp phiên khách', () => {
     async function guestAndTarget() {
-      const guest = await createUser(prisma, { zaloId: `guest_dev_${randCode(8)}`, fullName: 'Khách' });
-      const target = await createUser(prisma, { zaloId: `zalo_${randCode(10)}` });
+      const guest = await createRealUser(prisma, { zaloId: `guest_dev_${randCode(8)}`, fullName: 'Khách' });
+      const target = await createRealUser(prisma, { zaloId: `zalo_${randCode(10)}` });
       touched.push(guest.id, target.id);
       return { guest, target };
     }
@@ -279,7 +279,7 @@ describe('Đánh giá sau trả hàng và gộp phiên khách (real Postgres)', 
 
   describe('lời từ chối khi đơn vừa bị trả', () => {
     it('đơn bị trả cả đơn giữa lúc đọc và lúc ghi: nói đơn đã trả hàng, không nói "chưa giao tới bạn"', async () => {
-      const user = await createUser(prisma);
+      const user = await createRealUser(prisma);
       touched.push(user.id);
       const a = await product(randCode(8));
       const o = await deliveredOrder(user.id, a.v, 1, DAY);

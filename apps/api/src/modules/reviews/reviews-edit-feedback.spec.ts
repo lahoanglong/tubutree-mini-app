@@ -21,6 +21,7 @@ function setup(current: { rating: number; comment: string | null }) {
     order: { findMany: jest.fn().mockResolvedValue([{ id: 'o1', code: 'TB-1', deliveredAt: new Date() }]) },
     review,
     reviewHelpful,
+    user: { findUnique: jest.fn().mockResolvedValue({ zaloId: '123456789', phone: null }) },
     pointsTransaction: { findFirst: jest.fn().mockResolvedValue(null), findMany: jest.fn().mockResolvedValue([]) },
     returnRequestItem: { findMany: jest.fn().mockResolvedValue([]) },
     orderItem: { findMany: jest.fn().mockResolvedValue([]) },
