@@ -269,6 +269,86 @@ describe('Đánh giá đơn khách vãng lai (real Postgres)', () => {
     await expect(reviews.create(account.id, b.slug, { rating: 5, orderId: order.id })).resolves.toMatchObject({ updated: false });
   });
 
+  describe.each([false, true])('đường đánh giá thường (POST /products/:slug/reviews), Góc Sống Xanh %s', (greenCorner) => {
+    beforeAll(() => setFlag(GREEN_CORNER, greenCorner));
+    afterAll(() => setFlag(GREEN_CORNER, false));
+
+    it('phiên khách gửi chỉ chữ: hiện ngay, không cộng điểm', async () => {
+      const p = await product();
+      const { user, order } = await guestOrder([line(p.va)]);
+      const out = await reviews.create(user.id, p.slug, { rating: 5, comment: 'Thơm', orderId: order.id });
+      expect(out).toMatchObject({ pointsEarned: 0, isVisible: true, awaitingApproval: false, updated: false });
+      expect(await pointsOf(user.id)).toEqual({ balance: 0, rows: 0 });
+    });
+
+    it('can-review của phiên khách không hứa điểm', async () => {
+      const p = await product();
+      const { user } = await guestOrder([line(p.va)]);
+      expect(await reviews.canReview(user.id, p.slug)).toMatchObject({ canReview: true, rewardAvailable: false, rewardUnavailableReason: 'GUEST' });
+    });
+
+    it('phiên khách gửi ảnh: chờ duyệt, duyệt xong mới hiện, cả hai lúc không cộng điểm', async () => {
+      const p = await product();
+      const { user, order } = await guestOrder([line(p.va)]);
+      const out = await reviews.create(user.id, p.slug, { rating: 5, images: [PHOTO], orderId: order.id });
+      expect(out).toMatchObject({ pointsEarned: 0, isVisible: false, awaitingApproval: true });
+      expect((await reviews.listByProduct(p.slug)).count).toBe(0);
+      const [row] = await rowsOf(order.id);
+      expect(await reviews.approve(row!.id, reviewMediaKey(row!.imageVersions, null))).toMatchObject({ rewardPoints: 0, rewardSkipped: 'GUEST' });
+      expect((await reviews.listByProduct(p.slug)).count).toBe(1);
+      expect(await pointsOf(user.id)).toEqual({ balance: 0, rows: 0 });
+    });
+
+    it.each([true, false])('phiên khách không sửa được đánh giá đã gửi ở trang theo dõi đơn (gửi kèm đơn: %s)', async (withOrderId) => {
+      const p = await product();
+      const { user, order, key } = await guestOrder([line(p.va)]);
+      await svc.create(order.code, key, { slug: p.slug, rating: 5, comment: 'bản đầu' });
+      const before = await rowsOf(order.id);
+      await expect(
+        reviews.create(user.id, p.slug, { rating: 1, comment: 'đè', images: [PHOTO], ...(withOrderId ? { orderId: order.id } : {}) }),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(await rowsOf(order.id)).toEqual(before);
+    });
+
+    it('phiên khách gửi 5 lần đồng thời: đúng một đánh giá, các lần thua không sửa đè', async () => {
+      const p = await product();
+      const { user, order } = await guestOrder([line(p.va)]);
+      const gate = barrierOnFirstCalls(prisma.review, 'findFirst', 5);
+      const res = await Promise.allSettled([1, 2, 3, 4, 5].map((rating) => reviews.create(user.id, p.slug, { rating, orderId: order.id })));
+      gate.mockRestore();
+      const winner = res.findIndex((r) => r.status === 'fulfilled') + 1;
+      expect(res.filter((r) => r.status === 'rejected' && r.reason instanceof ForbiddenException)).toHaveLength(4);
+      expect(await rowsOf(order.id)).toEqual([expect.objectContaining({ rating: winner, pointsEarned: 0 })]);
+    });
+
+    it.each([
+      ['Zalo', () => ({})],
+      ['email chưa xác minh SĐT', () => ({ zaloId: `email_${randCode(12)}` })],
+    ])('tài khoản %s: điểm, ảnh và sửa như cũ; phản hồi không có guestAuthorName', async (_kind, over) => {
+      const p = await product();
+      const account = await createRealUser(prisma, over());
+      const order = await createOrder(prisma, { userId: account.id, status: 'DELIVERED', deliveredAt: new Date(), items: { create: [line(p.va)] } });
+      expect(await reviews.canReview(account.id, p.slug)).toMatchObject({ rewardAvailable: true, rewardUnavailableReason: null });
+      const out = await reviews.create(account.id, p.slug, { rating: 5, images: [PHOTO], orderId: order.id });
+      expect(out).toMatchObject({ pointsEarned: greenCorner ? 0 : 10_000, isVisible: !greenCorner, awaitingApproval: greenCorner });
+      const edited = await reviews.create(account.id, p.slug, { rating: 4, images: [PHOTO], orderId: order.id });
+      expect(edited).toMatchObject({ updated: true, rating: 4 });
+      if (greenCorner) {
+        const [row] = await rowsOf(order.id);
+        expect((await reviews.approve(row!.id, reviewMediaKey(row!.imageVersions, null))).rewardPoints).toBeGreaterThan(0);
+      }
+      expect(out).not.toHaveProperty('guestAuthorName');
+      expect(edited).not.toHaveProperty('guestAuthorName');
+    });
+  });
+
+  it('tên người nhận viết liền một chữ dài: hiện tên chung', async () => {
+    const p = await product();
+    const { order, key } = await guestOrder([line(p.va)], {}, 'NguyenVanAn');
+    await svc.create(order.code, key, { slug: p.slug, rating: 5 });
+    expect((await reviews.listByProduct(p.slug)).items[0]!.author).toBe('Khách Tubu');
+  });
+
   it('dòng khách bị khoá: không ghi, không mời', async () => {
     const p = await product();
     const { user, order, key } = await guestOrder([line(p.va)]);

@@ -51,3 +51,7 @@ export function publicDisplayName(fullName: string | null | undefined, fallback 
   if (parts.length === 1) return parts[0]!;
   return `${parts.at(-1)} ${Array.from(parts[0]!)[0]!.toLocaleUpperCase('vi')}.`;
 }
+
+export function guestReviewerName(recipient: string | null | undefined): string {
+  return publicDisplayName(recipient, 'Khách Tubu');
+}
