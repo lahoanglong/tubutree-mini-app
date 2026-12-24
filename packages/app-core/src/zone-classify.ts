@@ -15,7 +15,7 @@ const PACKAGED: readonly (readonly [group: string, heads: readonly string[]])[] 
   ['gia-vi', [
     'nước mắm', 'nước tương', 'nước chấm', 'nước màu', 'mắm', 'tương ớt', 'tương cà', 'tương đen', 'tương hột', 'tương xí muội', 'sốt', 'xốt', 'bột xốt',
     'dầu ăn', 'dầu hào', 'dầu mè', 'dầu ớt', 'dầu giấm', 'dầu dừa tường an', 'dầu cái lân', 'dầu happy koki', 'dầu meizan', 'dầu olita', 'dầu tường an', 'giấm',
-    'muối iốt', 'muối ớt', 'muối tiêu', 'muối tôm', 'muối chấm', 'muối sấy', 'đường an khê', 'đường biên hòa', 'đường cô ba', 'đường đen', 'đường làm bánh', 'đường mía', 'đường phèn',
+    'muối iốt', 'muối ớt', 'muối tiêu', 'muối tôm', 'muối chấm', 'muối sấy', 'đường an khê', 'đường biên', 'đường cô ba', 'đường đen', 'đường làm bánh', 'đường mía', 'đường phèn',
     'đường thốt nốt', 'đường vàng', 'bột ngọt', 'bột canh', 'bột chanh', 'bột ngũ vị hương', 'ngũ vị hương', 'hạt nêm', 'gia vị', 'sa tế', 'chao', 'mayonnaise', 'mù tạt', 'hắc xì dầu',
     'súp nền', 'tiêu đen',
   ]],
