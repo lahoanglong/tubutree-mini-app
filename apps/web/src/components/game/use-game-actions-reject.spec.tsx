@@ -23,6 +23,7 @@ const api = vi.hoisted(() => ({
   claimMission: vi.fn(),
   shareHarvest: vi.fn(),
   answerQuiz: vi.fn(),
+  spin: vi.fn(),
 }));
 vi.mock('@tubutree/app-core/api/game', async (orig) => ({ ...(await orig<typeof import('@tubutree/app-core/api/game')>()), ...api }));
 
@@ -240,6 +241,42 @@ describe('Vườn Xanh: các ca biên của khoá khi bị từ chối', () => {
     await waitFor(() => expect(hook.result.current.answerM.isPending).toBe(false));
     await settleTicks();
     expect(fetched.quiz).toBe(1);
+    hook.unmount();
+  });
+});
+
+describe('Vườn Xanh: vòng quay (handleSpin): bánh xe giữ khoá quay tới khi Promise xong', () => {
+  function startSpin(hook: { result: { current: Actions } }) {
+    const outcome = { settled: false };
+    act(() => {
+      void hook.result.current.handleSpin().catch(() => Object.assign(outcome, { settled: true }));
+    });
+    return outcome;
+  }
+
+  it.each([400, 404, 409])('bị từ chối %i: tải lại số dư rồi mới xong, báo lỗi một lần', async (status) => {
+    api.spin.mockRejectedValue(reject(status));
+    const { hook, fetched, notify, release } = setupHeld('loyalty');
+    await waitFor(() => expect(allFetchedOnce(fetched)).toBe(true));
+    const outcome = startSpin(hook);
+    await waitFor(() => expect(fetched.loyalty).toBe(2));
+    await settleTicks();
+    expect(fetched).toMatchObject({ profile: 2, me: 2 });
+    expect(outcome.settled).toBe(false);
+    expect(notify).toHaveBeenCalledTimes(1);
+    await act(async () => release());
+    await waitFor(() => expect(outcome.settled).toBe(true));
+    hook.unmount();
+  });
+
+  it.each([401, 500])('gặp %i (lỗi tạm): xong ngay, không tải lại', async (status) => {
+    api.spin.mockRejectedValue(reject(status));
+    const { hook, fetched } = setupHeld('loyalty');
+    await waitFor(() => expect(allFetchedOnce(fetched)).toBe(true));
+    const outcome = startSpin(hook);
+    await waitFor(() => expect(outcome.settled).toBe(true));
+    await settleTicks();
+    expect(allFetchedOnce(fetched)).toBe(true);
     hook.unmount();
   });
 });

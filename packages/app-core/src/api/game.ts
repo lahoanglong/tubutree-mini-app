@@ -62,6 +62,8 @@ export interface DewResult {
   totalSeeds: number;
 }
 export interface StreakFreezeResult {
+  /** true: kết quả đã lưu của lượt trước (khoá cũ), không phải lượt mua mới. */
+  replayed?: boolean;
   streakFreezes: number;
   totalSeeds: number;
 }
@@ -112,8 +114,9 @@ export const getGameProfile = (http: HttpClient) => http.get<GameProfile>('/game
 /** Một nút cho cả Điểm Xanh và giọt nước: cùng POST /me/daily-check-in với trang Điểm Xanh. */
 export const checkIn = (http: HttpClient) => http.post<CheckInResult>('/me/daily-check-in');
 export const collectDew = (http: HttpClient) => http.post<DewResult>('/game/dew/collect');
-export const buyStreakFreeze = (http: HttpClient) =>
-  http.post<StreakFreezeResult>('/game/streak-freeze/buy');
+/** Như `spin`: mỗi lượt mua là một lần trừ giọt nước thật, gửi lại sau khi mất phản hồi phải dùng đúng khoá cũ. */
+export const buyStreakFreeze = (http: HttpClient, idempotencyKey: string) =>
+  http.post<StreakFreezeResult>('/game/streak-freeze/buy', undefined, { headers: { 'Idempotency-Key': idempotencyKey } });
 export const repairStreak = (http: HttpClient) =>
   http.post<StreakRepairResult>('/game/streak/repair');
 /** Nơi gọi giữ khoá cho mỗi ý định quay: gửi lại sau khi mất phản hồi phải dùng đúng khoá cũ, vì lần trước có thể đã trừ điểm. */
