@@ -179,26 +179,20 @@ export class ProductAdminService {
       const res = await tx.product.updateMany({ where: { id, videos: { equals: current.videos } }, data: { videos: videosNext } });
       if (res.count === 0) throw new ConflictException('Video của sản phẩm vừa được đồng bộ từ Pancake. Tải lại rồi lưu lại link YouTube.');
     };
-    let updated;
-    if (patch.categoryIds === undefined) {
-      if (Object.keys(data).filter((k) => k !== 'thumbnail').length === 0 && videosNext === null) return this.view(current);
-      updated = videosNext === null
-        ? await this.prisma.product.update({ where: { id }, data, select: SELECT })
-        : await this.prisma.$transaction(async (tx) => {
-          await writeVideos(tx);
-          return tx.product.update({ where: { id }, data, select: SELECT });
-        });
-    } else {
+    const categoryIds = patch.categoryIds;
+    const changedFields = () => [...Object.keys(data).filter((k) => k !== 'thumbnail'), ...(videosNext === null ? [] : ['videos'])];
+    if (categoryIds === undefined && changedFields().length === 0) return this.view(current);
+    const updated = await this.prisma.$transaction(async (tx) => {
       // Kiểm danh mục và ghi mảng cùng một transaction giữ khoá cây: lệnh xoá danh mục và gán hàng loạt ADD cũng giữ khoá này, nên danh mục vừa kiểm còn sống không bị xoá trước khi ghi.
-      const categoryIds = patch.categoryIds;
-      updated = await this.prisma.$transaction(async (tx) => {
-        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${CATEGORY_TREE_LOCK}))`;
-        await writeVideos(tx);
-        data.categoryIds = await this.resolveCategoryIds(tx, id, categoryIds);
-        return tx.product.update({ where: { id }, data, select: SELECT });
-      });
-    }
-    const fields = [...Object.keys(data).filter((k) => k !== 'thumbnail'), ...(videosNext === null ? [] : ['videos'])];
+      if (categoryIds !== undefined) await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${CATEGORY_TREE_LOCK}))`;
+      const before = await this.lockedRow(tx, id);
+      await writeVideos(tx);
+      if (categoryIds !== undefined) data.categoryIds = await this.resolveCategoryIds(tx, id, categoryIds);
+      const saved = await tx.product.update({ where: { id }, data, select: SELECT });
+      await this.logEdit(tx, adminId, 'PRODUCT_EDIT', before, saved, changedFields());
+      return saved;
+    });
+    const fields = changedFields();
     if (data.images !== undefined) this.imageResize.invalidateRegistry();
     this.logger.warn(`Admin ${adminId} sửa sản phẩm ${id} (${current.name}): ${fields.join(', ')}`);
     return this.view(updated);
@@ -219,13 +213,36 @@ export class ProductAdminService {
       if (problem) throw new BadRequestException(`Bậc giảm theo số lượng không hợp lệ: ${problem}.`);
       next = parseQuantityTiers(raw) as unknown as Prisma.InputJsonValue;
     }
-    const updated = await this.prisma.product.update({
-      where: { id },
-      data: { quantityTiers: next },
-      select: SELECT,
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const before = await this.lockedRow(tx, id);
+      const saved = await tx.product.update({ where: { id }, data: { quantityTiers: next }, select: SELECT });
+      await this.logEdit(tx, adminId, 'PRODUCT_EDIT_TIERS', before, saved, ['quantityTiers']);
+      return saved;
     });
     this.logger.warn(`Admin ${adminId} cập nhật bậc mua nhiều sản phẩm ${id} (${current.name})`);
     return this.view(updated);
+  }
+
+  /** Khoá dòng rồi đọc lại: giá trị cũ trong sổ phải là bản thật sự bị thay, kể cả khi người khác vừa lưu xen giữa. */
+  private async lockedRow(tx: Prisma.TransactionClient, id: string) {
+    await tx.$executeRaw`SELECT 1 FROM "products" WHERE "id" = ${id} FOR UPDATE`;
+    const row = await tx.product.findUnique({ where: { id }, select: SELECT });
+    if (!row) throw new NotFoundException('Không tìm thấy sản phẩm.');
+    return row;
+  }
+
+  /** Sổ thao tác quản trị: chỉ các trường thật sự đổi, giá trị cũ và mới. Ảnh base64 thay bằng dung lượng để một dòng sổ không nặng hàng MB. */
+  private async logEdit(tx: Prisma.TransactionClient, actorId: string, action: string, before: { id: string; name: string }, after: object, fields: readonly string[]): Promise<void> {
+    const clean = (from: object, keys: readonly string[]): Prisma.InputJsonObject => {
+      const picked = Object.fromEntries(keys.map((k) => [k, (from as Record<string, unknown>)[k] ?? null]));
+      return JSON.parse(JSON.stringify(picked).replace(/data:image\/[a-z0-9.+-]+;base64,[A-Za-z0-9+/=]*/gi, (m) => `(ảnh tải lên, ${m.length} ký tự)`)) as Prisma.InputJsonObject;
+    };
+    const valueOf = (from: object, k: string) => JSON.stringify((from as Record<string, unknown>)[k] ?? null);
+    const changed = fields.filter((k) => valueOf(before, k) !== valueOf(after, k));
+    if (changed.length === 0) return;
+    await tx.adminAuditLog.create({
+      data: { actorId, action, targetType: 'PRODUCT', targetIds: [before.id], payload: { name: before.name, before: clean(before, changed), after: clean(after, changed) } },
+    });
   }
 
   /**
