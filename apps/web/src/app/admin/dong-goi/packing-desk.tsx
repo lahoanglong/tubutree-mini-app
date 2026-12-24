@@ -63,6 +63,9 @@ export function PackingDesk() {
   // Đơn đang hiện: bài tải ảnh/danh sách về muộn của đơn trước không được chen vào đơn mới.
   const activeCode = useRef<string | null>(null);
   const [packMsg, setPackMsg] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
+  // Đơn bấm "Đã đóng gói" bị từ chối khi nhân viên đã quét sang đơn khác: phải báo, không thì gói bị gửi đi mà đơn chưa đổi. Tra lại đơn đó thì hết báo.
+  const [missedPacks, setMissedPacks] = useState<{ code: string; text: string }[]>([]);
+  const lookupTurn = useRef(0);
   const searchedValue = useRef('');
   const inputRef = useRef<HTMLInputElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -83,7 +86,10 @@ export function PackingDesk() {
         if (window.matchMedia?.('(pointer: fine)').matches) inputRef.current?.focus();
       },
       onError: async (e, code) => {
-        if (activeCode.current !== code) return;
+        if (activeCode.current !== code) {
+          setMissedPacks((m) => [...m.filter((x) => x.code !== code), { code, text: actionErrorText(e) }]);
+          return;
+        }
         setPackMsg({ tone: 'error', text: actionErrorText(e) });
         if (!(e instanceof ApiError) || !STALE_ORDER_STATUSES.includes(e.status)) return;
         const fresh = await lookupPackingCode(code).catch(() => null);
@@ -97,6 +103,7 @@ export function PackingDesk() {
     const code = raw.trim();
     if (!code) return;
     searchedValue.current = raw;
+    const turn = ++lookupTurn.current;
     setPackMsg(null);
     setPhase({ kind: 'loading' });
     activeCode.current = null;
@@ -105,11 +112,13 @@ export function PackingDesk() {
     setPhotoMsg(null);
     try {
       const r = await lookupPackingCode(code);
+      if (turn !== lookupTurn.current) return;
       if (r.result !== 'MATCHED') {
         setPhase({ kind: 'unmatched' });
         return;
       }
       activeCode.current = r.code;
+      setMissedPacks((m) => m.filter((x) => x.code !== r.code));
       setPhase({ kind: 'matched', order: r });
       listPackingPhotos(r.code).then(
         (list) => {
@@ -120,6 +129,7 @@ export function PackingDesk() {
         },
       );
     } catch (e) {
+      if (turn !== lookupTurn.current) return;
       setPhase({ kind: e instanceof ApiError && e.status === 404 ? 'disabled' : 'failed' });
     }
   }
@@ -221,6 +231,11 @@ export function PackingDesk() {
           {scanHint}
         </p>
       )}
+      {missedPacks.map((m) => (
+        <p key={m.code} role="alert" className="break-words rounded-xl bg-danger-bg px-3 py-2 text-sm font-medium text-danger-fg">
+          Đơn {m.code} chưa đóng gói được: {m.text} Quét lại đơn này.
+        </p>
+      ))}
       {message && (
         <p role="status" className="rounded-xl bg-stone-100 px-3 py-2 text-sm text-stone-800">
           {message}

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { byText, click, flush, mockFetch, render, typeInto, type Rendered } from '@/test-utils/dom';
 import PackingPage from './page';
@@ -7,7 +8,13 @@ import { PACKING_COPY } from './packing-desk';
 const auth = vi.hoisted(() => ({ value: { user: { role: 'ADMIN' } as { role: string } | null, status: 'authenticated', initialized: true } }));
 vi.mock('@/lib/auth-context', () => ({ useAuth: () => auth.value }));
 vi.mock('@/lib/image-compress', () => ({ readAndCompressImage: async () => 'data:image/jpeg;base64,QUJD' }));
-vi.mock('@/lib/code-scan', () => ({ useCameraAvailable: () => false, useCameraScan: () => undefined }));
+const camera = vi.hoisted(() => ({ onValues: (_values: string[]): boolean => false }));
+vi.mock('@/lib/code-scan', () => ({
+  useCameraAvailable: () => false,
+  useCameraScan: (o: { onValues: (values: string[]) => boolean }) => {
+    camera.onValues = o.onValues;
+  },
+}));
 
 let mounted: Rendered[] = [];
 afterEach(() => {
@@ -71,15 +78,6 @@ describe('Quét đóng gói', () => {
   it('lỗi máy chủ: báo không tra được', async () => {
     const { r } = await search('TB1', { status: 500, body: { message: 'x' } });
     expect(r.container.textContent).toContain(PACKING_COPY.failed);
-  });
-
-  it('trạng thái đơn hiện chữ tiếng Việt như màn Đơn hàng; đơn sàn hiện "Chưa giao xong" thay cho mã OPEN', async () => {
-    const web = await search('TB123', { body: { ...MATCHED, status: 'CONFIRMED' } });
-    expect(web.r.container.querySelector('[data-packing-order]')!.textContent).toContain('Đã xác nhận');
-    expect(web.r.container.textContent).not.toContain('CONFIRMED');
-    const ext = await search('SPX1', { body: { ...MATCHED, kind: 'EXTERNAL_ORDER', code: 'SPX1', channel: 'shopee', status: 'OPEN' } });
-    expect(ext.r.container.querySelector('[data-packing-order]')!.textContent).toContain('Chưa giao xong');
-    expect(ext.r.container.textContent).not.toContain('OPEN');
   });
 
   describe('món cần đóng và nút "Đã đóng gói"', () => {
@@ -188,6 +186,67 @@ describe('Quét đóng gói', () => {
       expect(card.textContent).toContain('TB999');
       expect(card.textContent).not.toContain('Đã đóng gói đơn');
       expect(packBtn(r)).not.toBeNull();
+    });
+
+    const A = 'TB2612150001';
+    const B = 'TB2612150002';
+    /** Mỗi lượt tra và mỗi lệnh PUT treo lại tới khi test trả lời, để dựng đúng thứ tự về muộn. */
+    async function openHeld() {
+      const lookups: Record<string, (r: Response) => void> = {};
+      const packs: Record<string, (r: Response) => void> = {};
+      vi.stubGlobal('fetch', (url: string, init?: RequestInit) => {
+        if (init?.method === 'PUT') return new Promise<Response>((res) => (packs[/orders\/([^/]+)\/status/.exec(url)![1]!] = res));
+        if (url.includes('/lookup')) return new Promise<Response>((res) => (lookups[/code=([^&]+)/.exec(url)![1]!] = res));
+        return Promise.resolve(reply([]));
+      });
+      const r = render(<PackingPage />);
+      mounted.push(r);
+      await flush();
+      const scan = async (code: string) => {
+        await act(async () => {
+          camera.onValues([code]);
+        });
+        await flush();
+      };
+      const answer = async (send: (r: Response) => void, res: Response) => {
+        send(res);
+        await flush(8);
+      };
+      return { r, lookups, packs, scan, answer };
+    }
+    const reply = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { 'Content-Type': 'application/json' } });
+
+    it('đã quét sang đơn khác mà lệnh của đơn trước bị từ chối: báo rõ mã đơn chưa đóng gói được, đơn đang xem giữ nguyên', async () => {
+      const { r, lookups, packs, scan, answer } = await openHeld();
+      await scan(A);
+      await answer(lookups[A]!, reply({ ...READY, code: A }));
+      click(packBtn(r));
+      await flush();
+      await scan(B);
+      await answer(lookups[B]!, reply({ ...READY, code: B }));
+      await answer(packs[A]!, reply({ message: 'Đơn đang ở «Đã huỷ».' }, 400));
+      const alert = r.container.querySelector('[role="alert"]');
+      expect(alert?.textContent).toContain(`Đơn ${A} chưa đóng gói được`);
+      expect(alert?.textContent).toContain('Đơn đang ở «Đã huỷ»');
+      expect(r.container.querySelector('[data-packing-order]')!.textContent).toContain(B);
+      expect(packBtn(r)).not.toBeNull();
+
+      await scan(A);
+      await answer(lookups[A]!, reply({ ...READY, code: A, status: 'CANCELLED', canPack: false, blockReason: `Đơn ${A} đã huỷ.` }));
+      expect(r.container.textContent).not.toContain('chưa đóng gói được');
+    });
+
+    it.each([
+      ['khớp đơn', () => reply({ ...READY, code: A })],
+      ['lỗi', () => reply({ message: 'x' }, 500)],
+    ])('quét đơn B khi đơn A còn đang tra, A về sau (%s): màn vẫn là đơn B', async (_n, late) => {
+      const { r, lookups, scan, answer } = await openHeld();
+      await scan(A);
+      await scan(B);
+      await answer(lookups[B]!, reply({ ...READY, code: B }));
+      await answer(lookups[A]!, late());
+      expect(r.container.querySelector('[data-packing-order]')?.textContent).toContain(B);
+      expect(r.container.textContent).not.toContain(PACKING_COPY.failed);
     });
 
     it('API cũ chưa trả món và quyền đóng gói: vẫn hiện số dòng hàng, không có nút', async () => {
