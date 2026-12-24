@@ -526,6 +526,18 @@ describe('/gio-hang — khách chưa đăng nhập, lời báo "Mua lại đơn 
     expect(sessionStorage.getItem(GUEST_REORDER_NOTE_KEY)).toBeNull();
   });
 
+  it('đặt lại đơn cũ: dòng có giá khác lần trước ghi giá lần trước, giá như cũ thì không ghi; không có khối báo món bị bỏ', async () => {
+    putGuestLines([{ variationId: 'v1', slug: 'dau-goi', quantity: 1 }]);
+    const open = (paid: number) => {
+      sessionStorage.setItem(GUEST_REORDER_NOTE_KEY, JSON.stringify({ skipped: [], paid: { v1: paid }, at: Date.now() }));
+      return mount(clientWith(true), (el) => !!el.querySelector('[data-testid="cart-line"][data-state="ok"]'));
+    };
+    const changed = await open(120_000);
+    expect(changed.querySelector('[data-testid="guest-reorder-price"]')?.textContent).toBe('Giá đã đổi, lần trước 120.000đ');
+    expect(changed.querySelector('[data-testid="guest-reorder-note"]')).toBeNull();
+    expect((await open(150_000)).querySelector('[data-testid="guest-reorder-price"]')).toBeNull();
+  });
+
   it('không có lời báo: không có khối báo', async () => {
     putGuestLines([{ variationId: 'v1', slug: 'dau-goi', quantity: 1 }]);
     const c = await mount(clientWith(true), (el) => !!el.querySelector('[data-testid="cart-line"][data-state="ok"]'));

@@ -29,6 +29,7 @@ import { loginHref } from '@/lib/return-to';
 import { guestReorder, guestSwitchToCod, guestTrackOrder } from '@/lib/guest-checkout/api';
 import { guestCopy } from '@/lib/guest-checkout/copy';
 import { useGuestOrderClaim } from '@/lib/guest-checkout/claim';
+import { prefillGuestDraft } from '@/lib/guest-checkout/draft';
 import { guestOrderMilestones } from '@/lib/guest-checkout/milestones';
 import { guestBankHref, guestTrackHref, hashTrackingKey, savedGuestOrderKey } from '@/lib/guest-checkout/keys';
 import { useGuestCartFlag } from '@/lib/guest-cart/flag';
@@ -168,7 +169,7 @@ export default function GuestOrderPage() {
               {COD_SWITCH_DONE}
             </p>
           )}
-          {canReorder && <GuestReorderButton code={o.code} trackingKey={key} />}
+          {canReorder && <GuestReorderButton code={o.code} trackingKey={key} quick={o.quickReorder === true} />}
         </section>
 
         {o.zaloFriendCard && (
@@ -259,9 +260,10 @@ export default function GuestOrderPage() {
 
 /**
  * "Mua lại đơn này": máy chủ trả các món còn bán (kẹp theo tồn kho), trình duyệt thêm vào giỏ khách rồi sang /gio-hang, nơi báo món bị bỏ.
- * Không món nào vào giỏ thì ở lại trang và báo ngay dưới nút.
+ * Không món nào vào giỏ thì ở lại trang và báo ngay dưới nút. `quick` (cờ web.guest_reorder_enabled): nút tên "Đặt lại đơn này"; máy đã đặt đơn
+ * nhận thêm địa chỉ, điền sẵn vào biểu mẫu thanh toán của tab này.
  */
-function GuestReorderButton({ code, trackingKey }: { code: string; trackingKey: string }) {
+function GuestReorderButton({ code, trackingKey, quick }: { code: string; trackingKey: string; quick: boolean }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{ note: GuestReorderNote } | { error: string } | null>(null);
@@ -274,8 +276,10 @@ function GuestReorderButton({ code, trackingKey }: { code: string; trackingKey: 
     setBusy(true);
     setResult(null);
     try {
-      const out = addReorderLines(await guestReorder(code, trackingKey));
+      const dto = await guestReorder(code, trackingKey);
+      const out = addReorderLines(dto);
       if (out.kind === 'added') {
+        if (dto.address) prefillGuestDraft(dto.address);
         if (out.note) saveGuestReorderNote(out.note);
         router.push('/gio-hang');
         return;
@@ -291,7 +295,7 @@ function GuestReorderButton({ code, trackingKey }: { code: string; trackingKey: 
   return (
     <div className="mt-3 space-y-2">
       <button type="button" data-testid="guest-reorder" disabled={busy} onClick={() => void run()} className={`${ui.btnPrimary} w-full`}>
-        {guestCopy(busy ? 'reorderBusy' : 'reorderCta')}
+        {guestCopy(busy ? 'reorderBusy' : quick ? 'reorderQuickCta' : 'reorderCta')}
       </button>
       {result && 'note' in result && <GuestReorderNoteBox note={result.note} title={guestCopy('reorderNone')} testId="guest-reorder-none" />}
       {result && 'error' in result && (

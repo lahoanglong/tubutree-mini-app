@@ -34,6 +34,7 @@ import { guestCheckoutOn } from '@/lib/guest-checkout/flag';
 import { guestCopy } from '@/lib/guest-checkout/copy';
 import { variationLabel } from '@/lib/variation-label';
 import { useGuestCartProducts } from '@/lib/guest-cart/products';
+import type { GuestPaidPrices } from '@/lib/guest-cart/reorder';
 import { removeGuestLine, setGuestQuantity } from '@/lib/guest-cart/store';
 import { useGuestCartLines } from '@/lib/guest-cart/use-guest-cart';
 import { useGuestCartQuote } from '@/lib/guest-cart/use-guest-cart-quote';
@@ -52,8 +53,11 @@ const CartNudges = dynamic(() => import('./cart-nudges').then((m) => m.CartNudge
  * Miễn phí giao hàng. Không có mã giảm giá hay điểm (cần tài khoản), không chọn từng món: một nút chính "Đăng nhập để đặt hàng"; đăng nhập
  * xong giỏ khách tự chuyển vào giỏ tài khoản (`mergeGuestCartAfterLogin`).
  */
-/** `gridClassName`: lưới của giỏ đã đăng nhập (page.tsx), để hai trạng thái của /gio-hang cùng bố cục. */
-export function GuestCartView({ empty, gridClassName }: { empty: ReactNode; gridClassName: string }) {
+/**
+ * `gridClassName`: lưới của giỏ đã đăng nhập (page.tsx), để hai trạng thái của /gio-hang cùng bố cục. `paid`: đơn giá lần trước của các món vừa
+ * đặt lại từ /don, dòng nào khác giá đang bán thì ghi ra.
+ */
+export function GuestCartView({ empty, gridClassName, paid }: { empty: ReactNode; gridClassName: string; paid?: GuestPaidPrices }) {
   const lines = useGuestCartLines();
   const slugs = useMemo(() => [...new Set(lines.map((l) => l.slug))], [lines]);
   const products = useGuestCartProducts(slugs);
@@ -145,7 +149,7 @@ export function GuestCartView({ empty, gridClassName }: { empty: ReactNode; grid
             </CartUnlockSlot>
           )}
           <section aria-label="Sản phẩm trong giỏ" className="flex flex-col gap-2.5">
-            {view.rows.map((row) => (row.state === 'loading' ? <LineItemSkeleton key={row.variationId} /> : <GuestLine key={row.variationId} row={row} retry={products.get(row.slug)} />))}
+            {view.rows.map((row) => (row.state === 'loading' ? <LineItemSkeleton key={row.variationId} /> : <GuestLine key={row.variationId} row={row} retry={products.get(row.slug)} paid={paid?.[row.variationId]} />))}
           </section>
           <CartNudges lines={lines} />
         </div>
@@ -220,7 +224,7 @@ function SummaryOff({ testId, label, amount }: { testId: string; label: string; 
 
 // Dòng giỏ khách là thẻ dòng của design system (`ProductTile` biến thể `line`: ảnh 64px, tên là liên kết phủ cả thẻ, giá): không có trạng thái chọn món hay hoàn tác
 // như giỏ tài khoản. Nút xoá ở chỗ `action`; cảnh báo, Thử lại và bộ chọn số lượng ở `footer`, nổi trên lớp phủ của liên kết tên.
-function GuestLine({ row, retry }: { row: GuestCartRow; retry: { status: string; refetch?: () => void } | undefined }) {
+function GuestLine({ row, retry, paid }: { row: GuestCartRow; retry: { status: string; refetch?: () => void } | undefined; paid: number | undefined }) {
   // Chưa tải được sản phẩm thì chưa biết tên: gọi trung tính, không gọi là ngừng bán kẻo khách xoá món vẫn đang bán.
   const name = row.productName ?? fillWebCopy(row.state === 'gone' ? 'guestCart.gone' : 'guestCart.itemFallback');
   const buyable = row.state === 'ok';
@@ -270,6 +274,11 @@ function GuestLine({ row, retry }: { row: GuestCartRow; retry: { status: string;
         <p className="flex items-center gap-1 text-caption text-warning-fg">
           <AlertTriangle size={13} aria-hidden className="shrink-0" />
           {status ?? stockNote}
+        </p>
+      )}
+      {buyable && paid !== undefined && row.unitPrice !== null && row.unitPrice !== paid && (
+        <p data-testid="guest-reorder-price" className="text-caption tabular-nums text-[color:var(--color-text-secondary)]">
+          {guestCopy('reorderPriceChanged', { price: formatVnd(paid) })}
         </p>
       )}
       {row.state === 'error' && retry?.refetch && (

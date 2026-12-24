@@ -44,6 +44,8 @@ export interface GuestOrderTrackDTO {
   /** Hãng vận chuyển và mã vận đơn, chỉ khi đơn đã bàn giao (đang giao, đã giao). API cũ không trả. */
   shippingPartner?: string | null;
   shippingCode?: string | null;
+  /** Cờ `web.guest_reorder_enabled` bật: nút mang tên "Đặt lại đơn này". Tắt hay API cũ: không có khoá. */
+  quickReorder?: true;
 }
 
 /**
@@ -75,13 +77,27 @@ export interface GuestReorderSkippedDTO {
   reason: 'INACTIVE' | 'OUT_OF_STOCK';
 }
 
+/** Địa chỉ nhận hàng của đơn cũ, đủ để điền biểu mẫu /thanh-toan. */
+export interface GuestReorderAddressDTO {
+  recipient: string;
+  phone: string;
+  province: string;
+  provinceCode: string;
+  ward: string;
+  wardCode: string;
+  street: string;
+}
+
 /**
  * GET /checkout/guest/orders/:code/reorder (header `x-order-key`), chỉ đơn đã giao hay đã huỷ: các món mua lại được để trình duyệt thêm vào giỏ
  * khách. Bỏ quà tặng 0đ, món ngừng bán và món hết hàng; số lượng đã kẹp theo tồn kho lúc hỏi. `slug` là slug hiện tại của sản phẩm.
+ * Cờ `web.guest_reorder_enabled` bật thì thêm `paidPrice` (đơn giá đã trả, cao nhất khi món có nhiều dòng) và `address`. `address` chỉ có khi
+ * header `x-guest-device` là máy đã đặt đơn: đường dẫn theo dõi hay chuyển cho người khác nên khoá đơn một mình không đủ.
  */
 export interface GuestReorderDTO {
-  lines: { variationId: string; slug: string; quantity: number; maxQty: number; productName: string; variationName: string | null }[];
+  lines: { variationId: string; slug: string; quantity: number; maxQty: number; productName: string; variationName: string | null; paidPrice?: number }[];
   skipped: GuestReorderSkippedDTO[];
+  address?: GuestReorderAddressDTO;
 }
 
 /**

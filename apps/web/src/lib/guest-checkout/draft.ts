@@ -1,3 +1,5 @@
+import type { GuestReorderAddressDTO } from '@tubutree/shared-types';
+
 /**
  * Nháp biểu mẫu nhận hàng của khách chưa đăng nhập (`/thanh-toan`): họ tên, SĐT, tỉnh/phường, số nhà, ghi chú. Khách quay về giỏ thêm món cho
  * đủ mốc miễn phí giao rồi trở lại thì không phải gõ lại. Giữ trong sessionStorage (chỉ tab này, mất khi đóng tab), không giữ cách trả tiền,
@@ -80,6 +82,13 @@ export function saveGuestDraft(d: GuestCheckoutDraft): void {
   } catch {
     /* bỏ qua */
   }
+}
+
+/** "Đặt lại đơn này" trên máy đã đặt: điền biểu mẫu bằng địa chỉ của đơn đó, chỉ khi khách chưa gõ gì trong tab này. */
+export function prefillGuestDraft(a: GuestReorderAddressDTO): void {
+  if (!isEmpty(readGuestDraft())) return;
+  const { province, provinceCode, ward, wardCode } = a;
+  saveGuestDraft({ name: a.recipient, phone: a.phone, geo: { province, provinceCode, ward, wardCode }, street: a.street, note: '' });
 }
 
 export function clearGuestDraft(): void {
