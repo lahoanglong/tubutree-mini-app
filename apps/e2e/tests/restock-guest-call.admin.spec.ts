@@ -62,6 +62,7 @@ for (const [width, height] of [[375, 812], [1280, 900]] as const) {
     const shot = async (name: string) => {
       if (SHOTS) await page.screenshot({ path: `${SHOTS}/${width}-${name}.png`, animations: 'disabled' });
     };
+    await page.addInitScript(() => window.localStorage.setItem('tubu_web_session', '1'));
     await page.goto('/admin/doi-soat-kho?tab=nhap-hang');
     const box = page.locator('[data-guest-ready]');
     await expect(box).toBeVisible({ timeout: 60_000 });

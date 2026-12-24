@@ -94,6 +94,8 @@ export function GuestWaiters({ variationId, count, canMark = false }: { variatio
     initialPageParam: null as string | null,
     getNextPageParam: (last) => last.nextCursor,
     enabled: opened,
+    // Rớt mạng rồi có lại (hay gặp khi đang gọi điện) mà tự tải lại thì mất nút Hoàn tác.
+    refetchOnReconnect: false,
   });
   const toggle = () => {
     setOpen((v) => !v);
@@ -134,8 +136,8 @@ export function GuestWaiters({ variationId, count, canMark = false }: { variatio
  * catalog.restock_guest_enabled tắt, thì không hiện gì.
  */
 export function GuestReady() {
-  const q = useQuery({ queryKey: ['admin-restock-guest-ready'], queryFn: getGuestReady });
-  if (q.isError) return <LoadError message={actionErrorText(q.error)} onRetry={() => q.refetch()} retrying={q.isFetching} />;
+  const q = useQuery({ queryKey: ['admin-restock-guest-ready'], queryFn: getGuestReady, refetchOnReconnect: false });
+  if (q.isError && !q.data) return <LoadError message={actionErrorText(q.error)} onRetry={() => q.refetch()} retrying={q.isFetching} />;
   if (!q.data || q.data.rows.length === 0) return null;
   return (
     <section data-guest-ready aria-labelledby="guest-ready-title" className="rounded-card border border-stone-200 bg-stone-0">

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, useInsertionEffect } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { QueryClient } from '@tanstack/react-query';
+import { onlineManager, type QueryClient } from '@tanstack/react-query';
 import { createQueryClient } from '@/lib/query-client';
 import { byText, click, flush, mockFetch, render, selectValue, typeInto, type Rendered } from '@/test-utils/dom';
 import StockReconcilePage from './page';
@@ -295,7 +295,7 @@ describe('/admin/doi-soat-kho?tab=nhap-hang: Kế hoạch nhập hàng', () => {
       nextCursor: null,
     };
     /** QueryClient thật của web và máy chủ giả có trạng thái: dòng đã báo không còn trong lần tải sau, như máy chủ thật. */
-    async function openReady(extra: Extra = {}) {
+    async function openReady(extra: Extra = {}, client = createQueryClient()) {
       const gone = new Set<string>();
       const mark = (id: string, by = 'me') => (init?: RequestInit) => {
         if (init?.method === 'DELETE') {
@@ -307,7 +307,7 @@ describe('/admin/doi-soat-kho?tab=nhap-hang: Kế hoạch nhập hàng', () => {
       };
       const left = () => LIST.items.filter((i) => !gone.has(i.id));
       const { c, calls } = await mount({
-        client: createQueryClient(),
+        client,
         extra: {
           '/guest-waiters/w1/phone': { body: { phone: PHONE } },
           '/guest-waiters/w2/phone': { body: { phone: '0934567222' } },
@@ -365,7 +365,7 @@ describe('/admin/doi-soat-kho?tab=nhap-hang: Kế hoạch nhập hàng', () => {
     it('nút Hoàn tác còn nguyên khi thao tác tiếp ở dòng khác, tải file đặt hàng, đóng rồi mở lại danh sách', async () => {
       // Tải lỗi thay vì thành công: QueryClient làm cũ khoá admin ở cả hai trường hợp, mà jsdom không có URL.createObjectURL.
       const { c, box, sent } = await openReady({ '/restock-planner/export': { status: 403, body: { message: 'Không có quyền.' } } });
-      const at= (i: number) => box.querySelectorAll('[data-guest-waiters] li')[i]!;
+      const at = (i: number) => box.querySelectorAll('[data-guest-waiters] li')[i]!;
       click(byText(at(0), 'button', 'Đã báo khách'));
       await flush(8);
       click(byText(at(1), 'button', 'Xem số'));
@@ -384,6 +384,18 @@ describe('/admin/doi-soat-kho?tab=nhap-hang: Kế hoạch nhập hàng', () => {
       expect(byText(at(0), 'button', 'Hoàn tác')).not.toBeNull();
       expect(at(1).textContent).toContain('Đồng nghiệp đã báo');
       expect(sent()).toEqual(['POST w1/contacted', 'POST w2/phone', 'POST w2/contacted']);
+    });
+
+    it('rớt mạng rồi có lại khi danh sách đã cũ: nút Hoàn tác vẫn còn', async () => {
+      const client = createQueryClient();
+      const { box, li } = await openReady({}, client);
+      click(byText(li, 'button', 'Đã báo khách'));
+      await flush(8);
+      await client.invalidateQueries({ refetchType: 'none' });
+      act(() => onlineManager.setOnline(false));
+      act(() => onlineManager.setOnline(true));
+      await flush(8);
+      expect(byText(box, 'button', 'Hoàn tác')).not.toBeNull();
     });
 
     it('bấm đúp Đã báo khách: cú thứ hai không thành hoàn tác', async () => {
