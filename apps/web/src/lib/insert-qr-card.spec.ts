@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { createHash } from 'node:crypto';
 import { crc32 } from 'node:zlib';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FORBIDDEN_TERMS } from '@tubutree/app-core/shop-copy';
@@ -17,6 +18,7 @@ import {
   insertQrCardSvg,
   pngWithDpi,
   printInsertQrCard,
+  sellerQrCardSvg,
 } from './insert-qr-card';
 
 const URL_SHOPEE = insertQrUrl('shopee', 'box-2026-11', 'https://tubutree.com')!;
@@ -113,6 +115,32 @@ describe('insertQrCardSvg', () => {
       }
     }
     expect(createLuminanceDecoder(['qr_code']).decode(lum, side, side, true)).toBe(URL_SHOPEE);
+  });
+});
+
+describe('sellerQrCardSvg: thẻ cho khách đã mua, không gắn sàn', () => {
+  const url = 'https://tubutree.com/tiet-kiem-refill?src=the-hop-hang&utm_campaign=ban-the-dot-1';
+  it('cùng khung thẻ, mã đúng link, có mức miễn phí giao, không có nhãn sàn hay ba bước tích điểm', () => {
+    const svg = sellerQrCardSvg(url, { freeShipFrom: 199_000 });
+    const doc = parse(svg);
+    expect(doc.querySelector('parsererror')).toBeNull();
+    expect(doc.documentElement.getAttribute('viewBox')).toBe('0 0 1240 1748');
+    expect(doc.querySelector('[data-qr] path')!.getAttribute('d')).toBe(qrPath(url).d);
+    expect(doc.querySelector('[data-channel-badge], [data-step]')).toBeNull();
+    const all = texts(svg);
+    expect(all).toEqual(expect.arrayContaining(['Tubu Tree', 'Cảm ơn bạn đã mua Tubu Tree!', 'Quét mã để mua lại trên web', 'Đơn từ 199.000đ được miễn phí giao', 'tubutree.com/tiet-kiem-refill']));
+    expect(all.join('\n')).not.toMatch(/Điểm Xanh|utm_|ban-the/);
+    for (const t of all) for (const f of FORBIDDEN_TERMS) expect(t, `"${t}" dính ${f.pattern}`).not.toMatch(f.pattern);
+    expect(parse(sellerQrCardSvg(url, { unit: 'mm' })).documentElement.getAttribute('width')).toBe('105mm');
+  });
+
+  it.each([null, undefined, 0])('mức miễn phí giao %s: thẻ không hứa', (freeShipFrom) => {
+    expect(texts(sellerQrCardSvg(url, { freeShipFrom })).join('\n')).not.toContain('miễn phí');
+  });
+
+  it('thẻ bỏ hộp hàng sàn không đổi một ký tự khi dùng chung khung', () => {
+    const all = (['shopee', 'tiktok', 'lazada'] as const).map((c) => insertQrCardSvg(URL_SHOPEE, c, { unit: 'mm', earnPct: 2.5, serial: '042' }) + insertQrCardSvg(URL_SHOPEE, c));
+    expect(createHash('sha256').update(all.join('')).digest('hex')).toBe('68cddf32938aa61a051a258dbfab8bb2e8764d168022e39d04263c68ce0f6dbb');
   });
 });
 

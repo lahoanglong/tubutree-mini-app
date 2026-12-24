@@ -1,3 +1,4 @@
+import { formatVnd } from './format-vnd';
 import { INSERT_QR_CHANNEL_LABEL, normalizeInsertTag, qrPath, type InsertQrChannel } from './insert-qr';
 
 /**
@@ -65,13 +66,6 @@ export type InsertCardSvgOptions = {
 
 /** SVG thẻ A6: nền xanh Tubu, nhãn sàn, mã QR, ba bước, link rút gọn. `url` phải là link từ `insertQrUrl`. */
 export function insertQrCardSvg(url: string, channel: InsertQrChannel, { unit = 'px', earnPct, serial }: InsertCardSvgOptions = {}): string {
-  const { widthPx: W, heightPx: H } = A6_CARD_PX;
-  const { full, d } = qrPath(url);
-  const scale = Math.max(1, Math.floor(QR_BOX_PX / full));
-  const qrPx = scale * full;
-  const qrX = Math.round((W - qrPx) / 2);
-  const qrY = 540;
-
   const badge = `Mua trên ${INSERT_QR_CHANNEL_LABEL[channel]}`;
   const badgeW = Math.round(badge.length * 25 + 80);
 
@@ -91,6 +85,36 @@ export function insertQrCardSvg(url: string, channel: InsertQrChannel, { unit = 
     );
   }).join('');
 
+  return cardFrameSvg(url, unit, {
+    badge:
+      `<g data-channel-badge="1"><rect x="90" y="226" width="${badgeW}" height="66" rx="33" fill="#fff"/>` +
+      `<text x="${90 + badgeW / 2}" y="272" text-anchor="middle" font-size="38" font-weight="700" fill="${FOREST_700}">${esc(badge)}</text></g>`,
+    invite: 'Quét mã để nhận Điểm Xanh cho đơn này',
+    below: connectors + steps,
+    footer: serial ? `<text data-serial="1" x="${A6_CARD_PX.widthPx - 70}" y="1716" text-anchor="end" font-size="34" font-weight="700" fill="${MUTED}">Thẻ ${esc(serial)}</text>` : '',
+  });
+}
+
+/** Thẻ A6 cho khách đã mua, dẫn về web bằng link người bán gửi tay: không nhãn sàn, không hứa điểm. Mức miễn phí giao chưa biết thì không in. */
+export function sellerQrCardSvg(url: string, { unit = 'px', freeShipFrom }: { unit?: 'px' | 'mm'; freeShipFrom?: number | null } = {}): string {
+  return cardFrameSvg(url, unit, {
+    badge: '',
+    invite: 'Quét mã để mua lại trên web',
+    below: freeShipFrom
+      ? `<text x="${A6_CARD_PX.widthPx / 2}" y="1510" text-anchor="middle" font-size="52" font-weight="700" fill="${FOREST_700}">Đơn từ ${esc(formatVnd(freeShipFrom))} được miễn phí giao</text>`
+      : '',
+    footer: '',
+  });
+}
+
+/** Khung chung của mọi thẻ A6: dải đầu, lời cảm ơn, mã QR, chân thẻ. `badge`, `below`, `footer` là SVG dựng sẵn; `invite` là chữ. */
+function cardFrameSvg(url: string, unit: 'px' | 'mm', { badge, invite, below, footer }: { badge: string; invite: string; below: string; footer: string }): string {
+  const { widthPx: W, heightPx: H } = A6_CARD_PX;
+  const { full, d } = qrPath(url);
+  const scale = Math.max(1, Math.floor(QR_BOX_PX / full));
+  const qrPx = scale * full;
+  const qrX = Math.round((W - qrPx) / 2);
+  const qrY = 540;
   const size = unit === 'mm' ? `width="${A6_CARD_MM.widthMm}mm" height="${A6_CARD_MM.heightMm}mm"` : `width="${W}" height="${H}"`;
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" ${size} font-family="${FONT}">` +
@@ -101,22 +125,19 @@ export function insertQrCardSvg(url: string, channel: InsertQrChannel, { unit = 
     `<path d="M90 190C90 120 140 78 214 70C222 144 178 196 100 198Z" fill="${LEAF}"/>` +
     `<path d="M104 188C130 150 160 122 196 98" stroke="${FOREST_600}" stroke-width="7" fill="none" stroke-linecap="round"/>` +
     `<text x="250" y="178" font-size="124" font-weight="800" fill="#fff">Tubu Tree</text>` +
-    `<g data-channel-badge="1"><rect x="90" y="226" width="${badgeW}" height="66" rx="33" fill="#fff"/>` +
-    `<text x="${90 + badgeW / 2}" y="272" text-anchor="middle" font-size="38" font-weight="700" fill="${FOREST_700}">${esc(badge)}</text></g>` +
+    badge +
     // Lời cảm ơn.
     `<text x="${W / 2}" y="432" text-anchor="middle" font-size="64" font-weight="800" fill="${INK}">Cảm ơn bạn đã mua Tubu Tree!</text>` +
-    `<text x="${W / 2}" y="494" text-anchor="middle" font-size="40" fill="${MUTED}">Quét mã để nhận Điểm Xanh cho đơn này</text>` +
+    `<text x="${W / 2}" y="494" text-anchor="middle" font-size="40" fill="${MUTED}">${esc(invite)}</text>` +
     // Mã QR: khung xanh, nền trắng, ô vẽ ở cỡ nguyên điểm ảnh.
     `<rect x="${qrX - 22}" y="${qrY - 22}" width="${qrPx + 44}" height="${qrPx + 44}" rx="28" fill="none" stroke="${FOREST_600}" stroke-width="8"/>` +
     `<g data-qr="1" transform="translate(${qrX} ${qrY}) scale(${scale})" shape-rendering="crispEdges"><rect width="${full}" height="${full}" fill="#fff"/><path fill="#000" d="${d}"/></g>` +
     `<text x="${W / 2}" y="${qrY + qrPx + 92}" text-anchor="middle" font-size="40" fill="${MUTED}">Mở camera điện thoại và hướng vào mã</text>` +
-    // Ba bước.
-    connectors +
-    steps +
+    below +
     // Chân thẻ.
     `<rect y="1660" width="${W}" height="${H - 1660}" fill="${FOREST_50}"/>` +
     `<text x="${W / 2}" y="1716" text-anchor="middle" font-size="40" font-weight="700" fill="${FOREST_700}">${esc(insertCardShortLink(url))}</text>` +
-    (serial ? `<text data-serial="1" x="${W - 70}" y="1716" text-anchor="end" font-size="34" font-weight="700" fill="${MUTED}">Thẻ ${esc(serial)}</text>` : '') +
+    footer +
     `</svg>`
   );
 }

@@ -24,6 +24,7 @@ import {
   type ClientEventName,
   type ScanShopStep,
 } from '@tubutree/shared-types';
+import { isSellerLink } from '../../common/attribution';
 import { NOEL_ORNAMENT_SLOTS } from './noel-metrics-window';
 import { isVitalRoute } from './vitals/vitals-rules';
 
@@ -201,6 +202,8 @@ export const CLIENT_EVENT_RULES: Record<ClientEventName, EventRule> = {
   // Noel Xanh (wave tubu-w58-02): thao tác và món (một trong sáu món cố định), không mang mã khách, mã mời hay nội dung thiệp.
   noel_action: { props: { action: oneOf(NOEL_ACTIONS), slot: oneOf(NOEL_ORNAMENT_SLOTS) }, required: ['action'] },
   gift_open: { props: { season: oneOf(GIFT_OPEN_SEASONS), surface: oneOf(GIFT_OPEN_SURFACES) }, required: ['season', 'surface'] },
+  // Mở link người bán gửi tay: chỉ mã link, không mang người gửi hay người nhận.
+  seller_link_opened: { props: { link: isSellerLink }, required: ['link'] },
 };
 
 /**
