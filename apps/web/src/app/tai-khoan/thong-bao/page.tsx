@@ -269,7 +269,8 @@ export default function NotificationsPage() {
         actions={
           phase === 'authenticated' && unreadCount > 0 ? (
             // Nút đang giữ focus: bận thì aria-busy/aria-disabled, không `disabled` (Chromium thả focus về body).
-            <button type="button" aria-busy={readAllMut.isPending || undefined} aria-disabled={readAllMut.isPending || undefined} onClick={() => readAllMut.mutate()} className={`${ui.btnText} text-[color:var(--color-text-link)] max-md:text-[color:var(--color-text-brand)] max-md:no-underline`}>
+            // Lề dọc âm: vùng chạm 44px lấn vào đệm 12px của dải tiêu đề. Không có thì dải cao thêm 14px mỗi khi nút hiện, cả trang nhảy theo.
+            <button type="button" aria-busy={readAllMut.isPending || undefined} aria-disabled={readAllMut.isPending || undefined} onClick={() => readAllMut.mutate()} className={`${ui.btnText} text-[color:var(--color-text-link)] -my-2.5max-md:text-[color:var(--color-text-brand)] max-md:no-underline`}>
               {readAllMut.isPending && <Loader2 className="mr-1 h-4 w-4 animate-spin" aria-hidden="true" />}
               Đọc tất cả
             </button>

@@ -410,13 +410,16 @@ export default function NotificationsPage() {
         title="Thông báo"
         actions={
           unreadCount > 0 ? (
-            <DsButton
-              variant="ghost"
-              loading={readAllMut.isPending}
-              onPress={readAll}
-            >
-              Đọc tất cả
-            </DsButton>
+            // Lề dọc âm: vùng chạm 44px lấn vào đệm 12px của tiêu đề. Không có thì tiêu đề cao thêm 14px mỗi khi nút hiện, cả danh sách nhảy theo.
+            <div style={{ marginBlock: 'calc(-1 * var(--space-stack-xs))', flex: 'none' }}>
+              <DsButton
+                variant="ghost"
+                loading={readAllMut.isPending}
+                onPress={readAll}
+              >
+                Đọc tất cả
+              </DsButton>
+            </div>
           ) : undefined
         }
       />
