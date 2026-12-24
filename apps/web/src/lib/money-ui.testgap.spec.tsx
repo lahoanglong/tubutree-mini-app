@@ -53,6 +53,7 @@ vi.mock('@/lib/guest-cart/store', async (importOriginal) => ({
   clearGuestCart: () => m.clear(),
 }));
 vi.mock('@/lib/guest-checkout/api', () => ({
+  guestEarlyQuote: () => Promise.reject(new Error('báo giá sớm lỗi')),
   guestQuote: (...a: unknown[]) => m.quote(...a),
   guestPlaceOrder: (...a: unknown[]) => m.place(...a),
   guestTrackOrder: vi.fn(),
@@ -141,7 +142,7 @@ afterEach(() => {
 });
 
 describe('A. thanh toán không đăng nhập: số tiền hiện đúng số máy chủ báo giá', () => {
-  it('chưa có địa chỉ: tổng "Chưa tính", phí giao nhắc nhập địa chỉ, Tạm tính theo giỏ; nút Đặt hàng không ghi số tiền; chưa gọi báo giá', async () => {
+  it('chưa có địa chỉ mà báo giá sớm lỗi: tổng "Chưa tính", phí giao nhắc nhập địa chỉ, Tạm tính theo giỏ; nút Đặt hàng không ghi số tiền; chưa gọi báo giá theo địa chỉ', async () => {
     const r = await mountGuest();
     expect(totalEl(r).textContent).toBe(fillCopy('checkout.totalPending'));
     expect(rowValue(r, 'Phí vận chuyển')).toBe(fillCopy('checkout.shipNeedsAddress'));

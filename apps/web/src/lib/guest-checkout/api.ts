@@ -30,6 +30,7 @@ export interface GuestQuote {
   shipments?: QuoteShipment[];
   /** Lý do từng cách trả tiền đang khoá (COD trên trần, gian hàng không nhận COD…). */
   blockedPaymentMethods: Partial<Record<'COD' | 'BANK_TRANSFER', string>>;
+  loginRequired?: boolean;
   codMax: number;
   subtotal: number;
   discount: number;
@@ -112,10 +113,27 @@ export interface GuestCartQuote {
   shipTo?: { ward: string; province: string } | null;
   /** Giỏ có Thực phẩm/Hoa mà địa chỉ gần nhất ngoài TP.HCM: không có phí giao, đây là lý do để trang giỏ nói rõ. */
   zoneHint?: { code: string; zones: string[]; message: string };
+  /** Phí giao và tổng ước tính khi chưa có địa chỉ; null khi nơi giao bị từ chối. API cũ không trả: undefined. */
+  shippingEstimate?: number | null;
+  totalEstimate?: number | null;
+  blockedPaymentMethods?: Partial<Record<'COD' | 'BANK_TRANSFER', string>>;
+  /** Chưa đăng nhập thì không còn cách trả tiền nào cho đơn này. */
+  loginRequired?: boolean;
 }
 
-export const guestCartQuote = (lines: readonly GuestLineInput[]) =>
-  apiFetch<GuestCartQuote>('/checkout/guest/quote', { method: 'POST', body: { lines }, auth: false, headers: deviceHeader() });
+/** Nơi giao khách đang chọn dở (chưa có số nhà, chưa chắc có phường). */
+export interface GuestAreaInput {
+  province: string;
+  provinceCode: string;
+  ward: string;
+  wardCode: string;
+}
+
+/** Báo giá khi biểu mẫu chưa đủ địa chỉ; máy chủ không lưu `area`. */
+export const guestEarlyQuote = (body: { lines: readonly GuestLineInput[]; area?: GuestAreaInput }) =>
+  apiFetch<GuestCartQuote>('/checkout/guest/quote', { method: 'POST', body, auth: false, headers: deviceHeader() });
+
+export const guestCartQuote = (lines: readonly GuestLineInput[]) => guestEarlyQuote({ lines });
 
 export const guestPlaceOrder = (body: GuestPlaceBody, idempotencyKey: string) =>
   sendWithFirstTouch(body, (sent) =>
