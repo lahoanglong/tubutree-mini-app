@@ -138,6 +138,18 @@ describe('đơn đã có — cập nhật có điều kiện', () => {
     expect(patch(t).data).toHaveProperty('lastPayload');
   });
 
+  it('bản đầy đủ mới hơn mà tiền hàng nay không tin được (sàn trừ hết còn số âm): xoá số cũ để claim về chờ kiểm, không cộng theo số cao đã lưu', async () => {
+    const t = setup({ created: 0 });
+    await ingestExternalOrder(t.prisma, shopee({ total_price: 70000, total_price_after_sub_discount: -5000, items: [item(1, 70000)] }) as never, MAP, NOW);
+    expect(patch(t).data).toHaveProperty('goodsValue', null);
+  });
+
+  it('có dòng hàng nhưng thiếu total_price: chưa đủ để kết luận, giữ tiền hàng đã biết', async () => {
+    const t = setup({ created: 0 });
+    await ingestExternalOrder(t.prisma, shopee({ items: [item(1, 70000)] }) as never, MAP, NOW);
+    expect(patch(t).data).not.toHaveProperty('goodsValue');
+  });
+
   it('không có trạng thái Pancake (status thiếu): không đổi pancakeStatus/status và không mở lại đơn đã đóng', async () => {
     const t = setup({ created: 0 });
     await ingestExternalOrder(t.prisma, shopee({ status: undefined }) as never, MAP, NOW);

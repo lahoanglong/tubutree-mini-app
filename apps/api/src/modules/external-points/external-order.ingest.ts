@@ -128,7 +128,8 @@ export async function ingestExternalOrder(
     },
     data: {
       ...(carriesSource ? { source: klass.kind, channel: klass.channel, sourceKey } : {}),
-      ...(goods !== null ? { goodsValue: goods } : {}),
+      // Bản đầy đủ mới hơn mà không ra tiền hàng thì số cũ cũng hết đúng: ghi null để claim về REVIEW thay vì cộng theo số cao đã lưu.
+      ...(goods !== null || (hasItems && data['total_price'] != null) ? { goodsValue: goods } : {}),
       ...(hasItems ? { lastPayload: stored } : {}),
       ...(codes.length > 0 ? { trackingCode: codes[0]!, trackingCodes: codes } : {}),
       ...(sn ? { marketplaceOrderSn: sn } : {}),
