@@ -24,6 +24,9 @@ const mocks = vi.hoisted(() => ({
   gate: vi.fn(),
   quality: vi.fn(),
   links: vi.fn(),
+  cloudOn: vi.fn(),
+  upload: vi.fn(),
+  prepare: vi.fn(),
 }));
 
 vi.mock('./articles-api', async (orig) => ({
@@ -46,8 +49,17 @@ vi.mock('./articles-api', async (orig) => ({
   checkArticleQuality: mocks.quality,
 }));
 vi.mock('@tubutree/app-core/api/catalog', async (orig) => ({ ...(await orig<typeof import('@tubutree/app-core/api/catalog')>()), fetchProductsBySlugs: mocks.bySlugs }));
-vi.mock('@/components/articles/article-body', () => ({
+vi.mock('@/components/articles/article-body', async (orig) => ({
+  ...(await orig<typeof import('@/components/articles/article-body')>()),
   ArticleBody: ({ html, products }: { html: string; products?: ReadonlyMap<string, unknown> }) => <div data-testid="preview">{`${html}|${[...(products?.keys() ?? [])].join(',')}`}</div>,
+}));
+vi.mock('@/components/account/cloudinary-upload', () => ({ isCloudinaryConfigured: mocks.cloudOn, uploadToCloudinary: mocks.upload }));
+vi.mock('@/components/account/prepare-for-cloudinary', async (orig) => ({
+  ...(await orig<typeof import('@/components/account/prepare-for-cloudinary')>()),
+  prepareArticleCover: mocks.prepare,
+}));
+vi.mock('@/components/articles/article-products-rail', () => ({
+  ArticleProductsRail: ({ items }: { items: readonly { slug: string }[] }) => <div data-testid="preview-rail">{items.map((p) => p.slug).join(',')}</div>,
 }));
 vi.mock('./product-picker', () => ({
   ProductPicker: ({ onPickHit, label }: { onPickHit?: (h: unknown) => void; label: string }) => (
@@ -77,7 +89,7 @@ const row = (id: string, status: string, over: Record<string, unknown> = {}) => 
 const full = (id: string, status: string, over: Record<string, unknown> = {}) => ({
   ...row(id, status),
   description: 'Mô tả ngắn của bài.',
-  coverAlt: null,
+  coverAlt: 'Tuýp kem chống nắng trên khăn',
   bodyHtml: '<p>Nội dung bài.</p>',
   focusKeyword: 'kem chống nắng cho bé',
   faq: [{ q: 'Dùng thế nào?', a: 'Thoa mỏng.' }],
@@ -173,6 +185,9 @@ beforeEach(() => {
   mocks.bySlugs.mockReset().mockResolvedValue([]);
   mocks.gate.mockReset().mockResolvedValue({ enabled: false });
   mocks.quality.mockReset().mockResolvedValue(QUALITY_OK);
+  mocks.cloudOn.mockReset().mockReturnValue(true);
+  mocks.upload.mockReset().mockResolvedValue('https://res.cloudinary.com/tubu/moi.jpg');
+  mocks.prepare.mockReset().mockImplementation(async (f: File) => f);
 });
 afterEach(() => {
   mounted?.unmount();
@@ -261,6 +276,34 @@ describe('ArticlesCard: không mất chữ đang soạn', () => {
     typeInto(labelled(c, 'Tiêu đề') as HTMLInputElement, 'Tiêu đề vừa sửa');
     await flush();
     expect(leaveBlocked()).toBe(true);
+  });
+});
+
+describe('ArticlesCard: lọc bài chờ duyệt', () => {
+  const titles = (c: HTMLElement) => [...c.querySelectorAll('section[aria-label="Danh sách bài"] li')].map((li) => li.querySelector('p')?.textContent);
+  const mountReview = async () => {
+    mounted = render(<ArticlesCard role="ADMIN" initialReviewOnly />);
+    await flush(6);
+    return mounted.container;
+  };
+
+  it('mở từ Hôm nay chỉ hiện bài chờ duyệt; bấm nút lọc để hiện đủ', async () => {
+    const c = await mountReview();
+    expect(titles(c)).toEqual(['Bài b']);
+    expect(btn(c, 'Chờ duyệt (1)')?.getAttribute('aria-pressed')).toBe('true');
+    click(btn(c, 'Chờ duyệt (1)'));
+    await flush();
+    expect(titles(c)).toEqual(['Bài a', 'Bài b', 'Bài c']);
+  });
+
+  it('đã duyệt hết thì nói rõ; bỏ lọc khi không có bài chờ thì nút lọc biến mất', async () => {
+    mocks.list.mockResolvedValue([row('a', 'DRAFT')]);
+    const c = await mountReview();
+    expect(c.textContent).toContain('Không còn bài nào chờ duyệt.');
+    click(btn(c, 'Chờ duyệt (0)'));
+    await flush();
+    expect(titles(c)).toEqual(['Bài a']);
+    expect(btn(c, 'Chờ duyệt (0)')).toBeFalsy();
   });
 });
 
@@ -505,7 +548,8 @@ describe('ArticleEditor: bài mới', () => {
     const c = await startNew();
     await openBrief(c);
     fillBrief(c);
-    typeInto(labelled(c, 'Ảnh đại diện'), 'https://cdn.example.com/c.jpg');
+    typeInto(labelled(c, 'Link ảnh bìa'), 'https://cdn.example.com/c.jpg');
+    typeInto(labelled(c, 'Chữ thay thế ảnh'), 'Tuýp kem trên khăn');
     click(btn(c, 'Soạn theo phiếu'));
     await flush(6);
     expect((field(c, 'Tên nguồn 1') as HTMLInputElement).value).toBe('Bộ Y tế');
@@ -1223,5 +1267,223 @@ describe('ArticlesCard: AI soạn bài SEO', () => {
     expect(panel.querySelector('[role="alert"]')!.textContent).toContain('AI đang soạn bài khác');
     expect(c.querySelector('[aria-label="Danh sách bài"]')).not.toBeNull();
     expect(unlabeledFields(panel)).toEqual([]);
+  });
+});
+
+describe('ArticleEditor: ảnh bìa', () => {
+  const pickCover = (c: HTMLElement) => {
+    const input = c.querySelector<HTMLInputElement>('input[type="file"]')!;
+    Object.defineProperty(input, 'files', { value: [new File(['x'], 'bia.jpg', { type: 'image/jpeg' })], configurable: true });
+    act(() => {
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+  };
+  const alt = (c: HTMLElement) => labelled(c, 'Chữ thay thế ảnh') as HTMLInputElement;
+  const link = (c: HTMLElement) => labelled(c, 'Link ảnh bìa') as HTMLInputElement;
+  const why = (c: HTMLElement) => c.querySelector('[data-testid="article-why"]')?.textContent ?? '';
+
+  it('tải ảnh trong form: đang tải thì khoá Lưu; xong thì có link và phải tả lại ảnh mới mới đăng được', async () => {
+    let done: (v: string) => void = () => undefined;
+    mocks.upload.mockImplementation(
+      () =>
+        new Promise((r) => {
+          done = r;
+        }),
+    );
+    const c = await mount();
+    await openArticle(c, 'Bài a');
+    pickCover(c);
+    await flush(2);
+    expect(btn(c, 'Lưu nháp')!.disabled).toBe(true);
+    done('https://res.cloudinary.com/tubu/moi.jpg');
+    await flush(3);
+    expect(link(c).value).toBe('https://res.cloudinary.com/tubu/moi.jpg');
+    expect(alt(c).value).toBe('');
+    expect(btn(c, 'Lưu nháp')!.disabled).toBe(false);
+    expect(btn(c, 'Đăng')!.disabled).toBe(true);
+    expect(why(c)).toContain('chữ thay thế ảnh');
+    typeInto(alt(c), 'Mẹ thoa kem cho bé');
+    expect(btn(c, 'Đăng')!.disabled).toBe(false);
+    click(btn(c, 'Lưu nháp'));
+    await flush(6);
+    expect(mocks.update.mock.calls[0]![1]).toMatchObject({ coverImage: 'https://res.cloudinary.com/tubu/moi.jpg', coverAlt: 'Mẹ thoa kem cho bé' });
+  });
+
+  it('bài chưa có ảnh mà đã gõ chữ tả trước thì tải ảnh không xoá chữ đó', async () => {
+    mocks.get.mockResolvedValue(full('a', 'DRAFT', { coverImage: null, coverAlt: null }));
+    const c = await mount();
+    await openArticle(c, 'Bài a');
+    typeInto(alt(c), 'Đã tả trước');
+    pickCover(c);
+    await flush(4);
+    expect(alt(c).value).toBe('Đã tả trước');
+  });
+
+  it('gõ chữ tả mới rồi mới bấm đổi ảnh: chữ vừa gõ còn nguyên; đổi tiếp ảnh nữa thì phải tả lại', async () => {
+    const c = await mount();
+    await openArticle(c, 'Bài a');
+    typeInto(alt(c), 'Tả cho ảnh sắp thay');
+    pickCover(c);
+    await flush(4);
+    expect(alt(c).value).toBe('Tả cho ảnh sắp thay');
+    mocks.upload.mockResolvedValueOnce('https://res.cloudinary.com/tubu/nua.jpg');
+    pickCover(c);
+    await flush(4);
+    expect(link(c).value).toBe('https://res.cloudinary.com/tubu/nua.jpg');
+    expect(alt(c).value).toBe('');
+  });
+
+  it('đang tải ảnh mà bấm về danh sách thì hỏi lại', async () => {
+    mocks.upload.mockImplementation(() => new Promise(() => undefined));
+    const c = await mount();
+    await openArticle(c, 'Bài a');
+    pickCover(c);
+    await flush(2);
+    click(btn(c, '← Về danh sách'));
+    await flush(1);
+    expect(confirmDialog()).not.toBeNull();
+  });
+
+  it('tải lỗi rồi dán link thay: lời báo lỗi tự mất', async () => {
+    mocks.upload.mockResolvedValueOnce(null);
+    const c = await mount();
+    await openArticle(c, 'Bài a');
+    pickCover(c);
+    await flush(3);
+    typeInto(link(c), 'https://cdn.example.com/khac.jpg');
+    expect(c.textContent).not.toContain('Chưa tải được ảnh lên');
+  });
+
+  it('ảnh bị từ chối hoặc tải lỗi: nói lý do, ảnh cũ và chữ tả giữ nguyên', async () => {
+    const { ArticleCoverError } = await import('@/components/account/prepare-for-cloudinary');
+    const c = await mount();
+    await openArticle(c, 'Bài a');
+    mocks.prepare.mockRejectedValueOnce(new ArticleCoverError('small'));
+    pickCover(c);
+    await flush(3);
+    expect(c.textContent).toContain('rộng ít nhất 800px');
+    expect(mocks.upload).not.toHaveBeenCalled();
+    mocks.upload.mockResolvedValueOnce(null);
+    pickCover(c);
+    await flush(3);
+    expect(c.textContent).toContain('Chưa tải được ảnh lên');
+    expect(link(c).value).toBe('https://cdn.example.com/c.jpg');
+    expect(alt(c).value).toBe('Tuýp kem chống nắng trên khăn');
+  });
+
+  it('bản web chưa bật kho ảnh: không có nút tải, vẫn dán link được', async () => {
+    mocks.cloudOn.mockReturnValue(false);
+    const c = await mount();
+    await openArticle(c, 'Bài a');
+    expect(c.querySelector('input[type="file"]')).toBeNull();
+    expect(link(c)).not.toBeNull();
+  });
+
+  it('nhân viên: có ảnh mà chưa tả thì chưa gửi duyệt được, vẫn lưu nháp được', async () => {
+    mocks.get.mockResolvedValue(full('a', 'DRAFT', { coverAlt: null }));
+    const c = await mount('STAFF');
+    await openArticle(c, 'Bài a');
+    expect(btn(c, 'Gửi duyệt')!.disabled).toBe(true);
+    expect(btn(c, 'Lưu nháp')!.disabled).toBe(false);
+    expect(why(c)).toContain('chữ thay thế ảnh');
+  });
+
+  it('bài đang đăng từ trước chưa có chữ tả: vẫn sửa và lưu được; đổi sang ảnh mới thì phải tả', async () => {
+    mocks.get.mockResolvedValue(full('c', 'PUBLISHED', { coverAlt: null }));
+    const c = await mount();
+    await openArticle(c, 'Bài c');
+    typeInto(labelled(c, 'Tiêu đề'), 'Tiêu đề mới');
+    expect(btn(c, 'Lưu thay đổi')!.disabled).toBe(false);
+    pickCover(c);
+    await flush(4);
+    expect(btn(c, 'Lưu thay đổi')!.disabled).toBe(true);
+    expect(why(c)).toContain('chữ thay thế ảnh');
+    typeInto(alt(c), 'Ảnh mới');
+    expect(btn(c, 'Lưu thay đổi')!.disabled).toBe(false);
+  });
+});
+
+describe('ArticleEditor: thanh chèn', () => {
+  const body = (c: HTMLElement) => field(c, 'Nội dung (HTML)') as HTMLTextAreaElement;
+
+  it('chèn tiêu đề tại chỗ con trỏ và đặt con trỏ vào trong thẻ; chưa chạm ô chữ thì chèn cuối bài', async () => {
+    const c = await mount();
+    await openArticle(c, 'Bài a');
+    click(btn(c, 'Tiêu đề mục'));
+    expect(body(c).value).toBe('<p>Nội dung bài.</p>\n<h2></h2>');
+    expect(body(c).selectionStart).toBe('<p>Nội dung bài.</p>\n<h2>'.length);
+    typeInto(body(c), '<p>Một</p>\n<p>Hai</p>');
+    act(() => {
+      body(c).focus();
+      body(c).setSelectionRange(4, 4);
+    });
+    click(btn(c, 'Gạch đầu dòng'));
+    expect(body(c).value).toBe('<p>Một</p>\n<ul>\n  <li></li>\n</ul>\n<p>Hai</p>');
+    expect(document.activeElement).toBe(body(c));
+    expect(mocks.update).not.toHaveBeenCalled();
+  });
+
+  it('danh sách chèn rồi bỏ trống: không gửi lên máy chủ, và không được tính là đã có nội dung', async () => {
+    const c = await mount();
+    await openArticle(c, 'Bài a');
+    click(btn(c, 'Gạch đầu dòng'));
+    click(btn(c, 'Lưu nháp'));
+    await flush(6);
+    expect((mocks.update.mock.calls[0]![1] as { bodyHtml: string }).bodyHtml.trim()).toBe('<p>Nội dung bài.</p>');
+    typeInto(body(c), '<ul>\n  <li></li>\n</ul>');
+    expect(btn(c, 'Đăng')!.disabled).toBe(true);
+  });
+
+  it('chèn thẻ sản phẩm đã gắn chỉ một chạm; món tìm thêm thì chèn và gắn luôn vào bài', async () => {
+    mocks.get.mockResolvedValue(full('a', 'DRAFT', { productIds: ['p9'], products: [{ id: 'p9', name: 'Nước rửa bình', slug: 'nuoc-rua-binh', onSale: true }] }));
+    const c = await mount();
+    await openArticle(c, 'Bài a');
+    click(btn(c, 'Sản phẩm'));
+    click(c.querySelector('[aria-label="Chèn thẻ Nước rửa bình"]'));
+    expect(body(c).value).toContain('\n<p>{{product:nuoc-rua-binh}}</p>');
+    click(btn(c, 'Sản phẩm'));
+    click(btn(c, 'Chọn: Tìm sản phẩm để chèn'));
+    expect(body(c).value).toContain('<p>{{product:kem-chong-nang}}</p>');
+    click(btn(c, 'Lưu nháp'));
+    await flush(6);
+    expect(mocks.update.mock.calls[0]![1]).toMatchObject({ productIds: ['p9', 'p1'] });
+  });
+
+  it('đủ 4 thẻ khác nhau thì không chèn thêm món thứ 5 và nói rõ', async () => {
+    const c = await mount();
+    await openArticle(c, 'Bài a');
+    const four = ['a', 'b', 'c', 'd'].map((s) => `<p>{{product:sp-${s}}}</p>`).join('\n');
+    typeInto(body(c), four);
+    click(btn(c, 'Sản phẩm'));
+    click(c.querySelector('[aria-label="Chèn thẻ Kem chống nắng"]'));
+    expect(body(c).value).toBe(four);
+    expect(c.textContent).toContain('Mỗi bài hiện tối đa 4 thẻ sản phẩm');
+  });
+});
+
+describe('ArticleEditor: xem trước đúng khung trang bài', () => {
+  it('có tiêu đề, chủ đề, ảnh bìa kèm chữ tả, câu hỏi, nguồn và món cuối bài; bấm link trong bản xem thử không rời trang', async () => {
+    mocks.bySlugs.mockResolvedValue([{ slug: 'kem-chong-nang', id: 'p1', name: 'Kem', inStock: true }]);
+    const c = await mount();
+    await openArticle(c, 'Bài a');
+    typeInto(labelled(c, 'Tiêu đề'), 'Tiêu đề chưa lưu');
+    click(btn(c, 'Xem trước'));
+    await flush(6);
+    const view = c.querySelector('[data-testid="article-preview"]')!;
+    expect(view.hasAttribute('data-inert-links')).toBe(true);
+    expect(view.querySelector('h1')!.textContent).toBe('Tiêu đề chưa lưu');
+    expect(view.textContent).toContain('Mẹ và bé');
+    expect(view.querySelector('img[src="https://cdn.example.com/c.jpg"]')!.getAttribute('alt')).toBe('Tuýp kem chống nắng trên khăn');
+    expect(view.textContent).toContain('Dùng thế nào?');
+    expect(view.textContent).toContain('Bộ Y tế');
+    expect(view.querySelector('[data-testid="preview-rail"]')!.textContent).toBe('kem-chong-nang');
+    expect(btn(c, 'Tiêu đề mục')).toBeNull();
+    const e = new MouseEvent('click', { bubbles: true, cancelable: true });
+    act(() => {
+      view.querySelector('a')!.dispatchEvent(e);
+    });
+    expect(e.defaultPrevented).toBe(true);
+    click(btn(c, 'Sửa HTML'));
+    expect((field(c, 'Nội dung (HTML)') as HTMLTextAreaElement).value).toBe('<p>Nội dung bài.</p>');
   });
 });

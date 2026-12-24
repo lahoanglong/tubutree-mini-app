@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
+import { sharedVariationOf } from '@tubutree/app-core/commerce/share-variation';
 import { metaParams } from './meta-track-core';
 import { feedEntries, productFeedXml, type FeedProduct } from './product-feed';
 
@@ -8,6 +9,7 @@ const REQUIRED = ['id', 'title', 'description', 'link', 'image_link', 'availabil
 
 type FeedVariation = FeedProduct['variations'][number];
 const variation = (over: Partial<FeedVariation> = {}): FeedVariation => ({
+  id: 'v1',
   sku: 'bf51ec2e-b312-43c1-a6ce-7810931d4942',
   name: '',
   retailPrice: 155_000,
@@ -42,7 +44,8 @@ function parse(xml: string): Record<string, string[]>[] {
     return out;
   });
 }
-const items = (...products: FeedProduct[]) => parse(productFeedXml(feedEntries(products)));
+const NOW = Date.parse('2026-12-24T03:00:00Z');
+const items = (...products: FeedProduct[]) => parse(productFeedXml(feedEntries(products, NOW)));
 
 describe('feed sản phẩm (Google Merchant, Meta)', () => {
   it('mỗi món đủ trường bắt buộc, đúng khuôn giá, tồn và link', () => {
@@ -85,6 +88,27 @@ describe('feed sản phẩm (Google Merchant, Meta)', () => {
     expect(at(100_000, 120_000).sale_price).toBeUndefined();
   });
 
+  it('Giờ vàng: price là giá thường, sale_price là giá Giờ vàng, khoảng giờ theo giờ Việt Nam; hết giờ thì về giá thường', () => {
+    const flash = [{ flashPrice: 99_000, startAt: '2026-12-24T17:00:00.000Z', endAt: '2026-12-24T19:30:00.000Z' }];
+    const p = product({ variations: [variation({ flash })] });
+    expect(items(p)[0]).toMatchObject({
+      price: ['135000 VND'],
+      sale_price: ['99000 VND'],
+      sale_price_effective_date: ['2026-12-25T00:00+0700/2026-12-25T02:30+0700'],
+    });
+    const [after] = parse(productFeedXml(feedEntries([p], Date.parse(flash[0]!.endAt))));
+    expect(after).toMatchObject({ price: ['155000 VND'], sale_price: ['135000 VND'] });
+    expect(after!.sale_price_effective_date).toBeUndefined();
+  });
+
+  it('nhiều phân loại: mỗi link chọn đúng phân loại đó ở trang món; một phân loại thì link trần', () => {
+    const variations = [variation({ id: 'va', sku: 'a', stock: 2 }), variation({ id: 'vb', sku: 'b', stock: 3 })];
+    const links = items(product({ variations })).map((i) => new URL(i.link![0]!));
+    expect(links.map((u) => u.pathname)).toEqual(['/san-pham/gel-rua-chen', '/san-pham/gel-rua-chen']);
+    expect(links.map((u) => sharedVariationOf(u.search, variations))).toEqual(['va', 'vb']);
+    expect(items(product())[0]!.link).toEqual(['https://tubutree.com/san-pham/gel-rua-chen']);
+  });
+
   it('hết hàng: out_of_stock', () => {
     expect(items(product({ variations: [variation({ stock: 0 })] }))[0]!.availability).toEqual(['out_of_stock']);
   });
@@ -99,7 +123,7 @@ describe('feed sản phẩm (Google Merchant, Meta)', () => {
         v({ salePrice: 0 }),
         v({ sku: '' }),
         v({ sku: 'x'.repeat(51) }),
-      ]),
+      ], NOW),
     ).toEqual([]);
   });
 

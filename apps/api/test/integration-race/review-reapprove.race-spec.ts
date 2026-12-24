@@ -6,7 +6,7 @@ import { AnalyticsEventsService } from '../../src/modules/analytics/analytics-ev
 import { LoyaltyService } from '../../src/modules/loyalty/loyalty.service';
 import { ReviewsService } from '../../src/modules/reviews/reviews.service';
 import { reviewMediaKey } from '../../src/modules/reviews/review-green-corner';
-import { barrierOnFirstCalls, createOrder, createUser, randCode, summarize, warmPool } from './helpers';
+import { barrierOnFirstCalls, createOrder, createRealUser, randCode, summarize, warmPool } from './helpers';
 
 /**
  * Góc Sống Xanh: admin ẩn đánh giá ảnh ngay trong hàng chờ (photoQueuedAt có, approvedAt null) rồi "Hiện lại" phải đi qua approve:
@@ -47,7 +47,7 @@ describe('Review: hiện lại đánh giá ảnh chưa duyệt đi qua approve, 
     const v = await prisma.variation.create({
       data: { pancakeId: `it-rap-v-${tag}`, productId: p.id, sku: `RAP-${tag}`, name: 'Chai', attributes: {}, retailPrice: 100_000, salePrice: 100_000, stock: 9 },
     });
-    const u = await createUser(prisma);
+    const u = await createRealUser(prisma);
     const o = await createOrder(prisma, {
       userId: u.id,
       status: 'DELIVERED',

@@ -102,6 +102,35 @@ describe('GET /feed/san-pham.xml', () => {
     expect(timeout.mock.lastCall![0]).toBeLessThanOrEqual(20_000);
   });
 
+  describe('Giờ vàng hết khi XML còn đang được nhớ', () => {
+    // Đợt hết sau 5 phút, trong hạn nhớ 15 phút.
+    const flash = [{ flashPrice: 30_000, startAt: '2026-12-22T23:00:00.000Z', endAt: '2026-12-23T00:05:00.000Z' }];
+    const withFlash = { items: [{ ...body.items[0]!, variations: [{ ...body.items[0]!.variations[0]!, id: 'v1', flash }] }] };
+
+    it('đúng giờ kết thúc là về giá thường, không gọi lại API', async () => {
+      api.mockImplementation(async () => json(200, withFlash));
+      const running = await (await GET()).text();
+      expect(running).toContain('<g:sale_price>30000 VND</g:sale_price>');
+      expect(running).toContain('<g:sale_price_effective_date>2026-12-23T06:00+0700/2026-12-23T07:05+0700</g:sale_price_effective_date>');
+      vi.advanceTimersByTime(5 * MIN - 1);
+      expect(await (await GET()).text()).toBe(running);
+      vi.advanceTimersByTime(1);
+      const ended = await (await GET()).text();
+      expect(ended).toContain('<g:price>50000 VND</g:price>');
+      expect(ended).not.toContain('sale_price');
+      expect(api).toHaveBeenCalledTimes(1);
+    });
+
+    it('API lỗi sau khi đợt hết: bản cũ trả ra cũng đã về giá thường', async () => {
+      api.mockImplementationOnce(async () => json(200, withFlash)).mockImplementation(async () => json(500));
+      expect(await (await GET()).text()).toContain('sale_price');
+      vi.advanceTimersByTime(16 * MIN);
+      const res = await GET();
+      expect(res.status).toBe(200);
+      expect(await res.text()).not.toContain('sale_price');
+    });
+  });
+
   it('danh mục rỗng khi cờ bật: 503 thay vì feed rỗng làm Google và Meta gỡ hết món', async () => {
     api.mockImplementation(async () => json(200, { items: [] }));
     expect((await GET()).status).toBe(503);

@@ -41,7 +41,7 @@ describe('ChodeliPartnerOrderAdminController', () => {
 
   it('danh sách có thêm đơn "chưa rõ" từ DB (không trùng đơn đã có job hỏng) và nhận ra job huỷ', async () => {
     const queue = { getFailed: jest.fn().mockResolvedValue([{ id: 'cancel-TB1', name: 'cancel', data: { code: 'TB1' }, failedReason: 'chodeli_http_409_too_late', attemptsMade: 1, finishedOn: 0 }]) };
-    const stub = { partnerOrderPush: { findMany: jest.fn().mockResolvedValue([{ orderCode: 'TB1', pushAttempts: 1, updatedAt: new Date('2026-12-17T01:00:00Z') }, { orderCode: 'TB3', pushAttempts: 2, updatedAt: new Date('2026-12-17T02:00:00Z') }]) } };
+    const stub = { partnerOrderPush: { findMany: jest.fn().mockResolvedValue([{ orderCode: 'TB1', pushAttempts: 1, createdAt: new Date('2026-12-17T01:00:00Z') }, { orderCode: 'TB3', pushAttempts: 2, createdAt: new Date('2026-12-17T02:00:00Z') }]) } };
     const out = await new ChodeliPartnerOrderAdminController(queue as never, stub as never).failedOrders();
     expect(out.orders.map((o) => [o.externalRef, o.kind, o.reason])).toEqual([['TB1', 'huy', '409_too_late'], ['TB3', 'chua_ro', 'chua_ro']]);
     expect(stub.partnerOrderPush.findMany.mock.calls[0]![0].where).toMatchObject({ pushState: 'UNKNOWN', ackedAt: null });

@@ -25,6 +25,8 @@ import { orderZaloFriendCard } from '../../integrations/mss/order-zalo-friend-ca
 import { codSwitchEligible } from '../../orders/cod-switch';
 import type { GuestAddressDto, GuestLineDto, GuestLookupDto, GuestPlaceOrderDto, GuestQuoteDto } from './dto/guest-checkout.dto';
 import { isLiveGuestOwner, signGuestLookupKey, verifyGuestLookupKey } from './guest-track-link';
+import { guestOrderReviews } from './guest-order-reviews';
+import { guestReviewerName } from '../../../common/mask-name';
 import { firstStatusTimes } from '../../orders/order-status-times';
 import {
   GUEST_CLOSED_STATUSES,
@@ -469,7 +471,7 @@ export class GuestCheckoutService {
 
   private async viewOf({ order, statusTimes, closedAt }: Awaited<ReturnType<GuestCheckoutService['trackable']>>): Promise<GuestOrderTrackDTO> {
     const address = (order.shippingAddress ?? {}) as { ward?: unknown; province?: unknown };
-    const [items, siblings, codSwitchable, zaloFriendCard] = await Promise.all([
+    const [items, siblings, codSwitchable, zaloFriendCard, reviews] = await Promise.all([
       this.prisma.orderItem.findMany({ where: { orderId: order.id }, orderBy: { id: 'asc' } }),
       order.checkoutGroup
         ? this.prisma.order.findMany({
@@ -480,6 +482,7 @@ export class GuestCheckoutService {
         : Promise.resolve([]),
       readGuestCheckoutSettings(this.config).then((settings) => codSwitchEligible(this.prisma, order, settings.codMax)),
       orderZaloFriendCard(this.prisma, this.mssEvents?.gate(), order, 'order'),
+      guestOrderReviews(this.prisma, this.config, order),
     ]);
     return {
       code: order.code,
@@ -511,7 +514,21 @@ export class GuestCheckoutService {
       codSwitchable,
       zaloFriendCard,
       ...guestTrackExtras(order, items),
+      ...(reviews ? { reviews } : {}),
     };
+  }
+
+  /** Người được đánh giá món của đơn bằng khoá theo dõi, kèm tên người nhận đã rút gọn. Đơn đã về một tài khoản thì chủ tài khoản đánh giá trong Đơn của tôi. */
+  async reviewerOf(code: string, key: string | undefined): Promise<{ userId: string; orderId: string; authorName: string }> {
+    const { order } = await this.orderByKey(code, key);
+    const owner = await this.prisma.user.findUnique({
+      where: { id: order.userId },
+      select: { phone: true, zaloId: true, mergedIntoId: true, isBlocked: true },
+    });
+    if (!isLiveGuestOwner(owner)) throw orderClaimed();
+    if (owner?.isBlocked) throw new BadRequestException('Đơn này hiện chưa đánh giá được.');
+    const { recipient } = (order.shippingAddress ?? {}) as { recipient?: unknown };
+    return { userId: order.userId, orderId: order.id, authorName: guestReviewerName(typeof recipient === 'string' ? recipient : null) };
   }
 
   /**

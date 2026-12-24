@@ -55,6 +55,7 @@ import {
   rewardHint,
   type GreenCornerRules,
 } from '@tubutree/app-core/review-copy';
+import { checkInCopy } from '@tubutree/app-core/daily-check-in-copy';
 import { ECO_TAG_OPTIONS, ecoTagLabel, ecoTagLine, ecoTagLocked, toggleEcoTag } from '@tubutree/app-core/commerce/green-corner';
 import { REVIEW_ECO_TAG_MAX, normalizeEcoTags, type ReviewEcoTag } from '@tubutree/shared-types';
 import { usePublicConfig } from '../hooks/use-public-config';
@@ -636,6 +637,7 @@ export function ReviewsSection({
             purchaseCount={elig?.purchaseCount ?? 0}
             showReward={elig?.rewardAvailable !== false && !targetReturned}
             returned={targetReturned}
+            guest={elig?.rewardUnavailableReason === 'GUEST'}
             rules={rules}
             hidden={target.kind === 'edit' && hiddenIds.has(target.reviewId)}
             onSubmittingChange={setSubmitting}
@@ -664,6 +666,7 @@ function WriteReview({
   purchaseCount,
   showReward,
   returned,
+  guest,
   rules,
   hidden,
   onSubmittingChange,
@@ -686,6 +689,8 @@ function WriteReview({
   showReward: boolean;
   /** Sản phẩm đã có phần được trả ở đơn đang viết: nói đúng lý do không cộng điểm. */
   returned: boolean;
+  /** Phiên khách chưa đăng nhập: đánh giá không được cộng điểm. */
+  guest: boolean;
   /** Luật Góc Sống Xanh khi cờ bật (thẻ cảm nhận, tối đa ảnh, thưởng sau duyệt); null thì form như cũ. */
   rules: GreenCornerRules | null;
   /** Đánh giá đang sửa bị Tubu ẩn: lưu không làm nó hiện lại, nên không được báo như thể đã đổi được gì. */
@@ -946,7 +951,13 @@ function WriteReview({
       )}
       {!isEdit && !showReward && (
         <Text variant="caption" tone="tertiary" as="p" style={{ marginTop: 8 }}>
-          {rules ? greenCornerHint({ isEdit, rewardAvailable: false, hasMedia: false, rules }) : returned ? REWARD_RETURNED : REWARD_ALREADY_GIVEN}
+          {guest
+            ? checkInCopy.guestPoints
+            : rules
+              ? greenCornerHint({ isEdit, rewardAvailable: false, hasMedia: false, rules })
+              : returned
+                ? REWARD_RETURNED
+                : REWARD_ALREADY_GIVEN}
         </Text>
       )}
       {issue?.field === 'submit' && (

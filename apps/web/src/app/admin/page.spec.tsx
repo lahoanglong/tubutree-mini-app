@@ -240,6 +240,7 @@ vi.mock('@/lib/admin-client', async (importOriginal) => {
           { key: 'communityReports', count: 3 },
           { key: 'dealerApplications', count: 5 },
           { key: 'productsMissingImage', count: 4 },
+          { key: 'partnerPushFailed', count: 1 },
           ...(mocks.inboxUnlinked ? [{ key: 'paymentUnlinked', count: mocks.inboxUnlinked.open }, { key: 'paymentUnlinkedClosed', count: mocks.inboxUnlinked.closed }] : []),
           ...(mocks.inboxUncategorized ? [{ key: 'productsUncategorized', count: mocks.inboxUncategorized }] : []),
           ...(mocks.inboxToPack ? [{ key: 'ordersToPack', count: mocks.inboxToPack, oldestAt: '2026-10-01T02:00:00.000Z', parts: { over24h: 4 } }] : []),
@@ -5250,6 +5251,26 @@ describe('admin/page: Hôm nay, đơn chuyển khoản, người dùng thật (R
     await flush();
     expect(api.calls.filter((c) => c.url.includes('/admin/external-claims?')).at(-1)!.url).toContain('state=REVIEW');
     expect(container.querySelector('[data-review-pill]')!.getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('thẻ đơn đối tác đẩy lỗi mở Sức khoẻ hệ thống, danh sách đơn ERP lên đầu màn; mở lại từ menu thì về chỗ cũ', async () => {
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    const api = mockFetch({ '/admin/partner-b2c/failed-orders': { body: { orders: [] } } });
+    vi.stubGlobal('fetch', vi.fn(api.fn));
+    const { container } = await mount();
+    click(container.querySelector('[data-inbox="partnerPushFailed"]')!);
+    await flush();
+    expect(window.location.search).toBe('?tab=opsHealth');
+    const cards = () => [...container.querySelectorAll('section[aria-label="Đơn ERP bị từ chối"]')];
+    const first = () => container.querySelector('section[aria-label]')?.getAttribute('aria-label');
+    expect(cards()).toHaveLength(1);
+    expect(first()).toBe('Đơn ERP bị từ chối');
+    expect(scroll).toHaveBeenCalled();
+    click([...container.querySelectorAll('nav[aria-label="Mục quản trị"] button:not([aria-expanded])')].find((b) => navLabel(b) === 'Sức khoẻ hệ thống')!);
+    await flush();
+    expect(cards()).toHaveLength(1);
+    expect(first()).not.toBe('Đơn ERP bị từ chối');
   });
 
   it('thẻ yêu cầu xoá tài khoản mở tab Người dùng và cuộn tới khối yêu cầu xoá', async () => {
