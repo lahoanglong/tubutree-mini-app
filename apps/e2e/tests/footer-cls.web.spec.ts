@@ -199,6 +199,11 @@ test('CLS /tai-khoan/thong-bao 375: chuyển trang client, tệp JS trang chậm
   api.get('/config/public', { freeshipThreshold: 500000, waste: { enabled: true, dropoff: true, mailin: true, pickup: false } });
   mockLoyalty(api);
   api.get('/me/notifications', () => Array.from({ length: 12 }, (_, i) => notif(i)));
+  // Số chưa đọc về sau danh sách: nút "Đọc tất cả" hiện theo danh sách rồi biến mất. Không giữ thứ tự này thì ca đo lúc đỏ lúc xanh.
+  api.get('/me/summary', async () => {
+    await new Promise((r) => setTimeout(r, 300));
+    return { orders: { pending_payment: 0, processing: 0, shipping: 0, delivered: 0, closed: 0, active: 0 }, unreadNotifications: 0, activeSubscriptions: 0 };
+  });
   let release!: () => void;
   const clicked = new Promise<void>((r) => { release = r; });
   let chunkHeld = false;
