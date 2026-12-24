@@ -1,5 +1,6 @@
-import { BadRequestException, ConflictException, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import type { WasteCreateRequest } from '@tubutree/shared-types';
+import { runInClientChannel } from '../../../common/client-channel';
 import { WASTE_MESSAGES } from '../core/waste-messages';
 import { WasteHomePickupCustomerService } from './waste-home-pickup-customer.service';
 
@@ -188,6 +189,32 @@ describe('WasteHomePickupCustomerService.quote', () => {
     await expect(svc.quote('u1', body)).rejects.toThrow(BadRequestException);
     expect(prisma.address.findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 'a1', userId: 'u1' } }));
     for (const w of [499, 10001, 1500.5]) await expect(svc.quote('u1', { ...body, declaredWeightGrams: w })).rejects.toThrow(WASTE_MESSAGES.HOME_PICKUP_WEIGHT(500, 10000));
+  });
+});
+
+describe('WasteHomePickupCustomerService trong Mini App: phí lấy rác chỉ trả bằng điểm', () => {
+  const body = { addressId: 'a1', declaredWeightGrams: 2000, lines: LINES };
+  const inMini = <T>(fn: () => T): T => runInClientChannel({ miniapp: true, hideRestricted: false }, fn);
+
+  it('báo giá: Ví hiện số dư 0 và không đủ, chuyển khoản tắt dù cờ bật và Ví dư tiền; web giữ nguyên', async () => {
+    const { svc } = setup({ balance: 5000, walletBalance: 40000, bankTransferEnabled: true });
+    const mini = await inMini(() => svc.quote('u1', body));
+    expect(mini.feePaths).toMatchObject({ wallet: { balance: 0, enough: false }, bankTransfer: { enabled: false } });
+    const web = await svc.quote('u1', body);
+    expect(web.feePaths).toMatchObject({ wallet: { balance: 40000, enough: true }, bankTransfer: { enabled: true } });
+  });
+
+  it.each(['WALLET', 'BANK_TRANSFER'] as const)('tạo phiếu kèm shipFeePayment=%s: 403, không mở giao dịch, không trừ điểm hay Ví', async (shipFeePayment) => {
+    const { svc, prisma } = setup({ balance: 8000, walletBalance: 40000, bankTransferEnabled: true });
+    await expect(inMini(() => svc.create('u1', 'key-m', create({ shipFeePayment })))).rejects.toThrow(ForbiddenException);
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+    expect(mockApply).not.toHaveBeenCalled();
+    expect(mockApplyWallet).not.toHaveBeenCalled();
+  });
+
+  it('điểm đủ trả hết phí (không gửi shipFeePayment): vẫn tạo phiếu được', async () => {
+    const { svc } = setup({ balance: 30000 });
+    await expect(inMini(() => svc.create('u1', 'key-m', create()))).resolves.toBe('r1');
   });
 });
 

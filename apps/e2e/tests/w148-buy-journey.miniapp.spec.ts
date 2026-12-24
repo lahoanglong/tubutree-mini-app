@@ -1,12 +1,12 @@
 import type { Page } from '@playwright/test';
 import { test, expect, type MockApi } from './support/mock-api';
-import { ORDER_CODE_BANK, ORDER_CODE_COD } from './support/checkout-mocks';
+import { ORDER_CODE_COD } from './support/checkout-mocks';
 import { NRC, productDetail } from './support/discovery-mocks';
 import { World, install, money } from './support/w148-world';
 
 /**
  * W148: luồng mua 12.12 liền mạch trên Mini App (Vite + mock toàn bộ /api, không DB, không dịch vụ ngoài): danh mục → trang sản phẩm → thêm giỏ →
- * giỏ (tăng số lượng, mã XANH1212) → thanh toán (Điểm Xanh, COD hoặc chuyển khoản) → màn thành công → "Đơn của tôi" → đơn giao xong thì "Mua lại" đưa món về giỏ.
+ * giỏ (tăng số lượng, mã XANH1212) → thanh toán (Điểm Xanh, COD xác nhận trong Zalo) → màn thành công → "Đơn của tôi" → đơn giao xong thì "Mua lại" đưa món về giỏ.
  * Máy chủ giả có trạng thái ở `support/w148-world.ts`; spec kiểm màn hiện đúng, gửi đúng và không gọi ra ngoài localhost.
  */
 const noExternal = (page: Page): string[] => {
@@ -114,29 +114,6 @@ test.describe('W148 Mini 12.12: luồng mua liền mạch', () => {
     await expect(page.getByText(NRC.name).first()).toBeVisible({ timeout: 15_000 });
     expect(w.lines[0]?.qty).toBe(3);
 
-    expect(external, 'không gọi dịch vụ ngoài').toEqual([]);
-  });
-
-  test('chuyển khoản: đặt BANK_TRANSFER, màn chuyển khoản hiện mã đơn; đơn chờ thanh toán nằm trong Đơn của tôi', async ({ page, api }) => {
-    const external = noExternal(page);
-    const w = new World();
-    install(api, w);
-    await browseAndAdd(page, api);
-    w.lines[0]!.qty = 3; // 360.000đ: miễn phí giao, không mã.
-
-    await page.goto('/checkout');
-    await expect(page.locator('body')).toContainText(money(360_000), { timeout: 15_000 });
-    await page.getByRole('radio', { name: /Chuyển khoản/ }).click();
-    const place = page.getByRole('button', { name: /Đặt hàng · / }).last();
-    await expect(place).toBeEnabled({ timeout: 15_000 });
-    await place.click();
-
-    await expect.poll(() => w.placedBodies.length, { timeout: 15_000 }).toBe(1);
-    expect(w.placedBodies[0]).toMatchObject({ paymentMethod: 'BANK_TRANSFER', addressId: 'addr-default-1' });
-    await expect(page.getByText(ORDER_CODE_BANK).first()).toBeVisible({ timeout: 20_000 });
-
-    await page.goto('/orders');
-    await expect(page.getByRole('button', { name: `Đơn ${ORDER_CODE_BANK}` }).first()).toBeVisible({ timeout: 15_000 });
     expect(external, 'không gọi dịch vụ ngoài').toEqual([]);
   });
 

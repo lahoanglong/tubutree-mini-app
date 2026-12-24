@@ -78,6 +78,21 @@ describe('MssOrderEventRecorder: cổng lúc đặt hàng', () => {
     expect(record.mock.calls.map((c) => c[2])).toEqual(['order.created', 'order.created']);
   });
 
+  it('COD còn chờ xác nhận trong Zalo: lưu sự đồng ý nhưng chưa ghi order.created; COD của web vẫn ghi', async () => {
+    const { recorder, record, tx, txc } = setup(async () => true);
+    await recorder.refreshGate();
+    await recorder.onOrdersPlaced(
+      txc,
+      [
+        { id: 'o1', userId: 'u1', status: 'PENDING_PAYMENT', paymentStatus: 'UNPAID', paymentMethod: 'COD' },
+        { id: 'o2', userId: 'u1', status: 'CONFIRMED', paymentStatus: 'UNPAID', paymentMethod: 'COD' },
+      ],
+      true,
+    );
+    expect(tx.order.updateMany).toHaveBeenCalledWith({ where: { id: { in: ['o1', 'o2'] } }, data: { orderZaloConsent: true, orderZaloConsentAt: expect.any(Date) } });
+    expect(record.mock.calls.map((c) => [c[1], c[2]])).toEqual([['o2', 'order.created']]);
+  });
+
   it('không có đơn: không ghi gì, không nạp cổng', async () => {
     const { recorder, tx, txc, isEnabled } = setup(async () => true);
     await recorder.onOrdersPlaced(txc, [], true);

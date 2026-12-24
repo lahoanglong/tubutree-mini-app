@@ -9,7 +9,9 @@ import {
   type WastePickupQuoteResponse,
 } from '@tubutree/shared-types';
 import type { Queue } from 'bullmq';
+import { currentClientChannel } from '../../../common/client-channel';
 import { QUEUE_GOMDON_PUSH } from '../../../jobs/queues';
+import { assertWebOrderPath } from '../../orders/zalo-cod-hold';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { GomdonClient } from '../../integrations/gomdon/gomdon.client';
 import { enqueueGomdonWastePush } from '../../integrations/gomdon/gomdon-queue';
@@ -122,9 +124,11 @@ export class WasteHomePickupCustomerService {
         holdCfg,
       );
       const hasPendingPickup = pickupEval.blocks.some((b) => b.code === 'PICKUP_PENDING');
+      // Trong Mini App mọi khoản tiền phải qua Checkout SDK của Zalo: phí lấy rác chỉ trả bằng điểm, thiếu thì đưa rác kèm đơn sau hoặc mang tới điểm.
+      const mini = currentClientChannel()?.miniapp === true;
       feePaths = {
-        wallet: { balance: walletBalance, enough: walletBalance >= shortfall },
-        bankTransfer: { enabled: snap.homePickupBankTransferEnabled === true },
+        wallet: mini ? { balance: 0, enough: false } : { balance: walletBalance, enough: walletBalance >= shortfall },
+        bankTransfer: { enabled: !mini && snap.homePickupBankTransferEnabled === true },
         attachNextOrder: {
           available: pickupEval.blocks.length === 0,
           reason: pickupEval.messages[0] ?? null,
@@ -150,6 +154,7 @@ export class WasteHomePickupCustomerService {
 
   /** Trả id phiếu (mới tạo, hoặc phiếu cũ khi cùng khoá idempotency và cùng nội dung). */
   async create(userId: string, idempotencyKey: string, body: WasteCreateRequest): Promise<string> {
+    if (body.shipFeePayment) assertWebOrderPath();
     const prepared = await this.prepare(userId, body);
     for (let attempt = 0; ; attempt++) {
       try {

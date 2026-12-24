@@ -8,7 +8,7 @@ vi.mock('../../utils/haptic', () => ({ haptic: vi.fn() }));
 import { homeShortcutGrid } from '@tubutree/app-core/home-layout';
 import { ShortcutsSheet } from './shortcuts-sheet';
 
-const all = homeShortcutGrid().more;
+const all = homeShortcutGrid({ subscriptionReady: false }).more;
 
 describe('ShortcutsSheet', () => {
   beforeEach(() => vi.clearAllMocks());
@@ -18,7 +18,7 @@ describe('ShortcutsSheet', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     rerender(<ShortcutsSheet open onClose={vi.fn()} items={all} onSelect={vi.fn()} />);
     expect(screen.getByRole('dialog', { name: 'Thêm lối tắt' })).toBeInTheDocument();
-    expect(all.map((s) => s.id)).toEqual(['subscription', 'rewards', 'coupons', 'community', 'gifts', 'earn', 'guides']);
+    expect(all.map((s) => s.id)).toEqual(['rewards','coupons', 'community', 'gifts', 'earn', 'guides']);
     expect(screen.getAllByRole('button').filter((b) => b.getAttribute('aria-label') !== 'Đóng')).toHaveLength(all.length);
   });
 

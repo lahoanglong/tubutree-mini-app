@@ -105,7 +105,8 @@ export function install(api: MockApi, w: World): void {
     const q = w.quote(Number(body.pointsToUse ?? 0));
     const order = makeOrder({
       code: bank ? ORDER_CODE_BANK : ORDER_CODE_COD,
-      status: bank ? 'PENDING_PAYMENT' : 'CONFIRMED',
+      // Đơn có tiền của Mini App chờ khách xác nhận trong Zalo.
+      status: bank || call.headers['x-client-platform'] === 'miniapp' ? 'PENDING_PAYMENT' : 'CONFIRMED',
       paymentMethod: bank ? 'BANK_TRANSFER' : 'COD',
       paymentStatus: 'UNPAID',
       fulfiller: 'TUBU',
@@ -125,6 +126,12 @@ export function install(api: MockApi, w: World): void {
     return order;
   });
   api.get('/payments/bank-qr/:code', ({ params }) => ({ ...BANK_QR, orderCode: params.code!, memo: params.code! }));
+  // Chỉ Mini gọi: Zalo ghi nhận xong thì đơn chờ vào xử lý.
+  api.post('/payments/zalo-checkout/sync', ({ call }) => {
+    const code = (call.body as { orderCode: string }).orderCode;
+    w.orders = w.orders.map((o) => (o.code === code ? { ...o, status: 'CONFIRMED' } : o));
+    return { status: 'CONFIRMED' };
+  });
   api.get('/orders', () => ({ data: w.orders, meta: { page: 1, limit: 20, total: w.orders.length } }));
   api.get('/orders/:code', ({ params }) => w.orders.find((o) => o.code === params.code) ?? reply(404, { statusCode: 404, message: 'Không tìm thấy đơn.' }));
   api.post('/orders/:code/repurchase', ({ params, call }) => {
