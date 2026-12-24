@@ -92,7 +92,8 @@ describe('Catalog: nguồn feed sản phẩm (real Postgres)', () => {
     });
     const add = (name: string, over: { salePrice?: number; stock?: number } = {}) =>
       prisma.variation.create({ data: { pancakeId: `itfeed-v-${tag}-${name}`, productId: p.id, sku: `itfeed-${tag}-${name}`, name, attributes: {}, retailPrice: 155_000, stock: 9, ...over } });
-    const plain = await add('khong-gio-vang', { salePrice: 135_000 });
+    // Không đặt tên có "vang" không dấu: bộ lọc bia rượu hiểu là rượu vang và loại cả món khỏi feed.
+    const plain = await add('khong-co-dot', { salePrice: 135_000 });
     const listed = await add('gia-niem-yet');
     const discounted = await add('dang-giam', { salePrice: 135_000 });
     const notCheaper = await add('khong-re-hon', { salePrice: 90_000 });
@@ -129,7 +130,7 @@ describe('Catalog: nguồn feed sản phẩm (real Postgres)', () => {
         const page = variationPricing(v, active).price;
         (seen[v.name] ??= []).push(page);
         const label = `${v.name} tại t0+${(t - t0) / HOUR}h`;
-        const [now, old] = [fresh, early].map((list) => list.find((x) => x.id === v.id)!);
+        const [now, old] = [fresh, early].map((list) => list.find((x) => x.sku === v.sku)!);
         expect([label, googlePrice(feedPrice(now!, t), t)]).toEqual([label, page]);
         // Web dựng lại XML từ dữ liệu đã nhớ khi một đợt hết.
         expect([label, googlePrice(feedPrice(old!, t), t)]).toEqual([label, page]);
