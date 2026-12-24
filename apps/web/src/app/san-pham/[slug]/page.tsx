@@ -311,7 +311,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
                     <ChevronRight className="hidden h-4 w-4 text-[var(--color-text-tertiary)] max-md:block" aria-hidden="true" />
                   </Link>
                 ) : (
-                  <span data-testid="pdp-brand-name" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-[var(--color-text-secondary)] max-md:text-xs">
+                  <span data-testid="pdp-brand-name" className="inline-flex min-h-11 items-center gap-1.5 text-xs font-semibold text-[var(--color-text-secondary)] md:text-sm">
                     {brandName}
                   </span>
                 )}
