@@ -3,6 +3,7 @@ import type { FlashPriceItem } from '@tubutree/app-core/flash-price';
 import { qtyPickMax } from '@tubutree/app-core/commerce/stock-text';
 import type { ProductDetail } from '../api';
 import { pdpUnavailableText } from '../api';
+import type { LineFulfiller } from '../shop-client';
 import { GUEST_CART_MAX_QTY, type GuestCartLine } from './store';
 
 type ProductState = { status: 'loading' } | { status: 'error' } | { status: 'missing' } | { status: 'ok'; product: ProductDetail };
@@ -34,6 +35,8 @@ export interface GuestCartRow {
   maxQty: number;
   /** Hàng Tubu Tree giao: chỉ phần này tính tiến độ Miễn phí giao hàng khi giỏ có hàng gian hàng tự giao. */
   tubu: boolean;
+  /** Nơi giao theo trang sản phẩm, để thanh toán chia kiện ngay khi chưa có báo giá. API công khai không trả mã gian hàng nên `storefrontId` là tên: chỉ dùng để gom nhóm. */
+  fulfiller?: LineFulfiller;
   blockedText: string | null;
 }
 
@@ -99,6 +102,7 @@ export function guestCartView(
       stock: v.stock,
       maxQty: Math.min(GUEST_CART_MAX_QTY, qtyPickMax(v.stock)),
       tubu: fulfilment === 'TUBU',
+      ...(product.fulfiller ? { fulfiller: { kind: product.fulfiller.kind, storefrontId: product.fulfiller.kind === 'TUBU' ? null : product.fulfiller.name, name: product.fulfiller.name } } : {}),
       blockedText,
     };
   });

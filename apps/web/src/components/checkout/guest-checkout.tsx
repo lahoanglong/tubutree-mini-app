@@ -354,6 +354,9 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
           unitPrice: r.unitPrice ?? 0,
           total: r.total,
           thumbnail: r.thumbnail,
+          // Cùng nơi giao và nhãn hoa với báo giá sắp về: khối món đứng trên biểu mẫu nên thêm đầu kiện giữa chừng sẽ đẩy ô khách đang gõ.
+          fulfiller: r.fulfiller,
+          ...(isFlowerProductSlug(r.slug) ? { flowerLine: true } : {}),
         }));
   // Số ước tính chỉ hiện cả bộ (tiền hàng, giảm giá, phí, tổng) để các dòng luôn cộng đúng.
   const money = quote ?? (estimate ? early : undefined);
@@ -449,7 +452,7 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
                 </div>
               </>
             ) : (
-              <div aria-hidden="true" className="h-32" />
+              <div aria-hidden="true" className={lines.length > 1 ? 'h-48' : 'h-36'} />
             )}
           </div>
           {/* Vùng báo luôn có mặt, chỉ đổi nội dung: vùng role=status gắn cùng lúc với chữ thì nhiều trình đọc màn hình không đọc. */}

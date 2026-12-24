@@ -4,7 +4,7 @@ import { chooseGeo, click, flush, render, typeInto, type Rendered } from '@/test
 
 // Mở thanh toán là thấy món đang mua và tạm tính trước biểu mẫu; lời mời đăng nhập đứng sau biểu mẫu. Tiền gửi đi vẫn là số của máy chủ.
 
-type Row = { id: string; name: string; price: number; qty: number };
+type Row = { id: string; name: string; price: number; qty: number; fulfiller?: { kind: string; storefrontId: string | null; name: string } };
 const m = vi.hoisted(() => ({ rows: [] as unknown[], settled: true, quote: vi.fn(), early: vi.fn(), place: vi.fn() }));
 vi.mock('@/lib/meta-track', () => ({ trackMeta: vi.fn() }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: vi.fn(), push: vi.fn(), prefetch: vi.fn() }), usePathname: () => '/thanh-toan' }));
@@ -21,7 +21,7 @@ vi.mock('@/lib/guest-cart/view', () => ({
   guestCartView: () => {
     const rows = (m.rows as Row[]).map((r) => ({
       variationId: r.id, slug: r.id, quantity: r.qty, sku: r.id, state: m.settled ? 'ok' : 'loading', productName: r.name, variationName: '', thumbnail: `/${r.id}.jpg`,
-      unitPrice: r.price, compareAt: null, isFlash: false, total: r.price * r.qty, stock: 9, maxQty: 9, tubu: true, blockedText: null,
+      unitPrice: r.price, compareAt: null, isFlash: false, total: r.price * r.qty, stock: 9, maxQty: 9, tubu: true, blockedText: null, fulfiller: r.fulfiller,
     }));
     return { rows, subtotal: m.settled ? rows.reduce((s, r) => s + r.total, 0) : 0, tubuSubtotal: 0, hasMerchant: false, settled: m.settled };
   },
@@ -118,6 +118,35 @@ describe('GuestCheckout: đầu trang thấy món và tiền', () => {
   it('giá chưa tải xong: giữ chỗ, không ghi "Tạm tính 0đ" ở đầu trang', async () => {
     const c = await mount(ONE, false);
     expect(top(c).textContent).not.toContain('0đ');
+  });
+
+  it('giỏ hoa và hàng Tubu: khối đầu trang giống hệt trước và sau báo giá, để ô khách đang gõ không bị đẩy đi', async () => {
+    const tubu = { kind: 'TUBU', storefrontId: null, name: 'Tubu Tree' };
+    const flower = { kind: 'MERCHANT', storefrontId: 's9', name: 'La Vie Est Belle' };
+    const rows: Row[] = [
+      { id: 'lveb-bo-hong', name: 'Bó hồng', price: 350_000, qty: 1, fulfiller: { ...flower, storefrontId: flower.name } },
+      { id: 'nrc', name: 'Nước rửa chén bồ hòn', price: 89_000, qty: 1, fulfiller: tubu },
+    ];
+    m.quote.mockResolvedValue({
+      flashNotice: false, blockedPaymentMethods: {}, codMax: 900_000, subtotal: 439_000, discount: 0, comboDiscount: 0, shippingFee: 30_000, total: 469_000,
+      items: rows.map((r) => ({
+        id: `q-${r.id}`, variationId: r.id, productName: r.name, variationName: '', slug: r.id, thumbnail: `/${r.id}.jpg`, unitPrice: r.price, quantity: 1, total: r.price,
+        ...(r.id === 'lveb-bo-hong' ? { flowerLine: true } : {}),
+      })),
+      shipments: [{ itemIds: ['q-nrc'], fulfiller: tubu, shippingFee: 30_000 }, { itemIds: ['q-lveb-bo-hong'], fulfiller: flower, shippingFee: 0 }],
+    });
+    const c = await mount(rows);
+    const early = top(c).textContent;
+    expect(top(c).querySelectorAll('[data-testid="parcel-head"]')).toHaveLength(2);
+    typeInto(field(c, 'Họ tên người nhận'), 'An');
+    typeInto(field(c, 'Số điện thoại'), '0901234567');
+    chooseGeo(c, 'Tỉnh/Thành phố', '84_VN79');
+    await flush(4);
+    chooseGeo(c, 'Phường/Xã', '84_VN79_001');
+    typeInto(field(c, 'Số nhà, tên đường'), '1');
+    await settle();
+    expect(m.quote).toHaveBeenCalled();
+    expect(top(c).textContent).toBe(early);
   });
 
   it('sau khi có báo giá: kiện đang gập vẫn còn tên nơi giao; đơn gửi đi đủ dòng, đúng tổng của máy chủ', async () => {
