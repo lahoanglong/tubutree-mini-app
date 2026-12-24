@@ -185,10 +185,11 @@ export class ProductAdminService {
     const updated = await this.prisma.$transaction(async (tx) => {
       // Kiểm danh mục và ghi mảng cùng một transaction giữ khoá cây: lệnh xoá danh mục và gán hàng loạt ADD cũng giữ khoá này, nên danh mục vừa kiểm còn sống không bị xoá trước khi ghi.
       if (categoryIds !== undefined) await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${CATEGORY_TREE_LOCK}))`;
+      const before = await this.lockedRow(tx, id);
       await writeVideos(tx);
       if (categoryIds !== undefined) data.categoryIds = await this.resolveCategoryIds(tx, id, categoryIds);
       const saved = await tx.product.update({ where: { id }, data, select: SELECT });
-      await this.logEdit(tx, adminId, 'PRODUCT_EDIT', current, saved, changedFields());
+      await this.logEdit(tx, adminId, 'PRODUCT_EDIT', before, saved, changedFields());
       return saved;
     });
     const fields = changedFields();
@@ -213,12 +214,21 @@ export class ProductAdminService {
       next = parseQuantityTiers(raw) as unknown as Prisma.InputJsonValue;
     }
     const updated = await this.prisma.$transaction(async (tx) => {
+      const before = await this.lockedRow(tx, id);
       const saved = await tx.product.update({ where: { id }, data: { quantityTiers: next }, select: SELECT });
-      await this.logEdit(tx, adminId, 'PRODUCT_EDIT_TIERS', current, saved, ['quantityTiers']);
+      await this.logEdit(tx, adminId, 'PRODUCT_EDIT_TIERS', before, saved, ['quantityTiers']);
       return saved;
     });
     this.logger.warn(`Admin ${adminId} cập nhật bậc mua nhiều sản phẩm ${id} (${current.name})`);
     return this.view(updated);
+  }
+
+  /** Khoá dòng rồi đọc lại: giá trị cũ trong sổ phải là bản thật sự bị thay, kể cả khi người khác vừa lưu xen giữa. */
+  private async lockedRow(tx: Prisma.TransactionClient, id: string) {
+    await tx.$executeRaw`SELECT 1 FROM "products" WHERE "id" = ${id} FOR UPDATE`;
+    const row = await tx.product.findUnique({ where: { id }, select: SELECT });
+    if (!row) throw new NotFoundException('Không tìm thấy sản phẩm.');
+    return row;
   }
 
   /** Sổ thao tác quản trị: chỉ các trường thật sự đổi, giá trị cũ và mới. Ảnh base64 thay bằng dung lượng để một dòng sổ không nặng hàng MB. */

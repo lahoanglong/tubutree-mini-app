@@ -34,6 +34,7 @@ describe('ProductAdminService.updateQuantityTiers (W85)', () => {
   const makeSvc = (product = baseProduct) => {
     const prisma = {
       adminAuditLog: { create: jest.fn().mockResolvedValue({}) },
+      $executeRaw: jest.fn().mockResolvedValue(1),
       $transaction: jest.fn(async (fn: (tx: unknown) => unknown): Promise<unknown> => fn(prisma)),
       product: {
         findUnique: jest.fn().mockResolvedValue(product),

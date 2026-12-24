@@ -61,8 +61,8 @@ describe('Dán danh sách sửa món (real Postgres)', () => {
     expect((await read(items[0]!.id)).tags).toEqual(['co-san', 'dip-sinh-nhat']);
     expect((await read(items[249]!.id)).tags).toEqual(['co-san', 'dip-noel']);
     expect(await prisma.productListEditLine.count({ where: { editId: res.id, state: 'APPLIED' } })).toBe(250);
-    const log = await prisma.adminAuditLog.findFirstOrThrow({ where: { actorId: admin, action: 'PRODUCT_BULK_LIST_OCCASION_ADD' } });
-    expect(log.targetIds).toHaveLength(250);
+    const logs = await prisma.adminAuditLog.findMany({ where: { actorId: admin, action: 'PRODUCT_BULK_LIST_OCCASION_ADD', payload: { path: ['editId'], equals: res.id } } });
+    expect(logs.flatMap((l) => l.targetIds)).toHaveLength(250);
     expect((await svc.runs())[0]).toMatchObject({ id: res.id, applied: 250, undoneAt: null });
 
     expect(await svc.undo(admin, res.id)).toMatchObject({ undone: 250, skipped: [] });

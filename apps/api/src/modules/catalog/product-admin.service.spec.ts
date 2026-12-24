@@ -193,11 +193,11 @@ describe('ProductAdminService — sửa sản phẩm', () => {
   it('ghi danh mục trong transaction giữ khoá cây, rồi mới kiểm và ghi', async () => {
     const order: string[] = [];
     const { svc, prisma } = setup();
-    prisma.$executeRaw.mockImplementation((async () => void order.push('lock')) as never);
+    prisma.$executeRaw.mockImplementation((async (sql: readonly string[]) => void order.push(sql.join('?').includes('FOR UPDATE') ? 'row-lock' : 'lock')) as never);
     prisma.category.findMany.mockImplementation((async ({ where }: { where: { children?: unknown } }) => (where.children ? [] : (order.push('check'), [{ id: 'c1' }]))) as never);
     prisma.product.update.mockImplementation((async ({ data }: { data: object }) => (order.push('write'), { ...row(), ...data })) as never);
     await svc.update('a1', 'p1', { categoryIds: ['c1'] });
-    expect(order).toEqual(['lock', 'check', 'write']);
+    expect(order).toEqual(['lock', 'row-lock', 'check', 'write']);
   });
 
   it('danh mục ma đã nằm trên sản phẩm (bị xoá từ trước) được bỏ khi lưu, không chặn mãi mãi', async () => {

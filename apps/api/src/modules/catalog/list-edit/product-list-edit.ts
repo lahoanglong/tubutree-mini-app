@@ -32,8 +32,13 @@ const MONEY = /^\d[\d.,\s]*(đ|d|₫|vnd|vnđ|k)?$/iu;
 /** Giá trị chỉ là con số hay số tiền: người dán nhầm cột giá hoặc tồn kho. */
 export const listPriceStockProblem = (value: string): string | null => (MONEY.test(value.trim()) ? PRICE_STOCK_MESSAGE : null);
 
-/** Ô có xuống dòng chép từ bảng tính: `"..."`, `""` là một dấu ngoặc. Không đóng gọn ở cuối dòng thì không phải ô kiểu đó. */
-function quotedCell(text: string, from: number): { value: string; end: number } | null {
+const EXTRA_COLUMNS = 'Dòng có hơn hai cột. Chỉ chép hai cột: mã món và giá trị.';
+
+/**
+ * Ô có xuống dòng chép từ bảng tính: `"..."`, `""` là một dấu ngoặc; cột trống phía sau bỏ qua. Còn chữ phía sau thì ô một dòng coi là câu văn mở đầu
+ * bằng ngoặc kép (null), ô nhiều dòng là `extra`: đọc tiếp theo từng dòng sẽ lấy bản cụt làm giá trị.
+ */
+function quotedCell(text: string, from: number): { value: string; end: number; extra: boolean } | null {
   if (text[from] !== '"') return null;
   let value = '';
   for (let i = from + 1; i < text.length; i++) {
@@ -46,9 +51,10 @@ function quotedCell(text: string, from: number): { value: string; end: number } 
       i += 1;
       continue;
     }
-    let end = i + 1;
-    while (text[end] === ' ') end += 1;
-    return end >= text.length || text[end] === '\n' ? { value, end } : null;
+    const nl = text.indexOf('\n', i);
+    const end = nl === -1 ? text.length : nl;
+    const extra = !/^[\s,;]*$/.test(text.slice(i + 1, end));
+    return extra && !value.includes('\n') ? null : { value, end, extra };
   }
   return null;
 }
@@ -80,9 +86,11 @@ export function parseListText(raw: string): { rows: ListRow[]; blocked: string |
     const end = cell ? cell.end : eol;
     if (first) {
       first = false;
-      const head = foldVietnamese(value);
-      if (PRICE_STOCK_HEADERS.has(head)) return { rows: [], blocked: PRICE_STOCK_MESSAGE };
-      if (CODE_HEADERS.has(foldVietnamese(code))) {
+      const isHeader = CODE_HEADERS.has(foldVietnamese(code));
+      const columns = (isHeader ? value.split(/[\t,;]/) : [value]).map((c) => foldVietnamese(unquote(c.trim()))).filter(Boolean);
+      if (columns.some((c) => PRICE_STOCK_HEADERS.has(c))) return { rows: [], blocked: PRICE_STOCK_MESSAGE };
+      if (columns.length > 1) return { rows: [], blocked: 'Danh sách có hơn hai cột. Chỉ chép hai cột: mã món và giá trị.' };
+      if (isHeader) {
         line += 1;
         at = end + 1;
         continue;
@@ -92,8 +100,8 @@ export function parseListText(raw: string): { rows: ListRow[]; blocked: string |
       ? 'Thiếu mã món.'
       : value === ''
         ? 'Thiếu giá trị sau mã món.'
-        : !cell && value.includes('\t')
-          ? 'Dòng có hơn hai cột. Chỉ chép hai cột: mã món và giá trị.'
+        : cell?.extra || (!cell && value.includes('\t'))
+          ? EXTRA_COLUMNS
           : null;
     rows.push({ line, code, value, problem });
     line += text.slice(at, end).split('\n').length;

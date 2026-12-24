@@ -26,7 +26,7 @@ const PLAN: ListEditPlan = {
 };
 const RUN: ListEditRun = {
   id: 'r1', kind: 'OCCASION_ADD', actorName: 'Chị Lan', total: 3, planned: 1, applied: 1, conflicts: 0,
-  createdAt: '2026-12-24T03:00:00.000Z', finishedAt: '2026-12-24T03:00:05.000Z', undoneAt: null,
+  createdAt: '2026-12-24T03:00:00.000Z', finishedAt: '2026-12-24T03:00:05.000Z', undoneAt: null, undoSkipped: 0,
 };
 
 async function setup(over: { plan?: ListEditPlan; apply?: { status?: number; body: unknown }; runs?: ListEditRun[] } = {}) {
@@ -152,6 +152,15 @@ describe('Dán danh sách sửa món', () => {
     expect(calls.some((x) => x.url.includes('/r1/undo') && x.init?.method === 'POST')).toBe(true);
     expect(c.querySelector('[role="status"]')!.textContent).toContain('Đã hoàn tác 1 dòng');
     expect(c.textContent).toContain('Dòng 4, Bó cúc: Món đã được sửa tiếp');
+    // Khối từng dòng đang mở được tải lại, không giữ trạng thái trước khi hoàn tác.
+    expect(calls.filter((x) => x.url.includes('/r1/lines'))).toHaveLength(2);
+  });
+
+  it('hoàn tác còn dòng phải giữ: nói còn mấy dòng và cho bấm tiếp; lượt đã đóng sổ mà ghi thiếu thì báo Chưa xong', async () => {
+    const { c } = await setup({ runs: [{ ...RUN, planned: 5, applied: 5, undoSkipped: 2 }, { ...RUN, id: 'r2', planned: 300, applied: 200 }] });
+    expect(c.textContent).toContain('Hoàn tác còn 2 dòng');
+    expect(byText(c, 'button', 'Hoàn tác tiếp')).toBeTruthy();
+    expect(c.textContent).toContain('Chưa xong');
   });
 
   it('lượt đã hoàn tác hoặc không sửa dòng nào: không còn nút Hoàn tác; lượt dừng giữa chừng nói rõ', async () => {

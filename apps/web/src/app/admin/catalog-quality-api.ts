@@ -271,6 +271,8 @@ export interface ListEditRun {
   /** null = lượt dừng giữa chừng hoặc đang ghi. */
   finishedAt: string | null;
   undoneAt: string | null;
+  /** Dòng lần hoàn tác trước phải giữ bản mới; lượt còn hoàn tác tiếp được. */
+  undoSkipped: number;
 }
 export interface ListEditRunLine {
   line: number;

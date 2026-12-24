@@ -23,7 +23,7 @@ const PLAN = {
     { line: 4, code: 'https://tubutree.com/san-pham/mon-khong-con-ban-nua-duong-dan-rat-dai-khong-co-dau-cach', productId: null, productName: null, before: '', after: '', status: 'ERROR', reason: 'Không tìm thấy món nào có mã này. Dùng đường dẫn (slug), SKU, mã Pancake hoặc link trang sản phẩm.' },
   ],
 };
-const RUN = { id: 'r1', kind: 'OCCASION_ADD', actorName: 'Test Admin', total: 4, planned: 2, applied: 2, conflicts: 0, createdAt: '2026-12-24T03:00:00.000Z', finishedAt: '2026-12-24T03:00:02.000Z', undoneAt: null };
+const RUN = { id: 'r1', kind: 'OCCASION_ADD', actorName: 'Test Admin', total: 4, planned: 2, applied: 2, conflicts: 0, createdAt: '2026-12-24T03:00:00.000Z', finishedAt: '2026-12-24T03:00:02.000Z', undoneAt: null, undoSkipped: 0 };
 
 function mockAdmin(api: MockApi) {
   api.post('/auth/refresh', ADMIN_LOGIN);

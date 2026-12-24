@@ -1,7 +1,11 @@
-import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { FLOWER_OCCASION_SOURCE_TAGS, FLOWER_OCCASIONS, isBlankHtmlText } from '@tubutree/shared-types';
+import { isDeadlock } from '../../../common/lock-busy';
+import { safeErrorText } from '../../../common/prisma-log-safe';
 import { PrismaService } from '../../../prisma/prisma.service';
+import { isMuaHoSku } from '../../integrations/chodeli/chodeli-plan';
+import { stateStamp } from '../../integrations/partner-catalog-sync/partner-sync.service';
 import { keepExistingDescription } from '../catalog-copy-enrichment.core';
 import { CatalogService } from '../catalog.service';
 import { CATEGORY_MSG, CATEGORY_TREE_LOCK } from '../category-tree';
@@ -33,6 +37,7 @@ const AUDIT_PREFIX = 'PRODUCT_BULK_LIST_';
 const LOOKUP_CHUNK = 1_000;
 const WRITE_CHUNK = 100;
 const RUNS_SHOWN = 20;
+const BATCH_TRIES = 4;
 /** Lượt chưa xong mà còn trẻ hơn mức này thì có thể vẫn đang ghi: chưa cho hoàn tác. */
 const RUNNING_MS = 10 * 60_000;
 const TX = { maxWait: 15_000, timeout: 60_000 };
@@ -97,6 +102,7 @@ const PRODUCT_SELECT = {
   storefront: { select: { slug: true } },
   pancakeHold: true,
   approvalStatus: true,
+  updatedAt: true,
   tags: true,
   categoryIds: true,
   description: true,
@@ -104,14 +110,21 @@ const PRODUCT_SELECT = {
 } satisfies Prisma.ProductSelect;
 type ProductRow = Prisma.ProductGetPayload<{ select: typeof PRODUCT_SELECT }>;
 
-/** Dấu "bộ đồng bộ tự ẩn": `chodeliHold` (chodeli-sync, chodeli-muaho-sync) và `partnerSync.hold` (partner-sync). */
-function heldBySync(attributes: Prisma.JsonValue): boolean {
-  if (typeof attributes !== 'object' || attributes === null || Array.isArray(attributes)) return false;
-  const mark = attributes.partnerSync;
-  return attributes.chodeliHold != null || (typeof mark === 'object' && mark !== null && !Array.isArray(mark) && mark.hold != null);
+const asObject = (v: Prisma.JsonValue | undefined): Prisma.JsonObject => (typeof v === 'object' && v !== null && !Array.isArray(v) ? v : {});
+
+/**
+ * Dấu "tạm ẩn" của chodeli-sync và chodeli-muaho-sync còn hiệu lực, tức chúng còn tự bật lại món: cùng điều kiện với `load` của hai bộ đó.
+ * `AGE_RESTRICTED` chờ người bật tay nên không tính.
+ */
+function heldByChodeli(p: ProductRow): boolean {
+  return p.variations.some((v) => {
+    const a = asObject(v.attributes);
+    if (a.chodeliHold !== 'MISSING_FROM_FEED') return false;
+    return typeof a.chodeliHoldStamp === 'string' ? a.chodeliHoldStamp === p.updatedAt.toISOString() : !isMuaHoSku(v.sku);
+  });
 }
 
-const toState = (p: ProductRow): ProductState => ({
+const toState = (p: ProductRow, partnerHeld: ReadonlySet<string>): ProductState => ({
   id: p.id,
   name: p.name,
   pancakeId: p.pancakeId,
@@ -121,7 +134,7 @@ const toState = (p: ProductRow): ProductState => ({
   pancakeHold: p.pancakeHold,
   approvalStatus: p.approvalStatus,
   sellable: p.variations.filter((v) => v.isActive).length,
-  syncHeld: !p.isActive && p.variations.some((v) => heldBySync(v.attributes)),
+  syncHeld: !p.isActive && (partnerHeld.has(p.id) || heldByChodeli(p)),
   tags: p.tags,
   categoryIds: p.categoryIds,
   description: p.description,
@@ -163,12 +176,13 @@ export class ProductListEditService {
     const { plan, writes } = await this.plan(kind, text);
     if (plan.planHash !== planHash) throw new ConflictException('Dữ liệu đã đổi từ lúc xem trước. Bấm xem trước lại rồi áp dụng.');
     if (writes.length === 0) throw new BadRequestException('Không có dòng nào để áp dụng.');
+    // Mọi lượt khoá món theo cùng một thứ tự để hai lượt chạy song song không khoá chéo nhau; dòng của cùng một món giữ thứ tự đã dán.
+    writes.sort((a, b) => (a.product.id < b.product.id ? -1 : a.product.id > b.product.id ? 1 : a.line - b.line));
     const run = await this.prisma.productListEdit.create({ data: { actorId: adminId, kind, total: plan.counts.total, planned: writes.length } });
     const conflicts: { line: number; productName: string; reason: string }[] = [];
-    const appliedIds: string[] = [];
-    for (let i = 0; i < writes.length; i += WRITE_CHUNK) {
-      const chunk = writes.slice(i, i + WRITE_CHUNK);
-      const done = await this.prisma.$transaction(async (tx) => {
+    let applied = 0;
+    const writeChunk = (chunk: readonly PlannedWrite[]) =>
+      this.batch(async (tx) => {
         const cats = kind === 'CATEGORY' ? await this.lockedCategories(tx) : null;
         const lines: Prisma.ProductListEditLineCreateManyInput[] = [];
         for (const w of chunk) {
@@ -185,21 +199,36 @@ export class ProductListEditService {
           });
         }
         await tx.productListEditLine.createMany({ data: lines });
-        const applied = lines.filter((l) => l.state === 'APPLIED').length;
-        await tx.productListEdit.update({ where: { id: run.id }, data: { applied: { increment: applied }, conflicts: { increment: lines.length - applied } } });
+        const ok = lines.filter((l) => l.state === 'APPLIED');
+        await tx.productListEdit.update({ where: { id: run.id }, data: { applied: { increment: ok.length }, conflicts: { increment: lines.length - ok.length } } });
+        await this.audit(tx, adminId, `${AUDIT_PREFIX}${kind}`, run.id, ok.map((l) => l.productId), { planned: writes.length });
         return lines;
-      }, TX);
-      for (const l of done) {
-        if (l.state === 'APPLIED') appliedIds.push(l.productId);
-        else conflicts.push({ line: l.line, productName: l.productName, reason: l.reason ?? '' });
+      });
+    try {
+      for (let i = 0; i < writes.length; i += WRITE_CHUNK) {
+        for (const l of await writeChunk(writes.slice(i, i + WRITE_CHUNK))) {
+          if (l.state === 'APPLIED') applied += 1;
+          else conflicts.push({ line: l.line, productName: l.productName, reason: l.reason ?? '' });
+        }
       }
+    } catch (err) {
+      this.logger.error(`Lượt sửa món ${run.id} dừng ở ${applied}/${writes.length} dòng: ${safeErrorText(err)}`);
+      await this.close(run.id).catch(() => undefined);
+      throw new ServiceUnavailableException(
+        `Lượt sửa dừng giữa chừng: đã ghi ${applied}/${writes.length} dòng, phần còn lại chưa đổi. Hoàn tác ở "Các lượt gần đây", hoặc xem trước lại rồi áp dụng tiếp.`,
+      );
+    } finally {
+      this.invalidate();
     }
-    await this.finish(adminId, `${AUDIT_PREFIX}${kind}`, run.id, appliedIds, { finishedAt: new Date() }, { planned: writes.length, conflicts: conflicts.length });
-    this.logger.warn(`Admin ${adminId} dán danh sách sửa món ${kind}: ${appliedIds.length}/${writes.length} dòng, lượt ${run.id}`);
-    return { id: run.id, applied: appliedIds.length, conflicts };
+    await this.close(run.id);
+    this.logger.warn(`Admin ${adminId} dán danh sách sửa món ${kind}: ${applied}/${writes.length} dòng, lượt ${run.id}`);
+    return { id: run.id, applied, conflicts: conflicts.sort((a, b) => a.line - b.line) };
   }
 
-  /** Trả cả lượt về giá trị cũ. Món đã được sửa tiếp sau lượt này thì giữ bản mới và báo lại; riêng thẻ dịp chỉ gỡ phần của lượt này. */
+  /**
+   * Trả cả lượt về giá trị cũ. Món đã được sửa tiếp sau lượt này thì giữ bản mới và báo lại; riêng thẻ dịp chỉ gỡ phần của lượt này.
+   * Còn dòng phải giữ thì lượt chưa đóng: bấm lại lần sau sẽ thử lại đúng các dòng đó.
+   */
   async undo(adminId: string, id: string) {
     const run = await this.prisma.productListEdit.findUnique({ where: { id } });
     if (!run) throw new NotFoundException('Không tìm thấy lượt sửa này.');
@@ -208,40 +237,56 @@ export class ProductListEditService {
     const kind = LIST_EDIT_KINDS.find((k) => k === run.kind);
     if (!kind) throw new BadRequestException('Loại sửa của lượt này không hoàn tác được.');
 
-    const undoneIds: string[] = [];
+    let undone = 0;
     const skipped: { line: number; productName: string; reason: string }[] = [];
-    for (;;) {
-      const done = await this.prisma.$transaction(async (tx) => {
-        // Hai người cùng bấm hoàn tác: người sau chờ rồi đọc lại phần còn lại, không ghi hai lần.
-        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`product-list-edit:${id}`}))`;
+    // Hai người cùng bấm hoàn tác: người sau chờ rồi đọc lại phần còn lại, không ghi hai lần.
+    const lock = (tx: Tx) => tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`product-list-edit:${id}`}))`;
+    const undoChunk = () =>
+      this.batch(async (tx) => {
+        await lock(tx);
         const cats = kind === 'CATEGORY' ? await this.lockedCategories(tx) : null;
         // Dòng sau trước: một món có thể nằm ở nhiều dòng của lượt gắn thẻ dịp.
-        const lines = await tx.productListEditLine.findMany({ where: { editId: id, state: 'APPLIED' }, orderBy: { line: 'desc' }, take: WRITE_CHUNK });
+        const lines = await tx.productListEditLine.findMany({ where: { editId: id, state: 'APPLIED' }, orderBy: [{ productId: 'asc' }, { line: 'desc' }], take: WRITE_CHUNK });
         const rows = await tx.product.findMany({ where: { id: { in: lines.map((l) => l.productId) } }, select: PRODUCT_SELECT });
-        const states = new Map(rows.map((r) => [r.id, toState(r)]));
+        const partnerHeld = await this.partnerHeld(tx, rows);
+        const states = new Map(rows.map((r) => [r.id, toState(r, partnerHeld)]));
         const out: { line: number; productId: string; productName: string; reason: string | null }[] = [];
         for (const l of lines) {
           const reason = await this.undoLine(tx, kind, states.get(l.productId), l.before as Value, l.after as Value, cats);
           await tx.productListEditLine.update({ where: { editId_line: { editId: id, line: l.line } }, data: { state: reason === null ? 'UNDONE' : 'UNDO_SKIPPED', reason } });
           out.push({ line: l.line, productId: l.productId, productName: l.productName, reason });
         }
+        await this.audit(tx, adminId, `${AUDIT_PREFIX}UNDO`, id, out.filter((o) => o.reason === null).map((o) => o.productId), { kind });
         return out;
-      }, TX);
-      if (done.length === 0) break;
-      for (const d of done) {
-        if (d.reason === null) undoneIds.push(d.productId);
-        else skipped.push({ line: d.line, productName: d.productName, reason: d.reason });
+      });
+    try {
+      await this.batch(async (tx) => {
+        await lock(tx);
+        await tx.productListEditLine.updateMany({ where: { editId: id, state: 'UNDO_SKIPPED' }, data: { state: 'APPLIED' } });
+      });
+      for (let done = await undoChunk(); done.length > 0; done = await undoChunk()) {
+        for (const d of done) {
+          if (d.reason === null) undone += 1;
+          else skipped.push({ line: d.line, productName: d.productName, reason: d.reason });
+        }
       }
+    } finally {
+      this.invalidate();
     }
-    await this.finish(adminId, `${AUDIT_PREFIX}UNDO`, id, undoneIds, { undoneAt: new Date(), undoneById: adminId }, { kind, skipped: skipped.length });
-    this.logger.warn(`Admin ${adminId} hoàn tác lượt sửa món ${id}: ${undoneIds.length} dòng, bỏ qua ${skipped.length}`);
-    return { id, undone: undoneIds.length, skipped: skipped.reverse() };
+    await this.prisma.productListEdit.updateMany({
+      where: { id, undoneAt: null, lines: { none: { state: { in: ['APPLIED', 'UNDO_SKIPPED'] } } } },
+      data: { undoneAt: new Date(), undoneById: adminId },
+    });
+    this.logger.warn(`Admin ${adminId} hoàn tác lượt sửa món ${id}: ${undone} dòng, bỏ qua ${skipped.length}`);
+    return { id, undone, skipped: skipped.sort((a, b) => a.line - b.line) };
   }
 
   async runs() {
     const rows = await this.prisma.productListEdit.findMany({ orderBy: { createdAt: 'desc' }, take: RUNS_SHOWN });
     const users = await this.prisma.user.findMany({ where: { id: { in: [...new Set(rows.map((r) => r.actorId))] } }, select: { id: true, fullName: true } });
     const nameOf = new Map(users.map((u) => [u.id, u.fullName]));
+    const kept = await this.prisma.productListEditLine.groupBy({ by: ['editId'], where: { editId: { in: rows.map((r) => r.id) }, state: 'UNDO_SKIPPED' }, _count: { _all: true } });
+    const keptOf = new Map(kept.map((k) => [k.editId, k._count._all]));
     return rows.map((r) => ({
       id: r.id,
       kind: r.kind,
@@ -253,6 +298,7 @@ export class ProductListEditService {
       createdAt: r.createdAt,
       finishedAt: r.finishedAt,
       undoneAt: r.undoneAt,
+      undoSkipped: keptOf.get(r.id) ?? 0,
     }));
   }
 
@@ -323,8 +369,9 @@ export class ProductListEditService {
         where: { OR: [{ id: { in: part } }, { slug: { in: part } }, { pancakeId: { in: part } }, { variations: { some: { sku: { in: part } } } }] },
         select: PRODUCT_SELECT,
       });
+      const partnerHeld = await this.partnerHeld(this.prisma, found);
       for (const p of found) {
-        if (!states.has(p.id)) states.set(p.id, toState(p));
+        if (!states.has(p.id)) states.set(p.id, toState(p, partnerHeld));
         for (const k of [p.id, p.slug, p.pancakeId]) put(exact, k, p.id);
         for (const v of p.variations) put(bySku, v.sku, p.id);
       }
@@ -415,14 +462,20 @@ export class ProductListEditService {
       where = { description: before as string };
       data = { description: after as string };
     } else if (kind === 'CATEGORY') {
-      where = { categoryIds: { equals: before as string[] } };
+      where = this.listStill('categoryIds', before as string[]);
       data = { categoryIds: after as string[] };
     } else {
-      where = { tags: { equals: before as string[] } };
+      where = this.listStill('tags', before as string[]);
       data = { tags: after as string[] };
     }
     const { count } = await tx.product.updateMany({ where: { AND: [guard, where] }, data });
     return count === 1 ? null : 'Món vừa được sửa ở nơi khác, giữ nguyên bản mới.';
+  }
+
+  /** Prisma đọc cột mảng NULL thành `[]`, còn `equals: []` không khớp NULL: món đồng bộ tạo mà không ghi cột này sẽ mãi bị coi là "vừa sửa ở nơi khác". */
+  private listStill(column: 'tags' | 'categoryIds', before: string[]): Prisma.ProductWhereInput {
+    const still: Prisma.ProductWhereInput = { [column]: { equals: before } };
+    return before.length > 0 ? still : { OR: [still, { [column]: { equals: null } }] };
   }
 
   private async undoLine(tx: Tx, kind: ListEditKind, p: ProductState | undefined, before: Value, after: Value, cats: Categories | null): Promise<string | null> {
@@ -459,14 +512,45 @@ export class ProductListEditService {
     return this.categories(tx);
   }
 
-  private async finish(adminId: string, action: string, runId: string, productIds: string[], data: Prisma.ProductListEditUpdateInput, payload: Record<string, string | number>): Promise<void> {
-    // Dữ liệu món đã ghi xong ở các lô trước: bỏ bản nhớ kể cả khi bước ghi sổ dưới đây lỗi.
+  /** Món đang tắt mà dấu tạm ẩn của partner-sync còn khớp vân tay. Đọc riêng vì vân tay cần cả cột ảnh, nặng nếu kéo cho mọi món. */
+  private async partnerHeld(db: Pick<Tx, 'product'>, rows: readonly ProductRow[]): Promise<Set<string>> {
+    const markOf = (attributes: Prisma.JsonValue) => asObject(asObject(attributes).partnerSync);
+    const ids = rows.filter((p) => !p.isActive && p.variations.some((v) => markOf(v.attributes).hold === 'MISSING')).map((p) => p.id);
+    if (ids.length === 0) return new Set();
+    const full = await db.product.findMany({
+      where: { id: { in: ids } },
+      select: {
+        id: true, approvalStatus: true, isActive: true, name: true, description: true, images: true, thumbnail: true, tags: true, basePrice: true, salePrice: true,
+        variations: { select: { sku: true, name: true, retailPrice: true, salePrice: true, isActive: true, attributes: true } },
+      },
+    });
+    const held = full.filter((p) => p.variations.some((v) => markOf(v.attributes).hold === 'MISSING' && markOf(v.attributes).holdStamp === stateStamp(p, v)));
+    return new Set(held.map((p) => p.id));
+  }
+
+  /** Một lô trong một giao dịch; bị Postgres chọn làm nạn nhân khoá chéo thì lô đã rút hết nên chạy lại nguyên lô. */
+  private async batch<T>(job: (tx: Tx) => Promise<T>): Promise<T> {
+    for (let tries = 1; ; tries += 1) {
+      try {
+        return await this.prisma.$transaction(job, TX);
+      } catch (err) {
+        if (tries >= BATCH_TRIES || !isDeadlock(err)) throw err;
+      }
+    }
+  }
+
+  /** Nhật ký ghi cùng giao dịch với lô: lượt dừng giữa chừng vẫn đủ dấu vết phần đã ghi. */
+  private async audit(tx: Tx, actorId: string, action: string, editId: string, productIds: readonly string[], payload: Record<string, string | number>): Promise<void> {
+    if (productIds.length === 0) return;
+    await tx.adminAuditLog.create({ data: { actorId, action, targetType: 'PRODUCT', targetIds: [...new Set(productIds)], payload: { ...payload, editId, lines: productIds.length } } });
+  }
+
+  private async close(id: string): Promise<void> {
+    await this.prisma.productListEdit.update({ where: { id }, data: { finishedAt: new Date() } });
+  }
+
+  private invalidate(): void {
     this.catalog.invalidateCategoryCache();
     this.home.invalidateStatic();
-    const targetIds = [...new Set(productIds)];
-    await this.prisma.$transaction([
-      this.prisma.productListEdit.update({ where: { id: runId }, data }),
-      this.prisma.adminAuditLog.create({ data: { actorId: adminId, action, targetType: 'PRODUCT', targetIds, payload: { ...payload, editId: runId, lines: productIds.length } } }),
-    ]);
   }
 }

@@ -1,7 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { FLOWER_OCCASIONS } from '@tubutree/shared-types';
 import { useConfirm } from '@/components/admin/confirm-dialog';
 import { BTN_PRIMARY, BTN_SECONDARY, BTN_XS_DANGER, BTN_XS_SECONDARY, chipClass, FIELD_CLASS, Notice, ToneBadge } from '@/components/admin/ui';
@@ -88,13 +88,15 @@ function RunLines({ id }: { id: string }) {
 
 function RunItem({ run, busy, onUndo }: { run: ListEditRun; busy: boolean; onUndo: () => void }) {
   const [open, setOpen] = useState(false);
+  const stopped = !run.finishedAt || run.applied + run.conflicts < run.planned;
   return (
     <li className="space-y-1 py-2 text-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0">
           <p className="flex flex-wrap items-center gap-2 font-medium text-stone-900">
             {kindLabel(run.kind)}
-            {run.undoneAt ? <ToneBadge tone="neutral">Đã hoàn tác</ToneBadge> : !run.finishedAt && <ToneBadge tone="warning">Chưa xong</ToneBadge>}
+            {run.undoneAt ? <ToneBadge tone="neutral">Đã hoàn tác</ToneBadge> : stopped && <ToneBadge tone="warning">Chưa xong</ToneBadge>}
+            {run.undoSkipped > 0 && <ToneBadge tone="warning">Hoàn tác còn {num(run.undoSkipped)} dòng</ToneBadge>}
           </p>
           <p className="text-xs text-stone-600">
             {formatDateTime(run.createdAt)} · {run.actorName ?? 'Quản trị viên'} · đã sửa {num(run.applied)}/{num(run.planned)} dòng
@@ -106,7 +108,7 @@ function RunItem({ run, busy, onUndo }: { run: ListEditRun; busy: boolean; onUnd
           </button>
           {!run.undoneAt && run.applied > 0 && (
             <button type="button" disabled={busy} onClick={onUndo} className={BTN_XS_DANGER}>
-              Hoàn tác
+              {run.undoSkipped > 0 ? 'Hoàn tác tiếp' : 'Hoàn tác'}
             </button>
           )}
         </div>
@@ -122,6 +124,7 @@ function RunItem({ run, busy, onUndo }: { run: ListEditRun; busy: boolean; onUnd
  */
 export function CatalogListEdit() {
   const { confirm, dialog } = useConfirm();
+  const client = useQueryClient();
   const [open, setOpen] = useState(false);
   const [kind, setKind] = useState<ListEditKind>('OCCASION_ADD');
   const [text, setText] = useState('');
@@ -202,7 +205,7 @@ export function CatalogListEdit() {
   const doUndo = async (r: ListEditRun) => {
     const ok = await confirm({
       title: 'Hoàn tác cả lượt',
-      message: `Trả ${num(r.applied)} dòng "${kindLabel(r.kind)}" lúc ${formatDateTime(r.createdAt)} về giá trị cũ? Món đã được sửa tiếp sau đó thì giữ bản mới.`,
+      message: `Trả ${num(r.undoSkipped || r.applied)} dòng "${kindLabel(r.kind)}" lúc ${formatDateTime(r.createdAt)} về giá trị cũ? Món đã được sửa tiếp sau đó thì giữ bản mới.`,
       confirmLabel: 'Hoàn tác',
       cancelLabel: 'Thôi',
       tone: 'danger',
@@ -215,6 +218,7 @@ export function CatalogListEdit() {
         const res = await postListEditUndo(r.id);
         setMsg({ ok: true, text: `Đã hoàn tác ${num(res.undone)} dòng${res.skipped.length > 0 ? `, giữ nguyên ${num(res.skipped.length)} dòng` : ''}.`, issues: res.skipped });
         void runs.refetch();
+        void client.invalidateQueries({ queryKey: ['admin-list-edit-lines', r.id] });
       },
       writeError,
     );
