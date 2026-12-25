@@ -362,6 +362,42 @@ describe('/don/[code] "Mua lại đơn này" vào giỏ khách', () => {
     expect(r3.container.querySelector('[data-testid="guest-reorder"]')).toBeNull();
     expect(m.reorder).not.toHaveBeenCalled();
   });
+
+  const ADDRESS = { recipient: 'Nguyễn Văn An', phone: '0912345678', province: 'TP. Hồ Chí Minh', provinceCode: '84_VN79', ward: 'Phường Bến Thành', wardCode: '84_VN7901', street: '12 Lê Lợi' };
+  const DRAFT_KEY = 'tubu.guestCheckout.draft';
+  const tapReorder = async (reorder: unknown) => {
+    m.track.mockResolvedValue({ ...DELIVERED, quickReorder: true });
+    m.reorder.mockResolvedValue(reorder);
+    const r = await mount();
+    const btn = r.container.querySelector<HTMLButtonElement>('[data-testid="guest-reorder"]')!;
+    expect(btn.textContent).toBe('Đặt lại đơn này');
+    await act(async () => btn.click());
+    await flush(4);
+    expect(m.push).toHaveBeenCalledWith('/gio-hang');
+  };
+
+  it('cờ bật, máy chủ trả địa chỉ: điền nháp thanh toán của tab này, không ghi vào localStorage; giá đã mua đi theo lời báo', async () => {
+    await tapReorder({ lines: [{ ...REORDER.lines[0], paidPrice: 110_000 }], skipped: [], address: ADDRESS });
+    expect(JSON.parse(sessionStorage.getItem(DRAFT_KEY)!)).toEqual({
+      name: 'Nguyễn Văn An',
+      phone: '0912345678',
+      geo: { province: 'TP. Hồ Chí Minh', provinceCode: '84_VN79', ward: 'Phường Bến Thành', wardCode: '84_VN7901' },
+      street: '12 Lê Lợi',
+      note: '',
+    });
+    expect(JSON.stringify({ ...localStorage })).not.toContain('Lê Lợi');
+    expect(JSON.parse(sessionStorage.getItem(GUEST_REORDER_NOTE_KEY)!).paid).toEqual({ v1: 110_000 });
+  });
+
+  it('máy chủ không trả địa chỉ (máy khác) thì không có nháp; khách đang gõ dở thì không ghi đè', async () => {
+    await tapReorder(REORDER);
+    expect(sessionStorage.getItem(DRAFT_KEY)).toBeNull();
+    m.push.mockReset();
+    const typing = JSON.stringify({ name: 'Người khác', phone: '', geo: {}, street: '', note: '' });
+    sessionStorage.setItem(DRAFT_KEY, typing);
+    await tapReorder({ ...REORDER, address: ADDRESS });
+    expect(sessionStorage.getItem(DRAFT_KEY)).toBe(typing);
+  });
 });
 
 describe('giao hàng trên trang theo dõi: ngày dự kiến, vận đơn, đơn cùng lần đặt (tubu-w100)', () => {

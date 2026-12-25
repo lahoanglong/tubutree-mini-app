@@ -629,12 +629,12 @@ export default function CartPage() {
       <Shell>
         {guestCart.enabled ? (
           <>
-            {reorderNote && (
+            {reorderNote && reorderNote.skipped.length > 0 && (
               <div className="mb-3">
                 <GuestReorderNoteBox note={reorderNote} testId="guest-reorder-note" />
               </div>
             )}
-            <GuestCartView empty={<EmptyCart />} gridClassName={CART_GRID} />
+            <GuestCartView empty={<EmptyCart />} gridClassName={CART_GRID} paid={reorderNote?.paid} />
           </>
         ) : (
           <LoginRequired message="Đăng nhập để xem giỏ hàng của bạn." returnTo="/gio-hang" />

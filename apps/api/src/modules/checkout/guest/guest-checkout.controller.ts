@@ -125,8 +125,8 @@ export class GuestCheckoutController {
   @Throttle({ default: { ttl: 60_000, limit: 30 } })
   @Header('Cache-Control', 'no-store')
   @Get('orders/:code/reorder')
-  reorder(@Param('code') code: string, @Headers('x-order-key') key: string | undefined) {
-    return this.guest.reorderLines(codeOf(code), key);
+  reorder(@Param('code') code: string, @Headers('x-order-key') key: string | undefined, @Headers('x-guest-device') device: string | undefined) {
+    return this.guest.reorderLines(codeOf(code), key, device);
   }
 
   /** Khách mất đường dẫn theo dõi (đổi máy, xoá dữ liệu trình duyệt): tra bằng mã đơn + SĐT đặt hàng, sai thì cùng một 404. */

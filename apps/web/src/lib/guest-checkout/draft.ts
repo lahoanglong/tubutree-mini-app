@@ -1,3 +1,5 @@
+import type { GuestReorderAddressDTO } from '@tubutree/shared-types';
+
 /**
  * Nháp biểu mẫu nhận hàng của khách chưa đăng nhập (`/thanh-toan`): họ tên, SĐT, tỉnh/phường, số nhà, ghi chú. Khách quay về giỏ thêm món cho
  * đủ mốc miễn phí giao rồi trở lại thì không phải gõ lại. Giữ trong sessionStorage (chỉ tab này, mất khi đóng tab), không giữ cách trả tiền,
@@ -5,6 +7,8 @@
  */
 
 const DRAFT_KEY = 'tubu.guestCheckout.draft';
+/** Bản nháp đúng như lần "Đặt lại đơn này" gần nhất đã điền: nháp còn trùng bản này nghĩa là khách chưa sửa gì. */
+const PREFILL_KEY = 'tubu.guestCheckout.prefill';
 
 export interface GuestDraftGeo {
   province: string;
@@ -82,9 +86,33 @@ export function saveGuestDraft(d: GuestCheckoutDraft): void {
   }
 }
 
+/**
+ * "Đặt lại đơn này" trên máy đã đặt: điền biểu mẫu bằng địa chỉ của đơn đó. Nháp khách đã gõ hay đã sửa thì giữ nguyên; nháp do lần đặt lại trước
+ * điền mà chưa sửa thì thay (đơn này không kèm địa chỉ thì xoá), để hàng của đơn này không đi nhầm địa chỉ của đơn trước.
+ */
+export function prefillGuestDraft(a: GuestReorderAddressDTO | undefined): void {
+  const s = storage();
+  if (!s) return;
+  try {
+    const current = s.getItem(DRAFT_KEY);
+    if (current !== null && current !== s.getItem(PREFILL_KEY)) return;
+    clearGuestDraft();
+    if (!a) return;
+    const { province, provinceCode, ward, wardCode } = a;
+    saveGuestDraft({ name: a.recipient, phone: a.phone, geo: { province, provinceCode, ward, wardCode }, street: a.street, note: '' });
+    // Đọc rồi lưu lại qua đúng đường của biểu mẫu, để bản so sánh trùng với bản biểu mẫu tự lưu lúc mở.
+    saveGuestDraft(readGuestDraft());
+    const filled = s.getItem(DRAFT_KEY);
+    if (filled !== null) s.setItem(PREFILL_KEY, filled);
+  } catch {
+    /* bỏ qua */
+  }
+}
+
 export function clearGuestDraft(): void {
   try {
     storage()?.removeItem(DRAFT_KEY);
+    storage()?.removeItem(PREFILL_KEY);
   } catch {
     /* bỏ qua */
   }

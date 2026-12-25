@@ -4,7 +4,7 @@ import type { CodSwitchResultDTO, FlowerOrderInput, GiftTrialSummaryDTO, GuestOr
 import { apiFetch } from '../client-api';
 import { sendWithFirstTouch } from '../entry-source';
 import type { BankQrDTO, QuoteShipment } from '../shop-client';
-import { guestDeviceId } from './keys';
+import { existingGuestDeviceId, guestDeviceId } from './keys';
 
 /** Một dòng giỏ gửi lên máy chủ: giỏ của khách nằm trong trình duyệt nên mỗi lần báo giá và đặt đơn gửi lại đủ các dòng. */
 export interface GuestLineInput {
@@ -173,13 +173,18 @@ export const guestSwitchToCod = (code: string, key: string) =>
     headers: { 'x-order-key': key },
   });
 
-/** Món mua lại được của đơn đã giao/đã huỷ (đã bỏ quà 0đ, món ngừng bán và hết hàng; số lượng kẹp theo tồn). */
-export const guestReorder = (code: string, key: string) =>
-  apiFetch<GuestReorderDTO>(`/checkout/guest/orders/${encodeURIComponent(code)}/reorder`, {
+/**
+ * Món mua lại được của đơn đã giao/đã huỷ (đã bỏ quà 0đ, món ngừng bán và hết hàng; số lượng kẹp theo tồn). Kèm mã thiết bị đã có để máy chủ biết
+ * đây là máy đã đặt đơn (chỉ máy đó nhận lại địa chỉ); trình duyệt chưa có mã thì không tạo.
+ */
+export const guestReorder = (code: string, key: string) => {
+  const device = existingGuestDeviceId();
+  return apiFetch<GuestReorderDTO>(`/checkout/guest/orders/${encodeURIComponent(code)}/reorder`, {
     auth: false,
     cache: 'no-store',
-    headers: { 'x-order-key': key },
+    headers: { 'x-order-key': key, ...(device ? { 'x-guest-device': device } : {}) },
   });
+};
 
 /** Đánh giá một món của đơn đã giao bằng khoá theo dõi. Món đã có đánh giá: máy chủ không sửa, trả `already: true`. */
 export const guestReviewOrderItem = (code: string, key: string, body: { slug: string; rating: number; comment?: string; images?: string[] }) =>

@@ -212,6 +212,16 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Dòng nhắc ẩn, Quà khách mới hiện lại như trước. Giỏ trong trình duyệt của khách giữ nguyên.',
   },
   {
+    key: 'web.guest_reorder_enabled',
+    group: 'checkout',
+    label: 'Đặt lại đơn cũ cho khách chưa đăng nhập, điền sẵn địa chỉ',
+    description:
+      'Trang theo dõi đơn đặt không đăng nhập (/don), đơn đã giao hay đã huỷ: nút "Mua lại đơn này" đổi tên thành "Đặt lại đơn này", giỏ ghi món nào đổi giá so với lần trước, và biểu mẫu đặt hàng điền sẵn tên, số điện thoại, địa chỉ khi khách mở trên đúng trình duyệt đã đặt đơn. Người nhận đường dẫn từ khách không thấy các thông tin này. Cần bật cùng "Giỏ hàng cho khách chưa đăng nhập trên web". Mini App không đổi.',
+    fallback: false,
+    onWarning: 'Ai dùng chung trình duyệt với khách và mở được trang đơn sẽ thấy địa chỉ của đơn đó ở biểu mẫu đặt hàng sau khi bấm "Đặt lại đơn này".',
+    offWarning: 'Nút trở lại tên "Mua lại đơn này": vẫn thêm món vào giỏ nhưng không báo đổi giá và không điền sẵn địa chỉ.',
+  },
+  {
     key: 'web.guest_checkout_enabled',
     group: 'checkout',
     label: 'Cho khách chưa đăng nhập đặt hàng bằng số điện thoại trên web',

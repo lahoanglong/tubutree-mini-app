@@ -57,6 +57,22 @@ describe('addReorderLines', () => {
   });
 });
 
+describe('đơn giá lần trước (cờ web.guest_reorder_enabled)', () => {
+  it('món vào giỏ mang theo giá đã trả, kể cả khi không có món nào bị bỏ; ghi rồi đọc lại giữ nguyên', () => {
+    const note = { skipped: [], paid: { v1: 110_000 } };
+    expect(addReorderLines(dto([{ ...line('v1', 1, 5), paidPrice: 110_000 }, line('v2', 1, 5)]))).toEqual({ kind: 'added', note });
+    saveGuestReorderNote(note, 1_000);
+    expect(takeGuestReorderNote(2_000)).toEqual(note);
+  });
+
+  it('giá hỏng trong bộ nhớ bị bỏ, không còn gì để báo thì null', () => {
+    for (const paid of [{ v1: '110000', v2: -1, v3: null }, [110_000], 'x', null]) {
+      sessionStorage.setItem(GUEST_REORDER_NOTE_KEY, JSON.stringify({ skipped: [], paid, at: 1_000 }));
+      expect(takeGuestReorderNote(2_000), JSON.stringify(paid)).toBeNull();
+    }
+  });
+});
+
 describe('lời báo mua lại (sessionStorage)', () => {
   it('ghi rồi đọc đúng một lần', () => {
     saveGuestReorderNote({ skipped: [{ name: 'Xà phòng', reason: 'OUT_OF_STOCK' }] }, 1_000);

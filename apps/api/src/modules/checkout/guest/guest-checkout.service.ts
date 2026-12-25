@@ -16,14 +16,15 @@ import { CheckoutService, type GuestCheckoutContext } from '../checkout.service'
 import type { PlaceOrderDto, QuoteDto } from '../dto/checkout.dto';
 import { flowerMatchesPlaced } from '../flower-checkout';
 import { MAX_ITEM_QUANTITY } from '../../cart/dto/cart.dto';
-import { GUEST_ORDER_CLAIMED, type CodSwitchResultDTO, type GuestOrderBlockReason, type GuestOrderLookupDTO, type GuestOrderTrackDTO, type GuestReorderDTO } from '@tubutree/shared-types';
+import { GUEST_ORDER_CLAIMED, type CodSwitchResultDTO, type GuestOrderBlockReason, type GuestOrderLookupDTO, type GuestOrderTrackDTO, type GuestReorderAddressDTO, type GuestReorderDTO } from '@tubutree/shared-types';
 import { OrderCodSwitchService } from '../../orders/order-cod-switch.service';
 import { MssOrderEventRecorder } from '../../integrations/mss/mss-order-event.recorder';
 import { guestTrackExtras } from './guest-track-extras';
 import { zoneHcmHintOf } from '../zone-delivery-rules';
 import { orderZaloFriendCard } from '../../integrations/mss/order-zalo-friend-card';
 import { codSwitchEligible } from '../../orders/cod-switch';
-import type { GuestAddressDto, GuestLineDto, GuestLookupDto, GuestPlaceOrderDto, GuestQuoteDto } from './dto/guest-checkout.dto';
+import { guestZaloId } from '../../auth/device-id';
+import { GUEST_DEVICE_RE, type GuestAddressDto, type GuestLineDto, type GuestLookupDto, type GuestPlaceOrderDto, type GuestQuoteDto } from './dto/guest-checkout.dto';
 import { isLiveGuestOwner, signGuestLookupKey, verifyGuestLookupKey } from './guest-track-link';
 import { GUEST_ORDER_BLOCKED_EVENT, GUEST_ORDER_PLACED_EVENT } from './guest-order-block-stats';
 import { guestOrderReviews } from './guest-order-reviews';
@@ -37,6 +38,7 @@ import {
   GUEST_PHONE_WINDOW_CAP,
   GUEST_PHONE_WINDOW_DAYS,
   GUEST_TRACK_TTL_DAYS,
+  WEB_GUEST_REORDER_ENABLED_KEY,
   guestCodOverMaxMessage,
   readGuestCheckoutSettings,
   type GuestCheckoutSettings,
@@ -486,7 +488,7 @@ export class GuestCheckoutService {
 
   private async viewOf({ order, statusTimes, closedAt }: Awaited<ReturnType<GuestCheckoutService['trackable']>>): Promise<GuestOrderTrackDTO> {
     const address = (order.shippingAddress ?? {}) as { ward?: unknown; province?: unknown };
-    const [items, siblings, codSwitchable, zaloFriendCard, reviews] = await Promise.all([
+    const [items, siblings, codSwitchable, zaloFriendCard, reviews, quickReorder] = await Promise.all([
       this.prisma.orderItem.findMany({ where: { orderId: order.id }, orderBy: { id: 'asc' } }),
       order.checkoutGroup
         ? this.prisma.order.findMany({
@@ -498,6 +500,7 @@ export class GuestCheckoutService {
       readGuestCheckoutSettings(this.config).then((settings) => codSwitchEligible(this.prisma, order, settings.codMax)),
       orderZaloFriendCard(this.prisma, this.mssEvents?.gate(), order, 'order'),
       guestOrderReviews(this.prisma, this.config, order),
+      this.quickReorderOn(),
     ]);
     return {
       code: order.code,
@@ -530,6 +533,7 @@ export class GuestCheckoutService {
       zaloFriendCard,
       ...guestTrackExtras(order, items),
       ...(reviews ? { reviews } : {}),
+      ...(quickReorder ? { quickReorder: true as const } : {}),
     };
   }
 
@@ -591,7 +595,7 @@ export class GuestCheckoutService {
    * "Mua lại đơn này" ở trang theo dõi: món của đơn đã giao hay đã huỷ còn mua được, để trình duyệt thêm vào giỏ khách. Cùng luật với Mua lại của
    * khách đăng nhập (OrdersService.repurchase): bỏ quà 0đ, món ngừng bán/chưa duyệt, món hết hàng; số lượng kẹp theo tồn kho lúc hỏi. Không ghi gì.
    */
-  async reorderLines(code: string, key: string | undefined): Promise<GuestReorderDTO> {
+  async reorderLines(code: string, key: string | undefined, deviceId?: string): Promise<GuestReorderDTO> {
     const { order } = await this.orderByKey(code, key);
     if (order.status !== 'DELIVERED' && order.status !== 'CANCELLED') {
       throw new ConflictException('Đơn còn đang xử lý, bạn mua lại sau khi đơn xong nhé.');
@@ -599,14 +603,15 @@ export class GuestCheckoutService {
     const items = await this.prisma.orderItem.findMany({
       where: { orderId: order.id, isGift: false },
       orderBy: { id: 'asc' },
-      select: { variationId: true, productName: true, variationName: true, quantity: true },
+      select: { variationId: true, productName: true, variationName: true, quantity: true, unitPrice: true },
     });
+    const quick = await this.quickReorderOn();
     const variations = await this.prisma.variation.findMany({
       where: { id: { in: [...new Set(items.map((i) => i.variationId))] } },
       select: { id: true, stock: true, isActive: true, product: { select: { slug: true, isActive: true, approvalStatus: true } } },
     });
     const byId = new Map(variations.map((v) => [v.id, v]));
-    const wanted = new Map<string, { quantity: number; productName: string; variationName: string | null }>();
+    const wanted = new Map<string, { quantity: number; paidPrice: number; productName: string; variationName: string | null }>();
     const skipped: GuestReorderDTO['skipped'] = [];
     for (const it of items) {
       const v = byId.get(it.variationId);
@@ -619,15 +624,54 @@ export class GuestCheckoutService {
         continue;
       }
       const prev = wanted.get(v.id);
-      wanted.set(v.id, { quantity: (prev?.quantity ?? 0) + it.quantity, productName: it.productName, variationName: it.variationName || null });
+      wanted.set(v.id, {
+        quantity: (prev?.quantity ?? 0) + it.quantity,
+        paidPrice: Math.max(prev?.paidPrice ?? 0, it.unitPrice),
+        productName: it.productName,
+        variationName: it.variationName || null,
+      });
     }
     const lines: GuestReorderDTO['lines'] = [];
     for (const [variationId, w] of wanted) {
       const v = byId.get(variationId)!;
       const maxQty = Math.min(MAX_ITEM_QUANTITY, v.stock);
-      lines.push({ variationId, slug: v.product.slug, quantity: Math.min(w.quantity, maxQty), maxQty, productName: w.productName, variationName: w.variationName });
+      lines.push({
+        variationId,
+        slug: v.product.slug,
+        quantity: Math.min(w.quantity, maxQty),
+        maxQty,
+        productName: w.productName,
+        variationName: w.variationName,
+        ...(quick ? { paidPrice: w.paidPrice } : {}),
+      });
     }
-    return { lines, skipped };
+    const address = quick ? await this.addressForOrderingDevice(order, deviceId) : null;
+    return { lines, skipped, ...(address ? { address } : {}) };
+  }
+
+  private async quickReorderOn(): Promise<boolean> {
+    return (await this.config.get<unknown>(WEB_GUEST_REORDER_ENABLED_KEY, false)) === true;
+  }
+
+  /**
+   * Địa chỉ của đơn cho đúng máy đã đặt: mã thiết bị gửi lên phải là mã của dòng khách vãng lai đang giữ đơn. Khoá đơn không đủ, vì khoá nằm trong
+   * đường dẫn khách hay chuyển cho người khác. Đơn đã về tài khoản thì chủ đơn không còn là dòng khách đó nên máy cũ cũng thôi nhận.
+   */
+  private async addressForOrderingDevice(order: { userId: string; shippingAddress: Prisma.JsonValue }, deviceId: string | undefined): Promise<GuestReorderAddressDTO | null> {
+    if (!deviceId || !GUEST_DEVICE_RE.test(deviceId)) return null;
+    const owner = await this.prisma.user.findUnique({ where: { id: order.userId }, select: { zaloId: true } });
+    if (!owner?.zaloId || !safeEqualStrings(owner.zaloId, guestZaloId(deviceId))) return null;
+    const a = (order.shippingAddress ?? {}) as Record<string, unknown>;
+    const text = (k: string) => (typeof a[k] === 'string' ? (a[k] as string) : '');
+    return {
+      recipient: text('recipient'),
+      phone: text('phone'),
+      province: text('province'),
+      provinceCode: text('provinceCode'),
+      ward: text('ward'),
+      wardCode: text('wardCode'),
+      street: text('street'),
+    };
   }
 
   /** Đưa đơn vãng lai của trình duyệt này về tài khoản Zalo đang đăng nhập (chạy được cả khi cờ đã tắt, cho đơn đã đặt). */

@@ -125,6 +125,25 @@ afterEach(() => {
   mounted = [];
 });
 
+describe('/thanh-toan chưa đăng nhập — biểu mẫu đã điền sẵn', () => {
+  it('bấm Đặt hàng ngay khi vừa mở: chờ đủ 3 giây máy chủ đòi rồi mới gửi, đúng một đơn', async () => {
+    const geo = { province: 'Hà Nội', provinceCode: '84_VN01', ward: 'Cầu Giấy', wardCode: '84_VN01_001' };
+    sessionStorage.setItem('tubu.guestCheckout.draft', JSON.stringify({ name: 'Lan', phone: '0912345678', geo, street: '12 Ngõ 5', note: '' }));
+    const r = await mount();
+    await new Promise((res) => setTimeout(res, 700));
+    await flush(6);
+    const btn = r.container.ownerDocument.querySelector<HTMLButtonElement>('[data-testid="guest-place-order"]')!;
+    click(btn);
+    await flush(6);
+    expect(m.place).not.toHaveBeenCalled();
+    click(btn);
+    await vi.waitFor(() => expect(m.place).toHaveBeenCalled(), { timeout: 4_000 });
+    await flush(4);
+    expect(m.place).toHaveBeenCalledTimes(1);
+    expect((m.place.mock.calls[0]![0] as { fillMs: number }).fillMs).toBeGreaterThanOrEqual(3_000);
+  }, 10_000);
+});
+
 describe('/thanh-toan chưa đăng nhập — ô nhận hành trình đơn qua Zalo (PO A2)', () => {
   it('R62b B3: InitiateCheckout của Meta chờ báo giá và gửi tổng thật, đúng một lần, không gửi giá trị 0', async () => {
     const r = await mount();
