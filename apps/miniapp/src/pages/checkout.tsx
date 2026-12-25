@@ -55,6 +55,7 @@ import { couponAutoCopy, couponHintText } from '@tubutree/app-core/coupon-use';
 import { couponAutoLabel } from '@tubutree/app-core/coupon-auto';
 import { couponNoticeText } from '@tubutree/app-core/coupon-min-order';
 import { CouponRemovedNotice } from '../components/checkout/coupon-removed-notice';
+import { useOnFlashEnd } from '../hooks/use-flash-expiry';
 import { useRemovedCoupon } from '../hooks/use-removed-coupon';
 import { pointsOfferText } from '@tubutree/app-core/points-offer';
 import { ReferralCodeBox, effectiveReferralCode } from '../components/checkout/referral-code-box';
@@ -730,6 +731,16 @@ export default function CheckoutPage() {
   });
   // Đang xin SĐT hoặc đang gửi đơn (kể cả đơn gửi lại bằng "Kiểm tra lại", không qua `submitting`): không đổi mã giữa chừng.
   const orderBusy = order.isPending || submitting;
+
+  // Giờ vàng của món trong đơn hết khi khách còn ở màn này: lấy giá mới rồi báo tổng mới. Đang gửi đơn hoặc chưa rõ đơn trước đã tạo thì để yên: bấm lại phải
+  // gửi đúng body, đúng khoá cũ, và máy chủ vẫn chặn bằng tổng khách đã thấy.
+  const flashEnds = checkoutItems.filter((it) => it.isFlash).map((it) => ({ endAt: it.flashEndAt ?? undefined }));
+  useOnFlashEnd(flashEnds, () => {
+    if (orderBusy || unknownAttempt.current) return;
+    setPriceAcceptedAt(Date.now());
+    void queryClient.invalidateQueries({ queryKey: ['cart'] });
+    void queryClient.invalidateQueries({ queryKey: ['quote'] });
+  });
 
   // Sửa nhanh dòng hết hàng/vượt tồn ngay tại màn: khách không rời trang nên các ô đã nhập còn nguyên. Đổi dòng là đổi lựa chọn
   // của khách, nên một lần đặt đang đóng băng (chưa rõ kết quả) không được phát lại nữa.

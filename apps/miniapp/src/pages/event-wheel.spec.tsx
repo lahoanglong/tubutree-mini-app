@@ -499,6 +499,34 @@ describe('Trang quay quà (Mini App): hiệu ứng, mở quà, chia sẻ Zalo', 
   });
 });
 
+describe('Vòng quay hết giờ khi trang đang mở (Mini App)', () => {
+  const END = '2026-12-31T16:59:00.000Z';
+  const at = (open: boolean) => {
+    const s = state();
+    return { ...s, event: { ...s.event, endsAt: END, open }, welcomeText: '' };
+  };
+
+  it('còn lượt mà sự kiện vừa đóng: trang tự hỏi lại máy chủ, tắt nút quay và nói đã kết thúc', async () => {
+    vi.useFakeTimers({ now: new Date('2026-12-31T16:58:00Z') });
+    const now = () => at(Date.now() < Date.parse(END));
+    m.post.mockImplementation(async () => now());
+    m.get.mockImplementation(async () => now());
+    render(<EventWheelPage path="/su-kien/christmas-2026" />);
+    await act(async () => void (await vi.advanceTimersByTimeAsync(10)));
+    expect(screen.getByRole('button', { name: 'QUAY NGAY. Còn 3 lượt' })).toBeEnabled();
+    await act(async () => void (await vi.advanceTimersByTimeAsync(61_000)));
+    expect(screen.queryByRole('button', { name: 'QUAY NGAY. Còn 3 lượt' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Xem sản phẩm' })).toBeEnabled();
+  });
+
+  it('không còn sự kiện nào: ngoài Thử lại còn có đường sang sản phẩm', async () => {
+    m.get.mockImplementation(async (url: string) => (url === '/event-wheel/active' ? { slug: null } : { gifts: [] }));
+    render(<EventWheelPage path="/quay-qua" />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Xem sản phẩm' }));
+    expect(m.navigate).toHaveBeenCalledWith('/browse');
+  });
+});
+
 describe('Vòng quay đóng mà khách còn quà (Mini App)', () => {
   const NONE = 'Hiện chưa có sự kiện quay quà nào.';
   const GIFTS = '/event-wheel/gifts';

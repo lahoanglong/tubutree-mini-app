@@ -47,6 +47,31 @@ export function wheelEnded(ev: Pick<WheelEventFacts, 'endsAt'>, nowMs: number): 
   return nowMs >= Date.parse(ev.endsAt);
 }
 
+type WheelClock = Pick<WheelState['event'], 'open' | 'startsAt' | 'endsAt'>;
+
+/**
+ * Sự kiện đã đóng theo máy chủ (`open`), không phải chưa tới giờ mở. So cả `startsAt` vì điện thoại chạy chậm vài phút vẫn thấy mình ở trước giờ
+ * kết thúc trong khi máy chủ đã đóng.
+ */
+export function wheelOver(ev: WheelClock, nowMs: number): boolean {
+  return !ev.open && (wheelEnded(ev, nowMs) || (!!ev.startsAt && nowMs >= Date.parse(ev.startsAt)));
+}
+
+/** setTimeout lớn hơn 2^31-1 ms chạy ngay. */
+const MAX_DELAY = 2_147_483_647;
+const RECHECK_MS = 60_000;
+
+/**
+ * Bao lâu nữa thì hỏi lại máy chủ xem sự kiện còn mở không; null khi đã đóng. Trang không tự đóng theo đồng hồ điện thoại (máy chạy nhanh thì khách mất
+ * lượt oan): tới giờ kết thúc thì hỏi, máy chủ nói còn mở thì hỏi lại mỗi phút.
+ */
+export function wheelRecheckDelay(ev: WheelClock, nowMs: number): number | null {
+  if (!ev.open) return null;
+  const left = Date.parse(ev.endsAt) - nowMs;
+  if (!Number.isFinite(left)) return null;
+  return left > 0 ? Math.min(left + 50, MAX_DELAY) : RECHECK_MS;
+}
+
 const TOKEN = /^[a-z0-9][a-z0-9_-]{0,39}$/;
 const REF = /^[A-Za-z0-9_-]{1,64}$/;
 const token = (raw: string | null) => {

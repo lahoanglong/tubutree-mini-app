@@ -44,6 +44,7 @@ import { trackReminderOrder } from '@/lib/guest-cart/reminder';
 import { clearGuestCart } from '@/lib/guest-cart/store';
 import { useGuestCartLines } from '@/lib/guest-cart/use-guest-cart';
 import { guestCartView } from '@/lib/guest-cart/view';
+import { useOnFlashEnd } from '@/lib/use-flash-expiry';
 import { useRunningFlash } from '@/lib/use-flash-sales';
 import { getStorefrontContext, guestReferralFields } from '@/lib/storefront-context';
 import { guestEarlyQuote, guestPlaceOrder, guestQuote, type GuestAddressInput, type GuestAreaInput, type GuestCartQuote, type GuestLineInput, type GuestPlaceBody } from '@/lib/guest-checkout/api';
@@ -349,6 +350,15 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
         void quoteQ.refetch();
       }
     },
+  });
+
+  // Giờ vàng của món trong giỏ hết khi khách còn ở màn này: hỏi lại báo giá. Đang gửi đơn hoặc chưa rõ đơn trước đã tạo thì để yên: tổng mới làm thân đơn
+  // đổi, bấm lại sẽ thành đơn thứ hai.
+  const flashInCart = flash.filter((f) => lines.some((l) => l.variationId === f.variationId));
+  useOnFlashEnd(flashInCart, () => {
+    if (place.isPending || place.isSuccess || unknownChoice.current !== null) return;
+    void qc.invalidateQueries({ queryKey: ['guest-quote'] });
+    void qc.invalidateQueries({ queryKey: ['guest-early-quote'] });
   });
 
   // Bấm Đặt hàng còn thiếu ô: con trỏ vào ô lỗi đầu tiên theo thứ tự trên màn và cuộn ô đó ra giữa màn, để thanh Đặt hàng dính đáy

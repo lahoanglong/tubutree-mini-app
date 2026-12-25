@@ -7,6 +7,7 @@ import type { BannerSlide } from '../components/ui/banner-carousel';
 import { fetchHomeCampaigns } from '../services/campaign-api';
 import { coreHttp } from '../services/core-http';
 import { serverNow } from '../utils/server-clock';
+import { useFlashListExpiry } from './use-flash-expiry';
 
 /**
  * Slide banner của một vị trí theo loại khách. Lỗi tải là "không có banner": khối ẩn hẳn, không báo lỗi cho thứ khách không cần.
@@ -19,6 +20,8 @@ export function useCampaignSlides(placement: CampaignPlacement, kind: HomeKindSt
     staleTime: 60_000,
     retry: false,
   });
-  const slides = useMemo(() => campaignSlides(q.data, { kind, platform: 'mini', now: serverNow() }), [q.data, kind]);
+  // Banner hết hạn khi màn đang mở: `expired` đổi thì lọc lại ngay, không chờ lần tải sau.
+  const expired = useFlashListExpiry(q.data ?? []);
+  const slides = useMemo(() => campaignSlides(q.data, { kind, platform: 'mini', now: serverNow() }), [q.data, kind, expired]);
   return { slides, loading: q.isLoading, loaded: q.isSuccess };
 }

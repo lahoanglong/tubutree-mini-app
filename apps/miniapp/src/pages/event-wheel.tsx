@@ -12,6 +12,7 @@ import { coreHttp } from '../services/core-http';
 import { isAllowedExternalUrl, openExternal, shareWebLink } from '../services/zmp-bridge';
 import { useAuthStore } from '../store/auth';
 import { haptic } from '../utils/haptic';
+import { serverNow } from '../utils/server-clock';
 import { sfx, useSfxMuted } from '../utils/sfx';
 import { GiftBag } from '../components/event-wheel/gift-bag';
 import { WinArt } from '../components/event-wheel/win-art';
@@ -184,6 +185,28 @@ export default function EventWheelPage({ path, search }: { path: string; search?
     return () => clearInterval(t);
   }, [waiting]);
 
+  // Sự kiện hết giờ khi màn đang mở: hỏi lại máy chủ để thôi mời quay. Đang quay thì chờ, kết quả lượt quay mang trạng thái mới.
+  const [recheck, setRecheck] = useState(0);
+  useEffect(() => {
+    const wait = st ? W.wheelRecheckDelay(st.event, serverNow()) : null;
+    if (!st || wait === null) return;
+    let alive = true;
+    const again = () => alive && setRecheck((n) => n + 1);
+    const t = setTimeout(() => {
+      if (spinning.current || working.current) return again();
+      coreHttp.get<WheelState>(`/event-wheel/${at(st.event.slug)}`).then((next) => {
+        if (!alive) return;
+        if (spinning.current || working.current) return again();
+        loadedAt.current = Date.now();
+        setSt(next);
+      }, again);
+    }, wait);
+    return () => {
+      alive = false;
+      clearTimeout(t);
+    };
+  }, [st, recheck]);
+
   if (phase !== 'authenticated' || !st?.me) {
     return (
       <Page style={canvas}>
@@ -196,9 +219,14 @@ export default function EventWheelPage({ path, search }: { path: string; search?
           <div className="text-center" style={card}>
             <p role="status" style={h2}>{error || 'Đang mở vòng quay…'}</p>
             {error && (
-              <Button variant="secondary" style={top3} onPress={() => setAttempt((n) => n + 1)}>
-                {W.wheelCopy.retry}
-              </Button>
+              <div className="flex items-center justify-center gap-3" style={top3}>
+                <Button variant="secondary" onPress={() => setAttempt((n) => n + 1)}>
+                  {W.wheelCopy.retry}
+                </Button>
+                <Button variant="secondary" onPress={() => navigate(GO.products)}>
+                  {W.wheelCopy.viewProducts}
+                </Button>
+              </div>
             )}
           </div>
         )}
@@ -208,7 +236,7 @@ export default function EventWheelPage({ path, search }: { path: string; search?
 
   const { me, prizes, event } = st;
   const theme = FX.wheelTheme(event.themeKey);
-  const ended = !event.open && W.wheelEnded(event, Date.now());
+  const ended = W.wheelOver(event, serverNow());
   const moreMissions = questsMore || me.groups.some((g) => g.items.some((m) => m.kind !== 'done'));
   const outOfTurns = event.open && !me.needsPhone && !me.needsZalo && me.tickets < 1 && !moreMissions;
   const done = (out: WheelOutcome) => {

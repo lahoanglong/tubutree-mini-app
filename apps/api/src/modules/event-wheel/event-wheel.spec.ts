@@ -98,6 +98,27 @@ describe('cờ và nhiệm vụ', () => {
     expect(prisma.seasonalEvent.findUnique).not.toHaveBeenCalled();
   });
 
+  it('bản lưu 30 giây không sống qua giờ kết thúc: vừa hết giờ thì /active trả null, bản xem chung báo đã đóng', async () => {
+    const endsAt = new Date('2026-12-31T16:59:00Z');
+    jest.useFakeTimers({ now: endsAt.getTime() - 10_000, doNotFake: ['nextTick', 'setImmediate'] });
+    try {
+      const timed = { ...event, startsAt: new Date('2026-12-20T00:00:00Z'), endsAt };
+      const { svc } = make(true, {
+        seasonalEvent: {
+          findUnique: jest.fn().mockResolvedValue(timed),
+          findFirst: jest.fn().mockImplementation(async () => (Date.now() < endsAt.getTime() ? { slug: timed.slug, endsAt } : null)),
+        },
+      });
+      await expect(svc.active()).resolves.toEqual({ slug: timed.slug, endsAt: endsAt.toISOString() });
+      expect((await svc.view(timed.slug, null)).event.open).toBe(true);
+      jest.setSystemTime(endsAt.getTime() + 1_000);
+      await expect(svc.active()).resolves.toEqual({ slug: null });
+      expect((await svc.view(timed.slug, null)).event.open).toBe(false);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it('sự kiện chưa bật (nháp) không lộ ra ngoài', async () => {
     const { svc } = make(true, { seasonalEvent: { findUnique: jest.fn().mockResolvedValue({ ...event, isActive: false }) } });
     await expect(svc.view(event.slug, null)).rejects.toThrow('Sự kiện chưa mở');

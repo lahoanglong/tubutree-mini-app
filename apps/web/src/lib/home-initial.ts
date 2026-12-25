@@ -73,8 +73,9 @@ export async function loadHomeInitial(): Promise<HomeInitial> {
   const liveFlash = flash?.filter((it) => new Date(it.endAt).getTime() > Date.now());
   const liveCampaigns = campaigns?.filter((c) => new Date(c.endAt).getTime() > Date.now());
   const liveCombos = combos?.filter((b) => new Date(b.endAt).getTime() > Date.now());
+  const wheelOpen = Boolean(wheel?.slug) && !(wheel?.endsAt && Date.parse(wheel.endsAt) <= Date.now());
   return {
-    bestSellers, suggestSeed, categories, brands, brandRails, wheelOpen: Boolean(wheel?.slug), publicConfig, flash: liveFlash, flashUpcomingCount: flashUpcoming?.length,
+    bestSellers, suggestSeed, categories, brands, brandRails, wheelOpen, wheelEndsAt: wheelOpen ? wheel?.endsAt : undefined, publicConfig, flash: liveFlash, flashUpcomingCount: flashUpcoming?.length,
     campaigns: liveCampaigns, combos: liveCombos, combosAt: liveCombos ? combosAt : undefined,
   };
 }

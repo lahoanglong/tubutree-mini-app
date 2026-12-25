@@ -21,6 +21,7 @@ import {
   type WheelState,
 } from '@tubutree/app-core/api/event-wheel';
 import { errorStatus } from '@tubutree/app-core/api/error-status';
+import { serverNow } from '@tubutree/app-core/server-clock';
 import * as W from '@tubutree/app-core/commerce/event-wheel';
 import { isWheelEntrySource } from '@tubutree/app-core/commerce/wheel-entry';
 import * as FX from '@tubutree/app-core/commerce/wheel-fx';
@@ -263,13 +264,36 @@ export function EventWheelView({ slug: named, initial = null, entry }: { slug?: 
     return () => clearInterval(t);
   }, [waiting]);
 
+  // Sự kiện hết giờ khi trang đang mở: hỏi lại máy chủ để thôi mời quay, mời đăng nhập. Đang quay thì chờ, kết quả lượt quay mang trạng thái mới.
+  const [recheck, setRecheck] = useState(0);
+  useEffect(() => {
+    const wait = st ? W.wheelRecheckDelay(st.event, serverNow()) : null;
+    if (!st || wait === null) return;
+    let alive = true;
+    const again = () => alive && setRecheck((n) => n + 1);
+    const t = setTimeout(() => {
+      if (spinning.current || working.current) return again();
+      fetchWheel(coreHttp, st.event.slug).then((next) => {
+        if (!alive) return;
+        if (spinning.current || working.current) return again();
+        loadedAt.current = Date.now();
+        setSt(next);
+      }, again);
+    }, wait);
+    return () => {
+      alive = false;
+      clearTimeout(t);
+    };
+  }, [st, recheck]);
+
   const header = <PageHeader title="Quay quà" parentHref="/" />;
   const returnTo = named ? `/su-kien/${named}` : '/quay-qua';
   const loginTo = loginHref(`${returnTo}${entryQuery(entry)}`);
   const guest = phase === 'guest';
   /** Có bản chung của vòng quay nhưng chưa có phần của khách (đang khôi phục phiên hoặc đang vào sự kiện). */
   const opening = !guest && phase !== 'unavailable' && !!st && !st.me && !error && leftGifts.length === 0;
-  const wall = guest && !!st;
+  const ended = !!st && W.wheelOver(st.event, serverNow());
+  const wall = guest && !!st && !ended;
   useEffect(() => {
     // Máy còn cờ phiên mà mất cookie: lượt vẽ đầu là bản khách nhưng phiên đang được khôi phục, chưa phải lời mời đăng nhập.
     if (wall && !hasSessionMarker()) trackPurchase('login_wall_shown', { from: routeTemplate(returnTo) });
@@ -298,9 +322,14 @@ export function EventWheelView({ slug: named, initial = null, entry }: { slug?: 
           <div className={`${card} text-center`}>
             <p role="status">{error || 'Đang mở vòng quay…'}</p>
             {error && (
-              <button type="button" className={`${ui.btnSecondary} mt-3`} onClick={() => setAttempt((n) => n + 1)}>
-                {W.wheelCopy.retry}
-              </button>
+              <div className="mt-3 flex flex-wrap justify-center gap-2">
+                <button type="button" className={ui.btnSecondary} onClick={() => setAttempt((n) => n + 1)}>
+                  {W.wheelCopy.retry}
+                </button>
+                <Link href={GO.products} className={ui.btnSecondary}>
+                  {W.wheelCopy.viewProducts}
+                </Link>
+              </div>
             )}
           </div>
         )}
@@ -311,7 +340,6 @@ export function EventWheelView({ slug: named, initial = null, entry }: { slug?: 
   const { prizes, event } = st;
   const theme = FX.wheelTheme(event.themeKey);
   const me = guest ? null : st.me;
-  const ended = !event.open && W.wheelEnded(event, Date.now());
   const moreMissions = questsMore || !!me?.groups.some((g) => g.items.some((m) => m.kind !== 'done'));
   const outOfTurns = !!me && event.open && !me.needsPhone && !me.needsZalo && me.tickets < 1 && !moreMissions;
   const done = (out: WheelOutcome) => {
@@ -385,9 +413,9 @@ export function EventWheelView({ slug: named, initial = null, entry }: { slug?: 
   /** Chạm vào vòng hay chữ QUAY làm đúng việc của nút chính ở trạng thái đó; không có việc thì nói lý do. */
   const press = () => {
     if (busy || opening) return;
-    if (!me) return router.push(loginTo);
-    if (me.needsZalo) return zaloBtn.current?.click();
-    if (me.needsPhone) return show(phoneCard.current);
+    if (!me && !ended) return router.push(loginTo);
+    if (me?.needsZalo) return zaloBtn.current?.click();
+    if (me?.needsPhone) return show(phoneCard.current);
     if (btn.action === 'spin') return spin();
     if (btn.action === 'missions') return show(missions.current);
     setSay({ at: 'spin', text: ended ? W.wheelCopy.ended(event) : btn.title });
@@ -425,7 +453,7 @@ export function EventWheelView({ slug: named, initial = null, entry }: { slug?: 
               <b className="text-sm font-semibold">Đang mở vòng quay…</b>
             </button>
           )}
-          {guest && (
+          {wall && (
             <>
               <Link href={loginTo} className={cta} style={ctaOn}>
                 <b className="text-lg font-extrabold tracking-wide">Đăng nhập</b>

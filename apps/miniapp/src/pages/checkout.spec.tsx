@@ -2931,6 +2931,23 @@ describe('CheckoutPage — giá đổi lúc đặt (hk)', () => {
     expect(mocks.openSnackbar).not.toHaveBeenCalled();
   });
 
+  it('Giá sốc hết giờ khi khách đang ở màn thanh toán: tự lấy giá mới và báo tổng mới', async () => {
+    const ends = Date.now() + 1_500;
+    const live = () => Date.now() < ends;
+    mocks.getCart.mockImplementation(async () => ({
+      ...CART,
+      items: [{ ...CART.items[0]!, unitPrice: live() ? 35_000 : 50_000, total: live() ? 35_000 : 50_000, isFlash: live(), ...(live() ? { flashEndAt: new Date(ends).toISOString() } : {}) }],
+    }));
+    mocks.checkoutQuote.mockImplementation(async () => {
+      await new Promise((r) => setTimeout(r, 20));
+      return { ...QUOTE, subtotal: live() ? 35_000 : 50_000, total: live() ? 55_000 : 70_000 };
+    });
+    renderPage();
+    expect(await screen.findByText(/Đặt hàng · 55\.000đ/)).toBeInTheDocument();
+    expect(await screen.findByText(/Đặt hàng · 70\.000đ/, undefined, { timeout: 4_000 })).toBeInTheDocument();
+    await waitFor(() => expect(mocks.openSnackbar).toHaveBeenCalledWith(expect.objectContaining({ text: fillCopy('checkout.priceUpdated', { price: '70.000đ' }) })));
+  }, 10_000);
+
   describe('Giờ vàng hết suất lúc đặt: nêu món + giá, "Bỏ món"', () => {
     const FLASH = { id: 'ci1', variationId: 'v1', productName: 'Dầu gội', variationName: null, slug: 'dg', thumbnail: null, unitPrice: 35_000, isFlash: true, quantity: 1, stock: 5, total: 35_000 };
     const OTHER = { id: 'ci2', variationId: 'v2', productName: 'Nước xả', variationName: null, slug: 'nx', thumbnail: null, unitPrice: 60_000, quantity: 1, stock: 5, total: 60_000 };

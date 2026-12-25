@@ -53,6 +53,7 @@ import { shippingRowView } from '@tubutree/app-core/checkout-pickup-view';
 import { visibleGifts } from '@tubutree/app-core/checkout-pickup-state';
 import { couponNoticeText } from '@tubutree/app-core/coupon-min-order';
 import { useRemovedCoupon } from '@/lib/use-removed-coupon';
+import { useOnFlashEnd } from '@/lib/use-flash-expiry';
 import { checkoutLineProblems, priceChangedActions, priceChanges, type LineFix, type PriceLineInput } from '@tubutree/app-core/commerce/checkout-issues';
 import { giftTrialPlaceField } from '@tubutree/app-core/commerce/gift-trial';
 import { CART_EVENT_GIFT_KEY, fetchCartEventGift } from '@tubutree/app-core/api/event-wheel';
@@ -649,6 +650,16 @@ export default function CheckoutPage() {
     void loadCheckoutPanels();
     place.mutate();
   };
+
+  // Giờ vàng của món trong đơn hết khi khách còn ở màn này: lấy giá mới rồi báo tổng mới. Đang gửi đơn hoặc chưa rõ đơn trước đã tạo thì để yên: bấm lại phải
+  // gửi đúng body, đúng khoá cũ, và máy chủ vẫn chặn bằng tổng khách đã thấy.
+  const flashEnds = checkoutItems.filter((it) => it.isFlash).map((it) => ({ endAt: it.flashEndAt ?? undefined }));
+  useOnFlashEnd(flashEnds, () => {
+    if (placingRef.current || place.isPending || unknownAttempt.current) return;
+    void qc.invalidateQueries({ queryKey: ['cart'] });
+    void qc.invalidateQueries({ queryKey: ['quote'] });
+    setPriceAccepted(true);
+  });
 
   // Sửa nhanh dòng hết hàng/vượt tồn ngay tại màn: khách không rời trang nên các ô đã nhập còn nguyên. Đổi dòng là đổi lựa chọn của khách,
   // nên một lần đặt đang đóng băng (chưa rõ kết quả) không được phát lại nữa.
