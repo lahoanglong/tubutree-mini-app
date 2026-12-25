@@ -702,7 +702,10 @@ export default function BrowseView({ initial = null, brands: initialBrands, cate
                 <RecentlyViewedRail />
               </>
             )}
-            {category && page === 1 && urlKey === new URLSearchParams({ category: category.id }).toString() && about}
+            {/* Lưới chưa có món (khung chờ, lỗi, rỗng) sẽ đổi chiều cao: ở điện thoại ẩn khối tới khi có món để nó không nhảy; chữ vẫn trong HTML. */}
+            {about && category && page === 1 && urlKey === new URLSearchParams({ category: category.id }).toString() && (
+              <div className={list.length === 0 ? 'hidden md:block' : undefined}>{about}</div>
+            )}
           </>
         )}
       </ListingLayout>

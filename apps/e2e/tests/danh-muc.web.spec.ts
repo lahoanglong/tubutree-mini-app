@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { observeCls, readClsTotal } from './support/cls-observer';
 
 /**
  * Trang danh mục `/danh-muc/<slug>` trên API và DB tạm thật của web-gate.sh: 301 từ địa chỉ cũ, slug lạ 404, bộ lọc và nút Quay lại.
@@ -63,4 +64,44 @@ test('đang lọc, mở một món rồi Quay lại: về đúng danh mục vớ
   await expect(firstProduct).toBeVisible();
   await page.reload();
   await expect(newest).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('khối giới thiệu có trong HTML máy chủ và nằm dưới lưới món ở mọi khổ: đủ chữ, không tràn ngang, không bị thanh dưới che, không gây nhảy', async ({ page, request, baseURL }, info) => {
+  const html = await (await request.get(`${baseURL}${PATH}`)).text();
+  expect(html.match(/data-testid="category-about"/g)).toHaveLength(1);
+  expect(html).toContain(`Chọn đồ trong nhóm ${CATEGORY.name}`);
+
+  await observeCls(page);
+  for (const width of info.project.name === 'Web Customer Mobile' ? [360, 375] : [1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto(PATH);
+    const about = page.getByTestId('category-about');
+    await expect(about, `${width}px`).toBeVisible();
+
+    const list = (await page.locator('section[aria-labelledby="danh-sach-san-pham"]').boundingBox())!;
+    expect((await about.boundingBox())!.y, `${width}px: khối phải dưới lưới món`).toBeGreaterThanOrEqual(list.y + list.height - 1);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${width}px: tràn ngang`).toBe(0);
+
+    // Cuộn hết trang rồi mới đo CLS: dịch chuyển của khối dưới màn đầu chỉ được tính khi nó vào khung nhìn.
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    // Không chờ 'networkidle': beacon số liệu gửi lúc rời trang trước không bao giờ được Playwright tính là xong ở lần mở thứ hai.
+    await page.waitForTimeout(1500);
+    if (width < 768) {
+      // Thanh cố định là <nav> bên trong; khung [data-bottom-nav] nằm trong luồng nên đo nó thì không bao giờ thấy che.
+      const bar = page.locator('[data-bottom-nav] > nav');
+      await expect(bar).toBeVisible();
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      const aboutBox = (await about.boundingBox())!;
+      expect(aboutBox.y + aboutBox.height, `${width}px: cuộn hết trang mà khối còn bị thanh dưới che`).toBeLessThanOrEqual((await bar.boundingBox())!.y);
+    }
+    const { cls, sources } = await readClsTotal(page);
+    expect(cls, `${width}px: ${sources.join('\n')}`).toBeLessThan(0.05);
+
+    // Đo bằng tên nhóm dài nhất: SectionHeader mặc định giữ một dòng và cắt "…".
+    const clipped = await about.getByRole('heading', { level: 2 }).first().evaluate((el) => {
+      el.textContent = 'Chọn đồ trong nhóm Nông sản & Thực phẩm';
+      return el.scrollWidth > el.clientWidth;
+    });
+    expect(clipped, `${width}px: tiêu đề bị cắt`).toBe(false);
+  }
 });
