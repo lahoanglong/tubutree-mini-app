@@ -144,9 +144,10 @@ export function OpsInboxTab({ onOpen: openTab, onOpenStat, onOpenHealth, onOpenQ
   const q = useOpsInbox();
   // Lối vào cài đặt không phụ thuộc hộp việc: hộp việc lỗi hay đang tải thì chủ vẫn thấy.
   const quick = isAdmin && onOpenQuick ? <QuickEntryCard onOpen={onOpenQuick} /> : null;
-  // Cùng `key` ở cả nhánh lỗi lẫn nhánh thường: hộp việc tự làm mới mỗi phút, một lượt lỗi mà dựng lại khối này thì mất nút Hoàn tác của dòng vừa báo.
+  // Hộp việc tự làm mới mỗi phút; dựng lại khối này thì mất nút Hoàn tác của dòng vừa báo. Vì vậy nó giữ cùng `key` ở nhánh lỗi lẫn nhánh thường, và
+  // đã lỗi một lần thì lượt tải lại ở nguyên nhánh lỗi, không về khung chờ (chưa có dữ liệu thì `isLoading` bật lại ở mỗi lượt).
   const calls = callList ? <Fragment key="call-list">{callList}</Fragment> : null;
-  if (q.isLoading) return <InboxSkeleton isAdmin={isAdmin} quick={quick} />;
+  if (q.isLoading && q.errorUpdateCount === 0) return <InboxSkeleton isAdmin={isAdmin} quick={quick} />;
   if (q.isError || !q.data) return (
     <div className="space-y-4">
       {quick}
