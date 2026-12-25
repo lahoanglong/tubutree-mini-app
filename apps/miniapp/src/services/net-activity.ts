@@ -8,6 +8,8 @@ export const NET_SLOW_MS = 5_000;
 const TAP_WINDOW_MS = 1_000;
 /** Một việc của cú chạm vừa xong thì lệnh nối tiếp trong khoảng này vẫn là của cú chạm đó. */
 const CHAIN_WINDOW_MS = 300;
+/** Request lỗi: react-query tự thử lại sau 1 giây (`retryDelay` mặc định), lần đó khách vẫn đang chờ. */
+const RETRY_WINDOW_MS = 1_500;
 
 /** Ghi số liệu: khách không chờ gì. */
 const SILENT_URL = /^\/?(events|content-events|affiliate\/(click|touch))\b/;
@@ -74,6 +76,9 @@ export async function trackRequest<T>(url: string, timeout: number | undefined, 
   const end = beginWork(!timeout && !LONG_URL.test(url));
   try {
     return await send();
+  } catch (e) {
+    tapUntil = Math.max(tapUntil, Date.now() + RETRY_WINDOW_MS);
+    throw e;
   } finally {
     end();
   }

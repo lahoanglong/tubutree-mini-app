@@ -164,6 +164,22 @@ describe('WishlistHeart — chạm nhanh nhiều lần (R4-BUYER-8)', () => {
     expect(snack.openSnackbar.mock.calls[0]![0]).toMatchObject({ type: 'error' });
   });
 
+  it('mất mạng: tải lại danh sách cũng hỏng thì tim vẫn về như cũ, kể cả khi chạm nhiều lần', async () => {
+    setup([]);
+    await screen.findByRole('button', { name: 'Thêm yêu thích' });
+    api.getWishlistIds.mockRejectedValue(new HttpError('x', 'ERR_NETWORK'));
+    api.addWishlist.mockRejectedValue(new HttpError('x', 'ERR_NETWORK'));
+    api.removeWishlist.mockRejectedValue(new HttpError('x', 'ERR_NETWORK'));
+    fireEvent.click(heart());
+    await waitFor(() => expect(heart()).toHaveAttribute('aria-pressed', 'true'));
+    await waitFor(() => expect(heart()).toHaveAttribute('aria-pressed', 'false'));
+    fireEvent.click(heart());
+    fireEvent.click(heart());
+    fireEvent.click(heart());
+    await waitFor(() => expect(api.addWishlist).toHaveBeenCalledTimes(3));
+    await waitFor(() => expect(heart()).toHaveAttribute('aria-pressed', 'false'));
+  });
+
   it('máy chủ nói đã thích từ trước (409): đúng ý khách rồi, không báo lỗi', async () => {
     setup([]);
     await screen.findByRole('button', { name: 'Thêm yêu thích' });

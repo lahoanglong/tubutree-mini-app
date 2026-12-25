@@ -169,6 +169,9 @@ describe('ErrorState: "Thử lại" khoá khi onRetry trả Promise (W74A)', () 
       fireEvent.click(btn);
       act(() => void vi.advanceTimersByTime(200));
       expect(btn).toHaveAttribute('aria-busy', 'true');
+      // zmp-ui ẩn nhãn lúc quay (visibility: hidden) nên tên phải nằm ở aria-label.
+      expect(btn).toHaveAttribute('aria-label', 'Thử lại');
+      expect(btn).toHaveAttribute('aria-disabled', 'true');
       await act(async () => resolve(undefined));
       expect(btn).not.toHaveAttribute('aria-busy');
     } finally {

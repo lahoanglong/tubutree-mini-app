@@ -5,6 +5,8 @@ import ts from 'typescript';
  *  - `useMutation(...)`: tệp phải đọc trạng thái chờ (`isPending`/`status`/`isIdle`) và phải có chỗ cho lỗi (`onError`, `isError`, `error`, hoặc bắt lỗi quanh `mutateAsync`);
  *  - trình xử lý sự kiện (mọi prop `on…`) tự `await` lời gọi API: phải bật cờ chờ (hoặc chạy qua `useActionLock`) và phải bắt lỗi có làm gì đó.
  * Nhìn trong một tệp, đi theo hàm khai trong tệp đó. Giá trị đưa ra ngoài nguyên cả (trả về từ hook, truyền làm prop) thì nơi nhận tự lo.
+ *  - trình xử lý bỏ Promise của việc khách đang chờ (tải lại, đăng nhập) hay của bất kỳ lời gọi nào ở nút tự quay.
+ * Chưa thấy: hàm nuốt lỗi nằm trong hook ở tệp khác, thành phần con nhận Promise mà không trao tiếp cho nút.
  * Cùng cách soát với `apps/web/src/api-feedback-guard.scan.ts`; khác ở tên mô-đun API và ở chỗ soát mọi prop `on…`.
  */
 export interface ApiFeedbackIssue {
@@ -23,6 +25,9 @@ const SPINS_ON_PROMISE = new Set(['Button', 'DsButton', 'ErrorState', 'EmptyStat
 const PENDING_ATTR = new Set(['loading', 'aria-busy', 'busy', 'ctaLoading', 'retrying']);
 /** Đổi màn sang trạng thái chờ: `setView({ kind: 'submitting' })`. */
 const PENDING_VALUE = /['"](submitting|saving|starting|sending|pending|loading|busy)['"]/;
+/** Việc mà khách bấm xong là đứng chờ, dù không gọi thẳng mô-đun API. */
+const WAITS = /^(\w+\.)*(refetch|fetchNextPage|login|loginWithNotice|restore)\(|getState\(\)\.(login|restore)\(/;
+const BACKGROUND = /invalidateQueries\(|^track[A-Z]?\w*\(|^haptic\(/;
 const MUTATION_HOOK = /^use(Locked)?Mutation$/;
 const HANDLER_PROP = /^on[A-Z]/;
 const PENDING_NAME = /busy|pending|loading|saving|sending|submitting|uploading|working|inflight|locked|claiming|joining|adding|checking|starting|removing|voting|buying|posting|phase|status|step/i;
@@ -73,16 +78,27 @@ const optionOf = (o: ts.Expression | undefined, name: string): ts.Node | undefin
 const handlesOption = (n: ts.Node | undefined): boolean => (n && ts.isMethodDeclaration(n) ? !!n.body && acts(n.body) : handles(n));
 
 /** Lời gọi mà trình xử lý vứt Promise đi (`() => void login()`, `() => { void login(); }`): nút dùng chung không biết để quay. */
-function discarded(fn: Fn): string | null {
-  if (!fn.body) return null;
-  const tail = ts.isBlock(fn.body) ? fn.body.statements.at(-1) : fn.body;
-  for (const e of branches(tail && ts.isExpressionStatement(tail) ? tail.expression : tail)) {
-    if (!ts.isVoidExpression(e) || !ts.isCallExpression(e.expression)) continue;
-    const call = e.expression.getText().replace(/\s+/g, '');
-    // Làm mới nền sau khi việc của nút đã xong: khách không chờ.
-    if (!/invalidateQueries\(/.test(call)) return call.slice(0, 60);
+function discarded(fn: Fn, spins: boolean, native: boolean): string | null {
+  for (const e of steps(fn.body)) {
+    const dropped = ts.isVoidExpression(e.node);
+    const inner = ts.isVoidExpression(e.node) ? e.node.expression : e.node;
+    if (!ts.isCallExpression(inner)) continue;
+    const call = inner.getText().replace(/\s+/g, '');
+    // Làm mới nền và ghi số liệu sau khi việc của nút đã xong: khách không chờ.
+    if (BACKGROUND.test(call)) continue;
+    // Thẻ HTML thô không biết quay, nên trả Promise cho nó cũng như bỏ đi.
+    if (WAITS.test(call) ? dropped || !e.returned || native : spins && dropped) return call.slice(0, 60);
   }
   return null;
+}
+/** Các việc chạy thẳng trong thân hàm, kể cả hai nhánh `if` và `a ? b : c`; `returned` = kết quả được trả cho nơi gọi. */
+function steps(body: ts.Node | undefined): { node: ts.Node; returned: boolean }[] {
+  if (!body) return [];
+  if (ts.isBlock(body)) return body.statements.flatMap((s) => steps(s));
+  if (ts.isIfStatement(body)) return [...steps(body.thenStatement), ...steps(body.elseStatement)];
+  if (ts.isReturnStatement(body)) return branches(body.expression).map((node) => ({ node, returned: true }));
+  if (ts.isExpressionStatement(body)) return branches(body.expression).map((node) => ({ node, returned: ts.isAwaitExpression(node) }));
+  return ts.isStatement(body) ? [] : branches(body).map((node) => ({ node, returned: true }));
 }
 /** Bỏ ngoặc và tách hai nhánh của `a ? b : c`. */
 function branches(n: ts.Node | undefined): ts.Node[] {
@@ -205,8 +221,10 @@ export function scanApiFeedback(file: string, source: string): ApiFeedbackIssue[
     const attrs = n.parent.properties.filter(ts.isJsxAttribute).map((a) => a.name.getText(sf));
     const shown = attrs.some((a) => PENDING_ATTR.has(a));
     const spins = SPINS_ON_PROMISE.has(n.parent.parent.tagName.getText(sf));
-    const handlers = spins ? branches(start).flatMap((b) => (ts.isIdentifier(b) ? (fns.get(b.text) ?? []) : isFn(b) ? b : [])) : [];
-    const hidden = handlers.map(discarded).find(Boolean);
+    const native = /^[a-z]/.test(n.parent.parent.tagName.getText(sf));
+    const own = branches(start).flatMap((b) => (ts.isIdentifier(b) ? (fns.get(b.text) ?? []) : isFn(b) ? b : []));
+    const handlers = spins ? own : [];
+    const hidden = own.map((fn) => discarded(fn, spins, native)).find(Boolean);
     if (hidden && !shown) {
       issues.push({ line: lineOf(n), what: `${n.name.getText(sf)} → void ${hidden}`, missing: ['chờ'] });
       return undefined;
@@ -221,7 +239,7 @@ export function scanApiFeedback(file: string, source: string): ApiFeedbackIssue[
         if (ts.isCallExpression(c) && ts.isPropertyAccessExpression(c.expression) && /^mutate(Async)?$/.test(c.expression.name.text)) return false;
         if (ts.isCallExpression(c)) {
           const root = c.expression.getText(sf).split(/[.<(]/)[0] ?? '';
-          if (apiNames.has(root)) calls ??= c.expression.getText(sf).replace(/\s+/g, '');
+          if (apiNames.has(root) || c.arguments.some((a) => ts.isIdentifier(a) && a.text === 'coreHttp')) calls ??= c.expression.getText(sf).replace(/\s+/g, '');
           if (lockNames.has(root)) pending = true;
           if (/^set[A-Z]/.test(root) && (PENDING_NAME.test(root) || c.arguments.some((a) => PENDING_VALUE.test(a.getText(sf))))) pending = true;
           const tail = ts.isPropertyAccessExpression(c.expression) ? c.expression.name.text : '';

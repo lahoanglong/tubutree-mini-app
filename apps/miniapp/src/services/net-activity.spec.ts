@@ -78,6 +78,18 @@ describe('net-activity', () => {
     expect(getNetActivity().busy).toBe(false);
   });
 
+  it('request lỗi rồi react-query tự thử lại sau 1 giây: lần thử lại vẫn là của cú chạm', async () => {
+    markTap();
+    const p = trackRequest('/orders', undefined, () => new Promise((_, reject) => setTimeout(() => reject(new Error('502')), 3_000)));
+    const failed = expect(p).rejects.toThrow('502');
+    await vi.advanceTimersByTimeAsync(3_000);
+    await failed;
+    await vi.advanceTimersByTimeAsync(1_000);
+    void trackRequest('/orders', undefined, never);
+    vi.advanceTimersByTime(NET_SLOW_MS + 10);
+    expect(getNetActivity()).toEqual({ busy: true, slow: true });
+  });
+
   it('beginWork: gọi hàm kết thúc hai lần không làm hỏng việc khác', () => {
     const end = beginWork();
     beginWork();

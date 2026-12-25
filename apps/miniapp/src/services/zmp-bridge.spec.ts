@@ -179,6 +179,19 @@ describe('callPhone — mọi loại SĐT điểm nhận bấm gọi được', 
     expect(mockedOpenPhone).toHaveBeenCalledWith({ phoneNumber: phone });
   });
 
+  it('cầu nối Zalo không trả lời: vẫn xong sau vài giây để nút gọi không quay và khoá mãi', async () => {
+    vi.useFakeTimers();
+    try {
+      mockedOpenPhone.mockReturnValue(new Promise(() => undefined) as never);
+      const done = vi.fn();
+      void callPhone('0901234567').then(done);
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(done).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it.each(PHONES)('%s: ngoài Zalo (openPhone lỗi) rơi về tel: với đúng chuỗi đó', async (phone) => {
     mockedOpenPhone.mockRejectedValue(new Error('không có cầu nối'));
     const fakeWindow = { location: { href: '' } };

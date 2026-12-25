@@ -143,6 +143,7 @@ export function ErrorState({
   const inline = variant === 'inline';
   const { waiting, locked, hold } = usePressWait();
   const busy = retrying || waiting;
+  const label = onHome ? GO_HOME_LABEL : 'Thử lại';
   const press = () => {
     if (onHome) {
       onHome();
@@ -190,6 +191,9 @@ export function ErrorState({
         variant="secondary"
         loading={busy}
         aria-busy={busy || undefined}
+        aria-disabled={busy || undefined}
+        // zmp-ui ẩn nhãn lúc quay nên trình đọc màn hình cần tên ở đây.
+        aria-label={busy ? label : undefined}
         onClick={busy ? undefined : press}
         style={{
           minHeight: 44,
@@ -197,7 +201,7 @@ export function ErrorState({
           borderColor: 'var(--color-action-secondary-border)',
         }}
       >
-        {onHome ? GO_HOME_LABEL : 'Thử lại'}
+        {label}
       </ZmpButton>
       {(showSupport ?? !inline) && <SupportHotline />}
     </div>

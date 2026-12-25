@@ -158,7 +158,7 @@ export function AlbumScreen() {
   } else if (rv?.phase === 'result') {
     body = (
       <Suspense fallback={<Skeleton height={240} />}>
-        <MiniResult game="daily_quiz" state={rv} onDone={() => (back(), play())} onLogin={() => void login()} />
+        <MiniResult game="daily_quiz" state={rv} onDone={() => (back(), play())} onLogin={() => login()} />
       </Suspense>
     );
   } else if (rv?.phase === 'error') {

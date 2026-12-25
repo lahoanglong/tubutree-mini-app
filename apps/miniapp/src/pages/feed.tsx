@@ -146,7 +146,7 @@ export default function FeedPage() {
       return (
         <Page style={{ background: 'var(--color-bg-canvas)' }}>
           <PageHeader dense title={viCommunity.title} subtitle={viCommunity.subtitle} />
-          <PublicPreviewList posts={preview.data.posts} onLogin={() => void loginWithNotice()} />
+          <PublicPreviewList posts={preview.data.posts} onLogin={() => loginWithNotice()} />
         </Page>
       );
     }

@@ -117,11 +117,15 @@ export async function getZaloUserInfo() {
   return userInfo;
 }
 
+const HAND_OVER_MS = 3_000;
+/** Mở app khác: cầu nối có thể không bao giờ trả lời dù màn gọi/chat đã mở, nên quá hạn thì coi như xong để nút không quay và khoá mãi. */
+const handedOver = (work: Promise<unknown>) => Promise.race([work, new Promise((r) => setTimeout(r, HAND_OVER_MS))]);
+
 /** Mở màn hình gọi điện; ngoài Zalo (trình duyệt) openPhone không chạy nên rơi về tel:. */
 export async function callPhone(phone: string) {
   const number = phone.replace(/[^\d+]/g, '');
   try {
-    await openPhone({ phoneNumber: number });
+    await handedOver(openPhone({ phoneNumber: number }));
   } catch {
     window.location.href = `tel:${number}`;
   }
@@ -247,7 +251,7 @@ export const hasOA = Boolean(OA_ID);
 /** Mở chat Zalo OA hỗ trợ (spec §6.4). Gate theo VITE_ZALO_OA_ID. */
 export async function openOAChat(message?: string) {
   if (!OA_ID) return;
-  await openChat({ type: 'oa', id: OA_ID, message });
+  await handedOver(openChat({ type: 'oa', id: OA_ID, message }));
 }
 
 /**

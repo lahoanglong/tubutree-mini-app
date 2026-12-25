@@ -35,6 +35,23 @@ describe('bộ dò nút gọi API im lặng', () => {
     expect(kinds('export const A = () => <Button onPress={bad ? () => void q.refetch() : retry} />;')).toEqual(['chờ']);
     expect(kinds("export const A = () => <Button onPress={() => (on ? go('/chat') : void openOAChat())} />;")).toEqual(['chờ']);
   });
+  it('đỏ: tải lại hoặc đăng nhập bị bỏ Promise ở nút thô, ở nhánh if, ở giữa thân hàm, hay giấu trong prop của thành phần con', () => {
+    expect(kinds('export const A = () => <button onClick={() => void q.refetch()}>Thử lại</button>;')).toEqual(['chờ']);
+    expect(kinds('export const A = () => <button onClick={() => q.refetch()}>Thử lại</button>;')).toEqual(['chờ']);
+    expect(kinds('export const A = () => <Button onPress={() => { if (a) go(); else void openOAChat(); }} />;')).toEqual(['chờ']);
+    expect(kinds('export const A = () => <Button onPress={() => { void login(); close(); }} />;')).toEqual(['chờ']);
+    expect(kinds('export const A = () => <Button onPress={() => { login().then(go); }} />;')).toEqual(['chờ']);
+    expect(kinds('export const A = () => <MiniResult onLogin={() => void login()} />;')).toEqual(['chờ']);
+  });
+  it('đỏ: trao coreHttp cho hàm của mô-đun khác cũng là gọi API', () => {
+    expect(kinds("import { startMiniRound } from '@tubutree/app-core/mini-round';\nexport const A = () => <button onClick={() => { startMiniRound(coreHttp, 'x'); }} />;")).toEqual(['chờ+lỗi']);
+  });
+  it('xanh: nút thô đọc isFetching; ghi số liệu và làm mới nền không tính', () => {
+    expect(kinds('export const A = () => <button aria-busy={q.isFetching} onClick={() => void q.refetch()} />;')).toEqual([]);
+    expect(kinds("export const A = () => <Button onPress={() => { void trackEvent('x'); go(); }} />;")).toEqual([]);
+    expect(kinds("export const A = () => <Button onPress={() => { close(); void qc.invalidateQueries({ queryKey: ['cart'] }); }} />;")).toEqual([]);
+    expect(kinds('export const A = () => <MiniResult onLogin={() => login()} />;')).toEqual([]);
+  });
   it('xanh: có trạng thái chờ và có chỗ cho lỗi', () => {
     expect(kinds(`${IMPORTS}export function A() { const m = useMutation({ mutationFn: () => claim(), onError: show }); return <button aria-busy={m.isPending} onClick={() => m.mutate()} />; }`)).toEqual([]);
     expect(kinds(`${IMPORTS}export function A() { const go = async () => { setBusy(true); try { await claim(); } catch (e) { setError(e); } finally { setBusy(false); } }; return <button onClick={go} />; }`)).toEqual([]);
@@ -53,13 +70,23 @@ describe('bộ dò nút gọi API im lặng', () => {
 const INTERNAL = /(^|\/)ds-gallery/;
 /** Chỗ đã xem và cố ý để vậy, theo `tệp › việc`. Thêm dòng mới phải kèm lý do khách thấy gì; dòng hết đúng thì test đỏ để gỡ. */
 const KNOWN: Record<string, string> = {
-  'components/wishlist-heart.tsx › onClick → addWishlist': 'tim đổi màu ngay lúc chạm; lỗi thì có thông báo và tim trở lại như cũ',
-  'pages/cart.tsx › onRemove → removeCartItem': 'DiscontinuedNotice trao Promise cho Button "Xoá" nên nút tự quay (cart.spec.tsx)',
-  'pages/cart.tsx › useMutation remove': 'dòng biến mất ngay; useOptimisticCartOptions báo lỗi và trả dòng lại',
-  'pages/notifications.tsx › onPress → fetchPurchasedItems({variationId,limit:1}).then((p)=>pickReminderItem(p.items,variationId)).catch':
+  // Ba nút dưới chỉ vẽ khi truy vấn lỗi mà chưa có dữ liệu: react-query đưa truy vấn về `pending` ngay lúc tải lại, nên dòng lỗi đổi thành khung chờ.
+  'components/geo-picker.tsx › onClick → void provincesQ.refetch(): thiếu chờ': 'ô Tỉnh ghi "Đang tải…" ngay (geo-picker.spec.tsx)',
+  'components/geo-picker.tsx › onClick → void communesQ.refetch(): thiếu chờ': 'ô Phường ghi "Đang tải…" ngay (geo-picker.spec.tsx)',
+  'components/home/member-card.tsx › onClick → void loyaltyQ.refetch(): thiếu chờ': 'câu lỗi và nút nhường chỗ cho dòng điểm đang tải',
+  'components/offers/offers-points-strip.tsx › onClick → void loyalty.refetch(): thiếu chờ': 'câu lỗi và nút nhường chỗ cho khung chờ',
+  'components/wishlist-heart.tsx › onClick → void login().catch(()=>undefined).then(()=>{pendingLike.current=f: thiếu chờ':
+    'tim đổi màu ngay lúc chạm, lỗi thì có thông báo và tim về như cũ; chưa đăng nhập thì useLoginWithNotice bật thanh trên đỉnh',
+  'components/orders/order-csat-card.tsx › onPress → submitOrderCsat: thiếu lỗi': 'câu trả lời 👍 không bắt buộc, khách được cảm ơn và đi tiếp ngay',
+  'components/orders/order-csat-card.tsx › onPress → submitOrderCsat: thiếu lỗi (2)': 'như trên, nút 👎',
+  'pages/cart.tsx › onRemove → removeCartItem: thiếu chờ': 'DiscontinuedNotice trao Promise cho Button "Xoá" nên nút tự quay (cart.spec.tsx)',
+  'pages/cart.tsx › useMutation remove: thiếu lỗi': 'dòng biến mất ngay; useOptimisticCartOptions báo lỗi và trả dòng lại',
+  'pages/clips.tsx › onNearEnd → void fetchNextPage(): thiếu chờ': 'tự tải thêm khi lướt gần hết, không phải nút',
+  'pages/notifications.tsx › onPress → fetchPurchasedItems({variationId,limit:1}).then((p)=>pickReminderItem(p.items,variationId)).catch: thiếu lỗi':
     'chỉ để mở đúng món; không đọc được thì vẫn mở trang sản phẩm',
-  'components/game/mini/mini-round-shell.tsx › useMutation startM': 'màn chuyển sang pha "starting" ngay lúc chạm',
-  'components/game/use-locked-mutation.ts › useMutation': 'hook bọc: nơi gọi đọc isPending và tự truyền onError, bộ dò soát ở nơi gọi',
+  'pages/order-detail.tsx › onPress → void setOaPromptState({promptSeen:true}): thiếu chờ': 'ghi vào bộ nhớ máy, lời mời ẩn ngay',
+  'components/game/mini/mini-round-shell.tsx › useMutation startM: thiếu chờ': 'màn chuyển sang pha "starting" ngay lúc chạm',
+  'components/game/use-locked-mutation.ts › useMutation: thiếu chờ': 'hook bọc: nơi gọi đọc isPending và tự truyền onError, bộ dò soát ở nơi gọi',
 };
 /** Thư mục đang được sửa ở nhánh khác (vòng quay, PR 477): bỏ dòng này khi nhánh đó đã vào main và soát xanh. */
 const EDITED_ELSEWHERE = /^(components\/event-(wheel|quests)\/|pages\/event-wheel\.tsx$)/;
@@ -72,7 +99,13 @@ function scanAll(): Map<string, string> {
       const rel = path.relative(__dirname, p);
       if (f.isDirectory()) go(p);
       else if (/\.tsx?$/.test(f.name) && !/\.spec\./.test(f.name) && !INTERNAL.test(rel) && !EDITED_ELSEWHERE.test(rel))
-        for (const i of scanApiFeedback(rel, fs.readFileSync(p, 'utf8'))) out.set(`${rel} › ${i.what}`, `dòng ${i.line}, thiếu ${i.missing.join(' và ')}`);
+        for (const i of scanApiFeedback(rel, fs.readFileSync(p, 'utf8'))) {
+          const key = `${rel} › ${i.what}: thiếu ${i.missing.join('+')}`;
+          // Nút thứ hai trùng tên việc phải có dòng riêng, không núp sau ngoại lệ của nút thứ nhất.
+          let nth = 1;
+          while (out.has(nth > 1 ? `${key} (${nth})` : key)) nth += 1;
+          out.set(nth > 1 ? `${key} (${nth})` : key, `dòng ${i.line}`);
+        }
     }
   };
   for (const d of ['pages', 'components', 'hooks']) go(path.join(__dirname, d));

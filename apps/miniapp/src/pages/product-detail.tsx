@@ -1275,8 +1275,8 @@ export default function ProductDetailPage() {
         icon={MessageCircle}
         onPress={() => {
           haptic('light');
-          if (chatReady) navigate(`/chat?product=${encodeURIComponent(p.slug)}`);
-          else void openOAChat(vi.product.chatAbout(p.name));
+          if (chatReady) return navigate(`/chat?product=${encodeURIComponent(p.slug)}`);
+          return openOAChat(vi.product.chatAbout(p.name));
         }}
         style={{ minWidth: 0 }}
       >

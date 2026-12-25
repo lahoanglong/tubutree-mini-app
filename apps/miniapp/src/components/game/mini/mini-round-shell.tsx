@@ -207,7 +207,7 @@ export default function MiniRoundShell({ game }: { game: PlayableMiniGame }) {
   } else if (state.phase === 'result' && state.result) {
     body = (
       <Suspense fallback={skeleton}>
-        <MiniResult game={game} state={state} onDone={back} onLogin={() => void login()} onAgain={start} />
+        <MiniResult game={game} state={state} onDone={back} onLogin={() => login()} onAgain={start} />
       </Suspense>
     );
   } else if (state.phase === 'expired') {

@@ -47,27 +47,20 @@ describe('NetStatus', () => {
     expect(snack.openSnackbar.mock.calls[0]![0].text).toBe(copy.errors.slow);
   });
 
-  it('mất mạng: nói ngay; "Thử lại" lúc chưa có mạng thì nói lại, có mạng rồi thì tải lại phần đang lỗi', () => {
-    const client = mount();
-    const refetch = vi.spyOn(client, 'refetchQueries').mockResolvedValue();
+  it('mất mạng: nói ngay bằng câu riêng, không lặp câu và nút Thử lại của màn lỗi đang hiện', () => {
+    mount();
     setOnline(false);
     act(() => void window.dispatchEvent(new Event('offline')));
     const said = snack.openSnackbar.mock.calls[0]![0];
-    expect(said.text).toBe(copy.errors.offline);
-    expect(said.action.text).toBe(copy.common.retry);
-    said.action.onClick();
-    act(() => void vi.advanceTimersByTime(500));
-    expect(snack.openSnackbar).toHaveBeenCalledTimes(2);
-    expect(refetch).not.toHaveBeenCalled();
-    setOnline(true);
-    said.action.onClick();
-    expect(refetch).toHaveBeenCalledTimes(1);
+    expect(said.text).toBe(copy.errors.offlineShort);
+    expect(said.text).not.toBe(copy.errors.offline);
+    expect(said.action).toBeUndefined();
   });
 
   it('mở app lúc đã mất mạng: cũng nói ngay', () => {
     setOnline(false);
     mount();
-    expect(snack.openSnackbar.mock.calls[0]![0].text).toBe(copy.errors.offline);
+    expect(snack.openSnackbar.mock.calls[0]![0].text).toBe(copy.errors.offlineShort);
   });
 
   it('tải lại app lúc mất mạng: không nạp lại trang (ra màn trắng), chỉ nói mất mạng', () => {
@@ -77,7 +70,7 @@ describe('NetStatus', () => {
     setOnline(false);
     act(() => reloadApp());
     expect(reload).not.toHaveBeenCalled();
-    expect(snack.openSnackbar.mock.calls[0]![0].text).toBe(copy.errors.offline);
+    expect(snack.openSnackbar.mock.calls[0]![0].text).toBe(copy.errors.offlineShort);
     setOnline(true);
     reloadApp();
     expect(reload).toHaveBeenCalledTimes(1);
