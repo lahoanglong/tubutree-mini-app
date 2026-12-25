@@ -21,6 +21,8 @@ import { SkipLink } from '@/components/skip-link';
 import { EarlyWebVitals } from '@/lib/vitals/web-vitals-reporter';
 import { MD_DOWN, useMediaQuery } from '@/lib/use-media-query';
 import { MINI_APP_BAR_ATTR } from '@/lib/mini-app-attr';
+import { useOptionalRouter } from '@/lib/optional-nav';
+import { installQuietPrefetch } from '@/lib/quiet-prefetch';
 import { usePublicConfig } from '@/lib/use-public-config';
 
 /**
@@ -74,6 +76,12 @@ function MetaPixelGate() {
   return metaPixelId && Pixel ? <Pixel id={metaPixelId} /> : null;
 }
 
+function QuietPrefetch() {
+  const router = useOptionalRouter();
+  useEffect(() => (router ? installQuietPrefetch(router) : undefined), [router]);
+  return null;
+}
+
 /**
  * Phần client của khung trang chung, gom trong MỘT thành phần client: mỗi thành phần client mà layout server dựng trực tiếp thêm một dòng
  * tham chiếu vào dữ liệu RSC của MỌI trang, và dòng đó chép lại cả danh sách chunk của layout (~0,8 KB). Mười ba thành phần riêng là ~10 KB
@@ -92,6 +100,7 @@ export function LayoutShell({ vitals, footer, children }: { vitals: ReactNode; f
       <AppGates />
       <PdpNavSkeleton />
       <NavProgress />
+      <QuietPrefetch />
       <LoginIntentRunner />
       <SkipLink />
       {/* Nút lùi nổi (position: fixed) đặt trước nội dung để thứ tự Tab/đọc màn hình khớp vị trí: ở điện thoại nó là điểm dừng đầu của trang con, không phải cuối cùng sau chân trang. */}
