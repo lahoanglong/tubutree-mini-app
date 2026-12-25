@@ -8,6 +8,8 @@ import type { SystemConfigService } from '../system-config/system-config.service
 export const TET_LANDING_ENABLED_KEY = 'campaign.tet_landing_enabled';
 export const TET_LANDING_COUNTDOWN_KEY = 'campaign.tet_landing_countdown_to';
 export const TET_LANDING_COUPON_KEY = 'campaign.tet_landing_coupon_code';
+/** Bộ quà Tết theo mức tiền và người nhận trên `/tet` (`GET /bundles/tet-gift-sets`). Bật riêng cờ này là đủ để mở trang. */
+export const TET_GIFT_SETS_ENABLED_KEY = 'campaign.tet_gift_sets_enabled';
 
 /** 12/12/2026 23:59:59 giờ Việt Nam (UTC+7), mốc đếm ngược khi admin chưa đặt. */
 export const TET_DEFAULT_COUNTDOWN_TO = '2026-12-12T16:59:59.000Z';
@@ -28,6 +30,8 @@ export interface TetLandingDTO {
   enabled: boolean;
   countdownTo: string | null;
   coupon: TetLandingCoupon | null;
+  /** Chỉ có khi cờ bộ quà bật: trang vẽ bộ quà theo mức tiền và người nhận thay cho khối combo. */
+  giftSets?: true;
 }
 
 const OFF: TetLandingDTO = { enabled: false, countdownTo: null, coupon: null };
@@ -41,10 +45,11 @@ export function tetCountdownOf(raw: unknown): string {
 
 export async function readTetLanding(config: Pick<SystemConfigService, 'get'>, prisma: Pick<PrismaService, 'coupon'>, now: Date = new Date()): Promise<TetLandingDTO> {
   // Đúng boolean true: chuỗi "true" hay số 1 lặng lẽ thành tắt (cùng quy ước các cờ web khác), admin-config-rules chặn lưu sai kiểu.
-  if ((await config.get<unknown>(TET_LANDING_ENABLED_KEY, false)) !== true) return OFF;
+  const giftSets = (await config.get<unknown>(TET_GIFT_SETS_ENABLED_KEY, false)) === true ? ({ giftSets: true } as const) : {};
+  if ((await config.get<unknown>(TET_LANDING_ENABLED_KEY, false)) !== true) return giftSets.giftSets ? { ...OFF, enabled: true, ...giftSets } : OFF;
   const countdownTo = tetCountdownOf(await config.get<unknown>(TET_LANDING_COUNTDOWN_KEY, null));
   const coupon = await findBannerCoupon(prisma, await config.get<unknown>(TET_LANDING_COUPON_KEY, ''), now);
-  return { enabled: true, countdownTo, coupon };
+  return { enabled: true, countdownTo, coupon, ...giftSets };
 }
 
 /**
@@ -73,9 +78,12 @@ export async function findBannerCoupon(prisma: Pick<PrismaService, 'coupon'>, ra
   return { code: c.code, type: c.type, value: c.value, maxDiscount: c.maxDiscount, minOrder: c.minOrder, endAt: c.endAt.toISOString() };
 }
 
-/** Luật ghi của ba khoá (SystemConfigService.JSON_RULES): máy chủ đọc đúng boolean true, mốc phải là ngày đọc được, mã rỗng = không banner. */
+const booleanRule = (v: unknown) => (typeof v === 'boolean' ? null : 'phải là true/false (chuỗi "true" sẽ lặng lẽ thành tắt)');
+
+/** Luật ghi của các khoá trang Tết (SystemConfigService.JSON_RULES): máy chủ đọc đúng boolean true, mốc phải là ngày đọc được, mã rỗng = không banner. */
 export const TET_LANDING_RULES: Record<string, (value: unknown) => string | null> = {
-  [TET_LANDING_ENABLED_KEY]: (v) => (typeof v === 'boolean' ? null : 'phải là true/false (chuỗi "true" sẽ lặng lẽ thành tắt)'),
+  [TET_LANDING_ENABLED_KEY]: booleanRule,
+  [TET_GIFT_SETS_ENABLED_KEY]: booleanRule,
   [TET_LANDING_COUNTDOWN_KEY]: (v) =>
     typeof v === 'string' && !Number.isNaN(Date.parse(v)) ? null : 'phải là ngày giờ dạng ISO, vd 2026-12-12T16:59:59Z (23:59:59 ngày 12/12 giờ Việt Nam)',
   [TET_LANDING_COUPON_KEY]: (v) =>

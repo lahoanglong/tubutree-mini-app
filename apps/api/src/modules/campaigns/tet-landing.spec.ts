@@ -1,4 +1,4 @@
-import { TET_DEFAULT_COUNTDOWN_TO, TET_LANDING_COUNTDOWN_KEY, TET_LANDING_RULES, TET_LANDING_COUPON_KEY, TET_LANDING_ENABLED_KEY, readTetLanding, tetCountdownOf } from './tet-landing';
+import { TET_GIFT_SETS_ENABLED_KEY, TET_DEFAULT_COUNTDOWN_TO, TET_LANDING_COUNTDOWN_KEY, TET_LANDING_RULES, TET_LANDING_COUPON_KEY, TET_LANDING_ENABLED_KEY, readTetLanding, tetCountdownOf } from './tet-landing';
 
 const NOW = new Date('2026-12-05T03:00:00.000Z');
 
@@ -76,9 +76,29 @@ describe('readTetLanding', () => {
   });
 });
 
+describe('cờ bộ quà Tết', () => {
+  it('chỉ cờ mới bật: trang mở với bộ quà, không đếm ngược và không mã của đợt cũ', async () => {
+    const { config, prisma } = make({ [TET_GIFT_SETS_ENABLED_KEY]: true, [TET_LANDING_COUPON_KEY]: 'TUBU1212' }, live);
+    expect(await readTetLanding(config as never, prisma as never, NOW)).toEqual({ enabled: true, countdownTo: null, coupon: null, giftSets: true });
+    expect(prisma.coupon.findUnique).not.toHaveBeenCalled();
+  });
+
+  it('hai cờ cùng bật: giữ đếm ngược, mã và thêm bộ quà', async () => {
+    const { config, prisma } = make({ [TET_LANDING_ENABLED_KEY]: true, [TET_GIFT_SETS_ENABLED_KEY]: true, [TET_LANDING_COUPON_KEY]: 'TUBU1212' }, live);
+    expect(await readTetLanding(config as never, prisma as never, NOW)).toMatchObject({ enabled: true, countdownTo: TET_DEFAULT_COUNTDOWN_TO, coupon: { code: 'TUBU1212' }, giftSets: true });
+  });
+
+  it('cờ mới không phải boolean true: phản hồi y như trước', async () => {
+    const { config, prisma } = make({ [TET_GIFT_SETS_ENABLED_KEY]: 'true' });
+    expect(await readTetLanding(config as never, prisma as never, NOW)).toEqual({ enabled: false, countdownTo: null, coupon: null });
+  });
+});
+
 describe('TET_LANDING_RULES (luật ghi ở tab Cấu hình)', () => {
   const rule = (k: string, v: unknown) => TET_LANDING_RULES[k]!(v);
   it('cờ chỉ nhận boolean', () => {
+    expect(rule(TET_GIFT_SETS_ENABLED_KEY, true)).toBeNull();
+    expect(rule(TET_GIFT_SETS_ENABLED_KEY, 'true')).toEqual(expect.any(String));
     expect(rule(TET_LANDING_ENABLED_KEY, true)).toBeNull();
     expect(rule(TET_LANDING_ENABLED_KEY, false)).toBeNull();
     for (const bad of ['true', 1, null]) expect(rule(TET_LANDING_ENABLED_KEY, bad)).toEqual(expect.any(String));

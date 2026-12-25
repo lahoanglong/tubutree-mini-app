@@ -22,3 +22,26 @@ export const TET_COPY = {
   couponCopied: 'Đã sao chép',
   couponCopyFail: 'Không sao chép được. Bạn chọn mã rồi chép thủ công nhé.',
 } as const;
+
+/**
+ * Chữ của bộ quà theo mức tiền và người nhận (cờ `campaign.tet_gift_sets_enabled`), cũng là BẢN NHÁP CHỜ CHỦ DUYỆT. Nhãn mức tiền và người nhận dùng
+ * chung `GIFT_AI_COPY` (đã duyệt, đang chạy ở /bo-qua-tang). Không hứa giảm giá, hộp đựng hay ngày giao: chủ chưa cho số.
+ */
+export const TET_GIFT_COPY = {
+  metaTitle: 'Quà Tết 2027 theo mức tiền và người nhận',
+  metaDescription: 'Bộ quà Tết 2027 của Tubu Tree từ trà, cà phê, sữa hạt, granola và bánh hạt đang còn hàng. Chọn theo mức tiền và người nhận, thêm cả bộ một lần.',
+  h1: 'Quà Tết 2027',
+  sub: 'Chọn người nhận và mức tiền, bấm một lần là cả bộ vào giỏ.',
+  priceNote: 'Giá bằng tổng giá từng món, chưa gồm hộp đựng quà.',
+  recipientLabel: 'Tặng ai?',
+  all: 'Tất cả',
+  setTitle: {
+    partner: 'Bộ quà biếu đối tác',
+    family: 'Bộ quà cho gia đình',
+    colleague: 'Bộ quà tặng đồng nghiệp',
+  },
+  details: 'Xem từng món',
+  added: 'Đã thêm cả bộ vào giỏ',
+  viewCart: 'Xem giỏ hàng',
+  empty: 'Bộ quà Tết đang tạm hết hàng.',
+} as const;

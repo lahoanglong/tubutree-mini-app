@@ -26,6 +26,7 @@ const PUBLIC_ROUTES = [
   'GET /bundles/combos',
   'GET /bundles/gift-landing',
   'GET /bundles/green-box',
+  'GET /bundles/tet-gift-sets',
   'GET /campaigns',
   'GET /campaigns/:slug',
   'GET /campaigns/:slug/products',

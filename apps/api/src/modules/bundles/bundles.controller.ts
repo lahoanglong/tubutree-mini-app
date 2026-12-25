@@ -5,6 +5,7 @@ import { PublicCache } from '../../common/decorators/public-cache.decorator';
 import { BundlesService, HOME_COMBOS_DEFAULT } from './bundles.service';
 import { GiftAiComboDto } from './dto/bundle.dto';
 import { GiftAiComboService } from './gift-ai-combo.service';
+import { TetGiftSetsService, type TetGiftSetsDTO } from './tet-gift-sets.service';
 
 /** Combo và mua kèm: công khai, không phụ thuộc người gọi nên cache chung. Giá thật vẫn tính lại ở giỏ/báo giá/đặt đơn. */
 @Controller()
@@ -12,7 +13,16 @@ export class BundlesController {
   constructor(
     private readonly bundles: BundlesService,
     private readonly giftAi: GiftAiComboService,
+    private readonly tetGifts: TetGiftSetsService,
   ) {}
+
+  /** Bộ quà Tết của trang `/tet`, theo mức tiền và người nhận. Cờ tắt trả `enabled: false`, không có bộ nào. */
+  @Public()
+  @PublicCache('CATALOG')
+  @Get('bundles/tet-gift-sets')
+  tetGiftSets(): Promise<TetGiftSetsDTO> {
+    return this.tetGifts.list();
+  }
 
   @Public()
   @PublicCache('CATALOG')

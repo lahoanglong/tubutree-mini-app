@@ -51,6 +51,7 @@ const APPROVED_LOADED_KEYS = [
     'campaign.sale1212_home_coupon_code',
     'campaign.sale1212_home_enabled',
     'campaign.sale1212_home_ends_at',
+    'campaign.tet_gift_sets_enabled',
     'campaign.tet_landing_countdown_to',
     'campaign.tet_landing_coupon_code',
     'campaign.tet_landing_enabled',

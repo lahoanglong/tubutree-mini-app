@@ -136,7 +136,7 @@
       "id": "tet-landing-web-only",
       "flag": ["apps/api/src/modules/campaigns/tet-landing.ts", "TET_LANDING_ENABLED_KEY"],
       "missingOn": "miniapp",
-      "reason": "Trang landing Tết /tet (khối combo Tết, đếm ngược 12.12, banner mã) chỉ có trên web, mặc định tắt bằng cờ campaign.tet_landing_enabled và chữ nháp chờ chủ duyệt (tubu-w99). Mini App đã có /gift-combos cho combo quà, không thêm màn mới vì chữ mùa chưa duyệt và gói Mini đang sát ngân sách. Không có route Mini tương ứng nên không dùng được dòng skip của mục routes."
+      "reason": "Trang landing Tết /tet (khối combo Tết hoặc bộ quà theo mức tiền và người nhận, đếm ngược 12.12, banner mã) chỉ có trên web, mặc định tắt bằng cờ campaign.tet_landing_enabled và campaign.tet_gift_sets_enabled, chữ nháp chờ chủ duyệt (tubu-w99). Mini App đã có /gift-combos cho combo quà, không thêm màn mới vì chữ mùa chưa duyệt và gói Mini đang sát ngân sách. Không có route Mini tương ứng nên không dùng được dòng skip của mục routes."
     },
     {
       "id": "holiday-landing-web-only",
