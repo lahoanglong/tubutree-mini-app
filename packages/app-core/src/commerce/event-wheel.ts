@@ -57,6 +57,14 @@ export function wheelOver(ev: WheelClock, nowMs: number): boolean {
   return !ev.open && (wheelEnded(ev, nowMs) || (!!ev.startsAt && nowMs >= Date.parse(ev.startsAt)));
 }
 
+/**
+ * Ghép kết quả lần hỏi lại vào màn đang mở. Route xem sự kiện là @Public: token hết hạn thì máy chủ coi là khách và trả `me: null` chứ không trả 401, nên
+ * khách đang có phần của mình thì chỉ lấy trạng thái sự kiện, giữ lượt và túi quà đã biết; lần bấm kế gọi route cần đăng nhập và tự làm mới token.
+ */
+export function wheelRechecked(prev: WheelState, next: WheelState): WheelState {
+  return prev.me && !next.me ? { ...prev, event: next.event } : next;
+}
+
 /** setTimeout lớn hơn 2^31-1 ms chạy ngay. */
 const MAX_DELAY = 2_147_483_647;
 const RECHECK_MS = 60_000;

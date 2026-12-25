@@ -276,9 +276,15 @@ export function EventWheelView({ slug: named, initial = null, entry }: { slug?: 
       fetchWheel(coreHttp, st.event.slug).then((next) => {
         if (!alive) return;
         if (spinning.current || working.current) return again();
-        loadedAt.current = Date.now();
-        setSt(next);
-      }, again);
+        const merged = W.wheelRechecked(st, next);
+        if (merged === next) loadedAt.current = Date.now();
+        setSt(merged);
+      }, (e: unknown) => {
+        if (!alive || errorStatus(e) !== 404 || spinning.current || working.current) return again();
+        // Sự kiện bị tắt hẳn: đi lại đường mở trang để ra màn đã đóng (còn quà thì hiện Túi quà).
+        setSt(null);
+        setAttempt((n) => n + 1);
+      });
     }, wait);
     return () => {
       alive = false;
@@ -339,7 +345,8 @@ export function EventWheelView({ slug: named, initial = null, entry }: { slug?: 
 
   const { prizes, event } = st;
   const theme = FX.wheelTheme(event.themeKey);
-  const me = guest ? null : st.me;
+  // Đã kết thúc thì không mời thêm số hay nối Zalo để lấy lượt nữa; quà đã trúng vẫn nhận được.
+  const me = guest || !st.me ? null : ended ? { ...st.me, needsZalo: false, needsPhone: false } : st.me;
   const moreMissions = questsMore || !!me?.groups.some((g) => g.items.some((m) => m.kind !== 'done'));
   const outOfTurns = !!me && event.open && !me.needsPhone && !me.needsZalo && me.tickets < 1 && !moreMissions;
   const done = (out: WheelOutcome) => {
@@ -546,7 +553,7 @@ export function EventWheelView({ slug: named, initial = null, entry }: { slug?: 
                 </div>
               );
             })}
-            <EventQuestsPanel slug={slug} onMore={setQuestsMore} onTickets={() => void reload().catch(() => undefined)} />
+            {!ended && <EventQuestsPanel slug={slug} onMore={setQuestsMore} onTickets={() => void reload().catch(() => undefined)} />}
           </div>
         )}
         {guest && (

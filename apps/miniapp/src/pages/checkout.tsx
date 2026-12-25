@@ -179,6 +179,8 @@ export default function CheckoutPage() {
   const seenPrices = useRef<PriceLineInput[]>([]);
   // Mốc thời gian lúc khách nhận giá mới: báo "Tổng mới" khi báo giá tải lại xong sau mốc này.
   const [priceAcceptedAt, setPriceAcceptedAt] = useState<number | null>(null);
+  // Tổng khách đang thấy lúc giờ vàng của món trong đơn vừa hết, để so với báo giá tải lại ngay sau đó.
+  const [beforeFlashEnd, setBeforeFlashEnd] = useState<{ total: number; updatedAt: number } | null>(null);
   const [totalChanged, setTotalChanged] = useState<string | null>(null);
   // Lỗi đặt đơn chỉ sửa được ở giỏ (hết tồn, vượt suất giờ vàng): giữ trên màn kèm đường về giỏ, không để toast trôi mất.
   const [cartIssue, setCartIssue] = useState<string | null>(null);
@@ -737,10 +739,16 @@ export default function CheckoutPage() {
   const flashEnds = checkoutItems.filter((it) => it.isFlash).map((it) => ({ endAt: it.flashEndAt ?? undefined }));
   useOnFlashEnd(flashEnds, () => {
     if (orderBusy || unknownAttempt.current) return;
-    setPriceAcceptedAt(Date.now());
+    setBeforeFlashEnd(quote.data ? { total: quote.data.total, updatedAt: quote.dataUpdatedAt } : null);
     void queryClient.invalidateQueries({ queryKey: ['cart'] });
     void queryClient.invalidateQueries({ queryKey: ['quote'] });
   });
+  // Báo giá mới về mà tổng y nguyên (khung giờ kế cùng giá, máy chủ chưa tới giờ hết) thì không nói "đã cập nhật giá".
+  useEffect(() => {
+    if (!beforeFlashEnd || !quote.isSuccess || quote.isFetching || quote.isPlaceholderData || quote.dataUpdatedAt === beforeFlashEnd.updatedAt) return;
+    setBeforeFlashEnd(null);
+    if (quote.data.total !== beforeFlashEnd.total) notify({ text: fillCopy('checkout.priceUpdated', { price: formatVnd(quote.data.total) }), type: 'success' });
+  }, [beforeFlashEnd, quote.isSuccess, quote.isFetching, quote.isPlaceholderData, quote.data, quote.dataUpdatedAt, notify]);
 
   // Sửa nhanh dòng hết hàng/vượt tồn ngay tại màn: khách không rời trang nên các ô đã nhập còn nguyên. Đổi dòng là đổi lựa chọn
   // của khách, nên một lần đặt đang đóng băng (chưa rõ kết quả) không được phát lại nữa.

@@ -119,6 +119,25 @@ describe('cờ và nhiệm vụ', () => {
     }
   });
 
+  it('lượt đọc bắt đầu trước giờ kết thúc, xong sau đó: mọi yêu cầu đang chờ chỉ đọc lại chung một lần', async () => {
+    const endsAt = new Date('2026-12-31T16:59:00Z');
+    jest.useFakeTimers({ now: endsAt.getTime() - 10, doNotFake: ['nextTick', 'setImmediate'] });
+    try {
+      const timed = { ...event, startsAt: new Date('2026-12-20T00:00:00Z'), endsAt };
+      let release: (v: unknown) => void = () => undefined;
+      const findFirst = jest.fn().mockReturnValueOnce(new Promise((r) => (release = r))).mockResolvedValue(null);
+      const { svc } = make(true, { seasonalEvent: { findUnique: jest.fn().mockResolvedValue(timed), findFirst } });
+      const all = Array.from({ length: 50 }, () => svc.active());
+      await new Promise((r) => setImmediate(r));
+      jest.setSystemTime(endsAt.getTime() + 10);
+      release({ slug: timed.slug, endsAt });
+      expect(await Promise.all(all)).toEqual(Array(50).fill({ slug: null }));
+      expect(findFirst).toHaveBeenCalledTimes(2);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it('sự kiện chưa bật (nháp) không lộ ra ngoài', async () => {
     const { svc } = make(true, { seasonalEvent: { findUnique: jest.fn().mockResolvedValue({ ...event, isActive: false }) } });
     await expect(svc.view(event.slug, null)).rejects.toThrow('Sự kiện chưa mở');

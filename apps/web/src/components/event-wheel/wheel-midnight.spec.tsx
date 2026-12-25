@@ -15,7 +15,7 @@ vi.mock('@/lib/error-text', () => ({ actionErrorText: (e: Error) => e.message, l
 vi.mock('@/lib/analytics', async (orig) => ({ ...(await orig<object>()), trackPurchase: vi.fn() }));
 vi.mock('@/components/ui/page-header', () => ({ PageHeader: ({ title }: { title: string }) => <h1>{title}</h1> }));
 vi.mock('@/components/login-required', () => ({ AuthLoading: () => null, SessionUnavailable: () => null }));
-vi.mock('@/components/event-quests/quests-panel', () => ({ EventQuestsPanel: () => null }));
+vi.mock('@/components/event-quests/quests-panel', () => ({ EventQuestsPanel: () => <div data-testid="quests" /> }));
 
 import * as W from '@tubutree/app-core/commerce/event-wheel';
 import { EventWheelView } from './wheel-view';
@@ -103,6 +103,46 @@ describe('Vòng quay hết giờ (web)', () => {
     const c = await open({ slug: 'christmas-2026' });
     expect(c.textContent).toContain(ENDED);
     expect(link(c, 'Đăng nhập')).toBeUndefined();
+  });
+
+  it('token hết hạn đúng lúc trang hỏi lại (máy chủ coi là khách, trả me: null): vẫn nói đã kết thúc, túi quà còn nguyên', async () => {
+    m.phase = 'authenticated';
+    const c = await open({ slug: 'christmas-2026' });
+    m.get.mockImplementation(async () => view(serverOpen()));
+    await pass(61_000);
+    expect(c.textContent).toContain(ENDED);
+    expect(c.textContent).not.toContain('Đang mở vòng quay…');
+    expect([...c.querySelectorAll('button')].find((b) => b.textContent === 'Nhận quà ngay')!.disabled).toBe(false);
+  });
+
+  it('sự kiện bị tắt hẳn (404) lúc trang hỏi lại: về màn đã đóng, không mời quay, không gọi lặp', async () => {
+    m.phase = 'authenticated';
+    const c = await open({ slug: 'christmas-2026' });
+    const gone = Object.assign(new Error('Sự kiện chưa mở'), { status: 404 });
+    m.get.mockImplementation(async (url: string) => {
+      if (url === '/event-wheel/gifts') return { gifts: [gift] };
+      throw gone;
+    });
+    m.post.mockRejectedValue(gone);
+    await pass(61_000);
+    expect(c.textContent).not.toContain('QUAY NGAY');
+    expect(c.textContent).toContain('Ly tre');
+    m.get.mockClear();
+    await pass(180_000);
+    expect(m.get).not.toHaveBeenCalled();
+  });
+
+  it.each(['needsPhone', 'needsZalo'])('đã kết thúc mà khách còn %s: không mời thêm số hay nối Zalo để lấy lượt, không còn khối kiếm lượt', async (need) => {
+    m.phase = 'authenticated';
+    m.post.mockImplementation(async () => ({ ...mine(serverOpen()), me: { ...mine(true).me, [need]: true } }));
+    m.get.mockImplementation(async () => ({ ...mine(serverOpen()), me: { ...mine(true).me, [need]: true } }));
+    const c = await open({ slug: 'christmas-2026' });
+    const ask = need === 'needsPhone' ? W.wheelCopy.needPhone(view(true).event) : W.wheelCopy.needZalo;
+    expect(c.textContent).toContain(ask);
+    await pass(61_000);
+    expect(c.textContent).toContain(ENDED);
+    expect(c.textContent).not.toContain(ask);
+    expect(c.querySelector('[data-testid="quests"]')).toBeNull();
   });
 
   it('mất mạng đúng lúc hết giờ: có mạng lại thì tự đóng', async () => {

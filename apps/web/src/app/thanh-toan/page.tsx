@@ -460,6 +460,8 @@ export default function CheckoutPage() {
   const placingRef = useRef(false);
   // Khách đã bấm "Cập nhật giá mới" sau lỗi giá đổi: báo tổng mới cho tới lần đặt kế tiếp.
   const [priceAccepted, setPriceAccepted] = useState(false);
+  // Tổng khách đang thấy lúc giờ vàng của món trong đơn vừa hết, để so với báo giá tải lại ngay sau đó.
+  const [beforeFlashEnd, setBeforeFlashEnd] = useState<{ total: number; updatedAt: number } | null>(null);
   // Giá các dòng khách đã thấy trước lúc đặt: đóng băng khi báo giá đổi để so với giỏ vừa tải lại và nêu đúng món nào đổi.
   const seenPrices = useRef<PriceLineInput[]>([]);
   // Lời lỗi nhớ riêng (không đọc `place.error`): `place.error` chỉ có sau khi `onError` xong, mà `onError` giữ tới khi giỏ và báo giá tải lại; lời lỗi phải hiện ngay.
@@ -656,10 +658,16 @@ export default function CheckoutPage() {
   const flashEnds = checkoutItems.filter((it) => it.isFlash).map((it) => ({ endAt: it.flashEndAt ?? undefined }));
   useOnFlashEnd(flashEnds, () => {
     if (placingRef.current || place.isPending || unknownAttempt.current) return;
+    setBeforeFlashEnd(quote ? { total: quote.total, updatedAt: quoteQ.dataUpdatedAt } : null);
     void qc.invalidateQueries({ queryKey: ['cart'] });
     void qc.invalidateQueries({ queryKey: ['quote'] });
-    setPriceAccepted(true);
   });
+  // Báo giá mới về mà tổng y nguyên (khung giờ kế cùng giá, máy chủ chưa tới giờ hết) thì không nói "đã cập nhật giá".
+  useEffect(() => {
+    if (!beforeFlashEnd || !quote || !quoteFresh || quoteQ.dataUpdatedAt === beforeFlashEnd.updatedAt) return;
+    setBeforeFlashEnd(null);
+    if (quote.total !== beforeFlashEnd.total) setPriceAccepted(true);
+  }, [beforeFlashEnd, quote, quoteFresh, quoteQ.dataUpdatedAt]);
 
   // Sửa nhanh dòng hết hàng/vượt tồn ngay tại màn: khách không rời trang nên các ô đã nhập còn nguyên. Đổi dòng là đổi lựa chọn của khách,
   // nên một lần đặt đang đóng băng (chưa rõ kết quả) không được phát lại nữa.

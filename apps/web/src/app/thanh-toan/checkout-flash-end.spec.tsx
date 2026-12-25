@@ -22,7 +22,9 @@ vi.mock('@/lib/shop-client', async (importOriginal) => ({
 
 import CheckoutPage from './page';
 
-const live = () => Date.now() < Date.parse(END);
+/** Máy chủ hết giờ muộn hơn điện thoại bấy nhiêu ms. */
+let late = 0;
+const live = () => Date.now() < Date.parse(END) + late;
 const price = () => (live() ? 85_000 : 100_000);
 let r: Rendered | undefined;
 const pass = async (ms: number) => {
@@ -32,6 +34,7 @@ const placeButton = () => [...r!.container.querySelectorAll('button')].find((b) 
 
 beforeEach(() => {
   vi.useFakeTimers({ now: new Date('2026-12-31T16:58:00Z') });
+  late = 0;
   m.placeOrder.mockReset();
   m.cart.mockReset().mockImplementation(async () => ({
     items: [
@@ -59,6 +62,38 @@ describe('/thanh-toan lúc Giá sốc hết giờ', () => {
     expect(r.container.textContent).not.toContain('115.000đ');
     expect(r.container.textContent).toContain('130.000đ');
     expect(r.container.querySelector('[data-testid="checkout-price-updated"]')!.textContent).toContain('130.000đ');
+  });
+
+  it('điện thoại chạy nhanh 3 giây: chưa báo gì khi máy chủ còn trả giá cũ, tự hỏi lại tới khi ra giá mới', async () => {
+    late = 3_000;
+    r = render(<CheckoutPage />);
+    await pass(2_000);
+    await pass(58_500);
+    await pass(100);
+    expect(r.container.textContent).toContain('115.000đ');
+    expect(r.container.querySelector('[data-testid="checkout-price-updated"]')).toBeNull();
+    await pass(12_000);
+    expect(r.container.textContent).not.toContain('115.000đ');
+    expect(r.container.querySelector('[data-testid="checkout-price-updated"]')!.textContent).toContain('130.000đ');
+  });
+
+  it('khung giờ kế cùng giá: tổng không đổi thì không báo đã cập nhật giá', async () => {
+    m.cart.mockImplementation(async () => ({
+      items: [
+        { id: 'i1', variationId: 'v1', productName: 'Dầu gội', variationName: null, slug: 'dau-goi', thumbnail: null, unitPrice: 85_000, quantity: 1, stock: 5, total: 85_000, isFlash: true, flashEndAt: live() ? END : '2026-12-31T20:00:00.000Z' },
+      ],
+      couponCode: null, subtotal: 85_000, discount: 0, freeship: false, freeshipThreshold: 500_000, itemCount: 1,
+    }));
+    m.quote.mockImplementation(async () => ({
+      subtotal: 85_000, discount: 0, pointsUsed: 0, pointsDiscount: 0, shippingFee: 30_000, total: 115_000, pointsEarned: 0, pointsBalance: 0, redeemablePoints: 0,
+    }));
+    r = render(<CheckoutPage />);
+    await pass(2_000);
+    const before = m.quote.mock.calls.length;
+    await pass(62_000);
+    await pass(1_000);
+    expect(m.quote.mock.calls.length).toBe(before + 1);
+    expect(r.container.querySelector('[data-testid="checkout-price-updated"]')).toBeNull();
   });
 
   it('đang gửi đơn đúng lúc hết giờ: không tải lại báo giá giữa chừng', async () => {

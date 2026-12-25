@@ -302,9 +302,12 @@ export class EventWheelService {
           return event ? { slug: event.slug, endsAt: event.endsAt.toISOString() } : { slug: null };
         },
       );
-    const hit = await read();
+    const value = read();
+    const cached = this.activeCache;
+    const hit = await value;
     if (!hit.endsAt || Date.now() < Date.parse(hit.endsAt)) return hit;
-    this.activeCache = undefined;
+    // Chỉ bỏ đúng bản vừa đọc: nhiều yêu cầu cùng chờ bản cũ thì yêu cầu đầu đọc lại, các yêu cầu sau dùng chung bản mới đó.
+    if (this.activeCache === cached) this.activeCache = undefined;
     return read();
   }
 
@@ -319,9 +322,11 @@ export class EventWheelService {
         GUEST_CACHE_MS,
         async () => this.stateOf(await this.load(slug), null),
       );
-    const hit = await read();
+    const value = read();
+    const cached = this.guestViews.get(slug);
+    const hit = await value;
     if (!hit.event.open || Date.now() < new Date(hit.event.endsAt).getTime()) return hit;
-    this.guestViews.delete(slug);
+    if (this.guestViews.get(slug) === cached) this.guestViews.delete(slug);
     return read();
   }
 
