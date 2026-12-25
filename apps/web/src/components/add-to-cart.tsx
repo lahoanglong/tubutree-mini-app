@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { BackAwareLink } from '@/components/back-aware-link';
 import { ShoppingCart } from 'lucide-react';
@@ -236,6 +236,17 @@ export default function AddToCart({
     setRefillPickedFor(null);
     setSelectedId(id);
   };
+  // Điện thoại: khối giá nằm trên hàng chip và cao thấp theo phân loại (khung Giờ vàng thêm gần 100px). Cuộn bù phần chênh trong cùng khung hình để chip vừa
+  // chạm đứng yên dưới ngón tay.
+  const chipsRef = useRef<HTMLDivElement>(null);
+  const chipsTop = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    const before = chipsTop.current;
+    chipsTop.current = null;
+    if (before === null || !chipsRef.current) return;
+    const moved = Math.round(chipsRef.current.getBoundingClientRect().top - before);
+    if (moved !== 0) window.scrollBy({ top: moved, behavior: 'instant' });
+  }, [selectedId]);
   const publicConfig = usePublicConfig(initialConfig);
   const unitOn = publicConfig.unitPriceEnabled === true;
   // Đặt hàng không đăng nhập (`web.guest_checkout_enabled`) bật thì khách "Mua ngay" đi thẳng tới thanh toán; tắt thì dừng ở giỏ (đặt hàng cần đăng nhập ở đó).
@@ -654,6 +665,7 @@ export default function AddToCart({
     <div className="mt-4 max-md:contents">
       {(variations.length > 1 || refillChip !== null) && (
         <div
+          ref={chipsRef}
           role="group"
           aria-labelledby="variation-label"
           data-section="pdp-variation-chips"
@@ -674,6 +686,7 @@ export default function AddToCart({
                 better={units?.better?.id === v.id ? units.better.text : null}
                 onClick={() => {
                   userPicked.current = true;
+                  if (v.id !== selectedId && isPhoneWidth()) chipsTop.current = chipsRef.current?.getBoundingClientRect().top ?? null;
                   pickBottle(v.id);
                 }}
               />
