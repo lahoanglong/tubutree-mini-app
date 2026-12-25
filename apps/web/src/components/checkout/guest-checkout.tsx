@@ -32,6 +32,8 @@ import { ApiError } from '@/lib/client-api';
 import { isOutcomeUnknown } from '@/lib/checkout-waste';
 import { actionErrorText } from '@/lib/error-text';
 import { formatVnd } from '@/lib/format-vnd';
+import { formatPhoneDisplay } from '@/lib/phone-display';
+import { hotlineTelHref } from '@/lib/support-hotline-default';
 import { ui, uiBar } from '@/lib/guest-ui';
 import { loginHref } from '@/lib/return-to';
 import { createOrderKeyRing } from '@/lib/order-key-ring';
@@ -387,6 +389,8 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
       ? guestCopy('maybePlaced')
       : null;
   const loginHint = placeError instanceof ApiError && !!placeError.code && LOGIN_HINT_CODES.has(placeError.code);
+  // Vượt trần có thể là khách thật chung mạng quán hay công ty: cho thêm lối gọi, không chỉ đăng nhập.
+  const limitHotline = placeError instanceof ApiError && placeError.code === 'GUEST_LIMIT' ? publicConfig?.support?.hotline : undefined;
   const hint = loginRequired
     ? (blocked.COD ?? null)
     : zoneMessage
@@ -629,6 +633,14 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
                     <Link href={LOGIN_RETURN} className="font-semibold underline">
                       Đăng nhập Zalo
                     </Link>
+                    {limitHotline && (
+                      <>
+                        {' hoặc '}
+                        <a href={hotlineTelHref(limitHotline)} className="whitespace-nowrap font-semibold tabular-nums underline">
+                          {guestCopy('limitCall', { hotline: formatPhoneDisplay(limitHotline) })}
+                        </a>
+                      </>
+                    )}
                   </>
                 )}
               </span>

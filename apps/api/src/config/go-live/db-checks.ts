@@ -222,6 +222,9 @@ export const IMAGE_COMPATIBLE_MIGRATIONS: readonly string[] = [
   '20261223200000_article_ideas',
   // Chỉ thêm hai chỉ mục trên hai bảng nhỏ article_comments, partner_order_pushes, lock_timeout 5s; image cũ đọc và ghi như trước.
   '20261224160000_inbox_queue_indexes',
+  // Chỉ dữ liệu: nâng một dòng system_configs `checkout.guest_daily_ip_cap` từ 5 lên 20 (khi còn đúng 5) và ghi một dòng system_config_history;
+  // không đổi cấu trúc, image cũ đọc cùng khoá từ DB nên cũng theo trần 20.
+  '20261225090000_guest_network_cap_20',
 ];
 
 /**
