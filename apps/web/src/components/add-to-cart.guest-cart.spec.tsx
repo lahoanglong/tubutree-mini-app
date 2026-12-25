@@ -239,6 +239,38 @@ describe('AddToCart — giỏ khách (cờ bật)', () => {
     expect(mocks.push).toHaveBeenCalledWith('/thanh-toan');
   });
 
+  it('"Mua ngay", Back rồi "Mua ngay" lần nữa: vẫn một sản phẩm, trang không báo thanh toán gộp', async () => {
+    const first = await mount(clientWith(true, true));
+    await tap(buyBtn(first.container));
+    await flush();
+    first.unmount();
+    mounted = [];
+
+    const { container } = await mount(clientWith(true, true));
+    expect(container.querySelector('[data-section="pdp-flash-limit"]')!.textContent).toBe('');
+    expect(container.querySelector('[data-testid="buy-now"]')!.getAttribute('aria-label')).toMatch(/150\.000/);
+    await tap(buyBtn(container));
+    await flush();
+    expect(guestQty()).toBe(1);
+    expect(mocks.push.mock.calls).toEqual([['/thanh-toan'], ['/thanh-toan']]);
+  });
+
+  it('khách tự thêm 2 vào giỏ trước rồi "Mua ngay" hai lần: giữ phần đã thêm, chỉ tính một lần mua', async () => {
+    localStorage.setItem(GUEST_CART_KEY, JSON.stringify([{ variationId: 'v1', slug: 'dau-goi', quantity: 2, addedAt: 1 }]));
+    const first = await mount(clientWith(true, true));
+    await tap(buyBtn(first.container));
+    await flush();
+    expect(guestQty()).toBe(3);
+    first.unmount();
+    mounted = [];
+
+    const { container } = await mount(clientWith(true, true));
+    expect(container.querySelector('[data-section="pdp-flash-limit"]')!.textContent).toContain('3');
+    await tap(buyBtn(container));
+    await flush();
+    expect(guestQty()).toBe(3);
+  });
+
   it('"Mua ngay" khi đặt hàng không đăng nhập tắt rõ ràng: vẫn dừng ở /gio-hang', async () => {
     const { container } = await mount(clientWith(true, false));
     await tap(buyBtn(container));

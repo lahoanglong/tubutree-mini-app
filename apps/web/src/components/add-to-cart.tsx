@@ -44,7 +44,7 @@ import { trackPdpAction } from '@/components/analytics/funnel';
 import { trackMeta } from '@/lib/meta-track';
 import { guestCheckoutOn } from '@/lib/guest-checkout/flag';
 import { GUEST_BUY_FLAG_WAIT_MS, guestCartOn, publicConfigNow, useGuestCartFlag } from '@/lib/guest-cart/flag';
-import { addGuestLine, GUEST_CART_MAX_LINES as GUEST_CART_LINE_CAP, guestCartCount, type GuestAddResult } from '@/lib/guest-cart/store';
+import { addGuestLine, buyNowGuestLine, GUEST_CART_MAX_LINES as GUEST_CART_LINE_CAP, guestCartCount, linesBeforeBuyNow, type GuestAddResult } from '@/lib/guest-cart/store';
 import { useGuestCartLines } from '@/lib/guest-cart/use-guest-cart';
 import { RestockButton, useRestock } from './restock-button';
 import type { PublicConfig } from '@tubutree/app-core/api/config';
@@ -193,6 +193,8 @@ export default function AddToCart({
   const onGuestCart = phase === 'guest' && guestFlag.enabled;
   const cartCount = onGuestCart ? guestCartCount(guestLines) : (cartData?.itemCount ?? 0);
   const cartLines = buyFreeze ? buyFreeze.lines : onGuestCart ? guestLines : cartData?.items;
+  // "Mua ngay" của khách thay phần lần mua trước đã thêm, nên tiền và ghi chú của nó tính trên giỏ chưa có phần đó.
+  const buyLines = useMemo(() => (cartLines === guestLines ? linesBeforeBuyNow(guestLines) : cartLines), [cartLines, guestLines]);
   const { flash } = useRunningFlash();
   // Hết giờ khi khách đang xem: vẽ lại đúng mốc để chip và nút về giá thường, không chờ lần tải lại danh sách.
   useFlashListExpiry(flash);
@@ -255,8 +257,9 @@ export default function AddToCart({
   // Tiền theo luật máy chủ: quá giới hạn Giờ vàng mỗi khách thì cả dòng giỏ (số có sẵn + số thêm) tính giá thường, không phải qty × giá Giờ vàng.
   // "Mua ngay" chọn cả dòng giỏ của phân loại nên ghi `lineTotal`; "Thêm vào giỏ" ghi phần giỏ tăng (`total`). Giỏ chưa tải hay lỗi thì coi là rỗng.
   const line = selected ? variationLinePreview(selected, flashWithAllowance, qty, inCartQuantity(cartLines, selected.id)) : null;
+  const buyLine = selected && buyLines !== cartLines ? variationLinePreview(selected, flashWithAllowance, qty, inCartQuantity(buyLines, selected.id)) : line;
   // Một câu dưới ô Số lượng: mất giá Giờ vàng, hoặc giỏ đã có sẵn nên "Mua ngay" thanh toán cả dòng (nút ghi cả dòng, khách thấy số lớn hơn qty × đơn giá).
-  const overLimitText = line ? lineNote(line, qty, true) : null;
+  const overLimitText = (buyLine && lineNote(buyLine, qty, true)) ?? (line && lineNote(line, qty, false));
   // Giữ chỗ 2 dòng caption từ lần vẽ đầu khi khách đã đăng nhập đang xem Giờ vàng (dưới md): câu hết suất chỉ biết sau GET /flash-sales/me/allowance (về muộn 1–3 s) và không được đẩy phần dưới.
   // Phiên đang khôi phục (cờ phiên còn, chưa biết kết quả) cũng giữ ngay: pha đăng nhập chỉ về sau khi refresh qua mạng xong, giữ lúc đó thì chèn một dải mới đẩy phần dưới.
   // Khách chưa đăng nhập hoặc sản phẩm không có Giờ vàng thì không có số theo khách để chờ, không giữ dải trống.
@@ -459,7 +462,7 @@ export default function AddToCart({
   // Giỏ khách: ghi vào trình duyệt ngay, phản hồi như khách đã đăng nhập. "Mua ngay" thêm rồi sang thanh toán khi đặt hàng không đăng nhập bật, không thì sang giỏ (đặt hàng cần đăng nhập ở đó).
   // Trình duyệt chặn bộ nhớ thì trả false để đi lối cũ (nhớ món rồi sang đăng nhập).
   const addToGuestCart = (target: Variation, quantity: number, buyNow: boolean, checkoutOn: boolean): boolean => {
-    const res: GuestAddResult = addGuestLine({ variationId: target.id, slug, quantity, maxQty: target.stock });
+    const res: GuestAddResult = (buyNow ? buyNowGuestLine : addGuestLine)({ variationId: target.id, slug, quantity, maxQty: target.stock });
     if (!res.ok && res.reason === 'storage') return false;
     cartWrite.current = true;
     setBusy(true);
@@ -629,7 +632,7 @@ export default function AddToCart({
   }
 
   const addTotal = formatVnd(line?.total ?? 0);
-  const buyTotal = formatVnd(line?.lineTotal ?? 0);
+  const buyTotal = formatVnd(buyLine?.lineTotal ?? 0);
   // Chỉ nút đang chạy báo aria-busy (như `Button` của Mini App khi loading); cả hai cùng aria-disabled vì chung một khoá ghi giỏ.
   const locked = busy || queued !== null;
   const onBuying = queued ? queued.buyNow : buying;
@@ -818,7 +821,7 @@ export default function AddToCart({
           initialId={selectedId}
           initialQty={qty}
           busy={busy}
-          cartLines={cartLines}
+          cartLines={sheetMode === 'buy' ? buyLines : cartLines}
           // Khách chưa đăng nhập chỉ có giỏ khách (đã có ngay, không chờ mạng): bảng Mua ngay không giữ dải ghi chú trống. Đang khôi phục phiên hay mất mạng tạm thời thì giỏ vẫn có thể về.
           cartMayArrive={phase !== 'guest'}
           unitOn={unitOn}
