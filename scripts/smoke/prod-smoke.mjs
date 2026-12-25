@@ -3,8 +3,8 @@
 // Trình duyệt thật (Playwright) mở từng trang ở 360 và 375px; mọi yêu cầu không phải GET/HEAD/OPTIONS bị CHẶN tại trình duyệt (không tới máy chủ) và chỉ được đếm.
 //   node scripts/smoke/prod-smoke.mjs [--web https://tubutree.com] [--api https://api.tubutree.com] [--widths 360,375] [--expect <khoá>=<giá trị> ...]
 // Kiểm:
-//   Trang chủ, /dang-nhap (ô Email có mặt), /quet-ma, /vuon-xanh, một trang sản phẩm (lấy từ sitemap): HTTP 200, 0 lỗi console, 0 request hỏng
-//     (kể cả HTTP >= 400), 0 cuộn ngang, ở từng khổ. Chunk `/_next/static/` bị huỷ (ERR_ABORTED) được tải lại một lần bằng GET: 200 thì bỏ qua.
+//   Trang chủ, /dang-nhap (chạm được ô Email), /quet-ma, /vuon-xanh, một trang sản phẩm (lấy từ sitemap): HTTP 200, 0 lỗi console, 0 request hỏng
+//     (kể cả HTTP >= 400), 0 cuộn ngang, ở từng khổ. Chunk `/_next/static/` và ảnh bị huỷ (ERR_ABORTED) được tải lại một lần bằng GET: tải được thì bỏ qua.
 //   GET <api>/api/config/public: JSON, emailLoginConfigured (boolean), seasonalTheme (none|christmas|tet); --expect so giá trị.
 //   GET <web>/sitemap.xml: urlset, đủ địa chỉ, cùng gốc với web, có trang chủ và sản phẩm.
 //   zmp CLI: ghi số bản CLI nếu có. zmp 4.x không có lệnh chỉ đọc nào cho số bản Testing, nên mục này chỉ báo, không bao giờ làm đỏ.
@@ -28,6 +28,9 @@ export const MIN_PAGE_TEXT = 40;
 const FETCH_TIMEOUT_MS = 20_000;
 const NAV_TIMEOUT_MS = 45_000;
 const IDLE_TIMEOUT_MS = 10_000;
+const QUIET_MS = 500;
+const TAP_TIMEOUT_MS = 5_000;
+const NO_EMAIL_INPUT = 'không thấy ô Email (input[type=email])';
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -147,7 +150,7 @@ export function judgePage(audit, { needEmailForm = false } = {}) {
   const bad = [...audit.failed, ...audit.bad];
   if (bad.length > 0) problems.push(`${bad.length} request hỏng: ${bad.slice(0, 3).join(' | ')}`);
   if (audit.scrollWidth > audit.clientWidth) problems.push(`cuộn ngang: rộng ${audit.scrollWidth}px > khung ${audit.clientWidth}px`);
-  if (needEmailForm && !audit.emailForm) problems.push('không thấy ô Email (input[type=email])');
+  if (needEmailForm && !audit.emailForm) problems.push(audit.loginProblem || NO_EMAIL_INPUT);
   const wantPath = pathOf(audit.url);
   if (audit.finalPath !== wantPath) problems.push(`chuyển hướng: mở ${wantPath} nhưng dừng ở ${audit.finalPath}`);
   if (audit.textLength < MIN_PAGE_TEXT || audit.controls < 1) problems.push(`trang gần như trống: ${audit.textLength} ký tự chữ, ${audit.controls} điều khiển`);
@@ -171,16 +174,16 @@ export function summaryLines(opts, outcome, when) {
   return lines;
 }
 
-/** Lời gọi duy nhất ra mạng ngoài trình duyệt: luôn GET, không theo chuyển hướng, không gửi thân hay cookie. */
-export async function get(url, accept) {
+/** Lời gọi duy nhất ra mạng ngoài trình duyệt: luôn GET, không gửi thân hay cookie. Mặc định không theo chuyển hướng: cấu hình và sitemap phải trả lời đúng tại chỗ. */
+export async function get(url, accept, redirect = 'manual') {
   const res = await fetch(url, {
     method: 'GET',
-    redirect: 'manual',
+    redirect,
     headers: { accept, 'accept-encoding': 'identity', 'user-agent': 'tubu-prod-smoke/1 (read-only)' },
     signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
   });
   const body = Buffer.from(await res.arrayBuffer());
-  return { status: res.status, bytes: body.length, text: body.toString('utf8') };
+  return { status: res.status, bytes: body.length, type: res.headers.get('content-type') ?? '', text: body.toString('utf8') };
 }
 
 /** zmp CLI: chỉ hỏi số bản (`zmp --version`), không đăng nhập, không đọc token. */
@@ -203,31 +206,82 @@ export function isNextStatic(url) {
 /**
  * Next huỷ yêu cầu nạp trước của <Link> khi liên kết trượt khỏi khung nhìn, trang chuyển cảnh hay smoke đóng trang: trình duyệt báo ERR_ABORTED dù máy
  * chủ không lỗi. Hai loại: dữ liệu RSC (`?_rsc=`) và chunk JS/CSS của route đích (`/_next/static/…`, nạp trước theo link trên trang). Chunk tĩnh
- * không được miễn thẳng: `recheckAbortedStatic` tải lại nó. ERR_ABORTED của ảnh hay API vẫn tính là hỏng.
+ * không được miễn thẳng: `recheckAborted` tải lại nó, cũng như ảnh bị huỷ. ERR_ABORTED của API vẫn tính là hỏng.
  */
 export function isCancelledPrefetch(url, errorText) {
   if (!errorText.includes('ERR_ABORTED')) return false;
   return /[?&]_rsc=/.test(url) || isNextStatic(url);
 }
 
+function staticProblem(r) {
+  return r.status === 200 ? null : `HTTP ${r.status}`;
+}
+
+function imageProblem(r) {
+  if (r.status !== 200) return `HTTP ${r.status}`;
+  if (!/^image\//i.test(r.type ?? '')) return `không phải ảnh (${r.type || 'không có content-type'})`;
+  return r.bytes > 0 ? null : 'ảnh rỗng';
+}
+
 /**
- * Chunk `/_next/static/` bị huỷ chỉ được bỏ qua khi tải lại đúng địa chỉ đó (GET) ra 200. Chunk trang cần mà máy chủ treo hay mất thì lần tải lại
- * cũng hỏng, và vẫn tính là request hỏng. `seen` giữ kết quả theo địa chỉ để mỗi chunk chỉ tải lại một lần trong cả lượt smoke.
+ * Chunk `/_next/static/` hay ảnh bị huỷ chỉ được bỏ qua khi tải lại đúng địa chỉ đó (GET) ra 200, và với ảnh thì phải ra đúng một ảnh. Thứ trang cần mà
+ * máy chủ treo hay mất thì lần tải lại cũng hỏng, và vẫn tính là request hỏng. `seen` giữ kết quả theo địa chỉ để mỗi địa chỉ chỉ tải lại một lần
+ * trong cả lượt smoke. Ảnh đi theo chuyển hướng như trình duyệt, vì API ảnh trả 302 về ảnh gốc khi bận. Trả về số ảnh đã tải lại được.
  */
-export async function recheckAbortedStatic(audit, fetchGet, seen = new Map()) {
-  for (const url of new Set(audit.abortedStatic ?? [])) {
-    if (!seen.has(url)) {
-      seen.set(
-        url,
-        fetchGet(url, '*/*').then(
-          (r) => (r.status === 200 ? null : `HTTP ${r.status}`),
-          (e) => (e instanceof Error ? e.message : String(e)),
-        ),
-      );
+export async function recheckAborted(audit, fetchGet, seen = new Map()) {
+  const recheck = (urls, accept, redirect, problemOf) =>
+    Array.from(new Set(urls ?? []), (url) => {
+      if (!seen.has(url)) seen.set(url, fetchGet(url, accept, redirect).then(problemOf, (e) => (e instanceof Error ? e.message : String(e))));
+      return { url, why: seen.get(url) };
+    });
+  const failures = async (checks) => {
+    let ok = 0;
+    for (const { url, why } of checks) {
+      const problem = await why;
+      if (problem) audit.failed.push(`GET ${url} net::ERR_ABORTED, tải lại: ${problem}`);
+      else ok++;
     }
-    const why = await seen.get(url);
-    if (why) audit.failed.push(`GET ${url} net::ERR_ABORTED, tải lại: ${why}`);
+    return ok;
+  };
+  const statics = recheck(audit.abortedStatic, '*/*', 'manual', staticProblem);
+  const images = recheck(audit.abortedImages, 'image/avif,image/webp,image/*,*/*;q=0.8', 'follow', imageProblem);
+  await failures(statics);
+  return failures(images);
+}
+
+/**
+ * Chờ tới khi không còn yêu cầu đọc nào đang bay suốt `QUIET_MS`, tối đa `IDLE_TIMEOUT_MS`. `waitForLoadState('networkidle')` trả về ngay khi trang đã
+ * yên một lần từ trước, nên không thấy ảnh và API mà việc cuộn vừa gọi; rời trang lúc đó là chính smoke huỷ chúng.
+ */
+async function waitForReads(page, pending) {
+  const end = Date.now() + IDLE_TIMEOUT_MS;
+  let quietSince = Date.now();
+  while (Date.now() < end) {
+    if (pending.size > 0) quietSince = Date.now();
+    else if (Date.now() - quietSince >= QUIET_MS) return;
+    await page.waitForTimeout(50);
   }
+}
+
+/**
+ * Khách có chạm được các lối đăng nhập không; trả về câu lỗi, '' là đạt. Ô Email hiện sẵn, hoặc sau khi bấm "Dùng email" (cờ `auth.login_zalo_first`).
+ * Chạm thử (`trial`) chỉ kiểm nút không bị che, không phát click, nên không rời trang sang Zalo.
+ */
+async function loginProblemOf(page) {
+  const input = page.locator('input[type="email"]').first();
+  const opener = page.getByRole('button', { name: 'Dùng email', exact: true });
+  const zalo = page.getByRole('button', { name: /^(Đăng nhập với Zalo|Thử đăng nhập Zalo)$/ }).first();
+  const tap = (target, name, options = {}) => target.click({ timeout: TAP_TIMEOUT_MS, ...options }).then(() => '', () => `không chạm được ${name}`);
+  const shown = await input.or(opener).first().waitFor({ state: 'visible', timeout: 20_000 }).then(() => true, () => false);
+  if (!shown) return NO_EMAIL_INPUT;
+  const zaloProblem = (await zalo.isVisible()) ? await tap(zalo, `nút "${(await zalo.innerText()).trim()}"`, { trial: true }) : '';
+  if (zaloProblem) return zaloProblem;
+  if (!(await input.isVisible())) {
+    const openProblem = await tap(opener, 'nút "Dùng email"');
+    if (openProblem) return openProblem;
+    if (!(await input.waitFor({ state: 'visible', timeout: TAP_TIMEOUT_MS }).then(() => true, () => false))) return NO_EMAIL_INPUT;
+  }
+  return tap(input, 'ô Email (input[type=email])', { trial: true });
 }
 
 /**
@@ -236,7 +290,7 @@ export async function recheckAbortedStatic(audit, fetchGet, seen = new Map()) {
  */
 export async function auditPage(context, blocked, url, { waitEmailForm = false } = {}) {
   const page = await context.newPage();
-  const audit = { url, status: 0, console: [], pageErrors: [], failed: [], bad: [], abortedStatic: [], scrollWidth: 0, clientWidth: 0, emailForm: false, finalPath: '', textLength: 0, controls: 0 };
+  const audit = { url, status: 0, console: [], pageErrors: [], failed: [], bad: [], abortedStatic: [], abortedImages: [], scrollWidth: 0, clientWidth: 0, emailForm: false, finalPath: '', textLength: 0, controls: 0 };
   const blockedUrls = () => new Set(Array.from(blocked, (k) => k.slice(k.indexOf(' ') + 1)));
   page.on('console', (msg) => {
     if (msg.type() !== 'error') return;
@@ -245,7 +299,13 @@ export async function auditPage(context, blocked, url, { waitEmailForm = false }
     audit.console.push(`${msg.text().slice(0, 160)}${where ? ` (${where})` : ''}`);
   });
   page.on('pageerror', (e) => audit.pageErrors.push(String(e.message).slice(0, 200)));
+  const pending = new Set();
+  page.on('request', (req) => {
+    if (SAFE_METHODS.has(req.method())) pending.add(req);
+  });
+  page.on('requestfinished', (req) => pending.delete(req));
   page.on('requestfailed', (req) => {
+    pending.delete(req);
     const why = req.failure()?.errorText ?? '';
     if (why.includes('ERR_BLOCKED_BY_CLIENT') && blockedUrls().has(req.url())) return;
     // Mọi yêu cầu ghi đều bị ta chặn; lúc rời trang Chromium báo chúng ERR_ABORTED (fetch keepalive) thay vì ERR_BLOCKED_BY_CLIENT. Vẫn là ghi bị chặn, không phải trang hỏng.
@@ -255,6 +315,10 @@ export async function auditPage(context, blocked, url, { waitEmailForm = false }
     }
     if (isCancelledPrefetch(req.url(), why)) {
       if (isNextStatic(req.url())) audit.abortedStatic.push(req.url());
+      return;
+    }
+    if (why.includes('ERR_ABORTED') && req.method() === 'GET' && req.resourceType() === 'image') {
+      audit.abortedImages.push(req.url());
       return;
     }
     audit.failed.push(`${req.method()} ${req.url()} ${why}`.trim());
@@ -267,17 +331,12 @@ export async function auditPage(context, blocked, url, { waitEmailForm = false }
     audit.status = res ? res.status() : 0;
     await page.waitForLoadState('networkidle', { timeout: IDLE_TIMEOUT_MS }).catch(() => undefined);
     if (waitEmailForm) {
-      audit.emailForm = await page
-        .locator('input[type="email"]')
-        .first()
-        .waitFor({ state: 'visible', timeout: 20_000 })
-        .then(() => true)
-        .catch(() => false);
+      audit.loginProblem = await loginProblemOf(page);
+      audit.emailForm = audit.loginProblem === '';
     }
     // Kéo xuống đáy để ảnh và khối tải lười cũng phát request thật, rồi đo cuộn ngang sau cùng.
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-    await page.waitForLoadState('networkidle', { timeout: IDLE_TIMEOUT_MS }).catch(() => undefined);
-    await page.waitForTimeout(500);
+    await waitForReads(page, pending);
     const m = await page.evaluate(() => ({
       scrollWidth: Math.max(document.documentElement.scrollWidth, document.body ? document.body.scrollWidth : 0),
       clientWidth: document.documentElement.clientWidth,
@@ -429,7 +488,7 @@ export async function runSmoke(opts, deps = {}) {
   const fetchGet = deps.fetchGet ?? get;
   const open = deps.openBrowser ?? openBrowser;
   const zmp = deps.probeZmp ?? probeZmp;
-  const staticChecks = new Map();
+  const abortedChecks = new Map();
   const results = [];
   const facts = { pages: { total: 0, ok: 0, paths: 0, console: 0, failed: 0, sideways: 0, blocked: 0 }, config: '', sitemap: '', zmp: '' };
   const check = async (name, fn) => {
@@ -476,12 +535,12 @@ export async function runSmoke(opts, deps = {}) {
         facts.pages.total++;
         const r = await check(name, async () => {
           const audit = await browser.audit(width, `${opts.web}${p.path}`, { waitEmailForm: p.waitEmailForm });
-          await recheckAbortedStatic(audit, fetchGet, staticChecks);
+          const reloaded = await recheckAborted(audit, fetchGet, abortedChecks);
           const verdict = judgePage(audit, { needEmailForm: p.waitEmailForm === true });
           facts.pages.console += audit.console.length + audit.pageErrors.length;
           facts.pages.failed += audit.failed.length + audit.bad.length;
           if (audit.scrollWidth > audit.clientWidth) facts.pages.sideways++;
-          return { ok: verdict.ok, detail: verdict.ok ? `HTTP ${audit.status}, 0 lỗi console, 0 request hỏng, 0 cuộn ngang` : verdict.problems.join('; ') };
+          return { ok: verdict.ok, detail: verdict.ok ? `HTTP ${audit.status}, 0 lỗi console, 0 request hỏng, 0 cuộn ngang${reloaded > 0 ? ` (${reloaded} ảnh bị huỷ, tải lại được)` : ''}` : verdict.problems.join('; ') };
         });
         if (r.ok) facts.pages.ok++;
       }

@@ -33,6 +33,8 @@ export interface SuggestFeedProps {
   kind: HomeKindState;
   /** Trang đã có nhiều dải bán chạy phía trên: điện thoại chỉ hiện `SHORT_PHONE_CARDS` thẻ, từ md vẫn đủ. */
   shortOnPhone?: boolean;
+  /** `exclude` chưa đủ (kệ phía trên còn đang tải): giữ khung chờ, vì vẽ rồi mới bớt món là xáo lưới dưới tay khách. */
+  waiting?: boolean;
 }
 
 /** Hai hàng hai cột, bằng sàn `minItems` của kệ `home.suggest`. */
@@ -68,7 +70,7 @@ function SuggestGrid({ items, interleave, shortOnPhone }: { items: readonly Prod
  * cuối lưới nút "Khám phá tất cả (N sản phẩm)" vào trang sản phẩm, N là tổng thật API trả. Thứ tự xoay theo ngày Việt Nam (`seed`): quay lại, mở lại trong ngày
  * không xáo lưới. Khách đã đăng nhập thấy gợi ý cá nhân lên đầu.
  */
-export function SuggestFeed({ initial, seed: serverSeed, exclude, interleave, kind, shortOnPhone = false }: SuggestFeedProps) {
+export function SuggestFeed({ initial, seed: serverSeed, exclude, interleave, kind, shortOnPhone = false, waiting = false }: SuggestFeedProps) {
   const router = useRouter();
   const authed = useAuthPhase() === 'authenticated';
   // Chốt một lần mỗi lần mở: qua nửa đêm giữa chừng không đổi thứ tự dưới chân khách.
@@ -106,7 +108,7 @@ export function SuggestFeed({ initial, seed: serverSeed, exclude, interleave, ki
   // Món của kệ trên có thể chiếm gần hết trang đầu: thiếu trần mà còn trang sau thì tải tiếp ngầm, đủ trần thì thôi.
   const { items, fill } = suggestHomeSlice(fresh, !!hasNextPage && !pages.isError);
   // Chờ cả gợi ý theo món xem (kể cả khi trang 1 có sẵn từ server): vẽ lưới thường rồi đổi thứ tự khi gợi ý về là xáo dưới tay khách.
-  const loadingFirst = pages.isLoading || (authed && forYou.isPending && !pages.data) || (wantPicks && picks.isPending);
+  const loadingFirst = waiting || pages.isLoading || (authed && forYou.isPending && !pages.data) || (wantPicks && picks.isPending);
   useEffect(() => {
     if (fill && !isFetchingNextPage) void fetchNextPage();
   }, [fill, isFetchingNextPage, fetchNextPage]);

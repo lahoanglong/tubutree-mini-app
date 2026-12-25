@@ -6,7 +6,6 @@ import { useRouter } from 'next/navigation';
 import { smartPush } from '@/lib/root-link-guard';
 import { useWindowScrollRestore } from '@/lib/use-window-scroll-restore';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import type { ProductCard } from '@tubutree/app-core/api/catalog';
 import { meSummaryQuery } from '@tubutree/app-core/api/me-summary';
 import { categoriesQuery } from '@tubutree/app-core/queries/catalog';
 import { flashUpcomingQuery } from '@tubutree/app-core/queries/flash-sale';
@@ -18,7 +17,7 @@ import { useAuthPhase, useAuthRestoring } from '@/lib/auth-phase';
 import { coreHttp } from '@/lib/core-http';
 import { armHomeFeed, disarmHomeFeed } from '@/lib/home-feed';
 import { HomeRestoreHintContext } from '@/lib/home-restore-context';
-import { BRAND_RAIL_KEY, BRAND_RAIL_MAX } from '@/lib/home-brands';
+import type { HomeBrand } from '@/lib/home-brands';
 import { homeText } from '@/lib/home-text';
 import { browserStorage } from '@/lib/recently-viewed';
 import type { HomeRestoreHint } from '@/lib/home-restore-hint';
@@ -42,7 +41,7 @@ const Sale1212Block = dynamic(() => import('./sale-1212-strip').then((m) => m.Sa
 import { useSale1212 } from './use-sale-1212';
 import { FlashSale } from './flash-sale';
 import { homeKeptOrder, homeRenderOrder, refreshHomeQueries } from './home-blocks';
-import { HomeBrandRails } from './home-brand-rails';
+import { HomeBrandRails, useRailSlugs } from './home-brand-rails';
 import { HomeWheelLine } from './home-wheel-line';
 import { HomeBlockErrorSuppressed } from './home-block-error';
 import { HomeHeader } from './home-header';
@@ -259,6 +258,8 @@ function HomeViewBody({ initial }: { initial: HomeInitial }) {
         rootMargin={brandRails ? SUGGEST_BELOW_RAILS_NEAR : undefined}
       >
         <SuggestBelowRails
+          brands={brandRails?.brands ?? NO_BRANDS}
+          flashSlugs={flashSlugs}
           shortOnPhone={brandRails !== null}
           initial={initial.suggest}
           seed={initial.suggestSeed}
@@ -358,12 +359,13 @@ function HomeViewBody({ initial }: { initial: HomeInitial }) {
   );
 }
 
-/** Lưới Gợi ý bỏ thêm món đã nằm ở các dải thương hiệu. Đọc một lần lúc dựng (khách đã cuộn qua các dải nên chúng đã tải): đọc lại mỗi lần dải tải xong sẽ đảo lưới dưới tay khách. */
-function SuggestBelowRails({ exclude, ...rest }: SuggestFeedProps) {
-  const qc = useQueryClient();
-  const [inRails] = useState(() => qc.getQueriesData<ProductCard[]>({ queryKey: BRAND_RAIL_KEY }).flatMap(([, items]) => (items ?? []).slice(0, BRAND_RAIL_MAX).map((p) => p.slug)));
-  const all = useMemo(() => new Set([...exclude, ...inRails]), [exclude, inRails]);
-  return <SuggestFeed {...rest} exclude={all} />;
+const NO_BRANDS: readonly HomeBrand[] = [];
+
+/** Lưới Gợi ý bỏ thêm món đã nằm ở các dải thương hiệu; chưa biết đủ món của các dải thì giữ khung chờ. */
+function SuggestBelowRails({ exclude, brands, flashSlugs, ...rest }: SuggestFeedProps & { brands: readonly HomeBrand[]; flashSlugs: ReadonlySet<string> }) {
+  const inRails = useRailSlugs(brands, flashSlugs);
+  const all = useMemo(() => new Set([...exclude, ...(inRails ?? [])]), [exclude, inRails]);
+  return <SuggestFeed {...rest} exclude={all} waiting={inRails === null} />;
 }
 
 // Header 56px dính đầu trang khi cuộn ở điện thoại; từ md thanh đầu website đã có ô tìm nên trả về bình thường.
