@@ -10,11 +10,12 @@ interface PartQuery {
   data: unknown;
   isError: boolean;
   error: unknown;
+  fetchStatus: string;
   refetch: () => Promise<unknown>;
 }
 
-/** 404 là phần đó đang tắt cờ ở máy chủ, không phải lỗi. */
-const broken = (q: PartQuery) => q.isError && q.data === undefined && errorStatus(q.error) !== 404;
+/** 404 là phần đó đang tắt cờ ở máy chủ, không phải lỗi. `paused`: mất mạng thì React Query treo truy vấn chờ mạng chứ không báo lỗi. */
+const broken = (q: PartQuery) => q.data === undefined && (q.fetchStatus === 'paused' || (q.isError && errorStatus(q.error) !== 404));
 
 /**
  * Các khối phụ của Vườn tự ẩn khi không có dữ liệu, nên tải hỏng thì trông như không có gì. Một dòng chung cho mọi khối của tab đang mở; bấm chỉ tải lại phần hỏng.

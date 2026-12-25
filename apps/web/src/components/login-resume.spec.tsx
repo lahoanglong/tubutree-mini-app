@@ -31,7 +31,9 @@ import LoginPage from '@/app/dang-nhap/page';
 import { GroupBuyView } from '@/app/mua-chung/group-buy-view';
 import { PdpGroupBuyRow } from '@/app/san-pham/[slug]/pdp-extras';
 import { WishlistHeart } from '@/components/catalog/wishlist-heart';
+import { ApiError } from '@/lib/client-api';
 import { rememberLoginIntent, takeLoginIntent } from '@/lib/login-intent';
+import { NOTICE_EVENT } from '@/lib/notice';
 
 const GROUP = {
   id: 'a',
@@ -81,8 +83,9 @@ describe('trang đăng nhập nói vì sao khách được đưa tới', () => {
 
   it.each([
     ['wishlist', 'Đăng nhập xong, món vừa chọn sẽ được lưu vào Yêu thích.'],
-    ['group', 'Đăng nhập xong, nhóm mua chung sẽ được mở ngay.'],
-    ['join', 'Đăng nhập xong, bạn sẽ vào nhóm mua chung vừa chọn.'],
+    // Máy chủ chỉ cho tài khoản Zalo hoặc đã xác minh SĐT mua chung: nói trước, không hứa suông với khách chọn Email hay Google.
+    ['group', 'Đăng nhập để mở nhóm mua chung. Cần tài khoản Zalo hoặc số điện thoại đã xác minh.'],
+    ['join', 'Đăng nhập để vào nhóm mua chung. Cần tài khoản Zalo hoặc số điện thoại đã xác minh.'],
     ['restock', 'Đăng nhập xong, Tubu Tree sẽ báo bạn khi món này có hàng.'],
   ] as const)('%s: thay câu chung bằng đúng lý do', async (kind, text) => {
     rememberLoginIntent({ kind, id: 'x', path: '/san-pham/dau-goi' });
@@ -101,7 +104,7 @@ describe('trang đăng nhập nói vì sao khách được đưa tới', () => {
     rememberLoginIntent({ kind: 'group', id: 'x', path: '/san-pham/dau-goi' });
     await open('/san-pham/dau-goi');
     leave();
-    expect((await open('/san-pham/dau-goi')).textContent).toContain('nhóm mua chung sẽ được mở ngay');
+    expect((await open('/san-pham/dau-goi')).textContent).toContain('Đăng nhập để mở nhóm mua chung.');
   });
 
   it('web đang tạm ngưng đăng nhập: không hứa làm tiếp', async () => {
@@ -169,5 +172,29 @@ describe('đăng nhập xong thì làm tiếp', () => {
     mocks.phase = 'authenticated';
     await mount(<GroupBuyView invitedId="a" />);
     expect(mocks.post.mock.calls.map((x) => x[0])).toEqual(['/group-buy/a/join']);
+  });
+
+  it('Tham gia nhóm mà khách vốn đã ở trong nhóm: không gửi lệnh, không báo lỗi', async () => {
+    rememberLoginIntent({ kind: 'join', id: 'a', path: '/mua-chung/a' });
+    mocks.phase = 'authenticated';
+    const inside = { ...GROUP, joined: true };
+    mocks.get.mockImplementation(async (path: string) => (path === '/config/public' ? config : path === '/group-buy' ? [inside] : path.startsWith('/group-buy/') ? inside : []));
+    const { container } = await mount(<GroupBuyView invitedId="a" />);
+    expect(mocks.post).not.toHaveBeenCalled();
+    expect(container.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it('Mở nhóm ở trang món mà máy chủ từ chối (tài khoản Email chưa xác minh SĐT): báo ở ô nổi, vì hàng nút nằm dưới màn đầu', async () => {
+    const heard: string[] = [];
+    const hear = (e: Event) => void heard.push(String((e as CustomEvent).detail));
+    window.addEventListener(NOTICE_EVENT, hear);
+    const reason = 'Ưu đãi này cần tài khoản đã xác minh số điện thoại.';
+    mocks.post.mockRejectedValue(new ApiError(reason, 400));
+    rememberLoginIntent({ kind: 'group', id: 'p1', path: '/san-pham/dau-goi' });
+    mocks.phase = 'authenticated';
+    const { container } = await mount(<PdpGroupBuyRow productId="p1" slug="dau-goi" />);
+    window.removeEventListener(NOTICE_EVENT, hear);
+    expect(heard).toEqual([reason]);
+    expect(container.querySelector('[role="alert"]')!.textContent).toBe(reason);
   });
 });

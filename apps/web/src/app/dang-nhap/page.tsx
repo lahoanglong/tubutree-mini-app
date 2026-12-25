@@ -34,11 +34,14 @@ const SENTENCE_LINK = 'tubu-hit-44 whitespace-nowrap font-medium text-forest-700
 
 type Redirecting = 'zalo' | 'google' | null;
 
-/** Khách vừa bấm gì mà phải đăng nhập: nói ngay việc đó sẽ chạy tiếp, thay cho câu giới thiệu chung. */
+/**
+ * Khách vừa bấm gì mà phải đăng nhập, thay cho câu giới thiệu chung. Mua chung không hứa "xong ngay": máy chủ từ chối tài khoản Email và Google chưa xác minh SĐT
+ * (`assertRealUser`), nên nói điều kiện trước khi khách chọn cách đăng nhập.
+ */
 const REASON: Record<LoginIntentKind, string> = {
   wishlist: 'Đăng nhập xong, món vừa chọn sẽ được lưu vào Yêu thích.',
-  group: 'Đăng nhập xong, nhóm mua chung sẽ được mở ngay.',
-  join: 'Đăng nhập xong, bạn sẽ vào nhóm mua chung vừa chọn.',
+  group: 'Đăng nhập để mở nhóm mua chung. Cần tài khoản Zalo hoặc số điện thoại đã xác minh.',
+  join: 'Đăng nhập để vào nhóm mua chung. Cần tài khoản Zalo hoặc số điện thoại đã xác minh.',
   restock: 'Đăng nhập xong, Tubu Tree sẽ báo bạn khi món này có hàng.',
 };
 

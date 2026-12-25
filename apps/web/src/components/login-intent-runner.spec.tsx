@@ -66,6 +66,19 @@ describe('LoginIntentRunner', () => {
     expect(mocks.http.post).not.toHaveBeenCalled();
   });
 
+  it.each(['group', 'join'] as const)('%s: đăng nhập xong mà khách sang trang khác thì bỏ; còn ở đúng trang thì để màn đó làm', async (kind) => {
+    rememberLoginIntent({ kind, id: 'x', path: PATH });
+    openLoginIntent(PATH);
+    await go('authenticated', PATH);
+    await go('authenticated', '/gio-hang');
+    await go('authenticated', PATH);
+    expect(takeLoginIntent(kind)).toBeNull();
+    rememberLoginIntent({ kind, id: 'x', path: `${PATH}?ref=A` });
+    await go('loading', PATH);
+    await go('authenticated', PATH);
+    expect(takeLoginIntent(kind)).not.toBeNull();
+  });
+
   it('vừa bấm, chưa kịp sang trang đăng nhập: việc còn nguyên', async () => {
     await go('loading', PATH);
     await go('guest', PATH);

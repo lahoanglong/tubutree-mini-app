@@ -18,7 +18,7 @@ import { useHydrated } from '@/lib/use-hydrated';
 import { useLazyView } from '@/lib/use-lazy-view';
 import { MD_UP, useMediaQuery } from '@/lib/use-media-query';
 import { loginHref } from '@/lib/return-to';
-import { refreshSession } from '@/lib/client-api';
+import { NetworkError, refreshSession } from '@/lib/client-api';
 import { coreHttp } from '@/lib/core-http';
 import { gardenPoints } from '@tubutree/app-core/points-lots';
 import { isWebRouteReady } from '@/lib/route-map';
@@ -60,6 +60,7 @@ import { WeeklyLeaderboard } from '@/components/game/weekly-leaderboard';
 import { WheelPrizeSheet } from '@/components/game/wheel-prize-sheet';
 import { PAGE_WIDE } from '@/lib/page-frame';
 import { actionErrorText, loadErrorText } from '@/lib/error-text';
+import { albumQuery } from '@tubutree/app-core/game-album/api';
 import { miniTodayQuery } from '@tubutree/app-core/game-mini/today';
 import { matcherOn, matcherStatusQuery } from '@tubutree/app-core/game-mini/matcher-status';
 import { miniEarnQuizLeft, miniPlayPath, playableToday } from '@tubutree/app-core/game-mini/format';
@@ -155,7 +156,7 @@ function GameBody() {
   const [earn, setEarn] = useState<{ open: boolean; missing: number | null }>({ open: false, missing: null });
   const [waterTick, setWaterTick] = useState(0);
   const couponUse = useCouponUse();
-  const { profileQ, quizQ, quiz, board, missionsQ, missions, forest, community, codex, season, seasonBoard, friends, garden, gardenQ, boardQ, seasonPass, quietParts } = useGameData(true, {
+  const { profileQ, quizQ, quiz, board, missionsQ, dailyQ, missions, forest, community, codex, season, seasonBoard, friends, garden, gardenQ, boardQ, seasonPass, quietParts } = useGameData(true, {
     garden: tab === 'garden',
     community: tab === 'community',
     friends: GAME_SOCIAL_ON_WEB && (tab === 'community' || earn.open),
@@ -180,6 +181,9 @@ function GameBody() {
   // staleTime như mọi nơi khác dùng chung khoá này (use-check-in, green-play-hub, nút chấm đáy): mount lại sau khi nạp lười không gọi GET /me/daily-check-in lần hai; điểm danh xong vẫn tải lại nhờ invalidateQueries.
   const checkInStatusQ = useQuery({ ...checkInQuery(coreHttp), staleTime: 60_000 });
   const { mini: miniToday, miniQ } = useMiniToday(true);
+  // Cùng khoá với thẻ Chọn Chuẩn Xanh và dòng Sổ tay của Sảnh Game: chỉ để biết chúng hỏng, không gọi thêm.
+  const matcherQ = useQuery({ ...matcherStatusQuery(coreHttp), enabled: miniToday !== null });
+  const albumQ = useQuery({ ...albumQuery(coreHttp, true), enabled: miniToday !== null });
   // Đố Xanh có thể tắt riêng trong khi Đúng Thùng vẫn bật: khối đố vui cũ chỉ nhường chỗ khi chính Đố Xanh đang mở.
   const miniQuiz = miniToday?.games.some((g) => g.game === 'daily_quiz') ? miniToday : null;
   // Điểm dùng được: vòng quay chỉ trừ điểm thường chưa khoá, góp quỹ trừ thêm cả điểm quy đổi. Chưa tải được thì null để
@@ -223,7 +227,8 @@ function GameBody() {
 
   if (isLoading) return <GameSkeleton />;
   // Hồ sơ là dữ liệu chủ đạo của trang (chuỗi/giọt nước/tác động xanh): lỗi thì báo rõ, không dựng với số 0 trông như "mất hết tiến độ".
-  if (isError && !profile) return <ErrorState message={errText(profileError)} onRetry={() => refetch()} />;
+  // Mất mạng từ trước khi mở trang thì truy vấn bị treo (`paused`), không thành lỗi, nhưng khách cũng chưa có gì để xem.
+  if (!profile && (isError || profileQ.fetchStatus === 'paused')) return <ErrorState message={errText(profileError ?? new NetworkError(false))} onRetry={() => refetch()} />;
 
   const eco = profile?.ecoImpact;
   const checkedInToday = isSameVNDay(profile?.lastCheckInAt ?? null);
@@ -282,7 +287,7 @@ function GameBody() {
         <div className="sticky-below-back sticky z-10 bg-stone-25 py-1" style={{ top: headerOffset }}>
           <SegmentedTabs items={GAME_TABS.map((t) => ({ key: t.key, label: t.label }))} value={tab} onChange={setTab} label="Vườn Xanh" />
         </div>
-        <GardenPartError key={tab} parts={tab === 'today' ? [missionsQ] : tab === 'games' ? [miniQ] : quietParts} />
+        <GardenPartError key={tab} parts={tab === 'today' ? [missionsQ, dailyQ] : tab === 'games' ? [miniQ, matcherQ, albumQ] : quietParts} />
 
         <GameTabPanel tab="today" active={tab === ('today' satisfies GameTabKey)} layout="split">
           <GameCol place={GAME_COL.top}>

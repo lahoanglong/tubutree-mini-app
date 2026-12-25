@@ -43,6 +43,7 @@ import { pointsEarnPopup, POINTS_EARN_POPUP } from '@tubutree/app-core/points-ea
 import { percentLabel, pointsBoostOf } from '@/lib/points-boost';
 import { pointsBoostText } from '@/lib/home-text';
 import { rememberLoginIntent, takeLoginIntent } from '@/lib/login-intent';
+import { announceNotice } from '@/lib/notice';
 import { loginHref } from '@/lib/return-to';
 import { useAfterSession } from '@/lib/use-after-session';
 import { freeshipLine, freeshipPlaceholder, groupBuyPitch, FREESHIP_MASK_CLASS, OFFERS_HINT_KEY, OFFERS_SLOT_MASK_CLASS, offersSlotNeeded, pdpCoupons, resolveFreeshipFrom } from '@/lib/pdp-logic';
@@ -558,9 +559,9 @@ export function PdpGroupBuyRow({ productId, slug }: { productId: string; slug: s
     open();
   };
 
-  // Quay về sau đăng nhập: mở nốt nhóm khách đã bấm.
+  // Quay về sau đăng nhập: mở nốt nhóm khách đã bấm. Trang mở lại ở đầu, hàng nút nằm dưới xa, nên lỗi phải báo thêm ở ô nổi.
   useEffect(() => {
-    if (phase === 'authenticated' && takeLoginIntent('group', pagePath(slug))) create.mutate();
+    if (phase === 'authenticated' && takeLoginIntent('group', pagePath(slug))) create.mutate(undefined, { onError: (e) => announceNotice(actionErrorText(e)) });
     // `create` đổi tham chiếu mỗi lần vẽ: chạy theo phiên là đủ.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase, slug]);

@@ -176,7 +176,14 @@ export function GroupBuyView({ invitedId }: { invitedId?: string }) {
   useEffect(() => {
     if (!authed) return;
     const joining = takeLoginIntent('join', herePath);
-    if (joining) joinM.mutate(joining.id);
+    // Lúc bấm còn là khách nên thẻ chưa biết khách vốn đã ở trong nhóm: hỏi lại trước, kẻo máy chủ trả lỗi "đã tham gia" cho người không làm gì sai.
+    if (joining)
+      void qc
+        .fetchQuery(groupBuyOneQuery(coreHttp, joining.id, viewer))
+        .then((g) => g.joined, () => false)
+        .then((inside) => {
+          if (!inside) joinM.mutate(joining.id);
+        });
     const starting = takeLoginIntent('group', herePath);
     if (starting) startM.mutate(starting.id);
     // Hai lệnh đổi tham chiếu mỗi lần vẽ: chạy theo phiên là đủ.

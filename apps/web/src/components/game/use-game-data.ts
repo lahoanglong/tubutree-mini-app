@@ -1,6 +1,7 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
+import { dailyMissionsQuery } from '@tubutree/app-core/engagement/daily-api';
 import { SEASON_PASS_ENABLED } from '@tubutree/app-core/features';
 import {
   gameBoardQuery,
@@ -31,6 +32,8 @@ export function useGameData(authed: boolean, tabs: { garden: boolean; community:
   const quizQ = useQuery({ ...gameQuizQuery(coreHttp), enabled: authed });
   const quiz = quizQ.data;
   const missionsQ = useQuery({ ...gameMissionsQuery(coreHttp), enabled: authed });
+  // Thẻ Nhiệm vụ tự đọc cùng khoá này để vẽ phần Hôm nay; ở đây chỉ để biết nó hỏng.
+  const dailyQ = useQuery({ ...dailyMissionsQuery(coreHttp), enabled: authed });
   const forestQ = useQuery({ ...gameForestQuery(coreHttp), enabled: authed && tabs.garden });
   const boardQ = useQuery({ ...gameBoardQuery(coreHttp), enabled: tabs.community });
   const board = boardQ.data;
@@ -56,6 +59,7 @@ export function useGameData(authed: boolean, tabs: { garden: boolean; community:
     quiz,
     board,
     missionsQ,
+    dailyQ,
     missions: missionsQ.data,
     forest: forestQ.data,
     community: communityQ.data,

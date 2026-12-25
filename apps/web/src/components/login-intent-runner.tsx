@@ -3,7 +3,7 @@
 import { useEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuthPhase } from '@/lib/auth-phase';
-import { dropSeenLoginIntent, takeLoginIntent } from '@/lib/login-intent';
+import { dropLoginIntentElsewhere, dropSeenLoginIntent, takeLoginIntent } from '@/lib/login-intent';
 import { announceNotice } from '@/lib/notice';
 import { useShellPathname } from '@/lib/shell-pathname';
 
@@ -25,7 +25,10 @@ export function LoginIntentRunner() {
     // Việc báo hàng về đăng ký theo `pending-restock.ts`; ở đây chỉ dọn câu lý do.
     takeLoginIntent('restock');
     const intent = takeLoginIntent('wishlist');
-    if (!intent) return;
+    if (!intent) {
+      dropLoginIntentElsewhere(pathname);
+      return;
+    }
     import('./catalog/wishlist-heart')
       .then((m) => m.saveToWishlist(qc, intent.id))
       .then(

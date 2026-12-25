@@ -89,6 +89,12 @@ export function openLoginIntent(returnTo: string | null, now: number = Date.now(
   return plain(v);
 }
 
+/** Đã đăng nhập mà ở trang khác nơi đã bấm: bỏ việc đó, kẻo vài phút sau khách mở lại trang cũ để xem thì web tự làm. */
+export function dropLoginIntentElsewhere(pathname: string, now: number = Date.now()): void {
+  const v = read(now);
+  if (v && v.path.split('?')[0] !== pathname) clear();
+}
+
 /** Khách rời trang đăng nhập mà chưa đăng nhập: quên việc đó, để lần đăng nhập sau không tự làm điều khách đã bỏ. */
 export function dropSeenLoginIntent(now: number = Date.now()): void {
   if (read(now)?.seen) clear();
