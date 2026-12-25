@@ -291,7 +291,7 @@ vi.mock('@/lib/admin-client', async (importOriginal) => {
     getOrderOpsCounts: async (...args: unknown[]) => {
       mocks.opsCountsCalls.push(args);
       if (mocks.opsCountsMode === 'fail') throw new Error('500');
-      return { guestWeb: 5, guestWebUnmerged: 2, bankTransferPending: 3, bankTransferOverdue: 1, overdueCancelled: 4, ttlHours: 24 };
+      return { guestWeb: 5, guestWebUnmerged: 2, bankTransferPending: 3, bankTransferOverdue: 1, overdueCancelled: 4, stuckOrders: 6, stuckDays: 3, ttlHours: 24 };
     },
     getOrderStatusCounts: async (...args: unknown[]) => {
       mocks.statusCountsCalls.push(args);
@@ -5549,7 +5549,7 @@ describe('admin/page — đơn hàng: bộ lọc theo link, hồ sơ khách, xá
   const group = (c: HTMLElement, label: string) => c.querySelector(`[role="group"][aria-label="${label}"]`)!;
   const chip = (c: HTMLElement, startsWith: string) =>
     [...group(c, 'Cần đóng gói, chờ nhận tiền').querySelectorAll('button')].find((b) => b.textContent?.startsWith(startsWith))!;
-  const tile = (c: HTMLElement, k: 'guest' | 'bankPending' | 'overdueCancelled') => c.querySelector<HTMLButtonElement>(`[data-ops-tile="${k}"]`)!;
+  const tile = (c: HTMLElement, k: 'stuck' | 'guest' | 'bankPending' | 'overdueCancelled') => c.querySelector<HTMLButtonElement>(`[data-ops-tile="${k}"]`)!;
   const narrowScreen = () => {
     const mm = vi.fn().mockImplementation((q: string) => ({ matches: q.includes('max-width'), media: q, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
     window.matchMedia = mm as unknown as typeof window.matchMedia;
@@ -5679,6 +5679,27 @@ describe('admin/page — đơn hàng: bộ lọc theo link, hồ sơ khách, xá
     expect(lastArgs()[1]).toBeUndefined();
     expect(lastArgs()[9]).toEqual({});
     expect(window.location.search).toBe('?tab=orders');
+  });
+
+  it('Y75: ô "Quá 3 ngày chưa xử lý" lọc đơn treo ở mọi trạng thái, cũ nhất trước, F5 giữ; bấm lại trả về trạng thái trước', async () => {
+    window.history.replaceState(null, '', '/admin?tab=orders&status=DELIVERED');
+    const { container } = await mount();
+    expect(tile(container, 'stuck').textContent).toBe('Quá 3 ngày chưa xử lý6');
+    click(tile(container, 'stuck'));
+    await flush();
+    expect(lastArgs()[1]).toBeUndefined();
+    expect(lastArgs()[9]).toEqual({ queue: 'stuck', order: 'asc' });
+    expect(window.location.search).toBe('?tab=orders&queue=stuck');
+    click(tile(container, 'stuck'));
+    await flush();
+    expect(lastArgs()[1]).toBe('DELIVERED');
+    expect(lastArgs()[9]).toEqual({});
+
+    document.body.innerHTML = '';
+    window.history.replaceState(null, '', '/admin?tab=orders&queue=stuck');
+    const again = await mount();
+    expect(lastArgs()[9]).toEqual({ queue: 'stuck', order: 'asc' });
+    expect(tile(again.container, 'stuck').getAttribute('aria-pressed')).toBe('true');
   });
 
   it('w7-03: ô "Khách vãng lai (Web)" thêm guest=web, ghép được với chờ CK, link giữ; số KPI gửi kèm guest', async () => {

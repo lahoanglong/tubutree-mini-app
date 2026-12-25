@@ -112,6 +112,32 @@ test.describe('Admin — bàn vận hành đơn (w7-03)', () => {
   }
 });
 
+test.describe('Admin — đơn treo quá số ngày cấu hình (Y75)', () => {
+  for (const vp of VIEWPORTS) {
+    test(`ô "Quá 3 ngày chưa xử lý" có số, bấm ra danh sách đơn treo kèm số ngày (${vp.tag} px)`, async ({ page: p, api }) => {
+      mockAdminSession(api);
+      await p.setViewportSize({ width: vp.width, height: vp.height });
+      await p.addInitScript(() => window.localStorage.setItem('tubu_web_session', '1'));
+      const stuck: AdminOrder = { ...GUEST_ORDER, id: 'o3', code: 'TT-20261116-TREO', status: 'CONFIRMED', paymentMethod: 'COD', paymentDeadline: null, paymentRemindersSent: null, paymentLastRemindedAt: null, stuckDays: 39 };
+      api.get('/admin/orders/status-counts', { all: 1, byStatus: { CONFIRMED: 1 } });
+      api.get('/admin/orders/ops-counts', { ...COUNTS, stuckOrders: 6, stuckDays: 3 });
+      api.get('/admin/orders', page([stuck]));
+
+      await p.goto('/admin?tab=orders');
+      const tile = p.locator('[data-ops-tile="stuck"]');
+      await expect(tile).toContainText('Quá 3 ngày chưa xử lý', { timeout: 15_000 });
+      await expect(tile).toContainText('6');
+      await expect(p.locator('[data-stuck-days]:visible')).toHaveText(['Treo 39 ngày']);
+      await tile.click();
+      await expect(tile).toHaveAttribute('aria-pressed', 'true');
+      await expect(p).toHaveURL(/queue=stuck/);
+      await expect.poll(() => api.callsTo('GET', '/admin/orders').at(-1)?.query.get('queue')).toBe('stuck');
+      expect(await noHorizontalOverflow(p)).toBeLessThanOrEqual(0);
+      await shot(p, `don-treo-${vp.tag}`);
+    });
+  }
+});
+
 test.describe('Admin — nguồn khách trên đơn', () => {
   for (const vp of VIEWPORTS) {
     test(`lọc đơn theo nguồn khách và chi tiết đơn có dòng Nguồn (${vp.tag} px)`, async ({ page: p, api }) => {

@@ -62,7 +62,7 @@ import { PAYMENT_METHOD_LABELS } from '@/lib/export-csv';
 import { formatDate, formatDateTime } from '@/lib/format-date';
 import { isRefundInProgress, orderPaymentStatusShort, shippingStatusLabel } from '@/lib/order-view';
 import { OrderPaymentSummary } from '@/components/admin/order-payment-summary';
-import { OrderCancellationLine, OrderGuestBadge, OrderOpsStrip, OrderPaymentDeadline, orderCustomerPhone, type OrderOpsKey } from '@/components/admin/order-ops';
+import { OrderCancellationLine, OrderGuestBadge, OrderOpsStrip, OrderPaymentDeadline, OrderStuckLine, orderCustomerPhone, type OrderOpsKey } from '@/components/admin/order-ops';
 import { actionErrorText, loadErrorText } from '@/lib/admin-error-text';
 import { writeUrlState, queueStatus, queueSort } from '../admin-url-state';
 import { ORDER_STATUS_CHIPS, OrderStatusBadge } from './order-status';
@@ -351,6 +351,7 @@ export function OrdersTab({
     setExtra({ ...extra, queue, order: queueSort(queue) });
   };
   const toggleOps = (k: OrderOpsKey) => {
+    if (k === 'stuck') return toggleQueue('stuck');
     if (k === 'bankPending') return toggleQueue('bank_transfer_to_confirm');
     if (k === 'overdueCancelled') return toggleQueue('bank_transfer_overdue_cancelled');
     resetPaging();
@@ -541,7 +542,7 @@ export function OrdersTab({
     <div className="space-y-4">
       <OrderOpsStrip
         counts={opsCountsQ.data}
-        active={{ guest: extra.guest === 'web', bankPending: extra.queue === 'bank_transfer_to_confirm', overdueCancelled: extra.queue === 'bank_transfer_overdue_cancelled' }}
+        active={{ stuck: extra.queue === 'stuck', guest: extra.guest === 'web', bankPending: extra.queue === 'bank_transfer_to_confirm', overdueCancelled: extra.queue === 'bank_transfer_overdue_cancelled' }}
         onToggle={toggleOps}
       />
       {/* Search, Filter, and Export bar */}
@@ -664,7 +665,7 @@ export function OrdersTab({
             }}
             className={BTN_SMALL}
           >
-            {extra.queue === 'to_pack' ? 'Bỏ lọc đóng gói' : 'Bỏ lọc chuyển khoản'}
+            {extra.queue === 'to_pack' ? 'Bỏ lọc đóng gói' : extra.queue === 'stuck' ? 'Bỏ lọc' : 'Bỏ lọc chuyển khoản'}
           </button>
         </p>
       )}
@@ -727,6 +728,7 @@ export function OrdersTab({
                   </span>
                   {o.paymentStatus && <PaymentStatusShort order={o} />}
                   <OrderPaymentDeadline order={o} />
+                  <OrderStuckLine order={o} />
                   <OrderCancellationLine order={o} />
                   <OrderRecipientLine order={o} />
                 </button>
@@ -794,6 +796,7 @@ export function OrdersTab({
                             </div>
                             {o.paymentStatus && <PaymentStatusShort order={o} />}
                             <OrderPaymentDeadline order={o} />
+                            <OrderStuckLine order={o} />
                             <OrderCancellationLine order={o} />
                           </div>
                         </td>
@@ -817,6 +820,7 @@ export function OrdersTab({
                         <td className="px-3 py-3 font-semibold text-forest-700">{formatVnd(o.total)}</td>
                         <td className="hidden px-3 py-3 md:table-cell">
                           <OrderStatusBadge status={o.status} />
+                          <OrderStuckLine order={o} />
                           <OrderCancellationLine order={o} />
                         </td>
                         <td className="hidden px-3 py-3 text-xs text-stone-500 md:table-cell">

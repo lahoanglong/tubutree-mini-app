@@ -98,6 +98,42 @@ describe('Admin order list filters (real Postgres)', () => {
     expect(gotDealer.total).toBe(1);
   });
 
+  it('queue=stuck: đơn đã xác nhận hoặc đóng gói đứng yên quá 3 ngày; số ngày ở dòng đơn, ô đếm và danh sách khớp nhau', async () => {
+    const tok = randCode(8);
+    const buyer = await createUser(prisma, { fullName: `Đơn treo ${tok}` });
+    const ago = (days: number) => new Date(Date.now() - days * 86_400_000 - 3_600_000);
+    const mk = (name: string, data: Partial<Parameters<typeof createOrder>[1]>) =>
+      createOrder(prisma, { userId: buyer.id, status: 'CONFIRMED', createdAt: ago(10), ...data, code: `ITS${tok}${name}` });
+    const noHistory = await mk('NOHIS', { createdAt: ago(5) });
+    const noted = await mk('NOTED', { status: 'PACKED' });
+    const moved = await mk('MOVED', { status: 'PACKED' });
+    const merchant = await mk('MERCH', { fulfiller: 'MERCHANT' });
+    await mk('NEW', { createdAt: ago(2) });
+    await mk('SHIP', { status: 'SHIPPING' });
+    await mk('CANC', { status: 'CANCELLED' });
+    await prisma.orderStatusHistory.createMany({
+      data: [
+        { orderId: noted.id, fromStatus: 'CONFIRMED', toStatus: 'PACKED', actorType: 'ADMIN', createdAt: ago(7) },
+        { orderId: noted.id, fromStatus: 'PACKED', toStatus: 'PACKED', actorType: 'PANCAKE', note: 'ghi chú', createdAt: ago(1) },
+        { orderId: moved.id, fromStatus: 'CONFIRMED', toStatus: 'PACKED', actorType: 'ADMIN', createdAt: ago(1) },
+      ],
+    });
+    const daysOf = async (extra: Parameters<AdminService['listOrders']>[10]) => {
+      const page = (await admin.listOrders(1, 100, undefined, tok, undefined, undefined, undefined, undefined, undefined, undefined, extra)) as unknown as {
+        data: { code: string; stuckDays: number | null }[];
+        meta: { total: number };
+      };
+      return { days: Object.fromEntries(page.data.map((o) => [o.code, o.stuckDays])), total: page.meta.total };
+    };
+    const stuck = { [noHistory.code]: 5, [noted.code]: 7, [merchant.code]: 10 };
+    expect(await daysOf({ queue: 'stuck' })).toEqual({ days: stuck, total: 3 });
+    const all = await daysOf({});
+    expect(all.total).toBe(7);
+    expect(Object.fromEntries(Object.entries(all.days).filter(([, d]) => d !== null))).toEqual(stuck);
+    const counts = await admin.orderOpsCounts({ search: tok, status: 'CANCELLED' });
+    expect(counts).toMatchObject({ stuckOrders: 3, stuckDays: 3 });
+  });
+
   it('paymentUnlinked: open chỉ đơn mở còn UNPAID có cờ, closed chỉ đơn huỷ/trả; đơn đã PAID có cờ mồ côi không lọt', async () => {
     const tok = randCode(8);
     const buyer = await createUser(prisma, { fullName: `Chờ đối chiếu ${tok}` });

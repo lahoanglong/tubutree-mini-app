@@ -4,7 +4,6 @@ import { startOfVnDay, vnDateKey, VN_OFFSET_MS } from '../../common/vn-time';
  * Bản tin sáng 08:00 gửi chủ shop qua kênh email vận hành (DailyDigestService gom, `dailyDigestEmail` dựng thư). Chỉ số đếm, mã đơn, SKU,
  * tên hàng và cụm tìm đã lọc (không email/SĐT): không tên, SĐT hay địa chỉ khách.
  */
-export const DIGEST_STUCK_HOURS = 48;
 export const DIGEST_LOW_STOCK_MAX = 5;
 export const DIGEST_ORDER_LIST_MAX = 5;
 export const DIGEST_LOW_STOCK_LIST_MAX = 10;
@@ -27,8 +26,9 @@ export interface DigestUnpaidTransfers {
   oldest: Array<{ code: string; createdAt: string; total: number }>;
 }
 
-/** Đơn đã xác nhận hoặc đóng gói mà không đổi trạng thái quá `DIGEST_STUCK_HOURS` giờ (chưa giao cho vận chuyển). */
+/** Đơn đã xác nhận hoặc đóng gói mà không đổi trạng thái quá `days` ngày (orders/stuck-orders.ts). */
 export interface DigestStuckOrders {
+  days: number;
   count: number;
   oldest: Array<{ code: string; status: string; since: string }>;
 }

@@ -16,6 +16,8 @@ const DAY = '2034-03-10';
 // 08:00 giờ VN ngày 11/03/2034.
 const NOW = new Date('2034-03-11T01:00:00.000Z');
 const t = (iso: string) => new Date(iso);
+/** Như DB chưa có dòng cấu hình: mốc đơn treo về mặc định 3 ngày. */
+const CONFIG = { get: async (_key: string, fallback: unknown) => fallback } as never;
 
 describe('DailyDigestService — Postgres thật', () => {
   let prisma: PrismaService;
@@ -82,7 +84,7 @@ describe('DailyDigestService — Postgres thật', () => {
   });
 
   it('gom đủ sáu mục với số đúng cho ngày VN, gửi một lần, lượt gửi bù sau không gửi lại', async () => {
-    const svc0 = new DailyDigestService(prisma, {} as never, new ServerErrorCounterService(prisma));
+    const svc0 = new DailyDigestService(prisma, {} as never, new ServerErrorCounterService(prisma), CONFIG);
     const before = await svc0.collect(DAY, NOW);
     const u = await createUser(prisma);
 
@@ -98,7 +100,7 @@ describe('DailyDigestService — Postgres thật', () => {
     await order('pendingZalo', { userId: u.id, total: 44_000, status: 'PENDING_PAYMENT', paymentMethod: 'ZALOPAY', createdAt: t('1971-01-01T00:00:01Z') });
 
     // Đơn kẹt: S1 chưa có lịch sử (tính từ lúc tạo); S2 vừa đóng gói 13 giờ trước nên không kẹt; S3 đóng gói từ 1971, dòng ghi chú
-    // cùng trạng thái hôm qua không làm mới mốc. Đơn gian hàng tự giao cũ hơn cả S1 không tính (đối tác đã có nhắc SLA riêng).
+    // cùng trạng thái hôm qua không làm mới mốc. Đơn gian hàng tự giao cũng tính, để số trong thư bằng số ở bộ lọc của tab Đơn hàng.
     await order('merchantStuck', { userId: u.id, status: 'CONFIRMED', fulfiller: 'MERCHANT', createdAt: t('1971-01-01T12:00:00Z') });
     const s1 = await order('stuckNoHistory', { userId: u.id, status: 'CONFIRMED', createdAt: t('1971-01-02T00:00:00Z') });
     const s2 = await order('packedRecently', { userId: u.id, status: 'PACKED', createdAt: t('1971-01-03T00:00:00Z') });
@@ -134,7 +136,7 @@ describe('DailyDigestService — Postgres thật', () => {
     a.record(t('2034-03-10T10:00:00Z'));
 
     const email = { isReady: () => true, blockLifted: async () => true, sendDigest: jest.fn(async (_d: DailyDigest) => 'SENT' as const) };
-    const svc = new DailyDigestService(prisma, email as never, a);
+    const svc = new DailyDigestService(prisma, email as never, a, CONFIG);
     const d = await svc.collect(DAY, NOW);
 
     expect(d.orders).toEqual({ placed: 4, cancelled: 1, paidOrders: 2, revenue: 300_000, gmv: 300_000 });
@@ -143,13 +145,14 @@ describe('DailyDigestService — Postgres thật', () => {
     expect(d.unpaidTransfers!.oldest[0]).toEqual({ code: codes.pendingOld, createdAt: '1971-01-01T00:00:00.000Z', total: 33_000 });
     expect(d.unpaidTransfers!.oldest.map((x) => x.code)).not.toContain(codes.pendingZalo);
 
-    expect(d.stuckOrders!.oldest.slice(0, 2)).toEqual([
+    expect(d.stuckOrders!.days).toBe(3);
+    expect(d.stuckOrders!.oldest.slice(0, 3)).toEqual([
+      { code: codes.merchantStuck, status: 'CONFIRMED', since: '1971-01-01T12:00:00.000Z' },
       { code: codes.stuckNoHistory, status: 'CONFIRMED', since: '1971-01-02T00:00:00.000Z' },
       { code: codes.packedLongAgo, status: 'PACKED', since: '1971-01-05T00:00:00.000Z' },
     ]);
     expect(d.stuckOrders!.oldest.map((x) => x.code)).not.toContain(codes.packedRecently);
-    expect(d.stuckOrders!.oldest.map((x) => x.code)).not.toContain(codes.merchantStuck);
-    expect(d.stuckOrders!.count).toBeGreaterThanOrEqual(2);
+    expect(d.stuckOrders!.count).toBeGreaterThanOrEqual(3);
 
     expect(d.lowStock!.count - before.lowStock!.count).toBe(2);
     expect(d.lowStock!.outOfStock - before.lowStock!.outOfStock).toBe(1);

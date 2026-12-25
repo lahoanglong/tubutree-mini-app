@@ -43,7 +43,7 @@ function setup() {
   const email = { isReady: () => true, blockLifted: async () => true, sendDigest: jest.fn(async (_digest: unknown) => 'SENT' as const) };
   const counter = { countForDay: jest.fn(async () => 0) };
   jest.spyOn(RunLease, 'tryAcquire').mockResolvedValue({ release: jest.fn(async () => undefined) } as unknown as RunLease);
-  const svc = new DailyDigestService(prisma as never, email as never, counter as never);
+  const svc = new DailyDigestService(prisma as never, email as never, counter as never, { get: async (_key: string, fallback: unknown) => fallback } as never);
   return { svc, prisma, email, counter, rows };
 }
 
