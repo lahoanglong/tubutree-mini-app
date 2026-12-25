@@ -9,7 +9,7 @@ Chủ chốt 04/12 (W168): chỉ làm G0. KHÔNG làm thẻ quà/Ví quà (G1). 
 | Trang `/tet` (W99) | Có | TẮT (`campaign.tet_landing_enabled`): `/tet` trả 404, noindex, không vào sitemap |
 | 3 combo Tết (An Khang, Sum Vầy, Đủ Đầy) | Script `campaign:1212-tet` đã chạy ghi PROD ngày 02/12 theo ghi nhận cũ | TẮT (tạo ra đã tắt) |
 | Mã 12.12 (TUBU1212, XANH1212) | cùng lần trên | TẮT |
-| Mã nhận tay ≤50 (quà tặng) | Không cần mã mới trong code: dùng "Thẻ hộp hàng sàn (mã ẩn)" có sẵn | chưa tạo |
+| Mã nhận tay ≤50 (quà tặng) | Không cần mã mới trong code: dùng "Thẻ in tặng mã (mã ẩn)" có sẵn | chưa tạo |
 
 Người trực xác nhận lại trước khi bật bằng thẻ admin **"Sẵn sàng chiến dịch"** (campaign-readiness): thẻ hiện từng mã/combo ở trạng thái đang bật, sắp tới, tắt, hết hạn, hay chưa có. Combo "chưa có" nghĩa là script chưa chạy ở PROD: DỪNG, báo chủ.
 
@@ -36,7 +36,7 @@ Biết trước: lời chúc có chữ kiểu "momo", "chuyển khoản" bị ch
 ## 3. Tạo ≤50 mã nhận tay (mỗi mã ≤500.000đ)
 Cách hiểu: "≤500k" = **mức giảm mỗi mã không quá 500.000đ** (xem CẦN CHỦ CHỐT 1). Cam kết tối đa 50 × 500.000đ = **25.000.000đ**.
 
-Dùng chỗ có sẵn: **Admin → Voucher → "Thẻ hộp hàng sàn (mã ẩn)" → "Tạo đợt mới"**. Mỗi mã là mã CLAIM, **dùng một lần, một tài khoản** (API ép tổng lượt = 1), không hiện ở kho mã công khai. Form "Tạo mã giảm giá" thường KHÔNG chọn được loại CLAIM, đừng dùng nó cho việc này.
+Dùng chỗ có sẵn: **Admin → Voucher → "Thẻ in tặng mã (mã ẩn)" → "Tạo đợt mới"**. Mỗi mã là mã CLAIM, **dùng một lần, một tài khoản** (API ép tổng lượt = 1), không hiện ở kho mã công khai. Form "Tạo mã giảm giá" thường KHÔNG chọn được loại CLAIM, đừng dùng nó cho việc này.
 1. Tiền tố: 2–16 chữ in hoa không dấu hoặc số, vd `QUATET27`. Số lượng: **≤50** (API cho tới 2.000 mỗi lô, nên giữ ≤50 là luật vận hành, không phải luật hệ thống).
 2. Loại **Giảm tiền**, Giá trị **≤500000**. Hệ thống chỉ chặn trên 5.000.000: **tự giữ trần 500.000**.
 3. Đơn tối thiểu **lớn hơn mức giảm** (vd giảm 300.000 → tối thiểu 399.000); không thì hệ thống từ chối.

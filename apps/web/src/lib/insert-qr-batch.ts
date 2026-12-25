@@ -1,9 +1,9 @@
 import { INSERT_QR_CHANNELS, insertQrUrl, normalizeInsertTag, type InsertQrChannel } from './insert-qr';
-import { A6_CARD_MM, insertQrCardSvg, printHtmlInFrame } from './insert-qr-card';
+import { A6_CARD_MM, printHtmlInFrame, sellerQrCardSvg } from './insert-qr-card';
 
 /**
- * In hàng loạt thẻ A6 bỏ hộp (W58-03, chỉ ADMIN, không gọi máy chủ). Một tờ A4 (210 × 297 mm) chứa đúng 2 × 2 thẻ A6 (105 × 148 mm) nên thẻ
- * in đúng cỡ thật, không co. Mã của mỗi thẻ là hàm thuần của (sàn, tên đợt, số thứ tự): in lại cùng ba giá trị ra đúng cùng mã (không ghi gì
+ * In hàng loạt thẻ A6 (W58-03, chỉ ADMIN, không gọi máy chủ). Một tờ A4 (210 × 297 mm) chứa đúng 2 × 2 thẻ A6 (105 × 148 mm) nên thẻ
+ * in đúng cỡ thật, không co. Mã của mỗi thẻ là hàm thuần của (nơi dùng, tên đợt, số thứ tự): in lại cùng ba giá trị ra đúng cùng mã (không ghi gì
  * lên máy chủ nên không có "mã đã cấp" để lệch), và trong một lượt in mỗi số thứ tự chỉ xuất hiện một lần.
  *
  * Đợt thẻ (`card=`) giữ nguyên cho cả lượt: báo cáo nguồn khách gom theo đợt, không thành 200 dòng. Số thứ tự đi riêng ở `n=`, bộ đọc nguồn bỏ qua
@@ -20,7 +20,7 @@ export const A4_SHEET_MM = { widthMm: 210, heightMm: 297 } as const;
 export type BatchPlanError = 'channel' | 'tag' | 'tag-required' | 'count' | 'start' | 'range';
 
 export const BATCH_ERROR_TEXT: Record<BatchPlanError, string> = {
-  channel: 'Chưa chọn sàn bán hàng.',
+  channel: 'Chưa chọn nơi dùng thẻ.',
   tag: 'Tên đợt thẻ chỉ gồm chữ thường không dấu, số, gạch ngang hoặc gạch dưới, bắt đầu bằng chữ hoặc số.',
   'tag-required': 'In hàng loạt cần tên đợt thẻ để mã của các đợt không trùng nhau.',
   count: `Số thẻ từ ${BATCH_MIN} tới ${BATCH_MAX}.`,
@@ -103,13 +103,13 @@ function cropMarksSvg(): string {
  * Tờ cao 296,5 mm chứ không 297: đúng 297 mm thì làm tròn của trình duyệt đẩy một tờ trắng ra sau mỗi tờ. `@page` không lề nên Chrome, Safari và
  * Firefox không in đầu trang/chân trang (chúng nằm trong lề).
  */
-export function insertQrBatchPrintHtml(plan: BatchPlanOk, { earnPct }: { earnPct?: number | null } = {}): string {
+export function insertQrBatchPrintHtml(plan: BatchPlanOk, { freeShipFrom }: { freeShipFrom?: number | null } = {}): string {
   const { widthMm, heightMm } = A6_CARD_MM;
   const sheets: string[] = [];
   for (let i = 0; i < plan.cards.length; i += BATCH_CARDS_PER_SHEET) {
     const slots = plan.cards
       .slice(i, i + BATCH_CARDS_PER_SHEET)
-      .map((c) => `<div class="slot">${insertQrCardSvg(c.url, plan.channel, { unit: 'mm', earnPct, serial: c.serial })}</div>`)
+      .map((c) => `<div class="slot">${sellerQrCardSvg(c.url, { unit: 'mm', freeShipFrom, serial: c.serial })}</div>`)
       .join('');
     sheets.push(`<section class="sheet" data-sheet="${sheets.length + 1}"><div class="grid">${slots}</div>${cropMarksSvg()}</section>`);
   }
@@ -130,6 +130,6 @@ export function insertQrBatchPrintHtml(plan: BatchPlanOk, { earnPct }: { earnPct
 }
 
 /** In cả lượt qua khung ẩn cỡ A4. Xem `printHtmlInFrame` về lý do khung ngoài màn hình. */
-export function printInsertQrBatch(plan: BatchPlanOk, opts: { earnPct?: number | null } = {}, print?: (w: Window) => void): Promise<void> {
+export function printInsertQrBatch(plan: BatchPlanOk, opts: { freeShipFrom?: number | null } = {}, print?: (w: Window) => void): Promise<void> {
   return printHtmlInFrame(insertQrBatchPrintHtml(plan, opts), { ...A4_SHEET_MM, title: 'Thẻ A6 in hàng loạt' }, print);
 }

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { MarketplaceCardNotice } from '@/components/admin/marketplace-card-notice';
 import { BTN_PRIMARY, BTN_XS_SECONDARY, Field, INPUT_CLASS, ToneBadge, chipClass } from '@/components/admin/ui';
 import { copyText } from '@/lib/copy-text';
 import { downloadBlob, qrPngBlob } from '@/lib/insert-qr';
@@ -67,7 +68,7 @@ export function SellerLinkDesk() {
           Gửi ở đâu
         </span>
         <div className="mt-1 flex flex-wrap gap-2" role="group" aria-labelledby="seller-channel">
-          {CHANNELS.map((c) => (
+          {CHANNELS.filter((c) => c.key !== 'the' || situation.key !== 'san').map((c) => (
             <button key={c.key} type="button" aria-pressed={channel === c.key} onClick={() => setChannel(c.key)} className={chipClass(channel === c.key)}>
               {c.label}
             </button>
@@ -88,7 +89,8 @@ export function SellerLinkDesk() {
           <p data-seller-url className="break-all rounded-control bg-stone-100 px-3 py-2 text-sm text-stone-900">
             {result.url}
           </p>
-          <div className="flex flex-wrap gap-2">
+          <div data-card-print className="flex flex-wrap gap-2">
+            {channel === 'the' && <MarketplaceCardNotice />}
             <button type="button" onClick={() => void copy(result.url)} className={`${BTN_PRIMARY} min-h-11`}>
               {copied === result.url ? 'Đã sao chép' : 'Sao chép link'}
             </button>

@@ -44,6 +44,7 @@ async function open(funnel: { status?: number; body: unknown } = { body: FUNNEL 
 }
 const button = (c: ParentNode, text: string) => [...c.querySelectorAll('button')].find((b) => b.textContent?.trim() === text) ?? null;
 const link = (c: ParentNode) => c.querySelector('[data-seller-url]')?.textContent;
+const THE_IN = 'Thẻ in (đơn web, quầy, hội chợ)';
 
 describe('Màn Link bán hàng', () => {
   it.each([
@@ -98,7 +99,10 @@ describe('Màn Link bán hàng', () => {
     const { c } = await open();
     // Thẻ in từ link kênh khác sẽ dồn lượt quét thẻ vào dòng của kênh đó.
     expect(button(c, 'In thẻ A6')).toBeNull();
-    click(button(c, 'Thẻ trong hộp hàng'));
+    // Khách cũ trên sàn chỉ nhận link gửi tay, không có thẻ in.
+    expect(button(c, THE_IN)).toBeNull();
+    typeInto(c.querySelector('select[name="situation"]'), 'refill');
+    click(button(c, THE_IN));
     click(button(c, 'In thẻ A6'));
     await flush();
     expect(print).toHaveBeenCalledTimes(1);
@@ -117,7 +121,8 @@ describe('Màn Link bán hàng', () => {
     expect(box.textContent).toContain(link(c));
     expect(box.textContent).toContain('Bản nháp, chờ chủ duyệt');
     expect(button(c, 'Chép tin')!.disabled).toBe(true);
-    click(button(c, 'Thẻ trong hộp hàng'));
+    typeInto(c.querySelector('select[name="situation"]'), 'refill');
+    click(button(c, THE_IN));
     expect(c.querySelector('[data-seller-message]')).toBeNull();
   });
 

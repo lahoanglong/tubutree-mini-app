@@ -13,7 +13,7 @@ export type ChannelKey = 'zalo' | 'nhom' | 'the' | 'fb';
 export const CHANNELS: readonly { key: ChannelKey; label: string; src: string }[] = [
   { key: 'zalo', label: 'Zalo cá nhân', src: 'zalo' },
   { key: 'nhom', label: 'Nhóm khách quen', src: 'zalo-nhom' },
-  { key: 'the', label: 'Thẻ trong hộp hàng', src: 'the-hop-hang' },
+  { key: 'the', label: 'Thẻ in (đơn web, quầy, hội chợ)', src: 'the-hop-hang' },
   { key: 'fb', label: 'Facebook', src: 'facebook' },
 ];
 

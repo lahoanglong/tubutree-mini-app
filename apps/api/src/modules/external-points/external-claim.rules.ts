@@ -90,8 +90,11 @@ export interface ClaimFacts {
   attemptsToday: number;
   isAppOrder: boolean;
   order: ClaimOrderFacts | null;
-  /** Claim đã có trên đơn này. `reopenable` = admin đã "Huỷ và mở lại mã" nên nhận lại được. `own` = claim của chính khách đang gửi. */
-  claim: { id: string; reopenable: boolean; own: boolean; state: string; contestable?: boolean } | null;
+  /**
+   * Claim đã có trên đơn này. `reopenable` = admin đã "Huỷ và mở lại mã" nên nhận lại được. `own` = claim của chính khách đang gửi.
+   * `adoptable` = claim khách gửi lúc chưa đăng nhập, chưa có chủ, mang đúng SĐT của tài khoản đang gửi.
+   */
+  claim: { id: string; reopenable: boolean; own: boolean; state: string; contestable?: boolean; adoptable?: boolean } | null;
   /** Đơn KHÁC (cùng mã vận đơn hoặc mã đơn sàn) đã có claim còn hiệu lực: một mã chỉ tích một lần dù Pancake tách thành nhiều dòng. */
   codeTaken: boolean;
   claimsToday: number;
@@ -116,6 +119,8 @@ export type ClaimDecision =
   | { kind: 'UNMATCHED' }
   | { kind: 'UNKNOWN_SOURCE' }
   | { kind: 'OWN_CLAIM'; claimId: string; state: string }
+  /** Khách đã đăng nhập gửi lại mã mình quét lúc chưa đăng nhập: gắn claim đó vào tài khoản. */
+  | { kind: 'ADOPT_CLAIM'; claimId: string }
   /** R52: người thứ hai qua được bước SĐT cho đơn chỉ đối chiếu được ≤ 2 số (hoặc claim cũ đang chờ vì sai SĐT): claim cũ vào hàng CSKH. */
   | { kind: 'CONTEST'; claimId: string }
   /**
@@ -211,6 +216,8 @@ export function evaluateClaimRules(f: ClaimFacts): ClaimDecision {
   if (f.claim && !f.claim.reopenable) {
     // Gửi lại mã của chính mình chỉ trả trạng thái hiện có, không tính là lần thử. Claim đã đóng (huỷ, đảo) thì vẫn là "đã tích".
     if (f.claim.own && OWN_REPORTABLE.includes(f.claim.state)) return { kind: 'OWN_CLAIM', claimId: f.claim.id, state: f.claim.state };
+    // Cùng bằng chứng mà lượt gửi mới của tài khoản này cần có (SĐT khớp đơn), nên không nới điều kiện nhận điểm.
+    if (f.claim.adoptable && !f.claim.contestable && order.phoneMatch === 'MATCH') return { kind: 'ADOPT_CLAIM', claimId: f.claim.id };
     if (f.claim.contestable && phoneOk) return { kind: 'CONTEST', claimId: f.claim.id };
     if (phoneFailed) return { kind: 'REJECT', code: 'PHONE_CONFIRM_LOCKED', attemptResult: PHONE_CONFIRM_RESULTS.wrong, remainingAttempts: 0 };
     return reject('ALREADY_CLAIMED');

@@ -62,7 +62,7 @@ Giá Lazada chưa trừ mã của sàn, nên khoảng cách thật có thể h�
 - Việc: bắt khách mới đang tìm "nước rửa chén sinh học", "nước lau sàn hữu cơ". Không giảm giá sâu hơn chính web.
 - Gộp tên: giữ 1 gian hàng Tubu Tree + 1 gian hàng Fuwa3e mỗi sàn; Pineboo, Sokfarm đưa vào gian hàng Tubu Tree hoặc bỏ khỏi trang kênh.
 - Lazada Tubu Tree (11 người theo dõi, 2 món có bán): dừng khuyến mãi riêng, để như kho trưng bày; dồn sức cho Fuwa3e Vietnam (LazMall, 4.422 người theo dõi).
-- **Cầu nối về web**: mỗi đơn sàn có thẻ QR "Quét nhận Điểm Xanh" trong hộp (thẻ A6 in sẵn đã có từ w49-02). Quét xong khách có tài khoản web, lần sau nhận quà khách mới và đổi rác. Đây là cách hợp lệ đưa khách sàn về web mà không ghi link web trên trang sản phẩm sàn.
+- **Không dùng thẻ làm cầu nối từ gói hàng sàn.** Không bỏ thẻ QR vào gói hàng Shopee, TikTok Shop, Lazada: Shopee và TikTok Shop cấm thẻ dẫn khách ra ngoài sàn, gian hàng có thể bị phạt điểm hoặc khoá; Lazada chưa có văn bản cho phép. Thẻ chỉ dùng cho đơn web, bán tại quầy, hội chợ.
 
 ### TikTok (2 tài khoản)
 - Dồn lực về @fuwa3e.com (419 người theo dõi, video tốt nhất gần 9.000 lượt xem). @tubutree.com chỉ đăng lại.
@@ -100,7 +100,7 @@ Tết Nguyên Đán 2027 rơi vào 06/02/2027; mùa dọn nhà đón Tết bắt
 | Trước 12/12 | "12.12 trên tubutree.com": Giờ Xanh Ưu Đãi + quà Noel; sàn chỉ tham gia chương trình bắt buộc | Marketing | Doanh thu web 12/12 so với 11/11 |
 | 01/12–25/12 | Đẩy Noel Xanh (cây thông điểm danh 14–25/12 đã có) lên TikTok, Facebook: "mở quà mỗi ngày trên tubutree.com" | Marketing | Lượt điểm danh, khách mới |
 | 01/12–31/12 | Nhắn 50 khách gần nhất mời đánh giá có ảnh nhận Điểm Xanh | CSKH | Số đánh giá web (đang 0) |
-| 01/12–31/12 | In thẻ QR vào 100% đơn sàn | Kho | Tỉ lệ quét đơn sàn |
+| 01/12–31/12 | Bỏ thẻ QR vào đơn web; phát tại quầy, hội chợ. Không bỏ vào gói hàng sàn (sàn cấm) | Kho | Lượt vào web theo nguồn thẻ |
 | 01/12–31/12 | 3 video TikTok mỗi tuần trên @fuwa3e.com, mở TikTok Shop, 5 KOC | Marketing | Lượt xem trung bình trên 500 |
 | 15/12–15/01 | Bộ quà Tết (`/bo-qua-tang`) + giao định kỳ "dọn nhà đón Tết" | Marketing | Đơn bộ quà, gói định kỳ mới |
 | 10/01–31/01 | Chiến dịch "Dọn nhà đón Tết, đổi rác lấy quà": người giao đơn thu vỏ chai, thùng carton | Kho + marketing | Số yêu cầu thu kèm đơn |

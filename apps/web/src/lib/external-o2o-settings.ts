@@ -3,7 +3,7 @@ import { configValue } from './admin-config-forms';
 import { DEFAULT_OFF_WARNING, FEATURE_FLAGS, type FeatureFlag } from './admin-feature-flags';
 
 /**
- * Năm khoá của luồng khách mua trên sàn quét thẻ bỏ hộp rồi quay lại mua trên app (W43), gom vào một thẻ ở tab Tích điểm đơn sàn.
+ * Năm khoá của luồng khách mua trên sàn quét mã đơn rồi quay lại mua trên app (W43), gom vào một thẻ ở tab Tích điểm đơn sàn.
  * Ba công tắc dùng chung khoá, nhãn và câu cảnh báo với thẻ Bật/tắt tính năng (thẻ đó giữ nguyên). Hai ô số trùng biên của API
  * (`SystemConfigService.RANGES`); API vẫn kiểm lại.
  */
@@ -64,16 +64,6 @@ function currentSwitch(rows: ConfigRow[] | undefined, flag: FeatureFlag): boolea
 function currentNumber(rows: ConfigRow[] | undefined, f: NumberField): number {
   const v = configValue<unknown>(rows, f.key, f.fallback);
   return typeof v === 'number' && Number.isFinite(v) ? v : f.fallback;
-}
-
-/**
- * Tỉ lệ tích điểm đơn sàn (%) đang cấu hình cho thẻ bỏ hộp. Bảng cấu hình chưa tải được: null (thẻ không in con số). Đã tải mà chưa có dòng:
- * mặc định của API, đúng số API đang cộng.
- */
-export function marketplaceEarnPct(rows: ConfigRow[] | undefined): number | null {
-  if (!rows) return null;
-  const field = O2O_NUMBER_FIELDS.find((f) => f.key === 'loyalty.marketplace_earn_pct');
-  return field ? currentNumber(rows, field) : null;
 }
 
 export function readO2oSettings(rows: ConfigRow[] | undefined): O2oSettingsForm {

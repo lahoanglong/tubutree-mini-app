@@ -1,16 +1,12 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ExternalInsertQrCard } from './external-insert-qr-card';
 import { byText, click, flush, render, typeInto, type Rendered } from '@/test-utils/dom';
 import { SITE_URL } from '@/lib/site';
 import { BATCH_ERROR_TEXT, printInsertQrBatch } from '@/lib/insert-qr-batch';
 import { printInsertQrCard } from '@/lib/insert-qr-card';
 
-const getConfigMock = vi.hoisted(() => vi.fn());
-vi.mock('@/lib/admin-client', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/lib/admin-client')>()),
-  getConfig: getConfigMock,
-}));
+vi.mock('@/lib/use-free-ship-threshold', () => ({ useFreeShipThreshold: () => 199_000 }));
 vi.mock('@/lib/insert-qr-card', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/insert-qr-card')>()),
   printInsertQrCard: vi.fn(),
@@ -21,10 +17,6 @@ vi.mock('@/lib/insert-qr-batch', async (importOriginal) => ({
 }));
 
 let mounted: Rendered[] = [];
-beforeEach(() => {
-  getConfigMock.mockReset();
-  getConfigMock.mockResolvedValue([{ key: 'loyalty.marketplace_earn_pct', value: 5, description: null, category: 'loyalty' }]);
-});
 afterEach(() => {
   mounted.forEach((m) => m.unmount());
   mounted = [];
@@ -113,23 +105,23 @@ describe('ExternalInsertQrCard: in hàng loạt', () => {
     expect(ctaOf(r).disabled).toBe(true);
   });
 
-  it('bấm nút: gửi đúng lượt thẻ (sàn, đợt, host của bản build, tỉ lệ điểm) tới hộp thoại in', async () => {
+  it('bấm nút: gửi đúng lượt thẻ (nơi dùng, đợt, host của bản build, mức miễn phí giao) tới hộp thoại in', async () => {
     vi.mocked(printInsertQrBatch).mockResolvedValue(undefined);
     const r = mount();
     await flush();
-    click(byText(r.container, 'button', 'Lazada'));
+    click(byText(r.container, 'button', 'Hội chợ'));
     typeInto(r.container.querySelector('input'), 'box-2026-11');
     typeInto(inputs(r)[0], '6');
     click(ctaOf(r));
     await flush();
     expect(vi.mocked(printInsertQrBatch)).toHaveBeenCalledTimes(1);
     const [plan, opts] = vi.mocked(printInsertQrBatch).mock.calls[0]!;
-    expect(opts).toEqual({ earnPct: 5 });
-    expect(plan.channel).toBe('lazada');
+    expect(opts).toEqual({ freeShipFrom: 199_000 });
+    expect(plan.channel).toBe('the-hoi-cho');
     expect(plan.tag).toBe('box-2026-11');
     expect(plan.sheets).toBe(2);
     expect(plan.cards.map((c) => c.serial)).toEqual(['001', '002', '003', '004', '005', '006']);
-    expect(plan.cards[0]!.url).toBe(`${SITE_URL}/quet-ma?utm_source=lazada&card=box-2026-11&n=001`);
+    expect(plan.cards[0]!.url).toBe(`${SITE_URL}/?utm_source=the-hoi-cho&card=box-2026-11&n=001`);
     expect(r.container.querySelector('[role="alert"]')).toBeNull();
     expect(ctaOf(r).disabled).toBe(false);
   });

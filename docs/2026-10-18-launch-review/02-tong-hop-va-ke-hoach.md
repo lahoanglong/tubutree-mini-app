@@ -69,7 +69,7 @@ D7 (chấm từ ảnh chụp thật 390px): giao diện "trông hoàn thiện" k
 
 ## 4. Chiến lược (rút gọn)
 
-**Kéo khách từ sàn (D2 mục 8).** Không đấu giá niêm yết với sàn. Bán lời hứa "mua trực tiếp ở Tubu được nhiều hơn": quà đơn đầu + freeship, hoàn ~10% bằng Điểm Xanh, đặt định kỳ giảm 12–15%, tư vấn Zalo và cộng đồng. Điểm chạm theo chi phí thấp dần: thẻ trong hộp hàng sàn (lời "kích hoạt thành viên", không nhắc giá), Zalo OA, link bio `hello.tubutree.com` (đưa mini-app lên đầu; hiện có 6 link Shopee và 0 link mini-app), CTV. Đo: quét → đơn đầu trong 30 ngày → đơn 2 trong 30 ngày, theo nguồn.
+**Kéo khách từ sàn (D2 mục 8).** Không đấu giá niêm yết với sàn. Bán lời hứa "mua trực tiếp ở Tubu được nhiều hơn": quà đơn đầu + freeship, hoàn ~10% bằng Điểm Xanh, đặt định kỳ giảm 12–15%, tư vấn Zalo và cộng đồng. Điểm chạm theo chi phí thấp dần: thẻ trong đơn web, tại quầy, hội chợ (không bỏ vào gói hàng sàn: sàn cấm), Zalo OA, link bio `hello.tubutree.com` (đưa mini-app lên đầu; hiện có 6 link Shopee và 0 link mini-app), CTV. Đo: quét → đơn đầu trong 30 ngày → đơn 2 trong 30 ngày, theo nguồn.
 
 **Đại lý/CTV (D3).** Coi đại lý là "CTV cấp cao": bán qua gian hàng, Tubu giao, hưởng % theo bậc. Cho CTV công cụ tự bán: link rút gọn có QR, "bài đăng hôm nay", bảng xếp hạng tháng, "khách của tôi".
 
@@ -86,7 +86,7 @@ D7 (chấm từ ảnh chụp thật 390px): giao diện "trông hoàn thiện" k
 7. Quét QR UAT trên Zalo thật; nhập FAQ/Academy.
 8. Sửa `hello.tubutree.com`: đưa mini-app lên đầu kèm `?src=linkbio`.
 9. Nội dung: điều khoản/bảo mật/đổi trả + thông tin pháp nhân; 10 bài cộng đồng khởi tạo; 3 bài Academy cho CTV.
-10. Kiểm điều khoản Shopee/Lazada/TikTok Shop về thẻ trong hộp hàng trước khi in.
+10. Đã kiểm 25/12/2026: Không bỏ thẻ QR vào gói hàng Shopee, TikTok Shop, Lazada: Shopee và TikTok Shop cấm thẻ dẫn khách ra ngoài sàn, gian hàng có thể bị phạt điểm hoặc khoá; Lazada chưa có văn bản cho phép. Thẻ chỉ dùng cho đơn web, bán tại quầy, hội chợ.
 
 ## 6. Kết quả đợt chạy đêm 2026-10-17 → 18
 

@@ -29,29 +29,34 @@ afterEach(() => {
 });
 
 describe('insertQrUrl', () => {
-  it('dẫn tới /quet-ma với utm_source và card, đúng link in thẻ bỏ hộp', () => {
-    expect(insertQrUrl('shopee', 'box-2026-11', BASE)).toBe('https://tubutree.com/quet-ma?utm_source=shopee&card=box-2026-11');
-    expect(insertQrUrl('tiktok', '  Box_A ', `${BASE}/`)).toBe('https://tubutree.com/quet-ma?utm_source=tiktok&card=box_a');
-    expect(insertQrUrl('lazada', '', BASE)).toBe('https://tubutree.com/quet-ma?utm_source=lazada');
+  it('dẫn về trang chủ web với utm_source và card', () => {
+    expect(insertQrUrl('the-don-web', 'dot-2026-12', BASE)).toBe('https://tubutree.com/?utm_source=the-don-web&card=dot-2026-12');
+    expect(insertQrUrl('the-quay', '  Box_A ', `${BASE}/`)).toBe('https://tubutree.com/?utm_source=the-quay&card=box_a');
+    expect(insertQrUrl('the-hoi-cho', '', BASE)).toBe('https://tubutree.com/?utm_source=the-hoi-cho');
+  });
+
+  it('sàn thương mại điện tử không có thẻ: null', () => {
+    for (const channel of ['shopee', 'tiktok', 'lazada']) expect(insertQrUrl(channel, 'dot-2026-12', BASE)).toBeNull();
   });
 
   it('kênh lạ hoặc tag bộ đọc nguồn không nhận: null', () => {
     expect(insertQrUrl('facebook', 'x', BASE)).toBeNull();
-    expect(insertQrUrl('shopee', 'có dấu', BASE)).toBeNull();
-    expect(insertQrUrl('shopee', '-abc', BASE)).toBeNull();
-    expect(insertQrUrl('shopee', 'a'.repeat(INSERT_QR_TAG_MAX + 1), BASE)).toBeNull();
-    expect(insertQrUrl('shopee', 'a'.repeat(INSERT_QR_TAG_MAX), BASE)).not.toBeNull();
+    expect(insertQrUrl('the-quay', 'có dấu', BASE)).toBeNull();
+    expect(insertQrUrl('the-quay', '-abc', BASE)).toBeNull();
+    expect(insertQrUrl('the-quay', 'a'.repeat(INSERT_QR_TAG_MAX + 1), BASE)).toBeNull();
+    expect(insertQrUrl('the-quay', 'a'.repeat(INSERT_QR_TAG_MAX), BASE)).not.toBeNull();
   });
 
   it('tag dài nhất vẫn được web ghi đúng nguồn và đợt thẻ (card-<tag> không vượt 40 ký tự)', () => {
     const tag = 'b'.repeat(INSERT_QR_TAG_MAX);
-    expect(attributionOf(insertQrUrl('shopee', tag, BASE)!)).toMatchObject({ source: 'shopee', campaign: `card-${tag}` });
-    expect(attributionOf(insertQrUrl('shopee', 'card-2611', BASE)!)).toMatchObject({ source: 'shopee', campaign: 'card-2611' });
-    expect(attributionOf(insertQrUrl('lazada', '', BASE)!)).toMatchObject({ source: 'lazada' });
+    expect(attributionOf(insertQrUrl('the-quay', tag, BASE)!)).toMatchObject({ source: 'the-quay', campaign: `card-${tag}` });
+    expect(attributionOf(insertQrUrl('the-quay', 'card-2611', BASE)!)).toMatchObject({ source: 'the-quay', campaign: 'card-2611' });
+    expect(attributionOf(insertQrUrl('the-hoi-cho', '', BASE)!)).toMatchObject({ source: 'the-hoi-cho' });
   });
 
-  it('web điện thoại mở /quet-ma thì sang đúng màn quét của Mini App, giữ nguồn và đợt thẻ', () => {
-    const url = new URL(insertQrUrl('shopee', 'box-2026-11', BASE)!);
+  it('thẻ đã in trước đây (/quet-ma) vẫn đọc đúng nguồn, đợt thẻ và mở màn quét của Mini App', () => {
+    const url = new URL('https://tubutree.com/quet-ma?utm_source=shopee&card=box-2026-11');
+    expect(attributionOf(url.href)).toMatchObject({ source: 'shopee', campaign: 'card-box-2026-11' });
     const deep = new URL(miniAppDeepLink(url.pathname, url.search));
     expect(deep.pathname.endsWith('/points/scan')).toBe(true);
     expect(Object.fromEntries(deep.searchParams)).toEqual({ utm_source: 'shopee', card: 'box-2026-11' });
@@ -64,13 +69,13 @@ describe('insertQrUrl', () => {
   });
 
   it('tên tệp tải về theo kênh và tag', () => {
-    expect(insertQrFileName('shopee', 'box-2026-11', 'svg')).toBe('tubu-qr-shopee-box-2026-11.svg');
-    expect(insertQrFileName('lazada', '', 'png')).toBe('tubu-qr-lazada.png');
+    expect(insertQrFileName('the-quay', 'dot-2026-12', 'svg')).toBe('tubu-qr-the-quay-dot-2026-12.svg');
+    expect(insertQrFileName('the-hoi-cho', '', 'png')).toBe('tubu-qr-the-hoi-cho.png');
   });
 });
 
 describe('qrSvg', () => {
-  const url = 'https://tubutree.com/quet-ma?utm_source=shopee&card=box-2026-11';
+  const url = 'https://tubutree.com/?utm_source=the-quay&card=dot-2026-12';
 
   it('một <path>, crispEdges, lề trắng 4 ô, ô đen trùng đúng ma trận của thư viện qrcode', () => {
     const svg = qrSvg(url);
@@ -100,7 +105,7 @@ describe('qrPngBlob', () => {
     const realCreate = document.createElement.bind(document);
     vi.spyOn(document, 'createElement').mockImplementation(((tag: string) => (tag === 'canvas' ? canvas : realCreate(tag))) as typeof document.createElement);
 
-    const url = 'https://tubutree.com/quet-ma?utm_source=shopee&card=box-2026-11';
+    const url = 'https://tubutree.com/?utm_source=the-quay&card=dot-2026-12';
     const blob = await qrPngBlob(url, 1024);
     expect(blob.type).toBe('image/png');
     expect([canvas.width, canvas.height]).toEqual([1024, 1024]);

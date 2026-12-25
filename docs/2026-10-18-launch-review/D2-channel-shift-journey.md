@@ -1,5 +1,7 @@
 # D2 — Kéo khách từ sàn về kênh trực tiếp + hành trình khách đầu-cuối
 
+> **Cập nhật 25/12/2026.** Không bỏ thẻ QR vào gói hàng Shopee, TikTok Shop, Lazada: Shopee và TikTok Shop cấm thẻ dẫn khách ra ngoài sàn, gian hàng có thể bị phạt điểm hoặc khoá; Lazada chưa có văn bản cho phép. Thẻ chỉ dùng cho đơn web, bán tại quầy, hội chợ. Phần nào bên dưới nói bỏ thẻ vào hộp hàng sàn thì không làm theo nữa.
+
 Nhánh discovery D2, đợt launch review 2026-10-18. Chỉ đọc mã ở worktree `launch-review` (cùng cây main 0cc2fe62), cộng thêm một lần WebFetch `hello.tubutree.com`. Không chạy test, build hay DB. Mọi đường dẫn tính từ gốc repo.
 
 ## 1. Tóm tắt

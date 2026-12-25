@@ -129,8 +129,8 @@ sàn, ngược mục tiêu 1, nên nên giữ tắt.
 
 1. **Nhập % hoa hồng và đặt % mặc định** (D3-01). Công sức M. Không có bước này thì toàn bộ kênh CTV (mục tiêu 4) không trả được tiền.
 2. **Link rút gọn có mã kèm QR in được.** `app.tubutree.com/r/<mã>` cho gian hàng, bộ sưu tập, sản phẩm; thêm nút "Tải QR"
-   (PNG/PDF khổ A6, có tên gian hàng) để dán quầy, in tờ rơi, bỏ vào gói hàng đại lý gửi đi. Đếm click và đơn theo từng link.
-   Công sức S–M. Phục vụ mục tiêu 4, và cả mục tiêu 1: kéo khách offline hoặc khách sàn của đại lý về mua trực tiếp.
+   (PNG/PDF khổ A6, có tên gian hàng) để dán quầy, in tờ rơi, bỏ vào gói hàng đại lý bán trực tiếp (không bỏ vào gói hàng sàn: sàn cấm). Đếm click và đơn theo từng link.
+   Công sức S–M. Phục vụ mục tiêu 4, và cả mục tiêu 1: kéo khách offline của đại lý về mua trực tiếp.
 3. **Tab admin "CTV & Gian hàng"** (D3-02, D3-07): kiểm duyệt, gỡ đăng, tra hoa hồng theo đơn, gán người giới thiệu, xếp hạng
    doanh số. Công sức M. Bớt việc tra DB và giảm rủi ro thương hiệu (mục tiêu 5).
 4. **"Bài đăng hôm nay" cho CTV/đại lý.** Mỗi ngày 1–3 bài sinh từ flash sale, hàng mới, content kit, sự kiện cộng đồng; tự chèn

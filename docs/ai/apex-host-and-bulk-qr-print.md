@@ -1,4 +1,6 @@
-# Host của mã QR thẻ bỏ hộp và in hàng loạt (W58-03)
+# Host của mã QR trên thẻ in và in hàng loạt (W58-03)
+
+> **Cập nhật 25/12/2026.** Không bỏ thẻ QR vào gói hàng Shopee, TikTok Shop, Lazada: Shopee và TikTok Shop cấm thẻ dẫn khách ra ngoài sàn, gian hàng có thể bị phạt điểm hoặc khoá; Lazada chưa có văn bản cho phép. Thẻ chỉ dùng cho đơn web, bán tại quầy, hội chợ. Các số đo bên dưới là của ngày 28/11/2026.
 
 Đo ngày 28/11/2026 13:15 UTC (20:15 +07). Chỉ GET/HEAD và DNS công khai, không ghi gì lên PROD, không đọc `.env`, không SSH vào VPS.
 
@@ -26,8 +28,8 @@
 
 ## In hàng loạt (admin, tab Tích điểm đơn sàn, khối "In hàng loạt")
 
-- Chọn sàn + tên đợt thẻ (bắt buộc ở chế độ này) + số thẻ 1 tới 200 + "Bắt đầu từ số" (1 tới 999, thẻ cuối không quá 999). Một nút in.
+- Chọn nơi dùng (đơn web, bán tại quầy, hội chợ) + tên đợt thẻ (bắt buộc ở chế độ này) + số thẻ 1 tới 200 + "Bắt đầu từ số" (1 tới 999, thẻ cuối không quá 999). Một nút in.
 - Tờ A4 xếp 2 × 2 thẻ A6 (105 × 148 mm, đúng cỡ thật), dấu cắt đặt đúng trên đường cắt giữa tờ, ngắt trang giữa các tờ, tờ cuối không ngắt. Trong hộp thoại in chọn A4, 100%, không lề.
-- Link mỗi thẻ: `https://tubutree.com/quet-ma?utm_source=<sàn>&card=<đợt>&n=<số 3 chữ số>`. `card` giữ nguyên cả đợt để báo cáo nguồn gom một dòng; `n` riêng từng thẻ và bộ đọc nguồn bỏ qua nó (Mini App cũng chỉ giữ tham số trong `MINIAPP_KEEP_PARAMS`, nên `n` chỉ còn trong nhật ký truy cập web).
-- Idempotent: mã là hàm thuần của (sàn, đợt, số bắt đầu, số thẻ), không ghi máy chủ; in lại lượt cũ ra đúng cùng mã. Lượt sau cùng đợt thì đặt "Bắt đầu từ số" nối tiếp số cuối.
+- Link mỗi thẻ: `https://tubutree.com/?utm_source=<the-don-web|the-quay|the-hoi-cho>&card=<đợt>&n=<số 3 chữ số>`. `card` giữ nguyên cả đợt để báo cáo nguồn gom một dòng; `n` riêng từng thẻ và bộ đọc nguồn bỏ qua nó (Mini App cũng chỉ giữ tham số trong `MINIAPP_KEEP_PARAMS`, nên `n` chỉ còn trong nhật ký truy cập web).
+- Idempotent: mã là hàm thuần của (nơi dùng, đợt, số bắt đầu, số thẻ), không ghi máy chủ; in lại lượt cũ ra đúng cùng mã. Lượt sau cùng đợt thì đặt "Bắt đầu từ số" nối tiếp số cuối.
 - Mã: `apps/web/src/lib/insert-qr-batch.ts`; thẻ lẻ vẫn ở `insert-qr-card.ts` (thêm tuỳ chọn `serial`).
