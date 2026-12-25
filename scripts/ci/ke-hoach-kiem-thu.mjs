@@ -24,7 +24,8 @@ const E2E_MINI = shards('mini');
 
 function plan(mode, reason, { web, mini, api }) {
   const e2e = [...(web ? E2E_WEB : []), ...(mini ? E2E_MINI : [])];
-  const docker = [...(api ? ['api'] : []), ...(web ? ['web'] : []), ...(api ? ['zalo-bridge'] : [])];
+  // Dockerfile của api COPY vài tệp trong apps/web/src/lib, nên đổi web cũng có thể làm hỏng image api.
+  const docker = [...(api || web ? ['api'] : []), ...(web ? ['web'] : []), ...(api ? ['zalo-bridge'] : [])];
   return {
     mode,
     reason,
@@ -110,6 +111,21 @@ async function getJson(path) {
   return res.json();
 }
 
+/**
+ * Trạng thái nháp và nhãn HIỆN TẠI của PR. Payload giữ nguyên lúc sự kiện nổ: chạy lại một lượt nháp cũ, hoặc `opened` tới sau `labeled`,
+ * sẽ chọn mức thấp hơn mức PR đang cần. Không gọi được API thì dùng payload.
+ * @param {(path: string) => Promise<any>} getJson
+ */
+export async function currentPr(getJson, repo, pr) {
+  try {
+    const { draft, labels } = await getJson(`/repos/${repo}/pulls/${pr.number}`);
+    return { ...pr, draft, labels };
+  } catch (e) {
+    console.log(`::warning::Không đọc được trạng thái PR hiện tại, dùng payload của sự kiện: ${e.message}`);
+    return pr;
+  }
+}
+
 const report = (line) => {
   console.log(line);
   if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${line}\n\n`);
@@ -119,7 +135,8 @@ const describe = (p) => `Mức ${p.mode} (${p.reason}). Chạy: ${Object.keys(p.
 async function main(command) {
   if (command === 'ke-hoach') {
     const event = process.env.GITHUB_EVENT_NAME;
-    const pr = JSON.parse(fs.readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8')).pull_request;
+    const payload = JSON.parse(fs.readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8')).pull_request;
+    const pr = payload && (await currentPr(getJson, process.env.GITHUB_REPOSITORY, payload));
     let provenRun = null;
     if (event === 'push') {
       try {

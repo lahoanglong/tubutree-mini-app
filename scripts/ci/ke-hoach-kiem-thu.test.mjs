@@ -4,7 +4,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { FULL_MARK_STEP, SUMMARY_JOB, findFailures, findProvenRun, makePlan } from './ke-hoach-kiem-thu.mjs';
+import { FULL_MARK_STEP, SUMMARY_JOB, currentPr, findFailures, findProvenRun, makePlan } from './ke-hoach-kiem-thu.mjs';
 
 const root = path.resolve(import.meta.dirname, '..', '..');
 const SCRIPT = path.join(root, 'scripts/ci/ke-hoach-kiem-thu.mjs');
@@ -41,11 +41,11 @@ test('nhánh release và nhãn full chạy đủ, kể cả còn nháp và chỉ
   assert.equal(makePlan(pr({ labels: ['full-width'], draft: true })).mode, 'quick');
 });
 
-test('hết nháp, chỉ web: bỏ e2e Mini, race và image api', () => {
+test('hết nháp, chỉ web: bỏ e2e Mini, race và image zalo-bridge', () => {
   const p = makePlan(pr({ files: [WEB, 'apps/web/package.json'] }));
   assert.equal(p.mode, 'partial');
   assert.deepEqual(e2eNames(p), ['web 1/6', 'web 2/6', 'web 3/6', 'web 4/6', 'web 5/6', 'web 6/6', 'db', 'khu hoa']);
-  assert.deepEqual(p.docker, ['web']);
+  assert.deepEqual(p.docker, ['api', 'web']);
   assert.deepEqual(p.jobs, { quick: true, verify: true, e2e: true, race: false, docker: true });
   assert.deepEqual([p.web, p.mini], [true, false]);
 });
@@ -141,6 +141,13 @@ test('findProvenRun chỉ nhận lượt có dấu xanh đủ, đúng SHA, đún
   assert.equal(await find(run, { ...job, steps: [] }), null);
 });
 
+test('currentPr lấy trạng thái nháp và nhãn hiện tại, API hỏng thì giữ payload', async () => {
+  const payload = { number: 5, draft: true, labels: [], head: { ref: 'fix/x' } };
+  const now = await currentPr(async (url) => (assert.equal(url, '/repos/o/r/pulls/5'), { draft: false, labels: [{ name: 'full' }] }), 'o/r', payload);
+  assert.deepEqual(now, { number: 5, draft: false, labels: [{ name: 'full' }], head: { ref: 'fix/x' } });
+  assert.deepEqual(await currentPr(async () => { throw new Error('HTTP 500'); }, 'o/r', payload), payload);
+});
+
 test('lệnh ke-hoach đọc commit gộp thật: tệp dời từ API sang web vẫn tính là đụng API, tên tiếng Việt không vỡ', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ke-hoach-'));
   try {
@@ -154,7 +161,7 @@ test('lệnh ke-hoach đọc commit gộp thật: tệp dời từ API sang web 
       const output = path.join(dir, '.git', 'output');
       fs.writeFileSync(event, JSON.stringify({ pull_request: { draft: false, labels: [], head: { ref: 'fix/x' } } }));
       fs.writeFileSync(output, '');
-      const env = { ...process.env, GITHUB_EVENT_NAME: 'pull_request', GITHUB_EVENT_PATH: event, GITHUB_OUTPUT: output };
+      const env = { ...process.env, GITHUB_EVENT_NAME: 'pull_request', GITHUB_EVENT_PATH: event, GITHUB_OUTPUT: output, GITHUB_API_URL: 'http://127.0.0.1:1' };
       delete env.GITHUB_STEP_SUMMARY;
       const res = spawnSync('node', [SCRIPT, 'ke-hoach'], { cwd: dir, env, encoding: 'utf8' });
       assert.equal(res.status, 0, res.stderr);
