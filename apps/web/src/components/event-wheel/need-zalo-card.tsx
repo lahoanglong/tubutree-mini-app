@@ -9,6 +9,9 @@ import { ui } from '@/lib/guest-ui';
 import { loginHref } from '@/lib/return-to';
 import { takeZaloLinkResult } from '@/lib/zalo-link';
 
+/** Bằng lúc trang đăng nhập cho bấm lại, và dài hơn khoảng chặn chạm đúp khi mở Zalo ở auth-context. */
+const REOPEN_MS = 5_000;
+
 /**
  * Sự kiện chỉ cho tài khoản Zalo: lời báo và nút nối Zalo, nối xong quay lại `returnTo`. Dùng ở vòng quay, đố vui, phân loại rác.
  * Nút luôn hiện, không theo cờ `auth.zalo_link_public`: màn chỉ có chữ là ngõ cụt; Zalo từ chối thì trang nhận mã mang lý do về đây.
@@ -32,6 +35,12 @@ export function NeedZaloCard({ returnTo, buttonRef }: { returnTo: string; button
     window.addEventListener('pageshow', reset);
     return () => window.removeEventListener('pageshow', reset);
   }, []);
+  // Zalo có thể mở ở ứng dụng hoặc không mở nổi: trang này không rời đi nên không có `pageshow`, nút phải tự mở lại.
+  useEffect(() => {
+    if (!opening) return;
+    const t = setTimeout(() => setOpening(false), REOPEN_MS);
+    return () => clearTimeout(t);
+  }, [opening]);
   const go = async () => {
     setError('');
     setOpening(true);
