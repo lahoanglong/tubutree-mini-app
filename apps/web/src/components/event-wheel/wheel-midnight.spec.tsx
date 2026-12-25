@@ -145,6 +145,18 @@ describe('Vòng quay hết giờ (web)', () => {
     expect(c.querySelector('[data-testid="quests"]')).toBeNull();
   });
 
+  it('đủ lượt mà chưa mở rương: đã kết thúc thì thôi mời mở, vì máy chủ từ chối', async () => {
+    m.phase = 'authenticated';
+    const withChest = () => ({ ...mine(serverOpen()), milestones: [{ at: 1, name: 'Rương Bạc', labels: [], opened: false }] });
+    m.post.mockImplementation(async () => withChest());
+    m.get.mockImplementation(async () => withChest());
+    const c = await open({ slug: 'christmas-2026' });
+    expect(c.textContent).toContain('Bạn đã quay đủ 1 lượt!');
+    await pass(61_000);
+    expect(c.textContent).toContain(ENDED);
+    expect(c.textContent).not.toContain('Bạn đã quay đủ 1 lượt!');
+  });
+
   it('mất mạng đúng lúc hết giờ: có mạng lại thì tự đóng', async () => {
     m.phase = 'authenticated';
     const c = await open({ slug: 'christmas-2026' });

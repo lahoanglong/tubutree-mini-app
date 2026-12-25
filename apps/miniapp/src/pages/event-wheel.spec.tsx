@@ -533,6 +533,18 @@ describe('Vòng quay hết giờ khi trang đang mở (Mini App)', () => {
     expect(document.body.textContent).not.toContain('bạn cần thêm số điện thoại');
   });
 
+  it('đủ lượt mà chưa mở rương: đã kết thúc thì thôi mời mở, vì máy chủ từ chối', async () => {
+    vi.useFakeTimers({ now: new Date('2026-12-31T16:58:00Z') });
+    const now = () => ({ ...at(Date.now() < Date.parse(END)), me: state({ spins: 3 }).me });
+    m.post.mockImplementation(async () => now());
+    m.get.mockImplementation(async () => now());
+    render(<EventWheelPage path="/su-kien/christmas-2026" />);
+    await act(async () => void (await vi.advanceTimersByTimeAsync(10)));
+    expect(document.body.textContent).toContain('Bạn đã quay đủ 3 lượt!');
+    await act(async () => void (await vi.advanceTimersByTimeAsync(61_000)));
+    expect(document.body.textContent).not.toContain('Bạn đã quay đủ 3 lượt!');
+  });
+
   it('sự kiện bị tắt hẳn (404) lúc hỏi lại: về màn đã đóng, không gọi lặp', async () => {
     vi.useFakeTimers({ now: new Date('2026-12-31T16:58:00Z') });
     m.post.mockImplementation(async () => at(true));

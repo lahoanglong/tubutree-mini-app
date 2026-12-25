@@ -745,10 +745,11 @@ export default function CheckoutPage() {
   });
   // Báo giá mới về mà tổng y nguyên (khung giờ kế cùng giá, máy chủ chưa tới giờ hết) thì không nói "đã cập nhật giá".
   useEffect(() => {
+    if (quote.isError) return setBeforeFlashEnd(null);
     if (!beforeFlashEnd || !quote.isSuccess || quote.isFetching || quote.isPlaceholderData || quote.dataUpdatedAt === beforeFlashEnd.updatedAt) return;
     setBeforeFlashEnd(null);
     if (quote.data.total !== beforeFlashEnd.total) notify({ text: fillCopy('checkout.priceUpdated', { price: formatVnd(quote.data.total) }), type: 'success' });
-  }, [beforeFlashEnd, quote.isSuccess, quote.isFetching, quote.isPlaceholderData, quote.data, quote.dataUpdatedAt, notify]);
+  }, [beforeFlashEnd, quote.isError, quote.isSuccess, quote.isFetching, quote.isPlaceholderData, quote.data, quote.dataUpdatedAt, notify]);
 
   // Sửa nhanh dòng hết hàng/vượt tồn ngay tại màn: khách không rời trang nên các ô đã nhập còn nguyên. Đổi dòng là đổi lựa chọn
   // của khách, nên một lần đặt đang đóng băng (chưa rõ kết quả) không được phát lại nữa.

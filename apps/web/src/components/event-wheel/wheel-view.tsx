@@ -414,7 +414,7 @@ export function EventWheelView({ slug: named, initial = null, entry }: { slug?: 
   };
 
   const top = st.milestones[st.milestones.length - 1]?.at ?? 0;
-  const chest = me && !me.needsZalo ? st.milestones.findIndex((m) => !m.opened && me.spins >= m.at) : -1;
+  const chest = me && !me.needsZalo && !ended ? st.milestones.findIndex((m) => !m.opened && me.spins >= m.at) : -1;
   const btn = wheelSpinButton({ ended, open: event.open, tickets: me?.tickets ?? 0, moreMissions, busy });
   const show = (el: HTMLElement | null) => el?.scrollIntoView?.({ behavior: FX.prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' });
   /** Chạm vào vòng hay chữ QUAY làm đúng việc của nút chính ở trạng thái đó; không có việc thì nói lý do. */
