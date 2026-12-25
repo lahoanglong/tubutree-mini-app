@@ -175,10 +175,11 @@ export function NavProgress() {
   const dataSlow = useDataSlow(!isPortalPath(pathname));
   const shown: Note | null = note ?? (dataSlow ? { kind: 'slow' } : null);
   return (
-    // Vùng live luôn có trong cây: vùng vừa gắn cùng chữ thường không được đọc ra.
-    <div role="status" data-testid="nav-note" className="toast-dock pointer-events-none fixed inset-x-4 z-[60] mx-auto flex max-w-md justify-center">
+    // Vùng live luôn có trong cây: vùng vừa gắn cùng chữ thường không được đọc ra. Không dùng role="status": vùng này có mặt ở mọi trang và
+    // thường trống, còn role đó là của câu trạng thái riêng từng màn (vd "Đã sao chép liên kết").
+    <div aria-live="polite" aria-atomic="true" data-testid="nav-note" className="toast-dock pointer-events-none fixed inset-x-4 z-[60] mx-auto flex max-w-md justify-center">
       {shown && (
-        <div className="pointer-events-auto flex min-h-11 items-center gap-3 rounded-card bg-[var(--color-bg-inverse)] px-4 py-2 text-sm text-[color:var(--color-text-inverse)] shadow-raised">
+        <div className="pointer-events-auto flex min-h-11 items-center gap-3 rounded-card border border-[color:var(--color-border-default)] bg-[var(--color-bg-surface)] px-4 py-2 text-sm text-[color:var(--color-text-primary)] shadow-raised">
           <span>{shown.kind === 'slow' ? fillWebCopy('wait.slow') : shown.text}</span>
           {shown.kind === 'failed' && (
             <button type="button" className="min-h-11 shrink-0 font-semibold underline" onClick={() => retry.current(shown.href)}>

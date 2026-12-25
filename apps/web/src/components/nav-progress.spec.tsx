@@ -152,6 +152,13 @@ describe('NavProgress', () => {
     expect(note()).toBe('');
   });
 
+  it('vùng báo có ở mọi trang nên không nhận role status của câu trạng thái riêng từng màn; trình đọc màn hình vẫn được báo', () => {
+    const el = r!.container.querySelector('[data-testid="nav-note"]')!;
+    expect(r!.container.querySelector('[role="status"]')).toBeNull();
+    expect(el.getAttribute('aria-live')).toBe('polite');
+    expect(el.getAttribute('aria-atomic')).toBe('true');
+  });
+
   it('câu báo chung tự tắt', async () => {
     act(() => announceNotice('Máy chủ đang bận, thử lại nhé.'));
     expect(note()).toBe('Máy chủ đang bận, thử lại nhé.');

@@ -35,7 +35,7 @@ function makePrisma(over: Record<string, unknown> = {}) {
       count: jest.fn().mockResolvedValue(0),
     },
     pointsTransaction: { create: jest.fn(), findFirst: jest.fn().mockResolvedValue(null), findMany: jest.fn().mockResolvedValue([]) },
-    user: { update: jest.fn() },
+    user: { update: jest.fn(), findUnique: jest.fn().mockResolvedValue({ zaloId: '123456789', phone: null }) },
     returnRequestItem: { findMany: jest.fn().mockResolvedValue([]) },
     $queryRaw: jest.fn().mockResolvedValue([{ status: 'DELIVERED' }]),
     $executeRaw: jest.fn().mockResolvedValue(1),

@@ -1146,6 +1146,13 @@ describe('ReviewsSection: câu gợi ý điểm trước khi gửi (chỉ lần 
       expect(screen.getByRole('button', { name: 'Gửi đánh giá' })).toBeInTheDocument();
     });
 
+    it('phiên khách (rewardUnavailableReason GUEST): mời đăng nhập, không nói đã cộng điểm', async () => {
+      mocks.canReview.mockResolvedValue({ ...ELIG_NEW, rewardAvailable: false, rewardUnavailableReason: 'GUEST' });
+      await openNewForm();
+      expect(screen.getByText('Đăng nhập Zalo để nhận Điểm Xanh')).toBeInTheDocument();
+      expect(screen.getAllByText(/Điểm Xanh/)).toHaveLength(1);
+    });
+
     it('rewardAvailable === true: giữ câu gợi ý như cũ', async () => {
       await openNewForm();
       expect(hintOf(HINT_TEXT_ONLY)).toBeInTheDocument();

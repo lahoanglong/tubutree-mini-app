@@ -295,7 +295,8 @@ export default function AddToCart({
   }, [maxQty, setQty]);
 
   // Phân loại mở sẵn chốt một lần khi danh sách Giờ vàng về (để giá không đổi hai lần). `?v=<variationId>` (thẻ, dải Giờ vàng) thắng
-  // khi phân loại đó còn hàng và còn Giờ vàng (`?pv=` của món gian hàng CTV ghim phân loại chỉ cần còn hàng); không thì cùng luật với thẻ (`defaultVariationFor`), nên gợi ý tìm, bài cộng đồng,
+  // khi phân loại đó còn hàng và còn Giờ vàng, hoặc ở trang món (có `PdpSelectionProvider`) còn hàng theo tồn kho thật: provider đã bỏ qua link vì trang ISR còn ghi hết hàng;
+  // `?pv=` của món gian hàng CTV ghim phân loại chỉ cần còn hàng; không thì cùng luật với thẻ (`defaultVariationFor`), nên gợi ý tìm, bài cộng đồng,
   // Đã xem gần đây, liên kết trực tiếp đều mở đúng phân loại có giá đã hiện. Khách đã tự chọn thì không tự đổi.
   const flashLoaded = useFlashSalesLoaded();
   const autoPicked = useRef(false);
@@ -303,7 +304,7 @@ export default function AddToCart({
     const search = new URLSearchParams(window.location.search);
     const wanted = search.get('v');
     const pinned = search.get('pv');
-    const entry = wanted ? variations.find((v) => v.id === wanted && v.stock > 0 && variationPricing(v, flash).isFlash) : undefined;
+    const entry = wanted ? variations.find((v) => v.id === wanted && v.stock > 0 && ((shared && stockQ.data) || variationPricing(v, flash).isFlash)) : undefined;
     const pinnedEntry = pinned ? variations.find((v) => v.id === pinned && v.stock > 0) : undefined;
     return entry ?? pinnedEntry ?? defaultVariationFor({ slug }, variations, flash);
   };
@@ -477,7 +478,7 @@ export default function AddToCart({
   };
 
   // Thêm giỏ và Mua ngay chung cửa kiểm tra phiên: chưa đăng nhập thì nhớ món + ý định rồi sang đăng nhập, quay lại làm nốt.
-  const submit =async (buyNow: boolean, chosen?: { id: string; quantity: number }, fromQueue = false) => {
+  const submit = async (buyNow: boolean, chosen?: { id: string; quantity: number }, fromQueue = false) => {
     if (blockedReason || busy || (queued && !fromQueue)) return;
     // Điện thoại: từ 2 phân loại thì hỏi chọn trong bảng như Mini App, trừ khi khách đã tự bấm chip còn hàng (chip đã là lựa chọn, bảng chỉ hỏi lại).
     // Phân loại mở sẵn do trang tự chọn không tính. Máy tính đã có ô chọn ngay cạnh nút.

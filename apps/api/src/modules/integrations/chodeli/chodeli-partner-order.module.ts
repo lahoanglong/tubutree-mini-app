@@ -1,5 +1,6 @@
 import { BullModule } from '@nestjs/bullmq';
 import { Module } from '@nestjs/common';
+import { ChodeliPartnerFailedOrders } from './chodeli-partner-failed-orders';
 import { ChodeliPartnerOrderAlertService } from './chodeli-partner-order.alert.service';
 import { ChodeliPartnerOrderAdminController } from './chodeli-partner-order.admin.controller';
 import { ChodeliPartnerOrderProcessor } from './chodeli-partner-order.processor';
@@ -11,6 +12,7 @@ import { ChodeliPartnerOrderSweeper } from './chodeli-partner-order.sweeper';
 @Module({
   imports: [BullModule.registerQueue({ name: CHODELI_PARTNER_ORDER_QUEUE })],
   controllers: [ChodeliPartnerOrderAdminController],
-  providers: [ChodeliPartnerOrderAlertService, ChodeliPartnerOrderSender, ChodeliPartnerOrderSweeper, ChodeliPartnerOrderProcessor],
+  providers: [ChodeliPartnerFailedOrders, ChodeliPartnerOrderAlertService, ChodeliPartnerOrderSender, ChodeliPartnerOrderSweeper, ChodeliPartnerOrderProcessor],
+  exports: [ChodeliPartnerFailedOrders],
 })
 export class ChodeliPartnerOrderModule {}

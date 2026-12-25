@@ -1,3 +1,5 @@
+import { MAX_IMAGE_BYTES } from '@/lib/image-compress';
+
 /** Cạnh dài khi nén ảnh trước khi tải lên Cloudinary: ảnh chụp điện thoại vài MB không cần gửi nguyên bản qua mạng di động. */
 const UPLOAD_MAX_DIM = 1600;
 const UPLOAD_QUALITY = 0.82;
@@ -67,4 +69,36 @@ export async function prepareForCloudinary(file: File): Promise<Blob> {
   } catch {
     return file;
   }
+}
+
+const COVER_TYPES: ReadonlySet<string> = new Set(['image/jpeg', 'image/png', 'image/webp']);
+/** Ảnh bìa tràn khung bài 768px; hẹp hơn mức này thì vỡ nét ở máy tính. */
+export const COVER_MIN_WIDTH = 800;
+
+export class ArticleCoverError extends Error {
+  constructor(readonly reason: 'type' | 'size' | 'small' | 'broken') {
+    super(reason);
+    this.name = 'ArticleCoverError';
+  }
+}
+
+/**
+ * Ảnh bìa bài Cẩm nang trước khi tải lên. Khác `prepareForCloudinary`: ảnh này công khai cho mọi khách và cho thẻ chia sẻ, nên tệp sai loại, quá cỡ, quá hẹp
+ * hay hỏng thì từ chối kèm lý do thay vì gửi nguyên; PNG và WebP nặng cũng nén sang JPEG.
+ */
+export async function prepareArticleCover(file: File): Promise<Blob> {
+  if (!COVER_TYPES.has(file.type)) throw new ArticleCoverError('type');
+  if (file.size > MAX_IMAGE_BYTES) throw new ArticleCoverError('size');
+  let img: HTMLImageElement;
+  try {
+    img = await decodeImage(file);
+  } catch {
+    throw new ArticleCoverError('broken');
+  }
+  if (img.width < COVER_MIN_WIDTH) throw new ArticleCoverError('small');
+  if (file.size <= UPLOAD_KEEP_BYTES && img.width <= UPLOAD_MAX_DIM) return file;
+  // Giới hạn theo chiều rộng: thu theo cạnh dài thì ảnh dọc của điện thoại ra hẹp hơn mức tối thiểu ở trên.
+  const maxDim = Math.round(UPLOAD_MAX_DIM * Math.max(1, img.height / img.width));
+  const dataUrl = renderJpeg(img, maxDim, UPLOAD_QUALITY);
+  return dataUrl ? dataUrlToBlob(dataUrl) : file;
 }

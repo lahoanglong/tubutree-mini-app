@@ -6,6 +6,7 @@ import { test, expect, type MockApi } from './support/mock-api';
  */
 const CATEGORY = 'Tẩy rửa sinh học';
 const isRsc = (url: URL) => url.searchParams.has('_rsc');
+const isHome = (url: URL) => url.pathname === '/';
 const isScript = (url: URL) => url.pathname.startsWith('/_next/static/') && url.pathname.endsWith('.js');
 
 test.describe('Chạm là phản hồi', () => {
@@ -58,13 +59,15 @@ test.describe('Chạm là phản hồi', () => {
     await ready(page);
     const drop = (route: Route) => route.abort('internetdisconnected');
     await page.route(isRsc, drop);
-    await page.route((url) => url.pathname === '/', drop);
+    await page.route(isHome, drop);
     await page.getByRole('button', { name: 'Xem tất cả sản phẩm' }).tap();
     const retry = page.getByTestId('nav-note').getByRole('button', { name: 'Thử lại' });
     await expect(retry).toBeVisible({ timeout: 10_000 });
     await expect(page).toHaveURL(/\/san-pham$/);
     await expect(page.getByRole('button', { name: CATEGORY })).toBeVisible();
+    // Có mạng lại: cả trang đích lẫn trang chủ (nơi `serverAnswers` hỏi thử trước khi đi tiếp).
     await page.unroute(isRsc, drop);
+    await page.unroute(isHome, drop);
     await retry.tap();
     await expect(page).toHaveURL(/\/san-pham\?.+/, { timeout: 15_000 });
   });
@@ -87,7 +90,8 @@ async function watchFeedback(page: Page) {
   await page.evaluate(() => {
     const w = window as { __tapMs?: number };
     let start = 0;
-    document.addEventListener('click', () => (start ||= performance.now()), { capture: true, once: true });
+    // Ở window để chạy trước script giữ cú chạm (nghe ở document): script đó đổi thuộc tính đúng một lần, ghi mốc sau nó là lỡ mất lần đổi.
+    window.addEventListener('click', () => (start ||= performance.now()), { capture: true, once: true });
     new MutationObserver(() => {
       if (start && w.__tapMs === undefined && document.querySelector('[data-tap-wait],html[data-nav-pending]')) w.__tapMs = Math.round(performance.now() - start);
     }).observe(document.documentElement, { subtree: true, attributes: true, attributeFilter: ['data-tap-wait', 'data-nav-pending'] });

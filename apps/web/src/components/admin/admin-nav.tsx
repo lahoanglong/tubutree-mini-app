@@ -175,6 +175,7 @@ function NavList<K extends string>({
                   {t.href ? (
                     <Link href={t.href} data-nav-item={t.k} className={`${ITEM_CLASS} ${ITEM_IDLE}`}>
                       {t.label}
+                      {badge?.(t.k)}
                       <ArrowUpRight aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-stone-500" />
                     </Link>
                   ) : (
