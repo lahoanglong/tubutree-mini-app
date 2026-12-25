@@ -69,7 +69,7 @@ export const OrderSuccessLazy = lazyPanel((m) => m.OrderSuccess, ({ failed, retr
 /** Chỗ giữ khi chunk chưa về: một vùng status có chữ cho trình đọc màn hình, không aria-busy (globals.css ẩn chân trang theo aria-busy). */
 function PanelLoading() {
   return (
-    <div role="status" className="h-40 animate-pulse rounded-control bg-[var(--color-bg-subtle)] motion-reduce:animate-none">
+    <div role="status" data-skeleton="" className="h-40 animate-pulse rounded-control bg-[var(--color-bg-subtle)] motion-reduce:animate-none">
       <span className="sr-only">{t.loading}</span>
     </div>
   );

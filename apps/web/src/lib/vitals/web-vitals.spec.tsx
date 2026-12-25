@@ -8,7 +8,9 @@ vi.mock('@/lib/client-api', () => ({ apiFetch: vi.fn(), hasSessionMarker: () => 
 
 import { BEACON_URL } from '@/lib/analytics';
 import { parseRumConfig } from './rum-config';
-import { __resetWebVitalsForTest, netType, startWebVitals, vitalEvent, type VitalMetric, type WebVitalsLib } from './web-vitals';
+import { markLab } from '../../../../../scripts/perf/lab-mark.mjs';
+import { onRouterTransitionStart } from '../../instrumentation-client';
+import { LAB_KEY, __resetWebVitalsForTest, netType, startWebVitals, vitalEvent, type VitalMetric, type WebVitalsLib } from './web-vitals';
 import { WebVitalsReporter } from './web-vitals-reporter';
 
 type Cb = (m: VitalMetric) => void;
@@ -224,6 +226,103 @@ describe('startWebVitals', () => {
     startWebVitals(100, { load });
     startWebVitals(100, { load });
     expect(load).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('startWebVitals: từ chạm tới trang mới (NAV)', () => {
+  const settle = () => new Promise((r) => setTimeout(r, 80));
+  const go = async (path: string) => {
+    onRouterTransitionStart(path, 'push');
+    window.history.pushState(null, '', path);
+    await settle();
+  };
+  const again = () => Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
+  const sent = () => sendBeacon.mock.calls.flatMap((c) => beaconPayload(c).events);
+  beforeEach(() => {
+    document.body.innerHTML = '<div id="main-content"><h1>Trang</h1></div>';
+    localStorage.clear();
+  });
+
+  it('gửi lúc ẩn trang cùng địa chỉ và cùng khuôn với các số đo khác: mẫu đường dẫn của trang tới, loại máy, không mã khách, không địa chỉ thật', async () => {
+    const { lib, emit } = fakeLib();
+    startWebVitals(100, { load: async () => lib });
+    await flush();
+    emit('FCP', 700);
+    session.on = true;
+    await go('/san-pham/nuoc-rua-chen-22a73c?ref=CTV01');
+    hide();
+    for (const c of sendBeacon.mock.calls) expect(c[0]).toBe(BEACON_URL);
+    const nav = sent().filter((e) => e.props.name === 'NAV');
+    expect(nav).toHaveLength(1);
+    expect(Object.keys(nav[0]!).sort()).toEqual(['eventId', 'eventName', 'occurredAt', 'platform', 'props']);
+    expect(nav[0]!.props).toEqual({ name: 'NAV', value: expect.any(Number), rating: 'good', route: '/san-pham/:slug', vp: 's', et: 'unknown', auth: true, done: true });
+    expect(JSON.stringify(nav)).not.toMatch(/nuoc-rua-chen|CTV01/);
+  });
+
+  it('lượt chuyển trang sau lần ẩn trang đầu vẫn được gửi ở lần ẩn sau; số đo của lượt tải không gửi lại', async () => {
+    const { lib, emit } = fakeLib();
+    startWebVitals(100, { load: async () => lib });
+    await flush();
+    emit('FCP', 700);
+    hide();
+    again();
+    sendBeacon.mockClear();
+    await go('/gio-hang');
+    hide();
+    hide();
+    expect(sent().map((e) => e.props.name)).toEqual(['NAV']);
+  });
+
+  it('không xong: done=false và xếp loại kém dù mới chờ một chút', async () => {
+    startWebVitals(100, { load: async () => fakeLib().lib });
+    onRouterTransitionStart('/uu-dai', 'push');
+    window.dispatchEvent(new Event('pagehide'));
+    expect(sent().map((e) => e.props)).toEqual([expect.objectContaining({ name: 'NAV', route: '/uu-dai', done: false, rating: 'poor' })]);
+  });
+
+  it('đủ 8 lượt (trần một lô của máy chủ) thì gửi ngay, không chờ ẩn trang', async () => {
+    startWebVitals(100, { load: async () => fakeLib().lib });
+    for (let i = 0; i < 9; i += 1) await go(i % 2 ? '/gio-hang' : '/uu-dai');
+    expect(sendBeacon).toHaveBeenCalledTimes(1);
+    expect(sent()).toHaveLength(8);
+    hide();
+    expect(sent().filter((e) => e.props.name === 'NAV')).toHaveLength(9);
+  });
+
+  it('không được chọn mẫu hay Do Not Track: không đo', async () => {
+    startWebVitals(10, { load: async () => fakeLib().lib, rand: () => 0.5 });
+    await go('/gio-hang');
+    hide();
+    again();
+    __resetWebVitalsForTest();
+    Object.defineProperty(navigator, 'doNotTrack', { value: '1', configurable: true });
+    startWebVitals(100, { load: async () => fakeLib().lib });
+    await go('/uu-dai');
+    hide();
+    expect(sendBeacon).not.toHaveBeenCalled();
+  });
+
+  it('máy đo của mình (có dấu tubu_lab): đo như khách nhưng không gửi gì; không có dấu thì gửi', async () => {
+    const load = vi.fn(async () => fakeLib().lib);
+    localStorage.setItem(LAB_KEY, '1');
+    startWebVitals(100, { load, watch: () => ({ longest: () => 9_000, stop: vi.fn() }) });
+    expect(load).toHaveBeenCalled();
+    await go('/gio-hang');
+    hide();
+    expect(sendBeacon).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalled();
+    again();
+    localStorage.clear();
+    await go('/uu-dai');
+    hide();
+    expect(sent().map((e) => e.props.route)).toEqual(['/uu-dai']);
+  });
+
+  it('script đo dùng đúng dấu mà web đọc', async () => {
+    const run = vi.fn();
+    await markLab({ addInitScript: run } as never);
+    (run.mock.calls[0]![0] as (k: string) => void)(run.mock.calls[0]![1] as string);
+    expect(localStorage.getItem(LAB_KEY)).toBe('1');
   });
 });
 

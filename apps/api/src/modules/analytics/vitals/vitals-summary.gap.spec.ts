@@ -7,8 +7,11 @@ import { parseVitalsWindow, VITALS_MAX_ROUTES, VITALS_MIN_SAMPLES, VitalsSummary
  */
 const NOW = new Date('2026-10-15T03:00:00Z');
 const raw = (over: Record<string, unknown> = {}) => ({ platform: 'web', name: 'LCP', route: '/p/:slug', vp: 's', samples: 100, p75: 2400.4, good: 80, poor: 5, ...over });
-function setup(rows: unknown[], freezes: unknown[] = []) {
-  const queryRaw = jest.fn(async (sql: TemplateStringsArray) => (sql.join('').includes('percentile_cont') ? rows : freezes)) as jest.Mock;
+function setup(rows: unknown[], freezes: unknown[] = [], navs: unknown[] = []) {
+  const queryRaw = jest.fn(async (sql: TemplateStringsArray) => {
+    const text = sql.join('');
+    return text.includes('percentile_cont') ? rows : text.includes("'BLOCK'") ? freezes : navs;
+  }) as jest.Mock;
   return { svc: new VitalsSummaryService({ $queryRaw: queryRaw } as unknown as PrismaService), queryRaw };
 }
 
@@ -24,8 +27,13 @@ describe('VitalsSummaryService.summary', () => {
   it('khung thời gian: since = now - số ngày (giờ máy chủ), trả kèm số mẫu tối thiểu', async () => {
     const { svc } = setup([]);
     const s7 = await svc.summary(7, NOW);
-    expect(s7).toEqual({ days: 7, since: new Date(NOW.getTime() - 7 * 86_400_000).toISOString(), minSamples: VITALS_MIN_SAMPLES, rows: [], freezes: [] });
+    expect(s7).toEqual({ days: 7, since: new Date(NOW.getTime() - 7 * 86_400_000).toISOString(), minSamples: VITALS_MIN_SAMPLES, rows: [], freezes: [], navs: [] });
     expect((await svc.summary(28, NOW)).since).toBe(new Date(NOW.getTime() - 28 * 86_400_000).toISOString());
+  });
+
+  it('lượt chuyển trang không xong: số lấy dạng chuỗi hay bigint vẫn ra số', async () => {
+    const { svc } = setup([], [], [{ route: '/gio-hang', viewport: 's', samples: '12', unfinished: BigInt(3) }]);
+    expect((await svc.summary(7, NOW)).navs).toEqual([{ route: '/gio-hang', viewport: 's', samples: 12, unfinished: 3 }]);
   });
 
   it('truyền since, now và trần route vào truy vấn', async () => {

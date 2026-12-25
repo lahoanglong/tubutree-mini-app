@@ -4,6 +4,7 @@
 import { chromium } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
+import { markLab } from '../../../scripts/perf/lab-mark.mjs';
 
 const BASE = process.argv[2] ?? 'https://tubutree.com';
 const OUT = process.argv[3] ?? '/tmp/waves/tubu/uiux-audit';
@@ -104,6 +105,7 @@ const browser = await chromium.launch();
 const results = [];
 for (const [vname, viewport] of VIEWPORTS) {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: vname === 'm375' ? 2 : 1, locale: 'vi-VN', userAgent: vname === 'm375' ? 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1' : undefined, isMobile: vname === 'm375', hasTouch: vname === 'm375' });
+  await markLab(ctx);
   for (const [name, route] of PAGES) {
     const page = await ctx.newPage();
     const errors = [];

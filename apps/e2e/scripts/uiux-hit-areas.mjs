@@ -3,6 +3,7 @@
 // `elementFromPoint` phải trả về chính điều khiển (hoặc con của nó). Hộp phần tử nhỏ nhưng `::after` phủ rộng vẫn đạt.
 // node apps/e2e/scripts/uiux-hit-areas.mjs [baseUrl]
 import { chromium } from '@playwright/test';
+import { markLab } from '../../../scripts/perf/lab-mark.mjs';
 const BASE = process.argv[2] ?? 'https://tubutree.com';
 const CASES = [
   ['vuon-xanh', '/vuon-xanh', 'a[aria-label^="Chơi thử"]'],
@@ -13,6 +14,7 @@ const CASES = [
 const browser = await chromium.launch();
 for (const [name, route, sel] of CASES) {
   const ctx = await browser.newContext({ viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true, locale: 'vi-VN' });
+  await markLab(ctx);
   const page = await ctx.newPage();
   await page.goto(BASE + route, { waitUntil: 'domcontentloaded', timeout: 60_000 });
   await page.waitForLoadState('networkidle', { timeout: 12_000 }).catch(() => undefined);

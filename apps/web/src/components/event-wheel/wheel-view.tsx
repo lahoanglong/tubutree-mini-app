@@ -312,7 +312,7 @@ export function EventWheelView({ slug: named, initial = null, entry }: { slug?: 
     );
   if (!opening && (phase === 'loading' || phase === 'unavailable' || !st || (!guest && !st.me))) {
     return (
-      <main className={`${PAGE_WIDE} pb-8`}>
+      <main data-skeleton={phase === 'unavailable' || error || leftGifts.length > 0 ? undefined : ''} className={`${PAGE_WIDE} pb-8`}>
         {header}
         {phase === 'loading' ? (
           <AuthLoading />

@@ -38,7 +38,7 @@ export default async function QuayQuaPage({ searchParams }: { searchParams: Sear
   const view = (
     <Suspense
       fallback={
-        <main className={`${PAGE_WIDE} pb-8`}>
+        <main data-skeleton="" className={`${PAGE_WIDE} pb-8`}>
           <PageHeader title="Quay quà" parentHref="/" />
           <p role="status" className="mt-3 rounded-2xl bg-[var(--color-bg-surface)] p-4 text-center">
             Đang mở vòng quay…

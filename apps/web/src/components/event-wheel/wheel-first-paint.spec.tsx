@@ -229,6 +229,20 @@ describe('/quay-qua', () => {
     m.cookie = '1';
     const page = (await QuayQuaPage(search())) as ReactElement<{ fallback: ReactNode }>;
     expect(renderToString(page.props.fallback)).toContain('Đang mở vòng quay…');
+    expect(renderToString(page.props.fallback)).toMatch(/<main[^>]* data-skeleton/);
+  });
+
+  it('chưa có vòng quay nào về: màn chờ mang dấu khung chờ, câu báo lỗi thì không', async () => {
+    m.phase = 'authenticated';
+    m.get.mockReturnValue(new Promise(() => {}));
+    const { container } = render(<EventWheelView initial={null} />);
+    await flush();
+    expect(container.textContent).toContain('Đang mở vòng quay…');
+    expect(container.querySelector('main')!.hasAttribute('data-skeleton')).toBe(true);
+
+    m.phase = 'unavailable';
+    const { container: lost } = render(<EventWheelView initial={null} />);
+    expect(lost.querySelector('main')!.hasAttribute('data-skeleton')).toBe(false);
   });
 
   it('API lỗi: trang vẫn mở, trình duyệt tự tải như trước', async () => {

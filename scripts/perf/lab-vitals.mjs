@@ -22,6 +22,7 @@ import { request as httpRequest } from 'node:http';
 import { request as httpsRequest } from 'node:https';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { markLab } from './lab-mark.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const { chromium } = createRequire(join(ROOT, 'apps/e2e/package.json'))('@playwright/test');
@@ -82,6 +83,7 @@ const OBSERVE = () => {
 };
 
 async function guard(context) {
+  await markLab(context);
   await context.route('**/*', async (route) => {
     const req = route.request();
     const url = new URL(req.url());

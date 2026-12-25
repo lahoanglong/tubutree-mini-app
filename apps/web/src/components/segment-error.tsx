@@ -29,7 +29,7 @@ export function SegmentError({ error, reset, message }: { error: Error & { diges
   };
   if (hold) return null;
   return (
-    <main className="mx-auto max-w-3xl px-4 py-16 text-center">
+    <main data-page-error className="mx-auto max-w-3xl px-4 py-16 text-center">
       <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-card bg-warning-bg text-warning-fg shadow-card">
         <TriangleAlertIcon />
       </div>

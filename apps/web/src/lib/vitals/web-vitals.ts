@@ -4,12 +4,20 @@ import { vitalRating, vitalViewport, VITAL_NAV_TYPES, VITAL_NET_TYPES, type Vita
 import { BEACON_URL, routeTemplate, trackingDisabled } from '@/lib/analytics';
 import { hasSessionMarker } from '@/lib/client-api';
 import { watchMainThread, type MainThreadWatch } from './main-thread-block';
+import { watchNavWait } from './nav-wait';
+
+/** Dấu trong `localStorage` của máy đo của mình (`scripts/perf/lab-mark.mjs`): vẫn đo như khách nhưng không gửi, để số của khách không lẫn lượt đo. */
+export const LAB_KEY = 'tubu_lab';
+/** Bằng `MAX_VITALS_PER_BATCH` của máy chủ: lô dài hơn bị cắt bớt. */
+const NAV_BATCH = 8;
 
 /** Phần `web-vitals` (bản Next gói sẵn ở `next/dist/compiled/web-vitals`) mà bộ thu dùng. */
 export interface VitalMetric {
   name: string;
   value: number;
   navigationType?: string;
+  /** Chỉ `NAV`: trang mới có hiện ra không. */
+  done?: boolean;
 }
 type OnMetric = (cb: (m: VitalMetric) => void, opts?: { reportAllChanges?: boolean }) => void;
 export interface WebVitalsLib {
@@ -37,7 +45,17 @@ export function vitalEvent(m: VitalMetric, ctx: { route: string; vp: string; et:
     eventName: 'web_vital' as const,
     occurredAt: at,
     platform: 'web' as const,
-    props: { name, value, rating: vitalRating(name, value), route: ctx.route, vp: ctx.vp, et: ctx.et, auth: ctx.auth, ...nav },
+    props: {
+      name,
+      value,
+      rating: m.done === false ? ('poor' as const) : vitalRating(name, value),
+      route: ctx.route,
+      vp: ctx.vp,
+      et: ctx.et,
+      auth: ctx.auth,
+      ...nav,
+      ...(m.done === undefined ? {} : { done: m.done }),
+    },
   };
 }
 
@@ -47,12 +65,30 @@ const newId = () =>
     : '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, (c) => (+c ^ ((Math.random() * 16) >> (+c / 4))).toString(16));
 
 let started = false;
+let stopNav: (() => void) | undefined;
+
+function post(events: ReturnType<typeof vitalEvent>[]): void {
+  try {
+    if (localStorage.getItem(LAB_KEY)) return;
+  } catch {
+    /* trình duyệt chặn localStorage: không phải máy đo */
+  }
+  const body = new URLSearchParams({ payload: JSON.stringify({ events }) });
+  try {
+    if (navigator.sendBeacon?.(BEACON_URL, body)) return;
+  } catch {
+    /* lùi về fetch */
+  }
+  void fetch(BEACON_URL, { method: 'POST', body, keepalive: true, credentials: 'omit', mode: 'no-cors' }).catch(() => undefined);
+}
 
 /**
  * Đo LCP, CLS, INP, FCP, TTFB của lượt xem trang này và gửi MỘT gói (sendBeacon, lùi về fetch keepalive) lần đầu trang bị ẩn hay đóng. Số đo
  * thuộc trang mở đầu (chuyển trang trong app không phải lượt xem mới với trình duyệt). Lấy mẫu một lần mỗi lượt tải; DNT và trang xem trước
  * không đo. Thư viện đo chỉ được tải khi lượt này được chọn. Gói luôn kèm lần khoá luồng chính dài nhất (`BLOCK`); khách thoát khi chưa có số đo
  * nào khác thì chỉ gửi nếu máy đã khoá quá 2 giây, vì trang đứng là lúc thư viện đo cũng không tải nổi.
+ *
+ * Các lượt chuyển trang trong app (`NAV`) đi gói riêng ở mỗi lần ẩn trang, vì khách còn chuyển trang sau khi gói trên đã gửi.
  */
 export function startWebVitals(
   samplePct: number,
@@ -65,22 +101,25 @@ export function startWebVitals(
   const latest = new Map<string, VitalMetric>();
   // Trước trình nghe ẩn trang bên dưới, để lần khoá đang diễn ra được chốt trước khi gửi.
   const block = (opts.watch ?? watchMainThread)();
+  const navs: ReturnType<typeof vitalEvent>[] = [];
+  const sendNavs = () => {
+    if (navs.length > 0) post(navs.splice(0));
+  };
+  // Cũng trước trình nghe bên dưới: rời trang lúc đang chờ thì lượt đó được chốt là không xong rồi mới gửi.
+  stopNav = watchNavWait((path, ms, done) => {
+    navs.push(vitalEvent({ name: 'NAV', value: ms, done }, { ...ctx, route: routeTemplate(path), auth: hasSessionMarker() }, newId(), new Date().toISOString()));
+    if (navs.length >= NAV_BATCH) sendNavs();
+  });
   let sent = false;
   const send = () => {
+    sendNavs();
     if (sent) return;
     const at = new Date().toISOString();
     const blockEvent = vitalEvent({ name: 'BLOCK', value: block.longest() }, ctx, newId(), at);
     if (latest.size === 0 && blockEvent.props.rating !== 'poor') return;
     sent = true;
     block.stop();
-    const events = [...Array.from(latest.values(), (m) => vitalEvent(m, ctx, newId(), at)), blockEvent];
-    const body = new URLSearchParams({ payload: JSON.stringify({ events }) });
-    try {
-      if (navigator.sendBeacon?.(BEACON_URL, body)) return;
-    } catch {
-      /* lùi về fetch */
-    }
-    void fetch(BEACON_URL, { method: 'POST', body, keepalive: true, credentials: 'omit', mode: 'no-cors' }).catch(() => undefined);
+    post([...Array.from(latest.values(), (m) => vitalEvent(m, ctx, newId(), at)), blockEvent]);
   };
   const add = (m: VitalMetric) => {
     if (!sent && NAMES.includes(m.name) && Number.isFinite(m.value)) latest.set(m.name, m);
@@ -110,5 +149,6 @@ export function startWebVitals(
 }
 
 export function __resetWebVitalsForTest(): void {
+  stopNav?.();
   started = false;
 }
