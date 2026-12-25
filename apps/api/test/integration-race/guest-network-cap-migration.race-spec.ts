@@ -49,6 +49,14 @@ describe('migration guest_network_cap_20 (real Postgres)', () => {
     expect(await history()).toEqual([]);
   });
 
+  it('admin tự đặt lại đúng 5 (dòng có updatedBy): giữ nguyên, không ghi lịch sử', async () => {
+    await config(KEY, 5);
+    await exec(`UPDATE ${SCHEMA}.system_configs SET "updatedBy" = 'admin-1'`);
+    await run();
+    expect(await values()).toEqual({ [KEY]: 5 });
+    expect(await history()).toEqual([]);
+  });
+
   it('chưa có dòng: không tạo dòng (mã dùng mặc định 20)', async () => {
     await run();
     expect(await values()).toEqual({});

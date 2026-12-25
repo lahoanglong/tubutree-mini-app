@@ -1,5 +1,8 @@
+import 'reflect-metadata';
 import { BadRequestException, type ForbiddenException } from '@nestjs/common';
+import { THROTTLER_LIMIT, THROTTLER_TTL } from '@nestjs/throttler/dist/throttler.constants';
 import { GUEST_ORDER_BLOCK_REASONS } from '@tubutree/shared-types';
+import { GuestCheckoutController } from './guest-checkout.controller';
 import { GuestCheckoutService, GUEST_LIMIT, GUEST_LIMIT_MESSAGE } from './guest-checkout.service';
 import { GUEST_DAILY_IP_CAP_DEFAULT, readGuestCheckoutSettings } from './guest-checkout.config';
 import { GUEST_ORDER_BLOCKED_EVENT, guestOrderBlockStats } from './guest-order-block-stats';
@@ -120,6 +123,11 @@ describe('trần theo mạng: mặc định và số admin đặt', () => {
     expect(GUEST_DAILY_IP_CAP_DEFAULT).toBe(20);
     expect((await read(undefined)).dailyIpCap).toBe(20);
     expect((await read(8)).dailyIpCap).toBe(8);
+  });
+
+  it('mỗi phút một mạng gửi được 10 lượt đặt, đúng mức cao nhất rate-limit-scan cho phép', () => {
+    expect(Reflect.getMetadata(`${THROTTLER_LIMIT}default`, GuestCheckoutController.prototype.placeOrder)).toBe(10);
+    expect(Reflect.getMetadata(`${THROTTLER_TTL}default`, GuestCheckoutController.prototype.placeOrder)).toBe(60_000);
   });
 });
 

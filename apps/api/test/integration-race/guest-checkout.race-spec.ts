@@ -681,7 +681,8 @@ describe('Đặt hàng không đăng nhập trên web (real Postgres)', () => {
         expect(await prisma.orderItem.count({ where: { variationId: v } })).toBe(20);
         const events = await prisma.analyticsEvent.findMany({ where: { eventName: GUEST_ORDER_BLOCKED_EVENT, occurredAt: { gte: since } } });
         expect(events).toHaveLength(1);
-        expect(events[0]).toMatchObject({ userId: null, anonymousId: null, sessionId: null, props: { reason: 'NETWORK' } });
+        expect(events[0]).toMatchObject({ userId: null, anonymousId: null, sessionId: null });
+        expect(events[0]!.props).toEqual({ reason: 'NETWORK' });
         expect(await guestOrderBlockStats(prisma, since, new Date())).toEqual({
           placed: 20,
           blocked: { NETWORK: 1, PHONE_OPEN: 0, PHONE_WINDOW: 0, DEVICE: 0, FILTER: 0 },
