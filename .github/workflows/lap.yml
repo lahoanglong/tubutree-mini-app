@@ -1,0 +1,37 @@
+name: Lap ca Back lech 48px (nhanh dung mot lan, khong merge)
+on:
+  push:
+    branches: ['chore/tubu-lap-back-48px-25-12']
+
+permissions:
+  contents: read
+
+jobs:
+  lap:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: 'webkit do dau thoi gian', cmd: 'zz-probe2.miniapp.spec.ts --project="Zalo Mini App" --repeat-each=5' }
+          - { name: 'webkit do, may cham', cmd: 'zz-probe2.miniapp.spec.ts --project="Zalo Mini App" --repeat-each=5 --workers=4' }
+          - { name: 'webkit ca goc', cmd: 'home-back-scroll.miniapp.spec.ts --project="Zalo Mini App" --repeat-each=15 -g "chạm giỏ"' }
+          - { name: 'chromium do', cmd: '-c pw.chromium.config.ts zz-probe2.miniapp.spec.ts --repeat-each=5' }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with: { version: 9.15.9 }
+      - uses: actions/setup-node@v4
+        with: { node-version-file: .nvmrc, cache: pnpm }
+      - run: pnpm install
+      - uses: actions/cache/restore@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - run: pnpm --filter @tubutree/e2e exec playwright install --with-deps chromium webkit
+      - run: pnpm --filter @tubutree/api exec prisma generate
+      - run: pnpm --filter @tubutree/shared-types build
+      - run: pnpm --filter @tubutree/e2e exec playwright test ${{ matrix.cmd }} --retries=0 --reporter=list
+        env: { E2E_SCOPE: miniapp, E2E_MINIAPP_PORT: '3113' }
