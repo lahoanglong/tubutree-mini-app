@@ -45,6 +45,7 @@ import { getStorefrontContext, guestReferralFields } from '@/lib/storefront-cont
 import { guestEarlyQuote, guestPlaceOrder, guestQuote, type GuestAddressInput, type GuestAreaInput, type GuestCartQuote, type GuestLineInput, type GuestPlaceBody } from '@/lib/guest-checkout/api';
 import { guestCopy } from '@/lib/guest-checkout/copy';
 import { clearGuestDraft, readGuestDraft, saveGuestDraft } from '@/lib/guest-checkout/draft';
+import { isQuoteThrottled, QUOTE_VALID_MS, quoteRetry } from '@/lib/guest-checkout/quote-retry';
 import { guestBankHref, guestTrackHref, newTrackingKey, rememberGuestOrder, savedGuestOrderKey } from '@/lib/guest-checkout/keys';
 import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
 import { isFlowerProductSlug, validateFlowerOrder, type FlowerOrderInput } from '@tubutree/app-core/flower-zone';
@@ -186,20 +187,42 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
           wardCode: geo.wardCode,
         }
       : null;
-  const quoteInput = address && buyable.length > 0 && view.settled ? JSON.stringify({ lines: buyable, address }) : null;
+  // Tên và số nhà không đổi giá nên không nằm trong khoá: khách gõ tiếp hay sửa hai ô đó thì dùng lại báo giá đang có, không tốn lượt của cả mạng.
+  const recipient = address?.recipient ?? '';
+  const streetText = address?.street ?? '';
+  const quoteInput =
+    address && buyable.length > 0 && view.settled ? JSON.stringify({ lines: buyable, address: { ...address, recipient: undefined, street: undefined } }) : null;
   const [settledInput, setSettledInput] = useState<string | null>(null);
   useEffect(() => {
     const t = setTimeout(() => setSettledInput(quoteInput), QUOTE_DEBOUNCE_MS);
     return () => clearTimeout(t);
   }, [quoteInput]);
+  const typed = useRef({ recipient, street: streetText });
+  const askedText = useRef(typed.current);
+  useEffect(() => {
+    typed.current = { recipient, street: streetText };
+  }, [recipient, streetText]);
   const quoteQ = useQuery({
     queryKey: ['guest-quote', settledInput],
-    queryFn: () => guestQuote(JSON.parse(settledInput!) as { lines: GuestLineInput[]; address: GuestAddressInput }),
+    queryFn: () => {
+      const priced = JSON.parse(settledInput!) as { lines: GuestLineInput[]; address: Omit<GuestAddressInput, 'recipient' | 'street'> };
+      askedText.current = typed.current;
+      return guestQuote({ lines: priced.lines, address: { ...priced.address, ...typed.current } });
+    },
     enabled: settledInput !== null,
     staleTime: 30_000,
-    retry: false,
+    ...quoteRetry,
     placeholderData: (prev) => prev,
   });
+  // Máy chủ có thể từ chối vì chính chữ trong hai ô ngoài khoá (vd ký tự < >): sửa chúng thì hỏi lại. Từ chối vì khu giao thì hai ô đó không cứu được.
+  const refetchQuote = quoteQ.refetch;
+  const textMayFix = quoteQ.isError && !(quoteQ.error instanceof ApiError && quoteQ.error.code === ZONE_REFUSED);
+  useEffect(() => {
+    if (!textMayFix || !recipient || !streetText) return;
+    if (askedText.current.recipient === recipient && askedText.current.street === streetText) return;
+    const t = setTimeout(() => void refetchQuote(), QUOTE_DEBOUNCE_MS);
+    return () => clearTimeout(t);
+  }, [textMayFix, recipient, streetText, refetchQuote]);
   const quote = settledInput !== null ? quoteQ.data : undefined;
   // Lỗi của đúng nội dung đang điền: khách vừa đổi nơi giao thì lời từ chối nơi cũ không còn đúng.
   const quoteFailed = quoteInput !== null && settledInput === quoteInput && quoteQ.isError;
@@ -217,7 +240,7 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
     queryFn: () => guestEarlyQuote(JSON.parse(settledEarly!) as { lines: GuestLineInput[]; area?: GuestAreaInput }),
     enabled: settledEarly !== null && earlyInput !== null,
     staleTime: 30_000,
-    retry: false,
+    ...quoteRetry,
     placeholderData: (prev) => prev,
   });
   const early = !quote && !quoteFailed && earlyQ.data ? earlyQ.data : undefined;
@@ -251,7 +274,19 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
   useEffect(() => {
     if (quoteQ.data && !quoteQ.isPlaceholderData) qc.removeQueries({ queryKey: GUEST_CART_QUOTE_KEY });
   }, [qc, quoteQ.data, quoteQ.isPlaceholderData]);
-  const quoteFresh = !!quote && settledInput === quoteInput && !quoteQ.isPlaceholderData && !quoteQ.isFetching;
+  // Tổng máy chủ vừa từ chối lúc đặt (TOTAL_CHANGED): báo giá lấy từ lúc đó trở về trước không dùng để đặt lại.
+  const [refusedQuoteAt, setRefusedQuoteAt] = useState(0);
+  const throttled = quoteQ.isFetching && isQuoteThrottled(quoteQ.failureReason);
+  const heldQuoteValid = throttled && Date.now() - quoteQ.dataUpdatedAt < QUOTE_VALID_MS;
+  const quoteFresh =
+    !!quote && settledInput === quoteInput && !quoteQ.isPlaceholderData && quoteQ.dataUpdatedAt > refusedQuoteAt && (!quoteQ.isFetching || heldQuoteValid);
+  /** Đang chờ hết giờ chặn mà không có báo giá dùng được: hiện như báo giá lỗi (câu báo kèm nút Thử lại), không để nút Đặt hàng tắt mà không có lý do. */
+  const quoteWaiting = throttled && !quoteFresh && quoteInput !== null && settledInput === quoteInput;
+  const retryQuote = async () => {
+    // Đang chờ tới giờ thì refetch() chỉ trả lại lượt đang chờ: huỷ lượt đó để bấm là hỏi ngay.
+    await qc.cancelQueries({ queryKey: ['guest-quote', settledInput], exact: true });
+    void quoteQ.refetch();
+  };
   const blocked = (quote ?? early)?.blockedPaymentMethods ?? {};
   // Không còn cách trả tiền nào khi chưa đăng nhập: nút đáy là đường đăng nhập, không phải nút Đặt hàng bấm không được.
   const loginRequired = (quote ?? early)?.loginRequired === true;
@@ -290,7 +325,10 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
     onError: (e, vars) => {
       if (isOutcomeUnknown(e)) unknownChoice.current ??= vars.choice;
       else if (!(e instanceof ApiError && [408, 429].includes(e.status))) unknownChoice.current = null;
-      if (e instanceof ApiError && e.code === 'TOTAL_CHANGED') void quoteQ.refetch();
+      if (e instanceof ApiError && e.code === 'TOTAL_CHANGED') {
+        setRefusedQuoteAt(quoteQ.dataUpdatedAt);
+        void quoteQ.refetch();
+      }
     },
   });
 
@@ -362,7 +400,7 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
   const greenBox = money?.greenBoxDiscount ?? 0;
   const qtyTier = money ? quantityTierDiscountOf(money) : 0;
   const otherDiscount = money?.discount ?? 0;
-  const recalculating = quoteQ.isFetching || (quoteInput !== null && settledInput !== quoteInput) || (!!estimate && earlyPending);
+  const recalculating = (quoteQ.isFetching && !quoteFresh) ||(quoteInput !== null && settledInput !== quoteInput) || (!!estimate && earlyPending);
   const fee = quote ? quote.shippingFee : (estimate?.fee ?? null);
   const total = quote ? quote.total : (estimate?.total ?? null);
   const totalText = total !== null ? formatVnd(total) : fillCopy('checkout.totalPending');
@@ -393,7 +431,7 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
       ? guestCopy('zoneBlocked')
       : attempted && (!formValid || !flowerReady())
         ? guestCopy('fixForm')
-        : quoteFailed && !recalculating
+        : quoteWaiting || (quoteFailed && !recalculating)
           ? guestCopy('quoteFailed')
           : null;
   const busy = place.isPending || place.isSuccess;
@@ -602,10 +640,10 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
               {totalText}
             </span>
           </div>
-          {quoteQ.isError && !recalculating && !zoneMessage && (
+          {(quoteWaiting || (quoteQ.isError && !recalculating)) && !zoneMessage && (
             <p className={`mt-2 ${ui.error}`}>
               {quoteQ.error instanceof ApiError && quoteQ.error.status === 400 ? actionErrorText(quoteQ.error) : guestCopy('quoteFailed')}{' '}
-              <button type="button" onClick={() => void quoteQ.refetch()} className="font-semibold underline">
+              <button type="button" onClick={() => void retryQuote()} className="font-semibold underline">
                 {fillWebCopy('guestCart.retry')}
               </button>
             </p>

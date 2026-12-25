@@ -389,6 +389,7 @@ export const SERVER_EVENT_NAMES = [
   'game_round_started',
   'guest_order_claimed',
   'guest_order_placed',
+  'guest_quote_throttled',
   'notification_sent',
   'notification_suppressed',
   'order_csat',

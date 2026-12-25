@@ -84,6 +84,17 @@ describe('client-api — refresh token nằm ở cookie HttpOnly', () => {
     expect(lastCall(fetchMock).headers['x-client']).toBe('web');
   });
 
+  it('429 mang thời gian phải chờ theo header Retry-After; thiếu header hay giá trị lạ thì null', async () => {
+    const refused = (retryAfter: string | null) =>
+      ({ ...jsonRes(429, { message: 'x' }), headers: { get: (k: string) => (k.toLowerCase() === 'retry-after' ? retryAfter : null) } }) as unknown as Response;
+    for (const [header, ms] of [['42', 42_000], [null, null], ['', null], ['0', null], ['-3', null], ['Wed, 21 Oct 2026 07:28:00 GMT', null], ['9999999999', null]] as const) {
+      fetchMock.mockResolvedValue(refused(header));
+      await expect(apiFetch('/x', { auth: false })).rejects.toMatchObject({ status: 429, retryAfterMs: ms });
+    }
+    fetchMock.mockResolvedValue(jsonRes(429, { message: 'x' }));
+    await expect(apiFetch('/x', { auth: false })).rejects.toMatchObject({ status: 429, retryAfterMs: null });
+  });
+
   it('lỗi 4xx giữ cả message lẫn mã nghiệp vụ (code) để trang phân nhánh mà không so chuỗi', async () => {
     fetchMock.mockResolvedValue(jsonRes(400, { message: 'Tổng tiền đơn vừa thay đổi…', code: 'TOTAL_CHANGED' }));
     await expect(apiFetch('/checkout/place-order')).rejects.toMatchObject({

@@ -4,7 +4,7 @@ import type { Request } from 'express';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import { Public } from '../../../common/decorators/public.decorator';
 import { GUEST_LOOKUP_LIMIT } from '@tubutree/shared-types';
-import { anonymousIpTracker, clientIp, LookupThrottle, throttleIpKey, ThrottleRefusalMessage } from '../../../common/throttle/throttle.config';
+import { anonymousIpTracker, clientIp, CountThrottleRefusals, LookupThrottle, throttleIpKey, ThrottleRefusalMessage } from '../../../common/throttle/throttle.config';
 import { GuestCheckoutService } from './guest-checkout.service';
 import {
   GUEST_DEVICE_RE,
@@ -69,6 +69,7 @@ export class GuestCheckoutController {
 
   @Public()
   @Throttle({ default: { ttl: 60_000, limit: guestQuoteLimit, getTracker: guestQuoteTracker } })
+  @CountThrottleRefusals({ event: 'guest_quote_throttled', kindOf: (req) => (isEarlyQuote(req) ? 'early' : 'address') })
   @Post('quote')
   @HttpCode(HttpStatus.OK)
   quote(@Body() dto: GuestQuoteDto, @Headers('x-guest-device') device: string | undefined, @Req() req: Request) {
