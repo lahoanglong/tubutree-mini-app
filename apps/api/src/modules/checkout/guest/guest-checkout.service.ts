@@ -11,6 +11,7 @@ import { safeEqualStrings } from '../../../common/safe-equal';
 import { SystemConfigService } from '../../system-config/system-config.service';
 import { AnalyticsEventsService } from '../../analytics/analytics-events.service';
 import { AuthService } from '../../auth/auth.service';
+import { guestZaloId } from '../../auth/device-id';
 import { BankTransferService } from '../../integrations/payment/bank-transfer.service';
 import { CheckoutService, type GuestCheckoutContext } from '../checkout.service';
 import type { PlaceOrderDto, QuoteDto } from '../dto/checkout.dto';
@@ -633,8 +634,12 @@ export class GuestCheckoutService {
       await this.analytics.recordBestEffort({ eventName: 'guest_order_claimed', userId, platform: 'web', props: { orderCount: claimed } });
       return { claimed };
     }
-    // Tài khoản đăng nhập bằng SĐT chưa có Zalo thì chưa gộp được: báo để trình duyệt giữ dấu chờ tới lần đăng nhập Zalo.
+    // Tài khoản đăng nhập bằng SĐT chưa có Zalo thì chưa gộp được: báo để trình duyệt giữ dấu chờ tới lần đăng nhập Zalo. Chỉ khi khách đã xin
+    // link mời; còn lại thì bỏ dấu, để người đăng nhập sau trên máy chung không nhận đơn của người trước.
     const account = await this.prisma.user.findUnique({ where: { id: userId }, select: { zaloId: true } });
-    return account && !account.zaloId ? { claimed, needsZalo: true } : { claimed };
+    if (!account || account.zaloId) return { claimed };
+    const guest = await this.prisma.user.findUnique({ where: { zaloId: guestZaloId(deviceId) }, select: { id: true } });
+    const invited = guest && (await this.prisma.guestReferralInvite.findUnique({ where: { userId: guest.id }, select: { userId: true } }));
+    return invited ? { claimed, needsZalo: true } : { claimed };
   }
 }

@@ -249,6 +249,9 @@ describe('Khách vãng lai mời bạn sau khi mua (real Postgres)', () => {
   it('đăng nhập bằng SĐT, tài khoản chưa có Zalo: chưa gộp được và báo needsZalo để trình duyệt giữ lại; tài khoản Zalo không có gì để gộp thì không báo', async () => {
     const s = await shopper();
     const byPhone = await createUser(prisma, { phone: uniquePhone(), phoneVerifiedAt: new Date(), zaloId: null });
+    // Khách chưa gửi link: như trước khi có tính năng, trình duyệt xoá dấu nên người đăng nhập sau trên máy chung không nhận đơn này.
+    expect(await guestCheckout.claim(byPhone.id, s.deviceId)).toEqual({ claimed: 0 });
+    await guestCheckout.invite(s.order.code, s.key);
     expect(await guestCheckout.claim(byPhone.id, s.deviceId)).toEqual({ claimed: 0, needsZalo: true });
     expect(await guestCheckout.claim((await zaloAccount()).id, `w_${randomBytes(24).toString('base64url')}`)).toEqual({ claimed: 0 });
   });
