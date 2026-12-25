@@ -16,6 +16,9 @@ export const ARTICLE_IDEA_CLUSTERS = [
 export type ArticleIdeaCluster = (typeof ARTICLE_IDEA_CLUSTERS)[number]['key'];
 export const ARTICLE_IDEA_CLUSTER_KEYS = ARTICLE_IDEA_CLUSTERS.map((c) => c.key);
 
+/** Khoá tư vấn Postgres cho mọi chỗ thêm dòng vào `article_ideas`: màn quản trị và lệnh nạp phải dùng chung. */
+export const ARTICLE_IDEAS_LOCK_KEY = 'article-ideas';
+
 /** Cùng trần với luật `SEARCH_Q` của `event-props.ts`. */
 export const IDEA_TERM_MAX = 100;
 const IDEA_TERM_MIN = 2;

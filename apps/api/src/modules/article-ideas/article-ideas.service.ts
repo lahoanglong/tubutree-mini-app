@@ -10,6 +10,7 @@ import { isPublicProduct } from '../catalog/public-product';
 import { popularSql } from '../catalog/search-popular.service';
 import { SearchZeroResultsService } from '../catalog/search-synonyms-zero-results.service';
 import {
+  ARTICLE_IDEAS_LOCK_KEY,
   ARTICLE_IDEA_CLUSTERS,
   IdeaIndex,
   articleCovering,
@@ -34,7 +35,6 @@ export const ZERO_RESULT_MIN_PEOPLE = 3;
 /** Điểm tính lúc đọc (tồn kho, mùa vụ, bài mới đổi hằng ngày) nên phải đọc hết một trạng thái rồi mới xếp; trần giữ một lượt đọc có giới hạn. */
 const LIST_SCAN_MAX = 1000;
 const ARTICLES_SCAN_MAX = 2000;
-const LOCK_KEY = 'article-ideas';
 const TX_OPTIONS = { timeout: 20_000, maxWait: 10_000 };
 
 const ARTICLE_SELECT = { id: true, slug: true, title: true, focusKeyword: true, status: true, scheduledAt: true } as const;
@@ -121,7 +121,7 @@ export class ArticleIdeasService {
   async sync(now = new Date()): Promise<ArticleIdeaSyncResult> {
     const candidates = await this.candidates(now);
     return this.prisma.$transaction(async (tx) => {
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${LOCK_KEY}))`;
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${ARTICLE_IDEAS_LOCK_KEY}))`;
       const existing = await tx.articleIdea.findMany({
         select: { id: true, keyword: true, dedupeKey: true, aliases: true, sources: true, searchCount: true },
         orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
@@ -162,7 +162,7 @@ export class ArticleIdeasService {
     if (!isSafeIdeaTerm(keyword) || ideaTokens(keyword).length === 0)
       throw new BadRequestException('Từ khoá cần có chữ và không chứa số điện thoại, email hay đường dẫn.');
     return this.prisma.$transaction(async (tx) => {
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${LOCK_KEY}))`;
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${ARTICLE_IDEAS_LOCK_KEY}))`;
       const rows = await tx.articleIdea.findMany({ select: { keyword: true, aliases: true, dedupeKey: true, status: true } });
       const index = new IdeaIndex<(typeof rows)[number]>();
       for (const r of rows) [r.keyword, ...r.aliases].forEach((p) => index.add(p, r));
