@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { GuestCartQuote, GuestLineInput } from '@/lib/guest-checkout/api';
+import { useFlashSalesReady } from '@/lib/use-flash-sales';
 
 /** Khoá đệm báo giá của giỏ: trang thanh toán xoá nó mỗi khi báo giá theo địa chỉ, vì địa chỉ gần nhất (phí giao, tổng của giỏ) có thể vừa đổi. */
 export const GUEST_CART_QUOTE_KEY = ['guest-cart-quote'] as const;
@@ -43,11 +44,16 @@ export function useGuestCartQuote(
   enabled: boolean,
   offers: readonly { itemId: string; variationId: string }[],
 ): GuestCartQuoteState {
-  const offerKey = offers
+  const seenKey = offers
     .filter((o) => lines.some((l) => l.variationId === o.variationId))
     .map((o) => o.itemId)
     .sort()
     .join(',');
+  // Danh sách rỗng vì tải lỗi không có nghĩa là suất đã hết: giữ khoá cũ, nếu không một nhịp lỗi mạng làm mất báo giá đang đúng.
+  const known = useFlashSalesReady() || offers.length > 0;
+  const [heldKey, setHeldKey] = useState(seenKey);
+  if (known && heldKey !== seenKey) setHeldKey(seenKey);
+  const offerKey = known ? seenKey : heldKey;
   const key = enabled && lines.length > 0 ? keyOf(lines) : '';
   const [settled, setSettled] = useState<{ key: string; lines: readonly GuestLineInput[] }>({ key: '', lines: [] });
   useEffect(() => {

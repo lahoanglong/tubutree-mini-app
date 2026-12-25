@@ -279,6 +279,21 @@ describe('giỏ khách chưa đăng nhập', () => {
     expect(total(c)).toBe(formatVnd(198_000));
   });
 
+  it('danh sách Giờ vàng làm mới bị lỗi một nhịp: giữ báo giá đang đúng, không hỏi lại', async () => {
+    guestQuote = (q) => ({ ...accept(q), comboDiscount: 20_000, total: 99_000 * q - 20_000 });
+    const c = await open(2, true);
+    await waitUntil(() => quoted(c));
+    expect(total(c)).toBe(formatVnd(178_000));
+    const before = quoteCount();
+
+    guestQuote = null;
+    flashFails = true;
+    await refetchFlash();
+    await flush(4);
+    expect(total(c)).toBe(formatVnd(178_000));
+    expect(quoteCount()).toBe(before);
+  });
+
   it('danh sách Giờ vàng làm mới mà món trong giỏ không đổi suất: không hỏi lại báo giá', async () => {
     guestQuote = accept;
     const c = await open(2, true);
