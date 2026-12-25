@@ -37,7 +37,11 @@ const KIND: Record<VoucherView['kind'], { icon: LucideIcon; stubBg: string; stub
   shop: { icon: Store, stubBg: 'var(--color-voucher-shop-stub-bg)', stubFg: 'var(--color-voucher-shop-stub-fg)', bodyBg: 'var(--color-voucher-shop-bg)', fg: 'var(--color-voucher-shop-fg)', edge: 'var(--color-voucher-shop-edge)' },
 };
 
-const STAMP: Partial<Record<VoucherView['state'], string>> = { used: 'coupon.used', expired: 'coupon.expired', soldout: 'coupon.outOfQuota' };
+const STAMP: Partial<Record<VoucherView['state'], () => string>> = {
+  used: () => fillCopy('coupon.used'),
+  expired: () => fillCopy('coupon.expired'),
+  soldout: () => fillCopy('coupon.outOfQuota'),
+};
 
 const TITLE_CLAMP: CSSProperties = { display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' };
 const TITLE_ONE_LINE: CSSProperties = { display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' };
@@ -54,7 +58,7 @@ export function VoucherTicket({ voucher: v, variant, primary, onDetail, reason, 
   const palette = KIND[v.kind];
   const inactive = v.state === 'used' || v.state === 'expired' || v.state === 'soldout';
   const ineligible = v.state === 'ineligible';
-  const stamp = STAMP[v.state] ? fillCopy(STAMP[v.state]!) : null;
+  const stamp = STAMP[v.state]?.() ?? null;
   // Chip: tiêu đề + điều kiện cắt hai dòng (chữ phụ của khuyến mãi thương hiệu hay kết bằng "với mã X" và có thể dài hơn hai dòng), nên mã đứng ở hàng riêng dưới điều kiện, không nằm
   // trong phần bị cắt: phụ đề dài đến đâu mã vẫn thấy nguyên. Ticket/row thêm mã vào meta/hàng đáy: không cắt gì, hàng hẹp thì mã xuống dòng nguyên khối (không bao giờ "500…" làm khách đọc nhầm số).
   const chipCode = variant === 'chip' && Boolean(v.code);

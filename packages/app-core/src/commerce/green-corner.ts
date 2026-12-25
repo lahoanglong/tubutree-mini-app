@@ -14,7 +14,17 @@ import { fillCopy } from '../shop-copy';
  */
 export const ECO_TAG_OPTIONS: readonly ReviewEcoTag[] = REVIEW_ECO_TAGS;
 
-export const ecoTagLabel = (tag: ReviewEcoTag): string => fillCopy(`review.eco.${tag}`);
+// Khoá viết thẳng, không ghép chuỗi: bản dựng web thay từng khoá bằng câu của nó (apps/web/inline-copy-loader.cjs), khoá ghép thì trang phải tải cả bảng chữ.
+const ECO_TAG_LABEL: Record<ReviewEcoTag, () => string> = {
+  soft: () => fillCopy('review.eco.soft'),
+  dust_free: () => fillCopy('review.eco.dust_free'),
+  saving: () => fillCopy('review.eco.saving'),
+  baby_safe: () => fillCopy('review.eco.baby_safe'),
+  gentle_scent: () => fillCopy('review.eco.gentle_scent'),
+  less_plastic: () => fillCopy('review.eco.less_plastic'),
+};
+
+export const ecoTagLabel = (tag: ReviewEcoTag): string => ECO_TAG_LABEL[tag]();
 
 /** "Mềm mịn · An toàn cho bé" dưới một đánh giá; null khi không có thẻ hợp lệ (API cũ, khoá lạ). */
 export function ecoTagLine(tags: readonly unknown[] | null | undefined): string | null {

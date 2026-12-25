@@ -68,11 +68,8 @@ const DYNAMIC_ALLOWED: ReadonlySet<string> = new Set([
   'apps/web/src/components/game/missions-card.tsx: dailyClaimErrorCopy(kind',
   'apps/web/src/components/offers/offers-check-in-strip.tsx: checkInView(status',
   'apps/web/src/components/orders/order-timeline-tracker.tsx: spoken',
-  'apps/web/src/lib/use-bundle-add.ts: v.errorKey',
   'packages/app-core/src/arcade/badge.ts: hint',
   'packages/app-core/src/commerce/cart-total.ts: Number.isFinite(discountSum',
-  'packages/app-core/src/commerce/voucher-picker.ts: a.aria',
-  'packages/app-core/src/commerce/voucher-picker.ts: a.label',
   'packages/app-core/src/shop-copy.ts: key: string',
 ]);
 

@@ -41,16 +41,23 @@ export interface ProductTrustInput {
   returnWindowDays: unknown;
 }
 
-const pillar = (key: TrustPillarKey): TrustPillar => ({ key, title: fillCopy(`trust.${key}.title`), sub: fillCopy(`trust.${key}.sub`) });
+const PILLAR: Record<TrustPillarKey, () => TrustPillar> = {
+  origin: () => ({ key: 'origin', title: fillCopy('trust.origin.title'), sub: fillCopy('trust.origin.sub') }),
+  delivery: () => ({ key: 'delivery', title: fillCopy('trust.delivery.title'), sub: fillCopy('trust.delivery.sub') }),
+  returns: () => ({ key: 'returns', title: fillCopy('trust.returns.title'), sub: fillCopy('trust.returns.sub') }),
+};
 
 export function productTrustStrip({ fulfillerKind, returnWindowDays }: ProductTrustInput): ProductTrustStripView | null {
   if (fulfillerKind === 'MERCHANT' || fulfillerKind === 'UNAVAILABLE') return null;
   const withReturns = returnsPromise(returnWindowDays) !== null;
-  const pillars = [pillar('origin'), pillar('delivery'), ...(withReturns ? [pillar('returns')] : [])];
-  const which = withReturns ? 'returns' : 'shipping';
+  const pillars = [PILLAR.origin(), PILLAR.delivery(), ...(withReturns ? [PILLAR.returns()] : [])];
   return {
     groupAria: fillCopy('trust.groupAria'),
     pillars,
-    cta: { slug: withReturns ? 'doi-tra' : 'van-chuyen', label: fillCopy(`trust.cta.${which}`), ariaLabel: fillCopy(`trust.ctaAria.${which}`) },
+    cta: {
+      slug: withReturns ? 'doi-tra' : 'van-chuyen',
+      label: fillCopy(withReturns ? 'trust.cta.returns' : 'trust.cta.shipping'),
+      ariaLabel: fillCopy(withReturns ? 'trust.ctaAria.returns' : 'trust.ctaAria.shipping'),
+    },
   };
 }

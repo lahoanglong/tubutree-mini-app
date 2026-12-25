@@ -67,11 +67,11 @@ function savingText(p: CouponPreviewDTO | undefined): string | null {
   return null;
 }
 
-const ACTION: Record<PickerGroup, { action: PickerAction; label: string; aria: string }> = {
-  applied: { action: 'remove', label: 'coupon.pickRemove', aria: 'coupon.pickRemoveAria' },
-  usable: { action: 'use', label: 'coupon.pickUse', aria: 'coupon.pickUseAria' },
-  short: { action: 'short', label: 'coupon.pickShort', aria: 'coupon.pickShortAria' },
-  blocked: { action: 'blocked', label: 'coupon.pickBlocked', aria: 'coupon.pickBlockedAria' },
+const ACTION: Record<PickerGroup, { action: PickerAction; label: () => string; aria: (code: string) => string }> = {
+  applied: { action: 'remove', label: () => fillCopy('coupon.pickRemove'), aria: (code) => fillCopy('coupon.pickRemoveAria', { code }) },
+  usable: { action: 'use', label: () => fillCopy('coupon.pickUse'), aria: (code) => fillCopy('coupon.pickUseAria', { code }) },
+  short: { action: 'short', label: () => fillCopy('coupon.pickShort'), aria: (code) => fillCopy('coupon.pickShortAria', { code }) },
+  blocked: { action: 'blocked', label: () => fillCopy('coupon.pickBlocked'), aria: (code) => fillCopy('coupon.pickBlockedAria', { code }) },
 };
 
 /**
@@ -145,8 +145,8 @@ export function pickerRows<T extends CouponDTO>(coupons: readonly T[], ctx: Pick
       group,
       applied,
       action: a.action,
-      label: fillCopy(a.label),
-      ariaLabel: fillCopy(a.aria, { code: shown }),
+      label: a.label(),
+      ariaLabel: a.aria(shown),
       saving: group === 'applied' || group === 'usable' ? savingText(preview) : null,
       reason,
     };
