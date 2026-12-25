@@ -10,7 +10,7 @@ vi.mock('@/lib/auth-phase', () => ({ useAuthPhase: () => m.phase, useAuthRestori
 vi.mock('@/lib/auth-context', () => ({ useAuth: () => ({ user: null, zaloLoginConfigured: true }) }));
 vi.mock('@/lib/client-api', async (orig) => ({ ...(await orig<object>()), apiFetch: m.product }));
 vi.mock('@/lib/guest-checkout/api', () => ({ guestCartQuote: m.quote }));
-vi.mock('@/lib/use-flash-sales', () => ({ useRunningFlash: () => ({ flash: [], now: 0 }) }));
+vi.mock('@/lib/use-flash-sales', () => ({ useRunningFlash: () => ({ flash: [], now: 0 }), useFlashSalesReady: () => true }));
 vi.mock('@/lib/analytics', () => ({ trackPurchase: m.track, trackOncePerSession: m.once }));
 
 import { GUEST_CART_REMINDER_KEY } from '@/lib/guest-cart/reminder';
