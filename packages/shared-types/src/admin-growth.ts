@@ -40,6 +40,21 @@ export interface ReferralFirstOrderGuardDTO {
   blocked: Record<ReferralGuardReason, number>;
 }
 
+/**
+ * Vì sao một lần đặt hàng không đăng nhập bị từ chối, theo thứ tự xét. NETWORK xét cuối: chỉ những lượt không vướng trần nào khác, tức là
+ * số lượt mà nới trần theo mạng sẽ cứu được. FILTER là ô bẫy, điền quá nhanh, số hoặc máy bị khoá.
+ */
+export const GUEST_ORDER_BLOCK_REASONS = ['FILTER', 'PHONE_OPEN', 'PHONE_WINDOW', 'DEVICE', 'NETWORK'] as const;
+export type GuestOrderBlockReason = (typeof GUEST_ORDER_BLOCK_REASONS)[number];
+
+/** Đặt hàng không đăng nhập trên web trong kỳ: để theo dõi trần theo mạng có chặn nhầm khách chung Wi-Fi hay 4G không. */
+export interface GuestOrderStatsDTO {
+  /** Lần đặt thành công (đơn tách theo nhà bán tính một). */
+  placed: number;
+  /** Lượt bấm Đặt hàng bị từ chối. */
+  blocked: Record<GuestOrderBlockReason, number>;
+}
+
 /** Lượt khách bấm gửi link mời trong kỳ (sự kiện `green_card_shared`), theo cách gửi. */
 export interface ReferralShareStatsDTO {
   /** Mở hộp chia sẻ (Zalo Mini App, Web Share API, hay chép lời mời khi máy không có hộp chia sẻ). */
@@ -106,4 +121,6 @@ export interface AdminGrowthOverviewDTO {
   referralShares?: ReferralShareStatsDTO;
   /** Bảng "Tin nào ra đơn". Không có khi API cũ chưa trả; null khi lần tính này không đọc được số liệu (phần còn lại vẫn hiện). */
   remarketing?: RemarketingAttributionDTO | null;
+  /** Đặt hàng không đăng nhập. Không có khi API cũ chưa trả; null khi lần tính này không đọc được. */
+  guestOrders?: GuestOrderStatsDTO | null;
 }

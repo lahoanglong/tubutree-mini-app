@@ -225,6 +225,9 @@ export const IMAGE_COMPATIBLE_MIGRATIONS: readonly string[] = [
   // Một cột NULL mới order_status_history."reasonCode" (không viết lại bảng) và chỉ mục (toStatus, createdAt), lock_timeout 5s; image cũ không đọc, không ghi cột.
   // Dựng chỉ mục chặn ghi lịch sử đơn trong lúc chạy (bảng nhỏ).
   '20261225090000_order_cancel_reason_code',
+  // Chỉ dữ liệu: nâng một dòng system_configs `checkout.guest_daily_ip_cap` từ 5 lên 20 (khi còn đúng 5) và ghi một dòng system_config_history;
+  // không đổi cấu trúc, image cũ đọc cùng khoá từ DB nên cũng theo trần 20.
+  '20261225090000_guest_network_cap_20',
 ];
 
 /**

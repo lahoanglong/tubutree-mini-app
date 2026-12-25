@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
-import type { AdminGrowthOverviewDTO, GrowthDailyPoint, GrowthGameRow, GrowthWindowDays, RemarketingAttributionDTO } from '@tubutree/shared-types';
+import type { AdminGrowthOverviewDTO, GrowthDailyPoint, GrowthGameRow, GrowthWindowDays, GuestOrderStatsDTO, RemarketingAttributionDTO } from '@tubutree/shared-types';
+import { guestOrderBlockStats } from '../checkout/guest/guest-order-block-stats';
 import { PrismaService } from '../../prisma/prisma.service';
 import { vnDateKey } from '../../common/vn-time';
 import { PurchaseFunnelService } from '../analytics/purchase-funnel.service';
@@ -79,6 +80,7 @@ export class AdminGrowthService {
     const referralFirstOrder = await firstOrderGuardStats(this.prisma, since, now);
     const referralShares = await referralShareStats(this.prisma, since, now);
     const remarketing = await this.remarketing(since, now);
+    const guestOrders = await this.guestOrders(since, now);
     return {
       generatedAt: now.toISOString(),
       days,
@@ -90,7 +92,18 @@ export class AdminGrowthService {
       referralFirstOrder,
       referralShares,
       remarketing,
+      guestOrders,
     };
+  }
+
+  /** Đặt hàng không đăng nhập: lỗi truy vấn của nó trả null thay vì làm hỏng cả trang. */
+  private async guestOrders(since: Date, now: Date): Promise<GuestOrderStatsDTO | null> {
+    try {
+      return await guestOrderBlockStats(this.prisma, since, now);
+    } catch (err) {
+      this.logger.error(`Không đếm được đơn khách không đăng nhập: ${err instanceof Error ? err.message : String(err)}`);
+      return null;
+    }
   }
 
   /** Bảng "Tin nào ra đơn": lỗi truy vấn của nó trả null (trang ghi "chưa đọc được") thay vì làm hỏng cả phễu và công tắc phía trên. */

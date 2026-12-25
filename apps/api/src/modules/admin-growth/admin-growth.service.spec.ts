@@ -14,7 +14,7 @@ const funnel: PurchaseFunnelDTO = { generatedAt: 'x', windows: { h72: win(1), d7
 
 /**
  * Thứ tự truy vấn của compute: mua lần 2, game, đơn theo ngày, người chơi theo ngày, chặn thưởng đơn đầu, lượt gửi link mời, rồi ba truy vấn của
- * "Tin nào ra đơn" (tin đã gửi, ZNS bị trần, đơn được gán).
+ * "Tin nào ra đơn" (tin đã gửi, ZNS bị trần, đơn được gán), cuối cùng là đơn khách không đăng nhập.
  */
 function makeService(answers: unknown[][], rewarded = 0) {
   const $queryRaw = jest.fn();
@@ -131,17 +131,33 @@ describe('AdminGrowthService', () => {
     expect(dto.funnel).toEqual(funnel.windows.d7);
   });
 
-  it('đệm 60 giây theo từng kỳ; lỗi thì lần sau tính lại', async () => {
+  it('đơn khách không đăng nhập: số đặt được và số lượt bị chặn theo loại trần, cùng kỳ với phần còn lại', async () => {
+    const { svc, $queryRaw } = makeService([[], [], [], [], [], [], [], [], [], [{ event: 'guest_order_placed', reason: null, n: 8n }, { event: 'guest_order_blocked', reason: 'NETWORK', n: 2n }]]);
+    const dto = await svc.overview(7, now);
+    expect(dto.guestOrders).toEqual({ placed: 8, blocked: { NETWORK: 2, PHONE_OPEN: 0, PHONE_WINDOW: 0, DEVICE: 0, FILTER: 0 } });
+    expect($queryRaw.mock.calls[9]!).toEqual(expect.arrayContaining(['2026-11-11T17:00:00.000Z', now.toISOString()]));
+  });
+
+  it('số đơn khách không đăng nhập không đọc được: trả null, các số khác vẫn trả về', async () => {
     const { svc, $queryRaw } = makeService([[], [], [], [], [], [], [], [], []]);
+    $queryRaw.mockRejectedValueOnce(new Error('statement timeout'));
+    const dto = await svc.overview(7, now);
+    expect(dto.guestOrders).toBeNull();
+    expect(dto.remarketing).not.toBeNull();
+    expect(dto.funnel).toEqual(funnel.windows.d7);
+  });
+
+  it('đệm 60 giây theo từng kỳ; lỗi thì lần sau tính lại', async () => {
+    const { svc, $queryRaw } = makeService([[], [], [], [], [], [], [], [], [], []]);
     await svc.overview(7, now);
     await svc.overview(7, new Date(now.getTime() + 59_000));
-    expect($queryRaw).toHaveBeenCalledTimes(9);
+    expect($queryRaw).toHaveBeenCalledTimes(10);
     $queryRaw.mockRejectedValueOnce(new Error('db down'));
     await expect(svc.overview(30, now)).rejects.toThrow('db down');
     $queryRaw.mockResolvedValue([]);
     await expect(svc.overview(30, now)).resolves.toMatchObject({ days: 30 });
     await svc.overview(7, new Date(now.getTime() + 61_000));
-    expect($queryRaw.mock.calls.length).toBe(9 + 1 + 9 + 9);
+    expect($queryRaw.mock.calls.length).toBe(10 + 1 + 10 + 10);
   });
 });
 

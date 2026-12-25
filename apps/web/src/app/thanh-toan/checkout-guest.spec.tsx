@@ -379,6 +379,30 @@ describe('/thanh-toan chưa đăng nhập, cờ bật', () => {
     expect(byText(alert!, 'a', 'Đăng nhập Zalo')?.getAttribute('href')).toBe('/dang-nhap?returnTo=%2Fthanh-toan');
     expect(m.replace).not.toHaveBeenCalled();
   });
+
+  const refuseWith = async (code: string, hotline: string) => {
+    m.config = { ...m.config, support: { hotline, email: '', zaloOaName: '' } };
+    m.place.mockRejectedValue(new ApiError('Câu của máy chủ.', 403, code));
+    const r = await mount();
+    await fillForm(r);
+    click(placeButtons(r)[0]!);
+    await flush(6);
+    return r.container.querySelector('[data-testid="guest-place-error"]')!;
+  };
+
+  it('vượt trần: câu báo có thêm hotline của shop, bấm là gọi', async () => {
+    const alert = await refuseWith('GUEST_LIMIT', '0984606774');
+    expect(alert.textContent).toContain('Đăng nhập Zalo hoặc gọi 0984 606 774');
+    expect(alert.querySelector('a[href^="tel:"]')?.getAttribute('href')).toBe('tel:0984606774');
+  });
+
+  it('hotline để trống: không có lối gọi', async () => {
+    expect((await refuseWith('GUEST_LIMIT', '')).querySelector('a[href^="tel:"]')).toBeNull();
+  });
+
+  it('máy đã gắn tài khoản (không phải vượt trần): chỉ mời đăng nhập, không kèm hotline', async () => {
+    expect((await refuseWith('GUEST_LOGIN_REQUIRED', '0984606774')).querySelector('a[href^="tel:"]')).toBeNull();
+  });
 });
 
 describe('/thanh-toan chưa đăng nhập: không giữ khung chờ khi máy chủ đã đọc sẵn cờ (P2-6)', () => {

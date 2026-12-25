@@ -16,7 +16,7 @@ import { CheckoutService, type GuestCheckoutContext } from '../checkout.service'
 import type { PlaceOrderDto, QuoteDto } from '../dto/checkout.dto';
 import { flowerMatchesPlaced } from '../flower-checkout';
 import { MAX_ITEM_QUANTITY } from '../../cart/dto/cart.dto';
-import { GUEST_ORDER_CLAIMED, type CodSwitchResultDTO, type GuestOrderLookupDTO, type GuestOrderTrackDTO, type GuestReorderDTO } from '@tubutree/shared-types';
+import { GUEST_ORDER_CLAIMED, type CodSwitchResultDTO, type GuestOrderBlockReason, type GuestOrderLookupDTO, type GuestOrderTrackDTO, type GuestReorderDTO } from '@tubutree/shared-types';
 import { OrderCodSwitchService } from '../../orders/order-cod-switch.service';
 import { MssOrderEventRecorder } from '../../integrations/mss/mss-order-event.recorder';
 import { guestTrackExtras } from './guest-track-extras';
@@ -25,6 +25,7 @@ import { orderZaloFriendCard } from '../../integrations/mss/order-zalo-friend-ca
 import { codSwitchEligible } from '../../orders/cod-switch';
 import type { GuestAddressDto, GuestLineDto, GuestLookupDto, GuestPlaceOrderDto, GuestQuoteDto } from './dto/guest-checkout.dto';
 import { isLiveGuestOwner, signGuestLookupKey, verifyGuestLookupKey } from './guest-track-link';
+import { GUEST_ORDER_BLOCKED_EVENT, GUEST_ORDER_PLACED_EVENT } from './guest-order-block-stats';
 import { guestOrderReviews } from './guest-order-reviews';
 import { guestReviewerName } from '../../../common/mask-name';
 import { firstStatusTimes } from '../../orders/order-status-times';
@@ -73,8 +74,11 @@ function orderClaimed(): ForbiddenException {
   return new ForbiddenException({ statusCode: 403, error: 'Forbidden', code: GUEST_ORDER_CLAIMED, message: GUEST_ORDER_CLAIMED_MESSAGE });
 }
 
-function guestLimit(): ForbiddenException {
-  return new ForbiddenException({ statusCode: 403, error: 'Forbidden', code: GUEST_LIMIT, message: GUEST_LIMIT_MESSAGE });
+/** `reason` chỉ để đếm ở máy chủ, không nằm trong thân trả về: khách không biết lớp nào đã chặn. */
+class GuestLimitException extends ForbiddenException {
+  constructor(readonly reason: GuestOrderBlockReason) {
+    super({ statusCode: 403, error: 'Forbidden', code: GUEST_LIMIT, message: GUEST_LIMIT_MESSAGE });
+  }
 }
 
 function mergeLines(lines: readonly GuestLineDto[]): Map<string, number> {
@@ -143,7 +147,7 @@ export class GuestCheckoutService {
 
   private async guestUser(deviceId: string): Promise<User> {
     const user = await this.auth.ensureGuestUser(deviceId);
-    if (user.isBlocked) throw guestLimit();
+    if (user.isBlocked) throw new GuestLimitException('FILTER');
     if (isRealUser(user)) {
       throw new ConflictException({ statusCode: 409, error: 'Conflict', code: GUEST_LOGIN_REQUIRED, message: LOGIN_REQUIRED_MESSAGE });
     }
@@ -338,24 +342,35 @@ export class GuestCheckoutService {
           (SELECT COUNT(DISTINCT COALESCE("checkoutGroup", "code")) FROM "orders"
             WHERE "userId" = ${userId} AND "guestPhone" IS NOT NULL AND "createdAt" >= ${new Date(now - DAY_MS)}) AS "device"`;
       const n = (v: bigint | undefined) => Number(v ?? 0);
-      if (
-        n(row?.open) >= GUEST_PHONE_OPEN_CAP ||
-        n(row?.window) >= GUEST_PHONE_WINDOW_CAP ||
-        (ipHash !== null && n(row?.ip) >= settings.dailyIpCap) ||
-        n(row?.device) >= GUEST_DEVICE_DAILY_CAP
-      ) {
-        throw guestLimit();
-      }
+      if (n(row?.open) >= GUEST_PHONE_OPEN_CAP) throw new GuestLimitException('PHONE_OPEN');
+      if (n(row?.window) >= GUEST_PHONE_WINDOW_CAP) throw new GuestLimitException('PHONE_WINDOW');
+      if (n(row?.device) >= GUEST_DEVICE_DAILY_CAP) throw new GuestLimitException('DEVICE');
+      // Xét sau cùng để số đếm NETWORK chỉ gồm lượt mà riêng trần mạng đã chặn.
+      if (ipHash !== null && n(row?.ip) >= settings.dailyIpCap) throw new GuestLimitException('NETWORK');
     };
   }
 
+  /** Đếm ở đây, sau khi giao dịch đặt đơn đã rollback và checkout đã thử trả lại đơn cũ: chỉ lượt thật sự bị từ chối mới tính. */
   async placeOrder(meta: GuestRequestMeta, dto: GuestPlaceOrderDto, idempotencyKey: string | undefined) {
+    try {
+      return await this.placeOrderInner(meta, dto, idempotencyKey);
+    } catch (err) {
+      if (err instanceof GuestLimitException) {
+        await this.analytics.recordBestEffort({ eventName: GUEST_ORDER_BLOCKED_EVENT, platform: 'web', props: { reason: err.reason } });
+      }
+      throw err;
+    }
+  }
+
+  private async placeOrderInner(meta: GuestRequestMeta, dto: GuestPlaceOrderDto, idempotencyKey: string | undefined) {
     const settings = await this.settingsOrNotFound();
     if (!idempotencyKey || !IDEMPOTENCY_KEY_RE.test(idempotencyKey)) {
       throw new BadRequestException('Phiên đặt hàng không hợp lệ, bạn tải lại trang nhé.');
     }
     const phone = dto.address.phone;
-    if ((dto.website ?? '').trim() !== '' || dto.fillMs < GUEST_MIN_FILL_MS || settings.blockedPhones.has(phone)) throw guestLimit();
+    if ((dto.website ?? '').trim() !== '' || dto.fillMs < GUEST_MIN_FILL_MS || settings.blockedPhones.has(phone)) {
+      throw new GuestLimitException('FILTER');
+    }
     const user = await this.guestUser(meta.deviceId);
     const startedAt = new Date();
     await this.syncCart(user.id, dto.lines, { idempotencyKey, address: dto.address, paymentMethod: dto.paymentMethod, flower: dto.flower });
@@ -394,7 +409,7 @@ export class GuestCheckoutService {
     const total = group.reduce((s, o) => s + o.total, 0);
     if (keyAccepted && primary.createdAt >= startedAt) {
       await this.analytics.recordBestEffort({
-        eventName: 'guest_order_placed',
+        eventName: GUEST_ORDER_PLACED_EVENT,
         userId: user.id,
         platform: 'web',
         props: { paymentMethod: primary.paymentMethod, total, orderCount: group.length },

@@ -8,6 +8,8 @@ import {
   type AdminGrowthOverviewDTO,
   type GrowthDailyPoint,
   type GrowthWindowDays,
+  type GuestOrderBlockReason,
+  type GuestOrderStatsDTO,
   type PurchaseFunnelStep,
   type ReferralFirstOrderGuardDTO,
   type ReferralGuardReason,
@@ -169,6 +171,38 @@ function ReferralGuard({ stats, shares }: { stats: ReferralFirstOrderGuardDTO; s
   );
 }
 
+const GUEST_BLOCK_LABELS: Record<Exclude<GuestOrderBlockReason, 'NETWORK'>, string> = {
+  PHONE_OPEN: 'SĐT còn đơn chưa xong',
+  PHONE_WINDOW: 'SĐT quá 4 đơn trong 30 ngày',
+  DEVICE: 'Cùng máy',
+  FILTER: 'Nghi đơn ảo',
+};
+
+/** Đặt hàng không đăng nhập: lượt chặn vì chung mạng đứng riêng, vì đó là số cho biết trần theo mạng có chặn nhầm khách thật không. */
+function GuestOrders({ stats }: { stats: GuestOrderStatsDTO }) {
+  const others = (Object.keys(GUEST_BLOCK_LABELS) as (keyof typeof GUEST_BLOCK_LABELS)[]).filter((r) => stats.blocked[r] > 0);
+  const cells = [
+    { key: 'guest-placed', label: 'Đơn đặt được', value: stats.placed },
+    { key: 'guest-network', label: 'Chặn vì chung mạng', value: stats.blocked.NETWORK },
+    { key: 'guest-other', label: 'Chặn lý do khác', value: others.reduce((sum, r) => sum + stats.blocked[r], 0) },
+  ];
+  return (
+    <section aria-labelledby="growth-guest-orders" data-guest-orders className="rounded-card border border-stone-200 p-3">
+      <h3 id="growth-guest-orders" className="text-sm font-semibold text-stone-900">Đặt hàng không đăng nhập</h3>
+      <dl className="mt-2 grid grid-cols-3 gap-2">
+        {cells.map((c) => (
+          <div key={c.key} className="min-w-0">
+            <dt className="text-xs text-stone-600">{c.label}</dt>
+            <dd data-guard={c.key} className="mt-0.5 font-display text-lg font-semibold tabular-nums text-stone-900">{formatCount(c.value)}</dd>
+          </div>
+        ))}
+      </dl>
+      {others.length > 0 && <p className="mt-2 text-xs text-stone-600">{others.map((r) => `${GUEST_BLOCK_LABELS[r]} ${formatCount(stats.blocked[r])}`).join(' · ')}</p>}
+      <p className="mt-2 text-xs text-stone-600">Tính theo lượt bấm Đặt hàng. Khách ở cùng quán, công ty hoặc dùng 4G có thể chung mạng.</p>
+    </section>
+  );
+}
+
 function Overview({ data }: { data: AdminGrowthOverviewDTO }) {
   const steps = funnelSteps(data.funnel);
   const { repeat, games } = data;
@@ -246,6 +280,7 @@ function Overview({ data }: { data: AdminGrowthOverviewDTO }) {
       </div>
 
       {data.referralFirstOrder && <ReferralGuard stats={data.referralFirstOrder} shares={data.referralShares} />}
+      {data.guestOrders && <GuestOrders stats={data.guestOrders} />}
       {data.remarketing !== undefined && <RemarketingAttribution data={data.remarketing} />}
 
       <div className="grid gap-4 md:grid-cols-2">
