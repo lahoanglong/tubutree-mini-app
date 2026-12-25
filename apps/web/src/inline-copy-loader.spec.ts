@@ -81,8 +81,8 @@ describe('trang chi tiết: bộ kịch bản câu chuyện chỉ tải ở món
 
 describe('khối chưa cần lúc mở trang không chen đường truyền của nút mua', () => {
   // `next/dynamic` phát sẵn thẻ tải trước cho chunk của nó trong HTML, nên chunk về cùng lúc với mã của nút; `React.lazy` chỉ tải khi React vẽ tới.
-  it.each(['app/san-pham/[slug]/product-reviews-lazy.tsx', 'app/san-pham/[slug]/pdp-story-lazy.tsx', 'app/san-pham/[slug]/pdp-story-band.tsx'])('%s không dùng next/dynamic', (file) => {
-    expect(readFileSync(join(SRC, file), 'utf8')).not.toContain("from 'next/dynamic'");
+  it('khối đánh giá không dùng next/dynamic', () => {
+    expect(readFileSync(join(SRC, 'app/san-pham/[slug]/product-reviews-lazy.tsx'), 'utf8')).not.toContain("from 'next/dynamic'");
   });
 
   it('nội dung hai trang 404 không nằm trong JS mở trang', () => {

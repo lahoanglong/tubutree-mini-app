@@ -21,6 +21,16 @@ describe('holdBootScript: ảnh tải lười nhường đường truyền cho J
     expect(held()).toBe(false);
   });
 
+  it('chỉ giữ ở trang mua hàng; trang có ảnh đầu màn hình là ảnh tải lười (Hoa tươi, Bộ quà) thì không', () => {
+    for (const [path, want] of [['/', true], ['/san-pham', true], ['/san-pham/xa-phong', true], ['/gio-hang', true], ['/thanh-toan', true], ['/hoa-tuoi', false], ['/bo-qua-tang', false], ['/cam-nang/a', false], ['/san-pham-moi', false]] as const) {
+      window.history.replaceState(null, '', path);
+      boot();
+      expect([path, held()]).toEqual([path, want]);
+      releaseHeldImages();
+    }
+    window.history.replaceState(null, '', '/');
+  });
+
   it('JS của trang hỏng: sự kiện load vẫn nhả, khách vẫn thấy ảnh', () => {
     boot();
     window.dispatchEvent(new Event('load'));

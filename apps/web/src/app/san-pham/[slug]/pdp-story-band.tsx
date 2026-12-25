@@ -1,6 +1,7 @@
 'use client';
 
-import { lazy, useCallback, useMemo } from 'react';
+import dynamic from 'next/dynamic';
+import { useCallback, useMemo } from 'react';
 import type { ProductDetail as CoreProductDetail } from '@tubutree/app-core/api/catalog';
 import { storyProductWithoutLead } from '@tubutree/app-core/commerce/pdp-info';
 import { hasOwnStory, resolveStoryConfig } from '@tubutree/app-core/commerce/product-story';
@@ -11,9 +12,9 @@ import { usePdpSelection } from '@/components/pdp-selection';
 import type { ProductDetail } from '@/lib/api';
 import { pdpBand } from './pdp-sections';
 
-// Mỗi món thường chỉ có một trong hai loại: tải riêng, khi vẽ tới (`Suspense` ở `pdp-story-lazy.tsx`). HTML vẫn dựng ở máy chủ.
-const ProductStoryShowcase = lazy(() => import('@/components/mini/product-story-showcase').then((m) => ({ default: m.ProductStoryShowcase })));
-const StoryScenesV2 = lazy(() => import('@/components/mini/story-scenes-v2').then((m) => ({ default: m.StoryScenesV2 })));
+// Mỗi món thường chỉ có một trong hai loại nên tải riêng. HTML vẫn dựng ở máy chủ.
+const ProductStoryShowcase = dynamic(() => import('@/components/mini/product-story-showcase').then((m) => m.ProductStoryShowcase));
+const StoryScenesV2 = dynamic(() => import('@/components/mini/story-scenes-v2').then((m) => m.StoryScenesV2));
 
 /**
  * Thân của `PdpStory` (điều kiện vẽ nằm ở đó). Khung ảnh của dải không lặp ảnh đầu thư viện

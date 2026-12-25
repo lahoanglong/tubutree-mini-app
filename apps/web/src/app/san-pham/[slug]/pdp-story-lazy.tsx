@@ -1,17 +1,9 @@
 'use client';
 
-import { lazy, Suspense, type ComponentProps } from 'react';
-
-const Band = lazy(() => import('./pdp-story-band').then((m) => ({ default: m.PdpStoryBand })));
+import dynamic from 'next/dynamic';
 
 /**
- * Thân dải câu chuyện ở chunk riêng; HTML vẫn dựng đủ ở máy chủ. `React.lazy` chứ không phải `next/dynamic`: `next/dynamic` phát thẻ tải trước nên chunk
- * của khối dưới trang giành đường truyền với mã của nút mua.
+ * Thân dải câu chuyện ở chunk riêng: món không có câu chuyện không tải gì. HTML vẫn dựng đủ ở máy chủ, nên không bọc Suspense (xem `app/not-found-lazy.tsx`).
+ * Phải nằm trong tệp client: `dynamic` gọi từ server component không tách chunk.
  */
-export function PdpStoryBand(props: ComponentProps<typeof Band>) {
-  return (
-    <Suspense fallback={null}>
-      <Band {...props} />
-    </Suspense>
-  );
-}
+export const PdpStoryBand = dynamic(() => import('./pdp-story-band').then((m) => m.PdpStoryBand));

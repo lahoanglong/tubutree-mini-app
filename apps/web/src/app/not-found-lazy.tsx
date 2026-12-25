@@ -1,14 +1,9 @@
 'use client';
 
-import { lazy, Suspense } from 'react';
+import dynamic from 'next/dynamic';
 
-const View = lazy(() => import('./not-found-view').then((m) => ({ default: m.NotFoundView })));
-
-/** Next tải mã của trang 404 kèm MỌI trang; thân nằm ở chunk riêng thì chỉ trang 404 thật mới tải. HTML của trang 404 vẫn đủ chữ từ máy chủ. */
-export function NotFoundLazy() {
-  return (
-    <Suspense fallback={null}>
-      <View />
-    </Suspense>
-  );
-}
+/**
+ * Next tải mã của trang 404 kèm MỌI trang; thân nằm ở chunk riêng thì chỉ trang 404 thật mới tải. Không đặt `loading` và không bọc Suspense: có ranh giới đó thì
+ * context đổi lúc chunk chưa về làm React bỏ HTML máy chủ, khách thấy trang trắng một nhịp (lazy-blocks-hydrate.spec.tsx).
+ */
+export const NotFoundLazy = dynamic(() => import('./not-found-view').then((m) => m.NotFoundView));
