@@ -21,7 +21,7 @@ import { fillCopy } from '@tubutree/app-core/shop-copy';
 import type { ProductCardView } from '@tubutree/app-core/commerce/product-card-view';
 import { Badge, FreeShippingProgressBar, IconButton, ProductTile, QuantitySelector } from '@/components/mini';
 import { StickyActionBar } from '@/components/sticky-action-bar';
-import { LineItemSkeleton } from '@/components/ui/skeleton';
+import { LineItemSkeleton, Skeleton } from '@/components/ui/skeleton';
 import { trackPurchase } from '@/lib/analytics';
 import { formatVnd } from '@/lib/format-vnd';
 import { ui, uiBar } from '@/lib/guest-ui';
@@ -133,6 +133,10 @@ export function GuestCartView({ empty, gridClassName }: { empty: ReactNode; grid
           : cartShippingView(shipQ.estimate, { goodsNet, freeshipReached, stale: shipQ.stale });
   const totalLabel = ship?.totalLabel ?? cartTotalLabel(off);
   const total = ship?.total ?? goodsNet;
+  // Còn dòng chưa có giá thì tổng đang thiếu dòng đó (giỏ một món là "0đ"): giữ chỗ đúng một dòng chữ thay vì nói sai số tiền.
+  // Tải giá lỗi hẳn thì nói chưa tính được, dòng lỗi đã có nút Thử lại.
+  const totalText = view.rows.some((r) => r.state === 'error') ? fillCopy('checkout.totalPending') : formatVnd(total);
+  const totalValue = view.settled ? totalText : <Skeleton width={96} height="calc(var(--type-title-md-size) * var(--type-title-md-lh))" />;
 
   return (
     <>
@@ -192,7 +196,7 @@ export function GuestCartView({ empty, gridClassName }: { empty: ReactNode; grid
           )}
           <div className={`mb-3 flex justify-between font-bold text-[var(--color-text-primary)] ${ship || off > 0 ? 'mt-3 border-t border-[var(--color-border-subtle)] pt-3' : ''}`}>
             <span>{totalLabel}</span>
-            <span className="tabular-nums">{formatVnd(total)}</span>
+            <div className="tabular-nums">{totalValue}</div>
           </div>
           <Link href={ctaHref} data-testid="guest-cart-login" className={`${ui.btnPrimary} w-full`}>
             {cta}
@@ -212,7 +216,7 @@ export function GuestCartView({ empty, gridClassName }: { empty: ReactNode; grid
             <div className="flex-[1000_1_0%]">
               <div className="whitespace-nowrap text-label text-[color:var(--color-text-secondary)]">{totalLabel}</div>
               <div data-testid="cart-total-value" className="whitespace-nowrap text-[length:var(--type-title-md-size)] font-bold leading-[var(--type-title-md-lh)] tabular-nums text-[color:var(--color-text-primary)]">
-                {formatVnd(total)}
+                {totalValue}
               </div>
               {/* Chân dính 375px không có chỗ cho từng dòng giảm (khung tóm tắt từ lg mới ghi đủ): một dòng "Tiết kiệm" như giỏ tài khoản. */}
               {off > 0 && (

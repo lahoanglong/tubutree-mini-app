@@ -17,6 +17,7 @@ const state = vi.hoisted(() => ({
   deletes: [] as string[],
   addToCart: vi.fn(),
   failRemind: false,
+  config: null as unknown,
   gates: new Map<string, Promise<void>>(),
 }));
 
@@ -39,6 +40,10 @@ vi.mock('@/lib/core-http', () => {
       get: async (path: string) => {
         state.calls.push(path);
         await heldBy(path);
+        if (path === '/config/public') {
+          if (!state.config) throw new Error('chưa có cấu hình');
+          return state.config;
+        }
         if (path === '/categories') return CATEGORIES;
         if (path === '/flash-sales/upcoming') return [{ itemId: 'c', variationId: 'v-c', productSlug: 'sp-c', productName: 'Sản phẩm c', thumbnail: null, flashPrice: 1, retailPrice: 2, startAt: S20.startAt, reminded: state.reminded }];
         if (path === '/flash-sales/slots') {
@@ -76,6 +81,9 @@ vi.mock('@/components/mini/countdown', () => ({
 }));
 
 import { PENDING_REMIND_KEY, rememberPendingRemind } from '@/lib/pending-remind';
+import { readGuestCart } from '@/lib/guest-cart/store';
+import { NAV_FAILED_EVENT } from '@/lib/notice';
+import { PUBLIC_CONFIG_FALLBACK } from '@/lib/use-public-config';
 import FlashSlotsView from './flash-slots-view';
 
 const NOW = new Date('2026-11-01T06:00:00Z'); // 13:00 giờ VN
@@ -146,6 +154,8 @@ beforeEach(() => {
   state.posts = [];
   state.deletes = [];
   state.failRemind = false;
+  state.config = null;
+  localStorage.clear();
   state.gates.clear();
   state.addToCart.mockReset();
   sessionStorage.clear();
@@ -317,6 +327,54 @@ describe('Trang Giờ vàng (web): khách chưa đăng nhập', () => {
     await flush(2);
     expect(state.push).toHaveBeenCalledWith('/dang-nhap?returnTo=%2Fgio-vang');
     expect(state.addToCart).not.toHaveBeenCalled();
+  });
+
+  describe('đặt hàng không đăng nhập đang bật', () => {
+    beforeEach(() => {
+      state.config = { ...PUBLIC_CONFIG_FALLBACK, webGuestCartEnabled: true, webGuestCheckoutEnabled: true };
+    });
+    const line = (quantity: number) => expect.objectContaining({ variationId: 'v-a', slug: 'sp-a', quantity });
+
+    it('bấm Mua ngay: món vào giỏ khách rồi sang thanh toán, không qua đăng nhập; chạm đúp chỉ thêm một', async () => {
+      const c = await mount();
+      const b = named(c, 'Mua ngay Sản phẩm a');
+      click(b);
+      click(b);
+      await flush(6);
+      expect(readGuestCart()).toEqual([line(1)]);
+      expect(state.push.mock.calls).toEqual([['/thanh-toan']]);
+      expect(state.addToCart).not.toHaveBeenCalled();
+    });
+
+    it('chỉ bật giỏ khách: sang giỏ hàng', async () => {
+      state.config = { ...PUBLIC_CONFIG_FALLBACK, webGuestCartEnabled: true, webGuestCheckoutEnabled: false };
+      const c = await mount();
+      click(named(c, 'Mua ngay Sản phẩm a'));
+      await flush(6);
+      expect(state.push.mock.calls).toEqual([['/gio-hang']]);
+    });
+
+    it('trang sau không mở được: nút nhả ra, bấm lại chỉ đi tiếp chứ không thêm lần nữa', async () => {
+      const c = await mount();
+      click(named(c, 'Mua ngay Sản phẩm a'));
+      await flush(6);
+      act(() => void window.dispatchEvent(new Event(NAV_FAILED_EVENT)));
+      click(named(c, 'Mua ngay Sản phẩm a'));
+      await flush(6);
+      expect(readGuestCart()).toEqual([line(1)]);
+      expect(state.push).toHaveBeenCalledTimes(2);
+    });
+
+    it('trình duyệt chặn bộ nhớ: giữ lối cũ, sang đăng nhập', async () => {
+      const c = await mount();
+      const blocked = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+        throw new Error('chặn');
+      });
+      click(named(c, 'Mua ngay Sản phẩm a'));
+      await flush(6);
+      blocked.mockRestore();
+      expect(state.push.mock.calls).toEqual([['/dang-nhap?returnTo=%2Fgio-vang']]);
+    });
   });
 
   it('phiên đang khôi phục: bấm Mua ngay chưa làm gì', async () => {
