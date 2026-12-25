@@ -1,3 +1,4 @@
+import type { LaunchWatchWebhookReject } from '@tubutree/shared-types';
 import { clipText, OPS_ALERT_LINE_MAX, OPS_WHERE, opsAlertLine, opsText } from './ops-alert-line';
 
 /** Ngưỡng báo động sức khoẻ vận hành — SystemConfig `ops.*` (PLATFORM-5). */
@@ -93,6 +94,41 @@ export interface OpsProblem {
    * lúc sự cố là chuyện đương nhiên, báo lại mỗi lượt chỉ là spam.
    */
   items?: OpsWorkItems;
+  /** Nhắc tối đa một lần mỗi 24 giờ, kể cả khi sự cố hết rồi tái phát trong ngày; không theo `repeatHours`. */
+  daily?: true;
+}
+
+const REJECT_SOURCE_LABEL: Record<LaunchWatchWebhookReject['source'], string> = { pancake: 'Pancake', gomdon: 'Gomdon' };
+
+/**
+ * Webhook bị từ chối 401 không để lại sự kiện nào trong DB nên các số "webhook lỗi" khác không thấy được; nguồn duy nhất là bộ đếm.
+ * Giờ gần nhất dưới ngưỡng chưa chứng minh đã ổn (ban đêm ít tin): sự cố chỉ hết khi có tin hợp lệ nhận sau lần từ chối cuối, hoặc cả
+ * 24 giờ không giờ nào chạm ngưỡng.
+ */
+export function webhookRejectProblems(
+  sources: readonly LaunchWatchWebhookReject[],
+  threshold: number,
+  lastAccepted: Record<LaunchWatchWebhookReject['source'], string | null>,
+): OpsProblem[] {
+  return sources
+    .filter((s) => {
+      if (s.lastHour >= threshold) return true;
+      if (s.peakPerHour < threshold) return false;
+      const accepted = lastAccepted[s.source];
+      return !accepted || !s.lastAt || Date.parse(accepted) <= Date.parse(s.lastAt);
+    })
+    .map((s) => {
+      const label = REJECT_SOURCE_LABEL[s.source];
+      return {
+        key: `webhook_rejected.${s.source}`,
+        message: opsAlertLine({
+          name: `${label} gửi tin bị từ chối`,
+          detail: `${s.last24h} lần trong 24 giờ, đơn không tự cập nhật`,
+          where: `${OPS_WHERE.tech} kiểm mã webhook ${label}`,
+        }),
+        daily: true,
+      };
+    });
 }
 
 /** Số mã đơn nêu trong một dòng báo động: đủ để tra việc cũ nhất, mà dòng vẫn dưới OPS_ALERT_LINE_MAX ký tự. */
@@ -248,7 +284,11 @@ export interface AlertMemory {
   alertedAt: Date | null;
   /** Số việc + mã đơn đã biết của từng hàng việc cho người (OpsProblem.items) ở lượt trước. */
   tracked?: Record<string, OpsWorkItems>;
+  /** Lần báo gần nhất (ISO) của từng sự cố `daily`; giữ cả khi sự cố đã hết để tái phát trong ngày không báo lại. */
+  daily?: Record<string, string>;
 }
+
+const DAILY_REPEAT_MS = 24 * 3_600_000;
 
 /** Hàng việc có việc mới so với lượt trước: thêm việc, hoặc số giữ nguyên mà có mã đơn chưa từng thấy (một xong, một mới). */
 function hasNewWork(p: OpsProblem, prev: OpsWorkItems | undefined): boolean {
@@ -268,17 +308,34 @@ export function decideAlert(
   repeatHours: number,
 ): { send: 'ALERT' | 'RECOVERED' | null; next: AlertMemory } {
   const keys = problems.map((p) => p.key);
-  if (keys.length === 0) {
-    return { send: prev && prev.keys.length > 0 ? 'RECOVERED' : null, next: { keys: [], alertSince: null, alertedAt: null } };
-  }
   const prevKeys = prev?.keys ?? [];
+  const known = prev?.daily ?? {};
+  const recent = Object.fromEntries(Object.entries(known).filter(([, at]) => now.getTime() - Date.parse(at) < DAILY_REPEAT_MS));
+  const remember = (daily: Record<string, string>) => (Object.keys(daily).length > 0 ? { daily } : {});
+  if (keys.length === 0) {
+    // Đợt chỉ có sự cố ngày chưa được báo (tái phát trong ngày) thì "đã ổn" là tin về một việc người trực chưa từng nghe.
+    const since = prev?.alertSince?.getTime() ?? 0;
+    const announced = prevKeys.some((k) => !known[k] || Date.parse(known[k]) >= since);
+    return { send: announced ? 'RECOVERED' : null, next: { keys: [], alertSince: null, alertedAt: null, ...remember(recent) } };
+  }
   const alertSince = prevKeys.length > 0 && prev?.alertSince ? prev.alertSince : now;
-  const hasNew = keys.some((k) => !prevKeys.includes(k)) || problems.some((p) => hasNewWork(p, prev?.tracked?.[p.key]));
-  const due = !prev?.alertedAt || now.getTime() - prev.alertedAt.getTime() >= repeatHours * 3_600_000;
+  const regular = problems.filter((p) => !p.daily);
+  const dailyDue = problems.filter((p) => p.daily && !recent[p.key]);
+  const hasNew = regular.some((p) => !prevKeys.includes(p.key) || hasNewWork(p, prev?.tracked?.[p.key]));
+  const due = regular.length > 0 && (!prev?.alertedAt || now.getTime() - prev.alertedAt.getTime() >= repeatHours * 3_600_000);
   const work = problems.filter((p) => p.items);
   const tracked = work.length > 0 ? Object.fromEntries(work.map((p) => [p.key, p.items!])) : undefined;
-  if (hasNew || due) return { send: 'ALERT', next: { keys, alertSince, alertedAt: now, tracked } };
-  return { send: null, next: { keys, alertSince, alertedAt: prev?.alertedAt ?? null, tracked } };
+  if (hasNew || due || dailyDue.length > 0) {
+    const daily = { ...recent, ...Object.fromEntries(dailyDue.map((p) => [p.key, now.toISOString()])) };
+    return { send: 'ALERT', next: { keys, alertSince, alertedAt: now, tracked, ...remember(daily) } };
+  }
+  return { send: null, next: { keys, alertSince, alertedAt: prev?.alertedAt ?? null, tracked, ...remember(recent) } };
+}
+
+/** Sự cố nêu trong tin của lần báo `next.alertedAt` (kể cả khi kênh ngoài gửi lại tin đó): bỏ sự cố ngày đã báo ở tin trước. */
+export function problemsToReport(next: AlertMemory, problems: OpsProblem[]): OpsProblem[] {
+  const at = next.alertedAt?.toISOString();
+  return problems.filter((p) => !p.daily || (at !== undefined && next.daily?.[p.key] === at));
 }
 
 /**

@@ -1,6 +1,10 @@
 import { safeErrorText } from '../../../common/prisma-log-safe';
 import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { Logger, Optional } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import type { Env } from '../../../config/env.validation';
+import { withLatePancakeSilence } from '../../orders/late-pancake-silence';
+import { pancakePayloadShopId } from './pancake-webhook-storage';
 import type { Job } from 'bullmq';
 import { Prisma, type Order } from '@prisma/client';
 import type { OrderStatus } from '@tubutree/shared-types';
@@ -172,6 +176,8 @@ export class PancakeProcessor extends WorkerHost {
     @Optional() private readonly systemConfig?: SystemConfigService,
     // Đơn chat tính vào xét hạng: đảo điểm từ webhook hoàn xong thì tính lại hạng ngay. Thiếu thì chỉ cron đêm tính lại.
     @Optional() private readonly loyalty?: LoyaltyService,
+    // Đọc PANCAKE_SHOP_ID để kiểm shop; không có (dựng tay) thì bỏ bước kiểm.
+    @Optional() private readonly env?: ConfigService<Env, true>,
   ) {
     super();
     this.alerts = alerts ?? new GomdonAlertService(prisma, notifications);
@@ -206,16 +212,17 @@ export class PancakeProcessor extends WorkerHost {
 
     try {
       const data = pancakeEventData(event.rawPayload);
-      const outcome = await this.handle(event.eventType, data, event.receivedAt);
+      const shop = this.checkShop(event.id, event.rawPayload);
+      const outcome = shop.foreign ? { ignored: shop.foreign } : await this.handle(event.eventType, data, event.receivedAt);
       await this.prisma.pancakeWebhookEvent.update({
         where: { id: event.id },
         data:
           outcome === 'UNMATCHED'
             ? // Webhook có thể tới trước khi pushOrder kịp lưu pancakeOrderId — cron cứu đối chiếu lại sau vài phút.
-              { status: PANCAKE_EVENT_STATUS.UNMATCHED, processedAt: null, error: 'Chưa khớp được đơn Tubu.' }
+              { status: PANCAKE_EVENT_STATUS.UNMATCHED, processedAt: null, error: ['Chưa khớp được đơn Tubu.', shop.note].filter(Boolean).join(' ') }
             : typeof outcome === 'object'
               ? { status: PANCAKE_EVENT_STATUS.IGNORED, processedAt: new Date(), error: outcome.ignored }
-              : { status: PANCAKE_EVENT_STATUS.PROCESSED, processedAt: new Date(), error: null },
+              : { status: PANCAKE_EVENT_STATUS.PROCESSED, processedAt: new Date(), error: shop.note },
       });
     } catch (err) {
       await this.prisma.pancakeWebhookEvent.update({
@@ -227,6 +234,23 @@ export class PancakeProcessor extends WorkerHost {
       });
       throw err; // BullMQ retry
     }
+  }
+
+  /**
+   * Id đơn Pancake chỉ là duy nhất trong một shop: sự kiện của shop khác mang trùng id sẽ đổi trạng thái, huỷ hay hoàn tiền nhầm đơn.
+   * Thiếu `shop_id` thì vẫn xử lý và để ghi chú trên sự kiện: chưa có payload webhook thật nào để biết Pancake có luôn gửi ô này không.
+   */
+  private checkShop(eventId: string, rawPayload: unknown): { foreign: string | null; note: string | null } {
+    const expected = payloadId(this.env?.get('PANCAKE_SHOP_ID', { infer: true }));
+    if (!expected) return { foreign: null, note: null };
+    const shopId = pancakePayloadShopId(rawPayload);
+    if (shopId === expected) return { foreign: null, note: null };
+    if (shopId === null) {
+      this.logger.warn(`Webhook Pancake ${eventId} không có shop_id đọc được, vẫn xử lý.`);
+      return { foreign: null, note: 'Payload không có shop_id đọc được, chưa kiểm được shop.' };
+    }
+    this.logger.warn(`Bỏ qua webhook Pancake ${eventId}: shop_id không phải shop đang dùng.`);
+    return { foreign: 'Sự kiện của shop Pancake khác (shop_id không khớp PANCAKE_SHOP_ID), không áp.', note: null };
   }
 
   private async handle(eventType: string, data: Record<string, unknown>, receivedAt: Date): Promise<HandleOutcome> {
@@ -253,7 +277,12 @@ export class PancakeProcessor extends WorkerHost {
       if (isMerchantFulfilledOrder(match.order)) {
         return { ignored: await this.flagMerchantOrderOnPancake(match.order, match.pancakeId) };
       }
+      return withLatePancakeSilence(match.order, () => this.dispatch(eventType, data, receivedAt));
     }
+    return this.dispatch(eventType, data, receivedAt);
+  }
+
+  private async dispatch(eventType: string, data: Record<string, unknown>, receivedAt: Date): Promise<HandleOutcome> {
     switch (eventType) {
       case 'orders':
       case 'order':

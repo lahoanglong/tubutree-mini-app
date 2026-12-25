@@ -29,6 +29,18 @@ describe('PancakeWebhookController.handle (verify token tĩnh)', () => {
     expect(add).toHaveBeenCalledWith('process', { eventId: 'evt1' }, { jobId: 'evt1' });
   });
 
+  it('lưu payload đã cắt dữ liệu khách; khoá chống trùng vẫn băm cả payload gốc', async () => {
+    const { ctrl, create } = makeController(SECRET);
+    const order = { type: 'orders', id: 5, status: 2, bill_full_name: 'Nguyễn Hồng Hạnh', note: 'Order code: TB7K4M gọi trước' };
+    await ctrl.handle(order, SECRET);
+    await ctrl.handle({ ...order, note: 'Order code: TB7K4M gọi sau' }, SECRET);
+    const [first, second] = create.mock.calls.map((c) => c[0].data);
+    expect(first.rawPayload).toMatchObject({ type: 'orders', id: 5, status: 2 });
+    expect(JSON.stringify(first.rawPayload)).not.toMatch(/Hạnh|gọi trước/);
+    expect(first.rawPayload).toEqual(second.rawPayload);
+    expect(first.dedupeKey).not.toBe(second.dedupeKey);
+  });
+
   it('secret cấu hình + token SAI → 401, không lưu/enqueue', async () => {
     const { ctrl, create, add } = makeController(SECRET);
     await expect(ctrl.handle(body, 'sai-token')).rejects.toBeInstanceOf(UnauthorizedException);
