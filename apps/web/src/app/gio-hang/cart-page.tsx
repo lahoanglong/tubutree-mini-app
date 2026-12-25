@@ -61,7 +61,8 @@ import { fillBootCopy } from '@tubutree/app-core/shop-copy-boot';
 import { useSpentFlash } from '@/lib/use-spent-flash';
 import { couponNoticeText } from '@tubutree/app-core/coupon-min-order';
 import { useRemovedCoupon } from '@/lib/use-removed-coupon';
-import { forgetAccountBuyNow } from '@/lib/account-buy-now';
+import { forgetCartAddKey } from '@tubutree/app-core/api/cart-add-key';
+import { forgetAccountBuyNow, restoreAccountBuyNow } from '@/lib/account-buy-now';
 import { useAuthPhase } from '@/lib/auth-phase';
 import { useMediaQuery } from '@/lib/use-media-query';
 import {
@@ -438,7 +439,10 @@ export default function CartPage() {
       onSuccess: (data, v, cmd) => {
         const refreshed = cartWrite.write(cmd, data);
         const edited = v.op === 'qty' ? data.items?.find((l) => l.id === v.id) : undefined;
-        if (edited) forgetAccountBuyNow(edited.variationId);
+        if (edited) {
+          forgetAccountBuyNow(edited.variationId);
+          forgetCartAddKey(edited.variationId);
+        }
         // Đã sửa giỏ sau khi đổi sang Refill: Hoàn tác không còn trả đúng trạng thái cũ nên đóng lại.
         refill.dismiss();
         if (v.op === 'remove' && v.line) {
@@ -538,6 +542,7 @@ export default function CartPage() {
     addToCart(line.variationId, line.quantity)
       .then((c) => {
         if (viaKeyboard) restoreFocus.current = { variationId: line.variationId };
+        restoreAccountBuyNow(line, c);
         cartWrite.write(cmd, c);
       })
       .catch((e: unknown) => {

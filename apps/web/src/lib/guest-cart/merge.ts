@@ -1,4 +1,5 @@
 import { inCartQuantity } from '@tubutree/app-core/commerce/flash-line';
+import { forgetAccountBuyNow, rememberAccountBuyNow } from '@tubutree/app-core/commerce/account-buy-now';
 import { markGuestMergeBase, readGuestCart, removeGuestLine, type GuestCartLine } from './store';
 
 /** Mốc bắt đầu lần gộp đang chạy trong tab này: callback đăng nhập bị tải lại giữa chừng thì không gộp chồng lên lời gọi còn đang bay. */
@@ -7,7 +8,7 @@ export const GUEST_MERGE_CLAIM_TTL_MS = 2 * 60_000;
 /** Mốc giỏ máy chủ của một dòng còn dùng được trong chừng này; lâu hơn thì giỏ máy chủ có thể đã đổi tay khách, tính lại từ đầu. */
 export const GUEST_MERGE_BASE_TTL_MS = 10 * 60_000;
 
-type Lines = readonly { variationId: string; quantity: number }[];
+type Lines = readonly { id?: string; variationId: string; quantity: number }[];
 
 export interface GuestMergeDeps {
   getCart: () => Promise<{ items: Lines }>;
@@ -64,6 +65,16 @@ function release(): void {
 function rejectedForGood(err: unknown): boolean {
   const status = (err as { status?: unknown } | null)?.status;
   return typeof status === 'number' && status >= 400 && status < 500 && status !== 401 && status !== 408 && status !== 429;
+}
+
+/**
+ * Dòng khách đã nằm trong giỏ tài khoản: phần "Mua ngay" của nó được nhớ tiếp, để khách đăng nhập giữa chừng rồi Back bấm lại không bị cộng đôi.
+ * Giỏ có nhiều hơn số vừa gộp (thêm ở máy khác) thì không biết phần nào của ai, nên coi hết là của khách.
+ */
+function carryBuyNow(cart: { items: Lines }, line: GuestCartLine, wanted: number): void {
+  const merged = cart.items.find((l) => l.variationId === line.variationId);
+  if (line.buyNow && merged?.id && merged.quantity <= wanted) rememberAccountBuyNow({ ...merged, id: merged.id }, wanted - line.buyNow);
+  else forgetAccountBuyNow(line.variationId);
 }
 
 let inflight: Promise<GuestMergeResult | null> | null = null;
@@ -129,12 +140,14 @@ async function run(lines: readonly GuestCartLine[], deps: GuestMergeDeps, now: n
       } else {
         result.failedLines += 1;
       }
+      carryBuyNow(cart, line, wanted);
       removeGuestLine(id);
       continue;
     }
     markGuestMergeBase(id, base, now);
     try {
       cart = await deps.addToCart(id, delta);
+      carryBuyNow(cart, line, wanted);
       result.merged += 1;
       if (target < wanted) result.reduced += 1;
       removeGuestLine(id);

@@ -12,7 +12,8 @@ import type { FlashSlotItem as FlashSlotItemData } from '@tubutree/app-core/api/
 import { coreHttp } from '../services/core-http';
 import { cartKey } from '../services/cart-key';
 import { getErrorMessage, getLoadErrorMessage, isStaleStateError } from '../services/api';
-import { addToCart, cancelFlashReminder, fetchUpcomingFlashSales, setFlashReminder, type UpcomingFlashItem } from '../services/shop-api';
+import { buyNowToCart } from '../services/buy-now';
+import { cancelFlashReminder, fetchUpcomingFlashSales, setFlashReminder, type UpcomingFlashItem } from '../services/shop-api';
 import { useAuthStore } from '../store/auth';
 import { useLoginWithNotice } from '../components/ui/auth-gate';
 import { useCategories } from '../hooks/use-categories';
@@ -119,7 +120,7 @@ export default function FlashSalePage() {
 
   // Một lần Mua ngay một lúc (mọi món): hai cú chạm sát nhau trước khi vẽ lại `isPending` không thêm giỏ hai lần.
   const buyMut = useLockedMutation({
-    mutationFn: async (item: FlashSlotItemData) => ({ cart: await addToCart(item.variationId, 1, 'buy_now'), variationId: item.variationId }),
+    mutationFn: async (item: FlashSlotItemData) => ({ cart: await buyNowToCart(item.variationId, 1, 'buy_now'), variationId: item.variationId }),
     onSuccess: ({ cart, variationId }) => {
       qc.setQueryData(cartKey(), cart);
       haptic('medium');

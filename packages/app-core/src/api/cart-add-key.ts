@@ -65,6 +65,11 @@ async function sendKeyed<T>(content: string, send: Send<T>, gone: (res: T) => bo
   return res;
 }
 
+/** Khách tự đổi số của món ở giỏ: đã thấy giỏ thật, nên lần thêm sau là muốn thêm nữa chứ không phải thử lại lần chưa rõ kết quả. */
+export function forgetCartAddKey(variationId: string): void {
+  for (const content of held.keys()) if (content.startsWith(`${variationId}:`) && !content.includes('|')) held.delete(content);
+}
+
 /** Chỉ cho test: khoá sống trong bộ nhớ trang nên ca trước để lại cho ca sau. */
 export function resetCartAddKeys(): void {
   held.clear();
