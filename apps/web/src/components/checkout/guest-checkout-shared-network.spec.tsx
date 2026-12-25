@@ -287,6 +287,82 @@ describe('GuestCheckout: bấm Đặt hàng lúc đang tính lại tiền', () =
     expect(m.place).toHaveBeenCalledTimes(1);
   });
 
+  const giftOf = (id: string, productName: string) => ({
+    base: 23_000, minOrder: 10_000, nextMinOrder: null, shortfall: 0, selectedVariationId: id, declined: false,
+    options: [{ variationId: id, productName, variationName: '', slug: 'qua', thumbnail: null, minOrder: 10_000, unlocked: true }],
+  });
+  const alertText = () => document.querySelector('[data-testid="guest-place-error"]')?.textContent ?? '';
+
+  it('báo giá mới kèm quà 0đ khách chưa thấy: không tự đặt, nói tên quà; bấm lại thì đặt', async () => {
+    const t = await requote();
+    await pause();
+    await t.reply({ ...QUOTE, giftTrial: giftOf('g1', 'Xà phòng bồ hòn') });
+    expect(m.place).not.toHaveBeenCalled();
+    expect(alertText()).toContain('Quà 0đ: Xà phòng bồ hòn');
+    click(place());
+    await flush(4);
+    expect(m.place).toHaveBeenCalledTimes(1);
+  });
+
+  it('báo giá mới khoá COD, tổng không đổi: không tự đặt bằng cách trả khác, nói lý do', async () => {
+    const t = await requote();
+    await pause();
+    await t.reply({ ...QUOTE, blockedPaymentMethods: { COD: 'Đơn này chưa trả tiền mặt được.' } });
+    expect(m.place).not.toHaveBeenCalled();
+    expect(alertText()).toContain('Đơn này chưa trả tiền mặt được.');
+  });
+
+  it('chưa từng có tổng nào trên màn: nút còn tắt, không báo đang đặt rồi thôi', async () => {
+    m.early.mockImplementation(() => new Promise(() => {}));
+    let reply!: (q: unknown) => void;
+    m.quote.mockImplementation(() => new Promise((ok) => (reply = ok)));
+    const { container: c } = await mount();
+    await fillAll(c);
+    expect(place().disabled).toBe(true);
+    click(place());
+    await flush(2);
+    expect(place().textContent).toBe('Đặt hàng');
+    reply(QUOTE);
+    await wait(50);
+    expect(place().disabled).toBe(false);
+    expect(m.place).not.toHaveBeenCalled();
+  });
+
+  it('lượt hỏi lại của báo giá cũ bị lỗi: không tự đặt theo số cũ', async () => {
+    const { container: c } = await mount();
+    await fillAll(c);
+    chooseGeo(c, 'Phường/Xã', '84_VN79_002');
+    await pause();
+    const now = Date.now();
+    vi.spyOn(Date, 'now').mockImplementation(() => now + 60_000);
+    let fail!: (e: unknown) => void;
+    m.quote.mockImplementation(() => new Promise((_ok, no) => (fail = no)));
+    chooseGeo(c, 'Phường/Xã', '84_VN79_001');
+    await pause();
+    click(place());
+    await flush(2);
+    expect(place().textContent).toBe('Đang đặt hàng…');
+    fail(new ApiError('Lỗi máy chủ', 500));
+    await wait(50);
+    expect(m.place).not.toHaveBeenCalled();
+  });
+
+  it('lần đặt trước lỗi: lời lỗi cũ không đứng cạnh "Đang đặt hàng…"', async () => {
+    const { container: c } = await mount();
+    await fillAll(c);
+    m.place.mockRejectedValueOnce(new ApiError('Chưa đặt được đơn', 400));
+    click(place());
+    await flush(8);
+    expect(alertText()).toContain('Chưa đặt được đơn');
+    m.quote.mockImplementation(() => new Promise(() => {}));
+    chooseGeo(c, 'Phường/Xã', '84_VN79_002');
+    await flush(2);
+    click(place());
+    await flush(2);
+    expect(place().textContent).toBe('Đang đặt hàng…');
+    expect(alertText()).toBe('');
+  });
+
   it('khách sửa ô khác trong lúc chờ: bỏ lượt bấm cũ, không tự đặt', async () => {
     const t = await requote();
     typeInto(field(t.c, 'Số nhà, tên đường'), '1 Lê Lợi, hẻm 2');

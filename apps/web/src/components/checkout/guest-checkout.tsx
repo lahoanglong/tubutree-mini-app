@@ -15,6 +15,7 @@ import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { CART_EMPTY } from '@tubutree/app-core/cart-copy';
 import { EmptyState } from '@/components/mini/empty-state';
 import { comboOnlyDiscount } from '@tubutree/app-core/commerce/green-box';
+import { giftTrialRowView } from '@tubutree/app-core/commerce/gift-trial';
 import { quantityTierDiscountOf } from '@tubutree/app-core/commerce/quantity-tier';
 import { paymentMethodCue } from '@tubutree/app-core/commerce/checkout-display';
 import { GeoPicker, type GeoValue } from '@/components/geo-picker';
@@ -356,9 +357,9 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
       setFocusTick((n) => n + 1);
       return;
     }
-    setRepricedFor(null);
-    if (canQueue) {
-      setQueued({ key: tapKey, total });
+    setDropped(null);
+    if (canQueue && total !== null) {
+      setQueued({ key: tapKey, total, giftText });
       return;
     }
     if (!quoteFresh || !quote || blocked[payment]) return;
@@ -429,36 +430,43 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
     : undefined;
 
   // Bấm Đặt hàng lúc máy chủ đang tính lại tiền (vừa điền xong ô cuối, mạng chậm là hơn 2 giây): nhớ lượt bấm và báo đang đặt ngay. Tiền về đúng bằng tổng
-  // khách đang thấy lúc bấm thì đặt; khác số, báo giá lỗi hay khách sửa ô nào thì bỏ lượt bấm, không bao giờ tự đặt với số khách chưa thấy.
-  const [queued, setQueued] = useState<{ key: string; total: number | null } | null>(null);
-  const [repricedFor, setRepricedFor] = useState<string | null>(null);
-  const tapKey = JSON.stringify([quoteInput, recipient, streetText, note, payment, gift ?? null, gift === undefined, zaloChecked, hasFlower ? flowerInput : null]);
-  const canQueue = !quoteFresh && recalculating && quoteInput !== null && !quoteWaiting && !quoteRefused && !blocked[payment];
+  // và dòng quà khách đang thấy lúc bấm thì đặt; khác đi, báo giá lỗi hay khách sửa ô nào thì bỏ lượt bấm và nói lý do. Chưa có tổng nào trên màn thì
+  // không nhớ (nút tắt như khi chưa có báo giá): không bao giờ tự đặt với thứ khách chưa thấy.
+  const [queued, setQueued] = useState<{ key: string; total: number; giftText: string | null } | null>(null);
+  const [dropped, setDropped] = useState<{ key: string; text: string } | null>(null);
+  const giftText = giftTrialRowView(giftSummary, { showLocked: false })?.label ?? null;
+  // Tách cách trả ra khỏi `formKey`: báo giá mới khoá COD thì trang tự đổi sang chuyển khoản, câu nói lý do vẫn phải còn.
+  const formKey = JSON.stringify([quoteInput, recipient, streetText, note, gift ?? null, gift === undefined, zaloChecked, hasFlower ? flowerInput : null]);
+  const tapKey = `${payment}|${formKey}`;
+  const canQueue = !quoteFresh && recalculating && total !== null && quoteInput !== null && !quoteWaiting && !quoteRefused && !blocked[payment];
   const waitingToPlace = queued !== null && queued.key === tapKey;
   useEffect(() => {
     if (!queued) return;
     if (waitingToPlace && canQueue) return;
     setQueued(null);
-    if (!waitingToPlace || !quoteFresh) return;
-    if (quote.total === queued.total) onPlace();
-    else if (queued.total !== null) setRepricedFor(tapKey);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- chỉ xét lại khi lượt bấm hoặc báo giá đổi; `onPlace` và `quote` là của đúng lượt vẽ này
+    if (!waitingToPlace || !quoteFresh || quoteQ.isError) return;
+    const priceText = fillCopy('checkout.priceUpdated', { price: formatVnd(quote.total) });
+    const reason =
+      blocked[payment] ?? (quote.total !== queued.total ? priceText : giftText !== queued.giftText ? (giftText ?? priceText) : null);
+    if (reason === null) onPlace();
+    else setDropped({ key: formKey, text: reason });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- chỉ xét lại khi lượt bấm hoặc báo giá đổi; các giá trị còn lại là của đúng lượt vẽ này
   }, [queued, waitingToPlace, canQueue, quoteFresh]);
 
-  const placeError = place.error;
-  const repriced = repricedFor === tapKey && quoteFresh;
-  const placeErrorText = repriced
-    ? fillCopy('checkout.priceUpdated', { price: formatVnd(quote.total) })
-    : placeError
-    ? placeError instanceof ApiError && placeError.code === 'TOTAL_CHANGED'
-      ? quoteFresh // chưa có số mới thì chưa nói "tổng mới": số đang giữ là số vừa bị từ chối
-        ? fillCopy('checkout.priceUpdated', { price: formatVnd(quote.total) })
-        : null
-      : actionErrorText(placeError)
-    : maybePlaced
-      ? guestCopy('maybePlaced')
-      : null;
-  const loginHint = !repriced && placeError instanceof ApiError && !!placeError.code && LOGIN_HINT_CODES.has(placeError.code);
+  const placeError = waitingToPlace ? null : place.error;
+  const droppedText = dropped?.key === formKey && quoteFresh ? dropped.text : null;
+  const placeErrorText =
+    droppedText ??
+    (placeError
+      ? placeError instanceof ApiError && placeError.code === 'TOTAL_CHANGED'
+        ? quoteFresh // chưa có số mới thì chưa nói "tổng mới": số đang giữ là số vừa bị từ chối
+          ? fillCopy('checkout.priceUpdated', { price: formatVnd(quote.total) })
+          : null
+        : actionErrorText(placeError)
+      : maybePlaced && !waitingToPlace
+        ? guestCopy('maybePlaced')
+        : null);
+  const loginHint = droppedText === null && placeError instanceof ApiError && !!placeError.code && LOGIN_HINT_CODES.has(placeError.code);
   const hint = loginRequired
     ? (blocked.COD ?? null)
     : zoneMessage
