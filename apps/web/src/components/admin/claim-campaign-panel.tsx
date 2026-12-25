@@ -71,8 +71,8 @@ const SRC_OPTIONS: { value: string; label: string }[] = [
   ...INSERT_QR_CHANNELS.map((value) => ({ value, label: INSERT_QR_CHANNEL_LABEL[value] })),
 ];
 
-/** Nguồn của các lô tạo khi thẻ còn dùng cho gói hàng sàn. */
-const MARKETPLACE_SRC = ['shopee', 'lazada', 'tiktok', 'san'];
+/** Lô tạo khi thẻ còn dùng cho gói hàng sàn có thể không ghi nguồn, nên chỉ lô ghi rõ nơi dùng được phép mới bỏ cảnh báo. */
+const ALLOWED_SRC: readonly string[] = INSERT_QR_CHANNELS;
 
 /**
  * Thẻ QR tặng mã cho đơn web, bán tại quầy, hội chợ (D2-03): tạo mã ẩn (chỉ vào ví khách quét thẻ), thường kèm "chỉ khách mới".
@@ -249,7 +249,7 @@ export function ClaimCampaignPanel({ onOpenConfig }: { onOpenConfig?: () => void
                 {b.link ? `Link: ${b.link.page === 'scan' ? 'Tích điểm đơn sàn' : 'Trang chủ'}${b.link.src ? ` · nguồn ${b.link.src}` : ''}${b.link.card ? ` · đợt ${b.link.card}` : ''}` : 'Lô cũ: link mở trang chủ, không ghi nguồn và đợt thẻ.'}
               </p>
               <div data-card-print className="mt-2 flex flex-wrap gap-2">
-                {MARKETPLACE_SRC.includes(b.link?.src ?? '') && <MarketplaceCardNotice />}
+                {!ALLOWED_SRC.includes(b.link?.src ?? '') &&<MarketplaceCardNotice />}
                 {b.mine ? (
                   <button type="button" className={BTN_XS_SECONDARY} disabled={exportBatch.isPending} onClick={() => exportBatch.mutate(b.batch)}>
                     Tải lại CSV

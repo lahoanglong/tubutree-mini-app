@@ -216,7 +216,7 @@ describe('AdminService.listOrders — dòng đơn cho màn vận hành', () => {
     const [o1, o2] = await list(ADMIN);
     expect(o1!.guestSource).toBe('guest');
     // Đơn cũ không có cột nguồn: null, màn đơn không hiện dòng nguồn.
-    expect([o1!.entrySourceLabel, o2!.entrySourceLabel]).toEqual(['Thẻ hộp hàng 2612', null]);
+    expect([o1!.entrySourceLabel, o2!.entrySourceLabel]).toEqual(['Thẻ in 2612', null]);
     expect(o1!.paymentDeadline).toBe('2026-11-19T01:00:00.000Z');
     expect(o1!.guestPhone).toBe('0901234567');
     expect(o1).not.toHaveProperty('guestTokenHash');
@@ -264,7 +264,7 @@ describe('AdminService.orderOpsCounts — KPI đầu tab Đơn hàng', () => {
     expect(where(0)).toEqual({ AND: [{ status: 'CONFIRMED' }, GUEST_WEB_ORDER_WHERE, { firstTouchSource: 'shopee' }] });
     expect(r.entrySources).toEqual([
       { value: '_none', label: 'Không rõ nguồn', count: 7 },
-      { value: 'card-2612', label: 'Thẻ hộp hàng 2612', count: 2 },
+      { value: 'card-2612', label: 'Thẻ in 2612', count: 2 },
     ]);
   });
 

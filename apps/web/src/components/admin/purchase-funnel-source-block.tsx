@@ -21,7 +21,7 @@ const SOURCE_LABELS: Record<string, string> = {
   zalo_oa: 'Zalo OA',
   zalo: 'Zalo',
   'zalo-nhom': 'Nhóm Zalo khách quen',
-  'the-hop-hang': 'Thẻ trong hộp hàng',
+  'the-hop-hang': 'Thẻ in từ trang Link bán hàng',
   'the-don-web': 'Thẻ trong đơn web',
   'the-quay': 'Thẻ bán tại quầy',
   'the-hoi-cho': 'Thẻ hội chợ',

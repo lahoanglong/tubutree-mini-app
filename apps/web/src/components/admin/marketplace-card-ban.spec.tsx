@@ -66,7 +66,7 @@ describe('Thẻ in không được bỏ vào gói hàng sàn', () => {
   });
 
   it('Voucher: lô cũ ghi nguồn sàn vẫn tải lại được CSV nhưng có cảnh báo ở đúng lô đó', async () => {
-    const lot = (batch: string, src: string) => ({
+    const lot = (batch: string, link: { page: string; src?: string } | null) => ({
       batch,
       total: 1,
       claimed: 0,
@@ -80,12 +80,15 @@ describe('Thẻ in không được bỏ vào gói hàng sàn', () => {
       mine: true,
       startAt: '2026-11-01T00:00:00.000Z',
       endAt: '2026-12-31T16:59:59.000Z',
-      link: { page: 'scan', src },
+      link,
     });
-    const c = await open(<ClaimCampaignPanel />, { ...panelRoutes, '/admin/coupon-batches': { body: [lot('CU', 'shopee'), lot('MOI', 'the-quay')] } });
-    const old = c.querySelector('[data-testid="claim-batch-CU"]')!;
-    expect(warnings(old)).toHaveLength(1);
-    expect(byText(old, 'button', 'Tải lại CSV')).not.toBeNull();
+    const lots = [lot('CU', { page: 'scan', src: 'shopee' }), lot('MACDINH', { page: 'scan' }), lot('KHONGLINK', null), lot('MOI', { page: 'home', src: 'the-quay' })];
+    const c = await open(<ClaimCampaignPanel />, { ...panelRoutes, '/admin/coupon-batches': { body: lots } });
+    for (const batch of ['CU', 'MACDINH', 'KHONGLINK']) {
+      const old = c.querySelector(`[data-testid="claim-batch-${batch}"]`)!;
+      expect(warnings(old)).toHaveLength(1);
+      expect(byText(old, 'button', 'Tải lại CSV')).not.toBeNull();
+    }
     expect(warnings(c.querySelector('[data-testid="claim-batch-MOI"]')!)).toHaveLength(0);
   });
 

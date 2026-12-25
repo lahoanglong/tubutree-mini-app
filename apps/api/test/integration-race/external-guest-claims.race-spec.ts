@@ -379,6 +379,52 @@ describe('Điểm đơn sàn không đăng nhập (real Postgres)', () => {
     expect(await claimOf(o.id)).toMatchObject({ userId: member.id, state: 'REVIEW' });
   });
 
+  it('(k5) trần yêu cầu/ngày: đủ trần khi đăng nhập thì quét thêm lúc chưa đăng nhập rồi quét lại không vượt được; qua ngày mới thì được, tính vào ngày đó', async () => {
+    await pin('loyalty.marketplace_claim_daily_max', 2);
+    const p = phone();
+    const member = await mkEmailMember(p);
+    const orders = [await deliveredOrder(p), await deliveredOrder(p), await deliveredOrder(p)];
+    for (const o of orders.slice(0, 2)) expect((await freshService().submit(member.id, o.code)).status).toBe('CLAIMED');
+    const extra = orders[2]!;
+    expect((await freshService().submitGuest({ code: extra.code, phone: p })).status).toBe('CLAIMED');
+    expect(codeOf(await freshService().submit(member.id, extra.code).catch((e: unknown) => e))).toBe('DAILY_MAX');
+    expect(await claimOf(extra.id)).toMatchObject({ userId: null });
+
+    const today = (await claimOf(extra.id))!.dayKey;
+    await prisma.externalPointsClaim.updateMany({ where: { OR: [{ userId: member.id }, { orderPhone: p }] }, data: { dayKey: '2020-01-01' } });
+    expect((await freshService().submit(member.id, extra.code)).status).toBe('CLAIMED');
+    expect(await claimOf(extra.id)).toMatchObject({ userId: member.id, dayKey: today });
+  });
+
+  it('(k6) trần điểm/tháng: quét lúc chưa đăng nhập rồi quét lại không vượt được, kể cả yêu cầu đang giữ', async () => {
+    await pin('loyalty.marketplace_claim_monthly_points_cap', 3_000);
+    const p = phone();
+    const member = await mkEmailMember(p);
+    const [a, b] = [await deliveredOrder(p), await deliveredOrder(p)];
+    expect((await freshService().submit(member.id, a.code)).status).toBe('CLAIMED');
+    expect((await freshService().submitGuest({ code: b.code, phone: p })).status).toBe('CLAIMED');
+    expect(codeOf(await freshService().submit(member.id, b.code).catch((e: unknown) => e))).toBe('MONTHLY_CAP');
+    expect((await releaseClaim(prisma, (await claimOf(b.id))!.id, await releaseOpts())).outcome).toBe('HELD');
+    expect(codeOf(await freshService().submit(member.id, b.code).catch((e: unknown) => e))).toBe('MONTHLY_CAP');
+    expect(await claimOf(b.id)).toMatchObject({ userId: null });
+  });
+
+  it('(k7) yêu cầu đã duyệt mà SĐT tài khoản chưa xác minh: về tài khoản nhưng chờ duyệt lại, không cộng thẳng', async () => {
+    await pin('loyalty.marketplace_claim_review_above_vnd', 150_000);
+    const p = phone();
+    const admin = await mkMember(phone(), { role: 'ADMIN' });
+    const o = await deliveredOrder(p);
+    await freshService().submitGuest({ code: o.code, phone: p });
+    const c = (await claimOf(o.id))!;
+    await freshAdmin().approve(c.id, admin.id);
+    const member = await mkEmailMember(p);
+    expect((await freshService().submit(member.id, o.code)).status).toBe('REVIEW');
+    expect(await claimOf(o.id)).toMatchObject({ userId: member.id, state: 'REVIEW', decidedById: null });
+    expect((await releaseClaim(prisma, c.id, await releaseOpts())).outcome).toBe('SKIPPED');
+    await freshAdmin().approve(c.id, admin.id);
+    expect(await releaseClaim(prisma, c.id, await releaseOpts())).toMatchObject({ outcome: 'CREDITED', userId: member.id });
+  });
+
   it('(k3) không lấy được yêu cầu của người khác: SĐT khác, nhân viên, SĐT không còn khớp đơn, đã hết hạn giữ', async () => {
     const p = phone();
     const o = await deliveredOrder(p);
