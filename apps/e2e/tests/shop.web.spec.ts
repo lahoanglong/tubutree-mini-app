@@ -235,6 +235,9 @@ function mockCustomer(api: MockApi) {
   api.get('/flash-sales/upcoming', []);
 }
 
+/** Mép trên của kệ Bán chạy, khối liền dưới dải ngữ cảnh: dải đổi chiều cao thì kệ xê dịch, còn Danh mục đứng trên dải nên không cho biết. */
+const shelfTop = (page: Page) => page.locator('[data-home-block="bestSellers"]').evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
+
 test.describe('Web khách: Trang chủ /', () => {
   test('khách vãng lai: kệ Bán chạy và lưới Gợi ý cho bạn (không chip Thương hiệu), ô tìm sang /san-pham?focus=search, danh mục sang /danh-muc/<slug>', async ({ page, api }) => {
     mockHome(api);
@@ -321,6 +324,7 @@ test.describe('Web khách: Trang chủ /', () => {
     const categories = page.getByRole('region', { name: 'Danh mục', exact: true });
     await expect(categories).toBeVisible();
     const firstHtml = (await categories.boundingBox())!.y;
+    const shelfHtml = await shelfTop(page);
     openJs();
     await page.waitForLoadState('networkidle');
     await refetchStale(page, api, 'GET', '/products');
@@ -328,6 +332,7 @@ test.describe('Web khách: Trang chủ /', () => {
     expect(await gift.innerText()).toBe(giftHtml);
     const hydrated = (await categories.boundingBox())!.y;
     expect(Math.abs(hydrated - firstHtml), `Danh mục ${firstHtml}px (HTML đầu) → ${hydrated}px (sau hydrate)`).toBeLessThanOrEqual(2);
+    expect(Math.abs((await shelfTop(page)) - shelfHtml), 'kệ Bán chạy xê dịch sau hydrate').toBeLessThanOrEqual(2);
   });
 
   test('API sản phẩm sập sau khi server đã có dữ liệu: lưới giữ nguyên, không hiện dải lỗi cấp trang', async ({ page, api }) => {
@@ -923,12 +928,14 @@ test.describe('Web khách: Trang chủ — chấm đỏ Ưu đãi, Cộng đồn
     await expect(categories).toBeVisible();
     await expect(page.getByTestId('member-card-loading')).toBeVisible();
     const before = (await categories.boundingBox())!.y;
+    const shelfBefore = await shelfTop(page);
     // Có đơn đang giao: dải ngữ cảnh 64px đổi từ khung chờ sang Việc cần làm (không phải thẻ thành viên), cùng chiều cao.
     await expect(page.getByRole('region', { name: 'Việc cần làm' })).toBeVisible({ timeout: 15_000 });
     await expect(page.getByRole('region', { name: 'Mua lại' })).toBeVisible({ timeout: 15_000 });
     await expect(page.getByTestId('member-card-loading')).toHaveCount(0);
     const after = (await categories.boundingBox())!.y;
     expect(Math.abs(after - before), `Danh mục ${before}px → ${after}px`).toBeLessThanOrEqual(2);
+    expect(Math.abs((await shelfTop(page)) - shelfBefore), 'kệ Bán chạy xê dịch sau đăng nhập').toBeLessThanOrEqual(2);
   });
 
   test('Đổi rác tạm dừng nhưng còn yêu cầu mở: Trang chủ giữ lối vào "Yêu cầu của tôi" qua /waste/me/open-count, không gọi /waste/me', async ({ page, api }) => {
@@ -1017,8 +1024,8 @@ test.describe('Web khách: Trang chủ — chấm đỏ Ưu đãi, Cộng đồn
       return { html, blocks: Array.from(html.matchAll(/data-home-block="(\w+)"/g)).map((m) => m[1]!) };
     };
     const returning = await order('tubu_web_session=1; tubu_home_hint=returning-1');
-    // Dải ngữ cảnh (khung chờ "member") rồi Danh mục và Bán chạy như mọi khách: hai khối này giống nhau ở khách mới lẫn khách cũ nên HTML đầu dựng thật.
-    expect(returning.blocks.slice(0, 4)).toEqual(['search', 'member', 'categories', 'bestSellers']);
+    // Danh mục, dải ngữ cảnh (khung chờ "member") rồi Bán chạy: Danh mục và Bán chạy giống nhau ở khách mới lẫn khách cũ nên HTML đầu dựng thật.
+    expect(returning.blocks.slice(0, 4)).toEqual(['search', 'categories', 'member', 'bestSellers']);
     expect(returning.blocks).toContain('purchased');
     expect(returning.blocks.indexOf('bestSellers')).toBeLessThan(returning.blocks.indexOf('purchased'));
     expect(returning.blocks.indexOf('purchased')).toBeLessThan(returning.blocks.indexOf('shortcuts'));
@@ -1074,12 +1081,14 @@ test.describe('Web khách: Trang chủ — chấm đỏ Ưu đãi, Cộng đồn
     await expect(categories).toBeVisible();
     await expect(page.getByTestId('member-card-loading')).toBeVisible();
     const firstHtml = (await categories.boundingBox())!.y;
+    const shelfHtml = await shelfTop(page);
     openJs();
     await expect(page.getByRole('region', { name: 'Việc cần làm' })).toBeVisible({ timeout: 20_000 });
     await expect(page.getByRole('region', { name: 'Mua lại' })).toBeVisible({ timeout: 15_000 });
     await expect(page.getByTestId('member-card-loading')).toHaveCount(0);
     const settled = (await categories.boundingBox())!.y;
     expect(Math.abs(settled - firstHtml), `Danh mục ${firstHtml}px (HTML đầu) → ${settled}px (sau đăng nhập)`).toBeLessThanOrEqual(2);
+    expect(Math.abs((await shelfTop(page)) - shelfHtml), 'kệ Bán chạy xê dịch sau đăng nhập').toBeLessThanOrEqual(2);
   });
 
   test('thẻ thành viên: lời chào dùng tên gọi (từ cuối); tên gọi một từ rất dài cắt "…" trên một dòng, thẻ cao bằng thẻ tên ngắn (≤ 2px), không tràn ngang', async ({ page, api }) => {

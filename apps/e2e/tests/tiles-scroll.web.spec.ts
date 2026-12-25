@@ -125,7 +125,7 @@ async function openHome(page: Page, api: MockApi, width = 375, promo: 'flash' | 
   await page.setViewportSize({ width, height: 812 });
   await page.goto('/');
   await refetchStale(page, api, 'GET', '/products');
-  const flash = page.getByRole('region', { name: 'Giờ vàng', exact: true });
+  const flash = page.getByRole('region', { name: 'Giá sốc', exact: true });
   await expect(promo === 'flash' ? flash : page.getByTestId('home-combos')).toBeVisible({ timeout: 15_000 });
   await expect(bestRail(page).locator('[data-ds="product-tile"]')).toHaveCount(BEST.length, { timeout: 15_000 });
   // Một ô khuyến mãi: có Giờ vàng thì không combo, có combo thì không Giờ vàng.
@@ -137,7 +137,7 @@ test.describe('Web 375px: thẻ và hàng cuộn của Trang chủ', () => {
     test(`Trang chủ có ${promo === 'flash' ? 'Giờ vàng' : 'Combo (không Giờ vàng, không banner)'} và Bán chạy: trang không tràn ngang (thanh điều hướng dưới không rơi khỏi màn)`, async ({ page, api }) => {
       mockHome(api, { promo });
       await openHome(page, api, 375, promo);
-      await shot(promo === 'flash' ? page.getByRole('region', { name: 'Giờ vàng', exact: true }) : page.getByTestId('home-combos'), `home-${promo}`);
+      await shot(promo === 'flash' ? page.getByRole('region', { name: 'Giá sốc', exact: true }) : page.getByTestId('home-combos'), `home-${promo}`);
       await shot(page, `home-top-${promo}`);
       const width = await page.evaluate(() => ({ doc: document.documentElement.scrollWidth, client: document.documentElement.clientWidth }));
       expect(width.doc, `tài liệu rộng ${width.doc}px, màn ${width.client}px`).toBeLessThanOrEqual(width.client);
@@ -147,7 +147,7 @@ test.describe('Web 375px: thẻ và hàng cuộn của Trang chủ', () => {
   test('thẻ Giờ vàng: tên một dòng dù tên dài có dấu, mọi thẻ cùng kệ cao bằng nhau', async ({ page, api }) => {
     mockHome(api);
     await openHome(page, api);
-    const rail = page.getByRole('region', { name: 'Giờ vàng, vuốt ngang để xem thêm', exact: true });
+    const rail = page.getByRole('region', { name: 'Giá sốc, vuốt ngang để xem thêm', exact: true });
     const tiles = await rail.evaluate((el) =>
       Array.from(el.querySelectorAll<HTMLElement>('[data-ds="product-tile"]')).map((t) => ({
         name: t.querySelector<HTMLElement>('.tubu-tile-link > span')!.getBoundingClientRect().height,

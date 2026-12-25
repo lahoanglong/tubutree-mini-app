@@ -116,6 +116,9 @@ const VISUAL_TOUR = process.env.VISUAL_DIR ? [] : [/visual-tour\./];
 // Chạy riêng một tệp: thêm `--project="<tên project>" --no-deps`, nếu không Playwright chạy cả hai project web khách trước.
 const FLASH_DB_SPEC = /pdp-flash-cls\.web\.spec\.ts/;
 const THUMBS_DB_SPEC = /lcp-priority-db\.web\.spec\.ts/;
+// - gieo thương hiệu, ảnh, Giờ vàng, vòng quay cho Trang chủ. Đứng SAU tệp LCP: API nhớ danh sách sản phẩm 10-30 giây, tệp này vừa trả ảnh xong mà ca LCP dựng lại `/`
+//   ngay thì nhận danh sách cũ không ảnh.
+const RAILS_DB_SPEC = /home-brand-rails-db\.web\.spec\.ts/;
 // W181: gieo ảnh/video/ảnh phân loại vào một sản phẩm (từ vị trí 20 của danh sách) để E2E thư viện media PDP bằng dữ liệu API thật; trả lại sau spec.
 const MEDIA_DB_SPEC = /w181-pdp-media-db\.web\.spec\.ts/;
 // Q-T67: vòng quay Giáng Sinh trên API thật; cần E2E_WHEEL_ON=1 (web-gate.sh bật cờ event_wheel.enabled trong DB tạm), ghi người dùng, đơn, quà vào DB tạm.
@@ -125,7 +128,7 @@ const ECO_SWAP_DB_SPEC = /eco-swap-pdp-db\.web\.spec\.ts/;
 // Chốt chặn đường doanh thu (khách vãng lai, đăng nhập, ba kiện Tubu/Chợ Deli/Hoa, mã giảm, quà vòng quay, huỷ đơn) trên API thật: tự gieo thế giới mẫu
 // và tự bật cờ qua PUT /admin/config nên chạy được ở job `db` của CI mà không cần cờ lúc khởi động; đổi cờ khu dùng chung nên đứng cuối chuỗi.
 const REVENUE_DB_SPEC = /revenue-guard-real-api\.web\.spec\.ts/;
-const DB_SPECS = [FLASH_DB_SPEC, THUMBS_DB_SPEC, MEDIA_DB_SPEC, WHEEL_DB_SPEC, ECO_SWAP_DB_SPEC, REVENUE_DB_SPEC];
+const DB_SPECS = [FLASH_DB_SPEC, THUMBS_DB_SPEC, RAILS_DB_SPEC, MEDIA_DB_SPEC, WHEEL_DB_SPEC, ECO_SWAP_DB_SPEC, REVENUE_DB_SPEC];
 // Soát khu Thực phẩm/Hoa với danh mục cỡ thật (793 món + 637 hoa): chỉ chạy khi web-gate dựng DB tạm cỡ thật (E2E_ZONES_ON=1 E2E_ZONES_BULK=1), không nằm trong lượt web thường.
 const ZONES_BULK_AUDIT = process.env.E2E_ZONES_BULK === '1' ? [] : [/zones-live-audit\.web\.spec\.ts/];
 // Bật cờ b2b.gifting_enabled giữa lượt nên không được chạy cùng spec khác: chỉ chạy riêng với E2E_B2B_ON=1.
@@ -185,11 +188,18 @@ const allProjects: NonNullable<PlaywrightTestConfig['projects']> = [
     dependencies: ['Web Customer Flash DB'],
   },
   {
-    // Sau project Ảnh gán tạm (không chồng nhau: spec này ghi ảnh/video của một sản phẩm vào DB tạm).
+    // Sau project Ảnh gán tạm: cùng ghi cột ảnh sản phẩm và cùng dựng lại Trang chủ nên không chạy chồng nhau.
+    name: 'Web Customer Rails DB',
+    use: { ...devices['Pixel 7'], baseURL: WEB_URL },
+    testMatch: RAILS_DB_SPEC,
+    dependencies: ['Web Customer Thumbs DB'],
+  },
+  {
+    // Sau project dải thương hiệu (không chồng nhau: spec này ghi ảnh/video của một sản phẩm vào DB tạm).
     name: 'Web Customer Media DB',
     use: { ...devices['Desktop Chrome'], baseURL: WEB_URL },
     testMatch: MEDIA_DB_SPEC,
-    dependencies: ['Web Customer Thumbs DB'],
+    dependencies: ['Web Customer Rails DB'],
   },
   {
     // Sau project media (không chồng nhau): spec này tạo khách, giỏ, đơn và đổi tồn trong DB tạm.

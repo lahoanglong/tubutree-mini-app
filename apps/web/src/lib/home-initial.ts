@@ -1,5 +1,6 @@
 import { HOME_COMBOS_LIMIT, fetchHomeCombos } from '@tubutree/app-core/api/bundle';
 import { fetchCampaigns } from '@tubutree/app-core/api/campaign';
+import { fetchActiveWheel } from '@tubutree/app-core/api/event-wheel';
 import { fetchUpcomingFlashSales } from '@tubutree/app-core/api/flash-sale';
 import { fetchActiveFlashSalesNoSync } from '@/lib/server-flash';
 import { fetchBrands, fetchCategories } from '@tubutree/app-core/api/catalog';
@@ -8,6 +9,7 @@ import { homeBestSellerQuery } from '@tubutree/app-core/queries/home';
 import { vnDateSeed } from '@tubutree/app-core/home-suggest';
 import type { HomeInitial } from '@/components/home/home-view';
 import { createServerHttp } from '@/lib/core-http-server';
+import { loadHomeBrandRails } from '@/lib/home-brands';
 
 /** Phần phụ của trang: lỗi thì bỏ phần đó, để HomeView tự tải lại phía trình duyệt (và hiện khối lỗi + Thử lại nếu vẫn lỗi). */
 const orUndefined = <T,>(p: Promise<T>): Promise<T | undefined> => p.catch(() => undefined);
@@ -31,6 +33,9 @@ export const CAMPAIGN_REVALIDATE_S = 60;
 /** Combo bật/tắt hay hết hạn theo giờ: bản dựng sẵn giữ ngắn như Giờ vàng, để combo đã tắt không nằm trong HTML (và không chiếm món của Bán chạy nhất) tới 5 phút. */
 export const COMBO_REVALIDATE_S = 60;
 
+/** Vòng quay mở và đóng theo lịch sự kiện: giữ ngắn để dòng dẫn tới vòng quay không còn trong HTML sau khi sự kiện đóng. */
+export const WHEEL_REVALIDATE_S = 60;
+
 /**
  * Dữ liệu công khai của Trang chủ cho trang ISR (bản thường và bản khôi phục phiên dùng chung). Mọi lệnh gọi chạy cùng một lượt.
  * Không tải trang 1 của lưới Gợi ý: HTML đầu không vẽ nó (lưới dựng khi gần khung nhìn và tự tải theo `suggestSeed`). Thương hiệu có tải: thanh chip dưới
@@ -41,10 +46,13 @@ export async function loadHomeInitial(): Promise<HomeInitial> {
   // Cùng hạt giống ngày VN mà khách dùng ở client (HomeView lấy lại từ đây ở lần vẽ đầu): lưới Gợi ý tải sau hydrate vẫn đúng thứ tự trong ngày.
   const suggestSeed = vnDateSeed(Date.now());
   const combosAt = Date.now();
-  const [best, cats, brands, publicConfig, flash, flashUpcoming, campaigns, combos] = await Promise.all([
+  const brandsAsked = orUndefined(fetchBrands(http));
+  const [best, cats, brands, brandRails, wheel, publicConfig, flash, flashUpcoming, campaigns, combos] = await Promise.all([
     settle(homeBestSellerQuery(http).queryFn()),
     settle(fetchCategories(http)),
-    orUndefined(fetchBrands(http)),
+    brandsAsked,
+    brandsAsked.then((rows) => loadHomeBrandRails(http, rows)),
+    orUndefined(fetchActiveWheel(createServerHttp({ revalidate: WHEEL_REVALIDATE_S }))),
     orUndefined(publicConfigQuery(http).queryFn()),
     orUndefined(fetchActiveFlashSalesNoSync(createServerHttp({ revalidate: FLASH_REVALIDATE_S }))),
     // Chỉ dùng số suất sắp mở (bản ẩn danh): đủ để HTML đầu biết hàng lối tắt có giữ lối vào Giờ vàng không. Danh sách và cờ nhắc của từng khách vẫn tải ở trình duyệt.
@@ -66,7 +74,7 @@ export async function loadHomeInitial(): Promise<HomeInitial> {
   const liveCampaigns = campaigns?.filter((c) => new Date(c.endAt).getTime() > Date.now());
   const liveCombos = combos?.filter((b) => new Date(b.endAt).getTime() > Date.now());
   return {
-    bestSellers, suggestSeed, categories, brands, publicConfig, flash: liveFlash, flashUpcomingCount: flashUpcoming?.length,
+    bestSellers, suggestSeed, categories, brands, brandRails, wheelOpen: Boolean(wheel?.slug), publicConfig, flash: liveFlash, flashUpcomingCount: flashUpcoming?.length,
     campaigns: liveCampaigns, combos: liveCombos, combosAt: liveCombos ? combosAt : undefined,
   };
 }

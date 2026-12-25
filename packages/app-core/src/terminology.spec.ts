@@ -158,6 +158,7 @@ const REASON = {
 } as const;
 
 const EXEMPT: Exemption[] = [
+  { file: 'apps/web/src/lib/home-text.ts', use: 'bỏ chữ giục mua', max: 1, reason: 'chủ cửa hàng đặt tên khối đầu Trang chủ web là "Giá sốc" ngày 24/12; khối chỉ hiện khi có suất Giờ vàng thật đang chạy' },
   { file: 'apps/web/src/lib/member-prices.ts', use: 'Mã giảm giá', max: 1, reason: REASON.MEMBER_LABEL },
   { file: 'packages/app-core/src/zone-subcategories.ts', use: 'Thương hiệu', max: 1, reason: 'từ khoá nhận diện sản phẩm: "nhãn" ở đây là quả nhãn (trái cây), không phải nhãn hiệu; khách không đọc chuỗi này' },
   { file: 'packages/app-core/src/commerce/chodeli-goods.fixture.ts', use: '… (một ký tự)', max: 1, reason: 'tên hàng thật ở ERP Chợ Deli ("Rau rừng (cóc, nhái, xị...)"), dữ liệu mẫu chỉ spec dùng; đổi chữ thì không còn đúng tên cần nhận loại' },

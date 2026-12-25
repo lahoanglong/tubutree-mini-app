@@ -5,6 +5,10 @@ export interface HubLayoutProps {
   hero?: ReactNode;
   /** Banner chiến dịch (chờ P11). Không có thì không vẽ khung và `aside` chiếm cả hàng. */
   banner?: ReactNode;
+  /** Dưới lg banner đứng TRÊN `aside` (lối vào vòng quay phải thấy ngay màn đầu); từ lg vị trí trong lưới không đổi. */
+  bannerFirst?: boolean;
+  /** Khối liền dưới banner (Danh mục): dưới lg đứng giữa banner và `aside` khi `bannerFirst`, từ lg trải 12 cột ở hàng thứ hai. */
+  belowBanner?: ReactNode;
   /** Thẻ thành viên hoặc quà khách mới, cùng Việc cần làm. */
   aside: ReactNode;
   /** Mọi khối còn lại của trang, trải hết 12 cột bên dưới. */
@@ -14,12 +18,17 @@ export interface HubLayoutProps {
 /**
  * Khung lưới của các trang "hub" (Trang chủ) trên máy tính: từ lg là lưới 12 cột, `banner` (hoặc `hero`) 8 cột bên trái và `aside` 4 cột bên phải cùng hàng (không có cả hai
  * thì `aside` cả 12 cột), `children` 12 cột bên dưới. Dưới lg mọi khung bọc là `display: contents`: không thêm khung nào, các khối xếp liền như ở Mini App 375px.
- * Thứ tự DOM là thứ tự của Mini (`aside` → `banner` → `children`) nên điện thoại không cần đổi thứ tự bằng CSS; từ lg banner được đặt vào cột đầu bằng vị trí lưới.
+ * Thứ tự DOM là thứ tự điện thoại (`aside` → `banner` → `children`; `bannerFirst` thì `banner` → `belowBanner` → `aside` → `children`) nên không cần đổi thứ tự bằng CSS; từ lg banner được đặt vào cột đầu bằng vị trí lưới.
  */
-export function HubLayout({ hero, banner, aside, children }: HubLayoutProps) {
+export function HubLayout({ hero, banner, bannerFirst = false, belowBanner, aside, children }: HubLayoutProps) {
   const present = (n: ReactNode) => n !== undefined && n !== null && n !== false;
   const hasBanner = present(banner);
   const hasHero = present(hero) && !hasBanner;
+  const bannerPart = hasBanner && (
+    <div data-hub-part="banner" className="contents lg:col-span-8 lg:col-start-1 lg:row-start-1 lg:block">
+      {banner}
+    </div>
+  );
   return (
     <div data-testid="hub-layout" className="contents lg:grid lg:grid-cols-12 lg:gap-6">
       {/* `hero` đứng đầu DOM nhưng ẩn dưới md nên điện thoại vẫn đúng thứ tự Mini (không có khối này); ở md–lg nó nằm trên `aside`, từ lg đứng cột đầu cùng hàng. */}
@@ -28,14 +37,16 @@ export function HubLayout({ hero, banner, aside, children }: HubLayoutProps) {
           {hero}
         </div>
       )}
+      {bannerFirst && bannerPart}
+      {present(belowBanner) && (
+        <div data-hub-part="below-banner" className="contents lg:col-span-12 lg:col-start-1 lg:row-start-2 lg:block">
+          {belowBanner}
+        </div>
+      )}
       <div data-hub-part="aside" className={hasBanner || hasHero ? 'contents lg:col-span-4 lg:col-start-9 lg:row-start-1 lg:block' : 'contents lg:col-span-12 lg:block'}>
         {aside}
       </div>
-      {hasBanner && (
-        <div data-hub-part="banner" className="contents lg:col-span-8 lg:col-start-1 lg:row-start-1 lg:block">
-          {banner}
-        </div>
-      )}
+      {!bannerFirst && bannerPart}
       <div data-hub-part="rest" className="contents lg:col-span-12 lg:block">
         {children}
       </div>

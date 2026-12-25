@@ -72,6 +72,12 @@ export interface FlashSaleProps {
   guardEndAts?: readonly string[];
   /** Cấu hình công khai dựng sẵn ở máy chủ: HTML đầu đã đúng dạng Giờ vàng hay Giờ Xanh, không đổi tiêu đề sau khi tải. */
   initialConfig?: PublicConfig;
+  /** Tên khối khi đứng đầu Trang chủ web; thiếu thì theo cấu hình (Giờ vàng hoặc Giờ Xanh). Có tên riêng thì tiêu đề và đồng hồ dùng tông khuyến mãi. */
+  heading?: string;
+  /** Số thẻ đầu tải ảnh ngay khi khối là khối ảnh đầu tiên của trang. */
+  priorityCount?: number;
+  /** Khối đứng đầu trang: bỏ dòng "suất kế", vì dòng này chỉ biết sau hydrate và chen vào là đẩy cả trang xuống. */
+  hideNextSlot?: boolean;
 }
 
 /**
@@ -82,14 +88,15 @@ export interface FlashSaleProps {
  * Khác Mini: kệ có trong HTML server (dữ liệu dựng sẵn) nên KHÔNG chờ suất sắp mở tải xong mới hiện, mà dòng "suất kế" vào sau; lần mở trước có dòng đó
  * thì chỗ của nó được giữ sẵn. Trước hydrate mọi suất coi là còn giờ (đúng như HTML máy chủ đã vẽ), sau hydrate mới tính theo giờ máy chủ thật.
  */
-export function FlashSale({ items, loading, error, onRetry, retrying = false, onExpire, guardEndAts, initialConfig }: FlashSaleProps) {
+export function FlashSale({ items, loading, error, onRetry, retrying = false, onExpire, guardEndAts, initialConfig, heading, priorityCount = 0, hideNextSlot = false }: FlashSaleProps) {
   const titleId = useId();
   const hydrated = useHydrated();
   // Chờ biết phiên xong rồi mới hỏi: hỏi sớm thì đi request lẻ dù khách đã đăng nhập. Không dùng `useAuthRestoring`: ở lượt hydrate đầu nó là `false`
   // (ảnh chụp phía server) cả với khách có cờ phiên, nên câu hỏi sớm vẫn lọt ra trước khi phiên khôi phục xong.
   const sessionReady = useAuthPhase() !== 'loading';
   const upcoming = useQuery({ ...flashUpcomingQuery(coreHttp), enabled: sessionReady, staleTime: 30_000 });
-  const look = flashBlockLook(usePublicConfig(initialConfig).flashGreenHourEnabled, 'home');
+  const byConfig = flashBlockLook(usePublicConfig(initialConfig).flashGreenHourEnabled, 'home');
+  const look = heading ? { ...flashBlockLook(false, 'home'), title: heading, quickAdd: byConfig.quickAdd } : byConfig;
 
   // `expiredTick` tính lại ngay khi suất đang đếm về 0 (Countdown.onEnd): đồng hồ chuyển sang suất kế tiếp thay vì biến mất, thẻ hết giờ rời kệ.
   const [expiredTick, setExpiredTick] = useState(0);
@@ -160,12 +167,14 @@ export function FlashSale({ items, loading, error, onRetry, retrying = false, on
               reserveVariation={live.some((it) => Boolean(variationLabel(it.variationName)))}
               shelf="flash"
               position={i + 1}
+              priority={i < priorityCount}
               greenHour={look.quickAdd}
+              soldTone={look.soldTone}
             />
           </RailCell>
         ))}
       </RailShell>
-      {slot ? (
+      {hideNextSlot ? null : slot ? (
         <NextSlotLine slot={slot} href={seeAll} />
       ) : !slotKnown && hadNextSlot ? (
         <div aria-hidden="true" style={{ height: FLASH_NEXT_SLOT_HEIGHT }} />
@@ -226,6 +235,7 @@ export function ActiveFlashCard({
   shelf,
   position,
   greenHour = false,
+  soldTone = greenHour ? 'green' : 'flash',
 }: {
   item: FlashSaleActiveItem;
   reserveVariation: boolean;
@@ -235,6 +245,7 @@ export function ActiveFlashCard({
   position?: number;
   /** Khối Giờ Xanh Ưu Đãi: thanh xanh và nút ＋ thêm nhanh trên ảnh khi nơi dựng cấp `ProductCardQuickAddContext`. */
   greenHour?: boolean;
+  soldTone?: 'flash' | 'green';
 }) {
   const hydrated = useHydrated();
   const quickAdd = useContext(ProductCardQuickAddContext);
@@ -263,7 +274,7 @@ export function ActiveFlashCard({
       footerHeight={SOLD_FOOTER_HEIGHT}
       footer={
         <div style={{ height: SOLD_FOOTER_HEIGHT, paddingTop: 4, boxSizing: 'border-box' }}>
-          <FlashSoldBar soldPct={soldPct} soldOut={item.quota > 0 && item.soldCount >= item.quota} left={item.stockLeft} tone={greenHour ? 'green' : 'flash'} />
+          <FlashSoldBar soldPct={soldPct} soldOut={item.quota > 0 && item.soldCount >= item.quota} left={item.stockLeft} tone={soldTone} />
         </div>
       }
     />
