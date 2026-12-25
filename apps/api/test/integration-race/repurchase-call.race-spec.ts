@@ -21,6 +21,8 @@ describe('Danh sách gọi mua lại (real Postgres)', () => {
   let dish: string;
   let brush: string;
   let staffId: string;
+  /** Slug gian hoa là duy nhất và spec khác cũng tạo: chỉ dọn khi chính file này tạo ra. */
+  let ownFlowerShopId: string | null = null;
 
   const ship = (phone: string) => ({ recipient: 'Chị Lan', phone, street: '1 Đường IT', ward: 'P', district: '', province: 'HN' });
   const guest = async (over: Record<string, unknown> = {}) => {
@@ -73,6 +75,7 @@ describe('Danh sách gọi mua lại (real Postgres)', () => {
     await prisma.address.deleteMany({ where: { userId: { in: userIds } } });
     await prisma.variation.deleteMany({ where: { productId: { in: productIds } } });
     await prisma.product.deleteMany({ where: { id: { in: productIds } } });
+    if (ownFlowerShopId) await prisma.storefront.delete({ where: { id: ownFlowerShopId } });
     await prisma.user.deleteMany({ where: { id: { in: userIds } } });
     await prisma.$disconnect();
   });
@@ -144,7 +147,11 @@ describe('Danh sách gọi mua lại (real Postgres)', () => {
   });
 
   it('đặt hoa hay đơn đã hoàn tiền sau đó không tính là mua lại; riêng đơn hoa thì không vào danh sách', async () => {
-    const shop = await prisma.storefront.upsert({ where: { slug: FLOWER_STOREFRONT_SLUG }, create: { type: 'BRAND', slug: FLOWER_STOREFRONT_SLUG, title: 'Hoa IT' }, update: {} });
+    let shop = await prisma.storefront.findUnique({ where: { slug: FLOWER_STOREFRONT_SLUG } });
+    if (!shop) {
+      shop = await prisma.storefront.create({ data: { type: 'BRAND', slug: FLOWER_STOREFRONT_SLUG, title: 'Hoa IT' } });
+      ownFlowerShopId = shop.id;
+    }
     const p = await prisma.product.create({ data: { brand: 'IT', slug: `it-call-${tag}-hoa`, name: `Hoa IT ${tag}`, description: 'IT', basePrice: 50_000, approvalStatus: 'APPROVED', storefrontId: shop.id } });
     productIds.push(p.id);
     const flower = (await prisma.variation.create({ data: { productId: p.id, sku: `IT-CALL-${tag}-hoa`, name: 'Bó', attributes: {}, retailPrice: 50_000, stock: 10 } })).id;
