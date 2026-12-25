@@ -1,10 +1,11 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { lazy } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { RouteShell, SilentBoundary } from './route-shell';
 import { vi as copy } from '../i18n/vi';
+import { getNetActivity, resetNetActivity } from '../services/net-activity';
 
 vi.mock('zmp-ui', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
@@ -73,6 +74,38 @@ describe('RouteShell (R-84, R-79)', () => {
       expect(reload).toHaveBeenCalledTimes(1);
       vi.unstubAllGlobals();
     });
+  });
+
+  it('mã màn chờ mãi không về: sau 15 giây có câu tải chậm kèm Thử lại; khung chờ tính là việc đang chờ mạng', () => {
+    vi.useFakeTimers();
+    try {
+      resetNetActivity();
+      const Never = lazy(() => new Promise<{ default: () => JSX.Element }>(() => undefined));
+      const view = wrap(<RouteShell><Never /></RouteShell>);
+      act(() => void vi.advanceTimersByTime(200));
+      expect(getNetActivity().busy).toBe(true);
+      expect(screen.queryByRole('button', { name: copy.common.retry })).toBeNull();
+      act(() => void vi.advanceTimersByTime(15_000));
+      expect(screen.getByText(copy.errors.loadTimeout)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: copy.common.retry })).toBeInTheDocument();
+      view.unmount();
+      expect(getNetActivity().busy).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('không tải được mã màn vì mất mạng: nói mất mạng, Thử lại không nạp lại app ra màn trắng', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    const reload = vi.fn();
+    vi.stubGlobal('location', { ...window.location, reload });
+    const Broken = lazy(() => Promise.reject(new TypeError('Failed to fetch dynamically imported module: https://x/assets/cart.js')));
+    wrap(<RouteShell><Broken /></RouteShell>);
+    expect(await screen.findByText(copy.errors.offline)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: copy.common.retry }));
+    expect(reload).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
   });
 
   it('lỗi tải file CSS của màn (Vite: Unable to preload CSS) cũng tải lại app', () => {

@@ -1292,7 +1292,7 @@ export default function ProductDetailPage() {
         icon={MessageCircle}
         onPress={() => {
           haptic('light');
-          void loginWithNotice();
+          return loginWithNotice();
         }}
         style={{ minWidth: 0 }}
       >

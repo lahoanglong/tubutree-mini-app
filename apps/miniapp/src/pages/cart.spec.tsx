@@ -138,6 +138,18 @@ describe('CartPage — SP đã ngừng bán (C-007)', () => {
     await waitFor(() => expect(screen.queryByText('1 sản phẩm đã ngừng bán')).toBeNull());
   });
 
+  it('mạng chậm lúc gỡ dòng ngừng bán: nút Xoá báo đang chạy tới khi máy chủ trả lời', async () => {
+    let done!: (v: unknown) => void;
+    mocks.getCart.mockResolvedValue(summary({ unavailableItems: [GONE] }));
+    mocks.removeCartItem.mockReturnValue(new Promise((r) => { done = r; }));
+    renderPage();
+    const btn = await screen.findByRole('button', { name: 'Xoá' });
+    fireEvent.click(btn);
+    await waitFor(() => expect(btn).toHaveAttribute('aria-busy', 'true'));
+    done(summary({ unavailableItems: [] }));
+    await waitFor(() => expect(screen.queryByText('1 sản phẩm đã ngừng bán')).toBeNull());
+  });
+
   it('giỏ chỉ còn dòng ngừng bán → vẫn báo, cùng màn giỏ trống', async () => {
     mocks.getCart.mockResolvedValue(summary({ items: [], subtotal: 0, itemCount: 0, unavailableItems: [GONE] }));
     renderPage();

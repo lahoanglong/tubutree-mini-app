@@ -1,6 +1,8 @@
 import { useRef, useState } from 'react';
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { useSnackbar } from 'zmp-ui';
 import { Heart } from 'lucide-react';
+import { getErrorMessage, isHttpError } from '../services/api';
 import { getWishlistIds, addWishlist, removeWishlist } from '../services/wishlist-api';
 import { useAuthStore } from '../store/auth';
 import { useLoginWithNotice } from '../hooks/use-login-notice';
@@ -12,14 +14,16 @@ const IDS_KEY = ['wishlist-ids'];
 const tails = new Map<string, Promise<void>>();
 let inFlight = 0;
 
-function sendToggle(qc: QueryClient, productId: string, want: boolean) {
+function sendToggle(qc: QueryClient, productId: string, want: boolean, onFail: (e: unknown) => void) {
   inFlight += 1;
   const tail: Promise<void> = (tails.get(productId) ?? Promise.resolve())
     .then(async () => {
       try {
         await (want ? addWishlist(productId) : removeWishlist(productId));
-      } catch {
+      } catch (e) {
         // Không hoàn tác từng bước: hết lệnh chờ thì tải lại từ máy chủ, tim về đúng trạng thái thật.
+        // 409 = đã thích từ trước, đúng ý khách.
+        if (!isHttpError(e) || e.response?.status !== 409) onFail(e);
       }
     })
     .then(() => {
@@ -56,6 +60,7 @@ export function WishlistHeart({
 }) {
   const status = useAuthStore((s) => s.status);
   const login = useLoginWithNotice();
+  const { openSnackbar } = useSnackbar();
   const qc = useQueryClient();
   const authed = status === 'authenticated';
 
@@ -79,7 +84,7 @@ export function WishlistHeart({
     setPopping(want);
     if (want) onLike?.();
     qc.setQueryData<string[]>(IDS_KEY, want ? [...current, productId] : current.filter((id) => id !== productId));
-    sendToggle(qc, productId, want);
+    sendToggle(qc, productId, want, (e) => openSnackbar({ text: getErrorMessage(e), type: 'error' }));
   };
 
   const handle = (e: React.MouseEvent) => {

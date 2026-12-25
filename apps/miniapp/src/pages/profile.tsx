@@ -196,7 +196,7 @@ export default function ProfilePage() {
                   heading="Đã đăng xuất"
                   body={blocked ?? 'Đăng nhập để xem điểm, đơn hàng và ưu đãi của bạn.'}
                   ctaLabel="Đăng nhập ngay"
-                  onCta={() => void useAuthStore.getState().login()}
+                  onCta={() => useAuthStore.getState().login()}
                 />
               }
             />

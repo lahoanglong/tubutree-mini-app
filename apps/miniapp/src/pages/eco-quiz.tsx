@@ -71,7 +71,7 @@ export default function EcoQuizPage() {
   let result = null;
   if (on && done) {
     if (q.isLoading) result = <Skeleton height={168} radius="var(--radius-card)" />;
-    else if (q.isError && !q.data) result = <ErrorState variant="inline" message={ecoQuizCopy('error')} onRetry={() => void q.refetch()} />;
+    else if (q.isError && !q.data) result = <ErrorState variant="inline" message={ecoQuizCopy('error')} onRetry={() => q.refetch()} />;
     else if (!view) result = <EmptyState variant="inline" art="basket" heading={ecoQuizCopy('empty')} ctaLabel={ecoQuizCopy('browse')} onCta={browse} />;
     else
       result = (

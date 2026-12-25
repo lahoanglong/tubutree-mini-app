@@ -30,6 +30,7 @@ export const vi = {
     network: 'Chưa kết nối được tới Tubu Tree. Kiểm tra mạng rồi thử lại nhé.',
     timeout: 'Mạng chậm, chưa rõ đã xong chưa. Bạn kiểm tra lại nhé.',
     loadTimeout: 'Tải chậm quá, thử lại nhé.',
+    slow: 'Mạng chậm, vẫn đang tải…',
     server: 'Máy chủ đang bận, thử lại nhé.',
     generic: 'Có chút trục trặc, thử lại nhé',
     sessionExpired: 'Phiên đăng nhập đã hết hạn. Bạn đăng nhập lại rồi thử lại nhé.',

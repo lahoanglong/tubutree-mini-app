@@ -19,7 +19,7 @@ const COLUMN = { display: 'flex', flexDirection: 'column' } as const;
 /** Nút đăng nhập của màn xem trước dành cho khách. */
 export function GuestLoginButton() {
   const login = useAuthStore((s) => s.login);
-  return <Button fullWidth onPress={() => void login()}>{guestPreviewCopy.loginCta}</Button>;
+  return <Button fullWidth onPress={() => login()}>{guestPreviewCopy.loginCta}</Button>;
 }
 
 /** Dòng dẫn của màn xem trước dành cho khách; tài khoản bị khoá thì nói lời máy chủ thay cho lời mời đăng nhập. */

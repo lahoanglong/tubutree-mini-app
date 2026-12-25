@@ -461,7 +461,7 @@ export function HomePickupFeeQrCard({ requestId, onPaid }: { requestId: string; 
           <Text variant="caption" tone="danger" as="div">
             {d.qrError}
           </Text>
-          <Button variant="secondary" onPress={() => void qrQ.refetch()}>
+          <Button variant="secondary" onPress={() => qrQ.refetch()}>
             {copy.retry}
           </Button>
         </>

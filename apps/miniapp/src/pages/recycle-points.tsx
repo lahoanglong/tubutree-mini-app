@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
-import { Page, useLocation, useNavigate } from 'zmp-ui';
+import { Page, useLocation, useNavigate, useSnackbar } from 'zmp-ui';
 import { useQuery } from '@tanstack/react-query';
 import { MapPin } from 'lucide-react';
 import type { WasteMethod, WastePointDTO } from '@tubutree/shared-types';
 import { WASTE_QUERY_KEYS, getNearbyWastePoints, getWasteMe, getWastePoints } from '../services/waste-api';
 import { getZaloAccessToken, requestZaloLocation } from '../services/zmp-bridge';
 import { trackRecycleStep } from '../services/recycle-funnel';
-import { getLoadErrorMessage } from '../services/api';
+import { getErrorMessage, getLoadErrorMessage } from '../services/api';
+import { isHttpError } from '../services/http';
 import { useAuthPhase } from '../hooks/use-auth-phase';
 import { usePublicConfig } from '../hooks/use-public-config';
 import { SessionUnavailable } from '../components/ui/auth-gate';
@@ -48,6 +49,7 @@ export default function RecyclePointsPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const phase = useAuthPhase();
+  const { openSnackbar } = useSnackbar();
   const cfg = usePublicConfig();
   const nav = location.state as WastePointsNavState | null;
 
@@ -104,8 +106,10 @@ export default function RecyclePointsPage() {
         setNearby(r);
         setTab(NEAR_TAB);
       }
-    } catch {
-      // Location only adds a group; a failure shows nothing (spec 4.4, 14.8, 16.1).
+    } catch (e) {
+      // Location only adds a group, so a bridge failure shows nothing (spec 4.4, 14.8, 16.1). A failed request is different:
+      // the customer already allowed the location and is waiting for the list.
+      if (isHttpError(e)) openSnackbar({ text: getErrorMessage(e), type: 'error' });
     } finally {
       locationBusy.current = false;
       setLocating(false);

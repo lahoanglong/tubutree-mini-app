@@ -69,6 +69,8 @@ export function createQueryClient(): QueryClient {
         // retry thêm chỉ làm tăng churn. Chỉ retry 1 lần cho lỗi mạng/5xx, và không retry khi máy đang offline.
         retry: (failureCount, error) => {
           if (isOffline()) return false;
+          // Hết hạn chờ 15 giây rồi: thử ngầm lần nữa là khách nhìn khung chờ nửa phút mới thấy nút Thử lại.
+          if (isHttpError(error) && error.code === 'ECONNABORTED') return false;
           const status = isHttpError(error) ? error.response?.status : undefined;
           if (status && status >= 400 && status < 500) return false;
           return failureCount < 1;

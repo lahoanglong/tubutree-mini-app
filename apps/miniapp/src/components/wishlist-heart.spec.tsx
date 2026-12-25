@@ -15,6 +15,7 @@ vi.mock('../utils/haptic', () => ({ haptic: vi.fn() }));
 vi.mock('../services/wishlist-api', () => api);
 
 import { WishlistHeart } from './wishlist-heart';
+import { HttpError } from '../services/http';
 
 beforeEach(() => {
   auth.status = 'anonymous';
@@ -159,6 +160,21 @@ describe('WishlistHeart — chạm nhanh nhiều lần (R4-BUYER-8)', () => {
 
     await waitFor(() => expect(heart()).toHaveAttribute('aria-pressed', 'false'));
     expect(server).toEqual([]);
+    expect(snack.openSnackbar).toHaveBeenCalledTimes(1);
+    expect(snack.openSnackbar.mock.calls[0]![0]).toMatchObject({ type: 'error' });
+  });
+
+  it('máy chủ nói đã thích từ trước (409): đúng ý khách rồi, không báo lỗi', async () => {
+    setup([]);
+    await screen.findByRole('button', { name: 'Thêm yêu thích' });
+    api.addWishlist.mockImplementationOnce(async () => {
+      server.push('p1');
+      throw new HttpError('x', 'ERR_BAD_REQUEST', { status: 409 });
+    });
+    fireEvent.click(heart());
+    await waitFor(() => expect(api.getWishlistIds).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(heart()).toHaveAttribute('aria-pressed', 'true'));
+    expect(snack.openSnackbar).not.toHaveBeenCalled();
   });
 
   it('chạm một lần vẫn như cũ: đúng một lệnh, rồi làm mới danh sách yêu thích', async () => {

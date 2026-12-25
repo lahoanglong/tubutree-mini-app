@@ -485,6 +485,22 @@ describe('HomeQuizCard: quà Giọt nước', () => {
     expect(mocks.login).not.toHaveBeenCalled();
   });
 
+  it('gửi lại quà lúc mạng chậm: nút Thử lại ở nguyên chỗ và báo đang chạy tới khi máy chủ trả lời', async () => {
+    let fail!: (e: Error) => void;
+    mocks.submit.mockRejectedValueOnce(new Error('mạng')).mockReturnValueOnce(new Promise((_, reject) => { fail = reject; }));
+    renderCard();
+    await answerAll();
+    await screen.findByText(fillCopy('homeQuiz.result.error'));
+    const btn = sheet().getByRole('button', { name: 'Thử lại' });
+    fireEvent.click(btn);
+    await waitFor(() => expect(btn).toHaveAttribute('aria-busy', 'true'));
+    expect(btn).toBeInTheDocument();
+    fail(new Error('mạng'));
+    await waitFor(() => expect(btn).not.toHaveAttribute('aria-busy'));
+    expect(screen.getByText(fillCopy('homeQuiz.result.error'))).toBeInTheDocument();
+    expect(mocks.submit).toHaveBeenCalledTimes(2);
+  });
+
   it('lưu quà lỗi: báo lỗi, vẫn thấy gợi ý sản phẩm, Thử lại gửi lại và hiện quà', async () => {
     mocks.submit.mockRejectedValueOnce(new Error('mạng'));
     renderCard();

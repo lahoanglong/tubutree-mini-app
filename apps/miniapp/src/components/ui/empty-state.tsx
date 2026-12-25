@@ -1,11 +1,11 @@
-import { useRef } from 'react';
 import { Button as ZmpButton } from 'zmp-ui';
 import { TriangleAlert, type LucideIcon } from 'lucide-react';
 import { GO_HOME_LABEL } from '@tubutree/app-core/client-copy';
 import { vi } from '../../i18n/vi';
 import { SupportHotline } from '../support-hotline';
-import { Button } from './button';
+import { Button, isThenable } from './button';
 import { Heading, Text } from './text';
+import { usePressWait } from './use-press-wait';
 
 /**
  * Empty state theo spec §7.7: illustration + heading + body + CTA.
@@ -141,20 +141,18 @@ export function ErrorState({
   retrying?: boolean;
 }) {
   const inline = variant === 'inline';
-  const pressing = useRef(false);
+  const { waiting, locked, hold } = usePressWait();
+  const busy = retrying || waiting;
   const press = () => {
     if (onHome) {
       onHome();
       return;
     }
-    if (pressing.current) return;
+    if (locked()) return;
     const result = onRetry();
-    if (result && typeof (result as PromiseLike<unknown>).then === 'function') {
-      pressing.current = true;
-      const release = () => {
-        pressing.current = false;
-      };
-      void Promise.resolve(result).then(release, release);
+    if (isThenable(result)) {
+      const release = hold();
+      result.then(release, release);
     }
   };
   return (
@@ -190,9 +188,9 @@ export function ErrorState({
       </Text>
       <ZmpButton
         variant="secondary"
-        loading={retrying}
-        aria-busy={retrying || undefined}
-        onClick={retrying ? undefined : press}
+        loading={busy}
+        aria-busy={busy || undefined}
+        onClick={busy ? undefined : press}
         style={{
           minHeight: 44,
           color: 'var(--color-action-secondary-fg)',

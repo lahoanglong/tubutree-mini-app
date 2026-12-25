@@ -168,6 +168,14 @@ describe('/recycle/points (§4.4)', () => {
     expect(screen.queryByText('Gần nhất')).toBeNull();
     expect(mocks.openSnackbar).not.toHaveBeenCalled();
   });
+  it('cho vị trí rồi mà mất mạng: nói lỗi, không im lặng', async () => {
+    mocks.requestZaloLocation.mockResolvedValue({ token: 'loc' });
+    mocks.getZaloAccessToken.mockResolvedValue({ accessToken: 'acc', code: 'c' });
+    mocks.getNearbyWastePoints.mockRejectedValue(new HttpError('Có vẻ mất mạng', 'ERR_NETWORK'));
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Dùng vị trí của tôi' }));
+    await waitFor(() => expect(mocks.openSnackbar).toHaveBeenCalledWith({ text: 'Có vẻ mất mạng', type: 'error' }));
+  });
   it('thiếu ZALO_APP_SECRET: máy chủ trả danh sách không có khoảng cách → không có nhóm Gần tôi', async () => {
     mocks.requestZaloLocation.mockResolvedValue({ token: 'loc' });
     mocks.getZaloAccessToken.mockResolvedValue({ accessToken: 'acc', code: 'c' });

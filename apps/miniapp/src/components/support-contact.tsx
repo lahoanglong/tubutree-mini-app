@@ -79,23 +79,23 @@ export function SupportContact({ orderCode }: { orderCode?: string }) {
         <Button
           variant="ghost"
           icon={MessageSquare}
-          onPress={() => void once(openingOaRef, () => openOAChat(orderCode ? fillCopy('support.orderContext', { code: orderCode }) : undefined))}
+          onPress={() => once(openingOaRef, () => openOAChat(orderCode ? fillCopy('support.orderContext', { code: orderCode }) : undefined))}
         >
           {fillCopy('support.oa')}
         </Button>
       )}
       {chatOn && phase === 'guest' && (
-        <Button variant="ghost" icon={MessageCircle} onPress={() => void once(loggingInRef, login)}>
+        <Button variant="ghost" icon={MessageCircle} onPress={() => once(loggingInRef, login)}>
           {fillCopy('support.chatLogin')}
         </Button>
       )}
       {hotline && (
-        <Button variant="ghost" icon={Phone} style={{ fontVariantNumeric: 'tabular-nums' }} onPress={() => void once(callingRef, () => callPhone(hotline))}>
+        <Button variant="ghost" icon={Phone} style={{ fontVariantNumeric: 'tabular-nums' }} onPress={() => once(callingRef, () => callPhone(hotline))}>
           {fillCopy('support.hotline', { phone: formatPhoneDisplay(hotline) })}
         </Button>
       )}
       {email && (
-        <Button variant="ghost" icon={Copy} onPress={() => void once(copyingRef, () => copyEmail(email))}>
+        <Button variant="ghost" icon={Copy} onPress={() => once(copyingRef, () => copyEmail(email))}>
           {email}
         </Button>
       )}

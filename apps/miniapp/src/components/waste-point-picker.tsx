@@ -210,7 +210,7 @@ export function WastePointPicker({ points, value, onChange, items, selectedItemI
                   icon={Copy}
                   onPress={() => {
                     haptic('light');
-                    void copyText(pointAddress(p)).then((ok) => setCopiedId(ok ? p.id : null));
+                    return copyText(pointAddress(p)).then((ok) => setCopiedId(ok ? p.id : null));
                   }}
                 >
                   {copiedId === p.id ? 'Đã chép địa chỉ' : 'Chép địa chỉ'}

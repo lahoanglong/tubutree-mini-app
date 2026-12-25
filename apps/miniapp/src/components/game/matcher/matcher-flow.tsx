@@ -378,7 +378,7 @@ export default function MatcherFlow() {
         id={loadFailure ? 'matcher-load-error' : 'matcher-result-error'}
         text={matcherCopy(loadFailure ? 'error.load' : FAILURE_TEXT[view.kind === 'failed' ? view.reason : 'network'])}
       >
-        <Button fullWidth size="lg" onPress={loadFailure ? () => void contentQ.refetch() : retry}>
+        <Button fullWidth size="lg" onPress={loadFailure ? () => contentQ.refetch() : retry}>
           {matcherCopy('error.retry')}
         </Button>
       </Panel>
