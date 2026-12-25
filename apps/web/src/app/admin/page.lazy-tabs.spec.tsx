@@ -266,15 +266,20 @@ describe('admin/page — tab tải lười (F5)', () => {
     const item = (label: string) => [...host.querySelectorAll<HTMLButtonElement>('nav[aria-label="Mục quản trị"] button')].find((b) => b.textContent?.trim() === label)!;
     // Mỗi bản giả chỉ ghi tên một lần cho cả tệp: ca đứng trước không được mở hai tab này, nếu không ca này đỏ vì lý do khác.
     loaded.length = 0;
+    // `import()` của cả khối có thể quá 50 ms khi máy CI bận: chờ đủ số tab, rồi thêm 50 ms để tab nạp thừa cũng kịp lộ ra.
+    const settle = async (count: number) => {
+      for (let i = 0; i < 80 && loaded.length < count; i++) await new Promise((r) => setTimeout(r, 50));
+      await new Promise((r) => setTimeout(r, 50));
+    };
     await act(async () => {
       item('Mã giảm giá').dispatchEvent(new MouseEvent('pointerover', { bubbles: true }));
-      await new Promise((r) => setTimeout(r, 50));
+      await settle(3);
     });
     // Tải trước theo khối: rê vào Mã giảm giá thì nạp cả khối Khuyến mãi, không nạp khối khác.
     expect([...loaded].sort()).toEqual(['brands-tab', 'coupons-tab', 'flash-sales-tab']);
     await act(async () => {
       item('Đơn hàng').focus();
-      await new Promise((r) => setTimeout(r, 50));
+      await settle(6);
     });
     expect([...loaded].sort()).toEqual(['brands-tab', 'coupons-tab', 'dashboard-tab', 'flash-sales-tab', 'orders-tab', 'returns-tab']);
     expect(host.querySelector('[data-tab]')).toBeNull();
