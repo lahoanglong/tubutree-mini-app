@@ -127,6 +127,35 @@ describe('OpsHealthTab — Tốc độ trên máy khách', () => {
     expect(smallTouchTargets(card as HTMLElement).filter((x) => !x.includes('min-h-[44px]'))).toEqual([]);
   });
 
+  it('số lượt khoá quá 2 giây theo trang, kèm số lượt đã đăng nhập; API cũ không có phần này thì không vỡ', async () => {
+    const withFreezes = (freezes: unknown[]) => {
+      const api = mockFetch({
+        '/admin/ops/health': { body: HEALTH },
+        '/admin/partner-b2c/failed-orders': { body: { orders: [] } },
+        '/admin/perf/vitals': { body: { ...SUMMARY(7), rows: [...SUMMARY(7).rows, row({ name: 'BLOCK', p75: 180 })], freezes } },
+      });
+      vi.stubGlobal('fetch', vi.fn(api.fn));
+      const r = render(<OpsHealthTab />);
+      mounted.push(r);
+      return r.container;
+    };
+    const c = withFreezes([
+      { route: '/', samples: 120, frozen: 4, frozenSignedIn: 3, worstMs: 26_800 },
+      { route: '/san-pham/:slug', samples: 40, frozen: 1, frozenSignedIn: 0, worstMs: 2_400 },
+    ]);
+    await flush();
+    const items = [...c.querySelectorAll('ul[aria-label="Trang bị khoá quá 2 giây"] li')].map((li) => li.textContent);
+    expect(items).toEqual(['/ · 4 trên 120 lượt · 3 lượt đã đăng nhập · lâu nhất 26,8 s', '/san-pham/:slug · 1 trên 40 lượt · 0 lượt đã đăng nhập · lâu nhất 2,4 s']);
+    expect([...c.querySelectorAll('thead th')].map((th) => th.textContent)).toContain('Khoá dài nhất');
+
+    const none = withFreezes([]);
+    await flush();
+    expect(none.textContent).toContain('Không có lượt nào bị khoá quá 2 giây trong 7 ngày qua.');
+
+    const { c: old } = await mount();
+    expect(old.textContent).not.toContain('bị khoá quá 2 giây');
+  });
+
   it('đổi sang 28 ngày gọi lại API với days=28', async () => {
     const { c, api } = await mount();
     expect(api.calls.some((x) => x.url.includes('/admin/perf/vitals?days=7'))).toBe(true);

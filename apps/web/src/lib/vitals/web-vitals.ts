@@ -2,6 +2,8 @@
 
 import { vitalRating, vitalViewport, VITAL_NAV_TYPES, VITAL_NET_TYPES, type VitalName } from '@tubutree/shared-types';
 import { BEACON_URL, routeTemplate, trackingDisabled } from '@/lib/analytics';
+import { hasSessionMarker } from '@/lib/client-api';
+import { watchMainThread, type MainThreadWatch } from './main-thread-block';
 
 /** Phần `web-vitals` (bản Next gói sẵn ở `next/dist/compiled/web-vitals`) mà bộ thu dùng. */
 export interface VitalMetric {
@@ -25,8 +27,8 @@ export function netType(nav: Navigator | undefined): string {
   return t && (VITAL_NET_TYPES as readonly string[]).includes(t) ? t : 'unknown';
 }
 
-/** Một sự kiện `web_vital`: không mã ẩn danh, không mã phiên, không nguồn vào; chỉ số đo, mẫu route của trang mở đầu và nhóm khung nhìn. */
-export function vitalEvent(m: VitalMetric, ctx: { route: string; vp: string; et: string }, id: string, at: string) {
+/** Một sự kiện `web_vital`: không mã ẩn danh, không mã phiên, không nguồn vào; chỉ số đo, mẫu route của trang mở đầu, nhóm khung nhìn và khách đã đăng nhập hay chưa. */
+export function vitalEvent(m: VitalMetric, ctx: { route: string; vp: string; et: string; auth: boolean }, id: string, at: string) {
   const name = m.name as VitalName;
   const value = name === 'CLS' ? Math.round(m.value * 10_000) / 10_000 : Math.round(m.value);
   const nav = m.navigationType && (VITAL_NAV_TYPES as readonly string[]).includes(m.navigationType) ? { nav: m.navigationType } : {};
@@ -35,7 +37,7 @@ export function vitalEvent(m: VitalMetric, ctx: { route: string; vp: string; et:
     eventName: 'web_vital' as const,
     occurredAt: at,
     platform: 'web' as const,
-    props: { name, value, rating: vitalRating(name, value), route: ctx.route, vp: ctx.vp, et: ctx.et, ...nav },
+    props: { name, value, rating: vitalRating(name, value), route: ctx.route, vp: ctx.vp, et: ctx.et, auth: ctx.auth, ...nav },
   };
 }
 
@@ -49,23 +51,29 @@ let started = false;
 /**
  * Đo LCP, CLS, INP, FCP, TTFB của lượt xem trang này và gửi MỘT gói (sendBeacon, lùi về fetch keepalive) lần đầu trang bị ẩn hay đóng. Số đo
  * thuộc trang mở đầu (chuyển trang trong app không phải lượt xem mới với trình duyệt). Lấy mẫu một lần mỗi lượt tải; DNT và trang xem trước
- * không đo. Thư viện đo chỉ được tải khi lượt này được chọn.
+ * không đo. Thư viện đo chỉ được tải khi lượt này được chọn. Gói luôn kèm lần khoá luồng chính dài nhất (`BLOCK`); khách thoát khi chưa có số đo
+ * nào khác thì chỉ gửi nếu máy đã khoá quá 2 giây, vì trang đứng là lúc thư viện đo cũng không tải nổi.
  */
 export function startWebVitals(
   samplePct: number,
-  opts: { rand?: () => number; load?: () => Promise<WebVitalsLib> } = {},
+  opts: { rand?: () => number; load?: () => Promise<WebVitalsLib>; watch?: () => MainThreadWatch } = {},
 ): void {
   if (started || typeof window === 'undefined') return;
   started = true;
   if (trackingDisabled() || !((opts.rand ?? Math.random)() * 100 < samplePct)) return;
-  const ctx = { route: routeTemplate(window.location.pathname), vp: vitalViewport(window.innerWidth), et: netType(navigator) };
+  const ctx = { route: routeTemplate(window.location.pathname), vp: vitalViewport(window.innerWidth), et: netType(navigator), auth: hasSessionMarker() };
   const latest = new Map<string, VitalMetric>();
+  // Trước trình nghe ẩn trang bên dưới, để lần khoá đang diễn ra được chốt trước khi gửi.
+  const block = (opts.watch ?? watchMainThread)();
   let sent = false;
   const send = () => {
-    if (sent || latest.size === 0) return;
-    sent = true;
+    if (sent) return;
     const at = new Date().toISOString();
-    const events = Array.from(latest.values(), (m) => vitalEvent(m, ctx, newId(), at));
+    const blockEvent = vitalEvent({ name: 'BLOCK', value: block.longest() }, ctx, newId(), at);
+    if (latest.size === 0 && blockEvent.props.rating !== 'poor') return;
+    sent = true;
+    block.stop();
+    const events = [...Array.from(latest.values(), (m) => vitalEvent(m, ctx, newId(), at)), blockEvent];
     const body = new URLSearchParams({ payload: JSON.stringify({ events }) });
     try {
       if (navigator.sendBeacon?.(BEACON_URL, body)) return;
@@ -77,6 +85,12 @@ export function startWebVitals(
   const add = (m: VitalMetric) => {
     if (!sent && NAMES.includes(m.name) && Number.isFinite(m.value)) latest.set(m.name, m);
   };
+  const onHide = () => document.visibilityState === 'hidden' && send();
+  const listen = () => {
+    document.addEventListener('visibilitychange', onHide, true);
+    window.addEventListener('pagehide', send, true);
+  };
+  listen();
   const load =
     opts.load ??
     (() => import('next/dist/compiled/web-vitals').then((m) => ((m as Partial<WebVitalsLib>).onLCP ? m : (m as unknown as { default: WebVitalsLib }).default) as WebVitalsLib));
@@ -87,8 +101,10 @@ export function startWebVitals(
       for (const on of [lib.onLCP, lib.onCLS, lib.onINP]) on(add, { reportAllChanges: true });
       lib.onFCP(add);
       lib.onTTFB(add);
-      document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && send(), true);
-      window.addEventListener('pagehide', send, true);
+      // Gắn lại để đứng SAU trình nghe của thư viện: lúc ẩn trang nó chốt INP trước, rồi gói mới đi.
+      document.removeEventListener('visibilitychange', onHide, true);
+      window.removeEventListener('pagehide', send, true);
+      listen();
     })
     .catch(() => undefined);
 }

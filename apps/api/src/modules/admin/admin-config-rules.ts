@@ -59,6 +59,7 @@ import { HOME_PERSONAL_FEED_ENABLED_KEY } from '../catalog/viewed-picks';
 import { EVENT_WHEEL_ENTRY_KEY } from '../event-wheel/event-wheel.rules';
 import { ZALO_LINK_PUBLIC_KEY, ZALO_LINK_TESTER_ID, ZALO_LINK_TESTER_IDS_KEY, ZALO_LINK_TESTER_IDS_MAX } from '../system-config/zalo-link-public';
 import { CONFIG_CROSS_INVALIDATE_KEY } from '../system-config/config-invalidation-bus';
+import { PAGE_FREEZE_ALERT_ENABLED_KEY } from '../analytics/vitals/page-freeze';
 import {
   CAMPAIGN_ALERT_ENABLED_KEY,
   CAMPAIGN_ALERT_ORDER_DROP_PCT_KEY,
@@ -486,6 +487,7 @@ const RULES: Record<string, (key: string, v: unknown) => void> = {
   'ops.server_error_store': (k, v) => {
     if (v !== 'memory' && v !== 'redis') throw fail(k, 'phải là "memory" hoặc "redis".');
   },
+  [PAGE_FREEZE_ALERT_ENABLED_KEY]: assertBoolean,
   [CAMPAIGN_ALERT_ENABLED_KEY]: assertBoolean,
   [CAMPAIGN_ALERT_PAY_FAIL_PCT_KEY]: (k, v) => assertIntInRange(k, v, 1, 100, '% đơn cổng thanh toán lỗi'),
   [CAMPAIGN_ALERT_PAY_MIN_SAMPLE_KEY]: (k, v) => assertIntInRange(k, v, 1, 10_000, 'đơn'),

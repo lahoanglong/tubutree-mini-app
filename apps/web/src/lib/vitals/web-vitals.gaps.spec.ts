@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('@/lib/client-api', () => ({ apiFetch: vi.fn() }));
+vi.mock('@/lib/client-api', () => ({ apiFetch: vi.fn(), hasSessionMarker: () => false }));
 
 import { BEACON_URL } from '@/lib/analytics';
 import { __resetWebVitalsForTest, startWebVitals, type VitalMetric, type WebVitalsLib } from './web-vitals';
@@ -74,7 +74,7 @@ describe('số đo hợp lệ và gói gửi', () => {
     emitAs('LCP', 'FID', 12);
     hide();
     const names = payload(sendBeacon.mock.calls[0]!).events.map((e) => e.props.name);
-    expect(names).toEqual(['FCP']);
+    expect(names).toEqual(['FCP', 'BLOCK']);
   });
 
   it('cùng một chỉ số báo nhiều lần: giá trị MỚI NHẤT thắng, mỗi chỉ số một dòng', async () => {
@@ -86,7 +86,7 @@ describe('số đo hợp lệ và gói gửi', () => {
     emit('TTFB', 100);
     hide();
     const events = payload(sendBeacon.mock.calls[0]!).events;
-    expect(events).toHaveLength(2);
+    expect(events.map((e) => e.props.name)).toEqual(['CLS', 'TTFB', 'BLOCK']);
     expect(events.find((e) => e.props.name === 'CLS')!.props.value).toBe(0.2);
   });
 
@@ -101,7 +101,7 @@ describe('số đo hợp lệ và gói gửi', () => {
     hide();
     window.dispatchEvent(new Event('pagehide'));
     expect(sendBeacon).toHaveBeenCalledTimes(1);
-    expect(payload(sendBeacon.mock.calls[0]!).events.map((e) => e.props.name)).toEqual(['FCP']);
+    expect(payload(sendBeacon.mock.calls[0]!).events.map((e) => e.props.name)).toEqual(['FCP', 'BLOCK']);
   });
 
   it('trang còn hiện thì không gửi; chỉ pagehide cũng gửi được một gói', async () => {

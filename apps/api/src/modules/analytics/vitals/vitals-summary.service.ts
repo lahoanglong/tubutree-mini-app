@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { VITAL_THRESHOLDS, vitalRating, type VitalName, type VitalRating } from '@tubutree/shared-types';
 import { PrismaService } from '../../../prisma/prisma.service';
+import { pageFreezes, type PageFreezeRow } from './page-freeze';
 
 /** Dưới ngần này mẫu thì p75 chưa đáng tin: thẻ admin ghi "chưa đủ mẫu" thay vì tô màu. */
 export const VITALS_MIN_SAMPLES = 50;
@@ -33,6 +34,8 @@ export interface VitalsSummary {
   since: string;
   minSamples: number;
   rows: VitalsRow[];
+  /** Trang web có ít nhất một lượt khoá quá 2 giây trong khung ngày, nhiều lượt nhất trước. */
+  freezes: PageFreezeRow[];
 }
 
 interface RawRow {
@@ -111,6 +114,7 @@ export class VitalsSummaryService {
         enoughSamples: samples >= VITALS_MIN_SAMPLES,
       };
     });
-    return { days, since: since.toISOString(), minSamples: VITALS_MIN_SAMPLES, rows };
+    const freezes = await pageFreezes(this.prisma, { since, until: now, min: 1, limit: VITALS_MAX_ROUTES });
+    return { days, since: since.toISOString(), minSamples: VITALS_MIN_SAMPLES, rows, freezes };
   }
 }

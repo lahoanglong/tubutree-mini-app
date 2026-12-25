@@ -122,9 +122,9 @@ export type ClientEventName = (typeof CLIENT_EVENT_NAMES)[number];
 /**
  * Số đo tốc độ trên máy khách thật (`web_vital`, `mini_vital`; cờ `perf.rum_enabled`, tỉ lệ lấy mẫu `perf.rum_sample_pct`). Một sự kiện là
  * một số đo của một lượt xem trang. `READY` (chỉ Mini App): mili giây từ lúc mở app tới lần rảnh đầu tiên của luồng chính sau sự kiện `load`,
- * tức màn đầu đã vẽ và bấm được.
+ * tức màn đầu đã vẽ và bấm được. `BLOCK` (chỉ web): quãng luồng chính bận liên tục dài nhất của lượt xem, tức lần đứng hình dài nhất.
  */
-export const WEB_VITAL_NAMES = ['LCP', 'CLS', 'INP', 'FCP', 'TTFB'] as const;
+export const WEB_VITAL_NAMES = ['LCP', 'CLS', 'INP', 'FCP', 'TTFB', 'BLOCK'] as const;
 export const MINI_VITAL_NAMES = ['LCP', 'CLS', 'READY'] as const;
 export type VitalName = (typeof WEB_VITAL_NAMES)[number] | (typeof MINI_VITAL_NAMES)[number];
 export const VITAL_RATINGS = ['good', 'needs-improvement', 'poor'] as const;
@@ -137,7 +137,8 @@ export const VITAL_NAV_TYPES = ['navigate', 'reload', 'back-forward', 'back-forw
 
 /**
  * Ngưỡng [tốt tới, kém từ sau] theo Core Web Vitals (web.dev, p75): LCP 2,5 s / 4 s, CLS 0,1 / 0,25, INP 200 / 500 ms, FCP 1,8 / 3 s,
- * TTFB 0,8 / 1,8 s. `READY` không có chuẩn: dùng ngưỡng TTI của Lighthouse trên điện thoại (3,8 / 7,3 s). Giá trị ≤ mốc đầu là tốt, > mốc sau là kém.
+ * TTFB 0,8 / 1,8 s. `READY` không có chuẩn: dùng ngưỡng TTI của Lighthouse trên điện thoại (3,8 / 7,3 s). `BLOCK` cũng không có chuẩn: quá 2 s khách thấy trang đứng, và đó là mốc đếm lượt đứng hình của báo cáo và cảnh báo.
+ * Giá trị ≤ mốc đầu là tốt, > mốc sau là kém.
  */
 export const VITAL_THRESHOLDS: Readonly<Record<VitalName, readonly [number, number]>> = {
   LCP: [2500, 4000],
@@ -146,10 +147,11 @@ export const VITAL_THRESHOLDS: Readonly<Record<VitalName, readonly [number, numb
   FCP: [1800, 3000],
   TTFB: [800, 1800],
   READY: [3800, 7300],
+  BLOCK: [500, 2000],
 };
 
 /** Trần hợp lý của từng số đo: lớn hơn là máy hỏng hay gửi giả, máy chủ bỏ. CLS không có đơn vị, còn lại là mili giây. */
-export const VITAL_MAX: Readonly<Record<VitalName, number>> = { LCP: 60_000, CLS: 10, INP: 60_000, FCP: 60_000, TTFB: 60_000, READY: 120_000 };
+export const VITAL_MAX: Readonly<Record<VitalName, number>> = { LCP: 60_000, CLS: 10, INP: 60_000, FCP: 60_000, TTFB: 60_000, READY: 120_000, BLOCK: 120_000 };
 
 export function vitalRating(name: VitalName, value: number): VitalRating {
   const [good, poor] = VITAL_THRESHOLDS[name];

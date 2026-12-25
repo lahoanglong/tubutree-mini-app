@@ -17,17 +17,28 @@ export interface ClientVitalsRow {
   enoughSamples: boolean;
 }
 
+/** Một trang web có lượt xem bị khoá quá 2 giây (PageFreezeRow ở apps/api/src/modules/analytics/vitals/page-freeze.ts). */
+export interface PageFreeze {
+  route: string;
+  samples: number;
+  frozen: number;
+  frozenSignedIn: number;
+  worstMs: number;
+}
+
 export interface ClientVitalsSummary {
   days: 7 | 28;
   since: string;
   minSamples: number;
   rows: ClientVitalsRow[];
+  /** Thiếu khi API còn bản cũ. */
+  freezes?: PageFreeze[];
 }
 
 export const getClientVitals = (days: 7 | 28) => apiFetch<ClientVitalsSummary>(`/admin/perf/vitals?days=${days}`);
 
-/** Thứ tự cột của bảng: năm số đo web rồi `READY` của Mini App. */
-export const VITAL_COLUMNS: readonly VitalName[] = ['LCP', 'INP', 'CLS', 'FCP', 'TTFB', 'READY'];
+/** Thứ tự cột của bảng: sáu số đo web rồi `READY` của Mini App. */
+export const VITAL_COLUMNS: readonly VitalName[] = ['LCP', 'INP', 'CLS', 'FCP', 'TTFB', 'BLOCK', 'READY'];
 
 export const VITAL_LABELS: Record<VitalName, string> = {
   LCP: 'LCP',
@@ -35,6 +46,7 @@ export const VITAL_LABELS: Record<VitalName, string> = {
   CLS: 'CLS',
   FCP: 'FCP',
   TTFB: 'TTFB',
+  BLOCK: 'Khoá dài nhất',
   READY: 'Mở tới bấm được',
 };
 

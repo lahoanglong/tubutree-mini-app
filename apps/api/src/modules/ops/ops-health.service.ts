@@ -53,6 +53,7 @@ import {
   type WebhookFailureKind,
 } from './ops-state';
 import { markCronSkipped, TrackCron } from '../../common/cron-run/track-cron';
+import { PAGE_FREEZE_ALERT_ENABLED_KEY, PAGE_FREEZE_ALERT_MAX_ROUTES, PAGE_FREEZE_ALERT_MIN, pageFreezes } from '../analytics/vitals/page-freeze';
 
 /** Phần của BullMQ Queue mà màn sức khoẻ đọc — khai báo cấu trúc để test dựng hàng đợi giả. */
 export interface OpsQueue {
@@ -262,7 +263,7 @@ export class OpsHealthService {
 
   async snapshot(now = new Date()) {
     const t = await this.thresholds();
-    const [pancake, gomdon, queues, emailChannel, orders, webhookChannel, cronJobs, zaloProblems, zns, mss] = await Promise.all([
+    const [pancake, gomdon, queues, emailChannel, orders, webhookChannel, cronJobs, zaloProblems, zns, mss, freezeProblems] = await Promise.all([
       this.pancakeHealth(now, t),
       this.gomdonHealth(now, t),
       this.queueHealth(now),
@@ -273,6 +274,7 @@ export class OpsHealthService {
       this.zaloTokenProblems(now),
       this.znsHealth(now),
       this.mssCard(),
+      this.pageFreezeProblems(now),
     ]);
     const problems = opsProblems(
       {
@@ -301,8 +303,36 @@ export class OpsHealthService {
         },
       },
       t,
-    ).concat(zaloProblems);
+    ).concat(zaloProblems, freezeProblems);
     return { generatedAt: now.toISOString(), thresholds: t, pancake, gomdon, queues, orders, alertChannels: { email: emailChannel, webhook: webhookChannel }, cronJobs, zns, mss, problems };
+  }
+
+  /**
+   * Trang của khách có từ PAGE_FREEZE_ALERT_MIN lượt xem bị khoá quá 2 giây trong 24 giờ, mỗi trang một sự cố. Bỏ trang quản trị. Cờ tắt thì
+   * không truy vấn. Lỗi đọc DB không được làm hỏng cả màn sức khoẻ.
+   */
+  async pageFreezeProblems(now: Date): Promise<OpsProblem[]> {
+    try {
+      if ((await this.sysConfig?.get<unknown>(PAGE_FREEZE_ALERT_ENABLED_KEY, false)) !== true) return [];
+      const rows = await pageFreezes(this.prisma, {
+        since: new Date(now.getTime() - DAY_MS),
+        until: now,
+        min: PAGE_FREEZE_ALERT_MIN,
+        limit: PAGE_FREEZE_ALERT_MAX_ROUTES,
+        customerPagesOnly: true,
+      });
+      return rows.map((r) => ({
+        key: `web.freeze:${r.route}`,
+        message: opsAlertLine({
+          name: 'Web đứng trên máy khách',
+          detail: `trang ${r.route} có ${r.frozen} lượt quá 2 giây trong 24 giờ, ${r.frozenSignedIn} đã đăng nhập, lâu nhất ${Math.round(r.worstMs / 1000)} giây`,
+          where: OPS_WHERE.health,
+        }),
+      }));
+    } catch (e) {
+      this.logger.warn(`Không đọc được số lượt trang đứng trên máy khách: ${safeErrorText(e)}`);
+      return [];
+    }
   }
 
   /**

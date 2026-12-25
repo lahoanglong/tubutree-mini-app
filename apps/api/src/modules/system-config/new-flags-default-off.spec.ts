@@ -30,6 +30,7 @@ const FLAG_KEYS = [
   'catalog.pdp_eco_swap_enabled',
   'catalog.viewed_price_notice_enabled',
   'loyalty.scan_shop_shelf_enabled',
+  'ops.page_freeze_alert_enabled',
   'reviews.guest_order_enabled',
   'reviews.helpful_enabled',
   'reviews.image_shrink_enabled',

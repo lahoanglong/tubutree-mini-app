@@ -7,8 +7,8 @@ import { parseVitalsWindow, VITALS_MAX_ROUTES, VITALS_MIN_SAMPLES, VitalsSummary
  */
 const NOW = new Date('2026-10-15T03:00:00Z');
 const raw = (over: Record<string, unknown> = {}) => ({ platform: 'web', name: 'LCP', route: '/p/:slug', vp: 's', samples: 100, p75: 2400.4, good: 80, poor: 5, ...over });
-function setup(rows: unknown[]) {
-  const queryRaw = jest.fn().mockResolvedValue(rows);
+function setup(rows: unknown[], freezes: unknown[] = []) {
+  const queryRaw = jest.fn(async (sql: TemplateStringsArray) => (sql.join('').includes('percentile_cont') ? rows : freezes)) as jest.Mock;
   return { svc: new VitalsSummaryService({ $queryRaw: queryRaw } as unknown as PrismaService), queryRaw };
 }
 
@@ -24,7 +24,7 @@ describe('VitalsSummaryService.summary', () => {
   it('khung thời gian: since = now - số ngày (giờ máy chủ), trả kèm số mẫu tối thiểu', async () => {
     const { svc } = setup([]);
     const s7 = await svc.summary(7, NOW);
-    expect(s7).toEqual({ days: 7, since: new Date(NOW.getTime() - 7 * 86_400_000).toISOString(), minSamples: VITALS_MIN_SAMPLES, rows: [] });
+    expect(s7).toEqual({ days: 7, since: new Date(NOW.getTime() - 7 * 86_400_000).toISOString(), minSamples: VITALS_MIN_SAMPLES, rows: [], freezes: [] });
     expect((await svc.summary(28, NOW)).since).toBe(new Date(NOW.getTime() - 28 * 86_400_000).toISOString());
   });
 

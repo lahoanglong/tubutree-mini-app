@@ -40,6 +40,7 @@ import {
   VITAL_COLUMNS,
   VITAL_LABELS,
   type ClientVitalsRow,
+  type PageFreeze,
 } from '@/lib/vitals/vitals-admin';
 
 export { failingCronJobs };
@@ -93,6 +94,26 @@ function VitalCell({ row }: { row?: ClientVitalsRow }) {
         {row.samples} mẫu · {pct(row.good, row.samples)}% tốt
       </span>
     </td>
+  );
+}
+
+function PageFreezes({ rows, days }: { rows: PageFreeze[]; days: number }) {
+  return (
+    <div className="mt-3 border-t border-stone-100 pt-3 text-sm">
+      <h4 className="font-semibold text-stone-900">Trang bị khoá quá 2 giây</h4>
+      {rows.length === 0 ? (
+        <p className="mt-1 text-stone-600">Không có lượt nào bị khoá quá 2 giây trong {days} ngày qua.</p>
+      ) : (
+        <ul aria-label="Trang bị khoá quá 2 giây" className="mt-1 space-y-1 tabular-nums text-stone-600">
+          {rows.map((r) => (
+            <li key={r.route}>
+              <span className="break-all font-mono text-xs text-stone-900">{r.route}</span> · <b className="font-semibold text-danger-fg">{r.frozen}</b> trên {r.samples} lượt ·{' '}
+              {r.frozenSignedIn} lượt đã đăng nhập · lâu nhất {formatVital('BLOCK', r.worstMs)}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }
 
@@ -165,6 +186,7 @@ function ClientVitalsCard() {
             </table>
           </ScrollRegion>
           <p className="mt-2 text-[11px] text-stone-500">{columns.map(thresholdText).join(' · ')}</p>
+          {q.data?.freezes && <PageFreezes rows={q.data.freezes} days={days} />}
         </>
       )}
     </section>
