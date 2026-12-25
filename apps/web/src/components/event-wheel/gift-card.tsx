@@ -29,7 +29,13 @@ export default function EventGiftCard({ subtotal, free, cart, empty }: Props) {
   const [error, setError] = useState('');
   const { data } = useQuery({ queryKey: CART_EVENT_GIFT_KEY, queryFn: () => fetchCartEventGift(coreHttp) });
   const gift = data?.gift;
-  if (!gift) return null;
+  if (!gift)
+    return data?.outOfStock ? (
+      <section aria-label="Quà tặng sự kiện" className="my-3 rounded-2xl bg-[var(--color-bg-surface)] p-3 mx-4 md:mx-0">
+        {data.outOfStock.label}
+        <small role="status" className={sub}>{data.outOfStock.line}</small>
+      </section>
+    ) : null;
   const run = (p: Promise<unknown>) => {
     setError('');
     void p.then(

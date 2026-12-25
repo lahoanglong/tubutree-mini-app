@@ -4,7 +4,7 @@ import { mockWorld } from './support/checkout-states';
 import { FLOW_PLAIN } from './support/checkout-flow-states';
 import { CHECKOUT_QUOTE } from './support/checkout-mocks';
 import { mockFooterCart } from './support/cart-footer-mocks';
-import { EVENT_GIFT, mixedShipments, mockEventGift, mockWheel, wheelState } from './support/event-wheel-mocks';
+import { EVENT_GIFT, GIFT_OUT_OF_STOCK, mixedShipments, mockEventGift, mockWheel, wheelState } from './support/event-wheel-mocks';
 import { miniPath, placeWithShortCodes } from './support/pre-submit';
 
 /** Vòng quay quà trên Mini App ở 375px: trang quay (chunk lười qua route `*`), dòng quà 0đ ở giỏ và thanh toán. Chạy cả Vite dev lẫn bản build `www`. */
@@ -60,6 +60,17 @@ test.describe('Vòng quay quà (Mini App)', () => {
     const removed = api.waitForCall('POST', '/event-wheel/gifts/c1/cart');
     await card.getByRole('button', { name: 'Bỏ quà' }).click();
     expect((await removed).body).toEqual({ on: false });
+  });
+
+  test('giỏ: quà đã trúng mà kho hết hàng thì nói rõ, không ẩn quà', async ({ page, api }, testInfo) => {
+    mockFooterCart(api, { lines: 1, reached: false, unit: 50_000 });
+    api.get('/event-wheel/cart-gift', { gift: null, suggestions: [], outOfStock: GIFT_OUT_OF_STOCK });
+    await page.goto(miniPath('/cart'));
+    const card = page.getByRole('region', { name: 'Quà tặng sự kiện' });
+    await expect(card.getByRole('status')).toHaveText(GIFT_OUT_OF_STOCK.line, { timeout: 30_000 });
+    await expect(card).toContainText(GIFT_OUT_OF_STOCK.label);
+    await card.scrollIntoViewIfNeeded();
+    await testInfo.attach('gio-qua-tam-het-mini', { body: await page.screenshot(), contentType: 'image/png' });
   });
 
   test('thanh toán: có dòng quà và nút Bỏ quà, đặt đơn gửi eventGiftClaimId', async ({ page, api }) => {

@@ -298,7 +298,7 @@ export default function CartPage() {
   });
   // Quà vòng quay còn hạn thì hiện cả khi vòng quay đã đóng, nên hỏi theo khách chứ không theo cờ. Luôn đọc mới: khách vừa bấm nhận quà rồi mở giỏ.
   const eventGiftQ = useQuery({ queryKey: CART_EVENT_GIFT_KEY, queryFn: () => fetchCartEventGift(coreHttp), enabled: phase === 'authenticated', staleTime: 0 });
-  const eventGiftOn = phase === 'authenticated' && !!eventGiftQ.data?.gift;
+  const eventGiftOn = phase === 'authenticated' && !!(eventGiftQ.data?.gift || eventGiftQ.data?.outOfStock);
   const cartQ = useQuery({
     queryKey: cartKeyNow,
     queryFn: getCart,

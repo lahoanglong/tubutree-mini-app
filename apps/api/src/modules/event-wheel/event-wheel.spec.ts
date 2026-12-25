@@ -249,6 +249,7 @@ describe('admin', () => {
       seasonalEvent: { findUnique: jest.fn().mockResolvedValue({ id: 'e1', slug: 'xmas-2026', startsAt: new Date('2026-12-22'), freeshipThresholdVnd: 199_000 }) },
       seasonalEventSpin: { count: jest.fn().mockResolvedValue(80) },
       seasonalEventGiftClaim: { groupBy: jest.fn().mockResolvedValue([]) },
+      seasonalEventPrize: { findMany: jest.fn().mockResolvedValue([]) },
       $queryRaw: queryRaw,
     };
     const out = await new EventWheelAdminService(prisma).stats('e1');

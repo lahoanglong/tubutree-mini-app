@@ -159,6 +159,11 @@ export function wheelResultLine(r: {
   return `${won} Điểm đã cộng vào tài khoản, dùng trừ tiền ở lần mua tới.`;
 }
 
+/** Dòng dưới món quà trong giỏ khi kho hết. Quà không giữ kho và không được gia hạn, nên câu chỉ hứa tới hết hạn của quà. */
+export function giftOutOfStockLine(expiresAt: Date): string {
+  return `Quà đang tạm hết hàng nên chưa kèm được vào đơn. Có hàng lại trước khi hết ngày ${formatVnDate(expiresAt).slice(0, 5)} thì quà tự hiện lại trong giỏ.`;
+}
+
 export const GIFT_SHIP_LINES = {
   freeLine: 'Đơn đã được miễn phí giao',
   moreLine: 'Mua thêm {0} để được miễn phí giao',

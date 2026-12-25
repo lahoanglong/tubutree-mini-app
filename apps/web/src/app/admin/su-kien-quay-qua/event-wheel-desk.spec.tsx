@@ -58,6 +58,33 @@ describe('bàn quản trị vòng quay', () => {
   });
 });
 
+describe('tồn kho quà đã trúng', () => {
+  const row = { variationId: 'v1', label: 'Ly tre', sku: 'LY', stock: 2, sellable: true, held: 5, open: 4, missing: 3 };
+  async function table(giftStock: object[]) {
+    m.get.mockImplementation(async (url: string) => (url.endsWith('/events') ? [EVENT] : url.endsWith('/stats') ? { ...STATS, giftStock } : DETAIL));
+    m.post.mockResolvedValue({ event: { id: 'e1' }, created: false, warnings: [] });
+    const root = render(<EventWheelDesk />);
+    await flush();
+    await act(async () => click(button(root, 'Tạo bộ Giáng sinh Xanh 2026 (chủ duyệt 20/12)')));
+    await flush();
+    return root.querySelector('[data-testid=wheel-gift-stock]');
+  }
+  const cells = (tr: Element) => [...tr.querySelectorAll('td')].map((td) => td.textContent);
+
+  it('từng quà: tồn, đã trúng chưa giao, suất còn lại; thiếu hàng thì báo đỏ', async () => {
+    const rows = [...(await table([row, { ...row, variationId: 'v2', label: 'Túi vải', stock: 9, held: 1, open: null, missing: 0 }]))!.querySelectorAll('tbody tr')];
+    expect(cells(rows[0]!)).toEqual(['Ly treThiếu 3 quà cho khách đã trúng', '2', '5', '4']);
+    expect(rows[0]!.querySelector('.text-red-700')?.textContent).toBe('Thiếu 3 quà cho khách đã trúng');
+    expect(cells(rows[1]!)).toEqual(['Túi vải', '9', '1', 'Không giới hạn']);
+    expect(rows[1]!.querySelector('.text-red-700')).toBeNull();
+  });
+
+  it('món ngừng bán: nói rõ lý do; sự kiện không có quà hiện vật thì không vẽ bảng', async () => {
+    expect((await table([{ ...row, sellable: false, stock: 9, missing: 5 }]))!.textContent).toContain('Món đang ngừng bán. Thiếu 5 quà cho khách đã trúng');
+    expect(await table([])).toBeNull();
+  });
+});
+
 describe('link mời theo kênh', () => {
   it('mọi kênh, kể cả Zalo, mở trang quay trên web (Mini App chưa phát hành); đều có src và utm', () => {
     const links = wheelInviteLinks({ web: 'https://tubutree.com/' });

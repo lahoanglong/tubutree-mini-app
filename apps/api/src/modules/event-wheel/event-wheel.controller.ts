@@ -92,12 +92,12 @@ export class EventWheelController {
     return this.wheel.myGifts(userId);
   }
 
-  /** Quà 0đ đang trong giỏ và ba món gợi ý mua thêm; `gift: null` khi không có. */
+  /** Quà 0đ đang trong giỏ và ba món gợi ý mua thêm; `gift: null` khi không có. Quà tạm hết hàng thì `gift` vẫn null (app cũ như trước) và có `outOfStock`. */
   @Header('Cache-Control', 'no-store')
   @Get('cart-gift')
   async cartGift(@CurrentUser('sub') userId: string) {
-    const gift = await this.gifts.pending(userId);
-    if (!gift) return { gift: null, suggestions: [] };
+    const { gift, outOfStock } = await this.gifts.inCart(userId);
+    if (!gift) return { gift: null, suggestions: [], ...(outOfStock ? { outOfStock } : {}) };
     return { gift: publicEventGift(gift), suggestions: await this.gifts.suggestions() };
   }
 

@@ -25,6 +25,7 @@ import {
   hasPointsBudget,
 } from './event-wheel.rules';
 import { pointsBudgetView } from './event-wheel-budget';
+import { giftStockRows } from './event-wheel-gift-stock';
 import { anyTierWeight, parseTierWeights } from './event-wheel-tiers';
 import {
   XMAS_2026_COUPONS,
@@ -524,7 +525,8 @@ export class EventWheelAdminService {
   async stats(id: string) {
     const event = await this.prisma.seasonalEvent.findUnique({ where: { id } });
     if (!event) throw new NotFoundException('Không tìm thấy sự kiện.');
-    const [spins, players, claims, orders] = await Promise.all([
+    const [giftStock, spins, players, claims, orders] = await Promise.all([
+      giftStockRows(this.prisma, { eventId: id }),
       this.prisma.seasonalEventSpin.count({ where: { eventId: id, milestoneAt: null } }),
       this.prisma.$queryRaw<
         { n: number }[]
@@ -544,6 +546,7 @@ export class EventWheelAdminService {
     const bySource = await this.statsBySource(event);
     return {
       bySource,
+      giftStock,
       spins,
       players: Number(players[0]?.n ?? 0),
       gifts: Object.fromEntries(claims.map((c) => [c.status, c._count._all])) as Record<

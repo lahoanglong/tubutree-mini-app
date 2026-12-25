@@ -1,4 +1,4 @@
-import { GIFT_SHIP_LINES } from './event-wheel-view';
+import { GIFT_SHIP_LINES, giftOutOfStockLine } from './event-wheel-view';
 import { ConflictException, Injectable } from '@nestjs/common';
 import type { OrderStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -71,11 +71,16 @@ export class EventWheelGiftService {
 
   /** Món quà khách đã bấm "Nhận quà ngay", còn hạn, còn bán và còn hàng. Không xét cờ hay ngày kết thúc: quà đã trúng dùng được tới hết hạn. */
   async pending(userId: string): Promise<EventGiftLine | null> {
+    return (await this.inCart(userId)).gift;
+  }
+
+  /** Như `pending`, kèm món quà vẫn của khách nhưng kho đang hết hoặc món đang ngừng bán, để giỏ nói rõ thay vì ẩn quà. */
+  async inCart(userId: string): Promise<{ gift: EventGiftLine | null; outOfStock?: { claimId: string; label: string; line: string } }> {
     const claim = await this.prisma.seasonalEventGiftClaim.findFirst({
       where: { userId, status: 'IN_CART', expiresAt: { gt: new Date() } },
       orderBy: { updatedAt: 'desc' },
     });
-    if (!claim) return null;
+    if (!claim) return { gift: null };
     const [variation, event, flatFee] = await Promise.all([
       this.prisma.variation.findFirst({
         where: { id: claim.variationId, stock: { gt: 0 }, ...SELLABLE_PANCAKE_VARIATION_WHERE },
@@ -92,20 +97,23 @@ export class EventWheelGiftService {
       }),
       this.config.get<number>('shipping.flat_fee_below_threshold', 19000),
     ]);
-    if (!variation || !event) return null;
+    if (!event) return { gift: null };
+    if (!variation) return { gift: null, outOfStock: { claimId: claim.id, label: claim.label, line: giftOutOfStockLine(claim.expiresAt) } };
     return {
-      claimId: claim.id,
-      variationId: claim.variationId,
-      label: claim.label,
-      productName: variation.product.name,
-      productSlug: variation.product.slug,
-      variationName: variation.name,
-      imageUrl: httpsOrNull(variation.imageUrl ?? variation.product.images[0]),
-      expiresAt: claim.expiresAt,
-      freeshipThresholdVnd: event.freeshipThresholdVnd,
-      themeKey: event.themeKey,
-      stock: variation.stock,
-      flatFee,
+      gift: {
+        claimId: claim.id,
+        variationId: claim.variationId,
+        label: claim.label,
+        productName: variation.product.name,
+        productSlug: variation.product.slug,
+        variationName: variation.name,
+        imageUrl: httpsOrNull(variation.imageUrl ?? variation.product.images[0]),
+        expiresAt: claim.expiresAt,
+        freeshipThresholdVnd: event.freeshipThresholdVnd,
+        themeKey: event.themeKey,
+        stock: variation.stock,
+        flatFee,
+      },
     };
   }
 
