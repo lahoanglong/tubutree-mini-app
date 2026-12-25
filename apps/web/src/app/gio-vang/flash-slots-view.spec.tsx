@@ -86,7 +86,7 @@ vi.mock('@/components/mini/countdown', () => ({
 }));
 
 import { PENDING_REMIND_KEY, rememberPendingRemind } from '@/lib/pending-remind';
-import { readGuestCart } from '@/lib/guest-cart/store';
+import { addGuestLine, readGuestCart } from '@/lib/guest-cart/store';
 import { NAV_FAILED_EVENT } from '@/lib/notice';
 import { PUBLIC_CONFIG_FALLBACK } from '@/lib/use-public-config';
 import FlashSlotsView from './flash-slots-view';
@@ -357,6 +357,26 @@ describe('Trang Giờ vàng (web): khách chưa đăng nhập', () => {
       click(named(c, 'Mua ngay Sản phẩm a'));
       await flush(6);
       expect(state.push.mock.calls).toEqual([['/gio-hang']]);
+    });
+
+    it('Back từ thanh toán rồi Mua ngay lại đúng món đó: giỏ khách vẫn 1, vẫn sang thanh toán', async () => {
+      click(named(await mount(), 'Mua ngay Sản phẩm a'));
+      await flush(6);
+      mounted.pop()!.unmount();
+      click(named(await mount(), 'Mua ngay Sản phẩm a'));
+      await flush(6);
+      expect(readGuestCart()).toEqual([line(1)]);
+      expect(state.push.mock.calls).toEqual([['/thanh-toan'], ['/thanh-toan']]);
+    });
+
+    it('khách đã tự thêm món đó từ trước: Mua ngay hai lần chỉ thêm một', async () => {
+      addGuestLine({ variationId: 'v-a', slug: 'sp-a', quantity: 2 });
+      click(named(await mount(), 'Mua ngay Sản phẩm a'));
+      await flush(6);
+      mounted.pop()!.unmount();
+      click(named(await mount(), 'Mua ngay Sản phẩm a'));
+      await flush(6);
+      expect(readGuestCart()).toEqual([line(3)]);
     });
 
     it('trang sau không mở được: nút nhả ra, bấm lại chỉ đi tiếp chứ không thêm lần nữa', async () => {

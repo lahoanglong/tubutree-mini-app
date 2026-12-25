@@ -75,7 +75,8 @@ vi.mock('@/lib/shop-client', async (importOriginal) => ({
 }));
 
 import CartPage from './cart-page';
-import { ACCOUNT_BUY_NOW_KEY } from '@/lib/account-buy-now';
+import { withCartAddKey } from '@tubutree/app-core/api/cart-add-key';
+import { ACCOUNT_BUY_NOW_KEY, linesBeforeAccountBuyNow } from '@/lib/account-buy-now';
 
 const lineX = (quantity: number, over: Record<string, unknown> = {}) => ({
   id: 'i1', variationId: 'v-x', productName: 'Serum dưỡng ẩm', variationName: '30ml', slug: 'serum', thumbnail: null,
@@ -165,6 +166,52 @@ describe('/gio-hang — khách tự đổi số của món đã "Mua ngay"', () 
     await settle();
     expect(state.updates).toHaveLength(1);
     expect(remembered()).toBe(before);
+  });
+
+  // Giỏ có 2, "Mua ngay" 1 hết giờ chờ nhưng máy chủ đã cộng: khách thấy giỏ thật, tự đổi số, rồi "Mua ngay" 1 lần nữa là lần mua mới.
+  it('đổi số sau lần "Mua ngay" hết giờ chờ: lần sau gửi khoá mới để máy chủ thêm thật', async () => {
+    const keys: string[] = [];
+    const buy = (fail: boolean) =>
+      withCartAddKey([{ variationId: 'v-x', quantity: 1 }], async (h) => {
+        keys.push(h['Idempotency-Key']!);
+        if (fail) throw new NetworkError(false);
+        return cartOf([X5()]);
+      });
+    await expect(buy(true)).rejects.toThrow();
+    state.update = async () => (state.cart = cartOf([X5()]));
+    const { container } = await mount();
+    click(plusOf(container));
+    await settle();
+    await buy(false);
+    expect(keys[1]).not.toBe(keys[0]);
+  });
+
+  describe('xoá rồi Hoàn tác', () => {
+    const removeAndUndo = async (back: Record<string, unknown>) => {
+      state.remove = async () => (state.cart = cartOf([]));
+      state.add = async () => (state.cart = cartOf([back]));
+      const { container } = await mount();
+      click(container.querySelector<HTMLButtonElement>('button[aria-label="Xoá Serum dưỡng ẩm khỏi giỏ hàng"]')!);
+      await settle();
+      click([...container.querySelectorAll('button')].find((b) => b.textContent === 'Hoàn tác')!);
+      await settle();
+      expect(state.adds).toEqual(['v-x']);
+      return (linesBeforeAccountBuyNow([back as { id: string; variationId: string; quantity: number }], ['v-x']) ?? []).map((l) => l.quantity);
+    };
+
+    it('món trở lại y như cũ (dòng mang id mới): "Mua ngay" sau vẫn thay phần đã mua', async () => {
+      localStorage.setItem(ACCOUNT_BUY_NOW_KEY, JSON.stringify([['v-x', { line: 'i1', before: 1, totals: [4] }]]));
+      expect(await removeAndUndo(lineX(4, { id: 'i-moi' }))).toEqual([1]);
+    });
+
+    it('món trở lại với số khác (đã thêm ở máy khác): là món của khách', async () => {
+      expect(await removeAndUndo(lineX(6, { id: 'i-moi' }))).toEqual([6]);
+    });
+
+    it('khách đã đổi số trước khi xoá: Hoàn tác không biến món của khách thành phần "Mua ngay"', async () => {
+      localStorage.setItem(ACCOUNT_BUY_NOW_KEY, JSON.stringify([['v-x', { line: 'i1', before: 0, totals: [2] }]]));
+      expect(await removeAndUndo(lineX(4, { id: 'i-moi' }))).toEqual([4]);
+    });
   });
 });
 

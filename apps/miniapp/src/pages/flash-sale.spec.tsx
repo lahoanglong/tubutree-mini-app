@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => {
     setReminder: vi.fn(),
     cancelReminder: vi.fn(),
     addToCart: vi.fn(),
+    getCart: vi.fn(),
     fetchCategories: vi.fn(),
   };
   m.setStatus = (status) => {
@@ -40,6 +41,7 @@ vi.mock('../services/shop-api', async (importOriginal) => ({
   setFlashReminder: mocks.setReminder,
   cancelFlashReminder: mocks.cancelReminder,
   addToCart: mocks.addToCart,
+  getCart: mocks.getCart,
   fetchCategories: mocks.fetchCategories,
 }));
 vi.mock('../store/auth', async () => {
@@ -138,6 +140,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   // clearAllMocks không bỏ mockImplementationOnce chưa dùng: test hỏng trước cú bấm sẽ để lại cho test sau.
   mocks.login.mockReset();
+  localStorage.clear();
   mocks.status = 'authenticated';
   mocks.error = undefined;
   mocks.fetchUpcoming.mockResolvedValue([]);
@@ -517,6 +520,20 @@ describe('Trang Giờ vàng: Mua ngay', () => {
     await waitFor(() => expect(mocks.navigate).toHaveBeenCalledWith('/checkout', { state: { itemIds: ['line-x'] } }));
     // Trang thanh toán đọc dấu này cho `checkout_started.entry`.
     expect(takeCheckoutEntry()).toBe('flash');
+  });
+
+  it('Back từ thanh toán rồi Mua ngay lại đúng món đó: không thêm lần nữa, vẫn sang thanh toán', async () => {
+    const cart = { items: [{ id: 'line-x', variationId: 'v-a', quantity: 1 }] };
+    mocks.addToCart.mockResolvedValue(cart);
+    mocks.getCart.mockResolvedValue(cart);
+    serve({ items: { s12: itemsOf(S12, [item('a')]) } });
+    for (const visit of [1, 2]) {
+      const page = renderPage();
+      fireEvent.click(await screen.findByRole('button', { name: 'Mua ngay Sản phẩm a' }));
+      await waitFor(() => expect(mocks.navigate).toHaveBeenCalledTimes(visit));
+      page.unmount();
+    }
+    expect(mocks.addToCart).toHaveBeenCalledTimes(1);
   });
 
   it('thêm giỏ lỗi (hết suất giữa chừng): báo lỗi, ở lại trang, không sang thanh toán', async () => {

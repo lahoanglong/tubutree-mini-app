@@ -42,6 +42,7 @@ vi.mock('../ui/cart-badge', () => ({ CartBadge: () => null }));
 vi.mock('../../utils/haptic', () => ({ haptic: vi.fn() }));
 
 import ProductDetailPage from '../../pages/product-detail';
+import { ACCOUNT_BUY_NOW_KEY } from '@tubutree/app-core/commerce/account-buy-now';
 
 const FUTURE = { v7_startTransition: true, v7_relativeSplatPath: true } as const;
 const ETA = { minDays: 2, maxDays: 4 };
@@ -146,6 +147,16 @@ describe('Trang chi tiết Mini: giá theo đơn vị, ngày nhận dự kiến,
     mocks.getCart.mockResolvedValue(cart({ items: [cartLine('x', 210_000)] }));
     renderPdp();
     expect(await screen.findByText('Đơn này được miễn phí giao hàng')).toBeInTheDocument();
+  });
+
+  it('phân loại khác vừa "Mua ngay" vẫn nằm trong giỏ: tiền của nó được cộng vào phần miễn phí giao', async () => {
+    mocks.config = { ...baseConfig, pdpEtaEnabled: true };
+    mocks.auth.status = 'authenticated';
+    localStorage.setItem(ACCOUNT_BUY_NOW_KEY, JSON.stringify([['b', { line: 'l-b', before: 0, totals: [1] }]]));
+    mocks.getCart.mockResolvedValue(cart({ items: [cartLine('b', 130_000)] }));
+    renderPdp();
+    expect(await screen.findByTestId('pdp-freeship-gap')).toHaveTextContent('Thêm món này là đủ miễn phí giao');
+    localStorage.clear();
   });
 
   it('đang khôi phục phiên: chưa biết giỏ nên không nói số còn thiếu', async () => {

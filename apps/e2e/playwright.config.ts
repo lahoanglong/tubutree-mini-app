@@ -172,7 +172,8 @@ const allProjects: NonNullable<PlaywrightTestConfig['projects']> = [
     name: 'Web Customer Mobile',
     use: { ...devices['Pixel 7'], baseURL: WEB_URL },
     // ds-parity.shop.spec.ts chạy ở project này và ở "Zalo Mini App": mỗi bên đo trang của mình so với bảng chuẩn chung (support/ds-parity.ts).
-    testMatch: [/.*\.web\.spec\.ts/, /.*ds-parity\.shop\.spec\.ts/],
+    // mua-ngay-lai.shop.spec.ts cũng chạy ở cả hai: cùng một thao tác của khách trên hai app.
+    testMatch: [/.*\.web\.spec\.ts/, /.*(ds-parity|mua-ngay-lai)\.shop\.spec\.ts/],
     testIgnore: [...VISUAL_TOUR, ...DB_SPECS, ...ZONES_BULK_AUDIT, ...PERSONAL_FEED_ON, ...DESKTOP_ONLY_WEB, /corporate-gifts-real-api\.web\.spec\.ts/],
   },
   {
@@ -244,7 +245,7 @@ const allProjects: NonNullable<PlaywrightTestConfig['projects']> = [
   {
     name: 'Zalo Mini App',
     use: { ...devices['iPhone 12'], baseURL: MINIAPP_URL },
-    testMatch: [/.*miniapp\.spec\.ts/, /.*ds-parity\.shop\.spec\.ts/],
+    testMatch: [/.*miniapp\.spec\.ts/, /.*(ds-parity|mua-ngay-lai)\.shop\.spec\.ts/],
     testIgnore: [...VISUAL_TOUR, ...PERSONAL_FEED_ON],
   },
 ];

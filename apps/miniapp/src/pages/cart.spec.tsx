@@ -4,7 +4,9 @@ import userEvent from '@testing-library/user-event';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { ReactNode } from 'react';
-import { describe, it, expect, vi, beforeEach, type MockInstance } from 'vitest';
+import { describe, it, expect, vi, afterEach, beforeEach, type MockInstance } from 'vitest';
+import { withCartAddKey } from '@tubutree/app-core/api/cart-add-key';
+import { ACCOUNT_BUY_NOW_KEY, linesBeforeAccountBuyNow } from '@tubutree/app-core/commerce/account-buy-now';
 
 const mocks = vi.hoisted(() => ({
   navigate: vi.fn(),
@@ -2223,6 +2225,44 @@ describe('CartPage: khoá chạm đúp và đua khi đổi giỏ, Thử lại t�
     expect(mocks.addToCart).toHaveBeenCalledTimes(1);
     expect(mocks.addToCart).toHaveBeenCalledWith('v-ok', 1);
     await act(async () => add.resolve(summary({})));
+  });
+
+  describe('món đã "Mua ngay" (cùng luật với giỏ web, cart-write-race.spec.tsx)', () => {
+    const remember = (totals: number[]) => localStorage.setItem(ACCOUNT_BUY_NOW_KEY, JSON.stringify([['v-ok', { line: 'ci-ok', before: 0, totals }]]));
+    /** Phần của dòng mà "Mua ngay" kế tiếp coi là của khách. */
+    const own = (line: typeof OK_LINE) => (linesBeforeAccountBuyNow([line], ['v-ok']) ?? []).map((l) => l.quantity);
+    afterEach(() => localStorage.clear());
+
+    it('xoá rồi Hoàn tác: món trở lại mang id mới, "Mua ngay" sau vẫn thay phần đã mua', async () => {
+      remember([1]);
+      const back = { ...OK_LINE, id: 'ci-moi' };
+      mocks.removeCartItem.mockResolvedValue(EMPTY);
+      mocks.addToCart.mockResolvedValue(summary({ items: [back] }));
+      renderPage();
+      fireEvent.click(await screen.findByRole('button', { name: 'Xoá Xà bông thảo mộc' }));
+      fireEvent.click(await screen.findByRole('button', { name: 'Hoàn tác' }));
+      await waitFor(() => expect(own(back)).toEqual([]));
+    });
+
+    it('khách đổi số: số đó là của khách, và lần "Mua ngay" hết giờ chờ trước đó không còn giữ khoá', async () => {
+      const edited = { ...OK_LINE, quantity: 2, total: 100_000 };
+      remember([2]);
+      const keys: string[] = [];
+      const buy = (fail: boolean) =>
+        withCartAddKey([{ variationId: 'v-ok', quantity: 1 }], async (h) => {
+          keys.push(h['Idempotency-Key']!);
+          if (fail) throw new Error('timeout');
+          return summary({});
+        });
+      await expect(buy(true)).rejects.toThrow();
+      mocks.updateCartItem.mockResolvedValue(summary({ items: [edited] }));
+      renderPage();
+      fireEvent.click(await screen.findByRole('button', { name: 'Tăng số lượng' }));
+      await waitFor(() => expect(mocks.updateCartItem).toHaveBeenCalledWith('ci-ok', 2), { timeout: 2_000 });
+      await waitFor(() => expect(own(edited)).toEqual([2]));
+      await buy(false);
+      expect(keys[1]).not.toBe(keys[0]);
+    });
   });
 
   describe('Lưu yêu thích ở thanh Hoàn tác (tubu-w105)', () => {

@@ -160,6 +160,8 @@ import { RefillSwapLink } from '../components/refill/refill-swap-link';
 import { useCartRefill } from '../components/refill/use-cart-refill';
 import { CartNudges } from '../components/cart/cart-nudges';
 import { ParcelHeader, ParcelLineNote } from '../components/cart/parcel-header';
+import { forgetCartAddKey } from '@tubutree/app-core/api/cart-add-key';
+import { forgetAccountBuyNow, restoreAccountBuyNow } from '@tubutree/app-core/commerce/account-buy-now';
 import { parcelSummary } from '@tubutree/app-core/commerce/parcel-badges';
 import { zonesInCart } from '@tubutree/shared-types';
 import { joinVariationLine, variationLabel } from '../utils/variation-label';
@@ -275,7 +277,7 @@ function useOptimisticCartOptions<TVars>(
 function useOptimisticCart<TVars>(
   mutationFn: (vars: TVars) => Promise<CartSummary>,
   apply: (prev: CartSummary, vars: TVars) => CartSummary,
-  onResponse?: (response: CartSummary) => void,
+  onResponse?: (response: CartSummary, vars: TVars) => void,
 ) {
   return useMutation(useOptimisticCartOptions(mutationFn, apply, onResponse));
 }
@@ -450,8 +452,13 @@ export default function CartPage() {
         prev.items.map((l) => (l.id === id ? { ...l, quantity: qty } : l)),
         id,
       ),
-    (response) => {
+    (response, { id }) => {
       removedCoupon.remember(response);
+      const edited = response.items?.find((l) => l.id === id);
+      if (edited) {
+        forgetAccountBuyNow(edited.variationId);
+        forgetCartAddKey(edited.variationId);
+      }
       // Đã sửa giỏ sau khi đổi sang Refill: Hoàn tác không còn trả đúng trạng thái cũ nên đóng lại.
       refill.dismiss();
     },
@@ -562,7 +569,10 @@ export default function CartPage() {
     setRemoved(null);
     if (undoTimer.current) clearTimeout(undoTimer.current);
     addToCart(line.variationId, line.quantity)
-      .then((c) => queryClient.setQueryData(cartKey(), c))
+      .then((c) => {
+        restoreAccountBuyNow(line, c);
+        queryClient.setQueryData(cartKey(), c);
+      })
       .catch((e: unknown) => {
         openSnackbar({ text: getErrorMessage(e), type: 'error' });
         // Máy chủ từ chối (hết hàng, món không còn...): đọc lại giỏ và giữ khoá tới khi giỏ về (tối đa `settleWithin`). Lỗi khác nhả ngay.
