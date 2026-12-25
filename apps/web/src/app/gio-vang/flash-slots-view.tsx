@@ -29,7 +29,7 @@ import { NAV_FAILED_EVENT } from '@/lib/notice';
 import { loginHref } from '@/lib/return-to';
 import { serverRejectedState } from '@/lib/server-rejected-state';
 import { settleWithin } from '@/lib/settle-within';
-import { addToCart } from '@/lib/shop-client';
+import { buyNowToCart } from '@/lib/account-buy-now';
 import { Chip, EmptyState, ProductTileSkeleton, Skeleton, SlotTabs, Text, slotTabId } from '@/components/mini';
 import { Countdown } from '@/components/mini/countdown';
 import { ErrorState } from '@/components/ui/error-state';
@@ -152,7 +152,7 @@ export default function FlashSlotsView() {
     setBuyingId(null);
   };
   const buyMut = useMutation({
-    mutationFn: async (item: FlashSlotItemData) => ({ cart: await addToCart(item.variationId, 1), variationId: item.variationId }),
+    mutationFn: async (item: FlashSlotItemData) => ({ cart: await buyNowToCart(item.variationId, 1), variationId: item.variationId }),
     onSuccess: ({ cart, variationId }) => {
       qc.setQueryData(cartKey(), cart);
       // Chỉ thanh toán đúng dòng vừa Mua ngay: các món khác trong giỏ không bị tính theo. Không thấy dòng (API trả giỏ thiếu) thì null = cả giỏ.

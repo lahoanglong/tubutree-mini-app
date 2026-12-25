@@ -7,6 +7,7 @@ import { inCartQuantity, variationLinePreview } from '@tubutree/app-core/commerc
 import { pdpEtaText, pdpFreeshipGap, type GapCartLine } from '@tubutree/app-core/commerce/pdp-view';
 import { usePdpSelection } from '@/components/pdp-selection';
 import type { ProductDetail } from '@/lib/api';
+import { linesBeforeAccountBuyNow } from '@/lib/account-buy-now';
 import { useAuthPhase } from '@/lib/auth-phase';
 import { useCartKey } from '@/lib/cart-key';
 import { useGuestCartFlag } from '@/lib/guest-cart/flag';
@@ -72,6 +73,7 @@ function ShipDecisionOn({ product, initialConfig, freeship }: { product: Product
   const selected = product.variations.find((v) => v.id === selection?.selectedId) ?? product.variations[0];
   // Khách Back sau "Mua ngay": bấm lại chỉ thay phần đã thêm, tính cả hai thì hứa miễn phí giao sớm hơn thật.
   const guestLines = linesBeforeBuyNow(allGuestLines, selected ? [selected.id] : []);
+  const accountLines = linesBeforeAccountBuyNow(cartQ.data?.items, selected ? [selected.id] : []);
   const inStock = selection?.buyable ?? (selected?.stock ?? 0) > 0;
   // Chỗ giữ của dòng ngày là chính câu đó tính ở một ngày cố định (cùng số chữ số, chữ số đều bề ngang): HTML máy chủ và lần vẽ đầu ở trình duyệt
   // giống nhau, và hàng hẹp (768px) gãy dòng y như khi có ngày thật. Cùng điều kiện còn hàng với dòng thật để không giữ chỗ rồi bỏ.
@@ -84,7 +86,7 @@ function ShipDecisionOn({ product, initialConfig, freeship }: { product: Product
   const reserveGap = merchant !== null && Boolean(merchant.shippingFee) && Boolean(merchant.freeShipFrom) && inStock && settling;
   const lines =
     phase === 'authenticated'
-      ? cartQ.data?.items
+      ? accountLines
       : guest && !guestFlag.pending
         ? guestFlag.enabled
           ? guestGapLines(guestLines, product, (slug) => qc.getQueryData<ProductDetail | null>(guestProductKey(slug)), flash)
@@ -95,15 +97,17 @@ function ShipDecisionOn({ product, initialConfig, freeship }: { product: Product
       ? merchant.freeShipFrom
       : null
     : resolveFreeshipFrom({ phase, cartThreshold: cartQ.data?.freeshipThreshold, configThreshold: cfg.freeshipThreshold, configLoaded: cfg.isLoaded });
-  const qtyLines = phase === 'authenticated' ? cartQ.data?.items : guest && guestFlag.enabled ? guestLines : undefined;
+  const qtyLines = phase === 'authenticated' ? accountLines : guest && guestFlag.enabled ? guestLines : undefined;
   const line = selected ? variationLinePreview(selected, flashA, selection?.quantity ?? 1, inCartQuantity(qtyLines, selected.id)) : null;
+  // Máy chủ xét miễn phí giao trên giỏ còn cả phần "Mua ngay" lần trước: bấm lại với số ít hơn thì câu đó không còn chắc.
+  const keepsServerCart = !selected || !line || line.lineQuantity >= inCartQuantity(cartQ.data?.items, selected.id);
   // Chip Refill đang chọn: giá và nút mua là của gói, còn dòng này tính theo chai nên không nêu số tiền còn thiếu.
   const gapText =
     hydrated && selected && selection?.refillPrice == null
       ? pdpFreeshipGap({
           lines,
           threshold,
-          serverFree: cartQ.data?.freeship,
+          serverFree: keepsServerCart && cartQ.data?.freeship,
           variationId: selected.id,
           lineTotal: inStock && line ? line.lineTotal : null,
           store: merchant?.name,

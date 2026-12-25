@@ -46,6 +46,7 @@ import { guestCheckoutOn } from '@/lib/guest-checkout/flag';
 import { GUEST_BUY_FLAG_WAIT_MS, guestCartOn, publicConfigNow, useGuestCartFlag } from '@/lib/guest-cart/flag';
 import { addGuestLine, buyNowGuestLine, GUEST_CART_MAX_LINES as GUEST_CART_LINE_CAP, guestCartCount, linesBeforeBuyNow, type GuestAddResult } from '@/lib/guest-cart/store';
 import { useGuestCartLines } from '@/lib/guest-cart/use-guest-cart';
+import { buyNowToCart, forgetAccountBuyNow, linesBeforeAccountBuyNow } from '@/lib/account-buy-now';
 import { RestockButton, useRestock } from './restock-button';
 import type { PublicConfig } from '@tubutree/app-core/api/config';
 import { variationUnitPrices } from '@tubutree/app-core/commerce/unit-price';
@@ -173,7 +174,7 @@ export default function AddToCart({
   const leavingFor = useRef<{ id: string; quantity: number; href: string } | null>(null);
   // Giỏ lúc khách bấm "Mua ngay". Thêm xong, giỏ mới (có món vừa thêm) được ghi vào cache trước khi `router.push` xong, và PDP còn đứng đó: nếu số nút
   // và câu ghi chú tính lại theo giỏ mới thì `inCart` đã gồm số vừa thêm, nên giá nút nhảy sai chốc lát (trình đọc màn hình đọc câu sai). Giữ giỏ cũ tới khi lỗi hoặc rời trang.
-  const [buyFreeze, setBuyFreeze] = useState<{ lines: CartLines } | null>(null);
+  const [buyFreeze, setBuyFreeze] = useState<{ lines: CartLines; buyLines: CartLines } | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
   // Câu về mã nhóm chưa áp được: màu cảnh báo, tách khỏi câu "Đã thêm vào giỏ!" (đã thành công) kẻo hai ý trái nhau chung một màu.
@@ -194,10 +195,11 @@ export default function AddToCart({
   const cartCount = onGuestCart ? guestCartCount(guestLines) : (cartData?.itemCount ?? 0);
   const cartLines = buyFreeze ? buyFreeze.lines : onGuestCart ? guestLines : cartData?.items;
   // "Mua ngay" của khách thay phần lần mua trước đã thêm, nên tiền và ghi chú của nó tính trên giỏ chưa có phần đó.
-  const buyLines = useMemo(
-    () => (cartLines === guestLines ? linesBeforeBuyNow(guestLines, variations.map((v) => v.id)) : cartLines),
-    [cartLines, guestLines, variations],
-  );
+  const buyLines = useMemo((): CartLines => {
+    if (buyFreeze) return buyFreeze.buyLines;
+    const ids = variations.map((v) => v.id);
+    return onGuestCart ? linesBeforeBuyNow(guestLines, ids) : linesBeforeAccountBuyNow(cartData?.items, ids);
+  }, [buyFreeze, onGuestCart, guestLines, cartData?.items, variations]);
   const { flash } = useRunningFlash();
   // Hết giờ khi khách đang xem: vẽ lại đúng mốc để chip và nút về giá thường, không chờ lần tải lại danh sách.
   useFlashListExpiry(flash);
@@ -392,12 +394,13 @@ export default function AddToCart({
     cartWrite.current = true;
     setBusy(true);
     setBuying(buyNow);
-    setBuyFreeze(buyNow ? { lines: cartData?.items } : null);
+    setBuyFreeze(buyNow ? { lines: cartData?.items, buyLines } : null);
     setMsg(null);
     setWarn(null);
     let leaving = false;
     try {
-      const { cart, note, hold, ok, refresh } = await applyGroupCoupon(await addToCart(variationId, quantity));
+      const { cart, note, hold, ok, refresh } = await applyGroupCoupon(await (buyNow ? buyNowToCart : addToCart)(variationId, quantity));
+      if (!buyNow) forgetAccountBuyNow(variationId);
       // Badge giỏ ở header đọc cùng queryKey ['cart'] nhưng nằm trong layout nên không bao giờ
       // remount, và providers tắt refetchOnWindowFocus — không cập nhật thì khách thêm 3 món
       // vẫn thấy số cũ, tưởng chưa thêm được rồi thêm lại thành trùng số lượng.
