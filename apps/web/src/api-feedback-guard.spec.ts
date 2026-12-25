@@ -39,6 +39,21 @@ describe('bộ dò nút gọi API im lặng', () => {
   ])('đỏ: gọi thẳng, catch %s', (_name, body) => {
     expect(kinds(`${IMPORTS}export function A() { const go = async () => { setBusy(true); try { await claim(coreHttp); } catch (e) { ${body} } }; return <button onClick={go} />; }`)).toEqual(['lỗi']);
   });
+  it.each([
+    ['fetch gọi thẳng', 'await fetch(url);'],
+    ['window.fetch', 'await window.fetch(url);'],
+  ])('đỏ: %s', (_name, body) => {
+    expect(kinds(`export const A = () => <button onClick={async () => { ${body} }}>Tải</button>;`)).toEqual(['chờ+lỗi']);
+  });
+  it('đỏ: prop onUse của nút dùng mã', () => {
+    expect(kinds(`${IMPORTS}export const A = () => <Ticket onUse={async () => { await claim(coreHttp); }} />;`)).toEqual(['chờ+lỗi']);
+  });
+  it.each(['@/lib/guest-checkout/api', '../lib/guest-checkout/api'])('đỏ: mô-đun API nằm trong thư mục con (%s)', (from) => {
+    expect(kinds(`import { guestReorder } from '${from}';\nexport const A = () => <button onClick={async () => { await guestReorder(code); }} />;`)).toEqual(['chờ+lỗi']);
+  });
+  it('xanh: refetch và hàm tự đặt tên gần giống không phải fetch', () => {
+    expect(kinds('export const A = () => <button onClick={() => { void refetch(); prefetch(url); }} />;')).toEqual([]);
+  });
   it('xanh: lỗi có người lo ở chỗ gọi', () => {
     const m = 'const m = useMutation({ mutationFn: () => claim(coreHttp) });';
     const tapped = (call: string) => kinds(`${IMPORTS}export function A() { ${m} return <button disabled={m.isPending} onClick={async () => { ${call} }} />; }`);

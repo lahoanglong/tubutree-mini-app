@@ -3,7 +3,7 @@ import ts from 'typescript';
 /**
  * Tìm nút gọi API mà khách bấm xong không biết gì: không có trạng thái chờ, hoặc lỗi không hiện ra đâu. Hai dạng được soát:
  *  - `useMutation(...)`: tệp phải đọc trạng thái chờ (`isPending`/`status`/`isIdle`) và phải có chỗ cho lỗi (`onError`, `isError`, `error`, hoặc bắt lỗi quanh `mutateAsync`);
- *  - trình xử lý sự kiện (`onClick`, `onPress`, `onSubmit`…) tự `await` lời gọi API: phải bật cờ chờ (hoặc chạy qua `usePressLock`/`useActionLock`) và phải bắt lỗi có làm gì đó.
+ *  - trình xử lý sự kiện (`onClick`, `onPress`, `onSubmit`, `onUse`…) tự `await` lời gọi API, kể cả `fetch` gọi thẳng: phải bật cờ chờ (hoặc chạy qua `usePressLock`/`useActionLock`) và phải bắt lỗi có làm gì đó.
  * Nhìn trong một tệp, đi theo hàm khai trong tệp đó. Giá trị đưa ra ngoài nguyên cả (trả về từ hook, truyền làm prop) thì nơi nhận tự lo.
  */
 export interface ApiFeedbackIssue {
@@ -12,14 +12,14 @@ export interface ApiFeedbackIssue {
   missing: ('chờ' | 'lỗi')[];
 }
 
-const API_MODULE = /^(@tubutree\/app-core\/(api\/|[\w-]+\/[\w-]*api)|(@\/lib|\.{1,2}(\/[\w-]+)*)\/[\w-]*(client|client-api|-api)$)/;
+const API_MODULE = /^(@tubutree\/app-core\/(api\/|[\w-]+\/[\w-]*api)|(@\/lib|\.{1,2})(\/[\w-]+)*\/[\w-]*(client|client-api|-api)$|(@\/lib|\.{1,2})(\/[\w-]+)+\/api$)/;
 const QUERY_NAME = /(Query|Queries|Key|Url|Text|Error|Path)$|^(is|use|format|has|fill|to)[A-Z]|^[A-Z]/;
 /** Xuất từ mô-đun API nhưng không gọi mạng. */
 const NOT_A_CALL = new Set(['errorStatus', 'reviewHref', 'miniDeviceId', 'writeWebCookie']);
 /** Thành phần nhận Promise từ trình xử lý và tự lo trạng thái chờ lẫn lỗi. */
 const OWNS_PROMISE = new Set(['AddressForm', 'AddressFormLazy']);
 const MUTATION_HOOK = /^use(Locked)?Mutation$/;
-const HANDLER_PROP = /^on(Click|Press|Submit|Confirm|Save|Select|Pick|Toggle|Change|Retry)$/;
+const HANDLER_PROP = /^on(Click|Press|Submit|Confirm|Save|Select|Pick|Toggle|Change|Retry|Use)$/;
 const PENDING_NAME = /busy|pending|loading|saving|sending|submitting|uploading|working|inflight|locked|claiming|joining|adding|checking|starting|removing|voting|buying|posting|phase|status|step/i;
 const LOCK_HOOK = /^use(PressLock|ActionLock|UploadBusy)$/;
 
@@ -70,7 +70,7 @@ const handlesOption = (n: ts.Node | undefined): boolean => (n && ts.isMethodDecl
 export function scanApiFeedback(file: string, source: string): ApiFeedbackIssue[] {
   const sf = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   const lineOf = (n: ts.Node) => sf.getLineAndCharacterOfPosition(n.getStart(sf)).line + 1;
-  const apiNames = new Set<string>(['apiFetch', 'coreHttp', 'rawCoreHttp']);
+  const apiNames = new Set<string>(['apiFetch', 'coreHttp', 'rawCoreHttp', 'fetch']);
   const fns = new Map<string, Fn>();
   const lockNames = new Set<string>();
   const mutations: { name: string | null; pattern: ts.BindingName | null; call: ts.CallExpression }[] = [];
@@ -181,7 +181,7 @@ export function scanApiFeedback(file: string, source: string): ApiFeedbackIssue[
         // Việc chạy qua mutation đã soát ở vòng trên.
         if (ts.isCallExpression(c) && ts.isPropertyAccessExpression(c.expression) && /^mutate(Async)?$/.test(c.expression.name.text)) return false;
         if (ts.isCallExpression(c)) {
-          const root = c.expression.getText(sf).split(/[.<(]/)[0] ?? '';
+          const root = c.expression.getText(sf).replace(/^(window|globalThis)\./, '').split(/[.<(]/)[0] ?? '';
           if (apiNames.has(root)) calls ??= c.expression.getText(sf);
           if (lockNames.has(root)) pending = true;
           if (/^set[A-Z]/.test(root) && PENDING_NAME.test(root)) pending = true;

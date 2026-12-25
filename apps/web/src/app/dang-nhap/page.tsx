@@ -15,6 +15,7 @@ import { useAuth } from '@/lib/auth-context';
 import { DEFAULT_SUPPORT, getPublicSupport } from '@/lib/api';
 import { loginFailureMessage, ZALO_UNAVAILABLE_NOTICE, ZALO_UNAVAILABLE_NOTICE_PHONE } from '@/lib/login-errors';
 import { zaloUnavailableRemembered } from '@/lib/zalo-unavailable';
+import { openLoginIntent, type LoginIntentKind } from '@/lib/login-intent';
 import { rememberReturnTo, safeReturnPath } from '@/lib/return-to';
 import { routeTemplate, trackPurchase } from '@/lib/analytics';
 import { markZaloBackSeen, pendingZaloLogin } from '@/lib/zalo-oauth-attempt';
@@ -37,6 +38,17 @@ const SENTENCE_LINK = 'tubu-hit-44 whitespace-nowrap font-medium text-forest-700
 
 type Redirecting = 'zalo' | 'google' | null;
 
+/**
+ * Khách vừa bấm gì mà phải đăng nhập, thay cho câu giới thiệu chung. Mua chung không hứa "xong ngay": máy chủ từ chối tài khoản Email và Google chưa xác minh SĐT
+ * (`assertRealUser`), nên nói điều kiện trước khi khách chọn cách đăng nhập.
+ */
+const REASON: Record<LoginIntentKind, string> = {
+  wishlist: 'Đăng nhập xong, món vừa chọn sẽ được lưu vào Yêu thích.',
+  group: 'Đăng nhập để mở nhóm mua chung. Cần tài khoản Zalo hoặc số điện thoại đã xác minh.',
+  join: 'Đăng nhập để vào nhóm mua chung. Cần tài khoản Zalo hoặc số điện thoại đã xác minh.',
+  restock: 'Đăng nhập xong, Tubu Tree sẽ báo bạn khi món này có hàng.',
+};
+
 function LoginInner() {
   const router = useRouter();
   const params = useSearchParams();
@@ -48,6 +60,11 @@ function LoginInner() {
   // Lần trước Zalo đã trả -14029 trên máy này (nhớ 3 ngày): lần này đưa cách khác lên đầu, Zalo xuống dưới. Đọc sau khi dựng trang để HTML đầu khớp.
   const [zaloRemembered, setZaloRemembered] = useState(false);
   useEffect(() => setZaloRemembered(zaloUnavailableRemembered()), []);
+  const [reason, setReason] = useState<string | null>(null);
+  useEffect(() => {
+    const intent = openLoginIntent(returnTo);
+    setReason(intent ? REASON[intent.kind] : null);
+  }, [returnTo]);
   const zaloDown = zaloPending || zaloRemembered;
   const { status, startZaloLogin, startGoogleLogin, zaloLoginConfigured } = useAuth();
   const [error, setError] = useState<string | null>(null);
@@ -173,7 +190,7 @@ function LoginInner() {
         <Image src={tubuLogo2x} alt="Tubu Tree" width={160} height={58} loading="eager" fetchPriority="high" className="h-[58px] w-[160px] object-contain" />
       </picture>
       <h1 className="mt-5 font-display text-2xl font-semibold text-forest-800">Đăng nhập</h1>
-      <p className="mt-2 text-stone-700">Mua sắm, tích Điểm Xanh và theo dõi đơn hàng.</p>
+      <p className="mt-2 text-stone-700">{(!unavailable && reason) || 'Mua sắm, tích Điểm Xanh và theo dõi đơn hàng.'}</p>
       {benefit && (
         <p data-testid="login-benefit" className="mt-3 rounded-control bg-forest-50 px-3 py-2 text-sm font-medium text-forest-800">
           {benefit}

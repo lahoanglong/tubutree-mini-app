@@ -42,7 +42,10 @@ import { pointsEarnPreview, pointsEarnText } from '@/lib/points-earn';
 import { pointsEarnPopup, POINTS_EARN_POPUP } from '@tubutree/app-core/points-earn-popup';
 import { percentLabel, pointsBoostOf } from '@/lib/points-boost';
 import { pointsBoostText } from '@/lib/home-text';
+import { rememberLoginIntent, takeLoginIntent } from '@/lib/login-intent';
+import { announceNotice } from '@/lib/notice';
 import { loginHref } from '@/lib/return-to';
+import { useAfterSession } from '@/lib/use-after-session';
 import { freeshipLine, freeshipPlaceholder, groupBuyPitch, FREESHIP_MASK_CLASS, OFFERS_HINT_KEY, OFFERS_SLOT_MASK_CLASS, offersSlotNeeded, pdpCoupons, resolveFreeshipFrom } from '@/lib/pdp-logic';
 import { platformBridge } from '@/lib/platform-bridge';
 import { getCart } from '@/lib/shop-client';
@@ -540,21 +543,39 @@ export function PdpGroupBuyRow({ productId, slug }: { productId: string; slug: s
     },
     onError: (e: unknown) => setError(actionErrorText(e)),
   });
-  const waiting = create.isPending || leavingUi;
-
-  const onClick = () => {
-    if (leaving.current || phase === 'loading') return;
+  const sayOffline = () => setError(offlineMessage('mở nhóm mua chung được'));
+  const open = () => {
     if (phase === 'unavailable') {
-      setError(offlineMessage('mở nhóm mua chung được'));
+      sayOffline();
       return;
     }
     if (phase === 'guest') {
       setError(null);
+      rememberLoginIntent({ kind: 'group', id: productId, path: pagePath(slug) });
       router.push(loginHref(pagePath(slug)));
       return;
     }
     create.mutate();
   };
+  const session = useAfterSession<true>(phase !== 'loading', open, sayOffline);
+  const waiting = create.isPending || leavingUi || session.queued !== null;
+
+  const onClick = () => {
+    if (leaving.current) return;
+    if (phase === 'loading') {
+      setError(null);
+      session.wait(true);
+      return;
+    }
+    open();
+  };
+
+  // Quay về sau đăng nhập: mở nốt nhóm khách đã bấm. Trang mở lại ở đầu, hàng nút nằm dưới xa, nên lỗi phải báo thêm ở ô nổi.
+  useEffect(() => {
+    if (phase === 'authenticated' && takeLoginIntent('group', pagePath(slug))) create.mutate(undefined, { onError: (e) => announceNotice(actionErrorText(e)) });
+    // `create` đổi tham chiếu mỗi lần vẽ: chạy theo phiên là đủ.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase, slug]);
 
   return (
     <div className={bandRow}>
