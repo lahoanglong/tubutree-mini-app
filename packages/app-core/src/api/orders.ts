@@ -3,6 +3,7 @@ import type { CancelReasonBody } from '../cancel-reasons';
 import type { HttpClient } from '../http';
 import type { PageResponse } from './catalog';
 import type { CartSummary } from './cart';
+import { withRepurchaseKey } from './cart-add-key';
 import type { SplitOrderDTO } from './checkout';
 
 export type ReturnReasonCode = 'DEFECTIVE' | 'WRONG_ITEM' | 'DAMAGED' | 'EXPIRED' | 'OTHER';
@@ -238,9 +239,9 @@ export const repurchaseOrder = (
   code: string,
   body: { items?: { orderItemId: string; quantity: number }[]; addSource?: RepurchaseAddSource } = {},
 ) =>
-  http
-    .post<CartSummary & { cart?: CartSummary; results?: RepurchaseLineResult[] }>(`/orders/${code}/repurchase`, body)
-    .then((raw) => normalizeRepurchaseResponse(raw));
+  withRepurchaseKey(code, body.items, (headers) =>
+    http.post<CartSummary & { cart?: CartSummary; results?: RepurchaseLineResult[]; noneLeftInCart?: boolean }>(`/orders/${code}/repurchase`, body, { headers }),
+  ).then((raw) => normalizeRepurchaseResponse(raw));
 export interface ReturnRequestBody {
   reasonCode: ReturnReasonCode;
   reason?: string;

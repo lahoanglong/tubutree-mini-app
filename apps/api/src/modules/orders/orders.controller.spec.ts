@@ -1,3 +1,4 @@
+import { BadRequestException } from '@nestjs/common';
 import { OrdersController } from './orders.controller';
 import type { OrdersService } from './orders.service';
 import { ReturnEstimateDto, ReturnRequestDto } from './dto/return-request.dto';
@@ -50,6 +51,15 @@ describe('OrdersController', () => {
     expect(repurchase).toHaveBeenLastCalledWith('u1', 'A', { items: [{ orderItemId: 'i1', quantity: 2 }], addSource: 'repurchase' });
     await ctrl.repurchase('u1', 'A', undefined as never);
     expect(repurchase).toHaveBeenLastCalledWith('u1', 'A', { items: undefined, addSource: undefined });
+  });
+  it('repurchase đọc Idempotency-Key cùng luật với đặt đơn: chuyển khoá đã cắt trắng, khoá sai định dạng → 400 trước khi gọi service', () => {
+    const repurchase = jest.fn().mockResolvedValue({ items: [], results: [] });
+    const ctrl = new OrdersController({ repurchase } as unknown as OrdersService, {} as never, {} as never, {} as never, {} as never, {} as never);
+    const call = ctrl.repurchase.bind(ctrl) as (...args: unknown[]) => unknown;
+    void call('u1', 'A', undefined, ' repurchase-1234 ');
+    expect(repurchase).toHaveBeenLastCalledWith('u1', 'A', { items: undefined, addSource: undefined, idempotencyKey: 'repurchase-1234' });
+    expect(() => call('u1', 'A', undefined, 'ngắn')).toThrow(BadRequestException);
+    expect(repurchase).toHaveBeenCalledTimes(1);
   });
 
   it('POST :code/return-request validate body bằng ReturnRequestDto (ảnh minh chứng chỉ https Cloudinary / base64 raster — C-050)', () => {

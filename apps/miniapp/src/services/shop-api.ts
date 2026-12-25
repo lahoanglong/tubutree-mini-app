@@ -3,7 +3,7 @@ import type { FlowerOrderInput } from '@tubutree/app-core/flower-zone';
 import type { ContentTouch } from '@tubutree/app-core/content/content-touch';
 import type { DeliverySchedule } from '@tubutree/app-core/api/config';
 import type { SubscribeProgram, SubscribePrograms } from '@tubutree/app-core/api/subscriptions';
-import { withCartAddKey } from '@tubutree/app-core/api/cart-add-key';
+import { withCartAddKey, withRepurchaseKey } from '@tubutree/app-core/api/cart-add-key';
 import { flashAllowancePath } from '@tubutree/app-core/api/flash-allowance';
 import { normalizeSuggestMeta, type BrandCount, type SuggestMeta } from '@tubutree/app-core/api/catalog';
 import { api, getAccessToken } from './api';
@@ -1094,9 +1094,11 @@ export const repurchaseOrder = (
   code: string,
   body: { items?: { orderItemId: string; quantity: number }[]; addSource?: RepurchaseAddSource } = {},
 ) =>
-  api
-    .post<CartSummary & { cart?: CartSummary; results?: RepurchaseLineResult[] }>(`/orders/${code}/repurchase`, body)
-    .then((r) => normalizeRepurchaseResponse(r.data));
+  withRepurchaseKey(code, body.items, (headers) =>
+    api
+      .post<CartSummary & { cart?: CartSummary; results?: RepurchaseLineResult[]; noneLeftInCart?: boolean }>(`/orders/${code}/repurchase`, body, { headers })
+      .then((r) => r.data),
+  ).then((raw) => normalizeRepurchaseResponse(raw));
 export interface ReturnRequestBody {
   reasonCode: ReturnReasonCode;
   reason?: string;

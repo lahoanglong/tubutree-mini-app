@@ -160,7 +160,14 @@ export type AddItemsOutcome =
   | { ok: true; toppedUp?: number }
   | { ok: false; error: 'UNAVAILABLE' | 'STOCK' };
 
-/** `game_action_keys.action` của thêm giỏ (một món hay cả bộ). Bảng này được dọn sau 30 ngày. */
+/** Khoá của một lần mua lại đơn. `lines` nhận kết quả đã chốt, trả kết quả từng dòng để lưu cạnh khoá: gửi lại thì khách nhận đúng kết quả lần đầu. */
+export interface AddItemsClaim {
+  key: string;
+  content: string;
+  lines: (outcomes: AddItemsOutcome[]) => object[];
+}
+
+/** `game_action_keys.action` của thêm giỏ (một món, cả bộ hay mua lại đơn). Bảng này được dọn sau 30 ngày. */
 const CART_ADD_ACTION = 'cart-add';
 
 type CartAddLine = Pick<AddItemDto, 'variationId' | 'quantity'>;
@@ -759,16 +766,32 @@ export class CartService {
     key: string | undefined,
     lines: readonly CartAddLine[],
   ): Promise<boolean> {
-    if (!key) return false;
+    return key !== undefined && (await this.savedAdd(db, userId, key, cartAddContent(lines))) !== undefined;
+  }
+
+  /** `result` đã lưu của khoá, undefined khi khoá chưa ghi. Thêm giỏ lưu thẳng nội dung; mua lại đơn lưu `{ content, lines }`. */
+  private async savedAdd(
+    db: Pick<Prisma.TransactionClient, 'gameActionKey'>,
+    userId: string,
+    key: string,
+    content: string,
+  ): Promise<Prisma.JsonValue | undefined> {
     const row = await db.gameActionKey.findUnique({
       where: { userId_action_key: { userId, action: CART_ADD_ACTION, key } },
       select: { result: true },
     });
-    if (!row) return false;
-    if (row.result !== cartAddContent(lines)) {
+    if (!row) return undefined;
+    const saved = typeof row.result === 'string' ? row.result : (row.result as { content?: unknown } | null)?.content;
+    if (saved !== content) {
       throw new BadRequestException('Yêu cầu trước đó với món khác đã được xử lý, bạn tải lại trang nhé.');
     }
-    return true;
+    return row.result;
+  }
+
+  /** Kết quả từng dòng của lần mua lại mang khoá này; null khi lần đó chưa ghi gì vào giỏ. */
+  async savedRepurchaseLines<T>(userId: string, key: string, content: string): Promise<T[] | null> {
+    const saved = await this.savedAdd(this.prisma, userId, key, content);
+    return saved === undefined ? null : (saved as unknown as { lines: T[] }).lines;
   }
 
   /**
@@ -782,11 +805,22 @@ export class CartService {
     lines: readonly CartAddLine[],
   ): Promise<boolean> {
     if (!key) return true;
+    const content = cartAddContent(lines);
+    return this.claimKey(tx, userId, key, content, content);
+  }
+
+  private async claimKey(
+    tx: Pick<Prisma.TransactionClient, 'gameActionKey'>,
+    userId: string,
+    key: string,
+    content: string,
+    result: Prisma.InputJsonValue,
+  ): Promise<boolean> {
     const { count } = await tx.gameActionKey.createMany({
-      data: [{ userId, action: CART_ADD_ACTION, key, result: cartAddContent(lines) }],
+      data: [{ userId, action: CART_ADD_ACTION, key, result }],
       skipDuplicates: true,
     });
-    return count === 1 || !(await this.alreadyAdded(tx, userId, key, lines));
+    return count === 1 || (await this.savedAdd(tx, userId, key, content)) === undefined;
   }
 
   /** `idempotencyKey` tuỳ chọn (bản khách cũ không gửi): gửi lại cùng khoá thì trả giỏ hiện tại, không cộng thêm. */
@@ -853,11 +887,14 @@ export class CartService {
    *
    * `topUp` nhận kết quả vòng kiểm tra và trả phần bù thêm cho các dòng đã đạt (vd chỗ tồn mà dòng bị từ chối đã giữ): phần bù được kiểm
    * tồn cộng dồn rồi gộp vào dòng gốc, nên vẫn một transaction và một sự kiện add_to_cart cho mỗi dòng, không có lần ghi thứ hai để hỏng nửa chừng.
+   *
+   * `claim`: chiếm khoá như `claimAdd`. Yêu cầu khác đã ghi khoá này thì không ghi gì; người gọi đọc kết quả đã lưu bằng `savedRepurchaseLines`,
+   * không dùng kết quả trả về ở đây.
    */
   async addItems(
     userId: string,
     lines: { variationId: string; quantity: number; addSource?: string }[],
-    opts: { topUp?: (outcomes: AddItemsOutcome[]) => { index: number; quantity: number }[] } = {},
+    opts: { topUp?: (outcomes: AddItemsOutcome[]) => { index: number; quantity: number }[]; claim?: AddItemsClaim } = {},
   ): Promise<AddItemsOutcome[]> {
     if (lines.length === 0) return [];
     const cartId = await this.ensureCart(userId);
@@ -928,7 +965,12 @@ export class CartService {
           ? 1
           : 0,
     );
+    const { claim } = opts;
     await this.prisma.$transaction(async (tx) => {
+      if (claim) {
+        const result = { content: claim.content, lines: claim.lines(outcomes) } as Prisma.InputJsonObject;
+        if (!(await this.claimKey(tx, userId, claim.key, claim.content, result))) return;
+      }
       await this.touchCart(tx, cartId);
       for (const { line, quantity } of byVariation) {
         await tx.cartItem.upsert({

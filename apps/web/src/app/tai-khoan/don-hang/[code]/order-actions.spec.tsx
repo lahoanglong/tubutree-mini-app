@@ -561,7 +561,7 @@ describe('chi tiết đơn — mua lại (BUYERWEB-13)', () => {
     click(btn(container, 'Mua lại đơn này')!);
     expect(document.querySelector('[role="dialog"]')).toBeNull();
     await settled(() => {
-      expect(mocks.corePost).toHaveBeenCalledWith('/orders/TB-9/repurchase', { items: [{ orderItemId: 'i1', quantity: 2 }], addSource: 'repurchase' });
+      expect(mocks.corePost).toHaveBeenCalledWith('/orders/TB-9/repurchase', { items: [{ orderItemId: 'i1', quantity: 2 }], addSource: 'repurchase' }, { headers: { 'Idempotency-Key': expect.any(String) } });
       expect(mocks.push).toHaveBeenCalledWith('/gio-hang');
     });
   });
@@ -628,7 +628,7 @@ describe('chi tiết đơn — mua lại (BUYERWEB-13)', () => {
         { orderItemId: 'i2', quantity: 1 },
       ],
       addSource: 'repurchase',
-    });
+    }, { headers: { 'Idempotency-Key': expect.any(String) } });
     expect(container.querySelector('a[href="/gio-hang"]')?.textContent).toBe('Xem giỏ');
     expect(mocks.push).not.toHaveBeenCalled();
   });

@@ -52,7 +52,7 @@ describe('useReorder', () => {
     await act(async () => {
       await result.current.submit(ORDER, [{ key: 'a', variationId: 'v-a', quantity: 1 }]);
     });
-    expect(mocks.post).toHaveBeenCalledWith('/orders/TUBU1/repurchase', { items: [{ orderItemId: 'a', quantity: 1 }], addSource: 'repurchase' });
+    expect(mocks.post).toHaveBeenCalledWith('/orders/TUBU1/repurchase', { items: [{ orderItemId: 'a', quantity: 1 }], addSource: 'repurchase' }, { headers: { 'Idempotency-Key': expect.any(String) } });
   });
 
   it('gửi kèm gian hàng CTV đang ghi công như giỏ thường', async () => {
@@ -84,7 +84,7 @@ describe('useReorder', () => {
     expect(mocks.post).toHaveBeenCalledWith('/orders/TUBU1/repurchase', {
       items: [{ orderItemId: 'a', quantity: 1 }, { orderItemId: 'b', quantity: 2 }],
       addSource: 'repurchase',
-    });
+    }, { headers: { 'Idempotency-Key': expect.any(String) } });
     expect(summary).toMatchObject({ addedUnits: 1, hasProblems: true });
     expect((summary as unknown as { message: string }).message).toContain('SP b (hết hàng)');
     expect(mocks.push).not.toHaveBeenCalled();

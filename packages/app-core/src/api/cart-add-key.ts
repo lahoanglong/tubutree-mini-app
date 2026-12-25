@@ -27,29 +27,42 @@ function noneInCart(cart: unknown, lines: readonly CartAddLine[]): boolean {
   return Array.isArray(items) && !items.some((i) => lines.some((l) => l.variationId === i.variationId));
 }
 
+type Send<T> = (headers: Record<string, string>) => Promise<T>;
+
 /**
  * Gửi một lần thêm giỏ kèm Idempotency-Key. Lần gửi chưa rõ kết quả thì giữ khoá: khách bấm lại cùng món, cùng số lượng là gửi đúng khoá đó, máy
  * chủ không cộng thêm. Khoá đang bay thì không cho lần bấm khác mượn: hai lần bấm cùng lúc vẫn là hai lần thêm.
  */
-export async function withCartAddKey<T>(
-  lines: readonly CartAddLine[],
-  send: (headers: Record<string, string>) => Promise<T>,
-): Promise<T> {
+export function withCartAddKey<T>(lines: readonly CartAddLine[], send: Send<T>): Promise<T> {
   const content = lines.map((l) => `${l.variationId}:${l.quantity}`).sort().join('|');
+  return sendKeyed(content, send, (cart) => noneInCart(cart, lines));
+}
+
+/** Như `withCartAddKey` cho "Mua lại cả đơn". Dòng đơn không mang id phân loại nên máy chủ tự báo món của lần trước đã rời giỏ (`noneLeftInCart`). */
+export function withRepurchaseKey<T extends { noneLeftInCart?: boolean }>(
+  orderCode: string,
+  items: readonly { orderItemId: string; quantity: number }[] | undefined,
+  send: Send<T>,
+): Promise<T> {
+  const lines = items ? items.map((i) => `${i.orderItemId}:${i.quantity}`).sort().join('|') : '*';
+  return sendKeyed(`repurchase:${orderCode}:${lines}`, send, (res) => res?.noneLeftInCart === true);
+}
+
+async function sendKeyed<T>(content: string, send: Send<T>, gone: (res: T) => boolean): Promise<T> {
   const prior = held.get(content);
   held.delete(content);
   const reused = prior !== undefined && Date.now() - prior.at <= CART_KEY_HOLD_MS;
   const key = reused ? prior.key : newKey();
-  let cart: T;
+  let res: T;
   try {
-    cart = await send({ 'Idempotency-Key': key });
+    res = await send({ 'Idempotency-Key': key });
   } catch (err) {
     if (!REJECTED.has(errorStatus(err) ?? 0)) held.set(content, { key, at: Date.now() });
     throw err;
   }
   // Lần trước đã vào giỏ, rồi khách xoá món hoặc đặt đơn xong: máy chủ thấy khoá cũ nên không thêm, mà khách đang muốn thêm.
-  if (reused && noneInCart(cart, lines)) return withCartAddKey(lines, send);
-  return cart;
+  if (reused && gone(res)) return sendKeyed(content, send, gone);
+  return res;
 }
 
 /** Chỉ cho test: khoá sống trong bộ nhớ trang nên ca trước để lại cho ca sau. */

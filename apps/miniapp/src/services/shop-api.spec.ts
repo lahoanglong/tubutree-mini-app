@@ -54,7 +54,26 @@ describe('shop-api — buy-flow 4a', () => {
     post.mockResolvedValue({ data: { ...CART, cart: CART, results: [] } });
     const r = await repurchaseOrder('TUBU1', { items: [{ orderItemId: 'i1', quantity: 2 }], addSource: 'repurchase' });
     expect(r).toEqual({ cart: CART, results: [], legacy: false });
-    expect(post).toHaveBeenCalledWith('/orders/TUBU1/repurchase', { items: [{ orderItemId: 'i1', quantity: 2 }], addSource: 'repurchase' });
+    expect(post).toHaveBeenCalledWith(
+      '/orders/TUBU1/repurchase',
+      { items: [{ orderItemId: 'i1', quantity: 2 }], addSource: 'repurchase' },
+      { headers: { 'Idempotency-Key': expect.any(String) } },
+    );
+  });
+
+  it('repurchaseOrder hết giờ rồi bấm lại: cùng khoá; món lần trước đã rời giỏ thì gửi lại với khoá mới', async () => {
+    post.mockReset();
+    post
+      .mockRejectedValueOnce(Object.assign(new Error('timeout'), { code: 'ECONNABORTED' }))
+      .mockResolvedValueOnce({ data: { ...CART, cart: CART, results: [], noneLeftInCart: true } })
+      .mockResolvedValueOnce({ data: { ...CART, cart: CART, results: [] } });
+    const body = { items: [{ orderItemId: 'i9', quantity: 2 }] };
+    await expect(repurchaseOrder('TUBU9', body)).rejects.toThrow('timeout');
+    expect(await repurchaseOrder('TUBU9', body)).toEqual({ cart: CART, results: [], legacy: false });
+    const [a, b, c] = post.mock.calls.map((call) => call[2]?.headers['Idempotency-Key']);
+    expect(a).toEqual(expect.any(String));
+    expect(b).toBe(a);
+    expect(c).not.toBe(a);
   });
 
   it('addToCart chỉ gửi addSource khi có', async () => {
