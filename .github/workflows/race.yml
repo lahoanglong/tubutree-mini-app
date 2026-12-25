@@ -2,25 +2,13 @@ name: Race suite
 
 # Bộ test race chạy trên Postgres THẬT (không mock Prisma): tiền, Điểm Xanh, flash sale, idempotency, huỷ/trả đơn song song...
 # chỉ được bảo vệ ở đây, ci.yml (jest, mock) không phủ. DB phải tên `tubutree_it`: apps/api/test/integration-race/setup-env.ts
-# từ chối chạy trên DB khác. Chạy khi PR đụng API, hằng đêm (03:00 giờ VN) và bằng tay.
+# từ chối chạy trên DB khác. ci.yml gọi ở mọi lượt chạy đủ (release, PR đụng API, hằng đêm); chạy riêng được bằng tay.
 on:
   workflow_dispatch: {}
-  pull_request:
-    branches: [main]
-    paths:
-      - 'apps/api/**'
-      - 'packages/shared-types/**'
-      - 'pnpm-lock.yaml'
-      - '.github/workflows/race.yml'
-  schedule:
-    - cron: '0 20 * * *'
+  workflow_call: {}
 
 permissions:
   contents: read
-
-concurrency:
-  group: race-${{ github.ref }}
-  cancel-in-progress: true
 
 jobs:
   race:
