@@ -9,8 +9,8 @@ import { writableTempDb } from './support/waste-db';
 
 /**
  * Trang chủ web với dữ liệu như PROD: thương hiệu có trang công khai, món có ảnh, một đợt Giờ vàng đang chạy và banner vòng quay. Trình duyệt và máy chủ web cùng gọi
- * API thật (không mock) nên hai bên thấy cùng dữ liệu. Chỉ ghi DB tạm (writableTempDb), trả lại sau tệp; thuộc project "Web Customer Thumbs DB" vì cũng gán tạm
- * ảnh sản phẩm như lcp-priority-db.web.spec.ts.
+ * API thật (không mock) nên hai bên thấy cùng dữ liệu. Chỉ ghi DB tạm (writableTempDb), trả lại sau tệp; thuộc project "Web Customer Rails DB", chạy sau
+ * lcp-priority-db.web.spec.ts vì hai tệp cùng gán tạm ảnh sản phẩm.
  */
 test.describe.configure({ mode: 'serial' });
 
@@ -71,7 +71,7 @@ let undo: Undo | null = null;
 let html = '';
 
 test.beforeAll(async ({ request }, testInfo) => {
-  test.skip(testInfo.project.name !== 'Web Customer Thumbs DB', 'ca ghi DB chỉ chạy ở project Web Customer Thumbs DB, sau các project web khách');
+  test.skip(testInfo.project.name !== 'Web Customer Rails DB', 'ca ghi DB chỉ chạy ở project Web Customer Rails DB, sau các project web khách');
   test.skip(!writableTempDb(seedDatabaseUrl()), 'DB không phải DB tạm');
   test.setTimeout(240_000);
   const now = Date.now();
@@ -103,6 +103,13 @@ test.beforeAll(async ({ request }, testInfo) => {
   await expect
     .poll(async () => ((await (await request.get(`${API}/campaigns?placement=HOME_TOP`)).json()) as { linkValue: string | null }[]).some((c) => c.linkValue === WHEEL_PATH), { timeout: API_CACHE_WAIT_MS, intervals: [3_000] })
     .toBe(true);
+  // Danh sách từng thương hiệu cũng nằm trong bộ nhớ đệm của API: dựng `/` khi API còn trả món chưa có ảnh thì thương hiệu đó mất dải.
+  for (const b of BRANDS) {
+    const list = `${API}/products?brand=${encodeURIComponent(b.name)}&sort=best_seller&inStock=true&limit=12`;
+    await expect
+      .poll(async () => ((await (await request.get(list)).json()) as { data: { thumbnail: string | null }[] }).data.some((p) => p.thumbnail), { message: `API có món kèm ảnh của ${b.name}`, timeout: API_CACHE_WAIT_MS, intervals: [1_000] })
+      .toBe(true);
+  }
   html = await regenerateHome(request);
 });
 

@@ -306,8 +306,9 @@ test.describe('Web khách: Trang chủ /', () => {
     mockHome(api);
     // HTML đầu dựng từ cấu hình của DB e2e; trình duyệt phải nhận đúng cấu hình đó, nếu không chữ Quà khách mới đổi số dòng
     // (vd "đơn đầu tiên từ 199.000đ" so với "đơn từ 350.000đ") và Danh mục lệch vì dữ liệu mock chứ không vì bố cục.
-    // Lấy theo URL trình duyệt gọi, không theo cổng mặc định.
-    api.get('/config/public', async ({ request: browserRequest }) => (await request.get(browserRequest.url())).json());
+    // Lấy theo URL trình duyệt gọi, không theo cổng mặc định. Danh sách sản phẩm cũng vậy: kệ Bán chạy nhất đứng trên Danh mục, thay các món của DB bằng
+    // 3 món mock làm lưới máy tính mất một hàng.
+    for (const path of ['/config/public', '/products']) api.get(path, async ({ request: browserRequest }) => (await request.get(browserRequest.url())).json());
     let openJs!: () => void;
     const jsHeld = new Promise<void>((resolve) => { openJs = resolve; });
     await page.route(/\/_next\/static\/.*\.js/, async (route) => {

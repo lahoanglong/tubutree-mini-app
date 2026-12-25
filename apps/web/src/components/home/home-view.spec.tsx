@@ -727,6 +727,18 @@ describe('HomeView — đầu trang theo ý chủ: Giá sốc, vòng quay, bán 
     const shared = await mount(<HomeView initial={{ flash: [], campaigns: [], brandRails: { brands: [], lead: [] } }} />);
     expect(region(shared, 'Bán chạy nhất')).not.toBeNull();
   });
+
+  it('có dải thương hiệu thì dải Story xuống dưới lưới Gợi ý và điện thoại chỉ thấy bốn thẻ gợi ý; không có thì giữ như cũ', async () => {
+    const suggest = { suggest: SUGGEST_PAGE(), suggestSeed: '20261102' };
+    const phoneHidden = (c: HTMLElement) => Array.from(block(c, 'suggest').querySelectorAll('[data-testid="catalog-grid"] > li')).filter((li) => li.classList.contains('hidden')).length;
+    const rails = await mount(<HomeView initial={{ flash: [], campaigns: [], brandRails, ...suggest }} />);
+    expect(blockOrder(rails).indexOf('stories')).toBeGreaterThan(blockOrder(rails).indexOf('suggest'));
+    expect(phoneHidden(rails)).toBe(SUGGEST_HOME_CAP - 4);
+    mounted!.unmount();
+    const shared = await mount(<HomeView initial={{ flash: [], campaigns: [], ...suggest }} />);
+    expect(blockOrder(shared).indexOf('stories')).toBeLessThan(blockOrder(shared).indexOf('suggest'));
+    expect(phoneHidden(shared)).toBe(0);
+  });
 });
 
 describe('HomeView — dữ liệu server tải sẵn', () => {

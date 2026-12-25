@@ -214,7 +214,7 @@ function HomeViewBody({ initial }: { initial: HomeInitial }) {
         // Dữ liệu server không đủ món có ảnh cho dải: dải không hiện, nên không giữ chỗ (khung 144px rồi co về 0 là một lần nhảy trang).
         <HomeStoriesUnreserved initialBestSellers={initial.bestSellers} reserve={false} />
       ) : (
-        <DeferUntilNear placeholderStyle={STORIES_PLACEHOLDER} rootMargin={LOWER_BLOCK_NEAR}>
+        <DeferUntilNear placeholderStyle={STORIES_PLACEHOLDER}>
           <HomeStories initialBestSellers={initial.bestSellers} />
         </DeferUntilNear>
       ),
@@ -251,8 +251,13 @@ function HomeViewBody({ initial }: { initial: HomeInitial }) {
       />
     ),
     suggest: (
-      <DeferUntilNear placeholderStyle={SUGGEST_PLACEHOLDER} placeholderClassName={SUGGEST_PLACEHOLDER_CLASS} rootMargin={LOWER_BLOCK_NEAR}>
+      <DeferUntilNear
+        placeholderStyle={brandRails ? SUGGEST_SHORT_PLACEHOLDER : SUGGEST_PLACEHOLDER}
+        placeholderClassName={SUGGEST_PLACEHOLDER_CLASS}
+        rootMargin={brandRails ? SUGGEST_BELOW_RAILS_NEAR : undefined}
+      >
         <SuggestBelowRails
+          shortOnPhone={brandRails !== null}
           initial={initial.suggest}
           seed={initial.suggestSeed}
           exclude={shelves.seen}
@@ -285,6 +290,7 @@ function HomeViewBody({ initial }: { initial: HomeInitial }) {
         <div data-testid="home-game-block" className="tubu-gph-slot">
           <GreenPlayHub />
         </div>
+        {brandRails && wrap('stories')}
         <HomeVerticalShelves />
         <HomeGuides />
       </DeferUntilNear>
@@ -292,7 +298,8 @@ function HomeViewBody({ initial }: { initial: HomeInitial }) {
   );
   // Ô tìm (dính) đứng ngoài lưới: nó phải là con trực tiếp của trang thì `sticky` mới bám theo cuộn.
   const head: readonly HomeRenderBlock[] = order.filter((id) => id === 'search');
-  const rest = order.filter((id) => id !== 'search' && id !== 'context');
+  // Có dải thương hiệu thì dải Story (dựng từ chính các món bán chạy) xuống cụm dưới lưới Gợi ý: trang đã có nhiều dải món, không kéo dài thêm trước lưới.
+  const rest = order.filter((id) => id !== 'search' && id !== 'context' && !(brandRails && id === 'stories'));
   // Máy tính (HubLayout): khối giới thiệu mặc định (từ md) bên trái, dải ngữ cảnh ở `aside`, mọi khối còn lại bên dưới. Điện thoại giữ đúng thứ tự Mini: banner đã nằm trong ô khuyến mãi.
   // Khối mùa lễ (Noel Xanh) đứng ngay dưới dải ngữ cảnh như Mini; từ lg cùng cột phải với nó. Mùa không có giao diện thì không vẽ gì.
   const body = (
@@ -365,8 +372,8 @@ const CONTEXT_BLOCK: CSSProperties = { ...BLOCK_GAP, minHeight: HOME_CONTEXT_HEI
 // ngang, như khung chờ của Mini App.
 /** Cụm Game + kệ + Cẩm nang đứng DƯỚI lưới Gợi ý và chỉ dựng khi neo tới khung nhìn (rootMargin 0: lưới Gợi ý ngắn nên neo nằm sát, margin mặc định sẽ dựng cụm ngay ở màn đầu và làm DOM phình): không có trong HTML đầu, không đẩy lưới Gợi ý khi hiện. Neo giữ sẵn chiều cao khối Vườn Xanh (`.tubu-gph-slot`, cả lúc chunk của khối đang tải): ở màn rộng chân trang đã nằm trong khung nhìn, khối cao ~300px hiện ra sẽ đẩy chân trang (CLS). Kệ và Cẩm nang có khi rỗng nên không giữ chỗ. */
 const MORE_SHELVES_PLACEHOLDER: CSSProperties = {};
-/** Hai khối dưới các dải thương hiệu: dựng sớm ba phần tư màn là đủ, sớm hơn thì màn đầu gánh thêm nút và request của khối khách chưa thấy. */
-const LOWER_BLOCK_NEAR = '75% 0%';
+/** Lưới Gợi ý khi đứng dưới các dải thương hiệu: dựng sớm ba phần tư màn là đủ, sớm hơn thì màn đầu gánh thêm nút và request của khối khách chưa thấy. */
+const SUGGEST_BELOW_RAILS_NEAR = '75% 0%';
 /** Ở 375px thấy trọn hai thẻ Giá sốc đầu; một trong hai là ảnh LCP. */
 const FLASH_LEAD_PRIORITY = 2;
 const STORIES_PLACEHOLDER: CSSProperties = { height: HOME_SETTLING_HEIGHTS.stories };
@@ -378,4 +385,6 @@ const SUGGEST_PLACEHOLDER: CSSProperties = {
   ['--suggest-wait-md' as string]: `${SUGGEST_HEIGHT.md}px`,
   ['--suggest-wait-lg' as string]: `${SUGGEST_HEIGHT.lg}px`,
 };
+/** Dưới các dải thương hiệu, lưới ở điện thoại bớt một hàng hai thẻ: ảnh vuông 50vw − 22, thân thẻ 118, khe 12. */
+const SUGGEST_SHORT_PLACEHOLDER: CSSProperties = { ...SUGGEST_PLACEHOLDER, ['--suggest-wait' as string]: `calc(100vw + ${SUGGEST_HEIGHT.phoneFixed - 108}px)` };
 const SUGGEST_PLACEHOLDER_CLASS = 'min-h-[var(--suggest-wait)] md:min-h-[var(--suggest-wait-md)] lg:min-h-[var(--suggest-wait-lg)]';
