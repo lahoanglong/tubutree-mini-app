@@ -11,6 +11,7 @@ import { initialSlotId, slotAfterEnd, slotCategoryChips, slotListView, slotTabs 
 import { slotClock } from '@tubutree/app-core/merch/flash-next-slot';
 import { categoriesQuery } from '@tubutree/app-core/queries/catalog';
 import { flashSlotItemsQuery, flashSlotsQuery, flashUpcomingQuery } from '@tubutree/app-core/queries/flash-sale';
+import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
 import { serverNow } from '@tubutree/app-core/server-clock';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { useAuthPhase } from '@/lib/auth-phase';
@@ -21,6 +22,10 @@ import { coreHttp } from '@/lib/core-http';
 import { actionErrorText, loadErrorText } from '@/lib/error-text';
 import { PAGE_NARROW_UNTIL_LG } from '@/lib/page-frame';
 import { clearPendingRemind, rememberPendingRemind, takePendingRemind } from '@/lib/pending-remind';
+import { GUEST_BUY_FLAG_WAIT_MS, guestCartOn, publicConfigNow } from '@/lib/guest-cart/flag';
+import { addGuestLine, GUEST_CART_MAX_LINES } from '@/lib/guest-cart/store';
+import { guestCheckoutOn } from '@/lib/guest-checkout/flag';
+import { NAV_FAILED_EVENT } from '@/lib/notice';
 import { loginHref } from '@/lib/return-to';
 import { serverRejectedState } from '@/lib/server-rejected-state';
 import { settleWithin } from '@/lib/settle-within';
@@ -167,6 +172,56 @@ export default function FlashSlotsView() {
     },
   });
 
+  // Món khách vãng lai vừa thêm để mua và trang đang mở: trang đó không mở được thì bấm lại chỉ đi tiếp, thêm nữa là mua gấp đôi.
+  const guestLeaving = useRef<{ variationId: string; href: string } | null>(null);
+  const alive = useRef(true);
+  useEffect(() => {
+    alive.current = true;
+    const release = () => {
+      if (guestLeaving.current) releaseBuy();
+    };
+    // Back về bản trang trình duyệt giữ nguyên (bfcache): lượt mua trước đã xong, bấm lần này là mua mới.
+    const onPageShow = (e: PageTransitionEvent) => {
+      if (!e.persisted) return;
+      release();
+      guestLeaving.current = null;
+    };
+    window.addEventListener(NAV_FAILED_EVENT, release);
+    window.addEventListener('pageshow', onPageShow);
+    return () => {
+      alive.current = false;
+      window.removeEventListener(NAV_FAILED_EVENT, release);
+      window.removeEventListener('pageshow', onPageShow);
+    };
+  }, []);
+
+  /** Khách chưa đăng nhập: cùng luật với nút Mua ngay ở trang sản phẩm. Giới hạn suất và tồn kho do báo giá ở trang thanh toán áp. */
+  const buyAsGuest = async (item: FlashSlotItemData) => {
+    const leaving = guestLeaving.current;
+    if (leaving?.variationId === item.variationId) {
+      router.push(leaving.href);
+      return;
+    }
+    guestLeaving.current = null;
+    const cfg = await publicConfigNow(qc, GUEST_BUY_FLAG_WAIT_MS);
+    if (!alive.current) return;
+    const res = guestCartOn(cfg) ? addGuestLine({ variationId: item.variationId, slug: item.productSlug, quantity: 1 }) : null;
+    if (!res || (!res.ok && res.reason === 'storage')) {
+      releaseBuy();
+      router.push(loginHref(pathname || '/gio-vang'));
+      return;
+    }
+    if (!res.ok && res.reason === 'full') {
+      setError(fillWebCopy('guestCart.full', { n: GUEST_CART_MAX_LINES }));
+      releaseBuy();
+      return;
+    }
+    const href = guestCheckoutOn(cfg) ? '/thanh-toan' : '/gio-hang';
+    guestLeaving.current = { variationId: item.variationId, href };
+    markCheckoutEntry('flash');
+    router.push(href);
+  };
+
   // Khoá theo món: nhắc hai món khác nhau vẫn chạy song song, chạm đúp cùng một món chỉ gọi API một lần (cả đường tự đặt nhắc sau đăng nhập).
   const remindSeq = useRef(0);
   const remindMut = useLockedMutation({
@@ -263,7 +318,7 @@ export default function FlashSlotsView() {
     else router.push('/san-pham');
   };
 
-  /** Mua ngay và Nhắc tôi cần phiên: khách đi đăng nhập rồi quay lại trang này; phiên đang khôi phục thì chờ, mất kết nối thì nói rõ. */
+  /** Nhắc tôi (và Mua ngay của khách có phiên) cần phiên: khách đi đăng nhập rồi quay lại trang này; phiên đang khôi phục thì chờ, mất kết nối thì nói rõ. */
   const needSession = (): boolean => {
     if (authed) return false;
     if (phase === 'guest') router.push(loginHref(pathname || '/gio-vang'));
@@ -279,11 +334,13 @@ export default function FlashSlotsView() {
   };
 
   const onBuy = (item: FlashSlotItemData) => {
-    if (needSession() || buyingRef.current) return;
+    const guest = phase === 'guest';
+    if ((!guest && needSession()) || buyingRef.current) return;
     buyingRef.current = true;
     setBuyingId(item.itemId);
     clearMessages();
-    buyMut.mutate(item);
+    if (guest) void buyAsGuest(item);
+    else buyMut.mutate(item);
   };
 
   let body: ReactNode;

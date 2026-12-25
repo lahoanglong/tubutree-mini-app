@@ -278,6 +278,40 @@ describe('AddToCart — giỏ khách (cờ bật)', () => {
   });
 });
 
+describe('AddToCart: chọn phân loại không làm hàng chip chạy khỏi ngón tay', () => {
+  const TWO = [...VARIATIONS, { id: 'v2', name: '500ml', retailPrice: 300000, salePrice: 250000, stock: 5 }];
+  const pick = async (phone: boolean) => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: phone && query.includes('max-width'),
+      media: query,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+    }));
+    const scrollBy = vi.fn();
+    vi.stubGlobal('scrollBy', scrollBy);
+    const r = render(<AddToCart slug="dau-goi" variations={TWO} />, clientWith(true));
+    mounted.push(r);
+    await flush();
+    const group = r.container.querySelector<HTMLElement>('[data-section="pdp-variation-chips"]')!;
+    const chip = group.querySelectorAll('button')[1]!;
+    // Khối giá Giờ vàng cao hơn 96px chen vào phía trên khi chip thứ hai được chọn.
+    group.getBoundingClientRect = () => ({ top: chip.getAttribute('aria-pressed') === 'true' ? 396 : 300 }) as DOMRect;
+    await tap(chip);
+    return scrollBy;
+  };
+
+  it('điện thoại: cuộn bù đúng phần khối giá phía trên cao thêm', async () => {
+    const scrollBy = await pick(true);
+    expect(scrollBy.mock.calls).toEqual([[{ top: 96, behavior: 'instant' }]]);
+  });
+
+  it('máy tính: không tự cuộn', async () => {
+    expect(await pick(false)).not.toHaveBeenCalled();
+  });
+});
+
 describe('AddToCart — giỏ khách tắt (hành vi cũ)', () => {
   it('"Thêm vào giỏ": nhớ món rồi sang đăng nhập, giỏ khách không đổi', async () => {
     const { container } = await mount(clientWith(false));
