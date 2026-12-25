@@ -267,6 +267,29 @@ describe('BottomSheet', () => {
       expect(screen.getByRole('dialog')).toHaveFocus();
     });
 
+    it('ZaUI đang đẩy transform lên thì tấm vẫn ghim tại chỗ; nắm thanh kéo thì nhả ghim và không ghim lại giữa lượt kéo', async () => {
+      render(<BottomSheet open title="t" onClose={() => {}}>y</BottomSheet>);
+      const content = document.querySelector<HTMLElement>('.zaui-sheet-content')!;
+      expect(content).toHaveAttribute('data-in-place');
+      content.style.transform = 'translateY(120px)';
+      await act(async () => {});
+      expect(content).toHaveAttribute('data-in-place');
+      fireEvent.pointerDown(content.querySelector('.zaui-sheet-content-handler-wrapper')!);
+      expect(content).not.toHaveAttribute('data-in-place');
+      content.style.transform = 'translateY(80px)';
+      await act(async () => {});
+      expect(content).not.toHaveAttribute('data-in-place');
+    });
+
+    it('đóng khi tấm chưa mở xong: nhả ghim ngay để tấm trượt xuống được', () => {
+      const { rerender } = render(<BottomSheet open title="t" onClose={() => {}}>y</BottomSheet>);
+      const content = document.querySelector<HTMLElement>('.zaui-sheet-content')!;
+      expect(content).toHaveAttribute('data-in-place');
+      rerender(<BottomSheet open={false} title="t" onClose={() => {}}>y</BottomSheet>);
+      expect(content.isConnected).toBe(true);
+      expect(content).not.toHaveAttribute('data-in-place');
+    });
+
     it('Esc gọi onClose một lần', () => {
       const onClose = vi.fn();
       render(<BottomSheet open title="t" onClose={onClose}>y</BottomSheet>);
