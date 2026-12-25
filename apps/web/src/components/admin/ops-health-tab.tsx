@@ -255,7 +255,7 @@ export const CRON_JOB_LABELS: Record<string, string> = {
   'partner-sync.lveb': 'Đồng bộ giá, còn/hết hàng, món mới, món ngừng bán từ web Hoa La Vie Est Belle (5:30, cờ catalog.partner_sync.enabled, mặc định tắt)',
   'ChodeliPartnerOrderSweeper.sweep': 'Đẩy đơn Thực phẩm và Mua hộ sang ERP Chợ Deli: mỗi phút (chỉ chạy khi cờ bật)',
   'event-wheel.gift-shortage': 'Báo admin quà vòng quay khách đã trúng mà kho không đủ (mỗi giờ từ 8:25 đến 21:25, mỗi món một tin một ngày)',
-  'external-claims.daily-reminder':'Nhắc admin và CSKH việc tích điểm đơn sàn đang chờ duyệt (9:00, cờ ops.external_claims_daily_reminder_enabled, mặc định bật)',
+  'external-claims.daily-reminder': 'Nhắc admin và CSKH việc tích điểm đơn sàn đang chờ duyệt (9:00, cờ ops.external_claims_daily_reminder_enabled, mặc định bật)',
   'ExternalClaimCron.everyThirtyMinutes': 'Ghép mã tích điểm đơn ngoài app (kể cả đơn gửi qua chat) và cộng điểm đến hạn',
   'ExternalClaimCron.pollFallback': 'Kéo dự phòng đơn ngoài app từ Pancake',
   'FlashSaleService.notifyStartedFlashSales': 'Báo khách đã nhắc khi giờ vàng bắt đầu',

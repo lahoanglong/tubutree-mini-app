@@ -38,7 +38,7 @@ export const EVENT_GIFT = {
 export const GIFT_OUT_OF_STOCK = {
   claimId: 'c1',
   label: 'Ly tre Pineboo',
-  line: 'Quà đang tạm hết hàng nên chưa kèm được vào đơn. Có hàng lại trước khi hết ngày 30/12 thì quà tự hiện lại trong giỏ.',
+  line: 'Quà tạm hết nên chưa kèm được vào đơn. Quà giữ đến hết ngày 30/12, có lại trước đó thì tự vào giỏ, sau đó quà hết hạn.',
 };
 
 export function mockWheel(api: MockApi): void {

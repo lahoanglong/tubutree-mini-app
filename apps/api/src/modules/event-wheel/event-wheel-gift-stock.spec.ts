@@ -147,7 +147,7 @@ describe('giỏ: quà tạm hết thay vì biến mất', () => {
     const s = service({ stock: 0 });
     const out: any = await cartGift(s);
     expect(out).toMatchObject({ gift: null, suggestions: [], outOfStock: { claimId: 'c1', label: 'Ly tre' } });
-    expect(out.outOfStock.line).toMatch(/tạm hết hàng/);
+    expect(out.outOfStock.line).toMatch(/Quà tạm hết .*Quà giữ đến hết ngày \d\d\/\d\d, .*sau đó quà hết hạn/);
     expect(out.outOfStock.line).toContain('30/12');
     expect(await s.pending('u1')).toBeNull();
   });

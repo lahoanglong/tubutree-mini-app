@@ -427,6 +427,7 @@ export function EventWheelDesk() {
           {stats?.giftStock && stats.giftStock.length > 0 && (
             <div className={`${card} overflow-x-auto`}>
               <h2 className="text-sm font-semibold">Tồn kho quà hiện vật</h2>
+              <p className="text-xs text-stone-600">Đã trúng chưa giao tính cả sự kiện khác dùng chung món.</p>
               <table data-testid="wheel-gift-stock" className="mt-2 w-full text-left text-sm">
                 <thead className="text-xs text-stone-600">
                   <tr>
