@@ -75,6 +75,7 @@ vi.mock('@/lib/shop-client', async (importOriginal) => ({
 }));
 
 import CartPage from './cart-page';
+import { ACCOUNT_BUY_NOW_KEY } from '@/lib/account-buy-now';
 
 const lineX = (quantity: number, over: Record<string, unknown> = {}) => ({
   id: 'i1', variationId: 'v-x', productName: 'Serum dưỡng ẩm', variationName: '30ml', slug: 'serum', thumbnail: null,
@@ -140,6 +141,32 @@ afterEach(() => {
 
 const X4 = () => lineX(4);
 const X5 = () => lineX(5);
+
+describe('/gio-hang — khách tự đổi số của món đã "Mua ngay"', () => {
+  const remembered = () => localStorage.getItem(ACCOUNT_BUY_NOW_KEY);
+  beforeEach(() => localStorage.setItem(ACCOUNT_BUY_NOW_KEY, JSON.stringify([['v-x', { line: 'i1', before: 0, totals: [4] }]])));
+  afterEach(() => localStorage.clear());
+
+  it('đổi xong: số đó là của khách, "Mua ngay" sau không được thay', async () => {
+    state.update = async () => (state.cart = cartOf([X5()]));
+    const { container } = await mount();
+    click(plusOf(container));
+    await settle();
+    expect(remembered()).toBe('[]');
+  });
+
+  it('đổi số lỗi: giỏ chưa đổi nên giữ phần nhớ', async () => {
+    state.update = async () => {
+      throw new NetworkError(false);
+    };
+    const before = remembered();
+    const { container } = await mount();
+    click(plusOf(container));
+    await settle();
+    expect(state.updates).toHaveLength(1);
+    expect(remembered()).toBe(before);
+  });
+});
 
 describe('/gio-hang — lệnh dòng và lệnh món bù chồng nhau, phản hồi về lệch thứ tự (W100B pha 2)', () => {
   describe('lệnh dòng bấm trước, món bù bấm sau (máy chủ xử lý dòng rồi món bù)', () => {

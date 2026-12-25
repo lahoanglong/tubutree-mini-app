@@ -137,6 +137,17 @@ describe('AddToCart — khách đã đăng nhập bấm "Mua ngay" lại sau khi
     expect(serverQty()).toBe(3);
   });
 
+  it('khách "Thêm vào giỏ" làm tổng trùng đúng số lần "Mua ngay" trước: vẫn là món của khách', async () => {
+    const first = await open();
+    await more(first);
+    await buy(first);
+    server[0]!.quantity = 1;
+    await add(await open());
+    expect(serverQty()).toBe(2);
+    await buy(await open());
+    expect(serverQty()).toBe(3);
+  });
+
   it('khách sửa số ở máy khác, trang còn giỏ cũ: không ghi đè số khách vừa sửa', async () => {
     await buy(await open());
     const again = await open();

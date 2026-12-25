@@ -51,7 +51,7 @@ function save(variationId: string, bought: Bought | null): void {
 
 const matches = (l: CartLineLike, b: Bought | undefined): b is Bought => b !== undefined && b.line === l.id && b.totals.includes(l.quantity) && l.quantity > b.before;
 
-/** Khách bấm "Thêm vào giỏ": từ đây phần đang có là của khách, "Mua ngay" sau không được thay. */
+/** Khách bấm "Thêm vào giỏ" hoặc đổi số ở giỏ: từ đây phần đang có là của khách, "Mua ngay" sau không được thay. */
 export function forgetAccountBuyNow(variationId: string): void {
   save(variationId, null);
 }

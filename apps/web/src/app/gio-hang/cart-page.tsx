@@ -61,6 +61,7 @@ import { fillBootCopy } from '@tubutree/app-core/shop-copy-boot';
 import { useSpentFlash } from '@/lib/use-spent-flash';
 import { couponNoticeText } from '@tubutree/app-core/coupon-min-order';
 import { useRemovedCoupon } from '@/lib/use-removed-coupon';
+import { forgetAccountBuyNow } from '@/lib/account-buy-now';
 import { useAuthPhase } from '@/lib/auth-phase';
 import { useMediaQuery } from '@/lib/use-media-query';
 import {
@@ -436,6 +437,8 @@ export default function CartPage() {
       // Trả lời hứa tải lại giỏ (khi có lệnh chồng): lệnh còn "đang bay", khoá dòng còn giữ, tới khi giỏ mới về.
       onSuccess: (data, v, cmd) => {
         const refreshed = cartWrite.write(cmd, data);
+        const edited = v.op === 'qty' ? data.items?.find((l) => l.id === v.id) : undefined;
+        if (edited) forgetAccountBuyNow(edited.variationId);
         // Đã sửa giỏ sau khi đổi sang Refill: Hoàn tác không còn trả đúng trạng thái cũ nên đóng lại.
         refill.dismiss();
         if (v.op === 'remove' && v.line) {

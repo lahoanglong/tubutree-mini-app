@@ -163,6 +163,16 @@ describe('PdpShipDecision (cờ shipping.pdp_eta_enabled)', () => {
     expect(text(free, 'pdp-freeship-gap')).toBe('Đơn này được miễn phí giao hàng');
   });
 
+  it('đã "Mua ngay" 3 đủ miễn phí giao, Back chọn lại 1: không nói đơn này được miễn phí giao', async () => {
+    mocks.config.pdpEtaEnabled = true;
+    mocks.phase = 'authenticated';
+    localStorage.setItem(ACCOUNT_BUY_NOW_KEY, JSON.stringify([['a', { line: 'l-a', before: 0, totals: [3] }]]));
+    mocks.getCart.mockResolvedValue({ items: [{ ...cartLine('a', 237_000), quantity: 3 }], itemCount: 3, freeship: true, freeshipThreshold: 199_000 });
+    const r = mount(<PdpShipDecision product={product()} freeship={STATIC} />);
+    await flush();
+    expect(text(r, 'pdp-freeship-gap')).toBe('Món này + 120.000đ là miễn phí giao');
+  });
+
   it('hàng gian hàng tự giao: không hứa ngày, ngưỡng của gian hàng', async () => {
     mocks.config.pdpEtaEnabled = true;
     const merchant = product({ fulfiller: { kind: 'MERCHANT', name: 'Shop A', shippingFee: 20_000, freeShipFrom: 300_000 }, variations: [variation('a', '500ml', 79_000)] });
