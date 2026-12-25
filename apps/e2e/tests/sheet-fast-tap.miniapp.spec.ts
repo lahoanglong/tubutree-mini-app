@@ -46,6 +46,44 @@ for (const hold of [40, 80, 120]) {
   });
 }
 
+// `locator.click()` chờ nút đứng yên; ca này bấm thẳng theo toạ độ ngay khi tấm hiện, như khách đã quen tay.
+test('bấm theo toạ độ ngay khi tấm hiện: nút nhận cú bấm, gửi đúng một lần', async ({ page, api }) => {
+  mockGarden(api);
+  await page.goto('/game');
+  await page.getByRole('tab', { name: 'Khu vườn' }).click({ timeout: 30_000 });
+  const opener = page.getByRole('button', { name: /Góp quỹ trồng cây \(/ });
+  const dialog = page.getByRole('dialog', { name: 'Góp quỹ trồng cây?' });
+  const confirm = page.getByRole('button', { name: 'Xác nhận' });
+  await opener.click();
+  await confirm.click({ trial: true });
+  const rest = (await confirm.boundingBox())!;
+  await dialog.getByRole('button', { name: 'Đóng' }).click();
+  await expect(dialog).toHaveCount(0);
+  await page.waitForTimeout(400);
+
+  await opener.click();
+  await page.mouse.move(rest.x + rest.width / 2, rest.y + rest.height / 2);
+  await page.mouse.down();
+  await page.waitForTimeout(40);
+  await page.mouse.up();
+  await expect(page.getByText(REFUSED)).toBeVisible();
+  expect(api.callsTo('POST', '/game/tree/buy')).toHaveLength(1);
+});
+
+test('vuốt thanh kéo xuống vẫn đóng tấm', async ({ page, api }) => {
+  mockGarden(api);
+  await page.goto('/game');
+  await page.getByRole('tab', { name: 'Khu vườn' }).click({ timeout: 30_000 });
+  await page.getByRole('button', { name: /Góp quỹ trồng cây \(/ }).click();
+  await page.getByRole('button', { name: 'Xác nhận' }).click({ trial: true });
+  const bar = (await page.locator('.zaui-sheet-content-handler-wrapper').boundingBox())!;
+  await page.mouse.move(bar.x + bar.width / 2, bar.y + bar.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(bar.x + bar.width / 2, bar.y + 180, { steps: 8 });
+  await page.mouse.up();
+  await expect(page.getByRole('dialog', { name: 'Góp quỹ trồng cây?' })).toHaveCount(0);
+});
+
 test('tấm đã đứng yên: chạm nền mờ vẫn đóng tấm', async ({ page, api }) => {
   mockGarden(api);
   await page.goto('/game');

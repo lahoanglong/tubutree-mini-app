@@ -200,6 +200,19 @@ describe('BottomSheet', () => {
       for (const call of focus.mock.calls) expect(call[0]).toEqual({ preventScroll: true });
     });
 
+    it('khung được ghim tại chỗ khi mở; thả ghim khi vuốt thanh kéo và khi đóng', () => {
+      const { rerender } = render(<BottomSheet open title="t" onClose={() => {}}>y</BottomSheet>);
+      const frame = document.querySelector<HTMLElement>('.zaui-sheet-content')!;
+      expect(frame).toHaveAttribute('data-in-place');
+      fireEvent.pointerDown(screen.getByText('y'));
+      expect(frame).toHaveAttribute('data-in-place');
+      fireEvent.pointerDown(frame.querySelector('.zaui-sheet-content-handler-wrapper')!);
+      expect(frame).not.toHaveAttribute('data-in-place');
+      frame.setAttribute('data-in-place', '');
+      rerender(<BottomSheet open={false} title="t" onClose={() => {}}>y</BottomSheet>);
+      expect(frame).not.toHaveAttribute('data-in-place');
+    });
+
     it('chạm xuống trong tấm mà nhả ra nền: không đóng', () => {
       const onClose = renderOpen();
       settle();

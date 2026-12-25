@@ -8,7 +8,7 @@ import { IconButton } from './icon-button';
 /** Lớn hơn ANIMATION_DURATION (200ms) trong zmp-ui/esm/components/sheet/content.js. */
 const REOPEN_REMOUNT_MS = 300;
 
-/** Tấm còn đang trượt lên trong khoảng này: cú chạm trúng nền là chạm hụt, không phải muốn đóng. */
+/** Tấm vừa hiện trong khoảng này: cú chạm trúng nền là chạm hụt (bấm đúp nút mở), không phải muốn đóng. */
 const SETTLE_MS = 300;
 
 export type BottomSheetSize = 'auto' | 'half' | 'full';
@@ -135,8 +135,14 @@ export function BottomSheet({
     // ZaUI đóng tấm khi `click` rơi vào khung bọc, kể cả lúc ngón tay chạm xuống trong tấm rồi nhả ra ngoài (bộ chặn của ModalWrapper không nối tới Content).
     const openedAt = Date.now();
     straySheetTap.current = false;
+    const frame = panel.parentElement;
+    // Ghim tại chỗ tới khi vuốt thanh kéo hoặc đóng: hai lúc đó ZaUI cần dịch chuyển khung (zaui-bridge.css).
+    frame?.setAttribute('data-in-place', '');
     const onPress = (e: Event) => {
-      straySheetTap.current = Date.now() - openedAt < SETTLE_MS || !!panel.parentElement?.contains(e.target as Node);
+      const at = e.target as Node;
+      const inFrame = !!frame?.contains(at);
+      straySheetTap.current = Date.now() - openedAt < SETTLE_MS || inFrame;
+      if (inFrame && !panel.contains(at)) frame?.removeAttribute('data-in-place');
     };
     document.addEventListener('pointerdown', onPress, true);
 
@@ -167,6 +173,7 @@ export function BottomSheet({
     };
     document.addEventListener('keydown', onKey);
     return () => {
+      frame?.removeAttribute('data-in-place');
       document.removeEventListener('pointerdown', onPress, true);
       document.removeEventListener('keydown', onKey);
       const at = openStack.indexOf(id);
