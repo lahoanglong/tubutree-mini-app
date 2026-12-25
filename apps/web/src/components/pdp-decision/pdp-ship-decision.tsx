@@ -11,7 +11,7 @@ import { useAuthPhase } from '@/lib/auth-phase';
 import { useCartKey } from '@/lib/cart-key';
 import { useGuestCartFlag } from '@/lib/guest-cart/flag';
 import { guestProductKey } from '@/lib/guest-cart/products';
-import type { GuestCartLine } from '@/lib/guest-cart/store';
+import { linesBeforeBuyNow, type GuestCartLine } from '@/lib/guest-cart/store';
 import { useGuestCartLines } from '@/lib/guest-cart/use-guest-cart';
 import { guestCartView } from '@/lib/guest-cart/view';
 import { resolveFreeshipFrom } from '@/lib/pdp-logic';
@@ -65,11 +65,13 @@ function ShipDecisionOn({ product, initialConfig, freeship }: { product: Product
   const flashA = useFlashAllowance(flash, product.variations.map((v) => v.id));
   const cartQ = useQuery({ queryKey: useCartKey(), queryFn: getCart, enabled: phase === 'authenticated' });
   const guestFlag = useGuestCartFlag();
-  const guestLines = useGuestCartLines();
+  const allGuestLines = useGuestCartLines();
 
   const kind = product.fulfiller?.kind;
   const merchant = product.fulfiller?.kind === 'MERCHANT' ? product.fulfiller : null;
   const selected = product.variations.find((v) => v.id === selection?.selectedId) ?? product.variations[0];
+  // Khách Back sau "Mua ngay": bấm lại chỉ thay phần đã thêm, tính cả hai thì hứa miễn phí giao sớm hơn thật.
+  const guestLines = linesBeforeBuyNow(allGuestLines, selected ? [selected.id] : []);
   const inStock = selection?.buyable ?? (selected?.stock ?? 0) > 0;
   // Chỗ giữ của dòng ngày là chính câu đó tính ở một ngày cố định (cùng số chữ số, chữ số đều bề ngang): HTML máy chủ và lần vẽ đầu ở trình duyệt
   // giống nhau, và hàng hẹp (768px) gãy dòng y như khi có ngày thật. Cùng điều kiện còn hàng với dòng thật để không giữ chỗ rồi bỏ.

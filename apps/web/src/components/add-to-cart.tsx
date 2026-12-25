@@ -194,7 +194,10 @@ export default function AddToCart({
   const cartCount = onGuestCart ? guestCartCount(guestLines) : (cartData?.itemCount ?? 0);
   const cartLines = buyFreeze ? buyFreeze.lines : onGuestCart ? guestLines : cartData?.items;
   // "Mua ngay" của khách thay phần lần mua trước đã thêm, nên tiền và ghi chú của nó tính trên giỏ chưa có phần đó.
-  const buyLines = useMemo(() => (cartLines === guestLines ? linesBeforeBuyNow(guestLines) : cartLines), [cartLines, guestLines]);
+  const buyLines = useMemo(
+    () => (cartLines === guestLines ? linesBeforeBuyNow(guestLines, variations.map((v) => v.id)) : cartLines),
+    [cartLines, guestLines, variations],
+  );
   const { flash } = useRunningFlash();
   // Hết giờ khi khách đang xem: vẽ lại đúng mốc để chip và nút về giá thường, không chờ lần tải lại danh sách.
   useFlashListExpiry(flash);
@@ -259,7 +262,8 @@ export default function AddToCart({
   const line = selected ? variationLinePreview(selected, flashWithAllowance, qty, inCartQuantity(cartLines, selected.id)) : null;
   const buyLine = selected && buyLines !== cartLines ? variationLinePreview(selected, flashWithAllowance, qty, inCartQuantity(buyLines, selected.id)) : line;
   // Một câu dưới ô Số lượng: mất giá Giờ vàng, hoặc giỏ đã có sẵn nên "Mua ngay" thanh toán cả dòng (nút ghi cả dòng, khách thấy số lớn hơn qty × đơn giá).
-  const overLimitText = (buyLine && lineNote(buyLine, qty, true)) ?? (line && lineNote(line, qty, false));
+  // Mất giá Giờ vàng (của "Mua ngay" hay "Thêm vào giỏ") nói trước câu thanh toán gộp.
+  const overLimitText = (buyLine && lineNote(buyLine, qty, false)) ?? (line && lineNote(line, qty, false)) ?? (buyLine && lineNote(buyLine, qty, true));
   // Giữ chỗ 2 dòng caption từ lần vẽ đầu khi khách đã đăng nhập đang xem Giờ vàng (dưới md): câu hết suất chỉ biết sau GET /flash-sales/me/allowance (về muộn 1–3 s) và không được đẩy phần dưới.
   // Phiên đang khôi phục (cờ phiên còn, chưa biết kết quả) cũng giữ ngay: pha đăng nhập chỉ về sau khi refresh qua mạng xong, giữ lúc đó thì chèn một dải mới đẩy phần dưới.
   // Khách chưa đăng nhập hoặc sản phẩm không có Giờ vàng thì không có số theo khách để chờ, không giữ dải trống.

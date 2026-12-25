@@ -81,7 +81,8 @@ describe('giỏ khách: "Mua ngay" bấm lại thay phần đã thêm (buyNowGue
     expect(buy(1)).toEqual({ ok: true, added: 0, quantity: 1 });
     expect(buy(3)).toEqual({ ok: true, added: 2, quantity: 3 });
     expect(buy(2)).toEqual({ ok: true, added: -1, quantity: 2 });
-    expect(linesBeforeBuyNow(readGuestCart())).toEqual([]);
+    expect(linesBeforeBuyNow(readGuestCart(), ['v1'])).toEqual([]);
+    expect(linesBeforeBuyNow(readGuestCart(), ['v2']), 'xem món khác thì phần đã mua vẫn trong giỏ').toBe(readGuestCart());
   });
 
   it('phần khách tự thêm trước đó không bị mất', () => {
@@ -89,7 +90,7 @@ describe('giỏ khách: "Mua ngay" bấm lại thay phần đã thêm (buyNowGue
     buy(1);
     buy(1);
     expect(qty()).toBe(3);
-    expect(linesBeforeBuyNow(readGuestCart())[0]!.quantity).toBe(2);
+    expect(linesBeforeBuyNow(readGuestCart(), ['v1'])[0]!.quantity).toBe(2);
   });
 
   it('khách "Thêm vào giỏ" hoặc sửa số lượng ở giỏ sau đó: lần "Mua ngay" kế tiếp cộng trên số khách đã chốt', () => {
