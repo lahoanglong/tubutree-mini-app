@@ -76,6 +76,8 @@ export const EXCLUDED_PREFIXES: readonly string[] = [
   '/gio-hang',
   '/don',
   '/moi',
+  // Trang nhận giỏ được gửi: Mini App không có màn tương ứng, tự mở sẽ làm mất giỏ.
+  '/gio',
   '/khoi-phuc',
   '/hub-san-pham',
   '/ds-gallery',

@@ -230,6 +230,8 @@ export const IMAGE_COMPATIBLE_MIGRATIONS: readonly string[] = [
   '20261225090000_guest_network_cap_20',
   // Chỉ thêm hai cột NULL (contactedAt, contactedById) vào restock_guest_alerts, lock_timeout 5s: image cũ không đọc, không ghi hai cột này.
   '20261224100000_restock_guest_contacted',
+  // Hai bảng mới rỗng cart_shares, cart_share_counters, không khoá ngoại, và một dòng system_configs (cart.share_enabled tắt): image cũ không đọc, không ghi.
+  '20261224170000_cart_shares',
 ];
 
 /**

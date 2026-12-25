@@ -952,6 +952,71 @@ export class CartService {
   }
 
   /**
+   * Đưa giỏ được gửi vào giỏ khách: BÙ CHO ĐỦ số lượng chứ không cộng dồn, nên bấm lại hay hai tab bấm cùng lúc không gấp đôi món. Món ngừng bán
+   * bỏ qua, món thiếu tồn lấy phần còn lại, giỏ đang có nhiều hơn thì giữ nguyên. Trả số món đã có trong giỏ. Khoá giỏ như `addItemsBatch`.
+   */
+  async fillItems(
+    userId: string,
+    lines: { variationId: string; quantity: number }[],
+    addSource: string,
+  ): Promise<number> {
+    if (lines.length === 0) return 0;
+    const cartId = await this.ensureCart(userId);
+    const variationIds = lines.map((l) => l.variationId);
+    const { inCart, added } = await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "id" FROM "carts" WHERE "id" = ${cartId} FOR NO KEY UPDATE`;
+      const variations = await tx.variation.findMany({
+        where: { id: { in: variationIds } },
+        include: ADD_ITEM_INCLUDE,
+      });
+      const existing = await tx.cartItem.findMany({
+        where: { cartId, variationId: { in: variationIds } },
+        select: { variationId: true, quantity: true },
+      });
+      const byId = new Map(variations.map((v) => [v.id, v]));
+      const qtyInCart = new Map(existing.map((e) => [e.variationId, e.quantity]));
+      const missing: { variationId: string; quantity: number; add: number }[] = [];
+      let ready = 0;
+      for (const line of lines) {
+        let stock: number;
+        try {
+          stock = this.assertSellable(byId.get(line.variationId)).stock;
+        } catch (err) {
+          if (err instanceof NotFoundException || err instanceof BadRequestException) continue;
+          throw err;
+        }
+        const quantity = Math.min(line.quantity, stock, MAX_ITEM_QUANTITY);
+        if (quantity <= 0) continue;
+        ready += 1;
+        const add = quantity - (qtyInCart.get(line.variationId) ?? 0);
+        if (add > 0) missing.push({ variationId: line.variationId, quantity, add });
+      }
+      if (missing.length > 0) {
+        await this.touchCart(tx, cartId);
+        missing.sort((a, b) => (a.variationId < b.variationId ? -1 : a.variationId > b.variationId ? 1 : 0));
+        // `addItem` và `updateItem` không khoá dòng `carts`, nên số đã đọc ở trên có thể cũ: chỉ ghi khi số trong DB lúc ghi vẫn nhỏ hơn.
+        // Xong từng món mới sang món sau, theo thứ tự variationId như `addItems`, để hai lệnh không khoá chéo.
+        for (const { variationId, quantity } of missing) {
+          await tx.cartItem.createMany({ data: [{ cartId, variationId, quantity }], skipDuplicates: true });
+          await tx.cartItem.updateMany({ where: { cartId, variationId, quantity: { lt: quantity } }, data: { quantity } });
+        }
+        await this.analytics.recordMany(
+          tx,
+          missing.map(({ variationId, add }) => ({
+            eventName: 'add_to_cart',
+            userId,
+            platform: 'miniapp' as const,
+            props: { variationId, quantity: add, addSource },
+          })),
+        );
+      }
+      return { inCart: ready, added: missing.length > 0 };
+    });
+    if (added) await this.runAfterAdd(userId);
+    return inCart;
+  }
+
+  /**
    * Thêm nhiều món vào giỏ một lượt ("Thêm cả combo"): TẤT CẢ hoặc không món nào. Khác `addItems` (mua lại đơn, bỏ qua dòng hỏng),
    * ở đây một dòng không bán được hoặc vượt tồn thì ném lỗi `CART_BATCH_REJECTED` kèm variationId và giỏ giữ nguyên.
    *

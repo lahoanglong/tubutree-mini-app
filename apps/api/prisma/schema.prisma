@@ -4006,6 +4006,31 @@ model RestockGuestCounter {
   @@map("restock_guest_counters")
 }
 
+/// Link "Gửi giỏ này" (cờ cart.share_enabled). Chỉ mã phân loại và số lượng, không có gì về người gửi; xoá khi quá `expiresAt` (CartShareCron).
+model CartShare {
+  code      String   @id
+  /// [{ variationId, quantity }] theo thứ tự trong giỏ người gửi.
+  items     Json
+  /// HMAC của máy, ngày giờ Việt Nam và nội dung giỏ: bấm lại trong ngày trả link cũ.
+  dedupeKey String   @unique
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+
+  @@index([expiresAt])
+  @@map("cart_shares")
+}
+
+/// Số link giỏ hàng tạo trong một ngày giờ Việt Nam theo IP hoặc máy (khoá là HMAC, không lưu giá trị thô). Giữ hai ngày.
+model CartShareCounter {
+  key    String
+  dayKey DateTime @db.Date
+  count  Int      @default(0)
+
+  @@id([key, dayKey])
+  @@index([dayKey])
+  @@map("cart_share_counters")
+}
+
 /// Trần tin chủ động ngoài app (cờ notify.proactive_cap_enabled): số tin PROACTIVE đã xếp kênh ngoài app cho khách trong một ngày giờ
 /// Việt Nam (ngày tin tới tay khách, sau giờ yên tĩnh). Tăng bằng UPSERT có điều kiện `count < trần` dưới khoá advisory theo khách.
 model NotificationProactiveCounter {

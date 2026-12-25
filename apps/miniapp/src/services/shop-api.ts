@@ -418,6 +418,8 @@ export interface PublicConfig {
   deliverySchedule?: DeliverySchedule;
   /** Cờ `growth.referral_viral_enabled`: cùng nghĩa với `PublicConfig.referralViralEnabled` ở app-core. Thiếu khi API cũ → tắt. */
   referralViralEnabled?: boolean;
+  /** Cờ `cart.share_enabled`: cùng nghĩa với `PublicConfig.cartShareEnabled` ở app-core. API chỉ trả khoá khi bật; thiếu → tắt. */
+  cartShareEnabled?: true;
   /** Khoá `theme.seasonal`: cùng nghĩa với `PublicConfig.seasonalTheme` ở app-core. Thiếu khi API cũ → như 'none'. */
   seasonalTheme?: string;
   /** Cờ khối 12.12 Trang chủ: cùng nghĩa với `PublicConfig.sale1212Enabled` ở app-core. Thiếu khi API cũ → như tắt. */

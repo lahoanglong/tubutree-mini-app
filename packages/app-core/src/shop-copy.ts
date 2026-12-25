@@ -439,6 +439,12 @@ export const SHOP_COPY: Record<string, string> = {
   // Món đang chọn hết hàng trong lúc khách vắng (cart/sold-out-recovery.ts): nút chính bỏ chọn món hết rồi sang Thanh toán, món hết vẫn ở giỏ.
   'cart.dropSoldOutCta': 'Bỏ món hết hàng và thanh toán',
   'cart.dropSoldOutNote': '{names} đã hết hàng, được giữ lại trong giỏ.',
+  // Gửi giỏ cho người quen (cờ cart.share_enabled).
+  'cart.share': 'Gửi giỏ này',
+  'cart.shareTitle': 'Giỏ hàng Tubu Tree',
+  'cart.shareReady': 'Link đã sẵn sàng. Bấm lại để gửi.',
+  'cart.shareCopied': 'Đã chép link. Bạn dán vào Zalo nhé.',
+  'cart.shareCopyFailed': 'Chưa gửi được link, bạn thử lại nhé.',
   // Giỏ khách trên web (cờ web.guest_cart_enabled): một nút chính, không mã giảm giá, không điểm (cần tài khoản).
   // Trang giỏ sau khi đăng nhập: món chọn lúc chưa đăng nhập đã chuyển vào giỏ tài khoản, chỉ báo khi có món không chuyển đủ.
   // Thanh toán (K2): Mini App và web cùng một nguồn chữ

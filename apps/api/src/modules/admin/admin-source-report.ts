@@ -50,6 +50,7 @@ const SOURCE_LABEL: Record<string, string> = {
   'the-quay': 'Thẻ bán tại quầy',
   'the-hoi-cho': 'Thẻ hội chợ',
   linkbio: 'Link bio',
+  'chia-se-gio': 'Chia sẻ giỏ',
   ctv: 'CTV',
   ref: 'Giới thiệu (mã ref)',
   organic: 'Tự nhiên (không có link)',

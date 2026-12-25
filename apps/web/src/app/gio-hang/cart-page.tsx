@@ -100,12 +100,12 @@ import {
 } from '@/lib/shipments';
 import { rememberCheckoutSelection } from '@/lib/checkout-selection';
 import { markCheckoutEntry, trackPurchase } from '@/lib/analytics';
-import { subtotalBucket } from '@tubutree/shared-types';
+import { subtotalBucket, type CartShareLineInput } from '@tubutree/shared-types';
 import { ctvSlugFor, getStorefrontContext } from '@/lib/storefront-context';
 import { useCartKey } from '@/lib/cart-key';
 import BackLink from '@/components/back-link';
 import { CheckMark, miniCheckboxWrap, miniCheckbox } from '@/components/order-mobile/mobile-ui';
-import { PageHeader } from '@/components/ui/page-header';
+import { CartHeader } from '@/components/cart/cart-share-button';
 import { ErrorState } from '@/components/ui/error-state';
 import { actionErrorText, loadErrorText } from '@/lib/error-text';
 import { LineItemSkeleton, Skeleton } from '@/components/ui/skeleton';
@@ -626,7 +626,7 @@ export default function CartPage() {
       );
     }
     return (
-      <Shell>
+      <Shell lines={guestCart.enabled ? guestLines : []}>
         {guestCart.enabled ? (
           <>
             {reorderNote && reorderNote.skipped.length > 0 && (
@@ -1158,7 +1158,7 @@ export default function CartPage() {
     </>
   );
   return (
-    <Shell>
+    <Shell lines={allItems}>
       {mergeNote && (
         <div
           role="status"
@@ -1830,13 +1830,13 @@ function CartCouponBox(props: ComponentProps<typeof CouponBox>) {
   );
 }
 
-function Shell({ children }: { children: React.ReactNode }) {
+function Shell({ children, lines = [] }: { children: React.ReactNode; lines?: readonly CartShareLineInput[] }) {
   return (
     <main className={`${PAGE_WIDE} py-6 max-md:px-0 max-md:py-0 md:max-w-[45rem] lg:max-w-frame`}>
       <BackLink href="/" crumbs={[{ label: 'Trang chủ', href: '/' }, { label: 'Giỏ hàng' }]}>
         ← Tiếp tục mua sắm
       </BackLink>
-      <PageHeader title="Giỏ hàng" className="md:mt-1" />
+      <CartHeader lines={lines} />
       <div className="mt-4 max-md:mt-0 max-md:px-3 max-md:pt-2">{children}</div>
     </main>
   );
