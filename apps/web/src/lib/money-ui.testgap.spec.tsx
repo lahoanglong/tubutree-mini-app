@@ -188,29 +188,58 @@ describe('A. thanh toán không đăng nhập: số tiền hiện đúng số m�
     expect(r.container.textContent).not.toContain('-0đ');
   });
 
-  it('đổi SĐT nhận hàng (có thể đổi giá Giờ vàng) khi báo giá mới chưa về: tổng cũ mờ đi, nút Đặt hàng khoá; báo giá mới về thì tổng mới hiện và nút mở', async () => {
-    const r = await mountFilled();
+  /** Đổi SĐT nhận hàng (có thể đổi giá Giờ vàng) rồi bấm Đặt hàng khi báo giá mới còn bị giữ. Trả về hàm thả báo giá. */
+  const tapWhileRequoting = async (r: Rendered, next: typeof QUOTE) => {
     expect(placeButtons(r)[0]!.disabled).toBe(false);
     const g = gate();
     m.quote.mockImplementationOnce(async () => {
       await g.held;
-      return { ...QUOTE, shippingFee: 30_000, total: 270_000 };
+      return next;
     });
     typeInto(field(r, 'Số điện thoại'), '0987654321');
     await flush(2);
     expect(totalEl(r).className).toContain('opacity-50');
-    for (const b of placeButtons(r)) expect(b.disabled).toBe(true);
+    click(placeButtons(r)[0]!);
+    await flush(2);
+    expect(m.place).not.toHaveBeenCalled();
     await new Promise((res) => setTimeout(res, 700));
     await flush(4);
     expect(m.quote).toHaveBeenCalledTimes(2);
     expect(totalEl(r).className).toContain('opacity-50');
-    for (const b of placeButtons(r)) expect(b.disabled).toBe(true);
-    g.release();
-    await flush(6);
+    // Lượt bấm đang được nhớ: bấm thêm ở nút nào cũng không gửi đơn.
+    for (const b of placeButtons(r)) click(b);
+    await flush(2);
+    expect(m.place).not.toHaveBeenCalled();
+    return async () => {
+      g.release();
+      await flush(8);
+    };
+  };
+
+  it('đổi SĐT nhận hàng rồi bấm Đặt hàng khi báo giá mới chưa về: chưa gửi đơn; tổng mới KHÁC thì vẫn không gửi, hiện tổng mới và chờ khách bấm lại', async () => {
+    m.place.mockResolvedValue(PLACED);
+    const r = await mountFilled();
+    const release = await tapWhileRequoting(r, { ...QUOTE, shippingFee: 30_000, total: 270_000 });
+    await release();
+    expect(m.place).not.toHaveBeenCalled();
     expect(totalEl(r).textContent).toBe('270.000đ');
     expect(totalEl(r).className).not.toContain('opacity-50');
     expect(rowValue(r, 'Phí vận chuyển')).toBe('30.000đ');
+    expect(placeError(r)!.textContent).toContain(fillCopy('checkout.priceUpdated', { price: '270.000đ' }));
     for (const b of placeButtons(r)) expect(b.disabled).toBe(false);
+    click(placeButtons(r)[0]!);
+    await flush(8);
+    expect(m.place).toHaveBeenCalledTimes(1);
+    expect((m.place.mock.calls[0]![0] as { expectedTotal: number }).expectedTotal).toBe(270_000);
+  });
+
+  it('đổi SĐT nhận hàng rồi bấm Đặt hàng khi báo giá mới chưa về: tổng mới GIỐNG thì đặt đúng một lần với số khách đang thấy', async () => {
+    m.place.mockResolvedValue(PLACED);
+    const r = await mountFilled();
+    const release = await tapWhileRequoting(r, QUOTE);
+    await release();
+    expect(m.place).toHaveBeenCalledTimes(1);
+    expect((m.place.mock.calls[0]![0] as { expectedTotal: number }).expectedTotal).toBe(240_000);
   });
 
   it('TOTAL_CHANGED: gửi đúng số khách đang thấy, rồi hiện câu báo kèm tổng MỚI của máy chủ (không phải số cũ) và tải lại báo giá', async () => {
