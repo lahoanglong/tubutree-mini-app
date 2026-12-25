@@ -478,7 +478,7 @@ export default function AddToCart({
   };
 
   // Thêm giỏ và Mua ngay chung cửa kiểm tra phiên: chưa đăng nhập thì nhớ món + ý định rồi sang đăng nhập, quay lại làm nốt.
-  const submit =async (buyNow: boolean, chosen?: { id: string; quantity: number }, fromQueue = false) => {
+  const submit = async (buyNow: boolean, chosen?: { id: string; quantity: number }, fromQueue = false) => {
     if (blockedReason || busy || (queued && !fromQueue)) return;
     // Điện thoại: từ 2 phân loại thì hỏi chọn trong bảng như Mini App, trừ khi khách đã tự bấm chip còn hàng (chip đã là lựa chọn, bảng chỉ hỏi lại).
     // Phân loại mở sẵn do trang tự chọn không tính. Máy tính đã có ô chọn ngay cạnh nút.
