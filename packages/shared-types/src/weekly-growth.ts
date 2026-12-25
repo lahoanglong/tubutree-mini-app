@@ -57,4 +57,6 @@ export interface WeeklyGrowthDTO {
   articles: { id: string; title: string; productTaps: number; orders: number }[];
   /** `people`: số người đã tìm cụm đó. */
   zeroResults: { term: string; count: number; people: number }[];
+  /** Đơn bị huỷ trong tuần (theo ngày huỷ, không theo ngày đặt), nhiều nhất trước. `key` là mã lý do; 'UNKNOWN' khi lần huỷ không ghi mã. */
+  cancelReasons: { key: string; orders: number }[];
 }

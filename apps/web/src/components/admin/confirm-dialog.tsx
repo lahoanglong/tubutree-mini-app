@@ -15,8 +15,8 @@ export interface ConfirmOptions {
   cancelLabel?: string;
   /** danger = thao tác không hoàn tác được (huỷ đơn, từ chối rút tiền...): nút xác nhận màu đỏ. */
   tone?: 'default' | 'danger';
-  /** Có thì hộp thoại kèm ô chọn (dùng qua `askWithChoice`); `emptyLabel` là lựa chọn đầu, giá trị ''. */
-  select?: { label: string; emptyLabel: string; options: ReadonlyArray<{ value: string; label: string }>; hint?: string };
+  /** Có thì hộp thoại kèm ô chọn (dùng qua `askWithChoice`); `emptyLabel` là lựa chọn đầu, giá trị ''. `required`: khoá nút xác nhận tới khi chọn. */
+  select?: { label: string; emptyLabel: string; options: ReadonlyArray<{ value: string; label: string }>; hint?: string; required?: boolean };
   /** Có thì hộp thoại kèm ô nhập lý do (dùng qua `ask`, thay cho window.prompt). */
   input?: {
     label: string;
@@ -90,6 +90,7 @@ export function ConfirmDialog({ options, onAnswer }: { options: ConfirmOptions; 
   const titleId = useId();
   const bodyId = useId();
   const inputId = useId();
+  const selectRef = useRef<HTMLSelectElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
   const acceptRef = useRef<HTMLButtonElement>(null);
@@ -99,20 +100,19 @@ export function ConfirmDialog({ options, onAnswer }: { options: ConfirmOptions; 
   const danger = options.tone === 'danger';
   const input = options.input;
   const invalid = input?.validate?.(text) ?? null;
-  const blocked = (!!input?.required && !hasVisibleText(text)) || invalid !== null;
+  const blocked = (!!input?.required && !hasVisibleText(text)) || invalid !== null || (!!options.select?.required && !choice);
 
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null;
-    // Mặc định focus "Huỷ": Enter/Space lỡ tay không thực hiện thao tác nặng. Hộp thoại nhập lý do thì focus ô nhập.
-    (inputRef.current ?? cancelRef.current)?.focus();
+    // Mặc định focus "Huỷ": Enter/Space lỡ tay không thực hiện thao tác nặng. Có ô phải chọn thì focus ô đó, không thì ô nhập.
+    const firstSelect = selectRef.current?.required ? selectRef.current : null;
+    (firstSelect ?? inputRef.current ?? cancelRef.current)?.focus();
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
         onAnswer(false);
       } else if (e.key === 'Tab') {
-        const order = [inputRef.current, cancelRef.current, acceptRef.current].filter(
-          (b): b is HTMLTextAreaElement | HTMLButtonElement => !!b && !(b as HTMLButtonElement).disabled,
-        );
+        const order = [selectRef.current, inputRef.current, cancelRef.current, acceptRef.current].filter((b) => !!b && !b.disabled);
         const at = order.indexOf(document.activeElement as HTMLButtonElement);
         const next = e.shiftKey ? (at <= 0 ? order.length - 1 : at - 1) : at === order.length - 1 ? 0 : at + 1;
         e.preventDefault();
@@ -151,8 +151,9 @@ export function ConfirmDialog({ options, onAnswer }: { options: ConfirmOptions; 
           <div className="mt-3">
             <label htmlFor={selectId} className="mb-1 block text-xs font-medium text-stone-700">
               {options.select.label}
+              {options.select.required ? ' *' : ''}
             </label>
-            <select id={selectId} value={choice} onChange={(e) => setChoice(e.target.value)} className={`${INPUT_CLASS} w-full`}>
+            <select id={selectId} ref={selectRef} required={options.select.required} value={choice} onChange={(e) => setChoice(e.target.value)} className={`${INPUT_CLASS} w-full`}>
               <option value="">{options.select.emptyLabel}</option>
               {options.select.options.map((o) => (
                 <option key={o.value} value={o.value}>

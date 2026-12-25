@@ -48,6 +48,8 @@ export interface OrderCancellationView {
   actorType: string;
   /** Hệ thống tự huỷ vì quá hạn thanh toán (cron hay webhook MSS payment_rescue). */
   overdue: boolean;
+  /** Mã lý do (orders/cancel-reasons.ts); null ở đơn huỷ trước khi có mã hoặc không rõ lý do. */
+  reasonCode: string | null;
 }
 
 /**
@@ -64,7 +66,7 @@ export async function latestCancellations(
   const rows = await prisma.orderStatusHistory.findMany({
     where: { orderId: { in: [...orderIds] }, toStatus: 'CANCELLED', fromStatus: { not: 'CANCELLED' } },
     orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-    select: { orderId: true, createdAt: true, note: true, actorType: true, fromStatus: true },
+    select: { orderId: true, createdAt: true, note: true, actorType: true, fromStatus: true, reasonCode: true },
   });
   for (const r of rows) {
     if (r.fromStatus === 'CANCELLED' || out.has(r.orderId)) continue;
@@ -73,6 +75,7 @@ export async function latestCancellations(
       note: r.note,
       actorType: r.actorType,
       overdue: r.actorType === 'SYSTEM' && r.fromStatus === 'PENDING_PAYMENT',
+      reasonCode: r.reasonCode ?? null,
     });
   }
   return out;

@@ -41,6 +41,7 @@ export * from './freeship-upsell';
 export * from './viewed-picks';
 export * from './admin-growth';
 export * from './weekly-growth';
+export * from './order-cancel-reason';
 export * from './gift-trial';
 export * from './cart-waiting';
 export * from './gift-wrap';

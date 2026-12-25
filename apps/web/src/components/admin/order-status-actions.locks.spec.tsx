@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useQuery } from '@tanstack/react-query';
 import { OrderStatusActions } from './order-status-actions';
 import { apiFetch } from '@/lib/client-api';
-import { answerAsk, answerConfirm, byText, click, confirmDialog, flush, render, type Rendered } from '@/test-utils/dom';
+import { answerAsk, answerConfirm, byText, click, confirmDialog, flush, render, selectValue, type Rendered } from '@/test-utils/dom';
 import type { AdminOrder } from '@/lib/admin-client';
 
 // W96B: đổi trạng thái đơn / ghi nhận tiền / chạy lại việc sau giao giữ khoá tới khi danh sách đơn làm mới về (tối đa 4 giây), lệnh bị từ chối vì
@@ -180,6 +180,7 @@ describe('Huỷ đơn (hỏi xác nhận, có tiền hoàn)', () => {
     ordersGate = list.promise;
     click(btn(c, 'Huỷ đơn'));
     await flush(1);
+    selectValue(confirmDialog()!.querySelector('select'), 'OUT_OF_STOCK');
     answerAsk('Hết hàng');
     await flush(4);
     expect(count('status')).toBe(1);

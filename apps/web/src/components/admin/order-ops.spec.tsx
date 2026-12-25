@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest';
 import { render, type Rendered } from '@/test-utils/dom';
-import type { OrderOpsCounts } from '@/lib/admin-client';
-import { OrderOpsStrip } from './order-ops';
+import type { AdminOrder, AdminOrderCancellation, OrderOpsCounts } from '@/lib/admin-client';
+import { OrderCancellationLine, OrderOpsStrip } from './order-ops';
 
 const OFF = { guest: false, bankPending: false, overdueCancelled: false };
 const COUNTS: OrderOpsCounts = { guestWeb: 5, guestWebUnmerged: 2, bankTransferPending: 3, bankTransferOverdue: 0, overdueCancelled: 20_000, ttlHours: 24 };
@@ -27,5 +27,31 @@ describe('OrderOpsStrip — ô "Tự huỷ quá hạn CK" (w7-04 M5)', () => {
     expect(tileValue({ ...COUNTS, overdueCancelledCapped: false })).toBe('20.000');
     view?.unmount();
     expect(tileValue(COUNTS)).toBe('20.000');
+  });
+});
+
+describe('OrderCancellationLine: lý do huỷ', () => {
+  const line = (c: Partial<AdminOrderCancellation>) => {
+    const cancellation = { at: '2026-12-25T03:00:00.000Z', note: null, actorType: 'ADMIN', overdue: false, reasonCode: null, ...c };
+    view?.unmount();
+    view = render(<OrderCancellationLine order={{ status: 'CANCELLED', cancellation } as AdminOrder} />);
+    return view.container.textContent ?? '';
+  };
+
+  it('đơn có mã: hiện nhãn, kèm lời nhắn khách', () => {
+    const text = line({ reasonCode: 'OUT_OF_STOCK', note: 'Admin: Tubu gọi lại sau Tết' });
+    expect(text).toContain('Hết hàng');
+    expect(text).toContain('Tubu gọi lại sau Tết');
+  });
+
+  it('đơn cũ không mã, không ghi chú: "Không rõ lý do"', () => {
+    expect(line({})).toContain('Không rõ lý do');
+    expect(line({ reasonCode: undefined })).toContain('Không rõ lý do');
+  });
+
+  it('đã biết lý do ở chỗ khác thì không lặp: đơn cũ có ghi chú, đơn quá hạn, khách tự huỷ', () => {
+    expect(line({ note: 'Admin: hết hàng' })).not.toContain('Không rõ');
+    expect(line({ actorType: 'SYSTEM', overdue: true, reasonCode: 'PAYMENT_TIMEOUT' })).not.toContain('Quá hạn thanh toán');
+    expect(line({ actorType: 'CUSTOMER', reasonCode: 'WRONG_ORDER', note: 'Khách huỷ: Đặt nhầm' }).match(/Đặt nhầm/g)).toHaveLength(1);
   });
 });

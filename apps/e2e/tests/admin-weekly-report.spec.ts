@@ -43,6 +43,11 @@ const DATA = {
   zeroResults: ['nước rửa chén quế', 'xà bông cục', 'bột giặt', 'tinh dầu tràm', 'khăn giấy tre', 'nến thơm', 'sữa tắm bé', 'túi rác tự huỷ', 'kem đánh răng', 'dầu gội bồ kết'].map(
     (term, i) => ({ term, count: 31 - i * 3, people: 12 - i }),
   ),
+  cancelReasons: [
+    { key: 'OUT_OF_STOCK', orders: 9 },
+    { key: 'WRONG_INFO', orders: 4 },
+    { key: 'UNKNOWN', orders: 2 },
+  ],
 };
 
 function mockAdmin(api: MockApi, role: 'ADMIN' | 'STAFF' = 'ADMIN') {
@@ -63,7 +68,8 @@ for (const vp of [
     await page.goto('/admin/bao-cao-tuan');
     const main = page.locator('main');
     await expect(main).toContainText('28/12/2026 – 03/01/2027', { timeout: 15_000 });
-    await expect(main.locator('section')).toHaveCount(4);
+    await expect(main.locator('section')).toHaveCount(5);
+    await expect(main.getByRole('region', { name: 'Đơn huỷ theo lý do' }).getByRole('listitem')).toHaveText(['Hết hàng9 đơn', 'Sai giá hoặc sai thông tin món4 đơn', 'Không rõ2 đơn']);
     await expect(main).toContainText('mất 5.568 trên 6.310 phiên (88,2%)');
     await expect(main).toContainText('Còn 37 đơn chưa thu tiền');
     const dir = process.env.VISUAL_DIR;

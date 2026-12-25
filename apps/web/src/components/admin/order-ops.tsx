@@ -1,6 +1,7 @@
 'use client';
 
 import type { AdminOrder, OrderOpsCounts } from '@/lib/admin-client';
+import { cancelReasonLabel } from '@/lib/cancel-reason-labels';
 import { formatDateTime } from '@/lib/format-date';
 import { ToneBadge } from './ui';
 
@@ -129,10 +130,15 @@ export function OrderCancellationLine({ order: o }: { order: AdminOrder }) {
   const c = o.status === 'CANCELLED' ? o.cancellation : null;
   if (!c) return null;
   const who = c.overdue ? 'Tự huỷ quá hạn CK' : (ACTOR_LABELS[c.actorType] ?? c.actorType);
+  // Không lặp lý do đã đọc được ở chỗ khác trên dòng: `who` của đơn quá hạn và đơn gian hàng huỷ, ghi chú của khách tự huỷ, ghi chú của đơn cũ.
+  const saidByWho = c.overdue || c.reasonCode === 'SELLER';
+  const saidByNote = !!c.note && (!c.reasonCode || c.actorType === 'CUSTOMER');
+  const reason = saidByWho || saidByNote ? null : c.reasonCode ? cancelReasonLabel(c.reasonCode) : 'Không rõ lý do';
   return (
     <span data-cancellation className="block text-[11px] leading-snug text-stone-600">
       <span className={c.overdue ? 'font-medium text-danger-fg' : 'font-medium text-stone-700'}>{who}</span>
       <span className="tabular-nums"> · nhả kho {formatDateTime(c.at)}</span>
+      {reason && <span className="block text-stone-700">{reason}</span>}
       {c.note && <span className="block break-words text-stone-500">{c.note}</span>}
       {c.overdue && <OrderPaymentReminders order={o} />}
     </span>

@@ -7,6 +7,7 @@ export function pendingPaymentCancelOpts(note: string) {
   return {
     actorType: 'SYSTEM' as const,
     note,
+    cancelReasonCode: 'PAYMENT_TIMEOUT' as const,
     // Tiền về chen giữa lúc đọc và lúc lật thì lần huỷ trượt, đơn giữ nguyên PAID.
     onlyIfUnpaid: true,
     expectedStatus: 'PENDING_PAYMENT' as const,

@@ -148,7 +148,7 @@ describe('GoLivePilotService.cleanup', () => {
     ).rejects.toThrow('TBCTV001');
     const r = await svc.cleanup(actor, { dryRun: false, confirmText: PILOT_CONFIRM_TEXT, codes: ['TBPHONE4'], optInCodes: ['TBPHONE4'], phones: ['0901234567'] }, NOW);
     expect(r.cancelled).toEqual(['TBPHONE4']);
-    expect(admin.updateOrderStatus).toHaveBeenCalledWith({ ...actor, id: 'admin-1' }, 'TBPHONE4', 'CANCELLED', PILOT_CANCEL_NOTE);
+    expect(admin.updateOrderStatus).toHaveBeenCalledWith({ ...actor, id: 'admin-1' }, 'TBPHONE4', 'CANCELLED', PILOT_CANCEL_NOTE, 'TEST');
     expect(prisma.adminAuditLog.create.mock.calls[0]![0].data.payload).toMatchObject({ optIn: ['TBPHONE4'] });
   });
 
@@ -191,7 +191,7 @@ describe('GoLivePilotService.cleanup', () => {
     const { svc, prisma, admin } = setup();
     const r = await svc.cleanup(actor, { dryRun: false, confirmText: ` ${PILOT_CONFIRM_TEXT} `, codes: ['TBPILOT1', 'TBPILOT2', 'TBPILOT5'], phones: ['0901234567'] }, NOW);
     expect(admin.updateOrderStatus).toHaveBeenCalledTimes(1);
-    expect(admin.updateOrderStatus).toHaveBeenCalledWith({ ...actor, id: 'admin-1' }, 'TBPILOT1', 'CANCELLED', PILOT_CANCEL_NOTE);
+    expect(admin.updateOrderStatus).toHaveBeenCalledWith({ ...actor, id: 'admin-1' }, 'TBPILOT1', 'CANCELLED', PILOT_CANCEL_NOTE, 'TEST');
     expect(r).toMatchObject({ dryRun: false, cancelled: ['TBPILOT1'], archived: ['TBPILOT2'], failed: [], auditLogId: 'audit-1', auditError: null });
     expect(r.skipped.map((s) => s.code)).toEqual(['TBPILOT5']);
     expect(prisma.adminAuditLog.create).toHaveBeenCalledTimes(1);

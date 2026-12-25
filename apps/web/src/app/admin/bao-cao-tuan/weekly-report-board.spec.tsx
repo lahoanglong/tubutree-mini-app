@@ -38,6 +38,11 @@ const DATA: WeeklyGrowthDTO = {
     { term: 'nước rửa chén quế', count: 9, people: 4 },
     { term: 'nguyễn thị lan 12 ngõ 34', count: 5, people: 1 },
   ],
+  cancelReasons: [
+    { key: 'OUT_OF_STOCK', orders: 3 },
+    { key: 'CHANGED_MIND', orders: 1 },
+    { key: 'UNKNOWN', orders: 1 },
+  ],
 };
 
 const EMPTY: WeeklyGrowthDTO = {
@@ -49,6 +54,7 @@ const EMPTY: WeeklyGrowthDTO = {
   worstDrop: null,
   articles: [],
   zeroResults: [],
+  cancelReasons: [],
 };
 
 const mount = async (body: unknown = DATA, status = 200) => {
@@ -78,6 +84,7 @@ describe('weeklySummary', () => {
         'Nguồn: Google 700 phiên, Zalo OA 12 phiên, không rõ nguồn 300 phiên',
         'Bài được bấm sản phẩm nhiều: Giặt đồ sơ sinh (33 lượt, 2 đơn)',
         'Tìm không ra: nước rửa chén quế (9)',
+        'Đơn huỷ: Hết hàng (3), Đổi ý, không muốn mua nữa (1), Không rõ (1)',
       ].join('\n'),
     );
   });
@@ -118,6 +125,15 @@ describe('WeeklyReportBoard', () => {
     expect(rows[1]).toContain('chưa đủ dữ liệu');
     expect(rows[1]).not.toContain('%');
     expect(unnamedControls(c)).toEqual([]);
+  });
+
+  it('đơn huỷ đếm theo lý do, đơn không có mã ghi "Không rõ"; API cũ chưa trả thì trang vẫn hiện, không có khối này', async () => {
+    const c = await mount();
+    const rows = [...c.querySelectorAll('section[aria-label="Đơn huỷ theo lý do"] li')].map((li) => li.textContent);
+    expect(rows).toEqual(['Hết hàng3 đơn', 'Đổi ý, không muốn mua nữa1 đơn', 'Không rõ1 đơn']);
+    const older = await mount({ ...DATA, cancelReasons: undefined });
+    expect(older.querySelector('section[aria-label="Đơn huỷ theo lý do"]')).toBeNull();
+    expect(older.textContent).toContain('Khách tìm không ra');
   });
 
   it('nút chép đưa đúng bản tóm tắt vào clipboard và báo đã chép', async () => {

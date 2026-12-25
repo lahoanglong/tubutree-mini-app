@@ -13,6 +13,7 @@ import {
   type BulkStatusResult,
   type BulkStatusTarget,
 } from '@/lib/admin-bulk-ops-client';
+import { STAFF_CANCEL_REASON_SELECT } from '@/lib/cancel-reason-labels';
 import { ORDER_STATUS_LABELS } from '@/lib/export-csv';
 import { safeAreaPadX } from '@/lib/safe-area';
 import { PickListSheet } from './order-pick-list';
@@ -192,6 +193,8 @@ function BulkPreviewDialog({ target, preview, onClose }: { target: BulkStatusTar
   const titleId = useId();
   const noteId = useId();
   const boxRef = useRef<HTMLDivElement>(null);
+  const reasonId = useId();
+  const [reason, setReason] = useState('');
   const [note, setNote] = useState('');
   const [running, setRunning] = useState(false);
   const [done, setDone] = useState<BulkStatusResponse | null>(null);
@@ -217,7 +220,7 @@ function BulkPreviewDialog({ target, preview, onClose }: { target: BulkStatusTar
         e.preventDefault();
         closeRef.current();
       } else if (e.key === 'Tab' && boxRef.current) {
-        const items = [...boxRef.current.querySelectorAll<HTMLElement>('button:not([disabled]), textarea, [tabindex="0"]')];
+        const items = [...boxRef.current.querySelectorAll<HTMLElement>('button:not([disabled]), select, textarea,[tabindex="0"]')];
         if (items.length === 0) return;
         const at = items.indexOf(document.activeElement as HTMLElement);
         const next = e.shiftKey ? (at <= 0 ? items.length - 1 : at - 1) : at === items.length - 1 ? 0 : at + 1;
@@ -242,7 +245,7 @@ function BulkPreviewDialog({ target, preview, onClose }: { target: BulkStatusTar
       for (let i = 0; i < okIds.length; i += BULK_RUN_CHUNK) {
         setSent(i);
         const res = await bulkOrderStatus(
-          { orderIds: okIds.slice(i, i + BULK_RUN_CHUNK), targetStatus: target, dryRun: false, ...(trimmed ? { note: trimmed } : {}) },
+          { orderIds: okIds.slice(i, i + BULK_RUN_CHUNK), targetStatus: target, dryRun: false, ...(cancel ? { cancelReasonCode: reason } : {}), ...(trimmed ? { note: trimmed } : {}) },
           { timeoutMs: BULK_RUN_TIMEOUT_MS },
         );
         results.push(...res.results);
@@ -314,8 +317,19 @@ function BulkPreviewDialog({ target, preview, onClose }: { target: BulkStatusTar
         </ul>
         {!done && cancel && okIds.length > 0 && (
           <div className="mt-3">
-            <label htmlFor={noteId} className="mb-1 block text-xs font-medium text-stone-700">
-              Lý do huỷ (khách thấy trong đơn, không bắt buộc)
+            <label htmlFor={reasonId} className="mb-1 block text-xs font-medium text-stone-700">
+              {STAFF_CANCEL_REASON_SELECT.label} *
+            </label>
+            <select id={reasonId} required disabled={running} value={reason} onChange={(e) => setReason(e.target.value)} className={`${INPUT_CLASS} w-full`}>
+              <option value="">{STAFF_CANCEL_REASON_SELECT.emptyLabel}</option>
+              {STAFF_CANCEL_REASON_SELECT.options.map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
+            <label htmlFor={noteId} className="mb-1 mt-3 block text-xs font-medium text-stone-700">
+              Nhắn khách (không bắt buộc)
             </label>
             <textarea id={noteId} rows={2} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} className={`${INPUT_CLASS} w-full`} />
           </div>
@@ -342,7 +356,7 @@ function BulkPreviewDialog({ target, preview, onClose }: { target: BulkStatusTar
               type="button"
               data-bulk-confirm
               onClick={() => void run()}
-              disabled={running || okIds.length === 0}
+              disabled={running || okIds.length === 0 || (cancel && !reason)}
               className={`${HIT} rounded-control px-4 text-sm font-medium text-stone-0 disabled:cursor-not-allowed disabled:opacity-50 ${
                 cancel ? 'bg-danger-fg hover:brightness-90' : 'bg-forest-600 hover:bg-forest-700'
               }`}

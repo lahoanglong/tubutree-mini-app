@@ -44,5 +44,5 @@ export interface BulkStatusResponse {
 export const BULK_RUN_CHUNK = 5;
 export const BULK_RUN_TIMEOUT_MS = 120_000;
 
-export const bulkOrderStatus = (body: { orderIds: string[]; targetStatus: BulkStatusTarget; dryRun: boolean; note?: string }, opts: { timeoutMs?: number } = {}) =>
+export const bulkOrderStatus = (body: { orderIds: string[]; targetStatus: BulkStatusTarget; dryRun: boolean; note?: string; cancelReasonCode?: string }, opts: { timeoutMs?: number } = {}) =>
   apiFetch<BulkStatusResponse>('/admin/orders/bulk-status', { method: 'POST', body, ...(opts.timeoutMs ? { timeoutMs: opts.timeoutMs } : {}) });

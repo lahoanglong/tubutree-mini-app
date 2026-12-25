@@ -4,6 +4,7 @@ import { useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { WeeklyGrowthDTO, WeeklyGrowthMetric } from '@tubutree/shared-types';
 import { getWeeklyGrowth } from '@/lib/admin-client';
+import { cancelReasonLabel } from '@/lib/cancel-reason-labels';
 import { copyText } from '@/lib/copy-text';
 import { formatCount, formatPct } from '@/components/admin/launch-watch-format';
 import { sourceLabel } from '@/components/admin/purchase-funnel-source-block';
@@ -141,6 +142,16 @@ export function WeeklyReportBoard() {
           ))}
         </ul>
       </Section>
+
+      {d.cancelReasons && (
+        <Section title="Đơn huỷ theo lý do" empty={d.cancelReasons.length === 0 && 'Không có đơn nào bị huỷ.'}>
+          <ul className="mt-1 divide-y divide-stone-100">
+            {d.cancelReasons.map((r) => (
+              <Row key={r.key} label={cancelReasonLabel(r.key)} value={`${formatCount(r.orders)} đơn`} />
+            ))}
+          </ul>
+        </Section>
+      )}
     </div>
   );
 }

@@ -185,7 +185,7 @@ export class GoLivePilotService {
           skipped.push({ code: r.code, reason: plan ? `Đơn đổi giữa lúc xem trước và lúc dọn. ${plan.reason}` : 'Không còn là đơn thử.' });
           continue;
         }
-        await this.admin.updateOrderStatus({ ...actor, id: actor.sub }, r.code, 'CANCELLED', PILOT_CANCEL_NOTE);
+        await this.admin.updateOrderStatus({ ...actor, id: actor.sub }, r.code, 'CANCELLED', PILOT_CANCEL_NOTE, 'TEST');
         cancelled.push(r.code);
       } catch (err) {
         failed.push({ code: r.code, message: errorText(err) });
