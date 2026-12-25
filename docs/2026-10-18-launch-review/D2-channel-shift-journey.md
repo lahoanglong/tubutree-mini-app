@@ -129,9 +129,9 @@ Cột "Lý do không chuyển" ghi lý do khách sàn sẽ ở lại sàn, theo 
 Câu chữ cần thống nhất một nơi và lặp lại ở thẻ, link bio, Trang chủ và PDP.
 
 **Điểm chạm, theo thứ tự chi phí thấp dần:**
-1. **Thẻ trong hộp hàng sàn.**
+1. **Thẻ trong đơn web, bán tại quầy, hội chợ** (không bỏ vào gói hàng sàn).
    - Lời: "Kích hoạt thành viên Tubu Tree, nhận quà và tích điểm". Không ghi "rẻ hơn sàn".
-   - Lưu ý: chính sách sàn cấm lôi kéo giao dịch ra ngoài sàn. Chủ dự án cần kiểm điều khoản hiện hành của Shopee, Lazada và TikTok Shop trước khi in. Đây là rủi ro bị phạt điểm shop.
+   - Lưu ý: chính sách sàn cấm lôi kéo giao dịch ra ngoài sàn. Đã kiểm 25/12/2026: Shopee và TikTok Shop cấm thẻ dẫn khách ra ngoài trong gói hàng; Lazada chưa có văn bản cho phép.
 2. **Zalo OA:** lời chào kèm link mini-app có `src=oa`; thưởng khi theo dõi (D2-06).
 3. **Link bio `hello.tubutree.com`:** mini-app đứng đầu.
 4. **CTV:** đã có gian hàng, link `?ref=` và hoa hồng.

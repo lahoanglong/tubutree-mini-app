@@ -249,7 +249,7 @@ export function ClaimCampaignPanel({ onOpenConfig }: { onOpenConfig?: () => void
                 {b.link ? `Link: ${b.link.page === 'scan' ? 'Tích điểm đơn sàn' : 'Trang chủ'}${b.link.src ? ` · nguồn ${b.link.src}` : ''}${b.link.card ? ` · đợt ${b.link.card}` : ''}` : 'Lô cũ: link mở trang chủ, không ghi nguồn và đợt thẻ.'}
               </p>
               <div data-card-print className="mt-2 flex flex-wrap gap-2">
-                {!ALLOWED_SRC.includes(b.link?.src ?? '') &&<MarketplaceCardNotice />}
+                {!ALLOWED_SRC.includes(b.link?.src ?? '') && <MarketplaceCardNotice />}
                 {b.mine ? (
                   <button type="button" className={BTN_XS_SECONDARY} disabled={exportBatch.isPending} onClick={() => exportBatch.mutate(b.batch)}>
                     Tải lại CSV
