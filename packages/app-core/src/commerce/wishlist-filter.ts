@@ -62,6 +62,18 @@ export function isInStock(p: Pick<ProductCard, 'inStock'>): boolean {
   return p.inStock !== false;
 }
 
+const FILTER_LABEL: Record<WishlistFilterKey, () => string> = {
+  all: () => fillCopy('wishlist.filter.all'),
+  sale: () => fillCopy('wishlist.filter.sale'),
+  inStock: () => fillCopy('wishlist.filter.inStock'),
+  restock: () => fillCopy('wishlist.filter.restock'),
+};
+const EMPTY_MESSAGE: Record<Exclude<WishlistFilterKey, 'all'>, () => string> = {
+  sale: () => fillCopy('wishlist.empty.sale'),
+  inStock: () => fillCopy('wishlist.empty.inStock'),
+  restock: () => fillCopy('wishlist.empty.restock'),
+};
+
 /**
  * `watch` là chỉ mục sản phẩm → phân loại đang chờ (`restockWatchIndex`); không truyền (cờ tắt, chưa tải, lỗi) thì không có chip "Chờ hàng về".
  */
@@ -86,14 +98,14 @@ export function wishlistFilterView<T extends WishlistFilterItem>(
     groupAria: fillCopy('wishlist.filter.groupAria'),
     chips: ORDER.filter((key) => key !== 'restock' || counts.restock > 0).map((key) => ({
       key,
-      label: fillCopy(`wishlist.filter.${key}`),
+      label: FILTER_LABEL[key](),
       count: counts[key],
       selected: key === active,
     })),
     items: shown,
     empty:
       items.length > 0 && shown.length === 0 && active !== 'all'
-        ? { message: fillCopy(`wishlist.empty.${active}`), ctaLabel: fillCopy('wishlist.empty.cta') }
+        ? { message: EMPTY_MESSAGE[active](), ctaLabel: fillCopy('wishlist.empty.cta') }
         : null,
   };
 }

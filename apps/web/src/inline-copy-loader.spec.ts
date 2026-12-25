@@ -79,11 +79,14 @@ describe('trang chi tiết: bộ kịch bản câu chuyện chỉ tải ở món
   });
 });
 
-describe('khung trang chung (layout) không kéo bảng SHOP_COPY vào mọi trang', () => {
-  it('mọi lời gọi fillCopy trong mô-đun của khung đều thay được', () => {
-    const files = staticFiles('app/layout-shell.tsx').filter((f) => !/shop-copy(-boot)?\.ts$/.test(f));
-    expect(files.length).toBeGreaterThan(50);
-    const left = files.filter((f) => /\bfillCopy\(/.test(inlineCopy(readFileSync(f, 'utf8'), f).replace(/\/\*[\s\S]*?\*\/|(^|\s)\/\/.*$/gm, '')));
-    expect(left).toEqual([]);
-  });
+describe('khung trang chung và các trang mua hàng không kéo cả bảng SHOP_COPY', () => {
+  it.each(['app/layout-shell.tsx', 'components/home/home-view-client.tsx', 'components/catalog/browse-view.tsx', 'components/add-to-cart.tsx', 'app/san-pham/[slug]/pdp-extras.tsx', 'app/gio-hang/cart-page.tsx', 'app/thanh-toan/page.tsx'])(
+    '%s: mọi lời gọi fillCopy đều thay được',
+    (entry) => {
+      const files = staticFiles(entry).filter((f) => !/shop-copy(-boot)?\.ts$/.test(f));
+      expect(files.length).toBeGreaterThan(50);
+      const left = files.filter((f) => /\bfillCopy\(/.test(inlineCopy(readFileSync(f, 'utf8'), f).replace(/\/\*[\s\S]*?\*\/|(^|\s)\/\/.*$/gm, '')));
+      expect(left.map((f) => relative(SRC, f))).toEqual([]);
+    },
+  );
 });
