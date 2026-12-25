@@ -30,6 +30,7 @@ const NAV_TIMEOUT_MS = 45_000;
 const IDLE_TIMEOUT_MS = 10_000;
 const QUIET_MS = 500;
 const TAP_TIMEOUT_MS = 5_000;
+const NO_EMAIL_INPUT = 'không thấy ô Email (input[type=email])';
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -149,7 +150,7 @@ export function judgePage(audit, { needEmailForm = false } = {}) {
   const bad = [...audit.failed, ...audit.bad];
   if (bad.length > 0) problems.push(`${bad.length} request hỏng: ${bad.slice(0, 3).join(' | ')}`);
   if (audit.scrollWidth > audit.clientWidth) problems.push(`cuộn ngang: rộng ${audit.scrollWidth}px > khung ${audit.clientWidth}px`);
-  if (needEmailForm && !audit.emailForm) problems.push('không thấy ô Email (input[type=email])');
+  if (needEmailForm && !audit.emailForm) problems.push(audit.loginProblem || NO_EMAIL_INPUT);
   const wantPath = pathOf(audit.url);
   if (audit.finalPath !== wantPath) problems.push(`chuyển hướng: mở ${wantPath} nhưng dừng ở ${audit.finalPath}`);
   if (audit.textLength < MIN_PAGE_TEXT || audit.controls < 1) problems.push(`trang gần như trống: ${audit.textLength} ký tự chữ, ${audit.controls} điều khiển`);
@@ -173,11 +174,11 @@ export function summaryLines(opts, outcome, when) {
   return lines;
 }
 
-/** Lời gọi duy nhất ra mạng ngoài trình duyệt: luôn GET, không theo chuyển hướng, không gửi thân hay cookie. */
-export async function get(url, accept) {
+/** Lời gọi duy nhất ra mạng ngoài trình duyệt: luôn GET, không gửi thân hay cookie. Mặc định không theo chuyển hướng: cấu hình và sitemap phải trả lời đúng tại chỗ. */
+export async function get(url, accept, redirect = 'manual') {
   const res = await fetch(url, {
     method: 'GET',
-    redirect: 'manual',
+    redirect,
     headers: { accept, 'accept-encoding': 'identity', 'user-agent': 'tubu-prod-smoke/1 (read-only)' },
     signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
   });
@@ -225,12 +226,12 @@ function imageProblem(r) {
 /**
  * Chunk `/_next/static/` hay ảnh bị huỷ chỉ được bỏ qua khi tải lại đúng địa chỉ đó (GET) ra 200, và với ảnh thì phải ra đúng một ảnh. Thứ trang cần mà
  * máy chủ treo hay mất thì lần tải lại cũng hỏng, và vẫn tính là request hỏng. `seen` giữ kết quả theo địa chỉ để mỗi địa chỉ chỉ tải lại một lần
- * trong cả lượt smoke. Trả về số ảnh đã tải lại được.
+ * trong cả lượt smoke. Ảnh đi theo chuyển hướng như trình duyệt, vì API ảnh trả 302 về ảnh gốc khi bận. Trả về số ảnh đã tải lại được.
  */
 export async function recheckAborted(audit, fetchGet, seen = new Map()) {
-  const recheck = (urls, accept, problemOf) =>
+  const recheck = (urls, accept, redirect, problemOf) =>
     Array.from(new Set(urls ?? []), (url) => {
-      if (!seen.has(url)) seen.set(url, fetchGet(url, accept).then(problemOf, (e) => (e instanceof Error ? e.message : String(e))));
+      if (!seen.has(url)) seen.set(url, fetchGet(url, accept, redirect).then(problemOf, (e) => (e instanceof Error ? e.message : String(e))));
       return { url, why: seen.get(url) };
     });
   const failures = async (checks) => {
@@ -242,8 +243,8 @@ export async function recheckAborted(audit, fetchGet, seen = new Map()) {
     }
     return ok;
   };
-  const statics = recheck(audit.abortedStatic, '*/*', staticProblem);
-  const images = recheck(audit.abortedImages, 'image/avif,image/webp,image/*,*/*;q=0.8', imageProblem);
+  const statics = recheck(audit.abortedStatic, '*/*', 'manual', staticProblem);
+  const images = recheck(audit.abortedImages, 'image/avif,image/webp,image/*,*/*;q=0.8', 'follow', imageProblem);
   await failures(statics);
   return failures(images);
 }
@@ -262,18 +263,25 @@ async function waitForReads(page, pending) {
   }
 }
 
-/** Ô Email hiện sẵn, hoặc sau khi bấm "Dùng email" (cờ `auth.login_zalo_first`). Chạm thử (`trial`) để ô hay nút bị che cũng là không đạt. */
-async function reachEmailInput(page) {
+/**
+ * Khách có chạm được các lối đăng nhập không; trả về câu lỗi, '' là đạt. Ô Email hiện sẵn, hoặc sau khi bấm "Dùng email" (cờ `auth.login_zalo_first`).
+ * Chạm thử (`trial`) chỉ kiểm nút không bị che, không phát click, nên không rời trang sang Zalo.
+ */
+async function loginProblemOf(page) {
   const input = page.locator('input[type="email"]').first();
   const opener = page.getByRole('button', { name: 'Dùng email', exact: true });
-  try {
-    await input.or(opener).first().waitFor({ state: 'visible', timeout: 20_000 });
-    if (!(await input.isVisible())) await opener.click({ timeout: TAP_TIMEOUT_MS });
-    await input.click({ trial: true, timeout: TAP_TIMEOUT_MS });
-    return true;
-  } catch {
-    return false;
+  const zalo = page.getByRole('button', { name: /^(Đăng nhập với Zalo|Thử đăng nhập Zalo)$/ }).first();
+  const tap = (target, name, options = {}) => target.click({ timeout: TAP_TIMEOUT_MS, ...options }).then(() => '', () => `không chạm được ${name}`);
+  const shown = await input.or(opener).first().waitFor({ state: 'visible', timeout: 20_000 }).then(() => true, () => false);
+  if (!shown) return NO_EMAIL_INPUT;
+  const zaloProblem = (await zalo.isVisible()) ? await tap(zalo, `nút "${(await zalo.innerText()).trim()}"`, { trial: true }) : '';
+  if (zaloProblem) return zaloProblem;
+  if (!(await input.isVisible())) {
+    const openProblem = await tap(opener, 'nút "Dùng email"');
+    if (openProblem) return openProblem;
+    if (!(await input.waitFor({ state: 'visible', timeout: TAP_TIMEOUT_MS }).then(() => true, () => false))) return NO_EMAIL_INPUT;
   }
+  return tap(input, 'ô Email (input[type=email])', { trial: true });
 }
 
 /**
@@ -322,7 +330,10 @@ export async function auditPage(context, blocked, url, { waitEmailForm = false }
     const res = await page.goto(url, { waitUntil: 'load', timeout: NAV_TIMEOUT_MS });
     audit.status = res ? res.status() : 0;
     await page.waitForLoadState('networkidle', { timeout: IDLE_TIMEOUT_MS }).catch(() => undefined);
-    if (waitEmailForm) audit.emailForm = await reachEmailInput(page);
+    if (waitEmailForm) {
+      audit.loginProblem = await loginProblemOf(page);
+      audit.emailForm = audit.loginProblem === '';
+    }
     // Kéo xuống đáy để ảnh và khối tải lười cũng phát request thật, rồi đo cuộn ngang sau cùng.
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
     await waitForReads(page, pending);

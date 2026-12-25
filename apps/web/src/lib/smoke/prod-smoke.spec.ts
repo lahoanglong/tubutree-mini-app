@@ -4,7 +4,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   MIN_PAGE_TEXT,
   MIN_SITEMAP_LOCS,
+  get,
   isCancelledPrefetch,
+  recheckAborted,
   judgeConfig,
   judgePage,
   installWriteBlock,
@@ -444,6 +446,8 @@ describe('prod-smoke: trình duyệt thật chặn ghi (máy chủ cục bộ, k
       if (url.startsWith('/gone.png')) return void res.writeHead(404).end();
       // Chunk treo: không bao giờ trả lời, tới khi smoke rời trang thì trình duyệt huỷ (ERR_ABORTED).
       if (url.startsWith('/_next/static/') || url.startsWith('/hang.')) return;
+      if (url === '/moved.svg') return void res.writeHead(302, { location: '/slow.svg' }).end();
+      if (url === '/moved-gone.svg') return void res.writeHead(302, { location: '/gone.png' }).end();
       if (url === '/slow.svg') return void setTimeout(() => res.writeHead(200, { 'content-type': 'image/svg+xml' }).end('<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"/>'), 1500);
       if (url === '/slow.json') return void setTimeout(() => res.writeHead(200, { 'content-type': 'application/json' }).end('{}'), 1500);
       res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
@@ -473,7 +477,7 @@ describe('prod-smoke: trình duyệt thật chặn ghi (máy chủ cục bộ, k
       }
       if (url.startsWith('/login'))
         return void res.end(
-          `${meta}<title>d</title><main><h1>Đăng nhập</h1><p>Nội dung đủ dài để qua ngưỡng trang trống của smoke.</p><button>Đăng nhập với Zalo</button>` +
+          `${meta}<title>d</title><main><h1>Đăng nhập</h1><p>Nội dung đủ dài để qua ngưỡng trang trống của smoke.</p><div style="position:relative"><button>Đăng nhập với Zalo</button>${url === '/login-zalo-covered' ? '<div style="position:absolute;inset:0;background:#ccc"></div>' : ''}</div>` +
             (url === '/login-none' ? '' : '<button id="e">Dùng email</button>') +
             `<div id="f"></div></main>${url === '/login-covered' ? '<div style="position:fixed;left:0;right:0;bottom:0;top:400px;background:#ccc"></div>' : ''}` +
             `<script>document.getElementById('e')?.addEventListener('click',()=>{document.getElementById('f').innerHTML='<div style="height:300px"></div><input type="email" style="width:${url === '/login-wide' ? 700 : 200}px">';});</script>`,
@@ -523,14 +527,21 @@ describe('prod-smoke: trình duyệt thật chặn ghi (máy chủ cục bộ, k
     expect(a.failed).toEqual([`GET ${base}/hang.json net::ERR_ABORTED`]);
   }, 60_000);
 
+  it('tải lại ảnh đi theo chuyển hướng như trình duyệt (API ảnh trả 302 về ảnh gốc khi bận), phán ở đáp án cuối', async () => {
+    const audit = cleanAudit({ abortedImages: [`${base}/moved.svg`, `${base}/moved-gone.svg`] });
+    expect(await recheckAborted(audit, get)).toBe(1);
+    expect(audit.failed).toEqual([`GET ${base}/moved-gone.svg net::ERR_ABORTED, tải lại: HTTP 404`]);
+  });
+
   it('ô Email nằm sau nút "Dùng email": bấm nút rồi tìm ô; thiếu nút, ô bị che hay làm tràn ngang thì đỏ', async (ctx) => {
     if (!browser) return ctx.skip();
     const b = browser;
     const verdict = async (path: string) => judgePage(await b.audit(360, `${base}${path}`, { waitEmailForm: true }), { needEmailForm: true });
-    const [ok, none, covered, wide] = await Promise.all(['/login-ok', '/login-none', '/login-covered', '/login-wide'].map(verdict));
+    const [ok, none, covered, wide, zalo] = await Promise.all(['/login-ok', '/login-none', '/login-covered', '/login-wide', '/login-zalo-covered'].map(verdict));
     expect(ok).toEqual({ ok: true, problems: [] });
-    expect(none!.problems.join()).toContain('ô Email');
-    expect(covered!.problems.join()).toContain('ô Email');
+    expect(none!.problems.join()).toContain('không thấy ô Email');
+    expect(covered!.problems.join()).toContain('không chạm được ô Email');
+    expect(zalo!.problems.join()).toContain('không chạm được nút "Đăng nhập với Zalo"');
     expect(wide!.problems.join()).toContain('cuộn ngang');
   }, 60_000);
 

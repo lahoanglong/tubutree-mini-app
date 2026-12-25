@@ -809,6 +809,40 @@ describe('HomeView — đầu trang theo ý chủ: Giá sốc, vòng quay, bán 
     const c = await mount(<HomeView initial={{ flash: [], campaigns: [], brandRails }} />);
     expect(gridSlugs(c)).toHaveLength(SUGGEST_HOME_CAP);
   });
+
+  it('dải lỗi một nhịp rồi thử lại được: lưới chờ lượt thử lại, không lặp món của dải đó', async () => {
+    let tries = 0;
+    routes['/products'] = (q) => {
+      if (q?.brand !== 'Sokfarm') return suggestOrBest(q);
+      return ++tries === 1 ? Promise.reject(new ApiError('Máy chủ đang bận', 503)) : PAGE([photo('g1')]);
+    };
+    const qc = newTestClient();
+    qc.setDefaultOptions({ queries: { retry: 1, retryDelay: 30 } });
+    mounted = render(<QueryClientProvider client={qc}><HomeView initial={{ flash: [], campaigns: [], brandRails }} /></QueryClientProvider>);
+    const c = mounted.container;
+    await vi.waitFor(async () => {
+      await flush(5);
+      expect(railSlugs(c)).toContain('g1');
+      expect(gridSlugs(c)).toHaveLength(SUGGEST_HOME_CAP);
+    });
+    expect(gridSlugs(c)).not.toContain('g1');
+  });
+
+  it('món đang Giá sốc hết suất rồi quay về dải thương hiệu cũng không có sẵn ở lưới Gợi ý', async () => {
+    const g1Sale = [{ ...flash[0]!, productSlug: 'g1' }, ...flash.slice(1)];
+    routes['/flash-sales/active'] = () => g1Sale;
+    routes['/products'] = suggestOrBest;
+    const lead = ['g1', 'a1', 'a2', 'a3', 'a4'].map(photo);
+    const qc = newTestClient();
+    mounted = render(<QueryClientProvider client={qc}><HomeView initial={{ flash: g1Sale, campaigns: [], brandRails: { brands: brandRails.brands.slice(0, 1), lead } }} /></QueryClientProvider>);
+    const c = mounted.container;
+    await flush(40);
+    expect(railSlugs(c)).not.toContain('g1');
+    act(() => void qc.setQueryData(['flash-sales', 'active'], []));
+    await flush(20);
+    expect(railSlugs(c)).toContain('g1');
+    expect(gridSlugs(c)).not.toContain('g1');
+  });
 });
 
 describe('HomeView — dữ liệu server tải sẵn', () => {

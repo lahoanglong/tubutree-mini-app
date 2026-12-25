@@ -30,6 +30,7 @@ const NEAR = '25% 0%';
 
 /** Số dải (kể cả dải đầu) có chỗ sẵn khi vừa mở trang; phần còn lại thêm chỗ ngay lúc khách bắt đầu cuộn, khi chỗ đó còn ở dưới màn. */
 const RAILS_AT_OPEN = 3;
+const NO_FLASH: ReadonlySet<string> = new Set();
 const FIRST_MOVE = ['touchstart', 'wheel', 'keydown', 'scroll'] as const;
 
 function useAllRails(): boolean {
@@ -83,15 +84,15 @@ export function HomeBrandRails({ data, flashSlugs, priorityCount }: HomeBrandRai
 }
 
 /**
- * Slug các món đang hiện ở mọi dải thương hiệu, để lưới Gợi ý bên dưới không lặp lại; `null` khi còn dải chưa tải xong lần đầu. Dải cuối dựng muộn hơn
- * lưới (`NEAR` hẹp hơn), nên hook tự hỏi dải còn thiếu bằng đúng khoá query của dải: không thêm request nào ngoài những gì các dải sẽ hỏi. Chốt một
- * lần: đọc lại khi dải làm mới sẽ xáo lưới dưới tay khách. Dải lỗi thì bỏ qua, không giữ lưới chờ các lần thử lại.
+ * Slug các món ở mọi dải thương hiệu, để lưới Gợi ý bên dưới không lặp lại; `null` khi còn dải chưa tải xong. Dải cuối dựng muộn hơn lưới (`NEAR` hẹp
+ * hơn), nên hook tự hỏi dải còn thiếu bằng đúng khoá query của dải: khách cuộn tới dải thì dải dùng lại. Chốt một lần, vì đọc lại khi dải làm mới sẽ
+ * xáo lưới dưới tay khách; tính cả món sẽ quay về dải khi hết Giá sốc. Dải lỗi hẳn thì bỏ qua.
  */
 export function useRailSlugs(brands: readonly HomeBrand[], flashSlugs: ReadonlySet<string>): ReadonlySet<string> | null {
   const [slugs, setSlugs] = useState<ReadonlySet<string> | null>(null);
   const rails = useQueries({ queries: brands.map((b) => ({ ...brandRailQuery(coreHttp, b.name), staleTime: Infinity, enabled: slugs === null })) });
-  if (slugs === null && !rails.some((q) => q.isPending && q.failureCount === 0)) {
-    setSlugs(new Set(rails.flatMap((q) => brandRailItems(q.data ?? [], flashSlugs).map((p) => p.slug))));
+  if (slugs === null && !rails.some((q) => q.isPending)) {
+    setSlugs(new Set(rails.flatMap((q) => [flashSlugs, NO_FLASH].flatMap((flash) => brandRailItems(q.data ?? [], flash).map((p) => p.slug)))));
   }
   return slugs;
 }
