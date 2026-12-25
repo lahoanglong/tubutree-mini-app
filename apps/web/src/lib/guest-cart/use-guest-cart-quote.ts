@@ -31,12 +31,23 @@ export interface GuestCartQuoteState {
   shipTo: GuestCartQuote['shipTo'];
   /** Lần hỏi cho đúng các dòng hiện tại đã xong mà không có số dùng được (lỗi, số hỏng); false khi còn đang chờ. */
   failed: boolean;
-  /** Lúc `quote` về. Hỏi lại mà số y hệt thì `quote` giữ nguyên tham chiếu, chỉ mốc này đổi. */
-  quotedAt: number;
 }
 
-/** Báo giá của giỏ khách (`POST /checkout/guest/quote` không kèm địa chỉ) cho đúng các dòng đang có. */
-export function useGuestCartQuote(lines: readonly GuestLineInput[], enabled: boolean): GuestCartQuoteState {
+/**
+ * Báo giá của giỏ khách (`POST /checkout/guest/quote` không kèm địa chỉ) cho đúng các dòng đang có.
+ * `offers`: các suất Giờ vàng máy đang thấy. Suất của món trong giỏ là một phần của khoá đệm, nên báo giá hỏi trước khi suất mở (đã nhớ hay đang bay)
+ * không được dùng cho giỏ có suất đó: dòng và tổng cùng một bảng giá, và giá thường của báo giá cũ không bị hiểu là máy chủ từ chối suất.
+ */
+export function useGuestCartQuote(
+  lines: readonly GuestLineInput[],
+  enabled: boolean,
+  offers: readonly { itemId: string; variationId: string }[],
+): GuestCartQuoteState {
+  const offerKey = offers
+    .filter((o) => lines.some((l) => l.variationId === o.variationId))
+    .map((o) => o.itemId)
+    .sort()
+    .join(',');
   const key = enabled && lines.length > 0 ? keyOf(lines) : '';
   const [settled, setSettled] = useState<{ key: string; lines: readonly GuestLineInput[] }>({ key: '', lines: [] });
   useEffect(() => {
@@ -48,7 +59,7 @@ export function useGuestCartQuote(lines: readonly GuestLineInput[], enabled: boo
   }, [key]);
   const current = key !== '' && settled.key === key;
   const q = useQuery({
-    queryKey: [...GUEST_CART_QUOTE_KEY, settled.key],
+    queryKey: [...GUEST_CART_QUOTE_KEY, settled.key, offerKey],
     // Tải lười: lần hỏi đầu đã cách lúc mở giỏ ít nhất một nhịp chờ, nên mã gọi API thanh toán khách không cần nằm trong gói đầu của /gio-hang.
     queryFn: async () => (await import('@/lib/guest-checkout/api')).guestCartQuote(settled.lines),
     enabled: current,
@@ -61,5 +72,5 @@ export function useGuestCartQuote(lines: readonly GuestLineInput[], enabled: boo
     if (quote) setShipTo(quote.shipTo ?? null);
     else if (current && (q.isError || q.isSuccess)) setShipTo((prev) => (prev === undefined ? null : prev));
   }, [quote, current, q.isError, q.isSuccess]);
-  return { quote, shipTo, failed: current && !quote && (q.isError || q.isSuccess), quotedAt: q.dataUpdatedAt };
+  return { quote, shipTo, failed: current && !quote && (q.isError || q.isSuccess) };
 }

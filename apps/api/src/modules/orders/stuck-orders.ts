@@ -1,8 +1,12 @@
+import { Logger } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { parcelOfShippingAddress } from '@tubutree/shared-types';
+import { safeErrorText } from '../../common/prisma-log-safe';
 import { vnDateKey } from '../../common/vn-time';
 import type { PrismaService } from '../../prisma/prisma.service';
 import type { SystemConfigService } from '../system-config/system-config.service';
+
+const logger = new Logger('StuckOrders');
 
 /**
  * "Đơn treo": đơn đã xác nhận hoặc đóng gói mà không đổi trạng thái quá `orders.stuck_days` ngày. Một định nghĩa cho ô đếm, bộ lọc và số
@@ -25,7 +29,8 @@ export async function readStuckOrderDays(config: Pick<SystemConfigService, 'get'
   let v: unknown;
   try {
     v = await config.get<unknown>(STUCK_ORDER_DAYS_KEY, DEFAULT_STUCK_ORDER_DAYS);
-  } catch {
+  } catch (e) {
+    logger.warn(`Chưa đọc được ${STUCK_ORDER_DAYS_KEY}, tạm dùng ${DEFAULT_STUCK_ORDER_DAYS} ngày: ${safeErrorText(e)}`);
     return DEFAULT_STUCK_ORDER_DAYS;
   }
   return typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= MAX_STUCK_ORDER_DAYS ? v : DEFAULT_STUCK_ORDER_DAYS;

@@ -67,6 +67,7 @@ function useSummary(): Summary | null | undefined {
   const { quote, failed } = useGuestCartQuote(
     ok.map((r) => ({ variationId: r.variationId, quantity: r.quantity })),
     quotable && view.settled && !broken,
+    flash,
   );
 
   if (broken) return null;

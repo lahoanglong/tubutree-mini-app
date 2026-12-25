@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { DEFAULT_STUCK_ORDER_DAYS, readStuckOrderDays, stuckDaysByOrder, stuckOrderCutoff } from './stuck-orders';
 
 const NOW = new Date('2026-12-25T01:00:00.000Z');
@@ -10,8 +11,14 @@ describe('readStuckOrderDays', () => {
     for (const bad of [undefined, null, 'x', 0, -1, 2.5, 61, Number.NaN]) await expect(readStuckOrderDays(cfg(bad))).resolves.toBe(3);
   });
 
-  it('đọc cấu hình lỗi thì dùng mặc định, không ném lỗi ra danh sách đơn', async () => {
+  it('đọc cấu hình lỗi thì dùng mặc định, không ném lỗi ra danh sách đơn, và để lại một dòng nhật ký', async () => {
+    const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    await readStuckOrderDays(cfg(5));
+    expect(warn).not.toHaveBeenCalled();
     await expect(readStuckOrderDays({ get: jest.fn().mockRejectedValue(new Error('db')) } as never)).resolves.toBe(3);
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(String(warn.mock.calls[0]![0])).toContain('orders.stuck_days');
+    warn.mockRestore();
   });
 });
 

@@ -33,6 +33,7 @@ vi.mock('@/lib/shop-client', async (importOriginal) => ({
 import CartPage from './cart-page';
 import { GuestCartView } from './guest-cart-view';
 import { GUEST_CART_KEY } from '@/lib/guest-cart/store';
+import { GUEST_CART_QUOTE_DEBOUNCE_MS } from '@/lib/guest-cart/use-guest-cart-quote';
 import { guestCopy } from '@/lib/guest-checkout/copy';
 import { loadActiveFlashSales, resetFlashSales } from '@/lib/use-flash-sales';
 import { PUBLIC_CONFIG_FALLBACK } from '@/lib/use-public-config';
@@ -81,7 +82,8 @@ beforeEach(() => {
       if (path.endsWith('/flash-sales/active')) return flashFails ? json({ message: 'Lỗi' }, 500) : json(flashList);
       if (path.endsWith('/checkout/guest/quote')) {
         const body = JSON.parse(String(init?.body)) as { lines: { quantity: number }[] };
-        return guestQuote ? json(guestQuote(body.lines[0]!.quantity)) : json({ message: 'Lỗi' }, 400);
+        const quote = await guestQuote?.(body.lines[0]!.quantity);
+        return quote ? json(quote) : json({ message: 'Lỗi' }, 400);
       }
       return json({});
     }),
@@ -208,6 +210,85 @@ describe('giỏ khách chưa đăng nhập', () => {
     await flush(4);
     expect(note(c).textContent).toBe('');
     expect(row(c).textContent).toContain(formatVnd(198_000));
+  });
+
+  const accept = (q: number) => ({
+    ...refuse(q), subtotal: 99_000 * q, total: 99_000 * q, flashNotice: false,
+    items: [{ variationId: 'v1', unitPrice: 99_000, isFlash: true, quantity: q, total: 99_000 * q }],
+  });
+  const quoteCount = () => vi.mocked(fetch).mock.calls.filter(([url]) => String(url).endsWith('/checkout/guest/quote')).length;
+  const total = (c: HTMLElement) => c.querySelector('[data-testid="cart-total-value"]')!.textContent;
+  const quoted = (c: HTMLElement) => c.querySelector('[data-testid="cart-ship-estimate"]') !== null;
+
+  it('đợt mới mở khi giỏ đang mở, khách đổi số lượng rồi quay lại: báo giá nhớ từ trước đợt không bị coi là từ chối suất', async () => {
+    guestQuote = refuse;
+    flashList = [];
+    const c = await open(2, true);
+    await waitUntil(() => quoted(c));
+    await press(c, 'Tăng');
+    await waitUntil(() => quoteCount() === 2 && quoted(c));
+
+    guestQuote = (q) => (q <= 2 ? accept(q) : refuse(q));
+    flashList = [FLASH];
+    await refetchFlash();
+    await press(c, 'Giảm');
+    await act(async () => void (await new Promise((r) => setTimeout(r, GUEST_CART_QUOTE_DEBOUNCE_MS + 200))));
+    await waitUntil(() => quoted(c));
+    expect(quoted(c)).toBe(true);
+    expect(note(c).textContent).toBe('');
+    expect(row(c).textContent).toContain(formatVnd(198_000));
+    expect(total(c)).toBe(formatVnd(198_000));
+  });
+
+  it('danh sách Giờ vàng về đúng lúc báo giá đầu tiên đang bay: hỏi lại, câu trả lời cũ không được dùng', async () => {
+    let answerFirst = (_quote: unknown): void => undefined;
+    guestQuote = () => new Promise((resolve) => (answerFirst = resolve));
+    flashFails = true;
+    flashList = [];
+    const c = await open(2, true);
+    await waitUntil(() => quoteCount() === 1);
+
+    guestQuote = accept;
+    flashFails = false;
+    flashList = [FLASH];
+    await refetchFlash();
+    await act(async () => answerFirst(refuse(2)));
+    await waitUntil(() => quoteCount() === 2 && quoted(c));
+    expect(quoteCount()).toBe(2);
+    expect(note(c).textContent).toBe('');
+    expect(row(c).textContent).toContain(formatVnd(198_000));
+    expect(total(c)).toBe(formatVnd(198_000));
+  });
+
+  it('đợt mở mà lượt hỏi lại báo giá bị lỗi: tổng tính cùng giá Giờ vàng với dòng, không giữ tổng của báo giá cũ', async () => {
+    guestQuote = refuse;
+    flashFails = true;
+    flashList = [];
+    const c = await open(2, true);
+    await waitUntil(() => quoted(c));
+    expect(total(c)).toBe(formatVnd(300_000));
+
+    guestQuote = null;
+    flashFails = false;
+    flashList = [FLASH];
+    await refetchFlash();
+    await waitUntil(() => quoteCount() === 2);
+    await flush(4);
+    expect(quoteCount()).toBe(2);
+    expect(row(c).textContent).toContain(formatVnd(198_000));
+    expect(total(c)).toBe(formatVnd(198_000));
+  });
+
+  it('danh sách Giờ vàng làm mới mà món trong giỏ không đổi suất: không hỏi lại báo giá', async () => {
+    guestQuote = accept;
+    const c = await open(2, true);
+    await waitUntil(() => quoted(c));
+    const before = quoteCount();
+    flashList = [FLASH, { ...FLASH, itemId: 'f2', variationId: 'v-khac', productSlug: 'mon-khac' }];
+    await refetchFlash();
+    await flush(4);
+    expect(quoteCount()).toBe(before);
+    expect(total(c)).toBe(formatVnd(198_000));
   });
 });
 
