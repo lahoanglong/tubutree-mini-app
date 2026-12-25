@@ -60,7 +60,7 @@ describe('mini.css: dải sản phẩm ngoài màn hình', () => {
     const phone = [...rules.matchAll(/@media not all and \(min-width: 768px\)\s*\{([\s\S]*?)\n\}/g)].map((m) => m[1]).join('\n');
     const rule = /\.tubu-rail-offscreen\s*\{([^}]*)\}/.exec(phone)?.[1] ?? '';
     expect(rule).toMatch(/content-visibility:\s*auto/);
-    expect(rule).toMatch(/contain-intrinsic-block-size:\s*auto var\(--rail-wait\)/);
+    expect(rule).toMatch(/contain-intrinsic-block-size:\s*auto var\(--rail-row-wait\)/);
     expect(rule).toMatch(/margin-inline:\s*calc\(var\(--bleed-inset, 1rem\) \* -1\)/);
     expect(rule).toMatch(/padding-inline:\s*var\(--bleed-inset, 1rem\)/);
     expect(rules.replace(/@media[^{]*\{[\s\S]*?\n\}/g, '')).not.toContain('tubu-rail-offscreen');

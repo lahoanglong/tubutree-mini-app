@@ -97,15 +97,51 @@ describe('HomeBrandRails', () => {
     host.remove();
   });
 
-  it('mở lại Trang chủ trong app: các dải dựng ngay một lượt, dải nào cũng mang lớp bỏ vẽ khi ngoài màn hình kèm chiều cao giữ chỗ', async () => {
+  it('mở lại Trang chủ trong app: mọi hàng thẻ bỏ vẽ ngay khi ngoài màn hình, giữ chỗ đúng chiều cao; tiêu đề và Xem tất cả đứng ngoài hộp bị cắt', async () => {
     mounted = render(tree());
     await flush(20);
     const sections = Array.from(mounted.container.querySelectorAll<HTMLElement>('[data-testid="home-brand-rail"]'));
     expect(sections).toHaveLength(BRANDS.length);
     for (const el of sections) {
-      expect(el.classList.contains('tubu-rail-offscreen'), el.dataset.brand).toBe(true);
-      expect(el.style.getPropertyValue('--rail-wait'), el.dataset.brand).toBe('298px');
+      const row = el.querySelector<HTMLElement>('.tubu-rail-offscreen')!;
+      expect(row, el.dataset.brand).not.toBeNull();
+      expect(row.style.getPropertyValue('--rail-row-wait')).toBe('254px');
+      expect(row.querySelector('ul')).not.toBeNull();
+      expect(row.querySelector('h2, a[aria-label^="Xem tất cả"]')).toBeNull();
+      expect(el.closest('.tubu-rail-offscreen')).toBeNull();
     }
+  });
+
+  it('lần mở đầu: hàng thẻ chỉ được bỏ vẽ sau khi đã vào màn hình một lần, để ảnh tải trước lúc khách cuộn tới', async () => {
+    const watched: { cb: IntersectionObserverCallback; el: Element }[] = [];
+    vi.stubGlobal('IntersectionObserver', class {
+      constructor(private cb: IntersectionObserverCallback) {}
+      observe(el: Element) { watched.push({ cb: this.cb, el }); }
+      unobserve() {}
+      disconnect() {}
+    });
+    __resetDeferForTest();
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    host.innerHTML = renderToString(tree());
+    expect(host.querySelector('.tubu-rail-offscreen')).toBeNull();
+    const { hydrateRoot } = await import('react-dom/client');
+    let root!: ReturnType<typeof hydrateRoot>;
+    await act(async () => { root = hydrateRoot(host, tree()); });
+    const fire = async (el: Element, isIntersecting: boolean) => {
+      const w = watched.filter((x) => x.el === el).at(-1)!;
+      await act(async () => w.cb([{ isIntersecting } as IntersectionObserverEntry], {} as IntersectionObserver));
+      await flush(10);
+    };
+    await fire(host.querySelector('[data-testid="home-defer"]')!, true);
+    const row = host.querySelector('[data-brand="sokfarm"] ul')!.closest('[data-rail-row]')!;
+    expect(row.classList.contains('tubu-rail-offscreen')).toBe(false);
+    await fire(row, false);
+    expect(row.classList.contains('tubu-rail-offscreen')).toBe(false);
+    await fire(row, true);
+    expect(row.classList.contains('tubu-rail-offscreen')).toBe(true);
+    act(() => root.unmount());
+    host.remove();
   });
 
   it('một dải lỗi tải: báo ngay tại dải đó kèm Thử lại, dải khác vẫn hiện', async () => {

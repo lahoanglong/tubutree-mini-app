@@ -165,22 +165,31 @@ test('Trang chủ mở lại bằng Back trong app, 375px: dải ngoài màn hì
 
     const rails = page.locator('[data-testid="home-brand-rail"]');
     await expect(rails).toHaveCount(BRANDS.length, { timeout: 15_000 });
-    const drawn = (el: Element) => el.querySelector('h2')!.checkVisibility({ contentVisibilityAuto: true });
+    const drawn = (el: Element) => el.querySelector('ul')!.checkVisibility({ contentVisibilityAuto: true });
     const last = rails.last();
     await expect.poll(() => last.evaluate(drawn), { message: 'dải cuối ngoài màn hình không được vẽ' }).toBe(false);
 
     await last.scrollIntoViewIfNeeded();
     await expect.poll(() => last.evaluate(drawn), { message: 'cuộn tới thì dải cuối được vẽ' }).toBe(true);
     const box = await last.locator('.tubu-bleed-rail').evaluate((el) => {
-      const hop = el.closest('[data-testid="home-brand-rail"]')!.getBoundingClientRect();
+      const hop = el.closest('.tubu-rail-offscreen')!.getBoundingClientRect();
       const hang = el.getBoundingClientRect();
-      return { left: hang.left - hop.left, right: hop.right - hang.right, page: document.documentElement.scrollWidth - window.innerWidth };
+      return { left: hang.left - hop.left, right: hop.right - hang.right, height: hop.height, page: document.documentElement.scrollWidth - window.innerWidth };
     });
-    expect(box, 'hàng thẻ nằm trọn trong hộp nên không bị cắt, trang không tràn ngang').toEqual({ left: 0, right: 0, page: 0 });
+    expect(box, 'hàng thẻ nằm trọn trong hộp nên không bị cắt, cao đúng số giữ chỗ, trang không tràn ngang').toEqual({ left: 0, right: 0, height: 254, page: 0 });
+    const tap = await last.locator('a[aria-label^="Xem tất cả"]').evaluate((a) => {
+      a.scrollIntoView({ block: 'center' });
+      const r = a.getBoundingClientRect();
+      let hit = 0;
+      for (let y = Math.ceil(r.top); y < r.bottom; y += 1) if (a.contains(document.elementFromPoint(r.left + r.width / 2, y))) hit += 1;
+      return hit;
+    });
+    expect(tap, 'vùng chạm thật của Xem tất cả (px)').toBeGreaterThanOrEqual(43);
 
     const row = rails.nth(1).locator('.tubu-bleed-rail');
     await row.scrollIntoViewIfNeeded();
     const room = await row.evaluate((el) => ((el.scrollLeft = 120), el.scrollLeft));
+    expect(room, 'dải thứ hai đủ món để vuốt').toBeGreaterThan(0);
     await last.scrollIntoViewIfNeeded();
     await page.evaluate(() => window.scrollTo(0, 0));
     await expect.poll(() => last.evaluate(drawn)).toBe(false);
