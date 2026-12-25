@@ -375,6 +375,19 @@ describe('Sự kiện website (khách ẩn danh được gửi)', () => {
     expect(recordManyBestEffort).toHaveBeenCalledTimes(2);
   });
 
+  it('chuỗi của máy quét giấu tên: khách ẩn danh thì bỏ, đã đăng nhập thì vẫn ghi vì nhiệm vụ xem sản phẩm đếm từ bảng này', async () => {
+    const chrome146 = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Safari/537.36';
+    const user = { sub: 'u9', role: 'CUSTOMER' } as JwtPayload;
+    const body = { events: [ev(1)] } as WebIngestEventsDto;
+    const { ctrl, recordManyBestEffort } = setup();
+    await expect(ctrl.ingestWeb(undefined, body, chrome146)).resolves.toEqual({ accepted: 0 });
+    await ctrl.ingestWebBeacon({ payload: JSON.stringify(body) }, chrome146);
+    expect(recordManyBestEffort).not.toHaveBeenCalled();
+    await expect(ctrl.ingestWeb(user, body, chrome146)).resolves.toEqual({ accepted: 1 });
+    expect(rows(recordManyBestEffort)[0]).toMatchObject({ userId: 'u9' });
+    await expect(ctrl.ingestWeb(user, body, 'Mozilla/5.0 (compatible; Googlebot/2.1)')).resolves.toEqual({ accepted: 0 });
+  });
+
   it('DTO web: tối đa 20 sự kiện mỗi lô', async () => {
     await expect(asBody(WebIngestEventsDto, { events: Array.from({ length: 20 }, (_, i) => ev(i)) })).resolves.toBeDefined();
     await expect(asBody(WebIngestEventsDto, { events: Array.from({ length: 21 }, (_, i) => ev(i)) })).rejects.toThrow();
