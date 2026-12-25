@@ -154,10 +154,12 @@ export class CartShareService {
     if (this.misses.isBlocked(clientKey)) throw new HttpException('Thử lại sau', HttpStatus.TOO_MANY_REQUESTS);
     const code = normalizeShortCode(rawCode);
     const row = code ? await this.prisma.cartShare.findUnique({ where: { code } }) : null;
-    if (!row || row.expiresAt <= now) {
+    if (!row) {
       this.misses.recordMiss(clientKey);
       return null;
     }
+    // Không đếm là dò mã: cả nhóm Zalo cùng mở một link cũ sau chung IP nhà mạng thì link còn hạn của họ vẫn phải mở được.
+    if (row.expiresAt <= now) return null;
     const lines = row.items as unknown as CartShareLineInput[];
     const found = await this.prisma.variation.findMany({ where: { id: { in: lines.map((l) => l.variationId) } }, select: LINE_SELECT });
     const byId = new Map(found.map((v) => [v.id, v]));

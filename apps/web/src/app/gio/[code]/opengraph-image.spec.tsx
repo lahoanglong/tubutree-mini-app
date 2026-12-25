@@ -63,6 +63,31 @@ describe('ảnh xem trước link giỏ', () => {
     }
   });
 
+  it('ảnh Pancake, hai khu và Cloudinary đều vào thẻ qua bản đổi cỡ của API (bộ lọc host thật)', async () => {
+    vi.stubEnv('NEXT_PUBLIC_API_BASE_URL', 'https://api.tubutree.com/api');
+    const real = await vi.importActual<typeof import('@/lib/og-image-fetch')>('@/lib/og-image-fetch');
+    const got: (string | null)[] = [];
+    mocks.fetchImage.mockImplementation(async (src: string) => {
+      got.push(await real.fetchOgImage(src));
+      return got.at(-1);
+    });
+    const png = Buffer.from(solidPng(COLORS[0]!).split(',')[1]!, 'base64');
+    const fetched = vi.fn(async (_url: string) => new Response(new Uint8Array(png), { headers: { 'content-type': 'image/png' } }));
+    vi.stubGlobal('fetch', fetched);
+    const sources = ['https://content.pancake.vn/a.jpg', 'https://erp.chodeli.com/b.jpg', 'https://cdn.lavieestbelle.vn/c.webp', 'https://res.cloudinary.com/d.jpg'];
+    mocks.load.mockResolvedValue({ state: 'open', share: { code: 'X', items: sources.map((thumbnail, i) => ({ variationId: `v${i}`, thumbnail, available: 1 })) } });
+    try {
+      const { res } = await call();
+      expect(res.status).toBe(200);
+      expect(got.map((g) => g !== null)).toEqual([true, true, true, true]);
+      expect(fetched.mock.calls.map((c) => c[0])).toEqual(sources.map((s) => `https://api.tubutree.com/api/img?w=480&u=${encodeURIComponent(s)}`));
+      expect(console.error).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+      vi.unstubAllEnvs();
+    }
+  });
+
   it.each([
     ['link hết hạn', () => mocks.load.mockResolvedValue({ state: 'gone' })],
     ['cờ tắt', () => mocks.load.mockResolvedValue({ state: 'off' })],

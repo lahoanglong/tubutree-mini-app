@@ -208,4 +208,29 @@ describe('cart share (real Postgres)', () => {
     expect(await svc.addToCart(u.id, code, 'k')).toEqual({ inCart: 1, skipped: 0 });
     expect(await cartOf(u.id)).toEqual({ [a.id]: 7 });
   });
+
+  it('khách vừa thêm món đó ở tab khác (chưa commit lúc đọc giỏ) thì không ghi đè số lớn hơn', async () => {
+    const [had, fresh] = [await variation(50), await variation(50)];
+    const { code } = await svc.create(
+      meta(),
+      [had, fresh].map((v) => ({ variationId: v.id, quantity: 3 })),
+    );
+    const u = await user();
+    const cart = await prisma.cart.create({ data: { userId: u.id, items: { create: { variationId: had.id, quantity: 1 } } } });
+    let adding!: Promise<unknown>;
+    await prisma.$transaction(async (tx) => {
+      await tx.cartItem.updateMany({ where: { cartId: cart.id, variationId: had.id }, data: { quantity: { increment: 5 } } });
+      await tx.cartItem.create({ data: { cartId: cart.id, variationId: fresh.id, quantity: 8 } });
+      adding = svc.addToCart(u.id, code, 'k');
+      await new Promise((r) => setTimeout(r, 500));
+    });
+    await expect(adding).resolves.toEqual({ inCart: 2, skipped: 0 });
+    expect(await cartOf(u.id)).toEqual({ [had.id]: 6, [fresh.id]: 8 });
+  });
+
+  it('mở dồn link đã hết hạn không bị tính là dò mã', async () => {
+    const v = await variation(5);
+    const old = await svc.create(meta(), [{ variationId: v.id, quantity: 1 }], new Date(Date.now() - CART_SHARE_KEEP_DAYS * DAY - 1000));
+    for (let i = 0; i < 25; i++) expect(await svc.view(old.code, 'nhom-zalo')).toBeNull();
+  });
 });

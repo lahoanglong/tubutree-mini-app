@@ -6,7 +6,8 @@ import { getPublicConfig } from '@tubutree/app-core/api/config';
 import { isCartShareCode } from '@tubutree/app-core/commerce/cart-share';
 import { ApiNotFoundError, createServerHttp } from '@/lib/core-http-server';
 
-const CONFIG_REVALIDATE_S = 300;
+/** Ngắn hơn mức 300 giây thường dùng: vừa bật cờ mà trang còn 404 thì Zalo giữ luôn bản xem trước hỏng của link. */
+const CONFIG_REVALIDATE_S = 30;
 const TIMEOUT_MS = 5000;
 
 export type SharedCart = { state: 'off' } | { state: 'gone' } | { state: 'open'; share: CartShareDTO };

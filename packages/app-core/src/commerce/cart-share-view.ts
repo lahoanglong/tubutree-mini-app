@@ -48,7 +48,7 @@ export function cartShareRow(line: CartShareLineDTO): CartShareRow {
   };
 }
 
-/** Tạm tính theo phần thêm được, để số ở đây khớp số khách thấy khi sang giỏ. */
+/** Tạm tính theo phần thêm được và giá niêm yết; sang giỏ có thể rẻ hơn khi món đang Giờ vàng. */
 export const cartShareSummary = (items: readonly CartShareLineDTO[]): { subtotal: number; buyable: number } => ({
   subtotal: items.reduce((sum, i) => sum + i.price * i.available, 0),
   buyable: items.filter((i) => i.available > 0).length,
