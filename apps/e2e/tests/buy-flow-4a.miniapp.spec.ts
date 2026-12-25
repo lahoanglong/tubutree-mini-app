@@ -83,7 +83,8 @@ test.describe('Buy-flow 4a — mua lại, tab Đơn hàng', () => {
     await expect(rail).toBeVisible({ timeout: 15_000 });
     await rail.getByRole('button', { name: 'Mua lại', exact: true }).first().click();
     const add = page.getByRole('button', { name: 'Thêm vào giỏ (1)' });
-    await expect(add).toBeInViewport({ ratio: 1 });
+    await expect(add).toBeInViewport({ ratio: 1, timeout: 15_000 });
+    await expect(add).toBeEnabled();
     // Đo khung tấm, không đo khung nút: nút tự co lại khi đang bị nhấn.
     const sheet = page.locator('.zaui-sheet-content');
     const sheetBox = (await sheet.boundingBox())!;
