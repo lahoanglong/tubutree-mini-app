@@ -892,9 +892,9 @@ export default function CartPage() {
           <ProductThumb src={it.thumbnail} alt="" size={64} />
         </Link>
         {/*
-          Cột chữ là hàng tự xuống dòng để điện thoại xếp lại đúng thứ tự của Mini App chỉ bằng `order`: tên, phân loại, nhãn Giờ vàng +
-          "Kết thúc sau …", lưu ý, [giá + bộ đếm cùng một hàng], Thành tiền; thùng rác ở góc trên phải. Từ md giá và nhãn Giờ vàng nằm
-          chung một hàng như cũ.
+          Cột chữ là hàng tự xuống dòng để điện thoại xếp lại đúng thứ tự của Mini App chỉ bằng `order`: tên, phân loại, lưu ý,
+          [giá + bộ đếm cùng một hàng], Thành tiền; thùng rác ở góc trên phải. Khác Mini App một chỗ: nhãn Giờ vàng + "Kết thúc sau …" nằm DƯỚI bộ
+          đếm, cùng chỗ với câu báo vượt suất thay nó, để bấm + quá suất thì nút không dịch. Từ md giá và nhãn Giờ vàng nằm chung một hàng.
         */}
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2">
           <div className="basis-full break-words text-sm font-medium text-[color:var(--color-text-primary)] max-md:pr-9">
@@ -922,7 +922,7 @@ export default function CartPage() {
             )}
           </div>
           {it.isFlash && (
-            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 max-md:order-1 max-md:basis-full max-md:gap-x-1.5">
+            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 max-md:order-4 max-md:basis-full max-md:gap-x-1.5">
               <span data-testid="cart-flash-badge">
                 <Badge tone="promo" size="sm" icon={Zap}>
                   Giờ vàng
@@ -943,8 +943,6 @@ export default function CartPage() {
               )}
             </div>
           )}
-          {/* Điện thoại: nhãn Giờ vàng nằm trên bộ đếm, mất nhãn thì giữ chỗ hàng đó để nút + không nhảy lên. */}
-          {!it.isFlash && flashNote && <div aria-hidden="true" className="order-1 mt-1 h-5 basis-full md:hidden" />}
           {/* Thành tiền chỉ khi số máy chủ (it.total) khác đơn giá × số lượng (Giờ vàng hết suất giữa chừng); còn lại là dòng thừa. Ẩn khi lệnh đổi số lượng
               của dòng còn bay, vì lúc đó số chưa phải của máy chủ. Từ md đã có cột tổng bên phải. */}
           {it.quantity > 1 && !qtyPending && it.total !== it.unitPrice * it.quantity && (

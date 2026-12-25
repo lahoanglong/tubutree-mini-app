@@ -95,7 +95,7 @@ test.describe('Giỏ web: dòng Giờ vàng vượt suất nói lý do', () => {
     api.get('/flash-sales/active', []);
     api.get('/cart', () => cart(2));
     api.patch('/cart/items/:id', ({ call }) => cart((call.body as { quantity: number }).quantity));
-    api.allowUnmocked('POST /coupons/preview', 'GET /coupons/available', 'GET /products/:slug/bought-together', 'GET /products');
+    api.allowUnmocked('GET /checkout/shipping-estimate', 'GET /me/addresses', 'POST /coupons/preview', 'GET /coupons/available', 'GET /products/:slug/bought-together', 'GET /products');
 
     await page.goto('/gio-hang');
     const row = line(page);
