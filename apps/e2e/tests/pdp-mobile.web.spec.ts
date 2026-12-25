@@ -195,6 +195,22 @@ test.describe('Web khách: trang sản phẩm khổ điện thoại giống Mini
     await expect(page.locator('[data-section="pdp-quantity"]')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Tăng số lượng' })).toBeVisible();
   });
+  test('khách vào thẳng trang món: tồn kho và câu miễn phí giao ở 390x844 nằm trên thanh mua, dưới giá, không cần cuộn', async ({ page, api, request }) => {
+    const p = await singleVariationProduct(request);
+    assertProductOnCi(p, 'sản phẩm một phân loại');
+    test.skip(!p, 'DB e2e chưa có sản phẩm nào chỉ một phân loại');
+    await openPdp375(page, api, p!, () => 3);
+    await page.setViewportSize({ width: 390, height: 844 });
+    const facts = page.getByTestId('pdp-first-facts');
+    await expect(facts.getByTestId('pdp-low-stock')).toHaveText('Chỉ còn 3 sản phẩm');
+    await expect(facts.getByTestId('pdp-freeship')).toBeVisible();
+    await page.evaluate(() => window.scrollTo(0, 0));
+    const stock = (await facts.getByTestId('pdp-low-stock').boundingBox())!;
+    const ship = (await facts.getByTestId('pdp-freeship').boundingBox())!;
+    const buy = (await page.getByRole('button', { name: /^Mua ngay/ }).filter({ visible: true }).first().boundingBox())!;
+    expect(ship.y, 'câu miễn phí giao ở dòng riêng dưới tồn kho').toBeGreaterThanOrEqual(stock.y + stock.height - 1);
+    expect(ship.y + ship.height, 'nằm trọn trên thanh mua').toBeLessThanOrEqual(buy.y);
+  });
   test('chip phân loại hết hàng khoá như Mini App; "Chỉ còn 3 sản phẩm" nằm trong khối thông tin chính', async ({ page, api, request }) => {
     // Cần từ 2 phân loại để có chip hết hàng; ngoài CI DB không có thì skip kèm lý do, trên CI thì đỏ (assertProductOnCi).
     const p = await multiVariationProduct(request);

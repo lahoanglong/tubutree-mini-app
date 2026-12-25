@@ -781,7 +781,7 @@ export default function ProductDetailPage() {
     ? pdpEtaText(config.shippingEta, p.fulfiller?.kind, inStock, undefined, config.deliverySchedule)
     : null;
   // Mini chỉ có giỏ khi đã đăng nhập: khách chưa đăng nhập giỏ rỗng; đang khôi phục phiên hay lỗi thì chưa biết giỏ, giữ câu tĩnh.
-  const gapText =
+  const bottleGapText =
     decideShip && selected
       ? pdpFreeshipGap({
           lines: status === 'authenticated' ? cart.data?.items : status === 'idle' ? [] : null,
@@ -1028,6 +1028,8 @@ export default function ProductDetailPage() {
       : null;
   const refillActive =
     refillChip !== null && selected !== undefined && refillPickedFor === selected.id;
+  // Chip Refill đang chọn: giá và nút mua là của gói, còn số còn thiếu tính theo chai nên không nêu (giống web).
+  const gapText = refillActive ? null : bottleGapText;
   const buyModes = pdpBuyModes({
     refill: refillOffer,
     hideRefill: refillAsChip,
@@ -1216,6 +1218,18 @@ export default function ProductDetailPage() {
           (freeshipFrom > 0
             ? vi.product.freeshipFrom(formatVnd(freeshipFrom))
             : vi.product.freeshipAll)}
+      </div>,
+    );
+  }
+  // Ngưỡng miễn phí giao đang về (phiên, giỏ hoặc cấu hình): giữ chỗ một dòng ẩn, vì câu này đứng trên khung giảm sâu, chip và Số lượng.
+  // Tải lỗi thì bỏ chỗ giữ.
+  const freeshipPending =
+    status === 'loading' ||
+    (status === 'authenticated' ? cart.isPending : !config.isLoaded && !config.isSettled);
+  if (!fromStore && freeshipFrom == null && freeshipPending) {
+    freeshipLines.push(
+      <div key="freeship" aria-hidden style={{ visibility: 'hidden' }}>
+        {'\u00a0'}
       </div>,
     );
   }

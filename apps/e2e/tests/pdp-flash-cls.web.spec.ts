@@ -126,10 +126,12 @@ test.describe('PDP: chữ freeship bị giấu theo data-restoring', () => {
     test.skip(!flash, 'DB e2e không phải DB tạm hoặc chưa có sản phẩm để gieo đợt Giờ vàng');
     api.allowUnmocked('GET /products', 'GET /me/coupons', 'POST /events');
     await page.goto(`/san-pham/${flash!.slug}`);
-    const line = page.getByTestId('pdp-freeship');
+    // Dòng này có hai chỗ trong HTML; project Giờ vàng chạy khổ máy tính nên chỗ đang hiện là hàng Vận chuyển.
+    const line = page.locator('[data-section="pdp-offers"]').getByTestId('pdp-freeship');
     await expect(line).toHaveAttribute('data-restore-mask', 'restoring');
     await expect(line).toHaveCSS('visibility', 'visible');
     const box = await line.boundingBox();
+    expect(box?.height).toBeGreaterThan(0);
     await page.evaluate(() => document.documentElement.setAttribute('data-restoring', ''));
     await expect(line).toHaveCSS('visibility', 'hidden');
     expect((await line.boundingBox())?.height).toBe(box?.height);

@@ -53,7 +53,7 @@ function guestGapLines(lines: readonly GuestCartLine[], current: ProductDetail, 
  */
 export function PdpShipDecision(props: { product: ProductDetail; initialConfig?: PublicConfig; freeship: ReactNode }) {
   const on = usePublicConfig(props.initialConfig).pdpEtaEnabled === true && props.product.fulfiller?.kind !== 'UNAVAILABLE';
-  return on ? <ShipDecisionOn {...props} /> : <>{props.freeship}</>;
+  return on ? <ShipDecisionOn {...props} /> : <div className="empty:hidden md:contents">{props.freeship}</div>;
 }
 
 function ShipDecisionOn({ product, initialConfig, freeship }: { product: ProductDetail; initialConfig?: PublicConfig; freeship: ReactNode }) {
