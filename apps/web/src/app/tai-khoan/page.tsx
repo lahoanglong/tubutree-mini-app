@@ -27,6 +27,7 @@ import { supportChatSummaryQuery } from '@tubutree/app-core/queries/support-chat
 import { deskPointsQuery } from '@tubutree/app-core/queries/waste';
 import { useAuth } from '@/lib/auth-context';
 import { useAuthPhase } from '@/lib/auth-phase';
+import { useGuestOrderClaim } from '@/lib/guest-checkout/claim';
 import { useActionLock } from '@/lib/use-action-lock';
 import { useMeSummary } from '@/lib/use-me-summary';
 import { useRecycleOpenRequests } from '@/lib/use-recycle-open-requests';
@@ -189,6 +190,8 @@ function AccountContent() {
     if (wantsReferral && referralReady) referralRef.current?.scrollIntoView?.({ block: 'start' });
   }, [wantsReferral, referralReady]);
   const cfgQ = useQuery({ ...publicConfigQuery(coreHttp), enabled: authed });
+  // Khách đã mời bạn khi chưa đăng nhập: đăng nhập từ đâu cũng qua trang này để xác nhận SĐT, nên đưa đơn (và lượt mời) về tài khoản ở đây.
+  useGuestOrderClaim(authed && cfgQ.data?.guestInviteEnabled === true);
   const wheel = useWheelEntry('account', { on: authed && wheelEntryOn(cfgQ.data) });
   const chatEnabled = cfgQ.data?.chat?.enabled === true;
   const scanOn = cfgQ.data?.loyalty?.marketplaceClaimEnabled === true && isWebRouteReady('/quet-ma');

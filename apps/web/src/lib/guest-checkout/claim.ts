@@ -20,7 +20,8 @@ export function claimGuestOrdersOnce(): Promise<number> {
   }
   inflight ??= claimGuestOrdersRequest(device)
     .then((r) => {
-      clearGuestClaimPending();
+      // Tài khoản đăng nhập bằng SĐT chưa có Zalo: máy chủ chưa gộp được, giữ dấu cho lần đăng nhập Zalo.
+      if (r?.needsZalo !== true) clearGuestClaimPending();
       return r?.claimed ?? 0;
     })
     .finally(() => {

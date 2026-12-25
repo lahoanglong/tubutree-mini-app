@@ -176,16 +176,12 @@ export const guestSwitchToCod = (code: string, key: string) =>
     headers: { 'x-order-key': key },
   });
 
-export interface GuestInvite {
-  referralCode: string;
-  /** Mức thưởng đơn đầu mỗi bên đang áp dụng. */
-  points: number;
-  minOrderAmount: number;
-}
-
-/** Link mời bạn của khách đang giữ đơn (cờ `referral.guest_invite_enabled`). Cờ tắt, đơn huỷ hay đã về tài khoản: ApiError 404. */
+/**
+ * Mã mời bạn của khách đang giữ đơn, chỉ gọi khi khách bấm gửi: máy chủ ghi dấu người nhận mã phải xác minh SĐT mới có thưởng. Cờ
+ * `referral.guest_invite_enabled` tắt, đơn huỷ hay đã về tài khoản: ApiError 404.
+ */
 export const guestInvite = (code: string, key: string) =>
-  apiFetch<GuestInvite>(`/checkout/guest/orders/${encodeURIComponent(code)}/invite`, {
+  apiFetch<{ referralCode: string }>(`/checkout/guest/orders/${encodeURIComponent(code)}/invite`, {
     method: 'POST',
     auth: false,
     cache: 'no-store',
@@ -225,4 +221,4 @@ export const guestCancelOrder = (body: { orderCode: string; phone: string } & Ca
 
 /** Đưa đơn vãng lai của trình duyệt này về tài khoản đang đăng nhập (cần phiên). */
 export const claimGuestOrdersRequest = (deviceId: string) =>
-  apiFetch<{ claimed: number }>('/checkout/guest/claim', { method: 'POST', headers: { 'x-guest-device': deviceId } });
+  apiFetch<{ claimed: number; needsZalo?: true }>('/checkout/guest/claim', { method: 'POST', headers: { 'x-guest-device': deviceId } });

@@ -159,7 +159,6 @@ export default function GuestOrderPage() {
     // Mời bạn: lúc vừa đặt xong (ở tab này) và khi đơn đã giao. Còn chờ chuyển khoản thì trang chỉ có một việc là trả tiền.
     const canInvite =
       phase === 'guest' &&
-      cfg.guestInviteEnabled === true &&
       (o.status === 'DELIVERED' || (o.status !== 'CANCELLED' && o.status !== 'RETURNED' && !awaitingTransfer && wasJustPlaced(o.code)));
     body = (
       <div className="space-y-2 md:space-y-3">
@@ -249,7 +248,7 @@ export default function GuestOrderPage() {
           </div>
         </section>
 
-        {canInvite && <GuestInviteCard code={o.code} trackingKey={key} />}
+        {canInvite && o.inviteOffer && <GuestInviteCard code={o.code} trackingKey={key} offer={o.inviteOffer} />}
 
         <section className={`p-4 ${ui.card} ${mini.band}`} aria-label="Giao hàng">
           <Row label={guestCopy('receiver')} value={<span data-testid="guest-order-phone">{o.phoneMasked}</span>} />

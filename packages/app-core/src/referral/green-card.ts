@@ -69,7 +69,7 @@ export function greenCardStats(card: GreenCard): string {
 }
 
 /** Câu thưởng đơn đầu cho cả hai bên. CTV không nhận Điểm Xanh giới thiệu, thưởng 0 là Admin tắt: không hứa thưởng, dùng câu mời chung. */
-export function greenCardRewardLine(card: Pick<GreenCard, 'firstOrderReward' | 'earnsPoints'>): string {
+export function greenCardRewardLine(card: GreenCard): string {
   const { points, minOrderAmount } = card.firstOrderReward;
   if (!card.earnsPoints || points <= 0) return greenCardCopy('invitePlain');
   // Số có dấu chấm ngăn nghìn như khối mời: 5000 → "5.000".

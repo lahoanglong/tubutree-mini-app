@@ -54,7 +54,10 @@ export class ReferralHoldReleaseCron {
     for (const orderId of await releasableHolds(this.prisma, MAX_PER_TICK)) {
       try {
         const { held } = await this.affiliate.grantReferralReward(orderId);
-        if (held) continue;
+        if (held) {
+          await this.prisma.referralRewardHold.updateMany({ where: { orderId }, data: { triedAt: new Date() } });
+          continue;
+        }
         await this.prisma.referralRewardHold.deleteMany({ where: { orderId } });
         released += 1;
       } catch (err) {

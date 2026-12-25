@@ -502,7 +502,7 @@ export class GuestCheckoutService {
 
   private async viewOf({ order, statusTimes, closedAt }: Awaited<ReturnType<GuestCheckoutService['trackable']>>): Promise<GuestOrderTrackDTO> {
     const address = (order.shippingAddress ?? {}) as { ward?: unknown; province?: unknown };
-    const [items, siblings, codSwitchable, zaloFriendCard, reviews, quickReorder, refundStatus, paymentDeadline, cancellable] = await Promise.all([
+    const [items, siblings, codSwitchable, zaloFriendCard, reviews, quickReorder, refundStatus, paymentDeadline, cancellable, invite] = await Promise.all([
       this.prisma.orderItem.findMany({ where: { orderId: order.id }, orderBy: { id: 'asc' } }),
       order.checkoutGroup
         ? this.prisma.order.findMany({
@@ -518,6 +518,8 @@ export class GuestCheckoutService {
       this.refundStatusOf(order),
       isPartnerPrepaid(order) ? pendingPaymentDeadline(order, this.config) : null,
       this.cancellableBy(order),
+      // Lời mời là phần thêm: đọc lỗi thì trang đơn vẫn hiện, chỉ không mời.
+      this.inviteFor(order).catch(() => null),
     ]);
     return {
       code: order.code,
@@ -550,6 +552,7 @@ export class GuestCheckoutService {
       zaloFriendCard,
       refundStatus,
       paymentDeadline,
+      ...(invite ? { inviteOffer: invite.offer } : {}),
       ...guestTrackExtras(order, items),
       ...(reviews ? { reviews } : {}),
       ...(quickReorder ? { quickReorder: true as const } : {}),
@@ -732,27 +735,35 @@ export class GuestCheckoutService {
    * Cấp link mời bạn cho khách vãng lai đang giữ đơn (cờ referral.guest_invite_enabled). Ghi dấu TRƯỚC khi trả mã: ai cầm mã qua đường này
    * đều phải xác minh SĐT mới được thưởng. Cờ tắt, đơn huỷ hay hoàn, đơn đã về tài khoản, khách bị khoá: cùng một 404 với sai khoá.
    */
-  async invite(code: string, key: string | undefined): Promise<GuestInviteOffer & { referralCode: string }> {
-    const offer = await readGuestInviteOffer(this.config);
-    if (!offer) throw new NotFoundException(NOT_FOUND_MESSAGE);
+  async invite(code: string, key: string | undefined): Promise<{ referralCode: string }> {
     const { order } = await this.orderByKey(code, key);
+    const invite = await this.inviteFor(order);
+    if (!invite) throw new NotFoundException(NOT_FOUND_MESSAGE);
+    await this.prisma.guestReferralInvite.createMany({ data: [{ userId: order.userId }], skipDuplicates: true });
+    return { referralCode: invite.referralCode };
+  }
+
+  /** Chỉ đọc: khách này mời được lúc này hay không, kèm mức thưởng. Trang đơn chỉ nhận mức thưởng, mã thì phải xin qua `invite`. */
+  private async inviteFor(order: { userId: string; status: string }): Promise<{ referralCode: string; offer: GuestInviteOffer } | null> {
+    if (order.status === 'CANCELLED' || order.status === 'RETURNED') return null;
+    const offer = await readGuestInviteOffer(this.config);
+    if (!offer) return null;
     const owner = await this.prisma.user.findUnique({
       where: { id: order.userId },
       select: { phone: true, zaloId: true, mergedIntoId: true, isBlocked: true, referralCode: true },
     });
-    if (order.status === 'CANCELLED' || order.status === 'RETURNED' || !owner || !isLiveGuestOwner(owner) || owner.isBlocked) {
-      throw new NotFoundException(NOT_FOUND_MESSAGE);
-    }
-    await this.prisma.guestReferralInvite.createMany({ data: [{ userId: order.userId }], skipDuplicates: true });
-    return { referralCode: owner.referralCode, ...offer };
+    return owner && isLiveGuestOwner(owner) && !owner.isBlocked ? { referralCode: owner.referralCode, offer } : null;
   }
 
   /** Đưa đơn vãng lai của trình duyệt này về tài khoản Zalo đang đăng nhập (chạy được cả khi cờ đã tắt, cho đơn đã đặt). */
-  async claim(userId: string, deviceId: string): Promise<{ claimed: number }> {
+  async claim(userId: string, deviceId: string): Promise<{ claimed: number; needsZalo?: true }> {
     const claimed = await this.auth.claimGuestOrders(userId, deviceId);
     if (claimed > 0) {
       await this.analytics.recordBestEffort({ eventName: 'guest_order_claimed', userId, platform: 'web', props: { orderCount: claimed } });
+      return { claimed };
     }
-    return { claimed };
+    // Tài khoản đăng nhập bằng SĐT chưa có Zalo thì chưa gộp được: báo để trình duyệt giữ dấu chờ tới lần đăng nhập Zalo.
+    const account = await this.prisma.user.findUnique({ where: { id: userId }, select: { zaloId: true } });
+    return account && !account.zaloId ? { claimed, needsZalo: true } : { claimed };
   }
 }

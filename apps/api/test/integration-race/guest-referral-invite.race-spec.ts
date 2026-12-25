@@ -110,8 +110,7 @@ describe('Khách vãng lai mời bạn sau khi mua (real Postgres)', () => {
 
   it('đơn của bạn giao trước khi người mời xác nhận SĐT: chưa ai được cộng; đăng nhập rồi xác nhận số thì cộng đúng một lần dù xét song song', async () => {
     const s = await shopper();
-    const offer = await guestCheckout.invite(s.order.code, s.key);
-    expect(offer).toEqual({ referralCode: s.user.referralCode, points: POINTS, minOrderAmount: 199_000 });
+    expect(await guestCheckout.invite(s.order.code, s.key)).toEqual({ referralCode: s.user.referralCode });
     const friend = await friendOf(s.user.id);
     const order = await delivered(friend.id);
 
@@ -234,6 +233,24 @@ describe('Khách vãng lai mời bạn sau khi mua (real Postgres)', () => {
     const order = await delivered(friend.id);
     await affiliate.grantReferralReward(order.id);
     expect([await balanceOf(referrer.id), await holds(order.id)]).toEqual([POINTS, 0]);
+  });
+
+  it('mở trang đơn chỉ thấy mức thưởng, chưa ghi dấu; cờ tắt hay đơn huỷ thì không có lời mời', async () => {
+    const s = await shopper();
+    expect((await guestCheckout.track(s.order.code, s.key)).inviteOffer).toEqual({ points: POINTS, minOrderAmount: 199_000 });
+    expect(await prisma.guestReferralInvite.count({ where: { userId: s.user.id } })).toBe(0);
+    await config.set(GUEST_INVITE_ENABLED_KEY, false, 'it');
+    expect(await guestCheckout.track(s.order.code, s.key)).not.toHaveProperty('inviteOffer');
+    await config.set(GUEST_INVITE_ENABLED_KEY, true, 'it');
+    await prisma.order.update({ where: { id: s.order.id }, data: { status: 'CANCELLED' } });
+    expect(await guestCheckout.track(s.order.code, s.key)).not.toHaveProperty('inviteOffer');
+  });
+
+  it('đăng nhập bằng SĐT, tài khoản chưa có Zalo: chưa gộp được và báo needsZalo để trình duyệt giữ lại; tài khoản Zalo không có gì để gộp thì không báo', async () => {
+    const s = await shopper();
+    const byPhone = await createUser(prisma, { phone: uniquePhone(), phoneVerifiedAt: new Date(), zaloId: null });
+    expect(await guestCheckout.claim(byPhone.id, s.deviceId)).toEqual({ claimed: 0, needsZalo: true });
+    expect(await guestCheckout.claim((await zaloAccount()).id, `w_${randomBytes(24).toString('base64url')}`)).toEqual({ claimed: 0 });
   });
 
   it('cấp link: gọi song song chỉ một dấu; cờ tắt, sai khoá, đơn huỷ, đơn đã về tài khoản thì 404 và không ghi gì', async () => {

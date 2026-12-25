@@ -5,6 +5,7 @@ import { loadRefillPairTable } from '../catalog/refill/refill-pair-table';
 import { ECO_BADGES_KEY } from '../eco-impact/eco-facts.rules';
 import { canEarnAsReferrer, referrerFirstOrderCount } from './first-order-reward';
 import { computeOrderEcoImpact, ecoImpactEligible, type EcoImpactLine } from './order-eco-impact';
+import { inviterRewardHeld } from './guest-invite';
 import { readViralRules } from './viral-config';
 
 /** `GET /me/eco-impact/orders/:code`: cùng dạng `OrderEcoImpact` ở packages/app-core/src/eco/order-impact.ts. */
@@ -109,7 +110,11 @@ export class OrderEcoImpactService {
     const numbers = computeOrderEcoImpact(lines, { pairs, names: new Map(products.map((p) => [p.id, p.name])), facts });
     if (numbers.bottlesSaved === 0 && numbers.plasticGrams === 0) return empty;
 
-    const earns = rules.points > 0 && canEarnAsReferrer(user) && (await referrerFirstOrderCount(this.prisma, userId, now)) < rules.monthlyCap;
+    const earns =
+      rules.points > 0 &&
+      canEarnAsReferrer(user) &&
+      (await referrerFirstOrderCount(this.prisma, userId, now)) < rules.monthlyCap &&
+      !(await inviterRewardHeld(this.prisma, userId, user));
     const reversed = reversals.reduce((sum, r) => sum + Math.max(0, r.pointsReversed), 0);
     return {
       ...empty,
