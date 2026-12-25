@@ -51,6 +51,20 @@ describe('stuckDaysByOrder', () => {
     expect(findMany.mock.calls[0]![0].where.orderId.in).toEqual(['d']);
   });
 
+  it('đơn hẹn ngày giao từ hôm nay (giờ VN) trở đi chưa phải đơn treo; qua ngày hẹn mới tính', async () => {
+    const { prisma } = setup([]);
+    const mk = (id: string, shippingAddress: unknown) => ({ id, status: 'CONFIRMED', createdAt: at('2026-12-15T01:00:00Z'), shippingAddress });
+    // 23:30 ngày 25/12 giờ VN: ngày UTC cũng là 25; 00:30 ngày 26/12 giờ VN thì UTC vẫn là 25.
+    const orders = [
+      mk('flowerToday', { flower: { delivery: { date: '2026-12-25', slot: '08:00-10:00' } } }),
+      mk('flowerPast', { flower: { delivery: { date: '2026-12-24' } } }),
+      mk('foodLater', { food: { date: '2026-12-28' } }),
+      mk('plain', { fullName: 'x' }),
+    ];
+    expect([...(await stuckDaysByOrder(prisma, orders, 3, at('2026-12-25T16:30:00Z'))).keys()]).toEqual(['flowerPast', 'plain']);
+    expect([...(await stuckDaysByOrder(prisma, orders, 3, at('2026-12-25T17:30:00Z'))).keys()]).toEqual(['flowerToday', 'flowerPast', 'plain']);
+  });
+
   it('đúng tròn mốc chưa tính là quá hạn', async () => {
     const { prisma } = setup([]);
     const got = await stuckDaysByOrder(prisma, [{ id: 'edge', status: 'CONFIRMED', createdAt: stuckOrderCutoff(3, NOW) }], 3, NOW);

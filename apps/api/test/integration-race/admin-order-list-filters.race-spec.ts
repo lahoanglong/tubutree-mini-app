@@ -108,6 +108,11 @@ describe('Admin order list filters (real Postgres)', () => {
     const noted = await mk('NOTED', { status: 'PACKED' });
     const moved = await mk('MOVED', { status: 'PACKED' });
     const merchant = await mk('MERCH', { fulfiller: 'MERCHANT' });
+    // Hoa và thực phẩm hẹn ngày giao: chưa tới hẹn thì chưa ai phải làm gì, qua hẹn mà còn nằm yên thì tính như đơn thường.
+    const vnDay = (offset: number) => new Date(Date.now() + 7 * 3_600_000 + offset * 86_400_000).toISOString().slice(0, 10);
+    await mk('FLOWR', { fulfiller: 'MERCHANT', shippingAddress: { flower: { delivery: { date: vnDay(10), slot: '08:00-10:00' } } } });
+    await mk('FOOD', { fulfiller: 'MERCHANT', shippingAddress: { food: { date: vnDay(2) } } });
+    const late = await mk('LATE', { createdAt: ago(8), fulfiller: 'MERCHANT', shippingAddress: { flower: { delivery: { date: vnDay(-1) } } } });
     await mk('NEW', { createdAt: ago(2) });
     await mk('SHIP', { status: 'SHIPPING' });
     await mk('CANC', { status: 'CANCELLED' });
@@ -125,13 +130,13 @@ describe('Admin order list filters (real Postgres)', () => {
       };
       return { days: Object.fromEntries(page.data.map((o) => [o.code, o.stuckDays])), total: page.meta.total };
     };
-    const stuck = { [noHistory.code]: 5, [noted.code]: 7, [merchant.code]: 10 };
-    expect(await daysOf({ queue: 'stuck' })).toEqual({ days: stuck, total: 3 });
+    const stuck = { [noHistory.code]: 5, [noted.code]: 7, [merchant.code]: 10, [late.code]: 8 };
+    expect(await daysOf({ queue: 'stuck' })).toEqual({ days: stuck, total: 4 });
     const all = await daysOf({});
-    expect(all.total).toBe(7);
+    expect(all.total).toBe(10);
     expect(Object.fromEntries(Object.entries(all.days).filter(([, d]) => d !== null))).toEqual(stuck);
     const counts = await admin.orderOpsCounts({ search: tok, status: 'CANCELLED' });
-    expect(counts).toMatchObject({ stuckOrders: 3, stuckDays: 3 });
+    expect(counts).toMatchObject({ stuckOrders: 4, stuckDays: 3 });
   });
 
   it('paymentUnlinked: open chỉ đơn mở còn UNPAID có cờ, closed chỉ đơn huỷ/trả; đơn đã PAID có cờ mồ côi không lọt', async () => {

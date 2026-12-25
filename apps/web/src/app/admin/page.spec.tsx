@@ -5874,6 +5874,30 @@ describe('admin/page — đơn hàng: bộ lọc theo link, hồ sơ khách, xá
     expect(container.textContent).toContain('Đã ghi nhận đơn TB10');
   });
 
+  it('390px, Y75: xác nhận tiền ở bộ lọc đơn treo không đếm lùi "Còn N đơn chờ" và không nhảy đơn, vì đơn vẫn còn treo; "Bỏ lọc" trả về trạng thái trước', async () => {
+    narrowScreen();
+    const api = mockFetch({ '/confirm-payment': { body: { ok: true, alreadyPaid: false, message: 'Đã xác nhận nhận tiền đơn TB10.', order: {} } } });
+    vi.stubGlobal('fetch', vi.fn(api.fn));
+    mocks.orders = [orderOf('TB10'), orderOf('TB11')];
+    window.history.replaceState(null, '', '/admin?tab=orders&status=DELIVERED');
+    const { container } = await mount();
+    click(container.querySelector('[data-ops-tile="stuck"]')!);
+    await flush();
+    act(() => (container.querySelector('[data-orders-cards] > li button') as HTMLElement).click());
+    await flush();
+    click([...document.body.querySelectorAll('[role="dialog"] button')].find((b) => b.textContent === 'Đã nhận tiền')!);
+    await flush();
+    answerConfirm(true);
+    await flush();
+    expect(container.textContent).toContain('Đã ghi nhận đơn TB10');
+    expect(container.textContent).not.toContain('đơn chờ.');
+    expect(document.body.querySelector('[role="dialog"]')?.textContent ?? '').not.toContain('Đơn TB11');
+    click([...container.querySelectorAll('button')].find((b) => b.textContent === 'Bỏ lọc')!);
+    await flush();
+    expect(lastArgs()[1]).toBe('DELIVERED');
+    expect(lastArgs()[9]).toEqual({});
+  });
+
   it('390px: đơn chưa có id (nhận diện bằng mã đơn) vẫn được chuyển sang đơn kế tiếp khi ngăn kéo còn mở đúng đơn vừa xác nhận', async () => {
     narrowScreen();
     const api = mockFetch({ '/confirm-payment': { body: { ok: true, alreadyPaid: false, message: 'Đã xác nhận nhận tiền đơn TB10.', order: {} } } });

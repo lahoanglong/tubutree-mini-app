@@ -23,7 +23,7 @@ import {
   type DigestUnpaidTransfers,
   type DigestZeroResult,
 } from './daily-digest';
-import { readStuckOrderDays, stuckOrderCutoff, stuckOrdersSql } from '../orders/stuck-orders';
+import { readStuckOrderDays, stuckOrdersSql } from '../orders/stuck-orders';
 import { SystemConfigService } from '../system-config/system-config.service';
 import { OpsEmailService } from './ops-email.service';
 import { ServerErrorCounterService } from './server-error-counter.service';
@@ -222,7 +222,7 @@ export class DailyDigestService {
     const days = await readStuckOrderDays(this.config);
     const rows = await this.prisma.$queryRaw<StuckRow[]>`
       SELECT s.code, s.status, s.since, COUNT(*) OVER () AS total
-        FROM (${stuckOrdersSql(stuckOrderCutoff(days, now))}) s
+        FROM (${stuckOrdersSql(days, now)}) s
        ORDER BY s.since ASC, s.code ASC
        LIMIT ${DIGEST_ORDER_LIST_MAX}`;
     return {

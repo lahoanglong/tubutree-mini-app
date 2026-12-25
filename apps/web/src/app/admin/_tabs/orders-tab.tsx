@@ -369,9 +369,11 @@ export function OrdersTab({
     const list = q.data?.data ?? [];
     const at = list.findIndex((x) => (x.id || x.code) === (o.id || o.code));
     const total = q.data?.meta.total;
-    const note: PaidNoteState = { code: o.code, remaining: extra.queue && total !== undefined ? Math.max(0, total - 1) : null, ...(alreadyPaid ? { message } : {}) };
+    // Đơn treo đã nhận tiền vẫn còn treo tới khi đổi trạng thái: không đếm lùi, không nhảy đơn.
+    const leavesQueue = !!extra.queue && extra.queue !== 'stuck';
+    const note: PaidNoteState = { code: o.code, remaining: leavesQueue && total !== undefined ? Math.max(0, total - 1) : null, ...(alreadyPaid ? { message } : {}) };
     // Chỉ chuyển sang đơn kế tiếp khi ngăn kéo còn đang mở đúng đơn vừa xác nhận: khách đã đóng hay mở đơn khác thì không bật ngăn kéo/thay đơn của họ.
-    if (narrow && extra.queue && expandedIdNow.current === (o.id || o.code)) {
+    if (narrow && leavesQueue && expandedIdNow.current === (o.id || o.code)) {
       const next = list[at + 1] ?? (at > 0 ? list[at - 1] : undefined);
       const nextId = next ? next.id || next.code : null;
       setExpandedId(nextId);
@@ -659,6 +661,7 @@ export function OrdersTab({
           <button
             type="button"
             onClick={() => {
+              if (extra.queue === 'stuck') return toggleQueue('stuck');
               const { queue: _queue, ...rest } = extra;
               resetPaging();
               setExtra(rest);

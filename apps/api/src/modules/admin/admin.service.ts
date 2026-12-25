@@ -47,7 +47,7 @@ import { GOMDON_RECYCLING_TOGGLE_KEY } from '../integrations/gomdon/gomdon-confi
 import { computeWastePublicFlags } from '../waste-exchange/core/waste-public-config';
 import { findOverdueCancelledIds, latestCancellations, orderGuestSource } from './admin-order-ops';
 import { pendingPaymentDeadlines, readPendingPaymentTtlHours } from '../orders/pending-payment-ttl';
-import { findStuckOrderIds, readStuckOrderDays, stuckDaysByOrder, stuckOrderCutoff } from '../orders/stuck-orders';
+import { findStuckOrderIds, readStuckOrderDays, stuckDaysByOrder } from '../orders/stuck-orders';
 import { paymentUnlinkedHoldOverWhere } from '../orders/pending-payment-hold';
 import {
   ADMIN_SEARCH_USER_CAP,
@@ -1367,7 +1367,7 @@ export class AdminService {
       this.findSearchOrderIds(f.search),
       this.findStorefrontId(storefront),
       f.queue === 'bank_transfer_overdue_cancelled' ? findOverdueCancelledIds(this.prisma, f.from, f.to) : undefined,
-      f.queue === 'stuck' ? readStuckOrderDays(this.config).then((days) => findStuckOrderIds(this.prisma, stuckOrderCutoff(days, opts.now ?? new Date()))) : undefined,
+      f.queue === 'stuck' ? readStuckOrderDays(this.config).then((days) => findStuckOrderIds(this.prisma, days, opts.now ?? new Date())) : undefined,
     ]);
     const overdueCancelledIds = overdue?.ids;
     if (overdue?.capped) {
