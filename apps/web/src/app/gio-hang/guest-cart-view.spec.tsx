@@ -141,6 +141,29 @@ afterEach(() => {
 });
 
 describe('/gio-hang — khách chưa đăng nhập, cờ giỏ khách bật', () => {
+  it('giá món chưa về: giữ chỗ ở ô tổng, không ghi 0đ; giá về thì hiện đúng số', async () => {
+    putGuestLines([{ variationId: 'v1', slug: 'dau-goi', quantity: 2 }]);
+    const real = globalThis.fetch;
+    let open = () => {};
+    const gate = new Promise<void>((r) => (open = r));
+    vi.stubGlobal('fetch', async (url: string) => {
+      if (String(url).includes('/products/dau-goi')) await gate;
+      return real(url);
+    });
+    const c = await mount(clientWith(true), (el) => !!el.querySelector('[data-testid="guest-cart"]'));
+    const totals = () => [document.querySelector('[data-testid="cart-total-value"]')!, c.querySelector('[data-testid="cart-summary"]')!];
+    for (const t of totals()) {
+      expect(t.textContent).not.toMatch(/(^|\D)0đ/);
+      expect(t.querySelector('[data-skeleton]')).not.toBeNull();
+    }
+    open();
+    await flush(12);
+    for (const t of totals()) {
+      expect(t.textContent).toContain(formatVnd(300_000));
+      expect(t.querySelector('[data-skeleton]')).toBeNull();
+    }
+  });
+
   it('vẽ dòng với giá lấy từ API công khai, một nút chính "Đăng nhập để đặt hàng", không có ô mã giảm giá', async () => {
     putGuestLines([{ variationId: 'v1', slug: 'dau-goi', quantity: 2 }]);
     const c = await mount(clientWith(true), (el) => !!el.querySelector('[data-testid="cart-line"][data-state="ok"]'));
