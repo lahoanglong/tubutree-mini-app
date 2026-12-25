@@ -268,6 +268,12 @@ test('ci.yml khớp với script: tên job và bước, danh sách job, và là 
   assert.ok(ci.includes('include: ${{ fromJSON(needs.plan.outputs.plan).unit }}\n'));
   assert.ok(ci.includes('run: pnpm test:ci:goi-lon -- --shard=${{ matrix.name }}\n'));
   assert.ok(ci.includes('if: matrix.small\n        run: pnpm test:ci:goi-nho\n'));
+  // continue-on-error làm job báo success dù test đỏ, tổng kết không thấy được.
+  assert.doesNotMatch(ci, /^\s*(- )?continue-on-error:/m);
+  const block = (job) => ci.slice(ci.indexOf(`\n  ${job}:\n`)).match(/^\n {2}\S+:\n(?: {4}.*\n|\n)*/)[0];
+  assert.match(block('summary'), /\n {6}actions: read\n/);
+  assert.match(block('summary'), /tong-ket\n(?: {8,}.*\n)*? {10}GH_TOKEN: /);
+  for (const job of ['race', 'docker']) assert.match(block(job), /\n {4}if: \$\{\{ !cancelled\(\) && needs\.plan\.result == 'success' && /);
 
   for (const name of ['e2e.yml', 'race.yml', 'docker-build.yml']) {
     const text = workflow(name);

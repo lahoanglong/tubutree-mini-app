@@ -107,7 +107,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
-      # Một mảnh đỏ thì các mảnh khác vẫn chạy hết, để một lượt cho thấy mọi lỗi.
+      # Một mảnh đỏ không huỷ các mảnh khác.
       fail-fast: false
       matrix:
         include: ${{ fromJSON(needs.plan.outputs.plan).unit }}

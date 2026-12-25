@@ -190,7 +190,7 @@ async function main(command) {
         const { jobs } = await getJson(`/repos/${process.env.GITHUB_REPOSITORY}/actions/runs/${process.env.GITHUB_RUN_ID}/jobs?per_page=100`);
         failures.push(...findShardFailures(p, jobs));
       } catch (e) {
-        failures.push(`không đọc được kết quả từng mảnh Test: ${e.message}`);
+        failures.push(`không đọc được kết quả từng mảnh Test (chỉ job này đỏ thì bấm "Re-run failed jobs"): ${e.message}`);
       }
     }
     if (p) report(describe(p));
