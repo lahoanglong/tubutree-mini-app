@@ -20,14 +20,14 @@ interface Detail {
 
 async function product(request: APIRequestContext): Promise<Detail | null> {
   const p = await singleVariationProduct(request);
-  assertProductOnCi(p, 'sản phẩm một phân loại');
-  if (!p || (p.variations[0]?.stock ?? 0) <= 0) return null;
-  const r = await request.get(`${API_ORIGIN}/api/products/${encodeURIComponent(p.slug)}`);
-  return r.ok() ? ((await r.json()) as Detail) : null;
+  const r = p && (p.variations[0]?.stock ?? 0) > 0 ? await request.get(`${API_ORIGIN}/api/products/${encodeURIComponent(p.slug)}`) : null;
+  const usable = r?.ok() ? p : null;
+  assertProductOnCi(usable, 'sản phẩm một phân loại còn hàng');
+  return usable && r ? ((await r.json()) as Detail) : null;
 }
 
 /** `quoteGate`: báo giá chỉ về khi lời hứa này xong. */
-async function mockGuest(page: Page, api: MockApi, d: Detail, quoteGate: Promise<void> = Promise.resolve()): Promise<void> {
+async function mockGuest(page: Page, api: MockApi, d: Detail, quoteGate: Promise<void> = Promise.resolve(), comboDiscount = 0): Promise<void> {
   const v = d.variations[0]!;
   const unit = v.salePrice ?? v.retailPrice;
   api.get('/config/public', { ...publicConfig(), freeshipThreshold: 199_000, webGuestCartEnabled: true, webGuestCheckoutEnabled: true, loginZaloFirst: true });
@@ -44,7 +44,7 @@ async function mockGuest(page: Page, api: MockApi, d: Detail, quoteGate: Promise
   api.post('/checkout/guest/quote', async () => {
     await quoteGate;
     return {
-      flashNotice: false, blockedPaymentMethods: {}, codMax: 500_000, subtotal: unit, discount: 0, comboDiscount: 0, shippingFee: 19_000, total: unit + 19_000,
+      flashNotice: false, blockedPaymentMethods: {}, codMax: 500_000, subtotal: unit, discount: 0, comboDiscount, shippingFee: 19_000, total: unit + 19_000 - comboDiscount,
       items: [{ id: v.id, variationId: v.id, productName: d.name, variationName: v.name, slug: d.slug, thumbnail: d.thumbnail, unitPrice: unit, quantity: 1, total: unit }],
     };
   });
@@ -92,11 +92,11 @@ test.describe('Thanh dính đáy cao thêm lúc khách ở sát đáy', () => {
     await page.setViewportSize({ width: 360, height: 740 });
   });
 
-  test('thanh toán khách vãng lai: phí giao về, dòng đồng ý vẫn thấy đủ', async ({ page, api, request }) => {
+  for (const combo of [0, 5_000]) test(`thanh toán khách vãng lai: phí giao về${combo ? ' kèm dòng giảm combo' : ''}, dòng đồng ý vẫn thấy đủ`, async ({ page, api, request }) => {
     const d = await product(request);
     test.skip(!d, 'API e2e chưa có sản phẩm một phân loại còn hàng');
     let release: () => void = () => undefined;
-    await mockGuest(page, api, d!, new Promise<void>((r) => (release = r)));
+    await mockGuest(page, api, d!, new Promise<void>((r) => (release = r)), combo);
     await page.goto('/thanh-toan');
     await expect(page.getByTestId('guest-checkout')).toBeVisible({ timeout: 20_000 });
     await expect(bar(page)).toBeVisible();
@@ -105,6 +105,7 @@ test.describe('Thanh dính đáy cao thêm lúc khách ở sát đáy', () => {
     await watchBottom(page);
     release();
     await expect(bar(page)).toContainText('Gồm phí giao');
+    if (combo) await expect(page.getByTestId('guest-checkout')).toContainText('combo');
     await expectBottomKept(page);
     const consent = (await page.locator('[data-testid="order-consent"]:visible').boundingBox())!;
     const top = (await bar(page).boundingBox())!.y;

@@ -25,15 +25,22 @@ function syncWebStickyBarState(): void {
   else body.classList.remove('has-sticky-bar-lg');
 }
 
+const leftBelow = (): number => {
+  const doc = document.documentElement;
+  return doc.scrollHeight - doc.clientHeight - doc.scrollTop;
+};
+
 /**
  * Thanh cao thêm lúc khách đang ở sát đáy (phí giao về, hiện dòng báo): nới đệm đáy chỉ làm trang dài ra, trình duyệt không tự cuộn, nên dòng cuối nằm dưới thanh
- * tới khi khách cuộn thêm. Cuộn theo đúng phần cao thêm, ngay trong lượt báo của ResizeObserver, tức là trước khi khung hình được vẽ.
+ * tới khi khách cuộn thêm. Trả khách về đúng khoảng cách tới đáy như trước, ngay trong lượt báo của ResizeObserver, tức là trước khi khung hình được vẽ.
+ * `before` là khoảng cách ghi từ TRƯỚC lượt vẽ: báo giá về thì nội dung cũng dài thêm (dòng giảm combo) cùng lúc với thanh, đo lúc này đã muộn.
  */
-function growWithBar(grown: number): void {
-  const doc = document.documentElement;
-  const leftBelow = doc.scrollHeight - doc.clientHeight - doc.scrollTop;
+function growWithBar(grown: number, before: number): void {
   syncWebStickyBarState();
-  if (grown > 0 && leftBelow < grown) window.scrollBy({ top: grown, behavior: 'instant' });
+  if (grown <= 0 || before >= grown) return;
+  const shift = leftBelow() - before;
+  // Quá nửa màn là cả khối mới hiện ra (danh sách gợi ý): để khách ở chỗ đang đọc.
+  if (shift > 0 && shift <= document.documentElement.clientHeight / 2) window.scrollBy({ top: shift, behavior: 'instant' });
 }
 
 /**
@@ -57,17 +64,29 @@ export function StickyActionBar({ children, label, hideFrom = 'md' }: { children
     mountedWebBars.push(entry);
     syncWebStickyBarState();
     let height = bar.getBoundingClientRect().height;
+    let left = leftBelow();
+    const remember = () => {
+      left = leftBelow();
+    };
     const observer = typeof ResizeObserver === 'function'
       ? new ResizeObserver(() => {
         const before = height;
         height = bar.getBoundingClientRect().height;
         // Từ 0 là thanh vừa hiện ra khi đổi khổ màn, không phải cao thêm.
-        if (mountedWebBars[mountedWebBars.length - 1] === entry) growWithBar(before > 0 ? Math.ceil(height) - Math.ceil(before) : 0);
+        if (mountedWebBars[mountedWebBars.length - 1] === entry) growWithBar(before > 0 ? Math.ceil(height) - Math.ceil(before) : 0, left);
+        remember();
       })
       : null;
     // border-box: vùng an toàn đáy nằm trong đệm, đổi (xoay máy) thì chỉ hộp ngoài đổi cỡ, hộp nội dung (mặc định của ResizeObserver) đứng yên.
     observer?.observe(bar, { box: 'border-box' });
+    // Nội dung dài thêm không phát sự kiện cuộn: không theo dõi thì `left` là số cũ, thanh cao thêm sau đó sẽ kéo khách xuống đáy mới.
+    const content = document.getElementById('main-content');
+    if (content) observer?.observe(content);
+    window.addEventListener('scroll', remember, { passive: true });
+    window.addEventListener('resize', remember);
     return () => {
+      window.removeEventListener('scroll', remember);
+      window.removeEventListener('resize', remember);
       observer?.disconnect();
       mountedWebBars.splice(mountedWebBars.indexOf(entry), 1);
       syncWebStickyBarState();
