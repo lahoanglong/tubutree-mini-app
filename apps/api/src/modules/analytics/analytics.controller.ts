@@ -89,7 +89,7 @@ export class AnalyticsController {
     @Body() dto: WebIngestEventsDto,
     @Headers('user-agent') userAgent?: string,
   ): Promise<{ accepted: number }> {
-    if (isBotUserAgent(userAgent)) return { accepted: 0 };
+    if (isBotUserAgent(userAgent, !!user)) return { accepted: 0 };
     return this.recordWeb(user?.sub ?? null, dto.events);
   }
 

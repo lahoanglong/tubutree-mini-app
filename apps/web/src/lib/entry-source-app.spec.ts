@@ -24,6 +24,7 @@ describe('inferAppSource: trình duyệt nằm trong ứng dụng', () => {
     ['iPhone Safari', `${IPHONE} Version/26.1 Mobile/15E148 Safari/604.1`],
     ['Chrome Android', 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Mobile Safari/537.36'],
     ['khung web của ứng dụng lạ', ANDROID_WV],
+    ['khung web của ZaloPay', `${ANDROID_WV} ZaloPayClient/9.0`],
     ['rỗng', ''],
   ])('không đoán: %s', (_label, ua) => {
     expect(inferAppSource(ua)).toBeNull();
@@ -39,9 +40,14 @@ describe('utm_source là tên miền (ChatGPT tự gắn utm_source=chatgpt.com)
     ['utm_source=perplexity.ai', 'perplexity'],
     ['utm_source=l.facebook.com', 'facebook'],
     ['utm_source=www.google.com', 'google'],
-    ['utm_source=chodeli.com', 'web-khac'],
   ])('%s → %s', (qs, out) => {
     expect(source(qs)).toBe(out);
+  });
+
+  it('tên miền lạ không phải nguồn có thẻ: nhường link CTV, link giới thiệu, không đè nguồn đã biết', () => {
+    expect(source('utm_source=shopee.vn')).toBeUndefined();
+    expect(source('l=aB3_x-9&utm_source=shopee.vn')).toBe('ctv');
+    expect(source('ref=ABCD1234&utm_source=shopee.vn')).toBe('ref');
   });
 
   it('src và card thắng tên miền', () => {
@@ -80,12 +86,24 @@ describe('captureFirstTouch khi mở trong ứng dụng', () => {
   });
 
   it.each([
-    ['trang giới thiệu là bước đăng nhập', '', 'https://oauth.zaloapp.com/v4/permission'],
-    ['trang giới thiệu là trang nhà', '', 'https://tubutree.com/gio-hang'],
-    ['địa chỉ còn mã đăng nhập', '?code=abc&state=xyz', ''],
-  ])('đang dở một lượt (%s) → không suy từ ứng dụng', (_label, search, referrer) => {
-    captureFirstTouch(at(search), NOW, referrer, ZALO_IOS);
+    ['trang giới thiệu là bước đăng nhập', '/', '', 'https://oauth.zaloapp.com/v4/permission'],
+    ['trang giới thiệu là trang nhà', '/', '', 'https://tubutree.com/gio-hang'],
+    ['quay về từ đăng nhập Zalo', '/dang-nhap/callback', '?code=abc&state=xyz', ''],
+    ['đăng nhập Zalo bị từ chối', '/dang-nhap/callback', '?error=access_denied&state=x', ''],
+    ['đăng nhập Zalo lỗi', '/dang-nhap/callback', '?error_code=-14029', ''],
+    ['quay về từ đăng nhập Google', '/dang-nhap/google', '', ''],
+    ['link gửi giỏ: trang giỏ tự khai chia-se-gio', '/gio/ABC234', '', ''],
+  ])('%s → không suy từ ứng dụng', (_label, pathname, search, referrer) => {
+    captureFirstTouch({ ...at(search), pathname }, NOW, referrer, ZALO_IOS);
     expect(readFirstTouchCookie()).toBeUndefined();
+  });
+
+  it('trang đăng nhập và giỏ hàng thường vẫn suy từ ứng dụng', () => {
+    captureFirstTouch({ ...at(''), pathname: '/gio-hang' }, NOW, '', ZALO_IOS);
+    expect(readFirstTouchCookie()?.source).toBe('zalo');
+    clear();
+    captureFirstTouch({ ...at(''), pathname: '/dang-nhap' }, NOW, '', ZALO_IOS);
+    expect(readFirstTouchCookie()?.source).toBe('zalo');
   });
 });
 

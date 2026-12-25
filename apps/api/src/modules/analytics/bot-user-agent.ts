@@ -15,8 +15,9 @@ const UNDECLARED_BOTS: ReadonlySet<string> = new Set([
 
 /**
  * Máy quét có chạy JS (Baidu, Google...) gửi sự kiện web y như khách và từng chiếm khoảng chín phần mười số phiên. Chỉ dùng để loại chúng
- * khỏi số đo, không dùng để chặn truy cập: User-Agent giả được.
+ * khỏi số đo, không dùng để chặn truy cập: User-Agent giả được. `signedIn`: khách đã đăng nhập chỉ xét tên tự xưng, vì nhiệm vụ "Xem 3 sản phẩm"
+ * của vòng quay và nhiệm vụ ngày đếm `product_viewed` theo tài khoản; khách thật trùng chuỗi mà bị bỏ là mất lượt.
  */
-export function isBotUserAgent(userAgent: string | undefined): boolean {
-  return !!userAgent && (DECLARED_BOT.test(userAgent) || UNDECLARED_BOTS.has(userAgent));
+export function isBotUserAgent(userAgent: string | undefined, signedIn = false): boolean {
+  return !!userAgent && (DECLARED_BOT.test(userAgent) || (!signedIn && UNDECLARED_BOTS.has(userAgent)));
 }

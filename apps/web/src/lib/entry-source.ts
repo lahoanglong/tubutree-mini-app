@@ -55,10 +55,11 @@ const IPV4_HOST = /^\d{1,3}(\.\d{1,3}){3}(:\d+)?$/;
 
 const DOMAIN_NAME = /^(?:[a-z0-9-]+\.)+[a-z]{2,}$/i;
 
-/** ChatGPT và vài trang tự gắn tên miền vào utm_source (`chatgpt.com`), khuôn mã nguồn không nhận dấu chấm: đổi sang cùng nhãn với trang giới thiệu. */
+/** ChatGPT và vài trang tự gắn tên miền vào utm_source (`chatgpt.com`), khuôn mã nguồn không nhận dấu chấm: đổi sang cùng nhãn với trang giới thiệu. Tên miền lạ thì bỏ, để không đè link CTV hay trang giới thiệu. */
 function utmDomainSource(raw: string | null): string | undefined {
   const v = raw?.trim() ?? '';
-  return DOMAIN_NAME.test(v) ? inferReferrerSource(`https://${v}/`)?.source : undefined;
+  const source = DOMAIN_NAME.test(v) ? inferReferrerSource(`https://${v}/`)?.source : undefined;
+  return source === 'web-khac' ? undefined : source;
 }
 
 /**
@@ -146,7 +147,7 @@ export function inferReferrerSource(referrer: string, ownHost = ''): LaunchAttri
 }
 
 const APP_SOURCES: ReadonlyArray<readonly [source: string, inApp: (ua: string) => boolean]> = [
-  ['zalo', isZaloWebViewUserAgent],
+  ['zalo', (ua) => isZaloWebViewUserAgent(ua) && !/ZaloPay/i.test(ua)],
   ['instagram', (ua) => /\bInstagram\b/.test(ua)],
   ['facebook', (ua) => /\b(?:FBAN|FBAV|FB_IAB)\b/.test(ua)],
   ['tiktok', (ua) => /\b(?:musical_ly|trill)_|BytedanceWebview/i.test(ua)],
@@ -158,8 +159,11 @@ export function inferAppSource(userAgent: string): LaunchAttribution | null {
   return known ? { source: known[0], medium: 'social' } : null;
 }
 
-/** Địa chỉ quay về từ bước đăng nhập (Zalo, Google) còn mang mã: lượt đang dở, ứng dụng đang mở nó không phải nơi khách tới từ đó. */
-const isLoginReturn = (params: URLSearchParams) => params.has('code') && params.has('state');
+/**
+ * Trang không suy nguồn từ ứng dụng: trang đăng nhập quay về (lượt đang dở, ứng dụng Zalo mở nó không phải nơi khách tới từ đó) và link gửi giỏ
+ * `/gio/<mã>` (trang tự khai `chia-se-gio`, nhưng sau sự kiện xem trang đầu tiên).
+ */
+const NO_APP_SOURCE_PATH = /^\/(?:dang-nhap\/(?:callback|google)|gio\/[^/]+)\/?$/;
 
 function readCookie(name: string): string | undefined {
   if (typeof document === 'undefined') return undefined;
@@ -234,7 +238,11 @@ export function captureFirstTouch(
     // Chỉ tham số thật mới thay nguồn suy ra: khu Thực phẩm, Hoa cũng nằm ở /s/<mã>, mở chúng không phải một lần vào mới từ CTV.
     if (prev && !parseEntryParams(params)) return;
     const explicit = parseEntryParams(params, loc.pathname, loc.host);
-    const launch = explicit ?? (referrer || isLoginReturn(params) ? inferReferrerSource(referrer, loc.host) : inferAppSource(userAgent));
+    const inferred = () => {
+      if (referrer) return inferReferrerSource(referrer, loc.host);
+      return NO_APP_SOURCE_PATH.test(loc.pathname) ? null : inferAppSource(userAgent);
+    };
+    const launch = explicit ?? inferred();
     if (!launch) return;
     const ft: FirstTouch = { source: launch.source, at: now.toISOString() };
     if (launch.campaign) ft.campaign = launch.campaign;
