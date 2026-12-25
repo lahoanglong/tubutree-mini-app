@@ -18,6 +18,8 @@
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
     "test:ci": "turbo run test --filter=!@tubutree/e2e",
+    "test:ci:goi-lon": "turbo run test --filter=@tubutree/api --filter=@tubutree/web --filter=@tubutree/miniapp --filter=@tubutree/app-core",
+    "test:ci:goi-nho": "turbo run test --filter=!@tubutree/e2e --filter=!@tubutree/api --filter=!@tubutree/web --filter=!@tubutree/miniapp --filter=!@tubutree/app-core",
     "test:ops": "node --test 'scripts/**/*.test.mjs'",
     "format": "prettier --write \"**/*.{ts,tsx,md,json}\"",
     "db:generate": "pnpm --filter @tubutree/api prisma:generate",
