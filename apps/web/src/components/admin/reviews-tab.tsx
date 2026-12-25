@@ -59,6 +59,7 @@ const MATCH_TEXT: Record<Exclude<ReviewMatchLevel, 'ok'>, string> = {
 };
 
 const SKIP_TEXT: Record<NonNullable<ApproveReviewResult['rewardSkipped']>, string> = {
+  GUEST: 'khách chưa đăng nhập nên không cộng điểm',
   NOT_ENROLLED: 'đánh giá này không đi qua hàng chờ nên không cộng điểm (chỉ được đưa lên dải Trang chủ)',
   NO_MEDIA: 'đánh giá không còn ảnh hay video nên không cộng điểm',
   ALREADY_REWARDED: 'lần mua này đã được cộng điểm đánh giá trước đó',

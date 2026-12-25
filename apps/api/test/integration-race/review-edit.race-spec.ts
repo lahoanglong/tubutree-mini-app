@@ -6,7 +6,7 @@ import { SystemConfigService } from '../../src/modules/system-config/system-conf
 import { AnalyticsEventsService } from '../../src/modules/analytics/analytics-events.service';
 import { LoyaltyService } from '../../src/modules/loyalty/loyalty.service';
 import { ReviewsService } from '../../src/modules/reviews/reviews.service';
-import { barrierOnFirstCalls, createOrder, createUser, randCode, summarize, warmPool } from './helpers';
+import { barrierOnFirstCalls, createOrder, createRealUser, randCode, summarize, warmPool } from './helpers';
 
 /**
  * C-110: mỗi lần mua (đơn) một đánh giá; gửi lại cho đơn đã có đánh giá thì SỬA đánh giá đó; thưởng Điểm Xanh chỉ ở đánh
@@ -48,7 +48,7 @@ describe('Review: một đánh giá/lần mua, gửi lại thì sửa, thưởng
   }
 
   async function buyer(variationId: string, status: 'DELIVERED' | 'CONFIRMED' = 'DELIVERED') {
-    const u = await createUser(prisma);
+    const u = await createRealUser(prisma);
     const o = await createOrder(prisma, {
       userId: u.id,
       status,
@@ -237,7 +237,7 @@ describe('Review: một đánh giá/lần mua, gửi lại thì sửa, thưởng
       images: ['https://res.cloudinary.com/x/image/upload/v1/1.jpg'],
       videoUrl: null,
     });
-    const stranger = await createUser(prisma);
+    const stranger = await createRealUser(prisma);
     expect(await reviews.canReview(stranger.id, p.slug)).toEqual({ canReview: false, reason: 'NOT_PURCHASED' });
   });
 

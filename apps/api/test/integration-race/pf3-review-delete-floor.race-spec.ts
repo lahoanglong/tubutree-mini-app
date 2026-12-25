@@ -8,7 +8,7 @@ import { LoyaltyService } from '../../src/modules/loyalty/loyalty.service';
 import { LoyaltyExpiryService } from '../../src/modules/loyalty/loyalty-expiry.service';
 import { findPointsLotDrift } from '../../src/modules/loyalty/points-reconcile';
 import { ReviewsService } from '../../src/modules/reviews/reviews.service';
-import { createOrder, createUser, randCode, setConfig, warmPool } from './helpers';
+import { createOrder, createRealUser, randCode, setConfig, warmPool } from './helpers';
 
 const DAY = 864e5;
 const REVIEW_POINTS = 5_000;
@@ -67,7 +67,7 @@ describe('xoá đánh giá đã thưởng không đẩy số dư xuống âm (re
     const v = await prisma.variation.create({
       data: { pancakeId: `it-pf3-v-${tag}`, productId: p.id, sku: `PF3-${tag}`, name: 'Chai', attributes: {}, retailPrice: 100_000, salePrice: 100_000, stock: 9 },
     });
-    const user = await createUser(prisma);
+    const user = await createRealUser(prisma);
     touched.push(user.id);
     const order = await createOrder(prisma, {
       userId: user.id,

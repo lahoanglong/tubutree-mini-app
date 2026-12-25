@@ -16,7 +16,7 @@ const scheduled = (id: string, title: string, at: string) => row(id, title, { sc
 const HEN = scheduled('rua-binh-sua', 'Cách rửa bình sữa cho bé sạch cặn mà không cần nước quá nóng', '2027-01-08T00:00:00.000Z');
 const NHAP = row('giat-do-so-sinh', 'Giặt đồ sơ sinh', { status: 'IN_REVIEW', publishedAt: null });
 const full = (r: Record<string, unknown>) => ({
-  ...r, description: 'Mô tả ngắn.', coverAlt: null, bodyHtml: '<p>Nội dung.</p>', focusKeyword: null, faq: [], sources: [], bylineName: 'Biên tập Tubu Tree', expertName: null, expertTitle: null,
+  ...r, description: 'Mô tả ngắn.', coverAlt: 'Đồ sơ sinh gấp gọn', bodyHtml: '<p>Nội dung.</p>', focusKeyword: null, faq: [], sources: [], bylineName: 'Biên tập Tubu Tree', expertName: null, expertTitle: null,
   reviewedAt: null, warnAck: [], productIds: ['p1'], products: [{ id: 'p1', name: 'Nước rửa bình', slug: 'nuoc-rua-binh', onSale: true }],
 });
 

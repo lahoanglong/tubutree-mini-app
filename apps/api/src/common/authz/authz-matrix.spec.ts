@@ -125,6 +125,7 @@ const PUBLIC_ROUTES = [
   'POST /bundles/ai-gift-combo',
   'POST /checkout/guest/lookup',
   'POST /checkout/guest/orders',
+  'POST /checkout/guest/orders/:code/reviews',
   'POST /checkout/guest/orders/:code/switch-to-cod',
   'POST /checkout/guest/quote',
   'POST /content-events',
@@ -219,6 +220,7 @@ describe('ma trận quyền API', () => {
       'GET /checkout/guest/orders/:code/bank-qr',
       'GET /checkout/guest/orders/:code/reorder',
       'POST /checkout/guest/orders',
+      'POST /checkout/guest/orders/:code/reviews',
       'POST /checkout/guest/orders/:code/switch-to-cod',
     ]);
   });
