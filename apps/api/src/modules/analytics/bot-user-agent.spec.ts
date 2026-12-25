@@ -1,6 +1,8 @@
 import { isBotUserAgent } from './bot-user-agent';
 
 const CHROME = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome';
+// Viết liền `Chrome/146...`: check-no-real-contact.mjs coi `${CHROME}/146...` là địa chỉ IP.
+const CHROME_146 = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Safari/537.36';
 
 describe('isBotUserAgent', () => {
   it.each([
@@ -22,7 +24,7 @@ describe('isBotUserAgent', () => {
     ['Lighthouse', `${CHROME}/156.0.0.0 Safari/537.36 Chrome-Lighthouse`],
     ['trình duyệt không màn hình', 'Mozilla/5.0 (X11; Linux x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36'],
     ['máy quét giấu tên, bản Chrome cố định', `${CHROME}/99.0.4844.51 Safari/537.36`],
-    ['máy quét giấu tên, địa chỉ xoay vòng', `${CHROME}/146.0.0.0 Safari/537.36`],
+    ['máy quét giấu tên, địa chỉ xoay vòng', CHROME_146],
   ])('máy: %s', (_n, ua) => {
     expect(isBotUserAgent(ua)).toBe(true);
   });
@@ -46,7 +48,7 @@ describe('isBotUserAgent', () => {
     ],
     ['Cốc Cốc', `${CHROME}/156.0.0.0 Safari/537.36 coc_coc_browser/156.0.0`],
     ['Chrome máy tính', `${CHROME}/159.0.0.0 Safari/537.36`],
-    ['Edge cùng số bản với máy quét', `${CHROME}/146.0.0.0 Safari/537.36 Edg/146.0.0.0`],
+    ['Edge cùng số bản với máy quét', `${CHROME_146} Edg/146.0.0.0`],
     [
       'Chrome 146 trên máy Mac',
       'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Safari/537.36',
