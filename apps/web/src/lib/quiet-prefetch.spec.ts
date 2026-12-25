@@ -127,6 +127,29 @@ describe('installQuietPrefetch', () => {
     expect(t.called()).toEqual(['/uu-dai']);
   });
 
+  it('món chưa lên mà khách bấm link về đúng Trang chủ đang đứng: Next bỏ lượt chờ đó, hàng đợi chạy lại ngay', () => {
+    const t = setup(['/uu-dai']);
+    stop = t.stop;
+    t.router.prefetch(url('/uu-dai'), AUTO);
+    navStart('/san-pham/mat-ong');
+    settle(3);
+    expect(t.called()).toEqual([]);
+    navStart('/');
+    settle(3);
+    expect(t.called()).toEqual(['/uu-dai']);
+  });
+
+  it('về lại trang đang đứng rồi bấm ngay món khác: vẫn nhường đường cho món mới', () => {
+    const t = setup(['/uu-dai']);
+    stop = t.stop;
+    t.router.prefetch(url('/uu-dai'), AUTO);
+    navStart('/san-pham/mat-ong');
+    navStart('/');
+    navStart('/san-pham/tra-xanh');
+    settle(5);
+    expect(t.called()).toEqual([]);
+  });
+
   it('chuyển trang hỏng, khách vẫn ở trang cũ: hết giờ chờ thì tải tiếp', () => {
     const t = setup(['/uu-dai']);
     stop = t.stop;

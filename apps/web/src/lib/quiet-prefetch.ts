@@ -93,24 +93,26 @@ export function installQuietPrefetch(router: Prefetcher): () => void {
     } else queue.set(url.pathname, { href, hrefs: new Set([url.href]), options: options as never });
     timer ??= setInterval(tick, TICK_MS);
   };
-  const onNavStart = (e: Event) => {
-    const to = new URL(String((e as CustomEvent).detail), window.location.href);
-    if (to.pathname + to.search === here()) return;
-    leaving = { from: here(), at: Date.now() };
-  };
-  // Khách Back về trước khi `tick` kịp thấy địa chỉ mới (hay lúc hàng đợi trống, đồng hồ đang nghỉ) thì địa chỉ lại đúng là trang vừa rời: không nhả ở đây là khoá tới hết giờ chờ.
-  const onBack = () => {
+  // Lượt chuyển đã thôi mà địa chỉ vẫn (hoặc lại) là trang vừa rời: `tick` không nhận ra được, không nhả ở đây là khoá tới hết giờ chờ.
+  const stay = () => {
     if (!leaving) return;
     leaving = null;
     expectDownload();
   };
+  const onNavStart = (e: Event) => {
+    const to = new URL(String((e as CustomEvent).detail), window.location.href);
+    // Bấm về đúng trang đang đứng: Next bỏ lượt đang chờ mà địa chỉ không đổi.
+    if (to.pathname + to.search === here()) stay();
+    else leaving = { from: here(), at: Date.now() };
+  };
 
-  window.addEventListener('popstate', onBack);
+  // Khách Back về trước khi `tick` kịp thấy địa chỉ mới, hay lúc hàng đợi trống, đồng hồ đang nghỉ.
+  window.addEventListener('popstate', stay);
   window.addEventListener('tubu:nav-start', onNavStart);
   router.prefetch = quiet;
   return () => {
     if (router.prefetch === quiet) router.prefetch = real;
-    window.removeEventListener('popstate', onBack);
+    window.removeEventListener('popstate', stay);
     window.removeEventListener('tubu:nav-start', onNavStart);
     watch?.disconnect();
     sleep();

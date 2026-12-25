@@ -26,6 +26,17 @@ function syncWebStickyBarState(): void {
 }
 
 /**
+ * Thanh cao thêm lúc khách đang ở sát đáy (phí giao về, hiện dòng báo): nới đệm đáy chỉ làm trang dài ra, trình duyệt không tự cuộn, nên dòng cuối nằm dưới thanh
+ * tới khi khách cuộn thêm. Cuộn theo đúng phần cao thêm, ngay trong lượt báo của ResizeObserver, tức là trước khi khung hình được vẽ.
+ */
+function growWithBar(grown: number): void {
+  const doc = document.documentElement;
+  const leftBelow = doc.scrollHeight - doc.clientHeight - doc.scrollTop;
+  syncWebStickyBarState();
+  if (grown > 0 && leftBelow < grown) window.scrollBy({ top: grown, behavior: 'instant' });
+}
+
+/**
  * Thanh hành động dính đáy cho điện thoại (giá/tổng + nút mua). Mặc định chỉ hiện dưới màn md; từ md trở lên các trang giữ nút
  * ở khung tóm tắt như cũ. Giỏ hàng và Thanh toán truyền `hideFrom="lg"`: ở khổ máy tính bảng (md) khung tóm tắt nằm cuối trang một cột,
  * nút Đặt hàng phải còn trong tầm nhìn nên thanh dính giữ tới hết md, cột tóm tắt dính bên phải chỉ có từ lg.
@@ -45,9 +56,13 @@ export function StickyActionBar({ children, label, hideFrom = 'md' }: { children
     const entry: WebBar = { el: bar, hideFrom };
     mountedWebBars.push(entry);
     syncWebStickyBarState();
+    let height = bar.getBoundingClientRect().height;
     const observer = typeof ResizeObserver === 'function'
       ? new ResizeObserver(() => {
-        if (mountedWebBars[mountedWebBars.length - 1] === entry) syncWebStickyBarState();
+        const before = height;
+        height = bar.getBoundingClientRect().height;
+        // Từ 0 là thanh vừa hiện ra khi đổi khổ màn, không phải cao thêm.
+        if (mountedWebBars[mountedWebBars.length - 1] === entry) growWithBar(before > 0 ? Math.ceil(height) - Math.ceil(before) : 0);
       })
       : null;
     // border-box: vùng an toàn đáy nằm trong đệm, đổi (xoay máy) thì chỉ hộp ngoài đổi cỡ, hộp nội dung (mặc định của ResizeObserver) đứng yên.
