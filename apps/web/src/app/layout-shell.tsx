@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, type ComponentType, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useState, type ComponentType, type ReactNode } from 'react';
 import { Providers } from './providers';
 import SiteHeader from '@/components/site-header';
 import HideOnPortals from '@/components/hide-on-portals';
@@ -78,7 +78,8 @@ function MetaPixelGate() {
 
 function QuietPrefetch() {
   const router = useOptionalRouter();
-  useEffect(() => (router ? installQuietPrefetch(router) : undefined), [router]);
+  // Phải gắn trước khi trình duyệt báo các link đầu tiên đã vào khung nhìn.
+  useLayoutEffect(() => (router ? installQuietPrefetch(router) : undefined), [router]);
   return null;
 }
 
