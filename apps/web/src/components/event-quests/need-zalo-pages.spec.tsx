@@ -72,6 +72,22 @@ describe('sự kiện bắt buộc Zalo, tài khoản chưa nối Zalo (web)', (
     expect(m.zaloLink).toHaveBeenCalledWith('/su-kien/noel-2026/phan-loai-rac');
   });
 
+  it('Zalo mở ở ứng dụng, trang này không rời đi: nút khoá trong lúc mở rồi bấm lại được', async () => {
+    m.get.mockRejectedValue(needZalo());
+    const root = await render(<EcoQuizView slug="noel-2026" />);
+    vi.useFakeTimers();
+    try {
+      await act(async () => click(button(root, LINK)));
+      expect(button(root, 'Đang mở Zalo…').disabled).toBe(true);
+      await act(async () => vi.advanceTimersByTime(5_000));
+      expect(button(root, LINK).disabled).toBe(false);
+      await act(async () => click(button(root, LINK)));
+      expect(m.zaloLink).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('từ Zalo quay lại mà nối không được: thẻ nói lý do một lần', async () => {
     saveZaloLinkResult({ kind: 'failed', message: 'Zalo này đã gắn với tài khoản khác.' });
     m.get.mockRejectedValue(needZalo());
