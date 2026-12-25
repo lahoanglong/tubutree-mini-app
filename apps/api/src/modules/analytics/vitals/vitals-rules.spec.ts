@@ -60,6 +60,17 @@ describe('props của web_vital / mini_vital', () => {
     expect(checkEventProps('mini_vital', { ...ok, name: 'READY' })).toBe('ok');
   });
 
+  it('NAV (từ chạm tới trang mới): chỉ web, có dấu xong hay không xong, trần 60 giây', () => {
+    const nav = { name: 'NAV', value: 1500, rating: 'good', route: '/san-pham/:slug', vp: 's', et: '4g', auth: false, done: true };
+    expect(checkEventProps('web_vital', nav)).toBe('ok');
+    expect(checkEventProps('web_vital', { ...nav, done: false })).toBe('ok');
+    expect(checkEventProps('web_vital', { ...nav, done: 'user-1' })).toBe('bad_value');
+    expect(checkEventProps('web_vital', { ...nav, from: '/' })).toBe('unknown_key');
+    expect(checkEventProps('mini_vital', { name: 'NAV', value: 1500, route: '/', vp: 's' })).toBe('bad_value');
+    expect(isPlausibleVital({ eventName: 'web_vital', platform: 'web', props: nav })).toBe(true);
+    expect(isPlausibleVital({ eventName: 'web_vital', platform: 'web', props: { ...nav, value: 60_001 } })).toBe(false);
+  });
+
   it('thiếu khoá bắt buộc, khoá lạ hay URL thô đều bị bỏ', () => {
     expect(checkEventProps('web_vital', { name: 'LCP', value: 1, route: '/' })).toBe('missing_key');
     expect(checkEventProps('web_vital', { ...ok, url: 'https://tubutree.com/' })).toBe('unknown_key');

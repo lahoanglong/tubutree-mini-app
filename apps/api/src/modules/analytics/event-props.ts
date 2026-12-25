@@ -193,7 +193,7 @@ export const CLIENT_EVENT_RULES: Record<ClientEventName, EventRule> = {
   guest_checkout_start: { props: { itemCount: COUNT }, required: ['itemCount'] },
   // Số đo tốc độ (wave tubu-w4-05, cờ perf.rum_enabled): mẫu route và nhóm khung nhìn, không URL thật, không mã khách.
   // `auth`: lúc mở trang khách đã đăng nhập hay chưa, chỉ có hoặc không.
-  web_vital: vitalProps(WEB_VITAL_NAMES, { auth: bool }),
+  web_vital: vitalProps(WEB_VITAL_NAMES, { auth: bool, done: bool }),
   mini_vital: vitalProps(MINI_VITAL_NAMES),
   // Gói Refill cho khách đã có chai (wave tubu-w4-04): chỉ nơi hiện, không mang món, tiền hay khách.
   refill_swap_shown: { props: { surface: oneOf(REFILL_SWAP_SURFACES) }, required: ['surface'] },

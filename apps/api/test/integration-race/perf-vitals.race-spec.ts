@@ -138,6 +138,37 @@ describe('Số đo tốc độ trên máy khách (real Postgres)', () => {
     }
   });
 
+  it('từ chạm tới trang mới: lượt không xong đếm riêng theo trang và loại máy, không lẫn vào p75', async () => {
+    const future = new Date(NOW.getTime() + 3000 * DAY);
+    const at = new Date(future.getTime() - 3_600_000);
+    const nav = (r: string, value: number, done: boolean, vp = 's') => {
+      const v = vital('web_vital', 'NAV', value, at, vp, r);
+      return { ...v, props: { ...v.props, done } };
+    };
+    const [cart, deals] = [`/w405-${tag}-cart`, `/w405-${tag}-deals`];
+    const data = [
+      ...[1000, 2000, 3000, 5000].map((v) => nav(cart, v, true)),
+      nav(cart, 15_010, false),
+      nav(cart, 300, false),
+      nav(cart, 900, true, 'l'),
+      nav(deals, 15_020, false),
+      vital('web_vital', 'LCP', 9_000, at, 's', deals),
+    ];
+    try {
+      await prisma.analyticsEvent.createMany({ data });
+      const { rows, navs } = await new VitalsSummaryService(prisma).summary(7, future);
+      expect(navs).toEqual([
+        { route: cart, viewport: 's', samples: 6, unfinished: 2 },
+        { route: deals, viewport: 's', samples: 1, unfinished: 1 },
+      ]);
+      // Vị trí 0,75 × 3 = 2,25 → 3000 + 0,25 × 2000 = 3500.
+      expect(rows.find((r) => r.name === 'NAV' && r.route === cart && r.viewport === 's')).toEqual(expect.objectContaining({ samples: 4, p75: 3500, good: 2, poor: 1 }));
+      expect(rows.some((r) => r.name === 'NAV' && r.route === deals)).toBe(false);
+    } finally {
+      await prisma.analyticsEvent.deleteMany({ where: { eventId: { in: data.map((d) => d.eventId) } } });
+    }
+  });
+
   it('dọn dữ liệu: số đo quá 90 ngày bị xoá, số đo còn hạn và sự kiện khác cùng tuổi ở lại', async () => {
     const old = vital('web_vital', 'LCP', 1500, ago(91));
     const fresh = vital('mini_vital', 'LCP', 1500, ago(89));

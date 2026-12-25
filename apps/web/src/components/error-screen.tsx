@@ -27,7 +27,7 @@ export function ErrorScreen({ error, reset }: { error: Error & { digest?: string
   if (hold) return null;
   const reference = errorReference(error.digest);
   return (
-    <main className="mx-auto max-w-3xl px-4 py-24 text-center">
+    <main data-page-error className="mx-auto max-w-3xl px-4 py-24 text-center">
       <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-card bg-warning-bg text-warning-fg shadow-card">
         <TriangleAlertIcon />
       </div>

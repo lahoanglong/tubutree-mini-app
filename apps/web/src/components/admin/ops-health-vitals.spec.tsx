@@ -161,6 +161,35 @@ describe('OpsHealthTab — Tốc độ trên máy khách', () => {
     expect(old.textContent).not.toContain('bị khoá quá 2 giây');
   });
 
+  it('từ chạm tới trang mới có cột p75 riêng, lượt không xong liệt kê theo trang và loại máy; API cũ không có phần này thì không vỡ', async () => {
+    const withNavs = async (navs: unknown[], rows: unknown[]) => {
+      const api = mockFetch({
+        '/admin/ops/health': { body: HEALTH },
+        '/admin/partner-b2c/failed-orders': { body: { orders: [] } },
+        '/admin/perf/vitals': { body: { ...SUMMARY(7), rows, navs } },
+      });
+      vi.stubGlobal('fetch', vi.fn(api.fn));
+      const r = render(<OpsHealthTab />);
+      mounted.push(r);
+      await flush();
+      return r.container;
+    };
+    const nav = row({ name: 'NAV', route: '/gio-hang', p75: 3200, rating: 'needs-improvement' });
+    const c = await withNavs([{ route: '/gio-hang', viewport: 's', samples: 60, unfinished: 2 }], [nav]);
+    const card = c.querySelector('section[aria-label="Tốc độ trên máy khách"]')!;
+    expect([...card.querySelectorAll('thead th')].map((th) => th.textContent)).toEqual(['Nơi đo', 'Chạm tới trang mới']);
+    expect(c.textContent).toContain('3,2 s (cần cải thiện)');
+    expect([...c.querySelectorAll('ul[aria-label="Chuyển trang không xong"] li')].map((li) => li.textContent)).toEqual(['/gio-hang · Điện thoại (≤ 480px) · 2 trên 60 lượt']);
+
+    expect((await withNavs([], [nav])).textContent).toContain('Lượt nào cũng tới được trang mới trong 7 ngày qua.');
+    expect((await withNavs([], [row({})])).textContent).toContain('Chưa có lượt chuyển trang nào được đo trong 7 ngày qua.');
+    // Mọi lượt đều không xong: không có p75 nào, danh sách vẫn phải hiện.
+    expect((await withNavs([{ route: '/uu-dai', viewport: 'l', samples: 1, unfinished: 1 }], [])).textContent).toContain('/uu-dai · Máy tính (> 1024px) · 1 trên 1 lượt');
+
+    const { c: old } = await mount();
+    expect(old.textContent).not.toContain('Chuyển trang không xong');
+  });
+
   it('đổi sang 28 ngày gọi lại API với days=28', async () => {
     const { c, api } = await mount();
     expect(api.calls.some((x) => x.url.includes('/admin/perf/vitals?days=7'))).toBe(true);

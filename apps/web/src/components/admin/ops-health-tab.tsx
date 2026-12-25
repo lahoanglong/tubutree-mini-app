@@ -40,6 +40,7 @@ import {
   VITAL_COLUMNS,
   VITAL_LABELS,
   type ClientVitalsRow,
+  type NavUnfinished,
   type PageFreeze,
 } from '@/lib/vitals/vitals-admin';
 
@@ -119,6 +120,28 @@ function PageFreezes({ rows, days, measured }: { rows: PageFreeze[]; days: numbe
   );
 }
 
+function NavUnfinishedList({ rows, days, measured }: { rows: NavUnfinished[]; days: number; measured: boolean }) {
+  return (
+    <div className="mt-3 border-t border-stone-100 pt-3 text-sm">
+      <h4 className="font-semibold text-stone-900">Chuyển trang không xong</h4>
+      <p className="mt-1 text-xs text-stone-500">Khách chạm vào link mà trang mới hỏng, không hiện trong 15 giây, hoặc khách rời đi khi còn chờ. Các lượt này không tính vào cột {VITAL_LABELS.NAV}.</p>
+      {rows.length === 0 ? (
+        <p className="mt-1 text-stone-600">
+          {measured ? `Lượt nào cũng tới được trang mới trong ${days} ngày qua.` : `Chưa có lượt chuyển trang nào được đo trong ${days} ngày qua.`}
+        </p>
+      ) : (
+        <ul aria-label="Chuyển trang không xong" className="mt-1 space-y-1 tabular-nums text-stone-600">
+          {rows.map((r) => (
+            <li key={`${r.route}|${r.viewport}`}>
+              <span className="break-all font-mono text-xs text-stone-900">{r.route}</span> · {viewportLabel(r.viewport)} · <b className="font-semibold text-danger-fg">{r.unfinished}</b> trên {r.samples} lượt
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 /**
  * Tốc độ trên máy khách thật (cờ `perf.rum_enabled`): p75 theo mẫu route và nhóm khung nhìn trong 7 hoặc 28 ngày, tô màu theo ngưỡng Core
  * Web Vitals. Dưới `minSamples` mẫu thì không tô màu và ghi "chưa đủ mẫu": vài lượt xem không đủ nói trang nhanh hay chậm.
@@ -153,7 +176,7 @@ function ClientVitalsCard() {
           </button>
         </p>
       )}
-      {q.data && lines.length === 0 && (
+      {q.data && lines.length === 0 && !q.data.navs?.length && (
         <p className="mt-2 text-sm text-stone-600">Chưa có số đo trong {days} ngày qua. Số đo chỉ được gửi khi cờ perf.rum_enabled đang bật.</p>
       )}
       {lines.length > 0 && (
@@ -191,6 +214,7 @@ function ClientVitalsCard() {
           {q.data?.freezes && <PageFreezes rows={q.data.freezes} days={days} measured={columns.includes('BLOCK')} />}
         </>
       )}
+      {q.data?.navs && (lines.length > 0 || q.data.navs.length > 0) && <NavUnfinishedList rows={q.data.navs} days={days} measured={columns.includes('NAV')} />}
     </section>
   );
 }

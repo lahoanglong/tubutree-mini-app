@@ -26,6 +26,14 @@ export interface PageFreeze {
   worstMs: number;
 }
 
+/** Trang có lượt chuyển tới mà không xong (NavUnfinishedRow ở apps/api/src/modules/analytics/vitals/nav-unfinished.ts). */
+export interface NavUnfinished {
+  route: string;
+  viewport: string;
+  samples: number;
+  unfinished: number;
+}
+
 export interface ClientVitalsSummary {
   days: 7 | 28;
   since: string;
@@ -33,12 +41,14 @@ export interface ClientVitalsSummary {
   rows: ClientVitalsRow[];
   /** Thiếu khi API còn bản cũ. */
   freezes?: PageFreeze[];
+  /** Thiếu khi API còn bản cũ. */
+  navs?: NavUnfinished[];
 }
 
 export const getClientVitals = (days: 7 | 28) => apiFetch<ClientVitalsSummary>(`/admin/perf/vitals?days=${days}`);
 
-/** Thứ tự cột của bảng: sáu số đo web rồi `READY` của Mini App. */
-export const VITAL_COLUMNS: readonly VitalName[] = ['LCP', 'INP', 'CLS', 'FCP', 'TTFB', 'BLOCK', 'READY'];
+/** Thứ tự cột của bảng: các số đo web rồi `READY` của Mini App. */
+export const VITAL_COLUMNS: readonly VitalName[] = ['LCP', 'INP', 'CLS', 'FCP', 'TTFB', 'BLOCK', 'NAV', 'READY'];
 
 export const VITAL_LABELS: Record<VitalName, string> = {
   LCP: 'LCP',
@@ -47,6 +57,7 @@ export const VITAL_LABELS: Record<VitalName, string> = {
   FCP: 'FCP',
   TTFB: 'TTFB',
   BLOCK: 'Khoá dài nhất',
+  NAV: 'Chạm tới trang mới',
   READY: 'Mở tới bấm được',
 };
 

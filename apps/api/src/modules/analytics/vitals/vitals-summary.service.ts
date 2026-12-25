@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { VITAL_THRESHOLDS, vitalRating, type VitalName, type VitalRating } from '@tubutree/shared-types';
 import { PrismaService } from '../../../prisma/prisma.service';
+import { navUnfinished, type NavUnfinishedRow } from './nav-unfinished';
 import { pageFreezes, type PageFreezeRow } from './page-freeze';
 
 /** Dưới ngần này mẫu thì p75 chưa đáng tin: thẻ admin ghi "chưa đủ mẫu" thay vì tô màu. */
@@ -36,6 +37,8 @@ export interface VitalsSummary {
   rows: VitalsRow[];
   /** Trang web có ít nhất một lượt khoá quá 2 giây trong khung ngày, nhiều lượt nhất trước. */
   freezes: PageFreezeRow[];
+  /** Trang có ít nhất một lượt chuyển tới mà không xong trong khung ngày. */
+  navs: NavUnfinishedRow[];
 }
 
 interface RawRow {
@@ -72,7 +75,7 @@ export class VitalsSummaryService {
         SELECT e.platform, e.props->>'name' AS name, e.props->>'route' AS route, e.props->>'vp' AS vp, (e.props->>'value')::float8 AS value
         FROM analytics_events e
         WHERE e."eventName" IN ('web_vital', 'mini_vital') AND e."receivedAt" >= ${since} AND e."receivedAt" <= ${now}
-          AND jsonb_typeof(e.props->'value') = 'number'
+          AND jsonb_typeof(e.props->'value') = 'number' AND (e.props->>'done') IS DISTINCT FROM 'false'
       ),
       top AS (
         SELECT platform, route FROM (
@@ -115,6 +118,7 @@ export class VitalsSummaryService {
       };
     });
     const freezes = await pageFreezes(this.prisma, { since, until: now, min: 1, limit: VITALS_MAX_ROUTES });
-    return { days, since: since.toISOString(), minSamples: VITALS_MIN_SAMPLES, rows, freezes };
+    const navs = await navUnfinished(this.prisma, { since, until: now, limit: VITALS_MAX_ROUTES });
+    return { days, since: since.toISOString(), minSamples: VITALS_MIN_SAMPLES, rows, freezes, navs };
   }
 }
