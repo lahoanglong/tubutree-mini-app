@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import nextConfig from '../../next.config.mjs';
 import { buildCatalogRedirects } from './catalog-redirects.mjs';
 import { MINIAPP_PERMANENT_SOURCES } from './miniapp-redirects.mjs';
+import { PREVIEW_SOURCES } from './preview-frame-ancestors.mjs';
 import { miniappRedirects } from './route-map';
 import { CSP_REPORT_GROUP, buildCsp, cspReportUrl } from './csp.mjs';
 
@@ -171,5 +172,25 @@ describe('next.config cacheHandler', () => {
     expect(nextConfig.cacheHandler).toMatch(/isr-cache-handler\.mjs$/);
     expect(isAbsolute(nextConfig.cacheHandler!)).toBe(true);
     expect(existsSync(nextConfig.cacheHandler!)).toBe(true);
+  });
+});
+
+describe('next.config: trình duyệt không dùng lại trang dựng sẵn của bản cũ sau khi lên bản', () => {
+  // Đúng hàm Next dùng để viết Cache-Control cho trang ISR và RSC của nó, với cấu hình đã nạp đủ mặc định như lúc `next build` và `next start`.
+  async function headerFor(revalidate: number): Promise<string> {
+    const names = ['next/dist/server/lib/cache-control.js', 'next/dist/server/config.js', 'next/dist/shared/lib/constants.js'];
+    const [cacheControl, config, constants] = await Promise.all(names.map((mod) => import(/* @vite-ignore */ mod)));
+    const load = config.default.default ?? config.default;
+    const loaded = await load(constants.PHASE_PRODUCTION_SERVER, process.cwd(), { customConfig: nextConfig, silent: true });
+    return cacheControl.getCacheControlHeader({ revalidate, expire: loaded.expireTime });
+  }
+
+  it.each([60, 300, 3600])('trang revalidate = %i: không có stale-while-revalidate, vẫn giữ s-maxage', async (revalidate) => {
+    expect(await headerFor(revalidate)).toBe(`s-maxage=${revalidate}`);
+  });
+
+  it('headers() chỉ đặt Cache-Control cho trang xem trước: đặt rộng hơn thì /_next/static mất immutable và trang riêng tư mất no-store', async () => {
+    const withCache = (await nextConfig.headers!()).filter((r) => r.headers.some((h) => h.key.toLowerCase() === 'cache-control'));
+    expect(withCache.map((r) => r.source)).toEqual(PREVIEW_SOURCES);
   });
 });
