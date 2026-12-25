@@ -24,6 +24,16 @@ describe('ProductGallery: ảnh lỗi tải rơi về hình lá chung (B-23)', (
     expect(container.querySelector('path')!.getAttribute('d')).toBe(LEAF);
   });
 
+  it('ảnh đã lỗi trước khi trang sống (sự kiện lỗi không phát lại): vẫn rơi về hình lá', () => {
+    const complete = vi.spyOn(HTMLImageElement.prototype, 'complete', 'get').mockReturnValue(true);
+    const width = vi.spyOn(HTMLImageElement.prototype, 'naturalWidth', 'get').mockReturnValue(0);
+    const { container } = mount(<ProductGallery images={['https://img.test/hong.jpg']} name="Tiêu đen" />);
+    complete.mockRestore();
+    width.mockRestore();
+    expect(container.querySelector('img')).toBeNull();
+    expect(container.querySelector('path')!.getAttribute('d')).toBe(LEAF);
+  });
+
   it('không có ảnh: cũng hình lá chung', () => {
     const { container } = mount(<ProductGallery images={[]} name="Tiêu đen" />);
     expect(container.querySelector('path')!.getAttribute('d')).toBe(LEAF);
