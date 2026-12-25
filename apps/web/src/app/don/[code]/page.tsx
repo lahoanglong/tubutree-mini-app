@@ -85,10 +85,15 @@ export default function GuestOrderPage() {
   const o = q.data;
 
   let body: React.ReactNode;
-  if (key === undefined || (q.isPending && !!key)) body = <AuthLoading />;
-  else if (!key || (q.isError && q.error instanceof ApiError && q.error.status === 404)) {
+  if (key === undefined || (q.isPending && !!key)) {
     body = (
-      <div data-testid="guest-order-not-found" className="py-12 text-center">
+      <div className="px-4 md:px-0">
+        <AuthLoading />
+      </div>
+    );
+  } else if (!key || (q.isError && q.error instanceof ApiError && q.error.status === 404)) {
+    body = (
+      <div data-testid="guest-order-not-found" className="px-4 py-12 text-center md:px-0">
         <p className="text-[color:var(--color-text-secondary)]">{guestCopy('notFound')}</p>
         {/* Mất đường dẫn hay đường dẫn hết hạn: tra lại bằng mã đơn (điền sẵn) + SĐT đặt hàng. */}
         <div className="mt-4 flex flex-col items-center gap-2">
@@ -103,7 +108,7 @@ export default function GuestOrderPage() {
     );
   } else if (q.isError || !o) {
     body = (
-      <p role="alert" className={`py-12 text-center ${ui.error}`}>
+      <p role="alert" className={`px-4 py-12 text-center md:px-0 ${ui.error}`}>
         Chưa tải được đơn hàng.{' '}
         <button type="button" onClick={() => void q.refetch()} className="font-semibold underline">
           Thử lại

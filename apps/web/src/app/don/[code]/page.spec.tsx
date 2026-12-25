@@ -225,6 +225,20 @@ describe('/don/[code] theo dõi đơn không đăng nhập', () => {
     expect(nf.querySelectorAll('a')[1]?.getAttribute('href')).toBe('/');
   });
 
+  it('điện thoại: khung chờ, câu không tìm thấy và câu lỗi tải đều có lề 16px, không chạm mép màn hình', async () => {
+    const PAD = /(^|\s)px-4(\s|$)/;
+    m.track.mockReturnValue(new Promise(() => undefined));
+    const waiting = await mount();
+    expect(waiting.container.querySelector('[role="status"][aria-busy="true"]')!.parentElement!.className).toMatch(PAD);
+    m.track.mockRejectedValue(new ApiError('Không tìm thấy đơn hàng.', 404));
+    const missing = await mount();
+    expect(missing.container.querySelector('[data-testid="guest-order-not-found"]')!.className).toMatch(PAD);
+    m.track.mockRejectedValue(new ApiError('Lỗi máy chủ', 500));
+    const failed = await mount();
+    await vi.waitFor(() => expect(failed.container.querySelector('[role="alert"]')).not.toBeNull(), { timeout: 8000 });
+    expect(failed.container.querySelector('[role="alert"]')!.className).toMatch(PAD);
+  }, 12_000);
+
   it('mở lại không có #k= (khoá lấy từ bộ nhớ trình duyệt, như khi quay về từ đăng nhập): nút chép vẫn chép đường dẫn có khoá', async () => {
     localStorage.setItem('tubu.guestCheckout.orders', JSON.stringify({ TB777: { k: KEY, at: Date.now() } }));
     window.history.replaceState(null, '', '/don/TB777');

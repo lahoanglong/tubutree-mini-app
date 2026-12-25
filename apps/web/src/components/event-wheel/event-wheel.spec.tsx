@@ -77,6 +77,26 @@ async function openWheel(welcome = 0) {
 }
 
 describe('Trang quay quà (web)', () => {
+  it('vòng hiện ra thì tạo sẵn âm thanh lúc máy rảnh, khách chạm QUAY không phải chờ tạo', async () => {
+    const made = vi.fn();
+    vi.stubGlobal(
+      'AudioContext',
+      class {
+        state = 'suspended';
+        resume = async () => undefined;
+        constructor() {
+          made();
+        }
+      },
+    );
+    try {
+      await openWheel();
+      await vi.waitFor(() => expect(made).toHaveBeenCalledTimes(1), { timeout: 2000 });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('khách chưa đăng nhập: thấy vòng quay, danh sách giải, thể lệ, rồi mới mời đăng nhập và quay lại đúng trang; không gọi lệnh ghi', async () => {
     m.phase = 'guest';
     m.get.mockResolvedValue({ ...state(), me: null });

@@ -26,6 +26,7 @@ import { miniAppLink } from '@/lib/zalo-mini-app';
 import { QrCode } from '@/components/ui/qr-code';
 import { LOGIN_SLOW_MS } from './login-completion';
 import { LoginSkeleton } from './login-skeleton';
+import { useServerLoginConfig } from './server-login-config';
 import { PhoneLoginForm } from './phone-login-form';
 import { EmailLoginForm } from './email-login-form';
 
@@ -63,7 +64,8 @@ function LoginInner() {
   };
   // Cùng cache với Trang chủ; lỗi hay thiếu số thì không hứa gì (không có số dự phòng), các nút đăng nhập vẫn dùng bình thường.
   const cfgQ = useQuery({ ...publicConfigQuery(coreHttp), staleTime: 5 * 60_000, retry: false });
-  const cfg = cfgQ.data;
+  const serverCfg = useServerLoginConfig();
+  const cfg = cfgQ.data ?? serverCfg;
   // `=== false`/`=== true`: ô Email chỉ ẩn khi API nói chắc là chưa bật (API cũ hay cấu hình lỗi vẫn hiện, API trả lời rõ khi bấm);
   // nút Google chỉ hiện khi API nói chắc là đã có khoá. Context cũ không có cờ Zalo vẫn cho bấm.
   const emailOn = cfg?.emailLoginConfigured !== false;
