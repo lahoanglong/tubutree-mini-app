@@ -5,6 +5,7 @@ import { Prisma } from '@prisma/client';
 import type { DealerRewardClaim, DealerRewardClaimStatus } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { SystemConfigService } from '../system-config/system-config.service';
+import { BANK_TRANSFER_PAUSED_DEALER_MESSAGE, bankTransferPaused } from '../checkout/bank-transfer-pause';
 import { NotificationsService } from '../notifications/notifications.service';
 import { orderConfirmedData } from '../notifications/order-confirmed-data';
 import { PancakeOrderService } from '../integrations/pancake/pancake-order.service';
@@ -371,6 +372,7 @@ export class DealerService {
     }
 
     const onCredit = dto.paymentMethod === 'CREDIT';
+    if (!onCredit && (await bankTransferPaused(this.config))) throw new BadRequestException(BANK_TRANSFER_PAUSED_DEALER_MESSAGE);
     // Fast-fail thân thiện (không tốn lượt sinh mã đơn khi rõ ràng vượt). Check
     // QUYẾT ĐỊNH nằm trong transaction Serializable bên dưới để chống TOCTOU.
     // Đại lý chưa có tier = hạn mức 0 (không phải "không giới hạn"): admin có thể cấp role DEALER

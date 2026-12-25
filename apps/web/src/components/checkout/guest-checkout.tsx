@@ -18,6 +18,7 @@ import { comboOnlyDiscount } from '@tubutree/app-core/commerce/green-box';
 import { giftTrialRowView } from '@tubutree/app-core/commerce/gift-trial';
 import { quantityTierDiscountOf } from '@tubutree/app-core/commerce/quantity-tier';
 import { paymentMethodCue } from '@tubutree/app-core/commerce/checkout-display';
+import { withoutPausedTransfer } from '@tubutree/app-core/commerce/transfer-pause';
 import { GeoPicker, type GeoValue } from '@/components/geo-picker';
 import { GiftTrialRow } from '@/components/checkout/gift-rows';
 import { GuestField } from '@/components/checkout/guest-field';
@@ -297,9 +298,12 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
   const blocked = (quote ?? early)?.blockedPaymentMethods ?? {};
   // Không còn cách trả tiền nào khi chưa đăng nhập: nút đáy là đường đăng nhập, không phải nút Đặt hàng bấm không được.
   const loginRequired = (quote ?? early)?.loginRequired === true;
+  const offeredMethods = withoutPausedTransfer(['COD', 'BANK_TRANSFER'] as const, publicConfig);
+  const transferHidden = !offeredMethods.includes('BANK_TRANSFER');
   useEffect(() => {
-    if (payment === 'COD' && blocked.COD && !blocked.BANK_TRANSFER) setPayment('BANK_TRANSFER');
-  }, [payment, blocked.COD, blocked.BANK_TRANSFER]);
+    if (payment === 'COD' && blocked.COD && !blocked.BANK_TRANSFER && !transferHidden) setPayment('BANK_TRANSFER');
+    if (payment === 'BANK_TRANSFER' && transferHidden) setPayment('COD');
+  }, [payment, blocked.COD, blocked.BANK_TRANSFER, transferHidden]);
 
   // Đơn đã tạo, đang chờ sang trang sau. Giỏ khách xoá ngay lúc đó, nên không có màn này thì khách thấy "Giỏ hàng đang trống" và dễ đặt đơn thứ hai khi mạng rớt.
   const [placedOrder, setPlacedOrder] = useState<{ codes: string[]; href: string; bank: boolean } | null>(null);
@@ -651,7 +655,7 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
               {guestCopy('payTitle')}
             </h2>
             <div role="radiogroup" aria-labelledby={`${ids.pay}-h`} className="mt-2 space-y-2">
-              {(['COD', 'BANK_TRANSFER'] as const).map((k) => {
+              {offeredMethods.map((k) => {
                 const reason = blocked[k];
                 return (
                   <div key={k}>

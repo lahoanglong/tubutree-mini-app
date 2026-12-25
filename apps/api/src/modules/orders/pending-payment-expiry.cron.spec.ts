@@ -263,7 +263,7 @@ describe('PendingPaymentExpiryCron: hạn giữ hàng ngắn của đơn Giờ v
 });
 
 describe('PendingPaymentExpiryCron: nhắc chuyển khoản ~2 giờ trước hạn tự huỷ', () => {
-  function makeWithNotify(opts: { due?: unknown[]; template?: boolean; ttl?: number; remindedKeys?: string[] } = {}) {
+  function makeWithNotify(opts: { due?: unknown[]; template?: boolean; ttl?: number; remindedKeys?: string[]; paused?: boolean } = {}) {
     (runExclusive as jest.Mock).mockImplementation(holdsLease(true));
     const findMany = jest.fn().mockResolvedValueOnce([]).mockResolvedValueOnce(opts.due ?? []);
     const prisma = {
@@ -271,7 +271,9 @@ describe('PendingPaymentExpiryCron: nhắc chuyển khoản ~2 giờ trước h�
       notificationTemplate: { findUnique: jest.fn().mockResolvedValue(opts.template === false ? null : { id: 'tpl' }) },
       notificationLog: { findMany: jest.fn().mockResolvedValue((opts.remindedKeys ?? []).map((dedupeKey) => ({ payload: { dedupeKey } }))) },
     };
-    const systemConfig = { get: jest.fn(async (_k: string, fallback: unknown) => opts.ttl ?? fallback) };
+    const systemConfig = {
+      get: jest.fn(async (k: string, fallback: unknown) => (k === 'checkout.bank_transfer_paused' ? (opts.paused ?? fallback) : (opts.ttl ?? fallback))),
+    };
     const orderStatus = { setStatus: jest.fn() };
     const notifications = { notifySafe: jest.fn().mockResolvedValue(true) };
     const cron = new PendingPaymentExpiryCron(
@@ -282,6 +284,13 @@ describe('PendingPaymentExpiryCron: nhắc chuyển khoản ~2 giờ trước h�
     );
     return { cron, prisma, notifications, orderStatus };
   }
+
+  it('đang tạm dừng nhận chuyển khoản: không nhắc khách quét mã', async () => {
+    const createdAt = new Date(NOW.getTime() - 24 * HOUR + 90 * 60_000);
+    const { cron, notifications } = makeWithNotify({ due: [{ userId: 'u1', code: 'TB123', total: 259000, createdAt }], paused: true });
+    await expect(cron.expireStale(NOW)).resolves.toMatchObject({ reminded: 0 });
+    expect(notifications.notifySafe).not.toHaveBeenCalled();
+  });
 
   it('chỉ đơn lẻ chuyển khoản còn UNPAID, chưa có dấu đã trả, tạo trong khoảng (hạn huỷ, hạn huỷ + 2 giờ]; khoá chống trùng pay_remind:<mã>', async () => {
     const createdAt = new Date(NOW.getTime() - 24 * HOUR + 90 * 60_000);

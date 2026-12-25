@@ -6,6 +6,7 @@ import {
   type SubscriptionPatch,
 } from '@tubutree/app-core/api/subscriptions';
 import { dayKeyText, isRescheduleDateAllowed, rescheduleOptions, rescheduleRange, selfServeCopy } from '@tubutree/app-core/subscription-self-serve';
+import { withoutPausedTransfer } from '@tubutree/app-core/commerce/transfer-pause';
 import { dayMonth, isDayOff } from '@tubutree/shared-types';
 import { useSnackbar } from 'zmp-ui';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -14,6 +15,7 @@ import { getWallet } from '../services/account-api';
 import {
   isStaleSubscriptionError,
   updateSubscription,
+  SUBSCRIPTION_PAYMENT_METHODS,
   type SubscriptionDTO,
   type SubscriptionPaymentMethod,
 } from '../services/subscriptions-api';
@@ -283,7 +285,7 @@ export function SubscriptionEditSheet({ sub, onClose, startPicking = false }: { 
         onChange={(p) => draft.set('payment', p)}
         walletBalance={walletQ.data?.walletBalance}
         disabled={save.isPending}
-        methods={program ? PARTNER_PAYMENT_METHODS : undefined}
+        methods={withoutPausedTransfer(program ? PARTNER_PAYMENT_METHODS : SUBSCRIPTION_PAYMENT_METHODS, cfg, sub.paymentMethod)}
       />
 
       <SectionLabel>{t.addressLabel}</SectionLabel>

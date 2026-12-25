@@ -401,6 +401,21 @@ describe('Thanh toán chuyển khoản: đơn bị huỷ hoặc quá hạn khi �
     expect(mocks.openSnackbar).toHaveBeenCalledWith({ text: CANCELLED, type: 'error', position: 'top' });
   });
 
+  it('409 khi dò nền (tạm dừng nhận chuyển khoản lúc màn đang mở): gỡ QR, hiện lời máy chủ', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+    const PAUSED = 'Tubu đang tạm dừng nhận chuyển khoản. Bạn đừng chuyển tiền cho đơn này, nhắn Tubu để được hỗ trợ nhé.';
+    mocks.getBankQr.mockResolvedValueOnce(QR).mockRejectedValue(apiError(409, PAUSED));
+    renderPage();
+    const tick = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+    await tick(0);
+    expect(screen.getByAltText('VietQR')).toBeInTheDocument();
+    await tick(4_000);
+    await tick(10);
+    expect(mocks.getBankQr).toHaveBeenCalledTimes(2);
+    expect(screen.queryByAltText('VietQR')).toBeNull();
+    expect(screen.getByText(PAUSED)).toBeInTheDocument();
+  });
+
   it('gặp 400 thì dừng dò nền (không gọi máy chủ mỗi 4 giây nữa)', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
     mocks.getBankQr.mockResolvedValueOnce(QR).mockRejectedValue(apiError(400));

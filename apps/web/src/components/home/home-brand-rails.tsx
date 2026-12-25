@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import type { ProductCard as ProductCardData } from '@tubutree/app-core/api/catalog';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
@@ -23,6 +23,8 @@ const PLACEHOLDER = {
   ['--rail-wait' as string]: `${RAIL_HEIGHT.phone}px`,
   ['--rail-wait-lg' as string]: `calc(${BRAND_RAIL_CELL} + ${RAIL_HEIGHT.lgFixed}px)`,
 };
+/** Riêng hàng thẻ dưới md: chiều cao dải trừ tiêu đề (`--section-header-h` 44px). */
+const ROW_WAIT = { ['--rail-row-wait' as string]: `${RAIL_HEIGHT.phone - 44}px` };
 const PLACEHOLDER_CLASS = 'min-h-[var(--rail-wait)] lg:min-h-[var(--rail-wait-lg)]';
 
 /** Dựng dải khi còn cách khung nhìn một phần tư màn: nhiều dải liền nhau, dựng sớm hơn thì màn đầu gánh hàng trăm nút khách chưa thấy. */
@@ -66,16 +68,18 @@ export interface HomeBrandRailsProps {
  */
 export function HomeBrandRails({ data, flashSlugs, priorityCount }: HomeBrandRailsProps) {
   const all = useAllRails();
+  const hydrated = useHydrated();
+  const [reopened] = useState(hydrated);
   const [first, ...others] = data.brands;
   if (!first) return null;
   return (
     <div className="grid grid-cols-1 gap-[var(--space-block)]">
-      <BrandRail brand={first} initial={data.lead} flashSlugs={flashSlugs} priorityCount={priorityCount} />
+      <BrandRail brand={first} initial={data.lead} flashSlugs={flashSlugs} priorityCount={priorityCount} reopened={reopened} />
       {others.map((brand, i) => (
         // Dải chưa có chỗ vẫn nằm trong cây (ẩn): gắn mới sau hydrate thì `DeferUntilNear` dựng ngay, tất cả các dải cùng tải một lúc.
         <div key={brand.slug} hidden={!all && i >= RAILS_AT_OPEN - 1} className="min-w-0 empty:hidden">
           <DeferUntilNear placeholderStyle={PLACEHOLDER} placeholderClassName={PLACEHOLDER_CLASS} rootMargin={NEAR}>
-            <BrandRail brand={brand} flashSlugs={flashSlugs} />
+            <BrandRail brand={brand} flashSlugs={flashSlugs} reopened={reopened} />
           </DeferUntilNear>
         </div>
       ))}
@@ -97,7 +101,7 @@ export function useRailSlugs(brands: readonly HomeBrand[], flashSlugs: ReadonlyS
   return slugs;
 }
 
-function BrandRail({ brand, initial, flashSlugs, priorityCount = 0 }: { brand: HomeBrand; initial?: ProductCardData[]; flashSlugs: ReadonlySet<string>; priorityCount?: number }) {
+function BrandRail({ brand, initial, flashSlugs, priorityCount = 0, reopened }: { brand: HomeBrand; initial?: ProductCardData[]; flashSlugs: ReadonlySet<string>; priorityCount?: number; reopened: boolean }) {
   const q = useQuery({ ...brandRailQuery(coreHttp, brand.name), staleTime: 60_000, ...(initial ? { initialData: initial } : {}) });
   const items = useMemo(() => brandRailItems(q.data ?? [], flashSlugs), [q.data, flashSlugs]);
   const shelfId = `brand-${brand.slug}`.slice(0, 40);
@@ -108,29 +112,60 @@ function BrandRail({ brand, initial, flashSlugs, priorityCount = 0 }: { brand: H
   return (
     <section aria-label={brand.name} data-testid="home-brand-rail" data-brand={brand.slug} className="min-w-0">
       <SectionHeader title={brand.name} subtitle={fillCopy('rank.title')} action={{ to: footerBrandHref(brand.slug) }} />
-      <ScrollRow label={`${brand.name}, vuốt ngang để xem thêm`} arrows className={SCROLL}>
-        {q.isPending ? (
-          <div aria-hidden="true" className={TRACK}>
-            {Array.from({ length: BRAND_RAIL_MAX }, (_, i) => (
-              <div key={i} className={CELL}>
-                <div className="min-w-0 flex-1">
-                  <ProductTileSkeleton variant="rank" />
+      <OffscreenRow skipNow={reopened}>
+        <ScrollRow label={`${brand.name}, vuốt ngang để xem thêm`} arrows className={SCROLL}>
+          {q.isPending ? (
+            <div aria-hidden="true" className={TRACK}>
+              {Array.from({ length: BRAND_RAIL_MAX }, (_, i) => (
+                <div key={i} className={CELL}>
+                  <div className="min-w-0 flex-1">
+                    <ProductTileSkeleton variant="rank" />
+                  </div>
                 </div>
-              </div>
-            ))}
-          </div>
-        ) : (
-          <ul role="list" className={TRACK}>
-            {items.map((p, i) => (
-              <li key={p.id} className={CELL}>
-                <div className="min-w-0 flex-1">
-                  <ProductCard product={p} variant="rank" priority={i < priorityCount} imageSizes={BRAND_RAIL_IMAGE_SIZES} shelf={shelfId} position={i + 1} />
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </ScrollRow>
+              ))}
+            </div>
+          ) : (
+            <ul role="list" className={TRACK}>
+              {items.map((p, i) => (
+                <li key={p.id} className={CELL}>
+                  <div className="min-w-0 flex-1">
+                    <ProductCard product={p} variant="rank" priority={i < priorityCount} imageSizes={BRAND_RAIL_IMAGE_SIZES} shelf={shelfId} position={i + 1} />
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </ScrollRow>
+      </OffscreenRow>
     </section>
+  );
+}
+
+/**
+ * Hàng thẻ không được vẽ khi ở ngoài màn hình (`.tubu-rail-offscreen`). Mở lại Trang chủ trong app thì mọi dải dựng một lượt nên áp ngay (`skipNow`). Lần mở đầu chỉ áp
+ * sau khi hàng đã vào rồi rời màn: Safari không tải ảnh lazy trong hàng đang bị bỏ qua, áp sớm thì khách cuộn tới mới bắt đầu tải ảnh; áp lúc hàng còn trên màn thì
+ * hàng trống một khung hình (CLS 0,3 mỗi dải) và cú vuốt ngang đang trôi bị dừng.
+ */
+function OffscreenRow({ skipNow, children }: { skipNow: boolean; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [skip, setSkip] = useState(skipNow);
+  useEffect(() => {
+    const el = ref.current;
+    if (skip || !el || typeof IntersectionObserver === 'undefined') return;
+    let seen = false;
+    const io = new IntersectionObserver((entries) => {
+      const onScreen = entries[entries.length - 1]?.isIntersecting ?? false;
+      seen ||= entries.some((e) => e.isIntersecting);
+      if (onScreen || !seen) return;
+      io.disconnect();
+      setSkip(true);
+    });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [skip]);
+  return (
+    <div ref={ref} data-rail-row className={skip ? 'tubu-rail-offscreen' : undefined} style={ROW_WAIT}>
+      {children}
+    </div>
   );
 }

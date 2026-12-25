@@ -40,6 +40,7 @@ import {
 import { getErrorCode, getErrorMessage, getLoadErrorMessage, isOutcomeUnknown, isStaleStateError } from '../../services/api';
 import { isHttpError } from '../../services/http';
 import { isSuggestable } from '../../hooks/use-suggest';
+import { usePublicConfig } from '../../hooks/use-public-config';
 import { useDebounced } from '../../utils/use-debounced';
 import { formatVnd } from '../../utils/format';
 import { haptic } from '../../utils/haptic';
@@ -192,9 +193,11 @@ export function CtvOrderSheet({ onClose }: { onClose: () => void }) {
   const quotePending = itemsOk && !quote && !quoteFailed;
   // Trần COD mỗi đơn (máy chủ trả lý do trong báo giá, cùng câu nó từ chối lúc tạo đơn): khoá COD, tự chuyển sang chuyển khoản.
   const codBlocked = quote?.blockedPaymentMethods?.COD ?? null;
+  const transferPaused = usePublicConfig().bankTransferPaused === true || !!quote?.blockedPaymentMethods?.BANK_TRANSFER;
   useEffect(() => {
-    if (codBlocked && payment === 'COD') setPayment('BANK_TRANSFER');
-  }, [codBlocked, payment]);
+    if (codBlocked && !transferPaused && payment === 'COD') setPayment('BANK_TRANSFER');
+    if (transferPaused && payment === 'BANK_TRANSFER') setPayment('COD');
+  }, [codBlocked, transferPaused, payment]);
 
   const body: CtvOrderInput = {
     items: lines.map((l) => ({ variationId: l.variationId, quantity: l.quantity })),
@@ -442,12 +445,14 @@ export function CtvOrderSheet({ onClose }: { onClose: () => void }) {
           disabled={!!codBlocked}
           describedBy={codBlocked ? 'ctv-cod-blocked' : undefined}
         />
-        <ChoiceCard
-          active={payment === 'BANK_TRANSFER'}
-          title={t.bankTransfer}
-          sub={t.bankHint}
-          onPress={() => setPayment('BANK_TRANSFER')}
-        />
+        {!transferPaused && (
+          <ChoiceCard
+            active={payment === 'BANK_TRANSFER'}
+            title={t.bankTransfer}
+            sub={t.bankHint}
+            onPress={() => setPayment('BANK_TRANSFER')}
+          />
+        )}
       </div>
       {codBlocked && (
         <div id="ctv-cod-blocked" style={{ marginTop: 6 }}>

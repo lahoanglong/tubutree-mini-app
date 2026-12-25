@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { subscribePct } from '@tubutree/app-core/commerce/pdp-info';
+import { withoutPausedTransfer } from '@tubutree/app-core/commerce/transfer-pause';
 import {
   programCtaText,
   programGroupNote,
@@ -18,6 +19,7 @@ import {
   getProgramWelcome,
   isStaleSubscriptionError,
   MAX_START_DAYS_AHEAD,
+  SUBSCRIPTION_PAYMENT_METHODS,
   type SubscriptionPaymentMethod,
 } from '../services/subscriptions-api';
 import { getErrorMessage, getLoadErrorMessage, isTargetGoneError } from '../services/api';
@@ -286,7 +288,7 @@ export function SubscribeSheet({
         onChange={setPayment}
         walletBalance={walletQ.data?.walletBalance}
         disabled={busy}
-        methods={offer ? PARTNER_PAYMENT_METHODS : undefined}
+        methods={withoutPausedTransfer(offer ? PARTNER_PAYMENT_METHODS : SUBSCRIPTION_PAYMENT_METHODS, cfg)}
       />
 
       <SectionLabel>{t.addressLabel}</SectionLabel>

@@ -683,6 +683,8 @@ export const test = base.extend<{ api: MockApi; visualCapture: void }>({
       api.fallback('GET', '/admin/article-health', { google: false, thresholds: { minImpressions: 100, lowCtrPct: 1, minViews: 50, nearZeroImpressions: 10 }, items: [] });
       // Đo lường Cẩm nang (POST công khai, 204): màn đọc bài/xem video gửi và bỏ qua kết quả.
       api.fallback('POST', '/content-events', replyEmptyBody(204));
+      // Mini App gửi sự kiện đo lường mỗi 10 giây: không có mặc định thì spec chỉ đỏ khi máy chậm hơn mốc đó.
+      api.fallback('POST', '/events', { accepted: 0 });
       api.fallback('GET', '/clips', { items: [], nextCursor: null });
       api.fallback('GET', '/clips/home', []);
       api.fallback('GET', '/clips/:id', reply(404, { statusCode: 404, message: 'Không tìm thấy video' }));

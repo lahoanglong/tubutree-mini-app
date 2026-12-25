@@ -45,6 +45,7 @@ import { normalizeTaxCode } from '@tubutree/app-core/commerce/tax-code';
 import { validateInvoiceFields, type InvoiceField } from '@tubutree/app-core/commerce/checkout-form';
 import { checkoutPlaceHint, checkoutTotalText, markTransferOrderPlaced, paymentMethodCue, rememberRecentAddress } from '@tubutree/app-core/commerce/checkout-display';
 import { draftAddressId, resolveCheckoutAddressId, saveCheckoutDraft, takeCheckoutDraft, type CheckoutDraft } from '@tubutree/app-core/commerce/checkout-draft';
+import { withoutPausedTransfer } from '@tubutree/app-core/commerce/transfer-pause';
 import { CART_WAITING_KEY } from '@tubutree/app-core/cart-waiting';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { checkoutPriceVatNote, checkoutTrustStrip } from '@tubutree/app-core/commerce/checkout-trust';
@@ -888,13 +889,14 @@ export default function CheckoutPage() {
   // Như Mini: thẻ tóm tắt chỉ dùng xem trước khi báo giá không chạy (chưa có địa chỉ); đang tải hay lỗi thì không chen dòng giảm vào.
   const cardPreview = !quote && !quoteQ.isLoading && !quoteQ.isError;
   const previewRecalcNote = !wholeCart && (!!cart?.couponCode || (cart?.comboDiscount ?? 0) > 0 || (cart?.tierDiscount ?? 0) > 0);
+  const offeredMethods = withoutPausedTransfer<string>(['COD', 'BANK_TRANSFER', 'WALLET'], configQ.data, payment);
   const paymentMethods = [
     { k: 'COD', label: 'Thanh toán khi nhận hàng (COD)' },
     { k: 'BANK_TRANSFER', label: 'Chuyển khoản ngân hàng' },
     { k: 'WALLET', label: `Ví Tubu (${formatVnd(walletBalance)})` },
   ]
     // Ví chỉ trả được cả đơn: số dư 0đ thì khách không làm gì được với dòng này. Ví âm vẫn hiện (khoá, kèm lý do) để khách biết vì sao không dùng được.
-    .filter((m) => m.k !== 'WALLET' || walletBalance !== 0)
+    .filter((m) => offeredMethods.includes(m.k) && (m.k !== 'WALLET' || walletBalance !== 0))
     .map((m) => ({ ...m, hint: quote ? paymentUnavailableReason(m.k, quote, walletBalance) : null, cue: paymentMethodCue(m.k) }));
   const paymentNote = quote && !zeroNote && payment === '' ? paymentMissingNote(quote, walletBalance) : null;
   // Thiếu địa chỉ hoặc ô hoá đơn thì nút vẫn bấm được: bấm để chỉ ra ô thiếu (lỗi ngay dưới ô, con trỏ nhảy tới). Chỉ những lý do

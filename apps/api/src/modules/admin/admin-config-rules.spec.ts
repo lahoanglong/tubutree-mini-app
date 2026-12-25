@@ -73,6 +73,15 @@ describe('validateAdminConfigValue', () => {
     }
   });
 
+  it('cờ checkout.bank_transfer_paused: ghi được khi chưa có dòng DB, chỉ nhận boolean', () => {
+    expect(hasAdminConfigRule('checkout.bank_transfer_paused')).toBe(true);
+    ok('checkout.bank_transfer_paused', true);
+    ok('checkout.bank_transfer_paused', false);
+    bad('checkout.bank_transfer_paused', 'true');
+    bad('checkout.bank_transfer_paused', 1);
+    bad('checkout.bank_transfer_paused', null);
+  });
+
   it('cờ auth.login_zalo_first (w299): ghi được khi chưa có dòng DB, chỉ nhận boolean (web đọc đúng true)', () => {
     expect(hasAdminConfigRule('auth.login_zalo_first')).toBe(true);
     ok('auth.login_zalo_first', true);

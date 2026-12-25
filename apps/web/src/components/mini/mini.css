@@ -643,6 +643,20 @@
   }
 }
 
+/*
+ * Hàng thẻ (`.tubu-bleed-rail`) ngoài màn hình thì trình duyệt không vẽ. Trang chủ có hàng nghìn nút ở các hàng này; không có luật này thì trên Safari cú chạm nào
+ * cũng chờ tính lại cả chúng. `content-visibility` cắt mọi thứ tràn khỏi hộp, kể cả vùng chạm, nên chỉ bọc hàng thẻ, không bọc tiêu đề (nút "Xem tất cả" nhô lên
+ * trên 10px); hộp nới ngang đúng bằng phần hàng thẻ lùi ra mép màn. `--rail-row-wait` là chiều cao giữ chỗ. Từ lg hàng không tự cắt (overflow visible) nên chỉ áp dưới md.
+ */
+@media not all and (min-width: 768px) {
+  .tubu-rail-offscreen {
+    content-visibility: auto;
+    contain-intrinsic-block-size: auto var(--rail-row-wait);
+    margin-inline: calc(var(--bleed-inset, 1rem) * -1);
+    padding-inline: var(--bleed-inset, 1rem);
+  }
+}
+
 /* Hàng tab cuộn ngang (SegmentedTabs scroll) dưới md: không vẽ thanh cuộn, như bản Mini; thanh 6px của globals.css sẽ chồng lên chân tab.
    Từ md giữ thanh cuộn: người dùng chuột không vuốt được hàng tab tràn. */
 @media not all and (min-width: 768px) {

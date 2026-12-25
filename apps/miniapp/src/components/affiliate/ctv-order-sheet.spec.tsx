@@ -590,6 +590,24 @@ describe('CtvOrderSheet — trần COD 5.000.000đ báo trước khi gửi (R5-C
     expect(mocks.createCtvOrder.mock.calls[0]![0].paymentMethod).toBe('BANK_TRANSFER');
   });
 
+  it('chuyển khoản tạm dừng: ẩn thẻ Chuyển khoản, đang chọn thì về COD', async () => {
+    await readyWithAn();
+    fireEvent.click(screen.getByRole('button', { name: /Chuyển khoản/ }));
+    mocks.quoteCtvOrder.mockResolvedValue({ ...REGULAR, blockedPaymentMethods: { BANK_TRANSFER: 'Tubu đang tạm dừng.' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Tăng số lượng' }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: /Chuyển khoản/ })).toBeNull());
+    expect(screen.getByRole('button', { name: /COD/ })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('chuyển khoản tạm dừng và đơn vượt trần COD: không tự nhảy sang chuyển khoản, vẫn nói lý do', async () => {
+    mocks.quoteCtvOrder.mockResolvedValue({ ...BIG, blockedPaymentMethods: { COD: COD_OVER, BANK_TRANSFER: 'Tubu đang tạm dừng.' } });
+    await readyWithAn();
+    expect(await screen.findByText(COD_OVER)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Chuyển khoản/ })).toBeNull();
+    fireEvent.click(submitBtn());
+    expect(mocks.createCtvOrder).not.toHaveBeenCalled();
+  });
+
   it('báo giá không khoá COD: giữ COD mặc định, không có câu trần COD', async () => {
     await readyWithAn();
     expect(screen.getByRole('button', { name: /COD/ })).toHaveAttribute('aria-pressed', 'true');
