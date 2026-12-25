@@ -18,10 +18,11 @@ vi.mock('../bo-qua-tang/gift-combos-view', () => ({
     return <div data-testid="gift-combos-view" />;
   },
 }));
+vi.mock('./tet-gift-sets-view', () => ({ TetGiftSetsView: () => <div data-testid="tet-gift-sets-view" /> }));
 
 import { ApiUnavailableError } from '@/lib/api';
 import { ApiNotFoundError } from '@/lib/core-http-server';
-import { TET_COPY } from '@/lib/tet-landing-copy';
+import { TET_COPY, TET_GIFT_COPY } from '@/lib/tet-landing-copy';
 import TetPage, { generateMetadata, revalidate } from './page';
 
 const ON = {
@@ -99,6 +100,22 @@ describe('/tet khi cờ bật', () => {
     expect(html).not.toContain('data-testid="tet-coupon"');
     expect(html).not.toContain('data-testid="tet-countdown"');
     expect(html).toContain('data-testid="gift-combos-view"');
+  });
+
+  it('cờ bộ quà bật: chữ riêng, bộ quà thay khối combo, JSON-LD liệt kê món thật', async () => {
+    const product = (id: string) => ({ id, slug: `sp-${id}`, name: `Món ${id}`, thumbnail: null, basePrice: 100_000, salePrice: null, inStock: true });
+    const items = ['a', 'b'].map((id) => ({ productId: id, variationId: `v-${id}`, quantity: 1, product: product(id) }));
+    mocks.get.mockImplementation(async (path: string) => {
+      if (path === '/campaigns/tet-landing') return { enabled: true, countdownTo: null, coupon: null, giftSets: true };
+      if (path === '/bundles/tet-gift-sets') return { enabled: true, sets: [{ id: 's', recipient: 'family', budget: 'under500k', items, total: 200_000 }] };
+      throw new Error(`đường dẫn lạ ${path}`);
+    });
+    const html = renderToStaticMarkup(await TetPage());
+    expect(html).toContain(TET_GIFT_COPY.h1);
+    expect(html).toContain('data-testid="tet-gift-sets-view"');
+    expect(html).not.toContain('data-testid="gift-combos-view"');
+    expect(html).toContain('/san-pham/sp-a"');
+    expect((await generateMetadata()).title).toBe(TET_GIFT_COPY.metaTitle);
   });
 
   it('khai CollectionPage JSON-LD với breadcrumb Trang chủ › Quà Tết', async () => {

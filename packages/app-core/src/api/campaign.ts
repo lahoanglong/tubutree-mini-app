@@ -58,6 +58,8 @@ export interface TetLanding {
   countdownTo: string | null;
   /** Mã công khai đang hiệu lực để lên banner; null = không banner. */
   coupon: CampaignCouponDTO | null;
+  /** Cờ `campaign.tet_gift_sets_enabled`: trang vẽ bộ quà theo mức tiền và người nhận thay khối combo. Chỉ có ở landing Tết. */
+  giftSets?: boolean;
 }
 
 // wave-preflight-ignore mock-api-fallback: chỉ web gọi, và chỉ ở máy chủ dựng trang /tet và sitemap (không có lời gọi phía trình duyệt, không có trong Mini App)

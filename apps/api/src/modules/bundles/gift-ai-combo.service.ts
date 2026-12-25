@@ -224,6 +224,11 @@ export class GiftAiComboService {
     return true;
   }
 
+  /** Kho ứng viên của kênh đang gọi, cho bộ quà Tết lắp sẵn (`TetGiftSetsService`): dùng chung lượt quét và bộ đệm. */
+  async giftPool(now: number = Date.now()): Promise<{ rows: readonly GiftCandidate[]; cards: ReadonlyMap<string, CardOf> }> {
+    return this.pool(channelCacheKey(), now);
+  }
+
   /** Kho ứng viên của kênh, bán chạy 30 ngày trước. Thẻ giữ kèm để dựng DTO mà không đọc lại catalog. */
   private async pool(channel: string, now: number): Promise<{ rows: GiftCandidate[]; cards: Map<string, CardOf>; tiers: Map<string, QuantityTiers> }> {
     const hit = this.pools.get(channel);
