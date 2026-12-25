@@ -200,7 +200,8 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
   const typed = useRef({ recipient, street: streetText });
   const askedText = useRef(typed.current);
   useEffect(() => {
-    typed.current = { recipient, street: streetText };
+    // Ô vừa bị xoá trống thì giữ chữ trước đó: lượt hỏi lại đang chờ không được gửi địa chỉ thiếu tên, số nhà.
+    if (recipient && streetText) typed.current = { recipient, street: streetText };
   }, [recipient, streetText]);
   const quoteQ = useQuery({
     queryKey: ['guest-quote', settledInput],
@@ -274,14 +275,15 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
   useEffect(() => {
     if (quoteQ.data && !quoteQ.isPlaceholderData) qc.removeQueries({ queryKey: GUEST_CART_QUOTE_KEY });
   }, [qc, quoteQ.data, quoteQ.isPlaceholderData]);
-  // Tổng máy chủ vừa từ chối lúc đặt (TOTAL_CHANGED): báo giá lấy từ lúc đó trở về trước không dùng để đặt lại.
-  const [refusedQuoteAt, setRefusedQuoteAt] = useState(0);
-  const throttled = quoteQ.isFetching && isQuoteThrottled(quoteQ.failureReason);
-  const heldQuoteValid = throttled && Date.now() - quoteQ.dataUpdatedAt < QUOTE_VALID_MS;
-  const quoteFresh =
-    !!quote && settledInput === quoteInput && !quoteQ.isPlaceholderData && quoteQ.dataUpdatedAt > refusedQuoteAt && (!quoteQ.isFetching || heldQuoteValid);
-  /** Đang chờ hết giờ chặn mà không có báo giá dùng được: hiện như báo giá lỗi (câu báo kèm nút Thử lại), không để nút Đặt hàng tắt mà không có lý do. */
-  const quoteWaiting = throttled && !quoteFresh && quoteInput !== null && settledInput === quoteInput;
+  // Báo giá máy chủ vừa từ chối lúc đặt (TOTAL_CHANGED) không dùng để đặt lại. Chỉ tính cho đúng nội dung đó: báo giá của phường hay SĐT khác không liên quan.
+  const [refusedQuote, setRefusedQuote] = useState<{ input: string | null; at: number } | null>(null);
+  const quoteRefused = refusedQuote !== null && refusedQuote.input === settledInput && quoteQ.dataUpdatedAt <= refusedQuote.at;
+  // `fetchStatus` là `paused` khi mất mạng hay ẩn tab giữa lúc chờ: vẫn là đang chờ.
+  const throttled = quoteQ.fetchStatus !== 'idle' && isQuoteThrottled(quoteQ.failureReason);
+  const quoteUsable = throttled ? Date.now() - quoteQ.dataUpdatedAt < QUOTE_VALID_MS : !quoteQ.isFetching;
+  const quoteFresh = !!quote && settledInput === quoteInput && !quoteQ.isPlaceholderData && !quoteRefused && quoteUsable;
+  /** Đang chờ (hết giờ chặn, hay có mạng lại) mà không có báo giá dùng được: hiện như báo giá lỗi (câu báo kèm nút Thử lại), không để nút Đặt hàng tắt mà không có lý do. */
+  const quoteWaiting = (throttled || quoteQ.isPaused) && !quoteFresh && quoteInput !== null && settledInput === quoteInput;
   const retryQuote = async () => {
     // Đang chờ tới giờ thì refetch() chỉ trả lại lượt đang chờ: huỷ lượt đó để bấm là hỏi ngay.
     await qc.cancelQueries({ queryKey: ['guest-quote', settledInput], exact: true });
@@ -326,7 +328,7 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
       if (isOutcomeUnknown(e)) unknownChoice.current ??= vars.choice;
       else if (!(e instanceof ApiError && [408, 429].includes(e.status))) unknownChoice.current = null;
       if (e instanceof ApiError && e.code === 'TOTAL_CHANGED') {
-        setRefusedQuoteAt(quoteQ.dataUpdatedAt);
+        setRefusedQuote({ input: settledInput, at: quoteQ.dataUpdatedAt });
         void quoteQ.refetch();
       }
     },
@@ -400,7 +402,7 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
   const greenBox = money?.greenBoxDiscount ?? 0;
   const qtyTier = money ? quantityTierDiscountOf(money) : 0;
   const otherDiscount = money?.discount ?? 0;
-  const recalculating = (quoteQ.isFetching && !quoteFresh) ||(quoteInput !== null && settledInput !== quoteInput) || (!!estimate && earlyPending);
+  const recalculating = (quoteQ.isFetching && !quoteFresh) || (quoteInput !== null && settledInput !== quoteInput) || (!!estimate && earlyPending);
   const fee = quote ? quote.shippingFee : (estimate?.fee ?? null);
   const total = quote ? quote.total : (estimate?.total ?? null);
   const totalText = total !== null ? formatVnd(total) : fillCopy('checkout.totalPending');
@@ -419,7 +421,9 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
   const placeError = place.error;
   const placeErrorText = placeError
     ? placeError instanceof ApiError && placeError.code === 'TOTAL_CHANGED'
-      ? fillCopy('checkout.priceUpdated', { price: quote ? formatVnd(quote.total) : '' })
+      ? quoteFresh // chưa có số mới thì chưa nói "tổng mới": số đang giữ là số vừa bị từ chối
+        ? fillCopy('checkout.priceUpdated', { price: formatVnd(quote.total) })
+        : null
       : actionErrorText(placeError)
     : maybePlaced
       ? guestCopy('maybePlaced')

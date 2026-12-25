@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act } from 'react';
-import { QueryClient } from '@tanstack/react-query';
+import { onlineManager, QueryClient } from '@tanstack/react-query';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { chooseGeo, click, flush, render, typeInto, type Rendered } from '@/test-utils/dom';
 
@@ -198,5 +198,49 @@ describe('GuestCheckout: khách chung mạng', () => {
     expect(m.quote).toHaveBeenCalledTimes(2);
     expect(place().disabled).toBe(true);
     expect(document.body.textContent).toContain(FAILED);
+    expect(c.querySelector('[data-testid="guest-place-error"]')).toBeNull();
+  });
+
+  it('tổng của phường này bị từ chối, đổi về phường vừa báo giá trước đó: nút vẫn đặt được', async () => {
+    const { container: c } = await mount();
+    await fillAll(c);
+    chooseGeo(c, 'Phường/Xã', '84_VN79_002');
+    await pause();
+    m.place.mockRejectedValueOnce(new ApiError('Tổng tiền đơn vừa thay đổi', 400, 'TOTAL_CHANGED'));
+    click(place());
+    await flush(8);
+    chooseGeo(c, 'Phường/Xã', '84_VN79_001');
+    await pause();
+    expect(place().disabled).toBe(false);
+  });
+
+  it('đang chờ hết giờ chặn mà rớt mạng: vẫn nói rõ kèm nút Thử lại, có mạng thì tự hỏi tiếp', async () => {
+    m.quote.mockRejectedValueOnce(throttled(1_000));
+    const { container: c } = await mount();
+    await fillAll(c);
+    try {
+      act(() => onlineManager.setOnline(false));
+      await wait(1_200);
+      expect(m.quote).toHaveBeenCalledTimes(1);
+      expect(document.body.textContent).toContain(FAILED);
+      expect(retryButton(c)).toBeDefined();
+    } finally {
+      act(() => onlineManager.setOnline(true));
+    }
+    await wait(50);
+    expect(place().disabled).toBe(false);
+  });
+
+  it('hỏi lại đúng lúc khách vừa xoá ô số nhà: không gửi tên hay số nhà rỗng', async () => {
+    m.quote.mockRejectedValueOnce(throttled(1_000));
+    const { container: c } = await mount();
+    await fillAll(c);
+    await wait(700);
+    typeInto(field(c, 'Số nhà, tên đường'), '');
+    await wait(500);
+    for (const [body] of m.quote.mock.calls as [{ address: { recipient: string; street: string } }][]) {
+      expect(body.address).toMatchObject({ recipient: 'An', street: '1 Lê Lợi' });
+    }
+    expect(m.quote).toHaveBeenCalledTimes(2);
   });
 });

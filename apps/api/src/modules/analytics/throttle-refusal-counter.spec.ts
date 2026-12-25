@@ -9,6 +9,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { GuestCheckoutController } from '../checkout/guest/guest-checkout.controller';
 import { GuestCheckoutService } from '../checkout/guest/guest-checkout.service';
 import { AnalyticsEventsService } from './analytics-events.service';
+import { AnalyticsModule } from './analytics.module';
 import { ThrottleRefusalCounterService } from './throttle-refusal-counter.service';
 
 /** Lượt báo giá của khách không đăng nhập bị trần mạng chặn: đếm qua HTTP thật, ghi dồn, không mang dữ liệu cá nhân. */
@@ -93,6 +94,11 @@ describe('ThrottleRefusalCounterService: báo giá khách không đăng nhập',
     await counter.onModuleDestroy();
     expect(record).toHaveBeenCalledTimes(2);
     expect(written().at(-1)).toMatchObject({ props: { kind: 'address', count: 2 } });
+  });
+
+  it('AnalyticsModule cấp bộ đếm cho guard toàn cục (guard nhận tuỳ chọn, thiếu export thì số đếm im lặng về 0)', () => {
+    expect(Reflect.getMetadata('exports', AnalyticsModule)).toContain(THROTTLE_REFUSAL_COUNTER);
+    expect(Reflect.getMetadata('providers', AnalyticsModule)).toContainEqual({ provide: THROTTLE_REFUSAL_COUNTER, useExisting: ThrottleRefusalCounterService });
   });
 
   it('route khác bị chặn thì không đếm vào đây', async () => {
