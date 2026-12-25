@@ -115,6 +115,18 @@ describe('installQuietPrefetch', () => {
     expect(t.called()).toEqual(['/uu-dai']);
   });
 
+  it('sang trang món rồi Back ngay: không coi là còn đang rời Trang chủ mà khoá hàng đợi', () => {
+    const t = setup(['/uu-dai']);
+    stop = t.stop;
+    t.router.prefetch(url('/uu-dai'), AUTO);
+    navStart('/san-pham/mat-ong');
+    window.history.replaceState(null, '', '/san-pham/mat-ong');
+    window.history.replaceState(null, '', '/');
+    window.dispatchEvent(new PopStateEvent('popstate'));
+    settle(3);
+    expect(t.called()).toEqual(['/uu-dai']);
+  });
+
   it('chuyển trang hỏng, khách vẫn ở trang cũ: hết giờ chờ thì tải tiếp', () => {
     const t = setup(['/uu-dai']);
     stop = t.stop;

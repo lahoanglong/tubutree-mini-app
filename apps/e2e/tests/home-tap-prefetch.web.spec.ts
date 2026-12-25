@@ -80,9 +80,9 @@ async function tapProduct(page: Page, nth: number) {
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible({ timeout: 15_000 });
 }
 
-/** Hàng đợi còn chạy: từ lúc này vẫn có lượt tải trước mới. */
+/** Hàng đợi còn chạy: từ lúc này vẫn có lượt tải trước mới. Chờ ít hơn 15 giây (`NAV_WAIT_MS`), vì hàng đợi bị khoá cũng tự nhả ở mốc đó. */
 async function expectQueueRuns(seen: string[], from: number, when: string) {
-  await expect.poll(() => seen.length, { message: `${when}: hàng đợi tải trước còn chạy`, timeout: 25_000 }).toBeGreaterThan(from);
+  await expect.poll(() => seen.length, { message: `${when}: hàng đợi tải trước còn chạy`, timeout: 12_000 }).toBeGreaterThan(from);
 }
 
 test.describe('Chạm ở Trang chủ trong lúc web tải trước các trang khác', () => {

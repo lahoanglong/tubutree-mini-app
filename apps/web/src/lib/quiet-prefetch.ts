@@ -98,11 +98,19 @@ export function installQuietPrefetch(router: Prefetcher): () => void {
     if (to.pathname + to.search === here()) return;
     leaving = { from: here(), at: Date.now() };
   };
+  // Khách Back về trước khi `tick` kịp thấy địa chỉ mới (hay lúc hàng đợi trống, đồng hồ đang nghỉ) thì địa chỉ lại đúng là trang vừa rời: không nhả ở đây là khoá tới hết giờ chờ.
+  const onBack = () => {
+    if (!leaving) return;
+    leaving = null;
+    expectDownload();
+  };
 
+  window.addEventListener('popstate', onBack);
   window.addEventListener('tubu:nav-start', onNavStart);
   router.prefetch = quiet;
   return () => {
     if (router.prefetch === quiet) router.prefetch = real;
+    window.removeEventListener('popstate', onBack);
     window.removeEventListener('tubu:nav-start', onNavStart);
     watch?.disconnect();
     sleep();
