@@ -210,6 +210,8 @@ api_state_note() {
 
 log "1/6 Build image api + web (container cũ vẫn chạy)"
 dc build api web
+# Chỉ thêm tệp tĩnh của các bản trước vào ảnh web; lỗi thì ảnh web vừa build giữ nguyên nên không dừng deploy.
+COMPOSE_FILE="$COMPOSE_FILE" bash "$SCRIPT_DIR/giu-tep-ban-truoc.sh" </dev/null || log "CHÚ Ý: không giữ được tệp tĩnh của bản trước, bỏ qua (không chặn deploy)"
 
 log "2/6 Kiểm cấu hình môi trường (.env) bằng image MỚI"
 if ! dc run --rm --no-deps api node dist/config/check-env.js; then

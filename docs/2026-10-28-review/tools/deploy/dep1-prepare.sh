@@ -56,6 +56,12 @@ grep '^IMAGE_' .env
 
 echo "== $(date '+%H:%M:%S') bước 3: build"
 $DC build api web </dev/null 2>&1 | tail -4
+echo "== $(date '+%H:%M:%S') giữ tệp tĩnh của 3 bản web trước"
+if [ -f tools/deploy/giu-tep-ban-truoc.sh ]; then
+  bash tools/deploy/giu-tep-ban-truoc.sh </dev/null || echo "CHÚ Ý: không giữ được tệp tĩnh của bản trước, bỏ qua (không chặn deploy)"
+else
+  echo "bỏ qua: bản mã này chưa có tools/deploy/giu-tep-ban-truoc.sh"
+fi
 docker images --format '{{.Repository}}:{{.Tag}} {{.ID}} {{.Size}}' | grep -E 'tubutree-(api|web):latest'
 
 echo "== $(date '+%H:%M:%S') sharp trong image mới"
