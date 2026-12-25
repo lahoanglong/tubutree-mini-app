@@ -238,6 +238,40 @@ describe('useScrollRestoration — khôi phục chỉ khi quay lại (Back/forwa
     expect(scroller().scrollTop).toBe(2200);
   });
 
+  /** Máy chậm: đã kiểm lại một nhịp mà chưa khung hình nào kịp vẽ. `page.height` đổi như khi đệm nút lùi được gỡ. */
+  const restoreThenCheckBeforeFirstFrame = () => {
+    vi.useFakeTimers();
+    const frames: FrameRequestCallback[] = [];
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => frames.push(cb));
+    const page = { height: 2155 };
+    vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockImplementation(() => page.height);
+    sessionStorage.setItem(`${SCROLL_KEY_PREFIX}q=a`, '842');
+    render(<MemoryRouter future={FUTURE}><Harness k="q=a" ready /></MemoryRouter>);
+    act(() => { vi.advanceTimersByTime(50); });
+    expect(scroller().scrollTop).toBe(842);
+    const paint = () => act(() => { frames.splice(0).forEach((cb) => cb(0)); });
+    return { page, paint };
+  };
+
+  it('đệm nút lùi 48px gỡ sau nhịp kiểm lại, khung hình đầu tới trễ và trình duyệt kéo lệch 48px → đưa về đúng chỗ', () => {
+    const { page, paint } = restoreThenCheckBeforeFirstFrame();
+    page.height -= 48;
+    act(() => { vi.advanceTimersByTime(1200); });
+    scroller().scrollTop = 794;
+    paint();
+    act(() => { vi.advanceTimersByTime(100); });
+    expect(scroller().scrollTop).toBe(842);
+  });
+
+  it('đã về đúng chỗ, trang không đổi cao mà vị trí đổi (khách chạm thanh trạng thái iPhone) → không giằng lại', () => {
+    const { paint } = restoreThenCheckBeforeFirstFrame();
+    paint();
+    paint();
+    scroller().scrollTop = 0;
+    act(() => { vi.advanceTimersByTime(1500); });
+    expect(scroller().scrollTop).toBe(0);
+  });
+
   it('chỉ khôi phục MỘT lần cho mỗi khoá (khách cuộn tiếp không bị kéo về)', () => {
     sessionStorage.setItem(`${SCROLL_KEY_PREFIX}q=a`, '200');
     const ui = (ready: boolean) => (
