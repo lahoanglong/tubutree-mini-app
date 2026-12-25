@@ -6,7 +6,8 @@ import ts from 'typescript';
  *  - trình xử lý sự kiện (mọi prop `on…`) tự `await` lời gọi API: phải bật cờ chờ (hoặc chạy qua `useActionLock`) và phải bắt lỗi có làm gì đó.
  * Nhìn trong một tệp, đi theo hàm khai trong tệp đó. Giá trị đưa ra ngoài nguyên cả (trả về từ hook, truyền làm prop) thì nơi nhận tự lo.
  *  - trình xử lý bỏ Promise của việc khách đang chờ (tải lại, đăng nhập) hay của bất kỳ lời gọi nào ở nút tự quay.
- * Chưa thấy: hàm nuốt lỗi nằm trong hook ở tệp khác, thành phần con nhận Promise mà không trao tiếp cho nút.
+ * Chưa thấy: hàm nuốt lỗi nằm trong hook ở tệp khác; thành phần con nhận Promise mà không trao tiếp cho nút; hàm đổi bước như `setStep(2)` bị
+ * coi là cờ chờ; `catch` quanh một việc khác trong cùng trình xử lý được tính là đã bắt lỗi API.
  * Cùng cách soát với `apps/web/src/api-feedback-guard.scan.ts`; khác ở tên mô-đun API và ở chỗ soát mọi prop `on…`.
  */
 export interface ApiFeedbackIssue {
