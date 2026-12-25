@@ -11,6 +11,9 @@ const INPUTS = ['touchstart', 'touchmove', 'pointerdown', 'wheel', 'keydown', 'c
 const SAVE_DEBOUNCE_MS = 100;
 const RESTORE_RETRY_MS = 50;
 const RESTORE_MAX_MS = 1000;
+/** Về đúng chỗ rồi còn canh thêm chừng này kể từ khung hình đầu tiên đã vẽ. */
+const SETTLE_MS = 300;
+const WATCH_MAX_MS = 4000;
 
 function scrollerOf(anchor: HTMLElement | null): HTMLElement | null {
   return (anchor?.closest('.zaui-page') as HTMLElement | null) ?? null;
@@ -184,22 +187,44 @@ export function useScrollRestoration(key: string, ready: boolean): { anchorRef: 
     lastY.current = y;
     // Kiểm lại sau một nhịp và thử lại tới khi đạt hoặc quá RESTORE_MAX_MS: trang còn ngắn hơn lúc rời đi (lưới Gợi ý vẽ sau) làm trình duyệt kẹp
     // scrollTop, và <Page> của zmp tự cuộn về 0 ở layout effect của nó (chạy sau hook này khi hook nằm trong con của Page). Khách chạm/cuộn thì thôi.
+    // Đạt rồi vẫn chưa xong: máy chậm thì đệm 48px của nút lùi còn được gỡ sau nhịp kiểm này, và trình duyệt chỉ kéo lệch 48px ở khung hình kế tiếp.
     let stopped = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let frame = 0;
+    let reached = false;
+    let height = -1;
+    // Lúc khung hình đầu tiên sau lần đổi gần nhất đã vẽ xong; `null` thì vị trí lệch còn có thể do trình duyệt.
+    let paintedAt: number | null = null;
     const started = Date.now();
     const stop = () => {
       stopped = true;
       clearTimeout(timer);
-      scroller.removeEventListener('touchstart', stop);
-      scroller.removeEventListener('wheel', stop);
+      cancelAnimationFrame(frame);
+      INPUTS.forEach((type) => window.removeEventListener(type, stop, true));
     };
-    scroller.addEventListener('touchstart', stop, { passive: true });
-    scroller.addEventListener('wheel', stop, { passive: true });
+    INPUTS.forEach((type) => window.addEventListener(type, stop, { capture: true, passive: true }));
+    const awaitPaint = () => {
+      paintedAt = null;
+      cancelAnimationFrame(frame);
+      // Lượt gọi đầu chạy TRƯỚC khi khung hình đó vẽ, lượt sau mới chắc nó đã vẽ.
+      frame = requestAnimationFrame(() => {
+        frame = requestAnimationFrame(() => {
+          paintedAt = Date.now();
+        });
+      });
+    };
     const tick = () => {
       if (stopped) return;
-      scroller.scrollTop = y;
+      const relaid = scroller.scrollHeight !== height;
+      const off = Math.abs(scroller.scrollTop - y) >= 1;
+      if (reached && off && !relaid && paintedAt !== null) return stop();
+      height = scroller.scrollHeight;
+      if (!reached || off) scroller.scrollTop = y;
       lastY.current = scroller.scrollTop;
-      if (scroller.scrollTop >= y - 1 || Date.now() - started >= RESTORE_MAX_MS) return stop();
+      reached ||= scroller.scrollTop >= y - 1;
+      if (relaid || off) awaitPaint();
+      const now = Date.now();
+      if (now - started >= (reached ? WATCH_MAX_MS : RESTORE_MAX_MS) || (paintedAt !== null && now - paintedAt >= SETTLE_MS && reached)) return stop();
       timer = setTimeout(tick, RESTORE_RETRY_MS);
     };
     timer = setTimeout(tick, RESTORE_RETRY_MS);
