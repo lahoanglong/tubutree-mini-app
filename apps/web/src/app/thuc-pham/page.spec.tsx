@@ -90,6 +90,16 @@ describe('/thuc-pham', () => {
     expect(seen.size).toBe(793);
   });
 
+  it('trang nào cũng dẫn thẳng tới đủ 17 trang: máy tìm kiếm tới mọi món sau 2 lượt đi từ trang gốc, không phải lần theo 16 lượt "Trang sau"', async () => {
+    serve(793);
+    const want = ['/thuc-pham', ...Array.from({ length: 16 }, (_, i) => `/thuc-pham?trang=${i + 2}`)];
+    for (const sp of [{}, { trang: '9' }, { trang: '17' }] as Record<string, string>[]) {
+      const numbers = [...(await render(sp)).querySelectorAll('[data-zone-pager] ol a')];
+      expect(numbers.map((a) => a.getAttribute('href'))).toEqual(want);
+      expect(numbers.filter((a) => a.getAttribute('aria-current')).map((a) => a.textContent)).toEqual([sp.trang ?? '1']);
+    }
+  });
+
   it('ít món: không phân trang; parsePage chịu đầu vào lạ; API lỗi: vẫn dựng trang rỗng, không 500', async () => {
     expect([parsePage(undefined), parsePage('0'), parsePage('-3'), parsePage('2.5'), parsePage(['4', '5']), parsePage('7')]).toEqual([1, 1, 1, 1, 4, 7]);
     serve(5);

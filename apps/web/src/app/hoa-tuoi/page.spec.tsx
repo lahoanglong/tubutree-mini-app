@@ -319,4 +319,11 @@ describe('FlowerZoneView phân trang', () => {
     const one = render(<FlowerZoneView products={[PRODUCT as never]} />);
     expect(one.container.querySelector('[data-zone-pager]')).toBeNull();
   });
+
+  it('có liên kết thẳng tới đủ 22 trang, trang đang xem được đánh dấu', () => {
+    const { container } = render(<FlowerZoneView products={[PRODUCT as never]} total={521} page={2} pages={22} />);
+    const numbers = [...container.querySelectorAll('[data-zone-pager] ol a')];
+    expect(numbers.map((a) => a.getAttribute('href'))).toEqual(['/hoa-tuoi', ...Array.from({ length: 21 }, (_, i) => `/hoa-tuoi?trang=${i + 2}`)]);
+    expect(numbers.filter((a) => a.getAttribute('aria-current')).map((a) => a.textContent)).toEqual(['2']);
+  });
 });

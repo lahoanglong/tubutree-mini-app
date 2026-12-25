@@ -6,6 +6,7 @@ import { FLOWER_BADGE_TEXT, FLOWER_STOREFRONT_SLUG, FLOWER_ZONE_PATH, type Flowe
 import { flowerExpressPolicy } from '@tubutree/shared-types';
 import { FlowerPartnerBadge } from '@/components/flower/flower-partner-badge';
 import { flowerHref } from '@/lib/flower-occasions';
+import { ZonePageNumbers } from '@/components/zone/zone-page-numbers';
 import { ZoneSearch } from '@/components/zone/zone-search';
 import { FlowerOrderFields } from '@/components/flower/flower-order-fields';
 import { FlowerConcierge } from '@/components/flower/flower-concierge';
@@ -97,6 +98,7 @@ export function FlowerZoneView({ products, zoneTabs = [], filter = NO_FILTER, to
             {page > 1 ? <Link href={pageHref(filter, page - 1, occasionPages)} rel="prev" prefetch={false}>← Trang trước</Link> : <span aria-hidden className="fz-pager-off">← Trang trước</span>}
             <span>Trang {page}/{pages}</span>
             {page < pages ? <Link href={pageHref(filter, page + 1, occasionPages)} rel="next" prefetch={false}>Trang sau →</Link> : <span aria-hidden className="fz-pager-off">Trang sau →</span>}
+            <ZonePageNumbers page={page} pages={pages} hrefFor={(n) => pageHref(filter, n, occasionPages)} />
           </nav>
         )}
 

@@ -1383,8 +1383,10 @@ export class CatalogService {
   }
 
   /**
-   * Sản phẩm cùng nhãn, tối đa RELATED_LIMIT, xếp theo tổng đã bán (soldApp + soldExternal) giảm dần, hoà theo id tăng. Prisma không
-   * orderBy được theo biểu thức nên xếp ở TS trên vài cột nhỏ của mọi SP cùng nhãn (một nhãn chỉ vài chục SP), rồi lấy thẻ đầy đủ đúng các id.
+   * Sản phẩm cùng nhãn, tối đa RELATED_LIMIT, xếp theo tổng đã bán (soldApp + soldExternal) giảm dần. Prisma không
+   * orderBy được theo biểu thức nên xếp ở TS trên vài cột nhỏ của mọi SP cùng nhãn (vài chục, gian khu tới gần 800), rồi lấy thẻ đầy đủ đúng các id.
+   * Hoà thì lấy các món đứng ngay sau món đang xem theo id rồi vòng lại đầu: gian khu có mọi món cùng số đã bán là 0, nên "id nhỏ trước" làm mọi trang
+   * gợi ý đúng 8 món đầu, các món còn lại không trang nào dẫn tới. Id theo thứ tự nhập nên món đứng cạnh thường cùng loại.
    * Không dùng `rankCache`: khoá theo từng slug sẽ đẩy khoá Bán chạy ra khỏi bộ nhớ có trần.
    * Món khu đối tác đã phân loại: cùng nhóm lên trước. Mỗi gian là một nhãn vài trăm món, nên chỉ theo nhãn thì tôm sú gợi ý cà chua.
    */
@@ -1399,8 +1401,9 @@ export class CatalogService {
       select: { id: true, soldApp: true, soldExternal: true, ...(group ? { categoryIds: true } : {}) },
     });
     const sameGroup = (r: { categoryIds?: string[] }) => (group && zoneGroupOf(r.categoryIds) === group ? 1 : 0);
+    const after = (r: { id: string }) => (r.id > product.id ? 1 : 0);
     const ids = siblings
-      .sort((x, y) => sameGroup(y) - sameGroup(x) || y.soldApp + y.soldExternal - (x.soldApp + x.soldExternal) || (x.id < y.id ? -1 : x.id > y.id ? 1 : 0))
+      .sort((x, y) => sameGroup(y) - sameGroup(x) || y.soldApp + y.soldExternal - (x.soldApp + x.soldExternal) || after(y) - after(x) || (x.id < y.id ? -1 : x.id > y.id ? 1 : 0))
       .slice(0, RELATED_LIMIT)
       .map((r) => r.id);
     if (ids.length === 0) return [];
