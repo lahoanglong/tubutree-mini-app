@@ -930,11 +930,9 @@ export class CartService {
         await this.touchCart(tx, cartId);
         missing.sort((a, b) => (a.variationId < b.variationId ? -1 : a.variationId > b.variationId ? 1 : 0));
         // `addItem` và `updateItem` không khoá dòng `carts`, nên số đã đọc ở trên có thể cũ: chỉ ghi khi số trong DB lúc ghi vẫn nhỏ hơn.
-        await tx.cartItem.createMany({
-          data: missing.map(({ variationId, quantity }) => ({ cartId, variationId, quantity })),
-          skipDuplicates: true,
-        });
+        // Xong từng món mới sang món sau, theo thứ tự variationId như `addItems`, để hai lệnh không khoá chéo.
         for (const { variationId, quantity } of missing) {
+          await tx.cartItem.createMany({ data: [{ cartId, variationId, quantity }], skipDuplicates: true });
           await tx.cartItem.updateMany({ where: { cartId, variationId, quantity: { lt: quantity } }, data: { quantity } });
         }
         await this.analytics.recordMany(

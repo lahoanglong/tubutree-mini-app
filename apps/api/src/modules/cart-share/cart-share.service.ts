@@ -27,6 +27,11 @@ import { SystemConfigService } from '../system-config/system-config.service';
 /** Số link mới mỗi ngày giờ Việt Nam. IP rộng hơn máy vì nhiều thuê bao di động chung một IP; deviceId do máy khách tự khai nên IP là lớp chặn thật. */
 export const CART_SHARE_DEVICE_DAILY_CAP = 20;
 export const CART_SHARE_IP_DAILY_CAP = 100;
+/**
+ * Lượt mở mã sai mỗi phút mỗi IP. Rộng hơn link ngắn vì link hết hạn đã dọn cũng thành mã sai, mà cả nhóm Zalo có thể mở dồn sau chung IP nhà mạng;
+ * mã 10 ký tự nên mức này vẫn không dò được.
+ */
+export const CART_SHARE_MISS_CAP = 200;
 export const CART_SHARE_LIMIT = 'CART_SHARE_LIMIT';
 const LIMIT_MESSAGE = 'Hôm nay bạn đã tạo nhiều link giỏ hàng. Bạn thử lại vào ngày mai nhé.';
 const GONE_MESSAGE = 'Link giỏ hàng này đã hết hạn hoặc không đúng.';
@@ -95,7 +100,7 @@ function toLine(v: LineVariation, quantity: number): CartShareLineDTO {
  */
 @Injectable()
 export class CartShareService {
-  private readonly misses = new MissLimiter();
+  private readonly misses = new MissLimiter(CART_SHARE_MISS_CAP);
 
   constructor(
     private readonly prisma: PrismaService,

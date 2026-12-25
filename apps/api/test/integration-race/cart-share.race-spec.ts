@@ -3,6 +3,7 @@ import {
   CART_SHARE_DEVICE_DAILY_CAP,
   CART_SHARE_IP_DAILY_CAP,
   CART_SHARE_LIMIT,
+  CART_SHARE_MISS_CAP,
   CartShareService,
 } from '../../src/modules/cart-share/cart-share.service';
 import { CartService } from '../../src/modules/cart/cart.service';
@@ -172,7 +173,7 @@ describe('cart share (real Postgres)', () => {
   it('dò mã sai quá trần thì bị chặn kể cả mã đúng; khách khác không bị ảnh hưởng', async () => {
     const v = await variation(5);
     const { code } = await svc.create(meta(), [{ variationId: v.id, quantity: 1 }]);
-    for (let i = 0; i < 20; i++) expect(await svc.view(`ABCDEFGH${22 + i}`.replace(/[01]/g, '9'), 'ke-do')).toBeNull();
+    for (let i = 0; i < CART_SHARE_MISS_CAP; i++) expect(await svc.view(`ABCDEFGH${22 + (i % 70)}`.replace(/[01]/g, '9'), 'ke-do')).toBeNull();
     await expect(svc.view(code, 'ke-do')).rejects.toMatchObject({ status: 429 });
     expect(await svc.view(code, 'khach')).not.toBeNull();
   });
@@ -231,6 +232,6 @@ describe('cart share (real Postgres)', () => {
   it('mở dồn link đã hết hạn không bị tính là dò mã', async () => {
     const v = await variation(5);
     const old = await svc.create(meta(), [{ variationId: v.id, quantity: 1 }], new Date(Date.now() - CART_SHARE_KEEP_DAYS * DAY - 1000));
-    for (let i = 0; i < 25; i++) expect(await svc.view(old.code, 'nhom-zalo')).toBeNull();
+    for (let i = 0; i < CART_SHARE_MISS_CAP + 5; i++) expect(await svc.view(old.code, 'nhom-zalo')).toBeNull();
   });
 });
