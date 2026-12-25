@@ -130,7 +130,7 @@ describe('PurchasedRail', () => {
     expect(cta.disabled).toBe(false);
     click(cta);
     await flush(8);
-    expect(mocks.post).toHaveBeenCalledWith('/cart/items', { variationId: 'v1', quantity: 1, addSource: 'repurchase' }, undefined);
+    expect(mocks.post).toHaveBeenCalledWith('/cart/items', { variationId: 'v1', quantity: 1, addSource: 'repurchase' }, { headers: { 'Idempotency-Key': expect.any(String) } });
     expect(mocks.push).toHaveBeenCalledWith('/gio-hang');
   });
 
@@ -468,7 +468,7 @@ describe('PurchasedRail — Trang chủ (Q6)', () => {
     expect(mocks.push.mock.calls[0]![0]).toContain('v1');
     click(c.querySelector('[data-testid="quick-reorder-add"]') as HTMLElement);
     await flush(6);
-    expect(mocks.post).toHaveBeenCalledWith('/cart/items', { variationId: 'v1', quantity: 1, addSource: 'repurchase' }, undefined);
+    expect(mocks.post).toHaveBeenCalledWith('/cart/items', { variationId: 'v1', quantity: 1, addSource: 'repurchase' }, { headers: { 'Idempotency-Key': expect.any(String) } });
     expect(c.textContent).toContain('Đã thêm vào giỏ!');
   });
 

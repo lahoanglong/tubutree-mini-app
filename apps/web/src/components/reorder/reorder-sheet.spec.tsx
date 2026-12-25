@@ -221,7 +221,7 @@ describe('ReorderSheet', () => {
     });
     await flush(4);
     expect(mocks.post).toHaveBeenCalledTimes(1);
-    expect(mocks.post).toHaveBeenCalledWith('/cart/items', { variationId: 'v-a', quantity: 1, addSource: 'repurchase' }, undefined);
+    expect(mocks.post).toHaveBeenCalledWith('/cart/items', { variationId: 'v-a', quantity: 1, addSource: 'repurchase' }, { headers: { 'Idempotency-Key': expect.any(String) } });
   });
 
   it('đổi target khi đang mở: lựa chọn của target mới có ngay, không lấy của target cũ', async () => {
@@ -249,7 +249,7 @@ describe('ReorderSheet', () => {
       cta().click();
     });
     await flush(4);
-    expect(mocks.post).toHaveBeenCalledWith('/cart/items', { variationId: 'v-a', quantity: 1, addSource: 'reorder_notification' }, undefined);
+    expect(mocks.post).toHaveBeenCalledWith('/cart/items', { variationId: 'v-a', quantity: 1, addSource: 'reorder_notification' }, { headers: { 'Idempotency-Key': expect.any(String) } });
   });
 
   it('mọi điều khiển có tên truy cập', () => {

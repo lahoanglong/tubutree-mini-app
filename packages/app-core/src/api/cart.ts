@@ -6,6 +6,7 @@ import type {
 } from '@tubutree/shared-types';
 import type { HttpClient, RequestOptions } from '../http';
 import type { RemovedCoupon } from '../coupon-min-order';
+import { withCartAddKey } from './cart-add-key';
 
 export type { CartComboGroup };
 
@@ -135,10 +136,12 @@ export const addToCart = (
   addSource?: AddToCartSource,
   storefrontSlug?: string | null,
 ) =>
-  http.post<CartSummary>(
-    '/cart/items',
-    { variationId, quantity, ...(addSource ? { addSource } : {}) },
-    cartOpts(storefrontSlug),
+  withCartAddKey([{ variationId, quantity }], (headers) =>
+    http.post<CartSummary>(
+      '/cart/items',
+      { variationId, quantity, ...(addSource ? { addSource } : {}) },
+      { ...cartOpts(storefrontSlug), headers },
+    ),
   );
 /** Mã lỗi API trả khi một món làm cả lô hỏng (hết hàng, ngừng bán): thân lỗi có `reason: 'UNAVAILABLE' | 'STOCK'` và `variationId`; giỏ không đổi. */
 export { CART_BATCH_REJECTED } from '@tubutree/shared-types';
@@ -148,7 +151,10 @@ export const addCartItemsBatch = (
   items: { variationId: string; quantity: number }[],
   addSource: AddToCartSource,
   storefrontSlug?: string | null,
-) => http.post<CartSummary>('/cart/items/batch', { items, addSource }, cartOpts(storefrontSlug));
+) =>
+  withCartAddKey(items, (headers) =>
+    http.post<CartSummary>('/cart/items/batch', { items, addSource }, { ...cartOpts(storefrontSlug), headers }),
+  );
 export const updateCartItem = (
   http: HttpClient,
   id: string,

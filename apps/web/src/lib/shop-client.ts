@@ -19,6 +19,7 @@ import type {
 } from '@tubutree/shared-types';
 
 import { syncServerClock } from '@tubutree/app-core/server-clock';
+import { withCartAddKey } from '@tubutree/app-core/api/cart-add-key';
 import { fetchActiveFlashSales } from '@tubutree/app-core/api/flash-sale';
 import { fetchFlashAllowance } from '@tubutree/app-core/api/flash-allowance';
 import type { OrderView } from '@tubutree/app-core/api/orders';
@@ -320,7 +321,9 @@ export const getCartSelection = (itemIds: string[]) => {
   return apiFetch<CartSummary>(`${base}${base.includes('?') ? '&' : '?'}itemIds=${encodeURIComponent(itemIds.join(','))}`);
 };
 export const addToCart = (variationId: string, quantity: number) =>
-  apiFetch<CartSummary>(cartPath('/cart/items'), { method: 'POST', body: { variationId, quantity } });
+  withCartAddKey([{ variationId, quantity }], (headers) =>
+    apiFetch<CartSummary>(cartPath('/cart/items'), { method: 'POST', body: { variationId, quantity }, headers }),
+  );
 export const updateCartItem = (id: string, quantity: number) =>
   apiFetch<CartSummary>(cartPath(`/cart/items/${id}`), { method: 'PATCH', body: { quantity } });
 export const removeCartItem = (id: string) =>

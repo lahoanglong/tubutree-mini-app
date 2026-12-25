@@ -20,6 +20,7 @@ describe('addAllToCart ("Thêm cả combo")', () => {
     expect(apiFetch).toHaveBeenCalledWith('/cart/items/batch', {
       method: 'POST',
       body: { items: [{ variationId: 'v1', quantity: 1 }, { variationId: 'v2', quantity: 1 }], addSource: 'ctv_sheet' },
+      headers: { 'Idempotency-Key': expect.any(String) },
     });
   });
 

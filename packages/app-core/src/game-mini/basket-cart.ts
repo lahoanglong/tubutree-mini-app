@@ -1,5 +1,6 @@
 import { CART_BATCH_REJECTED, type MiniProductCard } from '@tubutree/shared-types';
 import { fetchProductsBySlugs, type ProductCard } from '../api/catalog';
+import { withCartAddKey } from '../api/cart-add-key';
 import { errorCode } from '../api/error-status';
 import type { HttpClient } from '../http';
 import { gameCopy } from './copy';
@@ -92,8 +93,12 @@ export interface BasketCartResult {
   unsent: string[];
 }
 
-const postBatch = (http: HttpClient, lines: readonly BasketCartLine[], storefrontSlug: string | null | undefined) =>
-  http.post<unknown>('/cart/items/batch', { items: lines.map((l) => ({ variationId: l.variationId, quantity: 1 })) }, storefrontSlug ? { query: { storefrontSlug } } : undefined);
+const postBatch = (http: HttpClient, lines: readonly BasketCartLine[], storefrontSlug: string | null | undefined) => {
+  const items = lines.map((l) => ({ variationId: l.variationId, quantity: 1 }));
+  return withCartAddKey(items, (headers) =>
+    http.post<unknown>('/cart/items/batch', { items }, { ...(storefrontSlug ? { query: { storefrontSlug } } : {}), headers }),
+  );
+};
 
 export const isBatchRejected = (err: unknown) => errorCode(err) === CART_BATCH_REJECTED;
 

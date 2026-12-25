@@ -52,7 +52,7 @@ describe('QuickReorderBlock (web)', () => {
     click(adds(c)[1]!);
     await flush(6);
     expect(mocks.post).toHaveBeenCalledTimes(1);
-    expect(mocks.post).toHaveBeenCalledWith('/cart/items', { variationId: 'v2', quantity: 1, addSource: 'repurchase' }, undefined);
+    expect(mocks.post).toHaveBeenCalledWith('/cart/items', { variationId: 'v2', quantity: 1, addSource: 'repurchase' }, { headers: { 'Idempotency-Key': expect.any(String) } });
     expect(announced(c)).toContain('Đã thêm vào giỏ!');
   });
 

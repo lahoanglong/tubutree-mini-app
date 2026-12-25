@@ -59,10 +59,22 @@ describe('shop-api — buy-flow 4a', () => {
 
   it('addToCart chỉ gửi addSource khi có', async () => {
     post.mockResolvedValue({ data: CART });
+    const keyed = { headers: { 'Idempotency-Key': expect.any(String) } };
     await addToCart('v1', 1);
-    expect(post).toHaveBeenLastCalledWith('/cart/items', { variationId: 'v1', quantity: 1 }, {});
+    expect(post).toHaveBeenLastCalledWith('/cart/items', { variationId: 'v1', quantity: 1 }, keyed);
     await addToCart('v1', 2, 'repurchase');
-    expect(post).toHaveBeenLastCalledWith('/cart/items', { variationId: 'v1', quantity: 2, addSource: 'repurchase' }, {});
+    expect(post).toHaveBeenLastCalledWith('/cart/items', { variationId: 'v1', quantity: 2, addSource: 'repurchase' }, keyed);
+  });
+
+  it('addToCart hết giờ chờ rồi bấm lại: cùng Idempotency-Key; lần bấm sau khi xong là khoá mới', async () => {
+    post.mockReset();
+    post.mockRejectedValueOnce(Object.assign(new Error('timeout'), { code: 'ECONNABORTED' })).mockResolvedValue({ data: { items: [{ variationId: 'v9' }] } });
+    await expect(addToCart('v9', 1)).rejects.toThrow('timeout');
+    await addToCart('v9', 1);
+    await addToCart('v9', 1);
+    const [a, b, c] = post.mock.calls.map((call) => call[2].headers['Idempotency-Key']);
+    expect(b).toBe(a);
+    expect(c).not.toBe(a);
   });
 
   describe('fetchHasAnyOrder (quà khách mới của tài khoản khách)', () => {

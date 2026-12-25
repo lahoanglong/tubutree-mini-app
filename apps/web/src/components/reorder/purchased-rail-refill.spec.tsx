@@ -94,7 +94,7 @@ describe('web: dải "Mua lại món quen", chai khách đã có thành gói Ref
     expect(mocks.track).toHaveBeenCalledWith('refill_swap_shown', { surface: 'reorder' });
     click(card.querySelector('[data-testid="quick-reorder-add"]'));
     await flush(6);
-    expect(mocks.post).toHaveBeenCalledWith('/cart/items', { variationId: 'v-r', quantity: 1, addSource: 'repurchase' }, undefined);
+    expect(mocks.post).toHaveBeenCalledWith('/cart/items', { variationId: 'v-r', quantity: 1, addSource: 'repurchase' }, { headers: { 'Idempotency-Key': expect.any(String) } });
     expect(mocks.track).toHaveBeenCalledWith('refill_swap_applied', { surface: 'reorder' });
   });
 

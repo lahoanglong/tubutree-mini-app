@@ -141,7 +141,7 @@ describe('MiniRoundShell (web): Giỏ Đúng Việc sau khi đăng nhập', () =
     expect(q('mini-basket-pending')?.textContent).toContain('Nước rửa chén');
     expect(window.sessionStorage.getItem(BASKET_PENDING_KEY)).toBeNull();
     click(buttonByText(gameCopy('basket.add')));
-    await waitFor(() => expect(mocks.post).toHaveBeenCalledWith('/cart/items/batch', expect.anything(), undefined));
+    await waitFor(() => expect(mocks.post).toHaveBeenCalledWith('/cart/items/batch', expect.anything(), { headers: { 'Idempotency-Key': expect.any(String) } }));
   });
 
   it('không có bộ chờ (hay bộ quá hạn) thì không có khối này', async () => {

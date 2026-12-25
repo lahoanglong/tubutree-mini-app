@@ -47,13 +47,15 @@ describe('CartController — không lộ ID chủ gian hàng (R2-MERCHANT-14)', 
     const ctl = new CartController(svc as unknown as CartService, NO_GIFTS);
     const q = { storefrontSlug: 'shop-a' };
     await ctl.get('u1', q);
-    await ctl.addItem('u1', { variationId: 'v1', quantity: 1 } as never, q);
+    await ctl.addItem('u1', { variationId: 'v1', quantity: 1 } as never, q, ' cart-key-1 ');
+    await expect(ctl.addItem('u1', { variationId: 'v1', quantity: 1 } as never, q, 'ngắn')).rejects.toThrow('không hợp lệ');
     await ctl.updateItem('u1', 'i1', { quantity: 2 } as never, q);
     await ctl.removeItem('u1', 'i1', q);
     await ctl.applyCoupon('u1', { code: 'X' } as never, q);
     await ctl.removeCoupon('u1', q);
     expect(svc.getCart).toHaveBeenCalledWith('u1', 'shop-a');
-    expect(svc.addItem).toHaveBeenCalledWith('u1', { variationId: 'v1', quantity: 1 }, 'shop-a');
+    expect(svc.addItem).toHaveBeenCalledTimes(1);
+    expect(svc.addItem).toHaveBeenCalledWith('u1', { variationId: 'v1', quantity: 1 }, 'shop-a', 'cart-key-1');
     expect(svc.updateItem).toHaveBeenCalledWith('u1', 'i1', 2, 'shop-a');
     expect(svc.removeItem).toHaveBeenCalledWith('u1', 'i1', 'shop-a');
     expect(svc.applyCoupon).toHaveBeenCalledWith('u1', 'X', 'shop-a', false);
@@ -85,8 +87,8 @@ describe('CartController — POST /cart/items/batch', () => {
     const svc = { addItemsBatch: jest.fn().mockResolvedValue(cart) };
     const ctl = new CartController(svc as unknown as CartService, NO_GIFTS);
     const items = [{ variationId: 'v1', quantity: 1 }, { variationId: 'v2', quantity: 2 }];
-    const res = await ctl.addItemsBatch('u1', { items, addSource: 'ctv_sheet' } as never, { storefrontSlug: 'shop-a' });
-    expect(svc.addItemsBatch).toHaveBeenCalledWith('u1', items, 'ctv_sheet', 'shop-a');
+    const res = await ctl.addItemsBatch('u1', { items, addSource: 'ctv_sheet' } as never, { storefrontSlug: 'shop-a' }, 'cart-key-2');
+    expect(svc.addItemsBatch).toHaveBeenCalledWith('u1', items, 'ctv_sheet', 'shop-a', 'cart-key-2');
     expect(JSON.stringify(res)).not.toContain('u_ma');
     expect(res.items[0]!.fulfiller).toEqual({ kind: 'MERCHANT', storefrontId: 'sf-a', name: 'Shop A' });
   });
