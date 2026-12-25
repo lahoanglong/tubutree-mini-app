@@ -9,10 +9,34 @@ export interface RestockGuestResult {
   ok: true;
 }
 
-/** Một người chờ trong danh sách của kho: số đã che, không có mã khách. */
+/** Một người chờ trong danh sách của kho: số đã che. `id` là mã dòng, dùng để xem số và đánh dấu đã báo. */
 export interface RestockGuestWaiter {
+  id: string;
   phoneMasked: string;
   createdAt: string;
+}
+
+/** Số đầy đủ của một dòng, chỉ trả khi nhân viên bấm "Xem số" (mỗi lần bấm ghi một dòng nhật ký). */
+export interface RestockGuestPhone {
+  phone: string;
+}
+
+/** `me`: người bấm là người đã đánh dấu. `other`: đồng nghiệp đánh dấu trước nên người bấm không hoàn tác được. */
+export interface RestockGuestContactResult {
+  contactedBy: 'me' | 'other';
+}
+
+/** Một biến thể đang có hàng mà còn khách để lại số chưa được báo. */
+export interface RestockGuestReadyRow {
+  variationId: string;
+  productName: string;
+  variationName: string;
+  sku: string;
+  count: number;
+}
+
+export interface RestockGuestReady {
+  rows: RestockGuestReadyRow[];
 }
 
 export interface RestockGuestWaitersPage {

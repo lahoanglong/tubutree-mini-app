@@ -228,6 +228,8 @@ export const IMAGE_COMPATIBLE_MIGRATIONS: readonly string[] = [
   // Chỉ dữ liệu: nâng một dòng system_configs `checkout.guest_daily_ip_cap` từ 5 lên 20 (khi còn đúng 5) và ghi một dòng system_config_history;
   // không đổi cấu trúc, image cũ đọc cùng khoá từ DB nên cũng theo trần 20.
   '20261225090000_guest_network_cap_20',
+  // Chỉ thêm hai cột NULL (contactedAt, contactedById) vào restock_guest_alerts, lock_timeout 5s: image cũ không đọc, không ghi hai cột này.
+  '20261224100000_restock_guest_contacted',
 ];
 
 /**

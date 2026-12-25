@@ -1,4 +1,4 @@
-import type { RestockGuestWaitersPage } from '@tubutree/shared-types';
+import type { RestockGuestContactResult, RestockGuestPhone, RestockGuestReady, RestockGuestWaitersPage } from '@tubutree/shared-types';
 import { apiDownload, apiFetch } from '@/lib/client-api';
 
 /** `/admin/doi-soat-kho?tab=nhap-hang` mở thẳng "Kế hoạch nhập hàng" (lối vào riêng ở menu quản trị); không có thì là bàn đối soát. */
@@ -69,6 +69,16 @@ export const getRestockPlan = (days: number, q: string, supplier: string | null)
 /** `GET /admin/restock-planner/guest-waiters`: khách chưa đăng nhập để lại số chờ một biến thể, số đã che ở máy chủ. */
 export const getGuestWaiters = (variationId: string, cursor: string | null) =>
   apiFetch<RestockGuestWaitersPage>(`/admin/restock-planner/guest-waiters?${new URLSearchParams({ variationId, ...(cursor ? { cursor } : {}) })}`);
+
+/** Biến thể đang có hàng mà còn khách để lại số chưa được báo; rỗng khi cờ catalog.restock_guest_enabled tắt. */
+export const getGuestReady = () => apiFetch<RestockGuestReady>('/admin/restock-planner/guest-ready');
+
+const guestRow = (id: string) => `/admin/restock-planner/guest-waiters/${encodeURIComponent(id)}`;
+
+/** Số đầy đủ của một dòng. Mỗi lần gọi là một dòng nhật ký, nên chỉ gọi khi nhân viên bấm. */
+export const revealGuestPhone = (id: string) => apiFetch<RestockGuestPhone>(`${guestRow(id)}/phone`, { method: 'POST' });
+export const markGuestContacted = (id: string) => apiFetch<RestockGuestContactResult>(`${guestRow(id)}/contacted`, { method: 'POST' });
+export const undoGuestContacted = (id: string) => apiFetch<{ ok: true }>(`${guestRow(id)}/contacted`, { method: 'DELETE' });
 
 /** `GET /admin/restock-planner/export`: CSV (BOM UTF-8) "Đơn đặt hàng nhà cung cấp", MỌI dòng cần nhập khớp bộ lọc, xếp theo nhà cung cấp. */
 export const downloadRestockPoCsv = (days: number, q: string, supplier: string | null) =>

@@ -610,7 +610,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     label: 'Khách chưa đăng nhập để lại số ở món hết hàng',
     description: 'Trên web, khách chưa đăng nhập bấm "Báo tôi khi có hàng" thì để lại số điện thoại thay vì phải đăng nhập, và thấy tối đa 3 món tương tự còn hàng. Chỉ có tác dụng khi nút "Báo tôi khi có hàng" đang bật. Xem số người chờ ở Kế hoạch nhập hàng.',
     fallback: false,
-    onWarning: 'Hệ thống CHƯA gửi tin nào tới số khách để lại. Chỉ bật khi đã chốt kênh gửi, vì khách được hứa một tin khi có hàng.',
+    onWarning: 'Hệ thống KHÔNG tự gửi tin tới số khách để lại. Khi hàng về, kho phải gọi hoặc nhắn tay theo khối "Hàng đã về, gọi báo khách" ở Kế hoạch nhập hàng, vì khách được hứa một tin khi có hàng.',
     offWarning: 'Khách chưa đăng nhập lại phải đăng nhập mới chờ được hàng. Số đã lưu không chuyển sang tài khoản nữa và tự xoá khi đủ 90 ngày.',
   },
   {

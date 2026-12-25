@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import { AlertTriangle, ChevronRight, CircleCheck } from 'lucide-react';
@@ -149,7 +149,7 @@ function HealthNotice({ onOpen }: { onOpen: () => void }) {
 }
 
 /** Trang chủ quản trị "Hôm nay": số bán hàng trong ngày và thẻ điều phối (chỉ ADMIN), rồi các việc đang chờ; hàng đợi rỗng gom một dòng. */
-export function OpsInboxTab({ onOpen: openTab, onOpenStat, onOpenHealth, onOpenQuick, isAdmin = false }: { onOpen: (key: TabInboxKey) => void; onOpenStat?: (stat: TodayStatKey) => void; onOpenHealth?: () => void; onOpenQuick?: (target: QuickEntryTarget) => void; isAdmin?: boolean }) {
+export function OpsInboxTab({ onOpen: openTab, onOpenStat, onOpenHealth, onOpenQuick, isAdmin = false, callList }: { onOpen: (key: TabInboxKey) => void; onOpenStat?: (stat: TodayStatKey) => void; onOpenHealth?: () => void; onOpenQuick?: (target: QuickEntryTarget) => void; isAdmin?: boolean; callList?: ReactNode }) {
   const onOpen = (key: TabInboxKey) => {
     seedPayoutFilter(PAYOUT_FILTER[key] ?? null);
     seedDealerClaimFilter(CLAIM_FILTER[key] ?? null);
@@ -159,10 +159,14 @@ export function OpsInboxTab({ onOpen: openTab, onOpenStat, onOpenHealth, onOpenQ
   const q = useOpsInbox();
   // Lối vào cài đặt không phụ thuộc hộp việc: hộp việc lỗi hay đang tải thì chủ vẫn thấy.
   const quick = isAdmin && onOpenQuick ? <QuickEntryCard onOpen={onOpenQuick} /> : null;
-  if (q.isLoading) return <InboxSkeleton isAdmin={isAdmin} quick={quick} />;
+  // Hộp việc tự làm mới mỗi phút; dựng lại khối này thì mất nút Hoàn tác của dòng vừa báo. Vì vậy nó giữ cùng `key` ở nhánh lỗi lẫn nhánh thường, và
+  // đã lỗi một lần thì lượt tải lại ở nguyên nhánh lỗi, không về khung chờ (chưa có dữ liệu thì `isLoading` bật lại ở mỗi lượt).
+  const calls = callList ? <Fragment key="call-list">{callList}</Fragment> : null;
+  if (q.isLoading && q.errorUpdateCount === 0) return <InboxSkeleton isAdmin={isAdmin} quick={quick} />;
   if (q.isError || !q.data) return (
     <div className="space-y-4">
       {quick}
+      {calls}
       <LoadError onRetry={() => void q.refetch()} retrying={q.isFetching}>Không tải được danh sách việc cần xử lý.</LoadError>
     </div>
   );
@@ -182,6 +186,7 @@ export function OpsInboxTab({ onOpen: openTab, onOpenStat, onOpenHealth, onOpenQ
       {isAdmin && <TodayStats onOpenStat={onOpenStat} />}
       {isAdmin && <CommandCenterCard />}
       {isAdmin && <CampaignOpsCard />}
+      {calls}
       <h3 className="text-sm font-semibold text-stone-900">Việc đang chờ{open.length > 0 ? ` (${open.length})` : ''}</h3>
       {open.length === 0 && (
         <p className="flex items-center gap-2 rounded-card border border-success-fg bg-success-bg px-4 py-3 text-sm text-success-fg">

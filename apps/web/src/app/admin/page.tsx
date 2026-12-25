@@ -17,6 +17,7 @@ import {
   getPosCreditEnabled,
 } from '@/lib/admin-client';
 import { firstAttentionPart } from '@/lib/external-claims';
+import { GuestReady } from './doi-soat-kho/guest-waiters';
 import { OrdersMssBanner } from './orders-mss-banner';
 import { usePublicConfig } from '@/lib/use-public-config';
 import { TabErrorBoundary } from '@/components/admin/tab-error-boundary';
@@ -463,6 +464,8 @@ export default function AdminPage() {
   const active: Tab = allowed.has(tab) ? tab : firstAllowedTab(allowed);
   const canReviewReturns = isAdmin || (accessQ.data?.staffPermissions ?? []).includes('CSKH');
   const canReceiveReturns = isAdmin || (accessQ.data?.staffPermissions ?? []).includes('KHO');
+  // CSKH không vào được Kế hoạch nhập hàng, nơi ADMIN và KHO thấy khối này.
+  const callsWaitingGuests = !isAdmin && (accessQ.data?.staffPermissions ?? []).includes('CSKH');
   const returnsDefault: ReturnsFilter = canReceiveReturns && !canReviewReturns ? 'TO_RECEIVE' : 'REQUESTED';
 
   return (
@@ -494,7 +497,7 @@ export default function AdminPage() {
         />
         <div className="mt-4 min-w-0 flex-1 lg:mt-0">
           <TabErrorBoundary key={active} tabLabel={TABS.find((t) => t.k === active)?.label ?? ''} onGoHome={!allowed.has('inbox') || active === 'inbox' ? undefined : () => setTab('inbox')}>
-          {active === 'inbox' && <OpsInboxTab onOpen={openInbox} onOpenStat={openStat} onOpenHealth={() => setTab('opsHealth')} onOpenQuick={openQuick} isAdmin={isAdmin} />}
+          {active === 'inbox' && <OpsInboxTab onOpen={openInbox} onOpenStat={openStat} onOpenHealth={() => setTab('opsHealth')} onOpenQuick={openQuick} isAdmin={isAdmin} callList={callsWaitingGuests ? <GuestReady /> : undefined} />}
           {active === 'dashboard' && <DashboardTab onSelectTab={setTab} onOpenRecyclingQueue={openRecyclingQueue} onOpenPancakeQueue={openPancakeQueue} onOpenOrder={openOrderByCode} />}
           {active === 'dealers' && <DealersTab />}
           {active === 'b2bInquiries' && <B2bInquiriesTab />}
