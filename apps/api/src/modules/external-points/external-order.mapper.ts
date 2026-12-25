@@ -348,7 +348,8 @@ export function payloadForStorage(data: Data): Data {
   }
   if (data['invoice_info_list'] !== undefined) out['invoice_info_list'] = asArray(data['invoice_info_list']).map((i) => pick(asRecord(i), ['order_sn']));
   if (data['status_history'] !== undefined) out['status_history'] = asArray(data['status_history']).map((h) => pick(asRecord(h), ['status', 'updated_at']));
-  const recipient = recipientFingerprint(data);
+  // Payload webhook lưu đã bỏ tên và chỉ còn dấu vân tay: lần cắt thứ hai (nạp vào external_orders) phải giữ lại dấu đó.
+  const recipient = recipientFingerprint(data) ?? asRecord(data[RECIPIENT_PAYLOAD_KEY]);
   if (recipient) out[RECIPIENT_PAYLOAD_KEY] = recipient;
   return out;
 }

@@ -249,6 +249,7 @@ const APPROVED_LOADED_KEYS = [
     'pancake.staff_map',
     'pancake.staff_note_enabled',
     'pancake.total_mismatch_check',
+    'pancake.webhook_reopened_at',
     'pricing.member_price_allowlist',
   'pricing.member_price_enabled',
     'pricing.member_price_label',

@@ -67,6 +67,8 @@ import { GOMDON_ALERT_KIND, GomdonAlertService, resolveGomdonAlertKinds } from '
 import { gomdonOwnsShipping } from '../integrations/gomdon/gomdon-status';
 import { COD_SWITCH_REVERTED_NOTE, beforeHandover, codCollectAfterRevertMessage, lockCodCollect, switchedFromTransfer } from './cod-switch';
 import { announceBankRefund, announceDeletedAccountRefund, receivedRefundNote, recordedPancakeUnderpayment, refundReportedUnderpayment } from './refund-queue';
+import { SystemConfigService } from '../system-config/system-config.service';
+import { customerNoticesSilenced, isPastNoticeWindow, withLatePancakeSilence } from './late-pancake-silence';
 import { notifyMerchantOwner } from './merchant-order-notify';
 import { isPartnerAwaitingMoney, isPartnerPrepaid } from './partner-prepaid';
 import { sendReferralNotices } from '../wallet/referral-notify';
@@ -86,6 +88,27 @@ type StatusActor = 'ADMIN' | 'CUSTOMER' | 'MERCHANT' | 'PANCAKE' | 'SYSTEM';
 export type OrderStatusPatch = Partial<
   Pick<Order, 'shippingPartner' | 'shippingCode' | 'trackingLink' | 'shippedAt' | 'merchantAcceptedAt'>
 >;
+
+const REVERSAL_RESYNC_SELECT = {
+  id: true,
+  code: true,
+  userId: true,
+  status: true,
+  createdAt: true,
+  updatedAt: true,
+  reversalEffectsAt: true,
+  hasRecyclingPickup: true,
+  placedForCustomer: true,
+  pancakeCancelStatus: true,
+  fulfiller: true,
+  paymentMethod: true,
+  paymentHoldUntil: true,
+  paidAt: true,
+  fulfillerStorefront: { select: { ownerUserId: true } },
+} as const satisfies Prisma.OrderSelect;
+type ReversalResyncOrder = Prisma.OrderGetPayload<{ select: typeof REVERSAL_RESYNC_SELECT }>;
+
+type StatusFlip = { actorType: string; createdAt: Date };
 
 /** Người bấm nhận 400 ngay trên màn hình; chỉ webhook/cron (bị nuốt lỗi êm) mới cần để lại dấu. */
 function isHumanActor(actor: StatusActor | undefined): boolean {
@@ -201,6 +224,8 @@ export class OrderStatusService {
     @Optional() private readonly mssOrderEvents?: MssOrderEventRecorder,
     // Optional như trên: không truyền thì tin "Đã giao" như cũ, không kèm lời mời đánh giá.
     @Optional() private readonly deliveredReviewInvite?: DeliveredReviewInvite,
+    // Optional như trên: không truyền thì coi như chưa đặt mốc mở lại webhook Pancake.
+    @Optional() private readonly systemConfig?: SystemConfigService,
   ) {}
 
   /** true nếu transition hợp lệ — dùng để webhook/cron bỏ qua êm thay vì throw. */
@@ -373,6 +398,8 @@ export class OrderStatusService {
           status: targetStatus,
           // Mốc giao thật — hạn đổi/trả tính từ đây (không dùng updatedAt: ghi gì sau đó cũng đổi nó).
           ...(targetStatus === 'DELIVERED' ? { deliveredAt: new Date() } : {}),
+          // Cron mời đánh giá chạy sau 48 giờ, ngoài phạm vi im lặng: coi như đã mời để khách không nhận tin về đơn cũ.
+          ...(targetStatus === 'DELIVERED' && customerNoticesSilenced() ? { reviewInvitedAt: new Date() } : {}),
           ...(opts.patch ?? {}),
           // opts.note chỉ ghi vào order_status_history (dưới): Order.note là ghi chú khách tự viết lúc đặt và
           // hiện nguyên văn trên trang đơn của khách.
@@ -633,12 +660,27 @@ export class OrderStatusService {
   async resyncDeliveredEffects(orderIdOrCode: string): Promise<DeliveredEffectsResult> {
     const order = await this.prisma.order.findFirst({
       where: { OR: [{ id: orderIdOrCode }, { code: orderIdOrCode }] },
-      select: { id: true, code: true, userId: true, pointsEarned: true, status: true, deliveredEffectsAt: true },
+      select: { id: true, code: true, userId: true, pointsEarned: true, status: true, deliveredEffectsAt: true, createdAt: true },
     });
     if (!order) throw new NotFoundException('Không tìm thấy đơn hàng.');
     if (order.status !== 'DELIVERED') return { outcome: 'NOT_DELIVERED' };
     if (order.deliveredEffectsAt) return { outcome: 'ALREADY_DONE' };
-    return this.runDeliveredEffects(order);
+    const flip = isPastNoticeWindow(order.createdAt) ? await this.lastFlipInto(order.id, 'DELIVERED') : null;
+    return this.silencedIfLatePancake(order, flip, () => this.runDeliveredEffects(order));
+  }
+
+  /** Chạy lại việc sau commit theo đúng luật của lần lật: Pancake báo muộn cho đơn cũ thì lần chạy lại cũng không báo khách. */
+  private silencedIfLatePancake<T>(order: Pick<Order, 'userId' | 'createdAt'>, flip: StatusFlip | null, fn: () => Promise<T>): Promise<T> {
+    return flip?.actorType === 'PANCAKE' ? withLatePancakeSilence(this.systemConfig, order, fn, flip.createdAt) : fn();
+  }
+
+  /** Lần đơn chuyển vào trạng thái này gần nhất. Dòng ghi chú cùng trạng thái (fromStatus = toStatus: dấu PANCAKE, "Đã xử lý" của admin…) không tính. */
+  private lastFlipInto(orderId: string, status: OrderStatus): Promise<StatusFlip | null> {
+    return this.prisma.orderStatusHistory.findFirst({
+      where: { orderId, toStatus: status, fromStatus: { not: status } },
+      orderBy: { createdAt: 'desc' },
+      select: { actorType: true, createdAt: true },
+    });
   }
 
   /**
@@ -651,33 +693,17 @@ export class OrderStatusService {
   async resyncReversalEffects(orderIdOrCode: string): Promise<ReversalEffectsResult> {
     const order = await this.prisma.order.findFirst({
       where: { OR: [{ id: orderIdOrCode }, { code: orderIdOrCode }] },
-      select: {
-        id: true,
-        code: true,
-        userId: true,
-        status: true,
-        updatedAt: true,
-        reversalEffectsAt: true,
-        hasRecyclingPickup: true,
-        placedForCustomer: true,
-        pancakeCancelStatus: true,
-        fulfiller: true,
-        paymentMethod: true,
-        paymentHoldUntil: true,
-        paidAt: true,
-        fulfillerStorefront: { select: { ownerUserId: true } },
-      },
+      select: REVERSAL_RESYNC_SELECT,
     });
     if (!order) throw new NotFoundException('Không tìm thấy đơn hàng.');
     if (order.status !== 'CANCELLED' && order.status !== 'RETURNED') return { outcome: 'NOT_CLOSED' };
     if (order.reversalEffectsAt) return { outcome: 'ALREADY_DONE' };
 
-    const closure = await this.prisma.orderStatusHistory.findFirst({
-      // Dòng ghi chú cùng trạng thái (fromStatus = toStatus: dấu PANCAKE, "Đã xử lý" của admin…) không phải lần đóng đơn.
-      where: { orderId: order.id, toStatus: order.status, fromStatus: { not: order.status } },
-      orderBy: { createdAt: 'desc' },
-      select: { actorType: true, createdAt: true },
-    });
+    const closure = await this.lastFlipInto(order.id, order.status);
+    return this.silencedIfLatePancake(order, closure, () => this.rerunReversalEffects(order, closure));
+  }
+
+  private async rerunReversalEffects(order: ReversalResyncOrder, closure: StatusFlip | null): Promise<ReversalEffectsResult> {
     const actor = (closure?.actorType ?? 'SYSTEM') as StatusActor;
     const cancelled = order.status === 'CANCELLED';
 
@@ -1169,7 +1195,8 @@ export class OrderStatusService {
     if (action.status === order.status) return true;
     if (this.heldByGomdon(order, pancakeStatus)) return false;
     try {
-      await this.setStatus(order.id, action.status, { actorType: 'PANCAKE', note: 'Đồng bộ trạng thái Pancake khi yêu cầu huỷ' });
+      const next = action.status;
+      await withLatePancakeSilence(this.systemConfig, order,() => this.setStatus(order.id, next, { actorType: 'PANCAKE', note: 'Đồng bộ trạng thái Pancake khi yêu cầu huỷ' }));
       return true;
     } catch (err) {
       this.logger.warn(`Không đồng bộ được trạng thái Pancake ${pancakeStatus} cho đơn ${order.code}: ${safeErrorText(err)}`);

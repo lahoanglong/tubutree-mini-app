@@ -9,6 +9,7 @@ import { billMoneyConsistent, buildMssEventBody, greetingName, MssEventBodyError
 import { MSS_ORDER_LINK_ORIGIN, orderDetailUrl } from './mss-order-link';
 import { MSS_FIRST_JOB_DELAY_MS, MssOrderEventDispatcher } from './mss-order-event.dispatch';
 import { orderPhoneEditHistoryWhere } from '../../orders/order-customer-edit';
+import { customerNoticesSilenced } from '../../orders/late-pancake-silence';
 import {
   buyerPhoneOf,
   inRollout,
@@ -224,6 +225,7 @@ export class MssOrderEventRecorder implements OnModuleInit {
 
   /** `paymentStatus` vừa lật sang PAID trong `tx` (ZaloPay, admin xác nhận chuyển khoản, đại lý). */
   async onPaid(tx: Prisma.TransactionClient, orderId: string): Promise<void> {
+    if (customerNoticesSilenced()) return;
     if (!(await this.readyGate()).open) return;
     await this.record(tx, orderId, 'order.payment_confirmed');
   }
@@ -238,6 +240,7 @@ export class MssOrderEventRecorder implements OnModuleInit {
     to: string,
     ctx: { from: string; actorType?: string | null; paidBefore?: boolean },
   ): Promise<void> {
+    if (customerNoticesSilenced()) return;
     if (!(await this.readyGate()).open) return;
     if (to === 'SHIPPING') await this.record(tx, orderId, 'order.shipping');
     else if (to === 'DELIVERED') await this.record(tx, orderId, 'order.delivered');

@@ -12,6 +12,8 @@ interface Opts {
   config?: Record<string, unknown>;
   updateCount?: number;
   createCount?: number;
+  /** PANCAKE_SHOP_ID; bỏ trống là chưa cấu hình. */
+  shopId?: string;
 }
 
 function setup(rawPayload: Record<string, unknown>, o: Opts = {}, eventType = 'orders') {
@@ -42,10 +44,49 @@ function setup(rawPayload: Record<string, unknown>, o: Opts = {}, eventType = 'o
     get: jest.fn((k: string, d: unknown) => Promise.resolve(o.config && k in o.config ? o.config[k] : d)),
   };
   const alerts = { alert: jest.fn().mockResolvedValue(undefined) };
-  const proc = new PancakeProcessor(prisma as never, {} as never, {} as never, alerts as never, config as never);
+  const env = { get: () => o.shopId ?? '' };
+  const proc = new PancakeProcessor(prisma as never, {} as never, {} as never, alerts as never, config as never, undefined, env as never);
   const finalStatus = () => (eventUpdate.mock.calls.at(-1)![0] as { data: Record<string, unknown> }).data;
   return { proc, prisma, externalOrder, alerts, finalStatus, run: () => proc.process({ data: { eventId: 'e1' } } as never) };
 }
+
+describe('PancakeProcessor — chỉ nhận sự kiện của đúng shop', () => {
+  const order = { id: 5, status: 3, note: 'Order code: TB7K4M' };
+
+  it.each(['orders', 'order.cancelled', 'variation.stock_changed'])('%s của shop khác: FAILED để báo động và chạy lại được khi cấu hình sai, không tra đơn, không ghi gì', async (eventType) => {
+    const t = setup({ ...order, shop_id: 99 }, { shopId: '77' }, eventType);
+    await t.run();
+    expect(t.finalStatus()).toMatchObject({ status: 'FAILED', error: expect.stringContaining('shop') });
+    expect(t.prisma.order.findFirst).not.toHaveBeenCalled();
+    expect(t.externalOrder.createMany).not.toHaveBeenCalled();
+  });
+
+  it.each([77, '77', ' 77 '])('shop_id %p khớp cấu hình: xử lý như thường, không ghi chú', async (shop) => {
+    const t = setup({ ...fixture('synthetic-shopee.json'), shop_id: shop }, { shopId: '77' });
+    await t.run();
+    expect(t.finalStatus()).toMatchObject({ status: 'PROCESSED', error: null });
+  });
+
+  it('payload thiếu shop_id: vẫn xử lý, ghi lại trên sự kiện để đếm được', async () => {
+    const { shop_id: _shop, ...raw } = fixture('synthetic-shopee.json');
+    const t = setup(raw, { shopId: '77' });
+    await t.run();
+    expect(t.finalStatus()).toMatchObject({ status: 'PROCESSED', error: expect.stringContaining('shop_id') });
+    expect(t.externalOrder.createMany).toHaveBeenCalledTimes(1);
+  });
+
+  it('thiếu shop_id và chưa khớp đơn: vẫn UNMATCHED để cron ghép lại, kèm ghi chú', async () => {
+    const t = setup(order, { shopId: '77' }, 'order.shipping_updated');
+    await t.run();
+    expect(t.finalStatus()).toMatchObject({ status: 'UNMATCHED', error: expect.stringMatching(/Chưa khớp.*shop_id/) });
+  });
+
+  it('chưa cấu hình PANCAKE_SHOP_ID: không có gì để so, xử lý như cũ', async () => {
+    const t = setup({ ...fixture('synthetic-shopee.json'), shop_id: 99 });
+    await t.run();
+    expect(t.finalStatus()).toMatchObject({ status: 'PROCESSED', error: null });
+  });
+});
 
 describe('PancakeProcessor — nạp đơn ngoài app', () => {
   it('đơn sàn không khớp đơn Tubu: lưu vào external_orders và sự kiện PROCESSED', async () => {
