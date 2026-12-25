@@ -395,6 +395,8 @@ export interface PublicConfig {
   freeshipBoosterEnabled?: boolean;
   /** Cờ `home.personal_feed_enabled`: cùng nghĩa với `PublicConfig.homePersonalFeedEnabled` ở app-core. Chỉ có khoá khi bật. */
   homePersonalFeedEnabled?: true;
+  /** Cờ `checkout.bank_transfer_paused`: cùng nghĩa với `PublicConfig.bankTransferPaused` ở app-core. Chỉ có khoá khi bật. */
+  bankTransferPaused?: true;
   eventWheelEnabled?: boolean;
   /** Cờ `event_wheel.entry_enabled`: cùng nghĩa với `PublicConfig.eventWheelEntryEnabled` ở app-core. Chỉ có khoá khi bật. */
   eventWheelEntryEnabled?: true;

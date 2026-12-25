@@ -657,6 +657,7 @@ describe('AffiliateService.placeOrderForCustomer (CTV lên đơn hộ — MONEY-
       storefront?: { slug: string } | null;
       shippingFee?: number;
       flash?: { resolveEffective: jest.Mock; consumeQuotas: jest.Mock };
+      config?: SystemConfigService;
     } = {},
   ) {
     const variations =
@@ -701,7 +702,7 @@ describe('AffiliateService.placeOrderForCustomer (CTV lên đơn hộ — MONEY-
     };
     const svc = new AffiliateService(
       prisma,
-      config,
+      opts.config ?? config,
       pricingLocal,
       pancakeOrderLocal,
       coins,
@@ -746,6 +747,32 @@ describe('AffiliateService.placeOrderForCustomer (CTV lên đơn hộ — MONEY-
     const bank = build(big);
     await bank.svc.placeOrderForCustomer('ctv', DTO({ paymentMethod: 'BANK_TRANSFER' }) as never);
     expect(bank.orderCreate).toHaveBeenCalledTimes(1);
+  });
+
+  describe('tạm dừng chuyển khoản (checkout.bank_transfer_paused)', () => {
+    const paused = { get: async (k: string, fb?: unknown) => (k === 'checkout.bank_transfer_paused' ? true : fb) } as unknown as SystemConfigService;
+
+    it('báo giá khoá chuyển khoản; gửi thẳng BANK_TRANSFER bị từ chối đúng câu đó, không giữ kho, không tạo đơn; COD vẫn đặt được', async () => {
+      const { svc, orderCreate, executeRaw } = build({ config: paused });
+      const q = await svc.quoteOrderForCustomer('ctv', { items: [{ variationId: 'v1', quantity: 1 }] });
+      expect(q.blockedPaymentMethods).toEqual({ BANK_TRANSFER: expect.stringContaining('tạm dừng nhận chuyển khoản') });
+      const err = await svc.placeOrderForCustomer('ctv', DTO({ paymentMethod: 'BANK_TRANSFER' }) as never).catch((e: BadRequestException) => e);
+      expect((err as BadRequestException).getResponse()).toMatchObject({ code: 'PAYMENT_METHOD_NOT_ALLOWED', message: q.blockedPaymentMethods.BANK_TRANSFER });
+      expect(executeRaw).not.toHaveBeenCalled();
+      expect(orderCreate).not.toHaveBeenCalled();
+      await svc.placeOrderForCustomer('ctv', DTO() as never);
+      expect(orderCreate).toHaveBeenCalledTimes(1);
+    });
+
+    it('đơn vượt trần COD: câu khoá COD không mời chuyển khoản', async () => {
+      const { svc } = build({
+        config: paused,
+        variations: [{ id: 'v1', isActive: true, salePrice: null, retailPrice: 2_600_000, name: 'Bộ', product: { name: 'Bộ', isActive: true, approvalStatus: 'APPROVED' } }],
+      });
+      const q = await svc.quoteOrderForCustomer('ctv', { items: [{ variationId: 'v1', quantity: 2 }] });
+      expect(q.blockedPaymentMethods.COD).toContain('5.000.000đ');
+      expect(q.blockedPaymentMethods.COD).not.toMatch(/chuyển khoản/i);
+    });
   });
 
   // R5-CHECKOUT-3: form lên đơn hộ khoá COD ngay từ báo giá, cùng trần và cùng câu với lúc tạo đơn.

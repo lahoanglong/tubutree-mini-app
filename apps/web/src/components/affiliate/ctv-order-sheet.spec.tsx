@@ -564,6 +564,27 @@ describe('CtvOrderSheet — trần COD báo trước khi gửi', () => {
     expect(orderPosts()[0]!.body.paymentMethod).toBe('BANK_TRANSFER');
   });
 
+  it('chuyển khoản tạm dừng: ẩn thẻ Chuyển khoản, đang chọn thì về COD', async () => {
+    let paused = false;
+    state.quote = async () => (paused ? { ...REGULAR, blockedPaymentMethods: { BANK_TRANSFER: 'Tubu đang tạm dừng.' } } : REGULAR);
+    await readyWithAn();
+    click(btn(/Chuyển khoản/));
+    paused = true;
+    click(aria('Tăng số lượng'));
+    await until(() => !btn(/Chuyển khoản/));
+    expect(btn(/COD/)!.getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('chuyển khoản tạm dừng và đơn vượt trần COD: không tự nhảy sang chuyển khoản, vẫn nói lý do', async () => {
+    state.quote = async () => ({ ...BIG, blockedPaymentMethods: { COD: COD_OVER, BANK_TRANSFER: 'Tubu đang tạm dừng.' } });
+    await readyWithAn({ settle: false });
+    await until(() => text().includes(COD_OVER));
+    expect(btn(/Chuyển khoản/)).toBeNull();
+    click(submit());
+    await flush();
+    expect(orderPosts()).toHaveLength(0);
+  });
+
   it('báo giá không khoá COD: giữ COD mặc định', async () => {
     await readyWithAn();
     expect(btn(/COD/)!.getAttribute('aria-pressed')).toBe('true');

@@ -684,6 +684,13 @@ describe('buildPublicConfig — b2bGifting (b2b.gifting_enabled)', () => {
   });
 });
 
+describe('buildPublicConfig: bankTransferPaused (checkout.bank_transfer_paused)', () => {
+  it('chỉ boolean true thật mới thêm khoá; tắt hay thiếu thì payload y như cũ', async () => {
+    for (const v of [undefined, false, 'true', 1, null]) expect('bankTransferPaused' in (await build(v === undefined ? {} : { 'checkout.bank_transfer_paused': v }))).toBe(false);
+    expect((await build({ 'checkout.bank_transfer_paused': true })).bankTransferPaused).toBe(true);
+  });
+});
+
 describe('buildPublicConfig — guestCartReminderEnabled (web.guest_cart_reminder_enabled)', () => {
   it('tắt hay thiếu: không có khoá nào (payload y như cũ)', async () => {
     for (const v of [undefined, false, 'true', 1, null]) expect('guestCartReminderEnabled' in (await build(v === undefined ? {} : { 'web.guest_cart_reminder_enabled': v }))).toBe(false);

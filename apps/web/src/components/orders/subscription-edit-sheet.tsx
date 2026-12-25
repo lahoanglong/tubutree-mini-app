@@ -7,12 +7,14 @@ import {
   subscriptionDeliveryDate,
   subscriptionIntervalLabel,
   updateSubscription,
+  SUBSCRIPTION_PAYMENT_METHODS,
   type SubscriptionDTO,
   type SubscriptionPatch,
   type SubscriptionPaymentMethod,
 } from '@tubutree/app-core/api/subscriptions';
 import { CARD_MESSAGE_MAX, dayMonth, FLOWER_DELIVERY_SLOTS, isDayOff, nextOpenDay } from '@tubutree/shared-types';
 import { dayKeyText, isRescheduleDateAllowed, rescheduleOptions, rescheduleRange, selfServeCopy } from '@tubutree/app-core/subscription-self-serve';
+import { withoutPausedTransfer } from '@tubutree/app-core/commerce/transfer-pause';
 import { addressesQuery } from '@tubutree/app-core/queries/checkout';
 import { walletQuery } from '@tubutree/app-core/queries/wallet';
 import { Chip } from '@/components/catalog/chip';
@@ -127,7 +129,8 @@ export function SubscriptionEditSheet({
   // API cũ chưa nhận intervalWeeks (400); chỉ API mới mới trả khoá lastOrderAt (kể cả null), dùng làm dấu hiệu hỗ trợ.
   const canEditInterval = 'lastOrderAt' in sub;
   const shownSub = { ...sub, nextRunAt: shownRunAt };
-  const zoneDaysOff = usePublicConfig().zoneDaysOff;
+  const cfg = usePublicConfig();
+  const zoneDaysOff = cfg.zoneDaysOff;
   const daysOff = sub.program ? zoneDaysOff?.[sub.program] : undefined;
   const runDayOff = runDate !== null && isDayOff(runDate, daysOff);
   const patch = subscriptionPatch(
@@ -320,7 +323,7 @@ export function SubscriptionEditSheet({
         onChange={setPayment}
         walletBalance={walletQ.data?.walletBalance}
         disabled={save.isPending}
-        {...(isProgram ? { methods: PROGRAM_PAY_METHODS } : {})}
+        methods={withoutPausedTransfer(isProgram ? PROGRAM_PAY_METHODS : SUBSCRIPTION_PAYMENT_METHODS, cfg, sub.paymentMethod)}
       />
 
       <SectionLabel>Giao tới</SectionLabel>

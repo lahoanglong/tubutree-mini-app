@@ -314,6 +314,35 @@ function build(
   return { svc, prisma, updateMany, orderCreate, executeRaw, total, combo, cart, coupons, flashSale, pancake, gomdon, pricing, loyalty, analytics, affiliate, notifications, wasteHold, wasteRequests, giftAttach };
 }
 
+describe('CheckoutService: tạm dừng chuyển khoản (checkout.bank_transfer_paused)', () => {
+  const flag = (v: unknown) => ({ get: jest.fn(async (k: string, fb?: unknown) => (k === 'checkout.bank_transfer_paused' ? v : fb)) });
+  const PAUSED = 'Tubu đang tạm dừng nhận chuyển khoản. Bạn chọn cách trả tiền khác nhé.';
+  const place = (svc: CheckoutService, paymentMethod: string) => svc.placeOrder('u1', { addressId: 'addr1', paymentMethod } as never);
+
+  it('cờ bật: báo giá khoá chuyển khoản kèm lý do; gửi thẳng BANK_TRANSFER bị từ chối đúng câu đó, không tạo đơn; COD vẫn đặt được', async () => {
+    const { svc, orderCreate } = build({ systemConfig: flag(true) });
+    expect((await svc.quote('u1', { addressId: 'addr1' } as never)).blockedPaymentMethods).toEqual({ BANK_TRANSFER: PAUSED });
+    const err = (await place(svc, 'BANK_TRANSFER').catch((e: unknown) => e)) as BadRequestException;
+    expect(err).toBeInstanceOf(BadRequestException);
+    expect(err.getResponse()).toMatchObject({ code: 'PAYMENT_METHOD_NOT_ALLOWED', message: PAUSED });
+    expect(orderCreate).not.toHaveBeenCalled();
+    await place(svc, 'COD');
+    expect(orderCreate).toHaveBeenCalledTimes(1);
+  });
+
+  it('cờ bật: báo giá sớm (chưa có địa chỉ) cũng khoá chuyển khoản', async () => {
+    const { svc } = build({ systemConfig: flag(true) });
+    expect((await svc.goodsQuote('u1', [])).blockedPaymentMethods).toEqual({ BANK_TRANSFER: PAUSED });
+  });
+
+  it.each([undefined, false, 'true', 1, null])('cờ = %p: như đang chạy, chuyển khoản không bị khoá và đặt được', async (v) => {
+    const { svc, orderCreate } = build({ systemConfig: flag(v) });
+    expect((await svc.quote('u1', { addressId: 'addr1' } as never)).blockedPaymentMethods).toEqual({});
+    await place(svc, 'BANK_TRANSFER');
+    expect(orderCreate.mock.calls[0][0].data).toMatchObject({ paymentMethod: 'BANK_TRANSFER', status: 'PENDING_PAYMENT' });
+  });
+});
+
 describe('CheckoutService.quote — số vòng chờ DB', () => {
   /** Giữ một lời gọi lại tới khi test mở: thấy được lời gọi nào đã bắt đầu trong lúc nó còn chờ. */
   function hold(fn: jest.Mock) {
