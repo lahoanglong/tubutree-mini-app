@@ -54,6 +54,19 @@ describe('mini.css: thanh Đã bán của Giờ vàng', () => {
   });
 });
 
+describe('mini.css: dải sản phẩm ngoài màn hình', () => {
+  it('chỉ dưới md: bỏ vẽ khi ngoài màn, giữ chỗ đúng chiều cao, hộp nới tới mép màn để không cắt hàng thẻ tràn lề', () => {
+    const rules = strip(css);
+    const phone = [...rules.matchAll(/@media not all and \(min-width: 768px\)\s*\{([\s\S]*?)\n\}/g)].map((m) => m[1]).join('\n');
+    const rule = /\.tubu-rail-offscreen\s*\{([^}]*)\}/.exec(phone)?.[1] ?? '';
+    expect(rule).toMatch(/content-visibility:\s*auto/);
+    expect(rule).toMatch(/contain-intrinsic-block-size:\s*auto var\(--rail-wait\)/);
+    expect(rule).toMatch(/margin-inline:\s*calc\(var\(--bleed-inset, 1rem\) \* -1\)/);
+    expect(rule).toMatch(/padding-inline:\s*var\(--bleed-inset, 1rem\)/);
+    expect(rules.replace(/@media[^{]*\{[\s\S]*?\n\}/g, '')).not.toContain('tubu-rail-offscreen');
+  });
+});
+
 describe('mini.css không đổi giao diện máy tính', () => {
   it('ẩn nút xoá native của ô tìm chỉ trong SearchField, không phải mọi [role=search]', () => {
     expect(css).not.toMatch(/\[role=['"]search['"]\][^{]*cancel-button/);

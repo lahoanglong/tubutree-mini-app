@@ -148,6 +148,49 @@ test('HTML máy chủ có Giá sốc, vòng quay rồi dải thương hiệu đ�
   expect((html.match(/<img\b[^>]*\bfetchpriority="high"/gi) ?? []).length, 'ảnh ưu tiên trong HTML').toBeLessThanOrEqual(3);
 });
 
+test('Trang chủ mở lại bằng Back trong app, 375px: dải ngoài màn hình không được vẽ, cuộn tới thì hiện đủ, chỗ đã vuốt ngang còn nguyên', async ({ browser, baseURL }) => {
+  test.setTimeout(120_000);
+  const context = await browser.newContext({ baseURL, viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
+  try {
+    const page = await context.newPage();
+    await page.route((url) => url.pathname === '/api/img' || url.pathname.startsWith('/api/public-image/'), (r) => r.fulfill({ status: 200, contentType: 'image/png', body: NOISE }));
+    await page.goto('/');
+    await page.waitForLoadState('networkidle', { timeout: 10_000 }).catch(() => {});
+    await page.evaluate(() => ((window as unknown as { __doc?: number }).__doc = 1));
+    await page.locator('nav a[href="/san-pham"]').filter({ visible: true }).first().click();
+    await page.waitForURL(/\/san-pham/);
+    await page.goBack();
+    await page.waitForURL((u) => u.pathname === '/');
+    expect(await page.evaluate(() => (window as unknown as { __doc?: number }).__doc), 'Back trong cùng tài liệu').toBe(1);
+
+    const rails = page.locator('[data-testid="home-brand-rail"]');
+    await expect(rails).toHaveCount(BRANDS.length, { timeout: 15_000 });
+    const drawn = (el: Element) => el.querySelector('h2')!.checkVisibility({ contentVisibilityAuto: true });
+    const last = rails.last();
+    await expect.poll(() => last.evaluate(drawn), { message: 'dải cuối ngoài màn hình không được vẽ' }).toBe(false);
+
+    await last.scrollIntoViewIfNeeded();
+    await expect.poll(() => last.evaluate(drawn), { message: 'cuộn tới thì dải cuối được vẽ' }).toBe(true);
+    const box = await last.locator('.tubu-bleed-rail').evaluate((el) => {
+      const hop = el.closest('[data-testid="home-brand-rail"]')!.getBoundingClientRect();
+      const hang = el.getBoundingClientRect();
+      return { left: hang.left - hop.left, right: hop.right - hang.right, page: document.documentElement.scrollWidth - window.innerWidth };
+    });
+    expect(box, 'hàng thẻ nằm trọn trong hộp nên không bị cắt, trang không tràn ngang').toEqual({ left: 0, right: 0, page: 0 });
+
+    const row = rails.nth(1).locator('.tubu-bleed-rail');
+    await row.scrollIntoViewIfNeeded();
+    const room = await row.evaluate((el) => ((el.scrollLeft = 120), el.scrollLeft));
+    await last.scrollIntoViewIfNeeded();
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await expect.poll(() => last.evaluate(drawn)).toBe(false);
+    await row.scrollIntoViewIfNeeded();
+    expect(await row.evaluate((el) => el.scrollLeft), 'chỗ đã vuốt ngang').toBe(room);
+  } finally {
+    await context.close();
+  }
+});
+
 for (const size of [{ width: 375, height: 812 }, { width: 768, height: 1024 }, { width: 1280, height: 800 }] as const) {
   test(`Trang chủ theo thương hiệu ${size.width}px: thứ tự, trần DOM, không nhảy trang khi cuộn hết`, async ({ browser, baseURL }, testInfo) => {
     test.setTimeout(120_000);

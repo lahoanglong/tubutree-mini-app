@@ -91,7 +91,7 @@ function BrandRail({ brand, initial, flashSlugs, priorityCount = 0 }: { brand: H
   }
   if (!q.isPending && items.length === 0) return null;
   return (
-    <section aria-label={brand.name} data-testid="home-brand-rail" data-brand={brand.slug} className="min-w-0">
+    <section aria-label={brand.name} data-testid="home-brand-rail" data-brand={brand.slug} className="tubu-rail-offscreen min-w-0" style={PLACEHOLDER}>
       <SectionHeader title={brand.name} subtitle={fillCopy('rank.title')} action={{ to: footerBrandHref(brand.slug) }} />
       <ScrollRow label={`${brand.name}, vuốt ngang để xem thêm`} arrows className={SCROLL}>
         {q.isPending ? (

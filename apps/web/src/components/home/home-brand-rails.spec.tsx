@@ -97,6 +97,17 @@ describe('HomeBrandRails', () => {
     host.remove();
   });
 
+  it('mở lại Trang chủ trong app: các dải dựng ngay một lượt, dải nào cũng mang lớp bỏ vẽ khi ngoài màn hình kèm chiều cao giữ chỗ', async () => {
+    mounted = render(tree());
+    await flush(20);
+    const sections = Array.from(mounted.container.querySelectorAll<HTMLElement>('[data-testid="home-brand-rail"]'));
+    expect(sections).toHaveLength(BRANDS.length);
+    for (const el of sections) {
+      expect(el.classList.contains('tubu-rail-offscreen'), el.dataset.brand).toBe(true);
+      expect(el.style.getPropertyValue('--rail-wait'), el.dataset.brand).toBe('298px');
+    }
+  });
+
   it('một dải lỗi tải: báo ngay tại dải đó kèm Thử lại, dải khác vẫn hiện', async () => {
     mocks.get.mockImplementation(async (_p: string, o?: { query?: { brand?: string } }) => {
       if (o?.query?.brand === 'Hiệu sokfarm') throw new Error('503');

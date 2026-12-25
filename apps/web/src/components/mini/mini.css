@@ -643,6 +643,20 @@
   }
 }
 
+/*
+ * Dải sản phẩm nằm ngoài màn hình thì trình duyệt không tính bố cục và không vẽ. Mở lại Trang chủ trong app dựng mọi dải một lượt (khoảng 1.500 nút):
+ * không có luật này thì cú chạm nào cũng chờ vẽ lại cả chúng (WebKit 160ms, có thì 48ms). `content-visibility` cắt mọi thứ tràn khỏi hộp, nên hộp nới ra mép
+ * màn đúng bằng phần `.tubu-bleed-rail` bên trong lùi ra. `--rail-wait` là chiều cao giữ chỗ của dải. Từ md thẻ có bóng tràn khỏi dải nên không áp.
+ */
+@media not all and (min-width: 768px) {
+  .tubu-rail-offscreen {
+    content-visibility: auto;
+    contain-intrinsic-block-size: auto var(--rail-wait);
+    margin-inline: calc(var(--bleed-inset, 1rem) * -1);
+    padding-inline: var(--bleed-inset, 1rem);
+  }
+}
+
 /* Hàng tab cuộn ngang (SegmentedTabs scroll) dưới md: không vẽ thanh cuộn, như bản Mini; thanh 6px của globals.css sẽ chồng lên chân tab.
    Từ md giữ thanh cuộn: người dùng chuột không vuốt được hàng tab tràn. */
 @media not all and (min-width: 768px) {
