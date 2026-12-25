@@ -97,8 +97,9 @@ export function judgeRun(
   return { ok: true, score: Math.max(0, correct - wrong), correct, wrong, review };
 }
 
-export function publicItem(i: SortItem) {
-  return { id: i.id, name: i.name, emoji: i.emoji, bin: i.bin };
+/** Món gửi lúc bắt đầu ván. Không kèm `bin`: thùng đúng chỉ rời máy chủ sau khi ván đã chấm. */
+export function publicItem(i: SortItem): Omit<SortItem, 'bin'> {
+  return { id: i.id, name: i.name, emoji: i.emoji };
 }
 
 export function itemOf(id: string): SortItem | undefined {

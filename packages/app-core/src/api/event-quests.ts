@@ -56,11 +56,11 @@ export type QuizState =
 
 export type SortBin = 'food' | 'recycle' | 'hazard' | 'other';
 
+/** Món của ván đang chơi. Thùng đúng chỉ có trong `GameResult.review`, sau khi máy chủ chấm. */
 export interface SortItem {
   id: string;
   name: string;
   emoji: string;
-  bin: SortBin;
 }
 
 export interface GameRun {

@@ -21,15 +21,14 @@ const h3 = 'font-semibold text-[color:var(--color-text-primary)]';
 type Phase = 'idle' | 'playing' | 'sending' | 'done';
 
 /**
- * Trò Phân loại rác: chạm thùng đúng cho từng món trong thời gian của ván. Máy chủ phát dãy món, đo giờ và chấm lại khi nộp;
- * điểm trên màn chỉ để khách thấy tiến độ.
+ * Trò Phân loại rác: chạm thùng đúng cho từng món trong thời gian của ván. Máy chủ phát dãy món, đo giờ và chấm khi nộp. Máy khách
+ * không có đáp án nên trong ván chỉ đếm số món; điểm và món nhầm hiện khi hết giờ.
  */
 export function SortGameView({ slug }: { slug: string }) {
   const auth = useAuthPhase();
   const [phase, setPhase] = useState<Phase>('idle');
   const [run, setRun] = useState<GameRun | null>(null);
   const [answers, setAnswers] = useState<SortBin[]>([]);
-  const [flash, setFlash] = useState<'right' | 'wrong' | null>(null);
   const [result, setResult] = useState<GameResult | null>(null);
   const [error, setError] = useState('');
   const [needZalo, setNeedZalo] = useState(false);
@@ -100,10 +99,8 @@ export function SortGameView({ slug }: { slug: string }) {
   };
 
   const item = run && phase === 'playing' ? run.items[answers.length] : undefined;
-  const score = run ? answers.reduce((s, a, i) => s + (a === run.items[i]!.bin ? 1 : -1), 0) : 0;
   const pick = (bin: SortBin) => {
     if (!item || left <= 0 || !canTapSort(answers.length, startedAt.current, Date.now())) return;
-    setFlash(bin === item.bin ? 'right' : 'wrong');
     setAnswers((a) => [...a, bin]);
   };
 
@@ -135,7 +132,7 @@ export function SortGameView({ slug }: { slug: string }) {
               <span className={h3} aria-live="off">
                 {left} giây
               </span>
-              <span className={h3}>{Math.max(0, score)} điểm</span>
+              <span className={h3}>{answers.length} món</span>
             </div>
             <div className="mt-4 flex min-h-32 flex-col items-center justify-center text-center" aria-live="polite">
               {item ? (
@@ -148,9 +145,6 @@ export function SortGameView({ slug }: { slug: string }) {
               ) : (
                 <span className={sub}>Đang chấm…</span>
               )}
-              <span className={`mt-1 ${sub}`} role="status">
-                {flash === 'right' ? '✓ Đúng' : flash === 'wrong' ? '✗ Chưa đúng' : '\u00a0'}
-              </span>
             </div>
             <div className="mt-4 grid grid-cols-2 gap-2">
               {SORT_BIN_ORDER.map((b) => (
