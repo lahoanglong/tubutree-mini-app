@@ -11,6 +11,7 @@ import { pathToFileURL } from 'node:url';
 /** Tên job và tên bước trong ci.yml mà push main dò lại qua API; test giữ hai bên khớp nhau. */
 export const SUMMARY_JOB = 'Tổng kết kiểm thử';
 export const FULL_MARK_STEP = 'Dấu xanh đủ trên đúng SHA';
+export const unitJobName = (name) => `Test (${name})`;
 
 const shards = (split) => Array.from({ length: 6 }, (_, i) => ({ name: `${split} ${i + 1}/6`, split, zones: '', args: `--shard=${i + 1}/6` }));
 const E2E_WEB = [
@@ -22,7 +23,12 @@ const E2E_WEB = [
 ];
 const E2E_MINI = shards('mini');
 
+const UNIT_SHARDS = 4;
+// Mỗi mảnh chạy --shard trên cả bốn gói lớn; các gói chỉ có vài tệp chạy trọn ở mảnh đầu.
+const UNIT = Array.from({ length: UNIT_SHARDS }, (_, i) => ({ name: `${i + 1}/${UNIT_SHARDS}`, small: i === 0 }));
+
 function plan(mode, reason, { web, mini, api }) {
+  const test = web || mini;
   const e2e = [...(web ? E2E_WEB : []), ...(mini ? E2E_MINI : [])];
   // Dockerfile của api COPY vài tệp trong apps/web/src/lib, nên đổi web cũng có thể làm hỏng image api.
   const docker = [...(api || web ? ['api'] : []), ...(web ? ['web'] : []), ...(api ? ['zalo-bridge'] : [])];
@@ -31,10 +37,11 @@ function plan(mode, reason, { web, mini, api }) {
     reason,
     web,
     mini,
+    unit: test ? UNIT : [],
     e2e,
     docker,
     // Khoá là id job trong ci.yml.
-    jobs: { quick: mode !== 'reuse', verify: web || mini, e2e: e2e.length > 0, race: api, docker: docker.length > 0 },
+    jobs: { quick: mode !== 'reuse', unit: test, build: test, e2e: e2e.length > 0, race: api, docker: docker.length > 0 },
   };
 }
 const full = (reason) => plan('full', reason, { web: true, mini: true, api: true });
@@ -72,6 +79,24 @@ export function findFailures(p, needs) {
     if (result !== expected) failures.push(`${job}: ${result}, phải là ${expected}`);
   }
   for (const job of Object.keys(needs)) if (job !== 'plan' && !(job in p.jobs)) failures.push(`${job}: không có trong kế hoạch`);
+  return failures;
+}
+
+/**
+ * Lỗi theo từng mảnh Test. `needs.unit` chỉ có một kết quả gộp cho cả ma trận, nên ma trận thiếu mảnh vẫn báo success.
+ * @param {ReturnType<typeof makePlan>} p
+ * @param {{ name: string, conclusion: string | null }[]} jobs các job của lượt này, đọc từ API
+ */
+export function findShardFailures(p, jobs) {
+  const expected = p.unit.map((s) => unitJobName(s.name));
+  if (!expected.length) return [];
+  const failures = [];
+  for (const name of expected) {
+    const found = jobs.filter((j) => j.name === name);
+    if (found.length !== 1) failures.push(`${name}: có ${found.length} job, phải đúng 1`);
+    else if (found[0].conclusion !== 'success') failures.push(`${name}: ${found[0].conclusion ?? 'chưa có kết quả'}, phải là success`);
+  }
+  for (const j of jobs) if (j.name.startsWith('Test (') && !expected.includes(j.name)) failures.push(`${j.name}: mảnh không có trong kế hoạch`);
   return failures;
 }
 
@@ -160,6 +185,14 @@ async function main(command) {
   if (command === 'tong-ket') {
     const p = process.env.PLAN ? JSON.parse(process.env.PLAN) : null;
     const failures = findFailures(p, JSON.parse(process.env.NEEDS));
+    if (p?.unit?.length) {
+      try {
+        const { jobs } = await getJson(`/repos/${process.env.GITHUB_REPOSITORY}/actions/runs/${process.env.GITHUB_RUN_ID}/jobs?per_page=100`);
+        failures.push(...findShardFailures(p, jobs));
+      } catch (e) {
+        failures.push(`không đọc được kết quả từng mảnh Test (chỉ job này đỏ thì bấm "Re-run failed jobs"): ${e.message}`);
+      }
+    }
     if (p) report(describe(p));
     if (p?.mode === 'quick') console.log('::notice title=Chỉ kiểm nhanh::PR nháp: chưa chạy test nào. Xanh ở đây không có nghĩa là test đã qua.');
     for (const f of failures) {

@@ -100,10 +100,17 @@ jobs:
           git fetch --no-tags --depth=400 origin "${{ github.base_ref }}"
           node scripts/ci/check-migrations.mjs --base "origin/${{ github.base_ref }}"
 
-  verify:
+  unit:
+    name: Test (${{ matrix.name }})
     needs: plan
-    if: fromJSON(needs.plan.outputs.plan).jobs.verify
+    if: fromJSON(needs.plan.outputs.plan).jobs.unit
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      # Một mảnh đỏ không huỷ các mảnh khác.
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.plan).unit }}
     steps:
       - uses: actions/checkout@v4
 
@@ -125,7 +132,36 @@ jobs:
       - name: Test
         # Unit test (loại @tubutree/e2e — Playwright cần DB + dev server, chạy riêng ở e2e.yml).
         # Luôn chạy đủ mọi app: test của web, Mini và API đọc chéo mã nguồn của nhau (mini-arcade.spec.tsx, logo-size.spec.ts...).
-        run: pnpm test:ci
+        run: pnpm test:ci:goi-lon -- --shard=${{ matrix.name }}
+
+      - name: Test các gói nhỏ
+        # Mọi gói ngoài bốn gói lớn, gói mới thêm tự vào đây. Không chia: vài gói chỉ có 2-3 tệp test.
+        if: matrix.small
+        run: pnpm test:ci:goi-nho
+
+  build:
+    name: Build và ngân sách gói
+    needs: plan
+    if: fromJSON(needs.plan.outputs.plan).jobs.build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.9
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Prisma generate
+        run: pnpm db:generate
 
       - name: Test script (scripts/**/*.test.mjs)
         # Test của script vận hành/release (node --test, không cần DB): đăng ZMP, kiểm chuyển hướng cutover. Glob do Node tự mở rộng, tệp test mới tự vào.
@@ -169,14 +205,17 @@ jobs:
 
   race:
     name: Race suite
-    needs: plan
-    if: fromJSON(needs.plan.outputs.plan).jobs.race
+    # Tài khoản có 20 máy cùng lúc. Lượt đủ mở ngay 14 e2e, 4 mảnh Test, build và kiểm nhanh; race và docker ngắn hơn e2e nên nhận máy vừa trống.
+    # !cancelled(): Test đỏ thì race vẫn chạy.
+    needs: [plan, unit]
+    if: ${{ !cancelled() && needs.plan.result == 'success' && fromJSON(needs.plan.outputs.plan).jobs.race }}
     uses: ./.github/workflows/race.yml
 
   docker:
     name: Docker build
-    needs: plan
-    if: fromJSON(needs.plan.outputs.plan).jobs.docker
+    # Chờ máy như race ở trên; chỉ có hai máy vừa trống nên docker-build.yml đặt max-parallel: 2.
+    needs: [plan, quick, build]
+    if: ${{ !cancelled() && needs.plan.result == 'success' && fromJSON(needs.plan.outputs.plan).jobs.docker }}
     uses: ./.github/workflows/docker-build.yml
     with:
       apps: ${{ toJSON(fromJSON(needs.plan.outputs.plan).docker) }}
@@ -184,10 +223,13 @@ jobs:
   summary:
     # Sự kiện không đổi mức kiểm mang tên khác, để nó không đè kết quả thật của cùng SHA.
     name: ${{ ((github.event.action == 'labeled' && (github.event.label.name != 'full' || contains(github.head_ref, 'release'))) || (github.event.action == 'ready_for_review' && (contains(github.head_ref, 'release') || contains(github.event.pull_request.labels.*.name, 'full')))) && 'Không kiểm (sự kiện không đổi mức)' || 'Tổng kết kiểm thử' }}
-    needs: [plan, quick, verify, e2e, race, docker]
+    needs: [plan, quick, unit, build, e2e, race, docker]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
     env:
       NO_CHANGE: ${{ (github.event.action == 'labeled' && (github.event.label.name != 'full' || contains(github.head_ref, 'release'))) || (github.event.action == 'ready_for_review' && (contains(github.head_ref, 'release') || contains(github.event.pull_request.labels.*.name, 'full'))) }}
     steps:
@@ -200,6 +242,8 @@ jobs:
         env:
           PLAN: ${{ needs.plan.outputs.plan }}
           NEEDS: ${{ toJSON(needs) }}
+          # Để đọc kết quả từng mảnh Test qua API.
+          GH_TOKEN: ${{ github.token }}
 
       - name: So cây mã đã kiểm với đầu nhánh
         # PR được kiểm trên commit gộp. Main đi thẳng tới đầu nhánh, nên chỉ đóng dấu khi hai cây giống hệt nhau.
