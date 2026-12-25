@@ -27,6 +27,7 @@ import * as FX from '@tubutree/app-core/commerce/wheel-fx';
 import { runSpin, spinFailure } from '@tubutree/app-core/commerce/wheel-spin';
 import { WHEEL_CTA, wheelFacePalette, wheelSpinButton, wheelStageBackground, wheelSubline } from '@tubutree/app-core/commerce/wheel-face';
 import { Volume2, VolumeX } from 'lucide-react';
+import { hasSessionMarker } from '@/lib/client-api';
 import { coreHttp } from '@/lib/core-http';
 import { useOptionalAuth } from '@/lib/auth-context';
 import { sfx, useSfxMuted } from '@/lib/sfx';
@@ -82,12 +83,29 @@ const h3 = 'font-semibold text-[color:var(--color-text-primary)]';
 /** Lời báo cạnh đúng chỗ khách vừa bấm (`at`: 'spin', 'gift', 'chest', mã nhiệm vụ): báo ở đầu trang thì khách đang cuộn dưới không thấy. */
 type Say = { at: string; text: string; ok?: boolean; retry?: boolean };
 
-export function EventWheelView({ slug: named }: { slug?: string }) {
+/** Nguồn mời viết lại thành tham số của link quay lại; `wheelAttributionFrom` đọc được. */
+function entryQuery(entry?: WheelAttribution | null): string {
+  const q = new URLSearchParams();
+  if (entry?.source) q.set('src', entry.source);
+  if (entry?.campaign) q.set('utm_campaign', entry.campaign);
+  if (entry?.medium) q.set('utm_medium', entry.medium);
+  if (entry?.ref) q.set('ref', entry.ref);
+  const text = q.toString();
+  return text && `?${text}`;
+}
+
+/**
+ * `initial`: vòng quay đang mở, bản chung chưa có phần của khách, do máy chủ đọc sẵn nên nằm ngay trong HTML đầu. Khách vãng lai không gọi lại API;
+ * khách đã đăng nhập thấy vòng quay trong lúc chờ khôi phục phiên và nhận lượt. Thiếu thì trình duyệt tự tải.
+ * `entry`: nguồn của link đang mở, cho nút Đăng nhập bấm được trước khi JS kịp nhớ nguồn.
+ */
+export function EventWheelView({ slug: named, initial = null, entry }: { slug?: string; initial?: WheelState | null; entry?: WheelAttribution | null }) {
   const phase = useAuthPhase();
   const router = useRouter();
   const cfg = usePublicConfig();
   const from = useRef<WheelAttribution>({ platform: 'web' });
-  const [st, setSt] = useState<WheelState | null>(null);
+  const [st, setSt] = useState<WheelState | null>(initial);
+  const seed = useRef(initial);
   const [leftGifts, setLeftGifts] = useState<WheelGift[]>([]);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -195,7 +213,15 @@ export function EventWheelView({ slug: named }: { slug?: string }) {
       setLeftGifts(gifts);
       setError(text);
     };
-    (named ? Promise.resolve({ slug: named }) : fetchActiveWheel(coreHttp))
+    // Bấm Thử lại, hoặc trình duyệt dựng lại trang cũ sau giờ kết thúc: bỏ bản máy chủ đưa, hỏi lại từ đầu.
+    if (seed.current && (attempt > 0 || W.wheelEnded(seed.current.event, Date.now()))) {
+      seed.current = null;
+      setSt(null);
+    }
+    const ready = seed.current;
+    if (ready && phase === 'guest') return setSt(ready);
+    const known = named ?? ready?.event.slug;
+    (known ? Promise.resolve({ slug: known }) : fetchActiveWheel(coreHttp))
       .then(async (r) => {
         if (!r.slug) return closed('Hiện chưa có sự kiện quay quà nào.');
         // Khách chưa đăng nhập xem vòng quay, giải và thể lệ trước (bản chung, máy chủ lưu ngắn), rồi mới mời đăng nhập.
@@ -227,10 +253,14 @@ export function EventWheelView({ slug: named }: { slug?: string }) {
 
   const header = <PageHeader title="Quay quà" parentHref="/" />;
   const returnTo = named ? `/su-kien/${named}` : '/quay-qua';
+  const loginTo = loginHref(`${returnTo}${entryQuery(entry)}`);
   const guest = phase === 'guest';
+  /** Có bản chung của vòng quay nhưng chưa có phần của khách (đang khôi phục phiên hoặc đang vào sự kiện). */
+  const opening = !guest && phase !== 'unavailable' && !!st && !st.me && !error && leftGifts.length === 0;
   const wall = guest && !!st;
   useEffect(() => {
-    if (wall) trackPurchase('login_wall_shown', { from: routeTemplate(returnTo) });
+    // Máy còn cờ phiên mà mất cookie: lượt vẽ đầu là bản khách nhưng phiên đang được khôi phục, chưa phải lời mời đăng nhập.
+    if (wall && !hasSessionMarker()) trackPurchase('login_wall_shown', { from: routeTemplate(returnTo) });
   }, [wall, returnTo]);
   const note = (at: string) =>
     say?.at === at && (
@@ -238,7 +268,7 @@ export function EventWheelView({ slug: named }: { slug?: string }) {
         {say.text}
       </p>
     );
-  if (phase === 'loading' || phase === 'unavailable' || !st || (!guest && !st.me)) {
+  if (!opening && (phase === 'loading' || phase === 'unavailable' || !st || (!guest && !st.me))) {
     return (
       <main className={`${PAGE_WIDE} pb-8`}>
         {header}
@@ -342,8 +372,8 @@ export function EventWheelView({ slug: named }: { slug?: string }) {
   const show = (el: HTMLElement | null) => el?.scrollIntoView?.({ behavior: FX.prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' });
   /** Chạm vào vòng hay chữ QUAY làm đúng việc của nút chính ở trạng thái đó; không có việc thì nói lý do. */
   const press = () => {
-    if (busy) return;
-    if (!me) return router.push(loginHref(returnTo));
+    if (busy || opening) return;
+    if (!me) return router.push(loginTo);
     if (me.needsZalo) return zaloBtn.current?.click();
     if (me.needsPhone) return show(phoneCard.current);
     if (btn.action === 'spin') return spin();
@@ -378,9 +408,14 @@ export function EventWheelView({ slug: named }: { slug?: string }) {
           <div className="mb-5 mt-5">
             <WheelFace prizes={prizes} angle={angle} themeKey={event.themeKey} wheelRef={wheelEl} pointerRef={pointer} onPress={press} />
           </div>
-          {!me && (
+          {opening && (
+            <button type="button" disabled aria-busy className={cta} style={ctaOff}>
+              <b className="text-sm font-semibold">Đang mở vòng quay…</b>
+            </button>
+          )}
+          {guest && (
             <>
-              <Link href={loginHref(returnTo)} className={cta} style={ctaOn}>
+              <Link href={loginTo} className={cta} style={ctaOn}>
                 <b className="text-lg font-extrabold tracking-wide">Đăng nhập</b>
               </Link>
               <p className="mt-3 text-sm" style={{ color: pal.sub }}>{W.wheelCopy.guest(event)}</p>
@@ -474,7 +509,7 @@ export function EventWheelView({ slug: named }: { slug?: string }) {
             <EventQuestsPanel slug={slug} onMore={setQuestsMore} onTickets={() => void reload().catch(() => undefined)} />
           </div>
         )}
-        {!me && (
+        {guest && (
           <div className={card}>
             <h3 className={h3}>Giải thưởng</h3>
             <ul className="mt-2 space-y-1 text-sm text-[color:var(--color-text-secondary)]">
@@ -538,7 +573,7 @@ export function EventWheelView({ slug: named }: { slug?: string }) {
         )}
         {me && me.gifts.length > 0 && <GiftBag gifts={me.gifts} busy={pending === 'gift'} onTake={take} />}
         {!win && note('gift')}
-        {event.rules.length > 0 && (
+        {!opening && event.rules.length > 0 && (
           <details className={card}>
             <summary className={`${h3} flex min-h-11 items-center`}>Thể lệ</summary>
             {event.rules.map((r) => (

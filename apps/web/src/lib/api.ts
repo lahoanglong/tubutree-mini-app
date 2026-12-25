@@ -4,7 +4,8 @@ import { foodZonePageOf, type FoodZonePage } from '@tubutree/app-core/food-zone'
 import type { PublicQuickSpecs } from '@tubutree/shared-types';
 import { formatVnd } from './format-vnd';
 import { DEFAULT_LEGAL_VARS, isBctNoticeUrl, legalDeliveryOf, type LegalVars } from './legal';
-import type { OpenWheel, WheelShareCard } from './wheel-share-meta';
+import type { WheelState } from '@tubutree/app-core/api/event-wheel';
+import type { WheelShareCard } from './wheel-share-meta';
 // API_BASE_URL (server-runtime, ưu tiên) cho phép đổi endpoint khi deploy mà không rebuild;
 // NEXT_PUBLIC_* bị inline lúc build nên chỉ dùng làm fallback.
 const BASE =
@@ -213,14 +214,14 @@ export async function getWheelShareCard(slug: string, spinId: string): Promise<W
 }
 
 /**
- * Sự kiện vòng quay đang mở, cho thẻ chia sẻ /quay-qua; null = không có. Không lưu ở web (API đã nhớ 30 giây): bot Facebook, Zalo chỉ đọc
+ * Sự kiện vòng quay đang mở (bản chung, chưa có phần của khách), cho thẻ chia sẻ và HTML đầu của /quay-qua; null = không có. Không lưu ở web (API đã nhớ 30 giây): bot Facebook, Zalo chỉ đọc
  * một lần rồi nhớ lâu, trúng bản cũ thì thẻ sai theo. API có thể còn nhớ sự kiện vừa hết giờ nên so lại `endsAt`. Lỗi hoặc quá 3 giây thì ném.
  */
-export async function getOpenWheel(now = Date.now()): Promise<OpenWheel | null> {
+export async function getOpenWheel(now = Date.now()): Promise<WheelState | null> {
   const signal = AbortSignal.timeout(3000);
   const active = await fetchDetail<{ slug: string | null }>('/event-wheel/active', 0, signal);
   if (!active?.slug) return null;
-  const wheel = await fetchDetail<OpenWheel>(`/event-wheel/events/${encodeURIComponent(active.slug)}`, 0, signal);
+  const wheel = await fetchDetail<WheelState>(`/event-wheel/events/${encodeURIComponent(active.slug)}`, 0, signal);
   return wheel?.event.open && now < Date.parse(wheel.event.endsAt) ? wheel : null;
 }
 
