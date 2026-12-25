@@ -32,7 +32,7 @@ function Provider({ children }: { children: ReactNode }) {
   useEffect(() => setN(1), []);
   return <Ctx.Provider value={n}>{children}</Ctx.Provider>;
 }
-const Reader = () => <i>{useContext(Ctx) >= 0 ? 'khung' : ''}</i>;
+const Reader = () => <i>{useContext(Ctx)}</i>;
 const page = (Block: ComponentType) => (
   <Provider>
     <Reader />
@@ -67,7 +67,7 @@ describe('khối tải riêng có sẵn HTML từ máy chủ: không lúc nào b
     // HTML như máy chủ dựng: `lazy` + Suspense có cặp dấu `<!--$-->`, `next/dynamic` không `loading` thì không có.
     const usesSuspense = /<Suspense|loading:/.test(readFileSync(join(__dirname, file), 'utf8'));
     const body = '<main data-testid="body">Nội dung từ máy chủ</main>';
-    box.innerHTML = `<i>khung</i>${usesSuspense ? `<!--$-->${body}<!--/$-->` : body}`;
+    box.innerHTML = `<i>0</i>${usesSuspense ? `<!--$-->${body}<!--/$-->` : body}`;
     const server = box.querySelector('[data-testid="body"]');
     await act(async () => {
       root = hydrateRoot(box, page(Block));
@@ -79,6 +79,7 @@ describe('khối tải riêng có sẵn HTML từ máy chủ: không lúc nào b
       arrive();
       await tick();
     });
+    expect(box.querySelector('i')?.textContent).toBe('1');
     expect(box.querySelector('[data-testid="body"]')).toBe(server);
   });
 });

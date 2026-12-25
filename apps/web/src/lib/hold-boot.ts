@@ -6,7 +6,7 @@ export const HOLD_MAX_MS = 6_000;
 /**
  * Script ở <head>. Trình duyệt tải ảnh `loading="lazy"` từ cách khung nhìn hàng nghìn px và cho chúng cùng mức ưu tiên với script `async` của Next, nên trên 4G
  * ảnh của ô thứ ba trở đi và của các slide chưa vuốt tới lấy băng thông của chính đoạn mã làm nút sống. Giữ chúng tới khi React gắn xong (`releaseHeldImages`).
- * Chỉ ở các trang mua hàng, nơi ảnh đầu màn hình là ảnh `eager`: trang như Hoa tươi, Bộ quà có cả hàng ảnh đầu là ảnh tải lười, giữ lại thì khách nhìn ô trống.
+ * Chỉ ở các trang mua hàng, nơi ảnh lớn đầu màn hình là ảnh `eager` (ô danh mục nhỏ thì vẫn chờ): trang như Hoa tươi, Bộ quà có cả hàng ảnh đầu là ảnh tải lười, giữ lại thì khách nhìn ô trống.
  * Không JS thì không có dấu, ảnh tải như thường. `load` là lối nhả khi JS của trang hỏng: ảnh tải lười không chặn sự kiện đó.
  */
 export function holdBootScript(): string {
