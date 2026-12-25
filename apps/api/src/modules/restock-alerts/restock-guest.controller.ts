@@ -52,15 +52,15 @@ export class RestockGuestController {
 }
 
 /**
- * Kho gọi hoặc nhắn tay cho khách để lại số, làm ở Kế hoạch nhập hàng. Danh sách chỉ có số đã che; số đầy đủ chỉ ra ở đường `phone`, từng dòng một.
- * Hệ thống không gửi tin nào từ đây.
+ * Kho (ở Kế hoạch nhập hàng) hoặc CSKH (ở mục Hôm nay) gọi hay nhắn tay cho khách để lại số. Danh sách chỉ có số đã che; số đầy đủ chỉ ra ở đường
+ * `phone`, từng dòng một. Hệ thống không gửi tin nào từ đây. Phần còn lại của Kế hoạch nhập hàng (RestockPlannerController) không mở cho CSKH.
  */
 @Roles('ADMIN')
 @Controller('admin/restock-planner')
 export class RestockGuestWaitersController {
   constructor(private readonly guest: RestockGuestService) {}
 
-  @AllowStaff('KHO')
+  @AllowStaff('CSKH', 'KHO')
   @Header('Cache-Control', 'private, no-store')
   @Get('guest-waiters')
   waiters(@Query() q: RestockGuestWaitersQuery) {
@@ -68,7 +68,7 @@ export class RestockGuestWaitersController {
   }
 
   /** Hàng đã về mà còn khách chưa được báo; chỉ có số đếm. */
-  @AllowStaff('KHO')
+  @AllowStaff('CSKH', 'KHO')
   @Header('Cache-Control', 'private, no-store')
   @Get('guest-ready')
   ready() {
@@ -77,7 +77,7 @@ export class RestockGuestWaitersController {
 
   /** "Xem số": POST vì mỗi lần gọi ghi một dòng nhật ký. Cùng trần 30 lượt mỗi phút với trang chi tiết khách. */
   @StaffLookupThrottle(30)
-  @AllowStaff('KHO')
+  @AllowStaff('CSKH', 'KHO')
   @Header('Cache-Control', 'private, no-store')
   @Post('guest-waiters/:id/phone')
   @HttpCode(HttpStatus.OK)
@@ -85,7 +85,7 @@ export class RestockGuestWaitersController {
     return this.guest.revealPhone(actorId, p.id);
   }
 
-  @AllowStaff('KHO')
+  @AllowStaff('CSKH', 'KHO')
   @Header('Cache-Control', 'private, no-store')
   @Post('guest-waiters/:id/contacted')
   @HttpCode(HttpStatus.OK)
@@ -93,7 +93,7 @@ export class RestockGuestWaitersController {
     return this.guest.markContacted(actorId, p.id);
   }
 
-  @AllowStaff('KHO')
+  @AllowStaff('CSKH', 'KHO')
   @Header('Cache-Control', 'private, no-store')
   @Delete('guest-waiters/:id/contacted')
   undoContacted(@CurrentUser('sub') actorId: string, @Param() p: RestockGuestRowParams) {

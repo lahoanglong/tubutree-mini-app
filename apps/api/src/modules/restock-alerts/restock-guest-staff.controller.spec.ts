@@ -4,8 +4,11 @@ import { APP_GUARD } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { createValidationPipe } from '../../common/validation-pipe';
+import { PrismaService } from '../../prisma/prisma.service';
 import { RestockGuestWaitersController } from './restock-guest.controller';
 import { RestockGuestService } from './restock-guest.service';
+import { RestockPlannerController } from './restock-planner.controller';
+import { RestockPlannerService } from './restock-planner.service';
 
 const PHONE = '0912345678';
 
@@ -17,10 +20,11 @@ const ROUTES = [
   ['DELETE', 'guest-waiters/w1/contacted'],
 ] as const;
 
-describe('kho gọi khách để lại số (HTTP thật, RolesGuard thật)', () => {
+describe('kho hoặc CSKH gọi khách để lại số (HTTP thật, RolesGuard thật)', () => {
   let app: INestApplication;
   let base: string;
   const guest = { waiters: jest.fn(), ready: jest.fn(), revealPhone: jest.fn(), markContacted: jest.fn(), undoContacted: jest.fn() };
+  const planner = { inputs: jest.fn() };
 
   beforeAll(async () => {
     const asUser = {
@@ -32,9 +36,11 @@ describe('kho gọi khách để lại số (HTTP thật, RolesGuard thật)', (
       },
     };
     const moduleRef = await Test.createTestingModule({
-      controllers: [RestockGuestWaitersController],
+      controllers: [RestockGuestWaitersController, RestockPlannerController],
       providers: [
         { provide: RestockGuestService, useValue: guest },
+        { provide: RestockPlannerService, useValue: planner },
+        { provide: PrismaService, useValue: { adminExportLog: { create: async () => ({}) } } },
         { provide: APP_GUARD, useValue: asUser },
         { provide: APP_GUARD, useClass: RolesGuard },
       ],
@@ -51,6 +57,7 @@ describe('kho gọi khách để lại số (HTTP thật, RolesGuard thật)', (
     guest.revealPhone.mockResolvedValue({ phone: PHONE });
     guest.markContacted.mockResolvedValue({ contactedBy: 'me' });
     guest.undoContacted.mockResolvedValue({ ok: true });
+    planner.inputs.mockResolvedValue([]);
   });
   afterAll(async () => {
     await app?.close();
@@ -58,14 +65,20 @@ describe('kho gọi khách để lại số (HTTP thật, RolesGuard thật)', (
 
   const call = (method: string, path: string, as: string) => fetch(`${base}/${path}`, { method, headers: { 'x-as': as } });
 
-  it.each(ROUTES)('%s %s: ADMIN và KHO vào được, vai khác 403 và không tới dịch vụ', async (method, path) => {
-    for (const as of ['STAFF:CSKH', 'STAFF:MARKETING', 'STAFF:KE_TOAN', 'STAFF', 'CTV', 'DEALER', 'CUSTOMER']) {
+  it.each(['', 'export'])('phần còn lại của Kế hoạch nhập hàng "%s": CSKH vẫn 403, KHO vẫn vào được', async (path) => {
+    for (const as of ['STAFF:CSKH', 'STAFF:MARKETING', 'STAFF:KE_TOAN', 'STAFF']) expect(`${as} ${(await call('GET', path, as)).status}`).toBe(`${as} 403`);
+    expect(planner.inputs).not.toHaveBeenCalled();
+    expect((await call('GET', path, 'STAFF:KHO')).status).toBe(200);
+  });
+
+  it.each(ROUTES)('%s %s: ADMIN, KHO và CSKH vào được, vai khác 403 và không tới dịch vụ', async (method, path) => {
+    for (const as of ['STAFF:MARKETING', 'STAFF:KE_TOAN', 'STAFF', 'CTV', 'DEALER', 'CUSTOMER']) {
       const res = await call(method, path, as);
       expect(`${as} ${res.status}`).toBe(`${as} 403`);
       expect(await res.text()).not.toContain(PHONE);
     }
     for (const fn of Object.values(guest)) expect(fn).not.toHaveBeenCalled();
-    for (const as of ['ADMIN', 'STAFF:KHO']) {
+    for (const as of ['ADMIN', 'STAFF:KHO', 'STAFF:CSKH']) {
       const res = await call(method, path, as);
       expect(res.status).toBe(200);
       expect(res.headers.get('cache-control')).toBe('private, no-store');

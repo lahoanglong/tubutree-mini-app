@@ -1,8 +1,8 @@
 import { expect, test, type MockApi } from './support/mock-api';
 
 /**
- * Kho gọi khách để lại số khi hàng về (/admin/doi-soat-kho?tab=nhap-hang), ở 375px và 1280px: số che tới khi bấm "Xem số", "Đã báo khách" có hoàn tác,
- * không tràn ngang, nút trên điện thoại đủ 44px. Mock mọi lệnh gọi /api/: KHÔNG cần API/DB. RESTOCK_SHOTS=<thư mục> thì chụp ảnh.
+ * Kho (/admin/doi-soat-kho?tab=nhap-hang) và CSKH (/admin, mục Hôm nay) gọi khách để lại số khi hàng về, ở 375px và 1280px: số che tới khi bấm
+ * "Xem số", "Đã báo khách" có hoàn tác, không tràn ngang, nút trên điện thoại đủ 44px. Mock mọi lệnh gọi /api/: KHÔNG cần API/DB. RESTOCK_SHOTS=<thư mục> thì chụp ảnh.
  */
 const SHOTS = process.env.RESTOCK_SHOTS;
 const PHONE = '0912345111';
@@ -18,8 +18,17 @@ const planRow = (sku: string, productName: string, over: Record<string, unknown>
   backordered: 0, perDay: 1, coverDays: 0, urgency: 'OUT', suggestedQty: 30, ...over,
 });
 
-function mockAdmin(api: MockApi) {
-  api.post('/auth/refresh', ADMIN_LOGIN);
+const CSKH_LOGIN = { ...ADMIN_LOGIN, user: { ...ADMIN_LOGIN.user, id: 'cskh-1', role: 'STAFF', fullName: 'Test CSKH' } };
+
+const VIEWS = [
+  { who: 'kho', url: '/admin/doi-soat-kho?tab=nhap-hang', login: ADMIN_LOGIN },
+  { who: 'cskh', url: '/admin', login: CSKH_LOGIN },
+];
+
+function mockAdmin(api: MockApi, login: typeof ADMIN_LOGIN) {
+  api.post('/auth/refresh', login);
+  api.get('/admin/ops/access', { role: 'STAFF', staffPermissions: ['CSKH'] });
+  api.get('/admin/ops/inbox', { generatedAt: '2026-12-24T03:00:00.000Z', items: [{ key: 'returnsPending', count: 1 }] });
   api.get('/cart', { items: [], couponCode: null, subtotal: 0, discount: 0, freeship: false, freeshipThreshold: 0, itemCount: 0 });
   api.get('/admin/restock-planner', {
     generatedAt: '2026-12-24T03:00:00.000Z', windowDays: 14, targetDays: 30, q: '', supplier: null,
@@ -55,15 +64,17 @@ function mockAdmin(api: MockApi) {
   });
 }
 
-for (const [width, height] of [[375, 812], [1280, 900]] as const) {
-  test(`${width}px: xem số từng dòng, đã báo, hoàn tác`, async ({ page, api }) => {
+const CASES = VIEWS.flatMap((v) => [{ ...v, width: 375, height: 812 }, { ...v, width: 1280, height: 900 }]);
+
+for (const { who, url, login, width, height } of CASES) {
+  test(`${who} ${width}px: xem số từng dòng, đã báo, hoàn tác`, async ({ page, api }) => {
     await page.setViewportSize({ width, height });
-    mockAdmin(api);
+    mockAdmin(api, login);
     const shot = async (name: string) => {
-      if (SHOTS) await page.screenshot({ path: `${SHOTS}/${width}-${name}.png`, animations: 'disabled' });
+      if (SHOTS) await page.screenshot({ path: `${SHOTS}/${who}-${width}-${name}.png`, animations: 'disabled' });
     };
     await page.addInitScript(() => window.localStorage.setItem('tubu_web_session', '1'));
-    await page.goto('/admin/doi-soat-kho?tab=nhap-hang');
+    await page.goto(url);
     const box = page.locator('[data-guest-ready]');
     await expect(box).toBeVisible({ timeout: 60_000 });
     await box.scrollIntoViewIfNeeded();
