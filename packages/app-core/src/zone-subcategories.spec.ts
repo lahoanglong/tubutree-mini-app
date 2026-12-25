@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  FLOWER_SUBCATEGORIES, FOOD_SUBCATEGORIES, classifyFlowerSub, classifyFoodSub, countFlowerSubs, countFoodSubs, filterByFlowerSub, filterByFoodSub,
+  FLOWER_SUBCATEGORIES, FOOD_GROUPS_ALL, FOOD_SUBCATEGORIES, classifyFlowerSub, classifyFoodSub, countFlowerSubs, countFoodSubs, filterByFlowerSub, filterByFoodSub,
   type FoodSubKey,
 } from './zone-subcategories';
 
@@ -193,6 +193,45 @@ describe('classifyFlowerSub: tên thật', () => {
   });
 });
 
+describe('nhóm hàng đóng gói đoán từ chữ đầu tên', () => {
+  const groupOf = (name: string) => FOOD_GROUPS_ALL.find((g) => filterByFoodSub([{ name }], g.key).length)?.key ?? null;
+  it.each([
+    ['Nước Mắm Hồng Hạnh Cá Cơm 12 Độ Đạm 900ml, 12 chai/thùng (Thùng)', 'gia-vi'],
+    ['Tương Cà Cholimex 270g', 'gia-vi'],
+    ['Hạt Nêm Maggi Heo 2 Kg', 'gia-vi'],
+    ['Gia Vị Nấu Phở Bò DH Food 25g/gói (Thùng)', 'gia-vi'],
+    ['Đường Phèn Trắng Cô Ba 1kg', 'gia-vi'],
+    ['Nước Cốt Chanh 1kg, 6 chai/thùng (Thùng)', 'gia-vi'],
+    ['Me vắt (kg)', 'gia-vi'],
+    ['Hành phi sẵn, loại ngon (kg)', 'gia-vi'],
+    ['Tỏi phi sẵn (kg)', 'gia-vi'],
+    ['Hành phi 500g', 'gia-vi'],
+    ['Mì chính Ajinomoto 400g', 'gia-vi'],
+    ['Hoàng Gia Vifon (Phở Bò, Bánh Đa Cua) 120g', 'do-kho'],
+    ['Mì Hảo Hảo Premium (Tôm chua cay, Bò Sa Tế) 86g, 30 gói/thùng (Thùng)', 'do-kho'],
+    ['Nui Tôm Khô Safoco 500g', 'do-kho'],
+    ['Bánh Tráng Safoco 22cm 300g', 'do-kho'],
+    ['Đậu phộng rang (kg)', 'do-kho'],
+    ['Hoàng Gia Vifon (Phở Bò, Bánh Đa Cua) 120g, 18 gói/thùng (Thùng)', 'do-kho'],
+    ['Trà C2 (Chanh, Đào) 455ml', 'do-uong'],
+    ['Nước dừa (Lít)', 'do-uong'],
+    ['Legend Cà Phê Sữa Đá 9 Gói x 25g, 24 hộp/thùng (Thùng)', 'do-uong'],
+    ['Sữa Tươi Tiệt Trùng Vinamilk Không Đường 1 Lít', 'do-uong'],
+  ])('%s → %s', (name, key) => expect(groupOf(name)).toBe(key));
+
+  it('dấu dạng tổ hợp (NFD) và chữ hoa vẫn nhận ra', () => expect(groupOf('NƯỚC MẮM NAM NGƯ'.normalize('NFD'))).toBe('gia-vi'));
+
+  it.each(['Nước rửa chén Sunlight 750g', 'Găng Tay Cao Su (Thùng)', 'Túi Rác cuộn đại 64*78cm', 'Bột Giặt Omo 3kg', 'Bơ Tường An 200g', 'Phô Mai Con Bò Cười (Hộp 8 miếng) 112g', 'Nước xả vải Comfort 1L'])(
+    'không thuộc nhóm nào: %s', (name) => expect(groupOf(name)).toBeNull());
+
+  it.each([['Hành tây (kg)', 'rau-cu'], ['Tỏi cô đơn (kg)', 'rau-cu'], ['Đậu bắp (kg)', 'rau-cu'], ['Mực ống tươi', 'hai-san'], ['Trái gấc (kg)', 'trai-cay']])(
+    'hàng tươi giữ nhóm cũ: %s → %s', (name, key) => expect(groupOf(name)).toBe(key));
+
+  it('classifyFoodSub (kệ tiệc /mua-le) vẫn chỉ trả nhóm tươi', () => {
+    for (const name of ['Nước Mắm Nam Ngư 500ml', 'Mì Hảo Hảo 75g', 'Hành phi sẵn, loại ngon (kg)', 'Trà C2 (Chanh) 355ml']) expect(classifyFoodSub(name)).toBeNull();
+  });
+});
+
 describe('classifyFlowerSub', () => {
   it.each([
     ['Bó hoa hồng đỏ 20 bông', 'bo-hoa'],
@@ -223,9 +262,12 @@ describe('lọc và đếm', () => {
     expect(filterByFoodSub(food, 'hai-san').map((p) => p.name)).toEqual(['Cá hồi']);
     expect(filterByFoodSub(food, 'trung')).toEqual([]);
   });
-  it('countFoodSubs: đủ năm khoá, món lạ không tính', () => {
-    expect(countFoodSubs(food)).toEqual({ trung: 0, 'hai-san': 1, 'thit-tuoi': 1, 'trai-cay': 0, 'rau-cu': 1 });
-    expect(Object.keys(countFoodSubs([]))).toHaveLength(FOOD_SUBCATEGORIES.length);
+  it('countFoodSubs: đủ tám khoá, món lạ không tính', () => {
+    expect(countFoodSubs(food)).toEqual({ trung: 0, 'hai-san': 1, 'thit-tuoi': 1, 'trai-cay': 0, 'rau-cu': 1, 'gia-vi': 0, 'do-kho': 0, 'do-uong': 0 });
+    expect(Object.keys(countFoodSubs([]))).toEqual(FOOD_GROUPS_ALL.map((g) => g.key));
+  });
+  it('ba nhóm hàng đóng gói đứng sau năm nhóm tươi, đúng thứ tự và chữ chủ duyệt', () => {
+    expect(FOOD_GROUPS_ALL.map((g) => g.label)).toEqual(['Trứng', 'Hải sản', 'Thịt tươi', 'Trái cây', 'Rau củ', 'Gia vị', 'Mì, bún, đồ khô', 'Đồ uống']);
   });
   it('flower: lọc và đếm', () => {
     const fl = [{ name: 'Bó hoa hồng' }, { name: 'Giỏ hoa' }, { name: 'Cây thông Noel' }, { name: 'Nước hoa X' }];
