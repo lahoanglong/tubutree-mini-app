@@ -84,3 +84,10 @@ const QUEUE_STATUS: Record<OrderQueue, string> = {
 };
 /** Trạng thái đi kèm hàng đợi; '' = mọi trạng thái. */
 export const queueStatus = (q: OrderQueue) => QUEUE_STATUS[q];
+/** Thẻ hộp việc mở thẳng một hàng đợi đơn. */
+export const INBOX_ORDER_QUEUE = {
+  bankTransferToConfirm: 'bank_transfer_to_confirm',
+  partnerTransferToConfirm: 'partner_transfer_to_confirm',
+  dealerTransferToConfirm: 'dealer_transfer_to_confirm',
+  ordersToPack: 'to_pack',
+} as const satisfies Record<string, OrderQueue>;

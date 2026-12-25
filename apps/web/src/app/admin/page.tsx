@@ -50,7 +50,7 @@ import {
   type WasteInboxKey,
 } from './admin-tabs';
 import type { ReturnsFilter } from './_tabs/returns-tab';
-import { readUrlState, queueSort, writeUrlState, NO_ORDERS_URL_EXTRAS } from './admin-url-state';
+import { readUrlState, queueSort, queueStatus, writeUrlState, INBOX_ORDER_QUEUE, NO_ORDERS_URL_EXTRAS } from './admin-url-state';
 
 const B2bInquiriesTab = lazyTab(() => import('@/components/admin/b2b-inquiries-tab').then((m) => m.B2bInquiriesTab));
 const DealerClaimsTab = lazyTab(() => import('@/components/admin/dealer-claims-tab').then((m) => m.DealerClaimsTab));
@@ -348,18 +348,11 @@ export default function AdminPage() {
       setWasteSeed({ ...WASTE_INBOX_SEEDS[k], n: Date.now() });
       return setTab('waste');
     }
-    if (k === 'bankTransferToConfirm' || k === 'partnerTransferToConfirm' || k === 'dealerTransferToConfirm') {
-      const queue = { bankTransferToConfirm: 'bank_transfer_to_confirm', partnerTransferToConfirm: 'partner_transfer_to_confirm', dealerTransferToConfirm: 'dealer_transfer_to_confirm' } as const;
+    if (k === 'bankTransferToConfirm' || k === 'partnerTransferToConfirm' || k === 'dealerTransferToConfirm' || k === 'ordersToPack') {
+      const queue = INBOX_ORDER_QUEUE[k];
       setOrdersRecycling('');
       setOrdersPancake('');
-      setOrderSeed({ search: '', n: Date.now(), status: 'PENDING_PAYMENT', extra: { queue: queue[k], order: 'asc' } });
-      setTabState('orders');
-      return writeUrlState('orders', '');
-    }
-    if (k === 'ordersToPack') {
-      setOrdersRecycling('');
-      setOrdersPancake('');
-      setOrderSeed({ search: '', n: Date.now(), status: 'CONFIRMED', extra: { queue: 'to_pack', order: 'asc' } });
+      setOrderSeed({ search: '', n: Date.now(), status: queueStatus(queue), extra: { queue, order: queueSort(queue) } });
       setTabState('orders');
       return writeUrlState('orders', '');
     }
