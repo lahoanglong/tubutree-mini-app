@@ -213,7 +213,12 @@ export class PancakeProcessor extends WorkerHost {
     try {
       const data = pancakeEventData(event.rawPayload);
       const shop = this.checkShop(event.id, event.rawPayload);
-      const outcome = shop.foreign ? { ignored: shop.foreign } : await this.handle(event.eventType, data, event.receivedAt);
+      if (shop.foreign) {
+        // FAILED chứ không IGNORED: PANCAKE_SHOP_ID đặt sai thì mọi sự kiện rơi vào đây, phải lên báo động webhook lỗi và chạy lại được.
+        await this.prisma.pancakeWebhookEvent.update({ where: { id: event.id }, data: { status: PANCAKE_EVENT_STATUS.FAILED, error: shop.foreign } });
+        return;
+      }
+      const outcome = await this.handle(event.eventType, data, event.receivedAt);
       await this.prisma.pancakeWebhookEvent.update({
         where: { id: event.id },
         data:

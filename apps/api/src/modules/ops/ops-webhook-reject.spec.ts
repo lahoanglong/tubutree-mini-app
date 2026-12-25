@@ -125,6 +125,44 @@ describe('OpsHealthService.webhookRejectProblems', () => {
   });
 });
 
+describe('sự cố ngày không làm sai tin của lượt sau', () => {
+  it('đọc bộ đếm hỏng một lượt: giữ kết quả lượt trước, không coi là đã hết sự cố', async () => {
+    const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+    const summary = jest.fn().mockResolvedValueOnce([source()]).mockRejectedValueOnce(new Error('db down')).mockResolvedValueOnce([]);
+    const svc = new OpsHealthService(
+      {} as never,
+      { get: () => '' } as never,
+      [],
+      { get: async () => 10 } as never,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      { summary } as never,
+    );
+    const keys = async () => (await svc.webhookRejectProblems(NOW, none)).map((p) => p.key);
+    expect(await keys()).toEqual(['webhook_rejected.pancake']);
+    expect(await keys()).toEqual(['webhook_rejected.pancake']);
+    expect(await keys()).toEqual([]);
+    warn.mockRestore();
+  });
+
+  it('sự cố khác đã báo rồi hết trước, sự cố ngày tái phát im lặng hết sau: vẫn báo đã ổn', () => {
+    const daily: OpsProblem = { key: 'webhook_rejected.pancake', message: 'TU-CHOI', daily: true };
+    const stuck: OpsProblem = { key: 'pancake.stuck', message: 'KET' };
+    const steps: [number, OpsProblem[]][] = [[0, [daily]], [1, []], [2, [daily]], [3, [daily, stuck]], [4, [daily]], [5, []]];
+    let prev: Parameters<typeof decideAlert>[0] = null;
+    const sent = steps.map(([h, problems]) => {
+      const r = decideAlert(prev, problems, at(h), 6);
+      prev = r.next;
+      return r.send;
+    });
+    expect(sent).toEqual(['ALERT', 'RECOVERED', null, 'ALERT', null, 'RECOVERED']);
+  });
+});
+
 describe('checkAndAlert: gửi lại kênh lỗi không nhắc thừa sự cố ngày', () => {
   it('webhook ngoài hỏng ở tin về sự cố khác: lần gửi lại không kèm sự cố ngày đã báo trước đó', async () => {
     const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();

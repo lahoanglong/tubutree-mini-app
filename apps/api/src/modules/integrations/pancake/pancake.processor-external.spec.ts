@@ -53,10 +53,10 @@ function setup(rawPayload: Record<string, unknown>, o: Opts = {}, eventType = 'o
 describe('PancakeProcessor — chỉ nhận sự kiện của đúng shop', () => {
   const order = { id: 5, status: 3, note: 'Order code: TB7K4M' };
 
-  it.each(['orders', 'order.cancelled', 'variation.stock_changed'])('%s của shop khác: IGNORED, không tra đơn, không ghi gì', async (eventType) => {
+  it.each(['orders', 'order.cancelled', 'variation.stock_changed'])('%s của shop khác: FAILED để báo động và chạy lại được khi cấu hình sai, không tra đơn, không ghi gì', async (eventType) => {
     const t = setup({ ...order, shop_id: 99 }, { shopId: '77' }, eventType);
     await t.run();
-    expect(t.finalStatus()).toMatchObject({ status: 'IGNORED', error: expect.stringContaining('shop') });
+    expect(t.finalStatus()).toMatchObject({ status: 'FAILED', error: expect.stringContaining('shop') });
     expect(t.prisma.order.findFirst).not.toHaveBeenCalled();
     expect(t.externalOrder.createMany).not.toHaveBeenCalled();
   });

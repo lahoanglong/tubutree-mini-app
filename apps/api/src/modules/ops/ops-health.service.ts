@@ -311,16 +311,21 @@ export class OpsHealthService {
     return { generatedAt: now.toISOString(), thresholds: t, pancake, gomdon, queues, orders, alertChannels: { email: emailChannel, webhook: webhookChannel }, cronJobs, zns, mss, problems };
   }
 
-  /** Webhook bị từ chối 401 quá ngưỡng. Lỗi đọc bộ đếm không được làm hỏng cả màn sức khoẻ. */
+  private lastRejectProblems: OpsProblem[] = [];
+
+  /**
+   * Webhook bị từ chối 401 quá ngưỡng. Lỗi đọc bộ đếm không được làm hỏng cả màn sức khoẻ, và cũng không có nghĩa là đã hết: dùng lại kết
+   * quả đọc được gần nhất, nếu không một lần DB chập chờn gửi "đã ổn" rồi im tới hôm sau.
+   */
   async webhookRejectProblems(now: Date, lastAccepted: { pancake: string | null; gomdon: string | null }): Promise<OpsProblem[]> {
     if (!this.rejects) return [];
     try {
       const threshold = normalizeWebhookRejectThreshold(await this.sysConfig?.get<unknown>(WEBHOOK_REJECT_ALERT_KEY, WEBHOOK_REJECT_ALERT_DEFAULT));
-      return webhookRejectProblems(await this.rejects.summary(now, threshold), threshold, lastAccepted);
+      this.lastRejectProblems = webhookRejectProblems(await this.rejects.summary(now, threshold), threshold, lastAccepted);
     } catch (e) {
       this.logger.warn(`Không đọc được số webhook bị từ chối: ${safeErrorText(e)}`);
-      return [];
     }
+    return this.lastRejectProblems;
   }
 
   /**

@@ -313,9 +313,8 @@ export function decideAlert(
   const recent = Object.fromEntries(Object.entries(known).filter(([, at]) => now.getTime() - Date.parse(at) < DAILY_REPEAT_MS));
   const remember = (daily: Record<string, string>) => (Object.keys(daily).length > 0 ? { daily } : {});
   if (keys.length === 0) {
-    // Đợt chỉ có sự cố ngày chưa được báo (tái phát trong ngày) thì "đã ổn" là tin về một việc người trực chưa từng nghe.
-    const since = prev?.alertSince?.getTime() ?? 0;
-    const announced = prevKeys.some((k) => !known[k] || Date.parse(known[k]) >= since);
+    // Đợt chỉ có sự cố ngày tái phát trong ngày thì chưa gửi tin nào (alertedAt trống): "đã ổn" là tin về một việc người trực chưa từng nghe.
+    const announced = prevKeys.length > 0 && prev?.alertedAt != null;
     return { send: announced ? 'RECOVERED' : null, next: { keys: [], alertSince: null, alertedAt: null, ...remember(recent) } };
   }
   const alertSince = prevKeys.length > 0 && prev?.alertSince ? prev.alertSince : now;
