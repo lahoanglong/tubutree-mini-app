@@ -23,7 +23,7 @@ import { actionErrorText, loadErrorText } from '@/lib/error-text';
 import { PAGE_NARROW_UNTIL_LG } from '@/lib/page-frame';
 import { clearPendingRemind, rememberPendingRemind, takePendingRemind } from '@/lib/pending-remind';
 import { GUEST_BUY_FLAG_WAIT_MS, guestCartOn, publicConfigNow } from '@/lib/guest-cart/flag';
-import { addGuestLine, GUEST_CART_MAX_LINES } from '@/lib/guest-cart/store';
+import { buyNowGuestLine, GUEST_CART_MAX_LINES } from '@/lib/guest-cart/store';
 import { guestCheckoutOn } from '@/lib/guest-checkout/flag';
 import { NAV_FAILED_EVENT } from '@/lib/notice';
 import { loginHref } from '@/lib/return-to';
@@ -180,7 +180,7 @@ export default function FlashSlotsView() {
     const release = () => {
       if (guestLeaving.current) releaseBuy();
     };
-    // Back về bản trang trình duyệt giữ nguyên (bfcache): lượt mua trước đã xong, bấm lần này là mua mới.
+    // Back về bản trang trình duyệt giữ nguyên (bfcache): lượt trước đã rời trang, bấm lần này xét lại giỏ khách từ đầu (có thể đã đổi hoặc đã đặt đơn).
     const onPageShow = (e: PageTransitionEvent) => {
       if (!e.persisted) return;
       release();
@@ -205,7 +205,7 @@ export default function FlashSlotsView() {
     guestLeaving.current = null;
     const cfg = await publicConfigNow(qc, GUEST_BUY_FLAG_WAIT_MS);
     if (!alive.current) return;
-    const res = guestCartOn(cfg) ? addGuestLine({ variationId: item.variationId, slug: item.productSlug, quantity: 1 }) : null;
+    const res = guestCartOn(cfg) ? buyNowGuestLine({ variationId: item.variationId, slug: item.productSlug, quantity: 1 }) : null;
     if (!res || (!res.ok && res.reason === 'storage')) {
       releaseBuy();
       router.push(loginHref(pathname || '/gio-vang'));

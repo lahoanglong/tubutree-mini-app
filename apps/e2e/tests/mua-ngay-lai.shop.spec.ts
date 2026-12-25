@@ -45,6 +45,8 @@ async function pdpItem(request: APIRequestContext): Promise<{ item: Item; detail
 
 const NO_ITEM = 'API chưa có sản phẩm một phân loại còn hàng';
 
+const guestCartConfig = (api: MockApi) => api.get('/config/public', { ...publicConfig(), webGuestCartEnabled: true, webGuestCheckoutEnabled: true });
+
 async function setup(api: MockApi, item: Item, detail: object | null): Promise<World> {
   const w = new World();
   install(api, w);
@@ -70,7 +72,7 @@ async function setup(api: MockApi, item: Item, detail: object | null): Promise<W
   if (isWeb()) {
     mockWebCheckoutExtras(api);
     if (detail) api.get(`/products/${item.slug}`, detail);
-    api.get('/config/public', { ...publicConfig(), webGuestCartEnabled: true, webGuestCheckoutEnabled: true });
+    guestCartConfig(api);
     api.get('/geo/provinces', []);
     api.get('/geo/communes', []);
     api.allowUnmocked('GET /dang-nhap', 'POST /checkout/guest/quote');
@@ -150,10 +152,8 @@ test.describe('Mua ngay, Back, Mua ngay lại', () => {
       expect(await guestQuantity(page)).toEqual([1]);
       return;
     }
-    // Mini App không có giỏ khách: lần bấm đầu là đăng nhập tại chỗ, rồi mua như khách đã đăng nhập.
+    // Mini App không có giỏ khách: lần bấm đầu đăng nhập tại chỗ rồi mua tiếp luôn.
     mockSession(api, makeUser({ id: 'user-4b', fullName: 'Khách Khám Phá' }));
-    await buyOnFlash(page).click();
-    await signedIn(api);
     await buyBackBuy(page, buyOnFlash(page));
     expect(quantity(w, FLASH_ITEM)).toBe(1);
   });
@@ -170,6 +170,8 @@ test.describe('Mua ngay, Back, Mua ngay lại', () => {
       expect(await guestQuantity(page)).toEqual([1]);
       const user = makeUser({ id: 'user-4b' });
       mockSession(api, user);
+      // `mockSession` đặt lại cấu hình mặc định, trong đó giỏ khách tắt.
+      guestCartConfig(api);
       api.post('/auth/zalo-oauth', { accessToken: E2E_TOKENS.accessToken, refreshToken: '', user });
       await page.evaluate(() => localStorage.setItem('tubu_zalo_attempts', JSON.stringify([{ state: 'e2e-state', verifier: 'e2e-verifier', at: Date.now(), to: '/thanh-toan', link: null }])));
       await page.goto('/dang-nhap/callback?code=e2e-code&state=e2e-state');

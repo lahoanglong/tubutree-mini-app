@@ -139,6 +139,8 @@ import {
   type PdpAddOnSource,
 } from '@tubutree/app-core/commerce/pdp-info';
 import { hasHtmlTags, parseRichText, richTextPlain } from '@tubutree/app-core/rich-text';
+import { forgetAccountBuyNow, linesBeforeAccountBuyNow } from '@tubutree/app-core/commerce/account-buy-now';
+import { buyNowToCart } from '../services/buy-now';
 import {
   inCartQuantity,
   lineNote,
@@ -227,7 +229,7 @@ const StoryScenesV2 = lazy(() =>
   import('../components/ui/story-scenes-v2').then((m) => ({ default: m.StoryScenesV2 })),
 );
 
-type CartLines = readonly { variationId: string; quantity: number }[] | undefined;
+type CartLines = readonly CartSummary['items'][number][] | undefined;
 
 const ADDED_FLASH_MS = 1_200;
 /** Số đánh giá mở sẵn ở khối Đánh giá của trang sản phẩm (có ảnh/video trước). */
@@ -374,8 +376,13 @@ export default function ProductDetailPage() {
   );
   // Giỏ lúc khách bấm "Mua ngay". Thêm xong, giỏ mới (đã có món vừa thêm) vào cache trong lúc trang này còn mount ở hiệu ứng thoát: tính lại theo giỏ mới thì
   // `inCart` đã gồm số vừa thêm, nên số nút và câu ghi chú nhảy sai chốc lát (trình đọc màn hình đọc câu sai). Giữ giỏ cũ tới khi lỗi hoặc trang gỡ.
-  const [buyFreeze, setBuyFreeze] = useState<{ lines: CartLines } | null>(null);
+  const [buyFreeze, setBuyFreeze] = useState<{ lines: CartLines; buyLines: CartLines } | null>(null);
   const cartLines = buyFreeze ? buyFreeze.lines : cart.data?.items;
+  // "Mua ngay" của khách thay phần lần mua trước đã thêm, nên tiền và ghi chú của nó tính trên giỏ chưa có phần đó.
+  const buyLines = useMemo((): CartLines => {
+    if (buyFreeze) return buyFreeze.buyLines;
+    return linesBeforeAccountBuyNow(cart.data?.items, (product.data?.variations ?? []).map((v) => v.id));
+  }, [buyFreeze, cart.data?.items, product.data?.variations]);
   // Cùng queryKey với ReviewsSection → React Query dedupe, chỉ 1 request.
   const reviews = useQuery({
     queryKey: ['reviews', slug],
@@ -596,6 +603,7 @@ export default function ProductDetailPage() {
       source?: 'rebuy' | 'refill';
     }) => applyGroupCoupon(await addToCart(input.variation.id, input.qty)),
     onSuccess: ({ cart: updatedCart, note, couponRejected }, input) => {
+      forgetAccountBuyNow(input.variation.id);
       queryClient.setQueryData(cartKey(), updatedCart);
       haptic('medium');
       if (input.source === 'refill') {
@@ -643,11 +651,11 @@ export default function ProductDetailPage() {
   const buyNowMutation = useLockedMutation({
     mutationFn: async (input: { variation: VariationDetail; qty: number }) => {
       const { cart: updatedCart, note } = await applyGroupCoupon(
-        await addToCart(input.variation.id, input.qty),
+        await buyNowToCart(input.variation.id, input.qty),
       );
       return { updatedCart, note, variationId: input.variation.id };
     },
-    onMutate: () => setBuyFreeze({ lines: cart.data?.items }),
+    onMutate: () => setBuyFreeze({ lines: cart.data?.items, buyLines }),
     onSuccess: ({ updatedCart, note, variationId }, variables) => {
       queryClient.setQueryData(cartKey(), updatedCart);
       haptic('medium');
@@ -745,8 +753,14 @@ export default function ProductDetailPage() {
         allowance: null,
         allowanceBy: null,
       };
+  const buyLine =
+    selected && buyLines !== cartLines
+      ? variationLinePreview(selected, flashList, quantity, inCartQuantity(buyLines, selected.id))
+      : line;
   // Một câu dưới ô Số lượng: mất giá Giờ vàng, hoặc giỏ đã có sẵn nên "Mua ngay" thanh toán cả dòng (nút ghi cả dòng, khách thấy số lớn hơn qty × đơn giá).
-  const overLimitText = lineNote(line, quantity, true);
+  // Mất giá Giờ vàng (của "Mua ngay" hay "Thêm vào giỏ") nói trước câu thanh toán gộp.
+  const overLimitText =
+    lineNote(buyLine, quantity, false) ?? lineNote(line, quantity, false) ?? lineNote(buyLine, quantity, true);
   // Giữ chỗ 2 dòng caption từ lần vẽ đầu khi khách đã đăng nhập đang xem Giờ vàng: câu hết suất chỉ biết sau GET /flash-sales/me/allowance (về muộn 1–3 s) và không được đẩy phần dưới.
   // Khách chưa đăng nhập hoặc sản phẩm không có Giờ vàng thì không có số theo khách để chờ, không giữ dải trống.
   const reserveFlashNote = status === 'authenticated' && priceView.isFlash;
@@ -784,15 +798,17 @@ export default function ProductDetailPage() {
   const gapText =
     decideShip && selected
       ? pdpFreeshipGap({
-          lines: status === 'authenticated' ? cart.data?.items : status === 'idle' ? [] : null,
+          lines: status === 'authenticated' ? buyLines : status === 'idle' ? [] : null,
           threshold: merchant
             ? merchant.shippingFee
               ? merchant.freeShipFrom
               : null
             : freeshipFrom,
-          serverFree: cart.data?.freeship,
+          // Máy chủ xét miễn phí giao trên giỏ còn cả phần "Mua ngay" lần trước: bấm lại với số ít hơn thì câu đó không còn chắc.
+          serverFree:
+            buyLine.lineQuantity >= inCartQuantity(cart.data?.items, selected.id) && cart.data?.freeship,
           variationId: selected.id,
-          lineTotal: inStock ? line.lineTotal : null,
+          lineTotal: inStock ? buyLine.lineTotal : null,
           store: merchant?.name,
         })
       : null;
@@ -2013,7 +2029,7 @@ export default function ProductDetailPage() {
           initialId={selected?.id ?? null}
           initialQty={quantity}
           busy={addMutation.isPending || buyNowMutation.isPending}
-          cartLines={cartLines}
+          cartLines={sheetMode === 'buy' ? buyLines : cartLines}
           // 'idle' = khách chưa đăng nhập, giỏ không bao giờ về nên bảng Mua ngay không giữ dải ghi chú trống; 'loading' và 'error' thì giỏ vẫn có thể về.
           cartMayArrive={status !== 'idle'}
           unitOn={units !== null}
@@ -2139,7 +2155,7 @@ export default function ProductDetailPage() {
                 disabled={!selected}
                 aria-disabled={ctaAriaDisabled}
                 onPress={handleBuyNow}
-                aria-label={`${buyNowMutation.isPending ? 'Đang xử lý…' : 'Mua ngay'} ${formatVnd(line.lineTotal)}`}
+                aria-label={`${buyNowMutation.isPending ? 'Đang xử lý…' : 'Mua ngay'} ${formatVnd(buyLine.lineTotal)}`}
                 style={{ flex: 1 }}
               >
                 {buyNowMutation.isPending ? 'Đang xử lý…' : 'Mua ngay'}

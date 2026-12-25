@@ -9,7 +9,8 @@ import {
   resetGuestMergeForTest,
   type GuestMergeDeps,
 } from './merge';
-import { addGuestLine, readGuestCart, removeGuestLine } from './store';
+import { linesBeforeAccountBuyNow } from '../account-buy-now';
+import { addGuestLine, buyNowGuestLine, readGuestCart, removeGuestLine } from './store';
 
 type Line = { variationId: string; quantity: number };
 
@@ -220,6 +221,68 @@ describe('mergeGuestCart: gộp lại dòng còn sót sau lỗi tạm (không c�
     const retry = server([{ variationId: 'v1', quantity: 3 }], { 'sp-1': { v1: 4 } });
     expect(await mergeGuestCart(retry.deps, NOW + 60_000)).toEqual({ lines: 1, merged: 1, reduced: 1, failedLines: 0, kept: 0 });
     expect(retry.deps.addToCart.mock.calls).toEqual([['v1', 1]]);
+  });
+});
+
+describe('mergeGuestCart: món "Mua ngay" lúc chưa đăng nhập', () => {
+  /** Như `server` nhưng dòng giỏ có id như API thật, và trả phần giỏ mà "Mua ngay" kế tiếp sẽ coi là của khách. */
+  const account = (inCart: number, stock: number) => {
+    const { deps, items } = server(inCart ? [{ variationId: 'v1', quantity: inCart }] : [], { 'sp-1': { v1: stock } });
+    const withIds = (cart: { items: Line[] }) => ({ items: cart.items.map((l) => ({ id: `line-${l.variationId}`, ...l })) });
+    const idDeps = {
+      getCart: vi.fn(async () => withIds(await deps.getCart())),
+      addToCart: vi.fn(async (v: string, q: number) => withIds(await deps.addToCart(v, q))),
+      getStock: deps.getStock,
+    } satisfies GuestMergeDeps;
+    const own = () => (linesBeforeAccountBuyNow(withIds({ items: items() }).items, ['v1']) ?? []).map((l) => l.quantity);
+    return { deps: idDeps, total: () => items()[0]?.quantity, own };
+  };
+  const buyNow = (quantity: number) => buyNowGuestLine({ variationId: 'v1', slug: 'sp-1', quantity });
+
+  it('đăng nhập xong thì "Mua ngay" sau thay phần đã mua, không cộng thêm', async () => {
+    buyNow(1);
+    const a = account(0, 9);
+    await mergeGuestCart(a.deps, NOW);
+    expect(a.total()).toBe(1);
+    expect(a.own()).toEqual([]);
+  });
+
+  it('phần khách tự thêm, ở giỏ khách lẫn giỏ tài khoản, vẫn là của khách', async () => {
+    addGuestLine({ variationId: 'v1', slug: 'sp-1', quantity: 1 });
+    buyNow(2);
+    const a = account(3, 9);
+    await mergeGuestCart(a.deps, NOW);
+    expect(a.total()).toBe(6);
+    expect(a.own()).toEqual([4]);
+  });
+
+  it('lần gửi đầu mất mạng nhưng máy chủ đã nhận: gộp lại xong vẫn nhớ phần đã mua', async () => {
+    buyNow(1);
+    const a = account(2, 9);
+    const send = a.deps.addToCart.getMockImplementation()!;
+    a.deps.addToCart.mockImplementationOnce(async (v, q) => {
+      await send(v, q);
+      throw new NetworkError(false);
+    });
+    await mergeGuestCart(a.deps, NOW);
+    await mergeGuestCart(a.deps, NOW + 60_000);
+    expect(a.total()).toBe(3);
+    expect(a.own()).toEqual([2]);
+  });
+
+  it('tồn kho không đủ: chỉ phần thật sự vào giỏ là của "Mua ngay"', async () => {
+    buyNow(3);
+    const a = account(1, 2);
+    await mergeGuestCart(a.deps, NOW);
+    expect(a.total()).toBe(2);
+    expect(a.own()).toEqual([1]);
+  });
+
+  it('món khách tự thêm thì không nhớ gì', async () => {
+    addGuestLine({ variationId: 'v1', slug: 'sp-1', quantity: 1 });
+    const a = account(0, 9);
+    await mergeGuestCart(a.deps, NOW);
+    expect(a.own()).toEqual([1]);
   });
 });
 
