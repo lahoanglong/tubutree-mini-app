@@ -124,7 +124,7 @@ function NavUnfinishedList({ rows, days, measured }: { rows: NavUnfinished[]; da
   return (
     <div className="mt-3 border-t border-stone-100 pt-3 text-sm">
       <h4 className="font-semibold text-stone-900">Chuyển trang không xong</h4>
-      <p className="mt-1 text-xs text-stone-500">Khách chạm vào link mà trang mới hỏng, không hiện trong 15 giây, hoặc khách rời đi khi còn chờ. Các lượt này không tính vào cột {VITAL_LABELS.NAV}.</p>
+      <p className="mt-1 text-xs text-stone-500">Khách chạm vào link mà trang mới hỏng, không hiện trong 15 giây, phải tải lại cả trang, hoặc khách đóng trang khi còn chờ. Ngay sau khi lên bản mới, tải lại cả trang là bình thường và trang vẫn mở được. Khách chuyển sang ứng dụng khác khi còn chờ thì không đo được. Các lượt này không tính vào cột {VITAL_LABELS.NAV}.</p>
       {rows.length === 0 ? (
         <p className="mt-1 text-stone-600">
           {measured ? `Lượt nào cũng tới được trang mới trong ${days} ngày qua.` : `Chưa có lượt chuyển trang nào được đo trong ${days} ngày qua.`}

@@ -71,8 +71,9 @@ export function watchNavWait(report: (path: string, ms: number, done: boolean) =
       if (nav?.from === from) nav = null;
       return;
     }
-    const again = nav && nav.from === from && nav.to === url.pathname;
-    nav = { from, to: url.pathname, at: again ? nav!.at : performance.now() };
+    // Cùng một lần chờ của khách: bấm lại đúng link đó, hoặc trang vừa tới còn khung chờ đã tự chuyển tiếp.
+    const same = nav && (nav.from === from ? nav.to === url.pathname : (e as Event & { replace?: boolean }).replace);
+    nav = { from, to: url.pathname, at: same ? nav!.at : performance.now() };
     frame ||= requestAnimationFrame(look);
   };
   const drop = () => {

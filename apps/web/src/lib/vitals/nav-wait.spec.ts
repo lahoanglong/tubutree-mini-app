@@ -87,6 +87,49 @@ describe('watchNavWait: từ lúc chạm tới lúc trang mới hiện', () => {
     expect(got.map((g) => g[2])).toEqual([true]);
   });
 
+  it('trang vừa tới tự chuyển tiếp: một số, tính từ lần khách chạm, ghi cho trang cuối', () => {
+    tap('/don-cu');
+    wait(4_000);
+    arrive('/don-cu', '<div aria-busy="true" data-box="0,800"></div>');
+    wait(1_000);
+    onRouterTransitionStart('/gio-hang', 'replace');
+    wait(200);
+    arrive('/gio-hang');
+    wait(100);
+    expect(got.map((g) => [g[0], g[2]])).toEqual([['/gio-hang', true]]);
+    expect(got[0]![1]).toBeGreaterThanOrEqual(5_200);
+  });
+
+  it('khách chạm sang trang khác khi trang vừa tới còn khung chờ: tính lại từ lần chạm đó', () => {
+    tap('/don-cu');
+    wait(4_000);
+    arrive('/don-cu', '<div aria-busy="true" data-box="0,800"></div>');
+    wait(1_000);
+    tap('/gio-hang');
+    arrive('/gio-hang');
+    wait(100);
+    expect(got).toHaveLength(1);
+    expect(got[0]![1]).toBeLessThan(200);
+  });
+
+  it('máy chủ chuyển hướng: ghi trang khách thật sự tới', () => {
+    tap('/link-cu');
+    arrive('/link-moi');
+    wait(100);
+    expect(got.map((g) => g[0])).toEqual(['/link-moi']);
+  });
+
+  it('khung chờ đang ẩn không giữ số đo lại; khung chờ không theo thứ tự trên màn hình vẫn tính đủ', () => {
+    tap('/gio-hang');
+    arrive('/gio-hang', '<h1>Giỏ</h1><div hidden><div data-skeleton data-box="0,800"></div></div>');
+    wait(100);
+    expect(got).toHaveLength(1);
+    tap('/uu-dai');
+    arrive('/uu-dai', '<h1>Ưu đãi</h1><div data-skeleton data-box="700,760"></div><div data-skeleton data-box="100,160"></div>');
+    wait(1_000);
+    expect(got).toHaveLength(1);
+  });
+
   it('hai khung chờ chồng lên nhau chỉ tính phần màn hình bị che, không cộng đôi', () => {
     tap('/gio-hang');
     arrive('/gio-hang', '<h1>Giỏ</h1><div data-skeleton data-box="100,160"></div><div data-skeleton data-box="100,160"></div>');

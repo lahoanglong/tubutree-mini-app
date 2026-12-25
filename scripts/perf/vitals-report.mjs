@@ -11,8 +11,8 @@
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
-const COLUMNS = ['LCP', 'INP', 'CLS', 'FCP', 'TTFB', 'BLOCK', 'READY'];
-const LABELS = { LCP: 'LCP', INP: 'INP', CLS: 'CLS', FCP: 'FCP', TTFB: 'TTFB', BLOCK: 'Khoá dài nhất', READY: 'Mở tới bấm được' };
+const COLUMNS = ['LCP', 'INP', 'CLS', 'FCP', 'TTFB', 'BLOCK', 'READY', 'NAV'];
+const LABELS = { LCP: 'LCP', INP: 'INP', CLS: 'CLS', FCP: 'FCP', TTFB: 'TTFB', BLOCK: 'Khoá dài nhất', READY: 'Mở tới bấm được', NAV: 'Chạm tới trang mới' };
 const VIEWPORTS = { s: 'Điện thoại', m: 'Máy tính bảng', l: 'Máy tính' };
 const RATING = { good: 'tốt', 'needs-improvement': 'cần cải thiện', poor: 'kém' };
 
