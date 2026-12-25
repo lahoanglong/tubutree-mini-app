@@ -8,6 +8,9 @@ import { IconButton } from './icon-button';
 /** Lớn hơn ANIMATION_DURATION (200ms) trong zmp-ui/esm/components/sheet/content.js. */
 const REOPEN_REMOUNT_MS = 300;
 
+/** Tấm vừa hiện trong khoảng này: cú chạm trúng nền là chạm hụt (bấm đúp nút mở), không phải muốn đóng. */
+const SETTLE_MS = 300;
+
 export type BottomSheetSize = 'auto' | 'half' | 'full';
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -108,6 +111,11 @@ export function BottomSheet({
   onCloseRef.current = onClose;
   const dismissibleRef = useRef(dismissible);
   dismissibleRef.current = dismissible;
+  const straySheetTap = useRef(false);
+  // Chạm nền tới đây là `click`; vuốt xuống để đóng là sự kiện con trỏ nên không bị chặn.
+  const closeFromSheet = (e?: { type?: string }) => {
+    if (e?.type !== 'click' || !straySheetTap.current) onClose();
+  };
 
   // Nhớ nơi đang focus lúc mở và trả lại khi đóng (WCAG 2.4.3): chạy trước effect chuyển focus vào khung.
   useEffect(() => {
@@ -121,7 +129,22 @@ export function BottomSheet({
     const id = Symbol('bottom-sheet');
     openStack.push(id);
     const items = () => Array.from(panel.querySelectorAll<HTMLElement>(FOCUSABLE));
-    (items()[0] ?? panel).focus();
+    // Tấm còn nằm dưới đáy: focus thường làm trình duyệt cuộn khung bọc theo, WebKit nhả vị trí cuộn đó giữa cú chạm và tấm nhảy khỏi ngón tay.
+    (items()[0] ?? panel).focus({ preventScroll: true });
+
+    // ZaUI đóng tấm khi `click` rơi vào khung bọc, kể cả lúc ngón tay chạm xuống trong tấm rồi nhả ra ngoài (bộ chặn của ModalWrapper không nối tới Content).
+    const openedAt = Date.now();
+    straySheetTap.current = false;
+    const frame = panel.parentElement;
+    // Ghim tại chỗ tới khi vuốt thanh kéo hoặc đóng: hai lúc đó ZaUI cần dịch chuyển khung (zaui-bridge.css).
+    frame?.setAttribute('data-in-place', '');
+    const onPress = (e: Event) => {
+      const at = e.target as Node;
+      const inFrame = !!frame?.contains(at);
+      straySheetTap.current = Date.now() - openedAt < SETTLE_MS || inFrame;
+      if (inFrame && !panel.contains(at)) frame?.removeAttribute('data-in-place');
+    };
+    document.addEventListener('pointerdown', onPress, true);
 
     const onKey = (e: KeyboardEvent) => {
       if (openStack[openStack.length - 1] !== id) return;
@@ -150,6 +173,8 @@ export function BottomSheet({
     };
     document.addEventListener('keydown', onKey);
     return () => {
+      frame?.removeAttribute('data-in-place');
+      document.removeEventListener('pointerdown', onPress, true);
       document.removeEventListener('keydown', onKey);
       const at = openStack.indexOf(id);
       if (at >= 0) openStack.splice(at, 1);
@@ -172,7 +197,7 @@ export function BottomSheet({
       key={instance}
       visible={open}
       unmountOnClose
-      onClose={dismissible ? onClose : undefined}
+      onClose={dismissible ? closeFromSheet : undefined}
       maskClosable={dismissible}
       swipeToClose={dismissible}
       height={sizeConfig.height}

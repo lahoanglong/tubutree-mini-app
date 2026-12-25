@@ -177,6 +177,66 @@ describe('BottomSheet', () => {
     expect(screen.getByText('Nội dung')).toBeInTheDocument();
   });
 
+  describe('bấm nhanh lúc tấm vừa mở', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+    });
+
+    const wrapper = () => document.querySelector<HTMLElement>('.zaui-sheet-wrapper')!;
+    const settle = () => vi.setSystemTime(Date.now() + 1000);
+
+    function renderOpen() {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      const onClose = vi.fn();
+      render(<BottomSheet open title="t" onClose={onClose} footer={<button type="button">Xác nhận</button>}>y</BottomSheet>);
+      return onClose;
+    }
+
+    it('focus lúc mở không cuộn khung bọc: tấm còn nằm dưới đáy, trình duyệt cuộn theo thì tấm nhảy dưới ngón tay', () => {
+      const focus = vi.spyOn(HTMLElement.prototype, 'focus');
+      renderOpen();
+      expect(focus).toHaveBeenCalled();
+      for (const call of focus.mock.calls) expect(call[0]).toEqual({ preventScroll: true });
+    });
+
+    it('khung được ghim tại chỗ khi mở; thả ghim khi vuốt thanh kéo và khi đóng', () => {
+      const { rerender } = render(<BottomSheet open title="t" onClose={() => {}}>y</BottomSheet>);
+      const frame = document.querySelector<HTMLElement>('.zaui-sheet-content')!;
+      expect(frame).toHaveAttribute('data-in-place');
+      fireEvent.pointerDown(screen.getByText('y'));
+      expect(frame).toHaveAttribute('data-in-place');
+      fireEvent.pointerDown(frame.querySelector('.zaui-sheet-content-handler-wrapper')!);
+      expect(frame).not.toHaveAttribute('data-in-place');
+      frame.setAttribute('data-in-place', '');
+      rerender(<BottomSheet open={false} title="t" onClose={() => {}}>y</BottomSheet>);
+      expect(frame).not.toHaveAttribute('data-in-place');
+    });
+
+    it('chạm xuống trong tấm mà nhả ra nền: không đóng', () => {
+      const onClose = renderOpen();
+      settle();
+      fireEvent.pointerDown(screen.getByRole('button', { name: 'Xác nhận' }));
+      fireEvent.click(wrapper());
+      expect(onClose).not.toHaveBeenCalled();
+    });
+
+    it('cú chạm thứ hai rơi vào nền khi tấm chưa đứng yên (bấm đúp nút mở): không đóng', () => {
+      const onClose = renderOpen();
+      fireEvent.pointerDown(wrapper());
+      fireEvent.click(wrapper());
+      expect(onClose).not.toHaveBeenCalled();
+    });
+
+    it('tấm đã đứng yên, chạm và nhả đều ở nền: đóng một lần', () => {
+      const onClose = renderOpen();
+      settle();
+      fireEvent.pointerDown(wrapper());
+      fireEvent.click(wrapper());
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
+  });
+
   describe('hộp thoại thật (a11y A3: WCAG 4.1.2, 2.4.3)', () => {
     const key = (k: string, init: KeyboardEventInit = {}) =>
       act(() => {

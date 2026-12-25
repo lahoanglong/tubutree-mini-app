@@ -43,3 +43,13 @@
   /* Nền mờ sau sheet: cùng token với `mini/bottom-sheet` và `ui/sheet` của web (K7). */
   --zaui-mask-overlay-color: var(--color-bg-sheet-scrim);
 }
+
+/* `hidden` của ZaUI vẫn cuộn được bằng focus: ô nhập nhận focus lúc tấm còn dưới đáy làm cả tấm lệch chỗ dưới ngón tay. */
+.zaui-sheet-wrapper {
+  overflow: clip;
+}
+
+/* BottomSheet hiện ngay tại chỗ để cú bấm sớm trúng nút; giữ translateY(0) vì khung có transform là hộp chứa của phần tử fixed bên trong. */
+.zaui-sheet-content[data-in-place] {
+  transform: translateY(0) !important;
+}
