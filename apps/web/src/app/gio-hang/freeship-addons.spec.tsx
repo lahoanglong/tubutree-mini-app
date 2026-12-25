@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act } from 'react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { QueryClient } from '@tanstack/react-query';
 import { click, flush, render, type Rendered } from '@/test-utils/dom';
 import { ApiError, NetworkError } from '@/lib/client-api';
@@ -132,6 +132,11 @@ const q = (c: ParentNode, id: string) => c.querySelector<HTMLElement>(`[data-tes
 const qa = (c: ParentNode, id: string) =>
   Array.from(c.querySelectorAll<HTMLElement>(`[data-testid="${id}"]`));
 const slugs = (c: ParentNode) => qa(c, 'freeship-addon').map((e) => e.dataset.slug);
+
+// Phần vẽ của dải là chunk dynamic(): nạp sẵn một lần (như trình duyệt đã có chunk), để ca đầu không phụ thuộc thời gian dịch module khi máy bận.
+beforeAll(async () => {
+  await import('./freeship-addons-view');
+});
 
 beforeEach(() => {
   sessionStorage.clear();
