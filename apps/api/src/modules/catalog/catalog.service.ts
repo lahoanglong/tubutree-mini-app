@@ -138,6 +138,7 @@ const TEXT_MATCH_LIMIT = 2000;
 const MAX_LIST_SLUGS = PRODUCT_SLUGS_LIST_MAX;
 /** Số sản phẩm của dải "Có thể bạn cũng thích" (cùng nhãn). */
 const RELATED_LIMIT = 8;
+const RELATED_NEXT_SLOTS = 4;
 /** Số sản phẩm ghi trong một transaction khi tính lại số đã bán: khoá dòng ngắn, không giữ cả catalog. */
 const RECOMPUTE_SOLD_BATCH = 500;
 /** Cửa sổ của `soldApp30d` ("Bán chạy nhất"), tính theo ngày giao. */
@@ -1383,8 +1384,11 @@ export class CatalogService {
   }
 
   /**
-   * Sản phẩm cùng nhãn, tối đa RELATED_LIMIT, xếp theo tổng đã bán (soldApp + soldExternal) giảm dần, hoà theo id tăng. Prisma không
-   * orderBy được theo biểu thức nên xếp ở TS trên vài cột nhỏ của mọi SP cùng nhãn (một nhãn chỉ vài chục SP), rồi lấy thẻ đầy đủ đúng các id.
+   * Sản phẩm cùng nhãn, tối đa RELATED_LIMIT, xếp theo tổng đã bán (soldApp + soldExternal) giảm dần. Prisma không
+   * orderBy được theo biểu thức nên xếp ở TS trên vài cột nhỏ của mọi SP cùng nhãn (vài chục, gian khu tới gần 800), rồi lấy thẻ đầy đủ đúng các id.
+   * Hoà thì lấy các món đứng ngay sau món đang xem theo id rồi vòng lại đầu: gian khu có mọi món cùng số đã bán là 0, nên "id nhỏ trước" làm mọi trang
+   * gợi ý đúng 8 món đầu, các món còn lại không trang nào dẫn tới. Id theo thứ tự nhập nên món đứng cạnh thường cùng loại.
+   * Món của gian đối tác luôn dành RELATED_NEXT_SLOTS ô cho món đứng ngay sau: không có ô này thì gian vừa có 8 món bán được là mọi trang lại dồn về 8 món đó.
    * Không dùng `rankCache`: khoá theo từng slug sẽ đẩy khoá Bán chạy ra khỏi bộ nhớ có trần.
    * Món khu đối tác đã phân loại: cùng nhóm lên trước. Mỗi gian là một nhãn vài trăm món, nên chỉ theo nhãn thì tôm sú gợi ý cà chua.
    */
@@ -1399,10 +1403,13 @@ export class CatalogService {
       select: { id: true, soldApp: true, soldExternal: true, ...(group ? { categoryIds: true } : {}) },
     });
     const sameGroup = (r: { categoryIds?: string[] }) => (group && zoneGroupOf(r.categoryIds) === group ? 1 : 0);
-    const ids = siblings
-      .sort((x, y) => sameGroup(y) - sameGroup(x) || y.soldApp + y.soldExternal - (x.soldApp + x.soldExternal) || (x.id < y.id ? -1 : x.id > y.id ? 1 : 0))
-      .slice(0, RELATED_LIMIT)
-      .map((r) => r.id);
+    const after = (r: { id: string }) => (r.id > product.id ? 1 : 0);
+    type Sibling = (typeof siblings)[number];
+    const byNext = (x: Sibling, y: Sibling) => sameGroup(y) - sameGroup(x) || after(y) - after(x) || (x.id < y.id ? -1 : x.id > y.id ? 1 : 0);
+    const bySold = (x: Sibling, y: Sibling) => sameGroup(y) - sameGroup(x) || y.soldApp + y.soldExternal - (x.soldApp + x.soldExternal) || byNext(x, y);
+    const best = [...siblings].sort(bySold).slice(0, product.storefront ? RELATED_LIMIT - RELATED_NEXT_SLOTS : RELATED_LIMIT);
+    const next = product.storefront ? siblings.filter((r) => !best.includes(r)).sort(byNext).slice(0, RELATED_LIMIT - best.length) : [];
+    const ids = [...best, ...next].map((r) => r.id);
     if (ids.length === 0) return [];
     const rows = await this.prisma.product.findMany({
       where: { AND: [where, { id: { in: ids } }] },
