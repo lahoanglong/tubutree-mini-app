@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import type { ReactNode } from 'react';
@@ -126,6 +126,21 @@ describe('Trang chi tiết Mini: giá theo đơn vị, ngày nhận dự kiến,
     expect(mocks.getCart).not.toHaveBeenCalled();
   });
 
+  it('tồn kho, ngày nhận và câu miễn phí giao đứng ngay dưới giá, trên khung "Mua nhiều giảm sâu"; dòng Vận chuyển không lặp lại', async () => {
+    mocks.config = { ...baseConfig, pdpEtaEnabled: true, unitPriceEnabled: true };
+    mocks.fetchProduct.mockResolvedValue(product({ quantityTiers: [{ minQty: 2, discountPct: 3 }] }));
+    renderPdp();
+    const facts = await screen.findByTestId('pdp-first-facts');
+    const tiers = screen.getByTestId('quantity-tier-strip');
+    for (const id of ['pdp-low-stock', 'pdp-eta', 'pdp-freeship-gap']) expect(within(facts).getByTestId(id)).toBeInTheDocument();
+    expect(facts.closest('[data-pdp-block="main"]')).not.toBeNull();
+    expect(screen.getByTestId('pdp-unit-price').compareDocumentPosition(facts) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(facts.compareDocumentPosition(tiers) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const shipping = document.querySelector<HTMLElement>('[data-pdp-block="shipping"]')!;
+    expect(shipping).toHaveTextContent('Tubu Tree giao hàng');
+    expect(shipping).not.toHaveTextContent(/Nhận dự kiến|miễn phí giao/);
+  });
+
   it('đổi ngưỡng cấu hình thành 250.000đ thì số còn thiếu đổi theo (không ghi cứng 199.000đ)', async () => {
     mocks.config = { ...baseConfig, pdpEtaEnabled: true, freeshipThreshold: 250_000 };
     renderPdp();
@@ -188,6 +203,29 @@ describe('Trang chi tiết Mini: giá theo đơn vị, ngày nhận dự kiến,
     expect(screen.queryByTestId('pdp-freeship-gap')).toBeNull();
     const reserved = [...document.querySelectorAll('[aria-hidden="true"]')].filter((el) => el.textContent === ' ' && (el as HTMLElement).style.visibility === 'hidden');
     expect(reserved).toHaveLength(1);
+  });
+
+  it('hàng Tubu, ngưỡng miễn phí giao chưa về: giữ sẵn một dòng ẩn dưới giá; cấu hình hay giỏ lỗi thì bỏ chỗ giữ', async () => {
+    const reserved = (facts: HTMLElement) => [...facts.querySelectorAll<HTMLElement>('[aria-hidden="true"]')].filter((el) => el.style.visibility === 'hidden');
+    const cases: [string, Record<string, unknown>, 'idle' | 'loading' | 'authenticated', 'pending' | 'error' | null, number][] = [
+      ['khách, cấu hình đang về', { isLoaded: false, isSettled: false }, 'idle', null, 1],
+      ['khách, cấu hình lỗi', { isLoaded: false, isSettled: true }, 'idle', null, 0],
+      ['đang khôi phục phiên', {}, 'loading', null, 1],
+      ['đã đăng nhập, giỏ đang về', {}, 'authenticated', 'pending', 1],
+      ['đã đăng nhập, giỏ lỗi', {}, 'authenticated', 'error', 0],
+      ['khách, đã có ngưỡng', {}, 'idle', null, 0],
+    ];
+    for (const [name, config, status, cartState, count] of cases) {
+      mocks.config = { ...baseConfig, isSettled: true, ...config };
+      mocks.auth.status = status;
+      mocks.getCart.mockReset();
+      if (cartState === 'pending') mocks.getCart.mockReturnValue(new Promise(() => {}));
+      if (cartState === 'error') mocks.getCart.mockRejectedValue(new Error('giỏ lỗi'));
+      const { unmount } = renderPdp();
+      const facts = await screen.findByTestId('pdp-first-facts');
+      await waitFor(() => expect(reserved(facts), name).toHaveLength(count));
+      unmount();
+    }
   });
 
   it('hết hàng: không hứa ngày, giữ câu miễn phí giao tĩnh', async () => {

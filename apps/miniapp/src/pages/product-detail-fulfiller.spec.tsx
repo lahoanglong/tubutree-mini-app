@@ -159,14 +159,15 @@ describe('ProductDetailPage — ai giao hàng (D4, R2-BUYERMINI-1)', () => {
     expect(screen.getByRole('button', { name: /^Định kỳ/ })).toBeInTheDocument();
   });
 
-  it('dòng "Vận chuyển" chỉ gồm ai giao + phí/freeship; hàng Tubu giao hộ đối tác: dòng bấm được, tên truy cập không kèm câu giải thích dài', async () => {
+  it('dòng "Vận chuyển" chỉ gồm ai giao, câu miễn phí giao ở ngay dưới giá; hàng Tubu giao hộ đối tác: dòng bấm được, tên truy cập không kèm câu giải thích dài', async () => {
     mocks.fetchProduct.mockResolvedValue(
       product({ partnerOwned: true, fulfiller: { kind: 'TUBU', name: 'Tubu Tree', shippingFee: null, freeShipFrom: null } }),
     );
     renderPdp();
     const row = await screen.findByRole('button', { name: /^Vận chuyển/ });
     expect(row).toHaveTextContent('Tubu Tree giao hàng');
-    expect(row).toHaveTextContent('Miễn phí giao hàng cho đơn từ 200.000đ');
+    expect(row).not.toHaveTextContent(/Miễn phí giao/);
+    expect(screen.getByTestId('pdp-first-facts')).toHaveTextContent('Miễn phí giao hàng cho đơn từ 200.000đ');
     expect(row).not.toHaveTextContent(/không dùng Điểm Xanh/);
     expect(screen.getByTestId('pdp-shipping-notes')).toHaveTextContent(/không dùng Điểm Xanh/);
   });

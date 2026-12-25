@@ -41,6 +41,8 @@ async function openPdp(page: Page, api: MockApi, p: Detail, stock?: (i: number) 
   await page.waitForTimeout(400);
 }
 
+/** Ngày nhận và câu miễn phí giao có hai chỗ trong HTML: ngay dưới giá (dưới md) và hàng Vận chuyển (từ md). Mỗi khổ màn chỉ được thấy đúng một. */
+const seen = (page: Page, id: string) => page.locator(`[data-testid="${id}"]:visible`);
 const box = async (page: Page, sel: string) => (await page.locator(sel).first().boundingBox())!;
 /** Từ đầu khối giá tới hết khối Vận chuyển: mọi dòng mới nằm trong đoạn này (cột mua bên phải ở 1440). */
 async function columnHeight(page: Page): Promise<number> {
@@ -81,7 +83,7 @@ test.describe(`Web khách: trang sản phẩm giúp chốt nhanh (DB cờ ${MODE
         await expect(page.getByTestId('variation-unit-price')).toHaveCount(0);
         await expect(page.getByTestId('pdp-eta')).toHaveCount(0);
         await expect(page.getByTestId('pdp-freeship-gap')).toHaveCount(0);
-        await expect(page.getByTestId('pdp-freeship')).toHaveText('Miễn phí giao hàng cho đơn từ 199.000đ');
+        await expect(seen(page, 'pdp-freeship')).toHaveText('Miễn phí giao hàng cho đơn từ 199.000đ');
         if (METRICS) {
           const all: Metrics = existsSync(METRICS) ? JSON.parse(readFileSync(METRICS, 'utf8')) : {};
           all[String(width)] = m;
@@ -94,8 +96,8 @@ test.describe(`Web khách: trang sản phẩm giúp chốt nhanh (DB cờ ${MODE
       await expect(page.getByTestId('pdp-unit-price')).toHaveText('≈ 55.000đ / 100ml');
       await expect(page.locator('[data-pdp-block="variations"]').getByTestId('variation-unit-price')).toHaveText(['≈ 55.000đ / 100ml', '≈ 43.800đ / 100ml · Lợi hơn 20% mỗi 100ml']);
       await expect(page.getByText(/Lợi hơn/)).toHaveCount(1);
-      await expect(page.getByTestId('pdp-eta')).toHaveText(`Nhận dự kiến ${checkoutEtaLabel(ETA, ['TUBU'])}`);
-      await expect(page.getByTestId('pdp-freeship-gap')).toHaveText('Món này + 34.000đ là miễn phí giao');
+      await expect(seen(page, 'pdp-eta')).toHaveText(`Nhận dự kiến ${checkoutEtaLabel(ETA, ['TUBU'])}`);
+      await expect(seen(page, 'pdp-freeship-gap')).toHaveText('Món này + 34.000đ là miễn phí giao');
       await expect(page.getByTestId('pdp-freeship')).toHaveCount(0);
       const before = METRICS && existsSync(METRICS) ? (JSON.parse(readFileSync(METRICS, 'utf8')) as Metrics)[String(width)] : undefined;
       test.info().annotations.push({ type: 'đo', description: `${width}: ship ${before?.ship}→${m.ship}, cột ${before?.column}→${m.column}, CLS ${before?.cls.toFixed(4)}→${cls.toFixed(4)}` });
@@ -126,7 +128,8 @@ test.describe(`Web khách: trang sản phẩm giúp chốt nhanh (DB cờ ${MODE
     await openPdp(page, api, p!, () => 0);
     await expect(page.getByTestId('pdp-eta')).toHaveCount(0);
     await expect(page.getByTestId('pdp-freeship-gap')).toHaveCount(0);
-    await expect(page.getByTestId('pdp-freeship')).toHaveText('Miễn phí giao hàng cho đơn từ 199.000đ');
+    await expect(seen(page, 'pdp-freeship')).toHaveText('Miễn phí giao hàng cho đơn từ 199.000đ');
+    await expect(seen(page, 'pdp-out-of-stock')).toHaveText('Tạm hết hàng');
     await expect(page.getByTestId('variation-unit-price')).toHaveCount(0);
     if (SHOTS) {
       await page.locator('[data-pdp-block="shipping"]').scrollIntoViewIfNeeded();

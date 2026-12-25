@@ -72,6 +72,8 @@ describe('PdpShipDecision (cờ shipping.pdp_eta_enabled)', () => {
     expect(text(r, 'pdp-freeship')).toBe('Miễn phí giao hàng cho đơn từ 199.000đ');
     expect(text(r, 'pdp-eta')).toBeNull();
     expect(text(r, 'pdp-freeship-gap')).toBeNull();
+    // Khối dưới giá nối các `<p>` con trực tiếp thành một dòng: câu miễn phí giao phải nằm trong `<div>` để đứng dòng riêng, cờ bật hay tắt.
+    expect(r.container.querySelector('[data-testid="pdp-freeship"]')!.parentElement!.className).toBe('empty:hidden md:contents');
   });
 
   it('khách chưa đăng nhập: cùng khoảng ngày với thanh toán, số còn thiếu theo ngưỡng chung, không gọi giỏ', async () => {

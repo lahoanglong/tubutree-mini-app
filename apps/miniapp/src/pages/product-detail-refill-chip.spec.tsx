@@ -23,6 +23,7 @@ const mocks = vi.hoisted(() => ({
   subscribeDiscountPct: 0.12 as number | undefined,
   refillFirst: false,
   variantUi: false,
+  pdpEta: false,
   refillPair: {} as Record<string, unknown>,
 }));
 vi.mock('../utils/features', async (importOriginal) => ({ ...(await importOriginal<Record<string, unknown>>()), SUBSCRIPTIONS_IN_MINIAPP: true }));
@@ -68,7 +69,7 @@ vi.mock('../store/auth', () => {
   return { useAuthStore: Object.assign(state, { getState: () => ({ status: mocks.authStatus, login: vi.fn(), user: null }) }) };
 });
 vi.mock('../hooks/use-public-config', () => ({
-  usePublicConfig: () => ({ isLoaded: true, freeshipThreshold: 200_000, subscribeDiscountPct: mocks.subscribeDiscountPct, returnWindowDays: 7, refillFirstEnabled: mocks.refillFirst, refillVariantUiEnabled: mocks.variantUi }),
+  usePublicConfig: () => ({ isLoaded: true, freeshipThreshold: 200_000, subscribeDiscountPct: mocks.subscribeDiscountPct, returnWindowDays: 7, refillFirstEnabled: mocks.refillFirst, refillVariantUiEnabled: mocks.variantUi, pdpEtaEnabled: mocks.pdpEta }),
 }));
 vi.mock('../components/reviews-section', () => ({ ReviewsSection: () => <section aria-label="Đánh giá sản phẩm" id="danh-gia" />, Stars: () => null }));
 vi.mock('../components/wishlist-heart', () => ({ WishlistHeart: () => null }));
@@ -191,6 +192,24 @@ describe('Mini App — chip Refill chung hàng chọn phân loại (W353, cờ c
     await waitFor(() => expect(mocks.addToCart).toHaveBeenCalledTimes(1));
     expect(mocks.addToCart).toHaveBeenCalledWith('v-refill', 1);
     expect(mocks.addToCart).not.toHaveBeenCalledWith('v1', expect.anything());
+  });
+
+  it('chọn chip: câu còn thiếu để miễn phí giao tính theo chai nên về câu tĩnh, không nêu số sai dưới giá gói; bỏ chip thì nêu lại', async () => {
+    mocks.authStatus = 'idle';
+    mocks.pdpEta = true;
+    try {
+      renderPdp();
+      await screen.findByRole('heading', { level: 1, name: 'Xà phòng sả chanh' });
+      const chip = await waitFor(() => refillChip());
+      expect(screen.getByTestId('pdp-freeship-gap')).toHaveTextContent('Món này + 125.000đ là miễn phí giao');
+      fireEvent.click(chip);
+      expect(screen.queryByTestId('pdp-freeship-gap')).toBeNull();
+      expect(screen.getByTestId('pdp-first-facts')).toHaveTextContent('Miễn phí giao hàng cho đơn từ 200.000đ');
+      fireEvent.click(within(chipGroup()).getByRole('button', { name: /1L/ }));
+      expect(screen.getByTestId('pdp-freeship-gap')).toBeInTheDocument();
+    } finally {
+      mocks.pdpEta = false;
+    }
   });
 
   it('số tiết kiệm đổi theo cỡ chai đang chọn: chọn Can 5L rồi chip → 50.000đ, không phải số của 1L', async () => {

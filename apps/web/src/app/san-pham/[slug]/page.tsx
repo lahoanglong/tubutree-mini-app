@@ -233,6 +233,8 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
     </div>
   );
 
+  const shipDecision = <PdpShipDecision product={product} initialConfig={publicConfig} freeship={!fromStore && <PdpFreeship initialConfig={publicConfig} />} />;
+
   const brandHref = pdpBrandHref(product, publicConfig);
   const brandName = (
     <>
@@ -335,10 +337,19 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
                 {soldText && <PdpSold text={soldText} product={product} slot="price" />}
                 <PdpUnitPrice product={product} initialConfig={publicConfig} />
               </div>
+              {/* Điện thoại: tồn kho · ngày nhận (chung một dòng chữ) rồi câu miễn phí giao đứng ngay dưới giá để có trong màn đầu, trên khung "Mua nhiều giảm sâu".
+                  Từ md chúng ở khối mua và hàng Vận chuyển như cũ. Gian hàng tạm nghỉ thì khối mua không dựng ("Tạm thời chưa mua được"), nên không nhắc chốt sớm. */}
+              {!unavailableText && (
+                <div
+                  data-testid="pdp-first-facts"
+                  className="mt-1 text-xs text-[var(--color-text-secondary)] empty:hidden md:hidden [&>p]:inline [&>p+p]:before:content-['_·_']"
+                >
+                  <PdpLowStock slug={product.slug} variations={product.variations} />
+                  {shipDecision}
+                </div>
+              )}
               <PdpQuantityTiers product={product} />
               <PdpPointsEarn product={product} initialConfig={publicConfig} />
-              {/* Gian hàng tạm nghỉ thì khối mua không dựng ("Tạm thời chưa mua được"), nên không nhắc chốt sớm. */}
-              {!unavailableText && <PdpLowStock slug={product.slug} variations={product.variations} />}
               </div>
 
               {/* Gốc AddToCart là `contents` ở điện thoại; khung khối này là khối thường nên chip và Số lượng nằm đúng chỗ HTML (lớp `order` bên trong không còn tác dụng).
@@ -381,7 +392,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
                           {fulfillerText}
                         </p>
                       )}
-                      <PdpShipDecision product={product} initialConfig={publicConfig} freeship={!fromStore && <PdpFreeship initialConfig={publicConfig} />} />
+                      <div className="hidden md:contents">{shipDecision}</div>
                     </PdpShippingRow>
                   )}
                 </div>

@@ -100,9 +100,11 @@ describe('ProductDetailPage: nhãn tồn kho thông minh', () => {
     expect(document.body.textContent).not.toMatch(/99\.?999\.?988/);
   });
 
-  it('hết hàng: không có dòng tồn kho (nút mua đã ghi "Tạm hết hàng")', async () => {
+  it('hết hàng: dòng tồn kho ghi "Tạm hết hàng" (nút mua lúc này là "Báo tôi khi có hàng")', async () => {
     await openPdp(0);
-    await screen.findByText('Xà phòng sả chanh');
+    const note = await screen.findByTestId('pdp-out-of-stock');
+    expect(note).toHaveTextContent(/^Tạm hết hàng$/);
+    expect(note.getAttribute('style')).toContain('--color-text-warning');
     expect(screen.queryByTestId('pdp-low-stock')).toBeNull();
     expect(screen.queryByTestId('pdp-stock-label')).toBeNull();
   });
