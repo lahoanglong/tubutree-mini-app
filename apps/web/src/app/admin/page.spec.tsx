@@ -5139,6 +5139,18 @@ describe('admin/page: Hôm nay, đơn chuyển khoản, người dùng thật (R
     expect(staff.container.querySelector('a[href="/admin/bao-cao-tuan"]')).toBeNull();
   });
 
+  it('quản trị viên và nhân viên CSKH có lối vào "Khách tới lúc mua lại"; nhân viên nhóm khác thì không', async () => {
+    vi.stubGlobal('fetch', vi.fn(mockFetch({}).fn));
+    const link = (c: HTMLElement) => c.querySelectorAll('nav[aria-label="Mục quản trị"] a[href="/admin/goi-mua-lai"]');
+    expect(link((await mount()).container)).toHaveLength(1);
+
+    mocks.auth = { user: { role: 'STAFF' }, status: 'authenticated', initialized: true };
+    mocks.access = { role: 'STAFF', staffPermissions: ['CSKH'] };
+    expect(link((await mount()).container)).toHaveLength(1);
+    mocks.access = { role: 'STAFF', staffPermissions: ['KHO', 'MARKETING', 'KE_TOAN'] };
+    expect(link((await mount()).container)).toHaveLength(0);
+  });
+
   it('nhân viên (kể cả đủ mọi nhóm việc) không thấy lối vào "Sự thật xanh" và "Từ khoá tìm kiếm": API admin/eco-facts, admin/search-synonyms chỉ nhận ADMIN', async () => {
     mocks.auth = { user: { role: 'STAFF' }, status: 'authenticated', initialized: true };
     mocks.access = { role: 'STAFF', staffPermissions: ['CSKH', 'KHO', 'MARKETING', 'KE_TOAN'] };

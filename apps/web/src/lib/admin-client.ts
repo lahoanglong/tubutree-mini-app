@@ -44,6 +44,8 @@ import type {
   ReminderPreviewCounts,
   ReminderPreviewItem,
   ReminderPreviewKey,
+  RepurchaseCallList,
+  RepurchaseCallPhone,
   WeeklyGrowthDTO } from '@tubutree/shared-types';
 
 export interface DealerApp {
@@ -1973,6 +1975,13 @@ export const getReminderPreviews = () => apiFetch<ReminderPreviewItem[]>('/admin
 /** Số khách sẽ nhận một loại tin nếu bật cờ; API đếm lần lượt từng loại (mỗi loại có thể tới 55 giây) và giữ kết quả 10 phút. */
 export const getReminderPreviewCounts = (key: ReminderPreviewKey) =>
   apiFetch<ReminderPreviewCounts>(`/admin/notifications/reminder-previews/${key}/counts`, { timeoutMs: 60_000 });
+
+/** Khách tới lúc mua lại để gọi tay (ADMIN và CSKH), số điện thoại đã che. */
+export const getRepurchaseCalls = () => apiFetch<RepurchaseCallList>('/admin/repurchase-calls');
+
+/** Số đầy đủ của một khách trong danh sách; API ghi nhật ký người xem trước khi trả. */
+export const revealRepurchasePhone = (orderId: string) =>
+  apiFetch<RepurchaseCallPhone>(`/admin/repurchase-calls/${encodeURIComponent(orderId)}/phone`, { method: 'POST' });
 
 // ── Ô chọn (khách / sản phẩm / bậc đại lý), duyệt đánh giá, gói định kỳ (C-092) ──
 export interface AdminVariationHit {

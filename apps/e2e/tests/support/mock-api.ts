@@ -586,6 +586,8 @@ export const test = base.extend<{ api: MockApi; visualCapture: void }>({
         wheel: null,
         shop: null,
       });
+      // Trang Khách tới lúc mua lại (admin): mặc định chưa có khách nào.
+      api.fallback('GET', '/admin/repurchase-calls', { rows: [], total: 0 });
       // Trang Xem trước tin nhắc (admin): mặc định không có loại tin nào, số đếm bằng 0.
       api.fallback('GET', '/admin/notifications/reminder-previews', []);
       api.fallback('GET', '/admin/notifications/reminder-previews/:key/counts', {

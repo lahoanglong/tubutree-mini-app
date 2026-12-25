@@ -297,6 +297,8 @@ const EXPECTED: Record<string, Access> = {
   'GET /admin/pancake-reconcile/export': [KHO],
   'GET /admin/pancake-reconcile/catalog-diff': ADMIN_ONLY,
   'GET /admin/pancake-reconcile/catalog-diff/export': ADMIN_ONLY,
+  'GET /admin/repurchase-calls': [CSKH],
+  'POST /admin/repurchase-calls/:orderId/phone': [CSKH],
   'GET /admin/restock-planner': [KHO],
   'GET /admin/restock-planner/export': [KHO],
   'GET /admin/restock-planner/guest-waiters': [KHO],
