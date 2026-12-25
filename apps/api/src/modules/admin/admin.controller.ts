@@ -324,8 +324,8 @@ export class UpdateOrderStatusDto {
   @Trim()
   note?: string;
 
-  /** Bắt buộc khi huỷ. Mã nội bộ cho báo cáo, không gửi khách. */
-  @ValidateIf((o: UpdateOrderStatusDto) => o.status === 'CANCELLED')
+  /** Bắt buộc khi huỷ; trạng thái khác thì bỏ trường được, nhưng null hay mã lạ vẫn bị chặn. Mã nội bộ cho báo cáo, không gửi khách. */
+  @ValidateIf((o: UpdateOrderStatusDto) => o.status === 'CANCELLED' || o.cancelReasonCode !== undefined)
   @IsIn(STAFF_CANCEL_REASON_CODES, { message: STAFF_CANCEL_REASON_REQUIRED })
   cancelReasonCode?: StaffCancelReasonCode;
 }

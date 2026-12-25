@@ -44,7 +44,7 @@ describe('Cộng đồng: bình luận và báo cáo', () => {
 describe('Admin đổi trạng thái đơn: note là lý do huỷ/trả khách đọc', () => {
   it('note 501 ký tự bị chặn, 500 qua (đo sau khi cắt)', async () => {
     expect(await keys(UpdateOrderStatusDto, { status: 'CANCELLED', note: 'n'.repeat(501) })).toContain('note.maxLength');
-    expect(await keys(UpdateOrderStatusDto, { status: 'CANCELLED', note: `${ZW}${'n'.repeat(500)} ` })).toEqual([]);
+    expect(await keys(UpdateOrderStatusDto, { status: 'CANCELLED', cancelReasonCode: 'OTHER', note: `${ZW}${'n'.repeat(500)} ` })).toEqual([]);
   });
   it('note toàn ký tự vô hình thành chuỗi rỗng sau khi cắt (không còn là "một ký tự lạ" lọt vào thông báo khách)', () => {
     expect(plainToInstance(UpdateOrderStatusDto, { status: 'CANCELLED', note: `${ZW}\ufeff` }).note).toBe('');

@@ -16,8 +16,9 @@ describe('Nhân viên huỷ đơn phải chọn một lý do', () => {
     expect(errors(UpdateOrderStatusDto, { status: 'CANCELLED', cancelReasonCode: 'OUT_OF_STOCK' })).toEqual([]);
   });
 
-  it('một đơn: trạng thái khác không cần lý do', () => {
+  it('một đơn: trạng thái khác không cần lý do, nhưng null hay mã lạ vẫn bị từ chối', () => {
     for (const status of ['CONFIRMED', 'PACKED', 'DELIVERED']) expect(errors(UpdateOrderStatusDto, { status })).toEqual([]);
+    for (const cancelReasonCode of [null, 'HACK']) expect(errors(UpdateOrderStatusDto, { status: 'PACKED', cancelReasonCode })).toEqual(['cancelReasonCode']);
   });
 
   it('hàng loạt: lượt thật phải có lý do; xem trước và đóng gói thì không', () => {
