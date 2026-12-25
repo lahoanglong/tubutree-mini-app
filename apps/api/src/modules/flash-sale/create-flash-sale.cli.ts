@@ -213,7 +213,7 @@ export function renderFlashPlan(spec: FlashSpec, plan: FlashPlan): string {
 
 /** Script không được nhắn ai: chạm tới hai service này là lỗi. */
 function mustNotSend(name: string): unknown {
-  return new Proxy({}, { get: (_t, prop) => () => { throw new Error(`Script tạo đợt không được gọi ${name}.${String(prop)}`); } });
+  return new Proxy({}, { get: (_t, prop) => () => { throw new Error(`Script tạo đợt không được gọi ${name}.${prop.toString()}`); } });
 }
 
 export function flashServiceFor(prisma: PrismaClient): FlashSaleService {
