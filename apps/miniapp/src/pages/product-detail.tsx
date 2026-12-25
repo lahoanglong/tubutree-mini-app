@@ -798,7 +798,13 @@ export default function ProductDetailPage() {
   const gapText =
     decideShip && selected
       ? pdpFreeshipGap({
-          lines: status === 'authenticated' ? buyLines : status === 'idle' ? [] : null,
+          // Chỉ bỏ phần "Mua ngay" của phân loại đang chọn: phần của phân loại khác vẫn nằm trong giỏ và vẫn tính vào đơn.
+          lines:
+            status === 'authenticated'
+              ? linesBeforeAccountBuyNow(cart.data?.items, [selected.id])
+              : status === 'idle'
+                ? []
+                : null,
           threshold: merchant
             ? merchant.shippingFee
               ? merchant.freeShipFrom
