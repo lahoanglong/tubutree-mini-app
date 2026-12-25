@@ -1441,6 +1441,19 @@ describe('CheckoutPage — tách đơn theo nơi giao (D4)', () => {
     expect(screen.queryByText(/Mai giao/)).toBeNull();
   });
 
+  it('cờ tạm dừng chuyển khoản bật: không còn dòng chuyển khoản; đặt hàng gửi COD', async () => {
+    const cfg = mocks.publicConfig as { bankTransferPaused?: true };
+    cfg.bankTransferPaused = true;
+    try {
+      renderPage();
+      await screen.findByRole('radio', { name: /^Thanh toán khi nhận hàng/ });
+      expect(screen.queryByRole('radio', { name: /Chuyển khoản/ })).toBeNull();
+      expect((await placeOrderClick()).paymentMethod).toBe('COD');
+    } finally {
+      delete cfg.bankTransferPaused;
+    }
+  });
+
   it('chuyển khoản bị máy chủ khoá: dòng bị vô hiệu kèm đúng lý do; đặt hàng gửi COD', async () => {
     renderPage();
     const bank = await screen.findByRole('radio', { name: /Chuyển khoản ngân hàng/ });

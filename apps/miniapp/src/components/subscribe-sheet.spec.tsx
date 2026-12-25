@@ -87,6 +87,17 @@ describe('SubscribeSheet (C-015: ngày bắt đầu + cách trả + địa chỉ
   });
   afterEach(() => vi.useRealTimers());
 
+  it('cờ tạm dừng chuyển khoản bật: chỉ còn COD và Ví', async () => {
+    vi.mocked(getPublicConfig).mockResolvedValue({ subscribeDiscountPct: 0.12, bankTransferPaused: true } as never);
+    try {
+      renderSheet();
+      await waitFor(() => expect(screen.queryByRole('radio', { name: /Chuyển khoản/ })).toBeNull());
+      expect(screen.getByRole('radio', { name: /COD/ })).toHaveAttribute('aria-checked', 'true');
+    } finally {
+      vi.mocked(getPublicConfig).mockResolvedValue({ subscribeDiscountPct: 0.12 } as never);
+    }
+  });
+
   it('mặc định giao ngay, COD, địa chỉ mặc định → không gửi startDate; báo mã đơn đầu', async () => {
     mocks.createSubscription.mockResolvedValue({
       ...SUB, firstOrder: { id: 'o1', code: 'TB-1', status: 'PENDING', paymentMethod: 'COD', total: 160000 },

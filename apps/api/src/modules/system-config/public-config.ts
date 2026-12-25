@@ -24,6 +24,7 @@ import { ECO_HOME_QUIZ_KEY } from '../catalog/eco-home-quiz';
 import { EVENT_WHEEL_ENABLED_KEY, EVENT_WHEEL_ENTRY_KEY } from '../event-wheel/event-wheel.rules';
 import { RETURN_PACKAGING_NUDGE_KEY } from '../waste-exchange/customer/waste-return-packaging';
 import { WEB_GUEST_CHECKOUT_ENABLED_KEY } from '../checkout/guest/guest-checkout.config';
+import { bankTransferPaused } from '../checkout/bank-transfer-pause';
 import { PERF_RUM_ENABLED_KEY, PERF_RUM_SAMPLE_PCT_DEFAULT, PERF_RUM_SAMPLE_PCT_KEY, normalizeSamplePct } from '../analytics/vitals/vitals-rules';
 import { REFILL_FIRST_ENABLED_KEY, REFILL_VARIANT_UI_ENABLED_KEY } from '../catalog/refill/refill-pairs';
 import { MSS_ORDER_CONSENT_PRECHECKED_KEY, TUBU_ZALO_PHONE_DEFAULT, TUBU_ZALO_PHONE_KEY, orderZaloGateOpen, tubuZaloPhoneOf, type OrderZaloGate } from './order-zalo-config';
@@ -231,6 +232,7 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     scanShopShelf,
     b2bGifting,
     guestCartReminder,
+    transferPaused,
   ] = await Promise.all([
     config.get<number>('shipping.free_threshold', FREE_SHIP_THRESHOLD_DEFAULT),
     config.get<number>('subscribe.discount_pct', 0.12),
@@ -341,6 +343,8 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     // Quà tặng doanh nghiệp: tự bắt lỗi đọc (cờ tắt, bảng mặc định).
     readB2bGifting(config),
     config.get<unknown>(WEB_GUEST_CART_REMINDER_KEY, false).catch(() => false),
+    // Đọc lỗi thì coi như không dừng: chỉ mất phần ẩn lựa chọn, báo giá và đặt đơn vẫn tự khoá.
+    bankTransferPaused(config).catch(() => false),
   ]);
   const zaloGate = orderZaloGate?.();
   const subscribePrograms = publicSubscribePrograms(await config.get<unknown>(PARTNER_PROGRAMS_KEY, null).catch(() => null));
@@ -533,6 +537,7 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     ...(b2bGifting.enabled ? { b2bGifting: { tiers: b2bGifting.tiers } } : {}),
     ...(eventWheelEntry === true ? { eventWheelEntryEnabled: true as const } : {}),
     ...(guestCartReminder === true ? { guestCartReminderEnabled: true as const } : {}),
+    ...(transferPaused ? { bankTransferPaused: true as const } : {}),
   };
 }
 

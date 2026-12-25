@@ -2,6 +2,7 @@ import { Fragment, lazy, Suspense, useCallback, useEffect, useRef, useState } fr
 import type { CartEventGift } from '@tubutree/app-core/api/event-wheel';
 import { ParcelHeader, ParcelLineNote } from '../components/cart/parcel-header';
 import { parcelSummary } from '@tubutree/app-core/commerce/parcel-badges';
+import { withoutPausedTransfer } from '@tubutree/app-core/commerce/transfer-pause';
 import { checkoutZonesProp, zonesInCart } from '@tubutree/shared-types';
 import type { CheckoutLastStep, CheckoutStep, QuotePendingGiftDTO } from '@tubutree/shared-types';
 import { Page, useNavigate, useLocation, useSnackbar } from 'zmp-ui';
@@ -870,6 +871,7 @@ export default function CheckoutPage() {
     hasLineProblem || giftChoice.isPending || autoCoupon.busy || couponChanging || (!!addressId && (!quote.isSuccess || quote.isFetching || recalculating || (!zeroNote && payment === '')));
 
   // Chưa có báo giá (chưa chọn địa chỉ) thì chưa biết tổng đơn → chưa khoá, chưa có lý do.
+  const offeredMethods = withoutPausedTransfer<string>(['COD', 'BANK_TRANSFER', 'WALLET'], publicConfig);
   const paymentMethods = [
     { value: 'COD', label: viCheckout.paymentCod },
     // Mini không có ZALOPAY: bản gửi duyệt không tích hợp Checkout SDK (Zalo từ chối bản có SDK mà chưa ghi nhận thanh toán qua SDK).
@@ -877,7 +879,7 @@ export default function CheckoutPage() {
     { value: 'WALLET', label: viCheckout.paymentWallet(formatVnd(walletBalance)) },
   ]
     // Ví chỉ trả được cả đơn: số dư 0đ thì khách không làm gì được với dòng này. Ví âm vẫn hiện (khoá, kèm lý do) để khách biết vì sao không dùng được.
-    .filter((m) => m.value !== 'WALLET' || walletBalance !== 0)
+    .filter((m) => offeredMethods.includes(m.value) && (m.value !== 'WALLET' || walletBalance !== 0))
     .map((m) => {
     const hint = quote.isSuccess ? paymentUnavailableReason(m.value, quote.data, walletBalance) : null;
     return { ...m, hint, disabled: hint !== null, cue: paymentMethodCue(m.value) };

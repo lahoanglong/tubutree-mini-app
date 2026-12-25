@@ -16,6 +16,7 @@ export const RELEASE_5_TO_8_FLAGS: readonly string[] = [
   'articles.quality_gate_enabled',
   'brands.follow_digest_enabled',
   'cart.waiting_card_enabled',
+  'checkout.bank_transfer_paused',
   'catalog.qa_enabled',
   'catalog.hygiene_scan_enabled',
   'catalog.merchant_feed_enabled',

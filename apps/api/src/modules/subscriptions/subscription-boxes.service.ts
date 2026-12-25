@@ -164,6 +164,7 @@ export class SubscriptionBoxesService {
     await this.assertEnabled();
     this.subs.assertIntervalWeeks(dto.intervalWeeks);
     const paymentMethod = this.subs.parsePaymentMethod(dto.paymentMethod);
+    await this.subs.assertTransferOpen(paymentMethod);
     for (const it of dto.items) this.subs.assertQuantity(it.quantity);
     const bad = validateBoxItems(dto.items);
     if (bad) throw new BadRequestException(bad);
@@ -296,6 +297,7 @@ export class SubscriptionBoxesService {
   async update(userId: string, boxId: string, dto: UpdateBoxInput) {
     await this.assertEnabled();
     const paymentMethod = dto.paymentMethod === undefined ? undefined : this.subs.parsePaymentMethod(dto.paymentMethod);
+    await this.subs.assertTransferOpen(paymentMethod);
     if (dto.intervalWeeks !== undefined) this.subs.assertIntervalWeeks(dto.intervalWeeks);
     const rescheduledAt = dto.nextRunDate === undefined ? undefined : this.subs.parseRescheduleDate(dto.nextRunDate);
     const expected = this.subs.parseExpectedNextRunAt(dto.expectedNextRunAt, rescheduledAt !== undefined);

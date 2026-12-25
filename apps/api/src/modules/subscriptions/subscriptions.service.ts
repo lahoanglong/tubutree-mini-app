@@ -53,6 +53,7 @@ import {
   type ZoneDaysOff,
 } from '@tubutree/shared-types';
 import { fulfillerOf } from '../checkout/checkout-split';
+import { BANK_TRANSFER_PAUSED_MESSAGE, bankTransferPaused } from '../checkout/bank-transfer-pause';
 import {
   assertZoneHcmOnly,
   loadZoneHcmPolicy,
@@ -441,6 +442,7 @@ export class SubscriptionsService {
   async create(userId: string, dto: CreateSubInput) {
     const paymentMethod = this.parsePaymentMethod(dto.paymentMethod);
     this.assertQuantity(dto.quantity);
+    await this.assertTransferOpen(paymentMethod);
     const variation = await this.prisma.variation.findUnique({
       where: { id: dto.variationId },
       include: {
@@ -680,6 +682,7 @@ export class SubscriptionsService {
   async update(userId: string, id: string, dto: UpdateSubInput) {
     const paymentMethod = dto.paymentMethod === undefined ? undefined : this.parsePaymentMethod(dto.paymentMethod);
     if (dto.quantity !== undefined) this.assertQuantity(dto.quantity);
+    await this.assertTransferOpen(paymentMethod);
     if (
       dto.intervalWeeks !== undefined &&
       !ANY_SUBSCRIPTION_INTERVAL_WEEKS.includes(dto.intervalWeeks)
@@ -2446,6 +2449,11 @@ export class SubscriptionsService {
     if (!Number.isInteger(quantity) || quantity < 1 || quantity > MAX_SUBSCRIPTION_QUANTITY) {
       throw new BadRequestException(`Số lượng không hợp lệ (1–${MAX_SUBSCRIPTION_QUANTITY}).`);
     }
+  }
+
+  /** Gói và hộp không nhận chuyển khoản mới khi đang tạm dừng (bank-transfer-pause.ts). */
+  async assertTransferOpen(method: SubscriptionPaymentMethod | undefined): Promise<void> {
+    if (method === 'BANK_TRANSFER' && (await bankTransferPaused(this.config))) throw new BadRequestException(BANK_TRANSFER_PAUSED_MESSAGE);
   }
 
   parsePaymentMethod(method: string | undefined): SubscriptionPaymentMethod {

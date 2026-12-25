@@ -221,6 +221,15 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Khách chưa đăng nhập bấm đặt hàng bị mời đăng nhập như trước, nút Mua ngay dừng ở giỏ. Trang theo dõi và tra cứu đơn đặt không đăng nhập (/don) ngừng mở được với khách; đơn đã đặt vẫn nằm trong hệ thống, nhân viên xem như thường.',
   },
   {
+    key: 'checkout.bank_transfer_paused',
+    group: 'checkout',
+    label: 'Tạm dừng nhận chuyển khoản',
+    description: 'Bật khi tài khoản nhận tiền chưa được xác nhận hoặc đang đổi. Khách không chọn được chuyển khoản trên Mini App và web: thanh toán, đơn CTV đặt hộ, gói định kỳ, đơn đại lý trả trước. Phí lấy rác tại nhà có công tắc riêng.',
+    fallback: false,
+    onWarning: 'Khách chỉ còn trả khi nhận hàng (COD) hoặc Ví Tubu. Đơn trên 5.000.000đ chỉ trả được bằng Ví. Khách chưa đăng nhập có đơn vượt trần COD phải đăng nhập mới đặt được. Đơn chuyển khoản đang chờ sẽ không hiện mã QR nữa và tự huỷ khi quá hạn: gọi cho các khách đó trước.',
+    offWarning: 'Khách chọn được chuyển khoản trở lại, tiền vào tài khoản đang ghi ở nhóm cấu hình payment. Chỉ tắt sau khi đã kiểm đúng số tài khoản.',
+  },
+  {
     key: 'checkout.partner_transfer_enabled',
     group: 'checkout',
     label: 'Chuyển khoản trước cho đơn hoa',

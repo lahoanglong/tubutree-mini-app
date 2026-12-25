@@ -9,6 +9,7 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { parseIdempotencyKey } from './idempotency-key';
+import { bankTransferPaused } from './bank-transfer-pause';
 import { partnerTransferDeadline, transferPartnersOf } from './partner-transfer';
 import { flowerMatchesPlaced, resolveFlowerShipment, withoutFlower } from './flower-checkout';
 import { assertZoneHcmOnly, loadZoneHcmPolicy, zoneHcmHintOf, type ZoneHcmHint } from './zone-delivery-rules';
@@ -496,9 +497,12 @@ export class CheckoutService {
     // Quà tặng dùng thử 0đ theo mốc (cờ commerce.gift_trial_enabled): cùng hàm với giỏ, xét trên đúng phần hàng đang đặt.
     const giftTrial = (await this.giftTrial?.summaryFor(userId, cart.items)) ?? null;
     const blockedPaymentMethods: Record<string, string> = {};
-    const transferPartners = await transferPartnersOf(computed.shipments, { config: this.config, prisma: this.prisma });
+    const [transferPartners, transferPaused] = await Promise.all([
+      transferPartnersOf(computed.shipments, { config: this.config, prisma: this.prisma }),
+      bankTransferPaused(this.config),
+    ]);
     for (const method of QUOTED_PAYMENT_METHODS) {
-      const reason = paymentMethodBlockReason(computed.shipments, method, transferPartners);
+      const reason = paymentMethodBlockReason(computed.shipments, method, transferPartners, transferPaused);
       if (reason) blockedPaymentMethods[method] = reason;
     }
     return {
@@ -724,12 +728,15 @@ export class CheckoutService {
     const giftSummary = giftSettings?.enabled ? await this.giftTrial!.summaryFor(userId, cart.items, { settings: giftSettings }) : null;
     const giftPick = resolveGiftTrial(giftSummary, dto.giftVariationId);
     const paymentMethod = computed.total === 0 ? 'COD' : dto.paymentMethod;
-    const transferPartners = await transferPartnersOf(computed.shipments, { config: this.config, prisma: this.prisma });
+    const [transferPartners, transferPaused] = await Promise.all([
+      transferPartnersOf(computed.shipments, { config: this.config, prisma: this.prisma }),
+      bankTransferPaused(this.config),
+    ]);
     if (guest && paymentMethod === 'COD' && computed.total > guest.codMax) {
-      const canTransfer = paymentMethodBlockReason(computed.shipments, 'BANK_TRANSFER', transferPartners) === null;
+      const canTransfer = paymentMethodBlockReason(computed.shipments, 'BANK_TRANSFER', transferPartners, transferPaused) === null;
       throw new BadRequestException({ statusCode: 400, error: 'Bad Request', code: GUEST_COD_OVER_MAX, message: guestCodOverMaxMessage(guest.codMax, canTransfer) });
     }
-    const blocked = paymentMethodBlockReason(computed.shipments, paymentMethod, transferPartners);
+    const blocked = paymentMethodBlockReason(computed.shipments, paymentMethod, transferPartners, transferPaused);
     if (blocked) {
       throw new BadRequestException({ statusCode: 400, error: 'Bad Request', code: PAYMENT_METHOD_NOT_ALLOWED, message: blocked });
     }
@@ -1656,9 +1663,12 @@ export class CheckoutService {
     const terms = await this.shipmentTerms(groups, amounts.map((a) => a.subtotal), null, false, firstOrderFrom);
     const shipments = groups.map((g, i) => ({ fulfiller: g.fulfiller, total: amounts[i]!.goodsAfterAll + terms[i]!.shippingFee }));
     const blockedPaymentMethods: Record<string, string> = {};
-    const transferPartners = await transferPartnersOf(shipments, { config: this.config, prisma: this.prisma });
+    const [transferPartners, transferPaused] = await Promise.all([
+      transferPartnersOf(shipments, { config: this.config, prisma: this.prisma }),
+      bankTransferPaused(this.config),
+    ]);
     for (const method of QUOTED_PAYMENT_METHODS) {
-      const reason = paymentMethodBlockReason(shipments, method, transferPartners);
+      const reason = paymentMethodBlockReason(shipments, method, transferPartners, transferPaused);
       if (reason) blockedPaymentMethods[method] = reason;
     }
     return {
