@@ -15,6 +15,20 @@ const line = (page: Page) => page.getByTestId('cart-line').filter({ hasText: NAM
 const plus = (row: Locator) => row.getByRole('button', { name: `Tăng số lượng ${NAME}` });
 const minus = (row: Locator) => row.getByRole('button', { name: `Giảm số lượng ${NAME}` });
 const top = async (l: Locator) => Math.round((await l.boundingBox())!.y);
+/** Vùng báo trống chiếm bao nhiêu px ở 360px: chiều cao dòng trừ chiều cao khi gỡ hẳn vùng đó khỏi bố cục. */
+async function emptyNoteHeight(page: Page, row: Locator): Promise<number> {
+  await page.setViewportSize({ width: 360, height: 800 });
+  const px = await row.evaluate((el) => {
+    const note = el.querySelector<HTMLElement>('[data-testid="cart-flash-note"]')!;
+    const withNote = el.getBoundingClientRect().height;
+    note.style.display = 'none';
+    const without = el.getBoundingClientRect().height;
+    note.style.display = '';
+    return withNote - without;
+  });
+  await page.setViewportSize({ width: 375, height: 812 });
+  return px;
+}
 
 async function shoot(page: Page, name: string): Promise<void> {
   if (!SHOTS_DIR) return;
@@ -54,6 +68,7 @@ test.describe('Giỏ web: dòng Giờ vàng vượt suất nói lý do', () => {
     const note = row.getByRole('status');
     await expect(row.getByText('Giờ vàng', { exact: true })).toBeVisible({ timeout: 30_000 });
     await expect(note).toHaveText('');
+    expect(await emptyNoteHeight(page, row), 'vùng báo trống không chiếm chỗ').toBe(0);
     const plusBefore = await top(plus(row));
     const nextBefore = await top(page.getByTestId('cart-line').nth(1));
     await shoot(page, 'khach-2');
@@ -102,6 +117,7 @@ test.describe('Giỏ web: dòng Giờ vàng vượt suất nói lý do', () => {
     const note = row.getByRole('status');
     await expect(row.getByTestId('cart-flash-badge')).toBeVisible({ timeout: 30_000 });
     await expect(note).toHaveText('');
+    expect(await emptyNoteHeight(page, row), 'vùng báo trống không chiếm chỗ').toBe(0);
     const plusBefore = await top(plus(row));
     await shoot(page, 'tai-khoan-2');
 
