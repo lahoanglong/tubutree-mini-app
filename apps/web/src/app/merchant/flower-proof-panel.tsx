@@ -9,7 +9,11 @@ import { addFlowerProof, listFlowerProofs, signFlowerProof } from '@/lib/merchan
 import { readAndCompressImage } from '@/lib/image-compress';
 import { formatDateTime } from '@/lib/format-date';
 import { actionErrorText } from '@/lib/error-text';
+import { withDeadline } from '@/lib/with-deadline';
 import { BTN_XS_SECONDARY, FIELD_XS, ToneBadge } from '@/components/admin/ui';
+
+/** Bằng ảnh đại diện và ảnh đánh giá (`cloudinary-upload.ts`): đủ cho ảnh đã nén qua 3G yếu. */
+const UPLOAD_TIMEOUT_MS = 120_000;
 
 const DECISION_LABEL = { APPROVED: 'Khách đã duyệt', CHANGE_REQUEST: 'Khách muốn chỉnh' } as const;
 
@@ -29,9 +33,13 @@ async function uploadFlowerProof(orderId: string, file: File, note: string) {
   const form = new FormData();
   Object.entries(signedUploadFields(sig)).forEach(([k, v]) => form.append(k, v));
   form.append('file', blob, 'flower-proof.jpg');
-  const res = await fetch(signedUploadEndpoint(sig), { method: 'POST', body: form });
-  if (!res.ok) throw new Error('Tải ảnh lên chưa được, bạn thử lại nhé.');
-  const secureUrl = ((await res.json()) as { secure_url?: unknown }).secure_url;
+  const secureUrl = await withDeadline(UPLOAD_TIMEOUT_MS, async (signal) => {
+    const res = await fetch(signedUploadEndpoint(sig), { method: 'POST', body: form, signal });
+    return res.ok ? ((await res.json()) as { secure_url?: unknown }).secure_url : null;
+  }).catch((e: unknown) => {
+    if ((e as { name?: unknown } | null)?.name === 'AbortError') return null;
+    throw e;
+  });
   if (typeof secureUrl !== 'string') throw new Error('Tải ảnh lên chưa được, bạn thử lại nhé.');
   return addFlowerProof(orderId, secureUrl, note);
 }

@@ -9,6 +9,7 @@ import { wishlistIdsQuery } from '@tubutree/app-core/queries/wishlist';
 import { useAuthPhase } from '@/lib/auth-phase';
 import { coreHttp } from '@/lib/core-http';
 import { actionErrorText } from '@/lib/error-text';
+import { rememberLoginIntent } from '@/lib/login-intent';
 import { announceNotice } from '@/lib/notice';
 import { loginHref } from '@/lib/return-to';
 import { trackPdpAction } from '@/components/analytics/funnel';
@@ -21,13 +22,15 @@ let inFlight = 0;
 // Nhiều tim cùng chờ phiên mà ra khách thì chỉ một lần sang đăng nhập (cờ riêng từng tim sẽ đẩy mỗi tim một lần). Đặt lại ở mọi pha khác "guest", kể cả lúc dựng, nên lần khôi phục sau vẫn đẩy được.
 let loginPushed = false;
 
-function sendToggle(qc: QueryClient, productId: string, want: boolean) {
+function sendToggle(qc: QueryClient, productId: string, want: boolean): Promise<boolean> {
   inFlight += 1;
+  let saved = true;
   const tail: Promise<void> = (tails.get(productId) ?? Promise.resolve())
     .then(async () => {
       try {
         await (want ? addWishlist(coreHttp, productId) : removeWishlist(coreHttp, productId));
       } catch (e) {
+        saved = false;
         // Không hoàn tác từng bước: hết lệnh chờ thì tải lại từ máy chủ, tim về đúng trạng thái thật. Nói lý do, kẻo khách thấy tim tự đổi lại.
         announceNotice(actionErrorText(e));
       }
@@ -41,7 +44,11 @@ function sendToggle(qc: QueryClient, productId: string, want: boolean) {
       }
     });
   tails.set(productId, tail);
+  return tail.then(() => saved);
 }
+
+/** Lưu nốt món khách bấm tim trước khi đăng nhập (`LoginIntentRunner`). Máy chủ nhận lại món đã lưu mà không lỗi; hỏng thì câu lỗi đã được báo, trả false. */
+export const saveToWishlist = (qc: QueryClient, productId: string): Promise<boolean> => sendToggle(qc, productId, true);
 
 /**
  * Nút tim yêu thích, tự đọc danh sách id đã thích. Mỗi lần chạm đổi tim ngay trên cache theo trạng thái mới nhất (kể cả lần chạm trước
@@ -80,10 +87,14 @@ export function WishlistHeart({
     const want = !current.includes(productId);
     setPopping(want);
     qc.setQueryData<string[]>(IDS_KEY, want ? [...current, productId] : current.filter((id) => id !== productId));
-    sendToggle(qc, productId, want);
+    void sendToggle(qc, productId, want);
     if (want && pdpSlug) trackPdpAction('wishlist_add', pdpSlug);
   };
-  const toLogin = () => router.push(loginHref(`${window.location.pathname}${window.location.search}`));
+  const toLogin = () => {
+    const path = `${window.location.pathname}${window.location.search}`;
+    rememberLoginIntent({ kind: 'wishlist', id: productId, path });
+    router.push(loginHref(path));
+  };
 
   // Chạm lúc app còn đang khôi phục phiên không bị nuốt: nhớ ý định (một cờ, nên chạm nhiều lần vẫn là một ý định thích, không thêm rồi bỏ) và làm khi pha ra.
   const waitingForSession = useRef(false);

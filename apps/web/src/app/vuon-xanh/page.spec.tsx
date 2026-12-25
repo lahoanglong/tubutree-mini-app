@@ -201,6 +201,72 @@ describe('Vườn Xanh: trạng thái trang', () => {
   });
 });
 
+describe('Vườn Xanh: phần phụ lỗi hay treo thì nói ra và cho thử lại', () => {
+  const row = (c: HTMLElement) => c.querySelector<HTMLElement>('[data-testid="garden-part-error"]');
+  const later = (ms: number) => act(async () => void (await new Promise((r) => setTimeout(r, ms))));
+  const ok = () => Object.assign(state.data, { '/game/community': null, '/game/collection': [] });
+
+  it('nhiệm vụ không tải được: một dòng báo kèm Thử lại; bấm thì tải lại đúng phần đó rồi dòng biến mất', async () => {
+    ok();
+    state.fail.set('/game/missions', 1);
+    const c = await mount();
+    expect(row(c)!.textContent).toContain('Một phần Vườn Xanh chưa tải được.');
+    expect(c.textContent).toContain('Chuỗi 3 ngày');
+    const quizCalls = getsOf('/game/quiz/today').length;
+    click(btn(row(c)!, 'Thử lại'));
+    await flush(8);
+    expect(getsOf('/game/missions')).toHaveLength(2);
+    expect(getsOf('/game/quiz/today')).toHaveLength(quizCalls);
+    expect(row(c)).toBeNull();
+    expect(c.textContent).toContain('Đánh giá 3 sản phẩm');
+  });
+
+  it('thử lại mà máy chủ treo: dòng còn đó và nút báo bận, không trống', async () => {
+    ok();
+    state.fail.set('/game/missions', 1);
+    const c = await mount();
+    state.hang.add('/game/missions');
+    click(btn(row(c)!, 'Thử lại'));
+    await flush(8);
+    expect(btn(row(c)!, 'Thử lại').getAttribute('aria-busy')).toBe('true');
+  });
+
+  it('tab Khu vườn: rừng cây không tải được thì báo; tab Chăm vườn không báo hộ', async () => {
+    ok();
+    state.data['/game/garden'] = { plots: [] };
+    state.fail.set('/game/forest', 1);
+    state.search = 'tab=garden';
+    expect(row(await mount())).not.toBeNull();
+    state.fail.set('/game/forest', 1);
+    state.search = '';
+    expect(row(await mount())).toBeNull();
+  });
+
+  it('khách, "Chơi hôm nay" lỗi thật: báo kèm Thử lại; cờ game mini tắt (404) là bình thường, không báo', async () => {
+    state.phase = 'guest';
+    expect(row(await mount())).toBeNull();
+    state.fail.set('/game/mini/today', 2);
+    const c = await mount();
+    await later(1_200);
+    await flush(4);
+    expect(row(c)).not.toBeNull();
+    click(btn(row(c)!, 'Thử lại'));
+    await flush(8);
+    expect(row(c)).toBeNull();
+  });
+
+  it('khôi phục phiên treo quá 20 giây: thay khung chờ bằng lời báo và nút Thử lại', async () => {
+    vi.useFakeTimers();
+    state.phase = 'loading';
+    const r = render(<GamePage />);
+    mounted.push(r);
+    await act(async () => void (await vi.advanceTimersByTimeAsync(19_000)));
+    expect(r.container.querySelector('[role="alert"]')).toBeNull();
+    await act(async () => void (await vi.advanceTimersByTimeAsync(1_100)));
+    expect(btn(r.container, 'Thử lại')).not.toBeNull();
+  });
+});
+
 describe('Vườn Xanh: khung, tab và thẻ vườn', () => {
   it('bốn tab Chăm vườn / Sảnh Game / Khu vườn / Cộng đồng, mở sẵn Chăm vườn, khối của tab khác ẩn nhưng vẫn dựng', async () => {
     const c = await mount();
