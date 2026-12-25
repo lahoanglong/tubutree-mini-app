@@ -127,7 +127,7 @@ describe('ReorderSheet', () => {
     expect(cta().textContent).toBe('Thêm vào giỏ (3)');
     click(cta());
     await flush(6);
-    expect(mocks.post).toHaveBeenCalledWith('/orders/TUBU1/repurchase', { items: [{ orderItemId: 'a', quantity: 3 }], addSource: 'repurchase' });
+    expect(mocks.post).toHaveBeenCalledWith('/orders/TUBU1/repurchase', { items: [{ orderItemId: 'a', quantity: 3 }], addSource: 'repurchase' }, { headers: { 'Idempotency-Key': expect.any(String) } });
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(mocks.push).toHaveBeenCalledWith('/gio-hang');
   });

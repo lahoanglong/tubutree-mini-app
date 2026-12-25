@@ -3402,7 +3402,7 @@ model GameSpin {
 
 /// Khoá chống gửi trùng của các thao tác game tốn điểm/nước (spin, streak-freeze/buy): Idempotency-Key TUỲ CHỌN. Cùng (userId, action, key) gửi lại
 /// trả đúng `result` đã lưu, không trừ thêm. Ghi trong CÙNG transaction với lần trừ nên không có khoá mồ côi.
-/// Thêm giỏ dùng chung bảng này (action `cart-add`): `result` là nội dung lần thêm, gửi lại cùng khoá thì trả giỏ hiện tại.
+/// Thêm giỏ dùng chung bảng này (action `cart-add`): `result` là nội dung lần thêm, gửi lại cùng khoá thì trả giỏ hiện tại. Mua lại đơn: `{ content, lines }`.
 model GameActionKey {
   id        String   @id @default(cuid())
   userId    String

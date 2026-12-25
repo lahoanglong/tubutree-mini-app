@@ -8,7 +8,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { decodeKeysetCursor, encodeKeysetCursor, KEYSET_ORDER, keysetAfter } from '../../common/keyset-cursor';
 import { paginated, skipTake } from '../../common/pagination';
 import { LoyaltyService } from '../loyalty/loyalty.service';
-import { CartService } from '../cart/cart.service';
+import { CartService, type AddItemsOutcome } from '../cart/cart.service';
 import { FlashSaleService, type EffectivePrice } from '../flash-sale/flash-sale.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { SystemConfigService } from '../system-config/system-config.service';
@@ -199,6 +199,8 @@ export interface RepurchaseLineResult {
 export interface RepurchaseInput {
   items?: { orderItemId: string; quantity: number }[];
   addSource?: RepurchaseAddSource;
+  /** Tuỳ chọn (bản khách cũ không gửi): gửi lại cùng khoá thì trả kết quả lần đầu, không cộng thêm. */
+  idempotencyKey?: string;
 }
 
 function statusWhere(filter: OrderListFilter): Prisma.OrderWhereInput {
@@ -780,6 +782,9 @@ export class OrdersService {
    * dừng vòng lặp (bản cũ: addItem ném giữa vòng lặp → 400 sau khi đã thêm một phần, A2-05).
    * Response giữ các trường giỏ ở top-level (bản miniapp cũ: setQueryData(['cart'], res)) + `cart`
    * (spec §3.2) + `results` từng dòng.
+   *
+   * Có `idempotencyKey` (cùng bảng khoá với thêm giỏ): khoá và kết quả từng dòng ghi cùng giao dịch với lần cộng, gửi lại thì trả kết quả đã lưu.
+   * `noneLeftInCart` báo món của lần đó đã rời giỏ (khách xoá hay đặt đơn xong): khách bấm lúc này là muốn thêm nữa nên app gửi khoá mới.
    */
   async repurchase(userId: string, code: string, input: RepurchaseInput = {}) {
     const order = await this.detail(userId, code);
@@ -793,6 +798,50 @@ export class OrdersService {
     // Quà tặng dùng thử 0đ không mua lại (vào giỏ sẽ thành giá thường); app cũ gửi cả id dòng quà thì bỏ qua, không báo dòng lỗi.
     const buyable = order.items.filter((i) => !i.isGift);
     const lines = requested ? buyable.filter((i) => requested.has(i.id)) : buyable;
+    const key = input.idempotencyKey;
+    const content = `repurchase:${order.code}:${requested ? [...requested].map(([id, quantity]) => `${id}:${quantity}`).sort().join('|') : '*'}`;
+    const savedLines = async () => (key ? this.cart.savedRepurchaseLines<RepurchaseLineResult>(userId, key, content) : null);
+    // Hỏi trước mọi kiểm tra tồn: lần trước đã lấy nốt hàng thì lần gửi lại vẫn nhận "đã thêm".
+    let saved = await savedLines();
+    let results = saved;
+    let fallbackPrice = new Map<string, number>();
+    if (!results) {
+      const added = await this.addRepurchaseLines(userId, lines, requested, input.addSource ?? 'repurchase', key ? { key, content } : undefined);
+      // Hỏi lại sau khi ghi: yêu cầu song song cùng khoá có thể đã ghi trước, khi đó kết quả đúng là bản đã lưu chứ không phải bản vừa tính.
+      saved = await savedLines();
+      results = saved ?? added.results;
+      fallbackPrice = added.price;
+    }
+
+    const cartNow = await this.cart.getCart(userId);
+    const { items = [], unavailableItems = [] } = cartNow as unknown as {
+      items?: { variationId?: string; unitPrice?: number }[];
+      unavailableItems?: { variationId?: string }[];
+    };
+    // Giá hiện tại lấy từ giỏ vừa dựng (đã qua luật Giờ vàng), không tự tính lại từ giá niêm yết.
+    const cartPrice = new Map(items.map((it) => [it.variationId, it.unitPrice] as const));
+    const lineById = new Map(lines.map((l) => [l.id, l]));
+    const inCart = new Set([...items, ...unavailableItems].map((it) => it.variationId));
+    let left = false;
+    const priced = results.map((r) => {
+      const line = lineById.get(r.orderItemId);
+      if (!line || r.addedQuantity === 0) return r;
+      if (inCart.has(line.variationId)) left = true;
+      const now = cartPrice.get(line.variationId) ?? fallbackPrice.get(line.variationId);
+      return typeof now === 'number' && now !== line.unitPrice ? { ...r, priceChange: { from: line.unitPrice, to: now } } : r;
+    });
+    const cart = toPublicCart(cartNow);
+    return { ...cart, cart, results: priced, ...(saved && !left ? { noneLeftInCart: true } : {}) };
+  }
+
+  /** Kiểm từng dòng rồi thêm cả loạt vào giỏ một lần. `price` là giá đang bán của phân loại, dùng khi giỏ không cho biết giá. */
+  private async addRepurchaseLines(
+    userId: string,
+    lines: { id: string; variationId: string; quantity: number }[],
+    requested: Map<string, number> | null,
+    addSource: RepurchaseAddSource,
+    claim: { key: string; content: string } | undefined,
+  ): Promise<{ results: RepurchaseLineResult[]; price: Map<string, number> }> {
     const [variations, cartRow] = await Promise.all([
       this.prisma.variation.findMany({
         where: { id: { in: [...new Set(lines.map((l) => l.variationId))] } },
@@ -805,7 +854,7 @@ export class OrdersService {
     ]);
     const byId = new Map(variations.map((v) => [v.id, v]));
     const inCart = new Map<string, number>((cartRow?.items ?? []).map((ci) => [ci.variationId, ci.quantity]));
-    const addSource = input.addSource ?? 'repurchase';
+    const price = new Map(variations.map((v) => [v.id, v.salePrice ?? v.retailPrice]));
     const results: RepurchaseLineResult[] = [];
     // Dòng qua được kiểm tra đọc sẵn; ghi cả loạt một lần (addItems) rồi mới chốt kết quả, để không dựng lại giỏ theo từng dòng.
     const pending: { slot: number; line: (typeof lines)[number]; variationId: string; qty: number; want: number }[] = [];
@@ -828,50 +877,44 @@ export class OrdersService {
       results.push({ orderItemId: line.id, status: 'added', addedQuantity: qty });
     }
 
-    let cartNow: Awaited<ReturnType<CartService['getCart']>> | undefined;
-    if (pending.length > 0) {
-      // Thêm bù chạy trong CÙNG lần addItems (callback nhận kết quả vòng đầu): lần ghi thứ hai riêng để lại giỏ nửa vời khi lỗi hạ tầng và ghi add_to_cart hai lần.
-      // Chỗ mà dòng bị từ chối đã giữ trong inCart nhưng không vào giỏ được trả lại cho dòng sau cùng variation đã bị kẹp nhỏ vì phần đó.
-      const outcomes = await this.cart.addItems(userId, pending.map((p) => ({ variationId: p.variationId, quantity: p.qty, addSource })), {
-        topUp: (first) => {
-          const freed = new Map<string, number>();
-          const topUps: { index: number; quantity: number }[] = [];
-          pending.forEach((p, i) => {
-            const outcome = first[i]!;
-            if (!outcome.ok) {
-              freed.set(p.variationId, (freed.get(p.variationId) ?? 0) + p.qty);
-            } else if (p.qty < p.want) {
-              const extra = Math.min(p.want - p.qty, freed.get(p.variationId) ?? 0);
-              if (extra > 0) {
-                freed.set(p.variationId, (freed.get(p.variationId) ?? 0) - extra);
-                topUps.push({ index: i, quantity: extra });
-              }
-            }
-          });
-          return topUps;
-        },
-      });
-      // Giá hiện tại lấy từ giỏ vừa dựng (đã qua luật Giờ vàng), không tự tính lại từ giá niêm yết.
-      cartNow = await this.cart.getCart(userId);
-      const cartPrice = new Map(
-        ((cartNow as unknown as { items?: { variationId?: string; unitPrice?: number }[] }).items ?? []).map((it) => [it.variationId, it.unitPrice] as const),
-      );
+    if (pending.length === 0) return { results, price };
+    const settle = (outcomes: AddItemsOutcome[]): RepurchaseLineResult[] => {
+      const settled = [...results];
       pending.forEach((p, i) => {
         const outcome = outcomes[i]!;
-        const v = byId.get(p.variationId)!;
-        const now = cartPrice.get(p.variationId) ?? v.salePrice ?? v.retailPrice;
-        const priceChange = typeof now === 'number' && now !== p.line.unitPrice ? { priceChange: { from: p.line.unitPrice, to: now } } : {};
         // Lỗi nghiệp vụ của RIÊNG dòng này (tồn kho đổi giữa lúc đọc và ghi, SP vừa bị ẩn) → bỏ qua dòng; lỗi hạ tầng do addItems ném ra.
         if (!outcome.ok) {
-          results[p.slot] = { orderItemId: p.line.id, status: 'skipped', reason: outcome.error === 'UNAVAILABLE' ? 'INACTIVE' : 'EXCEEDS_STOCK', addedQuantity: 0 };
+          settled[p.slot] = { orderItemId: p.line.id, status: 'skipped', reason: outcome.error === 'UNAVAILABLE' ? 'INACTIVE' : 'EXCEEDS_STOCK', addedQuantity: 0 };
           return;
         }
         const added = p.qty + (outcome.toppedUp ?? 0);
-        if (added < p.want) results[p.slot] = { orderItemId: p.line.id, status: 'partial', reason: 'EXCEEDS_STOCK', addedQuantity: added, ...priceChange };
-        else results[p.slot] = { orderItemId: p.line.id, status: 'added', addedQuantity: added, ...priceChange };
+        if (added < p.want) settled[p.slot] = { orderItemId: p.line.id, status: 'partial', reason: 'EXCEEDS_STOCK', addedQuantity: added };
+        else settled[p.slot] = { orderItemId: p.line.id, status: 'added', addedQuantity: added };
       });
-    }
-    const cart = toPublicCart(cartNow ?? (await this.cart.getCart(userId)));
-    return { ...cart, cart, results };
+      return settled;
+    };
+    // Thêm bù chạy trong CÙNG lần addItems (callback nhận kết quả vòng đầu): lần ghi thứ hai riêng để lại giỏ nửa vời khi lỗi hạ tầng và ghi add_to_cart hai lần.
+    // Chỗ mà dòng bị từ chối đã giữ trong inCart nhưng không vào giỏ được trả lại cho dòng sau cùng variation đã bị kẹp nhỏ vì phần đó.
+    const outcomes = await this.cart.addItems(userId, pending.map((p) => ({ variationId: p.variationId, quantity: p.qty, addSource })), {
+      claim: claim && { ...claim, lines: settle },
+      topUp: (first) => {
+        const freed = new Map<string, number>();
+        const topUps: { index: number; quantity: number }[] = [];
+        pending.forEach((p, i) => {
+          const outcome = first[i]!;
+          if (!outcome.ok) {
+            freed.set(p.variationId, (freed.get(p.variationId) ?? 0) + p.qty);
+          } else if (p.qty < p.want) {
+            const extra = Math.min(p.want - p.qty, freed.get(p.variationId) ?? 0);
+            if (extra > 0) {
+              freed.set(p.variationId, (freed.get(p.variationId) ?? 0) - extra);
+              topUps.push({ index: i, quantity: extra });
+            }
+          }
+        });
+        return topUps;
+      },
+    });
+    return { results: settle(outcomes), price };
   }
 }

@@ -1,7 +1,8 @@
-import { Body, Controller, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, Headers, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { IsOptional, IsString, MaxLength } from 'class-validator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { parseIdempotencyKey } from '../checkout/idempotency-key';
 import { OrderCsatDto, OrderListQuery, RepurchaseDto } from './dto/orders.dto';
 import { CancelOrderDto, ChooseRefundDestinationDto, ReturnEstimateDto, ReturnRequestDto } from './dto/return-request.dto';
 import { OrdersService } from './orders.service';
@@ -97,8 +98,14 @@ export class OrdersController {
   }
 
   @Post(':code/repurchase')
-  repurchase(@CurrentUser('sub') userId: string, @Param('code') code: string, @Body() dto: RepurchaseDto) {
-    return this.orders.repurchase(userId, code, { items: dto?.items, addSource: dto?.addSource });
+  repurchase(
+    @CurrentUser('sub') userId: string,
+    @Param('code') code: string,
+    @Body() dto: RepurchaseDto,
+    @Headers('idempotency-key') idempotencyKey?: string,
+  ) {
+    const key = parseIdempotencyKey(idempotencyKey);
+    return this.orders.repurchase(userId, code, { items: dto?.items, addSource: dto?.addSource, idempotencyKey: key });
   }
 
   @Post(':code/return-request')

@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
-import { fakeHttp } from './fake-http';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { resetCartAddKeys } from './cart-add-key';
+import { fakeHttp, type RecordedCall } from './fake-http';
 import {
   cancelOrder,
   chooseRefundDestination,
@@ -91,10 +92,54 @@ describe('orders — hợp đồng gọi API', () => {
     const results = [{ orderItemId: 'i1', status: 'added', addedQuantity: 1 }];
     const v2 = fakeHttp(() => ({ ...CART, cart: CART, results }));
     expect(await repurchaseOrder(v2.http, 'T1', { items: [{ orderItemId: 'i1', quantity: 2 }], addSource: 'repurchase' })).toEqual({ cart: CART, results, legacy: false });
-    expect(v2.calls).toEqual([{ method: 'post', path: '/orders/T1/repurchase', body: { items: [{ orderItemId: 'i1', quantity: 2 }], addSource: 'repurchase' } }]);
+    expect(v2.calls).toEqual([{ method: 'post', path: '/orders/T1/repurchase', body: { items: [{ orderItemId: 'i1', quantity: 2 }], addSource: 'repurchase' }, opts: { headers: { 'Idempotency-Key': expect.any(String) } } }]);
     const legacy = fakeHttp(() => CART);
     expect(await repurchaseOrder(legacy.http, 'T1')).toEqual({ cart: CART, results: [], legacy: true });
     expect(legacy.calls[0]!.body).toEqual({});
+  });
+
+  describe('repurchaseOrder: Idempotency-Key', () => {
+    const BODY = { items: [{ orderItemId: 'i1', quantity: 2 }, { orderItemId: 'i2', quantity: 1 }] };
+    const OK = { ...CART, cart: CART, results: [{ orderItemId: 'i1', status: 'added', addedQuantity: 2 }] };
+    const keyOf = (c: RecordedCall) => c.opts?.headers?.['Idempotency-Key'];
+    /** Lần lượt trả từng phản hồi; Error thì ném. */
+    const script = (...steps: unknown[]) =>
+      fakeHttp(() => {
+        const step = steps.shift();
+        if (step instanceof Error) throw step;
+        return step;
+      });
+    beforeEach(() => resetCartAddKeys());
+
+    it('hết giờ chờ rồi bấm lại: gửi đúng khoá cũ, thứ tự dòng không tính; xong rồi bấm tiếp là khoá mới', async () => {
+      const { http, calls } = script(new Error('timeout'), OK, OK);
+      await expect(repurchaseOrder(http, 'T1', BODY)).rejects.toThrow('timeout');
+      await repurchaseOrder(http, 'T1', { items: [...BODY.items].reverse() });
+      await repurchaseOrder(http, 'T1', BODY);
+      const [a, b, c] = calls.map(keyOf);
+      expect(a).toMatch(/^[A-Za-z0-9_-]{8,128}$/);
+      expect(b).toBe(a);
+      expect(c).not.toBe(a);
+    });
+
+    it('khác đơn, khác số lượng hay mua cả đơn: khoá khác', async () => {
+      const { http, calls } = script(new Error('timeout'), OK, OK, OK);
+      await expect(repurchaseOrder(http, 'T1', BODY)).rejects.toThrow('timeout');
+      await repurchaseOrder(http, 'T2', BODY);
+      await repurchaseOrder(http, 'T1', { items: [{ orderItemId: 'i1', quantity: 3 }, { orderItemId: 'i2', quantity: 1 }] });
+      await repurchaseOrder(http, 'T1');
+      expect(new Set(calls.map(keyOf)).size).toBe(4);
+    });
+
+    it('lần trước đã vào giỏ rồi khách xoá hết (hay đặt đơn xong): gửi lại một lần với khoá mới; cờ không lọt vào giỏ', async () => {
+      const { http, calls } = script(new Error('timeout'), { ...OK, noneLeftInCart: true }, OK);
+      await expect(repurchaseOrder(http, 'T1', BODY)).rejects.toThrow('timeout');
+      expect(await repurchaseOrder(http, 'T1', BODY)).toEqual({ cart: CART, results: OK.results, legacy: false });
+      const [a, b, c] = calls.map(keyOf);
+      expect(b).toBe(a);
+      expect(c).not.toBe(a);
+      expect(calls).toHaveLength(3);
+    });
   });
 
   it('normalizeRepurchaseResponse: v2 top-level, v2 thật, legacy', () => {

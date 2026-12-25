@@ -508,6 +508,7 @@ describe('/tai-khoan/thong-bao: tin "Đã giao" kèm lời mời đánh giá (OR
         ],
         addSource: 'repurchase',
       },
+      { headers: { 'Idempotency-Key': expect.any(String) } },
     ]);
     expect(mocks.push).toHaveBeenCalledWith('/gio-hang');
   });
