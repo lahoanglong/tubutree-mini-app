@@ -449,7 +449,9 @@ test.describe('Buy-flow 4a — nhắc mua lại, đặt hàng thành công, bố
       await page.getByRole('button', { name: 'Mua lại ngay' }).click();
       await expect(page).toHaveURL(new RegExp(`${c.to.replace(/\//g, '\\/')}$`), { timeout: 15_000 });
       await expect(page.getByRole('button', { name: 'Thêm vào giỏ (1)' })).toHaveCount(0);
-      expect(api.callsTo('GET', '/me/purchased-items').map((x) => x.query.get('variationId'))).toEqual(['var-1']);
+      // Màn đích tự tải danh sách đã mua của nó (cùng đường dẫn, limit khác 1, không variationId), nên chỉ xét lời tra cứu của nút: limit=1 hoặc có variationId.
+      const lookups = api.callsTo('GET', '/me/purchased-items').filter((x) => x.query.get('limit') === '1' || x.query.has('variationId'));
+      expect(lookups.map((x) => x.query.get('variationId'))).toEqual(['var-1']);
 
       await flushEvents(page);
       await expect.poll(() => eventsNamed(api, 'reorder_reminder_cta').length, { timeout: 15_000 }).toBeGreaterThan(0);
