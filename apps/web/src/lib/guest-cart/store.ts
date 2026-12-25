@@ -22,6 +22,8 @@ export interface GuestCartLine {
    * min(tồn, mốc + khách) chứ không cộng thêm lần nữa: lần trước mất mạng sau khi máy chủ đã nhận cũng không thành gấp đôi.
    */
   mergeBase?: { inCart: number; at: number };
+  /** Phần của `quantity` do lần "Mua ngay" gần nhất thêm: bấm lại thì thay phần này, không cộng nữa. Khách sửa dòng bằng cách khác thì bỏ. */
+  buyNow?: number;
 }
 
 export type GuestAddResult =
@@ -48,10 +50,12 @@ function parseMergeBase(v: unknown): GuestCartLine['mergeBase'] | null {
   return { inCart, at };
 }
 
-/** Dòng khách tự đổi số lượng là ý định mới: bỏ mốc gộp cũ. */
-function withoutBase({ mergeBase: _drop, ...line }: GuestCartLine): GuestCartLine {
+/** Dòng khách tự đổi số lượng là ý định mới: bỏ mốc gộp cũ và phần "Mua ngay". */
+function withoutBase({ mergeBase: _drop, buyNow: _bought, ...line }: GuestCartLine): GuestCartLine {
   return line;
 }
+
+const parseBuyNow = (v: unknown, quantity: number): number | null => (typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= quantity ? v : null);
 
 /** Đọc mảng đã lưu, bỏ dòng sai dạng, gộp dòng trùng phân loại, kẹp số lượng và số dòng về trần. */
 export function parseGuestCart(raw: string | null): readonly GuestCartLine[] {
@@ -72,9 +76,12 @@ export function parseGuestCart(raw: string | null): readonly GuestCartLine[] {
     if (typeof quantity !== 'number' || !Number.isFinite(quantity) || quantity < 1) continue;
     const at = typeof addedAt === 'number' && Number.isFinite(addedAt) ? addedAt : 0;
     const base = parseMergeBase((item as Record<string, unknown>).mergeBase);
+    const bought = parseBuyNow((item as Record<string, unknown>).buyNow, clampQty(quantity));
     const prev = byId.get(variationId);
     if (prev) prev.quantity = clampQty(prev.quantity + quantity);
-    else if (byId.size < GUEST_CART_MAX_LINES) byId.set(variationId, { variationId, slug, quantity: clampQty(quantity), addedAt: at, ...(base ? { mergeBase: base } : {}) });
+    else if (byId.size < GUEST_CART_MAX_LINES) {
+      byId.set(variationId, { variationId, slug, quantity: clampQty(quantity), addedAt: at, ...(base ? { mergeBase: base } : {}), ...(bought ? { buyNow: bought } : {}) });
+    }
   }
   return byId.size === 0 ? EMPTY : Object.freeze([...byId.values()]);
 }
@@ -145,6 +152,43 @@ export function addGuestLine(
     : [...lines, { variationId: input.variationId, slug: input.slug, quantity, addedAt: now }];
   if (!write(next)) return { ok: false, reason: 'storage' };
   return { ok: true, added: quantity - have, quantity };
+}
+
+/**
+ * Giỏ như trước lần "Mua ngay" gần nhất của các phân loại `ids`: số tiền và câu ghi chú của "Mua ngay" tính trên giỏ này, vì bấm lại chỉ thay phần đã thêm.
+ * Phần "Mua ngay" của phân loại khác vẫn nằm trong giỏ và vẫn được thanh toán, nên giữ nguyên.
+ */
+export function linesBeforeBuyNow(lines: readonly GuestCartLine[], ids: readonly string[]): readonly GuestCartLine[] {
+  if (!lines.some((l) => l.buyNow && ids.includes(l.variationId))) return lines;
+  return lines.flatMap((l) => {
+    if (!ids.includes(l.variationId)) return [l];
+    const quantity = l.quantity - (l.buyNow ?? 0);
+    return quantity > 0 ? [{ ...l, quantity }] : [];
+  });
+}
+
+/**
+ * "Mua ngay" của khách: thêm như `addGuestLine` nhưng nhớ phần vừa thêm, để Back từ thanh toán rồi bấm lại (đổi số lượng cũng vậy) không đặt gấp đôi.
+ * Dòng đã đúng số cần thì không ghi lại, giữ nguyên mốc gộp.
+ */
+export function buyNowGuestLine(
+  input: { variationId: string; slug: string; quantity: number; maxQty?: number },
+  now: number = Date.now(),
+): GuestAddResult {
+  const line = readGuestCart().find((l) => l.variationId === input.variationId);
+  const have = line?.quantity ?? 0;
+  const before = have - (line?.buyNow ?? 0);
+  if (line?.buyNow && Number.isFinite(input.quantity) && input.quantity >= 1) {
+    const cap = Math.max(1, Math.min(GUEST_CART_MAX_QTY, Math.floor(input.maxQty ?? GUEST_CART_MAX_QTY)));
+    const quantity = Math.max(before, Math.min(cap, before + Math.floor(input.quantity)));
+    if (quantity === have) return { ok: true, added: 0, quantity };
+    return write(readGuestCart().map((l) => (l === line ? { ...withoutBase(l), quantity, ...(quantity > before ? { buyNow: quantity - before } : {}) } : l)))
+      ? { ok: true, added: quantity - have, quantity }
+      : { ok: false, reason: 'storage' };
+  }
+  const res = addGuestLine(input, now);
+  if (res.ok) write(readGuestCart().map((l) => (l.variationId === input.variationId ? { ...l, buyNow: res.added } : l)));
+  return res;
 }
 
 /**
