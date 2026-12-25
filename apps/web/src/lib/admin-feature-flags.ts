@@ -789,7 +789,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     group: 'ops',
     label: 'Danh sách sản phẩm cho quảng cáo mua sắm',
     description:
-      'Mở trang tubutree.com/feed/san-pham.xml theo khuôn Google Merchant (Meta đọc được): tên, giá, giá giảm, còn hàng, ảnh, thương hiệu. Chỉ hàng Tubu; không có khu Thực phẩm, khu Hoa, bia rượu, món thiếu ảnh hay giá.',
+      'Mở trang tubutree.com/feed/san-pham.xml theo khuôn Google Merchant (Meta đọc được): tên, giá, giá giảm, còn hàng, ảnh, thương hiệu. Chỉ hàng Tubu; không có khu Thực phẩm, khu Hoa, bia rượu, món có chữ "lên men" trong tên, món thiếu ảnh hay giá.',
     fallback: false,
     onWarning: 'Ai có đường dẫn cũng xem được danh sách này. Google và Meta chỉ đọc sau khi bạn tự nộp đường dẫn vào tài khoản quảng cáo. Giá và tồn chậm tối đa khoảng 20 phút. Giá Giờ vàng được ghi trước tối đa 48 giờ kèm giờ bắt đầu và kết thúc; mỗi phân loại chỉ khai được một đợt gần nhất. Tạo, sửa, tắt đợt, hết suất giữa đợt, hay đợt thứ hai trước khi Google đọc lại: Google còn giữ giá cũ tới lượt đọc sau và có thể từ chối món vì lệch giá.',
     offWarning: 'Trang trả 404 trong tối đa 15 phút. Nếu đã nộp cho Google hay Meta, quảng cáo mua sắm có thể ngừng.',

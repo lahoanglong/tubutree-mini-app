@@ -17,6 +17,7 @@ import {
   MERCHANT_FEED_MAX,
   MERCHANT_FEED_WHERE,
   hasAgeRestrictedName,
+  hasFermentedName,
   isFoodZoneProduct,
   type MerchantFeedFlash,
   type MerchantFeedProduct,
@@ -457,7 +458,8 @@ export class CatalogService {
     for (const row of rows) {
       const enrichment = enrichments.get(row.id);
       const p = withProductCopyFallback((enrichment ? mergeEnrichment(row, enrichment) : row) as Parameters<typeof withProductCopyFallback>[0]) as typeof row;
-      if (p.variations.length === 0 || isFoodZoneProduct(row) || hasAgeRestrictedName([row.name, p.name, ...p.variations.map((v) => v.name)])) continue;
+      const names = [row.name, p.name, ...p.variations.map((v) => v.name)];
+      if (p.variations.length === 0 || isFoodZoneProduct(row) || hasAgeRestrictedName(names) || hasFermentedName(names)) continue;
       items.push({
         id: p.id,
         slug: p.slug,
