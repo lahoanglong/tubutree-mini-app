@@ -8,6 +8,8 @@ import { addWishlist, removeWishlist } from '@tubutree/app-core/api/wishlist';
 import { wishlistIdsQuery } from '@tubutree/app-core/queries/wishlist';
 import { useAuthPhase } from '@/lib/auth-phase';
 import { coreHttp } from '@/lib/core-http';
+import { actionErrorText } from '@/lib/error-text';
+import { announceNotice } from '@/lib/notice';
 import { loginHref } from '@/lib/return-to';
 import { trackPdpAction } from '@/components/analytics/funnel';
 
@@ -25,8 +27,9 @@ function sendToggle(qc: QueryClient, productId: string, want: boolean) {
     .then(async () => {
       try {
         await (want ? addWishlist(coreHttp, productId) : removeWishlist(coreHttp, productId));
-      } catch {
-        // Không hoàn tác từng bước: hết lệnh chờ thì tải lại từ máy chủ, tim về đúng trạng thái thật.
+      } catch (e) {
+        // Không hoàn tác từng bước: hết lệnh chờ thì tải lại từ máy chủ, tim về đúng trạng thái thật. Nói lý do, kẻo khách thấy tim tự đổi lại.
+        announceNotice(actionErrorText(e));
       }
     })
     .then(() => {
@@ -84,10 +87,12 @@ export function WishlistHeart({
 
   // Chạm lúc app còn đang khôi phục phiên không bị nuốt: nhớ ý định (một cờ, nên chạm nhiều lần vẫn là một ý định thích, không thêm rồi bỏ) và làm khi pha ra.
   const waitingForSession = useRef(false);
+  const [waiting, setWaiting] = useState(false);
   useEffect(() => {
     if (phase !== 'guest') loginPushed = false;
     if (!waitingForSession.current || phase === 'loading') return;
     waitingForSession.current = false;
+    setWaiting(false);
     if (phase === 'authenticated') toggle();
     else if (phase === 'guest' && !loginPushed) {
       loginPushed = true;
@@ -105,6 +110,7 @@ export function WishlistHeart({
     }
     if (phase === 'loading') {
       waitingForSession.current = true;
+      setWaiting(true);
       return;
     }
     if (!authed) return;
@@ -119,6 +125,8 @@ export function WishlistHeart({
       type="button"
       aria-label={productName ? `Yêu thích ${productName}` : liked ? 'Bỏ yêu thích' : 'Thêm yêu thích'}
       aria-pressed={liked}
+      aria-busy={waiting || undefined}
+      data-tap-wait={waiting ? '' : undefined}
       onClick={onClick}
       className={`inline-flex h-11 w-11 items-center justify-center text-stone-600 ${floating ? 'absolute right-0.5 top-0.5' : 'rounded-control hover:bg-stone-50'} ${className}`}
     >

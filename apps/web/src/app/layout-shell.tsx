@@ -13,6 +13,7 @@ import BackButton from '@/components/mini/back-button';
 import { ErrorReporter } from '@/components/error-reporter';
 import { EntrySourceCapture } from '@/components/entry-source-capture';
 import { ScreenTracker } from '@/components/analytics/screen-tracker';
+import { NavProgress } from '@/components/nav-progress';
 import { PdpNavSkeleton } from '@/components/skeletons/pdp-nav-skeleton';
 import { RouteSlot } from '@/components/route-slot';
 import { SkipLink } from '@/components/skip-link';
@@ -87,6 +88,7 @@ export function LayoutShell({ vitals, footer, children }: { vitals: ReactNode; f
       <ErrorReporter />
       <AppGates />
       <PdpNavSkeleton />
+      <NavProgress />
       <SkipLink />
       {/* Nút lùi nổi (position: fixed) đặt trước nội dung để thứ tự Tab/đọc màn hình khớp vị trí: ở điện thoại nó là điểm dừng đầu của trang con, không phải cuối cùng sau chân trang. */}
       <HideOnPortals>

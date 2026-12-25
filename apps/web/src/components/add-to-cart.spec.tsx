@@ -92,12 +92,14 @@ describe('AddToCart — khách chưa đăng nhập', () => {
     expect(mocks.addToCart).not.toHaveBeenCalled();
   });
 
-  it('đang khôi phục phiên (initialized=false): nút tạm khoá, không đẩy khách đang đăng nhập sang trang đăng nhập', async () => {
+  it('đang khôi phục phiên (initialized=false): bấm thì nút báo bận, không đẩy khách đang đăng nhập sang trang đăng nhập', async () => {
     mocks.auth = { status: 'idle', initialized: false, user: null };
     const { container } = mount();
     await flush();
-    expect(addButton(container).disabled).toBe(true);
+    expect(addButton(container).disabled).toBe(false);
     click(addButton(container));
+    await flush();
+    expect(addButton(container).getAttribute('aria-busy')).toBe('true');
     expect(mocks.push).not.toHaveBeenCalled();
   });
 });
@@ -1048,12 +1050,14 @@ describe('AddToCart — Mua ngay', () => {
     expect(buyButtons(container).every((b) => b.disabled)).toBe(true);
   });
 
-  it('đang khôi phục phiên: "Mua ngay" tạm khoá, không đẩy khách sang đăng nhập', async () => {
+  it('đang khôi phục phiên: bấm "Mua ngay" thì nút báo bận, không đẩy khách sang đăng nhập', async () => {
     mocks.auth = { status: 'idle', initialized: false, user: null };
     const { container } = mount();
     await flush();
-    expect(buyButtons(container)[0]!.disabled).toBe(true);
+    expect(buyButtons(container)[0]!.disabled).toBe(false);
     click(buyButtons(container)[0]!);
+    await flush();
+    expect(container.querySelector('[data-testid="pdp-buy-now"]')!.getAttribute('aria-busy')).toBe('true');
     expect(mocks.push).not.toHaveBeenCalled();
   });
 

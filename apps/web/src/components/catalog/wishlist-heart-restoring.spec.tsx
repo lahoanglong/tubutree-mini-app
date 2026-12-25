@@ -78,9 +78,11 @@ describe('WishlistHeart: chạm lúc app đang khôi phục phiên', () => {
     click(heart());
     await flush(4);
     expect(sent()).toEqual({ posts: 0, deletes: 0 });
+    expect(heart().getAttribute('aria-busy'), 'khách thấy cú chạm đã được nhận').toBe('true');
     expect(mocks.push).not.toHaveBeenCalled();
     await goTo('authenticated');
     expect(mocks.http.post).toHaveBeenCalledTimes(1);
+    expect(heart().getAttribute('aria-busy')).toBeNull();
     expect(mocks.http.post).toHaveBeenCalledWith('/me/wishlist', { productId: 'p1' });
     expect(sent().deletes).toBe(0);
     expect(heart().getAttribute('aria-pressed')).toBe('true');

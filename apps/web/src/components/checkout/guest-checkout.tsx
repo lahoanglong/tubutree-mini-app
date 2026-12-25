@@ -259,6 +259,8 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
     if (payment === 'COD' && blocked.COD && !blocked.BANK_TRANSFER) setPayment('BANK_TRANSFER');
   }, [payment, blocked.COD, blocked.BANK_TRANSFER]);
 
+  // Đơn đã tạo, đang chờ sang trang sau. Giỏ khách xoá ngay lúc đó, nên không có màn này thì khách thấy "Giỏ hàng đang trống" và dễ đặt đơn thứ hai khi mạng rớt.
+  const [placedOrder, setPlacedOrder] = useState<{ codes: string[]; href: string; bank: boolean } | null>(null);
   const place = useMutation({
     mutationFn: async (vars: { body: Omit<GuestPlaceBody, 'trackingKey' | 'fillMs' | 'website'>; choice: string; idem: string; trackingKey: string }) => {
       const res = await guestPlaceOrder(
@@ -285,7 +287,10 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
       trackingKeys.current.clear();
       clearGuestCart();
       trackReminderOrder();
-      router.replace(res.paymentMethod === 'BANK_TRANSFER' ? guestBankHref(res.code, key) : guestTrackHref(res.code, key));
+      const bank = res.paymentMethod === 'BANK_TRANSFER';
+      const href = bank ? guestBankHref(res.code, key) : guestTrackHref(res.code, key);
+      setPlacedOrder({ codes: res.codes.length > 0 ? res.codes : [res.code], href, bank });
+      router.replace(href);
     },
     onError: (e, vars) => {
       if (isOutcomeUnknown(e)) unknownChoice.current ??= vars.choice;
@@ -402,6 +407,22 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
   // Điện thoại: dòng phí nằm dưới màn đầu, nên nói ngay trên nút rằng số trên nút đã gồm phí.
   const barNote = hint ?? (labelTotal !== null && fee ? guestCopy('feeIncluded', { fee: formatVnd(fee) }) : null);
   const placeDisabled = busy || (formValid && (!quoteFresh || !!blocked[payment]));
+
+  if (placedOrder) {
+    return (
+      <div className="py-16 text-center">
+        <p role="status" className="text-[color:var(--color-text-secondary)]">
+          {guestCopy('placedTitle')}
+        </p>
+        <p className="mt-2 font-semibold text-[color:var(--color-text-primary)]">
+          {guestCopy('lookupCode')}: {placedOrder.codes.join(', ')}
+        </p>
+        <Link href={placedOrder.href} className={`mt-4 inline-block ${ui.btnPrimary}`}>
+          {guestCopy(placedOrder.bank ? 'openBankPage' : 'trackCta')}
+        </Link>
+      </div>
+    );
+  }
 
   // Giỏ khách trống (đặt xong rồi Back, hoặc vào thẳng link): như khách đã đăng nhập (page.tsx cartEmpty), báo giỏ trống thay vì dựng biểu mẫu 0đ có nút Đặt hàng.
   if (lines.length === 0) {

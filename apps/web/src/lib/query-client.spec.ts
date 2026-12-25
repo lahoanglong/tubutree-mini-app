@@ -11,6 +11,7 @@ describe('shouldRetryQuery (R-80)', () => {
   it('thử lại đúng một lần cho 5xx và mất mạng', () => {
     expect(shouldRetryQuery(0, new ApiError('x', 503))).toBe(true);
     expect(shouldRetryQuery(0, new NetworkError(false))).toBe(true);
+    expect(shouldRetryQuery(0, new NetworkError(true)), 'hết giờ chờ: hiện Thử lại ngay, không bắt khách chờ thêm một lượt').toBe(false);
     expect(shouldRetryQuery(1, new ApiError('x', 503))).toBe(false);
   });
 });
