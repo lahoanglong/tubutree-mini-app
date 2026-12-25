@@ -5,11 +5,13 @@
  * sửa một nơi phải sửa cả ba. Tham số bẩn bị bỏ im lặng.
  *
  * Link không có tham số nguồn thì suy ra từ tên miền trang giới thiệu (`inferReferrerSource`): google, facebook, blog, web-khac...
+ * Không có cả trang giới thiệu thì suy ra từ ứng dụng đang mở trang (`inferAppSource`): zalo, facebook, instagram, tiktok.
  *
  * Web chỉ giữ CHẠM ĐẦU: cookie 30 ngày, gửi kèm đăng nhập Zalo để API ghi vào tài khoản MỚI và kèm lúc đặt đơn để ghi lên đơn; `lib/analytics.ts` (phễu Đổi rác) cũng đọc cookie này.
  */
 import { readSellerLink } from './seller-link';
 import { TENANT_ROOT_DOMAIN, tenantSubdomain } from './tenant-subdomain';
+import { isZaloWebViewUserAgent } from './zalo-webview';
 
 export const ENTRY_TOKEN_PATTERN = /^[a-z0-9][a-z0-9_-]{0,39}$/;
 const REF_CODE_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
@@ -29,7 +31,7 @@ export interface FirstTouch {
   source: string;
   campaign?: string;
   at?: string;
-  /** Chỉ có ở nguồn suy ra từ trang giới thiệu; API không đọc hai trường này. */
+  /** Chỉ có ở nguồn suy ra (trang giới thiệu, ứng dụng đang mở trang); API không đọc hai trường này. */
   medium?: string;
   inferred?: true;
 }
@@ -51,8 +53,16 @@ function cardToken(raw: string | null): string | undefined {
 
 const IPV4_HOST = /^\d{1,3}(\.\d{1,3}){3}(:\d+)?$/;
 
+const DOMAIN_NAME = /^(?:[a-z0-9-]+\.)+[a-z]{2,}$/i;
+
+/** ChatGPT và vài trang tự gắn tên miền vào utm_source (`chatgpt.com`), khuôn mã nguồn không nhận dấu chấm: đổi sang cùng nhãn với trang giới thiệu. */
+function utmDomainSource(raw: string | null): string | undefined {
+  const v = raw?.trim() ?? '';
+  return DOMAIN_NAME.test(v) ? inferReferrerSource(`https://${v}/`)?.source : undefined;
+}
+
 /**
- * Thứ tự chọn nguồn: src, utm_source, card, rồi ngầm hiểu từ dạng link: trang gian hàng (`/s/<slug>` hoặc subdomain `<slug>.<miền>`)
+ * Thứ tự chọn nguồn: src, utm_source, card, utm_source dạng tên miền, rồi ngầm hiểu từ dạng link: trang gian hàng (`/s/<slug>` hoặc subdomain `<slug>.<miền>`)
  * hoặc `?l=` (link CTV tạo) → ctv, chỉ có `?ref=` → ref.
  * Ứng viên bẩn bị bỏ qua. Không có nguồn dùng được → null. `host` là `location.host` (có thể kèm cổng): subdomain gian hàng được
  * middleware rewrite `/` → `/s/<slug>` nên trình duyệt chỉ thấy đường dẫn `/`.
@@ -68,7 +78,7 @@ export function parseEntryParams(params: URLSearchParams, pathname = '', host = 
 
   const explicit = normalizeEntryToken(params.get('src')) ?? normalizeEntryToken(params.get('utm_source'));
   // Trang gian hàng CTV và link CTV tạo (?l=) chỉ CTV mới có; ?ref= trần có thể là bạn bè hoặc CTV nên chỉ gọi là "ref".
-  const source = explicit ?? card ?? (onStorefront || hasLink ? 'ctv' : undefined) ?? (hasRef ? 'ref' : undefined);
+  const source = explicit ?? card ?? utmDomainSource(params.get('utm_source')) ?? (onStorefront || hasLink ? 'ctv' : undefined) ?? (hasRef ? 'ref' : undefined);
   if (!source) return null;
 
   const out: LaunchAttribution = { source };
@@ -135,6 +145,22 @@ export function inferReferrerSource(referrer: string, ownHost = ''): LaunchAttri
   return known ? { source: known[0], medium: known[1] } : { source: 'web-khac', medium: 'referral' };
 }
 
+const APP_SOURCES: ReadonlyArray<readonly [source: string, inApp: (ua: string) => boolean]> = [
+  ['zalo', isZaloWebViewUserAgent],
+  ['instagram', (ua) => /\bInstagram\b/.test(ua)],
+  ['facebook', (ua) => /\b(?:FBAN|FBAV|FB_IAB)\b/.test(ua)],
+  ['tiktok', (ua) => /\b(?:musical_ly|trill)_|BytedanceWebview/i.test(ua)],
+];
+
+/** Trình duyệt nằm trong ứng dụng thường mở link mà không gửi trang giới thiệu. Chỉ trả nhãn cố định, không lưu User-Agent. */
+export function inferAppSource(userAgent: string): LaunchAttribution | null {
+  const known = APP_SOURCES.find(([, inApp]) => inApp(userAgent));
+  return known ? { source: known[0], medium: 'social' } : null;
+}
+
+/** Địa chỉ quay về từ bước đăng nhập (Zalo, Google) còn mang mã: lượt đang dở, ứng dụng đang mở nó không phải nơi khách tới từ đó. */
+const isLoginReturn = (params: URLSearchParams) => params.has('code') && params.has('state');
+
 function readCookie(name: string): string | undefined {
   if (typeof document === 'undefined') return undefined;
   for (const part of document.cookie.split(';')) {
@@ -191,7 +217,7 @@ export async function sendWithFirstTouch<T extends object, R>(body: T, send: (bo
 
 /**
  * Lần đầu máy này vào bằng link có nguồn thì ghi cookie 30 ngày; đã có cookie thì giữ nguyên (chạm ĐẦU, không ghi đè). Link không
- * có tham số thì lưu nguồn suy ra từ trang giới thiệu, đánh dấu `inferred`: nguồn có tham số đến sau được thay nó, nguồn suy ra đến
+ * có tham số thì lưu nguồn suy ra từ trang giới thiệu hoặc ứng dụng đang mở trang, đánh dấu `inferred`: nguồn có tham số đến sau được thay nó, nguồn suy ra đến
  * sau thì không. Gõ thẳng địa chỉ không phải một "nguồn" để lưu nên lần quét thẻ sau đó vẫn là chạm đầu có thật. Cookie không
  * HttpOnly vì JS phải đọc để gửi kèm đăng nhập; nó chỉ chứa nhãn kênh, không phải bí mật.
  */
@@ -199,6 +225,7 @@ export function captureFirstTouch(
   loc: Pick<Location, 'search' | 'pathname' | 'protocol'> & { host?: string } = window.location,
   now: Date = new Date(),
   referrer: string = document.referrer,
+  userAgent: string = navigator.userAgent,
 ): void {
   try {
     const prev = readFirstTouchCookie();
@@ -207,7 +234,7 @@ export function captureFirstTouch(
     // Chỉ tham số thật mới thay nguồn suy ra: khu Thực phẩm, Hoa cũng nằm ở /s/<mã>, mở chúng không phải một lần vào mới từ CTV.
     if (prev && !parseEntryParams(params)) return;
     const explicit = parseEntryParams(params, loc.pathname, loc.host);
-    const launch = explicit ?? inferReferrerSource(referrer, loc.host);
+    const launch = explicit ?? (referrer || isLoginReturn(params) ? inferReferrerSource(referrer, loc.host) : inferAppSource(userAgent));
     if (!launch) return;
     const ft: FirstTouch = { source: launch.source, at: now.toISOString() };
     if (launch.campaign) ft.campaign = launch.campaign;
