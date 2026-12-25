@@ -239,7 +239,7 @@ describe('Giỏ Đúng Việc: thêm bộ đúng vào giỏ', () => {
           { variationId: 'v-khan-lau', quantity: 1 },
         ],
       },
-      { query: { storefrontSlug: 'gian-hang-a' } },
+      { query: { storefrontSlug: 'gian-hang-a' }, headers: { 'Idempotency-Key': expect.any(String) } },
     );
     const paths = [...http.get.mock.calls.map((c) => c[0]), ...http.post.mock.calls.map((c) => c[0])];
     expect(paths.some((p) => String(p).includes('/game'))).toBe(false);
@@ -254,7 +254,7 @@ describe('Giỏ Đúng Việc: thêm bộ đúng vào giỏ', () => {
     const r = await addBasketToCart(http, SET);
     expect(r).toEqual({ added: ['Nước rửa chén', 'Khăn lau'], skipped: ['Giấm gạo'], unsent: [] });
     expect(http.post).toHaveBeenCalledTimes(4);
-    expect(http.post.mock.calls[0]![2]).toBeUndefined();
+    expect(http.post.mock.calls[0]![2]).toEqual({ headers: { 'Idempotency-Key': expect.any(String) } });
   });
 
   it('cả bộ hết hàng: không gửi lệnh nào, câu báo "hết hàng" nêu tên', async () => {

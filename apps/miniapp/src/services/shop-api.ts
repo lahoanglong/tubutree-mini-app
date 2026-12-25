@@ -3,6 +3,7 @@ import type { FlowerOrderInput } from '@tubutree/app-core/flower-zone';
 import type { ContentTouch } from '@tubutree/app-core/content/content-touch';
 import type { DeliverySchedule } from '@tubutree/app-core/api/config';
 import type { SubscribeProgram, SubscribePrograms } from '@tubutree/app-core/api/subscriptions';
+import { withCartAddKey } from '@tubutree/app-core/api/cart-add-key';
 import { flashAllowancePath } from '@tubutree/app-core/api/flash-allowance';
 import { normalizeSuggestMeta, type BrandCount, type SuggestMeta } from '@tubutree/app-core/api/catalog';
 import { api, getAccessToken } from './api';
@@ -695,9 +696,11 @@ export const getCartSelection = (itemIds: string[]) =>
   api.get<CartSummary>('/cart', { params: { ...cartParams().params, itemIds: itemIds.join(',') } }).then((r) => r.data);
 export type AddToCartSource = 'pdp' | 'buy_now' | 'repurchase' | 'wishlist' | 'ctv_sheet' | 'reorder_notification' | 'repurchase_due';
 export const addToCart = (variationId: string, quantity: number, addSource?: AddToCartSource) =>
-  api
-    .post<CartSummary>('/cart/items', { variationId, quantity, ...(addSource ? { addSource } : {}) }, cartParams())
-    .then((r) => r.data);
+  withCartAddKey([{ variationId, quantity }], (headers) =>
+    api
+      .post<CartSummary>('/cart/items', { variationId, quantity, ...(addSource ? { addSource } : {}) }, { ...cartParams(), headers })
+      .then((r) => r.data),
+  );
 export const updateCartItem = (id: string, quantity: number) =>
   api.patch<CartSummary>(`/cart/items/${id}`, { quantity }, cartParams()).then((r) => r.data);
 export const removeCartItem = (id: string) =>

@@ -15,7 +15,7 @@ import { LOCK_REFRESH_WAIT_MS } from '@/lib/settle-within';
 import { useReorder } from './use-reorder';
 import type { ReorderLine, ReorderTarget } from './reorder-types';
 
-const CART = { items: [], couponCode: null, subtotal: 0, discount: 0, freeship: false, freeshipThreshold: 199000, itemCount: 1 };
+const CART = { items: [{ variationId: 'v-a' }], couponCode: null, subtotal: 0, discount: 0, freeship: false, freeshipThreshold: 199000, itemCount: 1 };
 const line = (key: string, over: Partial<ReorderLine> = {}): ReorderLine => ({
   key, variationId: `v-${key}`, productName: `SP ${key}`, variationName: '', thumbnail: null, unitPrice: 1000, defaultQuantity: 1, maxQuantity: 9, available: true, notices: [], ...over,
 });
@@ -36,7 +36,7 @@ describe('useReorder', () => {
     await act(async () => {
       summary = await result.current.submit(ITEM, [{ key: 'a', variationId: 'v-a', quantity: 3 }]);
     });
-    expect(mocks.post).toHaveBeenCalledWith('/cart/items', { variationId: 'v-a', quantity: 3, addSource: 'repurchase' }, undefined);
+    expect(mocks.post).toHaveBeenCalledWith('/cart/items', { variationId: 'v-a', quantity: 3, addSource: 'repurchase' }, { headers: { 'Idempotency-Key': expect.any(String) } });
     expect(summary).toMatchObject({ addedUnits: 3, hasProblems: false });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['cart'] });
     expect(mocks.push).toHaveBeenCalledWith('/gio-hang');
@@ -47,7 +47,7 @@ describe('useReorder', () => {
     await act(async () => {
       await result.current.submit(ITEM, [{ key: 'a', variationId: 'v-a', quantity: 1 }]);
     });
-    expect(mocks.post).toHaveBeenCalledWith('/cart/items', { variationId: 'v-a', quantity: 1, addSource: 'reorder_notification' }, undefined);
+    expect(mocks.post).toHaveBeenCalledWith('/cart/items', { variationId: 'v-a', quantity: 1, addSource: 'reorder_notification' }, { headers: { 'Idempotency-Key': expect.any(String) } });
     mocks.post.mockClear();
     await act(async () => {
       await result.current.submit(ORDER, [{ key: 'a', variationId: 'v-a', quantity: 1 }]);
@@ -61,7 +61,7 @@ describe('useReorder', () => {
     await act(async () => {
       await result.current.submit(ITEM, [{ key: 'a', variationId: 'v-a', quantity: 1 }]);
     });
-    expect(mocks.post).toHaveBeenCalledWith('/cart/items', expect.any(Object), { query: { storefrontSlug: 'ctv-an' } });
+    expect(mocks.post).toHaveBeenCalledWith('/cart/items', expect.any(Object), { query: { storefrontSlug: 'ctv-an' }, headers: { 'Idempotency-Key': expect.any(String) } });
   });
 
   it('cả đơn: POST /orders/{code}/repurchase với từng dòng đã chọn; dòng bị bỏ qua thì ở lại để đọc lý do, không sang giỏ', async () => {

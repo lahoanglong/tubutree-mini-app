@@ -3,6 +3,7 @@ import { fakeHttp } from './fake-http';
 import { addCartItemsBatch, addToCart, applyCoupon, getCart, getCartSelection, removeCartItem, removeCoupon, updateCartItem } from './cart';
 
 const withSlug = { query: { storefrontSlug: 'ctv-a' } };
+const keyed = { headers: { 'Idempotency-Key': expect.any(String) } };
 
 describe('cart — hợp đồng gọi API', () => {
   it('không có gian hàng CTV: không gửi storefrontSlug', async () => {
@@ -16,8 +17,8 @@ describe('cart — hợp đồng gọi API', () => {
     await removeCoupon(http);
     expect(calls).toEqual([
       { method: 'get', path: '/cart' },
-      { method: 'post', path: '/cart/items', body: { variationId: 'v1', quantity: 1 } },
-      { method: 'post', path: '/cart/items', body: { variationId: 'v1', quantity: 2, addSource: 'repurchase' } },
+      { method: 'post', path: '/cart/items', body: { variationId: 'v1', quantity: 1 }, opts: keyed },
+      { method: 'post', path: '/cart/items', body: { variationId: 'v1', quantity: 2, addSource: 'repurchase' }, opts: keyed },
       { method: 'patch', path: '/cart/items/i1', body: { quantity: 3 } },
       { method: 'delete', path: '/cart/items/i1' },
       { method: 'post', path: '/cart/coupon', body: { code: 'ABC' } },
@@ -35,7 +36,7 @@ describe('cart — hợp đồng gọi API', () => {
     await removeCoupon(http, 'ctv-a');
     expect(calls).toEqual([
       { method: 'get', path: '/cart', opts: withSlug },
-      { method: 'post', path: '/cart/items', body: { variationId: 'v1', quantity: 1 }, opts: withSlug },
+      { method: 'post', path: '/cart/items', body: { variationId: 'v1', quantity: 1 }, opts: { ...withSlug, ...keyed } },
       { method: 'patch', path: '/cart/items/i1', body: { quantity: 3 }, opts: withSlug },
       { method: 'delete', path: '/cart/items/i1', opts: withSlug },
       { method: 'post', path: '/cart/coupon', body: { code: 'ABC' }, opts: withSlug },
@@ -60,9 +61,9 @@ describe('cart — hợp đồng gọi API', () => {
     await addCartItemsBatch(http, items, 'ctv_sheet', 'ctv-a');
     await addCartItemsBatch(http, items, 'pdp', null);
     expect(calls).toEqual([
-      { method: 'post', path: '/cart/items/batch', body: { items, addSource: 'pdp' } },
-      { method: 'post', path: '/cart/items/batch', body: { items, addSource: 'ctv_sheet' }, opts: withSlug },
-      { method: 'post', path: '/cart/items/batch', body: { items, addSource: 'pdp' } },
+      { method: 'post', path: '/cart/items/batch', body: { items, addSource: 'pdp' }, opts: keyed },
+      { method: 'post', path: '/cart/items/batch', body: { items, addSource: 'ctv_sheet' }, opts: { ...withSlug, ...keyed } },
+      { method: 'post', path: '/cart/items/batch', body: { items, addSource: 'pdp' }, opts: keyed },
     ]);
   });
 });

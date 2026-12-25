@@ -160,6 +160,18 @@ export type AddItemsOutcome =
   | { ok: true; toppedUp?: number }
   | { ok: false; error: 'UNAVAILABLE' | 'STOCK' };
 
+/** `game_action_keys.action` của thêm giỏ (một món hay cả bộ). Bảng này được dọn sau 30 ngày. */
+const CART_ADD_ACTION = 'cart-add';
+
+type CartAddLine = Pick<AddItemDto, 'variationId' | 'quantity'>;
+
+/** Nội dung lần thêm lưu cạnh khoá, để nhận ra cùng khoá mà khác món. Thứ tự dòng không tính. */
+const cartAddContent = (lines: readonly CartAddLine[]): string =>
+  lines
+    .map((l) => `${l.variationId}:${l.quantity}`)
+    .sort()
+    .join('|');
+
 @Injectable()
 export class CartService {
   constructor(
@@ -740,7 +752,61 @@ export class CartService {
     }
   }
 
-  async addItem(userId: string, dto: AddItemDto, storefrontSlug?: string) {
+  /** Lần thêm mang khoá này đã ghi xong chưa. Cùng khoá mà khác món hay số lượng là hai yêu cầu khác nhau: báo lỗi, như đặt đơn. */
+  private async alreadyAdded(
+    db: Pick<Prisma.TransactionClient, 'gameActionKey'>,
+    userId: string,
+    key: string | undefined,
+    lines: readonly CartAddLine[],
+  ): Promise<boolean> {
+    if (!key) return false;
+    const row = await db.gameActionKey.findUnique({
+      where: { userId_action_key: { userId, action: CART_ADD_ACTION, key } },
+      select: { result: true },
+    });
+    if (!row) return false;
+    if (row.result !== cartAddContent(lines)) {
+      throw new BadRequestException('Yêu cầu trước đó với món khác đã được xử lý, bạn tải lại trang nhé.');
+    }
+    return true;
+  }
+
+  /**
+   * Chiếm khoá trong CÙNG giao dịch với lần cộng, là lệnh ghi ĐẦU TIÊN: yêu cầu song song cùng khoá đứng chờ ở chỉ mục duy nhất tới khi lần này
+   * xong; lần này ghi xong thì yêu cầu kia nhận false (không cộng nữa), lần này huỷ thì yêu cầu kia chiếm được khoá và tự thêm.
+   */
+  private async claimAdd(
+    tx: Pick<Prisma.TransactionClient, 'gameActionKey'>,
+    userId: string,
+    key: string | undefined,
+    lines: readonly CartAddLine[],
+  ): Promise<boolean> {
+    if (!key) return true;
+    const { count } = await tx.gameActionKey.createMany({
+      data: [{ userId, action: CART_ADD_ACTION, key, result: cartAddContent(lines) }],
+      skipDuplicates: true,
+    });
+    return count === 1 || !(await this.alreadyAdded(tx, userId, key, lines));
+  }
+
+  /** `idempotencyKey` tuỳ chọn (bản khách cũ không gửi): gửi lại cùng khoá thì trả giỏ hiện tại, không cộng thêm. */
+  async addItem(userId: string, dto: AddItemDto, storefrontSlug?: string, idempotencyKey?: string) {
+    // Trước mọi kiểm tra tồn: lần trước đã lấy nốt hàng thì lần gửi lại phải nhận giỏ, không nhận "hết hàng".
+    if (await this.alreadyAdded(this.prisma, userId, idempotencyKey, [dto])) {
+      return this.getCart(userId, storefrontSlug);
+    }
+    try {
+      await this.addOne(userId, dto, idempotencyKey);
+    } catch (err) {
+      // Yêu cầu song song cùng khoá ghi xong giữa lúc kiểm khoá và lúc đọc tồn: số trong giỏ đã gồm chính lần thêm này.
+      if (!(err instanceof BadRequestException)) throw err;
+      if (!(await this.alreadyAdded(this.prisma, userId, idempotencyKey, [dto]))) throw err;
+    }
+    await this.runAfterAdd(userId, storefrontSlug);
+    return this.getCart(userId, storefrontSlug);
+  }
+
+  private async addOne(userId: string, dto: AddItemDto, idempotencyKey?: string): Promise<void> {
     const cartId = await this.ensureCart(userId);
     const variation = await this.prisma.variation.findUnique({
       where: { id: dto.variationId },
@@ -760,6 +826,7 @@ export class CartService {
     // với thay đổi giỏ hàng, không dùng recordBestEffort (best-effort ngoài tx sẽ ghi sự kiện dù
     // upsert rollback nếu có lỗi hạ tầng giữa chừng).
     await this.prisma.$transaction(async (tx) => {
+      if (!(await this.claimAdd(tx, userId, idempotencyKey, [dto]))) return;
       await this.touchCart(tx, cartId);
       await tx.cartItem.upsert({
         where: { cartId_variationId: { cartId, variationId: dto.variationId } },
@@ -777,8 +844,6 @@ export class CartService {
         },
       });
     });
-    await this.runAfterAdd(userId, storefrontSlug);
-    return this.getCart(userId, storefrontSlug);
   }
 
   /**
@@ -900,6 +965,7 @@ export class CartService {
     lines: { variationId: string; quantity: number }[],
     addSource: string | undefined,
     storefrontSlug?: string,
+    idempotencyKey?: string,
   ) {
     const merged = new Map<string, number>();
     for (const l of lines) merged.set(l.variationId, (merged.get(l.variationId) ?? 0) + l.quantity);
@@ -914,6 +980,7 @@ export class CartService {
       const cartId = await this.ensureCart(userId);
       const variationIds = [...merged.keys()];
       await this.prisma.$transaction(async (tx) => {
+        if (!(await this.claimAdd(tx, userId, idempotencyKey, lines))) return;
         await tx.$queryRaw`SELECT "id" FROM "carts" WHERE "id" = ${cartId} FOR NO KEY UPDATE`;
         const variations = await tx.variation.findMany({
           where: { id: { in: variationIds } },

@@ -64,7 +64,7 @@ describe('MealKitConcierge', () => {
     expect(post).toHaveBeenLastCalledWith(
       '/cart/items/batch',
       { items: [{ variationId: 'v-a', quantity: 1 }, { variationId: 'v-b', quantity: 1 }, { variationId: 'v-c', quantity: 1 }], addSource: 'meal_kit' },
-      undefined,
+      { headers: { 'Idempotency-Key': expect.any(String) } },
     );
     expect(qc.getQueryData(['cart', null])).toEqual({ items: ['cart'] });
     expect(container.querySelector('[role="status"]')?.textContent).toContain('Đã thêm vào giỏ');

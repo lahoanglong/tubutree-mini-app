@@ -296,7 +296,9 @@ describe('/tai-khoan/yeu-thich — khoá chạm đúp giỏ nhanh (Mini ↔ web)
   });
 
   it('lỗi: khoá nhả, báo role=alert, bấm lại thêm được đúng một lần', async () => {
-    mocks.post.mockRejectedValueOnce(new Error('boom'));
+    mocks.post
+      .mockRejectedValueOnce(new Error('boom'))
+      .mockImplementation(async (_path: string, body: { variationId: string }) => ({ items: [{ variationId: body.variationId }] }));
     const c = await mount();
     click(addButton(c, 'Nước rửa chén')!);
     await flush(6);

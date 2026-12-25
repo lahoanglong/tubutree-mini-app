@@ -1,9 +1,10 @@
-import { BadRequestException, Body, Controller, Delete, Get, Optional, Param, Patch, Post, Put, Query } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, Get, Headers, Optional, Param, Patch, Post, Put, Query } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { CartService } from './cart.service';
 import { CartWaitingService } from './cart-waiting.service';
 import { toPublicCart, type LineFulfiller } from '../checkout/checkout-split';
+import { parseIdempotencyKey } from '../checkout/idempotency-key';
 import { WasteGiftAttachService } from '../waste-exchange/catalog/waste-gift-attach.service';
 import { GIFT_TRIAL_DISABLED_MESSAGE, GiftTrialService } from '../gift-tiers/gift-trial.service';
 import { AddItemDto, AddItemsBatchDto, ApplyCouponDto, CartQueryDto, GiftTrialChoiceDto, UpdateItemDto } from './dto/cart.dto';
@@ -44,14 +45,26 @@ export class CartController {
   }
 
   @Post('items')
-  async addItem(@CurrentUser('sub') userId: string, @Body() dto: AddItemDto, @Query() q: CartQueryDto) {
-    return this.present(userId, this.cart.addItem(userId, dto, q.storefrontSlug));
+  async addItem(
+    @CurrentUser('sub') userId: string,
+    @Body() dto: AddItemDto,
+    @Query() q: CartQueryDto,
+    @Headers('idempotency-key') idempotencyKey?: string,
+  ) {
+    const key = parseIdempotencyKey(idempotencyKey);
+    return this.present(userId, this.cart.addItem(userId, dto, q.storefrontSlug, key));
   }
 
   // Một transaction: một món hết hàng hoặc ngừng bán thì không món nào vào giỏ (lỗi CART_BATCH_REJECTED nêu variationId).
   @Post('items/batch')
-  async addItemsBatch(@CurrentUser('sub') userId: string, @Body() dto: AddItemsBatchDto, @Query() q: CartQueryDto) {
-    return this.present(userId, this.cart.addItemsBatch(userId, dto.items, dto.addSource, q.storefrontSlug));
+  async addItemsBatch(
+    @CurrentUser('sub') userId: string,
+    @Body() dto: AddItemsBatchDto,
+    @Query() q: CartQueryDto,
+    @Headers('idempotency-key') idempotencyKey?: string,
+  ) {
+    const key = parseIdempotencyKey(idempotencyKey);
+    return this.present(userId, this.cart.addItemsBatch(userId, dto.items, dto.addSource, q.storefrontSlug, key));
   }
 
   @Patch('items/:id')

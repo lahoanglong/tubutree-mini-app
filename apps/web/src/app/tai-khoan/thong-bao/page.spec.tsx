@@ -331,7 +331,7 @@ describe('/tai-khoan/thong-bao: nhắc mua lại (REORDER_REMINDER)', () => {
     expect(dialog()?.textContent).toContain('Dầu gội');
     click(addButton());
     await waitFor(() =>
-      expect(mocks.post).toHaveBeenCalledWith('/cart/items', { variationId: 'v1', quantity: 1, addSource: 'reorder_notification' }, undefined),
+      expect(mocks.post).toHaveBeenCalledWith('/cart/items', { variationId: 'v1', quantity: 1, addSource: 'reorder_notification' }, { headers: { 'Idempotency-Key': expect.any(String) } }),
     );
     expect(mocks.push).not.toHaveBeenCalled();
   });

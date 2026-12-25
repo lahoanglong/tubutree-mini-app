@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const apiFetch = vi.hoisted(() => vi.fn());
 vi.mock('./client-api', () => ({ apiFetch }));
 
-import { applyCoupon, cancelOrder, getCart, removeCartItem } from './shop-client';
+import { addToCart, applyCoupon, cancelOrder, getCart, removeCartItem } from './shop-client';
 import { cartKey } from './cart-key';
 import { rememberStorefront } from './storefront-context';
 
@@ -23,6 +23,22 @@ describe('giỏ gửi gian hàng CTV đang ghi công để máy chủ trừ comb
     expect(apiFetch).toHaveBeenLastCalledWith('/cart/items/i1?storefrontSlug=shop-a', { method: 'DELETE' });
     await applyCoupon('XANH10');
     expect(apiFetch).toHaveBeenLastCalledWith('/cart/coupon?storefrontSlug=shop-a', { method: 'POST', body: { code: 'XANH10' } });
+  });
+
+  it('addToCart hết giờ chờ rồi bấm lại: cùng Idempotency-Key, vẫn kèm gian hàng; lần bấm sau khi xong là khoá mới', async () => {
+    rememberStorefront('shop-a', 'CTV');
+    apiFetch.mockRejectedValueOnce(new Error('timeout')).mockResolvedValue({ items: [{ variationId: 'v9' }] });
+    await expect(addToCart('v9', 1)).rejects.toThrow('timeout');
+    await addToCart('v9', 1);
+    await addToCart('v9', 1);
+    expect(apiFetch).toHaveBeenLastCalledWith('/cart/items?storefrontSlug=shop-a', {
+      method: 'POST',
+      body: { variationId: 'v9', quantity: 1 },
+      headers: { 'Idempotency-Key': expect.any(String) },
+    });
+    const [a, b, c] = apiFetch.mock.calls.map((call) => call[1].headers['Idempotency-Key']);
+    expect(b).toBe(a);
+    expect(c).not.toBe(a);
   });
 
   it('khoá cache của giỏ kèm gian hàng: đổi gian hàng thì đổi khoá, vẫn khớp tiền tố ["cart"]', () => {
