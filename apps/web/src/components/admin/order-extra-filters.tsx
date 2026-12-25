@@ -27,6 +27,7 @@ const PLATFORM_OPTIONS: { k: OrderListPlatform; label: string }[] = [
 /** Câu giải thích hàng đợi đang lọc, dùng chung cho máy tính (dưới bộ lọc) và điện thoại (trên danh sách). */
 export const ORDER_QUEUE_NOTES: Record<OrderQueue, string> = {
   bank_transfer_to_confirm: 'Đang xem đơn lẻ chuyển khoản chưa nhận tiền, cũ nhất trước.',
+  partner_transfer_to_confirm: 'Đang xem đơn hoa chuyển khoản trước chưa nhận tiền, sắp hết hạn trước.',
   dealer_transfer_to_confirm: 'Đang xem đơn đại lý trả trước chưa nhận tiền, cũ nhất trước.',
   bank_transfer_overdue_cancelled: 'Đang xem đơn chuyển khoản hệ thống tự huỷ vì quá hạn, mới nhất trước.',
   to_pack: 'Đang xem đơn cần đóng gói, cũ nhất trước.',

@@ -348,10 +348,11 @@ export default function AdminPage() {
       setWasteSeed({ ...WASTE_INBOX_SEEDS[k], n: Date.now() });
       return setTab('waste');
     }
-    if (k === 'bankTransferToConfirm' || k === 'dealerTransferToConfirm') {
+    if (k === 'bankTransferToConfirm' || k === 'partnerTransferToConfirm' || k === 'dealerTransferToConfirm') {
+      const queue = { bankTransferToConfirm: 'bank_transfer_to_confirm', partnerTransferToConfirm: 'partner_transfer_to_confirm', dealerTransferToConfirm: 'dealer_transfer_to_confirm' } as const;
       setOrdersRecycling('');
       setOrdersPancake('');
-      setOrderSeed({ search: '', n: Date.now(), status: 'PENDING_PAYMENT', extra: { queue: k === 'bankTransferToConfirm' ? 'bank_transfer_to_confirm' : 'dealer_transfer_to_confirm', order: 'asc' } });
+      setOrderSeed({ search: '', n: Date.now(), status: 'PENDING_PAYMENT', extra: { queue: queue[k], order: 'asc' } });
       setTabState('orders');
       return writeUrlState('orders', '');
     }
@@ -404,6 +405,7 @@ export default function AdminPage() {
         | 'communityReports'
         | 'invoicePending'
         | 'bankTransferToConfirm'
+        | 'partnerTransferToConfirm'
         | 'dealerTransferToConfirm'
         | 'paymentUnlinked'
         | 'paymentUnlinkedClosed'

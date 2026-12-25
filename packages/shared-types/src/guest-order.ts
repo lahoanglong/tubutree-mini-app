@@ -44,6 +44,10 @@ export interface GuestOrderTrackDTO {
   /** Hãng vận chuyển và mã vận đơn, chỉ khi đơn đã bàn giao (đang giao, đã giao). API cũ không trả. */
   shippingPartner?: string | null;
   shippingCode?: string | null;
+  /** Trạng thái khoản hoàn, không kèm số tiền (người mở trang chưa đăng nhập). Null: không có khoản hoàn nào. API cũ không trả. */
+  refundStatus?: GuestRefundStatus | null;
+  /** Hạn chuyển khoản (ISO) của đơn đối tác trả trước, cùng mốc với trang QR. Null: đơn khác, hoặc không chờ tiền. API cũ không trả. */
+  paymentDeadline?: string | null;
   /** Cờ `web.guest_reorder_enabled` bật: nút mang tên "Đặt lại đơn này". Tắt hay API cũ: không có khoá. */
   quickReorder?: true;
   /**
@@ -71,6 +75,12 @@ export interface GuestOrderReviewResultDTO {
   state: Exclude<GuestOrderReviewState, 'OPEN'>;
   already: boolean;
 }
+
+/**
+ * WAITING_CALL: chờ Tubu gọi hỏi tài khoản nhận (khách vãng lai không tự chọn được). WAITING_CHOICE: đơn đã về tài khoản Zalo, khách đăng nhập để chọn
+ * nơi nhận. SENDING: đang chuyển khoản. DONE: đã chuyển khoản. DONE_WALLET: đã vào Ví Tubu.
+ */
+export type GuestRefundStatus = 'WAITING_CALL' | 'WAITING_CHOICE' | 'SENDING' | 'DONE' | 'DONE_WALLET';
 
 /**
  * Kết quả đổi đơn chuyển khoản chưa trả sang trả tiền khi nhận (POST /orders/:code/switch-to-cod của khách đăng nhập, POST

@@ -101,6 +101,57 @@ describe('/don/[code] theo dõi đơn không đăng nhập', () => {
     expect(off.textContent).not.toContain('Nhận tin và theo dõi đơn');
   });
 
+  it.each([
+    ['WAITING_CALL', 'Đang chờ hoàn tiền', 'Tubu Tree sẽ gọi số điện thoại đặt hàng để hỏi tài khoản nhận tiền. Bạn cũng có thể nhắn Tubu trước.'],
+    ['WAITING_CHOICE', 'Đang chờ hoàn tiền', 'Đăng nhập Zalo rồi mở Đơn của tôi để chọn nơi nhận tiền.'],
+    ['SENDING', 'Đang hoàn tiền', 'Tubu Tree đang chuyển tiền về tài khoản bạn đã báo.'],
+    ['DONE', 'Đã hoàn tiền', 'Tubu Tree đã chuyển khoản. Chưa thấy tiền thì nhắn Tubu nhé.'],
+    ['DONE_WALLET', 'Đã hoàn tiền', 'Tiền đã vào Ví Tubu. Đăng nhập Zalo để xem, hoặc nhắn Tubu để được giúp.'],
+  ])('đơn đã huỷ, khoản hoàn %s: nói rõ trạng thái và cách liên hệ, không in số tiền hoàn; chỉ một chỗ nhắn Zalo', async (refundStatus, title, line) => {
+    m.track.mockResolvedValue({ ...ORDER, status: 'CANCELLED', refundStatus });
+    const c = (await mount()).container;
+    const block = c.querySelector('[data-testid="guest-order-refund"]')!;
+    expect(block.textContent).toContain(title);
+    expect(block.textContent).toContain(line);
+    expect(block.textContent).not.toMatch(/\d[\d.]*\s*đ/);
+    expect(block.querySelector('a[href="tel:0901234567"]')).not.toBeNull();
+    expect(c.querySelectorAll('[data-testid="guest-support-zalo"]')).toHaveLength(1);
+    expect(block.querySelector('[data-testid="guest-support-zalo"]')).not.toBeNull();
+  });
+
+  it('không có khoản hoàn, hoặc API cũ không trả: không có khối hoàn tiền, khối hỗ trợ như cũ', async () => {
+    m.track.mockResolvedValue({ ...ORDER, status: 'CANCELLED', refundStatus: null });
+    const c = (await mount()).container;
+    expect(c.querySelector('[data-testid="guest-order-refund"]')).toBeNull();
+    expect(c.querySelector('[data-testid="guest-return-cancel"]')).not.toBeNull();
+  });
+
+  it('chờ chuyển khoản: hạn trả và thời gian còn lại nằm cạnh nút mở mã QR; hết chờ tiền thì không còn', async () => {
+    const paymentDeadline = new Date(Date.now() + 40 * 60_000 + 20_000).toISOString();
+    m.track.mockResolvedValue({ ...ORDER, status: 'PENDING_PAYMENT', paymentMethod: 'BANK_TRANSFER', paymentDeadline });
+    const text = (await mount()).container.querySelector('[data-testid="guest-order-deadline"]')!.textContent!;
+    expect(text).toContain('Chuyển khoản trước');
+    expect(text).toContain('Còn 40 phút');
+    mounted.forEach((x) => x.unmount());
+    mounted = [];
+    m.track.mockResolvedValue({ ...ORDER, paymentDeadline: null });
+    expect((await mount()).container.querySelector('[data-testid="guest-order-deadline"]')).toBeNull();
+  });
+
+  it('quá hạn chuyển khoản mà đơn chưa huỷ: không mời mở mã QR nữa, nói chuyển đúng hạn thì đơn được nhận lại, không thì hoàn tiền', async () => {
+    const waiting = { ...ORDER, status: 'PENDING_PAYMENT', paymentMethod: 'BANK_TRANSFER' };
+    m.track.mockResolvedValue({ ...waiting, paymentDeadline: new Date(Date.now() - 60_000).toISOString() });
+    const c = (await mount()).container;
+    expect(c.querySelector('[data-testid="guest-order-deadline"]')!.textContent).toBe(
+      'Đơn đã quá hạn chuyển khoản. Nếu bạn chuyển đúng hạn, Tubu đang kiểm tra và sẽ nhận lại đơn; nếu không, Tubu hoàn tiền cho bạn.',
+    );
+    expect(c.textContent).not.toContain('Mở mã QR chuyển khoản');
+    mounted.forEach((x) => x.unmount());
+    mounted = [];
+    m.track.mockResolvedValue({ ...waiting, paymentDeadline: null });
+    expect((await mount()).container.textContent).toContain('Mở mã QR chuyển khoản');
+  });
+
   it('metadata: noindex và no-referrer ở chính layout của app/don', () => {
     expect(metadata.robots).toEqual({ index: false, follow: false });
     expect(metadata.referrer).toBe('no-referrer');

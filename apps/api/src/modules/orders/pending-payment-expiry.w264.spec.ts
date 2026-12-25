@@ -14,7 +14,7 @@ jest.mock('../../common/cron-leader/run-exclusive');
  */
 function make(opts: { due?: unknown[]; ttl?: number } = {}) {
   (runExclusive as jest.Mock).mockImplementation(holdsLease(true));
-  const findMany = jest.fn().mockResolvedValueOnce([]).mockResolvedValueOnce(opts.due ?? []);
+  const findMany = jest.fn().mockResolvedValue([]).mockResolvedValueOnce([]).mockResolvedValueOnce(opts.due ?? []);
   const prisma = {
     order: { findMany },
     notificationTemplate: { findUnique: jest.fn().mockResolvedValue({ id: 'tpl' }) },

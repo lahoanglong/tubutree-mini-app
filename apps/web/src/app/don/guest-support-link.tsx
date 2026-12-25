@@ -55,21 +55,27 @@ export function GuestSupportLink({ code, className = '' }: { code: string; class
 /** Khớp mặc định của API: lỗi đọc cấu hình thì khách vẫn còn số để gọi. */
 const FALLBACK_HOTLINE = '0984 606 774';
 
+/** Dòng "Hoặc gọi <hotline>" lấy số từ cấu hình; chưa tải xong hay số quá ngắn thì không hiện. */
+export function GuestHotlineLink({ testId }: { testId: string }) {
+  const supportQ = useQuery({ ...supportContactQuery(coreHttp), staleTime: 10 * 60_000 });
+  const hotline = (supportQ.isError ? FALLBACK_HOTLINE : supportQ.data?.hotline) || null;
+  const digits = hotline?.replace(/\D/g, '') ?? '';
+  if (!hotline || digits.length < 8) return null;
+  return (
+    <a href={`tel:${digits}`} data-testid={testId} className="inline-flex min-h-11 items-center text-sm font-semibold tabular-nums text-[color:var(--color-text-brand)] underline">
+      {guestCopy('returnCancelHotline', { hotline: formatPhoneDisplay(hotline) })}
+    </a>
+  );
+}
+
 /**
  * Khách vãng lai không tự huỷ hay gửi yêu cầu đổi trả trên web được: chỉ cho họ đường nhắn Tubu Tree (nút Zalo ngay dưới, kèm mã đơn) và hotline lấy từ cấu hình.
  */
 export function GuestReturnCancelNote() {
-  const supportQ = useQuery({ ...supportContactQuery(coreHttp), staleTime: 10 * 60_000 });
-  const hotline = (supportQ.isError ? FALLBACK_HOTLINE : supportQ.data?.hotline) || null;
-  const digits = hotline?.replace(/\D/g, '') ?? '';
   return (
     <div data-testid="guest-return-cancel" className="mt-2 text-sm text-[color:var(--color-text-secondary)]">
       <p>{guestCopy('returnCancelTitle')}</p>
-      {hotline && digits.length >= 8 && (
-        <a href={`tel:${digits}`} data-testid="guest-return-cancel-hotline" className="inline-flex min-h-11 items-center font-semibold tabular-nums text-[color:var(--color-text-brand)] underline">
-          {guestCopy('returnCancelHotline', { hotline: formatPhoneDisplay(hotline) })}
-        </a>
-      )}
+      <GuestHotlineLink testId="guest-return-cancel-hotline" />
     </div>
   );
 }

@@ -139,6 +139,28 @@ describe('Admin order list filters (real Postgres)', () => {
     expect(counts).toMatchObject({ stuckOrders: 4, stuckDays: 3 });
   });
 
+  it('hàng đợi đơn hoa chờ tiền: xếp theo hạn gần nhất trước (không theo ngày đặt), kèm mốc tự huỷ; hàng đơn lẻ và đơn hoa không trùng, không sót', async () => {
+    const tok = randCode(8);
+    const buyer = await createUser(prisma, { fullName: `Hoa ${tok}` });
+    const at = (min: number) => new Date(Date.now() + min * 60_000);
+    const mk = (name: string, data: Partial<Parameters<typeof createOrder>[1]>) =>
+      createOrder(prisma, { userId: buyer.id, status: 'PENDING_PAYMENT', paymentStatus: 'UNPAID', paymentMethod: 'BANK_TRANSFER', ...data, code: `ITH${tok}${name}` });
+    const late = await mk('LATE', { fulfiller: 'MERCHANT', paymentHoldUntil: at(300), createdAt: at(-200) });
+    const soon = await mk('SOON', { fulfiller: 'MERCHANT', paymentHoldUntil: at(20), createdAt: at(-10) });
+    const passed = await mk('PASS', { fulfiller: 'MERCHANT', paymentHoldUntil: at(-10), createdAt: at(-100) });
+    await mk('DONE', { fulfiller: 'MERCHANT', paymentHoldUntil: at(20), paymentStatus: 'PAID', status: 'CONFIRMED' });
+    const flash = await mk('FLASH', { paymentHoldUntil: at(5) });
+    const subscription = await mk('SUB', { fulfiller: 'MERCHANT' });
+
+    const got = await codesOf(tok, { queue: 'partner_transfer_to_confirm', order: 'asc' });
+    expect(got).toEqual({ codes: [passed.code, soon.code, late.code], total: 3 });
+    const rows = (await admin.listOrders(1, 10, undefined, soon.code, undefined, undefined, undefined, undefined, undefined, undefined, { queue: 'partner_transfer_to_confirm' })) as unknown as {
+      data: { autoCancelAt: string | null }[];
+    };
+    expect(rows.data[0]!.autoCancelAt).toBe(new Date(soon.paymentHoldUntil!.getTime() + 30 * 60_000).toISOString());
+    expect(new Set((await codesOf(tok, { queue: 'bank_transfer_to_confirm' })).codes)).toEqual(new Set([flash.code, subscription.code]));
+  });
+
   it('paymentUnlinked: open chỉ đơn mở còn UNPAID có cờ, closed chỉ đơn huỷ/trả; đơn đã PAID có cờ mồ côi không lọt', async () => {
     const tok = randCode(8);
     const buyer = await createUser(prisma, { fullName: `Chờ đối chiếu ${tok}` });

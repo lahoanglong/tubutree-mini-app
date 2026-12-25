@@ -25,7 +25,7 @@ import { ErrorState } from '../components/ui/empty-state';
 import { SupportHotline } from '../components/support-hotline';
 import { StickyActionBar } from '../components/ui/sticky-action-bar';
 import { platformBridge } from '../services/platform-bridge';
-import { BANK_DEADLINE_LEAD, BANK_DEADLINE_TAIL, BANK_QR_HINT, BANK_QR_LOAD_FAILED, BANK_QR_SAVED, BANK_QR_SAVE_FAILED } from '@tubutree/app-core/bank-payment-copy';
+import { BANK_DEADLINE_EXPIRED, BANK_DEADLINE_LEAD, BANK_DEADLINE_TAIL, BANK_QR_HINT, BANK_QR_LOAD_FAILED, BANK_QR_SAVED, BANK_QR_SAVE_FAILED } from '@tubutree/app-core/bank-payment-copy';
 import type { SaveImageResult } from '@tubutree/app-core/bridge';
 import { takeTransferQrDelay } from '@tubutree/app-core/commerce/checkout-display';
 import { trackEvent } from '../services/analytics';
@@ -96,8 +96,6 @@ function loadErrorMessage(error: unknown): string {
   }
   return getLoadErrorMessage(error);
 }
-
-const EXPIRED_MESSAGE = 'Đơn đã quá hạn chuyển khoản. Nếu bạn đã chuyển tiền, Tubu sẽ hoàn lại cho bạn.';
 
 export default function BankPaymentPage() {
   const { code } = useParams<{ code: string }>();
@@ -223,7 +221,7 @@ export default function BankPaymentPage() {
   }
 
   const rejected = isFinalRejection(error);
-  const closedMessage = data?.paymentStatus === 'PAID' ? null : rejected ? getLoadErrorMessage(error) : remaining.expired ? EXPIRED_MESSAGE : null;
+  const closedMessage = data?.paymentStatus === 'PAID' ? null : rejected ? getLoadErrorMessage(error) : remaining.expired ? BANK_DEADLINE_EXPIRED : null;
   if (closedMessage) {
     return (
       <Page className="page" style={{ background: 'var(--color-bg-canvas)' }}>

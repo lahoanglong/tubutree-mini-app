@@ -83,3 +83,11 @@ export function verifyGuestLookupKey(
 export function isLiveGuestOwner(owner: { phone: string | null; zaloId: string | null; mergedIntoId: string | null } | null | undefined): boolean {
   return !!owner?.zaloId && owner.zaloId.startsWith('guest_') && !owner.zaloId.includes('_merged_') && owner.phone === null && owner.mergedIntoId === null;
 }
+
+/**
+ * Chủ của đơn vãng lai không đăng nhập được để tự chọn nơi nhận tiền hoàn: vẫn là khách vãng lai, hoặc tài khoản đã nhận đơn về sau bị xoá (xoá đặt
+ * `zaloId`/`phone` về null). Phải có người gọi theo SĐT đặt hàng. Không dùng để cho xem đơn: quyền xem theo `isLiveGuestOwner`.
+ */
+export function guestOwnerCannotLogin(owner: Parameters<typeof isLiveGuestOwner>[0]): boolean {
+  return isLiveGuestOwner(owner) || (!!owner && owner.zaloId === null && owner.phone === null && owner.mergedIntoId === null);
+}

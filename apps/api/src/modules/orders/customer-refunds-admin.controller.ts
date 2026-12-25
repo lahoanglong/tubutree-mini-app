@@ -78,8 +78,11 @@ export class CustomerRefundsAdminController {
 
   @Get()
   async list(@Query() q: ListCustomerRefundsQuery, @CurrentUser() viewer: JwtPayload) {
-    const res = await this.refunds.list(q.status, q.page, q.limit, q.kind, { q: q.q, exactPhoneOnly: !seesFullOrderPhones(viewer) });
-    return { ...res, data: res.data.map((r) => forViewer(r, viewer)) };
+    const phoneMasked = !seesFullOrderPhones(viewer);
+    const res = await this.refunds.list(q.status, q.page, q.limit, q.kind, { q: q.q, exactPhoneOnly: phoneMasked });
+    // Người bị che SĐT không tự gọi được: kèm tên người gọi được để nhờ, không mở thêm quyền xem số.
+    const callContacts = phoneMasked && res.data.some((r) => r.mustCall) ? { callContacts: await this.refunds.callContacts() } : {};
+    return { ...res, data: res.data.map((r) => forViewer(r, viewer)), ...callContacts };
   }
 
   /** "Bắt đầu chuyển khoản" (khoản sang Đang chuyển khoản): khoá nơi nhận trước khi admin chuyển tiền (khách không đổi sang Ví được nữa). */

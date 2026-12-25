@@ -48,6 +48,7 @@ import { computeWastePublicFlags } from '../waste-exchange/core/waste-public-con
 import { findOverdueCancelledIds, latestCancellations, orderGuestSource } from './admin-order-ops';
 import { pendingPaymentDeadlines, readPendingPaymentTtlHours } from '../orders/pending-payment-ttl';
 import { findStuckOrderIds, readStuckOrderDays, stuckDaysByOrder } from '../orders/stuck-orders';
+import { isPartnerPrepaid, partnerAutoCancelAt } from '../orders/partner-prepaid';
 import { paymentUnlinkedHoldOverWhere } from '../orders/pending-payment-hold';
 import {
   ADMIN_SEARCH_USER_CAP,
@@ -1521,7 +1522,8 @@ export class AdminService {
     const [items, total] = await Promise.all([
       this.prisma.order.findMany({
         where,
-        orderBy: [{ createdAt: order }, { id: order }],
+        // Đơn hoa: hạn tính theo khung giao, đơn đặt sau vẫn có thể hết hạn trước nên xếp theo hạn.
+        orderBy: extra.queue === 'partner_transfer_to_confirm' ? [{ paymentHoldUntil: order }, { id: order }] : [{ createdAt: order }, { id: order }],
         ...skipTake(page, limit),
         include: {
           items: true,
@@ -1582,6 +1584,8 @@ export class AdminService {
       staffNoteViews(this.prisma, new Map(items.flatMap((o) => (o.staffNote ? [[o.id, o.staffNote] as const] : [])))),
       readStuckOrderDays(this.config).then((days) => stuckDaysByOrder(this.prisma, items, days, new Date())),
     ]);
+    const partnerWaiting = (o: Parameters<typeof partnerAutoCancelAt>[0]) => isPartnerPrepaid(o) && o.status === 'PENDING_PAYMENT' && o.paymentStatus === 'UNPAID';
+    const partnerTtl = items.some(partnerWaiting) ? await readPendingPaymentTtlHours(this.config) : 0;
     // allowedTransitions/canConfirmPayment: web admin chỉ hiện nút API sẽ nhận (C-024) — cùng luật với
     // OrderStatusService.setStatus và confirmOrderPayment, không để UI tự đoán theo điều kiện cứng.
     const data = items.map(({ guestTokenHash: _token, guestIpHash: _ip, placedIpHash: _placedIp, user, ...o }) => {
@@ -1594,6 +1598,7 @@ export class AdminService {
         guestSource: orderGuestSource({ guestPhone: o.guestPhone, user }),
         entrySourceLabel: o.firstTouchSource ? sourceLabel(o.firstTouchSource) : null,
         paymentDeadline: deadlines.get(o.id) ?? null,
+        ...(partnerWaiting(o) ? { autoCancelAt: partnerAutoCancelAt(o, partnerTtl)?.toISOString() ?? null } : {}),
         cancellation: cancellations.get(o.id) ?? null,
         // Số ngày đứng yên ở "đã xác nhận" hoặc "đã đóng gói"; null khi chưa quá mốc `orders.stuck_days`.
         stuckDays: stuckDays.get(o.id) ?? null,

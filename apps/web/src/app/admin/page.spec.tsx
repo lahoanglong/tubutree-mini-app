@@ -233,6 +233,7 @@ vi.mock('@/lib/admin-client', async (importOriginal) => {
           { key: 'zaloBridgeDown', count: 1 },
           { key: 'bankTransferToConfirm', count: 1, hoursLeft: 6 },
           { key: 'dealerTransferToConfirm', count: 2, hoursLeft: 40 },
+          { key: 'partnerTransferToConfirm', count: 3 },
           { key: 'storefrontsPending', count: 2 },
           { key: 'accountDeletionPending', count: 1 },
           { key: 'shiftsPending', count: 2 },
@@ -4918,7 +4919,7 @@ describe('admin/page: Hôm nay, đơn chuyển khoản, người dùng thật (R
     expect(badge('Cộng đồng')).toContain('7');
     expect(badge('Gian hàng')).toContain('2');
     expect(badge('Sản phẩm')).toContain('4');
-    expect(badge('Đơn hàng')).toContain('7');
+    expect(badge('Đơn hàng')).toContain('10');
     expect(badge('Hôm nay')).toBeDefined();
   });
 
@@ -4945,6 +4946,16 @@ describe('admin/page: Hôm nay, đơn chuyển khoản, người dùng thật (R
     expect(window.location.search).toBe(`?tab=orders&paymentUnlinked=${filter}`);
     expect(mocks.listOrders).toHaveBeenLastCalledWith(1, undefined, undefined, undefined, 20, undefined, undefined, undefined, undefined, { paymentUnlinked: filter, order: 'asc' });
     expect(container.textContent).toContain(`Đang xem đơn ${hint} mà Pancake báo đã thanh toán nhưng chưa gắn đúng đơn Pancake`);
+  });
+
+  it('thẻ đơn hoa chờ xác nhận tiền mở tab Đơn hàng đúng hàng đợi, gấp nhất trước', async () => {
+    const { container } = await mount();
+    click(container.querySelector('[data-inbox="partnerTransferToConfirm"]')!);
+    await flush();
+    expect(window.location.search).toBe('?tab=orders&status=PENDING_PAYMENT&queue=partner_transfer_to_confirm');
+    expect(mocks.listOrders).toHaveBeenLastCalledWith(1, 'PENDING_PAYMENT', undefined, undefined, 20, undefined, undefined, undefined, undefined, { queue: 'partner_transfer_to_confirm', order: 'asc' });
+    expect([...container.querySelectorAll('button')].some((b) => b.textContent === 'Đơn hoa chờ tiền (3)')).toBe(true);
+    expect(container.textContent).toContain('Đang xem đơn hoa chuyển khoản trước chưa nhận tiền, sắp hết hạn trước');
   });
 
   it('thẻ đơn đại lý trả trước chờ tiền mở tab Đơn hàng đúng hàng đợi đại lý, cũ nhất trước', async () => {

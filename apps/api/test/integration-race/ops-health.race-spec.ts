@@ -273,6 +273,7 @@ describe('Sức khoẻ vận hành + việc cần xử lý (real Postgres)', () 
       'invoicePending',
       'merchantPayoutsPending',
       'merchantToSettle',
+      'partnerTransferToConfirm',
       'paymentUnlinked',
       'payoutsToPay',
       'wasteToCount',

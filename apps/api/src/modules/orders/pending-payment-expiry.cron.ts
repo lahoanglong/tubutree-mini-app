@@ -1,6 +1,7 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import { safeErrorText } from '../../common/prisma-log-safe';
 import { Cron } from '@nestjs/schedule';
+import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { SystemConfigService } from '../system-config/system-config.service';
 import { bankTransferPaused } from '../checkout/bank-transfer-pause';
@@ -43,6 +44,8 @@ const FLASH_HOLD_LOCK_KEY = 'cron:orders.flash_hold_expiry';
 export const PAYMENT_REMINDER_LEAD_HOURS = 2;
 /** Đơn đặt chưa tới chừng này giờ thì chưa nhắc: TTL ngắn (≤ 3 giờ) mà nhắc ngay thì trùng tin "đang chờ thanh toán" lúc đặt. */
 export const PAYMENT_REMINDER_MIN_AGE_HOURS = 1;
+/** Đơn hoa chuyển khoản trước có hạn vài giờ (có khi 30 phút): nhắc khi còn chừng này phút. */
+export const PARTNER_REMINDER_LEAD_MINUTES = 60;
 /** Mẫu tin nhắc trước hạn. Có trong prisma/seed.ts, lên PROD qua `prisma:seed:reference` lúc deploy (không migration). */
 export const ORDER_PAYMENT_REMINDER_TEMPLATE = 'ORDER_PAYMENT_REMINDER';
 /** Khoá chống trùng: mỗi đơn một tin nhắc, dù cron 10 phút chạy lại hay nhiều instance. */
@@ -257,18 +260,21 @@ export class PendingPaymentExpiryCron {
     const hour = 3_600_000;
     const expiredBefore = new Date(now.getTime() - ttlHours * hour);
     const remindFrom = new Date(Math.min(expiredBefore.getTime() + PAYMENT_REMINDER_LEAD_HOURS * hour, now.getTime() - PAYMENT_REMINDER_MIN_AGE_HOURS * hour));
-    const due = await this.prisma.order.findMany({
+    const waiting = {
+      type: 'RETAIL',
+      status: 'PENDING_PAYMENT',
+      paymentStatus: 'UNPAID',
+      paymentMethod: 'BANK_TRANSFER',
+      autoCancelBlockedAt: null,
+      paymentUnlinkedAt: null,
+      guestTokenHash: null,
+      OR: [{ pancakePaidReported: null }, { pancakePaidReported: 0 }],
+    } satisfies Prisma.OrderWhereInput;
+    const regular = await this.prisma.order.findMany({
       where: {
-        type: 'RETAIL',
-        status: 'PENDING_PAYMENT',
-        paymentStatus: 'UNPAID',
-        paymentMethod: 'BANK_TRANSFER',
-        autoCancelBlockedAt: null,
-        paymentUnlinkedAt: null,
-        guestTokenHash: null,
+        ...waiting,
         // Đơn Giờ vàng có hạn giữ ngắn riêng (lượt flash-hold huỷ trong vài chục phút): tin nhắc theo hạn 24 giờ sẽ ghi sai hạn.
         paymentHoldUntil: null,
-        OR: [{ pancakePaidReported: null }, { pancakePaidReported: 0 }],
         createdAt: { gt: expiredBefore, lte: remindFrom },
         // MSS đang giữ hoặc đã gửi tin đặt đơn như bạn bè: luồng nhắc của MSS lo phần nhắc, Tubu không gửi tin thứ hai cho cùng đơn.
         mssOrderEvents: { none: MSS_CREATED_COVERS_PAYMENT_REMINDER_WHERE },
@@ -277,6 +283,22 @@ export class PendingPaymentExpiryCron {
       orderBy: { createdAt: 'asc' },
       take: REMINDER_BATCH_SIZE,
     });
+    // Đơn hoa: sự kiện gửi MSS không có hạn trả và MSS nhắc theo mốc nhiều giờ, thường sau khi đơn đã huỷ. Tubu luôn tự nhắc.
+    const partner = await this.prisma.order.findMany({
+      where: { ...waiting, fulfiller: 'MERCHANT', paymentHoldUntil: { gt: now, lte: new Date(now.getTime() + PARTNER_REMINDER_LEAD_MINUTES * 60_000) } },
+      select: { userId: true, code: true, total: true, createdAt: true, paymentHoldUntil: true },
+      orderBy: { paymentHoldUntil: 'asc' },
+      take: REMINDER_BATCH_SIZE,
+    });
+    const due = [
+      ...regular.map((o) => ({ ...o, deadline: new Date(o.createdAt.getTime() + ttlHours * hour) })),
+      ...partner.flatMap((o) => {
+        const deadline = o.paymentHoldUntil!;
+        // Đơn đặt sát khung giao chỉ có khoảng 30 phút để trả: chưa qua nửa thời gian mà nhắc thì trùng tin "đang chờ thanh toán" lúc đặt.
+        const halfway = (o.createdAt.getTime() + deadline.getTime()) / 2;
+        return now.getTime() >= halfway ? [{ ...o, deadline }] : [];
+      }),
+    ];
     if (due.length === 0) return 0;
     const tpl = await this.prisma.notificationTemplate.findUnique({ where: { code: ORDER_PAYMENT_REMINDER_TEMPLATE }, select: { id: true } });
     if (!tpl) {
@@ -295,7 +317,7 @@ export class PendingPaymentExpiryCron {
         {
           order_code: o.code,
           amount: formatVnd(o.total),
-          deadline: formatVnDateTime(new Date(o.createdAt.getTime() + ttlHours * hour)),
+          deadline: formatVnDateTime(o.deadline),
         },
         { dedupeKey: paymentReminderDedupeKey(o.code) },
         `order=${o.code}`,

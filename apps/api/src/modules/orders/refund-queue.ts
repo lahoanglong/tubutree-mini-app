@@ -10,6 +10,7 @@ import type { BankDetails } from './refund-destination';
 import { formatVnd, maskedBank } from './refund-destination';
 import { ATTENTION_UNDERPAID, clearPancakeAttention, overwriteAttentionKeepingMoneyCheck } from '../integrations/pancake/pancake-attention';
 import { beforeHandover, switchedFromTransfer } from './cod-switch';
+import { guestOwnerCannotLogin } from '../checkout/guest/guest-track-link';
 
 /** Phần của NotificationsService cần ở đây (khai báo cấu trúc: hàm tự do không kéo DI/vòng module). */
 export interface RefundNotifier {
@@ -247,13 +248,26 @@ export async function recordWalletRefund(
 }
 
 /**
+ * Việc admin phải làm với khoản chưa có nơi nhận. Khách vãng lai không có tài khoản để tự chọn nên phải có người gọi; đơn vãng lai đã về tài khoản
+ * Zalo thì khách tự chọn được. Không tra được chủ đơn thì báo phải gọi: gọi thừa một cuộc còn hơn để khoản nằm chờ mãi. Không ghi SĐT vào tin.
+ */
+async function destinationTask(ctx: { prisma: Pick<PrismaClient, 'user'> }, order: { userId: string | null; guestPhone?: string | null }): Promise<string> {
+  const selfChoice = 'chờ khách chọn nơi nhận';
+  if (!order.guestPhone || !order.userId) return selfChoice;
+  const mustCall = await ctx.prisma.user
+    .findUnique({ where: { id: order.userId }, select: { phone: true, zaloId: true, mergedIntoId: true } })
+    .then(guestOwnerCannotLogin, () => true);
+  return mustCall ? 'phải gọi khách hỏi tài khoản nhận' : selfChoice;
+}
+
+/**
  * Báo khách + admin sau khi khoản chuyển khoản đã commit. Best-effort: lỗi gửi tin không đổi được sổ. Caller đã báo khách
  * bằng tin của chính sự kiện (huỷ đơn / duyệt trả kèm refund_note nói rõ số tiền và tài khoản) thì tắt `notifyCustomer` —
  * một lần huỷ chỉ một tin (R2-BUYERMINI-9).
  */
 export async function announceBankRefund(
   ctx: { prisma: Pick<PrismaClient, 'user'>; notifications?: RefundNotifier; logger: Pick<Logger, 'warn'> },
-  refund: { orderCode: string; amount: number; userId: string | null; bankName: string | null; bankAccountNo: string | null },
+  refund: { orderCode: string; amount: number; userId: string | null; guestPhone: string | null; bankName: string | null; bankAccountNo: string | null },
   opts: { notifyCustomer?: boolean } = {},
 ): Promise<void> {
   const amount = formatVnd(refund.amount);
@@ -265,6 +279,9 @@ export async function announceBankRefund(
         bank: maskedBank(refund),
       }, undefined, `order=${refund.orderCode}`);
   }
+  const task = refund.bankAccountNo
+    ? `khách chọn nhận ${amount} về ${maskedBank(refund)}, cần chuyển khoản`
+    : `cần hoàn ${amount}, ${await destinationTask(ctx, refund)}`;
   await notifyAdmins(
     { prisma: ctx.prisma, notifications: ctx.notifications, logger: ctx.logger },
     {
@@ -272,10 +289,7 @@ export async function announceBankRefund(
       subject: `khoản hoàn ${amount} đơn ${refund.orderCode}`,
       data: () => ({
         order_code: refund.orderCode,
-        message: opsAlertSlot(
-          refund.bankAccountNo ? `khách chọn nhận ${amount} về ${maskedBank(refund)}, cần chuyển khoản` : `cần hoàn ${amount}, chờ khách chọn nơi nhận`,
-          OPS_WHERE.refunds,
-        ),
+        message: opsAlertSlot(task, OPS_WHERE.refunds),
       }),
     },
   ).catch((err) => ctx.logger.warn(`Không báo được admin khoản hoàn đơn ${refund.orderCode}: ${safeErrorText(err)}`));
@@ -517,6 +531,7 @@ async function announceOverpayment(ctx: LateCtx, order: OverOrder, rawAmount: nu
   if (!order.placedForCustomer) {
     await ctx.notifications?.notifySafe(order.userId, 'REFUND_OVERPAYMENT', { order_code: order.code, amount }, undefined, `order=${order.code}`);
   }
+  const task = order.placedForCustomer ? endCustomerQueueNote(order) : await destinationTask(ctx, order);
   await notifyAdmins(
     { prisma: ctx.prisma, notifications: ctx.notifications, logger: ctx.logger },
     {
@@ -525,7 +540,7 @@ async function announceOverpayment(ctx: LateCtx, order: OverOrder, rawAmount: nu
       data: () => ({
         order_code: order.code,
         message: opsAlertSlot(
-          `khách trả dư ${amount} qua ZaloPay, ${order.placedForCustomer ? endCustomerQueueNote(order) : 'chờ khách chọn nơi nhận'}`,
+          `khách trả dư ${amount} qua ZaloPay, ${task}`,
           OPS_WHERE.refunds,
         ),
       }),
@@ -595,6 +610,7 @@ async function announceLatePayment(ctx: LateCtx, order: LateOrder, rawAmount: nu
   if (notifyCustomer && !order.placedForCustomer) {
     await ctx.notifications?.notifySafe(order.userId, 'REFUND_LATE_PAYMENT', { order_code: order.code, amount }, undefined, `order=${order.code}`);
   }
+  const task = order.placedForCustomer ? endCustomerQueueNote(order) : await destinationTask(ctx, order);
   await notifyAdmins(
     { prisma: ctx.prisma, notifications: ctx.notifications, logger: ctx.logger },
     {
@@ -603,7 +619,7 @@ async function announceLatePayment(ctx: LateCtx, order: LateOrder, rawAmount: nu
       data: () => ({
         order_code: order.code,
         message: opsAlertSlot(
-          `nhận ${amount} qua ${channelOf(source)} sau khi đơn đã huỷ, ${order.placedForCustomer ? endCustomerQueueNote(order) : 'chờ khách chọn nơi nhận'}`,
+          `nhận ${amount} qua ${channelOf(source)} sau khi đơn đã huỷ, ${task}`,
           OPS_WHERE.refunds,
         ),
       }),

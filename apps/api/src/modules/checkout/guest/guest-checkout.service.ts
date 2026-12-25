@@ -20,12 +20,15 @@ import { GUEST_ORDER_CLAIMED, type CodSwitchResultDTO, type GuestOrderBlockReaso
 import { OrderCodSwitchService } from '../../orders/order-cod-switch.service';
 import { MssOrderEventRecorder } from '../../integrations/mss/mss-order-event.recorder';
 import { guestTrackExtras } from './guest-track-extras';
+import { guestRefundStatus } from './guest-refund-status';
+import { isPartnerPrepaid } from '../../orders/partner-prepaid';
+import { pendingPaymentDeadline } from '../../orders/pending-payment-ttl';
 import { zoneHcmHintOf } from '../zone-delivery-rules';
 import { orderZaloFriendCard } from '../../integrations/mss/order-zalo-friend-card';
 import { codSwitchEligible } from '../../orders/cod-switch';
 import { guestZaloId } from '../../auth/device-id';
 import { GUEST_DEVICE_RE, type GuestAddressDto, type GuestLineDto, type GuestLookupDto, type GuestPlaceOrderDto, type GuestQuoteDto } from './dto/guest-checkout.dto';
-import { isLiveGuestOwner, signGuestLookupKey, verifyGuestLookupKey } from './guest-track-link';
+import { guestOwnerCannotLogin, isLiveGuestOwner, signGuestLookupKey, verifyGuestLookupKey } from './guest-track-link';
 import { GUEST_ORDER_BLOCKED_EVENT, GUEST_ORDER_PLACED_EVENT } from './guest-order-block-stats';
 import { guestOrderReviews } from './guest-order-reviews';
 import { guestReviewerName } from '../../../common/mask-name';
@@ -454,8 +457,11 @@ export class GuestCheckoutService {
 
   /** Đơn vãng lai đã rời tay khách vãng lai (kiểm theo chiều ngược, xem `isLiveGuestOwner`): chỉ chủ còn sống mới tra được bằng mã + SĐT. */
   private async claimedByAccount(userId: string): Promise<boolean> {
-    const owner = await this.prisma.user.findUnique({ where: { id: userId }, select: { phone: true, zaloId: true, mergedIntoId: true } });
-    return !isLiveGuestOwner(owner);
+    return !isLiveGuestOwner(await this.ownerOf(userId));
+  }
+
+  private ownerOf(userId: string) {
+    return this.prisma.user.findUnique({ where: { id: userId }, select: { phone: true, zaloId: true, mergedIntoId: true } });
   }
 
   /** Đơn đã xong (giao, huỷ, hoàn) quá GUEST_TRACK_TTL_DAYS thì 404 như sai mã (cùng câu với nơi gọi). */
@@ -488,7 +494,7 @@ export class GuestCheckoutService {
 
   private async viewOf({ order, statusTimes, closedAt }: Awaited<ReturnType<GuestCheckoutService['trackable']>>): Promise<GuestOrderTrackDTO> {
     const address = (order.shippingAddress ?? {}) as { ward?: unknown; province?: unknown };
-    const [items, siblings, codSwitchable, zaloFriendCard, reviews, quickReorder] = await Promise.all([
+    const [items, siblings, codSwitchable, zaloFriendCard, reviews, quickReorder, refundStatus, paymentDeadline] = await Promise.all([
       this.prisma.orderItem.findMany({ where: { orderId: order.id }, orderBy: { id: 'asc' } }),
       order.checkoutGroup
         ? this.prisma.order.findMany({
@@ -501,6 +507,8 @@ export class GuestCheckoutService {
       orderZaloFriendCard(this.prisma, this.mssEvents?.gate(), order, 'order'),
       guestOrderReviews(this.prisma, this.config, order),
       this.quickReorderOn(),
+      this.refundStatusOf(order),
+      isPartnerPrepaid(order) ? pendingPaymentDeadline(order, this.config) : null,
     ]);
     return {
       code: order.code,
@@ -531,6 +539,8 @@ export class GuestCheckoutService {
       expiresAt: closedAt ? new Date(closedAt.getTime() + GUEST_TRACK_TTL_DAYS * DAY_MS).toISOString() : null,
       codSwitchable,
       zaloFriendCard,
+      refundStatus,
+      paymentDeadline,
       ...guestTrackExtras(order, items),
       ...(reviews ? { reviews } : {}),
       ...(quickReorder ? { quickReorder: true as const } : {}),
@@ -548,6 +558,11 @@ export class GuestCheckoutService {
     if (owner?.isBlocked) throw new BadRequestException('Đơn này hiện chưa đánh giá được.');
     const { recipient } = (order.shippingAddress ?? {}) as { recipient?: unknown };
     return { userId: order.userId, orderId: order.id, authorName: guestReviewerName(typeof recipient === 'string' ? recipient : null) };
+  }
+
+  private async refundStatusOf(order: { id: string; userId: string }) {
+    const rows = await this.prisma.orderCustomerRefund.findMany({ where: { orderId: order.id }, select: { method: true, status: true, bankAccountNo: true } });
+    return rows.length === 0 ? null : guestRefundStatus(rows, guestOwnerCannotLogin(await this.ownerOf(order.userId)));
   }
 
   /**

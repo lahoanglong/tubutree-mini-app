@@ -460,6 +460,7 @@ export function CustomerRefundsTab({ meId, isAdmin = true, phoneMasked = !isAdmi
             key={r.id}
             refund={r}
             meId={meId}
+            callContacts={q.data?.callContacts}
             recorded={recorded.has(r.id)}
             releasing={release.isPending && release.variables?.refund.id === r.id}
             releaseLocked={release.isPending}
@@ -531,6 +532,7 @@ export function CustomerRefundsTab({ meId, isAdmin = true, phoneMasked = !isAdmi
 export function CustomerRefundRow({
   refund: r,
   meId,
+  callContacts,
   recorded = false,
   releasing = false,
   releaseLocked = false,
@@ -544,6 +546,8 @@ export function CustomerRefundRow({
 }: {
   refund: AdminCustomerRefund;
   meId?: string;
+  /** Tên nhân viên CSKH để nhờ gọi khách, khi người xem bị che SĐT. */
+  callContacts?: string[];
   recorded?: boolean;
   releasing?: boolean;
   /** Đang có lệnh "Trả về hàng chờ" chạy ở dòng nào đó: nút của mọi dòng báo bận. */
@@ -596,7 +600,7 @@ export function CustomerRefundRow({
 
       <div className="mt-2 space-y-1 text-sm text-stone-600">
         {view === 'WALLET' || undecided ? null : needsBankAccount(r) ? (
-          <BankAccountLines refund={r} />
+          <BankAccountLines refund={r} callContacts={callContacts} />
         ) : (
           <>
             <div>
@@ -619,6 +623,7 @@ export function CustomerRefundRow({
                 <span className="text-warning-fg">Chưa có SĐT</span>
               )}
             </div>
+            {r.mustCall && r.phone?.includes('*') && <AskToCall refund={r} callContacts={callContacts} />}
           </>
         )}
         {!undecided && <div>Phương thức: {manual ? 'Chuyển khoản thủ công' : 'Ví Tubu'}</div>}
@@ -793,12 +798,34 @@ export function CustomerRefundRow({
   );
 }
 
-function BankAccountLines({ refund: r }: { refund: AdminCustomerRefund }) {
+/** Người bị che SĐT không tự gọi được: nói nhờ ai gọi (tra khách bằng mã đơn) và ai nhập tài khoản. */
+function AskToCall({ refund: r, callContacts = [] }: { refund: AdminCustomerRefund; callContacts?: string[] }) {
+  const who = callContacts.length > 0 ? `${callContacts.join(', ')} (CSKH)` : 'quản trị viên';
+  return (
+    <div className="break-words text-stone-800">
+      Nhờ {who} gọi khách theo mã đơn {r.orderCode} để hỏi tài khoản nhận, rồi quản trị viên nhập khi bấm &quot;Bắt đầu chuyển khoản&quot;.
+    </div>
+  );
+}
+
+function BankAccountLines({ refund: r, callContacts }: { refund: AdminCustomerRefund; callContacts?: string[] }) {
+  if (!r.bankAccountNo && r.mustCall) {
+    return (
+      <div className="text-warning-fg">
+        Khách đặt không đăng nhập nên không tự chọn nơi nhận được.
+        {r.phone?.includes('*') ? (
+          <AskToCall refund={r} callContacts={callContacts} />
+        ) : (
+          <div className="text-stone-800">Gọi {r.phone} để hỏi tài khoản nhận, nhập khi bấm &quot;Bắt đầu chuyển khoản&quot;.</div>
+        )}
+      </div>
+    );
+  }
   if (!r.bankAccountNo) {
     return (
       <div className="text-warning-fg">
         Khách chưa chọn nơi nhận. Khách tự chọn ở chi tiết đơn; nếu khách gửi tài khoản qua hỗ trợ, nhập khi bấm &quot;Bắt đầu chuyển khoản&quot;.
-        {r.phone && <div className="text-stone-800">Khách đặt không đăng nhập, gọi {r.phone} để hỏi tài khoản nhận.</div>}
+        {r.mustCall === undefined && r.phone && <div className="text-stone-800">Khách đặt không đăng nhập, gọi {r.phone} để hỏi tài khoản nhận.</div>}
       </div>
     );
   }

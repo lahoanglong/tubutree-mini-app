@@ -77,6 +77,7 @@ function service(
     review: { findMany: jest.fn().mockResolvedValue([]) },
     user: { findUnique: jest.fn().mockResolvedValue({ phone: null, zaloId: 'guest_abc', mergedIntoId: null }) },
     paymentAttempt: { count: jest.fn().mockResolvedValue(0) },
+    orderCustomerRefund: { findMany: jest.fn().mockResolvedValue([]) },
   };
   const config = {
     get: jest.fn(async (_key: string, fallback: unknown) => {
@@ -101,9 +102,11 @@ const TRACK_FIELDS = [
   'etaEligible',
   'expiresAt',
   'items',
+  'paymentDeadline',
   'paymentMethod',
   'paymentStatus',
   'phoneMasked',
+  'refundStatus',
   'shippingCode',
   'shippingFee',
   'shippingPartner',
@@ -137,6 +140,26 @@ describe('bản xem đơn khách (/don) không lộ dữ liệu cá nhân', () =
     expect(view.createdAt).toBe('2026-11-24T02:00:00.000Z');
     expect(view.statusTimes).toEqual({ CONFIRMED: '2026-11-24T02:00:00.000Z', SHIPPING: '2026-11-25T01:00:00.000Z' });
     expectNoPii(view);
+  });
+
+  it('hạn chuyển khoản chỉ có ở đơn đối tác trả trước; đơn Tubu chờ chuyển khoản giữ bản xem như cũ', async () => {
+    const waiting = { type: 'RETAIL', status: 'PENDING_PAYMENT', paymentStatus: 'UNPAID', autoCancelBlockedAt: null, paymentUnlinkedAt: null, paymentUnlinkedFirstAt: null };
+    const hold = new Date('2026-11-24T05:00:00.000Z');
+    const flower = await service({ order: { ...waiting, fulfiller: 'MERCHANT', paymentHoldUntil: hold } as never }).svc.track(ORDER.code, KEY);
+    expect(flower.paymentDeadline).toBe(hold.toISOString());
+    const regular = await service({ order: { ...waiting, fulfiller: 'TUBU', paymentHoldUntil: null } as never }).svc.track(ORDER.code, KEY);
+    expect(regular.paymentDeadline).toBeNull();
+  });
+
+  it('khoản hoàn: chỉ một nhãn; tài khoản nhận đơn đã bị xoá thì không bảo khách đăng nhập để chọn', async () => {
+    const { svc, prisma } = service({ order: { status: 'CANCELLED' } });
+    prisma.orderStatusHistory.findMany.mockResolvedValue([{ fromStatus: 'CONFIRMED', toStatus: 'CANCELLED', createdAt: new Date() }]);
+    prisma.orderCustomerRefund.findMany.mockResolvedValue([{ method: 'MANUAL_TRANSFER', status: 'PENDING', bankAccountNo: null }] as never);
+    expect((await svc.track(ORDER.code, KEY)).refundStatus).toBe('WAITING_CALL');
+    prisma.user.findUnique.mockResolvedValue({ phone: '0900000000', zaloId: 'z1', mergedIntoId: null } as never);
+    expect((await svc.track(ORDER.code, KEY)).refundStatus).toBe('WAITING_CHOICE');
+    prisma.user.findUnique.mockResolvedValue({ phone: null, zaloId: null, mergedIntoId: null } as never);
+    expect((await svc.track(ORDER.code, KEY)).refundStatus).toBe('WAITING_CALL');
   });
 
   it('tra bằng mã + SĐT: bản xem cùng danh sách trường, đường dẫn chỉ mang mã và khoá tạm, không mang SĐT', async () => {

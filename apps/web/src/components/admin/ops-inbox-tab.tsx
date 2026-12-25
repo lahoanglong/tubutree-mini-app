@@ -9,6 +9,7 @@ import { getOpsHealth, getRetentionDaily, getTodaySummary, type AdminPayoutStatu
 import { formatVnd } from '@/lib/shop-client';
 import { summarizeNs1 } from './ns1-card';
 import { formatDateTime } from '@/lib/format-date';
+import { useRemaining } from '@/lib/use-remaining';
 import { seedDealerClaimFilter, seedPayoutFilter } from './inbox-filter-seeds';
 import { failingCronJobs } from './ops-health-crons';
 import { useOpsInbox } from './use-ops-inbox';
@@ -53,6 +54,7 @@ export const INBOX_LABELS: Record<InboxKey, { title: string; hint: string }> = {
   supportChatUnforwarded: { title: 'Chat CSKH: tin chưa chuyển được vào Zalo', hint: 'Tin khách chuyển lỗi, không rõ kết quả hoặc chờ quá lâu' },
   zaloBridgeDown: { title: 'Cầu nối Zalo mất kết nối', hint: 'Cầu nối không ở trạng thái đang kết nối quá 10 phút, tin khách chưa vào nhóm Zalo' },
   bankTransferToConfirm: { title: 'Đơn chuyển khoản chờ xác nhận tiền', hint: 'Kiểm tra tiền đã về chưa rồi bấm "Đã nhận tiền". Để quá hạn thì đơn tự huỷ' },
+  partnerTransferToConfirm: { title: 'Đơn hoa chờ xác nhận tiền', hint: 'Hạn chỉ vài giờ. Tiền đã về thì bấm "Đã nhận tiền" để tiệm bắt đầu làm hoa' },
   dealerTransferToConfirm: { title: 'Đơn đại lý trả trước chờ xác nhận tiền', hint: 'Kiểm tra tiền đại lý đã về chưa rồi bấm "Đã nhận tiền". Để quá hạn thì đơn tự huỷ' },
   storefrontsPending: { title: 'Gian hàng chờ duyệt', hint: 'CTV được hẹn duyệt trong 1 ngày làm việc' },
   accountDeletionPending: { title: 'Yêu cầu xoá tài khoản chờ xử lý', hint: 'Đã hứa khách xử lý trong 3 ngày làm việc' },
@@ -85,7 +87,7 @@ const CLAIM_FILTER: Partial<Record<InboxKey, DealerRewardClaimStatus>> = { deale
  */
 const INBOX_TAB: Partial<Record<InboxKey, string>> = {
   ordersToPack: 'orders',
-  pancakeAttention: 'orders', pancakeUnsynced: 'orders', gomdonAttention: 'orders', invoicePending: 'orders', bankTransferToConfirm: 'orders', dealerTransferToConfirm: 'orders',
+  pancakeAttention: 'orders', pancakeUnsynced: 'orders', gomdonAttention: 'orders', invoicePending: 'orders', bankTransferToConfirm: 'orders', partnerTransferToConfirm: 'orders', dealerTransferToConfirm: 'orders',
   paymentUnlinked: 'orders', paymentUnlinkedClosed: 'orders',
   returnsPending: 'returns', returnsToReceive: 'returns',
   merchantOverdue: 'merchantFulfilment', merchantToSettle: 'merchantFulfilment', merchantPayoutsPending: 'merchantFulfilment',
@@ -200,7 +202,7 @@ export function OpsInboxTab({ onOpen: openTab, onOpenStat, onOpenHealth, onOpenQ
         <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {open.map((i) => (
             <li key={i.key}>
-              <InboxCard k={i.key} count={i.count} hoursLeft={i.hoursLeft} oldestAgeHours={ageHours(i.oldestAt, q.data.generatedAt)} over24h={i.parts?.over24h} onOpen={onOpen} />
+              <InboxCard k={i.key} count={i.count} hoursLeft={i.hoursLeft} dueAt={i.dueAt} oldestAgeHours={ageHours(i.oldestAt, q.data.generatedAt)} over24h={i.parts?.over24h} onOpen={onOpen} />
             </li>
           ))}
         </ul>
@@ -339,6 +341,7 @@ function InboxCard({
   k,
   count,
   hoursLeft,
+  dueAt,
   oldestAgeHours,
   over24h = 0,
   onOpen,
@@ -346,12 +349,16 @@ function InboxCard({
   k: InboxKey;
   count: number;
   hoursLeft?: number;
+  dueAt?: string;
   oldestAgeHours?: number;
   over24h?: number;
   onOpen: (key: TabInboxKey) => void;
 }) {
   const l = INBOX_LABELS[k];
   const urgent = hoursLeft !== undefined;
+  const due = useRemaining(dueAt);
+  const hoursText = hoursLeft === 0 ? 'Đơn cũ nhất đã quá hạn, sắp tự huỷ' : `Đơn cũ nhất còn ${hoursLeft} giờ trước khi tự huỷ`;
+  const urgentText = !due.text ? hoursText : due.expired ? 'Đơn gấp nhất sắp tự huỷ' : due.text.replace(/^Còn /, 'Đơn gấp nhất tự huỷ sau ');
   return (
     <InboxOpen
       k={k}
@@ -365,7 +372,7 @@ function InboxCard({
         <span className="block text-xs text-stone-500">{l.hint}</span>
         {urgent && (
           <span className="mt-0.5 block text-xs font-medium text-danger-fg">
-            {hoursLeft === 0 ? 'Đơn cũ nhất đã quá hạn, sắp tự huỷ' : `Đơn cũ nhất còn ${hoursLeft} giờ trước khi tự huỷ`}
+            {urgentText}
           </span>
         )}
         {over24h > 0 && <span className="mt-0.5 block text-xs font-medium text-danger-fg">{over24h} đơn quá 24 giờ</span>}

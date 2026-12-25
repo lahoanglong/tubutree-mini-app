@@ -178,6 +178,8 @@ export function OrdersTab({
         extra,
       ),
     enabled: !badRange,
+    // Đơn hoa có hạn vài giờ: người trực để màn này mở vẫn thấy đơn mới vào hàng đợi.
+    refetchInterval: extra.queue === 'partner_transfer_to_confirm' ? 60_000 : false,
   });
   // Số trên chip: cùng bộ lọc với danh sách trừ trạng thái. Khoá nằm dưới 'admin-orders' để mọi thao tác làm mới danh sách làm mới luôn số.
   const countsQ = useQuery({
@@ -247,7 +249,8 @@ export function OrdersTab({
   const invoicePendingQ = useQuery({ queryKey: ['admin-invoice-pending-count'], queryFn: countInvoicePending, enabled: narrow });
   // Vãng lai và hai hàng đợi tự huỷ/chờ CK bật bằng ô KPI ngoài ngăn lọc, không đếm vào nút "Lọc".
   const { guest: _guest, ...drawerExtra } = orderExtraFilters(extra);
-  const drawerQueue = drawerExtra.queue === 'dealer_transfer_to_confirm' || drawerExtra.queue === 'to_pack' ? 1 : 0;
+  const drawerQueue =
+    drawerExtra.queue === 'dealer_transfer_to_confirm' || drawerExtra.queue === 'partner_transfer_to_confirm' || drawerExtra.queue === 'to_pack' ? 1 : 0;
   const activeFilterCount =
     (from || to ? 1 : 0) + Object.keys(drawerExtra).length - (drawerExtra.queue ? 1 : 0) + drawerQueue + (recycling ? 1 : 0) + (pancake ? 1 : 0) + (invoice ? 1 : 0);
   const setRange = (f: string, t: string) => {
@@ -358,10 +361,11 @@ export function OrdersTab({
     const { guest: _g, ...rest } = extra;
     setExtra(extra.guest ? rest : { ...extra, guest: 'web' });
   };
-  // Chuyển khoản lẻ chờ tiền bật ở ô KPI "Chờ chuyển khoản" đầu tab (một lối vào cho một việc); ở đây là hàng đợi đóng gói và đại lý.
+  // Chuyển khoản lẻ chờ tiền bật ở ô KPI "Chờ chuyển khoản" đầu tab (một lối vào cho một việc); ở đây là hàng đợi đóng gói, đơn hoa và đại lý.
   const withInboxCount = (label: string, k: InboxKey) => (inboxCount(k) !== undefined ? `${label} (${inboxCount(k)})` : label);
   const queueChips = [
     { id: 'queue-pack', label: withInboxCount('Cần đóng gói', 'ordersToPack'), on: extra.queue === 'to_pack', flip: () => toggleQueue('to_pack') },
+    { id: 'queue-partner', label: withInboxCount('Đơn hoa chờ tiền', 'partnerTransferToConfirm'), on: extra.queue === 'partner_transfer_to_confirm', flip: () => toggleQueue('partner_transfer_to_confirm') },
     { id: 'queue-dealer', label: withInboxCount('Đại lý chờ tiền', 'dealerTransferToConfirm'), on: extra.queue === 'dealer_transfer_to_confirm', flip: () => toggleQueue('dealer_transfer_to_confirm') },
   ];
   // Xác nhận tiền xong đơn rời hàng đợi: giữ câu báo trên danh sách, và trên điện thoại mở luôn đơn kế tiếp thay vì đóng ngăn kéo.
