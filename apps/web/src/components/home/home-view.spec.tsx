@@ -768,6 +768,47 @@ describe('HomeView — đầu trang theo ý chủ: Giá sốc, vòng quay, bán 
     expect(blockOrder(shared).indexOf('stories')).toBeLessThan(blockOrder(shared).indexOf('suggest'));
     expect(phoneHidden(shared)).toBe(0);
   });
+
+  const photo = (id: string) => ({ ...card(id, `Món ${id}`), thumbnail: `https://img.test/${id}.webp` });
+  const slugsIn = (root: ParentNode) =>
+    Array.from(new Set(Array.from(root.querySelectorAll<HTMLAnchorElement>('a[href^="/san-pham/"]'), (a) => a.getAttribute('href')!.split(/[/?]/)[2]!)));
+  const railSlugs = (c: HTMLElement) => Array.from(c.querySelectorAll('[data-testid="home-brand-rail"]')).flatMap(slugsIn);
+  const gridSlugs = (c: HTMLElement) => Array.from(block(c, 'suggest').querySelectorAll('[data-testid="catalog-grid"]')).flatMap(slugsIn);
+
+  const suggestOrBest: Handler = (q) => (q?.seed ? SUGGEST_PAGE() : BEST());
+
+  it('dải thương hiệu tải xong sau lúc lưới Gợi ý dựng: lưới chờ rồi mới vẽ, không món nào hiện ở cả hai chỗ', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    routes['/products'] = async (q) => {
+      if (q?.brand !== 'Sokfarm') return suggestOrBest(q);
+      await gate;
+      return PAGE([photo('g1'), photo('g3')]);
+    };
+    const c = await mount(<HomeView initial={{ flash: [], campaigns: [], brandRails }} />);
+    expect(gridSlugs(c)).toEqual([]);
+    await act(async () => release());
+    await flush(20);
+    expect(railSlugs(c)).toEqual(expect.arrayContaining(['g1', 'g3']));
+    expect(gridSlugs(c)).toHaveLength(SUGGEST_HOME_CAP);
+    expect(gridSlugs(c).filter((slug) => railSlugs(c).includes(slug))).toEqual([]);
+  });
+
+  it('món được đôn lên dải vì món trước đang Giá sốc cũng không lặp ở lưới Gợi ý', async () => {
+    routes['/flash-sales/active'] = () => flash;
+    routes['/products'] = suggestOrBest;
+    const lead = ['fa', 'a1', 'a2', 'a3', 'a4', 'a5', 'g1'].map(photo);
+    const c = await mount(<HomeView initial={{ flash, campaigns: [], brandRails: { brands: brandRails.brands.slice(0, 1), lead } }} />);
+    expect(railSlugs(c)).toContain('g1');
+    expect(gridSlugs(c)).toHaveLength(SUGGEST_HOME_CAP);
+    expect(gridSlugs(c)).not.toContain('g1');
+  });
+
+  it('một dải thương hiệu lỗi tải không giữ lưới Gợi ý ở khung chờ', async () => {
+    routes['/products'] = (q) => (q?.brand ? Promise.reject(new ApiError('Máy chủ đang bận', 503)) : suggestOrBest(q));
+    const c = await mount(<HomeView initial={{ flash: [], campaigns: [], brandRails }} />);
+    expect(gridSlugs(c)).toHaveLength(SUGGEST_HOME_CAP);
+  });
 });
 
 describe('HomeView — dữ liệu server tải sẵn', () => {

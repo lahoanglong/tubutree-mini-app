@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQueries, useQuery } from '@tanstack/react-query';
 import type { ProductCard as ProductCardData } from '@tubutree/app-core/api/catalog';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { coreHttp } from '@/lib/core-http';
@@ -80,6 +80,20 @@ export function HomeBrandRails({ data, flashSlugs, priorityCount }: HomeBrandRai
       ))}
     </div>
   );
+}
+
+/**
+ * Slug các món đang hiện ở mọi dải thương hiệu, để lưới Gợi ý bên dưới không lặp lại; `null` khi còn dải chưa tải xong lần đầu. Dải cuối dựng muộn hơn
+ * lưới (`NEAR` hẹp hơn), nên hook tự hỏi dải còn thiếu bằng đúng khoá query của dải: không thêm request nào ngoài những gì các dải sẽ hỏi. Chốt một
+ * lần: đọc lại khi dải làm mới sẽ xáo lưới dưới tay khách. Dải lỗi thì bỏ qua, không giữ lưới chờ các lần thử lại.
+ */
+export function useRailSlugs(brands: readonly HomeBrand[], flashSlugs: ReadonlySet<string>): ReadonlySet<string> | null {
+  const [slugs, setSlugs] = useState<ReadonlySet<string> | null>(null);
+  const rails = useQueries({ queries: brands.map((b) => ({ ...brandRailQuery(coreHttp, b.name), staleTime: Infinity, enabled: slugs === null })) });
+  if (slugs === null && !rails.some((q) => q.isPending && q.failureCount === 0)) {
+    setSlugs(new Set(rails.flatMap((q) => brandRailItems(q.data ?? [], flashSlugs).map((p) => p.slug))));
+  }
+  return slugs;
 }
 
 function BrandRail({ brand, initial, flashSlugs, priorityCount = 0 }: { brand: HomeBrand; initial?: ProductCardData[]; flashSlugs: ReadonlySet<string>; priorityCount?: number }) {
