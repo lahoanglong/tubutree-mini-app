@@ -10,6 +10,7 @@ import { AnalyticsEventsService } from './analytics-events.service';
 import { normalizeEntryToken } from '../../common/attribution';
 import { IngestEventsDto, WebBeaconDto, WebIngestEventsDto, type EventEnvelopeDto } from './dto/ingest-events.dto';
 import { hashDeviceId } from '../auth/device-id';
+import { isBotUserAgent } from './bot-user-agent';
 import { checkEventProps } from './event-props';
 import { BODY_TOO_COMPLEX_MESSAGE, MAX_BODY_NODES, inspectBody } from '../../common/body-limits';
 import { isPlausibleVital, isVitalEventName } from './vitals/vitals-rules';
@@ -83,7 +84,12 @@ export class AnalyticsController {
   @UseGuards(OptionalJwtAuthGuard)
   @Throttle({ default: { ttl: 60_000, limit: WEB_EVENTS_PER_MINUTE } })
   @Post('web')
-  async ingestWeb(@CurrentUser() user: JwtPayload | undefined, @Body() dto: WebIngestEventsDto): Promise<{ accepted: number }> {
+  async ingestWeb(
+    @CurrentUser() user: JwtPayload | undefined,
+    @Body() dto: WebIngestEventsDto,
+    @Headers('user-agent') userAgent?: string,
+  ): Promise<{ accepted: number }> {
+    if (isBotUserAgent(userAgent)) return { accepted: 0 };
     return this.recordWeb(user?.sub ?? null, dto.events);
   }
 
@@ -95,7 +101,8 @@ export class AnalyticsController {
   @Throttle({ default: { ttl: 60_000, limit: WEB_BEACONS_PER_MINUTE } })
   @Post('web/beacon')
   @HttpCode(204)
-  async ingestWebBeacon(@Body() dto: WebBeaconDto): Promise<void> {
+  async ingestWebBeacon(@Body() dto: WebBeaconDto, @Headers('user-agent') userAgent?: string): Promise<void> {
+    if (isBotUserAgent(userAgent)) return;
     let parsed: unknown;
     try {
       parsed = JSON.parse(dto.payload);
