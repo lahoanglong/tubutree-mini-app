@@ -32,10 +32,11 @@ else if (a[0] === 'image' && a[1] === 'inspect') {
   else if (f.includes('RootFS')) console.log(db.images[i].layers.join(' ') + ' ');
   else if (f.includes('.Config.Cmd')) console.log('cfg');
   else console.log(i);
-} else if (a[0] === 'images') console.log(Object.keys(db.tags).join('\\n'));
-else if (a[0] === 'create') { const c = 'c' + ++db.n; fs.cpSync(dir('img', need(last)), dir('ctr', c), { recursive: true }); db.ctr[c] = 1; save(); console.log(c); }
+} else if (a[0] === 'images' && line.includes('dangling=true')) console.log(Object.keys(db.images).filter((i) => db.images[i].label && !Object.values(db.tags).includes(i)).join('\\n'));
+else if (a[0] === 'images') console.log(Object.keys(db.tags).join('\\n'));
+else if (a[0] === 'create') { const c = a[a.indexOf('--name') + 1]; if (db.ctr[c]) { console.error('name in use'); process.exit(1); } fs.cpSync(dir('img', need(last)), dir('ctr', c), { recursive: true }); db.ctr[c] = 1; save(); console.log(c); }
 else if (a[0] === 'cp') {
-  const p = (x) => { const m = /^(c\\d+|web1):(.*)$/.exec(x); return m ? (m[1] === 'web1' ? dir('img', db.web) : dir('ctr', m[1])) + m[2] : x; };
+  const p = (x) => { const m = /^(tubu-giu-tep|web1):(.*)$/.exec(x); return m ? (m[1] === 'web1' ? dir('img', db.web) : dir('ctr', m[1])) + m[2] : x; };
   const src = p(a[1]), dst = p(a[2]);
   if (!fs.existsSync(src)) { console.error('Could not find the file'); process.exit(1); }
   const into = !src.endsWith('/.') && fs.existsSync(dst) && fs.statSync(dst).isDirectory();
@@ -46,7 +47,7 @@ else if (a[0] === 'commit') {
   fs.cpSync(dir('ctr', a[a.length - 2]), dir('img', i), { recursive: true });
   db.images[i] = { label, layers: ['da-ghep', 'lop-' + i] }; db.tags[norm(last)] = i; save(); console.log(i);
 } else if (a[0] === 'tag') { db.tags[norm(a[2])] = need(a[1]); save(); }
-else if (a[0] === 'rmi') { const i = need(last); if (last.startsWith('sha256:')) delete db.images[i]; else delete db.tags[norm(last)]; save(); }
+else if (a[0] === 'rmi') { const i = need(last); if (last.startsWith('sha256:')) { if (db.web === i) process.exit(1); delete db.images[i]; } else delete db.tags[norm(last)]; save(); }
 else if (a[0] === 'run') {
   const v = line.match(/-v (\\S+):\\/viec/);
   if (v) {
@@ -216,9 +217,41 @@ describe('tools/deploy/giu-tep-ban-truoc.sh: ảnh web mới phục vụ đượ
     const goc = w.build('v2');
     expect(w.run({ WEB_KEEP_RELEASES: '0' }).status).toBe(0);
     expect(w.latest()).toBe(goc);
-    writeFileSync(join(w.dir, '.env'), 'WEB_KEEP_RELEASES=0\n');
+    for (const line of ['WEB_KEEP_RELEASES=0', 'WEB_KEEP_RELEASES="0"', "WEB_KEEP_RELEASES='0'"]) {
+      writeFileSync(join(w.dir, '.env'), `${line}\n`);
+      expect(w.run().out).toContain('đang tắt');
+      expect(w.latest()).toBe(goc);
+    }
+  });
+
+  it('chạy lại cùng một bản: không để lại ảnh ghép mồ côi, không gỡ ảnh đang chạy', () => {
+    w.deploy('v1');
+    w.deploy('v2');
+    const running = w.db.web;
+    for (let i = 0; i < 3; i++) {
+      w.build('v3');
+      expect(w.run().status).toBe(0);
+    }
+    const composed = Object.entries(w.db.images).filter(([, v]) => v.label);
+    expect(composed.map(([id]) => id).sort()).toEqual([running, w.latest()].sort());
+  });
+
+  it('lần trước bị cắt ngang để lại container tạm: lần này tự dọn và vẫn ghép được', () => {
+    w.deploy('v1');
+    w.build('v2');
+    w.set((db) => {
+      db.ctr['tubu-giu-tep'] = 1;
+    });
     expect(w.run().status).toBe(0);
-    expect(w.latest()).toBe(goc);
+    expect(w.has(own('v1'))).toBe(true);
+    expect(w.db.ctr).toEqual({});
+  });
+
+  it('container tạm nhận ra bằng tên, không bằng nhãn: commit chép nhãn vào ảnh, dọn theo nhãn sẽ xoá cả container web', () => {
+    w.deploy('v1');
+    w.deploy('v2');
+    expect(w.calls()).not.toMatch(/^(create|run) .*--label/m);
+    expect(w.calls()).not.toMatch(/^rm .*web1/m);
   });
 
   it.each(['compose', 'create', 'cp ', 'run --rm', 'commit', 'tag tubutree-web:giu-tep-tam tubutree-web'])(

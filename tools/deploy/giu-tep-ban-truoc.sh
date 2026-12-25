@@ -26,7 +26,7 @@ cd "$REPO_DIR"
 say() { echo "[giữ tệp cũ] $*"; }
 setting() {
   local v="${!1:-}"
-  [ -n "$v" ] || v="$(grep -E "^$1=[0-9]+" .env 2>/dev/null | tail -n1 | sed -E 's/^[^=]*=([0-9]+).*/\1/' || true)"
+  [ -n "$v" ] || v="$(grep -E "^$1=[\"']?[0-9]+" .env 2>/dev/null | tail -n1 | sed -E "s/^[^=]*=[\"']?([0-9]+).*/\1/" || true)"
   case "$v" in '' | *[!0-9]*) v="$2" ;; esac
   echo "$v"
 }
@@ -35,11 +35,14 @@ MAX_MB="$(setting WEB_KEEP_MAX_MB 300)"
 if [ "$KEEP" -eq 0 ]; then say "đang tắt (WEB_KEEP_RELEASES=0)"; exit 0; fi
 
 WORK=""
-CTR=""
+# Mọi container tạm dùng chung một tên cố định, nên lần bị cắt ngang có để lại thì lần sau vẫn dọn được. Không nhận ra bằng nhãn:
+# docker commit chép nhãn của container vào ảnh ghép, container web thật sẽ mang nhãn đó và bị dọn nhầm.
+CTR=tubu-giu-tep
 TMP_TAG=""
 DONE=0
+drop_ctr() { docker rm -f "$CTR" >/dev/null 2>&1 || true; }
 cleanup() {
-  [ -z "$CTR" ] || docker rm -f "$CTR" >/dev/null 2>&1 || true
+  drop_ctr
   [ -z "$TMP_TAG" ] || docker rmi "$TMP_TAG" >/dev/null 2>&1 || true
   [ -z "$WORK" ] || rm -rf "$WORK"
   [ "$DONE" = 1 ] || say "KHÔNG ghép được, ảnh web vừa build giữ nguyên"
@@ -70,8 +73,10 @@ if [ -n "$web_ctr" ] && [ "$(docker inspect -f "{{index .Config.Labels \"$LABEL\
   exit 0
 fi
 
-free_kb="$(df -Pk "${TMPDIR:-/tmp}" | awk 'NR==2 {print $4}')"
-if [ "${free_kb:-0}" -lt 2097152 ]; then say "đĩa còn dưới 2 GB"; exit 1; fi
+free_mb() { df -Pm "$1" | awk 'NR==2 {print $4}'; }
+if [ "$(free_mb /)" -lt 2048 ]; then say "đĩa còn dưới 2 GB"; exit 1; fi
+if [ "$(free_mb "${TMPDIR:-/tmp}")" -lt 500 ]; then say "thư mục tạm ${TMPDIR:-/tmp} còn dưới 500 MB"; exit 1; fi
+drop_ctr
 
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/giu-tep.XXXXXX")"
 chmod 755 "$WORK"
@@ -84,10 +89,9 @@ take_ctr() {
 # take <ảnh> <thư mục>: như trên, qua một container tạm chỉ được tạo, không chạy.
 take() {
   local ok=0
-  CTR="$(docker create "$1")" || return 1
+  docker create --name "$CTR" "$1" >/dev/null || return 1
   take_ctr "$CTR" "$2" || ok=1
-  docker rm -f "$CTR" >/dev/null 2>&1 || true
-  CTR=""
+  drop_ctr
   return "$ok"
 }
 
@@ -112,20 +116,19 @@ for ref in $prev_tags; do
 done
 
 cp "$SCRIPT_DIR/gop-tep-ban-truoc.mjs" "$WORK/gop.mjs"
-docker run --rm --network none --user "$(id -u):$(id -g)" --entrypoint node -e "WEB_KEEP_RELEASES=$KEEP" -e "WEB_KEEP_MAX_MB=$MAX_MB" \
+docker run --rm --name "$CTR" --network none --user "$(id -u):$(id -g)" --entrypoint node -e "WEB_KEEP_RELEASES=$KEEP" -e "WEB_KEEP_MAX_MB=$MAX_MB" \
   -v "$WORK:/viec" "$NEW" /viec/gop.mjs /viec
 chmod -R u=rwX,go=rX "$WORK/them"
 
-CTR="$(docker create "$NEW")"
+docker create --name "$CTR" "$NEW" >/dev/null
 docker cp "$WORK/them/static/." "$CTR:$NEXT_DIR/static/" >/dev/null 2>&1
 docker cp "$WORK/them/static-cac-ban.json" "$CTR:$NEXT_DIR/static-cac-ban.json" >/dev/null 2>&1
 TMP_TAG="$IMAGE:giu-tep-tam"
 docker commit --change "LABEL $LABEL=$NEW_PRINT" "$CTR" "$TMP_TAG" >/dev/null
-docker rm -f "$CTR" >/dev/null
-CTR=""
+drop_ctr
 
 [ "$(image_config "$TMP_TAG")" = "$(image_config "$NEW")" ] || { say "cấu hình ảnh ghép khác ảnh vừa build"; exit 1; }
-docker run --rm --network none --entrypoint node "$TMP_TAG" -e "
+docker run --rm --name "$CTR" --network none --entrypoint node "$TMP_TAG" -e "
   const fs = require('fs'), d = '$NEXT_DIR/';
   const bans = JSON.parse(fs.readFileSync(d + 'static-cac-ban.json', 'utf8'));
   if (bans[0].id !== fs.readFileSync(d + 'BUILD_ID', 'utf8').trim()) throw new Error('sai bản');
@@ -136,4 +139,6 @@ docker tag "$TMP_TAG" "$IMAGE:latest"
 DONE=1
 # Ảnh gốc hết thẻ thì gỡ, để mỗi lần lên bản không để lại một ảnh mồ côi. Còn thẻ khác hoặc còn container dùng thì để nguyên.
 if [ "$(docker image inspect -f '{{len .RepoTags}}' "$NEW" 2>/dev/null || echo 1)" = 0 ]; then docker rmi "$NEW" >/dev/null 2>&1 || true; fi
+# Ảnh ghép của lần chạy trước cùng bản (dep1 chạy lại) đã mất thẻ. Không dùng -f: Docker tự từ chối ảnh còn container dùng.
+for id in $(docker images -q --no-trunc --filter dangling=true --filter "label=$LABEL" 2>/dev/null || true); do docker rmi "$id" >/dev/null 2>&1 || true; done
 say "xong: $IMAGE:latest phục vụ thêm tệp của các bản trước"
