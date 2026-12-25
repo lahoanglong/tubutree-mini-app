@@ -361,6 +361,20 @@ describe('Sự kiện website (khách ẩn danh được gửi)', () => {
     expect(rows(recordManyBestEffort)[0]).toMatchObject({ appVersion: null, notificationId: null, refCode: null, storefrontSlug: null });
   });
 
+  it('máy quét: cả hai đường gửi đều không ghi dòng nào; khách thật vẫn ghi', async () => {
+    const bot = 'Mozilla/5.0 (compatible; Baiduspider-render/2.0; +http://www.baidu.com/search/spider.html)';
+    const human = 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Mobile/15E148 Safari/604.1';
+    const body = { events: [ev(1)] } as WebIngestEventsDto;
+    const payload = JSON.stringify(body);
+    const { ctrl, recordManyBestEffort } = setup();
+    await expect(ctrl.ingestWeb(undefined, body, bot)).resolves.toEqual({ accepted: 0 });
+    await expect(ctrl.ingestWebBeacon({ payload }, bot)).resolves.toBeUndefined();
+    expect(recordManyBestEffort).not.toHaveBeenCalled();
+    await expect(ctrl.ingestWeb(undefined, body, human)).resolves.toEqual({ accepted: 1 });
+    await ctrl.ingestWebBeacon({ payload }, human);
+    expect(recordManyBestEffort).toHaveBeenCalledTimes(2);
+  });
+
   it('DTO web: tối đa 20 sự kiện mỗi lô', async () => {
     await expect(asBody(WebIngestEventsDto, { events: Array.from({ length: 20 }, (_, i) => ev(i)) })).resolves.toBeDefined();
     await expect(asBody(WebIngestEventsDto, { events: Array.from({ length: 21 }, (_, i) => ev(i)) })).rejects.toThrow();
