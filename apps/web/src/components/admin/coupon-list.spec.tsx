@@ -73,7 +73,7 @@ describe('CouponList — xem, tắt, gia hạn mã (ADMINOPS-8)', () => {
     expect(lines).toEqual(['4 đơn · doanh thu 1.000.000đ · giảm 80.000đ · trung bình 250.000đ/đơn', 'Chưa có đơn dùng mã']);
   });
 
-  it('mã ẩn thẻ hộp hàng: nhãn "Ẩn · thẻ hộp hàng", "Chỉ khách mới" và số khách đã nhận (D2-03)', async () => {
+  it('mã ẩn thẻ hộp hàng: nhãn "Ẩn · thẻ in", "Chỉ khách mới" và số khách đã nhận (D2-03)', async () => {
     const api = mockFetch({
       '/admin/coupons': {
         body: { data: [coupon({ code: 'SHOPEETHANG11', scope: 'CLAIM', newCustomerOnly: true, claimedCount: 42, redeemedCount: 9, usageLimit: 300 })], meta: { page: 1, limit: 20, total: 1 } },
@@ -84,7 +84,7 @@ describe('CouponList — xem, tắt, gia hạn mã (ADMINOPS-8)', () => {
     mounted.push(r);
     await flush();
     const text = r.container.textContent ?? '';
-    expect(text).toContain('Ẩn · thẻ hộp hàng');
+    expect(text).toContain('Ẩn · thẻ in');
     expect(text).toContain('Chỉ khách mới');
     expect(text).toContain('Đã nhận 42 · Đã dùng 9/300 lượt');
   });
@@ -335,7 +335,7 @@ describe('CouponList — trạng thái theo ngày và bộ lọc (W13)', () => {
 describe('CouponList — hiện ở mục Nhận mã', () => {
   const listBody = (c: AdminCoupon) => ({ '/admin/coupons': { body: { data: [c], meta: { page: 1, limit: 20, total: 1 } } } });
 
-  it('mã CLAIM đang hiện ở kho: nhãn "Hiện ở mục Nhận mã" thay cho "Ẩn · thẻ hộp hàng", kèm tên hiển thị', async () => {
+  it('mã CLAIM đang hiện ở kho: nhãn "Hiện ở mục Nhận mã" thay cho "Ẩn · thẻ in", kèm tên hiển thị', async () => {
     const api = mockFetch(listBody(coupon({ scope: 'CLAIM', listed: true, title: 'Mừng bạn mới' })));
     vi.stubGlobal('fetch', vi.fn(api.fn));
     const r = render(<CouponList />);
@@ -343,7 +343,7 @@ describe('CouponList — hiện ở mục Nhận mã', () => {
     await flush();
     const badges = r.container.querySelector('li')!.querySelectorAll('span');
     expect([...badges].some((b) => b.textContent === 'Hiện ở mục Nhận mã')).toBe(true);
-    expect(r.container.textContent).not.toContain('Ẩn · thẻ hộp hàng');
+    expect(r.container.textContent).not.toContain('Ẩn · thẻ in');
     expect(r.container.querySelector<HTMLInputElement>('input[aria-label="Tên hiển thị mã SUMMER10"]')!.value).toBe('Mừng bạn mới');
   });
 

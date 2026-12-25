@@ -1840,13 +1840,13 @@ describe('admin/page — tab Voucher', () => {
     return r;
   };
 
-  it('R-71: mở tab ra là danh sách mã đã tạo, form tạo mã và thẻ hộp hàng sàn nằm sau chip', async () => {
+  it('R-71: mở tab ra là danh sách mã đã tạo, form tạo mã và thẻ in tặng mã nằm sau chip', async () => {
     window.history.replaceState(null, '', '/admin?tab=coupons');
     const { container } = await mount();
     const chips = [...container.querySelectorAll('[role="group"][aria-label="Mục mã giảm giá"] button')];
-    expect(chips.map((b) => [b.textContent, b.getAttribute('aria-pressed')])).toEqual([['Mã đã tạo', 'true'], ['Tạo mã mới', 'false'], ['Thẻ hộp hàng sàn', 'false']]);
+    expect(chips.map((b) => [b.textContent, b.getAttribute('aria-pressed')])).toEqual([['Mã đã tạo', 'true'], ['Tạo mã mới', 'false'], ['Thẻ in tặng mã', 'false']]);
     expect(container.querySelector('[data-testid="coupon-create-form"]')).toBeNull();
-    expect(container.textContent).not.toContain('Thẻ hộp hàng sàn (mã ẩn)');
+    expect(container.textContent).not.toContain('Thẻ in tặng mã (mã ẩn)');
   });
 
   it('ô nhập cao 44px ở điện thoại với viền đủ tương phản, co được trong hàng flex để không tràn ngang', async () => {
@@ -4372,7 +4372,7 @@ describe('admin/page — Cộng đồng và hoá đơn VAT trên "Việc cần x
     expect(navItems(admin.container)).toContain('Tích điểm đơn sàn');
     expect(admin.container.querySelector('h2')!.textContent).toBe('Tích điểm đơn sàn');
     expect(admin.container.querySelector('[data-external-funnel] h3')?.textContent).toBe('Phễu tích điểm đơn sàn');
-    expect(admin.container.querySelector('[data-external-setup] summary')?.textContent).toBe('Cài đặt và mã QR bỏ hộp');
+    expect(admin.container.querySelector('[data-external-setup] summary')?.textContent).toBe('Cài đặt và thẻ in mã QR');
     admin.unmount();
     mounted = [];
 

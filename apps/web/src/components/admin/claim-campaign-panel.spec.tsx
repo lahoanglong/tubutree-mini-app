@@ -52,7 +52,13 @@ function mount(routes: Parameters<typeof mockFetch>[0]) {
   return { r, api };
 }
 
-describe('ClaimCampaignPanel — đợt thẻ hộp hàng sàn (D2-03)', () => {
+describe('ClaimCampaignPanel — đợt thẻ in tặng mã (D2-03)', () => {
+  it('tiêu đề là thẻ in tặng mã', async () => {
+    const { r } = mount({ '/admin/coupon-batches/claim-url-base': configRoute(BASE), '/admin/coupon-batches': { body: [] } });
+    await flush();
+    expect(r.container.querySelector('h2')!.textContent).toBe('Thẻ in tặng mã (mã ẩn)');
+  });
+
   it('chưa đặt link Mini App: cảnh báo trước khi in thẻ', async () => {
     const { r } = mount({ '/admin/coupon-batches/claim-url-base': configRoute(''), '/admin/coupon-batches': { body: [] } });
     await flush();
@@ -60,12 +66,12 @@ describe('ClaimCampaignPanel — đợt thẻ hộp hàng sàn (D2-03)', () => {
     expect(r.container.textContent).toContain('Chưa có lô nào.');
   });
 
-  it('R53b: Mini App chưa Live → cảnh báo link thẻ trỏ về web, không còn cảnh báo "Chưa đặt link Mini App", link mẫu là /quet-ma', async () => {
+  it('R53b: Mini App chưa Live → cảnh báo link thẻ trỏ về web, không còn cảnh báo "Chưa đặt link Mini App", link mẫu là trang chủ web', async () => {
     const { r } = mount({ '/admin/coupon-batches/claim-url-base': { body: { claimUrlBase: 'https://tubutree.com', miniappLive: false } }, '/admin/coupon-batches': { body: [] } });
     await flush();
     expect(r.container.querySelector('[data-testid="claim-web-mode"]')?.textContent).toContain('chưa Live trên Zalo');
     expect(r.container.textContent).not.toContain('Chưa đặt link Mini App');
-    expect(r.container.querySelector('[data-testid="link-preview"]')?.textContent).toContain('https://tubutree.com/quet-ma?');
+    expect(r.container.querySelector('[data-testid="link-preview"]')?.textContent).toContain('https://tubutree.com/?claim=');
     expect(r.container.querySelector('[data-testid="link-preview"]')?.textContent).not.toContain('zalo.me');
   });
 
@@ -176,7 +182,7 @@ describe('ClaimCampaignPanel — đợt thẻ hộp hàng sàn (D2-03)', () => {
     });
   });
 
-  // U5-B05: luật đã chốt thẻ hộp hàng sàn có hạn 60 ngày; thẻ còn nằm trong kho trước khi tới tay khách nên 30 ngày dễ hết sớm.
+  // U5-B05: luật đã chốt thẻ in có hạn 60 ngày; thẻ còn nằm trong kho trước khi tới tay khách nên 30 ngày dễ hết sớm.
   it('U5-B05: để trống "Hết hạn ngày" thì hạn thẻ là 60 ngày kể từ hôm nay, và gợi ý ghi 60 ngày', async () => {
     const { r, api } = mount({
       '/admin/coupon-batches/claim-url-base': configRoute(BASE),
@@ -328,7 +334,7 @@ describe('ClaimCampaignPanel — đợt thẻ hộp hàng sàn (D2-03)', () => {
     const post = api.calls.find((c) => c.init?.method === 'POST');
     expect(post?.url).toContain('/admin/coupons');
     expect(bodyOf(post)).toMatchObject({ code: 'SHOPEETHANG11', scope: 'CLAIM', usageLimit: 300, perUserLimit: 1, newCustomerOnly: true, value: 20000 });
-    expect(r.container.textContent).toContain(`Link in QR: ${BASE}/points/scan?claim=SHOPEETHANG11`);
+    expect(r.container.textContent).toContain(`Link in QR: ${BASE}/?claim=SHOPEETHANG11`);
   });
 
   it('mã chung: chưa nhập Tổng lượt nhận hoặc < 1 thì không tạo được (mã lộ ra ngoài không có trần)', async () => {
@@ -355,7 +361,7 @@ describe('ClaimCampaignPanel — đợt thẻ hộp hàng sàn (D2-03)', () => {
     expect(bodyOf(api.calls.find((c) => c.init?.method === 'POST'))).toMatchObject({ scope: 'CLAIM', usageLimit: 1 });
   });
 
-  it('link trong CSV: chọn trang đích, nguồn, đợt thẻ; gửi khi tạo lô, xem trước link mẫu; tải lại không gửi tham số (API dùng link đã lưu)', async () => {
+  it('link trong CSV mở trang chủ: chọn nơi dùng thẻ, đợt thẻ; gửi khi tạo lô, xem trước link mẫu; tải lại không gửi tham số (API dùng link đã lưu)', async () => {
     const created = { batch: 'HOA', created: 1, claimUrlBase: BASE, link: null, codes: [] };
     const { r, api } = mount({
       '/admin/coupon-batches/claim-url-base': configRoute(BASE),
@@ -364,18 +370,23 @@ describe('ClaimCampaignPanel — đợt thẻ hộp hàng sàn (D2-03)', () => {
     });
     await flush();
     const sel = (label: string) => input(r, label) as HTMLSelectElement;
-    expect(sel('Trang mở khi quét').value).toBe('scan');
-    selectValue(sel('Trang mở khi quét'), 'home');
-    selectValue(sel('Nguồn trên link'), 'shopee');
+    expect(sel('Trang mở khi quét')).toBeNull();
+    expect([...sel('Nguồn trên link').options].map((o) => [o.value, o.textContent])).toEqual([
+      ['', 'Không ghi nguồn'],
+      ['the-don-web', 'Đơn web'],
+      ['the-quay', 'Bán tại quầy'],
+      ['the-hoi-cho', 'Hội chợ'],
+    ]);
+    selectValue(sel('Nguồn trên link'), 'the-quay');
     typeInto(input(r, 'Đợt thẻ trên link'), '2611');
     typeInto(input(r, 'Tiền tố lô'), 'hoa');
     typeInto(input(r, 'Số thẻ'), '1');
     typeInto(input(r, 'Mức giảm'), '30000');
-    expect(r.container.querySelector('[data-testid="link-preview"]')!.textContent).toContain(`${BASE}/?src=shopee&card=2611&claim=HOA-XXXXXXXX`);
+    expect(r.container.querySelector('[data-testid="link-preview"]')!.textContent).toContain(`${BASE}/?src=the-quay&card=2611&claim=HOA-XXXXXXXX`);
     click(byText(r.container, 'button', 'Tạo lô và tải CSV'));
     await flush();
     const post = api.calls.find((c) => c.init?.method === 'POST');
-    expect(bodyOf(post).link).toEqual({ page: 'home', src: 'shopee', card: '2611' });
+    expect(bodyOf(post).link).toEqual({ page: 'home', src: 'the-quay', card: '2611' });
     click(byText(r.container.querySelector('[data-testid="claim-batch-SHOPEE11"]')!, 'button', 'Tải lại CSV'));
     await flush();
     expect(api.calls.some((c) => c.url.endsWith('/SHOPEE11/codes'))).toBe(true);

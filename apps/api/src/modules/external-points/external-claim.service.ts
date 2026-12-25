@@ -13,7 +13,7 @@ import { formatPoints } from '../../common/format-points';
 import { parseTypedVnPhone } from '../../common/phone';
 import { paginated, skipTake } from '../../common/pagination';
 import { isSignedInUser } from '../../common/real-user';
-import { startOfVnMonth, vnDateKey } from '../../common/vn-time';
+import { startOfNextVnMonth, startOfVnMonth, vnDateKey } from '../../common/vn-time';
 import { PrismaService } from '../../prisma/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { SystemConfigService } from '../system-config/system-config.service';
@@ -34,6 +34,7 @@ import {
   PHONE_MISMATCH_REVIEW_REASON,
   PHONE_CONFIRMED_NOTE,
   PHONE_CONFIRM_FAILED_REVIEW_REASON,
+  ADOPTED_UNVERIFIED_REVIEW_REASON,
   CONTEST_REVIEW_REASON,
   CONTESTED_RESULT,
   PHONE_CONTEST_MAX_DIGITS,
@@ -800,7 +801,7 @@ export class ExternalClaimService {
     ]);
 
     let order: ClaimOrderRow | null = null;
-    let claim: { id: string; reopenable: boolean; own: boolean; state: string; ownerId: string | null; contestable: boolean } | null = null;
+    let claim: { id: string; reopenable: boolean; own: boolean; state: string; ownerId: string | null; contestable: boolean; adoptable: { points: number; approved: boolean; createdAt: Date } | null } | null = null;
     let codeTaken = false;
     let photoCodes: string[] = [];
     if (found) {
@@ -811,7 +812,7 @@ export class ExternalClaimService {
       order = (await tx.externalOrder.findUniqueOrThrow({ where: { id: found.id } })) as ClaimOrderRow;
       const existing = await tx.externalPointsClaim.findUnique({
         where: { externalOrderId: found.id },
-        select: { id: true, state: true, claimedCode: true, decidedById: true, userId: true, orderPhone: true, reviewReason: true },
+        select: { id: true, kind: true, state: true, claimedCode: true, decidedById: true, userId: true, orderPhone: true, reviewReason: true, holdUntil: true, points: true, createdAt: true },
       });
       if (existing) {
         claim = {
@@ -825,6 +826,20 @@ export class ExternalClaimService {
           contestable:
             ['PENDING', 'REVIEW', 'HELD_NO_MEMBER', 'CREDITED'].includes(existing.state) &&
             (orderPhoneVisibleDigits(order) <= PHONE_CONTEST_MAX_DIGITS || (existing.reviewReason ?? '').includes(PHONE_CONFIRM_FAILED_REVIEW_REASON)),
+          // Chỉ lượt khách đang đăng nhập tự gửi mã; cron ghép lại và nhân viên gắn tay không gắn claim vãng lai theo SĐT chưa xác minh.
+          // Claim đang tranh chấp thì CSKH chọn người, không tự gắn.
+          adoptable:
+            !opts.guest &&
+            opts.recipientPhoneLast4 !== undefined &&
+            user?.role === 'CUSTOMER' &&
+            !!user.phone &&
+            existing.kind === 'SCAN' &&
+            existing.userId === null &&
+            existing.orderPhone === user.phone &&
+            !(existing.reviewReason ?? '').includes(CONTEST_REVIEW_REASON) &&
+            (existing.state === 'PENDING' || existing.state === 'REVIEW' || (existing.state === 'HELD_NO_MEMBER' && !!existing.holdUntil && existing.holdUntil > now))
+              ? { points: existing.points, approved: existing.decidedById !== null, createdAt: existing.createdAt }
+              : null,
         };
       }
       // Pancake đôi khi tách một vận đơn thành nhiều dòng: một mã chỉ được tích một lần dù khác externalOrderId.
@@ -868,10 +883,14 @@ export class ExternalClaimService {
       : user?.phone
         ? { OR: [{ userId }, { userId: null, orderPhone: user.phone }] }
         : { userId };
+    // Trần tháng tính theo tháng tạo claim, nên claim gắn lại được so với tháng của chính nó.
+    const adopting = claim?.adoptable ? { id: claim.id, monthOf: claim.adoptable.createdAt } : null;
+    const others = adopting ? { id: { not: adopting.id } } : {};
+    const monthOf = adopting?.monthOf ?? now;
     const [claimsToday, month] = await Promise.all([
-      tx.externalPointsClaim.count({ where: { ...ownerWhere, kind: 'SCAN', dayKey: vnDateKey(now) } }),
+      tx.externalPointsClaim.count({ where: { ...ownerWhere, ...others, kind: 'SCAN', dayKey: vnDateKey(now) } }),
       tx.externalPointsClaim.aggregate({
-        where: { ...ownerWhere, kind: 'SCAN', createdAt: { gte: startOfVnMonth(now) }, state: { in: ['PENDING', 'REVIEW', 'CREDITED'] } },
+        where: { ...ownerWhere, ...others, kind: 'SCAN', createdAt: { gte: startOfVnMonth(monthOf), lt: startOfNextVnMonth(monthOf) }, state: { in: ['PENDING', 'REVIEW', 'CREDITED'] } },
         _sum: { points: true },
       }),
     ]);
@@ -898,7 +917,7 @@ export class ExternalClaimService {
             phoneVisibleDigits: orderPhoneVisibleDigits(order),
           }
         : null,
-      claim: claim ? { id: claim.id, reopenable: claim.reopenable, own: claim.own, state: claim.state, contestable: claim.contestable } : null,
+      claim: claim ? { id: claim.id, reopenable: claim.reopenable, own: claim.own, state: claim.state, contestable: claim.contestable, adoptable: claim.adoptable } : null,
       codeTaken,
       claimsToday,
       monthPoints: month._sum.points ?? 0,
@@ -995,6 +1014,32 @@ export class ExternalClaimService {
       return {
         kind: 'OWN',
         own: { claimId: decision.claimId, state: decision.state, points: own.points, channel: order?.channel ?? null, maskedCode: maskClaimCode(code), expectedCreditAt: own.releaseAt },
+      };
+    }
+    if (decision.kind === 'ADOPT_CLAIM') {
+      await tx.$queryRaw`SELECT "id" FROM "external_points_claims" WHERE "id" = ${decision.claimId} FOR UPDATE`;
+      const before = await tx.externalPointsClaim.findUniqueOrThrow({ where: { id: decision.claimId }, select: { state: true, reviewReason: true, points: true, releaseAt: true } });
+      const state = decision.recheck ? ('REVIEW' as const) : before.state === 'HELD_NO_MEMBER' ? (before.reviewReason ? ('REVIEW' as const) : ('PENDING' as const)) : before.state;
+      const moved = await tx.externalPointsClaim.updateMany({
+        where: { id: decision.claimId, userId: null, state: before.state },
+        // dayKey là hôm nay để lượt gắn này chiếm một suất trong trần ngày.
+        data: { userId, state, holdUntil: null, dayKey, ...(decision.recheck ? { decidedById: null, reviewReason: ADOPTED_UNVERIFIED_REVIEW_REASON } : {}) },
+      });
+      if (moved.count !== 1) return { kind: 'REJECT', code: 'ALREADY_CLAIMED' };
+      await recordClaimEvent(tx, {
+        claimId: decision.claimId,
+        action: 'LINK_PHONE',
+        actorId: userId,
+        fromState: before.state,
+        toState: state,
+        userIdBefore: null,
+        userIdAfter: userId,
+        note: 'Khách đăng nhập rồi gửi lại mã đã quét lúc chưa đăng nhập, SĐT tài khoản khớp SĐT trên đơn',
+      });
+      await addAttempt('MATCHED', { externalOrderId: order?.id ?? null });
+      return {
+        kind: 'OWN',
+        own: { claimId: decision.claimId, state, points: before.points, channel: order?.channel ?? null, maskedCode: maskClaimCode(code), expectedCreditAt: before.releaseAt && before.releaseAt > now ? before.releaseAt : null },
       };
     }
     if (decision.kind === 'CONTEST') {

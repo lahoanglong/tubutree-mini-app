@@ -238,7 +238,7 @@ test.describe('Web Admin - Tích điểm đơn sàn', () => {
     await expect(p.locator('[data-external-attempt="att-legacy"] [data-other-submitters]')).toHaveCount(0);
     await expect(p.locator('[data-other-submitters]')).toHaveCount(1);
   });
-  test('W43: phễu theo kỳ; khối "Cài đặt và mã QR bỏ hộp" đóng sẵn, mở mới đọc cấu hình; lưu có hộp xác nhận; tải mã QR', async ({ page: p, api }, testInfo) => {
+  test('W43: phễu theo kỳ; khối "Cài đặt và thẻ in mã QR" đóng sẵn, mở mới đọc cấu hình; lưu có hộp xác nhận; tải mã QR', async ({ page: p, api }, testInfo) => {
     mockClaimLists(api, { claims: () => [] });
     const funnel: ExternalClaimFunnel = {
       period: '30d',
@@ -310,20 +310,20 @@ test.describe('Web Admin - Tích điểm đơn sàn', () => {
     await expect(setup.getByText('Đã lưu 1 mục.')).toBeVisible();
 
     const qr = setup.locator('[data-external-insert-qr]');
-    await qr.getByRole('button', { name: 'TikTok Shop' }).click();
+    await qr.getByRole('button', { name: 'Bán tại quầy' }).click();
     await qr.getByLabel('Tên đợt thẻ (không bắt buộc)').fill('box-2026-11');
-    await expect(qr.locator('code')).toHaveText(/\/quet-ma\?utm_source=tiktok&card=box-2026-11$/);
+    await expect(qr.locator('code')).toHaveText(/\/\?utm_source=the-quay&card=box-2026-11$/);
 
     const svgDl = p.waitForEvent('download');
     await qr.getByRole('button', { name: 'Tải SVG', exact: true }).click();
     const svg = await svgDl;
-    expect(svg.suggestedFilename()).toBe('tubu-qr-tiktok-box-2026-11.svg');
+    expect(svg.suggestedFilename()).toBe('tubu-qr-the-quay-box-2026-11.svg');
     expect(await readFile((await svg.path())!, 'utf8')).toContain('shape-rendering="crispEdges"');
 
     const pngDl = p.waitForEvent('download');
     await qr.getByRole('button', { name: 'Tải PNG', exact: true }).click();
     const png = await pngDl;
-    expect(png.suggestedFilename()).toBe('tubu-qr-tiktok-box-2026-11.png');
+    expect(png.suggestedFilename()).toBe('tubu-qr-the-quay-box-2026-11.png');
     const bytes = await readFile((await png.path())!);
     expect(bytes.subarray(1, 4).toString('latin1')).toBe('PNG');
     // IHDR: rộng ở byte 16, cao ở byte 20 (big-endian).
@@ -334,20 +334,17 @@ test.describe('Web Admin - Tích điểm đơn sàn', () => {
     await testInfo.attach('insert-qr-link', { body: (await qr.locator('code').innerText()).trim(), contentType: 'text/plain' });
 
     // W49-02: thẻ A6 sẵn in. PNG vẽ thật trong Chromium: đúng 1240×1748 (A6, 300 DPI) và có khối pHYs 11811 điểm ảnh/mét.
-    await expect(qr.getByRole('img', { name: /^Thẻ A6 TikTok Shop, mã QR dẫn tới / })).toBeVisible();
+    await expect(qr.getByRole('img', { name: /^Thẻ A6 Bán tại quầy, mã QR dẫn tới / })).toBeVisible();
     const a6Dl = p.waitForEvent('download');
     await qr.getByRole('button', { name: 'Tải PNG thẻ A6 sẵn in (300 DPI)' }).click();
     const a6 = await a6Dl;
-    expect(a6.suggestedFilename()).toBe('tubu-the-a6-tiktok-box-2026-11.png');
+    expect(a6.suggestedFilename()).toBe('tubu-the-a6-the-quay-box-2026-11.png');
     const a6Bytes = await readFile((await a6.path())!);
     expect(a6Bytes.subarray(1, 4).toString('latin1')).toBe('PNG');
     expect([a6Bytes.readUInt32BE(16), a6Bytes.readUInt32BE(20)]).toEqual([1240, 1748]);
     expect(a6Bytes.subarray(37, 41).toString('latin1')).toBe('pHYs');
     expect([a6Bytes.readUInt32BE(41), a6Bytes.readUInt32BE(45), a6Bytes[49]]).toEqual([11811, 11811, 1]);
-    await a6.saveAs(process.env.E2E_EVIDENCE_DIR ? `${process.env.E2E_EVIDENCE_DIR}/insert-qr-card-a6-tiktok-box-2026-11.png` : testInfo.outputPath('insert-qr-card-a6.png'));
-
-    // Thẻ ghi đúng tỉ lệ cấu hình (5%), và hiện dòng nói rõ điều đó.
-    await expect(qr.locator('[data-card-earn-pct]')).toContainText('Nhận 5% Điểm Xanh');
+    await a6.saveAs(process.env.E2E_EVIDENCE_DIR ? `${process.env.E2E_EVIDENCE_DIR}/insert-qr-card-a6-the-quay-box-2026-11.png` : testInfo.outputPath('insert-qr-card-a6.png'));
 
     // In / Lưu PDF: bấm nút thì khung in ẩn được dựng và `print` gọi đúng một lần với trang A6 chứa thẻ SVG cỡ mm; mở đúng HTML đó ra PDF thì ra một trang A6 (≈ 297,6 × 419,5 pt).
     await qr.getByRole('button', { name: 'In / Lưu PDF thẻ A6 (105×148 mm)' }).click();
@@ -356,8 +353,7 @@ test.describe('Web Admin - Tích điểm đơn sàn', () => {
     const printHtml = (await printed())[0]!;
     expect(printHtml).toContain('@page{size:105mm 148mm;margin:0}');
     expect(printHtml).toContain('width="105mm" height="148mm"');
-    expect(printHtml).toContain('Mua trên TikTok Shop');
-    expect(printHtml).toContain('Nhận 5%');
+    expect(printHtml).toContain('Quét mã để mua lại trên web');
     const pdfPage = await p.context().newPage();
     await pdfPage.setContent(printHtml);
     const pdf = (await pdfPage.pdf({ preferCSSPageSize: true, printBackground: true })).toString('latin1');
@@ -372,7 +368,7 @@ test.describe('Web Admin - Tích điểm đơn sàn', () => {
   });
 
   for (const width of [360, 375]) {
-    test(`W49-02: thẻ A6 bỏ hộp ở ${width}px nằm gọn trong khung, hai nút thẻ A6 đủ 44px và không lòi qua mép`, async ({ page: p, api }, testInfo) => {
+    test(`W49-02: thẻ A6 in ở ${width}px nằm gọn trong khung, hai nút thẻ A6 đủ 44px và không lòi qua mép`, async ({ page: p, api }, testInfo) => {
       mockClaimLists(api, { claims: () => [] });
       api.get('/admin/external-claims/funnel', () => ({
         period: '30d',
@@ -520,7 +516,7 @@ test.describe('Web Admin - Tích điểm đơn sàn', () => {
         expect(html.match(/<section class="sheet"/g)).toHaveLength(sheets);
         expect(html.match(/data-serial="1"/g)).toHaveLength(count);
         expect(html.match(/data-crop-marks="1"/g)).toHaveLength(sheets);
-        expect(html.match(new RegExp(`${host.replace(/\./g, '\\.')}/quet-ma`, 'g'))).toHaveLength(count);
+        expect(html.match(new RegExp(`>${host.replace(/\./g, '\\.')}</text>`, 'g'))).toHaveLength(count);
 
         const pdfPage = await p.context().newPage();
         await pdfPage.setContent(html);

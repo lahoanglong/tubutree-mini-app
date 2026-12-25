@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-import { createHash } from 'node:crypto';
 import { crc32 } from 'node:zlib';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FORBIDDEN_TERMS } from '@tubutree/app-core/shop-copy';
@@ -9,20 +8,16 @@ import {
   A6_CARD_DPI,
   A6_CARD_MM,
   A6_CARD_PX,
-  formatEarnPct,
   insertCardShortLink,
-  insertCardSteps,
   insertQrCardFileName,
   insertQrCardPngBlob,
   insertQrCardPrintHtml,
-  insertQrCardSvg,
   pngWithDpi,
   printInsertQrCard,
   sellerQrCardSvg,
 } from './insert-qr-card';
 
-const URL_SHOPEE = insertQrUrl('shopee', 'box-2026-11', 'https://tubutree.com')!;
-const svgOf = (channel: 'shopee' | 'tiktok' | 'lazada' = 'shopee', opts: Parameters<typeof insertQrCardSvg>[2] = { earnPct: 5 }) => insertQrCardSvg(URL_SHOPEE, channel, opts);
+const URL_CARD = insertQrUrl('the-quay', 'box-2026-11', 'https://tubutree.com')!;
 
 afterEach(() => {
   vi.useRealTimers();
@@ -34,61 +29,34 @@ afterEach(() => {
 const parse = (svg: string) => new DOMParser().parseFromString(svg, 'image/svg+xml');
 const texts = (svg: string) => Array.from(parse(svg).querySelectorAll('text')).map((t) => t.textContent!);
 
-describe('insertQrCardSvg', () => {
+describe('sellerQrCardSvg: khung thẻ và mã QR', () => {
   it('SVG hợp lệ, hệ toạ độ là điểm ảnh A6 300 DPI; cỡ px hoặc mm theo unit', () => {
     expect(A6_CARD_PX).toEqual({ widthPx: Math.round((A6_CARD_MM.widthMm / 25.4) * A6_CARD_DPI), heightPx: Math.round((A6_CARD_MM.heightMm / 25.4) * A6_CARD_DPI) });
-    const px = insertQrCardSvg(URL_SHOPEE, 'shopee');
+    const px = sellerQrCardSvg(URL_CARD);
     const doc = parse(px);
     expect(doc.querySelector('parsererror')).toBeNull();
     const root = doc.documentElement;
     expect(root.getAttribute('viewBox')).toBe('0 0 1240 1748');
     expect(root.getAttribute('width')).toBe('1240');
     expect(root.getAttribute('height')).toBe('1748');
-    const mm = parse(insertQrCardSvg(URL_SHOPEE, 'shopee', { unit: 'mm' })).documentElement;
+    const mm = parse(sellerQrCardSvg(URL_CARD, { unit: 'mm' })).documentElement;
     expect(mm.getAttribute('viewBox')).toBe('0 0 1240 1748');
     expect(mm.getAttribute('width')).toBe('105mm');
     expect(mm.getAttribute('height')).toBe('148mm');
   });
 
-  it('có nhãn sàn đúng kênh và ba bước Quét mã, Quét đơn sàn, Nhận 5% Điểm Xanh', () => {
-    const shopee = texts(svgOf('shopee'));
-    expect(shopee).toContain('Mua trên Shopee');
-    expect(texts(svgOf('tiktok'))).toContain('Mua trên TikTok Shop');
-    expect(texts(svgOf('lazada'))).toContain('Mua trên Lazada');
-    const sentences = insertCardSteps(5).map((s) => s.lines.join(' '));
-    expect(sentences).toEqual(['Quét mã', 'Quét đơn sàn', 'Nhận 5% Điểm Xanh']);
-    const doc = parse(svgOf('shopee'));
-    const stepsInSvg = Array.from(doc.querySelectorAll('[data-step]')).map((g) => Array.from(g.querySelectorAll('text')).slice(1).map((t) => t.textContent).join(' '));
-    expect(stepsInSvg).toEqual(sentences);
-    expect(shopee).toContain('Tubu Tree');
-    expect(shopee).toContain('tubutree.com/quet-ma');
-  });
-
-  it('con số ở bước 3 là tỉ lệ cấu hình (lẻ dùng dấu phẩy); chưa biết tỉ lệ thì không in con số nào', () => {
-    const step3 = (opts: Parameters<typeof insertQrCardSvg>[2]) =>
-      Array.from(parse(svgOf('shopee', opts)).querySelectorAll('[data-step="3"] text')).slice(1).map((t) => t.textContent).join(' ');
-    expect(step3({ earnPct: 3 })).toBe('Nhận 3% Điểm Xanh');
-    expect(step3({ earnPct: 2.5 })).toBe('Nhận 2,5% Điểm Xanh');
-    expect(step3({ earnPct: null })).toBe('Nhận Điểm Xanh');
-    expect(step3({})).toBe('Nhận Điểm Xanh');
-    expect(step3({ earnPct: 0 })).toBe('Nhận Điểm Xanh');
-    expect(step3({ earnPct: Number.NaN })).toBe('Nhận Điểm Xanh');
-    expect(formatEarnPct(20)).toBe('20');
-    expect(formatEarnPct(0.1)).toBe('0,1');
-  });
-
   it('chữ in lên thẻ không chứa link nguồn (utm_source, card) và không phạm FORBIDDEN_TERMS', () => {
-    const all = texts(insertQrCardSvg(URL_SHOPEE, 'shopee'));
+    const all = texts(sellerQrCardSvg(URL_CARD));
     expect(all.join('\n')).not.toMatch(/utm_source|card=|box-2026-11/);
     for (const t of all) for (const f of FORBIDDEN_TERMS) expect(t, `"${t}" dính ${f.pattern}`).not.toMatch(f.pattern);
   });
 
   it('mã QR trên thẻ là đúng ma trận của link, cỡ ô nguyên điểm ảnh, nằm trong thẻ với lề an toàn', () => {
-    const svg = insertQrCardSvg(URL_SHOPEE, 'shopee');
+    const svg = sellerQrCardSvg(URL_CARD);
     const g = parse(svg).querySelector('[data-qr]')!;
     const m = g.getAttribute('transform')!.match(/translate\((\d+) (\d+)\) scale\((\d+)\)/)!;
     const [x, y, scale] = [Number(m[1]), Number(m[2]), Number(m[3])];
-    const { full, d } = qrPath(URL_SHOPEE);
+    const { full, d } = qrPath(URL_CARD);
     expect(g.querySelector('path')!.getAttribute('d')).toBe(d);
     expect(Number.isInteger(scale) && scale >= 10).toBe(true);
     expect(scale * full).toBeLessThanOrEqual(700);
@@ -98,10 +66,10 @@ describe('insertQrCardSvg', () => {
   });
 
   it('mã trên thẻ đọc được bằng ZXing và ra đúng link (có nguồn và đợt thẻ)', () => {
-    const svg = insertQrCardSvg(URL_SHOPEE, 'shopee');
+    const svg = sellerQrCardSvg(URL_CARD);
     const g = parse(svg).querySelector('[data-qr]')!;
     const scale = Number(g.getAttribute('transform')!.match(/scale\((\d+)\)/)![1]);
-    const { full } = qrPath(URL_SHOPEE);
+    const { full } = qrPath(URL_CARD);
     const dark = new Set<string>();
     for (const mm of g.querySelector('path')!.getAttribute('d')!.matchAll(/M(\d+) (\d+)h(\d+)v1h-\3z/g)) {
       for (let i = 0; i < Number(mm[3]); i++) dark.add(`${Number(mm[1]) + i},${mm[2]}`);
@@ -114,13 +82,13 @@ describe('insertQrCardSvg', () => {
         if (dark.has(`${Math.floor(px / scale)},${Math.floor(py / scale)}`)) lum[(py + margin) * side + px + margin] = 0;
       }
     }
-    expect(createLuminanceDecoder(['qr_code']).decode(lum, side, side, true)).toBe(URL_SHOPEE);
+    expect(createLuminanceDecoder(['qr_code']).decode(lum, side, side, true)).toBe(URL_CARD);
   });
 });
 
-describe('sellerQrCardSvg: thẻ cho khách đã mua, không gắn sàn', () => {
+describe('sellerQrCardSvg: thẻ cho khách mua trực tiếp', () => {
   const url = 'https://tubutree.com/tiet-kiem-refill?src=the-hop-hang&utm_campaign=ban-the-dot-1';
-  it('cùng khung thẻ, mã đúng link, có mức miễn phí giao, không có nhãn sàn hay ba bước tích điểm', () => {
+  it('cùng khung thẻ, mã đúng link, có mức miễn phí giao, không hứa điểm', () => {
     const svg = sellerQrCardSvg(url, { freeShipFrom: 199_000 });
     const doc = parse(svg);
     expect(doc.querySelector('parsererror')).toBeNull();
@@ -137,22 +105,18 @@ describe('sellerQrCardSvg: thẻ cho khách đã mua, không gắn sàn', () => 
   it.each([null, undefined, 0])('mức miễn phí giao %s: thẻ không hứa', (freeShipFrom) => {
     expect(texts(sellerQrCardSvg(url, { freeShipFrom })).join('\n')).not.toContain('miễn phí');
   });
-
-  it('thẻ bỏ hộp hàng sàn không đổi một ký tự khi dùng chung khung', () => {
-    const all = (['shopee', 'tiktok', 'lazada'] as const).map((c) => insertQrCardSvg(URL_SHOPEE, c, { unit: 'mm', earnPct: 2.5, serial: '042' }) + insertQrCardSvg(URL_SHOPEE, c));
-    expect(createHash('sha256').update(all.join('')).digest('hex')).toBe('68cddf32938aa61a051a258dbfab8bb2e8764d168022e39d04263c68ce0f6dbb');
-  });
 });
 
 describe('insertCardShortLink / insertQrCardFileName', () => {
   it('chỉ host + đường dẫn, bỏ tham số; link hỏng giữ nguyên', () => {
     expect(insertCardShortLink('https://tubutree.com/quet-ma?utm_source=shopee&card=x')).toBe('tubutree.com/quet-ma');
+    expect(insertCardShortLink(URL_CARD)).toBe('tubutree.com');
     expect(insertCardShortLink('không phải link')).toBe('không phải link');
   });
 
-  it('tên tệp theo sàn và đợt thẻ', () => {
-    expect(insertQrCardFileName('shopee', 'Box-2026-11')).toBe('tubu-the-a6-shopee-box-2026-11.png');
-    expect(insertQrCardFileName('tiktok', '')).toBe('tubu-the-a6-tiktok.png');
+  it('tên tệp theo nơi dùng và đợt thẻ', () => {
+    expect(insertQrCardFileName('the-quay', 'Box-2026-11')).toBe('tubu-the-a6-the-quay-box-2026-11.png');
+    expect(insertQrCardFileName('the-hoi-cho', '')).toBe('tubu-the-a6-the-hoi-cho.png');
   });
 });
 
@@ -275,7 +239,7 @@ describe('insertQrCardPngBlob', () => {
 
   it('vẽ ảnh SVG kín 1240×1748 rồi gắn 300 DPI vào PNG trả về', async () => {
     const calls = stubBrowser({});
-    const blob = await insertQrCardPngBlob(insertQrCardSvg(URL_SHOPEE, 'shopee'));
+    const blob = await insertQrCardPngBlob(sellerQrCardSvg(URL_CARD));
     expect(calls.size).toEqual({ w: 1240, h: 1748 });
     expect(calls.drawImage).toHaveLength(1);
     expect(calls.drawImage[0]!.slice(1)).toEqual([0, 0, 1240, 1748]);
@@ -297,7 +261,7 @@ describe('insertQrCardPngBlob', () => {
 
 describe('in / lưu PDF', () => {
   it('trang in là giấy A6 không lề, chỉ chứa thẻ cỡ 105×148 mm', () => {
-    const html = insertQrCardPrintHtml(insertQrCardSvg(URL_SHOPEE, 'shopee', { unit: 'mm' }));
+    const html = insertQrCardPrintHtml(sellerQrCardSvg(URL_CARD, { unit: 'mm' }));
     expect(html).toContain('@page{size:105mm 148mm;margin:0}');
     expect(html).toContain('width="105mm" height="148mm"');
     expect(html).toContain('print-color-adjust:exact');
@@ -309,7 +273,7 @@ describe('in / lưu PDF', () => {
   it('mở khung ẩn cỡ thật của thẻ (nằm ngoài màn hình, không 0×0) rồi gọi in sau một nhịp; afterprint gỡ khung', async () => {
     vi.useFakeTimers();
     const print = vi.fn();
-    const done = printInsertQrCard(insertQrCardSvg(URL_SHOPEE, 'shopee', { unit: 'mm' }), print);
+    const done = printInsertQrCard(sellerQrCardSvg(URL_CARD, { unit: 'mm' }), print);
     const frame = document.querySelector('iframe')!;
     expect(frame.getAttribute('aria-hidden')).toBe('true');
     expect(frame.style.width).toBe('105mm');

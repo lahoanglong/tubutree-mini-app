@@ -110,10 +110,10 @@ Link mở Mini App (appId `2070857098114207963`, lấy từ `apps/miniapp/app-co
 | Facebook | `https://zalo.me/s/2070857098114207963/?src=fb&utm_campaign=live-1026` | `fb` |
 | Zalo OA (tin nhắn, menu) | `https://zalo.me/s/2070857098114207963/?src=oa&utm_campaign=tin-thang-10` | `oa` |
 | Link bio (Instagram, TikTok, Facebook) | `https://zalo.me/s/2070857098114207963/?src=linkbio` | `linkbio` |
-| Thẻ trong hộp hàng, đợt 2610 | `https://zalo.me/s/2070857098114207963/?card=2610` | `card-2610` (mỗi đợt in một mã `card=` khác nhau) |
+| Thẻ in cho đơn web, quầy, hội chợ, đợt 2610 (không bỏ vào gói hàng sàn) | `https://zalo.me/s/2070857098114207963/?card=2610` | `card-2610` (mỗi đợt in một mã `card=` khác nhau) |
 | CTV | link CTV copy từ app (đã có `?ref=` và/hoặc `?l=`, `?s=`) | `ctv` (link gian hàng `?s=` hoặc link có `?l=`); chỉ `?ref=` thì là `ref` |
 
-Muốn khách rơi vào đúng trang: thêm đường dẫn sau appId, ví dụ sản phẩm `https://zalo.me/s/2070857098114207963/product/<slug>?src=shopee&utm_campaign=hop-hang-2610`. Thẻ trong hộp kết hợp được với kênh: `?src=shopee&card=2610` ghi nguồn `shopee` và chiến dịch `card-2610` (nếu chưa có `utm_campaign`).
+Muốn khách rơi vào đúng trang: thêm đường dẫn sau appId, ví dụ sản phẩm `https://zalo.me/s/2070857098114207963/product/<slug>?src=the-quay&utm_campaign=quay-2610`. Thẻ kết hợp được với nơi dùng: `?src=the-quay&card=2610` ghi nguồn `the-quay` và chiến dịch `card-2610` (nếu chưa có `utm_campaign`).
 
 Link web (Next.js), dùng khi kênh đưa khách tới web trước: `https://app.tubutree.com/?src=fb&utm_campaign=live-1026`. Nguồn được nhớ 30 ngày trong cookie `tubu_ft` và gửi khi khách đăng nhập Zalo trên web.
 

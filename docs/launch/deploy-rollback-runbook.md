@@ -361,14 +361,16 @@ Hệ thống chỉ có MỘT đường đưa sản phẩm từ Pancake sang: `Pa
 6. Diễn tập khôi phục MỘT lần trước ra mắt với bản lấy từ `tubucrypt:` (`(umask 077; rclone copy tubucrypt:<file> /tmp/)`), khối lệnh ở mục 1.2 và README, ghi thời gian vào ô RTO.
 7. Sau khi bản mã hoá đầu tiên đã kiểm (`rclone ls tubucrypt:` thấy file, diễn tập bước 6 qua): xoá bản trần cũ nếu có, `rclone purge gdrive:tubutree-backups` rồi dọn thùng rác Drive. Việc dọn bản cũ theo `REMOTE_KEEP_DAYS` chỉ chạy trên `tubucrypt:` nên không tự xoá chúng.
 
-#### 1.6.3 Đợt thẻ hộp hàng sàn đầu tiên (A12)
+#### 1.6.3 Đợt thẻ in tặng mã đầu tiên (A12)
 
-Quản trị, tab Voucher, khung "Thẻ hộp hàng sàn (mã ẩn)" (chi tiết từng bước: [impl/claim.md](../2026-10-18-launch-review/impl/claim.md) mục 4). Điền đúng cấu hình đã chốt:
+Không bỏ thẻ QR vào gói hàng Shopee, TikTok Shop, Lazada: Shopee và TikTok Shop cấm thẻ dẫn khách ra ngoài sàn, gian hàng có thể bị phạt điểm hoặc khoá; Lazada chưa có văn bản cho phép. Thẻ chỉ dùng cho đơn web, bán tại quầy, hội chợ.
+
+Quản trị, tab Voucher, khung "Thẻ in tặng mã (mã ẩn)" (chi tiết từng bước: [impl/claim.md](../2026-10-18-launch-review/impl/claim.md) mục 4). Điền đúng cấu hình đã chốt:
 
 | Ô | Giá trị |
 |---|---|
 | Kiểu đợt | "Lô mã riêng (mỗi thẻ một mã)" |
-| Tiền tố lô | một tiền tố riêng mỗi đợt, ví dụ `SHOPEE11` |
+| Tiền tố lô | một tiền tố riêng mỗi đợt, ví dụ `HOICHO12` |
 | Số thẻ | số thẻ sẽ in (tối đa 2.000 mỗi lô) |
 | Loại và mức giảm | giảm tiền, 30.000đ |
 | Đơn tối thiểu | 199.000đ |

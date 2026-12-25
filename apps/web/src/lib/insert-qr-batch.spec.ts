@@ -16,11 +16,11 @@ import {
   printInsertQrBatch,
   type BatchPlanOk,
 } from './insert-qr-batch';
-import { insertQrCardSvg } from './insert-qr-card';
+import { sellerQrCardSvg } from './insert-qr-card';
 import { SITE_URL } from './site';
 
 const APEX = 'https://tubutree.com';
-const input = (over: Partial<Parameters<typeof planInsertQrBatch>[0]> = {}) => ({ channel: 'shopee', tag: 'box-2026-11', count: 20, start: 1, base: APEX, ...over });
+const input = (over: Partial<Parameters<typeof planInsertQrBatch>[0]> = {}) => ({ channel: 'the-quay',tag: 'box-2026-11', count: 20, start: 1, base: APEX, ...over });
 const ok = (over: Partial<Parameters<typeof planInsertQrBatch>[0]> = {}): BatchPlanOk => {
   const plan = planInsertQrBatch(input(over));
   if (!plan.ok) throw new Error(`plan lỗi: ${plan.error}`);
@@ -60,7 +60,11 @@ describe('giới hạn số thẻ và số thứ tự', () => {
     expect(ok({ start: BATCH_SERIAL_MAX, count: 1 }).cards[0]!.serial).toBe('999');
   });
 
-  it('đợt thẻ bắt buộc và đúng luật bộ đọc nguồn; sàn lạ bị chặn', () => {
+  it('sàn thương mại điện tử không lập được lượt in', () => {
+    for (const channel of ['shopee', 'tiktok', 'lazada']) expect(errorOf({ channel })).toBe('channel');
+  });
+
+  it('đợt thẻ bắt buộc và đúng luật bộ đọc nguồn; nơi dùng lạ bị chặn', () => {
     expect(errorOf({ tag: '' })).toBe('tag-required');
     expect(errorOf({ tag: '   ' })).toBe('tag-required');
     expect(errorOf({ tag: 'có dấu' })).toBe('tag');
@@ -99,7 +103,7 @@ describe('mã mỗi thẻ: không trùng, in lại ra đúng cùng mã', () => {
     expect(cards.every((c) => /^\d{3}$/.test(c.serial))).toBe(true);
   });
 
-  it('idempotent: cùng sàn, đợt và số bắt đầu cho đúng cùng danh sách; lượt nối tiếp không giao với lượt trước', () => {
+  it('idempotent: cùng nơi dùng, đợt và số bắt đầu cho đúng cùng danh sách; lượt nối tiếp không giao với lượt trước', () => {
     expect(ok({ count: 50 })).toEqual(ok({ count: 50 }));
     const first = ok({ count: 50, start: 1 });
     const second = ok({ count: 50, start: 51 });
@@ -108,8 +112,8 @@ describe('mã mỗi thẻ: không trùng, in lại ra đúng cùng mã', () => {
     expect(second.cards[0]!.serial).toBe('051');
   });
 
-  it('sàn khác nhau hay đợt khác nhau cho link khác nhau dù cùng số thứ tự', () => {
-    const all = [ok({ channel: 'shopee' }), ok({ channel: 'tiktok' }), ok({ channel: 'lazada' }), ok({ tag: 'box-2026-12' })].map((p) => p.cards[0]!.url);
+  it('nơi dùng khác nhau hay đợt khác nhau cho link khác nhau dù cùng số thứ tự', () => {
+    const all = [ok({ channel: 'the-don-web' }), ok({ channel: 'the-quay' }), ok({ channel: 'the-hoi-cho' }),ok({ tag: 'box-2026-12' })].map((p) => p.cards[0]!.url);
     expect(new Set(all).size).toBe(4);
   });
 
@@ -118,33 +122,33 @@ describe('mã mỗi thẻ: không trùng, in lại ra đúng cùng mã', () => {
   });
 
   it('insertQrUrl: số thứ tự chỉ là 1 tới 4 chữ số; thiếu serial thì link y như thẻ lẻ cũ', () => {
-    expect(insertQrUrl('shopee', 'box-2026-11', APEX, '042')).toBe(`${APEX}/quet-ma?utm_source=shopee&card=box-2026-11&n=042`);
-    expect(insertQrUrl('shopee', 'box-2026-11', APEX)).toBe(`${APEX}/quet-ma?utm_source=shopee&card=box-2026-11`);
-    for (const bad of ['', '4a', '12345', '-1', '1.5']) expect(insertQrUrl('shopee', 'box-2026-11', APEX, bad)).toBeNull();
+    expect(insertQrUrl('the-quay', 'box-2026-11', APEX, '042')).toBe(`${APEX}/?utm_source=the-quay&card=box-2026-11&n=042`);
+    expect(insertQrUrl('the-quay', 'box-2026-11', APEX)).toBe(`${APEX}/?utm_source=the-quay&card=box-2026-11`);
+    for (const bad of ['', '4a', '12345', '-1', '1.5']) expect(insertQrUrl('the-quay', 'box-2026-11', APEX, bad)).toBeNull();
   });
 
   it('bộ đọc nguồn bỏ qua số thứ tự: mọi thẻ của đợt cho cùng nguồn và cùng chiến dịch (báo cáo không vỡ thành 200 dòng)', () => {
-    const attributions = ok({ count: 200 }).cards.map((c) => JSON.stringify(parseEntryParams(new URL(c.url).searchParams, '/quet-ma')));
-    expect(new Set(attributions)).toEqual(new Set([JSON.stringify({ source: 'shopee', campaign: 'card-box-2026-11' })]));
+    const attributions = ok({ count: 200 }).cards.map((c) => JSON.stringify(parseEntryParams(new URL(c.url).searchParams, '/')));
+    expect(new Set(attributions)).toEqual(new Set([JSON.stringify({ source: 'the-quay',campaign: 'card-box-2026-11' })]));
   });
 });
 
 describe('host trong mã QR', () => {
-  it('mọi link bắt đầu bằng host truyền vào (kể cả có dấu gạch chéo cuối) và đi tới /quet-ma', () => {
+  it('mọi link bắt đầu bằng host truyền vào (kể cả có dấu gạch chéo cuối) và đi tới trang chủ', () => {
     for (const base of [APEX, `${APEX}/`, `${APEX}///`]) {
-      expect(ok({ base, count: 5 }).cards.every((c) => c.url.startsWith(`${APEX}/quet-ma?utm_source=shopee&card=box-2026-11&n=`))).toBe(true);
+      expect(ok({ base, count: 5 }).cards.every((c) => c.url.startsWith(`${APEX}/?utm_source=the-quay&card=box-2026-11&n=`))).toBe(true);
     }
   });
 
   it('không truyền host thì dùng SITE_URL của bản build', () => {
     const plan = ok({ base: undefined, count: 3 });
-    expect(plan.cards.every((c) => c.url.startsWith(`${SITE_URL}/quet-ma?`))).toBe(true);
+    expect(plan.cards.every((c) => c.url.startsWith(`${SITE_URL}/?`))).toBe(true);
   });
 
   it('trang in với host chính không chứa app.tubutree.com ở bất kỳ đâu (link, chữ rút gọn)', () => {
     const html = insertQrBatchPrintHtml(ok({ count: 9 }));
     expect(html).not.toContain('app.tubutree.com');
-    expect(html.match(/tubutree\.com\/quet-ma/g)!.length).toBe(9);
+    expect(html.match(/>tubutree\.com<\/text>/g)!.length).toBe(9);
   });
 
   const decode = (svg: string) => {
@@ -182,7 +186,7 @@ describe('host trong mã QR', () => {
 });
 
 describe('trang in A4 2×2 có dấu cắt', () => {
-  const docOf = (plan: BatchPlanOk) => new DOMParser().parseFromString(insertQrBatchPrintHtml(plan, { earnPct: 5 }), 'text/html');
+  const docOf = (plan: BatchPlanOk) => new DOMParser().parseFromString(insertQrBatchPrintHtml(plan, { freeShipFrom: 199_000 }), 'text/html');
 
   it('giấy A4 không lề, màu in nguyên, tờ ngắt trang và tờ cuối không ngắt', () => {
     const html = insertQrBatchPrintHtml(ok({ count: 5 }));
@@ -232,16 +236,16 @@ describe('trang in A4 2×2 có dấu cắt', () => {
     expect(lines.slice(6).every((l) => l.stroke === '#000')).toBe(true);
   });
 
-  it('thẻ trong tờ là đúng SVG thẻ A6 cỡ mm kèm số thứ tự, nên giữ nguyên nhãn sàn, ba bước và tỉ lệ điểm', () => {
-    const plan = ok({ channel: 'tiktok', count: 4 });
-    const html = insertQrBatchPrintHtml(plan, { earnPct: 5 });
-    for (const c of plan.cards) expect(html).toContain(insertQrCardSvg(c.url, 'tiktok', { unit: 'mm', earnPct: 5, serial: c.serial }));
-    expect(html).toContain('Mua trên TikTok Shop');
-    expect(html).toContain('Nhận 5%');
+  it('thẻ trong tờ là đúng SVG thẻ A6 cỡ mm kèm số thứ tự, nên giữ nguyên lời mời và mức miễn phí giao', () => {
+    const plan = ok({ count: 4 });
+    const html = insertQrBatchPrintHtml(plan, { freeShipFrom: 199_000 });
+    for (const c of plan.cards) expect(html).toContain(sellerQrCardSvg(c.url, { unit: 'mm', freeShipFrom: 199_000, serial: c.serial }));
+    expect(html).toContain('Quét mã để mua lại trên web');
+    expect(html).toContain('từ 199.000đ được miễn phí giao');
   });
 
   it('thẻ lẻ (không số thứ tự) không in nhãn số thẻ', () => {
-    const svg = insertQrCardSvg(insertQrUrl('shopee', 'box-2026-11', APEX)!, 'shopee');
+    const svg = sellerQrCardSvg(insertQrUrl('the-quay', 'box-2026-11', APEX)!);
     expect(svg).not.toContain('data-serial');
   });
 });
@@ -251,7 +255,7 @@ describe('printInsertQrBatch', () => {
     vi.useFakeTimers();
     const print = vi.fn();
     const plan = ok({ count: 6 });
-    const done = printInsertQrBatch(plan, { earnPct: 5 }, print);
+    const done = printInsertQrBatch(plan, { freeShipFrom: 199_000 }, print);
     const frame = document.querySelector('iframe')!;
     expect(frame.style.width).toBe('210mm');
     expect(frame.style.height).toBe('297mm');

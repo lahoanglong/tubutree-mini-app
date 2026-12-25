@@ -3,17 +3,16 @@ import { normalizeEntryToken } from './entry-source';
 import { SITE_URL } from './site';
 
 /**
- * Mã QR in trên thẻ bỏ hộp hàng bán trên sàn (W43). Link trỏ về trang web `/quet-ma`: điện thoại mở bằng camera thường thì trang đó
- * chuyển sang màn quét của Mini App (`/points/scan`, giữ `utm_source` và `card`, xem `miniAppDeepLink`), máy tính thì đọc hướng dẫn.
- * Không gắn mã giảm giá nào (khác thẻ của bảng Đợt phát mã ở tab Mã giảm giá).
+ * Mã QR in trên thẻ đưa khách mua trực tiếp của Tubu, mở trang chủ web. Không có kênh sàn: Shopee và TikTok Shop cấm bỏ thẻ dẫn khách ra
+ * ngoài sàn vào gói hàng. Không gắn mã giảm giá nào (khác bảng Thẻ in tặng mã ở tab Voucher).
  */
-export const INSERT_QR_CHANNELS = ['shopee', 'tiktok', 'lazada'] as const;
+export const INSERT_QR_CHANNELS = ['the-don-web', 'the-quay', 'the-hoi-cho'] as const;
 export type InsertQrChannel = (typeof INSERT_QR_CHANNELS)[number];
 
 export const INSERT_QR_CHANNEL_LABEL: Record<InsertQrChannel, string> = {
-  shopee: 'Shopee',
-  tiktok: 'TikTok Shop',
-  lazada: 'Lazada',
+  'the-don-web': 'Đơn web',
+  'the-quay': 'Bán tại quầy',
+  'the-hoi-cho': 'Hội chợ',
 };
 
 /**
@@ -37,7 +36,7 @@ export function normalizeInsertTag(raw: string): string | null {
 const SERIAL_PATTERN = /^\d{1,4}$/;
 
 /**
- * `${base}/quet-ma?utm_source=<kênh>&card=<tag>`; tag rỗng thì không có `card`. Kênh lạ hoặc tag bộ đọc nguồn không nhận: `null`.
+ * `${base}/?utm_source=<kênh>&card=<tag>`; tag rỗng thì không có `card`. Kênh lạ hoặc tag bộ đọc nguồn không nhận: `null`.
  * `serial` (in hàng loạt, W58-03) thêm `&n=<số thứ tự>` để mỗi thẻ có mã riêng; số không hợp lệ cũng `null`.
  */
 export function insertQrUrl(channel: string, tag: string, base: string = SITE_URL, serial?: string): string | null {
@@ -48,10 +47,10 @@ export function insertQrUrl(channel: string, tag: string, base: string = SITE_UR
   const params = new URLSearchParams({ utm_source: channel });
   if (t) params.set('card', t);
   if (serial !== undefined) params.set('n', serial);
-  return `${base.replace(/\/+$/, '')}/quet-ma?${params.toString()}`;
+  return `${base.replace(/\/+$/, '')}/?${params.toString()}`;
 }
 
-/** Tên tệp tải về: `tubu-qr-shopee-box-2026-11.svg`. */
+/** Tên tệp tải về: `tubu-qr-the-quay-dot-2026-12.svg`. */
 export function insertQrFileName(channel: InsertQrChannel, tag: string, ext: 'svg' | 'png'): string {
   const t = normalizeInsertTag(tag);
   return `tubu-qr-${channel}${t ? `-${t}` : ''}.${ext}`;

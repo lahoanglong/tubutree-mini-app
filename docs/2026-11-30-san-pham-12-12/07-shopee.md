@@ -295,7 +295,7 @@ Xếp theo độ gấp.
 | 7 | Thêm đợt A (13 món, mục 3) lên web, kèm mô tả tệp 03 đợt 4 | Claude, chủ duyệt | 10/12 |
 | 8 | Món ngâm 3,8L trên Shopee nhiều người xem mà ít mua: đổi ảnh đầu sang ảnh có giá mỗi lần ngâm và video 15 giây | Chủ hoặc người làm nội dung | 10/12 |
 | 9 | Đưa số đánh giá Shopee Mall lên web: "4,9/5 với hơn 5.400 đánh giá trên Shopee Mall" kèm link gian hàng | Phiên làm giao diện | 12/12 |
-| 10 | Kéo khách Shopee về web: thẻ QR Điểm Xanh trong mỗi đơn Shopee ghi rõ "lần sau mua can 10L trên tubutree.com rẻ hơn" | Kho | 12/12 |
+| 10 | ĐÃ BỎ: không bỏ thẻ QR hay lời mời về web vào gói hàng Shopee. Shopee cấm, gian hàng có thể bị phạt điểm hoặc khoá | Kho | Không làm |
 | 11 | Gian Tubu Tree chỉ 431 người theo dõi: dồn bài đăng và quảng cáo hàng Fuwa3e về gian Fuwa3e (31.000), gian Tubu Tree giữ hàng đối tác | Chủ | Sau 12/12 |
 | 12 | Gộp các trang trùng trên Shopee để dồn đánh giá | Chủ | Sau 12/12 |
 | 13 | Đăng ký chiến dịch hàng cồng kềnh tháng 12 cho can 10L | Chủ | Khi mở đăng ký |
