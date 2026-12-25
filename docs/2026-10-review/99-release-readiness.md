@@ -12,7 +12,7 @@ Bản được đánh giá: nhánh `hardening/2026-10`, mã ở HEAD sau merge P
 
 **Phát hành:**
 - **GO cho UAT/staging và cho bản thử trên VPS ngay khi chủ dự án ra lệnh deploy.** HEAD sẵn sàng để dựng lên và duyệt bằng mắt.
-- **Chưa phát hành cho khách thật** cho tới khi xong các việc chỉ chủ dự án làm được: (1) trỏ DNS Cloudflare `api.tubutree.com` và `app.tubutree.com` về 14.225.207.177, DNS-only; (2) quét QR UAT trên Zalo thật (chưa ai chạy miniapp trong WebView Zalo thật, toàn bộ kiểm thử miniapp ở đây là Playwright WebKit iPhone 12 với API giả); (3) nhập nội dung FAQ/Academy. Hạn 12 tháng của điểm vòng quay, nhiệm vụ, đánh giá đã được chủ dự án đồng ý.
+- **Chưa phát hành cho khách thật** cho tới khi xong các việc chỉ chủ dự án làm được: (1) trỏ DNS Cloudflare `api.tubutree.com` và `app.tubutree.com` về IP_VPS_TUBU, DNS-only; (2) quét QR UAT trên Zalo thật (chưa ai chạy miniapp trong WebView Zalo thật, toàn bộ kiểm thử miniapp ở đây là Playwright WebKit iPhone 12 với API giả); (3) nhập nội dung FAQ/Academy. Hạn 12 tháng của điểm vòng quay, nhiệm vụ, đánh giá đã được chủ dự án đồng ý.
 
 **Các cổng của bản báo cáo đầu tiên nay không còn áp dụng** (vì chưa có số dư xu hay dữ liệu khách thật): đo chi phí làm tròn trên bản sao PROD; cửa sổ deploy và việc miniapp bản test cũ hiển thị sai sau khi BE lên; rollback xu → điểm. Migration quy đổi xu chạy trên DB không có xu là no-op. Giữ nguyên các biện pháp rẻ: sao lưu `pg_dump`, chạy migration thành bước riêng (mục 7).
 

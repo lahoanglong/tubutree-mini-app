@@ -21,7 +21,7 @@ function escapeCsvCell(value: unknown): string {
   return str;
 }
 
-/** SĐT toàn số: ghi thành văn bản ="0910087109" để Excel không đọc thành số rồi bỏ số 0 đầu. */
+/** SĐT toàn số: ghi thành văn bản ="0900000109" để Excel không đọc thành số rồi bỏ số 0 đầu. */
 function escapeCsvText(value: string | null | undefined): string {
   if (value && /^\+?\d+$/.test(value)) return `"=""${value}"""`;
   return escapeCsvCell(value ?? '');

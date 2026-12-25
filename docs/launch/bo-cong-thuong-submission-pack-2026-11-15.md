@@ -21,13 +21,13 @@ Tài liệu này không phải tư vấn pháp lý. Mức phạt, thời hạn x
 | Địa chỉ trang chủ | `https://tubutree.com` (hoặc `https://app.tubutree.com` nếu nộp trước khi đổi DNS) |
 | Tên ứng dụng di động (nếu khai kèm) | `Tubu Tree` - Zalo Mini App (App ID `2070857098114207963`, nền tảng Zalo; xem lưu ý 2) |
 | Ngành hàng kinh doanh | Mỹ phẩm và đồ tiêu dùng thiên nhiên tuyển chọn từ các thương hiệu Việt (chủ đối chiếu với ngành nghề ghi trên Giấy chứng nhận ĐKDN, xem lưu ý 3) |
-| Đơn vị cung cấp hosting / hạ tầng | VPS Vietnix (Việt Nam), địa chỉ IP `14.225.207.177` |
+| Đơn vị cung cấp hosting / hạ tầng | VPS Vietnix (Việt Nam), địa chỉ IP `IP_VPS_TUBU` |
 | Hotline hỗ trợ khách hàng | `0984 606 774` |
 | Email hỗ trợ khách hàng | `tubutree@gmail.com` |
 
 Lưu ý:
 
-1. Kiến trúc tên miền đã chốt: website bán hàng chính đặt tại `tubutree.com` trên VPS Vietnix (`14.225.207.177`), còn chuyên trang bài viết WordPress cũ được tách riêng sang `blog.tubutree.com` trên máy chủ ZenCloud (`42.1.122.84`, toàn bộ đường dẫn mua hàng cũ trên `blog.tubutree.com` đều chuyển hướng 301 về `https://tubutree.com`, không có chức năng đặt hàng trên `blog.tubutree.com`). Nếu nộp hồ sơ sau khi đã đổi DNS (`ops/cutover-apex-apply.sh` hoặc `ops/cutover-apex-http01.sh` trên Vietnix và `finalize-blog-cutover.sh` trên ZenCloud), khai thẳng `tubutree.com` và thay 5 link chính sách ở mục 2 thành `https://tubutree.com/chinh-sach/...`; không cần khai `blog.tubutree.com` ở cổng TMĐT vì đó chỉ là trang tin tức nội dung. Nếu nộp trước khi đổi DNS thì chỉ khai `app.tubutree.com` để chuyên viên mở thấy đúng website bán hàng.
+1. Kiến trúc tên miền đã chốt: website bán hàng chính đặt tại `tubutree.com` trên VPS Vietnix (`IP_VPS_TUBU`), còn chuyên trang bài viết WordPress cũ được tách riêng sang `blog.tubutree.com` trên máy chủ ZenCloud (`IP_WP_CU`, toàn bộ đường dẫn mua hàng cũ trên `blog.tubutree.com` đều chuyển hướng 301 về `https://tubutree.com`, không có chức năng đặt hàng trên `blog.tubutree.com`). Nếu nộp hồ sơ sau khi đã đổi DNS (`ops/cutover-apex-apply.sh` hoặc `ops/cutover-apex-http01.sh` trên Vietnix và `finalize-blog-cutover.sh` trên ZenCloud), khai thẳng `tubutree.com` và thay 5 link chính sách ở mục 2 thành `https://tubutree.com/chinh-sach/...`; không cần khai `blog.tubutree.com` ở cổng TMĐT vì đó chỉ là trang tin tức nội dung. Nếu nộp trước khi đổi DNS thì chỉ khai `app.tubutree.com` để chuyên viên mở thấy đúng website bán hàng.
 2. Mini App chưa từng gửi duyệt với Zalo. Chỉ khai kèm ứng dụng di động khi Mini App đã được Zalo duyệt và phát hành; chưa thì bỏ trống ô này, không ảnh hưởng hồ sơ website.
 3. Ngành hàng phải khớp ngành nghề đăng ký kinh doanh. Chương trình Đổi rác lấy quà là chương trình tích điểm cho khách, không phải hàng hoá bán ra nên không khai ở ô ngành hàng.
 

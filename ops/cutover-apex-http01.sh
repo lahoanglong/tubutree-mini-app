@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Cutover apex tubutree.com + www.tubutree.com bằng HTTP-01 webroot (KHÔNG cần Cloudflare API token).
-# Dùng ngay sau khi chủ đã đổi bản ghi DNS A của tubutree.com và www.tubutree.com về VPS Vietnix (14.225.207.177).
+# Dùng ngay sau khi chủ đã đổi bản ghi DNS A của tubutree.com và www.tubutree.com về VPS Vietnix (IP_VPS_TUBU).
 #
 #   bash ops/cutover-apex-http01.sh            # = --check: chỉ ĐỌC, kiểm root, Apache, certbot, webroot và DNS công khai
 #   bash ops/cutover-apex-http01.sh --apply    # cài tạm vhost cổng 80 (phase1), kiểm HTTP-01, cấp cert Let's Encrypt, rồi gọi cutover-apex-apply.sh --apply
@@ -20,7 +20,7 @@ BACKUP_DIR="${BACKUP_DIR:-/opt/backups/tubutree-wp-precutover-20261114}"
 CERT_DIR="${CERT_DIR:-/etc/letsencrypt/live/tubutree.com}"
 LE_ACCOUNTS_DIR="${LE_ACCOUNTS_DIR:-/etc/letsencrypt/accounts}"
 WEBROOT="${WEBROOT:-/var/www/certbot}"
-EXPECTED_IP="${EXPECTED_IP:-14.225.207.177}"
+EXPECTED_IP="${EXPECTED_IP:-$(sed -n 's/^TUBU_VPS_IP=//p' "${TUBU_OPS_ENV:-${HOME:-/root}/.config/tubu/ops.env}" 2>/dev/null)}"
 DOMAINS="${DOMAINS:-tubutree.com www.tubutree.com}"
 MIN_CERT_DAYS="${MIN_CERT_DAYS:-14}"
 CERTBOT_EMAIL="${CERTBOT_EMAIL:-}"
@@ -86,6 +86,8 @@ else
   fail "Apache configtest hỏng trước khi chạy: $(printf '%s' "$ct_out" | head -3 | tr '\n' ' ')"
 fi
 
+# Thiếu IP mong đợi thì phải FAIL: tên miền chưa phân giải cũng cho chuỗi rỗng và sẽ "khớp".
+[ -n "$EXPECTED_IP" ] || fail "chưa biết IP VPS: đặt TUBU_VPS_IP trong ~/.config/tubu/ops.env (mẫu: ops/ops.env.example) hoặc EXPECTED_IP"
 for d in $DOMAINS; do
   ips="$(resolve_ipv4 "$d")"
   if [ "$ips" = "$EXPECTED_IP" ]; then

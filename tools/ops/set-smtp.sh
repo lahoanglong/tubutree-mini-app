@@ -12,7 +12,12 @@ set -euo pipefail
 
 ADDR="${1:-tubutree@gmail.com}"
 [[ "$ADDR" =~ ^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$ ]] || { echo "Địa chỉ email không hợp lệ: $ADDR" >&2; exit 1; }
-SSH_CMD="${TUBU_SSH:-ssh -i $HOME/.ssh/chodeli_vietnix_vps -o ConnectTimeout=15 root@14.225.207.177}"
+# IP VPS không nằm trong repo: TUBU_VPS_IP, hoặc ~/.config/tubu/ops.env (mẫu ở ops/ops.env.example).
+VPS_IP="${TUBU_VPS_IP:-$(sed -n 's/^TUBU_VPS_IP=//p' "${TUBU_OPS_ENV:-$HOME/.config/tubu/ops.env}" 2>/dev/null || true)}"
+if [ -z "${TUBU_SSH:-}" ] && [ -z "$VPS_IP" ]; then
+  echo "Chưa biết IP VPS: đặt TUBU_VPS_IP trong ~/.config/tubu/ops.env (mẫu: ops/ops.env.example) hoặc đặt TUBU_SSH." >&2; exit 1
+fi
+SSH_CMD="${TUBU_SSH:-ssh -i $HOME/.ssh/chodeli_vietnix_vps -o ConnectTimeout=15 root@$VPS_IP}"
 DIR="${TUBU_DIR:-/opt/tubutree}"
 
 read -rsp "Mật khẩu ứng dụng Gmail cho $ADDR: " P; echo

@@ -77,7 +77,7 @@ D7 (chấm từ ảnh chụp thật 390px): giao diện "trông hoàn thiện" k
 
 ## 5. Việc chủ dự án phải tự làm (agent không làm thay được)
 
-1. DNS Cloudflare `api.`/`app.tubutree.com` → `14.225.207.177` (DNS-only), certbot.
+1. DNS Cloudflare `api.`/`app.tubutree.com` → `IP_VPS_TUBU` (DNS-only), certbot.
 2. Nơi lưu backup ngoài VPS (R2 hoặc Google Drive) + cài cron backup + diễn tập restore một lần.
 3. Uptime monitor (UptimeRobot/BetterStack) cho `api/health` và `app`.
 4. Cloudinary (hoặc dịch vụ ảnh khác): thiếu thì ảnh người dùng lưu base64 trong DB, ảnh đại diện bị bỏ âm thầm.

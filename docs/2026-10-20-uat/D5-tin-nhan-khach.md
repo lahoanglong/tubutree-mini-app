@@ -38,7 +38,7 @@
 
 Đã chạy:
 - SELECT trên `notification_templates` ở UAT (qua Prisma client, vì máy không có psql): 101 mẫu. ORDER_CONFIRMED/ORDER_SHIPPING là ZNS nhưng chưa có mã mẫu, còn lại là INAPP. Bảng `users` và `notification_logs` trống nên không kiểm được dạng SĐT từ dữ liệu.
-- `npx jest src/modules/integrations/zns/zns.client.spec.ts`: 4/4 đạt. Test khẳng định `phone:'0910087109'` được gửi nguyên.
+- `npx jest src/modules/integrations/zns/zns.client.spec.ts`: 4/4 đạt. Test khẳng định `phone:'0900000109'` được gửi nguyên.
 
 Tài liệu đã đọc:
 - GO-LIVE-KEYS.md (phần ZNS/OA)
@@ -64,7 +64,7 @@ Chưa kiểm chứng với Zalo thật:
 
 | ID | Mức (sau soát) | Soát chéo | Nhóm | Vùng | Vị trí | Mô tả + kịch bản | Đề xuất sửa + test |
 |---|---|---|---|---|---|---|---|
-| D5-01 | P1 | PLAUSIBLE | agent sửa ngay | UAT | `apps/api/src/modules/integrations/zns/zns.client.ts:47`; `apps/api/src/modules/notifications/notifications.service.ts:116-117`; `apps/api/src/common/phone.ts:4-5,22-31`; `apps/api/src/modules/integrations/zns/zns.client.spec.ts:37` | ZNS gửi SĐT dạng `0xxxxxxxxx`, ví dụ của Zalo dùng `84xxxxxxxxx`: mọi tin ZNS có thể lỗi vĩnh viễn. Xem mục chi tiết bên dưới. | Trong `ZnsClient.sendTemplate` đổi số 0+9 chữ số thành 84+9 chữ số trước khi gửi (giữ số gốc cho maskPhone/log). Viết test đỏ trước: `sendTemplate('0910087109', …)` phải gửi `84910087109`; số đã bắt đầu bằng 84 giữ nguyên. Cập nhật ghi chú giả định ở `pilot-order-playbook.md:217`. |
+| D5-01 | P1 | PLAUSIBLE | agent sửa ngay | UAT | `apps/api/src/modules/integrations/zns/zns.client.ts:47`; `apps/api/src/modules/notifications/notifications.service.ts:116-117`; `apps/api/src/common/phone.ts:4-5,22-31`; `apps/api/src/modules/integrations/zns/zns.client.spec.ts:37` | ZNS gửi SĐT dạng `0xxxxxxxxx`, ví dụ của Zalo dùng `84xxxxxxxxx`: mọi tin ZNS có thể lỗi vĩnh viễn. Xem mục chi tiết bên dưới. | Trong `ZnsClient.sendTemplate` đổi số 0+9 chữ số thành 84+9 chữ số trước khi gửi (giữ số gốc cho maskPhone/log). Viết test đỏ trước: `sendTemplate('0900000109', …)` phải gửi `84900000109`; số đã bắt đầu bằng 84 giữ nguyên. Cập nhật ghi chú giả định ở `pilot-order-playbook.md:217`. |
 | D5-02 | P2 | chưa soát | cần chủ quyết | UAT | `apps/api/src/modules/notifications/notifications.service.ts:61-119`; `apps/api/src/modules/vouchers/vouchers.service.ts:196,242,290,332`; `apps/api/src/modules/lifecycle/lifecycle.service.ts:71,174`; `apps/api/src/modules/lifecycle/remarketing.service.ts:43,127`; `apps/api/src/modules/groupbuy/groupbuy.cron.ts:12`; `apps/api/src/modules/notifications/notification-templates-admin.service.ts:150-157` | Không có giờ yên tĩnh và không có trần 2 tin hậu mãi/khách/tháng; cron marketing chạy 01:00–05:00 và mỗi giờ, cả ngày đêm. Theo D2-05, chủ đăng ký ZNS cho REORDER_REMINDER và WINBACK_VOUCHER, admin nhập mã mẫu. Cron nhắc mua lại 04:00 và winback 02:00 (giờ VN) gửi ZNS ban đêm. Một khách có thể nhận CART_ABANDONED mỗi giờ, cộng VOUCHER_EXPIRING (05:00), REORDER, WINBACK trong một tháng, không giới hạn. GROUP_BUY_FAILED (một trong 3 mẫu sắp nộp) do cron 15 phút gửi vào bất kỳ giờ nào nhóm hết hạn, ví dụ 02:15. `notify()` chỉ kiểm dedupe và prefs, không có khung giờ, không đếm. Luật đã chốt "Tin hậu mãi tối đa 2 tin/khách/tháng" (`03-cau-hoi-sang.md:127`) chưa được thực thi ở đâu. | Thêm một lớp trong `dispatchZns` (in-app không đổi): (1) khung giờ VN (ví dụ 08:00–21:00) làm trễ job ZNS (BullMQ delay) thay vì bỏ; (2) danh sách mã hậu mãi đếm theo user theo tháng VN từ `notification_logs` channel=ZNS status in (PENDING,RETRYING,SENT), bỏ ZNS khi đủ 2. Chủ phải chốt khung giờ và mã nào tính là hậu mãi. Test đỏ: notify REORDER_REMINDER lúc 02:00 VN thì job ZNS có delay>0; tin hậu mãi thứ 3 trong tháng thì không có log ZNS, chỉ có INAPP. |
 | D5-03 | P2 | chưa soát | agent sửa ngay | UAT | `apps/api/src/modules/feed/community-feed.service.ts:969-990,1471-1482`; `apps/api/src/modules/feed/community-reward.service.ts:115-121,67`; `apps/api/prisma/seed.ts:829` | Tin câu trả lời hay nhất hứa Điểm Xanh dù không cộng gì (chạm trần ngày, thưởng 0, lỗi grant). Ví dụ: user A có câu trả lời được 4 người hỏi chọn hay nhất trong cùng ngày VN (`community.daily_best_answer_cap` = 3). Lần chọn thứ 4, `rewardWithDailyCap` thấy count >= cap và thoát không cộng (dòng 67), nhưng `selectBestAnswer` vẫn gửi COMMUNITY_BEST_ANSWER "Câu trả lời của bạn được chọn là hay nhất! 🌿 Bạn nhận thêm Điểm Xanh thưởng." A xem ví không thấy điểm và phàn nàn. Tương tự khi `community.best_answer_reward_points` = 0 (`rewardBestAnswer` thoát ở dòng 118) hoặc khi `rewardBestAnswer` ném lỗi (bắt ở dòng 971). `pickWinner` cũng vậy: nếu `rewardEventWinner` lỗi (bắt ở dòng 1474), tin vẫn ghi "Bạn được thưởng X Điểm Xanh". | Cho `rewardWithDailyCap`/`rewardBestAnswer` trả boolean (đã cộng hay chưa). Ở `selectBestAnswer` truyền `{reward_note}` vào mẫu: " Bạn nhận thêm X Điểm Xanh thưởng." khi đã cộng, "" khi chưa (mẫu thành `...hay nhất! 🌿{{reward_note}}`; migration/seed phải cập nhật nội dung vì mẫu này không phải createOnly). `pickWinner`: chỉ dựng phần thưởng khi `rewardEventWinner` không ném lỗi. Test đỏ: cap=3, đã có 3 dòng COMMUNITY_BEST trong ngày, gọi `selectBestAnswer` thì dữ liệu notify không có cụm điểm. |
 | D5-04 | P2 | chưa soát | cần chủ quyết | chung | `docs/GO-LIVE-KEYS.md:81-87`; `docs/launch/pilot-order-playbook.md:187-205`; `apps/api/src/modules/groupbuy/groupbuy.service.ts:223,347`; `apps/api/src/modules/lifecycle/review-invite.service.ts:132-137`; `apps/api/src/modules/notifications/notifications.service.ts:117,165` | Tài liệu ZNS vẫn nêu ORDER_CONFIRMED/ORDER_SHIPPING, không liệt kê tên tham số cho 3 mẫu đã chốt, và GROUP_BUY_SUCCESS chỉ gửi `discount`. Chủ nộp 3 mẫu đã chốt (`03-cau-hoi-sang.md:127`: mời đánh giá, mua chung thành công, mua chung thất bại), nhưng `GO-LIVE-KEYS.md:83-86` và playbook hướng tới đăng ký ORDER_CONFIRMED/ORDER_SHIPPING. Cả hai không nói tên tham số mẫu phải khớp đúng khoá mã gửi (cảnh báo này chỉ có cho `order_code` ở playbook:195). Nếu mẫu "mua chung thành công" dùng `<product_name>`, `<coupon_code>`, `<expiry>` thì mọi lần gửi đều lỗi, vì mã chỉ gửi `{discount: '30.000'}` (`groupbuy.service.ts:223`), không có tên SP, mã coupon (`groupBuyCouponCode`) hay hạn dùng, dù `grantCoupon` có đủ. Tin trong app cũng không nói mã dành cho SP nào. Khoá thật: REVIEW_REQUEST {order_code, product, product_slug}; GROUP_BUY_FAILED {product, product_slug}. | Agent: thêm `product` (tên), `code` (mã coupon), `expires` (formatVnDate) vào dữ liệu GROUP_BUY_SUCCESS, và viết bảng tham số cho 3 mẫu (khoá → ý nghĩa, ví dụ) ở `GO-LIVE-KEYS.md` mục 2 bước D, khớp quyết định. Chủ: chọn mẫu nộp và đăng ký tên tham số đúng như bảng. Test: `grantAllMembers` thì dữ liệu notify có product/code/expires. |
@@ -78,16 +78,16 @@ Chưa kiểm chứng với Zalo thật:
 
 Kịch bản:
 - Admin chuyển REVIEW_REQUEST (hoặc ORDER_CONFIRMED theo `pilot-order-playbook` 1.4) sang "ZNS + trong app" và nhập mã mẫu đã được Zalo duyệt.
-- `User.phone` luôn lưu dạng `0910087109` (`normalizeZaloPhone` đổi 84 thành 0).
-- `notify()` gọi `dispatchZns`, rồi `ZnsClient.sendTemplate` gửi `{phone:'0910087109', template_id, template_data}` không đổi.
-- Nếu Zalo yêu cầu `84910087109` (nhiều khả năng), Zalo trả lỗi số điện thoại (-108).
+- `User.phone` luôn lưu dạng `0900000109` (`normalizeZaloPhone` đổi 84 thành 0).
+- `notify()` gọi `dispatchZns`, rồi `ZnsClient.sendTemplate` gửi `{phone:'0900000109', template_id, template_data}` không đổi.
+- Nếu Zalo yêu cầu `84900000109` (nhiều khả năng), Zalo trả lỗi số điện thoại (-108).
 - Mã lỗi này không nằm trong `RETRYABLE_ZNS_CODES` (`zns-result.ts:20`), nên log chuyển FAILED ngay và khách không bao giờ nhận tin Zalo.
 - Bản trong app vẫn được lưu (`notifications.service.ts:96-101`), nên giao dịch chính không bị ảnh hưởng.
 
 Bằng chứng:
 - `zns.client.ts:47` gửi `{ phone, template_id: templateId, template_data: templateData, ...}` không chuyển đổi.
 - `phone.ts:4`: "SĐT Việt Nam về dạng nội địa 0xxxxxxxxx (cùng dạng User.phone luôn lưu)".
-- `zns.client.spec.ts:37` khẳng định `phone: '0910087109'` (chạy `npx jest zns.client.spec.ts`: 4/4 đạt).
+- `zns.client.spec.ts:37` khẳng định `phone: '0900000109'` (chạy `npx jest zns.client.spec.ts`: 4/4 đạt).
 - `pilot-order-playbook.md:217` đã ghi "Giả định cần xác nhận: Tubu gửi nguyên 0xxxxxxxxx… Chưa ai xác nhận Zalo chấp nhận dạng đầu 0".
 - Ví dụ công khai (drupal.org/project/zalo_zns) dùng 84937662221.
 - Chưa kiểm chứng với Zalo thật.
@@ -95,7 +95,7 @@ Bằng chứng:
 Lý do soát chéo (PLAUSIBLE, giữ P1):
 - Xác nhận trong mã: `zns.client.ts:47` gửi `phone` đúng như nhận.
 - Cả hai nơi gọi, `notifications.service.ts:144` (gửi trực tiếp) và `:188` (job hàng đợi), truyền `User.phone`, lưu dạng 0xxxxxxxxx (`phone.ts:28` đổi 84 thành 0).
-- `zns.client.spec.ts:37` khoá dạng 0910087109.
+- `zns.client.spec.ts:37` khoá dạng 0900000109.
 - Grep mọi nơi gọi `sendTemplate` không thấy lớp chuyển đổi nào sang 84.
 - `seed.ts:733-734` đã đặt ORDER_CONFIRMED/ORDER_SHIPPING là kênh ZNS, nên lỗi phát sinh ngay khi chủ nhập `zaloTemplateId`.
 - Chưa có bản sửa: commit mới nhất chạm file, a49c3042, chỉ đổi timeout và `tracking_id`.

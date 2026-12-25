@@ -26,7 +26,7 @@
 
 | Lớp | Hiện trạng | Bằng chứng |
 |---|---|---|
-| Máy | VPS Vietnix `14.225.207.177`, **dùng chung** ChoDeli + WordPress/MariaDB; 7,8 GB RAM. vCPU, dung lượng đĩa, snapshot: **chưa kiểm** (repo không ghi) | `docker-compose.vietnix.yml:2-13` |
+| Máy | VPS Vietnix `IP_VPS_TUBU`, **dùng chung** ChoDeli + WordPress/MariaDB; 7,8 GB RAM. vCPU, dung lượng đĩa, snapshot: **chưa kiểm** (repo không ghi) | `docker-compose.vietnix.yml:2-13` |
 | Proxy/TLS | aaPanel Apache (không phải Caddy) → `127.0.0.1:14001` (api), `:14000` (web). Chứng chỉ Let's Encrypt cấp tay bằng certbot webroot cho đúng `api.` + `app.`; renew phải tự thêm cron. Caddyfile chỉ dùng cho `docker-compose.prod.yml`, **không chạy ở Vietnix** | `ops/vietnix-vhost-*.phase2`, `ops/README-vietnix-deploy.md` |
 | Container | `postgres:16-alpine` (mem 512m), `redis:7-alpine` (192m, AOF, `noeviction`, 150mb), `api` (768m, pool Prisma 20, `pool_timeout=30`, `stop_grace_period 30s`), `web` Next standalone (512m). Tổng ~1,98 GB. Log json-file 5×10 MB. Postgres/Redis không publish cổng, api/web chỉ bind loopback. Chạy bằng root, không đặt `cpus` | `docker-compose.vietnix.yml:28,46,51,70,79,108,83,122` |
 | Tiến trình API | MỘT process Node gánh HTTP + ~50 job `@Cron` + worker BullMQ. Lease `cron_leases` bảo đảm chỉ một instance chạy cron (nhân bản ngang vẫn chưa an toàn: cache và throttler nằm RAM, A3-011) | `common/cron-leader/cron-leader.service.ts`, `bootstrap.ts:35-37` |
@@ -76,7 +76,7 @@ Quy ước: **Mức** theo brief. "Chủ DA" = chủ dự án. Chỗ ghi "chưa 
 
 | Mục 99 | Hiện nay | Kết luận |
 |---|---|---|
-| DNS Cloudflare `api.`/`app.` → `14.225.207.177`, DNS-only (mục 1) | Không có bằng chứng đã làm; DNS ngoài tầm với (chưa kiểm). `ops/README-vietnix-deploy.md` vẫn ghi `api` trỏ IP GCP chết | **Còn đúng.** Thêm chi tiết ở D6-04 |
+| DNS Cloudflare `api.`/`app.` → `IP_VPS_TUBU`, DNS-only (mục 1) | Không có bằng chứng đã làm; DNS ngoài tầm với (chưa kiểm). `ops/README-vietnix-deploy.md` vẫn ghi `api` trỏ IP GCP chết | **Còn đúng.** Thêm chi tiết ở D6-04 |
 | Quét QR UAT trên Zalo thật | Không có kết quả UAT nào trong repo sau 99 | **Còn đúng** (chủ DA) |
 | Nhập FAQ/Academy | Nội dung, không phải hạ tầng; không đổi | **Còn đúng** (chủ DA) |
 | Giả định "VPS chỉ là bản thử, chưa khách thật" | Không có bằng chứng ngược; runbook 1.0 xác nhận lại 2026-10-15 | **Còn đúng**; hết hiệu lực khi có khách thật dùng bản thử |
@@ -138,7 +138,7 @@ Thứ tự đề xuất theo giá trị/công sức:
 
 | # | Việc | Bắt buộc? | Ghi chú |
 |---|---|---|---|
-| 1 | Trỏ DNS Cloudflare `api.`/`app.` → `14.225.207.177`, DNS-only; certbot; kiểm `remoteip_module` rồi mới bật ☁ cam | P0 (đã biết ở 99) | Theo `ops/README-vietnix-deploy.md`; thêm cron renew certbot |
+| 1 | Trỏ DNS Cloudflare `api.`/`app.` → `IP_VPS_TUBU`, DNS-only; certbot; kiểm `remoteip_module` rồi mới bật ☁ cam | P0 (đã biết ở 99) | Theo `ops/README-vietnix-deploy.md`; thêm cron renew certbot |
 | 2 | Tạo nơi lưu backup ngoài máy + `rclone config` + healthchecks.io; cài cron; **diễn tập restore trên VPS và ghi thời gian** | P0 | D6-01 |
 | 3 | Quyết định subdomain gian hàng (A hay B) và, nếu A, làm DNS `*`, Cloudflare Universal SSL, chứng chỉ Origin, vhost wildcard | P0 | D6-02 |
 | 4 | Tạo uptime monitor (UptimeRobot/BetterStack) cho `api/health`, `app`, hạn TLS; kênh nhận cảnh báo | P1 | D6-03 |

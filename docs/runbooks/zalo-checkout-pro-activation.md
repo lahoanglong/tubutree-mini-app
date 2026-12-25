@@ -9,7 +9,8 @@ Mini App Portal → chọn Mini App Tubu Tree (ID `2070857098114207963`) → **T
 ## 2. Đặt biến trên VPS
 
 ```bash
-ssh -i ~/.ssh/chodeli_vietnix_vps root@14.225.207.177
+source ~/.config/tubu/ops.env   # có TUBU_VPS_IP
+ssh -i ~/.ssh/chodeli_vietnix_vps root@$TUBU_VPS_IP
 cd /opt/tubutree
 grep -q '^ZALO_CHECKOUT_PRIVATE_KEY=' .env && echo "đã có dòng, sửa tay" || echo 'ZALO_CHECKOUT_PRIVATE_KEY=<dán Private Key, không dấu nháy>' >> .env
 grep '^ZALO_MINIAPP_ID=' .env          # phải là 2070857098114207963

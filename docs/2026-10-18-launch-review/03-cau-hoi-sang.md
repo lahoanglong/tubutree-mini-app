@@ -181,11 +181,11 @@ Chỗ nào khác đề xuất ban đầu thì có ghi "(đổi)".
 - VPS có bao nhiêu vCPU? Máy nhiều lõi nên đặt `API_CPUS=2`.
 - Có nhóm Zalo/fanpage/TikTok để dẫn khách vào cộng đồng không?
 - AI tư vấn đã có khoá nhà cung cấp chưa? Có thì bật sau khi thử 20 câu hỏi thật.
-- Kho gomdon "Fuwa3e Tubu HCM", Golf Park 1 đường số 2, P. Long Bình, TP Thủ Đức: địa chỉ giữ nguyên; SĐT kho đã chốt là 0899149229 (không còn 0965573541).
+- Kho gomdon "Fuwa3e Tubu HCM", Golf Park 1 đường số 2, P. Long Bình, TP Thủ Đức: địa chỉ giữ nguyên; SĐT kho đã chốt là 0899149229 (không còn 096*****41).
 
 ## Việc chủ dự án phải tự làm (agent không làm thay được)
 
-1. DNS Cloudflare `api.`/`app.tubutree.com` → `14.225.207.177` (DNS-only), rồi chạy certbot.
+1. DNS Cloudflare `api.`/`app.tubutree.com` → `IP_VPS_TUBU` (DNS-only), rồi chạy certbot.
 2. Backup ngoài VPS đã chốt lưu trên Google Drive: tạo remote `gdrive` (scope `drive.file`, xác thực bằng `rclone authorize` trên laptop), cài cron 6 giờ/lần với `RCLONE_REMOTE=gdrive:tubutree-backups`, diễn tập khôi phục một lần. Từng bước: `docs/launch/deploy-rollback-runbook.md` mục 1.6.2 và `tools/backup/README.md`.
 3. Uptime monitor cho `api/health` và `app`.
 4. Mở Cloudinary, đặt `VITE_CLOUDINARY_*`. Chưa có thì khách không đổi được ảnh đại diện; màn hình đã ghi rõ lý do.

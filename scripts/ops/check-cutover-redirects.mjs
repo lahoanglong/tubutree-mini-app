@@ -2,10 +2,10 @@
 // Kiểm bảng chuyển hướng WordPress -> web mới (apps/web/src/lib/legacy-wp-redirects.ts) trên một host thật, TRƯỚC khi đổi DNS.
 // Chỉ ĐỌC: gửi HEAD (hoặc GET) tới URL công khai, không ghi gì. Node >= 22.18 (nạp thẳng tệp .ts của bảng chuyển hướng).
 //
-//   # Thử máy chủ Vietnix khi tubutree.com còn ở ZenCloud (giống curl --resolve tubutree.com:443:14.225.207.177):
-//   node scripts/ops/check-cutover-redirects.mjs --base https://tubutree.com --resolve-ip 14.225.207.177
+//   # Thử máy chủ Vietnix khi tubutree.com còn ở ZenCloud (giống curl --resolve tubutree.com:443:IP_VPS_TUBU):
+//   node scripts/ops/check-cutover-redirects.mjs --base https://tubutree.com --resolve-ip IP_VPS_TUBU
 //   # Cả sitemap WordPress đã lưu về (mỗi file một --sitemap) và mẫu blog đi qua reverse proxy:
-//   node scripts/ops/check-cutover-redirects.mjs --base https://tubutree.com --resolve-ip 14.225.207.177 \
+//   node scripts/ops/check-cutover-redirects.mjs --base https://tubutree.com --resolve-ip IP_VPS_TUBU \
 //        --sitemap product-sitemap.xml --sitemap page-sitemap.xml --blog proxy
 //   # Thử thẳng cổng Next trên VPS (127.0.0.1:14000, chưa qua Apache) bằng Host của tên miền thật:
 //   node scripts/ops/check-cutover-redirects.mjs --base http://127.0.0.1:14000 --host-header tubutree.com --urls scripts/ops/data/wp-live-urls-20261114.txt
@@ -191,7 +191,7 @@ Kiểm bảng chuyển hướng WordPress -> web mới trên một host. Chỉ �
 
 Tuỳ chọn:
   --base URL          gốc cần kiểm, vd https://tubutree.com (mặc định https://app.tubutree.com)
-  --resolve-ip IP     kết nối tới IP này nhưng giữ Host/SNI của --base (như curl --resolve); vd 14.225.207.177
+  --resolve-ip IP     kết nối tới IP này nhưng giữ Host/SNI của --base (như curl --resolve); vd IP_VPS_TUBU
   --host-header HOST  gửi header Host này thay cho host của --base (như curl -H "Host: ..."); dùng khi --base là http://127.0.0.1:14000
   --sitemap FILE      sitemap WordPress đã lưu về, lặp lại được; mỗi <loc> là một URL cần kiểm
   --urls FILE         mỗi dòng một URL tuyệt đối hoặc đường dẫn bắt đầu bằng /
