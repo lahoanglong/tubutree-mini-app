@@ -10,7 +10,7 @@ import { OTP_ONLY_ROLE_MESSAGE, isOtpOnlyAccount } from '../../common/real-user'
 import { reviewAdminImageRefFromVersion, reviewImageRefFromVersion } from '../reviews/reviews.service';
 import { reviewMediaKey } from '../reviews/review-green-corner';
 import { isUploadedMediaUrl } from '../../common/uploaded-image';
-import type { OrderStatus } from '@tubutree/shared-types';
+import type { OrderStatus, StaffCancelReasonCode } from '@tubutree/shared-types';
 import { PrismaService } from '../../prisma/prisma.service';
 import { VARIATION_ORDER_BY } from '../catalog/variation-order';
 import { SystemConfigService } from '../system-config/system-config.service';
@@ -1614,16 +1614,17 @@ export class AdminService {
    * OrderReversalService chỉ đổi paymentStatus qua guard PAID→REFUNDED, không bao giờ ghi đè
    * REFUNDED trở lại PAID.
    */
-  async updateOrderStatus(actor: OrderActor & { id: string }, id: string, status: OrderStatus, note?: string) {
-    return (await this.changeOrderStatus(actor, id, status, note)).order;
+  async updateOrderStatus(actor: OrderActor & { id: string }, id: string, status: OrderStatus, note?: string, cancelReasonCode?: StaffCancelReasonCode) {
+    return (await this.changeOrderStatus(actor, id, status, note, cancelReasonCode)).order;
   }
 
   /**
    * Như updateOrderStatus, kèm `changed`: true chỉ khi câu đổi trạng thái có điều kiện của CHÍNH lần gọi này đổi dòng đơn. Đơn đã ở đích từ
    * trước, hay một admin khác vừa đổi trước (lần gọi này thua cuộc đua, setStatus bỏ qua êm, không hoàn tiền/tồn hay báo khách lần hai), thì
    * vẫn trả đơn như lần bấm lặp nhưng `changed` là false: người gọi hàng loạt ghi đơn đó là bỏ qua, không phải đã đổi.
+   * `cancelReasonCode` bắt buộc ở DTO của hai cổng nhân viên, không bắt buộc ở đây: hợp đồng lệnh từ MSS chưa có trường này.
    */
-  async changeOrderStatus(actor: OrderActor & { id: string }, id: string, status: OrderStatus, note?: string) {
+  async changeOrderStatus(actor: OrderActor & { id: string }, id: string, status: OrderStatus, note?: string, cancelReasonCode?: StaffCancelReasonCode) {
     const adminId = actor.id;
     const before = await this.prisma.order.findFirst({ where: { OR: [{ id }, { code: id }] } });
     if (!before) throw new NotFoundException('Không tìm thấy đơn hàng.');
@@ -1637,6 +1638,7 @@ export class AdminService {
       updated = await this.orderStatus.setStatus(before.id, status, {
         note: note ? `${ADMIN_ORDER_NOTE_PREFIX}${note}` : undefined,
         customerReason: note,
+        cancelReasonCode,
         actorType: 'ADMIN',
         actorId: adminId,
         outcome,

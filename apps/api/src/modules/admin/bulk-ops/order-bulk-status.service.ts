@@ -1,5 +1,5 @@
 import { BadRequestException, HttpException, Injectable, Logger } from '@nestjs/common';
-import type { JwtPayload } from '@tubutree/shared-types';
+import type { JwtPayload, StaffCancelReasonCode } from '@tubutree/shared-types';
 import { describeError } from '../../../config/go-live/secrets';
 import { orderStatusLabelVi } from '../../orders/order-transition';
 import { PrismaService } from '../../../prisma/prisma.service';
@@ -21,6 +21,7 @@ export interface BulkStatusInput {
   targetStatus: BulkStatusTarget;
   dryRun?: boolean;
   note?: string;
+  cancelReasonCode?: StaffCancelReasonCode;
 }
 
 export interface BulkStatusResponse {
@@ -134,7 +135,7 @@ export class OrderBulkStatusService {
           }
           // changeOrderStatus còn đọc lại và kiểm lại luật (đơn đã đẩy sang Đang giao thì không huỷ được). Hai lượt cùng qua bước so ở
           // trên vẫn chỉ một lượt đổi được dòng đơn: lượt thua nhận changed = false (không hoàn tiền/tồn, không báo khách lần hai).
-          const { changed } = await this.admin.changeOrderStatus({ ...actor, id: actor.sub }, byKey.get(r.id)!.id, to, note);
+          const { changed } = await this.admin.changeOrderStatus({ ...actor, id: actor.sub }, byKey.get(r.id)!.id, to, note, input.cancelReasonCode);
           if (!changed) skip(`Đơn ${r.code} vừa được thao tác khác đổi sang «${orderStatusLabelVi(to)}», lượt này không đổi.`);
         } catch (err) {
           Object.assign(r, { ok: false, outcome: 'FAILED' as const, reason: errorText(err) });
@@ -162,6 +163,7 @@ export class OrderBulkStatusService {
           payload: {
             targetStatus: to,
             note: note ?? null,
+            ...(to === 'CANCELLED' ? { cancelReasonCode: input.cancelReasonCode ?? null } : {}),
             actorRole: actor.role,
             staffPermissions: actor.role === 'STAFF' ? [...(actor.staffPermissions ?? [])] : [],
             requested: ids,

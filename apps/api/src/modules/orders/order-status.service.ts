@@ -7,7 +7,8 @@ import { formatPoints } from '../../common/format-points';
 import type { Order, Prisma } from '@prisma/client';
 import { InjectQueue } from '@nestjs/bullmq';
 import type { Queue } from 'bullmq';
-import type { OrderStatus } from '@tubutree/shared-types';
+import type { OrderStatus, StaffCancelReasonCode, SystemCancelReasonCode } from '@tubutree/shared-types';
+import { recordedCancelReason } from './cancel-reasons';
 import { QUEUE_GOMDON_PUSH } from '../../jobs/queues';
 import { enqueueGomdonCancel, enqueueGomdonPush } from '../integrations/gomdon/gomdon-queue';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -262,6 +263,8 @@ export class OrderStatusService {
       outcome?: SetStatusOutcome;
       /** Lý do người vận hành nhập khi huỷ/trả — khách đọc nguyên văn trong tin báo (ghi chú nội bộ ở `note`). */
       customerReason?: string;
+      /** Mã lý do huỷ cho báo cáo (nội bộ, không gửi khách); chỉ có tác dụng khi chuyển sang CANCELLED. */
+      cancelReasonCode?: StaffCancelReasonCode | SystemCancelReasonCode;
     } = {},
   ) {
     if (opts.outcome) opts.outcome.changed = false;
@@ -392,6 +395,7 @@ export class OrderStatusService {
           actorType: opts.actorType ?? 'SYSTEM',
           actorId: opts.actorId ?? null,
           note: opts.note ?? null,
+          ...(targetStatus === 'CANCELLED' ? { reasonCode: recordedCancelReason(opts) } : {}),
         },
       });
       await this.mssOrderEvents?.onStatusChanged(tx, order.id, targetStatus, { from: order.status, actorType: opts.actorType, paidBefore: order.paymentStatus === 'PAID' });

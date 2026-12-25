@@ -222,6 +222,9 @@ export const IMAGE_COMPATIBLE_MIGRATIONS: readonly string[] = [
   '20261223200000_article_ideas',
   // Chỉ thêm hai chỉ mục trên hai bảng nhỏ article_comments, partner_order_pushes, lock_timeout 5s; image cũ đọc và ghi như trước.
   '20261224160000_inbox_queue_indexes',
+  // Một cột NULL mới order_status_history."reasonCode" (không viết lại bảng) và chỉ mục (toStatus, createdAt), lock_timeout 5s; image cũ không đọc, không ghi cột.
+  // Dựng chỉ mục chặn ghi lịch sử đơn trong lúc chạy (bảng nhỏ).
+  '20261225090000_order_cancel_reason_code',
 ];
 
 /**

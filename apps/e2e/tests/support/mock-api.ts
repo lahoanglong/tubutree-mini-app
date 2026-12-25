@@ -576,6 +576,7 @@ export const test = base.extend<{ api: MockApi; visualCapture: void }>({
         worstDrop: null,
         articles: [],
         zeroResults: [],
+        cancelReasons: [],
       });
       // Trang Hiệu quả khuyến mãi (admin): mặc định chưa có sự kiện quay quà nào.
       api.fallback('GET', '/admin/analytics/promo-roi', {

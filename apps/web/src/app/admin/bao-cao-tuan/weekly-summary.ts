@@ -2,6 +2,7 @@ import type { WeeklyGrowthDrop, WeeklyGrowthDTO, WeeklyGrowthMetric, WeeklyGrowt
 import { formatCount, formatPct } from '@/components/admin/launch-watch-format';
 import { PURCHASE_STEP_LABELS } from '@/components/admin/purchase-funnel-block';
 import { sourceLabel } from '@/components/admin/purchase-funnel-source-block';
+import { cancelReasonLabel } from '@/lib/cancel-reason-labels';
 
 export const METRIC_LABELS: Record<WeeklyGrowthMetricKey, string> = {
   sessions: 'Phiên',
@@ -54,6 +55,7 @@ export function weeklySummary(d: WeeklyGrowthDTO): string {
     ['Nguồn', sources],
     ['Bài được bấm sản phẩm nhiều', d.articles.map((a) => `${a.title} (${formatCount(a.productTaps)} lượt, ${formatCount(a.orders)} đơn)`)],
     ['Tìm không ra', d.zeroResults.filter((z) => z.people >= 2).map((z) => `${z.term} (${formatCount(z.count)})`)],
+    ['Đơn huỷ', (d.cancelReasons ?? []).map((r) => `${cancelReasonLabel(r.key)} (${formatCount(r.orders)})`)],
   ];
   const filled = lists.filter(([, items]) => items.length > 0);
   if (filled.length > 0) lines.push('', ...filled.map(([label, items]) => `${label}: ${items.join(', ')}`));

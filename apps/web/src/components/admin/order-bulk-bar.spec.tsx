@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useState } from 'react';
-import { byText, click, flush, mockFetch, render, typeInto, type Rendered } from '@/test-utils/dom';
+import { byText, click, flush, mockFetch, render, selectValue, typeInto, type Rendered } from '@/test-utils/dom';
 import type { BulkStatusResponse, BulkStatusTarget } from '@/lib/admin-bulk-ops-client';
 import { OrderBulkBar, OrderSelectBox, useOrderBulkSelection, type BulkPick } from './order-bulk-bar';
 
@@ -167,10 +167,14 @@ describe('OrderBulkBar', () => {
     const confirm = dialog()!.querySelector<HTMLButtonElement>('[data-bulk-confirm]')!;
     expect(confirm.textContent).toBe('Huỷ 1 đơn');
     expect(confirm.className).toContain('bg-danger-fg');
+    expect(confirm.disabled).toBe(true);
+    selectValue(dialog()!.querySelector('select'), 'CUSTOMER_ASKED');
+    await flush();
+    expect(confirm.disabled).toBe(false);
     typeInto(dialog()!.querySelector('textarea'), '  Khách đổi ý  ');
     click(confirm);
     await flush();
-    expect(posts()[1]).toEqual({ orderIds: ['id-1'], targetStatus: 'CANCELLED', dryRun: false, note: 'Khách đổi ý' });
+    expect(posts()[1]).toEqual({ orderIds: ['id-1'], targetStatus: 'CANCELLED', dryRun: false, note: 'Khách đổi ý', cancelReasonCode: 'CUSTOMER_ASKED' });
   });
 
   it('đơn đã ở đích là bỏ qua (chữ xám, không tính vào đơn bị giữ); lượt thật có đơn người khác vừa đổi trước thì báo bỏ qua, không báo đã đổi', async () => {

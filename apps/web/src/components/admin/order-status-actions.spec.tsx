@@ -3,7 +3,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { act } from 'react';
 import { OrderStatusActions, orderStatusActions } from './order-status-actions';
 import { QueryClient, useQuery } from '@tanstack/react-query';
-import { answerConfirm, byText, click, confirmDialog, flush, mockFetch, render, typeInto, type Rendered } from '@/test-utils/dom';
+import { answerConfirm, byText, click, confirmDialog, flush, mockFetch, render, selectValue, typeInto, type Rendered } from '@/test-utils/dom';
 import { getOpsInbox, OPS_INBOX_QUERY_KEY, type AdminOrder } from '@/lib/admin-client';
 
 let mounted: Rendered[] = [];
@@ -232,10 +232,17 @@ describe('OrderStatusActions (chi tiết đơn admin)', () => {
 
     click(byText(container, 'button', 'Huỷ đơn'));
     await flush();
+    const select = confirmDialog()!.querySelector('select');
+    expect(document.activeElement).toBe(select);
+    answerConfirm(true);
+    await flush();
+    expect(api.calls).toHaveLength(0);
+    selectValue(select, 'UNREACHABLE');
+    await flush();
     answerConfirm(true);
     await flush();
     expect(api.calls[0]!.url).toContain('/admin/orders/o1/status');
-    expect(JSON.parse(String(api.calls[0]!.init?.body))).toEqual({ status: 'CANCELLED' });
+    expect(JSON.parse(String(api.calls[0]!.init?.body))).toEqual({ status: 'CANCELLED', cancelReasonCode: 'UNREACHABLE' });
     expect(native).not.toHaveBeenCalled();
   });
 
@@ -372,18 +379,20 @@ describe('OrderStatusActions (chi tiết đơn admin)', () => {
     expect(JSON.parse(String(api.calls[0]!.init?.body))).toEqual({});
   });
 
-  it('R3-MONEY-7: "Huỷ đơn" có ô lý do (khách đọc trong thông báo); nhập thì PUT kèm note', async () => {
+  it('R3-MONEY-7: "Huỷ đơn" có ô nhắn khách (khách đọc trong thông báo); nhập thì PUT kèm note và mã lý do', async () => {
     const api = mockFetch({ '/status': { body: { id: 'o1', status: 'CANCELLED' } } });
     vi.stubGlobal('fetch', vi.fn(api.fn));
     const { container } = mount(<OrderStatusActions order={order({ canConfirmPayment: false })} />);
     click(byText(container, 'button', 'Huỷ đơn'));
     await flush();
     const d = confirmDialog()!;
-    expect(d.textContent).toContain('khách sẽ đọc trong thông báo huỷ đơn');
+    expect(d.textContent).toContain('Chỉ nội bộ, khách không thấy');
+    expect(d.textContent).toContain('Lý do báo khách (không bắt buộc)');
+    selectValue(d.querySelector('select'), 'OUT_OF_STOCK');
     typeInto(d.querySelector('textarea') as HTMLTextAreaElement, '  Hết hàng nhà cung cấp ');
     answerConfirm(true);
     await flush();
-    expect(JSON.parse(String(api.calls[0]!.init?.body))).toEqual({ status: 'CANCELLED', note: 'Hết hàng nhà cung cấp' });
+    expect(JSON.parse(String(api.calls[0]!.init?.body))).toEqual({ status: 'CANCELLED', note: 'Hết hàng nhà cung cấp', cancelReasonCode: 'OUT_OF_STOCK' });
   });
 
   it('nhân viên (canConfirmPayment=false ở cấp trang) không thấy nút ghi nhận tiền về muộn', () => {

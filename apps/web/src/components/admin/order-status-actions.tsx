@@ -11,6 +11,7 @@ import {
   type AdminOrder,
   invalidateInbox,
 } from '@/lib/admin-client';
+import { STAFF_CANCEL_REASON_SELECT } from '@/lib/cancel-reason-labels';
 import { formatVnd } from '@/lib/shop-client';
 import { actionErrorText } from '@/lib/admin-error-text';
 import { settleWithin } from '@/lib/settle-within';
@@ -127,9 +128,10 @@ function confirmQuestion(order: AdminOrder, status: string): ConfirmOptions {
     confirmLabel: 'Huỷ đơn',
     cancelLabel: 'Giữ đơn',
     tone: 'danger',
+    select: { ...STAFF_CANCEL_REASON_SELECT, required: true },
     input: {
-      label: 'Lý do huỷ (tuỳ chọn) — khách sẽ đọc trong thông báo huỷ đơn',
-      placeholder: 'Vd: Hết hàng nhà cung cấp',
+      label: 'Lý do báo khách (không bắt buộc)',
+      placeholder: 'Khách đọc nguyên văn trong tin báo huỷ',
       maxLength: 300,
     },
   };
@@ -161,7 +163,7 @@ export function OrderStatusActions({
   const [payMsg, setPayMsg] = useState<{ ok: boolean; text: string } | null>(null);
   // Chặn bấm lặp trước khi React kịp render nút disabled.
   const payInFlight = useRef(false);
-  const { confirm, ask, dialog } = useConfirm();
+  const { confirm, askWithChoice, dialog } = useConfirm();
 
   // Trả Promise để lệnh ghi giữ khoá tới khi đơn mới về (tối đa 4 giây): nhả sớm thì nút của trạng thái cũ còn bấm được và ra lỗi "đơn đã đổi".
   const refresh = () =>
@@ -177,7 +179,8 @@ export function OrderStatusActions({
   // Một lệnh đổi trạng thái mỗi lúc (khoá ref đồng bộ). Đơn vừa đổi ở nơi khác (400/404/409) thì tải lại và CHỜ nó về trước khi nhả khoá để nút khớp trạng thái thật;
   // lỗi khác nhả khoá ngay (trên production MutationCache vẫn làm cũ khoá admin-* ở nền sau mỗi lệnh).
   const statusMut = useLockedMutation({
-    mutationFn: ({ status, note }: { status: string; note?: string }) => updateOrderStatus(order.id || order.code, status, note),
+    mutationFn: ({ status, note, cancelReasonCode }: { status: string; note?: string; cancelReasonCode?: string }) =>
+      updateOrderStatus(order.id || order.code, status, note, cancelReasonCode),
     onMutate: () => setStatusError(null),
     onSuccess: () => settleWithin(refresh()),
     onError: (e) => {
@@ -270,10 +273,10 @@ export function OrderStatusActions({
       return;
     }
     const question = confirmQuestion(order, a.status);
-    if (question.input) {
-      const reason = await ask(question);
-      if (reason === null) return;
-      statusMut.mutate({ status: a.status, ...(reason ? { note: reason } : {}) });
+    if (question.select) {
+      const answer = await askWithChoice(question);
+      if (!answer) return;
+      statusMut.mutate({ status: a.status, cancelReasonCode: answer.choice, ...(answer.text ? { note: answer.text } : {}) });
       return;
     }
     if (await confirm(question)) statusMut.mutate({ status: a.status });

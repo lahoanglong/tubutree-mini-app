@@ -3252,9 +3252,12 @@ model OrderStatusHistory {
   actorType  String
   actorId    String?
   note       String?
+  /// Mã lý do của dòng huỷ đơn (orders/cancel-reasons.ts); null ở dòng khác, đơn cũ và lần huỷ không rõ lý do.
+  reasonCode String?
   createdAt  DateTime @default(now())
 
   @@index([orderId, createdAt])
+  @@index([toStatus, createdAt])
   @@map("order_status_history")
 }
 
