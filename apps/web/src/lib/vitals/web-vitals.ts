@@ -16,6 +16,8 @@ export interface VitalMetric {
   name: string;
   value: number;
   navigationType?: string;
+  /** Chỉ `NAV`: trang mới có hiện ra không. */
+  done?: boolean;
 }
 type OnMetric = (cb: (m: VitalMetric) => void, opts?: { reportAllChanges?: boolean }) => void;
 export interface WebVitalsLib {
@@ -43,7 +45,17 @@ export function vitalEvent(m: VitalMetric, ctx: { route: string; vp: string; et:
     eventName: 'web_vital' as const,
     occurredAt: at,
     platform: 'web' as const,
-    props: { name, value, rating: vitalRating(name, value), route: ctx.route, vp: ctx.vp, et: ctx.et, auth: ctx.auth, ...nav },
+    props: {
+      name,
+      value,
+      rating: m.done === false ? ('poor' as const) : vitalRating(name, value),
+      route: ctx.route,
+      vp: ctx.vp,
+      et: ctx.et,
+      auth: ctx.auth,
+      ...nav,
+      ...(m.done === undefined ? {} : { done: m.done }),
+    },
   };
 }
 
@@ -95,8 +107,7 @@ export function startWebVitals(
   };
   // Cũng trước trình nghe bên dưới: rời trang lúc đang chờ thì lượt đó được chốt là không xong rồi mới gửi.
   stopNav = watchNavWait((path, ms, done) => {
-    const e = vitalEvent({ name: 'NAV', value: ms }, { ...ctx, route: routeTemplate(path), auth: hasSessionMarker() }, newId(), new Date().toISOString());
-    navs.push({ ...e, props: { ...e.props, done, ...(done ? {} : { rating: 'poor' as const }) } });
+    navs.push(vitalEvent({ name: 'NAV', value: ms, done }, { ...ctx, route: routeTemplate(path), auth: hasSessionMarker() }, newId(), new Date().toISOString()));
     if (navs.length >= NAV_BATCH) sendNavs();
   });
   let sent = false;
