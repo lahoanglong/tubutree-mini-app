@@ -416,6 +416,9 @@ describe('SystemConfigService.set — biên cho khoá tiền/điểm/thanh toán
     ['catalog.launch_date', '2026-11-01', ['2026-02-30', '2026-13-01', '01/11/2026', '2026-11-01T00:00:00Z', 'mai', 20261101, true]],
     ['catalog.launch_date', '', ['2026-11-1']],
     ['catalog.launch_date', null, ['2026-11-1']],
+    // Mốc mở lại webhook Pancake: thiếu múi giờ là lệch 7 tiếng, ngày không có thật bị JS tự đẩy sang tháng sau.
+    ['pancake.webhook_reopened_at', '2026-12-25T16:30:00+07:00', ['2026-12-25', '2026-12-25T16:30:00', '2026-02-30T10:00:00Z', '25/12/2026 16:30', 'mai', 1798191000000, true, {}]],
+    ['pancake.webhook_reopened_at', '', [null]],
     // Ngưỡng nhãn "Được yêu thích": số âm, số quá trần hay số lẻ ở khoá đếm làm nhãn hiện cho mọi thẻ hoặc không thẻ nào.
     ['catalog.loved_min_rating', 4.8, [-0.1, 5.1, 99, '4.8']],
     ['catalog.loved_min_reviews', 20, [-1, 1.5, 100_001, '20']],

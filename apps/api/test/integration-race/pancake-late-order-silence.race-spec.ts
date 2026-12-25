@@ -7,9 +7,11 @@ import { NotificationsService } from '../../src/modules/notifications/notificati
 import { OrderStatusService } from '../../src/modules/orders/order-status.service';
 import { OrderReversalService } from '../../src/modules/orders/order-reversal.service';
 import { AnalyticsEventsService } from '../../src/modules/analytics/analytics-events.service';
+import { SystemConfigService } from '../../src/modules/system-config/system-config.service';
 import { createOrder, createUser, randCode, uniquePhone, warmPool } from './helpers';
 
 const DAY = 86_400_000;
+const REOPENED_KEY = 'pancake.webhook_reopened_at';
 
 /**
  * Đơn đặt hơn 7 ngày trước mà nay Pancake mới báo trạng thái: đơn vẫn đổi trạng thái và làm đủ việc sau giao, nhưng khách không nhận tin
@@ -20,6 +22,7 @@ describe('Webhook Pancake của đơn cũ không gửi tin khách (real Postgres
   let processor: PancakeProcessor;
   let orderStatus: OrderStatusService;
   let variationId: string;
+  let config: SystemConfigService;
   const grantReferralReward = jest.fn();
   const creditOrderPoints = jest.fn();
 
@@ -27,6 +30,8 @@ describe('Webhook Pancake của đơn cũ không gửi tin khách (real Postgres
     prisma = new PrismaService();
     await prisma.$connect();
     await warmPool(prisma);
+    config = new SystemConfigService(prisma);
+    await config.set(REOPENED_KEY, '', 'it');
     const tag = randCode(8);
     const product = await prisma.product.create({
       data: {
@@ -69,8 +74,10 @@ describe('Webhook Pancake của đơn cũ không gửi tin khách (real Postgres
       undefined,
       undefined,
       recorder,
+      undefined,
+      config,
     );
-    processor = new PancakeProcessor(prisma, notifications, orderStatus);
+    processor = new PancakeProcessor(prisma, notifications, orderStatus, undefined, config);
   });
 
   beforeEach(() => {
@@ -194,5 +201,69 @@ describe('Webhook Pancake của đơn cũ không gửi tin khách (real Postgres
     const got = await noticesOf(o.userId);
     expect(got).toContain('OPS_PANCAKE_ALERT');
     expect(got.filter((t) => !t.startsWith('OPS_'))).toEqual([]);
+  });
+
+  describe('đã đặt mốc mở lại webhook', () => {
+    const reopened = (daysAgo: number) => config.set(REOPENED_KEY, new Date(Date.now() - daysAgo * DAY).toISOString(), 'it');
+    const paidByTransfer = { status: 'SHIPPING', paymentMethod: 'BANK_TRANSFER', paymentStatus: 'PAID', total: 100_000, subtotal: 100_000 } as const;
+    const walletOf = async (userId: string) => (await prisma.user.findUniqueOrThrow({ where: { id: userId } })).walletBalance;
+
+    afterEach(() => config.set(REOPENED_KEY, '', 'it'));
+
+    it('đơn chuyển khoản đặt sau mốc, ngày 12 hàng hoàn về kho: huỷ, tiền vào Ví và khách được báo', async () => {
+      await reopened(30);
+      const o = await placed(12, paidByTransfer);
+      await deliver(o, { status: 5 });
+      expect(await fresh(o.id)).toMatchObject({ status: 'CANCELLED', paymentStatus: 'REFUNDED' });
+      expect(await walletOf(o.userId)).toBe(100_000);
+      expect(await noticesOf(o.userId)).toContain('ORDER_CANCELLED');
+      expect(await zaloOf(o.id)).toEqual(['order.cancelled']);
+    });
+
+    it('đơn đặt sau mốc, ngày 8 mới giao: có tin "Đã giao" trong app và Zalo, vẫn được mời đánh giá', async () => {
+      await reopened(30);
+      const o = await placed(8, { status: 'SHIPPING' });
+      await deliver(o, { status: 3 });
+      expect(await noticesOf(o.userId)).toContain('ORDER_DELIVERED');
+      expect(await zaloOf(o.id)).toEqual(['order.delivered']);
+      expect((await fresh(o.id)).reviewInvitedAt).toBeNull();
+    });
+
+    it('đơn đặt sau mốc, việc sau giao và phần đảo chạy lại bằng cron: vẫn báo khách', async () => {
+      await reopened(30);
+      const late = await placed(8, { status: 'SHIPPING' });
+      creditOrderPoints.mockRejectedValue(new Error('tạm lỗi'));
+      await deliver(late, { status: 3 }).catch(() => undefined);
+      expect(await noticesOf(late.userId)).toEqual([]);
+      creditOrderPoints.mockResolvedValue(true);
+      await orderStatus.resyncDeliveredEffects(late.id);
+      expect(await noticesOf(late.userId)).toContain('ORDER_DELIVERED');
+
+      const closed = await placed(12);
+      await prisma.order.update({ where: { id: closed.id }, data: { status: 'CANCELLED' } });
+      await prisma.orderStatusHistory.create({ data: { orderId: closed.id, fromStatus: 'CONFIRMED', toStatus: 'CANCELLED', actorType: 'PANCAKE' } });
+      await orderStatus.resyncReversalEffects(closed.id);
+      expect(await noticesOf(closed.userId)).toContain('ORDER_CANCELLED');
+    });
+
+    it('đơn đặt trước mốc và đã quá 7 ngày: vẫn im, kể cả giao ngày 8 và hoàn kho ngày 12', async () => {
+      await reopened(1);
+      const delivered = await placed(8, { status: 'SHIPPING' });
+      await deliver(delivered, { status: 3 });
+      const returned = await placed(12, paidByTransfer);
+      await deliver(returned, { status: 5 });
+      expect(await walletOf(returned.userId)).toBe(100_000);
+      for (const o of [delivered, returned]) {
+        expect(await noticesOf(o.userId)).toEqual([]);
+        expect(await zaloOf(o.id)).toEqual([]);
+      }
+    });
+
+    it('đơn đặt trước mốc nhưng chưa quá 7 ngày: vẫn báo như trước khi có mốc', async () => {
+      await reopened(1);
+      const o = await placed(3);
+      await deliver(o, { status: 2 });
+      expect(await noticesOf(o.userId)).toContain('ORDER_SHIPPING');
+    });
   });
 });

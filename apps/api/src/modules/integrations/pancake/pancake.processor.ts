@@ -282,7 +282,7 @@ export class PancakeProcessor extends WorkerHost {
       if (isMerchantFulfilledOrder(match.order)) {
         return { ignored: await this.flagMerchantOrderOnPancake(match.order, match.pancakeId) };
       }
-      return withLatePancakeSilence(match.order, () => this.dispatch(eventType, data, receivedAt));
+      return withLatePancakeSilence(this.systemConfig, match.order,() => this.dispatch(eventType, data, receivedAt));
     }
     return this.dispatch(eventType, data, receivedAt);
   }
