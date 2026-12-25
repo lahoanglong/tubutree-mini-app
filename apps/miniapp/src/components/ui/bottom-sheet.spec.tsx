@@ -207,6 +207,30 @@ describe('BottomSheet', () => {
       expect(screen.getByRole('dialog')).toHaveFocus();
     });
 
+    it('đang mở thì tấm được ghim tại chỗ, transform về 0 thì nhả ghim để kéo và trượt xuống như thường', async () => {
+      render(<BottomSheet open title="t" onClose={() => {}}>y</BottomSheet>);
+      const content = document.querySelector<HTMLElement>('.zaui-sheet-content')!;
+      expect(content).toHaveAttribute('data-sheet-opening');
+      content.style.transform = 'translateY(120px)';
+      await act(async () => {});
+      expect(content).toHaveAttribute('data-sheet-opening');
+      content.style.transform = 'translateY(0px)';
+      await act(async () => {});
+      expect(content).not.toHaveAttribute('data-sheet-opening');
+      content.style.transform = 'translateY(80px)';
+      await act(async () => {});
+      expect(content).not.toHaveAttribute('data-sheet-opening');
+    });
+
+    it('đóng khi tấm chưa mở xong: nhả ghim ngay để tấm trượt xuống được', () => {
+      const { rerender } = render(<BottomSheet open title="t" onClose={() => {}}>y</BottomSheet>);
+      const content = document.querySelector<HTMLElement>('.zaui-sheet-content')!;
+      expect(content).toHaveAttribute('data-sheet-opening');
+      rerender(<BottomSheet open={false} title="t" onClose={() => {}}>y</BottomSheet>);
+      expect(content.isConnected).toBe(true);
+      expect(content).not.toHaveAttribute('data-sheet-opening');
+    });
+
     it('Esc gọi onClose một lần', () => {
       const onClose = vi.fn();
       render(<BottomSheet open title="t" onClose={onClose}>y</BottomSheet>);

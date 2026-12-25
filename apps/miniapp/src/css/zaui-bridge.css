@@ -43,3 +43,8 @@
   /* Nền mờ sau sheet: cùng token với `mini/bottom-sheet` và `ui/sheet` của web (K7). */
   --zaui-mask-overlay-color: var(--color-bg-sheet-scrim);
 }
+
+/* Ghim tấm tại chỗ trong lúc ZaUI đẩy translateY lên: lý do ở pinWhileOpening (components/ui/bottom-sheet.tsx). `!important` vì ZaUI ghi transform thẳng vào style. */
+.zaui-sheet-content[data-sheet-opening] {
+  transform: none !important;
+}

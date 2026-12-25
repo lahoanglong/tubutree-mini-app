@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Sheet } from 'zmp-ui';
 import { X } from 'lucide-react';
@@ -14,6 +14,26 @@ const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), selec
 
 // Chỉ sheet mở sau cùng (trên cùng) nhận Esc/Tab; sheet chồng nhau không đóng cùng một lúc.
 const openStack: symbol[] = [];
+
+/**
+ * Ghim tấm ở vị trí cuối trong lúc ZaUI chạy `translateY` từ dưới màn hình lên (`[data-sheet-opening]` ở zaui-bridge.css). Không ghim thì `focus()` vào
+ * nút Đóng cuộn `.zaui-sheet-wrapper` để lộ tấm; từ đó `scrollTop` và `transform` đuổi nhau từng khung, lệch một nhịp là tấm nhảy khỏi đáy và cú nhấn
+ * vào nút ở chân nhả ra trên lớp bọc: tấm đóng, thao tác mất. Nhả ghim khi transform về 0, để kéo tấm và trượt xuống lúc đóng vẫn chạy.
+ */
+function pinWhileOpening(panel: HTMLElement): () => void {
+  const content = panel.closest<HTMLElement>('.zaui-sheet-content');
+  if (!content) return () => {};
+  content.setAttribute('data-sheet-opening', '');
+  const observer = new MutationObserver(() => {
+    if (content.style.transform === 'translateY(0px)') release();
+  });
+  const release = () => {
+    observer.disconnect();
+    content.removeAttribute('data-sheet-opening');
+  };
+  observer.observe(content, { attributes: true, attributeFilter: ['style'] });
+  return release;
+}
 
 /**
  * ZaUI dựng Sheet ngay tại chỗ (không portal), mà khung `.zaui-sheet-content` có `transform` và `overflow: hidden`: với mọi phần tử
@@ -104,6 +124,15 @@ export function BottomSheet({
   const titleId = `${useId()}-title`;
   // Nội dung ZaUI có thể dựng muộn một nhịp sau `open`, nên khung lấy bằng callback ref chứ không dùng ref + effect theo `open`.
   const [panel, setPanel] = useState<HTMLDivElement | null>(null);
+  const releasePin = useRef<() => void>(() => {});
+  const panelRef = useCallback((el: HTMLDivElement | null) => {
+    releasePin.current();
+    releasePin.current = el ? pinWhileOpening(el) : () => {};
+    setPanel(el);
+  }, []);
+  useLayoutEffect(() => {
+    if (!open) releasePin.current();
+  }, [open]);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
   const dismissibleRef = useRef(dismissible);
@@ -180,7 +209,7 @@ export function BottomSheet({
     >
       {/* ZaUI Sheet không có role/aria/focus: hộp thoại dựng ở đây. Là flex dọc để header/thân/chân giữ bố cục như khi còn là con trực tiếp của .zaui-sheet-content. */}
       <div
-        ref={setPanel}
+        ref={panelRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby={title ? titleId : undefined}

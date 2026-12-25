@@ -63,6 +63,78 @@ test.describe('Buy-flow 4a — mua lại, tab Đơn hàng', () => {
     await expect(page).toHaveURL(/\/cart$/, { timeout: 10_000 });
   });
 
+  test('Home: tấm Mua lại hiện đúng chỗ ngay, lớp bọc không cuộn; nhấn nút lúc tấm vừa mở rồi mới nhả vẫn thêm vào giỏ', async ({ page, api }) => {
+    mockBuyFlowSession(api);
+    mockHomeBestSellers(api);
+    await page.addInitScript(() => {
+      const seen = { maxScroll: 0 };
+      Object.assign(window, { __sheetSeen: seen });
+      document.addEventListener(
+        'scroll',
+        (e) => {
+          const el = e.target;
+          if (el instanceof HTMLElement && el.classList.contains('zaui-sheet-wrapper')) seen.maxScroll = Math.max(seen.maxScroll, el.scrollTop);
+        },
+        true,
+      );
+    });
+    await page.goto('/');
+    const rail = page.getByRole('region', { name: 'Mua lại' });
+    await expect(rail).toBeVisible({ timeout: 15_000 });
+    await rail.getByRole('button', { name: 'Mua lại', exact: true }).first().click();
+    const add = page.getByRole('button', { name: 'Thêm vào giỏ (1)' });
+    await expect(add).toBeInViewport({ ratio: 1 });
+    // Đo khung tấm, không đo khung nút: nút tự co lại khi đang bị nhấn.
+    const sheet = page.locator('.zaui-sheet-content');
+    const sheetBox = (await sheet.boundingBox())!;
+    const box = (await add.boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    const settled = await settledBox(sheet);
+    expect(await page.evaluate(() => (window as unknown as { __sheetSeen: { maxScroll: number } }).__sheetSeen.maxScroll)).toBe(0);
+    expect(Math.abs(settled.y - sheetBox.y)).toBeLessThanOrEqual(1);
+    const added = api.waitForCall('POST', '/cart/items');
+    await page.mouse.up();
+    await added;
+  });
+
+  test('Home: tấm Mua lại mở xong thì kéo theo tay được, kéo xuống là đóng; bấm Đóng thì tấm trượt xuống', async ({ page, api }) => {
+    mockBuyFlowSession(api);
+    mockHomeBestSellers(api);
+    await page.goto('/');
+    const open = page.getByRole('region', { name: 'Mua lại' }).getByRole('button', { name: 'Mua lại', exact: true }).first();
+    await expect(open).toBeVisible({ timeout: 15_000 });
+    const sheet = page.locator('.zaui-sheet-content');
+
+    await open.click();
+    await expect(sheet).toHaveCSS('transform', 'matrix(1, 0, 0, 1, 0, 0)');
+    const rest = (await sheet.boundingBox())!;
+    const grip = (await sheet.locator('.zaui-sheet-content-handler-wrapper').boundingBox())!;
+    const x = grip.x + grip.width / 2;
+    const y = grip.y + grip.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x, y + 150, { steps: 10 });
+    await expect.poll(async () => (await sheet.boundingBox())!.y - rest.y).toBeGreaterThan(100);
+    await page.mouse.up();
+    await expect(sheet).toHaveCount(0);
+
+    await open.click();
+    await expect(sheet).toHaveCSS('transform', 'matrix(1, 0, 0, 1, 0, 0)');
+    await sheet.evaluate((el) => {
+      const seen = { shift: 0 };
+      Object.assign(window, { __sheetClosing: seen });
+      const start = el.getBoundingClientRect().top;
+      new MutationObserver(() => {
+        seen.shift = Math.max(seen.shift, el.getBoundingClientRect().top - start);
+      }).observe(el, { attributes: true, attributeFilter: ['style'] });
+    });
+    await page.getByRole('dialog').getByRole('button', { name: 'Đóng', exact: true }).click();
+    await expect(sheet).toHaveCount(0);
+    // Máy chậm chỉ kịp vẽ một khung trước khi ZaUI gỡ tấm, nên chỉ đòi có dời; tấm còn bị ghim thì dời đúng 0.
+    expect(await page.evaluate(() => (window as unknown as { __sheetClosing: { shift: number } }).__sheetClosing.shift)).toBeGreaterThan(0);
+  });
+
   test('Skeleton kệ Mua lại cao xấp xỉ kệ thật (≤ 16px) → dữ liệu về không đẩy nội dung bên dưới', async ({ page, api }) => {
     await page.setViewportSize({ width: 375, height: 800 });
     mockBuyFlowSession(api);
