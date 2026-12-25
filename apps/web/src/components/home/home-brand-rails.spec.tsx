@@ -112,7 +112,7 @@ describe('HomeBrandRails', () => {
     }
   });
 
-  it('lần mở đầu: hàng thẻ chỉ được bỏ vẽ sau khi đã vào màn hình một lần, để ảnh tải trước lúc khách cuộn tới', async () => {
+  it('lần mở đầu: hàng thẻ chỉ được bỏ vẽ sau khi đã vào rồi rời màn hình, để ảnh tải trước lúc khách cuộn tới và hàng không nháy trước mắt khách', async () => {
     const watched: { cb: IntersectionObserverCallback; el: Element }[] = [];
     vi.stubGlobal('IntersectionObserver', class {
       constructor(private cb: IntersectionObserverCallback) {}
@@ -139,6 +139,8 @@ describe('HomeBrandRails', () => {
     await fire(row, false);
     expect(row.classList.contains('tubu-rail-offscreen')).toBe(false);
     await fire(row, true);
+    expect(row.classList.contains('tubu-rail-offscreen'), 'đang trên màn: gắn lúc này thì hàng trống một khung hình').toBe(false);
+    await fire(row, false);
     expect(row.classList.contains('tubu-rail-offscreen')).toBe(true);
     act(() => root.unmount());
     host.remove();

@@ -128,7 +128,8 @@ function BrandRail({ brand, initial, flashSlugs, priorityCount = 0, reopened }: 
 
 /**
  * Hàng thẻ không được vẽ khi ở ngoài màn hình (`.tubu-rail-offscreen`). Mở lại Trang chủ trong app thì mọi dải dựng một lượt nên áp ngay (`skipNow`). Lần mở đầu chỉ áp
- * sau khi hàng đã vào màn một lần: Safari không tải ảnh lazy trong hàng đang bị bỏ qua, áp sớm thì khách cuộn tới mới bắt đầu tải ảnh.
+ * sau khi hàng đã vào rồi rời màn: Safari không tải ảnh lazy trong hàng đang bị bỏ qua, áp sớm thì khách cuộn tới mới bắt đầu tải ảnh; áp lúc hàng còn trên màn thì
+ * hàng trống một khung hình (CLS 0,3 mỗi dải) và cú vuốt ngang đang trôi bị dừng.
  */
 function OffscreenRow({ skipNow, children }: { skipNow: boolean; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -136,8 +137,11 @@ function OffscreenRow({ skipNow, children }: { skipNow: boolean; children: React
   useEffect(() => {
     const el = ref.current;
     if (skip || !el || typeof IntersectionObserver === 'undefined') return;
+    let seen = false;
     const io = new IntersectionObserver((entries) => {
-      if (!entries.some((e) => e.isIntersecting)) return;
+      const onScreen = entries[entries.length - 1]?.isIntersecting ?? false;
+      seen ||= entries.some((e) => e.isIntersecting);
+      if (onScreen || !seen) return;
       io.disconnect();
       setSkip(true);
     });
