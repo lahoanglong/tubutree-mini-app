@@ -180,7 +180,8 @@ for (const size of [{ width: 375, height: 812 }, { width: 768, height: 1024 }, {
         lcp: (window as unknown as { __lcp?: string }).__lcp ?? 'none',
       }));
       await testInfo.attach(`trang-chu-${size.width}-man-dau`, { body: await page.screenshot(), contentType: 'image/png' });
-      const tops = { flash: await blockTop(page, 'flash'), wheel: await blockTop(page, 'wheel'), rails: await blockTop(page, 'bestSellers') };
+      const tops = { flash: await blockTop(page, 'flash'), wheel: await blockTop(page, 'wheel'), categories: await blockTop(page, 'categories'), rails: await blockTop(page, 'bestSellers') };
+      const order = await page.locator('[data-home-block]').evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.homeBlock));
       const wheel = (await page.locator(`[data-home-block="wheel"] a[href="${WHEEL_PATH}"]`).first().boundingBox())!;
       const slots = await page.locator('[data-home-block="bestSellers"] [data-testid="home-defer"]').evaluateAll((els) => els.map((e) => (e as HTMLElement).offsetHeight).filter((h) => h > 0));
       const railHeight = await page.locator('[data-testid="home-brand-rail"]').first().evaluate((e) => (e as HTMLElement).offsetHeight);
@@ -201,7 +202,9 @@ for (const size of [{ width: 375, height: 812 }, { width: 768, height: 1024 }, {
       await testInfo.attach(`trang-chu-${size.width}-ca-trang`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
 
       expect(tops.flash, 'Giá sốc đứng trước vòng quay').toBeLessThan(tops.wheel);
-      expect(tops.wheel, 'vòng quay đứng trước dải thương hiệu').toBeLessThan(tops.rails);
+      expect(order[order.indexOf('wheel') + 1], 'Danh mục là khối ngay sau vòng quay').toBe('categories');
+      expect(wheel.y + wheel.height, 'Danh mục nằm dưới vòng quay').toBeLessThanOrEqual(tops.categories);
+      expect(tops.categories, 'Danh mục đứng trước dải thương hiệu').toBeLessThan(tops.rails);
       expect(brands, 'đủ dải, đúng thứ tự').toEqual(BRANDS.map((b) => b.slug));
       expect(open.overflow, 'tràn ngang').toBe(0);
       expect(cls.cls, `CLS ${cls.sources.join(' ; ')}`).toBeLessThanOrEqual(CLS_MAX);

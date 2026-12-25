@@ -70,10 +70,10 @@ import type { HomeInitial } from './home-view';
 const STALE = 60_000;
 
 /**
- * Trang chủ web. Ô tìm dính đầu trang → Giá sốc (suất Giờ vàng đang chạy, ẩn khi không có) → lối vào vòng quay quà → MỘT dải ngữ cảnh cao 64px (Việc cần làm một dòng,
- * Quà khách mới, thẻ thành viên gọn hay khung chờ) → bán chạy nhất của từng thương hiệu (`HomeBrandRails`; chưa có thương hiệu nào thì một kệ chung) → Mua lại (khách cũ) →
- * Danh mục một hàng → hai thẻ chính + bốn ô phụ → dải Story → MỘT ô khuyến mãi (banner chiến dịch hay combo) → lưới Gợi ý. Từ md khối giới thiệu mặc định đứng cạnh dải ngữ cảnh
- * (`HubLayout` hero), nhường chỗ cho banner vòng quay khi có. Thứ tự khối ở `home-blocks.ts`; Mini App giữ thứ tự riêng ở app-core.
+ * Trang chủ web. Ô tìm dính đầu trang → Giá sốc (suất Giờ vàng đang chạy, ẩn khi không có) → lối vào vòng quay quà → Danh mục một hàng → MỘT dải ngữ cảnh cao 64px
+ * (Việc cần làm một dòng, Quà khách mới, thẻ thành viên gọn hay khung chờ) → bán chạy nhất của từng thương hiệu (`HomeBrandRails`; chưa có thương hiệu nào thì một kệ chung) →
+ * Mua lại (khách cũ) → hai thẻ chính + bốn ô phụ → dải Story (có dải thương hiệu thì xuống dưới lưới Gợi ý) → MỘT ô khuyến mãi (banner chiến dịch hay combo) → lưới Gợi ý.
+ * Từ md khối giới thiệu mặc định đứng cạnh dải ngữ cảnh (`HubLayout` hero), nhường chỗ cho banner vòng quay khi có. Thứ tự khối ở `home-blocks.ts`; Mini App giữ thứ tự riêng ở app-core.
  * Khối lỗi tải hiện thông báo gọn + "Thử lại" ngay tại chỗ, độc lập từng khối; Bán chạy lỗi hẳn thì một dải lỗi cấp trang.
  * Dải Story và lưới Gợi ý nằm dưới màn đầu ở mọi bề ngang: HTML đầu chỉ có khung giữ chỗ cao đúng như khối thật, khối dựng khi gần tới khung nhìn (`DeferUntilNear`).
  */
@@ -196,7 +196,7 @@ function HomeViewBody({ initial }: { initial: HomeInitial }) {
       ) : null;
 
   const blocks: Record<HomeRenderBlock, ReactNode> = {
-    settling: <HomeSettlingSkeleton categoryCells={categories.data ? entries.length + 1 : undefined} />,
+    settling: <HomeSettlingSkeleton />,
     search: <HomeHeader unreadCount={unreadCount} />,
     context: <HomeContextStrip variant={variant} kind={kind} unavailable={unavailable} onRetry={() => void retrySession()} todo={todo} initialConfig={initial.publicConfig} />,
     // Không có ô khuyến mãi nào thì không vẽ vỏ khối (xem `wrap`); banner không chiếm hết 12 cột từ lg để ảnh 5:2 không cao quá màn.
@@ -299,7 +299,7 @@ function HomeViewBody({ initial }: { initial: HomeInitial }) {
   // Ô tìm (dính) đứng ngoài lưới: nó phải là con trực tiếp của trang thì `sticky` mới bám theo cuộn.
   const head: readonly HomeRenderBlock[] = order.filter((id) => id === 'search');
   // Có dải thương hiệu thì dải Story (dựng từ chính các món bán chạy) xuống cụm dưới lưới Gợi ý: trang đã có nhiều dải món, không kéo dài thêm trước lưới.
-  const rest = order.filter((id) => id !== 'search' && id !== 'context' && !(brandRails && id === 'stories'));
+  const rest = order.filter((id) => id !== 'search' && id !== 'categories' && id !== 'context' && !(brandRails && id === 'stories'));
   // Máy tính (HubLayout): khối giới thiệu mặc định (từ md) bên trái, dải ngữ cảnh ở `aside`, mọi khối còn lại bên dưới. Điện thoại giữ đúng thứ tự Mini: banner đã nằm trong ô khuyến mãi.
   // Khối mùa lễ (Noel Xanh) đứng ngay dưới dải ngữ cảnh như Mini; từ lg cùng cột phải với nó. Mùa không có giao diện thì không vẽ gì.
   const body = (
@@ -313,6 +313,7 @@ function HomeViewBody({ initial }: { initial: HomeInitial }) {
           </div>
         ) : undefined
       }
+      belowBanner={wheelSlides.length > 0 ? wrap('categories') : undefined}
       aside={
         <>
           {wrap('context')}
@@ -347,6 +348,8 @@ function HomeViewBody({ initial }: { initial: HomeInitial }) {
             <HomeWheelLine />
           </div>
         )}
+        {/* Không có banner vòng quay thì đứng trên lưới: từ md khối giới thiệu không chen giữa dòng vòng quay và Danh mục. */}
+        {wheelSlides.length === 0 && wrap('categories')}
         {body}
       </HomeQuickAddProvider>
     </HomeBlockErrorSuppressed.Provider>

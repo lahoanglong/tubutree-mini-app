@@ -7,21 +7,16 @@ export { customerKind, resolveHomeKind } from '@tubutree/app-core/home-layout';
 export type { HomeBlockId, HomeCustomerKind, HomeKindState } from '@tubutree/app-core/home-layout';
 
 /**
- * Thứ tự của web lấy từ thứ tự chung ở app-core, chỉ khác một chỗ: các dải bán chạy đứng ngay dưới dải ngữ cảnh, Danh mục lùi xuống sau chúng
- * (và sau Mua lại khi khối đó đứng liền kệ).
+ * Thứ tự của web lấy từ thứ tự chung ở app-core, chỉ khác một chỗ: Danh mục đứng trên dải ngữ cảnh, liền dưới cụm đầu trang (ô tìm, Giá sốc, vòng quay).
+ * Khối này không tuỳ loại khách nên có mặt cả khi các khối dưới còn là khung chờ chung.
  */
-function productsFirst<T extends string>(order: readonly T[]): T[] {
-  const categories = order.find((id) => id === 'categories');
-  const rest = order.filter((id) => id !== 'categories');
-  const shelf = rest.findIndex((id) => id === 'bestSellers');
-  if (!categories || shelf < 0) return [...order];
-  const at = rest[shelf + 1] === 'purchased' ? shelf + 2 : shelf + 1;
-  return [...rest.slice(0, at), categories, ...rest.slice(at)];
+function categoriesFirst(order: readonly core.HomeRenderBlock[]): core.HomeRenderBlock[] {
+  return order.filter((id) => id !== 'categories').flatMap((id): core.HomeRenderBlock[] => (id === 'search' ? [id, 'categories'] : [id]));
 }
 
-export const homeBlockOrder = (...a: Parameters<typeof core.homeBlockOrder>) => productsFirst(core.homeBlockOrder(...a));
-export const homeKeptOrder = (...a: Parameters<typeof core.homeKeptOrder>) => productsFirst(core.homeKeptOrder(...a));
-export const homeRenderOrder = (...a: Parameters<typeof core.homeRenderOrder>) => productsFirst(core.homeRenderOrder(...a));
+export const homeBlockOrder = (...a: Parameters<typeof core.homeBlockOrder>) => categoriesFirst(core.homeBlockOrder(...a));
+export const homeKeptOrder = (...a: Parameters<typeof core.homeKeptOrder>) => categoriesFirst(core.homeKeptOrder(...a));
+export const homeRenderOrder = (...a: Parameters<typeof core.homeRenderOrder>) => categoriesFirst(core.homeRenderOrder(...a));
 
 /** Mọi tiền tố query mà Trang chủ hiển thị: kéo để làm mới phải làm mới ĐỦ (A2-33). */
 export const HOME_QUERY_PREFIXES = [

@@ -384,7 +384,7 @@ Mỗi trang mua sắm trên web dùng một khuôn trong `apps/web/src/component
 
 | Khuôn | Trang | Slot |
 |---|---|---|
-| `HubLayout` | Trang chủ | `hero?`, `banner?`, `aside`, `children` (lưới 12 cột: banner hoặc `hero` 8 cột + `aside` 4 cột; `hero` chỉ từ md) |
+| `HubLayout` | Trang chủ | `hero?`, `banner?`, `belowBanner?`, `aside`, `children` (lưới 12 cột: banner hoặc `hero` 8 cột + `aside` 4 cột, `belowBanner` 12 cột ngay dưới; `hero` chỉ từ md) |
 | `ListingLayout` | Danh mục `/san-pham` | `breadcrumb?`, `title`, `caption?`, `toolbar?`, `sidebar?`, `children` (cột lọc 200px) |
 | `PdpLayout` | chi tiết sản phẩm | `gallery`, `info`, `below`, `aside?` (từ `lg` ảnh 440px và thông tin trong một thẻ; ô ảnh dính dưới header khi khung nhìn cao từ 48rem, cột thông tin cuộn cùng trang; nút mua trong màn 1280×800) |
 | `StoreLayout` | `/s/[slug]`, `/brand/[slug]` | `header`, `stats?`, `intro?`, `tabs?`, `children` |

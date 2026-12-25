@@ -100,7 +100,8 @@ describe('HomePage — server render phần công khai', () => {
     expect(out).toContain('href="/brand/fuwa3e"');
     expect(out).not.toContain('Món của Sokfarm');
     expect(out).not.toContain('Sữa rửa mặt bán chạy');
-    expect(out.indexOf('Món của Fuwa3e')).toBeLessThan(out.indexOf('data-home-block="categories"'));
+    expect(out.indexOf('data-home-block="categories"')).toBeGreaterThan(-1);
+    expect(out.indexOf('data-home-block="categories"')).toBeLessThan(out.indexOf('Món của Fuwa3e'));
   });
 
   it('kệ Bán chạy nhất có hạng #1..#3 ngay trong HTML đầu (công cụ tìm kiếm thấy thứ hạng)', async () => {
@@ -144,11 +145,13 @@ describe('HomePage — server render phần công khai', () => {
     expect(out).not.toContain('Dành cho bạn');
   });
 
-  it('khách vãng lai (chưa có cờ phiên): HTML đầu đã có khối Quà khách mới với số lấy từ cấu hình công khai, để Danh mục không nhảy sau hydrate', async () => {
+  it('khách vãng lai (chưa có cờ phiên): HTML đầu đã có khối Quà khách mới với số lấy từ cấu hình công khai, ngay dưới Danh mục và trên kệ đầu, để kệ không nhảy sau hydrate', async () => {
     const out = await render();
     expect(out).toContain('Quà khách mới');
     expect(out).toContain('Miễn phí giao hàng cho đơn từ 350.000đ');
-    expect(out.indexOf('Quà khách mới')).toBeLessThan(out.indexOf('Danh mục'));
+    const at = ['categories', 'welcome', 'bestSellers'].map((id) => out.indexOf(`data-home-block="${id}"`));
+    expect(at[0]).toBeGreaterThan(-1);
+    expect(at).toEqual([...at].sort((a, b) => a - b));
   });
 
   it('dải ngữ cảnh của khách vãng lai cao đúng 64px ngay trong HTML đầu (vỏ khối và hàng quà), tên khối giữ "welcome"; không có khối Giờ vàng/banner/combo riêng khi không có gì để vẽ', async () => {

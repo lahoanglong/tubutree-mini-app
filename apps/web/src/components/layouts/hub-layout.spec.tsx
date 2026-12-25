@@ -52,6 +52,18 @@ describe('HubLayout — lưới 12 cột cho Trang chủ máy tính', () => {
     expect(wrapperOf(c, 'aside').className).toContain('lg:col-start-9');
   });
 
+  it('belowBanner: dưới lg đứng giữa banner và aside; từ lg trải 12 cột ở hàng thứ hai, trên phần còn lại', () => {
+    mounted = render(
+      <HubLayout bannerFirst banner={<div data-testid="banner" />} belowBanner={<div data-testid="below" />} aside={<div data-testid="aside" />}>
+        <div data-testid="rest" />
+      </HubLayout>,
+    );
+    const c = mounted.container;
+    expect(follows(part(c, 'banner'), part(c, 'below'))).toBe(true);
+    expect(follows(part(c, 'below'), part(c, 'aside'))).toBe(true);
+    for (const cls of ['contents', 'lg:block', 'lg:col-span-12', 'lg:row-start-2']) expect(wrapperOf(c, 'below').className.split(' ')).toContain(cls);
+  });
+
   it('dưới lg mọi khung bọc là display: contents (không thêm khung, bố cục như Mini)', () => {
     mounted = render(full());
     const c = mounted.container;

@@ -7,6 +7,8 @@ export interface HubLayoutProps {
   banner?: ReactNode;
   /** Dưới lg banner đứng TRÊN `aside` (lối vào vòng quay phải thấy ngay màn đầu); từ lg vị trí trong lưới không đổi. */
   bannerFirst?: boolean;
+  /** Khối liền dưới banner (Danh mục): dưới lg đứng giữa banner và `aside` khi `bannerFirst`, từ lg trải 12 cột ở hàng thứ hai. */
+  belowBanner?: ReactNode;
   /** Thẻ thành viên hoặc quà khách mới, cùng Việc cần làm. */
   aside: ReactNode;
   /** Mọi khối còn lại của trang, trải hết 12 cột bên dưới. */
@@ -18,7 +20,7 @@ export interface HubLayoutProps {
  * thì `aside` cả 12 cột), `children` 12 cột bên dưới. Dưới lg mọi khung bọc là `display: contents`: không thêm khung nào, các khối xếp liền như ở Mini App 375px.
  * Thứ tự DOM là thứ tự của Mini (`aside` → `banner` → `children`) nên điện thoại không cần đổi thứ tự bằng CSS; từ lg banner được đặt vào cột đầu bằng vị trí lưới.
  */
-export function HubLayout({ hero, banner, bannerFirst = false, aside, children }: HubLayoutProps) {
+export function HubLayout({ hero, banner, bannerFirst = false, belowBanner, aside, children }: HubLayoutProps) {
   const present = (n: ReactNode) => n !== undefined && n !== null && n !== false;
   const hasBanner = present(banner);
   const hasHero = present(hero) && !hasBanner;
@@ -36,6 +38,11 @@ export function HubLayout({ hero, banner, bannerFirst = false, aside, children }
         </div>
       )}
       {bannerFirst && bannerPart}
+      {present(belowBanner) && (
+        <div data-hub-part="below-banner" className="contents lg:col-span-12 lg:col-start-1 lg:row-start-2 lg:block">
+          {belowBanner}
+        </div>
+      )}
       <div data-hub-part="aside" className={hasBanner || hasHero ? 'contents lg:col-span-4 lg:col-start-9 lg:row-start-1 lg:block' : 'contents lg:col-span-12 lg:block'}>
         {aside}
       </div>
