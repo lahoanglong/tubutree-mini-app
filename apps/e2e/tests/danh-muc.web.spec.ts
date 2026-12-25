@@ -84,7 +84,8 @@ test('khối giới thiệu có trong HTML máy chủ và nằm dưới lưới 
 
     // Cuộn hết trang rồi mới đo CLS: dịch chuyển của khối dưới màn đầu chỉ được tính khi nó vào khung nhìn.
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-    await page.waitForLoadState('networkidle');
+    // Không chờ 'networkidle': beacon số liệu gửi lúc rời trang trước không bao giờ được Playwright tính là xong ở lần mở thứ hai.
+    await page.waitForTimeout(1500);
     if (width < 768) {
       // Thanh cố định là <nav> bên trong; khung [data-bottom-nav] nằm trong luồng nên đo nó thì không bao giờ thấy che.
       const bar = page.locator('[data-bottom-nav] > nav');
