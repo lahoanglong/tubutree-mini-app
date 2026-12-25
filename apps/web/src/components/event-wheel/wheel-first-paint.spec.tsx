@@ -11,6 +11,7 @@ const m = vi.hoisted(() => ({
   get: vi.fn(),
   post: vi.fn(),
   push: vi.fn(),
+  track: vi.fn(),
   phase: 'guest' as string,
   openWheel: vi.fn(),
   cookie: undefined as string | undefined,
@@ -23,7 +24,7 @@ vi.mock('@/lib/core-http', () => ({ coreHttp: { get: m.get, post: m.post } }));
 vi.mock('@/lib/auth-phase', () => ({ useAuthPhase: () => m.phase, PrebuiltGuest: ({ children }: { children: ReactNode }) => children }));
 vi.mock('@/lib/auth-context', () => ({ useAuth: () => ({}), useOptionalAuth: () => null }));
 vi.mock('@/lib/error-text', () => ({ actionErrorText: (e: Error) => e.message, loadErrorText: (e: Error) => e.message }));
-vi.mock('@/lib/analytics', async (orig) => ({ ...(await orig<object>()), trackPurchase: vi.fn() }));
+vi.mock('@/lib/analytics', async (orig) => ({ ...(await orig<object>()), trackPurchase: m.track }));
 vi.mock('@/components/ui/page-header', () => ({ PageHeader: ({ title }: { title: string }) => <h1>{title}</h1> }));
 vi.mock('@/components/login-required', () => ({ AuthLoading: () => <p>khung chờ</p>, SessionUnavailable: () => <p>mất kết nối</p> }));
 vi.mock('@/components/event-quests/quests-panel', () => ({ EventQuestsPanel: () => null }));
@@ -155,6 +156,46 @@ describe('EventWheelView có sẵn vòng quay từ máy chủ', () => {
     act(() => root.unmount());
     setMedia(matchMedia);
   });
+
+  it('ảnh quà hỏng trước khi hydrate: vẫn lùi về hộp quà vẽ sẵn, không để ô trắng', async () => {
+    const withImage = { ...OPEN, prizes: OPEN.prizes.map((p) => (p.type === 'PHYSICAL_GIFT' ? { ...p, imageUrl: 'https://cdn.example.com/ly-tre.jpg' } : p)) };
+    const box = document.createElement('div');
+    document.body.appendChild(box);
+    box.innerHTML = renderToString(<EventWheelView initial={withImage} />);
+    expect(box.querySelector('[data-testid=wheel] img')).not.toBeNull();
+    const complete = vi.spyOn(HTMLImageElement.prototype, 'complete', 'get').mockReturnValue(true);
+    const width = vi.spyOn(HTMLImageElement.prototype, 'naturalWidth', 'get').mockReturnValue(0);
+    let root!: ReturnType<typeof hydrateRoot>;
+    await act(async () => {
+      root = hydrateRoot(box, <EventWheelView initial={withImage} />);
+    });
+    expect(box.querySelector('[data-testid=wheel] img')).toBeNull();
+    act(() => root.unmount());
+    complete.mockRestore();
+    width.mockRestore();
+  });
+
+  it('đếm lời mời đăng nhập: khách thật một lần; máy còn cờ phiên mà mất cookie thì chưa đếm', () => {
+    render(<EventWheelView initial={OPEN} />);
+    expect(m.track.mock.calls.filter(([name]) => name === 'login_wall_shown')).toHaveLength(1);
+    m.track.mockClear();
+    window.localStorage.setItem('tubu_web_session', '1');
+    try {
+      render(<EventWheelView initial={OPEN} />);
+      expect(m.track).not.toHaveBeenCalled();
+    } finally {
+      window.localStorage.removeItem('tubu_web_session');
+    }
+  });
+
+  it('bấm lùi về bản cũ sau giờ kết thúc: hỏi lại API thay vì mời quay sự kiện đã hết', async () => {
+    m.get.mockResolvedValue({ slug: null });
+    const { container } = render(<EventWheelView initial={{ ...OPEN, event: { ...OPEN.event, endsAt: '2020-01-01T00:00:00Z' } }} />);
+    await flush();
+    expect(m.get).toHaveBeenCalledWith('/event-wheel/active');
+    expect(container.textContent).toContain('Hiện chưa có sự kiện quay quà nào.');
+    expect(link(container, 'Đăng nhập')).toBeUndefined();
+  });
 });
 
 describe('/quay-qua', () => {
@@ -182,6 +223,12 @@ describe('/quay-qua', () => {
     const { view, seen } = await open(await QuayQuaPage(search()));
     expect(seen).not.toContain(PrebuiltGuest);
     expect(view.props.initial).toEqual(OPEN);
+  });
+
+  it('API chậm: trong lúc chờ, trang nói đang mở vòng quay thay vì để trống', async () => {
+    m.cookie = '1';
+    const page = (await QuayQuaPage(search())) as ReactElement<{ fallback: ReactNode }>;
+    expect(renderToString(page.props.fallback)).toContain('Đang mở vòng quay…');
   });
 
   it('API lỗi: trang vẫn mở, trình duyệt tự tải như trước', async () => {

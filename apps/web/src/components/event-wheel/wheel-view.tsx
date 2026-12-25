@@ -27,6 +27,7 @@ import * as FX from '@tubutree/app-core/commerce/wheel-fx';
 import { runSpin, spinFailure } from '@tubutree/app-core/commerce/wheel-spin';
 import { WHEEL_CTA, wheelFacePalette, wheelSpinButton, wheelStageBackground, wheelSubline } from '@tubutree/app-core/commerce/wheel-face';
 import { Volume2, VolumeX } from 'lucide-react';
+import { hasSessionMarker } from '@/lib/client-api';
 import { coreHttp } from '@/lib/core-http';
 import { useOptionalAuth } from '@/lib/auth-context';
 import { sfx, useSfxMuted } from '@/lib/sfx';
@@ -212,8 +213,12 @@ export function EventWheelView({ slug: named, initial = null, entry }: { slug?: 
       setLeftGifts(gifts);
       setError(text);
     };
-    // Bấm Thử lại thì bỏ bản máy chủ đưa, hỏi lại từ đầu.
-    const ready = attempt === 0 ? seed.current : null;
+    // Bấm Thử lại, hoặc trình duyệt dựng lại trang cũ sau giờ kết thúc: bỏ bản máy chủ đưa, hỏi lại từ đầu.
+    if (seed.current && (attempt > 0 || W.wheelEnded(seed.current.event, Date.now()))) {
+      seed.current = null;
+      setSt(null);
+    }
+    const ready = seed.current;
     if (ready && phase === 'guest') return setSt(ready);
     const known = named ?? ready?.event.slug;
     (known ? Promise.resolve({ slug: known }) : fetchActiveWheel(coreHttp))
@@ -254,7 +259,8 @@ export function EventWheelView({ slug: named, initial = null, entry }: { slug?: 
   const opening = !guest && phase !== 'unavailable' && !!st && !st.me && !error && leftGifts.length === 0;
   const wall = guest && !!st;
   useEffect(() => {
-    if (wall) trackPurchase('login_wall_shown', { from: routeTemplate(returnTo) });
+    // Máy còn cờ phiên mà mất cookie: lượt vẽ đầu là bản khách nhưng phiên đang được khôi phục, chưa phải lời mời đăng nhập.
+    if (wall && !hasSessionMarker()) trackPurchase('login_wall_shown', { from: routeTemplate(returnTo) });
   }, [wall, returnTo]);
   const note = (at: string) =>
     say?.at === at && (

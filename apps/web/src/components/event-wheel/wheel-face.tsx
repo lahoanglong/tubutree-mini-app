@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type CSSProperties, type Ref } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type Ref } from 'react';
 import type { WheelPrizeType, WheelState } from '@tubutree/app-core/api/event-wheel';
 import {
   WHEEL_ART as ART,
@@ -94,6 +94,12 @@ function GiftGlyph() {
 export function PrizeThumb({ url, ring }: { url?: string | null; ring: string }) {
   const [broken, setBroken] = useState(false);
   const { img, fallBack } = useSizedImage(url, 96);
+  const ref = useRef<HTMLImageElement>(null);
+  // Ảnh nằm trong HTML máy chủ có thể hỏng trước khi hydrate, lúc `onError` chưa gắn.
+  useEffect(() => {
+    const el = ref.current;
+    if (el && el.complete && el.naturalWidth === 0 && !fallBack()) setBroken(true);
+  }, [url, img?.src, fallBack]);
   return (
     <div
       style={{
@@ -112,6 +118,7 @@ export function PrizeThumb({ url, ring }: { url?: string | null; ring: string })
       {img && !broken ? (
         // eslint-disable-next-line @next/next/no-img-element -- ảnh qua bộ đổi cỡ /img của API, next/image tắt optimizer
         <img
+          ref={ref}
           src={img.src}
           srcSet={img.srcSet}
           sizes="3rem"
