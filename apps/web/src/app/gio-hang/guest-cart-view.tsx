@@ -291,11 +291,6 @@ function GuestLine({ row, retry, paid }: { row: GuestCartRow; retry: { status: s
           {status ?? stockNote}
         </p>
       )}
-      {buyable && paid !== undefined && row.unitPrice !== null && row.unitPrice !== paid && (
-        <p data-testid="guest-reorder-price" className="text-caption tabular-nums text-[color:var(--color-text-secondary)]">
-          {guestCopy('reorderPriceChanged', { price: formatVnd(paid) })}
-        </p>
-      )}
       {row.state === 'error' && retry?.refetch && (
         <div className="relative z-[1] self-start">
           <button type="button" onClick={retry.refetch} className="inline-flex min-h-11 items-center text-sm font-semibold text-[color:var(--color-action-secondary-fg)] underline">
@@ -321,6 +316,12 @@ function GuestLine({ row, retry, paid }: { row: GuestCartRow; retry: { status: s
       <div role="status" data-testid="cart-flash-note" className="text-caption text-warning-fg empty:-mt-1">
         {row.flashNote}
       </div>
+      {/* Cũng ở DƯỚI bộ đếm: đổi số lượng qua suất Giờ vàng làm đơn giá đổi, câu này hiện ra hoặc mất đi ngay lúc khách đang bấm. */}
+      {buyable && paid !== undefined && row.unitPrice !== null && row.unitPrice !== paid && (
+        <p data-testid="guest-reorder-price" className="text-caption tabular-nums text-[color:var(--color-text-secondary)]">
+          {guestCopy('reorderPriceChanged', { price: formatVnd(paid) })}
+        </p>
+      )}
     </div>
   );
   return (

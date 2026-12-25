@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
-import { expect, publicConfig, test } from './support/mock-api';
+import { expect, publicConfig, test, type MockApi } from './support/mock-api';
 
 /**
  * Giỏ web 375px, món giá Giờ vàng tối đa 2 mỗi khách: bấm + lên 3 thì cả dòng về giá thường. Dòng phải nói lý do ngay trong vùng role=status có sẵn, nút +
@@ -36,6 +36,30 @@ async function shoot(page: Page, name: string): Promise<void> {
   await page.screenshot({ path: `${SHOTS_DIR}/${name}.png` });
 }
 
+/** Giỏ khách hai món: món Giờ vàng tối đa 2 mỗi khách (đang để 2) và một món thường đứng sau. */
+async function guestCartWithFlash(page: Page, api: MockApi): Promise<void> {
+  const product = (slug: string, id: string, name: string, price: number) => ({
+    id: `p-${id}`, slug, brand: 'Tubu', name, shortDesc: null, description: '', images: [], thumbnail: null, basePrice: price, salePrice: null, certifications: [],
+    variations: [{ id, sku: id, name: 'Lon 400g', retailPrice: price, salePrice: null, stock: 50 }],
+  });
+  api.get('/config/public', { ...publicConfig(), freeshipThreshold: 500_000, webGuestCartEnabled: true });
+  api.get('/flash-sales/active', [
+    { itemId: 'f1', variationId: 'v-flash', productSlug: 'sua-hat', productName: NAME, flashPrice: 284_000, retailPrice: 335_000, salePrice: null, soldCount: 0, quota: 20, perUserLimit: 2, endAt: FLASH_END() },
+  ]);
+  api.get('/products/sua-hat', product('sua-hat', 'v-flash', NAME, 335_000));
+  api.get('/products/mon-sau', product('mon-sau', 'v-next', 'Món đứng sau', 65_000));
+  api.allowUnmocked('GET /products', 'GET /products/:slug/bought-together', 'GET /flash-sales/upcoming', 'POST /checkout/shipping-estimate', 'POST /affiliate/touch');
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      'tubu.guestCart.v1',
+      JSON.stringify([
+        { variationId: 'v-flash', slug: 'sua-hat', quantity: 2, addedAt: 1 },
+        { variationId: 'v-next', slug: 'mon-sau', quantity: 1, addedAt: 2 },
+      ]),
+    );
+  });
+}
+
 test.describe('Giỏ web: dòng Giờ vàng vượt suất nói lý do', () => {
   test.beforeEach(async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -43,26 +67,7 @@ test.describe('Giỏ web: dòng Giờ vàng vượt suất nói lý do', () => {
   });
 
   test('khách chưa đăng nhập: câu hiện khi lên 3, nút + đứng yên, về 2 thì hết câu và nhãn trở lại', async ({ page, api }) => {
-    const product = (slug: string, id: string, name: string, price: number) => ({
-      id: `p-${id}`, slug, brand: 'Tubu', name, shortDesc: null, description: '', images: [], thumbnail: null, basePrice: price, salePrice: null, certifications: [],
-      variations: [{ id, sku: id, name: 'Lon 400g', retailPrice: price, salePrice: null, stock: 50 }],
-    });
-    api.get('/config/public', { ...publicConfig(), freeshipThreshold: 500_000, webGuestCartEnabled: true });
-    api.get('/flash-sales/active', [
-      { itemId: 'f1', variationId: 'v-flash', productSlug: 'sua-hat', productName: NAME, flashPrice: 284_000, retailPrice: 335_000, salePrice: null, soldCount: 0, quota: 20, perUserLimit: 2, endAt: FLASH_END() },
-    ]);
-    api.get('/products/sua-hat', product('sua-hat', 'v-flash', NAME, 335_000));
-    api.get('/products/mon-sau', product('mon-sau', 'v-next', 'Món đứng sau', 65_000));
-    api.allowUnmocked('GET /products', 'GET /products/:slug/bought-together', 'GET /flash-sales/upcoming', 'POST /checkout/shipping-estimate', 'POST /affiliate/touch');
-    await page.addInitScript(() => {
-      localStorage.setItem(
-        'tubu.guestCart.v1',
-        JSON.stringify([
-          { variationId: 'v-flash', slug: 'sua-hat', quantity: 2, addedAt: 1 },
-          { variationId: 'v-next', slug: 'mon-sau', quantity: 1, addedAt: 2 },
-        ]),
-      );
-    });
+    await guestCartWithFlash(page, api);
     await page.goto('/gio-hang');
     const row = line(page);
     const note = row.getByRole('status');
@@ -87,6 +92,38 @@ test.describe('Giỏ web: dòng Giờ vàng vượt suất nói lý do', () => {
     await expect(row.getByText('Giờ vàng', { exact: true })).toBeVisible();
     expect(await top(plus(row))).toBe(plusBefore);
   });
+
+  // Khách vừa bấm "Đặt lại đơn này": dòng ghi thêm giá lần trước khi giá hôm nay khác. Qua lại giữa trong suất và quá suất làm câu đó hiện ra hoặc mất đi.
+  for (const width of [360, 390]) {
+    for (const { paid, shownAt } of [{ paid: 284_000, shownAt: 3 }, { paid: 335_000, shownAt: 2 }]) {
+      test(`đặt lại đơn cũ, ${width}px, lần trước ${paid}: câu giá lần trước hiện ở số lượng ${shownAt} mà nút + và − đứng yên`, async ({ page, api }) => {
+        await page.setViewportSize({ width, height: 800 });
+        await guestCartWithFlash(page, api);
+        await page.addInitScript((price) => {
+          sessionStorage.setItem('tubu.guestCart.reorderNote', JSON.stringify({ skipped: [], paid: { 'v-flash': price }, at: Date.now() }));
+        }, paid);
+        await page.goto('/gio-hang');
+        const row = line(page);
+        const note = row.getByRole('status');
+        const priceNote = row.getByTestId('guest-reorder-price');
+        const buttons = async () => ({ plus: await top(plus(row)), minus: await top(minus(row)) });
+        await expect(row.getByText('Giờ vàng', { exact: true })).toBeVisible({ timeout: 30_000 });
+        await expect(priceNote).toHaveCount(shownAt === 2 ? 1 : 0);
+        const before = await buttons();
+
+        await plus(row).click();
+        await expect(note).toContainText('Mua 3 thì cả dòng tính giá thường.');
+        await expect(priceNote).toHaveCount(shownAt === 3 ? 1 : 0);
+        await shoot(page, `dat-lai-${width}-${paid}`);
+        expect(await buttons(), 'hai nút không dịch khi lên 3').toEqual(before);
+
+        await minus(row).click();
+        await expect(note).toHaveText('');
+        await expect(priceNote).toHaveCount(shownAt === 2 ? 1 : 0);
+        expect(await buttons(), 'hai nút không dịch khi về 2').toEqual(before);
+      });
+    }
+  }
 
   test('khách đã đăng nhập: câu của máy chủ hiện trong vùng báo có sẵn, về 2 thì hết', async ({ page, api }) => {
     const user = { id: 'u1', fullName: 'Nguyễn Văn An', referralCode: 'AN123', phone: '0912345678', role: 'CUSTOMER', pointsBalance: 0, pointsConvertedBalance: 0, walletBalance: 0 };

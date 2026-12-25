@@ -29,6 +29,7 @@ const FLAG_KEYS = [
   'remarketing.cart_recovery_safe_enabled',
   'catalog.eco_home_quiz_enabled',
   'catalog.pdp_eco_swap_enabled',
+  'catalog.restock_guest_enabled',
   'catalog.viewed_price_notice_enabled',
   'loyalty.scan_shop_shelf_enabled',
   'reviews.guest_order_enabled',
