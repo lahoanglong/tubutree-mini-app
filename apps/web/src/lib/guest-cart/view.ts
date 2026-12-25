@@ -1,8 +1,9 @@
-import { variationLinePreview } from '@tubutree/app-core/commerce/flash-line';
-import type { FlashPriceItem } from '@tubutree/app-core/flash-price';
+import { overLimitNote, variationLinePreview } from '@tubutree/app-core/commerce/flash-line';
+import { variationPricing, type FlashPriceItem } from '@tubutree/app-core/flash-price';
 import { qtyPickMax } from '@tubutree/app-core/commerce/stock-text';
 import type { ProductDetail } from '../api';
 import { pdpUnavailableText } from '../api';
+import { guestCopy } from '../guest-checkout/copy';
 import { GUEST_CART_MAX_QTY, type GuestCartLine } from './store';
 
 type ProductState = { status: 'loading' } | { status: 'error' } | { status: 'missing' } | { status: 'ok'; product: ProductDetail };
@@ -27,6 +28,8 @@ export interface GuestCartRow {
   /** Giá gạch khi lớn hơn đơn giá đang tính; null thì không gạch. */
   compareAt: number | null;
   isFlash: boolean;
+  /** Lý do dòng có suất Giờ vàng mà tính giá thường (vượt suất, hết suất); null khi giá không bị mất hoặc dòng không mua được. */
+  flashNote: string | null;
   /** Thành tiền theo luật Giờ vàng của máy chủ (vượt suất thì cả dòng giá thường); 0 khi dòng không mua được. */
   total: number;
   stock: number;
@@ -58,6 +61,7 @@ function emptyRow(line: GuestCartLine, state: GuestRowState): GuestCartRow {
     unitPrice: null,
     compareAt: null,
     isFlash: false,
+    flashNote: null,
     total: 0,
     stock: 0,
     maxQty: line.quantity,
@@ -66,10 +70,16 @@ function emptyRow(line: GuestCartLine, state: GuestRowState): GuestCartRow {
   };
 }
 
+/**
+ * `denied`: `itemId` của suất → số lượng nhỏ nhất mà báo giá của máy chủ đã tính giá thường dù danh sách Giờ vàng còn suất (SĐT, IP hay thiết bị đã mua ở
+ * đơn trước, chỉ máy chủ biết). Theo suất chứ không theo phân loại: đợt sau của cùng món có suất mới. Từ chối ngay ở 1 là hết suất; từ 2 trở lên máy chủ
+ * không nói còn mấy suất nên câu báo là câu chung của trang thanh toán, không nêu số.
+ */
 export function guestCartView(
   lines: readonly GuestCartLine[],
   products: ReadonlyMap<string, ProductState>,
-  flash: readonly FlashPriceItem[],
+  flash: readonly (FlashPriceItem & { itemId?: string })[],
+  denied?: ReadonlyMap<string, number>,
 ): GuestCartView {
   const rows = lines.map((line): GuestCartRow => {
     const p = products.get(line.slug) ?? { status: 'loading' as const };
@@ -80,9 +90,16 @@ export function guestCartView(
     if (!v) return { ...emptyRow(line, 'gone'), productName: product.name, thumbnail: product.thumbnail ?? product.images?.[0] ?? null };
     const fulfilment = product.fulfiller?.kind ?? (product.fulfilment === 'MERCHANT' ? 'MERCHANT' : 'TUBU');
     const blockedText = pdpUnavailableText(product);
-    const preview = variationLinePreview(v, flash, line.quantity, 0);
-    const compare = preview.pricing.compareAt;
+    const known = variationLinePreview(v, flash, line.quantity, 0);
+    const refusedFrom = denied?.get(flash.find((f) => f.variationId === v.id)?.itemId ?? '') ?? Infinity;
+    const refused = !known.overLimit && line.quantity >= refusedFrom;
+    const preview = refused
+      ? variationLinePreview(v, flash.map((f) => (f.variationId === v.id ? { ...f, perUserLeft: 0 } : f)), line.quantity, 0)
+      : known;
+    // Cả dòng tính giá thường thì gạch giá niêm yết như dòng thường (`strikePrice` của máy chủ), không còn mốc gạch của Giờ vàng.
+    const compare = (preview.overLimit ? variationPricing(v, []) : preview.pricing).compareAt;
     const state: GuestRowState = blockedText ? 'blocked' : v.stock <= 0 ? 'soldOut' : 'ok';
+    const flashNote = state !== 'ok' || !preview.overLimit ? null : refused && refusedFrom > 1 ? guestCopy('flashLimit') : overLimitNote(preview, line.quantity);
     return {
       variationId: line.variationId,
       slug: line.slug,
@@ -95,6 +112,7 @@ export function guestCartView(
       unitPrice: preview.unitPrice,
       compareAt: compare != null && compare > preview.unitPrice ? compare : null,
       isFlash: preview.pricing.isFlash && !preview.overLimit,
+      flashNote,
       total: state === 'ok' ? preview.lineTotal : 0,
       stock: v.stock,
       maxQty: Math.min(GUEST_CART_MAX_QTY, qtyPickMax(v.stock)),

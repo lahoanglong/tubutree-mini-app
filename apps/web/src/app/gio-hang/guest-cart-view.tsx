@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
 import { AlertTriangle, Trash2, Zap } from 'lucide-react';
@@ -27,7 +27,8 @@ import { formatVnd } from '@/lib/format-vnd';
 import { ui, uiBar } from '@/lib/guest-ui';
 import { loginHref } from '@/lib/return-to';
 import { useFlashListExpiry } from '@/lib/use-flash-expiry';
-import { useRunningFlash } from '@/lib/use-flash-sales';
+import { useFlashSalesReady, useRunningFlash } from '@/lib/use-flash-sales';
+import { useSpentFlash } from '@/lib/use-spent-flash';
 import { useFreeShipThreshold } from '@/lib/use-free-ship-threshold';
 import { usePublicConfig } from '@/lib/use-public-config';
 import { guestCheckoutOn } from '@/lib/guest-checkout/flag';
@@ -59,7 +60,10 @@ export function GuestCartView({ empty, gridClassName }: { empty: ReactNode; grid
   const products = useGuestCartProducts(slugs);
   const { flash } = useRunningFlash();
   useFlashListExpiry(flash);
-  const view = guestCartView(lines, products, flash);
+  const flashReady = useFlashSalesReady();
+  const spentFlash = useSpentFlash(flash, flashReady);
+  const [denied, setDenied] = useState<ReadonlyMap<string, number>>(() => new Map());
+  const view = guestCartView(lines, products, [...flash, ...spentFlash], denied);
   const threshold = useFreeShipThreshold();
   // Đặt hàng không đăng nhập (web.guest_checkout_enabled): nút chính sang /thanh-toan; cờ tắt thì vẫn mời đăng nhập như cũ.
   const cfg = usePublicConfig();
@@ -71,6 +75,24 @@ export function GuestCartView({ empty, gridClassName }: { empty: ReactNode; grid
   // để giỏ cùng số với /thanh-toan. Chưa có báo giá khớp giỏ hiện tại thì giữ cách tính trên máy.
   const buyLines = view.rows.filter((r) => r.state === 'ok').map((r) => ({ variationId: r.variationId, quantity: r.quantity }));
   const { quote: sq, shipTo } = useGuestCartQuote(buyLines, guestCheckout && view.settled);
+  // Nhớ số lượng máy chủ đã tính giá thường thay vì đọc thẳng báo giá: mỗi lần bấm +/- báo giá về null khoảng một giây, đọc thẳng thì giá và câu báo nháy.
+  useEffect(() => {
+    if (!sq?.items) return;
+    const items = sq.items;
+    setDenied((prev) => {
+      const next = new Map(prev);
+      for (const it of items) {
+        const offer = flash.find((f) => f.variationId === it.variationId);
+        if (!offer) continue;
+        const min = next.get(offer.itemId) ?? Infinity;
+        if (it.isFlash && it.quantity >= min) next.delete(offer.itemId);
+        else if (it.isFlash === false && it.quantity < min && offer.flashPrice < it.unitPrice) next.set(offer.itemId, it.quantity);
+      }
+      return next;
+    });
+    // Chỉ xét khi báo giá về hoặc danh sách Giờ vàng vừa tải được, không theo từng lần `flash` đổi: suất mở SAU báo giá không phải suất máy chủ đã từ chối.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sq, flashReady]);
 
   // Cùng sự kiện với giỏ đã đăng nhập; khách chưa đăng nhập phân biệt bằng sự kiện không có tài khoản. Một lần mỗi lần mở giỏ, khi mọi dòng đã có giá.
   // Chờ hydrate: bản dựng sẵn cho khách hydrate ngay khối này với giỏ trống của máy chủ, giỏ thật (localStorage) chỉ có từ lượt vẽ sau.
@@ -259,13 +281,6 @@ function GuestLine({ row, retry }: { row: GuestCartRow; retry: { status: string;
   };
   const footer = (
     <div className="flex flex-col gap-1">
-      {row.isFlash && buyable && (
-        <div>
-          <Badge tone="promo" size="sm" icon={Zap}>
-            Giờ vàng
-          </Badge>
-        </div>
-      )}
       {(status || stockNote) && (
         <p className="flex items-center gap-1 text-caption text-warning-fg">
           <AlertTriangle size={13} aria-hidden className="shrink-0" />
@@ -285,6 +300,18 @@ function GuestLine({ row, retry }: { row: GuestCartRow; retry: { status: string;
           {row.quantity > 1 && <span className="text-caption tabular-nums text-[color:var(--color-text-secondary)]">Thành tiền {formatVnd(row.total)}</span>}
         </div>
       )}
+      {/* Nhãn Giờ vàng và câu mất giá thay nhau ở một chỗ DƯỚI bộ đếm: bấm + quá suất thì nút không dịch khỏi ngón tay. Vùng báo luôn có mặt, chỉ đổi
+          chữ: vùng role=status gắn cùng lúc với chữ thì nhiều trình đọc màn hình không đọc. */}
+      {row.isFlash && buyable && (
+        <div>
+          <Badge tone="promo" size="sm" icon={Zap}>
+            Giờ vàng
+          </Badge>
+        </div>
+      )}
+      <div role="status" data-testid="cart-flash-note" className="text-caption text-warning-fg empty:-mt-1">
+        {row.flashNote}
+      </div>
     </div>
   );
   return (
