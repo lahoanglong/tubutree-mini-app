@@ -176,6 +176,7 @@ Kiểm thử (không cần Docker/rclone/mạng): `bash ops/test-backup-offsite.
   `KEEP_ALIVE_TIMEOUT=55000`. Mục đích: hết 502 lẻ "error reading status line" do Apache tái dùng kết nối Node vừa đóng
   (A3-010). Dán lại hai file phase2 (khối lệnh ở runbook mục 1.5) để có hiệu lực; vhost đang chạy không dán lại vẫn hoạt động như cũ.
   Dự phòng nếu vẫn thấy 502 lẻ: thêm `disablereuse=On` sau `ttl=30`.
+- Tạo `/root/.config/tubu/ops.env` trên VPS theo `ops/ops.env.example` (chmod 600). Thiếu tệp này thì lệnh kiểm biên bên dưới báo WARN "chưa so với IP VPS".
 - `bash ops/check-edge.sh` (từ máy bất kỳ) kiểm DNS (so với `IP_VPS_TUBU`), hạn chứng chỉ (WARN dưới 21 ngày, FAIL dưới 7),
   HTTP, nén, `Cache-Control`, `cf-cache-status` và `/api/health`; thêm `--local` trên VPS để kiểm đĩa (WARN 80%, FAIL 90%),
   container `unhealthy`, cron certbot và bản backup mới nhất. Chỉ đọc, thoát 1 khi có FAIL, `--help` liệt kê tuỳ chọn. Chưa

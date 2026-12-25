@@ -6,7 +6,8 @@
 //
 // Log CI cũng công khai: chỉ in giá trị ĐÃ CHE. Cần số trong test thì dùng 0900000xxx, cần IP thì dùng 203.0.113.x.
 // Script cần giá trị thật thì đọc ~/.config/tubu/ops.env (mẫu: ops/ops.env.example).
-// Không bắt được: số trong ảnh, số cố định, số bị tách qua nhiều dòng. Không gọi mạng, không ghi tệp.
+// Không bắt được: số trong ảnh, số cố định, số tách qua nhiều dòng, số viết trong ngoặc hoặc trộn hai loại dấu, số mất số 0 đầu,
+// số đẹp trùng mẫu giả ở `looksFake` (4 chữ số giống nhau hoặc 5 chữ số liên tiếp), IPv6. Không gọi mạng, không ghi tệp.
 import { execFileSync } from 'node:child_process';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
@@ -57,13 +58,13 @@ export const ALLOW_IP = [
   },
 ];
 
-const PHONE =/(?:(?<![0-9A-Za-z])|(?<=\\[nrt]))(?<!\d[.,])(?:\+?84|0084|0)[ .-]?[35789](?:[ .-]?\d){8}(?![0-9A-Za-z])/g;
+const PHONE =/(?:(?<![0-9A-Za-z])|(?<=\\[nrt]))(?<!\d\.)(?:\+?84|0084|0)[ .-]?[35789](?:[ .-]?\d){8}(?![0-9A-Za-z])/g;
 // Dấu chấm có thể bị thoát trong regex (`1\.2\.3\.4`).
-const IPV4 = /(?<![\w.])\d{1,3}(?:\\*\.\d{1,3}){3}(?![\w]|\\*\.\d)/g;
+const IPV4 = /(?:(?<![\w.])|(?<=\\[nrt]))\d{1,3}(?:\\*\.\d{1,3}){3}(?![\w]|\\*\.\d)/g;
 
 /** Số dán từ Zalo hay mang ký tự vô hình giữa các chữ số; test viết chúng nguyên dạng hoặc dạng thoát `\u200b`. */
 const dropInvisible = (s) =>
-  s.replace(/[\u00ad\u200b-\u200f\u2060-\u2064\ufeff]|\\u(?:00ad|200[b-f]|206[0-4]|feff)/gi, '').replace(/\u00a0|\\u00a0/gi, ' ');
+  s.replace(/[\u00ad\u200b-\u200f\u2060-\u2064\ufeff]|\\u(?:00ad|200[b-f]|206[0-4]|feff)/gi, '').replace(/\u00a0|\\u00a0|%(?:20|2B|2F|3A)/gi, ' ');
 
 export const normalizePhone = (raw) => `0${raw.replace(/\D/g, '').replace(/^(?:0084|84|0)/, '')}`;
 export const maskPhone = (n) => `${n.slice(0, 3)}*****${n.slice(-2)}`;
@@ -110,7 +111,7 @@ export function findViolations(files) {
       for (const m of text.matchAll(IPV4)) {
         const ip = m[0].replaceAll('\\', '');
         // `Chrome/130.0.0.0`: số phiên bản trong user agent, không phải địa chỉ.
-        if (/[A-Za-z]\/$/.test(text.slice(0, m.index))) continue;
+        if (/(?:Chrome|Chromium|CriOS|Edg|EdgA|OPR|Version|SamsungBrowser|FBAV|Zalo)\/$/.test(text.slice(0, m.index))) continue;
         if (isHarmlessIp(ip) || first.has(Number(ip.split('.')[0]))) continue;
         out.push({ path: f.path, line: i + 1, kind: 'địa chỉ IP', masked: maskIp(ip) });
       }

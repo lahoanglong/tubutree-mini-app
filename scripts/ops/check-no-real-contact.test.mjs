@@ -47,13 +47,13 @@ test('thêm một số và một IP như thật: thoát 1, in path:line, không 
 
 test('bắt mọi cách viết số', () => {
   const [a, b, c] = [NINE.slice(0, 2), NINE.slice(2, 5), NINE.slice(5)];
-  for (const s of [PHONE, `+84${NINE}`, `84${NINE}`, `0084${NINE}`, `0${a} ${b} ${c}`, `0${a}.${b}.${c}`, `0${a}-${b}-${c}`, `+84 ${a} ${b} ${c}`, `https://zalo.me/${PHONE}`, `tel:+84${NINE}`, `"\\n${PHONE}"`, `_${PHONE}_`, `0${a}\u200b${b}\u2060${c}`, `0${a}\\u200b${b}\\u2060${c}`, `\\ufeff0${a}\u00a0${b}\\u00a0${c}`]) {
+  for (const s of [PHONE, `+84${NINE}`, `84${NINE}`, `0084${NINE}`, `0${a} ${b} ${c}`, `0${a}.${b}.${c}`, `0${a}-${b}-${c}`, `+84 ${a} ${b} ${c}`, `https://zalo.me/${PHONE}`, `tel:+84${NINE}`, `"\\n${PHONE}"`, `_${PHONE}_`, `12,${PHONE},Nguyen Van A`, `[1,${PHONE}]`, `https://zalo.me%2F${PHONE}`, `text=%2B84${NINE}`, `0${a}\u200b${b}\u2060${c}`, `0${a}\\u200b${b}\\u2060${c}`, `\\ufeff0${a}\u00a0${b}\\u00a0${c}`]) {
     assert.equal(scan(`x ${s} y`).length, 1, s);
   }
 });
 
 test('bắt IP trong lệnh, URL, CIDR và regex đã thoát dấu chấm', () => {
-  for (const s of [IP, `root@${IP}`, `http://${IP}:8080/`, `${IP}/32`, IP.replaceAll('.', '\\.'), IP.replaceAll('.', '\\\\.')]) assert.equal(scan(`x ${s} y`).length, 1, s);
+  for (const s of [IP, `root@${IP}`, `http://${IP}:8080/`, `${IP}/32`, `"\\n${IP}"`, `/dev/tcp/${IP}/22`, `u=http%3A%2F%2F${IP}`, IP.replaceAll('.', '\\.'), IP.replaceAll('.', '\\\\.')]) assert.equal(scan(`x ${s} y`).length, 1, s);
 });
 
 test('không bắt nhầm: số cửa hàng, dải giả, IP nội bộ và tài liệu, phiên bản trình duyệt, số tiền, SVG, ngày giờ', () => {

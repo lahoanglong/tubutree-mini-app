@@ -739,7 +739,7 @@ describe('cấu hình cutover', () => {
     expect(blogAt).toBeLessThan(vhost.indexOf('ProxyPass / http://127.0.0.1:14000/'));
   });
 
-  it('vhost apex: khối chuyển hướng blog 301 sang https://blog.tubutree.com phủ đúng nhóm đường dẫn của isWpBlogPath và không còn reverse proxy về 203.0.113.20', () => {
+  it('vhost apex: khối chuyển hướng blog 301 sang https://blog.tubutree.com phủ đúng nhóm đường dẫn của isWpBlogPath và chỉ reverse proxy về loopback', () => {
     const vhost = read('ops/vietnix-vhost-apex.conf.cutover');
     const activeLines = vhost.split('\n').filter((line) => !line.trimStart().startsWith('#'));
     const active = activeLines.join('\n');
@@ -747,7 +747,10 @@ describe('cấu hình cutover', () => {
       expect(active, prefix).toMatch(new RegExp(`\\b${prefix}\\b`));
     }
     expect(activeLines.some((line) => /^\s*RewriteRule .*https:\/\/blog\.tubutree\.com\/.*\[R=301,L\]/.test(line))).toBe(true);
-    expect(activeLines.some((line) => /203\.0\.113\.20|SSLProxyEngine|ProxyPassMatch/.test(line))).toBe(false);
+    expect(activeLines.some((line) => /SSLProxyEngine|ProxyPassMatch/.test(line))).toBe(false);
+    const proxied = activeLines.filter((line) => /^\s*ProxyPass(?:Reverse)?\s/.test(line) && !/\s!\s*$/.test(line));
+    expect(proxied.length).toBeGreaterThan(0);
+    for (const line of proxied) expect(line).toMatch(/\shttp:\/\/127\.0\.0\.1:14000\//);
   });
 
   it('vhost apex: /wp-content/uploads/ phục vụ thẳng từ đĩa, chỉ đọc, chặn thực thi, không bị chuyển hướng sang blog, và đứng TRƯỚC `ProxyPass /`', () => {

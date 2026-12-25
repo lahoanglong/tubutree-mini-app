@@ -227,8 +227,11 @@ describe('ops/check-edge.sh', () => {
     const fromEnvFile = run(goodWorld({ dig: '1.2.3.4' }), [], 'TUBU_VPS_IP=203.0.113.10\n', false);
     expect(lines(fromEnvFile.out, 'WARN').join('\n')).toContain('mong đợi 203.0.113.10');
     const missing = run(goodWorld({ dig: '1.2.3.4' }), [], undefined, false);
-    expect(lines(missing.out, 'INFO').join('\n')).toContain('chưa so với IP VPS');
+    // Cron chỉ in WARN và FAIL, nên thiếu tệp env phải là WARN.
+    expect(lines(missing.out, 'WARN').join('\n')).toContain('chưa so với IP VPS');
     expect(missing.out).not.toContain('đúng IP VPS');
+    const skipped = run(goodWorld({ dig: '1.2.3.4' }), ['--expect-ip', '']);
+    expect(lines(skipped.out, 'WARN')).toEqual([]);
   });
 
   it('máy tối giản không có dig/host/nslookup: rơi xuống getent ahosts, lọc IPv4 và dòng trùng, không WARN', () => {

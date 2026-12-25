@@ -61,6 +61,7 @@ Cách tải: GET công khai, 3 luồng, nghỉ 120 ms giữa hai request, `--res
 Script nằm trong repo (`ops/`), lên VPS khi nhánh này merge và deploy (`/opt/tubutree/ops/`). Cần cả `ops/` lẫn `scripts/ops/`.
 
 ```bash
+source ~/.config/tubu/ops.env   # có TUBU_VPS_IP
 # 0. Kiểm điều kiện, KHÔNG đổi gì (thoát 0 = đủ điều kiện, 2 = thiếu, in rõ mục FAIL):
 ssh -i ~/.ssh/chodeli_vietnix_vps root@$TUBU_VPS_IP 'cd /opt/tubutree && bash ops/cutover-apex-apply.sh'
 

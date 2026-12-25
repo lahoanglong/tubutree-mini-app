@@ -181,7 +181,7 @@ Chỗ nào khác đề xuất ban đầu thì có ghi "(đổi)".
 - VPS có bao nhiêu vCPU? Máy nhiều lõi nên đặt `API_CPUS=2`.
 - Có nhóm Zalo/fanpage/TikTok để dẫn khách vào cộng đồng không?
 - AI tư vấn đã có khoá nhà cung cấp chưa? Có thì bật sau khi thử 20 câu hỏi thật.
-- Kho gomdon "Fuwa3e Tubu HCM", Golf Park 1 đường số 2, P. Long Bình, TP Thủ Đức: địa chỉ giữ nguyên; SĐT kho đã chốt là 0899149229 (không còn 0900000541).
+- Kho gomdon "Fuwa3e Tubu HCM", Golf Park 1 đường số 2, P. Long Bình, TP Thủ Đức: địa chỉ giữ nguyên; SĐT kho đã chốt là 0899149229 (không còn 096*****41).
 
 ## Việc chủ dự án phải tự làm (agent không làm thay được)
 

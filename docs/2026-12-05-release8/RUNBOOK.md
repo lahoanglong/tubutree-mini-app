@@ -25,7 +25,7 @@ W243 (rút ngắn giữ khoá kho) CHỈ vào nếu có GO (xem done.md); nếu 
 5. Đĩa VPS < 85% (`df -h /`); ≥ 80% thì `docker builder prune -f` trước khi build.
 
 ## Trình tự (1 migration, chỉ đổi ràng buộc CHECK của bảng users)
-Ba script nằm ở `docs/2026-10-28-review/tools/deploy/` (`dep1-prepare.sh`, `dep2-window.sh`, `dep3-check.sh`); chạy từng cái qua SSH `ssh -i ~/.ssh/chodeli_vietnix_vps root@$TUBU_VPS_IP 'bash -s' -- <SHA> [EXPECT] < script`.
+Ba script nằm ở `docs/2026-10-28-review/tools/deploy/` (`dep1-prepare.sh`, `dep2-window.sh`, `dep3-check.sh`); nạp IP bằng `source ~/.config/tubu/ops.env` rồi chạy từng cái qua SSH `ssh -i ~/.ssh/chodeli_vietnix_vps root@$TUBU_VPS_IP 'bash -s' -- <SHA> [EXPECT] < script`.
 1. **dep1** `<SHA>`: ff-only, giữ image đang chạy (`:prev-c303066f` + `:rollback`), build api + web (~6 phút, API vẫn phục vụ), check-env, go-live pre-deploy (0 FAIL; WARN cũ là bình thường), `.pending-migrations` phải có **1 dòng**.
 2. **dep2** `<SHA> 1`: dừng API, backup `pg_dump` + gunzip OK, `migrate deploy` (áp đúng 1 migration `20261205000100_tubu_w302_notify_consent_source`, 364 → 365; mất chưa tới 1 giây, API đã dừng nên không giao dịch nào chờ khoá `users`), seed-reference, bật web rồi API; API ngừng ~25 giây. Đây là bước làm khách gián đoạn: chỉ chạy trong cửa sổ.
 3. **dep3**: go-live post-deploy, smoke, ảnh /api/img, WELCOME30, log 10 phút. Sau đó `mkdir -p /root/golive-archive/<sha8> && mv .golive-pre.txt .golive-post.txt /root/golive-archive/<sha8>/`.

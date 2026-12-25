@@ -25,6 +25,8 @@ CURL_TIMEOUT="${CURL_TIMEOUT:-15}"
 API_LOCAL_URL="${API_LOCAL_URL:-http://127.0.0.1:14001}"
 APP_LOCAL_URL="${APP_LOCAL_URL:-http://127.0.0.1:14000}"
 LOCAL=0
+# 1 khi người chạy tự đưa --expect-ip: giá trị rỗng lúc đó là cố ý bỏ so sánh, không phải thiếu cấu hình.
+SKIP_IP=0
 
 usage() {
   cat <<EOF
@@ -66,7 +68,7 @@ while [ $# -gt 0 ]; do
       case "$1" in
         --api-host) API_HOST="$2" ;;
         --app-host) APP_HOST="$2" ;;
-        --expect-ip) EXPECT_IP="$2" ;;
+        --expect-ip) EXPECT_IP="$2"; SKIP_IP=1 ;;
         --api-path) API_PATH="$2" ;;
         --warn-days) CERT_WARN_DAYS="$2" ;;
         --fail-days) CERT_FAIL_DAYS="$2" ;;
@@ -180,8 +182,10 @@ check_dns() {
   list="$(printf '%s' "$ips" | tr '\n' ' ' | sed 's/ $//')"
   if [ -z "$list" ]; then
     fail "$host DNS: không có bản ghi A"
+  elif [ -z "$EXPECT_IP" ] && [ "$SKIP_IP" = 1 ]; then
+    info "$host DNS: $list"
   elif [ -z "$EXPECT_IP" ]; then
-    info "$host DNS: $list (chưa so với IP VPS: đặt TUBU_VPS_IP trong ~/.config/tubu/ops.env hoặc dùng --expect-ip)"
+    warn "$host DNS: $list (chưa so với IP VPS: đặt TUBU_VPS_IP trong ~/.config/tubu/ops.env hoặc dùng --expect-ip)"
   elif printf '%s\n' "$ips" | grep -qx "$EXPECT_IP"; then
     ok "$host DNS: $list (đúng IP VPS)"
   elif [ "$cloudflare" = 1 ]; then
