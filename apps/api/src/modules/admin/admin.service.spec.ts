@@ -278,7 +278,7 @@ describe('AdminService.reviewDealerApplication', () => {
   it('duyệt người đang là STAFF có nhóm việc → thu hồi grant cao hơn DEALER và gỡ staffPermissions trong cùng transaction', async () => {
     const { $transaction, userUpdate, queryRaw } = makeApproveTx({ applicantRole: 'STAFF' });
     queryRaw.mockReset().mockResolvedValueOnce([]).mockResolvedValue([
-      { role: 'STAFF', isBlocked: false, metadata: null, phone: '0899625240', staffPermissions: ['CSKH', 'KHO'] },
+      { role: 'STAFF', isBlocked: false, metadata: null, phone: '0900000240', staffPermissions: ['CSKH', 'KHO'] },
     ]);
     const prisma = makePrisma({
       dealerApplication: { findUnique: jest.fn().mockResolvedValue({ id: 'd1', status: 'PENDING', userId: 'u1' }) },
@@ -286,14 +286,14 @@ describe('AdminService.reviewDealerApplication', () => {
     });
     (rbac.revokeGrantsAbove as jest.Mock).mockClear();
     await mkAdmin(prisma).reviewDealerApplication('admin1', 'd1', true, 't1');
-    expect(rbac.revokeGrantsAbove).toHaveBeenCalledWith('0899625240', 'DEALER');
+    expect(rbac.revokeGrantsAbove).toHaveBeenCalledWith('0900000240', 'DEALER');
     expect((userUpdate.mock.calls[0][0] as { data: { staffPermissions?: string[] } }).data.staffPermissions).toEqual([]);
   });
 
   it('duyệt người đang là ADMIN (còn admin khác) → thu hồi grant cao hơn DEALER', async () => {
     const { $transaction, queryRaw } = makeApproveTx({ applicantRole: 'ADMIN', otherActiveAdmins: 2 });
     queryRaw.mockReset().mockResolvedValueOnce([]).mockResolvedValue([
-      { role: 'ADMIN', isBlocked: false, metadata: null, phone: '0899625241', staffPermissions: [] },
+      { role: 'ADMIN', isBlocked: false, metadata: null, phone: '0900000241', staffPermissions: [] },
     ]);
     const prisma = makePrisma({
       dealerApplication: { findUnique: jest.fn().mockResolvedValue({ id: 'd1', status: 'PENDING', userId: 'u1' }) },
@@ -301,7 +301,7 @@ describe('AdminService.reviewDealerApplication', () => {
     });
     (rbac.revokeGrantsAbove as jest.Mock).mockClear();
     await mkAdmin(prisma).reviewDealerApplication('admin1', 'd1', true, 't1');
-    expect(rbac.revokeGrantsAbove).toHaveBeenCalledWith('0899625241', 'DEALER');
+    expect(rbac.revokeGrantsAbove).toHaveBeenCalledWith('0900000241', 'DEALER');
   });
 
   it('từ chối hồ sơ → không đụng RoleGrant', async () => {
@@ -573,10 +573,10 @@ describe('AdminService.setUserRole', () => {
   it.each(['STAFF', 'ADMIN', 'DEALER', 'AFFILIATE'] as const)('W319c: tài khoản chỉ-OTP (zaloId null, đã xác minh) không được đặt thành %s qua setUserRole', async (role) => {
     const update = jest.fn();
     const prisma = makePrisma({
-      user: { findUnique: jest.fn().mockResolvedValue({ id: 'otp', phone: '0899625240', role: 'CUSTOMER', zaloId: null, phoneVerifiedAt: new Date() }), update },
+      user: { findUnique: jest.fn().mockResolvedValue({ id: 'otp', phone: '0900000240', role: 'CUSTOMER', zaloId: null, phoneVerifiedAt: new Date() }), update },
       dealerTier: { findUnique: jest.fn().mockResolvedValue({ id: 't1' }) },
     });
-    await expect(mkAdmin(prisma).setUserRole('admin1', '0899625240', role, role === 'DEALER' ? 't1' : undefined)).rejects.toThrow(/chỉ đăng nhập bằng mã SMS/);
+    await expect(mkAdmin(prisma).setUserRole('admin1', '0900000240', role, role === 'DEALER' ? 't1' : undefined)).rejects.toThrow(/chỉ đăng nhập bằng mã SMS/);
     expect(update).not.toHaveBeenCalled();
   });
 
@@ -584,26 +584,26 @@ describe('AdminService.setUserRole', () => {
     const update = jest.fn();
     const prisma = makePrisma({
       user: {
-        findUnique: jest.fn().mockResolvedValue({ id: 'squatter', phone: '0899625240', role: 'CUSTOMER', phoneVerifiedAt: null }),
+        findUnique: jest.fn().mockResolvedValue({ id: 'squatter', phone: '0900000240', role: 'CUSTOMER', phoneVerifiedAt: null }),
         update,
       },
     });
-    await expect(mkAdmin(prisma).setUserRole('admin1', '0899625240', 'STAFF')).rejects.toThrow(/chưa được xác minh trên Mini App Zalo/);
+    await expect(mkAdmin(prisma).setUserRole('admin1', '0900000240', 'STAFF')).rejects.toThrow(/chưa được xác minh trên Mini App Zalo/);
     expect(update).not.toHaveBeenCalled();
   });
 
   // R4-ADMIN-10: admin dán SĐT từ Zalo (+84…/84…, có khoảng trắng) — User.phone lưu 0xxxxxxxxx nên tra đúng chuỗi gõ
   // vào báo nhầm "chưa mở Mini App".
-  it.each(['+84899625240', '84899625240', '0899 625 240', ' +84 899.625.240 '])(
-    'SĐT dạng %p → tra theo dạng lưu 0899625240 và thu hồi grant theo đúng SĐT đó',
+  it.each(['+84900000240', '84900000240', '0900 000 240', ' +84 900.000.240 '])(
+    'SĐT dạng %p → tra theo dạng lưu 0900000240 và thu hồi grant theo đúng SĐT đó',
     async (typed) => {
-      const findUnique = jest.fn().mockResolvedValue({ id: 'u1', phone: '0899625240', role: 'ADMIN' });
-      const update = jest.fn().mockResolvedValue({ id: 'u1', phone: '0899625240', role: 'STAFF', fullName: 'X' });
+      const findUnique = jest.fn().mockResolvedValue({ id: 'u1', phone: '0900000240', role: 'ADMIN' });
+      const update = jest.fn().mockResolvedValue({ id: 'u1', phone: '0900000240', role: 'STAFF', fullName: 'X' });
       const prisma = makePrisma({ user: { findUnique, update, count: jest.fn().mockResolvedValue(1) } });
       (rbac.revokeGrantsAbove as jest.Mock).mockClear();
       await mkAdmin(prisma).setUserRole('admin1', typed, 'STAFF');
-      expect(findUnique).toHaveBeenCalledWith({ where: { phone: '0899625240' } });
-      expect(rbac.revokeGrantsAbove).toHaveBeenCalledWith('0899625240', 'STAFF', expect.anything());
+      expect(findUnique).toHaveBeenCalledWith({ where: { phone: '0900000240' } });
+      expect(rbac.revokeGrantsAbove).toHaveBeenCalledWith('0900000240', 'STAFF', expect.anything());
     },
   );
 
@@ -618,14 +618,14 @@ describe('AdminService.setUserRole', () => {
   });
 
   // Ký tự vô hình ở GIỮA số (dán từ Zalo/Word) không phải lỗi của admin: bỏ chúng rồi mới chuẩn hoá, không báo "SĐT không hợp lệ".
-  it.each(['0899\u2060625240', '0899625\u200b240', '\ufeff0899 625\u00ad 240'])('SĐT %p có ký tự vô hình giữa số → tra theo 0899625240', async (typed) => {
-    const findUnique = jest.fn().mockResolvedValue({ id: 'u1', phone: '0899625240', role: 'ADMIN' });
-    const update = jest.fn().mockResolvedValue({ id: 'u1', phone: '0899625240', role: 'STAFF', fullName: 'X' });
+  it.each(['0900\u2060000240', '0900000\u200b240', '\ufeff0900 000\u00ad 240'])('SĐT %p có ký tự vô hình giữa số → tra theo 0900000240', async (typed) => {
+    const findUnique = jest.fn().mockResolvedValue({ id: 'u1', phone: '0900000240', role: 'ADMIN' });
+    const update = jest.fn().mockResolvedValue({ id: 'u1', phone: '0900000240', role: 'STAFF', fullName: 'X' });
     const prisma = makePrisma({ user: { findUnique, update, count: jest.fn().mockResolvedValue(1) } });
     (rbac.revokeGrantsAbove as jest.Mock).mockClear();
     await mkAdmin(prisma).setUserRole('admin1', typed, 'STAFF');
-    expect(findUnique).toHaveBeenCalledWith({ where: { phone: '0899625240' } });
-    expect(rbac.revokeGrantsAbove).toHaveBeenCalledWith('0899625240', 'STAFF', expect.anything());
+    expect(findUnique).toHaveBeenCalledWith({ where: { phone: '0900000240' } });
+    expect(rbac.revokeGrantsAbove).toHaveBeenCalledWith('0900000240', 'STAFF', expect.anything());
   });
 
   it.each(['0912345678 Lan', '12'])('SĐT %p lẫn chữ hoặc quá ngắn → 400 tiếng Việt, không tra DB', async (typed) => {
@@ -643,11 +643,11 @@ describe('AdminService.setUserRole', () => {
   });
 
   it('cấp role: update đúng user + trả previousRole (audit ai đổi)', async () => {
-    const update = jest.fn().mockResolvedValue({ id: 'u1', phone: '0899625240', role: 'ADMIN', fullName: 'X' });
+    const update = jest.fn().mockResolvedValue({ id: 'u1', phone: '0900000240', role: 'ADMIN', fullName: 'X' });
     const prisma = makePrisma({
-      user: { findUnique: jest.fn().mockResolvedValue({ id: 'u1', phone: '0899625240', role: 'CUSTOMER' }), update },
+      user: { findUnique: jest.fn().mockResolvedValue({ id: 'u1', phone: '0900000240', role: 'CUSTOMER' }), update },
     });
-    const out = await mkAdmin(prisma).setUserRole('admin1', ' 0899625240 ', 'ADMIN');
+    const out = await mkAdmin(prisma).setUserRole('admin1', ' 0900000240 ', 'ADMIN');
     expect(update).toHaveBeenCalledWith({
       where: { id: 'u1' },
       data: { role: 'ADMIN' },
@@ -661,20 +661,20 @@ describe('AdminService.setUserRole', () => {
   // RoleGrant — applyGrants (chỉ nâng, gọi mỗi lần refresh token) đọc thấy grant ADMIN còn
   // hiệu lực rồi tự phục hồi ngay sau khi admin vừa thu hồi quyền. Phải gọi revokeGrantsAbove.
   it('hạ role → gọi rbac.revokeGrantsAbove(phone, role mới) để chặn applyGrants tự phục hồi', async () => {
-    const update = jest.fn().mockResolvedValue({ id: 'u1', phone: '0899625240', role: 'CUSTOMER', fullName: 'X' });
+    const update = jest.fn().mockResolvedValue({ id: 'u1', phone: '0900000240', role: 'CUSTOMER', fullName: 'X' });
     const prisma = makePrisma({
-      user: { findUnique: jest.fn().mockResolvedValue({ id: 'u1', phone: '0899625240', role: 'ADMIN' }), update, count: jest.fn().mockResolvedValue(3) },
+      user: { findUnique: jest.fn().mockResolvedValue({ id: 'u1', phone: '0900000240', role: 'ADMIN' }), update, count: jest.fn().mockResolvedValue(3) },
     });
-    await mkAdmin(prisma).setUserRole('admin1', '0899625240', 'CUSTOMER');
-    expect(rbac.revokeGrantsAbove).toHaveBeenCalledWith('0899625240', 'CUSTOMER', expect.anything());
+    await mkAdmin(prisma).setUserRole('admin1', '0900000240', 'CUSTOMER');
+    expect(rbac.revokeGrantsAbove).toHaveBeenCalledWith('0900000240', 'CUSTOMER', expect.anything());
   });
 
   describe('gian hàng đối tác của chủ khi đổi vai trò (luật B)', () => {
     const withRole = (role: string) =>
       makePrisma({
         user: {
-          findUnique: jest.fn().mockResolvedValue({ id: 'u1', phone: '0899625240', role }),
-          update: jest.fn().mockResolvedValue({ id: 'u1', phone: '0899625240', role: 'X', fullName: 'X' }),
+          findUnique: jest.fn().mockResolvedValue({ id: 'u1', phone: '0900000240', role }),
+          update: jest.fn().mockResolvedValue({ id: 'u1', phone: '0900000240', role: 'X', fullName: 'X' }),
           count: jest.fn().mockResolvedValue(3),
         },
       });
@@ -686,18 +686,18 @@ describe('AdminService.setUserRole', () => {
         converted = true;
       });
       (prisma as unknown as { storefront: { findFirst: jest.Mock } }).storefront.findFirst.mockImplementation(async () => (converted ? { id: 's1' } : null));
-      await mkAdmin(prisma).setUserRole('admin1', '0899625240', 'CUSTOMER');
+      await mkAdmin(prisma).setUserRole('admin1', '0900000240', 'CUSTOMER');
       expect(((prisma.user.update as jest.Mock).mock.calls[0][0].data as { affiliateRevokedAt?: Date }).affiliateRevokedAt).toBeInstanceOf(Date);
     });
 
     it('STAFF còn hoa hồng → CUSTOMER: đặt dấu thu hồi; CUSTOMER → AFFILIATE: xoá dấu', async () => {
       const toCustomer = withRole('STAFF');
       (toCustomer as unknown as { commission: { findFirst: jest.Mock } }).commission.findFirst.mockResolvedValue({ id: 'c1' });
-      await mkAdmin(toCustomer).setUserRole('admin1', '0899625240', 'CUSTOMER');
+      await mkAdmin(toCustomer).setUserRole('admin1', '0900000240', 'CUSTOMER');
       const set = (toCustomer.user.update as jest.Mock).mock.calls[0][0].data as { affiliateRevokedAt?: Date | null };
       expect(set.affiliateRevokedAt).toBeInstanceOf(Date);
       const back = withRole('CUSTOMER');
-      await mkAdmin(back).setUserRole('admin1', '0899625240', 'AFFILIATE');
+      await mkAdmin(back).setUserRole('admin1', '0900000240', 'AFFILIATE');
       expect(((back.user.update as jest.Mock).mock.calls[0][0].data as { affiliateRevokedAt?: Date | null }).affiliateRevokedAt).toBeNull();
     });
 
@@ -714,7 +714,7 @@ describe('AdminService.setUserRole', () => {
       ['AFFILIATE', 'CUSTOMER', true],
     ])('%s → %s: xử lý gian hàng = %s', async (from, to, expected) => {
       fulfilment.clearPartnerOnRoleLoss.mockClear();
-      await mkAdmin(withRole(from)).setUserRole('admin1', '0899625240', to as 'CUSTOMER', to === 'DEALER' ? 't1' : undefined);
+      await mkAdmin(withRole(from)).setUserRole('admin1', '0900000240', to as 'CUSTOMER', to === 'DEALER' ? 't1' : undefined);
       expect(fulfilment.clearPartnerOnRoleLoss.mock.calls.length > 0).toBe(expected);
     });
 
@@ -725,13 +725,13 @@ describe('AdminService.setUserRole', () => {
       ['AFFILIATE', 'CUSTOMER', true],
     ])('%s → %s: giữ gian hàng có cờ admin bật tay (spareAdminToggled=%s)', async (from, to, spareAdminToggled) => {
       fulfilment.clearPartnerOnRoleLoss.mockClear();
-      await mkAdmin(withRole(from)).setUserRole('admin1', '0899625240', to as 'CUSTOMER');
+      await mkAdmin(withRole(from)).setUserRole('admin1', '0900000240', to as 'CUSTOMER');
       expect(fulfilment.clearPartnerOnRoleLoss.mock.calls[0]?.[5]).toEqual({ spareAdminToggled });
     });
 
     it('deadlock trong transaction đổi vai trò → 503', async () => {
       const prisma = makePrisma({ $transaction: jest.fn().mockRejectedValue(new Error('deadlock detected (40P01)')) });
-      await expect(mkAdmin(prisma).setUserRole('admin1', '0899625240', 'CUSTOMER')).rejects.toBeInstanceOf(ServiceUnavailableException);
+      await expect(mkAdmin(prisma).setUserRole('admin1', '0900000240', 'CUSTOMER')).rejects.toBeInstanceOf(ServiceUnavailableException);
     });
   });
 
@@ -740,40 +740,40 @@ describe('AdminService.setUserRole', () => {
   it('admin tự hạ quyền CHÍNH MÌNH → từ chối, không đụng tới role', async () => {
     const update = jest.fn();
     const prisma = makePrisma({
-      user: { findUnique: jest.fn().mockResolvedValue({ id: 'admin1', phone: '0899625240', role: 'ADMIN' }), update, count: jest.fn().mockResolvedValue(5) },
+      user: { findUnique: jest.fn().mockResolvedValue({ id: 'admin1', phone: '0900000240', role: 'ADMIN' }), update, count: jest.fn().mockResolvedValue(5) },
     });
-    await expect(mkAdmin(prisma).setUserRole('admin1', '0899625240', 'CUSTOMER')).rejects.toBeInstanceOf(
+    await expect(mkAdmin(prisma).setUserRole('admin1', '0900000240', 'CUSTOMER')).rejects.toBeInstanceOf(
       BadRequestException,
     );
     expect(update).not.toHaveBeenCalled();
   });
 
   it('admin tự đổi role chính mình THÀNH ADMIN (không hạ) → vẫn cho qua', async () => {
-    const update = jest.fn().mockResolvedValue({ id: 'admin1', phone: '0899625240', role: 'ADMIN', fullName: 'X' });
+    const update = jest.fn().mockResolvedValue({ id: 'admin1', phone: '0900000240', role: 'ADMIN', fullName: 'X' });
     const prisma = makePrisma({
-      user: { findUnique: jest.fn().mockResolvedValue({ id: 'admin1', phone: '0899625240', role: 'ADMIN' }), update, count: jest.fn().mockResolvedValue(1) },
+      user: { findUnique: jest.fn().mockResolvedValue({ id: 'admin1', phone: '0900000240', role: 'ADMIN' }), update, count: jest.fn().mockResolvedValue(1) },
     });
-    await expect(mkAdmin(prisma).setUserRole('admin1', '0899625240', 'ADMIN')).resolves.toMatchObject({ ok: true });
+    await expect(mkAdmin(prisma).setUserRole('admin1', '0900000240', 'ADMIN')).resolves.toMatchObject({ ok: true });
   });
 
   it('hạ ADMIN CUỐI CÙNG → từ chối (không còn ai cấp lại quyền cho ai)', async () => {
     const update = jest.fn();
     const count = jest.fn().mockResolvedValue(0);
     const prisma = makePrisma({
-      user: { findUnique: jest.fn().mockResolvedValue({ id: 'u2', phone: '0899625240', role: 'ADMIN' }), update, count },
+      user: { findUnique: jest.fn().mockResolvedValue({ id: 'u2', phone: '0900000240', role: 'ADMIN' }), update, count },
     });
-    await expect(mkAdmin(prisma).setUserRole('admin1', '0899625240', 'STAFF')).rejects.toThrow(/quản trị viên cuối cùng/);
+    await expect(mkAdmin(prisma).setUserRole('admin1', '0900000240', 'STAFF')).rejects.toThrow(/quản trị viên cuối cùng/);
     expect(update).not.toHaveBeenCalled();
     // Admin bị khoá không tính: không vào được trang quản trị để cấp lại quyền cho ai.
     expect(count).toHaveBeenCalledWith({ where: { role: 'ADMIN', isBlocked: false, id: { not: 'u2' } } });
   });
 
   it('hạ một ADMIN khi còn admin khác → cho qua', async () => {
-    const update = jest.fn().mockResolvedValue({ id: 'u2', phone: '0899625240', role: 'STAFF', fullName: 'X' });
+    const update = jest.fn().mockResolvedValue({ id: 'u2', phone: '0900000240', role: 'STAFF', fullName: 'X' });
     const prisma = makePrisma({
-      user: { findUnique: jest.fn().mockResolvedValue({ id: 'u2', phone: '0899625240', role: 'ADMIN' }), update, count: jest.fn().mockResolvedValue(1) },
+      user: { findUnique: jest.fn().mockResolvedValue({ id: 'u2', phone: '0900000240', role: 'ADMIN' }), update, count: jest.fn().mockResolvedValue(1) },
     });
-    await expect(mkAdmin(prisma).setUserRole('admin1', '0899625240', 'STAFF')).resolves.toMatchObject({ ok: true });
+    await expect(mkAdmin(prisma).setUserRole('admin1', '0900000240', 'STAFF')).resolves.toMatchObject({ ok: true });
   });
 
   // R4-ADMIN-6: đếm admin rồi mới ghi, không khoá → hai admin cuối cùng hạ nhau cùng lúc đều qua.
@@ -781,7 +781,7 @@ describe('AdminService.setUserRole', () => {
     const order: string[] = [];
     const update = jest.fn(async () => {
       order.push('update');
-      return { id: 'u2', phone: '0899625240', role: 'STAFF', fullName: 'X' };
+      return { id: 'u2', phone: '0900000240', role: 'STAFF', fullName: 'X' };
     });
     const prisma = makePrisma({
       $executeRaw: jest.fn(async () => {
@@ -791,7 +791,7 @@ describe('AdminService.setUserRole', () => {
       user: {
         findUnique: jest.fn(async () => {
           order.push('read');
-          return { id: 'u2', phone: '0899625240', role: 'ADMIN' };
+          return { id: 'u2', phone: '0900000240', role: 'ADMIN' };
         }),
         update,
         count: jest.fn(async () => {
@@ -800,7 +800,7 @@ describe('AdminService.setUserRole', () => {
         }),
       },
     });
-    await mkAdmin(prisma).setUserRole('admin1', '0899625240', 'STAFF');
+    await mkAdmin(prisma).setUserRole('admin1', '0900000240', 'STAFF');
     expect(order).toEqual(['lock', 'read', 'count', 'update']);
   });
 
@@ -812,10 +812,10 @@ describe('AdminService.setUserRole', () => {
         return 0;
       }),
       user: {
-        findUnique: jest.fn(async () => ({ id: 'u1', phone: '0899625240', role: 'ADMIN' })),
+        findUnique: jest.fn(async () => ({ id: 'u1', phone: '0900000240', role: 'ADMIN' })),
         update: jest.fn(async () => {
           order.push('update');
-          return { id: 'u1', phone: '0899625240', role: 'CUSTOMER', fullName: 'X' };
+          return { id: 'u1', phone: '0900000240', role: 'CUSTOMER', fullName: 'X' };
         }),
         count: jest.fn().mockResolvedValue(3),
       },
@@ -824,7 +824,7 @@ describe('AdminService.setUserRole', () => {
       order.push(db === prisma ? 'revoke-in-tx' : 'revoke-outside');
       return 1;
     });
-    await mkAdmin(prisma).setUserRole('admin1', '0899625240', 'CUSTOMER');
+    await mkAdmin(prisma).setUserRole('admin1', '0900000240', 'CUSTOMER');
     expect(order[0]).toBe('lock');
     expect(order).toContain('revoke-in-tx');
     expect(order).not.toContain('revoke-outside');
@@ -832,25 +832,25 @@ describe('AdminService.setUserRole', () => {
   });
 
   it('L1-02: thu hồi grant lỗi → ném lỗi và role không đổi (giao dịch rollback), không nuốt', async () => {
-    const update = jest.fn().mockResolvedValue({ id: 'u1', phone: '0899625240', role: 'CUSTOMER', fullName: 'X' });
+    const update = jest.fn().mockResolvedValue({ id: 'u1', phone: '0900000240', role: 'CUSTOMER', fullName: 'X' });
     const prisma = makePrisma({
-      user: { findUnique: jest.fn().mockResolvedValue({ id: 'u1', phone: '0899625240', role: 'ADMIN' }), update, count: jest.fn().mockResolvedValue(3) },
+      user: { findUnique: jest.fn().mockResolvedValue({ id: 'u1', phone: '0900000240', role: 'ADMIN' }), update, count: jest.fn().mockResolvedValue(3) },
     });
     (rbac.revokeGrantsAbove as jest.Mock).mockRejectedValueOnce(new Error('db down'));
-    await expect(mkAdmin(prisma).setUserRole('admin1', '0899625240', 'CUSTOMER')).rejects.toThrow('db down');
+    await expect(mkAdmin(prisma).setUserRole('admin1', '0900000240', 'CUSTOMER')).rejects.toThrow('db down');
     expect(update).not.toHaveBeenCalled();
   });
 
   // C-008 (A5N-03, Q-07): cấp DEALER thẳng qua đây trước đây không gán bậc → dealerContext trả tier null
   // và luồng CREDIT bỏ qua hạn mức công nợ. Gán DEALER bắt buộc kèm bậc tồn tại, ghi metadata.dealerTierId.
   describe('gán DEALER bắt buộc chọn bậc (C-008)', () => {
-    const customer = { id: 'u1', phone: '0899625240', role: 'CUSTOMER', metadata: { onboardedAt: '2026-09-01', segments: ['home'] } };
+    const customer = { id: 'u1', phone: '0900000240', role: 'CUSTOMER', metadata: { onboardedAt: '2026-09-01', segments: ['home'] } };
 
     it('thiếu tierId → 400, không đổi role', async () => {
       const update = jest.fn();
       const prisma = makePrisma({ user: { findUnique: jest.fn().mockResolvedValue(customer), update } });
-      await expect(mkAdmin(prisma).setUserRole('admin1', '0899625240', 'DEALER')).rejects.toThrow(/bậc đại lý/);
-      await expect(mkAdmin(prisma).setUserRole('admin1', '0899625240', 'DEALER', '   ')).rejects.toBeInstanceOf(
+      await expect(mkAdmin(prisma).setUserRole('admin1', '0900000240', 'DEALER')).rejects.toThrow(/bậc đại lý/);
+      await expect(mkAdmin(prisma).setUserRole('admin1', '0900000240', 'DEALER', '   ')).rejects.toBeInstanceOf(
         BadRequestException,
       );
       expect(update).not.toHaveBeenCalled();
@@ -862,21 +862,21 @@ describe('AdminService.setUserRole', () => {
         user: { findUnique: jest.fn().mockResolvedValue(customer), update },
         dealerTier: { findUnique: jest.fn().mockResolvedValue(null) },
       });
-      await expect(mkAdmin(prisma).setUserRole('admin1', '0899625240', 'DEALER', 'ghost')).rejects.toThrow(
+      await expect(mkAdmin(prisma).setUserRole('admin1', '0900000240', 'DEALER', 'ghost')).rejects.toThrow(
         /không tồn tại/,
       );
       expect(update).not.toHaveBeenCalled();
     });
 
     it('tierId hợp lệ → role DEALER + metadata.dealerTierId, giữ nguyên metadata cũ', async () => {
-      const update = jest.fn().mockResolvedValue({ id: 'u1', phone: '0899625240', role: 'DEALER', fullName: 'X' });
+      const update = jest.fn().mockResolvedValue({ id: 'u1', phone: '0900000240', role: 'DEALER', fullName: 'X' });
       const tierFind = jest.fn().mockResolvedValue({ id: 'dealer_l3' });
       const prisma = makePrisma({
         user: { findUnique: jest.fn().mockResolvedValue(customer), update },
         dealerTier: { findUnique: tierFind },
         $queryRaw: jest.fn().mockResolvedValue([{ metadata: customer.metadata }]),
       });
-      const out = await mkAdmin(prisma).setUserRole('admin1', '0899625240', 'DEALER', ' dealer_l3 ');
+      const out = await mkAdmin(prisma).setUserRole('admin1', '0900000240', 'DEALER', ' dealer_l3 ');
       expect(tierFind).toHaveBeenCalledWith({ where: { id: 'dealer_l3' } });
       expect(update).toHaveBeenCalledWith({
         where: { id: 'u1' },
@@ -891,13 +891,13 @@ describe('AdminService.setUserRole', () => {
     });
 
     it('role khác DEALER: tierId bị bỏ qua, metadata không đụng', async () => {
-      const update = jest.fn().mockResolvedValue({ id: 'u1', phone: '0899625240', role: 'AFFILIATE', fullName: 'X' });
+      const update = jest.fn().mockResolvedValue({ id: 'u1', phone: '0900000240', role: 'AFFILIATE', fullName: 'X' });
       const tierFind = jest.fn();
       const prisma = makePrisma({
         user: { findUnique: jest.fn().mockResolvedValue(customer), update },
         dealerTier: { findUnique: tierFind },
       });
-      await mkAdmin(prisma).setUserRole('admin1', '0899625240', 'AFFILIATE', 'dealer_l3');
+      await mkAdmin(prisma).setUserRole('admin1', '0900000240', 'AFFILIATE', 'dealer_l3');
       expect(tierFind).not.toHaveBeenCalled();
       expect(update).toHaveBeenCalledWith(expect.objectContaining({ data: { role: 'AFFILIATE', affiliateRevokedAt: null } }));
     });
@@ -3746,11 +3746,11 @@ describe('AdminService: đánh dấu danh sách ảnh /img cũ sau khi đổi va
   };
 
   describe('setUserRole', () => {
-    const roleUpdate = { id: 'u1', phone: '0899625240', role: 'ADMIN', fullName: 'X' };
+    const roleUpdate = { id: 'u1', phone: '0900000240', role: 'ADMIN', fullName: 'X' };
     const prismaFor = (over: Record<string, unknown> = {}) =>
       makePrisma({
         user: {
-          findUnique: jest.fn().mockResolvedValue({ id: 'u1', phone: '0899625240', role: 'CUSTOMER' }),
+          findUnique: jest.fn().mockResolvedValue({ id: 'u1', phone: '0900000240', role: 'CUSTOMER' }),
           update: jest.fn().mockResolvedValue(roleUpdate),
           count: jest.fn().mockResolvedValue(3),
           ...over,
@@ -3767,25 +3767,25 @@ describe('AdminService: đánh dấu danh sách ảnh /img cũ sau khi đổi va
         insideCalls = invalidateRegistry.mock.calls.length;
         return out;
       });
-      await svc.setUserRole('admin1', '0899625240', 'ADMIN');
+      await svc.setUserRole('admin1', '0900000240', 'ADMIN');
       expect(insideCalls).toBe(0);
       expect(invalidateRegistry).toHaveBeenCalledTimes(1);
     });
 
     it('không tìm thấy user → ném lỗi, KHÔNG đánh dấu', async () => {
       const { svc, invalidateRegistry } = mkMarked(prismaFor({ findUnique: jest.fn().mockResolvedValue(null) }));
-      await expect(svc.setUserRole('admin1', '0899625240', 'ADMIN')).rejects.toBeInstanceOf(NotFoundException);
+      await expect(svc.setUserRole('admin1', '0900000240', 'ADMIN')).rejects.toBeInstanceOf(NotFoundException);
       expect(invalidateRegistry).not.toHaveBeenCalled();
     });
 
     it('ghi user lỗi trong giao dịch → ném lỗi, KHÔNG đánh dấu', async () => {
       const { svc, invalidateRegistry } = mkMarked(prismaFor({ update: jest.fn().mockRejectedValue(new Error('db down')) }));
-      await expect(svc.setUserRole('admin1', '0899625240', 'ADMIN')).rejects.toThrow('db down');
+      await expect(svc.setUserRole('admin1', '0900000240', 'ADMIN')).rejects.toThrow('db down');
       expect(invalidateRegistry).not.toHaveBeenCalled();
     });
 
     it('không tiêm ImageResizeService (@Optional) → vẫn chạy bình thường', async () => {
-      await expect(mkAdmin(prismaFor()).setUserRole('admin1', '0899625240', 'ADMIN')).resolves.toMatchObject({ previousRole: 'CUSTOMER' });
+      await expect(mkAdmin(prismaFor()).setUserRole('admin1', '0900000240', 'ADMIN')).resolves.toMatchObject({ previousRole: 'CUSTOMER' });
     });
   });
 

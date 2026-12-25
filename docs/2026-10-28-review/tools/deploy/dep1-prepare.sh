@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runbook docs/launch/deploy-rollback-runbook.md mục 5, bước 1–4 (API cũ vẫn phục vụ khách).
-# Dùng: ssh -i ~/.ssh/chodeli_vietnix_vps root@14.225.207.177 'bash -s' -- <SHA đầy đủ> < dep1-prepare.sh
+# Dùng: ssh -i ~/.ssh/chodeli_vietnix_vps root@$TUBU_VPS_IP 'bash -s' -- <SHA đầy đủ> < dep1-prepare.sh
 # Chạy lại an toàn: ff-only; thẻ :rollback và :prev-* gắn lại cho image ĐANG CHẠY (chưa build nên chưa khác), không ghi đè thẻ trỏ image khác.
 set -euo pipefail
 SHA="${1:?thiếu SHA}"

@@ -2,8 +2,8 @@ import { maskPhone, maskPhoneEnds, maskPhoneLikeRuns, maskPhoneOrNull, maskVnPho
 
 describe('mask-pii (R2-PLATFORM-10: không ghi SĐT nguyên văn vào log)', () => {
   it('SĐT giữ 3 số đầu + 3 số cuối', () => {
-    expect(maskPhone('0910087109')).toBe('091****109');
-    expect(maskPhone('+84910087109')).toBe('+84****109');
+    expect(maskPhone('0900000109')).toBe('090****109');
+    expect(maskPhone('+84900000109')).toBe('+84****109');
   });
 
   it('chuỗi ngắn hoặc rỗng không lộ gì', () => {
@@ -16,8 +16,8 @@ describe('mask-pii (R2-PLATFORM-10: không ghi SĐT nguyên văn vào log)', () 
 describe('mask SĐT: ba biến thể đang chạy giữ nguyên đầu ra', () => {
   // [đầu vào, maskPhone (log), maskPhoneOrNull (merchant), maskPhoneEnds (loyalty; null do nơi gọi xử lý)]
   const table: Array<[string | null | undefined, string, string | null, string | null]> = [
-    ['0910087109', '091****109', '091****109', '091****109'],
-    ['+84910087109', '+84****109', '+84****109', '+84****109'],
+    ['0900000109', '090****109', '090****109', '090****109'],
+    ['+84900000109', '+84****109', '+84****109', '+84****109'],
     ['0123456', '012****456', '012****456', '012****456'],
     ['012345', '***', '***', '012****345'],
     ['12345', '***', '***', '123****345'],

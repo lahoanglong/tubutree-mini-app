@@ -11,7 +11,8 @@ set -u
 
 API_HOST="${API_HOST:-api.tubutree.com}"
 APP_HOST="${APP_HOST:-app.tubutree.com}"
-EXPECT_IP="${EXPECT_IP:-14.225.207.177}"
+# Repo công khai nên IP thật nằm ngoài repo (mẫu: ops/ops.env.example).
+EXPECT_IP="${EXPECT_IP:-$(sed -n 's/^TUBU_VPS_IP=//p' "${TUBU_OPS_ENV:-${HOME:-/root}/.config/tubu/ops.env}" 2>/dev/null)}"
 API_PATH="${API_PATH:-/api/home}"
 CERT_WARN_DAYS="${CERT_WARN_DAYS:-21}"
 CERT_FAIL_DAYS="${CERT_FAIL_DAYS:-7}"
@@ -36,7 +37,7 @@ Chỉ đọc, không đổi gì trên máy hay trên mạng.
 Tuỳ chọn (có thể đặt bằng biến môi trường cùng tên viết hoa, mặc định trong ngoặc):
   --api-host HOST        tên miền API (api.tubutree.com)             API_HOST
   --app-host HOST        tên miền web (app.tubutree.com)             APP_HOST
-  --expect-ip IP         IP VPS mong đợi ở DNS; rỗng = bỏ so sánh    EXPECT_IP (14.225.207.177)
+  --expect-ip IP         IP VPS mong đợi ở DNS; rỗng = bỏ so sánh    EXPECT_IP (TUBU_VPS_IP trong ~/.config/tubu/ops.env)
   --api-path PATH        đường dẫn API dùng đo nén/cache (/api/home) API_PATH
   --warn-days N          chứng chỉ còn dưới N ngày thì WARN (21)     CERT_WARN_DAYS
   --fail-days N          chứng chỉ còn dưới N ngày thì FAIL (7)      CERT_FAIL_DAYS
@@ -180,7 +181,7 @@ check_dns() {
   if [ -z "$list" ]; then
     fail "$host DNS: không có bản ghi A"
   elif [ -z "$EXPECT_IP" ]; then
-    info "$host DNS: $list"
+    info "$host DNS: $list (chưa so với IP VPS: đặt TUBU_VPS_IP trong ~/.config/tubu/ops.env hoặc dùng --expect-ip)"
   elif printf '%s\n' "$ips" | grep -qx "$EXPECT_IP"; then
     ok "$host DNS: $list (đúng IP VPS)"
   elif [ "$cloudflare" = 1 ]; then

@@ -739,7 +739,7 @@ describe('cấu hình cutover', () => {
     expect(blogAt).toBeLessThan(vhost.indexOf('ProxyPass / http://127.0.0.1:14000/'));
   });
 
-  it('vhost apex: khối chuyển hướng blog 301 sang https://blog.tubutree.com phủ đúng nhóm đường dẫn của isWpBlogPath và không còn reverse proxy về 42.1.122.84', () => {
+  it('vhost apex: khối chuyển hướng blog 301 sang https://blog.tubutree.com phủ đúng nhóm đường dẫn của isWpBlogPath và không còn reverse proxy về 203.0.113.20', () => {
     const vhost = read('ops/vietnix-vhost-apex.conf.cutover');
     const activeLines = vhost.split('\n').filter((line) => !line.trimStart().startsWith('#'));
     const active = activeLines.join('\n');
@@ -747,7 +747,7 @@ describe('cấu hình cutover', () => {
       expect(active, prefix).toMatch(new RegExp(`\\b${prefix}\\b`));
     }
     expect(activeLines.some((line) => /^\s*RewriteRule .*https:\/\/blog\.tubutree\.com\/.*\[R=301,L\]/.test(line))).toBe(true);
-    expect(activeLines.some((line) => /42\.1\.122\.84|SSLProxyEngine|ProxyPassMatch/.test(line))).toBe(false);
+    expect(activeLines.some((line) => /203\.0\.113\.20|SSLProxyEngine|ProxyPassMatch/.test(line))).toBe(false);
   });
 
   it('vhost apex: /wp-content/uploads/ phục vụ thẳng từ đĩa, chỉ đọc, chặn thực thi, không bị chuyển hướng sang blog, và đứng TRƯỚC `ProxyPass /`', () => {
@@ -857,9 +857,9 @@ describe('scripts/ops/wp-public-export.mjs: hàm thuần', () => {
 
   it('parseArgs: mặc định, đủ tuỳ chọn, và lỗi tham số', () => {
     expect(parseExportArgs(['--out', '/b'])).toMatchObject({ out: '/b', uploadsDir: '', origin: 'https://tubutree.com', concurrency: 3, dryRun: false });
-    expect(parseExportArgs(['--out', '/b', '--uploads-dir', '/u', '--resolve-ip', '42.1.122.84', '--concurrency', '5', '--delay-ms', '0', '--limit', '10', '--dry-run'])).toMatchObject({
+    expect(parseExportArgs(['--out', '/b', '--uploads-dir', '/u', '--resolve-ip', '203.0.113.20', '--concurrency', '5', '--delay-ms', '0', '--limit', '10', '--dry-run'])).toMatchObject({
       uploadsDir: '/u',
-      resolveIp: '42.1.122.84',
+      resolveIp: '203.0.113.20',
       concurrency: 5,
       delayMs: 0,
       limit: 10,
@@ -1019,9 +1019,9 @@ describe('scripts/ops/check-cutover-redirects.mjs: hàm thuần', () => {
 
   it('parseArgs: mặc định, đủ tuỳ chọn, và lỗi tham số', () => {
     expect(parseArgs([])).toMatchObject({ base: 'https://app.tubutree.com', blog: 'skip', method: 'HEAD', concurrency: 4, strict: false });
-    expect(parseArgs(['--base', 'https://tubutree.com', '--resolve-ip', '14.225.207.177', '--sitemap', 'a.xml', '--sitemap', 'b.xml', '--blog', 'proxy', '--method', 'get', '--concurrency', '2', '--strict', '--json'])).toMatchObject({
+    expect(parseArgs(['--base', 'https://tubutree.com', '--resolve-ip', '203.0.113.10', '--sitemap', 'a.xml', '--sitemap', 'b.xml', '--blog', 'proxy', '--method', 'get', '--concurrency', '2', '--strict', '--json'])).toMatchObject({
       base: 'https://tubutree.com',
-      resolveIp: '14.225.207.177',
+      resolveIp: '203.0.113.10',
       sitemaps: ['a.xml', 'b.xml'],
       blog: 'proxy',
       method: 'GET',

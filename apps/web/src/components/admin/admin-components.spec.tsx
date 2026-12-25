@@ -537,7 +537,7 @@ describe('GomdonConfigCard', () => {
         key: 'shipping.gomdon.config',
         value: {
           password: '••••••••',
-          defaultWarehouse: { name: 'Kho HCM', phone: '0965573541', address: '1 Đường 2', ward: 'P. Long Bình', district: '', province: 'HCM' },
+          defaultWarehouse: { name: 'Kho HCM', phone: '0900000541', address: '1 Đường 2', ward: 'P. Long Bình', district: '', province: 'HCM' },
           defaultWeightFallback: 500,
         },
         description: null,
@@ -560,7 +560,7 @@ describe('GomdonConfigCard', () => {
         key: 'shipping.gomdon.config',
         value: {
           password: '••••••••',
-          defaultWarehouse: { name: 'Kho HCM', phone: '0965573541', address: '1 Đường 2', ward: 'P. Long Bình', district: '', province: 'HCM' },
+          defaultWarehouse: { name: 'Kho HCM', phone: '0900000541', address: '1 Đường 2', ward: 'P. Long Bình', district: '', province: 'HCM' },
           defaultWeightFallback: 800,
         },
       },

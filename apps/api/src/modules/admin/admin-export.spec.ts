@@ -222,15 +222,15 @@ describe('cột SĐT / mã số giữ nguyên số 0 đầu khi mở bằng Exce
 
   it('file người dùng: cột SĐT là văn bản', async () => {
     const { prisma } = cursorPrisma(
-      [{ id: 'u1', fullName: 'A', phone: '0910039595', role: 'CUSTOMER', pointsBalance: 0, pointsConvertedBalance: 0, pointsMarketplaceBalance: 0, walletBalance: 0, isBlocked: false, createdAt: new Date() }],
+      [{ id: 'u1', fullName: 'A', phone: '0900000595', role: 'CUSTOMER', pointsBalance: 0, pointsConvertedBalance: 0, pointsMarketplaceBalance: 0, walletBalance: 0, isBlocked: false, createdAt: new Date() }],
       'user',
     );
-    expect(await collect(userCsvChunks(prisma, undefined))).toContain(',"=""0910039595""",');
+    expect(await collect(userCsvChunks(prisma, undefined))).toContain(',"=""0900000595""",');
   });
 
   it.each([
-    ['0910087109', '"=""0910087109"""'],
-    ['+84910087109', '"=""+84910087109"""'],
+    ['0900000109', '"=""0900000109"""'],
+    ['+84900000109', '"=""+84900000109"""'],
     ['SPX0900456', 'SPX0900456'],
     ['=cmd|1', "'=cmd|1"],
     [null, ''],

@@ -5,7 +5,7 @@ import { join } from 'node:path';
 
 const REPO = join(__dirname, '../../../..');
 const SCRIPT = join(REPO, 'ops/check-edge.sh');
-const EXPECT_IP = '14.225.207.177';
+const EXPECT_IP = '203.0.113.10';
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 /** Cùng định dạng `openssl x509 -enddate`: ngày một chữ số đệm khoảng trắng. */
@@ -71,8 +71,12 @@ function goodWorld(overrides: Partial<World> = {}): World {
 }
 
 /** Chạy check-edge.sh với curl/dig/openssl/df/docker giả trên PATH: không đụng mạng hay máy thật. */
-function run(world: World, args: string[] = []) {
+function run(world: World, args: string[] = [], opsEnv?: string, passExpectIp = true) {
   const dir = mkdtempSync(join(tmpdir(), 'tubu-edge-'));
+  if (opsEnv !== undefined) {
+    mkdirSync(join(dir, '.config/tubu'), { recursive: true });
+    writeFileSync(join(dir, '.config/tubu/ops.env'), opsEnv);
+  }
   const bin = join(dir, 'bin');
   const fix = join(dir, 'fix');
   mkdirSync(bin);
@@ -132,7 +136,7 @@ cp "$k.h" "$hdr"; cp "$k.body" "$body"; printf '%s' "$(cat "$k.code")"`,
     const t = new Date(Date.now() - world.backupAgeMinutes * 60_000);
     spawnSync('touch', ['-t', `${t.getFullYear()}${String(t.getMonth() + 1).padStart(2, '0')}${String(t.getDate()).padStart(2, '0')}${String(t.getHours()).padStart(2, '0')}${String(t.getMinutes()).padStart(2, '0')}`, f]);
   }
-  const res = spawnSync('bash', [SCRIPT, '--api-host', 'api.test.vn', '--app-host', 'app.test.vn', '--expect-ip', EXPECT_IP, '--backup-dir', backupDir, ...args], {
+  const res = spawnSync('bash', [SCRIPT, '--api-host', 'api.test.vn', '--app-host', 'app.test.vn', ...(passExpectIp ? ['--expect-ip', EXPECT_IP] : []), '--backup-dir', backupDir, ...args], {
     encoding: 'utf8',
     env: { PATH: pathEnv, HOME: dir, TMPDIR: dir },
   });
@@ -157,7 +161,7 @@ describe('ops/check-edge.sh', () => {
     expect(lines(out, 'FAIL')).toEqual([]);
     expect(lines(out, 'WARN')).toEqual([]);
     expect(status).toBe(0);
-    expect(out).toContain('api.test.vn DNS: 14.225.207.177 (đúng IP VPS)');
+    expect(out).toContain('api.test.vn DNS: 203.0.113.10 (đúng IP VPS)');
     expect(out).toMatch(/api\.test\.vn chứng chỉ: còn (59|60) ngày/);
     expect(out).toContain('api nén: content-encoding=gzip');
     expect(out).toContain('api cache: Cache-Control=public, max-age=5, s-maxage=10');
@@ -209,7 +213,7 @@ describe('ops/check-edge.sh', () => {
 
   it('DNS khác IP VPS: WARN khi trỏ thẳng, INFO khi đang qua Cloudflare (cf-ray)', () => {
     const direct = run(goodWorld({ dig: '1.2.3.4' }));
-    expect(lines(direct.out, 'WARN').join('\n')).toContain('mong đợi 14.225.207.177');
+    expect(lines(direct.out, 'WARN').join('\n')).toContain('mong đợi 203.0.113.10');
     const w = goodWorld({ dig: '104.21.1.1\\n172.67.2.2' });
     w.pages['https://api.test.vn/api/home'] = { code: 200, headers: [...GOOD_API_HEADERS, 'cf-ray: abc-SIN', 'cf-cache-status: HIT'], body: '{}' };
     w.pages['https://app.test.vn/'] = { code: 200, headers: ['content-encoding: br', 'cf-ray: abc-SIN', 'cf-cache-status: DYNAMIC'], body: '<html>' };
@@ -219,11 +223,19 @@ describe('ops/check-edge.sh', () => {
     expect(cf.out).toContain('cf-cache-status HIT → HIT');
   });
 
+  it('IP VPS đọc từ tệp env ngoài repo; không có tệp thì nói rõ là chưa so, không coi là đúng', () => {
+    const fromEnvFile = run(goodWorld({ dig: '1.2.3.4' }), [], 'TUBU_VPS_IP=203.0.113.10\n', false);
+    expect(lines(fromEnvFile.out, 'WARN').join('\n')).toContain('mong đợi 203.0.113.10');
+    const missing = run(goodWorld({ dig: '1.2.3.4' }), [], undefined, false);
+    expect(lines(missing.out, 'INFO').join('\n')).toContain('chưa so với IP VPS');
+    expect(missing.out).not.toContain('đúng IP VPS');
+  });
+
   it('máy tối giản không có dig/host/nslookup: rơi xuống getent ahosts, lọc IPv4 và dòng trùng, không WARN', () => {
     const getent = [
-      '14.225.207.177 STREAM api.test.vn',
-      '14.225.207.177 DGRAM',
-      '14.225.207.177 RAW',
+      '203.0.113.10 STREAM api.test.vn',
+      '203.0.113.10 DGRAM',
+      '203.0.113.10 RAW',
       '2001:db8::1 STREAM api.test.vn',
       '2001:db8::1 DGRAM',
       '2001:db8::1 RAW',
@@ -232,26 +244,26 @@ describe('ops/check-edge.sh', () => {
     expect(lines(out, 'WARN')).toEqual([]);
     expect(lines(out, 'FAIL')).toEqual([]);
     expect(status).toBe(0);
-    expect(out).toContain('api.test.vn DNS: 14.225.207.177 (đúng IP VPS)');
-    expect(out).toContain('app.test.vn DNS: 14.225.207.177 (đúng IP VPS)');
+    expect(out).toContain('api.test.vn DNS: 203.0.113.10 (đúng IP VPS)');
+    expect(out).toContain('app.test.vn DNS: 203.0.113.10 (đúng IP VPS)');
   });
 
   it('getent ahostsv4 được ưu tiên: kết quả của nó thắng, `getent ahosts` (có thể trả IPv6 hay IP khác) không được dùng', () => {
-    const { status, out } = run(goodWorld({ resolver: 'getent', getentV4: '14.225.207.177 STREAM api.test.vn\\n14.225.207.177 DGRAM\\n14.225.207.177 RAW', getent: '1.2.3.4 STREAM api.test.vn' }));
+    const { status, out } = run(goodWorld({ resolver: 'getent', getentV4: '203.0.113.10 STREAM api.test.vn\\n203.0.113.10 DGRAM\\n203.0.113.10 RAW', getent: '1.2.3.4 STREAM api.test.vn' }));
     expect(lines(out, 'WARN')).toEqual([]);
     expect(status).toBe(0);
-    expect(out).toContain('api.test.vn DNS: 14.225.207.177 (đúng IP VPS)');
+    expect(out).toContain('api.test.vn DNS: 203.0.113.10 (đúng IP VPS)');
   });
 
   it('getent ahostsv4 không dùng được (thoát mã khác 0): rơi xuống getent ahosts, vẫn so đúng IP', () => {
-    const { out } = run(goodWorld({ resolver: 'getent', getent: '14.225.207.177 STREAM api.test.vn\\n2001:db8::1 STREAM api.test.vn' }));
+    const { out } = run(goodWorld({ resolver: 'getent', getent: '203.0.113.10 STREAM api.test.vn\\n2001:db8::1 STREAM api.test.vn' }));
     expect(lines(out, 'WARN')).toEqual([]);
-    expect(out).toContain('api.test.vn DNS: 14.225.207.177 (đúng IP VPS)');
+    expect(out).toContain('api.test.vn DNS: 203.0.113.10 (đúng IP VPS)');
   });
 
   it('getent trả IP khác VPS vẫn WARN đúng như dig (fallback không nuốt so sánh)', () => {
     const { out } = run(goodWorld({ resolver: 'getent', getent: '1.2.3.4 STREAM api.test.vn' }));
-    expect(lines(out, 'WARN').join('\n')).toContain('mong đợi 14.225.207.177');
+    expect(lines(out, 'WARN').join('\n')).toContain('mong đợi 203.0.113.10');
   });
 
   it('chỉ có python3 (không dig/host/nslookup/getent): phân giải thật qua socket, localhost → 127.0.0.1', () => {

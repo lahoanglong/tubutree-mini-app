@@ -9,7 +9,7 @@
 # $BACKUP_DIR/apache-vhosts/pre-apply-<tên tệp>. Ngày 14/11/2026 VPS CHƯA có vhost tubutree.com nên rollback = gỡ tubutree.com.conf.
 # Script chỉ `apachectl -t` rồi `apachectl -k graceful`: không `restart`, không đụng DNS, không đụng WordPress ở ZenCloud, không xoá ảnh uploads.
 #
-# QUAN TRỌNG: gỡ vhost KHÔNG kéo khách về WordPress. Nếu đã đổi A của tubutree.com về VPS thì phải đổi A về 42.1.122.84 ở Cloudflare TRƯỚC
+# QUAN TRỌNG: gỡ vhost KHÔNG kéo khách về WordPress. Nếu đã đổi A của tubutree.com về VPS thì phải đổi A về IP máy WordPress cũ (TUBU_WP_ORIGIN_IP trong ~/.config/tubu/ops.env) ở Cloudflare TRƯỚC
 # (TTL 300 giây); Apache không còn vhost apex thì https://tubutree.com rơi vào vhost mặc định (cert sai tên). Mã thoát: 0 xong, 1 lỗi, 3 sai tham số.
 set -uo pipefail
 
@@ -80,5 +80,5 @@ done
 rm -f "$STATE"
 END="$(now_ms)"
 echo "Rollback Apache xong trong $((END - START)) ms."
-echo "Nhắc: đã đổi A của tubutree.com về VPS thì đổi về 42.1.122.84 ở Cloudflare (Apache một mình không đưa khách về WordPress)."
+echo "Nhắc: đã đổi A của tubutree.com về VPS thì đổi về IP máy WordPress cũ (TUBU_WP_ORIGIN_IP trong ~/.config/tubu/ops.env) ở Cloudflare (Apache một mình không đưa khách về WordPress)."
 exit 0

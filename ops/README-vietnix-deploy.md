@@ -10,7 +10,7 @@ Bối cảnh đầy đủ: `docs/2026-09-12-deploy-runbook.md` mục 4.3 và mem
 
 ## Đã làm, đã verify (lần chạy thử 2026-09)
 
-- Clone repo vào `/opt/tubutree` trên VPS (`chodeli-vps` = 14.225.207.177, SSH sẵn trong
+- Clone repo vào `/opt/tubutree` trên VPS (`chodeli-vps` = IP_VPS_TUBU, SSH sẵn trong
   `~/.ssh/config` cục bộ), build + chạy bằng `docker-compose.vietnix.yml` (bản KHÔNG có Caddy —
   cổng 80/443 đã do Apache/aaPanel giữ cho WordPress; api/web chỉ bind `127.0.0.1:14001` /
   `127.0.0.1:14000`, có `mem_limit` từng service để không kéo sập ChoDeli/WordPress).
@@ -31,12 +31,12 @@ Bối cảnh đầy đủ: `docs/2026-09-12-deploy-runbook.md` mục 4.3 và mem
 ## CÒN LẠI — cần người (DNS, tôi không có quyền truy cập)
 
 DNS quản lý qua **Cloudflare** (`fay.ns.cloudflare.com` / `ruben.ns.cloudflare.com`). Cần đổi 2
-bản ghi A, trỏ về **14.225.207.177** (IP VPS này, KHÔNG phải IP GCP cũ):
+bản ghi A, trỏ về **IP_VPS_TUBU** (IP VPS này, KHÔNG phải IP GCP cũ):
 
 | Bản ghi | Hiện tại | Cần đổi thành |
 |---|---|---|
-| `api.tubutree.com` (A) | 34.142.194.160 (GCP cũ, đã chết) | `14.225.207.177` |
-| `app.tubutree.com` (A) | chưa tồn tại | tạo mới, `14.225.207.177` |
+| `api.tubutree.com` (A) | IP_GCP_CU (GCP cũ, đã chết) | `IP_VPS_TUBU` |
+| `app.tubutree.com` (A) | chưa tồn tại | tạo mới, `IP_VPS_TUBU` |
 
 **Quan trọng:** để Cloudflare proxy TẮT (DNS only / ☁ xám, không phải ☁ cam) cho 2 bản ghi này
 khi mới tạo — bật proxy cam ngay từ đầu sẽ chặn certbot xác thực HTTP-01 (Cloudflare che IP
@@ -62,7 +62,7 @@ Không thấy `remoteip_module` thì giữ ☁ xám.
 
 ```bash
 # Đợi DNS lan truyền rồi kiểm tra trước:
-dig +short api.tubutree.com   # phải ra 14.225.207.177
+dig +short api.tubutree.com   # phải ra IP_VPS_TUBU
 dig +short app.tubutree.com
 
 # Lấy cert (webroot — không cần dừng gì đang chạy):
@@ -176,7 +176,7 @@ Kiểm thử (không cần Docker/rclone/mạng): `bash ops/test-backup-offsite.
   `KEEP_ALIVE_TIMEOUT=55000`. Mục đích: hết 502 lẻ "error reading status line" do Apache tái dùng kết nối Node vừa đóng
   (A3-010). Dán lại hai file phase2 (khối lệnh ở runbook mục 1.5) để có hiệu lực; vhost đang chạy không dán lại vẫn hoạt động như cũ.
   Dự phòng nếu vẫn thấy 502 lẻ: thêm `disablereuse=On` sau `ttl=30`.
-- `bash ops/check-edge.sh` (từ máy bất kỳ) kiểm DNS (so với `14.225.207.177`), hạn chứng chỉ (WARN dưới 21 ngày, FAIL dưới 7),
+- `bash ops/check-edge.sh` (từ máy bất kỳ) kiểm DNS (so với `IP_VPS_TUBU`), hạn chứng chỉ (WARN dưới 21 ngày, FAIL dưới 7),
   HTTP, nén, `Cache-Control`, `cf-cache-status` và `/api/health`; thêm `--local` trên VPS để kiểm đĩa (WARN 80%, FAIL 90%),
   container `unhealthy`, cron certbot và bản backup mới nhất. Chỉ đọc, thoát 1 khi có FAIL, `--help` liệt kê tuỳ chọn. Chưa
   có giám sát ngoài: chạy tay trước và sau mỗi deploy, hoặc đặt UptimeRobot/BetterStack cho `https://api.tubutree.com/api/health`.

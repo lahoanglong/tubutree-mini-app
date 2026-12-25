@@ -6,7 +6,7 @@
 
 ## Kết luận
 
-- **QR in trên thẻ PHẢI dùng `https://tubutree.com`.** Apex đã là web mới: `A tubutree.com = 14.225.207.177`, cùng VPS Vietnix với `app.` và `api.`; WordPress/ZenCloud (`42.1.122.84`, ghi ở `docs/launch/apex-cutover-rehearsal-2026-11-14.md`) không còn trả lời ở apex.
+- **QR in trên thẻ PHẢI dùng `https://tubutree.com`.** Apex đã là web mới: `A tubutree.com = IP_VPS_TUBU`, cùng VPS Vietnix với `app.` và `api.`; WordPress/ZenCloud (`IP_WP_CU`, ghi ở `docs/launch/apex-cutover-rehearsal-2026-11-14.md`) không còn trả lời ở apex.
 - `SITE_URL` của bản build web PROD là `https://tubutree.com`. Bằng chứng từ chính bản đang chạy: `canonical`, `og:url` và JSON-LD của trang chủ đều là `https://tubutree.com`, và trong chunk JS công khai biểu thức đã nướng là `"https://tubutree.com".trim()||"https://app.tubutree.com"` (nhánh `app.` chỉ là mặc định khi thiếu biến). Chưa đọc image/env trên VPS nên "khoá có mặt trong env" là UNVERIFIED; số liệu trên là suy từ sản phẩm đã dựng.
 - Các báo cáo W49 ghi "apex vẫn là WordPress, QR theo `SITE_URL` = `app.tubutree.com`" là **lỗi thời**: `app.tubutree.com` chỉ là mặc định trong mã (`apps/web/src/lib/site.ts`), không phải giá trị PROD.
 - `app.tubutree.com` vẫn trả đúng bản dựng này (cùng ETag) nhưng kèm `x-robots-tag: noindex, nofollow`: là bí danh, không phải host chính. Thẻ đã in trước đây với `app.` vẫn quét được; không tắt bí danh này.

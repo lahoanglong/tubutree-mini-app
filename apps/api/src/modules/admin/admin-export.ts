@@ -28,7 +28,7 @@ const DIGITS_ONLY = /^\+?\d+$/;
 
 /**
  * Ô phải giữ nguyên dạng chữ (SĐT, mã vận đơn, mã đơn Pancake): chuỗi toàn số được ghi thành công thức văn bản
- * `="0910087109"` — Excel và Google Sheets hiện đúng 0910087109 thay vì 910087109. Chuỗi khác đi như csvCell.
+ * `="0900000109"` — Excel và Google Sheets hiện đúng 0900000109 thay vì 900000109. Chuỗi khác đi như csvCell.
  */
 export function csvText(value: string | null | undefined): string {
   if (value && DIGITS_ONLY.test(value)) return `"=""${value}"""`;

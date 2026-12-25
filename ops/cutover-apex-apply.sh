@@ -20,7 +20,7 @@
 #   BACKUP_DIR (/opt/backups/tubutree-wp-precutover-20261114), CERT_DIR (/etc/letsencrypt/live/tubutree.com), UPLOADS_DIR (/www/wwwroot/tubutree.com/wp-content/uploads),
 #   URL_LIST (scripts/ops/data/wp-live-urls-20261114.txt), NEXT_URL (http://127.0.0.1:14000), CHECK_BASE (https://tubutree.com), CHECK_IP (127.0.0.1),
 #   CHECK_PORT (443), CHECK_CA_FILE (rỗng; tệp CA tin cậy thêm cho bộ kiểm khi diễn tập bằng chứng chỉ tự ký),
-#   WEB_CONTAINER (tubutree-web-1), ORIGIN_IP (42.1.122.84), MIN_UPLOAD_FILES (3000), MIN_CERT_DAYS (14).
+#   WEB_CONTAINER (tubutree-web-1), ORIGIN_IP (TUBU_WP_ORIGIN_IP trong ~/.config/tubu/ops.env), MIN_UPLOAD_FILES (3000), MIN_CERT_DAYS (14).
 set -uo pipefail
 
 SELF_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -39,7 +39,9 @@ CHECK_IP="${CHECK_IP:-127.0.0.1}"
 CHECK_PORT="${CHECK_PORT:-443}"
 CHECK_CA_FILE="${CHECK_CA_FILE:-}"
 WEB_CONTAINER="${WEB_CONTAINER:-tubutree-web-1}"
-ORIGIN_IP="${ORIGIN_IP:-42.1.122.84}"
+OPS_ENV="${TUBU_OPS_ENV:-${HOME:-/root}/.config/tubu/ops.env}"
+ORIGIN_IP="${ORIGIN_IP:-$(sed -n 's/^TUBU_WP_ORIGIN_IP=//p' "$OPS_ENV" 2>/dev/null)}"
+VPS_IP="${TUBU_VPS_IP:-$(sed -n 's/^TUBU_VPS_IP=//p' "$OPS_ENV" 2>/dev/null)}"
 MIN_UPLOAD_FILES="${MIN_UPLOAD_FILES:-3000}"
 MIN_CERT_DAYS="${MIN_CERT_DAYS:-14}"
 DISK_MAX_PCT="${DISK_MAX_PCT:-80}"
@@ -198,8 +200,10 @@ if grep -Eq '^[[:space:]]*RewriteRule .*https://blog\.tubutree\.com/' "$VHOST_SR
 else
   fail "vhost nguồn thiếu luật chuyển hướng 301 đường dẫn blog sang https://blog.tubutree.com"
 fi
-blog_code="$(http_code --resolve "blog.tubutree.com:443:$ORIGIN_IP" https://blog.tubutree.com/)"
-if [ "$blog_code" = 200 ]; then
+[ -n "$ORIGIN_IP" ] && blog_code="$(http_code --resolve "blog.tubutree.com:443:$ORIGIN_IP" https://blog.tubutree.com/)"
+if [ -z "$ORIGIN_IP" ]; then
+  warn "chưa kiểm blog.tubutree.com trên ZenCloud: đặt TUBU_WP_ORIGIN_IP trong $OPS_ENV (mẫu: ops/ops.env.example)"
+elif [ "$blog_code" = 200 ]; then
   pass "blog.tubutree.com trên ZenCloud ($ORIGIN_IP:443) đã trả 200 OK"
 else
   blog_http="$(http_code --resolve "blog.tubutree.com:80:$ORIGIN_IP" http://blog.tubutree.com/)"
@@ -299,7 +303,7 @@ fi
 
 echo
 echo "Xong: vhost $VHOST_NAME đã cài và graceful. Lưu lượng thật CHƯA đổi (DNS còn ở ZenCloud)."
-echo "Bước kế (việc của chủ, Cloudflare): đổi A tubutree.com và www về 14.225.207.177 (☁ xám), rồi chạy:"
+echo "Bước kế (việc của chủ, Cloudflare): đổi A tubutree.com và www về ${VPS_IP:-IP của VPS này} (☁ xám), rồi chạy:"
 echo "  bash ops/check-edge.sh --app-host tubutree.com   # từ máy ngoài, sau khi DNS đã đổi"
-echo "Quay lại gấp: đổi A tubutree.com về 42.1.122.84 ở Cloudflare TRƯỚC, rồi  bash ops/cutover-apex-rollback.sh"
+echo "Quay lại gấp: đổi A tubutree.com về ${ORIGIN_IP:-IP máy WordPress cũ} ở Cloudflare TRƯỚC, rồi  bash ops/cutover-apex-rollback.sh"
 exit 0

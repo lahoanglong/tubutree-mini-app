@@ -7,7 +7,7 @@ Chưa thể cutover thật vì còn 4 việc cần chủ (mục 6). Lệnh cutov
 
 | Hạng mục | Kết quả |
 | --- | --- |
-| Live tubutree.com | `200`, `X-Origin: zencloud`, A = `42.1.122.84`, không bị đụng (đo lại 14/11 08:30 +07, sau khi dọn dẹp) |
+| Live tubutree.com | `200`, `X-Origin: zencloud`, A = `IP_WP_CU`, không bị đụng (đo lại 14/11 08:30 +07, sau khi dọn dẹp) |
 | Backup trước cutover | Xong phần công khai (vhost, TLS, JSON, sitemap, 3556 ảnh). **KHÔNG có dump CSDL, wp-config.php, .htaccess**: WordPress không nằm trên VPS (mục 2) |
 | Phủ URL WordPress | 459 đường dẫn, xếp loại đủ 459/459 (147 chuyển hướng 301, 87 trả 410, 221 blog/ảnh qua proxy, 4 trang của web mới). 238/238 URL không phải blog PASS qua middleware thật (1 chặng, 0 vòng lặp, 0 chuỗi 2 chặng) |
 | Phủ URL trên Next THẬT của VPS (cổng 14000, bản dựng cũ) | 229 PASS, **9 FAIL** (8 sitemap con Rank Math và `/locations.kml` trả 404). Luật mới nằm trong commit này, cần deploy web để hết FAIL |
@@ -18,7 +18,7 @@ Chưa thể cutover thật vì còn 4 việc cần chủ (mục 6). Lệnh cutov
 
 Spec viết như thể WordPress nằm trên VPS Vietnix. Đo thực tế:
 
-- WordPress của tubutree.com chạy ở **ZenCloud** (`42.1.122.84`, nginx + LiteSpeed, header `X-Origin: zencloud`). VPS Vietnix `14.225.207.177` KHÔNG có `/www/wwwroot/tubutree.com` (trước khi tôi tạo thư mục ảnh), không có `wp-config.php`, MySQL không chạy (socket `/tmp/mysql.sock` không tồn tại). Chỉ có `/www/wwwroot/default`.
+- WordPress của tubutree.com chạy ở **ZenCloud** (`IP_WP_CU`, nginx + LiteSpeed, header `X-Origin: zencloud`). VPS Vietnix `IP_VPS_TUBU` KHÔNG có `/www/wwwroot/tubutree.com` (trước khi tôi tạo thư mục ảnh), không có `wp-config.php`, MySQL không chạy (socket `/tmp/mysql.sock` không tồn tại). Chỉ có `/www/wwwroot/default`.
 - Vì vậy bước "mysqldump CSDL WordPress" và "lưu wp-config.php, .htaccess" **không làm được từ phiên này**, và tôi không đụng ZenCloud (không có tài khoản, ngoài phạm vi). Cần chủ chạy ở ZenCloud (cPanel backup, hoặc `mysqldump --single-transaction` cộng `tar` của `wp-config.php`/`.htaccess`; lệnh cụ thể ở ZenCloud tôi chưa kiểm).
 - Danh mục URL lấy từ sitemap Rank Math và REST công khai `/wp-json/wp/v2/*` thay cho truy vấn MySQL. Đủ cho trang đã index; không thấy bài nháp, trang riêng tư, đơn hàng, người dùng.
 - Cutover KHÔNG đổi gì ở ZenCloud: quay lại là đổi lại bản ghi A. Vẫn cần dump trước khi chủ định tắt WordPress ở ZenCloud (việc đó không nằm trong cutover này).
@@ -31,7 +31,7 @@ Spec viết như thể WordPress nằm trên VPS Vietnix. Đo thực tế:
 - `mod_proxy`, `proxy_http`, `ssl`, `rewrite`, `alias`, `headers`, `deflate`, `filter` đều nạp.
 - Chứng chỉ trên VPS: chỉ `api.tubutree.com` và `app.tubutree.com`, cả hai hết hạn 23/01/2027 01:38 GMT. **Không có chứng chỉ tubutree.com.** certbot 2.9.0, chưa có plugin `dns-cloudflare` (apt có ứng viên `python3-certbot-dns-cloudflare 2.0.0-1`, khác phiên bản certbot: sau khi cài chạy `certbot plugins` xem plugin có nạp không), chưa có `/root/.secrets/`.
 - Chứng chỉ tubutree.com + www đang chạy ở ZenCloud (Let's Encrypt, hết hạn 23/01/2027 01:11 GMT); không liên quan VPS.
-- DNS (Cloudflare `fay`/`ruben`): `tubutree.com` A `42.1.122.84` TTL 300, ☁ xám. `www.tubutree.com` ra IP Cloudflare (☁ cam) và Cloudflare tự 301 về apex. Nên www không chạm VPS khi còn ☁ cam; khối www trong vhost chỉ là dự phòng.
+- DNS (Cloudflare `fay`/`ruben`): `tubutree.com` A `IP_WP_CU` TTL 300, ☁ xám. `www.tubutree.com` ra IP Cloudflare (☁ cam) và Cloudflare tự 301 về apex. Nên www không chạm VPS khi còn ☁ cam; khối www trong vhost chỉ là dự phòng.
 - `.env` VPS: `WEB_DOMAIN=tubutree.com`, `CORS_ORIGINS=https://app.tubutree.com`, **không đặt** `NEXT_PUBLIC_SITE_URL`. Đo: `sitemap.xml` ra `<loc>https://app.tubutree.com/`.
 - Đĩa `/`: 48 GB, 63% (29 → 30 GB sau khi sao ảnh). Web Next ở `127.0.0.1:14000`, API ở `127.0.0.1:14001`. Node trên VPS là v20, bộ kiểm cần >= 22.18 nên script tự chạy bằng ảnh docker `tubutree-web` (Node 22.23.5); đã chạy thật.
 
@@ -52,7 +52,7 @@ Kiểm toàn vẹn (đã chạy): `MANIFEST.sha256 OK (16 files)`, `uploads.sha2
 
 Một URL ảnh trả 404 ngay ở ZenCloud nên cũng 404 sau cutover: `/wp-content/uploads/2022/12/woocommerce-placeholder.png` (ảnh mặc định WooCommerce).
 
-Cách tải: GET công khai, 3 luồng, nghỉ 120 ms giữa hai request, `--resolve-ip 42.1.122.84` (không qua DNS), `nice -n 10`. Lần chạy đầu bỏ sót 50 ảnh (URL chứa `&amp;description=` bị coi là đường dẫn, tên có dấu bị mã hoá hai lần). Đã sửa `scripts/ops/wp-public-export.mjs` và chạy lại: tải thêm 47 ảnh, bỏ qua 3509 ảnh đã có, 1 ảnh 404 ở nguồn, 0 lỗi.
+Cách tải: GET công khai, 3 luồng, nghỉ 120 ms giữa hai request, `--resolve-ip IP_WP_CU` (không qua DNS), `nice -n 10`. Lần chạy đầu bỏ sót 50 ảnh (URL chứa `&amp;description=` bị coi là đường dẫn, tên có dấu bị mã hoá hai lần). Đã sửa `scripts/ops/wp-public-export.mjs` và chạy lại: tải thêm 47 ảnh, bỏ qua 3509 ảnh đã có, 1 ảnh 404 ở nguồn, 0 lỗi.
 
 ## 5. Cutover MỘT lệnh và rollback tức thì
 
@@ -62,20 +62,20 @@ Script nằm trong repo (`ops/`), lên VPS khi nhánh này merge và deploy (`/o
 
 ```bash
 # 0. Kiểm điều kiện, KHÔNG đổi gì (thoát 0 = đủ điều kiện, 2 = thiếu, in rõ mục FAIL):
-ssh -i ~/.ssh/chodeli_vietnix_vps root@14.225.207.177 'cd /opt/tubutree && bash ops/cutover-apex-apply.sh'
+ssh -i ~/.ssh/chodeli_vietnix_vps root@$TUBU_VPS_IP 'cd /opt/tubutree && bash ops/cutover-apex-apply.sh'
 
 # 1. CÀI vhost apex (một lệnh): kiểm, cài, configtest, graceful, kiểm 459 URL qua Apache thật; hỏng bước nào thì TỰ rollback:
-ssh -i ~/.ssh/chodeli_vietnix_vps root@14.225.207.177 'cd /opt/tubutree && bash ops/cutover-apex-apply.sh --apply'
+ssh -i ~/.ssh/chodeli_vietnix_vps root@$TUBU_VPS_IP 'cd /opt/tubutree && bash ops/cutover-apex-apply.sh --apply'
 
-# 2. (việc của chủ, Cloudflare) đổi A của tubutree.com về 14.225.207.177, ☁ xám. Sau đó từ máy ngoài, MỘT lệnh kiểm D-Day (mục 5.1):
+# 2. (việc của chủ, Cloudflare) đổi A của tubutree.com về IP_VPS_TUBU, ☁ xám. Sau đó từ máy ngoài, MỘT lệnh kiểm D-Day (mục 5.1):
 node scripts/cutover/verify-apex-cutover.mjs --base https://tubutree.com
 # Chi tiết thêm khi lệnh trên báo FAIL: TLS/edge và từng URL WordPress
 bash ops/check-edge.sh --app-host tubutree.com
 node scripts/ops/check-cutover-redirects.mjs --base https://tubutree.com --urls scripts/ops/data/wp-live-urls-20261114.txt --blog proxy
 
 # ROLLBACK Apache (124–390 ms đo được; về đúng trạng thái trước khi cài):
-ssh -i ~/.ssh/chodeli_vietnix_vps root@14.225.207.177 'cd /opt/tubutree && bash ops/cutover-apex-rollback.sh'
-# Nếu ĐÃ đổi DNS: đổi A tubutree.com về 42.1.122.84 ở Cloudflare TRƯỚC (TTL 300 giây). Gỡ vhost không tự kéo khách về WordPress.
+ssh -i ~/.ssh/chodeli_vietnix_vps root@$TUBU_VPS_IP 'cd /opt/tubutree && bash ops/cutover-apex-rollback.sh'
+# Nếu ĐÃ đổi DNS: đổi A tubutree.com về IP_WP_CU ở Cloudflare TRƯỚC (TTL 300 giây). Gỡ vhost không tự kéo khách về WordPress.
 ```
 
 Hành vi (đã đo, mục 7):
@@ -95,7 +95,7 @@ Chạy ở gốc repo trên máy ngoài VPS, Node >= 22.18. Lệnh chỉ ĐỌC:
 node scripts/cutover/verify-apex-cutover.mjs --dry-run
 
 # Sau bước 1 (vhost đã cài), TRƯỚC khi đổi DNS: nhắm thẳng VPS, giữ Host/SNI tubutree.com (như curl --resolve; áp cho tubutree.com và www).
-node scripts/cutover/verify-apex-cutover.mjs --base https://tubutree.com --resolve-ip 14.225.207.177
+node scripts/cutover/verify-apex-cutover.mjs --base https://tubutree.com --resolve-ip IP_VPS_TUBU
 
 # Sau bước 2 (đã đổi bản ghi A): lệnh D-Day.
 node scripts/cutover/verify-apex-cutover.mjs --base https://tubutree.com
@@ -147,7 +147,7 @@ Preflight thật trên VPS (chỉ đọc) in đúng 4 FAIL này:
 
 Ngoài 4 mục trên, chủ cần quyết:
 
-- **Blog phụ thuộc ZenCloud.** 221 URL blog/ảnh/feed (199 bài `/YYYY/MM/DD/<slug>/`, `/category/`, `/tag/`, `/wp-json/`...) được reverse proxy về `42.1.122.84`. Tắt WordPress ở ZenCloud thì 221 URL đó trả 502. Chưa có kế hoạch cho blog sau khi tắt WordPress.
+- **Blog phụ thuộc ZenCloud.** 221 URL blog/ảnh/feed (199 bài `/YYYY/MM/DD/<slug>/`, `/category/`, `/tag/`, `/wp-json/`...) được reverse proxy về `IP_WP_CU`. Tắt WordPress ở ZenCloud thì 221 URL đó trả 502. Chưa có kế hoạch cho blog sau khi tắt WordPress.
 - **Không vào được quản trị WordPress qua tubutree.com.** `/wp-admin/`, `/wp-login.php`, `/xmlrpc.php` cố ý KHÔNG proxy (không phơi trang đăng nhập WordPress ra apex). Đo ở sandbox: `/wp-admin/` 308 rồi 404, `/wp-login.php` 404. Muốn sửa bài sau cutover phải vào WordPress bằng đường khác (IP hoặc tên tạm ở ZenCloud).
 - Ảnh `/wp-content/uploads/` giờ phục vụ từ đĩa VPS (bản sao 14/11). Ảnh tải lên WordPress SAU 14/11 sẽ 404 trên VPS. Nếu còn đăng bài mới trước cutover, chạy lại `wp-public-export.mjs` (bỏ qua ảnh đã có, lặp lại an toàn).
 - Các điểm mở của W137 vẫn nguyên: `/cart`, `/checkout` ra 307 theo luật Mini App, `/refill` sang `/doi-rac`, 31/55 trang đích hết hàng, ~10 ánh xạ phán đoán cần duyệt tay, 410 thêm ngoài brief.
@@ -195,7 +195,7 @@ Dọn dẹp (đã xác nhận): dừng Apache sandbox, xoá mọi tệp tạm `/
   - `sitemap`: XML hợp lệ, 67 URL (44 sản phẩm, 7 danh mục), đúng host; WARN vì DB gate không có chiến dịch;
   - `pages`: Trang chủ, `/san-pham` và 5 trang sản phẩm đều 200, canonical đúng, Product JSON-LD đúng host, đủ header bảo mật;
   - 0 FAIL.
-- Chưa chạy chế độ thật trên `https://tubutree.com` (WordPress còn ở ZenCloud) hay qua `--resolve-ip 14.225.207.177` (vhost apex chưa cài). Đó là hai lệnh của D-Day ở mục 5.1.
+- Chưa chạy chế độ thật trên `https://tubutree.com` (WordPress còn ở ZenCloud) hay qua `--resolve-ip IP_VPS_TUBU` (vhost apex chưa cài). Đó là hai lệnh của D-Day ở mục 5.1.
 
 ## 8. Giới hạn của bằng chứng này
 

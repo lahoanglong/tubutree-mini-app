@@ -203,8 +203,8 @@ không khí**. Đã sửa: trừ kho như mọi đường khác, và theo quyế
 
 ### 4.3. Hạ tầng deploy — ĐÃ dựng tạm trên VPS Vietnix, chỉ còn thiếu DNS
 
-GCP đã đóng, `api.tubutree.com` từng downtime thật (DNS trỏ IP chết `34.142.194.160`). Quyết
-định 2026-09-12: dựng tạm trên VPS Vietnix (`14.225.207.177`, chung ChoDeli), sau này có máy
+GCP đã đóng, `api.tubutree.com` từng downtime thật (DNS trỏ IP chết `IP_GCP_CU`). Quyết
+định 2026-09-12: dựng tạm trên VPS Vietnix (`IP_VPS_TUBU`, chung ChoDeli), sau này có máy
 riêng thì chuyển tiếp — chi tiết đầy đủ, đã verify từng bước: `ops/README-vietnix-deploy.md`.
 
 **Đã xong:**

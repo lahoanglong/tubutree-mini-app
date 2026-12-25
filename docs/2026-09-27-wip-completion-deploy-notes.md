@@ -339,7 +339,7 @@ Grep toàn bộ khoá mà code mới đọc chỉ ra đúng chín khoá dưới 
 
 | Khoá | Mặc định | Ai ghi vào DB prod | Seed |
 |---|---|---|---|
-| `shipping.gomdon.config` | `{"defaultWarehouse":{"name":"Fuwa3e Tubu HCM","phone":"0965573541","address":"Golf Park, 1 đường số 2","ward":"Phường Long Bình","district":"Thành phố Thủ Đức","province":"Thành phố Hồ Chí Minh"},"defaultWeightFallback":500}` | Migration 3 (SĐT kho đổi thành 0899149229 bởi migration `20261018200000_launch_owner_config`) | createOnly |
+| `shipping.gomdon.config` | `{"defaultWarehouse":{"name":"Fuwa3e Tubu HCM","phone":"0900000541","address":"Golf Park, 1 đường số 2","ward":"Phường Long Bình","district":"Thành phố Thủ Đức","province":"Thành phố Hồ Chí Minh"},"defaultWeightFallback":500}` | Migration 3 (SĐT kho đổi thành 0899149229 bởi migration `20261018200000_launch_owner_config`) | createOnly |
 | `shipping.gomdon.recycling_enabled` | `false` | Migration 3 | createOnly |
 | `returns.window_days` | `7` | Migration 3 | createOnly |
 | `dealer.reward_claim_grace_days` | `30` (kẹp 0–366) | Migration 6 | createOnly |
@@ -479,7 +479,7 @@ curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:14001/api/affiliate/mi
 **Điều kiện trước:** Gomdon phải gọi được webhook của ta qua Internet, tức là `api.tubutree.com` phải trỏ
 đúng VPS và có HTTPS. Lần kiểm gần nhất (26/09), DNS của `api.` vẫn trỏ IP GCP cũ đã chết (xem
 `ops/README-vietnix-deploy.md` mục "CÒN LẠI"). Kiểm lại bằng `dig +short api.tubutree.com`, kết quả
-phải là `14.225.207.177`.
+phải là `IP_VPS_TUBU`.
 
 1. **Đặt env** trong `/opt/tubutree/.env`: `GOMDON_PHONE`, `GOMDON_PASSWORD`, `GOMDON_WEBHOOK_SECRET`
    (bắt buộc đặt cùng lúc), để trống `GOMDON_BASE_URL`. Tạo lại container api rồi kiểm

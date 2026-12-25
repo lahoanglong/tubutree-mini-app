@@ -6,7 +6,7 @@ Cách ghi kết quả: mỗi mục có một ô để đánh dấu. Mục nào s
 
 ## 0. Chuẩn bị (việc của chủ dự án)
 
-1. Trỏ DNS Cloudflare `api.tubutree.com` và `app.tubutree.com` về VPS `14.225.207.177`, chế độ DNS-only. Chưa trỏ thì các mục dán link ở mục 3 và 8 chưa thử được.
+1. Trỏ DNS Cloudflare `api.tubutree.com` và `app.tubutree.com` về VPS `IP_VPS_TUBU`, chế độ DNS-only. Chưa trỏ thì các mục dán link ở mục 3 và 8 chưa thử được.
 2. Triển khai bản thử lên VPS và nộp miniapp lên kênh test bằng `zmp deploy -t -e`. Các bước ở `99-release-readiness.md` mục 7. Chỉ nộp production sau khi UAT xong. Mình chưa deploy gì, khi nào anh ra lệnh mới làm.
 3. Hai máy thử: một iPhone, một Android, cả hai cài Zalo bản mới. Nếu chỉ có một máy thì thử máy đó trước, ghi rõ máy nào chưa thử.
 4. Ba tài khoản Zalo: một khách thường (A), một khách được A mời bằng mã giới thiệu (B), một cộng tác viên (CTV). Tài khoản admin để đổi trạng thái đơn.
