@@ -245,6 +245,8 @@ export interface AdminOrder {
   paymentDeadline?: string | null;
   /** Lần huỷ mới nhất của đơn đã huỷ: lý do, ai huỷ, lúc huỷ (cũng là lúc nhả giữ kho). */
   cancellation?: AdminOrderCancellation | null;
+  /** Số ngày đứng yên ở "đã xác nhận" hoặc "đã đóng gói"; null = chưa quá mốc `orders.stuck_days`. */
+  stuckDays?: number | null;
   /** Số tin MSS đã nhắc khách chuyển khoản (webhook payment_rescue, hợp đồng W4-02); null/vắng = MSS chưa báo. */
   paymentRemindersSent?: number | null;
   /** Lúc MSS nhắc chuyển khoản gần nhất (ISO); null/vắng = MSS chưa báo. */
@@ -651,9 +653,10 @@ export type OrderListPlatform = 'miniapp' | 'web';
 /**
  * Hàng đợi của hộp việc và ô KPI đầu tab, đúng điều kiện của số đếm: chờ chuyển khoản (lẻ / đại lý), và đơn lẻ chuyển khoản hệ thống
  * tự huỷ vì quá hạn thanh toán. `to_pack` = đơn kho Tubu đóng gói được ngay (đúng những đơn Bàn đóng gói cho bấm "Đã đóng gói").
+ * `stuck` = đơn đã xác nhận hoặc đóng gói đứng yên quá số ngày cấu hình (`orders.stuck_days`).
  */
-export type OrderQueue = 'bank_transfer_to_confirm' | 'dealer_transfer_to_confirm' | 'bank_transfer_overdue_cancelled' | 'to_pack';
-export const ORDER_QUEUE_VALUES: readonly OrderQueue[] = ['bank_transfer_to_confirm', 'dealer_transfer_to_confirm', 'bank_transfer_overdue_cancelled', 'to_pack'];
+export type OrderQueue = 'bank_transfer_to_confirm' | 'dealer_transfer_to_confirm' | 'bank_transfer_overdue_cancelled' | 'to_pack' | 'stuck';
+export const ORDER_QUEUE_VALUES: readonly OrderQueue[] = ['bank_transfer_to_confirm', 'dealer_transfer_to_confirm', 'bank_transfer_overdue_cancelled', 'to_pack', 'stuck'];
 /** web = đơn khách vãng lai đặt trên web không đăng nhập (kể cả đơn đã gộp vào tài khoản Zalo). */
 export type OrderGuestFilter = 'web';
 /** Pancake báo đã thanh toán mà đơn chưa gắn đúng đơn Pancake: open = đơn còn mở (Kế toán đóng bằng "Đã nhận tiền"), closed = đơn đã huỷ/trả (ADMIN đóng). */
@@ -724,6 +727,9 @@ export interface OrderOpsCounts {
   overdueCancelled: number;
   /** Tập đơn tự huỷ quá hạn bị cắt ở trần 20.000 đơn mới nhất: số thật lớn hơn `overdueCancelled`. API cũ không trả. */
   overdueCancelledCapped?: boolean;
+  /** Đơn đứng yên quá `stuckDays` ngày; vắng ở API cũ: ô đếm ẩn. */
+  stuckOrders?: number;
+  stuckDays?: number;
   ttlHours: number;
   /** Số đơn Giờ vàng theo bộ lọc đang chọn; null khi cờ `admin.orders_flash_filter_enabled` tắt, vắng ở API cũ: ô lọc Giờ vàng ẩn. */
   flashOrders?: number | null;

@@ -62,7 +62,7 @@ import { PAYMENT_METHOD_LABELS } from '@/lib/export-csv';
 import { formatDate, formatDateTime } from '@/lib/format-date';
 import { isRefundInProgress, orderPaymentStatusShort, shippingStatusLabel } from '@/lib/order-view';
 import { OrderPaymentSummary } from '@/components/admin/order-payment-summary';
-import { OrderCancellationLine, OrderGuestBadge, OrderOpsStrip, OrderPaymentDeadline, orderCustomerPhone, type OrderOpsKey } from '@/components/admin/order-ops';
+import { OrderCancellationLine, OrderGuestBadge, OrderOpsStrip, OrderPaymentDeadline, OrderStuckLine, orderCustomerPhone, type OrderOpsKey } from '@/components/admin/order-ops';
 import { actionErrorText, loadErrorText } from '@/lib/admin-error-text';
 import { writeUrlState, queueStatus, queueSort } from '../admin-url-state';
 import { ORDER_STATUS_CHIPS, OrderStatusBadge } from './order-status';
@@ -351,6 +351,7 @@ export function OrdersTab({
     setExtra({ ...extra, queue, order: queueSort(queue) });
   };
   const toggleOps = (k: OrderOpsKey) => {
+    if (k === 'stuck') return toggleQueue('stuck');
     if (k === 'bankPending') return toggleQueue('bank_transfer_to_confirm');
     if (k === 'overdueCancelled') return toggleQueue('bank_transfer_overdue_cancelled');
     resetPaging();
@@ -368,9 +369,11 @@ export function OrdersTab({
     const list = q.data?.data ?? [];
     const at = list.findIndex((x) => (x.id || x.code) === (o.id || o.code));
     const total = q.data?.meta.total;
-    const note: PaidNoteState = { code: o.code, remaining: extra.queue && total !== undefined ? Math.max(0, total - 1) : null, ...(alreadyPaid ? { message } : {}) };
+    // Đơn treo đã nhận tiền vẫn còn treo tới khi đổi trạng thái: không đếm lùi, không nhảy đơn.
+    const leavesQueue = !!extra.queue && extra.queue !== 'stuck';
+    const note: PaidNoteState = { code: o.code, remaining: leavesQueue && total !== undefined ? Math.max(0, total - 1) : null, ...(alreadyPaid ? { message } : {}) };
     // Chỉ chuyển sang đơn kế tiếp khi ngăn kéo còn đang mở đúng đơn vừa xác nhận: khách đã đóng hay mở đơn khác thì không bật ngăn kéo/thay đơn của họ.
-    if (narrow && extra.queue && expandedIdNow.current === (o.id || o.code)) {
+    if (narrow && leavesQueue && expandedIdNow.current === (o.id || o.code)) {
       const next = list[at + 1] ?? (at > 0 ? list[at - 1] : undefined);
       const nextId = next ? next.id || next.code : null;
       setExpandedId(nextId);
@@ -541,7 +544,7 @@ export function OrdersTab({
     <div className="space-y-4">
       <OrderOpsStrip
         counts={opsCountsQ.data}
-        active={{ guest: extra.guest === 'web', bankPending: extra.queue === 'bank_transfer_to_confirm', overdueCancelled: extra.queue === 'bank_transfer_overdue_cancelled' }}
+        active={{ stuck: extra.queue === 'stuck', guest: extra.guest === 'web', bankPending: extra.queue === 'bank_transfer_to_confirm', overdueCancelled: extra.queue === 'bank_transfer_overdue_cancelled' }}
         onToggle={toggleOps}
       />
       {/* Search, Filter, and Export bar */}
@@ -658,13 +661,14 @@ export function OrdersTab({
           <button
             type="button"
             onClick={() => {
+              if (extra.queue === 'stuck') return toggleQueue('stuck');
               const { queue: _queue, ...rest } = extra;
               resetPaging();
               setExtra(rest);
             }}
             className={BTN_SMALL}
           >
-            {extra.queue === 'to_pack' ? 'Bỏ lọc đóng gói' : 'Bỏ lọc chuyển khoản'}
+            {extra.queue === 'to_pack' ? 'Bỏ lọc đóng gói' : extra.queue === 'stuck' ? 'Bỏ lọc' : 'Bỏ lọc chuyển khoản'}
           </button>
         </p>
       )}
@@ -727,6 +731,7 @@ export function OrdersTab({
                   </span>
                   {o.paymentStatus && <PaymentStatusShort order={o} />}
                   <OrderPaymentDeadline order={o} />
+                  <OrderStuckLine order={o} />
                   <OrderCancellationLine order={o} />
                   <OrderRecipientLine order={o} />
                 </button>
@@ -794,6 +799,7 @@ export function OrdersTab({
                             </div>
                             {o.paymentStatus && <PaymentStatusShort order={o} />}
                             <OrderPaymentDeadline order={o} />
+                            <OrderStuckLine order={o} />
                             <OrderCancellationLine order={o} />
                           </div>
                         </td>
@@ -817,6 +823,7 @@ export function OrdersTab({
                         <td className="px-3 py-3 font-semibold text-forest-700">{formatVnd(o.total)}</td>
                         <td className="hidden px-3 py-3 md:table-cell">
                           <OrderStatusBadge status={o.status} />
+                          <OrderStuckLine order={o} />
                           <OrderCancellationLine order={o} />
                         </td>
                         <td className="hidden px-3 py-3 text-xs text-stone-500 md:table-cell">

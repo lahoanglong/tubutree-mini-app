@@ -10,7 +10,7 @@ const FULL: DailyDigest = {
   generatedAt: '2026-11-24T01:00:00.000Z',
   orders: { placed: 12, cancelled: 1, paidOrders: 8, revenue: 3_450_000, gmv: 4_100_000 },
   unpaidTransfers: { count: 7, amount: 1_200_000, oldest: [{ code: 'TB1001', createdAt: '2026-11-23T07:05:00.000Z', total: 400_000 }] },
-  stuckOrders: { count: 2, oldest: [{ code: 'TB0900', status: 'PACKED', since: '2026-11-21T02:00:00.000Z' }] },
+  stuckOrders: { days: 4, count: 2, oldest: [{ code: 'TB0900', status: 'PACKED', since: '2026-11-21T02:00:00.000Z' }] },
   lowStock: { count: 3, outOfStock: 1, items: [{ sku: 'SKU-1', name: 'Nước rửa chén <500ml>', stock: 0 }] },
   zeroResults: [{ term: 'dau goi bo ket', count: 7 }],
   serverErrors: 5,
@@ -41,7 +41,8 @@ describe('dailyDigestEmail', () => {
       expect(body).toContain('7 đơn chờ chuyển khoản, tổng 1.200.000đ.');
       expect(body).toContain('TB1001: 400.000đ, đặt lúc 14:05 23/11/2026.');
       expect(body).toContain('Và 6 đơn khác.');
-      expect(body).toContain('Đơn kho Tubu kẹt quá 48 giờ');
+      expect(body).toContain('Đơn quá 4 ngày chưa xử lý');
+      expect(body).toContain('2 đơn đã xác nhận hoặc đóng gói mà đứng yên quá 4 ngày.');
       expect(body).toContain('TB0900: đã đóng gói từ 09:00 21/11/2026.');
       expect(body).toContain('3 mã hàng, trong đó 1 mã đã hết.');
       expect(body).toContain('dau goi bo ket');
@@ -69,7 +70,7 @@ describe('dailyDigestEmail', () => {
         ...FULL,
         orders: { placed: 0, cancelled: 0, paidOrders: 0, revenue: 0, gmv: 0 },
         unpaidTransfers: { count: 0, amount: 0, oldest: [] },
-        stuckOrders: { count: 0, oldest: [] },
+        stuckOrders: { days: 3, count: 0, oldest: [] },
         lowStock: { count: 0, outOfStock: 0, items: [] },
         zeroResults: [],
         serverErrors: 0,
@@ -78,7 +79,7 @@ describe('dailyDigestEmail', () => {
     );
     expect(m.subject).toContain('0 đơn, doanh thu 0đ');
     expect(m.text).toContain('Không có đơn nào chờ chuyển khoản.');
-    expect(m.text).toContain('Không có đơn nào đã xác nhận hoặc đóng gói mà đứng yên quá 48 giờ.');
+    expect(m.text).toContain('Không có đơn nào đã xác nhận hoặc đóng gói mà đứng yên quá 3 ngày.');
     expect(m.text).toContain('Không có mã hàng nào.');
     expect(m.text).toContain('Không có lượt tìm nào ra trống.');
     expect(m.text).toContain('Lỗi máy chủ (5xx)\n• Không có lượt nào.');

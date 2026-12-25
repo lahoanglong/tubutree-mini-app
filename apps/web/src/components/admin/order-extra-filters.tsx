@@ -30,6 +30,7 @@ export const ORDER_QUEUE_NOTES: Record<OrderQueue, string> = {
   dealer_transfer_to_confirm: 'Đang xem đơn đại lý trả trước chưa nhận tiền, cũ nhất trước.',
   bank_transfer_overdue_cancelled: 'Đang xem đơn chuyển khoản hệ thống tự huỷ vì quá hạn, mới nhất trước.',
   to_pack: 'Đang xem đơn cần đóng gói, cũ nhất trước.',
+  stuck: 'Đang xem đơn để lâu chưa xử lý, cũ nhất trước.',
 };
 
 /** Bỏ khoá không có giá trị để ô "tất cả" trả về đúng object rỗng, không để lại `kind: undefined`. */

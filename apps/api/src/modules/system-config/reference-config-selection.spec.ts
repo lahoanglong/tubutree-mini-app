@@ -239,6 +239,7 @@ const APPROVED_LOADED_KEYS = [
     'orders.dealer_pending_payment_ttl_hours',
     'orders.flash_hold_minutes',
     'orders.pending_payment_ttl_hours',
+    'orders.stuck_days',
     'packing.photos_enabled',
     'pancake.category_map',
     'pancake.external_capture_enabled',

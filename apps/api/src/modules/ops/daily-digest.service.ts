@@ -13,7 +13,6 @@ import {
   DIGEST_LOW_STOCK_MAX,
   DIGEST_ORDER_LIST_MAX,
   DIGEST_SECTIONS,
-  DIGEST_STUCK_HOURS,
   DIGEST_ZERO_RESULT_TOP,
   digestDayFor,
   digestDayRange,
@@ -24,6 +23,8 @@ import {
   type DigestUnpaidTransfers,
   type DigestZeroResult,
 } from './daily-digest';
+import { readStuckOrderDays, stuckOrdersSql } from '../orders/stuck-orders';
+import { SystemConfigService } from '../system-config/system-config.service';
 import { OpsEmailService } from './ops-email.service';
 import { ServerErrorCounterService } from './server-error-counter.service';
 
@@ -65,7 +66,7 @@ interface ZeroRow {
 }
 
 /**
- * Bản tin sáng 08:00 (giờ VN) gửi chủ shop qua email vận hành: đơn và doanh thu hôm qua, chuyển khoản còn chờ, đơn kẹt quá 48 giờ, hàng kho
+ * Bản tin sáng 08:00 (giờ VN) gửi chủ shop qua email vận hành: đơn và doanh thu hôm qua, chuyển khoản còn chờ, đơn treo quá `orders.stuck_days` ngày, hàng kho
  * Tubu còn từ 5 trở xuống, từ khoá tìm không ra hôm qua và số lỗi 5xx hôm qua. Chỉ ĐỌC; không đổi đơn, tồn hay cấu hình nào.
  *
  * Một mục lỗi truy vấn thì thư vẫn gửi, mục đó ghi rõ là chưa đọc được (log error để màn Tác vụ nền báo). Cả sáu mục cùng lỗi (DB sập) thì
@@ -80,6 +81,7 @@ export class DailyDigestService {
     private readonly prisma: PrismaService,
     private readonly email: OpsEmailService,
     private readonly serverErrors: ServerErrorCounterService,
+    private readonly config: SystemConfigService,
   ) {}
 
   // 08:00 gửi; 08:30 … 10:30 chỉ gửi bù khi 08:00 chưa gửi được (lỗi SMTP tạm thời, API đang khởi động lại lúc 08:00).
@@ -215,29 +217,16 @@ export class DailyDigestService {
     };
   }
 
-  /**
-   * Đơn CONFIRMED/PACKED mà lần VÀO trạng thái hiện tại (dòng order_status_history đổi sang trạng thái đó; dòng ghi chú cùng trạng thái
-   * không tính) hoặc, nếu không có dòng nào, lúc tạo đơn, đã quá 48 giờ. Đơn đã giao cho vận chuyển (SHIPPING) không tính: đường đi vài ngày
-   * là bình thường. Chỉ đơn kho Tubu giao (`fulfiller = TUBU`): đơn gian hàng tự giao chậm đã có cron `merchant.sla-reminder` nhắc đối tác.
-   */
+  /** Cùng truy vấn với ô đếm và bộ lọc đơn treo ở tab Đơn hàng (orders/stuck-orders.ts), nên số trong thư bằng số trên màn. */
   private async stuckOrders(now: Date): Promise<DigestStuckOrders> {
-    const cutoff = new Date(now.getTime() - DIGEST_STUCK_HOURS * 3_600_000);
+    const days = await readStuckOrderDays(this.config);
     const rows = await this.prisma.$queryRaw<StuckRow[]>`
       SELECT s.code, s.status, s.since, COUNT(*) OVER () AS total
-        FROM (
-          SELECT o.code, o.status::text AS status, COALESCE(h.at, o."createdAt") AS since
-            FROM orders o
-            LEFT JOIN LATERAL (
-              SELECT max(h."createdAt") AS at
-                FROM order_status_history h
-               WHERE h."orderId" = o.id AND h."toStatus" = o.status::text AND h."fromStatus" IS DISTINCT FROM h."toStatus"
-            ) h ON true
-           WHERE o.status IN ('CONFIRMED', 'PACKED') AND o.fulfiller = 'TUBU'
-        ) s
-       WHERE s.since < ${ts(cutoff)}::timestamp
+        FROM (${stuckOrdersSql(days, now)}) s
        ORDER BY s.since ASC, s.code ASC
        LIMIT ${DIGEST_ORDER_LIST_MAX}`;
     return {
+      days,
       count: rows.length > 0 ? Number(rows[0]!.total) : 0,
       oldest: rows.map((r) => ({ code: r.code, status: r.status, since: new Date(r.since).toISOString() })),
     };

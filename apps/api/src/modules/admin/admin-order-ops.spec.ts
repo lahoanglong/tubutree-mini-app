@@ -13,6 +13,7 @@ import {
   OVERDUE_CANCELLED_ID_CAP,
 } from './admin-order-filter';
 import { findOverdueCancelledIds, latestCancellations, orderGuestSource } from './admin-order-ops';
+import { STUCK_ORDER_WHERE } from '../orders/stuck-orders';
 import type { PrismaService } from '../../prisma/prisma.service';
 import type { SystemConfigService } from '../system-config/system-config.service';
 
@@ -42,6 +43,11 @@ describe('buildAdminOrderWhere — bộ lọc vận hành (w7-03)', () => {
     expect(buildAdminOrderWhere({ queue: 'bank_transfer_overdue_cancelled' })).toEqual({
       AND: [BANK_TRANSFER_OVERDUE_CANCELLED_WHERE, { id: { in: [] } }],
     });
+  });
+
+  it('queue=stuck: đơn đang chờ xử lý VÀ nằm trong tập id đơn treo; thiếu tập id thì rỗng, không lộ mọi đơn đã xác nhận', () => {
+    expect(buildAdminOrderWhere({ queue: 'stuck', stuckIds: ['o1'] })).toEqual({ AND: [STUCK_ORDER_WHERE, { id: { in: ['o1'] } }] });
+    expect(buildAdminOrderWhere({ queue: 'stuck' })).toEqual({ AND: [STUCK_ORDER_WHERE, { id: { in: [] } }] });
   });
 
   it('ghép được với vãng lai và khoảng ngày', () => {
@@ -246,7 +252,7 @@ describe('AdminService.listOrders — dòng đơn cho màn vận hành', () => {
 
 describe('AdminService.orderOpsCounts — KPI đầu tab Đơn hàng', () => {
   const run = async (f: Record<string, unknown>, viewer: object = ADMIN) => {
-    const count = jest.fn().mockResolvedValueOnce(9).mockResolvedValueOnce(4).mockResolvedValueOnce(3).mockResolvedValueOnce(1).mockResolvedValueOnce(6);
+    const count = jest.fn().mockResolvedValueOnce(9).mockResolvedValueOnce(4).mockResolvedValueOnce(3).mockResolvedValueOnce(1).mockResolvedValueOnce(6).mockResolvedValueOnce(2);
     const $queryRaw = jest.fn().mockResolvedValue([{ id: 'c1' }]);
     const groupBy = jest.fn().mockResolvedValue([
       { firstTouchSource: null, _count: { id: 7 } },
@@ -275,7 +281,7 @@ describe('AdminService.orderOpsCounts — KPI đầu tab Đơn hàng', () => {
 
   it('trả 5 số + TTL; mỗi số đúng where của ô đó', async () => {
     const { r, where, $queryRaw } = await run({});
-    expect(r).toEqual({ guestWeb: 9, guestWebUnmerged: 4, bankTransferPending: 3, bankTransferOverdue: 1, overdueCancelled: 6, overdueCancelledCapped: false, ttlHours: 24, flashOrders: null, entrySources: expect.any(Array) });
+    expect(r).toEqual({ guestWeb: 9, guestWebUnmerged: 4, bankTransferPending: 3, bankTransferOverdue: 1, overdueCancelled: 6, overdueCancelledCapped: false, stuckOrders: 2, stuckDays: 3, ttlHours: 24, flashOrders: null, entrySources: expect.any(Array) });
     expect(where(0)).toEqual(GUEST_WEB_ORDER_WHERE);
     expect(where(1)).toEqual({ AND: [GUEST_WEB_ORDER_WHERE, { user: { phone: null, zaloId: { startsWith: 'guest_' } } }] });
     expect(where(2)).toEqual({ AND: [{}, BANK_TRANSFER_TO_CONFIRM_WHERE] });
@@ -291,7 +297,8 @@ describe('AdminService.orderOpsCounts — KPI đầu tab Đơn hàng', () => {
       ],
     });
     expect(where(4)).toEqual({ AND: [BANK_TRANSFER_OVERDUE_CANCELLED_WHERE, { id: { in: ['c1'] } }] });
-    expect($queryRaw).toHaveBeenCalledTimes(1);
+    expect(where(5)).toEqual({ AND: [STUCK_ORDER_WHERE, { id: { in: ['c1'] } }] });
+    expect($queryRaw).toHaveBeenCalledTimes(2);
   });
 
   it('số vãng lai đếm theo trạng thái + hàng đợi đang chọn (bấm ô giữ chúng); số CK và tự huỷ bỏ chúng nhưng tính trong đơn vãng lai khi đang lọc', async () => {
@@ -329,6 +336,7 @@ describe('Controller + DTO — guest và hàng đợi tự huỷ quá hạn', ()
   it('guest chỉ nhận "web"; queue nhận bank_transfer_overdue_cancelled (danh sách, CSV, số đếm)', async () => {
     for (const cls of [ListOrdersQuery, ExportOrdersQuery, OrderStatusCountsQuery, OrderOpsCountsQuery]) {
       expect(await errs(cls, { guest: 'web', queue: 'bank_transfer_overdue_cancelled' })).toEqual([]);
+      expect(await errs(cls, { queue: 'stuck' })).toEqual([]);
       expect(await errs(cls, { guest: 'zalo' })).toEqual(['guest']);
       expect(await errs(cls, { queue: 'overdue' })).toEqual(['queue']);
     }
@@ -406,17 +414,17 @@ describe('Bộ lọc "Đơn Giờ vàng" (W289, cờ admin.orders_flash_filter_e
     const off = mkPrisma();
     const rOff = await mkAdmin(off.prisma, 24, false).orderOpsCounts({ flash: 'only' } as never, ADMIN as never, new Date('2026-11-19T12:00:00Z'));
     expect(rOff.flashOrders).toBeNull();
-    expect(off.count).toHaveBeenCalledTimes(5);
+    expect(off.count).toHaveBeenCalledTimes(6);
     const on = mkPrisma();
     on.count.mockResolvedValue(7);
     const rOn = await mkAdmin(on.prisma, 24, true).orderOpsCounts({ status: 'CONFIRMED', flash: 'only' } as never, ADMIN as never, new Date('2026-11-19T12:00:00Z'));
     expect(rOn.flashOrders).toBe(7);
-    expect(on.count).toHaveBeenCalledTimes(6);
+    expect(on.count).toHaveBeenCalledTimes(7);
     const noStatus = mkPrisma();
     noStatus.count.mockResolvedValue(7);
     await mkAdmin(noStatus.prisma, 24, true).orderOpsCounts({ flash: 'only' } as never, ADMIN as never, new Date('2026-11-19T12:00:00Z'));
-    expect(JSON.stringify((noStatus.count.mock.calls[5][0].where as { AND: unknown[] }).AND[0])).not.toContain('CONFIRMED');
-    const flashWhere = on.count.mock.calls[5][0].where as { AND: unknown[] };
+    expect(JSON.stringify((noStatus.count.mock.calls[6][0].where as { AND: unknown[] }).AND[0])).not.toContain('CONFIRMED');
+    const flashWhere = on.count.mock.calls[6][0].where as { AND: unknown[] };
     expect(flashWhere.AND[1]).toEqual(FLASH_ORDER_WHERE);
     // Số đếm áp cả trạng thái đang chọn như danh sách (W295): chip CONFIRMED thì đếm đúng tập CONFIRMED, không phải mọi trạng thái.
     expect(JSON.stringify(flashWhere.AND[0])).toContain('CONFIRMED');
