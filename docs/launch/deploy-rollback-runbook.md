@@ -993,6 +993,8 @@ $DC build api web
 
 Mất vài phút và ăn RAM máy chủ dùng chung; nên chạy ngoài cửa sổ deploy, vào buổi tối hôm trước, rồi chỉ chạy lại ở ngày D (nhanh nhờ cache). Container đang chạy không bị đổi cho tới bước 5.
 
+**Giữ tệp tĩnh của 3 bản web trước.** Ngay sau build, chạy `bash tools/deploy/giu-tep-ban-truoc.sh` (`dep1-prepare.sh` và `deploy.sh` tự gọi). Script ghép tệp `/_next/static` có mã băm của 3 bản trước vào `tubutree-web:latest`, để khách còn mở trang cũ không gặp lỗi tải tệp. Bản thứ 4 trở đi tự rơi, trần 300 MB cho mọi ảnh web cộng lại. Lỗi thì ảnh vừa build giữ nguyên và lượt lên bản đi tiếp. Build lại web bằng tay (`$DC build web`) thì phải chạy lại script này trước `up`. Khi quay lại bản cũ, tệp của bản vừa gỡ không được giữ: khách đang mở bản đó phải tải lại trang. Tắt: đặt `WEB_KEEP_RELEASES=0` trong `.env`, rồi build lại web.
+
 ### Bước 4. Kiểm cấu hình và go-live check bằng image MỚI (API cũ vẫn chạy)
 
 ```bash
