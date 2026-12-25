@@ -532,12 +532,16 @@ describe('PdpLowStock (nhãn tồn kho dưới Điểm Xanh, đúng chữ Mini A
     expect(virtual.container.textContent).toBe('Còn hàng — Sẵn sàng giao ngay');
     expect(virtual.container.textContent).not.toMatch(/\d/);
   });
-  it('hết hàng: không có dòng; lấy tồn kho thật thay bản ISR', async () => {
-    expect(mount(<PdpLowStock slug="dau-goi" variations={VARIATIONS} />, 'v1').container.innerHTML).toBe('');
+  it('hết hàng: ghi "Tạm hết hàng" (nút mua lúc này là "Báo tôi khi có hàng"); lấy tồn kho thật thay bản ISR', async () => {
+    const isr = mount(<PdpLowStock slug="dau-goi" variations={VARIATIONS} />, 'v1');
+    expect(isr.container.querySelector('[data-testid="pdp-out-of-stock"]')!.textContent).toBe('Tạm hết hàng');
     mocks.getProductStock.mockResolvedValue({ v1: 0, v2: 0 });
     const out = mount(<PdpLowStock slug="dau-goi" variations={VARIATIONS} />);
     await flush();
-    expect(out.container.innerHTML).toBe('');
+    const note = out.container.querySelector('[data-testid="pdp-out-of-stock"]')!;
+    expect(note.textContent).toBe('Tạm hết hàng');
+    expect(note.className).toContain('text-warning-fg');
+    expect(mount(<PdpLowStock slug="dau-goi" variations={VARIATIONS} />, 'khong-co').container.innerHTML).toBe('');
     mocks.getProductStock.mockResolvedValue({ v1: 0, v2: 2 });
     const few = mount(<PdpLowStock slug="dau-goi" variations={[{ id: 'v2', stock: 9 }]} />);
     await flush();

@@ -125,6 +125,21 @@ describe('Trang chi tiết Mini: giá theo đơn vị, ngày nhận dự kiến,
     expect(mocks.getCart).not.toHaveBeenCalled();
   });
 
+  it('tồn kho, ngày nhận và câu miễn phí giao đứng ngay dưới giá, trên khung "Mua nhiều giảm sâu"; dòng Vận chuyển không lặp lại', async () => {
+    mocks.config = { ...baseConfig, pdpEtaEnabled: true, unitPriceEnabled: true };
+    mocks.fetchProduct.mockResolvedValue(product({ quantityTiers: [{ minQty: 2, discountPct: 3 }] }));
+    renderPdp();
+    const facts = await screen.findByTestId('pdp-first-facts');
+    const tiers = screen.getByTestId('quantity-tier-strip');
+    for (const id of ['pdp-low-stock', 'pdp-eta', 'pdp-freeship-gap']) expect(within(facts).getByTestId(id)).toBeInTheDocument();
+    expect(facts.closest('[data-pdp-block="main"]')).not.toBeNull();
+    expect(screen.getByTestId('pdp-unit-price').compareDocumentPosition(facts) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(facts.compareDocumentPosition(tiers) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const shipping = document.querySelector<HTMLElement>('[data-pdp-block="shipping"]')!;
+    expect(shipping).toHaveTextContent('Tubu Tree giao hàng');
+    expect(shipping).not.toHaveTextContent(/Nhận dự kiến|miễn phí giao/);
+  });
+
   it('đổi ngưỡng cấu hình thành 250.000đ thì số còn thiếu đổi theo (không ghi cứng 199.000đ)', async () => {
     mocks.config = { ...baseConfig, pdpEtaEnabled: true, freeshipThreshold: 250_000 };
     renderPdp();

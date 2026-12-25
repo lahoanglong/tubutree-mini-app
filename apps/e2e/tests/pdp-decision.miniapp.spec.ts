@@ -84,6 +84,12 @@ for (const vp of [
       await expect(page.getByTestId('pdp-eta')).toHaveText(`Nhận dự kiến ${checkoutEtaLabel(ETA, ['TUBU'])}`);
       await expect(page.getByTestId('pdp-freeship-gap')).toHaveText('Món này + 60.000đ là miễn phí giao');
       await expect(page.getByText('Miễn phí giao hàng cho đơn từ 199.000đ')).toHaveCount(0);
+      if (vp.height === 844) {
+        // Khách vào thẳng từ tìm kiếm không cuộn: tồn kho, ngày nhận và câu miễn phí giao phải nằm trọn trên thanh mua.
+        const facts = (await page.getByTestId('pdp-first-facts').boundingBox())!;
+        const buy = (await page.getByRole('button', { name: 'Thêm vào giỏ' }).boundingBox())!;
+        expect(facts.y + facts.height, 'dòng dưới giá nằm trong màn đầu').toBeLessThanOrEqual(buy.y);
+      }
       const onHeight = await shipHeight(page);
       const on = await readClsTotal(page);
       await shoot(page, `mini-${vp.width}-after`);

@@ -370,8 +370,9 @@ interface PdpVariation {
 }
 
 /**
- * Chữ tồn kho của phân loại đang chọn, dưới dòng Điểm Xanh, đúng chữ của Mini App (`vi.product.lowStock` = `stockText`): "Chỉ còn n sản phẩm" khi 1–20 (màu cảnh báo),
- * "Còn hàng" khi 21–99.999, "Còn hàng — Sẵn sàng giao ngay" từ 100.000 (tồn ảo, không lộ con số). Hết hàng không có dòng (nút mua đã ghi "Tạm hết hàng").
+ * Chữ tồn kho của phân loại đang chọn, ngay dưới giá, đúng chữ của Mini App (`vi.product.lowStock` = `stockText`): "Chỉ còn n sản phẩm" khi 1–20 (màu cảnh báo),
+ * "Còn hàng" khi 21–99.999, "Còn hàng — Sẵn sàng giao ngay" từ 100.000 (tồn ảo, không lộ con số). Hết hàng cũng có dòng: khi bật `catalog.restock_alert_enabled`
+ * nút mua là "Báo tôi khi có hàng", không còn chỗ nào khác trên trang nói món đã hết.
  * Máy tính có dòng cùng chữ trong khối mua (`AddToCart`, ngay dưới chip), nên bản này ẩn từ md.
  * Cùng tồn kho thật với bản trong khối mua.
  */
@@ -379,12 +380,12 @@ export function PdpLowStock({ slug, variations }: { slug: string; variations: { 
   const sel = usePdpSelection();
   const stockQ = useProductStock(slug);
   const selected = variations.find((v) => v.id === sel?.selectedId);
-  const stock = selected ? (stockQ.data?.[selected.id] ?? selected.stock) : 0;
   // Chip Refill đang chọn: tồn của chai không nói về gói.
-  if (stock <= 0 || sel?.refillPrice != null) return null;
+  if (!selected || sel?.refillPrice != null) return null;
+  const stock = stockQ.data?.[selected.id] ?? selected.stock;
   const low = stock <= LOW_STOCK_NOTICE;
   return (
-    <p data-testid={low ? 'pdp-low-stock' : 'pdp-stock-label'} className={`mt-1 text-xs md:hidden ${low ? 'font-medium text-warning-fg' : 'text-[var(--color-text-secondary)]'}`}>
+    <p data-testid={stock <= 0 ? 'pdp-out-of-stock' : low ? 'pdp-low-stock' : 'pdp-stock-label'} className={`mt-1 text-xs md:hidden ${low ? 'font-medium text-warning-fg' : 'text-[var(--color-text-secondary)]'}`}>
       {stockText(stock)}
     </p>
   );

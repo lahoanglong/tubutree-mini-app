@@ -408,7 +408,26 @@ describe('/san-pham/[slug] — chip xuất xứ cạnh tên nhãn (PO B3)', () =
 describe('/san-pham/[slug] — kiểu Mini App ở điện thoại', () => {
   const PRODUCT_TUBU = { ...PRODUCT, brandSlug: 'xanh-viet', fulfiller: { kind: 'TUBU' }, fulfilment: 'TUBU' };
 
-  it('"Chỉ còn N sản phẩm" nằm trong khối thông tin chính dưới Điểm Xanh (như Mini App), không nằm trong dải Phân loại; gian hàng tạm nghỉ thì không nhắc', async () => {
+  it('điện thoại: tồn kho và câu miễn phí giao đứng ngay dưới giá, trên khung "Mua nhiều giảm sâu"; dòng Vận chuyển chỉ còn nơi giao, máy tính giữ như cũ', async () => {
+    api.product = { ...PRODUCT_TUBU, quantityTiers: [{ minQty: 2, discountPct: 3 }] };
+    api.config = { freeshipThreshold: 199000, subscribeDiscountPct: 0.12, pdpEtaEnabled: true, shippingEta: { minDays: 2, maxDays: 4 } };
+    api.clientConfig = api.config;
+    const c = await mount();
+    await flush();
+    const facts = c.querySelector('[data-testid="pdp-first-facts"]')!;
+    const tiers = c.querySelector('[data-testid="quantity-tier-strip"]')!;
+    expect(c.querySelector('[data-section="pdp-main"]')!.contains(facts)).toBe(true);
+    expect(facts.className).toContain('md:hidden');
+    expect(facts.querySelector('[data-testid="pdp-low-stock"]')!.textContent).toBe('Chỉ còn 5 sản phẩm');
+    expect(facts.querySelector('[data-testid="pdp-eta"]')!.textContent).toMatch(/^Nhận dự kiến /);
+    expect(facts.querySelector('[data-testid="pdp-freeship-gap"]')!.textContent).toBe('Món này + 49.000đ là miễn phí giao');
+    expect(facts.compareDocumentPosition(tiers) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const desktop = c.querySelector('[data-section="pdp-offers"] [data-testid="pdp-freeship-gap"]')!;
+    expect(desktop.closest('.hidden.md\\:contents'), 'mỗi khổ màn chỉ thấy câu này một lần').not.toBeNull();
+    expect(c.querySelector('[data-testid="pdp-fulfiller"]')!.closest('.hidden')).toBeNull();
+  });
+
+  it('"Chỉ còn N sản phẩm" nằm trong khối thông tin chính (như Mini App), không nằm trong dải Phân loại; gian hàng tạm nghỉ thì không nhắc', async () => {
     api.product = { ...PRODUCT_TUBU, variations: [{ ...PRODUCT.variations[0]!, stock: 3 }] };
     const c = await mount();
     const note = c.querySelector('[data-testid="pdp-low-stock"]')!;

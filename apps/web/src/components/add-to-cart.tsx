@@ -726,7 +726,7 @@ export default function AddToCart({
         </div>
       )}
 
-      {/* Điện thoại: dòng tồn kho nằm ở khối thông tin chính dưới Điểm Xanh như Mini App (`PdpLowStock`), nên ẩn ở đây. */}
+      {/* Điện thoại: dòng tồn kho nằm ở khối thông tin chính ngay dưới giá như Mini App (`PdpLowStock`), nên ẩn ở đây. */}
       {buyable && selected && !refillActive && (
         <p
           data-testid={selected.stock <= LOW_STOCK_NOTICE ? 'atc-low-stock' : 'atc-stock-label'}

@@ -1136,9 +1136,11 @@ export default function ProductDetailPage() {
     }
   };
 
-  // Dòng "Vận chuyển ›" chỉ nói ai giao và phí/freeship (ngắn, tên truy cập gọn). Các lưu ý dài (thanh toán COD, chỉ bán giá lẻ, gian hàng
-  // tạm nghỉ) là chữ thường dưới bảng dòng: không nằm trong nút, và thông báo trạng thái không bị bọc trong một nút bấm.
+  // Dòng "Vận chuyển ›" chỉ nói ai giao và phí của gian hàng (ngắn, tên truy cập gọn). Ngày nhận và câu miễn phí giao đứng ngay dưới giá
+  // (`pdp-first-facts`) để có trong màn đầu. Các lưu ý dài (thanh toán COD, chỉ bán giá lẻ, gian hàng tạm nghỉ) là chữ thường dưới bảng dòng:
+  // không nằm trong nút, và thông báo trạng thái không bị bọc trong một nút bấm.
   const shippingLines: ReactNode[] = [];
+  const freeshipLines: ReactNode[] = [];
   const shippingNotes: ReactNode[] = [];
   if (p.fulfiller?.kind === 'TUBU') {
     shippingLines.push(
@@ -1169,7 +1171,7 @@ export default function ProductDetailPage() {
       inStock &&
       (status === 'loading' || (status === 'authenticated' && cart.isPending));
     if (gapText || reserveGap) {
-      shippingLines.push(
+      freeshipLines.push(
         <div
           key="gap"
           data-testid={gapText ? 'pdp-freeship-gap' : undefined}
@@ -1203,15 +1205,8 @@ export default function ProductDetailPage() {
   if (!fromStore && p.partnerOwned) {
     shippingNotes.push(<div key="partner">{retailNote('Hàng của gian hàng đối tác')}</div>);
   }
-  // Badge freeship ở nơi ra quyết định mua (trước đây chỉ có ở giỏ).
-  if (etaText)
-    shippingLines.push(
-      <div key="eta" data-testid="pdp-eta" style={{ fontVariantNumeric: 'tabular-nums' }}>
-        {etaText}
-      </div>,
-    );
   if (!fromStore && freeshipFrom != null) {
-    shippingLines.push(
+    freeshipLines.push(
       <div
         key="freeship"
         data-testid={gapText ? 'pdp-freeship-gap' : undefined}
@@ -1224,6 +1219,8 @@ export default function ProductDetailPage() {
       </div>,
     );
   }
+  // Chip Refill đang chọn: tồn của chai không nói về gói.
+  const stockShown = Boolean(selected) && !refillActive;
   const infoRows: {
     key: string;
     icon: ReactNode;
@@ -1241,13 +1238,13 @@ export default function ProductDetailPage() {
       onPress: () => setOffersOpen(true),
     });
   }
-  if (shippingLines.length > 0) {
+  if (shippingLines.length > 0 || !fromStore) {
     // Hàng Tubu: bấm mở chính sách vận chuyển ngay trong trang. Hàng gian hàng tự giao không theo chính sách đó nên dòng chỉ để đọc, không bấm được.
     infoRows.push({
       key: 'shipping',
       icon: <Icon icon={Truck} size="md" tone="brand" />,
       title: fillCopy('pdp.shipping'),
-      subtitle: <>{shippingLines}</>,
+      subtitle: shippingLines.length > 0 ? <>{shippingLines}</> : undefined,
       onPress: fromStore ? undefined : () => setPolicySlug('van-chuyen'),
     });
   }
@@ -1516,6 +1513,38 @@ export default function ProductDetailPage() {
           </Box>
         )}
 
+        {units && !refillActive && <UnitPriceLine text={units.line} />}
+
+        {!unavailable && (stockShown || etaText || freeshipLines.length > 0) && (
+          <Text
+            variant="caption"
+            tone="secondary"
+            as="div"
+            data-testid="pdp-first-facts"
+            style={{ marginTop: 4 }}
+          >
+            {stockShown && (
+              <Text
+                variant="caption"
+                tone={lowStock || !inStock ? 'warning' : 'secondary'}
+                as="span"
+                data-testid={
+                  !inStock ? 'pdp-out-of-stock' : lowStock ? 'pdp-low-stock' : 'pdp-stock-label'
+                }
+              >
+                {vi.product.lowStock(selected!.stock)}
+              </Text>
+            )}
+            {stockShown && etaText && ' · '}
+            {etaText && (
+              <span data-testid="pdp-eta" style={{ fontVariantNumeric: 'tabular-nums' }}>
+                {etaText}
+              </span>
+            )}
+            {freeshipLines}
+          </Text>
+        )}
+
         {p.quantityTiers && p.quantityTiers.length > 0 && !refillActive && (
           <QuantityTierStrip
             tiers={p.quantityTiers}
@@ -1530,23 +1559,10 @@ export default function ProductDetailPage() {
           />
         )}
 
-        {units && !refillActive && <UnitPriceLine text={units.line} />}
-
         {!refillActive && (
           <PointsEarnLine goods={line.total} authStatus={status} tierId={user?.tierId} />
         )}
 
-        {inStock && !unavailable && !refillActive && (
-          <Text
-            variant="caption"
-            tone={lowStock ? 'warning' : 'secondary'}
-            as="div"
-            data-testid={lowStock ? 'pdp-low-stock' : 'pdp-stock-label'}
-            style={{ marginTop: 4 }}
-          >
-            {vi.product.lowStock(selected!.stock)}
-          </Text>
-        )}
       </Box>
 
       {/* ── Chip phân loại, Số lượng và lưu ý Giờ vàng liền nhau. Không có dòng "Phân loại ›": chip đã nêu đủ tên, giá, hết hàng ── */}
