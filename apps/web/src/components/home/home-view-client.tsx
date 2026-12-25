@@ -159,8 +159,9 @@ function HomeViewBody({ initial }: { initial: HomeInitial }) {
   // (mạng chậm) lẫn khi đã biết là khách cũ (Mua lại chen ngay trên lưới Gợi ý, xem `homeKeptOrder`), để nội dung đã vẽ không biến mất hay bị đẩy xuống.
   const order = startedNew ? homeKeptOrder(kind) : homeRenderOrder(kind, settling);
   const promo = shelves.promo;
-  // Cùng lý do với banner vòng quay: HTML đầu không có Giá sốc mà lúc sau mới mở bán thì khối vào ô khuyến mãi ở dưới, lần mở sau mới đứng đầu trang.
-  const [flashOnTop] = useState(() => (initial.flash?.length ?? 0) > 0);
+  // Cùng lý do với banner vòng quay: HTML đầu không vẽ Giá sốc (chưa có đợt, hay chưa đủ số món tối thiểu của kệ) mà lúc sau mới đủ thì khối vào ô khuyến mãi ở dưới,
+  // lần mở sau mới đứng đầu trang.
+  const [flashOnTop] = useState(() => initial.flash !== undefined && promo === 'flash');
   const flashLead = flashOnTop && promo === 'flash';
   // Vòng quay đã là khuyến mãi của trang: không còn banner nào khác thì bỏ trống ô dưới, không thay bằng combo cho trang dài thêm.
   const lowerPromo = flashLead || (promo === 'banner' && wheelSlides.length > 0 && promoSlides.length === 0) ? null : promo;
@@ -182,6 +183,7 @@ function HomeViewBody({ initial }: { initial: HomeInitial }) {
       initialConfig={initial.publicConfig}
       heading={homeText.hotDeals}
       priorityCount={flashLead ? FLASH_LEAD_PRIORITY : 0}
+      hideNextSlot={flashLead}
     />
   );
   const promoBody: ReactNode =

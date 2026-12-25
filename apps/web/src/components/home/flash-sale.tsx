@@ -76,6 +76,8 @@ export interface FlashSaleProps {
   heading?: string;
   /** Số thẻ đầu tải ảnh ngay khi khối là khối ảnh đầu tiên của trang. */
   priorityCount?: number;
+  /** Khối đứng đầu trang: bỏ dòng "suất kế", vì dòng này chỉ biết sau hydrate và chen vào là đẩy cả trang xuống. */
+  hideNextSlot?: boolean;
 }
 
 /**
@@ -86,7 +88,7 @@ export interface FlashSaleProps {
  * Khác Mini: kệ có trong HTML server (dữ liệu dựng sẵn) nên KHÔNG chờ suất sắp mở tải xong mới hiện, mà dòng "suất kế" vào sau; lần mở trước có dòng đó
  * thì chỗ của nó được giữ sẵn. Trước hydrate mọi suất coi là còn giờ (đúng như HTML máy chủ đã vẽ), sau hydrate mới tính theo giờ máy chủ thật.
  */
-export function FlashSale({ items, loading, error, onRetry, retrying = false, onExpire, guardEndAts, initialConfig, heading, priorityCount = 0 }: FlashSaleProps) {
+export function FlashSale({ items, loading, error, onRetry, retrying = false, onExpire, guardEndAts, initialConfig, heading, priorityCount = 0, hideNextSlot = false }: FlashSaleProps) {
   const titleId = useId();
   const hydrated = useHydrated();
   // Chờ biết phiên xong rồi mới hỏi: hỏi sớm thì đi request lẻ dù khách đã đăng nhập. Không dùng `useAuthRestoring`: ở lượt hydrate đầu nó là `false`
@@ -172,7 +174,7 @@ export function FlashSale({ items, loading, error, onRetry, retrying = false, on
           </RailCell>
         ))}
       </RailShell>
-      {slot ? (
+      {hideNextSlot ? null : slot ? (
         <NextSlotLine slot={slot} href={seeAll} />
       ) : !slotKnown && hadNextSlot ? (
         <div aria-hidden="true" style={{ height: FLASH_NEXT_SLOT_HEIGHT }} />

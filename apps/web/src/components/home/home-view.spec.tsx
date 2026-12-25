@@ -703,6 +703,32 @@ describe('HomeView — đầu trang theo ý chủ: Giá sốc, vòng quay, bán 
     expect(blockOrder(c).indexOf('flash')).toBe(blockOrder(c).indexOf('suggest') - 1);
   });
 
+  it('HTML đầu có đợt nhưng chưa đủ món cho kệ: khối ẩn; đủ món giữa lượt xem thì vào ô khuyến mãi phía dưới, không chen lên đầu', async () => {
+    routes['/flash-sales/active'] = () => flash;
+    const qc = newTestClient();
+    mounted = render(
+      <QueryClientProvider client={qc}>
+        <HomeView initial={{ flash: flash.slice(0, 2), campaigns: [], brandRails }} />
+      </QueryClientProvider>,
+    );
+    const c = mounted.container;
+    expect(block(c, 'flash')).toBeNull();
+    await flush(10);
+    await qc.refetchQueries({ queryKey: ['flash-sales'] });
+    await flush(40);
+    expect(blockOrder(c).indexOf('flash')).toBe(blockOrder(c).indexOf('suggest') - 1);
+  });
+
+  it('Giá sốc ở đầu trang không có dòng suất kế (chỉ biết sau hydrate, chen vào là đẩy cả trang); ở ô khuyến mãi phía dưới thì vẫn có', async () => {
+    routes['/flash-sales/active'] = () => flash;
+    routes['/flash-sales/upcoming'] = () => [{ itemId: 'u1', variationId: 'vu', productSlug: 'u', productName: 'Sắp tới', thumbnail: null, retailPrice: 100000, flashPrice: 80000, startAt: new Date(Date.now() + 3_600_000).toISOString(), reminded: false }];
+    const top = await mount(<HomeView initial={{ flash, campaigns: [], brandRails }} />);
+    expect(block(top, 'flash').textContent).not.toContain('Nhắc tôi');
+    mounted!.unmount();
+    const lower = await mount(<HomeView initial={{ flash: [], campaigns: [], brandRails }} />);
+    expect(block(lower, 'flash').textContent).toContain('Nhắc tôi');
+  });
+
   it('banner vòng quay đứng ở cột banner (thay khối giới thiệu), không lặp lại ở ô khuyến mãi; banner khác vẫn ở ô khuyến mãi', async () => {
     const c = await mount(<HomeView initial={{ flash: [], campaigns: [wheel, campaign('khac')], brandRails }} />);
     expect(hubPart(c, 'hero')).toBeNull();

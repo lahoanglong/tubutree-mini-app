@@ -18,7 +18,7 @@ export interface HubLayoutProps {
 /**
  * Khung lưới của các trang "hub" (Trang chủ) trên máy tính: từ lg là lưới 12 cột, `banner` (hoặc `hero`) 8 cột bên trái và `aside` 4 cột bên phải cùng hàng (không có cả hai
  * thì `aside` cả 12 cột), `children` 12 cột bên dưới. Dưới lg mọi khung bọc là `display: contents`: không thêm khung nào, các khối xếp liền như ở Mini App 375px.
- * Thứ tự DOM là thứ tự của Mini (`aside` → `banner` → `children`) nên điện thoại không cần đổi thứ tự bằng CSS; từ lg banner được đặt vào cột đầu bằng vị trí lưới.
+ * Thứ tự DOM là thứ tự điện thoại (`aside` → `banner` → `children`; `bannerFirst` thì `banner` → `belowBanner` → `aside` → `children`) nên không cần đổi thứ tự bằng CSS; từ lg banner được đặt vào cột đầu bằng vị trí lưới.
  */
 export function HubLayout({ hero, banner, bannerFirst = false, belowBanner, aside, children }: HubLayoutProps) {
   const present = (n: ReactNode) => n !== undefined && n !== null && n !== false;
