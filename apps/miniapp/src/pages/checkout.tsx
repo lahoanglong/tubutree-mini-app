@@ -871,7 +871,7 @@ export default function CheckoutPage() {
     hasLineProblem || giftChoice.isPending || autoCoupon.busy || couponChanging || (!!addressId && (!quote.isSuccess || quote.isFetching || recalculating || (!zeroNote && payment === '')));
 
   // Chưa có báo giá (chưa chọn địa chỉ) thì chưa biết tổng đơn → chưa khoá, chưa có lý do.
-  const offeredMethods = withoutPausedTransfer<string>(['COD', 'BANK_TRANSFER', 'WALLET'], publicConfig);
+  const offeredMethods = withoutPausedTransfer<string>(['COD', 'BANK_TRANSFER', 'WALLET'], publicConfig, payment);
   const paymentMethods = [
     { value: 'COD', label: viCheckout.paymentCod },
     // Mini không có ZALOPAY: bản gửi duyệt không tích hợp Checkout SDK (Zalo từ chối bản có SDK mà chưa ghi nhận thanh toán qua SDK).

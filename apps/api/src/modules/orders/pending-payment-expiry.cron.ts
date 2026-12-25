@@ -3,6 +3,7 @@ import { safeErrorText } from '../../common/prisma-log-safe';
 import { Cron } from '@nestjs/schedule';
 import { PrismaService } from '../../prisma/prisma.service';
 import { SystemConfigService } from '../system-config/system-config.service';
+import { bankTransferPaused } from '../checkout/bank-transfer-pause';
 import { NotificationsService } from '../notifications/notifications.service';
 import { formatVnDateTime } from '../../common/vn-time';
 import { formatVnd } from './refund-destination';
@@ -251,7 +252,7 @@ export class PendingPaymentExpiryCron {
    * Hạn ghi trong tin cùng mốc với cron huỷ (createdAt + TTL). Chưa có mẫu tin thì bỏ lượt, không gửi câu trung tính.
    */
   async remindBeforeExpiry(now: Date): Promise<number> {
-    if (!this.notifications) return 0;
+    if (!this.notifications || (await bankTransferPaused(this.systemConfig))) return 0;
     const ttlHours = await this.ttlHours();
     const hour = 3_600_000;
     const expiredBefore = new Date(now.getTime() - ttlHours * hour);

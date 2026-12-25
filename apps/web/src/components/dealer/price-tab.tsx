@@ -26,6 +26,7 @@ import {
   realDiscountPct,
 } from '@tubutree/app-core/dealer-pricing';
 import { useLockedMutation } from '@/components/game/use-locked-mutation';
+import { usePublicConfig } from '@/lib/use-public-config';
 import { copyText } from '@/lib/copy-text';
 import { coreHttp } from '@/lib/core-http';
 import { formatDate } from '@/lib/format-date';
@@ -349,6 +350,7 @@ export function PriceTab({
   const grandTotal = total + shippingFee;
   const overLimit = debt + grandTotal > creditLimit;
   const placing = place.isPending;
+  const transferPaused = usePublicConfig().bankTransferPaused === true;
   const templates = templatesQ.data ?? [];
   const margin = useMemo(() => basketMargin(cart, priceQ.data ?? []), [cart, priceQ.data]);
   // Một dòng thông tin: lãi bán lẻ của giỏ và giỏ đưa doanh số tháng tới đâu so với mốc bậc kế (tiền hàng, không gồm phí giao).
@@ -381,7 +383,7 @@ export function PriceTab({
       {overLimit && (
         <p className="flex items-center gap-1 text-xs text-danger-fg">
           <AlertTriangle className="h-4 w-4 flex-none" aria-hidden="true" />
-          Vượt hạn mức công nợ — chọn Trả trước hoặc giảm số lượng.
+          {transferPaused ? 'Vượt hạn mức công nợ. Bạn giảm số lượng nhé.' : 'Vượt hạn mức công nợ — chọn Trả trước hoặc giảm số lượng.'}
         </p>
       )}
       <div className="flex items-center justify-between gap-2">
@@ -406,16 +408,18 @@ export function PriceTab({
       </div>
       <div className="mt-1 flex gap-2">
         {/* Đang đặt giữ aria-busy/aria-disabled chứ không `disabled`: nút đang giữ focus mà bị vô hiệu thì Chromium thả focus về body. */}
-        <button
-          type="button"
-          disabled={belowMin}
-          aria-busy={placing || undefined}
-          aria-disabled={placing || undefined}
-          onClick={() => submit('PREPAID')}
-          className={`${skin.btnSecondary} flex-1`}
-        >
-          Trả trước
-        </button>
+        {!transferPaused && (
+          <button
+            type="button"
+            disabled={belowMin}
+            aria-busy={placing || undefined}
+            aria-disabled={placing || undefined}
+            onClick={() => submit('PREPAID')}
+            className={`${skin.btnSecondary} flex-1`}
+          >
+            Trả trước
+          </button>
+        )}
         <button
           type="button"
           disabled={overLimit || belowMin}

@@ -453,6 +453,7 @@ export class SubscriptionBoxesService {
       placed = await this.prisma.$transaction(async (tx) => {
         const members = await this.lockOwned(tx, userId, boxId, OPEN_STATUSES);
         if (!members.some((m) => m.status === 'ACTIVE')) throw new BadRequestException(RUN_NOW_INACTIVE);
+        if (members.some((m) => m.paymentMethod === 'BANK_TRANSFER')) await this.subs.assertTransferOpen('BANK_TRANSFER');
         const today = await tx.order.findFirst({
           where: { idempotencyKey: { startsWith: `subscription-box:${boxId}:` }, createdAt: { gte: cycleAt } },
           select: { id: true },

@@ -329,6 +329,26 @@ describe('BankTransferPanel — thanh toán chuyển khoản sau khi đặt đơ
     }
   });
 
+  it('409 khi dò nền (tạm dừng nhận chuyển khoản lúc màn đang mở): gỡ QR và số tài khoản, hiện lời máy chủ', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'setTimeout', 'clearTimeout'] });
+    try {
+      const PAUSED = 'Tubu đang tạm dừng nhận chuyển khoản. Bạn đừng chuyển tiền cho đơn này, nhắn Tubu để được hỗ trợ nhé.';
+      let n = 0;
+      const api = mockFetch({ '/payments/bank-qr/': () => (n++ === 0 ? { body: QR_BODY } : { status: 409, body: { message: PAUSED } }) });
+      vi.stubGlobal('fetch', vi.fn(api.fn));
+      const { container } = mount(<BankTransferPanel order={order()} />);
+      for (let i = 0; i < 6; i++) await act(async () => { await vi.advanceTimersByTimeAsync(1); });
+      expect(container.textContent).toContain('Techcombank');
+      await act(async () => { await vi.advanceTimersByTimeAsync(4100); });
+      for (let i = 0; i < 6; i++) await act(async () => { await vi.advanceTimersByTimeAsync(1); });
+      expect(container.textContent).toContain(PAUSED);
+      expect(container.textContent).not.toContain('Techcombank');
+      expect(container.querySelector('button[aria-label^="Sao chép"]')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('503 khi dò nền: vẫn giữ QR và tiếp tục dò', async () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'setTimeout', 'clearTimeout'] });
     try {

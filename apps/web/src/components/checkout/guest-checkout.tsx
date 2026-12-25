@@ -295,11 +295,11 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
   // Không còn cách trả tiền nào khi chưa đăng nhập: nút đáy là đường đăng nhập, không phải nút Đặt hàng bấm không được.
   const loginRequired = (quote ?? early)?.loginRequired === true;
   const offeredMethods = withoutPausedTransfer(['COD', 'BANK_TRANSFER'] as const, publicConfig);
-  const transferOff = !!blocked.BANK_TRANSFER || !offeredMethods.includes('BANK_TRANSFER');
+  const transferHidden = !offeredMethods.includes('BANK_TRANSFER');
   useEffect(() => {
-    if (payment === 'COD' && blocked.COD && !transferOff) setPayment('BANK_TRANSFER');
-    if (payment === 'BANK_TRANSFER' && transferOff) setPayment('COD');
-  }, [payment, blocked.COD, transferOff]);
+    if (payment === 'COD' && blocked.COD && !blocked.BANK_TRANSFER && !transferHidden) setPayment('BANK_TRANSFER');
+    if (payment === 'BANK_TRANSFER' && transferHidden) setPayment('COD');
+  }, [payment, blocked.COD, blocked.BANK_TRANSFER, transferHidden]);
 
   // Đơn đã tạo, đang chờ sang trang sau. Giỏ khách xoá ngay lúc đó, nên không có màn này thì khách thấy "Giỏ hàng đang trống" và dễ đặt đơn thứ hai khi mạng rớt.
   const [placedOrder, setPlacedOrder] = useState<{ codes: string[]; href: string; bank: boolean } | null>(null);

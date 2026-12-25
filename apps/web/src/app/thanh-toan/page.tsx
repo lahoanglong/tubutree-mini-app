@@ -882,7 +882,7 @@ export default function CheckoutPage() {
   // Như Mini: thẻ tóm tắt chỉ dùng xem trước khi báo giá không chạy (chưa có địa chỉ); đang tải hay lỗi thì không chen dòng giảm vào.
   const cardPreview = !quote && !quoteQ.isLoading && !quoteQ.isError;
   const previewRecalcNote = !wholeCart && (!!cart?.couponCode || (cart?.comboDiscount ?? 0) > 0 || (cart?.tierDiscount ?? 0) > 0);
-  const offeredMethods = withoutPausedTransfer<string>(['COD', 'BANK_TRANSFER', 'WALLET'], configQ.data);
+  const offeredMethods = withoutPausedTransfer<string>(['COD', 'BANK_TRANSFER', 'WALLET'], configQ.data, payment);
   const paymentMethods = [
     { k: 'COD', label: 'Thanh toán khi nhận hàng (COD)' },
     { k: 'BANK_TRANSFER', label: 'Chuyển khoản ngân hàng' },

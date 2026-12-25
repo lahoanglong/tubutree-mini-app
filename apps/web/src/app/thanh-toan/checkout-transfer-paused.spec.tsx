@@ -66,6 +66,14 @@ describe('/thanh-toan: tạm dừng nhận chuyển khoản', () => {
     expect(c.textContent?.toLowerCase()).not.toContain('chuyển khoản');
   });
 
+  it('cờ vừa tắt mà cấu hình còn đệm bản cũ: cách trang tự chọn phải hiện ra, không chọn ngầm', async () => {
+    mocks.config = { ...mocks.config, bankTransferPaused: true };
+    mocks.blocked = { COD: 'Vượt trần COD.' };
+    const c = await mount();
+    const checked = Array.from(c.querySelectorAll<HTMLInputElement>('input[type="radio"]')).filter((x) => x.checked);
+    expect(checked.some((x) => x.closest('label')?.textContent?.includes('Chuyển khoản ngân hàng'))).toBe(true);
+  });
+
   it('cờ tắt: vẫn có dòng chuyển khoản như trước', async () => {
     expect((await mount()).textContent).toContain('Chuyển khoản ngân hàng');
   });

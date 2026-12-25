@@ -70,15 +70,24 @@ describe('GuestCheckout: tạm dừng nhận chuyển khoản', () => {
     expect(pays((await mount()).c)).toHaveLength(2);
   });
 
-  it('khách đang chọn chuyển khoản mà báo giá mới khoá: tự về COD', async () => {
+  const pickBankThenBlock = async (config: Record<string, unknown>, reason: string) => {
     const { c, qc } = await mount();
     click(pays(c)[1]!);
     expect(pays(c)[1]!.checked).toBe(true);
-    m.early.mockResolvedValue(early({ BANK_TRANSFER: PAUSED }));
+    m.config = config;
+    m.early.mockResolvedValue(early({ BANK_TRANSFER: reason }));
     await act(async () => {
       await qc.invalidateQueries();
     });
     await settle();
-    expect(pays(c).map((x) => x.checked)).toEqual([true, false]);
+    return pays(c).map((x) => x.checked);
+  };
+
+  it('khách đang chọn chuyển khoản mà cờ bật: tự về COD', async () => {
+    expect(await pickBankThenBlock({ bankTransferPaused: true }, PAUSED)).toEqual([true]);
+  });
+
+  it('cờ tắt, chuyển khoản bị khoá vì lý do khác: giữ lựa chọn của khách như trước', async () => {
+    expect(await pickBankThenBlock({}, 'Hàng do gian hàng đối tác tự giao.')).toEqual([false, true]);
   });
 });

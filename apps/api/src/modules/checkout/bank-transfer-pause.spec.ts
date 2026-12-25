@@ -1,4 +1,4 @@
-import { ServiceUnavailableException } from '@nestjs/common';
+import { ConflictException } from '@nestjs/common';
 import type { PrismaService } from '../../prisma/prisma.service';
 import { BankTransferService } from '../integrations/payment/bank-transfer.service';
 import { SubscriptionBoxesService } from '../subscriptions/subscription-boxes.service';
@@ -53,9 +53,9 @@ describe('BankTransferService khi tạm dừng chuyển khoản', () => {
       }),
     );
 
-  it('đơn đang chờ tiền: 503 kèm lời dặn đừng chuyển, không trả mã QR', async () => {
+  it('đơn đang chờ tiền: 409 kèm lời dặn đừng chuyển (web và Mini App gỡ mã QR đang mở khi gặp 409, còn 503 thì giữ lại)', async () => {
     const e = await service(ORDER, true).getBankQr('TUBU1', 'u1').catch((x: unknown) => x);
-    expect(e).toBeInstanceOf(ServiceUnavailableException);
+    expect(e).toBeInstanceOf(ConflictException);
     expect((e as Error).message).toContain(PAUSED);
   });
 
@@ -88,6 +88,30 @@ describe('gói và hộp định kỳ khi tạm dừng chuyển khoản', () => 
     ['tạo hộp', (p, paymentMethod) => boxesOf(p).create('u1', { items: [{ variationId: 'v1', quantity: 1 }, { variationId: 'v2', quantity: 1 }], intervalWeeks: 4, addressId: 'a1', paymentMethod } as never)],
     ['sửa hộp', (p, paymentMethod) => boxesOf(p).update('u1', 'b1', { paymentMethod } as never)],
   ];
+
+  const runNowPrisma = {
+    order: { findUnique: async () => null },
+    $transaction: (fn: (tx: unknown) => unknown) => fn({ order: { findFirst: async () => { throw new Error(REACHED_DB); } } }),
+  } as unknown as PrismaService;
+  const row = (paymentMethod: string) => ({ id: 's1', userId: 'u1', boxId: null, status: 'ACTIVE', paymentMethod });
+  const runNow = {
+    gói: (paused: unknown, method: string) => {
+      const subs = new SubscriptionsService(runNowPrisma, config(paused), none, none, none, none, none, none);
+      Object.assign(subs, { lockSubscription: async () => row(method) });
+      return subs.runNow('u1', 's1');
+    },
+    hộp: (paused: unknown, method: string) => {
+      const boxes = new SubscriptionBoxesService(runNowPrisma, config(paused), none, none, none, none, none, subsOf(paused));
+      Object.assign(boxes, { lockOwned: async () => [row(method)] });
+      return boxes.runNow('u1', 'b1');
+    },
+  };
+
+  it.each(['gói', 'hộp'] as const)('"Đặt kỳ này ngay" của %s đang trả bằng chuyển khoản bị từ chối, không ra đơn; COD hoặc cờ tắt thì đi tiếp', async (kind) => {
+    await expect(runNow[kind](true, 'BANK_TRANSFER')).rejects.toThrow(PAUSED);
+    await expect(runNow[kind](true, 'COD')).rejects.toThrow(REACHED_DB);
+    await expect(runNow[kind](false, 'BANK_TRANSFER')).rejects.toThrow(REACHED_DB);
+  });
 
   it.each(calls)('%s bằng chuyển khoản bị từ chối trước khi đọc DB; COD hoặc cờ tắt thì qua bước này', async (_l, call) => {
     await expect(call(true, 'BANK_TRANSFER')).rejects.toThrow(PAUSED);

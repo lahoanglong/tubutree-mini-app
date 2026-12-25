@@ -1213,6 +1213,7 @@ export class SubscriptionsService {
         if (!sub || sub.userId !== userId) throw new NotFoundException('Không tìm thấy lịch đặt định kỳ.');
         if (sub.boxId) throw new BadRequestException(BOXED_MESSAGE);
         if (sub.status !== 'ACTIVE') throw new BadRequestException(RUN_NOW_INACTIVE_MESSAGE);
+        await this.assertTransferOpen(sub.paymentMethod);
         const today = await tx.order.findFirst({
           where: this.orderedSinceWhere(sub, cycleAt),
           select: { id: true },
@@ -2452,7 +2453,7 @@ export class SubscriptionsService {
   }
 
   /** Gói và hộp không nhận chuyển khoản mới khi đang tạm dừng (bank-transfer-pause.ts). */
-  async assertTransferOpen(method: SubscriptionPaymentMethod | undefined): Promise<void> {
+  async assertTransferOpen(method: string | null | undefined): Promise<void> {
     if (method === 'BANK_TRANSFER' && (await bankTransferPaused(this.config))) throw new BadRequestException(BANK_TRANSFER_PAUSED_MESSAGE);
   }
 

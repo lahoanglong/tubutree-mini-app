@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, Logger, NotFoundException, Optional, ServiceUnavailableException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException, Optional, ServiceUnavailableException } from '@nestjs/common';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { SystemConfigService } from '../../system-config/system-config.service';
 import { buildVietQrPayload } from './vietqr';
@@ -99,8 +99,8 @@ export class BankTransferService {
     // (Nếu sau này có mô hình đối tác tự thu tiền có hợp đồng + đối soát riêng, đó là một hệ
     // thống mới cần thiết kế/xây riêng — nằm ngoài phạm vi bản vá khẩn cấp này.)
     const paused = await bankTransferPaused(this.config);
-    // 503 như khi thiếu cấu hình: đơn vẫn còn chờ tiền, mở lại chuyển khoản là có mã.
-    if (paused && order.paymentStatus !== 'PAID') throw new ServiceUnavailableException(BANK_TRANSFER_PAUSED_QR_MESSAGE);
+    // 409 chứ không 503: gặp 503 thì web và Mini App giữ mã QR đang mở trên màn, gặp 409 thì gỡ mã và hiện câu này.
+    if (paused && order.paymentStatus !== 'PAID') throw new ConflictException(BANK_TRANSFER_PAUSED_QR_MESSAGE);
     const [bin, accountNo, accountName, bankName] = paused
       ? ['', '', '', '']
       : await Promise.all([
