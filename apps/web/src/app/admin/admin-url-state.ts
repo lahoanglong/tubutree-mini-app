@@ -75,6 +75,7 @@ export function writeUrlState(tab: Tab, recycling: RecyclingFilter | '', pancake
 export const queueSort = (q: OrderQueue): 'asc' | 'desc' => (q === 'bank_transfer_overdue_cancelled' ? 'desc' : 'asc');
 const QUEUE_STATUS: Record<OrderQueue, string> = {
   bank_transfer_to_confirm: 'PENDING_PAYMENT',
+  partner_transfer_to_confirm: 'PENDING_PAYMENT',
   dealer_transfer_to_confirm: 'PENDING_PAYMENT',
   bank_transfer_overdue_cancelled: 'CANCELLED',
   to_pack: 'CONFIRMED',

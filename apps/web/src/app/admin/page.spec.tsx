@@ -5652,6 +5652,16 @@ describe('admin/page — đơn hàng: bộ lọc theo link, hồ sơ khách, xá
     expect(window.location.search).toBe('?tab=orders');
   });
 
+  it('chip "Đơn hoa chờ tiền": bấm thì lọc đúng hàng đợi kèm trạng thái chờ thanh toán, link theo kịp', async () => {
+    window.history.replaceState(null, '', '/admin?tab=orders');
+    const { container } = await mount();
+    click(chip(container, 'Đơn hoa chờ tiền'));
+    await flush();
+    expect(lastArgs()[1]).toBe('PENDING_PAYMENT');
+    expect(lastArgs()[9]).toEqual({ queue: 'partner_transfer_to_confirm', order: 'asc' });
+    expect(window.location.search).toBe('?tab=orders&status=PENDING_PAYMENT&queue=partner_transfer_to_confirm');
+  });
+
   it('QTDON-06: bật rồi tắt hàng đợi trả trạng thái và thứ tự về giá trị trước khi bật', async () => {
     window.history.replaceState(null, '', '/admin?tab=orders&status=CONFIRMED');
     const { container } = await mount();
