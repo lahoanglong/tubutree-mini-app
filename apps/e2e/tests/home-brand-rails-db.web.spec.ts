@@ -157,8 +157,9 @@ test('Trang chủ mở lại bằng Back trong app, 375px: dải ngoài màn hì
     await page.goto('/');
     await page.waitForLoadState('networkidle', { timeout: 10_000 }).catch(() => {});
     await page.evaluate(() => ((window as unknown as { __doc?: number }).__doc = 1));
-    await page.locator('nav a[href="/san-pham"]').filter({ visible: true }).first().click();
-    await page.waitForURL(/\/san-pham/);
+    // Thanh đáy đổi tab bằng `replace` nên Back không về Trang chủ; mở một món mới thêm mục lịch sử.
+    await page.locator('[data-home-block="flash"] a[href^="/san-pham/"]').first().click();
+    await page.waitForURL(/\/san-pham\//);
     await page.goBack();
     await page.waitForURL((u) => u.pathname === '/');
     expect(await page.evaluate(() => (window as unknown as { __doc?: number }).__doc), 'Back trong cùng tài liệu').toBe(1);
