@@ -130,7 +130,7 @@ function confirmQuestion(order: AdminOrder, status: string): ConfirmOptions {
     tone: 'danger',
     select: { ...STAFF_CANCEL_REASON_SELECT, required: true },
     input: {
-      label: 'Nhắn khách (không bắt buộc)',
+      label: 'Lý do báo khách (không bắt buộc)',
       placeholder: 'Khách đọc nguyên văn trong tin báo huỷ',
       maxLength: 300,
     },

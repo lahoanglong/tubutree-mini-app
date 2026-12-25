@@ -105,6 +105,10 @@ describe('WeeklyReportService (real Postgres)', () => {
     const grp = `wgr-${randCode(8)}`;
     await cancelled(buyer.id, at, 'DUPLICATE', { checkoutGroup: grp });
     await cancelled(buyer.id, at, 'DUPLICATE', { checkoutGroup: grp });
+    // Hai đơn con huỷ vì hai lý do: mỗi lý do đếm một, không lý do nào biến mất.
+    const mixed = `wgr-${randCode(8)}`;
+    await cancelled(buyer.id, at, 'SELLER', { checkoutGroup: mixed });
+    await cancelled(buyer.id, new Date(at.getTime() + MIN), 'OUT_OF_STOCK', { checkoutGroup: mixed });
     await cancelled(buyer.id, new Date(START.getTime() - 1), 'UNREACHABLE');
     await cancelled(buyer.id, END, 'UNREACHABLE');
     await cancelled(staff.id, at, 'TEST');
@@ -116,8 +120,9 @@ describe('WeeklyReportService (real Postgres)', () => {
     auditIds.push(log.id);
 
     expect((await weekly()).cancelReasons).toEqual([
-      { key: 'OUT_OF_STOCK', orders: 2 },
+      { key: 'OUT_OF_STOCK', orders: 3 },
       { key: 'DUPLICATE', orders: 1 },
+      { key: 'SELLER', orders: 1 },
       { key: 'UNKNOWN', orders: 1 },
     ]);
   });

@@ -1,3 +1,4 @@
+import { sendWithCancelReason } from './cancel-reason-labels';
 import { apiFetch } from './client-api';
 
 /** Trần mỗi lượt đổi hàng loạt (`BULK_STATUS_MAX` ở `apps/api/src/modules/admin/bulk-ops/order-bulk-status.ts`). */
@@ -45,4 +46,6 @@ export const BULK_RUN_CHUNK = 5;
 export const BULK_RUN_TIMEOUT_MS = 120_000;
 
 export const bulkOrderStatus = (body: { orderIds: string[]; targetStatus: BulkStatusTarget; dryRun: boolean; note?: string; cancelReasonCode?: string }, opts: { timeoutMs?: number } = {}) =>
-  apiFetch<BulkStatusResponse>('/admin/orders/bulk-status', { method: 'POST', body, ...(opts.timeoutMs ? { timeoutMs: opts.timeoutMs } : {}) });
+  sendWithCancelReason(body, (b) =>
+    apiFetch<BulkStatusResponse>('/admin/orders/bulk-status', { method: 'POST', body: b, ...(opts.timeoutMs ? { timeoutMs: opts.timeoutMs } : {}) }),
+  );

@@ -220,7 +220,7 @@ function BulkPreviewDialog({ target, preview, onClose }: { target: BulkStatusTar
         e.preventDefault();
         closeRef.current();
       } else if (e.key === 'Tab' && boxRef.current) {
-        const items = [...boxRef.current.querySelectorAll<HTMLElement>('button:not([disabled]), select, textarea,[tabindex="0"]')];
+        const items = [...boxRef.current.querySelectorAll<HTMLElement>('button:not([disabled]), select:not([disabled]), textarea, [tabindex="0"]')];
         if (items.length === 0) return;
         const at = items.indexOf(document.activeElement as HTMLElement);
         const next = e.shiftKey ? (at <= 0 ? items.length - 1 : at - 1) : at === items.length - 1 ? 0 : at + 1;
@@ -328,8 +328,9 @@ function BulkPreviewDialog({ target, preview, onClose }: { target: BulkStatusTar
                 </option>
               ))}
             </select>
+            <p className="mt-1 text-xs text-stone-500">{STAFF_CANCEL_REASON_SELECT.hint}</p>
             <label htmlFor={noteId} className="mb-1 mt-3 block text-xs font-medium text-stone-700">
-              Nhắn khách (không bắt buộc)
+              Lý do báo khách (không bắt buộc)
             </label>
             <textarea id={noteId} rows={2} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} className={`${INPUT_CLASS} w-full`} />
           </div>

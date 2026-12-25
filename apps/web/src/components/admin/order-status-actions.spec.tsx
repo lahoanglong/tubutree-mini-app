@@ -386,7 +386,8 @@ describe('OrderStatusActions (chi tiết đơn admin)', () => {
     click(byText(container, 'button', 'Huỷ đơn'));
     await flush();
     const d = confirmDialog()!;
-    expect(d.textContent).toContain('Nhắn khách');
+    expect(d.textContent).toContain('Chỉ nội bộ, khách không thấy');
+    expect(d.textContent).toContain('Lý do báo khách (không bắt buộc)');
     selectValue(d.querySelector('select'), 'OUT_OF_STOCK');
     typeInto(d.querySelector('textarea') as HTMLTextAreaElement, '  Hết hàng nhà cung cấp ');
     answerConfirm(true);

@@ -145,6 +145,13 @@ describe('OrderBulkStatusService', () => {
     expect((await svc.run(CSKH, { orderIds: ['TB0001'], targetStatus: 'CANCELLED', dryRun: true })).okCount).toBe(1);
   });
 
+  it('huỷ thật: mã lý do đi tới từng đơn và vào sổ', async () => {
+    const { svc, prisma, admin } = setup();
+    await svc.run({ ...KHO, role: 'ADMIN' }, { orderIds: ['TB0001'], targetStatus: 'CANCELLED', cancelReasonCode: 'OUT_OF_STOCK' });
+    expect(admin.changeOrderStatus.mock.calls.map((c) => [c[1], c[2], c[4]])).toEqual([['id-TB0001', 'CANCELLED', 'OUT_OF_STOCK']]);
+    expect(prisma.adminAuditLog.create.mock.calls[0]![0].data.payload).toMatchObject({ cancelReasonCode: 'OUT_OF_STOCK' });
+  });
+
   it('đổi thật: đơn hợp lệ đi qua changeOrderStatus từng đơn; đơn lỗi giữa chừng không chặn đơn sau; ghi một dòng admin_audit_logs', async () => {
     const { svc, prisma, admin } = setup();
     admin.changeOrderStatus.mockImplementation(async (_a: unknown, id: string) => {

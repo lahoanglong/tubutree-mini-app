@@ -2,6 +2,7 @@
 
 import type { QueryClient } from '@tanstack/react-query';
 import { apiBlob, apiDownload, apiFetch } from './client-api';
+import { sendWithCancelReason } from './cancel-reason-labels';
 import { vnDateKey } from './week';
 import type { GomdonAlertView } from './recycling';
 import type { SubscriptionPauseReason } from '@tubutree/app-core/subscription-pause-copy';
@@ -1009,10 +1010,7 @@ export const checkGomdonConnection = () =>
 export const resolveGomdonAlert = (alertId: string) =>
   apiFetch<{ ok: true }>(`/admin/gomdon/alerts/${encodeURIComponent(alertId)}/resolve`, { method: 'POST' });
 export const updateOrderStatus = (id: string, status: string, note?: string, cancelReasonCode?: string) =>
-  apiFetch<AdminOrder>(`/admin/orders/${id}/status`, {
-    method: 'PUT',
-    body: { status, note, cancelReasonCode },
-  });
+  sendWithCancelReason({ status, note, cancelReasonCode }, (body) => apiFetch<AdminOrder>(`/admin/orders/${id}/status`, { method: 'PUT', body }));
 /**
  * Không lọc: API trả mảng dòng. Có `category`: API trả object `{khoá: giá trị}` — đổi về cùng dạng mảng để mọi nơi
  * gọi dùng chung một kiểu (trước đây coi object là mảng nên `.find` ném TypeError và sập tab).

@@ -7,7 +7,7 @@ import { Roles } from '../../../common/decorators/roles.decorator';
 import { Trim } from '../../../common/decorators/trim.decorator';
 import { AllowStaff } from '../../../common/staff-permissions';
 import { STAFF_CANCEL_REASON_CODES, STAFF_CANCEL_REASON_REQUIRED } from '../../orders/cancel-reasons';
-import { BULK_STATUS_MAX,BULK_STATUS_TARGETS, type BulkStatusTarget } from './order-bulk-status';
+import { BULK_STATUS_MAX, BULK_STATUS_TARGETS, type BulkStatusTarget } from './order-bulk-status';
 import { OrderBulkStatusService } from './order-bulk-status.service';
 
 export class BulkOrderStatusDto {

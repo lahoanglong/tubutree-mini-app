@@ -83,24 +83,22 @@ export class WeeklyReportService {
 
   /**
    * Đơn bị huỷ trong tuần theo lý do, tính theo lúc huỷ chứ không theo ngày đặt. Cùng cách đếm với "Đơn": bỏ tài khoản nội bộ và đơn thử Giờ G
-   * đã dọn, các đơn cùng `checkoutGroup` là một lần mua (lấy lý do của lần huỷ sau cùng). Dòng CANCELLED → CANCELLED chỉ là ghi chú.
+   * đã dọn, các đơn cùng `checkoutGroup` là một lần mua; huỷ vì hai lý do thì mỗi lý do đếm một. Dòng CANCELLED → CANCELLED chỉ là ghi chú.
    */
   private cancelReasons(start: Date, end: Date): Promise<WeeklyGrowthDTO['cancelReasons']> {
     return this.prisma.$queryRaw<WeeklyGrowthDTO['cancelReasons']>(Prisma.sql`
-      WITH cancelled AS (
-        SELECT DISTINCT ON (o."userId", COALESCE(o."checkoutGroup", o.code))
-               COALESCE(h."reasonCode", 'UNKNOWN') AS key
-          FROM order_status_history h
-          JOIN orders o ON o.id = h."orderId"
-          JOIN users u ON u.id = o."userId"
-         WHERE h."toStatus" = 'CANCELLED' AND h."fromStatus" <> 'CANCELLED'
-           AND h."createdAt" >= ${start.toISOString()}::timestamp AND h."createdAt" < ${end.toISOString()}::timestamp
-           AND o.status = 'CANCELLED'
-           AND ${NOT_INTERNAL_ACCOUNT_SQL}
-           AND ${NOT_PILOT_CLEANED_SQL}
-         ORDER BY o."userId", COALESCE(o."checkoutGroup", o.code), h."createdAt" DESC, h.id DESC
-      )
-      SELECT key, count(*)::int AS orders FROM cancelled GROUP BY key ORDER BY orders DESC, key`);
+      SELECT COALESCE(h."reasonCode", 'UNKNOWN') AS key,
+             count(DISTINCT (o."userId", COALESCE(o."checkoutGroup", o.code)))::int AS orders
+        FROM order_status_history h
+        JOIN orders o ON o.id = h."orderId"
+        JOIN users u ON u.id = o."userId"
+       WHERE h."toStatus" = 'CANCELLED' AND h."fromStatus" <> 'CANCELLED'
+         AND h."createdAt" >= ${start.toISOString()}::timestamp AND h."createdAt" < ${end.toISOString()}::timestamp
+         AND o.status = 'CANCELLED'
+         AND ${NOT_INTERNAL_ACCOUNT_SQL}
+         AND ${NOT_PILOT_CLEANED_SQL}
+       GROUP BY 1
+       ORDER BY 2 DESC, 1`);
   }
 
   /**
