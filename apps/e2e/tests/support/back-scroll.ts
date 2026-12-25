@@ -5,7 +5,7 @@ import { expect } from './mock-api';
  * Các kiểu máy và mạng làm Trang chủ đổi chiều cao SAU khi vị trí cuộn đã khôi phục. Mỗi kiểu dựng có chủ đích, không chờ máy chậm ngẫu nhiên:
  * - `noAnchor`: trình duyệt không tự giữ neo cuộn (Safari trên iPhone đời cũ), nên khối mọc thêm phía trên đẩy hẳn nội dung xuống;
  * - `lateBackPad`: lớp `with-back-btn` (đệm 48px đầu trang của Mini App) gỡ muộn 300ms, như khi effect sau khi vẽ bị luồng chính bận giữ lại;
- * - `padAfterCheck`: luồng chính bận nên app đã đặt vị trí VÀ kiểm lại xong, lớp đệm mới được gỡ, cả ba trước khung hình đầu tiên (đỏ trên CI 25/12: 842 → 794);
+ * - `padAfterCheck`: luồng chính bận nên app đã đặt vị trí VÀ kiểm lại xong, lớp đệm mới được gỡ ngay sau đó (đỏ trên CI 25/12: 842 → 794);
  * - `slowNet`: mọi API và ảnh chậm 700ms kể từ lúc Back.
  */
 export interface BackScrollEnv {

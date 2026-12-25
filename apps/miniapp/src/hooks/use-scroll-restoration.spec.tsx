@@ -263,6 +263,17 @@ describe('useScrollRestoration — khôi phục chỉ khi quay lại (Back/forwa
     expect(scroller().scrollTop).toBe(842);
   });
 
+  it('một nhịp kiểm rơi vào giữa lúc gỡ đệm và khung hình kế tiếp → vẫn đưa về đúng chỗ', () => {
+    const { page, paint } = restoreThenCheckBeforeFirstFrame();
+    page.height -= 48;
+    act(() => { vi.advanceTimersByTime(50); });
+    paint();
+    scroller().scrollTop = 794;
+    paint();
+    act(() => { vi.advanceTimersByTime(500); });
+    expect(scroller().scrollTop).toBe(842);
+  });
+
   it('đã về đúng chỗ, trang không đổi cao mà vị trí đổi (khách chạm thanh trạng thái iPhone) → không giằng lại', () => {
     const { paint } = restoreThenCheckBeforeFirstFrame();
     paint();

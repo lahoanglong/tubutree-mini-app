@@ -193,7 +193,7 @@ export function useScrollRestoration(key: string, ready: boolean): { anchorRef: 
     let frame = 0;
     let reached = false;
     let height = -1;
-    // Lúc khung hình đầu tiên sau lần đổi gần nhất đã vẽ xong; `null` thì vị trí lệch còn có thể do trình duyệt.
+    // Lúc khung hình đầu tiên sau lần đổi gần nhất đã vẽ xong và cú kéo của trình duyệt đã được sửa; `null` thì vị trí lệch còn có thể do trình duyệt.
     let paintedAt: number | null = null;
     const started = Date.now();
     const stop = () => {
@@ -203,12 +203,21 @@ export function useScrollRestoration(key: string, ready: boolean): { anchorRef: 
       INPUTS.forEach((type) => window.removeEventListener(type, stop, true));
     };
     INPUTS.forEach((type) => window.addEventListener(type, stop, { capture: true, passive: true }));
+    const isOff = () => Math.abs(scroller.scrollTop - y) >= 1;
+    /** Trả về vị trí có đổi thật không: trang ngắn hơn `y` thì trình duyệt kẹp lại, đặt bao nhiêu lần cũng vậy. */
+    const put = () => {
+      const before = scroller.scrollTop;
+      if (!reached || isOff()) scroller.scrollTop = y;
+      lastY.current = scroller.scrollTop;
+      return scroller.scrollTop !== before;
+    };
     const awaitPaint = () => {
       paintedAt = null;
       cancelAnimationFrame(frame);
-      // Lượt gọi đầu chạy TRƯỚC khi khung hình đó vẽ, lượt sau mới chắc nó đã vẽ.
+      // Lượt gọi đầu chạy TRƯỚC khi khung hình đó vẽ, lượt sau mới chắc nó đã vẽ, và vị trí lệch lúc này là do trình duyệt kéo.
       frame = requestAnimationFrame(() => {
         frame = requestAnimationFrame(() => {
+          put();
           paintedAt = Date.now();
         });
       });
@@ -216,13 +225,11 @@ export function useScrollRestoration(key: string, ready: boolean): { anchorRef: 
     const tick = () => {
       if (stopped) return;
       const relaid = scroller.scrollHeight !== height;
-      const off = Math.abs(scroller.scrollTop - y) >= 1;
-      if (reached && off && !relaid && paintedAt !== null) return stop();
+      if (reached && isOff() && !relaid && paintedAt !== null) return stop();
       height = scroller.scrollHeight;
-      if (!reached || off) scroller.scrollTop = y;
-      lastY.current = scroller.scrollTop;
+      const moved = put();
       reached ||= scroller.scrollTop >= y - 1;
-      if (relaid || off) awaitPaint();
+      if (relaid || moved) awaitPaint();
       const now = Date.now();
       if (now - started >= (reached ? WATCH_MAX_MS : RESTORE_MAX_MS) || (paintedAt !== null && now - paintedAt >= SETTLE_MS && reached)) return stop();
       timer = setTimeout(tick, RESTORE_RETRY_MS);
