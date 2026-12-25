@@ -1,4 +1,5 @@
-@import '@tubutree/design-tokens/src/fonts.css';
+@import './fonts-phone.css' not all and (min-width: 768px);
+@import '@tubutree/design-tokens/src/fonts.css' (min-width: 768px);
 @import '@tubutree/design-tokens/src/tokens.css';
 @import '../components/mini/mini.css';
 @import '../components/game/game-hub.css';
@@ -186,6 +187,12 @@ html {
   body.has-sticky-bar .toast-dock {
     bottom: calc(var(--sticky-bar-h) + 12px);
   }
+}
+
+/* JS của trang còn đang tải (lib/hold-boot.ts): ảnh tải lười chờ ngoài khoảng cách mà trình duyệt bắt đầu tải. `translate` không đổi bố cục, không sinh thanh cuộn
+   và không dính `transition: transform` của thẻ ảnh, nên lúc nhả ảnh hiện đúng chỗ. */
+html[data-hold] img[loading='lazy'] {
+  translate: -99999px;
 }
 
 /* Đang chuyển trang (components/nav-progress.tsx, lib/tap-boot.ts): thanh tiến độ ở mép trên và nút/link vừa chạm mờ nhịp nhàng. Chỉ dùng transform và
