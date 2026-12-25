@@ -28,6 +28,10 @@ describe('Nhân viên huỷ đơn phải chọn một lý do', () => {
     expect(errors(BulkOrderStatusDto, { ...base, dryRun: false, cancelReasonCode: 'DUPLICATE' })).toEqual([]);
     expect(errors(BulkOrderStatusDto, { ...base, dryRun: true })).toEqual([]);
     expect(errors(BulkOrderStatusDto, { orderIds: ['o1'], targetStatus: 'PACKED', dryRun: false })).toEqual([]);
+    for (const cancelReasonCode of [null, 'HACK']) {
+      expect(errors(BulkOrderStatusDto, { ...base, dryRun: true, cancelReasonCode })).toEqual(['cancelReasonCode']);
+      expect(errors(BulkOrderStatusDto, { orderIds: ['o1'], targetStatus: 'PACKED', dryRun: false, cancelReasonCode })).toEqual(['cancelReasonCode']);
+    }
   });
 
   it('mã lý do đi tới lần đổi trạng thái, không lẫn vào chữ khách đọc', async () => {

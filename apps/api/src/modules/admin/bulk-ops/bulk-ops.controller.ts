@@ -27,8 +27,8 @@ export class BulkOrderStatusDto {
   /** Lý do huỷ: khách đọc nguyên văn trong thông báo huỷ đơn (cùng trần với nút trạng thái từng đơn). */
   @OptionalNotNull() @IsString() @MaxLength(500) @Trim() note?: string;
 
-  /** Bắt buộc ở lượt huỷ thật (xem trước thì chưa cần). Mã nội bộ cho báo cáo, không gửi khách. */
-  @ValidateIf((o: BulkOrderStatusDto) => o.targetStatus === 'CANCELLED' && o.dryRun !== true)
+  /** Bắt buộc ở lượt huỷ thật; lượt khác thì bỏ trường được, nhưng null hay mã lạ vẫn bị chặn. Mã nội bộ cho báo cáo, không gửi khách. */
+  @ValidateIf((o: BulkOrderStatusDto) => (o.targetStatus === 'CANCELLED' && o.dryRun !== true) || o.cancelReasonCode !== undefined)
   @IsIn(STAFF_CANCEL_REASON_CODES, { message: STAFF_CANCEL_REASON_REQUIRED })
   cancelReasonCode?: StaffCancelReasonCode;
 }
