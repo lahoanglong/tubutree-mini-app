@@ -55,6 +55,13 @@ describe('tetGiftKind', () => {
     ['Hộp quà Tết An Khang', 'giftbox'],
     ['Nước tương mật hoa dừa SOKFARM (chấm)', null],
     ['Giấm mật hoa dừa Sokfarm 265ml', null],
+    ['Mít sấy giòn 100g', 'dried'],
+    ['Hành lá sấy khô', null],
+    ['Tỏi sấy khô gia vị', null],
+    ['Bột hạt nêm chay', null],
+    ['Trà giảm cân lá sen', null],
+    ['Trà thải độc', null],
+    ['[CHO BÉ] Mật cô đặc Sokfarm 250g', null],
   ])('%s là %s', (name, kind) => expect(tetGiftKind(name)).toBe(kind));
 
   it('tên gõ dạng dấu rời vẫn nhận ra', () => expect(tetGiftKind('Cà phê muối'.normalize('NFD'))).toBe('coffee'));
@@ -99,6 +106,11 @@ describe('buildTetGiftSets', () => {
 
   it('tăng số lượng để đủ mức tiền không vượt tồn', () => {
     for (const s of buildTetGiftSets(POOL.map((c) => ({ ...c, stock: 1 })))) for (const l of s.lines) expect(l.quantity).toBe(1);
+  });
+
+  it.each([350_000, 490_000, 2_450_000])('hộp quà %d đồng chiếm hết ngân sách: lắp bộ không có hộp đó, không mất bộ nào', (price) => {
+    const box = candidate(['Hộp quà Tết An Khang', 'Tubu Tree', price, ['cat-food']], 99);
+    expect(buildTetGiftSets([box, ...POOL])).toHaveLength(9);
   });
 
   it('kho trống hay chỉ một loại hàng: không dựng bộ nào', () => {

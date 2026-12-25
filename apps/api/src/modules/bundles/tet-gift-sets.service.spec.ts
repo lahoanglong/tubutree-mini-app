@@ -14,9 +14,9 @@ const row = (id: string, name: string, price: number): GiftCandidate => ({
 });
 const ROWS = [row('a', 'Trà gạo lứt', 150_000), row('b', 'Cà phê muối', 110_000), row('c', 'Granola lon', 120_000), row('d', 'Bánh mầm hạt', 90_000)];
 
-function make(flag: unknown, dropCard?: string) {
+function make(flag: unknown, dropCard?: string, patch: Record<string, object> = {}) {
   const config = { get: jest.fn(async (_k: string, fb: unknown) => (flag === undefined ? fb : flag)) };
-  const cards = new Map(ROWS.filter((r) => r.productId !== dropCard).map((r) => [r.productId, { id: r.productId, name: r.name }]));
+  const cards = new Map(ROWS.filter((r) => r.productId !== dropCard).map((r) => [r.productId, { id: r.productId, name: r.name, thumbnail: '/a.jpg', ...patch[r.productId] }]));
   const gifts = { giftPool: jest.fn(async () => ({ rows: ROWS, cards })) };
   return { config, gifts, service: new TetGiftSetsService(gifts as never, config as never) };
 }
@@ -36,6 +36,12 @@ describe('TetGiftSetsService', () => {
       expect(s.items.every((i) => i.product.id === i.productId)).toBe(true);
       expect(s.total).toBe(s.items.reduce((t, i) => t + ROWS.find((r) => r.productId === i.productId)!.price * i.quantity, 0));
     }
+  });
+
+  it.each([{ thumbnail: null }, { illustrative: true }])('món không có ảnh thật (%p): lắp bộ bằng món khác', async (patch) => {
+    const out = await make(true, undefined, { b: patch }).service.list();
+    expect(out.sets.length).toBeGreaterThan(0);
+    expect(out.sets.flatMap((s) => s.items).some((i) => i.productId === 'b')).toBe(false);
   });
 
   it('món thiếu thẻ công khai: bỏ bộ có món đó', async () => {

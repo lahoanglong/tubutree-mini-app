@@ -25,12 +25,14 @@ const KIND_RULES: readonly (readonly [TetGiftKind, RegExp])[] = [
   ['tea', /^trà /],
   ['coffee', /^cà phê /],
   ['cocoa', /^(socola|chocolate|cacao) /],
-  ['nutmilk', /^(sữa hạt|bột hạt) /],
+  ['nutmilk', /^(sữa hạt|bột hạt(?! nêm)) /],
   ['granola', /^(túi tím )?granola /],
   ['biscuit', /^(bánh mầm|bánh gạo|thanh gạo) /],
-  ['dried', /^[^-–,(]* sấy( |$)/],
+  ['dried', /^(xoài|mít|chuối|khoai|thanh long|dứa|táo|nho|mận|hồng|dâu|trái cây|hoa quả|hạt điều|hạt mắc ca|hạt macca|hạnh nhân|óc chó) ([^-–,(]* )?sấy /],
   ['coconut', /^(mật hoa dừa|mật cô đặc|đường hoa dừa) /],
 ];
+/** Hàng cho bé (có món chỉ ghi ở tên, không gán danh mục) và tên nói công dụng sức khoẻ: không làm quà Tết. */
+const NOT_A_GIFT = /cho bé|giảm cân|thải độc|detox/;
 
 /** Loại hàng hợp từng người nhận, loại đứng trước được chọn trước. */
 const RECIPIENT_KINDS: Record<GiftRecipient, readonly TetGiftKind[]> = {
@@ -48,11 +50,9 @@ const EXCLUDED_CATEGORIES: ReadonlySet<string> = new Set(['cat-baby', ...MINIAPP
 const EXCLUDED_BRANDS: ReadonlySet<string> = new Set(MINIAPP_RESTRICTED_BRANDS.map((b) => b.toLowerCase()));
 
 export function tetGiftKind(name: string): TetGiftKind | null {
-  const head = `${name
-    .normalize('NFC')
-    .toLowerCase()
-    .replace(/^(\s*\[[^\]]*\])+/, '')
-    .trim()} `;
+  const full = name.normalize('NFC').toLowerCase();
+  if (NOT_A_GIFT.test(full)) return null;
+  const head = `${full.replace(/^(\s*\[[^\]]*\])+/, '').trim()} `;
   return KIND_RULES.find(([, re]) => re.test(head))?.[0] ?? null;
 }
 
@@ -86,7 +86,9 @@ export function buildTetGiftSets(pool: readonly GiftCandidate[]): TetGiftPlan[] 
     const used = new Set<string>();
     const seen = new Set<string>();
     for (const recipient of GIFT_RECIPIENTS) {
-      const lines = fillSet(byKind, RECIPIENT_KINDS[recipient], budget, used);
+      const kinds = RECIPIENT_KINDS[recipient];
+      // Hộp quà đắt có thể chiếm gần hết ngân sách, không còn chỗ cho đủ món: khi đó lắp bộ không có hộp thay vì mất cả bộ.
+      const lines = fillSet(byKind, kinds, budget, used) ?? fillSet(byKind, kinds.filter((k) => k !== 'giftbox'), budget, used);
       if (!lines || !comboFits(lines, byVariation, budget)) continue;
       const key = lines
         .map((l) => l.variationId)

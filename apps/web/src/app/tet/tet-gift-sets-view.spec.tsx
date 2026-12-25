@@ -79,6 +79,21 @@ describe('bộ quà Tết trên /tet', () => {
     expect(cards(c)[1]!.textContent).not.toContain(TET_GIFT_COPY.added);
   });
 
+  it('thêm xong rồi lọc sang người khác: không báo lại "đã thêm" ở đầu khối', async () => {
+    const c = await mount();
+    click(cards(c)[1]!.querySelector('button[aria-label*="330.000"]'));
+    await flush(8);
+    click(byText(c, 'button', 'Đối tác'));
+    await flush();
+    expect(c.textContent).not.toContain(TET_GIFT_COPY.added);
+  });
+
+  it('người nhận không có bộ nào thì không có nút lọc', async () => {
+    const c = await mount();
+    expect(byText(c, 'button', 'Gia đình')).not.toBeNull();
+    expect(byText(c, 'button', 'Đồng nghiệp')).toBeNull();
+  });
+
   it('máy chủ từ chối: báo lỗi, không báo đã thêm', async () => {
     mocks.addAll.mockRejectedValue(new Error('x'));
     const c = await mount();

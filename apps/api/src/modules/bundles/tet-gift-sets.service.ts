@@ -31,7 +31,12 @@ export class TetGiftSetsService {
     if ((await this.config.get<unknown>(TET_GIFT_SETS_ENABLED_KEY, false)) !== true) return { enabled: false, sets: [] };
     const { rows, cards } = await this.gifts.giftPool();
     const priceOf = new Map(rows.map((r) => [r.variationId, r.price]));
-    const sets = buildTetGiftSets(rows).flatMap(({ recipient, budget, lines }) => {
+    // Thẻ bộ quà không có chỗ ghi "Hình minh hoạ", nên chỉ nhận món có ảnh thật.
+    const withPhoto = rows.filter((r) => {
+      const card = cards.get(r.productId);
+      return !card || (!!card.thumbnail && !card.illustrative);
+    });
+    const sets = buildTetGiftSets(withPhoto).flatMap(({ recipient, budget, lines }) => {
       const items = lines.flatMap((l) => {
         const product = cards.get(l.productId);
         return product ? [{ ...l, product }] : [];

@@ -28,9 +28,13 @@ export function TetGiftSetsView({ initial, initialFetchedAt }: { initial?: TetGi
   const { add, busyId, result } = useBundleAdd([query.queryKey]);
   const [recipient, setRecipient] = useState<GiftAiRecipient | null>(null);
   const hydrated = useHydrated();
-  const groups = tetGiftGroups(q.data, recipient, hydrated ? serverNow() : initialFetchedAt, titleOf);
-  // Món vừa hết thì danh sách tải lại và thẻ vừa bấm có thể biến mất cùng câu báo của nó: khi đó câu báo hiện ở đầu khối.
-  const orphan = result && !groups.some((g) => g.sets.some((s) => s.id === result.id)) ? result : null;
+  const sets = q.data?.enabled ? q.data.sets : [];
+  const recipients = GIFT_AI_RECIPIENTS.filter((r) => sets.some((s) => s.recipient === r));
+  // Người đang chọn có thể hết bộ sau khi tải lại: quay về mọi người thay vì để trang trống.
+  const active = recipient && recipients.includes(recipient) ? recipient : null;
+  const groups = tetGiftGroups(q.data, active, hydrated ? serverNow() : initialFetchedAt, titleOf);
+  // Món vừa hết thì danh sách tải lại và thẻ vừa bấm có thể biến mất cùng câu báo của nó: khi đó câu báo hiện ở đầu khối. Thẻ chỉ bị lọc đi thì không tính.
+  const orphan = result && !sets.some((s) => s.id === result.id) ? result : null;
 
   if (q.isLoading) {
     return (
@@ -45,16 +49,18 @@ export function TetGiftSetsView({ initial, initialFetchedAt }: { initial?: TetGi
 
   return (
     <div data-testid="tet-gift-sets">
-      <div role="group" aria-label={TET_GIFT_COPY.recipientLabel} className="flex flex-wrap gap-2 py-1">
-        <Chip variant="choice" selected={recipient === null} onPress={() => setRecipient(null)}>
-          {TET_GIFT_COPY.all}
-        </Chip>
-        {GIFT_AI_RECIPIENTS.map((r) => (
-          <Chip key={r} variant="choice" selected={recipient === r} onPress={() => setRecipient(r)}>
-            {giftAiCopy(`recipient.${r}`)}
+      {recipients.length > 1 && (
+        <div role="group" aria-label={TET_GIFT_COPY.recipientLabel} className="flex flex-wrap gap-2 py-1">
+          <Chip variant="choice" selected={active === null} onPress={() => setRecipient(null)}>
+            {TET_GIFT_COPY.all}
           </Chip>
-        ))}
-      </div>
+          {recipients.map((r) => (
+            <Chip key={r} variant="choice" selected={active === r} onPress={() => setRecipient(r)}>
+              {giftAiCopy(`recipient.${r}`)}
+            </Chip>
+          ))}
+        </div>
+      )}
       <div role="status" className={orphan ? 'mt-3 text-sm' : 'sr-only'}>
         {orphan && <p className={orphan.ok ? 'text-success-fg' : 'text-danger-fg'}>{orphan.text}</p>}
       </div>
