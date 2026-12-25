@@ -112,7 +112,9 @@ export function GuestCartView({ empty, gridClassName }: { empty: ReactNode; grid
   const totalLabel = ship?.totalLabel ?? cartTotalLabel(off);
   const total = ship?.total ?? goodsNet;
   // Còn dòng chưa có giá thì tổng đang thiếu dòng đó (giỏ một món là "0đ"): giữ chỗ đúng một dòng chữ thay vì nói sai số tiền.
-  const totalValue = view.settled ? formatVnd(total) : <Skeleton width={96} height="calc(var(--type-title-md-size) * var(--type-title-md-lh))" />;
+  // Tải giá lỗi hẳn thì nói chưa tính được, dòng lỗi đã có nút Thử lại.
+  const totalText = view.rows.some((r) => r.state === 'error') ? fillCopy('checkout.totalPending') : formatVnd(total);
+  const totalValue = view.settled ? totalText : <Skeleton width={96} height="calc(var(--type-title-md-size) * var(--type-title-md-lh))" />;
 
   return (
     <>

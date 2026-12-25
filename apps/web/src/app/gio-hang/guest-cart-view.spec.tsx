@@ -434,6 +434,8 @@ describe('GuestCartView — tiêu đề dòng khi chưa có tên sản phẩm', 
     expect(c.querySelector('[data-state="error"]')!.textContent).toContain(fillWebCopy('guestCart.loadFailed'));
     expect(c.querySelector('[data-state="error"]')!.textContent).toContain(fillWebCopy('guestCart.retry'));
     expect(title('da-go')).toBe('Sản phẩm đã ngừng bán');
+    // Món chưa biết giá thì chưa có tổng để nói.
+    expect(document.querySelector('[data-testid="cart-total-value"]')!.textContent).toBe('Chưa tính');
   });
 });
 
