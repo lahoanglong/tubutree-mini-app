@@ -19,6 +19,7 @@ import {
 import { wheelCopy } from '@tubutree/app-core/commerce/event-wheel';
 import { prefersReducedMotion } from '@tubutree/app-core/commerce/wheel-fx';
 import { useSizedImage } from '@/lib/image-src';
+import { useHydrated } from '@/lib/use-hydrated';
 
 type Prize = WheelState['prizes'][number];
 
@@ -155,7 +156,9 @@ export function WheelFace({
   const labels = prizes.map(wheelShortLines);
   const longest = (k: number) => Math.max(1, ...labels.map((l) => [...(l[k] ?? '')].length));
   const { imgR, font, font2 } = wheelItemLayout(n, longest(0), longest(1));
-  const still = prefersReducedMotion();
+  // Máy chủ không biết máy khách có giảm chuyển động hay không: lượt hydrate đầu phải vẽ như máy chủ rồi mới tắt đèn chớp.
+  const hydrated = useHydrated();
+  const still = hydrated && prefersReducedMotion();
   const [rimA, rimB, rimC, rimD] = pal.rim;
   const d = (imgR * 2 * 100) / (BOX * 2);
   const top = ((BOX - WHEEL_IMG_Y) / (BOX * 2)) * 100 - d / 2;
