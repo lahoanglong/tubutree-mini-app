@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Sheet } from 'zmp-ui';
 import { X } from 'lucide-react';
@@ -107,6 +107,12 @@ export function BottomSheet({
   const titleId = `${useId()}-title`;
   // Nội dung ZaUI có thể dựng muộn một nhịp sau `open`, nên khung lấy bằng callback ref chứ không dùng ref + effect theo `open`.
   const [panel, setPanel] = useState<HTMLDivElement | null>(null);
+  // Ghim ngay khi khung vào DOM, trước mọi effect: ô `autoFocus` bên trong nhận focus trước effect của tấm, lúc đó tấm phải ở đúng chỗ.
+  // Ghim tới khi vuốt thanh kéo hoặc đóng: hai lúc đó ZaUI cần dịch chuyển khung (zaui-bridge.css).
+  const panelRef = useCallback((el: HTMLDivElement | null) => {
+    el?.parentElement?.setAttribute('data-in-place', '');
+    setPanel(el);
+  }, []);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
   const dismissibleRef = useRef(dismissible);
@@ -136,8 +142,6 @@ export function BottomSheet({
     const openedAt = Date.now();
     straySheetTap.current = false;
     const frame = panel.parentElement;
-    // Ghim tại chỗ tới khi vuốt thanh kéo hoặc đóng: hai lúc đó ZaUI cần dịch chuyển khung (zaui-bridge.css).
-    frame?.setAttribute('data-in-place', '');
     const onPress = (e: Event) => {
       const at = e.target as Node;
       const inFrame = !!frame?.contains(at);
@@ -205,7 +209,7 @@ export function BottomSheet({
     >
       {/* ZaUI Sheet không có role/aria/focus: hộp thoại dựng ở đây. Là flex dọc để header/thân/chân giữ bố cục như khi còn là con trực tiếp của .zaui-sheet-content. */}
       <div
-        ref={setPanel}
+        ref={panelRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby={title ? titleId : undefined}

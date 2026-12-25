@@ -111,7 +111,7 @@ test.describe('Buy-flow 4a — mua lại, tab Đơn hàng', () => {
     const opened = /translateY\(0px\)/;
     await open.click();
     await expect(sheet).toHaveAttribute('style', opened);
-    const rest =(await sheet.boundingBox())!;
+    const rest = (await sheet.boundingBox())!;
     const grip = (await sheet.locator('.zaui-sheet-content-handler-wrapper').boundingBox())!;
     const x = grip.x + grip.width / 2;
     const y = grip.y + grip.height / 2;

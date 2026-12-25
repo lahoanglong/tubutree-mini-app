@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { act, render, screen, fireEvent } from '@testing-library/react';
 import { afterEach, describe, it, expect, vi } from 'vitest';
 import { Sheet } from 'zmp-ui';
@@ -211,6 +212,20 @@ describe('BottomSheet', () => {
       frame.setAttribute('data-in-place', '');
       rerender(<BottomSheet open={false} title="t" onClose={() => {}}>y</BottomSheet>);
       expect(frame).not.toHaveAttribute('data-in-place');
+    });
+
+    it('ghim có trước khi effect của nội dung chạy: ô tự focus lúc mở phải thấy tấm đã ở đúng chỗ', () => {
+      const pinnedAtFocus: boolean[] = [];
+      function AutoFocusField() {
+        const input = useRef<HTMLInputElement>(null);
+        useEffect(() => {
+          pinnedAtFocus.push(input.current!.closest('.zaui-sheet-content')!.hasAttribute('data-in-place'));
+          input.current!.focus();
+        }, []);
+        return <input ref={input} aria-label="Số điện thoại" />;
+      }
+      render(<BottomSheet open title="t" onClose={() => {}}><AutoFocusField /></BottomSheet>);
+      expect(pinnedAtFocus).toEqual([true]);
     });
 
     it('chạm xuống trong tấm mà nhả ra nền: không đóng', () => {
