@@ -150,6 +150,15 @@ describe('checkEventProps', () => {
     expect(checkEventProps('order_zalo_friend_click', {})).not.toBe('ok');
   });
 
+  it('zalo_login: đủ bốn bước, lý do lỗi theo danh sách; không nhận mã, state hay chữ tự do', () => {
+    const base = { flow: 'login', webview: true, from: '/quay-qua' };
+    for (const step of ['start', 'ok', 'back']) expect(checkEventProps('zalo_login', { ...base, step })).toBe('ok');
+    expect(checkEventProps('zalo_login', { ...base, step: 'error', reason: 'state' })).toBe('ok');
+    expect(checkEventProps('zalo_login', { ...base, step: 'error', reason: 'Invalid csrf token' })).toBe('bad_value');
+    expect(checkEventProps('zalo_login', { ...base, step: 'ok', state: 'abc' })).toBe('unknown_key');
+    expect(checkEventProps('zalo_login', { step: 'ok', flow: 'login', from: '/' })).toBe('missing_key');
+  });
+
   it('guest_cart_reminder: chỉ nhận hiện, mở giỏ, ẩn, đặt hàng; không mang món hay số tiền', () => {
     for (const action of ['shown', 'open', 'dismiss', 'ordered']) expect(checkEventProps('guest_cart_reminder', { action })).toBe('ok');
     expect(checkEventProps('guest_cart_reminder', { action: 'khac' })).toBe('bad_value');

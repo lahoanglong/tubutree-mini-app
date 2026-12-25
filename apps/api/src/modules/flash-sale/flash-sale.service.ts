@@ -24,7 +24,7 @@ import { FLASH_STARTING_GROUP_ENABLED_KEY, flashStartingData } from './flash-sta
 import { assertStaffDailyBudget, loadStaffCouponCaps, type CouponActor } from '../admin/coupon-input-rules';
 import { markCronSkipped, TrackCron } from '../../common/cron-run/track-cron';
 import { runExclusive } from '../../common/cron-leader/run-exclusive';
-import { publicImage } from '../../common/public-image';
+import { productThumbs } from '../catalog/card-select';
 import { ACTIVE_FLASH_ORDER_BY, activeFlashWhere, flashStockLeft, publicFlashQuota } from './flash-active';
 import { notifyAdmins } from '../../common/notify-admins';
 import { FLASH_MAX_DISCOUNT_DEFAULT, FLASH_MAX_DISCOUNT_KEY, flashHiddenReason, readFlashBounds, type FlashBounds } from './flash-hidden';
@@ -191,7 +191,7 @@ export const FLASH_SALE_NOT_SOLD_MESSAGE = 'Phân loại không còn bán (đã 
 // Thêm tay (`addItem`) chỉ dùng `flashAddBlock`: chặn giá bất thường, phân loại TẮT và sản phẩm bị TỪ CHỐI duyệt. Sản phẩm ẩn/chưa duyệt và hàng đối tác không bị chặn
 // (admin chuẩn bị Giờ vàng trước ngày mở bán, docs/2026-10-14-merchant-fulfilment-design.md:153-175); danh sách và giỏ vẫn lọc SELLABLE_VARIATION_WHERE nên khách không thấy tới khi sản phẩm mở.
 /** Điều kiện của ghi cả đợt (`createSaleWithItems`, hàng đối tác không vào Giờ vàng hàng loạt). Thêm tay (`addItem`) dùng `flashAddBlock`. */
-function isFlashSellable(v: Parameters<typeof isSellableVariation>[0] & { product: { storefrontId: string | null; fulfilment: string } }): boolean {
+export function isFlashSellable(v: Parameters<typeof isSellableVariation>[0] & { product: { storefrontId: string | null; fulfilment: string } }): boolean {
   return isSellableVariation(v) && v.product.storefrontId === null && v.product.fulfilment === 'TUBU';
 }
 
@@ -320,6 +320,7 @@ export class FlashSaleService {
     // `limit` cắt sau khi lọc nên chỉ đếm phân loại cho các món thật sự trả ra, không cho cả đợt.
     const shown = limit === undefined ? live : live.slice(0, limit);
     const multi = await this.multiVariationProducts(shown.map((it) => it.variation.productId));
+    const thumbs = await this.thumbsOf(shown);
     const rows = shown
       .map((it) => ({
         itemId: it.id,
@@ -331,7 +332,7 @@ export class FlashSaleService {
         variationName: multi.has(it.variation.productId) ? it.variation.name : null,
         productSlug: it.variation.product.slug,
         productName: it.variation.product.name,
-        thumbnail: publicImage('product', it.variation.productId, 'thumb', it.variation.product.thumbnail),
+        thumbnail: thumbs.get(it.variation.productId) ?? null,
         flashPrice: it.flashPrice,
         retailPrice: it.variation.retailPrice,
         salePrice: it.variation.salePrice,
@@ -344,6 +345,14 @@ export class FlashSaleService {
         serverNow: now.toISOString(),
       }));
     return rows;
+  }
+
+  private thumbsOf(items: readonly { variation: { productId: string; product: { thumbnail: string | null } } }[]): Promise<Map<string, string | null>> {
+    return productThumbs(
+      this.prisma,
+      items.map((it) => ({ id: it.variation.productId, thumbnail: it.variation.product.thumbnail })),
+      (err) => this.logger.warn(`Đọc ảnh dự phòng của món Giờ vàng lỗi: ${safeErrorText(err)}`),
+    );
   }
 
   /**
@@ -446,6 +455,7 @@ export class FlashSaleService {
       const bounds = await this.discountBounds();
       const discounted = sale.items.filter((it) => flashHiddenReason(it, bounds) === null);
       const multi = await this.multiVariationProducts(discounted.map((it) => it.variation.productId));
+      const thumbs = await this.thumbsOf(discounted);
       const items: FlashSlotItemDTO[] = discounted.map((it) => ({
         itemId: it.id,
         variationId: it.variationId,
@@ -453,7 +463,7 @@ export class FlashSaleService {
         productId: it.variation.productId,
         productSlug: it.variation.product.slug,
         productName: it.variation.product.name,
-        thumbnail: publicImage('product', it.variation.productId, 'thumb', it.variation.product.thumbnail),
+        thumbnail: thumbs.get(it.variation.productId) ?? null,
         categoryIds: it.variation.product.categoryIds,
         flashPrice: it.flashPrice,
         retailPrice: it.variation.retailPrice,
@@ -1020,7 +1030,7 @@ export class FlashSaleService {
   async createSaleWithItems(
     adminId: string,
     dto: { title: string; startAt: string; endAt: string },
-    items: readonly { variationId: string; flashPrice: number; quota: number; perUserLimit?: number }[],
+    items: readonly { variationId: string; flashPrice: number; quota: number; perUserLimit?: number; sortOrder?: number }[],
     inTx?: (tx: Prisma.TransactionClient, sale: { id: string }, effective: { variationId: string; flashPrice: number; quota: number; perUserLimit: number }[]) => Promise<void>,
   ) {
     const startAt = new Date(dto.startAt);
@@ -1054,7 +1064,7 @@ export class FlashSaleService {
         const sale = await tx.flashSale.create({ data: { title: dto.title, startAt, endAt, createdBy: adminId } });
         // Dưới khoá: dòng của đợt bên kia vừa commit đã thấy được. Ném BadRequest làm huỷ cả đợt vừa tạo.
         await this.assertNoItemClash(tx, sale.id, ids, startAt, endAt);
-        await tx.flashSaleItem.createMany({ data: effective.map((e) => ({ flashSaleId: sale.id, variationId: e.variationId, flashPrice: e.flashPrice, quota: e.quota, perUserLimit: e.perUserLimit })) });
+        await tx.flashSaleItem.createMany({ data: effective.map((e, i) => ({ flashSaleId: sale.id, variationId: e.variationId, flashPrice: e.flashPrice, quota: e.quota, perUserLimit: e.perUserLimit, ...(items[i]!.sortOrder === undefined ? {} : { sortOrder: items[i]!.sortOrder }) })) });
         if (inTx) await inTx(tx, sale, effective);
         return sale;
       },
@@ -1165,12 +1175,13 @@ export class FlashSaleService {
       if (rows.length < UPCOMING_MAX_ITEMS) break;
       cursor = rows[rows.length - 1]!.id;
     }
+    const thumbs = await this.thumbsOf(items);
     return items.map((it) => ({
       itemId: it.id,
       variationId: it.variationId,
       productSlug: it.variation.product.slug,
       productName: it.variation.product.name,
-      thumbnail: publicImage('product', it.variation.productId, 'thumb', it.variation.product.thumbnail),
+      thumbnail: thumbs.get(it.variation.productId) ?? null,
       flashPrice: it.flashPrice,
       retailPrice: it.variation.retailPrice,
       salePrice: it.variation.salePrice,

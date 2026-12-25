@@ -15,7 +15,7 @@ const APP_ID = '565779011239360460';
 const MINIAPP_ID = '2070857098114207963';
 
 // ZALO_APP_ID được đọc một lần lúc nạp module, nên mỗi ca nạp lại auth-context sau khi đặt env.
-async function startLogin() {
+async function startLogin(run: (start: () => Promise<void>) => Promise<void> = (start) => start()) {
   vi.resetModules();
   const { AuthProvider, useAuth } = await import('./auth-context');
   let start: () => Promise<void> = async () => {};
@@ -48,7 +48,7 @@ async function startLogin() {
   });
   try {
     await act(async () => {
-      await start();
+      await run(start);
     });
   } finally {
     Object.defineProperty(window, 'location', { configurable: true, value: original });
@@ -71,6 +71,22 @@ describe('startZaloLogin dùng App ID của Zalo App', () => {
     expect(url.searchParams.get('app_id')).toBe(APP_ID);
     expect(href).not.toContain(MINIAPP_ID);
     expect(url.searchParams.get('redirect_uri')).toBe('https://app.tubutree.com/dang-nhap/callback');
+  });
+
+  it('chạm đúp: chỉ mở trang Zalo một lần và chỉ ghi một lượt; đã rời trang rồi quay lại thì bấm được ngay', async () => {
+    vi.stubEnv('NEXT_PUBLIC_ZALO_APP_ID', APP_ID);
+    localStorage.clear();
+    sessionStorage.setItem('tubu_return_to', '/quay-qua');
+    const attempts = () => JSON.parse(localStorage.getItem('tubu_zalo_attempts') ?? '[]') as { state: string; to: string }[];
+    const opened = await startLogin(async (start) => {
+      await Promise.all([start(), start()]);
+      expect(attempts()).toHaveLength(1);
+      expect(attempts()[0]!.to).toBe('/quay-qua');
+      window.dispatchEvent(new Event('pagehide'));
+      await start();
+    });
+    expect(attempts()).toHaveLength(2);
+    expect(new URL(opened).searchParams.get('state')).toBe(attempts()[1]!.state);
   });
 
   it('chỉ có ID Mini App, thiếu App ID: không chuyển trang (không dùng ID Mini App thay thế)', async () => {

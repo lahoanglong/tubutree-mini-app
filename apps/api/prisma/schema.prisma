@@ -5933,7 +5933,7 @@ model SeasonalEventGiftClaim {
   variationId String
   label       String
   status      SeasonalGiftClaimStatus @default(AVAILABLE)
-  /// HMAC của SĐT đã xác minh lúc trúng: chặn nhận nhiều quà vật lý bằng nhiều tài khoản.
+  /// HMAC của SĐT đã xác minh, chưa có SĐT thì của tài khoản Zalo, lúc trúng: chặn nhận nhiều quà vật lý bằng nhiều tài khoản.
   phoneHash   String
   expiresAt   DateTime
   orderId     String?

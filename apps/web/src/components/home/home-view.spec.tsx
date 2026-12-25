@@ -24,8 +24,8 @@ vi.mock('@/lib/route-map', async (importOriginal) => ({ ...(await importOriginal
 
 import HomeView from './home-view-client';
 import { homeClientInitial } from './home-view';
-import { homeBlockOrder } from './home-blocks';
-import { HOME_CONTEXT_HEIGHT, HOME_INTERLEAVE_AFTER, HOME_MAX_BLOCKS, HOME_MAX_BLOCKS_WEB, HOME_SETTLE_MAX_MS, homeKeptOrder, homeRenderOrder } from '@tubutree/app-core/home-layout';
+import { homeBlockOrder, homeKeptOrder, homeRenderOrder } from './home-blocks';
+import { HOME_CONTEXT_HEIGHT, HOME_INTERLEAVE_AFTER, HOME_MAX_BLOCKS, HOME_MAX_BLOCKS_WEB, HOME_SETTLE_MAX_MS } from '@tubutree/app-core/home-layout';
 import { SUGGEST_HOME_CAP } from '@tubutree/app-core/home-suggest';
 import { resetFlashSales } from '@/lib/use-flash-sales';
 import { HOME_KIND_KEY } from './use-home-customer-kind';
@@ -72,7 +72,7 @@ const block = (c: HTMLElement, id: string) => c.querySelector<HTMLElement>(`[dat
 const region = (c: HTMLElement, name: string) => c.querySelector(`section[aria-label="${name}"]`);
 /** Tên khối ghi ở `data-home-block`: dải ngữ cảnh mang tên biến thể đang hiện (giữ tên cũ), ô khuyến mãi mang tên khối nó vẽ và không có vỏ khi không có gì để vẽ. */
 const named = (order: readonly string[], context: 'welcome' | 'todo' | 'member', promo: string | null = null) =>
-  order.flatMap((id) => (id === 'context' ? [context] : id === 'promo' ? (promo ? [promo] : []) : [id]));
+  order.flatMap((id) => (id === 'search' && promo === 'flash' ? [id, 'flash'] : id === 'context' ? [context] : id === 'promo' ? (promo && promo !== 'flash' ? [promo] : []) : [id]));
 
 // Khối `dynamic()` nạp mã ở lần vẽ đầu; máy CI chậm cần lâu hơn số nhịp cố định của `mount()`.
 beforeAll(
@@ -522,21 +522,21 @@ describe('HomeView — banner chiến dịch (P11)', () => {
     expect(localStorage.getItem(BANNER_HINT_KEY)).toBe('1');
   });
 
-  it('khung chờ chung chỉ có MỘT khung cho mọi khối dưới dải ngữ cảnh (4 ô, không có khung banner riêng), cả khi máy nhớ lần trước có banner', async () => {
+  it('khung chờ chung chỉ có MỘT khung cho mọi khối dưới dải ngữ cảnh (3 ô,không có khung banner riêng), cả khi máy nhớ lần trước có banner', async () => {
     mocks.phase = 'loading';
     mocks.restoring = true;
     mocks.get.mockImplementation(() => new Promise(() => undefined));
     const none = await mount();
-    expect(none.querySelector('[data-testid="home-settling"]')!.children).toHaveLength(4);
+    expect(none.querySelector('[data-testid="home-settling"]')!.children).toHaveLength(3);
     expect(none.querySelector('[data-testid="home-banner-loading"]')).toBeNull();
     mounted?.unmount();
     localStorage.setItem(BANNER_HINT_KEY, '1');
     const hinted = await mount();
-    expect(hinted.querySelector('[data-testid="home-settling"]')!.children).toHaveLength(4);
+    expect(hinted.querySelector('[data-testid="home-settling"]')!.children).toHaveLength(3);
     expect(hinted.querySelector('[data-hub-part="banner"]')).toBeNull();
     expect(hinted.querySelector('[data-testid="home-banner-loading"]')).toBeNull();
-    // Thứ tự DOM của điện thoại: ô tìm → dải ngữ cảnh → khung chờ chung.
-    expect(blockOrder(hinted)).toEqual(['search', 'member', 'settling']);
+    // Thứ tự DOM của điện thoại: ô tìm → Danh mục → dải ngữ cảnh → khung chờ chung.
+    expect(blockOrder(hinted)).toEqual(['search', 'categories', 'member', 'settling']);
   });
 
   const settlingWithHint = async (campaigns: CampaignBanner[] | undefined) => {
@@ -663,6 +663,110 @@ describe('HomeView — lỗi từng khối và lỗi cấp trang', () => {
     const c = await mount();
     expect(blockOrder(c)).toEqual(named(homeBlockOrder('new'), 'welcome'));
     expect(c.querySelector('[data-testid="home-page-error"]')).toBeNull();
+  });
+});
+
+describe('HomeView — đầu trang theo ý chủ: Giá sốc, vòng quay, bán chạy từng thương hiệu', () => {
+  const flash = ['fa', 'fb', 'fc'].map((slug) => ({
+    itemId: `i-${slug}`, variationId: `v-${slug}`, productSlug: slug, productName: `Món sốc ${slug}`, thumbnail: null,
+    retailPrice: 100000, flashPrice: 80000, quota: 10, soldCount: 1, endAt: new Date(Date.now() + 3_600_000).toISOString(),
+  }));
+  const wheel = campaign('w', { linkType: 'URL_INTERNAL', linkValue: '/quay-qua' });
+  const brandRails = {
+    brands: [{ name: 'Fuwa3e', slug: 'fuwa3e' }, { name: 'Sokfarm', slug: 'sokfarm' }],
+    lead: ['l1', 'l2', 'l3'].map((id) => ({ ...card(id, `Món ${id}`), thumbnail: `https://img.test/${id}.webp` })),
+  };
+  const hubPart = (c: HTMLElement, name: string) => c.querySelector<HTMLElement>(`[data-hub-part="${name}"]`);
+
+  it('đủ cả ba: ô tìm, Giá sốc, vòng quay, Danh mục ngay dưới vòng quay, dải ngữ cảnh, rồi thương hiệu; không quá trần số khối của web', async () => {
+    routes['/flash-sales/active'] = () => flash;
+    const c = await mount(<HomeView initial={{ flash, campaigns: [wheel], brandRails }} />);
+    expect(blockOrder(c).slice(0, 6)).toEqual(['search', 'flash', 'wheel', 'categories', 'welcome', 'bestSellers']);
+    expect(hubPart(c, 'below-banner')!.contains(block(c, 'categories'))).toBe(true);
+    expect(blockOrder(c).length).toBeLessThanOrEqual(HOME_MAX_BLOCKS_WEB);
+    expect(block(c, 'flash').querySelector('h2')!.textContent).toBe('Giá sốc');
+    expect(block(c, 'flash').textContent).toContain('80.000');
+    expect(block(c, 'flash').textContent).toContain('100.000');
+    expect(block(c, 'flash').textContent).toContain('20%');
+  });
+
+  it('chưa có Giá sốc: không vẽ khối, vòng quay lên ngay dưới ô tìm', async () => {
+    const c = await mount(<HomeView initial={{ flash: [], campaigns: [wheel], brandRails }} />);
+    expect(block(c, 'flash')).toBeNull();
+    expect(c.textContent).not.toContain('Giá sốc');
+    expect(blockOrder(c).slice(0, 2)).toEqual(['search', 'wheel']);
+  });
+
+  it('Giá sốc chỉ mở bán sau khi HTML đã dựng: khối vào ô khuyến mãi phía dưới, không chen lên đầu trang khách đang xem', async () => {
+    routes['/flash-sales/active'] = () => flash;
+    const c = await mount(<HomeView initial={{ flash: [], campaigns: [], brandRails }} />);
+    expect(blockOrder(c).indexOf('flash')).toBe(blockOrder(c).indexOf('suggest') - 1);
+  });
+
+  it('HTML đầu có đợt nhưng chưa đủ món cho kệ: khối ẩn; đủ món giữa lượt xem thì vào ô khuyến mãi phía dưới, không chen lên đầu', async () => {
+    routes['/flash-sales/active'] = () => flash;
+    const qc = newTestClient();
+    mounted = render(
+      <QueryClientProvider client={qc}>
+        <HomeView initial={{ flash: flash.slice(0, 2), campaigns: [], brandRails }} />
+      </QueryClientProvider>,
+    );
+    const c = mounted.container;
+    expect(block(c, 'flash')).toBeNull();
+    await flush(10);
+    await qc.refetchQueries({ queryKey: ['flash-sales'] });
+    await flush(40);
+    expect(blockOrder(c).indexOf('flash')).toBe(blockOrder(c).indexOf('suggest') - 1);
+  });
+
+  it('Giá sốc ở đầu trang không có dòng suất kế (chỉ biết sau hydrate, chen vào là đẩy cả trang); ở ô khuyến mãi phía dưới thì vẫn có', async () => {
+    routes['/flash-sales/active'] = () => flash;
+    routes['/flash-sales/upcoming'] = () => [{ itemId: 'u1', variationId: 'vu', productSlug: 'u', productName: 'Sắp tới', thumbnail: null, retailPrice: 100000, flashPrice: 80000, startAt: new Date(Date.now() + 3_600_000).toISOString(), reminded: false }];
+    const top = await mount(<HomeView initial={{ flash, campaigns: [], brandRails }} />);
+    expect(block(top, 'flash').textContent).not.toContain('Nhắc tôi');
+    mounted!.unmount();
+    const lower = await mount(<HomeView initial={{ flash: [], campaigns: [], brandRails }} />);
+    expect(block(lower, 'flash').textContent).toContain('Nhắc tôi');
+  });
+
+  it('banner vòng quay đứng ở cột banner (thay khối giới thiệu), không lặp lại ở ô khuyến mãi; banner khác vẫn ở ô khuyến mãi', async () => {
+    const c = await mount(<HomeView initial={{ flash: [], campaigns: [wheel, campaign('khac')], brandRails }} />);
+    expect(hubPart(c, 'hero')).toBeNull();
+    expect(hubPart(c, 'banner')!.querySelector('a')!.getAttribute('href')).toBe('/quay-qua');
+    expect(c.querySelectorAll('a[href="/quay-qua"]')).toHaveLength(1);
+    expect(block(c, 'banner').querySelector('a')!.getAttribute('href')).toBe('/chien-dich/chien-dich-khac');
+  });
+
+  it('vòng quay đang mở mà chưa có banner: một dòng dẫn tới vòng quay; không mở thì không có gì', async () => {
+    const open = await mount(<HomeView initial={{ flash: [], campaigns: [], wheelOpen: true, brandRails }} />);
+    expect(block(open, 'wheel').querySelector('a')!.getAttribute('href')).toBe('/quay-qua');
+    expect(hubPart(open, 'hero')).not.toBeNull();
+    // Khối giới thiệu (từ md) không chen giữa vòng quay và Danh mục.
+    expect(block(open, 'wheel').nextElementSibling).toBe(block(open, 'categories'));
+    mounted!.unmount();
+    const closed = await mount(<HomeView initial={{ flash: [], campaigns: [], wheelOpen: false, brandRails }} />);
+    expect(block(closed, 'wheel')).toBeNull();
+  });
+
+  it('có dải thương hiệu thì không vẽ kệ Bán chạy nhất chung; không có thì vẽ kệ chung như cũ', async () => {
+    const rails = await mount(<HomeView initial={{ flash: [], campaigns: [], brandRails }} />);
+    expect(region(rails, 'Fuwa3e')).not.toBeNull();
+    expect(region(rails, 'Bán chạy nhất')).toBeNull();
+    mounted!.unmount();
+    const shared = await mount(<HomeView initial={{ flash: [], campaigns: [], brandRails: { brands: [], lead: [] } }} />);
+    expect(region(shared, 'Bán chạy nhất')).not.toBeNull();
+  });
+
+  it('có dải thương hiệu thì dải Story xuống dưới lưới Gợi ý và điện thoại chỉ thấy bốn thẻ gợi ý; không có thì giữ như cũ', async () => {
+    const suggest = { suggest: SUGGEST_PAGE(), suggestSeed: '20261102' };
+    const phoneHidden = (c: HTMLElement) => Array.from(block(c, 'suggest').querySelectorAll('[data-testid="catalog-grid"] > li')).filter((li) => li.classList.contains('hidden')).length;
+    const rails = await mount(<HomeView initial={{ flash: [], campaigns: [], brandRails, ...suggest }} />);
+    expect(blockOrder(rails).indexOf('stories')).toBeGreaterThan(blockOrder(rails).indexOf('suggest'));
+    expect(phoneHidden(rails)).toBe(SUGGEST_HOME_CAP - 4);
+    mounted!.unmount();
+    const shared = await mount(<HomeView initial={{ flash: [], campaigns: [], ...suggest }} />);
+    expect(blockOrder(shared).indexOf('stories')).toBeLessThan(blockOrder(shared).indexOf('suggest'));
+    expect(phoneHidden(shared)).toBe(0);
   });
 });
 
@@ -1006,12 +1110,13 @@ describe('HomeView — ảnh ưu tiên: Bán chạy nhất luôn là khối ản
     expect(shelfImages(c)).toEqual(LEAD);
   });
 
-  it('có Giờ vàng: Giờ vàng đứng dưới kệ nên tải lười, kệ Bán chạy nhất giữ ảnh ưu tiên', async () => {
+  it('có Giá sốc trong HTML đầu: khối đứng ngay dưới ô tìm và giữ hai ảnh ưu tiên, kệ Bán chạy nhất tải lười', async () => {
     const flash = ['fa', 'fb', 'fc'].map(flashItem);
     routes['/flash-sales/active'] = () => flash;
     const c = await mount(<HomeView initial={{ campaigns: [], flash }} />);
-    expect(block(c, 'flash').querySelectorAll('img[fetchpriority="high"]')).toHaveLength(0);
-    expect(shelfImages(c)).toEqual(LEAD);
+    expect(blockOrder(c).slice(0, 2)).toEqual(['search', 'flash']);
+    expect(block(c, 'flash').querySelectorAll('img[fetchpriority="high"]')).toHaveLength(2);
+    expect(shelfImages(c).every(([loading]) => loading === 'lazy')).toBe(true);
     expect(c.querySelectorAll('img[fetchpriority="high"]')).toHaveLength(2);
   });
 

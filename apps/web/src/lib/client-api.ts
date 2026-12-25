@@ -190,12 +190,21 @@ export class ApiError extends Error {
   code: string | null;
   /** Thân lỗi đã đọc (JSON), cho lỗi mang thêm dữ liệu ngoài `code` (vd PHONE_CONFIRM_* của gửi mã đơn sàn); undefined khi không có. */
   body: unknown;
-  constructor(message: string, status: number, code: string | null = null, body?: unknown) {
+  /** Thời gian máy chủ bảo chờ trước khi gọi lại (header `Retry-After` dạng số giây); null khi không có. */
+  retryAfterMs: number | null;
+  constructor(message: string, status: number, code: string | null = null, body?: unknown, retryAfterMs: number | null = null) {
     super(message);
     this.status = status;
     this.code = code;
     this.body = body;
+    this.retryAfterMs = retryAfterMs;
   }
+}
+
+/** Chỉ nhận số giây nguyên từ 1 tới một ngày: số quá lớn làm tràn setTimeout và thành gọi lại ngay. */
+function parseRetryAfter(raw: string | null | undefined): number | null {
+  const seconds = /^\d{1,5}$/.test(raw ?? '') ? Number(raw) : 0;
+  return seconds > 0 && seconds <= 86_400 ? seconds * 1000 : null;
 }
 
 /** Không nhận được phản hồi nào (mất mạng, DNS, hết thời gian chờ). Cố ý KHÔNG kế thừa ApiError: không có status HTTP. */
@@ -219,6 +228,7 @@ interface Reply {
   status: number;
   ok: boolean;
   body: unknown;
+  retryAfterMs?: number | null;
 }
 
 /**
@@ -245,7 +255,7 @@ async function exchange(url: string, init: RequestInit, timeoutMs: number = REQU
     } else {
       body = null;
     }
-    return { status: res.status, ok: res.ok, body: resolveServedMedia(body, BASE) };
+    return { status: res.status, ok: res.ok, body: resolveServedMedia(body, BASE), retryAfterMs: res.ok ? null : parseRetryAfter(res.headers?.get('retry-after')) };
   } catch (e) {
     if (ctrl.signal.aborted) throw new NetworkError(true);
     if (e instanceof TypeError) throw new NetworkError(false);
@@ -288,7 +298,7 @@ export async function apiFetch<T>(
 
   // GET thường (có phiên, không header/cache riêng) lấy phản hồi script sớm đã gọi nếu có. Chỉ `await` khi có: không có thì fetch vẫn chạy ngay trong lượt gọi.
   const primed = !_retried && accessToken && (opts.method ?? 'GET') === 'GET' && opts.auth !== false && !opts.headers && !opts.cache ? early()?.take(path, accessToken) : null;
-  const reply =
+  const reply: Reply =
     (primed ? await primed.then((r) => r && { ...r, body: resolveServedMedia(r.body, BASE) }) : null) ??
     (await exchange(`${BASE}${path}`, {
       method: opts.method ?? 'GET',
@@ -310,7 +320,7 @@ export async function apiFetch<T>(
 
   if (!reply.ok) {
     const { message, code } = parseError(reply.body);
-    throw new ApiError(message, reply.status, code, reply.body);
+    throw new ApiError(message, reply.status, code, reply.body, reply.retryAfterMs ?? null);
   }
   if (reply.status === 204) return null as T;
   return reply.body as T;

@@ -1,6 +1,7 @@
 import { getQueueToken } from '@nestjs/bullmq';
 import { applyDecorators, type DynamicModule, type ExecutionContext, Logger, SetMetadata } from '@nestjs/common';
 import { Throttle, type ThrottlerGenerateKeyFunction, ThrottlerModule, type ThrottlerModuleOptions } from '@nestjs/throttler';
+import type { ServerEventName } from '@tubutree/shared-types';
 import type { Queue } from 'bullmq';
 import { createHash, createHmac } from 'node:crypto';
 import { QUEUE_NOTIFICATIONS } from '../../jobs/queues';
@@ -63,6 +64,7 @@ const LOOKUP_PHONE_THROTTLE = 'tubu:lookup-phone-throttle';
 const ACCOUNT_SEND_THROTTLE = 'tubu:account-send-throttle';
 const STAFF_LOOKUP_THROTTLE = 'tubu:staff-lookup-throttle';
 const THROTTLE_REFUSAL = 'tubu:throttle-refusal';
+const THROTTLE_REFUSAL_COUNT = 'tubu:throttle-refusal-count';
 
 export type AuthIdentity = (req: Request) => string | undefined;
 
@@ -266,6 +268,28 @@ export interface ThrottleRefusal {
 
 export function ThrottleRefusalMessage(refusal: ThrottleRefusal) {
   return SetMetadata(THROTTLE_REFUSAL, refusal);
+}
+
+/** Sự kiện đếm lượt 429 của một route. `kindOf` chỉ được trả nhãn cố định (không phải dữ liệu khách gửi) vì nhãn được lưu lại. */
+export interface ThrottleRefusalCount {
+  event: ServerEventName;
+  kindOf: (req: Request) => string;
+}
+
+export interface ThrottleRefusalCounter {
+  /** Chỉ đếm trong bộ nhớ, không bao giờ ném: lượt bị chặn không được kéo theo một lần ghi DB. */
+  count(event: ServerEventName, kind: string): void;
+}
+
+/** Nơi nhận lượt đếm (AnalyticsModule cấp); app dựng thiếu nó thì trần vẫn chạy, chỉ không đếm. */
+export const THROTTLE_REFUSAL_COUNTER = Symbol('THROTTLE_REFUSAL_COUNTER');
+
+export function CountThrottleRefusals(count: ThrottleRefusalCount) {
+  return SetMetadata(THROTTLE_REFUSAL_COUNT, count);
+}
+
+export function throttleRefusalCountOf(handler: object): ThrottleRefusalCount | undefined {
+  return Reflect.getMetadata(THROTTLE_REFUSAL_COUNT, handler) as ThrottleRefusalCount | undefined;
 }
 
 /** Route gắn @LookupThrottle (trần chống dò mã đơn, đếm chung mọi tiến trình). */

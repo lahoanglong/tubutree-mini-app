@@ -13,6 +13,7 @@ vi.mock('./client-api', async (orig) => ({
 
 import { AuthProvider, useAuth } from './auth-context';
 import { FIRST_TOUCH_COOKIE } from './entry-source';
+import { saveZaloAttempt } from './zalo-oauth-attempt';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -29,8 +30,7 @@ describe('AuthProvider.handleCallback — nguồn chạm đầu đi kèm đăng 
   beforeEach(async () => {
     localStorage.clear();
     sessionStorage.clear();
-    sessionStorage.setItem('tubu_oauth_state', 's1');
-    sessionStorage.setItem('tubu_pkce_verifier', 'ver');
+    saveZaloAttempt({ state: 's1', verifier: 'ver', to: null, link: null });
     mocks.apiFetch.mockReset().mockResolvedValue(LOGIN);
     const host = document.createElement('div');
     document.body.appendChild(host);

@@ -188,7 +188,7 @@ describe('A. thanh toán không đăng nhập: số tiền hiện đúng số m�
     expect(r.container.textContent).not.toContain('-0đ');
   });
 
-  it('đổi địa chỉ khi báo giá mới chưa về: tổng cũ mờ đi, nút Đặt hàng khoá; báo giá mới về thì tổng mới hiện và nút mở', async () => {
+  it('đổi SĐT nhận hàng (có thể đổi giá Giờ vàng) khi báo giá mới chưa về: tổng cũ mờ đi, nút Đặt hàng khoá; báo giá mới về thì tổng mới hiện và nút mở', async () => {
     const r = await mountFilled();
     expect(placeButtons(r)[0]!.disabled).toBe(false);
     const g = gate();
@@ -196,7 +196,7 @@ describe('A. thanh toán không đăng nhập: số tiền hiện đúng số m�
       await g.held;
       return { ...QUOTE, shippingFee: 30_000, total: 270_000 };
     });
-    typeInto(field(r, 'Số nhà, tên đường'), '99 Ngõ 7');
+    typeInto(field(r, 'Số điện thoại'), '0987654321');
     await flush(2);
     expect(totalEl(r).className).toContain('opacity-50');
     for (const b of placeButtons(r)) expect(b.disabled).toBe(true);

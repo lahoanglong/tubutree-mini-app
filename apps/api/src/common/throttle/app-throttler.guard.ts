@@ -1,4 +1,4 @@
-import { type ExecutionContext, HttpException, HttpStatus, Injectable } from '@nestjs/common';
+import { type ExecutionContext, HttpException, HttpStatus, Inject, Injectable, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
@@ -17,7 +17,14 @@ import { THROTTLER_KEY_GENERATOR, THROTTLER_SKIP, THROTTLER_TRACKER } from '@nes
 import type { Request } from 'express';
 import type { Env } from '../../config/env.validation';
 import { PerKeyThrottlerStorage } from './per-key-throttler.storage';
-import { isLookupThrottled, throttleIpTracker, throttleRefusalOf } from './throttle.config';
+import {
+  isLookupThrottled,
+  THROTTLE_REFUSAL_COUNTER,
+  throttleIpTracker,
+  type ThrottleRefusalCounter,
+  throttleRefusalCountOf,
+  throttleRefusalOf,
+} from './throttle.config';
 
 /** Trần theo IP của route tra đơn (cùng tên trần IP của route đăng nhập, khoá riêng theo handler). */
 const LOOKUP_IP_THROTTLER = 'authIp';
@@ -41,6 +48,7 @@ export class AppThrottlerGuard extends ThrottlerGuard {
     @InjectThrottlerStorage() storage: ThrottlerStorage,
     reflector: Reflector,
     config: ConfigService<Env, true>,
+    @Optional() @Inject(THROTTLE_REFUSAL_COUNTER) private readonly refusalCounter?: ThrottleRefusalCounter,
   ) {
     super(options, storage, reflector);
     this.accessSecret = config.get('JWT_ACCESS_SECRET', { infer: true });
@@ -62,6 +70,8 @@ export class AppThrottlerGuard extends ThrottlerGuard {
    * trần đầu tiên bị chặn), trừ trần SĐT: xem `longestActiveBlockSeconds`.
    */
   protected override async throwThrottlingException(context: ExecutionContext, detail: ThrottlerLimitDetail): Promise<void> {
+    const counted = throttleRefusalCountOf(context.getHandler());
+    if (counted) this.refusalCounter?.count(counted.event, counted.kindOf(this.getRequestResponse(context).req as Request));
     const refusal = throttleRefusalOf(context.getHandler());
     if (!refusal) return super.throwThrottlingException(context, detail);
     const seconds = Math.max(detail.timeToBlockExpire, await this.longestActiveBlockSeconds(context, detail));

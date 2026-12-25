@@ -111,8 +111,8 @@ interface AuthState {
   /** Như ensurePhone nhưng lỗi API (409 SĐT đã gắn tài khoản khác, mất mạng, 5xx) được ném để nút liên kết nói đúng lý do. Khách từ chối sheet thì vẫn trả null. */
   ensurePhoneOrThrow: () => Promise<string | null>;
   /**
-   * Nối Zalo vào phiên khách (`guest_`) khi khách bấm nút, kể cả phiên đã có SĐT (ensurePhoneOrThrow bỏ qua ca này). false = khách từ
-   * chối hoặc Zalo không khả dụng trên máy; máy chủ từ chối (409 với tài khoản Email hay chỉ có SĐT) thì ném lỗi.
+   * Nối Zalo vào phiên khách (`guest_`) khi khách bấm nút, không xin SĐT: vòng quay chỉ cần Zalo, đòi số ở đây thì khách từ chối số là
+   * không vào được. false = Zalo không khả dụng trên máy; máy chủ từ chối (409 với tài khoản Email hay chỉ có SĐT) thì ném lỗi.
    */
   linkZalo: () => Promise<boolean>;
   logout: () => Promise<void>;
@@ -521,14 +521,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     return tracked;
   },
 
-  linkZalo: async () => {
-    if (get().user?.phone) return linkSessionToZalo();
-    // Chưa có SĐT thì đi đường xin SĐT: một lần chạm xong cả hai, vòng quay cũng cần SĐT.
-    await get().ensurePhoneOrThrow();
-    // Xét Zalo chứ không xét SĐT: số đã thuộc tài khoản khác thì máy chủ vẫn nối Zalo và để trống SĐT.
-    const zaloId = get().user?.zaloId;
-    return !!zaloId && !/^(guest|email)_/.test(zaloId);
-  },
+  linkZalo: () => linkSessionToZalo(),
 
   logout: () => {
     const p = (async () => {

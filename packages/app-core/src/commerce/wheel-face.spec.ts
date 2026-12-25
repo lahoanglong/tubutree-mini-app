@@ -156,14 +156,15 @@ describe('tương phản chữ (từ 4,5:1)', () => {
 
 describe('chữ trên nút quay và dòng ngày', () => {
   it('còn lượt: QUAY NGAY + Còn N lượt', () => {
-    expect(wheelSpinButton({ ended: false, open: true, tickets: 3, moreMissions: false })).toEqual({ title: 'QUAY NGAY', sub: 'Còn 3 lượt', enabled: true });
+    expect(wheelSpinButton({ ended: false, open: true, tickets: 3, moreMissions: false })).toEqual({ title: 'QUAY NGAY', sub: 'Còn 3 lượt', action: 'spin' });
   });
 
   it('hết lượt, chưa mở, kết thúc: giữ đúng câu đang chạy', () => {
-    expect(wheelSpinButton({ ended: false, open: true, tickets: 0, moreMissions: true })).toMatchObject({ title: 'Hết lượt, làm nhiệm vụ để quay tiếp', enabled: false });
-    expect(wheelSpinButton({ ended: false, open: true, tickets: 0, moreMissions: false })).toMatchObject({ title: 'Đã hết lượt quay', enabled: false });
-    expect(wheelSpinButton({ ended: false, open: false, tickets: 2, moreMissions: false })).toMatchObject({ title: 'Sự kiện chưa mở', enabled: false });
-    expect(wheelSpinButton({ ended: true, open: false, tickets: 2, moreMissions: false })).toMatchObject({ title: 'Sự kiện đã kết thúc', enabled: false });
+    expect(wheelSpinButton({ ended: false, open: true, tickets: 0, moreMissions: true })).toMatchObject({ title: 'Hết lượt, làm nhiệm vụ để quay tiếp', action: 'missions' });
+    expect(wheelSpinButton({ ended: false, open: true, tickets: 0, moreMissions: false })).toMatchObject({ title: 'Đã hết lượt quay', action: null });
+    expect(wheelSpinButton({ ended: false, open: false, tickets: 2, moreMissions: false })).toMatchObject({ title: 'Sự kiện chưa mở', action: null });
+    expect(wheelSpinButton({ ended: true, open: false, tickets: 2, moreMissions: false })).toMatchObject({ title: 'Sự kiện đã kết thúc', action: null });
+    expect(wheelSpinButton({ ended: false, open: true, tickets: 2, moreMissions: true, busy: true })).toEqual({ title: 'Đang quay…', sub: null, action: null });
   });
 
   it('dòng phụ: ngày theo giờ Việt Nam, kèm câu điểm danh khi sự kiện có điểm danh', () => {

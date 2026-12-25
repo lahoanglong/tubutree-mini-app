@@ -39,7 +39,7 @@ export interface EventWheelConfig {
   /** Suất từng giải và trần tổng Điểm Xanh mở dần theo giờ của cả sự kiện; phần chưa phát cộng dồn sang sau. */
   dailyPacing: boolean;
   /**
-   * Chỉ tài khoản đăng nhập Zalo mới tham gia (chủ 20/12 13:55): Mini App lấy SĐT sẵn, web đăng nhập Zalo rồi gắn SĐT bằng mã.
+   * Chỉ tài khoản đăng nhập Zalo mới tham gia (chủ 20/12 13:55), có hay chưa có SĐT đều quay được (đăng nhập Zalo trên web không trả SĐT).
    * Áp cho quay, mở rương, nhiệm vụ, đố vui và trò chơi, để khách không gom lượt rồi mới bị từ chối lúc quay.
    */
   requireZalo: boolean;
@@ -111,6 +111,11 @@ export function phoneHashOf(phone: string, secret: string): string {
   return createHmac('sha256', secret)
     .update(`event-wheel:${normalizeZaloPhone(phone) ?? phone}`)
     .digest('hex');
+}
+
+/** Băm mã Zalo của khách, cùng khoá với phoneHashOf: xoá tài khoản rồi đăng nhập lại cùng Zalo vẫn ra cùng giá trị. */
+export function zaloHashOf(zaloId: string, secret: string): string {
+  return createHmac('sha256', secret).update(`event-wheel:zalo:${zaloId}`).digest('hex');
 }
 
 export function isFollowCode(code: string): boolean {

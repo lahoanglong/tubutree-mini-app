@@ -32,7 +32,7 @@ export const GAME_RUNS_PER_DAY = 10;
 export const QM = {
   closed: 'Sự kiện chưa mở hoặc đã kết thúc.',
   notFound: 'Không tìm thấy nhiệm vụ này.',
-  needPhone: 'Cần đăng nhập và có số điện thoại để nhận lượt.',
+  needPhone: 'Bạn đăng nhập bằng Zalo để nhận lượt nhé.',
   openFirst: 'Bấm mở link trước, rồi quay lại nhận lượt.',
   tooFast: 'Chờ vài giây sau khi mở link rồi bấm nhận.',
   done: 'Bạn đã nhận lượt của nhiệm vụ này rồi.',
@@ -112,9 +112,9 @@ export class EventQuestsService {
       where: { id: userId },
       select: { phone: true, phoneVerifiedAt: true, zaloId: true, isBlocked: true },
     });
-    // Zalo trước SĐT: màn nhận ra NEED_ZALO và hiện nút nối, còn lỗi thiếu SĐT chỉ là câu chữ.
+    // Zalo trước SĐT: màn nhận ra NEED_ZALO và hiện nút nối, còn lỗi tài khoản chưa đủ điều kiện chỉ là câu chữ.
     if (user && !user.isBlocked) assertZaloAccount(parseEventConfig(event.configJson).requireZalo, user.zaloId);
-    if (!user || user.isBlocked || !user.phone || !isRealUser(user)) throw new BadRequestException(QM.needPhone);
+    if (!user || user.isBlocked || !isRealUser(user)) throw new BadRequestException(QM.needPhone);
     return { zaloId: user.zaloId };
   }
 

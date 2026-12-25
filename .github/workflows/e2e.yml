@@ -1,9 +1,13 @@
 name: Playwright E2E Tests
+
+# ci.yml gọi và chọn phần nào chạy; danh sách phần ở scripts/ci/ke-hoach-kiem-thu.mjs.
 on:
-  push:
-    branches: [ main, master ]
-  pull_request:
-    branches: [ main, master ]
+  workflow_call:
+    inputs:
+      matrix:
+        description: Mảng JSON các phần { name, split, zones, args }
+        type: string
+        required: true
 
 # Least-privilege GITHUB_TOKEN: chỉ checkout + upload-artifact (không cần quyền ghi repo/PR).
 permissions:
@@ -17,22 +21,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { name: 'web 1/6', split: web, args: '--shard=1/6' }
-          - { name: 'web 2/6', split: web, args: '--shard=2/6' }
-          - { name: 'web 3/6', split: web, args: '--shard=3/6' }
-          - { name: 'web 4/6', split: web, args: '--shard=4/6' }
-          - { name: 'web 5/6', split: web, args: '--shard=5/6' }
-          - { name: 'web 6/6', split: web, args: '--shard=6/6' }
-          - { name: 'mini 1/6', split: mini, args: '--shard=1/6' }
-          - { name: 'mini 2/6', split: mini, args: '--shard=2/6' }
-          - { name: 'mini 3/6', split: mini, args: '--shard=3/6' }
-          - { name: 'mini 4/6', split: mini, args: '--shard=4/6' }
-          - { name: 'mini 5/6', split: mini, args: '--shard=5/6' }
-          - { name: 'mini 6/6', split: mini, args: '--shard=6/6' }
-          - { name: 'db', split: db, args: '' }
-          # Khu Thực phẩm + Hoa BẬT, trên runner và DB riêng: các việc trên vẫn kiểm lúc khu tắt.
-          - { name: 'khu hoa', split: web, zones: '1', args: 'tests/guest-flower-checkout.web.spec.ts' }
+        include: ${{ fromJSON(inputs.matrix) }}
 
     steps:
     - uses: actions/checkout@v4

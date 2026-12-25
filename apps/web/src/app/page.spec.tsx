@@ -34,6 +34,7 @@ const CATEGORIES = [
 let failing: string[] = [];
 let bestSellers = BEST_SELLERS;
 let combos: unknown[] = [];
+let brandRows: unknown[] = [];
 const render = async () =>
   renderToStaticMarkup(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{await HomePage()}</QueryClientProvider>,
@@ -43,10 +44,12 @@ beforeEach(() => {
   failing = [];
   bestSellers = BEST_SELLERS;
   combos = [];
+  brandRows = [{ brand: 'Tubu', count: 3 }];
   mocks.get.mockReset().mockImplementation(async (path: string, opts?: { query?: Record<string, unknown> }) => {
     if (failing.includes(path)) throw new Error('API sập');
     if (path === '/products') {
       if (opts?.query?.sort === 'best_seller_30d') return pageOf(bestSellers);
+      if (opts?.query?.brand) return pageOf([{ ...card(`${String(opts.query.brand)}-1`, `Món của ${String(opts.query.brand)}`), thumbnail: 'https://img.test/a.webp' }]);
       if (opts?.query?.sort === 'newest') return pageOf([card('nw', 'Hàng mới nhất')]);
       return pageOf([card('f1', 'Dầu gội bồ kết')]);
     }
@@ -55,7 +58,8 @@ beforeEach(() => {
     if (path === '/flash-sales/upcoming') return [];
     if (path === '/campaigns') return [];
     if (path === '/categories') return CATEGORIES;
-    if (path === '/brands') return [{ brand: 'Tubu', count: 3 }];
+    if (path === '/event-wheel/active') return { slug: null };
+    if (path === '/brands') return brandRows;
     if (path === '/config/public') return { freeshipThreshold: 350000, subscribeDiscountPct: 0.17, affiliateWalletMultiplier: 1, cashbackHoldDays: 30 };
     throw new Error(`đường dẫn lạ ${path}`);
   });
@@ -87,6 +91,17 @@ describe('HomePage — server render phần công khai', () => {
     expect(out).toContain('Dầu gội');
     expect(out).not.toContain('Danh mục trống');
     expect(out).not.toContain(homeCopy.journey.title);
+  });
+
+  it('thương hiệu có trang công khai: dải đầu có món ngay trong HTML đầu, dải sau là khung giữ chỗ và không gửi kèm dữ liệu món', async () => {
+    brandRows = [{ brand: 'Sokfarm', count: 21, slug: 'sokfarm' }, { brand: 'Fuwa3e', count: 52, slug: 'fuwa3e' }];
+    const out = await render();
+    expect(out).toContain('Món của Fuwa3e');
+    expect(out).toContain('href="/brand/fuwa3e"');
+    expect(out).not.toContain('Món của Sokfarm');
+    expect(out).not.toContain('Sữa rửa mặt bán chạy');
+    expect(out.indexOf('data-home-block="categories"')).toBeGreaterThan(-1);
+    expect(out.indexOf('data-home-block="categories"')).toBeLessThan(out.indexOf('Món của Fuwa3e'));
   });
 
   it('kệ Bán chạy nhất có hạng #1..#3 ngay trong HTML đầu (công cụ tìm kiếm thấy thứ hạng)', async () => {
@@ -130,11 +145,13 @@ describe('HomePage — server render phần công khai', () => {
     expect(out).not.toContain('Dành cho bạn');
   });
 
-  it('khách vãng lai (chưa có cờ phiên): HTML đầu đã có khối Quà khách mới với số lấy từ cấu hình công khai, để Danh mục không nhảy sau hydrate', async () => {
+  it('khách vãng lai (chưa có cờ phiên): HTML đầu đã có khối Quà khách mới với số lấy từ cấu hình công khai, ngay dưới Danh mục và trên kệ đầu, để kệ không nhảy sau hydrate', async () => {
     const out = await render();
     expect(out).toContain('Quà khách mới');
     expect(out).toContain('Miễn phí giao hàng cho đơn từ 350.000đ');
-    expect(out.indexOf('Quà khách mới')).toBeLessThan(out.indexOf('Danh mục'));
+    const at = ['categories', 'welcome', 'bestSellers'].map((id) => out.indexOf(`data-home-block="${id}"`));
+    expect(at[0]).toBeGreaterThan(-1);
+    expect(at).toEqual([...at].sort((a, b) => a - b));
   });
 
   it('dải ngữ cảnh của khách vãng lai cao đúng 64px ngay trong HTML đầu (vỏ khối và hàng quà), tên khối giữ "welcome"; không có khối Giờ vàng/banner/combo riêng khi không có gì để vẽ', async () => {
