@@ -6,6 +6,7 @@ import { bankQrFor } from './support/bank-fixture';
 import { captureVietQrImage, SHORT_BANK } from './support/pre-submit';
 import { assertProductOnCi, singleVariationProduct } from './support/pdp-product';
 import { findingsAt } from './support/a11y-probe';
+import { waitUntilStill } from './support/touch-probe';
 
 /**
  * R69: soát a11y + tràn ngang /thanh-toan ở 320, 360 và 1280px cho các biến thể R67 chưa đo: khách vãng lai, giỏ có hoa, chuyển khoản (chọn phương thức và trang QR),
@@ -130,6 +131,9 @@ for (const width of WIDTHS) {
       await page.setViewportSize({ width, height: heightOf(width) });
       await page.goto('/thanh-toan');
       await expect(page.getByTestId('guest-checkout')).toBeVisible({ timeout: 20_000 });
+      // Báo giá về thì thanh Đặt hàng cao thêm một dòng, còn phần chừa đáy trang theo kịp ở khung hình sau: đo giữa hai lúc đó là đo một khung hình khách không chạm kịp.
+      await expect(page.getByTestId('sticky-bar')).toContainText('Gồm phí giao');
+      await waitUntilStill(page.getByTestId('order-consent').locator('visible=true').first());
       expect(await measure(page, `tt-${width}-khach-vang-lai`, width)).toEqual([]);
     });
   });
