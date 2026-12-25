@@ -60,7 +60,6 @@ const DYNAMIC_ALLOWED: ReadonlySet<string> = new Set([
   'apps/miniapp/src/components/offers/offers-check-in-strip.tsx: checkInView(status',
   'apps/miniapp/src/components/orders/order-timeline-tracker.tsx: spoken',
   'apps/miniapp/src/components/review-feedback.tsx: helpfulErrorKey(statusOf(err',
-  'apps/web/src/app/san-pham/[slug]/review-feedback.tsx: helpfulErrorKey(err instanceof ApiError ? err.status : undefined',
   'apps/web/src/components/game/arcade-game-overlay.tsx: reasonKey',
   'apps/web/src/components/game/missions-card.tsx: dailyClaimErrorCopy(kind',
   'apps/web/src/components/offers/offers-check-in-strip.tsx: checkInView(status',

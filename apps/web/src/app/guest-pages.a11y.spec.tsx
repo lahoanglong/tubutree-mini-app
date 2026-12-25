@@ -105,7 +105,7 @@ import LoginPage from './dang-nhap/page';
 import CallbackPage from './dang-nhap/callback/page';
 import ProductPage from './san-pham/[slug]/page';
 import StorefrontPage from './s/[slug]/page';
-import NotFound from './not-found';
+import { NotFoundView as NotFound } from './not-found-view';
 import ErrorPage from './error';
 
 import { loadCheckoutPanels } from '@/components/checkout/checkout-panels-load';

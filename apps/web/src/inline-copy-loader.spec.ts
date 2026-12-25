@@ -79,8 +79,21 @@ describe('trang chi tiết: bộ kịch bản câu chuyện chỉ tải ở món
   });
 });
 
+describe('khối chưa cần lúc mở trang không chen đường truyền của nút mua', () => {
+  // `next/dynamic` phát sẵn thẻ tải trước cho chunk của nó trong HTML, nên chunk về cùng lúc với mã của nút; `React.lazy` chỉ tải khi React vẽ tới.
+  it.each(['app/san-pham/[slug]/product-reviews-lazy.tsx', 'app/san-pham/[slug]/pdp-story-lazy.tsx', 'app/san-pham/[slug]/pdp-story-band.tsx'])('%s không dùng next/dynamic', (file) => {
+    expect(readFileSync(join(SRC, file), 'utf8')).not.toContain("from 'next/dynamic'");
+  });
+
+  it('nội dung hai trang 404 không nằm trong JS mở trang', () => {
+    for (const entry of ['app/not-found.tsx', 'app/san-pham/[slug]/not-found.tsx']) {
+      expect(staticFiles(entry).filter((f) => /empty-state|suggested-rail|site-search/.test(f)).map((f) => relative(SRC, f))).toEqual([]);
+    }
+  });
+});
+
 describe('khung trang chung và các trang mua hàng không kéo cả bảng SHOP_COPY', () => {
-  it.each(['app/layout-shell.tsx', 'components/home/home-view-client.tsx', 'components/catalog/browse-view.tsx', 'components/add-to-cart.tsx', 'app/san-pham/[slug]/pdp-extras.tsx', 'app/gio-hang/cart-page.tsx', 'app/thanh-toan/page.tsx'])(
+  it.each(['app/layout-shell.tsx', 'components/home/home-view-client.tsx', 'components/catalog/browse-view.tsx', 'components/add-to-cart.tsx', 'app/san-pham/[slug]/pdp-extras.tsx', 'app/san-pham/[slug]/product-reviews.tsx', 'app/gio-hang/cart-page.tsx', 'app/thanh-toan/page.tsx'])(
     '%s: mọi lời gọi fillCopy đều thay được',
     (entry) => {
       const files = staticFiles(entry).filter((f) => !/shop-copy(-boot)?\.ts$/.test(f));
