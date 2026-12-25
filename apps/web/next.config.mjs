@@ -124,7 +124,7 @@ const nextConfig = {
   cacheHandler: path.join(dirname, 'isr-cache-handler.mjs'),
   // Mặc định một năm, Next ghi thành `stale-while-revalidate=31535940` trên mọi trang dựng sẵn và RSC của chúng. Trình duyệt hiểu là được dùng ngay bản
   // trong máy rồi mới hỏi lại, nên lần mở đầu sau khi lên bản khách nhận RSC (Safari: cả HTML) trỏ tới chunk đã mất. 0 bỏ chỉ thị đó: trình duyệt hỏi
-  // lại bằng ETag (304 khi trang chưa đổi). Next chỉ dùng số này để viết header, cache ISR phía máy chủ vẫn theo `revalidate` của từng trang.
+  // máy chủ trước khi dùng (HTML chưa đổi thì 304, RSC không có ETag nên tải lại đủ). Next chỉ dùng số này để viết header, cache ISR phía máy chủ vẫn theo `revalidate` của từng trang.
   expireTime: 0,
   // SDK Node vá module lúc chạy: để Node tự require thay vì gói vào bundle server.
   serverExternalPackages: ['@sentry/node'],
