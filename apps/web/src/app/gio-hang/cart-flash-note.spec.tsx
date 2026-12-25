@@ -221,6 +221,12 @@ describe('giỏ khách đã đăng nhập', () => {
     expect(region.textContent).toBe('');
   });
 
+  it('giỏ mở ra đã vượt suất sẵn: có câu của máy chủ, không giữ chỗ trống cho nhãn chưa từng hiện', async () => {
+    const c = await open(cartOf(line({ quantity: 3, total: 450_000, flashLimitNotice: 'Câu của máy chủ.' })));
+    expect(note(c).textContent).toBe('Câu của máy chủ.');
+    expect(c.querySelector('[data-testid="cart-flash-gap"]')).toBeNull();
+  });
+
   it('đợt vừa hết suất: máy chủ trả giá thường không kèm lý do thì dòng nói "không còn suất"', async () => {
     const c = await open(inDeal());
     state.cart = cartOf(line({ quantity: 3, total: 450_000 }));
