@@ -94,7 +94,8 @@ describe('Quà sự kiện: tồn kho so với quà đã trúng (real Postgres)'
     const cup = await gift(0);
     const id = await newEvent([{ ...cup, label: 'Ly' }]);
     await claim(id, cup.variationId, { expiresAt: new Date(Date.now() + 5 * 86_400_000) });
-    const admin = await createUser(prisma, { role: 'ADMIN', zaloId: `zalo_${randCode(10)}`, phone: null });
+    // notifyAdmins báo 20 ADMIN đầu theo id, mà DB dùng chung có thể còn hơn 20 ADMIN của spec khác: id bắt đầu bằng "0" đứng trước mọi cuid.
+    const admin = await createUser(prisma, { id: `0-itgs-${randCode(12)}`, role: 'ADMIN', zaloId: `zalo_${randCode(10)}`, phone: null });
     userIds.push(admin.id);
     const alert = new EventWheelGiftAlertService(prisma, new NotificationsService(prisma, {} as never, { recordBestEffort: jest.fn() } as never));
     const now = new Date();

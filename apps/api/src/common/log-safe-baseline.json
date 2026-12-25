@@ -8,7 +8,6 @@
  "common/prisma-log-safe.ts": 3,
  "config/check-env.ts": 1,
  "jobs/queue-timeout.ts": 1,
- "modules/admin-growth/admin-growth.service.ts": 1,
  "modules/admin/campaign-alert.service.ts": 1,
  "modules/admin/order-staff-note.service.ts": 1,
  "modules/ai-advisor/llm.client.ts": 1,

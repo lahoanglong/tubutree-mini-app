@@ -21,6 +21,7 @@ const FILES = [
   'integrations/pancake/pancake-sync.service.ts',
   'waste-exchange/pickup/waste-expiry.cron.ts',
   'admin/admin.service.ts',
+  'admin-growth/admin-growth.service.ts',
   'checkout/checkout.service.ts',
   'flash-sale/flash-sale.service.ts',
   'integrations/mss/mss-health.service.ts',

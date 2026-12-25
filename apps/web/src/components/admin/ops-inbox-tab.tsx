@@ -1,9 +1,10 @@
 'use client';
 
-import { Fragment, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import { AlertTriangle, ChevronRight, CircleCheck } from 'lucide-react';
+import { GuestReady } from '@/app/admin/doi-soat-kho/guest-waiters';
 import { getOpsHealth, getRetentionDaily, getTodaySummary, type AdminPayoutStatus, type DealerRewardClaimStatus, type GuideInboxKey, type InboxKey, type OpsInbox, type TodaySummary } from '@/lib/admin-client';
 import { formatVnd } from '@/lib/shop-client';
 import { summarizeNs1 } from './ns1-card';
@@ -149,7 +150,7 @@ function HealthNotice({ onOpen }: { onOpen: () => void }) {
 }
 
 /** Trang chủ quản trị "Hôm nay": số bán hàng trong ngày và thẻ điều phối (chỉ ADMIN), rồi các việc đang chờ; hàng đợi rỗng gom một dòng. */
-export function OpsInboxTab({ onOpen: openTab, onOpenStat, onOpenHealth, onOpenQuick, isAdmin = false, callList }: { onOpen: (key: TabInboxKey) => void; onOpenStat?: (stat: TodayStatKey) => void; onOpenHealth?: () => void; onOpenQuick?: (target: QuickEntryTarget) => void; isAdmin?: boolean; callList?: ReactNode }) {
+export function OpsInboxTab({ onOpen: openTab, onOpenStat, onOpenHealth, onOpenQuick, isAdmin = false, callsWaitingGuests = false }: { onOpen: (key: TabInboxKey) => void; onOpenStat?: (stat: TodayStatKey) => void; onOpenHealth?: () => void; onOpenQuick?: (target: QuickEntryTarget) => void; isAdmin?: boolean; callsWaitingGuests?: boolean }) {
   const onOpen = (key: TabInboxKey) => {
     seedPayoutFilter(PAYOUT_FILTER[key] ?? null);
     seedDealerClaimFilter(CLAIM_FILTER[key] ?? null);
@@ -161,7 +162,8 @@ export function OpsInboxTab({ onOpen: openTab, onOpenStat, onOpenHealth, onOpenQ
   const quick = isAdmin && onOpenQuick ? <QuickEntryCard onOpen={onOpenQuick} /> : null;
   // Hộp việc tự làm mới mỗi phút; dựng lại khối này thì mất nút Hoàn tác của dòng vừa báo. Vì vậy nó giữ cùng `key` ở nhánh lỗi lẫn nhánh thường, và
   // đã lỗi một lần thì lượt tải lại ở nguyên nhánh lỗi, không về khung chờ (chưa có dữ liệu thì `isLoading` bật lại ở mỗi lượt).
-  const calls = callList ? <Fragment key="call-list">{callList}</Fragment> : null;
+  // Chỉ bật cho CSKH: họ không vào được Kế hoạch nhập hàng, nơi ADMIN và KHO thấy khối này.
+  const calls = callsWaitingGuests ? <GuestReady key="call-list" /> : null;
   if (q.isLoading && q.errorUpdateCount === 0) return <InboxSkeleton isAdmin={isAdmin} quick={quick} />;
   if (q.isError || !q.data) return (
     <div className="space-y-4">

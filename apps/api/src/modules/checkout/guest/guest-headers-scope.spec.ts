@@ -7,9 +7,12 @@ import { join, relative, sep } from 'node:path';
  */
 const SRC = join(__dirname, '..', '..', '..');
 const ALLOWED_DIR = ['modules', 'checkout', 'guest'].join(sep) + sep;
-/** Ngoại lệ theo từng tệp và từng header. "Báo khi có hàng" chỉ băm mã thiết bị làm khoá đếm hạn mức ngày: không đọc đơn, không cấp phiên. */
+/** Ngoại lệ theo từng tệp và từng header. "Báo khi có hàng" và "Gửi giỏ này" chỉ băm mã thiết bị làm khoá đếm hạn mức ngày: không đọc đơn, không cấp phiên. */
 const ALLOWED_FILES: Record<string, readonly string[]> = {
-  'x-guest-device': [['modules', 'restock-alerts', 'restock-guest.controller.ts'].join(sep)],
+  'x-guest-device': [
+    ['modules', 'cart-share', 'cart-share.controller.ts'].join(sep),
+    ['modules', 'restock-alerts', 'restock-guest.controller.ts'].join(sep),
+  ],
 };
 
 function sourceFiles(dir: string): string[] {

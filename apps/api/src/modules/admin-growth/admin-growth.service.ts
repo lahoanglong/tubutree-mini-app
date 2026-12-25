@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import type { AdminGrowthOverviewDTO, GrowthDailyPoint, GrowthGameRow, GrowthWindowDays, GuestOrderStatsDTO, RemarketingAttributionDTO } from '@tubutree/shared-types';
 import { guestOrderBlockStats } from '../checkout/guest/guest-order-block-stats';
 import { PrismaService } from '../../prisma/prisma.service';
+import { safeErrorText } from '../../common/prisma-log-safe';
 import { vnDateKey } from '../../common/vn-time';
 import { PurchaseFunnelService } from '../analytics/purchase-funnel.service';
 import { MATCHER_GAME } from '../game/mini/matcher/matcher.rules';
@@ -101,7 +102,7 @@ export class AdminGrowthService {
     try {
       return await guestOrderBlockStats(this.prisma, since, now);
     } catch (err) {
-      this.logger.error(`Không đếm được đơn khách không đăng nhập: ${err instanceof Error ? err.message : String(err)}`);
+      this.logger.error(`Không đếm được đơn khách không đăng nhập: ${safeErrorText(err)}`);
       return null;
     }
   }
@@ -111,7 +112,7 @@ export class AdminGrowthService {
     try {
       return await remarketingAttribution(this.prisma, this.config, since, now);
     } catch (err) {
-      this.logger.error(`Không tính được bảng Tin nào ra đơn: ${err instanceof Error ? err.message : String(err)}`);
+      this.logger.error(`Không tính được bảng Tin nào ra đơn: ${safeErrorText(err)}`);
       return null;
     }
   }

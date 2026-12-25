@@ -5,6 +5,7 @@ import { DEFAULT_BANNED_KEYWORDS } from '../feed/content-filter';
 
 const SRC_ROOT = join(__dirname, '../..');
 const SEED_PATH = join(__dirname, '../../../prisma/seed.ts');
+const SHARED_TYPES_ROOT = join(__dirname, '../../../../../packages/shared-types/src');
 
 function walk(dir: string, out: string[] = []): string[] {
   for (const name of readdirSync(dir)) {
@@ -35,8 +36,14 @@ function runtimeSource(): string {
     .join('\n');
 }
 
+/** Khoá khai thành hằng ở shared-types (`export const X = 'khoá'`) thì mã chạy đọc nó qua tên hằng. */
+const SHARED_KEY_CONSTANTS = walk(SHARED_TYPES_ROOT).flatMap((p) =>
+  [...readFileSync(p, 'utf-8').matchAll(/export const (\w+) = '([^']+)'/g)].map((m) => ({ name: m[1]!, key: m[2]! })),
+);
+
 function isReferenced(source: string, key: string): boolean {
-  return ['\'', '"', '`'].some((q) => source.includes(`${q}${key}${q}`));
+  if (['\'', '"', '`'].some((q) => source.includes(`${q}${key}${q}`))) return true;
+  return SHARED_KEY_CONSTANTS.some((c) => c.key === key && new RegExp(`\\.get(?:<[^>]*>)?\\(\\s*${c.name}\\b`).test(source));
 }
 
 /** Đọc mảng SYSTEM_CONFIGS trong prisma/seed.ts (import seed.ts sẽ chạy main() → cần DB). */

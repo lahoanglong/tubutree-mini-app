@@ -820,13 +820,12 @@ describe('HomeView — đầu trang theo ý chủ: Giá sốc, vòng quay, bán 
     qc.setDefaultOptions({ queries: { retry: 1, retryDelay: 30 } });
     mounted = render(<QueryClientProvider client={qc}><HomeView initial={{ flash: [], campaigns: [], brandRails }} /></QueryClientProvider>);
     const c = mounted.container;
-    await vi.waitFor(async () => {
-      await flush(5);
-      expect(railSlugs(c)).toContain('g1');
-      expect(gridSlugs(c)).toHaveLength(SUGGEST_HOME_CAP);
-    });
+    // Đếm lượt chứ không đếm giờ: `vi.waitFor` hết hạn giữa một `act()` trên máy chậm thì bỏ dở nó và làm hỏng mọi ca sau trong tệp.
+    for (let i = 0; i < 100 && !(railSlugs(c).includes('g1') && gridSlugs(c).length === SUGGEST_HOME_CAP); i++) await flush(5);
+    expect(railSlugs(c)).toContain('g1');
+    expect(gridSlugs(c)).toHaveLength(SUGGEST_HOME_CAP);
     expect(gridSlugs(c)).not.toContain('g1');
-  });
+  }, 20_000);
 
   it('món đang Giá sốc hết suất rồi quay về dải thương hiệu cũng không có sẵn ở lưới Gợi ý', async () => {
     const g1Sale = [{ ...flash[0]!, productSlug: 'g1' }, ...flash.slice(1)];
