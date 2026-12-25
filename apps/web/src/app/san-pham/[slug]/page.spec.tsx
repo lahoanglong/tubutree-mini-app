@@ -1,7 +1,12 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { click, flush, render, type Rendered } from '@/test-utils/dom';
 import { headingProblems, smallTouchTargets, unnamedControls } from '@/test-utils/a11y';
+
+// Dải câu chuyện nằm ở hai lớp chunk nạp lười (HTML máy chủ vẫn dựng đủ): nạp sẵn, kẻo máy bận thì `mount` xong trước khi chunk về.
+beforeAll(async () => {
+  await Promise.all([import('./pdp-story-band'), import('@/components/mini/product-story-showcase'), import('@/components/mini/story-scenes-v2')]);
+});
 
 // BUYERWEB-17: trang chi tiết chỉ hiện đúng một ảnh. BUYERWEB-16: thiếu JSON-LD Product, canonical, og:image đủ.
 
