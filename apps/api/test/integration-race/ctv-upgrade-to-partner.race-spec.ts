@@ -100,7 +100,8 @@ describe('CTV được duyệt làm đối tác giữ gian hàng CTV (real Postg
     storefrontSvc = moduleRef.get(StorefrontService);
     returns = moduleRef.get(OrderReturnsService);
     const none = {} as never;
-    admin = new AdminService(prisma, none, none, none, { notify: jest.fn().mockResolvedValue(undefined), notifySafe: jest.fn().mockResolvedValue(true) } as never, none, none, none, none, none);
+    const config = { get: async (_key: string, fallback: unknown) => fallback } as never;
+    admin = new AdminService(prisma, config, none, none, { notify: jest.fn().mockResolvedValue(undefined), notifySafe: jest.fn().mockResolvedValue(true) } as never, none, none, none, none, none);
     await setConfig(prisma, 'merchant.settlement_hold_days', 7);
     await setConfig(prisma, 'merchant.consignment_settle_from', '2000-01-01T00:00:00Z');
   });

@@ -1570,7 +1570,11 @@ export class AdminService {
     );
     // Hạn chuyển khoản ghi cho khách (đúng mốc cron tự huỷ) và lần huỷ mới nhất (lý do + lúc nhả kho) cho màn vận hành.
     const [deadlines, cancellations, staffNotes, stuckDays] = await Promise.all([
-      pendingPaymentDeadlines(items, this.config),
+      // Đọc cấu hình lỗi: danh sách vẫn hiện, chỉ để trống hạn (không đoán hạn theo mặc định, có thể lệch mốc cron tự huỷ).
+      pendingPaymentDeadlines(items, this.config).catch((e: unknown) => {
+        this.logger.warn(`Danh sách đơn: chưa đọc được hạn chuyển khoản: ${safeErrorText(e)}`);
+        return new Map<string, string | null>();
+      }),
       latestCancellations(
         this.prisma,
         items.filter((o) => o.status === 'CANCELLED').map((o) => o.id),

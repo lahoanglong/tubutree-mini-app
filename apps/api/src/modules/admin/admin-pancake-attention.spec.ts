@@ -8,7 +8,8 @@ const noOpenCod = { findFirst: jest.fn().mockResolvedValue(null) };
 
 function mkAdmin(prisma: Record<string, unknown>) {
   const none = {} as never;
-  return new AdminService(prisma as unknown as PrismaService, none, none, none, none, none, none, none, none, none);
+  const config = { get: async (_key: string, fallback: unknown) => fallback } as never;
+  return new AdminService(prisma as unknown as PrismaService, config, none, none, none, none, none, none, none, none);
 }
 
 describe('Hàng đợi "Cần xử lý Pancake" (admin)', () => {

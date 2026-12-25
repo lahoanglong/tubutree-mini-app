@@ -21,7 +21,7 @@ const REQUEST = { taxCode: '0312345678', companyName: 'Cty ABC', address: '1 Lê
 function mkAdmin(prisma: unknown, notify = jest.fn().mockResolvedValue('SENT')) {
   const svc = new AdminService(
     prisma as PrismaService,
-    {} as never,
+    { get: async (_key: string, fallback: unknown) => fallback } as never,
     {} as never,
     {} as never,
     { notify: jest.fn(), notifyWithRetry: notify } as never,

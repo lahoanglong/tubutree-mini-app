@@ -20,8 +20,14 @@ export const STUCK_ORDER_WHERE = { status: { in: [...STUCK_STATUSES] } } satisfi
 /** Trần tập id tra trước (cũ nhất trước); Postgres nhận tối đa 32767 tham số mỗi câu. */
 export const STUCK_ORDER_ID_CAP = 20_000;
 
+/** Thiếu, sai kiểu, ngoài biên hay đọc lỗi đều về mặc định: một mốc để nhắc việc không được làm hỏng cả danh sách đơn. */
 export async function readStuckOrderDays(config: Pick<SystemConfigService, 'get'>): Promise<number> {
-  const v = await config.get<unknown>(STUCK_ORDER_DAYS_KEY, DEFAULT_STUCK_ORDER_DAYS);
+  let v: unknown;
+  try {
+    v = await config.get<unknown>(STUCK_ORDER_DAYS_KEY, DEFAULT_STUCK_ORDER_DAYS);
+  } catch {
+    return DEFAULT_STUCK_ORDER_DAYS;
+  }
   return typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= MAX_STUCK_ORDER_DAYS ? v : DEFAULT_STUCK_ORDER_DAYS;
 }
 

@@ -26,7 +26,7 @@ describe('AdminService.issueOrderInvoice (real Postgres)', () => {
     notifications = new NotificationsService(prisma, {} as never, { recordBestEffort: jest.fn() } as never);
     admin = new AdminService(
       prisma,
-      {} as never,
+      { get: async (_key: string, fallback: unknown) => fallback } as never,
       {} as never,
       {} as never,
       notifications,

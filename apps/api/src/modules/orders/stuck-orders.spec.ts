@@ -9,6 +9,10 @@ describe('readStuckOrderDays', () => {
     await expect(readStuckOrderDays(cfg(5))).resolves.toBe(5);
     for (const bad of [undefined, null, 'x', 0, -1, 2.5, 61, Number.NaN]) await expect(readStuckOrderDays(cfg(bad))).resolves.toBe(3);
   });
+
+  it('đọc cấu hình lỗi thì dùng mặc định, không ném lỗi ra danh sách đơn', async () => {
+    await expect(readStuckOrderDays({ get: jest.fn().mockRejectedValue(new Error('db')) } as never)).resolves.toBe(3);
+  });
 });
 
 describe('stuckDaysByOrder', () => {

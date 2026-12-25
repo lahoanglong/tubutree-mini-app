@@ -22,7 +22,7 @@ function mkAdmin(
 ) {
   return new AdminService(
     prisma as unknown as PrismaService,
-    (deps.config ?? {}) as SystemConfigService,
+    (deps.config ?? { get: async (_key: string, fallback: unknown) => fallback }) as SystemConfigService,
     {} as LoyaltyService,
     {} as AffiliateService,
     {} as NotificationsService,
