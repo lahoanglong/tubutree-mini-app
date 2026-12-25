@@ -31,32 +31,49 @@ export function dailyQuestions(
   return shuffled(pool, seededRandom(seed)).slice(0, n);
 }
 
-export function publicQuestion(q: EcoQuizQuestion): PublicQuizQuestion {
-  return { id: q.id, question: q.question, options: [...q.options] };
+function questionOf(id: string): EcoQuizQuestion {
+  const q = byId.get(id);
+  if (!q) throw new Error(`Câu hỏi ${id} không còn trong ngân hàng`);
+  return q;
 }
 
-/** Câu hỏi gửi cho khách, không kèm đáp án. */
-export function publicQuestions(ids: readonly string[]): PublicQuizQuestion[] {
+/** Thứ tự đáp án khách thấy: phần tử thứ i là vị trí trong ngân hàng của ô thứ i. Sinh lại được từ seed nên không phải lưu. */
+function optionOrder(q: EcoQuizQuestion, seed: string): number[] {
+  return shuffled(q.options.map((_, i) => i), seededRandom(`options:${seed}:${q.id}`));
+}
+
+/**
+ * Id câu gửi cho khách mang dấu "đáp án đã xáo". Trang tải trước khi có xáo gửi lại id trần nên máy chủ báo tải lại thay vì chấm nhầm ô.
+ */
+export const shownQuestionId = (id: string): string => `${id}~x`;
+
+/** Câu hỏi gửi cho khách: đáp án đã xáo theo `seed`, không kèm đáp án đúng. */
+export function publicQuestions(ids: readonly string[], seed: string): PublicQuizQuestion[] {
   return ids.map((id) => {
-    const q = byId.get(id);
-    if (!q) throw new Error(`Câu hỏi ${id} không còn trong ngân hàng`);
-    return publicQuestion(q);
+    const q = questionOf(id);
+    return { id: shownQuestionId(id), question: q.question, options: optionOrder(q, seed).map((k) => q.options[k]!) };
   });
 }
 
-/** Chấm ở máy chủ. Câu bỏ trống hay chỉ số lạ tính là sai; `answers` dài hơn số câu thì phần thừa bị bỏ. */
+/** Đổi ô khách chọn (thứ tự đã xáo) về vị trí trong ngân hàng; bỏ trống hay chỉ số lạ thành -1. Bài lưu theo vị trí ngân hàng. */
+export function bankAnswers(ids: readonly string[], shownAnswers: readonly (number | null)[], seed: string): number[] {
+  return ids.map((id, i) => optionOrder(questionOf(id), seed)[shownAnswers[i] ?? -1] ?? -1);
+}
+
+/** Chấm ở máy chủ. `answers` theo vị trí trong ngân hàng (xem `bankAnswers`), -1 là sai; phần xem lại theo thứ tự khách đã thấy. */
 export function scoreQuiz(
   questionIds: readonly string[],
-  answers: readonly (number | null)[],
+  answers: readonly number[],
+  seed: string,
 ): { score: number; review: QuizReviewItem[] } {
   let score = 0;
+  const shown = publicQuestions(questionIds, seed);
   const review = questionIds.map((id, i) => {
-    const q = byId.get(id);
-    if (!q) throw new Error(`Câu hỏi ${id} không còn trong ngân hàng`);
-    const raw = answers[i];
-    const picked = Number.isInteger(raw) && (raw as number) >= 0 && (raw as number) < q.options.length ? (raw as number) : null;
-    if (picked === q.correct) score++;
-    return { ...publicQuestion(q), picked, correct: q.correct, explanation: q.explanation };
+    const q = questionOf(id);
+    const order = optionOrder(q, seed);
+    if (answers[i] === q.correct) score++;
+    const picked = order.indexOf(answers[i] ?? -1);
+    return { ...shown[i]!, picked: picked < 0 ? null : picked, correct: order.indexOf(q.correct), explanation: q.explanation };
   });
   return { score, review };
 }
