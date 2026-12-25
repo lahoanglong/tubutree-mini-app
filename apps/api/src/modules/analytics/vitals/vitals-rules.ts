@@ -6,7 +6,7 @@ export const PERF_RUM_ENABLED_KEY = 'perf.rum_enabled';
 export const PERF_RUM_SAMPLE_PCT_KEY = 'perf.rum_sample_pct';
 export const PERF_RUM_SAMPLE_PCT_DEFAULT = 100;
 
-/** Một lượt xem trang gửi tối đa 5 số đo web hoặc 3 số đo Mini; lô mang nhiều hơn là gửi lặp hay gửi giả. */
+/** Một lượt xem trang gửi tối đa 6 số đo web hoặc 3 số đo Mini; lô mang nhiều hơn là gửi lặp hay gửi giả. */
 export const MAX_VITALS_PER_BATCH = 8;
 
 /** Giá trị hỏng (không phải số 0–100) thì không đo: thà thiếu số còn hơn đo cả khi admin gõ nhầm. */

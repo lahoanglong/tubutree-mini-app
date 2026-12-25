@@ -26,6 +26,7 @@ export const RELEASE_5_TO_8_FLAGS: readonly string[] = [
   'catalog.viewed_price_notice_enabled',
   'referral.order2_guard_enabled',
   'loyalty.scan_shop_shelf_enabled',
+  'ops.page_freeze_alert_enabled',
   'reviews.guest_order_enabled',
   'reviews.helpful_enabled',
   'reviews.reminder_card_enabled',

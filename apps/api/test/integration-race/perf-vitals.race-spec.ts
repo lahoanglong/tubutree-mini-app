@@ -3,6 +3,7 @@ import { PrismaService } from '../../src/prisma/prisma.service';
 import { SystemConfigService } from '../../src/modules/system-config/system-config.service';
 import { DataRetentionService } from '../../src/modules/data-retention/data-retention.service';
 import { VITALS_MAX_ROUTES, VitalsSummaryService } from '../../src/modules/analytics/vitals/vitals-summary.service';
+import { OpsHealthService } from '../../src/modules/ops/ops-health.service';
 import { randCode, warmPool } from './helpers';
 
 /**
@@ -89,6 +90,49 @@ describe('Số đo tốc độ trên máy khách (real Postgres)', () => {
       const all = rows.find((r) => r.platform === 'web' && r.name === 'LCP' && r.route === '*' && r.viewport === 's');
       // Route bị bỏ khỏi bảng (mẫu 9000 ms duy nhất là "kém") vẫn được tính trong dòng gộp.
       expect(all).toEqual(expect.objectContaining({ samples: 2 * VITALS_MAX_ROUTES + 1, good: VITALS_MAX_ROUTES, needsImprovement: VITALS_MAX_ROUTES, poor: 1 }));
+    } finally {
+      await prisma.analyticsEvent.deleteMany({ where: { eventId: { in: data.map((d) => d.eventId) } } });
+    }
+  });
+
+  it('lượt khoá quá 2 giây theo trang: đúng 2 giây không tính, chỉ BLOCK, tách lượt đã đăng nhập; cảnh báo cần từ 3 lượt trong 24 giờ và bỏ trang quản trị', async () => {
+    const future = new Date(NOW.getTime() + 2000 * DAY);
+    const hours = (h: number) => new Date(future.getTime() - h * 3_600_000);
+    const block = (r: string, value: number, at: Date, auth?: boolean) => {
+      const v = vital('web_vital', 'BLOCK', value, at, 's', r);
+      return auth === undefined ? v : { ...v, props: { ...v.props, auth } };
+    };
+    const [home, shop, admin, adminLike] = [`/w405-${tag}-home`, `/w405-${tag}-shop`, '/admin/w405', '/administrators'];
+    const data = [
+      block(home, 26_800, hours(1), true),
+      block(home, 2_001, hours(2), false),
+      block(home, 3_000, hours(23)),
+      block(home, 2_000, hours(1), true),
+      block(home, 10, hours(1), true),
+      block(shop, 5_000, hours(1), true),
+      block(shop, 5_000, hours(2), true),
+      block(shop, 5_000, hours(25), true),
+      vital('web_vital', 'LCP', 9_000, hours(1), 's', shop),
+      ...[1, 2, 3].map((h) => block(admin, 8_000, hours(h), true)),
+      ...[1, 2, 3, 4].map((h) => block(adminLike, 2_500, hours(h), true)),
+      ...[1, 2, 3].map((h) => block('/merchant', 2_500, hours(h), true)),
+    ];
+    try {
+      await prisma.analyticsEvent.createMany({ data });
+      const { freezes, rows } = await new VitalsSummaryService(prisma).summary(7, future);
+      expect(freezes[0]).toEqual({ route: adminLike, samples: 4, frozen: 4, frozenSignedIn: 4, worstMs: 2_500 });
+      expect(freezes).toHaveLength(5);
+      expect(freezes).toEqual(
+        expect.arrayContaining([
+          { route: home, samples: 5, frozen: 3, frozenSignedIn: 1, worstMs: 26_800 },
+          { route: shop, samples: 3, frozen: 3, frozenSignedIn: 3, worstMs: 5_000 },
+          { route: admin, samples: 3, frozen: 3, frozenSignedIn: 3, worstMs: 8_000 },
+        ]),
+      );
+      expect(rows.find((r) => r.name === 'BLOCK' && r.route === home)).toEqual(expect.objectContaining({ samples: 5, good: 1, poor: 3 }));
+
+      const on = new OpsHealthService(prisma, { get: () => '' } as never, [], { get: async () => true } as never);
+      expect((await on.pageFreezeProblems(future)).map((p) => p.key)).toEqual([`web.freeze:${adminLike}`, `web.freeze:${home}`]);
     } finally {
       await prisma.analyticsEvent.deleteMany({ where: { eventId: { in: data.map((d) => d.eventId) } } });
     }

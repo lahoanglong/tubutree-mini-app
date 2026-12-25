@@ -18,6 +18,7 @@ import { NavProgress } from '@/components/nav-progress';
 import { PdpNavSkeleton } from '@/components/skeletons/pdp-nav-skeleton';
 import { RouteSlot } from '@/components/route-slot';
 import { SkipLink } from '@/components/skip-link';
+import { EarlyWebVitals } from '@/lib/vitals/web-vitals-reporter';
 import { MD_DOWN, useMediaQuery } from '@/lib/use-media-query';
 import { MINI_APP_BAR_ATTR } from '@/lib/mini-app-attr';
 import { usePublicConfig } from '@/lib/use-public-config';
@@ -85,6 +86,7 @@ export function LayoutShell({ vitals, footer, children }: { vitals: ReactNode; f
       <ReferralCapture />
       <EntrySourceCapture />
       <ScreenTracker />
+      <EarlyWebVitals />
       {vitals}
       <ErrorReporter />
       <AppGates />

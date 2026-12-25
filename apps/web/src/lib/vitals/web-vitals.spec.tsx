@@ -3,7 +3,8 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('@/lib/client-api', () => ({ apiFetch: vi.fn() }));
+const session = vi.hoisted(() => ({ on: false }));
+vi.mock('@/lib/client-api', () => ({ apiFetch: vi.fn(), hasSessionMarker: () => session.on }));
 
 import { BEACON_URL } from '@/lib/analytics';
 import { parseRumConfig } from './rum-config';
@@ -31,6 +32,7 @@ let sendBeacon: ReturnType<typeof vi.fn>;
 let fetchMock: ReturnType<typeof vi.fn>;
 
 beforeEach(() => {
+  session.on = false;
   __resetWebVitalsForTest();
   sendBeacon = vi.fn(() => true);
   fetchMock = vi.fn(async () => new Response(null));
@@ -91,7 +93,62 @@ describe('startWebVitals — thứ tự trình nghe như thư viện thật', ()
     hide();
     expect(sendBeacon).toHaveBeenCalledTimes(1);
     const names = beaconPayload(sendBeacon.mock.calls[0]!).events.map((e) => e.props.name).sort();
-    expect(names).toEqual(['CLS', 'FCP', 'INP', 'LCP', 'TTFB']);
+    expect(names).toEqual(['BLOCK', 'CLS', 'FCP', 'INP', 'LCP', 'TTFB']);
+  });
+});
+
+describe('startWebVitals: lần khoá dài nhất và dấu đăng nhập', () => {
+  const watch = (ms: number) => () => ({ longest: () => ms, stop: vi.fn() });
+
+  it('gói có BLOCK và mọi số đo mang auth true/false; không có mã khách nào', async () => {
+    for (const on of [true, false]) {
+      session.on = on;
+      __resetWebVitalsForTest();
+      sendBeacon.mockClear();
+      Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
+      const { lib, emit } = fakeLib();
+      startWebVitals(100, { load: async () => lib, watch: watch(5_321.4) });
+      await flush();
+      emit('FCP', 700);
+      hide();
+      const { events } = beaconPayload(sendBeacon.mock.calls[0]!);
+      expect(events.map((e) => [e.props.name, e.props.auth])).toEqual([['FCP', on], ['BLOCK', on]]);
+      expect(events[1]!.props).toEqual({ name: 'BLOCK', value: 5321, rating: 'poor', route: '/san-pham/:slug', vp: 's', et: 'unknown', auth: on });
+      for (const e of events) expect(Object.keys(e).sort()).toEqual(['eventId', 'eventName', 'occurredAt', 'platform', 'props']);
+    }
+  });
+
+  it('khách thoát khi thư viện đo chưa tải xong: vẫn gửi nếu máy đã khoá quá 2 giây, khoá ngắn thì không gửi và vẫn chờ đo tiếp', async () => {
+    startWebVitals(100, { load: () => new Promise(() => undefined), watch: watch(2_001) });
+    hide();
+    expect(beaconPayload(sendBeacon.mock.calls[0]!).events.map((e) => e.props.name)).toEqual(['BLOCK']);
+
+    __resetWebVitalsForTest();
+    sendBeacon.mockClear();
+    Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
+    const { lib, emit } = fakeLib();
+    startWebVitals(100, { load: async () => lib, watch: watch(2_000) });
+    hide();
+    expect(sendBeacon).not.toHaveBeenCalled();
+    await flush();
+    emit('FCP', 900);
+    hide();
+    expect(sendBeacon).toHaveBeenCalledTimes(1);
+  });
+
+  it('gửi xong thì thôi đo; không được chọn mẫu hay Do Not Track thì không đo', async () => {
+    const stop = vi.fn();
+    const spy = vi.fn(() => ({ longest: () => 3_000, stop }));
+    startWebVitals(100, { load: async () => fakeLib().lib, watch: spy });
+    hide();
+    expect(stop).toHaveBeenCalledTimes(1);
+    spy.mockClear();
+    __resetWebVitalsForTest();
+    startWebVitals(10, { load: async () => fakeLib().lib, rand: () => 0.5, watch: spy });
+    __resetWebVitalsForTest();
+    Object.defineProperty(navigator, 'doNotTrack', { value: '1', configurable: true });
+    startWebVitals(100, { load: async () => fakeLib().lib, watch: spy });
+    expect(spy).not.toHaveBeenCalled();
   });
 });
 
@@ -112,8 +169,8 @@ describe('startWebVitals', () => {
     expect(sendBeacon).toHaveBeenCalledTimes(1);
     expect(sendBeacon.mock.calls[0]![0]).toBe(BEACON_URL);
     const { events } = beaconPayload(sendBeacon.mock.calls[0]!);
-    expect(events).toHaveLength(5);
-    for (const e of events) {
+    expect(events).toHaveLength(6);
+    for (const e of events.filter((x) => x.props.name !== 'BLOCK')) {
       expect(e).toEqual(expect.objectContaining({ eventName: 'web_vital', platform: 'web' }));
       expect(e).not.toHaveProperty('anonymousId');
       expect(e).not.toHaveProperty('sessionId');
@@ -172,8 +229,8 @@ describe('startWebVitals', () => {
 
 describe('vitalEvent / netType / parseRumConfig', () => {
   it('làm tròn ms, CLS 4 số lẻ; navigationType lạ bị bỏ', () => {
-    const e = vitalEvent({ name: 'INP', value: 499.6, navigationType: 'weird' }, { route: '/', vp: 'l', et: '4g' }, 'id', 'at');
-    expect(e.props).toEqual({ name: 'INP', value: 500, rating: 'needs-improvement', route: '/', vp: 'l', et: '4g' });
+    const e = vitalEvent({ name: 'INP', value: 499.6, navigationType: 'weird' }, { route: '/', vp: 'l', et: '4g', auth: false }, 'id', 'at');
+    expect(e.props).toEqual({ name: 'INP', value: 500, rating: 'needs-improvement', route: '/', vp: 'l', et: '4g', auth: false });
   });
 
   it('loại mạng ngoài danh sách là unknown', () => {

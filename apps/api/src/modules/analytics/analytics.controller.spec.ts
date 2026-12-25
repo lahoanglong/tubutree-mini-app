@@ -478,6 +478,30 @@ describe('số đo tốc độ (web_vital, mini_vital)', () => {
     expect((recordManyBestEffort.mock.calls[0]![0] as Array<{ props: { name: string } }>).map((r) => r.props.name)).toEqual(['CLS']);
   });
 
+  it('nhận BLOCK và dấu auth có/không; auth không phải có/không (mã khách, chuỗi) thì bỏ; bản web cũ không gửi auth vẫn được nhận', async () => {
+    const { ctrl, recordManyBestEffort } = setup(true);
+    const block = (i: number, props: Record<string, unknown>) => vital(i, { props: { name: 'BLOCK', value: 26_800, route: '/', vp: 's', ...props } });
+    const payload = JSON.stringify({
+      events: [block(1, { auth: true }), block(2, { auth: 'user-1' }), block(3, { userId: 'user-1' }), block(4, { value: 120_001 }), block(5, {}), vital(6, { props: { name: 'LCP', value: 900, route: '/', vp: 's', auth: false } })],
+    });
+    await ctrl.ingestWebBeacon({ payload });
+    const rows = recordManyBestEffort.mock.calls[0]![0] as Array<{ userId: unknown; sessionId: unknown; anonymousId: unknown; props: Record<string, unknown> }>;
+    expect(rows.map((r) => r.props)).toEqual([
+      { name: 'BLOCK', value: 26_800, route: '/', vp: 's', auth: true },
+      { name: 'BLOCK', value: 26_800, route: '/', vp: 's' },
+      { name: 'LCP', value: 900, route: '/', vp: 's', auth: false },
+    ]);
+    for (const r of rows) expect([r.userId, r.sessionId, r.anonymousId]).toEqual([null, null, null]);
+  });
+
+  it('BLOCK của máy quét và của bài kiểm tra sau deploy (trình duyệt không màn hình) không được ghi', async () => {
+    const { ctrl, recordManyBestEffort } = setup(true);
+    const payload = JSON.stringify({ events: [vital(1, { props: { name: 'BLOCK', value: 9_000, route: '/', vp: 's' } })] });
+    const smoke = 'Mozilla/5.0 (X11; Linux x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/140.0.0.0 Safari/537.36';
+    for (const ua of [smoke, 'Mozilla/5.0 (compatible; Baiduspider/2.0)']) await ctrl.ingestWebBeacon({ payload }, ua);
+    expect(recordManyBestEffort).not.toHaveBeenCalled();
+  });
+
   it('Mini App gửi mini_vital qua /events: dòng ghi không mang userId, mã phiên hay nguồn vào', async () => {
     const { ctrl, recordManyBestEffort } = setup(true);
     await ctrl.ingest({ sub: 'u1', role: 'CUSTOMER' } as JwtPayload, {
