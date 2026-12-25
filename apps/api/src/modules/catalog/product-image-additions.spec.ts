@@ -3,7 +3,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import sharp from 'sharp';
-import { ADDITION_HOSTS, parseAdditionPlan, runAdditions, type AdditionPlan } from './product-image-additions';
+import { ADDITION_HOSTS, imagesKey, parseAdditionPlan, runAdditions, type AdditionPlan } from './product-image-additions';
 import { openBackup, restoreFromBackup, type ImportStore } from './product-images-import.core';
 import { PRODUCT_IMAGES_LIMIT, type WpHttp } from './wp-image-sync.core';
 
@@ -47,7 +47,7 @@ beforeEach(async () => {
   backups = mkdtempSync(join(tmpdir(), 'tubu-add-bk-'));
   [a, b] = [await png(10), await png(200)];
   http = jest.fn<ReturnType<WpHttp>, Parameters<WpHttp>>(async (url) => ({ status: 200, contentType: 'image/png', body: url.toString() === URL_A ? a : b }));
-  plan = { version: 1, items: [{ slug: 'mon-1', sku: 'sku-p1', name: 'Món 1', before: 1, images: [{ url: URL_A, sha256: sha(a) }, { url: URL_B, sha256: sha(b) }] }] };
+  plan = { version: 1, items: [{ slug: 'mon-1', sku: 'sku-p1', name: 'Món 1', before: 1, beforeKey: imagesKey([OLD]), images: [{ url: URL_A, sha256: sha(a) }, { url: URL_B, sha256: sha(b) }] }] };
 });
 afterEach(() => {
   for (const d of [dir, backups]) rmSync(d, { recursive: true, force: true });
@@ -82,6 +82,11 @@ describe('parseAdditionPlan', () => {
     expect(bad((p) => { p.version = 2; })).toThrow(/phiên bản/);
     expect(bad((p) => { p.items[0]!.before = -1; })).toThrow(/before/);
     expect(bad((p) => { p.items[0]!.before = PRODUCT_IMAGES_LIMIT; })).toThrow(/tối đa/);
+    expect(bad((p) => { delete p.items[0]!.beforeKey; })).toThrow(/beforeKey/);
+  });
+
+  it('máy chủ ảnh Pancake dùng chung nhiều tiệm: không nhận ảnh lạ', () => {
+    expect(bad((p) => { p.items[0]!.images = [{ url: 'https://content.pancake.vn/2-25/2025/5/30/tiemkhac.jpg', sha256: 'a'.repeat(64) }]; })).toThrow(/nguồn/);
   });
 
   it('CDN Shopee: chỉ nhận đúng ảnh của mình đã liệt kê, không nhận ảnh khác cùng máy chủ', () => {
@@ -112,9 +117,24 @@ describe('runAdditions', () => {
     expect(updateMany).toHaveBeenCalledTimes(1);
   });
 
+  it('ảnh hiện tại bị thay bằng ảnh khác sau lúc duyệt (vẫn 1 ảnh): bỏ qua, không tải', async () => {
+    expect(await run(memoryStore([row({ images: ['https://content.pancake.vn/moi.jpg'] })]).store, true)).toEqual([{ slug: 'mon-1', status: 'SKIPPED', reason: 'IMAGES_CHANGED' }]);
+    expect(http).not.toHaveBeenCalled();
+  });
+
+  it('admin thêm ảnh đúng lúc đang tải: bỏ qua, giữ nguyên bản của admin', async () => {
+    const rows = [row()];
+    http.mockImplementation(async (url) => {
+      rows[0]!.images = [OLD, 'https://x/admin.jpg'];
+      return { status: 200, contentType: 'image/png', body: url.toString() === URL_A ? a : b };
+    });
+    expect(await run(memoryStore(rows).store, true)).toEqual([{ slug: 'mon-1', status: 'SKIPPED', reason: 'IMAGES_CHANGED' }]);
+    expect(rows[0]!.images).toEqual([OLD, 'https://x/admin.jpg']);
+  });
+
   it('món chưa có ảnh nào: đặt luôn ảnh đại diện', async () => {
     const rows = [row({ images: [], thumbnail: null })];
-    plan.items[0]!.before = 0;
+    Object.assign(plan.items[0]!, { before: 0, beforeKey: imagesKey([]) });
     expect(await run(memoryStore(rows).store, true)).toMatchObject([{ status: 'ADDED' }]);
     expect(rows[0]!.thumbnail).toMatch(/^\/public-image\/product\/p1\/0/);
   });
@@ -131,7 +151,7 @@ describe('runAdditions', () => {
 
   it('một ảnh khác bản đã duyệt hoặc tải hỏng: bỏ cả món, món khác vẫn chạy', async () => {
     const rows = [row(), row({ id: 'p2', slug: 'mon-2' })];
-    plan.items.push({ slug: 'mon-2', sku: 'sku-p2', name: 'Món 2', before: 1, images: [{ url: URL_A, sha256: sha(a) }] });
+    plan.items.push({ slug: 'mon-2', sku: 'sku-p2', name: 'Món 2', before: 1, beforeKey: imagesKey([OLD]), images: [{ url: URL_A, sha256: sha(a) }] });
     plan.items[0]!.images[1]!.sha256 = 'f'.repeat(64);
     const { store } = memoryStore(rows);
     expect(await run(store, true)).toEqual([

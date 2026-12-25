@@ -12,12 +12,13 @@ import { PRODUCT_IMAGES_LIMIT, type WpHttp } from './wp-image-sync.core';
  */
 
 /** Kho ảnh của Tubu Tree và trang chính thức của các nhãn đang bán. Không thêm sàn hay trang bên thứ ba. */
-export const ADDITION_HOSTS: readonly string[] = ['blog.tubutree.com', 'api.tubutree.com', 'content.pancake.vn', 'fuwa3e.com', 'pineboo.vn', 'visante.vn', 'fuselab.vn'];
+export const ADDITION_HOSTS: readonly string[] = ['blog.tubutree.com', 'api.tubutree.com', 'fuwa3e.com', 'pineboo.vn', 'visante.vn', 'fuselab.vn'];
 
-/** CDN Shopee chứa ảnh của mọi người bán nên không cho cả tên miền: chỉ đúng các ảnh Tubu Tree đang dùng trên web (bộ dầu gội, dầu xả quả bơ Pơ Lang). */
-const ADDITION_EXACT_URLS: ReadonlySet<string> = new Set(
-  ['52b772pe38e', '52b5ivb4b7f', '52b6a0ydl09', '52b7c5b7wb5'].map((id) => `https://down-vn.img.susercontent.com/file/vn-11134207-81ztc-moi${id}`),
-);
+/** Máy chủ ảnh của Shopee và Pancake dùng chung cho nhiều người bán nên không cho cả tên miền: chỉ đúng các ảnh Tubu Tree đang dùng trên web. */
+const ADDITION_EXACT_URLS: ReadonlySet<string> = new Set([
+  ...['52b772pe38e', '52b5ivb4b7f', '52b6a0ydl09', '52b7c5b7wb5'].map((id) => `https://down-vn.img.susercontent.com/file/vn-11134207-81ztc-moi${id}`),
+  'https://content.pancake.vn/2-2608/2026/8/14/97e15b28e4f45b299dd60e0637ffd061ad3ebf9e.png',
+]);
 
 const HTTP_TIMEOUT_MS = 20_000;
 
@@ -30,14 +31,21 @@ export interface AdditionItem {
   slug: string;
   sku: string;
   name: string;
-  /** Số ảnh của món lúc lập kế hoạch: khác đi (đã thêm rồi, hoặc ai đó vừa sửa) thì bỏ qua. */
+  /** Số ảnh của món lúc lập kế hoạch, để kiểm trần ảnh ngay khi đọc tệp. */
   before: number;
+  /** `imagesKey` của ảnh chủ đã thấy lúc duyệt: khác đi (đã thêm rồi, hoặc ai đó vừa sửa) thì bỏ qua. */
+  beforeKey: string;
   images: AdditionImage[];
 }
 export interface AdditionPlan {
   version: 1;
   items: AdditionItem[];
 }
+
+const md5 = (s: string) => createHash('md5').update(s).digest('hex');
+
+/** Dấu của danh sách ảnh, theo thứ tự. Tính được bằng SQL lúc lập kế hoạch: `md5(string_agg(md5(ảnh), ',' ORDER BY thứ tự))`, không phải kéo ảnh base64 về. */
+export const imagesKey = (images: readonly string[]): string => md5(images.map(md5).join(','));
 
 function allowedUrl(raw: unknown): boolean {
   if (typeof raw !== 'string') return false;
@@ -59,11 +67,12 @@ export function parseAdditionPlan(raw: unknown): AdditionPlan {
   if (!Array.isArray(plan.items) || plan.items.length === 0) throw new Error('Tệp kế hoạch không có món nào.');
   const seen = new Set<string>();
   const items = plan.items.map((item: Partial<AdditionItem> | null): AdditionItem => {
-    const { slug, sku, name, before, images } = item ?? {};
+    const { slug, sku, name, before, beforeKey, images } = item ?? {};
     if (!filled(slug) || !filled(sku) || !filled(name)) throw new Error('Có món thiếu slug, sku hoặc name.');
     if (seen.has(slug) || seen.has(sku)) throw new Error(`${slug}: xuất hiện hai lần.`);
     seen.add(slug).add(sku);
     if (typeof before !== 'number' || !Number.isInteger(before) || before < 0) throw new Error(`${slug}: before phải là số nguyên từ 0.`);
+    if (!filled(beforeKey) || !/^[0-9a-f]{32}$/.test(beforeKey)) throw new Error(`${slug}: thiếu beforeKey.`);
     if (!Array.isArray(images) || images.length === 0) throw new Error(`${slug}: không có ảnh nào để thêm.`);
     if (before + images.length > PRODUCT_IMAGES_LIMIT) throw new Error(`${slug}: vượt tối đa ${PRODUCT_IMAGES_LIMIT} ảnh.`);
     return {
@@ -71,6 +80,7 @@ export function parseAdditionPlan(raw: unknown): AdditionPlan {
       sku,
       name,
       before,
+      beforeKey,
       images: images.map((img) => {
         if (!allowedUrl(img?.url)) throw new Error(`${slug}: ảnh không thuộc nguồn được phép (${String(img?.url).slice(0, 120)}).`);
         if (!/^[0-9a-f]{64}$/.test(String(img.sha256))) throw new Error(`${slug}: ảnh thiếu sha256.`);
@@ -115,7 +125,7 @@ async function skipReason(store: ImportStore, item: AdditionItem): Promise<strin
   if (!found.isActive) return 'VARIATION_INACTIVE';
   if (!found.product.isActive) return 'PRODUCT_INACTIVE';
   if (found.product.storefrontId !== null) return 'PARTNER_OWNED';
-  return found.product.images.length === item.before ? null : 'IMAGES_CHANGED';
+  return imagesKey(found.product.images) === item.beforeKey ? null : 'IMAGES_CHANGED';
 }
 
 async function addOne(store: ImportStore, item: AdditionItem, opts: AdditionOptions): Promise<AdditionResult> {
@@ -133,6 +143,8 @@ async function addOne(store: ImportStore, item: AdditionItem, opts: AdditionOpti
     const folder: SkuFolder = { sku: item.sku, images, ignored: [], duplicateNumbers: [] };
     const [row] = await buildPlan(store, [folder], { replace: false });
     if (!row || row.skipped) return { slug, status: 'SKIPPED', reason: row?.skipped ?? 'NO_PRODUCT' };
+    // Khoá ghi của `applyPlan` chỉ tính từ lần đọc của `buildPlan`; ảnh có thể đã đổi trong lúc tải.
+    if (imagesKey(row.previous?.images ?? []) !== item.beforeKey) return { slug, status: 'SKIPPED', reason: 'IMAGES_CHANGED' };
     if (row.added !== bodies.length) return { slug, status: 'FAILED', reason: row.problems.join('; ') };
     if (!opts.apply) return { slug, status: 'WOULD_ADD', added: row.added };
     const [done] = await applyPlan(store, [row], { backup: opts.backup });
