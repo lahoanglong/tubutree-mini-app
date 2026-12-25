@@ -407,6 +407,66 @@ describe('GuestCartView — dòng giỏ khách (khuôn Mini)', () => {
       expect(held(r.container)).toBeNull();
     });
 
+    describe('cấu hình có sẵn, giá món về sau', () => {
+      const MERCHANT = { ...PRODUCT, slug: 'hoa', fulfilment: 'MERCHANT', variations: [{ ...PRODUCT.variations[0]!, id: 'v9' }] };
+      /** Món trong `slow` treo tới khi gọi hàm trả về. */
+      const serve = (slow: string[]) => {
+        let open = () => {};
+        const gate = new Promise<void>((r) => (open = r));
+        vi.stubGlobal('fetch', async (url: string) => {
+          const slug = new URL(url).pathname.split('/').pop()!;
+          if (slow.includes(slug)) await gate;
+          return json(slug === 'hoa' ? MERCHANT : slug === 'dau-goi' ? PRODUCT : []);
+        });
+        return open;
+      };
+      const open = () => {
+        const r = render(<GuestCartView empty={null} gridClassName="grid" />, clientWith(true));
+        mounted.push(r);
+        return r.container;
+      };
+      const settle = async (c: HTMLElement) => {
+        for (let i = 0; i < 100 && !rowOk(c); i++) await flush(1);
+        await flush(3);
+      };
+
+      it('giỏ đã đạt ngưỡng ở lần xem trước: lần sau giữ chỗ dải thấp ngay từ đầu', async () => {
+        putGuestLines([{ variationId: 'v1', slug: 'dau-goi', quantity: 3 }]);
+        await settle(open());
+        const c = open();
+        expect(rowOk(c)).toBe(false);
+        expect(held(c)).not.toBeNull();
+        expect(held(c)!.querySelector('.tubu-freeship-track')).toBeNull();
+      });
+
+      it('giỏ chỉ có hàng gian hàng tự giao ở lần xem trước: lần sau không giữ chỗ cho dải không bao giờ hiện', async () => {
+        serve([]);
+        putGuestLines([{ variationId: 'v9', slug: 'hoa', quantity: 1 }]);
+        const first = open();
+        await settle(first);
+        expect(goal(first)).toBeNull();
+        expect(held(first)).toBeNull();
+        const c = open();
+        expect(rowOk(c)).toBe(false);
+        expect(held(c)).toBeNull();
+      });
+
+      it('một dòng về trước đã đủ ngưỡng: theo dòng đó ngay, không chờ dòng còn lại', async () => {
+        const release = serve(['hoa']);
+        putGuestLines([
+          { variationId: 'v1', slug: 'dau-goi', quantity: 3 },
+          { variationId: 'v9', slug: 'hoa', quantity: 1 },
+        ]);
+        const c = open();
+        await settle(c);
+        expect(goal(c)).toBeNull();
+        expect(held(c)!.querySelector('.tubu-freeship-track')).toBeNull();
+        release();
+        for (let i = 0; i < 100 && !goal(c); i++) await flush(1);
+        expect(goal(c)).not.toBeNull();
+      });
+    });
+
     it('cấu hình tải lỗi: không có dải nào sắp về nên không giữ chỗ trống mãi', async () => {
       vi.stubGlobal(
         'fetch',

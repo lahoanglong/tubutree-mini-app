@@ -62,7 +62,7 @@ function LoginInner() {
     setEmailOpen(true);
     setEmailFocus((n) => n + 1);
   };
-  // Cùng cache với Trang chủ; lỗi hay thiếu số thì không hứa gì (không có số dự phòng), các nút đăng nhập vẫn dùng bình thường.
+  // Cùng cache với Trang chủ; chưa về hay lỗi thì theo bản máy chủ đã đọc, cả hai không có hay thiếu số thì không hứa gì (không có số dự phòng), các nút đăng nhập vẫn dùng bình thường.
   const cfgQ = useQuery({ ...publicConfigQuery(coreHttp), staleTime: 5 * 60_000, retry: false });
   const serverCfg = useServerLoginConfig();
   const cfg = cfgQ.data ?? serverCfg;
