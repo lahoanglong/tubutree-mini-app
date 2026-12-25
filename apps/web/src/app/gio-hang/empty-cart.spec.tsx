@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { click, flush, render, type Rendered } from '@/test-utils/dom';
 
 // Giỏ trống ở khổ điện thoại phải như Mini App (apps/miniapp/src/pages/cart.tsx): minh hoạ + "Giỏ hàng đang trống" + nút
@@ -48,6 +48,9 @@ beforeEach(() => {
     }),
   );
 });
+
+// Nạp sẵn mã giỏ trống: vòng chờ ở `mount` đếm lượt, mà máy bận dịch tệp này có thể lâu hơn cả 100 lượt.
+beforeAll(() => import('./empty-cart').then(() => undefined), 60_000);
 
 let mounted: Rendered[] = [];
 const mount = async () => {

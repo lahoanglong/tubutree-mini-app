@@ -93,7 +93,7 @@ const CASES: [string, () => ReactElement, (c: HTMLElement) => Promise<void>][] =
   ['Rút tiền: chờ chi', () => <PayoutRow payout={payout({ status: 'APPROVED' })} />, async () => undefined],
   ['Yêu cầu xoá tài khoản', () => <AccountDeletionPanel />, async () => flush()],
   ['Tích điểm đơn sàn: cài đặt', () => <ExternalO2oSettingsCard />, async () => flush()],
-  ['Tích điểm đơn sàn: mã QR in thẻ bỏ hộp', () => <ExternalInsertQrCard />, async () => undefined],
+  ['Tích điểm đơn sàn: thẻ in mã QR về web', () => <ExternalInsertQrCard />, async () => undefined],
 ];
 
 /** WCAG 2.5.3: tên truy cập phải chứa chữ đang hiện trên nhãn, nếu không người dùng giọng nói đọc nhãn mà không tới được ô. */

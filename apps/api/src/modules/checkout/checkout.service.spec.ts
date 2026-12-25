@@ -314,6 +314,35 @@ function build(
   return { svc, prisma, updateMany, orderCreate, executeRaw, total, combo, cart, coupons, flashSale, pancake, gomdon, pricing, loyalty, analytics, affiliate, notifications, wasteHold, wasteRequests, giftAttach };
 }
 
+describe('CheckoutService: tạm dừng chuyển khoản (checkout.bank_transfer_paused)', () => {
+  const flag = (v: unknown) => ({ get: jest.fn(async (k: string, fb?: unknown) => (k === 'checkout.bank_transfer_paused' ? v : fb)) });
+  const PAUSED = 'Tubu đang tạm dừng nhận chuyển khoản. Bạn chọn cách trả tiền khác nhé.';
+  const place = (svc: CheckoutService, paymentMethod: string) => svc.placeOrder('u1', { addressId: 'addr1', paymentMethod } as never);
+
+  it('cờ bật: báo giá khoá chuyển khoản kèm lý do; gửi thẳng BANK_TRANSFER bị từ chối đúng câu đó, không tạo đơn; COD vẫn đặt được', async () => {
+    const { svc, orderCreate } = build({ systemConfig: flag(true) });
+    expect((await svc.quote('u1', { addressId: 'addr1' } as never)).blockedPaymentMethods).toEqual({ BANK_TRANSFER: PAUSED });
+    const err = (await place(svc, 'BANK_TRANSFER').catch((e: unknown) => e)) as BadRequestException;
+    expect(err).toBeInstanceOf(BadRequestException);
+    expect(err.getResponse()).toMatchObject({ code: 'PAYMENT_METHOD_NOT_ALLOWED', message: PAUSED });
+    expect(orderCreate).not.toHaveBeenCalled();
+    await place(svc, 'COD');
+    expect(orderCreate).toHaveBeenCalledTimes(1);
+  });
+
+  it('cờ bật: báo giá sớm (chưa có địa chỉ) cũng khoá chuyển khoản', async () => {
+    const { svc } = build({ systemConfig: flag(true) });
+    expect((await svc.goodsQuote('u1', [])).blockedPaymentMethods).toEqual({ BANK_TRANSFER: PAUSED });
+  });
+
+  it.each([undefined, false, 'true', 1, null])('cờ = %p: như đang chạy, chuyển khoản không bị khoá và đặt được', async (v) => {
+    const { svc, orderCreate } = build({ systemConfig: flag(v) });
+    expect((await svc.quote('u1', { addressId: 'addr1' } as never)).blockedPaymentMethods).toEqual({});
+    await place(svc, 'BANK_TRANSFER');
+    expect(orderCreate.mock.calls[0][0].data).toMatchObject({ paymentMethod: 'BANK_TRANSFER', status: 'PENDING_PAYMENT' });
+  });
+});
+
 describe('CheckoutService.quote — số vòng chờ DB', () => {
   /** Giữ một lời gọi lại tới khi test mở: thấy được lời gọi nào đã bắt đầu trong lúc nó còn chờ. */
   function hold(fn: jest.Mock) {
@@ -4519,6 +4548,19 @@ describe('CheckoutService.placeOrder — quà vòng quay (cờ tắt/bật, đơ
     expect(items[0]).toMatchObject({ isGift: true, unitPrice: 0, quantity: 1, variationId: 'vg' });
     expect(data.subtotal).toBe(0);
     expect(executeRaw).toHaveBeenCalled();
+  });
+
+  it('SĐT nhận hàng đã nhận quà của sự kiện (tài khoản khác): 409, không tạo đơn, không giữ kho', async () => {
+    const eventGifts = { pending: jest.fn().mockResolvedValue(GIFT) };
+    const { svc, prisma, orderCreate, executeRaw } = build({ eventGifts });
+    (prisma.$queryRaw as unknown as jest.Mock).mockImplementation(async (strings: TemplateStringsArray) =>
+      strings.join('?').includes('"seasonal_event_gift_claims"') ? [{ used: 1, max: 1 }] : [{ id: 'u1' }],
+    );
+    await expect(svc.placeOrder('u1', body({ eventGiftClaimId: 'c1' }))).rejects.toMatchObject({
+      response: { code: 'EVENT_GIFT_CHANGED', message: expect.stringContaining('đã nhận quà của sự kiện') },
+    });
+    expect(orderCreate).not.toHaveBeenCalled();
+    expect(executeRaw.mock.calls.every((c: unknown[]) => (c[0] as string[]).join('?').includes('pg_advisory_xact_lock'))).toBe(true);
   });
 
   it('đơn có quà vòng quay: ghi event_wheel_order trong cùng transaction, nối về claimId để bàn admin tính theo nguồn mời', async () => {

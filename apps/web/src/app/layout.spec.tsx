@@ -12,6 +12,8 @@ vi.mock('@/components/hide-on-portals', () => ({ default: ({ children }: { child
 vi.mock('@/components/bottom-nav', () => ({ default: () => <nav data-testid="bottom-nav" /> }));
 vi.mock('@/components/app-gates', () => ({ AppGates: () => <i data-testid="app-gates" /> }));
 vi.mock('@/components/storefront-tracker', () => ({ ReferralCapture: () => null }));
+vi.mock('@/components/nav-progress', () => ({ NavProgress: () => null }));
+vi.mock('@/components/login-intent-runner', () => ({ LoginIntentRunner: () => null }));
 
 import RootLayout, { metadata, viewport } from './layout';
 

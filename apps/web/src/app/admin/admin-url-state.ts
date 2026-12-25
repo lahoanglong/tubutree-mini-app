@@ -73,5 +73,13 @@ export function writeUrlState(tab: Tab, recycling: RecyclingFilter | '', pancake
 
 /** Hàng đợi chờ tiền và chờ đóng gói xem cũ nhất trước; đơn đã tự huỷ xem mới nhất trước. */
 export const queueSort = (q: OrderQueue): 'asc' | 'desc' => (q === 'bank_transfer_overdue_cancelled' ? 'desc' : 'asc');
-/** Trạng thái đi kèm hàng đợi: chờ tiền là PENDING_PAYMENT, tự huỷ quá hạn là CANCELLED, cần đóng gói là CONFIRMED. */
-export const queueStatus = (q: OrderQueue) => (q === 'bank_transfer_overdue_cancelled' ? 'CANCELLED' : q === 'to_pack' ? 'CONFIRMED' : 'PENDING_PAYMENT');
+const QUEUE_STATUS: Record<OrderQueue, string> = {
+  bank_transfer_to_confirm: 'PENDING_PAYMENT',
+  dealer_transfer_to_confirm: 'PENDING_PAYMENT',
+  bank_transfer_overdue_cancelled: 'CANCELLED',
+  to_pack: 'CONFIRMED',
+  // Đơn treo gồm cả đã xác nhận lẫn đã đóng gói nên không khoá vào một trạng thái.
+  stuck: '',
+};
+/** Trạng thái đi kèm hàng đợi; '' = mọi trạng thái. */
+export const queueStatus = (q: OrderQueue) => QUEUE_STATUS[q];

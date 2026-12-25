@@ -16,7 +16,9 @@ import { downloadCsvFile, generateClaimCodesCsv } from '@/lib/export-csv';
 import { formatVnd } from '@/lib/shop-client';
 import { COUPON_END_PAST_MESSAGE, isCouponEndPast } from '@/lib/admin-reports';
 import { formatDate } from '@/lib/format-date';
+import { INSERT_QR_CHANNELS, INSERT_QR_CHANNEL_LABEL } from '@/lib/insert-qr';
 import { useConfirm } from './confirm-dialog';
+import { MarketplaceCardNotice } from './marketplace-card-notice';
 import { VnDateInput } from './vn-date-input';
 import { BTN_PRIMARY, BTN_XS_SECONDARY, FIELD_CLASS, Field, Notice, TOUCH_H, ToneBadge, chipClass, LoadError } from './ui';
 import { actionErrorText } from '@/lib/admin-error-text';
@@ -26,7 +28,7 @@ const BATCH_MAX = 2000;
 type CouponType = 'PERCENT' | 'AMOUNT' | 'FREESHIP';
 type Mode = 'batch' | 'shared';
 
-/** Hạn thẻ hộp hàng sàn khi để trống ngày: luật đã chốt 60 ngày, vì thẻ còn nằm trong kho và trong hộp trước khi tới tay khách. */
+/** Hạn thẻ in khi để trống ngày: luật đã chốt 60 ngày, vì thẻ còn nằm trong kho và trong hộp trước khi tới tay khách. */
 const CLAIM_CARD_DEFAULT_DAYS = 60;
 
 /**
@@ -66,14 +68,14 @@ export function claimLink(base: string, code: string, link: ClaimLinkOptions = {
 
 const SRC_OPTIONS: { value: string; label: string }[] = [
   { value: '', label: 'Không ghi nguồn' },
-  { value: 'shopee', label: 'Shopee' },
-  { value: 'lazada', label: 'Lazada' },
-  { value: 'tiktok', label: 'TikTok Shop' },
-  { value: 'san', label: 'Thẻ chung nhiều sàn' },
+  ...INSERT_QR_CHANNELS.map((value) => ({ value, label: INSERT_QR_CHANNEL_LABEL[value] })),
 ];
 
+/** Lô tạo khi thẻ còn dùng cho gói hàng sàn có thể không ghi nguồn, nên chỉ lô ghi rõ nơi dùng được phép mới bỏ cảnh báo. */
+const ALLOWED_SRC: readonly string[] = INSERT_QR_CHANNELS;
+
 /**
- * Thẻ QR bỏ hộp hàng giao từ sàn (D2-03): tạo mã ẩn (chỉ vào ví khách quét thẻ), thường kèm "chỉ khách mới".
+ * Thẻ QR tặng mã cho đơn web, bán tại quầy, hội chợ (D2-03): tạo mã ẩn (chỉ vào ví khách quét thẻ), thường kèm "chỉ khách mới".
  * Lô mã riêng: mỗi thẻ một mã, xuất CSV (code, url) cho nhà in. Mã chung: một mã cho cả đợt, giới hạn tổng lượt nhận.
  * Mọi mức tiền do chủ dự án nhập; tạo xong mới có mã chạy.
  */
@@ -93,7 +95,6 @@ export function ClaimCampaignPanel({ onOpenConfig }: { onOpenConfig?: () => void
     startAt: '',
     endAt: '',
     newCustomerOnly: true,
-    linkPage: 'scan' as 'home' | 'scan',
     linkSrc: '',
     linkCard: '',
   });
@@ -111,7 +112,7 @@ export function ClaimCampaignPanel({ onOpenConfig }: { onOpenConfig?: () => void
 
   const cardOk = f.linkCard === '' || LINK_TOKEN.test(f.linkCard);
   const link = (): ClaimLinkOptions => ({
-    page: f.linkPage,
+    page: 'home',
     ...(f.linkSrc ? { src: f.linkSrc } : {}),
     ...(f.linkCard ? { card: f.linkCard } : {}),
   });
@@ -201,9 +202,9 @@ export function ClaimCampaignPanel({ onOpenConfig }: { onOpenConfig?: () => void
   const field = `${FIELD_CLASS} ${TOUCH_H} w-full`;
 
   return (
-    <section aria-label="Thẻ hộp hàng sàn" className="space-y-3 rounded-card border border-stone-200 bg-stone-0 p-4" data-testid="claim-campaign-panel">
+    <section aria-label="Thẻ in tặng mã" className="space-y-3 rounded-card border border-stone-200 bg-stone-0 p-4" data-testid="claim-campaign-panel">
       <div>
-        <h2 className="font-display text-sm font-semibold text-stone-900">Thẻ hộp hàng sàn (mã ẩn)</h2>
+        <h2 className="font-display text-sm font-semibold text-stone-900">Thẻ in tặng mã (mã ẩn)</h2>
         <p className="mt-0.5 text-xs text-stone-600">
           Mã chỉ vào ví khách quét QR trên thẻ (hoặc gõ mã ở giỏ). Không hiện cho khách khác. Chưa tạo đợt nào thì không có mã nào chạy.
         </p>
@@ -247,7 +248,8 @@ export function ClaimCampaignPanel({ onOpenConfig }: { onOpenConfig?: () => void
               <p className="mt-0.5 text-xs text-stone-500" data-testid="batch-link">
                 {b.link ? `Link: ${b.link.page === 'scan' ? 'Tích điểm đơn sàn' : 'Trang chủ'}${b.link.src ? ` · nguồn ${b.link.src}` : ''}${b.link.card ? ` · đợt ${b.link.card}` : ''}` : 'Lô cũ: link mở trang chủ, không ghi nguồn và đợt thẻ.'}
               </p>
-              <div className="mt-2 flex flex-wrap gap-2">
+              <div data-card-print className="mt-2 flex flex-wrap gap-2">
+                {!ALLOWED_SRC.includes(b.link?.src ?? '') && <MarketplaceCardNotice />}
                 {b.mine ? (
                   <button type="button" className={BTN_XS_SECONDARY} disabled={exportBatch.isPending} onClick={() => exportBatch.mutate(b.batch)}>
                     Tải lại CSV
@@ -277,7 +279,7 @@ export function ClaimCampaignPanel({ onOpenConfig }: { onOpenConfig?: () => void
       <div className="grid gap-2 sm:grid-cols-2">
         {mode === 'batch' ? (
           <>
-            <Field label="Tiền tố lô" hint="2–16 chữ in hoa/số, vd SHOPEE11. Mã in ra: SHOPEE11-XXXXXXXX.">
+            <Field label="Tiền tố lô" hint="2–16 chữ in hoa/số, vd HOICHO12. Mã in ra: HOICHO12-XXXXXXXX.">
               <input
                 aria-label="Tiền tố lô"
                 maxLength={16}
@@ -292,7 +294,7 @@ export function ClaimCampaignPanel({ onOpenConfig }: { onOpenConfig?: () => void
           </>
         ) : (
           <>
-            <Field label="Mã chung" hint="In cùng một mã lên mọi thẻ của đợt, vd SHOPEETHANG11.">
+            <Field label="Mã chung" hint="In cùng một mã lên mọi thẻ của đợt, vd HOICHOTHANG12.">
               <input
                 aria-label="Mã chung"
                 maxLength={64}
@@ -332,13 +334,7 @@ export function ClaimCampaignPanel({ onOpenConfig }: { onOpenConfig?: () => void
         <Field label="Hết hạn ngày" hint={`Bỏ trống = ${CLAIM_CARD_DEFAULT_DAYS} ngày. Nên tính cả thời gian thẻ nằm trong kho.`}>
           <VnDateInput ariaLabel="Thẻ hết hạn ngày" value={f.endAt} min={f.startAt || undefined} onChange={(v) => setF({ ...f, endAt: v })} onPendingChange={setEndPending} className={field} />
         </Field>
-        <Field label="Quét thẻ mở trang" hint="Tích điểm đơn sàn nếu thẻ in mã quà kèm lời mời tích điểm.">
-          <select aria-label="Trang mở khi quét" value={f.linkPage} onChange={(e) => setF({ ...f, linkPage: e.target.value as 'home' | 'scan' })} className={field}>
-            <option value="scan">Tích điểm đơn sàn</option>
-            <option value="home">Trang chủ</option>
-          </select>
-        </Field>
-        <Field label="Nguồn trên link" hint="Ghi vào báo cáo nguồn khách.">
+        <Field label="Thẻ dùng ở đâu" hint="Ghi vào báo cáo nguồn khách.">
           <select aria-label="Nguồn trên link" value={f.linkSrc} onChange={(e) => setF({ ...f, linkSrc: e.target.value })} className={field}>
             {SRC_OPTIONS.map((o) => (
               <option key={o.value} value={o.value}>
@@ -368,15 +364,18 @@ export function ClaimCampaignPanel({ onOpenConfig }: { onOpenConfig?: () => void
       {endAlreadyPast && <p role="alert" className="text-xs text-danger-fg">{COUPON_END_PAST_MESSAGE}</p>}
       {valueProblem.message && <p role="alert" className="text-xs text-danger-fg">{valueProblem.message}</p>}
       {moneyBad && <p role="alert" className="text-xs text-danger-fg">{VND_AMOUNT_ERROR}</p>}
-      {mode === 'batch' ? (
-        <button type="button" className={`${BTN_PRIMARY} w-full`} disabled={!batchReady || createBatch.isPending} onClick={() => createBatch.mutate()}>
-          {createBatch.isPending ? 'Đang tạo lô...' : 'Tạo lô và tải CSV'}
-        </button>
-      ) : (
-        <button type="button" className={`${BTN_PRIMARY} w-full`} disabled={!sharedReady || createShared.isPending} onClick={() => createShared.mutate()}>
-          {createShared.isPending ? 'Đang tạo mã...' : 'Tạo mã chung'}
-        </button>
-      )}
+      <div data-card-print className="space-y-2">
+        <MarketplaceCardNotice />
+        {mode === 'batch' ? (
+          <button type="button" className={`${BTN_PRIMARY} w-full`} disabled={!batchReady || createBatch.isPending} onClick={() => createBatch.mutate()}>
+            {createBatch.isPending ? 'Đang tạo lô...' : 'Tạo lô và tải CSV'}
+          </button>
+        ) : (
+          <button type="button" className={`${BTN_PRIMARY} w-full`} disabled={!sharedReady || createShared.isPending} onClick={() => createShared.mutate()}>
+            {createShared.isPending ? 'Đang tạo mã...' : 'Tạo mã chung'}
+          </button>
+        )}
+      </div>
       {msg && (
         <p role="status" className={`break-words text-sm ${msg.ok ? 'text-success-fg' : 'text-danger-fg'}`}>
           {msg.text}

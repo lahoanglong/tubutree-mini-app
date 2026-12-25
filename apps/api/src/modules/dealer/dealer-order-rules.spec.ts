@@ -64,6 +64,18 @@ const place = (prisma: PrismaService, method: 'PREPAID' | 'CREDIT', config: Reco
 
 const createdData = (orderCreate: jest.Mock) => orderCreate.mock.calls[0]![0].data as { subtotal: number; shippingFee: number; total: number };
 
+describe('DealerService.placeOrder khi tạm dừng chuyển khoản (checkout.bank_transfer_paused)', () => {
+  it('đơn trả trước bị từ chối, không tạo đơn; ghi công nợ vẫn đặt được', async () => {
+    const paused = { 'checkout.bank_transfer_paused': true };
+    const prepaid = build({ unitPrice: 6_000_000 });
+    await expect(place(prepaid.prisma, 'PREPAID', paused)).rejects.toThrow('tạm dừng nhận chuyển khoản');
+    expect(prepaid.orderCreate).not.toHaveBeenCalled();
+    const credit = build({ unitPrice: 6_000_000 });
+    await place(credit.prisma, 'CREDIT', paused);
+    expect(credit.orderCreate).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('DealerService.placeOrder — tối thiểu 3 triệu, phí giao theo ngưỡng 5 triệu', () => {
   it('đơn 2.999.999đ → 400 nêu mức tối thiểu, không giữ kho, không tạo đơn', async () => {
     const { prisma, orderCreate } = build({ unitPrice: 2_999_999 });

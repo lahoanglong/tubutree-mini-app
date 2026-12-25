@@ -116,6 +116,7 @@ interface Stats {
   giftOrders: number;
   giftOrdersOverThreshold: number;
   attachRate: number | null;
+  giftStock?: { variationId: string; label: string; sku: string | null; stock: number; sellable: boolean; held: number; open: number | null; missing: number }[];
   bySource?: { source: string; campaign: string; spins: number; players: number; claims: number; orders: number }[];
 }
 
@@ -422,6 +423,37 @@ export function EventWheelDesk() {
                 </div>
               ))}
             </dl>
+          )}
+          {stats?.giftStock && stats.giftStock.length > 0 && (
+            <div className={`${card} overflow-x-auto`}>
+              <h2 className="text-sm font-semibold">Tồn kho quà hiện vật</h2>
+              <p className="text-xs text-stone-600">Đã trúng chưa giao tính cả sự kiện khác dùng chung món.</p>
+              <table data-testid="wheel-gift-stock" className="mt-2 w-full text-left text-sm">
+                <thead className="text-xs text-stone-600">
+                  <tr>
+                    <th className="py-1 pr-2">Quà</th>
+                    <th className="py-1 pr-2">Tồn</th>
+                    <th className="py-1 pr-2">Đã trúng chưa giao</th>
+                    <th className="py-1">Suất còn lại</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {stats.giftStock.map((r) => (
+                    <tr key={r.variationId} className={`border-t border-stone-200 align-top ${r.missing > 0 ? 'bg-red-50' : ''}`}>
+                      <td className="py-1 pr-2" title={r.sku ?? undefined}>
+                        {r.label}
+                        {r.missing > 0 && (
+                          <span className="block font-semibold text-red-700">{`${r.sellable ? '' : 'Món đang ngừng bán. '}Thiếu ${nf(r.missing)} quà cho khách đã trúng`}</span>
+                        )}
+                      </td>
+                      <td className="py-1 pr-2 tabular-nums">{nf(r.stock)}</td>
+                      <td className="py-1 pr-2 tabular-nums">{nf(r.held)}</td>
+                      <td className="py-1 tabular-nums">{r.open === null ? 'Không giới hạn' : nf(r.open)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
           {stats?.bySource && stats.bySource.length > 0 && (
             <div className={`${card} overflow-x-auto`}>

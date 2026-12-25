@@ -34,6 +34,7 @@ import {
 import { isLockBusy, LOCK_BUSY_MESSAGE } from '../../common/lock-busy';
 import { priceFlashLine } from '../flash-sale/flash-line-price';
 import { COD_MAX_PER_ORDER, PAYMENT_METHOD_NOT_ALLOWED } from '../checkout/checkout-split';
+import { BANK_TRANSFER_PAUSED_MESSAGE, bankTransferPaused } from '../checkout/bank-transfer-pause';
 import { lockVariationsInIdOrder, reserveVariationStock } from '../catalog/variation-stock';
 import { assertVariationsSellable, isSellableVariation, productDiscontinuedError } from '../cart/sellable';
 import { RewardPointsService } from '../wallet/reward-points.service';
@@ -112,15 +113,15 @@ type CommissionReversal =
  * Lý do đơn hộ không thu hộ (COD) được, null = được. Cùng trần mỗi đơn với checkout (COD_MAX_PER_ORDER); đơn hộ không trả bằng
  * Ví nên chỉ còn chuyển khoản. Báo giá trả câu này để form khoá COD trước, tạo đơn từ chối đúng câu đó.
  */
-function ctvCodBlockReason(total: number): string | null {
+function ctvCodBlockReason(total: number, transferPaused: boolean): string | null {
   if (total <= COD_MAX_PER_ORDER) return null;
-  return `Thanh toán khi nhận hàng (COD) chỉ nhận đơn tối đa ${vnd(COD_MAX_PER_ORDER)}, đơn này là ${vnd(total)}. Bạn chọn chuyển khoản nhé.`;
+  return `Thanh toán khi nhận hàng (COD) chỉ nhận đơn tối đa ${vnd(COD_MAX_PER_ORDER)}, đơn này là ${vnd(total)}. ${transferPaused ? 'Bạn bớt số lượng hoặc tách thành nhiều đơn nhé.' : 'Bạn chọn chuyển khoản nhé.'}`;
 }
 
 /** Cùng dạng `blockedPaymentMethods` của báo giá checkout: phương thức → lý do, chỉ có các phương thức bị khoá. */
-function blockedCtvPaymentMethods(total: number): Partial<Record<'COD' | 'BANK_TRANSFER', string>> {
-  const cod = ctvCodBlockReason(total);
-  return cod ? { COD: cod } : {};
+function blockedCtvPaymentMethods(total: number, transferPaused: boolean): Partial<Record<'COD' | 'BANK_TRANSFER', string>> {
+  const cod = ctvCodBlockReason(total, transferPaused);
+  return { ...(cod ? { COD: cod } : {}), ...(transferPaused ? { BANK_TRANSFER: BANK_TRANSFER_PAUSED_MESSAGE } : {}) };
 }
 
 /**
@@ -888,7 +889,7 @@ export class AffiliateService {
       goods: priced.goods,
       shippingFee: priced.shippingFee,
       total: priced.total,
-      blockedPaymentMethods: blockedCtvPaymentMethods(priced.total),
+      blockedPaymentMethods: blockedCtvPaymentMethods(priced.total, await bankTransferPaused(this.config)),
     };
   }
 
@@ -978,9 +979,9 @@ export class AffiliateService {
     if (dto.expectedTotal != null && total > dto.expectedTotal) {
       throw totalChangedError(totalChangedMessage(dto.expectedTotal, total));
     }
-    const codBlocked = dto.paymentMethod === 'COD' ? ctvCodBlockReason(total) : null;
-    if (codBlocked) {
-      throw new BadRequestException({ statusCode: 400, error: 'Bad Request', code: PAYMENT_METHOD_NOT_ALLOWED, message: codBlocked });
+    const blocked = blockedCtvPaymentMethods(total, await bankTransferPaused(this.config))[dto.paymentMethod];
+    if (blocked) {
+      throw new BadRequestException({ statusCode: 400, error: 'Bad Request', code: PAYMENT_METHOD_NOT_ALLOWED, message: blocked });
     }
 
     // Gian hàng của CTV (nếu có) → gắn slug để analytics theo gian hàng.

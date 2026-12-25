@@ -4,7 +4,8 @@ import { foodZonePageOf, type FoodZonePage } from '@tubutree/app-core/food-zone'
 import type { PublicQuickSpecs } from '@tubutree/shared-types';
 import { formatVnd } from './format-vnd';
 import { DEFAULT_LEGAL_VARS, isBctNoticeUrl, legalDeliveryOf, type LegalVars } from './legal';
-import type { OpenWheel, WheelShareCard } from './wheel-share-meta';
+import type { WheelState } from '@tubutree/app-core/api/event-wheel';
+import type { WheelShareCard } from './wheel-share-meta';
 // API_BASE_URL (server-runtime, ưu tiên) cho phép đổi endpoint khi deploy mà không rebuild;
 // NEXT_PUBLIC_* bị inline lúc build nên chỉ dùng làm fallback.
 const BASE =
@@ -20,6 +21,28 @@ function serverInit(next: { revalidate: number }): RequestInit {
   const token = typeof window === 'undefined' ? process.env.THROTTLE_BYPASS_TOKEN : undefined;
   return token ? { next, headers: { 'x-throttle-bypass': token } } : { next };
 }
+
+/** Quá mốc này coi như API không trả lời: trang ISR giữ bản cũ hoặc hiện màn lỗi có nút thử lại, thay vì giữ khách ở khung chờ. */
+export const SERVER_FETCH_TIMEOUT_MS = 15_000;
+
+/**
+ * Hạn chờ cho cả lúc đợi phản hồi lẫn lúc đọc thân. Không dùng `signal`: React và Next thôi gộp các lời gọi giống nhau trong một lượt dựng khi fetch có `signal`,
+ * nên `generateMetadata` và thân trang sẽ gọi API hai lần.
+ */
+function inTime<T>(work: () => Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => reject(new Error(`API không trả lời trong ${SERVER_FETCH_TIMEOUT_MS} ms`)), SERVER_FETCH_TIMEOUT_MS);
+  });
+  return Promise.race([work(), late]).finally(() => clearTimeout(timer));
+}
+
+/** Một lượt GET kèm đọc thân JSON (chỉ đọc khi thành công), trong hạn chờ. */
+const fetchJson = (path: string, init: RequestInit): Promise<{ status: number; ok: boolean; json: unknown }> =>
+  inTime(async () => {
+    const res = await fetch(`${BASE}${path}`, init);
+    return { status: res.status, ok: res.ok, json: res.ok ? ((await res.json()) as unknown) : null };
+  });
 
 /** API trả lỗi tạm thời (429/5xx) hoặc không kết nối được — khác hẳn với "không tồn tại". */
 export class ApiUnavailableError extends Error {
@@ -39,15 +62,15 @@ export class ApiUnavailableError extends Error {
  * thấy" cho Googlebot với một sản phẩm còn bán chỉ vì API đang 429/5xx.
  */
 async function fetchDetail<T>(path: string, revalidate: number, signal?: AbortSignal): Promise<T | null> {
-  let res: Response;
+  let res: Awaited<ReturnType<typeof fetchJson>>;
   try {
-    res = await fetch(`${BASE}${path}`, { ...serverInit({ revalidate }), ...(signal ? { signal } : {}) });
+    res = await fetchJson(path, { ...serverInit({ revalidate }), ...(signal ? { signal } : {}) });
   } catch (err) {
     throw new ApiUnavailableError(path, null, { cause: err });
   }
   if (res.status === 404) return null;
   if (!res.ok) throw new ApiUnavailableError(path, res.status);
-  return resolveServedMedia(await res.json(), PUBLIC_API_BASE) as T;
+  return resolveServedMedia(res.json, PUBLIC_API_BASE) as T;
 }
 
 /**
@@ -57,9 +80,9 @@ async function fetchDetail<T>(path: string, revalidate: number, signal?: AbortSi
  */
 async function fetchList<T>(path: string, revalidate: number, select: (json: unknown) => T[]): Promise<T[]> {
   const building = process.env.NEXT_PHASE === 'phase-production-build';
-  let res: Response;
+  let res: Awaited<ReturnType<typeof fetchJson>>;
   try {
-    res = await fetch(`${BASE}${path}`, serverInit({ revalidate }));
+    res = await fetchJson(path, serverInit({ revalidate }));
   } catch (err) {
     if (building) return [];
     throw new ApiUnavailableError(path, null, { cause: err });
@@ -68,7 +91,7 @@ async function fetchList<T>(path: string, revalidate: number, select: (json: unk
     if (building) return [];
     throw new ApiUnavailableError(path, res.status);
   }
-  return select(resolveServedMedia(await res.json(), PUBLIC_API_BASE));
+  return select(resolveServedMedia(res.json, PUBLIC_API_BASE));
 }
 
 export interface ProductCard {
@@ -173,10 +196,14 @@ export function pdpFulfillerText(p: Pick<ProductDetail, 'fulfilment' | 'fulfille
       : 'phí vận chuyển riêng';
   return `${who}, đi kiện riêng · ${fee} · thanh toán COD hoặc Ví Tubu, không nhận chuyển khoản`;
 }
-/** Khách phải biết từ trang sản phẩm: hàng của gian hàng đối tác chỉ bán giá lẻ và không dùng Điểm Xanh (D4). null = hàng Tubu. */
-export function pdpPartnerNote(p: Pick<ProductDetail, 'partnerOwned' | 'fulfilment' | 'fulfiller'>): string | null {
+/**
+ * Khách phải biết từ trang sản phẩm: hàng của gian hàng đối tác chỉ bán giá lẻ và không dùng Điểm Xanh (D4). null = hàng Tubu.
+ * `programOpen`: trang đang mời Đặt định kỳ có giảm giá nên không nói "chỉ bán theo giá lẻ" (Mini App cũng vậy).
+ */
+export function pdpPartnerNote(p: Pick<ProductDetail, 'partnerOwned' | 'fulfilment' | 'fulfiller'>, programOpen = false): string | null {
   const partner = p.partnerOwned === true || p.fulfiller?.kind === 'MERCHANT' || (!p.fulfiller && p.fulfilment === 'MERCHANT');
-  return partner ? 'Hàng của gian hàng đối tác: chỉ bán theo giá lẻ, không dùng Điểm Xanh.' : null;
+  if (!partner) return null;
+  return programOpen ? 'Hàng của gian hàng đối tác không dùng Điểm Xanh.' : 'Hàng của gian hàng đối tác: chỉ bán theo giá lẻ, không dùng Điểm Xanh.';
 }
 interface Page<T> {
   data: T[];
@@ -209,14 +236,14 @@ export async function getWheelShareCard(slug: string, spinId: string): Promise<W
 }
 
 /**
- * Sự kiện vòng quay đang mở, cho thẻ chia sẻ /quay-qua; null = không có. Không lưu ở web (API đã nhớ 30 giây): bot Facebook, Zalo chỉ đọc
+ * Sự kiện vòng quay đang mở (bản chung, chưa có phần của khách), cho thẻ chia sẻ và HTML đầu của /quay-qua; null = không có. Không lưu ở web (API đã nhớ 30 giây): bot Facebook, Zalo chỉ đọc
  * một lần rồi nhớ lâu, trúng bản cũ thì thẻ sai theo. API có thể còn nhớ sự kiện vừa hết giờ nên so lại `endsAt`. Lỗi hoặc quá 3 giây thì ném.
  */
-export async function getOpenWheel(now = Date.now()): Promise<OpenWheel | null> {
+export async function getOpenWheel(now = Date.now()): Promise<WheelState | null> {
   const signal = AbortSignal.timeout(3000);
   const active = await fetchDetail<{ slug: string | null }>('/event-wheel/active', 0, signal);
   if (!active?.slug) return null;
-  const wheel = await fetchDetail<OpenWheel>(`/event-wheel/events/${encodeURIComponent(active.slug)}`, 0, signal);
+  const wheel = await fetchDetail<WheelState>(`/event-wheel/events/${encodeURIComponent(active.slug)}`, 0, signal);
   return wheel?.event.open && now < Date.parse(wheel.event.endsAt) ? wheel : null;
 }
 
@@ -239,21 +266,25 @@ export type PreviewProductResult =
  */
 export async function getPreviewProduct(token: string): Promise<PreviewProductResult> {
   const throttleBypass = typeof window === 'undefined' ? process.env.THROTTLE_BYPASS_TOKEN : undefined;
-  let res: Response;
+  let res: { status: number; ok: boolean; json: unknown };
   try {
-    res = await fetch(`${BASE}/mss/preview/product?token=${encodeURIComponent(token)}`, {
-      cache: 'no-store',
-      ...(throttleBypass ? { headers: { 'x-throttle-bypass': throttleBypass } } : {}),
+    // Đọc thân cả khi 404: mã lỗi trong đó phân biệt "chưa có trên Tubu" với "liên kết hết hạn".
+    res = await inTime(async () => {
+      const r = await fetch(`${BASE}/mss/preview/product?token=${encodeURIComponent(token)}`, {
+        cache: 'no-store',
+        ...(throttleBypass ? { headers: { 'x-throttle-bypass': throttleBypass } } : {}),
+      });
+      return { status: r.status, ok: r.ok, json: r.ok || r.status === 404 ? ((await r.json().catch(() => null)) as unknown) : null };
     });
   } catch {
     return { kind: 'unavailable' };
   }
   if (res.status === 404) {
-    const body = (await res.json().catch(() => null)) as { error?: unknown } | null;
+    const body = res.json as { error?: unknown } | null;
     return body?.error === 'not_found' ? { kind: 'missing' } : { kind: 'expired' };
   }
   if (!res.ok) return { kind: 'unavailable' };
-  const json = (await res.json().catch(() => null)) as (ProductDetail & { preview?: { version: number; expiresAt: string } }) | null;
+  const json = res.json as (ProductDetail & { preview?: { version: number; expiresAt: string } }) | null;
   if (!json || typeof json.slug !== 'string' || !Array.isArray(json.variations) || !json.preview) return { kind: 'unavailable' };
   const { preview, ...product } = resolveServedMedia(json, PUBLIC_API_BASE);
   return { kind: 'ok', product: withProductCopyFallback(product as ProductDetail), preview: preview! };
@@ -275,9 +306,8 @@ export async function getBrands(): Promise<BrandCount[]> {
  */
 export async function getFooterBrands(): Promise<BrandCount[]> {
   try {
-    const res = await fetch(`${BASE}/brands`, serverInit({ revalidate: 3600 }));
-    if (!res.ok) return [];
-    const json: unknown = await res.json();
+    const { ok, json } = await fetchJson('/brands', serverInit({ revalidate: 3600 }));
+    if (!ok) return [];
     return Array.isArray(json) ? (json as BrandCount[]) : [];
   } catch {
     return [];
@@ -492,9 +522,9 @@ export const DEFAULT_SUPPORT: SupportContact = { hotline: '0984 606 774', email:
  */
 export async function getPublicSupport(): Promise<SupportContact> {
   try {
-    const res = await fetch(`${BASE}/config/public`, serverInit({ revalidate: 3600 }));
+    const res = await fetchJson('/config/public', serverInit({ revalidate: 3600 }));
     if (!res.ok) return DEFAULT_SUPPORT;
-    const json = (await res.json()) as { webGuestCheckoutEnabled?: unknown; refillFirstEnabled?: unknown; support?: { hotline?: string | null; email?: string | null; zaloOaName?: string | null }; community?: { zaloGroupUrl?: unknown; facebookUrl?: unknown; tiktokUrl?: unknown }; company?: { legalName?: unknown; taxCode?: unknown; address?: unknown; bctNoticeUrl?: unknown; bctNoticeLabel?: unknown; bctBadgeImageUrl?: unknown; representative?: unknown; registrationNumber?: unknown; registrationDate?: unknown; registrationPlace?: unknown } };
+    const json = res.json as { webGuestCheckoutEnabled?: unknown; refillFirstEnabled?: unknown; support?: { hotline?: string | null; email?: string | null; zaloOaName?: string | null }; community?: { zaloGroupUrl?: unknown; facebookUrl?: unknown; tiktokUrl?: unknown }; company?: { legalName?: unknown; taxCode?: unknown; address?: unknown; bctNoticeUrl?: unknown; bctNoticeLabel?: unknown; bctBadgeImageUrl?: unknown; representative?: unknown; registrationNumber?: unknown; registrationDate?: unknown; registrationPlace?: unknown } };
     const community = Object.fromEntries(
       (['zaloGroupUrl', 'facebookUrl', 'tiktokUrl'] as const).flatMap((k) => {
         const u = httpsOnly(json.community?.[k]);
@@ -531,9 +561,9 @@ export async function getPublicSupport(): Promise<SupportContact> {
 /** Số ngày đổi trả (returns.window_days) cho trang server; không đọc được thì undefined để chữ nói chung, không số. */
 export async function getReturnWindowDays(): Promise<number | undefined> {
   try {
-    const res = await fetch(`${BASE}/config/public`, serverInit({ revalidate: 3600 }));
+    const res = await fetchJson('/config/public', serverInit({ revalidate: 3600 }));
     if (!res.ok) return undefined;
-    const json = (await res.json()) as { returnWindowDays?: unknown };
+    const json = res.json as { returnWindowDays?: unknown };
     return typeof json.returnWindowDays === 'number' ? json.returnWindowDays : undefined;
   } catch {
     return undefined;
@@ -546,9 +576,9 @@ export async function getReturnWindowDays(): Promise<number | undefined> {
  */
 export async function getFoodZonePage(): Promise<(FoodZonePage & { /** Cờ `zones.ai_concierge_enabled`: vẽ khối giỏ bữa cơm. */ aiConcierge?: boolean }) | null> {
   try {
-    const res = await fetch(`${BASE}/config/public`, serverInit({ revalidate: 300 }));
+    const res = await fetchJson('/config/public', serverInit({ revalidate: 300 }));
     if (!res.ok) return null;
-    const json = (await res.json()) as { aiConciergeEnabled?: unknown };
+    const json = res.json as { aiConciergeEnabled?: unknown };
     const page = foodZonePageOf(json);
     return page ? { ...page, aiConcierge: json.aiConciergeEnabled === true } : null;
   } catch {

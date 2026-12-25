@@ -10,7 +10,7 @@ import {
   type EventQuestsState,
 } from '@tubutree/app-core/api/event-quests';
 import { questAction, questSub, questsCopy, todayLine } from '@tubutree/app-core/commerce/event-quests';
-import { isNeedZaloError } from '@tubutree/app-core/commerce/event-wheel';
+import { isNeedZaloError, wheelCopy } from '@tubutree/app-core/commerce/event-wheel';
 import * as FX from '@tubutree/app-core/commerce/wheel-fx';
 import { useOptionalAuth } from '@/lib/auth-context';
 import { coreHttp } from '@/lib/core-http';
@@ -24,9 +24,10 @@ const h3 = 'font-semibold text-[color:var(--color-text-primary)]';
 
 /**
  * Khối "Thêm lượt quay" dưới vòng quay (cờ event_quests.enabled): nhiệm vụ kênh, chia sẻ, mời bạn, lối vào Đố vui và Phân loại rác.
- * Cờ tắt hay khách chưa đăng nhập thì không vẽ gì. `onTickets` báo vòng quay tải lại số lượt sau khi nhận.
+ * Cờ tắt hay khách chưa đăng nhập thì không vẽ gì. `onTickets` báo vòng quay tải lại số lượt sau khi nhận; `onMore` báo hôm nay ở đây còn lượt để
+ * nhận không, để nút quay lúc hết lượt chỉ khách xuống.
  */
-export function EventQuestsPanel({ slug, onTickets }: { slug: string; onTickets?: () => void }) {
+export function EventQuestsPanel({ slug, onTickets, onMore }: { slug: string; onTickets?: () => void; onMore?: (more: boolean) => void }) {
   const referralCode = useOptionalAuth()?.user?.referralCode;
   const [st, setSt] = useState<EventQuestsState | null>(null);
   const [notice, setNotice] = useState('');
@@ -56,6 +57,13 @@ export function EventQuestsPanel({ slug, onTickets }: { slug: string; onTickets?
     const t = setInterval(() => tick((n) => n + 1), 1000);
     return () => clearInterval(t);
   }, [waiting]);
+
+  const mine = live?.me;
+  const more =
+    !!mine &&
+    mine.roomToday > 0 &&
+    ((live!.quiz.enabled && !mine.quizToday) || (live!.game.enabled && !mine.gameWonToday) || live!.quests.some((q) => questAction(q, 0).kind !== 'done'));
+  useEffect(() => onMore?.(more), [more, onMore]);
 
   if (!live || !live.me) return null;
   const me = live.me;
@@ -149,7 +157,7 @@ export function EventQuestsPanel({ slug, onTickets }: { slug: string; onTickets?
               disabled={a.kind === 'done' || a.kind === 'wait' || !live.open || busyId !== null}
               onClick={() => void act(q)}
             >
-              {a.label}
+              {busyId === q.id ? wheelCopy.working : a.label}
             </button>
           </div>
         );

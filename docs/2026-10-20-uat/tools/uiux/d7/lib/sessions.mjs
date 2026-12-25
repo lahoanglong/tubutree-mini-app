@@ -9,7 +9,7 @@ const BASE_USERS = {
   ctv: { id: 'u-ctv', role: 'AFFILIATE', fullName: 'Trần Văn Minh', phone: '0912345678', pointsBalance: 420, walletBalance: 1250000, coinsBalance: 20000 },
   dealer: { id: 'u-dealer', role: 'DEALER', fullName: 'Cửa hàng Xanh Tươi', phone: '0987654321', pointsBalance: 0, walletBalance: 0, coinsBalance: 0 },
   staff: { id: 'u-staff', role: 'STAFF', fullName: 'Phạm Quốc Anh', phone: '0933000111', pointsBalance: 0, walletBalance: 0, coinsBalance: 0 },
-  admin: { id: 'u-admin', role: 'ADMIN', fullName: 'Admin Tubu', phone: '0931813126', pointsBalance: 0, walletBalance: 0, coinsBalance: 0 },
+  admin: { id: 'u-admin', role: 'ADMIN', fullName: 'Admin Tubu', phone: '0900000126', pointsBalance: 0, walletBalance: 0, coinsBalance: 0 },
   'staff-cskh': { id: 'u-st-cskh', role: 'STAFF', fullName: 'Võ Ngọc Lan', phone: '0933000112', pointsBalance: 0, walletBalance: 0, coinsBalance: 0 },
   'staff-ketoan': { id: 'u-st-kt', role: 'STAFF', fullName: 'Đặng Hữu Phước', phone: '0933000113', pointsBalance: 0, walletBalance: 0, coinsBalance: 0 },
   'staff-marketing': { id: 'u-st-mkt', role: 'STAFF', fullName: 'Lê Thu Trang', phone: '0933000114', pointsBalance: 0, walletBalance: 0, coinsBalance: 0 },

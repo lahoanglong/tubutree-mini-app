@@ -211,5 +211,5 @@ Báo cáo 29/11 đã nêu: web tích 2%, quét đơn sàn tích 5%. Trước 12/
 ## 8. Việc cho kho và giao hàng
 
 - Chuẩn bị hộp quà Tết (hộp giấy kraft, thiệp, dây) cho C1, C5, C7, Q1–Q3 trước 05/01.
-- Mỗi hộp quà kèm thẻ QR Điểm Xanh (đã có mẫu A6 từ w49-02).
+- Hộp quà đặt trên web hoặc bán tại quầy thì kèm thẻ QR A6. Hộp quà bán trên Shopee, TikTok Shop, Lazada thì không kèm: sàn cấm thẻ dẫn khách ra ngoài.
 - Combo hàng nặng (2 can 3,8L) tính phí giao theo cân: chủ kiểm phí trước khi bày.

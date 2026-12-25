@@ -22,6 +22,7 @@ import { missingWebhookSecretMessage, unsignedWebhookAllowed } from '../../../co
 import { QUEUE_PANCAKE_EVENTS } from '../../../jobs/queues';
 import { addGomdonJob } from '../gomdon/gomdon-queue';
 import { PANCAKE_EVENT_DONE, PANCAKE_EVENT_STATUS, PANCAKE_JOB_EVENT, pancakeDedupeKey } from './pancake-webhook-dedupe';
+import { pancakePayloadFieldNames, pancakePayloadForStorage } from './pancake-webhook-storage';
 
 interface PancakeWebhookBody {
   /** Luồng cũ {event,data}. Pancake POS thực tế gửi nguyên object đơn (type='orders'). */
@@ -43,6 +44,7 @@ const eventTypeOf = (v: unknown): string | null => (typeof v === 'string' && v.t
 export class PancakeWebhookController {
   private readonly logger = new Logger(PancakeWebhookController.name);
   private readonly secret: string;
+  private readonly loggedFieldNames = new Set<string>();
 
   constructor(
     private readonly prisma: PrismaService,
@@ -78,7 +80,7 @@ export class PancakeWebhookController {
     let eventId: string;
     try {
       const event = await this.prisma.pancakeWebhookEvent.create({
-        data: { eventType, dedupeKey, rawPayload: body as object, status: PANCAKE_EVENT_STATUS.RECEIVED },
+        data: { eventType, dedupeKey, rawPayload: this.payloadToStore(eventType, body), status: PANCAKE_EVENT_STATUS.RECEIVED },
       });
       eventId = event.id;
     } catch (err) {
@@ -96,6 +98,23 @@ export class PancakeWebhookController {
       this.logger.error(`Enqueue webhook Pancake ${eventId} lỗi: ${safeErrorText(err)}`);
     }
     return { received: true };
+  }
+
+  /**
+   * Payload đã bỏ dữ liệu cá nhân. Cắt gọn mà ném thì lưu nguyên bản: thà giữ thừa dữ liệu 90 ngày còn hơn mất hẳn một lần đổi trạng thái.
+   * Tên trường ghi log một lần mỗi loại sự kiện mỗi lần khởi động, vì phần bị cắt không còn trong DB để đối chiếu hợp đồng field.
+   */
+  private payloadToStore(eventType: string, body: PancakeWebhookBody): object {
+    try {
+      if (!this.loggedFieldNames.has(eventType) && this.loggedFieldNames.size < 20) {
+        this.loggedFieldNames.add(eventType);
+        this.logger.log(`Webhook Pancake "${eventType.slice(0, 60)}" có các trường: ${pancakePayloadFieldNames(body).join(', ')}`);
+      }
+      return pancakePayloadForStorage(body);
+    } catch (err) {
+      this.logger.error(`Không cắt gọn được payload Pancake, lưu nguyên bản: ${safeErrorText(err)}`);
+      return body;
+    }
   }
 
   /** So token tĩnh chống timing-attack (so băm nên không lộ độ dài secret). */

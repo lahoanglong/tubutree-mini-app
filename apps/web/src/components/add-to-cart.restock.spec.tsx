@@ -166,6 +166,7 @@ describe('AddToCart — Báo tôi khi có hàng', () => {
     click(restockButton(container));
     expect(mocks.push).toHaveBeenCalledWith('/dang-nhap?returnTo=%2Fsan-pham%2Fdau-goi');
     expect(JSON.parse(sessionStorage.getItem('tubu_pending_restock')!)).toMatchObject({ variationId: 'v1' });
+    expect(JSON.parse(sessionStorage.getItem('tubu_login_intent')!)).toMatchObject({ kind: 'restock', id: 'v1', path: '/san-pham/dau-goi' });
     expect(mocks.subscribeRestock).not.toHaveBeenCalled();
   });
 

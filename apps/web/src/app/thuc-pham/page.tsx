@@ -10,6 +10,7 @@ import { SITE_URL } from '@/lib/site';
 import { API_MAX_PAGE, FOOD_PAGE_SIZE, parsePage } from '@/lib/zone-paging';
 import { fetchWholeZoneCatalog, sliceZonePage } from '@/lib/zone-catalog';
 import { JsonLd } from '@/components/seo/json-ld';
+import { ZonePageNumbers } from '@/components/zone/zone-page-numbers';
 import { FoodFilterBar } from '@/components/food-zone/food-filter-bar';
 import { fetchFoodGuides, FoodGuides } from '@/components/food-zone/food-guides';
 import { MealKitConcierge } from '@/components/food-zone/meal-kit-concierge';
@@ -74,10 +75,11 @@ export default async function FoodZonePage({ searchParams }: Props) {
       {ld && <JsonLd data={ld} />}
       <FoodZoneView zone={zone} products={products} now={new Date()} concierge={zone.aiConcierge ? <MealKitConcierge /> : undefined} filterBar={<FoodFilterBar base="/thuc-pham" filter={filter} counts={counts} />} emptyText={isFiltered(filter) ? fillWebCopy('foodZone.emptyFiltered') : undefined} />
       {pages > 1 && (
-        <nav aria-label="Phân trang" data-zone-pager="" className="flex items-center justify-center gap-4 bg-[var(--fm-cream)] pb-8 text-sm font-semibold text-[var(--fm-leaf)]">
+        <nav aria-label="Phân trang" data-zone-pager="" className="flex items-center justify-center gap-4 lg:flex-wrap bg-[var(--fm-cream)] pb-8 text-sm font-semibold text-[var(--fm-leaf)]">
           {page > 1 ? <Link href={pageHref(page - 1, filter)} rel="prev">← Trang trước</Link> : <span aria-hidden className="opacity-40">← Trang trước</span>}
           <span>Trang {page}/{pages}</span>
           {page < pages ? <Link href={pageHref(page + 1, filter)} rel="next">Trang sau →</Link> : <span aria-hidden className="opacity-40">Trang sau →</span>}
+          {!isFiltered(filter) && <ZonePageNumbers page={page} pages={pages} hrefFor={(n) => pageHref(n, filter)} />}
         </nav>
       )}
       <FoodGuides items={guides} />

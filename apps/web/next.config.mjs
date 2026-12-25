@@ -66,6 +66,19 @@ const nextConfig = {
       ...config.resolve.alias,
       '@tubutree/shared-types$': path.join(dirname, '../../packages/shared-types/src/index.ts'),
     };
+    // Chỉ gói trình duyệt bản phát hành: máy chủ tra bảng chữ tại chỗ, `next dev` giữ nguyên để sửa chữ là thấy ngay.
+    if (!isServer && !nextRuntime && !dev) {
+      config.module.rules.push({
+        test: /\.tsx?$/,
+        include: [path.join(dirname, 'src'), path.join(dirname, '../../packages/app-core/src')],
+        enforce: 'pre',
+        loader: path.join(dirname, 'inline-copy-loader.cjs'),
+      });
+    }
+    // Bộ định tuyến của Next làm React dựng lại khung trang liên tục khi trang còn đợi mã: lý do nằm trong tệp loader.
+    if (!isServer && !nextRuntime) {
+      config.module.rules.push({ test: require('./next-defer-loader.cjs').ROUTER_FILES, enforce: 'pre', loader: path.join(dirname, 'next-defer-loader.cjs') });
+    }
     // Next đặt minSize 20.000 B cho chunk chung phía trình duyệt. Layout và mỗi trang là điểm vào riêng: nhóm mô-đun dùng chung (cấu hình công khai,
     // chữ hỗ trợ, nav-depth, guest-ui...) nhỏ hơn mức đó thì không được tách mà bị chép vào từng điểm vào, và chỉ cần một trang đổi import là nhóm
     // vỡ, mỗi route khách nặng thêm 2–4 KB gzip. Đo 19/12 trên cùng một cây: 10.000 B làm JS tải lần đầu nhẹ hơn 7–10 KB gzip ở cả sáu route của
@@ -116,6 +129,7 @@ const nextConfig = {
   // Khoá dùng `*` thay `[slug]` vì picomatch hiểu `[slug]` là tập ký tự.
   outputFileTracingIncludes: {
     '/s/*/opengraph-image': ['./src/assets/fonts/BeVietnamPro-SemiBold.ttf', './src/assets/og-default.png'],
+    '/gio/*/opengraph-image': ['./src/assets/fonts/BeVietnamPro-SemiBold.ttf', './src/assets/og-default.png'],
     '/quay-qua/anh-chia-se': ['./src/assets/fonts/BeVietnamPro-SemiBold.ttf', './src/assets/og-default.png'],
   },
   ...(standalone ? { outputFileTracingRoot: path.join(dirname, '../../') } : {}),

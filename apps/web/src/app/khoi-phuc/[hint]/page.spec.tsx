@@ -39,14 +39,15 @@ beforeEach(() => {
 });
 
 describe('Trang chủ dựng sẵn cho khách đã có cookie phiên (HTML đầu, chưa hydrate)', () => {
-  it('khách cũ: dải ngữ cảnh (thẻ thành viên hay Việc cần làm) là MỘT khung chờ 64px trong HTML server; Danh mục rồi Bán chạy nhất, Mua lại nằm dưới kệ đầu', async () => {
+  it('khách cũ: dải ngữ cảnh (thẻ thành viên hay Việc cần làm) là MỘT khung chờ 64px trong HTML server; Danh mục đứng trên nó, rồi Bán chạy nhất, Mua lại nằm dưới kệ đầu', async () => {
     const html = await render('returning-2');
     expect(html).toContain('data-testid="member-card-loading"');
     expect(html).not.toContain('data-testid="todo-strip-loading"');
     const order = blocks(html);
     expect(order).toContain('member');
-    expect(order.indexOf('member')).toBeLessThan(order.indexOf('categories'));
-    expect(order.indexOf('categories')).toBeLessThan(order.indexOf('bestSellers'));
+    expect(order.indexOf('member')).toBeLessThan(order.indexOf('bestSellers'));
+    expect(order).toContain('categories');
+    expect(order.indexOf('categories')).toBeLessThan(order.indexOf('member'));
     if (order.includes('purchased')) expect(order.indexOf('bestSellers')).toBeLessThan(order.indexOf('purchased'));
   });
 

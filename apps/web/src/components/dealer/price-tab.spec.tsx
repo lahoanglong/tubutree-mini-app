@@ -53,6 +53,32 @@ describe('PriceTab: đơn của lần đặt trước trả lại do cùng Idemp
   });
 });
 
+describe('PriceTab: tạm dừng nhận chuyển khoản', () => {
+  async function show(creditLimit: number, config: Record<string, unknown>) {
+    const { fn } = mockFetch({ '/config/public': { body: config }, '/dealer/pricelist': { body: [ROW] }, '/dealer/templates': { body: [] } });
+    vi.stubGlobal('fetch', fn);
+    mounted = render(<PriceTab creditLimit={creditLimit} debt={0} />);
+    await flush();
+    click(mounted.container.querySelector('[aria-label^="Tăng số lượng"]'));
+    await flush();
+    return mounted.container;
+  }
+
+  it('cờ bật: không còn nút Trả trước; vượt hạn mức thì chỉ mời giảm số lượng', async () => {
+    const c = await show(1, { bankTransferPaused: true });
+    expect(byText(c, 'button', 'Trả trước')).toBeNull();
+    expect(byText(c, 'button', 'Ghi công nợ')).not.toBeNull();
+    expect(c.textContent).toContain('Vượt hạn mức công nợ');
+    expect(c.textContent).not.toContain('Trả trước');
+  });
+
+  it('cờ tắt: vẫn mời Trả trước khi vượt hạn mức', async () => {
+    const c = await show(1, {});
+    expect(byText(c, 'button', 'Trả trước')).not.toBeNull();
+    expect(c.textContent).toContain('Vượt hạn mức công nợ — chọn Trả trước hoặc giảm số lượng.');
+  });
+});
+
 describe('PriceTab: dòng phân loại của từng mặt hàng', () => {
   async function showRow(variation: string) {
     const { fn } = mockFetch({ '/dealer/pricelist': { body: [{ ...ROW, variation }] }, '/dealer/templates': { body: [] } });

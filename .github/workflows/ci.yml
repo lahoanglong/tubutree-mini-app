@@ -1,23 +1,62 @@
 name: CI
 
-# Trigger tự động BẬT LẠI 2026-09-18 — lý do tắt tạm 01/09 (VM prod down, đang test cục bộ)
-# không còn: điển hình prod đã dựng lại (VPS Vietnix, xem docs/2026-09-12-deploy-runbook.md
-# mục 4.3) và baseline hiện tại xanh toàn bộ (typecheck/lint/test đã verify lại 2026-09-18).
-# Vẫn chạy tay được qua workflow_dispatch khi cần (tab Actions → CI → Run workflow).
+# Một cửa cho mọi kiểm thử: job `plan` quyết định lượt này chạy gì (luật và test ở scripts/ci/ke-hoach-kiem-thu.mjs), job `summary` đối chiếu lại.
+#   - PR có chữ `release` trong tên nhánh, hoặc mang nhãn `full`: chạy đủ, kể cả khi còn nháp.
+#   - PR nháp khác: chỉ `quick` (kiểm kiểu, lint, an toàn migration).
+#   - PR hết nháp: chỉ đổi apps/web thì bỏ Mini, chỉ đổi apps/miniapp thì bỏ web, còn lại chạy đủ.
+#   - Push main: bỏ qua khi đúng SHA đó đã có dấu xanh đủ, không xác nhận được thì chạy đủ.
+#   - Hằng đêm 02:00 giờ VN và chạy tay: đủ.
+# Đọc kết quả ở "Tổng kết kiểm thử": job này đỏ cả khi một job cần thiết bị bỏ qua.
 on:
   workflow_dispatch: {}
+  schedule:
+    - cron: '0 19 * * *'
   push:
     branches: [main]
   pull_request:
     branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review, labeled]
 
 # Least-privilege GITHUB_TOKEN: workflow chỉ checkout + build/test, không push/comment/release.
 permissions:
   contents: read
 
+# Commit mới của PR huỷ lượt cũ; main, lượt đêm và chạy tay mỗi lượt một nhóm nên không bao giờ bị huỷ.
+# Biểu thức dài (lặp ở `plan` và `summary`) là sự kiện không đổi mức kiểm: gắn nhãn khác, hoặc hết nháp khi nhánh vốn đã chạy đủ.
+# Sự kiện đó không được huỷ lượt đang chạy, cũng không được chạy lại.
+concurrency:
+  group: ci-${{ (github.event_name != 'pull_request' || ((github.event.action == 'labeled' && (github.event.label.name != 'full' || contains(github.head_ref, 'release'))) || (github.event.action == 'ready_for_review' && (contains(github.head_ref, 'release') || contains(github.event.pull_request.labels.*.name, 'full'))))) && github.run_id || github.event.pull_request.number }}
+  cancel-in-progress: true
+
 jobs:
-  verify:
+  plan:
+    name: Chọn mức kiểm
+    if: ${{ !((github.event.action == 'labeled' && (github.event.label.name != 'full' || contains(github.head_ref, 'release'))) || (github.event.action == 'ready_for_review' && (contains(github.head_ref, 'release') || contains(github.event.pull_request.labels.*.name, 'full')))) }}
     runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+    outputs:
+      plan: ${{ steps.plan.outputs.plan }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Commit gộp của PR và cha thứ nhất, để so ra tệp đổi.
+          fetch-depth: 2
+
+      - id: plan
+        run: node scripts/ci/ke-hoach-kiem-thu.mjs ke-hoach
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  quick:
+    name: Kiểm nhanh
+    needs: plan
+    if: fromJSON(needs.plan.outputs.plan).jobs.quick
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
 
@@ -54,6 +93,10 @@ jobs:
         # Tên cũ của web là app.*: mặc định, link và chữ gửi khách phải dùng tubutree.com. Ngoại lệ cố ý nằm ở ALLOW trong scripts/ops/check-no-app-host.mjs. Chỉ đọc, không cần DB.
         run: node scripts/ops/check-no-app-host.mjs
 
+      - name: Chặn số điện thoại và IP thật
+        # Repo công khai. Dữ liệu thử dùng 0900000xxx và 203.0.113.x; danh sách cho phép ở đầu scripts/ops/check-no-real-contact.mjs. Log chỉ in giá trị đã che.
+        run: node scripts/ops/check-no-real-contact.mjs
+
       - name: Chốt an toàn migration mới
         # Chỉ quét migration MỚI của PR so với main: CHECK/FK thiếu NOT VALID, UPDATE không chia lô, CREATE INDEX không CONCURRENTLY trên bảng lớn, DROP TABLE/COLUMN. Ngoại lệ có lý do: xem đầu scripts/ci/check-migrations.mjs. Chỉ đọc, không cần DB.
         if: github.event_name == 'pull_request'
@@ -61,9 +104,68 @@ jobs:
           git fetch --no-tags --depth=400 origin "${{ github.base_ref }}"
           node scripts/ci/check-migrations.mjs --base "origin/${{ github.base_ref }}"
 
+  unit:
+    name: Test (${{ matrix.name }})
+    needs: plan
+    if: fromJSON(needs.plan.outputs.plan).jobs.unit
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      # Một mảnh đỏ không huỷ các mảnh khác.
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.plan).unit }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.9
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Prisma generate
+        run: pnpm db:generate
+
       - name: Test
         # Unit test (loại @tubutree/e2e — Playwright cần DB + dev server, chạy riêng ở e2e.yml).
-        run: pnpm test:ci
+        # Luôn chạy đủ mọi app: test của web, Mini và API đọc chéo mã nguồn của nhau (mini-arcade.spec.tsx, logo-size.spec.ts...).
+        run: pnpm test:ci:goi-lon -- --shard=${{ matrix.name }}
+
+      - name: Test các gói nhỏ
+        # Mọi gói ngoài bốn gói lớn, gói mới thêm tự vào đây. Không chia: vài gói chỉ có 2-3 tệp test.
+        if: matrix.small
+        run: pnpm test:ci:goi-nho
+
+  build:
+    name: Build và ngân sách gói
+    needs: plan
+    if: fromJSON(needs.plan.outputs.plan).jobs.build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.9
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Prisma generate
+        run: pnpm db:generate
 
       - name: Test script (scripts/**/*.test.mjs)
         # Test của script vận hành/release (node --test, không cần DB): đăng ZMP, kiểm chuyển hướng cutover. Glob do Node tự mở rộng, tệp test mới tự vào.
@@ -71,13 +173,14 @@ jobs:
 
       - name: Build
         # Bản build production của Mini App bắt buộc có địa chỉ API https (apps/miniapp/src/build-env.ts); bundle CI không đem đi deploy.
-        run: pnpm build
+        run: pnpm build ${{ !fromJSON(needs.plan.outputs.plan).web && '--filter=!@tubutree/web' || '' }} ${{ !fromJSON(needs.plan.outputs.plan).mini && '--filter=!@tubutree/miniapp' || '' }}
         env:
           VITE_API_BASE_URL: https://api.tubutree.com/api
 
       - name: Báo cáo kích thước bundle miniapp (chỉ cảnh báo, không chặn)
         # Ngưỡng là ngưỡng cảnh báo của dự án, KHÔNG phải giới hạn của Zalo (giới hạn dung lượng gói hiện hành: chưa kiểm).
         # Chỉnh bằng biến repo MINIAPP_ENTRY_WARN_KB / MINIAPP_TOTAL_WARN_KB; vượt thì hiện cảnh báo trên PR và bảng ở Summary.
+        if: fromJSON(needs.plan.outputs.plan).mini
         run: node scripts/ci/bundle-budget.cjs apps/miniapp/www
         env:
           MINIAPP_ENTRY_WARN_KB: ${{ vars.MINIAPP_ENTRY_WARN_KB || '312' }}
@@ -86,9 +189,80 @@ jobs:
       - name: Chunk lười Mini App (chặn)
         # Mô-đun cố ý nạp lười (bộ vẽ ảnh chia sẻ, game, khối dưới màn đầu…) phải còn chunk riêng và chỉ nạp bằng import(): experimentalMinChunkSize
         # có thể gộp chúng vào chunk import tĩnh (tubu-w20-02). Danh sách ở scripts/ci/mini-lazy-chunks.cjs.
+        if: fromJSON(needs.plan.outputs.plan).mini
         run: node scripts/ci/mini-lazy-chunks.cjs apps/miniapp/www
 
       - name: Ngân sách JS tải lần đầu của web (chặn / và /san-pham)
         # Ngưỡng ở scripts/ci/web-budget.json (số đo + 4%). Cả sáu route đỏ CI khi vượt.
         # HTML Trang chủ cần máy chủ có dữ liệu thật (--html-base) nên ở CI ghi "bỏ qua"; đo tay bằng lệnh trong scripts/ci/web-budget.cjs.
+        if: fromJSON(needs.plan.outputs.plan).web
         run: node scripts/ci/web-budget.cjs apps/web/.next
+
+  e2e:
+    name: Playwright E2E Tests
+    needs: plan
+    if: fromJSON(needs.plan.outputs.plan).jobs.e2e
+    uses: ./.github/workflows/e2e.yml
+    with:
+      matrix: ${{ toJSON(fromJSON(needs.plan.outputs.plan).e2e) }}
+    secrets: inherit
+
+  race:
+    name: Race suite
+    # Tài khoản có 20 máy cùng lúc. Lượt đủ mở ngay 14 e2e, 4 mảnh Test, build và kiểm nhanh; race và docker ngắn hơn e2e nên nhận máy vừa trống.
+    # !cancelled(): Test đỏ thì race vẫn chạy.
+    needs: [plan, unit]
+    if: ${{ !cancelled() && needs.plan.result == 'success' && fromJSON(needs.plan.outputs.plan).jobs.race }}
+    uses: ./.github/workflows/race.yml
+
+  docker:
+    name: Docker build
+    # Chờ máy như race ở trên; chỉ có hai máy vừa trống nên docker-build.yml đặt max-parallel: 2.
+    needs: [plan, quick, build]
+    if: ${{ !cancelled() && needs.plan.result == 'success' && fromJSON(needs.plan.outputs.plan).jobs.docker }}
+    uses: ./.github/workflows/docker-build.yml
+    with:
+      apps: ${{ toJSON(fromJSON(needs.plan.outputs.plan).docker) }}
+
+  summary:
+    # Sự kiện không đổi mức kiểm mang tên khác, để nó không đè kết quả thật của cùng SHA.
+    name: ${{ ((github.event.action == 'labeled' && (github.event.label.name != 'full' || contains(github.head_ref, 'release'))) || (github.event.action == 'ready_for_review' && (contains(github.head_ref, 'release') || contains(github.event.pull_request.labels.*.name, 'full')))) && 'Không kiểm (sự kiện không đổi mức)' || 'Tổng kết kiểm thử' }}
+    needs: [plan, quick, unit, build, e2e, race, docker]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    env:
+      NO_CHANGE: ${{ (github.event.action == 'labeled' && (github.event.label.name != 'full' || contains(github.head_ref, 'release'))) || (github.event.action == 'ready_for_review' && (contains(github.head_ref, 'release') || contains(github.event.pull_request.labels.*.name, 'full'))) }}
+    steps:
+      - uses: actions/checkout@v4
+        if: env.NO_CHANGE == 'false'
+
+      - name: Đối chiếu kết quả với kế hoạch
+        if: env.NO_CHANGE == 'false'
+        run: node scripts/ci/ke-hoach-kiem-thu.mjs tong-ket
+        env:
+          PLAN: ${{ needs.plan.outputs.plan }}
+          NEEDS: ${{ toJSON(needs) }}
+          # Để đọc kết quả từng mảnh Test qua API.
+          GH_TOKEN: ${{ github.token }}
+
+      - name: So cây mã đã kiểm với đầu nhánh
+        # PR được kiểm trên commit gộp. Main đi thẳng tới đầu nhánh, nên chỉ đóng dấu khi hai cây giống hệt nhau.
+        id: tree
+        if: fromJSON(needs.plan.outputs.plan || '{}').mode == 'full'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          tested=$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$GITHUB_SHA" -q .tree.sha) || tested=
+          head=$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$HEAD_SHA" -q .tree.sha) || head=
+          echo "đã kiểm: ${tested:-không đọc được}, đầu nhánh: ${head:-không đọc được}"
+          if [ -n "$tested" ] && [ "$tested" = "$head" ]; then echo "same=1" >> "$GITHUB_OUTPUT"; fi
+
+      - name: Dấu xanh đủ trên đúng SHA
+        # Push main tìm đúng tên bước này để khỏi chạy lại (findProvenRun).
+        if: steps.tree.outputs.same == '1'
+        run: echo "Đã xanh đủ, push main trên SHA này không chạy lại."

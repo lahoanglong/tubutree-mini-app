@@ -2,7 +2,7 @@ name: Deploy API to VM
 
 # Push lên main đụng tới API/packages/compose → tự SSH vào máy chủ build lại.
 # Cần 3 secret (Settings → Secrets and variables → Actions):
-#   VM_HOST     = IP máy chủ đang chạy (VPS Vietnix: 14.225.207.177)
+#   VM_HOST     = IP máy chủ đang chạy (VPS Vietnix: IP_VPS_TUBU)
 #   VM_USER     = user SSH trên máy đó
 #   VM_SSH_KEY  = private key (toàn bộ nội dung file id_ed25519) có public key đã thêm vào ~/.ssh/authorized_keys
 # và 2 biến repo (Settings → Variables), có mặc định cho VPS Vietnix:

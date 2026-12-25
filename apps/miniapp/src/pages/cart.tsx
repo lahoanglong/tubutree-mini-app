@@ -112,6 +112,7 @@ import { subtotalBucket } from '@tubutree/shared-types';
 import { setCheckoutEntry, trackEvent } from '../services/analytics';
 import { isTransientError } from '../services/query-client';
 import { PageHeader } from '../components/ui/page-header';
+import { CartShareButton } from '../components/cart/cart-share-button';
 import { Checkbox } from '../components/ui/form';
 import { SR_ONLY } from '../components/ui/sr-only';
 import { IconButton } from '../components/ui/icon-button';
@@ -320,7 +321,7 @@ export default function CartPage() {
     enabled: phase === 'authenticated',
     staleTime: 0,
   });
-  const hasEventGift = phase === 'authenticated' && !!eventGiftQ.data?.gift;
+  const hasEventGift = phase === 'authenticated' && !!(eventGiftQ.data?.gift || eventGiftQ.data?.outOfStock);
   // Dòng "Giao tới …" đầu giỏ (w75-03): địa chỉ Thanh toán chọn sẵn, cùng khoá sổ địa chỉ với Thanh toán nên đổi ở Sổ địa chỉ là giỏ thấy ngay;
   // khách vừa chọn địa chỉ khác ở Thanh toán rồi về giỏ sửa thì theo bản nháp mà Thanh toán sẽ mở lại.
   const userId = useAuthStore((s) => s.user?.id);
@@ -800,7 +801,7 @@ export default function CartPage() {
         paddingBottom: 'calc(var(--sticky-bar-h, 150px) + 16px)',
       }}
     >
-      <PageHeader title="Giỏ hàng" />
+      <PageHeader title="Giỏ hàng" actions={<CartShareButton lines={summary.items} />} />
       <StorefrontContextBar />
       <DiscontinuedNotice
         lines={summary.unavailableItems ?? []}

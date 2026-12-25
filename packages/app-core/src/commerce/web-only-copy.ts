@@ -46,6 +46,7 @@ export const WEB_ONLY_COPY: Record<string, string> = {
   'pdp.videoThumb': 'Xem video',
   'checkout.priceChangedHint': 'Giá ưu đãi đã thay đổi. Bạn cập nhật giá mới rồi đặt tiếp nhé.',
   'checkout.moreLines': 'Xem thêm {n} sản phẩm',
+  'checkout.moreItems': 'và {n} món nữa',
   'checkout.fewerLines': 'Thu gọn',
   'checkout.placeWith': 'Đặt hàng · {price}',
   'checkout.changeCode': 'Đổi mã',
@@ -81,6 +82,7 @@ export const WEB_ONLY_COPY: Record<string, string> = {
   'mealKit.freeship': 'Đủ Miễn phí giao hàng',
   'mealKit.gap': 'Thêm {amount} để Miễn phí giao hàng',
   'cart.voucherHint.applyCta': 'Áp dụng',
+  'wait.slow': 'Mạng chậm, vẫn đang tải…',
 };
 
 export function fillWebCopy(key: string, vars: Record<string, string | number> = {}): string {
@@ -113,6 +115,7 @@ export const WEB_ONLY_COPY_MAX: Record<string, number | null> = {
   'guide.intro': null,
   'guide.reviewed': 20,
   'guide.slotHint': 20,
+  'wait.slow': 26,
   'guide.pillAll': 10,
   'guide.featuredShop': 26,
   'guide.relatedTitle': 26,
@@ -130,6 +133,7 @@ export const WEB_ONLY_COPY_MAX: Record<string, number | null> = {
   'pdp.videoThumb': 12,
   'checkout.priceChangedHint': null,
   'checkout.moreLines': 24,
+  'checkout.moreItems': 16,
   'checkout.fewerLines': 10,
   'checkout.placeWith': 24,
   'checkout.changeCode': 10,

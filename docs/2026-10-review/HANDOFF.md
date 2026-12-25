@@ -19,7 +19,7 @@ Lý do bàn giao: máy cũ hay crash. Mọi tiến độ đã nằm trong git; w
 | Đợt E (PE-1a, PE-1b, PE-2, PE-3, PE-4, PE-5) | XONG, đã merge, CHƯA deploy |
 | Đợt F (PF-1..PF-4, PF-5a, PF-5b, PF-6a, PF-6b: a11y miniapp và web, hành vi miniapp, điểm thu hồi/xoá đánh giá, vòng quay chặn điểm đơn còn đổi trả, PC-7/PC-9 web, minor) | XONG, đã merge, kiểm lại toàn bộ (mục 2 của `99-release-readiness.md`), CHƯA deploy. Mục 5c của báo cáo 99 liệt kê từng gói |
 
-PROD (VPS Vietnix `chodeli-vps` 14.225.207.177, `/opt/tubutree`) đang chạy `cb92dc8` = Đợt A+B. Miniapp CHƯA lên Zalo. Không deploy Đợt C/D khi chưa có lệnh rõ của chủ dự án.
+PROD (VPS Vietnix `chodeli-vps` IP_VPS_TUBU, `/opt/tubutree`) đang chạy `cb92dc8` = Đợt A+B. Miniapp CHƯA lên Zalo. Không deploy Đợt C/D khi chưa có lệnh rõ của chủ dự án.
 
 ### Verify sau merge C2 (HEAD `4b53388`)
 - Đã chạy, đạt: `tsc --noEmit` apps/api, apps/miniapp, apps/web, apps/e2e đều 0 lỗi (sau `npx prisma generate`); API unit `npx jest` = 159 suite / 2872 test pass.
@@ -96,7 +96,7 @@ Cách đã dùng cho `cb92dc8`: `git bundle` lên VPS, `pg_dump` backup trước
 
 ## 8. Việc chỉ chủ dự án làm được
 
-- Cloudflare: trỏ `api.tubutree.com` và `app.tubutree.com` về 14.225.207.177, DNS-only, không proxy (hiện vẫn trỏ IP GCP đã chết 34.142.194.160); sau đó mới cấp SSL.
+- Cloudflare: trỏ `api.tubutree.com` và `app.tubutree.com` về IP_VPS_TUBU, DNS-only, không proxy (hiện vẫn trỏ IP GCP đã chết IP_GCP_CU); sau đó mới cấp SSL.
 - Duyệt quy tắc PA-7: đơn đã thưởng cho cùng người mời thì không thưởng lại.
 - Quyết định 3 mục PC-6 ở mục 6.
 - Quét QR UAT trên Zalo thật (checklist từng bước ở `UAT-ZALO.md`); nhập nội dung FAQ/Academy.

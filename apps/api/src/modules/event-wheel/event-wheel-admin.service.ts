@@ -25,6 +25,7 @@ import {
   hasPointsBudget,
 } from './event-wheel.rules';
 import { pointsBudgetView } from './event-wheel-budget';
+import { giftStockRows } from './event-wheel-gift-stock';
 import { anyTierWeight, parseTierWeights } from './event-wheel-tiers';
 import {
   XMAS_2026_COUPONS,
@@ -216,9 +217,9 @@ export class EventWheelAdminService {
             color: null,
             milestones: [3, 5],
             rules: [
-              'Đăng nhập bằng tài khoản có số điện thoại để nhận 3 lượt quay đầu tiên.',
+              'Đăng nhập bằng Zalo hoặc tài khoản có số điện thoại để nhận 3 lượt quay đầu tiên.',
               'Làm nhiệm vụ để nhận thêm lượt. Quay đủ 3 lượt mở Rương Bạc, đủ 5 lượt mở Rương Vàng.',
-              'Mỗi số điện thoại nhận tối đa 1 quà hiện vật trong sự kiện. Đã trúng rồi thì các lượt sau là Điểm Xanh, mã giảm giá hoặc thêm lượt.',
+              'Mỗi tài khoản và mỗi số điện thoại nhận hàng được tối đa 1 quà hiện vật trong sự kiện. Đã trúng rồi thì các lượt sau là Điểm Xanh, mã giảm giá hoặc thêm lượt.',
               'Quà hiện vật giữ 7 ngày trong Túi quà, giao kèm đơn với giá 0đ.',
               'Đơn có quà từ {nguong} được miễn phí giao. Dưới {nguong}, phí giao là {phi}.',
             ],
@@ -524,7 +525,8 @@ export class EventWheelAdminService {
   async stats(id: string) {
     const event = await this.prisma.seasonalEvent.findUnique({ where: { id } });
     if (!event) throw new NotFoundException('Không tìm thấy sự kiện.');
-    const [spins, players, claims, orders] = await Promise.all([
+    const [giftStock, spins, players, claims, orders] = await Promise.all([
+      giftStockRows(this.prisma, { eventId: id }),
       this.prisma.seasonalEventSpin.count({ where: { eventId: id, milestoneAt: null } }),
       this.prisma.$queryRaw<
         { n: number }[]
@@ -544,6 +546,7 @@ export class EventWheelAdminService {
     const bySource = await this.statsBySource(event);
     return {
       bySource,
+      giftStock,
       spins,
       players: Number(players[0]?.n ?? 0),
       gifts: Object.fromEntries(claims.map((c) => [c.status, c._count._all])) as Record<

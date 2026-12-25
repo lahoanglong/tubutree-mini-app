@@ -1,4 +1,4 @@
-import { GIFT_SHIP_LINES } from './event-wheel-view';
+import { GIFT_SHIP_LINES, giftOutOfStockLine } from './event-wheel-view';
 import { ConflictException, Injectable } from '@nestjs/common';
 import type { OrderStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -71,11 +71,16 @@ export class EventWheelGiftService {
 
   /** Món quà khách đã bấm "Nhận quà ngay", còn hạn, còn bán và còn hàng. Không xét cờ hay ngày kết thúc: quà đã trúng dùng được tới hết hạn. */
   async pending(userId: string): Promise<EventGiftLine | null> {
+    return (await this.inCart(userId)).gift;
+  }
+
+  /** Như `pending`, kèm món quà vẫn của khách nhưng kho đang hết hoặc món đang ngừng bán, để giỏ nói rõ thay vì ẩn quà. */
+  async inCart(userId: string): Promise<{ gift: EventGiftLine | null; outOfStock?: { claimId: string; label: string; line: string } }> {
     const claim = await this.prisma.seasonalEventGiftClaim.findFirst({
       where: { userId, status: 'IN_CART', expiresAt: { gt: new Date() } },
       orderBy: { updatedAt: 'desc' },
     });
-    if (!claim) return null;
+    if (!claim) return { gift: null };
     const [variation, event, flatFee] = await Promise.all([
       this.prisma.variation.findFirst({
         where: { id: claim.variationId, stock: { gt: 0 }, ...SELLABLE_PANCAKE_VARIATION_WHERE },
@@ -92,20 +97,23 @@ export class EventWheelGiftService {
       }),
       this.config.get<number>('shipping.flat_fee_below_threshold', 19000),
     ]);
-    if (!variation || !event) return null;
+    if (!event) return { gift: null };
+    if (!variation) return { gift: null, outOfStock: { claimId: claim.id, label: claim.label, line: giftOutOfStockLine(claim.expiresAt) } };
     return {
-      claimId: claim.id,
-      variationId: claim.variationId,
-      label: claim.label,
-      productName: variation.product.name,
-      productSlug: variation.product.slug,
-      variationName: variation.name,
-      imageUrl: httpsOrNull(variation.imageUrl ?? variation.product.images[0]),
-      expiresAt: claim.expiresAt,
-      freeshipThresholdVnd: event.freeshipThresholdVnd,
-      themeKey: event.themeKey,
-      stock: variation.stock,
-      flatFee,
+      gift: {
+        claimId: claim.id,
+        variationId: claim.variationId,
+        label: claim.label,
+        productName: variation.product.name,
+        productSlug: variation.product.slug,
+        variationName: variation.name,
+        imageUrl: httpsOrNull(variation.imageUrl ?? variation.product.images[0]),
+        expiresAt: claim.expiresAt,
+        freeshipThresholdVnd: event.freeshipThresholdVnd,
+        themeKey: event.themeKey,
+        stock: variation.stock,
+        flatFee,
+      },
     };
   }
 
@@ -147,6 +155,41 @@ export class EventWheelGiftService {
     }
     return out;
   }
+}
+
+export const GIFT_PHONE_USED =
+  'Số điện thoại nhận hàng này đã nhận quà của sự kiện. Bạn chọn địa chỉ có số khác, hoặc bỏ quà khỏi giỏ để đặt đơn.';
+const GIFT_PHONE_USED_EDIT = 'Số điện thoại này đã nhận quà của sự kiện. Đơn có quà tặng, bạn chọn số khác nhé.';
+
+const phoneTail = (phone: string) => phone.replace(/\D/g, '').slice(-9);
+
+/** Cùng một số nhận hàng dù viết 0… hay 84…. */
+export const sameGiftPhone = (a: string, b: string): boolean => phoneTail(a) === phoneTail(b);
+
+/**
+ * Trần quà theo SĐT GIAO HÀNG, trong transaction đặt đơn: một người mở nhiều tài khoản Zalo vẫn chỉ nhận được số quà của một khách về
+ * cùng một số. Đếm quà đã theo đơn (kể cả đơn bom hàng); đơn huỷ trước khi gửi trả quà về túi nên không tính. Số so theo 9 chữ số cuối
+ * vì sổ địa chỉ có cả 0… lẫn 84…. Khoá theo số để hai tài khoản đặt cùng lúc không cùng lọt.
+ */
+export async function assertGiftPhoneFree(tx: Prisma.TransactionClient, claimId: string, phone: string, message = GIFT_PHONE_USED): Promise<void> {
+  const tail = phoneTail(phone);
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`event-wheel:ship-phone:${tail}`}, 0))`;
+  const [row] = await tx.$queryRaw<{ used: number; max: number }[]>`
+    SELECT e."maxPhysicalGiftsPerUser" AS max,
+           (SELECT count(*)::int FROM "seasonal_event_gift_claims" c
+              JOIN "orders" o ON o."id" = c."orderId"
+             WHERE c."eventId" = mine."eventId" AND c."id" <> mine."id" AND c."status" IN ('REDEEMED', 'CANCELLED')
+               AND right(regexp_replace(o."shippingAddress"->>'phone', '[^0-9]', '', 'g'), 9) = ${tail}) AS used
+      FROM "seasonal_event_gift_claims" mine
+      JOIN "seasonal_events" e ON e."id" = mine."eventId"
+     WHERE mine."id" = ${claimId}`;
+  if (row && row.used >= row.max) throw eventGiftChangedError(message);
+}
+
+/** Khách tự đổi SĐT nhận hàng của đơn kèm quà: kiểm lại trần theo số mới, không thì đặt bằng số khác rồi đổi về là lách được. Gọi trước khi khoá dòng đơn. */
+export async function assertGiftOrderPhoneFree(tx: Prisma.TransactionClient, orderId: string, phone: string): Promise<void> {
+  const claim = await tx.seasonalEventGiftClaim.findFirst({ where: { orderId, status: 'REDEEMED' }, select: { id: true } });
+  if (claim) await assertGiftPhoneFree(tx, claim.id, phone, GIFT_PHONE_USED_EDIT);
 }
 
 /**

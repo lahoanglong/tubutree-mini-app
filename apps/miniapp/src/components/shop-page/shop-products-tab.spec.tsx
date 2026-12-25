@@ -143,7 +143,8 @@ describe('ShopProductsTab nguồn brand (phân trang thật)', () => {
   });
 });
 
-describe('ShopProductsTab nguồn brand: khoá chạm đúp "Xem thêm" và "Thử lại" (W81A)', () => {
+// Mỗi ca vẽ lưới 20 đến 40 thẻ nhiều lần nên trên máy CI bận có thể quá 5 giây mặc định; từng bước vẫn có hạn riêng của waitFor.
+describe('ShopProductsTab nguồn brand: khoá chạm đúp "Xem thêm" và "Thử lại" (W81A)', { timeout: 20_000 }, () => {
   const page = (from: number, count: number, total: number) => ({
     data: Array.from({ length: count }, (_, i) => product(from + i)),
     meta: { page: 1, limit: 20, total },

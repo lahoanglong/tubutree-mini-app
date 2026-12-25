@@ -18,12 +18,13 @@ import { readCompanyIdentity } from './company-config';
 import { CATALOG_LAUNCH_DATE_KEY, publicCatalogLaunchDate } from '../catalog/catalog-launch-date';
 import { readGreenCornerConfig } from '../reviews/review-green-corner';
 import { GREEN_CORNER_MAX_PHOTOS } from '@tubutree/shared-types';
-import { GIFT_WRAP_ENABLED_KEY } from '@tubutree/shared-types';
+import { CART_SHARE_ENABLED_KEY, GIFT_WRAP_ENABLED_KEY } from '@tubutree/shared-types';
 import { FREESHIP_BOOSTER_ENABLED_KEY } from '../catalog/upsell/freeship-upsell';
 import { ECO_HOME_QUIZ_KEY } from '../catalog/eco-home-quiz';
 import { EVENT_WHEEL_ENABLED_KEY, EVENT_WHEEL_ENTRY_KEY } from '../event-wheel/event-wheel.rules';
 import { RETURN_PACKAGING_NUDGE_KEY } from '../waste-exchange/customer/waste-return-packaging';
 import { WEB_GUEST_CHECKOUT_ENABLED_KEY } from '../checkout/guest/guest-checkout.config';
+import { bankTransferPaused } from '../checkout/bank-transfer-pause';
 import { PERF_RUM_ENABLED_KEY, PERF_RUM_SAMPLE_PCT_DEFAULT, PERF_RUM_SAMPLE_PCT_KEY, normalizeSamplePct } from '../analytics/vitals/vitals-rules';
 import { REFILL_FIRST_ENABLED_KEY, REFILL_VARIANT_UI_ENABLED_KEY } from '../catalog/refill/refill-pairs';
 import { MSS_ORDER_CONSENT_PRECHECKED_KEY, TUBU_ZALO_PHONE_DEFAULT, TUBU_ZALO_PHONE_KEY, orderZaloGateOpen, tubuZaloPhoneOf, type OrderZaloGate } from './order-zalo-config';
@@ -230,7 +231,9 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     eventWheelEntry,
     scanShopShelf,
     b2bGifting,
+    transferPaused,
     guestCartReminder,
+    cartShare,
   ] = await Promise.all([
     config.get<number>('shipping.free_threshold', FREE_SHIP_THRESHOLD_DEFAULT),
     config.get<number>('subscribe.discount_pct', 0.12),
@@ -340,7 +343,10 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     config.get<unknown>(SCAN_SHOP_SHELF_ENABLED_KEY, false).catch(() => false),
     // Quà tặng doanh nghiệp: tự bắt lỗi đọc (cờ tắt, bảng mặc định).
     readB2bGifting(config),
+    // Đọc lỗi thì coi như không dừng: chỉ mất phần ẩn lựa chọn, báo giá và đặt đơn vẫn tự khoá.
+    bankTransferPaused(config).catch(() => false),
     config.get<unknown>(WEB_GUEST_CART_REMINDER_KEY, false).catch(() => false),
+    config.get<unknown>(CART_SHARE_ENABLED_KEY, false).catch(() => false),
   ]);
   const zaloGate = orderZaloGate?.();
   const subscribePrograms = publicSubscribePrograms(await config.get<unknown>(PARTNER_PROGRAMS_KEY, null).catch(() => null));
@@ -532,7 +538,9 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     // Trang Quà tặng doanh nghiệp: chỉ có khoá khi cờ `b2b.gifting_enabled` bật (cờ tắt thì cấu hình công khai không đổi một byte); bảng bậc luôn hợp lệ.
     ...(b2bGifting.enabled ? { b2bGifting: { tiers: b2bGifting.tiers } } : {}),
     ...(eventWheelEntry === true ? { eventWheelEntryEnabled: true as const } : {}),
+    ...(transferPaused ? { bankTransferPaused: true as const } : {}),
     ...(guestCartReminder === true ? { guestCartReminderEnabled: true as const } : {}),
+    ...(cartShare === true ? { cartShareEnabled: true as const } : {}),
   };
 }
 

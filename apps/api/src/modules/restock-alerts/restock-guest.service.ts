@@ -1,6 +1,14 @@
 import { ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { RESTOCK_GUEST_KEEP_DAYS, type RestockGuestResult, type RestockGuestWaitersPage } from '@tubutree/shared-types';
+import type { Prisma } from '@prisma/client';
+import {
+  RESTOCK_GUEST_KEEP_DAYS,
+  type RestockGuestContactResult,
+  type RestockGuestPhone,
+  type RestockGuestReady,
+  type RestockGuestResult,
+  type RestockGuestWaitersPage,
+} from '@tubutree/shared-types';
 import { hashIp } from '../../common/ip-hash';
 import type { Env } from '../../config/env.validation';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -41,10 +49,19 @@ export interface RestockGuestStatus {
 /** Ngày giờ Việt Nam dạng `Date` nửa đêm UTC, khớp cột DATE. */
 const vnDay = (now: Date): Date => new Date(Math.floor((now.getTime() + VN_OFFSET_MS) / DAY_MS) * DAY_MS);
 const keepFrom = (now: Date): Date => new Date(now.getTime() - RESTOCK_GUEST_KEEP_DAYS * DAY_MS);
+const notContacted = (now: Date) => ({ contactedAt: null, createdAt: { gt: keepFrom(now) } });
+
+/** `admin_audit_logs.action` của các thao tác trên một dòng khách để lại số. */
+export const RESTOCK_GUEST_AUDIT = {
+  view: 'RESTOCK_GUEST_PHONE_VIEW',
+  contacted: 'RESTOCK_GUEST_CONTACTED',
+  undo: 'RESTOCK_GUEST_CONTACT_UNDO',
+} as const;
 
 /**
  * Khách chưa đăng nhập để lại số điện thoại ở món hết hàng (cờ catalog.restock_guest_enabled, chỉ có tác dụng khi catalog.restock_alert_enabled
- * bật). Chỉ ghi nhu cầu để kho quyết nhập hàng: lớp này không gửi tin nào. Không ghi số vào log, lỗi hay phản hồi.
+ * bật). Ghi nhu cầu để kho quyết nhập hàng và để nhân viên gọi tay khi hàng về: lớp này không gửi tin nào. Không ghi số vào log hay lỗi; số đầy đủ
+ * chỉ ra ở `revealPhone`.
  */
 @Injectable()
 export class RestockGuestService {
@@ -102,11 +119,11 @@ export class RestockGuestService {
     const { phone, variationId, consentVersion } = input;
     await this.prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`restock-guest:${phone}`}))`;
-      if ((await tx.restockGuestAlert.count({ where: { phone, restockedAt: null } })) >= RESTOCK_MAX_PENDING_PER_USER) return;
-      // Hàng đã về một lần rồi lại hết: khách vừa đồng ý lại, nên chờ đợt mới với ngày giữ mới. Dòng còn chờ thì giữ nguyên ngày cũ.
+      if ((await tx.restockGuestAlert.count({ where: { phone, restockedAt: null, contactedAt: null } })) >= RESTOCK_MAX_PENDING_PER_USER) return;
+      // Hàng đã về một lần rồi lại hết, hoặc nhân viên đã báo: khách vừa đồng ý lại, nên chờ đợt mới với ngày giữ mới. Dòng còn chờ thì giữ nguyên ngày cũ.
       const again = await tx.restockGuestAlert.updateMany({
-        where: { phone, variationId, restockedAt: { not: null } },
-        data: { restockedAt: null, createdAt: now, consentVersion },
+        where: { phone, variationId, OR: [{ restockedAt: { not: null } }, { contactedAt: { not: null } }] },
+        data: { restockedAt: null, contactedAt: null, contactedById: null, createdAt: now, consentVersion },
       });
       if (again.count > 0) return;
       await tx.restockGuestAlert.createMany({ data: [{ phone, variationId, consentVersion, createdAt: now }], skipDuplicates: true });
@@ -137,16 +154,100 @@ export class RestockGuestService {
     });
   }
 
+  /**
+   * Biến thể đang có hàng mà còn khách chưa được báo, khách để lại số sớm nhất đứng trước. Đọc theo tồn chứ không theo `restockedAt`: hàng vừa về mà
+   * cron chưa chạy vẫn phải thấy, hàng đã hết lại thì không gọi khách nữa.
+   */
+  async ready(now = new Date()): Promise<RestockGuestReady> {
+    if (!(await this.enabled())) return { rows: [] };
+    const groups = await this.prisma.restockGuestAlert.groupBy({
+      by: ['variationId'],
+      where: { ...notContacted(now), variation: { ...RESTOCK_PLAN_VARIATION_WHERE, stock: { gt: 0 } } },
+      _count: { _all: true },
+      orderBy: [{ _min: { createdAt: 'asc' } }, { variationId: 'asc' }],
+    });
+    const variations = await this.prisma.variation.findMany({
+      where: { id: { in: groups.map((g) => g.variationId) } },
+      select: { id: true, sku: true, name: true, product: { select: { name: true } } },
+    });
+    const byId = new Map(variations.map((v) => [v.id, v]));
+    return {
+      rows: groups.flatMap((g) => {
+        const v = byId.get(g.variationId);
+        return v ? [{ variationId: v.id, productName: v.product.name, variationName: v.name, sku: v.sku, count: g._count._all }] : [];
+      }),
+    };
+  }
+
+  /** Nhật ký ghi cùng giao dịch và trước khi trả số: không ghi được thì không ai thấy số. */
+  async revealPhone(actorId: string, id: string, now = new Date()): Promise<RestockGuestPhone> {
+    await this.assertOpen();
+    return this.prisma.$transaction(async (tx) => {
+      const row = await tx.restockGuestAlert.findFirst({
+        where: { id, createdAt: { gt: keepFrom(now) } },
+        select: { phone: true, variationId: true, contactedAt: true },
+      });
+      if (!row) throw this.gone();
+      if (row.contactedAt) throw new ConflictException('Khách này đã được báo rồi.');
+      await this.audit(tx, actorId, RESTOCK_GUEST_AUDIT.view, id, row.variationId);
+      return { phone: row.phone };
+    });
+  }
+
+  /** Người bấm sau nhận `other` thay vì lỗi, để biết đồng nghiệp đã gọi khách này. */
+  async markContacted(actorId: string, id: string, now = new Date()): Promise<RestockGuestContactResult> {
+    await this.assertOpen();
+    return this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.restockGuestAlert.updateMany({ where: { id, ...notContacted(now) }, data: { contactedAt: now, contactedById: actorId } });
+      const row = await tx.restockGuestAlert.findFirst({ where: { id, createdAt: { gt: keepFrom(now) } }, select: { variationId: true, contactedById: true } });
+      if (!row) throw this.gone();
+      if (count > 0) await this.audit(tx, actorId, RESTOCK_GUEST_AUDIT.contacted, id, row.variationId);
+      // Đồng nghiệp hoàn tác đúng giữa hai câu trên: dòng lại đang chờ, không được báo là đã xong.
+      if (row.contactedById === null) throw new ConflictException('Đồng nghiệp vừa hoàn tác khách này, bạn bấm lại nhé.');
+      return { contactedBy: row.contactedById === actorId ? 'me' : 'other' };
+    });
+  }
+
+  /** Chỉ người đã đánh dấu hoàn tác được: người khác không biết khách đã được gọi hay chưa. Dòng đang chờ sẵn thì coi như xong. */
+  async undoContacted(actorId: string, id: string, now = new Date()): Promise<{ ok: true }> {
+    await this.assertOpen();
+    return this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.restockGuestAlert.updateMany({
+        where: { id, contactedById: actorId, contactedAt: { not: null }, createdAt: { gt: keepFrom(now) } },
+        data: { contactedAt: null, contactedById: null },
+      });
+      const row = await tx.restockGuestAlert.findFirst({ where: { id, createdAt: { gt: keepFrom(now) } }, select: { variationId: true, contactedAt: true } });
+      if (!row) throw this.gone();
+      if (row.contactedAt) throw new ConflictException('Đồng nghiệp khác đã đánh dấu khách này, bạn không hoàn tác được.');
+      if (count > 0) await this.audit(tx, actorId, RESTOCK_GUEST_AUDIT.undo, id, row.variationId);
+      return { ok: true };
+    });
+  }
+
+  private async assertOpen(): Promise<void> {
+    if (!(await this.enabled())) throw new NotFoundException('Tính năng khách để lại số chưa mở.');
+  }
+
+  private gone(): NotFoundException {
+    return new NotFoundException('Không còn số này: khách đã có tài khoản hoặc số đã quá hạn giữ. Bạn tải lại danh sách nhé.');
+  }
+
+  /** Chỉ mã dòng và mã biến thể, không bao giờ có số: nhật ký giữ lâu hơn hạn 90 ngày đã hứa với khách. */
+  private async audit(tx: Prisma.TransactionClient, actorId: string, action: string, id: string, variationId: string): Promise<void> {
+    await tx.adminAuditLog.create({ data: { actorId, action, targetType: 'RESTOCK_GUEST_ALERT', targetIds: [id], payload: { variationId } } });
+  }
+
   /** Số người chờ theo biến thể; null khi cờ tắt để Kế hoạch nhập hàng y như cũ. */
   async waitingCounts(now = new Date()): Promise<Map<string, number> | null> {
     if (!(await this.enabled())) return null;
-    const rows = await this.prisma.restockGuestAlert.groupBy({ by: ['variationId'], where: { restockedAt: null, createdAt: { gt: keepFrom(now) } }, _count: { _all: true } });
+    const rows = await this.prisma.restockGuestAlert.groupBy({ by: ['variationId'], where: { restockedAt: null, ...notContacted(now) }, _count: { _all: true } });
     return new Map(rows.map((r) => [r.variationId, r._count._all]));
   }
 
+  /** Món còn hết: người chờ đợt này. Món đang có hàng: mọi người chưa được báo, kể cả dòng cron đã đóng lượt chờ. */
   async waiters(variationId: string, cursor?: string, now = new Date()): Promise<RestockGuestWaitersPage> {
-    if (!(await this.enabled())) throw new NotFoundException('Tính năng khách để lại số chưa mở.');
-    const where = { variationId, restockedAt: null, createdAt: { gt: keepFrom(now) } };
+    await this.assertOpen();
+    const where = { variationId, ...notContacted(now), OR: [{ restockedAt: null }, { variation: { stock: { gt: 0 } } }] };
     const [total, rows] = await Promise.all([
       this.prisma.restockGuestAlert.count({ where }),
       this.prisma.restockGuestAlert.findMany({
@@ -161,7 +262,7 @@ export class RestockGuestService {
     return {
       variationId,
       total,
-      items: page.map((r) => ({ phoneMasked: maskPhone(r.phone), createdAt: r.createdAt.toISOString() })),
+      items: page.map((r) => ({ id: r.id, phoneMasked: maskPhone(r.phone), createdAt: r.createdAt.toISOString() })),
       nextCursor: rows.length > page.length ? page[page.length - 1]!.id : null,
     };
   }
@@ -186,26 +287,27 @@ export class RestockGuestService {
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`restock-sub:${userId}`}))`;
         // Xoá tài khoản khoá `users` rồi mới xoá số: giữ cùng chiều, không thì khoá ngoại của câu chèn bên dưới gây 40P01.
         await tx.$queryRaw`SELECT "id" FROM "users" WHERE "id" = ${userId} FOR KEY SHARE`;
-        const taken = await tx.$queryRaw<Array<{ variationId: string; createdAt: Date }>>`
+        const taken = await tx.$queryRaw<Array<{ variationId: string; createdAt: Date; contactedAt: Date | null }>>`
           DELETE FROM "restock_guest_alerts" g USING "users" u
            WHERE u."id" = ${userId} AND u."phone" = g."phone" AND u."phoneVerifiedAt" >= g."createdAt"
              AND u."mergedIntoId" IS NULL AND NOT u."isBlocked" AND g."createdAt" > ${keepFrom(now)}
-          RETURNING g."variationId", g."createdAt"`;
+          RETURNING g."variationId", g."createdAt", g."contactedAt"`;
         if (taken.length === 0) return 0;
         const have = await tx.restockAlert.findMany({
           where: { userId, OR: [{ notifiedAt: null }, { variationId: { in: taken.map((t) => t.variationId) } }] },
           select: { variationId: true, notifiedAt: true },
         });
         const pending = new Set(have.filter((a) => a.notifiedAt === null).map((a) => a.variationId));
-        // Khách được hứa MỘT tin: món tài khoản đã được báo sau ngày để lại số thì không chờ lại.
-        const told = (t: { variationId: string; createdAt: Date }) =>
+        // Khách được hứa MỘT tin: món nhân viên đã gọi báo, hoặc tài khoản đã được báo sau ngày để lại số, thì không chờ lại.
+        const told = (t: (typeof taken)[number]) =>
+          t.contactedAt !== null ||
           have.some((a) => a.variationId === t.variationId && a.notifiedAt !== null && a.notifiedAt >= t.createdAt);
         // Cùng trần với subscribe: số người khác gõ hộ không được chiếm hết suất chờ của chính chủ. Phần dư bỏ hẳn, dòng khách đã xoá ở trên.
         const data = taken
           .filter((t) => !pending.has(t.variationId) && !told(t))
           .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
           .slice(0, Math.max(0, RESTOCK_MAX_PENDING_PER_USER - pending.size))
-          .map((t) => ({ userId, ...t }));
+          .map(({ variationId, createdAt }) => ({ userId, variationId, createdAt }));
         const { count } = await tx.restockAlert.createMany({ data, skipDuplicates: true });
         return count;
       });

@@ -35,12 +35,16 @@ import {
   OPS_THRESHOLD_KEYS,
   opsAlertSummary,
   opsProblems,
+  problemsToReport,
+  webhookRejectProblems,
   type AlertMemory,
   type AlertMessage,
   type CatalogRun,
   type OpsProblem,
   type OpsThresholds,
 } from './ops-alerts';
+import { WebhookRejectCounterService } from '../analytics/webhook-reject-counter.service';
+import { normalizeWebhookRejectThreshold, WEBHOOK_REJECT_ALERT_DEFAULT, WEBHOOK_REJECT_ALERT_KEY } from '../analytics/webhook-reject-config';
 import { CronRunService, type CronRunRow } from './cron-run.service';
 import { DISABLED_EMAIL_STATE, OpsEmailService, type EmailAlertOutcome } from './ops-email.service';
 import {
@@ -53,6 +57,7 @@ import {
   type WebhookFailureKind,
 } from './ops-state';
 import { markCronSkipped, TrackCron } from '../../common/cron-run/track-cron';
+import { PAGE_FREEZE_ALERT_ENABLED_KEY, PAGE_FREEZE_ALERT_MAX_ROUTES, PAGE_FREEZE_ALERT_MIN, pageFreezes } from '../analytics/vitals/page-freeze';
 
 /** Phần của BullMQ Queue mà màn sức khoẻ đọc — khai báo cấu trúc để test dựng hàng đợi giả. */
 export interface OpsQueue {
@@ -227,6 +232,7 @@ export class OpsHealthService {
     @Optional() private readonly email?: OpsEmailService,
     @Optional() private readonly cronRuns?: CronRunService,
     @Optional() private readonly mss?: MssHealthService,
+    @Optional() private readonly rejects?: WebhookRejectCounterService,
   ) {}
 
   /** Thẻ "Kết nối MSS". Chỉ để hiển thị: lỗi đọc không được làm hỏng cả màn sức khoẻ. */
@@ -262,7 +268,7 @@ export class OpsHealthService {
 
   async snapshot(now = new Date()) {
     const t = await this.thresholds();
-    const [pancake, gomdon, queues, emailChannel, orders, webhookChannel, cronJobs, zaloProblems, zns, mss] = await Promise.all([
+    const [pancake, gomdon, queues, emailChannel, orders, webhookChannel, cronJobs, zaloProblems, zns, mss, freezeProblems] = await Promise.all([
       this.pancakeHealth(now, t),
       this.gomdonHealth(now, t),
       this.queueHealth(now),
@@ -273,7 +279,9 @@ export class OpsHealthService {
       this.zaloTokenProblems(now),
       this.znsHealth(now),
       this.mssCard(),
+      this.pageFreezeProblems(now),
     ]);
+    const rejected = await this.webhookRejectProblems(now, { pancake: pancake.lastWebhookAt, gomdon: gomdon.lastWebhookAt });
     const problems = opsProblems(
       {
         pancake: {
@@ -301,8 +309,53 @@ export class OpsHealthService {
         },
       },
       t,
-    ).concat(zaloProblems);
+    ).concat(zaloProblems, rejected, freezeProblems);
     return { generatedAt: now.toISOString(), thresholds: t, pancake, gomdon, queues, orders, alertChannels: { email: emailChannel, webhook: webhookChannel }, cronJobs, zns, mss, problems };
+  }
+
+  private lastRejectProblems: OpsProblem[] = [];
+
+  /**
+   * Webhook bị từ chối 401 quá ngưỡng. Lỗi đọc bộ đếm không được làm hỏng cả màn sức khoẻ, và cũng không có nghĩa là đã hết: dùng lại kết
+   * quả đọc được gần nhất, nếu không một lần DB chập chờn gửi "đã ổn" rồi im tới hôm sau.
+   */
+  async webhookRejectProblems(now: Date, lastAccepted: { pancake: string | null; gomdon: string | null }): Promise<OpsProblem[]> {
+    if (!this.rejects) return [];
+    try {
+      const threshold = normalizeWebhookRejectThreshold(await this.sysConfig?.get<unknown>(WEBHOOK_REJECT_ALERT_KEY, WEBHOOK_REJECT_ALERT_DEFAULT));
+      this.lastRejectProblems = webhookRejectProblems(await this.rejects.summary(now, threshold), threshold, lastAccepted);
+    } catch (e) {
+      this.logger.warn(`Không đọc được số webhook bị từ chối: ${safeErrorText(e)}`);
+    }
+    return this.lastRejectProblems;
+  }
+
+  /**
+   * Trang của khách có từ PAGE_FREEZE_ALERT_MIN lượt xem bị khoá quá 2 giây trong 24 giờ, mỗi trang một sự cố. Bỏ trang quản trị và trang đối tác. Cờ tắt thì
+   * không truy vấn. Lỗi đọc DB không được làm hỏng cả màn sức khoẻ.
+   */
+  async pageFreezeProblems(now: Date): Promise<OpsProblem[]> {
+    try {
+      if ((await this.sysConfig?.get<unknown>(PAGE_FREEZE_ALERT_ENABLED_KEY, false)) !== true) return [];
+      const rows = await pageFreezes(this.prisma, {
+        since: new Date(now.getTime() - DAY_MS),
+        until: now,
+        min: PAGE_FREEZE_ALERT_MIN,
+        limit: PAGE_FREEZE_ALERT_MAX_ROUTES,
+        customerPagesOnly: true,
+      });
+      return rows.map((r) => ({
+        key: `web.freeze:${r.route}`,
+        message: opsAlertLine({
+          name: `Web đứng ở trang ${r.route}`,
+          detail: `${r.frozen} lượt quá 2 giây trong 24 giờ, ${r.frozenSignedIn} đã đăng nhập, lâu nhất ${Math.round(r.worstMs / 1000)} giây`,
+          where: OPS_WHERE.health,
+        }),
+      }));
+    } catch (e) {
+      this.logger.warn(`Không đọc được số lượt trang đứng trên máy khách: ${safeErrorText(e)}`);
+      return [];
+    }
   }
 
   /**
@@ -739,16 +792,19 @@ export class OpsHealthService {
     const detail = (row?.detail ?? null) as {
       keys?: string[];
       tracked?: AlertMemory['tracked'];
+      daily?: AlertMemory['daily'];
       webhookPending?: boolean;
       emailPending?: boolean;
       emailBlocked?: boolean;
     } | null;
     const prev: AlertMemory | null = row
-      ? { keys: (detail?.keys ?? []).slice(), alertSince: row.alertSince, alertedAt: row.alertedAt, tracked: detail?.tracked }
+      ? { keys: (detail?.keys ?? []).slice(), alertSince: row.alertSince, alertedAt: row.alertedAt, tracked: detail?.tracked, daily: detail?.daily }
       : null;
     const { send, next } = decideAlert(prev, snap.problems, now, snap.thresholds.repeatHours);
-    if (send) await this.notifyInApp(send, snap.problems, prev?.alertSince ?? null, now);
-    const retryKind = snap.problems.length > 0 ? 'ALERT' : 'RECOVERED';
+    const reported = problemsToReport(next, snap.problems);
+    if (send) await this.notifyInApp(send, reported, prev?.alertSince ?? null, now);
+    // Còn sự cố nhưng không cái nào thuộc tin đang chờ gửi lại (chỉ còn sự cố ngày đã báo ở tin trước): không có gì để gửi lại.
+    const retryKind = reported.length > 0 ? 'ALERT' : snap.problems.length > 0 ? null : 'RECOVERED';
     const since = send ? (prev?.alertSince ?? null) : null;
     const webhookKind = send ?? (detail?.webhookPending ? retryKind : null);
     let emailKind = send ?? (detail?.emailPending ? retryKind : null);
@@ -760,14 +816,15 @@ export class OpsHealthService {
       else emailKind = null;
     }
     const [webhookOk, emailOutcome] = await Promise.all([
-      webhookKind ? this.sendWebhook(webhookKind, snap.problems, since, now) : true,
-      emailKind ? this.sendEmail(emailKind, snap.problems, since, now) : null,
+      webhookKind ? this.sendWebhook(webhookKind, reported, since, now) : true,
+      emailKind ? this.sendEmail(emailKind, reported, since, now) : null,
     ]);
     const emailBlocked = emailOutcome === 'BLOCKED' || (emailOutcome === null && detail?.emailBlocked === true);
     const data = {
       detail: {
         keys: next.keys,
         ...(next.tracked ? { tracked: next.tracked } : {}),
+        ...(next.daily ? { daily: next.daily } : {}),
         ...(webhookOk ? {} : { webhookPending: true }),
         ...(emailOutcome === 'RETRY' ? { emailPending: true } : {}),
         ...(emailBlocked ? { emailBlocked: true } : {}),

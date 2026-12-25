@@ -30,6 +30,7 @@ import { MSS_ZNS_HOLD, type MssZnsHoldPort } from '../integrations/mss/mss-order
 import { isMssPointsTemplate, MSS_POINTS_EVENT_BRIDGE, type MssPointsEventPort } from '../integrations/mss/mss-points-event-types';
 import { notificationDelivery, type ProactiveGroup } from './notification-delivery';
 import type { ReadDb, ReminderPick } from './reminder-sample';
+import { silencesNotice } from '../orders/late-pancake-silence';
 import {
   claimProactiveSlot,
   hasProactiveRoom,
@@ -287,6 +288,10 @@ export class NotificationsService {
     data = maskFreeTextForCustomer(templateCode, data);
     // Tài khoản đã gộp không còn ai đăng nhập: tin (in-app, ZNS, dedupe) đi theo tài khoản đích, tối đa 8 bước mergedIntoId.
     const userId = await canonicalUserId(this.prisma, toUserId);
+    if (silencesNotice([toUserId, userId], templateCode)) {
+      this.logger.log(`Bỏ qua ${templateCode} cho ${userId}: trạng thái Pancake tới muộn của đơn cũ.`);
+      return 'SKIPPED';
+    }
     const dedupeKey = opts.dedupeKey;
     // Cả tập tài khoản đã gộp về đích (log cũ nằm lại ở nguồn): nơi gọi truyền id đích hay id nguồn đều thấy log cũ. Chỉ tìm khi có dedupeKey.
     const dedupeIds = dedupeKey ? await this.dedupeUserIds(userId, toUserId) : userId;

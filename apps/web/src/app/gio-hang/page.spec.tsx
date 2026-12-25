@@ -351,7 +351,8 @@ describe('/gio-hang — chia theo nơi giao (D4)', () => {
       line({ id: 't1', productName: 'Dầu gội bồ kết', fulfiller: { kind: 'TUBU', storefrontId: null, name: 'Tubu Tree' } }),
     ]);
     const { container } = await mount();
-    const sections = Array.from(container.querySelectorAll('section'));
+    // Chỉ lấy nhóm món: dải gợi ý mua thêm phía trên cũng là <section> và còn giữ chỗ tới khi nguồn món trả lời.
+    const sections = Array.from(container.querySelectorAll('section.tubu-cart-group'));
     expect(sections.map((s) => s.getAttribute('aria-label'))).toEqual(['Tubu Tree giao', 'Mật ong Linh giao']);
     expect(sections[0]!.textContent).toContain('Dầu gội bồ kết');
     expect(sections[1]!.textContent).toContain('Mật ong rừng');

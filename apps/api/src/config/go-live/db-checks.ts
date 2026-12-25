@@ -222,6 +222,16 @@ export const IMAGE_COMPATIBLE_MIGRATIONS: readonly string[] = [
   '20261223200000_article_ideas',
   // Chỉ thêm hai chỉ mục trên hai bảng nhỏ article_comments, partner_order_pushes, lock_timeout 5s; image cũ đọc và ghi như trước.
   '20261224160000_inbox_queue_indexes',
+  // Một cột NULL mới order_status_history."reasonCode" (không viết lại bảng) và chỉ mục (toStatus, createdAt), lock_timeout 5s; image cũ không đọc, không ghi cột.
+  // Dựng chỉ mục chặn ghi lịch sử đơn trong lúc chạy (bảng nhỏ).
+  '20261225090000_order_cancel_reason_code',
+  // Chỉ dữ liệu: nâng một dòng system_configs `checkout.guest_daily_ip_cap` từ 5 lên 20 (khi còn đúng 5) và ghi một dòng system_config_history;
+  // không đổi cấu trúc, image cũ đọc cùng khoá từ DB nên cũng theo trần 20.
+  '20261225090000_guest_network_cap_20',
+  // Chỉ thêm hai cột NULL (contactedAt, contactedById) vào restock_guest_alerts, lock_timeout 5s: image cũ không đọc, không ghi hai cột này.
+  '20261224100000_restock_guest_contacted',
+  // Hai bảng mới rỗng cart_shares, cart_share_counters, không khoá ngoại, và một dòng system_configs (cart.share_enabled tắt): image cũ không đọc, không ghi.
+  '20261224170000_cart_shares',
 ];
 
 /**

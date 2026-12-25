@@ -1,8 +1,8 @@
 import { formatVnd } from './format-vnd';
-import { INSERT_QR_CHANNEL_LABEL, normalizeInsertTag, qrPath, type InsertQrChannel } from './insert-qr';
+import { normalizeInsertTag, qrPath, type InsertQrChannel } from './insert-qr';
 
 /**
- * Thẻ A6 bỏ hộp hàng bán trên sàn, sẵn in (W49-02). Một hàm dựng SVG duy nhất là nguồn của cả ba đầu ra: ảnh xem trước, PNG 300 DPI
+ * Thẻ A6 cho khách mua trực tiếp, sẵn in (W49-02). Một hàm dựng SVG duy nhất là nguồn của cả ba đầu ra: ảnh xem trước, PNG 300 DPI
  * và bản in/PDF (vector, chữ và mã nét ở mọi cỡ giấy). Không gọi máy chủ.
  *
  * A6 dọc = 105 × 148 mm; ở 300 DPI là 1240 × 1748 điểm ảnh, nên hệ toạ độ của SVG chính là điểm ảnh của PNG.
@@ -10,27 +10,6 @@ import { INSERT_QR_CHANNEL_LABEL, normalizeInsertTag, qrPath, type InsertQrChann
 export const A6_CARD_MM = { widthMm: 105, heightMm: 148 } as const;
 export const A6_CARD_DPI = 300;
 export const A6_CARD_PX = { widthPx: 1240, heightPx: 1748 } as const;
-
-export type InsertCardStep = { n: number; lines: readonly string[] };
-
-/** "5" hoặc "2,5": tỉ lệ cấu hình có thể lẻ (0,1 tới 20). */
-export function formatEarnPct(pct: number): string {
-  return String(pct).replace('.', ',');
-}
-
-/**
- * Ba bước trên thẻ; `lines` là chữ đã ngắt dòng cho cột hẹp (nối bằng khoảng trắng ra câu đầy đủ). Con số ở bước 3 là tỉ lệ tích điểm đơn sàn
- * đang cấu hình (`loyalty.marketplace_earn_pct`): thẻ giấy là lời hứa nằm trong hộp hàng nên không được in con số khác với cấu hình. Chưa biết
- * tỉ lệ (chưa đọc được cấu hình) thì bước 3 chỉ ghi "Nhận Điểm Xanh", như `marketplaceScanSteps` của app-core.
- */
-export function insertCardSteps(earnPct: number | null | undefined): readonly InsertCardStep[] {
-  const reward = earnPct != null && Number.isFinite(earnPct) && earnPct > 0 ? [`Nhận ${formatEarnPct(earnPct)}%`, 'Điểm Xanh'] : ['Nhận', 'Điểm Xanh'];
-  return [
-    { n: 1, lines: ['Quét mã'] },
-    { n: 2, lines: ['Quét đơn', 'sàn'] },
-    { n: 3, lines: reward },
-  ];
-}
 
 const FOREST_600 = '#245E3E';
 const FOREST_700 = '#1B4B31';
@@ -55,61 +34,22 @@ export function insertCardShortLink(url: string): string {
   }
 }
 
-export type InsertCardSvgOptions = {
+export type SellerCardSvgOptions = {
   /** `px`: 1240 × 1748 để vẽ ra PNG và xem trước; `mm`: 105 × 148 mm để in. */
   unit?: 'px' | 'mm';
-  /** Tỉ lệ tích điểm đơn sàn (%) in ở bước 3; bỏ trống (chưa biết) thì thẻ không in con số. */
-  earnPct?: number | null;
+  /** Mức miễn phí giao đang cấu hình; chưa biết thì thẻ không hứa. */
+  freeShipFrom?: number | null;
   /** Số thứ tự thẻ trong đợt in hàng loạt (vd `042`), in nhỏ ở góc chân thẻ để đối chiếu thẻ với tờ in. */
   serial?: string;
 };
 
-/** SVG thẻ A6: nền xanh Tubu, nhãn sàn, mã QR, ba bước, link rút gọn. `url` phải là link từ `insertQrUrl`. */
-export function insertQrCardSvg(url: string, channel: InsertQrChannel, { unit = 'px', earnPct, serial }: InsertCardSvgOptions = {}): string {
-  const badge = `Mua trên ${INSERT_QR_CHANNEL_LABEL[channel]}`;
-  const badgeW = Math.round(badge.length * 25 + 80);
-
-  const colX = [260, 620, 980];
-  const stepY = 1470;
-  const connectors = [0, 1]
-    .map((i) => `<line x1="${colX[i]! + 62}" y1="${stepY}" x2="${colX[i + 1]! - 62}" y2="${stepY}" stroke="#B9D4C0" stroke-width="6" stroke-linecap="round"/>`)
-    .join('');
-  const steps = insertCardSteps(earnPct).map((step, i) => {
-    const cx = colX[i]!;
-    const label = step.lines
-      .map((line, li) => `<text x="${cx}" y="${stepY + 110 + li * 50}" text-anchor="middle" font-size="42" font-weight="700" fill="${FOREST_700}">${esc(line)}</text>`)
-      .join('');
-    return (
-      `<g data-step="${step.n}"><circle cx="${cx}" cy="${stepY}" r="48" fill="${FOREST_600}"/>` +
-      `<text x="${cx}" y="${stepY + 20}" text-anchor="middle" font-size="56" font-weight="800" fill="#fff">${step.n}</text>${label}</g>`
-    );
-  }).join('');
-
-  return cardFrameSvg(url, unit, {
-    badge:
-      `<g data-channel-badge="1"><rect x="90" y="226" width="${badgeW}" height="66" rx="33" fill="#fff"/>` +
-      `<text x="${90 + badgeW / 2}" y="272" text-anchor="middle" font-size="38" font-weight="700" fill="${FOREST_700}">${esc(badge)}</text></g>`,
-    invite: 'Quét mã để nhận Điểm Xanh cho đơn này',
-    below: connectors + steps,
-    footer: serial ? `<text data-serial="1" x="${A6_CARD_PX.widthPx - 70}" y="1716" text-anchor="end" font-size="34" font-weight="700" fill="${MUTED}">Thẻ ${esc(serial)}</text>` : '',
-  });
-}
-
-/** Thẻ A6 cho khách đã mua, dẫn về web bằng link người bán gửi tay: không nhãn sàn, không hứa điểm. Mức miễn phí giao chưa biết thì không in. */
-export function sellerQrCardSvg(url: string, { unit = 'px', freeShipFrom }: { unit?: 'px' | 'mm'; freeShipFrom?: number | null } = {}): string {
-  return cardFrameSvg(url, unit, {
-    badge: '',
-    invite: 'Quét mã để mua lại trên web',
-    below: freeShipFrom
-      ? `<text x="${A6_CARD_PX.widthPx / 2}" y="1510" text-anchor="middle" font-size="52" font-weight="700" fill="${FOREST_700}">Hàng Tubu Tree từ ${esc(formatVnd(freeShipFrom))} được miễn phí giao</text>`
-      : '',
-    footer: '',
-  });
-}
-
-/** Khung chung của mọi thẻ A6: dải đầu, lời cảm ơn, mã QR, chân thẻ. `badge`, `below`, `footer` là SVG dựng sẵn; `invite` là chữ. */
-function cardFrameSvg(url: string, unit: 'px' | 'mm', { badge, invite, below, footer }: { badge: string; invite: string; below: string; footer: string }): string {
+/** Thẻ A6 cho khách đã mua, dẫn về web: dải đầu, lời cảm ơn, mã QR, chân thẻ. Không nhãn sàn, không hứa điểm. */
+export function sellerQrCardSvg(url: string, { unit = 'px', freeShipFrom, serial }: SellerCardSvgOptions = {}): string {
   const { widthPx: W, heightPx: H } = A6_CARD_PX;
+  const below = freeShipFrom
+    ? `<text x="${W / 2}" y="1510" text-anchor="middle" font-size="52" font-weight="700" fill="${FOREST_700}">Hàng Tubu Tree từ ${esc(formatVnd(freeShipFrom))} được miễn phí giao</text>`
+    : '';
+  const footer = serial ? `<text data-serial="1" x="${W - 70}" y="1716" text-anchor="end" font-size="34" font-weight="700" fill="${MUTED}">Thẻ ${esc(serial)}</text>` : '';
   const { full, d } = qrPath(url);
   const scale = Math.max(1, Math.floor(QR_BOX_PX / full));
   const qrPx = scale * full;
@@ -119,16 +59,15 @@ function cardFrameSvg(url: string, unit: 'px' | 'mm', { badge, invite, below, fo
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" ${size} font-family="${FONT}">` +
     `<rect width="${W}" height="${H}" fill="#fff"/>` +
-    // Dải đầu xanh Tubu: lá + tên + nhãn sàn.
+    // Dải đầu xanh Tubu: lá + tên.
     `<rect width="${W}" height="330" fill="${FOREST_600}"/>` +
     `<circle cx="1130" cy="40" r="190" fill="#fff" fill-opacity="0.07"/><circle cx="1010" cy="300" r="110" fill="#fff" fill-opacity="0.07"/>` +
     `<path d="M90 190C90 120 140 78 214 70C222 144 178 196 100 198Z" fill="${LEAF}"/>` +
     `<path d="M104 188C130 150 160 122 196 98" stroke="${FOREST_600}" stroke-width="7" fill="none" stroke-linecap="round"/>` +
     `<text x="250" y="178" font-size="124" font-weight="800" fill="#fff">Tubu Tree</text>` +
-    badge +
     // Lời cảm ơn.
     `<text x="${W / 2}" y="432" text-anchor="middle" font-size="64" font-weight="800" fill="${INK}">Cảm ơn bạn đã mua Tubu Tree!</text>` +
-    `<text x="${W / 2}" y="494" text-anchor="middle" font-size="40" fill="${MUTED}">${esc(invite)}</text>` +
+    `<text x="${W / 2}" y="494" text-anchor="middle" font-size="40" fill="${MUTED}">Quét mã để mua lại trên web</text>` +
     // Mã QR: khung xanh, nền trắng, ô vẽ ở cỡ nguyên điểm ảnh.
     `<rect x="${qrX - 22}" y="${qrY - 22}" width="${qrPx + 44}" height="${qrPx + 44}" rx="28" fill="none" stroke="${FOREST_600}" stroke-width="8"/>` +
     `<g data-qr="1" transform="translate(${qrX} ${qrY}) scale(${scale})" shape-rendering="crispEdges"><rect width="${full}" height="${full}" fill="#fff"/><path fill="#000" d="${d}"/></g>` +
@@ -142,7 +81,7 @@ function cardFrameSvg(url: string, unit: 'px' | 'mm', { badge, invite, below, fo
   );
 }
 
-/** `tubu-the-a6-shopee-box-2026-11.png`. */
+/** `tubu-the-a6-the-quay-dot-2026-12.png`. */
 export function insertQrCardFileName(channel: InsertQrChannel, tag: string): string {
   const t = normalizeInsertTag(tag);
   return `tubu-the-a6-${channel}${t ? `-${t}` : ''}.png`;

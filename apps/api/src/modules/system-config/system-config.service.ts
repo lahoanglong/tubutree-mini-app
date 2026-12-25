@@ -39,6 +39,7 @@ import { SALE_1212_RULES } from '../campaigns/sale-1212';
 import { GIFT_TRIAL_ENABLED_KEY, GIFT_TRIAL_MIN_ORDER_KEY, GIFT_TRIAL_OPTIONS_KEY, giftTrialOptionsProblem } from '../gift-tiers/gift-trial';
 import { CHAT_ENABLED_KEY, CHAT_GROUP_KEY, CHAT_HOURS_KEY, CHAT_OFF_HOURS_TEXT_KEY, CHAT_RETENTION_KEY, chatGroupIdProblem, chatHoursProblem, offHoursTextProblem } from '../support-chat/support-chat.config';
 import { CATALOG_LAUNCH_DATE_KEY, catalogLaunchDateProblem } from '../catalog/catalog-launch-date';
+import { PANCAKE_WEBHOOK_REOPENED_AT_KEY, pancakeWebhookReopenedAtProblem } from '../orders/late-pancake-silence';
 import { FLASH_SLOTS_KEY, flashSlotsProblem } from '../flash-sale/flash-slots';
 import { WAREHOUSE_SCHEDULE_KEY, warehouseScheduleProblem } from './shipping-eta';
 import { ImageRegistryStale } from '../catalog/image-registry-stale';
@@ -245,6 +246,7 @@ export class SystemConfigService {
     'storefront.identifier_cooldown_days': { min: 0, max: 365, note: 'số ngày', integer: true },
     'staff.grant_invite_ttl_days': { min: 1, max: 30, note: 'số ngày', integer: true },
     'orders.dealer_pending_payment_ttl_hours': { min: 1, max: 720, note: 'số giờ', integer: true },
+    'orders.stuck_days': { min: 1, max: 60, note: 'số ngày', integer: true },
     'dealer.min_order_value_vnd': { min: 0, max: 100_000_000, note: 'đồng tiền hàng tối thiểu của một đơn đại lý (0 = không chặn)', integer: true },
     'dealer.free_ship_threshold_vnd': { min: 0, max: 500_000_000, note: 'đồng tiền hàng từ mức này đơn đại lý miễn phí giao', integer: true },
     'dealer.shipping_fee_below_threshold_vnd': { min: 0, max: 1_000_000, note: 'đồng phí giao đơn đại lý dưới ngưỡng miễn phí', integer: true },
@@ -436,6 +438,8 @@ export class SystemConfigService {
     [ORDER_SOURCE_MAP_KEY]: orderSourceMapProblem,
     // Ngày mở bán cho nhãn "Mới" (giờ Việt Nam): sai dạng thì client bỏ qua mốc, nên chặn ngay lúc ghi để chủ shop thấy lỗi.
     [CATALOG_LAUNCH_DATE_KEY]: catalogLaunchDateProblem,
+    // Mốc sai dạng bị đọc như chưa đặt (khách của đơn quá 7 ngày không nhận tin), nên phải báo lỗi ngay lúc ghi.
+    [PANCAKE_WEBHOOK_REOPENED_AT_KEY]: pancakeWebhookReopenedAtProblem,
     // Cờ mở cho khách chưa đăng nhập xem trước bài cộng đồng: chỉ nhận boolean để chuỗi "false" không vô tình công khai bài của khách.
     'community.public_preview': (value) => (typeof value === 'boolean' ? null : 'phải là true hoặc false'),
     // Công tắc thưởng của mini-game: chỉ nhận boolean để giá trị lạ không tắt hay bật thưởng ngoài ý admin.

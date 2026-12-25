@@ -14,7 +14,9 @@ const FLAG_KEYS = [
   'admin.review_funnel_enabled',
   'articles.quality_gate_enabled',
   'brands.follow_digest_enabled',
+  'cart.share_enabled',
   'cart.waiting_card_enabled',
+  'checkout.bank_transfer_paused',
   'catalog.qa_enabled',
   'catalog.hygiene_scan_enabled',
   'catalog.merchant_feed_enabled',
@@ -28,8 +30,10 @@ const FLAG_KEYS = [
   'remarketing.cart_recovery_safe_enabled',
   'catalog.eco_home_quiz_enabled',
   'catalog.pdp_eco_swap_enabled',
+  'catalog.restock_guest_enabled',
   'catalog.viewed_price_notice_enabled',
   'loyalty.scan_shop_shelf_enabled',
+  'ops.page_freeze_alert_enabled',
   'reviews.guest_order_enabled',
   'reviews.helpful_enabled',
   'reviews.image_shrink_enabled',
@@ -41,6 +45,7 @@ const FLAG_KEYS = [
   'reviews.upload_signed_required',
   'subscriptions.box_enabled',
   'web.guest_cart_reminder_enabled',
+  'web.guest_reorder_enabled',
   'wishlist.saved_price_enabled',
 ] as const;
 

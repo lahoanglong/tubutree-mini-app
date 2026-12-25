@@ -46,7 +46,7 @@ Tình huống: kho phát hiện thiếu hàng (Pancake lệch với kệ) khi đ
 
 | Tình huống | Làm gì | Hệ quả tiền |
 |---|---|---|
-| Đơn chưa đóng gói, thiếu **cả đơn** | **Huỷ đơn** (CSKH hoặc admin), ghi **Lý do huỷ** (khách đọc trong thông báo huỷ; ví dụ "Hết hàng") | Đã trả trước (Ví/ZaloPay/chuyển khoản/VNPay): **hoàn vào Ví Tubu của khách ngay**; trả lại Điểm Xanh đã dùng; huỷ luôn đơn bên Pancake. COD hoặc chưa trả: không có khoản hoàn |
+| Đơn chưa đóng gói, thiếu **cả đơn** | **Huỷ đơn** (CSKH hoặc admin), chọn **Lý do huỷ** (bắt buộc, chỉ nội bộ) và ghi **Lý do báo khách** (khách đọc trong thông báo huỷ; ví dụ "Hết hàng") | Đã trả trước (Ví/ZaloPay/chuyển khoản/VNPay): **hoàn vào Ví Tubu của khách ngay**; trả lại Điểm Xanh đã dùng; huỷ luôn đơn bên Pancake. COD hoặc chưa trả: không có khoản hoàn |
 | Thiếu **một phần**, đơn chưa giao | Hỏi khách. Khách không nhận thiếu: **huỷ cả đơn** như dòng trên. Khách đồng ý nhận thiếu: **báo admin xử lý tay**. **Không dùng Đổi / Trả**: yêu cầu đổi/trả chỉ khách tạo được, và chỉ khi đơn đã ở trạng thái Đã giao | tuỳ admin quyết; ghi lại số hoàn |
 | Đơn đã giao, khách nhận thiếu | khách gửi yêu cầu đổi/trả (khi đơn đã Đã giao); CSKH hoặc admin duyệt ở **Đổi / Trả** | xem mục 5 |
 | Đơn CTV lên hộ | huỷ như thường | hoàn cho **khách cuối** (vào Ví nếu số điện thoại đã có tài khoản; chưa có thì vào hàng chờ **Hoàn tiền khách** để chuyển khoản tay), không hoàn vào ví CTV |

@@ -2,6 +2,7 @@
 
 import type { QueryClient } from '@tanstack/react-query';
 import { apiBlob, apiDownload, apiFetch } from './client-api';
+import { sendWithCancelReason } from './cancel-reason-labels';
 import { vnDateKey } from './week';
 import type { GomdonAlertView } from './recycling';
 import type { SubscriptionPauseReason } from '@tubutree/app-core/subscription-pause-copy';
@@ -44,6 +45,8 @@ import type {
   ReminderPreviewCounts,
   ReminderPreviewItem,
   ReminderPreviewKey,
+  RepurchaseCallList,
+  RepurchaseCallPhone,
   WeeklyGrowthDTO } from '@tubutree/shared-types';
 
 export interface DealerApp {
@@ -242,6 +245,8 @@ export interface AdminOrder {
   paymentDeadline?: string | null;
   /** Lần huỷ mới nhất của đơn đã huỷ: lý do, ai huỷ, lúc huỷ (cũng là lúc nhả giữ kho). */
   cancellation?: AdminOrderCancellation | null;
+  /** Số ngày đứng yên ở "đã xác nhận" hoặc "đã đóng gói"; null = chưa quá mốc `orders.stuck_days`. */
+  stuckDays?: number | null;
   /** Số tin MSS đã nhắc khách chuyển khoản (webhook payment_rescue, hợp đồng W4-02); null/vắng = MSS chưa báo. */
   paymentRemindersSent?: number | null;
   /** Lúc MSS nhắc chuyển khoản gần nhất (ISO); null/vắng = MSS chưa báo. */
@@ -255,6 +260,8 @@ export interface AdminOrderCancellation {
   actorType: string;
   /** Hệ thống tự huỷ vì quá hạn thanh toán (cron hay MSS báo quá hạn chuyển khoản). */
   overdue: boolean;
+  /** Mã lý do huỷ; null ở đơn cũ. */
+  reasonCode?: string | null;
 }
 
 /** Khoản hoàn ở danh sách đơn admin (AdminService ORDER_LIST_REFUNDS): không kèm tài khoản ngân hàng của khách. */
@@ -646,9 +653,10 @@ export type OrderListPlatform = 'miniapp' | 'web';
 /**
  * Hàng đợi của hộp việc và ô KPI đầu tab, đúng điều kiện của số đếm: chờ chuyển khoản (lẻ / đại lý), và đơn lẻ chuyển khoản hệ thống
  * tự huỷ vì quá hạn thanh toán. `to_pack` = đơn kho Tubu đóng gói được ngay (đúng những đơn Bàn đóng gói cho bấm "Đã đóng gói").
+ * `stuck` = đơn đã xác nhận hoặc đóng gói đứng yên quá số ngày cấu hình (`orders.stuck_days`).
  */
-export type OrderQueue = 'bank_transfer_to_confirm' | 'dealer_transfer_to_confirm' | 'bank_transfer_overdue_cancelled' | 'to_pack';
-export const ORDER_QUEUE_VALUES: readonly OrderQueue[] = ['bank_transfer_to_confirm', 'dealer_transfer_to_confirm', 'bank_transfer_overdue_cancelled', 'to_pack'];
+export type OrderQueue = 'bank_transfer_to_confirm' | 'dealer_transfer_to_confirm' | 'bank_transfer_overdue_cancelled' | 'to_pack' | 'stuck';
+export const ORDER_QUEUE_VALUES: readonly OrderQueue[] = ['bank_transfer_to_confirm', 'dealer_transfer_to_confirm', 'bank_transfer_overdue_cancelled', 'to_pack', 'stuck'];
 /** web = đơn khách vãng lai đặt trên web không đăng nhập (kể cả đơn đã gộp vào tài khoản Zalo). */
 export type OrderGuestFilter = 'web';
 /** Pancake báo đã thanh toán mà đơn chưa gắn đúng đơn Pancake: open = đơn còn mở (Kế toán đóng bằng "Đã nhận tiền"), closed = đơn đã huỷ/trả (ADMIN đóng). */
@@ -719,6 +727,9 @@ export interface OrderOpsCounts {
   overdueCancelled: number;
   /** Tập đơn tự huỷ quá hạn bị cắt ở trần 20.000 đơn mới nhất: số thật lớn hơn `overdueCancelled`. API cũ không trả. */
   overdueCancelledCapped?: boolean;
+  /** Đơn đứng yên quá `stuckDays` ngày; vắng ở API cũ: ô đếm ẩn. */
+  stuckOrders?: number;
+  stuckDays?: number;
   ttlHours: number;
   /** Số đơn Giờ vàng theo bộ lọc đang chọn; null khi cờ `admin.orders_flash_filter_enabled` tắt, vắng ở API cũ: ô lọc Giờ vàng ẩn. */
   flashOrders?: number | null;
@@ -1006,11 +1017,8 @@ export const checkGomdonConnection = () =>
 /** Đánh dấu một báo động Gomdon đã xử lý. */
 export const resolveGomdonAlert = (alertId: string) =>
   apiFetch<{ ok: true }>(`/admin/gomdon/alerts/${encodeURIComponent(alertId)}/resolve`, { method: 'POST' });
-export const updateOrderStatus = (id: string, status: string, note?: string) =>
-  apiFetch<AdminOrder>(`/admin/orders/${id}/status`, {
-    method: 'PUT',
-    body: { status, note },
-  });
+export const updateOrderStatus = (id: string, status: string, note?: string, cancelReasonCode?: string) =>
+  sendWithCancelReason({ status, note, cancelReasonCode }, (body) => apiFetch<AdminOrder>(`/admin/orders/${id}/status`, { method: 'PUT', body }));
 /**
  * Không lọc: API trả mảng dòng. Có `category`: API trả object `{khoá: giá trị}` — đổi về cùng dạng mảng để mọi nơi
  * gọi dùng chung một kiểu (trước đây coi object là mảng nên `.find` ném TypeError và sập tab).
@@ -1973,6 +1981,13 @@ export const getReminderPreviews = () => apiFetch<ReminderPreviewItem[]>('/admin
 /** Số khách sẽ nhận một loại tin nếu bật cờ; API đếm lần lượt từng loại (mỗi loại có thể tới 55 giây) và giữ kết quả 10 phút. */
 export const getReminderPreviewCounts = (key: ReminderPreviewKey) =>
   apiFetch<ReminderPreviewCounts>(`/admin/notifications/reminder-previews/${key}/counts`, { timeoutMs: 60_000 });
+
+/** Khách tới lúc mua lại để gọi tay (ADMIN và CSKH), số điện thoại đã che. */
+export const getRepurchaseCalls = () => apiFetch<RepurchaseCallList>('/admin/repurchase-calls');
+
+/** Số đầy đủ của một khách trong danh sách; API ghi nhật ký người xem trước khi trả. */
+export const revealRepurchasePhone = (orderId: string) =>
+  apiFetch<RepurchaseCallPhone>(`/admin/repurchase-calls/${encodeURIComponent(orderId)}/phone`, { method: 'POST' });
 
 // ── Ô chọn (khách / sản phẩm / bậc đại lý), duyệt đánh giá, gói định kỳ (C-092) ──
 export interface AdminVariationHit {

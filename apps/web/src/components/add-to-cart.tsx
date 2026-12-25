@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { BackAwareLink } from '@/components/back-aware-link';
 import { ShoppingCart } from 'lucide-react';
@@ -37,13 +37,14 @@ import { actionErrorText } from '@/lib/error-text';
 import { serverRejectedState } from '@/lib/server-rejected-state';
 import { settleWithin } from '@/lib/settle-within';
 import { firstMeasurable, playCartFeedback } from '@/lib/cart-feedback';
+import { NAV_FAILED_EVENT } from '@/lib/notice';
 import { onPdpQuickAdd } from '@/lib/pdp-quick-add';
 import { markCheckoutEntry } from '@/lib/analytics';
 import { trackPdpAction } from '@/components/analytics/funnel';
 import { trackMeta } from '@/lib/meta-track';
 import { guestCheckoutOn } from '@/lib/guest-checkout/flag';
 import { GUEST_BUY_FLAG_WAIT_MS, guestCartOn, publicConfigNow, useGuestCartFlag } from '@/lib/guest-cart/flag';
-import { addGuestLine, GUEST_CART_MAX_LINES as GUEST_CART_LINE_CAP, guestCartCount, type GuestAddResult } from '@/lib/guest-cart/store';
+import { addGuestLine, buyNowGuestLine, GUEST_CART_MAX_LINES as GUEST_CART_LINE_CAP, guestCartCount, linesBeforeBuyNow, type GuestAddResult } from '@/lib/guest-cart/store';
 import { useGuestCartLines } from '@/lib/guest-cart/use-guest-cart';
 import { RestockButton, useRestock } from './restock-button';
 import type { PublicConfig } from '@tubutree/app-core/api/config';
@@ -69,6 +70,9 @@ interface Variation {
   salePrice: number | null;
   stock: number;
 }
+
+/** Bấm mua lúc đang khôi phục phiên: chờ tối đa chừng này. */
+export const QUEUE_WAIT_MS = 9_000;
 
 function isPhoneWidth(): boolean {
   try {
@@ -162,6 +166,11 @@ export default function AddToCart({
   }, []);
   // Đang làm "Mua ngay" (thêm giỏ rồi đi tiếp) hay chỉ "Thêm vào giỏ": quyết định chữ trên nút nào đang quay.
   const [buying, setBuying] = useState(false);
+  // Khách bấm mua lúc trang còn đang khôi phục phiên: nhớ việc đó, nút báo bận, và làm khi biết khách là ai. Trước đây nút xám suốt 3 tới 4,5 giây đầu
+  // (mạng 4G, máy tầm trung) nên trông như hết hàng.
+  const [queued, setQueued] = useState<{ buyNow: boolean; chosen?: { id: string; quantity: number } } | null>(null);
+  // "Mua ngay" đã thêm món nào và đang đi đâu.
+  const leavingFor = useRef<{ id: string; quantity: number; href: string } | null>(null);
   // Giỏ lúc khách bấm "Mua ngay". Thêm xong, giỏ mới (có món vừa thêm) được ghi vào cache trước khi `router.push` xong, và PDP còn đứng đó: nếu số nút
   // và câu ghi chú tính lại theo giỏ mới thì `inCart` đã gồm số vừa thêm, nên giá nút nhảy sai chốc lát (trình đọc màn hình đọc câu sai). Giữ giỏ cũ tới khi lỗi hoặc rời trang.
   const [buyFreeze, setBuyFreeze] = useState<{ lines: CartLines } | null>(null);
@@ -184,6 +193,11 @@ export default function AddToCart({
   const onGuestCart = phase === 'guest' && guestFlag.enabled;
   const cartCount = onGuestCart ? guestCartCount(guestLines) : (cartData?.itemCount ?? 0);
   const cartLines = buyFreeze ? buyFreeze.lines : onGuestCart ? guestLines : cartData?.items;
+  // "Mua ngay" của khách thay phần lần mua trước đã thêm, nên tiền và ghi chú của nó tính trên giỏ chưa có phần đó.
+  const buyLines = useMemo(
+    () => (cartLines === guestLines ? linesBeforeBuyNow(guestLines, variations.map((v) => v.id)) : cartLines),
+    [cartLines, guestLines, variations],
+  );
   const { flash } = useRunningFlash();
   // Hết giờ khi khách đang xem: vẽ lại đúng mốc để chip và nút về giá thường, không chờ lần tải lại danh sách.
   useFlashListExpiry(flash);
@@ -227,6 +241,17 @@ export default function AddToCart({
     setRefillPickedFor(null);
     setSelectedId(id);
   };
+  // Điện thoại: khối giá nằm trên hàng chip và cao thấp theo phân loại (khung Giờ vàng thêm gần 100px). Cuộn bù phần chênh trong cùng khung hình để chip vừa
+  // chạm đứng yên dưới ngón tay.
+  const chipsRef = useRef<HTMLDivElement>(null);
+  const chipsTop = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    const before = chipsTop.current;
+    chipsTop.current = null;
+    if (before === null || !chipsRef.current) return;
+    const moved = Math.round(chipsRef.current.getBoundingClientRect().top - before);
+    if (moved !== 0) window.scrollBy({ top: moved, behavior: 'instant' });
+  }, [selectedId]);
   const publicConfig = usePublicConfig(initialConfig);
   const unitOn = publicConfig.unitPriceEnabled === true;
   // Đặt hàng không đăng nhập (`web.guest_checkout_enabled`) bật thì khách "Mua ngay" đi thẳng tới thanh toán; tắt thì dừng ở giỏ (đặt hàng cần đăng nhập ở đó).
@@ -235,8 +260,10 @@ export default function AddToCart({
   // Tiền theo luật máy chủ: quá giới hạn Giờ vàng mỗi khách thì cả dòng giỏ (số có sẵn + số thêm) tính giá thường, không phải qty × giá Giờ vàng.
   // "Mua ngay" chọn cả dòng giỏ của phân loại nên ghi `lineTotal`; "Thêm vào giỏ" ghi phần giỏ tăng (`total`). Giỏ chưa tải hay lỗi thì coi là rỗng.
   const line = selected ? variationLinePreview(selected, flashWithAllowance, qty, inCartQuantity(cartLines, selected.id)) : null;
+  const buyLine = selected && buyLines !== cartLines ? variationLinePreview(selected, flashWithAllowance, qty, inCartQuantity(buyLines, selected.id)) : line;
   // Một câu dưới ô Số lượng: mất giá Giờ vàng, hoặc giỏ đã có sẵn nên "Mua ngay" thanh toán cả dòng (nút ghi cả dòng, khách thấy số lớn hơn qty × đơn giá).
-  const overLimitText = line ? lineNote(line, qty, true) : null;
+  // Mất giá Giờ vàng (của "Mua ngay" hay "Thêm vào giỏ") nói trước câu thanh toán gộp.
+  const overLimitText = (buyLine && lineNote(buyLine, qty, false)) ?? (line && lineNote(line, qty, false)) ?? (buyLine && lineNote(buyLine, qty, true));
   // Giữ chỗ 2 dòng caption từ lần vẽ đầu khi khách đã đăng nhập đang xem Giờ vàng (dưới md): câu hết suất chỉ biết sau GET /flash-sales/me/allowance (về muộn 1–3 s) và không được đẩy phần dưới.
   // Phiên đang khôi phục (cờ phiên còn, chưa biết kết quả) cũng giữ ngay: pha đăng nhập chỉ về sau khi refresh qua mạng xong, giữ lúc đó thì chèn một dải mới đẩy phần dưới.
   // Khách chưa đăng nhập hoặc sản phẩm không có Giờ vàng thì không có số theo khách để chờ, không giữ dải trống.
@@ -397,6 +424,7 @@ export default function AddToCart({
           return;
         }
         markCheckoutEntry('buy_now');
+        leavingFor.current = { id: variationId, quantity, href: '/thanh-toan' };
         router.push('/thanh-toan');
         return;
       }
@@ -438,7 +466,7 @@ export default function AddToCart({
   // Giỏ khách: ghi vào trình duyệt ngay, phản hồi như khách đã đăng nhập. "Mua ngay" thêm rồi sang thanh toán khi đặt hàng không đăng nhập bật, không thì sang giỏ (đặt hàng cần đăng nhập ở đó).
   // Trình duyệt chặn bộ nhớ thì trả false để đi lối cũ (nhớ món rồi sang đăng nhập).
   const addToGuestCart = (target: Variation, quantity: number, buyNow: boolean, checkoutOn: boolean): boolean => {
-    const res: GuestAddResult = addGuestLine({ variationId: target.id, slug, quantity, maxQty: target.stock });
+    const res: GuestAddResult = (buyNow ? buyNowGuestLine : addGuestLine)({ variationId: target.id, slug, quantity, maxQty: target.stock });
     if (!res.ok && res.reason === 'storage') return false;
     cartWrite.current = true;
     setBusy(true);
@@ -446,7 +474,9 @@ export default function AddToCart({
     setWarn(null);
     // Mua ngay mà giỏ khách đã có đủ số còn hàng: món đã nằm trong giỏ, vẫn đi tiếp để đặt.
     if (buyNow && (res.ok || res.reason === 'max')) {
-      router.push(checkoutOn ? '/thanh-toan' : '/gio-hang');
+      const href = checkoutOn ? '/thanh-toan' : '/gio-hang';
+      leavingFor.current = { id: target.id, quantity, href };
+      router.push(href);
       return true;
     }
     setSuccess(res.ok);
@@ -459,9 +489,15 @@ export default function AddToCart({
     return true;
   };
 
+  const sayUnreachable = (buyNow: boolean) => {
+    setSuccess(false);
+    setWarn(null);
+    setMsg(`Chưa kết nối được tới Tubu Tree nên chưa ${buyNow ? 'mua được' : 'thêm được vào giỏ'}. Bạn kiểm tra mạng rồi bấm lại nhé.`);
+  };
+
   // Thêm giỏ và Mua ngay chung cửa kiểm tra phiên: chưa đăng nhập thì nhớ món + ý định rồi sang đăng nhập, quay lại làm nốt.
-  const submit = async (buyNow: boolean, chosen?: { id: string; quantity: number }) => {
-    if (phase === 'loading' || blockedReason || busy) return;
+  const submit = async (buyNow: boolean, chosen?: { id: string; quantity: number }, fromQueue = false) => {
+    if (blockedReason || busy || (queued && !fromQueue)) return;
     // Điện thoại: từ 2 phân loại thì hỏi chọn trong bảng như Mini App, trừ khi khách đã tự bấm chip còn hàng (chip đã là lựa chọn, bảng chỉ hỏi lại).
     // Phân loại mở sẵn do trang tự chọn không tính. Máy tính đã có ô chọn ngay cạnh nút.
     if (!chosen && shouldOpenVariationPicker(variations, userPicked.current ? selectedId : null) && isPhoneWidth()) {
@@ -470,20 +506,30 @@ export default function AddToCart({
       setSheetMode(buyNow ? 'buy' : 'add');
       return;
     }
+    if (phase === 'loading') {
+      // Bấm mua là đã chọn: dữ liệu về muộn không được đổi phân loại trong lúc chờ.
+      userPicked.current = true;
+      setQueued({ buyNow, chosen });
+      return;
+    }
+    // Lượt "Mua ngay" trước đã thêm đúng món này rồi mà trang sau không mở được: chỉ đi tiếp, thêm nữa là đặt gấp đôi.
+    const last = leavingFor.current;
+    const want = Math.min(chosen?.quantity ?? qty, qtyPickMax(variations.find((v) => v.id === (chosen?.id ?? selected?.id))?.stock ?? 0));
+    if (buyNow && last && last.id === (chosen?.id ?? selected?.id) && last.quantity === want) {
+      cartWrite.current = true;
+      setBusy(true);
+      setBuying(true);
+      router.push(last.href);
+      return;
+    }
+    leavingFor.current = null;
     // Chạm mở bảng chọn đã đếm ở trên; lần xác nhận trong bảng mới là lần thêm giỏ/mua thật.
     if (pdpSlug) trackPdpAction(buyNow ? 'buy_now' : 'add_to_cart', pdpSlug);
     if (!buyNow) {
       const v = chosen ? variations.find((x) => x.id === chosen.id) : selected;
       if (v) trackMeta('AddToCart', [{ sku: v.sku, unitPrice: v.salePrice ?? v.retailPrice, quantity: chosen?.quantity ?? qty }]);
     }
-    if (phase === 'unavailable') {
-      setSuccess(false);
-      setWarn(null);
-      setMsg(
-        `Chưa kết nối được tới Tubu Tree nên chưa ${buyNow ? 'mua được' : 'thêm được vào giỏ'}. Bạn kiểm tra mạng rồi bấm lại nhé.`,
-      );
-      return;
-    }
+    if (phase === 'unavailable') return sayUnreachable(buyNow);
     if (phase === 'guest') {
       if (cartWrite.current) return;
       const pick = chosen ?? (selected && available ? { id: selected.id, quantity: qty } : null);
@@ -538,6 +584,41 @@ export default function AddToCart({
   // Hết hàng hoặc bị chặn mua thì không đăng ký, để lightbox không hiện nút mà bấm vô tác dụng.
   const submitRef = useRef(submit);
   submitRef.current = submit;
+  useEffect(() => {
+    if (!queued || phase === 'loading') return;
+    setQueued(null);
+    void submitRef.current(queued.buyNow, queued.chosen, true);
+  }, [phase, queued]);
+  // Khôi phục phiên có thể thử lại nhiều lượt, tới hơn một phút. Quá hạn thì bỏ việc đang nhớ và nói lý do: mua hộ khách sau một phút là bất ngờ.
+  useEffect(() => {
+    if (!queued) return undefined;
+    const timer = window.setTimeout(() => {
+      setQueued(null);
+      sayUnreachable(queued.buyNow);
+    }, QUEUE_WAIT_MS);
+    return () => window.clearTimeout(timer);
+  }, [queued]);
+  // Đã thêm giỏ và đang sang trang sau mà không tới nơi: nhả hai nút, kẻo khách kẹt ở "Đang xử lý…" tới khi tải lại trang.
+  useEffect(() => {
+    const release = () => {
+      if (!leavingFor.current) return;
+      cartWrite.current = false;
+      setBusy(false);
+      setBuyFreeze(null);
+    };
+    // Back về bản trang trình duyệt giữ nguyên (bfcache): lượt mua đó đã xong, bấm "Mua ngay" lần này là mua mới.
+    const onPageShow = (e: PageTransitionEvent) => {
+      if (!e.persisted) return;
+      release();
+      leavingFor.current = null;
+    };
+    window.addEventListener(NAV_FAILED_EVENT, release);
+    window.addEventListener('pageshow', onPageShow);
+    return () => {
+      window.removeEventListener(NAV_FAILED_EVENT, release);
+      window.removeEventListener('pageshow', onPageShow);
+    };
+  }, []);
   useEffect(() => (buyable ? onPdpQuickAdd(() => void submitRef.current(false)) : undefined), [buyable]);
   const onBuyNow = () => submit(true);
 
@@ -555,14 +636,16 @@ export default function AddToCart({
   }
 
   const addTotal = formatVnd(line?.total ?? 0);
-  const buyTotal = formatVnd(line?.lineTotal ?? 0);
-  const addLabel = !available ? fillTileCopy('stock.out') : busy && !buying ? 'Đang thêm…' : `Thêm vào giỏ · ${addTotal}`;
-  const buyLabel = busy && buying ? 'Đang xử lý…' : 'Mua ngay';
+  const buyTotal = formatVnd(buyLine?.lineTotal ?? 0);
   // Chỉ nút đang chạy báo aria-busy (như `Button` của Mini App khi loading); cả hai cùng aria-disabled vì chung một khoá ghi giỏ.
-  const addBusy = (busy && !buying) || undefined;
-  const buyBusy = (busy && buying) || undefined;
+  const locked = busy || queued !== null;
+  const onBuying = queued ? queued.buyNow : buying;
+  const addBusy = (locked && !onBuying) || undefined;
+  const buyBusy = (locked && onBuying) || undefined;
+  const addLabel = !available ? fillTileCopy('stock.out') : addBusy ? 'Đang thêm…' : `Thêm vào giỏ · ${addTotal}`;
+  const buyLabel = buyBusy ? 'Đang xử lý…' : 'Mua ngay';
   // `busy` chỉ aria-disabled (nút đang giữ focus không bị trình duyệt đẩy về body); trạng thái cố định mới `disabled`.
-  const cannotBuy = !available || phase === 'loading';
+  const cannotBuy = !available;
   const hasStatus = !!(msg || warn || restockMsg);
   const statusBody = (
     <>
@@ -589,6 +672,7 @@ export default function AddToCart({
     <div className="mt-4 max-md:contents">
       {(variations.length > 1 || refillChip !== null) && (
         <div
+          ref={chipsRef}
           role="group"
           aria-labelledby="variation-label"
           data-section="pdp-variation-chips"
@@ -609,6 +693,7 @@ export default function AddToCart({
                 better={units?.better?.id === v.id ? units.better.text : null}
                 onClick={() => {
                   userPicked.current = true;
+                  if (v.id !== selectedId && isPhoneWidth()) chipsTop.current = chipsRef.current?.getBoundingClientRect().top ?? null;
                   pickBottle(v.id);
                 }}
               />
@@ -687,7 +772,7 @@ export default function AddToCart({
         }}
         disabled={cannotBuy}
         aria-busy={addBusy}
-        aria-disabled={busy || undefined}
+        aria-disabled={locked || undefined}
         className={`${ui.btnSecondary} mt-4 hidden w-full whitespace-nowrap tabular-nums md:inline-flex`}
       >
         {addLabel}
@@ -701,7 +786,7 @@ export default function AddToCart({
           secondaryClass={`${ui.btnSecondary} mt-3 hidden w-full md:inline-flex`}
         />
       ) : (
-        <button type="button" data-testid="pdp-buy-now" onClick={onBuyNow} disabled={cannotBuy} aria-busy={buyBusy} aria-disabled={busy || undefined} className={`${ui.btnPrimary} mt-3 hidden w-full md:inline-flex`}>
+        <button type="button" data-testid="pdp-buy-now" onClick={onBuyNow} disabled={cannotBuy} aria-busy={buyBusy} aria-disabled={locked || undefined} className={`${ui.btnPrimary} mt-3 hidden w-full md:inline-flex`}>
           {buyLabel}
         </button>
       )}
@@ -740,7 +825,7 @@ export default function AddToCart({
           initialId={selectedId}
           initialQty={qty}
           busy={busy}
-          cartLines={cartLines}
+          cartLines={sheetMode === 'buy' ? buyLines : cartLines}
           // Khách chưa đăng nhập chỉ có giỏ khách (đã có ngay, không chờ mạng): bảng Mua ngay không giữ dải ghi chú trống. Đang khôi phục phiên hay mất mạng tạm thời thì giỏ vẫn có thể về.
           cartMayArrive={phase !== 'guest'}
           unitOn={unitOn}
@@ -791,14 +876,14 @@ export default function AddToCart({
             </div>
           ) : available ? (
             <div className="flex min-w-0 flex-1 gap-2.5">
-              <button type="button" data-testid="pdp-add-to-cart" onClick={(e) => { addSource.current = e.currentTarget; onAdd(); }} disabled={cannotBuy} aria-busy={addBusy} aria-disabled={busy || undefined} className={`${uiBar.secondary} ${phoneSecondary} min-w-0 flex-1`}>
-                {busy && !buying ? 'Đang thêm…' : 'Thêm vào giỏ'}
+              <button type="button" data-testid="pdp-add-to-cart" onClick={(e) => { addSource.current = e.currentTarget; onAdd(); }} disabled={cannotBuy} aria-busy={addBusy} aria-disabled={locked || undefined} className={`${uiBar.secondary} ${phoneSecondary} min-w-0 flex-1`}>
+                {addBusy ? 'Đang thêm…' : 'Thêm vào giỏ'}
               </button>
               {/* Một dòng như Mini App (w47-01): giá đã có ở đầu trang và ở bảng chọn; tên đọc vẫn kèm giá, bắt đầu bằng chữ thấy được (WCAG 2.5.3). */}
               <button
                 type="button"
                 onClick={onBuyNow}
-                disabled={cannotBuy} aria-busy={buyBusy} aria-disabled={busy || undefined}
+                disabled={cannotBuy} aria-busy={buyBusy} aria-disabled={locked || undefined}
                 aria-label={`${buyLabel} ${buyTotal}`}
                 data-testid="buy-now"
                 className={`${uiBar.primary} min-w-0 flex-1`}

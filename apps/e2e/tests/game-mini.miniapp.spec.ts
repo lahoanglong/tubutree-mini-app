@@ -148,7 +148,8 @@ for (const viewport of [
       await page.mouse.up();
       await expect(sortProgress(page)).toHaveText('2/10');
       await expect(card).toHaveAttribute('aria-pressed', 'false');
-      await expect.poll(() => card.evaluate((el) => (el as HTMLElement).style.transform)).toBe('');
+      // Thẻ trượt về chỗ bằng transition: `style.transform` rỗng ngay khi thả, đo lúc đó thì cú nhấn kế tiếp rơi ra ngoài thẻ.
+      await expect.poll(async () => Math.round((await card.boundingBox())!.y)).toBe(Math.round(cb.y));
 
       const bin = (await page.getByTestId('mini-sort-bin-other').boundingBox())!;
       const c2 = (await card.boundingBox())!;

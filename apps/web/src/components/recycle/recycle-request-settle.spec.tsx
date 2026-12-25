@@ -2,7 +2,7 @@
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { WasteRequestDetailDTO } from '@tubutree/shared-types';
-import { byText, click, flush, render, typeInto, type Rendered } from '@/test-utils/dom';
+import { byText, click, render, typeInto, type Rendered } from '@/test-utils/dom';
 import { makeRequestDetail, makeWarehouseContact, makeWasteMe, makeWastePoint } from './recycle-fixtures';
 
 // Huỷ yêu cầu và lưu mã vận đơn giữ khoá tới khi dữ liệu làm mới về nhưng tối đa 4 giây (settleWithin): làm mới treo thì sheet huỷ vẫn đóng và nút
@@ -104,8 +104,13 @@ const advance = (ms: number) =>
     await vi.advanceTimersByTimeAsync(ms);
   });
 
+// Đồng hồ giả chỉ chạy khi ca gọi advance. Không dùng shouldAdvanceTime: nó cộng cả thời gian thật, máy CI chậm hơn 100 ms là mốc 3,9 giây đã quá hạn 4 giây.
+const flush = async (times = 5) => {
+  for (let i = 0; i < times; i++) await advance(0);
+};
+
 beforeEach(() => {
-  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true });
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
 });
 afterEach(() => {
   vi.useRealTimers();

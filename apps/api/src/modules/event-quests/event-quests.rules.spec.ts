@@ -1,5 +1,5 @@
 import { ECO_QUIZ_BANK } from './eco-quiz-bank';
-import { dailyQuestions, scoreQuiz } from './eco-quiz';
+import { bankAnswers, dailyQuestions, scoreQuiz } from './eco-quiz';
 import { bonusRoom, periodKeyOf, usageOf, vnDayKey, vnDayRange } from './event-quests.rules';
 import { judgeRun, runItems, SORT_BINS, SORT_ITEMS } from './sort-game';
 
@@ -33,9 +33,14 @@ describe('ngân hàng đố vui', () => {
   it('chấm: câu bỏ trống hoặc chỉ số lạ là sai', () => {
     const ids = ECO_QUIZ_BANK.slice(0, 3).map((q) => q.id);
     const right = ECO_QUIZ_BANK.slice(0, 3).map((q) => q.correct as number);
-    expect(scoreQuiz(ids, right).score).toBe(3);
-    expect(scoreQuiz(ids, [right[0]!, null, 9]).score).toBe(1);
-    expect(scoreQuiz(ids, [right[0]!, 1.5 as number, -1]).score).toBe(1);
+    const shownRight = scoreQuiz(ids, right, 's').review.map((r) => r.correct);
+    const score = (shown: (number | null)[]) => scoreQuiz(ids, bankAnswers(ids, shown, 's'), 's').score;
+    expect(scoreQuiz(ids, right, 's').score).toBe(3);
+    expect(score(shownRight)).toBe(3);
+    expect(score([shownRight[0]!, null, 9])).toBe(1);
+    expect(score([shownRight[0]!, 1.5, -1])).toBe(1);
+    expect(score([])).toBe(0);
+    expect(score([...shownRight, 0, 0])).toBe(3);
   });
 });
 

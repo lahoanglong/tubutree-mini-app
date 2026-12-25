@@ -39,6 +39,13 @@ const BankZaloFriendCard = dynamic(
   { ssr: false, loading: () => null },
 );
 
+/** `<main>` tràn viền ở điện thoại nên khung chờ tự có lề 16px. */
+const waiting = (
+  <div className="px-4 md:px-0">
+    <AuthLoading />
+  </div>
+);
+
 const TITLE = 'Quét QR để chuyển khoản';
 // Tên trang của Mini App khi chưa có QR để quét (đã trả, chưa đăng nhập).
 const NEUTRAL_TITLE = 'Thanh toán chuyển khoản';
@@ -120,7 +127,7 @@ export default function BankPaymentPage() {
     (phase === 'loading' || ((phase === 'authenticated' || guestMode) && (panelState === 'loading' || panelState === 'ready')));
 
   let body: React.ReactNode;
-  if (phase === 'loading' || (phase === 'guest' && guestKey === undefined)) body = <AuthLoading />;
+  if (phase === 'loading' || (phase === 'guest' && guestKey === undefined)) body = waiting;
   else if (phase === 'unavailable') body = <SessionUnavailable />;
   else if ((phase === 'guest' && !guestMode) || !code) {
     body = <LoginRequired message="Đăng nhập để thanh toán đơn hàng." returnTo={bankPaymentHref(code)} />;
@@ -135,7 +142,7 @@ export default function BankPaymentPage() {
           orderHref={detail}
           stickyCheck
           // Cùng khung chờ với lúc chờ phiên: hai bước chờ là một khối, cao gần bằng khung QR (CLS điện thoại).
-          loadingFallback={<AuthLoading />}
+          loadingFallback={waiting}
           {...(guestMode ? { fetchQr: fetchGuestQr } : {})}
           codSwitch={codSwitch}
           paidFooter={

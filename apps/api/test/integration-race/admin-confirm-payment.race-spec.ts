@@ -54,7 +54,7 @@ describe('Admin confirm-payment race (real Postgres)', () => {
     );
     admin = new AdminService(
       prisma,
-      {} as never,
+      { get: async (_key: string, fallback: unknown) => fallback } as never,
       loyalty,
       affiliate,
       notifications,

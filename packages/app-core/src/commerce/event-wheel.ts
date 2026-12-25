@@ -26,7 +26,16 @@ export const wheelCopy = {
   },
   giftsOnly: 'Vòng quay đã đóng. Quà còn hạn vẫn giao kèm đơn của bạn với giá 0đ.',
   viewCart: 'Xem giỏ hàng',
+  viewProducts: 'Xem sản phẩm',
   outButton: 'Đã hết lượt quay',
+  /** Tên cho trình đọc màn hình của vùng chạm phủ cả vòng quay. */
+  tapWheel: 'Chạm vòng để quay',
+  retry: 'Thử lại',
+  working: 'Đang xử lý…',
+  openingZalo: 'Đang mở Zalo…',
+  missionBack: 'Theo dõi xong, bạn quay lại đây bấm nhận lượt nhé.',
+  claimed: (n: number) => (n > 0 ? `Đã cộng ${n} lượt quay cho bạn.` : 'Đã ghi nhận.'),
+  switchToZalo: 'Đăng xuất và vào bằng Zalo',
 };
 
 /** Máy chủ từ chối vì sự kiện chỉ cho tài khoản Zalo: màn hiện nút nối Zalo thay cho câu lỗi. */

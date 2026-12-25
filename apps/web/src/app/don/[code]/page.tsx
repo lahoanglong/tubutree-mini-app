@@ -30,6 +30,7 @@ import { loginHref } from '@/lib/return-to';
 import { guestReorder, guestSwitchToCod, guestTrackOrder } from '@/lib/guest-checkout/api';
 import { guestCopy } from '@/lib/guest-checkout/copy';
 import { useGuestOrderClaim } from '@/lib/guest-checkout/claim';
+import { prefillGuestDraft } from '@/lib/guest-checkout/draft';
 import { guestOrderMilestones } from '@/lib/guest-checkout/milestones';
 import { guestBankHref, guestTrackHref, hashTrackingKey, savedGuestOrderKey } from '@/lib/guest-checkout/keys';
 import { useGuestCartFlag } from '@/lib/guest-cart/flag';
@@ -85,10 +86,15 @@ export default function GuestOrderPage() {
   const o = q.data;
 
   let body: React.ReactNode;
-  if (key === undefined || (q.isPending && !!key)) body = <AuthLoading />;
-  else if (!key || (q.isError && q.error instanceof ApiError && q.error.status === 404)) {
+  if (key === undefined || (q.isPending && !!key)) {
     body = (
-      <div data-testid="guest-order-not-found" className="py-12 text-center">
+      <div className="px-4 md:px-0">
+        <AuthLoading />
+      </div>
+    );
+  } else if (!key || (q.isError && q.error instanceof ApiError && q.error.status === 404)) {
+    body = (
+      <div data-testid="guest-order-not-found" className="px-4 py-12 text-center md:px-0">
         <p className="text-[color:var(--color-text-secondary)]">{guestCopy('notFound')}</p>
         {/* Mất đường dẫn hay đường dẫn hết hạn: tra lại bằng mã đơn (điền sẵn) + SĐT đặt hàng. */}
         <div className="mt-4 flex flex-col items-center gap-2">
@@ -103,7 +109,7 @@ export default function GuestOrderPage() {
     );
   } else if (q.isError || !o) {
     body = (
-      <p role="alert" className={`py-12 text-center ${ui.error}`}>
+      <p role="alert" className={`px-4 py-12 text-center md:px-0 ${ui.error}`}>
         Chưa tải được đơn hàng.{' '}
         <button type="button" onClick={() => void q.refetch()} className="font-semibold underline">
           Thử lại
@@ -172,7 +178,7 @@ export default function GuestOrderPage() {
               {COD_SWITCH_DONE}
             </p>
           )}
-          {canReorder && <GuestReorderButton code={o.code} trackingKey={key} />}
+          {canReorder && <GuestReorderButton code={o.code} trackingKey={key} quick={o.quickReorder === true} />}
         </section>
 
         {(o.reviews?.length ?? 0) > 0 && !claimed && (
@@ -267,9 +273,10 @@ export default function GuestOrderPage() {
 
 /**
  * "Mua lại đơn này": máy chủ trả các món còn bán (kẹp theo tồn kho), trình duyệt thêm vào giỏ khách rồi sang /gio-hang, nơi báo món bị bỏ.
- * Không món nào vào giỏ thì ở lại trang và báo ngay dưới nút.
+ * Không món nào vào giỏ thì ở lại trang và báo ngay dưới nút. `quick` (cờ web.guest_reorder_enabled): nút tên "Đặt lại đơn này"; máy đã đặt đơn
+ * nhận thêm địa chỉ, điền sẵn vào biểu mẫu thanh toán của tab này.
  */
-function GuestReorderButton({ code, trackingKey }: { code: string; trackingKey: string }) {
+function GuestReorderButton({ code, trackingKey, quick }: { code: string; trackingKey: string; quick: boolean }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{ note: GuestReorderNote } | { error: string } | null>(null);
@@ -282,8 +289,10 @@ function GuestReorderButton({ code, trackingKey }: { code: string; trackingKey: 
     setBusy(true);
     setResult(null);
     try {
-      const out = addReorderLines(await guestReorder(code, trackingKey));
+      const dto = await guestReorder(code, trackingKey);
+      const out = addReorderLines(dto);
       if (out.kind === 'added') {
+        prefillGuestDraft(dto.address);
         if (out.note) saveGuestReorderNote(out.note);
         router.push('/gio-hang');
         return;
@@ -299,7 +308,7 @@ function GuestReorderButton({ code, trackingKey }: { code: string; trackingKey: 
   return (
     <div className="mt-3 space-y-2">
       <button type="button" data-testid="guest-reorder" disabled={busy} onClick={() => void run()} className={`${ui.btnPrimary} w-full`}>
-        {guestCopy(busy ? 'reorderBusy' : 'reorderCta')}
+        {guestCopy(busy ? 'reorderBusy' : quick ? 'reorderQuickCta' : 'reorderCta')}
       </button>
       {result && 'note' in result && <GuestReorderNoteBox note={result.note} title={guestCopy('reorderNone')} testId="guest-reorder-none" />}
       {result && 'error' in result && (

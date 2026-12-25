@@ -22,7 +22,7 @@ let mounted: Rendered | null = null;
 let qc: QueryClient;
 
 function Probe({ lines, enabled }: { lines: readonly GuestLineInput[]; enabled: boolean }) {
-  latest = useGuestCartQuote(lines, enabled);
+  latest = useGuestCartQuote(lines, enabled, []);
   return null;
 }
 const mount = (lines: readonly GuestLineInput[], enabled = true) => {

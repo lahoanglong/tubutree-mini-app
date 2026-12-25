@@ -5,11 +5,13 @@ import { expect } from './mock-api';
  * Các kiểu máy và mạng làm Trang chủ đổi chiều cao SAU khi vị trí cuộn đã khôi phục. Mỗi kiểu dựng có chủ đích, không chờ máy chậm ngẫu nhiên:
  * - `noAnchor`: trình duyệt không tự giữ neo cuộn (Safari trên iPhone đời cũ), nên khối mọc thêm phía trên đẩy hẳn nội dung xuống;
  * - `lateBackPad`: lớp `with-back-btn` (đệm 48px đầu trang của Mini App) gỡ muộn 300ms, như khi effect sau khi vẽ bị luồng chính bận giữ lại;
+ * - `padAfterCheck`: luồng chính bận nên app đã đặt vị trí VÀ kiểm lại xong, lớp đệm mới được gỡ ngay sau đó (đỏ trên CI 25/12: 842 → 794);
  * - `slowNet`: mọi API và ảnh chậm 700ms kể từ lúc Back.
  */
 export interface BackScrollEnv {
   noAnchor?: boolean;
   lateBackPad?: boolean;
+  padAfterCheck?: boolean;
   slowNet?: boolean;
 }
 
@@ -41,6 +43,48 @@ export async function setupBackScrollEnv(page: Page, env: BackScrollEnv): Promis
         if (tokens.length === 1 && tokens[0] === CLASS && this.contains(CLASS)) late(this);
         else remove.apply(this, tokens);
       };
+    });
+  }
+  if (env.padAfterCheck) {
+    await page.addInitScript(() => {
+      const CLASS = 'with-back-btn';
+      const { toggle, remove } = DOMTokenList.prototype;
+      const scrollTop = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollTop')!;
+      let waiting: DOMTokenList | null = null;
+      let sets = 0;
+      const release = () => {
+        if (waiting) remove.call(waiting, CLASS);
+        waiting = null;
+        sets = 0;
+      };
+      const hold = (list: DOMTokenList) => {
+        waiting = list;
+        // Trang không khôi phục vị trí (vd. mở từ đầu) thì vẫn phải gỡ đệm.
+        setTimeout(release, 1000);
+      };
+      DOMTokenList.prototype.toggle = function (token: string, force?: boolean) {
+        if (token === CLASS && force === false && this.contains(CLASS)) {
+          hold(this);
+          return false;
+        }
+        return force === undefined ? toggle.call(this, token) : toggle.call(this, token, force);
+      };
+      DOMTokenList.prototype.remove = function (...tokens: string[]) {
+        if (tokens.length === 1 && tokens[0] === CLASS && this.contains(CLASS)) hold(this);
+        else remove.apply(this, tokens);
+      };
+      Object.defineProperty(Element.prototype, 'scrollTop', {
+        ...scrollTop,
+        set(this: Element, y: number) {
+          scrollTop.set!.call(this, y);
+          if (y < 1 || !this.classList.contains('zaui-page') || !document.body.classList.contains(CLASS)) return;
+          sets += 1;
+          if (sets === 1) {
+            const until = performance.now() + 70;
+            while (performance.now() < until);
+          } else queueMicrotask(release);
+        },
+      });
     });
   }
 }

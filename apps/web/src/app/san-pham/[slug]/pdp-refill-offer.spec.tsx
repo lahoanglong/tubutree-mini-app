@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { act } from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { pdpRefillOffer } from '@tubutree/app-core/refill/refill-saving';
 import { byText, click, flush, render, type Rendered } from '@/test-utils/dom';
@@ -246,12 +248,64 @@ describe('PdpRefillOfferBlock (tubu-w13-01)', () => {
     expect(mocks.addGuest).toHaveBeenCalledTimes(1);
   });
 
-  it('đang khôi phục phiên hay lệnh ghi giỏ khác đang chạy: bỏ qua cú chạm', async () => {
-    mocks.phase = 'loading';
-    let c = await mount();
-    click(c.querySelector('[data-testid="pdp-refill-add"]')!);
-    mocks.phase = 'authenticated';
-    c = await mount({ blocked: true });
+  describe('bấm lúc đang khôi phục phiên: không nuốt cú chạm', () => {
+    const tapWhileRestoring = async () => {
+      mocks.phase = 'loading';
+      const qc = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+      const r = render(<PdpRefillOfferBlock view={VIEW} />, qc);
+      mounted.push(r);
+      const add = () => r.container.querySelector('[data-testid="pdp-refill-add"]')!;
+      click(add());
+      click(add());
+      const settle = async (phase: string) => {
+        mocks.phase = phase;
+        await act(async () => r.root.render(<QueryClientProvider client={qc}><PdpRefillOfferBlock view={VIEW} /></QueryClientProvider>));
+      };
+      return { add, settle };
+    };
+
+    it('nút báo bận ngay; có phiên thì thêm đúng một gói dù chạm đúp', async () => {
+      const { add, settle } = await tapWhileRestoring();
+      expect(add().getAttribute('aria-busy')).toBe('true');
+      expect(mocks.post).not.toHaveBeenCalled();
+      await settle('authenticated');
+      await flush(6);
+      expect(mocks.post).toHaveBeenCalledTimes(1);
+      expect(mocks.post.mock.calls[0]![1]).toMatchObject({ variationId: 'v-refill', quantity: 1 });
+      expect(add().getAttribute('aria-busy')).not.toBe('true');
+    });
+
+    it('ra khách, giỏ khách bật: chờ cờ về rồi thêm vào giỏ khách, không đẩy sang đăng nhập', async () => {
+      mocks.guest = { enabled: false, pending: true };
+      const { settle } = await tapWhileRestoring();
+      await settle('guest');
+      expect(mocks.push).not.toHaveBeenCalled();
+      mocks.guest = { enabled: true, pending: false };
+      await settle('guest');
+      await flush(2);
+      expect(mocks.push).not.toHaveBeenCalled();
+      expect(mocks.addGuest).toHaveBeenCalledTimes(1);
+    });
+
+    it('phiên không về: hết 9 giây báo lỗi và mở lại nút, phiên về muộn không tự thêm, không làm mới trang', async () => {
+      vi.useFakeTimers();
+      try {
+        const { add, settle } = await tapWhileRestoring();
+        await act(async () => void (await vi.advanceTimersByTimeAsync(9_100)));
+        expect(document.body.textContent).toContain('Chưa kết nối được tới Tubu Tree nên chưa thêm được vào giỏ.');
+        expect(add().getAttribute('aria-busy')).not.toBe('true');
+        await settle('authenticated');
+        await act(async () => void (await vi.advanceTimersByTimeAsync(100)));
+        expect(mocks.post).not.toHaveBeenCalled();
+        expect(mocks.refresh).not.toHaveBeenCalled();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+  });
+
+  it('lệnh ghi giỏ khác đang chạy: bỏ qua cú chạm', async () => {
+    const c = await mount({ blocked: true });
     const add = c.querySelector<HTMLButtonElement>('[data-testid="pdp-refill-add"]')!;
     expect(add.getAttribute('aria-disabled')).toBe('true');
     click(add);

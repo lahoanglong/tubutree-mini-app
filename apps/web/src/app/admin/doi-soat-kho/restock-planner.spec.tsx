@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { act, useInsertionEffect } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { onlineManager, type QueryClient } from '@tanstack/react-query';
+import { createQueryClient } from '@/lib/query-client';
 import { byText, click, flush, mockFetch, render, selectValue, typeInto, type Rendered } from '@/test-utils/dom';
 import StockReconcilePage from './page';
 import type { RestockPlanReport, RestockPlanRow } from './restock-plan-api';
@@ -68,9 +70,11 @@ const RECONCILE: ReconcileReport = {
 };
 
 type Route = { status?: number; body: unknown };
-async function mount(opts: { url?: string; plan?: RestockPlanReport; access?: string[]; exportRes?: Route; extra?: Record<string, Route> } = {}) {
+type Extra = Record<string, Route | ((init?: RequestInit) => Route)>;
+async function mount(opts: { url?: string; plan?: RestockPlanReport; access?: string[]; exportRes?: Route; extra?: Extra; client?: QueryClient } = {}) {
   const m = mockFetch({
     ...opts.extra,
+    '/admin/restock-planner/guest-ready': { body: { rows: [] } },
     '/admin/restock-planner/export': opts.exportRes ?? { body: 'Nhà cung cấp' },
     '/admin/restock-planner': { body: opts.plan ?? PLAN },
     '/admin/pancake-reconcile': { body: RECONCILE },
@@ -78,7 +82,7 @@ async function mount(opts: { url?: string; plan?: RestockPlanReport; access?: st
   });
   vi.stubGlobal('fetch', m.fn);
   window.history.replaceState(null, '', opts.url ?? '/admin/doi-soat-kho?tab=nhap-hang');
-  const r = render(<StockReconcilePage />);
+  const r = render(<StockReconcilePage />, opts.client);
   mounted.push(r);
   await flush(8);
   return { c: r.container, calls: m.calls };
@@ -97,6 +101,7 @@ function NextHistoryUpdater({ url }: { url: string }) {
 
 async function navigateFromMenu(from: string, to: string) {
   const m = mockFetch({
+    '/admin/restock-planner/guest-ready': { body: { rows: [] } },
     '/admin/restock-planner': { body: PLAN },
     '/admin/pancake-reconcile': { body: RECONCILE },
   });
@@ -207,8 +212,8 @@ describe('/admin/doi-soat-kho?tab=nhap-hang: Kế hoạch nhập hàng', () => {
 
   it('"Tải file đặt hàng": một nút, đủ 44px, gọi file xuất với đúng bộ lọc; lỗi thì báo tiếng Việt, bảng vẫn còn', async () => {
     const savedCreate = URL.createObjectURL;
-    const savedRevoke = URL.revokeObjectURL;
     URL.createObjectURL = vi.fn(() => 'blob:csv');
+    // Không trả lại: apiDownload gọi nó sau 1 giây, khi ca này đã xong.
     URL.revokeObjectURL = vi.fn();
     try {
       const { c, calls } = await mount();
@@ -223,7 +228,6 @@ describe('/admin/doi-soat-kho?tab=nhap-hang: Kế hoạch nhập hàng', () => {
       expect(URL.createObjectURL).toHaveBeenCalledTimes(1);
     } finally {
       URL.createObjectURL = savedCreate;
-      URL.revokeObjectURL = savedRevoke;
     }
     mounted.forEach((m) => m.unmount());
     mounted = [];
@@ -252,7 +256,7 @@ describe('/admin/doi-soat-kho?tab=nhap-hang: Kế hoạch nhập hàng', () => {
 
   it('khách chưa đăng nhập để lại số: bấm mới tải danh sách số đã che, tải tiếp trang sau; dòng không có thì không có nút', async () => {
     const plan = { ...PLAN, rows: [row('OUT', { waiting: 5, guestWaiting: 3 }), row('LOW', { waiting: 2, guestWaiting: 0 }), row('SLOW', {})] };
-    const waiter = (phoneMasked: string) => ({ phoneMasked, createdAt: '2026-12-20T03:00:00.000Z' });
+    const waiter = (phoneMasked: string) => ({ id: `w-${phoneMasked}`, phoneMasked, createdAt: '2026-12-20T03:00:00.000Z' });
     const { c, calls } = await mount({
       plan,
       extra: {
@@ -276,6 +280,171 @@ describe('/admin/doi-soat-kho?tab=nhap-hang: Kế hoạch nhập hàng', () => {
     expect(c.querySelectorAll('[data-guest-waiters] li')).toHaveLength(3);
     expect(byText(c, '[data-guest-waiters] button', 'Xem thêm')).toBeNull();
     expect(guestCalls()).toHaveLength(2);
+  });
+
+  describe('hàng đã về, kho gọi khách', () => {
+    const PHONE = '0912345111';
+    const READY = { rows: [{ variationId: 'var-VE', productName: 'Nước giặt sả', variationName: '2L', sku: 'VE', count: 2 }] };
+    const LIST = {
+      variationId: 'var-VE',
+      total: 2,
+      items: [
+        { id: 'w1', phoneMasked: '091****111', createdAt: '2026-12-20T03:00:00.000Z' },
+        { id: 'w2', phoneMasked: '093****222', createdAt: '2026-12-21T03:00:00.000Z' },
+      ],
+      nextCursor: null,
+    };
+    /** QueryClient thật của web và máy chủ giả có trạng thái: dòng đã báo không còn trong lần tải sau, như máy chủ thật. */
+    async function openReady(extra: Extra = {}, client = createQueryClient()) {
+      const gone = new Set<string>();
+      const mark = (id: string, by = 'me') => (init?: RequestInit) => {
+        if (init?.method === 'DELETE') {
+          gone.delete(id);
+          return { body: { ok: true } };
+        }
+        gone.add(id);
+        return { body: { contactedBy: by } };
+      };
+      const left = () => LIST.items.filter((i) => !gone.has(i.id));
+      const { c, calls } = await mount({
+        client,
+        extra: {
+          '/guest-waiters/w1/phone': { body: { phone: PHONE } },
+          '/guest-waiters/w2/phone': { body: { phone: '0934567222' } },
+          '/guest-waiters/w1/contacted': mark('w1'),
+          '/guest-waiters/w2/contacted': mark('w2', 'other'),
+          'guest-waiters?variationId=var-VE': () => ({ body: { ...LIST, total: left().length, items: left() } }),
+          'restock-planner/guest-ready': () => ({ body: { rows: left().length ? [{ ...READY.rows[0], count: left().length }] : [] } }),
+          ...extra,
+        },
+      });
+      const box = c.querySelector('[data-guest-ready]')!;
+      click(box.querySelector('[data-guest-waiters] button'));
+      await flush(8);
+      const li = box.querySelectorAll('[data-guest-waiters] li')[0]!;
+      const sent = () => calls.filter((x) => x.url.includes('/guest-waiters/')).map((x) => `${x.init?.method} ${x.url.split('/guest-waiters/')[1]}`);
+      return { c, box, li, sent };
+    }
+
+    it('không có khách nào cần báo: không hiện khối; món đang có hàng không lặp danh sách ở dòng kế hoạch', async () => {
+      const none = await mount();
+      expect(none.c.querySelector('[data-guest-ready]')).toBeNull();
+      const { c } = await mount({ plan: { ...PLAN, rows: [row('LOW', { stock: 3, waiting: 1, guestWaiting: 1 })] } });
+      expect(c.querySelector('[data-sku="LOW"] [data-guest-waiters]')).toBeNull();
+    });
+
+    it('bấm Xem số mới gọi máy chủ, đúng một dòng hiện số; dòng khác vẫn che', async () => {
+      const { box, li, sent } = await openReady();
+      expect(box.textContent).toContain('Nước giặt sả');
+      expect(box.textContent).not.toContain(PHONE);
+      expect(sent()).toEqual([]);
+      click(byText(li, 'button', 'Xem số'));
+      await flush(8);
+      expect(sent()).toEqual(['POST w1/phone']);
+      expect(li.querySelector('a')!.getAttribute('href')).toBe(`tel:${PHONE}`);
+      expect(li.textContent).toContain(PHONE);
+      expect(byText(li, 'button', 'Xem số')).toBeNull();
+      expect(box.querySelectorAll('li li')[1]!.textContent).toContain('093****222');
+    });
+
+    it('Đã báo khách: dòng đổi sang đã báo, hoàn tác thì trở lại', async () => {
+      const { li, sent } = await openReady();
+      click(byText(li, 'button', 'Đã báo khách'));
+      await flush(8);
+      expect(byText(li, 'button', 'Đã báo khách')).toBeNull();
+      expect(byText(li, 'button', 'Xem số')).toBeNull();
+      expect(li.querySelector('[role="status"]')!.textContent).toBe('Đã báo');
+      await wait(650);
+      click(byText(li, 'button', 'Hoàn tác'));
+      await flush(8);
+      expect(sent()).toEqual(['POST w1/contacted', 'DELETE w1/contacted']);
+      expect(byText(li, 'button', 'Đã báo khách')).not.toBeNull();
+      expect(byText(li, 'button', 'Xem số')).not.toBeNull();
+    });
+
+    it('nút Hoàn tác còn nguyên khi thao tác tiếp ở dòng khác, tải file đặt hàng, đóng rồi mở lại danh sách', async () => {
+      // Tải lỗi thay vì thành công: QueryClient làm cũ khoá admin ở cả hai trường hợp, mà jsdom không có URL.createObjectURL.
+      const { c, box, sent } = await openReady({ '/restock-planner/export': { status: 403, body: { message: 'Không có quyền.' } } });
+      const at = (i: number) => box.querySelectorAll('[data-guest-waiters] li')[i]!;
+      click(byText(at(0), 'button', 'Đã báo khách'));
+      await flush(8);
+      click(byText(at(1), 'button', 'Xem số'));
+      await flush(8);
+      click(byText(at(1), 'button', 'Đã báo khách'));
+      await flush(8);
+      click(c.querySelector('[data-restock-csv]'));
+      await flush(8);
+      expect(c.textContent).toContain('Không tải được file đặt hàng');
+      const toggle = box.querySelector('[data-guest-waiters] button');
+      click(toggle);
+      expect(box.querySelector<HTMLElement>('[data-guest-waiters] > div')!.hidden).toBe(true);
+      click(toggle);
+      await flush(8);
+      expect(box.isConnected).toBe(true);
+      expect(byText(at(0), 'button', 'Hoàn tác')).not.toBeNull();
+      expect(at(1).textContent).toContain('Đồng nghiệp đã báo');
+      expect(sent()).toEqual(['POST w1/contacted', 'POST w2/phone', 'POST w2/contacted']);
+    });
+
+    it('rớt mạng rồi có lại khi danh sách đã cũ: nút Hoàn tác vẫn còn', async () => {
+      const client = createQueryClient();
+      const { box, li } = await openReady({}, client);
+      click(byText(li, 'button', 'Đã báo khách'));
+      await flush(8);
+      await client.invalidateQueries({ refetchType: 'none' });
+      act(() => onlineManager.setOnline(false));
+      act(() => onlineManager.setOnline(true));
+      await flush(8);
+      expect(byText(box, 'button', 'Hoàn tác')).not.toBeNull();
+    });
+
+    it('bấm đúp Đã báo khách: cú thứ hai không thành hoàn tác', async () => {
+      const { li, sent } = await openReady();
+      click(byText(li, 'button', 'Đã báo khách'));
+      await flush(8);
+      click(byText(li, 'button', 'Hoàn tác'));
+      await flush(8);
+      expect(sent()).toEqual(['POST w1/contacted']);
+      expect(byText(li, 'button', 'Hoàn tác')).not.toBeNull();
+    });
+
+    it('món còn hết hàng: xem được số nhưng chưa có nút Đã báo khách', async () => {
+      const { c } = await mount({
+        plan: { ...PLAN, rows: [row('OUT', { waiting: 2, guestWaiting: 2 })] },
+        extra: { 'guest-waiters?variationId=var-OUT': { body: LIST } },
+      });
+      click(c.querySelector('[data-sku="OUT"] [data-guest-waiters] button'));
+      await flush(8);
+      const li = c.querySelector('[data-sku="OUT"] [data-guest-waiters] li')!;
+      expect(byText(li, 'button', 'Xem số')).not.toBeNull();
+      expect(byText(li, 'button', 'Đã báo khách')).toBeNull();
+    });
+
+    it('xem số lỗi rồi báo khách thành công: lời lỗi cũ mất', async () => {
+      const { li } = await openReady({ '/guest-waiters/w1/phone': { status: 409, body: { message: 'Khách này đã được báo rồi.' } } });
+      click(byText(li, 'button', 'Xem số'));
+      await flush(8);
+      expect(li.querySelector('[role="alert"]')).not.toBeNull();
+      click(byText(li, 'button', 'Đã báo khách'));
+      await flush(8);
+      expect(li.querySelector('[role="alert"]')).toBeNull();
+    });
+
+    it('đồng nghiệp báo trước: nói rõ, không có nút hoàn tác', async () => {
+      const { li } = await openReady({ '/guest-waiters/w1/contacted': { body: { contactedBy: 'other' } } });
+      click(byText(li, 'button', 'Đã báo khách'));
+      await flush(8);
+      expect(li.textContent).toContain('Đồng nghiệp đã báo');
+      expect(li.querySelector('button')).toBeNull();
+    });
+
+    it('máy chủ từ chối: hiện lời của máy chủ ở đúng dòng, nút còn bấm lại được', async () => {
+      const { li } = await openReady({ '/guest-waiters/w1/phone': { status: 409, body: { message: 'Khách này đã được báo rồi.' } } });
+      click(byText(li, 'button', 'Xem số'));
+      await flush(8);
+      expect(li.querySelector('[role="alert"]')!.textContent).toContain('Khách này đã được báo rồi.');
+      expect(byText(li, 'button', 'Xem số')).not.toBeNull();
+    });
   });
 
   it('bảng bị cắt ở trần dòng: chỉ người dùng tới file đặt hàng', async () => {

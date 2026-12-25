@@ -13,7 +13,7 @@ export type ChannelKey = 'zalo' | 'nhom' | 'the' | 'fb';
 export const CHANNELS: readonly { key: ChannelKey; label: string; src: string }[] = [
   { key: 'zalo', label: 'Zalo cá nhân', src: 'zalo' },
   { key: 'nhom', label: 'Nhóm khách quen', src: 'zalo-nhom' },
-  { key: 'the', label: 'Thẻ trong hộp hàng', src: 'the-hop-hang' },
+  { key: 'the', label: 'Thẻ in (đơn web, quầy, hội chợ)', src: 'the-hop-hang' },
   { key: 'fb', label: 'Facebook', src: 'facebook' },
 ];
 
@@ -53,7 +53,7 @@ export const SITUATIONS: readonly Situation[] = [
     channel: 'zalo',
     name: 'nguoi-quen',
     target: '/quay-qua',
-    text: 'Mình đang làm web bán đồ sạch cho nhà cửa, Tubu Tree. Đến hết 31/12, đăng nhập Zalo bằng tài khoản có số điện thoại thì có 3 lượt quay quà miễn phí, trúng thì quà giao kèm đơn với giá 0đ. Bạn ghé xem, thấy chỗ nào khó dùng thì nhắn mình nhé: {link}',
+    text: 'Mình đang làm web bán đồ sạch cho nhà cửa, Tubu Tree. Đến hết 31/12, đăng nhập bằng Zalo là có 3 lượt quay quà miễn phí, trúng thì quà giao kèm đơn với giá 0đ. Bạn ghé xem, thấy chỗ nào khó dùng thì nhắn mình nhé: {link}',
     until: '2027-01-01T00:00:00+07:00',
   },
   {

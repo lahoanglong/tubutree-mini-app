@@ -225,6 +225,46 @@ describe('goodsValue', () => {
   });
 });
 
+/** Hình dạng đơn sàn thật (dò PROD 24/12, 1.427 đơn): total_price = Σ số lượng × giá niêm yết, total_discount = 0. Số tiền ở đây tự đặt. */
+describe('goodsValue: đơn sàn có giảm giá từng món', () => {
+  const real = (over: Record<string, unknown> = {}) => ({
+    items: [
+      { quantity: 2, discount_each_product: 40_000, variation_info: { retail_price: 100_000 } },
+      { quantity: 1, discount_each_product: 10_000, variation_info: { retail_price: 50_000 } },
+    ],
+    total_price: 250_000,
+    total_discount: 0,
+    ...over,
+  });
+
+  it('total_price là tiền trước giảm: tính được, lấy tiền sau giảm từng món', () => {
+    expect(goodsValue(real())).toBe(160_000);
+  });
+
+  it('hai cách tính lệch nhau: lấy số thấp hơn, dù số nào thấp', () => {
+    expect(goodsValue(real({ total_price_after_sub_discount: 110_000 }))).toBe(110_000);
+    expect(goodsValue(real({ total_price_after_sub_discount: 175_000 }))).toBe(160_000);
+  });
+
+  it('số sau giảm của Pancake âm, bằng 0 hoặc không đọc được: null để người kiểm, không lùi về số cao hơn', () => {
+    for (const bad of [-5_801, 0, 'abc']) expect(goodsValue(real({ total_price_after_sub_discount: bad }))).toBeNull();
+    expect(goodsValue(real({ total_price_after_sub_discount: null }))).toBe(160_000);
+  });
+
+  it('total_price không khớp tiền trước giảm lẫn sau giảm: vẫn null', () => {
+    expect(goodsValue(real({ total_price: 200_000 }))).toBeNull();
+    expect(goodsValue(real({ total_price: 300_000 }))).toBeNull();
+  });
+
+  it('is_discount_percent: giảm theo phần trăm chứ không theo đồng, kể cả sau khi lưu payload', () => {
+    const item = { quantity: 2, discount_each_product: 20, is_discount_percent: true, variation_info: { retail_price: 100_000 } };
+    const data = { items: [item], total_price: 200_000 };
+    expect(goodsValue(data)).toBe(160_000);
+    expect(goodsValue(payloadForStorage(data))).toBe(160_000);
+    expect(goodsValue({ ...data, items: [{ ...item, discount_each_product: 120 }] })).toBeNull();
+  });
+});
+
 describe('pancakeTime / deliveredAt', () => {
   it('chuỗi không múi giờ đọc theo +07:00', () => {
     expect(pancakeTime('2026-10-13T15:30:00')?.toISOString()).toBe('2026-10-13T08:30:00.000Z');

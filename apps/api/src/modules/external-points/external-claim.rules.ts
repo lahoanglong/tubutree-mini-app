@@ -90,8 +90,12 @@ export interface ClaimFacts {
   attemptsToday: number;
   isAppOrder: boolean;
   order: ClaimOrderFacts | null;
-  /** Claim đã có trên đơn này. `reopenable` = admin đã "Huỷ và mở lại mã" nên nhận lại được. `own` = claim của chính khách đang gửi. */
-  claim: { id: string; reopenable: boolean; own: boolean; state: string; contestable?: boolean } | null;
+  /**
+   * Claim đã có trên đơn này. `reopenable` = admin đã "Huỷ và mở lại mã" nên nhận lại được. `own` = claim của chính khách đang gửi.
+   * `adoptable` = claim khách gửi lúc chưa đăng nhập, chưa có chủ, mang đúng SĐT của tài khoản đang gửi; khi có thì `claimsToday` và
+   * `monthPoints` không tính chính claim này. `approved` = nhân viên đã duyệt.
+   */
+  claim: { id: string; reopenable: boolean; own: boolean; state: string; contestable?: boolean; adoptable?: { points: number; approved: boolean } | null } | null;
   /** Đơn KHÁC (cùng mã vận đơn hoặc mã đơn sàn) đã có claim còn hiệu lực: một mã chỉ tích một lần dù Pancake tách thành nhiều dòng. */
   codeTaken: boolean;
   claimsToday: number;
@@ -116,6 +120,8 @@ export type ClaimDecision =
   | { kind: 'UNMATCHED' }
   | { kind: 'UNKNOWN_SOURCE' }
   | { kind: 'OWN_CLAIM'; claimId: string; state: string }
+  /** Khách đã đăng nhập gửi lại mã mình quét lúc chưa đăng nhập: gắn claim đó vào tài khoản. `recheck`: về REVIEW, bỏ lượt duyệt cũ. */
+  | { kind: 'ADOPT_CLAIM'; claimId: string; recheck: boolean }
   /** R52: người thứ hai qua được bước SĐT cho đơn chỉ đối chiếu được ≤ 2 số (hoặc claim cũ đang chờ vì sai SĐT): claim cũ vào hàng CSKH. */
   | { kind: 'CONTEST'; claimId: string }
   /**
@@ -211,6 +217,13 @@ export function evaluateClaimRules(f: ClaimFacts): ClaimDecision {
   if (f.claim && !f.claim.reopenable) {
     // Gửi lại mã của chính mình chỉ trả trạng thái hiện có, không tính là lần thử. Claim đã đóng (huỷ, đảo) thì vẫn là "đã tích".
     if (f.claim.own && OWN_REPORTABLE.includes(f.claim.state)) return { kind: 'OWN_CLAIM', claimId: f.claim.id, state: f.claim.state };
+    // Cùng bằng chứng (SĐT khớp đơn) và cùng hai trần như lượt gửi mới của tài khoản này: quét lúc chưa đăng nhập không phải lối nhận thêm điểm.
+    if (f.claim.adoptable && !f.claim.contestable && order.phoneMatch === 'MATCH') {
+      if (f.claimsToday >= f.cfg.dailyMax) return reject('DAILY_MAX');
+      if (f.monthPoints + f.claim.adoptable.points > f.cfg.monthlyPointsCap) return reject('MONTHLY_CAP');
+      // Claim đã duyệt được cộng mà không so lại SĐT; SĐT tự gõ chưa xác minh thì nhân viên phải thấy tài khoản nhận trước khi cộng.
+      return { kind: 'ADOPT_CLAIM', claimId: f.claim.id, recheck: f.claim.adoptable.approved && !f.phoneVerified };
+    }
     if (f.claim.contestable && phoneOk) return { kind: 'CONTEST', claimId: f.claim.id };
     if (phoneFailed) return { kind: 'REJECT', code: 'PHONE_CONFIRM_LOCKED', attemptResult: PHONE_CONFIRM_RESULTS.wrong, remainingAttempts: 0 };
     return reject('ALREADY_CLAIMED');
@@ -256,6 +269,8 @@ export function evaluateClaimRules(f: ClaimFacts): ClaimDecision {
     ...(trustNote && trustNote !== PHONE_CONFIRMED_NOTE ? { trustNote } : {}),
   };
 }
+
+export const ADOPTED_UNVERIFIED_REVIEW_REASON = 'Yêu cầu đã duyệt lúc khách chưa đăng nhập, nay về tài khoản có SĐT chưa xác minh, cần duyệt lại';
 
 /** Phần lý do REVIEW chỉ nói về SĐT (W45 SĐT web chưa xác minh, W42 SĐT lệch): khách tự gỡ được bằng 4 số cuối SĐT người nhận. */
 const PHONE_ONLY_REASON = [

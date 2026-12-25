@@ -15,8 +15,10 @@ import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { CART_EMPTY } from '@tubutree/app-core/cart-copy';
 import { EmptyState } from '@/components/mini/empty-state';
 import { comboOnlyDiscount } from '@tubutree/app-core/commerce/green-box';
+import { giftTrialRowView } from '@tubutree/app-core/commerce/gift-trial';
 import { quantityTierDiscountOf } from '@tubutree/app-core/commerce/quantity-tier';
 import { paymentMethodCue } from '@tubutree/app-core/commerce/checkout-display';
+import { withoutPausedTransfer } from '@tubutree/app-core/commerce/transfer-pause';
 import { GeoPicker, type GeoValue } from '@/components/geo-picker';
 import { GiftTrialRow } from '@/components/checkout/gift-rows';
 import { GuestField } from '@/components/checkout/guest-field';
@@ -32,6 +34,8 @@ import { ApiError } from '@/lib/client-api';
 import { isOutcomeUnknown } from '@/lib/checkout-waste';
 import { actionErrorText } from '@/lib/error-text';
 import { formatVnd } from '@/lib/format-vnd';
+import { formatPhoneDisplay } from '@/lib/phone-display';
+import { hotlineTelHref } from '@/lib/support-hotline-default';
 import { ui, uiBar } from '@/lib/guest-ui';
 import { loginHref } from '@/lib/return-to';
 import { createOrderKeyRing } from '@/lib/order-key-ring';
@@ -45,6 +49,7 @@ import { getStorefrontContext, guestReferralFields } from '@/lib/storefront-cont
 import { guestEarlyQuote, guestPlaceOrder, guestQuote, type GuestAddressInput, type GuestAreaInput, type GuestCartQuote, type GuestLineInput, type GuestPlaceBody } from '@/lib/guest-checkout/api';
 import { guestCopy } from '@/lib/guest-checkout/copy';
 import { clearGuestDraft, readGuestDraft, saveGuestDraft } from '@/lib/guest-checkout/draft';
+import { isQuoteThrottled, QUOTE_VALID_MS, quoteRetry } from '@/lib/guest-checkout/quote-retry';
 import { guestBankHref, guestTrackHref, newTrackingKey, rememberGuestOrder, savedGuestOrderKey } from '@/lib/guest-checkout/keys';
 import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
 import { isFlowerProductSlug, validateFlowerOrder, type FlowerOrderInput } from '@tubutree/app-core/flower-zone';
@@ -62,6 +67,8 @@ const STREET_MAX = 255;
 const NOTE_MAX = 500;
 /** Chờ khách ngừng gõ rồi mới báo giá: mỗi lần báo giá chép giỏ lên máy chủ, và đường báo giá có trần 30 lần/phút mỗi IP. */
 const QUOTE_DEBOUNCE_MS = 600;
+/** Máy chủ từ chối đơn gửi trong 3 giây đầu (GUEST_MIN_FILL_MS ở API); dư 100 ms vì setTimeout có thể nổ sớm. */
+const MIN_FILL_MS = 3_100;
 const LOGIN_RETURN = loginHref('/thanh-toan');
 
 type Pay = 'COD' | 'BANK_TRANSFER';
@@ -186,20 +193,43 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
           wardCode: geo.wardCode,
         }
       : null;
-  const quoteInput = address && buyable.length > 0 && view.settled ? JSON.stringify({ lines: buyable, address }) : null;
+  // Tên và số nhà không đổi giá nên không nằm trong khoá: khách gõ tiếp hay sửa hai ô đó thì dùng lại báo giá đang có, không tốn lượt của cả mạng.
+  const recipient = address?.recipient ?? '';
+  const streetText = address?.street ?? '';
+  const quoteInput =
+    address && buyable.length > 0 && view.settled ? JSON.stringify({ lines: buyable, address: { ...address, recipient: undefined, street: undefined } }) : null;
   const [settledInput, setSettledInput] = useState<string | null>(null);
   useEffect(() => {
     const t = setTimeout(() => setSettledInput(quoteInput), QUOTE_DEBOUNCE_MS);
     return () => clearTimeout(t);
   }, [quoteInput]);
+  const typed = useRef({ recipient, street: streetText });
+  const askedText = useRef(typed.current);
+  useEffect(() => {
+    // Ô vừa bị xoá trống thì giữ chữ trước đó: lượt hỏi lại đang chờ không được gửi địa chỉ thiếu tên, số nhà.
+    if (recipient && streetText) typed.current = { recipient, street: streetText };
+  }, [recipient, streetText]);
   const quoteQ = useQuery({
     queryKey: ['guest-quote', settledInput],
-    queryFn: () => guestQuote(JSON.parse(settledInput!) as { lines: GuestLineInput[]; address: GuestAddressInput }),
+    queryFn: () => {
+      const priced = JSON.parse(settledInput!) as { lines: GuestLineInput[]; address: Omit<GuestAddressInput, 'recipient' | 'street'> };
+      askedText.current = typed.current;
+      return guestQuote({ lines: priced.lines, address: { ...priced.address, ...typed.current } });
+    },
     enabled: settledInput !== null,
     staleTime: 30_000,
-    retry: false,
+    ...quoteRetry,
     placeholderData: (prev) => prev,
   });
+  // Máy chủ có thể từ chối vì chính chữ trong hai ô ngoài khoá (vd ký tự < >): sửa chúng thì hỏi lại. Từ chối vì khu giao thì hai ô đó không cứu được.
+  const refetchQuote = quoteQ.refetch;
+  const textMayFix = quoteQ.isError && !(quoteQ.error instanceof ApiError && quoteQ.error.code === ZONE_REFUSED);
+  useEffect(() => {
+    if (!textMayFix || !recipient || !streetText) return;
+    if (askedText.current.recipient === recipient && askedText.current.street === streetText) return;
+    const t = setTimeout(() => void refetchQuote(), QUOTE_DEBOUNCE_MS);
+    return () => clearTimeout(t);
+  }, [textMayFix, recipient, streetText, refetchQuote]);
   const quote = settledInput !== null ? quoteQ.data : undefined;
   // Lỗi của đúng nội dung đang điền: khách vừa đổi nơi giao thì lời từ chối nơi cũ không còn đúng.
   const quoteFailed = quoteInput !== null && settledInput === quoteInput && quoteQ.isError;
@@ -217,7 +247,7 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
     queryFn: () => guestEarlyQuote(JSON.parse(settledEarly!) as { lines: GuestLineInput[]; area?: GuestAreaInput }),
     enabled: settledEarly !== null && earlyInput !== null,
     staleTime: 30_000,
-    retry: false,
+    ...quoteRetry,
     placeholderData: (prev) => prev,
   });
   const early = !quote && !quoteFailed && earlyQ.data ? earlyQ.data : undefined;
@@ -251,16 +281,37 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
   useEffect(() => {
     if (quoteQ.data && !quoteQ.isPlaceholderData) qc.removeQueries({ queryKey: GUEST_CART_QUOTE_KEY });
   }, [qc, quoteQ.data, quoteQ.isPlaceholderData]);
-  const quoteFresh = !!quote && settledInput === quoteInput && !quoteQ.isPlaceholderData && !quoteQ.isFetching;
+  // Báo giá máy chủ vừa từ chối lúc đặt (TOTAL_CHANGED) không dùng để đặt lại. Chỉ tính cho đúng nội dung đó: báo giá của phường hay SĐT khác không liên quan.
+  const [refusedQuote, setRefusedQuote] = useState<{ input: string | null; at: number } | null>(null);
+  const quoteRefused = refusedQuote !== null && refusedQuote.input === settledInput && quoteQ.dataUpdatedAt <= refusedQuote.at;
+  // `fetchStatus` là `paused` khi mất mạng hay ẩn tab giữa lúc chờ: vẫn là đang chờ.
+  const throttled = quoteQ.fetchStatus !== 'idle' && isQuoteThrottled(quoteQ.failureReason);
+  const quoteUsable = throttled ? Date.now() - quoteQ.dataUpdatedAt < QUOTE_VALID_MS : !quoteQ.isFetching;
+  const quoteFresh = !!quote && settledInput === quoteInput && !quoteQ.isPlaceholderData && !quoteRefused && quoteUsable;
+  /** Đang chờ (hết giờ chặn, hay có mạng lại) mà không có báo giá dùng được: hiện như báo giá lỗi (câu báo kèm nút Thử lại), không để nút Đặt hàng tắt mà không có lý do. */
+  const quoteWaiting = (throttled || quoteQ.isPaused) && !quoteFresh && quoteInput !== null && settledInput === quoteInput;
+  const retryQuote = async () => {
+    // Đang chờ tới giờ thì refetch() chỉ trả lại lượt đang chờ: huỷ lượt đó để bấm là hỏi ngay.
+    await qc.cancelQueries({ queryKey: ['guest-quote', settledInput], exact: true });
+    void quoteQ.refetch();
+  };
   const blocked = (quote ?? early)?.blockedPaymentMethods ?? {};
   // Không còn cách trả tiền nào khi chưa đăng nhập: nút đáy là đường đăng nhập, không phải nút Đặt hàng bấm không được.
   const loginRequired = (quote ?? early)?.loginRequired === true;
+  const offeredMethods = withoutPausedTransfer(['COD', 'BANK_TRANSFER'] as const, publicConfig);
+  const transferHidden = !offeredMethods.includes('BANK_TRANSFER');
   useEffect(() => {
-    if (payment === 'COD' && blocked.COD && !blocked.BANK_TRANSFER) setPayment('BANK_TRANSFER');
-  }, [payment, blocked.COD, blocked.BANK_TRANSFER]);
+    if (payment === 'COD' && blocked.COD && !blocked.BANK_TRANSFER && !transferHidden) setPayment('BANK_TRANSFER');
+    if (payment === 'BANK_TRANSFER' && transferHidden) setPayment('COD');
+  }, [payment, blocked.COD, blocked.BANK_TRANSFER, transferHidden]);
 
+  // Đơn đã tạo, đang chờ sang trang sau. Giỏ khách xoá ngay lúc đó, nên không có màn này thì khách thấy "Giỏ hàng đang trống" và dễ đặt đơn thứ hai khi mạng rớt.
+  const [placedOrder, setPlacedOrder] = useState<{ codes: string[]; href: string; bank: boolean } | null>(null);
   const place = useMutation({
     mutationFn: async (vars: { body: Omit<GuestPlaceBody, 'trackingKey' | 'fillMs' | 'website'>; choice: string; idem: string; trackingKey: string }) => {
+      // Biểu mẫu điền sẵn thì khách bấm được ngay, sớm hơn mức máy chủ coi là máy tự điền: chờ nốt rồi gửi, thay vì để khách nhận câu mời đăng nhập.
+      const early = draft.name ? MIN_FILL_MS - (Date.now() - openedAt.current) : 0;
+      if (early > 0) await new Promise((resolve) => setTimeout(resolve, early));
       const res = await guestPlaceOrder(
         { ...vars.body, trackingKey: vars.trackingKey, website: trapRef.current?.value ?? '', fillMs: Date.now() - openedAt.current },
         vars.idem,
@@ -285,12 +336,18 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
       trackingKeys.current.clear();
       clearGuestCart();
       trackReminderOrder();
-      router.replace(res.paymentMethod === 'BANK_TRANSFER' ? guestBankHref(res.code, key) : guestTrackHref(res.code, key));
+      const bank = res.paymentMethod === 'BANK_TRANSFER';
+      const href = bank ? guestBankHref(res.code, key) : guestTrackHref(res.code, key);
+      setPlacedOrder({ codes: res.codes.length > 0 ? res.codes : [res.code], href, bank });
+      router.replace(href);
     },
     onError: (e, vars) => {
       if (isOutcomeUnknown(e)) unknownChoice.current ??= vars.choice;
       else if (!(e instanceof ApiError && [408, 429].includes(e.status))) unknownChoice.current = null;
-      if (e instanceof ApiError && e.code === 'TOTAL_CHANGED') void quoteQ.refetch();
+      if (e instanceof ApiError && e.code === 'TOTAL_CHANGED') {
+        setRefusedQuote({ input: settledInput, at: quoteQ.dataUpdatedAt });
+        void quoteQ.refetch();
+      }
     },
   });
 
@@ -309,6 +366,11 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
     setAttempted(true);
     if (!formValid || !address || !flowerReady()) {
       setFocusTick((n) => n + 1);
+      return;
+    }
+    setDropped(null);
+    if (canQueue && total !== null) {
+      setQueued({ key: tapKey, total, giftText });
       return;
     }
     if (!quoteFresh || !quote || blocked[payment]) return;
@@ -354,6 +416,9 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
           unitPrice: r.unitPrice ?? 0,
           total: r.total,
           thumbnail: r.thumbnail,
+          // Cùng nơi giao và nhãn hoa với báo giá sắp về: khối món đứng trên biểu mẫu nên thêm đầu kiện giữa chừng sẽ đẩy ô khách đang gõ.
+          fulfiller: r.fulfiller,
+          ...(isFlowerProductSlug(r.slug) ? { flowerLine: true } : {}),
         }));
   // Số ước tính chỉ hiện cả bộ (tiền hàng, giảm giá, phí, tổng) để các dòng luôn cộng đúng.
   const money = quote ?? (estimate ? early : undefined);
@@ -362,7 +427,7 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
   const greenBox = money?.greenBoxDiscount ?? 0;
   const qtyTier = money ? quantityTierDiscountOf(money) : 0;
   const otherDiscount = money?.discount ?? 0;
-  const recalculating = quoteQ.isFetching || (quoteInput !== null && settledInput !== quoteInput) || (!!estimate && earlyPending);
+  const recalculating = (quoteQ.isFetching && !quoteFresh) || (quoteInput !== null && settledInput !== quoteInput) || (!!estimate && earlyPending);
   const fee = quote ? quote.shippingFee : (estimate?.fee ?? null);
   const total = quote ? quote.total : (estimate?.total ?? null);
   const totalText = total !== null ? formatVnd(total) : fillCopy('checkout.totalPending');
@@ -378,30 +443,77 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
     ? { ...quote.giftTrial, ...(gift !== undefined ? { selectedVariationId: gift, declined: gift === null } : {}) }
     : undefined;
 
-  const placeError = place.error;
-  const placeErrorText = placeError
-    ? placeError instanceof ApiError && placeError.code === 'TOTAL_CHANGED'
-      ? fillCopy('checkout.priceUpdated', { price: quote ? formatVnd(quote.total) : '' })
-      : actionErrorText(placeError)
-    : maybePlaced
-      ? guestCopy('maybePlaced')
-      : null;
-  const loginHint = placeError instanceof ApiError && !!placeError.code && LOGIN_HINT_CODES.has(placeError.code);
+  // Bấm Đặt hàng lúc máy chủ đang tính lại tiền (vừa điền xong ô cuối, mạng chậm là hơn 2 giây): nhớ lượt bấm và báo đang đặt ngay. Tiền về đúng bằng tổng
+  // và dòng quà khách đang thấy lúc bấm thì đặt; khác đi, báo giá lỗi hay khách sửa ô nào thì bỏ lượt bấm và nói lý do. Chưa có tổng nào trên màn thì
+  // không nhớ (nút tắt như khi chưa có báo giá): không bao giờ tự đặt với thứ khách chưa thấy.
+  const [queued, setQueued] = useState<{ key: string; total: number; giftText: string | null } | null>(null);
+  const [dropped, setDropped] = useState<{ key: string; text: string } | null>(null);
+  const giftText = giftTrialRowView(giftSummary, { showLocked: false })?.label ?? null;
+  // Tách cách trả ra khỏi `formKey`: báo giá mới khoá COD thì trang tự đổi sang chuyển khoản, câu nói lý do vẫn phải còn.
+  const formKey = JSON.stringify([quoteInput, recipient, streetText, note, gift ?? null, gift === undefined, zaloChecked, hasFlower ? flowerInput : null]);
+  const tapKey = `${payment}|${formKey}`;
+  const canQueue = !quoteFresh && recalculating && total !== null && quoteInput !== null && !quoteWaiting && !quoteRefused && !blocked[payment];
+  const waitingToPlace = queued !== null && queued.key === tapKey;
+  useEffect(() => {
+    if (!queued) return;
+    if (waitingToPlace && canQueue) return;
+    setQueued(null);
+    if (!waitingToPlace || !quoteFresh || quoteQ.isError) return;
+    const priceText = fillCopy('checkout.priceUpdated', { price: formatVnd(quote.total) });
+    const reason =
+      blocked[payment] ?? (quote.total !== queued.total ? priceText : giftText !== queued.giftText ? (giftText ?? priceText) : null);
+    if (reason === null) onPlace();
+    else setDropped({ key: formKey, text: reason });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- chỉ xét lại khi lượt bấm hoặc báo giá đổi; các giá trị còn lại là của đúng lượt vẽ này
+  }, [queued, waitingToPlace, canQueue, quoteFresh]);
+
+  const placeError = waitingToPlace ? null : place.error;
+  const droppedText = dropped?.key === formKey && quoteFresh ? dropped.text : null;
+  const placeErrorText =
+    droppedText ??
+    (placeError
+      ? placeError instanceof ApiError && placeError.code === 'TOTAL_CHANGED'
+        ? quoteFresh // chưa có số mới thì chưa nói "tổng mới": số đang giữ là số vừa bị từ chối
+          ? fillCopy('checkout.priceUpdated', { price: formatVnd(quote.total) })
+          : null
+        : actionErrorText(placeError)
+      : maybePlaced && !waitingToPlace
+        ? guestCopy('maybePlaced')
+        : null);
+  const loginHint = droppedText === null && placeError instanceof ApiError && !!placeError.code && LOGIN_HINT_CODES.has(placeError.code);
+  // Vượt trần có thể là khách thật chung mạng quán hay công ty: cho thêm lối gọi, không chỉ đăng nhập.
+  const limitHotline = placeError instanceof ApiError && placeError.code === 'GUEST_LIMIT' ? publicConfig?.support?.hotline : undefined;
   const hint = loginRequired
     ? (blocked.COD ?? null)
     : zoneMessage
       ? guestCopy('zoneBlocked')
       : attempted && (!formValid || !flowerReady())
         ? guestCopy('fixForm')
-        : quoteFailed && !recalculating
+        : quoteWaiting || (quoteFailed && !recalculating)
           ? guestCopy('quoteFailed')
           : null;
   const busy = place.isPending || place.isSuccess;
   const labelTotal = quote ? (quoteFresh ? quote.total : null) : recalculating || earlyPending ? null : (estimate?.total ?? null);
-  const placeLabel = busy ? guestCopy('placing') : labelTotal !== null ? fillWebCopy('checkout.placeWith', { price: formatVnd(labelTotal) }) : guestCopy('place');
+  const placeLabel = busy || waitingToPlace ? guestCopy('placing') : labelTotal !== null ? fillWebCopy('checkout.placeWith', { price: formatVnd(labelTotal) }) : guestCopy('place');
   // Điện thoại: dòng phí nằm dưới màn đầu, nên nói ngay trên nút rằng số trên nút đã gồm phí.
   const barNote = hint ?? (labelTotal !== null && fee ? guestCopy('feeIncluded', { fee: formatVnd(fee) }) : null);
-  const placeDisabled = busy || (formValid && (!quoteFresh || !!blocked[payment]));
+  const placeDisabled = busy || waitingToPlace || (formValid && ((!quoteFresh && !canQueue) || !!blocked[payment]));
+
+  if (placedOrder) {
+    return (
+      <div className="py-16 text-center">
+        <p role="status" className="text-[color:var(--color-text-secondary)]">
+          {guestCopy('placedTitle')}
+        </p>
+        <p className="mt-2 font-semibold text-[color:var(--color-text-primary)]">
+          {guestCopy('lookupCode')}: {placedOrder.codes.join(', ')}
+        </p>
+        <Link href={placedOrder.href} className={`mt-4 inline-block ${ui.btnPrimary}`}>
+          {guestCopy(placedOrder.bank ? 'openBankPage' : 'trackCta')}
+        </Link>
+      </div>
+    );
+  }
 
   // Giỏ khách trống (đặt xong rồi Back, hoặc vào thẳng link): như khách đã đăng nhập (page.tsx cartEmpty), báo giỏ trống thay vì dựng biểu mẫu 0đ có nút Đặt hàng.
   if (lines.length === 0) {
@@ -428,7 +540,7 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
       type="button"
       onClick={onPlace}
       disabled={placeDisabled}
-      aria-busy={place.isPending || undefined}
+      aria-busy={place.isPending || waitingToPlace || undefined}
       data-testid="guest-place-order"
       className={className}
     >
@@ -440,13 +552,18 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
     <>
       <div className="grid gap-0 md:gap-4 lg:grid-cols-[minmax(0,1fr)_24rem]" data-testid="guest-checkout">
         <div ref={formRef} className="min-w-0">
-          {welcomeAmount !== null && (
-            <p className={`${LOOSE_LINE} pt-3 md:pt-0`}>
-              <Link href={LOGIN_RETURN} data-testid="guest-login-link" className="flex min-h-11 items-center font-semibold text-[color:var(--color-text-brand)] underline">
-                {guestCopy('loginLine')}
-              </Link>
-            </p>
-          )}
+          <div data-testid="guest-top-items" className={`${BAND} lg:hidden`}>
+            {quote || view.settled ? (
+              <>
+                <MobileItems lead items={items} shipments={null} splitNote={null} fix={NO_LINE_FIX} />
+                <div className="mt-3 border-t border-[var(--color-border-subtle)] pt-2">
+                  <Row label="Tạm tính" value={formatVnd(subtotal)} />
+                </div>
+              </>
+            ) : (
+              <div aria-hidden="true" className={lines.length > 1 ? 'h-48' : 'h-36'} />
+            )}
+          </div>
           {/* Vùng báo luôn có mặt, chỉ đổi nội dung: vùng role=status gắn cùng lúc với chữ thì nhiều trình đọc màn hình không đọc. */}
           <div role="status">
             {quote?.flashNotice && (
@@ -538,7 +655,7 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
               {guestCopy('payTitle')}
             </h2>
             <div role="radiogroup" aria-labelledby={`${ids.pay}-h`} className="mt-2 space-y-2">
-              {(['COD', 'BANK_TRANSFER'] as const).map((k) => {
+              {offeredMethods.map((k) => {
                 const reason = blocked[k];
                 return (
                   <div key={k}>
@@ -581,13 +698,22 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
               </div>
             </section>
           )}
+
+          {welcomeAmount !== null && (
+            <p className={`${LOOSE_LINE} mt-2 py-1 md:mt-3 md:py-0`}>
+              <Link href={LOGIN_RETURN} data-testid="guest-login-link" className="flex min-h-11 items-center font-semibold text-[color:var(--color-text-brand)] underline">
+                {guestCopy('loginLine')}
+              </Link>
+            </p>
+          )}
         </div>
 
         <div className={`mt-2 h-fit p-4 md:mt-3 ${ui.card} ${mini.band} lg:sticky lg:top-[calc(var(--header-h)+1rem)] lg:self-start`}>
           <h2 className={`hidden md:block ${ui.sectionTitle}`}>Đơn hàng</h2>
-          <MobileItems items={items} shipments={null} splitNote={null} fix={NO_LINE_FIX} />
-          <DesktopLines items={items} shipments={null} fix={NO_LINE_FIX} />
-          <div className="mt-3 border-t border-[var(--color-border-subtle)] pt-2">
+          <div className="max-lg:hidden">
+            <DesktopLines items={items} shipments={null} fix={NO_LINE_FIX} />
+          </div>
+          <div className="border-[var(--color-border-subtle)] lg:mt-3 lg:border-t lg:pt-2">
             <Row ds="checkout-summary-row" label="Tạm tính" value={formatVnd(subtotal)} />
             {comboOnly > 0 && <Row label="Ưu đãi combo" value={`-${formatVnd(comboOnly)}`} green />}
             {greenBox > 0 && <Row label={fillCopy('greenBox.name')} value={`-${formatVnd(greenBox)}`} green />}
@@ -602,10 +728,10 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
               {totalText}
             </span>
           </div>
-          {quoteQ.isError && !recalculating && !zoneMessage && (
+          {(quoteWaiting || (quoteQ.isError && !recalculating)) && !zoneMessage && (
             <p className={`mt-2 ${ui.error}`}>
               {quoteQ.error instanceof ApiError && quoteQ.error.status === 400 ? actionErrorText(quoteQ.error) : guestCopy('quoteFailed')}{' '}
-              <button type="button" onClick={() => void quoteQ.refetch()} className="font-semibold underline">
+              <button type="button" onClick={() => void retryQuote()} className="font-semibold underline">
                 {fillWebCopy('guestCart.retry')}
               </button>
             </p>
@@ -629,6 +755,14 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
                     <Link href={LOGIN_RETURN} className="font-semibold underline">
                       Đăng nhập Zalo
                     </Link>
+                    {limitHotline && (
+                      <>
+                        {' hoặc '}
+                        <a href={hotlineTelHref(limitHotline)} className="whitespace-nowrap font-semibold tabular-nums underline">
+                          {guestCopy('limitCall', { hotline: formatPhoneDisplay(limitHotline) })}
+                        </a>
+                      </>
+                    )}
                   </>
                 )}
               </span>

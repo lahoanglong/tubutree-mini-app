@@ -16,7 +16,7 @@ import { AffiliateService } from '../affiliate/affiliate.service';
 import { OrderReversalService, type ReversalResult } from './order-reversal.service';
 import { OrderStatusService } from './order-status.service';
 import { WastePickupHooks } from '../waste-exchange/pickup/waste-pickup-hooks.service';
-import { cancelReasonNote } from './cancel-reasons';
+import { cancelReasonNote, customerReasonCode } from './cancel-reasons';
 import { customerCancelReason } from './customer-cancel-reason';
 import { parseRefundDestination, type RefundDestinationInput } from './refund-destination';
 import { announceBankRefund, announceDeletedAccountRefund, receivedRefundNote, refundReportedUnderpayment } from './refund-queue';
@@ -683,6 +683,7 @@ export class OrdersService {
           actorType: 'CUSTOMER',
           actorId: userId,
           note: cancelReasonNote(refundInput.cancelReasonCode, refundInput.cancelReasonText),
+          reasonCode: customerReasonCode(refundInput.cancelReasonCode),
         },
       });
       await this.mssOrderEvents?.onStatusChanged(tx, current.id, 'CANCELLED', { from: current.status, actorType: 'CUSTOMER', paidBefore: current.paymentStatus === 'PAID' });

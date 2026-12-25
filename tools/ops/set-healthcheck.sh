@@ -6,10 +6,14 @@
 # và đi qua stdin của ssh. Crontab phải có đúng một dòng đang chạy (không phải comment) gọi backup-db.sh; dòng có dạng lạ thì
 # dừng để sửa tay. Bản cũ lưu ở /root/crontab.bak-hc-<giờ>; kiểm sau khi cài không đạt thì cài lại bản cũ.
 # Lưu ý: chạy lại `ops.yml` hành động crontab sau này sẽ ghi lại dòng cron từ secret BACKUP_HEALTHCHECK_URL, đè URL đặt tay.
-# Biến môi trường: TUBU_SSH (lệnh ssh tới VPS).
+# Biến môi trường: TUBU_SSH (lệnh ssh tới VPS), TUBU_VPS_IP (mặc định đọc từ ~/.config/tubu/ops.env, mẫu ở ops/ops.env.example).
 set -euo pipefail
 
-SSH_CMD="${TUBU_SSH:-ssh -i $HOME/.ssh/chodeli_vietnix_vps -o ConnectTimeout=15 root@14.225.207.177}"
+VPS_IP="${TUBU_VPS_IP:-$(sed -n 's/^TUBU_VPS_IP=//p' "${TUBU_OPS_ENV:-$HOME/.config/tubu/ops.env}" 2>/dev/null || true)}"
+if [ -z "${TUBU_SSH:-}" ] && [ -z "$VPS_IP" ]; then
+  echo "Chưa biết IP VPS: đặt TUBU_VPS_IP trong ~/.config/tubu/ops.env (mẫu: ops/ops.env.example) hoặc đặt TUBU_SSH." >&2; exit 1
+fi
+SSH_CMD="${TUBU_SSH:-ssh -i $HOME/.ssh/chodeli_vietnix_vps -o ConnectTimeout=15 root@$VPS_IP}"
 
 read -rsp "URL ping healthchecks.io (https://hc-ping.com/...): " U; echo
 U="${U%/}"

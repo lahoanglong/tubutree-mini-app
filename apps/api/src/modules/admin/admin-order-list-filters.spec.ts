@@ -11,10 +11,10 @@ import type { PrismaService } from '../../prisma/prisma.service';
 
 const VIEWER = { sub: 'admin-1', role: 'ADMIN' as const };
 
-function mkAdmin(prisma: unknown) {
+function mkAdmin(prisma: unknown, config: unknown = { get: async (_key: string, fallback: unknown) => fallback }) {
   return new AdminService(
     prisma as PrismaService,
-    {} as never,
+    config as never,
     {} as never,
     {} as never,
     {} as never,
@@ -47,6 +47,25 @@ describe('AdminService.listOrders — số vòng chờ DB', () => {
     expect(prisma.$transaction).not.toHaveBeenCalled();
     expect(findMany).toHaveBeenCalledTimes(1);
     expect(count).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('AdminService.listOrders: đọc cấu hình lỗi', () => {
+  it('danh sách vẫn hiện: số ngày treo tính theo mốc mặc định 3 ngày, hạn chuyển khoản để trống', async () => {
+    const { prisma, findMany } = listPrisma();
+    const base = { type: 'RETAIL', paymentMethod: 'BANK_TRANSFER', paymentStatus: 'UNPAID', total: 1, items: [], user: null, customerRefunds: [] };
+    findMany.mockResolvedValue([
+      { ...base, id: 'cho-tien', status: 'PENDING_PAYMENT', createdAt: new Date() },
+      { ...base, id: 'treo', status: 'CONFIRMED', createdAt: new Date(Date.now() - 5 * 86_400_000) },
+    ]);
+    const config = { get: jest.fn().mockRejectedValue(new Error('db')) };
+    const refunds = { findMany: jest.fn().mockResolvedValue([]) };
+    const res = (await mkAdmin({ ...prisma, orderCustomerRefund: refunds }, config).listOrders(1, 20)) as { data: { id: string; stuckDays: number | null; paymentDeadline: string | null }[] };
+    expect(config.get).toHaveBeenCalled();
+    expect(res.data.map((o) => [o.id, o.stuckDays, o.paymentDeadline])).toEqual([
+      ['cho-tien', null, null],
+      ['treo', 5, null],
+    ]);
   });
 });
 

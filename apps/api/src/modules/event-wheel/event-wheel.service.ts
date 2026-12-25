@@ -46,6 +46,7 @@ import {
   phoneHashOf,
   pickWeighted,
   nothingToWin,
+  zaloHashOf,
 } from './event-wheel.rules';
 import {
   WHEEL_PURCHASE_HISTORY,
@@ -88,7 +89,7 @@ export interface WheelPrizeResult {
 
 export const EVENT_WHEEL_MESSAGES = {
   closed: 'Sự kiện chưa mở hoặc đã kết thúc.',
-  needPhone: 'Bạn đăng nhập bằng tài khoản có số điện thoại để tham gia vòng quay nhé.',
+  needPhone: 'Bạn đăng nhập bằng Zalo để tham gia vòng quay nhé.',
   needZalo: NEED_ZALO_MESSAGE,
   noTicket: 'Bạn đã hết lượt quay. Làm thêm nhiệm vụ để nhận lượt nhé.',
   soldOut: 'Quà của vòng quay vừa phát hết. Lượt của bạn chưa bị trừ.',
@@ -102,6 +103,19 @@ export const EVENT_WHEEL_MESSAGES = {
 } as const;
 
 const M = EVENT_WHEEL_MESSAGES;
+
+/** Dòng 0 lượt đi kèm lượt chào mừng, giữ khoá duy nhất cho danh tính thứ hai của khách. */
+const LOGIN_BONUS_MARK = 'LOGIN_BONUS_MARK';
+
+/** Danh tính của khách sau khi băm; null là khách không có. */
+interface WheelIdentity {
+  phoneHash: string | null;
+  zaloHash: string | null;
+}
+
+/** Khoá sổ lượt chào mừng của từng danh tính; dòng giữ khoá cũng cho biết tài khoản nào từng mang danh tính đó. */
+const loginKeys = (eventId: string, who: WheelIdentity) =>
+  [who.phoneHash, who.zaloHash && `zalo:${who.zaloHash}`].flatMap((k) => (k ? [`login:${eventId}:${k}`] : []));
 
 const random01 = () => randomInt(0, 2 ** 32) / 2 ** 32;
 
@@ -188,7 +202,7 @@ export class EventWheelService {
     if (!Number.isInteger(input.count) || input.count < 1 || input.count > 10)
       throw new BadRequestException('Số lượt cộng phải từ 1 đến 10.');
     // Tên lý do của vòng quay không được dùng lại: dòng LOGIN_BONUS giả sẽ làm enter() tưởng khách đã nhận lượt chào mừng.
-    if (!/^[A-Z0-9_]{1,40}$/.test(input.reason) || [LOGIN_BONUS, 'SPIN', 'EXTRA_SPIN'].includes(input.reason))
+    if (!/^[A-Z0-9_]{1,40}$/.test(input.reason) || [LOGIN_BONUS, LOGIN_BONUS_MARK, 'SPIN', 'EXTRA_SPIN'].includes(input.reason))
       throw new BadRequestException('Lý do cộng lượt không hợp lệ.');
     const event = await this.load(input.slug);
     if (!this.isOpen(event)) throw new BadRequestException(M.closed);
@@ -260,12 +274,19 @@ export class EventWheelService {
     });
     // Cùng thứ tự với event-quests: Zalo trước SĐT.
     if (user && !user.isBlocked) assertZaloAccount(requireZalo, user.zaloId);
-    if (!user || user.isBlocked || !user.phone || !isRealUser(user))
-      throw new BadRequestException(M.needPhone);
+    if (!user || user.isBlocked || !isRealUser(user)) throw new BadRequestException(M.needPhone);
+    const secret = this.env.get('JWT_ACCESS_SECRET', { infer: true });
+    const phoneHash = user.phone && user.phoneVerifiedAt ? phoneHashOf(user.phone, secret) : null;
+    const zaloHash = isZaloAccountId(user.zaloId) ? zaloHashOf(user.zaloId, secret) : null;
     return {
-      phone: user.phone,
-      phoneHash: phoneHashOf(user.phone, this.env.get('JWT_ACCESS_SECRET', { infer: true })),
-      phoneVerified: user.phoneVerifiedAt != null,
+      verifiedPhone: phoneHash ? user.phone : null,
+      phoneHash,
+      zaloHash,
+      /**
+       * Danh tính để đếm trần quà hiện vật: SĐT đã xác minh, chưa có thì tài khoản Zalo. SĐT tự gõ chưa xác minh không tính, kẻo gõ số
+       * người khác là khoá quà của họ. null = không có danh tính nào đủ chắc, không ra quà hiện vật.
+       */
+      giftHash: phoneHash ?? zaloHash,
     };
   }
 
@@ -347,7 +368,7 @@ export class EventWheelService {
     return fresh;
   }
 
-  /** Lần khách mở trang khi đã đăng nhập: cấp lượt chào mừng một lần cho mỗi khách và mỗi SĐT trong sự kiện. */
+  /** Lần khách mở trang khi đã đăng nhập: cấp lượt chào mừng một lần cho mỗi khách, mỗi tài khoản Zalo và mỗi SĐT đã xác minh trong sự kiện. */
   async enter(slug: string, userId: string) {
     const event = await this.load(slug);
     let welcome = 0;
@@ -365,22 +386,22 @@ export class EventWheelService {
             select: { id: true },
           });
           if (had) return 0;
+          // Mỗi danh tính (SĐT đã xác minh, tài khoản Zalo) nhận một lần. SĐT tự gõ chưa xác minh không được khoá lượt của chủ SĐT thật.
+          const keys = loginKeys(event.id, who);
+          if (keys.length === 0) keys.push(`login:${event.id}:user:${userId}`);
+          if (await tx.seasonalEventTicketLedger.findFirst({ where: { idempotencyKey: { in: keys } }, select: { id: true } })) return 0;
+          const row = { eventId: event.id, userId };
           const { count } = await tx.seasonalEventTicketLedger.createMany({
-            data: [
-              {
-                eventId: event.id,
-                userId,
-                delta: bonus.ticketsReward,
-                reason: LOGIN_BONUS,
-                // SĐT tự gõ chưa xác minh không được khoá lượt của chủ SĐT thật: khoá theo tài khoản.
-                idempotencyKey: who.phoneVerified
-                  ? `login:${event.id}:${who.phoneHash}`
-                  : `login:${event.id}:user:${userId}`,
-              },
-            ],
+            data: [{ ...row, delta: bonus.ticketsReward, reason: LOGIN_BONUS, idempotencyKey: keys[0]! }],
             skipDuplicates: true,
           });
-          return count === 1 ? bonus.ticketsReward : 0;
+          if (count !== 1) return 0;
+          // Dòng 0 lượt giữ chỗ cho danh tính còn lại: bỏ SĐT hay xoá tài khoản rồi vào lại cùng Zalo không nhận lần hai.
+          await tx.seasonalEventTicketLedger.createMany({
+            data: keys.slice(1).map((idempotencyKey) => ({ ...row, delta: 0, reason: LOGIN_BONUS_MARK, idempotencyKey })),
+            skipDuplicates: true,
+          });
+          return bonus.ticketsReward;
         });
       }
     }
@@ -585,7 +606,7 @@ export class EventWheelService {
       ...base,
       milestones: cfg.milestones.map((at, i) => ({ ...chest(at, i), opened: opened.has(at) })),
       me: {
-        needsPhone: !user?.phone,
+        needsPhone: !user?.phone && !isZaloAccountId(user?.zaloId),
         needsZalo: cfg.requireZalo && !isZaloAccountId(user?.zaloId),
         tickets: Math.max(
           0,
@@ -679,7 +700,7 @@ export class EventWheelService {
     const cfg = parseEventConfig(event.configJson);
     const who = await this.participant(userId, cfg.requireZalo);
     const pointsExpiresAt = await this.loyalty.pointsExpiresAt(new Date());
-    const tier = await this.tierOfUser(userId, cfg.tiers, who.phoneVerified ? who.phone : null);
+    const tier = await this.tierOfUser(userId, cfg.tiers, who.verifiedPhone);
     const limit = (p: SeasonalEventPrize) =>
       cfg.dailyPacing && p.totalQuota != null ? pacedAllowance(p.totalQuota, event.startsAt, event.endsAt, new Date()) : null;
     // Bạn mời trả đơn đầu hay bị thu hồi thưởng (gộp phiên khách tự mời): lượt chưa quay của lần nhận đó về trước khi đọc số dư. Transaction
@@ -694,7 +715,7 @@ export class EventWheelService {
     }
     const result = await this.prisma.$transaction(async (tx) => {
       await lockKey(tx, `event-wheel:user:${userId}`);
-      await lockKey(tx, `event-wheel:phone:${who.phoneHash}`);
+      if (who.giftHash) await lockKey(tx, `event-wheel:phone:${who.giftHash}`);
       const again = await tx.seasonalEventSpin.findUnique({ where: { requestKey } });
       if (again) return resultOf(again);
       const balance = await tx.seasonalEventTicketLedger.aggregate({
@@ -709,7 +730,7 @@ export class EventWheelService {
           .map((p) => ({ ...p, weight: weightFor(p, tier) }))
           .filter((p) => p.weight > 0),
       );
-      if (!who.phoneVerified || (await this.physicalCapReached(tx, event, userId, who.phoneHash))) {
+      if (!who.giftHash || (await this.physicalCapReached(tx, event, userId, who))) {
         pool = pool.filter((p) => p.type !== 'PHYSICAL_GIFT');
       }
       // Khoá ngân sách trước mọi khoá dòng giải (kể cả dòng giải mà expireLapsedGiftClaims trả suất): cùng thứ tự với đường quay còn lại.
@@ -726,7 +747,7 @@ export class EventWheelService {
         userId,
         requestKey,
         milestoneAt: null,
-        phoneHash: who.phoneHash,
+        phoneHash: who.giftHash ?? '',
         pointsExpiresAt,
       });
       const auto = won.type === 'PHYSICAL_GIFT' ? await this.autoCart(tx, event.id, userId, won.id) : null;
@@ -816,7 +837,7 @@ export class EventWheelService {
         userId,
         requestKey: `chest:${event.id}:${userId}:${at}`,
         milestoneAt: at,
-        phoneHash: who.phoneHash,
+        phoneHash: who.giftHash ?? '',
         pointsExpiresAt,
       });
     });
@@ -894,10 +915,13 @@ export class EventWheelService {
     tx: Tx,
     event: SeasonalEvent,
     userId: string,
-    phoneHash: string,
+    who: WheelIdentity,
   ): Promise<boolean> {
+    const hashes = [who.phoneHash, who.zaloHash].filter((h): h is string => h !== null);
+    // Quà chỉ ghi một mã băm. Tài khoản cũ có cả SĐT lẫn Zalo rồi bị xoá thì lần ra qua sổ lượt chào mừng, nơi giữ cả hai.
+    const past = await tx.seasonalEventTicketLedger.findMany({ where: { idempotencyKey: { in: loginKeys(event.id, who) } }, select: { userId: true } });
     const count = await tx.seasonalEventGiftClaim.count({
-      where: { eventId: event.id, OR: [{ userId }, { phoneHash }] },
+      where: { eventId: event.id, OR: [{ userId: { in: [userId, ...past.map((r) => r.userId)] } }, { phoneHash: { in: hashes } }] },
     });
     return count >= event.maxPhysicalGiftsPerUser;
   }

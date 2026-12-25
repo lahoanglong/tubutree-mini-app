@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type CSSProperties, type Ref } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type Ref } from 'react';
 import type { WheelPrizeType, WheelState } from '@tubutree/app-core/api/event-wheel';
 import {
   WHEEL_ART as ART,
@@ -16,8 +16,10 @@ import {
   wheelShortLines,
   wheelSlicePath,
 } from '@tubutree/app-core/commerce/wheel-face';
+import { wheelCopy } from '@tubutree/app-core/commerce/event-wheel';
 import { prefersReducedMotion } from '@tubutree/app-core/commerce/wheel-fx';
 import { useSizedImage } from '@/lib/image-src';
+import { useHydrated } from '@/lib/use-hydrated';
 
 type Prize = WheelState['prizes'][number];
 
@@ -92,6 +94,12 @@ function GiftGlyph() {
 export function PrizeThumb({ url, ring }: { url?: string | null; ring: string }) {
   const [broken, setBroken] = useState(false);
   const { img, fallBack } = useSizedImage(url, 96);
+  const ref = useRef<HTMLImageElement>(null);
+  // Ảnh nằm trong HTML máy chủ có thể hỏng trước khi hydrate, lúc `onError` chưa gắn.
+  useEffect(() => {
+    const el = ref.current;
+    if (el && el.complete && el.naturalWidth === 0 && !fallBack()) setBroken(true);
+  }, [url, img?.src, fallBack]);
   return (
     <div
       style={{
@@ -110,6 +118,7 @@ export function PrizeThumb({ url, ring }: { url?: string | null; ring: string })
       {img && !broken ? (
         // eslint-disable-next-line @next/next/no-img-element -- ảnh qua bộ đổi cỡ /img của API, next/image tắt optimizer
         <img
+          ref={ref}
           src={img.src}
           srcSet={img.srcSet}
           sizes="3rem"
@@ -131,7 +140,7 @@ export function PrizeThumb({ url, ring }: { url?: string | null; ring: string })
 
 /**
  * Mặt vòng quay "Đèn lễ hội": vành vàng kim có đèn chớp xen kẽ, ô hai tông theo mùa, mỗi ô một hình (ảnh sản phẩm, đồng tiền, cỏ bốn lá...) và nhãn ngắn 2 dòng,
- * tâm tròn "QUAY" và kim ở trên. Chỉ phần ô (`wheelRef`) và kim (`pointerRef`) chuyển động theo lượt quay; vành, đèn và tâm đứng yên.
+ * tâm tròn "QUAY" và kim ở trên. Chỉ phần ô (`wheelRef`) và kim (`pointerRef`) chuyển động theo lượt quay; vành, đèn và tâm đứng yên. Cả mặt vòng (kể cả chữ QUAY) là một vùng chạm.
  */
 export function WheelFace({
   prizes,
@@ -139,12 +148,14 @@ export function WheelFace({
   themeKey,
   wheelRef,
   pointerRef,
+  onPress,
 }: {
   prizes: Prize[];
   angle: number;
   themeKey: string;
   wheelRef: Ref<HTMLDivElement>;
   pointerRef: Ref<SVGSVGElement>;
+  onPress: () => void;
 }) {
   const pal = wheelFacePalette(themeKey);
   const n = prizes.length;
@@ -152,7 +163,9 @@ export function WheelFace({
   const labels = prizes.map(wheelShortLines);
   const longest = (k: number) => Math.max(1, ...labels.map((l) => [...(l[k] ?? '')].length));
   const { imgR, font, font2 } = wheelItemLayout(n, longest(0), longest(1));
-  const still = prefersReducedMotion();
+  // Máy chủ không biết máy khách có giảm chuyển động hay không: lượt hydrate đầu phải vẽ như máy chủ rồi mới tắt đèn chớp.
+  const hydrated = useHydrated();
+  const still = hydrated && prefersReducedMotion();
   const [rimA, rimB, rimC, rimD] = pal.rim;
   const d = (imgR * 2 * 100) / (BOX * 2);
   const top = ((BOX - WHEEL_IMG_Y) / (BOX * 2)) * 100 - d / 2;
@@ -242,6 +255,12 @@ export function WheelFace({
         <path d="M-13 -10H13L0 18Z" fill="url(#wf-rim)" stroke={rimC} strokeWidth="1" />
         <circle cy="-4" r="5" fill={pal.hubB} stroke={rimA} strokeWidth="1.5" />
       </svg>
+      <button
+        type="button"
+        aria-label={wheelCopy.tapWheel}
+        onClick={onPress}
+        style={{ ...FILL, padding: 0, border: 0, borderRadius: '50%', background: 'transparent', cursor: 'pointer' }}
+      />
     </div>
   );
 }

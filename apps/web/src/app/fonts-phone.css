@@ -1,0 +1,20 @@
+/* Phông ở khổ điện thoại, giống hệt Mini App (apps/miniapp/src/css/fonts-mini.css): ba tệp mà layout.tsx tải trước là đủ. Bộ đầy đủ ở design-tokens thêm Inter 500,
+   Inter 700 và Fraunces 500 (52 KB) tranh băng thông 4G với JS đúng lúc nút chưa sống. Từ md globals.css nạp bộ đầy đủ. fonts-phone.spec.ts chặn lệch với Mini App. */
+@font-face {
+  font-family: 'Fraunces';
+  src: url('../../../../packages/design-tokens/src/fonts/fraunces-600.woff2') format('woff2');
+  font-weight: 600;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Inter';
+  src: url('../../../../packages/design-tokens/src/fonts/inter-400.woff2') format('woff2');
+  font-weight: 400 500;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Inter';
+  src: url('../../../../packages/design-tokens/src/fonts/inter-600.woff2') format('woff2');
+  font-weight: 600 700;
+  font-display: swap;
+}

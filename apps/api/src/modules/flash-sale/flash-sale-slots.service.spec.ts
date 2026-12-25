@@ -237,3 +237,32 @@ describe('FlashSaleService.setItemSortOrder', () => {
     await expect(svc.setItemSortOrder('nope', 1)).rejects.toThrow('Không tìm thấy sản phẩm flash.');
   });
 });
+
+describe('Ảnh món Giờ vàng khi sản phẩm không có ảnh đại diện', () => {
+  const COVER = 'https://img.test/anh-dau.jpg';
+  const queryRaw = () => jest.fn().mockResolvedValue([{ id: 'p1', cover: COVER }]);
+  const groupBy = () => jest.fn().mockResolvedValue([]);
+
+  it('listActive lấy ảnh đầu của sản phẩm, một câu đọc cho các món thiếu', async () => {
+    const $queryRaw = queryRaw();
+    const row = { ...slotItem(), flashSaleId: 's1', flashSale: { title: 'T', startAt: NOW, endAt: at('2026-11-01T07:00:00Z') } };
+    const list = await svcWith({ $queryRaw, flashSaleItem: { findMany: jest.fn().mockResolvedValue([row, { ...row, id: 'fi2' }]) }, variation: { groupBy: groupBy() } }).listActive(NOW);
+    expect(list.map((i) => i.thumbnail)).toEqual([COVER, COVER]);
+    expect($queryRaw).toHaveBeenCalledTimes(1);
+  });
+
+  it('listSlotItems và listUpcoming cũng lấy ảnh đầu', async () => {
+    const slot = await svcWith({ $queryRaw: queryRaw(), flashSale: { findFirst: jest.fn().mockResolvedValue(sale()) }, variation: { groupBy: groupBy() } }).listSlotItems('s1', NOW);
+    expect(slot.items[0]!.thumbnail).toBe(COVER);
+    const row = { ...slotItem(), flashSale: { startAt: at('2026-11-01T13:00:00Z') } };
+    const upcoming = await svcWith({ $queryRaw: queryRaw(), flashSaleItem: { findMany: jest.fn().mockResolvedValue([row]) } }).listUpcoming(undefined, NOW);
+    expect(upcoming[0]!.thumbnail).toBe(COVER);
+  });
+
+  it('đọc ảnh dự phòng lỗi thì món vẫn lên danh sách, chỉ thiếu ảnh', async () => {
+    const row = { ...slotItem(), flashSaleId: 's1', flashSale: { title: 'T', startAt: NOW, endAt: at('2026-11-01T07:00:00Z') } };
+    const list = await svcWith({ $queryRaw: jest.fn().mockRejectedValue(new Error('x')), flashSaleItem: { findMany: jest.fn().mockResolvedValue([row]) }, variation: { groupBy: groupBy() } }).listActive(NOW);
+    expect(list).toHaveLength(1);
+    expect(list[0]!.thumbnail).toBeNull();
+  });
+});

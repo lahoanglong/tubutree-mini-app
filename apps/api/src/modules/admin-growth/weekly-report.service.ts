@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import type { WeeklyGrowthDTO } from '@tubutree/shared-types';
 import { PrismaService } from '../../prisma/prisma.service';
-import { GMV_ORDER_SQL, REVENUE_ORDER_SQL } from '../admin/admin-revenue';
+import { GMV_ORDER_SQL, NOT_PILOT_CLEANED_SQL, REVENUE_ORDER_SQL } from '../admin/admin-revenue';
 import { NOT_INTERNAL_ACCOUNT_SQL } from '../admin/admin-source-report';
 import { countFunnelBySource } from '../analytics/purchase-funnel-source';
 import { findZeroResultTerms } from '../catalog/search-synonyms-zero-results.service';
@@ -77,7 +77,28 @@ export class WeeklyReportService {
       worstDrop: worstDrop(current),
       articles: articles.map((a) => ({ id: a.contentId, title: a.title, productTaps: a.productTaps, orders: a.orders })),
       zeroResults: zeroResults.map((z) => ({ term: z.term, count: z.count, people: z.people })),
+      cancelReasons: await this.cancelReasons(start, end),
     };
+  }
+
+  /**
+   * Đơn bị huỷ trong tuần theo lý do, tính theo lúc huỷ chứ không theo ngày đặt. Cùng cách đếm với "Đơn": bỏ tài khoản nội bộ và đơn thử Giờ G
+   * đã dọn, các đơn cùng `checkoutGroup` là một lần mua; huỷ vì hai lý do thì mỗi lý do đếm một. Dòng CANCELLED → CANCELLED chỉ là ghi chú.
+   */
+  private cancelReasons(start: Date, end: Date): Promise<WeeklyGrowthDTO['cancelReasons']> {
+    return this.prisma.$queryRaw<WeeklyGrowthDTO['cancelReasons']>(Prisma.sql`
+      SELECT COALESCE(h."reasonCode", 'UNKNOWN') AS key,
+             count(DISTINCT (o."userId", COALESCE(o."checkoutGroup", o.code)))::int AS orders
+        FROM order_status_history h
+        JOIN orders o ON o.id = h."orderId"
+        JOIN users u ON u.id = o."userId"
+       WHERE h."toStatus" = 'CANCELLED' AND h."fromStatus" <> 'CANCELLED'
+         AND h."createdAt" >= ${start.toISOString()}::timestamp AND h."createdAt" < ${end.toISOString()}::timestamp
+         AND o.status = 'CANCELLED'
+         AND ${NOT_INTERNAL_ACCOUNT_SQL}
+         AND ${NOT_PILOT_CLEANED_SQL}
+       GROUP BY 1
+       ORDER BY 2 DESC, 1`);
   }
 
   /**

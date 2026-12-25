@@ -19,6 +19,7 @@ import {
 import { productQuery, suggestQuery } from '@tubutree/app-core/queries/catalog';
 import { ApiError, NetworkError } from '@/lib/client-api';
 import { useAuth } from '@/lib/auth-context';
+import { usePublicConfig } from '@/lib/use-public-config';
 import { coreHttp } from '@/lib/core-http';
 import { formatVnd } from '@/lib/format-vnd';
 import { ui } from '@/lib/guest-ui';
@@ -168,9 +169,11 @@ function CtvOrderForm({ onClose }: { onClose: () => void }) {
   const quotePending = itemsOk && !quote && !quoteFailed;
   // Trần COD mỗi đơn (máy chủ trả lý do trong báo giá, cùng câu nó từ chối lúc tạo đơn): khoá COD, tự chuyển sang chuyển khoản.
   const codBlocked = quote?.blockedPaymentMethods?.COD ?? null;
+  const transferPaused = usePublicConfig().bankTransferPaused === true || !!quote?.blockedPaymentMethods?.BANK_TRANSFER;
   useEffect(() => {
-    if (codBlocked && payment === 'COD') setPayment('BANK_TRANSFER');
-  }, [codBlocked, payment]);
+    if (codBlocked && !transferPaused && payment === 'COD') setPayment('BANK_TRANSFER');
+    if (transferPaused && payment === 'BANK_TRANSFER') setPayment('COD');
+  }, [codBlocked, transferPaused, payment]);
 
   const body: CtvOrderInput = {
     items: lines.map((l) => ({ variationId: l.variationId, quantity: l.quantity })),
@@ -401,7 +404,9 @@ function CtvOrderForm({ onClose }: { onClose: () => void }) {
           disabled={!!codBlocked}
           describedBy={codBlocked ? 'ctv-cod-blocked' : undefined}
         />
-        <ChoiceCard active={payment === 'BANK_TRANSFER'} title={t.bankTransfer} sub={t.bankHint} onPress={() => setPayment('BANK_TRANSFER')} />
+        {!transferPaused && (
+          <ChoiceCard active={payment === 'BANK_TRANSFER'} title={t.bankTransfer} sub={t.bankHint} onPress={() => setPayment('BANK_TRANSFER')} />
+        )}
       </div>
       {codBlocked && (
         <div id="ctv-cod-blocked" className="mt-1.5 text-xs text-stone-700">

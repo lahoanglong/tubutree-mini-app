@@ -239,6 +239,69 @@ describe('AddToCart — giỏ khách (cờ bật)', () => {
     expect(mocks.push).toHaveBeenCalledWith('/thanh-toan');
   });
 
+  it('"Mua ngay", Back rồi "Mua ngay" lần nữa: vẫn một sản phẩm, trang không báo thanh toán gộp', async () => {
+    const first = await mount(clientWith(true, true));
+    await tap(buyBtn(first.container));
+    await flush();
+    first.unmount();
+    mounted = [];
+
+    const { container } = await mount(clientWith(true, true));
+    expect(container.querySelector('[data-section="pdp-flash-limit"]')!.textContent).toBe('');
+    expect(container.querySelector('[data-testid="buy-now"]')!.getAttribute('aria-label')).toMatch(/150\.000/);
+    await tap(buyBtn(container));
+    await flush();
+    expect(guestQty()).toBe(1);
+    expect(mocks.push.mock.calls).toEqual([['/thanh-toan'], ['/thanh-toan']]);
+  });
+
+  it('khách tự thêm 2 vào giỏ trước rồi "Mua ngay" hai lần: giữ phần đã thêm, chỉ tính một lần mua', async () => {
+    localStorage.setItem(GUEST_CART_KEY, JSON.stringify([{ variationId: 'v1', slug: 'dau-goi', quantity: 2, addedAt: 1 }]));
+    const first = await mount(clientWith(true, true));
+    await tap(buyBtn(first.container));
+    await flush();
+    expect(guestQty()).toBe(3);
+    first.unmount();
+    mounted = [];
+
+    const { container } = await mount(clientWith(true, true));
+    expect(container.querySelector('[data-section="pdp-flash-limit"]')!.textContent).toContain('3');
+    await tap(buyBtn(container));
+    await flush();
+    expect(guestQty()).toBe(3);
+  });
+
+  it('Giờ vàng giới hạn 2, giỏ có 1 khách tự thêm và 1 từ "Mua ngay": vẫn báo trước rằng thêm nữa là mất giá Giờ vàng', async () => {
+    localStorage.setItem(GUEST_CART_KEY, JSON.stringify([{ variationId: 'v1', slug: 'dau-goi', quantity: 2, addedAt: 1, buyNow: 1 }]));
+    mocks.getActiveFlashSales.mockResolvedValue([
+      { itemId: 'f1', variationId: 'v1', productSlug: 'dau-goi', flashPrice: 100000, retailPrice: 200000, salePrice: 150000, soldCount: 0, quota: 50, perUserLimit: 2, endAt: '2099-10-14T16:00:00.000Z' },
+    ]);
+    const { container } = await mount(clientWith(true, true));
+    await flush();
+    expect(container.querySelector('[data-section="pdp-flash-limit"]')!.textContent).toBe('Giỏ đã có 2. Thêm 1 thì cả 3 sản phẩm tính giá thường.');
+  });
+
+  it('điện thoại, hai phân loại, Back sau "Mua ngay": bảng chọn ghi tiền một sản phẩm và không báo thanh toán gộp', async () => {
+    localStorage.setItem(GUEST_CART_KEY, JSON.stringify([{ variationId: 'v1', slug: 'dau-goi', quantity: 1, addedAt: 1, buyNow: 1 }]));
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query.includes('max-width'),
+      media: query,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+    }));
+    const two = [...VARIATIONS, { id: 'v2', name: '500ml', retailPrice: 300000, salePrice: 250000, stock: 5 }];
+    const r = render(<AddToCart slug="dau-goi" variations={two} />, clientWith(true, true));
+    mounted.push(r);
+    await flush();
+    await tap(r.container.querySelector<HTMLButtonElement>('[data-testid="buy-now"]')!);
+    await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')?.textContent).toContain('Chọn phân loại'), { timeout: 5_000 });
+    const sheet = document.querySelector('[role="dialog"]')!.textContent!;
+    expect(sheet).toContain('Mua ngay · 150.000đ');
+    expect(sheet).not.toContain('sẽ thanh toán cả');
+  }, 15_000);
+
   it('"Mua ngay" khi đặt hàng không đăng nhập tắt rõ ràng: vẫn dừng ở /gio-hang', async () => {
     const { container } = await mount(clientWith(true, false));
     await tap(buyBtn(container));
@@ -275,6 +338,40 @@ describe('AddToCart — giỏ khách (cờ bật)', () => {
     expect(readGuestCart()).toEqual([]);
     expect(mocks.push).toHaveBeenCalledWith('/dang-nhap?returnTo=%2Fsan-pham%2Fdau-goi');
     expect(JSON.parse(sessionStorage.getItem(PENDING_ADD_KEY)!)).toMatchObject({ variationId: 'v1', quantity: 1 });
+  });
+});
+
+describe('AddToCart: chọn phân loại không làm hàng chip chạy khỏi ngón tay', () => {
+  const TWO = [...VARIATIONS, { id: 'v2', name: '500ml', retailPrice: 300000, salePrice: 250000, stock: 5 }];
+  const pick = async (phone: boolean) => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: phone && query.includes('max-width'),
+      media: query,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+    }));
+    const scrollBy = vi.fn();
+    vi.stubGlobal('scrollBy', scrollBy);
+    const r = render(<AddToCart slug="dau-goi" variations={TWO} />, clientWith(true));
+    mounted.push(r);
+    await flush();
+    const group = r.container.querySelector<HTMLElement>('[data-section="pdp-variation-chips"]')!;
+    const chip = group.querySelectorAll('button')[1]!;
+    // Khối giá Giờ vàng cao hơn 96px chen vào phía trên khi chip thứ hai được chọn.
+    group.getBoundingClientRect = () => ({ top: chip.getAttribute('aria-pressed') === 'true' ? 396 : 300 }) as DOMRect;
+    await tap(chip);
+    return scrollBy;
+  };
+
+  it('điện thoại: cuộn bù đúng phần khối giá phía trên cao thêm', async () => {
+    const scrollBy = await pick(true);
+    expect(scrollBy.mock.calls).toEqual([[{ top: 96, behavior: 'instant' }]]);
+  });
+
+  it('máy tính: không tự cuộn', async () => {
+    expect(await pick(false)).not.toHaveBeenCalled();
   });
 });
 

@@ -67,6 +67,7 @@ describe('WeeklyReportService (real Postgres)', () => {
     await prisma.analyticsEvent.deleteMany({ where: { eventId: { startsWith: `wgr-${tag}-` } } });
     await prisma.contentEvent.deleteMany({ where: { sessionId: `wgr-${tag}` } });
     await prisma.adminAuditLog.deleteMany({ where: { id: { in: auditIds } } });
+    await prisma.orderStatusHistory.deleteMany({ where: { orderId: { in: orderIds } } });
     await prisma.order.deleteMany({ where: { id: { in: orderIds } } });
     await prisma.article.deleteMany({ where: { id: { in: articleIds } } });
     await prisma.user.deleteMany({ where: { id: { in: userIds } } });
@@ -77,7 +78,53 @@ describe('WeeklyReportService (real Postgres)', () => {
     const r = await weekly();
     expect(r.week).toEqual({ from: '2018-12-31', to: '2019-01-06' });
     expect(r.metrics.map((m) => [m.current, m.previous, m.changePct])).toEqual(Array(6).fill([0, 0, null]));
-    expect(r).toMatchObject({ pendingOrders: 0, sources: [], unknownSourceSessions: 0, worstDrop: null, articles: [], zeroResults: [] });
+    expect(r).toMatchObject({ pendingOrders: 0, sources: [], unknownSourceSessions: 0, worstDrop: null, articles: [], zeroResults: [], cancelReasons: [] });
+  });
+
+  it('đơn huỷ đếm theo lý do trong tuần huỷ: đơn cũ không có mã là không rõ; bỏ đơn thử đã dọn, tài khoản nội bộ, dòng ghi chú', async () => {
+    const at = new Date(START.getTime() + 24 * 60 * MIN);
+    const buyer = await user();
+    const staff = await user({ role: 'STAFF' });
+    // Đặt từ rất lâu để không lẫn vào các ca đếm đơn đặt trong hai tuần báo cáo.
+    const placed = new Date('2018-02-01T05:00:00Z');
+    const cancelled = async (userId: string, when: Date, reasonCode: string | null, over: Record<string, unknown> = {}) => {
+      const o = await order({ userId, status: 'CANCELLED', paymentStatus: 'UNPAID', createdAt: placed, ...over });
+      await prisma.orderStatusHistory.create({
+        data: { orderId: o.id, fromStatus: 'CONFIRMED', toStatus: 'CANCELLED', actorType: 'ADMIN', reasonCode, createdAt: when },
+      });
+      return o;
+    };
+    await cancelled(buyer.id, START, 'OUT_OF_STOCK');
+    await cancelled(buyer.id, new Date(END.getTime() - 1), 'OUT_OF_STOCK');
+    const old = await cancelled(buyer.id, at, null);
+    // Dòng ghi chú trên đơn đã huỷ không phải lần huỷ.
+    await prisma.orderStatusHistory.create({
+      data: { orderId: old.id, fromStatus: 'CANCELLED', toStatus: 'CANCELLED', actorType: 'ADMIN', reasonCode: 'OTHER', createdAt: at },
+    });
+    // Một lần mua tách hai kho là một đơn.
+    const grp = `wgr-${randCode(8)}`;
+    await cancelled(buyer.id, at, 'DUPLICATE', { checkoutGroup: grp });
+    await cancelled(buyer.id, at, 'DUPLICATE', { checkoutGroup: grp });
+    // Hai đơn con huỷ vì hai lý do: mỗi lý do đếm một, không lý do nào biến mất.
+    const mixed = `wgr-${randCode(8)}`;
+    await cancelled(buyer.id, at, 'SELLER', { checkoutGroup: mixed });
+    await cancelled(buyer.id, new Date(at.getTime() + MIN), 'OUT_OF_STOCK', { checkoutGroup: mixed });
+    await cancelled(buyer.id, new Date(START.getTime() - 1), 'UNREACHABLE');
+    await cancelled(buyer.id, END, 'UNREACHABLE');
+    await cancelled(staff.id, at, 'TEST');
+    const pilot = await cancelled(buyer.id, at, 'TEST');
+    const log = await prisma.adminAuditLog.create({
+      data: { actorId: staff.id, action: PILOT_CLEANUP_ACTION, targetType: 'ORDER', targetIds: [pilot.code], payload: {} },
+      select: { id: true },
+    });
+    auditIds.push(log.id);
+
+    expect((await weekly()).cancelReasons).toEqual([
+      { key: 'OUT_OF_STOCK', orders: 3 },
+      { key: 'DUPLICATE', orders: 1 },
+      { key: 'SELLER', orders: 1 },
+      { key: 'UNKNOWN', orders: 1 },
+    ]);
   });
 
   it('phiên, nguồn, bài và cụm tìm khớp màn gốc cùng khoảng ngày; phiên qua 00:00 thứ Hai chỉ vào tuần bắt đầu', async () => {

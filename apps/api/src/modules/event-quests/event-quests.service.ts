@@ -6,7 +6,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { EVENT_WHEEL_ENABLED_KEY, assertZaloAccount, parseEventConfig } from '../event-wheel/event-wheel.rules';
 import { ZaloOaMessageClient } from '../integrations/zalo-oa/zalo-oa-message.client';
 import { SystemConfigService } from '../system-config/system-config.service';
-import { dailyQuestions, publicQuestions, scoreQuiz } from './eco-quiz';
+import { bankAnswers, dailyQuestions, publicQuestions, scoreQuiz, shownQuestionId } from './eco-quiz';
 import {
   BONUS_REASON_PREFIX,
   DEFAULT_QUEST_SETTINGS,
@@ -32,7 +32,7 @@ export const GAME_RUNS_PER_DAY = 10;
 export const QM = {
   closed: 'Sự kiện chưa mở hoặc đã kết thúc.',
   notFound: 'Không tìm thấy nhiệm vụ này.',
-  needPhone: 'Cần đăng nhập và có số điện thoại để nhận lượt.',
+  needPhone: 'Bạn đăng nhập bằng Zalo để nhận lượt nhé.',
   openFirst: 'Bấm mở link trước, rồi quay lại nhận lượt.',
   tooFast: 'Chờ vài giây sau khi mở link rồi bấm nhận.',
   done: 'Bạn đã nhận lượt của nhiệm vụ này rồi.',
@@ -112,9 +112,9 @@ export class EventQuestsService {
       where: { id: userId },
       select: { phone: true, phoneVerifiedAt: true, zaloId: true, isBlocked: true },
     });
-    // Zalo trước SĐT: màn nhận ra NEED_ZALO và hiện nút nối, còn lỗi thiếu SĐT chỉ là câu chữ.
+    // Zalo trước SĐT: màn nhận ra NEED_ZALO và hiện nút nối, còn lỗi tài khoản chưa đủ điều kiện chỉ là câu chữ.
     if (user && !user.isBlocked) assertZaloAccount(parseEventConfig(event.configJson).requireZalo, user.zaloId);
-    if (!user || user.isBlocked || !user.phone || !isRealUser(user)) throw new BadRequestException(QM.needPhone);
+    if (!user || user.isBlocked || !isRealUser(user)) throw new BadRequestException(QM.needPhone);
     return { zaloId: user.zaloId };
   }
 
@@ -327,13 +327,17 @@ export class EventQuestsService {
 
   // ---------- đố vui ----------
 
+  private quizSeed(eventId: string, userId: string, day: string): string {
+    return `${eventId}:${userId}:${day}`;
+  }
+
   private async quizQuestionIds(event: SeasonalEvent, userId: string, day: string, perDay: number): Promise<string[]> {
     const past = await this.prisma.seasonalEventQuizAttempt.findMany({
       where: { eventId: event.id, userId, dayKey: { not: day } },
       select: { questionIds: true },
     });
     const seen = new Set(past.flatMap((p) => p.questionIds));
-    return dailyQuestions(`${event.id}:${userId}:${day}`, perDay, seen).map((q) => q.id);
+    return dailyQuestions(this.quizSeed(event.id, userId, day), perDay, seen).map((q) => q.id);
   }
 
   async quiz(slug: string, userId: string) {
@@ -351,15 +355,24 @@ export class EventQuestsService {
       done: false as const,
       passScore: cfg.quizPassScore,
       tickets: cfg.quizTickets,
-      questions: publicQuestions(ids),
+      questions: publicQuestions(ids, this.quizSeed(event.id, userId, day)),
     };
   }
 
   private quizResult(
-    a: { questionIds: string[]; answers: number[]; score: number; passed: boolean; ticketsGranted: number },
+    a: {
+      eventId: string;
+      userId: string;
+      dayKey: string;
+      questionIds: string[];
+      answers: number[];
+      score: number;
+      passed: boolean;
+      ticketsGranted: number;
+    },
     cfg: QuestSettingsView,
   ) {
-    const { review } = scoreQuiz(a.questionIds, a.answers.map((n) => (n < 0 ? null : n)));
+    const { review } = scoreQuiz(a.questionIds, a.answers, this.quizSeed(a.eventId, a.userId, a.dayKey));
     return {
       done: true as const,
       passScore: cfg.quizPassScore,
@@ -378,9 +391,12 @@ export class EventQuestsService {
     await this.participant(event, userId);
     const day = vnDayKey(this.now());
     const ids = await this.quizQuestionIds(event, userId, day, cfg.quizPerDay);
-    // Bộ câu đổi giữa lúc tải và lúc nộp (qua nửa đêm, admin đổi số câu): không chấm theo câu khách chưa thấy.
-    if (questionIds && questionIds.join('|') !== ids.join('|')) throw new ConflictException(QM.quizStale);
-    const { score } = scoreQuiz(ids, answers);
+    // Bộ câu hay thứ tự đáp án đổi giữa lúc tải và lúc nộp (qua nửa đêm, admin đổi số câu, trang mở từ bản chưa xáo): không chấm theo
+    // thứ khách chưa thấy.
+    if (questionIds && questionIds.join('|') !== ids.map(shownQuestionId).join('|')) throw new ConflictException(QM.quizStale);
+    const seed = this.quizSeed(event.id, userId, day);
+    const picked = bankAnswers(ids, answers, seed);
+    const { score } = scoreQuiz(ids, picked, seed);
     const passed = score >= cfg.quizPassScore;
     const saved = await this.prisma.$transaction(async (tx) => {
       await this.lock(tx, userId);
@@ -403,10 +419,7 @@ export class EventQuestsService {
           userId,
           dayKey: day,
           questionIds: ids,
-          answers: ids.map((_, i) => {
-            const a = answers[i];
-            return Number.isInteger(a) && (a as number) >= 0 && (a as number) < 4 ? (a as number) : -1;
-          }),
+          answers: picked,
           score,
           passed,
           ticketsGranted,

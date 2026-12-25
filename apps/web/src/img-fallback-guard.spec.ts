@@ -10,6 +10,7 @@ import { describe, expect, it } from 'vitest';
  */
 const EXEMPT: Record<string, string> = {
   'app/s/[slug]/og-card.tsx': 'ảnh OG dựng bằng ImageResponse, không có DOM để gắn sự kiện',
+  'app/gio/[code]/og-card.tsx': 'ảnh OG dựng bằng ImageResponse, không có DOM để gắn sự kiện',
   'app/admin/link-ngan/short-links-desk.tsx': 'mã QR là data URL sinh tại chỗ (không có URL để lỗi)',
   'app/admin/su-kien-quay-qua/event-wheel-desk.tsx': 'mã QR là data URL sinh tại chỗ (không có URL để lỗi)',
   'components/ui/qr-code.tsx': 'data URL sinh tại chỗ (không có URL để lỗi)',

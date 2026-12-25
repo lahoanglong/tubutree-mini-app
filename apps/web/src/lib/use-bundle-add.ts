@@ -18,6 +18,14 @@ import { settleWithin } from './settle-within';
 import { addAllToCart } from './shop-combo';
 import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
 
+const ERROR_TEXT = {
+  'shop.comboError': () => fillCopy('shop.comboError'),
+  'addon.error': () => fillCopy('addon.error'),
+  'fbt.error': () => fillCopy('fbt.error'),
+  'quickReorder.error': () => fillCopy('quickReorder.error'),
+  'mealKit.error': () => fillCopy('mealKit.error'),
+};
+
 export interface BundleAdd {
   /** Khoá riêng của lần thêm (id combo hay 'addons'): `busyId` và `result.id` trả lại để chỉ đúng nút/khối đó đổi. */
   id: string;
@@ -27,7 +35,7 @@ export interface BundleAdd {
    */
   lines: { variationId: string; quantity: number; slug?: string }[];
   /** Câu báo khi không có lời nghiệp vụ của máy chủ. */
-  errorKey: string;
+  errorKey: keyof typeof ERROR_TEXT;
   successText: string;
   /** Nhận giỏ máy chủ trả sau lệnh thêm (vd trang Bộ quà tặng nói còn thiếu bao nhiêu tới Miễn phí giao hàng). `null` khi khách chưa đăng nhập thêm vào giỏ trình duyệt: chưa có giỏ máy chủ để đọc. */
   onDone?: (cart: Awaited<ReturnType<typeof addAllToCart>> | null) => void;
@@ -89,7 +97,7 @@ export function useBundleAdd(staleKeys: readonly (readonly unknown[])[]) {
       v.onDone?.(cart);
     },
     onError: (error, v) => {
-      setResult({ id: v.id, ok: false, text: errorText(error, fillCopy(v.errorKey)) });
+      setResult({ id: v.id, ok: false, text: errorText(error, ERROR_TEXT[v.errorKey]()) });
       return serverRejectedState(error) ? settleWithin(Promise.all(staleKeys.map((queryKey) => qc.invalidateQueries({ queryKey })))) : undefined;
     },
     onSettled: () => {

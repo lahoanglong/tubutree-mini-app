@@ -40,6 +40,7 @@ import {
   VITAL_COLUMNS,
   VITAL_LABELS,
   type ClientVitalsRow,
+  type PageFreeze,
 } from '@/lib/vitals/vitals-admin';
 
 export { failingCronJobs };
@@ -93,6 +94,28 @@ function VitalCell({ row }: { row?: ClientVitalsRow }) {
         {row.samples} mẫu · {pct(row.good, row.samples)}% tốt
       </span>
     </td>
+  );
+}
+
+function PageFreezes({ rows, days, measured }: { rows: PageFreeze[]; days: number; measured: boolean }) {
+  return (
+    <div className="mt-3 border-t border-stone-100 pt-3 text-sm">
+      <h4 className="font-semibold text-stone-900">Trang bị khoá quá 2 giây</h4>
+      {rows.length === 0 ? (
+        <p className="mt-1 text-stone-600">
+          {measured ? `Không có lượt nào bị khoá quá 2 giây trong ${days} ngày qua.` : `Chưa có lượt nào được đo lần khoá trong ${days} ngày qua.`}
+        </p>
+      ) : (
+        <ul aria-label="Trang bị khoá quá 2 giây" className="mt-1 space-y-1 tabular-nums text-stone-600">
+          {rows.map((r) => (
+            <li key={r.route}>
+              <span className="break-all font-mono text-xs text-stone-900">{r.route}</span> · <b className="font-semibold text-danger-fg">{r.frozen}</b> trên {r.samples} lượt ·{' '}
+              {r.frozenSignedIn} lượt đã đăng nhập · lâu nhất {formatVital('BLOCK', r.worstMs)}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }
 
@@ -165,6 +188,7 @@ function ClientVitalsCard() {
             </table>
           </ScrollRegion>
           <p className="mt-2 text-[11px] text-stone-500">{columns.map(thresholdText).join(' · ')}</p>
+          {q.data?.freezes && <PageFreezes rows={q.data.freezes} days={days} measured={columns.includes('BLOCK')} />}
         </>
       )}
     </section>
@@ -254,6 +278,7 @@ export const CRON_JOB_LABELS: Record<string, string> = {
   'partner-sync.chodeli': 'Đồng bộ giá, tồn, món mới, món ngừng bán từ danh mục B2C Chợ Deli (19:50, cờ catalog.partner_sync.enabled, mặc định tắt)',
   'partner-sync.lveb': 'Đồng bộ giá, còn/hết hàng, món mới, món ngừng bán từ web Hoa La Vie Est Belle (5:30, cờ catalog.partner_sync.enabled, mặc định tắt)',
   'ChodeliPartnerOrderSweeper.sweep': 'Đẩy đơn Thực phẩm và Mua hộ sang ERP Chợ Deli: mỗi phút (chỉ chạy khi cờ bật)',
+  'event-wheel.gift-shortage': 'Báo admin quà vòng quay khách đã trúng mà kho không đủ (mỗi giờ từ 8:25 đến 21:25, mỗi món một tin một ngày)',
   'external-claims.daily-reminder': 'Nhắc admin và CSKH việc tích điểm đơn sàn đang chờ duyệt (9:00, cờ ops.external_claims_daily_reminder_enabled, mặc định bật)',
   'ExternalClaimCron.everyThirtyMinutes': 'Ghép mã tích điểm đơn ngoài app (kể cả đơn gửi qua chat) và cộng điểm đến hạn',
   'ExternalClaimCron.pollFallback': 'Kéo dự phòng đơn ngoài app từ Pancake',
@@ -261,6 +286,7 @@ export const CRON_JOB_LABELS: Record<string, string> = {
   'FlashSaleService.notifyHiddenFlashItems': 'Báo admin suất giờ vàng bị ẩn vì giá đổi',
   'FlashSaleService.notifyWishlistOfStartedSales': 'Báo khách đã thả tim sản phẩm khi sản phẩm vào giờ vàng',
   'RestockGuestCron.sweep': 'Chuyển số khách để lại ở món hết hàng sang tài khoản đã xác minh, xoá số quá 90 ngày',
+  'CartShareCron.purge': 'Xoá link "Gửi giỏ này" quá 14 ngày',
   'RestockAlertsDispatcher.dispatchRestocked': 'Báo khách đã bấm "Báo tôi khi có hàng" khi hàng về',
   'GameReminderService.sendDailyReminders': 'Nhắc khách điểm danh và tưới cây mỗi ngày',
   'BadgesService.grantNightly': 'Trao huy hiệu khách đã đạt (cờ engagement.badges_enabled, không gửi tin)',

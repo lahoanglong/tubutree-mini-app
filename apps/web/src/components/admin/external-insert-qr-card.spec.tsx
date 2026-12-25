@@ -3,14 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 import { ExternalInsertQrCard } from './external-insert-qr-card';
 import { byText, click, flush, render, typeInto, type Rendered } from '@/test-utils/dom';
 import { SITE_URL } from '@/lib/site';
-import { insertQrCardPngBlob, insertQrCardSvg, printInsertQrCard } from '@/lib/insert-qr-card';
+import { insertQrCardPngBlob, printInsertQrCard, sellerQrCardSvg } from '@/lib/insert-qr-card';
 
-const getConfigMock = vi.hoisted(() => vi.fn());
-vi.mock('@/lib/admin-client', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/lib/admin-client')>()),
-  getConfig: getConfigMock,
-}));
-const earnRow = (value: unknown) => [{ key: 'loyalty.marketplace_earn_pct', value, description: null, category: 'loyalty' }];
+const freeShipMock = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/use-free-ship-threshold', () => ({ useFreeShipThreshold: freeShipMock }));
 
 vi.mock('@/lib/insert-qr-card', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/insert-qr-card')>()),
@@ -20,8 +16,8 @@ vi.mock('@/lib/insert-qr-card', async (importOriginal) => ({
 
 let mounted: Rendered[] = [];
 beforeEach(() => {
-  getConfigMock.mockReset();
-  getConfigMock.mockResolvedValue(earnRow(5));
+  freeShipMock.mockReset();
+  freeShipMock.mockReturnValue(199_000);
 });
 afterEach(() => {
   mounted.forEach((m) => m.unmount());
@@ -39,24 +35,26 @@ const mount = () => {
 const exactButton = (root: ParentNode, text: string) =>
   Array.from(root.querySelectorAll<HTMLElement>('button')).find((b) => b.textContent?.trim() === text) ?? null;
 const linkText = (root: ParentNode) => root.querySelector('code')?.textContent ?? null;
+const previewSvg = (root: ParentNode) => decodeURIComponent(root.querySelector('img')!.getAttribute('src')!.split(',').slice(1).join(','));
 
 describe('ExternalInsertQrCard', () => {
-  it('mặc định Shopee, không đợt thẻ: link /quet-ma?utm_source=shopee và ảnh thẻ A6 dạng SVG', () => {
+  it('mặc định Đơn web, không đợt thẻ: link trang chủ ?utm_source=the-don-web và ảnh thẻ A6 dạng SVG', () => {
     const r = mount();
-    expect(linkText(r.container)).toBe(`${SITE_URL}/quet-ma?utm_source=shopee`);
+    expect(r.container.querySelector('h3')!.textContent).toBe('Thẻ in mã QR về web');
+    expect(linkText(r.container)).toBe(`${SITE_URL}/?utm_source=the-don-web`);
     const img = r.container.querySelector('img')!;
     expect(img.getAttribute('src')!.startsWith('data:image/svg+xml')).toBe(true);
-    expect(img.getAttribute('alt')).toBe(`Thẻ A6 Shopee, mã QR dẫn tới ${SITE_URL}/quet-ma?utm_source=shopee`);
-    expect(byText(r.container, 'button', 'Shopee')!.getAttribute('aria-pressed')).toBe('true');
+    expect(img.getAttribute('alt')).toBe(`Thẻ A6 Đơn web, mã QR dẫn tới ${SITE_URL}/?utm_source=the-don-web`);
+    expect(byText(r.container, 'button', 'Đơn web')!.getAttribute('aria-pressed')).toBe('true');
     expect(r.container.textContent).not.toMatch(/funnel|o2o/i);
   });
 
-  it('chọn sàn và gõ đợt thẻ: link và mã đổi theo', () => {
+  it('chọn nơi dùng và gõ đợt thẻ: link và mã đổi theo', () => {
     const r = mount();
     const before = r.container.querySelector('img')!.getAttribute('src');
-    click(byText(r.container, 'button', 'TikTok Shop'));
+    click(byText(r.container, 'button', 'Bán tại quầy'));
     typeInto(r.container.querySelector('input'), 'Box-2026-11');
-    expect(linkText(r.container)).toBe(`${SITE_URL}/quet-ma?utm_source=tiktok&card=box-2026-11`);
+    expect(linkText(r.container)).toBe(`${SITE_URL}/?utm_source=the-quay&card=box-2026-11`);
     expect(r.container.querySelector('img')!.getAttribute('src')).not.toBe(before);
   });
 
@@ -72,7 +70,7 @@ describe('ExternalInsertQrCard', () => {
     expect(input.getAttribute('aria-invalid')).toBe('true');
   });
 
-  it('Tải SVG: tải tệp image/svg+xml tên theo sàn và đợt thẻ', async () => {
+  it('Tải SVG: tải tệp image/svg+xml tên theo nơi dùng và đợt thẻ', async () => {
     const blobs: Blob[] = [];
     // jsdom không có URL.createObjectURL/revokeObjectURL.
     Object.defineProperty(URL, 'createObjectURL', {
@@ -96,7 +94,7 @@ describe('ExternalInsertQrCard', () => {
     typeInto(r.container.querySelector('input'), 'box-2026-11');
     click(byText(r.container, 'button', 'Tải SVG'));
     await flush();
-    expect(names).toEqual(['tubu-qr-shopee-box-2026-11.svg']);
+    expect(names).toEqual(['tubu-qr-the-don-web-box-2026-11.svg']);
     expect(blobs[0]!.type).toBe('image/svg+xml');
     expect(await blobs[0]!.text()).toContain('shape-rendering="crispEdges"');
   });
@@ -122,7 +120,7 @@ describe('ExternalInsertQrCard', () => {
     expect(exactButton(r.container, 'In / Lưu PDF thẻ A6 (105×148 mm)')).toBeNull();
   });
 
-  it('Tải PNG thẻ A6: vẽ từ SVG của đúng sàn rồi tải tệp tubu-the-a6-<sàn>-<đợt>.png', async () => {
+  it('Tải PNG thẻ A6: vẽ từ SVG của đúng nơi dùng rồi tải tệp tubu-the-a6-<nơi>-<đợt>.png', async () => {
     const png = new Blob(['png'], { type: 'image/png' });
     vi.mocked(insertQrCardPngBlob).mockResolvedValue(png);
     const blobs: Blob[] = [];
@@ -138,12 +136,12 @@ describe('ExternalInsertQrCard', () => {
     });
     const r = mount();
     await flush();
-    click(byText(r.container, 'button', 'Lazada'));
+    click(byText(r.container, 'button', 'Hội chợ'));
     typeInto(r.container.querySelector('input'), 'box-2026-11');
     click(exactButton(r.container, 'Tải PNG thẻ A6 sẵn in (300 DPI)'));
     await flush();
-    expect(vi.mocked(insertQrCardPngBlob)).toHaveBeenCalledWith(insertQrCardSvg(`${SITE_URL}/quet-ma?utm_source=lazada&card=box-2026-11`, 'lazada', { earnPct: 5 }));
-    expect(names).toEqual(['tubu-the-a6-lazada-box-2026-11.png']);
+    expect(vi.mocked(insertQrCardPngBlob)).toHaveBeenCalledWith(sellerQrCardSvg(`${SITE_URL}/?utm_source=the-hoi-cho&card=box-2026-11`, { freeShipFrom: 199_000 }));
+    expect(names).toEqual(['tubu-the-a6-the-hoi-cho-box-2026-11.png']);
     expect(blobs[0]).toBe(png);
   });
 
@@ -156,43 +154,28 @@ describe('ExternalInsertQrCard', () => {
     expect((exactButton(r.container, 'Tải PNG thẻ A6 sẵn in (300 DPI)') as HTMLButtonElement).disabled).toBe(false);
   });
 
-  it('In / Lưu PDF: gửi SVG cỡ mm của đúng sàn tới hộp thoại in; lỗi in thì báo lỗi', async () => {
+  it('In / Lưu PDF: gửi SVG cỡ mm của đúng nơi dùng tới hộp thoại in; lỗi in thì báo lỗi', async () => {
     vi.mocked(printInsertQrCard).mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('Trình duyệt không mở được trang in.'));
     const r = mount();
     await flush();
-    click(byText(r.container, 'button', 'TikTok Shop'));
+    click(byText(r.container, 'button', 'Bán tại quầy'));
     click(exactButton(r.container, 'In / Lưu PDF thẻ A6 (105×148 mm)'));
     await flush();
     expect(vi.mocked(printInsertQrCard)).toHaveBeenCalledTimes(1);
     const svg = vi.mocked(printInsertQrCard).mock.calls[0]![0];
-    expect(svg).toBe(insertQrCardSvg(`${SITE_URL}/quet-ma?utm_source=tiktok`, 'tiktok', { unit: 'mm', earnPct: 5 }));
+    expect(svg).toBe(sellerQrCardSvg(`${SITE_URL}/?utm_source=the-quay`, { unit: 'mm', freeShipFrom: 199_000 }));
     expect(svg).toContain('width="105mm" height="148mm"');
     expect(r.container.querySelector('[role="alert"]')).toBeNull();
     click(exactButton(r.container, 'In / Lưu PDF thẻ A6 (105×148 mm)'));
     await flush();
     expect(r.container.querySelector('[role="alert"]')!.textContent).toBe('Trình duyệt không mở được trang in.');
   });
-  it('con số trên thẻ theo tỉ lệ tích điểm đang cấu hình (lẻ dùng dấu phẩy), đổi theo khi cấu hình đổi', async () => {
-    getConfigMock.mockResolvedValue(earnRow(2.5));
-    const r = mount();
-    await flush();
-    expect(r.container.querySelector('[data-card-earn-pct]')!.textContent).toBe('Thẻ ghi "Nhận 2,5% Điểm Xanh" theo cài đặt hiện tại; đổi tỉ lệ thì tải lại thẻ.');
-    const src = decodeURIComponent(r.container.querySelector('img')!.getAttribute('src')!.split(',').slice(1).join(','));
-    expect(src).toContain('Nhận 2,5%');
-    expect(src).not.toContain('Nhận 5%');
-  });
 
-  it('bảng cấu hình chưa có dòng tỉ lệ: dùng mặc định API 5%; không đọc được cấu hình: thẻ chỉ ghi "Nhận Điểm Xanh" và nói rõ', async () => {
-    getConfigMock.mockResolvedValue([]);
-    const withDefault = mount();
-    await flush();
-    expect(withDefault.container.querySelector('[data-card-earn-pct]')!.textContent).toContain('Nhận 5% Điểm Xanh');
-
-    getConfigMock.mockRejectedValue(new Error('offline'));
-    const failed = mount();
-    await flush();
-    expect(failed.container.querySelector('[data-card-earn-pct]')!.textContent).toBe('Chưa đọc được tỉ lệ tích điểm nên thẻ chỉ ghi "Nhận Điểm Xanh".');
-    const src = decodeURIComponent(failed.container.querySelector('img')!.getAttribute('src')!.split(',').slice(1).join(','));
-    expect(src).not.toMatch(/Nhận \d/);
+  it('thẻ xem trước ghi mức miễn phí giao đang cấu hình; chưa biết mức thì không hứa', () => {
+    const known = mount();
+    expect(previewSvg(known.container)).toContain('từ 199.000đ được miễn phí giao');
+    freeShipMock.mockReturnValue(null);
+    const unknown = mount();
+    expect(previewSvg(unknown.container)).not.toContain('miễn phí');
   });
 });

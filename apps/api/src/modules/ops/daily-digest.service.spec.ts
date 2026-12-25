@@ -33,7 +33,7 @@ function setup(o: { ready?: boolean; blockLifted?: boolean; send?: DigestSendOut
   const counter = { countForDay: jest.fn(o.failAll ? reject : async () => 3) };
   const release = jest.fn(async () => undefined);
   const acquire = jest.spyOn(RunLease, 'tryAcquire').mockResolvedValue(o.lease === false ? null : ({ release } as unknown as RunLease));
-  const svc = new DailyDigestService(prisma as never, email as never, counter as never);
+  const svc = new DailyDigestService(prisma as never, email as never, counter as never, { get: async (_key: string, fallback: unknown) => fallback } as never);
   return { svc, prisma, email, counter, rows, release, acquire };
 }
 
@@ -123,7 +123,7 @@ describe('DailyDigestService.collect', () => {
     const d = await svc.collect('2026-11-23', NOW);
     expect(d.unpaidTransfers).toBeNull();
     expect(d.orders).toEqual({ placed: 0, cancelled: 0, paidOrders: 0, revenue: 0, gmv: 0 });
-    expect(d.stuckOrders).toEqual({ count: 0, oldest: [] });
+    expect(d.stuckOrders).toEqual({ days: 3, count: 0, oldest: [] });
     expect(d.lowStock).toEqual({ count: 0, outOfStock: 0, items: [] });
     expect(d.zeroResults).toEqual([]);
     expect(d.serverErrors).toBe(3);

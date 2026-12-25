@@ -94,6 +94,20 @@ describe('evaluateClaimRules: thứ tự luật', () => {
     expect(evaluateClaimRules(base({ claim: { id: 'c9', reopenable: false, own: true, state: 'VOIDED' } }))).toEqual({ kind: 'REJECT', code: 'ALREADY_CLAIMED' });
     expect(evaluateClaimRules(base({ claim: { id: 'c9', reopenable: false, own: false, state: 'PENDING' } }))).toEqual({ kind: 'REJECT', code: 'ALREADY_CLAIMED' });
   });
+  it('claim gửi lúc chưa đăng nhập của đúng SĐT này: gắn vào tài khoản khi SĐT khớp đơn; SĐT lệch, đơn che hết SĐT hay đơn chỉ hiện 2 số thì không', () => {
+    const claim = { id: 'c9', reopenable: false, own: false, state: 'HELD_NO_MEMBER', adoptable: { points: 2_000, approved: false } };
+    const phone = (phoneMatch: 'MISMATCH' | 'NO_DATA') => ({ ...base().order!, phoneMatch });
+    expect(evaluateClaimRules(base({ claim }))).toEqual({ kind: 'ADOPT_CLAIM', claimId: 'c9', recheck: false });
+    expect(evaluateClaimRules(base({ claim, claimsToday: 3 }))).toEqual({ kind: 'REJECT', code: 'DAILY_MAX' });
+    expect(evaluateClaimRules(base({ claim, monthPoints: 198_000 }))).toMatchObject({ kind: 'ADOPT_CLAIM' });
+    expect(evaluateClaimRules(base({ claim, monthPoints: 198_001 }))).toEqual({ kind: 'REJECT', code: 'MONTHLY_CAP' });
+    const approved = { ...claim, adoptable: { points: 2_000, approved: true } };
+    expect(evaluateClaimRules(base({ claim: approved, phoneVerified: false }))).toMatchObject({ recheck: true });
+    expect(evaluateClaimRules(base({ claim: approved, phoneVerified: true }))).toMatchObject({ recheck: false });
+    expect(evaluateClaimRules(base({ claim, order: phone('MISMATCH') }))).toMatchObject({ kind: 'REJECT', code: 'PHONE_MISMATCH' });
+    expect(evaluateClaimRules(base({ claim, order: phone('NO_DATA') }))).toEqual({ kind: 'REJECT', code: 'ALREADY_CLAIMED' });
+    expect(evaluateClaimRules(base({ claim: { ...claim, contestable: true } }))).toEqual({ kind: 'CONTEST', claimId: 'c9' });
+  });
   it('C5: đơn khác cùng mã đã có claim còn hiệu lực thì ALREADY_CLAIMED', () => {
     expect(evaluateClaimRules(base({ codeTaken: true }))).toEqual({ kind: 'REJECT', code: 'ALREADY_CLAIMED' });
   });

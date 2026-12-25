@@ -77,7 +77,7 @@ export function CouponsTab({ onOpenConfig }: { onOpenConfig?: () => void } = {})
     },
   });
   const field = `${INPUT_CLASS} ${TOUCH_H}`;
-  // Việc hằng ngày (xem mã nào đang chạy, gia hạn, tắt) lên đầu; tạo mã và lô thẻ hộp hàng sàn là việc hiếm nên nằm sau chip.
+  // Việc hằng ngày (xem mã nào đang chạy, gia hạn, tắt) lên đầu; tạo mã và lô thẻ in là việc hiếm nên nằm sau chip.
   const [view, setView] = useState<'list' | 'create' | 'cards'>('list');
   return (
     <div className="space-y-4">
@@ -86,7 +86,7 @@ export function CouponsTab({ onOpenConfig }: { onOpenConfig?: () => void } = {})
         [
           { k: 'list', label: 'Mã đã tạo' },
           { k: 'create', label: 'Tạo mã mới' },
-          { k: 'cards', label: 'Thẻ hộp hàng sàn' },
+          { k: 'cards', label: 'Thẻ in tặng mã' },
         ] as const
       ).map((c) => (
         <button key={c.k} type="button" aria-pressed={view === c.k} onClick={() => setView(c.k)} className={chipClass(view === c.k)}>

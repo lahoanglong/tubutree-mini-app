@@ -570,7 +570,7 @@ describe('OrderReturnsService.listForAdmin — kèm đơn, khách, tên dòng tr
     const orderFindMany = jest.fn().mockResolvedValue([
       { id: 'o1', code: 'TUBU1', total: 250_000, items: [{ id: 'a', productName: 'Nước giặt', variationName: '1L', quantity: 3 }] },
     ]);
-    const userFindMany = jest.fn().mockResolvedValue([{ id: 'u1', fullName: 'Lã Hoàng Long', phone: '0899625240' }]);
+    const userFindMany = jest.fn().mockResolvedValue([{ id: 'u1', fullName: 'Lã Hoàng Long', phone: '0900000240' }]);
     const prisma = {
       returnRequest: {
         findMany: jest.fn().mockResolvedValue([
@@ -590,7 +590,7 @@ describe('OrderReturnsService.listForAdmin — kèm đơn, khách, tên dòng tr
       meta: { total: number };
     };
     expect(res.meta.total).toBe(2);
-    expect(res.data[0]).toMatchObject({ order: { code: 'TUBU1' }, user: { phone: '0899625240' }, reasonLabel: 'Sản phẩm lỗi, hỏng' });
+    expect(res.data[0]).toMatchObject({ order: { code: 'TUBU1' }, user: { phone: '0900000240' }, reasonLabel: 'Sản phẩm lỗi, hỏng' });
     expect(res.data[0]!.items[0]).toMatchObject({ productName: 'Nước giặt', orderedQuantity: 3 });
     expect(res.data[1]!.reasonLabel).toBeNull();
     expect(orderFindMany).toHaveBeenCalledTimes(1);

@@ -361,6 +361,20 @@ describe('Sự kiện website (khách ẩn danh được gửi)', () => {
     expect(rows(recordManyBestEffort)[0]).toMatchObject({ appVersion: null, notificationId: null, refCode: null, storefrontSlug: null });
   });
 
+  it('máy quét: cả hai đường gửi đều không ghi dòng nào; khách thật vẫn ghi', async () => {
+    const bot = 'Mozilla/5.0 (compatible; Baiduspider-render/2.0; +http://www.baidu.com/search/spider.html)';
+    const human = 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Mobile/15E148 Safari/604.1';
+    const body = { events: [ev(1)] } as WebIngestEventsDto;
+    const payload = JSON.stringify(body);
+    const { ctrl, recordManyBestEffort } = setup();
+    await expect(ctrl.ingestWeb(undefined, body, bot)).resolves.toEqual({ accepted: 0 });
+    await expect(ctrl.ingestWebBeacon({ payload }, bot)).resolves.toBeUndefined();
+    expect(recordManyBestEffort).not.toHaveBeenCalled();
+    await expect(ctrl.ingestWeb(undefined, body, human)).resolves.toEqual({ accepted: 1 });
+    await ctrl.ingestWebBeacon({ payload }, human);
+    expect(recordManyBestEffort).toHaveBeenCalledTimes(2);
+  });
+
   it('DTO web: tối đa 20 sự kiện mỗi lô', async () => {
     await expect(asBody(WebIngestEventsDto, { events: Array.from({ length: 20 }, (_, i) => ev(i)) })).resolves.toBeDefined();
     await expect(asBody(WebIngestEventsDto, { events: Array.from({ length: 21 }, (_, i) => ev(i)) })).rejects.toThrow();
@@ -462,6 +476,30 @@ describe('số đo tốc độ (web_vital, mini_vital)', () => {
     } as WebIngestEventsDto);
     expect(res).toEqual({ accepted: 1 });
     expect((recordManyBestEffort.mock.calls[0]![0] as Array<{ props: { name: string } }>).map((r) => r.props.name)).toEqual(['CLS']);
+  });
+
+  it('nhận BLOCK và dấu auth có/không; auth không phải có/không (mã khách, chuỗi) thì bỏ; bản web cũ không gửi auth vẫn được nhận', async () => {
+    const { ctrl, recordManyBestEffort } = setup(true);
+    const block = (i: number, props: Record<string, unknown>) => vital(i, { props: { name: 'BLOCK', value: 26_800, route: '/', vp: 's', ...props } });
+    const payload = JSON.stringify({
+      events: [block(1, { auth: true }), block(2, { auth: 'user-1' }), block(3, { userId: 'user-1' }), block(4, { value: 120_001 }), block(5, {}), vital(6, { props: { name: 'LCP', value: 900, route: '/', vp: 's', auth: false } })],
+    });
+    await ctrl.ingestWebBeacon({ payload });
+    const rows = recordManyBestEffort.mock.calls[0]![0] as Array<{ userId: unknown; sessionId: unknown; anonymousId: unknown; props: Record<string, unknown> }>;
+    expect(rows.map((r) => r.props)).toEqual([
+      { name: 'BLOCK', value: 26_800, route: '/', vp: 's', auth: true },
+      { name: 'BLOCK', value: 26_800, route: '/', vp: 's' },
+      { name: 'LCP', value: 900, route: '/', vp: 's', auth: false },
+    ]);
+    for (const r of rows) expect([r.userId, r.sessionId, r.anonymousId]).toEqual([null, null, null]);
+  });
+
+  it('BLOCK của máy quét và của bài kiểm tra sau deploy (trình duyệt không màn hình) không được ghi', async () => {
+    const { ctrl, recordManyBestEffort } = setup(true);
+    const payload = JSON.stringify({ events: [vital(1, { props: { name: 'BLOCK', value: 9_000, route: '/', vp: 's' } })] });
+    const smoke = 'Mozilla/5.0 (X11; Linux x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/140.0.0.0 Safari/537.36';
+    for (const ua of [smoke, 'Mozilla/5.0 (compatible; Baiduspider/2.0)']) await ctrl.ingestWebBeacon({ payload }, ua);
+    expect(recordManyBestEffort).not.toHaveBeenCalled();
   });
 
   it('Mini App gửi mini_vital qua /events: dòng ghi không mang userId, mã phiên hay nguồn vào', async () => {

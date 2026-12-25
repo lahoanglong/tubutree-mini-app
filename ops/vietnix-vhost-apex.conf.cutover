@@ -5,7 +5,7 @@
 #   bash ops/setup-apex-dns01-ssl.sh --issue
 #   bash ops/cutover-apex-apply.sh --apply    # cài vhost này thành tubutree.com.conf, configtest, graceful, kiểm 459 URL WordPress + ảnh uploads
 #
-#   # Phương án 2 (HTTP-01 webroot không cần Cloudflare API token, chạy ngay sau khi trỏ A record tubutree.com + www về 14.225.207.177):
+#   # Phương án 2 (HTTP-01 webroot không cần Cloudflare API token, chạy ngay sau khi trỏ A record tubutree.com + www về IP_VPS_TUBU):
 #   bash ops/cutover-apex-http01.sh --apply   # cài phase1 (:80), xin cert webroot, rồi tự chạy cutover-apex-apply.sh --apply
 #
 #   # Gỡ vhost quay lại trạng thái trước khi cài:
@@ -17,7 +17,7 @@
 #   3. API chấp nhận Origin https://tubutree.com và https://www.tubutree.com cho đăng nhập: CORS_ORIGINS=https://app.tubutree.com,https://tubutree.com,https://www.tubutree.com.
 #   4. Ảnh WordPress đã sao về /www/wwwroot/tubutree.com/wp-content/uploads (khối "ẢNH WORDPRESS" bên dưới phục vụ thẳng từ đây, giữ 200 OK vĩnh viễn).
 #   5. Đăng ký https://tubutree.com/dang-nhap/callback ở Zalo Developers (GIỮ URI của app.tubutree.com).
-#   6. WordPress cũ ở ZenCloud (42.1.122.84) chuyển về domain https://blog.tubutree.com (chạy finalize-blog-cutover.sh trên ZenCloud).
+#   6. WordPress cũ ở ZenCloud (IP_WP_CU) chuyển về domain https://blog.tubutree.com (chạy finalize-blog-cutover.sh trên ZenCloud).
 #
 # Apache dùng chung với ChoDeli (đang bán thật): `apachectl -t` rồi `apachectl -k graceful`, TUYỆT ĐỐI không `restart`; file lỗi để nguyên trên đĩa làm hỏng lần reload
 # kế tiếp của aaPanel (script apply tự gỡ file nếu configtest hỏng).

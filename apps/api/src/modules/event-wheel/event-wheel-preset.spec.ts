@@ -136,8 +136,8 @@ describe('preset xmas-2026 (chủ chốt 20/12 ~11:00)', () => {
     const data = h.createEvent.mock.calls[0]![0].data;
     expect(data.title).toBe('Vòng quay Giáng sinh Xanh 2026');
     expect(data.configJson.rules).toEqual([
-      'Đăng nhập bằng Zalo, tài khoản có số điện thoại, để nhận 3 lượt quay. Chương trình từ 22/12 đến hết 27/12/2026.',
-      'Quà hiện vật chỉ dành cho số điện thoại đã xác minh, mỗi số tối đa 1 quà. Các lượt khác là mã giảm giá hoặc Điểm Xanh.',
+      'Đăng nhập bằng Zalo để nhận 3 lượt quay, không cần số điện thoại. Chương trình từ 22/12 đến hết 27/12/2026.',
+      'Mỗi tài khoản Zalo và mỗi số điện thoại nhận hàng được tối đa 1 quà hiện vật. Các lượt khác là mã giảm giá hoặc Điểm Xanh.',
       'Quà hiện vật được thêm vào giỏ và giữ 7 ngày, giao cùng đơn với giá 0đ. Quá 7 ngày quà tự huỷ.',
       'Đơn từ {nguong} được miễn phí giao (quà tặng không tính vào mức này). Đơn chỉ có quà: phí giao {phi}.',
       'Mã giảm giá dùng 1 lần trong 30 ngày. Điểm Xanh cộng ngay, mỗi khách tối đa 20.000 Điểm Xanh.',

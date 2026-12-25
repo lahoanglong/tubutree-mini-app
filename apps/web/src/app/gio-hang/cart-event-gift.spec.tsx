@@ -3,7 +3,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { flush, render, type Rendered } from '@/test-utils/dom';
 
 /** Quà vòng quay đang trong giỏ phải còn thấy khi admin tắt cờ `event_wheel.enabled` (cấu hình công khai trả `eventWheelEnabled: false`). */
-const state = vi.hoisted(() => ({ items: [] as unknown[], gift: null as unknown, asked: 0 }));
+const state = vi.hoisted(() => ({ items: [] as unknown[], gift: null as unknown, outOfStock: undefined as unknown, asked: 0 }));
 vi.mock('next/navigation', async (orig) => ({
   ...(await orig<typeof import('next/navigation')>()),
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn(), forward: vi.fn(), refresh: vi.fn(), prefetch: vi.fn() }),
@@ -25,7 +25,7 @@ vi.mock('@/lib/core-http', async (orig) => {
       get: async (path: string) => {
         if (path !== '/event-wheel/cart-gift') throw new Error(`chưa mock ${path}`);
         state.asked += 1;
-        return { gift: state.gift, suggestions: [] };
+        return { gift: state.gift, suggestions: [], ...(state.outOfStock ? { outOfStock: state.outOfStock } : {}) };
       },
     },
   };
@@ -52,6 +52,7 @@ beforeAll(async () => {
 beforeEach(() => {
   state.asked = 0;
   state.gift = GIFT;
+  state.outOfStock = undefined;
   state.items = [LINE];
 });
 afterEach(() => {
@@ -69,6 +70,17 @@ describe('/gio-hang: quà vòng quay khi cờ vòng quay tắt', () => {
     const c = await mount();
     const go = [...c.querySelectorAll('a')].find((a) => a.textContent === 'Đặt đơn nhận quà');
     expect(go?.getAttribute('href')).toBe('/thanh-toan');
+  });
+
+  it.each([['giỏ có hàng', [LINE]], ['giỏ chỉ có quà', []]])('%s, quà tạm hết hàng: nói rõ, không mời đặt đơn nhận quà', async (_name, items) => {
+    state.items = items;
+    state.gift = null;
+    state.outOfStock = { claimId: 'c1', label: 'Ly tre', line: 'Quà tạm hết hàng.' };
+    const c = await mount();
+    const card = c.querySelector('[aria-label="Quà tặng sự kiện"]');
+    expect(card?.textContent).toContain('Ly tre');
+    expect(card?.querySelector('[role=status]')?.textContent).toBe('Quà tạm hết hàng.');
+    expect(c.textContent).not.toContain('Đặt đơn nhận quà');
   });
 
   it('khách không có quà: giỏ như cũ', async () => {

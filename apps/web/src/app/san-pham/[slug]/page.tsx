@@ -48,7 +48,7 @@ import { SITE_URL } from '@/lib/site';
 import { ProductReviews, ProductReviewsFallback } from './product-reviews-lazy';
 import { RecordRecentlyViewed } from './record-recently-viewed';
 import { ProductViewTracker } from './product-view-tracker';
-import { PdpChatButton, PdpContentKitRow, PdpCoupons, PdpFlashBar, PdpFreeship, PdpGroupBuyRow, PdpLowStock, PdpPointsEarn, PdpQuantityTiers, PdpShippingRow, PdpSold } from './pdp-extras';
+import { PdpChatButton, PdpContentKitRow, PdpCoupons, PdpFlashBar, PdpFreeship, PdpGroupBuyRow, PdpLowStock, PdpPartnerNote, PdpPointsEarn, PdpQuantityTiers, PdpShippingRow, PdpSold } from './pdp-extras';
 import { PdpBuyModeStrip } from './pdp-buy-mode-strip';
 import { PdpHighlightsBlock } from './pdp-highlights-block';
 import { PdpAddOns, PdpAddOnScope } from './pdp-addons';
@@ -399,9 +399,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
                       </p>
                     )}
                     {partnerNote && (
-                      <p data-testid="pdp-partner-note" className="text-xs text-[color:var(--color-text-secondary)]">
-                        {partnerNote}
-                      </p>
+                      <PdpPartnerNote note={partnerNote} openNote={pdpPartnerNote(product, true) ?? partnerNote} subscribeProgram={product.subscribeProgram} initialConfig={publicConfig} />
                     )}
                   </div>
                 )}

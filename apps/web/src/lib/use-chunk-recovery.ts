@@ -21,6 +21,11 @@ type Phase = 'pending' | 'reloading' | 'offline' | 'stuck';
  */
 async function reachable(): Promise<boolean> {
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
+  return serverAnswers();
+}
+
+/** Hỏi thẳng máy chủ, không tin `navigator.onLine` (vài WebView báo mất mạng dù đang có). */
+export async function serverAnswers(): Promise<boolean> {
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), REACHABILITY_TIMEOUT_MS);
   try {

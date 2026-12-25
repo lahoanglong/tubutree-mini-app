@@ -212,6 +212,26 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Dòng nhắc ẩn, Quà khách mới hiện lại như trước. Giỏ trong trình duyệt của khách giữ nguyên.',
   },
   {
+    key: 'web.guest_reorder_enabled',
+    group: 'checkout',
+    label: 'Đặt lại đơn cũ cho khách chưa đăng nhập, điền sẵn địa chỉ',
+    description:
+      'Trang theo dõi đơn đặt không đăng nhập (/don), đơn đã giao hay đã huỷ: nút "Mua lại đơn này" đổi tên thành "Đặt lại đơn này", giỏ ghi món nào đổi giá so với lần trước, và biểu mẫu đặt hàng điền sẵn tên, số điện thoại, địa chỉ khi khách mở trên đúng trình duyệt đã đặt đơn. Người nhận đường dẫn từ khách không thấy các thông tin này. Cần bật cùng "Giỏ hàng cho khách chưa đăng nhập trên web". Mini App không đổi.',
+    fallback: false,
+    onWarning: 'Ai dùng chung trình duyệt với khách và mở được trang đơn sẽ thấy địa chỉ của đơn đó ở biểu mẫu đặt hàng sau khi bấm "Đặt lại đơn này".',
+    offWarning: 'Nút trở lại tên "Mua lại đơn này": vẫn thêm món vào giỏ nhưng không báo đổi giá và không điền sẵn địa chỉ.',
+  },
+  {
+    key: 'cart.share_enabled',
+    group: 'checkout',
+    label: 'Gửi giỏ hàng cho người quen',
+    description:
+      'Giỏ hàng (web và Mini App) có nút "Gửi giỏ này" tạo link tubutree.com/gio/… để gửi qua Zalo. Người nhận thấy các món, giá hôm nay, món hết ghi rõ, bấm một lần là vào giỏ của mình. Link không mang tên, số điện thoại, địa chỉ hay mã giảm giá của người gửi, tự xoá sau 14 ngày. Mỗi máy tạo tối đa 20 link một ngày. Đơn từ link ghi nguồn "Chia sẻ giỏ".',
+    fallback: false,
+    onWarning: 'Khách đang có món trong giỏ sẽ thấy nút "Gửi giỏ này" ở đầu trang Giỏ hàng. Web nhận thay đổi trong vài phút.',
+    offWarning: 'Nút ẩn đi và mọi link giỏ hàng đã gửi không mở được nữa cho tới khi bật lại. Món đã vào giỏ người nhận giữ nguyên.',
+  },
+  {
     key: 'web.guest_checkout_enabled',
     group: 'checkout',
     label: 'Cho khách chưa đăng nhập đặt hàng bằng số điện thoại trên web',
@@ -219,6 +239,15 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     fallback: false,
     onWarning: 'Khách chưa đăng nhập trên web đặt được đơn ngay mà không cần tài khoản; nút Mua ngay đưa thẳng tới thanh toán. Đơn không tích Điểm Xanh và không dùng mã giảm giá.',
     offWarning: 'Khách chưa đăng nhập bấm đặt hàng bị mời đăng nhập như trước, nút Mua ngay dừng ở giỏ. Trang theo dõi và tra cứu đơn đặt không đăng nhập (/don) ngừng mở được với khách; đơn đã đặt vẫn nằm trong hệ thống, nhân viên xem như thường.',
+  },
+  {
+    key: 'checkout.bank_transfer_paused',
+    group: 'checkout',
+    label: 'Tạm dừng nhận chuyển khoản',
+    description: 'Bật khi tài khoản nhận tiền chưa được xác nhận hoặc đang đổi. Khách không chọn được chuyển khoản trên Mini App và web: thanh toán, đơn CTV đặt hộ, gói định kỳ, đơn đại lý trả trước. Phí lấy rác tại nhà có công tắc riêng.',
+    fallback: false,
+    onWarning: 'Khách chỉ còn trả khi nhận hàng (COD) hoặc Ví Tubu. Đơn trên 5.000.000đ chỉ trả được bằng Ví. Khách chưa đăng nhập có đơn vượt trần COD phải đăng nhập mới đặt được. Đơn chuyển khoản đang chờ sẽ không hiện mã QR nữa và tự huỷ khi quá hạn: gọi cho các khách đó trước.',
+    offWarning: 'Khách chọn được chuyển khoản trở lại, tiền vào tài khoản đang ghi ở nhóm cấu hình payment. Chỉ tắt sau khi đã kiểm đúng số tài khoản.',
   },
   {
     key: 'checkout.partner_transfer_enabled',
@@ -289,10 +318,19 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Trang /dang-nhap quay về thứ tự cũ: Email là nút chính, Zalo và Google bên dưới. Web nhận thay đổi trong tối đa 1 giờ.',
   },
   {
+    key: 'ops.page_freeze_alert_enabled',
+    group: 'ops',
+    label: 'Cảnh báo trang web đứng trên máy khách',
+    description: 'Mỗi 5 phút hệ thống đếm số lượt xem bị đứng quá 2 giây của từng trang web trong 24 giờ. Trang nào có từ 3 lượt thì nhóm vận hành nhận cảnh báo qua các kênh của trang Sức khoẻ hệ thống. Không tính trang quản trị, trang đối tác, máy quét và bài kiểm tra sau deploy. Cần bật "Đo tốc độ trên máy khách". Không gửi khách.',
+    fallback: false,
+    onWarning: 'Nhóm vận hành bắt đầu nhận cảnh báo khi một trang có từ 3 lượt đứng trong 24 giờ. Xem số lượt hiện có ở thẻ Tốc độ trên máy khách trước khi bật.',
+    offWarning: 'Ngừng cảnh báo. Số lượt đứng vẫn xem được ở thẻ Tốc độ trên máy khách.',
+  },
+  {
     key: 'perf.rum_enabled',
     group: 'ops',
     label: 'Đo tốc độ trên máy khách',
-    description: 'Mini App và web gửi số đo tốc độ của từng lượt xem trang (thời gian hiện nội dung chính, độ nhảy bố cục, độ trễ khi bấm; Mini App thêm thời gian tới màn đầu bấm được), mỗi lượt một gói, theo tỉ lệ ở "perf.rum_sample_pct". Chỉ ghi mẫu trang và cỡ màn hình, không ghi đường dẫn thật hay mã khách. Kết quả ở thẻ Tốc độ trên máy khách (tab Vận hành).',
+    description: 'Mini App và web gửi số đo tốc độ của từng lượt xem trang (thời gian hiện nội dung chính, độ nhảy bố cục, độ trễ khi bấm; web thêm lần đứng hình dài nhất; Mini App thêm thời gian tới màn đầu bấm được), mỗi lượt một gói, theo tỉ lệ ở "perf.rum_sample_pct". Chỉ ghi mẫu trang, cỡ màn hình và (trên web) khách đã đăng nhập hay chưa, không ghi đường dẫn thật hay mã khách. Kết quả ở thẻ Tốc độ trên máy khách (tab Vận hành).',
     fallback: false,
     onWarning: 'Máy khách bắt đầu gửi số đo. Web nhận cờ mới chậm tối đa khoảng 1 giờ (bộ nhớ đệm cấu hình của trang); Mini App nhận ở lần mở Trang chủ kế tiếp.',
     offWarning: 'Máy khách ngừng gửi và máy chủ bỏ mọi số đo đến sau đó. Số đo đã ghi được giữ 90 ngày rồi tự xoá.',
@@ -600,7 +638,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     label: 'Khách chưa đăng nhập để lại số ở món hết hàng',
     description: 'Trên web, khách chưa đăng nhập bấm "Báo tôi khi có hàng" thì để lại số điện thoại thay vì phải đăng nhập, và thấy tối đa 3 món tương tự còn hàng. Chỉ có tác dụng khi nút "Báo tôi khi có hàng" đang bật. Xem số người chờ ở Kế hoạch nhập hàng.',
     fallback: false,
-    onWarning: 'Hệ thống CHƯA gửi tin nào tới số khách để lại. Chỉ bật khi đã chốt kênh gửi, vì khách được hứa một tin khi có hàng.',
+    onWarning: 'Hệ thống KHÔNG tự gửi tin tới số khách để lại. Khi hàng về, kho phải gọi hoặc nhắn tay theo khối "Hàng đã về, gọi báo khách" ở Kế hoạch nhập hàng, vì khách được hứa một tin khi có hàng.',
     offWarning: 'Khách chưa đăng nhập lại phải đăng nhập mới chờ được hàng. Số đã lưu không chuyển sang tài khoản nữa và tự xoá khi đủ 90 ngày.',
   },
   {
@@ -789,7 +827,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     group: 'ops',
     label: 'Danh sách sản phẩm cho quảng cáo mua sắm',
     description:
-      'Mở trang tubutree.com/feed/san-pham.xml theo khuôn Google Merchant (Meta đọc được): tên, giá, giá giảm, còn hàng, ảnh, thương hiệu. Chỉ hàng Tubu; không có khu Thực phẩm, khu Hoa, bia rượu, món thiếu ảnh hay giá.',
+      'Mở trang tubutree.com/feed/san-pham.xml theo khuôn Google Merchant (Meta đọc được): tên, giá, giá giảm, còn hàng, ảnh, thương hiệu. Chỉ hàng Tubu; không có khu Thực phẩm, khu Hoa, bia rượu, món có chữ "lên men" trong tên, món thiếu ảnh hay giá.',
     fallback: false,
     onWarning: 'Ai có đường dẫn cũng xem được danh sách này. Google và Meta chỉ đọc sau khi bạn tự nộp đường dẫn vào tài khoản quảng cáo. Giá và tồn chậm tối đa khoảng 20 phút. Giá Giờ vàng được ghi trước tối đa 48 giờ kèm giờ bắt đầu và kết thúc; mỗi phân loại chỉ khai được một đợt gần nhất. Tạo, sửa, tắt đợt, hết suất giữa đợt, hay đợt thứ hai trước khi Google đọc lại: Google còn giữ giá cũ tới lượt đọc sau và có thể từ chối món vì lệch giá.',
     offWarning: 'Trang trả 404 trong tối đa 15 phút. Nếu đã nộp cho Google hay Meta, quảng cáo mua sắm có thể ngừng.',

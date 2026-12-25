@@ -80,6 +80,18 @@ afterEach(() => {
 });
 
 describe('SubscribeSheet (ngày bắt đầu, cách trả, địa chỉ)', () => {
+  it('cờ tạm dừng chuyển khoản bật: chỉ còn COD và Ví', async () => {
+    extraCfg.current = { bankTransferPaused: true };
+    try {
+      mount();
+      await flush();
+      expect(radio(/COD/)).toBeDefined();
+      expect(radio(/Chuyển khoản/)).toBeUndefined();
+    } finally {
+      extraCfg.current = {};
+    }
+  });
+
   it('tiêu đề có mức giảm lấy từ config, các nút có tên', async () => {
     mount();
     await flush();

@@ -484,6 +484,11 @@ export const SHOP_COPY_MAX: Record<string, number | null> = {
   'cart.dropSoldOutCta': 30,
   // Liệt kê tên món hết hàng: dài theo tên.
   'cart.dropSoldOutNote': null,
+  'cart.share': 16,
+  'cart.shareTitle': 24,
+  'cart.shareReady': 40,
+  'cart.shareCopied': 40,
+  'cart.shareCopyFailed': 40,
   'reorder.qtyReduced': 48,
   'reorder.qtyCapped': 48,
   'reorder.priceUp': 44,

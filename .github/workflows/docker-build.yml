@@ -2,30 +2,18 @@ name: Docker build
 
 # Dựng đúng các image mà VPS sẽ dựng (apps/api/Dockerfile, apps/web/Dockerfile, apps/zalo-bridge/Dockerfile) để lỗi chỉ lộ khi build thật bắt được
 # ở PR, không phải ngày deploy (vd `express` thiếu dependency: pnpm build xanh nhưng container crash-loop). KHÔNG đẩy image đi
-# đâu: không login registry, không push. Chạy tay được qua workflow_dispatch.
+# đâu: không login registry, không push. ci.yml gọi và chọn image; chạy tay thì dựng cả ba.
 on:
   workflow_dispatch: {}
-  pull_request:
-    branches: [main]
-    paths:
-      - 'apps/api/**'
-      - 'apps/web/**'
-      - 'apps/zalo-bridge/**'
-      - 'packages/**'
-      - 'pnpm-lock.yaml'
-      - 'pnpm-workspace.yaml'
-      - 'package.json'
-      - 'turbo.json'
-      - 'tsconfig.base.json'
-      - '.dockerignore'
-      - '.github/workflows/docker-build.yml'
+  workflow_call:
+    inputs:
+      apps:
+        description: Mảng JSON các image cần dựng
+        type: string
+        required: true
 
 permissions:
   contents: read
-
-concurrency:
-  group: docker-build-${{ github.ref }}
-  cancel-in-progress: true
 
 jobs:
   build:
@@ -33,8 +21,10 @@ jobs:
     timeout-minutes: 30
     strategy:
       fail-fast: false
+      # ci.yml chỉ chừa hai máy cho việc này, xem chú thích ở job race của ci.yml.
+      max-parallel: 2
       matrix:
-        app: [api, web, zalo-bridge]
+        app: ${{ fromJSON(inputs.apps || '["api","web","zalo-bridge"]') }}
     steps:
       - uses: actions/checkout@v4
 

@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useContext, useEffect, useState } from 'react';
+import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { AuthContext } from './auth-context-ref';
 import { useQueryClient } from '@tanstack/react-query';
 import { dropForeignHomeHints } from '@tubutree/app-core/home-layout';
@@ -24,7 +24,9 @@ import { clearAdminSearches, scopeAdminSearchesToUser } from './admin-url-filter
 import { forgetRecentSearchesOfSignedOutUser, scopeRecentSearchesToUser } from './recent-searches';
 import { browserStorage } from './recently-viewed';
 import { readGuestCart } from './guest-cart/store';
-import { rememberReturnTo } from './return-to';
+import { peekReturnTo, rememberReturnTo } from './return-to';
+import { saveZaloAttempt, settleZaloAttempts, takeZaloAttempt } from './zalo-oauth-attempt';
+import { trackZaloLogin } from './zalo-login-track';
 import { clearZaloLinkIntent, markZaloLinkIntent, ZALO_LINK_SIGNED_OUT } from './zalo-link-intent';
 import type { PhoneLinkOutcome, PhoneLinkVerifyBody } from '@tubutree/app-core/api/phone-otp';
 
@@ -101,12 +103,12 @@ export interface AuthState {
 
 
 const ZALO_APP_ID = process.env.NEXT_PUBLIC_ZALO_APP_ID ?? '';
-const PKCE_KEY = 'tubu_pkce_verifier';
-// CSRF/replay guard cho luồng OAuth: state ngẫu nhiên theo phiên, đối chiếu lại ở callback
+/** Trong khoảng này một cú chạm thứ hai không mở thêm trang Zalo; dài hơn thì khách được bấm lại (trang Zalo không mở nổi). */
+const ZALO_REOPEN_MS = 4_000;
+// CSRF/replay guard cho luồng OAuth: state ngẫu nhiên theo lượt, đối chiếu lại ở callback
 // (trước đây hard-code "state=tubu" và callback không đọc lại — không chặn được login CSRF:
 // kẻ tấn công dùng code Zalo của chính họ dụ nạn nhân mở link callback để bị đăng nhập
 // nhầm vào tài khoản kẻ tấn công).
-const STATE_KEY = 'tubu_oauth_state';
 
 function randomString(len: number): string {
   const arr = new Uint8Array(len);
@@ -205,16 +207,32 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, [initialized, status, user, restore]);
 
-  const goToZaloOAuth = useCallback(async () => {
+  const zaloOpenedAt = useRef(0);
+  const goToZaloOAuth = useCallback(async (link: string | null) => {
     if (!ZALO_APP_ID) {
       console.error('Thiếu NEXT_PUBLIC_ZALO_APP_ID: chưa thể đăng nhập bằng Zalo.');
       throw new Error('Đăng nhập Zalo đang tạm ngưng. Bạn chọn cách đăng nhập khác nhé.');
     }
+    if (Date.now() - zaloOpenedAt.current < ZALO_REOPEN_MS) return;
+    zaloOpenedAt.current = Date.now();
+    const release = () => {
+      zaloOpenedAt.current = 0;
+    };
     const verifier = randomString(48);
-    sessionStorage.setItem(PKCE_KEY, verifier);
     const state = randomString(16);
-    sessionStorage.setItem(STATE_KEY, state);
-    const challenge = await sha256Base64Url(verifier);
+    let challenge: string;
+    try {
+      challenge = await sha256Base64Url(verifier);
+      if (!saveZaloAttempt({ state, verifier, to: peekReturnTo(), link })) {
+        throw new Error('Trình duyệt đang chặn lưu dữ liệu nên chưa đăng nhập bằng Zalo được. Bạn chọn cách đăng nhập khác nhé.');
+      }
+    } catch (e) {
+      release();
+      throw e;
+    }
+    // Đã rời trang: khách bấm lùi về (trang dựng lại từ bộ nhớ đệm) thì bấm được ngay, không vướng khoảng chặn chạm đúp.
+    window.addEventListener('pagehide', release, { once: true });
+    trackZaloLogin('start', { link: link !== null, to: peekReturnTo() });
     const redirectUri = `${window.location.origin}/dang-nhap/callback`;
     const url =
       `https://oauth.zaloapp.com/v4/permission?app_id=${encodeURIComponent(ZALO_APP_ID)}` +
@@ -225,7 +243,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const startZaloLogin = useCallback(async () => {
     clearZaloLinkIntent();
-    await goToZaloOAuth();
+    await goToZaloOAuth(null);
   }, [goToZaloOAuth]);
 
   const startZaloLink = useCallback(
@@ -233,7 +251,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (!user) throw new Error(ZALO_LINK_SIGNED_OUT);
       rememberReturnTo(returnTo);
       markZaloLinkIntent(user.id);
-      await goToZaloOAuth();
+      await goToZaloOAuth(user.id);
     },
     [goToZaloOAuth, user],
   );
@@ -250,6 +268,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       });
       setAccessToken(res.accessToken);
       setSessionMarker();
+      settleZaloAttempts();
       // Trước khi báo đã đăng nhập: trang giỏ mở ra sau đó tải giỏ tài khoản đã có đủ món khách chọn lúc chưa đăng nhập.
       // Tải mã gộp chỉ khi giỏ khách có món (giữ gói đầu của mọi trang nhỏ); gộp hỏng không được chặn đăng nhập.
       if (readGuestCart().length > 0) {
@@ -270,35 +289,28 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [qc]);
 
   const handleCallback = useCallback(async (code: string, state: string | null) => {
-    const expectedState = sessionStorage.getItem(STATE_KEY);
-    sessionStorage.removeItem(STATE_KEY);
-    if (!expectedState || state !== expectedState) {
-      setStatus('idle');
+    const attempt = takeZaloAttempt(state);
+    if (!attempt || attempt.link !== null) {
+      // Chỉ gỡ 'loading' (nếu không các trang khác chờ mãi); phiên đang có vẫn giữ nguyên.
+      setStatus((s) => (s === 'loading' ? 'idle' : s));
       throw new Error('Phiên đăng nhập không hợp lệ hoặc đã hết hạn. Đăng nhập lại để tiếp tục.');
     }
-    try {
-      const codeVerifier = sessionStorage.getItem(PKCE_KEY) ?? undefined;
-      await exchangeForSession('/auth/zalo-oauth', { code, codeVerifier });
-    } finally {
-      sessionStorage.removeItem(PKCE_KEY);
-    }
+    await exchangeForSession('/auth/zalo-oauth', { code, codeVerifier: attempt.verifier });
   }, [exchangeForSession]);
 
   // Giữ nguyên phiên đang có (không qua 'loading'): khách vẫn là chính tài khoản Email đó, chỉ nhận cặp token mới mang Zalo ID.
   const completeZaloLink = useCallback(async (code: string, state: string | null): Promise<ZaloLinkOutcome> => {
-    const expectedState = sessionStorage.getItem(STATE_KEY);
-    sessionStorage.removeItem(STATE_KEY);
-    const codeVerifier = sessionStorage.getItem(PKCE_KEY) ?? undefined;
-    sessionStorage.removeItem(PKCE_KEY);
-    if (!expectedState || state !== expectedState) {
+    const attempt = takeZaloAttempt(state);
+    if (!attempt || attempt.link === null) {
       throw new Error('Phiên xác minh không hợp lệ hoặc đã hết hạn. Bạn bấm "Xác minh bằng Zalo" lại nhé.');
     }
     const res = await apiFetch<LoginResponse & { zaloLink: ZaloLinkOutcome }>('/auth/link-zalo', {
       method: 'POST',
-      body: { code, codeVerifier },
+      body: { code, codeVerifier: attempt.verifier },
     });
     setAccessToken(res.accessToken);
     setSessionMarker();
+    settleZaloAttempts();
     scopeAdminSearchesToUser(res.user.id);
     setUser(res.user);
     // Hồ sơ, voucher chào mừng, Điểm Xanh, nhiệm vụ tuần đều đổi theo tài khoản vừa thành user thật.

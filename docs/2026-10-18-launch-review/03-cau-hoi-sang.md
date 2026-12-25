@@ -26,7 +26,7 @@ Chỗ nào khác đề xuất ban đầu thì có ghi "(đổi)".
 | A9 | Agent soạn nháp 4 trang pháp lý, chủ dự án duyệt. Pháp nhân: CÔNG TY TNHH TUBU TREE, MST 0319585995, Số 33, đường 1B, phường Long Bình, Thành phố Hồ Chí Minh, Việt Nam. Email tubutree@gmail.com |
 | A10 | Bỏ chữ "100%" |
 | A11 | Backup lưu trên Google Drive |
-| A12 | Thẻ hộp hàng sàn: giảm 30.000đ, đơn từ 199.000đ, hạn 60 ngày, chỉ khách mới, mỗi thẻ một mã |
+| A12 | Thẻ in tặng mã (không bỏ vào gói hàng sàn): giảm 30.000đ, đơn từ 199.000đ, hạn 60 ngày, chỉ khách mới, mỗi thẻ một mã |
 
 ### Nhóm B
 
@@ -89,7 +89,7 @@ Chỗ nào khác đề xuất ban đầu thì có ghi "(đổi)".
 | A9 | Nội dung 4 trang pháp lý (điều khoản, bảo mật, đổi trả, vận chuyển) + pháp nhân (tên, MST, địa chỉ) + số ngày hoàn tiền/giao hàng. Đã đăng ký website với Bộ Công Thương chưa? | Agent đã dựng khung trang có biển "BẢN NHÁP". Chủ dự án dán nội dung đã duyệt vào Admin → Cấu hình → `legal.*` trước ngày mở bán | Thiếu là rủi ro pháp lý. Trang đăng nhập đang trỏ tới các trang này |
 | A10 | Câu "100% Thuần Chay", "100% Nguyên bản Việt Nam" ở trang đầu web; "100% Chính hãng", "Xuất kho tận gốc" ở gian hàng | Bỏ chữ "100%" nếu chưa chắc đúng cho mọi sản phẩm | Lời tuyệt đối dễ bị khiếu nại quảng cáo |
 | A11 | Backup lưu ở đâu? Chấp nhận mất tối đa bao nhiêu giờ dữ liệu ví/điểm? | Cloudflare R2 hoặc Google Drive. Backup 6 giờ/lần + trước mỗi deploy | Script đã có. Cần chỗ lưu và người cài cron |
-| A12 | Thẻ trong hộp hàng sàn: giá trị mã, đơn tối thiểu, hạn dùng, số thẻ mỗi đợt | Mã giảm tiền nhỏ hơn biên lợi nhuận đơn đầu, có đơn tối thiểu, hạn 60–90 ngày. Mỗi thẻ một mã riêng. Chỉ khách mới | Tính năng đã xong: Admin → Voucher → "Thẻ hộp hàng sàn". Cách làm từng bước ở `impl/claim.md` mục 4. Trước khi in phải điền `app.miniapp_base_url` |
+| A12 | Thẻ in tặng mã (đơn web, quầy, hội chợ; không bỏ vào gói hàng sàn): giá trị mã, đơn tối thiểu, hạn dùng, số thẻ mỗi đợt | Mã giảm tiền nhỏ hơn biên lợi nhuận đơn đầu, có đơn tối thiểu, hạn 60–90 ngày. Mỗi thẻ một mã riêng. Chỉ khách mới | Tính năng đã xong: Admin → Voucher → "Thẻ in tặng mã". Cách làm từng bước ở `impl/claim.md` mục 4. Trước khi in phải điền `app.miniapp_base_url` |
 
 ## Nhóm B — chốt trong tuần ra mắt
 
@@ -181,11 +181,11 @@ Chỗ nào khác đề xuất ban đầu thì có ghi "(đổi)".
 - VPS có bao nhiêu vCPU? Máy nhiều lõi nên đặt `API_CPUS=2`.
 - Có nhóm Zalo/fanpage/TikTok để dẫn khách vào cộng đồng không?
 - AI tư vấn đã có khoá nhà cung cấp chưa? Có thì bật sau khi thử 20 câu hỏi thật.
-- Kho gomdon "Fuwa3e Tubu HCM", Golf Park 1 đường số 2, P. Long Bình, TP Thủ Đức: địa chỉ giữ nguyên; SĐT kho đã chốt là 0899149229 (không còn 0965573541).
+- Kho gomdon "Fuwa3e Tubu HCM", Golf Park 1 đường số 2, P. Long Bình, TP Thủ Đức: địa chỉ giữ nguyên; SĐT kho đã chốt là 0899149229 (không còn 096*****41).
 
 ## Việc chủ dự án phải tự làm (agent không làm thay được)
 
-1. DNS Cloudflare `api.`/`app.tubutree.com` → `14.225.207.177` (DNS-only), rồi chạy certbot.
+1. DNS Cloudflare `api.`/`app.tubutree.com` → `IP_VPS_TUBU` (DNS-only), rồi chạy certbot.
 2. Backup ngoài VPS đã chốt lưu trên Google Drive: tạo remote `gdrive` (scope `drive.file`, xác thực bằng `rclone authorize` trên laptop), cài cron 6 giờ/lần với `RCLONE_REMOTE=gdrive:tubutree-backups`, diễn tập khôi phục một lần. Từng bước: `docs/launch/deploy-rollback-runbook.md` mục 1.6.2 và `tools/backup/README.md`.
 3. Uptime monitor cho `api/health` và `app`.
 4. Mở Cloudinary, đặt `VITE_CLOUDINARY_*`. Chưa có thì khách không đổi được ảnh đại diện; màn hình đã ghi rõ lý do.
@@ -198,10 +198,10 @@ Chỗ nào khác đề xuất ban đầu thì có ghi "(đổi)".
 8. Quét QR UAT trên Zalo thật. Kiểm riêng xem tham số `?src=`/`?claim=` trên link `zalo.me/s/...` có tới được app không, trước khi in thẻ hàng loạt.
 9. Nội dung: FAQ, Academy (3 bài cho CTV), 10 bài cộng đồng khởi tạo, thêm câu hỏi quiz.
 10. Sửa `hello.tubutree.com`: đưa mini-app lên đầu, kèm `?src=linkbio`.
-11. Kiểm điều khoản Shopee/Lazada/TikTok Shop về thẻ trong hộp hàng trước khi in.
+11. Đã kiểm 25/12/2026: Không bỏ thẻ QR vào gói hàng Shopee, TikTok Shop, Lazada: Shopee và TikTok Shop cấm thẻ dẫn khách ra ngoài sàn, gian hàng có thể bị phạt điểm hoặc khoá; Lazada chưa có văn bản cho phép. Thẻ chỉ dùng cho đơn web, bán tại quầy, hội chợ.
 12. Điền 2 chỗ trống trong sổ tay vận hành: người phụ trách kỹ thuật, người phụ trách Pancake.
 13. Đơn thử đầu tiên qua Pancake: sửa tay một món trên Pancake, xem "Cần xử lý Pancake" có báo lệch đúng không; mở thêm một đơn không sửa, xem có bị báo nhầm không. Repo chưa có payload webhook Pancake thật nên chưa biết chắc field tổng tiền. Báo nhầm hàng loạt thì tắt `pancake.total_mismatch_check` trong Cấu hình và gửi payload cho kỹ thuật.
 14. Đồng bộ toàn bộ sản phẩm từ Pancake: đặt khoá Pancake, chạy lần quét đầu, rồi nhờ kỹ thuật gán danh mục cho hàng mới (đồng bộ không gán danh mục). Từng bước và rủi ro: runbook mục 1.6.1.
-15. Tạo đợt thẻ hộp hàng sàn đầu tiên với cấu hình đã chốt (30.000đ, đơn từ 199.000đ, hạn 60 ngày, chỉ khách mới, mỗi thẻ một mã): runbook mục 1.6.3.
+15. Tạo đợt thẻ in tặng mã đầu tiên với cấu hình đã chốt (30.000đ, đơn từ 199.000đ, hạn 60 ngày, chỉ khách mới, mỗi thẻ một mã): runbook mục 1.6.3.
 16. Gian hàng `<mã>.tubutree.com`: DNS wildcard `*.tubutree.com` trên Cloudflare, chứng chỉ wildcard (certbot DNS-01 plugin Cloudflare hoặc proxy cam + origin cert), vhost Apache wildcard, kiểm `https://<mã>.tubutree.com`, rồi bật `storefront.subdomain_enabled`. Từng bước: runbook mục 1.6.4.
 17. Đăng ký website/ứng dụng với Bộ Công Thương tại https://online.gov.vn nếu chưa làm (runbook mục 1.6.5).

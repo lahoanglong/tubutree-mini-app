@@ -31,13 +31,20 @@ export interface SuggestFeedProps {
   interleave?: ReactNode;
   /** Loại khách của bố cục đang vẽ: khách cũ đã có dải Đã xem gần đây ở khối Mua lại (`recentInSuggest`). */
   kind: HomeKindState;
+  /** Trang đã có nhiều dải bán chạy phía trên: điện thoại chỉ hiện `SHORT_PHONE_CARDS` thẻ, từ md vẫn đủ. */
+  shortOnPhone?: boolean;
+  /** `exclude` chưa đủ (kệ phía trên còn đang tải): giữ khung chờ, vì vẽ rồi mới bớt món là xáo lưới dưới tay khách. */
+  waiting?: boolean;
 }
+
+/** Hai hàng hai cột, bằng sàn `minItems` của kệ `home.suggest`. */
+const SHORT_PHONE_CARDS = 4;
 
 /**
  * Lưới thẻ của `ProductGrid` có thể chen một thẻ trải hết bề ngang: vị trí `position` của các thẻ sau thẻ chen vẫn đếm tiếp từ thẻ đầu (không đếm lại từ 1),
  * nên số đo `product_card_click` của lưới không lệch.
  */
-function SuggestGrid({ items, interleave }: { items: readonly ProductCardData[]; interleave?: ReactNode }) {
+function SuggestGrid({ items, interleave, shortOnPhone }: { items: readonly ProductCardData[]; interleave?: ReactNode; shortOnPhone: boolean }) {
   const sizes = gridImageSizes(GRID_PRODUCTS);
   const chenAt = interleave && items.length >= HOME_INTERLEAVE_AFTER ? HOME_INTERLEAVE_AFTER - 1 : -1;
   // Từ md lưới 3–6 cột nên 8 thẻ trước thẻ chen để lại ô trống ở hàng cuối; xếp dày để thẻ sau thẻ chen lấp vào.
@@ -45,7 +52,7 @@ function SuggestGrid({ items, interleave }: { items: readonly ProductCardData[];
     <ul role="list" data-testid="catalog-grid" className={`${GRID_PRODUCTS} md:grid-flow-row-dense`} style={{ listStyle: 'none', margin: 0, padding: 0 }}>
       {items.flatMap((p, i) => {
         const card = (
-          <li key={`${p.id}:${i}`} style={{ minWidth: 0, display: 'flex', flexDirection: 'column' }}>
+          <li key={`${p.id}:${i}`} className={shortOnPhone && i >= SHORT_PHONE_CARDS ? 'hidden min-w-0 flex-col md:flex' : 'flex min-w-0 flex-col'}>
             <div style={{ flex: '1 1 auto', minWidth: 0 }}>
               <ProductCard product={p} variant="grid" imageSizes={sizes} shelf="suggest" position={i + 1} />
             </div>
@@ -63,7 +70,7 @@ function SuggestGrid({ items, interleave }: { items: readonly ProductCardData[];
  * cuối lưới nút "Khám phá tất cả (N sản phẩm)" vào trang sản phẩm, N là tổng thật API trả. Thứ tự xoay theo ngày Việt Nam (`seed`): quay lại, mở lại trong ngày
  * không xáo lưới. Khách đã đăng nhập thấy gợi ý cá nhân lên đầu.
  */
-export function SuggestFeed({ initial, seed: serverSeed, exclude, interleave, kind }: SuggestFeedProps) {
+export function SuggestFeed({ initial, seed: serverSeed, exclude, interleave, kind, shortOnPhone = false, waiting = false }: SuggestFeedProps) {
   const router = useRouter();
   const authed = useAuthPhase() === 'authenticated';
   // Chốt một lần mỗi lần mở: qua nửa đêm giữa chừng không đổi thứ tự dưới chân khách.
@@ -101,7 +108,7 @@ export function SuggestFeed({ initial, seed: serverSeed, exclude, interleave, ki
   // Món của kệ trên có thể chiếm gần hết trang đầu: thiếu trần mà còn trang sau thì tải tiếp ngầm, đủ trần thì thôi.
   const { items, fill } = suggestHomeSlice(fresh, !!hasNextPage && !pages.isError);
   // Chờ cả gợi ý theo món xem (kể cả khi trang 1 có sẵn từ server): vẽ lưới thường rồi đổi thứ tự khi gợi ý về là xáo dưới tay khách.
-  const loadingFirst = pages.isLoading || (authed && forYou.isPending && !pages.data) || (wantPicks && picks.isPending);
+  const loadingFirst = waiting || pages.isLoading || (authed && forYou.isPending && !pages.data) || (wantPicks && picks.isPending);
   useEffect(() => {
     if (fill && !isFetchingNextPage) void fetchNextPage();
   }, [fill, isFetchingNextPage, fetchNextPage]);
@@ -133,11 +140,11 @@ export function SuggestFeed({ initial, seed: serverSeed, exclude, interleave, ki
     <section aria-label={homeCopy.suggest.title} data-testid="home-suggest">
       <SectionHeader title={homeCopy.suggest.title} />
       {loadingFirst || draining ? (
-        <ProductGrid items={[]} variant="grid" loading skeletonCount={6} />
+        <ProductGrid items={[]} variant="grid" loading skeletonCount={shortOnPhone ? SHORT_PHONE_CARDS : 6} />
       ) : (
         <>
           {/* Khối cuối trang chủ, nằm dưới màn đầu: tải lười, không đặt ảnh ưu tiên. */}
-          <SuggestGrid items={items} interleave={interleave} />
+          <SuggestGrid items={items} interleave={interleave} shortOnPhone={shortOnPhone} />
           <div data-testid="home-suggest-all" className="flex justify-center" style={{ padding: 'var(--space-stack-md) 0' }}>
             <Button variant="secondary" onPress={toBrowse} className="w-full md:w-auto">
               {homeCopy.suggest.shopAll(total)}

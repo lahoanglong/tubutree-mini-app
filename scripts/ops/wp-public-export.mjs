@@ -29,7 +29,7 @@ const HELP = `Dùng: node scripts/ops/wp-public-export.mjs --out DIR [tuỳ ch�
   --out DIR            thư mục ghi sitemap, REST JSON, manifest (bắt buộc)
   --uploads-dir DIR    tải ảnh /wp-content/uploads về đây (bỏ qua = chỉ xuất JSON và danh sách URL)
   --origin URL         gốc WordPress (mặc định https://tubutree.com)
-  --resolve-ip IP      kết nối thẳng tới IP origin nhưng giữ Host/SNI (cần khi DNS đã trỏ về VPS), vd 42.1.122.84
+  --resolve-ip IP      kết nối thẳng tới IP origin nhưng giữ Host/SNI (cần khi DNS đã trỏ về VPS), vd IP_WP_CU
   --concurrency N      số tải song song (3)
   --delay-ms N         nghỉ giữa hai request của mỗi luồng (120)
   --limit N            chỉ tải N ảnh đầu (thử)

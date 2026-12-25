@@ -1,6 +1,6 @@
-# Gói claim: thẻ QR hộp hàng sàn, mã chỉ khách mới, freeship đơn đầu (D2-03, D2-08)
+# Gói claim: thẻ QR tặng mã, mã chỉ khách mới, freeship đơn đầu (D2-03, D2-08)
 
-Nhánh `lr/claim`. Chủ dự án in thẻ QR bỏ vào hộp hàng giao từ sàn. Khách quét thẻ, Mini App mở và mã vào ví của khách. Mã đó chỉ khách mới dùng được, để khách đặt đơn đầu trực tiếp với Tubu Tree. Mọi mức tiền để chủ dự án quyết. Mặc định không có mã nào được phát và freeship đơn đầu tắt, nên khi chưa có ai bật thì hành vi giữ y như trước.
+Nhánh `lr/claim`. Chủ dự án in thẻ QR cho đơn web, bán tại quầy, hội chợ. Khách quét thẻ, Mini App mở và mã vào ví của khách. Mã đó chỉ khách mới dùng được, để khách đặt đơn đầu trực tiếp với Tubu Tree. Mọi mức tiền để chủ dự án quyết. Mặc định không có mã nào được phát và freeship đơn đầu tắt, nên khi chưa có ai bật thì hành vi giữ y như trước.
 
 ## 1. Đã làm gì
 
@@ -81,13 +81,15 @@ Chỉ chạy trên DB `tubutree_it` ở cổng 5566. Không chạm DB dev hay PR
 - **Tài khoản Zalo phụ** (review lượt 2, MINOR, chấp nhận khi ra mắt): "khách mới" chỉ đếm đơn theo `userId`. Một người có N SIM, mỗi SIM một tài khoản Zalo thật, được N lần freeship đơn đầu và N lần mã chỉ-khách-mới. Thẻ riêng vẫn chỉ một suất mỗi thẻ. Mã chung thì mỗi tài khoản một suất, đến khi hết Tổng lượt nhận. Mỗi vòng tốn một SIM có Zalo và một đơn giao thật, nên mỗi vòng chỉ lấy thêm được một suất ưu đãi. Chưa chặn trong bản ra mắt (câu hỏi 8). Phương án sau ra mắt: coi khách là "đã có đơn" nếu SĐT nhận hàng của đơn đang đặt đã có trong một đơn không huỷ của tài khoản khác. Việc kiểm này phải chốt trong tx của checkout dưới khoá theo SĐT, vì lúc nhận mã chưa biết SĐT nhận hàng.
 - **Seed**: không thêm vào `seed.ts` (file của phiên khác). Migration đã tạo 3 dòng cấu hình nên tab Cấu hình thấy chúng.
 
-## 4. Cách chủ dự án tạo đợt thẻ hộp hàng
+## 4. Cách chủ dự án tạo đợt thẻ in
+
+Không bỏ thẻ QR vào gói hàng Shopee, TikTok Shop, Lazada: Shopee và TikTok Shop cấm thẻ dẫn khách ra ngoài sàn, gian hàng có thể bị phạt điểm hoặc khoá; Lazada chưa có văn bản cho phép. Thẻ chỉ dùng cho đơn web, bán tại quầy, hội chợ.
 
 1. **Cấu hình link** (làm một lần): Web admin, tab Cấu hình, nhóm `app`, khoá `app.miniapp_base_url`. Nhập link Mini App dạng `https://zalo.me/s/<appId>` rồi lưu. Chưa đặt thì khung thẻ hiện cảnh báo vàng, và link trong CSV chưa in QR được.
-2. Mở tab **Voucher**, kéo tới khung **"Thẻ hộp hàng sàn (mã ẩn)"**.
+2. Mở tab **Voucher**, bấm **"Thẻ in tặng mã"**.
 3. Chọn kiểu đợt:
-   - **"Lô mã riêng (mỗi thẻ một mã)"** (khuyên dùng): nhập *Tiền tố lô* (vd `SHOPEE11`, mỗi đợt một tiền tố riêng) và *Số thẻ* (tối đa 2.000 mỗi lô; cần nhiều hơn thì tạo thêm lô với tiền tố khác). Mỗi thẻ chỉ một khách nhận và dùng một lần. Thẻ lọt ra ngoài cũng chỉ mất một suất.
-   - **"Một mã chung cho cả đợt"**: nhập *Mã chung* (vd `SHOPEETHANG11`) và *Tổng lượt nhận* (bắt buộc, từ 1 trở lên). In cùng một mã trên mọi thẻ. Mã dễ bị chia sẻ lên nhóm, nên hệ thống không cho tạo hay sửa mã thẻ mà không có tổng lượt.
+   - **"Lô mã riêng (mỗi thẻ một mã)"** (khuyên dùng): nhập *Tiền tố lô* (vd `HOICHO12`, mỗi đợt một tiền tố riêng) và *Số thẻ* (tối đa 2.000 mỗi lô; cần nhiều hơn thì tạo thêm lô với tiền tố khác). Mỗi thẻ chỉ một khách nhận và dùng một lần. Thẻ lọt ra ngoài cũng chỉ mất một suất.
+   - **"Một mã chung cho cả đợt"**: nhập *Mã chung* (vd `HOICHOTHANG12`) và *Tổng lượt nhận* (bắt buộc, từ 1 trở lên). In cùng một mã trên mọi thẻ. Mã dễ bị chia sẻ lên nhóm, nên hệ thống không cho tạo hay sửa mã thẻ mà không có tổng lượt.
 4. Nhập ưu đãi: loại (giảm tiền, giảm %, hoặc freeship), mức giảm, đơn tối thiểu, giảm tối đa (bắt buộc với mã từ 50%), ngày bắt đầu và ngày hết hạn. Nên để hạn dài, vì thẻ nằm trong kho và trong hộp hàng nhiều tuần. Ô **"Chỉ khách mới"** bật sẵn.
 5. Bấm **"Tạo lô và tải CSV"** (hoặc **"Tạo mã chung"**).
    - Lô: trình duyệt tải file `the-hop-hang-<TIỀNTỐ>.csv` gồm cột `code` (in chữ trên thẻ) và cột `url` (nhà in trộn cột này thành mã QR).

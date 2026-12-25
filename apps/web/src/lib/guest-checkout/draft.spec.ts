@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { clearGuestDraft, EMPTY_GUEST_DRAFT, readGuestDraft, saveGuestDraft } from './draft';
+import { clearGuestDraft, EMPTY_GUEST_DRAFT, prefillGuestDraft, readGuestDraft, saveGuestDraft } from './draft';
 
 const KEY = 'tubu.guestCheckout.draft';
 const GEO = { province: 'Hà Nội', provinceCode: '84_VN01', ward: 'Cầu Giấy', wardCode: '84_VN01_001' };
@@ -53,6 +53,38 @@ describe('nháp biểu mẫu nhận hàng của khách (sessionStorage)', () => 
     expect(d.name).toHaveLength(120);
     expect(d.note).toHaveLength(500);
     expect(d.phone).toHaveLength(20);
+  });
+
+  describe('đặt lại đơn cũ điền sẵn địa chỉ', () => {
+    const HOME = { recipient: 'Lan', phone: '0912345678', ...GEO, street: '12 Ngõ 5' };
+    const MOTHER = { ...HOME, recipient: 'Mẹ Lan', phone: '0987654321', street: '5 Hàng Bài' };
+
+    it('đặt lại đơn khác khi chưa sửa gì: theo địa chỉ của đơn sau, kể cả khi biểu mẫu đã mở và tự lưu lại', () => {
+      prefillGuestDraft(HOME);
+      saveGuestDraft(readGuestDraft());
+      prefillGuestDraft(MOTHER);
+      expect(readGuestDraft()).toMatchObject({ name: 'Mẹ Lan', phone: '0987654321', street: '5 Hàng Bài' });
+    });
+
+    it('đơn sau không kèm địa chỉ: không để lại địa chỉ của đơn trước', () => {
+      prefillGuestDraft(HOME);
+      prefillGuestDraft(undefined);
+      expect(readGuestDraft()).toEqual(EMPTY_GUEST_DRAFT);
+    });
+
+    it('khách đã sửa hay tự gõ thì giữ nguyên', () => {
+      prefillGuestDraft(HOME);
+      saveGuestDraft({ ...readGuestDraft(), note: 'Gọi trước' });
+      prefillGuestDraft(MOTHER);
+      prefillGuestDraft(undefined);
+      expect(readGuestDraft()).toEqual(FULL);
+    });
+
+    it('đặt đơn xong: xoá hết, sessionStorage không còn tên hay địa chỉ', () => {
+      prefillGuestDraft(HOME);
+      clearGuestDraft();
+      expect(sessionStorage.length).toBe(0);
+    });
   });
 
   it('sessionStorage ném (chế độ riêng tư chặn): đọc rỗng, ghi và xoá không ném', () => {

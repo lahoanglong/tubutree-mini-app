@@ -1,0 +1,21 @@
+{
+  "code": "GKW7M2QXRD",
+  "imageHost": "https://images.e2e-cart-share.test",
+  "config": {
+    "freeshipThreshold": 200000,
+    "subscribeDiscountPct": 0.12,
+    "affiliateWalletMultiplier": 1.5,
+    "cashbackHoldDays": 30,
+    "waste": { "enabled": false, "dropoff": false, "mailin": false, "pickup": false },
+    "mobileMiniappRedirectEnabled": false,
+    "seasonalTheme": "none",
+    "webGuestCartEnabled": true,
+    "cartShareEnabled": true
+  },
+  "items": [
+    { "variationId": "cs-v1", "slug": "nuoc-rua-chen-bo-hon", "productName": "Nước rửa chén bồ hòn hương cam sả đậm đặc", "variationName": "Chai 500ml", "thumbnail": "https://images.e2e-cart-share.test/1.jpg", "quantity": 2, "available": 2, "price": 89000, "listPrice": 119000, "status": "OK" },
+    { "variationId": "cs-v2", "slug": "khan-tre", "productName": "Khăn tre lau bếp", "variationName": "", "thumbnail": "https://images.e2e-cart-share.test/2.jpg", "quantity": 1, "available": 1, "price": 45000, "listPrice": 45000, "status": "OK" },
+    { "variationId": "cs-v3", "slug": "xa-phong-thao-moc", "productName": "Xà phòng thảo mộc", "variationName": "Bánh 100g", "thumbnail": null, "quantity": 5, "available": 3, "price": 60000, "listPrice": 60000, "status": "LOW" },
+    { "variationId": "cs-v4", "slug": "ban-chai-tre", "productName": "Bàn chải tre người lớn", "variationName": "Lông mềm", "thumbnail": "https://images.e2e-cart-share.test/4.jpg", "quantity": 4, "available": 0, "price": 35000, "listPrice": 35000, "status": "OUT_OF_STOCK" }
+  ]
+}

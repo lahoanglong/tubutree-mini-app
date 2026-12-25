@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
 import { AlertTriangle, Trash2, Zap } from 'lucide-react';
@@ -21,25 +21,27 @@ import { fillCopy } from '@tubutree/app-core/shop-copy';
 import type { ProductCardView } from '@tubutree/app-core/commerce/product-card-view';
 import { Badge, FreeShippingProgressBar, IconButton, ProductTile, QuantitySelector } from '@/components/mini';
 import { StickyActionBar } from '@/components/sticky-action-bar';
-import { LineItemSkeleton } from '@/components/ui/skeleton';
+import { LineItemSkeleton, Skeleton } from '@/components/ui/skeleton';
 import { trackPurchase } from '@/lib/analytics';
 import { formatVnd } from '@/lib/format-vnd';
 import { ui, uiBar } from '@/lib/guest-ui';
 import { loginHref } from '@/lib/return-to';
 import { useFlashListExpiry } from '@/lib/use-flash-expiry';
-import { useRunningFlash } from '@/lib/use-flash-sales';
+import { useFlashSalesReady, useRunningFlash } from '@/lib/use-flash-sales';
+import { useSpentFlash } from '@/lib/use-spent-flash';
 import { useFreeShipThreshold } from '@/lib/use-free-ship-threshold';
 import { usePublicConfig } from '@/lib/use-public-config';
 import { guestCheckoutOn } from '@/lib/guest-checkout/flag';
 import { guestCopy } from '@/lib/guest-checkout/copy';
 import { variationLabel } from '@/lib/variation-label';
 import { useGuestCartProducts } from '@/lib/guest-cart/products';
+import type { GuestPaidPrices } from '@/lib/guest-cart/reorder';
 import { removeGuestLine, setGuestQuantity } from '@/lib/guest-cart/store';
 import { useGuestCartLines } from '@/lib/guest-cart/use-guest-cart';
 import { useGuestCartQuote } from '@/lib/guest-cart/use-guest-cart-quote';
 import { useHydrated } from '@/lib/use-hydrated';
 import { guestCartView, type GuestCartRow } from '@/lib/guest-cart/view';
-import { FreeshipAddons } from './freeship-addons';
+import { FreeshipAddons, FreeshipAddonsPending } from './freeship-addons';
 import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
 
 const LOGIN_TO_ORDER = loginHref('/gio-hang');
@@ -48,18 +50,61 @@ const LOGIN_TO_ORDER = loginHref('/gio-hang');
 const CartNudges = dynamic(() => import('./cart-nudges').then((m) => m.CartNudges), { ssr: false });
 
 /**
+ * Dạng dải Miễn phí giao hàng, quyết định chiều cao: `short` chưa đạt, `reached` đã đạt (một dòng), `none` không có dải (chỉ có hàng gian hàng tự giao).
+ * Chỉ biết chắc khi mọi giá món đã về, nên máy nhớ dạng của lần xem trước để giữ chỗ đúng ngay từ đầu.
+ */
+type FreeshipShape = 'short' | 'reached' | 'none';
+const SHAPE_KEY = 'tubu.guest-cart.freeship-shape';
+
+function savedShape(): FreeshipShape | null {
+  try {
+    const v = typeof window === 'undefined' ? null : window.localStorage.getItem(SHAPE_KEY);
+    return v === 'short' || v === 'reached' || v === 'none' ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveShape(shape: FreeshipShape): void {
+  try {
+    window.localStorage.setItem(SHAPE_KEY, shape);
+  } catch {
+    /* trình duyệt chặn bộ nhớ: lần sau đoán lại từ đầu */
+  }
+}
+
+/** Chỗ của dải Miễn phí giao hàng, cùng chiều cao với dải thật: đã đạt là một dòng chữ; chưa đạt là một dòng chữ, thanh 4px và dòng gập gợi ý mua thêm. */
+function FreeshipPending({ reached }: { reached: boolean }) {
+  return (
+    <div aria-hidden="true" data-testid="cart-freeship-pending" className="mb-3">
+      <div className="tubu-freeship">
+        <Skeleton width="70%" height="calc(var(--type-caption-size) * var(--type-caption-lh))" />
+        {!reached && <span className="tubu-freeship-track" />}
+      </div>
+      {!reached && <FreeshipAddonsPending />}
+    </div>
+  );
+}
+
+/**
  * Giỏ của khách chưa đăng nhập (cờ `web.guest_cart_enabled`): món, giá hiện tại lấy lại từ API công khai, số lượng, xoá, tạm tính và tiến độ
  * Miễn phí giao hàng. Không có mã giảm giá hay điểm (cần tài khoản), không chọn từng món: một nút chính "Đăng nhập để đặt hàng"; đăng nhập
  * xong giỏ khách tự chuyển vào giỏ tài khoản (`mergeGuestCartAfterLogin`).
  */
-/** `gridClassName`: lưới của giỏ đã đăng nhập (page.tsx), để hai trạng thái của /gio-hang cùng bố cục. */
-export function GuestCartView({ empty, gridClassName }: { empty: ReactNode; gridClassName: string }) {
+/**
+ * `gridClassName`: lưới của giỏ đã đăng nhập (page.tsx), để hai trạng thái của /gio-hang cùng bố cục. `paid`: đơn giá lần trước của các món vừa
+ * đặt lại từ /don, dòng nào khác giá đang bán thì ghi ra.
+ */
+export function GuestCartView({ empty, gridClassName, paid }: { empty: ReactNode; gridClassName: string; paid?: GuestPaidPrices }) {
   const lines = useGuestCartLines();
   const slugs = useMemo(() => [...new Set(lines.map((l) => l.slug))], [lines]);
   const products = useGuestCartProducts(slugs);
   const { flash } = useRunningFlash();
   useFlashListExpiry(flash);
-  const view = guestCartView(lines, products, flash);
+  const flashReady = useFlashSalesReady();
+  const spentFlash = useSpentFlash(flash, flashReady);
+  const [denied, setDenied] = useState<ReadonlyMap<string, number>>(() => new Map());
+  const view = guestCartView(lines, products, [...flash, ...spentFlash], denied);
   const threshold = useFreeShipThreshold();
   // Đặt hàng không đăng nhập (web.guest_checkout_enabled): nút chính sang /thanh-toan; cờ tắt thì vẫn mời đăng nhập như cũ.
   const cfg = usePublicConfig();
@@ -70,7 +115,25 @@ export function GuestCartView({ empty, gridClassName }: { empty: ReactNode; grid
   // Đặt hàng không đăng nhập bật: hỏi máy chủ số tiền của đúng các dòng mua được (giảm combo, Hộp Xanh; phí giao và tổng khi thiết bị đã có địa chỉ)
   // để giỏ cùng số với /thanh-toan. Chưa có báo giá khớp giỏ hiện tại thì giữ cách tính trên máy.
   const buyLines = view.rows.filter((r) => r.state === 'ok').map((r) => ({ variationId: r.variationId, quantity: r.quantity }));
-  const { quote: sq, shipTo } = useGuestCartQuote(buyLines, guestCheckout && view.settled);
+  const { quote: sq, shipTo } = useGuestCartQuote(buyLines, guestCheckout && view.settled, flash);
+  // Nhớ số lượng máy chủ đã tính giá thường thay vì đọc thẳng báo giá: mỗi lần bấm +/- báo giá về null khoảng một giây, đọc thẳng thì giá và câu báo nháy.
+  useEffect(() => {
+    if (!sq?.items) return;
+    const items = sq.items;
+    setDenied((prev) => {
+      const next = new Map(prev);
+      for (const it of items) {
+        const offer = flash.find((f) => f.variationId === it.variationId);
+        if (!offer) continue;
+        const min = next.get(offer.itemId) ?? Infinity;
+        if (it.isFlash && it.quantity >= min) next.delete(offer.itemId);
+        else if (it.isFlash === false && it.quantity < min && offer.flashPrice < it.unitPrice) next.set(offer.itemId, it.quantity);
+      }
+      return next;
+    });
+    // Chỉ xét khi báo giá về, không theo từng lần `flash` đổi: suất mở SAU báo giá không phải suất máy chủ đã từ chối.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sq]);
 
   // Cùng sự kiện với giỏ đã đăng nhập; khách chưa đăng nhập phân biệt bằng sự kiện không có tài khoản. Một lần mỗi lần mở giỏ, khi mọi dòng đã có giá.
   // Chờ hydrate: bản dựng sẵn cho khách hydrate ngay khối này với giỏ trống của máy chủ, giỏ thật (localStorage) chỉ có từ lượt vẽ sau.
@@ -83,10 +146,22 @@ export function GuestCartView({ empty, gridClassName }: { empty: ReactNode; grid
     if (lines.length > 0) trackPurchase('login_wall_shown', { from: '/gio-hang' });
   }, [hydrated, view.settled, view.subtotal, lines.length]);
 
+  const freeshipBase = view.hasMerchant ? view.tubuSubtotal : view.subtotal;
+  const shapeNow: FreeshipShape = view.hasMerchant && freeshipBase <= 0 ? 'none' : freeshipBase >= cfg.freeshipThreshold ? 'reached' : 'short';
+  const [shapeBefore] = useState(savedShape);
+  const shapeKnown = lines.length > 0 && view.settled && threshold !== null;
+  useEffect(() => {
+    if (shapeKnown) saveShape(shapeNow);
+  }, [shapeKnown, shapeNow]);
+
   if (lines.length === 0) return <>{empty}</>;
 
-  const freeshipBase = view.hasMerchant ? view.tubuSubtotal : view.subtotal;
-  const showFreeship = view.settled && threshold !== null && (!view.hasMerchant || freeshipBase > 0);
+  const showFreeship = view.settled && threshold !== null && shapeNow !== 'none';
+  // Dải Miễn phí giao hàng còn chờ cấu hình hay giá món: giữ sẵn chỗ để nó không hiện muộn rồi đẩy danh sách món ngay lúc khách bấm. Cấu hình lỗi thì không
+  // có dải nào sắp về. Cấu hình chưa về thì ngưỡng mặc định chỉ dùng để đoán chiều cao, không hiện con số nào.
+  // Còn món chưa có giá: phần đã về mà đủ ngưỡng thì chắc là đã đạt, chưa đủ thì theo lần xem trước.
+  const shapeGuess = view.settled || shapeNow === 'reached' ? shapeNow : (shapeBefore ?? shapeNow);
+  const freeshipPending = !showFreeship && (cfg.isPending || (threshold !== null && !view.settled)) && shapeGuess !== 'none';
   const subtotalLabel = fillCopy('cart.subtotal');
   const cta = guestCheckout ? guestCopy('cartCta') : fillWebCopy('guestCart.loginCta');
   const freeship = threshold !== null ? freeshipProgress({ base: freeshipBase, threshold }) : null;
@@ -111,6 +186,10 @@ export function GuestCartView({ empty, gridClassName }: { empty: ReactNode; grid
           : cartShippingView(shipQ.estimate, { goodsNet, freeshipReached, stale: shipQ.stale });
   const totalLabel = ship?.totalLabel ?? cartTotalLabel(off);
   const total = ship?.total ?? goodsNet;
+  // Còn dòng chưa có giá thì tổng đang thiếu dòng đó (giỏ một món là "0đ"): giữ chỗ đúng một dòng chữ thay vì nói sai số tiền.
+  // Tải giá lỗi hẳn thì nói chưa tính được, dòng lỗi đã có nút Thử lại.
+  const totalText = view.rows.some((r) => r.state === 'error') ? fillCopy('checkout.totalPending') : formatVnd(total);
+  const totalValue = view.settled ? totalText : <Skeleton width={96} height="calc(var(--type-title-md-size) * var(--type-title-md-lh))" />;
 
   return (
     <>
@@ -144,8 +223,9 @@ export function GuestCartView({ empty, gridClassName }: { empty: ReactNode; grid
               {aovGoal && <FreeshipAddons goal={aovGoal} lines={lines} guest />}
             </CartUnlockSlot>
           )}
+          {freeshipPending && <FreeshipPending reached={shapeGuess === 'reached'} />}
           <section aria-label="Sản phẩm trong giỏ" className="flex flex-col gap-2.5">
-            {view.rows.map((row) => (row.state === 'loading' ? <LineItemSkeleton key={row.variationId} /> : <GuestLine key={row.variationId} row={row} retry={products.get(row.slug)} />))}
+            {view.rows.map((row) => (row.state === 'loading' ? <LineItemSkeleton key={row.variationId} /> : <GuestLine key={row.variationId} row={row} retry={products.get(row.slug)} paid={paid?.[row.variationId]} />))}
           </section>
           <CartNudges lines={lines} />
         </div>
@@ -170,7 +250,7 @@ export function GuestCartView({ empty, gridClassName }: { empty: ReactNode; grid
           )}
           <div className={`mb-3 flex justify-between font-bold text-[var(--color-text-primary)] ${ship || off > 0 ? 'mt-3 border-t border-[var(--color-border-subtle)] pt-3' : ''}`}>
             <span>{totalLabel}</span>
-            <span className="tabular-nums">{formatVnd(total)}</span>
+            <div className="tabular-nums">{totalValue}</div>
           </div>
           <Link href={ctaHref} data-testid="guest-cart-login" className={`${ui.btnPrimary} w-full`}>
             {cta}
@@ -190,7 +270,7 @@ export function GuestCartView({ empty, gridClassName }: { empty: ReactNode; grid
             <div className="flex-[1000_1_0%]">
               <div className="whitespace-nowrap text-label text-[color:var(--color-text-secondary)]">{totalLabel}</div>
               <div data-testid="cart-total-value" className="whitespace-nowrap text-[length:var(--type-title-md-size)] font-bold leading-[var(--type-title-md-lh)] tabular-nums text-[color:var(--color-text-primary)]">
-                {formatVnd(total)}
+                {totalValue}
               </div>
               {/* Chân dính 375px không có chỗ cho từng dòng giảm (khung tóm tắt từ lg mới ghi đủ): một dòng "Tiết kiệm" như giỏ tài khoản. */}
               {off > 0 && (
@@ -220,7 +300,7 @@ function SummaryOff({ testId, label, amount }: { testId: string; label: string; 
 
 // Dòng giỏ khách là thẻ dòng của design system (`ProductTile` biến thể `line`: ảnh 64px, tên là liên kết phủ cả thẻ, giá): không có trạng thái chọn món hay hoàn tác
 // như giỏ tài khoản. Nút xoá ở chỗ `action`; cảnh báo, Thử lại và bộ chọn số lượng ở `footer`, nổi trên lớp phủ của liên kết tên.
-function GuestLine({ row, retry }: { row: GuestCartRow; retry: { status: string; refetch?: () => void } | undefined }) {
+function GuestLine({ row, retry, paid }: { row: GuestCartRow; retry: { status: string; refetch?: () => void } | undefined; paid: number | undefined }) {
   // Chưa tải được sản phẩm thì chưa biết tên: gọi trung tính, không gọi là ngừng bán kẻo khách xoá món vẫn đang bán.
   const name = row.productName ?? fillWebCopy(row.state === 'gone' ? 'guestCart.gone' : 'guestCart.itemFallback');
   const buyable = row.state === 'ok';
@@ -259,13 +339,6 @@ function GuestLine({ row, retry }: { row: GuestCartRow; retry: { status: string;
   };
   const footer = (
     <div className="flex flex-col gap-1">
-      {row.isFlash && buyable && (
-        <div>
-          <Badge tone="promo" size="sm" icon={Zap}>
-            Giờ vàng
-          </Badge>
-        </div>
-      )}
       {(status || stockNote) && (
         <p className="flex items-center gap-1 text-caption text-warning-fg">
           <AlertTriangle size={13} aria-hidden className="shrink-0" />
@@ -284,6 +357,24 @@ function GuestLine({ row, retry }: { row: GuestCartRow; retry: { status: string;
           <QuantitySelector size="sm" value={row.quantity} max={row.maxQty} itemLabel={name} onChange={(n) => setGuestQuantity(row.variationId, Math.min(row.maxQty, n))} />
           {row.quantity > 1 && <span className="text-caption tabular-nums text-[color:var(--color-text-secondary)]">Thành tiền {formatVnd(row.total)}</span>}
         </div>
+      )}
+      {/* Nhãn Giờ vàng và câu mất giá thay nhau ở một chỗ DƯỚI bộ đếm: bấm + quá suất thì nút không dịch khỏi ngón tay. Vùng báo luôn có mặt, chỉ đổi
+          chữ: vùng role=status gắn cùng lúc với chữ thì nhiều trình đọc màn hình không đọc. */}
+      {row.isFlash && buyable && (
+        <div>
+          <Badge tone="promo" size="sm" icon={Zap}>
+            Giờ vàng
+          </Badge>
+        </div>
+      )}
+      <div role="status" data-testid="cart-flash-note" className="text-caption text-warning-fg empty:-mt-1">
+        {row.flashNote}
+      </div>
+      {/* Cũng ở DƯỚI bộ đếm: đổi số lượng qua suất Giờ vàng làm đơn giá đổi, câu này hiện ra hoặc mất đi ngay lúc khách đang bấm. */}
+      {buyable && paid !== undefined && row.unitPrice !== null && row.unitPrice !== paid && (
+        <p data-testid="guest-reorder-price" className="text-caption tabular-nums text-[color:var(--color-text-secondary)]">
+          {guestCopy('reorderPriceChanged', { price: formatVnd(paid) })}
+        </p>
       )}
     </div>
   );

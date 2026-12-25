@@ -64,6 +64,7 @@ const EXEMPT = {
   'apps/miniapp/src/pages/guide-article.tsx': 1,
   'apps/web/src/app/admin/catalog-wp-images/wp-image-triage.tsx': 1,
   'apps/web/src/app/admin/link-ngan/short-links-desk.tsx': 1,
+  'apps/web/src/app/gio/[code]/og-card.tsx': 1,
   'apps/web/src/app/gioi-thieu/about-view.tsx': 1,
   'apps/web/src/app/hoan-tien/page.tsx': 1,
   'apps/web/src/app/merchant/image-url-field.tsx': 1,

@@ -6,6 +6,7 @@ import { PancakeEventsReconcileService } from '../../src/modules/integrations/pa
 import { PancakeProcessor } from '../../src/modules/integrations/pancake/pancake.processor';
 import { GomdonReconcileService } from '../../src/modules/integrations/gomdon/gomdon-reconcile.service';
 import { GomdonWebhookService } from '../../src/modules/integrations/gomdon/gomdon-webhook.service';
+import { WebhookRejectCounterService } from '../../src/modules/analytics/webhook-reject-counter.service';
 import { createOrder, createUser, markDeliveredEffectsDone, setConfig } from './helpers';
 
 /**
@@ -30,10 +31,38 @@ describe('q6 báo động vận hành (real Postgres)', () => {
   let health: OpsHealthService;
   let events: OpsWebhookEventsService;
   let adminId: string;
+  let rejects: WebhookRejectCounterService;
+
+  it('Pancake bị từ chối 40 lần trong giờ: thẻ đỏ ở màn sức khoẻ, một tin mỗi ngày tới admin và webhook, tin nhận được thì hết', async () => {
+    env.OPS_ALERT_WEBHOOK_URL = 'https://hooks.slack.com/services/x';
+    fetchMock.mockResolvedValue({ ok: true, status: 200 });
+    await prisma.webhookRejectCounter.deleteMany({});
+    try {
+      const t0 = new Date();
+      for (let i = 0; i < 40; i++) rejects.record('pancake');
+      await rejects.flush();
+      const mentions = () =>
+        fetchMock.mock.calls.filter((c) => (JSON.parse((c[1] as { body: string }).body) as { text: string }).text.includes('Pancake gửi tin bị từ chối')).length;
+
+      expect((await health.snapshot(t0)).problems.map((p) => p.key)).toContain('webhook_rejected.pancake');
+      for (const minutes of [0, 5, 420, 780]) await health.checkAndAlert(new Date(t0.getTime() + minutes * 60_000));
+      expect(mentions()).toBe(1);
+      expect(notify.mock.calls.some((c) => c[1] === 'OPS_HEALTH_ALERT' && JSON.stringify(c[2]).includes('Pancake gửi tin bị từ chối'))).toBe(true);
+
+      // Mã vừa dán lại: có tin nhận được sau lần từ chối cuối, giờ gần nhất không còn lần từ chối nào.
+      const later = new Date(t0.getTime() + 2 * 3_600_000);
+      await prisma.pancakeWebhookEvent.create({ data: { eventType: 'orders', rawPayload: { id: 1 }, status: 'PROCESSED', receivedAt: later } });
+      expect((await health.snapshot(new Date(later.getTime() + 60_000))).problems.map((p) => p.key)).not.toContain('webhook_rejected.pancake');
+    } finally {
+      await prisma.webhookRejectCounter.deleteMany({});
+      await prisma.pancakeWebhookEvent.deleteMany({ where: { receivedAt: { gt: new Date(Date.now() + 3_600_000) } } });
+    }
+  });
 
   beforeAll(async () => {
     prisma = new PrismaService();
     await prisma.$connect();
+    rejects = new WebhookRejectCounterService(prisma);
     const sysConfig = {
       get: async <T,>(key: string, fallback: T): Promise<T> => {
         const row = await prisma.systemConfig.findUnique({ where: { key } });
@@ -49,6 +78,10 @@ describe('q6 báo động vận hành (real Postgres)', () => {
       gomdon as never,
       { notify, notifySafe: notify } as never,
       fetchMock as never,
+      undefined,
+      undefined,
+      undefined,
+      rejects,
     );
     events = new OpsWebhookEventsService(prisma, fakeJobQueue as never, { ...fakeJobQueue, name: 'gomdon-events' } as never);
     await setConfig(prisma, 'ops.alert_webhook_failed', 1);

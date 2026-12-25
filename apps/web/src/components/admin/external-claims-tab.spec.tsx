@@ -733,7 +733,7 @@ describe('ExternalClaimsTab: tín hiệu duyệt đơn sàn thiếu SĐT (W45)',
   });
 });
 
-describe('ExternalClaimsTab: phễu, cài đặt và mã QR bỏ hộp (W43)', () => {
+describe('ExternalClaimsTab: phễu, cài đặt và thẻ in mã QR (W43)', () => {
   const configCalls = (m: ReturnType<typeof stub>) => m.calls.filter((c) => c.url.includes('/admin/config') && !c.url.includes('category='));
 
   it('ADMIN, CSKH và KE_TOAN đều thấy thẻ phễu kỳ 30 ngày, đổi chip thì tải đúng kỳ; tab vẫn đúng một <h2>', async () => {
@@ -827,7 +827,7 @@ describe('ExternalClaimsTab: phễu, cài đặt và mã QR bỏ hộp (W43)', (
     expect(card.textContent).toContain('Đơn sàn tìm thấy: 820');
   });
 
-  it('ADMIN: "Cài đặt và mã QR bỏ hộp" đóng sẵn, chưa gọi /admin/config; mở ra mới tải cài đặt và hiện thẻ QR', async () => {
+  it('ADMIN: "Cài đặt và thẻ in mã QR" đóng sẵn, chưa gọi /admin/config; mở ra mới tải cài đặt và hiện thẻ QR', async () => {
     const m = stub();
     const base = m.fn;
     const config = mockFetch({ '/admin/config': { body: [] } });
@@ -836,7 +836,7 @@ describe('ExternalClaimsTab: phễu, cài đặt và mã QR bỏ hộp (W43)', (
     await flush();
     const details = r.container.querySelector<HTMLDetailsElement>('[data-external-setup]')!;
     expect(details.open).toBe(false);
-    expect(details.querySelector('summary')!.textContent).toBe('Cài đặt và mã QR bỏ hộp');
+    expect(details.querySelector('summary')!.textContent).toBe('Cài đặt và thẻ in mã QR');
     expect(config.calls.filter((c) => !c.url.includes('category='))).toHaveLength(0);
     expect(details.querySelector('[data-external-o2o-settings]')).toBeNull();
 
@@ -845,7 +845,7 @@ describe('ExternalClaimsTab: phễu, cài đặt và mã QR bỏ hộp (W43)', (
     await flush();
     expect(config.calls.filter((c) => !c.url.includes('category='))).toHaveLength(1);
     expect(details.querySelector('[data-external-o2o-settings] h3')!.textContent).toBe('Cài đặt tích điểm đơn sàn');
-    expect(details.querySelector('[data-external-insert-qr] h3')!.textContent).toBe('Mã QR in thẻ bỏ hộp');
+    expect(details.querySelector('[data-external-insert-qr] h3')!.textContent).toBe('Thẻ in mã QR về web');
     expect(r.container.querySelectorAll('h2')).toHaveLength(1);
 
     // Đóng lại rồi mở: thẻ giữ nguyên (chữ đang gõ còn), không tải lại cấu hình.
@@ -868,7 +868,7 @@ describe('ExternalClaimsTab: phễu, cài đặt và mã QR bỏ hộp (W43)', (
       const r = mount(<ExternalClaimsTab {...who} meId="s1" />);
       await flush();
       expect(r.container.querySelector('[data-external-setup]')).toBeNull();
-      expect(r.container.textContent).not.toContain('Cài đặt và mã QR bỏ hộp');
+      expect(r.container.textContent).not.toContain('Cài đặt và thẻ in mã QR');
       expect(m.calls.filter((c) => c.url.includes('/admin/config'))).toHaveLength(0);
       expect(configCalls(m)).toHaveLength(0);
       r.unmount();

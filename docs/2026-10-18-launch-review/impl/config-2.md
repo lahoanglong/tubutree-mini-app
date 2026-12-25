@@ -12,7 +12,7 @@ Nhánh `lr2/config`. Mỗi mục: đã đổi gì, ở đâu.
 | B5 | freeship đơn đầu bật, từ 199.000đ | `pricing.service.ts` (hai hằng mặc định), `public-config.ts`, migration (UPDATE khi còn false/0). Cộng dồn với mã khách mới: có (đơn đầu vừa giảm tiền hàng vừa miễn phí giao kiện Tubu); mã FREESHIP không bị tiêu cho đơn đó |
 | B13, B14 | `home.new_customer_layout` true; `community.public_preview` true | `public-config.ts`, `community-public-preview.ts` (hằng `PUBLIC_PREVIEW_DEFAULT`), `community-feed.service.ts`, `config-selection.ts` |
 | B19 | `coupon.staff_max_percent` 30, `staff_max_amount_vnd` 100.000, `staff_daily_budget_vnd` 10.000.000, `staff_max_usage` 1.000 giữ | `admin/coupon-input-rules.ts`, `seed.ts`. Khoảng cho phép của validator không đổi (đủ rộng) |
-| Gomdon | SĐT kho 0899149229, địa chỉ giữ nguyên | migration (`jsonb_set` chỉ khi còn 0965573541), `gomdon-config.ts`, `seed.ts`, tài liệu |
+| Gomdon | SĐT kho 0899149229, địa chỉ giữ nguyên | migration (`jsonb_set` chỉ khi còn 096*****41), `gomdon-config.ts`, `seed.ts`, tài liệu |
 | API_CPUS | khuyến nghị `API_CPUS=2` (VPS từ 8 vCPU) | `.env.production.example`, `docker-compose.vietnix.yml` (comment), runbook, `impl/infra.md` |
 | A11, A12, B4, Bộ Công Thương | tài liệu | runbook mục 1.6.2 đến 1.6.5, `tools/backup/README.md` (mục Google Drive, bỏ ví dụ chỉ R2), `ops/crontab.backup.example`, `03-cau-hoi-sang.md` |
 

@@ -28,6 +28,11 @@ Khách dùng cùng một cửa hàng qua Mini App và qua website. Hai bên ph�
 
 - Chạy `node scripts/ci/wave-preflight/index.mjs` (vài giây, chỉ đọc tệp). Nó so nhánh với merge-base của `origin/main` và đỏ khi: GET mới phía client (tính riêng Mini App và web) thiếu mặc định trong fixture của `apps/e2e/tests/support/mock-api.ts`; `HEAVY_MIGRATIONS` lệch runbook deploy mục 1.0/3.1/3.2; `@Cron` thiếu nhãn `CRON_JOB_LABELS`; số "+N mới" của `reference-seed.race-spec.ts` lệch `NOTIFICATION_TEMPLATES`; tệp giao diện đổi làm tăng `ds-ratchet` hoặc luật có baseline của `ds-shop-rules`; route quản trị (`/admin`, `@Roles` ADMIN/STAFF, `@AllowStaff`) lệch bảng `staff-permissions.matrix.spec.ts`. Lỗi in kèm cách sửa; "nhắc" là việc phải tự kiểm (vd `ds-shop-guard.spec.ts`). GET chỉ gọi khi bấm (spec của nó tự mock) hoặc chỉ khi web dựng trang ở máy chủ thì đánh dấu `// wave-preflight-ignore mock-api-fallback: <lý do>` ngay trên lời gọi. Nhánh đã gộp vào main: truyền `--base <SHA gốc của wave>`.
 
+## Repo công khai: không ghi số điện thoại, IP thật
+
+- Dữ liệu thử dùng `0900000xxx` và `203.0.113.x`. Trong tài liệu, IP máy chủ ghi là `IP_VPS_TUBU` (máy đang chạy), `IP_WP_CU` (WordPress cũ), `IP_GCP_CU`; giá trị thật nằm ở `~/.config/tubu/ops.env` (mẫu `ops/ops.env.example`), script vận hành tự đọc. Lệnh `ssh root@$TUBU_VPS_IP` trong runbook cần `source ~/.config/tubu/ops.env` trước.
+- `node scripts/ops/check-no-real-contact.mjs` chạy trong job Kiểm nhanh của CI và đỏ khi có số hay IP mới lọt vào. Chỉ số cửa hàng đã công bố mới được thêm vào `PUBLIC_NUMBERS`.
+
 ## Sau khi deploy PROD
 
 - Chạy `node scripts/smoke/prod-smoke.mjs` (chỉ đọc, chặn mọi ghi tại trình duyệt, thoát khác 0 khi đỏ, in 6 dòng tóm tắt). Cách gọi, các cờ `--expect` và cách so cờ PROD đầu/cuối wave: `docs/ai/prod-smoke.md`.

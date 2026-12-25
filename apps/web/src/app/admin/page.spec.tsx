@@ -291,7 +291,7 @@ vi.mock('@/lib/admin-client', async (importOriginal) => {
     getOrderOpsCounts: async (...args: unknown[]) => {
       mocks.opsCountsCalls.push(args);
       if (mocks.opsCountsMode === 'fail') throw new Error('500');
-      return { guestWeb: 5, guestWebUnmerged: 2, bankTransferPending: 3, bankTransferOverdue: 1, overdueCancelled: 4, ttlHours: 24 };
+      return { guestWeb: 5, guestWebUnmerged: 2, bankTransferPending: 3, bankTransferOverdue: 1, overdueCancelled: 4, stuckOrders: 6, stuckDays: 3, ttlHours: 24 };
     },
     getOrderStatusCounts: async (...args: unknown[]) => {
       mocks.statusCountsCalls.push(args);
@@ -1840,13 +1840,13 @@ describe('admin/page — tab Voucher', () => {
     return r;
   };
 
-  it('R-71: mở tab ra là danh sách mã đã tạo, form tạo mã và thẻ hộp hàng sàn nằm sau chip', async () => {
+  it('R-71: mở tab ra là danh sách mã đã tạo, form tạo mã và thẻ in tặng mã nằm sau chip', async () => {
     window.history.replaceState(null, '', '/admin?tab=coupons');
     const { container } = await mount();
     const chips = [...container.querySelectorAll('[role="group"][aria-label="Mục mã giảm giá"] button')];
-    expect(chips.map((b) => [b.textContent, b.getAttribute('aria-pressed')])).toEqual([['Mã đã tạo', 'true'], ['Tạo mã mới', 'false'], ['Thẻ hộp hàng sàn', 'false']]);
+    expect(chips.map((b) => [b.textContent, b.getAttribute('aria-pressed')])).toEqual([['Mã đã tạo', 'true'], ['Tạo mã mới', 'false'], ['Thẻ in tặng mã', 'false']]);
     expect(container.querySelector('[data-testid="coupon-create-form"]')).toBeNull();
-    expect(container.textContent).not.toContain('Thẻ hộp hàng sàn (mã ẩn)');
+    expect(container.textContent).not.toContain('Thẻ in tặng mã (mã ẩn)');
   });
 
   it('ô nhập cao 44px ở điện thoại với viền đủ tương phản, co được trong hàng flex để không tràn ngang', async () => {
@@ -4372,7 +4372,7 @@ describe('admin/page — Cộng đồng và hoá đơn VAT trên "Việc cần x
     expect(navItems(admin.container)).toContain('Tích điểm đơn sàn');
     expect(admin.container.querySelector('h2')!.textContent).toBe('Tích điểm đơn sàn');
     expect(admin.container.querySelector('[data-external-funnel] h3')?.textContent).toBe('Phễu tích điểm đơn sàn');
-    expect(admin.container.querySelector('[data-external-setup] summary')?.textContent).toBe('Cài đặt và mã QR bỏ hộp');
+    expect(admin.container.querySelector('[data-external-setup] summary')?.textContent).toBe('Cài đặt và thẻ in mã QR');
     admin.unmount();
     mounted = [];
 
@@ -5139,6 +5139,18 @@ describe('admin/page: Hôm nay, đơn chuyển khoản, người dùng thật (R
     expect(staff.container.querySelector('a[href="/admin/bao-cao-tuan"]')).toBeNull();
   });
 
+  it('quản trị viên và nhân viên CSKH có lối vào "Khách tới lúc mua lại"; nhân viên nhóm khác thì không', async () => {
+    vi.stubGlobal('fetch', vi.fn(mockFetch({}).fn));
+    const link = (c: HTMLElement) => c.querySelectorAll('nav[aria-label="Mục quản trị"] a[href="/admin/goi-mua-lai"]');
+    expect(link((await mount()).container)).toHaveLength(1);
+
+    mocks.auth = { user: { role: 'STAFF' }, status: 'authenticated', initialized: true };
+    mocks.access = { role: 'STAFF', staffPermissions: ['CSKH'] };
+    expect(link((await mount()).container)).toHaveLength(1);
+    mocks.access = { role: 'STAFF', staffPermissions: ['KHO', 'MARKETING', 'KE_TOAN'] };
+    expect(link((await mount()).container)).toHaveLength(0);
+  });
+
   it('nhân viên (kể cả đủ mọi nhóm việc) không thấy lối vào "Sự thật xanh" và "Từ khoá tìm kiếm": API admin/eco-facts, admin/search-synonyms chỉ nhận ADMIN', async () => {
     mocks.auth = { user: { role: 'STAFF' }, status: 'authenticated', initialized: true };
     mocks.access = { role: 'STAFF', staffPermissions: ['CSKH', 'KHO', 'MARKETING', 'KE_TOAN'] };
@@ -5549,7 +5561,7 @@ describe('admin/page — đơn hàng: bộ lọc theo link, hồ sơ khách, xá
   const group = (c: HTMLElement, label: string) => c.querySelector(`[role="group"][aria-label="${label}"]`)!;
   const chip = (c: HTMLElement, startsWith: string) =>
     [...group(c, 'Cần đóng gói, chờ nhận tiền').querySelectorAll('button')].find((b) => b.textContent?.startsWith(startsWith))!;
-  const tile = (c: HTMLElement, k: 'guest' | 'bankPending' | 'overdueCancelled') => c.querySelector<HTMLButtonElement>(`[data-ops-tile="${k}"]`)!;
+  const tile = (c: HTMLElement, k: 'stuck' | 'guest' | 'bankPending' | 'overdueCancelled') => c.querySelector<HTMLButtonElement>(`[data-ops-tile="${k}"]`)!;
   const narrowScreen = () => {
     const mm = vi.fn().mockImplementation((q: string) => ({ matches: q.includes('max-width'), media: q, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
     window.matchMedia = mm as unknown as typeof window.matchMedia;
@@ -5679,6 +5691,27 @@ describe('admin/page — đơn hàng: bộ lọc theo link, hồ sơ khách, xá
     expect(lastArgs()[1]).toBeUndefined();
     expect(lastArgs()[9]).toEqual({});
     expect(window.location.search).toBe('?tab=orders');
+  });
+
+  it('Y75: ô "Quá 3 ngày chưa xử lý" lọc đơn treo ở mọi trạng thái, cũ nhất trước, F5 giữ; bấm lại trả về trạng thái trước', async () => {
+    window.history.replaceState(null, '', '/admin?tab=orders&status=DELIVERED');
+    const { container } = await mount();
+    expect(tile(container, 'stuck').textContent).toBe('Quá 3 ngày chưa xử lý6');
+    click(tile(container, 'stuck'));
+    await flush();
+    expect(lastArgs()[1]).toBeUndefined();
+    expect(lastArgs()[9]).toEqual({ queue: 'stuck', order: 'asc' });
+    expect(window.location.search).toBe('?tab=orders&queue=stuck');
+    click(tile(container, 'stuck'));
+    await flush();
+    expect(lastArgs()[1]).toBe('DELIVERED');
+    expect(lastArgs()[9]).toEqual({});
+
+    document.body.innerHTML = '';
+    window.history.replaceState(null, '', '/admin?tab=orders&queue=stuck');
+    const again = await mount();
+    expect(lastArgs()[9]).toEqual({ queue: 'stuck', order: 'asc' });
+    expect(tile(again.container, 'stuck').getAttribute('aria-pressed')).toBe('true');
   });
 
   it('w7-03: ô "Khách vãng lai (Web)" thêm guest=web, ghép được với chờ CK, link giữ; số KPI gửi kèm guest', async () => {
@@ -5851,6 +5884,30 @@ describe('admin/page — đơn hàng: bộ lọc theo link, hồ sơ khách, xá
     expect(dialog.textContent).toContain('Đã ghi nhận đơn TB10');
     expect(dialog.textContent).toContain('Còn 59 đơn chờ.');
     expect(container.textContent).toContain('Đã ghi nhận đơn TB10');
+  });
+
+  it('390px, Y75: xác nhận tiền ở bộ lọc đơn treo không đếm lùi "Còn N đơn chờ" và không nhảy đơn, vì đơn vẫn còn treo; "Bỏ lọc" trả về trạng thái trước', async () => {
+    narrowScreen();
+    const api = mockFetch({ '/confirm-payment': { body: { ok: true, alreadyPaid: false, message: 'Đã xác nhận nhận tiền đơn TB10.', order: {} } } });
+    vi.stubGlobal('fetch', vi.fn(api.fn));
+    mocks.orders = [orderOf('TB10'), orderOf('TB11')];
+    window.history.replaceState(null, '', '/admin?tab=orders&status=DELIVERED');
+    const { container } = await mount();
+    click(container.querySelector('[data-ops-tile="stuck"]')!);
+    await flush();
+    act(() => (container.querySelector('[data-orders-cards] > li button') as HTMLElement).click());
+    await flush();
+    click([...document.body.querySelectorAll('[role="dialog"] button')].find((b) => b.textContent === 'Đã nhận tiền')!);
+    await flush();
+    answerConfirm(true);
+    await flush();
+    expect(container.textContent).toContain('Đã ghi nhận đơn TB10');
+    expect(container.textContent).not.toContain('đơn chờ.');
+    expect(document.body.querySelector('[role="dialog"]')?.textContent ?? '').not.toContain('Đơn TB11');
+    click([...container.querySelectorAll('button')].find((b) => b.textContent === 'Bỏ lọc')!);
+    await flush();
+    expect(lastArgs()[1]).toBe('DELIVERED');
+    expect(lastArgs()[9]).toEqual({});
   });
 
   it('390px: đơn chưa có id (nhận diện bằng mã đơn) vẫn được chuyển sang đơn kế tiếp khi ngăn kéo còn mở đúng đơn vừa xác nhận', async () => {

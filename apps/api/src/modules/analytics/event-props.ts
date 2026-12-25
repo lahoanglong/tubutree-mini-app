@@ -23,6 +23,8 @@ import {
   WEB_VITAL_NAMES,
   type ClientEventName,
   type ScanShopStep,
+  type ZaloLoginFailReason,
+  type ZaloLoginStep,
 } from '@tubutree/shared-types';
 import { isSellerLink } from '../../common/attribution';
 import { NOEL_ORNAMENT_SLOTS } from './noel-metrics-window';
@@ -43,6 +45,9 @@ export const GIFT_OPEN_SEASONS = ['christmas', 'tet'] as const;
 export const GIFT_OPEN_SURFACES = ['home'] as const;
 // Bước mua tiếp sau khi quét ở /quet-ma (kiểu `ScanShopStep`). Không có mảng này ở shared-types vì lý do trên.
 export const SCAN_SHOP_STEPS = ['shelf', 'add', 'order'] as const satisfies readonly ScanShopStep[];
+// Vòng đăng nhập Zalo trên web. Không có mảng này ở shared-types vì lý do trên.
+export const ZALO_LOGIN_STEPS = ['start', 'ok', 'error', 'back'] as const satisfies readonly ZaloLoginStep[];
+export const ZALO_LOGIN_FAIL_REASONS = ['denied', 'not_approved', 'zalo', 'no_code', 'state', 'exchange', 'network'] as const satisfies readonly ZaloLoginFailReason[];
 
 type Rule = (v: unknown) => boolean;
 
@@ -70,7 +75,7 @@ const SEARCH_Q: Rule = (v) => text(100)(v) && (looksLikePii(v as string) || isSh
 const PAYMENT_METHOD = str(/^[A-Za-z_]{2,32}$/);
 const num = (min: number, max: number): Rule => (v) => typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max;
 /** Khoảng theo từng tên số đo kiểm thêm ở `vitals/vitals-rules.ts` (isPlausibleVital). */
-const vitalProps = (names: readonly string[]): EventRule => ({
+const vitalProps = (names: readonly string[], extra: Readonly<Record<string, Rule>> = {}): EventRule => ({
   props: {
     name: oneOf(names),
     value: num(0, 120_000),
@@ -79,6 +84,7 @@ const vitalProps = (names: readonly string[]): EventRule => ({
     vp: oneOf(VITAL_VIEWPORTS),
     et: oneOf(VITAL_NET_TYPES),
     nav: oneOf(VITAL_NAV_TYPES),
+    ...extra,
   },
   required: ['name', 'value', 'route', 'vp'],
 });
@@ -141,6 +147,10 @@ export const CLIENT_EVENT_RULES: Record<ClientEventName, EventRule> = {
   login_wall_shown: { props: { from: ROUTE }, required: ['from'] },
   login_started: { props: { from: ROUTE }, required: ['from'] },
   login_completed: { props: { from: ROUTE }, required: ['from'] },
+  zalo_login: {
+    props: { step: oneOf(ZALO_LOGIN_STEPS), flow: oneOf(['login', 'link']), webview: bool, from: ROUTE, reason: oneOf(ZALO_LOGIN_FAIL_REASONS) },
+    required: ['step', 'flow', 'webview', 'from'],
+  },
   review_started: { props: { orderAgeDays: AGE_DAYS }, required: ['orderAgeDays'] },
   review_submitted: { props: { orderAgeDays: AGE_DAYS }, required: ['orderAgeDays'] },
   return_requested: { props: { orderAgeDays: AGE_DAYS }, required: ['orderAgeDays'] },
@@ -182,7 +192,8 @@ export const CLIENT_EVENT_RULES: Record<ClientEventName, EventRule> = {
   // Đặt hàng không đăng nhập trên web (wave tubu-w4-01): chỉ số món, không mang tên hay SĐT.
   guest_checkout_start: { props: { itemCount: COUNT }, required: ['itemCount'] },
   // Số đo tốc độ (wave tubu-w4-05, cờ perf.rum_enabled): mẫu route và nhóm khung nhìn, không URL thật, không mã khách.
-  web_vital: vitalProps(WEB_VITAL_NAMES),
+  // `auth`: lúc mở trang khách đã đăng nhập hay chưa, chỉ có hoặc không.
+  web_vital: vitalProps(WEB_VITAL_NAMES, { auth: bool }),
   mini_vital: vitalProps(MINI_VITAL_NAMES),
   // Gói Refill cho khách đã có chai (wave tubu-w4-04): chỉ nơi hiện, không mang món, tiền hay khách.
   refill_swap_shown: { props: { surface: oneOf(REFILL_SWAP_SURFACES) }, required: ['surface'] },

@@ -45,8 +45,12 @@ const SOURCE_LABEL: Record<string, string> = {
   'web-khac': 'Trang web khác',
   oa: 'Zalo OA',
   'zalo-nhom': 'Nhóm Zalo khách quen',
-  'the-hop-hang': 'Thẻ trong hộp hàng',
+  'the-hop-hang': 'Thẻ in từ trang Link bán hàng',
+  'the-don-web': 'Thẻ trong đơn web',
+  'the-quay': 'Thẻ bán tại quầy',
+  'the-hoi-cho': 'Thẻ hội chợ',
   linkbio: 'Link bio',
+  'chia-se-gio': 'Chia sẻ giỏ',
   ctv: 'CTV',
   ref: 'Giới thiệu (mã ref)',
   organic: 'Tự nhiên (không có link)',
@@ -59,12 +63,12 @@ export function sourceLabel(source: string): string {
   if (source.startsWith(CAMPAIGN_PREFIX)) {
     const campaign = source.slice(CAMPAIGN_PREFIX.length);
     const card = /^card-(.+)$/.exec(campaign);
-    return card ? `Thẻ hộp hàng ${card[1]}` : campaign;
+    return card ? `Thẻ in ${card[1]}` : campaign;
   }
   // Mã nguồn do máy khách khai: tên như "constructor" không được trúng thuộc tính kế thừa của object.
   if (Object.prototype.hasOwnProperty.call(SOURCE_LABEL, source)) return SOURCE_LABEL[source]!;
   const card = /^card-(.+)$/.exec(source);
-  return card ? `Thẻ hộp hàng ${card[1]}` : source;
+  return card ? `Thẻ in ${card[1]}` : source;
 }
 
 /** Một nhóm (tuần bắt đầu thứ Hai giờ VN, nguồn) do truy vấn trả về; nguồn trống đã đổi thành 'unknown'. */

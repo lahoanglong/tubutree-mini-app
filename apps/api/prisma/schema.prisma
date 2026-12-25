@@ -3252,9 +3252,12 @@ model OrderStatusHistory {
   actorType  String
   actorId    String?
   note       String?
+  /// Mã lý do của dòng huỷ đơn (orders/cancel-reasons.ts); null ở dòng khác, đơn cũ và lần huỷ không rõ lý do.
+  reasonCode String?
   createdAt  DateTime @default(now())
 
   @@index([orderId, createdAt])
+  @@index([toStatus, createdAt])
   @@map("order_status_history")
 }
 
@@ -3980,6 +3983,10 @@ model RestockGuestAlert {
   createdAt      DateTime  @default(now())
   /// Lúc cron thấy hàng về lần đầu sau khi để lại số; NULL = còn chờ. Có mốc thì không cộng vào Kế hoạch nhập hàng nữa.
   restockedAt    DateTime?
+  /// Lúc nhân viên bấm "Đã báo khách"; NULL = chưa ai báo. Có mốc thì dòng rời mọi danh sách chờ.
+  contactedAt    DateTime?
+  /// Nhân viên đã bấm; chỉ người này hoàn tác được.
+  contactedById  String?
   variation      Variation @relation(fields: [variationId], references: [id], onDelete: Cascade)
 
   @@unique([phone, variationId])
@@ -3997,6 +4004,31 @@ model RestockGuestCounter {
   @@id([key, dayKey])
   @@index([dayKey])
   @@map("restock_guest_counters")
+}
+
+/// Link "Gửi giỏ này" (cờ cart.share_enabled). Chỉ mã phân loại và số lượng, không có gì về người gửi; xoá khi quá `expiresAt` (CartShareCron).
+model CartShare {
+  code      String   @id
+  /// [{ variationId, quantity }] theo thứ tự trong giỏ người gửi.
+  items     Json
+  /// HMAC của máy, ngày giờ Việt Nam và nội dung giỏ: bấm lại trong ngày trả link cũ.
+  dedupeKey String   @unique
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+
+  @@index([expiresAt])
+  @@map("cart_shares")
+}
+
+/// Số link giỏ hàng tạo trong một ngày giờ Việt Nam theo IP hoặc máy (khoá là HMAC, không lưu giá trị thô). Giữ hai ngày.
+model CartShareCounter {
+  key    String
+  dayKey DateTime @db.Date
+  count  Int      @default(0)
+
+  @@id([key, dayKey])
+  @@index([dayKey])
+  @@map("cart_share_counters")
 }
 
 /// Trần tin chủ động ngoài app (cờ notify.proactive_cap_enabled): số tin PROACTIVE đã xếp kênh ngoài app cho khách trong một ngày giờ
@@ -5934,7 +5966,7 @@ model SeasonalEventGiftClaim {
   variationId String
   label       String
   status      SeasonalGiftClaimStatus @default(AVAILABLE)
-  /// HMAC của SĐT đã xác minh lúc trúng: chặn nhận nhiều quà vật lý bằng nhiều tài khoản.
+  /// HMAC của SĐT đã xác minh, chưa có SĐT thì của tài khoản Zalo, lúc trúng: chặn nhận nhiều quà vật lý bằng nhiều tài khoản.
   phoneHash   String
   expiresAt   DateTime
   orderId     String?

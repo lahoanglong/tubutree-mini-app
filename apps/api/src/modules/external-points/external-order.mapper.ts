@@ -136,31 +136,58 @@ const GOODS_TOLERANCE = 0.01;
 /** Cột Int của Postgres: số lớn hơn làm Prisma ném và sự kiện FAILED mãi. */
 const INT4_MAX = 2_147_483_647;
 
+const near = (value: number, reference: number): boolean => reference > 0 && Math.abs(value - reference) / reference <= GOODS_TOLERANCE;
+
+/** Ba cách đọc tiền hàng của một đơn, không cộng ship. */
+export interface GoodsReadings {
+  /** Σ số lượng × giá niêm yết. */
+  list: number;
+  /** Tiền sau giảm giá của tiệm: Σ số lượng × (giá niêm yết − giảm mỗi món) − total_discount. */
+  lines: number;
+  /** `total_price_after_sub_discount`; null khi payload không có, 0 khi có mà không đọc được. */
+  pancake: number | null;
+}
+
 /**
- * Tiền hàng khách trả, không cộng ship: Σ số lượng × (giá lẻ − giảm mỗi món) − total_discount. Đối chiếu với
- * `total_price − total_discount`; thiếu số hoặc lệch quá 1% thì null (đơn vào REVIEW thay vì cộng theo số đoán).
+ * `total_price` của Pancake là "Tổng giá trị sản phẩm" TRƯỚC giảm từng món: đúng với 1.427/1.427 đơn sàn trên PROD ngày 24/12, nên không đối chiếu
+ * riêng với tiền sau giảm. Đơn chat hay bản đọc cũ có thể gửi tổng đã giảm: nhận cả hai; không khớp cách nào (quá 1%) hay thiếu số thì null.
  */
-export function goodsValue(data: Data): number | null {
+export function goodsReadings(data: Data): GoodsReadings | null {
   const items = asArray(data['items']);
   if (items.length === 0) return null;
+  let list = 0;
   let lines = 0;
   for (const item of items) {
     const rec = asRecord(item);
     const qty = finiteNumber(rec?.['quantity']);
     const retail = finiteNumber(asRecord(rec?.['variation_info'])?.['retail_price']);
     if (qty === null || !Number.isInteger(qty) || qty <= 0 || retail === null || retail < 0) return null;
-    const each = finiteNumber(rec?.['discount_each_product']) ?? 0;
+    const off = finiteNumber(rec?.['discount_each_product'] ?? 0);
+    if (off === null) return null;
+    const each = rec?.['is_discount_percent'] === true ? (retail * off) / 100 : off;
     if (each < 0 || each > retail) return null;
+    list += qty * retail;
     lines += qty * (retail - each);
   }
-  const discount = finiteNumber(data['total_discount']) ?? 0;
+  const discount = finiteNumber(data['total_discount'] ?? 0);
   const totalPrice = finiteNumber(data['total_price']);
-  if (totalPrice === null || discount < 0) return null;
+  if (totalPrice === null || discount === null || discount < 0) return null;
   const value = Math.round(lines - discount);
-  const reference = totalPrice - discount;
-  if (value <= 0 || reference <= 0) return null;
-  if (value > INT4_MAX) return null;
-  return Math.abs(value - reference) / reference <= GOODS_TOLERANCE ? value : null;
+  if (!near(list, totalPrice) && !near(value, totalPrice - discount)) return null;
+  const after = data['total_price_after_sub_discount'];
+  return { list, lines: value, pancake: after === undefined || after === null ? null : Math.round(finiteNumber(after) ?? 0) };
+}
+
+/**
+ * Tiền hàng để tính điểm: số THẤP HƠN giữa tiền sau giảm tự tính và `total_price_after_sub_discount`, để không cộng thừa điểm. Số của Pancake tụt
+ * thêm sau khi đơn giao (đo PROD: có đơn âm), nhiều khả năng vì đã trừ phí sàn, nên thường thấp hơn tiền khách trả. Đổi mức tính thì sửa đúng hàm này
+ * rồi chạy lại `scripts/backfill-goods-value.ts`. Số không dương thì null: claim vào REVIEW, và chưa duyệt được cho tới khi có tiền hàng.
+ */
+export function goodsValue(data: Data): number | null {
+  const r = goodsReadings(data);
+  if (!r) return null;
+  const value = r.pancake === null ? r.lines : Math.min(r.lines, r.pancake);
+  return value > 0 && value <= INT4_MAX ? value : null;
 }
 
 /**
@@ -305,7 +332,7 @@ export function payloadForStorage(data: Data): Data {
   if (data['items'] !== undefined) {
     out['items'] = asArray(data['items']).map((i) => {
       const rec = asRecord(i);
-      return { ...pick(rec, ['quantity', 'discount_each_product']), variation_info: pick(asRecord(rec?.['variation_info']), ['retail_price']) };
+      return { ...pick(rec, ['quantity', 'discount_each_product', 'is_discount_percent']), variation_info: pick(asRecord(rec?.['variation_info']), ['retail_price']) };
     });
   }
   if (partner) {
@@ -321,7 +348,8 @@ export function payloadForStorage(data: Data): Data {
   }
   if (data['invoice_info_list'] !== undefined) out['invoice_info_list'] = asArray(data['invoice_info_list']).map((i) => pick(asRecord(i), ['order_sn']));
   if (data['status_history'] !== undefined) out['status_history'] = asArray(data['status_history']).map((h) => pick(asRecord(h), ['status', 'updated_at']));
-  const recipient = recipientFingerprint(data);
+  // Payload webhook lưu đã bỏ tên và chỉ còn dấu vân tay: lần cắt thứ hai (nạp vào external_orders) phải giữ lại dấu đó.
+  const recipient = recipientFingerprint(data) ?? asRecord(data[RECIPIENT_PAYLOAD_KEY]);
   if (recipient) out[RECIPIENT_PAYLOAD_KEY] = recipient;
   return out;
 }

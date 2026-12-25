@@ -63,7 +63,7 @@ describe('validateAdminConfigValue', () => {
   });
 
   it('cờ web.guest_cart_enabled và web.guest_checkout_enabled: chỉ nhận boolean (máy chủ đọc đúng true, chuỗi "true" sẽ lặng lẽ thành tắt)', () => {
-    for (const key of ['web.guest_cart_enabled', 'web.guest_cart_reminder_enabled', 'web.guest_checkout_enabled', 'web.nav_unified_back_enabled']) {
+    for (const key of ['web.guest_cart_enabled', 'web.guest_cart_reminder_enabled', 'web.guest_reorder_enabled', 'web.guest_checkout_enabled', 'web.nav_unified_back_enabled']) {
       expect(hasAdminConfigRule(key)).toBe(true);
       ok(key, true);
       ok(key, false);
@@ -71,6 +71,15 @@ describe('validateAdminConfigValue', () => {
       bad(key, 1);
       bad(key, null);
     }
+  });
+
+  it('cờ checkout.bank_transfer_paused: ghi được khi chưa có dòng DB, chỉ nhận boolean', () => {
+    expect(hasAdminConfigRule('checkout.bank_transfer_paused')).toBe(true);
+    ok('checkout.bank_transfer_paused', true);
+    ok('checkout.bank_transfer_paused', false);
+    bad('checkout.bank_transfer_paused', 'true');
+    bad('checkout.bank_transfer_paused', 1);
+    bad('checkout.bank_transfer_paused', null);
   });
 
   it('cờ auth.login_zalo_first (w299): ghi được khi chưa có dòng DB, chỉ nhận boolean (web đọc đúng true)', () => {

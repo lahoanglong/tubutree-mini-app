@@ -31,6 +31,9 @@ export const TILE_IMAGE_SIZES = { rail: px(148), flash: px(128), line: px(64) } 
 
 /** Kệ hạng Trang chủ: dưới lg ô cố định của kệ vuốt ngang (`--tile-w-sm`), từ lg ô của lưới 5 cột (như `GRID_RANK_IMAGE_SIZES`). */
 export const RANK_SHELF_IMAGE_SIZES = `${upTo(MD)} ${TILE_IMAGE_SIZES.flash}, calc(${frameMinus(112)} / 5)`;
+/** Bề rộng một ô của dải thương hiệu Trang chủ từ lg: một hàng 6 ô (lề 24 hai bên + 5 khe 16). */
+export const BRAND_RAIL_CELL = `${frameMinus(128)} / 6`;
+export const BRAND_RAIL_IMAGE_SIZES = `${upTo(MD)} ${TILE_IMAGE_SIZES.flash}, calc(${BRAND_RAIL_CELL})`;
 
 /** Banner Trang chủ: điện thoại tràn khung trừ lề 16; md lề 24; lg 8/12 cột của khung 1200 (~728). */
 export const BANNER_SLIDE_SIZES = `${upTo(PHONE)} ${vwMinus(32)}, ${upTo(MD)} ${vwMinus(48)}, ${px(728)}`;

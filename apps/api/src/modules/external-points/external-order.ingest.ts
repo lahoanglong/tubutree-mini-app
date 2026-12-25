@@ -10,6 +10,7 @@ import {
   deliveredAt,
   externalStatusOf,
   extractTrackingCodes,
+  goodsReadings,
   goodsValue,
   marketplaceOrderIdCode,
   marketplaceOrderSn,
@@ -77,7 +78,10 @@ export async function ingestExternalOrder(
   const sn = orderSn === internalId ? null : orderSn;
 
   const sourceKey = sourceKeyOf(data);
+  const readings = goodsReadings(data);
   const goods = goodsValue(data);
+  // Đơn sàn thiếu số sau giảm của Pancake chỉ còn một cách tính, thường là số cao hơn: không được nâng số thấp đã lưu.
+  const lowerOnly = klass.kind === 'MARKETPLACE' && readings !== null && readings.pancake === null;
   const storedData = payloadForStorage(data);
   const stored = storedData as Prisma.InputJsonValue;
   const hasItems = Array.isArray(data['items']) && data['items'].length > 0;
@@ -128,7 +132,8 @@ export async function ingestExternalOrder(
     },
     data: {
       ...(carriesSource ? { source: klass.kind, channel: klass.channel, sourceKey } : {}),
-      ...(goods !== null ? { goodsValue: goods } : {}),
+      // Đọc đủ mà ra số không dương thì ghi null để claim về REVIEW thay vì cộng theo số cao đã lưu; dòng hàng thiếu số thì giữ số đã biết.
+      ...(readings && !lowerOnly ? { goodsValue: goods } : {}),
       ...(hasItems ? { lastPayload: stored } : {}),
       ...(codes.length > 0 ? { trackingCode: codes[0]!, trackingCodes: codes } : {}),
       ...(sn ? { marketplaceOrderSn: sn } : {}),
@@ -141,6 +146,9 @@ export async function ingestExternalOrder(
     },
   });
   if (updated.count === 0) return { result: 'STALE', kind: klass.kind };
+  if (lowerOnly && goods !== null) {
+    await prisma.externalOrder.updateMany({ where: { pancakeOrderId, pancakeUpdatedAt: updatedAt, goodsValue: { gt: goods } }, data: { goodsValue: goods } });
+  }
 
   // Mốc "lần đầu thấy" chỉ đặt một lần: điều kiện IS NULL giữ đúng mốc đầu khi hai webhook chạy song song.
   if (status === 'DELIVERED' && !payloadDeliveredAt) {

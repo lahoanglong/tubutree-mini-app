@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { click, flush, render as mount, type Rendered } from '@/test-utils/dom';
 
-const m = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), push: vi.fn(), add: vi.fn(), zaloLink: vi.fn(async () => {}), phase: 'authenticated' as string, cfg: { isLoaded: true, phoneLinkEnabled: false } as Record<string, unknown> }));
+const m = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), push: vi.fn(), add: vi.fn(), zaloLink: vi.fn(async () => {}), logout: vi.fn(async () => {}), track: vi.fn(), phase: 'authenticated' as string, cfg: { isLoaded: true, phoneLinkEnabled: false } as Record<string, unknown> }));
 vi.mock('@/lib/use-public-config', () => ({ usePublicConfig: () => m.cfg }));
 vi.mock('@/components/account/phone-link-card', () => ({
   PhoneLinkCard: ({ onLinked }: { onLinked?: (p: string) => void }) => (
@@ -19,15 +19,15 @@ vi.mock('@/lib/shop-client', () => ({ addToCart: m.add, formatVnd: (n: number) =
 vi.mock('@/components/ui/page-header', () => ({ PageHeader: ({ title }: { title: string }) => <h1>{title}</h1> }));
 const fx = vi.hoisted(() => ({ copy: vi.fn(), card: null as null | { png: string; file: File; fileName: string }, render: vi.fn() }));
 vi.mock('@/lib/auth-context', () => ({
-  useAuth: () => ({ startZaloLink: m.zaloLink }),
+  useAuth: () => ({ startZaloLink: m.zaloLink, logout: m.logout }),
   useOptionalAuth: () => ({ user: { referralCode: 'KHACH01', phone: '0901234567', fullName: 'Nguyễn Văn An' } }),
 }));
+vi.mock('@/lib/analytics', async (orig) => ({ ...(await orig<object>()), trackPurchase: m.track }));
 vi.mock('@/lib/copy-text', () => ({ copyText: fx.copy }));
 vi.mock('@/lib/wheel-card-png', () => ({ renderWheelCard: (c: unknown) => (fx.render(c), Promise.resolve(fx.card)) }));
 vi.mock('@/components/login-required', () => ({
   AuthLoading: () => null,
   SessionUnavailable: () => null,
-  LoginRequired: ({ message, returnTo }: { message: string; returnTo: string }) => <p>{message} đăng nhập rồi về {returnTo}</p>,
 }));
 
 import EventGiftCard from './gift-card';
@@ -40,6 +40,9 @@ const render = (ui: React.ReactElement) => {
   return r.container;
 };
 const button = (root: ParentNode, text: string) => [...root.querySelectorAll('button')].find((b) => b.textContent?.trim() === text)!;
+
+const shopLinks = (root: ParentNode) => [...root.querySelectorAll('a')].filter((a) => a.textContent === 'Xem sản phẩm').map((a) => a.getAttribute('href'));
+const wheelTap = (root: ParentNode) => root.querySelector<HTMLButtonElement>('button[aria-label="Chạm vòng để quay"]')!;
 
 const mission = () => ({ code: 'FOLLOW_SHOPEE_PINEBOO', title: 'Follow Shopee Pineboo', url: 'https://shopee.vn/pineboo', sub: '+1 lượt', kind: 'open', label: 'Mở & Follow', waitMs: null });
 const state = (me: object = {}) => ({
@@ -74,6 +77,26 @@ async function openWheel(welcome = 0) {
 }
 
 describe('Trang quay quà (web)', () => {
+  it('vòng hiện ra thì tạo sẵn âm thanh lúc máy rảnh, khách chạm QUAY không phải chờ tạo', async () => {
+    const made = vi.fn();
+    vi.stubGlobal(
+      'AudioContext',
+      class {
+        state = 'suspended';
+        resume = async () => undefined;
+        constructor() {
+          made();
+        }
+      },
+    );
+    try {
+      await openWheel();
+      await vi.waitFor(() => expect(made).toHaveBeenCalledTimes(1), { timeout: 2000 });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('khách chưa đăng nhập: thấy vòng quay, danh sách giải, thể lệ, rồi mới mời đăng nhập và quay lại đúng trang; không gọi lệnh ghi', async () => {
     m.phase = 'guest';
     m.get.mockResolvedValue({ ...state(), me: null });
@@ -85,7 +108,14 @@ describe('Trang quay quà (web)', () => {
     expect(root.textContent).toContain('Vòng quay Giáng Sinh 2026');
     expect(root.textContent).toContain('Ly tre');
     expect(root.textContent).toContain('Thể lệ một');
-    expect(root.textContent).toContain('Đăng nhập để nhận 3 lượt quay miễn phí. đăng nhập rồi về /su-kien/christmas-2026');
+    expect(root.textContent).toContain('Đăng nhập để nhận 3 lượt quay miễn phí.');
+    const login = [...root.querySelectorAll('a')].find((a) => a.textContent === 'Đăng nhập')!;
+    expect(login.getAttribute('href')).toBe('/dang-nhap?returnTo=%2Fsu-kien%2Fchristmas-2026');
+    expect(m.track).toHaveBeenCalledWith('login_wall_shown', expect.anything());
+    // Nút đăng nhập nằm ngay dưới vòng, trước danh sách giải.
+    expect(login.compareDocumentPosition(root.querySelector('h3')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    click(wheelTap(root));
+    expect(m.push).toHaveBeenCalledWith('/dang-nhap?returnTo=%2Fsu-kien%2Fchristmas-2026');
     expect(m.post).not.toHaveBeenCalled();
   });
 
@@ -96,7 +126,7 @@ describe('Trang quay quà (web)', () => {
     await flush();
     await flush();
     await flush();
-    expect(root.textContent).toContain('đăng nhập rồi về /quay-qua');
+    expect(root.querySelector('a[href="/dang-nhap?returnTo=%2Fquay-qua"]')).not.toBeNull();
     expect(root.querySelector('[data-testid=wheel]')).not.toBeNull();
   });
 
@@ -162,22 +192,36 @@ describe('Trang quay quà (web)', () => {
     m.cfg = { isLoaded: true, phoneLinkEnabled: false };
   });
 
-  it('sự kiện chỉ cho Zalo, tài khoản đăng nhập email: không có nút quay; cờ Zalo web bật thì có nút gắn Zalo quay lại đúng trang', async () => {
+  it('sự kiện chỉ cho Zalo, tài khoản đăng nhập email: luôn có nút Đăng nhập bằng Zalo quay lại đúng trang, kể cả khi cờ zaloLinkPublic tắt; chạm vòng cũng mở Zalo', async () => {
     m.post.mockResolvedValue({ ...state({ tickets: 3, needsZalo: true }), welcomeText: '' });
     m.cfg = { isLoaded: true, zaloLinkPublic: false };
-    let root = render(<EventWheelView />);
+    m.zaloLink.mockReturnValue(new Promise(() => undefined));
+    const root = render(<EventWheelView />);
     await flush();
     await flush();
     expect(root.textContent).toContain('Vòng quay này dành cho tài khoản Zalo.');
-    expect(root.textContent).not.toContain('QUAY NGAYCòn 3 lượt');
-    expect(root.textContent).not.toContain('Đăng nhập bằng Zalo');
-    m.cfg = { isLoaded: true, zaloLinkPublic: true };
-    root = render(<EventWheelView />);
-    await flush();
-    await flush();
-    await act(async () => click(button(root, 'Đăng nhập bằng Zalo')));
-    expect(m.zaloLink).toHaveBeenCalledWith(expect.stringContaining('/quay-qua'));
+    expect(root.textContent).not.toContain('QUAY NGAY');
+    expect(button(root, 'Đăng nhập bằng Zalo')).toBeDefined();
+    await act(async () => click(wheelTap(root)));
+    expect(m.zaloLink).toHaveBeenCalledTimes(1);
+    expect(m.zaloLink).toHaveBeenCalledWith('/quay-qua');
+    expect(button(root, 'Đang mở Zalo…').disabled).toBe(true);
+    m.zaloLink.mockResolvedValue(undefined);
     m.cfg = { isLoaded: true, phoneLinkEnabled: false };
+  });
+
+  it('Zalo này đã thuộc tài khoản khác: nút đổi sang đăng xuất rồi vào bằng Zalo, không lặp lại đúng lỗi cũ', async () => {
+    sessionStorage.setItem('tubu_zalo_link_result', JSON.stringify({ kind: 'conflict', message: 'Tài khoản Zalo này đang dùng cho một tài khoản Tubu Tree khác.' }));
+    m.post.mockResolvedValue({ ...state({ needsZalo: true }), welcomeText: '' });
+    const root = render(<EventWheelView />);
+    await flush();
+    await flush();
+    expect(root.querySelector('[role=alert]')?.textContent).toContain('đang dùng cho một tài khoản Tubu Tree khác');
+    await act(async () => click(button(root, 'Đăng xuất và vào bằng Zalo')));
+    expect(m.logout).toHaveBeenCalled();
+    expect(m.zaloLink).not.toHaveBeenCalled();
+    expect(m.push).toHaveBeenCalledWith('/dang-nhap?returnTo=%2Fquay-qua');
+    sessionStorage.clear();
   });
 
   it('sự kiện chỉ cho Zalo, tài khoản chưa nối Zalo: một lối nối Zalo, không mời làm nhiệm vụ hay mở rương sẽ bị từ chối', async () => {
@@ -225,6 +269,7 @@ describe('Trang quay quà (web)', () => {
     await flush();
     expect(button(root, 'Đã hết lượt quay').disabled).toBe(true);
     expect(root.textContent).toContain('Bạn đã dùng hết 3 lượt quay. Cảm ơn bạn đã tham gia!');
+    expect(shopLinks(root)).toEqual(['/san-pham']);
   });
 
   it('đủ lượt mở rương: câu mời mở rương', async () => {
@@ -242,6 +287,7 @@ describe('Trang quay quà (web)', () => {
     await flush();
     await flush();
     expect(root.textContent).toContain('đã kết thúc ngày 31/12. Quà đã trúng vẫn giữ đủ 7 ngày');
+    expect(shopLinks(root)).toEqual(['/san-pham']);
   });
 
   it('lần đầu vào: báo 3 lượt chào mừng', async () => {
@@ -282,6 +328,92 @@ describe('Trang quay quà (web)', () => {
     await act(async () => click(button(root, 'QUAY NGAYCòn 3 lượt')));
     expect(m.post).toHaveBeenCalledTimes(2);
     expect(m.post.mock.calls[0]![1]).toEqual(m.post.mock.calls[1]![1]);
+  });
+
+  it('chạm vào vòng (chữ QUAY) cũng quay, đổi trạng thái ngay trong lần bấm; bấm dồn chỉ gửi một lượt', async () => {
+    const root = await openWheel();
+    m.post.mockClear();
+    m.post.mockReturnValue(new Promise(() => undefined));
+    act(() => {
+      click(wheelTap(root));
+      click(wheelTap(root));
+    });
+    expect(button(root, 'Đang quay…').disabled).toBe(true);
+    expect(m.post).toHaveBeenCalledTimes(1);
+    expect(m.post.mock.calls[0]![0]).toBe('/event-wheel/events/christmas-2026/spin');
+  });
+
+  it('máy chủ quá 8 giây: báo chậm, nút Thử lại gửi đúng khoá cũ; câu trả lời muộn không mở hộp quà', async () => {
+    const root = await openWheel();
+    m.post.mockClear();
+    vi.useFakeTimers();
+    let late: (v: unknown) => void = () => undefined;
+    m.post.mockReturnValue(new Promise((r) => (late = r)));
+    await act(async () => click(button(root, 'QUAY NGAYCòn 3 lượt')));
+    await act(async () => void vi.advanceTimersByTime(8100));
+    expect(root.querySelector('[role=alert]')?.textContent).toContain('lượt này không bị trừ hai lần');
+    expect(button(root, 'QUAY NGAYCòn 3 lượt').disabled).toBe(false);
+    await act(async () => late({ result: { id: 's1', prizeId: 'p1', label: '50 Điểm Xanh', type: 'POINTS' }, state: state({ tickets: 2 }) }));
+    await act(async () => void vi.advanceTimersByTime(5000));
+    expect(root.querySelector('[role=dialog]')).toBeNull();
+    await act(async () => click(button(root, 'Thử lại')));
+    expect(m.post).toHaveBeenCalledTimes(2);
+    expect((m.post.mock.calls[1]![1] as { key: string }).key).toBe((m.post.mock.calls[0]![1] as { key: string }).key);
+    expect(root.querySelector('[role=alert]')).toBeNull();
+  });
+
+  it('máy chủ từ chối (hết lượt ở tab khác): nói lý do, không mời thử lại, tải lại số lượt', async () => {
+    const root = await openWheel();
+    m.post.mockRejectedValue(Object.assign(new Error('Bạn đã hết lượt quay.'), { status: 400 }));
+    m.get.mockResolvedValue(state({ tickets: 0 }));
+    await act(async () => click(button(root, 'QUAY NGAYCòn 3 lượt')));
+    await flush();
+    expect(root.querySelector('[role=alert]')?.textContent).toBe('Bạn đã hết lượt quay.');
+    expect(button(root, 'Hết lượt, làm nhiệm vụ để quay tiếp')).toBeDefined();
+  });
+
+  it('hết lượt còn nhiệm vụ: nút chính và vòng đưa khách xuống nhiệm vụ; nhiệm vụ nằm ngay dưới vòng, trước rương và túi quà', async () => {
+    m.post.mockResolvedValue({ ...state({ tickets: 0, gifts: [{ id: 'c1', label: 'Ly tre', status: 'AVAILABLE', expiresAt: '2027-01-01T00:00:00Z', live: true, sub: '' }] }), welcomeText: '' });
+    const root = render(<EventWheelView />);
+    await flush();
+    await flush();
+    const scroll = vi.fn();
+    (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView = scroll;
+    click(button(root, 'Hết lượt, làm nhiệm vụ để quay tiếp'));
+    click(wheelTap(root));
+    expect(scroll).toHaveBeenCalledTimes(2);
+    delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+    const text = root.textContent!;
+    expect(text.indexOf('Follow Shopee Pineboo')).toBeLessThan(text.indexOf('Đã quay 0 lượt'));
+    expect(text.indexOf('Follow Shopee Pineboo')).toBeLessThan(text.indexOf('Túi quà của tôi'));
+  });
+
+  it('nhận lượt nhiệm vụ: nút hiện đang xử lý, xong báo số lượt cộng ngay tại dòng; lỗi cũng báo tại dòng', async () => {
+    const claim = { groups: [{ title: 'Shopee', collapsed: false, items: [{ ...mission(), kind: 'claim', label: 'Nhận +1 lượt' }] }] };
+    m.post.mockResolvedValue({ ...state(claim), welcomeText: '' });
+    const root = render(<EventWheelView />);
+    await flush();
+    await flush();
+    let answer: (v: unknown) => void = () => undefined;
+    m.post.mockReturnValue(new Promise((_, no) => (answer = no)));
+    await act(async () => click(button(root, 'Nhận +1 lượt')));
+    expect(button(root, 'Đang xử lý…').disabled).toBe(true);
+    await act(async () => answer(new Error('Mất mạng rồi.')));
+    expect(root.querySelector('[role=alert]')?.textContent).toBe('Mất mạng rồi.');
+    m.post.mockResolvedValue(state({ tickets: 4, groups: [{ title: 'Shopee', collapsed: false, items: [{ ...mission(), kind: 'done', label: 'Đã nhận' }] }] }));
+    await act(async () => click(button(root, 'Nhận +1 lượt')));
+    expect(root.querySelector('[role=status]')?.textContent).toBe('Đã cộng 1 lượt quay cho bạn.');
+  });
+
+  it('không mở được vòng quay: có nút Thử lại, bấm thì tải lại', async () => {
+    m.get.mockRejectedValueOnce(new Error('Tải chậm quá, thử lại nhé.'));
+    m.post.mockResolvedValue({ ...state(), welcomeText: '' });
+    const root = render(<EventWheelView />);
+    await flush();
+    expect(root.textContent).toContain('Tải chậm quá');
+    await act(async () => click(button(root, 'Thử lại')));
+    await flush();
+    expect(button(root, 'QUAY NGAYCòn 3 lượt')).toBeDefined();
   });
 });
 
@@ -329,10 +461,13 @@ describe('Quà 0đ ở giỏ và thanh toán (web)', () => {
     expect(link?.getAttribute('href')).toBe('/thanh-toan');
   });
 
-  it('thanh toán: không có nút bỏ quà hay gợi ý', async () => {
+  it('thanh toán: không gợi ý mua thêm, vẫn có nút Bỏ quà để gỡ khi số nhận hàng đã nhận quà', async () => {
     const root = await show({ subtotal: 0 });
     expect(root.textContent).toContain('Ly tre Pineboo');
-    expect(root.querySelectorAll('button')).toHaveLength(0);
+    expect([...root.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Bỏ quà']);
+    m.post.mockResolvedValue({ ok: true });
+    await act(async () => click(button(root, 'Bỏ quà')));
+    expect(m.post).toHaveBeenLastCalledWith('/event-wheel/gifts/c1/cart', expect.objectContaining({ on: false }));
   });
 });
 

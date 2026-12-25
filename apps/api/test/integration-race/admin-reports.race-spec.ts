@@ -368,7 +368,7 @@ describe('Báo cáo admin (real Postgres)', () => {
       expect(n('c:shopee')).toBe(1);
       expect(n('c:unknown')).toBe(1);
       expect(n('__nocampaign')).toBe(2);
-      expect(r.rows.find((c) => c.source === 'c:card-2611')?.label).toBe('Thẻ hộp hàng 2611');
+      expect(r.rows.find((c) => c.source === 'c:card-2611')?.label).toBe('Thẻ in 2611');
       expect(r.rows.find((c) => c.source === '__nocampaign')?.label).toBe('Không thuộc chiến dịch nào');
     });
   });

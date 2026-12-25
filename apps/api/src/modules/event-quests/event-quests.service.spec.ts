@@ -129,7 +129,14 @@ function world(opts: { flags?: Partial<Record<string, boolean>>; quests?: any[];
   };
 }
 
-const rightAnswers = (ids: string[]) => ids.map((id) => ECO_QUIZ_BANK.find((q) => q.id === id)!.correct as number);
+const bankOf = (question: string) => ECO_QUIZ_BANK.find((b) => b.question === question)!;
+/** Ô đúng theo thứ tự khách đang thấy: tìm theo chữ của đáp án, không theo vị trí trong ngân hàng. */
+const rightAnswers = (shown: readonly { question: string; options: readonly string[] }[]) =>
+  shown.map((s) => {
+    const q = bankOf(s.question);
+    return s.options.indexOf(q.options[q.correct]);
+  });
+const idsOf = (shown: readonly { id: string }[]) => shown.map((q) => q.id);
 
 describe('EventQuestsService', () => {
   it('cờ event_quests.enabled tắt: màn trả enabled false, nhận lượt báo không có', async () => {
@@ -183,7 +190,7 @@ describe('EventQuestsService', () => {
     await expect(w.svc.claimQuest('noel-2026', 'q3', 'u1')).rejects.toThrow(/hôm nay/i);
     expect(w.tickets()).toBe(2);
     const quiz = await w.svc.quiz('noel-2026', 'u1');
-    const res = await w.svc.submitQuiz('noel-2026', 'u1', rightAnswers(quiz.questions!.map((q) => q.id)));
+    const res = await w.svc.submitQuiz('noel-2026', 'u1', rightAnswers(quiz.questions!));
     expect(res.passed).toBe(true);
     expect(res.ticketsGranted).toBe(1); // còn 1 chỗ trong trần tổng 3
     expect(w.tickets()).toBe(3);
@@ -278,15 +285,61 @@ describe('EventQuestsService', () => {
       expect(b.questions!.map((q) => q.id)).toEqual(a.questions!.map((q) => q.id));
     });
 
+    it('đáp án được xáo: ô đúng chia đều bốn vị trí, thứ tự giữ nguyên khi tải lại', async () => {
+      const w = world();
+      const hits = [0, 0, 0, 0];
+      let moved = 0;
+      const users = 80;
+      for (let u = 0; u < users; u++) {
+        w.db.user.rows.push({ id: `p${u}`, phone: `09${u}`, isBlocked: false, zaloId: `z${u}` });
+        const { questions } = await w.svc.quiz('noel-2026', `p${u}`);
+        expect((await w.svc.quiz('noel-2026', `p${u}`)).questions).toEqual(questions);
+        for (const i of rightAnswers(questions!)) hits[i]!++;
+        for (const s of questions!) {
+          const bank = bankOf(s.question);
+          expect([...s.options].sort()).toEqual([...bank.options].sort());
+          if (s.options.join('|') !== bank.options.join('|')) moved++;
+        }
+      }
+      const total = users * 5;
+      expect(moved).toBeGreaterThan(total / 2);
+      expect(Math.max(...hits)).toBeLessThan(total * 0.33);
+      expect(Math.min(...hits)).toBeGreaterThan(total * 0.17);
+    });
+
+    it('xem lại bài đã nộp thấy đúng ô đã chọn; DB lưu theo thứ tự ngân hàng nên bài nộp trước khi có xáo vẫn đọc đúng', async () => {
+      const w = world();
+      const shown = (await w.svc.quiz('noel-2026', 'u1')).questions!;
+      const picks = [3, 0, 2, 1, -1];
+      const r = await w.svc.submitQuiz('noel-2026', 'u1', picks, idsOf(shown));
+      expect(r.review!.map((q) => q.options)).toEqual(shown.map((q) => q.options));
+      expect(r.review!.map((q) => q.picked)).toEqual([3, 0, 2, 1, null]);
+      expect(r.review!.map((q) => q.correct)).toEqual(rightAnswers(shown));
+      const row = w.db.seasonalEventQuizAttempt.rows[0];
+      expect(row.questionIds).toEqual(shown.map((s) => bankOf(s.question).id));
+      expect(row.answers).toEqual(
+        picks.map((p, i) => (p < 0 ? -1 : (bankOf(shown[i]!.question).options as string[]).indexOf(shown[i]!.options[p]!))),
+      );
+      expect(await w.svc.quiz('noel-2026', 'u1')).toEqual(r);
+    });
+
+    it('trang mở từ trước khi có xáo (id câu không mang dấu) nộp bài: báo tải lại, không chấm nhầm ô, không mất bài trong ngày', async () => {
+      const w = world();
+      const shown = (await w.svc.quiz('noel-2026', 'u1')).questions!;
+      const oldIds = shown.map((s) => bankOf(s.question).id);
+      await expect(w.svc.submitQuiz('noel-2026', 'u1', [1, 1, 1, 1, 1], oldIds)).rejects.toBeInstanceOf(ConflictException);
+      expect(w.db.seasonalEventQuizAttempt.rows).toHaveLength(0);
+    });
+
     it('đúng 4/5 được +1 lượt; nộp lại không chấm lại, không cấp thêm', async () => {
       const w = world();
-      const ids = (await w.svc.quiz('noel-2026', 'u1')).questions!.map((q) => q.id);
-      const answers = rightAnswers(ids);
+      const shown = (await w.svc.quiz('noel-2026', 'u1')).questions!;
+      const answers = rightAnswers(shown);
       answers[0] = (answers[0]! + 1) % 4;
       const r = await w.svc.submitQuiz('noel-2026', 'u1', answers);
       expect(r).toMatchObject({ score: 4, passed: true, ticketsGranted: 1 });
-      expect(r.review![0]).toMatchObject({ correct: rightAnswers(ids)[0] });
-      const again = await w.svc.submitQuiz('noel-2026', 'u1', rightAnswers(ids));
+      expect(r.review![0]).toMatchObject({ correct: rightAnswers(shown)[0] });
+      const again = await w.svc.submitQuiz('noel-2026', 'u1', rightAnswers(shown));
       expect(again).toMatchObject({ score: 4, ticketsGranted: 1 });
       expect(w.tickets()).toBe(1);
       const after = await w.svc.quiz('noel-2026', 'u1');
@@ -295,8 +348,8 @@ describe('EventQuestsService', () => {
 
     it('đúng 3/5 không được lượt', async () => {
       const w = world();
-      const ids = (await w.svc.quiz('noel-2026', 'u1')).questions!.map((q) => q.id);
-      const answers = rightAnswers(ids).map((a, i) => (i < 2 ? (a + 1) % 4 : a));
+      const shown = (await w.svc.quiz('noel-2026', 'u1')).questions!;
+      const answers = rightAnswers(shown).map((a, i) => (i < 2 ? (a + 1) % 4 : a));
       const r = await w.svc.submitQuiz('noel-2026', 'u1', answers);
       expect(r).toMatchObject({ score: 3, passed: false, ticketsGranted: 0 });
       expect(w.tickets()).toBe(0);
@@ -305,34 +358,51 @@ describe('EventQuestsService', () => {
     it('tải câu 23:59, nộp sau nửa đêm: báo tải lại, không chấm theo bộ câu ngày mới, không ghi bài', async () => {
       const w = world();
       w.advance(13 * 3_600_000 + 59 * 60_000); // 23:59 giờ VN
-      const ids = (await w.svc.quiz('noel-2026', 'u1')).questions!.map((q) => q.id);
+      const shown = (await w.svc.quiz('noel-2026', 'u1')).questions!;
       w.advance(2 * 60_000);
-      await expect(w.svc.submitQuiz('noel-2026', 'u1', rightAnswers(ids), ids)).rejects.toBeInstanceOf(ConflictException);
+      await expect(w.svc.submitQuiz('noel-2026', 'u1', rightAnswers(shown), idsOf(shown))).rejects.toBeInstanceOf(ConflictException);
       expect(w.db.seasonalEventQuizAttempt.rows).toHaveLength(0);
-      const fresh = (await w.svc.quiz('noel-2026', 'u1')).questions!.map((q) => q.id);
-      const r = await w.svc.submitQuiz('noel-2026', 'u1', rightAnswers(fresh), fresh);
+      const fresh = (await w.svc.quiz('noel-2026', 'u1')).questions!;
+      const r = await w.svc.submitQuiz('noel-2026', 'u1', rightAnswers(fresh), idsOf(fresh));
       expect(r).toMatchObject({ passed: true, ticketsGranted: 1 });
     });
 
     it('câu bỏ trống gửi -1, tính là sai', async () => {
       const w = world();
-      const ids = (await w.svc.quiz('noel-2026', 'u1')).questions!.map((q) => q.id);
-      const answers = rightAnswers(ids);
+      const shown = (await w.svc.quiz('noel-2026', 'u1')).questions!;
+      const answers = rightAnswers(shown);
       answers[4] = -1;
-      await expect(w.svc.submitQuiz('noel-2026', 'u1', answers, ids)).resolves.toMatchObject({ score: 4 });
+      await expect(w.svc.submitQuiz('noel-2026', 'u1', answers, idsOf(shown))).resolves.toMatchObject({ score: 4 });
     });
 
     it('ngày sau ra câu khác câu hôm trước', async () => {
       const w = world();
-      const ids = (await w.svc.quiz('noel-2026', 'u1')).questions!.map((q) => q.id);
-      await w.svc.submitQuiz('noel-2026', 'u1', rightAnswers(ids));
+      const shown = (await w.svc.quiz('noel-2026', 'u1')).questions!;
+      await w.svc.submitQuiz('noel-2026', 'u1', rightAnswers(shown));
       w.advance(DAY);
-      const next = (await w.svc.quiz('noel-2026', 'u1')).questions!.map((q) => q.id);
-      expect(next.some((id) => ids.includes(id))).toBe(false);
+      const next = idsOf((await w.svc.quiz('noel-2026', 'u1')).questions!);
+      expect(next.some((id) => idsOf(shown).includes(id))).toBe(false);
     });
   });
 
   describe('Phân loại rác', () => {
+    it('bắt đầu ván: món chỉ có id, tên, hình; không kèm thùng đúng hay seed sinh dãy', async () => {
+      const w = world();
+      const run = await w.svc.startGame('noel-2026', 'u1');
+      expect(Object.keys(run).sort()).toEqual(['items', 'passScore', 'runId', 'seconds']);
+      for (const item of run.items) expect(Object.keys(item).sort()).toEqual(['emoji', 'id', 'name']);
+      expect(JSON.stringify(run)).not.toContain(w.db.seasonalEventGameRun.rows[0].seed);
+    });
+
+    it('ván bị từ chối vì nộp sớm không trả thùng đúng', async () => {
+      const w = world();
+      const run = await w.svc.startGame('noel-2026', 'u1');
+      w.advance(10_000);
+      const r = await w.svc.finishGame('noel-2026', 'u1', run.runId, ['food', 'food', 'food', 'food', 'food']);
+      expect(r).toMatchObject({ passed: false, review: [] });
+      expect(r).not.toHaveProperty('correct');
+    });
+
     it('nộp trước khi hết giờ bị từ chối; đủ điểm sau 40 giây được +1 lượt, ván thứ hai trong ngày không cấp thêm', async () => {
       const w = world();
       const run = await w.svc.startGame('noel-2026', 'u1');
@@ -414,10 +484,10 @@ describe('EventQuestsService', () => {
       await expect(w.svc.startGame('noel-2026', 'u1')).rejects.toMatchObject(needZalo);
     });
 
-    it('thiếu cả SĐT lẫn Zalo: báo Zalo trước để màn hiện nút nối; đã có Zalo mà thiếu SĐT thì báo SĐT', async () => {
+    it('thiếu cả SĐT lẫn Zalo: báo Zalo để màn hiện nút nối; đã có Zalo mà chưa có SĐT vẫn chơi được', async () => {
       await expect(mk({ phone: null }).svc.startGame('noel-2026', 'u1')).rejects.toMatchObject(needZalo);
       await expect(mk({ zaloId: 'email_ab12' }).svc.quiz('noel-2026', 'u1')).rejects.toMatchObject(needZalo);
-      await expect(mk({ phone: null, zaloId: 'zapp1' }).svc.startGame('noel-2026', 'u1')).rejects.toThrow(/số điện thoại/);
+      await expect(mk({ phone: null, zaloId: 'zapp1' }).svc.startGame('noel-2026', 'u1')).resolves.toBeDefined();
     });
 
     it('lượt đã nhận trước khi sự kiện bật requireZalo còn nguyên', async () => {

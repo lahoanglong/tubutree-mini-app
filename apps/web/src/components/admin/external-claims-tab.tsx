@@ -182,7 +182,7 @@ export function ExternalClaimsTab({ isAdmin, canAct, meId, seed }: Who & { seed?
           }}
           className="rounded-card border border-stone-200 bg-stone-0"
         >
-          <summary className="flex min-h-[44px] cursor-pointer items-center px-4 text-sm font-medium text-stone-900 sm:min-h-[36px]">Cài đặt và mã QR bỏ hộp</summary>
+          <summary className="flex min-h-[44px] cursor-pointer items-center px-4 text-sm font-medium text-stone-900 sm:min-h-[36px]">Cài đặt và thẻ in mã QR</summary>
           {setupOpened && (
             <div className="space-y-3 border-t border-stone-200 p-3">
               <ExternalO2oSettingsCard />

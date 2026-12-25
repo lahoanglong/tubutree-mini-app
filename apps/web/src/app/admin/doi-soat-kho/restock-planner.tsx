@@ -8,7 +8,7 @@ import { BTN_SECONDARY, FIELD_XS, ListSkeleton, LoadError, Notice, ToneBadge } f
 import { actionErrorText } from '@/lib/admin-error-text';
 import type { Tone } from '@/lib/recycling';
 import { useDebounced } from '@/lib/use-debounced';
-import { GuestWaiters } from './guest-waiters';
+import { GuestReady, GuestWaiters } from './guest-waiters';
 import {
   RESTOCK_TARGET_DAYS_DEFAULT,
   RESTOCK_TARGET_DAYS_OPTIONS,
@@ -40,7 +40,8 @@ export function RestockPlanner() {
     queryFn: () => getRestockPlan(days, term, supplier),
     placeholderData: keepPreviousData,
   });
-  const csv = useMutation({ mutationFn: () => downloadRestockPoCsv(days, term, supplier) });
+  // Chỉ đọc. Làm cũ khoá admin ở đây sẽ gỡ nút Hoàn tác của khách vừa đánh dấu (guest-waiters.tsx).
+  const csv = useMutation({ mutationFn: () => downloadRestockPoCsv(days, term, supplier), meta: { skipAdminInvalidate: true } });
 
   const report = q.data;
   const shownTerm = report?.q ?? term;
@@ -54,6 +55,7 @@ export function RestockPlanner() {
       <h2 id="restock-plan-title" className="sr-only">
         Biến thể nên nhập thêm
       </h2>
+      <GuestReady />
       <div className="grid grid-cols-2 gap-2">
         <label className="min-w-0 text-xs text-stone-600">
           Nhập đủ bán
@@ -180,7 +182,8 @@ export function RestockPlanner() {
                         </span>
                       )}
                     </div>
-                    {(r.guestWaiting ?? 0) > 0 && <GuestWaiters variationId={r.variationId} count={r.guestWaiting!} />}
+                    {/* Món đang có hàng thì danh sách nằm ở khối "Hàng đã về", không lặp ở đây. */}
+                    {r.stock <= 0 && (r.guestWaiting ?? 0) > 0 && <GuestWaiters variationId={r.variationId} count={r.guestWaiting!} />}
                   </li>
                 );
               })}

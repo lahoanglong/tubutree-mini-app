@@ -185,7 +185,7 @@ export function CouponList() {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="font-mono font-semibold text-stone-900">{c.code}</span>
                 <div className="flex flex-wrap gap-1">
-                  {c.scope === 'CLAIM' && (c.listed ? <ToneBadge tone="success">Hiện ở mục Nhận mã</ToneBadge> : <ToneBadge tone="neutral">Ẩn · thẻ hộp hàng</ToneBadge>)}
+                  {c.scope === 'CLAIM' && (c.listed ? <ToneBadge tone="success">Hiện ở mục Nhận mã</ToneBadge> : <ToneBadge tone="neutral">Ẩn · thẻ in</ToneBadge>)}
                   {c.newCustomerOnly && <ToneBadge tone="info">Chỉ khách mới</ToneBadge>}
                   <ToneBadge tone={st.tone}>{st.label}</ToneBadge>
                 </div>

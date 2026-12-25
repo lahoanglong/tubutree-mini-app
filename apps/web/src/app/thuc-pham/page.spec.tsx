@@ -90,6 +90,19 @@ describe('/thuc-pham', () => {
     expect(seen.size).toBe(793);
   });
 
+  it('trang nào cũng dẫn thẳng tới đủ 17 trang: máy tìm kiếm tới mọi món sau 2 lượt đi từ trang gốc, không phải lần theo 16 lượt "Trang sau"', async () => {
+    serve(793);
+    const want = ['/thuc-pham', ...Array.from({ length: 16 }, (_, i) => `/thuc-pham?trang=${i + 2}`)];
+    for (const sp of [{}, { trang: '9' }, { trang: '17' }] as Record<string, string>[]) {
+      const numbers = [...(await render(sp)).querySelectorAll('[data-zone-pager] ol a')];
+      expect(numbers.map((a) => a.getAttribute('href'))).toEqual(want);
+      expect(numbers.filter((a) => a.getAttribute('aria-current')).map((a) => a.textContent)).toEqual([sp.trang ?? '1']);
+    }
+    const filtered = await render({ nhom: 'hai-san' });
+    expect(filtered.querySelector('[data-zone-pager] a[rel="next"]')).not.toBeNull();
+    expect(filtered.querySelector('[data-zone-pager] ol')).toBeNull();
+  });
+
   it('ít món: không phân trang; parsePage chịu đầu vào lạ; API lỗi: vẫn dựng trang rỗng, không 500', async () => {
     expect([parsePage(undefined), parsePage('0'), parsePage('-3'), parsePage('2.5'), parsePage(['4', '5']), parsePage('7')]).toEqual([1, 1, 1, 1, 4, 7]);
     serve(5);
@@ -135,24 +148,23 @@ describe('/thuc-pham', () => {
     expect((await generateMetadata({ searchParams: Promise.resolve({ nhom: 'khong-co' }) })).robots).toBeUndefined();
   });
 
-  it('nhóm mới (Gia vị & dầu ăn) chỉ hiện khi khu đã phân loại đủ hàng; lọc ra đúng món', async () => {
-    const serveGrouped = (n: number) => mocks.http.mockResolvedValue({ data: Array.from({ length: 20 }, (_, i) => ({ ...prod(i), name: `Hộp lạ ${i}`, ...(i < n ? { zoneGroup: 'gia-vi' } : {}) })), meta: { page: 1, limit: 100, total: 20 } });
+  it('ba nhóm đóng gói nhận theo tên: đứng sau nhóm tươi, có số món, lọc ra đúng món; nhóm 0 món thì ẩn', async () => {
+    const names = ['Rau muống (kg)', 'Tôm sú (kg)', 'Nước Mắm Nam Ngư 500ml', 'Dầu Hào Maggi 350g', 'Phở Bò Vifon 65g', 'Găng Tay Cao Su (Thùng)'];
     const labels = async (sp?: Record<string, string>) => chips(await render(sp)).map((a) => a.textContent);
-    serveGrouped(5);
-    expect((await labels()).map((l) => l!.replace(/ \(\d+\)/, ''))).toEqual(['Tất cả', 'Trứng', 'Hải sản', 'Thịt tươi', 'Trái cây', 'Rau củ']);
-    // Địa chỉ khách đã lưu lúc nhóm đang ẩn: nút đang chọn vẫn hiện để bấm bỏ được.
-    expect(await labels({ nhom: 'gia-vi' })).toContain('Gia vị & dầu ăn');
-    serveGrouped(15);
-    expect(await labels()).toContain('Gia vị & dầu ăn (15)');
-    expect(await labels()).not.toContain('Đồ uống & sữa (0)');
-    expect((await render({ nhom: 'gia-vi' })).querySelectorAll('[data-zone-market] li')).toHaveLength(15);
+    serve(names.length, (i) => ({ ...prod(i), name: names[i]! }));
+    expect(await labels()).toEqual(['Tất cả', 'Hải sản (1)', 'Rau củ (1)', 'Gia vị (2)', 'Mì, bún, đồ khô (1)']);
+    const cards = [...(await render({ nhom: 'gia-vi' })).querySelectorAll('[data-zone-market] [data-slug]')].map((e) => e.getAttribute('data-slug'));
+    expect(cards).toEqual(['p2', 'p3']);
+    // Địa chỉ khách đã lưu của nhóm nay hết hàng: nút đang chọn vẫn hiện để bấm bỏ được.
+    expect(await labels({ nhom: 'do-uong' })).toContain('Đồ uống (0)');
+    expect(String((await generateMetadata({ searchParams: Promise.resolve({ nhom: 'do-kho' }) })).title)).toContain('Mì, bún, đồ khô');
   });
 
   it('nhóm trống: câu riêng cho trang lọc, bộ lọc vẫn hiện để đổi nhóm', async () => {
-    serve(0);
+    serve(3, (i) => ({ ...prod(i), name: 'Rau muống (kg)' }));
     const doc = await render({ nhom: 'trai-cay' });
     expect(doc.body.textContent).toContain(fillWebCopy('foodZone.emptyFiltered'));
-    expect(chips(doc).length).toBeGreaterThan(3);
+    expect(chips(doc).map((a) => a.textContent)).toEqual(['Tất cả', 'Trái cây (0)', 'Rau củ (3)']);
   });
 
   const ldOf = (doc: Document) => [...doc.querySelectorAll('script[type="application/ld+json"]')].map((s) => JSON.parse(s.textContent!) as { '@context': string; '@graph': Record<string, unknown>[] });

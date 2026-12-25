@@ -16,7 +16,7 @@ describe('Admin orders — tìm kiếm và trạng thái hoàn tiền (real Post
     await prisma.$connect();
     admin = new AdminService(
       prisma,
-      {} as never,
+      { get: async (_key: string, fallback: unknown) => fallback } as never,
       {} as never,
       {} as never,
       {} as never,

@@ -1,10 +1,11 @@
-import { BadRequestException, Injectable, Logger, NotFoundException, Optional, ServiceUnavailableException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException, Optional, ServiceUnavailableException } from '@nestjs/common';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { SystemConfigService } from '../../system-config/system-config.service';
 import { buildVietQrPayload } from './vietqr';
 import { pendingPaymentDeadline } from '../../orders/pending-payment-ttl';
 import { codSwitchEligible } from '../../orders/cod-switch';
 import { COD_MAX_PER_ORDER } from '../../checkout/checkout-split';
+import { BANK_TRANSFER_PAUSED_QR_MESSAGE, bankTransferPaused } from '../../checkout/bank-transfer-pause';
 import { MssOrderEventRecorder } from '../mss/mss-order-event.recorder';
 import { orderZaloFriendCard, type OrderZaloFriendScope } from '../mss/order-zalo-friend-card';
 
@@ -38,7 +39,7 @@ export class BankTransferService {
   /** Cờ tắt hoặc thiếu cấu hình nào trong bốn khoá ngân hàng (thẻ sẽ hứa một mã QR không tạo được) thì `bank` là null và app ẩn thẻ. */
   async getTransferPreview(): Promise<TransferPreviewDTO> {
     const enabled = (await this.config.get<boolean>(TRANSFER_PREVIEW_ENABLED_KEY, false)) === true;
-    if (!enabled) return { enabled: false, bank: null };
+    if (!enabled || (await bankTransferPaused(this.config))) return { enabled: false, bank: null };
     const [bin, accountNo, accountName, bankName] = await Promise.all([
       this.config.get<string>('payment.bank_bin', ''),
       this.config.get<string>('payment.bank_account_no', ''),
@@ -97,12 +98,17 @@ export class BankTransferService {
     //
     // (Nếu sau này có mô hình đối tác tự thu tiền có hợp đồng + đối soát riêng, đó là một hệ
     // thống mới cần thiết kế/xây riêng — nằm ngoài phạm vi bản vá khẩn cấp này.)
-    const [bin, accountNo, accountName, bankName] = await Promise.all([
-      this.config.get<string>('payment.bank_bin', ''),
-      this.config.get<string>('payment.bank_account_no', ''),
-      this.config.get<string>('payment.bank_account_name', ''),
-      this.config.get<string>('payment.bank_name', ''),
-    ]);
+    const paused = await bankTransferPaused(this.config);
+    // 409 chứ không 503: gặp 503 thì web và Mini App giữ mã QR đang mở trên màn, gặp 409 thì gỡ mã và hiện câu này.
+    if (paused && order.paymentStatus !== 'PAID') throw new ConflictException(BANK_TRANSFER_PAUSED_QR_MESSAGE);
+    const [bin, accountNo, accountName, bankName] = paused
+      ? ['', '', '', '']
+      : await Promise.all([
+          this.config.get<string>('payment.bank_bin', ''),
+          this.config.get<string>('payment.bank_account_no', ''),
+          this.config.get<string>('payment.bank_account_name', ''),
+          this.config.get<string>('payment.bank_name', ''),
+        ]);
     const configured = !!bin && !!accountNo;
     // Đơn đã PAID không cần QR: vẫn trả paymentStatus để màn QR đang dò chuyển sang "Đã nhận thanh toán" dù cấu hình trống.
     if (!configured && order.paymentStatus !== 'PAID') {

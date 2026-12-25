@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { GuestCartQuote, GuestLineInput } from '@/lib/guest-checkout/api';
+import { useFlashSalesReady } from '@/lib/use-flash-sales';
 
 /** Khoá đệm báo giá của giỏ: trang thanh toán xoá nó mỗi khi báo giá theo địa chỉ, vì địa chỉ gần nhất (phí giao, tổng của giỏ) có thể vừa đổi. */
 export const GUEST_CART_QUOTE_KEY = ['guest-cart-quote'] as const;
@@ -33,8 +34,26 @@ export interface GuestCartQuoteState {
   failed: boolean;
 }
 
-/** Báo giá của giỏ khách (`POST /checkout/guest/quote` không kèm địa chỉ) cho đúng các dòng đang có. */
-export function useGuestCartQuote(lines: readonly GuestLineInput[], enabled: boolean): GuestCartQuoteState {
+/**
+ * Báo giá của giỏ khách (`POST /checkout/guest/quote` không kèm địa chỉ) cho đúng các dòng đang có.
+ * `offers`: các suất Giờ vàng máy đang thấy. Suất của món trong giỏ là một phần của khoá đệm, nên báo giá hỏi trước khi suất mở (đã nhớ hay đang bay)
+ * không được dùng cho giỏ có suất đó: dòng và tổng cùng một bảng giá, và giá thường của báo giá cũ không bị hiểu là máy chủ từ chối suất.
+ */
+export function useGuestCartQuote(
+  lines: readonly GuestLineInput[],
+  enabled: boolean,
+  offers: readonly { itemId: string; variationId: string }[],
+): GuestCartQuoteState {
+  const seenKey = offers
+    .filter((o) => lines.some((l) => l.variationId === o.variationId))
+    .map((o) => o.itemId)
+    .sort()
+    .join(',');
+  // Danh sách rỗng vì tải lỗi không có nghĩa là suất đã hết: giữ khoá cũ, nếu không một nhịp lỗi mạng làm mất báo giá đang đúng.
+  const known = useFlashSalesReady() || offers.length > 0;
+  const [heldKey, setHeldKey] = useState(seenKey);
+  if (known && heldKey !== seenKey) setHeldKey(seenKey);
+  const offerKey = known ? seenKey : heldKey;
   const key = enabled && lines.length > 0 ? keyOf(lines) : '';
   const [settled, setSettled] = useState<{ key: string; lines: readonly GuestLineInput[] }>({ key: '', lines: [] });
   useEffect(() => {
@@ -46,7 +65,7 @@ export function useGuestCartQuote(lines: readonly GuestLineInput[], enabled: boo
   }, [key]);
   const current = key !== '' && settled.key === key;
   const q = useQuery({
-    queryKey: [...GUEST_CART_QUOTE_KEY, settled.key],
+    queryKey: [...GUEST_CART_QUOTE_KEY, settled.key, offerKey],
     // Tải lười: lần hỏi đầu đã cách lúc mở giỏ ít nhất một nhịp chờ, nên mã gọi API thanh toán khách không cần nằm trong gói đầu của /gio-hang.
     queryFn: async () => (await import('@/lib/guest-checkout/api')).guestCartQuote(settled.lines),
     enabled: current,

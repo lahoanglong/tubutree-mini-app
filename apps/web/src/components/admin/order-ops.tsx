@@ -1,11 +1,12 @@
 'use client';
 
 import type { AdminOrder, OrderOpsCounts } from '@/lib/admin-client';
+import { cancelReasonLabel } from '@/lib/cancel-reason-labels';
 import { formatDateTime } from '@/lib/format-date';
 import { ToneBadge } from './ui';
 
 /** Ô KPI đầu tab Đơn hàng: mỗi ô là một bộ lọc nhanh, bấm lần nữa để tắt. */
-export type OrderOpsKey = 'guest' | 'bankPending' | 'overdueCancelled';
+export type OrderOpsKey = 'stuck' | 'guest' | 'bankPending' | 'overdueCancelled';
 
 const ACTOR_LABELS: Record<string, string> = {
   ADMIN: 'Quản trị huỷ',
@@ -30,7 +31,21 @@ export function OrderOpsStrip({
   active: Record<OrderOpsKey, boolean>;
   onToggle: (k: OrderOpsKey) => void;
 }) {
-  const tiles: { k: OrderOpsKey; label: string; value?: number; capped?: boolean; sub: string | null; alert: boolean }[] = [
+  // API cũ chưa có số đơn treo và cũng từ chối `queue=stuck`: ẩn ô thay vì để bấm vào báo lỗi.
+  const showStuck = !counts || counts.stuckOrders !== undefined;
+  const tiles: { k: OrderOpsKey; label: string; value?: number; valueAlert?: boolean; capped?: boolean; sub: string | null; alert: boolean }[] = [
+    ...(showStuck
+      ? [
+          {
+            k: 'stuck' as const,
+            label: `Quá ${counts?.stuckDays ?? 3} ngày chưa xử lý`,
+            value: counts?.stuckOrders,
+            valueAlert: (counts?.stuckOrders ?? 0) > 0,
+            sub: null,
+            alert: false,
+          },
+        ]
+      : []),
     {
       k: 'guest',
       label: 'Khách vãng lai (Web)',
@@ -55,7 +70,7 @@ export function OrderOpsStrip({
     },
   ];
   return (
-    <div role="group" aria-label="Lọc nhanh vận hành đơn" data-order-ops className="grid grid-cols-3 gap-2">
+    <div role="group" aria-label="Lọc nhanh vận hành đơn" data-order-ops className={`grid gap-2 ${showStuck ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3'}`}>
       {tiles.map((t) => {
         const on = active[t.k];
         return (
@@ -70,13 +85,19 @@ export function OrderOpsStrip({
             }`}
           >
             <span className="text-[11px] font-medium leading-tight text-stone-600">{t.label}</span>
-            <span className="mt-0.5 font-display text-xl font-semibold tabular-nums leading-none text-stone-900">{num(t.value)}{t.capped ? '+' : ''}</span>
+            <span className={`mt-0.5 font-display text-xl font-semibold tabular-nums leading-none ${t.valueAlert ? 'text-danger-fg' : 'text-stone-900'}`}>{num(t.value)}{t.capped ? '+' : ''}</span>
             {t.sub && <span className={`mt-1 text-[11px] font-medium tabular-nums leading-tight ${t.alert ? 'text-danger-fg' : 'text-stone-500'}`}>{t.sub}</span>}
           </button>
         );
       })}
     </div>
   );
+}
+
+/** Số ngày đơn đứng yên ở "đã xác nhận" hoặc "đã đóng gói"; máy chủ chỉ trả khi đã quá mốc cấu hình. */
+export function OrderStuckLine({ order: o }: { order: AdminOrder }) {
+  if (!o.stuckDays) return null;
+  return <span data-stuck-days className="block text-[11px] font-medium tabular-nums text-danger-fg">Treo {o.stuckDays} ngày</span>;
 }
 
 /** Badge nguồn khách: đơn vãng lai (chưa gộp) hay đơn vãng lai web đã gộp vào tài khoản Zalo. */
@@ -129,10 +150,15 @@ export function OrderCancellationLine({ order: o }: { order: AdminOrder }) {
   const c = o.status === 'CANCELLED' ? o.cancellation : null;
   if (!c) return null;
   const who = c.overdue ? 'Tự huỷ quá hạn CK' : (ACTOR_LABELS[c.actorType] ?? c.actorType);
+  // Không lặp lý do đã đọc được ở chỗ khác trên dòng: `who` của đơn quá hạn và đơn gian hàng huỷ, ghi chú của khách tự huỷ, ghi chú của đơn cũ.
+  const saidByWho = c.overdue || c.reasonCode === 'SELLER';
+  const saidByNote = !!c.note && (!c.reasonCode || c.actorType === 'CUSTOMER');
+  const reason = saidByWho || saidByNote ? null : c.reasonCode ? cancelReasonLabel(c.reasonCode) : 'Không rõ lý do';
   return (
     <span data-cancellation className="block text-[11px] leading-snug text-stone-600">
       <span className={c.overdue ? 'font-medium text-danger-fg' : 'font-medium text-stone-700'}>{who}</span>
       <span className="tabular-nums"> · nhả kho {formatDateTime(c.at)}</span>
+      {reason && <span className="block text-stone-700">{reason}</span>}
       {c.note && <span className="block break-words text-stone-500">{c.note}</span>}
       {c.overdue && <OrderPaymentReminders order={o} />}
     </span>

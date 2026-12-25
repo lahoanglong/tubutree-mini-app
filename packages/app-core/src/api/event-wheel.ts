@@ -69,7 +69,7 @@ export interface WheelState {
     spins: number;
     groups: WheelMissionGroup[];
     gifts: WheelGift[];
-    /** Tài khoản chưa có số điện thoại: chưa quay được. */
+    /** Tài khoản không có cả Zalo lẫn số điện thoại: chưa quay được. */
     needsPhone?: boolean;
     /** Sự kiện chỉ cho tài khoản Zalo quay mà tài khoản này đăng nhập kiểu khác (email, Google). */
     needsZalo?: boolean;
@@ -123,6 +123,8 @@ export interface EventGiftSuggestion {
 export interface CartEventGift {
   gift: EventGift | null;
   suggestions: EventGiftSuggestion[];
+  /** Quà vẫn của khách nhưng kho đang hết: `gift` là null, giỏ hiện `line` thay vì ẩn quà. API cũ không trả. */
+  outOfStock?: { claimId: string; label: string; line: string };
 }
 
 export const CART_EVENT_GIFT_KEY = ['event-wheel', 'cart-gift'] as const;

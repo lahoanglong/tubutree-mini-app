@@ -10,7 +10,7 @@ import { OTP_ONLY_ROLE_MESSAGE, isOtpOnlyAccount } from '../../common/real-user'
 import { reviewAdminImageRefFromVersion, reviewImageRefFromVersion } from '../reviews/reviews.service';
 import { reviewMediaKey } from '../reviews/review-green-corner';
 import { isUploadedMediaUrl } from '../../common/uploaded-image';
-import type { OrderStatus } from '@tubutree/shared-types';
+import type { OrderStatus, StaffCancelReasonCode } from '@tubutree/shared-types';
 import { PrismaService } from '../../prisma/prisma.service';
 import { VARIATION_ORDER_BY } from '../catalog/variation-order';
 import { SystemConfigService } from '../system-config/system-config.service';
@@ -47,6 +47,7 @@ import { GOMDON_RECYCLING_TOGGLE_KEY } from '../integrations/gomdon/gomdon-confi
 import { computeWastePublicFlags } from '../waste-exchange/core/waste-public-config';
 import { findOverdueCancelledIds, latestCancellations, orderGuestSource } from './admin-order-ops';
 import { pendingPaymentDeadlines, readPendingPaymentTtlHours } from '../orders/pending-payment-ttl';
+import { findStuckOrderIds, readStuckOrderDays, stuckDaysByOrder } from '../orders/stuck-orders';
 import { paymentUnlinkedHoldOverWhere } from '../orders/pending-payment-hold';
 import {
   ADMIN_SEARCH_USER_CAP,
@@ -1355,17 +1356,18 @@ export class AdminService {
   /** Điều kiện lọc đơn admin dùng chung cho danh sách và file xuất CSV — cùng một tập đơn. */
   async adminOrderWhere(
     f: AdminOrderFilterInput,
-    opts: { exactPhoneOnly?: boolean; meta?: { overdueCapped?: boolean } } = {},
+    opts: { exactPhoneOnly?: boolean; meta?: { overdueCapped?: boolean }; now?: Date } = {},
   ): Promise<Prisma.OrderWhereInput> {
     const { storefront, flash, ...filter } = f;
     const exactPhoneOnly = opts.exactPhoneOnly === true;
     // Cờ tắt (mặc định): `flash` bị bỏ qua, danh sách giữ nguyên như chưa có bộ lọc này.
     const flashOn = flash === 'only' && (await this.flashFilterEnabled());
-    const [searchUserIds, searchOrderIds, storefrontId, overdue] = await Promise.all([
+    const [searchUserIds, searchOrderIds, storefrontId, overdue, stuckIds] = await Promise.all([
       findSearchUserIds(this.prisma, f.search, exactPhoneOnly),
       this.findSearchOrderIds(f.search),
       this.findStorefrontId(storefront),
       f.queue === 'bank_transfer_overdue_cancelled' ? findOverdueCancelledIds(this.prisma, f.from, f.to) : undefined,
+      f.queue === 'stuck' ? readStuckOrderDays(this.config).then((days) => findStuckOrderIds(this.prisma, days, opts.now ?? new Date())) : undefined,
     ]);
     const overdueCancelledIds = overdue?.ids;
     if (overdue?.capped) {
@@ -1385,6 +1387,7 @@ export class AdminService {
       exactPhoneOnly,
       ...(storefrontId ? { storefrontId } : {}),
       ...(overdueCancelledIds ? { overdueCancelledIds } : {}),
+      ...(stuckIds ? { stuckIds } : {}),
     });
   }
 
@@ -1405,6 +1408,9 @@ export class AdminService {
     overdueCancelled: number;
     /** Tập id tự huỷ quá hạn bị cắt ở OVERDUE_CANCELLED_ID_CAP: số thật lớn hơn `overdueCancelled`. */
     overdueCancelledCapped: boolean;
+    /** Đơn đã xác nhận hoặc đóng gói đứng yên quá `stuckDays` ngày (orders/stuck-orders.ts). */
+    stuckOrders: number;
+    stuckDays: number;
     ttlHours: number;
     /** Số đơn Giờ vàng theo MỌI bộ lọc đang chọn kể cả trạng thái và hàng đợi (trừ chính bộ lọc Giờ vàng); null khi cờ `admin.orders_flash_filter_enabled` tắt. */
     flashOrders: number | null;
@@ -1417,12 +1423,14 @@ export class AdminService {
     const overdueMeta: { overdueCapped?: boolean } = {};
     const flashOn = await this.flashFilterEnabled();
     const { entrySource: _entrySource, ...anySource } = f;
-    const [noGuest, withGuest, overdueWhere, ttlHours, sourceWhere] = await Promise.all([
+    const [noGuest, withGuest, overdueWhere, ttlHours, sourceWhere, stuckWhere, stuckDays] = await Promise.all([
       this.adminOrderWhere({ ...rest, ...(status ? { status } : {}), ...(queue ? { queue } : {}), guest: 'web' }, { exactPhoneOnly }),
       this.adminOrderWhere(f.guest ? { ...rest, guest: f.guest } : rest, { exactPhoneOnly }),
       this.adminOrderWhere({ ...rest, ...(f.guest ? { guest: f.guest } : {}), queue: 'bank_transfer_overdue_cancelled' }, { exactPhoneOnly, meta: overdueMeta }),
       readPendingPaymentTtlHours(this.config),
       this.adminOrderWhere(anySource, { exactPhoneOnly }),
+      this.adminOrderWhere({ ...rest, ...(f.guest ? { guest: f.guest } : {}), queue: 'stuck' }, { exactPhoneOnly, now }),
+      readStuckOrderDays(this.config),
     ]);
     // Số của lựa chọn "Chỉ đơn Giờ vàng" = số dòng danh sách sẽ hiện khi chọn nó: giữ cả trạng thái, hàng đợi và ô vãng lai đang chọn
     // (withGuest bỏ trạng thái và hàng đợi nên số lệch với danh sách khi đang chọn chip trạng thái).
@@ -1430,7 +1438,7 @@ export class AdminService {
       ? await this.adminOrderWhere({ ...rest, ...(status ? { status } : {}), ...(queue ? { queue } : {}), ...(f.guest ? { guest: f.guest } : {}) }, { exactPhoneOnly })
       : null;
     const cutoff = new Date(now.getTime() - ttlHours * 3_600_000);
-    const [guestWeb, guestWebUnmerged, bankTransferPending, bankTransferOverdue, overdueCancelled, flashOrders, sources] = await Promise.all([
+    const [guestWeb, guestWebUnmerged, bankTransferPending, bankTransferOverdue, overdueCancelled, stuckOrders, flashOrders, sources] = await Promise.all([
       this.prisma.order.count({ where: noGuest }),
       this.prisma.order.count({ where: { AND: [noGuest, { user: { phone: null, zaloId: { startsWith: 'guest_' } } }] } }),
       this.prisma.order.count({ where: { AND: [withGuest, BANK_TRANSFER_TO_CONFIRM_WHERE] } }),
@@ -1440,6 +1448,7 @@ export class AdminService {
         where: { AND: [withGuest, BANK_TRANSFER_TO_CONFIRM_WHERE, { createdAt: { lt: cutoff }, autoCancelBlockedAt: null }, paymentUnlinkedHoldOverWhere(now)] },
       }),
       this.prisma.order.count({ where: overdueWhere }),
+      this.prisma.order.count({ where: stuckWhere }),
       flashBase ? this.prisma.order.count({ where: { AND: [flashBase, FLASH_ORDER_WHERE] } }) : Promise.resolve(null),
       this.prisma.order.groupBy({ by: ['firstTouchSource'], where: sourceWhere, _count: { id: true }, orderBy: { _count: { id: 'desc' } }, take: ENTRY_SOURCE_OPTIONS_MAX }),
     ]);
@@ -1448,7 +1457,7 @@ export class AdminService {
       label: r.firstTouchSource ? sourceLabel(r.firstTouchSource) : 'Không rõ nguồn',
       count: r._count.id,
     }));
-    return { guestWeb, guestWebUnmerged, bankTransferPending, bankTransferOverdue, overdueCancelled, overdueCancelledCapped: overdueMeta.overdueCapped === true, ttlHours, flashOrders, entrySources };
+    return { guestWeb, guestWebUnmerged, bankTransferPending, bankTransferOverdue, overdueCancelled, overdueCancelledCapped: overdueMeta.overdueCapped === true, stuckOrders, stuckDays, ttlHours, flashOrders, entrySources };
   }
 
   /** Số đơn theo trạng thái với cùng điều kiện lọc của danh sách (bỏ `status`): chip "Tất cả" là tổng các trạng thái. */
@@ -1560,13 +1569,18 @@ export class AdminService {
         : [],
     );
     // Hạn chuyển khoản ghi cho khách (đúng mốc cron tự huỷ) và lần huỷ mới nhất (lý do + lúc nhả kho) cho màn vận hành.
-    const [deadlines, cancellations, staffNotes] = await Promise.all([
-      pendingPaymentDeadlines(items, this.config),
+    const [deadlines, cancellations, staffNotes, stuckDays] = await Promise.all([
+      // Đọc cấu hình lỗi: danh sách vẫn hiện, chỉ để trống hạn (không đoán hạn theo mặc định, có thể lệch mốc cron tự huỷ).
+      pendingPaymentDeadlines(items, this.config).catch((e: unknown) => {
+        this.logger.warn(`Danh sách đơn: chưa đọc được hạn chuyển khoản: ${safeErrorText(e)}`);
+        return new Map<string, string | null>();
+      }),
       latestCancellations(
         this.prisma,
         items.filter((o) => o.status === 'CANCELLED').map((o) => o.id),
       ),
       staffNoteViews(this.prisma, new Map(items.flatMap((o) => (o.staffNote ? [[o.id, o.staffNote] as const] : [])))),
+      readStuckOrderDays(this.config).then((days) => stuckDaysByOrder(this.prisma, items, days, new Date())),
     ]);
     // allowedTransitions/canConfirmPayment: web admin chỉ hiện nút API sẽ nhận (C-024) — cùng luật với
     // OrderStatusService.setStatus và confirmOrderPayment, không để UI tự đoán theo điều kiện cứng.
@@ -1581,6 +1595,8 @@ export class AdminService {
         entrySourceLabel: o.firstTouchSource ? sourceLabel(o.firstTouchSource) : null,
         paymentDeadline: deadlines.get(o.id) ?? null,
         cancellation: cancellations.get(o.id) ?? null,
+        // Số ngày đứng yên ở "đã xác nhận" hoặc "đã đóng gói"; null khi chưa quá mốc `orders.stuck_days`.
+        stuckDays: stuckDays.get(o.id) ?? null,
         // Ghi chú nội bộ CSKH cho kho (bảng order_staff_notes): tên người lưu kèm theo, chữ của người mua vẫn ở `note`.
         staffNote: staffNotes.get(o.id) ?? null,
         ...(o.type === 'DEALER' ? { dealerOnCredit } : {}),
@@ -1614,16 +1630,17 @@ export class AdminService {
    * OrderReversalService chỉ đổi paymentStatus qua guard PAID→REFUNDED, không bao giờ ghi đè
    * REFUNDED trở lại PAID.
    */
-  async updateOrderStatus(actor: OrderActor & { id: string }, id: string, status: OrderStatus, note?: string) {
-    return (await this.changeOrderStatus(actor, id, status, note)).order;
+  async updateOrderStatus(actor: OrderActor & { id: string }, id: string, status: OrderStatus, note?: string, cancelReasonCode?: StaffCancelReasonCode) {
+    return (await this.changeOrderStatus(actor, id, status, note, cancelReasonCode)).order;
   }
 
   /**
    * Như updateOrderStatus, kèm `changed`: true chỉ khi câu đổi trạng thái có điều kiện của CHÍNH lần gọi này đổi dòng đơn. Đơn đã ở đích từ
    * trước, hay một admin khác vừa đổi trước (lần gọi này thua cuộc đua, setStatus bỏ qua êm, không hoàn tiền/tồn hay báo khách lần hai), thì
    * vẫn trả đơn như lần bấm lặp nhưng `changed` là false: người gọi hàng loạt ghi đơn đó là bỏ qua, không phải đã đổi.
+   * `cancelReasonCode` bắt buộc ở DTO của hai cổng nhân viên, không bắt buộc ở đây: hợp đồng lệnh từ MSS chưa có trường này.
    */
-  async changeOrderStatus(actor: OrderActor & { id: string }, id: string, status: OrderStatus, note?: string) {
+  async changeOrderStatus(actor: OrderActor & { id: string }, id: string, status: OrderStatus, note?: string, cancelReasonCode?: StaffCancelReasonCode) {
     const adminId = actor.id;
     const before = await this.prisma.order.findFirst({ where: { OR: [{ id }, { code: id }] } });
     if (!before) throw new NotFoundException('Không tìm thấy đơn hàng.');
@@ -1637,6 +1654,7 @@ export class AdminService {
       updated = await this.orderStatus.setStatus(before.id, status, {
         note: note ? `${ADMIN_ORDER_NOTE_PREFIX}${note}` : undefined,
         customerReason: note,
+        cancelReasonCode,
         actorType: 'ADMIN',
         actorId: adminId,
         outcome,

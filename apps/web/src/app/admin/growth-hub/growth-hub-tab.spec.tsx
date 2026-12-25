@@ -143,6 +143,26 @@ describe('GrowthHubTab', () => {
     expect(box.querySelector('[data-referral-shares]')!.textContent).toContain('chia sẻ 1.234 · sao chép 56');
   });
 
+  it('đặt hàng không đăng nhập: số đơn đặt được, lượt chặn vì chung mạng và vì lý do khác; API cũ hoặc lỗi thì không có khối', async () => {
+    const guestOrders = { placed: 1200, blocked: { NETWORK: 7, PHONE_OPEN: 2, PHONE_WINDOW: 0, DEVICE: 1, FILTER: 4 } };
+    const { container } = setup([], [], { ...overview(7), guestOrders });
+    await flush(8);
+    const box = container.querySelector<HTMLElement>('[data-guest-orders]')!;
+    expect(box.querySelector('[data-guard="guest-placed"]')!.textContent).toBe('1.200');
+    expect(box.querySelector('[data-guard="guest-network"]')!.textContent).toBe('7');
+    expect(box.querySelector('[data-guard="guest-other"]')!.textContent).toBe('7');
+    expect(box.textContent).toContain('SĐT còn đơn chưa xong 2 · Cùng máy 1 · Nghi đơn ảo 4');
+    expect(box.textContent).not.toContain('SĐT quá 4 đơn');
+
+    for (const week of [overview(7), { ...overview(7), guestOrders: null }]) {
+      vi.unstubAllGlobals();
+      const old = setup([], [], week);
+      await flush(8);
+      expect(old.container.textContent).toContain('Quay lại mua lần 2');
+      expect(old.container.querySelector('[data-guest-orders]')).toBeNull();
+    }
+  });
+
   it('Tin nào ra đơn: mỗi loại tin một dòng, đơn trên 100 tin, ZNS bị trần theo từng trần, doanh thu mỗi tin ZNS, dòng tổng và trần đang áp', async () => {
     const { container } = setup([]);
     await flush(8);

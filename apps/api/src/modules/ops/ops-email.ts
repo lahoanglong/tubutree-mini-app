@@ -1,6 +1,6 @@
 import { formatVndText } from '../../common/format-vnd';
 import { formatVnDateTime } from '../../common/vn-time';
-import { DIGEST_LOW_STOCK_MAX, DIGEST_STUCK_HOURS, digestDayLabel, type DailyDigest } from './daily-digest';
+import { DIGEST_LOW_STOCK_MAX, digestDayLabel, type DailyDigest } from './daily-digest';
 import type { AlertMessage } from './ops-alerts';
 import { clipText, OPS_ALERT_LINE_MAX, opsText, redactSensitive, scrubSecrets } from './ops-alert-line';
 
@@ -137,13 +137,13 @@ export function dailyDigestEmail(d: DailyDigest, ctx: AlertEmailContext): AlertE
 
   const s = d.stuckOrders;
   sections.push({
-    h: `Đơn kho Tubu kẹt quá ${DIGEST_STUCK_HOURS} giờ`,
+    h: s ? `Đơn quá ${s.days} ngày chưa xử lý` : 'Đơn để lâu chưa xử lý',
     lines: !s
       ? [DIGEST_NO_DATA]
       : s.count === 0
-        ? [`Không có đơn nào đã xác nhận hoặc đóng gói mà đứng yên quá ${DIGEST_STUCK_HOURS} giờ.`]
+        ? [`Không có đơn nào đã xác nhận hoặc đóng gói mà đứng yên quá ${s.days} ngày.`]
         : [
-            `${s.count} đơn đã xác nhận hoặc đóng gói nhưng chưa giao cho vận chuyển sau ${DIGEST_STUCK_HOURS} giờ.`,
+            `${s.count} đơn đã xác nhận hoặc đóng gói mà đứng yên quá ${s.days} ngày.`,
             ...s.oldest.map((x) => `${x.code}: ${STUCK_STATUS_LABEL[x.status] ?? x.status} từ ${formatVnDateTime(new Date(x.since))}.`),
             ...more(s.count, s.oldest.length, 'đơn'),
           ],

@@ -2,7 +2,8 @@ import { Body, Controller, Get, NotFoundException, Param, ParseIntPipe, Patch, P
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { StaffLookupThrottle } from '../../common/throttle/throttle.config';
 import type { Response } from 'express';
-import type { JwtPayload } from '@tubutree/shared-types';
+import type { JwtPayload, StaffCancelReasonCode } from '@tubutree/shared-types';
+import { STAFF_CANCEL_REASON_CODES, STAFF_CANCEL_REASON_REQUIRED } from '../orders/cancel-reasons';
 import { Transform, Type } from 'class-transformer';
 import {
   Allow,
@@ -322,6 +323,11 @@ export class UpdateOrderStatusDto {
   @MaxLength(500)
   @Trim()
   note?: string;
+
+  /** Bắt buộc khi huỷ; trạng thái khác thì bỏ trường được, nhưng null hay mã lạ vẫn bị chặn. Mã nội bộ cho báo cáo, không gửi khách. */
+  @ValidateIf((o: UpdateOrderStatusDto) => o.status === 'CANCELLED' || o.cancelReasonCode !== undefined)
+  @IsIn(STAFF_CANCEL_REASON_CODES, { message: STAFF_CANCEL_REASON_REQUIRED })
+  cancelReasonCode?: StaffCancelReasonCode;
 }
 
 export class ConfirmOrderPaymentDto {
@@ -823,7 +829,7 @@ export class AdminController {
     @Param('id') id: string,
     @Body() dto: UpdateOrderStatusDto,
   ) {
-    return this.admin.updateOrderStatus({ ...actor, id: actor.sub }, id, dto.status, dto.note);
+    return this.admin.updateOrderStatus({ ...actor, id: actor.sub }, id, dto.status, dto.note, dto.cancelReasonCode);
   }
 
   @Get('config')

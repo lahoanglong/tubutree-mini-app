@@ -4,7 +4,7 @@ import type { Request } from 'express';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import { Public } from '../../../common/decorators/public.decorator';
 import { GUEST_LOOKUP_LIMIT } from '@tubutree/shared-types';
-import { anonymousIpTracker, clientIp, LookupThrottle, throttleIpKey, ThrottleRefusalMessage } from '../../../common/throttle/throttle.config';
+import { anonymousIpTracker, clientIp, CountThrottleRefusals, LookupThrottle, throttleIpKey, ThrottleRefusalMessage } from '../../../common/throttle/throttle.config';
 import { GuestCheckoutService } from './guest-checkout.service';
 import {
   GUEST_DEVICE_RE,
@@ -39,6 +39,11 @@ export function lookupPhoneThrottleId(req: Request): string | undefined {
   return typeof phone === 'string' && GUEST_MOBILE_RE.test(phone) ? phone : undefined;
 }
 
+/**
+ * Lượt bấm Đặt hàng mỗi IP mỗi phút, tính cả lượt hết hàng hay đổi giá. Nhiều khách chung một IP nên để ở mức cao nhất rate-limit-scan cho phép.
+ * Lượt bị chặn ở đây là 429, không vào số đếm `guest_order_blocked`.
+ */
+export const GUEST_PLACE_LIMIT = 10;
 /** Báo giá có địa chỉ mỗi IP mỗi phút. */
 export const GUEST_QUOTE_LIMIT = 30;
 /** Hỏi sớm (giỏ, biểu mẫu chưa đủ địa chỉ) mỗi IP mỗi phút: một khách hỏi tới ba lần, và nhiều thuê bao di động chung một IP. */
@@ -69,6 +74,7 @@ export class GuestCheckoutController {
 
   @Public()
   @Throttle({ default: { ttl: 60_000, limit: guestQuoteLimit, getTracker: guestQuoteTracker } })
+  @CountThrottleRefusals({ event: 'guest_quote_throttled', kindOf: (req) => (isEarlyQuote(req) ? 'early' : 'address') })
   @Post('quote')
   @HttpCode(HttpStatus.OK)
   quote(@Body() dto: GuestQuoteDto, @Headers('x-guest-device') device: string | undefined, @Req() req: Request) {
@@ -76,7 +82,7 @@ export class GuestCheckoutController {
   }
 
   @Public()
-  @Throttle({ default: { ttl: 60_000, limit: 6, getTracker: anonymousIpTracker } })
+  @Throttle({ default: { ttl: 60_000, limit: GUEST_PLACE_LIMIT, getTracker: anonymousIpTracker } })
   @Post('orders')
   @HttpCode(HttpStatus.OK)
   placeOrder(
@@ -119,8 +125,8 @@ export class GuestCheckoutController {
   @Throttle({ default: { ttl: 60_000, limit: 30 } })
   @Header('Cache-Control', 'no-store')
   @Get('orders/:code/reorder')
-  reorder(@Param('code') code: string, @Headers('x-order-key') key: string | undefined) {
-    return this.guest.reorderLines(codeOf(code), key);
+  reorder(@Param('code') code: string, @Headers('x-order-key') key: string | undefined, @Headers('x-guest-device') device: string | undefined) {
+    return this.guest.reorderLines(codeOf(code), key, device);
   }
 
   /** Khách mất đường dẫn theo dõi (đổi máy, xoá dữ liệu trình duyệt): tra bằng mã đơn + SĐT đặt hàng, sai thì cùng một 404. */

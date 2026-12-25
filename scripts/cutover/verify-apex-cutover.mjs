@@ -3,7 +3,7 @@
 //
 //   # Sau khi đổi DNS (hoặc trước đó, nhắm thẳng IP VPS như curl --resolve):
 //   node scripts/cutover/verify-apex-cutover.mjs --base https://tubutree.com
-//   node scripts/cutover/verify-apex-cutover.mjs --base https://tubutree.com --resolve-ip 14.225.207.177
+//   node scripts/cutover/verify-apex-cutover.mjs --base https://tubutree.com --resolve-ip IP_VPS_TUBU
 //   # Trước D-Day, không gọi mạng: bảng chuyển hướng, vhost Apache, header của next.config, robots/sitemap của bản dựng web trong apps/web/.next:
 //   node scripts/cutover/verify-apex-cutover.mjs --dry-run
 //   # Diễn tập trên bản dựng chạy cục bộ (next start) mà canonical vẫn là host thật của bản dựng:

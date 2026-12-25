@@ -89,6 +89,8 @@ describe('AdminGrowthService — SQL trên Postgres thật', () => {
     expect(week.sinceDay).toBe('2050-06-09');
     expect(week.daily.map((p) => p.day)).toEqual(['2050-06-09', '2050-06-10', '2050-06-11', '2050-06-12', '2050-06-13', '2050-06-14', '2050-06-15']);
     expect(week.funnel.rows.length).toBeGreaterThan(0);
+    // null nghĩa là câu đếm lỗi trên Postgres (dịch vụ nuốt lỗi để trang vẫn hiện).
+    expect(week.guestOrders).not.toBeNull();
     expect(month.funnel.rows.map((r) => r.step)).toEqual(week.funnel.rows.map((r) => r.step));
   });
 

@@ -2,8 +2,10 @@ import { SetMetadata } from '@nestjs/common';
 
 /**
  * Nhóm việc của STAFF (ADMINOPS-10, D1-05). STAFF không có nhóm nào chỉ dùng quầy thu ngân, đổi vỏ và chấm công như trước.
- *  - CSKH: xem đơn, đổi trạng thái đơn (chỉ huỷ theo yêu cầu khách), duyệt đổi/trả, xem người dùng, mẫu tin nhanh, kiểm duyệt cộng đồng.
- *  - KHO: xem đơn, đổi trạng thái đơn (chỉ đánh dấu đã đóng gói), đẩy lại Pancake, xử lý vận đơn thu gom, nhận hàng trả về.
+ *  - CSKH: xem đơn, đổi trạng thái đơn (chỉ huỷ theo yêu cầu khách), duyệt đổi/trả, xem người dùng, mẫu tin nhanh, kiểm duyệt cộng đồng,
+ *    gọi báo khách để lại số khi hàng về.
+ *  - KHO: xem đơn, đổi trạng thái đơn (chỉ đánh dấu đã đóng gói), đẩy lại Pancake, xử lý vận đơn thu gom, nhận hàng trả về, kế hoạch nhập hàng,
+ *    gọi báo khách để lại số khi hàng về.
  *  - MARKETING: voucher, flash sale, FAQ, Content Kit, Academy, mẫu thông báo, kiểm duyệt cộng đồng, báo cáo nguồn khách.
  *  - KE_TOAN: xem đơn (SĐT che) + "Đã nhận tiền" + hoá đơn VAT, công nợ và thưởng đại lý (chi thưởng ĐÃ được ADMIN duyệt), duyệt hoàn tiền sàn ngoài,
  *    hoàn tiền khách, chi lệnh rút tiền ĐÃ được ADMIN duyệt, đối soát gian hàng đối tác, báo cáo doanh thu, CSV tài chính. Không đổi trạng thái đơn.

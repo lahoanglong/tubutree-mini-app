@@ -63,6 +63,15 @@ export function ZaloVerifyCard({ me, hideVerify = false }: { me: AccountIds | un
     setResult(takeZaloLinkResult());
   }, []);
 
+  // Bấm lùi từ trang Zalo về: trang dựng lại từ bộ nhớ đệm, nút không được kẹt ở "Đang mở Zalo…".
+  useEffect(() => {
+    const reset = (e: PageTransitionEvent) => {
+      if (e.persisted) setOpening(false);
+    };
+    window.addEventListener('pageshow', reset);
+    return () => window.removeEventListener('pageshow', reset);
+  }, []);
+
   // Ô "Xác minh SĐT để nhận quà" của Nhiệm vụ tuần mở trang này kèm #xac-minh-zalo; ô chỉ hiện sau khi hồ sơ về nên tự cuộn tới.
   useEffect(() => {
     if (needsVerify && window.location.hash === `#${ZALO_VERIFY_ANCHOR}`) cardRef.current?.scrollIntoView({ block: 'center' });

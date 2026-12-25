@@ -13,6 +13,7 @@ import {
   OVERDUE_CANCELLED_ID_CAP,
 } from './admin-order-filter';
 import { findOverdueCancelledIds, latestCancellations, orderGuestSource } from './admin-order-ops';
+import { STUCK_ORDER_WHERE } from '../orders/stuck-orders';
 import type { PrismaService } from '../../prisma/prisma.service';
 import type { SystemConfigService } from '../system-config/system-config.service';
 
@@ -42,6 +43,11 @@ describe('buildAdminOrderWhere — bộ lọc vận hành (w7-03)', () => {
     expect(buildAdminOrderWhere({ queue: 'bank_transfer_overdue_cancelled' })).toEqual({
       AND: [BANK_TRANSFER_OVERDUE_CANCELLED_WHERE, { id: { in: [] } }],
     });
+  });
+
+  it('queue=stuck: đơn đang chờ xử lý VÀ nằm trong tập id đơn treo; thiếu tập id thì rỗng, không lộ mọi đơn đã xác nhận', () => {
+    expect(buildAdminOrderWhere({ queue: 'stuck', stuckIds: ['o1'] })).toEqual({ AND: [STUCK_ORDER_WHERE, { id: { in: ['o1'] } }] });
+    expect(buildAdminOrderWhere({ queue: 'stuck' })).toEqual({ AND: [STUCK_ORDER_WHERE, { id: { in: [] } }] });
   });
 
   it('ghép được với vãng lai và khoảng ngày', () => {
@@ -111,12 +117,12 @@ describe('latestCancellations — lý do huỷ và lúc nhả kho', () => {
     const findMany = jest.fn().mockResolvedValue([
       { orderId: 'o1', createdAt: new Date('2026-11-19T03:00:00Z'), note: 'Tự huỷ: quá 24 giờ chưa thanh toán', actorType: 'SYSTEM', fromStatus: 'PENDING_PAYMENT' },
       { orderId: 'o1', createdAt: new Date('2026-11-18T03:00:00Z'), note: 'cũ', actorType: 'ADMIN', fromStatus: 'CONFIRMED' },
-      { orderId: 'o2', createdAt: new Date('2026-11-19T02:00:00Z'), note: 'Khách đổi ý', actorType: 'CUSTOMER', fromStatus: 'PENDING_PAYMENT' },
+      { orderId: 'o2', createdAt: new Date('2026-11-19T02:00:00Z'), note: 'Khách đổi ý', actorType: 'CUSTOMER', fromStatus: 'PENDING_PAYMENT', reasonCode: 'CHANGED_MIND' },
     ]);
     const m = await latestCancellations({ orderStatusHistory: { findMany } } as never, ['o1', 'o2']);
     expect(findMany.mock.calls[0][0].where).toEqual({ orderId: { in: ['o1', 'o2'] }, toStatus: 'CANCELLED', fromStatus: { not: 'CANCELLED' } });
-    expect(m.get('o1')).toEqual({ at: '2026-11-19T03:00:00.000Z', note: 'Tự huỷ: quá 24 giờ chưa thanh toán', actorType: 'SYSTEM', overdue: true });
-    expect(m.get('o2')?.overdue).toBe(false);
+    expect(m.get('o1')).toEqual({ at: '2026-11-19T03:00:00.000Z', note: 'Tự huỷ: quá 24 giờ chưa thanh toán', actorType: 'SYSTEM', overdue: true, reasonCode: null });
+    expect(m.get('o2')).toMatchObject({ overdue: false, reasonCode: 'CHANGED_MIND' });
   });
 
   const t1 = new Date('2026-11-19T03:00:00Z');
@@ -130,7 +136,7 @@ describe('latestCancellations — lý do huỷ và lúc nhả kho', () => {
       { orderId: 'o1', createdAt: t2, note: 'Đã xử lý', actorType: 'ADMIN', fromStatus: 'CANCELLED' },
       { orderId: 'o1', createdAt: t1, note: sysNote, actorType: 'SYSTEM', fromStatus: 'PENDING_PAYMENT' },
     ]);
-    expect(m.get('o1')).toEqual({ at: t1.toISOString(), note: sysNote, actorType: 'SYSTEM', overdue: true });
+    expect(m.get('o1')).toEqual({ at: t1.toISOString(), note: sysNote, actorType: 'SYSTEM', overdue: true, reasonCode: null });
   });
 
   it('đơn chỉ có dòng ghi chú CANCELLED → CANCELLED (dữ liệu cũ, không có dòng huỷ thật): không vào Map, không lấy chữ ghi chú làm lý do', async () => {
@@ -147,7 +153,7 @@ describe('latestCancellations — lý do huỷ và lúc nhả kho', () => {
       ],
       ['o1', 'o2'],
     );
-    expect(m.get('o1')).toEqual({ at: t1.toISOString(), note: 'Khách đổi ý', actorType: 'CUSTOMER', overdue: false });
+    expect(m.get('o1')).toEqual({ at: t1.toISOString(), note: 'Khách đổi ý', actorType: 'CUSTOMER', overdue: false, reasonCode: null });
     expect(m.has('o2')).toBe(false);
   });
 
@@ -216,7 +222,7 @@ describe('AdminService.listOrders — dòng đơn cho màn vận hành', () => {
     const [o1, o2] = await list(ADMIN);
     expect(o1!.guestSource).toBe('guest');
     // Đơn cũ không có cột nguồn: null, màn đơn không hiện dòng nguồn.
-    expect([o1!.entrySourceLabel, o2!.entrySourceLabel]).toEqual(['Thẻ hộp hàng 2612', null]);
+    expect([o1!.entrySourceLabel, o2!.entrySourceLabel]).toEqual(['Thẻ in 2612', null]);
     expect(o1!.paymentDeadline).toBe('2026-11-19T01:00:00.000Z');
     expect(o1!.guestPhone).toBe('0901234567');
     expect(o1).not.toHaveProperty('guestTokenHash');
@@ -224,7 +230,7 @@ describe('AdminService.listOrders — dòng đơn cho màn vận hành', () => {
     expect(o1!.user).toEqual({ id: 'u1', phone: null, fullName: null });
     expect(o2!.guestSource).toBeNull();
     expect(o2!.paymentDeadline).toBeNull();
-    expect(o2!.cancellation).toEqual({ at: '2026-11-19T01:00:00.000Z', note: 'Tự huỷ: quá 24 giờ chưa thanh toán, gọi 0912345678', actorType: 'SYSTEM', overdue: true });
+    expect(o2!.cancellation).toEqual({ at: '2026-11-19T01:00:00.000Z', note: 'Tự huỷ: quá 24 giờ chưa thanh toán, gọi 0912345678', actorType: 'SYSTEM', overdue: true, reasonCode: null });
   });
 
   it('đơn huỷ chỉ có dòng ghi chú CANCELLED → CANCELLED: cancellation = null, danh sách không lỗi', async () => {
@@ -246,7 +252,7 @@ describe('AdminService.listOrders — dòng đơn cho màn vận hành', () => {
 
 describe('AdminService.orderOpsCounts — KPI đầu tab Đơn hàng', () => {
   const run = async (f: Record<string, unknown>, viewer: object = ADMIN) => {
-    const count = jest.fn().mockResolvedValueOnce(9).mockResolvedValueOnce(4).mockResolvedValueOnce(3).mockResolvedValueOnce(1).mockResolvedValueOnce(6);
+    const count = jest.fn().mockResolvedValueOnce(9).mockResolvedValueOnce(4).mockResolvedValueOnce(3).mockResolvedValueOnce(1).mockResolvedValueOnce(6).mockResolvedValueOnce(2);
     const $queryRaw = jest.fn().mockResolvedValue([{ id: 'c1' }]);
     const groupBy = jest.fn().mockResolvedValue([
       { firstTouchSource: null, _count: { id: 7 } },
@@ -264,7 +270,7 @@ describe('AdminService.orderOpsCounts — KPI đầu tab Đơn hàng', () => {
     expect(where(0)).toEqual({ AND: [{ status: 'CONFIRMED' }, GUEST_WEB_ORDER_WHERE, { firstTouchSource: 'shopee' }] });
     expect(r.entrySources).toEqual([
       { value: '_none', label: 'Không rõ nguồn', count: 7 },
-      { value: 'card-2612', label: 'Thẻ hộp hàng 2612', count: 2 },
+      { value: 'card-2612', label: 'Thẻ in 2612', count: 2 },
     ]);
   });
 
@@ -275,7 +281,7 @@ describe('AdminService.orderOpsCounts — KPI đầu tab Đơn hàng', () => {
 
   it('trả 5 số + TTL; mỗi số đúng where của ô đó', async () => {
     const { r, where, $queryRaw } = await run({});
-    expect(r).toEqual({ guestWeb: 9, guestWebUnmerged: 4, bankTransferPending: 3, bankTransferOverdue: 1, overdueCancelled: 6, overdueCancelledCapped: false, ttlHours: 24, flashOrders: null, entrySources: expect.any(Array) });
+    expect(r).toEqual({ guestWeb: 9, guestWebUnmerged: 4, bankTransferPending: 3, bankTransferOverdue: 1, overdueCancelled: 6, overdueCancelledCapped: false, stuckOrders: 2, stuckDays: 3, ttlHours: 24, flashOrders: null, entrySources: expect.any(Array) });
     expect(where(0)).toEqual(GUEST_WEB_ORDER_WHERE);
     expect(where(1)).toEqual({ AND: [GUEST_WEB_ORDER_WHERE, { user: { phone: null, zaloId: { startsWith: 'guest_' } } }] });
     expect(where(2)).toEqual({ AND: [{}, BANK_TRANSFER_TO_CONFIRM_WHERE] });
@@ -291,7 +297,8 @@ describe('AdminService.orderOpsCounts — KPI đầu tab Đơn hàng', () => {
       ],
     });
     expect(where(4)).toEqual({ AND: [BANK_TRANSFER_OVERDUE_CANCELLED_WHERE, { id: { in: ['c1'] } }] });
-    expect($queryRaw).toHaveBeenCalledTimes(1);
+    expect(where(5)).toEqual({ AND: [STUCK_ORDER_WHERE, { id: { in: ['c1'] } }] });
+    expect($queryRaw).toHaveBeenCalledTimes(2);
   });
 
   it('số vãng lai đếm theo trạng thái + hàng đợi đang chọn (bấm ô giữ chúng); số CK và tự huỷ bỏ chúng nhưng tính trong đơn vãng lai khi đang lọc', async () => {
@@ -329,6 +336,7 @@ describe('Controller + DTO — guest và hàng đợi tự huỷ quá hạn', ()
   it('guest chỉ nhận "web"; queue nhận bank_transfer_overdue_cancelled (danh sách, CSV, số đếm)', async () => {
     for (const cls of [ListOrdersQuery, ExportOrdersQuery, OrderStatusCountsQuery, OrderOpsCountsQuery]) {
       expect(await errs(cls, { guest: 'web', queue: 'bank_transfer_overdue_cancelled' })).toEqual([]);
+      expect(await errs(cls, { queue: 'stuck' })).toEqual([]);
       expect(await errs(cls, { guest: 'zalo' })).toEqual(['guest']);
       expect(await errs(cls, { queue: 'overdue' })).toEqual(['queue']);
     }
@@ -406,17 +414,17 @@ describe('Bộ lọc "Đơn Giờ vàng" (W289, cờ admin.orders_flash_filter_e
     const off = mkPrisma();
     const rOff = await mkAdmin(off.prisma, 24, false).orderOpsCounts({ flash: 'only' } as never, ADMIN as never, new Date('2026-11-19T12:00:00Z'));
     expect(rOff.flashOrders).toBeNull();
-    expect(off.count).toHaveBeenCalledTimes(5);
+    expect(off.count).toHaveBeenCalledTimes(6);
     const on = mkPrisma();
     on.count.mockResolvedValue(7);
     const rOn = await mkAdmin(on.prisma, 24, true).orderOpsCounts({ status: 'CONFIRMED', flash: 'only' } as never, ADMIN as never, new Date('2026-11-19T12:00:00Z'));
     expect(rOn.flashOrders).toBe(7);
-    expect(on.count).toHaveBeenCalledTimes(6);
+    expect(on.count).toHaveBeenCalledTimes(7);
     const noStatus = mkPrisma();
     noStatus.count.mockResolvedValue(7);
     await mkAdmin(noStatus.prisma, 24, true).orderOpsCounts({ flash: 'only' } as never, ADMIN as never, new Date('2026-11-19T12:00:00Z'));
-    expect(JSON.stringify((noStatus.count.mock.calls[5][0].where as { AND: unknown[] }).AND[0])).not.toContain('CONFIRMED');
-    const flashWhere = on.count.mock.calls[5][0].where as { AND: unknown[] };
+    expect(JSON.stringify((noStatus.count.mock.calls[6][0].where as { AND: unknown[] }).AND[0])).not.toContain('CONFIRMED');
+    const flashWhere = on.count.mock.calls[6][0].where as { AND: unknown[] };
     expect(flashWhere.AND[1]).toEqual(FLASH_ORDER_WHERE);
     // Số đếm áp cả trạng thái đang chọn như danh sách (W295): chip CONFIRMED thì đếm đúng tập CONFIRMED, không phải mọi trạng thái.
     expect(JSON.stringify(flashWhere.AND[0])).toContain('CONFIRMED');

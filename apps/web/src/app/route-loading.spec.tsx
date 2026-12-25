@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render, type Rendered } from '@/test-utils/dom';
 import { smallTouchTargets, unnamedControls } from '@/test-utils/a11y';
+import { guestCopy } from '@/lib/guest-checkout/copy';
 
 const nav = vi.hoisted(() => ({ path: '/don/TB7K4M' }));
 vi.mock('next/navigation', () => ({ usePathname: () => nav.path }));
@@ -44,6 +45,18 @@ describe('loading.tsx chỉ ở /don/[code] (W334)', () => {
     const frame = '"mx-auto w-full max-w-3xl md:px-6 md:py-6"';
     expect(src('don/[code]/page.tsx')).toContain(frame);
     expect(src('don/[code]/loading.tsx')).toContain(frame);
+  });
+
+  it('/don/[code]: khung chờ có cùng dải tiêu đề với trang thật, nên đệm 48px của nút lùi không bật rồi tắt; khung giả có lề 16px ở điện thoại', () => {
+    mounted = render(<OrderLoading />);
+    const main = mounted.container.querySelector('main')!;
+    const header = main.firstElementChild!;
+    expect(header.hasAttribute('data-page-bleed')).toBe(true);
+    expect(header.querySelector('h1')!.textContent).toBe(guestCopy('trackTitle'));
+    const block = '"mt-2 pb-6 md:pb-0"';
+    expect(src('don/[code]/page.tsx')).toContain(block);
+    expect(src('don/[code]/loading.tsx')).toContain(block);
+    expect(main.querySelector('[role="status"]')!.parentElement!.className).toMatch(/(^|\s)px-4(\s|$)/);
   });
 
   it('khung chờ không tự quyết mã HTTP: không có notFound/redirect/dữ liệu trong tệp (chỉ vẽ khung)', () => {

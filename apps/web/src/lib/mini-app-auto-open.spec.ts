@@ -100,6 +100,7 @@ describe('decideMiniAppAutoOpen — bảng quyết định', () => {
     '/gio-hang',
     '/don/TB8495',
     '/moi/ABC123',
+    '/gio/GKW7M2QXRD',
     '/khoi-phuc/xac-minh',
     '/hub-san-pham',
     '/ds-gallery',

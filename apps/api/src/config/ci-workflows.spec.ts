@@ -15,17 +15,17 @@ const code = (text: string) =>
 describe('.github/workflows/docker-build.yml (D6-09a)', () => {
   const wf = read('.github/workflows/docker-build.yml');
 
-  it('build đúng hai Dockerfile api và web trên PR vào main, quyền chỉ đọc', () => {
-    expect(wf).toMatch(/pull_request:\s*\n\s+branches: \[main\]/);
+  it('build đúng hai Dockerfile api và web khi ci.yml gọi, quyền chỉ đọc', () => {
+    expect(wf).toContain('workflow_call:');
+    expect(read('.github/workflows/ci.yml')).toContain('uses: ./.github/workflows/docker-build.yml');
     expect(wf).toContain('apps/api/Dockerfile');
     expect(wf).toContain('apps/web/Dockerfile');
     expect(wf).toMatch(/permissions:\s*\n\s+contents: read/);
   });
 
   it('dựng cả image zalo-bridge và kiểm zca-js nạp được từ image', () => {
-    expect(wf).toMatch(/matrix:\s*\n\s+app: \[api, web, zalo-bridge\]/);
+    expect(wf).toContain(`app: \${{ fromJSON(inputs.apps || '["api","web","zalo-bridge"]') }}`);
     expect(wf).toContain('apps/zalo-bridge/Dockerfile');
-    expect(wf).toContain("- 'apps/zalo-bridge/**'");
     expect(wf).toMatch(/require\('zca-js'\)/);
   });
 
@@ -55,9 +55,12 @@ describe('.github/workflows/race.yml (D6-09b)', () => {
   const wf = read('.github/workflows/race.yml');
   const setupEnv = read('apps/api/test/integration-race/setup-env.ts');
 
-  it('chạy trên PR vào main (khi đụng API), hằng đêm và bằng tay', () => {
-    expect(wf).toMatch(/pull_request:\s*\n\s+branches: \[main\]/);
-    expect(wf).toMatch(/schedule:\s*\n\s+- cron: /);
+  it('ci.yml gọi trên PR vào main và hằng đêm; chạy tay được', () => {
+    const ci = read('.github/workflows/ci.yml');
+    expect(ci).toMatch(/pull_request:\s*\n\s+branches: \[main\]/);
+    expect(ci).toMatch(/schedule:\s*\n\s+- cron: /);
+    expect(ci).toContain('uses: ./.github/workflows/race.yml');
+    expect(wf).toContain('workflow_call');
     expect(wf).toContain('workflow_dispatch');
   });
 
@@ -83,7 +86,7 @@ describe('.github/workflows/race.yml (D6-09b)', () => {
   it('quyền chỉ đọc, có timeout và hủy lượt cũ khi đẩy commit mới', () => {
     expect(wf).toMatch(/permissions:\s*\n\s+contents: read/);
     expect(wf).toMatch(/timeout-minutes: \d+/);
-    expect(wf).toMatch(/cancel-in-progress: true/);
+    expect(read('.github/workflows/ci.yml')).toMatch(/cancel-in-progress: true/);
   });
 });
 

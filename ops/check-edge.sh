@@ -11,7 +11,8 @@ set -u
 
 API_HOST="${API_HOST:-api.tubutree.com}"
 APP_HOST="${APP_HOST:-app.tubutree.com}"
-EXPECT_IP="${EXPECT_IP:-14.225.207.177}"
+# Repo công khai nên IP thật nằm ngoài repo (mẫu: ops/ops.env.example).
+EXPECT_IP="${EXPECT_IP:-$(sed -n 's/^TUBU_VPS_IP=//p' "${TUBU_OPS_ENV:-${HOME:-/root}/.config/tubu/ops.env}" 2>/dev/null)}"
 API_PATH="${API_PATH:-/api/home}"
 CERT_WARN_DAYS="${CERT_WARN_DAYS:-21}"
 CERT_FAIL_DAYS="${CERT_FAIL_DAYS:-7}"
@@ -24,6 +25,8 @@ CURL_TIMEOUT="${CURL_TIMEOUT:-15}"
 API_LOCAL_URL="${API_LOCAL_URL:-http://127.0.0.1:14001}"
 APP_LOCAL_URL="${APP_LOCAL_URL:-http://127.0.0.1:14000}"
 LOCAL=0
+# 1 khi người chạy tự đưa --expect-ip: giá trị rỗng lúc đó là cố ý bỏ so sánh, không phải thiếu cấu hình.
+SKIP_IP=0
 
 usage() {
   cat <<EOF
@@ -36,7 +39,7 @@ Chỉ đọc, không đổi gì trên máy hay trên mạng.
 Tuỳ chọn (có thể đặt bằng biến môi trường cùng tên viết hoa, mặc định trong ngoặc):
   --api-host HOST        tên miền API (api.tubutree.com)             API_HOST
   --app-host HOST        tên miền web (app.tubutree.com)             APP_HOST
-  --expect-ip IP         IP VPS mong đợi ở DNS; rỗng = bỏ so sánh    EXPECT_IP (14.225.207.177)
+  --expect-ip IP         IP VPS mong đợi ở DNS; rỗng = bỏ so sánh    EXPECT_IP (TUBU_VPS_IP trong ~/.config/tubu/ops.env)
   --api-path PATH        đường dẫn API dùng đo nén/cache (/api/home) API_PATH
   --warn-days N          chứng chỉ còn dưới N ngày thì WARN (21)     CERT_WARN_DAYS
   --fail-days N          chứng chỉ còn dưới N ngày thì FAIL (7)      CERT_FAIL_DAYS
@@ -65,7 +68,7 @@ while [ $# -gt 0 ]; do
       case "$1" in
         --api-host) API_HOST="$2" ;;
         --app-host) APP_HOST="$2" ;;
-        --expect-ip) EXPECT_IP="$2" ;;
+        --expect-ip) EXPECT_IP="$2"; SKIP_IP=1 ;;
         --api-path) API_PATH="$2" ;;
         --warn-days) CERT_WARN_DAYS="$2" ;;
         --fail-days) CERT_FAIL_DAYS="$2" ;;
@@ -179,8 +182,10 @@ check_dns() {
   list="$(printf '%s' "$ips" | tr '\n' ' ' | sed 's/ $//')"
   if [ -z "$list" ]; then
     fail "$host DNS: không có bản ghi A"
-  elif [ -z "$EXPECT_IP" ]; then
+  elif [ -z "$EXPECT_IP" ] && [ "$SKIP_IP" = 1 ]; then
     info "$host DNS: $list"
+  elif [ -z "$EXPECT_IP" ]; then
+    warn "$host DNS: $list (chưa so với IP VPS: đặt TUBU_VPS_IP trong ~/.config/tubu/ops.env hoặc dùng --expect-ip)"
   elif printf '%s\n' "$ips" | grep -qx "$EXPECT_IP"; then
     ok "$host DNS: $list (đúng IP VPS)"
   elif [ "$cloudflare" = 1 ]; then

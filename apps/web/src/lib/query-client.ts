@@ -1,7 +1,7 @@
 import { MutationCache, QueryClient, type InvalidateOptions, type InvalidateQueryFilters } from '@tanstack/react-query';
 import { ME_SUMMARY_KEY, summaryKeyAffectedBy } from '@tubutree/app-core/api/me-summary';
 import { CATALOG_STALE_MS } from '@tubutree/app-core/catalog-stale';
-import { ApiError } from '@/lib/client-api';
+import { ApiError, NetworkError } from '@/lib/client-api';
 
 /**
  * Làm mới ['orders'] (đặt đơn, huỷ đơn, thanh toán), ['notifications'] (đọc tin) hay ['subscriptions'] cũng làm cũ các số của
@@ -24,9 +24,13 @@ export class TubuQueryClient extends QueryClient {
   }
 }
 
-/** Lỗi 4xx là nghiệp vụ (404, 401...): thử lại vẫn y vậy, chỉ nhân đôi request. Mất mạng và 5xx thì thử một lần. */
+/**
+ * Lỗi 4xx là nghiệp vụ (404, 401...): thử lại vẫn y vậy, chỉ nhân đôi request. Mất mạng và 5xx thì thử một lần. Hết 20 giây chờ thì thôi: chờ thêm một lượt nữa là
+ * khách nhìn khung trống hơn 40 giây mới thấy nút Thử lại.
+ */
 export function shouldRetryQuery(failureCount: number, error: unknown): boolean {
   if (error instanceof ApiError && error.status >= 400 && error.status < 500) return false;
+  if (error instanceof NetworkError && error.timedOut) return false;
   return failureCount < 1;
 }
 

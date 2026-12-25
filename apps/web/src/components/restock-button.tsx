@@ -15,6 +15,7 @@ import { restockButtonView, restockIntentAction, type RestockButtonView } from '
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { useAuthPhase } from '@/lib/auth-phase';
 import { coreHttp } from '@/lib/core-http';
+import { rememberLoginIntent } from '@/lib/login-intent';
 import { loginHref } from '@/lib/return-to';
 import { actionErrorText } from '@/lib/error-text';
 import { clearPendingRestock, rememberPendingRestock, takePendingRestock } from '@/lib/pending-restock';
@@ -130,8 +131,10 @@ export function useRestock({
   const guestEnabled = statusQ.data?.guestEnabled === true;
   const [guestOpen, setGuestOpen] = useState(false);
   const login = () => {
+    const path = `/san-pham/${encodeURIComponent(slug)}`;
     rememberPendingRestock({ variationId: selectedId });
-    router.push(loginHref(`/san-pham/${encodeURIComponent(slug)}`));
+    rememberLoginIntent({ kind: 'restock', id: selectedId, path });
+    router.push(loginHref(path));
   };
   const press = () => {
     if (view.kind === 'off' || phase === 'loading') return;

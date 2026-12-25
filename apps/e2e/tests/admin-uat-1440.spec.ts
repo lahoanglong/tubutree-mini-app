@@ -425,7 +425,8 @@ test.describe('Admin UAT 1440x900 với API và DB thật', () => {
       await expect(dialog).toBeVisible();
       const box = dialog.getByRole('textbox');
       if (typed !== null) await paste(box, typed);
-      const out = { value: await box.inputValue(), maxlength: await box.getAttribute('maxlength'), label: await dialog.locator('label').innerText() };
+      const out = { value: await box.inputValue(), maxlength: await box.getAttribute('maxlength'), label: await dialog.locator('label').last().innerText() };
+      await dialog.getByRole('combobox', { name: 'Lý do huỷ' }).selectOption('OUT_OF_STOCK');
       await shot(page, 'don-hang', `huy-${code.replace('E2EW9-CAN-', '').toLowerCase()}`, true);
       await dialog.getByRole('button', { name: 'Huỷ đơn', exact: true }).click();
       await expect(dialog).toHaveCount(0);
@@ -456,7 +457,7 @@ test.describe('Admin UAT 1440x900 với API và DB thật', () => {
 
     // API là chốt cuối: lý do 501 ký tự bị từ chối bằng lời tiếng Việt, đơn không đổi.
     const pend = await dbOrder(ORDERS.pending.code);
-    const over = await request.put(`${API}/admin/orders/${pend.id}/status`, { headers: { authorization: `Bearer ${adminToken()}` }, data: { status: 'CANCELLED', note: 'x'.repeat(501) } });
+    const over = await request.put(`${API}/admin/orders/${pend.id}/status`, { headers: { authorization: `Bearer ${adminToken()}` }, data: { status: 'CANCELLED', cancelReasonCode: 'OTHER', note: 'x'.repeat(501) } });
     note('don-hang', `API huỷ đơn với lý do 501 ký tự: HTTP ${over.status()} ${(await over.text()).slice(0, 200)}`);
     expect(over.status()).toBe(400);
     expect((await dbOrder(ORDERS.pending.code)).status).toBe('PENDING_PAYMENT');

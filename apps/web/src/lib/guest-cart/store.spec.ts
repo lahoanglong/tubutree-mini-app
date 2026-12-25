@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   addGuestLine,
   addGuestLines,
+  buyNowGuestLine,
+  linesBeforeBuyNow,
   clearGuestCart,
   EMPTY_GUEST_CART,
   GUEST_CART_KEY,
@@ -67,6 +69,56 @@ describe('giỏ khách: thêm, cộng dồn, đổi số lượng, xoá', () => 
     clearGuestCart();
     expect(localStorage.getItem(GUEST_CART_KEY)).toBeNull();
     expect(readGuestCart()).toBe(EMPTY_GUEST_CART);
+  });
+});
+
+describe('giỏ khách: "Mua ngay" bấm lại thay phần đã thêm (buyNowGuestLine)', () => {
+  const buy = (quantity: number, maxQty = 10) => buyNowGuestLine({ variationId: 'v1', slug: 'dau-goi', quantity, maxQty }, 1000);
+  const qty = () => readGuestCart()[0]?.quantity;
+
+  it('bấm lại cùng số thì giữ nguyên, đổi số thì theo số mới, cả tăng lẫn giảm', () => {
+    expect(buy(1)).toEqual({ ok: true, added: 1, quantity: 1 });
+    expect(buy(1)).toEqual({ ok: true, added: 0, quantity: 1 });
+    expect(buy(3)).toEqual({ ok: true, added: 2, quantity: 3 });
+    expect(buy(2)).toEqual({ ok: true, added: -1, quantity: 2 });
+    expect(linesBeforeBuyNow(readGuestCart(), ['v1'])).toEqual([]);
+    expect(linesBeforeBuyNow(readGuestCart(), ['v2']), 'xem món khác thì phần đã mua vẫn trong giỏ').toBe(readGuestCart());
+  });
+
+  it('phần khách tự thêm trước đó không bị mất', () => {
+    addGuestLine({ variationId: 'v1', slug: 'dau-goi', quantity: 2 });
+    buy(1);
+    buy(1);
+    expect(qty()).toBe(3);
+    expect(linesBeforeBuyNow(readGuestCart(), ['v1'])[0]!.quantity).toBe(2);
+  });
+
+  it('khách "Thêm vào giỏ" hoặc sửa số lượng ở giỏ sau đó: lần "Mua ngay" kế tiếp cộng trên số khách đã chốt', () => {
+    buy(1);
+    addGuestLine({ variationId: 'v1', slug: 'dau-goi', quantity: 1 });
+    buy(1);
+    expect(qty()).toBe(3);
+    setGuestQuantity('v1', 4);
+    buy(1);
+    expect(qty()).toBe(5);
+  });
+
+  it('không vượt tồn; giỏ đã đủ tồn từ trước thì báo max và không đổi', () => {
+    expect(buy(5, 3)).toMatchObject({ ok: true, quantity: 3 });
+    expect(buy(5, 2)).toMatchObject({ ok: true, quantity: 2 });
+    setGuestQuantity('v1', 2);
+    expect(buy(1, 2)).toEqual({ ok: false, reason: 'max' });
+    expect(qty()).toBe(2);
+  });
+
+  it('bấm lại cùng số giữ mốc gộp; dấu nhớ hỏng trong bộ nhớ thì bỏ', () => {
+    buy(1);
+    markGuestMergeBase('v1', 4, 2000);
+    buy(1);
+    expect(readGuestCart()[0]).toMatchObject({ quantity: 1, mergeBase: { inCart: 4, at: 2000 } });
+    for (const buyNow of [0, 3, 1.5, 'x']) {
+      expect(parseGuestCart(JSON.stringify([{ variationId: 'v1', slug: 'dau-goi', quantity: 2, addedAt: 1, buyNow }]))[0]).not.toHaveProperty('buyNow');
+    }
   });
 });
 

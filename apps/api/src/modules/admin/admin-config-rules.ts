@@ -4,6 +4,7 @@ import { MAX_TTL_HOURS, MIN_TTL_HOURS, PENDING_PAYMENT_TTL_KEY } from '../orders
 import { FLASH_HOLD_MINUTES_KEY, MAX_FLASH_HOLD_MINUTES, MIN_FLASH_HOLD_MINUTES } from '../orders/pending-payment-ttl';
 import { FLASH_ADMISSION_CAP_KEY, FLASH_ADMISSION_ENABLED_KEY, MAX_FLASH_ADMISSION_CAP } from '../flash-sale/flash-admission';
 import { PARTNER_TRANSFER_ENABLED_KEY, PARTNER_TRANSFER_SLUGS_KEY, PARTNER_TRANSFER_SUPPORTED_SLUGS } from '../checkout/partner-transfer';
+import { BANK_TRANSFER_PAUSED_KEY } from '../checkout/bank-transfer-pause';
 import { STAFF_PERMISSIONS } from '../../common/staff-permissions';
 import { QA_CUSTOMER_ANSWERS_KEY, QA_EXPERT_GROUPS_KEY } from '../feed/product-questions.service';
 import { deadConfigKeyReason } from '../system-config/dead-config-keys';
@@ -59,6 +60,7 @@ import { HOME_PERSONAL_FEED_ENABLED_KEY } from '../catalog/viewed-picks';
 import { EVENT_WHEEL_ENTRY_KEY } from '../event-wheel/event-wheel.rules';
 import { ZALO_LINK_PUBLIC_KEY, ZALO_LINK_TESTER_ID, ZALO_LINK_TESTER_IDS_KEY, ZALO_LINK_TESTER_IDS_MAX } from '../system-config/zalo-link-public';
 import { CONFIG_CROSS_INVALIDATE_KEY } from '../system-config/config-invalidation-bus';
+import { PAGE_FREEZE_ALERT_ENABLED_KEY } from '../analytics/vitals/page-freeze';
 import {
   CAMPAIGN_ALERT_ENABLED_KEY,
   CAMPAIGN_ALERT_ORDER_DROP_PCT_KEY,
@@ -364,9 +366,12 @@ const RULES: Record<string, (key: string, v: unknown) => void> = {
   'waste.collect_guide_enabled': assertBoolean,
   'web.guest_cart_enabled': assertBoolean,
   'web.guest_cart_reminder_enabled': assertBoolean,
+  'web.guest_reorder_enabled': assertBoolean,
+  'cart.share_enabled': assertBoolean,
   'web.nav_unified_back_enabled': assertBoolean,
   // Máy chủ đọc đúng boolean true (guest-checkout.config.ts); chuỗi "true" sẽ lặng lẽ thành tắt nên chặn ngay lúc lưu.
   'web.guest_checkout_enabled': assertBoolean,
+  [BANK_TRANSFER_PAUSED_KEY]: assertBoolean,
   [PARTNER_TRANSFER_ENABLED_KEY]: assertBoolean,
   [PARTNER_TRANSFER_SLUGS_KEY]: assertPartnerTransferSlugs,
   'catalog.pdp_compare_enabled': assertBoolean,
@@ -486,6 +491,7 @@ const RULES: Record<string, (key: string, v: unknown) => void> = {
   'ops.server_error_store': (k, v) => {
     if (v !== 'memory' && v !== 'redis') throw fail(k, 'phải là "memory" hoặc "redis".');
   },
+  [PAGE_FREEZE_ALERT_ENABLED_KEY]: assertBoolean,
   [CAMPAIGN_ALERT_ENABLED_KEY]: assertBoolean,
   [CAMPAIGN_ALERT_PAY_FAIL_PCT_KEY]: (k, v) => assertIntInRange(k, v, 1, 100, '% đơn cổng thanh toán lỗi'),
   [CAMPAIGN_ALERT_PAY_MIN_SAMPLE_KEY]: (k, v) => assertIntInRange(k, v, 1, 10_000, 'đơn'),

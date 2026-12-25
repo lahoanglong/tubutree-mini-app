@@ -9,10 +9,13 @@ import { CartRecoveryService } from './cart-recovery.service';
 import { ReorderCycleReminderService } from './reorder-cycle-reminder.service';
 import { ReminderPreviewController } from './reminder-preview.controller';
 import { ReminderPreviewService } from './reminder-preview.service';
+import { RepurchaseCallController } from './repurchase-call.controller';
+import { RepurchaseCallService } from './repurchase-call.service';
 
 @Module({
-  controllers: [ReminderPreviewController],
+  controllers: [ReminderPreviewController, RepurchaseCallController],
   providers: [
+    RepurchaseCallService,
     LifecycleService,
     RemarketingService,
     CartRecoveryService,

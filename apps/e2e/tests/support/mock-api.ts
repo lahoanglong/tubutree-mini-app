@@ -395,6 +395,7 @@ export const test = base.extend<{ api: MockApi; visualCapture: void }>({
       api.fallback('GET', '/waste/me/open-count', { count: 0 });
       // Cờ mới đều tắt như PROD: xuất dữ liệu, tra mã đóng gói và ảnh đóng gói trả 404; danh sách rỗng ở nơi API trả mảng.
       api.fallback('GET', '/me/data-export', reply(404, { statusCode: 404, message: 'Not Found' }));
+      api.fallback('GET', '/cart-shares/:param', reply(404, { statusCode: 404, message: 'Not Found' }));
       api.fallback('GET', '/me/subscriptions/boxes', []);
       api.fallback('GET', '/eco-home-quiz', []);
       api.fallback('GET', '/meal-kits', reply(404, { statusCode: 404, message: 'Not Found' }));
@@ -534,6 +535,7 @@ export const test = base.extend<{ api: MockApi; visualCapture: void }>({
       } satisfies CustomerRetentionDto);
       // Danh sách số đã che của khách để lại số, chỉ tải khi mở một dòng có khách chờ: mặc định rỗng.
       api.fallback('GET', '/admin/restock-planner/guest-waiters', { variationId: '', total: 0, items: [], nextCursor: null });
+      api.fallback('GET', '/admin/restock-planner/guest-ready', { rows: [] });
       // Tab "Kế hoạch nhập hàng" ở /admin/doi-soat-kho?tab=nhap-hang đọc bảng đề xuất mỗi lần mở: mặc định chưa có biến thể nào cần nhập.
       api.fallback('GET', '/admin/restock-planner', {
         generatedAt: '2026-11-24T01:00:00.000Z',
@@ -576,6 +578,7 @@ export const test = base.extend<{ api: MockApi; visualCapture: void }>({
         worstDrop: null,
         articles: [],
         zeroResults: [],
+        cancelReasons: [],
       });
       // Trang Hiệu quả khuyến mãi (admin): mặc định chưa có sự kiện quay quà nào.
       api.fallback('GET', '/admin/analytics/promo-roi', {
@@ -586,6 +589,8 @@ export const test = base.extend<{ api: MockApi; visualCapture: void }>({
         wheel: null,
         shop: null,
       });
+      // Trang Khách tới lúc mua lại (admin): mặc định chưa có khách nào.
+      api.fallback('GET', '/admin/repurchase-calls', { rows: [], total: 0 });
       // Trang Xem trước tin nhắc (admin): mặc định không có loại tin nào, số đếm bằng 0.
       api.fallback('GET', '/admin/notifications/reminder-previews', []);
       api.fallback('GET', '/admin/notifications/reminder-previews/:key/counts', {
@@ -678,6 +683,8 @@ export const test = base.extend<{ api: MockApi; visualCapture: void }>({
       api.fallback('GET', '/admin/article-health', { google: false, thresholds: { minImpressions: 100, lowCtrPct: 1, minViews: 50, nearZeroImpressions: 10 }, items: [] });
       // Đo lường Cẩm nang (POST công khai, 204): màn đọc bài/xem video gửi và bỏ qua kết quả.
       api.fallback('POST', '/content-events', replyEmptyBody(204));
+      // Mini App gửi sự kiện đo lường mỗi 10 giây: không có mặc định thì spec chỉ đỏ khi máy chậm hơn mốc đó.
+      api.fallback('POST', '/events', { accepted: 0 });
       api.fallback('GET', '/clips', { items: [], nextCursor: null });
       api.fallback('GET', '/clips/home', []);
       api.fallback('GET', '/clips/:id', reply(404, { statusCode: 404, message: 'Không tìm thấy video' }));

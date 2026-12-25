@@ -57,6 +57,8 @@ import {
 import { quantityTierDiscountOf } from '@tubutree/app-core/commerce/quantity-tier';
 import { QuantityTierStrip } from '@/components/mini/quantity-tier-strip';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
+import { fillBootCopy } from '@tubutree/app-core/shop-copy-boot';
+import { useSpentFlash } from '@/lib/use-spent-flash';
 import { couponNoticeText } from '@tubutree/app-core/coupon-min-order';
 import { useRemovedCoupon } from '@/lib/use-removed-coupon';
 import { useAuthPhase } from '@/lib/auth-phase';
@@ -98,12 +100,12 @@ import {
 } from '@/lib/shipments';
 import { rememberCheckoutSelection } from '@/lib/checkout-selection';
 import { markCheckoutEntry, trackPurchase } from '@/lib/analytics';
-import { subtotalBucket } from '@tubutree/shared-types';
+import { subtotalBucket, type CartShareLineInput } from '@tubutree/shared-types';
 import { ctvSlugFor, getStorefrontContext } from '@/lib/storefront-context';
 import { useCartKey } from '@/lib/cart-key';
 import BackLink from '@/components/back-link';
 import { CheckMark, miniCheckboxWrap, miniCheckbox } from '@/components/order-mobile/mobile-ui';
-import { PageHeader } from '@/components/ui/page-header';
+import { CartHeader } from '@/components/cart/cart-share-button';
 import { ErrorState } from '@/components/ui/error-state';
 import { actionErrorText, loadErrorText } from '@/lib/error-text';
 import { LineItemSkeleton, Skeleton } from '@/components/ui/skeleton';
@@ -298,7 +300,7 @@ export default function CartPage() {
   });
   // Quà vòng quay còn hạn thì hiện cả khi vòng quay đã đóng, nên hỏi theo khách chứ không theo cờ. Luôn đọc mới: khách vừa bấm nhận quà rồi mở giỏ.
   const eventGiftQ = useQuery({ queryKey: CART_EVENT_GIFT_KEY, queryFn: () => fetchCartEventGift(coreHttp), enabled: phase === 'authenticated', staleTime: 0 });
-  const eventGiftOn = phase === 'authenticated' && !!eventGiftQ.data?.gift;
+  const eventGiftOn = phase === 'authenticated' && !!(eventGiftQ.data?.gift || eventGiftQ.data?.outOfStock);
   const cartQ = useQuery({
     queryKey: cartKeyNow,
     queryFn: getCart,
@@ -310,6 +312,13 @@ export default function CartPage() {
         cartWritesInFlight(queryClient) + queryClient.isMutating(),
       ),
   });
+  // Đợt vừa hết suất thì máy chủ trả giá thường mà không kèm lý do: nhớ giá Giờ vàng khách đã thấy để dòng nói vì sao giá đổi.
+  const spentFlash = useSpentFlash(
+    (cartQ.data?.items ?? [])
+      .filter((it) => it.isFlash && it.flashEndAt)
+      .map((it) => ({ productSlug: it.slug, variationId: it.variationId, flashPrice: it.unitPrice, endAt: it.flashEndAt! })),
+    !!cartQ.data,
+  );
   // `cart_viewed` một lần mỗi lần mở giỏ, khi dữ liệu giỏ có lần đầu (kể cả bản trong bộ nhớ đệm); tải lại giỏ sau đó không phát thêm.
   const cartViewed = useRef(false);
   useEffect(() => {
@@ -617,15 +626,15 @@ export default function CartPage() {
       );
     }
     return (
-      <Shell>
+      <Shell lines={guestCart.enabled ? guestLines : []}>
         {guestCart.enabled ? (
           <>
-            {reorderNote && (
+            {reorderNote && reorderNote.skipped.length > 0 && (
               <div className="mb-3">
                 <GuestReorderNoteBox note={reorderNote} testId="guest-reorder-note" />
               </div>
             )}
-            <GuestCartView empty={<EmptyCart />} gridClassName={CART_GRID} />
+            <GuestCartView empty={<EmptyCart />} gridClassName={CART_GRID} paid={reorderNote?.paid} />
           </>
         ) : (
           <LoginRequired message="Đăng nhập để xem giỏ hàng của bạn." returnTo="/gio-hang" />
@@ -852,6 +861,8 @@ export default function CartPage() {
     const compareAt = strikeAllowed || it.isFlash ? lineCompareAt(it) : null;
     const lineVariation = variationLabel(it.variationName);
     const swap = refillViews.get(it.id);
+    const lostDeal = soldOut || it.isFlash ? undefined : spentFlash.find((f) => f.variationId === it.variationId && f.flashPrice < it.unitPrice);
+    const flashNote = it.flashLimitNotice || (lostDeal ? fillBootCopy('flash.sheetSpent') : null);
     return (
       <div
         key={it.id}
@@ -909,6 +920,7 @@ export default function CartPage() {
                 {formatVnd(compareAt)}
               </span>
             )}
+            {lostDeal && !compareAt && <span aria-hidden="true" className="h-4 md:hidden" />}
           </div>
           {it.isFlash && (
             <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 max-md:order-1 max-md:basis-full max-md:gap-x-1.5">
@@ -932,17 +944,26 @@ export default function CartPage() {
               )}
             </div>
           )}
+          {/* Điện thoại: vừa mất giá Giờ vàng ngay trong giỏ thì giữ nguyên chỗ của hàng nhãn (cùng cấu trúc và nội dung, ẩn; lớp span bọc nhãn quyết định chiều cao hàng), và khối
+              giá ở trên giữ chỗ dòng giá gạch, để nút + không nhảy khỏi ngón tay. */}
+          {lostDeal?.endAt && (
+            <div aria-hidden="true" data-testid="cart-flash-gap" className="invisible order-1 mt-1 flex basis-full flex-wrap items-center gap-x-1.5 gap-y-1 md:hidden">
+              <span>
+                <Badge tone="promo" size="sm" icon={Zap}>
+                  Giờ vàng
+                </Badge>
+              </span>
+              <span className="text-caption">
+                <Countdown endAt={lostDeal.endAt} mode="text" />
+              </span>
+            </div>
+          )}
           {/* Thành tiền chỉ khi số máy chủ (it.total) khác đơn giá × số lượng (Giờ vàng hết suất giữa chừng); còn lại là dòng thừa. Ẩn khi lệnh đổi số lượng
               của dòng còn bay, vì lúc đó số chưa phải của máy chủ. Từ md đã có cột tổng bên phải. */}
           {it.quantity > 1 && !qtyPending && it.total !== it.unitPrice * it.quantity && (
             <div className="basis-full text-caption tabular-nums text-[color:var(--color-text-secondary)] max-md:order-4 max-md:mt-0.5 md:hidden">
               Thành tiền {formatVnd(it.total)}
             </div>
-          )}
-          {it.flashLimitNotice && (
-            <p className="mt-1 basis-full text-caption font-medium text-warning-fg max-md:order-2">
-              {it.flashLimitNotice}
-            </p>
           )}
           {memberNotes.get(it.id) && (
             <MemberPriceCartNote
@@ -1030,6 +1051,15 @@ export default function CartPage() {
               />
               <span className="max-md:hidden">Xoá</span>
             </button>
+          </div>
+          {/* Dưới bộ đếm để câu hiện ra không đẩy nút + khỏi ngón tay. Vùng báo luôn có mặt, chỉ đổi chữ: vùng role=status gắn cùng lúc với chữ thì
+              nhiều trình đọc màn hình không đọc. */}
+          <div
+            role="status"
+            data-testid="cart-flash-note"
+            className="mt-1 basis-full text-caption font-medium text-warning-fg empty:mt-0 max-md:order-4"
+          >
+            {flashNote}
           </div>
           {it.quantityTiers && it.quantityTiers.length > 0 && (
             <div className="tubu-cart-qty-tier-slot">
@@ -1128,7 +1158,7 @@ export default function CartPage() {
     </>
   );
   return (
-    <Shell>
+    <Shell lines={allItems}>
       {mergeNote && (
         <div
           role="status"
@@ -1800,13 +1830,13 @@ function CartCouponBox(props: ComponentProps<typeof CouponBox>) {
   );
 }
 
-function Shell({ children }: { children: React.ReactNode }) {
+function Shell({ children, lines = [] }: { children: React.ReactNode; lines?: readonly CartShareLineInput[] }) {
   return (
     <main className={`${PAGE_WIDE} py-6 max-md:px-0 max-md:py-0 md:max-w-[45rem] lg:max-w-frame`}>
       <BackLink href="/" crumbs={[{ label: 'Trang chủ', href: '/' }, { label: 'Giỏ hàng' }]}>
         ← Tiếp tục mua sắm
       </BackLink>
-      <PageHeader title="Giỏ hàng" className="md:mt-1" />
+      <CartHeader lines={lines} />
       <div className="mt-4 max-md:mt-0 max-md:px-3 max-md:pt-2">{children}</div>
     </main>
   );

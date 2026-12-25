@@ -256,6 +256,8 @@ export interface PublicConfig {
   eventWheelEnabled?: boolean;
   /** Cờ `checkout.gift_wrap_enabled`: ô "Gói quà + thiệp lời chúc" ở thanh toán (miễn phí). Thiếu khi API cũ → không có ô. */
   giftWrapEnabled?: boolean;
+  /** Cờ `checkout.bank_transfer_paused`: đang tạm dừng nhận chuyển khoản. Chỉ có khoá khi bật. */
+  bankTransferPaused?: true;
   /** Khu Hoa & Quà tặng (`zones.flower_enabled`): chỉ có khoá khi bật. */
   flowerZoneEnabled?: boolean;
   /** Ngày nghỉ giao của từng khu, cùng hàm đọc với đặt đơn. Thiếu → giao mọi ngày. */

@@ -5,6 +5,7 @@ import type { CampaignBanner } from '@tubutree/app-core/api/campaign';
 import type { PublicConfig } from '@tubutree/app-core/api/config';
 import type { FlashSaleActiveItem } from '@tubutree/app-core/api/flash-sale';
 import { reelItems } from '@tubutree/app-core/commerce/story-reel';
+import type { HomeBrandRailsData } from '@/lib/home-brands';
 import type { HomeRestoreHint } from '@/lib/home-restore-hint';
 import HomeViewClient from './home-view-client';
 
@@ -23,6 +24,10 @@ export interface HomeInitial {
   categories?: CategoryDTO[];
   /** Thương hiệu lúc dựng trang: HTML đầu đã biết có vẽ thanh chip thương hiệu dưới Danh mục không (W47 ẩn khi không đủ hai nhãn thật), không co thanh sau hydrate. */
   brands?: BrandCount[];
+  /** Các dải thương hiệu và món của dải đầu. Vắng hay rỗng (API lỗi, chưa thương hiệu nào có trang) thì Trang chủ vẽ một kệ Bán chạy nhất chung. */
+  brandRails?: HomeBrandRailsData;
+  /** Có sự kiện vòng quay đang mở lúc dựng trang: dòng dẫn tới `/quay-qua` có ngay trong HTML đầu, không chen vào sau hydrate. */
+  wheelOpen?: boolean;
   /** Cấu hình công khai: dải Quà khách mới của khách vãng lai có ngay trong HTML server, cao đúng 64px (không hiện sau hydrate làm Danh mục nhảy). */
   publicConfig?: PublicConfig;
   /** Suất Giờ vàng đang chạy lúc dựng trang: có trong HTML đầu nên khối không chen vào sau hydrate làm cả trang nhảy. */

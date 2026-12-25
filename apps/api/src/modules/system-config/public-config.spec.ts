@@ -684,12 +684,28 @@ describe('buildPublicConfig — b2bGifting (b2b.gifting_enabled)', () => {
   });
 });
 
+describe('buildPublicConfig: bankTransferPaused (checkout.bank_transfer_paused)', () => {
+  it('chỉ boolean true thật mới thêm khoá; tắt hay thiếu thì payload y như cũ', async () => {
+    for (const v of [undefined, false, 'true', 1, null]) expect('bankTransferPaused' in (await build(v === undefined ? {} : { 'checkout.bank_transfer_paused': v }))).toBe(false);
+    expect((await build({ 'checkout.bank_transfer_paused': true })).bankTransferPaused).toBe(true);
+  });
+});
+
 describe('buildPublicConfig — guestCartReminderEnabled (web.guest_cart_reminder_enabled)', () => {
   it('tắt hay thiếu: không có khoá nào (payload y như cũ)', async () => {
     for (const v of [undefined, false, 'true', 1, null]) expect('guestCartReminderEnabled' in (await build(v === undefined ? {} : { 'web.guest_cart_reminder_enabled': v }))).toBe(false);
   });
   it('chỉ boolean true thật mới thêm khoá', async () => {
     expect((await build({ 'web.guest_cart_reminder_enabled': true })).guestCartReminderEnabled).toBe(true);
+  });
+});
+
+describe('buildPublicConfig — cartShareEnabled (cart.share_enabled)', () => {
+  it('tắt hay thiếu: không có khoá nào (payload y như cũ)', async () => {
+    for (const v of [undefined, false, 'true', 1, null]) expect('cartShareEnabled' in (await build(v === undefined ? {} : { 'cart.share_enabled': v }))).toBe(false);
+  });
+  it('chỉ boolean true thật mới thêm khoá', async () => {
+    expect((await build({ 'cart.share_enabled': true })).cartShareEnabled).toBe(true);
   });
 });
 

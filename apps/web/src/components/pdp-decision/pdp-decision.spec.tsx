@@ -132,6 +132,20 @@ describe('PdpShipDecision (cờ shipping.pdp_eta_enabled)', () => {
     expect(text(cold, 'pdp-freeship')).toBe('Miễn phí giao hàng cho đơn từ 199.000đ');
   });
 
+  it('khách Back sau "Mua ngay": phần lần mua đó đã thêm không tính hai lần; món "Mua ngay" khác trong giỏ vẫn tính', async () => {
+    mocks.config.pdpEtaEnabled = true;
+    mocks.guestFlag = { enabled: true, pending: false };
+    mocks.guestLines = [{ variationId: 'a', slug: 'nuoc-giat', quantity: 1, addedAt: 1, buyNow: 1 }];
+    const same = mount(<PdpShipDecision product={product()} freeship={STATIC} />);
+    await flush();
+    expect(text(same, 'pdp-freeship-gap')).toBe('Món này + 120.000đ là miễn phí giao');
+
+    mocks.guestLines = [{ variationId: 'b', slug: 'nuoc-giat', quantity: 1, addedAt: 1, buyNow: 1 }];
+    const other = mount(<PdpShipDecision product={product()} freeship={STATIC} />);
+    await flush();
+    expect(text(other, 'pdp-freeship-gap')).toBe('Đơn này được miễn phí giao hàng');
+  });
+
   it('hàng gian hàng tự giao: không hứa ngày, ngưỡng của gian hàng', async () => {
     mocks.config.pdpEtaEnabled = true;
     const merchant = product({ fulfiller: { kind: 'MERCHANT', name: 'Shop A', shippingFee: 20_000, freeShipFrom: 300_000 }, variations: [variation('a', '500ml', 79_000)] });

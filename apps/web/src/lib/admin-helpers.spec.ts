@@ -66,7 +66,7 @@ describe('Form cấu hình Gomdon — chỉ sửa kho + cân nặng, giữ nguy�
   });
 
   it('ghi: giữ field khác (kể cả chuỗi che) và chỉ thay defaultWarehouse/defaultWeightFallback', () => {
-    const wh = { name: ' Kho HCM ', phone: '0965573541', address: '1 Đường 2', ward: 'P. Long Bình', district: '', province: 'HCM' };
+    const wh = { name: ' Kho HCM ', phone: '0900000541', address: '1 Đường 2', ward: 'P. Long Bình', district: '', province: 'HCM' };
     const out = buildGomdonConfigValue({ phone: 'legacy', password: '••••••••', defaultWeightFallback: 500 }, wh, '700');
     expect(out.error).toBeUndefined();
     expect(out.value).toEqual({
@@ -78,7 +78,7 @@ describe('Form cấu hình Gomdon — chỉ sửa kho + cân nặng, giữ nguy�
   });
 
   it('thiếu trường bắt buộc / SĐT sai / cân nặng sai → báo lỗi, không tạo giá trị', () => {
-    const wh = { name: 'Kho', phone: '0965573541', address: 'a', ward: 'w', district: '', province: 'p' };
+    const wh = { name: 'Kho', phone: '0900000541', address: 'a', ward: 'w', district: '', province: 'p' };
     expect(buildGomdonConfigValue({}, { ...wh, name: ' ' }, '500').error).toMatch(/tên kho/i);
     expect(buildGomdonConfigValue({}, { ...wh, phone: '123' }, '500').error).toMatch(/SĐT/);
     expect(buildGomdonConfigValue({}, wh, '0').error).toMatch(/gram/);

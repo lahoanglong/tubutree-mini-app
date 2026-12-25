@@ -40,6 +40,7 @@ import { ui } from '@/lib/guest-ui';
 import { platformBridge } from '@/lib/platform-bridge';
 import { serverRejectedState } from '@/lib/server-rejected-state';
 import { settleWithin } from '@/lib/settle-within';
+import { rememberLoginIntent, takeLoginIntent } from '@/lib/login-intent';
 import { loginHref } from '@/lib/return-to';
 import { withReferral } from '@/lib/share-link';
 import { useWelcomeOffer } from '@/lib/use-welcome-offer';
@@ -170,6 +171,24 @@ export function GroupBuyView({ invitedId }: { invitedId?: string }) {
   useEffect(() => {
     loginRedirected.current = false;
   }, [phase]);
+  // Quay về sau đăng nhập: vào nốt nhóm, hay mở nốt nhóm cho món khách đã bấm.
+  const herePath = invitedId ? `/mua-chung/${invitedId}` : '/mua-chung';
+  useEffect(() => {
+    if (!authed) return;
+    const joining = takeLoginIntent('join', herePath);
+    // Lúc bấm còn là khách nên thẻ chưa biết khách vốn đã ở trong nhóm: hỏi lại trước, kẻo máy chủ trả lỗi "đã tham gia" cho người không làm gì sai.
+    if (joining)
+      void qc
+        .fetchQuery(groupBuyOneQuery(coreHttp, joining.id, viewer))
+        .then((g) => g.joined, () => false)
+        .then((inside) => {
+          if (!inside) joinM.mutate(joining.id);
+        });
+    const starting = takeLoginIntent('group', herePath);
+    if (starting) startM.mutate(starting.id);
+    // Hai lệnh đổi tham chiếu mỗi lần vẽ: chạy theo phiên là đủ.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [authed, herePath]);
   const sharingRef = useRef(false);
   const [sharingId, setSharingId] = useState<string | null>(null);
 
@@ -186,7 +205,8 @@ export function GroupBuyView({ invitedId }: { invitedId?: string }) {
     } else {
       if (loginRedirected.current) return;
       loginRedirected.current = true;
-      router.push(loginHref(invitedId ? `/mua-chung/${invitedId}` : '/mua-chung'));
+      rememberLoginIntent({ kind: 'join', id, path: herePath });
+      router.push(loginHref(herePath));
     }
   };
 
@@ -226,7 +246,8 @@ export function GroupBuyView({ invitedId }: { invitedId?: string }) {
     } else {
       if (loginRedirected.current) return;
       loginRedirected.current = true;
-      router.push(loginHref('/mua-chung'));
+      rememberLoginIntent({ kind: 'group', id: productId, path: herePath });
+      router.push(loginHref(herePath));
     }
   };
 

@@ -3,6 +3,7 @@ import { NotFoundException } from '@nestjs/common';
 import { OrderStatusService, InvalidOrderTransitionError } from './order-status.service';
 import { UnpaidPrepaidTransitionError } from './order-transition';
 import { OrderReversalService } from './order-reversal.service';
+import { pendingPaymentCancelOpts } from './pending-payment-cancel';
 import { PrismaService } from '../../prisma/prisma.service';
 import { LoyaltyService } from '../loyalty/loyalty.service';
 import { AffiliateService } from '../affiliate/affiliate.service';
@@ -90,6 +91,20 @@ describe('OrderStatusService', () => {
     prisma.$transaction.mockImplementation((fn: (tx: unknown) => unknown) => fn(tx));
     return tx;
   }
+
+  it.each([
+    ['nhân viên chọn lý do', { actorType: 'ADMIN' as const, cancelReasonCode: 'OUT_OF_STOCK' as const }, 'OUT_OF_STOCK'],
+    ['tự huỷ quá hạn', pendingPaymentCancelOpts('quá hạn'), 'PAYMENT_TIMEOUT'],
+    ['gian hàng huỷ', { actorType: 'MERCHANT' as const }, 'SELLER'],
+    ['không rõ (lệnh MSS)', { actorType: 'ADMIN' as const }, null],
+  ])('dòng lịch sử huỷ ghi mã lý do: %s', async (_ten, opts, reasonCode) => {
+    const order = makeOrder({ status: 'PENDING_PAYMENT', paymentStatus: 'UNPAID' });
+    prisma.order.findFirst.mockResolvedValue(order);
+    prisma.order.findUniqueOrThrow.mockResolvedValue({ ...order, status: 'CANCELLED' });
+    const tx = mockTx();
+    await service.setStatus('o1', 'CANCELLED' as never, { ...opts, pancakeGate: false });
+    expect(tx.orderStatusHistory.create.mock.calls[0][0].data).toMatchObject({ toStatus: 'CANCELLED', reasonCode });
+  });
 
   /**
    * Đổi trạng thái trước đây chỉ để lại một dòng log ứng dụng (xoay vòng theo container) và một

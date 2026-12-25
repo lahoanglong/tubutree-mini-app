@@ -22,7 +22,7 @@ Phạm vi: lần phát hành đưa PROD từ bản đang chạy lên SHA đã ch
 
 ### 0.3 Hạ tầng hiện tại (đọc kỹ)
 
-- Chạy trên VPS Vietnix `14.225.207.177`, chung với ChoDeli và WordPress. Thư mục `/opt/tubutree`, file compose `docker-compose.vietnix.yml`. Chi tiết nền: [ops/README-vietnix-deploy.md](../../ops/README-vietnix-deploy.md).
+- Chạy trên VPS Vietnix `IP_VPS_TUBU`, chung với ChoDeli và WordPress. Thư mục `/opt/tubutree`, file compose `docker-compose.vietnix.yml`. Chi tiết nền: [ops/README-vietnix-deploy.md](../../ops/README-vietnix-deploy.md).
 - **Máy ảo GCP cũ đã đóng.** Ba secret GitHub `VM_HOST`, `VM_USER`, `VM_SSH_KEY` vẫn trỏ vào máy đó. Hệ quả: các workflow `deploy.yml` và `ops.yml` (audit, backup, gin, set-env, crontab, grant-admin) sẽ lỗi ở bước SSH cho tới khi trỏ lại. Mục 2 nói cần trỏ lại những gì. Cho đến lúc đó, mọi việc làm tay qua SSH theo tài liệu này. Năm workflow VM (`deploy.yml`, `ops.yml`, `logs.yml`, `smoke.yml`, `smoke-purchase.yml`) còn có bước chặn đầu tiên: chúng dừng ngay ở đó cho tới khi biến repo `VM_WORKFLOWS_ENABLED` bằng `true` (đặt sau khi đã trỏ lại các secret SSH).
 - Kể cả khi đã trỏ lại: KHÔNG chạy `deploy.yml` cho lần phát hành này (nó gọi `deploy.sh`, vi phạm ràng buộc 2; `deploy.sh` tự dừng với mã 2 khi migration `20261015150000` còn chờ áp mà API cũ còn chạy, nhưng đừng dựa vào đó). Cách quay lại của `deploy.yml` cũng là quay image theo mục 7, không phải checkout commit cũ.
 - Ba trang `/`, `/gio-hang`, `/vuon-xanh` của web có hai bản theo cookie `tubu_web_session` (Giỏ hàng còn theo `tubu_guest_cart`): khách có phiên nhận khung chờ dựng sẵn, khách vãng lai nhận bản khách. Middleware trả `Cache-Control: private, no-cache` cho cả ba trang nên cache chung tôn trọng header gốc (nginx `proxy_cache` mặc định) không giữ HTML của chúng. Next KHÔNG giữ `Vary: Cookie` (ghi đè bằng danh sách của nó). Vì vậy nếu đặt cache chung bỏ qua header gốc (Cloudflare "cache everything" có Edge TTL ghi đè) thì BẮT BUỘC loại trừ ba đường dẫn này, hoặc bỏ qua cache (bypass) khi request có cookie `tubu_web_session` hay `tubu_guest_cart`. Nếu không, khách vãng lai và khách có phiên nhận nhầm bản của nhau.
@@ -361,14 +361,16 @@ Hệ thống chỉ có MỘT đường đưa sản phẩm từ Pancake sang: `Pa
 6. Diễn tập khôi phục MỘT lần trước ra mắt với bản lấy từ `tubucrypt:` (`(umask 077; rclone copy tubucrypt:<file> /tmp/)`), khối lệnh ở mục 1.2 và README, ghi thời gian vào ô RTO.
 7. Sau khi bản mã hoá đầu tiên đã kiểm (`rclone ls tubucrypt:` thấy file, diễn tập bước 6 qua): xoá bản trần cũ nếu có, `rclone purge gdrive:tubutree-backups` rồi dọn thùng rác Drive. Việc dọn bản cũ theo `REMOTE_KEEP_DAYS` chỉ chạy trên `tubucrypt:` nên không tự xoá chúng.
 
-#### 1.6.3 Đợt thẻ hộp hàng sàn đầu tiên (A12)
+#### 1.6.3 Đợt thẻ in tặng mã đầu tiên (A12)
 
-Quản trị, tab Voucher, khung "Thẻ hộp hàng sàn (mã ẩn)" (chi tiết từng bước: [impl/claim.md](../2026-10-18-launch-review/impl/claim.md) mục 4). Điền đúng cấu hình đã chốt:
+Không bỏ thẻ QR vào gói hàng Shopee, TikTok Shop, Lazada: Shopee và TikTok Shop cấm thẻ dẫn khách ra ngoài sàn, gian hàng có thể bị phạt điểm hoặc khoá; Lazada chưa có văn bản cho phép. Thẻ chỉ dùng cho đơn web, bán tại quầy, hội chợ.
+
+Quản trị, tab Voucher, khung "Thẻ in tặng mã (mã ẩn)" (chi tiết từng bước: [impl/claim.md](../2026-10-18-launch-review/impl/claim.md) mục 4). Điền đúng cấu hình đã chốt:
 
 | Ô | Giá trị |
 |---|---|
 | Kiểu đợt | "Lô mã riêng (mỗi thẻ một mã)" |
-| Tiền tố lô | một tiền tố riêng mỗi đợt, ví dụ `SHOPEE11` |
+| Tiền tố lô | một tiền tố riêng mỗi đợt, ví dụ `HOICHO12` |
 | Số thẻ | số thẻ sẽ in (tối đa 2.000 mỗi lô) |
 | Loại và mức giảm | giảm tiền, 30.000đ |
 | Đơn tối thiểu | 199.000đ |
@@ -381,12 +383,12 @@ Trước đó đặt một lần `app.miniapp_base_url` (Cấu hình, nhóm `app
 
 Mã web đã sẵn sàng: `apps/web/src/middleware.ts` nhận host `<một nhãn>.<tên miền gốc>` rồi viết lại trang chủ sang `/s/<nhãn>`; các nhãn `www`, `admin`, `api`, `app`, `mail` là của hệ thống; API cho phép CORS cho `https://*.tubutree.com` (production chỉ https, không cổng). Riêng đăng nhập, làm mới và đăng xuất bằng cookie (`x-client: web`) chỉ nhận Origin trong `CORS_ORIGINS` hoặc `https://<một nhãn>.tubutree.com` có nhãn hợp lệ theo luật gian hàng và không thuộc danh sách dành riêng (`RESERVED_STOREFRONT_IDENTIFIERS`: api, www, app, admin, mail, hello...); nhãn nhiều cấp, có cổng hay http bị 403. Tên miền gốc cố định `tubutree.com` trong `apps/api/src/common/cors.ts` (`TENANT_ROOT_DOMAIN`). Tên miền gốc lấy từ biến BUILD `NEXT_PUBLIC_TENANT_ROOT_DOMAIN`, mặc định `tubutree.com`; `docker-compose.vietnix.yml` truyền sẵn `${WEB_DOMAIN}`, nên chỉ cần dựng lại web khi `WEB_DOMAIN` không phải `tubutree.com`. Việc còn lại là hạ tầng, làm theo thứ tự và KHÔNG bật cờ trước khi bước 4 qua:
 
-1. **DNS Cloudflare**: thêm bản ghi `A` tên `*` trỏ `14.225.207.177`. Các bản ghi riêng (`api`, `app`, `www`, `mail`, và `hello` của link-bio nếu trỏ chỗ khác) giữ nguyên, bản ghi riêng luôn thắng wildcard. Một nhãn nào còn rơi vào wildcard sẽ bị coi là gian hàng (vd `hello` sẽ thành `/s/hello`, 404).
+1. **DNS Cloudflare**: thêm bản ghi `A` tên `*` trỏ `IP_VPS_TUBU`. Các bản ghi riêng (`api`, `app`, `www`, `mail`, và `hello` của link-bio nếu trỏ chỗ khác) giữ nguyên, bản ghi riêng luôn thắng wildcard. Một nhãn nào còn rơi vào wildcard sẽ bị coi là gian hàng (vd `hello` sẽ thành `/s/hello`, 404).
 2. **Chứng chỉ wildcard**, chọn MỘT trong hai:
    - Certbot DNS-01 với plugin Cloudflare (root): tạo token API Cloudflare quyền `Zone:DNS:Edit` cho zone `tubutree.com`, lưu `dns_cloudflare_api_token = <token>` vào `/root/.secrets/cloudflare.ini` (`chmod 600`), cài `python3-certbot-dns-cloudflare`, chạy `certbot certonly --dns-cloudflare --dns-cloudflare-credentials /root/.secrets/cloudflare.ini --cert-name tubutree-wildcard -d '*.tubutree.com'`. Chứng chỉ nằm ở `/etc/letsencrypt/live/tubutree-wildcard/`, cron `certbot renew` hiện có tự gia hạn (kiểm `certbot renew --dry-run`).
    - Hoặc bật proxy ☁ cam cho bản ghi `*` và dùng Origin Certificate của Cloudflare (Cloudflare, SSL/TLS, Origin Server, host `*.tubutree.com`), chế độ SSL "Full (strict)".
 3. **Vhost Apache cho wildcard** (file mới, ví dụ `ops/` bản sao đặt ở `/www/server/panel/vhost/apache/`; Apache chọn vhost khớp ĐẦU TIÊN theo thứ tự file, nên file này phải được nạp SAU hai vhost `app.` và `api.`, đặt tên file sắp xếp sau chúng): `ServerName` đặt `wildcard.tubutree.com`, `ServerAlias *.tubutree.com`, `SSLCertificateFile`/`SSLCertificateKeyFile` trỏ chứng chỉ ở bước 2, và đúng khối proxy của `ops/vietnix-vhost-app.conf.phase2` (`ProxyPreserveHost On`, `RequestHeader set X-Forwarded-Proto "https"`, `ProxyPass / http://127.0.0.1:14000/ ttl=30`, `ProxyPassReverse`). Cổng 80 chuyển hướng sang https. Chạy `apachectl configtest` rồi `apachectl -k graceful` (đừng restart: chung với ChoDeli/WordPress).
-4. **Kiểm**: `dig +short thu.tubutree.com` ra `14.225.207.177`; `curl -sI https://<mã-gian-hàng-thật>.tubutree.com/` trả 200 (trang gian hàng), `curl -sI https://khong-co-gian-hang.tubutree.com/` trả 404 của web (không phải trang WordPress hay lỗi chứng chỉ); `https://app.tubutree.com` và `https://api.tubutree.com/api/health` vẫn bình thường.
+4. **Kiểm**: `dig +short thu.tubutree.com` ra `IP_VPS_TUBU`; `curl -sI https://<mã-gian-hàng-thật>.tubutree.com/` trả 200 (trang gian hàng), `curl -sI https://khong-co-gian-hang.tubutree.com/` trả 404 của web (không phải trang WordPress hay lỗi chứng chỉ); `https://app.tubutree.com` và `https://api.tubutree.com/api/health` vẫn bình thường.
 5. **Bật cờ**: Quản trị, Cấu hình, `storefront.subdomain_enabled` = `true` (mặc định `false`). Từ lúc này trang gian hàng và trang quản lý của CTV mới hiện và chia sẻ link `<mã>.tubutree.com`. Nếu `WEB_DOMAIN` khác `tubutree.com` thì đặt `NEXT_PUBLIC_TENANT_ROOT_DOMAIN` đúng tên miền gốc, dựng lại web (`$DC build web` rồi `$DC up -d --no-deps web`) trước bước 4.
 
 Sự cố: tắt lại cờ `storefront.subdomain_enabled` là link `/s/<mã>` hoạt động lại như cũ, DNS và chứng chỉ để nguyên được.
@@ -452,7 +454,7 @@ Không đạt thì để `AI_ADVISOR_ENABLED=false`: Mini App ẩn lối vào, k
 ### 1.8 Đổi rác lấy quà: ghi chú khi deploy
 
 - Kiểm chỉ mục từng phần (partial index) chạy trên một database CHƯA áp `20261020000000_waste_exchange` (ví dụ PROD trước khi deploy) sẽ báo THIẾU năm chỉ mục của migration này: ba khoá chống cộng điểm hai lần của `points_transactions` (`points_transactions_recycle_ref_key`, `points_transactions_recycle_reverse_key`, `points_transactions_gift_refund_key`), rồi `waste_points_one_warehouse_key` và `waste_point_staff_one_owner_key`. Kiểm này còn báo thiếu các chỉ mục từng phần của migration khác đang chờ áp trên database đó (ví dụ ba chỉ mục của `20261019100000_external_orders` nếu nó đi cùng lần deploy này). Đó là đúng, vì kiểm đọc thư mục migration của mã đang chạy. Sau khi migrate nó phải báo không thiếu cái nào.
-- Bộ test race (gồm `partial-unique-indexes` pin 26) chạy trong workflow `.github/workflows/race.yml` (PR vào main có đụng `apps/api`, và hằng đêm) và trong `docs/2026-10-review/handoff/verify-full.sh`. Check "Race suite" đỏ trên PR phát hành là chặn phát hành.
+- Bộ test race (gồm `partial-unique-indexes` pin 26) chạy trong workflow `.github/workflows/race.yml` (do `ci.yml` gọi: PR phát hành, PR hết nháp có đụng `apps/api`, và hằng đêm) và trong `docs/2026-10-review/handoff/verify-full.sh`. Check "Race suite" đỏ trên PR phát hành là chặn phát hành.
 - Migration `20261027000000_waste_battery_ready` nạp mức tính điểm của pin (10 viên = 1.000 điểm, trần 20/ngày, 50/tháng) và gỡ CHECK nguy hại, nhưng GIỮ pin ở Sắp nhận: migrate không bật pin cho khách. Chủ bật trong Quản trị (Đổi rác, tab Hàng nhận) khi đã có hợp đồng xử lý chất thải nguy hại có giấy phép, có văn bản trả lời của Sở NN&MT và bản Mini App mới đã Live. Migration `_ready` đặt lại mức và trần của pin về 10/1000/20/50 nếu admin đã sửa trước khi deploy; câu chuẩn bị chỉ điền khi đang rỗng. Quay lại: 7.2b.
 - Tắt khẩn cấp: đặt waste.enabled = false, rồi khởi động lại API (xoá bộ đệm cấu hình) và xoá bộ đệm proxy/CDN nếu có.
 - Kiểm khoá mã giảm giá trùng lớp khoá Đổi rác (rủi ro đã chấp nhận, spec 10.1). Chạy sau mỗi lần tạo mã có giới hạn mỗi khách:
@@ -465,7 +467,7 @@ Không đạt thì để `AI_ADVISOR_ENABLED=false`: Mini App ẩn lối vào, k
 
 ### 1.9 Lần deploy đầu từ bản thử `cb92dc8` (đã diễn tập trên máy dev 2026-10-24)
 
-Áp dụng khi mục 1.0 cho thấy PROD là bản thử dựng 2026-09-12 và đang ở `cb92dc8`: bảng `_prisma_migrations` có 115 dòng đã xong, dòng cuối trùng tên với `git ls-tree -d --name-only cb92dc8 apps/api/prisma/migrations/ | tail -1`. Ngày 2026-10-24 bản thử vẫn trả `{"status":"ok","db":"up"}` ở `/api/health` khi gọi thẳng `http://14.225.207.177` kèm `Host: api.tubutree.com`, nên bước 2 của mục 5 làm bình thường. Bản thử khác `cb92dc8` thì không dùng các số dưới đây.
+Áp dụng khi mục 1.0 cho thấy PROD là bản thử dựng 2026-09-12 và đang ở `cb92dc8`: bảng `_prisma_migrations` có 115 dòng đã xong, dòng cuối trùng tên với `git ls-tree -d --name-only cb92dc8 apps/api/prisma/migrations/ | tail -1`. Ngày 2026-10-24 bản thử vẫn trả `{"status":"ok","db":"up"}` ở `/api/health` khi gọi thẳng `http://IP_VPS_TUBU` kèm `Host: api.tubutree.com`, nên bước 2 của mục 5 làm bình thường. Bản thử khác `cb92dc8` thì không dùng các số dưới đây.
 
 Cách diễn tập: Postgres 16 tạm, `prisma migrate deploy` rồi `prisma:seed` bằng mã `cb92dc8` (như lúc dựng bản thử), thêm 2 khách có điểm; sau đó dùng mã main `0b578bce` chạy bước 7, 7b, 7c và 10 theo đúng runbook. Kết quả:
 
@@ -850,7 +852,7 @@ Việc của người giữ quyền admin repo GitHub (Settings, Secrets and var
 
 | Loại | Tên | Giá trị cần trỏ lại |
 |---|---|---|
-| Secret | `VM_HOST` | `14.225.207.177` (VPS Vietnix), KHÔNG phải IP GCP cũ |
+| Secret | `VM_HOST` | `IP_VPS_TUBU` (VPS Vietnix), KHÔNG phải IP GCP cũ |
 | Secret | `VM_USER` | Tài khoản SSH trên VPS Vietnix |
 | Secret | `VM_SSH_KEY` | Private key MỚI; public key tương ứng nằm trong `~/.ssh/authorized_keys` của tài khoản đó. Không dùng lại key của máy GCP |
 | Variable | `DEPLOY_DIR` | `/opt/tubutree` (mặc định đã đúng) |

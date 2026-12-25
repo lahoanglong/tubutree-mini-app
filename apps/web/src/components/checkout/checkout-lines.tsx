@@ -154,18 +154,22 @@ function LineProblemNote({ id, fix }: { id: string; fix: LineFixView }) {
 }
 
 // Khối "Sản phẩm (n)" của Mini App (checkout.tsx): ảnh 48px, tên tối đa hai dòng, phân loại, đơn giá × số lượng, thành tiền. Chỉ hiện ở điện thoại;
-// từ md danh sách chữ trong khung "Đơn hàng" giữ nguyên.
+// từ md danh sách chữ trong khung "Đơn hàng" giữ nguyên. `lead`: khối đứng đầu thanh toán không đăng nhập, hiện tới dưới lg (cột "Đơn hàng" nằm
+// cạnh biểu mẫu chỉ có từ lg) và gập còn một món để biểu mẫu không bị đẩy xuống; đầu kiện của phần gập vẫn hiện vì mang lịch và khu giao.
 export function MobileItems({
   items,
   shipments,
   splitNote,
   fix,
+  lead = false,
 }: {
   items: CheckoutLineView[];
   shipments: ShipmentView[] | null;
   splitNote: string | null;
   fix: LineFixView;
+  lead?: boolean;
 }) {
+  const [expanded, setExpanded] = useState(false);
   if (items.length === 0) return null;
   const count = items.reduce((sum, it) => sum + it.quantity, 0);
   const groups = shipments
@@ -173,8 +177,9 @@ export function MobileItems({
     : // Chưa có báo giá (hay một kiện Tubu): nhóm theo nơi giao của dòng giỏ để kiện Thực phẩm/Hoa có badge lịch giao ngay từ đầu.
       groupByFulfiller(items).map((g) => ({ key: g.key, shipment: null, fulfiller: g.fulfiller, lines: g.items }));
   const cartHasZone = zonesInCart(items).length > 0;
+  const { shown, hiddenCount, hiddenTotal } = collapseCheckoutLines(groups.flatMap((g) => g.lines), !lead || expanded, 1);
   return (
-    <div className="md:hidden">
+    <div className={lead ? 'lg:hidden' : 'md:hidden'}>
       {/* "Sản phẩm (n)" và số kiện cùng một dòng; lịch giao từng kiện nằm ở badge đầu kiện. */}
       <div className="flex items-center justify-between gap-2">
         <h2 className="font-ui text-sm font-semibold leading-5">Sản phẩm ({count})</h2>
@@ -185,7 +190,7 @@ export function MobileItems({
           <section key={g.key} aria-label={g.shipment ? fulfillerLabel(g.shipment.fulfiller) : 'Sản phẩm sẽ mua'}>
             <ParcelHeader spaced fulfiller={g.fulfiller} lines={g.lines} groups={groups.length} cartHasZone={cartHasZone} />
             <div className="space-y-3">
-              {g.lines.map((it) => (
+              {g.lines.filter((it) => shown.includes(it)).map((it) => (
                 <div key={it.id} className="flex items-center gap-2.5">
                   <ProductThumb src={it.thumbnail} alt={it.productName} size={48} />
                   <div className="min-w-0 flex-1">
@@ -216,6 +221,17 @@ export function MobileItems({
           </section>
         ))}
       </div>
+      {lead && (hiddenCount > 0 || expanded) && (
+        <button
+          type="button"
+          aria-expanded={expanded}
+          onClick={() => setExpanded((v) => !v)}
+          className="mt-1 flex min-h-11 w-full items-center justify-between gap-2 text-left text-sm font-semibold text-[color:var(--color-text-brand)]"
+        >
+          <span>{expanded ? fillWebCopy('checkout.fewerLines') : fillWebCopy('checkout.moreItems', { n: hiddenCount })}</span>
+          {!expanded && <span className="tabular-nums text-[color:var(--color-text-primary)]">{formatVnd(hiddenTotal)}</span>}
+        </button>
+      )}
     </div>
   );
 }

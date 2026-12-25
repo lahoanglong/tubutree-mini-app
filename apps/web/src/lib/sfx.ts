@@ -24,10 +24,26 @@ function storage(): SfxStorage | null {
 
 const reducedMotion = () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
 
-/** Một bộ phát cho cả trang (bản web của apps/miniapp/src/utils/sfx.ts): AudioContext tạo ở cú chạm đầu tiên. */
-export const sfx = createSfx({ audio: makeAudio, storage, reducedMotion });
+let ready: SfxAudio | null = null;
+const audio = () => (ready ??= makeAudio());
+
+/** Một bộ phát cho cả trang (bản web của apps/miniapp/src/utils/sfx.ts): AudioContext tạo ở cú chạm đầu tiên, trừ khi màn đã gọi `prepareSfx`. */
+export const sfx = createSfx({ audio, storage, reducedMotion });
 
 if (typeof window !== 'undefined') unlockSfxOnGesture(window, sfx);
+
+/**
+ * Tạo sẵn AudioContext lúc máy rảnh: việc tạo chặn trình duyệt khoảng 140 ms trên máy chậm, để đến cú chạm đầu thì nút đứng im từng ấy. Tạo ngoài thao tác
+ * của khách thì nó ở trạng thái treo; cú chạm đầu đánh thức (`unlockSfxOnGesture`).
+ */
+export function prepareSfx(): void {
+  if (sfx.isMuted()) return;
+  try {
+    audio();
+  } catch {
+    /* máy không tạo được WebAudio: im lặng */
+  }
+}
 
 const serverMuted = () => false;
 

@@ -4,7 +4,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   MIN_PAGE_TEXT,
   MIN_SITEMAP_LOCS,
+  get,
   isCancelledPrefetch,
+  recheckAborted,
   judgeConfig,
   judgePage,
   installWriteBlock,
@@ -17,6 +19,7 @@ import {
   probeZmp,
   runSmoke,
   summaryLines,
+  type FetchResult,
   type PageAudit,
   type SmokeBrowser,
   type SmokeOptions,
@@ -297,6 +300,48 @@ describe('prod-smoke: runSmoke với bản giả', () => {
   });
 });
 
+describe('prod-smoke: ảnh bị huỷ', () => {
+  const img = (n: string) => `https://api.tubutree.com/api/img?w=320&u=${n}`;
+  const run = async (reply: Partial<FetchResult> | Error, asked: string[] = []) => {
+    const out = await runSmoke(parseArgs(['--widths', '360']), {
+      fetchGet: async (u) => {
+        if (u.endsWith('/api/config/public')) return { status: 200, bytes: 9, text: JSON.stringify({ emailLoginConfigured: true, seasonalTheme: 'none' }) };
+        if (u.endsWith('/sitemap.xml')) return { status: 200, bytes: 9, text: sitemapXml(manyLocs) };
+        asked.push(u);
+        if (reply instanceof Error) throw reply;
+        return { status: 200, bytes: 10, type: 'image/webp', text: '', ...reply };
+      },
+      openBrowser: async () => ({
+        audit: async (_w, u) => cleanAudit({ url: u, abortedImages: u === `${SITE}/` ? [img('a'), img('a'), img('b')] : [] }),
+        blockedCount: () => 0,
+        blockedList: () => [],
+        close: async () => undefined,
+      }),
+      probeZmp: () => 'x',
+    });
+    return out.results.find((r) => r.name.startsWith('Trang chủ'))!;
+  };
+
+  it('tải lại ra ảnh thật thì trang đạt, và dòng kết quả nói rõ mấy ảnh đã tải lại', async () => {
+    const asked: string[] = [];
+    const home = await run({}, asked);
+    expect(home.ok).toBe(true);
+    expect(home.detail).toContain('2 ảnh bị huỷ, tải lại được');
+    expect(asked).toEqual([img('a'), img('b')]);
+  });
+
+  it.each<[string, Partial<FetchResult> | Error]>([
+    ['HTTP 502', { status: 502 }],
+    ['không phải ảnh (text/html)', { type: 'text/html' }],
+    ['ảnh rỗng', { bytes: 0 }],
+    ['quá giờ', new Error('quá giờ')],
+  ])('tải lại hỏng (%s) thì trang đỏ', async (why, reply) => {
+    const home = await run(reply);
+    expect(home.ok).toBe(false);
+    expect(home.detail).toContain(`2 request hỏng: GET ${img('a')} net::ERR_ABORTED, tải lại: ${why}`);
+  });
+});
+
 describe('prod-smoke: chặn ghi ngay trong trang (không phụ thuộc route của trình duyệt)', () => {
   const setup = () => {
     const sent: string[] = [];
@@ -400,8 +445,12 @@ describe('prod-smoke: trình duyệt thật chặn ghi (máy chủ cục bộ, k
       if (url.startsWith('/sink')) return void res.writeHead(204).end();
       if (url.startsWith('/gone.png')) return void res.writeHead(404).end();
       // Chunk treo: không bao giờ trả lời, tới khi smoke rời trang thì trình duyệt huỷ (ERR_ABORTED).
-      if (url.startsWith('/_next/static/')) return;
-      res.writeHead(200, { 'content-type': 'text/html' });
+      if (url.startsWith('/_next/static/') || url.startsWith('/hang.')) return;
+      if (url === '/moved.svg') return void res.writeHead(302, { location: '/slow.svg' }).end();
+      if (url === '/moved-gone.svg') return void res.writeHead(302, { location: '/gone.png' }).end();
+      if (url === '/slow.svg') return void setTimeout(() => res.writeHead(200, { 'content-type': 'image/svg+xml' }).end('<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"/>'), 1500);
+      if (url === '/slow.json') return void setTimeout(() => res.writeHead(200, { 'content-type': 'application/json' }).end('{}'), 1500);
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
       if (url.startsWith('/clean')) return void res.end(`${meta}<title>ok</title><main><h1>Trang sạch của máy chủ cục bộ</h1><p>Nội dung đủ dài để qua ngưỡng trang trống.</p><a href="/clean">về trang sạch</a></main>`);
       if (url.startsWith('/writes'))
         return void res.end(
@@ -417,6 +466,21 @@ describe('prod-smoke: trình duyệt thật chặn ghi (máy chủ cục bộ, k
         return void res.end(
           `${meta}<title>l</title><main><h1>Trang nạp chunk sau khi tải xong</h1><p>Nội dung đủ dài để qua ngưỡng trang trống.</p><a href="/clean">về trang sạch</a></main>` +
             `<script>addEventListener('load',()=>{fetch('/_next/static/chunks/hang.js').catch(()=>{});});</script>`,
+        );
+      // Ảnh và API chỉ được gọi sau khi cuộn, như các khối dựng muộn của Trang chủ.
+      if (url.startsWith('/late-')) {
+        const kind = url.slice('/late-'.length);
+        return void res.end(
+          `${meta}<title>s</title><main><h1>Trang tải thêm sau khi cuộn</h1><p>Nội dung đủ dài để qua ngưỡng trang trống.</p><a href="/clean">về trang sạch</a><div style="height:3000px"></div></main>` +
+            `<script>addEventListener('scroll',()=>{const i=new Image();i.src='/${kind}.svg';document.body.append(i);fetch('/${kind}.json').catch(()=>{});},{once:true});</script>`,
+        );
+      }
+      if (url.startsWith('/login'))
+        return void res.end(
+          `${meta}<title>d</title><main><h1>Đăng nhập</h1><p>Nội dung đủ dài để qua ngưỡng trang trống của smoke.</p><div style="position:relative"><button>Đăng nhập với Zalo</button>${url === '/login-zalo-covered' ? '<div style="position:absolute;inset:0;background:#ccc"></div>' : ''}</div>` +
+            (url === '/login-none' ? '' : '<button id="e">Dùng email</button>') +
+            `<div id="f"></div></main>${url === '/login-covered' ? '<div style="position:fixed;left:0;right:0;bottom:0;top:400px;background:#ccc"></div>' : ''}` +
+            `<script>document.getElementById('e')?.addEventListener('click',()=>{document.getElementById('f').innerHTML='<div style="height:300px"></div><input type="email" style="width:${url === '/login-wide' ? 700 : 200}px">';});</script>`,
         );
       if (url.startsWith('/broken')) return void res.end(`${meta}<title>b</title><main><h1>Trang hỏng có chủ ý, đủ chữ để không bị coi là trống</h1><a href="/clean">về</a></main><img src="/gone.png" alt=""><script>console.error("boom");</script><div style="width:900px;height:10px;background:red"></div>`);
       res.end('<!doctype html><title>?</title>');
@@ -447,6 +511,38 @@ describe('prod-smoke: trình duyệt thật chặn ghi (máy chủ cục bộ, k
     const a = await browser.audit(360, `${base}/lazy-chunk`);
     expect(a.abortedStatic).toEqual([`${base}/_next/static/chunks/hang.js`]);
     expect(a.failed).toEqual([]);
+  }, 60_000);
+
+  it('ảnh và API chậm phát ra sau khi cuộn: chờ chúng về rồi mới rời trang, không tự huỷ', async (ctx) => {
+    if (!browser) return ctx.skip();
+    const a = await browser.audit(360, `${base}/late-slow`);
+    expect(a.abortedImages).toEqual([]);
+    expect(judgePage(a)).toEqual({ ok: true, problems: [] });
+  }, 60_000);
+
+  it('ảnh treo ghi vào abortedImages để tải lại; API treo thì đỏ ngay', async (ctx) => {
+    if (!browser) return ctx.skip();
+    const a = await browser.audit(360, `${base}/late-hang`);
+    expect(a.abortedImages).toEqual([`${base}/hang.svg`]);
+    expect(a.failed).toEqual([`GET ${base}/hang.json net::ERR_ABORTED`]);
+  }, 60_000);
+
+  it('tải lại ảnh đi theo chuyển hướng như trình duyệt (API ảnh trả 302 về ảnh gốc khi bận), phán ở đáp án cuối', async () => {
+    const audit = cleanAudit({ abortedImages: [`${base}/moved.svg`, `${base}/moved-gone.svg`] });
+    expect(await recheckAborted(audit, get)).toBe(1);
+    expect(audit.failed).toEqual([`GET ${base}/moved-gone.svg net::ERR_ABORTED, tải lại: HTTP 404`]);
+  });
+
+  it('ô Email nằm sau nút "Dùng email": bấm nút rồi tìm ô; thiếu nút, ô bị che hay làm tràn ngang thì đỏ', async (ctx) => {
+    if (!browser) return ctx.skip();
+    const b = browser;
+    const verdict = async (path: string) => judgePage(await b.audit(360, `${base}${path}`, { waitEmailForm: true }), { needEmailForm: true });
+    const [ok, none, covered, wide, zalo] = await Promise.all(['/login-ok', '/login-none', '/login-covered', '/login-wide', '/login-zalo-covered'].map(verdict));
+    expect(ok).toEqual({ ok: true, problems: [] });
+    expect(none!.problems.join()).toContain('không thấy ô Email');
+    expect(covered!.problems.join()).toContain('không chạm được ô Email');
+    expect(zalo!.problems.join()).toContain('không chạm được nút "Đăng nhập với Zalo"');
+    expect(wide!.problems.join()).toContain('cuộn ngang');
   }, 60_000);
 
   it('POST, PUT và sendBeacon bị chặn tại trình duyệt: máy chủ không nhận yêu cầu ghi nào, và trang không đỏ vì thế', async (ctx) => {

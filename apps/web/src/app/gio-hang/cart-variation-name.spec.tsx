@@ -35,7 +35,8 @@ const mount = async () => {
   return r.container;
 };
 const cartLine = (c: HTMLElement) => c.querySelector<HTMLElement>('[data-testid="cart-line"]')!;
-const textRows = (row: HTMLElement) => Array.from(row.querySelectorAll<HTMLElement>('div.basis-full'));
+// Bỏ vùng báo role=status: nó luôn có mặt kể cả khi trống để trình đọc màn hình đọc được lúc chữ hiện ra.
+const textRows = (row: HTMLElement) => Array.from(row.querySelectorAll<HTMLElement>('div.basis-full:not([role="status"])'));
 
 beforeEach(() => sessionStorage.clear());
 afterEach(() => {

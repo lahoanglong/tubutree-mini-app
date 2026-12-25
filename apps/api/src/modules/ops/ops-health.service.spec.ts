@@ -1,7 +1,7 @@
 import { Logger } from '@nestjs/common';
 import { OpsHealthService } from './ops-health.service';
 import { recordWebhookDelivery, WEBHOOK_STATE_KEY } from './ops-state';
-import type { OpsProblem } from './ops-alerts';
+import { opsAlertSummary, type OpsProblem } from './ops-alerts';
 
 const HOOK_URL = 'https://hooks.slack.com/services/T0/B0/SECRETTOKEN';
 
@@ -163,6 +163,47 @@ describe('cron thoát sớm vì chạy chồng', () => {
     await svc.handleCron();
     setCronRunSink(undefined);
     expect(reports).toEqual([expect.objectContaining({ outcome: 'SKIPPED' })]);
+  });
+});
+
+describe('OpsHealthService.pageFreezeProblems (trang đứng trên máy khách, cờ ops.page_freeze_alert_enabled)', () => {
+  const NOW = new Date('2026-12-25T10:00:00Z');
+  const build = (flag: unknown, rows: unknown[] | Error) => {
+    const $queryRaw = jest.fn(async () => {
+      if (rows instanceof Error) throw rows;
+      return rows;
+    });
+    const sysConfig = { get: jest.fn(async (_k: string, d: unknown) => (flag === undefined ? d : flag)) };
+    return { svc: new OpsHealthService({ $queryRaw } as never, { get: () => '' } as never, [], sysConfig as never), $queryRaw };
+  };
+
+  it('cờ chưa đặt, tắt hay giá trị lạ: không truy vấn, không báo', async () => {
+    for (const flag of [undefined, false, 'true', 1]) {
+      const { svc, $queryRaw } = build(flag, [{ route: '/', samples: 9, frozen: 9, frozenSignedIn: 9, worstMs: 9_000 }]);
+      expect(await svc.pageFreezeProblems(NOW)).toEqual([]);
+      expect($queryRaw).not.toHaveBeenCalled();
+    }
+  });
+
+  it('cờ bật: mỗi trang một sự cố riêng, lời ngắn có số lượt, số đã đăng nhập và lần lâu nhất', async () => {
+    const { svc } = build(true, [
+      { route: '/', samples: 120, frozen: 4, frozenSignedIn: 3, worstMs: 26_800 },
+      { route: '/san-pham/:slug', samples: 40, frozen: 3, frozenSignedIn: 0, worstMs: 2_400 },
+    ]);
+    const out = await svc.pageFreezeProblems(NOW);
+    expect(out.map((p) => p.key)).toEqual(['web.freeze:/', 'web.freeze:/san-pham/:slug']);
+    expect(out[0]!.message).toContain('Web đứng ở trang / · 4 lượt quá 2 giây trong 24 giờ, 3 đã đăng nhập, lâu nhất 27 giây');
+    // Tin trong app khi có nhiều sự cố chỉ giữ tên từng loại: tên phải nói được trang nào.
+    expect(opsAlertSummary(out, 200)).toContain('Web đứng ở trang /, Web đứng ở trang /san-pham/:slug');
+    for (const p of out) expect(p.message.length).toBeLessThanOrEqual(180);
+  });
+
+  it('lỗi đọc DB: ghi log, không làm hỏng màn sức khoẻ', async () => {
+    const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+    const { svc } = build(true, new Error('db'));
+    await expect(svc.pageFreezeProblems(NOW)).resolves.toEqual([]);
+    expect(warn).toHaveBeenCalled();
+    warn.mockRestore();
   });
 });
 

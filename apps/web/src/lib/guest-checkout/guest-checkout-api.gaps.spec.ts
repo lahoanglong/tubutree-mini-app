@@ -80,8 +80,15 @@ describe('api.ts: hình lời gọi', () => {
     const enc = encodeURIComponent(weird);
     expect(m.apiFetch).toHaveBeenNthCalledWith(1, `/checkout/guest/orders/${enc}`, { auth: false, cache: 'no-store', headers: { 'x-order-key': 'key1' } });
     expect(m.apiFetch).toHaveBeenNthCalledWith(2, `/checkout/guest/orders/${enc}/switch-to-cod`, { method: 'POST', auth: false, cache: 'no-store', headers: { 'x-order-key': 'key1' } });
-    expect(m.apiFetch).toHaveBeenNthCalledWith(3, `/checkout/guest/orders/${enc}/reorder`, { auth: false, cache: 'no-store', headers: { 'x-order-key': 'key1' } });
+    expect(m.apiFetch).toHaveBeenNthCalledWith(3, `/checkout/guest/orders/${enc}/reorder`, { auth: false, cache: 'no-store', headers: { 'x-order-key': 'key1', 'x-guest-device': 'w_testdevice' } });
     expect(enc).not.toContain('/');
+  });
+
+  it('đặt lại ở trình duyệt chưa từng đặt đơn: không tạo mã thiết bị, không gửi header thiết bị', async () => {
+    m.device = null;
+    await guestReorder('TB1', 'key1');
+    m.device = 'w_testdevice';
+    expect(m.apiFetch).toHaveBeenCalledWith('/checkout/guest/orders/TB1/reorder', { auth: false, cache: 'no-store', headers: { 'x-order-key': 'key1' } });
   });
 
   it('tra cứu đơn: POST, không đăng nhập, không lưu đệm, không header thiết bị', async () => {

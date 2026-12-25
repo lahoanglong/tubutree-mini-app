@@ -88,7 +88,7 @@ describe('pdpJsonLd — Product', () => {
     expect(byType(blocks({ ...BASE, ratingAvg: 4.8, reviewCount: 9 }), 'Product')).not.toHaveProperty('aggregateRating');
     expect(byType(blocks({ ...BASE, appRating: { average: 4.8, count: 0 } }), 'Product')).not.toHaveProperty('aggregateRating');
     expect(byType(blocks({ ...BASE, appRating: undefined }), 'Product')).not.toHaveProperty('aggregateRating');
-    expect(byType(blocks({ ...BASE, appRating: { average: 4.5, count: 3 } }), 'Product')!.aggregateRating).toEqual({
+    expect(byType(blocks({ ...BASE, ratingAvg: 4.5, reviewCount: 3, appRating: { average: 4.5, count: 3 } }), 'Product')!.aggregateRating).toEqual({
       '@type': 'AggregateRating', ratingValue: 4.5, reviewCount: 3, bestRating: 5, worstRating: 1,
     });
   });

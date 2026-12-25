@@ -27,6 +27,7 @@ import { bankPaymentHref } from '@/lib/order-view';
 import { ui } from '@/lib/guest-ui';
 import { usePublicConfig } from '@/lib/use-public-config';
 import { subscribePct } from '@tubutree/app-core/commerce/pdp-info';
+import { withoutPausedTransfer } from '@tubutree/app-core/commerce/transfer-pause';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import {
   programCtaText,
@@ -132,7 +133,7 @@ export function SubscribeSheet({
   const cfg = usePublicConfig();
   const discountPct = offer ? subscribePct(offer.pct) : subscribePct(cfg.isLoaded ? cfg.subscribeDiscountPct : null);
   const isFlower = offer?.program === 'flower';
-  const payMethods = offer ? PROGRAM_PAY_METHODS : SUBSCRIPTION_PAYMENT_METHODS;
+  const payMethods = withoutPausedTransfer(offer ? PROGRAM_PAY_METHODS : SUBSCRIPTION_PAYMENT_METHODS, cfg);
   // Chủ vừa tắt nhịp đang chọn (cấu hình tải lại khi sheet mở): về nhịp đầu còn mở thay vì gửi nhịp máy chủ sẽ từ chối.
   const sendWeeks = offer && !offer.weeks.includes(weeks) ? offer.weeks[0]! : weeks;
   const welcomeQ = useQuery({

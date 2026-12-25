@@ -168,6 +168,7 @@ describe('quét giới hạn tốc độ route công khai', () => {
     const find = (k: string) => pub.find((r) => key(r) === k)!;
     expect(perMinute(find('POST /checkout/guest/orders'))).toBeLessThanOrEqual(10);
     expect(perMinute(find('POST /restock-alerts/guest'))).toBeLessThanOrEqual(6);
+    expect(perMinute(find('POST /cart-shares'))).toBeLessThanOrEqual(10);
     expect(perMinute(find('POST /bundles/ai-gift-combo'))).toBeLessThanOrEqual(20);
     expect(perMinute(find('POST /checkout/guest/orders/:code/switch-to-cod'))).toBeLessThanOrEqual(10);
     expect(perMinute(find('POST /checkout/guest/orders/:code/reviews'))).toBeLessThanOrEqual(10);

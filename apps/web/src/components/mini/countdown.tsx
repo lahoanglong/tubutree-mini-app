@@ -82,7 +82,7 @@ export function Countdown({ endAt, mode, onEnd, kind = 'ends', tone = 'flash' }:
     onEndRef.current?.();
   }, [frame?.ended, endAt]);
 
-  const key = kind === 'starts' ? 'flash.startsIn' : 'flash.endsIn';
+  const say = (t: string) => fillCopy(kind === 'starts' ? 'flash.startsIn' : 'flash.endsIn', { t });
   if (!frame) {
     return (
       <span role="timer" aria-hidden="true" style={{ display: 'inline-flex', alignItems: 'center', gap: 3, visibility: 'hidden' }}>
@@ -95,7 +95,7 @@ export function Countdown({ endAt, mode, onEnd, kind = 'ends', tone = 'flash' }:
           ))
         ) : (
           <span aria-hidden="true" style={{ ...TEXT, color: accent }}>
-            {fillCopy(key, { t: fillCopy('time.hoursMinutes', { h: FIGURE_SPACES, m: FIGURE_SPACES }) })}
+            {say(fillCopy('time.hoursMinutes', { h: FIGURE_SPACES, m: FIGURE_SPACES }))}
           </span>
         )}
       </span>
@@ -105,7 +105,7 @@ export function Countdown({ endAt, mode, onEnd, kind = 'ends', tone = 'flash' }:
   return (
     <span
       role="timer"
-      aria-label={frame.ended ? undefined : fillCopy(key, { t: frame.spoken })}
+      aria-label={frame.ended ? undefined : say(frame.spoken)}
       aria-hidden={frame.ended ? true : undefined}
       style={{ display: 'inline-flex', alignItems: 'center', gap: 3, visibility: frame.ended ? 'hidden' : undefined, fontVariantNumeric: 'tabular-nums' }}
     >
@@ -125,7 +125,7 @@ export function Countdown({ endAt, mode, onEnd, kind = 'ends', tone = 'flash' }:
         </>
       ) : (
         <span aria-hidden="true" style={{ ...TEXT, color: accent }}>
-          {fillCopy(key, { t: frame.text })}
+          {say(frame.text)}
         </span>
       )}
     </span>

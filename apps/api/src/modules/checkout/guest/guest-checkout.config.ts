@@ -3,12 +3,15 @@ import { formatVndText } from '../../../common/format-vnd';
 
 /** Đặt hàng trên web không cần đăng nhập Zalo; mặc định tắt (seed createOnly + migration 20261118205436_web_guest_checkout). */
 export const WEB_GUEST_CHECKOUT_ENABLED_KEY = 'web.guest_checkout_enabled';
+/** "Đặt lại đơn này" ở /don: giá đã mua để giỏ báo đổi giá, địa chỉ cho đúng máy đã đặt. Mặc định tắt, chưa có dòng seed. */
+export const WEB_GUEST_REORDER_ENABLED_KEY = 'web.guest_reorder_enabled';
 export const GUEST_COD_MAX_KEY = 'checkout.guest_cod_max';
 export const GUEST_DAILY_IP_CAP_KEY = 'checkout.guest_daily_ip_cap';
 export const GUEST_BLOCKED_PHONES_KEY = 'checkout.guest_blocked_phones';
 
 export const GUEST_COD_MAX_DEFAULT = 500_000;
-export const GUEST_DAILY_IP_CAP_DEFAULT = 5;
+/** Quán cà phê, công ty và 4G cho nhiều khách thật dùng chung một IP, nên trần này rộng; trần theo SĐT và theo máy mới là lớp chặt. */
+export const GUEST_DAILY_IP_CAP_DEFAULT = 20;
 /** Mỗi số: tối đa 2 đơn vãng lai chưa xong (chưa giao, chưa huỷ, chưa trả) cùng lúc. */
 export const GUEST_PHONE_OPEN_CAP = 2;
 /** Mỗi số: tối đa 4 đơn vãng lai trong 30 ngày, tính cả đơn đã xong hay đã huỷ. */

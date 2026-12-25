@@ -44,12 +44,20 @@ function SlideImage({ src, alt, eager, onBroken }: { src: string; alt: string; e
     if (phoneSet) preload(img.src, { as: 'image', imageSrcSet: phoneSet, imageSizes: '100vw', fetchPriority: 'high', media: PHONE_MEDIA });
     preload(img.src, { as: 'image', imageSrcSet: img.srcSet, imageSizes: img.sizes, fetchPriority: 'high', media: phoneSet ? WIDE_MEDIA : undefined });
   }
+  const ref = useRef<HTMLImageElement>(null);
+  // Ảnh trong HTML dựng sẵn có thể đã lỗi trước khi React hydrate; sự kiện lỗi đó không phát lại nên `onError` không chạy (cùng cách với `ProductImage`).
+  useEffect(() => {
+    const el = ref.current;
+    if (el && el.complete && el.naturalWidth === 0 && !fallBack()) onBroken();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- chỉ xét ảnh lúc mới gắn; lỗi về sau đã có `onError`
+  }, [src]);
   if (!img) return null;
   return (
     <picture className="contents">
       {phoneSet && <source media={PHONE_MEDIA} srcSet={phoneSet} sizes="100vw" />}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
+        ref={ref}
         src={img.src}
         srcSet={img.srcSet}
         sizes={img.sizes}

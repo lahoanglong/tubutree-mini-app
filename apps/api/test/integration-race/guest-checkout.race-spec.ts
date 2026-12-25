@@ -39,9 +39,11 @@ import {
   GUEST_BLOCKED_PHONES_KEY,
   GUEST_COD_MAX_KEY,
   GUEST_COD_OVER_MAX,
+  GUEST_DAILY_IP_CAP_DEFAULT,
   GUEST_DAILY_IP_CAP_KEY,
   WEB_GUEST_CHECKOUT_ENABLED_KEY,
 } from '../../src/modules/checkout/guest/guest-checkout.config';
+import { GUEST_ORDER_BLOCKED_EVENT, guestOrderBlockStats } from '../../src/modules/checkout/guest/guest-order-block-stats';
 import { PARTNER_TRANSFER_ENABLED_KEY } from '../../src/modules/checkout/partner-transfer';
 import { GuestPlaceOrderDto, type GuestLookupDto } from '../../src/modules/checkout/guest/dto/guest-checkout.dto';
 import type { Env } from '../../src/config/env.validation';
@@ -661,6 +663,30 @@ describe('Đặt hàng không đăng nhập trên web (real Postgres)', () => {
         await place();
         await place();
         await limitOf(place());
+      } finally {
+        await setFlag(GUEST_DAILY_IP_CAP_KEY, 5);
+      }
+    });
+
+    it('cùng một mạng (quán cà phê, công ty): 20 người khác SĐT, khác máy đều đặt được; lượt 21 bị chặn và được đếm, không kèm định danh', async () => {
+      await setFlag(GUEST_DAILY_IP_CAP_KEY, GUEST_DAILY_IP_CAP_DEFAULT);
+      const since = new Date();
+      try {
+        const v = (await product(80_000, 100)).variationId;
+        const sameIp = ip();
+        const place = () => guest.placeOrder({ deviceId: device(), ip: sameIp }, placeDto([{ variationId: v, quantity: 1 }], uniquePhone()), idem());
+        for (let i = 0; i < 20; i++) await place();
+        expect(await prisma.orderItem.count({ where: { variationId: v } })).toBe(20);
+        await limitOf(place());
+        expect(await prisma.orderItem.count({ where: { variationId: v } })).toBe(20);
+        const events = await prisma.analyticsEvent.findMany({ where: { eventName: GUEST_ORDER_BLOCKED_EVENT, occurredAt: { gte: since } } });
+        expect(events).toHaveLength(1);
+        expect(events[0]).toMatchObject({ userId: null, anonymousId: null, sessionId: null });
+        expect(events[0]!.props).toEqual({ reason: 'NETWORK' });
+        expect(await guestOrderBlockStats(prisma, since, new Date())).toEqual({
+          placed: 20,
+          blocked: { NETWORK: 1, PHONE_OPEN: 0, PHONE_WINDOW: 0, DEVICE: 0, FILTER: 0 },
+        });
       } finally {
         await setFlag(GUEST_DAILY_IP_CAP_KEY, 5);
       }

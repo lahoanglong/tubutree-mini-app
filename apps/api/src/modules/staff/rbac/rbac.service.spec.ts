@@ -717,7 +717,7 @@ describe('RbacService.revokeGrant — không tự khoá tổ chức ra ngoài', 
 
   it('admin bấm Thu hồi trên dòng CHÍNH MÌNH → từ chối, không hạ role', async () => {
     const { prisma, tx } = txWith({ id: 'admin1', role: 'ADMIN' });
-    await expect(new RbacService(prisma, fulfilment()).revokeGrant('admin1', '0899625240')).rejects.toBeInstanceOf(
+    await expect(new RbacService(prisma, fulfilment()).revokeGrant('admin1', '0900000240')).rejects.toBeInstanceOf(
       BadRequestException,
     );
     expect(tx.user.update).not.toHaveBeenCalled();
@@ -725,7 +725,7 @@ describe('RbacService.revokeGrant — không tự khoá tổ chức ra ngoài', 
 
   it('thu hồi ADMIN CUỐI CÙNG → từ chối', async () => {
     const { prisma, tx } = txWith({ id: 'u2', role: 'ADMIN' }, 0);
-    await expect(new RbacService(prisma, fulfilment()).revokeGrant('admin1', '0899625240')).rejects.toThrow(/quản trị viên cuối cùng/);
+    await expect(new RbacService(prisma, fulfilment()).revokeGrant('admin1', '0900000240')).rejects.toThrow(/quản trị viên cuối cùng/);
     expect(tx.user.update).not.toHaveBeenCalled();
     expect(tx.user.count).toHaveBeenCalledWith({ where: { role: 'ADMIN', isBlocked: false, id: { not: 'u2' } } });
   });
@@ -733,7 +733,7 @@ describe('RbacService.revokeGrant — không tự khoá tổ chức ra ngoài', 
   // R4-ADMIN-6: hai admin cuối cùng thu hồi nhau cùng lúc — khoá chung trước khi đọc vai trò và đếm.
   it('lấy khoá advisory chung trước mọi lần đọc/ghi trong transaction', async () => {
     const { prisma, tx } = txWith({ id: 'u2', role: 'ADMIN' }, 1);
-    await new RbacService(prisma, fulfilment()).revokeGrant('admin1', '0899625240');
+    await new RbacService(prisma, fulfilment()).revokeGrant('admin1', '0900000240');
     const lockAt = tx.$executeRaw.mock.invocationCallOrder[0]!;
     expect(lockAt).toBeLessThan(tx.roleGrant.updateMany.mock.invocationCallOrder[0]!);
     expect(lockAt).toBeLessThan(tx.user.findUnique.mock.invocationCallOrder[0]!);
@@ -742,7 +742,7 @@ describe('RbacService.revokeGrant — không tự khoá tổ chức ra ngoài', 
   it('thứ tự khoá: role_grants, rồi gian hàng của chủ, rồi users, rồi mới đọc role (N1: gian hàng trước users như checkout)', async () => {
     const { prisma, tx } = txWith({ id: 'u2', role: 'STAFF' }, 3);
     const ful = fulfilment();
-    await new RbacService(prisma, ful).revokeGrant('admin1', '0899625240', 'nghỉ việc');
+    await new RbacService(prisma, ful).revokeGrant('admin1', '0900000240', 'nghỉ việc');
     const sqlOf = (c: unknown[]) => (c[0] as string[]).join('?');
     const calls = tx.$queryRaw.mock.calls as unknown[][];
     const storeLock = calls.findIndex((c) => /FROM "storefronts"[\s\S]*FOR UPDATE/.test(sqlOf(c)));
@@ -761,7 +761,7 @@ describe('RbacService.revokeGrant — không tự khoá tổ chức ra ngoài', 
 
   it('thu hồi một ADMIN khi còn admin khác → vẫn hạ role như cũ', async () => {
     const { prisma, tx } = txWith({ id: 'u2', role: 'ADMIN' }, 1);
-    const out = await new RbacService(prisma, fulfilment()).revokeGrant('admin1', '0899625240');
+    const out = await new RbacService(prisma, fulfilment()).revokeGrant('admin1', '0900000240');
     expect(tx.user.update).toHaveBeenCalled();
     expect(out.downgraded).toBe(true);
   });

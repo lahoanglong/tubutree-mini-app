@@ -1,8 +1,7 @@
 'use client';
 
-import { DISCOVER_TITLE_KEY, discoverSeeAll, type DiscoverRails as DiscoverRailsData } from '@tubutree/app-core/browse/discover';
+import { discoverSeeAll, discoverTitle, type DiscoverRails as DiscoverRailsData } from '@tubutree/app-core/browse/discover';
 import { foodZonePageOf } from '@tubutree/app-core/food-zone';
-import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { usePublicConfig } from '@/lib/use-public-config';
 import { ProductRail } from '@/components/mini/product-rail';
 import { Section } from '@/components/mini/section';
@@ -19,7 +18,7 @@ export function DiscoverRails({ data }: { data: DiscoverRailsData }) {
   return (
     <>
       {data.rails.map((rail) => {
-        const title = fillCopy(DISCOVER_TITLE_KEY[rail.zone]);
+        const title = discoverTitle(rail.zone);
         const to = discoverSeeAll(rail, 'web', zonePages);
         return (
           <Section key={rail.zone} id={`browse-discover-${rail.zone}`} label={title}>
