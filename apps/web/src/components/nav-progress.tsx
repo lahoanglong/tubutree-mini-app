@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { useIsFetching } from '@tanstack/react-query';
+import { notifyManager, useQueryClient } from '@tanstack/react-query';
 import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
 import { NetworkError } from '@/lib/client-api';
 import { loadErrorText } from '@/lib/error-text';
@@ -194,17 +194,43 @@ export function NavProgress() {
   );
 }
 
-/** Có khối nào trên trang của khách chờ dữ liệu lần đầu quá 5 giây không. Khối tự có khung chờ hoặc để trống; câu này nói vì sao chưa thấy gì. */
+/** Có khối nào trên trang của khách chờ dữ liệu lần đầu quá 5 giây không. Khối tự có khung chờ hoặc để trống; câu này nói vì sao chưa thấy gì.
+ *
+ * Không dùng `useIsFetching`: nó là external store, số đổi là React vẽ lại khung trang ở mức đồng bộ, bỏ lượt vẽ trang đang dở và làm lại từ đầu. Trang chủ có nhiều khối
+ * cùng gọi dữ liệu nên bị bỏ liên tục, đứng hình hàng chục giây. Ở đây nghe kho dữ liệu ngoài React, chỉ đổi state khi câu báo thật sự hiện hay tắt.
+ */
 function useDataSlow(enabled: boolean): boolean {
-  const waiting = useIsFetching({ predicate: (q) => q.state.status === 'pending' && q.getObserversCount() > 0 }) > 0 && enabled;
+  const cache = useQueryClient().getQueryCache();
   const [slow, setSlow] = useState(false);
   useEffect(() => {
-    if (!waiting) return;
-    const timer = setTimeout(() => setSlow(true), DATA_SLOW_MS);
-    return () => {
+    if (!enabled) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let shown = false;
+    let stopped = false;
+    const stop = () => {
       clearTimeout(timer);
-      setSlow(false);
+      timer = undefined;
+      if (shown) setSlow(false);
+      shown = false;
     };
-  }, [waiting]);
+    const check = () => {
+      if (stopped) return;
+      const waiting = cache.getAll().some((q) => q.state.fetchStatus === 'fetching' && q.state.status === 'pending' && q.getObserversCount() > 0);
+      if (!waiting) stop();
+      else
+        timer ??= setTimeout(() => {
+          shown = true;
+          setSlow(true);
+        }, DATA_SLOW_MS);
+    };
+    check();
+    // Kho báo ngay cả giữa lúc một khối đang vẽ: `batchCalls` dời việc kiểm ra sau, không đổi state trong lượt vẽ của khối khác.
+    const unsubscribe = cache.subscribe(notifyManager.batchCalls(check));
+    return () => {
+      stopped = true;
+      unsubscribe();
+      stop();
+    };
+  }, [cache, enabled]);
   return slow;
 }
