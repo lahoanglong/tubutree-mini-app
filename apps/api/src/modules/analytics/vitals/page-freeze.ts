@@ -26,7 +26,7 @@ export async function pageFreezes(
   opts: { since: Date; until: Date; min: number; limit: number; customerPagesOnly?: boolean },
 ): Promise<PageFreezeRow[]> {
   const over = VITAL_THRESHOLDS.BLOCK[1];
-  const pages = opts.customerPagesOnly ? Prisma.sql`AND e.props->>'route' !~ '^/admin(/|$)'` : Prisma.empty;
+  const pages = opts.customerPagesOnly ? Prisma.sql`AND e.props->>'route' !~ '^/(admin|merchant)(/|$)'` : Prisma.empty;
   const rows = await prisma.$queryRaw<PageFreezeRow[]>`
     SELECT b.route,
       count(*)::int AS samples,

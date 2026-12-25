@@ -115,12 +115,13 @@ describe('Số đo tốc độ trên máy khách (real Postgres)', () => {
       vital('web_vital', 'LCP', 9_000, hours(1), 's', shop),
       ...[1, 2, 3].map((h) => block(admin, 8_000, hours(h), true)),
       ...[1, 2, 3, 4].map((h) => block(adminLike, 2_500, hours(h), true)),
+      ...[1, 2, 3].map((h) => block('/merchant', 2_500, hours(h), true)),
     ];
     try {
       await prisma.analyticsEvent.createMany({ data });
       const { freezes, rows } = await new VitalsSummaryService(prisma).summary(7, future);
       expect(freezes[0]).toEqual({ route: adminLike, samples: 4, frozen: 4, frozenSignedIn: 4, worstMs: 2_500 });
-      expect(freezes).toHaveLength(4);
+      expect(freezes).toHaveLength(5);
       expect(freezes).toEqual(
         expect.arrayContaining([
           { route: home, samples: 5, frozen: 3, frozenSignedIn: 1, worstMs: 26_800 },

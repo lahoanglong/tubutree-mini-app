@@ -1,7 +1,7 @@
 import { Logger } from '@nestjs/common';
 import { OpsHealthService } from './ops-health.service';
 import { recordWebhookDelivery, WEBHOOK_STATE_KEY } from './ops-state';
-import type { OpsProblem } from './ops-alerts';
+import { opsAlertSummary, type OpsProblem } from './ops-alerts';
 
 const HOOK_URL = 'https://hooks.slack.com/services/T0/B0/SECRETTOKEN';
 
@@ -192,8 +192,9 @@ describe('OpsHealthService.pageFreezeProblems (trang đứng trên máy khách, 
     ]);
     const out = await svc.pageFreezeProblems(NOW);
     expect(out.map((p) => p.key)).toEqual(['web.freeze:/', 'web.freeze:/san-pham/:slug']);
-    expect(out[0]!.message).toContain('Web đứng trên máy khách');
-    expect(out[0]!.message).toContain('trang / có 4 lượt quá 2 giây trong 24 giờ, 3 đã đăng nhập, lâu nhất 27 giây');
+    expect(out[0]!.message).toContain('Web đứng ở trang / · 4 lượt quá 2 giây trong 24 giờ, 3 đã đăng nhập, lâu nhất 27 giây');
+    // Tin trong app khi có nhiều sự cố chỉ giữ tên từng loại: tên phải nói được trang nào.
+    expect(opsAlertSummary(out, 200)).toContain('Web đứng ở trang /, Web đứng ở trang /san-pham/:slug');
     for (const p of out) expect(p.message.length).toBeLessThanOrEqual(180);
   });
 

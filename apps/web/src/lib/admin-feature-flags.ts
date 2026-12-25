@@ -292,7 +292,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     key: 'ops.page_freeze_alert_enabled',
     group: 'ops',
     label: 'Cảnh báo trang web đứng trên máy khách',
-    description: 'Mỗi 5 phút hệ thống đếm số lượt xem bị đứng quá 2 giây của từng trang web trong 24 giờ. Trang nào có từ 3 lượt thì nhóm vận hành nhận cảnh báo qua các kênh của trang Sức khoẻ hệ thống. Không tính trang quản trị, máy quét và bài kiểm tra sau deploy. Cần bật "Đo tốc độ trên máy khách". Không gửi khách.',
+    description: 'Mỗi 5 phút hệ thống đếm số lượt xem bị đứng quá 2 giây của từng trang web trong 24 giờ. Trang nào có từ 3 lượt thì nhóm vận hành nhận cảnh báo qua các kênh của trang Sức khoẻ hệ thống. Không tính trang quản trị, trang đối tác, máy quét và bài kiểm tra sau deploy. Cần bật "Đo tốc độ trên máy khách". Không gửi khách.',
     fallback: false,
     onWarning: 'Nhóm vận hành bắt đầu nhận cảnh báo khi một trang có từ 3 lượt đứng trong 24 giờ. Xem số lượt hiện có ở thẻ Tốc độ trên máy khách trước khi bật.',
     offWarning: 'Ngừng cảnh báo. Số lượt đứng vẫn xem được ở thẻ Tốc độ trên máy khách.',

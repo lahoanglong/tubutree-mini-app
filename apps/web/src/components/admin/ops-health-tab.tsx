@@ -97,12 +97,14 @@ function VitalCell({ row }: { row?: ClientVitalsRow }) {
   );
 }
 
-function PageFreezes({ rows, days }: { rows: PageFreeze[]; days: number }) {
+function PageFreezes({ rows, days, measured }: { rows: PageFreeze[]; days: number; measured: boolean }) {
   return (
     <div className="mt-3 border-t border-stone-100 pt-3 text-sm">
       <h4 className="font-semibold text-stone-900">Trang bị khoá quá 2 giây</h4>
       {rows.length === 0 ? (
-        <p className="mt-1 text-stone-600">Không có lượt nào bị khoá quá 2 giây trong {days} ngày qua.</p>
+        <p className="mt-1 text-stone-600">
+          {measured ? `Không có lượt nào bị khoá quá 2 giây trong ${days} ngày qua.` : `Chưa có lượt nào được đo lần khoá trong ${days} ngày qua.`}
+        </p>
       ) : (
         <ul aria-label="Trang bị khoá quá 2 giây" className="mt-1 space-y-1 tabular-nums text-stone-600">
           {rows.map((r) => (
@@ -186,7 +188,7 @@ function ClientVitalsCard() {
             </table>
           </ScrollRegion>
           <p className="mt-2 text-[11px] text-stone-500">{columns.map(thresholdText).join(' · ')}</p>
-          {q.data?.freezes && <PageFreezes rows={q.data.freezes} days={days} />}
+          {q.data?.freezes && <PageFreezes rows={q.data.freezes} days={days} measured={columns.includes('BLOCK')} />}
         </>
       )}
     </section>

@@ -128,11 +128,11 @@ describe('OpsHealthTab — Tốc độ trên máy khách', () => {
   });
 
   it('số lượt khoá quá 2 giây theo trang, kèm số lượt đã đăng nhập; API cũ không có phần này thì không vỡ', async () => {
-    const withFreezes = (freezes: unknown[]) => {
+    const withFreezes = (freezes: unknown[], measured = true) => {
       const api = mockFetch({
         '/admin/ops/health': { body: HEALTH },
         '/admin/partner-b2c/failed-orders': { body: { orders: [] } },
-        '/admin/perf/vitals': { body: { ...SUMMARY(7), rows: [...SUMMARY(7).rows, row({ name: 'BLOCK', p75: 180 })], freezes } },
+        '/admin/perf/vitals': { body: { ...SUMMARY(7), rows: [...SUMMARY(7).rows, ...(measured ? [row({ name: 'BLOCK', p75: 180 })] : [])], freezes } },
       });
       vi.stubGlobal('fetch', vi.fn(api.fn));
       const r = render(<OpsHealthTab />);
@@ -151,6 +151,11 @@ describe('OpsHealthTab — Tốc độ trên máy khách', () => {
     const none = withFreezes([]);
     await flush();
     expect(none.textContent).toContain('Không có lượt nào bị khoá quá 2 giây trong 7 ngày qua.');
+
+    const unmeasured = withFreezes([], false);
+    await flush();
+    expect(unmeasured.textContent).toContain('Chưa có lượt nào được đo lần khoá trong 7 ngày qua.');
+    expect(unmeasured.textContent).not.toContain('Không có lượt nào bị khoá');
 
     const { c: old } = await mount();
     expect(old.textContent).not.toContain('bị khoá quá 2 giây');

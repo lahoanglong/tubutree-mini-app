@@ -308,7 +308,7 @@ export class OpsHealthService {
   }
 
   /**
-   * Trang của khách có từ PAGE_FREEZE_ALERT_MIN lượt xem bị khoá quá 2 giây trong 24 giờ, mỗi trang một sự cố. Bỏ trang quản trị. Cờ tắt thì
+   * Trang của khách có từ PAGE_FREEZE_ALERT_MIN lượt xem bị khoá quá 2 giây trong 24 giờ, mỗi trang một sự cố. Bỏ trang quản trị và trang đối tác. Cờ tắt thì
    * không truy vấn. Lỗi đọc DB không được làm hỏng cả màn sức khoẻ.
    */
   async pageFreezeProblems(now: Date): Promise<OpsProblem[]> {
@@ -324,8 +324,8 @@ export class OpsHealthService {
       return rows.map((r) => ({
         key: `web.freeze:${r.route}`,
         message: opsAlertLine({
-          name: 'Web đứng trên máy khách',
-          detail: `trang ${r.route} có ${r.frozen} lượt quá 2 giây trong 24 giờ, ${r.frozenSignedIn} đã đăng nhập, lâu nhất ${Math.round(r.worstMs / 1000)} giây`,
+          name: `Web đứng ở trang ${r.route}`,
+          detail: `${r.frozen} lượt quá 2 giây trong 24 giờ, ${r.frozenSignedIn} đã đăng nhập, lâu nhất ${Math.round(r.worstMs / 1000)} giây`,
           where: OPS_WHERE.health,
         }),
       }));
