@@ -52,6 +52,7 @@ vi.mock('@/lib/api', async (importOriginal) => ({
 
 import LoginPage from './page';
 import { LoginSkeleton } from './login-skeleton';
+import { ServerLoginConfigProvider, type LoginConfig } from './server-login-config';
 import CallbackPage from './callback/page';
 import GooglePage from './google/page';
 
@@ -246,6 +247,43 @@ describe('/dang-nhap — mặt tiền trang', () => {
     await flush();
     expect(container.querySelector('[data-testid="login-benefit"]')).toBeNull();
     expect((byText(container, 'button', 'Đăng nhập với Zalo') as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  describe('cấu hình đọc sẵn ở máy chủ: bố cục đúng ngay, nút không dời khi cấu hình của trình duyệt về', () => {
+    const SERVER = { emailLoginConfigured: true, googleLoginConfigured: false, loginZaloFirst: true, newCustomer: { welcomeVoucher: { amount: 1 } } };
+    const mountWith = (value: LoginConfig | undefined) =>
+      mount(
+        <ServerLoginConfigProvider value={value}>
+          <LoginPage />
+        </ServerLoginConfigProvider>,
+      ).container;
+    const shape = (c: HTMLElement) => Array.from(c.querySelectorAll('main button, main input, [data-testid="login-benefit"]')).map((e) => e.textContent || e.tagName);
+
+    it('/config/public còn treo: đã là bố cục Zalo đứng đầu, Email thu gọn', async () => {
+      mocks.config.mockReturnValue(new Promise(() => undefined));
+      const c = mountWith(SERVER);
+      await flush();
+      expect(shape(c)).toEqual(['Đăng nhập Zalo để nhận ưu đãi thành viên.', 'Đăng nhập với Zalo', 'Dùng email']);
+    });
+
+    it('bản của trình duyệt về giống bản máy chủ: các nút giữ nguyên', async () => {
+      let send: (v: unknown) => void = () => undefined;
+      mocks.config.mockReturnValue(new Promise((r) => (send = r)));
+      const c = mountWith(SERVER);
+      await flush();
+      const before = shape(c);
+      send(SERVER);
+      await flush(4);
+      expect(shape(c)).toEqual(before);
+    });
+
+    it('bản của trình duyệt khác (cờ vừa tắt): theo bản của trình duyệt', async () => {
+      mocks.config.mockResolvedValue({ ...SERVER, loginZaloFirst: false });
+      const c = mountWith(SERVER);
+      await flush(4);
+      expect(c.querySelector('input[type="email"]')).not.toBeNull();
+      expect(c.querySelector('[data-testid="login-benefit"]')).toBeNull();
+    });
   });
 
   it('khung chờ là skeleton đang bận, không còn chữ "Đang tải…"', () => {

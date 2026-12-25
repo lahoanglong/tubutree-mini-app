@@ -422,6 +422,8 @@ describe('/thanh-toan chưa đăng nhập: không giữ khung chờ khi máy ch�
     const r = await mountWith(undefined);
     expect(r.container.textContent).not.toContain('Đăng nhập để thanh toán đơn hàng.');
     expect(r.container.querySelector('[data-testid="guest-checkout"]')).toBeNull();
+    // Shell của trang tràn viền ở điện thoại: khung chờ phải tự có lề 16px.
+    expect(r.container.querySelector('[role="status"][aria-busy="true"]')!.parentElement!.className).toMatch(/(^|\s)px-4(\s|$)/);
   });
 
   it('máy chủ đọc cờ tắt, /config/public treo: mời đăng nhập ngay, không khung chờ', async () => {

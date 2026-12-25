@@ -141,6 +141,19 @@ describe('trang chuyển khoản /thanh-toan/chuyen-khoan/[code]', () => {
     expect(guest.querySelector('h1')!.textContent).toBe('Thanh toán chuyển khoản');
   });
 
+  it('điện thoại: khung chờ QR và khung chờ phiên đều có lề 16px, không chạm mép màn hình', async () => {
+    const PAD = /(^|\s)px-4(\s|$)/;
+    const waiting = (c: HTMLElement) => c.querySelector('[role="status"][aria-busy="true"]')!.parentElement!.className;
+    expect(waiting(mount())).toMatch(PAD);
+    mocks.auth.initialized = false;
+    try {
+      expect(waiting(mount())).toMatch(PAD);
+    } finally {
+      mocks.auth.initialized = true;
+    }
+    await flush();
+  });
+
   it('QR chưa về: dải tiêu đề (data-page-bleed) đã có sẵn, nên lúc QR về trang không nhảy (CLS điện thoại)', async () => {
     const c = mount();
     expect(c.querySelector('header[data-page-bleed]')).not.toBeNull();

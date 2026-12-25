@@ -30,7 +30,7 @@ import { Volume2, VolumeX } from 'lucide-react';
 import { hasSessionMarker } from '@/lib/client-api';
 import { coreHttp } from '@/lib/core-http';
 import { useOptionalAuth } from '@/lib/auth-context';
-import { sfx, useSfxMuted } from '@/lib/sfx';
+import { prepareSfx, sfx, useSfxMuted } from '@/lib/sfx';
 import { GiftBag } from './gift-bag';
 import { WinArt, WinShare } from './win-reveal';
 import { PrizeGlyph, PrizeMedallion, WheelFace } from './wheel-face';
@@ -149,6 +149,18 @@ export function EventWheelView({ slug: named, initial = null, entry }: { slug?: 
   };
 
   useEffect(() => () => stopSpin.current(), []);
+
+  const shown = !!st;
+  useEffect(() => {
+    if (!shown) return;
+    const w = window as { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number; cancelIdleCallback?: (id: number) => void };
+    if (w.requestIdleCallback) {
+      const id = w.requestIdleCallback(prepareSfx, { timeout: 1000 });
+      return () => w.cancelIdleCallback?.(id);
+    }
+    const t = setTimeout(prepareSfx, 200);
+    return () => clearTimeout(t);
+  }, [shown]);
 
   // Nút quay rung nhẹ mỗi vài giây khi còn lượt, để khách thấy nên bấm. Giảm chuyển động thì đứng yên.
   const shake = !!st?.me && st.me.tickets > 0 && st.event.open && !busy;

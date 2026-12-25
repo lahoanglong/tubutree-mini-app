@@ -126,9 +126,16 @@ const FlowerOrderFields = dynamic(() => import('@/components/flower/flower-order
   loading: () => <div aria-hidden="true" className="h-52" />,
 });
 
+/** `Shell` tràn viền ở điện thoại nên khung chờ tự có lề 16px. */
+const CheckoutWaiting = () => (
+  <div className="px-4 md:px-0">
+    <AuthLoading />
+  </div>
+);
+
 const GuestCheckout = dynamic(() => import('@/components/checkout/guest-checkout').then((m) => m.GuestCheckout), {
   ssr: false,
-  loading: () => <AuthLoading />,
+  loading: CheckoutWaiting,
 });
 
 // Máy chủ trả nguyên mã này (không phải câu cho khách) khi hết suất/hết giờ vàng giữa lúc thanh toán.
@@ -719,7 +726,7 @@ export default function CheckoutPage() {
   if (phase === 'loading') {
     return (
       <Shell>
-        <AuthLoading />
+        <CheckoutWaiting />
       </Shell>
     );
   }
@@ -740,7 +747,7 @@ export default function CheckoutPage() {
     if (configQ.isPending && guestConfig === undefined) {
       return (
         <Shell>
-          <AuthLoading />
+          <CheckoutWaiting />
         </Shell>
       );
     }

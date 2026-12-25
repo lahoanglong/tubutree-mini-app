@@ -41,13 +41,50 @@ import { useGuestCartLines } from '@/lib/guest-cart/use-guest-cart';
 import { useGuestCartQuote } from '@/lib/guest-cart/use-guest-cart-quote';
 import { useHydrated } from '@/lib/use-hydrated';
 import { guestCartView, type GuestCartRow } from '@/lib/guest-cart/view';
-import { FreeshipAddons } from './freeship-addons';
+import { FreeshipAddons, FreeshipAddonsPending } from './freeship-addons';
 import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
 
 const LOGIN_TO_ORDER = loginHref('/gio-hang');
 
 // Liên kết Refill cho khách mua chai lần đầu: chunk riêng dưới các dòng giỏ (cùng thành phần với giỏ tài khoản, không có gợi ý định kỳ vì cần đăng nhập).
 const CartNudges = dynamic(() => import('./cart-nudges').then((m) => m.CartNudges), { ssr: false });
+
+/**
+ * Dạng dải Miễn phí giao hàng, quyết định chiều cao: `short` chưa đạt, `reached` đã đạt (một dòng), `none` không có dải (chỉ có hàng gian hàng tự giao).
+ * Chỉ biết chắc khi mọi giá món đã về, nên máy nhớ dạng của lần xem trước để giữ chỗ đúng ngay từ đầu.
+ */
+type FreeshipShape = 'short' | 'reached' | 'none';
+const SHAPE_KEY = 'tubu.guest-cart.freeship-shape';
+
+function savedShape(): FreeshipShape | null {
+  try {
+    const v = typeof window === 'undefined' ? null : window.localStorage.getItem(SHAPE_KEY);
+    return v === 'short' || v === 'reached' || v === 'none' ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveShape(shape: FreeshipShape): void {
+  try {
+    window.localStorage.setItem(SHAPE_KEY, shape);
+  } catch {
+    /* trình duyệt chặn bộ nhớ: lần sau đoán lại từ đầu */
+  }
+}
+
+/** Chỗ của dải Miễn phí giao hàng, cùng chiều cao với dải thật: đã đạt là một dòng chữ; chưa đạt là một dòng chữ, thanh 4px và dòng gập gợi ý mua thêm. */
+function FreeshipPending({ reached }: { reached: boolean }) {
+  return (
+    <div aria-hidden="true" data-testid="cart-freeship-pending" className="mb-3">
+      <div className="tubu-freeship">
+        <Skeleton width="70%" height="calc(var(--type-caption-size) * var(--type-caption-lh))" />
+        {!reached && <span className="tubu-freeship-track" />}
+      </div>
+      {!reached && <FreeshipAddonsPending />}
+    </div>
+  );
+}
 
 /**
  * Giỏ của khách chưa đăng nhập (cờ `web.guest_cart_enabled`): món, giá hiện tại lấy lại từ API công khai, số lượng, xoá, tạm tính và tiến độ
@@ -109,10 +146,22 @@ export function GuestCartView({ empty, gridClassName, paid }: { empty: ReactNode
     if (lines.length > 0) trackPurchase('login_wall_shown', { from: '/gio-hang' });
   }, [hydrated, view.settled, view.subtotal, lines.length]);
 
+  const freeshipBase = view.hasMerchant ? view.tubuSubtotal : view.subtotal;
+  const shapeNow: FreeshipShape = view.hasMerchant && freeshipBase <= 0 ? 'none' : freeshipBase >= cfg.freeshipThreshold ? 'reached' : 'short';
+  const [shapeBefore] = useState(savedShape);
+  const shapeKnown = lines.length > 0 && view.settled && threshold !== null;
+  useEffect(() => {
+    if (shapeKnown) saveShape(shapeNow);
+  }, [shapeKnown, shapeNow]);
+
   if (lines.length === 0) return <>{empty}</>;
 
-  const freeshipBase = view.hasMerchant ? view.tubuSubtotal : view.subtotal;
-  const showFreeship = view.settled && threshold !== null && (!view.hasMerchant || freeshipBase > 0);
+  const showFreeship = view.settled && threshold !== null && shapeNow !== 'none';
+  // Dải Miễn phí giao hàng còn chờ cấu hình hay giá món: giữ sẵn chỗ để nó không hiện muộn rồi đẩy danh sách món ngay lúc khách bấm. Cấu hình lỗi thì không
+  // có dải nào sắp về. Cấu hình chưa về thì ngưỡng mặc định chỉ dùng để đoán chiều cao, không hiện con số nào.
+  // Còn món chưa có giá: phần đã về mà đủ ngưỡng thì chắc là đã đạt, chưa đủ thì theo lần xem trước.
+  const shapeGuess = view.settled || shapeNow === 'reached' ? shapeNow : (shapeBefore ?? shapeNow);
+  const freeshipPending = !showFreeship && (cfg.isPending || (threshold !== null && !view.settled)) && shapeGuess !== 'none';
   const subtotalLabel = fillCopy('cart.subtotal');
   const cta = guestCheckout ? guestCopy('cartCta') : fillWebCopy('guestCart.loginCta');
   const freeship = threshold !== null ? freeshipProgress({ base: freeshipBase, threshold }) : null;
@@ -174,6 +223,7 @@ export function GuestCartView({ empty, gridClassName, paid }: { empty: ReactNode
               {aovGoal && <FreeshipAddons goal={aovGoal} lines={lines} guest />}
             </CartUnlockSlot>
           )}
+          {freeshipPending && <FreeshipPending reached={shapeGuess === 'reached'} />}
           <section aria-label="Sản phẩm trong giỏ" className="flex flex-col gap-2.5">
             {view.rows.map((row) => (row.state === 'loading' ? <LineItemSkeleton key={row.variationId} /> : <GuestLine key={row.variationId} row={row} retry={products.get(row.slug)} paid={paid?.[row.variationId]} />))}
           </section>
