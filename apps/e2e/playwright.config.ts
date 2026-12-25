@@ -128,7 +128,9 @@ const ECO_SWAP_DB_SPEC = /eco-swap-pdp-db\.web\.spec\.ts/;
 // Chốt chặn đường doanh thu (khách vãng lai, đăng nhập, ba kiện Tubu/Chợ Deli/Hoa, mã giảm, quà vòng quay, huỷ đơn) trên API thật: tự gieo thế giới mẫu
 // và tự bật cờ qua PUT /admin/config nên chạy được ở job `db` của CI mà không cần cờ lúc khởi động; đổi cờ khu dùng chung nên đứng cuối chuỗi.
 const REVENUE_DB_SPEC = /revenue-guard-real-api\.web\.spec\.ts/;
-const DB_SPECS = [FLASH_DB_SPEC, THUMBS_DB_SPEC, RAILS_DB_SPEC, MEDIA_DB_SPEC, WHEEL_DB_SPEC, ECO_SWAP_DB_SPEC, REVENUE_DB_SPEC];
+// Trường API tính ra tới trang món (điểm đánh giá cho Google, lời mời Đặt định kỳ của gian khu): dùng lại thế giới mẫu và cờ của chốt chặn doanh thu.
+const SERVED_FIELDS_DB_SPEC = /pdp-served-fields-db\.web\.spec\.ts/;
+const DB_SPECS = [FLASH_DB_SPEC, THUMBS_DB_SPEC, RAILS_DB_SPEC, MEDIA_DB_SPEC, WHEEL_DB_SPEC, ECO_SWAP_DB_SPEC, REVENUE_DB_SPEC, SERVED_FIELDS_DB_SPEC];
 // Soát khu Thực phẩm/Hoa với danh mục cỡ thật (793 món + 637 hoa): chỉ chạy khi web-gate dựng DB tạm cỡ thật (E2E_ZONES_ON=1 E2E_ZONES_BULK=1), không nằm trong lượt web thường.
 const ZONES_BULK_AUDIT = process.env.E2E_ZONES_BULK === '1' ? [] : [/zones-live-audit\.web\.spec\.ts/];
 // Bật cờ b2b.gifting_enabled giữa lượt nên không được chạy cùng spec khác: chỉ chạy riêng với E2E_B2B_ON=1.
@@ -221,6 +223,13 @@ const allProjects: NonNullable<PlaywrightTestConfig['projects']> = [
     use: { ...devices['Desktop Chrome'], baseURL: WEB_URL },
     testMatch: REVENUE_DB_SPEC,
     dependencies: ['Web Customer Eco Swap DB'],
+  },
+  {
+    // Sau chốt chặn doanh thu (không chồng nhau): cùng thế giới mẫu, cùng cờ khu.
+    name: 'Web Customer Served Fields DB',
+    use: { ...devices['Desktop Chrome'], baseURL: WEB_URL },
+    testMatch: SERVED_FIELDS_DB_SPEC,
+    dependencies: ['Web Customer Revenue DB'],
   },
   {
     name: 'Web Core 390',

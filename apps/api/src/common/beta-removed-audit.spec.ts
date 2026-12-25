@@ -176,8 +176,17 @@ describe('turbo.json băm scripts/audit và scripts/uiux cho test của apps/api
     expect(apiTest).toBeDefined();
   });
 
-  it('inputs giữ file mặc định của package và thêm hai thư mục script ngoài package', () => {
-    expect(apiTest?.inputs).toEqual(['$TURBO_DEFAULT$', '$TURBO_ROOT$/scripts/audit/**', '$TURBO_ROOT$/scripts/uiux/**', '$TURBO_ROOT$/docs/**', '$TURBO_ROOT$/README.md']);
+  it('inputs giữ file mặc định của package, thêm thư mục script và mã ba bên đọc API (product-client-contract.spec.ts)', () => {
+    expect(apiTest?.inputs).toEqual([
+      '$TURBO_DEFAULT$',
+      '$TURBO_ROOT$/scripts/audit/**',
+      '$TURBO_ROOT$/scripts/uiux/**',
+      '$TURBO_ROOT$/docs/**',
+      '$TURBO_ROOT$/README.md',
+      '$TURBO_ROOT$/apps/web/src/**',
+      '$TURBO_ROOT$/apps/miniapp/src/**',
+      '$TURBO_ROOT$/packages/app-core/src/**',
+    ]);
   });
 
   it('không làm mất dependsOn và outputs của task test chung', () => {

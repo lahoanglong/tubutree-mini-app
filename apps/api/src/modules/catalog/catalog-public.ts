@@ -1,4 +1,5 @@
 import { toPublicQuickSpecs, youtubeVideoId } from '@tubutree/shared-types';
+import type { CatalogService } from './catalog.service';
 
 /**
  * Trường của Product trả cho GET /products/:slug (@Public). Whitelist, không blacklist: cột nội bộ thêm sau này (mã liên kết
@@ -42,7 +43,35 @@ const PUBLIC_PRODUCT_DETAIL_KEYS = [
   'ecoSwap',
   // Vệt nhóm hàng đã tính sẵn (id, slug, tên). `categoryIds` thô vẫn không ra ngoài: có cả id đã xoá và nhóm chưa xét luật của bộ lọc.
   'categoryTrail',
+  // Điểm và số lượt của đánh giá khách viết trong app: web khai cho Google (JSON-LD), không gồm đánh giá nhập từ sàn.
+  'appRating',
+  // Chương trình Đặt định kỳ của gian hàng khu ('food' | 'flower'): web và Mini App ghép với `subscribePrograms` của cấu hình công khai để mời.
+  'subscribeProgram',
 ] as const;
+
+/** Trường `getBySlug` có trả cho mã phía máy chủ nhưng cố ý không ra khách. */
+type InternalProductDetailKey =
+  | 'approvalStatus'
+  | 'brandId'
+  | 'categoryIds'
+  | 'createdAt'
+  | 'forSegment'
+  | 'internalPreviewOnly'
+  | 'isActive'
+  | 'isFeatured'
+  | 'soldApp'
+  | 'soldExternal'
+  | 'storefrontId'
+  | 'updatedAt';
+
+type KeyOf<T> = T extends unknown ? keyof T : never;
+type ServiceDetailKey = KeyOf<Awaited<ReturnType<CatalogService['getBySlug']>>>;
+type MustBeEmpty<T extends never> = T;
+/**
+ * Mọi trường `getBySlug` trả phải được xếp vào một trong hai danh sách trên. Trường mới chưa xếp làm tsc đỏ ngay tại dòng này, thay vì lặng lẽ
+ * bị lọc mất trong khi web và Mini App vẫn đọc.
+ */
+export type UnclassifiedProductDetailKey = MustBeEmpty<Exclude<ServiceDetailKey, (typeof PUBLIC_PRODUCT_DETAIL_KEYS)[number] | InternalProductDetailKey>>;
 
 /**
  * `storyConfig` version 2 mang ghi chú quyền dùng (`rightsNote`) của từng bước: nội bộ, không ra khách. Bỏ ở đây, một chỗ duy nhất, kể cả

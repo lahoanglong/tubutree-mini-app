@@ -24,7 +24,7 @@ const CASES: [string, ProductDetail & { appRating?: { average: number; count: nu
   ['nhiều phân loại (một hết hàng)', { ...BASE, variations: [{ ...ONE, stock: 0 }, { id: 'v2', sku: 'DG-500', name: '500ml', retailPrice: 300000, salePrice: null, stock: 4 }] }],
   ['Giờ vàng đang chạy', BASE, { flash: [flash('v1', 99000)] }],
   ['Giờ vàng trên một trong hai phân loại', { ...BASE, variations: [ONE, { id: 'v2', sku: 'DG-500', name: '500ml', retailPrice: 300000, salePrice: null, stock: 4 }] }, { flash: [flash('v2', 250000)] }],
-  ['có đánh giá trong app', { ...BASE, appRating: { average: 4.6, count: 12 } }],
+  ['có đánh giá trong app', { ...BASE, ratingAvg: 4.6, reviewCount: 12, appRating: { average: 4.6, count: 12 } }],
   ['chỉ có đánh giá sàn (ratingAvg cao, appRating trống)', { ...BASE, ratingAvg: 5, reviewCount: 40, appRating: { average: 0, count: 0 } }],
   ['đánh giá sàn nhiều, đánh giá app ít (đã có nhãn Đã mua theo đơn sàn, W200)', { ...BASE, ratingAvg: 4.9, reviewCount: 40, appRating: { average: 4, count: 2 } }],
   ['mô tả rỗng, tên có ký tự đặc biệt', { ...BASE, description: '', shortDesc: '', name: 'Xà phòng "Bồ kết" <b>&</b> 100g' }],
@@ -47,11 +47,12 @@ describe('JSON-LD trang sản phẩm đạt kiểm Rich Results cục bộ (W204
     }
   });
 
-  it('đánh giá: aggregateRating chỉ từ appRating (đánh giá khách viết trong app); đánh giá sàn dù có nhãn Đã mua vẫn không vào; không có khối review rời', () => {
-    const mixed = render({ ...BASE, ratingAvg: 4.9, reviewCount: 40, appRating: { average: 4, count: 2 } });
-    const product = mixed.find((b) => b['@type'] === 'Product') as Record<string, any>;
-    expect(product.aggregateRating).toMatchObject({ ratingValue: 4, reviewCount: 2 });
-    expect(product).not.toHaveProperty('review');
+  it('đánh giá: aggregateRating chỉ khi mọi đánh giá đang hiện là của khách trong app; có đánh giá sàn (dù có nhãn Đã mua) thì không khai; không có khối review rời', () => {
+    const productOf = (p: Parameters<typeof render>[0]) => render(p).find((b) => b['@type'] === 'Product') as Record<string, any>;
+    const appOnly = productOf({ ...BASE, ratingAvg: 4, reviewCount: 2, appRating: { average: 4, count: 2 } });
+    expect(appOnly.aggregateRating).toMatchObject({ ratingValue: 4, reviewCount: 2 });
+    expect(appOnly).not.toHaveProperty('review');
+    expect(productOf({ ...BASE, ratingAvg: 4.9, reviewCount: 40, appRating: { average: 4, count: 2 } })).not.toHaveProperty('aggregateRating');
     const marketOnly = render({ ...BASE, ratingAvg: 5, reviewCount: 40, appRating: { average: 0, count: 0 } }).find((b) => b['@type'] === 'Product') as Record<string, any>;
     expect(marketOnly).not.toHaveProperty('aggregateRating');
   });

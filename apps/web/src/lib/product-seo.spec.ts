@@ -134,21 +134,32 @@ describe('productJsonLd — dữ liệu có cấu trúc cho Google (BUYERWEB-16)
   it('chỉ có aggregateRating khi đã có đánh giá khách viết trong app (appRating); không bịa ảnh khi không có ảnh', () => {
     expect(productJsonLd(BASE, URL)).not.toHaveProperty('aggregateRating');
     expect(productJsonLd(BASE, URL)).not.toHaveProperty('image');
-    expect(productJsonLd({ ...BASE, appRating: { average: 4.6, count: 12 } }, URL).aggregateRating).toEqual({
+    expect(productJsonLd({ ...BASE, ratingAvg: 4.6, reviewCount: 12, appRating: { average: 4.6, count: 12 } }, URL).aggregateRating).toEqual({
       '@type': 'AggregateRating', ratingValue: 4.6, reviewCount: 12, bestRating: 5, worstRating: 1,
     });
-    expect(productJsonLd({ ...BASE, appRating: { average: 5, count: 1 } }, URL).aggregateRating).toMatchObject({ ratingValue: 5, reviewCount: 1 });
+    expect(productJsonLd({ ...BASE, ratingAvg: 5, reviewCount: 1, appRating: { average: 5, count: 1 } }, URL).aggregateRating).toMatchObject({ ratingValue: 5, reviewCount: 1 });
     expect(productJsonLd({ ...BASE, appRating: { average: 0, count: 0 } }, URL)).not.toHaveProperty('aggregateRating');
     // Không bao giờ khai điểm khi chưa có đánh giá trong app, hay khi số lệch thang 1–5 (dữ liệu hỏng): không bịa sao.
     for (const bad of [{ average: 4.5, count: 0 }, { average: 0, count: 3 }, { average: 6, count: 3 }, { average: 0.5, count: 3 }, { average: 4, count: 1.5 }]) {
-      expect(productJsonLd({ ...BASE, appRating: bad }, URL)).not.toHaveProperty('aggregateRating');
+      expect(productJsonLd({ ...BASE, ratingAvg: bad.average, reviewCount: bad.count, appRating: bad }, URL)).not.toHaveProperty('aggregateRating');
     }
   });
   it('đánh giá nhập từ sàn không vào AggregateRating: sản phẩm chỉ có đánh giá Shopee (ratingAvg/reviewCount cao, appRating trống hoặc thiếu) không khai sao', () => {
     expect(productJsonLd({ ...BASE, ratingAvg: 5, reviewCount: 10, appRating: { average: 0, count: 0 } }, URL)).not.toHaveProperty('aggregateRating');
     expect(productJsonLd({ ...BASE, ratingAvg: 5, reviewCount: 10 }, URL)).not.toHaveProperty('aggregateRating');
-    // Có cả hai nguồn: chỉ số của đánh giá trong app.
-    expect(productJsonLd({ ...BASE, ratingAvg: 4.9, reviewCount: 40, appRating: { average: 4, count: 2 } }, URL).aggregateRating).toMatchObject({ ratingValue: 4, reviewCount: 2 });
+  });
+
+  it('số khai cho Google phải đúng số khách thấy trên trang: có thêm đánh giá từ sàn, hoặc trang không hiện điểm, thì không khai', () => {
+    const appRating = { average: 4, count: 2 };
+    for (const shown of [
+      { ratingAvg: 4.9, reviewCount: 40 },
+      { ratingAvg: 4, reviewCount: 3 },
+      { ratingAvg: 4.5, reviewCount: 2 },
+      { ratingAvg: undefined, reviewCount: undefined },
+    ]) {
+      expect(productJsonLd({ ...BASE, ...shown, appRating }, URL)).not.toHaveProperty('aggregateRating');
+    }
+    expect(productJsonLd({ ...BASE, ratingAvg: 4, reviewCount: 2, appRating }, URL).aggregateRating).toMatchObject({ ratingValue: 4, reviewCount: 2 });
   });
 
   it('mô tả lấy từ bản đã làm sạch, rút gọn 500 ký tự', () => {
