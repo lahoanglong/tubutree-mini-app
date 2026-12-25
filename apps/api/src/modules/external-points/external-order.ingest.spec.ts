@@ -133,9 +133,34 @@ describe('đơn đã có — cập nhật có điều kiện', () => {
 
   it('webhook đầy đủ nguồn đè loại/kênh; có dòng hàng thì ghi tiền hàng và payload; có SĐT đầy đủ thì xoá mẫu che', async () => {
     const t = setup({ created: 0 });
-    await ingestExternalOrder(t.prisma, shopee({ total_price: 70000, items: [item(1, 70000)], bill_phone_number: '0900000002' }) as never, MAP, NOW);
+    await ingestExternalOrder(t.prisma, shopee({ total_price: 70000, total_price_after_sub_discount: 70000, items: [item(1, 70000)], bill_phone_number: '0900000002' }) as never, MAP, NOW);
     expect(patch(t).data).toMatchObject({ source: 'MARKETPLACE', channel: 'shopee', goodsValue: 70000, phone: '0900000002', phoneMask: null, phoneLast3: '002' });
     expect(patch(t).data).toHaveProperty('lastPayload');
+  });
+
+  it('bản đầy đủ mới hơn mà tiền hàng nay không tin được (sàn trừ hết còn số âm): xoá số cũ để claim về chờ kiểm, không cộng theo số cao đã lưu', async () => {
+    const t = setup({ created: 0 });
+    await ingestExternalOrder(t.prisma, shopee({ total_price: 70000, total_price_after_sub_discount: -5000, items: [item(1, 70000)] }) as never, MAP, NOW);
+    expect(patch(t).data).toHaveProperty('goodsValue', null);
+  });
+
+  it('dòng hàng thiếu giá, thiếu total_price hoặc giảm giá không đọc được: chưa đủ để kết luận, giữ tiền hàng đã biết', async () => {
+    for (const over of [{ items: [item(1, 70000)] }, { total_price: 70000, items: [{ quantity: 1 }] }, { total_price: 70000, items: [{ ...item(1, 70000), discount_each_product: '20.000đ' }] }]) {
+      const t = setup({ created: 0 });
+      await ingestExternalOrder(t.prisma, shopee(over) as never, MAP, NOW);
+      expect(t.updateMany).toHaveBeenCalledTimes(1);
+      expect(patch(t).data).not.toHaveProperty('goodsValue');
+    }
+  });
+
+  it('đơn sàn thiếu total_price_after_sub_discount: chỉ được hạ số đã lưu, không nâng lên số cao hơn', async () => {
+    const t = setup({ created: 0 });
+    await ingestExternalOrder(t.prisma, shopee({ total_price: 70000, items: [item(1, 70000)] }) as never, MAP, NOW);
+    expect(patch(t).data).not.toHaveProperty('goodsValue');
+    expect(patch(t, 1)).toEqual({
+      where: { pancakeOrderId: 'SPXABC12345678', pancakeUpdatedAt: new Date('2026-12-06T10:00:00Z'), goodsValue: { gt: 70000 } },
+      data: { goodsValue: 70000 },
+    });
   });
 
   it('không có trạng thái Pancake (status thiếu): không đổi pancakeStatus/status và không mở lại đơn đã đóng', async () => {

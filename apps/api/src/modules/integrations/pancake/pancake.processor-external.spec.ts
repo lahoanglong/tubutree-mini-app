@@ -293,7 +293,7 @@ describe('PancakeProcessor — nạp đơn ngoài app', () => {
   });
 
   it('webhook đầy đủ ghi đè nguồn, tiền hàng và payload', async () => {
-    const t = setup(fixture('synthetic-shopee.json'), { createCount: 0 });
+    const t = setup({ ...fixture('synthetic-shopee.json'), total_price_after_sub_discount: 320_000 }, { createCount: 0 });
     await t.run();
     const { data } = updateArgs(t);
     expect(data).toMatchObject({ source: 'MARKETPLACE', channel: 'shopee', sourceKey: '-3|shopee_gian_hang|-3', goodsValue: 320_000 });
