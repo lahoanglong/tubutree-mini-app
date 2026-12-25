@@ -39,17 +39,23 @@ export function remount(r: Rendered, ui: ReactElement, client: QueryClient) {
 }
 
 /** Đợi các promise (fetch mock, mutation) chạy xong rồi React render lại. */
-export function flush(times = 5): Promise<void> {
+export async function flush(times = 5): Promise<void> {
   const mine = flushRun;
-  const run = (async () => {
+  const before = flushing;
+  let closed!: () => void;
+  // Theo dõi bằng promise riêng: gắn vào chính lượt này thì lỗi của một `flush` quên `await` bị nuốt.
+  flushing = new Promise<void>((r) => (closed = r)).then(() => before);
+  try {
     for (let i = 0; i < times && mine === flushRun; i++) {
       await act(async () => {
         await new Promise((r) => setTimeout(r, 0));
       });
     }
-  })();
-  flushing = Promise.allSettled([flushing, run]);
-  return run;
+  } finally {
+    closed();
+  }
+  // Vitest không dừng được thân ca đã hết giờ: không trả về thì nó đứng yên ở đây, không mở `act()` chồng lên ca sau.
+  if (mine !== flushRun) await new Promise<never>(() => {});
 }
 
 let flushRun = 0;
@@ -60,11 +66,13 @@ let flushing: Promise<unknown> = Promise.resolve();
  * và React trong tệp test đó không vẽ gì nữa, nên mọi ca sau ra trang rỗng. Hết lượt thì trả về, ca tự `expect` để báo thiếu gì.
  */
 export async function flushUntil(check: () => boolean, rounds = 100): Promise<void> {
-  const mine = flushRun;
-  for (let i = 0; i < rounds && mine === flushRun && !check(); i++) await flush();
+  for (let i = 0; i < rounds && !check(); i++) await flush();
 }
 
-/** Gọi đầu `afterEach`, trước khi gỡ cây: dừng `flush` mà ca hỏng bỏ dở và chờ `act()` của nó đóng, để ca sau không đỏ theo. */
+/**
+ * Gọi đầu `afterEach`, trước khi gỡ cây: chờ `act()` đang mở trong `flush` đóng lại và cho thân ca hỏng dừng ở đó, để ca sau không đỏ theo.
+ * Chỉ theo dõi `flush` và `flushUntil`; ca hết giờ giữa một `await act(...)` gọi thẳng, hay dưới giờ giả, thì không cứu được.
+ */
 export async function settleAct(): Promise<void> {
   flushRun++;
   await flushing;

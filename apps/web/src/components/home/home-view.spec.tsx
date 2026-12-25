@@ -32,6 +32,9 @@ import { HOME_KIND_KEY } from './use-home-customer-kind';
 import { BANNER_HINT_KEY, HOME_BEST_SELLER_LIMIT } from '@tubutree/app-core/home-layout';
 import type { CampaignBanner } from '@tubutree/app-core/api/campaign';
 
+// Cả trang dựng lại nhiều lần mỗi ca: máy CI bận đã tới 2 giây một ca, sát hạn 5 giây mặc định.
+vi.setConfig({ testTimeout: 20_000 });
+
 // Kệ Mua lại của Trang chủ chỉ lấy đơn trong 90 ngày: ngày mua tính theo đồng hồ lúc chạy (hôm qua), không ghim ngày cố định sẽ trôi ra ngoài cửa sổ.
 const RECENT_PURCHASE = new Date(Date.now() - 86_400_000).toISOString();
 
@@ -137,7 +140,7 @@ describe('HomeView — kệ theo mảng và Cẩm nang trên lưới Gợi ý', 
     expect(container.querySelector('[data-testid="home-more-shelves"]')!.hasAttribute('data-home-block')).toBe(false);
     const order = [...container.querySelectorAll('[data-home-block]')].map((e) => e.getAttribute('data-home-block'));
     expect(order.at(-1)).toBe('suggest');
-  }, 20_000);
+  });
 
   it('khối Game: thẻ Quiz là khối riêng đứng trước các kệ theo mảng và Cẩm nang, đúng một lần; thẻ chen trong lưới Gợi ý không còn là Quiz', async () => {
     const container = await mount();
@@ -823,7 +826,7 @@ describe('HomeView — đầu trang theo ý chủ: Giá sốc, vòng quay, bán 
     expect(railSlugs(c)).toContain('g1');
     expect(gridSlugs(c)).toHaveLength(SUGGEST_HOME_CAP);
     expect(gridSlugs(c)).not.toContain('g1');
-  }, 20_000);
+  });
 
   it('món đang Giá sốc hết suất rồi quay về dải thương hiệu cũng không có sẵn ở lưới Gợi ý', async () => {
     const g1Sale = [{ ...flash[0]!, productSlug: 'g1' }, ...flash.slice(1)];
