@@ -1,5 +1,4 @@
-import { DISCOVER_TITLE_KEY, discoverSeeAll, type DiscoverRails as DiscoverRailsData } from '@tubutree/app-core/browse/discover';
-import { fillCopy } from '@tubutree/app-core/shop-copy';
+import { discoverSeeAll, discoverTitle, type DiscoverRails as DiscoverRailsData } from '@tubutree/app-core/browse/discover';
 import { ProductRail } from '../ui/product-rail';
 import { Section } from '../ui/section';
 import { SectionHeader } from '../ui/section-header';
@@ -12,7 +11,7 @@ export function DiscoverRails({ data }: { data: DiscoverRailsData }) {
   return (
     <>
       {data.rails.map((rail) => {
-        const title = fillCopy(DISCOVER_TITLE_KEY[rail.zone]);
+        const title = discoverTitle(rail.zone);
         const to = discoverSeeAll(rail, 'miniapp');
         return (
           <Section key={rail.zone} id={`browse-discover-${rail.zone}`}>

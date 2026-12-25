@@ -15,10 +15,10 @@ export function checkoutPlaceHint(i: { hasAddress: boolean; quoteFailed: boolean
   return null;
 }
 
-const PAY_CUE_KEYS: Readonly<Record<string, string>> = {
-  COD: 'checkout.payCueCod',
-  BANK_TRANSFER: 'checkout.payCueBank',
-  WALLET: 'checkout.payCueWallet',
+const PAY_CUE: Readonly<Record<string, () => string>> = {
+  COD: () => fillCopy('checkout.payCueCod'),
+  BANK_TRANSFER: () => fillCopy('checkout.payCueBank'),
+  WALLET: () => fillCopy('checkout.payCueWallet'),
 };
 
 /**
@@ -26,8 +26,7 @@ const PAY_CUE_KEYS: Readonly<Record<string, string>> = {
  * Cách đang bị khoá thì nơi gọi hiện lý do khoá thay cho dòng này. Cách lạ (máy chủ thêm sau) thì null: không đoán.
  */
 export function paymentMethodCue(method: string): string | null {
-  const key = PAY_CUE_KEYS[method];
-  return key ? fillCopy(key) : null;
+  return PAY_CUE[method]?.() ?? null;
 }
 
 /**

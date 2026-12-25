@@ -5,6 +5,7 @@ import './globals.css';
 import { LayoutShell } from './layout-shell';
 import SiteFooter from '@/components/site-footer';
 import { VitalsGate } from '@/lib/vitals/vitals-gate';
+import { holdBootScript } from '@/lib/hold-boot';
 import { apiImageOrigin } from '@/lib/image-origin';
 import { miniAppBarBootScript } from '@/lib/mini-app-auto-open';
 import { searchQueryBootScript } from '@/lib/search-boot';
@@ -28,7 +29,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover', themeColor: BROWSER_THEME_COLOR };
 
 // Hai bản Inter dùng nhiều nhất (400 chữ thường, 600 nhãn và tiêu đề) tải trước để chữ không đổi phông giữa chừng; `new URL` ra đúng tệp mà
-// @font-face của design-tokens (globals.css) trỏ tới, nên không tải trùng. 500 và 700 vẫn tải khi cần.
+// @font-face của globals.css trỏ tới, nên không tải trùng. Khổ điện thoại chỉ dùng đúng ba tệp này (fonts-phone.css); từ md, 500 và 700 vẫn tải khi cần.
 // Fraunces 600 (tiêu đề trang, PageHeader) cũng vậy: 'Fraunces Fallback' (globals.css) chỉ có ở máy có Georgia; Android và Linux rơi vào phông serif
 // rộng hơn, tiêu đề dài ở 375px xuống hai dòng rồi về một dòng khi Fraunces tải xong.
 const PRELOAD_FONTS = [
@@ -53,13 +54,13 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     preconnect(imageOrigin);
   }
   return (
-    // suppressHydrationWarning: script ở <head> thêm data-tenant-host / data-restoring / data-has-recent / data-has-offers / data-miniapp-bar / data-font-scale / data-zalo-webview / data-nav-pending + font-size lên <html> trước khi React hydrate.
+    // suppressHydrationWarning: script ở <head> thêm data-tenant-host / data-restoring / data-has-recent / data-has-offers / data-miniapp-bar / data-font-scale / data-zalo-webview / data-nav-pending / data-hold + font-size lên <html> trước khi React hydrate.
     <html lang="vi" suppressHydrationWarning>
       <head>
         {PRELOAD_FONTS.map((u) => (
           <link key={u.pathname} rel="preload" href={u.pathname} as="font" type="font/woff2" crossOrigin="anonymous" />
         ))}
-        <script dangerouslySetInnerHTML={{ __html: tapBootScript() }} />
+        <script dangerouslySetInnerHTML={{ __html: `${tapBootScript()};${holdBootScript()}` }} />
         <script dangerouslySetInnerHTML={{ __html: tenantHostBootScript() }} />
         <script dangerouslySetInnerHTML={{ __html: restoringBootScript() }} />
         <script dangerouslySetInnerHTML={{ __html: recentlyViewedBootScript() }} />

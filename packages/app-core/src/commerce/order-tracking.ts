@@ -178,25 +178,24 @@ export interface OrderHeadline {
   next: string | null;
 }
 
-const SENTENCE: Record<OrderStage, string | null> = {
-  PAY_WAIT: 'order.sentence.payWait',
-  PAY_MANUAL: 'order.sentence.payManual',
-  PAY_OVERDUE: 'order.sentence.payOverdue',
-  CONFIRMED: 'order.sentence.confirmed',
-  PACKED: 'order.sentence.packed',
-  CARRIER_BOOKED: 'order.sentence.carrierBooked',
-  SHIPPING: 'order.sentence.shipping',
-  DELIVERED: 'order.sentence.delivered',
-  CANCELLED: 'order.sentence.cancelled',
-  RETURNED: 'order.sentence.returned',
+const SENTENCE: Record<OrderStage, (() => string) | null> = {
+  PAY_WAIT: () => fillCopy('order.sentence.payWait'),
+  PAY_MANUAL: () => fillCopy('order.sentence.payManual'),
+  PAY_OVERDUE: () => fillCopy('order.sentence.payOverdue'),
+  CONFIRMED: () => fillCopy('order.sentence.confirmed'),
+  PACKED: () => fillCopy('order.sentence.packed'),
+  CARRIER_BOOKED: () => fillCopy('order.sentence.carrierBooked'),
+  SHIPPING: () => fillCopy('order.sentence.shipping'),
+  DELIVERED: () => fillCopy('order.sentence.delivered'),
+  CANCELLED: () => fillCopy('order.sentence.cancelled'),
+  RETURNED: () => fillCopy('order.sentence.returned'),
   OTHER: null,
 };
 
 export function orderHeadline(o: TrackOrder, ctx: TrackCtx = {}): OrderHeadline {
   const now = ctx.now ?? Date.now();
   const stage = orderStage(o, now);
-  const key = SENTENCE[stage];
-  const sentence = key ? fillCopy(key) : '';
+  const sentence = SENTENCE[stage]?.() ?? '';
   const days = ctx.returnDays ?? 7;
   const eta = ctx.etaLabel ? orderCopy.etaLine(ctx.etaLabel) : null;
 
@@ -317,6 +316,13 @@ export function shippingEvents(history: TrackOrder['shippingHistory']): TrackEve
 }
 
 const STEPS = ['PENDING_PAYMENT', 'CONFIRMED', 'PACKED', 'SHIPPING', 'DELIVERED'] as const;
+const STEP_LABEL: Record<(typeof STEPS)[number], () => string> = {
+  PENDING_PAYMENT: () => fillCopy('order.step.PENDING_PAYMENT'),
+  CONFIRMED: () => fillCopy('order.step.CONFIRMED'),
+  PACKED: () => fillCopy('order.step.PACKED'),
+  SHIPPING: () => fillCopy('order.step.SHIPPING'),
+  DELIVERED: () => fillCopy('order.step.DELIVERED'),
+};
 /** COD và Ví Tubu không bao giờ chờ thanh toán (trả khi nhận hàng, hoặc trừ ví ngay lúc đặt), nên bỏ bước đầu. */
 export const NO_PAYMENT_WAIT = new Set(['COD', 'WALLET']);
 
@@ -355,7 +361,7 @@ export function orderTrack(o: TrackOrder, ctx: Pick<TrackCtx, 'etaLabel'> = {}):
     const at = i > current ? null : (o.statusTimes?.[key] ?? (i === 0 ? o.createdAt : null));
     return {
       key,
-      label: fillCopy(`order.step.${key}`),
+      label: STEP_LABEL[key](),
       state,
       at,
       eta: ctx.etaLabel && i === keys.length - 1 && !at ? orderCopy.etaLine(ctx.etaLabel) : null,
@@ -437,15 +443,15 @@ export function orderActionPlan(o: TrackOrder, ctx: TrackCtx = {}): OrderActionP
   return { stage, primary, more, reviewItemId };
 }
 
-const ACTION_LABEL: Record<OrderActionKind, string> = {
-  pay: 'order.action.pay',
-  cancel: 'order.action.cancel',
-  contact: 'order.action.contact',
-  review: 'order.action.review',
-  reorder: 'order.action.reorder',
-  return: 'order.action.return',
+const ACTION_LABEL: Record<OrderActionKind, () => string> = {
+  pay: () => fillCopy('order.action.pay'),
+  cancel: () => fillCopy('order.action.cancel'),
+  contact: () => fillCopy('order.action.contact'),
+  review: () => fillCopy('order.action.review'),
+  reorder: () => fillCopy('order.action.reorder'),
+  return: () => fillCopy('order.action.return'),
 };
 
 export function orderActionLabel(kind: OrderActionKind, opts: { returnMore?: boolean } = {}): string {
-  return fillCopy(kind === 'return' && opts.returnMore ? 'order.action.returnMore' : ACTION_LABEL[kind]);
+  return kind === 'return' && opts.returnMore ? fillCopy('order.action.returnMore') : ACTION_LABEL[kind]();
 }

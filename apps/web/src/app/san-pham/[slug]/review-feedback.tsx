@@ -46,7 +46,8 @@ export function useReviewHelpful(slug: string, items: readonly PublicReview[], o
       setLocal((l) => ({ ...l, [r.id]: { on: res.helpful, count: res.count } }));
     } catch (err) {
       setLocal((l) => ({ ...l, [r.id]: before }));
-      setError(fillCopy(helpfulErrorKey(err instanceof ApiError ? err.status : undefined)));
+      const key = helpfulErrorKey(err instanceof ApiError ? err.status : undefined);
+      setError(fillCopy(key === 'review.helpfulRate' ? 'review.helpfulRate' : 'review.helpfulError'));
     } finally {
       setBusy((b) => {
         const n = new Set(b);

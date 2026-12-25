@@ -1,6 +1,7 @@
 import { DISCOVER_ZONES, type DiscoverIntentKey, type DiscoverRail, type DiscoverResult, type DiscoverZone } from '@tubutree/shared-types';
 import type { ProductCard } from '../api/catalog';
 import type { HttpClient } from '../http';
+import { fillCopy } from '../shop-copy';
 
 /**
  * Kệ liên khu trên lưới kết quả tìm, chung cho Mini App và web: gọi `GET /search/discover`, đọc phản hồi an toàn (API cũ hay cờ tắt ra rỗng),
@@ -15,12 +16,14 @@ const MIN_CHARS = 2;
 export const EMPTY_DISCOVER: DiscoverRails = { intent: null, rails: [] };
 const EMPTY = EMPTY_DISCOVER;
 
-/** Khoá chữ tiêu đề của từng kệ trong `shop-copy.ts`; Thực phẩm dùng lại tên khu đã có. */
-export const DISCOVER_TITLE_KEY: Record<DiscoverZone, string> = {
-  flower: 'discover.flower',
-  food: 'zone.freshTitle',
-  gift: 'discover.gift',
+const TITLE: Record<DiscoverZone, () => string> = {
+  flower: () => fillCopy('discover.flower'),
+  food: () => fillCopy('zone.freshTitle'),
+  gift: () => fillCopy('discover.gift'),
 };
+
+/** Tiêu đề của từng kệ; Thực phẩm dùng lại tên khu đã có. */
+export const discoverTitle = (zone: DiscoverZone): string => TITLE[zone]();
 
 const isZone = (v: unknown): v is DiscoverZone => typeof v === 'string' && (DISCOVER_ZONES as readonly string[]).includes(v);
 

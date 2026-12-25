@@ -7,7 +7,7 @@ const mocks = vi.hoisted(() => ({ replace: vi.fn() }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: mocks.replace, push: vi.fn() }) }));
 vi.mock('@/components/catalog/suggested-rail', () => ({ SuggestedRail: () => <section data-testid="suggested-rail" /> }));
 
-import ProductNotFound from './not-found';
+import { ProductNotFoundView as ProductNotFound } from './not-found-view';
 
 let mounted: Rendered[] = [];
 afterEach(() => {

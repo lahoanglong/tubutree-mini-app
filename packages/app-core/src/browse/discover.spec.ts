@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { HttpClient } from '../http';
-import { DISCOVER_TITLE_KEY, discoverQuery, discoverSeeAll, normalizeDiscover } from './discover';
+import { discoverQuery, discoverSeeAll, discoverTitle, normalizeDiscover } from './discover';
 import { SHOP_COPY } from '../shop-copy';
 
 const card = (id: string) => ({ id, slug: id, name: id, thumbnail: null, basePrice: 1000, salePrice: null, inStock: true });
@@ -48,8 +48,9 @@ describe('Kệ liên khu ở trang kết quả tìm (app-core)', () => {
   });
 
   it('tiêu đề kệ lấy từ shop-copy, mỗi khu một khoá có chữ', () => {
-    for (const key of Object.values(DISCOVER_TITLE_KEY)) expect(SHOP_COPY[key]).toBeTruthy();
-    expect(SHOP_COPY[DISCOVER_TITLE_KEY.gift]).toBe('Hộp quà xanh');
+    expect(discoverTitle('flower')).toBe(SHOP_COPY['discover.flower']);
+    expect(discoverTitle('food')).toBe(SHOP_COPY['zone.freshTitle']);
+    expect(discoverTitle('gift')).toBe('Hộp quà xanh');
   });
 
   it('discoverQuery: chỉ chạy khi từ khoá ≥ 2 ký tự, khoá theo từ khoá đã cắt khoảng trắng, gọi /search/discover không kèm đăng nhập', async () => {
