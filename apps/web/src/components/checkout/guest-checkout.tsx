@@ -356,6 +356,11 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
       setFocusTick((n) => n + 1);
       return;
     }
+    setRepricedFor(null);
+    if (canQueue) {
+      setQueued({ key: tapKey, total });
+      return;
+    }
     if (!quoteFresh || !quote || blocked[payment]) return;
     const body = {
       lines: buyable,
@@ -423,8 +428,28 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
     ? { ...quote.giftTrial, ...(gift !== undefined ? { selectedVariationId: gift, declined: gift === null } : {}) }
     : undefined;
 
+  // Bấm Đặt hàng lúc máy chủ đang tính lại tiền (vừa điền xong ô cuối, mạng chậm là hơn 2 giây): nhớ lượt bấm và báo đang đặt ngay. Tiền về đúng bằng tổng
+  // khách đang thấy lúc bấm thì đặt; khác số, báo giá lỗi hay khách sửa ô nào thì bỏ lượt bấm, không bao giờ tự đặt với số khách chưa thấy.
+  const [queued, setQueued] = useState<{ key: string; total: number | null } | null>(null);
+  const [repricedFor, setRepricedFor] = useState<string | null>(null);
+  const tapKey = JSON.stringify([quoteInput, recipient, streetText, note, payment, gift ?? null, gift === undefined, zaloChecked, hasFlower ? flowerInput : null]);
+  const canQueue = !quoteFresh && recalculating && quoteInput !== null && !quoteWaiting && !quoteRefused && !blocked[payment];
+  const waitingToPlace = queued !== null && queued.key === tapKey;
+  useEffect(() => {
+    if (!queued) return;
+    if (waitingToPlace && canQueue) return;
+    setQueued(null);
+    if (!waitingToPlace || !quoteFresh) return;
+    if (quote.total === queued.total) onPlace();
+    else if (queued.total !== null) setRepricedFor(tapKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- chỉ xét lại khi lượt bấm hoặc báo giá đổi; `onPlace` và `quote` là của đúng lượt vẽ này
+  }, [queued, waitingToPlace, canQueue, quoteFresh]);
+
   const placeError = place.error;
-  const placeErrorText = placeError
+  const repriced = repricedFor === tapKey && quoteFresh;
+  const placeErrorText = repriced
+    ? fillCopy('checkout.priceUpdated', { price: formatVnd(quote.total) })
+    : placeError
     ? placeError instanceof ApiError && placeError.code === 'TOTAL_CHANGED'
       ? quoteFresh // chưa có số mới thì chưa nói "tổng mới": số đang giữ là số vừa bị từ chối
         ? fillCopy('checkout.priceUpdated', { price: formatVnd(quote.total) })
@@ -433,7 +458,7 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
     : maybePlaced
       ? guestCopy('maybePlaced')
       : null;
-  const loginHint = placeError instanceof ApiError && !!placeError.code && LOGIN_HINT_CODES.has(placeError.code);
+  const loginHint = !repriced && placeError instanceof ApiError && !!placeError.code && LOGIN_HINT_CODES.has(placeError.code);
   const hint = loginRequired
     ? (blocked.COD ?? null)
     : zoneMessage
@@ -445,10 +470,10 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
           : null;
   const busy = place.isPending || place.isSuccess;
   const labelTotal = quote ? (quoteFresh ? quote.total : null) : recalculating || earlyPending ? null : (estimate?.total ?? null);
-  const placeLabel = busy ? guestCopy('placing') : labelTotal !== null ? fillWebCopy('checkout.placeWith', { price: formatVnd(labelTotal) }) : guestCopy('place');
+  const placeLabel = busy || waitingToPlace ? guestCopy('placing') : labelTotal !== null ? fillWebCopy('checkout.placeWith', { price: formatVnd(labelTotal) }) : guestCopy('place');
   // Điện thoại: dòng phí nằm dưới màn đầu, nên nói ngay trên nút rằng số trên nút đã gồm phí.
   const barNote = hint ?? (labelTotal !== null && fee ? guestCopy('feeIncluded', { fee: formatVnd(fee) }) : null);
-  const placeDisabled = busy || (formValid && (!quoteFresh || !!blocked[payment]));
+  const placeDisabled = busy || waitingToPlace || (formValid && ((!quoteFresh && !canQueue) || !!blocked[payment]));
 
   if (placedOrder) {
     return (
@@ -491,7 +516,7 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
       type="button"
       onClick={onPlace}
       disabled={placeDisabled}
-      aria-busy={place.isPending || undefined}
+      aria-busy={place.isPending || waitingToPlace || undefined}
       data-testid="guest-place-order"
       className={className}
     >

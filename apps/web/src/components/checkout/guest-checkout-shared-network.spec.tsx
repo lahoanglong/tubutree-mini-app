@@ -244,3 +244,68 @@ describe('GuestCheckout: khách chung mạng', () => {
     expect(m.quote).toHaveBeenCalledTimes(2);
   });
 });
+
+describe('GuestCheckout: bấm Đặt hàng lúc đang tính lại tiền', () => {
+  /** Đủ biểu mẫu, đã có tổng 53.000đ, rồi đổi phường và bấm Đặt hàng ngay: báo giá mới bị giữ tới khi gọi `reply` hoặc `fail`. */
+  const requote = async () => {
+    const { container: c } = await mount();
+    await fillAll(c);
+    let settle!: { ok: (q: unknown) => void; no: (e: unknown) => void };
+    m.quote.mockImplementation(() => new Promise((ok, no) => (settle = { ok, no })));
+    chooseGeo(c, 'Phường/Xã', '84_VN79_002');
+    await flush(2);
+    click(place());
+    await flush(2);
+    const after = async (run: () => void) => {
+      run();
+      await wait(50);
+    };
+    return { c, reply: (q: unknown) => after(() => settle.ok(q)), fail: (e: unknown) => after(() => settle.no(e)) };
+  };
+
+  it('báo đang đặt ngay; tổng không đổi thì tự đặt đúng một đơn', async () => {
+    const t = await requote();
+    expect(place().textContent).toBe('Đang đặt hàng…');
+    expect(place().getAttribute('aria-busy')).toBe('true');
+    await pause();
+    expect(m.place).not.toHaveBeenCalled();
+    await t.reply(QUOTE);
+    expect(m.place).toHaveBeenCalledTimes(1);
+    expect(m.place.mock.calls[0]![0]).toMatchObject({ expectedTotal: 53_000, address: { wardCode: '84_VN79_002' } });
+  });
+
+  it('tổng đổi: không tự đặt, nói tổng mới và nút mở lại', async () => {
+    const t = await requote();
+    await pause();
+    await t.reply({ ...QUOTE, shippingFee: 40_000, total: 63_000 });
+    expect(m.place).not.toHaveBeenCalled();
+    expect(document.body.textContent).toContain('Đã cập nhật giá. Tổng mới 63.000đ.');
+    expect(place().textContent).toBe('Đặt hàng · 63.000đ');
+    expect(place().disabled).toBe(false);
+    click(place());
+    await flush(4);
+    expect(m.place).toHaveBeenCalledTimes(1);
+  });
+
+  it('khách sửa ô khác trong lúc chờ: bỏ lượt bấm cũ, không tự đặt', async () => {
+    const t = await requote();
+    typeInto(field(t.c, 'Số nhà, tên đường'), '1 Lê Lợi, hẻm 2');
+    await pause();
+    await t.reply(QUOTE);
+    expect(m.place).not.toHaveBeenCalled();
+    expect(place().textContent).toBe('Đặt hàng · 53.000đ');
+    expect(place().disabled).toBe(false);
+  });
+
+  it('báo giá lỗi: bỏ lượt bấm, hiện lý do kèm Thử lại; thử lại xong không tự đặt', async () => {
+    const t = await requote();
+    await pause();
+    await t.fail(new ApiError('Lỗi máy chủ', 400));
+    expect(document.body.textContent).toContain(FAILED);
+    m.quote.mockReset().mockResolvedValue(QUOTE);
+    click(retryButton(t.c)!);
+    await wait(50);
+    expect(place().disabled).toBe(false);
+    expect(m.place).not.toHaveBeenCalled();
+  });
+});
