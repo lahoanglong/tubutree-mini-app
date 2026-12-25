@@ -153,6 +153,8 @@ describe('guestCartView: hàng gian hàng và gian hàng tạm nghỉ', () => {
       ['gian-a', ok(merchant)],
     ]);
     expect(v.rows.map((r) => r.tubu)).toEqual([true, false]);
+    expect(v.rows.map((r) => r.fulfiller?.name)).toEqual([undefined, 'Gian A']);
+    expect(v.rows[1]!.fulfiller?.kind).toBe('MERCHANT');
     expect(v.hasMerchant).toBe(true);
     expect(v.subtotal).toBe(150_000 + 160_000);
     expect(v.tubuSubtotal).toBe(150_000);

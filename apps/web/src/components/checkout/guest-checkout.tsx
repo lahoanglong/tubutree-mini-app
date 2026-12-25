@@ -401,6 +401,9 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
           unitPrice: r.unitPrice ?? 0,
           total: r.total,
           thumbnail: r.thumbnail,
+          // Cùng nơi giao và nhãn hoa với báo giá sắp về: khối món đứng trên biểu mẫu nên thêm đầu kiện giữa chừng sẽ đẩy ô khách đang gõ.
+          fulfiller: r.fulfiller,
+          ...(isFlowerProductSlug(r.slug) ? { flowerLine: true } : {}),
         }));
   // Số ước tính chỉ hiện cả bộ (tiền hàng, giảm giá, phí, tổng) để các dòng luôn cộng đúng.
   const money = quote ?? (estimate ? early : undefined);
@@ -507,13 +510,18 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
     <>
       <div className="grid gap-0 md:gap-4 lg:grid-cols-[minmax(0,1fr)_24rem]" data-testid="guest-checkout">
         <div ref={formRef} className="min-w-0">
-          {welcomeAmount !== null && (
-            <p className={`${LOOSE_LINE} pt-3 md:pt-0`}>
-              <Link href={LOGIN_RETURN} data-testid="guest-login-link" className="flex min-h-11 items-center font-semibold text-[color:var(--color-text-brand)] underline">
-                {guestCopy('loginLine')}
-              </Link>
-            </p>
-          )}
+          <div data-testid="guest-top-items" className={`${BAND} lg:hidden`}>
+            {quote || view.settled ? (
+              <>
+                <MobileItems lead items={items} shipments={null} splitNote={null} fix={NO_LINE_FIX} />
+                <div className="mt-3 border-t border-[var(--color-border-subtle)] pt-2">
+                  <Row label="Tạm tính" value={formatVnd(subtotal)} />
+                </div>
+              </>
+            ) : (
+              <div aria-hidden="true" className={lines.length > 1 ? 'h-48' : 'h-36'} />
+            )}
+          </div>
           {/* Vùng báo luôn có mặt, chỉ đổi nội dung: vùng role=status gắn cùng lúc với chữ thì nhiều trình đọc màn hình không đọc. */}
           <div role="status">
             {quote?.flashNotice && (
@@ -648,13 +656,22 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
               </div>
             </section>
           )}
+
+          {welcomeAmount !== null && (
+            <p className={`${LOOSE_LINE} mt-2 py-1 md:mt-3 md:py-0`}>
+              <Link href={LOGIN_RETURN} data-testid="guest-login-link" className="flex min-h-11 items-center font-semibold text-[color:var(--color-text-brand)] underline">
+                {guestCopy('loginLine')}
+              </Link>
+            </p>
+          )}
         </div>
 
         <div className={`mt-2 h-fit p-4 md:mt-3 ${ui.card} ${mini.band} lg:sticky lg:top-[calc(var(--header-h)+1rem)] lg:self-start`}>
           <h2 className={`hidden md:block ${ui.sectionTitle}`}>Đơn hàng</h2>
-          <MobileItems items={items} shipments={null} splitNote={null} fix={NO_LINE_FIX} />
-          <DesktopLines items={items} shipments={null} fix={NO_LINE_FIX} />
-          <div className="mt-3 border-t border-[var(--color-border-subtle)] pt-2">
+          <div className="max-lg:hidden">
+            <DesktopLines items={items} shipments={null} fix={NO_LINE_FIX} />
+          </div>
+          <div className="border-[var(--color-border-subtle)] lg:mt-3 lg:border-t lg:pt-2">
             <Row ds="checkout-summary-row" label="Tạm tính" value={formatVnd(subtotal)} />
             {comboOnly > 0 && <Row label="Ưu đãi combo" value={`-${formatVnd(comboOnly)}`} green />}
             {greenBox > 0 && <Row label={fillCopy('greenBox.name')} value={`-${formatVnd(greenBox)}`} green />}
