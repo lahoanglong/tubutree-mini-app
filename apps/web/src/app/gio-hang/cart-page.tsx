@@ -920,6 +920,7 @@ export default function CartPage() {
                 {formatVnd(compareAt)}
               </span>
             )}
+            {lostDeal && !compareAt && <span aria-hidden="true" className="h-4 md:hidden" />}
           </div>
           {it.isFlash && (
             <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 max-md:order-1 max-md:basis-full max-md:gap-x-1.5">
@@ -943,12 +944,15 @@ export default function CartPage() {
               )}
             </div>
           )}
-          {/* Điện thoại: vừa mất giá Giờ vàng ngay trong giỏ thì giữ nguyên chỗ của hàng nhãn (cùng nội dung, ẩn) để nút + không nhảy khỏi ngón tay. */}
+          {/* Điện thoại: vừa mất giá Giờ vàng ngay trong giỏ thì giữ nguyên chỗ của hàng nhãn (cùng cấu trúc và nội dung, ẩn; lớp span bọc nhãn quyết định chiều cao hàng), và khối
+              giá ở trên giữ chỗ dòng giá gạch, để nút + không nhảy khỏi ngón tay. */}
           {lostDeal?.endAt && (
             <div aria-hidden="true" data-testid="cart-flash-gap" className="invisible order-1 mt-1 flex basis-full flex-wrap items-center gap-x-1.5 gap-y-1 md:hidden">
-              <Badge tone="promo" size="sm" icon={Zap}>
-                Giờ vàng
-              </Badge>
+              <span>
+                <Badge tone="promo" size="sm" icon={Zap}>
+                  Giờ vàng
+                </Badge>
+              </span>
               <span className="text-caption">
                 <Countdown endAt={lostDeal.endAt} mode="text" />
               </span>
