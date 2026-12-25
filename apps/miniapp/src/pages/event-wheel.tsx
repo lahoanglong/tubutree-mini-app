@@ -12,6 +12,7 @@ import { coreHttp } from '../services/core-http';
 import { isAllowedExternalUrl, openExternal, shareWebLink } from '../services/zmp-bridge';
 import { useAuthStore } from '../store/auth';
 import { haptic } from '../utils/haptic';
+import { serverNow } from '../utils/server-clock';
 import { sfx, useSfxMuted } from '../utils/sfx';
 import { GiftBag } from '../components/event-wheel/gift-bag';
 import { WinArt } from '../components/event-wheel/win-art';
@@ -184,6 +185,34 @@ export default function EventWheelPage({ path, search }: { path: string; search?
     return () => clearInterval(t);
   }, [waiting]);
 
+  // Sự kiện hết giờ khi màn đang mở: hỏi lại máy chủ để thôi mời quay. Đang quay thì chờ, kết quả lượt quay mang trạng thái mới.
+  const [recheck, setRecheck] = useState(0);
+  useEffect(() => {
+    const wait = st ? W.wheelRecheckDelay(st.event, serverNow()) : null;
+    if (!st || wait === null) return;
+    let alive = true;
+    const again = () => alive && setRecheck((n) => n + 1);
+    const t = setTimeout(() => {
+      if (spinning.current || working.current) return again();
+      coreHttp.get<WheelState>(`/event-wheel/${at(st.event.slug)}`).then((next) => {
+        if (!alive) return;
+        if (spinning.current || working.current) return again();
+        const merged = W.wheelRechecked(st, next);
+        if (merged === next) loadedAt.current = Date.now();
+        setSt(merged);
+      }, (e: unknown) => {
+        if (!alive || errorStatus(e) !== 404 || spinning.current || working.current) return again();
+        // Sự kiện bị tắt hẳn: đi lại đường mở màn để ra màn đã đóng (còn quà thì hiện Túi quà).
+        setSt(null);
+        setAttempt((n) => n + 1);
+      });
+    }, wait);
+    return () => {
+      alive = false;
+      clearTimeout(t);
+    };
+  }, [st, recheck]);
+
   if (phase !== 'authenticated' || !st?.me) {
     return (
       <Page style={canvas}>
@@ -196,9 +225,14 @@ export default function EventWheelPage({ path, search }: { path: string; search?
           <div className="text-center" style={card}>
             <p role="status" style={h2}>{error || 'Đang mở vòng quay…'}</p>
             {error && (
-              <Button variant="secondary" style={top3} onPress={() => setAttempt((n) => n + 1)}>
-                {W.wheelCopy.retry}
-              </Button>
+              <div className="flex items-center justify-center gap-3" style={top3}>
+                <Button variant="secondary" onPress={() => setAttempt((n) => n + 1)}>
+                  {W.wheelCopy.retry}
+                </Button>
+                <Button variant="secondary" onPress={() => navigate(GO.products)}>
+                  {W.wheelCopy.viewProducts}
+                </Button>
+              </div>
             )}
           </div>
         )}
@@ -206,9 +240,11 @@ export default function EventWheelPage({ path, search }: { path: string; search?
     );
   }
 
-  const { me, prizes, event } = st;
+  const { prizes, event } = st;
   const theme = FX.wheelTheme(event.themeKey);
-  const ended = !event.open && W.wheelEnded(event, Date.now());
+  const ended = W.wheelOver(event, serverNow());
+  // Đã kết thúc thì không mời thêm số hay nối Zalo để lấy lượt nữa; quà đã trúng vẫn nhận được.
+  const me = ended ? { ...st.me, needsZalo: false, needsPhone: false } : st.me;
   const moreMissions = questsMore || me.groups.some((g) => g.items.some((m) => m.kind !== 'done'));
   const outOfTurns = event.open && !me.needsPhone && !me.needsZalo && me.tickets < 1 && !moreMissions;
   const done = (out: WheelOutcome) => {
@@ -289,7 +325,7 @@ export default function EventWheelPage({ path, search }: { path: string; search?
   };
 
   const top = st.milestones[st.milestones.length - 1]?.at ?? 0;
-  const chest = st.milestones.findIndex((m) => !me.needsZalo && !m.opened && me.spins >= m.at);
+  const chest = st.milestones.findIndex((m) => !ended && !me.needsZalo && !m.opened && me.spins >= m.at);
   const btn = wheelSpinButton({ ended, open: event.open, tickets: me.tickets, moreMissions, busy });
   const show = (el: HTMLElement | null) => el?.scrollIntoView?.({ behavior: FX.prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' });
   /** Chạm vào vòng hay chữ QUAY làm đúng việc của nút chính ở trạng thái đó; không có việc thì nói lý do. */
@@ -408,7 +444,7 @@ export default function EventWheelPage({ path, search }: { path: string; search?
               </div>
             );
           })}
-          <EventQuestsPanel slug={slug} onMore={setQuestsMore} onTickets={() => void reload().catch(() => undefined)} />
+          {!ended && <EventQuestsPanel slug={slug} onMore={setQuestsMore} onTickets={() => void reload().catch(() => undefined)} />}
         </div>
       )}
       {top > 0 && (

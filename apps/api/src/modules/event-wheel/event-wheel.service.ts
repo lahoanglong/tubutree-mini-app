@@ -173,7 +173,7 @@ async function lockKey(tx: Tx, key: string): Promise<void> {
 @Injectable()
 export class EventWheelService {
   private readonly guestViews = new Map<string, Cached<unknown>>();
-  private activeCache: Cached<{ slug: string | null }> | undefined;
+  private activeCache: Cached<{ slug: string | null; endsAt?: string }> | undefined;
   private readonly viewCounts = new Map<string, { at: number; completions: number; progress: number }>();
   private readonly pointsTotals = new Map<string, { at: number; value: number }>();
 
@@ -291,28 +291,43 @@ export class EventWheelService {
   }
 
   /** Sự kiện đang mở gần nhất, cho lối vào /quay-qua. */
-  async active(): Promise<{ slug: string | null }> {
-    return cachedRead(
-      () => this.activeCache,
-      (c) => (this.activeCache = c),
-      GUEST_CACHE_MS,
-      async () => {
-        const event = await findActiveWheelEvent(this.prisma, this.config, new Date());
-        return { slug: event?.slug ?? null };
-      },
-    );
+  async active(): Promise<{ slug: string | null; endsAt?: string }> {
+    const read = () =>
+      cachedRead(
+        () => this.activeCache,
+        (c) => (this.activeCache = c),
+        GUEST_CACHE_MS,
+        async () => {
+          const event = await findActiveWheelEvent(this.prisma, this.config, new Date());
+          return event ? { slug: event.slug, endsAt: event.endsAt.toISOString() } : { slug: null };
+        },
+      );
+    const value = read();
+    const cached = this.activeCache;
+    const hit = await value;
+    if (!hit.endsAt || Date.now() < Date.parse(hit.endsAt)) return hit;
+    // Chỉ bỏ đúng bản vừa đọc: nhiều yêu cầu cùng chờ bản cũ thì yêu cầu đầu đọc lại, các yêu cầu sau dùng chung bản mới đó.
+    if (this.activeCache === cached) this.activeCache = undefined;
+    return read();
   }
 
   /** Khách chưa đăng nhập dùng chung một bản lưu 30 giây; khách đã đăng nhập luôn đọc mới vì màn có lượt, quà riêng. */
   async view(slug: string, userId: string | null) {
     if (userId) return this.stateOf(await this.load(slug), userId);
     if (this.guestViews.size > 200) this.guestViews.clear();
-    return cachedRead(
-      () => this.guestViews.get(slug) as Cached<Awaited<ReturnType<EventWheelService['stateOf']>>> | undefined,
-      (c) => (c ? this.guestViews.set(slug, c) : this.guestViews.delete(slug)),
-      GUEST_CACHE_MS,
-      async () => this.stateOf(await this.load(slug), null),
-    );
+    const read = () =>
+      cachedRead(
+        () => this.guestViews.get(slug) as Cached<Awaited<ReturnType<EventWheelService['stateOf']>>> | undefined,
+        (c) => (c ? this.guestViews.set(slug, c) : this.guestViews.delete(slug)),
+        GUEST_CACHE_MS,
+        async () => this.stateOf(await this.load(slug), null),
+      );
+    const value = read();
+    const cached = this.guestViews.get(slug);
+    const hit = await value;
+    if (!hit.event.open || Date.now() < new Date(hit.event.endsAt).getTime()) return hit;
+    if (this.guestViews.get(slug) === cached) this.guestViews.delete(slug);
+    return read();
   }
 
   /** Hạng của khách lúc quay, từ đơn đã giao (tính ở máy chủ, không trả về máy khách). */

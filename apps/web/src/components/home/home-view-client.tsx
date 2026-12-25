@@ -42,6 +42,9 @@ import { useSale1212 } from './use-sale-1212';
 import { FlashSale } from './flash-sale';
 import { homeKeptOrder, homeRenderOrder, refreshHomeQueries } from './home-blocks';
 import { HomeBrandRails, useRailSlugs } from './home-brand-rails';
+import { serverNow } from '@tubutree/app-core/server-clock';
+import { useFlashExpiry } from '@/lib/use-flash-expiry';
+import { useHydrated } from '@/lib/use-hydrated';
 import { HomeWheelLine } from './home-wheel-line';
 import { HomeBlockErrorSuppressed } from './home-block-error';
 import { HomeHeader } from './home-header';
@@ -120,6 +123,10 @@ function HomeViewBody({ initial }: { initial: HomeInitial }) {
   // Banner vòng quay chỉ lên đầu trang khi HTML đầu đã có nó cho mọi khách; về sau mới có thì ở lại ô khuyến mãi, không chen vào trên thứ khách đang xem.
   const [wheelOnTop] = useState(() => initial.campaigns?.some((c) => c.audience === 'ALL' && c.linkType === 'URL_INTERNAL' && c.linkValue === CAMPAIGN_WHEEL_TARGET) ?? false);
   const wheelSlides = wheelOnTop ? banners.slides.filter((x) => x.href === CAMPAIGN_WHEEL_TARGET) : [];
+  // Lượt vẽ đầu giữ như HTML máy chủ; sau hydrate mới so giờ.
+  const hydrated = useHydrated();
+  useFlashExpiry(initial.wheelEndsAt);
+  const wheelPast = hydrated && !!initial.wheelEndsAt && serverNow() >= Date.parse(initial.wheelEndsAt);
   const promoSlides = wheelSlides.length > 0 ? banners.slides.filter((x) => x.href !== CAMPAIGN_WHEEL_TARGET) : banners.slides;
   // Dữ liệu chung của các kệ hàng (Giờ vàng, Mua lại, Bán chạy nhất, combo): cùng khoá query với khối nên không thêm request, chống trùng ở một chỗ.
   const shelves = useHomeShelves(
@@ -346,7 +353,7 @@ function HomeViewBody({ initial }: { initial: HomeInitial }) {
             {flashSale}
           </div>
         )}
-        {wheelSlides.length === 0 && initial.wheelOpen && (
+        {wheelSlides.length === 0 && initial.wheelOpen && !wheelPast && (
           <div data-home-block="wheel" style={BLOCK_GAP}>
             <HomeWheelLine />
           </div>

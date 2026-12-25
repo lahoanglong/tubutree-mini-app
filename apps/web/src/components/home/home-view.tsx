@@ -28,6 +28,8 @@ export interface HomeInitial {
   brandRails?: HomeBrandRailsData;
   /** Có sự kiện vòng quay đang mở lúc dựng trang: dòng dẫn tới `/quay-qua` có ngay trong HTML đầu, không chen vào sau hydrate. */
   wheelOpen?: boolean;
+  /** Giờ kết thúc của sự kiện đó: HTML ISR sống tới 5 phút nên trình duyệt tự ẩn dòng khi quá giờ. API cũ không trả. */
+  wheelEndsAt?: string;
   /** Cấu hình công khai: dải Quà khách mới của khách vãng lai có ngay trong HTML server, cao đúng 64px (không hiện sau hydrate làm Danh mục nhảy). */
   publicConfig?: PublicConfig;
   /** Suất Giờ vàng đang chạy lúc dựng trang: có trong HTML đầu nên khối không chen vào sau hydrate làm cả trang nhảy. */

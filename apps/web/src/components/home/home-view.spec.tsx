@@ -748,6 +748,26 @@ describe('HomeView — đầu trang theo ý chủ: Giá sốc, vòng quay, bán 
     expect(block(closed, 'wheel')).toBeNull();
   });
 
+  it('HTML dựng trước giờ kết thúc, khách mở sau giờ: không còn dòng dẫn tới vòng quay đã đóng', async () => {
+    const c = await mount(<HomeView initial={{ flash: [], campaigns: [], wheelOpen: true, wheelEndsAt: new Date(Date.now() - 1000).toISOString(), brandRails }} />);
+    expect(block(c, 'wheel')).toBeNull();
+  });
+
+  it('trang đang mở lúc vòng quay hết giờ: dòng và banner dẫn tới vòng quay tự ẩn', async () => {
+    const passEnd = (iso: string) => act(async () => void (await new Promise((r) => setTimeout(r, Math.max(0, Date.parse(iso) - Date.now()) + 200))));
+    const lineEnds = new Date(Date.now() + 2500).toISOString();
+    const line = await mount(<HomeView initial={{ flash: [], campaigns: [], wheelOpen: true, wheelEndsAt: lineEnds, brandRails }} />);
+    expect(block(line, 'wheel')).not.toBeNull();
+    await passEnd(lineEnds);
+    expect(block(line, 'wheel')).toBeNull();
+    mounted!.unmount();
+    const bannerEnds = new Date(Date.now() + 2500).toISOString();
+    const banner = await mount(<HomeView initial={{ flash: [], campaigns: [{ ...wheel, endAt: bannerEnds }], brandRails }} />);
+    expect(banner.querySelector('a[href="/quay-qua"]')).not.toBeNull();
+    await passEnd(bannerEnds);
+    expect(banner.querySelector('a[href="/quay-qua"]')).toBeNull();
+  }, 15_000);
+
   it('có dải thương hiệu thì không vẽ kệ Bán chạy nhất chung; không có thì vẽ kệ chung như cũ', async () => {
     const rails = await mount(<HomeView initial={{ flash: [], campaigns: [], brandRails }} />);
     expect(region(rails, 'Fuwa3e')).not.toBeNull();

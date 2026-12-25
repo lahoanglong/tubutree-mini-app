@@ -1269,7 +1269,7 @@ describe('Giáng Sinh 20/12: chịu tải', () => {
 
   it('active(): lưu 30 giây', async () => {
     const w = world({ prizes: [{ type: 'POINTS' }], users: U });
-    const findFirst = jest.fn(async () => ({ slug }));
+    const findFirst = jest.fn(async () => ({ slug, endsAt: new Date(Date.now() + 86_400_000) }));
     w.prisma.seasonalEvent.findFirst = findFirst;
     await Promise.all(Array.from({ length: 20 }, () => w.svc.active()));
     expect(findFirst).toHaveBeenCalledTimes(1);

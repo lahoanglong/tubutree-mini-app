@@ -131,7 +131,8 @@ export const CART_EVENT_GIFT_KEY = ['event-wheel', 'cart-gift'] as const;
 
 const at = (slug: string) => `/event-wheel/events/${encodeURIComponent(slug)}`;
 
-export const fetchActiveWheel = (http: HttpClient) => http.get<{ slug: string | null }>('/event-wheel/active');
+/** `endsAt` chỉ có khi đang có sự kiện mở; API cũ không trả. */
+export const fetchActiveWheel = (http: HttpClient) => http.get<{ slug: string | null; endsAt?: string }>('/event-wheel/active');
 export const fetchWheel = (http: HttpClient, slug: string) => http.get<WheelState>(at(slug));
 export const enterWheel = (http: HttpClient, slug: string) => http.post<WheelState & { welcomeText: string }>(`${at(slug)}/enter`);
 export const spinWheel = (http: HttpClient, slug: string, key: string, from: WheelAttribution = {}) =>

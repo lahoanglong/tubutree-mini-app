@@ -1,8 +1,27 @@
 import { describe, expect, it } from 'vitest';
 import type { WheelMission } from '../api/event-wheel';
-import { giftShipLine, isNeedZaloError, missionNow, wheelAttributionFrom, wheelCopy, wheelEnded, wheelLabelPlacement, wheelStopAngle } from './event-wheel';
+import { giftShipLine, isNeedZaloError, missionNow, wheelAttributionFrom, wheelCopy, wheelEnded, wheelLabelPlacement, wheelOver, wheelRecheckDelay, wheelStopAngle } from './event-wheel';
 
 const mission = (over: Partial<WheelMission>): WheelMission => ({ code: 'FOLLOW_SHOPEE_TUBUTREE', title: 'x', url: null, sub: '+1 lượt', kind: 'claim', label: 'Nhận +1 lượt', waitMs: 5000, ...over });
+
+describe('sự kiện hết giờ', () => {
+  const ev = { open: true, startsAt: '2026-12-20T00:00:00+07:00', endsAt: '2026-12-31T23:59:00+07:00' };
+  const end = Date.parse(ev.endsAt);
+
+  it('máy chủ còn mở thì chưa đóng dù điện thoại chạy nhanh; máy chủ đã đóng thì đóng dù điện thoại chạy chậm; chưa tới giờ mở thì không phải đã đóng', () => {
+    expect(wheelOver(ev, end + 300_000)).toBe(false);
+    expect(wheelOver({ ...ev, open: false }, end)).toBe(true);
+    expect(wheelOver({ ...ev, open: false }, end - 300_000)).toBe(true);
+    expect(wheelOver({ ...ev, open: false }, Date.parse(ev.startsAt) - 1)).toBe(false);
+  });
+
+  it('hẹn hỏi lại: ngay sau giờ kết thúc, quá giờ mà còn mở thì mỗi phút, đã đóng thì thôi, còn xa thì không vượt giới hạn setTimeout', () => {
+    expect(wheelRecheckDelay(ev, end - 1000)).toBe(1050);
+    expect(wheelRecheckDelay(ev, end)).toBe(60_000);
+    expect(wheelRecheckDelay({ ...ev, open: false }, end)).toBeNull();
+    expect(wheelRecheckDelay(ev, end - 90 * 86_400_000)).toBe(2_147_483_647);
+  });
+});
 
 describe('vòng quay sự kiện', () => {
   it.each([2, 3, 5, 7, 8])('%i múi: kim luôn dừng giữa múi trúng, quay tới ít nhất 5 vòng', (n) => {

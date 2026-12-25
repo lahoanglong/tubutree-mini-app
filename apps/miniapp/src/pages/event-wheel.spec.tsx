@@ -499,6 +499,79 @@ describe('Trang quay quà (Mini App): hiệu ứng, mở quà, chia sẻ Zalo', 
   });
 });
 
+describe('Vòng quay hết giờ khi trang đang mở (Mini App)', () => {
+  const END = '2026-12-31T16:59:00.000Z';
+  const at = (open: boolean) => {
+    const s = state();
+    return { ...s, event: { ...s.event, endsAt: END, open }, welcomeText: '' };
+  };
+
+  it('còn lượt mà sự kiện vừa đóng: trang tự hỏi lại máy chủ, tắt nút quay và nói đã kết thúc', async () => {
+    vi.useFakeTimers({ now: new Date('2026-12-31T16:58:00Z') });
+    const now = () => at(Date.now() < Date.parse(END));
+    m.post.mockImplementation(async () => now());
+    m.get.mockImplementation(async () => now());
+    render(<EventWheelPage path="/su-kien/christmas-2026" />);
+    await act(async () => void (await vi.advanceTimersByTimeAsync(10)));
+    expect(screen.getByRole('button', { name: 'QUAY NGAY. Còn 3 lượt' })).toBeEnabled();
+    await act(async () => void (await vi.advanceTimersByTimeAsync(61_000)));
+    expect(screen.queryByRole('button', { name: 'QUAY NGAY. Còn 3 lượt' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Xem sản phẩm' })).toBeEnabled();
+  });
+
+  it('token hết hạn đúng lúc hỏi lại (máy chủ trả me: null), khách còn thiếu số: vẫn nói đã kết thúc, không kẹt ở màn chờ, không mời thêm số', async () => {
+    vi.useFakeTimers({ now: new Date('2026-12-31T16:58:00Z') });
+    const now = () => at(Date.now() < Date.parse(END));
+    m.post.mockImplementation(async () => ({ ...now(), me: { ...now().me, needsPhone: true } }));
+    m.get.mockImplementation(async () => ({ ...now(), me: null }));
+    render(<EventWheelPage path="/su-kien/christmas-2026" />);
+    await act(async () => void (await vi.advanceTimersByTimeAsync(10)));
+    expect(document.body.textContent).toContain('bạn cần thêm số điện thoại');
+    await act(async () => void (await vi.advanceTimersByTimeAsync(61_000)));
+    expect(screen.queryByText('Đang mở vòng quay…')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Xem sản phẩm' })).toBeEnabled();
+    expect(document.body.textContent).not.toContain('bạn cần thêm số điện thoại');
+  });
+
+  it('đủ lượt mà chưa mở rương: đã kết thúc thì thôi mời mở, vì máy chủ từ chối', async () => {
+    vi.useFakeTimers({ now: new Date('2026-12-31T16:58:00Z') });
+    const now = () => ({ ...at(Date.now() < Date.parse(END)), me: state({ spins: 3 }).me });
+    m.post.mockImplementation(async () => now());
+    m.get.mockImplementation(async () => now());
+    render(<EventWheelPage path="/su-kien/christmas-2026" />);
+    await act(async () => void (await vi.advanceTimersByTimeAsync(10)));
+    expect(document.body.textContent).toContain('Bạn đã quay đủ 3 lượt!');
+    await act(async () => void (await vi.advanceTimersByTimeAsync(61_000)));
+    expect(document.body.textContent).not.toContain('Bạn đã quay đủ 3 lượt!');
+  });
+
+  it('sự kiện bị tắt hẳn (404) lúc hỏi lại: về màn đã đóng, không gọi lặp', async () => {
+    vi.useFakeTimers({ now: new Date('2026-12-31T16:58:00Z') });
+    m.post.mockImplementation(async () => at(true));
+    render(<EventWheelPage path="/su-kien/christmas-2026" />);
+    await act(async () => void (await vi.advanceTimersByTimeAsync(10)));
+    const gone = Object.assign(new Error('Sự kiện chưa mở'), { response: { status: 404 }, status: 404 });
+    m.get.mockImplementation(async (url: string) => {
+      if (url === '/event-wheel/gifts') return { gifts: [] };
+      throw gone;
+    });
+    m.post.mockRejectedValue(gone);
+    await act(async () => void (await vi.advanceTimersByTimeAsync(61_000)));
+    expect(screen.queryByRole('button', { name: /^QUAY NGAY/ })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Xem sản phẩm' })).toBeEnabled();
+    m.get.mockClear();
+    await act(async () => void (await vi.advanceTimersByTimeAsync(180_000)));
+    expect(m.get).not.toHaveBeenCalled();
+  });
+
+  it('không còn sự kiện nào: ngoài Thử lại còn có đường sang sản phẩm', async () => {
+    m.get.mockImplementation(async (url: string) => (url === '/event-wheel/active' ? { slug: null } : { gifts: [] }));
+    render(<EventWheelPage path="/quay-qua" />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Xem sản phẩm' }));
+    expect(m.navigate).toHaveBeenCalledWith('/browse');
+  });
+});
+
 describe('Vòng quay đóng mà khách còn quà (Mini App)', () => {
   const NONE = 'Hiện chưa có sự kiện quay quà nào.';
   const GIFTS = '/event-wheel/gifts';

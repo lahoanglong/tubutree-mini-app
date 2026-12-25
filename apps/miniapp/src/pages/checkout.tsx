@@ -55,6 +55,7 @@ import { couponAutoCopy, couponHintText } from '@tubutree/app-core/coupon-use';
 import { couponAutoLabel } from '@tubutree/app-core/coupon-auto';
 import { couponNoticeText } from '@tubutree/app-core/coupon-min-order';
 import { CouponRemovedNotice } from '../components/checkout/coupon-removed-notice';
+import { useOnFlashEnd } from '../hooks/use-flash-expiry';
 import { useRemovedCoupon } from '../hooks/use-removed-coupon';
 import { pointsOfferText } from '@tubutree/app-core/points-offer';
 import { ReferralCodeBox, effectiveReferralCode } from '../components/checkout/referral-code-box';
@@ -178,6 +179,8 @@ export default function CheckoutPage() {
   const seenPrices = useRef<PriceLineInput[]>([]);
   // Mốc thời gian lúc khách nhận giá mới: báo "Tổng mới" khi báo giá tải lại xong sau mốc này.
   const [priceAcceptedAt, setPriceAcceptedAt] = useState<number | null>(null);
+  // Tổng khách đang thấy lúc giờ vàng của món trong đơn vừa hết, để so với báo giá tải lại ngay sau đó.
+  const [beforeFlashEnd, setBeforeFlashEnd] = useState<{ total: number; updatedAt: number } | null>(null);
   const [totalChanged, setTotalChanged] = useState<string | null>(null);
   // Lỗi đặt đơn chỉ sửa được ở giỏ (hết tồn, vượt suất giờ vàng): giữ trên màn kèm đường về giỏ, không để toast trôi mất.
   const [cartIssue, setCartIssue] = useState<string | null>(null);
@@ -730,6 +733,23 @@ export default function CheckoutPage() {
   });
   // Đang xin SĐT hoặc đang gửi đơn (kể cả đơn gửi lại bằng "Kiểm tra lại", không qua `submitting`): không đổi mã giữa chừng.
   const orderBusy = order.isPending || submitting;
+
+  // Giờ vàng của món trong đơn hết khi khách còn ở màn này: lấy giá mới rồi báo tổng mới. Đang gửi đơn hoặc chưa rõ đơn trước đã tạo thì để yên: bấm lại phải
+  // gửi đúng body, đúng khoá cũ, và máy chủ vẫn chặn bằng tổng khách đã thấy.
+  const flashEnds = checkoutItems.filter((it) => it.isFlash).map((it) => ({ endAt: it.flashEndAt ?? undefined }));
+  useOnFlashEnd(flashEnds, () => {
+    if (orderBusy || unknownAttempt.current) return;
+    setBeforeFlashEnd(quote.data ? { total: quote.data.total, updatedAt: quote.dataUpdatedAt } : null);
+    void queryClient.invalidateQueries({ queryKey: ['cart'] });
+    void queryClient.invalidateQueries({ queryKey: ['quote'] });
+  });
+  // Báo giá mới về mà tổng y nguyên (khung giờ kế cùng giá, máy chủ chưa tới giờ hết) thì không nói "đã cập nhật giá".
+  useEffect(() => {
+    if (quote.isError) return setBeforeFlashEnd(null);
+    if (!beforeFlashEnd || !quote.isSuccess || quote.isFetching || quote.isPlaceholderData || quote.dataUpdatedAt === beforeFlashEnd.updatedAt) return;
+    setBeforeFlashEnd(null);
+    if (quote.data.total !== beforeFlashEnd.total) notify({ text: fillCopy('checkout.priceUpdated', { price: formatVnd(quote.data.total) }), type: 'success' });
+  }, [beforeFlashEnd, quote.isError, quote.isSuccess, quote.isFetching, quote.isPlaceholderData, quote.data, quote.dataUpdatedAt, notify]);
 
   // Sửa nhanh dòng hết hàng/vượt tồn ngay tại màn: khách không rời trang nên các ô đã nhập còn nguyên. Đổi dòng là đổi lựa chọn
   // của khách, nên một lần đặt đang đóng băng (chưa rõ kết quả) không được phát lại nữa.
