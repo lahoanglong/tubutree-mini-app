@@ -7,7 +7,8 @@ import { getRepurchaseCalls, revealRepurchasePhone } from '@/lib/admin-client';
 import { formatDate, formatDateTime } from '@/lib/format-date';
 
 function Phone({ row }: { row: RepurchaseCallRow }) {
-  const reveal = useMutation({ mutationFn: () => revealRepurchasePhone(row.orderId) });
+  // Xem số không đổi dữ liệu quản trị nào: bỏ lần làm mới chung, vì nó tải lại cả quyền của nhân viên và lỗi mạng lúc đó sẽ che mất số vừa mở.
+  const reveal = useMutation({ mutationFn: () => revealRepurchasePhone(row.orderId), meta: { skipAdminInvalidate: true } });
   if (reveal.data)
     return (
       <a href={`tel:${reveal.data.phone}`} className={`${BTN_PRIMARY} inline-flex items-center tabular-nums`}>
@@ -77,7 +78,19 @@ export function RepurchaseCallList() {
   if (rows.length === 0) return <Notice>Chưa có khách nào tới lúc mua lại.</Notice>;
   return (
     <div className="space-y-3">
-      <p className="text-sm text-stone-700">{total > rows.length ? `Đang hiện ${rows.length} trong ${total} khách` : `${total} khách`}</p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-sm text-stone-700">{total > rows.length ? `Đang hiện ${rows.length} trong ${total} khách` : `${total} khách`}</p>
+        <button
+          type="button"
+          onClick={() => {
+            if (!q.isFetching) void q.refetch();
+          }}
+          aria-disabled={q.isFetching || undefined}
+          className={`${BTN_SECONDARY} aria-disabled:opacity-60`}
+        >
+          Tải lại
+        </button>
+      </div>
       <ul className="grid gap-3 md:grid-cols-2">
         {rows.map((r) => (
           <Row key={r.orderId} row={r} />

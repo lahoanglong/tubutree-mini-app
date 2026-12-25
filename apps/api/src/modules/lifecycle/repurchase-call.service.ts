@@ -112,7 +112,8 @@ export class RepurchaseCallService {
     if (lines.length === LINE_LIMIT) this.logger.warn('Danh sách gọi mua lại chạm trần dòng đọc, đơn giao gần đây có thể chưa hiện.');
     const byOrder = new Map<string, CallEntry>();
     for (const r of lines) {
-      const phone = normalizeZaloPhone(r.guestPhone) ?? normalizeZaloPhone(r.userPhone) ?? normalizeZaloPhone(r.shipPhone);
+      const ownPhone = normalizeZaloPhone(r.guestPhone) ?? normalizeZaloPhone(r.userPhone);
+      const phone = ownPhone ?? normalizeZaloPhone(r.shipPhone);
       const runsOutAt = callRunsOutAt(r, cfg, foodId, now);
       if (!phone || !runsOutAt) continue;
       const item = { name: r.productName, variationName: r.variationName, quantity: r.quantity };
@@ -123,7 +124,8 @@ export class RepurchaseCallService {
         continue;
       }
       const guest = !isSignedInUser({ phone: r.userPhone, zaloId: r.zaloId });
-      const name = (guest ? r.shipName : r.fullName || r.shipName)?.trim();
+      // Tài khoản chưa có số thì số gọi là của người nhận, nên tên cũng phải là người nhận.
+      const name = (guest || !ownPhone ? r.shipName : r.fullName || r.shipName)?.trim();
       byOrder.set(r.orderId, {
         orderId: r.orderId,
         code: r.code,
@@ -191,7 +193,7 @@ export class RepurchaseCallService {
        LIMIT ${LINE_LIMIT}`;
   }
 
-  /** Mọi đơn còn hiệu lực đặt sau đơn cũ nhất trong danh sách. SĐT so ở mã vì địa chỉ giao lưu nhiều cách viết. */
+  /** Mọi đơn còn hiệu lực, có hàng khác ngoài hoa và quà, đặt sau đơn cũ nhất trong danh sách. SĐT so ở mã vì địa chỉ giao lưu nhiều cách viết. */
   private async newerOrders(candidates: readonly CallCandidate[]): Promise<CallOrderRef[]> {
     const since = new Date(Math.min(...candidates.map((c) => c.createdAt.getTime())));
     const users = new Set(candidates.map((c) => c.userId));
@@ -204,7 +206,14 @@ export class RepurchaseCallService {
        WHERE o."createdAt" > ${since}
          AND o.type::text = 'RETAIL'
          AND o.status::text IN ('PENDING_PAYMENT', 'CONFIRMED', 'PACKED', 'SHIPPING', 'DELIVERED')
-         AND ${NOT_PILOT_CLEANED_SQL}`;
+         AND o."paymentStatus"::text <> 'REFUNDED'
+         AND ${NOT_PILOT_CLEANED_SQL}
+         AND EXISTS (
+           SELECT 1 FROM order_items oi
+             JOIN variations v ON v.id = oi."variationId"
+             JOIN products p ON p.id = v."productId"
+             LEFT JOIN storefronts s ON s.id = p."storefrontId"
+            WHERE oi."orderId" = o.id AND oi."isGift" = false AND s.slug IS DISTINCT FROM ${FLOWER_STOREFRONT_SLUG})`;
     return rows
       .map(
         (r): CallOrderRef => ({
@@ -227,17 +236,17 @@ export class RepurchaseCallService {
     const phones = [...new Set(candidates.map((c) => c.phone))];
     const off = Prisma.sql`(u."notifyPromo" = false OR u."notifyOrderZaloSource" = 'mss_opt_out' OR u."isBlocked" = true
       OR EXISTS (SELECT 1 FROM account_deletion_requests d WHERE d."userId" = u.id AND d.status::text = 'PENDING'))`;
-    const rows = await this.prisma.$queryRaw<{ userId: string; phone: string | null }[]>`
-      SELECT u.id AS "userId", u.phone FROM users u
+    const rows = await this.prisma.$queryRaw<{ userId: string; phone: string | null; guestPhone: string | null }[]>`
+      SELECT u.id AS "userId", u.phone, NULL::text AS "guestPhone" FROM users u
        WHERE (u.id = ANY(${users}) OR u.phone = ANY(${phones})) AND ${off}
       UNION
-      SELECT o."userId", o."guestPhone" FROM orders o JOIN users u ON u.id = o."userId"
-       WHERE (o."userId" = ANY(${users}) OR o."guestPhone" = ANY(${phones}))
+      SELECT o."userId", u.phone, o."guestPhone" FROM orders o JOIN users u ON u.id = o."userId"
+       WHERE (o."userId" = ANY(${users}) OR o."guestPhone" = ANY(${phones}) OR u.phone = ANY(${phones}))
          AND (${off} OR EXISTS (
            SELECT 1 FROM mss_order_event_outbox e
             WHERE e."orderId" = o.id AND e."recipientRole" = 'buyer' AND e.status = 'RESULT_SKIPPED' AND e."resultReason" = 'opted_out'
               AND NOT (u."notifyOrderZalo" = true AND u."notifyOrderZaloAt" > COALESCE(e."resultAt", e."createdAt"))))`;
-    return new Set(rows.flatMap((r) => [r.userId, normalizeZaloPhone(r.phone)]).filter((k): k is string => k !== null));
+    return new Set(rows.flatMap((r) => [r.userId, normalizeZaloPhone(r.phone), normalizeZaloPhone(r.guestPhone)]).filter((k): k is string => k !== null));
   }
 
   private async lastViews(orderIds: string[]): Promise<Map<string, { at: string; by: string }>> {

@@ -45,6 +45,7 @@ for (const vp of [
     await page.addInitScript(() => window.localStorage.setItem('tubu_web_session', '1'));
     await page.goto('/admin/goi-mua-lai');
     await expect(page.getByRole('heading', { name: 'Khách tới lúc mua lại' })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText('Màn này không gửi tin cho khách.')).toBeVisible();
     await expect(page.getByText('*******678').first()).toBeVisible();
     expect(reveals).toEqual([]);
     const reveal = page.getByRole('button', { name: /Xem số/ }).first();

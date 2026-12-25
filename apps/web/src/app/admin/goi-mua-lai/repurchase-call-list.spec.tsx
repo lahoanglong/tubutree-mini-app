@@ -63,6 +63,18 @@ describe('RepurchaseCallList', () => {
     expect(container.querySelector('a[href^="tel:"]')).toBeNull();
   });
 
+  it('bấm Tải lại thì xin lại danh sách, số đã mở vẫn còn', async () => {
+    const { container, calls } = await mount(list([ROW]));
+    click(byText(container, 'button', 'Xem số'));
+    await flush(12);
+    const before = calls.length;
+    click(byText(container, 'button', 'Tải lại'));
+    await flush(12);
+    expect(calls).toHaveLength(before + 1);
+    expect(posts(calls)).toHaveLength(1);
+    expect(container.querySelector('a[href="tel:0912345678"]')).not.toBeNull();
+  });
+
   it('trống, lỗi tải, và nhiều hơn phần đang hiện', async () => {
     expect((await mount(list([]))).container.textContent).toContain('Chưa có khách nào tới lúc mua lại');
     expect(byText((await mount({ status: 500, body: { message: 'x' } })).container, 'button', 'Thử lại')).not.toBeNull();

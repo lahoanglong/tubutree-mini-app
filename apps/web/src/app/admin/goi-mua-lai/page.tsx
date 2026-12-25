@@ -42,7 +42,7 @@ export default function RepurchaseCallPage() {
           ← Trang quản trị
         </BackLink>
       </div>
-      <p className="mt-2 text-sm text-stone-600">Hệ thống không tự nhắn khách. Mỗi lần xem số đều ghi lại người xem.</p>
+      <p className="mt-2 text-sm text-stone-600">Màn này không gửi tin cho khách. Mỗi lần xem số đều ghi lại người xem.</p>
       <div className="mt-4">
         <RepurchaseCallList />
       </div>

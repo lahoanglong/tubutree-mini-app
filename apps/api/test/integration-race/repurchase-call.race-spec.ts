@@ -1,3 +1,4 @@
+import { FLOWER_STOREFRONT_SLUG } from '@tubutree/shared-types';
 import type { SystemConfigService } from '../../src/modules/system-config/system-config.service';
 import type { NotificationsService } from '../../src/modules/notifications/notifications.service';
 import { ReorderCycleReminderService } from '../../src/modules/lifecycle/reorder-cycle-reminder.service';
@@ -140,6 +141,39 @@ describe('Danh sách gọi mua lại (real Postgres)', () => {
     for (const o of [promo, zalo, linked, blocked, leaving, event]) expect(ids).not.toContain(o.order.id);
     expect(ids).toContain(backInOrder.id);
     await prisma.accountDeletionRequest.deleteMany({ where: { userId: leaving.user.id } });
+  });
+
+  it('đặt hoa hay đơn đã hoàn tiền sau đó không tính là mua lại; riêng đơn hoa thì không vào danh sách', async () => {
+    const shop = await prisma.storefront.upsert({ where: { slug: FLOWER_STOREFRONT_SLUG }, create: { type: 'BRAND', slug: FLOWER_STOREFRONT_SLUG, title: 'Hoa IT' }, update: {} });
+    const p = await prisma.product.create({ data: { brand: 'IT', slug: `it-call-${tag}-hoa`, name: `Hoa IT ${tag}`, description: 'IT', basePrice: 50_000, approvalStatus: 'APPROVED', storefrontId: shop.id } });
+    productIds.push(p.id);
+    const flower = (await prisma.variation.create({ data: { productId: p.id, sku: `IT-CALL-${tag}-hoa`, name: 'Bó', attributes: {}, retailPrice: 50_000, stock: 10 } })).id;
+
+    const onlyFlower = await guest();
+    const flowerOrder = await order(onlyFlower.id, 28, { guestPhone: uniquePhone() }, flower);
+    const thenFlower = await guestOrder(28);
+    await order(thenFlower.user.id, 5, { guestPhone: thenFlower.phone }, flower);
+    const thenRefunded = await guestOrder(28);
+    await order(thenRefunded.user.id, 5, { guestPhone: thenRefunded.phone, paymentStatus: 'REFUNDED' });
+    const ids = (await service().list(now)).rows.map((r) => r.orderId);
+    expect(ids).toEqual(expect.arrayContaining([thenFlower.order.id, thenRefunded.order.id]));
+    expect(ids).not.toContain(flowerOrder.id);
+  });
+
+  it('dấu từ chối trên đơn của tài khoản Zalo khác cùng số cũng chặn đơn vãng lai', async () => {
+    const m = await member();
+    const old = await order(m.id, 60);
+    await prisma.mssOrderEventOutbox.create({
+      data: { eventId: `IT${randCode(20)}`, orderId: old.id, orderCode: old.code, eventType: 'order.delivered', sequence: 1, occurredAt: now, body: '{}', bodySha256: 'x', status: 'RESULT_SKIPPED', resultReason: 'opted_out', expiresAt: now },
+    });
+    const g = await guestOrder(28, m.phone!);
+    expect(await row(g.order.id)).toBeUndefined();
+  });
+
+  it('tài khoản chưa có số: gọi số người nhận thì hiện tên người nhận', async () => {
+    const m = await member({ phone: null, fullName: 'Anh Minh' });
+    const o = await order(m.id, 28, { shippingAddress: ship(uniquePhone()) });
+    expect(await row(o.id)).toMatchObject({ customerName: 'Chị Lan', guest: false });
   });
 
   it('đơn CTV lên hộ, đơn đã hoàn tiền và món đang đặt định kỳ không hiện', async () => {
