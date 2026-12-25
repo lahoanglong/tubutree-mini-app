@@ -204,6 +204,7 @@ describe('Webhook Pancake của đơn cũ không gửi tin khách (real Postgres
       await deliver(o, { status: 4 });
     } finally {
       await prisma.user.updateMany({ where: { id: { in: others } }, data: { isBlocked: false } });
+      await prisma.user.update({ where: { id: o.userId }, data: { role: 'CUSTOMER' } });
     }
     const got = await noticesOf(o.userId);
     expect(got).toContain('OPS_PANCAKE_ALERT');
