@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { act } from 'react';
-import { QueryClient, useQuery } from '@tanstack/react-query';
+import { act, Profiler } from 'react';
+import { QueryClient, QueryObserver, useQuery } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, type Rendered } from '@/test-utils/dom';
 
@@ -159,6 +159,26 @@ describe('NavProgress', () => {
     done('xong');
     await wait(10);
     expect(note()).toBe('');
+  });
+
+  it('dữ liệu đi về dưới 5 giây: khung trang không vẽ lại lần nào, kẻo cắt ngang lượt vẽ trang đang dở', async () => {
+    r!.unmount();
+    let commits = 0;
+    const client = new QueryClient();
+    r = render(
+      <Profiler id="nav" onRender={() => (commits += 1)}>
+        <NavProgress />
+      </Profiler>,
+      client,
+    );
+    const mounted = commits;
+    const stops = [1_000, 2_000, 3_000].map((ms) =>
+      new QueryObserver(client, { queryKey: ['khối', ms], queryFn: () => new Promise((done) => setTimeout(() => done(ms), ms)) }).subscribe(() => {}),
+    );
+    await wait(4_000);
+    expect(client.isFetching()).toBe(0);
+    expect(commits).toBe(mounted);
+    stops.forEach((stop) => stop());
   });
 
   it('vùng báo có ở mọi trang nên không nhận role status của câu trạng thái riêng từng màn; trình đọc màn hình vẫn được báo', () => {
