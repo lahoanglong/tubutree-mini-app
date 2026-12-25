@@ -22,6 +22,8 @@ export interface GuestRecipient {
 
 export interface GuestCheckoutDraft extends GuestRecipient {
   note: string;
+  /** Khách đã chọn ô "Nhớ thông tin trên máy này" nhưng chưa đặt; chỉ ghi khi đang chọn. */
+  remember?: boolean;
 }
 
 /** Trần độ dài khi đọc lại: bằng `maxLength` của từng ô (bản lưu bị sửa tay không làm ô vượt trần). */
@@ -64,7 +66,7 @@ export function readGuestDraft(): GuestCheckoutDraft {
     const parsed: unknown = raw ? JSON.parse(raw) : null;
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return EMPTY_GUEST_DRAFT;
     const d = parsed as Record<string, unknown>;
-    return { ...recipientOf(d), note: text(d.note, MAX.note) };
+    return { ...recipientOf(d), note: text(d.note, MAX.note), ...(d.remember === true ? { remember: true } : {}) };
   } catch {
     return EMPTY_GUEST_DRAFT;
   }
@@ -79,7 +81,7 @@ export function saveGuestDraft(d: GuestCheckoutDraft): void {
   if (!s) return;
   try {
     if (isEmpty(d)) s.removeItem(DRAFT_KEY);
-    else s.setItem(DRAFT_KEY, JSON.stringify({ name: d.name, phone: d.phone, geo: d.geo, street: d.street, note: d.note }));
+    else s.setItem(DRAFT_KEY, JSON.stringify({ name: d.name, phone: d.phone, geo: d.geo, street: d.street, note: d.note, ...(d.remember ? { remember: true } : {}) }));
   } catch {
     /* bỏ qua */
   }

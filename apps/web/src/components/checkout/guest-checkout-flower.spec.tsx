@@ -39,6 +39,7 @@ vi.mock('@/lib/guest-cart/view', () => ({
   }),
 }));
 vi.mock('@/lib/guest-cart/store', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/guest-cart/store')>()), clearGuestCart: () => undefined }));
+vi.mock('@/lib/guest-checkout/min-fill', () => ({ waitMinFill: async () => undefined }));
 vi.mock('@/lib/guest-checkout/api', () => ({
   guestQuote: (...a: unknown[]) => m.quote(...a),
   guestPlaceOrder: (...a: unknown[]) => m.place(...a),

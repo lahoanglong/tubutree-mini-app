@@ -237,7 +237,8 @@ describe('AuthProvider — khôi phục phiên (BUYERWEB-2)', () => {
     localStorage.setItem('tubu_invoice:u1', '{"taxCode":"0312345678"}');
     localStorage.setItem('tubu_ctv_recent_customers:u1', '[{"recipient":"An"}]');
     localStorage.setItem('tubu.guestCheckout.recipient', JSON.stringify({ name: 'Lan', phone: '0912345678', geo: { province: 'Hà Nội', provinceCode: '84_VN01', ward: 'Cầu Giấy', wardCode: '84_VN01_001' }, street: '12 Ngõ 5', savedAt: Date.now() }));
-    sessionStorage.setItem('tubu.guestCheckout.draft', JSON.stringify({ name: 'Lan', phone: '0912345678' }));
+    sessionStorage.setItem('tubu.flower.draft', JSON.stringify({ recipientName: 'Lan', recipientPhone: '0912345678' }));
+    sessionStorage.setItem('tubu.guestCheckout.draft',JSON.stringify({ name: 'Lan', phone: '0912345678' }));
     localStorage.setItem('tubu_other', 'giữ');
     saveDraft({ ...EMPTY_DRAFT, lines: { 'item-carton': 3 } });
     markResume();
@@ -276,6 +277,7 @@ describe('AuthProvider — khôi phục phiên (BUYERWEB-2)', () => {
     expect(localStorage.getItem('tubu_ctv_recent_customers:u1')).toBeNull();
     expect(localStorage.getItem('tubu.guestCheckout.recipient')).toBeNull();
     expect(sessionStorage.getItem('tubu.guestCheckout.draft')).toBeNull();
+    expect(sessionStorage.getItem('tubu.flower.draft')).toBeNull();
     expect(localStorage.getItem('tubu_other')).toBe('giữ');
     expect(loadDraft()).toBeNull();
     expect(peekResume()).toBe(false);

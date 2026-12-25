@@ -16,5 +16,14 @@ export function readFlowerDraft(): FlowerOrderInput {
   }
 }
 
+/** Nháp mang tên, SĐT người nhận hoa: đăng xuất thì xoá khỏi máy. */
+export function clearFlowerDraft(): void {
+  try {
+    window.sessionStorage.removeItem(FLOWER_DRAFT_KEY);
+  } catch {
+    /* trình duyệt chặn: không có gì để xoá */
+  }
+}
+
 /** Trợ lý viết thiệp gửi lời chúc qua sự kiện này; ô lời chúc của form đặt hoa lắng nghe và điền vào. */
 export const FLOWER_CARD_EVENT = 'tubu:flower-card';

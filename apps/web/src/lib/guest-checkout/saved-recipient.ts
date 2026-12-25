@@ -50,6 +50,15 @@ export function rememberRecipient(r: GuestRecipient, now: number = Date.now()): 
   }
 }
 
+/** Báo khi TAB KHÁC xoá bản đã nhớ (trình duyệt không bắn `storage` cho chính tab vừa xoá); `key` null là xoá sạch localStorage. */
+export function onRecipientForgotten(cb: () => void): () => void {
+  const listen = (e: StorageEvent) => {
+    if (e.key === null || (e.key === KEY && e.newValue === null)) cb();
+  };
+  window.addEventListener('storage', listen);
+  return () => window.removeEventListener('storage', listen);
+}
+
 export function forgetRecipient(): void {
   try {
     storage()?.removeItem(KEY);

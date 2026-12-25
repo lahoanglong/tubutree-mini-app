@@ -17,6 +17,7 @@ import {
 import { HOME_HINT_COOKIE, SESSION_COOKIE } from './home-restore-hint';
 import { clearSavedInvoices } from './saved-invoice';
 import { clearRecentCustomers } from '@/components/affiliate/recent-customers';
+import { clearFlowerDraft } from '@/components/flower/flower-draft';
 import { clearWizardStorage } from './recycle-wizard';
 import { clearCtvTouched } from './storefront-context';
 import { readFirstTouchCookie } from './entry-source';
@@ -360,6 +361,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     clearRecentCustomers();
     forgetRecipient();
     clearGuestDraft();
+    clearFlowerDraft();
     clearWizardStorage();
     clearCtvTouched();
     forgetRecentSearchesOfSignedOutUser();

@@ -45,7 +45,8 @@ import { getStorefrontContext, guestReferralFields } from '@/lib/storefront-cont
 import { guestEarlyQuote, guestPlaceOrder, guestQuote, type GuestAddressInput, type GuestAreaInput, type GuestCartQuote, type GuestLineInput, type GuestPlaceBody } from '@/lib/guest-checkout/api';
 import { guestCopy } from '@/lib/guest-checkout/copy';
 import { clearGuestDraft, isRecipientEmpty, readGuestDraft, saveGuestDraft } from '@/lib/guest-checkout/draft';
-import { forgetRecipient, readSavedRecipient, rememberRecipient } from '@/lib/guest-checkout/saved-recipient';
+import { waitMinFill } from '@/lib/guest-checkout/min-fill';
+import { forgetRecipient, onRecipientForgotten, readSavedRecipient, rememberRecipient } from '@/lib/guest-checkout/saved-recipient';
 import { guestBankHref, guestTrackHref, newTrackingKey, rememberGuestOrder, savedGuestOrderKey } from '@/lib/guest-checkout/keys';
 import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
 import { isFlowerProductSlug, validateFlowerOrder, type FlowerOrderInput } from '@tubutree/app-core/flower-zone';
@@ -124,8 +125,8 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
     const d = readGuestDraft();
     return saved && isRecipientEmpty(d) ? { ...d, ...saved } : d;
   });
-  // Máy đang nhớ tức là khách đã chọn ở lần trước; chưa từng chọn thì luôn để trống.
-  const [remember, setRemember] = useState(saved !== null);
+  // Máy đang nhớ, hoặc khách vừa chọn trong tab này rồi sang giỏ và quay lại; chưa từng chọn thì luôn để trống.
+  const [remember, setRemember] = useState(saved !== null || draft.remember === true);
   const [forgot, setForgot] = useState(false);
   const rememberRef = useRef<HTMLInputElement>(null);
   const [name, setName] = useState(draft.name);
@@ -162,8 +163,24 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
 
   const placed = useRef(false);
   useEffect(() => {
-    if (!placed.current) saveGuestDraft({ name, phone, geo, street, note });
-  }, [name, phone, geo, street, note]);
+    // Máy đã nhớ thì bản nhớ tự nói lên lựa chọn; nháp giữ thêm sẽ chọn lại ô sau khi tab khác đã xoá.
+    if (!placed.current) saveGuestDraft({ name, phone, geo, street, note, remember: remember && saved === null });
+  }, [name, phone, geo, street, note, remember, saved]);
+  // Đọc lúc đơn xong chứ không chụp lúc bấm: tab khác có thể xoá trong khi đơn đang gửi.
+  const rememberNow = useRef(remember);
+  useEffect(() => {
+    rememberNow.current = remember;
+  }, [remember]);
+
+  // Bấm xoá hay đăng xuất ở tab khác: tab này không được ghi lại bản vừa xoá.
+  useEffect(
+    () =>
+      onRecipientForgotten(() => {
+        setRemember(false);
+        setSaved(null);
+      }),
+    [],
+  );
 
   const onRemember = (on: boolean) => {
     setRemember(on);
@@ -290,7 +307,8 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
   }, [payment, blocked.COD, blocked.BANK_TRANSFER]);
 
   const place = useMutation({
-    mutationFn: async (vars: { body: Omit<GuestPlaceBody, 'trackingKey' | 'fillMs' | 'website'>; choice: string; idem: string; trackingKey: string; remember: boolean }) => {
+    mutationFn: async (vars: { body: Omit<GuestPlaceBody, 'trackingKey' | 'fillMs' | 'website'>; choice: string; idem: string; trackingKey: string }) => {
+      await waitMinFill(openedAt.current);
       const res = await guestPlaceOrder(
         { ...vars.body, trackingKey: vars.trackingKey, website: trapRef.current?.value ?? '', fillMs: Date.now() - openedAt.current },
         vars.idem,
@@ -298,7 +316,7 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
       return { res, trackingKey: vars.trackingKey };
     },
     onSuccess: ({ res, trackingKey }, vars) => {
-      if (vars.remember) {
+      if (rememberNow.current) {
         const a = vars.body.address;
         rememberRecipient({
           name: a.recipient,
@@ -378,7 +396,7 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
       trackingKey = newTrackingKey();
       trackingKeys.current.set(idem, trackingKey);
     }
-    place.mutate({ body, choice, idem, trackingKey, remember });
+    place.mutate({ body, choice, idem, trackingKey });
   };
 
   const items: CheckoutLineView[] = quote

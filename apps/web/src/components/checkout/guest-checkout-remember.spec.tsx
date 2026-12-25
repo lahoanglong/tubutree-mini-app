@@ -4,7 +4,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { byText, chooseGeo, click, flush, render, typeInto, type Rendered } from '@/test-utils/dom';
 
 /** Ô "Nhớ thông tin trên máy này" ở thanh toán không đăng nhập: khách phải tự chọn, chỉ ghi vào máy, xoá được, không đổi gì gửi lên máy chủ. */
-const m = vi.hoisted(() => ({ quote: vi.fn(), place: vi.fn(), replace: vi.fn(), track: vi.fn() }));
+const m = vi.hoisted(() => ({ quote: vi.fn(), place: vi.fn(), replace: vi.fn(), track: vi.fn(), realWait: false }));
+
+vi.mock('@/lib/guest-checkout/min-fill', async (orig) => {
+  const real = await orig<typeof import('@/lib/guest-checkout/min-fill')>();
+  return { ...real, waitMinFill: (openedAt: number) => (m.realWait ? real.waitMinFill(openedAt) : Promise.resolve()) };
+});
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: m.replace, push: vi.fn(), prefetch: vi.fn() }), usePathname: () => '/thanh-toan' }));
 vi.mock('@/lib/geo-client', () => ({
@@ -102,6 +107,7 @@ beforeEach(() => {
   m.place.mockReset().mockResolvedValue({ code: 'TB77', status: 'PENDING', paymentMethod: 'COD', total: 240_000, codes: ['TB77'], keyAccepted: true });
   m.replace.mockReset();
   m.track.mockReset();
+  m.realWait = false;
 });
 afterEach(() => {
   mounted.forEach((r) => r.unmount());
@@ -199,6 +205,80 @@ describe('ô "Nhớ thông tin trên máy này"', () => {
     expect(values(r)).toEqual(FILLED);
     await settleQuote();
     await place(r);
+    expect(m.replace).toHaveBeenCalledTimes(1);
+    expect(localStorage.getItem(KEY)).toBeNull();
+  });
+
+  it('điền sẵn rồi bấm Đặt hàng ngay: nút báo đang đặt, chờ đủ 3 giây từ lúc mở mới gửi, gửi đúng một lần', async () => {
+    store();
+    m.realWait = true;
+    const r = await mount();
+    await settleQuote();
+    await place(r);
+    const button = r.container.ownerDocument.querySelector<HTMLButtonElement>('[data-testid="guest-place-order"]')!;
+    expect(m.place).not.toHaveBeenCalled();
+    expect(button.textContent).toBe('Đang đặt hàng…');
+    expect(button.disabled).toBe(true);
+    await place(r);
+    await act(async () => {
+      await new Promise((res) => setTimeout(res, 2_600));
+    });
+    await flush(6);
+    expect(m.place).toHaveBeenCalledTimes(1);
+    expect((m.place.mock.calls[0]![0] as { fillMs: number }).fillMs).toBeGreaterThanOrEqual(3_000);
+    expect(m.replace).toHaveBeenCalledTimes(1);
+  }, 10_000);
+
+  it('sang giỏ rồi quay lại trong cùng tab: ô vẫn đang chọn, đặt xong thì nhớ', async () => {
+    const r = await mount();
+    click(box(r));
+    await fill(r);
+    leave(r);
+    expect(localStorage.getItem(KEY)).toBeNull();
+    const again = await mount();
+    expect(box(again).checked).toBe(true);
+    await settleQuote();
+    await place(again);
+    expect(saved()).toEqual({ ...LAN, savedAt: expect.any(Number) });
+  });
+
+  it('tab khác xoá bản đã nhớ (bấm xoá, đăng xuất): tab này bỏ chọn, đặt xong không ghi lại', async () => {
+    store();
+    const r = await mount();
+    localStorage.removeItem(KEY);
+    act(() => {
+      window.dispatchEvent(new StorageEvent('storage', { key: KEY, oldValue: '{}', newValue: null, storageArea: localStorage }));
+    });
+    expect(box(r).checked).toBe(false);
+    expect(forget(r)).toBeNull();
+    expect(values(r)).toEqual(FILLED);
+    await settleQuote();
+    await place(r);
+    expect(m.replace).toHaveBeenCalledTimes(1);
+    expect(localStorage.getItem(KEY)).toBeNull();
+  });
+
+  it('tab khác xoá trong lúc tab này đang ở giỏ: quay lại thì ô không chọn', async () => {
+    store();
+    leave(await mount());
+    localStorage.removeItem(KEY);
+    expect(box(await mount()).checked).toBe(false);
+  });
+
+  it('tab khác xoá trong lúc đơn đang gửi: đơn xong không ghi lại', async () => {
+    store();
+    let done: (v: unknown) => void = () => undefined;
+    m.place.mockReturnValue(new Promise((res) => (done = res)));
+    const r = await mount();
+    await settleQuote();
+    await place(r);
+    expect(m.place).toHaveBeenCalledTimes(1);
+    localStorage.removeItem(KEY);
+    act(() => {
+      window.dispatchEvent(new StorageEvent('storage', { key: KEY, oldValue: '{}', newValue: null, storageArea: localStorage }));
+    });
+    done({ code: 'TB77', status: 'PENDING', paymentMethod: 'COD', total: 240_000, codes: ['TB77'], keyAccepted: true });
+    await flush(6);
     expect(m.replace).toHaveBeenCalledTimes(1);
     expect(localStorage.getItem(KEY)).toBeNull();
   });
