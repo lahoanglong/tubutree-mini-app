@@ -141,7 +141,8 @@ const PERSONAL_FEED_ON = process.env.E2E_PERSONAL_FEED_ON === '1' ? [] : [/perso
 // Tên tệp không đuôi .web.spec.ts nên chỉ chạy ở hai project dưới.
 const CORE_VIEWPORT_SPEC = /(core-flows|legal-compliance)\.viewport\.spec\.ts/;
 // Spec tự đặt khổ màn nên một project web là đủ: chạy thêm ở project kia chỉ sinh ca bỏ qua, vượt mốc của cổng pw-skips.
-const MOBILE_ONLY_WEB = [/mobile-flow-audit-360-393\.web\.spec\.ts/, /wheel-entry\.web\.spec\.ts/];
+const WEBKIT_WEB_SPEC = /home-tap-prefetch\.web\.spec\.ts/;
+const MOBILE_ONLY_WEB = [/mobile-flow-audit-360-393\.web\.spec\.ts/, /wheel-entry\.web\.spec\.ts/, WEBKIT_WEB_SPEC];
 const DESKTOP_ONLY_WEB = [/mobile-nav-safe-area\.web\.spec\.ts/, /pdp-variation-link\.web\.spec\.ts/];
 
 const allProjects: NonNullable<PlaywrightTestConfig['projects']> = [
@@ -177,11 +178,17 @@ const allProjects: NonNullable<PlaywrightTestConfig['projects']> = [
     testIgnore: [...VISUAL_TOUR, ...DB_SPECS, ...ZONES_BULK_AUDIT, ...PERSONAL_FEED_ON, ...DESKTOP_ONLY_WEB, /corporate-gifts-real-api\.web\.spec\.ts/],
   },
   {
-    // Chỉ chạy khi hai project trên đã xong (và xanh): không trang web khách nào khác được dựng trong lúc đợt Giờ vàng gieo còn sống.
+    // Trang web trên iPhone: chỉ spec dựa vào thứ mỗi trình duyệt làm một kiểu, vì WebKit chạy lâu gấp đôi Chromium. Spec đó vẫn chạy ở "Web Customer Mobile".
+    name: 'Web Customer WebKit',
+    use: { ...devices['iPhone 12'], baseURL: WEB_URL },
+    testMatch: WEBKIT_WEB_SPEC,
+  },
+  {
+    // Chỉ chạy khi ba project trên đã xong (và xanh): không trang web khách nào khác được dựng trong lúc đợt Giờ vàng gieo còn sống.
     name: 'Web Customer Flash DB',
     use: { ...devices['Desktop Chrome'], baseURL: WEB_URL },
     testMatch: FLASH_DB_SPEC,
-    dependencies: ['Web Customer', 'Web Customer Mobile'],
+    dependencies: ['Web Customer', 'Web Customer Mobile', 'Web Customer WebKit'],
   },
   {
     // Sau project Giờ vàng (không chồng nhau: đợt gieo dùng sản phẩm thật, ảnh gán tạm đổi PDP của nó). Khổ điện thoại như project Mobile.
