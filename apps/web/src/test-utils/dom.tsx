@@ -39,12 +39,35 @@ export function remount(r: Rendered, ui: ReactElement, client: QueryClient) {
 }
 
 /** Đợi các promise (fetch mock, mutation) chạy xong rồi React render lại. */
-export async function flush(times = 5) {
-  for (let i = 0; i < times; i++) {
-    await act(async () => {
-      await new Promise((r) => setTimeout(r, 0));
-    });
-  }
+export function flush(times = 5): Promise<void> {
+  const mine = flushRun;
+  const run = (async () => {
+    for (let i = 0; i < times && mine === flushRun; i++) {
+      await act(async () => {
+        await new Promise((r) => setTimeout(r, 0));
+      });
+    }
+  })();
+  flushing = Promise.allSettled([flushing, run]);
+  return run;
+}
+
+let flushRun = 0;
+let flushing: Promise<unknown> = Promise.resolve();
+
+/**
+ * Chờ tới khi `check` đúng, đếm lượt chứ không đếm giờ. Đừng bọc `flush` trong `vi.waitFor`: hết giờ trên máy chậm thì nó bỏ dở một `act()`,
+ * và React trong tệp test đó không vẽ gì nữa, nên mọi ca sau ra trang rỗng. Hết lượt thì trả về, ca tự `expect` để báo thiếu gì.
+ */
+export async function flushUntil(check: () => boolean, rounds = 100): Promise<void> {
+  const mine = flushRun;
+  for (let i = 0; i < rounds && mine === flushRun && !check(); i++) await flush();
+}
+
+/** Gọi đầu `afterEach`, trước khi gỡ cây: dừng `flush` mà ca hỏng bỏ dở và chờ `act()` của nó đóng, để ca sau không đỏ theo. */
+export async function settleAct(): Promise<void> {
+  flushRun++;
+  await flushing;
 }
 
 export function typeInto(el: Element | null, value: string) {
