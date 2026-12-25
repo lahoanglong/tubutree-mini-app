@@ -1,10 +1,10 @@
 'use client';
 
-import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useRef, useState } from 'react';
 import { Loader2, Share2 } from 'lucide-react';
-import { inviteLandingOn, inviteShareLink, inviteShareText } from '@tubutree/app-core/commerce/invite-card';
-import { greenCardRewardLine } from '@tubutree/app-core/referral/green-card';
+import type { GuestOrderTrackDTO } from '@tubutree/shared-types';
+import { inviteLandingOn, inviteShareLink } from '@tubutree/app-core/commerce/invite-card';
+import { vnd, vndShort } from '@tubutree/app-core/commerce/money';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { Icon, Text } from '@/components/mini';
 import { trackWebEvent } from '@/lib/analytics';
@@ -28,27 +28,38 @@ const CARD_STYLE = {
   cursor: 'pointer',
 } as const;
 
+type Offer = NonNullable<GuestOrderTrackDTO['inviteOffer']>;
+
+function rewardLine({ points, minOrderAmount }: Offer): string {
+  const pts = vnd(points).slice(0, -1);
+  return minOrderAmount > 0 ? guestCopy('inviteReward', { points: pts, min: vndShort(minOrderAmount) }) : guestCopy('inviteRewardNoMin', { points: pts });
+}
+
 /**
- * Thẻ mời bạn cho khách đặt hàng không đăng nhập (nơi gọi chỉ dựng khi cờ `referral.guest_invite_enabled` bật). Link và mức thưởng do máy chủ
- * cấp theo khoá theo dõi đơn; máy chủ từ chối thì không có thẻ. Lời gửi cho bạn không nhắc điểm: bạn mua mà không đăng nhập thì không nhận được.
+ * Thẻ mời bạn cho khách đặt hàng không đăng nhập. Mức thưởng đi cùng dữ liệu đơn; mã mời chỉ xin khi khách bấm, vì từ lúc nhận mã thì thưởng
+ * mời bạn của họ phải chờ xác minh SĐT. Lời gửi nhắc bạn đăng nhập trước khi mua (mua không đăng nhập thì không ai được thưởng), không hứa điểm.
  */
-export function GuestInviteCard({ code, trackingKey }: { code: string; trackingKey: string }) {
+export function GuestInviteCard({ code, trackingKey, offer }: { code: string; trackingKey: string; offer: Offer }) {
   const cfg = usePublicConfig();
   const lock = useActionLock();
   const [msg, setMsg] = useState('');
-  const invite = useQuery({
-    queryKey: ['guest-invite', code, trackingKey],
-    queryFn: () => guestInvite(code, trackingKey),
-    retry: false,
-    staleTime: Infinity,
-  }).data;
-  if (!invite) return null;
+  // Giữ mã đã xin: trình duyệt đòi hộp chia sẻ mở ngay trong cú chạm, nên nếu lần đầu chờ mạng quá lâu thì lần bấm sau mở được ngay.
+  const saved = useRef<string | null>(null);
 
   const onShare = () =>
     lock.run('share', async () => {
+      setMsg('');
+      try {
+        saved.current ??= (await guestInvite(code, trackingKey)).referralCode;
+      } catch {
+        setMsg(guestCopy('inviteFailed'));
+        return;
+      }
+      const referralCode = saved.current;
       trackWebEvent('green_card_shared', { method: 'share', surface: 'guest_order' });
       const origin = window.location.origin;
-      const text = inviteShareText(inviteShareLink({ landing: inviteLandingOn(cfg), baseUrl: origin, referralCode: invite.referralCode, landingOrigin: origin }));
+      const url = inviteShareLink({ landing: inviteLandingOn(cfg), baseUrl: origin, referralCode, landingOrigin: origin });
+      const text = guestCopy('inviteShareText', { url });
       if (typeof navigator.share === 'function') {
         try {
           await navigator.share({ title: fillCopy('invite.shareTitle'), text });
@@ -57,7 +68,7 @@ export function GuestInviteCard({ code, trackingKey }: { code: string; trackingK
           if (e instanceof DOMException && e.name === 'AbortError') return;
         }
       }
-      setMsg((await copyText(text)) ? fillCopy('invite.copied') : fillCopy('invite.copyFailed', { code: invite.referralCode }));
+      setMsg((await copyText(text)) ? fillCopy('invite.copied') : fillCopy('invite.copyFailed', { code: referralCode }));
     });
 
   return (
@@ -74,7 +85,7 @@ export function GuestInviteCard({ code, trackingKey }: { code: string; trackingK
         <Icon icon={lock.busy ? Loader2 : Share2} size="sm" tone="brand" className={lock.busy ? 'motion-safe:animate-spin' : undefined} style={{ flex: 'none' }} />
         <span style={{ flex: 1, minWidth: 0 }}>
           <Text variant="body-sm" as="span" numeric style={{ display: 'block', fontWeight: 600 }}>
-            {greenCardRewardLine({ firstOrderReward: invite, earnsPoints: true })}
+            {rewardLine(offer)}
           </Text>
           <Text variant="caption" tone="tertiary" as="span" style={{ display: 'block' }}>
             {guestCopy('inviteCondition')}

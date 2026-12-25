@@ -38,6 +38,8 @@ vi.mock('@/lib/shop-client', async (importOriginal) => ({
 }));
 
 vi.mock('@/lib/shell-pathname', () => ({ useShellPathname: () => '/tai-khoan' }));
+const claimOn = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/guest-checkout/claim', () => ({ useGuestOrderClaim: (on: boolean) => claimOn(on) }));
 
 import { QueryClient } from '@tanstack/react-query';
 import { publicConfigQuery } from '@tubutree/app-core/queries/config';
@@ -82,6 +84,14 @@ afterEach(() => {
 });
 
 describe('hub /tai-khoan như Mini App (điện thoại)', () => {
+  it('cờ mời bạn cho khách vãng lai bật: đăng nhập từ đâu mở trang này cũng đưa đơn về; cờ tắt thì như cũ', async () => {
+    await mount();
+    expect(claimOn).not.toHaveBeenCalledWith(true);
+    mocks.routes['/config/public'] = () => ({ aiAdvisorEnabled: false, loyalty: { marketplaceClaimEnabled: false }, guestInviteEnabled: true });
+    await mount();
+    expect(claimOn).toHaveBeenLastCalledWith(true);
+  });
+
   it('h1 chỉ cho trình đọc màn hình; không có dòng "← Trang chủ" ở điện thoại; không dải tiêu đề', async () => {
     const c = await mount();
     expect(c.querySelector('h1')!.className).toContain('sr-only');

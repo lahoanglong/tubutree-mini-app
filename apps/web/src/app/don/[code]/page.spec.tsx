@@ -75,7 +75,7 @@ beforeEach(() => {
   sessionStorage.clear();
   m.switchCod.mockReset().mockResolvedValue({ code: 'TB777', status: 'CONFIRMED', paymentMethod: 'COD' });
   m.reorder.mockReset();
-  m.invite.mockReset().mockResolvedValue({ referralCode: 'TUBUKHACH1', points: 100, minOrderAmount: 199_000 });
+  m.invite.mockReset().mockResolvedValue({ referralCode: 'TUBUKHACH1' });
   m.event.mockReset();
   m.flags = {};
   m.push.mockReset();
@@ -93,28 +93,26 @@ afterEach(() => {
 });
 
 describe('/don/[code] thẻ mời bạn của khách không đăng nhập (cờ referral.guest_invite_enabled)', () => {
-  const DELIVERED = { ...ORDER, status: 'DELIVERED', deliveredAt: '2026-11-20T03:00:00.000Z' };
+  const OFFER = { inviteOffer: { points: 100, minOrderAmount: 199_000 } };
+  const DELIVERED = { ...ORDER, ...OFFER, status: 'DELIVERED', deliveredAt: '2026-11-20T03:00:00.000Z' };
   const card = (r: Rendered) => r.container.querySelector<HTMLButtonElement>('[data-testid="guest-invite-card"]');
   const stubNavigator = (over: Record<string, unknown>) => {
     for (const [k, value] of Object.entries({ share: undefined, ...over })) Object.defineProperty(navigator, k, { value, configurable: true });
   };
-  beforeEach(() => {
-    m.flags = { guestInviteEnabled: true };
-  });
   afterEach(() => stubNavigator({}));
 
-  it('đơn đã giao: một thẻ, mức thưởng của máy chủ và điều kiện nhận điểm', async () => {
+  it('đơn đã giao: một thẻ, mức thưởng của máy chủ và điều kiện nhận điểm; chỉ xem thì chưa xin mã', async () => {
     m.track.mockResolvedValue(DELIVERED);
     const r = await mount();
-    expect(m.invite).toHaveBeenCalledTimes(1);
-    expect(m.invite).toHaveBeenCalledWith('TB777', KEY);
+    expect(m.invite).not.toHaveBeenCalled();
     expect(r.container.querySelectorAll('[data-testid="guest-invite-card"]')).toHaveLength(1);
     expect(card(r)!.textContent).toBe(
-      'Bạn bè mua đơn đầu từ 199k, cả hai nhận +100 Điểm XanhĐăng nhập ở máy này, xác nhận số điện thoại để nhận điểm.Gửi link',
+      'Bạn bè đăng nhập và mua đơn đầu từ 199k, cả hai nhận +100 Điểm XanhĐăng nhập Zalo ở máy này, xác nhận số điện thoại để nhận điểm.Gửi link',
     );
   });
 
   it('vừa đặt xong ở tab này: có thẻ; mở lại đơn chưa giao thì không, và không xin link', async () => {
+    m.track.mockResolvedValue({ ...ORDER, ...OFFER });
     markJustPlaced(['TB777']);
     expect(card(await mount())).not.toBeNull();
     mounted.forEach((x) => x.unmount());
@@ -126,14 +124,13 @@ describe('/don/[code] thẻ mời bạn của khách không đăng nhập (cờ 
   });
 
   it.each([
-    ['cờ tắt', {}, {}, 'idle'],
-    ['đang chờ chuyển khoản', { guestInviteEnabled: true }, { paymentMethod: 'BANK_TRANSFER', status: 'PENDING_PAYMENT' }, 'idle'],
-    ['đơn đã huỷ', { guestInviteEnabled: true }, { status: 'CANCELLED' }, 'idle'],
-    ['đơn đã trả', { guestInviteEnabled: true }, { status: 'RETURNED' }, 'idle'],
-    ['đã đăng nhập', { guestInviteEnabled: true }, { status: 'DELIVERED' }, 'authenticated'],
-  ])('không thẻ, không xin link: %s', async (_name, flags, order, status) => {
+    ['máy chủ không mời (cờ tắt)', { status: 'DELIVERED' }, 'idle'],
+    ['đang chờ chuyển khoản', { ...OFFER, paymentMethod: 'BANK_TRANSFER', status: 'PENDING_PAYMENT' }, 'idle'],
+    ['đơn đã huỷ', { ...OFFER, status: 'CANCELLED' }, 'idle'],
+    ['đơn đã trả', { ...OFFER, status: 'RETURNED' }, 'idle'],
+    ['đã đăng nhập', { ...OFFER, status: 'DELIVERED' }, 'authenticated'],
+  ])('không thẻ, không xin link: %s', async (_name, order, status) => {
     markJustPlaced(['TB777']);
-    m.flags = flags;
     m.status = status;
     m.user = status === 'authenticated' ? { id: 'u1' } : null;
     m.track.mockResolvedValue({ ...ORDER, ...order });
@@ -141,13 +138,20 @@ describe('/don/[code] thẻ mời bạn của khách không đăng nhập (cờ 
     expect(m.invite).not.toHaveBeenCalled();
   });
 
-  it('máy chủ từ chối cấp link: trang như cũ, không báo lỗi', async () => {
+  it('bấm mà không lấy được mã: báo một câu, không mở hộp chia sẻ; bấm lại thì xin lại, có mã rồi thì không xin nữa', async () => {
+    const share = vi.fn().mockResolvedValue(undefined);
+    stubNavigator({ share });
     m.track.mockResolvedValue(DELIVERED);
-    m.invite.mockRejectedValue(new ApiError('Không tìm thấy', 404));
+    m.invite.mockRejectedValueOnce(new ApiError('Không tìm thấy', 404));
     const r = await mount();
-    expect(card(r)).toBeNull();
-    expect(r.container.textContent).toContain('Dầu gội');
-    expect(r.container.querySelector('[role="alert"]')).toBeNull();
+    await act(async () => card(r)!.click());
+    expect(share).not.toHaveBeenCalled();
+    expect(r.container.querySelector('[data-testid="guest-invite-status"]')?.textContent).toBe('Chưa lấy được link. Bạn thử lại nhé.');
+    await act(async () => card(r)!.click());
+    await act(async () => card(r)!.click());
+    expect(share).toHaveBeenCalledTimes(2);
+    expect(m.invite).toHaveBeenCalledTimes(2);
+    expect(m.invite).toHaveBeenCalledWith('TB777', KEY);
   });
 
   it('bấm: hộp chia sẻ nhận link ?ref= mang mã của khách, không kèm khoá đơn, không hứa điểm cho bạn; ghi surface guest_order', async () => {
@@ -168,11 +172,11 @@ describe('/don/[code] thẻ mời bạn của khách không đăng nhập (cờ 
   it('không có hộp chia sẻ thì chép lời mời và báo; khách đóng hộp thì thôi', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     stubNavigator({ clipboard: { writeText } });
-    m.flags = { guestInviteEnabled: true, referralShareCardEnabled: true };
+    m.flags = { referralShareCardEnabled: true };
     m.track.mockResolvedValue(DELIVERED);
     const r = await mount();
     await act(async () => card(r)!.click());
-    expect(writeText).toHaveBeenCalledWith(`Sống xanh cùng mình nhé, vào Tubu Tree bằng link này: ${window.location.origin}/moi/TUBUKHACH1`);
+    expect(writeText).toHaveBeenCalledWith(`Sống xanh cùng mình nhé, vào Tubu Tree bằng link này rồi đăng nhập trước khi mua: ${window.location.origin}/moi/TUBUKHACH1`);
     expect(r.container.querySelector('[data-testid="guest-invite-status"]')?.textContent).toBe('Đã sao chép link mời bạn');
 
     writeText.mockClear();

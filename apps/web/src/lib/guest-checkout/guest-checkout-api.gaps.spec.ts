@@ -135,6 +135,12 @@ describe('claim.ts: đưa đơn khách vãng lai về tài khoản đúng một 
     expect(m.clear).toHaveBeenCalledTimes(1);
   });
 
+  it('tài khoản đăng nhập bằng SĐT chưa có Zalo: trả 0 và GIỮ dấu để lần đăng nhập Zalo sau đưa đơn về', async () => {
+    m.apiFetch.mockResolvedValue({ claimed: 0, needsZalo: true });
+    expect(await (await load())()).toBe(0);
+    expect(m.clear).not.toHaveBeenCalled();
+  });
+
   it('máy chủ trả rỗng: xoá dấu và trả 0', async () => {
     m.apiFetch.mockResolvedValue(undefined);
     expect(await (await load())()).toBe(0);

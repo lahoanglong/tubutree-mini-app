@@ -40,6 +40,11 @@ export async function invitedAsGuest(db: RawDb, userId: string): Promise<boolean
 
 export const phoneVerified = (u: { phone: string | null; phoneVerifiedAt: Date | null }): boolean => u.phone !== null && u.phoneVerifiedAt !== null;
 
+/** Thưởng của người mời này đang bị giữ: từng mời khi là khách vãng lai mà chưa xác minh SĐT. Thẻ mời không được hứa điểm. */
+export async function inviterRewardHeld(db: RawDb, userId: string, u: { phone: string | null; phoneVerifiedAt: Date | null }): Promise<boolean> {
+  return !phoneVerified(u) && (await invitedAsGuest(db, userId));
+}
+
 type HoldDb = RawDb & Pick<Prisma.TransactionClient, 'user' | 'referralRewardHold'>;
 
 /**
@@ -50,7 +55,7 @@ export async function holdForUnverifiedGuestInviter(db: HoldDb, orderId: string,
   const referrerId = await resolveMergedUserId(db as Prisma.TransactionClient, referredById);
   if (!referrerId) return false;
   const referrer = await db.user.findUnique({ where: { id: referrerId }, select: { phone: true, phoneVerifiedAt: true } });
-  if (!referrer || phoneVerified(referrer) || !(await invitedAsGuest(db, referrerId))) return false;
+  if (!referrer || !(await inviterRewardHeld(db, referrerId, referrer))) return false;
   await db.referralRewardHold.createMany({ data: [{ orderId }], skipDuplicates: true });
   return true;
 }

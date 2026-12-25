@@ -143,6 +143,7 @@ function mockGuestOrders(
       siblings: [],
       expiresAt: null,
       ...(opts.zaloFriendCard ? { zaloFriendCard: true } : {}),
+      ...(opts.delivered ? { inviteOffer: { points: 100, minOrderAmount: 199_000 } } : {}),
     };
   };
   api.get('/checkout/guest/orders/:code', ({ call, params }) => {
@@ -407,7 +408,7 @@ test.describe('Đặt hàng không đăng nhập trên web, cờ bật', () => {
     await page.setViewportSize({ width: 375, height: 812 });
     mockShop(api, d!, true, { guestInviteEnabled: true });
     mockGuestOrders(api, d!, { delivered: true });
-    api.post('/checkout/guest/orders/:code/invite', { referralCode: 'TUBUKHACH1', points: 100, minOrderAmount: 199000 });
+    api.post('/checkout/guest/orders/:code/invite', { referralCode: 'TUBUKHACH1' });
     await page.addInitScript(() => {
       Object.defineProperty(navigator, 'share', { value: undefined, configurable: true });
       Object.defineProperty(navigator, 'clipboard', {
@@ -422,7 +423,7 @@ test.describe('Đặt hàng không đăng nhập trên web, cờ bật', () => {
 
     const card = page.getByTestId('guest-invite-card');
     await expect(card).toHaveCount(1);
-    await expect(card).toContainText('Bạn bè mua đơn đầu từ 199k, cả hai nhận +100 Điểm Xanh');
+    await expect(card).toContainText('Bạn bè đăng nhập và mua đơn đầu từ 199k, cả hai nhận +100 Điểm Xanh');
     expect((await card.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
     await card.click();

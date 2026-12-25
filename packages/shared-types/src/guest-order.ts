@@ -44,6 +44,8 @@ export interface GuestOrderTrackDTO {
   /** Hãng vận chuyển và mã vận đơn, chỉ khi đơn đã bàn giao (đang giao, đã giao). API cũ không trả. */
   shippingPartner?: string | null;
   shippingCode?: string | null;
+  /** Mời bạn khi chưa đăng nhập (cờ referral.guest_invite_enabled): mức thưởng đơn đầu mỗi bên. Không mời được thì không có khoá. */
+  inviteOffer?: { points: number; minOrderAmount: number };
 }
 
 /**

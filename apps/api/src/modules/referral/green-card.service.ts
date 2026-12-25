@@ -4,7 +4,7 @@ import { SystemConfigService } from '../system-config/system-config.service';
 import { GameAlbumService } from '../game/album/album.service';
 import { canEarnAsReferrer, referrerFirstOrderCount } from './first-order-reward';
 import { friendFirstOrderSpinOffer } from '../event-wheel/friend-first-order';
-import { invitedAsGuest, phoneVerified } from './guest-invite';
+import { inviterRewardHeld } from './guest-invite';
 import { readViralRules } from './viral-config';
 
 /** `GET /me/green-card`: thẻ thành tích Sổ tay Xanh kèm mã mời (cùng dạng `GreenCard` ở packages/app-core/src/referral/green-card.ts). */
@@ -53,9 +53,7 @@ export class GreenCardService {
       // Lời hứa lượt quay là phần thêm: đọc lỗi thì thẻ vẫn hiện, chỉ không hứa lượt.
       friendFirstOrderSpinOffer(this.prisma, this.config, userId, now).catch(() => null),
     ]);
-    // Từng mời khi là khách vãng lai mà chưa xác minh SĐT thì thưởng còn bị giữ (guest-invite.ts): thẻ chưa hứa.
-    const earnsPoints =
-      canEarnAsReferrer(user) && monthCount < rules.monthlyCap && (phoneVerified(user) || !(await invitedAsGuest(this.prisma, userId)));
+    const earnsPoints = canEarnAsReferrer(user) && monthCount < rules.monthlyCap && !(await inviterRewardHeld(this.prisma, userId, user));
     return {
       referralCode: user.referralCode,
       album,
