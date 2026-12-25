@@ -196,8 +196,16 @@ describe('Webhook Pancake của đơn cũ không gửi tin khách (real Postgres
 
   it('chủ đơn cũ cũng là ADMIN: tin khách bị chặn, báo động vận hành về chính đơn đó vẫn tới', async () => {
     const o = await placed(20, {}, 'ADMIN');
-    await deliver(o, { status: 2 });
-    await deliver(o, { status: 4 });
+    // Báo động chỉ gửi tối đa 20 người, mà DB dùng chung có thể đã có nhiều ADMIN của spec khác: tạm khoá họ để chủ đơn chắc chắn nằm trong số người nhận.
+    const others = (await prisma.user.findMany({ where: { role: { in: ['ADMIN', 'STAFF'] }, isBlocked: false, id: { not: o.userId } }, select: { id: true } })).map((u) => u.id);
+    await prisma.user.updateMany({ where: { id: { in: others } }, data: { isBlocked: true } });
+    try {
+      await deliver(o, { status: 2 });
+      await deliver(o, { status: 4 });
+    } finally {
+      await prisma.user.updateMany({ where: { id: { in: others } }, data: { isBlocked: false } });
+      await prisma.user.update({ where: { id: o.userId }, data: { role: 'CUSTOMER' } });
+    }
     const got = await noticesOf(o.userId);
     expect(got).toContain('OPS_PANCAKE_ALERT');
     expect(got.filter((t) => !t.startsWith('OPS_'))).toEqual([]);
