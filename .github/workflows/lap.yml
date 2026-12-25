@@ -15,12 +15,16 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: 'webkit do dau thoi gian', cmd: 'zz-probe2.miniapp.spec.ts --project="Zalo Mini App" --repeat-each=5' }
-          - { name: 'webkit do, may cham', cmd: 'zz-probe2.miniapp.spec.ts --project="Zalo Mini App" --repeat-each=5 --workers=4' }
-          - { name: 'webkit ca goc', cmd: 'home-back-scroll.miniapp.spec.ts --project="Zalo Mini App" --repeat-each=15 -g "chạm giỏ"' }
-          - { name: 'chromium do', cmd: '-c pw.chromium.config.ts zz-probe2.miniapp.spec.ts --repeat-each=5' }
+          - { name: 'hook cu', old: '1', cmd: 'home-back-scroll.miniapp.spec.ts --project="Zalo Mini App" --repeat-each=15 -g "chạm giỏ"' }
+          - { name: 'hook moi', old: '', cmd: 'home-back-scroll.miniapp.spec.ts --project="Zalo Mini App" --repeat-each=30 -g "chạm giỏ"' }
+          - { name: 'hook moi, do dau thoi gian, may cham', old: '', cmd: 'zz-probe2.miniapp.spec.ts --project="Zalo Mini App" --repeat-each=10 --workers=4' }
+          - { name: 'hook moi, cac ca cuon cu', old: '', cmd: 'home-back-scroll.miniapp.spec.ts buy-flow-4b-browse.miniapp.spec.ts --project="Zalo Mini App" --repeat-each=3' }
     steps:
       - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: Dua hook ve ban main
+        if: matrix.old != ''
+        run: git checkout 12f32704260b25d0fec9e0e175d8e106ce410b85 -- apps/miniapp/src/hooks/use-scroll-restoration.ts && git status --short
       - uses: pnpm/action-setup@v4
         with: { version: 9.15.9 }
       - uses: actions/setup-node@v4
