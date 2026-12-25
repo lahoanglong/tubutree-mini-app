@@ -24,6 +24,7 @@ vi.mock('@/lib/guest-cart/use-guest-cart', () => ({ useGuestCartLines: () => moc
 
 import { PdpSelectionProvider, usePdpSelection } from '@/components/pdp-selection';
 import { VariationChip } from '@/components/variation-chip';
+import { ACCOUNT_BUY_NOW_KEY } from '@/lib/account-buy-now';
 import { guestProductKey } from '@/lib/guest-cart/products';
 import type { ProductDetail } from '@/lib/api';
 import { PdpShipDecision } from './pdp-ship-decision';
@@ -51,6 +52,7 @@ function mount(ui: React.ReactElement, initialId = 'a', client?: QueryClient) {
 const text = (r: Rendered, id: string) => r.container.querySelector(`[data-testid="${id}"]`)?.textContent ?? null;
 
 beforeEach(() => {
+  localStorage.clear();
   mocks.phase = 'guest';
   mocks.getCart.mockReset().mockResolvedValue({ items: [], itemCount: 0, freeship: false, freeshipThreshold: 199_000 });
   mocks.flash = [];
@@ -144,6 +146,21 @@ describe('PdpShipDecision (cờ shipping.pdp_eta_enabled)', () => {
     const other = mount(<PdpShipDecision product={product()} freeship={STATIC} />);
     await flush();
     expect(text(other, 'pdp-freeship-gap')).toBe('Đơn này được miễn phí giao hàng');
+  });
+
+  it('khách đã đăng nhập Back sau "Mua ngay": phần vừa thêm không tính hai lần; giỏ máy chủ đã miễn phí giao thì vẫn nói đủ', async () => {
+    mocks.config.pdpEtaEnabled = true;
+    mocks.phase = 'authenticated';
+    localStorage.setItem(ACCOUNT_BUY_NOW_KEY, JSON.stringify([['a', { line: 'l-a', before: 0, totals: [1] }]]));
+    mocks.getCart.mockResolvedValue({ items: [cartLine('a', 79_000)], itemCount: 1, freeship: false, freeshipThreshold: 199_000 });
+    const r = mount(<PdpShipDecision product={product()} freeship={STATIC} />);
+    await flush();
+    expect(text(r, 'pdp-freeship-gap')).toBe('Món này + 120.000đ là miễn phí giao');
+
+    mocks.getCart.mockResolvedValue({ items: [cartLine('a', 79_000)], itemCount: 1, freeship: true, freeshipThreshold: 199_000 });
+    const free = mount(<PdpShipDecision product={product()} freeship={STATIC} />);
+    await flush();
+    expect(text(free, 'pdp-freeship-gap')).toBe('Đơn này được miễn phí giao hàng');
   });
 
   it('hàng gian hàng tự giao: không hứa ngày, ngưỡng của gian hàng', async () => {

@@ -16,6 +16,7 @@ const state = vi.hoisted(() => ({
   posts: [] as string[],
   deletes: [] as string[],
   addToCart: vi.fn(),
+  getCart: vi.fn(),
   failRemind: false,
   config: null as unknown,
   gates: new Map<string, Promise<void>>(),
@@ -71,7 +72,11 @@ vi.mock('@/lib/core-http', () => {
     },
   };
 });
-vi.mock('@/lib/shop-client', async (orig) => ({ ...(await orig<Record<string, unknown>>()), addToCart: (...a: unknown[]) => state.addToCart(...a) }));
+vi.mock('@/lib/shop-client', async (orig) => ({
+  ...(await orig<Record<string, unknown>>()),
+  addToCart: (...a: unknown[]) => state.addToCart(...a),
+  getCart: () => state.getCart(),
+}));
 vi.mock('@/components/mini/countdown', () => ({
   Countdown: ({ endAt, kind = 'ends', mode, onEnd }: { endAt: string; kind?: string; mode: string; onEnd?: () => void }) => (
     <button type="button" data-testid={`countdown-${kind}-${mode}`} data-end={endAt} onClick={() => onEnd?.()}>
@@ -473,6 +478,19 @@ describe('Trang Giờ vàng (web): Mua ngay', () => {
     expect(state.addToCart).toHaveBeenCalledWith('v-a', 1);
     expect(state.push).toHaveBeenCalledWith('/thanh-toan');
     expect(JSON.parse(sessionStorage.getItem('tubu_checkout_selection')!)).toEqual({ itemIds: ['line-x'] });
+  });
+
+  it('Back từ thanh toán rồi Mua ngay lại đúng món đó: không thêm lần nữa, vẫn sang thanh toán', async () => {
+    const cart = { items: [{ id: 'line-x', variationId: 'v-a', quantity: 1 }] };
+    state.addToCart.mockResolvedValue(cart);
+    state.getCart.mockResolvedValue(cart);
+    click(named(await mount(), 'Mua ngay Sản phẩm a'));
+    await flush(6);
+    mounted.pop()!.unmount();
+    click(named(await mount(), 'Mua ngay Sản phẩm a'));
+    await flush(6);
+    expect(state.addToCart).toHaveBeenCalledTimes(1);
+    expect(state.push).toHaveBeenCalledTimes(2);
   });
 
   it('thêm giỏ lỗi (hết suất giữa chừng): báo lỗi, ở lại trang, không sang thanh toán', async () => {

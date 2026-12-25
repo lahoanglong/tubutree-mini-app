@@ -158,6 +158,7 @@ beforeEach(() => {
   state.gates.clear();
   state.addToCart.mockReset();
   sessionStorage.clear();
+  localStorage.clear();
 });
 afterEach(() => {
   mounted.forEach((m) => m.unmount());
