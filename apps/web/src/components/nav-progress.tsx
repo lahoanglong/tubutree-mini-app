@@ -75,8 +75,10 @@ export function NavProgress() {
     const start = (href: string) => {
       const path = pathOf(href);
       const from = window.location.pathname + window.location.search;
-      if (path === null || path === from) return;
+      if (path === null) return;
+      // Bấm về đúng trang đang đứng thì Next bỏ lượt đang chờ mà địa chỉ không đổi: phải tắt ở đây, không ai khác biết.
       end();
+      if (path === from) return;
       const el = tapped && Date.now() - tapped.at < 1_000 ? tapped.el : null;
       el?.setAttribute(TAP_WAIT_ATTR, '');
       html.setAttribute(NAV_PENDING_ATTR, '');

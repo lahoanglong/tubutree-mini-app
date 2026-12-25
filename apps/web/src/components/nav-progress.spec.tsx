@@ -63,6 +63,15 @@ describe('NavProgress', () => {
     expect(pending()).toBe(false);
   });
 
+  it('đang chờ trang khác mà bấm về đúng trang đang đứng: lượt cũ thôi, không báo chậm và không mời thử lại', async () => {
+    act(() => onRouterTransitionStart('/uu-dai', 'push'));
+    await wait(1_000);
+    act(() => onRouterTransitionStart('/', 'push'));
+    expect(pending()).toBe(false);
+    await wait(NAV_STUCK_MS + 1_000);
+    expect(note()).toBe('');
+  });
+
   it('chậm thì nói đang chậm, quá lâu thì cho thử lại', async () => {
     act(() => onRouterTransitionStart('/uu-dai', 'push'));
     await wait(NAV_SLOW_MS - 200);
