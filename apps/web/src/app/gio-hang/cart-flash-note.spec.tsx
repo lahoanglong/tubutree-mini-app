@@ -180,8 +180,34 @@ describe('giỏ khách chưa đăng nhập', () => {
     flashFails = false;
     flashList = [FLASH];
     await refetchFlash();
+    await waitUntil(() => note(c).textContent !== '');
     expect(note(c).textContent).toBe(guestCopy('flashLimit'));
     expect(row(c).textContent).toContain(formatVnd(300_000));
+  });
+
+  it('đợt mở trong lúc danh sách Giờ vàng tải lỗi: danh sách về thì hỏi báo giá mới, báo giá cũ không bị coi là máy chủ từ chối suất', async () => {
+    guestQuote = refuse;
+    flashFails = true;
+    flashList = [];
+    const c = await open(2, true);
+    await waitUntil(() => c.querySelector('[data-testid="cart-ship-estimate"]') !== null);
+    const quotes = () => vi.mocked(fetch).mock.calls.filter(([url]) => String(url).endsWith('/checkout/guest/quote')).length;
+    const before = quotes();
+
+    guestQuote = (q) => ({
+      ...refuse(q), subtotal: 99_000 * q, total: 99_000 * q, flashNotice: false,
+      items: [{ variationId: 'v1', unitPrice: 99_000, isFlash: true, quantity: q, total: 99_000 * q }],
+    });
+    flashFails = false;
+    flashList = [FLASH];
+    await refetchFlash();
+    expect(note(c).textContent).toBe('');
+    expect(row(c).textContent).toContain(formatVnd(198_000));
+    await waitUntil(() => quotes() > before);
+    expect(quotes()).toBe(before + 1);
+    await flush(4);
+    expect(note(c).textContent).toBe('');
+    expect(row(c).textContent).toContain(formatVnd(198_000));
   });
 });
 

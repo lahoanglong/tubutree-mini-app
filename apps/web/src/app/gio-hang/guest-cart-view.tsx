@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
+import { useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, Trash2, Zap } from 'lucide-react';
 import { subtotalBucket } from '@tubutree/shared-types';
 import { CART_OUT_OF_STOCK } from '@tubutree/app-core/cart-copy';
@@ -37,7 +38,7 @@ import { variationLabel } from '@/lib/variation-label';
 import { useGuestCartProducts } from '@/lib/guest-cart/products';
 import { removeGuestLine, setGuestQuantity } from '@/lib/guest-cart/store';
 import { useGuestCartLines } from '@/lib/guest-cart/use-guest-cart';
-import { useGuestCartQuote } from '@/lib/guest-cart/use-guest-cart-quote';
+import { GUEST_CART_QUOTE_KEY, useGuestCartQuote } from '@/lib/guest-cart/use-guest-cart-quote';
 import { useHydrated } from '@/lib/use-hydrated';
 import { guestCartView, type GuestCartRow } from '@/lib/guest-cart/view';
 import { FreeshipAddons } from './freeship-addons';
@@ -74,7 +75,17 @@ export function GuestCartView({ empty, gridClassName }: { empty: ReactNode; grid
   // Đặt hàng không đăng nhập bật: hỏi máy chủ số tiền của đúng các dòng mua được (giảm combo, Hộp Xanh; phí giao và tổng khi thiết bị đã có địa chỉ)
   // để giỏ cùng số với /thanh-toan. Chưa có báo giá khớp giỏ hiện tại thì giữ cách tính trên máy.
   const buyLines = view.rows.filter((r) => r.state === 'ok').map((r) => ({ variationId: r.variationId, quantity: r.quantity }));
-  const { quote: sq, shipTo } = useGuestCartQuote(buyLines, guestCheckout && view.settled);
+  const { quote: sq, shipTo, quotedAt } = useGuestCartQuote(buyLines, guestCheckout && view.settled);
+  // Danh sách Giờ vàng vừa tải được: báo giá lấy trước đó có thể cũ hơn đợt mới mở, dùng để kết luận "bị từ chối suất" thì báo sai. Hỏi lại.
+  const qc = useQueryClient();
+  const wasFlashReady = useRef(flashReady);
+  useEffect(() => {
+    if (flashReady && !wasFlashReady.current) {
+      qc.removeQueries({ queryKey: GUEST_CART_QUOTE_KEY, type: 'inactive' });
+      void qc.invalidateQueries({ queryKey: GUEST_CART_QUOTE_KEY });
+    }
+    wasFlashReady.current = flashReady;
+  }, [flashReady, qc]);
   // Nhớ số lượng máy chủ đã tính giá thường thay vì đọc thẳng báo giá: mỗi lần bấm +/- báo giá về null khoảng một giây, đọc thẳng thì giá và câu báo nháy.
   useEffect(() => {
     if (!sq?.items) return;
@@ -90,9 +101,9 @@ export function GuestCartView({ empty, gridClassName }: { empty: ReactNode; grid
       }
       return next;
     });
-    // Chỉ xét khi báo giá về hoặc danh sách Giờ vàng vừa tải được, không theo từng lần `flash` đổi: suất mở SAU báo giá không phải suất máy chủ đã từ chối.
+    // Chỉ xét khi báo giá về, không theo từng lần `flash` đổi: suất mở SAU báo giá không phải suất máy chủ đã từ chối.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sq, flashReady]);
+  }, [sq, quotedAt]);
 
   // Cùng sự kiện với giỏ đã đăng nhập; khách chưa đăng nhập phân biệt bằng sự kiện không có tài khoản. Một lần mỗi lần mở giỏ, khi mọi dòng đã có giá.
   // Chờ hydrate: bản dựng sẵn cho khách hydrate ngay khối này với giỏ trống của máy chủ, giỏ thật (localStorage) chỉ có từ lượt vẽ sau.
