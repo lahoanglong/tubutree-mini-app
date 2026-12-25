@@ -71,13 +71,14 @@ function emptyRow(line: GuestCartLine, state: GuestRowState): GuestCartRow {
 }
 
 /**
- * `denied`: phân loại → số lượng nhỏ nhất mà báo giá của máy chủ đã tính giá thường dù danh sách Giờ vàng còn suất (SĐT, IP hay thiết bị đã mua ở đơn trước,
- * chỉ máy chủ biết). Máy chủ không nói còn mấy suất nên câu báo là câu chung của trang thanh toán, không nêu số.
+ * `denied`: `itemId` của suất → số lượng nhỏ nhất mà báo giá của máy chủ đã tính giá thường dù danh sách Giờ vàng còn suất (SĐT, IP hay thiết bị đã mua ở
+ * đơn trước, chỉ máy chủ biết). Theo suất chứ không theo phân loại: đợt sau của cùng món có suất mới. Từ chối ngay ở 1 là hết suất; từ 2 trở lên máy chủ
+ * không nói còn mấy suất nên câu báo là câu chung của trang thanh toán, không nêu số.
  */
 export function guestCartView(
   lines: readonly GuestCartLine[],
   products: ReadonlyMap<string, ProductState>,
-  flash: readonly FlashPriceItem[],
+  flash: readonly (FlashPriceItem & { itemId?: string })[],
   denied?: ReadonlyMap<string, number>,
 ): GuestCartView {
   const rows = lines.map((line): GuestCartRow => {
@@ -90,14 +91,15 @@ export function guestCartView(
     const fulfilment = product.fulfiller?.kind ?? (product.fulfilment === 'MERCHANT' ? 'MERCHANT' : 'TUBU');
     const blockedText = pdpUnavailableText(product);
     const known = variationLinePreview(v, flash, line.quantity, 0);
-    const refused = !known.overLimit && line.quantity >= (denied?.get(line.variationId) ?? Infinity);
+    const refusedFrom = denied?.get(flash.find((f) => f.variationId === v.id)?.itemId ?? '') ?? Infinity;
+    const refused = !known.overLimit && line.quantity >= refusedFrom;
     const preview = refused
       ? variationLinePreview(v, flash.map((f) => (f.variationId === v.id ? { ...f, perUserLeft: 0 } : f)), line.quantity, 0)
       : known;
     // Cả dòng tính giá thường thì gạch giá niêm yết như dòng thường (`strikePrice` của máy chủ), không còn mốc gạch của Giờ vàng.
     const compare = (preview.overLimit ? variationPricing(v, []) : preview.pricing).compareAt;
     const state: GuestRowState = blockedText ? 'blocked' : v.stock <= 0 ? 'soldOut' : 'ok';
-    const flashNote = state !== 'ok' || !preview.overLimit ? null : refused ? guestCopy('flashLimit') : overLimitNote(preview, line.quantity);
+    const flashNote = state !== 'ok' || !preview.overLimit ? null : refused && refusedFrom > 1 ? guestCopy('flashLimit') : overLimitNote(preview, line.quantity);
     return {
       variationId: line.variationId,
       slug: line.slug,

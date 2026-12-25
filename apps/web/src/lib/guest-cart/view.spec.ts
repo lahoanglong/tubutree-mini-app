@@ -122,11 +122,15 @@ describe('guestCartView: Giờ vàng', () => {
   });
 
   it('máy chủ đã từ chối giá Giờ vàng ở số lượng 2: từ 2 trở lên giá thường kèm câu của trang thanh toán, 1 vẫn giá Giờ vàng', () => {
-    const at = (qty: number) =>
-      guestCartView([line('v1', 'dau-goi', qty)], new Map([['dau-goi', ok(product())]]), [flashItem({ perUserLimit: 5 })], new Map([['v1', 2]])).rows[0]!;
+    const at = (qty: number, from = 2, itemId = 'f1') =>
+      guestCartView([line('v1', 'dau-goi', qty)], new Map([['dau-goi', ok(product())]]), [{ ...flashItem({ perUserLimit: 5 }), itemId }], new Map([['f1', from]])).rows[0]!;
     expect(at(1)).toMatchObject({ unitPrice: 99_000, isFlash: true, flashNote: null });
     expect(at(2)).toMatchObject({ unitPrice: 150_000, total: 300_000, isFlash: false, flashNote: guestCopy('flashLimit') });
     expect(at(3)).toMatchObject({ unitPrice: 150_000, flashNote: guestCopy('flashLimit') });
+    // Từ chối ngay ở 1 là chắc chắn không còn suất nào.
+    expect(at(1, 1)).toMatchObject({ unitPrice: 150_000, flashNote: fillBootCopy('flash.sheetSpent') });
+    // Đợt sau của cùng phân loại là suất khác: lời từ chối cũ không còn đúng.
+    expect(at(2, 1, 'f2')).toMatchObject({ unitPrice: 99_000, isFlash: true, flashNote: null });
   });
 
   it('suất của phân loại khác không đổi giá dòng này', () => {

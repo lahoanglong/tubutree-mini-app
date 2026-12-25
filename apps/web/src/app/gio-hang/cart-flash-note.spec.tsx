@@ -153,17 +153,33 @@ describe('giỏ khách chưa đăng nhập', () => {
     expect(note(c).textContent).toBe('');
   });
 
-  it('máy chủ tính giá thường vì khách đã mua hết suất: dòng theo giá máy chủ kèm câu của trang thanh toán, không nháy khi bấm + tiếp', async () => {
-    guestQuote = (q) => ({
-      subtotal: 150_000 * q, discount: 0, comboDiscount: 0, shippingFee: 0, total: 150_000 * q, shipTo: null, flashNotice: true,
-      items: [{ variationId: 'v1', unitPrice: 150_000, isFlash: false, quantity: q, total: 150_000 * q }],
-    });
+  const refuse = (q: number) => ({
+    subtotal: 150_000 * q, discount: 0, comboDiscount: 0, shippingFee: 0, total: 150_000 * q, shipTo: null, flashNotice: true,
+    items: [{ variationId: 'v1', unitPrice: 150_000, isFlash: false, quantity: q, total: 150_000 * q }],
+  });
+
+  it('máy chủ tính giá thường ngay ở 1 món vì khách đã mua hết suất: dòng theo giá máy chủ và nói "không còn suất", không nháy khi bấm + tiếp', async () => {
+    guestQuote = refuse;
     const c = await open(1, true);
     await waitUntil(() => note(c).textContent !== '');
-    expect(note(c).textContent).toBe(guestCopy('flashLimit'));
+    expect(note(c).textContent).toBe(fillBootCopy('flash.sheetSpent'));
     expect(row(c).textContent).toContain(formatVnd(150_000));
 
     await press(c, 'Tăng');
+    expect(note(c).textContent).toBe(fillBootCopy('flash.sheetSpent'));
+    expect(row(c).textContent).toContain(formatVnd(300_000));
+  });
+
+  it('báo giá về trước danh sách Giờ vàng (lần tải đầu lỗi): danh sách về thì dòng vẫn theo giá máy chủ và nói lý do', async () => {
+    guestQuote = refuse;
+    flashFails = true;
+    flashList = [];
+    const c = await open(2, true);
+    await waitUntil(() => c.querySelector('[data-testid="cart-ship-estimate"]') !== null);
+    expect(note(c).textContent).toBe('');
+    flashFails = false;
+    flashList = [FLASH];
+    await refetchFlash();
     expect(note(c).textContent).toBe(guestCopy('flashLimit'));
     expect(row(c).textContent).toContain(formatVnd(300_000));
   });

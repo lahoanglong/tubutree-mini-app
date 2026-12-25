@@ -60,7 +60,8 @@ export function GuestCartView({ empty, gridClassName }: { empty: ReactNode; grid
   const products = useGuestCartProducts(slugs);
   const { flash } = useRunningFlash();
   useFlashListExpiry(flash);
-  const spentFlash = useSpentFlash(flash, useFlashSalesReady());
+  const flashReady = useFlashSalesReady();
+  const spentFlash = useSpentFlash(flash, flashReady);
   const [denied, setDenied] = useState<ReadonlyMap<string, number>>(() => new Map());
   const view = guestCartView(lines, products, [...flash, ...spentFlash], denied);
   const threshold = useFreeShipThreshold();
@@ -81,15 +82,17 @@ export function GuestCartView({ empty, gridClassName }: { empty: ReactNode; grid
     setDenied((prev) => {
       const next = new Map(prev);
       for (const it of items) {
-        const min = next.get(it.variationId) ?? Infinity;
-        if (it.isFlash && it.quantity >= min) next.delete(it.variationId);
-        else if (it.isFlash === false && it.quantity < min && flash.some((f) => f.variationId === it.variationId && f.flashPrice < it.unitPrice)) next.set(it.variationId, it.quantity);
+        const offer = flash.find((f) => f.variationId === it.variationId);
+        if (!offer) continue;
+        const min = next.get(offer.itemId) ?? Infinity;
+        if (it.isFlash && it.quantity >= min) next.delete(offer.itemId);
+        else if (it.isFlash === false && it.quantity < min && offer.flashPrice < it.unitPrice) next.set(offer.itemId, it.quantity);
       }
       return next;
     });
-    // Chỉ xét lúc báo giá về: suất mở SAU báo giá không được bị coi là máy chủ đã từ chối.
+    // Chỉ xét khi báo giá về hoặc danh sách Giờ vàng vừa tải được, không theo từng lần `flash` đổi: suất mở SAU báo giá không phải suất máy chủ đã từ chối.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sq]);
+  }, [sq, flashReady]);
 
   // Cùng sự kiện với giỏ đã đăng nhập; khách chưa đăng nhập phân biệt bằng sự kiện không có tài khoản. Một lần mỗi lần mở giỏ, khi mọi dòng đã có giá.
   // Chờ hydrate: bản dựng sẵn cho khách hydrate ngay khối này với giỏ trống của máy chủ, giỏ thật (localStorage) chỉ có từ lượt vẽ sau.
