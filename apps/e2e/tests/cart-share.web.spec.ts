@@ -26,7 +26,7 @@ const noHorizontalScroll = (page: Page) => page.evaluate(() => document.document
 async function shoot(page: Page, name: string): Promise<void> {
   if (!SHOTS_DIR) return;
   mkdirSync(SHOTS_DIR, { recursive: true });
-  await page.screenshot({ path: `${SHOTS_DIR}/${name}.png` });
+  await page.screenshot({ path: `${SHOTS_DIR}/${name}.png`, animations: 'disabled' });
 }
 
 async function signIn(page: Page, api: MockApi): Promise<void> {
@@ -110,6 +110,8 @@ test.describe('trang nhận /gio/<mã>', () => {
     await expect(page.locator('meta[property="og:image"]')).toHaveAttribute('content', new RegExp(`/gio/${fx.code}/opengraph-image`));
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
     expect(await noHorizontalScroll(page)).toBe(true);
+    await expect(page.getByTestId('shared-cart-add')).toBeEnabled();
+    await expect(page.getByTestId('shared-cart-add')).toHaveCSS('color', 'rgb(255, 255, 255)');
     await shoot(page, 'web-360-nhan-gio');
 
     const cart = () =>

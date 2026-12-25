@@ -20,6 +20,9 @@ createServer((req, res) => {
   if (req.method !== 'GET') return req.socket.destroy();
   if (path === '/health') return send(res, 200, { status: 'ok' });
   if (path === '/config/public') return send(res, 200, fx.config);
+  // Playwright chờ Trang chủ trả 200 mới bắt đầu, mà Trang chủ cần hai danh sách này.
+  if (path === '/categories') return send(res, 200, []);
+  if (path === '/products') return send(res, 200, { data: [], meta: { page: 1, limit: 24, total: 0 } });
   if (path === `/cart-shares/${fx.code}`) return send(res, 200, { code: fx.code, expiresAt: new Date(Date.now() + 14 * 86_400_000).toISOString(), items: fx.items });
   if (path.startsWith('/cart-shares/')) return send(res, 404, { statusCode: 404, message: 'Link giỏ hàng này đã hết hạn hoặc không đúng.' });
   return req.socket.destroy();

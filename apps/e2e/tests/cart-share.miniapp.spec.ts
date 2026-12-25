@@ -2,19 +2,13 @@ import { mkdirSync } from 'node:fs';
 import { test, expect, makeUser, mockSession, publicConfig } from './support/mock-api';
 import { mockFooterCart } from './support/cart-footer-mocks';
 
-/** Nút "Gửi giỏ này" ở giỏ Mini App, 360 px. Ngoài Zalo không mở được bảng chia sẻ nên ca này đi nhánh chép link. */
+/** Nút "Gửi giỏ này" ở giỏ Mini App, 360 px. Trên localhost zmp-sdk trả luôn "đã chia sẻ" mà không mở bảng, nên ca này chỉ kiểm lần tạo link. */
 const CODE = 'GKW7M2QXRD';
 const SHOTS_DIR = process.env.CART_SHARE_SHOTS_DIR;
 
 test.use({ viewport: { width: 360, height: 740 } });
 
 test('gửi link web của giỏ; nút không đè tiêu đề và vùng viên thuốc Zalo; cờ tắt thì không có nút', async ({ page, api }) => {
-  await page.addInitScript(() => {
-    Object.defineProperty(navigator, 'clipboard', {
-      configurable: true,
-      value: { writeText: (t: string) => ((window as unknown as { __copied: string }).__copied = t, Promise.resolve()) },
-    });
-  });
   mockSession(api, makeUser({ id: 'user-cart-share', fullName: 'Khách Giỏ' }));
   const cart = mockFooterCart(api, { lines: 2 });
   api.get('/config/public', publicConfig({ cartShareEnabled: true }));
@@ -35,8 +29,8 @@ test('gửi link web của giỏ; nút không đè tiêu đề và vùng viên t
   }
 
   await button.click();
-  await expect(page.getByText('Đã chép link. Bạn dán vào Zalo nhé.')).toBeVisible();
-  expect(await page.evaluate(() => (window as unknown as { __copied: string }).__copied)).toBe(`https://tubutree.com/gio/${CODE}`);
+  await expect.poll(() => api.callsTo('POST', '/cart-shares').length).toBe(1);
+  await expect(button).not.toHaveAttribute('aria-busy', 'true');
   expect(api.callsTo('POST', '/cart-shares')[0]!.body).toEqual({ items: cart.items.map((l) => ({ variationId: l.variationId, quantity: l.quantity })) });
 
   api.get('/config/public', publicConfig());
