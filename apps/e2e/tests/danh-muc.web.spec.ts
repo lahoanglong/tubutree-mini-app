@@ -84,11 +84,15 @@ test('khối giới thiệu có trong HTML máy chủ và nằm dưới lưới 
 
     // Cuộn hết trang rồi mới đo CLS: dịch chuyển của khối dưới màn đầu chỉ được tính khi nó vào khung nhìn.
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-    const covered = await about.evaluate((el) => {
-      const nav = document.querySelector('[data-bottom-nav]')?.getBoundingClientRect();
-      return Boolean(nav && nav.height > 0 && el.getBoundingClientRect().bottom > nav.top);
-    });
-    expect(covered, `${width}px: cuộn hết trang mà khối còn bị thanh dưới che`).toBe(false);
+    await page.waitForLoadState('networkidle');
+    if (width < 768) {
+      // Thanh cố định là <nav> bên trong; khung [data-bottom-nav] nằm trong luồng nên đo nó thì không bao giờ thấy che.
+      const bar = page.locator('[data-bottom-nav] > nav');
+      await expect(bar).toBeVisible();
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      const aboutBox = (await about.boundingBox())!;
+      expect(aboutBox.y + aboutBox.height, `${width}px: cuộn hết trang mà khối còn bị thanh dưới che`).toBeLessThanOrEqual((await bar.boundingBox())!.y);
+    }
     const { cls, sources } = await readClsTotal(page);
     expect(cls, `${width}px: ${sources.join('\n')}`).toBeLessThan(0.05);
 

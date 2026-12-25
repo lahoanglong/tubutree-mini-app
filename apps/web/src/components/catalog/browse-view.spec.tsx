@@ -156,6 +156,21 @@ describe('BrowseView — mở từ /danh-muc/<slug>', () => {
     expect(container.querySelector('[data-testid="about"]')).not.toBeNull();
   });
 
+  it('chưa có món (đang tải, lỗi, rỗng): khối giới thiệu vẫn trong HTML nhưng ẩn ở điện thoại để không nhảy khi lưới đổi chiều cao', async () => {
+    routes['/products'] = () => pageOf([], 0);
+    const { container } = open();
+    const phoneHidden = () => container.querySelector('[data-testid="about"]')!.closest('.hidden') !== null;
+    expect(phoneHidden()).toBe(true);
+    await flush();
+    expect(phoneHidden()).toBe(true);
+    mounted!.unmount();
+
+    routes['/products'] = () => pageOf([product(1)], 1);
+    const filled = open().container;
+    await flush();
+    expect(filled.querySelector('[data-testid="about"]')!.closest('.hidden')).toBeNull();
+  });
+
   it('?focus=search: gỡ cờ mà vẫn ở trang danh mục', async () => {
     open('focus=search&ref=AN1');
     await flush();
