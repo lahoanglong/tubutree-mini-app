@@ -119,6 +119,8 @@ export interface GuestCartQuote {
   blockedPaymentMethods?: Partial<Record<'COD' | 'BANK_TRANSFER', string>>;
   /** Chưa đăng nhập thì không còn cách trả tiền nào cho đơn này. */
   loginRequired?: boolean;
+  /** Giá từng dòng theo máy chủ; chỉ có khi thiết bị đã có địa chỉ (báo giá theo địa chỉ gần nhất). */
+  items?: { variationId: string; quantity: number; unitPrice: number; isFlash?: boolean }[];
 }
 
 /** Nơi giao khách đang chọn dở (chưa có số nhà, chưa chắc có phường). */

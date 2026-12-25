@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { FlashPriceItem } from '@tubutree/app-core/flash-price';
+import { fillBootCopy } from '@tubutree/app-core/shop-copy-boot';
 import type { ProductDetail, VariationDetail } from '../api';
+import { guestCopy } from '../guest-checkout/copy';
 import type { GuestCartLine } from './store';
 import { guestCartView } from './view';
 
@@ -104,6 +106,27 @@ describe('guestCartView: Giờ vàng', () => {
   it('vượt giới hạn mỗi khách: cả dòng tính giá thường như máy chủ, không gắn nhãn Giờ vàng', () => {
     const v = view([line('v1', 'dau-goi', 3)], [['dau-goi', ok(product())]], [flashItem({ perUserLimit: 1 })]);
     expect(v.rows[0]).toMatchObject({ unitPrice: 150_000, isFlash: false, total: 450_000 });
+  });
+
+  it('vượt suất: dòng mang câu lý do sẵn có, gạch giá niêm yết như giỏ tài khoản; trong suất thì không có câu', () => {
+    const at = (qty: number) => view([line('v1', 'dau-goi', qty)], [['dau-goi', ok(product())]], [flashItem({ perUserLimit: 2 })]).rows[0]!;
+    expect(at(2)).toMatchObject({ isFlash: true, flashNote: null });
+    expect(at(3)).toMatchObject({ isFlash: false, compareAt: 200_000, flashNote: fillBootCopy('flash.sheetOverLimit', { n: 2, qty: 3 }) });
+  });
+
+  it('suất đã hết (perUserLeft 0): giá thường kèm câu "không còn suất"; hết hàng thì chỉ nói hết hàng', () => {
+    const spent = flashItem({ perUserLimit: 2, perUserLeft: 0 });
+    const one = (p: ProductDetail) => view([line('v1', 'dau-goi', 1)], [['dau-goi', ok(p)]], [spent]).rows[0]!;
+    expect(one(product())).toMatchObject({ unitPrice: 150_000, isFlash: false, flashNote: fillBootCopy('flash.sheetSpent') });
+    expect(one(product({ variations: [variation({ stock: 0 })] })).flashNote).toBeNull();
+  });
+
+  it('máy chủ đã từ chối giá Giờ vàng ở số lượng 2: từ 2 trở lên giá thường kèm câu của trang thanh toán, 1 vẫn giá Giờ vàng', () => {
+    const at = (qty: number) =>
+      guestCartView([line('v1', 'dau-goi', qty)], new Map([['dau-goi', ok(product())]]), [flashItem({ perUserLimit: 5 })], new Map([['v1', 2]])).rows[0]!;
+    expect(at(1)).toMatchObject({ unitPrice: 99_000, isFlash: true, flashNote: null });
+    expect(at(2)).toMatchObject({ unitPrice: 150_000, total: 300_000, isFlash: false, flashNote: guestCopy('flashLimit') });
+    expect(at(3)).toMatchObject({ unitPrice: 150_000, flashNote: guestCopy('flashLimit') });
   });
 
   it('suất của phân loại khác không đổi giá dòng này', () => {

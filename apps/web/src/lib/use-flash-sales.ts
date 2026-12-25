@@ -130,6 +130,11 @@ export function useFlashSalesLoaded(): boolean {
   return useSyncExternalStore(subscribe, () => loaded, () => false);
 }
 
+/** Danh sách đang giữ là kết quả tải thành công: khi false, danh sách rỗng không có nghĩa là không còn suất nào. */
+export function useFlashSalesReady(): boolean {
+  return useSyncExternalStore(subscribe, () => loaded && failure === null, () => false);
+}
+
 /** Chỉ cho test: xoá bộ nhớ dùng chung giữa các ca. */
 export function resetFlashSales(): void {
   resetFlashClockSynced();
