@@ -53,8 +53,8 @@ const GIFT = {
 };
 const LINE = { id: 'i1', variationId: 'v1', productName: 'Xà bông thảo mộc', variationName: 'Sả', slug: 'xb', thumbnail: null, unitPrice: 50_000, quantity: 1, stock: 5, total: 50_000 };
 const cartOf = (items: object[]) => ({ items, couponCode: null, subtotal: items.length * 50_000, discount: 0, freeship: false, freeshipThreshold: 199_000, itemCount: items.length, unavailableItems: [] });
-const serveGift = (gift: object | null) =>
-  mocks.get.mockImplementation(async (url: string) => (url === '/event-wheel/cart-gift' ? { gift, suggestions: [] } : Promise.reject(new Error(`chưa mock ${url}`))));
+const serveGift = (gift: object | null, more: object = {}) =>
+  mocks.get.mockImplementation(async (url: string) => (url === '/event-wheel/cart-gift' ? { gift, suggestions: [], ...more } : Promise.reject(new Error(`chưa mock ${url}`))));
 const renderPage = () =>
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
@@ -88,5 +88,14 @@ describe('Giỏ Mini App: quà vòng quay khi cờ vòng quay tắt', () => {
     renderPage();
     fireEvent.click(await screen.findByRole('button', { name: 'Đặt đơn nhận quà' }));
     expect(mocks.navigate).toHaveBeenCalledWith('/checkout');
+  });
+
+  it.each([['giỏ có hàng', [LINE]], ['giỏ chỉ có quà', []]])('%s, quà tạm hết hàng: nói rõ, không mời đặt đơn nhận quà', async (_name, items) => {
+    mocks.getCart.mockResolvedValue(cartOf(items));
+    serveGift(null, { outOfStock: { claimId: 'c1', label: 'Ly tre', line: 'Quà tạm hết hàng.' } });
+    renderPage();
+    expect(await screen.findByText('Quà tạm hết hàng.')).toBeInTheDocument();
+    expect(screen.getByLabelText('Quà tặng sự kiện')).toHaveTextContent('Ly tre');
+    expect(screen.queryByRole('button', { name: 'Đặt đơn nhận quà' })).toBeNull();
   });
 });

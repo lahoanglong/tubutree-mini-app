@@ -9,6 +9,7 @@ import { useNotify } from '../../hooks/use-notify';
 import { formatVnd } from '../../utils/format';
 import { Button } from '../ui/button';
 
+const box = { margin: '.75rem 1rem', borderRadius: '1rem', background: 'var(--color-bg-surface)' };
 const row = 'flex items-center gap-3';
 const top3 = { marginTop: '.75rem' };
 const text = { minWidth: 0, flex: 1 };
@@ -30,14 +31,20 @@ export default function EventGiftCard({ subtotal, free, cart, empty }: Props) {
   const { notify } = useNotify();
   const { data } = useQuery<CartEventGift>({ queryKey: ['event-wheel', 'cart-gift'], queryFn: () => coreHttp.get<CartEventGift>('/event-wheel/cart-gift') });
   const gift = data?.gift;
-  if (!gift) return null;
+  if (!gift)
+    return data?.outOfStock ? (
+      <section aria-label="Quà tặng sự kiện" className="p-3" style={box}>
+        {data.outOfStock.label}
+        <small role="status" style={sub}>{data.outOfStock.line}</small>
+      </section>
+    ) : null;
   const run = (p: Promise<unknown>) =>
     p.then(
       () => qc.invalidateQueries(),
       (e: unknown) => notify({ text: getErrorMessage(e), type: 'error' }),
     );
   return (
-    <section aria-label="Quà tặng sự kiện" className="p-3" style={{ margin: '.75rem 1rem', borderRadius: '1rem', background: 'var(--color-bg-surface)' }}>
+    <section aria-label="Quà tặng sự kiện" className="p-3" style={box}>
       <div className={row}>
         <span style={text}>
           {gift.productName}

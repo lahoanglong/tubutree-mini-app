@@ -5,7 +5,7 @@ import { mockWorld } from './support/checkout-states';
 import { FLOW_PLAIN } from './support/checkout-flow-states';
 import { CHECKOUT_QUOTE } from './support/checkout-mocks';
 import { footerCart } from './support/cart-footer-mocks';
-import { EVENT_GIFT, mixedShipments, mockEventGift, mockWheel, wheelState } from './support/event-wheel-mocks';
+import { EVENT_GIFT, GIFT_OUT_OF_STOCK, mixedShipments, mockEventGift, mockWheel, wheelState } from './support/event-wheel-mocks';
 import { placeWithShortCodes } from './support/pre-submit';
 
 /** Vòng quay quà trên web: trang quay, dòng quà 0đ ở giỏ và thanh toán. API mock toàn bộ. */
@@ -159,6 +159,21 @@ test.describe('Vòng quay quà (web)', () => {
     const removed = api.waitForCall('POST', '/event-wheel/gifts/c1/cart');
     await card.getByRole('button', { name: 'Bỏ quà' }).click();
     expect((await removed).body).toEqual({ on: false });
+  });
+
+  test('giỏ: quà đã trúng mà kho hết hàng thì nói rõ, không ẩn quà', async ({ page, api }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await seedSession(page);
+    mockBuyer(api);
+    api.get('/cart', footerCart({ lines: 1, reached: false, unit: 50_000 }));
+    api.get('/flash-sales/active', []);
+    api.get('/event-wheel/cart-gift', { gift: null, suggestions: [], outOfStock: GIFT_OUT_OF_STOCK });
+    await page.goto('/gio-hang');
+    const card = page.getByRole('region', { name: 'Quà tặng sự kiện' }).filter({ visible: true });
+    await expect(card.getByRole('status')).toHaveText(GIFT_OUT_OF_STOCK.line, { timeout: 30_000 });
+    await expect(card).toContainText(GIFT_OUT_OF_STOCK.label);
+    await card.scrollIntoViewIfNeeded();
+    await testInfo.attach('gio-qua-tam-het-375', { body: await page.screenshot(), contentType: 'image/png' });
   });
 
   test('thanh toán: có dòng quà và nút Bỏ quà, đặt đơn gửi eventGiftClaimId', async ({ page, api }) => {

@@ -34,6 +34,13 @@ export const EVENT_GIFT = {
   moreLine: 'Mua thêm {0} để được miễn phí giao',
 };
 
+/** Phần `outOfStock` của GET /event-wheel/cart-gift: quà trong giỏ mà kho đang hết. */
+export const GIFT_OUT_OF_STOCK = {
+  claimId: 'c1',
+  label: 'Ly tre Pineboo',
+  line: 'Quà tạm hết nên chưa kèm được vào đơn. Quà giữ đến hết ngày 30/12, có lại trước đó thì tự vào giỏ, sau đó quà hết hạn.',
+};
+
 export function mockWheel(api: MockApi): void {
   api.get('/event-wheel/active', { slug: 'christmas-2026' });
   api.post('/event-wheel/events/christmas-2026/enter', wheelState(3, 0));

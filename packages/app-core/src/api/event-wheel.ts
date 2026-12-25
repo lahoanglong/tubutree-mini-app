@@ -123,6 +123,8 @@ export interface EventGiftSuggestion {
 export interface CartEventGift {
   gift: EventGift | null;
   suggestions: EventGiftSuggestion[];
+  /** Quà vẫn của khách nhưng kho đang hết: `gift` là null, giỏ hiện `line` thay vì ẩn quà. API cũ không trả. */
+  outOfStock?: { claimId: string; label: string; line: string };
 }
 
 export const CART_EVENT_GIFT_KEY = ['event-wheel', 'cart-gift'] as const;
