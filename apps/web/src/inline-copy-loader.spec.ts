@@ -1,6 +1,6 @@
 import { createRequire } from 'node:module';
 import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { fillTemplate } from '@tubutree/app-core/copy-template';
 import { WEB_ONLY_COPY } from '@tubutree/app-core/commerce/web-only-copy';
@@ -50,14 +50,15 @@ describe('inlineCopy: câu chữ nằm ngay trong mô-đun dùng nó, không ké
 const SRC = __dirname;
 const CORE = join(SRC, '../../../packages/app-core/src');
 
-/** Tệp nhập tĩnh từ `entry` (bỏ `import type` và `import()`), trong apps/web/src và app-core. */
-function staticFiles(entry: string): string[] {
+/** Tệp nhập tĩnh từ `entry` (bỏ `import type` và `import()`), trong apps/web/src và app-core; không đi tiếp qua tệp mà `stop` nhận. */
+function staticFiles(entry: string, stop?: (file: string) => boolean): string[] {
   const seen = new Set<string>();
   const queue = [join(SRC, entry)];
   while (queue.length > 0) {
     const file = queue.pop()!;
     if (seen.has(file)) continue;
     seen.add(file);
+    if (stop?.(file)) continue;
     for (const m of readFileSync(file, 'utf8').matchAll(/^(?:import|export)\s+(?!type\b)[^;]*?from\s+'([^']+)'/gm)) {
       const id = m[1]!;
       const base = id.startsWith('@/') ? join(SRC, id.slice(2)) : id.startsWith('@tubutree/app-core/') ? join(CORE, id.slice(19)) : id.startsWith('.') ? join(file, '..', id) : null;
@@ -67,6 +68,16 @@ function staticFiles(entry: string): string[] {
   }
   return [...seen];
 }
+
+describe('trang chi tiết: bộ kịch bản câu chuyện chỉ tải ở món có câu chuyện', () => {
+  it('không khối client nào của trang nhập tĩnh bộ kịch bản', () => {
+    const isClient = (f: string) => /^'use client'/.test(readFileSync(f, 'utf8'));
+    const clients = staticFiles('app/san-pham/[slug]/page.tsx', isClient).filter(isClient);
+    expect(clients.length).toBeGreaterThan(20);
+    const heavy = clients.filter((f) => staticFiles(relative(SRC, f)).some((g) => /commerce\/story-presets/.test(g)));
+    expect(heavy.map((f) => relative(SRC, f))).toEqual([]);
+  });
+});
 
 describe('khung trang chung (layout) không kéo bảng SHOP_COPY vào mọi trang', () => {
   it('mọi lời gọi fillCopy trong mô-đun của khung đều thay được', () => {

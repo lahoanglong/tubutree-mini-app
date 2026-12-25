@@ -1,64 +1,24 @@
-'use client';
-
-import dynamic from 'next/dynamic';
-import { useCallback, useMemo } from 'react';
-import type { ProductDetail as CoreProductDetail } from '@tubutree/app-core/api/catalog';
-import { storyProductWithoutLead } from '@tubutree/app-core/commerce/pdp-info';
 import { hasOwnStory, resolveStoryConfig } from '@tubutree/app-core/commerce/product-story';
-import { ecoFactLines } from '@tubutree/app-core/eco/fact-lines';
-import { pdpShownEcoKinds } from '@tubutree/app-core/commerce/pdp-highlights';
-import { resolveStoryV2 } from '@tubutree/app-core/commerce/story-v2';
-import { usePdpSelection } from '@/components/pdp-selection';
 import type { ProductDetail } from '@/lib/api';
-import { pdpBand } from './pdp-sections';
+import { PdpStoryBand } from './pdp-story-lazy';
 
-// Dải câu chuyện nằm dưới trang và chỉ có ở món có câu chuyện riêng: hai khối nặng này tải ở chunk riêng (vẫn dựng ở máy chủ, nên HTML và SEO giữ nguyên) để không tính vào JS tải lần đầu của trang chi tiết.
-const ProductStoryShowcase = dynamic(() => import('@/components/mini/product-story-showcase').then((m) => m.ProductStoryShowcase));
-const StoryScenesV2 = dynamic(() => import('@/components/mini/story-scenes-v2').then((m) => m.StoryScenesV2));
+export interface PdpStoryProps {
+  product: ProductDetail;
+  /** Mô tả ngắn đang đưa vào Điểm nổi bật (cùng đầu vào với `PdpHighlightsBlock`). */
+  highlightBenefit?: string | null;
+  /** Cờ `product_story.v2_enabled` (cấu hình công khai). Tắt: trang y như cũ. */
+  storyV2?: boolean;
+}
 
 /**
  * Dải câu chuyện sản phẩm trên trang chi tiết: MỘT bản ở phần dưới trang (sau Thành phần), mọi khổ. Chỉ vẽ khi sản phẩm có câu chuyện riêng đang bật
- * (`hasOwnStory`: đã lưu, hoặc viết tay theo slug); kịch bản tự sinh từ thành phần hay cấp nhãn chỉ lặp lại khối Thành phần nên không vẽ. Khung ảnh của dải không lặp ảnh đầu thư viện
- * ngay phía trên (`storyProductWithoutLead`). Phân loại dùng chung với giá và nút mua qua `PdpSelectionProvider`.
- * Khung toàn màn không mở từ đây: dải đã kể đủ các chương ngay trên trang, nút mua nằm ở khối mua; khung toàn màn chỉ còn cho Reel ở Trang chủ.
+ * (`hasOwnStory`: đã lưu, hoặc viết tay theo slug); kịch bản tự sinh từ thành phần hay cấp nhãn chỉ lặp lại khối Thành phần nên không vẽ.
+ * Máy chủ quyết định có vẽ hay không: bộ kịch bản viết tay (khoảng 12 KB gzip) chỉ xuống trình duyệt ở món có câu chuyện.
  */
-export function PdpStory({ product, storyV2 = false, highlightBenefit = null }: { product: ProductDetail; /** Mô tả ngắn đang đưa vào Điểm nổi bật (cùng đầu vào với `PdpHighlightsBlock`). */ highlightBenefit?: string | null; /** Cờ `product_story.v2_enabled` (cấu hình công khai). Tắt: trang y như cũ. */ storyV2?: boolean }) {
-  const selection = usePdpSelection();
-  const pick = useCallback(
-    (id: string) => {
-      if (!selection) return;
-      selection.userPicked.current = true;
-      selection.setSelectedId(id);
-    },
-    [selection],
-  );
-  // Kiểu của web chưa khai `attributes` của phân loại và `storyConfig` (máy chủ vẫn trả); dải câu chuyện không đọc `attributes`, chỉ cần khớp hợp đồng chung với Mini.
-  const full = useMemo<CoreProductDetail>(() => ({ ...product, variations: product.variations.map((v) => ({ attributes: {}, ...v })) }), [product]);
-  const core = useMemo<CoreProductDetail | null>(() => {
-    const config = hasOwnStory(full) ? resolveStoryConfig(full) : null;
-    return config ? storyProductWithoutLead(full, config) : null;
-  }, [full]);
-
-  // Cờ tắt: `resolveStoryV2` trả null và không đọc gì thêm, nên cây dựng ra y như trước khi có v2.
-  const shownEcoKinds = useMemo(
-    () => (storyV2 ? pdpShownEcoKinds({ benefit: highlightBenefit, certifications: full.certifications, eco: ecoFactLines((full as { ecoFacts?: unknown }).ecoFacts, selection?.selectedId ?? null) }) : []),
-    [storyV2, highlightBenefit, full, selection?.selectedId],
-  );
-  const v2 = useMemo(
-    () => (storyV2 ? resolveStoryV2({ config: full.storyConfig, ecoFacts: (full as { ecoFacts?: unknown }).ecoFacts, brand: null, variationId: selection?.selectedId, flagOn: true, shownEcoKinds }) : null),
-    [storyV2, full, selection?.selectedId, shownEcoKinds],
-  );
-
-  if (!core && !v2) return null;
-  return (
-    <section
-      data-testid="pdp-story"
-      data-section="pdp-story"
-      data-pdp-block="story"
-      className={`${pdpBand} min-w-0 md:rounded-card md:bg-[var(--color-bg-surface)] md:p-6`}
-    >
-      {core ? <ProductStoryShowcase product={core} selectedVariationId={selection?.selectedId} onSelectVariation={selection ? pick : undefined} /> : null}
-      {v2 ? <StoryScenesV2 view={v2} /> : null}
-    </section>
-  );
+export function PdpStory({ product, storyV2 = false, highlightBenefit = null }: PdpStoryProps) {
+  const full = { ...product, variations: product.variations.map((v) => ({ attributes: {}, ...v })) };
+  const own = hasOwnStory(full) && resolveStoryConfig(full) !== null;
+  const mayHaveV2 = storyV2 && (full as { storyConfig?: unknown }).storyConfig != null;
+  if (!own && !mayHaveV2) return null;
+  return <PdpStoryBand product={product} storyV2={storyV2} highlightBenefit={highlightBenefit} />;
 }

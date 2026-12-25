@@ -7,7 +7,7 @@ import { PdpStory } from './pdp-story';
 
 // Hai khối câu chuyện nạp lười (chunk riêng, không tính vào JS tải lần đầu): nạp sẵn để ca đầu không phải chờ chunk về.
 beforeAll(async () => {
-  await Promise.all([import('@/components/mini/product-story-showcase'), import('@/components/mini/story-scenes-v2')]);
+  await Promise.all([import('./pdp-story-band'), import('@/components/mini/product-story-showcase'), import('@/components/mini/story-scenes-v2')]);
 });
 
 const PRODUCT = {
