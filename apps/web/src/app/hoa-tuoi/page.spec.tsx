@@ -316,6 +316,8 @@ describe('FlowerZoneView phân trang', () => {
     expect(container.textContent).toContain('522 thiết kế');
     expect(container.querySelector('a[rel=prev]')?.getAttribute('href')).toBe('/hoa-tuoi?dip=sinh-nhat');
     expect(container.querySelector('a[rel=next]')?.getAttribute('href')).toBe('/hoa-tuoi?dip=sinh-nhat&trang=3');
+    // Trang đã lọc là noindex: không dẫn máy tìm kiếm tới từng trang của nó.
+    expect(container.querySelector('[data-zone-pager] ol')).toBeNull();
     const one = render(<FlowerZoneView products={[PRODUCT as never]} />);
     expect(one.container.querySelector('[data-zone-pager]')).toBeNull();
   });

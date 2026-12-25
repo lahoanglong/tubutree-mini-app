@@ -335,7 +335,7 @@ describe('CatalogService.related — cùng nhãn, xếp theo đã bán', () => {
     return { svc: new CatalogService(prisma), findMany };
   }
 
-  it('tối đa 8 thẻ theo tổng đã bán giảm dần, hoà theo id tăng; bước xếp hạng chỉ chọn vài cột nhỏ', async () => {
+  it('tối đa 8 thẻ theo tổng đã bán giảm dần; bước xếp hạng chỉ chọn vài cột nhỏ', async () => {
     const { svc, findMany } = setup();
     const out = await svc.related('tinh-dau');
     expect(out.map((c) => c.id)).toEqual(['s8', 's1', 's2', 's7', 's4', 's5', 's6', 's0']);
@@ -363,6 +363,19 @@ describe('CatalogService.related — cùng nhãn, xếp theo đã bán', () => {
     const inbound = new Map(ids.map((id) => [id, 0]));
     for (const self of ids) for (const id of await relatedOf(self)) inbound.set(id, inbound.get(id)! + 1);
     expect([...inbound.values()]).toEqual(ids.map(() => 8));
+  });
+
+  it('gian đối tác đã có nhiều món bán được: 4 món bán chạy rồi 4 món kề, món chưa bán vẫn có trang dẫn tới', async () => {
+    const ids = Array.from({ length: 40 }, (_, i) => `m${String(i).padStart(2, '0')}`);
+    const relatedOf = async (self: string) => {
+      const rows = ids.filter((id) => id !== self).map((id) => ({ id, soldApp: id < 'm12' ? 100 - Number(id.slice(1)) : 0, soldExternal: 0 }));
+      const findMany = jest.fn().mockResolvedValueOnce(rows).mockImplementationOnce(async (arg: { where: { AND: [unknown, { id: { in: string[] } }] } }) => arg.where.AND[1].id.in.map((id) => card(id)));
+      const prisma = { review: NO_APP_REVIEWS, product: { findUnique: jest.fn().mockResolvedValue({ id: self, brand: 'b', storefront: { id: 'sf', slug: 'gian' } }), findMany } } as unknown as PrismaService;
+      return (await new CatalogService(prisma).related(self)).map((c) => c.id);
+    };
+    expect(await relatedOf('m20')).toEqual(['m00', 'm01', 'm02', 'm03', 'm21', 'm22', 'm23', 'm24']);
+    const reached = new Set((await Promise.all(ids.map(relatedOf))).flat());
+    expect(ids.filter((id) => !reached.has(id))).toEqual([]);
   });
 
   it('không có sản phẩm cùng nhãn → rỗng, không đọc thẻ; sản phẩm không tồn tại → NotFound', async () => {

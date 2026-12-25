@@ -98,6 +98,9 @@ describe('/thuc-pham', () => {
       expect(numbers.map((a) => a.getAttribute('href'))).toEqual(want);
       expect(numbers.filter((a) => a.getAttribute('aria-current')).map((a) => a.textContent)).toEqual([sp.trang ?? '1']);
     }
+    const filtered = await render({ nhom: 'hai-san' });
+    expect(filtered.querySelector('[data-zone-pager] a[rel="next"]')).not.toBeNull();
+    expect(filtered.querySelector('[data-zone-pager] ol')).toBeNull();
   });
 
   it('ít món: không phân trang; parsePage chịu đầu vào lạ; API lỗi: vẫn dựng trang rỗng, không 500', async () => {

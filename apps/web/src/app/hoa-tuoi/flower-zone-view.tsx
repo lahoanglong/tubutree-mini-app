@@ -98,7 +98,7 @@ export function FlowerZoneView({ products, zoneTabs = [], filter = NO_FILTER, to
             {page > 1 ? <Link href={pageHref(filter, page - 1, occasionPages)} rel="prev" prefetch={false}>← Trang trước</Link> : <span aria-hidden className="fz-pager-off">← Trang trước</span>}
             <span>Trang {page}/{pages}</span>
             {page < pages ? <Link href={pageHref(filter, page + 1, occasionPages)} rel="next" prefetch={false}>Trang sau →</Link> : <span aria-hidden className="fz-pager-off">Trang sau →</span>}
-            <ZonePageNumbers page={page} pages={pages} hrefFor={(n) => pageHref(filter, n, occasionPages)} />
+            {!filtered && <ZonePageNumbers page={page} pages={pages} hrefFor={(n) => pageHref(filter, n, occasionPages)} />}
           </nav>
         )}
 

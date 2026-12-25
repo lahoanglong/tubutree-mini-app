@@ -79,7 +79,7 @@ export default async function FoodZonePage({ searchParams }: Props) {
           {page > 1 ? <Link href={pageHref(page - 1, filter)} rel="prev">← Trang trước</Link> : <span aria-hidden className="opacity-40">← Trang trước</span>}
           <span>Trang {page}/{pages}</span>
           {page < pages ? <Link href={pageHref(page + 1, filter)} rel="next">Trang sau →</Link> : <span aria-hidden className="opacity-40">Trang sau →</span>}
-          <ZonePageNumbers page={page} pages={pages} hrefFor={(n) => pageHref(n, filter)} />
+          {!isFiltered(filter) && <ZonePageNumbers page={page} pages={pages} hrefFor={(n) => pageHref(n, filter)} />}
         </nav>
       )}
       <FoodGuides items={guides} />
