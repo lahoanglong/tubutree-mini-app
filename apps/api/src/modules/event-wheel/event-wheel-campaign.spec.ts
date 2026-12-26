@@ -137,6 +137,22 @@ describe('EventWheelCampaignService', () => {
     expect(prisma.seasonalEventPrize.update.mock.calls.map((c: any) => [c[0].where.id, c[0].data.weight])).toEqual([['a', 6000], ['b', 4000]]);
   });
 
+  it('setRates đặt 0% cho giải trọng số rất nhỏ (đang hiện 0%) thì vẫn ghi 0, không để giải còn trúng được', async () => {
+    const { svc, prisma } = mk();
+    prisma.seasonalEventPrize.findMany.mockResolvedValue([prize('gift', 1), prize('none', 20_001)]);
+    await svc.setRates('ad1', 'e1', { rates: [{ id: 'gift', ratePct: 0 }, { id: 'none', ratePct: 100 }] });
+    expect(prisma.seasonalEventPrize.update.mock.calls.map((c: any) => [c[0].where.id, c[0].data.weight])).toEqual([['gift', 0], ['none', 10_000]]);
+  });
+
+  it('setRates đọc giải cùng thứ tự với overview, để phần lẻ 0,01% rơi đúng giải và Lưu không sửa thì không ghi', async () => {
+    const { svc, prisma } = mk();
+    const rows = ['c', 'a', 'b'].map((id) => prize(id, 1));
+    const shown = [...rows].sort((x, y) => x.id.localeCompare(y.id));
+    prisma.seasonalEventPrize.findMany.mockImplementation(async (q: any) => (q.orderBy ? shown : rows));
+    await svc.setRates('ad1', 'e1', { rates: winRates(shown).map((r) => ({ id: r.id, ratePct: r.setPct })) });
+    expect(prisma.seasonalEventPrize.update).not.toHaveBeenCalled();
+  });
+
   it('setRates tổng sai thì 400 và không ghi gì', async () => {
     const { svc, prisma } = mk();
     await expect(svc.setRates('ad1', 'e1',{ rates: [{ id: 'a', ratePct: 60 }, { id: 'b', ratePct: 30 }] })).rejects.toBeInstanceOf(BadRequestException);

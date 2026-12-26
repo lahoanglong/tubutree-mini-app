@@ -71,12 +71,17 @@ export class EventWheelCampaignService {
   /** Đặt tỉ lệ trúng theo %: ghi `weight` của mọi giải thường đang bật trong một giao dịch. Quản trị phải nhập đủ và tổng 100%. */
   async setRates(actorId: string, id: string, dto: SetPrizeRatesDto) {
     await auditedWheelUpdate(this.prisma, id, { actorId, action: 'EVENT_WHEEL_RATES' }, async (tx) => {
-      const prizes = await tx.seasonalEventPrize.findMany({ where: { eventId: id } });
+      // Cùng thứ tự với `overview`: phần lẻ 0,01% khi chia đều rơi vào giải đứng trước.
+      const prizes = await tx.seasonalEventPrize.findMany({ where: { eventId: id }, orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }] });
       if (ratesByTier(prizes)) throw new BadRequestException(RATES_BY_TIER_MESSAGE);
       const out = ratesToWeights(prizes, dto.rates);
       if ('error' in out) throw new BadRequestException(out.error);
       // % gửi lên đúng bằng % đang đặt: đổi thang trọng số không đổi gì với khách, không ghi để sổ không có dòng "30% → 30%".
-      if (winRates(prizes).every((r) => !r.editable || Math.round(r.setPct * 100) === out.weights.get(r.id))) return;
+      // Trọng số quá nhỏ cũng hiện 0% mà vẫn trúng được, nên đặt 0% thì phải ghi 0 thật.
+      const unchanged = winRates(prizes)
+        .filter((r) => r.editable)
+        .every((r) => Math.round(r.setPct * 100) === out.weights.get(r.id) && (r.setPct > 0 || r.weight === 0));
+      if (unchanged) return;
       for (const [prizeId, weight] of out.weights) await tx.seasonalEventPrize.update({ where: { id: prizeId }, data: { weight } });
     });
     return this.overview(id);
