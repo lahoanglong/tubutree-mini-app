@@ -266,24 +266,31 @@ describe('goodsValue: đơn sàn có giảm giá từng món', () => {
 });
 
 describe('pancakeTime / deliveredAt', () => {
-  it('chuỗi không múi giờ đọc theo +07:00', () => {
-    expect(pancakeTime('2026-10-13T15:30:00')?.toISOString()).toBe('2026-10-13T08:30:00.000Z');
+  it('chuỗi không múi giờ là giờ UTC (dạng Pancake gửi thật, có phần triệu giây)', () => {
+    expect(pancakeTime('2026-10-13T15:30:00')?.toISOString()).toBe('2026-10-13T15:30:00.000Z');
+    expect(pancakeTime('2026-10-13T15:30:00.123987')?.toISOString()).toBe('2026-10-13T15:30:00.123Z');
+    expect(pancakeTime('2026-10-13 15:30:00')?.toISOString()).toBe('2026-10-13T15:30:00.000Z');
+  });
+
+  it('chuỗi đã có múi giờ và số epoch giữ nguyên; rác thì null', () => {
     expect(pancakeTime('2026-10-13T08:30:00Z')?.toISOString()).toBe('2026-10-13T08:30:00.000Z');
-    expect(pancakeTime('2026-10-13 15:30:00')?.toISOString()).toBe('2026-10-13T08:30:00.000Z');
+    expect(pancakeTime('2026-10-13T15:30:00+07:00')?.toISOString()).toBe('2026-10-13T08:30:00.000Z');
+    expect(pancakeTime('2026-10-13T15:30:00+0700')?.toISOString()).toBe('2026-10-13T08:30:00.000Z');
+    expect(pancakeTime(1_791_880_200)?.getTime()).toBe(1_791_880_200_000);
     expect(pancakeTime('rác')).toBeNull();
     expect(pancakeTime(undefined)).toBeNull();
   });
 
   it('mốc đầu tiên có status 3 hoặc 16', () => {
-    expect(deliveredAt(fixture('synthetic-shopee.json'))?.toISOString()).toBe('2026-10-13T08:30:00.000Z');
-    expect(deliveredAt(fixture('synthetic-chat.json'))?.toISOString()).toBe('2026-10-14T03:00:00.000Z');
+    expect(deliveredAt(fixture('synthetic-shopee.json'))?.toISOString()).toBe('2026-10-13T15:30:00.000Z');
+    expect(deliveredAt(fixture('synthetic-chat.json'))?.toISOString()).toBe('2026-10-14T10:00:00.000Z');
     const both = {
       status_history: [
         { status: 16, updated_at: '2026-10-15T10:00:00' },
         { status: 3, updated_at: '2026-10-14T10:00:00' },
       ],
     };
-    expect(deliveredAt(both)?.toISOString()).toBe('2026-10-14T03:00:00.000Z');
+    expect(deliveredAt(both)?.toISOString()).toBe('2026-10-14T10:00:00.000Z');
   });
 
   it('không có lịch sử giao thì null', () => {

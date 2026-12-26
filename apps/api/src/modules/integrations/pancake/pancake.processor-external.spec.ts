@@ -108,7 +108,7 @@ describe('PancakeProcessor — nạp đơn ngoài app', () => {
       status: 'DELIVERED',
       pancakeStatus: 3,
     });
-    expect((row['deliveredAt'] as Date).toISOString()).toBe('2026-10-13T08:30:00.000Z');
+    expect((row['deliveredAt'] as Date).toISOString()).toBe('2026-10-13T15:30:00.000Z');
   });
 
   it('đơn Lazada che hết SĐT (W44): mã đơn sàn từ id, số từ hồ sơ khách lưu ở phoneMask để đối chiếu, không ở phone', async () => {
@@ -243,7 +243,7 @@ describe('PancakeProcessor — nạp đơn ngoài app', () => {
     const where = (t.externalOrder.updateMany.mock.calls[0]![0] as { where: { OR: unknown[] } }).where;
     expect(where.OR).toEqual([
       { pancakeUpdatedAt: null },
-      { pancakeUpdatedAt: { lte: new Date('2026-10-13T08:30:00.000Z') } },
+      { pancakeUpdatedAt: { lte: new Date('2026-10-13T15:30:00.000Z') } },
     ]);
     expect(t.externalOrder.updateMany).toHaveBeenCalledTimes(1);
   });

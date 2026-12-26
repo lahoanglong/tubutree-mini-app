@@ -1306,7 +1306,7 @@ Từ bản này API lưu mọi đơn Pancake không đặt trong app (đơn sàn
 2. Mở tab "Đơn ngoài app" ở web admin (ADMIN, hoặc CSKH để chỉ xem). Đơn mỗi loại phải xuất hiện, mã vận đơn và SĐT (đã che) đúng, "Tiền hàng" khớp số trên Pancake. "Tiền hàng: chưa tính được" nghĩa là payload thiếu hoặc lệch số, ghi lại đơn đó.
 3. Xem bảng "Nguồn đã thấy" cùng tab: mỗi dòng là một khoá `order_sources | account | marketplace_id` kèm số đơn và loại đang xếp. Đơn sàn phải ra "Đơn sàn · shopee/lazada/tiktok". Khoá của đơn chat hoặc điện thoại đang ra "Chưa biết nguồn" là bình thường: chép khoá đó vào `pancake.order_source_map`, mục `chatSources` (tab Cấu hình). Chỉ chép khoá của nguồn chat/điện thoại thật; khoá của quầy (nếu quầy dùng Pancake) thì KHÔNG chép, để không cộng điểm hai lần sau này. Đơn sàn có `marketplace_id` khác -3, -4, -9 thì thêm vào `marketplaceIds` (ví dụ `{"-3":"shopee","-4":"lazada","-9":"tiktok"}`). Đơn đã lưu trước khi sửa bản đồ giữ loại cũ cho tới khi Pancake gửi cập nhật mới của chính đơn đó.
 4. Lấy payload thô để làm dữ liệu kiểm thử: nút "Xem payload Pancake" chỉ cho bản đã lọc (không có SĐT, tên, địa chỉ, ghi chú, vì bảng này không bị xoá theo hạn như log webhook). Payload đầy đủ lấy từ `pancake_webhook_events.rawPayload` (còn trong 90 ngày, chỉ khi chủ dự án cho phép đọc PROD) hoặc `GET /orders/{id}`; chép nội dung, XOÁ tên, SĐT, địa chỉ rồi lưu vào `apps/api/test/fixtures/pancake/<tên-mô-tả>.json` (bỏ chữ `synthetic` trong tên file, đây là file thật). Chỉ làm khi chủ dự án cho phép đọc dữ liệu PROD. Chụp thêm `GET /orders/{id}` của cùng đơn từ Pancake để so.
-5. Việc cần xác nhận bằng payload thật (ghi kết quả vào nhóm chat): (a) Pancake có gửi webhook cho đơn sàn không, và có gửi lại khi đơn đã giao hoặc hoàn không; (b) mã vận đơn nằm ở field nào (`partner.extend_code`, `tracking_number`, `order_number_vtp`, `invoice_info_list[].order_sn`); (c) `status_history[].updated_at` theo giờ nào (bản này đọc là giờ Việt Nam +07:00); (d) đơn app có mang `custom_id` hoặc tag `MINIAPP`/`WEB` không (nếu không, đơn app chưa khớp có thể bị lưu nhầm là đơn ngoài); (e) quầy có dùng Pancake POS không.
+5. Việc cần xác nhận bằng payload thật (ghi kết quả vào nhóm chat): (a) Pancake có gửi webhook cho đơn sàn không, và có gửi lại khi đơn đã giao hoặc hoàn không; (b) mã vận đơn nằm ở field nào (`partner.extend_code`, `tracking_number`, `order_number_vtp`, `invoice_info_list[].order_sn`); (c) ĐÃ XÁC NHẬN 26/12/2026: mọi mốc giờ của Pancake (`inserted_at`, `updated_at`, `status_history[].updated_at`) là giờ UTC không kèm múi giờ; (d) đơn app có mang `custom_id` hoặc tag `MINIAPP`/`WEB` không (nếu không, đơn app chưa khớp có thể bị lưu nhầm là đơn ngoài); (e) quầy có dùng Pancake POS không.
 6. Rồi giao cho agent: sửa `pancake.order_source_map` nếu cần và viết test ánh xạ theo fixture thật.
 
 ## 6. Gọi ai và khi nào
@@ -1419,6 +1419,8 @@ Mọi dòng phải nằm trong các tên này (PROD đã ở bản gần đây t
 
 2. Chỉ áp khi `.pending-migrations` có `20261015150000_r8_multi_reviews_unique_per_order` (PROD còn chờ r8): không có đánh giá trùng. Khi r8 đã áp từ trước (PROD tháng 10 trở đi, danh sách chờ chỉ còn migration chỉ mục), BỎ QUA điều kiện này: image trước đó đã cho nhiều đánh giá mỗi sản phẩm, và dựng lại chỉ mục cũ sẽ chặn đánh giá thứ hai (hoặc dừng giữa chừng khi web và api đã tắt). Kiểm này làm trong khối lệnh dưới, SAU khi đã dừng API và web, vì nếu API mới còn phục vụ thì khách vẫn ghi thêm đánh giá giữa lúc kiểm và lúc dựng chỉ mục.
 
+Lùi từ bản đọc giờ Pancake theo UTC (có `scripts/backfill-pancake-time.ts`) về bản trước đó: gõ `export LUI_GIO_PANCAKE=1` trước khi dán khối. Đã thấy dòng `Đã ghi` của bước giờ (kể cả khi phải dán lại khối vì lỗi sau đó) thì gõ `unset LUI_GIO_PANCAKE`: image cũ không có script này, và lần lùi sau không được dời giờ nữa.
+
 Các bước, dán nguyên cả khối (khối chạy trong một shell con có `set -e`: lệnh nào lỗi thì cả khối dừng ngay và API cũ KHÔNG được bật):
 
 ```bash
@@ -1434,6 +1436,14 @@ Các bước, dán nguyên cả khối (khối chạy trong một shell con có 
     psqlq -v ON_ERROR_STOP=1 -c 'CREATE UNIQUE INDEX "reviews_userId_productId_key" ON "reviews"("userId", "productId")'
   else
     echo "r8 không nằm trong danh sách chờ áp: bỏ qua đếm đánh giá trùng và chỉ mục cũ"
+  fi
+  # LUI_GIO_PANCAKE=1 khi image cũ còn đọc giờ Pancake là +07:00 (trước bản có scripts/backfill-pancake-time.ts). Phải chạy ở đúng chỗ này: API đã dừng,
+  # image mới còn gắn thẻ. Bỏ sót thì API cũ coi mọi bản tin đơn sàn trong 7 tiếng kế tiếp là cũ và bỏ.
+  if [ "${LUI_GIO_PANCAKE:-0}" = 1 ]; then
+    $DC run --rm --no-deps -T api sh -ec '
+      npx tsx scripts/backfill-pancake-time.ts --for-rollback --allow-remote --out=/tmp/lui-gio.json
+      npx tsx scripts/backfill-pancake-time.ts --apply --allow-remote --plan-file=/tmp/lui-gio.json --confirm-db=tubu@postgres:5432/tubutree
+    ' </dev/null
   fi
   docker tag "${API_NAME%%:*}:rollback" "$API_NAME"
   docker tag "${WEB_NAME%%:*}:rollback" "$WEB_NAME"

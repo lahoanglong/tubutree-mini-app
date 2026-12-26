@@ -190,16 +190,19 @@ export function goodsValue(data: Data): number | null {
   return value > 0 && value <= INT4_MAX ? value : null;
 }
 
+/** Chuỗi giờ không mang múi giờ (dạng Pancake gửi thật). */
+export const isZonelessTime = (v: unknown): v is string => typeof v === 'string' && v.trim() !== '' && !/(Z|[+-]\d{2}:?\d{2})$/i.test(v.trim());
+
 /**
- * Mốc Pancake. Chuỗi không mang múi giờ là giờ Việt Nam (+07:00, cần kiểm bằng payload thật); chỉ so với mốc cũng đọc bằng
- * hàm này (Pancake với Pancake), không bao giờ so với đồng hồ máy chủ.
+ * Mốc Pancake. Chuỗi không mang múi giờ là giờ UTC: đo PROD 26/12, 1.503/1.503 đơn sàn không có múi giờ, đọc theo UTC thì 1.327 đơn được hệ thống
+ * thấy trong nửa giờ sau `inserted_at` và không đơn nào thấy trước khi tạo. So hai bản tin thì vẫn so Pancake với Pancake, không so với đồng hồ máy chủ.
  */
 export function pancakeTime(v: unknown): Date | null {
   let d: Date;
   if (typeof v === 'string') {
     const s = v.trim().replace(' ', 'T');
     if (!s) return null;
-    d = new Date(/(Z|[+-]\d{2}:?\d{2})$/i.test(s) ? s : `${s}+07:00`);
+    d = new Date(isZonelessTime(s) ? `${s}Z` : s);
   } else if (typeof v === 'number' && Number.isFinite(v)) {
     d = new Date(v > 1e11 ? v : v * 1000);
   } else {
@@ -211,13 +214,13 @@ export function pancakeTime(v: unknown): Date | null {
 const DELIVERED_STATUSES: readonly number[] = [3, 16];
 
 /** Mốc sớm nhất trong status_history có status 3 (đã nhận) hoặc 16 (đã thu tiền); null khi lịch sử không có. */
-export function deliveredAt(data: Data): Date | null {
+export function deliveredAt(data: Data, readTime: (v: unknown) => Date | null = pancakeTime): Date | null {
   let earliest: Date | null = null;
   for (const h of asArray(data['status_history'])) {
     const rec = asRecord(h);
     const status = finiteNumber(rec?.['status']);
     if (status === null || !DELIVERED_STATUSES.includes(status)) continue;
-    const at = pancakeTime(rec?.['updated_at']);
+    const at = readTime(rec?.['updated_at']);
     if (at && (!earliest || at < earliest)) earliest = at;
   }
   return earliest;
