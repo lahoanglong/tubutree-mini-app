@@ -82,7 +82,8 @@ describe('AnalyticsTab — DS v2', () => {
     vi.stubGlobal('fetch', vi.fn(bad.fn));
     const b = mount(<AnalyticsTab />);
     await flush();
-    expect(b.container.querySelector('p')?.className).toContain('text-danger-fg');
+    expect(b.container.querySelector('[role="alert"]')?.textContent).toContain('Không tải được số liệu giữ chân khách.');
+    expect([...b.container.querySelectorAll('button')].some((x) => x.textContent === 'Thử lại')).toBe(true);
   });
 });
 

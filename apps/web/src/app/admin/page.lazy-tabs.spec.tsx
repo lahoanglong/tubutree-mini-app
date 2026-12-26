@@ -150,10 +150,6 @@ vi.mock('./_tabs/dealers-tab', () => {
   loaded.push('dealers-tab');
   return { DealersTab: () => <div data-tab="DealersTab" /> };
 });
-vi.mock('./_tabs/dashboard-tab', () => {
-  loaded.push('dashboard-tab');
-  return { DashboardTab: () => <div data-tab="DashboardTab" /> };
-});
 vi.mock('./_tabs/orders-tab', () => {
   loaded.push('orders-tab');
   return { OrdersTab: () => <div data-tab="OrdersTab" /> };
@@ -245,7 +241,7 @@ describe('admin/page — tab tải lười (F5)', () => {
     const src = readFileSync(resolve(__dirname, 'page.tsx'), 'utf8');
     const groups = ['group-ops', 'group-accounts', 'group-promo', 'group-content'];
     const imported = [...src.matchAll(/import\('\.\/_tabs\/([\w-]+)'\)/g)].map((m) => m[1]!);
-    expect(imported.length).toBe(13);
+    expect(imported.length).toBe(12);
     expect([...new Set(imported)].sort()).toEqual([...groups].sort());
     const tabs = readdirSync(resolve(__dirname, '_tabs')).filter((f) => f.endsWith('-tab.tsx')).map((f) => f.replace(/\.tsx$/, ''));
     const owners = tabs.map((t) => groups.filter((g) => readFileSync(resolve(__dirname, '_tabs', `${g}.ts`), 'utf8').includes(`from './${t}'`)));
@@ -281,9 +277,9 @@ describe('admin/page — tab tải lười (F5)', () => {
     expect([...loaded].sort()).toEqual(['brands-tab', 'coupons-tab', 'flash-sales-tab']);
     await act(async () => {
       item('Đơn hàng').focus();
-      await settle(6);
+      await settle(5);
     });
-    expect([...loaded].sort()).toEqual(['brands-tab', 'coupons-tab', 'dashboard-tab', 'flash-sales-tab', 'orders-tab', 'returns-tab']);
+    expect([...loaded].sort()).toEqual(['brands-tab', 'coupons-tab', 'flash-sales-tab', 'orders-tab', 'returns-tab']);
     expect(host.querySelector('[data-tab]')).toBeNull();
     expect(window.location.search).toBe('');
     await act(async () => root.unmount());

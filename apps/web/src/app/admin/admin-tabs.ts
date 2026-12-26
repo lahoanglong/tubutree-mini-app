@@ -14,7 +14,6 @@ export type Tab =
   | 'staffRoster'
   | 'shiftApproval'
   | 'payroll'
-  | 'dashboard'
   | 'dealers'
   | 'b2bInquiries'
   | 'dealerClaims'
@@ -50,7 +49,6 @@ export type Tab =
   | 'posCredits'
   | 'reviews'
   | 'subscriptions'
-  | 'analytics'
   | 'launchWatch'
   | 'noel'
   | 'growth'
@@ -83,7 +81,11 @@ const PRICE_KEYWORDS = 'bảng giá sku pancake giá 0đ';
 const CATEGORY_BULK_KEYWORDS = 'gán danh mục hàng loạt gợi ý danh mục';
 /** Từ khoá của hai mục đã gộp: có cả từ khoá của từng tab con để gõ tên cũ vẫn ra mục. */
 const PRODUCT_KEYWORDS = `ảnh mô tả sửa sản phẩm danh mục ẩn hiện nổi bật ${CATEGORY_TREE_KEYWORDS} ${REFILL_KEYWORDS}`;
-const PRODUCT_CHECK_KEYWORDS = `kiểm tra catalog dán danh sách sửa nhiều món thẻ dịp ẩn hiện hoàn tác chất lượng catalog quét dữ liệu ảnh vỡ thiếu phân loại mô tả ngắn thực phẩm hoa ảnh lệch tên mô tả trống kiểm tra csv tồn kho giả biến thể giá 0 mô tả AI thống kê AI tư vấn ${IMAGE_KEYWORDS} ${PRICE_KEYWORDS} ${CATEGORY_BULK_KEYWORDS}`;
+const FUNNEL_KEYWORDS = 'phễu mua theo khu phễu đơn theo mảng hàng';
+const REPEAT_KEYWORDS = 'giữ chân khách & chỉ số chính quay lại khách cũ voucher cohort';
+const SOURCE_KEYWORDS = 'nguồn khách AI tư vấn khách thống kê AI';
+const REPORT_KEYWORDS = `tổng quan chỉ số doanh thu đã thu sẵn sàng mở bán chiến dịch ${FUNNEL_KEYWORDS} ${REPEAT_KEYWORDS} ${SOURCE_KEYWORDS}`;
+const PRODUCT_CHECK_KEYWORDS = `kiểm tra catalog dán danh sách sửa nhiều món thẻ dịp ẩn hiện hoàn tác chất lượng catalog quét dữ liệu ảnh vỡ thiếu phân loại mô tả ngắn thực phẩm hoa ảnh lệch tên mô tả trống kiểm tra csv tồn kho giả biến thể giá 0 mô tả AI ${IMAGE_KEYWORDS} ${PRICE_KEYWORDS} ${CATEGORY_BULK_KEYWORDS}`;
 
 /** Tab con ứng với chữ gõ ở ô "Tìm mục": tên các mục menu cũ đã gộp vẫn mở đúng chỗ. */
 const SECTION_KEYWORDS: Partial<Record<Tab, readonly (readonly [target: { tab: Tab; section: string | null }, words: string])[]>> = {
@@ -98,6 +100,11 @@ const SECTION_KEYWORDS: Partial<Record<Tab, readonly (readonly [target: { tab: T
     [{ tab: 'catalogQuality', section: 'danh-muc' }, CATEGORY_BULK_KEYWORDS],
   ],
   notificationTemplates: [[{ tab: 'notificationTemplates', section: TEMPLATE_PREVIEW_HASH }, TEMPLATE_PREVIEW_KEYWORDS]],
+  reports: [
+    [{ tab: 'reports', section: 'pheu-mua' }, FUNNEL_KEYWORDS],
+    [{ tab: 'reports', section: 'khach-quay-lai' }, REPEAT_KEYWORDS],
+    [{ tab: 'reports', section: 'nguon-khach' }, SOURCE_KEYWORDS],
+  ],
 };
 
 /** Chỗ mở khi chọn mục `tab` từ kết quả tìm `query`; chữ gõ nằm trong tên mục hoặc không khớp tab con nào thì mở mục như thường. Dưới 4 ký tự khớp quá rộng nên không dò tab con theo dấu #. */
@@ -131,12 +138,10 @@ const NAV_GROUPS: { label: string; items: TabItem[] }[] = [
   {
     label: 'Tổng quan',
     items: [
-      { k: 'dashboard', label: 'Tổng quan chỉ số' },
       { k: 'growth', label: 'Trung tâm tăng trưởng', keywords: 'phễu chuyển đổi quay lại mua lần 2 game công tắc game ghép cặp đoán xuất xứ giỏ đúng việc chọn chuẩn xanh căn bếp không nhựa điểm danh trần điểm xanh hộ chiếu xanh mời bạn mss zalo banner miễn phí giao quà tặng 0đ' },
-      { k: 'analytics', label: 'Giữ chân khách & chỉ số chính' },
       { k: 'launchWatch', label: 'Theo dõi 72h sau launch', keywords: 'launch phễu đổi rác gian lận đơn thứ hai 72 giờ' },
       { k: 'noel', label: 'Noel', keywords: 'noel giáng sinh cây thông tuyết lịch quà trang trí thiệp quay lại hôm sau game thưởng' },
-      { k: 'reports', label: 'Báo cáo' },
+      { k: 'reports', label: 'Báo cáo', keywords: REPORT_KEYWORDS },
     ],
   },
   {

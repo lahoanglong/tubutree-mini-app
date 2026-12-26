@@ -43,7 +43,7 @@ import { DealerTabs } from './_tabs/dealer-tabs';
 import { DEFAULT_TAB, TABS, WASTE_INBOX_SEEDS, adminNavGroups, adminTabs, fallbackTab, isTabKey, isWasteInboxKey, navItemOf } from './admin-tabs';
 import { noelTabState, partnerTabsFor, searchTarget, staffTabs, tabsOf, type Tab, type WasteInboxKey } from './admin-tabs';
 import type { ReturnsFilter } from './_tabs/returns-tab';
-import { readUrlState, queueSort, queueStatus, writeUrlState, INBOX_ORDER_QUEUE, NO_ORDERS_URL_EXTRAS } from './admin-url-state';
+import { redirectLegacyReportLink, readUrlState, queueSort, queueStatus, writeUrlState, INBOX_ORDER_QUEUE, NO_ORDERS_URL_EXTRAS } from './admin-url-state';
 
 const B2bInquiriesTab = lazyTab(() => import('@/components/admin/b2b-inquiries-tab').then((m) => m.B2bInquiriesTab));
 const DealerClaimsTab = lazyTab(() => import('@/components/admin/dealer-claims-tab').then((m) => m.DealerClaimsTab));
@@ -72,7 +72,6 @@ const MerchantFulfilmentTab = lazyTab(() => import('@/components/admin/merchant-
 const CampaignsTab = lazyTab(() => import('@/components/admin/campaigns-tab').then((m) => m.CampaignsTab));
 const BundlesTab = lazyTab(() => import('@/components/admin/bundles-tab').then((m) => m.BundlesTab));
 const NotificationTemplatesTab = lazyTab(() => import('@/components/admin/notification-templates-tab').then((m) => m.NotificationTemplatesTab));
-const AnalyticsTab = lazyTab(() => import('./analytics-tab').then((m) => m.AnalyticsTab));
 const LaunchWatchTab = lazyTab(() => import('@/components/admin/launch-watch-tab').then((m) => m.LaunchWatchTab));
 const NoelMetricsTab = lazyTab(() => import('@/components/admin/noel-metrics-tab').then((m) => m.NoelMetricsTab));
 const GrowthHubTab = lazyTab(() => import('./growth-hub/growth-hub-tab').then((m) => m.GrowthHubTab));
@@ -85,7 +84,6 @@ const CommunityModerationTab = lazyTab(() => import('@/components/admin/communit
 // 13 tab tách khỏi khung đi qua 4 khối `_tabs/group-*` (mỗi khối một chunk), không import thẳng từng tệp tab: mỗi chunk lười làm mọi trang nặng
 // thêm khoảng 18 B, và /vuon-xanh đang sát trần 314.300 B.
 const DealersTab = lazyTab(() => import('./_tabs/group-accounts').then((m) => m.DealersTab));
-const DashboardTab = lazyTab(() => import('./_tabs/group-ops').then((m) => m.DashboardTab));
 const OrdersTab = lazyTab(() => import('./_tabs/group-ops').then((m) => m.OrdersTab));
 const ReturnsTab = lazyTab(() => import('./_tabs/group-ops').then((m) => m.ReturnsTab));
 const UsersTab = lazyTab(() => import('./_tabs/group-accounts').then((m) => m.UsersTab));
@@ -100,7 +98,6 @@ const AcademyTab = lazyTab(() => import('./_tabs/group-content').then((m) => m.A
 
 /** Tab → thành phần tải lười của nó. Thiếu một tab thì TypeScript báo ngay: tab mới luôn có tệp riêng và được tải trước khi rê tới. */
 const TAB_VIEWS: Record<Exclude<Tab, 'inbox'>, { preload: () => Promise<unknown> }> = {
-  dashboard: DashboardTab,
   dealers: DealersTab,
   b2bInquiries: B2bInquiriesTab,
   dealerClaims: DealerClaimsTab,
@@ -142,7 +139,6 @@ const TAB_VIEWS: Record<Exclude<Tab, 'inbox'>, { preload: () => Promise<unknown>
   academy: AcademyTab,
   quickReplies: QuickReplyTab,
   notificationTemplates: NotificationTemplatesTab,
-  analytics: AnalyticsTab,
   launchWatch: LaunchWatchTab,
   noel: NoelMetricsTab,
   growth: GrowthHubTab,
@@ -187,6 +183,7 @@ export default function AdminPage() {
     enabled: status === 'authenticated' && role === 'STAFF',
   });
   useEffect(() => {
+    redirectLegacyReportLink();
     const u = readUrlState();
     if (u.tab) setTabState(u.tab);
     if (u.recycling) setOrdersRecycling(u.recycling);
@@ -499,7 +496,6 @@ export default function AdminPage() {
           <DealerTabs active={active} allowed={allowed} onSelect={setTab} inboxEnabled={allowed.has('inbox')} />
           <TabErrorBoundary key={active} tabLabel={TABS.find((t) => t.k === active)?.label ?? ''} onGoHome={!allowed.has('inbox') || active === 'inbox' ? undefined : () => setTab('inbox')}>
           {active === 'inbox' && <OpsInboxTab onOpen={openInbox} onOpenStat={openStat} onOpenHealth={() => setTab('opsHealth')} isAdmin={isAdmin} callsWaitingGuests={!isAdmin && canReviewReturns}/>}
-          {active === 'dashboard' && <DashboardTab onSelectTab={setTab} onOpenRecyclingQueue={openRecyclingQueue} onOpenPancakeQueue={openPancakeQueue} onOpenOrder={openOrderByCode} />}
           {active === 'dealers' && <DealersTab />}
           {active === 'b2bInquiries' && <B2bInquiriesTab />}
           {active === 'dealerClaims' && <DealerClaimsTab canReview={isAdmin} />}
@@ -572,7 +568,6 @@ export default function AdminPage() {
           {active === 'academy' && <AcademyTab />}
           {active === 'quickReplies' && <QuickReplyTab />}
           {active === 'notificationTemplates' && <NotificationTemplatesTab canEditAll={isAdmin} />}
-          {active === 'analytics' && <AnalyticsTab onOpenReports={allowed.has('reports') ? () => setTab('reports') : undefined} />}
           {active === 'launchWatch' && <LaunchWatchTab />}
           {active === 'noel' && noel === 'on' && <NoelMetricsTab />}
           {active === 'growth' && (
@@ -584,7 +579,7 @@ export default function AdminPage() {
           {active === 'catalogQuality' && <CatalogQualityTab />}
           {active === 'merchShelves' && <MerchShelvesTab />}
           {active === 'refillPairs' && <RefillPairsTab />}
-          {active === 'reports' && <ReportsTab key={reportsSeed} initialPreset={reportsSeed > 0 ? 'today' : undefined} sections={reportSectionsFor(isAdmin, accessQ.data?.staffPermissions ?? [])} />}
+          {active === 'reports' && <ReportsTab key={reportsSeed} initialPreset={reportsSeed > 0 ? 'today' : undefined} isAdmin={isAdmin} onOpen={setTab} sections={reportSectionsFor(isAdmin, accessQ.data?.staffPermissions ?? [])} />}
           </TabErrorBoundary>
         </div>
       </div>

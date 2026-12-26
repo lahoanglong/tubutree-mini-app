@@ -22,7 +22,7 @@ const CORE: string[] = [
   'app/admin/_tabs/config-tab.tsx',
   'app/admin/_tabs/content-kit-tab.tsx',
   'app/admin/_tabs/coupons-tab.tsx',
-  'app/admin/_tabs/dashboard-tab.tsx',
+  'components/admin/reports-stats-row.tsx',
   'app/admin/_tabs/dealers-tab.tsx',
   'app/admin/_tabs/faq-tab.tsx',
   'app/admin/_tabs/flash-sales-tab.tsx',

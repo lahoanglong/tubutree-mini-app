@@ -2,8 +2,9 @@
 
 import type { ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { ChevronDown } from 'lucide-react';
 import type { AiReadiness, CampaignPresetStatus, CampaignReadinessDto, PriceAnomalyReadiness } from '@tubutree/shared-types';
-import { BTN_LINK, ListSkeleton, LoadError, ToneBadge } from '@/components/admin/ui';
+import { BTN_LINK, LoadError, ToneBadge } from '@/components/admin/ui';
 import { loadErrorText } from '@/lib/admin-error-text';
 import { formatDate } from '@/lib/format-date';
 import { formatVnd } from '@/lib/format-vnd';
@@ -116,26 +117,47 @@ function Body({ d, onOpen }: { d: CampaignReadinessDto; onOpen: (t: ReadinessTar
   );
 }
 
+/** Một dòng gọn cho bảng sẵn sàng còn việc: bấm mới mở đủ bảng, để số liệu vẫn ở màn đầu. */
+export function ReadinessRow({ summary, children }: { summary: string; children: ReactNode }) {
+  return (
+    <details className="group rounded-card border border-warning-fg bg-stone-0">
+      <summary data-readiness-summary className="flex min-h-11 cursor-pointer items-center justify-between gap-2 px-3 text-sm font-semibold text-stone-900">
+        {summary}
+        <ChevronDown aria-hidden="true" className="h-4 w-4 shrink-0 group-open:rotate-180" />
+      </summary>
+      <div className="px-3 pb-3">{children}</div>
+    </details>
+  );
+}
+
+/** Đợt đã qua không tính là việc còn thiếu; API trả `missing` cho mã chưa từng tạo kể cả khi đã qua hạn. */
+function unmetCount(d: CampaignReadinessDto): number {
+  const now = Date.parse(d.generatedAt);
+  const presets = [...d.coupons, ...d.combos].filter((c) => (c.status === 'missing' || c.status === 'inactive') && !(c.endAt && Date.parse(c.endAt) < now)).length;
+  const price = d.priceAnomalies.flagged > 0 || d.priceAnomalies.publicProductsLowBasePrice > 0 ? 1 : 0;
+  const ai = d.ai.enabled && d.ai.providerInUse ? 0 : 1;
+  return presets + price + ai;
+}
+
 /**
- * Thẻ chỉ đọc "Sẵn sàng chiến dịch và AI" ở trang Tổng quan chỉ số (W89-01): bộ mã 12.12 và combo Tết còn tắt hay đã bật, số giá lỗi,
- * và AI tư vấn đang chạy provider nào. Việc bật/tắt làm ở tab Mã giảm giá, Combo; danh sách giá lỗi ở Kiểm tra sản phẩm; thẻ này chỉ dẫn tới đó.
+ * Bộ mã 12.12 và combo Tết còn tắt hay đã bật, số giá lỗi, và AI tư vấn đang chạy provider nào; chỉ hiện khi còn mục chưa đạt. Chỉ đọc:
+ * việc bật/tắt làm ở tab Mã giảm giá, Combo; danh sách giá lỗi ở Kiểm tra sản phẩm.
  */
 export function CampaignReadinessCard({ onOpen }: { onOpen: (t: ReadinessTarget) => void }) {
   const q = useQuery({ queryKey: ['admin-campaign-readiness'], queryFn: getCampaignReadiness });
+  if (q.isLoading) return null;
+  if (q.isError || !q.data) {
+    return (
+      <LoadError onRetry={() => void q.refetch()} retrying={q.isFetching}>
+        {`Không tải được trạng thái chiến dịch. ${loadErrorText(q.error)}`}
+      </LoadError>
+    );
+  }
+  const unmet = unmetCount(q.data);
+  if (unmet === 0) return null;
   return (
-    <section aria-labelledby="campaign-readiness-title" className="rounded-card border border-stone-200 bg-stone-0 p-3 shadow-card" aria-busy={q.isFetching || undefined}>
-      <h2 id="campaign-readiness-title" className="m-0 mb-2 font-display text-lg font-semibold text-stone-900">
-        Sẵn sàng chiến dịch và AI
-      </h2>
-      {q.isLoading ? (
-        <ListSkeleton label="Đang tải trạng thái chiến dịch" rows={3} className="h-12" />
-      ) : q.isError || !q.data ? (
-        <LoadError onRetry={() => void q.refetch()} retrying={q.isFetching}>
-          {`Không tải được trạng thái chiến dịch. ${loadErrorText(q.error)}`}
-        </LoadError>
-      ) : (
-        <Body d={q.data} onOpen={onOpen} />
-      )}
-    </section>
+    <ReadinessRow summary={`Đợt khuyến mãi và AI: ${unmet} mục chưa đạt`}>
+      <Body d={q.data} onOpen={onOpen} />
+    </ReadinessRow>
   );
 }
