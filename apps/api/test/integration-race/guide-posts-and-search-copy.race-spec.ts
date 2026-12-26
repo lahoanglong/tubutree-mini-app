@@ -148,4 +148,24 @@ describe('nạp chữ tìm kiếm', () => {
     expect(plan.problems.join()).toContain(reason);
     expect(await texts()).toEqual(before);
   });
+
+  it('gói có thêm mô tả ngắn: đối chiếu, ghi và hoàn tác cả ô đó, nhật ký mang tên gói riêng', async () => {
+    const batch = 'script:gps-goi-rieng';
+    const short = () => db.product.findUnique({ where: { id: 'gps-a' }, select: { metaTitle: true, metaDesc: true, description: true, shortDesc: true } });
+    const one: SearchCopyItem[] = [{ ...items[0]!, cu: { ...cu[0]!, shortDesc: 'Ngắn cũ' }, moi: { ...moi[0]!, shortDesc: 'Ngắn mới' } }];
+    await db.adminAuditLog.deleteMany({ where: { actorId: batch } });
+    await db.product.update({ where: { id: 'gps-a' }, data: { shortDesc: 'Người khác sửa' } });
+    expect((await runSearchCopy(db, one, { apply: true, undo: false, batch })).problems.join()).toContain('shortDesc đã bị sửa');
+    expect(await short()).toEqual({ ...cu[0], shortDesc: 'Người khác sửa' });
+
+    await db.product.update({ where: { id: 'gps-a' }, data: { shortDesc: 'Ngắn cũ' } });
+    await runSearchCopy(db, one, { apply: true, undo: false, batch });
+    expect(await short()).toEqual(one[0]!.moi);
+    await runSearchCopy(db, one, { apply: true, undo: true, batch });
+    expect(await short()).toEqual(one[0]!.cu);
+
+    const logs = await db.adminAuditLog.findMany({ where: { actorId: batch } });
+    await db.adminAuditLog.deleteMany({ where: { actorId: batch } });
+    expect(logs).toHaveLength(2);
+  });
 });
