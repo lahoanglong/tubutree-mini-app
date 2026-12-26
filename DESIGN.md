@@ -142,7 +142,7 @@ Khung Reel là `ProductStoryShowcase` với `fullscreen` và `reel`: thanh đáy
 
 ### Trang shop
 
-`ShopHeader`, `ShopStatsRow`, `ShopTopBar`, `ShopSection` (vẽ theo `layout` của bộ sưu tập: kệ ≤10, lưới ≤6, dòng ≤5, combo), `TierBadge` (ẩn bậc thấp nhất). `StorefrontTrustChips`: dải cam kết ngay dưới số liệu, hàng chip gọn chữ ngắn (tối đa hai hàng ở 375px, chip chỉ để đọc) trên Mini và web dưới md, bốn ô chữ đủ từ md; chữ và luật bỏ chip đổi trả khi `returns.window_days` = 0 ở `packages/app-core/src/commerce/storefront-trust.ts`.
+`ShopHeader`, `ShopStatsRow`, `ShopTopBar`, `ShopSection` (vẽ theo `layout` của bộ sưu tập: kệ ≤10, lưới ≤6, dòng ≤5, combo), `TierBadge` (ẩn bậc thấp nhất). `StorefrontTrustChips`: dải cam kết sau hàng món đầu (gian khu: sau hai thẻ đầu của lưới; tab khác: dưới nội dung tab), hàng chip gọn chữ ngắn (tối đa hai hàng ở 375px, chip chỉ để đọc) trên Mini và web dưới md, bốn ô chữ đủ từ md; chữ và luật bỏ chip đổi trả khi `returns.window_days` = 0 ở `packages/app-core/src/commerce/storefront-trust.ts`.
 
 ### Theo dõi đơn hàng
 

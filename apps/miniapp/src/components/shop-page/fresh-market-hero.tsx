@@ -1,19 +1,16 @@
-import { fillCopy } from '@tubutree/app-core/shop-copy';
+import { ZONE_HCM_ONLY_LABEL, type DaysOff } from '@tubutree/shared-types';
+import { ZoneCutoffStrip } from './zone-market-grid';
 import '../../css/fresh-market.css';
 
-/** Đầu trang khu Thực phẩm (giao diện chợ tươi): tên khu, câu giới thiệu, hai chip chữ trung tính (chưa hứa gói lẻ hay độ tươi tới khi gói lẻ được nối thật) và nhãn đối tác giao. `badge` lấy từ cấu hình công khai (`foodZone.badge`). */
-export function FreshMarketHero({ badge }: { badge: string }) {
+/** Một dòng giao hàng ở đầu khu Thực phẩm: ai giao, giao ở đâu, giờ chốt (như web `/thuc-pham`). Tên khu đã là tiêu đề gian hàng. `badge` lấy từ cấu hình công khai (`foodZone.badge`). */
+export function FreshMarketHero({ badge, cutoff, daysOff }: { badge: string; cutoff: string | null | undefined; daysOff?: DaysOff }) {
   return (
-    <header className="tubu-fm-hero" data-fresh-market-hero="">
-      <h2 className="tubu-fm-title">{fillCopy('zone.freshTitle')}</h2>
-      <p className="tubu-fm-sub">{fillCopy('zone.freshSub')}</p>
-      <ul className="tubu-fm-chips">
-        <li className="tubu-fm-chip">{fillCopy('zone.freshChip1')}</li>
-        <li className="tubu-fm-chip">{fillCopy('zone.freshChip2')}</li>
-      </ul>
+    <p className="tubu-fm-hero" data-fresh-market-hero="">
       <span className="tubu-fm-partner" data-partner-badge="">
         {badge}
       </span>
-    </header>
+      {` · ${ZONE_HCM_ONLY_LABEL}`}
+      <ZoneCutoffStrip cutoff={cutoff} daysOff={daysOff} before=" · " />
+    </p>
   );
 }

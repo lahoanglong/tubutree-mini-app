@@ -6,8 +6,12 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { STOREFRONT_TRUST_TITLE } from '@tubutree/app-core/commerce/storefront-trust';
 import StorefrontPage from './page';
 
-const mocks = vi.hoisted(() => ({ sf: null as unknown }));
+const mocks = vi.hoisted(() => ({ sf: null as unknown, config: undefined as unknown }));
 
+vi.mock('@tubutree/app-core/api/config', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@tubutree/app-core/api/config')>()),
+  getPublicConfig: async () => mocks.config,
+}));
 vi.mock('next/navigation', () => ({
   notFound: () => {
     throw new Error('NEXT_NOT_FOUND');
@@ -51,6 +55,7 @@ const html = async () => {
 
 beforeEach(() => {
   mocks.sf = SF;
+  mocks.config = undefined;
 });
 
 describe('trang gian hàng /s/[slug] — tin cậy chỉ khi đúng sự thật (D3-02, D5-05)', () => {
@@ -202,6 +207,32 @@ describe('trang gian hàng — khung shop giống Mini App', () => {
     expect((await html()).textContent).not.toContain('Tân binh');
     mocks.sf = { ...SF, ownerTier: { name: 'Cây Con', emoji: '🌿', publicBadge: true } };
     expect((await html()).textContent).toContain('CTV Cây Con');
+  });
+
+  const PARTNER = { type: 'MERCHANT', isPartner: true, approved: true, warehouseAddress: '12 Lê Lợi', warehousePhone: '0900000000' };
+
+  it('món lên trước: tab, bộ đầu, kho xuất hàng và cam kết, bộ hai, rồi mới tới lời mời sang khu khác', async () => {
+    mocks.config = { zoneCards: [{ key: 'food', slug: 'linh' }] };
+    mocks.sf = { ...SF, ...PARTNER, collections: [col(1), col(2)] };
+    const box = await html();
+    const marks: [string, Element | null][] = [
+      ['tab', box.querySelector('[role="tablist"]')],
+      ['bộ 1', box.querySelector('a[href="/san-pham/sp-1"]')],
+      ['hotline', box.querySelector('a[href="tel:0900000000"]')],
+      ['cam kết', trustSection(box)],
+      ['bộ 2', box.querySelector('a[href="/san-pham/sp-2"]')],
+      ['khu khác', box.querySelector('[data-testid="zone-switcher"]')],
+    ];
+    for (const [name, el] of marks) expect(el, name).toBeTruthy();
+    const sorted = [...marks].sort(([, a], [, b]) => (a!.compareDocumentPosition(b!) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1));
+    expect(sorted.map(([n]) => n)).toEqual(marks.map(([n]) => n));
+  });
+
+  it('gian hàng chưa có món: kho xuất hàng và cam kết vẫn còn', async () => {
+    mocks.sf = { ...SF, ...PARTNER, collections: [] };
+    const box = await html();
+    expect(box.querySelector('a[href="tel:0900000000"]')).not.toBeNull();
+    expect(trustSection(box)).toBeTruthy();
   });
 
   it('dải cam kết có cả ở điện thoại: hàng chip gọn chữ ngắn (dưới md), bốn ô chữ đủ từ md; một bộ thẻ cho mọi khổ', async () => {

@@ -50,7 +50,7 @@ export function MealKitSection() {
   if (kits.length > 0 && !seen) setSeen(true);
   if (kits.length === 0 && !seen) return null;
   return (
-    <section aria-label={fillWebCopy('mealKit.title')} data-meal-kit-section="" className="mb-4">
+    <section aria-label={fillWebCopy('mealKit.title')} data-meal-kit-section="">
       <h2 className="text-lg font-extrabold text-[var(--fm-leaf)]">{fillWebCopy('mealKit.title')}</h2>
       <p className="text-sm">{fillWebCopy('mealKit.sub')}</p>
       <div role="group" aria-label={fillWebCopy('mealKit.peopleLabel')} className="my-2 flex gap-2">

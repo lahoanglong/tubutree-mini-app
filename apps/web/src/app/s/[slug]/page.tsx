@@ -141,8 +141,6 @@ export default async function StorefrontPage({
       {/* Ghi nhớ gian hàng để đơn đặt sau đó còn ghi nhận hoa hồng CTV + áp combo của gian hàng. */}
       <StorefrontTracker slug={sf.slug} type={sf.type ?? undefined} referralCode={sf.referralCode} />
 
-      {zoneKey !== 'main' && <ZoneSwitcher tabs={zoneTabs} current={zoneKey} />}
-
       <StorefrontBody
         storefront={{
           slug: sf.slug,
@@ -165,6 +163,7 @@ export default async function StorefrontPage({
       {collections.length === 0 && <StorefrontEmpty referralCode={sf.referralCode} />}
       {sf.type === 'CTV' && <LearnStorefrontLink referralCode={sf.referralCode} />}
       {collections.length > 0 && <MoreAtTubuLink referralCode={sf.referralCode} />}
+      {zoneKey !== 'main' && <ZoneSwitcher tabs={zoneTabs} current={zoneKey} />}
       {jsonLd && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(jsonLd) }} />}
     </main>
   );

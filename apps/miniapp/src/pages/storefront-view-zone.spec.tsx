@@ -22,6 +22,9 @@ vi.mock('../utils/haptic', () => ({ haptic: vi.fn() }));
 import StorefrontViewPage from './storefront-view';
 import { viStorefront } from '../i18n/vi-storefront';
 
+/** Thẻ món trong lưới khu, không tính ô dải cam kết chen sau hàng đầu. */
+const CARDS = '[data-zone-market] > li:not([data-zone-insert])';
+
 /** Ảnh fixture tự sinh (SVG nội tuyến, không tải ảnh ngoài, không ảnh của đối thủ). */
 const fixtureImage = (label: string, color: string) =>
   `data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"><rect width="200" height="200" fill="${color}"/><text x="100" y="105" text-anchor="middle" font-size="24">${label}</text></svg>`)}`;
@@ -73,14 +76,14 @@ describe('StorefrontViewPage — gian hàng khu kiểu chợ (TB-84)', () => {
       return { data: synced.slice((page - 1) * limit, page * limit), meta: { total: synced.length, page, limit, totalPages: Math.ceil(synced.length / limit) } };
     });
     const { container } = renderPage('an-ngon');
-    await waitFor(() => expect(container.querySelectorAll('[data-zone-market] li').length).toBe(20));
+    await waitFor(() => expect(container.querySelectorAll(CARDS).length).toBe(20));
     expect(mocks.fetchProducts).toHaveBeenCalledWith(expect.objectContaining({ storefront: 'an-ngon', inStock: 'true', page: 1, limit: 20 }));
-    const first = container.querySelector('[data-zone-market] li')!;
+    const first = container.querySelector(CARDS)!;
     expect(first.textContent).toContain('Mua hộ đặt trước');
     expect(first.textContent).toContain('Hình minh hoạ');
     expect(screen.getByText('25')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Xem thêm' }));
-    await waitFor(() => expect(container.querySelectorAll('[data-zone-market] li').length).toBe(25));
+    await waitFor(() => expect(container.querySelectorAll(CARDS).length).toBe(25));
     expect(screen.queryByRole('button', { name: 'Xem thêm' })).toBeNull();
   });
 
@@ -100,9 +103,9 @@ describe('StorefrontViewPage — gian hàng khu kiểu chợ (TB-84)', () => {
     await waitFor(() => expect(container.querySelector('[data-zone-body]')).not.toBeNull());
     expect(screen.queryByText('0')).toBeNull();
     release();
-    await waitFor(() => expect(container.querySelectorAll('[data-zone-market] li').length).toBe(20));
+    await waitFor(() => expect(container.querySelectorAll(CARDS).length).toBe(20));
     fireEvent.click(screen.getByRole('button', { name: 'Xem thêm' }));
-    await waitFor(() => expect(container.querySelectorAll('[data-zone-market] li').length).toBe(21));
+    await waitFor(() => expect(container.querySelectorAll(CARDS).length).toBe(21));
   });
 
   describe('mở từ "Xem tất cả" ở trang tìm (?q=)', () => {
@@ -311,11 +314,40 @@ describe('StorefrontViewPage — khu thực phẩm "Giao bởi Chợ Deli" (cờ
     const { container } = renderPage('an-ngon');
     await waitFor(() => expect(container.querySelector('[data-fresh-market-hero]')).not.toBeNull());
     expect(container.querySelector('[data-zone-theme="fresh-market"]')).not.toBeNull();
-    expect(screen.getByText('Thực phẩm Chợ Deli')).toBeTruthy();
-    await waitFor(() => expect(container.querySelectorAll('[data-zone-market] li').length).toBe(2));
-    const cards = container.querySelectorAll('[data-zone-market] li');
+    await waitFor(() => expect(container.querySelectorAll(CARDS).length).toBe(2));
+    const cards = container.querySelectorAll(CARDS);
     for (const li of Array.from(cards)) expect(li.querySelector('.tubu-fm-card-badge')?.textContent).toBe('Giao bởi Chợ Deli');
     expect(container.querySelector('[data-zone-cutoff]')).not.toBeNull();
+  });
+
+  it('món lên trước: một dòng giao hàng, hai món đầu, cam kết, món còn lại, rồi mới tới lời mời sang khu khác', async () => {
+    mocks.getPublicConfig.mockResolvedValue(FOOD);
+    mocks.getPublicStorefront.mockImplementation(async (slug: string) => {
+      const sf = storefront(slug);
+      sf.collections[0]!.items.push({ product: P('p3', 'Mật ong', 90000) });
+      return sf;
+    });
+    const { container } = renderPage('an-ngon');
+    await waitFor(() => expect(container.querySelectorAll(CARDS).length).toBe(3));
+    const line = container.querySelector('[data-fresh-market-hero]')!;
+    expect(line.textContent).toMatch(/^Giao bởi Chợ Deli · Chỉ giao TP\.HCM · .*10:00/);
+    expect(line.querySelector('[data-zone-cutoff]')).not.toBeNull();
+    const order = Array.from(container.querySelectorAll(`[data-fresh-market-hero], ${CARDS}, [data-testid="storefront-trust"], [data-zone-switcher]`)).map((e) =>
+      e.matches(CARDS) ? 'món' : e.matches('[data-testid="storefront-trust"]') ? 'cam kết' : e.matches('[data-zone-switcher]') ? 'khu khác' : 'giao hàng',
+    );
+    expect(order).toEqual(['giao hàng', 'món', 'món', 'cam kết', 'món', 'khu khác']);
+  });
+
+  it('gian khu rỗng hoặc đang tìm: dải cam kết vẫn còn, một lần', async () => {
+    mocks.getPublicConfig.mockResolvedValue(FOOD);
+    mocks.getPublicStorefront.mockImplementation(async (slug: string) => ({ ...storefront(slug), collections: [] }));
+    const { unmount } = renderPage('an-ngon');
+    await screen.findByText(viStorefront.emptyHeading);
+    expect(screen.getAllByTestId('storefront-trust')).toHaveLength(1);
+    unmount();
+    renderPage('an-ngon', '?q=zzz');
+    await screen.findByText('Không thấy món nào khớp “zzz” trong khu này.');
+    expect(screen.getAllByTestId('storefront-trust')).toHaveLength(1);
   });
 
   it('nhãn chỉ trên món của Chợ Deli: món thương hiệu khác trong cùng khu không mang nhãn', async () => {
@@ -326,8 +358,8 @@ describe('StorefrontViewPage — khu thực phẩm "Giao bởi Chợ Deli" (cờ
       return sf;
     });
     const { container } = renderPage('an-ngon');
-    await waitFor(() => expect(container.querySelectorAll('[data-zone-market] li').length).toBe(3));
-    const badges = Array.from(container.querySelectorAll('[data-zone-market] li')).map((li) => li.querySelector('.tubu-fm-card-badge') !== null);
+    await waitFor(() => expect(container.querySelectorAll(CARDS).length).toBe(3));
+    const badges = Array.from(container.querySelectorAll(CARDS)).map((li) => li.querySelector('.tubu-fm-card-badge') !== null);
     expect(badges).toEqual([true, true, false]);
   });
 

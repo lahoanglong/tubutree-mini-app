@@ -12,51 +12,16 @@
 }
 
 .tubu-fm-hero {
-  margin: 0 0 12px;
-  padding: 20px 16px 16px;
+  margin: 0 16px 12px;
   color: var(--fm-leaf);
-  background: radial-gradient(circle at 92% -20%, var(--fm-leaf-soft) 0 42%, transparent 43%);
-  border-bottom: 2px dashed var(--fm-leaf-soft);
-}
-
-.tubu-fm-title {
-  margin: 0;
-  font-size: 22px;
-  line-height: 28px;
-  font-weight: 800;
-  letter-spacing: 0;
-}
-
-.tubu-fm-sub {
-  margin: 4px 0 0;
   font-size: 14px;
   line-height: 20px;
 }
 
-.tubu-fm-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: 12px 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.tubu-fm-chip {
-  padding: 4px 10px;
-  border-radius: 999px;
-  background: var(--fm-leaf-soft);
-  color: var(--fm-leaf);
-  font-size: 12px;
-  line-height: 16px;
-  font-weight: 600;
-}
-
 .tubu-fm-partner {
-  display: inline-block;
-  margin-top: 12px;
-  padding: 4px 10px;
+  padding: 2px 6px;
   border-radius: 6px;
+  white-space: nowrap;
   background: var(--fm-carrot);
   color: var(--color-text-inverse);
   font-size: 12px;
@@ -80,8 +45,4 @@
 [data-zone-theme='fresh-market'] [data-market-image] {
   background: var(--color-bg-surface);
   border: 1px solid var(--fm-leaf-soft);
-}
-
-[data-zone-theme='fresh-market'] [data-zone-cutoff] {
-  background: var(--fm-leaf-soft);
 }

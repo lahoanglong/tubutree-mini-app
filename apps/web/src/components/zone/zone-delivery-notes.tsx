@@ -1,9 +1,9 @@
 'use client';
 
 import type { PublicConfig } from '@tubutree/app-core/api/config';
-import { foodScheduleOf, ZONE_HCM_ONLY_LABEL, zoneDeliveryNotes, zonesInCart } from '@tubutree/shared-types';
+import { foodScheduleOf, ZONE_HCM_ONLY_LABEL, zoneDeliveryNotes, zonesInCart, type DaysOff } from '@tubutree/shared-types';
 import { useHydrated } from '@/lib/use-hydrated';
-import { useTickingNow } from './food-cutoff-countdown';
+import { FoodCutoffCountdown, useTickingNow } from './food-cutoff-countdown';
 import { usePublicConfig } from '@/lib/use-public-config';
 import { visibleDeliveryZones } from '@/lib/visible-delivery-zones';
 
@@ -32,6 +32,22 @@ export function ZoneDeliveryNotes({ lines, className = '', labelOnly = false, in
     );
   }
   return <ZoneNotesList lines={lines} className={className} initialConfig={initialConfig} />;
+}
+
+/**
+ * Một dòng giao hàng ở đầu trang khu Thực phẩm: ai giao, giao ở đâu, đặt lúc này thì khi nào nhận. Câu giờ chốt đổi độ dài theo giờ nên giữ sẵn hai dòng
+ * ở khổ hẹp, để lưới món không nhảy.
+ */
+export function FoodDeliveryLine({ badge, cutoff, daysOff, serverNow }: { badge: string; cutoff?: string | null; daysOff?: DaysOff; serverNow: string }) {
+  return (
+    <p data-testid="zone-delivery-notes" className="min-h-10 text-sm text-[var(--fm-leaf)] lg:min-h-5">
+      <span data-partner-badge="" className="whitespace-nowrap rounded-md bg-[var(--fm-carrot)] px-1.5 py-0.5 text-xs font-bold text-white">
+        {badge}
+      </span>
+      {` · ${ZONE_HCM_ONLY_LABEL} · `}
+      <FoodCutoffCountdown cutoff={cutoff} daysOff={daysOff} serverNow={serverNow} />
+    </p>
+  );
 }
 
 function ZoneNotesList({ lines, className, initialConfig }: { lines: readonly ZoneLine[]; className: string; initialConfig?: PublicConfig }) {

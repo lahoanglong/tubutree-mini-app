@@ -33,7 +33,7 @@ import { ShopCategoriesTab } from '../components/shop-page/shop-categories-tab';
 import { ShopProductsTab } from '../components/shop-page/shop-products-tab';
 import { StorefrontTrustChips } from '../components/shop-page/storefront-trust-chips';
 import { FreshMarketHero } from '../components/shop-page/fresh-market-hero';
-import { ZoneCatalog, ZoneCutoffStrip, ZoneSearchBox, useZoneCatalog, useZoneSearch } from '../components/shop-page/zone-market-grid';
+import { ZoneCatalog, ZoneSearchBox, useZoneCatalog, useZoneSearch } from '../components/shop-page/zone-market-grid';
 import { ZoneSwitcher } from '../components/shop-page/zone-switcher';
 import { zoneOfSlug } from '@tubutree/app-core/zone-switcher';
 import { usePublicConfig } from '../hooks/use-public-config';
@@ -141,6 +141,10 @@ function StorefrontShop({ sf }: { sf: Storefront }) {
     // Thanh tab dính nên nội dung mới đổi dưới tay khách: kéo thanh tab lên đầu thay vì để trang ở giữa chừng.
     tabsRef.current?.scrollIntoView?.({ block: 'start' });
   };
+  const section = (col: (typeof plan.main)[number]) => <ShopSection key={col.id} collection={col} onSeeAll={() => openTab('products', col.id)} />;
+  // PO A3 (23/11/2026): lúc /config/public chưa về, returnWindowDays chưa có nên chip đổi trả hứa chung "Đổi trả nếu sản phẩm lỗi" ngay từ lần vẽ đầu (dải không nhảy);
+  // chỉ khi máy chủ báo 0 ngày thì chip mới rời đi. Luật ở storefrontTrustChips (app-core). Dải nằm sau hàng món đầu để khách thấy món trước.
+  const trust = <StorefrontTrustChips returnWindowDays={returnWindowDays} />;
 
   return (
     <Page className="page page-bleed" style={{ background: 'var(--color-bg-canvas)' }}>
@@ -172,37 +176,32 @@ function StorefrontShop({ sf }: { sf: Storefront }) {
           <Text variant="caption" tone="tertiary" as="div" data-testid="sample-note">{SAMPLE_STOREFRONT_NOTE}</Text>
         </Box>
       )}
-      {/* PO A3 (23/11/2026): lúc /config/public chưa về, returnWindowDays chưa có nên chip đổi trả hứa chung "Đổi trả nếu sản phẩm lỗi" ngay từ lần vẽ đầu (dải không nhảy);
-          chỉ khi máy chủ báo 0 ngày thì chip mới rời đi. Luật ở storefrontTrustChips (app-core). */}
-      <StorefrontTrustChips returnWindowDays={returnWindowDays} />
-
       {!configSettled && !waitedOut ? (
         // Chưa biết gian hàng có thuộc khu không: giữ khung chờ, đừng vẽ giao diện thường (hay trạng thái rỗng: gian khu không cần bộ sưu tập) rồi
         // đổi sang lưới chợ trước mắt khách. Cấu hình lỗi thì hết chờ, về giao diện thường.
-        <Box mt={3} px={4} data-zone-pending="">
-          <Skeleton style={{ aspectRatio: '3 / 2', minHeight: '12rem', borderRadius: 'var(--radius-control)' }} />
-        </Box>
+        <>
+          <Box mt={3} px={4} data-zone-pending="">
+            <Skeleton style={{ aspectRatio: '3 / 2', minHeight: '12rem', borderRadius: 'var(--radius-control)' }} />
+          </Box>
+          {trust}
+        </>
       ) : isZone ? (
-        <div data-zone-body="" data-zone-theme={foodBadge ? 'fresh-market' : undefined} style={{ paddingTop: foodBadge && !zoneSearch.open ? undefined : 'var(--space-inset-card)' }}>
-          {zoneSearch.open ? (
-            <ZoneSearchBox initial={zoneSearch.raw} onSearch={zoneSearch.search} />
-          ) : (
-            <>
-              {foodBadge && <FreshMarketHero badge={foodBadge} />}
-              <ZoneSwitcher config={{ zoneCards }} current={zoneKey} />
-            </>
-          )}
-          <ZoneCutoffStrip cutoff={foodBadge ? zoneCutoff : null} daysOff={zoneDaysOff?.food} />
-          <ZoneCatalog q={zoneCatalog} badge={foodBadge} term={zoneSearch.term} />
+        <div data-zone-body="" data-zone-theme={foodBadge ? 'fresh-market' : undefined} style={{ paddingTop: 'var(--space-inset-card)' }}>
+          {foodBadge && <FreshMarketHero badge={foodBadge} cutoff={zoneCutoff} daysOff={zoneDaysOff?.food} />}
+          {zoneSearch.open && <ZoneSearchBox initial={zoneSearch.raw} onSearch={zoneSearch.search} />}
+          <ZoneCatalog q={zoneCatalog} badge={foodBadge} term={zoneSearch.term} insert={trust} />
         </div>
       ) : collections.length === 0 ? (
-        <EmptyState
-          art="basket"
-          heading={viStorefront.emptyHeading}
-          body={isOwner ? viStorefront.emptyOwnerBody : viStorefront.emptyBody}
-          ctaLabel={isOwner ? viStorefront.addProduct : viStorefront.viewProducts}
-          onCta={() => goSmart(isOwner ? '/storefront' : '/browse')}
-        />
+        <>
+          {trust}
+          <EmptyState
+            art="basket"
+            heading={viStorefront.emptyHeading}
+            body={isOwner ? viStorefront.emptyOwnerBody : viStorefront.emptyBody}
+            ctaLabel={isOwner ? viStorefront.addProduct : viStorefront.viewProducts}
+            onCta={() => goSmart(isOwner ? '/storefront' : '/browse')}
+          />
+        </>
       ) : (
         <>
           <div ref={tabsRef} style={{ position: 'sticky', top: STICKY_TOP, zIndex: 3, background: 'var(--color-bg-canvas)', padding: `12px 16px ${TABS_PAD_BOTTOM}px`, minHeight: TABS_HEIGHT }}>
@@ -211,11 +210,11 @@ function StorefrontShop({ sf }: { sf: Storefront }) {
 
           <div role="tabpanel" aria-label={tabs.find((t) => t.key === tab)?.label} style={{ ['--sort-bar-top' as string]: `${56 + TABS_HEIGHT - TABS_PAD_BOTTOM}px` }}>
             {tab === 'shop' && (
-              <div style={{ padding: '0 16px' }}>
-                {plan.main.map((col) => (
-                  <ShopSection key={col.id} collection={col} onSeeAll={() => openTab('products', col.id)} />
-                ))}
-              </div>
+              <>
+                <div style={{ padding: '0 var(--space-inset-page)' }}>{plan.main.slice(0, 1).map(section)}</div>
+                {trust}
+                <div style={{ padding: '0 var(--space-inset-page)' }}>{plan.main.slice(1).map(section)}</div>
+              </>
             )}
             {tab === 'products' && (
               <ShopProductsTab
@@ -225,6 +224,7 @@ function StorefrontShop({ sf }: { sf: Storefront }) {
               />
             )}
             {tab === 'categories' && <ShopCategoriesTab collections={collections} onOpen={(id) => openTab('products', id)} />}
+            {tab !== 'shop' && trust}
           </div>
         </>
       )}
@@ -246,6 +246,11 @@ function StorefrontShop({ sf }: { sf: Storefront }) {
       {!isOwner && collections.length > 0 && (
         <Box mt={2} px={4} style={{ textAlign: 'center' }}>
           <Button variant="ghost" onPress={() => goSmart('/browse')}>{viStorefront.moreAtTubu}</Button>
+        </Box>
+      )}
+      {isZone && !zoneSearch.open && (
+        <Box mt={4}>
+          <ZoneSwitcher config={{ zoneCards }} current={zoneKey} />
         </Box>
       )}
 
