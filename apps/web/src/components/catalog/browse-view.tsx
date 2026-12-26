@@ -13,7 +13,7 @@ import { softBreakLongWords } from '@tubutree/app-core/browse/soft-break';
 import { scrollDeltaToListTop } from '@tubutree/app-core/browse/scroll';
 import { browseSortOptions, sortForTab, sortTab, type SortTab } from '@tubutree/app-core/browse/sort';
 import { nearCategories, zeroResultBlocks, type SearchCorrection, type ZeroResultBlock } from '@tubutree/app-core/browse/search-ux';
-import { discoverQuery, type DiscoverRails as DiscoverRailsData } from '@tubutree/app-core/browse/discover';
+import { discoverQuery } from '@tubutree/app-core/browse/discover';
 import { DiscoverRails } from './discover-rails';
 import { brandsQuery, browseQuery, categoriesQuery, productFacetsQuery } from '@tubutree/app-core/queries/catalog';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
@@ -37,6 +37,7 @@ import {
 } from '@/lib/search-state';
 import { categoryPath, type CategoryRef } from '@/lib/category-path';
 import { useBrowseState } from '@/lib/use-browse-state';
+import { useDiscoverPlace } from '@/lib/use-discover-place';
 import { usePressLock } from '@/lib/use-press-lock';
 import { usePopularSearches, useSuggest } from '@/lib/use-suggest';
 import { GRID_PRODUCTS_WITH_FILTER } from '@/lib/product-grid';
@@ -81,8 +82,6 @@ export interface BrowseInitial {
   urlKey: string;
   page: CatalogPage;
   startPage: number;
-  /** Kệ liên khu dựng ở máy chủ cùng trang danh sách (chỉ khi có từ khoá): vắng thì trình duyệt tự tải. */
-  discover?: DiscoverRailsData;
 }
 
 export interface BrowseViewProps {
@@ -242,7 +241,7 @@ export default function BrowseView({ initial = null, brands: initialBrands, cate
   const discoverOpts = discoverQuery(coreHttp, state.q);
   // Kệ chỉ theo từ khoá: đang lọc (danh mục, giá, còn hàng...) thì không có kệ, để màn trống vẫn giữ lối "Xoá tìm kiếm & bộ lọc".
   const plainQuery = isKeywordOnly(state);
-  const discover = useQuery({ ...discoverOpts, enabled: discoverOpts.enabled && !hubState && plainQuery, ...(seeded?.discover ? { initialData: seeded.discover } : {}) });
+  const discover = useQuery({ ...discoverOpts, enabled: discoverOpts.enabled && !hubState && plainQuery });
   const rails = plainQuery && discover.data && discover.data.rails.length > 0 ? discover.data : null;
   // Bước chịu gõ sai đã thay kết quả: "Đang hiện kết quả cho …" trên lưới, hay "Ý bạn là …?" khi bộ lọc khác loại hết.
   const didYouMean = firstPage?.corrected ? (firstPage.didYouMean ?? null) : null;
@@ -350,8 +349,12 @@ export default function BrowseView({ initial = null, brands: initialBrands, cate
   const root = isBrowseRoot(state);
   const categoryName = state.category ? findCategory(categoriesQ.data, state.category)?.name : undefined;
   const segmentName = state.segment ? segmentLabel(state.segment) : undefined;
-  // Lưới có hàng (kể cả lưới dựng sẵn ở máy chủ) thì hiện ngay; lưới rỗng thì chờ kệ để không loé màn "Không tìm thấy". Kệ lỗi thì isLoading tắt.
-  const resultsLoading = products.isLoading || pastLastPage || (discover.isLoading && list.length === 0);
+  // Lưới có hàng thì chờ kệ một nhịp ngắn, quá hạn thì hiện lưới và kệ về sau đứng dưới (không đẩy lưới); lưới rỗng thì chờ hẳn kệ để không loé màn
+  // "Không tìm thấy". Kệ lỗi thì isLoading tắt.
+  const railsPlace = useDiscoverPlace({ key: urlKey, gridReady: list.length > 0, railsPending: discover.isLoading, hasRails: rails !== null });
+  const resultsLoading = products.isLoading || pastLastPage || (list.length === 0 ? discover.isLoading : railsPlace === null);
+  const railsShelf = rails && !resultsLoading ? <DiscoverRails data={rails} q={state.q} /> : null;
+  const railsBelow = list.length > 0 && railsPlace === 'bottom';
   // Lưới rỗng mà đã có kệ khu ("quà sinh nhật", "bữa tối nhanh"): kệ là kết quả, không vẽ màn "Không tìm thấy".
   const railsOnly = rails !== null && !products.isLoading && !products.isError && list.length === 0;
   const noResults = !discover.isLoading && !products.isLoading && !products.isError && list.length === 0 && !rails;
@@ -622,11 +625,13 @@ export default function BrowseView({ initial = null, brands: initialBrands, cate
                 });
               }}
             />
-            {rails && !resultsLoading && <DiscoverRails data={rails} />}
-            <section aria-labelledby="danh-sach-san-pham" className="pb-6 pt-2">
-              <h2 id="danh-sach-san-pham" tabIndex={-1} className="sr-only">
-                Danh sách sản phẩm
-              </h2>
+            {!railsBelow && railsShelf}
+            {/* Đích nhận focus của ActiveFilters: nằm ngoài khung có `key` để không mất focus. */}
+            <h2 id="danh-sach-san-pham" tabIndex={-1} className="sr-only">
+              Danh sách sản phẩm
+            </h2>
+            {/* `key` theo pha: kệ hiện cùng lúc với lưới, dùng lại khung của khung chờ thì cả khung bị dời xuống và tính là xê dịch bố cục. */}
+            <section key={resultsLoading ? 'loading' : 'ready'} aria-labelledby="danh-sach-san-pham" className="pb-6 pt-2">
               {didYouMean && list.length > 0 && <p className="pb-2 text-sm text-[color:var(--color-text-secondary)]">{fillCopy('search.showingFor', { q: didYouMean })}</p>}
               {resultsLoading ? (
                 <ProductGridSkeleton count={8} className={GRID_PRODUCTS_WITH_FILTER} />
@@ -683,6 +688,7 @@ export default function BrowseView({ initial = null, brands: initialBrands, cate
                 </>
               )}
             </section>
+            {railsBelow && railsShelf}
             {/* Tìm/lọc không ra gì vẫn cho khách lối đi tiếp. */}
             {noResults && !pastLastPage && (
               <>

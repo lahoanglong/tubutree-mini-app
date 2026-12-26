@@ -15,12 +15,14 @@ export function ZoneMarketCard({ product, badge }: { product: ProductCard; badge
   const price = product.salePrice != null && product.salePrice > 0 && product.salePrice < product.basePrice ? product.salePrice : product.basePrice;
   const unit = unitOfName(product.name);
   const priceText = formatVnd(price);
+  const soldOut = product.inStock === false;
+  const label = soldOut ? fillTileCopy('stock.out') : product.preorder === true ? fillTileCopy('badge.preorder') : null;
   return (
     <li style={{ minWidth: 0 }}>
       <button
         type="button"
         className="tubu-press"
-        aria-label={`${product.preorder === true ? `${fillTileCopy('badge.preorder')} ` : ''}${unit ? fillCopy('zone.priceSpoken', { name: product.name, price: priceText, unit }) : `${product.name}, ${priceText}`}`}
+        aria-label={`${label && !soldOut ? `${label} ` : ''}${unit ? fillCopy('zone.priceSpoken', { name: product.name, price: priceText, unit }) : `${product.name}, ${priceText}`}${soldOut ? `, ${label}` : ''}`}
         onClick={() => {
           haptic('light');
           navigate(`/product/${encodeURIComponent(product.slug)}`);
@@ -30,7 +32,7 @@ export function ZoneMarketCard({ product, badge }: { product: ProductCard; badge
         {/* Khung vuông 1:1 giữ chỗ trước khi ảnh về; ảnh hiện trọn (contain), không cắt. */}
         <div data-market-image="" style={{ position: 'relative', width: '100%', aspectRatio: '1 / 1', overflow: 'hidden', borderRadius: 'var(--radius-control)', background: 'var(--color-bg-media)' }}>
           <ProductImage src={product.thumbnail} brand={product.brand} fit="contain" />
-          {product.preorder === true && (
+          {label && (
             <span
               data-ds-part="label"
               style={{
@@ -39,8 +41,8 @@ export function ZoneMarketCard({ product, badge }: { product: ProductCard; badge
                 top: 'var(--space-stack-sm)',
               }}
             >
-              <Badge tone="info" size="sm">
-                {fillTileCopy('badge.preorder')}
+              <Badge tone={soldOut ? 'neutral' : 'info'} size="sm">
+                {label}
               </Badge>
             </span>
           )}

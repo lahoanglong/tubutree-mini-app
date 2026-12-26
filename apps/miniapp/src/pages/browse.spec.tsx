@@ -620,11 +620,22 @@ describe('BrowsePage (DS v2, spec 5b.2)', () => {
       expect(screen.queryByRole('heading', { name: 'Hoa tươi' })).toBeNull();
     });
 
-    it('lưới có hàng thì hiện ngay, không chờ kệ còn đang tải', async () => {
-      mocks.coreGet.mockImplementation(async (path: string) => (path === '/search/discover' ? new Promise(() => {}) : { data: [], meta: { page: 1, limit: 10, total: 0 } }));
+    it('"Xem tất cả" mang từ khoá sang gian hàng khu', async () => {
+      routeDiscover({ intent: null, rails: [{ zone: 'food', storefrontSlug: 'cho-deli', queryHit: true, items: [card('d1', 'Thịt bò xay')] }] });
+      renderAt('/browse?q=th%E1%BB%8Bt%20b%C3%B2');
+      fireEvent.click(await screen.findByRole('button', { name: /Xem tất cả Thực phẩm/ }));
+      expect(mocks.navigate).toHaveBeenCalledWith('/s/cho-deli?q=th%E1%BB%8Bt%20b%C3%B2');
+    });
+
+    it('kệ về muộn: lưới hiện sau hạn chờ ngắn, kệ vào DƯỚI lưới nên không đẩy lưới xuống', async () => {
+      let answer!: (v: unknown) => void;
+      const late = new Promise((r) => (answer = r));
+      mocks.coreGet.mockImplementation(async (path: string) => (path === '/search/discover' ? late : { data: [], meta: { page: 1, limit: 10, total: 0 } }));
       renderAt('/browse?q=rau');
-      await listPainted();
-      expect(screen.getByTestId('catalog-grid')).toBeInTheDocument();
+      const grid = await screen.findByTestId('catalog-grid', undefined, { timeout: 3000 });
+      answer({ intent: null, rails: [{ zone: 'food', storefrontSlug: null, items: [card('d1', 'Rau muống')] }] });
+      const heading = await screen.findByRole('heading', { name: 'Thực phẩm Chợ Deli' });
+      expect(heading.compareDocumentPosition(grid) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
     });
   });
 

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Search, History, TrendingUp, X } from 'lucide-react';
 import { fetchProducts, type ProductCard } from '@tubutree/app-core/api/catalog';
+import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { coreHttp } from '@/lib/core-http';
 import { clearRecentSearches, pushRecentSearch, readRecentSearches } from '@/lib/recent-searches';
 import { formatVnd } from '@/lib/format-vnd';
@@ -20,20 +21,28 @@ const DEBOUNCE_MS = 300;
 /**
  * Ô tìm trong một khu (Thực phẩm tươi, Hoa tươi): chỉ tìm trong gian hàng của khu (`storefront`), vì hàng khu bị ẩn khỏi tìm kiếm chung.
  * Gõ không dấu, gõ sai chính tả, từ đồng nghĩa do API xử lý (cùng đường `/products?q=` với tìm kiếm chung). Từ khoá gần đây dùng chung khoá lưu với ô tìm của cửa hàng.
+ * Có `onSearch` là trang khu đang hiện kết quả của `initialQuery` (`?q=`): ô điền sẵn, không gợi ý lại đúng từ khoá đó; gửi thì gọi `onSearch(từ khoá)`, xoá ô
+ * thì `onSearch('')` để về cả khu.
  */
-export function ZoneSearch({ storefront, zone }: { storefront: string; zone: keyof typeof ZONE_POPULAR_TERMS }) {
-  const [q, setQ] = useState('');
+export function ZoneSearch({ storefront, zone, initialQuery = '', onSearch }: { storefront: string; zone: keyof typeof ZONE_POPULAR_TERMS; initialQuery?: string; onSearch?: (term: string) => void }) {
+  const [q, setQ] = useState(initialQuery);
+  const [seenQuery, setSeenQuery] = useState(initialQuery);
+  if (initialQuery !== seenQuery) {
+    setSeenQuery(initialQuery);
+    setQ(initialQuery);
+  }
   const [recent, setRecent] = useState<string[]>([]);
   const [items, setItems] = useState<ProductCard[] | null>(null);
   const [failed, setFailed] = useState(false);
   const seq = useRef(0);
   const term = q.trim();
   const active = term.length >= ZONE_SEARCH_MIN;
+  const suggesting = active && term !== initialQuery;
 
   useEffect(() => setRecent(readRecentSearches()), []);
 
   useEffect(() => {
-    if (!active) {
+    if (!suggesting) {
       seq.current += 1;
       setItems(null);
       setFailed(false);
@@ -54,17 +63,26 @@ export function ZoneSearch({ storefront, zone }: { storefront: string; zone: key
         });
     }, DEBOUNCE_MS);
     return () => clearTimeout(t);
-  }, [active, term, storefront]);
+  }, [suggesting, term, storefront]);
 
   const remember = (t: string) => setRecent(pushRecentSearch(t));
+  const submit = (t: string) => {
+    if (t.length >= ZONE_SEARCH_MIN) remember(t);
+    else if (t !== '') return;
+    if (onSearch && t !== initialQuery) onSearch(t);
+  };
+  const pick = (t: string) => {
+    setQ(t);
+    if (onSearch) submit(t);
+  };
 
   return (
-    <section aria-label="Tìm trong khu" data-testid="zone-search" className="my-3">
+    <section aria-label={fillCopy('zone.searchLabel')} data-testid="zone-search" className="my-3">
       <form
         role="search"
         onSubmit={(e) => {
           e.preventDefault();
-          if (active) remember(term);
+          submit(term);
         }}
         className="flex min-h-11 items-center gap-2 rounded-control border border-[color:var(--color-border-default)] bg-[color:var(--color-bg-surface)] px-3"
       >
@@ -77,12 +95,12 @@ export function ZoneSearch({ storefront, zone }: { storefront: string; zone: key
           maxLength={100}
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder="Tìm trong khu, gõ không dấu cũng được"
-          aria-label="Tìm trong khu"
+          placeholder={fillCopy('zone.searchHint')}
+          aria-label={fillCopy('zone.searchLabel')}
           className="min-h-11 min-w-0 flex-1 bg-transparent py-2 text-sm outline-none"
         />
         {q && (
-          <button type="button" aria-label="Xoá ô tìm" onClick={() => setQ('')} className="-mr-3 inline-flex h-11 w-11 shrink-0 items-center justify-center text-[color:var(--color-text-tertiary)]">
+          <button type="button" aria-label={fillCopy('zone.searchClear')} onClick={() => pick('')} className="-mr-3 inline-flex h-11 w-11 shrink-0 items-center justify-center text-[color:var(--color-text-tertiary)]">
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
         )}
@@ -94,7 +112,7 @@ export function ZoneSearch({ storefront, zone }: { storefront: string; zone: key
             <div className="flex flex-wrap items-center gap-1.5">
               <History className="h-3.5 w-3.5 text-[color:var(--color-text-tertiary)]" aria-hidden="true" />
               {recent.map((r) => (
-                <button key={r} type="button" onClick={() => setQ(r)} data-kind="recent" className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-pill bg-chip px-3 text-xs text-[color:var(--color-text-primary)]">
+                <button key={r} type="button" onClick={() => pick(r)} data-kind="recent" className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-pill bg-chip px-3 text-xs text-[color:var(--color-text-primary)]">
                   {r}
                 </button>
               ))}
@@ -113,7 +131,7 @@ export function ZoneSearch({ storefront, zone }: { storefront: string; zone: key
           <div className="flex flex-wrap items-center gap-1.5">
             <TrendingUp className="h-3.5 w-3.5 text-[color:var(--color-text-tertiary)]" aria-hidden="true" />
             {ZONE_POPULAR_TERMS[zone].map((p) => (
-              <button key={p} type="button" onClick={() => setQ(p)} data-kind="popular" className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-pill bg-chip px-3 text-xs text-[color:var(--color-text-primary)]">
+              <button key={p} type="button" onClick={() => pick(p)} data-kind="popular" className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-pill bg-chip px-3 text-xs text-[color:var(--color-text-primary)]">
                 {p}
               </button>
             ))}
@@ -121,10 +139,10 @@ export function ZoneSearch({ storefront, zone }: { storefront: string; zone: key
         </div>
       )}
 
-      {active && (
+      {suggesting && (
         <div className="mt-2" aria-live="polite">
           {failed && <p role="alert" className="text-sm text-danger-fg">Chưa tìm được, bạn thử lại nhé.</p>}
-          {!failed && items && items.length === 0 && <p data-testid="zone-search-empty" className="text-sm text-[color:var(--color-text-secondary)]">Không thấy món nào khớp &ldquo;{term}&rdquo; trong khu này.</p>}
+          {!failed && items && items.length === 0 && <p data-testid="zone-search-empty" className="text-sm text-[color:var(--color-text-secondary)]">{fillCopy('zone.searchEmpty', { q: term })}</p>}
           {items && items.length > 0 && (
             <ul data-testid="zone-search-results" className="divide-y divide-[color:var(--color-border-subtle)] rounded-control border border-[color:var(--color-border-subtle)] bg-[color:var(--color-bg-surface)]">
               {items.map((p) => (

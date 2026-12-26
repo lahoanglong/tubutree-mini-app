@@ -5,14 +5,14 @@ import { SectionHeader } from '../ui/section-header';
 
 /**
  * Kệ liên khu trên lưới kết quả tìm (Hoa tươi, Thực phẩm Chợ Deli, Hộp quà xanh): mỗi khu một hàng tiêu đề + kệ ngang thẻ nhỏ, không chữ phụ.
- * Trang Browse tải dữ liệu (`discoverQuery`) và chỉ vẽ khi có kệ; cùng tên và props với bản web.
+ * Trang Browse tải dữ liệu (`discoverQuery`) và chỉ vẽ khi có kệ; `q` là từ khoá mang sang trang khu. Cùng tên và props với bản web.
  */
-export function DiscoverRails({ data }: { data: DiscoverRailsData }) {
+export function DiscoverRails({ data, q }: { data: DiscoverRailsData; q: string }) {
   return (
     <>
       {data.rails.map((rail) => {
         const title = discoverTitle(rail.zone);
-        const to = discoverSeeAll(rail, 'miniapp');
+        const to = discoverSeeAll(rail, 'miniapp', undefined, q);
         return (
           <Section key={rail.zone} id={`browse-discover-${rail.zone}`}>
             <div style={{ padding: '0 var(--space-inset-page)' }}>

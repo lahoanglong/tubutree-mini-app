@@ -10,6 +10,7 @@ vi.mock('@/components/food-zone/meal-kit-section', () => ({ MealKitSection: () =
 vi.mock('next/navigation', () => ({ notFound: mocks.notFound }));
 vi.mock('@/components/home/home-quick-add', () => ({ HomeQuickAddProvider: ({ children }: { children: unknown }) => <>{children as never}</> }));
 vi.mock('@/components/mini/product-card', () => ({ PRIORITY_CARDS: 4, ProductCard: ({ note, product }: { note?: string; product: { slug: string } }) => <b data-partner-badge="" data-slug={product.slug}>{note}</b> }));
+vi.mock('@/components/zone/zone-search-results', () => ({ ZoneSearchResults: (p: { q: string; storefront: string; base: string; zone: string }) => <i data-search-results="" data-q={p.q} data-storefront={p.storefront} data-base={p.base} data-zone={p.zone} /> }));
 
 import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
 import { classifyFoodSub } from '@tubutree/app-core/zone-subcategories';
@@ -260,5 +261,26 @@ describe('/thuc-pham', () => {
   it('thẻ chia sẻ: og:url là /thuc-pham (như khu Hoa), og:title có tên thương hiệu', async () => {
     const meta = await generateMetadata({});
     expect(meta.openGraph).toMatchObject({ url: '/thuc-pham', title: withBrand(fillWebCopy('foodZone.metaTitle')), description: fillWebCopy('foodZone.metaDescription') });
+  });
+
+  it('?q= từ "Xem tất cả": kết quả tìm trong khu thay lưới, máy chủ không đọc danh mục, không lập chỉ mục', async () => {
+    serve(793);
+    const doc = await render({ q: ' thịt bò ' });
+    const box = doc.querySelector<HTMLElement>('[data-search-results]')!;
+    expect({ ...box.dataset }).toMatchObject({ q: 'thịt bò', storefront: 'an-ngon', base: '/thuc-pham', zone: 'food' });
+    expect(doc.querySelector('[data-zone-market]')).toBeNull();
+    expect(doc.querySelector('[data-testid=food-filters]')).toBeNull();
+    expect(doc.querySelectorAll('h1')).toHaveLength(1);
+    expect(mocks.http).not.toHaveBeenCalled();
+    const meta = await generateMetadata({ searchParams: Promise.resolve({ q: 'thịt bò' }) });
+    expect(meta.robots).toEqual({ index: false, follow: true });
+    expect(meta.alternates).toEqual({ canonical: '/thuc-pham' });
+  });
+
+  it('?q= quá ngắn bị bỏ: trang khu như thường', async () => {
+    serve(5);
+    const doc = await render({ q: 'a' });
+    expect(doc.querySelector('[data-search-results]')).toBeNull();
+    expect(doc.querySelectorAll('[data-zone-market] li')).toHaveLength(5);
   });
 });

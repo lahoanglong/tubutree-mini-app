@@ -2106,6 +2106,8 @@ export class CatalogService {
     // Từ khoá của bảng phải có nguyên từ trong tên ("cá" không ra "cà rốt"); chữ khách gõ giữ nguyên kết quả khớp.
     const accepted = new Map([...idsByTerm].map(([t, ids]) => [t, t === plan.raw ? ids : ids.filter((id) => nameHasTerm(nameOf.get(id) ?? '', t))]));
     const picked = pickRails(groups, accepted, storefrontOf, zones.zoneOf, zones.hidden);
+    // Chữ khách gõ là từ khoá đầu của mọi khu, nên có món khớp trong khu thì món đó chắc chắn nằm trên kệ.
+    const typedIds = new Set(accepted.get(plan.raw));
     const ids = picked.flatMap((r) => r.ids);
     if (ids.length === 0) return [];
     const rows = await this.prisma.product.findMany({ where: channelProductWhere({ ...PUBLIC_PRODUCT_WHERE, id: { in: ids } }), select: CARD_PRODUCT_SELECT });
@@ -2117,7 +2119,7 @@ export class CatalogService {
         const items = r.ids.map((id) => cardOf.get(id)).filter((c): c is DiscoverCard => Boolean(c));
         // Còn hàng trước, giữ thứ tự liên quan trong từng nhóm (sort ổn định).
         const storefrontSlug = r.zone === 'gift' ? null : (zones.slugOf.get(r.zone) ?? null);
-        return { zone: r.zone, storefrontSlug, items: [...items].sort((a, b) => Number(b.inStock) - Number(a.inStock)) };
+        return { zone: r.zone, storefrontSlug, queryHit: items.some((c) => typedIds.has(c.id)), items: [...items].sort((a, b) => Number(b.inStock) - Number(a.inStock)) };
       })
       .filter((r) => r.items.length > 0);
   }

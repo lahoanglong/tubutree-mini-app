@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { zoneSearchTerm } from '@tubutree/app-core/browse/discover';
 import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
 import { countFoodSubs, filterByFoodSub } from '@tubutree/app-core/zone-subcategories';
 import { collectionPageJsonLd, foodFilterHref, foodFilterLabel, isFiltered, isFoodZoneLdItem, parseFoodFilter, type FoodFilter, type SearchParamsLike } from '@tubutree/app-core/zone-filters';
@@ -14,7 +15,7 @@ import { ZonePageNumbers } from '@/components/zone/zone-page-numbers';
 import { FoodFilterBar } from '@/components/food-zone/food-filter-bar';
 import { fetchFoodGuides, FoodGuides } from '@/components/food-zone/food-guides';
 import { MealKitConcierge } from '@/components/food-zone/meal-kit-concierge';
-import { FoodZoneView } from '@/components/food-zone/food-zone-view';
+import { FoodZoneSearchView, FoodZoneView } from '@/components/food-zone/food-zone-view';
 import { getFoodZonePage, type StorefrontItem } from '@/lib/api';
 
 export const revalidate = 300;
@@ -34,6 +35,7 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
   const sp = await searchParams;
   const filter = parseFoodFilter(sp);
   const page = parsePage(sp?.trang);
+  if (zoneSearchTerm(sp?.q)) return { ...staticPageMetadata(SEO), robots: { index: false, follow: true } };
   if (isFiltered(filter)) return { ...staticPageMetadata({ ...SEO, title: `${SEO.title}: ${foodFilterLabel(filter)}` }), robots: { index: false, follow: true } };
   return { ...staticPageMetadata(SEO), alternates: { canonical: pageHref(page, filter) } };
 }
@@ -54,6 +56,14 @@ export default async function FoodZonePage({ searchParams }: Props) {
   const zone = await getFoodZonePage();
   if (!zone) notFound();
   const sp = await searchParams;
+  const term = zoneSearchTerm(sp?.q);
+  if (term) {
+    return (
+      <main>
+        <FoodZoneSearchView zone={zone} q={term} now={new Date()} />
+      </main>
+    );
+  }
   const filter = parseFoodFilter(sp);
   const wanted = Math.min(parsePage(sp?.trang), API_MAX_PAGE);
   const isRoot = !isFiltered(filter) && wanted === 1;

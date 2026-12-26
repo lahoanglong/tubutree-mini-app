@@ -8,6 +8,7 @@ import { FlowerPartnerBadge } from '@/components/flower/flower-partner-badge';
 import { flowerHref } from '@/lib/flower-occasions';
 import { ZonePageNumbers } from '@/components/zone/zone-page-numbers';
 import { ZoneSearch } from '@/components/zone/zone-search';
+import { ZoneSearchResults } from '@/components/zone/zone-search-results';
 import { FlowerOrderFields } from '@/components/flower/flower-order-fields';
 import { FlowerConcierge } from '@/components/flower/flower-concierge';
 import { ZoneSwitcher } from '@/components/zones/zone-switcher';
@@ -38,6 +39,19 @@ const pageHref = (filter: FlowerFilter, n: number, occasionPages: readonly Flowe
   const base = flowerFilterHref(FLOWER_ZONE_PATH, filter);
   return n <= 1 ? flowerHref(filter, occasionPages) : `${base}${base.includes('?') ? '&' : '?'}trang=${n}`;
 };
+
+/** Trang khu mở bằng `?q=`: chỉ ô tìm và kết quả trong khu, bỏ phần giới thiệu, soạn thiệp và bộ lọc để mẫu khớp hiện ngay màn đầu. */
+export function FlowerZoneSearchView({ q }: { q: string }) {
+  return (
+    <div className="fz-root" data-testid="flower-zone">
+      <div className="fz-wrap pt-4">
+        <h1 className="fz-kicker">Hoa &amp; Quà tặng</h1>
+        <ZoneDeliveryNotes lines={[{ flowerLine: true }]} className="mb-4" />
+        <ZoneSearchResults zone="flower" storefront={FLOWER_STOREFRONT_SLUG} base={FLOWER_ZONE_PATH} q={q} />
+      </div>
+    </div>
+  );
+}
 
 export function FlowerZoneView({ products, zoneTabs = [], filter = NO_FILTER, total = products.length, page = 1, pages = 1, counts, availableOccasions, occasionPages = [], concierge = false }: { availableOccasions?: readonly FlowerOccasionKey[]; /** Dịp có trang riêng `/hoa-tuoi/<dịp>`. */ occasionPages?: readonly FlowerOccasionKey[]; counts?: Readonly<Record<string, number>>; products: ProductCard[]; zoneTabs?: readonly ZoneTab[]; filter?: FlowerFilter; total?: number; page?: number; pages?: number; /** Cờ `zones.ai_concierge_enabled`: vẽ khối Trợ lý chọn hoa. */ concierge?: boolean }) {
   const filtered = isFiltered(filter);

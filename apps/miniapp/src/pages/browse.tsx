@@ -40,6 +40,7 @@ import { useNavigationType } from '../hooks/use-navigation-type';
 import { usePublicConfig } from '../hooks/use-public-config';
 import { refillFirstOn } from '@tubutree/app-core/refill/refill-api';
 import { useScrollRestoration } from '../hooks/use-scroll-restoration';
+import { useDiscoverPlace } from '../hooks/use-discover-place';
 import { useSearchState } from '../hooks/use-search-state';
 import { useAuthStore } from '../store/auth';
 import { isGuestUser } from '../utils/guest-user';
@@ -185,8 +186,12 @@ export default function BrowsePage() {
   const plainQuery = !state.category && !state.segment && activeFilterCount(state) === 0;
   const discover = useQuery({ ...discoverOpts, enabled: discoverOpts.enabled && !hubState && plainQuery });
   const rails = plainQuery && discover.data && discover.data.rails.length > 0 ? discover.data : null;
-  // Lưới có hàng thì hiện ngay, kệ về sau chen lên trên; lưới rỗng thì chờ kệ để không loé màn "Không tìm thấy". Kệ lỗi thì isLoading tắt.
-  const resultsLoading = products.isLoading || (discover.isLoading && list.length === 0);
+  // Lưới có hàng thì chờ kệ một nhịp ngắn, quá hạn thì hiện lưới và kệ về sau đứng dưới (không đẩy lưới); lưới rỗng thì chờ hẳn kệ để không loé màn
+  // "Không tìm thấy". Kệ lỗi thì isLoading tắt.
+  const railsPlace = useDiscoverPlace({ key: urlKey, gridReady: list.length > 0, railsPending: discover.isLoading, hasRails: rails !== null });
+  const resultsLoading = products.isLoading || (list.length === 0 ? discover.isLoading : railsPlace === null);
+  const railsShelf = rails && !resultsLoading ? <DiscoverRails data={rails} q={state.q} /> : null;
+  const railsBelow = list.length > 0 && railsPlace === 'bottom';
   // Lưới rỗng mà đã có kệ khu ("quà sinh nhật", "bữa tối nhanh"): kệ là kết quả, không vẽ màn "Không tìm thấy".
   const railsOnly = rails !== null && !products.isLoading && !products.isError && list.length === 0;
 
@@ -447,12 +452,13 @@ export default function BrowsePage() {
               updateList({ ...CLEAR_SEARCH_PATCH, q: state.q, ...(titleScope === 'category' ? { category: state.category } : titleScope === 'segment' ? { segment: state.segment } : titleScope === 'brand' ? { brands: state.brands } : null) });
             }}
           />
-          {rails && !resultsLoading && <DiscoverRails data={rails} />}
-          <div style={{ padding: '8px 16px 24px' }}>
-            {/* Đích nhận focus của ActiveFilters khi chip cuối bị gỡ bằng bàn phím (cùng id với bản web). */}
-            <h2 id="danh-sach-san-pham" tabIndex={-1} style={SR_ONLY}>
-              {vi.browse.resultList}
-            </h2>
+          {!railsBelow && railsShelf}
+          {/* Đích nhận focus của ActiveFilters khi chip cuối bị gỡ bằng bàn phím (cùng id với bản web): nằm ngoài khung có `key` để không mất focus. */}
+          <h2 id="danh-sach-san-pham" tabIndex={-1} style={SR_ONLY}>
+            {vi.browse.resultList}
+          </h2>
+          {/* `key` theo pha: kệ hiện cùng lúc với lưới, dùng lại khung của khung chờ thì cả khung bị dời xuống và tính là xê dịch bố cục. */}
+          <div key={resultsLoading ? 'loading' : 'ready'} style={{ padding: '8px 16px 24px' }}>
             {didYouMean && list.length > 0 && (
               <Text variant="body-sm" tone="secondary" as="p" style={{ margin: '0 0 var(--space-stack-sm)' }}>
                 {fillCopy('search.showingFor', { q: didYouMean })}
@@ -508,6 +514,7 @@ export default function BrowsePage() {
               </>
             )}
           </div>
+          {railsBelow && railsShelf}
           {/* Tìm/lọc không ra gì → vẫn cho khách lối đi tiếp ("Đã xem gần đây" tự ẩn khi chưa xem gì). */}
           {noResults && (
             <>

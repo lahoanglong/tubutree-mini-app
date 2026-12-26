@@ -12,7 +12,8 @@ import { jsonLdScript } from '@/lib/product-seo';
 import { SITE_URL } from '@/lib/site';
 import { API_MAX_PAGE, FLOWER_PAGE_SIZE, parsePage } from '@/lib/zone-paging';
 import { fetchWholeZoneCatalog, sliceZonePage } from '@/lib/zone-catalog';
-import { FlowerZoneView } from './flower-zone-view';
+import { zoneSearchTerm } from '@tubutree/app-core/browse/discover';
+import { FlowerZoneSearchView, FlowerZoneView } from './flower-zone-view';
 
 export const revalidate = 300;
 
@@ -26,10 +27,11 @@ type Props = { searchParams?: Promise<SearchParamsLike> };
 
 /**
  * Trang gốc được lập chỉ mục. Trang đã lọc (`?dip=…&gia=…`) là tổ hợp vô hạn của cùng một danh sách: noindex, giữ follow, canonical về trang gốc
- * để không loãng tín hiệu.
+ * để không loãng tín hiệu. Trang tìm trong khu (`?q=`) cũng vậy.
  */
 export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
   const sp = await searchParams;
+  if (zoneSearchTerm(sp?.q)) return { ...staticPageMetadata(SEO), robots: { index: false, follow: true } };
   const filter = parseFlowerFilter(sp);
   if (!isFiltered(filter)) {
     const page = parsePage(sp?.trang);
@@ -46,6 +48,8 @@ export default async function FlowerZonePage({ searchParams }: Props) {
   const http = createServerHttp({ revalidate });
   const config = await getPublicConfig(http).catch(() => undefined);
   if (config?.flowerZoneEnabled !== true) notFound();
+  const term = zoneSearchTerm(sp?.q);
+  if (term) return <FlowerZoneSearchView q={term} />;
   const query = flowerFilterQuery(filter);
   const narrowed = Object.keys(query).length > 0;
   const [base, wholeZone, occasionCounts] = await Promise.all([
