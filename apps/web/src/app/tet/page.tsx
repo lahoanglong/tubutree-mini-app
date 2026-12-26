@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation';
 import { fetchGiftLanding } from '@tubutree/app-core/api/bundle';
 import { fetchTetLanding, type TetLanding } from '@tubutree/app-core/api/campaign';
 import { giftCombosProducts, giftCombosViews } from '@tubutree/app-core/commerce/gift-combos';
-import { fetchTetGiftSets, tetGiftProducts } from '@tubutree/app-core/commerce/tet-gift-sets';
+import { fetchTetGiftSets, tetGiftProducts, type TetGiftSets } from '@tubutree/app-core/commerce/tet-gift-sets';
 import { ArticleCard } from '@/components/articles/article-card';
 import { SectionHeader } from '@/components/mini';
 import { ApiUnavailableError } from '@/lib/api';
@@ -40,10 +40,18 @@ async function loadTet(): Promise<TetLanding | null> {
   }
 }
 
+/** Trang kèm kệ bộ quà. Máy chủ ẩn kệ (kho còn quá ít món) thì trang và metadata vẽ như chưa bật bộ quà. */
+async function loadTetWithShelf(): Promise<{ tet: TetLanding; giftSets?: TetGiftSets } | null> {
+  const tet = await loadTet();
+  if (!tet?.giftSets) return tet && { tet };
+  const giftSets = await loadOrBuildGap(fetchTetGiftSets(createServerHttp()));
+  return giftSets?.enabled === false ? { tet: { ...tet, giftSets: undefined } } : { tet, giftSets };
+}
+
 export async function generateMetadata(): Promise<Metadata> {
-  const t = await loadTet();
-  if (!t) return { robots: { index: false, follow: false } };
-  return withBrowseSocial(metaOf(t));
+  const loaded = await loadTetWithShelf();
+  if (!loaded) return { robots: { index: false, follow: false } };
+  return withBrowseSocial(metaOf(loaded.tet));
 }
 
 function metaOf(t: TetLanding): Metadata {
@@ -63,12 +71,12 @@ async function loadOrBuildGap<T>(load: Promise<T>): Promise<T | undefined> {
 }
 
 export default async function TetPage() {
-  const tet = await loadTet();
-  if (!tet) notFound();
+  const loaded = await loadTetWithShelf();
+  if (!loaded) notFound();
+  const { tet, giftSets } = loaded;
   const showCombos = TET_OFFERS_ON && !tet.giftSets;
   const showCountdown = TET_OFFERS_ON || tet.countdownTo === TET_EVE;
-  const [giftSets, initial, articles] = await Promise.all([
-    tet.giftSets ? loadOrBuildGap(fetchTetGiftSets(createServerHttp())) : undefined,
+  const [initial, articles] = await Promise.all([
     showCombos ? loadOrBuildGap(fetchGiftLanding(createServerHttp())) : undefined,
     loadTetArticles(createServerHttp()),
   ]);

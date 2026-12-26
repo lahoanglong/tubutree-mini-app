@@ -1,5 +1,5 @@
 import { comboFits, GIFT_BUDGET_RANGE, type GiftCandidate } from './gift-ai-combo';
-import { buildTetGiftSets, isTetGiftProduct, tetGiftKind } from './tet-gift-sets';
+import { buildTetGiftSets, hasTetGiftShelf, isTetGiftProduct, tetGiftKind } from './tet-gift-sets';
 
 const ROWS: [name: string, brand: string, price: number, categoryIds: string[]][] = [
   ['[CHO BÉ] Mật cô đặc Sokfarm 250g', 'Sokfarm', 132_000, ['cat-baby', 'cat-food']],
@@ -52,7 +52,7 @@ describe('tetGiftKind', () => {
     ['[HỘP THIẾC] Bánh mầm hạt rong biển 225g', 'biscuit'],
     ['Sữa Hạt Gạo Lứt Nảy Mầm BH.NONG', 'nutmilk'],
     ['Mật cô đặc Sokfarm - Hộp 12 gói', 'coconut'],
-    ['Hộp quà Tết An Khang', 'giftbox'],
+    ['Hộp quà Tết An Khang', null],
     ['Nước tương mật hoa dừa SOKFARM (chấm)', null],
     ['Giấm mật hoa dừa Sokfarm 265ml', null],
     ['Mít sấy giòn 100g', 'dried'],
@@ -65,6 +65,59 @@ describe('tetGiftKind', () => {
   ])('%s là %s', (name, kind) => expect(tetGiftKind(name)).toBe(kind));
 
   it('tên gõ dạng dấu rời vẫn nhận ra', () => expect(tetGiftKind('Cà phê muối'.normalize('NFD'))).toBe('coffee'));
+});
+
+/** Sáu tên thử: trừ tên đầu, các tên đều mở bằng loại hàng được nhận nên chỉ luật chặn hộp quà giữ chúng ngoài kệ. */
+const GIFT_PACKS = [
+  'Hộp quà Tết An Khang',
+  'Trà sen vàng hộp quà 200g',
+  'Cà phê muối - SET QUÀ Tết 2027',
+  'Granola mix hạt Combo Quà sum vầy',
+  'Trà gao lut hop qua Tet',
+  '[GIO QUA TET] Bánh mầm hạt yến mạch',
+];
+/** Năm món "hộp" là quy cách bán đang có trên web (đo ngày 26/12/2026). */
+const BOX_AS_PACKAGING = [
+  'Mật cô đặc Sokfarm - Hộp 12 gói',
+  '[HỘP THIẾC] Bánh mầm hạt rong biển 225g',
+  '[HỘP THIẾC] Bánh mầm hạt yến mạch 225g',
+  'Cà Phê Muối C&Sea Đậm Đà Thơm Béo Chuẩn Gu Huế Hộp 16g x 10 gói',
+  'Cà Phê Sầu Riêng Thơm Béo DURICA Le Plateau Hộp g x 10 Gói',
+];
+const food = (name: string, i = 90): GiftCandidate => candidate([name, 'Tubu Tree', 120_000, ['cat-food']], i);
+
+describe('hộp quà, set quà, combo quà, giỏ quà không lên kệ', () => {
+  it.each(GIFT_PACKS)('chặn "%s"', (name) => {
+    expect(isTetGiftProduct(food(name))).toBe(false);
+    expect(isTetGiftProduct(food(name.normalize('NFD')))).toBe(false);
+  });
+
+  it.each(['Trà sen HỘP  QUÀ', 'Trà sen hộp-quà', 'Trà sen hộp qùa', 'Trà sen (giỏ quà)'])('chặn cả kiểu gõ lệch "%s"', (name) =>
+    expect(isTetGiftProduct(food(name))).toBe(false),
+  );
+
+  it.each([...BOX_AS_PACKAGING, 'Táo đỏ sấy hộp quả to 500g', 'Trà sen set 3 gói', 'Trà sen làm quà'])('giữ "%s"', (name) =>
+    expect(isTetGiftProduct(food(name))).toBe(true),
+  );
+
+  it('sáu tên thử nằm đầu kho: các bộ giữ nguyên như khi không có chúng', () => {
+    const packs = GIFT_PACKS.map((name, i) => food(name, 100 + i));
+    expect(buildTetGiftSets([...packs, ...POOL])).toEqual(buildTetGiftSets(POOL));
+  });
+});
+
+describe('hasTetGiftShelf', () => {
+  const four = ['Trà sen', 'Cà phê muối', 'Granola lon', 'Bánh mầm hạt'].map((n, i) => food(n, i));
+
+  it('từ 4 món đủ điều kiện thì có kệ, 3 món thì không', () => {
+    expect(hasTetGiftShelf(four)).toBe(true);
+    expect(hasTetGiftShelf(four.slice(1))).toBe(false);
+  });
+
+  it('hộp quà, món ngoài loại và phân loại thứ hai của cùng một món không được tính', () => {
+    const three = four.slice(1);
+    expect(hasTetGiftShelf([...three, food('Trà sen hộp quà', 10), food('Nước tương', 11), { ...three[0]!, variationId: 'v-khac' }])).toBe(false);
+  });
 });
 
 describe('isTetGiftProduct', () => {
@@ -106,11 +159,6 @@ describe('buildTetGiftSets', () => {
 
   it('tăng số lượng để đủ mức tiền không vượt tồn', () => {
     for (const s of buildTetGiftSets(POOL.map((c) => ({ ...c, stock: 1 })))) for (const l of s.lines) expect(l.quantity).toBe(1);
-  });
-
-  it.each([350_000, 490_000, 2_450_000])('hộp quà %d đồng chiếm hết ngân sách: lắp bộ không có hộp đó, không mất bộ nào', (price) => {
-    const box = candidate(['Hộp quà Tết An Khang', 'Tubu Tree', price, ['cat-food']], 99);
-    expect(buildTetGiftSets([box, ...POOL])).toHaveLength(9);
   });
 
   it('kho trống hay chỉ một loại hàng: không dựng bộ nào', () => {

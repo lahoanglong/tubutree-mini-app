@@ -1,4 +1,5 @@
 import { MINIAPP_RESTRICTED_BRANDS, MINIAPP_RESTRICTED_CATEGORY_IDS } from '../catalog/miniapp-restricted';
+import { foldVietnamese } from '../catalog/search-text';
 import {
   comboFits,
   GIFT_BUDGET_RANGE,
@@ -17,11 +18,10 @@ import {
  * (trang được lập chỉ mục). Giá là giá thẻ thật, không giảm thêm.
  */
 
-export type TetGiftKind = 'giftbox' | 'tea' | 'coffee' | 'cocoa' | 'nutmilk' | 'granola' | 'biscuit' | 'dried' | 'coconut';
+export type TetGiftKind = 'tea' | 'coffee' | 'cocoa' | 'nutmilk' | 'granola' | 'biscuit' | 'dried' | 'coconut';
 
 /** Loại hàng đọc từ tên, xét theo thứ tự. Tên không khớp thì không vào quà Tết: thà thiếu món còn hơn đưa gia vị hay đồ tẩy rửa vào bộ quà. */
 const KIND_RULES: readonly (readonly [TetGiftKind, RegExp])[] = [
-  ['giftbox', /^(hộp|set|giỏ) quà/],
   ['tea', /^trà /],
   ['coffee', /^cà phê /],
   ['cocoa', /^(socola|chocolate|cacao) /],
@@ -33,10 +33,17 @@ const KIND_RULES: readonly (readonly [TetGiftKind, RegExp])[] = [
 ];
 /** Hàng cho bé (có món chỉ ghi ở tên, không gán danh mục) và tên nói công dụng sức khoẻ: không làm quà Tết. */
 const NOT_A_GIFT = /cho bé|giảm cân|thải độc|detox/;
+/**
+ * Hàng đóng sẵn thành quà, dò trên tên đã bỏ dấu: trang ghi "chưa gồm hộp đựng quà" nên kệ không được có món này.
+ * Chữ "hộp" đứng riêng là quy cách bán ("Hộp 12 gói"), vẫn nhận.
+ */
+const GIFT_PACK = /(?<![a-z0-9])(hop|set|combo|gio)[^a-z0-9]*qua(?![a-z0-9])/;
+/** "Hộp quả" (trái cây) bỏ dấu cũng thành "hop qua": đổi chữ này trước khi bỏ dấu. */
+const FRUIT_WORD = /quả|qủa/g;
 
 /** Loại hàng hợp từng người nhận, loại đứng trước được chọn trước. */
 const RECIPIENT_KINDS: Record<GiftRecipient, readonly TetGiftKind[]> = {
-  partner: ['giftbox', 'tea', 'coffee', 'biscuit', 'granola', 'coconut', 'dried', 'nutmilk'],
+  partner: ['tea', 'coffee', 'biscuit', 'granola', 'coconut', 'dried', 'nutmilk'],
   family: ['nutmilk', 'granola', 'biscuit', 'dried', 'coconut', 'tea', 'coffee'],
   colleague: ['coffee', 'cocoa', 'biscuit', 'granola', 'dried', 'tea', 'coconut'],
 };
@@ -45,13 +52,15 @@ const RECIPIENT_KINDS: Record<GiftRecipient, readonly TetGiftKind[]> = {
 const IDEAL_ITEM_PRICE: Record<GiftBudget, number> = { under500k: 100_000, '500k-1m': 160_000, over1m: 250_000 };
 
 const SET_ITEMS_MIN = 3;
+/** Ít món hơn mức này thì các bộ gần như giống nhau: ẩn cả kệ. */
+const SHELF_PRODUCTS_MIN = 4;
 const FOOD_CATEGORIES: ReadonlySet<string> = new Set(['cat-food', 'cat-coffee']);
 const EXCLUDED_CATEGORIES: ReadonlySet<string> = new Set(['cat-baby', ...MINIAPP_RESTRICTED_CATEGORY_IDS]);
 const EXCLUDED_BRANDS: ReadonlySet<string> = new Set(MINIAPP_RESTRICTED_BRANDS.map((b) => b.toLowerCase()));
 
 export function tetGiftKind(name: string): TetGiftKind | null {
   const full = name.normalize('NFC').toLowerCase();
-  if (NOT_A_GIFT.test(full)) return null;
+  if (NOT_A_GIFT.test(full) || GIFT_PACK.test(foldVietnamese(full.replace(FRUIT_WORD, 'trái')))) return null;
   const head = `${full.replace(/^(\s*\[[^\]]*\])+/, '').trim()} `;
   return KIND_RULES.find(([, re]) => re.test(head))?.[0] ?? null;
 }
@@ -64,6 +73,11 @@ export function isTetGiftProduct(c: Pick<GiftCandidate, 'name' | 'brand' | 'cate
     !EXCLUDED_BRANDS.has((c.brand ?? '').trim().toLowerCase()) &&
     tetGiftKind(c.name) !== null
   );
+}
+
+/** Kho còn đủ món khác nhau để mở kệ hay không; đếm theo sản phẩm, không theo phân loại. */
+export function hasTetGiftShelf(pool: readonly GiftCandidate[]): boolean {
+  return new Set(pool.filter(isTetGiftProduct).map((c) => c.productId)).size >= SHELF_PRODUCTS_MIN;
 }
 
 export interface TetGiftPlan {
@@ -86,9 +100,7 @@ export function buildTetGiftSets(pool: readonly GiftCandidate[]): TetGiftPlan[] 
     const used = new Set<string>();
     const seen = new Set<string>();
     for (const recipient of GIFT_RECIPIENTS) {
-      const kinds = RECIPIENT_KINDS[recipient];
-      // Hộp quà đắt có thể chiếm gần hết ngân sách, không còn chỗ cho đủ món: khi đó lắp bộ không có hộp thay vì mất cả bộ.
-      const lines = fillSet(byKind, kinds, budget, used) ?? fillSet(byKind, kinds.filter((k) => k !== 'giftbox'), budget, used);
+      const lines = fillSet(byKind, RECIPIENT_KINDS[recipient], budget, used);
       if (!lines || !comboFits(lines, byVariation, budget)) continue;
       const key = lines
         .map((l) => l.variationId)

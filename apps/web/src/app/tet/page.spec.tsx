@@ -120,6 +120,21 @@ describe('/tet khi cờ bật', () => {
     expect((await generateMetadata()).title).toBe(TET_GIFT_COPY.metaTitle);
   });
 
+  it('cờ bộ quà bật nhưng máy chủ ẩn kệ (dưới 4 món): không kệ, không chữ của kệ, trang vẫn mở', async () => {
+    mocks.get.mockImplementation(async (path: string) => {
+      if (path === '/campaigns/tet-landing') return { enabled: true, countdownTo: null, coupon: null, giftSets: true };
+      if (path === '/bundles/tet-gift-sets') return { enabled: false, sets: [] };
+      if (path === '/bundles/gift-landing') return LANDING;
+      throw new Error(`đường dẫn lạ ${path}`);
+    });
+    const html = renderToStaticMarkup(await TetPage());
+    expect(html).not.toContain('data-testid="tet-gift-sets-view"');
+    expect(html).not.toContain(TET_GIFT_COPY.sub);
+    expect(html).not.toContain(TET_GIFT_COPY.priceNote);
+    expect(html).toContain(TET_COPY.h1);
+    expect((await generateMetadata()).title).toBe(TET_COPY.metaTitle);
+  });
+
   it('khai CollectionPage JSON-LD với breadcrumb Trang chủ › Quà Tết', async () => {
     api(ON);
     const html = renderToStaticMarkup(await TetPage());
