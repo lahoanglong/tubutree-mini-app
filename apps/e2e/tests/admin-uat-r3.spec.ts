@@ -514,8 +514,13 @@ for (const frame of FRAMES) {
       const w = watch(page);
       await openAdmin(page);
       await gotoNav(page, 'Giờ vàng');
-      await expect(page.getByRole('heading', { name: 'Tạo đợt giờ vàng' })).toBeVisible();
       const row = (title: string) => page.locator('[data-flash-sale-row]').filter({ hasText: title });
+      const sheet = page.getByRole('dialog');
+      const openSale = (r: Locator) => r.getByRole('button', { name: /^Sửa đợt/ }).click();
+      const closeSheet = async () => {
+        await sheet.getByRole('button', { name: 'Đóng', exact: true }).click();
+        await expect(sheet).toHaveCount(0);
+      };
       const setWhen = async (label: string, days: number, hh: string, mm: string) => {
         await paste(page.getByRole('textbox', { name: `${label}: ngày`, exact: true }), dmyDigits(days));
         await page.getByRole('combobox', { name: `${label}: giờ`, exact: true }).selectOption(hh);
@@ -594,8 +599,9 @@ for (const frame of FRAMES) {
       expect((await api('DELETE', `/admin/flash-sales/${second.json.id}`)).status).toBe(200);
 
       // Tạo đợt bằng giao diện: ô trống khoá nút; bắt đầu = kết thúc và kết thúc trước bắt đầu bị chặn trước khi gửi; hợp lệ thì tạo được.
-      const create = page.getByRole('button', { name: 'Tạo đợt', exact: true });
-      const nameBox = page.getByRole('textbox', { name: 'Tên đợt', exact: true });
+      await page.getByRole('button', { name: 'Tạo đợt', exact: true }).click();
+      const create = sheet.getByRole('button', { name: 'Tạo đợt giờ vàng', exact: true });
+      const nameBox = sheet.getByRole('textbox', { name: 'Tên đợt', exact: true });
       await expect(create, 'form trống: nút Tạo khoá').toBeDisabled();
       await paste(nameBox, 'W13 Đợt tạo từ form');
       await expect(create, 'chưa có giờ: nút Tạo khoá').toBeDisabled();
@@ -615,41 +621,44 @@ for (const frame of FRAMES) {
       await expect(create).toBeEnabled();
       await create.click();
       await expect(page.getByText('Đã tạo đợt giờ vàng!')).toBeVisible();
+      await expect(sheet, 'tạo xong thì ngăn đóng').toHaveCount(0);
       const mine = row('W13 Đợt tạo từ form');
       await expect(mine).toContainText('Sắp chạy');
       await expect(mine, 'giờ đã chọn lưu rồi đọc lại đúng giờ VN').toContainText(`09:00 ${dmy(10)} → 11:00 ${dmy(10)}`);
 
       // Sửa đợt: tên, giờ kết thúc ngược bị chặn, hợp lệ thì lưu.
-      await mine.getByRole('button', { name: 'Sửa đợt', exact: true }).click();
-      const save = mine.getByRole('button', { name: 'Lưu thay đổi', exact: true });
+      await openSale(mine);
+      const save = sheet.getByRole('button', { name: 'Lưu thay đổi', exact: true });
       await expect(save, 'chưa đổi gì: nút Lưu khoá').toBeDisabled();
-      await paste(mine.getByRole('textbox', { name: 'Tên đợt (sửa)', exact: true }), 'W13 Đợt tạo từ form (đã sửa)');
-      await paste(mine.getByRole('textbox', { name: 'Giờ vàng kết thúc lúc (sửa): ngày', exact: true }), dmyDigits(9));
-      await expect(mine.locator('[aria-live="polite"]').filter({ hasText: /Giờ kết thúc phải sau giờ bắt đầu/ }), 'sửa kết thúc về trước bắt đầu: báo ngay').toBeVisible();
+      await paste(sheet.getByRole('textbox', { name: 'Tên đợt (sửa)', exact: true }), 'W13 Đợt tạo từ form (đã sửa)');
+      await paste(sheet.getByRole('textbox', { name: 'Giờ vàng kết thúc lúc (sửa): ngày', exact: true }), dmyDigits(9));
+      await expect(sheet.locator('[aria-live="polite"]').filter({ hasText: /Giờ kết thúc phải sau giờ bắt đầu/ }), 'sửa kết thúc về trước bắt đầu: báo ngay').toBeVisible();
       await expect(save).toBeDisabled();
       await shot(page, 'gio-vang', 'sua-loi-gio', true);
-      await paste(mine.getByRole('textbox', { name: 'Giờ vàng kết thúc lúc (sửa): ngày', exact: true }), dmyDigits(10));
-      await mine.getByRole('combobox', { name: 'Giờ vàng kết thúc lúc (sửa): giờ', exact: true }).selectOption('12');
+      await paste(sheet.getByRole('textbox', { name: 'Giờ vàng kết thúc lúc (sửa): ngày', exact: true }), dmyDigits(10));
+      await sheet.getByRole('combobox', { name: 'Giờ vàng kết thúc lúc (sửa): giờ', exact: true }).selectOption('12');
       await save.click();
       const edited = row('W13 Đợt tạo từ form (đã sửa)');
       await expect(edited).toContainText(`09:00 ${dmy(10)} → 12:00 ${dmy(10)}`);
       // Đợt đang chạy: không đổi được giờ bắt đầu, có câu giải thích.
       const live = row('W13 Đợt đang chạy');
-      await live.getByRole('button', { name: 'Sửa đợt', exact: true }).click();
-      await expect(live.getByRole('textbox', { name: 'Giờ vàng bắt đầu lúc (sửa): ngày', exact: true })).toBeDisabled();
-      await expect(live).toContainText('không đổi được giờ bắt đầu');
-      await live.getByRole('button', { name: 'Huỷ sửa', exact: true }).click();
+      await expect(save, 'lưu xong: không còn gì chưa lưu').toBeDisabled();
+      await closeSheet();
+      await openSale(live);
+      await expect(sheet.getByRole('textbox', { name: 'Giờ vàng bắt đầu lúc (sửa): ngày', exact: true })).toBeDisabled();
+      await expect(sheet).toContainText('không đổi được giờ bắt đầu');
+      await closeSheet();
 
       // Sản phẩm trong đợt: giá, số lượng, tồn kho, trùng sản phẩm, qua giao diện.
-      await edited.getByRole('button', { name: /^Xem sản phẩm/ }).click();
+      await openSale(edited);
       const pick = async (sku: string) => {
-        await edited.getByRole('searchbox', { name: 'Chọn biến thể sản phẩm cho đợt giờ vàng' }).fill(sku);
-        await edited.getByRole('option', { name: new RegExp(escapeRe(sku)) }).click();
+        await sheet.getByRole('searchbox', { name: 'Chọn biến thể sản phẩm cho đợt giờ vàng' }).fill(sku);
+        await sheet.getByRole('option', { name: new RegExp(escapeRe(sku)) }).click();
       };
-      const price = edited.getByRole('textbox', { name: 'Giá flash (đ)' });
-      const quota = edited.getByRole('spinbutton', { name: /^Số lượng bán/ });
-      const perUser = edited.getByRole('spinbutton', { name: 'Giới hạn mỗi khách' });
-      const add = edited.getByRole('button', { name: 'Thêm SP', exact: true });
+      const price = sheet.getByRole('textbox', { name: 'Giá flash (đ)' });
+      const quota = sheet.getByRole('spinbutton', { name: /^Số lượng bán/ });
+      const perUser = sheet.getByRole('spinbutton', { name: 'Giới hạn mỗi khách' });
+      const add = sheet.getByRole('button', { name: 'Thêm SP', exact: true });
       await pick(VAR1.sku);
       await expect(add, 'chưa nhập giá và số lượng: nút khoá').toBeDisabled();
       for (const bad of ['0', '-5', '-80000']) {
@@ -662,12 +671,12 @@ for (const frame of FRAMES) {
         await paste(quota, bad);
         await expect(add, `số lượng ${bad}: nút Thêm khoá`).toBeDisabled();
       }
-      const errText = async () => (await edited.locator('p.text-danger-fg').last().innerText()).trim();
+      const errText = async () => (await sheet.locator('p.text-danger-fg').last().innerText()).trim();
       const tryAdd = async (p: string, q: string, why: string, re: RegExp) => {
         await paste(price, p);
         await paste(quota, q);
         await add.click();
-        await expect(edited.locator('p.text-danger-fg').last(), why).toHaveText(re);
+        await expect(sheet.locator('p.text-danger-fg').last(), why).toHaveText(re);
         expect(await errText(), `${why}: không lộ tên trường hay chữ của framework`).not.toMatch(TECHNICAL);
       };
       await tryAdd(String(VAR1.retail), '10', 'giá bằng giá gốc', /thấp hơn giá đang bán/);
@@ -680,10 +689,10 @@ for (const frame of FRAMES) {
       await paste(quota, '10');
       await paste(perUser, '2');
       await add.click();
-      await expect(edited).toContainText(`${VAR1.name} (${VAR1.sku}) · ${vnd(80_000)} · đã bán 0/10 · giới hạn 2/khách`);
+      await expect(sheet).toContainText(`${VAR1.name} (${VAR1.sku}) · ${vnd(80_000)} · đã bán 0/10 · giới hạn 2/khách`);
       await pick(VAR1.sku);
       await tryAdd('70000', '5', 'cùng sản phẩm hai lần trong một đợt', /đã có trong đợt/);
-      await edited.getByRole('button', { name: /^Đổi lựa chọn/ }).click();
+      await sheet.getByRole('button', { name: /^Đổi lựa chọn/ }).click();
       await pick(VAR2.sku);
       await paste(price, '100000');
       await tryAdd('100000', String(VAR2.stock + 1), 'số lượng vượt tồn kho', /vượt tồn kho/);
@@ -703,13 +712,22 @@ for (const frame of FRAMES) {
       const item = (code: string) => list.locator('li').filter({ hasText: code });
       const chip = (name: string) => page.getByRole('group', { name: 'Lọc trạng thái mã' }).getByRole('button', { name, exact: true });
       const search = list.getByRole('searchbox', { name: 'Tìm mã' });
+      const sheet = page.getByRole('dialog');
+      const openCoupon = (codeText: string) => list.getByRole('button', { name: `Sửa mã ${codeText}`, exact: true }).click();
+      const closeSheet = async () => {
+        await sheet.getByRole('button', { name: 'Đóng', exact: true }).click();
+        await expect(sheet).toHaveCount(0);
+      };
       await search.fill('E2EW13');
 
       // Năm trạng thái theo ngày; mỗi dòng có giá trị, đơn tối thiểu, ngày, lượt dùng.
       await expect(item('E2EW13RUN')).toContainText('Đang chạy');
       await expect(item('E2EW13RUN')).toContainText('Giảm 10%, tối đa 30.000đ · đơn từ 100.000đ');
       await expect(item('E2EW13RUN')).toContainText(`${dmy(-5)} – ${dmy(5)}`);
-      await expect(item('E2EW13RUN')).toContainText('Đã dùng 0/100 lượt · 1 lượt/khách');
+      await expect(item('E2EW13RUN')).toContainText('Đã dùng 0/100 lượt');
+      await openCoupon('E2EW13RUN');
+      await expect(sheet).toContainText('Đã dùng 0/100 lượt · 1 lượt/khách');
+      await closeSheet();
       await expect(item('E2EW13SOON')).toContainText('Sắp diễn ra');
       await expect(item('E2EW13SOON')).toContainText('Giảm 20.000đ');
       await expect(item('E2EW13SOON')).toContainText(`${dmy(3)} – ${dmy(10)}`);
@@ -718,7 +736,9 @@ for (const frame of FRAMES) {
       await expect(item('E2EW13OFF')).toContainText('Đã tắt');
       await expect(item('E2EW13DEAD'), 'mã tắt mà cũng hết hạn mang nhãn Đã tắt').toContainText('Đã tắt');
       await expect(item('E2EW13FULL')).toContainText('Hết lượt');
-      await expect(item('E2EW13FULL')).toContainText('Đã dùng 1/1 lượt · không giới hạn/khách');
+      await openCoupon('E2EW13FULL');
+      await expect(sheet).toContainText('Đã dùng 1/1 lượt · không giới hạn/khách');
+      await closeSheet();
       await expectCleanScreen(page, 'ma-giam-gia');
       await shot(page, 'ma-giam-gia', 'danh-sach');
 
@@ -801,8 +821,13 @@ for (const frame of FRAMES) {
       expect(await withDb((prisma) => prisma.coupon.count({ where: { code: { startsWith: 'E2EW13API' } } })), 'mã bị từ chối thì không được tạo').toBe(0);
 
       // Tạo bằng giao diện.
-      await page.getByRole('group', { name: 'Mục mã giảm giá' }).getByRole('button', { name: 'Tạo mã mới', exact: true }).click();
-      const form = page.getByTestId('coupon-create-form');
+      const openForm = () => page.getByRole('button', { name: 'Tạo mã', exact: true }).click();
+      await openForm();
+      const form = page.getByRole('dialog', { name: 'Tạo mã giảm giá' });
+      const expectCreated = async () => {
+        await expect(form, 'tạo xong thì ngăn đóng').toHaveCount(0);
+        await expect(page.getByText('Đã tạo mã giảm giá!').last()).toBeVisible();
+      };
       const code = form.getByRole('textbox', { name: 'Mã giảm giá', exact: true });
       const type = form.getByRole('combobox', { name: 'Loại mã giảm giá' });
       const value = form.getByRole('textbox', { name: 'Giá trị' });
@@ -827,9 +852,10 @@ for (const frame of FRAMES) {
       await expectCleanScreen(page, 'ma-giam-gia-form');
       await shot(page, 'ma-giam-gia', 'form-tao');
       await submit.click();
-      await expect(form.getByText('Đã tạo mã giảm giá!')).toBeVisible();
+      await expectCreated();
 
       // Ngày hết hạn sớm hơn ngày bắt đầu, ngày hết hạn đã qua: báo ngay, khoá nút, không gửi gì.
+      await openForm();
       await paste(code, 'E2EW13LATE');
       await paste(startDay, dmyDigits(5));
       await paste(endDay, dmyDigits(2));
@@ -853,9 +879,10 @@ for (const frame of FRAMES) {
       await paste(perUser, '1');
       await paste(endDay, dmyDigits(10));
       await submit.click();
-      await expect(form.getByText('Đã tạo mã giảm giá!')).toBeVisible();
+      await expectCreated();
 
-      // Lỗi từ máy chủ hiện bằng tiếng Việt ngay dưới nút: % quá 100, số âm, thiếu trần, trùng mã.
+      // Lỗi từ máy chủ hiện bằng tiếng Việt ngay cạnh nút: % quá 100, số âm, thiếu trần, trùng mã.
+      await openForm();
       const tryBad = async (why: string, fill: () => Promise<void>, re: RegExp) => {
         await fill();
         await expect(submit, `${why}: nút Tạo mở để máy chủ trả lời`).toBeEnabled();
@@ -893,32 +920,38 @@ for (const frame of FRAMES) {
       await expect(form.locator('p.text-danger-fg').last()).toContainText('đã tồn tại');
 
       // Danh sách sau khi tạo: giá trị, trần giảm, đơn tối thiểu, lượt dùng, ngày; trạng thái đúng theo ngày.
-      await page.getByRole('group', { name: 'Mục mã giảm giá' }).getByRole('button', { name: 'Mã đã tạo', exact: true }).click();
+      await form.getByRole('button', { name: 'Đóng', exact: true }).click();
+      await page.getByRole('alertdialog').getByRole('button', { name: /^Bỏ/ }).click();
+      await expect(form).toHaveCount(0);
       await search.fill('E2EW13PCT');
       await expect(item('E2EW13PCT')).toContainText('Sắp diễn ra');
       await expect(item('E2EW13PCT')).toContainText('Giảm 20%, tối đa 50.000đ · đơn từ 200.000đ');
       await expect(item('E2EW13PCT')).toContainText(`${dmy(1)} – ${dmy(15)}`);
-      await expect(item('E2EW13PCT')).toContainText('Đã dùng 0/100 lượt · 2 lượt/khách');
+      await openCoupon('E2EW13PCT');
+      await expect(sheet).toContainText('Đã dùng 0/100 lượt · 2 lượt/khách');
+      await closeSheet();
       await search.fill('E2EW13AMT');
       await expect(item('E2EW13AMT')).toContainText('Đang chạy');
       await expect(item('E2EW13AMT')).toContainText('Giảm 30.000đ · đơn từ 100.000đ');
       await expect(item('E2EW13AMT')).toContainText(`${dmy(0)} – ${dmy(10)}`);
       await expect(item('E2EW13AMT')).toContainText('Đã dùng 0 lượt');
-      await expect(item('E2EW13AMT')).toContainText('1 lượt/khách');
       await expect(item('E2EW13LATE')).toHaveCount(0);
       await expect(item('E2EW13BAD')).toHaveCount(0);
       expect(await withDb((prisma) => prisma.coupon.count({ where: { code: { in: ['E2EW13LATE', 'E2EW13BAD'] } } })), 'mã bị chặn thì không được tạo').toBe(0);
 
       // Gia hạn và tắt/bật: ngày hết hạn theo giờ VN, tắt đổi nhãn.
       const amt = item('E2EW13AMT');
-      await amt.getByRole('textbox', { name: 'Đổi ngày hết hạn mã E2EW13AMT' }).fill(dmyDigits(20));
-      await amt.getByRole('button', { name: 'Lưu hạn', exact: true }).click();
+      await openCoupon('E2EW13AMT');
+      await expect(sheet).toContainText('1 lượt/khách');
+      await sheet.getByRole('textbox', { name: 'Đổi ngày hết hạn mã E2EW13AMT' }).fill(dmyDigits(20));
+      await sheet.getByRole('button', { name: 'Lưu hạn', exact: true }).click();
       await expect(page.getByText(`Đã đổi hạn mã E2EW13AMT đến hết ${dmy(20)}.`)).toBeVisible();
       await expect(amt).toContainText(`${dmy(0)} – ${dmy(20)}`);
-      await amt.getByRole('button', { name: 'Tắt mã', exact: true }).click();
+      await sheet.getByRole('button', { name: 'Tắt mã', exact: true }).click();
       await page.getByRole('alertdialog').getByRole('button', { name: 'Tắt mã', exact: true }).click();
       await expect(amt).toContainText('Đã tắt');
-      await expect(amt.getByRole('button', { name: 'Bật lại', exact: true })).toBeVisible();
+      await expect(sheet.getByRole('button', { name: 'Bật lại', exact: true })).toBeVisible();
+      await closeSheet();
       await expectCleanScreen(page, 'ma-giam-gia-sau-tao');
       await shot(page, 'ma-giam-gia', 'sau-khi-tao');
       expectCleanWatch('ma-giam-gia', w, [{ status: 400, path: /\/admin\/coupons/, why: 'thử số âm, % quá 100' }, { status: 409, path: /\/admin\/coupons/, why: 'thử mã trùng' }]);

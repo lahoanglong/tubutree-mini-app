@@ -8,21 +8,21 @@ Hiện chưa có nhóm quyền Marketing (**⏳ đang làm**). Bạn đang dùng
 
 ## Đầu ca
 
-1. **Quản trị › Khuyến mãi và điểm › Mã giảm giá.** Xem danh sách "Mã đã tạo", lọc trạng thái. Mã hết lượt hoặc hết hạn thì tắt hoặc gia hạn. Mã bị lộ ra ngoài: bấm "Tắt mã".
-2. **Quản trị › Khuyến mãi và điểm › Giờ vàng.** Đợt đang chạy có nhãn "Đang bật". Xem số đã bán so với "Số lượng bán (quota)". Đợt sắp hết quota thì quyết định thêm hay dừng.
+1. **Quản trị › Khuyến mãi và điểm › Mã giảm giá.** Xem danh sách mã, lọc trạng thái. Mã hết lượt hoặc hết hạn: bấm "Sửa" để tắt hoặc gia hạn. Mã bị lộ ra ngoài: bấm "Sửa" rồi "Tắt mã".
+2. **Quản trị › Khuyến mãi và điểm › Giờ vàng.** Đợt đang chạy có nhãn "Đang chạy". Bấm "Sửa" để xem số đã bán so với "Số lượng bán (quota)". Đợt sắp hết quota thì quyết định thêm hay dừng.
 3. **Quản trị › Khách hàng › Đánh giá.** Lọc "Đang hiện". Đánh giá có chữ xấu, quảng cáo, thông tin cá nhân: bấm "Ẩn đánh giá".
 4. Mở Mini App › **Cá nhân › Công việc › Quản trị nhân sự** › "Kiểm duyệt cộng đồng", tab "Chờ duyệt". Duyệt hoặc từ chối bài mới. Chỉ vai trò Quản trị làm được, và chưa có trên web (**⏳ đang làm**). Đường tạm: mở màn này đầu ca và giữa ca.
 
 ## Trong ca
 
-**Tạo voucher.** **Voucher** › ô "Mã", chọn loại ("% giảm", "Giảm tiền", "Freeship"), nhập "Giá trị". Điền thêm:
+**Tạo mã giảm giá.** **Mã giảm giá** › "Tạo mã" › ô "Mã giảm giá", chọn loại ("% giảm", "Giảm tiền", "Freeship"), nhập "Giá trị". Điền thêm:
 - "Đơn tối thiểu (đ)".
 - "Giảm tối đa (đ)". **Mã % phải điền ô này.** Bỏ trống nghĩa là không giới hạn: mã 30% sẽ giảm hàng triệu cho đơn lớn.
 - "Tổng lượt dùng" (bỏ trống là không giới hạn) và "Lượt / khách" (mặc định 1).
 - Ngày bắt đầu và ngày hết hạn.
-Bấm "Tạo voucher". Khách nhập mã ở ô "Nhập mã giảm giá" khi thanh toán, bấm "Áp dụng". Đổi ngày hết hạn ngay trong danh sách. Hệ thống chỉ tạo được mã công khai: mã riêng cho một khách (**⏳ đang làm**). Đường tạm: đặt "Tổng lượt dùng" bằng 1 rồi gửi mã riêng.
+Bấm "Tạo mã giảm giá". Khách nhập mã ở ô "Nhập mã giảm giá" khi thanh toán, bấm "Áp dụng". Đổi ngày hết hạn, tên hiển thị: bấm "Sửa" ở dòng mã. Hệ thống chỉ tạo được mã công khai: mã riêng cho một khách (**⏳ đang làm**). Đường tạm: đặt "Tổng lượt dùng" bằng 1 rồi gửi mã riêng.
 
-**Tạo Flash Sale** (khách thấy tên "Ưu đãi giờ vàng"). **Flash Sale** › "Tạo đợt Flash Sale": "Tên đợt", "Bắt đầu lúc", "Kết thúc lúc", bấm "Tạo đợt". Mở đợt vừa tạo, thêm từng sản phẩm: gõ tên (không cần dấu) hoặc SKU, chọn đúng biến thể, nhập "Giá flash (đ)", "Số lượng bán (quota)", "Giới hạn mỗi khách", bấm "Thêm SP". Có nút "Lưu thay đổi", "Tắt" hoặc "Bật", "Xoá đợt". Hết quota hoặc hết giờ thì khách thấy giá thường. Giá flash chỉ nằm ở Tubu, không đổi giá sản phẩm trên Pancake.
+**Tạo Flash Sale** (khách thấy tên "Ưu đãi giờ vàng"). **Giờ vàng** › "Tạo đợt": "Tên đợt", "Bắt đầu lúc", "Kết thúc lúc", bấm "Tạo đợt giờ vàng". Bấm "Sửa" ở đợt vừa tạo, thêm từng sản phẩm: gõ tên (không cần dấu) hoặc SKU, chọn đúng biến thể, nhập "Giá flash (đ)", "Số lượng bán (quota)", "Giới hạn mỗi khách", bấm "Thêm SP". Có nút "Lưu thay đổi", "Tắt" hoặc "Bật", "Xoá đợt". Hết quota hoặc hết giờ thì khách thấy giá thường. Giá flash chỉ nằm ở Tubu, không đổi giá sản phẩm trên Pancake.
 
 **Đổi giá thường, thêm sản phẩm mới, đổi ảnh, đổi mô tả.** Làm trên **Pancake**, không có ô sửa ở Tubu. Tubu cập nhật mỗi 15 phút. Giá bằng 0 thì sản phẩm bị ẩn. Cần thấy ngay: nhờ admin bấm "Đồng bộ danh mục Pancake".
 

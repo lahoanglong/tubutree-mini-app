@@ -66,7 +66,7 @@ Tiền COD tối đa mỗi đơn là 5.000.000đ, nằm cứng trong hệ thốn
 
 - Xuất CSV đơn cả tuần, đưa kế toán.
 - Mở **Duyệt ca** trên Mini App, duyệt hết ca tuần đó. Cuối tháng: chốt lương.
-- Mở **Voucher** xem mã nào còn chạy, mã nào hết lượt. Tắt mã bị lộ bằng "Tắt mã".
+- Mở **Mã giảm giá** xem mã nào còn chạy, mã nào hết lượt. Mã bị lộ: bấm "Sửa" rồi "Tắt mã".
 - Rà danh sách nhân viên: ai nghỉ thì thu hồi quyền ngay.
 - Gọi hỏi kỹ thuật về các việc ⏳ ở cuối trang này.
 

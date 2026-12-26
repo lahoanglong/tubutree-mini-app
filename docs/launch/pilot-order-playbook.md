@@ -864,7 +864,7 @@ Không bỏ sót: để lại cấu hình thử là rủi ro thật.
 - [ ] Gian hàng đối tác thử: tạm nghỉ hoặc huỷ xuất bản nếu không phải đối tác thật.
 - [ ] Đánh giá thử: giữ hoặc ẩn ở Quản trị, Đánh giá.
 - [ ] Mã đơn thử đã ghi đủ ở B.7 để loại khỏi báo cáo doanh số/chuyển đổi (hệ thống không có cờ "đơn thử").
-- [ ] Nếu T13 đã huỷ: mã voucher "Miễn phí vận chuyển" của Người thử đã tắt (Quản trị, Khuyến mãi, Voucher, nút "Tắt mã"), vì huỷ đơn trả lại lượt dùng của mã.
+- [ ] Nếu T13 đã huỷ: mã voucher "Miễn phí vận chuyển" của Người thử đã tắt (Quản trị, Khuyến mãi và điểm, Mã giảm giá, bấm "Sửa" rồi "Tắt mã"), vì huỷ đơn trả lại lượt dùng của mã.
 - [ ] Người thử không còn bị khoá Đổi rác (bước 7.5 đã khoá): Quản trị, Khách hàng, Người dùng, mở khách, mục "Đổi rác" hiện nút "Khoá đổi rác" và không hiện "Mở khoá đổi rác".
 - [ ] Số dư Ví Tubu, Điểm Xanh, ngân hàng đối chiếu với bảng B.5 (cột "Sau"). Chênh lệch phải giải thích được bằng chính các đơn thử, điểm Đổi rác đã cộng ở 7.1 đến 7.3 và đã thu hồi ở 7.5, điểm thưởng đánh giá ở 8.2, và các quà đã đổi ở 7.4 (voucher và quà TREE không hoàn lại điểm).
 
