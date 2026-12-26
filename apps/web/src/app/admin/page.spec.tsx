@@ -599,7 +599,7 @@ describe('admin/page — khung, đăng nhập, thanh tab', () => {
       'Cài đặt',
     ]);
     const items = [...nav.querySelectorAll('button:not([aria-expanded])')];
-    expect(items).toHaveLength(49);
+    expect(items).toHaveLength(46);
     expect(new Set(items.map(navLabel)).size, 'mỗi mục một chỗ').toBe(items.length);
     for (const b of items) expect(b.className).toContain('min-h-[44px]');
     const group = (label: string) =>
@@ -617,7 +617,7 @@ describe('admin/page — khung, đăng nhập, thanh tab', () => {
     expect(group('Khuyến mãi và điểm')).toEqual(['Mã giảm giá', 'Giờ vàng', 'Tích điểm tại quầy', 'Tích điểm đơn sàn', 'Chiến dịch', 'Combo và mua kèm']);
     expect(group('Đổi rác và game')).toEqual(['Đổi rác', 'Nhiệm vụ']);
     expect(group('Tổng quan')).toEqual(['Tổng quan chỉ số', 'Trung tâm tăng trưởng', 'Giữ chân khách & chỉ số chính', 'Theo dõi 72h sau launch', 'Báo cáo']);
-    expect(group('Nhân sự')).toEqual(['Nhân sự & quyền', 'Duyệt ca', 'Lương', 'Chấm công']);
+    expect(group('Nhân sự')).toEqual(['Nhân sự']);
     expect(group('Tổng quan')).toContain('Báo cáo');
     expect(group('Tổng quan')).toContain('Theo dõi 72h sau launch');
     expect(group('Khách hàng')).toContain('Cộng đồng');
@@ -650,7 +650,7 @@ describe('admin/page — khung, đăng nhập, thanh tab', () => {
     };
     expect(labelsFor('zns')).toContain('Mẫu thông báo');
     expect(labelsFor('shopee')).toContain('Tích điểm đơn sàn');
-    expect(labelsFor('phân quyền')).toContain('Nhân sự & quyền');
+    expect(labelsFor('phân quyền')).toContain('Nhân sự');
     expect(labelsFor('pos')).toContain('Tích điểm tại quầy');
     expect(labelsFor('cron')).toContain('Sức khoẻ hệ thống');
     expect(labelsFor('phễu')).toContain('Trung tâm tăng trưởng');
@@ -750,6 +750,68 @@ describe('admin/page — khung, đăng nhập, thanh tab', () => {
       expect(window.location.search, name).toBe('?tab=config');
       expect([...container.querySelectorAll('[role="tabpanel"]:not([hidden])')].map((p) => p.id), name).toEqual([section]);
     }
+  });
+
+  describe('mục Nhân sự: một mục menu, một hàng bốn tab', () => {
+    const staffTabsOf = (c: HTMLElement) => [...c.querySelectorAll<HTMLButtonElement>('[role="tablist"][aria-label="Mục Nhân sự"] [role="tab"]')];
+    const selected = (c: HTMLElement) => staffTabsOf(c).filter((t) => t.getAttribute('aria-selected') === 'true').map((t) => t.textContent);
+    const lit = (c: HTMLElement) => [...c.querySelectorAll('nav[aria-label="Mục quản trị"] button[aria-current="page"]')].map(navLabel);
+
+    it.each([
+      ['staffRoster', 'Người'],
+      ['shiftApproval', 'Duyệt ca2'],
+      ['attendance', 'Đang trong ca'],
+      ['payroll', 'Lương'],
+    ])('link cũ ?tab=%s mở đúng tab "%s", menu sáng mục Nhân sự, URL giữ nguyên', async (tab, label) => {
+      window.history.replaceState(null, '', `/admin?tab=${tab}`);
+      const { container } = await mount();
+      expect(staffTabsOf(container).map((t) => t.textContent)).toEqual(['Người', 'Duyệt ca2', 'Đang trong ca', 'Lương']);
+      expect(selected(container)).toEqual([label]);
+      expect(lit(container)).toEqual(['Nhân sự']);
+      expect(window.location.search).toBe(`?tab=${tab}`);
+    });
+
+    it('bấm mục Nhân sự ra tab Người; bấm từng tab đổi màn và đổi URL; mục khác không có hàng tab này', async () => {
+      const { container } = await mount();
+      expect(staffTabsOf(container)).toHaveLength(0);
+      click([...container.querySelectorAll('nav[aria-label="Mục quản trị"] button:not([aria-expanded])')].find((b) => navLabel(b) === 'Nhân sự')!);
+      await flush();
+      expect(window.location.search).toBe('?tab=staffRoster');
+      for (const [i, tab] of [[1, 'shiftApproval'], [2, 'attendance'], [3, 'payroll'], [0, 'staffRoster']] as const) {
+        click(staffTabsOf(container)[i]!);
+        await flush();
+        expect(window.location.search).toBe(`?tab=${tab}`);
+        expect(staffTabsOf(container)[i]!.getAttribute('aria-selected')).toBe('true');
+      }
+    });
+
+    it('số ca chờ duyệt hiện ở mục Nhân sự trong menu', async () => {
+      const { container } = await mount();
+      expect(container.querySelector('nav[aria-label="Mục quản trị"] [data-inbox-badge="staffRoster"]')!.textContent).toContain('2');
+    });
+
+    it('gõ tên mục cũ vào ô tìm rồi Enter: tới đúng tab, kể cả không dấu', async () => {
+      const { container } = await mount();
+      const search = container.querySelector<HTMLInputElement>('nav[aria-label="Mục quản trị"] input[type="search"]')!;
+      for (const [name, tab] of [
+        ['Lương', 'payroll'],
+        ['luong', 'payroll'],
+        ['Duyệt ca', 'shiftApproval'],
+        ['duyet ca', 'shiftApproval'],
+        ['Chấm công', 'attendance'],
+        ['cham cong', 'attendance'],
+        ['đang trong ca', 'attendance'],
+        ['Nhân sự', 'staffRoster'],
+        ['nhân viên', 'staffRoster'],
+      ] as const) {
+        typeInto(search, name);
+        act(() => {
+          search.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+        });
+        await flush();
+        expect(window.location.search, name).toBe(`?tab=${tab}`);
+      }
+    }, 20_000);
   });
 
   it('tab Đổi rác luôn hiện với ADMIN dù waste.enabled tắt (spec 11.7, 16.2)', async () => {
@@ -3682,14 +3744,17 @@ describe('admin/page — nhân viên theo nhóm việc (ADMINOPS-10)', () => {
     expect(container.textContent).not.toContain('Tất cả tham số');
   });
 
-  it('nhân viên đủ mọi nhóm việc vẫn không thấy Nhân sự & quyền, Duyệt ca, Lương: chỉ ADMIN', async () => {
+  it.each(['staffRoster', 'shiftApproval', 'attendance', 'payroll'])('nhân viên đủ mọi nhóm việc không có mục Nhân sự, link ?tab=%s không mở được và không vẽ hàng tab: chỉ ADMIN', async (tab) => {
     mocks.auth = { user: { role: 'STAFF' }, status: 'authenticated', initialized: true };
     mocks.access = { role: 'STAFF', staffPermissions: ['CSKH', 'KHO', 'MARKETING', 'KE_TOAN'] };
-    window.history.replaceState(null, '', '/admin?tab=payroll');
+    window.history.replaceState(null, '', `/admin?tab=${tab}`);
     const { container } = await mount();
     const items = navItems(container);
-    for (const k of ['Nhân sự & quyền', 'Duyệt ca', 'Lương', 'Chấm công']) expect(items).not.toContain(k);
+    for (const k of ['Nhân sự', 'Duyệt ca', 'Lương', 'Đang trong ca']) expect(items).not.toContain(k);
+    expect(container.querySelector('[role="tablist"][aria-label="Mục Nhân sự"]')).toBeNull();
     expect(container.textContent).not.toContain('Xuất CSV');
+    expect(container.textContent).not.toContain('Thêm người');
+    expect(window.location.search).not.toContain(tab);
   });
 
   it('nhân viên đủ mọi nhóm việc không thấy Kiểm tra catalog (API kiểm tra, soạn, duyệt, thống kê AI chỉ ADMIN): link ?tab=catalogQuality rơi về mục đầu và không gọi gì', async () => {

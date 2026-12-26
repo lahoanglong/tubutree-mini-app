@@ -253,7 +253,8 @@ test.describe('Web admin nhân sự và lương', () => {
     api.get('/admin/staff', { members: [], pendingInvites: [] });
     api.post('/admin/staff/grant', { granted: 'ADMIN', applied: false });
     await page.goto('/admin?tab=staffRoster');
-    await page.getByPlaceholder('Số điện thoại (VD 09xxxxxxxx)').fill('0944444444');
+    await page.getByRole('button', { name: 'Thêm người' }).click();
+    await page.getByLabel('Số điện thoại').fill('0944444444');
     await page.getByRole('button', { name: 'Quản trị', exact: true }).click();
     await page.getByRole('button', { name: 'Lưu quyền' }).click();
     await expect(page.getByRole('alertdialog')).toContainText('cấp quyền ADMIN');
@@ -275,7 +276,8 @@ test.describe('Web admin nhân sự và lương', () => {
     api.get('/admin/shifts', [shift]);
     api.post('/admin/shifts/:id/reject', { ...shift, status: 'REJECTED', rejectReason: 'Trùng lịch' });
     await page.goto('/admin?tab=shiftApproval');
-    await page.getByRole('button', { name: /^Từ chối ca Lan/ }).click();
+    await page.getByRole('button', { name: /^Việc khác · Lan/ }).click();
+    await page.getByRole('menuitem', { name: 'Từ chối' }).click();
     const accept = page.getByRole('alertdialog').getByRole('button', { name: 'Xác nhận từ chối' });
     await expect(accept).toBeDisabled();
     await page.getByRole('alertdialog').getByRole('textbox').fill('Trùng lịch');

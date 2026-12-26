@@ -13,6 +13,7 @@ vi.mock('@/components/evidence-upload', () => ({
 
 import { PayrollAdminTab } from './payroll-admin-tab';
 import { answerConfirm, byText, click, confirmDialog, flush, render, typeInto, type Rendered } from '@/test-utils/dom';
+import { rowAction } from '@/test-utils/row-action';
 import { captureUnhandledRejections } from '@/test-utils/unhandled';
 import { currentVnYearMonth } from '@/lib/week';
 
@@ -99,7 +100,7 @@ const mount = async () => {
   await flush();
   return mounted.container;
 };
-const q = (root: ParentNode, label: string) => root.querySelector<HTMLButtonElement>(`[aria-label="${label}"]`)!;
+const q = (root: ParentNode, label: string) => rowAction(root, label)!;
 const isBusy = (b: HTMLElement | null) => b?.getAttribute('aria-busy') === 'true';
 const isDisabledByAria = (b: HTMLElement) => b.getAttribute('aria-disabled') === 'true';
 const alertText = (root: ParentNode) => Array.from(root.querySelectorAll('[role="alert"]')).map((a) => a.textContent).join(' | ');

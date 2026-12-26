@@ -3,6 +3,7 @@ import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ShiftApprovalTab } from './shift-approval-tab';
 import { answerAsk, answerConfirm, byText, click, confirmDialog, flush, render, typeInto, type Rendered } from '@/test-utils/dom';
+import { menuItem } from '@/test-utils/row-action';
 import { captureUnhandledRejections } from '@/test-utils/unhandled';
 
 // W96B: duyệt/từ chối/duyệt tất cả/ca chuẩn giữ khoá tới khi danh sách về nhưng tối đa 4 giây; lệnh bị từ chối vì dữ liệu đã cũ
@@ -101,7 +102,7 @@ const mount = async () => {
   return mounted.container;
 };
 const approveBtn = (c: HTMLElement) => c.querySelector<HTMLButtonElement>('[aria-label^="Duyệt ca"]');
-const rejectBtn = (c: HTMLElement) => c.querySelector<HTMLButtonElement>('[aria-label^="Từ chối ca"]');
+const rejectBtn = (c: HTMLElement) => menuItem(c.querySelector('[aria-label^="Việc khác"]'), 'Từ chối');
 const bulkBtn = (c: HTMLElement) => byText(c, 'button', /^Duyệt tất cả/) as HTMLButtonElement;
 const isBusy = (b: HTMLElement | null) => b?.getAttribute('aria-busy') === 'true';
 const alertText = (root: ParentNode) => Array.from(root.querySelectorAll('[role="alert"]')).map((a) => a.textContent).join(' | ');
@@ -154,10 +155,10 @@ const addTemplate = async () => {
   await flush(3);
 };
 const openAdjust = async (c: HTMLElement) => {
-  click(c.querySelector('[aria-label^="Chỉnh giờ"]'));
+  click(menuItem(c.querySelector('[aria-label^="Việc khác"]'), 'Chỉnh giờ'));
   await flush();
 };
-const adjustBtn = () => byText(document.body, 'button', 'Duyệt với giờ đã chỉnh') as HTMLButtonElement;
+const adjustBtn = () => byText(document.body, 'button', 'Duyệt giờ này') as HTMLButtonElement;
 
 describe('hạn 4 giây: danh sách làm mới không về thì khoá vẫn nhả', () => {
   it('Duyệt: còn bận ở 3,5 giây và chạm lại không gửi; nhả sau hạn 4 giây và duyệt lại được', async () => {

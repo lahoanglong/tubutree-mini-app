@@ -4,6 +4,7 @@ import { QueryClient } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { StaffRosterTab } from './staff-roster-tab';
 import { answerAsk, byText, click, confirmDialog, flush, render, typeInto, type Rendered } from '@/test-utils/dom';
+import { rowAction } from '@/test-utils/row-action';
 
 // W79B: cấp quyền, thu hồi quyền và huỷ lời mời loại trừ nhau, giữ khoá tới khi danh sách nhân sự mới về (Mini ↔ web, W79A).
 
@@ -70,9 +71,14 @@ const tap = async (...els: HTMLElement[]) => {
     for (const el of els) el.click();
   });
 };
-const q = (root: ParentNode, label: string) => root.querySelector<HTMLButtonElement>(`[aria-label="${label}"]`)!;
-const saveBtn = (c: HTMLElement) => byText(c.querySelector('form')!, 'button', 'Lưu quyền') as HTMLButtonElement;
-const phoneInput = (c: HTMLElement) => c.querySelector<HTMLInputElement>('input[type=tel]')!;
+const q = (root: ParentNode, label: string) => rowAction(root, label)!;
+/** Biểu mẫu nằm trong ngăn "Thêm người"; ngăn đang đóng thì mở. */
+const form = (c: HTMLElement) => {
+  if (!document.querySelector('form')) click(byText(c, 'button', 'Thêm người'));
+  return document.querySelector('form')!;
+};
+const saveBtn = (c: HTMLElement) => byText(form(c), 'button', 'Lưu quyền') as HTMLButtonElement;
+const phoneInput = (c: HTMLElement) => form(c).querySelector<HTMLInputElement>('input[type=tel]')!;
 
 describe('StaffRosterTab: Lưu quyền', () => {
   it('đang cấp: nút aria-busy/aria-disabled (không disabled); bấm lại không mở hộp xác nhận, không gửi lệnh thứ hai; khoá giữ tới khi danh sách mới về', async () => {
@@ -145,7 +151,7 @@ describe('StaffRosterTab: Lưu quyền', () => {
     const write = deferred();
     stub({ write: write.promise });
     const c = await mount();
-    const group = () => c.querySelector('[aria-label="Nhóm việc cho người mới"]') as HTMLElement;
+    const group = () => form(c).querySelector('[aria-label="Nhóm việc cho người mới"]') as HTMLElement;
     typeInto(phoneInput(c), '0944444444');
     click(saveBtn(c));
     await flush();
@@ -160,7 +166,7 @@ describe('StaffRosterTab: Lưu quyền', () => {
   it('nhóm việc đã gửi nguyên vẹn thì xoá sau khi xong', async () => {
     stub();
     const c = await mount();
-    const group = () => c.querySelector('[aria-label="Nhóm việc cho người mới"]') as HTMLElement;
+    const group = () => form(c).querySelector('[aria-label="Nhóm việc cho người mới"]') as HTMLElement;
     typeInto(phoneInput(c), '0944444444');
     click(byText(group(), 'button', 'Kho'));
     click(saveBtn(c));
@@ -179,7 +185,7 @@ describe('StaffRosterTab: Lưu quyền', () => {
     await flush();
     answerAsk('Nhân viên kho mới');
     await flush();
-    expect(c.querySelector('[role="alert"]')?.textContent).toContain('Máy chủ đang bận');
+    expect(form(c).querySelector('[role="alert"]')?.textContent).toContain('Máy chủ đang bận');
     expect(phoneInput(c).value).toBe('0944444444');
     expect(saveBtn(c).hasAttribute('aria-busy')).toBe(false);
     click(saveBtn(c));
@@ -208,16 +214,16 @@ describe('StaffRosterTab: Thu hồi và huỷ lời mời loại trừ nhau', ()
     await flush(2);
     expect(api.posts('/admin/staff/revoke')).toHaveLength(1);
     expect(q(c, 'Thu hồi · Lan').getAttribute('aria-busy')).toBe('true');
-    for (const label of ['Thu hồi · Lan', 'Thu hồi · Mai', 'Thu hồi lời mời · 0933333333']) {
+    for (const label of ['Thu hồi · Lan', 'Thu hồi · Mai', 'Thu hồi · 0933333333']) {
       expect(q(c, label).getAttribute('aria-disabled')).toBe('true');
       expect(q(c, label).disabled).toBe(false);
     }
     expect(q(c, 'Thu hồi · Mai').hasAttribute('aria-busy')).toBe(false);
-    expect(q(c, 'Thu hồi lời mời · 0933333333').hasAttribute('aria-busy')).toBe(false);
+    expect(q(c, 'Thu hồi · 0933333333').hasAttribute('aria-busy')).toBe(false);
     await tap(q(c, 'Thu hồi · Mai'));
     await flush();
     expect(confirmDialog()).toBeNull();
-    await tap(q(c, 'Thu hồi lời mời · 0933333333'));
+    await tap(q(c, 'Thu hồi · 0933333333'));
     await flush();
     expect(confirmDialog()).toBeNull();
     await tap(q(c, 'Thu hồi · Lan'));
@@ -235,9 +241,10 @@ describe('StaffRosterTab: Thu hồi và huỷ lời mời loại trừ nhau', ()
     click(q(c, 'Thu hồi · Lan'));
     await flush();
     typeInto(confirmDialog()!.querySelector('textarea'), 'Nghỉ việc');
+    const other = q(c, 'Thu hồi · Mai');
     await act(async () => {
       confirmDialog()!.querySelector<HTMLButtonElement>('[data-confirm="accept"]')!.click();
-      q(c, 'Thu hồi · Mai').click();
+      other.click();
     });
     await flush(2);
     expect(api.posts('/admin/staff/revoke')).toHaveLength(1);
@@ -253,11 +260,11 @@ describe('StaffRosterTab: Thu hồi và huỷ lời mời loại trừ nhau', ()
     const write = deferred();
     const api = stub({ write: write.promise });
     const c = await mount();
-    click(q(c, 'Thu hồi lời mời · 0933333333'));
+    click(q(c, 'Thu hồi · 0933333333'));
     await flush();
     answerAsk('Nhập nhầm số');
     await flush(2);
-    expect(q(c, 'Thu hồi lời mời · 0933333333').getAttribute('aria-busy')).toBe('true');
+    expect(q(c, 'Thu hồi · 0933333333').getAttribute('aria-busy')).toBe('true');
     expect(q(c, 'Thu hồi · Lan').hasAttribute('aria-busy')).toBe(false);
     await tap(q(c, 'Thu hồi · Lan'));
     await flush();

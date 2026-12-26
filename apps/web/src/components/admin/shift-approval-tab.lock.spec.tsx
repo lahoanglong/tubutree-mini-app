@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { QueryClient } from '@tanstack/react-query';
 import { ShiftApprovalTab } from './shift-approval-tab';
 import { answerAsk, answerConfirm, byText, click, confirmDialog, flush, render, typeInto, type Rendered } from '@/test-utils/dom';
+import { menuItem } from '@/test-utils/row-action';
 
 // W79B: khoá đồng bộ cho duyệt/từ chối/duyệt tất cả/ca chuẩn (Mini ↔ web, W79A). Mỗi cú gọi mạng có thể giữ lại bằng một cổng.
 
@@ -105,7 +106,8 @@ function stub(shifts: unknown[], templates: unknown[] = [], gates: Gates = {}) {
 }
 
 const approveBtn = (c: HTMLElement, i = 0) => c.querySelectorAll<HTMLButtonElement>('[aria-label^="Duyệt ca"]')[i]!;
-const rejectBtn = (c: HTMLElement, i = 0) => c.querySelectorAll<HTMLButtonElement>('[aria-label^="Từ chối ca"]')[i]!;
+const rejectBtn = (c: HTMLElement, i = 0) => menuItem(c.querySelectorAll('[aria-label^="Việc khác"]')[i], 'Từ chối')!;
+const adjustItem = (c: HTMLElement) => menuItem(c.querySelector('[aria-label^="Việc khác"]'), 'Chỉnh giờ');
 const bulkBtn = (c: HTMLElement) => byText(c, 'button', /^Duyệt tất cả/) as HTMLButtonElement;
 const tap = async (...els: HTMLElement[]) => {
   await act(async () => {
@@ -293,12 +295,12 @@ describe('ShiftApprovalTab: duyệt, từ chối và duyệt tất cả loại t
 
 describe('ShiftApprovalTab: tờ chỉnh giờ & duyệt', () => {
   const openAdjust = async (c: HTMLElement) => {
-    click(c.querySelector('[aria-label^="Chỉnh giờ"]'));
+    click(adjustItem(c));
     await flush();
   };
-  const footerBtn = () => byText(document.body, 'button', 'Duyệt với giờ đã chỉnh') as HTMLButtonElement;
+  const footerBtn = () => byText(document.body, 'button', 'Duyệt giờ này') as HTMLButtonElement;
 
-  it('chạm đúp "Duyệt với giờ đã chỉnh" gửi một lệnh; đang gửi thì Esc không đóng tờ, nút không disabled', async () => {
+  it('chạm đúp "Duyệt giờ này" gửi một lệnh; đang gửi thì Esc không đóng tờ, nút không disabled', async () => {
     const gate = deferred();
     const api = stub([shift('a')], [], { approve: { a: gate.promise } });
     const c = await mount();
@@ -325,7 +327,7 @@ describe('ShiftApprovalTab: tờ chỉnh giờ & duyệt', () => {
     click(approveBtn(c, 1));
     await flush(2);
     expect(api.to('/admin/shifts/b/approve')).toHaveLength(1);
-    click(c.querySelectorAll('[aria-label^="Chỉnh giờ"]')[0]!);
+    click(adjustItem(c));
     await flush();
     const times = () => document.querySelectorAll<HTMLInputElement>('[role=dialog] input[type=time]');
     typeInto(times()[0]!, '08:30');

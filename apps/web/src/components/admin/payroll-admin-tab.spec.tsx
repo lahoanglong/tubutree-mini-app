@@ -6,6 +6,7 @@ vi.mock('@/lib/export-csv', () => ({ downloadCsvFile: (csv: string, name: string
 
 import { PayrollAdminTab } from './payroll-admin-tab';
 import { answerConfirm, byText, click, confirmDialog, flush, render, selectValue, typeInto, type Rendered } from '@/test-utils/dom';
+import { rowAction } from '@/test-utils/row-action';
 import { currentVnYearMonth, shiftYearMonth, vnDateKey } from '@/lib/week';
 
 let mounted: Rendered[] = [];
@@ -69,13 +70,31 @@ describe('PayrollAdminTab (Lương)', () => {
     expect(t).toContain('Đã chốt');
     expect(t).toContain('Đã trả');
     expect(t).toContain('−');
-    expect(container.querySelector('[aria-label="Chốt · Lan"]')).not.toBeNull();
-    expect(container.querySelector('[aria-label="Chốt · Mai"]')).toBeNull();
-    expect(container.querySelector('[aria-label="Mở lại · Lan"]')).toBeNull();
-    expect(container.querySelector('[aria-label="Mở lại · Mai"]')).not.toBeNull();
-    expect(container.querySelector('[aria-label="Ghi đã trả lương · 0930000000"]')).toBeNull();
-    expect(container.querySelector('[aria-label="QR chuyển · Mai"]')).not.toBeNull();
-    expect(container.querySelector('[aria-label="QR chuyển · Lan"]')).toBeNull();
+    expect(rowAction(container, 'Chốt · Lan')).not.toBeNull();
+    expect(rowAction(container, 'Chốt · Mai')).toBeNull();
+    expect(rowAction(container, 'Mở lại · Lan')).toBeNull();
+    expect(rowAction(container, 'Mở lại · Mai')).not.toBeNull();
+    expect(rowAction(container, 'Ghi đã trả lương · 0930000000')).toBeNull();
+    expect(rowAction(container, 'QR chuyển · Mai')).not.toBeNull();
+    expect(rowAction(container, 'QR chuyển · Lan')).toBeNull();
+  });
+
+  it('mỗi người một nút chính theo trạng thái và một nút "⋯"; đủ thông tin trên thẻ, mọi việc cũ còn trong menu', async () => {
+    stub([row('1', 'Lan', 'OPEN', 'https://x/qr.png'), row('2', 'Mai', 'FINALIZED', 'https://x/qr.png'), row('3', 'Hoa', 'PAID', 'https://x/qr.png')]);
+    const { container } = mount(<PayrollAdminTab />);
+    await flush();
+    const card = (name: string) => container.querySelector<HTMLElement>(`section[aria-label="${name}"]`)!;
+    const labels = (name: string) => [...card(name).querySelectorAll('button')].map((b) => b.getAttribute('aria-label'));
+    expect(labels('Lan')).toEqual(['Chốt · Lan', 'Việc khác · Lan']);
+    expect(labels('Mai')).toEqual(['Ghi đã trả lương · Mai', 'Việc khác · Mai']);
+    expect(labels('Hoa')).toEqual(['Xem giờ · Hoa', 'Việc khác · Hoa']);
+    for (const [name, status] of [['Lan', 'Đang tính'], ['Mai', 'Đã chốt'], ['Hoa', 'Đã trả']] as const) {
+      expect(card(name).textContent).toContain('2h05 · ');
+      expect(card(name).textContent).toContain(`đ/h · ${status}`);
+    }
+    for (const job of ['Xem giờ', 'Đơn giá', 'Thưởng/phạt', 'QR chuyển', 'Tính lại tháng', 'Ghi đã trả lương']) expect(rowAction(container, `${job} · Lan`), job).not.toBeNull();
+    for (const job of ['Xem giờ', 'Đơn giá', 'QR chuyển', 'Mở lại']) expect(rowAction(container, `${job} · Mai`), job).not.toBeNull();
+    for (const job of ['Đơn giá', 'QR chuyển', 'Mở lại']) expect(rowAction(container, `${job} · Hoa`), job).not.toBeNull();
   });
 
   it.each([
@@ -88,7 +107,7 @@ describe('PayrollAdminTab (Lương)', () => {
     stub([row('2', 'Mai', 'FINALIZED', qr)]);
     const { container } = mount(<PayrollAdminTab />);
     await flush();
-    click(container.querySelector('[aria-label="QR chuyển · Mai"]'));
+    click(rowAction(container, 'QR chuyển · Mai'));
     await flush();
     const img = document.body.querySelector('img[alt="QR"]');
     expect(img?.getAttribute('src') ?? null).toBe(expected);
@@ -117,12 +136,12 @@ describe('PayrollAdminTab (Lương)', () => {
     const api = stub([row('2', 'Mai', 'FINALIZED')]);
     const { container } = mount(<PayrollAdminTab />);
     await flush();
-    click(container.querySelector('[aria-label="Mở lại · Mai"]'));
+    click(rowAction(container, 'Mở lại · Mai'));
     await flush();
     answerConfirm(false);
     await flush();
     expect(api.to('/reopen')).toHaveLength(0);
-    click(container.querySelector('[aria-label="Mở lại · Mai"]'));
+    click(rowAction(container, 'Mở lại · Mai'));
     await flush();
     answerConfirm(true);
     await flush();
@@ -133,12 +152,12 @@ describe('PayrollAdminTab (Lương)', () => {
     stub([row('2', 'Mai', 'FINALIZED'), row('3', 'Hoa', 'PAID')]);
     const { container } = mount(<PayrollAdminTab />);
     await flush();
-    click(container.querySelector('[aria-label="Mở lại · Hoa"]'));
+    click(rowAction(container, 'Mở lại · Hoa'));
     await flush();
     expect(confirmDialog()!.textContent).toContain('xoá dấu đã trả và ảnh chứng từ');
     answerConfirm(false);
     await flush();
-    click(container.querySelector('[aria-label="Mở lại · Mai"]'));
+    click(rowAction(container, 'Mở lại · Mai'));
     await flush();
     expect(confirmDialog()!.textContent).not.toContain('chứng từ');
     answerConfirm(false);
@@ -148,7 +167,7 @@ describe('PayrollAdminTab (Lương)', () => {
     const api = stub([row('1', 'Lan', 'OPEN')]);
     const { container } = mount(<PayrollAdminTab />);
     await flush();
-    click(container.querySelector('[aria-label="Đơn giá · Lan"]'));
+    click(rowAction(container, 'Đơn giá · Lan'));
     await flush();
     const input = document.querySelector<HTMLInputElement>('[role=dialog] input[type=number]')!;
     expect(input.value).toBe('40000');
@@ -165,7 +184,7 @@ describe('PayrollAdminTab (Lương)', () => {
     const api = stub([row('1', 'Lan', 'FINALIZED')]);
     const { container } = mount(<PayrollAdminTab />);
     await flush();
-    click(container.querySelector('[aria-label="Ghi đã trả lương · Lan"]'));
+    click(rowAction(container, 'Ghi đã trả lương · Lan'));
     await flush();
     const save = byText(document.body, 'button', 'Đánh dấu đã trả') as HTMLButtonElement;
     expect(save.disabled).toBe(true);
@@ -176,7 +195,7 @@ describe('PayrollAdminTab (Lương)', () => {
     const api = stub([row('1', 'Lan', 'OPEN')]);
     const { container } = mount(<PayrollAdminTab />);
     await flush();
-    click(container.querySelector('[aria-label="Xem giờ · Lan"]'));
+    click(rowAction(container, 'Xem giờ · Lan'));
     await flush();
     expect(document.body.textContent).toContain('08:00 → 16:00 · trễ');
     expect(document.body.textContent).toContain('17:00 → đang mở');
@@ -255,7 +274,7 @@ describe('PayrollAdminTab: thưởng/phạt và tính lại tháng', () => {
   const sheet = () => document.querySelector<HTMLElement>('[role=dialog]')!;
   // Khung thưởng/phạt nạp lười: lần mở đầu tiên đợi mô-đun về.
   const openAdjust = async (container: HTMLElement) => {
-    click(container.querySelector('[aria-label="Thưởng/phạt · Lan"]'));
+    click(rowAction(container, 'Thưởng/phạt · Lan'));
     const until = Date.now() + 4000;
     while (Date.now() < until && !document.querySelector('[role=dialog] [data-adjust-submit]')) await flush(1);
     await flush();
@@ -271,22 +290,21 @@ describe('PayrollAdminTab: thưởng/phạt và tính lại tháng', () => {
     stubAdjust([row('1', 'Lan', 'OPEN'), row('2', 'Mai', 'FINALIZED'), row('3', 'Hoa', 'PAID')]);
     const { container } = mount(<PayrollAdminTab />);
     await flush();
-    expect(container.querySelector('[aria-label="Thưởng/phạt · Lan"]')).not.toBeNull();
-    expect(container.querySelector('[aria-label="Tính lại tháng · Lan"]')).not.toBeNull();
+    expect(rowAction(container, 'Thưởng/phạt · Lan')).not.toBeNull();
+    expect(rowAction(container, 'Tính lại tháng · Lan')).not.toBeNull();
     for (const n of ['Mai', 'Hoa']) {
-      expect(container.querySelector(`[aria-label="Thưởng/phạt · ${n}"]`)).toBeNull();
-      expect(container.querySelector(`[aria-label="Tính lại tháng · ${n}"]`)).toBeNull();
+      expect(rowAction(container, `Thưởng/phạt · ${n}`)).toBeNull();
+      expect(rowAction(container, `Tính lại tháng · ${n}`)).toBeNull();
     }
-    expect(container.querySelector('section[aria-label="Mai"]')!.textContent).toContain('Mở lại bảng lương trước khi thưởng/phạt');
+    expect(rowAction(container, 'Thưởng/phạt: mở lại trước · Mai')!.disabled).toBe(true);
   });
 
   it('tháng đã trả không bảo mở lại để thưởng/phạt (mở lại xoá dấu đã trả); chỉ sang ghi vào tháng sau', async () => {
     stubAdjust([row('3', 'Hoa', 'PAID')]);
     const { container } = mount(<PayrollAdminTab />);
     await flush();
-    const text = container.querySelector('section[aria-label="Hoa"]')!.textContent!;
-    expect(text).toContain('Tháng đã trả: ghi thưởng/phạt vào tháng sau.');
-    expect(text).not.toContain('Mở lại bảng lương trước khi thưởng/phạt');
+    expect(rowAction(container, 'Thưởng/phạt: ghi tháng sau · Hoa')!.disabled).toBe(true);
+    expect(rowAction(container, 'Thưởng/phạt: mở lại trước · Hoa')).toBeNull();
   });
 
   it('chưa chọn loại, số tiền không hợp lệ hoặc thiếu lý do thì nút ghi bị khoá và không gọi API', async () => {
@@ -513,14 +531,14 @@ describe('PayrollAdminTab: thưởng/phạt và tính lại tháng', () => {
     const api = stubAdjust([row('1', 'Lan', 'OPEN')], () => ({ body: mon('OPEN') }));
     const { container } = mount(<PayrollAdminTab />);
     await flush();
-    click(container.querySelector('[aria-label="Tính lại tháng · Lan"]'));
+    click(rowAction(container, 'Tính lại tháng · Lan'));
     await flush();
     expect(confirmDialog()!.textContent).toContain('Lan');
     answerConfirm(false);
     await flush();
     expect(api.posts('/recompute')).toHaveLength(0);
 
-    click(container.querySelector('[aria-label="Tính lại tháng · Lan"]'));
+    click(rowAction(container, 'Tính lại tháng · Lan'));
     await flush();
     answerConfirm(true);
     await flush();

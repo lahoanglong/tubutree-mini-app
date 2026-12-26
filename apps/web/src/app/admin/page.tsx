@@ -34,6 +34,7 @@ import type { WasteSeed } from '@/components/admin/waste-tab';
 import type { ExternalClaimsSeed } from '@/components/admin/external-claims-tab';
 import type { CommunityView } from '@/components/admin/community-moderation-tab';
 import { AdminScreenTracker } from '@/components/admin/admin-screen-tracker';
+import { StaffSectionTabs } from '@/components/admin/staff-section-tabs';
 import { lazyTab, Center } from './_tabs/shared';
 import {
   DEFAULT_TAB,
@@ -44,7 +45,8 @@ import {
   isWasteInboxKey,
   WASTE_INBOX_SEEDS,
   adminNavGroups,
-  configSectionForQuery,
+  searchTarget,
+  navItemOf,
   isTabKey,
   TABS,
   type Tab,
@@ -477,22 +479,20 @@ export default function AdminPage() {
       <div className="lg:flex lg:items-start lg:gap-6">
         <AdminNav
           groups={groups}
-          active={active}
-          onSelect={(k) => {
-            if (isTabKey(k)) setTab(k);
-          }}
+          active={navItemOf(active, allowed)}
+          onSelect={(k) => { if (isTabKey(k)) setTab(k); }}
           onSearchSelect={(k, query) => {
-            const section = k === 'config' ? configSectionForQuery(query) : null;
-            if (section) openConfig(section);
-            else if (isTabKey(k)) setTab(k);
+            if (!isTabKey(k)) return;
+            const to = searchTarget(k, query);
+            if (to.section) openConfig(to.section);
+            else setTab(to.tab);
           }}
-          onIntent={(k) => {
-            if (isTabKey(k)) preloadTab(k);
-          }}
+          onIntent={(k) => { if (isTabKey(k)) preloadTab(k); }}
           summaryBadge={<InboxBadge tab="inbox" enabled={allowed.has('inbox')} />}
           badge={(k) => (!isTabKey(k) && k !== 'guide' ? null : k === 'customerRefunds' ? <CustomerRefundsPendingBadge /> : <InboxBadge tab={k} enabled={allowed.has('inbox')} />)}
         />
         <div className="mt-4 min-w-0 flex-1 lg:mt-0">
+          {navItemOf(active, allowed) === 'staffRoster' && <StaffSectionTabs tab={active} onOpen={setTab} />}
           <TabErrorBoundary key={active} tabLabel={TABS.find((t) => t.k === active)?.label ?? ''} onGoHome={!allowed.has('inbox') || active === 'inbox' ? undefined : () => setTab('inbox')}>
           {active === 'inbox' && <OpsInboxTab onOpen={openInbox} onOpenStat={openStat} onOpenHealth={() => setTab('opsHealth')} isAdmin={isAdmin} callsWaitingGuests={!isAdmin && canReviewReturns}/>}
           {active === 'dashboard' && <DashboardTab onSelectTab={setTab} onOpenRecyclingQueue={openRecyclingQueue} onOpenPancakeQueue={openPancakeQueue} onOpenOrder={openOrderByCode} />}

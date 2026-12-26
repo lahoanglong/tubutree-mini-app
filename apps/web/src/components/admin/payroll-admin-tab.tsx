@@ -29,9 +29,11 @@ import { EvidenceUpload } from '@/components/evidence-upload';
 import { errText, PeriodNav } from '@/components/staff/staff-shell';
 import { IMAGES_UPLOADING } from '@/lib/image-compress';
 import { useUploadBusy } from '@/lib/use-upload-busy';
+import { RowMenu, type RowMenuItem } from '@/app/merchant/row-menu';
 import { useConfirm } from './confirm-dialog';
 import { safeEvidenceImage } from './evidence-images';
 import { payrollCsv } from './payroll-csv';
+import { StaffActions, StaffCard } from './staff-list';
 import { BTN_LINK, BTN_PRIMARY, BTN_SECONDARY, BTN_XS_PRIMARY, BTN_XS_SECONDARY, Field, INPUT_CLASS, Notice, ListSkeleton } from './ui';
 
 // Chỉ nạp khi bấm "Thưởng/phạt": giữ gói đầu của /admin nhẹ.
@@ -43,8 +45,32 @@ type PayrollJob = { r: AdminPayrollRow; year: number; month: number };
 const PAY_STATUS: Record<PayrollStatus, string> = { OPEN: 'Đang tính', FINALIZED: 'Đã chốt', PAID: 'Đã trả' };
 const fmtHM = (min: number) => `${Math.floor(min / 60)}h${String(min % 60).padStart(2, '0')}`;
 const pad2 = (n: number) => String(n).padStart(2, '0');
+const nameOf = (r: AdminPayrollRow) => r.staff.fullName ?? r.staff.phone ?? 'NV';
+const qrOf = (r: AdminPayrollRow | null) => {
+  const raw = r ? (r.qrImageUrl ?? r.profile?.qrImageUrl ?? '') : '';
+  return raw ? safeEvidenceImage(raw) : null;
+};
 
-/** Lương theo tháng cho quản trị: dòng theo nhân viên, giờ công và sửa phiên, đơn giá, chốt, mở lại, đã trả, xuất CSV. */
+/** QR và số tài khoản để chuyển lương. */
+function PayTarget({ row }: { row: AdminPayrollRow | null }) {
+  const qr = qrOf(row);
+  return (
+    <div className="flex flex-col items-center gap-2">
+      <div className="text-xl font-bold tabular-nums text-forest-700">{formatVnd(row?.month.net ?? 0)}</div>
+      {qr && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={qr.src} alt="QR" referrerPolicy="no-referrer" className="w-full max-w-[260px]" />
+      )}
+      {row?.profile?.bankAccountNo && (
+        <p className="text-sm">
+          {row.profile.bankAccountName} · {row.profile.bankAccountNo}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** Lương theo tháng cho quản trị: mỗi người một thẻ với giờ công, đơn giá, trạng thái, tiền phạt, thực nhận, một nút chính theo trạng thái; việc còn lại trong menu "⋯". */
 export function PayrollAdminTab() {
   const qc = useQueryClient();
   const { confirm, dialog } = useConfirm();
@@ -56,8 +82,6 @@ export function PayrollAdminTab() {
   const LOCK_HINT = 'Chỉ quản trị viên cấp cao được làm thao tác này.';
   const [msg, setMsg] = useState<{ tone: 'success' | 'danger'; text: string } | null>(null);
   const [qrRow, setQrRow] = useState<AdminPayrollRow | null>(null);
-  const qrRaw = qrRow ? (qrRow.qrImageUrl ?? qrRow.profile?.qrImageUrl ?? '') : '';
-  const qrImg = qrRaw ? safeEvidenceImage(qrRaw) : null;
   const [rateRow, setRateRow] = useState<AdminPayrollRow | null>(null);
   const [rateVal, setRateVal] = useState('');
   const [payRow, setPayRow] = useState<AdminPayrollRow | null>(null);
@@ -194,28 +218,63 @@ export function PayrollAdminTab() {
   };
 
   const rows = payQ.data ?? [];
+  const isRow = (m: { isPending: boolean; variables?: PayrollJob }, r: AdminPayrollRow) => m.isPending && m.variables?.r.staff.id === r.staff.id;
+  const openPay = (row: AdminPayrollRow) => {
+    if (paidM.isPending) return;
+    setPayErr(null);
+    setPayRow(row);
+    setProof('');
+    setNote('');
+  };
+  const openRate = (row: AdminPayrollRow) => {
+    setRateErr(null);
+    setRateRow(row);
+    setRateVal(String(row.profile?.hourlyRate ?? 0));
+  };
+  /** Việc ngoài nút chính của một người. Tháng đã chốt/đã trả không ghi được thưởng/phạt nên mục đó khoá và nói chỗ ghi. */
+  const menuOf = (row: AdminPayrollRow): RowMenuItem[] => {
+    const { status } = row.month;
+    const money = { disabled: moneyLocked, hint: LOCK_HINT };
+    return [
+      ...(status === 'PAID' ? [] : [{ label: 'Xem giờ', onSelect: () => setDetailRow(row) }]),
+      // Lệnh lưu xong là tờ đã đóng nhưng khoá còn giữ tới khi bảng mới về: mở lại lúc này nạp đơn giá CŨ rồi Lưu ghi đè đơn giá vừa lưu (payroll-hub cũng chặn nút mở tấm khi lệnh lưu còn chờ).
+      { ...money, label: 'Đơn giá', busy: rateM.isPending, blocked: rateM.isPending, onSelect: () => openRate(row) },
+      status === 'OPEN'
+        ? { ...money, label: 'Thưởng/phạt', onSelect: () => setAdjustRow(row) }
+        : { label: status === 'PAID' ? 'Thưởng/phạt: ghi tháng sau' : 'Thưởng/phạt: mở lại trước', disabled: true, onSelect: () => undefined },
+      ...(row.qrImageUrl || row.profile?.qrImageUrl ? [{ label: 'QR chuyển', onSelect: () => setQrRow(row) }] : []),
+      ...(status === 'OPEN'
+        ? [
+            { label: 'Tính lại tháng', busy: isRow(recomputeM, row), blocked: recomputeM.isPending, onSelect: () => void askRecompute(row) },
+            { ...money, label: 'Ghi đã trả lương', busy: paidM.isPending, blocked: paidM.isPending, onSelect: () => openPay(row) },
+          ]
+        : [{ ...money, label: 'Mở lại', busy: isRow(reopenM, row), blocked: payrollBusy, onSelect: () => void askReopen(row) }]),
+    ];
+  };
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-2">
       {dialog}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="font-display text-lg font-semibold text-stone-900">Lương</h2>
+      <h2 className="sr-only">Lương</h2>
+      <StaffActions>
+        <div className="flex-1 sm:w-56 sm:flex-none">
+          <PeriodNav
+            label={`Tháng ${ym.month}/${ym.year}`}
+            prevLabel="Tháng trước"
+            nextLabel="Tháng sau"
+            onPrev={() => setYm(shiftYearMonth(ym.year, ym.month, -1))}
+            onNext={() => setYm(shiftYearMonth(ym.year, ym.month, 1))}
+          />
+        </div>
         <button
           type="button"
           disabled={rows.length === 0}
           onClick={() => downloadCsvFile(payrollCsv(rows), `bang-luong-${ym.year}-${pad2(ym.month)}.csv`)}
-          className={BTN_SECONDARY}
+          className={`${BTN_SECONDARY} shrink-0`}
         >
           Xuất CSV
         </button>
-      </div>
-      <PeriodNav
-        label={`Tháng ${ym.month}/${ym.year}`}
-        prevLabel="Tháng trước"
-        nextLabel="Tháng sau"
-        onPrev={() => setYm(shiftYearMonth(ym.year, ym.month, -1))}
-        onNext={() => setYm(shiftYearMonth(ym.year, ym.month, 1))}
-      />
+      </StaffActions>
       {msg && (
         <Notice tone={msg.tone} role={msg.tone === 'danger' ? 'alert' : 'status'}>
           {msg.text}
@@ -232,133 +291,73 @@ export function PayrollAdminTab() {
       )}
       {payQ.data && rows.length === 0 && <p className="text-sm text-stone-500">Chưa có nhân sự</p>}
 
-      <div className="grid gap-3 lg:grid-cols-2">
-        {rows.map((row) => {
-          const name = row.staff.fullName ?? row.staff.phone ?? 'NV';
-          // Chỉ dòng đang chạy có trạng thái bận; dòng khác khoá để không chốt/mở lại hai nhân viên cùng lúc.
-          const finalizing = finalizeM.isPending && finalizeM.variables?.r.staff.id === row.staff.id;
-          const reopening = reopenM.isPending && reopenM.variables?.r.staff.id === row.staff.id;
-          const recomputing = recomputeM.isPending && recomputeM.variables?.r.staff.id === row.staff.id;
-          return (
-            <section key={row.staff.id} aria-label={name} className="rounded-card border border-stone-200 bg-stone-0 p-3 shadow-card">
-              <div className="flex items-center justify-between gap-2">
-                <div className="min-w-0">
-                  <h3 className="break-words text-sm font-semibold text-stone-900">{name}</h3>
-                  <p className="text-xs tabular-nums text-stone-600">
-                    {fmtHM(row.month.totalMinutes)} · {formatVnd(row.profile?.hourlyRate ?? 0)}/h · {PAY_STATUS[row.month.status]}
-                  </p>
-                </div>
-                <div className="text-right">
-                  <div className="text-sm font-bold tabular-nums text-forest-700">{formatVnd(row.month.net)}</div>
-                  {row.month.totalFines > 0 && <div className="text-xs tabular-nums text-danger-fg">−{formatVnd(row.month.totalFines)}</div>}
-                </div>
-              </div>
-              <div className="mt-2 flex flex-wrap gap-1.5">
-                <button type="button" aria-label={`Xem giờ · ${name}`} onClick={() => setDetailRow(row)} className={BTN_XS_SECONDARY}>
-                  Xem giờ
-                </button>
-                {/* Lệnh lưu xong là tờ đã đóng nhưng khoá còn giữ tới khi bảng mới về: mở lại lúc này nạp đơn giá CŨ rồi Lưu ghi đè đơn giá vừa lưu (payroll-hub cũng chặn nút mở tấm khi lệnh lưu còn chờ). */}
-                <button
-                  type="button"
-                  aria-label={`Đơn giá · ${name}`} disabled={moneyLocked} title={moneyLocked ? LOCK_HINT : undefined}
-                  aria-busy={rateM.isPending || undefined}
-                  aria-disabled={rateM.isPending || undefined}
-                  onClick={() => {
-                    if (rateM.isPending) return;
-                    setRateErr(null);
-                    setRateRow(row);
-                    setRateVal(String(row.profile?.hourlyRate ?? 0));
-                  }}
-                  className={`${BTN_XS_SECONDARY} aria-disabled:opacity-50 disabled:opacity-40`}
-                >
-                  Đơn giá
-                </button>
-                {row.month.status === 'OPEN' && (
+      {rows.length > 0 && (
+        <div className="grid gap-2 lg:grid-cols-2">
+          {rows.map((row) => {
+            const name = nameOf(row);
+            const status = row.month.status;
+            // Chỉ dòng đang chạy có trạng thái bận; dòng khác khoá để không chốt/mở lại hai nhân viên cùng lúc.
+            const finalizing = isRow(finalizeM, row);
+            const running = isRow(recomputeM, row) ? 'Đang tính lại…' : isRow(reopenM, row) ? 'Đang mở lại…' : null;
+            return (
+              <StaffCard
+                key={row.staff.id}
+                as="section"
+                name={name}
+                side={<span className="font-bold tabular-nums text-forest-700">{formatVnd(row.month.net)}</span>}
+                sub={
                   <>
-                    <button type="button" aria-label={`Thưởng/phạt · ${name}`} disabled={moneyLocked} title={moneyLocked ? LOCK_HINT : undefined} onClick={() => setAdjustRow(row)} className={`${BTN_XS_SECONDARY} disabled:opacity-40`}>
-                      Thưởng/phạt
-                    </button>
-                    <button
-                      type="button"
-                      aria-label={`Tính lại tháng · ${name}`}
-                      aria-busy={recomputing || undefined}
-                      aria-disabled={recomputeM.isPending || undefined}
-                      onClick={() => void askRecompute(row)}
-                      className={BTN_XS_SECONDARY}
-                    >
-                      {recomputing ? 'Đang tính…' : 'Tính lại tháng'}
-                    </button>
+                    {fmtHM(row.month.totalMinutes)} · {formatVnd(row.profile?.hourlyRate ?? 0)}/h · {running ?? PAY_STATUS[status]}
+                    {row.month.totalFines > 0 && ' '}
+                    {row.month.totalFines > 0 && <span className="inline-block text-danger-fg">Phạt −{formatVnd(row.month.totalFines)}</span>}
                   </>
-                )}
-                {(row.qrImageUrl || row.profile?.qrImageUrl) && (
-                  <button type="button" aria-label={`QR chuyển · ${name}`} onClick={() => setQrRow(row)} className={BTN_XS_SECONDARY}>
-                    QR chuyển
-                  </button>
-                )}
-                {row.month.status === 'OPEN' && (
-                  <button
-                    type="button"
-                    aria-label={`Chốt · ${name}`} disabled={moneyLocked} title={moneyLocked ? LOCK_HINT : undefined}
-                    aria-busy={finalizing || undefined}
-                    aria-disabled={payrollBusy || undefined}
-                    onClick={() => void askFinalize(row)}
-                    className={`${BTN_XS_SECONDARY} disabled:opacity-40`}
-                  >
-                    {finalizing ? 'Đang chốt…' : 'Chốt'}
-                  </button>
-                )}
-                {row.month.status !== 'PAID' && (
-                  <button
-                    type="button"
-                    aria-label={`Ghi đã trả lương · ${name}`} disabled={moneyLocked} title={moneyLocked ? LOCK_HINT : undefined}
-                    aria-busy={paidM.isPending || undefined}
-                    aria-disabled={paidM.isPending || undefined}
-                    onClick={() => {
-                      if (paidM.isPending) return;
-                      setPayErr(null);
-                      setPayRow(row);
-                      setProof('');
-                      setNote('');
-                    }}
-                    className={`${row.month.status === 'OPEN' ? BTN_XS_SECONDARY : BTN_XS_PRIMARY} aria-disabled:opacity-50 disabled:opacity-40`}
-                  >
-                    Ghi đã trả lương
-                  </button>
-                )}
-                {row.month.status !== 'OPEN' && (
-                  <button
-                    type="button"
-                    aria-label={`Mở lại · ${name}`} disabled={moneyLocked} title={moneyLocked ? LOCK_HINT : undefined}
-                    aria-busy={reopening || undefined}
-                    aria-disabled={payrollBusy || undefined}
-                    onClick={() => void askReopen(row)}
-                    className={`${BTN_LINK} disabled:opacity-40 disabled:no-underline`}
-                  >
-                    {reopening ? 'Đang mở…' : 'Mở lại'}
-                  </button>
-                )}
-              </div>
-              {row.month.status === 'FINALIZED' && <p className="mt-1.5 text-xs text-stone-500">Mở lại bảng lương trước khi thưởng/phạt hoặc tính lại tháng.</p>}
-              {row.month.status === 'PAID' && <p className="mt-1.5 text-xs text-stone-500">Tháng đã trả: ghi thưởng/phạt vào tháng sau.</p>}
-            </section>
-          );
-        })}
-      </div>
+                }
+                actions={
+                  <>
+                    {status === 'OPEN' && (
+                      <button
+                        type="button"
+                        aria-label={`Chốt · ${name}`}
+                        disabled={moneyLocked}
+                        title={moneyLocked ? LOCK_HINT : undefined}
+                        aria-busy={finalizing || undefined}
+                        aria-disabled={payrollBusy || undefined}
+                        onClick={() => void askFinalize(row)}
+                        className={`${BTN_XS_SECONDARY} disabled:opacity-40`}
+                      >
+                        {finalizing ? 'Đang chốt…' : 'Chốt'}
+                      </button>
+                    )}
+                    {status === 'FINALIZED' && (
+                      <button
+                        type="button"
+                        aria-label={`Ghi đã trả lương · ${name}`}
+                        disabled={moneyLocked}
+                        title={moneyLocked ? LOCK_HINT : undefined}
+                        aria-busy={paidM.isPending || undefined}
+                        aria-disabled={paidM.isPending || undefined}
+                        onClick={() => openPay(row)}
+                        className={`${BTN_XS_PRIMARY} aria-disabled:opacity-50 disabled:opacity-40`}
+                      >
+                        Ghi đã trả
+                      </button>
+                    )}
+                    {status === 'PAID' && (
+                      <button type="button" aria-label={`Xem giờ · ${name}`} onClick={() => setDetailRow(row)} className={BTN_XS_SECONDARY}>
+                        Xem giờ
+                      </button>
+                    )}
+                    <RowMenu label={`Việc khác · ${name}`} items={menuOf(row)} />
+                  </>
+                }
+              />
+            );
+          })}
+        </div>
+      )}
 
       <Sheet open={!!qrRow} onClose={() => setQrRow(null)} title={`Chuyển lương ${qrRow?.staff.fullName ?? ''}`}>
-        <div className="flex flex-col items-center gap-2.5">
-          <div className="text-xl font-bold tabular-nums text-forest-700">{formatVnd(qrRow?.month.net ?? 0)}</div>
-          {qrImg && (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={qrImg.src} alt="QR" referrerPolicy="no-referrer" className="w-full max-w-[260px]" />
-          )}
-          {qrRow?.profile?.bankAccountNo && (
-            <p className="text-sm">
-              {qrRow.profile.bankAccountName} · {qrRow.profile.bankAccountNo}
-            </p>
-          )}
-          <p className="text-xs text-stone-600">Quét chuyển khoản rồi bấm &quot;Ghi đã trả lương&quot; để tải ảnh xác nhận.</p>
-        </div>
+        <PayTarget row={qrRow} />
       </Sheet>
 
       <Sheet
@@ -412,10 +411,7 @@ export function PayrollAdminTab() {
         }
       >
         <div className="space-y-3">
-          <div className="flex justify-between text-sm tabular-nums">
-            <span className="text-stone-600">Số tiền</span>
-            <strong>{formatVnd(payRow?.month.net ?? 0)}</strong>
-          </div>
+          <PayTarget row={payRow} />
           <EvidenceUpload
             label="Ảnh xác nhận chuyển khoản"
             hint="bắt buộc"
