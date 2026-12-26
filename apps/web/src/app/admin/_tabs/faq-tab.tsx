@@ -60,7 +60,6 @@ function FaqCreateDrawer({ onClose, onCreated }: { onClose: () => void; onCreate
       pending={create.isPending}
       pendingLabel="Đang thêm…"
       error={create.error}
-      // onSuccess của lần gọi (khác của useMutation) không chạy khi ngăn đã gỡ: lưu xong muộn không đóng nhầm ngăn vừa mở lại.
       onSubmit={() => create.mutate(undefined, { onSuccess: onClose })}
       onClose={onClose}
     >

@@ -94,7 +94,10 @@ export function ListHeader({ title, action, onAction, msg }: { title: string; ac
   );
 }
 
-/** Ngăn bên chứa biểu mẫu thêm mục: nút gửi và lỗi ở chân dính, đóng khi `dirty` thì hỏi trước. */
+/**
+ * Ngăn bên chứa biểu mẫu thêm mục: nút gửi và lỗi ở chân dính, đóng khi `dirty` thì hỏi trước.
+ * Đang gửi thì chưa cho đóng: đóng lúc đó thì lỗi trả về không còn chỗ hiện, còn "Bỏ thay đổi" thì mục vẫn được tạo.
+ */
 export function CreateDrawer({
   title,
   dirty,
@@ -119,18 +122,31 @@ export function CreateDrawer({
   return (
     <SideDrawer
       title={title}
-      onClose={onClose}
-      dirty={dirty}
+      onClose={() => {
+        if (!pending) onClose();
+      }}
+      dirty={dirty && !pending}
       footer={
         <>
           {!!error && <p role="alert" className="mb-2 text-sm text-danger-fg">{actionErrorText(error)}</p>}
-          <button type="button" onClick={onSubmit} disabled={!canSubmit || pending} className={`${BTN_PRIMARY} w-full`}>
+          <button
+            type="button"
+            onClick={() => {
+              if (!pending) onSubmit();
+            }}
+            disabled={!canSubmit}
+            aria-busy={pending || undefined}
+            aria-disabled={pending || undefined}
+            className={`${BTN_PRIMARY} ${BUSY_CLASS} w-full`}
+          >
             {pending ? pendingLabel : title}
           </button>
         </>
       }
     >
-      <div className="space-y-3">{children}</div>
+      <fieldset disabled={pending} className="min-w-0 space-y-3">
+        {children}
+      </fieldset>
     </SideDrawer>
   );
 }

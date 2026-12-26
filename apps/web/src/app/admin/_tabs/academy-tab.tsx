@@ -97,7 +97,6 @@ function CourseCreateDrawer({ onClose, onCreated }: { onClose: () => void; onCre
       pending={create.isPending}
       pendingLabel="Đang tạo…"
       error={create.error}
-      // onSuccess của lần gọi (khác của useMutation) không chạy khi ngăn đã gỡ: lưu xong muộn không đóng nhầm ngăn vừa mở lại.
       onSubmit={() => create.mutate(undefined, { onSuccess: onClose })}
       onClose={onClose}
     >

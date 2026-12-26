@@ -189,21 +189,31 @@ describe.each(CASES)('tab $name: danh sách trước, biểu mẫu sau nút', (c
     expect(valueInDrawer()).toBe(firstValue);
   });
 
-  it('đang lưu mà bỏ ngăn rồi mở ngăn mới: lần lưu cũ xong không đóng ngăn mới', async () => {
+  it('đang lưu thì chưa đóng được ngăn, ô nhập khoá, nút gửi giữ focus và không gửi lần hai; lưu lỗi thì lỗi hiện ra', async () => {
     const container = await mount();
-    let finish!: (v: unknown) => void;
-    c.create.mockReturnValueOnce(new Promise((r) => (finish = r)));
-    const first = open(container);
-    fill(first);
-    click(button(first, c.action));
+    let fail!: (e: Error) => void;
+    c.create.mockReturnValueOnce(new Promise((_, reject) => (fail = reject)));
+    const d = open(container);
+    fill(d);
+    const submit = button(d, c.action);
+    submit.focus();
+    click(submit);
     await flush(1);
     await pressClose();
-    await answer(true);
-    open(container);
-    finish({});
-    await flush();
+    expect(confirmDialog()).toBeNull();
     expect(drawer()).not.toBeNull();
-    expect(successToast()).toBe(c.done);
+    expect(d.querySelector(firstField)!.matches(':disabled')).toBe(true);
+    expect(submit.getAttribute('aria-disabled')).toBe('true');
+    expect(submit.disabled).toBe(false);
+    click(submit);
+    await flush(1);
+    expect(c.create).toHaveBeenCalledTimes(1);
+    fail(new Error('Mất mạng giữa chừng'));
+    await flush();
+    expect(drawer()!.querySelector('[data-drawer-footer] [role="alert"]')!.textContent).toBe('Mất mạng giữa chừng');
+    expect(document.activeElement).toBe(submit);
+    await pressClose();
+    expect(confirmDialog()).not.toBeNull();
   });
 
   it('chưa có mục nào thì câu trống chỉ đúng nút cần bấm', async () => {
