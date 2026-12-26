@@ -9,7 +9,7 @@ import type { NotificationsService } from '../../src/modules/notifications/notif
 import type { FlashSaleService } from '../../src/modules/flash-sale/flash-sale.service';
 import type { CouponsService } from '../../src/modules/coupons/coupons.service';
 import { recordCumulativeLatePayment, recordLatePaymentRefund } from '../../src/modules/orders/refund-queue';
-import { createOrder, createUser, randCode, summarize, warmPool } from './helpers';
+import { createOrder, createUser, orderNotices, randCode, summarize, warmPool } from './helpers';
 
 /**
  * Nút "Đã nhận tiền" (POST /admin/orders/:id/confirm-payment → OrderStatusService.markPaid) trên
@@ -91,8 +91,7 @@ describe('Admin confirm-payment race (real Postgres)', () => {
     const paidEvents = await prisma.analyticsEvent.findMany({
       where: { eventName: 'order_paid', props: { path: ['orderId'], equals: orderId } },
     });
-    const notified = notify.mock.calls.filter((c) => (c[2] as { order_code?: string })?.order_code === code);
-    return { after, history, paidEvents, notified };
+    return { after, history, paidEvents, notices: orderNotices(notify.mock.calls, code) };
   }
 
   it('(a) hai admin cùng qua bước đọc "chưa trả" rồi cùng lật → chỉ 1 lần PAID, hệ quả 1 lần, bên kia nhận alreadyPaid', async () => {
@@ -130,7 +129,7 @@ describe('Admin confirm-payment race (real Postgres)', () => {
     const flags = s.fulfilled.map((r) => r.value.alreadyPaid).sort();
     expect(flags).toEqual([false, true]);
 
-    const { after, history, paidEvents, notified } = await effects(order.id, order.code);
+    const { after, history, paidEvents, notices } = await effects(order.id, order.code);
     expect(after.status).toBe('CONFIRMED');
     expect(after.paymentStatus).toBe('PAID');
     expect(after.paidAt).toBeInstanceOf(Date);
@@ -138,7 +137,9 @@ describe('Admin confirm-payment race (real Postgres)', () => {
     expect(history[0]).toMatchObject({ fromStatus: 'PENDING_PAYMENT', toStatus: 'CONFIRMED', actorType: 'ADMIN' });
     expect([a1.id, a2.id]).toContain(history[0].actorId);
     expect(paidEvents).toHaveLength(1);
-    expect(notified).toHaveLength(1);
+    expect(notices.customer).toHaveLength(1);
+    expect(notices.staff.length).toBeGreaterThan(0);
+    expect(new Set(notices.staff).size).toBe(notices.staff.length);
   });
 
   it('(b) 6 đơn, mỗi đơn 4 admin bấm đồng thời → mỗi đơn đúng 1 lần PAID / 1 dòng lịch sử / 1 order_paid / 1 thông báo', async () => {
@@ -152,12 +153,13 @@ describe('Admin confirm-payment race (real Postgres)', () => {
     expect(s.errors).toEqual([]);
 
     for (const { order } of fixtures) {
-      const { after, history, paidEvents, notified } = await effects(order.id, order.code);
+      const { after, history, paidEvents, notices } = await effects(order.id, order.code);
       expect(after.paymentStatus).toBe('PAID');
       expect(after.status).toBe('CONFIRMED');
       expect(history).toHaveLength(1);
       expect(paidEvents).toHaveLength(1);
-      expect(notified).toHaveLength(1);
+      expect(notices.customer).toHaveLength(1);
+      expect(new Set(notices.staff).size).toBe(notices.staff.length);
     }
     expect(s.fulfilled.filter((r) => r.value.alreadyPaid === false)).toHaveLength(fixtures.length);
   });

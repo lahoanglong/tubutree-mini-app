@@ -174,6 +174,18 @@ export function summarize<T>(results: PromiseSettledResult<T>[]) {
   };
 }
 
+/**
+ * Tách các lời gọi `notify` giả của một đơn: `customer` là mã tin gửi khách, `staff` là người nhận tin đơn mới cho nhân viên. DB dùng chung còn
+ * ADMIN của spec khác nên số tin nhân viên không cố định; ca chống trùng kiểm mỗi người không quá một tin.
+ */
+export function orderNotices(calls: unknown[][], code: string): { customer: string[]; staff: string[] } {
+  const mine = calls.filter((c) => (c[2] as { order_code?: string } | undefined)?.order_code === code);
+  return {
+    customer: mine.filter((c) => c[1] !== 'OPS_ORDER_NEW').map((c) => String(c[1])),
+    staff: mine.filter((c) => c[1] === 'OPS_ORDER_NEW').map((c) => String(c[0])),
+  };
+}
+
 export const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /**

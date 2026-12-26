@@ -23,7 +23,7 @@ import type { FlashSaleService } from '../../src/modules/flash-sale/flash-sale.s
 import type { CouponsService } from '../../src/modules/coupons/coupons.service';
 import type { PancakeSyncHooks } from '../../src/modules/integrations/pancake/pancake-sync-hooks';
 import type { Env } from '../../src/config/env.validation';
-import { createOrder, createUser, pinConfig, setConfig, summarize, warmPool } from './helpers';
+import { createOrder, createUser, orderNotices, pinConfig, setConfig, summarize, warmPool } from './helpers';
 
 /** Chữ cái, không số và không `x`: tag ghép vào tên sản phẩm không được khớp mẫu quy cách gói (PACK_RE). */
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWYZ';
@@ -201,8 +201,9 @@ describe('COD switch vs payment webhook / expiry cron (real Postgres)', () => {
       expect([s.stock, s.reserved]).toEqual([START_STOCK, QTY]);
       expect(afterCodSwitch).toHaveBeenCalledTimes(1);
       expect(afterCodSwitch).toHaveBeenCalledWith(order.id);
-      const forThis = notify.mock.calls.filter((c) => (c[2] as { order_code?: string })?.order_code === order.code);
-      expect(forThis.map((c) => c[1])).toEqual(['ORDER_CONFIRMED']);
+      const { customer, staff } = orderNotices(notify.mock.calls, order.code);
+      expect(customer).toEqual(['ORDER_CONFIRMED']);
+      expect(new Set(staff).size).toBe(staff.length);
       await expectRefused(codSwitch.switchForOwner(userId, order.code), 'ALREADY_COD');
     });
 

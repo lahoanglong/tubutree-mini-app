@@ -18,7 +18,7 @@ import type { FlashSaleService } from '../../src/modules/flash-sale/flash-sale.s
 import type { CouponsService } from '../../src/modules/coupons/coupons.service';
 import { BANK_TRANSFER_TO_CONFIRM_WHERE, PAYMENT_UNLINKED_CLOSED_WHERE, PAYMENT_UNLINKED_OPEN_WHERE } from '../../src/modules/admin/admin-order-filter';
 import { pendingPaymentDeadline } from '../../src/modules/orders/pending-payment-ttl';
-import { createOrder, createUser, randCode, setConfig, summarize, warmPool } from './helpers';
+import { createOrder, createUser, orderNotices, randCode, setConfig, summarize, warmPool } from './helpers';
 
 /**
  * Cron tự huỷ đơn trả trước quá hạn thanh toán (PendingPaymentExpiryCron) chạy chồng với tiền về
@@ -197,8 +197,9 @@ describe('Pending-payment expiry cron vs payment race (real Postgres)', () => {
     const s = await state(order.id, variationId, user.id);
     expect(s.order.paymentStatus).toBe('PAID');
     expectConsistent(s);
-    const forThis = notify.mock.calls.filter((c) => (c[2] as { order_code?: string })?.order_code === order.code);
-    expect(forThis.map((c) => c[1])).toEqual(['ORDER_CONFIRMED']);
+    const { customer, staff } = orderNotices(notify.mock.calls, order.code);
+    expect(customer).toEqual(['ORDER_CONFIRMED']);
+    expect(new Set(staff).size).toBe(staff.length);
   });
 
   it('(b) tiền về chỉ lật thanh toán (status vẫn PENDING_PAYMENT) chen giữa → guard onlyIfUnpaid chặn huỷ, không hoàn ví', async () => {

@@ -101,6 +101,10 @@ describe('Báo nhân viên có đơn web mới (real Postgres)', () => {
     const bank = { getBankQr: jest.fn(async (code: string, userId: string) => ({ code, userId })) } as unknown as BankTransferService;
     guest = new GuestCheckoutService(prisma, checkout, auth, bank, config, analytics, env, {} as never);
 
+    // DB dùng chung còn hàng chục ADMIN của spec khác, mà chỉ báo tối đa 20 người: khoá tạm họ để người nhận của spec này không bị cắt.
+    const others = (await prisma.user.findMany({ where: { isBlocked: false, role: { in: ['ADMIN', 'STAFF'] } }, select: { id: true } })).map((u) => u.id);
+    await prisma.user.updateMany({ where: { id: { in: others } }, data: { isBlocked: true } });
+    restores.push(async () => void (await prisma.user.updateMany({ where: { id: { in: others } }, data: { isBlocked: false } })));
     adminId = (await createRealUser(prisma, { role: 'ADMIN' })).id;
     khoId = (await createRealUser(prisma, { role: 'STAFF', staffPermissions: ['KHO'] })).id;
     cskhId = (await createRealUser(prisma, { role: 'STAFF', staffPermissions: ['CSKH'] })).id;

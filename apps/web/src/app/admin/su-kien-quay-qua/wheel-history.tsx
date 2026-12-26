@@ -3,6 +3,7 @@
 import { useRef, useState } from 'react';
 import { coreHttp } from '@/lib/core-http';
 import { actionErrorText } from '@/lib/error-text';
+import { formatDateTime } from '@/lib/format-date';
 
 type Fields = Record<string, unknown>;
 export interface HistoryChange {
@@ -118,13 +119,12 @@ const WORDS: Record<string, string> = {
 const WORD_FIELDS = new Set(['type', 'themeKey', 'period', 'kind']);
 const DATE_FIELDS = new Set(['startsAt', 'endsAt']);
 const nf = (n: number) => new Intl.NumberFormat('vi-VN').format(n);
-const time = (iso: string) => new Date(iso).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour12: false });
 
 function show(key: string, v: unknown): string {
   if (v === null || v === undefined || v === '') return key === 'totalQuota' ? 'không giới hạn' : key === 'tierWeights' ? 'dùng chung' : 'trống';
   if (typeof v === 'boolean') return key === 'isActive' || key.endsWith('Enabled') ? (v ? 'bật' : 'tắt') : v ? 'có' : 'không';
   if (typeof v === 'number') return key === 'ratePct' ? `${nf(v)}%` : key === 'freeshipThresholdVnd' ? `${nf(v)}đ` : nf(v);
-  if (DATE_FIELDS.has(key)) return time(String(v));
+  if (DATE_FIELDS.has(key)) return formatDateTime(String(v));
   if (WORD_FIELDS.has(key)) return WORDS[String(v)] ?? String(v);
   if (Array.isArray(v)) return v.length ? v.join(key === 'config.rules' ? ' | ' : ', ') : 'trống';
   if (key === 'tierWeights') {
@@ -192,7 +192,7 @@ export function WheelHistory({ eventId }: { eventId: string }) {
         {items?.map((it) => (
           <li key={it.id} className="py-2 text-sm">
             <p className="font-semibold">{`${ACTIONS[it.action] ?? it.action}${it.source ? ` từ “${it.source.title}”` : ''}`}</p>
-            <p className="text-xs text-stone-600">{`${it.by ?? (it.actorId === 'create-event.cli' ? 'Lệnh tạo trên máy chủ' : `Không rõ tên (${it.actorId})`)} · ${time(it.at)}`}</p>
+            <p className="text-xs text-stone-600">{`${it.by ?? (it.actorId === 'create-event.cli' ? 'Lệnh tạo trên máy chủ' : `Không rõ tên (${it.actorId})`)} · ${formatDateTime(it.at)}`}</p>
             {historyLines(it).map((g) => (
               <div key={g.key} className="mt-1 break-words">
                 {g.head && <p>{g.head}</p>}

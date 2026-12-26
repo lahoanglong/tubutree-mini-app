@@ -37,7 +37,7 @@ describe('lịch sử thay đổi vòng quay', () => {
     await open();
     expect(m.get).toHaveBeenCalledWith('/admin/event-wheel/events/e1/history');
     const text = r.container.textContent!;
-    for (const s of ['Lưu giải', 'Chị A', '09:30:00', '26/12/2026', 'Ly tre', 'Tỉ lệ trúng: 30% → 65%', 'Số suất: 10 → không giới hạn']) expect(text).toContain(s);
+    for (const s of ['Lưu giải', 'Chị A', '09:30 26/12/2026', 'Ly tre', 'Tỉ lệ trúng: 30% → 65%', 'Số suất: 10 → không giới hạn']) expect(text).toContain(s);
     expect(text).not.toContain('v2');
     expect(button('Xem thêm')).toBeUndefined();
   });
@@ -95,7 +95,7 @@ describe('lịch sử thay đổi vòng quay', () => {
     const lines = historyLines(c).flatMap((g) => g.lines);
     expect(lines).toContain('Trần tổng Điểm Xanh: 1.000 → 5.000.000');
     expect(lines).toContain('Trạng thái: tắt → bật');
-    expect(lines.find((l) => l.startsWith('Kết thúc'))).toMatch(/23:59:59.*27\/12\/2026 → .*31\/12\/2026/);
+    expect(lines.find((l) => l.startsWith('Kết thúc'))).toBe('Kết thúc: 23:59 27/12/2026 → 23:59 31/12/2026');
     expect(lines).toContain('Trọng số theo hạng: dùng chung → Mới 1 / Đã mua 2 / Thân thiết 3');
   });
 });
