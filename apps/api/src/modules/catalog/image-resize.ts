@@ -22,6 +22,26 @@ export const PARTNER_CATALOG_IMAGE_HOSTS: readonly string[] = ['mmpro.vn', 'erp.
 
 export const MAX_SOURCE_BYTES = 8 * 1024 * 1024;
 export const MAX_SOURCE_PIXELS = 16_000_000;
+/**
+ * Trần riêng cho JPEG ở /img: ảnh tiệm hoa tới 35,2 triệu điểm dù tệp chỉ 0,6–1,6 MB. PNG/WebP giữ trần 16 triệu vì tệp vài chục KB cũng bung ra
+ * được ảnh khổng lồ. JPEG progressive không rẻ hơn khi thu nhỏ lúc đọc: thư viện vẫn giữ hệ số của cả ảnh, 35 triệu điểm tốn thêm khoảng 110–280 MB một việc.
+ */
+export const MAX_JPEG_SOURCE_PIXELS = 40_000_000;
+/**
+ * Tổng điểm ảnh nguồn được giải nén cùng lúc. Đo trên 31 ảnh hoa thật, cache lạnh, 8 lượt xin cùng lúc: mức 40 triệu tốn thêm 429 MB, mức 64 triệu
+ * 704 MB (tính cả ảnh AVIF ra theo AVIF_OUTPUT_COST thì còn 317 MB); container API có mem_limit 768 MB và lúc nghỉ đã dùng khoảng 220 MB. Phải không nhỏ hơn MAX_JPEG_SOURCE_PIXELS, kẻo ảnh lớn nhất chờ mãi.
+ */
+export const MAX_DECODING_PIXELS = MAX_JPEG_SOURCE_PIXELS;
+/**
+ * Trần điểm ảnh của bản đổi cỡ: RAM mã hoá AVIF tăng theo ảnh RA (khoảng 35 MB mỗi triệu điểm), không theo ảnh nguồn. Ảnh rất cao như 1920x16384
+ * giữ nguyên cỡ ở w=1920 nên một việc đã tốn 1.102 MB. Ảnh 3:4 ở w=1920 chỉ 4,9 triệu điểm.
+ */
+export const MAX_OUTPUT_PIXELS = 8_000_000;
+/**
+ * Một điểm ảnh AVIF ra chiếm hạn mức MAX_DECODING_PIXELS như 5 điểm nguồn (khoảng 35 MB so với 7 MB mỗi triệu điểm). Hai AVIF sát trần cùng lúc tốn
+ * thêm 577 MB, quá phần còn lại của container. Trần ảnh ra nhân hệ số này không được vượt MAX_DECODING_PIXELS.
+ */
+export const AVIF_OUTPUT_COST = 5;
 export const FETCH_TIMEOUT_MS = 6_000;
 export const FETCH_TOTAL_MS = 10_000;
 const MAX_URL_LENGTH = 1_000;

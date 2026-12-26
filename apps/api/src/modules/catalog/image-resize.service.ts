@@ -12,8 +12,12 @@ import { registrySql } from './image-registry-query';
 import { loadPublicVisibility } from '../storefront/public-visibility';
 import { SystemConfigService } from '../system-config/system-config.service';
 import {
+  AVIF_OUTPUT_COST,
   FETCH_TIMEOUT_MS,
   FETCH_TOTAL_MS,
+  MAX_DECODING_PIXELS,
+  MAX_JPEG_SOURCE_PIXELS,
+  MAX_OUTPUT_PIXELS,
   MAX_SOURCE_BYTES,
   MAX_SOURCE_PIXELS,
   FORMAT_MIME,
@@ -34,18 +38,24 @@ export interface ResizedImage {
 }
 
 /**
- * Không nhận thêm việc đổi cỡ (hàng đợi đầy, hoặc IP đã gửi quá nhiều ?v= sai): controller chuyển hướng 302 về ảnh gốc thay vì trả 503.
+ * Không đổi cỡ (hàng đợi đầy, IP đã gửi quá nhiều ?v= sai, hoặc ảnh nguồn quá trần dung lượng/điểm ảnh): controller chuyển hướng 302 về ảnh gốc thay vì trả 503.
  * Ảnh gốc là ảnh Pancake/Cloudinary đã có trong danh sách, hoặc `/public-image/...` của chính API (có hạn mức và kiểm ?v= riêng), nên
  * chuyển hướng không tốn CPU, RAM hay lượt đọc DB của /img và không mở thêm đường nào kẻ xấu chưa gọi thẳng được.
  */
 export class ImageFallbackRedirect extends Error {
   constructor(
     readonly location: string,
-    readonly reason: 'queue-full' | 'miss-limit',
+    readonly reason: 'queue-full' | 'miss-limit' | 'too-large',
   ) {
     super(`image fallback: ${reason}`);
   }
 }
+
+/**
+ * Bộ nhớ đệm phép tính của libvips giữ lại vùng nhớ giải mã của các ảnh gần nhất mà không tính vào trần của nó: 8 ảnh hoa đổi cỡ LẦN LƯỢT đã giữ
+ * 880 MB, tắt đi còn 15 MB. Kết quả đã có cache trên đĩa nên không mất gì.
+ */
+sharp.cache(false);
 
 const MAX_CONCURRENT_JOBS = 4;
 /** Mã hoá AVIF (effort 2) tốn CPU gấp 2–3 lần WebP: trong 4 việc đổi cỡ cùng lúc, tối đa ngần này việc mã hoá AVIF, chỗ còn lại vẫn làm WebP/JPEG. */
@@ -66,6 +76,9 @@ const MAX_MISS_TRACKED = 5000;
 /** Ảnh của API vừa được DB xác nhận (còn công khai, đúng ?v=) thì phát bản đã cache mà không đọc lại DB trong ngần này. */
 const OWN_VERIFIED_TTL_MS = 60_000;
 const MAX_OWN_VERIFIED = 5000;
+/** Nhớ ảnh nguồn quá trần trong ngần này để mỗi lượt xem không tải lại tới 8 MB chỉ để chuyển hướng. */
+const TOO_LARGE_TTL_MS = 60 * 60 * 1000;
+const MAX_TOO_LARGE = 1000;
 const PRUNE_MIN_GAP_WHEN_FULL_MS = 10 * 1000;
 /** Dọn tới 80% trần để còn chỗ ghi ảnh mới, không dừng ghi ngay sát trần. */
 const PRUNE_LOW_WATER = 0.8;
@@ -90,6 +103,11 @@ export class ImageResizeService {
   private readonly avifWaiters: (() => void)[] = [];
   /** Việc AVIF đã nhận, từ lúc vào hàng tới lúc xong (xem MAX_AVIF_BACKLOG). */
   private avifJobs = 0;
+  /** Điểm ảnh nguồn của các việc đang giải nén (xem MAX_DECODING_PIXELS) và các việc chờ tới lượt. */
+  private decodingPixels = 0;
+  private readonly pixelWaiters: { pixels: number; start: () => void }[] = [];
+  /** Đã biết là quá trần, tới thời điểm hết hạn. Khoá là ảnh nguồn (quá trần ở mọi bề rộng) hoặc `bề rộng|ảnh nguồn` (chỉ ảnh ra quá trần). */
+  private readonly tooLarge = new Map<string, number>();
   /** Đếm lần phát bản thay/chuyển hướng để ghi cảnh báo tối đa mỗi phút một lần (theo dõi cache lạnh sau deploy). */
   private fallbackCount = 0;
   private fallbackLoggedAt = 0;
@@ -181,11 +199,21 @@ export class ImageResizeService {
     return new ImageFallbackRedirect(this.fallbackLocation(source), reason);
   }
 
+  private tooLargeFallback(source: string, key = source): ImageFallbackRedirect {
+    const now = Date.now();
+    if (this.tooLarge.size >= MAX_TOO_LARGE) {
+      for (const [k, until] of this.tooLarge) if (until <= now) this.tooLarge.delete(k);
+      if (this.tooLarge.size >= MAX_TOO_LARGE) this.tooLarge.clear();
+    }
+    this.tooLarge.set(key, now + TOO_LARGE_TTL_MS);
+    return this.fallback(source, 'too-large');
+  }
+
   private noteFallback(reason: string): void {
     this.fallbackCount += 1;
     const now = Date.now();
     if (now - this.fallbackLoggedAt < 60_000) return;
-    this.log.warn(`Đổi cỡ ảnh đang bận (${reason}): ${this.fallbackCount} lần phát bản thay/chuyển hướng về ảnh gốc từ lần ghi trước.`);
+    this.log.warn(`Không đổi cỡ được ảnh (${reason}): ${this.fallbackCount} lần phát bản thay/chuyển hướng về ảnh gốc từ lần ghi trước.`);
     this.fallbackLoggedAt = now;
     this.fallbackCount = 0;
   }
@@ -302,6 +330,8 @@ export class ImageResizeService {
     const own = parseOwnImagePath(source) !== null;
     // IP đã gửi quá nhiều ?v= sai (thường là NAT nhà mạng dùng chung): không đọc DB thay họ nữa, chuyển hướng về ảnh gốc (có hạn mức riêng).
     if (own && this.ownMissLimited(client)) throw this.fallback(source, 'miss-limit');
+    const outputKey = `${width}|${source}`;
+    if (Math.max(this.tooLarge.get(source) ?? 0, this.tooLarge.get(outputKey) ?? 0) > Date.now()) throw this.fallback(source, 'too-large');
     const mime = FORMAT_MIME[format];
     const release = await this.acquire().catch(() => {
       throw this.fallback(source, 'queue-full');
@@ -315,14 +345,26 @@ export class ImageResizeService {
         const hit = await this.readCache(key);
         if (hit) return { data: hit, mime, etag: `"${key}"` };
       }
-      const pipeline = sharp(input, { limitInputPixels: MAX_SOURCE_PIXELS, failOn: 'error' }).rotate().resize({ width, withoutEnlargement: true });
+      // Chỉ đọc phần đầu tệp, chưa giải nén: cỡ khai trong tệp quyết định có nhận hay không và chiếm bao nhiêu hạn mức.
+      const meta = await sharp(input, { limitInputPixels: false, failOn: 'error' }).metadata();
+      const pixels = meta.width * meta.height;
+      const limit = meta.format === 'jpeg' ? MAX_JPEG_SOURCE_PIXELS : MAX_SOURCE_PIXELS;
+      if (pixels > limit) throw this.tooLargeFallback(source);
+      const shown = meta.autoOrient;
+      const outWidth = Math.min(width, shown.width);
+      // Số nguyên: cộng trừ số lẻ để lại phần dư trong hạn mức, và ảnh tốn đúng cả hạn mức sẽ chờ mãi, kéo theo mọi ảnh sau nó.
+      const outPixels = Math.ceil(outWidth * outWidth * (shown.height / shown.width));
+      if (outPixels > MAX_OUTPUT_PIXELS) throw this.tooLargeFallback(source, outputKey);
+      const pipeline = sharp(input, { limitInputPixels: limit, failOn: 'error' }).rotate().resize({ width, withoutEnlargement: true });
       // Đổi tham số ở đây thì tăng RESIZE_PIPELINE_VERSION (image-resize.ts): cache bền qua deploy.
+      // Chỗ AVIF lấy trước, hạn mức điểm ảnh lấy sau: việc đang giữ hạn mức không bao giờ chờ chỗ AVIF, nên không khoá chéo.
       data =
         format === 'avif'
-          ? await this.withAvifSlot(() => pipeline.avif({ quality: 50, effort: 2 }).toBuffer())
-          : await (format === 'webp' ? pipeline.webp({ quality: 78 }) : pipeline.jpeg({ quality: 80, mozjpeg: true })).toBuffer();
+          ? await this.withAvifSlot(() => this.withPixelBudget(Math.max(pixels, outPixels * AVIF_OUTPUT_COST), () => pipeline.avif({ quality: 50, effort: 2 }).toBuffer()))
+          : await this.withPixelBudget(pixels, () => (format === 'webp' ? pipeline.webp({ quality: 78 }) : pipeline.jpeg({ quality: 80, mozjpeg: true })).toBuffer());
     } catch (e) {
-      if (e instanceof HttpException) throw e;
+      if (e instanceof PayloadTooLargeException) throw this.tooLargeFallback(source);
+      if (e instanceof HttpException || e instanceof ImageFallbackRedirect) throw e;
       throw new BadGatewayException('Không xử lý được ảnh nguồn.');
     } finally {
       release();
@@ -421,6 +463,22 @@ export class ImageResizeService {
       const next = this.avifWaiters.shift();
       if (next) next();
       else this.avifActive -= 1;
+    }
+  }
+
+  /** Vào trước chạy trước, để ảnh lớn không bị ảnh nhỏ chen mãi. Không ảnh nào lớn hơn hạn mức nên việc đầu hàng chắc chắn tới lượt. */
+  private async withPixelBudget<T>(pixels: number, run: () => Promise<T>): Promise<T> {
+    if (this.pixelWaiters.length === 0 && this.decodingPixels + pixels <= MAX_DECODING_PIXELS) this.decodingPixels += pixels;
+    else await new Promise<void>((start) => this.pixelWaiters.push({ pixels, start }));
+    try {
+      return await run();
+    } finally {
+      this.decodingPixels -= pixels;
+      for (let next = this.pixelWaiters[0]; next && this.decodingPixels + next.pixels <= MAX_DECODING_PIXELS; next = this.pixelWaiters[0]) {
+        this.pixelWaiters.shift();
+        this.decodingPixels += next.pixels;
+        next.start();
+      }
     }
   }
 
