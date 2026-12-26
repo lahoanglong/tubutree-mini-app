@@ -88,7 +88,7 @@ describe('Thẻ số lượt mở màn', () => {
     expect(row).toContain('Quản trị viên 3');
     expect(c.textContent).toContain('Đếm từ 20/12/2026');
     const unused = c.querySelector('details')!.textContent!;
-    expect(unused).toContain('Kiểm tra catalog');
+    expect(unused).toContain('Kiểm tra sản phẩm');
     expect(unused).not.toContain('Đơn hàng');
   });
 
@@ -102,6 +102,18 @@ describe('Thẻ số lượt mở màn', () => {
     expect(rows[1]).toContain('Xem trước tin nhắc');
     expect(rows[2]).toContain('Chiến dịch vòng quay');
     expect(rows[3]).toContain('Hiệu quả khuyến mãi');
+  });
+
+  it('lượt mở cũ của trang ảnh đã gộp vẫn có tên tiếng Việt, và trang đó không nằm trong danh sách chưa ai mở', async () => {
+    const report = (screen: string) => ({ body: { days: 30, from: '2026-11-25', since: '2026-12-20', screens: [{ screen, views: 2, lastDay: '2026-12-24', roles: [{ role: 'ADMIN', views: 2 }] }] } });
+    stub({ '/admin/screen-views?days=30': report('catalog-wp-images') });
+    const old = mount(<ScreenViewsCard />);
+    await flush();
+    expect(old.container.querySelector('tbody tr')!.textContent).toContain('Bổ sung ảnh hàng loạt');
+    stub({ '/admin/screen-views?days=30': report('orders') });
+    const now = mount(<ScreenViewsCard />);
+    await flush();
+    expect(now.container.querySelector('details')!.textContent).not.toContain('Bổ sung ảnh hàng loạt');
   });
 
   it('chưa có số nào hoặc tải lỗi: nói rõ, không thành báo động', async () => {

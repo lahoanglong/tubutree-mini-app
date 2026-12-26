@@ -2,7 +2,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import type { CatalogHygieneIssueDto, CatalogHygieneResponse } from '@tubutree/shared-types';
 import { CatalogHygieneCard } from './catalog-hygiene-card';
-import { byText, click, flush, mockFetch, render, type Rendered } from '@/test-utils/dom';
+import { byText, click, flush, mockFetch, render, selectValue, type Rendered } from '@/test-utils/dom';
 
 let mounted: Rendered[] = [];
 afterEach(() => {
@@ -56,12 +56,14 @@ describe('CatalogHygieneCard', () => {
     const r = mount();
     await flush(10);
     expect(r.container.querySelector('[role="status"]')!.textContent).toMatch(/1\.483 sản phẩm, 3 lỗi\.$/);
-    expect(byText(r.container, 'button', /Thực phẩm/)!.textContent).toContain('(2)');
-    expect(byText(r.container, 'button', /Giá 0đ/)!.textContent).toContain('(1)');
-    // Chip "Đối tác khác" ẩn khi khu đó không có lỗi: bớt một chip thừa.
-    expect(byText(r.container, 'button', /Đối tác khác/)).toBeNull();
+    expect(byText(r.container, 'option', /Thực phẩm/)!.textContent).toContain('(2)');
+    expect(byText(r.container, 'option', /Giá 0đ/)!.textContent).toContain('(1)');
+    // "Đối tác khác" ẩn khi khu đó không có lỗi: bớt một lựa chọn thừa.
+    expect(byText(r.container, 'option', /Đối tác khác/)).toBeNull();
     const list = rows(r);
     expect(list).toHaveLength(3);
+    // Lượt quét bình thường: dòng "Quét lúc…" đứng sau danh sách.
+    expect(list[0]!.compareDocumentPosition(r.container.querySelector('[role="status"]')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     const link = list[0]!.querySelector('a')!;
     expect(link.getAttribute('href')).toBe('/san-pham/san-pham-a');
     expect(link.getAttribute('rel')).toBe('noopener noreferrer');
@@ -74,12 +76,12 @@ describe('CatalogHygieneCard', () => {
     vi.stubGlobal('fetch', m.fn);
     const r = mount();
     await flush(10);
-    click(byText(r.container, 'button', /Thực phẩm/));
+    selectValue(r.container.querySelector('select[aria-label="Lọc theo khu"]'), 'food');
     await flush(10);
     expect(hygieneCalls(m).at(-1)!.url).toContain('zone=food');
-    expect(byText(r.container, 'button', /Thực phẩm/)!.getAttribute('aria-pressed')).toBe('true');
+    expect(r.container.querySelector<HTMLSelectElement>('select[aria-label="Lọc theo khu"]')!.value).toBe('food');
     expect(rows(r)[1]!.textContent).not.toContain('Thực phẩm ·');
-    click(byText(r.container, 'button', /Ảnh vỡ/));
+    selectValue(r.container.querySelector('select[aria-label="Lọc theo loại lỗi"]'), 'broken_image');
     await flush(10);
     expect(hygieneCalls(m).at(-1)!.url).toMatch(/zone=food&kind=broken_image/);
   });
@@ -140,7 +142,7 @@ describe('CatalogHygieneCard', () => {
     const r = mount();
     await flush(10);
     expect(r.container.textContent).toContain('Chưa quét lần nào');
-    expect(r.container.querySelector('[role="group"]')).toBeNull();
+    expect(r.container.querySelector('select')).toBeNull();
 
     const failed = body();
     failed.lastScan = { ...failed.lastScan!, status: 'failed' };
@@ -148,6 +150,7 @@ describe('CatalogHygieneCard', () => {
     const r2 = mount();
     await flush(10);
     expect(r2.container.textContent).toContain('bị lỗi giữa chừng. Danh sách dưới đây là của lượt trước.');
+    expect(rows(r2)[0]!.compareDocumentPosition(r2.container.querySelector('[role="status"]')!) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
   });
 
   it('lỗi tải: báo lỗi kèm Thử lại', async () => {

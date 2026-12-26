@@ -23,6 +23,7 @@ const RETIRED_SCREENS: readonly (readonly [string, string])[] = [
   ['xem-truoc-tin-nhac', 'Xem trước tin nhắc'],
   ['chien-dich-vong-quay', 'Chiến dịch vòng quay'],
   ['hieu-qua-khuyen-mai', 'Hiệu quả khuyến mãi'],
+  ['catalog-wp-images', 'Bổ sung ảnh hàng loạt'],
 ];
 const LABELS = new Map<string, string>([...RETIRED_SCREENS, ...ADMIN_SCREENS.map((s) => [s.key, s.label] as const)]);
 const roleLabel = (role: string) => (role === 'ADMIN' ? 'Quản trị viên' : role === 'STAFF' ? 'Nhân viên' : role.replaceAll('_', ' ').replaceAll('+', ' + '));

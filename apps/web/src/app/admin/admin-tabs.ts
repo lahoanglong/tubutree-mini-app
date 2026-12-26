@@ -71,23 +71,40 @@ const CONFIG_SECTION_KEYWORDS: readonly (readonly [ConfigSectionId, string])[] =
   ['cai-dat-ky-thuat', 'tham số json kỹ thuật'],
 ];
 
-/** Tab con của Cấu hình ứng với chữ gõ ở ô "Tìm mục"; null thì mở Cấu hình như thường. Dưới 4 ký tự khớp quá rộng nên bỏ qua. */
-function configSectionForQuery(query: string): ConfigSectionId | null {
-  const q = fold(query.trim());
-  if (q.length < 4) return null;
-  return CONFIG_SECTION_KEYWORDS.find(([, words]) => fold(words).includes(q))?.[0] ?? null;
-}
-
 /** Phần sau dấu # của tab "Xem trước" trong Mẫu thông báo (`/admin?tab=notificationTemplates#xem-truoc`). */
 export const TEMPLATE_PREVIEW_HASH = 'xem-truoc';
-
 const TEMPLATE_PREVIEW_KEYWORDS = 'xem trước tin nhắc khách quay lại giỏ bỏ quên mua lại refill báo giá món đã xem số khách nhận';
 
-/** Tab con cần mở khi chọn mục `k` từ ô "Tìm mục" với chữ đang gõ; null thì mở mục như thường. */
-export function subTabForQuery(k: string, query: string): ConfigSectionId | typeof TEMPLATE_PREVIEW_HASH | null {
-  if (k === 'config') return configSectionForQuery(query);
+const REFILL_KEYWORDS = 'cặp refill túi can đổi chai ghép cặp mua lại món quen giỏ dung tích 10L';
+const CATEGORY_TREE_KEYWORDS = 'cây danh mục thêm danh mục nhóm hàng pancake';
+const IMAGE_KEYWORDS = 'bổ sung ảnh hàng loạt ảnh sản phẩm thiếu ảnh kéo thả dán ảnh duyệt ảnh wordpress tubutree.com tải ảnh đại diện';
+const PRICE_KEYWORDS = 'bảng giá xem trước giá sku pancake báo giá 0đ';
+const CATEGORY_BULK_KEYWORDS = 'gán danh mục hàng loạt gợi ý danh mục';
+/** Từ khoá của hai mục đã gộp: có cả từ khoá của từng tab con để gõ tên cũ vẫn ra mục. */
+const PRODUCT_KEYWORDS = `ảnh mô tả sửa sản phẩm danh mục ẩn hiện nổi bật ${CATEGORY_TREE_KEYWORDS} ${REFILL_KEYWORDS}`;
+const PRODUCT_CHECK_KEYWORDS = `kiểm tra catalog dán danh sách sửa nhiều món thẻ dịp ẩn hiện hoàn tác chất lượng catalog quét dữ liệu ảnh vỡ thiếu phân loại mô tả ngắn thực phẩm hoa ảnh lệch tên mô tả trống kiểm tra csv tồn kho giả biến thể giá 0 mô tả AI thống kê AI tư vấn ${IMAGE_KEYWORDS} ${PRICE_KEYWORDS} ${CATEGORY_BULK_KEYWORDS}`;
+
+/** Tab con ứng với chữ gõ ở ô "Tìm mục": tên các mục menu cũ đã gộp vẫn mở đúng chỗ. */
+const SECTION_KEYWORDS: Partial<Record<Tab, readonly (readonly [target: { tab: Tab; section: string | null }, words: string])[]>> = {
+  config: CONFIG_SECTION_KEYWORDS.map(([section, words]) => [{ tab: 'config', section }, words] as const),
+  productCategories: [
+    [{ tab: 'refillPairs', section: null }, REFILL_KEYWORDS],
+    [{ tab: 'productCategories', section: 'danh-muc' }, CATEGORY_TREE_KEYWORDS],
+  ],
+  catalogQuality: [
+    [{ tab: 'catalogQuality', section: 'thieu-anh' }, IMAGE_KEYWORDS],
+    [{ tab: 'catalogQuality', section: 'gia' }, PRICE_KEYWORDS],
+    [{ tab: 'catalogQuality', section: 'danh-muc' }, CATEGORY_BULK_KEYWORDS],
+  ],
+  notificationTemplates: [[{ tab: 'notificationTemplates', section: TEMPLATE_PREVIEW_HASH }, TEMPLATE_PREVIEW_KEYWORDS]],
+};
+
+/** Chỗ mở khi chọn mục `tab` từ kết quả tìm `query`; chữ gõ nằm trong tên mục hoặc không khớp tab con nào thì mở mục như thường. Dưới 4 ký tự khớp quá rộng nên bỏ qua. */
+export function searchTarget(tab: Tab, query: string): { tab: Tab; section: string | null } {
   const q = fold(query.trim());
-  return k === 'notificationTemplates' && q.length >= 4 && fold(TEMPLATE_PREVIEW_KEYWORDS).includes(q) ? TEMPLATE_PREVIEW_HASH : null;
+  const isName = NAV_GROUPS.some((g) => g.items.some((i) => i.k === tab && fold(i.label).includes(q)));
+  const hit = q.length < 4 || isName ? undefined : SECTION_KEYWORDS[tab]?.find(([, words]) => fold(words).includes(q));
+  return hit?.[0] ?? { tab, section: null };
 }
 
 /**
@@ -100,7 +117,7 @@ const NAV_GROUPS: NavGroup<Tab>[] = [
     items: [
       { k: 'inbox', label: 'Hôm nay', total: true },
       { k: 'orders', label: 'Đơn hàng' },
-      { k: 'productCategories', label: 'Sản phẩm', keywords: 'ảnh mô tả sửa sản phẩm danh mục ẩn hiện nổi bật' },
+      { k: 'productCategories', label: 'Sản phẩm', keywords: PRODUCT_KEYWORDS },
       { k: 'config', label: 'Cấu hình', keywords: CONFIG_KEYWORDS },
     ],
   },
@@ -118,9 +135,9 @@ const NAV_GROUPS: NavGroup<Tab>[] = [
   {
     label: 'Bán hàng',
     items: [
-      { k: 'catalogQuality', label: 'Kiểm tra catalog', keywords: 'dán danh sách sửa nhiều món thẻ dịp ẩn hiện hoàn tác chất lượng catalog quét dữ liệu ảnh vỡ thiếu phân loại mô tả ngắn thực phẩm hoa thiếu ảnh ảnh lệch tên mô tả trống pancake kiểm tra csv tồn kho giả biến thể giá 0 mô tả AI thống kê AI tư vấn' },
+      { k: 'catalogQuality', label: 'Kiểm tra sản phẩm', keywords: PRODUCT_CHECK_KEYWORDS },
       { k: 'merchShelves', label: 'Xếp kệ', keywords: 'ghim món đầu kệ trang chủ bán chạy danh mục gợi ý hôm nay tubu chọn cho bạn sắp xếp nổi bật lối vào trống' },
-      { k: 'refillPairs', label: 'Cặp Refill', keywords: 'refill túi can đổi chai ghép cặp mua lại món quen giỏ dung tích 10L' },
+      { k: 'refillPairs', label: 'Cặp Refill', keywords: REFILL_KEYWORDS },
       { k: 'externalOrders', label: 'Đơn ngoài app' },
       { k: 'returns', label: 'Đổi / Trả' },
       { k: 'customerRefunds', label: 'Hoàn tiền khách' },
@@ -201,15 +218,15 @@ export const TABS = NAV_GROUPS.flatMap((g) => g.items);
 export const DEFAULT_TAB: Tab = 'inbox';
 
 /** Mục menu dẫn sang trang riêng, không phải tab: nên không nằm trong `Tab`, `NAV_GROUPS` hay `STAFF_TABS` mà chỉ gắn vào menu của ADMIN (xem `adminNavGroups`). */
-type AdminPageKey = 'catalogWpImages' | 'ecoFacts' | 'searchTerms' | 'guide' | 'goLive' | 'stockReconcile' | 'restockPlan' | 'packingDesk' | 'sellerLinks' | 'eventWheel' | 'campaignWatch' | 'weeklyReport' | 'repurchaseCalls';
+type AdminPageKey = 'ecoFacts' | 'searchTerms' | 'guide' | 'goLive' | 'stockReconcile' | 'restockPlan' | 'packingDesk' | 'sellerLinks' | 'eventWheel' | 'campaignWatch' | 'weeklyReport' | 'repurchaseCalls';
 type NavKey = Tab | AdminPageKey;
-const ADMIN_PAGE_KEYS: ReadonlySet<NavKey> = new Set<AdminPageKey>(['catalogWpImages', 'ecoFacts', 'searchTerms', 'guide', 'goLive', 'stockReconcile', 'restockPlan', 'packingDesk', 'sellerLinks', 'eventWheel', 'campaignWatch', 'weeklyReport', 'repurchaseCalls']);
+const ADMIN_PAGE_KEYS: ReadonlySet<NavKey> = new Set<AdminPageKey>(['ecoFacts', 'searchTerms', 'guide', 'goLive', 'stockReconcile', 'restockPlan', 'packingDesk', 'sellerLinks', 'eventWheel', 'campaignWatch', 'weeklyReport', 'repurchaseCalls']);
 /** Trang riêng có API mở thêm cho một nhóm nhân viên (`@AllowStaff`): nhân viên có nhóm đó cũng thấy lối vào, miễn mục neo nằm trong menu của họ. */
 type AdminPageLink = NavItem<NavKey> & { staff?: StaffPermission };
 export const isTabKey = (k: NavKey): k is Tab => !ADMIN_PAGE_KEYS.has(k);
 
 /**
- * Trang riêng chỉ ADMIN mở được (API của chúng chỉ nhận ADMIN), xếp ngay sau mục tab neo: bổ sung ảnh dưới "Kiểm tra catalog" (API ảnh WordPress),
+ * Trang riêng chỉ ADMIN mở được (API của chúng chỉ nhận ADMIN), xếp ngay sau mục tab neo:
  * Sự thật xanh, Từ khoá tìm kiếm và Cẩm nang cuối nhóm Nội dung (`admin/eco-facts`, `admin/search-synonyms`, `admin/articles`), Bảng kiểm Giờ G ngay sau "Sức khoẻ hệ thống" (`admin/golive`).
  * Cẩm nang có `staff: 'MARKETING'`: nhân viên nhóm đó soạn và gửi duyệt, chỉ ADMIN đăng.
  */
@@ -220,14 +237,6 @@ const ADMIN_PAGE_LINKS: Partial<Record<Tab, AdminPageLink[]>> = {
       label: 'Báo cáo tuần',
       href: '/admin/bao-cao-tuan',
       keywords: 'báo cáo tuần tăng trưởng tuần này tuần trước khách từ đâu nguồn khách phễu rơi bài ra đơn tìm không ra chép tóm tắt',
-    },
-  ],
-  catalogQuality: [
-    {
-      k: 'catalogWpImages',
-      label: 'Bổ sung ảnh hàng loạt',
-      href: '/admin/catalog-wp-images',
-      keywords: 'ảnh sản phẩm thiếu ảnh kéo thả dán ảnh duyệt ảnh wordpress tubutree.com tải ảnh đại diện',
     },
   ],
   notificationTemplates: [
@@ -321,13 +330,19 @@ const SCREENS = [
 /** Mọi màn quản trị được đếm lượt mở: tab theo khoá, trang riêng theo đoạn đường dẫn (`screenOfPath`). Hai lối vào cùng một trang chỉ tính một màn. */
 export const ADMIN_SCREENS: readonly { key: string; label: string }[] = SCREENS.filter((s, i) => SCREENS.findIndex((x) => x.key === s.key) === i);
 
+/**
+ * Mục menu của tab: Cặp Refill nằm trong hàng tab của Sản phẩm nên dùng chung mục đó. Ai không mở được Sản phẩm (nhân viên nhóm MARKETING)
+ * thì vẫn có mục Cặp Refill riêng.
+ */
+export const navItemOf = (tab: Tab, allowed: ReadonlySet<Tab>): Tab => (tab === 'refillPairs' && allowed.has('productCategories') ? 'productCategories' : tab);
+
 /** Menu theo quyền: chỉ mục `allowed` mở được; ADMIN (và nhân viên có nhóm `staff` của link) có thêm lối vào các trang riêng của `ADMIN_PAGE_LINKS` ngay sau mục neo. */
 export function adminNavGroups(allowed: ReadonlySet<Tab>, isAdmin: boolean, perms: readonly string[] = []): NavGroup<NavKey>[] {
   const pageLinks = (k: Tab): NavItem<NavKey>[] =>
     (ADMIN_PAGE_LINKS[k] ?? []).filter((l) => isAdmin || (l.staff !== undefined && perms.includes(l.staff)));
   return NAV_GROUPS.map((g) => ({
     ...g,
-    items: g.items.filter((i) => allowed.has(i.k)).flatMap((i): NavItem<NavKey>[] => [i, ...pageLinks(i.k)]),
+    items: g.items.filter((i) => allowed.has(i.k) && navItemOf(i.k, allowed) === i.k).flatMap((i): NavItem<NavKey>[] => [i, ...pageLinks(i.k)]),
   })).filter((g) => g.items.length > 0);
 }
 

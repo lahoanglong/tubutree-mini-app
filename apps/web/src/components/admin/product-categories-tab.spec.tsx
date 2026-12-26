@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach } from 'vitest';
+import { act } from 'react';
 import { AdminToastProvider } from './admin-toast';
 import { ProductCategoriesTab } from './product-categories-tab';
+import { writeSection } from './section-hash';
 import { answerConfirm, byText, click, confirmDialog, flush, mockFetch, render, selectValue, typeInto, type Rendered } from '@/test-utils/dom';
 import type { CategoryProductsPage } from '@/lib/product-categories';
 
@@ -10,6 +12,7 @@ afterEach(() => {
   mounted.forEach((m) => m.unmount());
   mounted = [];
   vi.unstubAllGlobals();
+  window.history.replaceState(null, '', '/');
 });
 
 const PAGE: CategoryProductsPage = {
@@ -54,7 +57,7 @@ const REFILL_PAIRS = {
   choices: { bottles: [], refills: [{ id: 'r1', slug: 'refill-nrc-10l', name: 'Refill Nước rửa chén Fuwa3e 10L', sizeLabel: '10L' }] },
 };
 
-function setup(props: { initialMissingImage?: boolean; initialUncategorized?: boolean; canPairRefill?: boolean; assignBody?: unknown; toast?: boolean; refillPairs?: unknown } = {}) {
+function setup(props: { onOpenImages?: () => void; initialMissingImage?: boolean;initialUncategorized?: boolean; canPairRefill?: boolean; assignBody?: unknown; toast?: boolean; refillPairs?: unknown } = {}) {
   const { toast, refillPairs, ...tabProps } = props;
   let tree = TREE;
   const m = mockFetch({
@@ -77,16 +80,103 @@ function setup(props: { initialMissingImage?: boolean; initialUncategorized?: bo
   return { m, container: r.container };
 }
 
+/** Mở tab con Danh mục như khi bấm hàng tab của trang quản trị. */
+const openCategories = async () => {
+  act(() => writeSection('danh-muc'));
+  await flush();
+};
+const openFilters = (c: HTMLElement) => click(c.querySelector('button[aria-controls="product-filters"]'));
+
 describe('ProductCategoriesTab (gán danh mục hàng loạt)', () => {
-  it('mặc định hiện mọi sản phẩm (không lọc sẵn), mục tên "Sản phẩm" kèm panel cây danh mục; chip "Đang bán, chưa có danh mục" lấy số từ hộp việc và lọc hàng đang bán', async () => {
+  it('mở ra là ô tìm và danh sách món; cây danh mục và nhóm hàng Pancake nằm ở tab con Danh mục; đổi tab con không mất món đã chọn và chữ đang tìm', async () => {
+    const { container } = setup();
+    await flush();
+    const search = () => container.querySelector<HTMLInputElement>('input[type="search"]');
+    expect(search()).not.toBeNull();
+    expect(container.querySelector('ul[aria-label="Cây danh mục"]')).toBeNull();
+    expect(byText(container, 'button', 'nhóm hàng Pancake')).toBeNull();
+    click(container.querySelector('input[aria-label="Chọn Xà phòng"]'));
+    typeInto(search(), 'xà');
+    await openCategories();
+    expect(search()).toBeNull();
+    expect(container.querySelector('input[aria-label="Chọn Xà phòng"]')).toBeNull();
+    expect(container.querySelector('ul[aria-label="Cây danh mục"]')).not.toBeNull();
+    act(() => writeSection(null));
+    await flush();
+    expect(search()!.value).toBe('xà');
+    expect(container.querySelector<HTMLInputElement>('input[aria-label="Chọn Xà phòng"]')!.checked).toBe(true);
+  });
+
+  it('đang gõ tên mục con ở Danh mục, sang Món rồi quay lại: ô nhập và chữ đang gõ còn nguyên, cây không lộ ra ở Món', async () => {
+    const { container } = setup();
+    await flush();
+    await openCategories();
+    click(container.querySelector('button[aria-label=\'Thêm mục con vào "Nhà bếp"\']'));
+    const box = () => container.querySelector<HTMLInputElement>('input[aria-label=\'Tên mục con mới của "Nhà bếp"\']');
+    typeInto(box(), 'Nồi chảo');
+    act(() => writeSection(null));
+    await flush();
+    expect(container.querySelector('input[type="search"]')).not.toBeNull();
+    expect(box()!.closest('[hidden]')).not.toBeNull();
+    await openCategories();
+    expect(box()!.value).toBe('Nồi chảo');
+    expect(box()!.closest('[hidden]')).toBeNull();
+  });
+
+  it('thanh gán danh mục chỉ hiện khi đã chọn món; danh mục tải lỗi thì báo ngay khi mở tab, một lần, kèm Thử lại', async () => {
+    const m = mockFetch({
+      '/admin/product-categories/products': { body: PAGE },
+      '/admin/categories': { status: 503, body: { message: 'Máy chủ đang bận.' } },
+    });
+    vi.stubGlobal('fetch', vi.fn(m.fn));
+    const r = render(<ProductCategoriesTab />);
+    mounted.push(r);
+    const { container } = r;
+    await flush();
+    expect(byText(container, 'button', 'Gán danh mục')).toBeNull();
+    expect(container.querySelector('[role="alert"]')!.textContent).toContain('Máy chủ đang bận.');
+    click(container.querySelector('input[aria-label="Chọn Xà phòng"]'));
+    expect(container.textContent).toContain('Đã chọn 1');
+    expect(container.textContent!.split('Máy chủ đang bận.')).toHaveLength(2);
+    const before = m.calls.filter((c) => c.url.endsWith('/admin/categories')).length;
+    click(byText(container, 'button', 'Thử lại'));
+    await flush();
+    expect(m.calls.filter((c) => c.url.endsWith('/admin/categories')).length).toBeGreaterThan(before);
+  });
+
+  it('đang lọc mà ngăn Lọc đóng: nút ghi số bộ lọc, mỗi bộ lọc một nút bỏ; bỏ xong tiêu điểm về nút Lọc', async () => {
+    const { m, container } = setup({ initialMissingImage: true });
+    await flush();
+    const filterBtn = container.querySelector<HTMLButtonElement>('button[aria-controls="product-filters"]')!;
+    expect(filterBtn.textContent).toBe('Lọc (1)');
+    expect(filterBtn.getAttribute('aria-expanded')).toBe('false');
+    expect(container.textContent).toContain('2 sản phẩm khớp bộ lọc');
+    click(container.querySelector('button[aria-label="Bỏ lọc: Đang bán, thiếu ảnh"]'));
+    await flush();
+    expect(filterBtn.textContent).toBe('Lọc');
+    expect(document.activeElement).toBe(filterBtn);
+    expect(m.calls.filter((c) => c.url.includes('/admin/product-categories/products')).at(-1)!.url).not.toContain('missingImage=1');
+  });
+
+  it('đang lọc "thiếu ảnh": có lối sang chỗ thêm ảnh hàng loạt; vai không mở được chỗ đó thì không có', async () => {
+    const onOpenImages = vi.fn();
+    const { container } = setup({ initialMissingImage: true, onOpenImages });
+    await flush();
+    click(byText(container, 'button', 'Thêm ảnh hàng loạt'));
+    expect(onOpenImages).toHaveBeenCalledTimes(1);
+    const other = setup({ initialMissingImage: true });
+    await flush();
+    expect(byText(other.container, 'button', 'Thêm ảnh hàng loạt')).toBeNull();
+  });
+
+  it('mặc định hiện mọi sản phẩm (không lọc sẵn), mục tên "Sản phẩm"; chip "Đang bán, chưa có danh mục" lấy số từ hộp việc và lọc hàng đang bán', async () => {
     const { m, container } = setup();
     await flush();
     const list = m.calls.find((c) => c.url.includes('/admin/product-categories/products') && !c.url.includes('uncategorized=1'))!;
     expect(list.url).not.toContain('uncategorized=1');
     expect(list.url).not.toContain('source=pancake');
     expect(container.querySelector('h2')!.textContent).toBe('Sản phẩm');
-    expect(byText(container, 'h3', 'Cây danh mục')).not.toBeNull();
-    expect(container.textContent).toContain('Giặt tẩy');
+    openFilters(container);
     // Số cạnh chip là số của thẻ hộp việc (chỉ hàng đang bán), không đếm bằng một truy vấn danh sách riêng.
     expect([...container.querySelectorAll('button')].some((b) => b.textContent === 'Đang bán, chưa có danh mục (2)')).toBe(true);
     expect(m.calls.filter((c) => c.url.includes('/admin/product-categories/products'))).toHaveLength(1);
@@ -109,37 +199,42 @@ describe('ProductCategoriesTab (gán danh mục hàng loạt)', () => {
   it('chip "Chưa ghép Refill (n)" (tubu-w9-03): bật lên thì danh sách chai chờ ghép thay cho danh sách gán danh mục, tắt thì trở lại', async () => {
     const { container } = setup({ refillPairs: REFILL_PAIRS, canPairRefill: true });
     await flush();
+    openFilters(container);
+    await flush();
     const chip = byText(container, 'button', 'Chưa ghép Refill') as HTMLButtonElement;
     expect(chip.textContent).toBe('Chưa ghép Refill (1)');
-    expect(container.querySelector('select[aria-label="Danh mục"]')).not.toBeNull();
+    expect(container.querySelector('input[aria-label="Chọn Nước rửa chén"]')).not.toBeNull();
     click(chip);
     await flush();
     expect(chip.getAttribute('aria-pressed')).toBe('true');
-    expect(container.querySelector('select[aria-label="Danh mục"]')).toBeNull();
     expect(container.querySelector('input[aria-label="Chọn Nước rửa chén"]')).toBeNull();
     expect(container.textContent).not.toContain('sản phẩm khớp bộ lọc');
     expect(container.querySelectorAll('[data-testid="refill-unpaired-row"]')).toHaveLength(1);
     expect((container.querySelector('select[aria-label="Gói Refill cho Nước rửa chén Fuwa3e 500ml"]') as HTMLSelectElement).value).toBe('refill-nrc-10l');
     click(chip);
     await flush();
-    expect(container.querySelector('select[aria-label="Danh mục"]')).not.toBeNull();
+    expect(container.querySelector('input[aria-label="Chọn Nước rửa chén"]')).not.toBeNull();
     expect(container.querySelector('[data-testid="refill-unpaired-row"]')).toBeNull();
   });
 
   it('vai trò không mở được thẻ Cặp Refill (nhân viên không có nhóm MARKETING): không gọi /admin/refill-pairs (không log 403), không có chip (tubu-w10-01)', async () => {
     const { m, container } = setup({ refillPairs: REFILL_PAIRS });
     await flush();
+    openFilters(container);
+    await flush();
     expect(m.calls.some((c) => c.url.includes('/admin/refill-pairs'))).toBe(false);
     expect(byText(container, 'button', 'Chưa ghép Refill')).toBeNull();
-    expect(container.querySelector('select[aria-label="Danh mục"]')).not.toBeNull();
+    expect(byText(container, 'button', 'Chỉ hàng Pancake')).not.toBeNull();
   });
 
   it('không tải được bảng cặp Refill: không có chip "Chưa ghép Refill", phần còn lại của thẻ không đổi', async () => {
     const { m, container } = setup({ canPairRefill: true });
     await flush();
+    openFilters(container);
+    await flush();
     expect(m.calls.some((c) => c.url.includes('/admin/refill-pairs'))).toBe(true);
     expect(byText(container, 'button', 'Chưa ghép Refill')).toBeNull();
-    expect(container.querySelector('select[aria-label="Danh mục"]')).not.toBeNull();
+    expect(byText(container, 'button', 'Chỉ hàng Pancake')).not.toBeNull();
   });
 
   it('ô tích chọn từng sản phẩm nằm trong nhãn có vùng chạm 44px trên điện thoại, nút xem nhóm hàng Pancake cũng cao 44px', async () => {
@@ -153,12 +248,14 @@ describe('ProductCategoriesTab (gán danh mục hàng loạt)', () => {
       expect(wrapper!.className).toContain('min-h-[44px]');
       expect(wrapper!.className).toContain('min-w-[44px]');
     }
+    await openCategories();
     expect(byText(container, 'button', 'nhóm hàng Pancake')!.className).toContain('min-h-[44px]');
   });
 
   it('bộ chọn danh mục theo thứ tự cây quản trị: mục con thụt "— ", mục cha có con ghi "(có mục con)"', async () => {
     const { m, container } = setup();
     await flush();
+    click(container.querySelector('input[aria-label="Chọn Xà phòng"]'));
     const options = [...container.querySelectorAll('select[aria-label="Danh mục"] option')].map((o) => o.textContent ?? '');
     expect(options).toEqual(['Chọn danh mục…', 'Giặt tẩy (3)', 'Nhà bếp (0)', 'Gia dụng (có mục con)', '— Dao thớt (1)']);
     expect(m.calls.some((c) => c.url.endsWith('/admin/categories'))).toBe(true);
@@ -181,27 +278,28 @@ describe('ProductCategoriesTab (gán danh mục hàng loạt)', () => {
     expect(container.textContent).not.toContain('Mục này có mục con');
   });
 
-  it('mở từ thẻ hộp việc (initialUncategorized): chip bật sẵn, lọc đang bán, panel cây thu gọn nhường chỗ cho danh sách', async () => {
+  it('mở từ thẻ hộp việc (initialUncategorized): chip bật sẵn, lọc đang bán', async () => {
     const { m, container } = setup({ initialUncategorized: true });
     await flush();
+    openFilters(container);
     const chip = [...container.querySelectorAll('button')].find((b) => b.textContent?.startsWith('Đang bán, chưa có danh mục'))!;
     expect(chip.getAttribute('aria-pressed')).toBe('true');
     const first = m.calls.find((c) => c.url.includes('/admin/product-categories/products'))!;
     expect(first.url).toContain('uncategorized=1');
     expect(first.url).toContain('onSale=1');
-    expect(container.querySelector('ul[aria-label="Cây danh mục"]')).toBeNull();
-    click(byText(container, 'button', 'Mở rộng'));
-    await flush();
-    expect(container.querySelector('ul[aria-label="Cây danh mục"]')).not.toBeNull();
   });
 
   it('đổi thứ tự trong panel: gửi PUT order rồi bộ chọn danh mục đổi theo thứ tự mới', async () => {
     const { m, container } = setup();
     await flush();
+    click(container.querySelector('input[aria-label="Chọn Xà phòng"]'));
+    await openCategories();
     click([...document.querySelectorAll('button')].find((b) => b.getAttribute('aria-label') === 'Đưa "Nhà bếp" lên trên') ?? null);
     await flush();
     const put = m.calls.find((c) => c.init?.method === 'PUT')!;
     expect(JSON.parse(String(put.init!.body))).toEqual({ parentId: null, orderedIds: ['c2', 'c1', 'c9'] });
+    act(() => writeSection(null));
+    await flush();
     const options = [...container.querySelectorAll('select[aria-label="Danh mục"] option')].map((o) => o.textContent ?? '');
     expect(options.slice(1, 3)).toEqual(['Nhà bếp (0)', 'Giặt tẩy (3)']);
   });
@@ -217,6 +315,7 @@ describe('ProductCategoriesTab (gán danh mục hàng loạt)', () => {
     const r = render(<ProductCategoriesTab initialMissingImage />);
     mounted.push(r);
     await flush();
+    openFilters(r.container);
     const chip = [...r.container.querySelectorAll('button')].find((b) => b.textContent?.startsWith('Đang bán, thiếu ảnh'))!;
     expect(chip.textContent).toBe('Đang bán, thiếu ảnh (7)');
     expect(chip.getAttribute('aria-pressed')).toBe('true');
@@ -226,9 +325,8 @@ describe('ProductCategoriesTab (gán danh mục hàng loạt)', () => {
   it('chọn tất cả → chọn danh mục → xác nhận → gửi đúng productIds, categoryId, mode', async () => {
     const { m, container } = setup();
     await flush();
-    const buttons = () => Array.from(container.querySelectorAll('button'));
-    expect(buttons().find((b) => b.textContent === 'Gán danh mục')!.disabled).toBe(true);
-    click(container.querySelector('label input[type="checkbox"]'));
+    click(container.querySelector('input[aria-label="Chọn tất cả 2 sản phẩm đang hiện"]'));
+    expect((byText(container, 'button', 'Gán danh mục') as HTMLButtonElement).disabled).toBe(true);
     selectValue(container.querySelector('select[aria-label="Danh mục"]'), 'c2');
     await flush();
     click(byText(container, 'button', 'Gán danh mục'));
@@ -297,6 +395,7 @@ describe('ProductCategoriesTab (gán danh mục hàng loạt)', () => {
   it('khung nhóm hàng Pancake chỉ tải khi mở, kèm danh mục đã ánh xạ', async () => {
     const { m, container } = setup();
     await flush();
+    await openCategories();
     expect(m.calls.some((c) => c.url.includes('/admin/pancake/categories'))).toBe(false);
     click(byText(container, 'button', 'nhóm hàng Pancake'));
     await flush();
@@ -339,6 +438,7 @@ describe('ProductCategoriesTab (gán danh mục hàng loạt)', () => {
     it('chip "Đang bán, thiếu ảnh" gửi missingImage=1', async () => {
       const { m, container } = editSetup();
       await flush();
+      openFilters(container);
       click(byText(container, 'button', 'Đang bán, thiếu ảnh'));
       await flush();
       expect(m.calls.some((c) => c.url.includes('missingImage=1'))).toBe(true);

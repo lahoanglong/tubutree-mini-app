@@ -834,7 +834,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     group: 'ops',
     label: 'Quét dữ liệu sản phẩm mỗi đêm',
     description:
-      'Mỗi đêm lúc 4:20 máy chủ quét mọi sản phẩm đang bán (Tubu Tree, Thực phẩm, Hoa, đối tác) tìm ảnh vỡ, giá 0đ, thiếu phân loại và mô tả ngắn. Kết quả ở tab Kiểm tra catalog. Nút "Quét ngay" ở đó chạy được cả khi cờ tắt.',
+      'Mỗi đêm lúc 4:20 máy chủ quét mọi sản phẩm đang bán (Tubu Tree, Thực phẩm, Hoa, đối tác) tìm ảnh vỡ, giá 0đ, thiếu phân loại và mô tả ngắn. Kết quả ở mục Kiểm tra sản phẩm. Nút "Quét ngay" ở đó chạy được cả khi cờ tắt.',
     fallback: false,
     onWarning: 'Mỗi đêm máy chủ tải thử vài nghìn link ảnh của đối tác trong vài phút. Không sửa dữ liệu sản phẩm nào.',
     offWarning: 'Ngừng quét đêm. Kết quả lượt quét gần nhất vẫn giữ, admin vẫn bấm "Quét ngay" được.',

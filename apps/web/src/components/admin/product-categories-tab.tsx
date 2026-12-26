@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { PriceAnomaly } from '@tubutree/shared-types';
 import {
@@ -17,12 +17,13 @@ import { invalidateInbox, type InboxKey } from '@/lib/admin-client';
 import { useOpsInbox } from './use-ops-inbox';
 import { CategoryTreePanel } from './category-tree-panel';
 import { ProductEditDrawer } from './product-edit-drawer';
-import { WpImageCandidatesPanel } from './wp-image-candidates-panel';
+import { PRODUCT_SECTIONS } from './product-section-tabs';
+import { useSection } from './section-hash';
 import { RefillUnpairedChip, RefillUnpairedPanel } from './refill-pairs/refill-unpaired';
 import { useConfirm } from './confirm-dialog';
 import { useDebounced } from './search-picker';
 import { useToastedMessage } from './admin-toast';
-import { BTN_SECONDARY, BTN_XS_DANGER, BTN_XS_PRIMARY, BTN_XS_SECONDARY, FIELD_XS, ListSkeleton, Notice, ToneBadge, chipClass } from './ui';
+import { BTN_LINK, BTN_SECONDARY, BTN_XS_DANGER, BTN_XS_PRIMARY, BTN_XS_SECONDARY, FIELD_XS, ListSkeleton, LoadError, Notice, ToneBadge, chipClass } from './ui';
 import { actionErrorText } from '@/lib/admin-error-text';
 
 const PRICE_ISSUE_BADGE: Record<PriceAnomaly, string> = { low_price: 'Có phân loại giá lỗi', invalid_discount: 'Giảm giá sai' };
@@ -39,7 +40,8 @@ function overLimitText(over: { name: string }[] | undefined): string {
 const errText = (e: unknown, fallback: string) => (e instanceof Error ? actionErrorText(e) : fallback);
 
 /**
- * "Sản phẩm": dựng cây danh mục hai tầng (≤8 gốc × ≤8 con), rồi gán/gỡ danh mục hàng loạt cho sản phẩm. Chỉ gán vào danh mục
+ * "Sản phẩm", hai tab con theo dấu #. Món: tìm, sửa từng sản phẩm, gán/gỡ danh mục hàng loạt. Danh mục: dựng cây hai tầng (≤8 gốc × ≤8 con).
+ * Hai tab con chung một component để món đã chọn, chữ đang tìm và bộ lọc còn nguyên khi sang Danh mục rồi quay lại. Chỉ gán vào danh mục
  * lá (mục không có mục con). Đồng bộ Pancake không gán danh mục, nên đây cũng là nơi xử lý "đang bán mà chưa có danh mục"
  * (thẻ hộp việc mở thẳng chip đó), lọc theo tên/thương hiệu/SKU, và sửa ảnh, mô tả từng sản phẩm. Đồng bộ không ghi đè danh mục đã gán ở đây.
  */
@@ -47,11 +49,14 @@ export function ProductCategoriesTab({
   initialMissingImage = false,
   initialUncategorized = false,
   canPairRefill = false,
+  onOpenImages,
 }: {
   initialMissingImage?: boolean;
   initialUncategorized?: boolean;
   /** Vai trò mở được thẻ "Cặp Refill" (cùng quyền `GET /admin/refill-pairs`): chỉ khi đó mới hỏi bảng cặp và hiện chip "Chưa ghép Refill", vai trò khác không gây log 403. */
   canPairRefill?: boolean;
+  /** Mở tab Thiếu ảnh của Kiểm tra sản phẩm; không truyền khi vai trò không mở được mục đó. */
+  onOpenImages?: () => void;
 } = {}) {
   const qc = useQueryClient();
   const { confirm, dialog } = useConfirm();
@@ -60,12 +65,13 @@ export function ProductCategoriesTab({
   const [pancakeOnly, setPancakeOnly] = useState(false);
   const [missingImage, setMissingImage] = useState(initialMissingImage);
   const [refillOnly, setRefillOnly] = useState(false);
-  // Mở từ thẻ hộp việc là đang đi gán sản phẩm: thu cây lại để danh sách sản phẩm lên đầu màn hình điện thoại.
-  const [treeOpen, setTreeOpen] = useState(!(initialMissingImage || initialUncategorized));
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const filterBtn = useRef<HTMLButtonElement>(null);
+  const [section] = useSection(PRODUCT_SECTIONS);
+  const [treeOpened, setTreeOpened] = useState(section === 'danh-muc');
+  if (section === 'danh-muc' && !treeOpened) setTreeOpened(true);
   const inbox = useOpsInbox().data;
   const inboxCount = (key: InboxKey) => inbox?.items.find((i) => i.key === key)?.count;
-  const missingImageCount = inboxCount('productsMissingImage');
-  const uncategorizedCount = inboxCount('productsUncategorized');
   const [editing, setEditing] = useState<string | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [categoryId, setCategoryId] = useState('');
@@ -102,10 +108,16 @@ export function ProductCategoriesTab({
   const allShown = products.length > 0 && picked.length === products.length;
   const chosen = options.find((c) => c.id === categoryId);
   const canAdd = !!chosen && !chosen.hasChildren && picked.length > 0;
-  // Cùng một sự cố máy chủ làm hỏng cả hai truy vấn thì chỉ nói một lần (ở dòng lỗi danh sách, có "Thử lại" gọi lại cả hai).
   const catsErrorText = errText(cats.error, 'Không tải được danh sách danh mục.');
   const listErrorText = errText(list.error, 'Không tải được danh sách sản phẩm.');
-  const treeError = cats.isError && !(list.isError && catsErrorText === listErrorText) ? catsErrorText : null;
+
+  const filters: { label: string; on: boolean; set: (on: boolean) => void; count?: number }[] = [
+    { label: 'Đang bán, chưa có danh mục', on: uncategorized, set: setUncategorized, count: inboxCount('productsUncategorized') },
+    { label: 'Đang bán, thiếu ảnh', on: missingImage, set: setMissingImage, count: inboxCount('productsMissingImage') },
+    { label: 'Chỉ hàng Pancake', on: pancakeOnly, set: setPancakeOnly },
+  ];
+  const showRefill = canPairRefill && refillOnly;
+  const active = [...filters, { label: 'Chưa ghép Refill', on: showRefill, set: setRefillOnly }].filter((f) => f.on);
 
   const refreshAfterTreeChange = () =>
     Promise.all([qc.invalidateQueries({ queryKey: OPTIONS_KEY }), qc.invalidateQueries({ queryKey: LIST_KEY }), invalidateInbox(qc)]);
@@ -150,28 +162,39 @@ export function ProductCategoriesTab({
     if (ok) mut.mutate({ mode });
   };
 
-  return (
-    <div className="space-y-4">
-      {dialog}
-      <div>
-        <h2 className="font-display text-lg font-semibold text-stone-900">Sản phẩm</h2>
-        <p className="mt-1 text-sm text-stone-600">
-          Dựng cây danh mục, rồi chọn nhiều sản phẩm để gán vào một danh mục lá; sửa ảnh, mô tả, ẩn hoặc hiện từng sản phẩm. Sản phẩm chưa có danh mục thì
-          chưa hiện trong trang danh mục của Mini App.
-        </p>
-      </div>
-
+  // Sang Món thì ẩn chứ không gỡ: tên đang gõ và lỗi máy chủ trả về muộn nằm trong panel, gỡ ra là mất.
+  const tree = treeOpened && (
+    <div hidden={section !== 'danh-muc'} className="space-y-4">
+      <h2 className="sr-only">Danh mục sản phẩm</h2>
       <CategoryTreePanel
         data={cats.data}
         loading={cats.isLoading}
-        error={treeError}
+        error={cats.isError ? catsErrorText : null}
         onRetry={() => void cats.refetch()}
         onChanged={refreshAfterTreeChange}
-        open={treeOpen}
-        onToggle={() => setTreeOpen((v) => !v)}
       />
+      <PancakeCategoryHelper catName={catName} />
+      <p className="text-xs text-stone-600">Sản phẩm chưa có danh mục thì chưa hiện trong trang danh mục của Mini App.</p>
+    </div>
+  );
 
-      <div className="flex flex-wrap items-center gap-2">
+  const productList = section === 'mon' && (
+    <div className="space-y-2">
+      {dialog}
+      <h2 className="sr-only">Sản phẩm</h2>
+
+      <div className="flex items-center gap-2">
+        {!showRefill && (
+          <label className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center sm:min-h-[36px] sm:min-w-[36px]">
+            <input
+              type="checkbox"
+              aria-label={`Chọn tất cả ${products.length} sản phẩm đang hiện`}
+              disabled={products.length === 0}
+              checked={allShown}
+              onChange={() => setSelected(allShown ? new Set() : new Set(products.map((p) => p.id)))}
+            />
+          </label>
+        )}
         <input
           type="search"
           aria-label="Tìm theo tên, thương hiệu hoặc SKU"
@@ -179,55 +202,68 @@ export function ProductCategoriesTab({
           maxLength={64}
           value={typed}
           onChange={(e) => setTyped(e.target.value)}
-          className={`${FIELD_XS} w-full sm:w-72`}
+          className={`${FIELD_XS} min-w-0 flex-1 sm:max-w-md`}
         />
-        <button type="button" aria-pressed={uncategorized} onClick={() => setUncategorized((v) => !v)} className={chipClass(uncategorized)}>
-          Đang bán, chưa có danh mục{uncategorizedCount !== undefined ? ` (${uncategorizedCount})` : ''}
+        <button
+          ref={filterBtn}
+          type="button"
+          aria-expanded={filtersOpen}
+          aria-controls="product-filters"
+          onClick={() => setFiltersOpen((v) => !v)}
+          className={`${BTN_XS_SECONDARY} shrink-0`}
+        >
+          Lọc{active.length > 0 ? ` (${active.length})` : ''}
         </button>
-        <button type="button" aria-pressed={pancakeOnly} onClick={() => setPancakeOnly((v) => !v)} className={chipClass(pancakeOnly)}>
-          Chỉ hàng Pancake
-        </button>
-        <button type="button" aria-pressed={missingImage} onClick={() => setMissingImage((v) => !v)} className={chipClass(missingImage)}>
-          Đang bán, thiếu ảnh{missingImageCount !== undefined ? ` (${missingImageCount})` : ''}
-        </button>
-        {canPairRefill && <RefillUnpairedChip on={refillOnly} onToggle={() => setRefillOnly((v) => !v)} />}
-        {total !== undefined && !refillOnly && <span className="text-xs text-stone-500">{total} sản phẩm khớp bộ lọc</span>}
       </div>
 
+      <div id="product-filters" role="group" aria-label="Lọc sản phẩm" hidden={!filtersOpen}>
+        {filtersOpen && (
+          <div className="flex flex-wrap items-center gap-2">
+            {filters.map((f) => (
+              <button key={f.label} type="button" aria-pressed={f.on} onClick={() => f.set(!f.on)} className={chipClass(f.on)}>
+                {f.label}
+                {f.count !== undefined ? ` (${f.count})` : ''}
+              </button>
+            ))}
+            {canPairRefill && <RefillUnpairedChip on={refillOnly} onToggle={() => setRefillOnly((v) => !v)} />}
+          </div>
+        )}
+      </div>
+
+      {(active.length > 0 || q !== '') && (
+        <div className="flex flex-wrap items-center gap-2">
+          {!filtersOpen &&
+            active.map((f) => (
+              <button
+                key={f.label}
+                type="button"
+                aria-label={`Bỏ lọc: ${f.label}`}
+                onClick={() => {
+                  f.set(false);
+                  filterBtn.current?.focus();
+                }}
+                className={chipClass(true)}
+              >
+                {f.label} <span aria-hidden="true">×</span>
+              </button>
+            ))}
+          {total !== undefined && !showRefill && <span className="text-xs text-stone-600">{total} sản phẩm khớp bộ lọc</span>}
+          {missingImage && !showRefill && onOpenImages && (
+            <button type="button" onClick={onOpenImages} className={`${BTN_LINK} text-sm`}>
+              Thêm ảnh hàng loạt
+            </button>
+          )}
+        </div>
+      )}
+
       {/* Chip "Chưa ghép Refill" đổi danh sách: chai chờ ghép gói Refill thay cho danh sách gán danh mục. */}
-      {canPairRefill && refillOnly ? (
+      {showRefill ? (
         <RefillUnpairedPanel />
       ) : (
         <>
-          <div className="sticky top-0 z-10 flex flex-wrap items-center gap-2 rounded-card border border-stone-200 bg-stone-0 p-3">
-            <span className="text-sm text-stone-700">Đã chọn {picked.length}</span>
-            <select
-              aria-label="Danh mục"
-              value={categoryId}
-              onChange={(e) => setCategoryId(e.target.value)}
-              className={`${FIELD_XS} w-full sm:w-64`}
-            >
-              <option value="">Chọn danh mục…</option>
-              {options.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.label}
-                </option>
-              ))}
-            </select>
-            <button type="button" disabled={!canAdd || mut.isPending} onClick={() => void run('ADD')} aria-describedby={chosen?.hasChildren ? 'assign-leaf-hint' : undefined} className={BTN_XS_PRIMARY}>
-              Gán danh mục
-            </button>
-            <button type="button" disabled={!chosen || picked.length === 0 || mut.isPending} onClick={() => void run('REMOVE')} className={BTN_XS_DANGER}>
-              Gỡ danh mục
-            </button>
-          </div>
-          {chosen?.hasChildren && (
-            <p id="assign-leaf-hint" role="status" className="text-xs text-warning-fg">
-              Mục này có mục con. Chọn một mục con để gán.
-            </p>
-          )}
           {inlineMsg && <Notice tone={inlineMsg.ok ? 'success' : 'danger'} role={inlineMsg.ok ? 'status' : 'alert'}>{inlineMsg.text}</Notice>}
 
+          {cats.isError && !list.isError && <LoadError onRetry={() => void cats.refetch()}>{catsErrorText}</LoadError>}
           {list.isLoading && <ListSkeleton label="Đang tải danh sách sản phẩm" rows={5} className="h-14" />}
           {list.isError && (
             <p role="alert" className="text-sm text-danger-fg">
@@ -248,16 +284,6 @@ export function ProductCategoriesTab({
             <p className="rounded-card border border-stone-200 bg-stone-0 p-6 text-center text-sm text-stone-500">
               {q ? `Không có sản phẩm nào khớp "${q}".` : uncategorized ? 'Không còn sản phẩm đang bán nào chưa có danh mục.' : 'Chưa có sản phẩm nào.'}
             </p>
-          )}
-          {products.length > 0 && (
-            <label className="flex min-h-[44px] items-center gap-2 text-sm text-stone-700 sm:min-h-0">
-              <input
-                type="checkbox"
-                checked={allShown}
-                onChange={() => setSelected(allShown ? new Set() : new Set(products.map((p) => p.id)))}
-              />
-              Chọn tất cả {products.length} sản phẩm đang hiện
-            </label>
           )}
           <ul className="space-y-2">
             {products.map((p) => (
@@ -297,6 +323,37 @@ export function ProductCategoriesTab({
               <button type="button" onClick={() => void list.fetchNextPage()} disabled={list.isFetchingNextPage} className={BTN_SECONDARY}>
                 {list.isFetchingNextPage ? 'Đang tải…' : 'Tải thêm'}
               </button>
+              <p className="mt-1 text-xs text-stone-600">
+                Đang hiện {products.length}/{total} sản phẩm
+              </p>
+            </div>
+          )}
+
+          {/* Dính ở đáy màn hình và đứng sau danh sách: tích món đầu tiên không đẩy các dòng đang chạm xuống. */}
+          {picked.length > 0 && (
+            <div className="sticky bottom-0 z-10 space-y-2 rounded-card border border-stone-200 bg-stone-0 p-3 shadow-card">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-sm text-stone-700">Đã chọn {picked.length}</span>
+                <select aria-label="Danh mục" value={categoryId} onChange={(e) => setCategoryId(e.target.value)} className={`${FIELD_XS} min-w-0 flex-1 sm:max-w-xs`}>
+                  <option value="">Chọn danh mục…</option>
+                  {options.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.label}
+                    </option>
+                  ))}
+                </select>
+                <button type="button" disabled={!canAdd || mut.isPending} onClick={() => void run('ADD')} aria-describedby={chosen?.hasChildren ? 'assign-leaf-hint' : undefined} className={BTN_XS_PRIMARY}>
+                  Gán danh mục
+                </button>
+                <button type="button" disabled={!chosen || mut.isPending} onClick={() => void run('REMOVE')} className={BTN_XS_DANGER}>
+                  Gỡ danh mục
+                </button>
+              </div>
+              {chosen?.hasChildren && (
+                <p id="assign-leaf-hint" role="status" className="text-xs text-warning-fg">
+                  Mục này có mục con. Chọn một mục con để gán.
+                </p>
+              )}
             </div>
           )}
         </>
@@ -310,11 +367,14 @@ export function ProductCategoriesTab({
           onSaved={() => void refreshAfterTreeChange()}
         />
       )}
-
-      <WpImageCandidatesPanel onChanged={() => void refreshAfterTreeChange()} />
-
-      <PancakeCategoryHelper catName={catName} />
     </div>
+  );
+
+  return (
+    <>
+      {tree}
+      {productList}
+    </>
   );
 }
 

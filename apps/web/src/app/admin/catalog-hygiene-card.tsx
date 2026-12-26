@@ -11,12 +11,11 @@ import {
   type CatalogHygieneResponse,
   type CatalogHygieneZone,
 } from '@tubutree/shared-types';
-import { BTN_SECONDARY, ListSkeleton, LoadError, Notice, ToneBadge } from '@/components/admin/ui';
+import { BTN_SECONDARY, FIELD_XS, ListSkeleton, LoadError, Notice, ToneBadge } from '@/components/admin/ui';
 import { loadErrorText } from '@/lib/admin-error-text';
 import { formatDateTime } from '@/lib/format-date';
 import type { Tone } from '@/lib/recycling';
 import { LoadMoreButton } from './_tabs/shared';
-import { Count, FilterChip } from './catalog-filter-chip';
 import { getCatalogHygiene, postCatalogHygieneScan } from './catalog-quality-api';
 
 export const HYGIENE_KIND_TONE: Record<CatalogHygieneKind, Tone> = {
@@ -67,16 +66,43 @@ export function CatalogHygieneCard() {
   const issues = q.data?.pages.flatMap((p) => p.issues) ?? [];
   const running = !!first?.running;
   const zones = CATALOG_HYGIENE_ZONES.filter((z) => z !== 'partner' || (first?.counts.byZone.partner ?? 0) > 0 || zone === 'partner');
+  // Lượt quét bình thường thì dòng "Quét lúc…" xuống dưới danh sách; đang quét, chưa quét hoặc lượt hỏng thì phải thấy ngay ở trên.
+  const scanOk = !running && first?.lastScan != null && first.lastScan.status !== 'failed';
+  const scanStatus = first && (
+    <p role="status" className={scanOk ? 'text-xs text-stone-600' : 'text-sm text-stone-700'}>
+      {scanLine(first)}
+    </p>
+  );
 
   return (
     <section aria-labelledby="catalog-hygiene-title" className="rounded-card border border-stone-200 bg-stone-0 p-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="catalog-hygiene-title" className="m-0 font-display text-lg font-semibold text-stone-900">
-          Quét dữ liệu toàn bộ sản phẩm
-        </h2>
+      <h2 id="catalog-hygiene-title" className="sr-only">
+        Quét dữ liệu toàn bộ sản phẩm
+      </h2>
+      <div className="flex items-center gap-2">
+        {first && first.counts.total > 0 && (
+          <>
+            <select aria-label="Lọc theo khu" value={zone ?? ''} onChange={(e) => setZone(CATALOG_HYGIENE_ZONES.find((z) => z === e.target.value) ?? null)} className={`${FIELD_XS} min-w-0 flex-1 sm:max-w-xs`}>
+              <option value="">Mọi khu</option>
+              {zones.map((z) => (
+                <option key={z} value={z}>
+                  {CATALOG_HYGIENE_ZONE_LABELS[z]} ({first.counts.byZone[z]})
+                </option>
+              ))}
+            </select>
+            <select aria-label="Lọc theo loại lỗi" value={kind ?? ''} onChange={(e) => setKind(CATALOG_HYGIENE_KINDS.find((k) => k === e.target.value) ?? null)} className={`${FIELD_XS} min-w-0 flex-1 sm:max-w-xs`}>
+              <option value="">Mọi lỗi</option>
+              {CATALOG_HYGIENE_KINDS.map((k) => (
+                <option key={k} value={k}>
+                  {CATALOG_HYGIENE_KIND_LABELS[k]} ({first.counts.byKind[k]})
+                </option>
+              ))}
+            </select>
+          </>
+        )}
         <button
           type="button"
-          className={`${BTN_SECONDARY} aria-disabled:opacity-50`}
+          className={`${BTN_SECONDARY} ml-auto shrink-0 aria-disabled:opacity-50`}
           aria-disabled={running || scan.isPending || undefined}
           aria-busy={scan.isPending || undefined}
           onClick={() => {
@@ -105,33 +131,7 @@ export function CatalogHygieneCard() {
           </LoadError>
         ) : (
           <>
-            <p role="status" className="text-sm text-stone-700">
-              {scanLine(first)}
-            </p>
-            {first.counts.total > 0 && (
-              <>
-                <div role="group" aria-label="Lọc theo khu" className="flex flex-wrap gap-2">
-                  <FilterChip active={zone === null} onPress={() => setZone(null)}>
-                    Mọi khu <Count n={first.counts.total} />
-                  </FilterChip>
-                  {zones.map((z) => (
-                    <FilterChip key={z} active={zone === z} onPress={() => setZone(z)}>
-                      {CATALOG_HYGIENE_ZONE_LABELS[z]} <Count n={first.counts.byZone[z]} />
-                    </FilterChip>
-                  ))}
-                </div>
-                <div role="group" aria-label="Lọc theo loại lỗi" className="flex flex-wrap gap-2">
-                  <FilterChip active={kind === null} onPress={() => setKind(null)}>
-                    Mọi lỗi
-                  </FilterChip>
-                  {CATALOG_HYGIENE_KINDS.map((k) => (
-                    <FilterChip key={k} active={kind === k} onPress={() => setKind(k)}>
-                      {CATALOG_HYGIENE_KIND_LABELS[k]} <Count n={first.counts.byKind[k]} />
-                    </FilterChip>
-                  ))}
-                </div>
-              </>
-            )}
+            {!scanOk && scanStatus}
             {issues.length === 0 ? (
               first.lastScan && <p className="text-sm text-stone-500">{first.counts.total === 0 ? 'Không có lỗi nào.' : 'Không có lỗi nào thuộc bộ lọc này.'}</p>
             ) : (
@@ -158,6 +158,7 @@ export function CatalogHygieneCard() {
               </ul>
             )}
             <LoadMoreButton hasMore={!!q.hasNextPage} loading={q.isFetchingNextPage} error={q.isFetchNextPageError} onClick={() => q.fetchNextPage()} />
+            {scanOk && scanStatus}
           </>
         )}
       </div>

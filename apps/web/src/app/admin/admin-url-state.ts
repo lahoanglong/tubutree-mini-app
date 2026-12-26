@@ -10,8 +10,7 @@ import {
   type OrderQueue,
   type PaymentUnlinkedFilter,
 } from '@/lib/admin-client';
-import type { ConfigSectionId } from '@/components/admin/config-section-tabs';
-import { TAB_KEYS, DEFAULT_TAB, type TEMPLATE_PREVIEW_HASH, type Tab } from './admin-tabs';
+import { TAB_KEYS, DEFAULT_TAB, type Tab } from './admin-tabs';
 import { ORDER_STATUS_CHIPS } from './_tabs/order-status';
 
 /**
@@ -69,16 +68,7 @@ export function writeUrlState(tab: Tab, recycling: RecyclingFilter | '', pancake
   if (tab === 'orders' && orders.from) sp.set('from', orders.from);
   if (tab === 'orders' && orders.to) sp.set('to', orders.to);
   const qs = sp.toString();
-  const hadHash = window.location.hash !== '';
   window.history.replaceState(null, '', `${window.location.pathname}${qs ? `?${qs}` : ''}`);
-  // replaceState không phát hashchange: tab con đang đọc dấu # (Mẫu thông báo ở "Xem trước") phải biết dấu # vừa mất.
-  if (hadHash) window.dispatchEvent(new HashChangeEvent('hashchange'));
-}
-
-/** Ghi tab con của mục đang mở vào phần sau dấu #. replaceState không phát hashchange, nên tự báo để mục đang mở sẵn cũng đổi tab con. */
-export function writeSubTab(id: ConfigSectionId | typeof TEMPLATE_PREVIEW_HASH) {
-  window.history.replaceState(null, '', `#${id}`);
-  window.dispatchEvent(new HashChangeEvent('hashchange'));
 }
 
 /** Hàng đợi chờ tiền và chờ đóng gói xem cũ nhất trước; đơn đã tự huỷ xem mới nhất trước. */
