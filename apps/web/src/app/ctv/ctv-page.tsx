@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { BackAwareLink } from '@/components/back-aware-link';
 import dynamic from 'next/dynamic';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { BadgePercent, ChevronRight, GraduationCap, Handshake, Landmark, Link2, QrCode, Receipt, Store, TrendingUp, Wallet } from 'lucide-react';
+import { BadgePercent, ChevronRight, GraduationCap, Handshake, Landmark, Link2, QrCode, Receipt, Store, TrendingUp } from 'lucide-react';
 import { OTP_ONLY_ROLE_TEXT, createAffiliateLink, registerAffiliate, type AffiliatePayout, type Commission } from '@tubutree/app-core/api/affiliate';
 import {
   affiliateCommissionsQuery,
@@ -67,7 +67,7 @@ import {
   WITHDRAWING_META,
 } from '@/components/affiliate/ctv-copy';
 import { GuestMemberBackLink } from '@/components/back-link';
-import { PartnerEarnNavPills } from '@/components/ui/ecosystem-nav-pills';
+import { PartnerSwitchLine } from '@/components/ui/partner-switch-line';
 import { PageHeader } from '@/components/ui/page-header';
 import { PAGE_NARROW, PAGE_WIDE } from '@/lib/page-frame';
 import { actionErrorText, loadErrorText } from '@/lib/error-text';
@@ -109,10 +109,8 @@ function Shell({
     <main className={`${narrow ? PAGE_NARROW : PAGE_WIDE} py-6 tabular-nums`}>
       <GuestMemberBackLink guest={GUEST_BACK} member={MEMBER_BACK} phase={guest ? (restoring ? 'restoring' : 'guest') : 'member'} />
       <PageHeader title={TITLE} parentHref={backHref} className="md:mt-1" />
-      <div className="mt-3">
-        <PartnerEarnNavPills />
-      </div>
       <div className="mt-4">{children}</div>
+      <PartnerSwitchLine to="dealer" />
     </main>
   );
 }
@@ -466,16 +464,36 @@ function Dashboard() {
     ...(me?.canOrderForCustomer !== false
       ? [{ key: 'order', label: 'Lên đơn hộ', ariaLabel: 'Lên đơn hộ khách', icon: Receipt, onPress: () => setCtvOrdering(true) }]
       : []),
-    {
-      key: 'transfer',
-      label: 'Chuyển vào Ví',
-      ariaLabel: 'Chuyển vào Ví Tubu',
-      icon: Wallet,
-      // Bấm được cả khi chưa có số dư: ô mờ không nói lý do làm CTV tưởng bị chặn, sheet giải thích khi nào tiền vào Ví. Chỉ mờ ngay sau khi vừa chuyển.
-      disabled: transferRefreshing,
-      onPress: () => setTransferring(true),
-    },
   ];
+
+  const heroReady = !dashQ.isError && !dashQ.isLoading && !hero.waiting;
+  // Cuối thẻ hoa hồng; thẻ chưa có số (đang tải, lỗi) thì đứng riêng để vẫn sang Ví và bấm chuyển được.
+  const walletRow = (onHero: boolean) => (
+    <div className={`flex items-center justify-between gap-2 ${onHero ? 'mt-3' : `${ui.card} ${phoneFlatCard} px-4 py-2`}`}>
+      <Link href="/tai-khoan/vi-tubu" className={`flex min-h-11 items-center gap-1 text-sm ${onHero ? 'text-stone-0' : 'text-stone-900'}`}>
+        <span>
+          {heroShowsWalletBalance(hero) ? (
+            <b>Xem Ví Tubu</b>
+          ) : (
+            <>
+              Số dư Ví: <b className="tabular-nums">{walletQ.data ? formatVnd(walletQ.data.walletBalance) : '—'}</b>
+            </>
+          )}
+        </span>
+        <ChevronRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+      </Link>
+      {/* Bấm được cả khi chưa có số dư: nút mờ không nói lý do làm CTV tưởng bị chặn, sheet giải thích khi nào tiền vào Ví. Chỉ mờ ngay sau khi vừa chuyển. */}
+      <button
+        type="button"
+        aria-label="Chuyển vào Ví Tubu"
+        disabled={transferRefreshing}
+        onClick={() => setTransferring(true)}
+        className={`min-h-11 shrink-0 rounded-control px-3 text-sm font-semibold disabled:opacity-60 ${onHero ? 'bg-stone-0 text-forest-700' : 'bg-forest-50 text-forest-700'}`}
+      >
+        Chuyển vào Ví
+      </button>
+    </div>
+  );
 
   const transferDone = (message: string) => {
     setTransferring(false);
@@ -507,15 +525,20 @@ function Dashboard() {
           thứ tự DOM giữ nguyên (thẻ hoa hồng → lối tắt → Ví → các mục) nên thứ tự Tab khớp thứ tự nhìn, dưới lg xếp một cột đúng như Mini App. */}
       <div className="space-y-3 md:max-w-2xl md:space-y-4 lg:grid lg:max-w-none lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)] lg:items-start lg:gap-x-6 lg:space-y-0">
       <div className="space-y-4 max-md:space-y-3 max-md:[&>:first-child]:mb-4 lg:col-start-1">
+        {/* Một khung cho mọi trạng thái: dòng Ví giữ nguyên nút (và focus) khi số liệu về. */}
+        <section
+          aria-label={heroReady ? (heroShowsWalletBalance(hero) ? hero.label : 'Hoa hồng có thể chuyển vào Ví') : undefined}
+          className={heroReady ? 'rounded-card bg-gradient-to-br from-forest-600 to-forest-700 p-5 text-stone-0 shadow-card' : 'space-y-3'}
+        >
         {dashQ.isError ? (
           // Không đưa "0đ" khi lỗi tải: CTV sẽ tưởng mình chưa có hoa hồng.
           <ErrorState message={errText(dashQ.error)} onRetry={() => dashQ.refetch()} />
         ) : dashQ.isLoading || hero.waiting ? (
           <div role="status" aria-label="Đang tải hoa hồng">
-            <Skeleton height={148} />
+            <Skeleton height={204} />
           </div>
         ) : (
-          <section aria-label={heroShowsWalletBalance(hero) ? hero.label : 'Hoa hồng có thể chuyển vào Ví'} className="rounded-card bg-gradient-to-br from-forest-600 to-forest-700 p-5 text-stone-0 shadow-card">
+          <>
             {/* Số to là tiền dùng được ngay; hoa hồng đang chờ và số tạm tính tháng là dòng phụ. */}
             {/* Huy hiệu hạng đứng trước nhãn trong cây DOM (số to vẫn liền sau nhãn) nhưng hiện bên phải nhờ row-reverse. */}
             <div className="flex flex-row-reverse flex-wrap items-center justify-between gap-x-2 gap-y-1">
@@ -536,24 +559,12 @@ function Dashboard() {
               <MiniStat label="Lượt bấm" value={String(d?.totalClicks ?? 0)} />
               <MiniStat label="Chuyển đổi" value={String(d?.totalConversions ?? 0)} />
             </div>
-          </section>
+          </>
         )}
+        {walletRow(heroReady)}
+        </section>
 
         <CtvShortcuts items={shortcuts} />
-
-        <Link href="/tai-khoan/vi-tubu" className={`${ui.card} ${phoneFlatCard} flex min-h-12 items-center gap-2.5 px-4 py-2.5`}>
-          <Wallet className="h-5 w-5 text-forest-600" aria-hidden="true" />
-          <span className="flex-1 text-sm text-stone-900">
-            {heroShowsWalletBalance(hero) ? (
-              <b>Xem Ví Tubu</b>
-            ) : (
-              <>
-                Số dư Ví: <b className="tabular-nums">{walletQ.data ? formatVnd(walletQ.data.walletBalance) : '—'}</b>
-              </>
-            )}
-          </span>
-          <ChevronRight className="h-4 w-4 text-stone-500" aria-hidden="true" />
-        </Link>
         {(d?.withdrawingCommission ?? 0) > 0 && (
           <p className="text-xs text-stone-700">
             Còn {formatVnd(d!.withdrawingCommission!)} nằm trong lệnh rút ngân hàng cũ, đang chờ Tubu Tree xử lý.

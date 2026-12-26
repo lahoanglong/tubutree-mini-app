@@ -1144,8 +1144,7 @@ describe('thống kê và hành trình gian hàng', () => {
     mount();
     await flush();
     const s = document.querySelector('[aria-label="Thống kê 30 ngày"]')!.textContent!;
-    expect(s).toContain('9');
-    expect(s).toContain('Đơn hàng');
+    expect(s).toContain('9 đơn');
     expect(s).toContain('1.250.000đ');
     expect(s).toContain('125.000đ');
     expect(s).not.toContain('4 món · 320.000đ');
@@ -1154,7 +1153,7 @@ describe('thống kê và hành trình gian hàng', () => {
     expect(document.querySelector('[aria-label="Thống kê 30 ngày"]')!.textContent).toContain('4 món · 320.000đ');
   });
 
-  it('tiêu đề thẻ thống kê và "Bố cục gian hàng" là Inter 16/700 như Mini App, nhãn ba ô ngắn một dòng', async () => {
+  it('tiêu đề thẻ thống kê và "Bố cục gian hàng" là Inter 16/700 như Mini App, ba số gộp một dòng chữ', async () => {
     live();
     mount();
     await flush();
@@ -1168,18 +1167,12 @@ describe('thống kê và hành trình gian hàng', () => {
       expect(h.className).not.toContain('font-display');
       expect(h.className).not.toContain('max-md:');
     }
-    const labels = Array.from(stats.querySelectorAll('[data-testid="builder-stat"]')).map((b) => b.lastElementChild!.textContent);
-    expect(labels).toEqual(['Đơn hàng', 'Doanh thu', 'Hoa hồng']);
-    for (const b of stats.querySelectorAll('[data-testid="builder-stat"]')) {
-      expect(b.lastElementChild!.className).toContain('max-md:text-[length:var(--type-caption-size)]');
-      expect(b.firstElementChild!.className).toContain('whitespace-nowrap');
-      const value = b.firstElementChild as HTMLElement;
-      expect(value.className).toContain('md:text-[length:var(--type-body-md-size)]');
-      expect(value.className).toContain('lg:text-[length:calc(var(--type-body-md-size)*var(--stat-scale))]');
-      expect(value.className).toContain('overflow-hidden');
-      expect(value.className).toContain('text-ellipsis');
-      expect(Number(value.style.getPropertyValue('--stat-scale'))).toBeGreaterThan(0);
-    }
+    const parts = Array.from(stats.querySelectorAll('[data-testid="builder-stat"]')).map((b) => b.textContent);
+    expect(parts).toHaveLength(3);
+    expect(parts[0]).toMatch(/^\d+ đơn$/);
+    expect(parts[1]).toMatch(/^Doanh thu [\d.]+đ$/);
+    expect(parts[2]).toMatch(/^Hoa hồng [\d.]+đ$/);
+    expect(stats.querySelectorAll('p[data-testid="builder-stat-line"]')).toHaveLength(1);
   });
 
   it('chưa có đơn: nhắn chia sẻ link; thống kê lỗi thì ẩn khối, không vỡ trang', async () => {
@@ -1253,11 +1246,10 @@ describe('kiểu Mini App ở điện thoại', () => {
     }
   });
 
-  it('ảnh bìa thiếu: bìa phẳng như khách thấy, chữ "Thêm ảnh bìa" không đậm; ảnh bìa lấy từ dữ liệu là thẻ img, URL lạ nằm trong thuộc tính src', async () => {
+  it('ảnh bìa thiếu: không vẽ bìa, chữ "Thêm ảnh bìa" không đậm; ảnh bìa lấy từ dữ liệu là thẻ img, URL lạ nằm trong thuộc tính src', async () => {
     const a = mount();
     await flush();
-    const cover = a.container.querySelector<HTMLElement>('[data-testid="shop-cover"]')!;
-    expect(cover.getAttribute('style')).toContain('var(--color-bg-cover)');
+    expect(a.container.querySelector('[data-testid="shop-cover"]')).toBeNull();
     expect(a.container.querySelector('[data-testid="profile-cover"]')).toBeNull();
     const addCover = btn('Thêm ảnh bìa');
     expect(addCover.className).toContain('tubu-hit-44');
@@ -1322,7 +1314,7 @@ describe('đầu xem trước như khách thấy (K6)', () => {
     const { container } = mount();
     await flush();
     expect(calls('get', '/affiliate/tiers')).toHaveLength(1);
-    expect(container.querySelector('[data-testid="shop-cover"]')).not.toBeNull();
+    expect(container.querySelector('[data-testid="shop-avatar"]')).not.toBeNull();
     expect(heading2(container)).toHaveLength(1);
     expect(hasBtn('Sửa hồ sơ')).toBe(true);
     expect(container.querySelectorAll('[data-testid="section-card"]')).toHaveLength(1);
@@ -1338,14 +1330,14 @@ describe('đầu xem trước như khách thấy (K6)', () => {
     state.gates.set('get /affiliate/tiers', new Promise<void>((r) => { release = r; }));
     const { container } = mount();
     await flush();
-    const cover = container.querySelector('[data-testid="shop-cover"]');
+    const cover = container.querySelector('[data-testid="shop-avatar"]');
     expect(cover).not.toBeNull();
     expect(skeleton(container)).toHaveLength(1);
     release();
     await flush();
     expect(text()).toContain('CTV Đồng');
     expect(skeleton(container)).toHaveLength(0);
-    expect(container.querySelector('[data-testid="shop-cover"]')).toBe(cover);
+    expect(container.querySelector('[data-testid="shop-avatar"]')).toBe(cover);
   });
 
   it('bậc về lỗi 500: khung chờ biến mất, không huy hiệu, không trạng thái lỗi chặn, trình dựng vẫn đủ', async () => {
@@ -1354,7 +1346,7 @@ describe('đầu xem trước như khách thấy (K6)', () => {
     state.gates.set('get /affiliate/tiers', new Promise<void>((r) => { release = r; }));
     const { container } = mount();
     await flush();
-    expect(container.querySelector('[data-testid="shop-cover"]')).not.toBeNull();
+    expect(container.querySelector('[data-testid="shop-avatar"]')).not.toBeNull();
     expect(skeleton(container)).toHaveLength(1);
     release();
     await flush();
@@ -1382,7 +1374,7 @@ describe('đầu xem trước như khách thấy (K6)', () => {
   it('điện thoại: bìa liền ngay dưới thanh tiêu đề như Mini (khung nội dung bỏ mt-4), chữ "Thêm ảnh bìa" thang caption', async () => {
     const { container } = mount();
     await flush();
-    const cover = container.querySelector('[data-testid="shop-cover"]')!;
+    const cover = container.querySelector('[data-testid="shop-avatar"]')!;
     const frame = cover.closest('main')!.querySelector(':scope > div:last-child')!;
     expect(frame.className).toContain('max-md:mt-0');
     expect(btn('Thêm ảnh bìa').className).toContain('max-md:text-[length:var(--type-caption-size)]');
@@ -1430,7 +1422,7 @@ describe('đầu xem trước như khách thấy (K6)', () => {
     it('bậc đang paused: dựng đủ đầu xem trước và "Sửa hồ sơ", không huy hiệu bậc, không treo khung chờ', async () => {
       const { container } = mountOffline();
       await flush();
-      expect(container.querySelector('[data-testid="shop-cover"]')).not.toBeNull();
+      expect(container.querySelector('[data-testid="shop-avatar"]')).not.toBeNull();
       expect(heading2(container)).toHaveLength(1);
       expect(hasBtn('Sửa hồ sơ')).toBe(true);
       expect(calls('get', '/affiliate/tiers')).toHaveLength(0);
@@ -1629,14 +1621,6 @@ describe('kiểu Mini App ở điện thoại: nút thêm sản phẩm, ô số 
     const add = btn('Thêm sản phẩm');
     expect(add.className).toContain('max-md:bg-[var(--color-action-secondary-bg)]');
     expect(add.className).toContain('max-md:border-0');
-  });
-
-  it('ô số liệu thống kê dùng nền nhạt của Mini App (bg-subtle), không phải nền be', async () => {
-    state.sf = storefront({ isPublished: true, status: 'LIVE' });
-    mount();
-    await flush();
-    const tile = Array.from(document.querySelectorAll('div')).find((d) => d.className.includes('bg-stone-100') && d.textContent?.endsWith('Đơn hàng'));
-    expect(tile?.className).toContain('max-md:bg-[var(--color-bg-subtle)]');
   });
 
   it('bước 1: thanh nút đáy ghim vào đáy màn hình ở điện thoại và chừa chỗ cuối trang', async () => {
@@ -2410,11 +2394,11 @@ describe('màn dựng theo khối (P10)', () => {
       expect(calls('post', '/storefront/me/quests/Q1/claim')).toHaveLength(1);
     });
 
-    it('LIVE: ba ô thống kê nằm trước khối đầu tiên; nháp thì không gọi API thống kê', async () => {
+    it('LIVE: dòng thống kê nằm trước khối đầu tiên; nháp thì không gọi API thống kê', async () => {
       state.sf = storefront({ isPublished: true, status: 'LIVE' });
       const view = mount();
       await flush();
-      const orders = $$('*').find((e) => e.children.length === 0 && e.textContent === 'Đơn hàng')!;
+      const orders = $('[data-testid="builder-stat-line"]')!;
       const firstCard = $('[data-testid="section-card"]')!;
       expect(orders.compareDocumentPosition(firstCard) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
       view.unmount();
@@ -2423,7 +2407,7 @@ describe('màn dựng theo khối (P10)', () => {
       mount();
       await flush();
       expect(calls('get', '/storefront/me/stats')).toHaveLength(0);
-      expect(text()).not.toContain('Đơn hàng');
+      expect($('[data-testid="builder-stat-line"]')).toBeNull();
     });
   });
 });

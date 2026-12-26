@@ -420,12 +420,13 @@ describe('Dashboard CTV — lối tắt Lên đơn hộ ở đầu trang (C-064)
     mocks.getAffiliateMe.mockResolvedValue({ isAffiliate: true, referralCode: 'TUBU88', walletBalance: 0 });
   });
 
-  it('nút Lên đơn hộ khách nằm trước nút Chuyển vào Ví và trước các tab, đủ cao 44px', async () => {
+  it('nút Chuyển vào Ví nằm trong thẻ đầu, trên lối tắt Lên đơn hộ; cả hai trước các tab, đủ cao 44px', async () => {
     renderPage();
     const entry = await screen.findByRole('button', { name: /Lên đơn hộ khách/ });
     const withdraw = screen.getByRole('button', { name: 'Chuyển vào Ví Tubu' });
     const tabs = screen.getByRole('tablist');
-    expect(entry.compareDocumentPosition(withdraw) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await waitFor(() => expect(withdraw.closest('.tubu-hero-grad')).not.toBeNull());
+    expect(withdraw.compareDocumentPosition(entry) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(entry.compareDocumentPosition(tabs) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(parseInt(entry.style.minHeight, 10)).toBeGreaterThanOrEqual(44);
   });
@@ -983,7 +984,10 @@ describe('Trang CTV — bố cục mới: lối tắt dưới thẻ hoa hồng (
     renderPage();
     const group = await screen.findByRole('group', { name: 'Lối tắt của CTV' });
     const names = Array.from(group.querySelectorAll('button')).map((b) => b.getAttribute('aria-label'));
-    expect(names).toEqual(['Chia sẻ link và mã giới thiệu', 'Gian hàng của tôi', 'Lên đơn hộ khách', 'Chuyển vào Ví Tubu']);
+    expect(names).toEqual(['Chia sẻ link và mã giới thiệu', 'Gian hàng của tôi', 'Lên đơn hộ khách']);
+    expect(screen.queryByTestId('partner-earn-pills')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Kênh đại lý sỉ' }));
+    expect(mocks.navigate).toHaveBeenCalledWith('/dealer');
     expect(before(await screen.findByText('Có thể chuyển vào Ví'), group)).toBe(true);
     expect(before(await screen.findByRole('tablist'), await screen.findByRole('button', { name: /Bảng 5 bậc CTV/ }))).toBe(true);
     expect(before(group, screen.getByRole('tablist'))).toBe(true);
@@ -997,8 +1001,8 @@ describe('Trang CTV — bố cục mới: lối tắt dưới thẻ hoa hồng (
     mocks.getAffiliateMe.mockResolvedValue({ isAffiliate: true, canOrderForCustomer: false, referralCode: 'TUBU88', walletBalance: 0 });
     renderPage();
     const group = await screen.findByRole('group', { name: 'Lối tắt của CTV' });
-    expect(group.querySelectorAll('button')).toHaveLength(3);
-    expect(group.style.gridTemplateColumns).toBe('repeat(3, minmax(0, 1fr))');
+    expect(group.querySelectorAll('button')).toHaveLength(2);
+    expect(group.style.gridTemplateColumns).toBe('repeat(2, minmax(0, 1fr))');
   });
 
   it('đại lý chưa có gian hàng CTV (canOpenStorefront=false): không có lối tắt Gian hàng vì builder trả 400, vẫn có Chia sẻ và Chuyển vào Ví', async () => {
@@ -1009,9 +1013,8 @@ describe('Trang CTV — bố cục mới: lối tắt dưới thẻ hoa hồng (
     const group = await screen.findByRole('group', { name: 'Lối tắt của CTV' });
     expect(Array.from(group.querySelectorAll('button')).map((b) => b.getAttribute('aria-label'))).toEqual([
       'Chia sẻ link và mã giới thiệu',
-      'Chuyển vào Ví Tubu',
     ]);
-    expect(group.style.gridTemplateColumns).toBe('repeat(2, minmax(0, 1fr))');
+    expect(group.style.gridTemplateColumns).toBe('repeat(1, minmax(0, 1fr))');
   });
 
   it('đại lý có gian hàng CTV (canOpenStorefront=true) và API cũ thiếu cờ: vẫn có lối tắt Gian hàng', async () => {
@@ -1205,7 +1208,7 @@ describe('Trang CTV — bố cục mới: lối tắt dưới thẻ hoa hồng (
     expect(mocks.navigate).toHaveBeenCalledWith('/wallet');
   });
 
-  it('dòng "Số dư Ví" ngay dưới lối tắt, chạm là sang Ví', async () => {
+  it('dòng "Số dư Ví" trong thẻ đầu, chạm là sang Ví', async () => {
     renderPage();
     const row = await screen.findByRole('button', { name: /Số dư Ví/ });
     await waitFor(() => expect(row).toHaveTextContent('75.000đ'));

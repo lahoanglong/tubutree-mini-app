@@ -58,40 +58,61 @@
   font-weight: 500;
 }
 
-.tubu-partner-pills-wrap {
-  padding: var(--space-stack-sm) var(--space-inset-page) 0;
-}
-
-.tubu-partner-pills {
+/* Dòng Ví cuối thẻ hoa hồng CTV; đứng riêng (nền trắng) khi thẻ chưa có số. */
+.tubu-ctv-wallet {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 4px;
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-control);
-  background: var(--color-bg-subtle);
+  justify-content: space-between;
+  gap: var(--space-stack-sm);
+  padding: var(--space-stack-sm) var(--space-inset-page);
+  border-radius: var(--radius-card);
+  background: var(--color-bg-surface);
+  box-shadow: var(--elevation-1);
 }
 
-.tubu-partner-pill {
-  flex: 1 1 0;
+.tubu-ctv-wallet--hero {
+  margin-top: var(--space-inset-card);
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.tubu-ctv-wallet-link,
+.tubu-ctv-wallet-transfer {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
+  gap: var(--space-stack-xs);
   min-height: 44px;
-  padding: 0 12px;
-  border-radius: var(--radius-control);
-  color: var(--color-text-secondary);
-  font-size: var(--type-body-sm-size);
-  line-height: var(--type-body-sm-lh);
-  font-weight: 600;
-  white-space: nowrap;
-  text-decoration: none;
+  border: none;
+  font: inherit;
+  cursor: pointer;
 }
 
-.tubu-partner-pill[aria-current='page'] {
-  background: var(--color-bg-surface);
+.tubu-ctv-wallet-link {
+  padding: 0;
+  background: transparent;
+  text-align: left;
+}
+
+.tubu-ctv-wallet-transfer {
+  flex-shrink: 0;
+  padding: 0 var(--space-inset-card);
+  border-radius: var(--radius-control);
+  background: var(--color-bg-subtle);
   color: var(--color-text-brand);
-  box-shadow: var(--elevation-1);
+}
+
+.tubu-ctv-wallet-transfer > * {
+  font-weight: 600;
+}
+
+.tubu-ctv-wallet--hero .tubu-ctv-wallet-transfer {
+  background: var(--color-bg-surface);
+}
+
+.tubu-ctv-wallet-transfer:disabled {
+  opacity: 0.6;
 }
 
 .tubu-subs-page {

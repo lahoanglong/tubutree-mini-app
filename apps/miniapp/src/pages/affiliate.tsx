@@ -47,7 +47,8 @@ import { Card } from '../components/ui/card';
 import { Checkbox } from '../components/ui/form';
 import { Icon } from '../components/ui/icon';
 import { PageHeader } from '../components/ui/page-header';
-import { PartnerEarnPills } from '../components/ui/partner-earn-pills';
+import { PartnerSwitchLine } from '../components/ui/partner-switch-line';
+import '../css/ecosystem-hub.css';
 import { ProgressBar } from '../components/ui/progress-bar';
 import { Skeleton } from '../components/ui/skeleton';
 import { EmptyState, ErrorState } from '../components/ui/empty-state';
@@ -57,7 +58,7 @@ import { CtvShortcuts } from '../components/affiliate/ctv-shortcuts';
 import { MilestoneRewards } from '../components/affiliate/milestone-rewards';
 import { CtvLeaderboardPanel } from '../components/affiliate/ctv-leaderboard';
 import { progressPct, tierRewardLabel } from '../components/affiliate/milestone-copy';
-import { Handshake, BadgePercent, Link2, Landmark, TrendingUp, Receipt, Store, GraduationCap, Wallet, ChevronDown, ChevronRight, ChevronUp, QrCode as QrCodeIcon } from 'lucide-react';
+import { Handshake, BadgePercent, Link2, Landmark, TrendingUp, Receipt, Store, GraduationCap, ChevronDown, ChevronRight, ChevronUp, QrCode as QrCodeIcon } from 'lucide-react';
 import { viAcademy, viCtvOrder, viCtvTerms } from '../i18n/vi-affiliate';
 import { usePublicConfig } from '../hooks/use-public-config';
 import { copyText } from '../utils/clipboard';
@@ -129,7 +130,6 @@ export default function AffiliatePage() {
     return (
       <Page className="tubu-nums" style={{ background: 'var(--color-bg-canvas)' }}>
         <PageHeader title={PAGE_TITLE} />
-        <PartnerEarnPills active="affiliate" />
         {phase === 'guest' && (
           <div style={{ padding: 'var(--space-inset-page) var(--space-inset-page) 0' }}>
             <Card variant="outline">
@@ -146,6 +146,7 @@ export default function AffiliatePage() {
           </div>
         )}
         {phase === 'authenticated' ? skeleton : <AuthPhaseView phase={phase} loading={skeleton} />}
+        <PartnerSwitchLine to="dealer" />
       </Page>
     );
   }
@@ -154,8 +155,8 @@ export default function AffiliatePage() {
     return (
       <Page className="tubu-nums" style={{ background: 'var(--color-bg-canvas)' }}>
         <PageHeader title={PAGE_TITLE} />
-        <PartnerEarnPills active="affiliate" />
         <ErrorState message={getLoadErrorMessage(meQ.error)} onRetry={() => meQ.refetch()} />
+        <PartnerSwitchLine to="dealer" />
       </Page>
     );
   }
@@ -170,7 +171,6 @@ function CannotRegister() {
   return (
     <Page className="tubu-nums" style={{ background: 'var(--color-bg-canvas)' }}>
       <PageHeader title={PAGE_TITLE} />
-      <PartnerEarnPills active="affiliate" />
       <EmptyState
         art="leaf"
         heading="Tài khoản này không đăng ký CTV được"
@@ -178,6 +178,7 @@ function CannotRegister() {
         ctaLabel="Về Hồ sơ"
         onCta={() => goSmart('/profile')}
       />
+      <PartnerSwitchLine to="dealer" />
     </Page>
   );
 }
@@ -228,7 +229,6 @@ function RegisterGate() {
   return (
     <Page className="tubu-nums" style={{ background: 'var(--color-bg-canvas)' }}>
       <PageHeader title={PAGE_TITLE} />
-      <PartnerEarnPills active="affiliate" />
       <div style={{ padding: 16 }}>
         <div
           className="tubu-hero-grad"
@@ -319,6 +319,7 @@ function RegisterGate() {
           </Text>
         )}
       </div>
+      <PartnerSwitchLine to="dealer" />
     </Page>
   );
 }
@@ -407,33 +408,65 @@ function Dashboard() {
     `Đồ thiên nhiên, lành cho da & nhẹ với đất. Săn deal Tubu Tree với mã ${referral} 💚`,
   ];
 
+  const heroReady = !dashQ.isError && !dashQ.isLoading && !hero.waiting;
+  // Cuối thẻ hoa hồng; thẻ chưa có số (đang tải, lỗi) thì đứng riêng để vẫn sang Ví và bấm chuyển được.
+  const walletRow = (onHero: boolean) => (
+    <div className={onHero ? 'tubu-ctv-wallet tubu-ctv-wallet--hero' : 'tubu-ctv-wallet'}>
+      <button type="button" className="tubu-ctv-wallet-link tubu-press" onClick={() => navigate('/wallet')}>
+        <Text variant="body-sm" as="span" {...(onHero ? { tone: 'inverse' as const } : {})}>
+          {heroShowsWalletBalance(hero) ? (
+            <b>Xem Ví Tubu</b>
+          ) : (
+            <>
+              Số dư Ví: <b>{walletQ.data ? formatVnd(walletQ.data.walletBalance) : '—'}</b>
+            </>
+          )}
+        </Text>
+        <Icon icon={ChevronRight} size="sm" tone={onHero ? 'inverse' : 'muted'} />
+      </button>
+      {/* Bấm được cả khi chưa có số dư: nút mờ không nói lý do làm CTV tưởng bị chặn, sheet giải thích khi nào tiền vào Ví. Chỉ mờ ngay sau khi vừa chuyển. */}
+      <button
+        type="button"
+        className="tubu-ctv-wallet-transfer tubu-press"
+        aria-label="Chuyển vào Ví Tubu"
+        disabled={transferRefreshing}
+        onClick={() => setTransferring(true)}
+      >
+        <Text variant="body-sm" tone="brand" as="b">
+          Chuyển vào Ví
+        </Text>
+      </button>
+    </div>
+  );
+
   return (
     <Page className="tubu-nums" style={{ background: 'var(--color-bg-canvas)' }}>
       {/* Giữ tiêu đề khi cuộn: trang CTV dài, mất chữ "Cộng tác viên" là mất chỗ đang đứng. */}
       <div style={{ position: 'sticky', top: 0, zIndex: 5 }}>
         <PageHeader title={PAGE_TITLE} />
       </div>
-      <PartnerEarnPills active="affiliate" />
 
       {/* Số to là tiền dùng được ngay; hoa hồng đang chờ và số tạm tính tháng là dòng phụ. */}
       <div style={{ padding: 16 }}>
+        {/* Một khung cho mọi trạng thái: dòng Ví giữ nguyên nút (và focus) khi số liệu về. */}
+        <div
+          className={heroReady ? 'tubu-hero-grad' : undefined}
+          style={
+            heroReady
+              ? { padding: 20, borderRadius: 'var(--radius-card)', boxShadow: 'var(--elevation-2)' }
+              : { display: 'flex', flexDirection: 'column', gap: 12 }
+          }
+        >
         {dashQ.isError ? (
           // KHÔNG fallback 0đ khi lỗi tải — hiển thị nhầm "0đ" gây hiểu lầm CTV chưa có hoa hồng.
           <ErrorState message={getLoadErrorMessage(dashQ.error)} onRetry={() => dashQ.refetch()} />
         ) : dashQ.isLoading || hero.waiting ? (
           // Chưa có số liệu (dashboard hoặc Ví): đừng hiện "0đ" rồi đổi nhãn và số khi dữ liệu về.
           <div role="status" aria-label="Đang tải hoa hồng">
-            <Skeleton height={148} radius="var(--radius-card)" />
+            <Skeleton height={204} radius="var(--radius-card)" />
           </div>
         ) : (
-          <div
-            className="tubu-hero-grad"
-            style={{
-              padding: 20,
-              borderRadius: 'var(--radius-card)',
-              boxShadow: 'var(--elevation-2)',
-            }}
-          >
+          <>
             {/* Huy hiệu hạng đứng trước nhãn trong cây DOM (số to vẫn liền sau nhãn) nhưng hiện bên phải nhờ row-reverse. */}
             <div style={{ display: 'flex', flexDirection: 'row-reverse', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 'var(--space-stack-xs) var(--space-stack-sm)' }}>
               {d?.tier?.name && (
@@ -473,8 +506,10 @@ function Dashboard() {
               <MiniStat label="Lượt bấm" value={String(d?.totalClicks ?? 0)} />
               <MiniStat label="Chuyển đổi" value={String(d?.totalConversions ?? 0)} />
             </div>
-          </div>
+          </>
         )}
+        {walletRow(heroReady)}
+        </div>
       </div>
 
       {/* Đại lý không có lối tắt Lên đơn hộ (API từ chối) và chỉ có Gian hàng khi còn gian hàng CTV (trình dựng trả 400 nếu không). */}
@@ -499,46 +534,8 @@ function Dashboard() {
                   },
                 ]
               : []),
-            {
-              key: 'transfer',
-              label: 'Chuyển vào Ví',
-              ariaLabel: 'Chuyển vào Ví Tubu',
-              icon: Wallet,
-              // Bấm được cả khi chưa có số dư: ô mờ không nói lý do làm CTV tưởng bị chặn, sheet giải thích khi nào tiền vào Ví. Chỉ mờ ngay sau khi vừa chuyển.
-              disabled: transferRefreshing,
-              onPress: () => setTransferring(true),
-            },
           ]}
         />
-      </div>
-
-      {/* Lối sang Ví ngay trong trang CTV: trước đây chỉ vào được Ví từ Cá nhân. */}
-      <div style={BLOCK_GAP}>
-        <button
-          type="button"
-          className="tubu-press"
-          onClick={() => navigate('/wallet')}
-          style={{
-            ...ROW_BUTTON,
-            minHeight: 48,
-            padding: '10px 16px',
-            borderRadius: 'var(--radius-card)',
-            background: 'var(--color-bg-surface)',
-            boxShadow: 'var(--elevation-1)',
-          }}
-        >
-          <Icon icon={Wallet} size="md" tone="brand" />
-          <Text variant="body-sm" as="span" style={{ flex: 1 }}>
-            {heroShowsWalletBalance(hero) ? (
-              <b>Xem Ví Tubu</b>
-            ) : (
-              <>
-                Số dư Ví: <b>{walletQ.data ? formatVnd(walletQ.data.walletBalance) : '—'}</b>
-              </>
-            )}
-          </Text>
-          <Icon icon={ChevronRight} size="sm" tone="muted" />
-        </button>
       </div>
       {(d?.withdrawingCommission ?? 0) > 0 && (
         <Text variant="caption" tone="secondary" as="p" style={{ ...BLOCK_GAP, marginTop: -4 }}>
@@ -1081,6 +1078,7 @@ function Dashboard() {
         {/* SheetLayer: tấm Tỉnh/Phường của form lên đơn là sheet lồng, phải dựng ngoài sheet này (ui/bottom-sheet.tsx). */}
         <SheetLayer>{ctvOrdering && <CtvOrderSheet onClose={() => setCtvOrdering(false)} />}</SheetLayer>
       </Sheet>
+      <PartnerSwitchLine to="dealer" />
     </Page>
   );
 }

@@ -31,6 +31,8 @@ export interface ShopHeaderProps {
    * Đi với `StoreLayout plainHead`; bỏ qua `inStoreGrid`.
    */
   compact?: boolean;
+  /** Kiểu thường: thiếu ảnh bìa thì bỏ luôn dải bìa thay vì vẽ bìa phẳng (đầu xem trước của trình dựng). */
+  hideEmptyCover?: boolean;
   /** Chỉ dùng ở kiểu `compact`: số liệu nối vào hàng huy hiệu (`shopStatLine`). */
   stats?: readonly ShopStat[];
   /**
@@ -211,22 +213,25 @@ export function ShopHeader(props: ShopHeaderProps) {
   return props.compact ? <CompactHeader {...props} /> : <CoverHeader {...props} />;
 }
 
-function CoverHeader({ title, titleAs = 'h1', coverUrl, avatarUrl, verified, badges, action, note, inStoreGrid = false, imageSource = 'storefront' }: ShopHeaderProps) {
+function CoverHeader({ title, titleAs = 'h1', coverUrl, avatarUrl, verified, badges, action, note, inStoreGrid = false, imageSource = 'storefront', hideEmptyCover = false }: ShopHeaderProps) {
+  const bare = hideEmptyCover && !coverUrl;
   // Bìa: điện thoại tràn 100vw (cao 120px); từ md là ô trái 5/12 của khung 1200px (store-layout) ~500px.
   const cover = useSizedImage(coverUrl, 960, SHOP_COVER_SIZES, false, imageSource === 'storefront');
   const lg = (key: keyof typeof LG) => (inStoreGrid ? ` ${LG[key]}` : '');
   return (
     <div className={inStoreGrid ? LG.root : undefined} style={{ background: 'var(--color-bg-canvas)' }}>
-      <div
-        data-testid="shop-cover"
-        aria-hidden="true"
-        className={`h-[120px]${lg('cover')}`}
-        style={{ position: 'relative', overflow: 'hidden', background: 'var(--color-bg-cover)' }}
-      >
-        <CoverImage cover={cover} />
-      </div>
+      {!bare && (
+        <div
+          data-testid="shop-cover"
+          aria-hidden="true"
+          className={`h-[120px]${lg('cover')}`}
+          style={{ position: 'relative', overflow: 'hidden', background: 'var(--color-bg-cover)' }}
+        >
+          <CoverImage cover={cover} />
+        </div>
+      )}
       <div className={`px-4${lg('info')}`}>
-        <div className={`-mt-7 flex items-end justify-between gap-3${lg('avatarRow')}`}>
+        <div className={`${bare ? 'pt-3' : '-mt-7'} flex items-end justify-between gap-3${lg('avatarRow')}`}>
           <Avatar url={avatarUrl} verified={verified} imageSource={imageSource} className={lg('avatar')} />
           {action && <div className={`relative flex-none pb-0.5${lg('action')}`}>{action}</div>}
         </div>
