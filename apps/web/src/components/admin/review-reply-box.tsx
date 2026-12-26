@@ -1,6 +1,7 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
+import type { RowMenuItem } from '@/app/merchant/row-menu';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ApiError } from '@/lib/client-api';
 import { deleteShopReply, putShopReply, type AdminReview } from '@/lib/admin-client';
@@ -12,10 +13,11 @@ import { actionErrorText } from '@/lib/admin-error-text';
 const OFF_TEXT = 'Trả lời đánh giá đang tắt. Bật ở Cấu hình > Cờ tính năng ("Trả lời của shop dưới đánh giá").';
 
 /**
- * Trả lời của shop dưới một đánh giá (W208, tab Đánh giá của quản trị). Chỉ đánh giá trong app đang hiện; đánh giá sàn không có nút, đánh giá ẩn thì nút vô hiệu kèm lý do.
+ * Trả lời của shop dưới một đánh giá (W208, tab Đánh giá của quản trị). Chỉ đánh giá trong app đang hiện; đánh giá sàn và đánh giá đang ẩn không có nút Trả lời.
  * Câu trả lời hiện công khai dưới tên "Tubu Tree"; khách nhận MỘT tin trong app ở lần trả lời đầu (sửa/xoá không báo thêm).
+ * `actions` vẽ các nút khác của dòng cùng hàng với nút Trả lời, nhận "Gỡ trả lời" để đặt vào menu "⋯".
  */
-export function ReviewReplyBox({ review: r, onNotice }: { review: AdminReview; onNotice: (text: string | null) => void }) {
+export function ReviewReplyBox({ review: r, onNotice, actions }: { review: AdminReview; onNotice: (text: string | null) => void; actions?: (menuItems: RowMenuItem[]) => ReactNode }) {
   const qc = useQueryClient();
   const { confirm, dialog } = useConfirm();
   const [open, setOpen] = useState(false);
@@ -46,41 +48,37 @@ export function ReviewReplyBox({ review: r, onNotice }: { review: AdminReview; o
     onError: failed,
   });
   const busy = save.isPending || remove.isPending;
-  // Đánh giá sàn không trả lời được: không vẽ gì (đặt SAU các hook để thứ tự hook không đổi theo dữ liệu).
-  if (r.source && r.source !== 'APP') return null;
+  // Đánh giá sàn không trả lời được: chỉ còn các nút khác của dòng (đặt SAU các hook để thứ tự hook không đổi theo dữ liệu).
+  if (r.source && r.source !== 'APP') return actions ? <div className="mt-2 flex flex-wrap items-center gap-2">{actions([])}</div> : null;
   const askRemove = async () => {
     const ok = await confirm({ title: 'Gỡ trả lời', message: 'Gỡ câu trả lời của shop dưới đánh giá này? Khách không nhận thông báo gỡ.', confirmLabel: 'Gỡ trả lời', cancelLabel: 'Giữ lại', tone: 'danger' });
     if (ok && !busy) remove.mutate();
   };
 
   return (
-    <div data-testid="review-reply" className="mt-3">
+    <div data-testid="review-reply" className="mt-2">
       {has && !open && (
-        <div className="rounded-control border-l-2 border-forest-700 bg-stone-50 px-3 py-2">
-          <p className="text-xs font-semibold text-stone-800">Phản hồi từ Tubu Tree{r.shopReplyAt ? ` · ${formatDateTime(r.shopReplyAt)}` : ''}</p>
-          <p className="mt-1 whitespace-pre-wrap break-words text-sm text-stone-700">{r.shopReplyText}</p>
-        </div>
+        <p className="mb-2 whitespace-pre-wrap break-words border-l-2 border-forest-700 pl-2 text-sm text-stone-700">
+          <span className="text-xs font-semibold text-stone-800">Tubu Tree{r.shopReplyAt ? ` · ${formatDateTime(r.shopReplyAt)}` : ''}: </span>
+          {r.shopReplyText}
+        </p>
       )}
-      {!open && (
-        <div className="mt-2 flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            disabled={!r.isVisible}
-            onClick={() => {
-              setText(r.shopReplyText ?? '');
-              setError(null);
-              setOpen(true);
-            }}
-            className={BTN_SECONDARY}
-          >
-            {has ? 'Sửa trả lời' : 'Trả lời'}
-          </button>
-          {has && (
-            <button type="button" disabled={busy} onClick={() => void askRemove()} className={BTN_SECONDARY}>
-              Gỡ trả lời
+      {(!open || actions) && (
+        <div className="flex flex-wrap items-center gap-2">
+          {!open && r.isVisible && !r.awaitingApproval && (
+            <button
+              type="button"
+              onClick={() => {
+                setText(r.shopReplyText ?? '');
+                setError(null);
+                setOpen(true);
+              }}
+              className={BTN_SECONDARY}
+            >
+              {has ? 'Sửa trả lời' : 'Trả lời'}
             </button>
           )}
-          {!r.isVisible && <span className="text-xs text-stone-600">Hiện lại đánh giá trước khi trả lời.</span>}
+          {actions?.(has && !open ? [{ label: 'Gỡ trả lời', onSelect: () => void askRemove(), disabled: busy, tone: 'danger' }] : [])}
         </div>
       )}
       {open && (
@@ -109,7 +107,7 @@ export function ReviewReplyBox({ review: r, onNotice }: { review: AdminReview; o
               </button>
             </div>
           </div>
-          <p className="text-xs text-stone-600">Khách sẽ nhận một thông báo trong app (chỉ lần đầu). Không dùng đường dẫn.</p>
+          <p className="text-xs text-stone-600">Lần đầu khách nhận thông báo. Không dán link.</p>
           {error && <Notice tone="danger" role="alert">{error}</Notice>}
         </div>
       )}

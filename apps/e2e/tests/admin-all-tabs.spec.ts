@@ -31,8 +31,16 @@ function navLabelsFromSource(): string[] {
   const end = src.indexOf('const TABS = NAV_GROUPS', start);
   expect(start).toBeGreaterThan(-1);
   expect(end).toBeGreaterThan(start);
-  return [...src.slice(start, end).matchAll(/\{ k: '[A-Za-z0-9]+', label: '([^']+)'(?:, (?:keywords|total): [^}]+)? \}/g)].map((m) => m[1]!);
+  const labels = [...src.slice(start, end).matchAll(/\{ k: '[A-Za-z0-9]+', label: '([^']+)'(?:, (?:keywords|total): [^}]+)? \}/g)].map((m) => m[1]!);
+  // Quản trị viên mở được cả hai màn nên thấy một mục chung có hai tab (`RETURNS_AND_REFUNDS`).
+  expect(labels).toEqual(expect.arrayContaining(['Đổi / Trả', 'Hoàn tiền khách']));
+  return labels.filter((l) => l !== 'Hoàn tiền khách').map((l) => (l === 'Đổi / Trả' ? 'Đổi trả và hoàn tiền' : l));
 }
+
+const REFUNDS_TAB = 'Hoàn tiền khách';
+const refundsTab = (page: Page) => page.getByRole('tablist', { name: 'Đổi trả và hoàn tiền' }).getByRole('tab', { name: /^Hoàn tiền khách/ });
+/** Hoàn tiền khách mở bằng tab trong mục chung: đi ngay sau mục đó để vẫn được kiểm như một màn riêng. */
+const withRefundsTab = (labels: string[]) => labels.flatMap((l) => (l === 'Đổi trả và hoàn tiền' ? [l, REFUNDS_TAB] : [l]));
 
 /** Phản hồi 4xx/5xx của /api/admin/* được chấp nhận khi mở tab. Mỗi dòng phải có lý do; để trống = mọi lỗi đều làm test đỏ. */
 const EXPECTED_ADMIN_ERRORS: { urlPart: string; status: number; reason: string }[] = [];
@@ -121,12 +129,12 @@ test.describe('Admin: mở mọi mục menu với API thật', () => {
     expect(labels.map(navText).sort()).toEqual([...expectedLabels].sort());
 
     const failures: string[] = [];
-    for (const raw of labels) {
-      const label = navText(raw);
+    for (const label of withRefundsTab(labels.map(navText))) {
       pageErrors.length = 0;
       consoleErrors.length = 0;
       apiErrors.length = 0;
-      await nav.locator('button:not([aria-expanded])', { hasText: label }).first().click();
+      if (label === REFUNDS_TAB) await refundsTab(page).click();
+      else await nav.locator('button:not([aria-expanded])', { hasText: label }).first().click();
       await page.waitForLoadState('networkidle').catch(() => {});
       await page.waitForTimeout(250);
       const boundary = await page.locator('[data-tab-error]').count();
@@ -150,12 +158,15 @@ test.describe('Admin: mở mọi mục menu với API thật', () => {
     expect(mainTop).toBeLessThan(220);
     const labels = expectedNavLabels();
     const wide: string[] = [];
-    for (const label of labels) {
-      await page.getByRole('button', { name: /Đổi mục/ }).click();
-      const drawer = page.getByRole('dialog', { name: 'Mục quản trị' });
-      await drawer.getByRole('searchbox', { name: 'Tìm mục quản trị' }).fill(label);
-      // Nút đầu nhóm (aria-expanded) có thể trùng tên mục ("Đổi rác" và "Đổi rác và game"), nên chỉ lấy nút mục.
-      await drawer.locator('button:not([aria-expanded])').filter({ hasText: new RegExp(`^\\s*${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`) }).first().click();
+    for (const label of withRefundsTab(labels)) {
+      if (label === REFUNDS_TAB) await refundsTab(page).click();
+      else {
+        await page.getByRole('button', { name: /Đổi mục/ }).click();
+        const drawer = page.getByRole('dialog', { name: 'Mục quản trị' });
+        await drawer.getByRole('searchbox', { name: 'Tìm mục quản trị' }).fill(label);
+        // Nút đầu nhóm (aria-expanded) có thể trùng tên mục ("Đổi rác" và "Đổi rác và game"), nên chỉ lấy nút mục.
+        await drawer.locator('button:not([aria-expanded])').filter({ hasText: new RegExp(`^\\s*${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`) }).first().click();
+      }
       await page.waitForLoadState('networkidle').catch(() => {});
       await page.waitForTimeout(200);
       const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { ReviewsTab } from './reviews-tab';
-import { answerConfirm, byText, click, flush, render, type Rendered } from '@/test-utils/dom';
+import { answerConfirm, byText, click, flush, pickRowMenu, render, type Rendered } from '@/test-utils/dom';
 
 // W30: duyệt xong đánh giá cuối của một trang làm danh sách co lại; trang đang xem rỗng nhưng vẫn còn đánh giá ở các trang trước.
 // Tab phải về trang cuối còn dữ liệu, không báo "không có đánh giá nào khớp" trong khi bộ đếm ghi còn hàng chục đánh giá.
@@ -76,7 +76,7 @@ describe('ReviewsTab: trang rỗng sau khi duyệt làm danh sách co lại', ()
     expect(container.textContent).toContain('Trang 2/2');
     expect(container.textContent).toContain('Nhận xét số 21');
 
-    click(byText(container, 'button', 'Ẩn đánh giá'));
+    pickRowMenu(container, 'Ẩn đánh giá');
     await flush();
     answerConfirm(true);
     await flush();
@@ -95,7 +95,7 @@ describe('ReviewsTab: trang rỗng sau khi duyệt làm danh sách co lại', ()
     await goToPage2(container);
     expect(container.textContent).toContain('Trang 3/3');
 
-    click(byText(container, 'button', 'Ẩn đánh giá'));
+    pickRowMenu(container, 'Ẩn đánh giá');
     await flush();
     answerConfirm(true);
     await flush();
@@ -109,7 +109,7 @@ describe('ReviewsTab: trang rỗng sau khi duyệt làm danh sách co lại', ()
     const calls = server(1, 0);
     const { container } = mount(<ReviewsTab />);
     await flush();
-    click(byText(container, 'button', 'Ẩn đánh giá'));
+    pickRowMenu(container, 'Ẩn đánh giá');
     await flush();
     answerConfirm(true);
     await flush();
@@ -124,7 +124,7 @@ describe('ReviewsTab: trang rỗng sau khi duyệt làm danh sách co lại', ()
     const { container } = mount(<ReviewsTab />);
     await flush();
     await goToPage2(container);
-    click(byText(container, 'button', 'Ẩn đánh giá'));
+    pickRowMenu(container, 'Ẩn đánh giá');
     await flush();
     answerConfirm(true);
     await flush();

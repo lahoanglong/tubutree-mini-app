@@ -599,7 +599,9 @@ describe('admin/page — khung, đăng nhập, thanh tab', () => {
       'Cài đặt',
     ]);
     const items = [...nav.querySelectorAll('button:not([aria-expanded])')];
-    expect(items).toHaveLength(49);
+    expect(items).toHaveLength(48);
+    expect(items.map(navLabel)).toContain('Đổi trả và hoàn tiền');
+    for (const merged of ['Đổi / Trả', 'Hoàn tiền khách']) expect(items.map(navLabel)).not.toContain(merged);
     expect(new Set(items.map(navLabel)).size, 'mỗi mục một chỗ').toBe(items.length);
     for (const b of items) expect(b.className).toContain('min-h-[44px]');
     const group = (label: string) =>
@@ -789,9 +791,17 @@ describe('admin/page — khung, đăng nhập, thanh tab', () => {
     expect(window.location.search).toBe('?tab=waste');
   });
 
-  it('tab Hoàn tiền khách (Q-01) có trong thanh tab, bấm vào mở màn hoàn tiền và ghi tab lên URL', async () => {
+  const refundSubTab = (c: HTMLElement) =>
+    [...c.querySelectorAll('[role="tablist"][aria-label="Đổi trả và hoàn tiền"] [role="tab"]')].find((b) => b.textContent?.startsWith('Hoàn tiền khách'))!;
+  const mergedNavItem = (c: HTMLElement) =>
+    [...c.querySelectorAll('nav[aria-label="Mục quản trị"] button:not([aria-expanded])')].find((b) => navLabel(b) === 'Đổi trả và hoàn tiền')!;
+
+  it('Hoàn tiền khách (Q-01) là tab con của mục "Đổi trả và hoàn tiền": bấm vào mở màn hoàn tiền và ghi tab lên URL', async () => {
     const { container } = await mount();
-    const tab = [...container.querySelectorAll('button')].find((b) => b.textContent?.startsWith('Hoàn tiền khách'))!;
+    click(mergedNavItem(container));
+    await flush();
+    expect(window.location.search).toBe('?tab=returns');
+    const tab = refundSubTab(container);
     expect(tab).toBeDefined();
     click(tab);
     await flush();
@@ -806,7 +816,26 @@ describe('admin/page — khung, đăng nhập, thanh tab', () => {
     expect(container.textContent).toContain('Không còn khoản hoàn nào cần xử lý');
   });
 
-  it('huy hiệu số khoản hoàn cần xử lý (Đang mở, cùng tập với thẻ trang chủ) cạnh nhãn tab, tông cảnh báo; 0 khoản thì không hiện', async () => {
+  it('quản trị viên: mục gộp cộng việc đổi trả (3) và khoản hoàn (5), tab con ghi số riêng; 0 khoản hoàn thì tab con không ghi số', async () => {
+    mocks.refundsPending = 5;
+    const busy = await mount();
+    const merged = mergedNavItem(busy.container).querySelector('span[data-inbox-badge="returns"]')!;
+    expect(merged.textContent).toBe(', 8 việc đang chờ');
+    expect(merged.className).toContain('bg-warning-bg');
+    click(mergedNavItem(busy.container));
+    await flush();
+    expect(refundSubTab(busy.container).textContent).toBe('Hoàn tiền khách5');
+    busy.unmount();
+    mounted = mounted.filter((m) => m !== busy);
+    window.history.replaceState(null, '', '/admin?tab=returns');
+    mocks.refundsPending = 0;
+    const idle = await mount();
+    expect(refundSubTab(idle.container).textContent).toBe('Hoàn tiền khách');
+  });
+
+  it('người chỉ có mục Hoàn tiền khách: huy hiệu số khoản hoàn cần xử lý (Đang mở, cùng tập với thẻ trang chủ) cạnh nhãn tab, tông cảnh báo; 0 khoản thì không hiện', async () => {
+    mocks.auth = { user: { role: 'STAFF' }, status: 'authenticated', initialized: true };
+    mocks.access = { role: 'STAFF', staffPermissions: ['KE_TOAN'] };
     mocks.refundsPending = 3;
     const withBadge = await mount();
     const tab = [...withBadge.container.querySelectorAll('button')].find((b) => b.textContent?.startsWith('Hoàn tiền khách'))!;
@@ -831,7 +860,8 @@ describe('admin/page — khung, đăng nhập, thanh tab', () => {
     const { container } = await mount();
     const head = container.querySelector('nav[aria-label="Mục quản trị"] [role="group"][aria-label="Bán hàng"] button[aria-expanded]')!;
     expect(head.getAttribute('aria-expanded')).toBe('false');
-    expect(head.querySelector('span[data-refunds-pending]')?.textContent).toContain('3');
+    // 3 khoản hoàn cộng 3 việc đổi trả trong hộp việc.
+    expect(head.querySelector('span[data-inbox-badge="returns"]')?.textContent).toContain('6');
   });
 
   it('quản trị viên: tên trang chỉ còn cho trình đọc màn hình, không còn hàng riêng trên nội dung', async () => {
@@ -1648,7 +1678,7 @@ describe('admin/page — tab Đổi / Trả', () => {
     expect(approve.className).toContain('min-h-[44px]');
     expect(reject.className).toContain('border-danger-fg');
     expect(reject.className).toContain('min-h-[44px]');
-    const note = container.querySelector('input[placeholder^="Ghi chú duyệt"]')!;
+    const note = container.querySelector('input[placeholder^="Ghi chú hoặc lý do"]')!;
     expect(note.className).toContain('min-h-[44px]');
     expect(note.className).toContain('border-stone-450');
   });
@@ -4061,11 +4091,11 @@ describe('admin/page — nhóm việc MARKETING và KE_TOAN (D1-05)', () => {
     window.history.replaceState(null, '', '/admin?tab=customerRefunds');
     asStaff(['KE_TOAN']);
     const masked = await mount();
-    expect(placeholder(masked.container)).toBe('Mã đơn hoặc đủ 10 số SĐT');
+    expect(placeholder(masked.container)).toBe('Mã đơn, đủ 10 số SĐT');
     masked.unmount();
     asStaff(['KE_TOAN', 'CSKH']);
     const full = await mount();
-    expect(placeholder(full.container)).toBe('Mã đơn hoặc SĐT khách');
+    expect(placeholder(full.container)).toBe('Mã đơn, SĐT');
   });
 
   it('ô tìm mục của nhân viên KE_TOAN: mục không có quyền không bao giờ hiện, gõ tên mục đó ra "Không có mục nào khớp"', async () => {
@@ -4174,8 +4204,9 @@ describe('admin/page — Việc cần xử lý (ADMINOPS-13)', () => {
     await flush();
     expect(window.location.search).toBe('?tab=customerRefunds');
     expect(mocks.refundsArgs.some((a) => a[0] === 'OPEN' && a[2] === 20)).toBe(true);
-    const selected = container.querySelector('[role="tablist"][aria-label="Lọc theo trạng thái"] [aria-selected="true"]')!;
-    expect(selected.textContent).toBe('Đang mở');
+    const selected = container.querySelector<HTMLSelectElement>('select[aria-label="Lọc theo trạng thái"]')!;
+    expect(selected.value).toBe('OPEN');
+    expect(selected.selectedOptions[0]!.textContent).toBe('Đang mở');
   });
 });
 
@@ -6412,13 +6443,14 @@ describe('admin/page — đối soát tồn Pancake và đổi trạng thái hà
     mocks.access = { role: 'STAFF', staffPermissions: perms };
   };
 
-  it('quản trị viên có lối vào "Đối soát tồn Pancake" ngay dưới "Đổi / Trả" trong nhóm Bán hàng: liên kết /admin/doi-soat-kho, đủ 44px', async () => {
+  it('quản trị viên có lối vào "Đối soát tồn Pancake" ngay dưới "Đổi trả và hoàn tiền" trong nhóm Bán hàng: liên kết /admin/doi-soat-kho, đủ 44px', async () => {
     window.history.replaceState(null, '', '/admin?tab=orders');
     vi.stubGlobal('fetch', vi.fn(mockFetch({}).fn));
     const { container } = await mount();
     const group = container.querySelector('nav[aria-label="Mục quản trị"] [role="group"][aria-label="Bán hàng"]')!;
     const rows = [...group.querySelectorAll('li')].map((li) => navLabel(li));
-    expect(rows.slice(rows.indexOf('Đổi / Trả'), rows.indexOf('Đổi / Trả') + 2)).toEqual(['Đổi / Trả', 'Đối soát tồn Pancake']);
+    const at = rows.indexOf('Đổi trả và hoàn tiền');
+    expect(rows.slice(at, at + 2)).toEqual(['Đổi trả và hoàn tiền', 'Đối soát tồn Pancake']);
     const a = group.querySelector<HTMLAnchorElement>('a[data-nav-item="stockReconcile"]')!;
     expect(a.getAttribute('href')).toBe('/admin/doi-soat-kho');
     expect(a.className).toContain('min-h-[44px]');
