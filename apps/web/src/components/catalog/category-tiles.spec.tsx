@@ -112,7 +112,8 @@ describe('CategoryTiles', () => {
 
   it('một hàng vuốt ngang như Mini: ô rộng cố định, không co, không xuống hàng; khung chờ cùng khổ', () => {
     const { c } = mount({ entries: many(8) });
-    expect(c.querySelector('[data-testid="category-row"]')!.className).toContain('scroll-x');
+    // Mờ mép: ở 412px năm ô vừa khít màn, thiếu nó thì khách tưởng chỉ có năm nhóm.
+    expect(c.querySelector('[data-testid="category-row"]')!.className).toContain('scroll-x tubu-scroll-fade');
     for (const b of tiles(c)) {
       expect(b.style.width).toBe(`${HUB_TILE_WIDTH}px`);
       expect(b.style.flex).toBe('0 0 auto');

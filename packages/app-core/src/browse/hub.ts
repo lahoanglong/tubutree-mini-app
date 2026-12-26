@@ -10,7 +10,7 @@ export const HUB_BRAND_MIN = 4;
  */
 export const HUB_TILE_HEIGHT = 102;
 
-/** Chiều rộng ô trong hàng vuốt ngang: ở 360 đến 390px thấy đủ bốn ô và ló một phần ô thứ năm, để khách biết còn vuốt được. */
+/** Chiều rộng ô trong hàng vuốt ngang: 360 đến 390px thấy đủ bốn ô và một phần ô thứ năm. Ở 412px năm ô vừa khít nên hàng phải có mờ mép (`ScrollRow`). */
 export const HUB_TILE_WIDTH = 76;
 
 /** Số khung chờ của hàng ô danh mục: số ô thật sẽ có (trần `HUB_CATEGORY_MAX`; số lần tải trước có thể lớn hơn), ít nhất một để hàng giữ chiều cao. */

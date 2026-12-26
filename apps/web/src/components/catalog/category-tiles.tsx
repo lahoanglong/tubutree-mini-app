@@ -6,9 +6,10 @@ import { fillCopy } from '@tubutree/app-core/shop-copy';
 import type { CategoryEntry } from '@/lib/browse-categories';
 import { fallBackToOriginal, sizedImage } from '@/lib/image-src';
 import { Icon, Section, SectionHeader, Skeleton, Text } from '@/components/mini';
+import { ScrollRow } from '@/components/mini/scroll-row';
 
 /** Một hàng vuốt ngang chạm hai mép màn hình; đệm dọc 4px chừa chỗ cho vòng focus vì hàng cuộn cắt phần tràn. */
-const ROW = 'scroll-x tubu-bleed gap-1 px-4 py-1';
+const ROW = 'tubu-bleed gap-1 px-4 py-1';
 const MEDIA = 40;
 
 export interface CategoryTilesProps {
@@ -68,13 +69,13 @@ export function CategoryTiles({ entries, isLoading, placeholderCount, onSelect, 
     <Section id="browse-categories" label={title}>
       <SectionHeader title={title} action={{ onPress: onSelectAll }} />
       {isLoading ? (
-        <div data-testid="category-grid-loading" aria-hidden="true" className={ROW}>
+        <div data-testid="category-grid-loading" aria-hidden="true" className={`scroll-x ${ROW}`}>
           {Array.from({ length: hubPlaceholderTiles(placeholderCount) }, (_, i) => (
             <Skeleton key={i} width={HUB_TILE_WIDTH} height={HUB_TILE_HEIGHT} radius="var(--radius-control)" style={{ flex: '0 0 auto' }} />
           ))}
         </div>
       ) : (
-        <div data-testid="category-row" className={ROW}>
+        <ScrollRow data-testid="category-row" label={`${title}, vuốt ngang để xem thêm`} className={ROW}>
           {entries.slice(0, HUB_CATEGORY_MAX).map((e) => (
             <Tile key={`${e.kind}:${e.key}`} label={e.label} onPress={() => onSelect(e)}>
               {e.image ? (
@@ -85,7 +86,7 @@ export function CategoryTiles({ entries, isLoading, placeholderCount, onSelect, 
               )}
             </Tile>
           ))}
-        </div>
+        </ScrollRow>
       )}
     </Section>
   );

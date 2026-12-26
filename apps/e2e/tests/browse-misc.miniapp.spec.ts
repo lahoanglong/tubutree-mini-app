@@ -86,6 +86,10 @@ test.describe('Danh mục quá một màn', () => {
     const tops = await cats.getByTestId('category-row').getByRole('button').evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)));
     expect(new Set(tops).size, 'tám ô cùng một hàng').toBe(1);
     await expect(last).not.toBeInViewport();
+    for (const width of [360, 412]) {
+      await page.setViewportSize({ width, height: 812 });
+      await expect(cats.getByTestId('category-row'), `${width}px: mờ mép báo còn nhóm hàng phía sau`).toHaveAttribute('data-fade-end', 'true');
+    }
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
     await last.scrollIntoViewIfNeeded();
     await last.click();

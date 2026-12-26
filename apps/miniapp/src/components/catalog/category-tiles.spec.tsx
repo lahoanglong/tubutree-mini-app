@@ -55,7 +55,8 @@ describe('CategoryTiles', () => {
   it('một hàng vuốt ngang: ô rộng cố định, không co, không xuống hàng; khung chờ cùng khổ', () => {
     const { rerender } = render(<CategoryTiles entries={many(8)} isLoading={false} placeholderCount={4} onSelect={vi.fn()} onSelectAll={vi.fn()} />);
     const row = screen.getByTestId('category-row');
-    expect(row).toHaveClass('scroll-x');
+    // Mờ mép: ở 412px năm ô vừa khít màn, thiếu nó thì khách tưởng chỉ có năm nhóm.
+    expect(row).toHaveClass('scroll-x', 'tubu-scroll-fade');
     for (const b of within(row).getAllByRole('button')) {
       expect(b.style.width).toBe(`${HUB_TILE_WIDTH}px`);
       expect(b.style.flex).toBe('0 0 auto');

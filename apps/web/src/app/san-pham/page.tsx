@@ -123,7 +123,7 @@ function redirectToLastPage(state: SearchState, total: number, params: URLSearch
 }
 
 /**
- * Vệt breadcrumb của trang được lập chỉ mục (cùng vệt với breadcrumb hiển thị của BrowseView): nhãn, danh mục đứng một mình, hoặc hub
+ * Vệt breadcrumb của trang được lập chỉ mục (chỉ là dữ liệu cho Google; BrowseView chỉ vẽ breadcrumb ở trang danh mục): nhãn, danh mục đứng một mình, hoặc hub
  * "Trang chủ › Danh mục". Trang noindex (không canonical) không có.
  */
 function breadcrumbOf(meta: Metadata | null, params: URLSearchParams, stateBrands: string[], categories: CategoryTree | undefined) {

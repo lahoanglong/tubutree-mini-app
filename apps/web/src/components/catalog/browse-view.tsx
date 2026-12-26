@@ -495,7 +495,14 @@ export default function BrowseView({ initial = null, brands: initialBrands, cate
       style={collapsed ? ({ '--sort-bar-top': '0px' } as CSSProperties) : undefined}
     >
       <ListingLayout
-        breadcrumb={trail && <ListingBreadcrumb trail={trail} />}
+        breadcrumb={
+          trail && (
+            // Từ lg cột nhóm hàng đã có cha và con: hiện thêm hàng này thì cột tụt 40px dưới con trỏ khi đổi giữa "Tất cả" và một nhóm.
+            <div className="lg:hidden">
+              <ListingBreadcrumb trail={trail} />
+            </div>
+          )
+        }
         title={h1Text}
         caption={root && refillEntry ? <RefillLandingLink entry={refillEntry} testId="refill-landing-caption" /> : undefined}
         toolbar={searchForm}

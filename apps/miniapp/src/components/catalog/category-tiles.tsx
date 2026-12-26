@@ -4,6 +4,7 @@ import { fillCopy } from '@tubutree/app-core/shop-copy';
 import type { CategoryEntry } from '../../hooks/use-categories';
 import { haptic } from '../../utils/haptic';
 import { Icon } from '../ui/icon';
+import { ScrollRow } from '../ui/scroll-row';
 import { Section } from '../ui/section';
 import { SectionHeader } from '../ui/section-header';
 import { Skeleton } from '../ui/skeleton';
@@ -84,7 +85,7 @@ export function CategoryTiles({ entries, isLoading, placeholderCount, onSelect, 
             ))}
           </div>
         ) : (
-          <div data-testid="category-row" className="scroll-x tubu-bleed" style={ROW}>
+          <ScrollRow data-testid="category-row" label={`${title}, vuốt ngang để xem thêm`} className="tubu-bleed" style={ROW}>
             {entries.slice(0, HUB_CATEGORY_MAX).map((e) => (
               <Tile key={`${e.kind}:${e.key}`} label={e.label} onPress={() => onSelect(e)}>
                 {e.image ? (
@@ -94,7 +95,7 @@ export function CategoryTiles({ entries, isLoading, placeholderCount, onSelect, 
                 )}
               </Tile>
             ))}
-          </div>
+          </ScrollRow>
         )}
       </div>
     </Section>

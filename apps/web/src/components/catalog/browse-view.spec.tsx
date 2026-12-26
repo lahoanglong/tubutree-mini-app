@@ -998,6 +998,8 @@ describe('BrowseView — khung danh sách cho máy tính (tiêu đề, breadcrum
     expect(crumbs(container)).toEqual(['Trang chủ', 'Danh mục', 'Chăm sóc da', 'Chống nắng']);
     const links = [...container.querySelectorAll('nav[aria-label="Breadcrumb"] a')].map((a) => a.getAttribute('href'));
     expect(links).toEqual(['/', '/san-pham', '/danh-muc/cham-soc-da']);
+    // Từ lg cột nhóm hàng đã có cha và con: ẩn để cột không tụt xuống dưới con trỏ khi đổi giữa "Tất cả" và một nhóm.
+    expect(container.querySelector('nav[aria-label="Breadcrumb"]')!.closest('.lg\\:hidden')).not.toBeNull();
     expect(container.querySelector('nav[aria-label="Breadcrumb"] [aria-current="page"]')!.textContent).toBe('Chống nắng');
   });
 
