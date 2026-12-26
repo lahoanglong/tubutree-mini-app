@@ -364,6 +364,53 @@ describe('ImageResizeService', () => {
     expect(await sharp(out.data).metadata()).toMatchObject({ format: 'webp', width: 320, height: 427 });
   });
 
+  it('ảnh rất cao (1920x16384) ở bề rộng 1920: ảnh ra quá 8 triệu điểm nên không mã hoá mà chuyển về ảnh gốc; bề rộng nhỏ vẫn đổi cỡ', async () => {
+    fakeHttps({ status: 200, headers: { 'content-type': 'image/jpeg' }, body: await bigJpeg(1920, 16_384) });
+    const { svc } = make();
+    const avif = jest.spyOn(Object.getPrototypeOf(sharp()), 'avif');
+    try {
+      await expect(svc.get('https://content.pancake.vn/big.jpg', 1920, 'avif')).rejects.toMatchObject({ location: 'https://content.pancake.vn/big.jpg', reason: 'too-large' });
+      expect(avif).not.toHaveBeenCalled();
+    } finally {
+      avif.mockRestore();
+    }
+    const small = await svc.get('https://content.pancake.vn/big.jpg', 160, 'webp');
+    expect(await sharp(small.data).metadata()).toMatchObject({ width: 160, height: 1365 });
+  });
+
+  it('hai bản AVIF ra gần 8 triệu điểm không mã hoá cùng lúc, dù ảnh nguồn còn lọt hạn mức', async () => {
+    const tall = await bigJpeg(1900, 4200);
+    const { svc } = make(ownImages(tall));
+    const proto = Object.getPrototypeOf(sharp());
+    const real = proto.avif;
+    let running = 0;
+    let peak = 0;
+    const spy = jest.spyOn(proto, 'avif').mockImplementation(function (this: ReturnType<typeof sharp>, ...a: unknown[]) {
+      const inst = real.apply(this, a);
+      inst.toBuffer = (async () => {
+        running += 1;
+        peak = Math.max(peak, running);
+        await new Promise((r) => setTimeout(r, 30));
+        running -= 1;
+        return Buffer.from('avif');
+      }) as never;
+      return inst;
+    });
+    try {
+      await Promise.all([1, 2].map((i) => svc.get(`/public-image/product/cao${i}/0`, 1920, 'avif')));
+      expect(peak).toBe(1);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('ảnh xoay theo EXIF: cỡ ảnh ra tính theo chiều đã xoay', async () => {
+    // Tệp lưu 16384x1920 kèm orientation 6: người xem thấy 1920x16384.
+    const rotated = await sharp(await bigJpeg(16_384, 1920)).withMetadata({ orientation: 6 }).jpeg().toBuffer();
+    fakeHttps({ status: 200, headers: { 'content-type': 'image/jpeg' }, body: rotated });
+    await expect(make().svc.get('https://content.pancake.vn/big.jpg', 1920, 'webp')).rejects.toMatchObject({ reason: 'too-large' });
+  });
+
   it('JPEG quá 40 triệu điểm: chuyển hướng về ảnh gốc; xin lại ở bề rộng khác không tải lại nguồn', async () => {
     fakeHttps({ status: 200, headers: { 'content-type': 'image/jpeg' }, body: await bigJpeg(6400, 6400) });
     const { svc } = make();

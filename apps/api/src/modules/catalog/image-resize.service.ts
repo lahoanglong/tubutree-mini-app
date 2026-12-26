@@ -12,10 +12,12 @@ import { registrySql } from './image-registry-query';
 import { loadPublicVisibility } from '../storefront/public-visibility';
 import { SystemConfigService } from '../system-config/system-config.service';
 import {
+  AVIF_OUTPUT_COST,
   FETCH_TIMEOUT_MS,
   FETCH_TOTAL_MS,
   MAX_DECODING_PIXELS,
   MAX_JPEG_SOURCE_PIXELS,
+  MAX_OUTPUT_PIXELS,
   MAX_SOURCE_BYTES,
   MAX_SOURCE_PIXELS,
   FORMAT_MIME,
@@ -104,7 +106,7 @@ export class ImageResizeService {
   /** Điểm ảnh nguồn của các việc đang giải nén (xem MAX_DECODING_PIXELS) và các việc chờ tới lượt. */
   private decodingPixels = 0;
   private readonly pixelWaiters: { pixels: number; start: () => void }[] = [];
-  /** Ảnh nguồn đã biết là quá trần, tới thời điểm hết hạn. */
+  /** Đã biết là quá trần, tới thời điểm hết hạn. Khoá là ảnh nguồn (quá trần ở mọi bề rộng) hoặc `bề rộng|ảnh nguồn` (chỉ ảnh ra quá trần). */
   private readonly tooLarge = new Map<string, number>();
   /** Đếm lần phát bản thay/chuyển hướng để ghi cảnh báo tối đa mỗi phút một lần (theo dõi cache lạnh sau deploy). */
   private fallbackCount = 0;
@@ -197,13 +199,13 @@ export class ImageResizeService {
     return new ImageFallbackRedirect(this.fallbackLocation(source), reason);
   }
 
-  private tooLargeFallback(source: string): ImageFallbackRedirect {
+  private tooLargeFallback(source: string, key = source): ImageFallbackRedirect {
     const now = Date.now();
     if (this.tooLarge.size >= MAX_TOO_LARGE) {
       for (const [k, until] of this.tooLarge) if (until <= now) this.tooLarge.delete(k);
       if (this.tooLarge.size >= MAX_TOO_LARGE) this.tooLarge.clear();
     }
-    this.tooLarge.set(source, now + TOO_LARGE_TTL_MS);
+    this.tooLarge.set(key, now + TOO_LARGE_TTL_MS);
     return this.fallback(source, 'too-large');
   }
 
@@ -328,7 +330,8 @@ export class ImageResizeService {
     const own = parseOwnImagePath(source) !== null;
     // IP đã gửi quá nhiều ?v= sai (thường là NAT nhà mạng dùng chung): không đọc DB thay họ nữa, chuyển hướng về ảnh gốc (có hạn mức riêng).
     if (own && this.ownMissLimited(client)) throw this.fallback(source, 'miss-limit');
-    if ((this.tooLarge.get(source) ?? 0) > Date.now()) throw this.fallback(source, 'too-large');
+    const outputKey = `${width}|${source}`;
+    if (Math.max(this.tooLarge.get(source) ?? 0, this.tooLarge.get(outputKey) ?? 0) > Date.now()) throw this.fallback(source, 'too-large');
     const mime = FORMAT_MIME[format];
     const release = await this.acquire().catch(() => {
       throw this.fallback(source, 'queue-full');
@@ -347,12 +350,16 @@ export class ImageResizeService {
       const pixels = meta.width * meta.height;
       const limit = meta.format === 'jpeg' ? MAX_JPEG_SOURCE_PIXELS : MAX_SOURCE_PIXELS;
       if (pixels > limit) throw this.tooLargeFallback(source);
+      const shown = meta.autoOrient;
+      const outWidth = Math.min(width, shown.width);
+      const outPixels = outWidth * outWidth * (shown.height / shown.width);
+      if (outPixels > MAX_OUTPUT_PIXELS) throw this.tooLargeFallback(source, outputKey);
       const pipeline = sharp(input, { limitInputPixels: limit, failOn: 'error' }).rotate().resize({ width, withoutEnlargement: true });
       // Đổi tham số ở đây thì tăng RESIZE_PIPELINE_VERSION (image-resize.ts): cache bền qua deploy.
       // Chỗ AVIF lấy trước, hạn mức điểm ảnh lấy sau: việc đang giữ hạn mức không bao giờ chờ chỗ AVIF, nên không khoá chéo.
       data =
         format === 'avif'
-          ? await this.withAvifSlot(() => this.withPixelBudget(pixels, () => pipeline.avif({ quality: 50, effort: 2 }).toBuffer()))
+          ? await this.withAvifSlot(() => this.withPixelBudget(Math.max(pixels, outPixels * AVIF_OUTPUT_COST), () => pipeline.avif({ quality: 50, effort: 2 }).toBuffer()))
           : await this.withPixelBudget(pixels, () => (format === 'webp' ? pipeline.webp({ quality: 78 }) : pipeline.jpeg({ quality: 80, mozjpeg: true })).toBuffer());
     } catch (e) {
       if (e instanceof PayloadTooLargeException) throw this.tooLargeFallback(source);
@@ -458,7 +465,7 @@ export class ImageResizeService {
     }
   }
 
-  /** Vào trước chạy trước, để ảnh lớn không bị ảnh nhỏ chen mãi. Mỗi ảnh luôn nhỏ hơn hạn mức nên việc đầu hàng chắc chắn tới lượt. */
+  /** Vào trước chạy trước, để ảnh lớn không bị ảnh nhỏ chen mãi. Không ảnh nào lớn hơn hạn mức nên việc đầu hàng chắc chắn tới lượt. */
   private async withPixelBudget<T>(pixels: number, run: () => Promise<T>): Promise<T> {
     if (this.pixelWaiters.length === 0 && this.decodingPixels + pixels <= MAX_DECODING_PIXELS) this.decodingPixels += pixels;
     else await new Promise<void>((start) => this.pixelWaiters.push({ pixels, start }));
