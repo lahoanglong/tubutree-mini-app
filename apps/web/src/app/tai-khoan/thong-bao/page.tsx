@@ -7,7 +7,7 @@ import { useRouter } from 'next/navigation';
 import { useInfiniteQuery, useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react';
 import { clearReadNotifications, deleteNotification, markAllNotificationsRead, markNotificationRead, type NotificationCursor, type NotificationDTO } from '@tubutree/app-core/api/account';
-import { NOTIFICATION_GROUP_TABS, NOTIFICATION_REORDER_LABEL, notificationGroup, notificationReorderOrder } from '@tubutree/app-core/notification-route';
+import { NOTIFICATION_REORDER_LABEL, notificationGroup, notificationReorderOrder, type NotificationGroupTab } from '@tubutree/app-core/notification-route';
 import { ME_SUMMARY_KEY } from '@tubutree/app-core/api/me-summary';
 import { fetchPurchasedItems, type OrderItemView } from '@tubutree/app-core/api/orders';
 import { fetchOrder } from '@/lib/shop-client';
@@ -16,6 +16,7 @@ import { nextNotificationCursor, notificationsInfiniteQuery } from '@tubutree/ap
 import { reviewReminderQuery } from '@tubutree/app-core/review-reminder';
 import { CART_WAITING_COPY, cartWaitingQuery } from '@tubutree/app-core/cart-waiting';
 import { notificationAction, notificationMeta, relativeTime } from '@/components/account/notification-view';
+import { NotificationFilterBar } from '@/components/account/notification-filter-bar';
 import { ReviewReminderCardView } from '@/components/account/review-reminder-card';
 import { NotificationCardView } from '@/components/account/notification-card-view';
 import { notificationCardView } from '@tubutree/app-core/notification-card';
@@ -54,7 +55,7 @@ export default function NotificationsPage() {
   const router = useRouter();
   const [selected, setSelected] = useState<NotificationDTO | null>(null);
   // Nhóm đang lọc (Đơn hàng, Ưu đãi, Điểm & thưởng): lọc trên các tin đã nạp, không thêm lời gọi máy chủ.
-  const [group, setGroup] = useState<(typeof NOTIFICATION_GROUP_TABS)[number]['key']>('all');
+  const [group, setGroup] = useState<NotificationGroupTab>('all');
   // State ổn định (không dựng target trong JSX): ReorderSheet khởi tạo lại lựa chọn theo danh tính của target.
   const [reorderTarget, setReorderTarget] = useState<ReorderTarget | null>(null);
   const [reminderBusy, setReminderBusy] = useState(false);
@@ -155,7 +156,7 @@ export default function NotificationsPage() {
       old && { ...old, pages: old.pages.map((p) => p.filter((n) => !drop(n))) },
     );
   // Lời lỗi của lệnh xoá nằm ở state riêng (như readAllError): `isError` chỉ bật sau `onSettled` (tới 4 giây) mà lời báo phải hiện ngay.
-  // Xoá một tin thì chi tiết còn mở nên lời báo nằm trong chi tiết; "Xoá tin đã đọc" thì nằm cạnh nút, không ở đầu trang.
+  // Xoá một tin thì chi tiết còn mở nên lời báo nằm trong chi tiết; "Xoá tin đã đọc" thì nằm ngay dưới hàng lọc, không ở đầu trang.
   const [deleteError, setDeleteError] = useState<{ id: string; message: string } | null>(null);
   const [clearReadError, setClearReadError] = useState<string | null>(null);
   const deleteMut = useLockedMutation(
@@ -353,35 +354,15 @@ export default function NotificationsPage() {
         )}
       </div>
       {reminderCard}
-      <div className="mt-3 flex flex-wrap items-center gap-2" role="group" aria-label="Lọc thông báo theo nhóm" data-notification-groups>
-        {NOTIFICATION_GROUP_TABS.map((t) => (
-          <button
-            key={t.key}
-            type="button"
-            aria-pressed={group === t.key}
-            onClick={() => setGroup(t.key)}
-            className={`min-h-11 rounded-full border px-3 text-sm font-medium transition ${group === t.key ? 'border-[color:var(--color-border-selected)] bg-[var(--color-action-primary-bg)] text-[color:var(--color-text-inverse)]' : 'border-[color:var(--color-border-default)] bg-[var(--color-bg-surface)] text-[color:var(--color-text-primary)]'}`}
-          >
-            {t.label}
-          </button>
-        ))}
-        {list.some((n) => n.status === 'READ') && (
-          <button
-            type="button"
-            aria-busy={clearReadMut.isPending || undefined}
-            aria-disabled={clearReadMut.isPending || undefined}
-            onClick={() => clearReadMut.mutate()}
-            className={`${ui.btnText} ml-auto text-[color:var(--color-text-secondary)]`}
-          >
-            Xoá tin đã đọc
-          </button>
-        )}
-      </div>
-      {clearReadError && (
-        <p role="alert" className={`mt-2 ${ui.error}`}>
-          {clearReadError}
-        </p>
-      )}
+      <NotificationFilterBar
+        group={group}
+        onGroup={setGroup}
+        hasRead={hasRead}
+        clearing={clearReadMut.isPending}
+        clearError={clearReadError}
+        onClearRead={() => clearReadMut.mutate()}
+        onCleared={() => listRef.current?.focus()}
+      />
       {shown.length === 0 && (
         <p role="status" className="mt-4 rounded-card border border-[color:var(--color-border-subtle)] bg-[var(--color-bg-surface)] px-3 py-6 text-center text-sm text-[color:var(--color-text-secondary)]" data-notification-group-empty>
           Chưa có thông báo nào trong nhóm này{notifQ.hasNextPage ? ' trong các tin đã tải. Bấm “Xem thêm” để tìm tin cũ hơn' : ''}.

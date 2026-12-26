@@ -269,12 +269,18 @@ export function notificationAction(
 /** Nhóm lọc trong hộp thông báo (tubu-w135). `other` chỉ hiện ở "Tất cả", không có chip riêng. */
 export type NotificationGroup = 'orders' | 'promo' | 'points' | 'other';
 
-export const NOTIFICATION_GROUP_TABS: readonly { key: 'all' | Exclude<NotificationGroup, 'other'>; label: string }[] = [
+export type NotificationGroupTab = 'all' | Exclude<NotificationGroup, 'other'>;
+
+export const NOTIFICATION_GROUP_TABS: readonly { key: NotificationGroupTab; label: string }[] = [
   { key: 'all', label: 'Tất cả' },
   { key: 'orders', label: 'Đơn hàng' },
   { key: 'promo', label: 'Ưu đãi' },
   { key: 'points', label: 'Điểm & thưởng' },
 ];
+
+/** Nút "⋯" cuối hàng lọc và lệnh trong menu của nó. */
+export const NOTIFICATION_MORE_LABEL = 'Thêm thao tác';
+export const NOTIFICATION_CLEAR_READ_LABEL = 'Xoá tin đã đọc';
 
 /**
  * Nhóm của tin theo templateCode, dùng chung Mini App và web. Đơn: đơn, đổi/trả, hoàn tiền, hoá đơn, gian hàng đối tác, đơn định kỳ, mua chung.

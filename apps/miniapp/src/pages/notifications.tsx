@@ -21,11 +21,12 @@ import {
   notificationTitle,
   notificationGroup,
   notificationReorderOrder,
-  NOTIFICATION_GROUP_TABS,
   NOTIFICATION_REORDER_LABEL,
+  type NotificationGroupTab,
 } from '@tubutree/app-core/notification-route';
 import { nextNotificationCursor, notificationsInfiniteQuery } from '@tubutree/app-core/queries/account';
 import { reviewReminderQuery } from '@tubutree/app-core/review-reminder';
+import { NotificationFilterBar } from '../components/notifications/notification-filter-bar';
 import { ReviewReminderCardView } from '../components/notifications/review-reminder-card';
 import { NotificationCardView } from '../components/notifications/notification-card-view';
 import { notificationCardView } from '@tubutree/app-core/notification-card';
@@ -52,7 +53,6 @@ import { formatDate, formatDateTime } from '../utils/format';
 import { Button as DsButton } from '../components/ui/button';
 import { Box } from '../components/ui/box';
 import { Card } from '../components/ui/card';
-import { Chip } from '../components/ui/chip';
 import { Icon } from '../components/ui/icon';
 import { IconButton } from '../components/ui/icon-button';
 import { PageHeader } from '../components/ui/page-header';
@@ -144,7 +144,7 @@ export default function NotificationsPage() {
   const navigate = useNavigate();
   const qc = useQueryClient();
   // Nhóm đang lọc (Đơn hàng, Ưu đãi, Điểm & thưởng): lọc trên các tin đã nạp, không thêm lời gọi máy chủ.
-  const [group, setGroup] = useState<(typeof NOTIFICATION_GROUP_TABS)[number]['key']>('all');
+  const [group, setGroup] = useState<NotificationGroupTab>('all');
   const [selectedNotif, setSelectedNotif] = useState<NotificationDTO | null>(null);
   const [reorderTarget, setReorderTarget] = useState<ReorderTarget | null>(null);
   const [reminderBusy, setReminderBusy] = useState(false);
@@ -455,25 +455,14 @@ export default function NotificationsPage() {
         ) : list && list.length > 0 ? (
           <div className="tubu-nums" style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 8 }}>
             {reminderQ.data && <ReviewReminderCardView card={reminderQ.data} navigate={navigate} />}
-            <div role="group" aria-label="Lọc thông báo theo nhóm" data-notification-groups style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 'var(--space-inline-sm)' }}>
-              {NOTIFICATION_GROUP_TABS.map((t) => (
-                <Chip key={t.key} selected={group === t.key} onPress={() => setGroup(t.key)}>
-                  {t.label}
-                </Chip>
-              ))}
-              {list.some((n) => n.status === 'READ') && (
-                <DsButton variant="ghost" loading={clearReadMut.isPending} onPress={() => clearReadMut.mutate()} style={{ marginLeft: 'auto' }}>
-                  Xoá tin đã đọc
-                </DsButton>
-              )}
-            </div>
-            {clearReadError && (
-              <div role="alert">
-                <Text variant="body-sm" tone="danger">
-                  {clearReadError}
-                </Text>
-              </div>
-            )}
+            <NotificationFilterBar
+              group={group}
+              onGroup={setGroup}
+              hasRead={hasRead}
+              clearing={clearReadMut.isPending}
+              clearError={clearReadError}
+              onClearRead={() => clearReadMut.mutate()}
+            />
             {shown.length === 0 && (
               <div role="status" data-notification-group-empty>
                 <Text variant="body-sm" tone="secondary" as="div" style={{ textAlign: 'center', padding: 'var(--space-stack-lg) var(--space-gutter)' }}>
