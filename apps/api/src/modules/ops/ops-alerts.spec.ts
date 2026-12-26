@@ -54,7 +54,23 @@ describe('opsProblems: tin ZNS hỏng 24 giờ', () => {
     expect(p!.message).toBe('[Cảnh báo] Tin ZNS gửi hỏng · 9 tin trong 24 giờ, lỗi chính: ZNS lỗi -124: token hết hạn · Admin › Sức khoẻ hệ thống');
   });
 
-  it('số tin hỏng tăng giữa hai lượt không báo dồn: chỉ nhắc lại sau repeatHours', () => {
+  it('hỏng kéo dài 3 ngày: đúng một tin mỗi ngày, không nhắc theo repeatHours; Pancake lỗi cùng lúc vẫn nhắc mỗi 6 giờ', () => {
+    const days = (input: ProblemInput) => {
+      let mem: Parameters<typeof decideAlert>[0] = null;
+      const hours: number[] = [];
+      for (let h = 0; h < 72; h++) {
+        const r: ReturnType<typeof decideAlert> = decideAlert(mem, opsProblems(input, T), new Date(Date.parse('2026-11-03T00:00:00Z') + h * 3_600_000), 6);
+        if (r.send) hours.push(h);
+        mem = r.next;
+      }
+      return hours;
+    };
+    const zns = { failed24h: 9, topError: null };
+    expect(days({ ...healthy, zns })).toEqual([0, 24, 48]);
+    expect(days({ ...healthy, zns, pancake: { ...healthy.pancake, stuck: 1, stuckRefs: ['TUBU1'] } })).toEqual([0, 6, 12, 18, 24, 30, 36, 42, 48, 54, 60, 66]);
+  });
+
+  it('số tin hỏng tăng giữa hai lượt không báo dồn', () => {
     const t0 = new Date('2026-11-03T00:00:00Z');
     const first = decideAlert(null, opsProblems({ ...healthy, zns: { failed24h: 5, topError: null } }, T), t0, 6);
     expect(first.send).toBe('ALERT');

@@ -261,6 +261,8 @@ export function opsProblems(s: ProblemInput, t: OpsThresholds): OpsProblem[] {
         detail: `${s.zns.failed24h} tin trong 24 giờ${s.zns.topError ? `, lỗi chính: ${s.zns.topError}` : ''}`,
         where: OPS_WHERE.health,
       }),
+      // Số đếm trên cửa sổ 24 giờ: cùng một đợt hỏng nằm trong đó cả ngày, nhắc theo `repeatHours` là lặp lại tin cũ.
+      daily: true,
     });
   }
   if (!s.queues.ok) {
