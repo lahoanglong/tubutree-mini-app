@@ -66,6 +66,8 @@ export function directBenefits(cfg: PublicConfig): Benefit[] {
 
 /** Lời mời của khách web chưa đăng nhập (chủ chốt 07/12, UX-03): không nêu số tiền hay mã vì chưa chắc đăng nhập nào cũng nhận được; chỉ Web, Mini giữ lời hứa riêng. */
 const WEB_MEMBER_INVITE = 'Đăng nhập Zalo để nhận ưu đãi thành viên';
+/** Cùng lời mời cho dòng tóm tắt ở điện thoại: ở khổ 360 dòng đó chỉ rộng khoảng 175px, câu đủ bị cắt "…". */
+const WEB_MEMBER_INVITE_SHORT = 'Ưu đãi cho thành viên Zalo';
 
 function voucherTitle(v: NonNullable<NewCustomerOffer['welcomeVoucher']>): string {
   if (v.type === 'PERCENT') return homeText.newGift.voucherPercent(v.value);
@@ -124,7 +126,7 @@ export function NewCustomerGift({ initialConfig, fallback }: { initialConfig?: P
   const headline = voucher
     ? [homeText.newGift.voucherShort(voucherAmountText(voucher)), minOrderShort(voucher.minOrder)].filter(Boolean).join(' · ')
     : promised && promised.amount > 0
-      ? WEB_MEMBER_INVITE
+      ? WEB_MEMBER_INVITE_SHORT
       : benefits[0]!.text;
   const voucherDetail = voucher
     ? [voucher.minOrder ? homeText.newGift.voucherMinOrder(formatVnd(voucher.minOrder)) : null, homeText.newGift.voucherExpires(formatDate(voucher.endAt))]

@@ -252,7 +252,8 @@ describe('NewCustomerGift — khối "Quà khách mới" ở Trang chủ (D2-07b
     let root = region(await mount())!;
     const headline = root.querySelector<HTMLElement>('[data-testid="new-customer-gift-headline"]')!;
     expect(headline.className).toBe('md:hidden');
-    expect(headline.textContent).toContain('Đăng nhập Zalo để nhận ưu đãi thành viên');
+    // Dòng này chỉ rộng khoảng 175px ở khổ 360: câu đủ của khối chi tiết (259px) bị cắt "…" (chủ duyệt câu ngắn 26/12).
+    expect(headline.textContent).toBe('Ưu đãi cho thành viên Zalo');
     mounted!.unmount();
     mocks.phase = 'authenticated';
     root = region(await mount())!;
