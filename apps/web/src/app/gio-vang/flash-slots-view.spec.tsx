@@ -184,6 +184,14 @@ describe('Trang Giờ vàng (web): khung giờ và danh sách', () => {
     expect(tabs(c)[0]!.getAttribute('aria-controls')).toBe(panel.id);
   });
 
+  it('dải khung giờ là hàng điều hướng duy nhất, nút lùi về Ưu đãi', async () => {
+    const c = await mount();
+    expect(c.querySelectorAll('nav')).toHaveLength(0);
+    expect(c.querySelectorAll('[role="tablist"]')).toHaveLength(1);
+    expect(c.querySelector('header')!.getAttribute('data-back-href')).toBe('/uu-dai');
+    expect(c.querySelector('header a[aria-label="Quay lại"]')!.getAttribute('href')).toBe('/uu-dai');
+  });
+
   it('dải tab và đồng hồ nằm trong một khối dính, danh sách thì ở ngoài khối đó (cuộn danh sách dài không mất tab và đồng hồ)', async () => {
     const c = await mount();
     const sticky = c.querySelector('[data-testid="flash-sticky"]') as HTMLElement;

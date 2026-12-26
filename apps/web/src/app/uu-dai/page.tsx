@@ -5,7 +5,7 @@ import { lazy, Suspense, useMemo, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
-import { Leaf, Recycle, Users, type LucideIcon } from 'lucide-react';
+import { Leaf, Recycle, Repeat, Users, type LucideIcon } from 'lucide-react';
 import { mineRows } from '@tubutree/app-core/commerce/voucher-center';
 import {
   OFFERS_CODES_PARAM,
@@ -43,7 +43,6 @@ import { OffersHistory } from '@/components/offers/offers-history';
 import { OffersIconTile } from '@/components/offers/offers-icon-tile';
 import { OffersPointsStrip } from '@/components/offers/offers-points-strip';
 import { ErrorState } from '@/components/ui/error-state';
-import { GroupCycleDealsNavPills } from '@/components/ui/ecosystem-nav-pills';
 import { PageHeader } from '@/components/ui/page-header';
 import { Card, EmptyState, GuestLinkCard, ListRow, SegmentedTabs, Skeleton, VoucherTicket } from '@/components/mini';
 import { PAGE_WIDE } from '@/lib/page-frame';
@@ -56,7 +55,7 @@ const RewardsView = lazy(() => import('@/components/rewards/rewards-view').then(
 
 /**
  * Trung tâm Ưu đãi (tab gốc), bản web của `pages/offers.tsx` ở Mini App: MỘT trang, ba phân mục đổi ngay tại chỗ bằng `?tab=` (replace, Back không tua từng tab).
- * Săn mã: Banner, Giờ vàng, Nhận mã, dải Điểm Xanh và dải điểm danh mỏng (điểm danh làm ở Vườn Xanh), Mua chung; "Tất cả (n)" của Nhận mã mở cả kho mã tại chỗ
+ * Săn mã: Banner, Giờ vàng, Nhận mã, dải Điểm Xanh và dải điểm danh mỏng (điểm danh làm ở Vườn Xanh), Mua chung, Mua định kỳ; "Tất cả (n)" của Nhận mã mở cả kho mã tại chỗ
  * (`?codes=all` mở sẵn). Mã của tôi: cả ví mã, "Dùng ngay" vào thẳng Giỏ hoặc Sản phẩm, cuối ví mục "Mã đã dùng, hết hạn" mở tại chỗ (`?history=1` mở sẵn).
  * Đổi quà: Kho quà ngay tại chỗ kèm số dư, và một thẻ sang Điểm Xanh (hạng, lịch sử điểm) và Đổi rác. Phân mục công khai (Giờ vàng, Nhận mã, quà) khách
  * chưa đăng nhập xem được. Link cũ `?section=coupons` mở Mã của tôi; `/ma-giam-gia` cũ chuyển hướng vào đây; `/kho-qua` vẫn là trang riêng (trang SEO công khai).
@@ -107,6 +106,7 @@ function OffersContent() {
 
   const utilities: { icon: LucideIcon; title: string; subtitle: string; to: string; show: boolean }[] = [
     { icon: Users, title: 'Mua chung nhóm', subtitle: homeCopy.offers.groupBuyHint, to: '/mua-chung', show: true },
+    { icon: Repeat, title: 'Mua định kỳ', subtitle: homeCopy.offers.subscribeHint, to: '/san-pham?filter=subscription', show: true },
   ];
   const shownUtilities = utilities.filter((s) => s.show);
 
@@ -129,7 +129,7 @@ function OffersContent() {
             <OffersPointsStrip loyalty={loyaltyQ} />
           </div>
         )}
-        {(authed || phase === 'guest') && shownUtilities.length > 0 && (
+        {phase !== 'loading' && shownUtilities.length > 0 && (
           <section aria-label="Tiện ích">
             <Card variant="outline" padding={0} style={{ overflow: 'hidden' }}>
               {shownUtilities.map((s, i) => (
@@ -246,9 +246,6 @@ function OffersContent() {
   return (
     <>
       <PageHeader title={homeCopy.offers.title} backHref="/" />
-      <div className="mt-3">
-        <GroupCycleDealsNavPills activeOverride="deals" />
-      </div>
       {/* Dính dưới đầu trang (Ưu đãi là tab gốc nên không có nút lùi; `sticky-below-back` chỉ có tác dụng ở trang con có nút lùi). Cùng khuôn với Mã giảm giá. */}
       <div className="tubu-bleed sticky-below-back sticky top-[var(--safe-top)] z-[2] bg-[var(--color-bg-canvas)] px-4 pb-1 pt-2 md:top-[var(--header-h)] md:px-0">
         <div className="md:max-w-md">

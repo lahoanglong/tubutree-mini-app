@@ -208,6 +208,22 @@ describe('Trung tâm Ưu đãi (tab giữa thanh đáy, ba phân mục)', () => 
       expect(mocks.navigate).toHaveBeenLastCalledWith('/group-buy');
     });
 
+    it('tiện ích: Mua định kỳ đứng ngay sau Mua chung nhóm, mở /subscriptions', async () => {
+      renderPage();
+      const group = await screen.findByText('Mua chung nhóm');
+      const periodic = screen.getByText('Mua định kỳ');
+      expect(group.compareDocumentPosition(periodic) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      fireEvent.click(periodic);
+      expect(mocks.navigate).toHaveBeenLastCalledWith('/subscriptions');
+    });
+
+    it.each(['guest', 'unavailable'] as const)('phiên %s: vẫn có lối sang Mua chung và Mua định kỳ', async (phase) => {
+      mocks.phase = phase;
+      renderPage();
+      expect(await screen.findByText('Mua chung nhóm')).toBeInTheDocument();
+      expect(screen.getByText('Mua định kỳ')).toBeInTheDocument();
+    });
+
     it('khách chưa đăng nhập vẫn thấy dòng Vườn Xanh (không có trạng thái điểm danh), bấm mở Vườn Xanh', async () => {
       mocks.phase = 'guest';
       renderPage();
