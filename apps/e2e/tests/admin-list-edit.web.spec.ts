@@ -86,7 +86,7 @@ for (const width of [390, 1280] as const) {
     });
 
     test('thẻ Lượt mở màn quản trị: số theo vai và các màn chưa ai mở', async ({ page, api }) => {
-      await open(page, api, width, 'opsHealth');
+      await open(page, api, width, 'opsHealth#toc-do');
       const card = page.getByRole('region', { name: 'Lượt mở màn quản trị', exact: true });
       await expect(card.getByText('CSKH + KHO 90')).toBeVisible();
       await card.getByText(/màn chưa ai mở/).click();

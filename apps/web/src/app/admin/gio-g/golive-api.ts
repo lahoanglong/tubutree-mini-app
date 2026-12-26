@@ -134,9 +134,9 @@ export interface FixLink {
 }
 
 const CARD_FIX: Record<CockpitCardKey, FixLink> = {
-  infra: { href: '/admin?tab=opsHealth', label: 'Sức khoẻ hệ thống' },
+  infra: { href: '/admin?tab=opsHealth#ket-noi', label: 'Sức khoẻ hệ thống' },
   zalo: { href: '/admin?tab=notificationTemplates', label: 'Mẫu thông báo' },
-  pancake: { href: '/admin?tab=opsHealth', label: 'Sức khoẻ hệ thống' },
+  pancake: { href: '/admin?tab=opsHealth#ket-noi', label: 'Sức khoẻ hệ thống' },
   waste: { href: '/admin?tab=waste', label: 'Đổi rác' },
   catalog: { href: '/admin?tab=catalogQuality', label: 'Kiểm tra sản phẩm' },
   legal: { href: '/admin?tab=config#thong-tin-cua-hang', label: 'Cấu hình' },

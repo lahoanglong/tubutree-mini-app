@@ -1,6 +1,6 @@
 'use client';
 
-import Link from 'next/link';
+import { FixAnchor } from './fix-anchor';
 import { ChevronDown } from 'lucide-react';
 import { ToneBadge } from '@/components/admin/ui';
 import type { Tone } from '@/lib/recycling';
@@ -100,9 +100,9 @@ function Row({ item }: { item: HandoverItem }) {
               </p>
             ))}
           {fix ? (
-            <Link href={fix.href} className="inline-flex min-h-[44px] items-center font-medium text-forest-700 underline sm:min-h-0">
+            <FixAnchor href={fix.href} className="inline-flex min-h-[44px] items-center font-medium text-forest-700 underline sm:min-h-0">
               Sửa ở {fix.label}
-            </Link>
+            </FixAnchor>
           ) : null}
         </div>
       </details>

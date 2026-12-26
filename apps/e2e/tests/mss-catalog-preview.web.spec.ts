@@ -270,7 +270,7 @@ test('(5) thẻ Ops "Nội dung từ MSS" ở 360px: số đếm, lần kéo g�
       // không có localStorage: thẻ không mở được, ca sẽ đỏ ở bước tìm thẻ
     }
   });
-  await page.goto('/admin?tab=opsHealth');
+  await page.goto('/admin?tab=opsHealth#ket-noi');
   const card = page.getByRole('region', { name: 'Nội dung từ MSS' });
   await expect(card).toBeVisible({ timeout: 20_000 });
   await expect(card).toContainText('Đang chạy');

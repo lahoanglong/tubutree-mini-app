@@ -1,17 +1,21 @@
 'use client';
 
 import Link from 'next/link';
+import { useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/auth-context';
-import { CockpitBoard } from './cockpit-board';
-import { PilotOrdersPanel } from './pilot-orders-panel';
-import BackLink from '@/components/back-link';
 
 /**
- * "Bảng kiểm Giờ G": một màn xem đủ 6 nhóm điều kiện mở bán (cùng bộ kiểm với `pnpm go-live:check`, chạy trong API đang phục vụ) và bàn
- * dọn đơn thử sau buổi thử (docs/launch/pilot-order-playbook.md). Chỉ ADMIN: các điểm cuối `admin/golive` chỉ nhận ADMIN.
+ * Bảng kiểm Giờ G nay là tab "Mở bán" của Sức khoẻ hệ thống; địa chỉ này giữ lại cho link và dấu trang cũ. Chỉ ADMIN: các điểm cuối
+ * `admin/golive` chỉ nhận ADMIN.
  */
 export default function GoLiveCockpitPage() {
   const { user, status, initialized } = useAuth();
+  const router = useRouter();
+  const isAdmin = initialized && status === 'authenticated' && user?.role === 'ADMIN';
+  useEffect(() => {
+    if (isAdmin) router.replace('/admin?tab=opsHealth#mo-ban');
+  }, [isAdmin, router]);
 
   if (!initialized || status === 'loading') return <Center>Đang tải…</Center>;
   if (status !== 'authenticated')
@@ -25,26 +29,7 @@ export default function GoLiveCockpitPage() {
     );
   if (user?.role !== 'ADMIN') return <Center>Chỉ quản trị viên mới xem được Bảng kiểm Giờ G.</Center>;
 
-  return (
-    <main id="admin-main" className="mx-auto w-full max-w-2xl px-4 py-6 text-stone-900 md:max-w-6xl">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="min-w-0 break-words font-display text-xl font-semibold">Bảng kiểm Giờ G</h1>
-        <BackLink href="/admin" showOnPhone>
-          ← Trang quản trị
-        </BackLink>
-      </div>
-      <p className="mt-1 text-sm text-stone-600">
-        Đỏ là chặn mở bán, vàng là cần người phụ trách xác nhận. Bấm link dưới mỗi mục để sang đúng chỗ sửa. Bảng kiểm chỉ đọc: không bật tắt cờ nào, không hiện
-        giá trị khoá bí mật.
-      </p>
-      <div className="mt-4">
-        <CockpitBoard />
-      </div>
-      <div className="mt-8 border-t border-stone-200 pt-6">
-        <PilotOrdersPanel />
-      </div>
-    </main>
-  );
+  return <Center>Đang mở Bảng kiểm Giờ G…</Center>;
 }
 
 function Center({ children }: { children: React.ReactNode }) {
