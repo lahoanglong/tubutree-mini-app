@@ -14,8 +14,8 @@ import { RailCell, RailShell } from '@/components/mini/product-rail';
 import { Section } from '@/components/mini/section';
 import { SectionHeader } from '@/components/mini/section-header';
 
-/** Chiều cao dải khi dựng đầy đủ ở khổ điện thoại và máy tính (đo ở e2e `san-pham-hub-cls.web`); chỉ để giữ chỗ khi server chưa biết khách đã xem gì. */
-const RESERVED_HEIGHT = 'h-[250px]';
+/** Chiều cao dải khi dựng đầy đủ (276px) cộng khoảng cách tới khối sau (16px), đo ở e2e `san-pham-hub-cls.web`; chỉ để giữ chỗ khi server chưa biết khách đã xem gì. */
+const RESERVED_HEIGHT = 'h-[292px]';
 
 const subscribeNever = () => () => undefined;
 
