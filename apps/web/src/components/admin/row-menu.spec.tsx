@@ -101,7 +101,7 @@ describe('RowMenu: khung menu nằm trong màn', () => {
         <button type="button">Gỡ</button>
       </RowMenu>,
     );
-    expect(c.querySelector('summary')!.className).toContain('aria-busy:opacity-60');
+    for (const cls of ['aria-busy:opacity-60', 'sm:min-w-9', '[&::-webkit-details-marker]:hidden']) expect([...c.querySelector('summary')!.classList]).toContain(cls);
   });
 });
 

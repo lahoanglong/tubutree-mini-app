@@ -36,24 +36,8 @@ import type { ExternalClaimsSeed } from '@/components/admin/external-claims-tab'
 import type { CommunityView } from '@/components/admin/community-moderation-tab';
 import { AdminScreenTracker } from '@/components/admin/admin-screen-tracker';
 import { lazyTab, Center } from './_tabs/shared';
-import {
-  DEFAULT_TAB,
-  noelTabState,
-  adminTabs,
-  staffTabs,
-  firstAllowedTab,
-  isWasteInboxKey,
-  WASTE_INBOX_SEEDS,
-  adminNavGroups,
-  configSectionForQuery,
-  isPartnerTab,
-  partnerTabForQuery,
-  partnerTabsFor,
-  isTabKey,
-  TABS,
-  type Tab,
-  type WasteInboxKey,
-} from './admin-tabs';
+import { DEFAULT_TAB, TABS, WASTE_INBOX_SEEDS, adminNavGroups, adminTabs, configSectionForQuery, firstAllowedTab, isPartnerTab, isTabKey, isWasteInboxKey } from './admin-tabs';
+import { noelTabState, partnerTabForQuery, partnerTabsFor, staffTabs, type Tab, type WasteInboxKey } from './admin-tabs';
 import type { ReturnsFilter } from './_tabs/returns-tab';
 import { readUrlState, queueSort, queueStatus, writeConfigSection, writeUrlState, INBOX_ORDER_QUEUE, NO_ORDERS_URL_EXTRAS } from './admin-url-state';
 

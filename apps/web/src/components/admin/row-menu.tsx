@@ -58,7 +58,7 @@ export function RowMenu({ label, busy, children }: { label: string; busy?: boole
       <summary
         aria-label={label}
         aria-busy={busy || undefined}
-        className={`${BTN_XS_SECONDARY} inline-flex min-w-11 cursor-pointer list-none items-center justify-center aria-busy:opacity-60 sm:min-w-9[&::-webkit-details-marker]:hidden`}
+        className={`${BTN_XS_SECONDARY} inline-flex min-w-11 cursor-pointer list-none items-center justify-center aria-busy:opacity-60 sm:min-w-9 [&::-webkit-details-marker]:hidden`}
       >
         <MoreHorizontal aria-hidden="true" className="h-4 w-4" />
       </summary>
