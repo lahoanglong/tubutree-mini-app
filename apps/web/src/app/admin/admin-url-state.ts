@@ -69,7 +69,9 @@ export function writeUrlState(tab: Tab, recycling: RecyclingFilter | '', pancake
   if (tab === 'orders' && orders.from) sp.set('from', orders.from);
   if (tab === 'orders' && orders.to) sp.set('to', orders.to);
   const qs = sp.toString();
-  window.history.replaceState(null, '', `${window.location.pathname}${qs ? `?${qs}` : ''}`);
+  // Bấm lại đúng mục đang mở: tab con của Sức khoẻ hệ thống (sau dấu #) vẫn đang hiện nên địa chỉ phải giữ nó.
+  const hash = tab === 'opsHealth' && new URLSearchParams(window.location.search).get('tab') === tab ? window.location.hash : '';
+  window.history.replaceState(null, '', `${window.location.pathname}${qs ? `?${qs}` : ''}${hash}`);
 }
 
 /** Ghi tab con của Cấu hình vào phần sau dấu #. replaceState không phát hashchange, nên tự báo để Cấu hình đang mở sẵn cũng đổi tab con. */

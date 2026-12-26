@@ -1,6 +1,6 @@
 'use client';
 
-import Link from 'next/link';
+import { FixAnchor } from './fix-anchor';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { loadErrorText } from '@/lib/admin-error-text';
 import { formatDateTime } from '@/lib/format-date';
@@ -134,9 +134,9 @@ function Card({ card }: { card: CockpitCard }) {
       ) : null}
       <div className="mt-2 flex flex-wrap gap-x-4">
         {links.map((l) => (
-          <Link key={l.href} href={l.href} className="inline-flex min-h-[44px] items-center text-xs font-medium text-forest-700 underline sm:min-h-0">
+          <FixAnchor key={l.href} href={l.href} className="inline-flex min-h-[44px] items-center text-xs font-medium text-forest-700 underline sm:min-h-0">
             Mở {l.label}
-          </Link>
+          </FixAnchor>
         ))}
       </div>
     </article>
@@ -154,9 +154,9 @@ function OpenRow({ row, card }: { row: CockpitRow; card: CockpitCard }) {
       <p className="mt-0.5 break-words text-stone-700">{row.detail}</p>
       {row.hint ? <p className="mt-0.5 break-words text-stone-600">{row.hint}</p> : null}
       {fix ? (
-        <Link href={fix.href} className="mt-0.5 inline-flex min-h-[44px] items-center font-medium text-forest-700 underline sm:min-h-0">
+        <FixAnchor href={fix.href} className="mt-0.5 inline-flex min-h-[44px] items-center font-medium text-forest-700 underline sm:min-h-0">
           Sửa ở {fix.label}
-        </Link>
+        </FixAnchor>
       ) : (
         <p className="mt-0.5 text-stone-500">Sửa trên máy chủ (biến môi trường, Redis, backup hoặc migration).</p>
       )}

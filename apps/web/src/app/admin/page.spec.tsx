@@ -5595,8 +5595,8 @@ describe('admin/page: Hôm nay, đơn chuyển khoản, người dùng thật (R
     expect(scroll).toHaveBeenCalled();
     click([...container.querySelectorAll('nav[aria-label="Mục quản trị"] button:not([aria-expanded])')].find((b) => navLabel(b) === 'Sức khoẻ hệ thống')!);
     await flush();
-    expect(cards()).toHaveLength(1);
-    expect(first()).not.toBe('Đơn ERP bị từ chối');
+    expect(cards()).toHaveLength(0);
+    expect(container.querySelector('[data-health-tabs] [role="tab"][aria-selected="true"]')?.textContent).toBe('Cần xem');
   });
 
   it('thẻ yêu cầu xoá tài khoản mở tab Người dùng và cuộn tới khối yêu cầu xoá', async () => {

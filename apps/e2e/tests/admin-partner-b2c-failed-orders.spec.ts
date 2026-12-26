@@ -81,7 +81,7 @@ for (const size of [{ w: 375, h: 800 }, { w: 1280, h: 900 }]) {
       return { ok: true };
     });
 
-    await page.goto('/admin?tab=opsHealth');
+    await page.goto('/admin?tab=opsHealth#don-can-xu-ly');
     const card = page.locator('section[aria-label="Đơn ERP bị từ chối"]');
     await expect(card).toBeVisible();
     await expect(card).toContainText('TB1234567');

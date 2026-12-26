@@ -7,6 +7,8 @@ import { cardFixLinks, rowFixLink, splitPhones, type CockpitCard, type GoLiveCoc
 
 const auth = vi.hoisted(() => ({ value: { user: { role: 'ADMIN' } as { role: string } | null, status: 'authenticated', initialized: true } }));
 vi.mock('@/lib/auth-context', () => ({ useAuth: () => auth.value }));
+const router = vi.hoisted(() => ({ replace: vi.fn() }));
+vi.mock('next/navigation', async (original) => ({ ...(await original<typeof import('next/navigation')>()), useRouter: () => router }));
 
 let mounted: Rendered[] = [];
 afterEach(() => {
@@ -71,14 +73,14 @@ describe('golive-api: link sửa', () => {
     expect(href('db.legal_policies', 'legal')).toBe('/admin?tab=config#chinh-sach');
     expect(href('db.company_identity', 'legal')).toBe('/admin?tab=config#thong-tin-cua-hang');
     expect(href('db.ops_thresholds', 'infra')).toBe('/admin?tab=config#cai-dat-ky-thuat');
-    expect(href('cockpit.pancake.recent_sync', 'pancake')).toBe('/admin?tab=opsHealth');
+    expect(href('cockpit.pancake.recent_sync', 'pancake')).toBe('/admin?tab=opsHealth#ket-noi');
     expect(href('cockpit.waste.lane_mailin', 'waste')).toBe('/admin?tab=waste');
     // Biến thể chưa gắn Pancake: mở thẳng chip "Chưa gắn Pancake" ở bàn đối soát tồn, không phải trang Sức khoẻ chung.
     expect(href('cockpit.pancake.unlinked_variants', 'pancake')).toBe('/admin/doi-soat-kho?flag=UNLINKED');
   });
 
   it('thẻ "Pancake và kho" có thêm link Đối soát tồn kho; thẻ catalog mở Kiểm tra catalog; thẻ khác một link', () => {
-    expect(cardFixLinks('pancake').map((l) => l.href)).toEqual(['/admin?tab=opsHealth', '/admin/doi-soat-kho']);
+    expect(cardFixLinks('pancake').map((l) => l.href)).toEqual(['/admin?tab=opsHealth#ket-noi', '/admin/doi-soat-kho']);
     expect(cardFixLinks('catalog').map((l) => l.href)).toEqual(['/admin?tab=catalogQuality']);
     expect(cardFixLinks('legal')).toHaveLength(1);
   });
@@ -247,7 +249,7 @@ describe('CockpitBoard', () => {
     expect(cardLink?.getAttribute('href')).toBe('/admin?tab=config#thong-tin-cua-hang');
     const pancakeLinks = [...c.querySelectorAll('[data-testid="gio-g-card-pancake"] a')].map((a) => [a.getAttribute('href'), a.textContent]);
     expect(pancakeLinks).toEqual([
-      ['/admin?tab=opsHealth', 'Mở Sức khoẻ hệ thống'],
+      ['/admin?tab=opsHealth#ket-noi', 'Mở Sức khoẻ hệ thống'],
       ['/admin/doi-soat-kho', 'Mở Đối soát tồn kho'],
     ]);
   });
@@ -569,24 +571,11 @@ describe('/admin/gio-g: chỉ ADMIN', () => {
     expect(m.calls).toHaveLength(0);
   });
 
-  it('ADMIN thấy tiêu đề và cả hai khối', async () => {
+  it('ADMIN được đưa sang tab Mở bán của Sức khoẻ hệ thống', async () => {
     const { default: Page } = await import('./page');
-    const m = mockFetch({ '/admin/golive/cockpit': { body: COCKPIT }, '/admin/golive/pilot-orders': { body: { ...COCKPIT_EMPTY_PILOT } } });
-    vi.stubGlobal('fetch', m.fn);
     const r = render(<Page />);
     mounted.push(r);
-    await flush(8);
-    expect(r.container.querySelector('h1')?.textContent).toBe('Bảng kiểm Giờ G');
-    expect(r.container.querySelectorAll('[data-testid^="gio-g-card-"]')).toHaveLength(6);
-    expect(r.container.textContent).toContain('Không có đơn thử nào.');
+    await flush(4);
+    expect(router.replace).toHaveBeenCalledWith('/admin?tab=opsHealth#mo-ban');
   });
 });
-
-const COCKPIT_EMPTY_PILOT: PilotOrdersView = {
-  marker: '[PILOT]',
-  confirmText: 'XOA DON THU',
-  windowDays: 45,
-  truncated: false,
-  orders: [],
-  counts: { CANCEL: 0, ARCHIVE: 0, MANUAL: 0, DONE: 0 },
-};
