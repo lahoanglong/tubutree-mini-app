@@ -75,7 +75,7 @@ export function CatalogDiffBoard() {
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" onClick={() => csv.mutate()} disabled={csv.isPending || !report} className={`${BTN_SECONDARY} inline-flex min-h-[44px] items-center gap-1`}>
           <Download className="h-4 w-4" aria-hidden="true" />
-          {csv.isPending ? 'Đang tạo file…' : 'Tải CSV'}
+          {csv.isPending ? 'Đang tải…' : 'Tải tệp'}
         </button>
         <button type="button" onClick={() => {
             fresh.current = true;
@@ -105,7 +105,7 @@ export function CatalogDiffBoard() {
           </div>
           {hidden > 0 && (
             <Notice tone="warning" role="status">
-              Còn {hidden} dòng chưa hiện: bảng chỉ có {report.rows.length} dòng nặng nhất. Bấm «Tải CSV» để có đủ.
+              Còn {hidden} dòng chưa hiện: bảng chỉ có {report.rows.length} dòng nặng nhất. Bấm «Tải tệp» để có đủ.
             </Notice>
           )}
           {report.rows.length === 0 ? (

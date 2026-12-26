@@ -1,6 +1,6 @@
 'use client';
 
-import { Fragment, useEffect, useId, useState } from 'react';
+import { Fragment, useEffect, useId, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { PICKER_MIN_CHARS } from '@/lib/admin-client';
 import { INPUT_CLASS } from './ui';
@@ -59,7 +59,10 @@ export function SearchPicker({
   queryProblem,
   debounceMs = 250,
   className = 'w-full',
+  compact = false,
 }: {
+  /** Ô nằm trong hàng lọc: không có dòng nhắc khi chưa gõ, kết quả nổi đè lên trang thay vì đẩy trang xuống. Hàng chứa ô phải `relative`. */
+  compact?: boolean;
   value: PickedItem | null;
   onChange: (v: PickedItem | null) => void;
   /** Kèm cả dòng kết quả vừa bấm (null khi bấm "Đổi"), cho form cần hơn `{ id, label }`. */
@@ -81,6 +84,8 @@ export function SearchPicker({
   const enabled = typed.length >= PICKER_MIN_CHARS && debounced.length >= PICKER_MIN_CHARS && !(queryProblem?.(debounced) ?? null);
   const q = useQuery({ queryKey: [queryKey, debounced], queryFn: () => search(debounced), enabled, staleTime: 30_000 });
   const listId = useId();
+  const [open, setOpen] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
 
   if (value) {
     return (
@@ -95,7 +100,7 @@ export function SearchPicker({
             onChange(null);
             onPickOption?.(null);
           }}
-          className="min-h-[44px] shrink-0 px-2 text-xs font-medium text-forest-700 underline sm:min-h-0"
+          className={`min-h-[44px] shrink-0 text-xs font-medium text-forest-700 underline sm:min-h-0 ${compact ? '-mr-2.5 min-w-[44px] sm:mr-0 sm:min-w-0' : 'px-2'}`}
         >
           Đổi
         </button>
@@ -107,19 +112,43 @@ export function SearchPicker({
   const options = result?.options ?? [];
   const waiting = !problem && typed.length >= PICKER_MIN_CHARS && (typed !== debounced || q.isFetching);
 
+  const showResults = !compact || (open && typed.length > 0);
   return (
-    <div className={className}>
+    <div
+      className={compact ? `${className} lg:relative` : className}
+      onFocus={compact ? () => setOpen(true) : undefined}
+      onBlur={compact ? (e) => !e.currentTarget.contains(e.relatedTarget) && setOpen(false) : undefined}
+      onKeyDown={
+        compact
+          ? (e) => {
+              if (e.key !== 'Escape') return;
+              // Đang đứng ở một kết quả thì nút đó sắp biến mất: trả tiêu điểm về ô gõ trước khi đóng.
+              inputRef.current?.focus();
+              setOpen(false);
+            }
+          : undefined
+      }
+    >
       <input
+        ref={inputRef}
         type="search"
         aria-label={label}
-        aria-controls={listId}
+        aria-controls={showResults ? listId : undefined}
         placeholder={placeholder}
         value={text}
-        onChange={(e) => setText(e.target.value)}
+        onChange={(e) => {
+          setText(e.target.value);
+          setOpen(true);
+        }}
         maxLength={100}
-        className={`${INPUT_CLASS} min-h-[44px] sm:min-h-[36px]`}
+        className={`${INPUT_CLASS} min-h-[44px] sm:min-h-[36px] ${compact ? 'max-sm:px-2 max-sm:placeholder:text-xs' : ''}`}
       />
-      <div id={listId}>
+      {showResults && <div
+        id={listId}
+        // Safari không đưa tiêu điểm vào nút khi bấm: giữ tiêu điểm ở ô gõ để cú bấm chọn không bị tính là rời ô.
+        onMouseDown={compact ? (e) => e.preventDefault() : undefined}
+        className={compact ? 'absolute inset-x-0 top-full z-20 mt-1 rounded-control border border-stone-200 bg-stone-0 px-2 pb-2 pt-1 shadow-card lg:right-auto lg:w-80' : undefined}
+      >
         {typed.length < PICKER_MIN_CHARS && <p className="mt-1 text-xs text-stone-500">Gõ ít nhất {PICKER_MIN_CHARS} ký tự để tìm.</p>}
         {problem && <p className="mt-1 text-xs text-stone-500">{problem}</p>}
         {waiting && <p className="mt-1 text-xs text-stone-500">Đang tìm…</p>}
@@ -165,7 +194,7 @@ export function SearchPicker({
         {!waiting && (result?.more ?? 0) > 0 && (
           <p className="mt-1 text-xs text-stone-500">Còn {result!.more} kết quả khác — gõ cụ thể hơn để thu hẹp.</p>
         )}
-      </div>
+      </div>}
     </div>
   );
 }

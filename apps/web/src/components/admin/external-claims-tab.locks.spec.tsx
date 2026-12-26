@@ -2,7 +2,7 @@
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ExternalClaimsTab } from './external-claims-tab';
-import { answerAsk, answerConfirm, click, confirmDialog, flush, render, type Rendered } from '@/test-utils/dom';
+import { answerAsk, answerConfirm, click, confirmDialog, flush, render, selectValue, type Rendered } from '@/test-utils/dom';
 import { EXTERNAL_FUNNEL, EXTERNAL_FUNNEL_PATH, EXTERNAL_PHOTO_CLAIMS_EMPTY, EXTERNAL_PHOTO_CLAIMS_PATH, EXTERNAL_READINESS, EXTERNAL_READINESS_PATH } from '@/test-utils/fixtures/external-funnel';
 
 // W96B: Duyệt / Huỷ / Đảo điểm / Giữ điểm yêu cầu tích điểm đơn sàn và Gắn đơn / Từ chối lần gửi mã (Điểm Xanh của khách) giữ khoá tới khi danh sách
@@ -208,7 +208,7 @@ describe('ExternalClaimsTab: Huỷ / Đảo điểm giữ khoá', () => {
   it('"Đảo điểm" (thu hồi Điểm Xanh): xong mà danh sách chưa về thì chạm lại không mở hộp hỏi, đúng một POST reverse', async () => {
     claimRows = [claim({ state: 'CREDITED', reviewReason: null })];
     const c = await mount();
-    click(Array.from(c.querySelectorAll<HTMLButtonElement>('[role="tab"]')).find((b) => b.textContent === 'Đã cộng')!);
+    selectValue(c.querySelector('select[aria-label="Lọc yêu cầu"]'), 's:CREDITED');
     await flush();
     const list = gate();
     listGate = list.promise;
@@ -250,7 +250,7 @@ describe('ExternalClaimsTab: Giữ điểm / Huỷ và mở lại mã giữ kho�
   it('"Giữ điểm, gỡ cờ" (đơn hoàn một phần): xong mà danh sách chưa về thì chạm lại không mở hộp hỏi, đúng một POST keep-points', async () => {
     claimRows = [claim({ state: 'CREDITED', reviewReason: 'Đơn hoàn một phần', orderStatus: 'PARTIAL_RETURN' })];
     const c = await mount();
-    click(Array.from(c.querySelectorAll<HTMLButtonElement>('[role="tab"]')).find((b) => b.textContent === 'Đã cộng')!);
+    selectValue(c.querySelector('select[aria-label="Lọc yêu cầu"]'), 's:CREDITED');
     await flush();
     const list = gate();
     listGate = list.promise;

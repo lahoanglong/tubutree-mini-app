@@ -82,16 +82,16 @@ Trạng thái ghi theo `git merge-base --is-ancestor` với `origin/main`; "LIVE
 
 **Là gì:** so danh mục Pancake với web: lệch giá, lệch tồn, bán/tắt khác nhau, món thiếu một bên, ẩn trên StoreCake (chỉ để biết).
 **Ai dùng:** tab này chỉ ADMIN (trang "Đối soát tồn Pancake" chung cho KHO + ADMIN).
-**Đi đâu:** `/admin/doi-soat-kho` → tab "Pancake ↔ web" (tiêu đề "Đối soát Pancake ↔ web"; đường dẫn trực tiếp `?tab=pancake-web`).
+**Đi đâu:** `/admin/doi-soat-kho` → tab "So với web" (tiêu đề "Đối soát Pancake và web"; đường dẫn trực tiếp `?tab=pancake-web`).
 
 **Các bước**
-1. Mở trang, chọn tab "Pancake ↔ web".
+1. Mở trang, chọn tab "So với web".
 2. Đọc tóm tắt: số biến thể Pancake, số biến thể web đã gắn, số dòng cần xem, giờ đọc.
 3. Lọc bằng các chip cờ (nặng trước: Pancake đã xoá mà web còn bán; web còn bán nhưng không thấy trên Pancake; lệch giá; Pancake còn bán web đang tắt; có trên Pancake chưa có trên web; lệch tồn).
 4. Cần số mới: bấm "Đọc lại".
-5. Muốn đủ mọi dòng: bấm "Tải CSV" (kèm cột "Cách xử lý").
+5. Muốn đủ mọi dòng: bấm "Tải tệp" (kèm cột "Cách xử lý").
 
-**Giới hạn:** kết quả giữ 5 phút; "Đọc lại" tối đa 1 lần mỗi 30 giây; bảng chỉ hiện các dòng nặng nhất (phần còn lại có trong CSV). MỖI lần bấm đọc là một lượt đọc cả danh mục Pancake.
+**Giới hạn:** kết quả giữ 5 phút; "Đọc lại" tối đa 1 lần mỗi 30 giây; bảng chỉ hiện các dòng nặng nhất (phần còn lại có trong tệp tải về). MỖI lần bấm đọc là một lượt đọc cả danh mục Pancake.
 **Rủi ro:** đọc dở (thiếu trang, ít hơn tổng báo, danh mục rỗng, quá nửa món web "không thấy trên Pancake") thì hiện lỗi chứ không hiện báo cáo: chờ rồi thử lại. Đừng bấm "Đọc lại" dồn dập. Chưa chạy thật trên PROD: chạy thử một lần bằng tài khoản ADMIN và so vài dòng với Pancake.
 **Kiểm / hoàn tác:** chỉ đọc, không ghi DB, không ghi Pancake. Sửa lệch ở Pancake rồi chạy "Đồng bộ danh mục Pancake" (Sức khoẻ hệ thống); giá sửa tay ở web sẽ bị lượt đồng bộ ghi đè.
 

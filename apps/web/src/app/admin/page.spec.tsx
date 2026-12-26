@@ -4667,7 +4667,7 @@ describe('admin/page — Cộng đồng và hoá đơn VAT trên "Việc cần x
     const admin = await mount();
     expect(navItems(admin.container)).toContain('Tích điểm đơn sàn');
     expect(admin.container.querySelector('h2')!.textContent).toBe('Tích điểm đơn sàn');
-    expect(admin.container.querySelector('[data-external-funnel] h3')?.textContent).toBe('Phễu tích điểm đơn sàn');
+    expect(admin.container.querySelector('[data-external-stats] summary')?.textContent).toBe('Số liệu tích điểm đơn sàn');
     expect(admin.container.querySelector('[data-external-setup] summary')?.textContent).toBe('Cài đặt và thẻ in mã QR');
     admin.unmount();
     mounted = [];
@@ -4679,7 +4679,7 @@ describe('admin/page — Cộng đồng và hoá đơn VAT trên "Việc cần x
       const r = await mount();
       expect(navItems(r.container)).toContain('Tích điểm đơn sàn');
       expect(r.container.querySelector('h2')!.textContent).toBe('Tích điểm đơn sàn');
-      expect(r.container.querySelector('[data-external-funnel]')).not.toBeNull();
+      expect(r.container.querySelector('[data-external-stats]')).not.toBeNull();
       expect(r.container.querySelector('[data-external-setup]')).toBeNull();
       r.unmount();
       mounted = [];
@@ -5562,7 +5562,7 @@ describe('admin/page: Hôm nay, đơn chuyển khoản, người dùng thật (R
     const list = api.calls.filter((c) => c.url.includes('/admin/external-claims?')).at(-1)!.url;
     expect(list).toContain('attention=partial_refund');
     expect(list).not.toContain('state=');
-    expect(container.querySelector('[data-attention-part="partial"]')!.getAttribute('aria-pressed')).toBe('true');
+    expect(container.querySelector<HTMLSelectElement>('select[aria-label="Lọc yêu cầu"]')!.value).toBe('a:partial_refund');
   });
 
   it('thẻ Tích điểm đơn sàn có việc chờ duyệt thì mở chip "Chờ duyệt" như cũ', async () => {
@@ -5576,7 +5576,7 @@ describe('admin/page: Hôm nay, đơn chuyển khoản, người dùng thật (R
     click(container.querySelector('[data-inbox="externalPoints"]')!);
     await flush();
     expect(api.calls.filter((c) => c.url.includes('/admin/external-claims?')).at(-1)!.url).toContain('state=REVIEW');
-    expect(container.querySelector('[data-review-pill]')!.getAttribute('aria-pressed')).toBe('true');
+    expect(container.querySelector<HTMLSelectElement>('select[aria-label="Lọc yêu cầu"]')!.value).toBe('s:REVIEW');
   });
 
   it('thẻ đơn đối tác đẩy lỗi mở Sức khoẻ hệ thống, danh sách đơn ERP lên đầu màn; mở lại từ menu thì về chỗ cũ', async () => {

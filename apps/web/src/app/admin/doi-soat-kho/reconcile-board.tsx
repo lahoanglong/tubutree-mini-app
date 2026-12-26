@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query';
-import { Download } from 'lucide-react';
+import { Download, RefreshCw } from 'lucide-react';
 import { ProductEditDrawer } from '@/components/admin/product-edit-drawer';
 import { ADMIN_TABULAR } from '@/components/admin/tabular-nums';
 import { BTN_SECONDARY, FIELD_XS, ListSkeleton, LoadError, Notice, ToneBadge, chipClass } from '@/components/admin/ui';
@@ -31,6 +31,9 @@ const FLAG_META: Record<ReconcileFlag, { label: string; tone: Tone; hint: string
 
 const DRIFT_OPTIONS = [0, 1, 3, 5, 10, 20] as const;
 const CATEGORY_KEY = ['admin-category-options'] as const;
+
+/** Điện thoại chỉ còn biểu tượng (chữ vẫn có cho trình đọc màn hình) để cả hàng lọc nằm gọn trên 390px. */
+const BAR_BUTTON = `${BTN_SECONDARY} inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center gap-1.5 px-2 sm:min-h-[36px] sm:px-3`;
 
 const signed = (n: number) => (n > 0 ? `+${n}` : String(n));
 /** Trần ô tìm, bằng `@MaxLength` của `PancakeReconcileQuery.q` ở API (input-limits.spec đối chiếu). */
@@ -89,77 +92,66 @@ export function ReconcileBoard({ canEdit }: { canEdit: boolean }) {
   const hidden = report ? (flag ? report.counts[flag] : report.counts.withIssues) - rows.length : 0;
 
   return (
-    <section className={`space-y-3 ${ADMIN_TABULAR}`} aria-labelledby="reconcile-title">
-      <div className="flex flex-wrap items-end justify-between gap-2">
-        <h2 id="reconcile-title" className="text-base font-semibold">
-          Biến thể cần xem
-        </h2>
-        <div className="flex items-end gap-2">
-          <label className="text-xs text-stone-600">
-            Ngưỡng lệch
-            <select
-              value={minDrift}
-              onChange={(e) => setMinDrift(Number(e.target.value))}
-              className={`${FIELD_XS} mt-1 block min-h-[44px]`}
-              aria-describedby="reconcile-drift-hint"
-            >
-              {DRIFT_OPTIONS.map((n) => (
-                <option key={n} value={n}>
-                  {n === 0 ? 'Mọi mức lệch' : `Lệch trên ${n}`}
-                </option>
-              ))}
-            </select>
-          </label>
-          <button type="button" onClick={() => void q.refetch()} disabled={q.isFetching} className={`${BTN_SECONDARY} min-h-[44px]`}>
-            {q.isFetching ? 'Đang tải…' : 'Tải lại'}
-          </button>
-        </div>
-      </div>
-      <div className="flex items-end gap-2">
-        <label className="min-w-0 flex-1 text-xs text-stone-600">
-          Tìm SKU hoặc tên sản phẩm
-          <input
-            type="search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            maxLength={RECONCILE_SEARCH_MAX}
-            placeholder="Vd: TB-NRC hoặc nuoc rua chen"
-            className={`${FIELD_XS} mt-1 block min-h-[44px] w-full`}
-            data-reconcile-search
-          />
-        </label>
+    <section className={`space-y-2 sm:space-y-3 ${ADMIN_TABULAR}`} aria-labelledby="reconcile-title">
+      <h2 id="reconcile-title" className="sr-only">
+        Biến thể cần xem
+      </h2>
+      <div className="flex items-center gap-2" data-reconcile-bar>
+        <input
+          type="search"
+          aria-label="Tìm SKU hoặc tên sản phẩm"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          maxLength={RECONCILE_SEARCH_MAX}
+          placeholder="Mã, tên món"
+          className={`${FIELD_XS} w-0 flex-1 max-sm:placeholder:text-sm`}
+          data-reconcile-search
+        />
+        <select aria-label="Ngưỡng lệch" value={minDrift} onChange={(e) => setMinDrift(Number(e.target.value))} className={`${FIELD_XS} w-[7.5rem] shrink-0`}>
+          {DRIFT_OPTIONS.map((n) => (
+            <option key={n} value={n}>
+              {n === 0 ? 'Mọi mức lệch' : `Lệch trên ${n}`}
+            </option>
+          ))}
+        </select>
         <button
           type="button"
           onClick={() => csv.mutate()}
           disabled={csv.isPending || !report}
           aria-busy={csv.isPending || undefined}
-          className={`${BTN_SECONDARY} inline-flex min-h-[44px] shrink-0 items-center gap-1.5`}
+          className={BAR_BUTTON}
           title="Mọi dòng lệch khớp bộ lọc, không cắt như bảng, kèm cột Cách xử lý"
           data-reconcile-csv
         >
           <Download aria-hidden="true" className="h-4 w-4" />
-          {csv.isPending ? 'Đang tải…' : 'Tải CSV'}
+          <span className="sr-only sm:not-sr-only">{csv.isPending ? 'Đang tải…' : 'Tải tệp'}</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => void q.refetch()}
+          disabled={q.isFetching}
+          aria-busy={q.isFetching || undefined}
+          className={BAR_BUTTON}
+          title="Tải lại"
+          data-reconcile-reload
+        >
+          <RefreshCw aria-hidden="true" className={`h-4 w-4 ${q.isFetching ? 'motion-safe:animate-spin' : ''}`} />
+          <span className="sr-only sm:not-sr-only">{q.isFetching ? 'Đang tải…' : 'Tải lại'}</span>
         </button>
       </div>
       {csv.isError && (
         <Notice tone="danger" role="alert">
-          Không tải được file CSV: {actionErrorText(csv.error)}
+          Không tải được tệp: {actionErrorText(csv.error)}
         </Notice>
       )}
-      <p id="reconcile-drift-hint" className="text-xs text-stone-500">
-        Tồn cửa hàng đúng ra = số Pancake lần đồng bộ gần nhất − số đang giữ chỗ cho đơn chưa đẩy. Trang chỉ đọc: sửa tồn ở Pancake rồi chờ lượt đồng bộ kế tiếp.
-      </p>
 
       {q.isLoading && <ListSkeleton label="Đang tải bảng đối soát tồn" rows={4} className="h-16" />}
       {q.isError && <LoadError message={actionErrorText(q.error)} onRetry={() => q.refetch()} retrying={q.isFetching} />}
 
       {report && (
         <>
-          <p className="text-sm text-stone-700" data-reconcile-summary>
-            Đã quét {report.counts.scanned} biến thể{shownTerm ? ` khớp «${shownTerm}»` : ''} ({report.counts.linked} đã gắn Pancake), {report.counts.withIssues} cần xem.
-            {report.lastSyncedAt ? ` Pancake đồng bộ gần nhất ${formatDateTime(report.lastSyncedAt)}.` : ' Chưa nhận số tồn nào từ Pancake.'}
-          </p>
-          <div className="flex flex-wrap gap-2" role="group" aria-label="Lọc theo loại lệch">
+          {!report.lastSyncedAt && <Notice tone="warning">Chưa nhận số tồn nào từ Pancake.</Notice>}
+          <div className="-mx-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:px-0 [&>button]:shrink-0" role="group" aria-label="Lọc theo loại lệch">
             <button type="button" aria-pressed={flag === null} onClick={() => setFlag(null)} className={chipClass(flag === null)}>
               Tất cả ({report.counts.withIssues})
             </button>
@@ -171,7 +163,7 @@ export function ReconcileBoard({ canEdit }: { canEdit: boolean }) {
           </div>
           {hidden > 0 && (
             <Notice tone="warning" role="status">
-              Còn {hidden} dòng{flag ? ` «${FLAG_META[flag].label}»` : ''} chưa hiện: bảng chỉ có {report.rows.length} dòng nặng nhất. Bấm «Tải CSV» để có đủ mọi dòng, hoặc tìm theo SKU.
+              Còn {hidden} dòng{flag ? ` «${FLAG_META[flag].label}»` : ''} chưa hiện: bảng chỉ có {report.rows.length} dòng nặng nhất. Bấm «Tải tệp» để có đủ mọi dòng, hoặc tìm theo SKU.
             </Notice>
           )}
           {rows.length === 0 && hidden === 0 ? (
@@ -244,6 +236,10 @@ export function ReconcileBoard({ canEdit }: { canEdit: boolean }) {
               ))}
             </ul>
           )}
+          <p className="text-xs text-stone-600" data-reconcile-summary>
+            Đã quét {report.counts.scanned} biến thể{shownTerm ? ` khớp «${shownTerm}»` : ''} ({report.counts.linked} đã gắn Pancake), {report.counts.withIssues} cần xem.
+            {report.lastSyncedAt && ` Pancake đồng bộ gần nhất ${formatDateTime(report.lastSyncedAt)}.`}
+          </p>
         </>
       )}
 

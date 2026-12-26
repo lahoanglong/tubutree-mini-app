@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
+import { HelpButton } from '@/components/admin/help-button';
 import { LoadError, chipClass } from '@/components/admin/ui';
 import { getOpsAccess } from '@/lib/admin-client';
 import { useAuth } from '@/lib/auth-context';
@@ -15,17 +16,18 @@ import BackLink from '@/components/back-link';
 
 type StockTab = 'reconcile' | 'plan' | 'catalog';
 
-const TABS: { key: StockTab; label: string; title: string; intro: string }[] = [
+const TABS: { key: StockTab; label: string; title: string; intro: string; note?: string }[] = [
   {
     key: 'reconcile',
     label: 'Đối soát tồn',
     title: 'Đối soát tồn Pancake',
     intro: 'Biến thể hàng kho Tubu đang bán có tồn cửa hàng lệch Pancake, tồn âm, hoặc chưa gắn Pancake.',
+    note: 'Tồn cửa hàng đúng ra = số Pancake lần đồng bộ gần nhất − số đang giữ chỗ cho đơn chưa đẩy. Trang chỉ đọc: sửa tồn ở Pancake rồi chờ lượt đồng bộ kế tiếp.',
   },
   {
     key: 'catalog',
-    label: 'Pancake ↔ web',
-    title: 'Đối soát Pancake ↔ web',
+    label: 'So với web',
+    title: 'Đối soát Pancake và web',
     intro: 'Món lệch giá, lệch tồn, bán/ẩn khác nhau hoặc thiếu một bên giữa Pancake và web. Đọc trực tiếp từ Pancake, chỉ đọc, không sửa gì.',
   },
   {
@@ -93,22 +95,28 @@ export default function StockReconcilePage() {
   const current = tabs.find((t) => t.key === tab) ?? tabs[0]!;
   const active = current.key;
   return (
-    <main id="admin-main" className="mx-auto w-full max-w-2xl px-4 py-6 text-stone-900 md:max-w-5xl">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="min-w-0 break-words font-display text-xl font-semibold">{current.title}</h1>
-        <BackLink href="/admin" showOnPhone>
-          ← Trang quản trị
-        </BackLink>
+    <main id="admin-main" className="mx-auto w-full max-w-2xl px-4 pb-6 pt-1 text-stone-900 md:max-w-5xl md:pt-4">
+      <div className="flex flex-wrap items-center gap-x-2 md:gap-y-1">
+        <h1 className="min-w-0 flex-1 break-words font-display text-base font-semibold md:flex-none md:text-xl">{current.title}</h1>
+        {/* `key`: đổi bảng thì khung giải thích của bảng cũ đóng lại. */}
+        <HelpButton key={active}>
+          <p>{current.intro}</p>
+          {current.note && <p>{current.note}</p>}
+        </HelpButton>
+        <div className="md:order-1 md:ml-auto">
+          <BackLink href="/admin" showOnPhone>
+            ← Trang quản trị
+          </BackLink>
+        </div>
+        <div className="flex w-full gap-1.5 overflow-x-auto md:w-auto [&>button]:shrink-0" role="group" aria-label="Chọn bảng kho" data-stock-tabs>
+          {tabs.map((t) => (
+            <button key={t.key} type="button" aria-pressed={active === t.key} onClick={() => selectTab(t.key)} className={chipClass(active === t.key)}>
+              {t.label}
+            </button>
+          ))}
+        </div>
       </div>
-      <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label="Chọn bảng kho" data-stock-tabs>
-        {tabs.map((t) => (
-          <button key={t.key} type="button" aria-pressed={active === t.key} onClick={() => selectTab(t.key)} className={chipClass(active === t.key)}>
-            {t.label}
-          </button>
-        ))}
-      </div>
-      <p className="mt-2 text-sm text-stone-600">{current.intro}</p>
-      <div className="mt-4">{active === 'plan' ? <RestockPlanner /> : active === 'catalog' ? <CatalogDiffBoard /> : <ReconcileBoard canEdit={isAdmin} />}</div>
+      <div className="mt-1 md:mt-3">{active === 'plan' ? <RestockPlanner /> : active === 'catalog' ? <CatalogDiffBoard /> : <ReconcileBoard canEdit={isAdmin} />}</div>
     </main>
   );
 }

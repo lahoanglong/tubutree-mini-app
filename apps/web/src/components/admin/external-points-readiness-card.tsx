@@ -1,6 +1,7 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
+import { ChevronDown } from 'lucide-react';
 import { getExternalPointsReadiness, type ExternalPointsReadiness, type ExternalPointsReadinessCheck } from '@/lib/admin-client';
 import { groupThousands } from '@/lib/external-claims';
 import { formatDateTime } from '@/lib/format-date';
@@ -50,37 +51,48 @@ function Row({ label, value, tone, note }: { label: string; value: string; tone:
   );
 }
 
+export const useExternalPointsReadiness = () =>
+  useQuery({ queryKey: ['admin-external-points-readiness'], queryFn: getExternalPointsReadiness, staleTime: 60_000 });
+
+/** Nhãn các mục hỏng. Yêu cầu chờ duyệt không tính: đó là việc hằng ngày, đã có danh sách ngay trên màn. */
+export function readinessProblems(r: ExternalPointsReadiness): string[] {
+  const failed = r.checks.filter((c) => !c.ok && c.key !== 'review_backlog').map((c) => readinessCheckText(c.key, r).label.replace(/ \(.*\)$/, ''));
+  return r.mssZaloEnabled && !r.mssConfigured ? [...failed, 'Nhắn Zalo qua MSS'] : failed;
+}
+
 /**
- * Khối kiểm Go-Live ở đầu tab Tích điểm đơn sàn: một dòng kết luận (đủ điều kiện bật hay chưa) rồi từng điều kiện. Chỉ số và cấu hình, không
- * dữ liệu khách. Cờ khách (`loyalty.marketplace_claim_enabled`) chính là công tắc Go-Live nên chỉ báo trạng thái, không tính vào "đủ điều kiện".
+ * Khối kiểm Go-Live của tab Tích điểm đơn sàn: một dòng kết luận, mở ra là từng điều kiện. Chỉ số và cấu hình, không dữ liệu khách. Cờ khách
+ * (`loyalty.marketplace_claim_enabled`) chính là công tắc Go-Live nên chỉ báo trạng thái, không tính vào "đủ điều kiện".
+ * Tab đặt khối này hai chỗ: `top` chỉ hiện khi có mục hỏng hoặc không tải được, `bottom` chỉ hiện khi mọi mục đều đạt.
  */
-export function ExternalPointsReadinessCard() {
-  const q = useQuery({ queryKey: ['admin-external-points-readiness'], queryFn: getExternalPointsReadiness, staleTime: 60_000 });
+export function ExternalPointsReadinessCard({ place }: { place: 'top' | 'bottom' }) {
+  const q = useExternalPointsReadiness();
   const r = q.data;
+  if (q.isError) {
+    if (place === 'bottom') return null;
+    return (
+      <LoadError onRetry={() => void q.refetch()} retrying={q.isFetching}>
+        Không tải được trạng thái sẵn sàng.
+      </LoadError>
+    );
+  }
+  if (!r) return null;
+  const problems = readinessProblems(r);
+  if (place === (problems.length > 0 ? 'bottom' : 'top')) return null;
   return (
-    <section aria-labelledby="external-readiness-title" data-external-readiness className="rounded-card border border-stone-200 bg-stone-0 p-4 shadow-card">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 id="external-readiness-title" className="font-display text-sm font-semibold text-stone-900">
-          Sẵn sàng triển khai tích điểm sàn
-        </h3>
-        {r && (
-          <span data-readiness-verdict={r.ready ? 'ready' : 'not-ready'}>
+    <details data-external-readiness className={`group rounded-card border bg-stone-0 ${problems.length > 0 ? 'border-danger-fg' : 'border-stone-200'}`}>
+      <summary className="flex min-h-[44px] cursor-pointer items-center gap-x-2 px-3 text-sm font-medium text-stone-900 sm:min-h-[36px]">
+        <span className="min-w-0">{problems.length > 0 ? `Chưa đạt: ${problems.join(', ')}` : 'Điều kiện tích điểm đơn sàn'}</span>
+        {/* Chỉ hỏng phần nhắn Zalo thì vẫn đủ điều kiện bật: không ghi "Đủ điều kiện" cạnh "Chưa đạt". */}
+        {(problems.length === 0 || !r.ready) && (
+          <span className="shrink-0" data-readiness-verdict={r.ready ? 'ready' : 'not-ready'}>
             <ToneBadge tone={r.ready ? 'success' : 'danger'}>{r.ready ? 'Đủ điều kiện bật' : 'Chưa đủ điều kiện'}</ToneBadge>
           </span>
         )}
-      </div>
-      {q.isError ? (
-        <div className="mt-3">
-          <LoadError onRetry={() => void q.refetch()} retrying={q.isFetching}>
-            Không tải được trạng thái sẵn sàng.
-          </LoadError>
-        </div>
-      ) : !r ? (
-        <p role="status" className="mt-3 text-xs text-stone-500">
-          Đang tải…
-        </p>
-      ) : (
-        <ul className="mt-2 divide-y divide-stone-100">
+        <ChevronDown aria-hidden="true" className="ml-auto h-4 w-4 shrink-0 group-open:rotate-180" />
+      </summary>
+      <div className="border-t border-stone-200 px-3 py-1">
+        <ul className="divide-y divide-stone-100">
           <Row
             label="Tích điểm đơn sàn với khách"
             value={r.claimEnabled ? 'đang bật' : 'đang tắt'}
@@ -99,7 +111,7 @@ export function ExternalPointsReadinessCard() {
             note={r.mssZaloEnabled && !r.mssConfigured ? 'Cờ bật nhưng máy chủ thiếu biến MSS: chưa có tin Zalo nào được gửi.' : 'Không bắt buộc: tắt thì khách vẫn nhận tin trong app.'}
           />
         </ul>
-      )}
-    </section>
+      </div>
+    </details>
   );
 }

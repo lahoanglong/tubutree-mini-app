@@ -54,6 +54,16 @@ function stub(opts: { claims?: unknown[]; attempts?: unknown[]; events?: unknown
 
 const buttons = (root: ParentNode) => [...root.querySelectorAll('button')].map((b) => b.textContent);
 const btn = (root: ParentNode, text: string) => [...root.querySelectorAll('button')].find((b) => b.textContent === text) ?? null;
+const filterOf = (root: ParentNode) => root.querySelector<HTMLSelectElement>('select[aria-label="Lọc yêu cầu"]')!;
+const optionText = (root: ParentNode, value: string) => [...filterOf(root).options].find((o) => o.value === value)?.textContent;
+/** Khối số liệu ở cuối trang đóng sẵn: mở rồi trả về thẻ phễu. */
+async function openFunnel(root: ParentNode) {
+  const stats = root.querySelector<HTMLDetailsElement>('[data-external-stats]')!;
+  stats.open = true;
+  stats.dispatchEvent(new Event('toggle'));
+  await flush();
+  return stats.querySelector('[data-external-funnel]')!;
+}
 
 describe('ExternalClaimsTab', () => {
   it('cờ tích điểm đơn sàn tắt: admin thấy băng vàng; bật thì không; nhân viên không gọi cấu hình', async () => {
@@ -311,9 +321,7 @@ describe('ExternalClaimsTab', () => {
     const m = stub({ claims: [] });
     const r = mount(<ExternalClaimsTab isAdmin canAct meId="ad1" />);
     await flush();
-    const select = r.container.querySelector<HTMLSelectElement>('select[aria-label="Lọc việc cần chú ý"]')!;
-    expect([...select.options].map((o) => o.textContent)).toEqual(['Mọi yêu cầu', 'Đã cộng mà đơn đã đóng', 'Kẹt chờ quá lâu', 'Đã cộng, đơn hoàn một phần', 'Xác nhận yếu']);
-    selectValue(select, 'closed_credited');
+    selectValue(filterOf(r.container), 'a:closed_credited');
     await flush();
     const last = m.calls.filter((c) => c.url.includes('/admin/external-claims?')).at(-1)!;
     expect(last.url).toContain('attention=closed_credited');
@@ -333,11 +341,17 @@ describe('ExternalClaimsTab', () => {
     const lastClaimsUrl = (m: { calls: { url: string }[] }) => m.calls.filter((c) => c.url.includes('/admin/external-claims?')).at(-1)!.url;
     const chips = (root: ParentNode) => [...root.querySelectorAll<HTMLButtonElement>('[data-attention-part]')];
 
-    it('hiện chip kèm số cho phần có việc, ẩn phần bằng 0; không gọi hộp việc khi chỉ có quyền xem', async () => {
+    it('ô lọc kèm số cho phần có việc, phần bằng 0 không có số; không gọi hộp việc khi chỉ có quyền xem', async () => {
       stubWithInbox({ review: 0, attempts: 3, partial: 2, closed: 1, stale: 0 });
       const r = mount(<ExternalClaimsTab isAdmin canAct meId="ad1" />);
       await flush();
-      expect(chips(r.container).map((c) => c.textContent)).toEqual(['Đã cộng, đơn hoàn một phần (2)', 'Đã cộng mà đơn đã đóng (1)', 'Lần gửi mã chưa ghép (3)']);
+      expect(['s:REVIEW', 'a:partial_refund', 'a:closed_credited', 'a:stale'].map((v) => optionText(r.container, v))).toEqual([
+        'Chờ duyệt',
+        'Hoàn một phần (2)',
+        'Đơn đã đóng (1)',
+        'Kẹt chờ lâu',
+      ]);
+      expect(chips(r.container).map((c) => c.textContent)).toEqual(['Hoàn một phần (2)', 'Đơn đã đóng (1)', 'Mã chưa ghép (3)']);
       r.unmount();
       mounted = [];
       const m = stubWithInbox({ review: 4 });
@@ -355,55 +369,40 @@ describe('ExternalClaimsTab', () => {
       expect(r.container.textContent).toContain('Không có yêu cầu nào khớp.');
     });
 
-    it('bấm chip hoàn một phần gửi attention=partial_refund và bỏ lọc trạng thái; chip chờ duyệt về state=REVIEW', async () => {
+    it('chọn hoàn một phần gửi attention=partial_refund và bỏ lọc trạng thái; chọn chờ duyệt về state=REVIEW', async () => {
       const m = stubWithInbox({ review: 2, partial: 2 });
       const r = mount(<ExternalClaimsTab isAdmin canAct meId="ad1" />);
       await flush();
-      click(chips(r.container).find((c) => c.dataset.attentionPart === 'partial')!);
+      expect(filterOf(r.container).className).toContain('min-h-[44px]');
+      selectValue(filterOf(r.container), 'a:partial_refund');
       await flush();
       expect(lastClaimsUrl(m)).toContain('attention=partial_refund');
       expect(lastClaimsUrl(m)).not.toContain('state=');
-      expect(chips(r.container).find((c) => c.dataset.attentionPart === 'partial')!.getAttribute('aria-pressed')).toBe('true');
-      expect(chips(r.container).some((c) => c.dataset.attentionPart === 'review')).toBe(false);
-      click(r.container.querySelector<HTMLButtonElement>('[data-review-pill]')!);
+      expect(filterOf(r.container).value).toBe('a:partial_refund');
+      selectValue(filterOf(r.container), 's:REVIEW');
       await flush();
       expect(lastClaimsUrl(m)).toContain('state=REVIEW');
       expect(lastClaimsUrl(m)).not.toContain('attention=');
+      expect(filterOf(r.container).value).toBe('s:REVIEW');
     });
 
-    it('chip ảnh đơn: ẩn khi đang ở màn kiểm duyệt; bấm từ màn khác thì về màn đó và xoá ô tìm để khối ảnh hiện ra', async () => {
-      const m = stubWithInbox({ review: 0, photos: 2, partial: 1 });
+    it('"Chờ duyệt" đếm cả ảnh đơn', async () => {
+      stubWithInbox({ review: 1, photos: 2, partial: 1 });
       const r = mount(<ExternalClaimsTab isAdmin canAct meId="ad1" />);
       await flush();
-      const chip = (part: string) => chips(r.container).find((c) => c.dataset.attentionPart === part);
-      expect(chip('photos')).toBeUndefined();
-      click(chip('partial')!);
-      await flush();
-      const search = r.container.querySelector<HTMLInputElement>('input[type="search"], input[maxlength]')!;
-      typeInto(search, 'TB123');
-      await flush();
-      expect(chip('photos')!.textContent).toBe('Ảnh đơn chờ duyệt (2)');
-      click(chip('photos')!);
-      await flush();
-      expect(search.value).toBe('');
-      expect(lastClaimsUrl(m)).toContain('state=REVIEW');
+      expect(optionText(r.container, 's:REVIEW')).toBe('Chờ duyệt (3)');
     });
 
-    it('pill "Đang kiểm duyệt": có số đếm từ hộp việc, bấm về state=REVIEW, cao tối thiểu 44px, aria-pressed theo bộ lọc', async () => {
-      const m = stubWithInbox({ review: 4, partial: 1 });
+    it('nút "Mã chưa ghép" đưa tới khối lần gửi mã, bộ lọc giữ nguyên', async () => {
+      const scroll = vi.fn();
+      Element.prototype.scrollIntoView = scroll;
+      const m = stubWithInbox({ attempts: 3 });
       const r = mount(<ExternalClaimsTab isAdmin canAct meId="ad1" />);
       await flush();
-      const pill = () => r.container.querySelector<HTMLButtonElement>('[data-review-pill]')!;
-      expect(pill().textContent).toContain('Đang kiểm duyệt');
-      expect(pill().querySelector('[data-review-count]')!.textContent).toBe('4');
-      expect(pill().className).toContain('min-h-[44px]');
-      click(chips(r.container).find((c) => c.dataset.attentionPart === 'partial')!);
-      await flush();
-      expect(pill().getAttribute('aria-pressed')).toBe('false');
-      click(pill());
-      await flush();
+      expect(scroll).not.toHaveBeenCalled();
+      click(btn(r.container, 'Mã chưa ghép (3)'));
+      expect((scroll.mock.contexts[0] as HTMLElement).textContent).toContain('Lần gửi mã');
       expect(lastClaimsUrl(m)).toContain('state=REVIEW');
-      expect(pill().getAttribute('aria-pressed')).toBe('true');
     });
 
     it('seed mở thẳng phần được chọn: hoàn một phần gửi attention=partial_refund ngay lần tải đầu, không tải trạng thái REVIEW trước', async () => {
@@ -450,7 +449,7 @@ describe('ExternalClaimsTab', () => {
     await flush();
     expect(scroll).toHaveBeenCalledTimes(1);
     expect(r.container.querySelectorAll('[data-external-claim]')).toHaveLength(2);
-    click(btn(r.container, 'Tất cả')!);
+    selectValue(filterOf(r.container), 's:');
     await flush();
     expect(scroll).toHaveBeenCalledTimes(1);
   });
@@ -471,19 +470,19 @@ describe('ExternalClaimsTab', () => {
     expect(confirmDialog()!.querySelector('[data-confirm="cancel"]')!.textContent).toBe('Đóng');
   });
 
-  it('bấm chip trạng thái thì bỏ bộ lọc chú ý', async () => {
+  it('chọn trạng thái thì bỏ bộ lọc chú ý', async () => {
     const m = stub({ claims: [] });
     const r = mount(<ExternalClaimsTab isAdmin canAct meId="ad1" />);
     await flush();
-    const select = r.container.querySelector<HTMLSelectElement>('select[aria-label="Lọc việc cần chú ý"]')!;
-    selectValue(select, 'stale');
+    const select = filterOf(r.container);
+    selectValue(select, 'a:stale');
     await flush();
-    click([...r.container.querySelectorAll('[role="tab"]')].find((t) => t.textContent === 'Đã cộng')!);
+    selectValue(select, 's:CREDITED');
     await flush();
     const last = m.calls.filter((c) => c.url.includes('/admin/external-claims?')).at(-1)!;
     expect(last.url).toContain('state=CREDITED');
     expect(last.url).not.toContain('attention=');
-    expect(select.value).toBe('');
+    expect(select.value).toBe('s:CREDITED');
   });
 
   describe('claim PHONE (đơn chat): thông tin người nhận và ghi chú khi SĐT xác minh cũ', () => {
@@ -661,8 +660,7 @@ describe('w17-03: nút duyệt nhanh SĐT cũ', () => {
     const cskh = mount(<ExternalClaimsTab isAdmin={false} canAct meId="cs1" />);
     await flush();
     expect(buttons(cskh.container)).toContain(BTN);
-    const tab = [...cskh.container.querySelectorAll<HTMLButtonElement>('[role="tab"]')].find((b) => b.getAttribute('aria-selected') === 'false')!;
-    click(tab);
+    selectValue(filterOf(cskh.container), 's:PENDING');
     await flush();
     expect(buttons(cskh.container)).not.toContain(BTN);
     cskh.unmount();
@@ -741,7 +739,7 @@ describe('ExternalClaimsTab: phễu, cài đặt và thẻ in mã QR (W43)', () 
       const m = stub();
       const r = mount(<ExternalClaimsTab {...who} meId="x1" />);
       await flush();
-      const card = r.container.querySelector('[data-external-funnel]')!;
+      const card = await openFunnel(r.container);
       expect(card.querySelector('h3')!.textContent).toBe('Phễu tích điểm đơn sàn');
       expect(r.container.querySelectorAll('h2')).toHaveLength(1);
       expect(card.textContent).toContain('Lượt gửi mã: 1.250 (quét 900, gõ tay 300)');
@@ -763,7 +761,7 @@ describe('ExternalClaimsTab: phễu, cài đặt và thẻ in mã QR (W43)', () 
     const m = stub({ claims: [] });
     const r = mount(<ExternalClaimsTab isAdmin={false} canAct meId="s1" />);
     await flush();
-    const card = r.container.querySelector('[data-external-funnel]')!;
+    const card = await openFunnel(r.container);
     expect(card.querySelector('[data-funnel-weak-confirm]')!.textContent).toBe('14 yêu cầu phải duyệt, 5 còn đang chờ');
     expect(card.textContent).toContain('Xác nhận yếu (khách nhập đúng 4 số cuối nhưng đơn sàn chỉ hiện 2 số để so)');
     expect(dlProblems(card)).toEqual([]);
@@ -772,7 +770,8 @@ describe('ExternalClaimsTab: phễu, cài đặt và thẻ in mã QR (W43)', () 
     const last = m.calls.filter((c) => c.url.includes('/admin/external-claims?')).at(-1)!;
     expect(last.url).toContain('attention=weak_confirm');
     expect(last.url).not.toContain('state=');
-    expect(r.container.querySelector<HTMLSelectElement>('select[aria-label="Lọc việc cần chú ý"]')!.value).toBe('weak_confirm');
+    expect(filterOf(r.container).value).toBe('a:weak_confirm');
+    expect(document.activeElement).toBe(filterOf(r.container));
   });
 
   it('W68: hết yêu cầu đang chờ thì không có nút xem; API cũ không trả weakConfirm thì không có dòng', async () => {
@@ -784,7 +783,7 @@ describe('ExternalClaimsTab: phễu, cài đặt và thẻ in mã QR (W43)', () 
     vi.stubGlobal('fetch', vi.fn(m.fn));
     const r = mount(<ExternalClaimsTab isAdmin={false} canAct meId="s1" />);
     await flush();
-    const card = r.container.querySelector('[data-external-funnel]')!;
+    const card = await openFunnel(r.container);
     expect(card.querySelector('[data-funnel-weak-confirm]')!.textContent).toBe('3 yêu cầu phải duyệt, 0 còn đang chờ');
     expect(card.querySelector('[data-funnel-weak-open]')).toBeNull();
     r.unmount();
@@ -799,7 +798,7 @@ describe('ExternalClaimsTab: phễu, cài đặt và thẻ in mã QR (W43)', () 
     vi.stubGlobal('fetch', vi.fn(m2.fn));
     const r2 = mount(<ExternalClaimsTab isAdmin={false} canAct meId="s1" />);
     await flush();
-    expect(r2.container.querySelector('[data-external-funnel] [data-funnel-no-phone]')).not.toBeNull();
+    expect((await openFunnel(r2.container)).querySelector('[data-funnel-no-phone]')).not.toBeNull();
     expect(r2.container.querySelector('[data-funnel-weak-confirm]')).toBeNull();
   });
 
@@ -819,7 +818,7 @@ describe('ExternalClaimsTab: phễu, cài đặt và thẻ in mã QR (W43)', () 
     vi.stubGlobal('fetch', vi.fn((u: string, i?: RequestInit) => (u.includes('/funnel') && fail ? Promise.resolve(new Response('{}', { status: 500 })) : base(u, i))));
     const r = mount(<ExternalClaimsTab isAdmin={false} canAct={false} meId="kt1" />);
     await flush();
-    const card = r.container.querySelector('[data-external-funnel]')!;
+    const card = await openFunnel(r.container);
     expect(card.textContent).toContain('Không tải được số liệu.');
     fail = false;
     click(btn(card, 'Thử lại'));
