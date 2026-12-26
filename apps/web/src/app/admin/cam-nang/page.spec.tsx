@@ -6,8 +6,8 @@ import GuideAdminPage from './page';
 const auth = vi.hoisted(() => ({ value: { user: { role: 'ADMIN' } as { role: string } | null, status: 'authenticated', initialized: true } }));
 vi.mock('@/lib/auth-context', () => ({ useAuth: () => auth.value }));
 vi.mock('@/components/admin/articles-card', () => ({
-  ArticlesCard: ({ role, openId, initialReviewOnly, onDirtyChange }: { role: string; openId?: string | null; initialReviewOnly?: boolean; onDirtyChange?: (dirty: boolean) => void }) => (
-    <div data-testid="articles-card" data-role={role} data-open={openId ?? ''} data-review={String(initialReviewOnly ?? false)}>
+  ArticlesCard: ({ role, board, openId, initialReviewOnly, onDirtyChange }: { role: string; board?: string; openId?: string | null; initialReviewOnly?: boolean; onDirtyChange?: (dirty: boolean) => void }) => (
+    <div data-testid="articles-card" data-role={role} data-board={board} data-open={openId ?? ''} data-review={String(initialReviewOnly ?? false)}>
       <button type="button" onClick={() => onDirtyChange?.(true)}>
         gõ dở
       </button>
@@ -27,6 +27,8 @@ vi.mock('@/components/admin/article-ideas-card', () => ({
   ),
 }));
 
+const placesOn = vi.hoisted(() => ({ value: false }));
+vi.mock('@/lib/use-public-config', async (orig) => ({ ...(await orig<typeof import('@/lib/use-public-config')>()), useArticlePlacesEnabled: () => placesOn.value }));
 vi.mock('@/components/admin/search-stats-card', () => ({ SearchStatsCard: () => <div data-testid="search-card" /> }));
 vi.mock('@/components/admin/article-comments-card', () => ({ ArticleCommentsCard: () => <div data-testid="comments-card" /> }));
 
@@ -113,6 +115,67 @@ describe('/admin/cam-nang: bài đang soạn dở', () => {
   });
 });
 
+const openHelp = async (c: HTMLElement) => {
+  click(c.querySelector('button[aria-label="Hướng dẫn"]'));
+  await flush();
+  return document.querySelector('[role="dialog"]')!.textContent ?? '';
+};
+const tabs = (c: HTMLElement) => Array.from(c.querySelectorAll('[role="group"][aria-label="Chọn mục"] button')).map((b) => b.textContent);
+const board = (c: HTMLElement) => c.querySelector('[data-testid="articles-card"]')?.getAttribute('data-board');
+
+describe('/admin/cam-nang: một hàng tab', () => {
+  afterEach(() => {
+    placesOn.value = false;
+  });
+
+  it('chủ thấy đủ mục trong một hàng, gồm Lịch đăng và Chủ đề; bấm thì đổi bảng', async () => {
+    const { c } = await mount();
+    expect(tabs(c)).toEqual(['Bài viết', 'Lịch đăng', 'Chủ đề', 'Ý tưởng', 'Bình luận', 'Video', 'Hiệu quả', 'Sức khoẻ', 'Google']);
+    expect(board(c)).toBe('articles');
+    click(byText(c, 'button', 'Lịch đăng'));
+    expect(board(c)).toBe('schedule');
+    click(byText(c, 'button', 'Chủ đề'));
+    expect(board(c)).toBe('topics');
+  });
+
+  it('nhân viên MARKETING giữ đúng các bảng trước đây; Địa điểm chỉ hiện khi cờ địa điểm bật', async () => {
+    auth.value = { user: { role: 'STAFF' }, status: 'authenticated', initialized: true };
+    placesOn.value = true;
+    const { c } = await mount(['MARKETING']);
+    expect(tabs(c)).toEqual(['Bài viết', 'Lịch đăng', 'Chủ đề', 'Ý tưởng', 'Bình luận', 'Địa điểm']);
+    click(byText(c, 'button', 'Địa điểm'));
+    expect(board(c)).toBe('places');
+  });
+
+  it('mở thẳng từ link bình luận: tab Bình luận được cuộn vào khung sau khi biết quyền', async () => {
+    const seen: (string | null)[] = [];
+    const proto = Element.prototype as { scrollIntoView?: () => void };
+    const old = proto.scrollIntoView;
+    proto.scrollIntoView = function (this: Element) {
+      seen.push(this.textContent);
+    };
+    window.history.replaceState(null, '', '/admin/cam-nang?xem=binh-luan-cho-duyet');
+    auth.value = { user: { role: 'STAFF' }, status: 'authenticated', initialized: true };
+    try {
+      await mount(['MARKETING']);
+      expect(seen.at(-1)).toBe('Bình luận');
+    } finally {
+      proto.scrollIntoView = old;
+      window.history.replaceState(null, '', '/');
+    }
+  });
+
+  it('đang gõ dở mà bấm Lịch đăng cũng hỏi trước', async () => {
+    const { c } = await mount();
+    click(byText(c, 'button', 'gõ dở'));
+    click(byText(c, 'button', 'Lịch đăng'));
+    await flush();
+    answerConfirm(false);
+    await flush();
+    expect(board(c)).toBe('articles');
+  });
+});
+
 describe('/admin/cam-nang: mở từ thẻ ở Hôm nay', () => {
   afterEach(() => window.history.replaceState(null, '', '/'));
 
@@ -145,14 +208,17 @@ describe('/admin/cam-nang: ai vào được', () => {
     const { c, calls } = await mount();
     expect(c.querySelector('[data-testid="articles-card"]')?.getAttribute('data-role')).toBe('ADMIN');
     expect(calls.some((x) => x.url.includes('/admin/ops/access'))).toBe(false);
-    expect(c.textContent).toContain('hiện trên web sau tối đa 10 phút');
+    expect(c.textContent).not.toContain('tối đa 10 phút');
+    expect(await openHelp(c)).toContain('hiện trên web sau tối đa 10 phút');
   });
 
   it('nhân viên nhóm MARKETING vào được với vai STAFF và được dặn "Gửi duyệt"', async () => {
     auth.value = { user: { role: 'STAFF' }, status: 'authenticated', initialized: true };
     const { c } = await mount(['MARKETING']);
     expect(c.querySelector('[data-testid="articles-card"]')?.getAttribute('data-role')).toBe('STAFF');
-    expect(c.textContent).toContain('Gửi duyệt');
+    const help = await openHelp(c);
+    expect(help).toContain('Gửi duyệt');
+    expect(help).not.toContain('Search Console');
   });
 
   it('nhân viên nhóm khác bị từ chối bằng một câu rõ ràng', async () => {
@@ -216,9 +282,9 @@ describe('/admin/cam-nang: tab Bình luận', () => {
     expect(c.querySelector('[data-testid="comments-card"]')).not.toBeNull();
   });
 
-  it('lời giới thiệu đầu trang nhắc cả tab Bình luận (chủ biết chỗ duyệt bình luận)', async () => {
+  it('hướng dẫn nhắc cả mục Bình luận (chủ biết chỗ duyệt bình luận)', async () => {
     const { c } = await mount();
-    expect(c.textContent).toContain('Tab Bình luận: duyệt, ẩn, xoá, ghim bình luận của khách');
+    expect(await openHelp(c)).toContain('Bình luận: duyệt, ẩn, xoá, ghim bình luận của khách');
   });
 });
 

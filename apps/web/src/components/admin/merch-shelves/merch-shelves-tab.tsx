@@ -4,7 +4,8 @@ import { useEffect, useRef, useState, type DragEvent, type KeyboardEvent, type M
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AdminImage } from '@/components/admin/admin-image';
 import { ProductPicker } from '@/components/admin/product-picker';
-import { BTN_LINK, BTN_LINK_DANGER, BTN_PRIMARY, BTN_SECONDARY, BTN_SMALL, Field, INPUT_CLASS, ListSkeleton, LoadError, Notice, ToneBadge } from '@/components/admin/ui';
+import { HelpDrawerButton } from '@/components/admin/help-drawer-button';
+import { BTN_LINK, BTN_LINK_DANGER, BTN_SECONDARY, BTN_SMALL, chipClass, Field, INPUT_CLASS, ListSkeleton, LoadError, Notice, ToneBadge } from '@/components/admin/ui';
 import { VnDateTimeInput } from '@/components/admin/vn-date-input';
 import { ProductCard } from '@/components/mini/product-card';
 import { actionErrorText, loadErrorText } from '@/lib/admin-error-text';
@@ -24,6 +25,7 @@ import {
   type MerchShelfView,
 } from './api';
 import { MerchOrderPanel } from './merch-order-panel';
+import { SaveBar, useBarMessage, useFocusWhenClean, type BarMessage } from './save-bar';
 import { WARNING_TEXT, addPins, draftFromPin, draftFromProduct, draftIssues, isDirty, movePin, previewCards, removePin, toPinInputs, updatePin, type DraftPin } from './editor';
 
 const DEFAULT_KEY = 'home_featured';
@@ -42,7 +44,8 @@ const stayHere = (e: MouseEvent) => {
   if (e.target instanceof Element && e.target.closest('a')) e.preventDefault();
 };
 
-function ShelfPreview({ pins, shelfKey }: { pins: readonly DraftPin[]; shelfKey: string }) {
+/** `curated`: kệ Bán chạy chưa đủ số bán thật, khách chỉ thấy đúng các món ghim. */
+function ShelfPreview({ pins, shelfKey, curated }: { pins: readonly DraftPin[]; shelfKey: string; curated: boolean }) {
   const cards = previewCards(pins);
   const variant = shelfKey === 'best_sellers' ? 'rank' : 'grid';
   return (
@@ -50,7 +53,12 @@ function ShelfPreview({ pins, shelfKey }: { pins: readonly DraftPin[]; shelfKey:
       <h3 id="merch-preview-title" className="text-sm font-semibold text-stone-900">
         Khách sẽ thấy ở đầu kệ
       </h3>
-      <p className="text-xs text-stone-600">Theo bản nháp đang sửa; món ẩn, hết hàng, ngoài danh mục hoặc ngoài khung giờ không hiện. Sau các món này là danh sách thường như hôm nay.</p>
+      <p className="text-xs text-stone-600">
+        Theo bản nháp đang sửa; món ẩn, hết hàng, ngoài danh mục hoặc ngoài khung giờ không hiện.{' '}
+        {curated && cards.length > 0
+          ? 'Bán chạy nhất chưa đủ số bán thật: khách thấy tiêu đề “Tubu chọn cho bạn” với đúng các món ghim, không đánh số hạng.'
+          : 'Sau các món này là danh sách thường như hôm nay.'}
+      </p>
       {cards.length === 0 ? (
         <p data-testid="merch-preview-empty" className="rounded-control bg-stone-50 px-3 py-6 text-center text-sm text-stone-500">
           Chưa có món nào sẽ hiện: khách thấy kệ như hôm nay.
@@ -83,20 +91,18 @@ function ShelfPreview({ pins, shelfKey }: { pins: readonly DraftPin[]; shelfKey:
   );
 }
 
+/** Chỉ hiện khi có lối vào trống, hoặc khi không kiểm được. */
 function EmptyEntrances() {
   const q = useQuery({ queryKey: ['admin-merch-empty-entrances'], queryFn: getEmptyEntrances });
+  if (q.isPending || (q.isSuccess && q.data.entrances.length === 0)) return null;
   return (
     <section aria-labelledby="merch-empty-title" className="space-y-2 rounded-card border border-stone-200 bg-stone-0 p-3">
       <h3 id="merch-empty-title" className="text-sm font-semibold text-stone-900">
         Lối vào đang trống
       </h3>
       <p className="text-xs text-stone-600">Khách bấm vào những lối này sẽ gặp trang rỗng. Thêm hàng hoặc tạm ẩn lối vào ở tab tương ứng.</p>
-      {q.isPending ? (
-        <ListSkeleton label="Đang kiểm lối vào" rows={2} className="h-10" />
-      ) : q.isError ? (
+      {q.isError ? (
         <LoadError message={loadErrorText(q.error)} onRetry={() => q.refetch()} retrying={q.isFetching} />
-      ) : q.data.entrances.length === 0 ? (
-        <p className="text-sm text-success-fg">Mọi lối vào đều có hàng.</p>
       ) : (
         <ul className="divide-y divide-stone-100">
           {q.data.entrances.map((e) => (
@@ -212,8 +218,8 @@ function PinRow({
 type Mode = 'pins' | MerchOrderKind;
 const MODES: readonly { mode: Mode; label: string }[] = [
   { mode: 'pins', label: 'Món ghim' },
-  { mode: 'home_banners', label: 'Banner Trang chủ' },
-  { mode: 'home_combos', label: 'Combo Trang chủ' },
+  { mode: 'home_banners', label: 'Banner' },
+  { mode: 'home_combos', label: 'Combo' },
 ];
 
 /**
@@ -224,16 +230,16 @@ export function MerchShelvesTab() {
   const [mode, setMode] = useState<Mode>('pins');
   const [opened, setOpened] = useState<readonly Mode[]>(['pins']);
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-lg font-semibold text-stone-900">Xếp kệ</h2>
-        <div role="group" aria-label="Phần cần xếp" className="flex flex-wrap gap-1">
+    <div className="space-y-2">
+      <h2 className="sr-only">Xếp kệ</h2>
+      <div className="flex items-center justify-between gap-2">
+        <div role="group" aria-label="Phần cần xếp" className="flex flex-wrap gap-1.5">
           {MODES.map((m) => (
             <button
               key={m.mode}
               type="button"
               aria-pressed={mode === m.mode}
-              className={mode === m.mode ? BTN_PRIMARY : BTN_SECONDARY}
+              className={chipClass(mode === m.mode)}
               onClick={() => {
                 setMode(m.mode);
                 setOpened((o) => (o.includes(m.mode) ? o : [...o, m.mode]));
@@ -243,6 +249,15 @@ export function MerchShelvesTab() {
             </button>
           ))}
         </div>
+        <HelpDrawerButton title="Xếp kệ dùng thế nào">
+          <p>
+            Món ghim: ghim tối đa 12 món lên đầu Trang chủ, Bán chạy hoặc từng danh mục. Món hết hàng, bị ẩn hoặc hết khung giờ tự rơi khỏi kệ; phần còn lại vẫn xếp như
+            hôm nay.
+          </p>
+          <p>Banner, Combo: thứ tự trên Trang chủ, có tác dụng ngay khi lưu.</p>
+          <p>Đổi chỗ: kéo số thứ tự, bấm ↑ ↓, hoặc bấm phím mũi tên khi đang đứng ở số thứ tự.</p>
+          <p>Kệ đang tắt thì vẫn xếp và lưu trước được. Quản trị viên bật kệ ở tab Cấu hình, phần &quot;Tất cả tham số (JSON)&quot;, dòng merch.shelves_enabled.</p>
+        </HelpDrawerButton>
       </div>
       {opened.map((m) => (
         <div key={m} hidden={m !== mode}>
@@ -267,7 +282,7 @@ function PinShelves() {
   const [loadedFrom, setLoadedFrom] = useState<MerchShelfView | null>(null);
   const [saved, setSaved] = useState<DraftPin[]>([]);
   const [draft, setDraft] = useState<DraftPin[]>([]);
-  const [message, setMessage] = useState<{ tone: 'success' | 'danger' | 'warning' | 'info'; text: string } | null>(null);
+  const [message, setMessage] = useState<BarMessage | null>(null);
   const [conflict, setConflict] = useState(false);
   const [busy, setBusy] = useState<'add' | 'suggest' | 'save' | null>(null);
   const [suggestions, setSuggestions] = useState<MerchProductView[] | null>(null);
@@ -295,6 +310,13 @@ function PinShelves() {
   const maxPins = view?.maxPins ?? 12;
   const status = view?.status ?? overview.data?.status;
   const dirty = isDirty(draft, saved);
+  const { region, arm } = useFocusWhenClean(dirty);
+  const shown = useBarMessage(message, dirty);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const picker = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (pickerOpen) picker.current?.querySelector('input')?.focus();
+  }, [pickerOpen]);
   const issues = draftIssues(draft);
 
   const move = (from: number, to: number, focus: boolean) => {
@@ -348,11 +370,12 @@ function PinShelves() {
     setMessage(null);
     try {
       const next = await saveMerchShelf(shelfKey, view.version, toPinInputs(draft));
+      arm();
       qc.setQueryData(['admin-merch-shelf', shelfKey], next);
       void qc.invalidateQueries({ queryKey: ['admin-merch-shelves'] });
       setMessage({
         tone: 'success',
-        text: next.status.enabled ? 'Đã lưu kệ. Khách thấy thứ tự mới trong vài phút.' : 'Đã lưu kệ. Cờ Xếp kệ đang tắt nên khách chưa thấy thay đổi.',
+        text: next.status.enabled ? 'Đã lưu kệ. Khách thấy thứ tự mới trong vài phút.' : 'Đã lưu kệ. Kệ đang tắt nên khách chưa thấy thay đổi.',
       });
     } catch (e) {
       if (e instanceof ApiError && e.status === 409) setConflict(true);
@@ -372,24 +395,41 @@ function PinShelves() {
   const shelves = overview.data?.shelves ?? [];
   const groups = (['home', 'best_sellers', 'category'] as const).map((kind) => ({ kind, items: shelves.filter((s) => s.kind === kind) })).filter((g) => g.items.length > 0);
 
-  return (
-    <div className="space-y-4">
-      <div className="space-y-1">
-        <p className="text-sm text-stone-600">Ghim tối đa {maxPins} món lên đầu kệ. Món hết hàng, bị ẩn hoặc hết khung giờ tự rơi khỏi kệ; phần còn lại vẫn xếp như hôm nay.</p>
-      </div>
-
-      {status && !status.enabled && (
-        <Notice tone="warning">Cờ Xếp kệ (merch.shelves_enabled) đang tắt: khách chưa thấy món ghim. Có thể xếp và lưu trước, nhờ quản trị viên bật cờ ở Cấu hình khi sẵn sàng.</Notice>
+  const alerts = (
+    <>
+      {conflict && (
+        <div role="alert" className="flex flex-wrap items-center gap-2 rounded-control border border-warning-fg bg-warning-bg px-3 py-2 text-sm text-warning-fg">
+          <span className="min-w-0 flex-1 break-words">Kệ vừa được người khác lưu. Tải lại để xem bản mới nhất; thay đổi chưa lưu của bạn sẽ mất.</span>
+          <button type="button" className={BTN_SECONDARY} onClick={() => void reload()}>
+            Tải lại kệ
+          </button>
+        </div>
       )}
-      {status?.curated && (
-        <Notice tone="info">
-          Bán chạy nhất chưa đủ số bán thật: khi có món ghim ở kệ Bán chạy, khách thấy tiêu đề &ldquo;Tubu chọn cho bạn&rdquo; với đúng các món đó, không đánh số hạng.
+      {shown && (
+        <Notice tone={shown.tone} role={shown.tone === 'danger' ? 'alert' : 'status'}>
+          {shown.text}
         </Notice>
       )}
+      {issues.length > 0 && (
+        <Notice tone="danger" role="alert">
+          <ul className="max-h-32 list-disc space-y-0.5 overflow-y-auto pl-4">
+            {issues.map((x, i) => (
+              <li key={`${x.productId}-${i}`}>{x.text}</li>
+            ))}
+          </ul>
+        </Notice>
+      )}
+    </>
+  );
 
-      <div className="flex flex-wrap items-end gap-3 rounded-card border border-stone-200 bg-stone-0 p-3">
-        <Field label="Kệ" className="min-w-0 flex-1 basis-56" hint={dirty ? 'Lưu hoặc bỏ thay đổi trước khi đổi kệ.' : undefined}>
+  return (
+    <div className="space-y-3">
+      {status && !status.enabled && <Notice tone="warning">Kệ đang tắt: khách chưa thấy món ghim. Nhờ quản trị viên bật.</Notice>}
+
+      <div className="flex flex-wrap items-start gap-2">
+        <div className="min-w-0 flex-1 basis-40 sm:basis-56">
           <select
+            aria-label="Kệ"
             className={INPUT_CLASS}
             value={shelfKey}
             disabled={dirty || busy !== null}
@@ -411,8 +451,13 @@ function PinShelves() {
               </optgroup>
             ))}
           </select>
-        </Field>
-        <div className="min-w-0 flex-1 basis-64">
+        </div>
+        {!pickerOpen && (
+          <button type="button" className={`${BTN_SECONDARY} shrink-0 sm:hidden`} onClick={() => setPickerOpen(true)}>
+            Thêm món
+          </button>
+        )}
+        <div ref={picker} className={`min-w-0 flex-1 basis-full sm:block sm:basis-64 ${pickerOpen ? '' : 'hidden'}`}>
           <ProductPicker
             mode="product"
             value={null}
@@ -431,23 +476,11 @@ function PinShelves() {
       ) : shelf.isError ? (
         <LoadError message={loadErrorText(shelf.error)} onRetry={reload} retrying={shelf.isFetching} />
       ) : (
-        <>
+        <div ref={region} tabIndex={-1} data-testid="merch-pins" className="space-y-3 outline-none">
           <p aria-live="polite" className="sr-only">
             {announce}
           </p>
-          {conflict && (
-            <div role="alert" className="flex flex-wrap items-center gap-2 rounded-control border border-warning-fg bg-warning-bg px-3 py-2 text-sm text-warning-fg">
-              <span className="min-w-0 flex-1 break-words">Kệ vừa được người khác lưu. Tải lại để xem bản mới nhất; thay đổi chưa lưu của bạn sẽ mất.</span>
-              <button type="button" className={BTN_SECONDARY} onClick={() => void reload()}>
-                Tải lại kệ
-              </button>
-            </div>
-          )}
-          {message && (
-            <Notice tone={message.tone} role={message.tone === 'danger' ? 'alert' : 'status'}>
-              {message.text}
-            </Notice>
-          )}
+          {!dirty && alerts}
 
           {draft.length === 0 ? (
             <p data-testid="merch-empty" className="rounded-card border border-dashed border-stone-300 px-3 py-6 text-center text-sm text-stone-600">
@@ -489,28 +522,12 @@ function PinShelves() {
             </ol>
           )}
 
-          {issues.length > 0 && (
-            <Notice tone="danger" role="alert">
-              <ul className="list-disc space-y-0.5 pl-4">
-                {issues.map((x, i) => (
-                  <li key={`${x.productId}-${i}`}>{x.text}</li>
-                ))}
-              </ul>
-            </Notice>
-          )}
-
           <div className="flex flex-wrap items-center gap-2">
-            <button type="button" className={BTN_PRIMARY} disabled={!dirty || issues.length > 0 || busy !== null || conflict} onClick={() => void onSave()}>
-              {busy === 'save' ? 'Đang lưu…' : 'Lưu kệ'}
-            </button>
-            <button type="button" className={BTN_SECONDARY} disabled={!dirty || busy !== null} onClick={() => setDraft(saved)}>
-              Bỏ thay đổi
-            </button>
             <button type="button" className={BTN_SECONDARY} disabled={busy !== null || draft.length >= maxPins} onClick={() => void onSuggest()}>
               {busy === 'suggest' ? 'Đang tìm…' : 'Gợi ý 8 món sẵn sàng'}
             </button>
             <span className="text-xs text-stone-600">
-              {draft.length}/{maxPins} món{dirty ? ' · có thay đổi chưa lưu' : ''}
+              {draft.length}/{maxPins} món
             </span>
           </div>
 
@@ -548,11 +565,28 @@ function PinShelves() {
             </section>
           )}
 
-          <ShelfPreview pins={draft} shelfKey={shelfKey} />
-        </>
+          <ShelfPreview pins={draft} shelfKey={shelfKey} curated={shelfKey === 'best_sellers' && status?.curated === true} />
+        </div>
       )}
 
       <EmptyEntrances />
+
+      {dirty && (
+        <SaveBar
+          saveLabel="Lưu kệ"
+          saving={busy === 'save'}
+          saveDisabled={issues.length > 0 || busy !== null || conflict}
+          discardDisabled={busy !== null}
+          onSave={() => void onSave()}
+          onDiscard={() => {
+            arm();
+            setDraft(saved);
+            setMessage(null);
+          }}
+          note="Lưu hoặc bỏ thay đổi trước khi đổi kệ."
+          alerts={alerts}
+        />
+      )}
     </div>
   );
 }

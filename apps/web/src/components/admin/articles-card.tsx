@@ -34,6 +34,7 @@ import { useToastedMessage, type AdminMsg } from '@/components/admin/admin-toast
 import { useConfirm } from '@/components/admin/confirm-dialog';
 import { useDiscardGuard } from '@/components/admin/use-discard-guard';
 import { ProductPicker } from '@/components/admin/product-picker';
+import { SideDrawer } from '@/components/admin/side-drawer';
 import { BTN_DANGER_OUTLINE, BTN_PRIMARY, BTN_SECONDARY, BTN_XS_DANGER, BTN_XS_SECONDARY, chipClass, Field, FIELD_CLASS, INPUT_CLASS, ListSkeleton, LoadError, Notice, ToneBadge } from '@/components/admin/ui';
 import { VnDateTimeInput } from '@/components/admin/vn-date-input';
 import { ArticleBodyEditor } from './article-body-editor';
@@ -88,6 +89,8 @@ const QUALITY_DEBOUNCE_MS = 800;
 const QUALITY_GATE_KEY = ['admin', 'article-quality-gate'];
 const QUALITY_KEY = ['admin', 'article-quality'];
 
+/** Bảng do hàng tab của trang Cẩm nang chọn. */
+export type ArticleBoard = 'articles' | 'schedule' | 'topics' | 'places';
 type Role = 'ADMIN' | 'STAFF';
 type Step = 'save' | 'submit' | 'publish' | 'unpublish';
 type Picked = { id: string; label: string; slug: string | null; onSale: boolean };
@@ -142,16 +145,18 @@ function placeTokenWarning(body: { shown: readonly string[]; over: readonly stri
 const isStaleConflict = (e: unknown): boolean => e instanceof ApiError && e.status === 409 && e.message.includes('người khác sửa');
 
 /**
- * Trang "Cẩm nang": ba bảng, "Bài viết", "Lịch đăng" và "Chủ đề". Nhân viên nhóm MARKETING soạn, lưu nháp và gửi duyệt; chỉ quản trị viên đăng, gỡ, sửa bài đang đăng
+ * Trang "Cẩm nang": các bảng "Bài viết", "Lịch đăng", "Chủ đề" và "Địa điểm" (khi cờ địa điểm bật). Nhân viên nhóm MARKETING soạn, lưu nháp và gửi duyệt; chỉ quản trị viên đăng, gỡ, sửa bài đang đăng
  * và thêm/sửa chủ đề (API chặn từng bước, form chỉ ẩn nút cho khỏi bấm nhầm). Máy chủ chạy bộ chặn tuyên bố 2 mức khi gửi duyệt, đăng và sửa bài đang đăng.
  */
 export function ArticlesCard({
   role,
+  board = 'articles',
   openId = null,
   initialReviewOnly = false,
   onDirtyChange,
 }: {
   role: Role;
+  board?: ArticleBoard;
   /** Mở từ thẻ "Bài Cẩm nang chờ duyệt" ở Hôm nay: danh sách lọc sẵn bài chờ duyệt. */
   initialReviewOnly?: boolean;
   /** Mở thẳng bài này trong màn soạn (từ tab Sức khoẻ hoặc tab Ý tưởng). */
@@ -159,7 +164,6 @@ export function ArticlesCard({
   /** Báo cho trang chứa biết form có chữ chưa lưu, để trang hỏi trước khi gỡ thẻ này. */
   onDirtyChange?: (dirty: boolean) => void;
 }) {
-  const [tab, setTab] = useState<'articles' | 'schedule' | 'topics' | 'places'>('articles');
   const placesOn = useArticlePlacesEnabled();
   const [editing, setEditing] = useState<string | null>(openId);
   const [notice, setNotice] = useState<AdminMsg | null>(null);
@@ -175,46 +179,41 @@ export function ArticlesCard({
   };
 
   if (editing)
-    return <ArticleEditor key={editing} id={editing === 'new' ? null : editing} role={role} notice={notice} initialWhen={keptWhen} onClose={() => open(null)} onCreated={(id, when) => open(id, null, when)} onDirtyChange={onDirtyChange} />;
+    return (
+      <ArticleEditor
+        key={editing}
+        id={editing === 'new' ? null : editing}
+        role={role}
+        notice={notice}
+        initialWhen={keptWhen}
+        onClose={() => open(null)}
+        onCreated={(id, when) => open(id, null, when)}
+        onAiDraft={(r, when) => open(r.article.id, { ok: true, text: seoDoneText(r) }, when)}
+        onDirtyChange={onDirtyChange}
+      />
+    );
 
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap gap-2" role="group" aria-label="Chọn bảng Cẩm nang">
-        {(
-          [
-            ['articles', 'Bài viết'],
-            ['schedule', 'Lịch đăng'],
-            ['topics', 'Chủ đề'],
-            ...(placesOn ? ([['places', 'Địa điểm']] as const) : []),
-          ] as const
-        ).map(([key, label]) => (
-          <button key={key} type="button" aria-pressed={tab === key} onClick={() => setTab(key)} className={chipClass(tab === key)}>
-            {label}
-          </button>
-        ))}
-      </div>
-
-      {tab === 'topics' ? (
+    <>
+      {board === 'topics' ? (
         <ArticleTopicsCard role={role} />
-      ) : tab === 'schedule' && list.isSuccess ? (
+      ) : board === 'schedule' && list.isSuccess ? (
         <ArticleScheduleCalendar rows={list.data} role={role} onOpen={open} />
-      ) : tab === 'places' && placesOn ? (
+      ) : board === 'places' && placesOn ? (
         <PlacesCard role={role} />
       ) : (
-        <section aria-label="Danh sách bài" className="rounded-card border border-stone-200 bg-stone-0 p-4">
+        <section aria-label="Danh sách bài" className="rounded-card border border-stone-200 bg-stone-0 p-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-sm font-semibold text-stone-900">Bài viết</h2>
             <button type="button" className={BTN_PRIMARY} onClick={() => open('new')}>
               Viết bài mới
             </button>
+            {list.isSuccess && (reviewOnly || inReview.length > 0) && (
+              <button type="button" aria-pressed={reviewOnly} className={chipClass(reviewOnly)} onClick={() => setReviewOnly((v) => !v)}>
+                Chờ duyệt ({inReview.length})
+              </button>
+            )}
           </div>
-          <SeoDraftPanel onDone={(r) => open(r.article.id, { ok: true, text: seoDoneText(r) })} />
-          {list.isSuccess && (reviewOnly || inReview.length > 0) && (
-            <button type="button" aria-pressed={reviewOnly} className={`mt-3 ${chipClass(reviewOnly)}`} onClick={() => setReviewOnly((v) => !v)}>
-              Chờ duyệt ({inReview.length})
-            </button>
-          )}
-          <div className="mt-3">
+          <div className="mt-2">
             {list.isPending ? (
               <ListSkeleton label="Đang tải danh sách bài" />
             ) : list.isError ? (
@@ -227,7 +226,7 @@ export function ArticlesCard({
               <ul className="divide-y divide-stone-100">
                 {(reviewOnly ? inReview : list.data).map((a) => (
                   <li key={a.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
-                    <div className="min-w-0 flex-1">
+                    <div className="min-w-0 flex-1 basis-40">
                       <p className="break-words text-sm font-medium text-stone-900">{a.title}</p>
                       <p className="break-all text-xs text-stone-600">
                         /cam-nang/{a.slug}
@@ -253,7 +252,7 @@ export function ArticlesCard({
           </div>
         </section>
       )}
-    </div>
+    </>
   );
 }
 
@@ -273,16 +272,17 @@ const seoDoneText = (r: ArticleSeoDraft): string =>
   );
 
 /**
- * "AI soạn bài SEO" ở đầu danh sách bài: từ khoá và phiếu (chủ đề tuỳ chọn). Máy chủ cho AI chọn hàng đang bán còn hàng, viết bài có thẻ sản phẩm và câu hỏi
- * thường gặp rồi lưu thành bản nháp; xong thì mở bài đó để sửa. Phiếu thu lại tới khi bấm "Điền phiếu"; lỗi hiện ngay dưới hàng.
+ * Ngăn "Để AI soạn" của bài mới: từ khoá và phiếu (chủ đề tuỳ chọn). Máy chủ cho AI chọn hàng đang bán còn hàng, viết bài có thẻ sản phẩm và câu hỏi
+ * thường gặp rồi lưu thành bản nháp; xong thì mở bài đó để sửa. Đang soạn thì chưa đóng được: đóng lúc đó thì lỗi không còn chỗ hiện, còn bài xong sẽ
+ * thay mất form người dùng đang gõ.
  */
-function SeoDraftPanel({ onDone }: { onDone: (r: ArticleSeoDraft) => void }) {
+function SeoDraftDrawer({ onDone, onClose }: { onDone: (r: ArticleSeoDraft) => void; onClose: () => void }) {
   const qc = useQueryClient();
   const topics = useQuery({ queryKey: TOPICS_KEY, queryFn: listAdminTopics });
   const [keyword, setKeyword] = useState('');
   const [topicId, setTopicId] = useState('');
-  const [brief, setBrief] = useState<ArticleBrief>(() => newBrief());
-  const [briefOpen, setBriefOpen] = useState(false);
+  const [blank] = useState(() => newBrief());
+  const [brief, setBrief] = useState<ArticleBrief>(blank);
   const [error, setError] = useState<string | null>(null);
   const run = useMutation({
     mutationFn: (b: ArticleBrief) => aiSeoDraftArticle({ focusKeyword: keyword.trim(), topicId: topicId || null, brief: b }),
@@ -295,13 +295,18 @@ function SeoDraftPanel({ onDone }: { onDone: (r: ArticleSeoDraft) => void }) {
   });
   const activeTopics = (topics.data ?? []).filter((t) => t.isActive);
 
+  const dirty = keyword.trim() !== '' || topicId !== '' || JSON.stringify(brief) !== JSON.stringify(blank);
+
   return (
-    <div className="mt-3 rounded-control border border-stone-200 p-3" data-testid="seo-draft-panel">
-      <p className="text-xs font-medium text-stone-700">AI soạn bài SEO</p>
-      <p className="mt-0.5 text-xs text-stone-500">
-        Gõ từ khoá và điền phiếu. AI viết từ phiếu và hàng đang bán, rồi lưu thành bản nháp (chưa đăng).
-      </p>
-      <div className="mt-2 grid gap-2 md:grid-cols-[2fr_1fr_auto] md:items-end">
+    <SideDrawer
+      title="Để AI soạn"
+      dirty={dirty && !run.isPending}
+      onClose={() => {
+        if (!run.isPending) onClose();
+      }}
+    >
+      <p className="text-xs text-stone-600">Gõ từ khoá và điền phiếu. AI viết từ phiếu và hàng đang bán, rồi lưu thành bản nháp (chưa đăng).</p>
+      <div className="mt-2 grid gap-2">
         <Field label="Từ khoá chính">
           <input className={INPUT_CLASS} value={keyword} maxLength={120} disabled={run.isPending} onChange={(e) => setKeyword(e.target.value)} placeholder="vd: cách rửa bình sữa cho bé" />
         </Field>
@@ -315,29 +320,24 @@ function SeoDraftPanel({ onDone }: { onDone: (r: ArticleSeoDraft) => void }) {
             ))}
           </select>
         </Field>
-        <button type="button" className={BTN_SECONDARY} aria-expanded={briefOpen} disabled={run.isPending} onClick={() => setBriefOpen((v) => !v)}>
-          {briefOpen ? 'Thu phiếu' : 'Điền phiếu'}
-        </button>
       </div>
-      {briefOpen && (
-        <ArticleBriefForm
-          value={brief}
-          onChange={setBrief}
-          runLabel="AI soạn bài SEO"
-          running={run.isPending}
-          blockedBy={keyword.trim() === '' ? 'Chưa có từ khoá chính' : null}
-          onRun={(b) => {
-            setError(null);
-            run.mutate(b);
-          }}
-        />
-      )}
+      <ArticleBriefForm
+        value={brief}
+        onChange={setBrief}
+        runLabel="AI soạn bài"
+        running={run.isPending}
+        blockedBy={keyword.trim() === '' ? 'Chưa có từ khoá chính' : null}
+        onRun={(b) => {
+          setError(null);
+          run.mutate(b);
+        }}
+      />
       {error && (
         <p role="alert" className="mt-1 text-xs text-danger-fg">
           {error}
         </p>
       )}
-    </div>
+    </SideDrawer>
   );
 }
 
@@ -410,6 +410,7 @@ function ArticleEditor({
   initialWhen,
   onClose,
   onCreated,
+  onAiDraft,
   onDirtyChange,
 }: {
   id: string | null;
@@ -420,9 +421,12 @@ function ArticleEditor({
   initialWhen: string;
   onClose: () => void;
   onCreated: (id: string, when: string) => void;
+  /** AI đã soạn và lưu xong một bài nháp: mở bài đó thay cho form đang trống. */
+  onAiDraft: (r: ArticleSeoDraft, when: string) => void;
   onDirtyChange?: (dirty: boolean) => void;
 }) {
   const qc = useQueryClient();
+  const [aiOpen, setAiOpen] = useState(false);
   const { confirm, dialog } = useConfirm();
   const current = useQuery({ queryKey: [...ARTICLES_KEY, id], queryFn: () => getAdminArticle(id!), enabled: id !== null });
   const topics = useQuery({ queryKey: TOPICS_KEY, queryFn: listAdminTopics });
@@ -810,10 +814,19 @@ function ArticleEditor({
           <h2 className="text-sm font-semibold text-stone-900">{id ? 'Sửa bài' : 'Viết bài mới'}</h2>
           {loaded && <ToneBadge tone={badgeOf(loaded).tone}>{badgeOf(loaded).label}</ToneBadge>}
         </div>
-        <button type="button" className={BTN_SECONDARY} onClick={() => guard(onClose)}>
-          ← Về danh sách
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Đã gõ dở thì ẩn: AI trả về một bài khác, chữ đang gõ sẽ mất. */}
+          {id === null && !dirty && !busy && (
+            <button type="button" className={BTN_SECONDARY} onClick={() => setAiOpen(true)}>
+              Để AI soạn
+            </button>
+          )}
+          <button type="button" className={BTN_SECONDARY} onClick={() => guard(onClose)}>
+            ← Về danh sách
+          </button>
+        </div>
       </div>
+      {aiOpen && <SeoDraftDrawer onDone={(r) => onAiDraft(r, when)}onClose={() => setAiOpen(false)} />}
       {loaded?.redirectTo && (
         <div className="mt-3" data-testid="article-redirect-to">
           <Notice tone={loaded.redirectTo.live ? 'info' : 'warning'} role="status">
