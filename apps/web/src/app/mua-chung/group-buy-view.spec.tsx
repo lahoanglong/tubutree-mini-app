@@ -122,6 +122,16 @@ describe('/mua-chung — danh sách nhóm', () => {
     expect(mocks.get).toHaveBeenCalledWith('/group-buy');
   });
 
+  it.each([
+    ['danh sách nhóm', undefined, '/uu-dai'],
+    ['trang mời', 'a', '/mua-chung'],
+  ])('%s: không có hàng tab, nút lùi về trang cha', async (_ten, invitedId, parent) => {
+    const c = await mount(invitedId);
+    expect(c.querySelectorAll('nav, [role="tablist"]')).toHaveLength(0);
+    expect(c.querySelector('header')!.getAttribute('data-back-href')).toBe(parent);
+    expect(c.querySelector('header a[aria-label="Quay lại"]')!.getAttribute('href')).toBe(parent);
+  });
+
   it('đầu trang có nút Giỏ 44×44 cho điện thoại kèm số lượng (một chạm vào /gio-hang), ẩn từ md', async () => {
     const c = await mount();
     const cart = c.querySelector<HTMLAnchorElement>('header a[href="/gio-hang"]')!;

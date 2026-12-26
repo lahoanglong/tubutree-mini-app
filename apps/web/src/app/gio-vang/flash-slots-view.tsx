@@ -33,7 +33,6 @@ import { buyNowToCart } from '@/lib/account-buy-now';
 import { Chip, EmptyState, ProductTileSkeleton, Skeleton, SlotTabs, Text, slotTabId } from '@/components/mini';
 import { Countdown } from '@/components/mini/countdown';
 import { ErrorState } from '@/components/ui/error-state';
-import { GroupCycleDealsNavPills } from '@/components/ui/ecosystem-nav-pills';
 import { PageHeader } from '@/components/ui/page-header';
 import { FlashSlotItem } from '@/components/flash/flash-slot-item';
 
@@ -429,10 +428,7 @@ export default function FlashSlotsView() {
 
   return (
     <main className={`${PAGE_NARROW_UNTIL_LG} py-6 max-md:pt-0`}>
-      <PageHeader title={fillCopy('flash.title')} backHref="/" />
-      <div className="mt-3">
-        <GroupCycleDealsNavPills activeOverride="deals" />
-      </div>
+      <PageHeader title={fillCopy('flash.title')} backHref="/uu-dai" />
       <div
         role="status"
         className="text-sm"

@@ -33,8 +33,11 @@ export function showsBottomNav(pathname: string): boolean {
   return isRootPath(pathname) || (NAV_DISCOVERY_PATHS.miniapp as readonly string[]).includes(pathname);
 }
 
-/** Trang cha khi nút lùi không lùi được (mở thẳng, hoặc lùi sẽ quay vòng): trang con của một trang khám phá về trang đó, còn lại về Trang chủ. */
+/** Trang cha khi nút lùi không lùi được (mở thẳng, hoặc lùi sẽ quay vòng): trang con của một trang khám phá về trang đó, Giờ vàng, Mua chung,
+ * Mua định kỳ về Ưu đãi (cùng đích với `backHref` của web), còn lại về Trang chủ. */
 export function parentPath(pathname: string): string {
+  if (['/flash-sale', '/group-buy', '/subscriptions'].includes(pathname)) return '/offers';
+  if (pathname.startsWith('/group-buy/')) return '/group-buy';
   return (NAV_DISCOVERY_PATHS.miniapp as readonly string[]).find((d) => pathname.startsWith(`${d}/`)) ?? '/';
 }
 

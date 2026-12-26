@@ -149,12 +149,13 @@ for (const width of WIDTHS) {
     test('lớp 1: link trong trang giữa hai tab gốc, đích nằm ngay trước: lùi thật (Ưu đãi → Mua xoay vòng → Ưu đãi không thành ba mục)', async ({ page, api }) => {
       await prepare(page, api, ['/offers', '/browse']);
       await page.goto(entryOf('/offers').web);
-      await expect(page.getByTestId('ecosystem-nav-pills')).toBeVisible({ timeout: 15_000 });
+      const periodic = page.getByRole('button', { name: /^Mua định kỳ/ });
+      await expect(periodic).toBeVisible({ timeout: 15_000 });
       await settle(page);
       const before = await historyLength(page);
 
       // Link mang query là một trạng thái cụ thể của tab (không phải "về tab đó"): đi như thường, đẩy một mục.
-      await page.getByTestId('ecosystem-nav-pills').locator('a[href="/san-pham?filter=subscription"]').click();
+      await periodic.click();
       await expect.poll(() => new URL(page.url()).search).toBe('?filter=subscription');
       expect(pathOf(page)).toBe('/san-pham');
       expect(await historyLength(page)).toBe(before + 1);
@@ -274,10 +275,11 @@ test.describe('điều hướng web từ md, 1280px', () => {
   test('link giữa hai tab gốc đi như mọi site (không lùi thay): Back của trình duyệt qua từng trang', async ({ page, api }) => {
     await prepare(page, api, ['/offers', '/browse']);
     await page.goto(entryOf('/offers').web);
-    await expect(page.getByTestId('ecosystem-nav-pills')).toBeVisible({ timeout: 15_000 });
+    const periodic = page.getByRole('button', { name: /^Mua định kỳ/ });
+    await expect(periodic).toBeVisible({ timeout: 15_000 });
     await settle(page);
     const before = await historyLength(page);
-    await page.getByTestId('ecosystem-nav-pills').locator('a[href="/san-pham?filter=subscription"]').click();
+    await periodic.click();
     await expect.poll(() => new URL(page.url()).search).toBe('?filter=subscription');
     await settle(page);
     await page.getByTestId('ecosystem-nav-pills').locator('a[href="/uu-dai"]').click();

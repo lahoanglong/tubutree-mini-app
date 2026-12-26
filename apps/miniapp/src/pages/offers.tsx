@@ -2,7 +2,7 @@ import { COUPONS_LOAD_ERROR_TITLE } from '@tubutree/app-core/loyalty-tier-copy';
 import { lazy, Suspense, useMemo, useRef, type CSSProperties, type ReactNode } from 'react';
 import { Page, useLocation, useNavigate } from 'zmp-ui';
 import { useQuery } from '@tanstack/react-query';
-import { Leaf, Recycle, Users, type LucideIcon } from 'lucide-react';
+import { Leaf, Recycle, Repeat, Users, type LucideIcon } from 'lucide-react';
 import { mineRows } from '@tubutree/app-core/commerce/voucher-center';
 import {
   OFFERS_CODES_PARAM,
@@ -68,7 +68,7 @@ function IconTile({ icon }: { icon: LucideIcon }) {
 
 /**
  * Trung tâm Ưu đãi (tab gốc): MỘT trang, ba phân mục đổi ngay tại chỗ bằng `?tab=` (replace, Back không tua từng tab). Săn mã: Banner, Giờ vàng, Nhận mã,
- * dải Điểm Xanh và dải điểm danh mỏng (điểm danh làm ở Vườn Xanh), Mua chung; "Tất cả (n)" của Nhận mã mở cả kho mã tại chỗ (`?codes=all` mở sẵn). Mã của tôi:
+ * dải Điểm Xanh và dải điểm danh mỏng (điểm danh làm ở Vườn Xanh), Mua chung, Mua định kỳ; "Tất cả (n)" của Nhận mã mở cả kho mã tại chỗ (`?codes=all` mở sẵn). Mã của tôi:
  * cả ví mã, "Dùng ngay" vào thẳng Giỏ hoặc Sản phẩm, cuối ví mục "Mã đã dùng, hết hạn" mở tại chỗ (`?history=1` mở sẵn). Đổi quà: Kho quà ngay tại chỗ kèm
  * số dư, và một dải sang Điểm Xanh (hạng, lịch sử điểm) và Đổi rác. Phân mục công khai (Giờ vàng, Nhận mã, quà) khách chưa đăng nhập xem được.
  * Link cũ `?section=coupons` mở Mã của tôi; `/vouchers` và `/rewards` cũ chuyển hướng vào đây (`components/offers/legacy-redirects.tsx`).
@@ -121,6 +121,7 @@ export default function OffersPage() {
 
   const utilities: { icon: LucideIcon; title: string; subtitle: string; to: string; show: boolean }[] = [
     { icon: Users, title: 'Mua chung nhóm', subtitle: homeCopy.offers.groupBuyHint, to: '/group-buy', show: true },
+    { icon: Repeat, title: 'Mua định kỳ', subtitle: homeCopy.offers.subscribeHint, to: '/subscriptions', show: true },
   ];
   const shownUtilities = utilities.filter((s) => s.show);
 
@@ -142,7 +143,7 @@ export default function OffersPage() {
             <OffersPointsStrip loyalty={loyaltyQ} />
           </>
         )}
-        {(authed || phase === 'guest') && shownUtilities.length > 0 && (
+        {phase !== 'loading' && shownUtilities.length > 0 && (
           <section aria-label="Tiện ích" style={{ padding: 'var(--space-gutter) var(--space-gutter) 0' }}>
             <Card variant="outline" padding={0} style={{ overflow: 'hidden' }}>
               {shownUtilities.map((s, i) => (

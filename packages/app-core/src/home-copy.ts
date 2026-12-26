@@ -82,6 +82,7 @@ export const homeCopy = {
     recycleHint: 'Đổi bao bì lấy Điểm Xanh',
     recyclePausedHint: 'Chương trình đang tạm dừng, xem yêu cầu còn mở',
     groupBuyHint: 'Rủ bạn mua chung, đủ nhóm nhận mã giảm giá',
+    subscribeHint: 'Mua xoay vòng, tiết kiệm mỗi kỳ',
     couponsEmptyHeading: 'Chưa có mã giảm giá khả dụng',
     couponsEmptyBody: 'Đổi Điểm Xanh ở mục Đổi quà để nhận mã.',
     guestTitle: 'Liên kết Zalo để giữ điểm và nhận quà',

@@ -199,6 +199,12 @@ describe('/uu-dai — khung trang và thanh tab', () => {
     expect(unnamedControls(c)).toEqual([]);
   });
 
+  it('chỉ một hàng tab: không có hàng điều hướng nào khác trên ba phân mục', async () => {
+    const c = await mount();
+    expect(c.querySelectorAll('nav')).toHaveLength(0);
+    expect(c.querySelectorAll('[role="tablist"]')).toHaveLength(1);
+  });
+
   it('khung trang rộng (PAGE_WIDE, không khung hẹp Tài khoản); tiêu đề là con trực tiếp của main', async () => {
     const c = await mount();
     const main = c.querySelector('main')!;
@@ -341,6 +347,24 @@ describe('/uu-dai — tab Săn mã', () => {
     click(byText(utilities, '[role="button"]', 'Mua chung nhóm'));
     expect(state.push).toHaveBeenLastCalledWith('/mua-chung');
     for (const label of ['Vườn Xanh', 'Đổi rác lấy quà', 'Kho quà', 'Quà của tôi', 'Tích điểm đơn sàn']) expect(utilities.textContent, label).not.toContain(label);
+  });
+
+  it('tiện ích: Mua định kỳ đứng ngay sau Mua chung nhóm, mở kệ món đặt định kỳ', async () => {
+    const c = await mount();
+    const utilities = region(c, 'Tiện ích')!;
+    const group = byText(utilities, '[role="button"]', 'Mua chung nhóm');
+    const periodic = byText(utilities, '[role="button"]', 'Mua định kỳ');
+    inOrder([group, periodic]);
+    click(periodic);
+    expect(state.push).toHaveBeenLastCalledWith('/san-pham?filter=subscription');
+  });
+
+  it.each(['guest', 'unavailable'])('phiên %s: vẫn có lối sang Mua chung và Mua định kỳ (trang công khai)', async (phase) => {
+    state.phase = phase as typeof state.phase;
+    const c = await mount();
+    const text = region(c, 'Tiện ích')?.textContent ?? '';
+    expect(text).toContain('Mua chung nhóm');
+    expect(text).toContain('Mua định kỳ');
   });
 
   it('Tích điểm đơn sàn không còn ở Tiện ích kể cả khi cờ bật (W42: tab giữa Quét mã là lối vào duy nhất)', async () => {
