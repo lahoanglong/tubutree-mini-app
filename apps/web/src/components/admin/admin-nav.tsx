@@ -255,7 +255,7 @@ export function AdminNav<K extends string>({
         >
           <Menu aria-hidden="true" className="h-5 w-5 shrink-0 text-stone-600" />
           <span className="min-w-0 flex-1 truncate">
-            <span className="text-stone-500">{current?.group ?? 'Mục'} · </span>
+            {current?.group !== current?.label && <span className="text-stone-500">{current?.group} · </span>}
             <span className="font-semibold text-stone-900">{current?.label ?? 'Chọn mục'}</span>
           </span>
           {/* Ngăn kéo đóng: số việc chờ vẫn hiện ở nút, không phải mở menu mới thấy. */}

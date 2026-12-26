@@ -4,6 +4,7 @@ import { focusManager } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ShiftApprovalTab } from './shift-approval-tab';
 import { answerConfirm, byText, click, confirmDialog, flush, render, typeInto, type Rendered } from '@/test-utils/dom';
+import { menuItem } from '@/test-utils/row-action';
 
 let mounted: Rendered[] = [];
 const mount = (ui: Parameters<typeof render>[0]) => {
@@ -67,6 +68,7 @@ describe('ShiftApprovalTab (Duyệt ca)', () => {
     expect(t).toContain('Chờ duyệt');
     expect(t).toContain('Đã duyệt');
     expect(container.querySelectorAll('[aria-label^="Duyệt ca"]')).toHaveLength(1);
+    expect(container.querySelectorAll('section button')).toHaveLength(2);
   });
 
   it('duyệt một ca gọi POST /approve không kèm giờ', async () => {
@@ -84,14 +86,14 @@ describe('ShiftApprovalTab (Duyệt ca)', () => {
     const api = stub([shift('a', 'PENDING')]);
     const { container } = mount(<ShiftApprovalTab />);
     await flush();
-    click(container.querySelector('[aria-label^="Từ chối ca"]'));
+    click(menuItem(container.querySelector('[aria-label^="Việc khác"]'), 'Từ chối'));
     await flush();
     const accept = confirmDialog()!.querySelector<HTMLButtonElement>('[data-confirm="accept"]')!;
     expect(accept.disabled).toBe(true);
     answerConfirm(false);
     await flush();
     expect(api.to('/reject')).toHaveLength(0);
-    click(container.querySelector('[aria-label^="Từ chối ca"]'));
+    click(menuItem(container.querySelector('[aria-label^="Việc khác"]'), 'Từ chối'));
     await flush();
     typeInto(confirmDialog()!.querySelector('textarea'), 'Trùng lịch');
     answerConfirm(true);
@@ -145,12 +147,12 @@ describe('ShiftApprovalTab (Duyệt ca)', () => {
     const api = stub([shift('a', 'PENDING')]);
     const { container } = mount(<ShiftApprovalTab />);
     await flush();
-    click(container.querySelector('[aria-label^="Chỉnh giờ"]'));
+    click(menuItem(container.querySelector('[aria-label^="Việc khác"]'), 'Chỉnh giờ'));
     await flush();
     const inputs = document.querySelectorAll<HTMLInputElement>('[role=dialog] input');
     typeInto(inputs[0]!, '09:00');
     typeInto(inputs[1]!, '13:30');
-    click(byText(document.body, 'button', 'Duyệt với giờ đã chỉnh'));
+    click(byText(document.body, 'button', 'Duyệt giờ này'));
     await flush();
     expect(JSON.parse(api.to('/admin/shifts/a/approve')[0]!.init!.body as string)).toEqual({
       approvedStart: '2026-10-19T02:00:00.000Z',
@@ -162,12 +164,12 @@ describe('ShiftApprovalTab (Duyệt ca)', () => {
     const api = stub([shift('a', 'PENDING')]);
     const { container } = mount(<ShiftApprovalTab />);
     await flush();
-    click(container.querySelector('[aria-label^="Chỉnh giờ"]'));
+    click(menuItem(container.querySelector('[aria-label^="Việc khác"]'), 'Chỉnh giờ'));
     await flush();
     const inputs = document.querySelectorAll<HTMLInputElement>('[role=dialog] input');
     typeInto(inputs[0]!, '8:00');
     typeInto(inputs[1]!, '13:30');
-    const approve = byText(document.body, 'button', 'Duyệt với giờ đã chỉnh') as HTMLButtonElement;
+    const approve = byText(document.body, 'button', 'Duyệt giờ này') as HTMLButtonElement;
     expect(approve.disabled).toBe(true);
     click(approve);
     await flush();

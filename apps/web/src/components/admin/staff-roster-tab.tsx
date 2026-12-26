@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { StaffRole } from '@tubutree/app-core/api/staff';
 import { adminStaffQuery } from '@tubutree/app-core/queries/staff';
@@ -13,12 +13,24 @@ import { useLockedMutation } from '@/components/game/use-locked-mutation';
 import { grantStaffRole, revokeStaffRole, setStaffPermissions, STAFF_PERMISSION_LABELS, STAFF_PERMISSION_SHORT, type StaffPermission } from '@/lib/admin-client';
 import { errText } from '@/components/staff/staff-shell';
 import { formatDate } from '@/lib/format-date';
+import { RowMenu, type RowMenuItem } from '@/app/merchant/row-menu';
 import { useConfirm } from './confirm-dialog';
-import { BTN_LINK_DANGER, BTN_PRIMARY, chipClass, Field, INPUT_CLASS, Notice, ToneBadge } from './ui';
+import { SideDrawer } from './side-drawer';
+import { StaffActions, StaffCard } from './staff-list';
+import { BTN_PRIMARY, BTN_XS_SECONDARY, chipClass, Field, INPUT_CLASS, Notice, ToneBadge } from './ui';
 
 const PHONE_RE = /^0\d{8,10}$/;
 const ROLE_LABEL: Record<StaffRole, string> = { STAFF: 'Nhân viên', ADMIN: 'Quản trị' };
+/** Chỉ người toàn quyền có nhãn màu; nhân viên là chữ thường. */
+const roleTag = (r: StaffRole) => (r === 'ADMIN' ? <ToneBadge tone="warning">{ROLE_LABEL.ADMIN}</ToneBadge> : <span className="text-xs text-stone-600">{ROLE_LABEL[r]}</span>);
 const PERMISSIONS = Object.keys(STAFF_PERMISSION_SHORT) as StaffPermission[];
+const permNames = (perms: readonly string[] | undefined) => PERMISSIONS.filter((p) => perms?.includes(p)).map((p) => STAFF_PERMISSION_SHORT[p]);
+const permText = (perms: readonly string[] | undefined) => permNames(perms).join(', ') || 'Chưa chọn nhóm';
+/** Nhóm việc mở được những việc gì: nói ở hộp xác nhận, lúc người cấp quyền phải biết. */
+const permGrants = (p: StaffPermission) => `${STAFF_PERMISSION_SHORT[p]}: ${STAFF_PERMISSION_LABELS[p].split(' — ')[1]}.`;
+type OpenPerson = { kind: 'member'; id: string } | { kind: 'invite'; phone: string };
+type PickerState = { dirty: boolean; busy: boolean };
+const PICKER_IDLE: PickerState = { dirty: false, busy: false };
 /** Hạn của lời mời do API trả; kiểu dùng chung (app-core) chưa khai báo trường này nên đọc qua đây. Lời mời cũ không có hạn thì null. */
 const inviteExpiry = (p: object): string | null => (p as { expiresAt?: string | null }).expiresAt ?? null;
 
@@ -41,22 +53,46 @@ export function StaffRosterTab({ meId }: { meId?: string } = {}) {
   // Thêm lại SĐT của người đã là nhân viên: máy chủ thay nhóm cũ bằng nhóm chọn ở đây, nên báo trước nhóm họ đang có.
   const typedPhone = phone.trim();
   const existingStaff = role === 'STAFF' ? staffQ.data?.members.find((m) => m.role === 'STAFF' && m.phone === typedPhone) : undefined;
-  const existingNames = existingStaff ? PERMISSIONS.filter((p) => existingStaff.staffPermissions?.includes(p)).map((p) => STAFF_PERMISSION_SHORT[p]) : null;
+  const existingNames = existingStaff ? permNames(existingStaff.staffPermissions) : null;
   // Lời mời đang chờ trùng SĐT: chọn nhóm thì thay nhóm của lời mời, để trống thì lời mời giữ nhóm đã ghi.
   const pendingInvite = role === 'STAFF' && !existingStaff ? staffQ.data?.pendingInvites.find((i) => i.role === 'STAFF' && i.phone === typedPhone) : undefined;
-  const pendingNames = pendingInvite ? PERMISSIONS.filter((p) => pendingInvite.staffPermissions?.includes(p)).map((p) => STAFF_PERMISSION_SHORT[p]) : null;
+  const pendingNames = pendingInvite ? permNames(pendingInvite.staffPermissions) : null;
+  const replacesPerms = existingNames !== null || !!pendingNames?.length;
+
+  const [adding, setAdding] = useState(false);
+  const [openPerson, setOpenPerson] = useState<OpenPerson | null>(null);
+  const [picker, setPicker] = useState<PickerState>(PICKER_IDLE);
+  const member = openPerson?.kind === 'member' ? staffQ.data?.members.find((m) => m.id === openPerson.id) : undefined;
+  const invite = openPerson?.kind === 'invite' ? staffQ.data?.pendingInvites.find((i) => i.phone === openPerson.phone) : undefined;
+  // Người vừa bị thu hồi biến khỏi danh sách thì ngăn đóng hẳn, không tự bật lại khi họ được cấp quyền lần nữa.
+  const gone = !!openPerson && !!staffQ.data && !member && !invite;
+  useEffect(() => {
+    if (gone) setOpenPerson(null);
+  }, [gone]);
+  const latestForm = useRef({ phone, newPerms });
+  latestForm.current = { phone, newPerms };
+  const show = (p: OpenPerson) => {
+    setMsg(null);
+    setPickerNotes({});
+    setOpenPerson(p);
+  };
 
   // Nhóm việc đang gõ và SĐT là chữ khách nhập: chỉ xoá khi vẫn đúng như lúc gửi, để chữ gõ thêm trong lúc chờ không mất.
   const grantM = useLockedMutation({
     // Nhóm việc chỉ có nghĩa với nhân viên; không chọn nhóm nào thì không gửi khoá permissions để máy chủ giữ nguyên nhóm đã lưu.
     mutationFn: async (reason: string) => {
       const to = phone.trim();
-      const names = PERMISSIONS.filter((p) => newPerms.includes(p)).map((p) => STAFF_PERMISSION_SHORT[p]);
+      const names = permNames(newPerms);
       const r = await grantStaffRole(to, role, reason, role === 'STAFF' && newPerms.length ? newPerms : undefined);
       return { r, to, names, alreadyStaff: existingNames !== null, sentPerms: newPerms };
     },
     onSuccess: ({ r, to, names, alreadyStaff, sentPerms }) => {
       setMsg({ tone: 'success', text: grantDoneText(r, to, names, alreadyStaff) });
+      // Đang gõ dở người kế tiếp thì ngăn ở lại, lời báo hiện ngay trong ngăn.
+      if (latestForm.current.phone.trim() === to && latestForm.current.newPerms === sentPerms) {
+        setAdding(false);
+        setRole('STAFF');
+      }
       setPhone((cur) => (cur.trim() === to ? '' : cur));
       setNewPerms((cur) => (cur === sentPerms ? [] : cur));
       return settleWithin(refresh());
@@ -69,20 +105,21 @@ export function StaffRosterTab({ meId }: { meId?: string } = {}) {
   });
 
   const revokeM = useLockedMutation({
-    mutationFn: (v: { phone: string; reason: string }) => revokeStaffRole(v.phone, v.reason),
-    onSuccess: (res) => {
+    // Lời báo về muộn có thể hiện trong ngăn của người khác nên luôn nói rõ là của ai.
+    mutationFn: (v: { phone: string; who: string; reason: string }) => revokeStaffRole(v.phone, v.reason),
+    onSuccess: (res, { who }) => {
       setMsg(
         res.storeBlocked
           ? {
               tone: 'warning',
-              text: 'Đã gỡ quyền, nhưng gian hàng đối tác của người này còn việc dở nên được giữ nguyên và họ có thể chưa dùng được Cổng người bán. Xử lý ở tab "Đơn đối tác & đối soát" trên web admin xong thì: gian hàng loại CTV tắt quyền đối tác; gian hàng loại MERCHANT không tắt bằng cờ được, hãy đặt lại vai trò cho người này. Hoặc đặt lại vai trò DEALER để giữ nguyên gian hàng.',
+              text: `${who}: Đã gỡ quyền, nhưng gian hàng đối tác của người này còn việc dở nên được giữ nguyên và họ có thể chưa dùng được Cổng người bán. Xử lý ở tab "Đơn đối tác & đối soát" trên web admin xong thì: gian hàng loại CTV tắt quyền đối tác; gian hàng loại MERCHANT không tắt bằng cờ được, hãy đặt lại vai trò cho người này. Hoặc đặt lại vai trò DEALER để giữ nguyên gian hàng.`,
             }
-          : { tone: 'success', text: 'Đã thu hồi quyền.' },
+          : { tone: 'success', text: `Đã thu hồi quyền của ${who}.` },
       );
       return settleWithin(refresh());
     },
-    onError: (e) => {
-      setMsg({ tone: 'danger', text: errText(e) });
+    onError: (e, { who }) => {
+      setMsg({ tone: 'danger', text: `${who}: ${errText(e)}` });
       return reloadWhenStale(e, refresh, true);
     },
   });
@@ -121,7 +158,10 @@ export function StaffRosterTab({ meId }: { meId?: string } = {}) {
           }
         : {
             title: 'Cấp quyền nhân viên?',
-            message: `Cấp quyền nhân viên cho SĐT ${phone.trim()}?`,
+            message: [
+              `Cấp quyền nhân viên cho SĐT ${phone.trim()}?`,
+              ...(newPerms.length ? PERMISSIONS.filter((p) => newPerms.includes(p)).map(permGrants) : [grantPermissionsHint(existingNames, pendingNames)]),
+            ].join('\n'),
             confirmLabel: 'Cấp quyền',
             label: 'Lý do cấp quyền',
             placeholder: 'VD: nhân viên kho mới vào làm',
@@ -142,7 +182,7 @@ export function StaffRosterTab({ meId }: { meId?: string } = {}) {
       label: 'Lý do thu hồi',
       placeholder: 'VD: nhân viên đã nghỉ việc',
     });
-    if (reason !== null) revokeM.mutate({ phone: p, reason });
+    if (reason !== null) revokeM.mutate({ phone: p, who, reason });
   };
 
   const askCancelInvite = async (p: string) => {
@@ -157,73 +197,148 @@ export function StaffRosterTab({ meId }: { meId?: string } = {}) {
       label: 'Lý do huỷ lời mời',
       placeholder: 'VD: nhập nhầm số điện thoại',
     });
-    if (reason !== null) revokeM.mutate({ phone: p, reason });
+    if (reason !== null) revokeM.mutate({ phone: p, who: p, reason });
   };
 
-  return (
-    <div className="space-y-4">
-      {dialog}
-      <h2 className="font-display text-lg font-semibold text-stone-900">Nhân sự</h2>
-      {msg && (
-        <Notice tone={msg.tone} role={msg.tone === 'danger' ? 'alert' : 'status'}>
-          {msg.text}
-        </Notice>
-      )}
+  // Ngăn đang mở che trang nên lời báo hiện trong ngăn.
+  const notice = msg && (
+    <Notice tone={msg.tone} role={msg.tone === 'danger' ? 'alert' : 'status'}>
+      {msg.text}
+    </Notice>
+  );
+  const person = member ?? invite;
+  const openName = member ? (member.fullName ?? member.phone ?? 'Chưa có tên') : (invite?.phone ?? '');
+  const permButton = (who: string, target: OpenPerson) => (
+    <button type="button" aria-label={`Nhóm việc · ${who}`} onClick={() => show(target)} className={BTN_XS_SECONDARY}>
+      Nhóm việc
+    </button>
+  );
+  const revokeItem = (p: string, onSelect: () => void): RowMenuItem => ({
+    label: 'Thu hồi',
+    tone: 'danger',
+    busy: revokeM.isPending && revokeM.variables?.phone === p,
+    blocked: revokeM.isPending,
+    onSelect,
+  });
 
-      <form
-        className="space-y-3 rounded-card border border-stone-200 bg-stone-0 p-3 shadow-card"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void submitGrant();
-        }}
-      >
-        <h3 className="text-sm font-semibold text-stone-900">Thêm nhân sự theo SĐT</h3>
-        <Field label="Số điện thoại">
-          <input
-            type="tel"
-            inputMode="numeric"
-            placeholder="Số điện thoại (VD 09xxxxxxxx)"
-            maxLength={11}
-            value={phone}
-            onChange={(e) => setPhone(e.target.value)}
-            className={INPUT_CLASS}
-          />
-        </Field>
-        <div role="group" aria-label="Vai trò" className="flex flex-wrap gap-2">
-          {(['STAFF', 'ADMIN'] as const).map((r) => (
-            <button key={r} type="button" aria-pressed={role === r} onClick={() => setRole(r)} className={chipClass(role === r)}>
-              {ROLE_LABEL[r]}
-            </button>
-          ))}
-        </div>
-        {role === 'STAFF' && (
-          <div className="space-y-1">
-            <div role="group" aria-label="Nhóm việc cho người mới" className="flex flex-wrap gap-2">
-              {PERMISSIONS.map((p) => (
-                <button
-                  key={p}
-                  type="button"
-                  aria-pressed={newPerms.includes(p)}
-                  onClick={() => setNewPerms((cur) => (cur.includes(p) ? cur.filter((x) => x !== p) : [...cur, p]))}
-                  className={chipClass(newPerms.includes(p))}
-                >
-                  {STAFF_PERMISSION_SHORT[p]}
+  return (
+    <div className="space-y-2">
+      {dialog}
+      <h2 className="sr-only">Người</h2>
+      <StaffActions>
+        <button
+          type="button"
+          onClick={() => {
+            setMsg(null);
+            setAdding(true);
+          }}
+          className={BTN_PRIMARY}
+        >
+          Thêm người
+        </button>
+      </StaffActions>
+      {!adding && !person && notice}
+
+      {adding && (
+        <SideDrawer
+          title="Thêm người"
+          onClose={() => {
+            if (!grantM.isPending) setAdding(false);
+          }}
+        >
+          <form
+            className="space-y-3"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void submitGrant();
+            }}
+          >
+            {notice}
+            <Field label="Số điện thoại">
+              <input type="tel" inputMode="numeric" placeholder="09xxxxxxxx" maxLength={11} value={phone} onChange={(e) => setPhone(e.target.value)} className={INPUT_CLASS} />
+            </Field>
+            <div role="group" aria-label="Vai trò" className="flex flex-wrap gap-2">
+              {(['STAFF', 'ADMIN'] as const).map((r) => (
+                <button key={r} type="button" aria-pressed={role === r} onClick={() => setRole(r)} className={chipClass(role === r)}>
+                  {ROLE_LABEL[r]}
                 </button>
               ))}
             </div>
-            <p className="text-xs text-stone-500">{grantPermissionsHint(existingNames, pendingNames)}</p>
-          </div>
-        )}
-        <button
-          type="submit"
-          disabled={!PHONE_RE.test(phone.trim())}
-          aria-busy={grantM.isPending || undefined}
-          aria-disabled={grantM.isPending || undefined}
-          className={BTN_PRIMARY}
+            {role === 'STAFF' && (
+              <div className="space-y-1">
+                <p className="text-sm font-medium text-stone-700">Nhóm việc</p>
+                <div role="group" aria-label="Nhóm việc cho người mới" className="flex flex-wrap gap-2">
+                  {PERMISSIONS.map((p) => (
+                    <button
+                      key={p}
+                      type="button"
+                      aria-pressed={newPerms.includes(p)}
+                      onClick={() => setNewPerms((cur) => (cur.includes(p) ? cur.filter((x) => x !== p) : [...cur, p]))}
+                      className={chipClass(newPerms.includes(p))}
+                    >
+                      {STAFF_PERMISSION_SHORT[p]}
+                    </button>
+                  ))}
+                </div>
+                {replacesPerms && <p className="text-xs text-warning-fg">{grantPermissionsHint(existingNames, pendingNames)}</p>}
+              </div>
+            )}
+            <button
+              type="submit"
+              disabled={!PHONE_RE.test(phone.trim())}
+              aria-busy={grantM.isPending || undefined}
+              aria-disabled={grantM.isPending || undefined}
+              className={`${BTN_PRIMARY} w-full`}
+            >
+              Lưu quyền
+            </button>
+          </form>
+        </SideDrawer>
+      )}
+
+      {person && (
+        <SideDrawer
+          title={`Nhóm việc · ${openName}`}
+          dirty={picker.dirty}
+          onClose={() => {
+            // Đóng khi nhóm việc còn đang lưu là mất khoá của lệnh đó: mở lại bấm được lần hai.
+            if (!picker.busy) setOpenPerson(null);
+          }}
         >
-          Lưu quyền
-        </button>
-      </form>
+          <div className="space-y-3">
+            {notice}
+            {member?.role === 'STAFF' && (
+              <PermissionPicker
+                key={`${member.id}:${(member.staffPermissions ?? []).join(',')}`}
+                current={(member.staffPermissions ?? []) as StaffPermission[]}
+                save={async (perms, reason) => (await setStaffPermissions(member.id, perms, reason)).changed}
+                savedText="Đã lưu nhóm việc."
+                note={pickerNotes[member.id]}
+                onNote={(text) => setPickerNotes((cur) => ({ ...cur, [member.id]: text ?? '' }))}
+                onFail={(text) => setMsg({ tone: 'danger', text })}
+                onSaved={refresh}
+                onState={setPicker}
+              />
+            )}
+            {invite?.role === 'STAFF' && (
+              <PermissionPicker
+                key={`${invite.phone}:${(invite.staffPermissions ?? []).join(',')}`}
+                current={(invite.staffPermissions ?? []) as StaffPermission[]}
+                save={async (perms, reason) => {
+                  await grantStaffRole(invite.phone, 'STAFF', reason, perms);
+                  return true;
+                }}
+                savedText="Đã lưu nhóm việc của lời mời."
+                note={pickerNotes[invite.phone]}
+                onNote={(text) => setPickerNotes((cur) => ({ ...cur, [invite.phone]: text ?? '' }))}
+                onFail={(text) => setMsg({ tone: 'danger', text })}
+                onSaved={refresh}
+                onState={setPicker}
+              />
+            )}
+          </div>
+        </SideDrawer>
+      )}
 
       {staffQ.isLoading && <p className="text-sm text-stone-500">Đang tải…</p>}
       {staffQ.isError && (
@@ -237,87 +352,52 @@ export function StaffRosterTab({ meId }: { meId?: string } = {}) {
 
       {staffQ.data && (
         <>
-          {staffQ.data.members.length === 0 && <p className="text-sm text-stone-500">Chưa có nhân sự. Nhập số điện thoại ở trên để cấp quyền.</p>}
-          <ul className="grid gap-2 md:grid-cols-2 xl:grid-cols-3">
-            {staffQ.data.members.map((m) => (
-              <li key={m.id} className="space-y-2 rounded-card border border-stone-200 bg-stone-0 p-3 shadow-card">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0 text-sm">
-                    <div className="break-words font-medium text-stone-900">{m.fullName ?? 'Chưa có tên'}</div>
-                    <div className="text-xs text-stone-600">
-                      {m.phone ?? '—'} · <ToneBadge tone={m.role === 'ADMIN' ? 'warning' : 'neutral'}>{ROLE_LABEL[m.role]}</ToneBadge>
-                    </div>
-                  </div>
-                  {m.id === meId && <span className="shrink-0 text-xs text-stone-500">(bạn)</span>}
-                  {m.phone && m.id !== meId && (
-                    <button
-                      type="button"
-                      aria-label={`Thu hồi · ${m.fullName ?? m.phone}`}
-                      aria-busy={(revokeM.isPending && revokeM.variables?.phone === m.phone) || undefined}
-                      aria-disabled={revokeM.isPending || undefined}
-                      onClick={() => void askRevoke(m.phone as string, m.fullName ?? (m.phone as string))}
-                      className={`${BTN_LINK_DANGER} shrink-0`}
-                    >
-                      Thu hồi
-                    </button>
-                  )}
-                </div>
-                {m.role === 'STAFF' && (
-                  <PermissionPicker
-                    key={`${m.id}:${(m.staffPermissions ?? []).join(',')}`}
-                    current={(m.staffPermissions ?? []) as StaffPermission[]}
-                    save={async (perms, reason) => (await setStaffPermissions(m.id, perms, reason)).changed}
-                    savedText="Đã lưu nhóm việc. Nhân viên thấy mục mới ở lần mở trang kế tiếp."
-                    note={pickerNotes[m.id]}
-                    onNote={(text) => setPickerNotes((cur) => ({ ...cur, [m.id]: text ?? '' }))}
-                    onFail={(text) => setMsg({ tone: 'danger', text })}
-                    onSaved={refresh}
+          {staffQ.data.members.length === 0 && <p className="text-sm text-stone-500">Chưa có nhân sự.</p>}
+          {staffQ.data.members.length > 0 && (
+            <ul className="grid gap-2 md:grid-cols-2 xl:grid-cols-3">
+              {staffQ.data.members.map((m) => {
+                const name = m.fullName ?? 'Chưa có tên';
+                const who = m.fullName ?? m.phone ?? 'Chưa có tên';
+                return (
+                  <StaffCard
+                    key={m.id}
+                    name={name}
+                    side={roleTag(m.role)}
+                    sub={[m.phone ?? '—', m.role === 'STAFF' && permText(m.staffPermissions), m.id === meId && '(bạn)'].filter(Boolean).join(' · ')}
+                    actions={
+                      <>
+                        {m.role === 'STAFF' && permButton(who, { kind: 'member', id: m.id })}
+                        {m.phone && m.id !== meId && (
+                          <RowMenu label={`Việc khác · ${who}`} items={[revokeItem(m.phone, () => void askRevoke(m.phone as string, m.fullName ?? (m.phone as string)))]} />
+                        )}
+                      </>
+                    }
                   />
-                )}
-                {m.role === 'ADMIN' && <p className="text-xs text-stone-500">Quản trị thấy và làm được mọi việc.</p>}
-              </li>
-            ))}
-          </ul>
-
+                );
+              })}
+            </ul>
+          )}
           {staffQ.data.pendingInvites.length > 0 && (
             <section aria-label="Chờ mở app" className="space-y-2">
               <h3 className="text-sm font-semibold text-stone-900">Chờ mở app</h3>
               <ul className="grid gap-2 md:grid-cols-2 xl:grid-cols-3">
-                {staffQ.data.pendingInvites.map((p) => (
-                  <li key={p.phone} className="space-y-2 rounded-card border border-stone-200 bg-stone-50 p-3 text-sm">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="min-w-0">
-                        {p.phone} · {ROLE_LABEL[p.role]}
-                        {inviteExpiry(p) && <span className="block text-xs text-stone-500">Hết hạn {formatDate(inviteExpiry(p))}</span>}
-                      </span>
-                      <button
-                        type="button"
-                        aria-label={`Thu hồi lời mời · ${p.phone}`}
-                        aria-busy={(revokeM.isPending && revokeM.variables?.phone === p.phone) || undefined}
-                        aria-disabled={revokeM.isPending || undefined}
-                        onClick={() => void askCancelInvite(p.phone)}
-                        className={`${BTN_LINK_DANGER} shrink-0`}
-                      >
-                        Thu hồi
-                      </button>
-                    </div>
-                    {p.role === 'STAFF' && (
-                      <PermissionPicker
-                        key={`${p.phone}:${(p.staffPermissions ?? []).join(',')}`}
-                        current={(p.staffPermissions ?? []) as StaffPermission[]}
-                        save={async (perms, reason) => {
-                          await grantStaffRole(p.phone, 'STAFF', reason, perms);
-                          return true;
-                        }}
-                        savedText="Đã lưu nhóm việc của lời mời. Họ nhận đúng nhóm này khi mở app lần đầu."
-                        note={pickerNotes[p.phone]}
-                        onNote={(text) => setPickerNotes((cur) => ({ ...cur, [p.phone]: text ?? '' }))}
-                        onFail={(text) => setMsg({ tone: 'danger', text })}
-                        onSaved={refresh}
-                      />
-                    )}
-                  </li>
-                ))}
+                {staffQ.data.pendingInvites.map((p) => {
+                  const until = inviteExpiry(p);
+                  return (
+                    <StaffCard
+                      key={p.phone}
+                      name={p.phone}
+                      side={roleTag(p.role)}
+                      sub={[until && `Hết hạn ${formatDate(until)}`, p.role === 'STAFF' && permText(p.staffPermissions)].filter(Boolean).join(' · ')}
+                      actions={
+                        <>
+                          {p.role === 'STAFF' && permButton(p.phone, { kind: 'invite', phone: p.phone })}
+                          <RowMenu label={`Việc khác · ${p.phone}`} items={[revokeItem(p.phone, () => void askCancelInvite(p.phone))]} />
+                        </>
+                      }
+                    />
+                  );
+                })}
               </ul>
             </section>
           )}
@@ -336,6 +416,7 @@ function PermissionPicker({
   onNote,
   onFail,
   onSaved,
+  onState,
 }: {
   current: StaffPermission[];
   /** Lưu danh sách nhóm; trả về có thay đổi thật hay không. */
@@ -347,6 +428,8 @@ function PermissionPicker({
   /** Lời lỗi đi lên khung thông báo chung: dòng này có thể biến mất khi danh sách tải lại sau lệnh bị từ chối. */
   onFail: (text: string) => void;
   onSaved: () => Promise<unknown>;
+  /** Ngăn chứa ô này cần biết để hỏi trước khi bỏ thay đổi và không đóng khi đang lưu. */
+  onState: (state: PickerState) => void;
 }) {
   const [perms, setPerms] = useState<StaffPermission[]>(current);
   const { ask, dialog } = useConfirm();
@@ -363,12 +446,21 @@ function PermissionPicker({
     },
   });
   const dirty = [...perms].sort().join(',') !== [...current].sort().join(',');
+  const busy = save.isPending;
+  useEffect(() => {
+    onState({ dirty: dirty && !busy, busy });
+    return () => onState(PICKER_IDLE);
+  }, [onState, dirty, busy]);
   const askSave = async () => {
     if (save.isPending) return;
     onNote(null);
     const reason = await ask({
       title: 'Lưu nhóm việc',
-      message: 'Đổi nhóm việc? Bỏ tick là mất quyền ngay.',
+      message: [
+        ...PERMISSIONS.filter((p) => perms.includes(p) && !current.includes(p)).map((p) => `Thêm ${permGrants(p)}`),
+        ...PERMISSIONS.filter((p) => !perms.includes(p) && current.includes(p)).map((p) => `Bỏ ${permGrants(p)} Mất quyền ngay.`),
+        ...(perms.length ? [] : [grantPermissionsHint(null)]),
+      ].join('\n'),
       confirmLabel: 'Lưu nhóm việc',
       input: { label: 'Lý do đổi nhóm việc', placeholder: 'VD: chuyển sang phụ trách kho', required: true, maxLength: 500 },
     });
@@ -382,19 +474,15 @@ function PermissionPicker({
   return (
     <fieldset className="space-y-1">
       <legend className="text-xs font-semibold text-stone-700">Nhóm việc</legend>
-      <p className="text-xs text-stone-500">Không chọn nhóm: chỉ dùng quầy thu ngân, Đổi rác, chấm công.</p>
       {PERMISSIONS.map((p) => (
-        <label key={p} className="flex min-h-[44px] items-start gap-2 py-1 text-sm sm:min-h-[32px]">
+        <label key={p} className="flex min-h-[44px] items-center gap-2 text-sm text-stone-900 sm:min-h-[36px]">
           <input
             type="checkbox"
             checked={perms.includes(p)}
             onChange={(e) => setPerms((cur) => (e.target.checked ? [...cur, p] : cur.filter((x) => x !== p)))}
-            className="mt-0.5 h-4 w-4 shrink-0 accent-forest-600"
+            className="h-4 w-4 shrink-0 accent-forest-600"
           />
-          <span className="min-w-0">
-            <span className="font-medium text-stone-900">{STAFF_PERMISSION_SHORT[p]}</span>
-            <span className="block break-words text-xs text-stone-500">{STAFF_PERMISSION_LABELS[p].split(' — ')[1]}</span>
-          </span>
+          {STAFF_PERMISSION_SHORT[p]}
         </label>
       ))}
       {/* Đang lưu giữ aria-busy/aria-disabled chứ không `disabled`: nút đang giữ focus mà bị vô hiệu thì Chromium thả focus về body. Chưa đổi gì thì vẫn disabled thật. */}

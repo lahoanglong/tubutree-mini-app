@@ -54,7 +54,9 @@ test.describe('Admin: mở mọi mục menu với API thật', () => {
   test.skip(!runnable, 'Cần web-gate.sh (API + DB tạm thật)');
   // Mục "Noel" chỉ có khi `theme.seasonal` = christmas (w58-02); đọc đúng DB tạm để biết menu phải có mục này hay không.
   let noelOn = false;
-  const expectedNavLabels = () => navLabelsFromSource().filter((label) => noelOn || label !== 'Noel');
+  // Ba màn này nằm trong hàng tab của mục "Nhân sự" nên có khoá `?tab=` riêng mà không có mục menu riêng.
+  const MERGED_LABELS = ['Duyệt ca', 'Đang trong ca', 'Lương'];
+  const expectedNavLabels = () => navLabelsFromSource().filter((label) => (noelOn || label !== 'Noel') && !MERGED_LABELS.includes(label));
 
   test.beforeAll(async () => {
     const prisma = prismaClient();

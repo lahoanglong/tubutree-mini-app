@@ -71,11 +71,29 @@ const CONFIG_SECTION_KEYWORDS: readonly (readonly [ConfigSectionId, string])[] =
   ['cai-dat-ky-thuat', 'tham số json kỹ thuật'],
 ];
 
-/** Tab con của Cấu hình ứng với chữ gõ ở ô "Tìm mục"; null thì mở Cấu hình như thường. Dưới 4 ký tự khớp quá rộng nên bỏ qua. */
-export function configSectionForQuery(query: string): ConfigSectionId | null {
+const SHIFT_KEYWORDS = 'duyệt ca ca làm đăng ký ca ca chuẩn từ chối ca';
+const ATTENDANCE_KEYWORDS = 'chấm công đang trong ca chốt ra ca đi trễ';
+// Có "luong" không dấu vì khớp nguyên từ mới hơn được "chất lượng" của mục Kiểm tra catalog đứng trước trong menu.
+const PAYROLL_KEYWORDS = 'bảng lương chốt lương trả lương tính lại lương luong';
+/** Có cả từ khoá của ba tab con để gõ tên mục cũ vẫn ra mục Nhân sự. */
+const STAFF_KEYWORDS = `nhân sự & quyền nhân viên phân quyền nhóm quyền cskh kho marketing kế toán gán quyền vai trò ${SHIFT_KEYWORDS} ${ATTENDANCE_KEYWORDS} ${PAYROLL_KEYWORDS}`;
+
+/** Tab con ứng với chữ gõ ở ô "Tìm mục": tên các mục menu cũ đã gộp vẫn mở đúng chỗ. */
+const SECTION_KEYWORDS: Partial<Record<Tab, readonly (readonly [target: { tab: Tab; section: ConfigSectionId | null }, words: string])[]>> = {
+  config: CONFIG_SECTION_KEYWORDS.map(([section, words]) => [{ tab: 'config', section }, words] as const),
+  staffRoster: [
+    [{ tab: 'shiftApproval', section: null }, SHIFT_KEYWORDS],
+    [{ tab: 'attendance', section: null }, ATTENDANCE_KEYWORDS],
+    [{ tab: 'payroll', section: null }, PAYROLL_KEYWORDS],
+  ],
+};
+
+/** Chỗ mở khi chọn mục `tab` từ kết quả tìm `query`; chữ gõ nằm trong tên mục hoặc không khớp tab con nào thì mở mục như thường. Dưới 4 ký tự khớp quá rộng nên bỏ qua. */
+export function searchTarget(tab: Tab, query: string): { tab: Tab; section: ConfigSectionId | null } {
   const q = fold(query.trim());
-  if (q.length < 4) return null;
-  return CONFIG_SECTION_KEYWORDS.find(([, words]) => fold(words).includes(q))?.[0] ?? null;
+  const isName = NAV_GROUPS.some((g) => g.items.some((i) => i.k === tab && fold(i.label).includes(q)));
+  const hit = q.length < 4 || isName ? undefined : SECTION_KEYWORDS[tab]?.find(([, words]) => fold(words).includes(q));
+  return hit?.[0] ?? { tab, section: null };
 }
 
 /**
@@ -172,10 +190,10 @@ const NAV_GROUPS: NavGroup<Tab>[] = [
   {
     label: 'Nhân sự',
     items: [
-      { k: 'staffRoster', label: 'Nhân sự & quyền', keywords: 'nhân viên phân quyền nhóm quyền cskh kho marketing kế toán gán quyền vai trò' },
+      { k: 'staffRoster', label: 'Nhân sự', keywords: STAFF_KEYWORDS },
       { k: 'shiftApproval', label: 'Duyệt ca' },
+      { k: 'attendance', label: 'Đang trong ca' },
       { k: 'payroll', label: 'Lương' },
-      { k: 'attendance', label: 'Chấm công' },
     ],
   },
   {
@@ -331,13 +349,18 @@ const SCREENS = [
 /** Mọi màn quản trị được đếm lượt mở: tab theo khoá, trang riêng theo đoạn đường dẫn (`screenOfPath`). Hai lối vào cùng một trang chỉ tính một màn. */
 export const ADMIN_SCREENS: readonly { key: string; label: string }[] = SCREENS.filter((s, i) => SCREENS.findIndex((x) => x.key === s.key) === i);
 
+const STAFF_SECTION: ReadonlySet<Tab> = new Set<Tab>(['shiftApproval', 'attendance', 'payroll']);
+
+/** Mục menu của tab: Duyệt ca, Đang trong ca và Lương nằm trong hàng tab của Nhân sự nên dùng chung mục đó. */
+export const navItemOf = (tab: Tab, allowed: ReadonlySet<Tab>): Tab => (STAFF_SECTION.has(tab) && allowed.has('staffRoster') ? 'staffRoster' : tab);
+
 /** Menu theo quyền: chỉ mục `allowed` mở được; ADMIN (và nhân viên có nhóm `staff` của link) có thêm lối vào các trang riêng của `ADMIN_PAGE_LINKS` ngay sau mục neo. */
 export function adminNavGroups(allowed: ReadonlySet<Tab>, isAdmin: boolean, perms: readonly string[] = []): NavGroup<NavKey>[] {
   const pageLinks = (k: Tab): NavItem<NavKey>[] =>
     (ADMIN_PAGE_LINKS[k] ?? []).filter((l) => isAdmin || (l.staff !== undefined && perms.includes(l.staff)));
   return NAV_GROUPS.map((g) => ({
     ...g,
-    items: g.items.filter((i) => allowed.has(i.k)).flatMap((i): NavItem<NavKey>[] => [i, ...pageLinks(i.k)]),
+    items: g.items.filter((i) => allowed.has(i.k) && navItemOf(i.k, allowed) === i.k).flatMap((i): NavItem<NavKey>[] => [i, ...pageLinks(i.k)]),
   })).filter((g) => g.items.length > 0);
 }
 
