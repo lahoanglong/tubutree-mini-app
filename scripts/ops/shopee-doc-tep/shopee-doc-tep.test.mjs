@@ -82,6 +82,47 @@ test('câu lý do lạ vào nhóm chưa biết, không bị coi là để trốn
   ]) assert.equal(ma(c), m, c);
 });
 
+test('có "Lý do:" thì chỉ xét phần sau, phần đầu viết kiểu nào cũng được', () => {
+  for (const dau of ['Người mua yêu cầu hủy. Lý do: ', 'Buyer requested cancellation. Reason: ', 'Đơn hàng bị hủy bởi Người mua. Lí do là: ']) {
+    for (const [c, m] of [
+      ['Tìm thấy giá rẻ hơn ở chỗ khác', 'gia'],
+      ['Muốn nhập/thay đổi mã Voucher', 'ma-giam'],
+      ['Muốn thay đổi địa chỉ giao hàng', 'doi-dia-chi'],
+      ['Muốn thay đổi sản phẩm', 'doi-mon'],
+      ['Đổi ý, không muốn mua nữa', 'doi-y'],
+      ['Lý do khác', 'khac'],
+      ['Khác', 'khac'],
+      ['Câu mới', 'la'],
+      ['', 'trong'],
+    ]) {
+      const kq = nhomLyDo(dau + c);
+      assert.deepEqual([kq.nhom.ma, kq.ai], [m, 'Người mua'], dau + c);
+    }
+  }
+});
+
+test('nhóm trả tiền không giành câu của nhóm khác', () => {
+  for (const [c, m] of [
+    ['Người mua COD không nhận hàng', 'giao-hong'],
+    ['Đơn COD giao không thành công', 'giao-hong'],
+    ['Mã giảm giá hết hạn khi thanh toán', 'ma-giam'],
+    ['Quên nhập mã giảm giá khi thanh toán', 'ma-giam'],
+    ['Muốn thanh toán trên ứng dụng khác', 'kho-tra-tien'],
+    ['Muốn đổi sang COD', 'kho-tra-tien'],
+    ['Giao dịch thanh toán không thành công', 'chua-tra-tien'],
+  ]) assert.equal(nhomLyDo(c).nhom.ma, m, c);
+});
+
+test('csv có hai ô cùng thiếu ngoặc kép đóng: dừng, không nuốt các dòng ở giữa', () => {
+  assert.throws(() => docCsv(Buffer.from('a,b\n"1,x\n"2",y\n"3,z\n"4",t\n')), /csv/);
+});
+
+test('một món hai phân loại, ngắt trang ở giữa: đủ tiền', (t) => {
+  const [a] = DON_MAU;
+  const b = a.map((v, i) => (i === 9 ? '1 lít' : i === 11 ? '150.000' : v));
+  assert.match(chay(t, { 'a.xlsx': taoXlsx([COT_DON, a], [COT_DON, b]) }).baoCao, /235\.000đ/);
+});
+
 test('hai trang tính trong một tệp: cộng cả hai, trang chép lại không làm đếm đôi', (t) => {
   const [dau, cuoi] = [DON_MAU.slice(0, 4), DON_MAU.slice(4)];
   assert.match(chay(t, { 'a.xlsx': taoXlsx([COT_DON, ...dau], [COT_DON, ...cuoi]) }).baoCao, /6 đơn huỷ trên 8 đơn \(75%\)\*\*.*885\.000đ/);
@@ -112,7 +153,7 @@ test('csv bị cắt giữa ô: dừng, không đếm thiếu', (t) => {
 
 test('không trỏ tên món sang cột ghi chú, họ tên, tỉnh thành', (t) => {
   const r = chay(t, { 'a.xlsx': donXlsx() });
-  for (const c of ['Ghi chú', 'Họ tên', 'Tỉnh/Thành phố', 'Quận']) assert.equal(r.lai(['--cot', `ten-mon=${c}`]).ma, 1, c);
+  for (const c of ['Ghi chú', 'Họ tên', 'Tỉnh/Thành phố', 'Quận', 'Tên', 'Tin nhắn', 'Liên hệ', 'Số ĐT', 'Full name', 'Nơi nhận hàng', 'Tên khách hàng']) assert.equal(r.lai(['--cot', `ten-mon=${c}`]).ma, 1, c);
   assert.equal(r.lai(['--cot', 'noi-dung=Nhận xét của khách']).ma, 0);
 });
 

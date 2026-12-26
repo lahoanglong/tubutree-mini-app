@@ -86,7 +86,11 @@ export function docCsv(buf) {
       else if (chu[i + 1] === '"') {
         o += '"';
         i++;
-      } else trongNgoac = false;
+      } else {
+        trongNgoac = false;
+        // Sau ngoặc đóng phải là hết ô. Không phải thì có ô trước đó thiếu ngoặc và đã nuốt các dòng ở giữa.
+        if (![ngan, '\r', '\n', undefined].includes(chu[i + 1])) throw new LoiTep('tệp csv sai dấu ngoặc kép. Mở bằng Excel, lưu thành .xlsx rồi chạy lại.');
+      }
     } else if (ch === '"' && o === '') trongNgoac = true;
     else if (ch === ngan) {
       dong.push(o);
