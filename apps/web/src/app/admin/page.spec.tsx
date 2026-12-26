@@ -826,6 +826,16 @@ describe('admin/page — khung, đăng nhập, thanh tab', () => {
     expect(pos.textContent).toContain('Màn thu ngân');
     expect(pos.className).toContain('min-h-[44px]');
   });
+
+  it('nhân viên ở tab Đổi rác: Màn thu ngân nằm chung hàng tab, không chiếm một hàng riêng trên danh sách yêu cầu', async () => {
+    window.history.replaceState(null, '', '/admin?tab=waste');
+    mocks.auth = { user: { role: 'STAFF' }, status: 'authenticated', initialized: true };
+    mocks.access = { role: 'STAFF', staffPermissions: ['KHO'] };
+    const { container } = await mount();
+    const pos = container.querySelectorAll('a[href="/admin/pos"]');
+    expect(pos).toHaveLength(1);
+    expect(pos[0]!.parentElement!.querySelector('[aria-label="Mục đổi rác"]')).not.toBeNull();
+  });
 });
 
 describe('admin/page — tab Tổng quan', () => {

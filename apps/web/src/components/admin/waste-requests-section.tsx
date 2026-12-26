@@ -183,9 +183,9 @@ export function WasteRequestsSection({
   return (
     <section className="space-y-2" aria-label="Yêu cầu đổi rác">
       <div className="flex flex-col gap-2 md:flex-row md:items-center">
-        <div className="flex gap-2">
-        <div className="flex min-w-0 flex-1 gap-2" role="group" aria-label="Lọc yêu cầu">
-          <select className={`${FIELD_CLASS} ${TOUCH_H} flex-1 md:flex-none`} aria-label="Trạng thái" value={pick} onChange={(e) => choosePick(e.target.value as ListPick)}>
+        <div className="flex gap-1 sm:gap-2">
+        <div className="flex min-w-0 flex-1 gap-1 sm:gap-2" role="group" aria-label="Lọc yêu cầu">
+          <select className={`${FIELD_CLASS} ${TOUCH_H} min-w-0 flex-[6] md:flex-none`} aria-label="Trạng thái" value={pick} onChange={(e) => choosePick(e.target.value as ListPick)}>
             {customerId && <option value="customer">Yêu cầu của khách đang xem</option>}
             <optgroup label="Cần xử lý">
               {queues.map((o) => <option key={o.key} value={o.key}>{queueLabel(o)}</option>)}
@@ -195,7 +195,7 @@ export function WasteRequestsSection({
             </optgroup>
           </select>
           {view === 'queue' && (
-            <select className={`${FIELD_CLASS} ${TOUCH_H} flex-1 md:flex-none`} aria-label="Cách giao" value={method} onChange={(e) => chooseMethod(e.target.value as WasteMethod | '')}>
+            <select className={`${FIELD_CLASS} ${TOUCH_H} min-w-0 flex-[5] md:flex-none`} aria-label="Cách giao" value={method} onChange={(e) => chooseMethod(e.target.value as WasteMethod | '')}>
               <option value="">Mọi cách giao</option>
               {METHOD_KEYS.map((m) => <option key={m} value={m}>{WASTE_METHOD_LABELS[m]}</option>)}
             </select>

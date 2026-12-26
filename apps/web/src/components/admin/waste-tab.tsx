@@ -45,12 +45,15 @@ export function WasteTab({
   seed,
   canFulfil = true,
   inboxEnabled = false,
+  trailing,
 }: {
   isAdmin: boolean;
   seed?: WasteSeed | null;
   canFulfil?: boolean;
   /** Vai trò mở được hộp việc thì ô Trạng thái mới có số đếm; vai trò khác gọi sẽ nhận 403. */
   inboxEnabled?: boolean;
+  /** Nút của khung trang đặt ở cuối hàng tab. */
+  trailing?: ReactNode;
 }) {
   const sections = isAdmin ? WASTE_ADMIN_SECTIONS : WASTE_STAFF_SECTIONS;
   const [wasteUserId] = useState<string | null>(() => readWasteUser(isAdmin));
@@ -76,6 +79,7 @@ export function WasteTab({
           ))}
         </div>
         {isAdmin && <RowMenu label="Thêm" showLabel items={[{ label: WASTE_SECTION_LABELS.config, onSelect: () => setSection('config') }]} />}
+        {trailing}
       </div>
       {showOff && section !== 'config' && (
         <div className="flex items-center justify-between gap-2 rounded-control border border-info-fg bg-info-bg px-3 text-xs text-info-fg">
