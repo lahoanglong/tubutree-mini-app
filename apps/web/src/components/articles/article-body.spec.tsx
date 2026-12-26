@@ -122,6 +122,14 @@ describe('ArticleBody: gợi ý sản phẩm tự nhiên', () => {
     expect(order(html(<ArticleBody html={`<p>x</p>${sec(1)}${sec(2)}`} suggested={SUG} />))).toEqual(['P', 'article-product-slot', 'Mục 1', 'P', 'Mục 2', 'P']);
     expect(slotLinks(html(<ArticleBody html={LONG} suggested={[]} />))).toEqual([]);
   });
+  it('món đầu cũng có thẻ của biên tập ở mục sau: hai thẻ cùng một giá hiện hành; món vừa hết hàng thì nhường món kế tiếp', () => {
+    const body = `${LONG}<p>{{product:a}}</p>`;
+    const now = html(<ArticleBody html={body} products={new Map([['a', { ...SUG[0]!, basePrice: 95_000 }]])} suggested={SUG} />);
+    expect(slotLinks(now)).toEqual(['/san-pham/a', '/san-pham/a']);
+    for (const s of now.querySelectorAll('[data-testid="article-product-slot"]')) expect(s.textContent).toContain('95.000');
+    const out = html(<ArticleBody html={body} products={new Map([['a', { ...SUG[0]!, inStock: false }]])} suggested={SUG} />);
+    expect(slotLinks(out)).toEqual(['/san-pham/b', '/san-pham/a']);
+  });
   it('biên tập đã chèn thẻ ở mục sau: thêm đúng một thẻ sau đoạn mở đầu, thẻ của biên tập giữ chỗ, không tự chèn trước mục 5', () => {
     const box = html(<ArticleBody html={`${LONG}<p>{{product:b}}</p>`} products={new Map([['b', SUG[1]!]])} suggested={SUG} />);
     const o = order(box);

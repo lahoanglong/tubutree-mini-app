@@ -131,7 +131,7 @@ describe('/cam-nang — dải chủ đề', () => {
   });
 
   describe('mục Video', () => {
-    const clip = { id: 'v1', mp4Url: 'https://v.test/1.mp4', posterUrl: null, durationSec: 20, title: 'Mẹo', caption: '', indexable: true, publishedAt: '2026-11-30T15:00:00.000Z', products: [] };
+    const clip = { id: 'v1', mp4Url: 'https://v.test/1.mp4', posterUrl: 'https://v.test/1.jpg', durationSec: 20, title: 'Mẹo', caption: '', indexable: true, publishedAt: '2026-11-30T15:00:00.000Z', products: [] };
     const serveClips = (clips: unknown, topics: unknown[] = [topic('me-va-be', 'Mẹ & bé', 3)]) =>
       mocks.get.mockImplementation(async (path: string) => {
         if (path === '/articles/topics') return topics;
@@ -154,8 +154,8 @@ describe('/cam-nang — dải chủ đề', () => {
       expect((await render()).querySelector('[data-testid="guide-topics"] a[href="/cam-nang/video"]')).not.toBeNull();
     });
 
-    it('chưa có video, API cũ (404), thân lạ hay API video lỗi: không có mục Video, trang vẫn dựng đủ', async () => {
-      for (const clips of [{ items: [], nextCursor: null }, new mocks.FakeNotFound('/clips'), { oops: true }, new Error('503')]) {
+    it('chưa có video, video thiếu ảnh bìa (trang video không vẽ), API cũ (404), thân lạ hay API video lỗi: không có mục Video, trang vẫn dựng đủ', async () => {
+      for (const clips of [{ items: [], nextCursor: null }, { items: [{ ...clip, posterUrl: null }], nextCursor: null }, new mocks.FakeNotFound('/clips'), { oops: true }, new Error('503')]) {
         serveClips(clips);
         const box = await render();
         expect(box.querySelector('a[href="/cam-nang/video"]')).toBeNull();

@@ -26,6 +26,20 @@ describe('articleLeadProduct: thẻ món sau đoạn mở đầu', () => {
     expect(lead('<p>Mở đầu.</p><h2>Mục</h2><p>{{product:a}}</p>', [p('a')])).toEqual({ product: p('a'), at: 1 });
   });
 
+  it('đoạn chỉ có ảnh (kể cả ảnh có chữ thay thế) không tính là đoạn mở đầu', () => {
+    expect(lead('<p><img src="https://img.test/a.jpg" alt="Chậu rau"></p><p>Mở đầu.</p><h2>Mục</h2>', [p('a')])?.at).toBe(2);
+    expect(lead('<img src="https://img.test/a.jpg" alt="Chậu rau"><p>Mở <strong>đầu</strong>.</p><h2>Mục</h2>', [p('a')])?.at).toBe(2);
+  });
+
+  it('bài mở bằng đề mục: thẻ sau đoạn văn của mục đầu, trừ khi mục đó đã có thẻ của biên tập', () => {
+    expect(lead('<h2>M1</h2><p>Chữ</p><h2>M2</h2>', [p('a')])?.at).toBe(2);
+    expect(lead('<h2>M1</h2><p>Chữ</p><p>{{product:a}}</p><h2>M2</h2>', [p('a')])).toBeNull();
+  });
+
+  it('đoạn văn đầu tiên nằm từ mục thứ hai trở đi: không còn là đoạn mở đầu, không chèn', () => {
+    expect(lead('<h2>M1</h2><ul><li>Ý</li></ul><h2>M2</h2><p>Chữ</p>', [p('a')])).toBeNull();
+  });
+
   it('thân bài không có đoạn văn nào: không chèn', () => {
     expect(lead('<h2>Mục</h2><ul><li>Ý</li></ul>', [p('a')])).toBeNull();
   });

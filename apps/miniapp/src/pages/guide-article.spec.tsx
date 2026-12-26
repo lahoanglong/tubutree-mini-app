@@ -166,6 +166,13 @@ describe('Cẩm nang (Mini): đọc bài', () => {
     expect(mocks.track.mock.calls).toEqual([[{ kind: 'PRODUCT_TAP', contentType: 'ARTICLE', contentId: 'rua-rau', productId: 'a' }]]);
   });
 
+  it('kết quả theo slug báo món đầu vừa hết hàng: thẻ sau đoạn mở đầu nhường món kế tiếp', async () => {
+    route({ ...DETAIL, bodyHtml: '<p>Mở đầu.</p><h2>Mục 1</h2><p>{{product:a}}</p>', products: [product('a'), product('b')] }, [{ ...product('a'), inStock: false }]);
+    renderPage();
+    const body = await screen.findByTestId('guide-body');
+    await vi.waitFor(() => expect(within(body).getAllByTestId('product-card').map((c) => c.textContent)).toEqual(['SP b', 'SP a']));
+  });
+
   it('bài không gắn món (chỉ có món máy chủ gợi ý): không có thẻ sau đoạn mở đầu', async () => {
     route({ ...DETAIL, bodyHtml: '<p>Mở đầu.</p><h2>Mục 1</h2>', products: [], suggestedProducts: [product('goi-y')] });
     renderPage();

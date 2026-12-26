@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { cache } from 'react';
+import { playableClips } from '@tubutree/app-core/api/clips';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { EmptyStateLink } from '@/components/articles/empty-state-link';
 import { TopicPills } from '@/components/articles/topic-pills';
@@ -37,7 +38,7 @@ const firstPage = cache(
 /** Có video đang đăng không (cùng lời gọi với trang `/cam-nang/video` nên dùng chung bộ nhớ đệm). Lỗi thì coi như không có: mục Video là phần phụ, không đáng chặn cả trang bài viết. */
 const hasVideo = (): Promise<boolean> =>
   fetchClips(createServerHttp({ revalidate }), { limit: VIDEO_PAGE_SIZE }).then(
-    (p) => Array.isArray(p?.items) && p.items.length > 0,
+    (p) => Array.isArray(p?.items) && playableClips(p.items).length > 0,
     () => false,
   );
 

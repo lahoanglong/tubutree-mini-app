@@ -111,9 +111,12 @@ function autoSlots(nodes: readonly ArticleNode[], suggested: readonly ProductCar
   });
 }
 
-/** Thẻ sau đoạn mở đầu cùng các thẻ tự chèn, theo thứ tự trong bài. Món đã đứng đầu bài thì không chèn lại ở mục thứ 3. */
-function placedCards(nodes: readonly ArticleNode[], suggested: readonly ProductCardData[]): PlacedCard[] {
-  const lead = articleLeadProduct(nodes, suggested);
+/**
+ * Thẻ sau đoạn mở đầu cùng các thẻ tự chèn, theo thứ tự trong bài. Món đã đứng đầu bài thì không chèn lại ở mục thứ 3.
+ * Món đầu lấy giá và tồn từ `current` (tải theo slug cho thẻ của biên tập) khi có, để cùng một món không hiện hai giá trong một bài.
+ */
+function placedCards(nodes: readonly ArticleNode[], suggested: readonly ProductCardData[], current?: ReadonlyMap<string, ProductCardData>): PlacedCard[] {
+  const lead = articleLeadProduct(nodes, suggested.map((p) => current?.get(p.slug) ?? p));
   const auto = autoSlots(nodes, suggested).filter((c) => c.product.slug !== lead?.product.slug);
   return (lead ? [lead, ...auto] : auto).sort((a, b) => a.at - b.at);
 }
@@ -147,7 +150,7 @@ export function ArticleBody({
   const placeOf = new Map((places ?? []).map((p) => [p.slug, p]));
   const nodes = parseArticleHtml(html);
   const { idOf } = headingIndex(nodes);
-  const cards = placedCards(nodes, suggested ?? []);
+  const cards = placedCards(nodes, suggested ?? [], products);
   const cuts = [0, ...cards.map((c) => c.at)];
   const parts = cuts.flatMap((from, i) => {
     const card = cards[i - 1];

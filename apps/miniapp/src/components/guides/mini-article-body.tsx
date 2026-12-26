@@ -102,7 +102,7 @@ export function MiniArticleBody({
   onOpenProduct?: (product: ProductCardData) => void;
 }) {
   const { nodes: withIds, toc } = withHeadingIds(nodes);
-  const lead = articleLeadProduct(withIds, attached);
+  const lead = articleLeadProduct(withIds, attached?.map((p) => products.get(p.slug) ?? p));
   const blocks = (part: readonly ArticleNode[], keyPrefix: string) =>
     splitProductTokens(part).map((block, i) => {
       const key = `${keyPrefix}${i}`;
