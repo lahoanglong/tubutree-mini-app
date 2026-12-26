@@ -12,6 +12,7 @@ import { EventWheelDesk } from './event-wheel-desk';
 import { qrInviteLink, wheelInviteLinks } from './invite-links';
 
 const EVENT = { id: 'e1', slug: 'xmas-2026', title: 'Vòng quay Giáng sinh Xanh 2026', themeKey: 'christmas', bannerImage: null, startsAt: '2026-12-21T17:00:00.000Z', endsAt: '2026-12-31T17:00:00.000Z', isActive: false, freeshipThresholdVnd: 199_000, giftClaimExpireDays: 7, maxPhysicalGiftsPerUser: 1, configJson: {} };
+const desk = () => <EventWheelDesk eventId="e1" onSaved={() => undefined} />;
 const DETAIL = { ...EVENT, config: { color: null, rules: [], milestones: [3], pointsTotalCap: 5_000_000, pointsPerUserCap: 20_000 }, prizes: [], missions: [] };
 const STATS = {
   spins: 80, players: 30, gifts: {}, giftOrders: 0, giftOrdersOverThreshold: 0, attachRate: null,
@@ -35,26 +36,52 @@ afterEach(() => {
   mounted = [];
 });
 
-describe('bàn quản trị vòng quay', () => {
-  it('nút tạo bộ Giáng sinh Xanh 2026 gọi preset và báo cảnh báo kho', async () => {
-    m.post.mockResolvedValue({ event: { id: 'e1' }, created: true, warnings: ['Nước rửa chén 100ml: kho còn 40, cần 100 suất.'] });
-    const root = render(<EventWheelDesk />);
+describe('cảnh báo của tab Quà nằm ngoài khối gập', () => {
+  const outside = (root: ParentNode, id: string) => root.querySelector(`[data-testid=${id}]`)!.closest('details') === null;
+  const show = async (detail: object) => {
+    m.get.mockImplementation(async (url: string) => (url.endsWith('/stats') ? STATS : { ...DETAIL, ...detail }));
+    const root = render(desk());
     await flush();
-    await act(async () => click(button(root, 'Tạo bộ Giáng sinh Xanh 2026 (chủ duyệt 20/12)')));
-    await flush();
-    expect(m.post).toHaveBeenCalledWith('/admin/event-wheel/presets/xmas-2026');
-    expect(root.textContent).toContain('Nước rửa chén 100ml: kho còn 40');
+    return root;
+  };
+  const POINTS = { id: 'p1', label: '30.000 điểm', type: 'POINTS', sku: null, stock: null, couponCode: null, pointsAmount: 30_000, weight: 1, totalQuota: null, claimedCount: 0, isMilestoneReward: false, milestoneAt: null, sortOrder: 0, isActive: true };
+
+  it('chưa đặt trần Điểm Xanh thì nói ngay; đặt rồi thì số đã phát nằm trong Cài đặt', async () => {
+    const none = await show({});
+    expect(outside(none, 'points-budget')).toBe(true);
+    expect(none.querySelector('[data-testid=points-budget]')!.textContent).toContain('chưa bật được sự kiện');
+    const set = await show({ budget: { totalCap: 5_000_000, perUserCap: 20_000, usedTotal: 1_000, remainingTotal: 4_999_000, topUserUsed: 100 } });
+    expect(outside(set, 'points-budget')).toBe(false);
+    expect(set.querySelector('[data-testid=points-budget]')!.textContent).toContain('1.000 / 5.000.000');
   });
 
-  it('thống kê theo nguồn mời: một dòng mỗi src + chiến dịch', async () => {
-    m.post.mockResolvedValue({ event: { id: 'e1' }, created: false, warnings: [] });
-    const root = render(<EventWheelDesk />);
+  it('trần mỗi khách thấp hơn giải điểm lớn nhất thì cảnh báo', async () => {
+    const root = await show({ configJson: { pointsPerUserCap: 20_000 }, prizes: [POINTS] });
+    expect(outside(root, 'points-budget-warning')).toBe(true);
+    expect(root.querySelector('[data-testid=points-budget-warning]')!.textContent).toContain('30.000');
+  });
+
+  it('lưu một giải: chữ gõ dở ở giải khác và ở Cài đặt còn nguyên', async () => {
+    const other = { ...POINTS, id: 'p2', label: 'Quà hai' };
+    m.put.mockResolvedValue({});
+    const root = await show({ prizes: [POINTS, other] });
+    typeInto(root.querySelector('[data-prize=p2] [name=label]'), 'Gõ dở');
+    typeInto(root.querySelector('[data-event-settings] [name=title]'), 'Tên gõ dở');
+    m.get.mockImplementation(async (url: string) => (url.endsWith('/stats') ? STATS : { ...DETAIL, prizes: [{ ...POINTS, weight: 9 }, other] }));
+    click(button(root.querySelector('[data-prize=p1]')!, 'Lưu giải'));
     await flush();
-    await act(async () => click(button(root, 'Tạo bộ Giáng sinh Xanh 2026 (chủ duyệt 20/12)')));
+    expect(root.querySelector<HTMLInputElement>('[data-prize=p1] [name=weight]')!.value).toBe('9');
+    expect(root.querySelector<HTMLInputElement>('[data-prize=p2] [name=label]')!.value).toBe('Gõ dở');
+    expect(root.querySelector<HTMLInputElement>('[data-event-settings] [name=title]')!.value).toBe('Tên gõ dở');
+  });
+
+  it('đã lưu mà tải lại hỏng: vẫn nói là đã lưu', async () => {
+    m.put.mockResolvedValue({});
+    const root = await show({ prizes: [POINTS] });
+    m.get.mockRejectedValue(new Error('mất mạng'));
+    click(button(root.querySelector('[data-prize=p1]')!, 'Lưu giải'));
     await flush();
-    const table = root.querySelector('[data-testid=wheel-by-source]')!;
-    expect(table.textContent).toContain('zalo-ban-be');
-    expect(table.textContent).toContain('xmas-wheel-2026');
+    expect(root.querySelector('[role=status]')!.textContent).toBe('Đã lưu. Chưa tải lại được số mới, hãy tải lại trang.');
   });
 });
 
@@ -62,10 +89,7 @@ describe('tồn kho quà đã trúng', () => {
   const row = { variationId: 'v1', label: 'Ly tre', sku: 'LY', stock: 2, sellable: true, held: 5, open: 4, missing: 3 };
   async function table(giftStock: object[]) {
     m.get.mockImplementation(async (url: string) => (url.endsWith('/events') ? [EVENT] : url.endsWith('/stats') ? { ...STATS, giftStock } : DETAIL));
-    m.post.mockResolvedValue({ event: { id: 'e1' }, created: false, warnings: [] });
-    const root = render(<EventWheelDesk />);
-    await flush();
-    await act(async () => click(button(root, 'Tạo bộ Giáng sinh Xanh 2026 (chủ duyệt 20/12)')));
+    const root = render(desk());
     await flush();
     return root.querySelector('[data-testid=wheel-gift-stock]');
   }
@@ -116,12 +140,10 @@ describe('bàn quản trị: giải quà, hạng, nhịp ngày, QR', () => {
     m.get.mockImplementation(async (url: string) =>
       url.includes('gift-products') ? GIFT : url.endsWith('/events') ? [EVENT] : url.endsWith('/stats') ? STATS : DETAIL,
     );
-    m.post.mockImplementation(async (url: string) => (url === '/admin/pancake/sync' ? { synced: 12 } : { event: { id: 'e1' }, created: false, warnings: [] }));
+    m.post.mockResolvedValue({ synced: 12 });
     m.put.mockResolvedValue({});
     m.patch.mockResolvedValue({});
-    const root = render(<EventWheelDesk />);
-    await flush();
-    await act(async () => click(button(root, 'Tạo bộ Giáng sinh Xanh 2026 (chủ duyệt 20/12)')));
+    const root = render(desk());
     await flush();
     return root;
   }
