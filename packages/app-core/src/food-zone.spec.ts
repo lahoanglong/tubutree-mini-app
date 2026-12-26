@@ -97,8 +97,7 @@ describe('vệ sinh ảnh', () => {
 
 describe('chữ đầu khu thực phẩm', () => {
   it('trung tính: không hứa gói lẻ, độ tươi, hạn dùng hay khối lượng khi gói lẻ chưa nối vào sản phẩm thật', () => {
-    const keys = ['zone.freshTitle', 'zone.freshSub', 'zone.freshChip1', 'zone.freshChip2'] as const;
-    for (const k of keys) expect(SHOP_COPY[k], k).not.toMatch(/gói lẻ|tươi|sạch|hạn dùng|\d\s?(?:g|kg)\b/iu);
+    expect(SHOP_COPY['zone.freshTitle']).not.toMatch(/gói lẻ|tươi|sạch|hạn dùng|\d\s?(?:g|kg)\b/iu);
   });
 });
 

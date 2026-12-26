@@ -646,9 +646,6 @@ export const SHOP_COPY: Record<string, string> = {
   'zone.searchClear': 'Xoá ô tìm',
   'zone.searchEmpty': 'Không thấy món nào khớp “{q}” trong khu này.',
   'zone.freshTitle': 'Thực phẩm Chợ Deli',
-  'zone.freshSub': 'Rau củ, thịt cá cho bữa cơm nhà',
-  'zone.freshChip1': 'Hàng từ Chợ Deli',
-  'zone.freshChip2': 'Giá theo từng món',
   // Thực đơn bữa cơm 1 chạm ở khu Thực phẩm (`GET /meal-kits`, cờ commerce.meal_kit_enabled).
   // Chỉ còn câu lỗi ở đây vì `useBundleAdd` của web đọc `errorKey` qua `fillCopy`; các chữ khác của khối nằm ở `WEB_ONLY_COPY` (Mini không có khối này).
   'mealKit.error': 'Chưa thêm được. Bạn thử lại nhé.',

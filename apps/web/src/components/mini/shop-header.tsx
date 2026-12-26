@@ -1,11 +1,12 @@
 'use client';
 
 // Nguồn: apps/miniapp/src/components/ui/shop-header.tsx
-import { useId, useState, type CSSProperties, type ElementType, type ReactNode } from 'react';
+import { Fragment, useId, useState, type CSSProperties, type ElementType, type ReactNode } from 'react';
 import { CheckCircle2, Sprout } from 'lucide-react';
+import { shopStatLine, type ShopStat } from '@tubutree/app-core/commerce/shop-stats';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { useSizedImage } from '@/lib/image-src';
-import { SHOP_AVATAR_SIZES, SHOP_COVER_SIZES } from '@/lib/image-sizes';
+import { SHOP_AVATAR_SIZES, SHOP_COVER_SIZES, SHOP_COVER_WIDE_SIZES } from '@/lib/image-sizes';
 import { Heading, Text } from './text';
 
 export interface ShopHeaderProps {
@@ -13,7 +14,7 @@ export interface ShopHeaderProps {
   title: string;
   /** Thẻ của tên shop, mặc định `h1`. Đầu xem trước trong trình dựng truyền `h2` vì trang đã có tiêu đề riêng. */
   titleAs?: ElementType;
-  /** Thiếu thì bìa phẳng `--color-bg-cover`. */
+  /** Thiếu thì bìa phẳng `--color-bg-cover`; ở kiểu `compact` thì không vẽ bìa. */
   coverUrl?: string | null;
   /** Thiếu thì nền chủ đạo + biểu tượng lá, một kiểu cho cả hai app. */
   avatarUrl?: string | null;
@@ -25,6 +26,13 @@ export interface ShopHeaderProps {
   action?: ReactNode;
   /** Lời nhắn của shop / khẩu hiệu thương hiệu: cắt 2 dòng, "Xem thêm" mở hết. */
   note?: string | null;
+  /**
+   * Đầu shop thấp để món lên trước: bìa chỉ khi có ảnh, avatar cạnh tên, số liệu thành một dòng chữ; từ md nút nằm cùng hàng với tên.
+   * Đi với `StoreLayout plainHead`; bỏ qua `inStoreGrid`.
+   */
+  compact?: boolean;
+  /** Chỉ dùng ở kiểu `compact`: số liệu nối vào hàng huy hiệu (`shopStatLine`). */
+  stats?: readonly ShopStat[];
   /**
    * Chỉ truyền true khi đặt trong `header` của `StoreLayout`: từ md đầu shop xếp vào lưới của nó (gốc `contents`). Không truyền (mặc định)
    * thì không có lớp `md:` nào và bố cục điện thoại giữ ở mọi khổ, nên dựng ngoài `StoreLayout` (vd xem trước gian hàng) không vỡ.
@@ -39,8 +47,12 @@ export interface ShopHeaderProps {
 
 /** Cao bìa ở điện thoại. Lớp `h-[120px]` của bìa phải bằng số này (Tailwind chỉ nhận lớp viết nguyên văn; `shop-header.spec` giữ hai số khớp). */
 export const SHOP_COVER_HEIGHT = 120;
+/** Cao bìa ở điện thoại của kiểu `compact`, khớp lớp `h-20`. */
+export const SHOP_COVER_HEIGHT_COMPACT = 80;
 /** ~2 dòng ở 375px; ngắn hơn thì không cần nút "Xem thêm". */
 const NOTE_FOLD_CHARS = 90;
+/** Ở kiểu gọn lời nhắn đứng cạnh nút (còn ~160px ở điện thoại): khẩu hiệu tới 60 ký tự hiện đủ, dài hơn thì cắt 3 dòng. */
+const NOTE_FOLD_CHARS_COMPACT = 60;
 
 /** Lớp md: của từng phần tử khi nằm trong lưới `StoreLayout` (xem `inStoreGrid`). */
 const LG = {
@@ -55,12 +67,137 @@ const LG = {
   note: 'md:col-span-2 md:col-start-2 md:row-start-3 md:mt-0',
 } as const;
 
-/** Bìa: điện thoại tràn 100vw (cao 120px); từ md là ô trái 5/12 của khung 1200px (store-layout) ~500px. */
-const COVER_SIZES = SHOP_COVER_SIZES;
-/** Avatar: 56px, từ md 72px (`LG.avatar`). */
-const AVATAR_SIZES = SHOP_AVATAR_SIZES;
+const clamp = (lines: number): CSSProperties => ({ display: '-webkit-box', WebkitLineClamp: lines, WebkitBoxOrient: 'vertical', overflow: 'hidden' });
+const CLAMP_2 = clamp(2);
 
-const CLAMP_2: CSSProperties = { display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' };
+/** Thẻ img thay cho nền CSS: nền CSS không có srcset, `fetchpriority`, và trình duyệt chỉ thấy nó sau khi tải CSS. Bìa là ảnh to nhất màn đầu của shop nên ưu tiên cao. */
+function CoverImage({ cover }: { cover: ReturnType<typeof useSizedImage> }) {
+  if (!cover.img) return null;
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={cover.img.src}
+      srcSet={cover.img.srcSet}
+      sizes={cover.img.sizes}
+      alt=""
+      loading="eager"
+      fetchPriority="high"
+      decoding="async"
+      onError={() => void cover.fallBack()}
+      style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'center' }}
+    />
+  );
+}
+
+function Avatar({ url, verified, imageSource, className = '' }: { url?: string | null; verified?: boolean; imageSource: 'storefront' | 'brand'; className?: string }) {
+  const avatar = useSizedImage(url, 72, SHOP_AVATAR_SIZES, false, imageSource === 'storefront');
+  return (
+    <div className={`relative h-14 w-14 flex-none${className}`}>
+      <div
+        data-testid="shop-avatar"
+        style={{
+          width: '100%', height: '100%', borderRadius: '50%', background: 'var(--color-action-primary-bg)',
+          border: '3px solid var(--color-bg-surface)', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden',
+        }}
+      >
+        {avatar.img ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={avatar.img.src}
+            srcSet={avatar.img.srcSet}
+            sizes={avatar.img.sizes}
+            alt=""
+            width={56}
+            height={56}
+            decoding="async"
+            onError={() => void avatar.fallBack()}
+            style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+          />
+        ) : (
+          <Sprout size={28} color="var(--color-text-inverse)" aria-hidden="true" />
+        )}
+      </div>
+      {verified && (
+        <span style={{ position: 'absolute', right: -4, bottom: -4, background: 'var(--color-bg-surface)', borderRadius: '50%', padding: 2, display: 'flex' }}>
+          <CheckCircle2 size={20} color="var(--color-action-primary-bg)" role="img" aria-label="Đã được Tubu Tree duyệt" />
+        </span>
+      )}
+    </div>
+  );
+}
+
+function Note({ note, foldChars, lines, className }: { note: string; foldChars: number; lines: number; className: string }) {
+  const [open, setOpen] = useState(false);
+  const noteId = useId();
+  const long = note.length > foldChars;
+  return (
+    <div id={noteId} className={className}>
+      <Text data-testid="shop-note" variant="body-sm" tone="secondary" as="p" style={long && !open ? clamp(lines) : undefined}>
+        {note}
+      </Text>
+      {long && (
+        <button
+          type="button"
+          className="tubu-press tubu-hit-44"
+          aria-expanded={open}
+          aria-controls={noteId}
+          onClick={() => setOpen((v) => !v)}
+          style={{ border: 'none', background: 'transparent', padding: 0, font: 'inherit', cursor: 'pointer', color: 'var(--color-text-brand)', fontSize: 'var(--type-label-size)', fontWeight: 600 }}
+        >
+          {open ? fillCopy('shop.noteLess') : fillCopy('shop.noteMore')}
+        </button>
+      )}
+    </div>
+  );
+}
+
+function CompactHeader({ title, titleAs = 'h1', coverUrl, avatarUrl, verified, badges, action, note, stats = [], imageSource = 'storefront' }: ShopHeaderProps) {
+  const cover = useSizedImage(coverUrl, 960, SHOP_COVER_WIDE_SIZES, true, imageSource === 'storefront');
+  const line = shopStatLine(stats);
+  return (
+    <div style={{ background: 'var(--color-bg-canvas)' }}>
+      {cover.img && (
+        <div
+          data-testid="shop-cover"
+          aria-hidden="true"
+          className="relative h-20 overflow-hidden md:h-28 md:rounded-card"
+          style={{ background: 'var(--color-bg-cover)' }}
+        >
+          <CoverImage cover={cover} />
+        </div>
+      )}
+      {/* Không có bìa thì điện thoại chừa 56 + 8px: nút lùi và nút giỏ nổi cố định ở đầu màn hình sẽ đè lên tên. */}
+      <div
+        data-testid="shop-header-compact"
+        className={`grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 px-4 md:px-0 ${cover.img ? 'pt-2 md:pt-3' : 'pt-16 md:pt-0'}`}
+      >
+        <Avatar url={avatarUrl} verified={verified} imageSource={imageSource} className=" md:row-span-2" />
+        <div className="col-span-2 min-w-0 md:col-span-1">
+          <Heading variant="title-lg" as={titleAs} style={{ minWidth: 0, ...CLAMP_2 }}>
+            {title}
+          </Heading>
+          {(badges || line.length > 0) && (
+            <div data-testid="shop-meta" className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+              {badges}
+              {line.length > 0 && (
+                <Text variant="caption" tone="secondary" as="span" numeric>
+                  {line.map((s, i) => (
+                    <Fragment key={s}>
+                      {i > 0 && ' · '}
+                      <span data-testid="shop-stat">{s}</span>
+                    </Fragment>
+                  ))}
+                </Text>
+              )}
+            </div>
+          )}
+        </div>
+        {note && <Note note={note} foldChars={NOTE_FOLD_CHARS_COMPACT} lines={3} className="col-span-2 mt-1 min-w-0 md:col-span-1 md:col-start-2 md:row-start-2 md:mt-0.5" />}
+        {action && <div className="col-start-3 mt-1 flex-none md:row-span-2 md:row-start-1 md:mt-0">{action}</div>}
+      </div>
+    </div>
+  );
+}
 
 /**
  * Đầu trang shop dùng chung cho gian hàng CTV và thương hiệu (critique-store 3.1): bìa phẳng, avatar 56px đè mép bìa, tên, huy hiệu,
@@ -70,12 +207,13 @@ const CLAMP_2: CSSProperties = { display: '-webkit-box', WebkitLineClamp: 2, Web
  * bên phải, số liệu ngay dưới thông tin), avatar không còn đè mép bìa mà đứng đầu hàng tên. Phần khác nhau giữa điện thoại và md nằm ở lớp
  * Tailwind (không ở style nội tuyến, vì style nội tuyến đè lớp `md:`); các lớp `md:` viết nguyên văn trong `LG` để Tailwind quét được.
  */
-export function ShopHeader({ title, titleAs = 'h1', coverUrl, avatarUrl, verified, badges, action, note, inStoreGrid = false, imageSource = 'storefront' }: ShopHeaderProps) {
-  const [open, setOpen] = useState(false);
-  const noteId = useId();
-  const cover = useSizedImage(coverUrl, 960, COVER_SIZES, false, imageSource === 'storefront');
-  const avatar = useSizedImage(avatarUrl, 72, AVATAR_SIZES, false, imageSource === 'storefront');
-  const long = (note ?? '').length > NOTE_FOLD_CHARS;
+export function ShopHeader(props: ShopHeaderProps) {
+  return props.compact ? <CompactHeader {...props} /> : <CoverHeader {...props} />;
+}
+
+function CoverHeader({ title, titleAs = 'h1', coverUrl, avatarUrl, verified, badges, action, note, inStoreGrid = false, imageSource = 'storefront' }: ShopHeaderProps) {
+  // Bìa: điện thoại tràn 100vw (cao 120px); từ md là ô trái 5/12 của khung 1200px (store-layout) ~500px.
+  const cover = useSizedImage(coverUrl, 960, SHOP_COVER_SIZES, false, imageSource === 'storefront');
   const lg = (key: keyof typeof LG) => (inStoreGrid ? ` ${LG[key]}` : '');
   return (
     <div className={inStoreGrid ? LG.root : undefined} style={{ background: 'var(--color-bg-canvas)' }}>
@@ -85,55 +223,11 @@ export function ShopHeader({ title, titleAs = 'h1', coverUrl, avatarUrl, verifie
         className={`h-[120px]${lg('cover')}`}
         style={{ position: 'relative', overflow: 'hidden', background: 'var(--color-bg-cover)' }}
       >
-        {/* Thẻ img thay cho nền CSS: nền CSS không có srcset, `fetchpriority`, và trình duyệt chỉ thấy nó sau khi tải CSS. Bìa là ảnh to nhất màn đầu của shop nên ưu tiên cao. */}
-        {cover.img && (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={cover.img.src}
-            srcSet={cover.img.srcSet}
-            sizes={cover.img.sizes}
-            alt=""
-            loading="eager"
-            fetchPriority="high"
-            decoding="async"
-            onError={() => void cover.fallBack()}
-            style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'center' }}
-          />
-        )}
+        <CoverImage cover={cover} />
       </div>
       <div className={`px-4${lg('info')}`}>
         <div className={`-mt-7 flex items-end justify-between gap-3${lg('avatarRow')}`}>
-          <div className={`relative h-14 w-14 flex-none${lg('avatar')}`}>
-            <div
-              data-testid="shop-avatar"
-              style={{
-                width: '100%', height: '100%', borderRadius: '50%', background: 'var(--color-action-primary-bg)',
-                border: '3px solid var(--color-bg-surface)', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden',
-              }}
-            >
-              {avatar.img ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={avatar.img.src}
-                  srcSet={avatar.img.srcSet}
-                  sizes={avatar.img.sizes}
-                  alt=""
-                  width={56}
-                  height={56}
-                  decoding="async"
-                  onError={() => void avatar.fallBack()}
-                  style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                />
-              ) : (
-                <Sprout size={28} color="var(--color-text-inverse)" aria-hidden="true" />
-              )}
-            </div>
-            {verified && (
-              <span style={{ position: 'absolute', right: -4, bottom: -4, background: 'var(--color-bg-surface)', borderRadius: '50%', padding: 2, display: 'flex' }}>
-                <CheckCircle2 size={20} color="var(--color-action-primary-bg)" role="img" aria-label="Đã được Tubu Tree duyệt" />
-              </span>
-            )}
-          </div>
+          <Avatar url={avatarUrl} verified={verified} imageSource={imageSource} className={lg('avatar')} />
           {action && <div className={`relative flex-none pb-0.5${lg('action')}`}>{action}</div>}
         </div>
         <div className={`mt-2 min-w-0${lg('name')}`}>
@@ -142,25 +236,7 @@ export function ShopHeader({ title, titleAs = 'h1', coverUrl, avatarUrl, verifie
           </Heading>
         </div>
         {badges && <div className={`mt-2 flex flex-wrap gap-1.5${lg('badges')}`}>{badges}</div>}
-        {note && (
-          <div id={noteId} className={`mt-2${lg('note')}`}>
-            <Text data-testid="shop-note" variant="body-sm" tone="secondary" as="p" style={long && !open ? CLAMP_2 : undefined}>
-              {note}
-            </Text>
-            {long && (
-              <button
-                type="button"
-                className="tubu-press tubu-hit-44"
-                aria-expanded={open}
-                aria-controls={noteId}
-                onClick={() => setOpen((v) => !v)}
-                style={{ border: 'none', background: 'transparent', padding: 0, font: 'inherit', cursor: 'pointer', color: 'var(--color-text-brand)', fontSize: 'var(--type-label-size)', fontWeight: 600 }}
-              >
-                {open ? fillCopy('shop.noteLess') : fillCopy('shop.noteMore')}
-              </button>
-            )}
-          </div>
-        )}
+        {note && <Note note={note} foldChars={NOTE_FOLD_CHARS} lines={2} className={`mt-2${lg('note')}`} />}
       </div>
     </div>
   );

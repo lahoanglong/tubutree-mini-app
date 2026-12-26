@@ -333,12 +333,12 @@ describe('StorefrontViewPage: khung shop (tab, khối theo layout, thống kê)'
     expect(screen.getByTestId('shop-combo')).toBeInTheDocument();
   });
 
-  it('hàng số liệu: số sản phẩm khác nhau; tab "Sản phẩm (n)" đếm đúng', async () => {
+  it('số sản phẩm khác nhau chỉ nói ở tab "Sản phẩm (n)"; chưa có ảnh bìa thì không vẽ bìa', async () => {
     mocks.getPublicStorefront.mockResolvedValue(storefront({ collections: four }));
     renderPage('abcd1234');
     await title();
-    const stat = screen.getAllByTestId('shop-stat')[0]!;
-    expect(stat).toHaveAttribute('aria-label', '34 sản phẩm');
+    expect(screen.queryByText('34 sản phẩm')).toBeNull();
+    expect(screen.queryByTestId('shop-cover')).toBeNull();
     expect(screen.getByRole('tab', { name: 'Sản phẩm (34)' })).toBeInTheDocument();
   });
 
@@ -390,7 +390,7 @@ describe('StorefrontViewPage: khung shop (tab, khối theo layout, thống kê)'
     renderPage('abcd1234');
     const share = await screen.findByRole('button', { name: 'Chia sẻ gian hàng' });
     expect(share).toHaveTextContent('Chia sẻ');
-    expect(screen.getByTestId('shop-cover').parentElement!.contains(share)).toBe(true);
+    expect(screen.getByTestId('shop-header-compact').contains(share)).toBe(true);
     expect(document.querySelector('[data-testid="sticky-bar"]')).toBeNull();
   });
 
@@ -411,7 +411,23 @@ describe('StorefrontViewPage — dải cam kết như web /s/[slug] trên điệ
   });
   const chips = (section: HTMLElement) => Array.from(section.querySelectorAll(':scope ul > li')).map((li) => li.textContent);
 
-  it('bốn chip chữ ngắn (cùng chữ với web dưới md) sau số liệu, trước dải tab; chip chỉ để đọc', async () => {
+  it('nhiều bộ: dải cam kết nằm giữa kệ đầu và kệ thứ hai; sang tab Sản phẩm, Danh mục thì nằm dưới nội dung tab', async () => {
+    mocks.getPublicStorefront.mockResolvedValue(storefront({ collections: [colOf('a', 'Bếp xanh', 'NORMAL', 'GRID', 1, 2), colOf('b', 'Chăm bé', 'NORMAL', 'GRID', 20, 2)] }));
+    renderPage('abcd1234');
+    await title();
+    const trust = () => screen.getByRole('region', { name: 'Cam kết của gian hàng' });
+    const before = (a: Element, b: Element) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    const [first, second] = screen.getAllByTestId('shop-grid');
+    expect(before(first!, trust())).toBe(true);
+    expect(before(trust(), second!)).toBe(true);
+    fireEvent.click(screen.getByRole('tab', { name: /^Sản phẩm/ }));
+    const tiles = document.querySelectorAll('[data-ds="product-tile"]');
+    expect(before(tiles[tiles.length - 1]!, trust())).toBe(true);
+    fireEvent.click(screen.getByRole('tab', { name: 'Danh mục' }));
+    expect(before(screen.getByRole('button', { name: 'Chăm bé, 2 món' }), trust())).toBe(true);
+  });
+
+  it('bốn chip chữ ngắn (cùng chữ với web dưới md) sau dải tab và hàng món đầu; chip chỉ để đọc', async () => {
     mocks.getPublicConfig.mockResolvedValue({ returnWindowDays: 7 });
     mocks.getPublicStorefront.mockResolvedValue(storefront(withItems));
     renderPage('abcd1234');
@@ -420,9 +436,8 @@ describe('StorefrontViewPage — dải cam kết như web /s/[slug] trên điệ
     await waitFor(() => expect(chips(section)).toEqual(['Hàng đã qua duyệt', 'Theo dõi đơn', 'Thanh toán qua Tubu', 'Đổi trả nếu lỗi']));
     expect(section.querySelector('ul')!.getAttribute('role')).toBe('list');
     expect(section.querySelectorAll('button, a, [role="button"]')).toHaveLength(0);
-    const stats = screen.getAllByTestId('shop-stat')[0]!;
-    expect(stats.compareDocumentPosition(section) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(section.compareDocumentPosition(screen.getByRole('tablist')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByRole('tablist').compareDocumentPosition(section) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(document.querySelector('[data-ds="product-tile"]')!.compareDocumentPosition(section) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('PO A3: /config/public chưa về thì chip đổi trả đã đứng sẵn (hứa chung), cấu hình về 7 ngày thì dải giữ nguyên: không nhảy bố cục', async () => {

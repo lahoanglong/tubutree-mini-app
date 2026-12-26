@@ -5,6 +5,11 @@
   margin: 12px 16px 0;
 }
 
+/* Trong lưới khu, khe lưới đã cách bốn phía. */
+[data-zone-insert] > .tubu-sf-trust {
+  margin: 0;
+}
+
 .tubu-sf-trust-list {
   display: flex;
   flex-wrap: wrap;

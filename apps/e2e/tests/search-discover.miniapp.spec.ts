@@ -56,7 +56,7 @@ test('"Xem tất cả" mở gian khu đã tìm sẵn từ khoá; đổi từ kho
   await expect(box).toHaveValue('thịt bò');
   const grid = page.locator('[data-zone-market]');
   await expect(grid).toContainText('Thịt bò xay Úc');
-  await expect(grid.locator('> *')).toHaveCount(1);
+  await expect(grid.locator('> li:not([data-zone-insert])')).toHaveCount(1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1)).toBe(true);
   if (process.env.SEARCH_SHOTS) await page.screenshot({ path: `${process.env.SEARCH_SHOTS}/mini-360-gian-khu-tim.png` });
 

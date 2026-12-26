@@ -56,7 +56,7 @@ describe('/thuc-pham', () => {
     const doc = await render();
     expect(mocks.http.mock.calls.filter(([p]) => p === '/products')).toHaveLength(8);
     expect(mocks.http).toHaveBeenCalledWith('/products', { query: { storefront: 'an-ngon', inStock: 'true', limit: 100, page: 1 } });
-    expect(doc.querySelectorAll('[data-zone-market] li')).toHaveLength(FOOD_PAGE_SIZE);
+    expect(doc.querySelectorAll('[data-zone-market] > li:not([data-zone-insert])')).toHaveLength(FOOD_PAGE_SIZE);
     expect(doc.querySelector('[data-zone-pager]')!.textContent).toContain('Trang 1/17');
     const meta = await generateMetadata({});
     expect(meta.alternates).toEqual({ canonical: '/thuc-pham' });
@@ -70,7 +70,7 @@ describe('/thuc-pham', () => {
     const mid = await render({ trang: '2' });
     expect(mid.querySelector('a[rel="prev"]')!.getAttribute('href')).toBe('/thuc-pham');
     expect(mid.querySelector('a[rel="next"]')!.getAttribute('href')).toBe('/thuc-pham?trang=3');
-    expect((await render({ trang: '17' })).querySelectorAll('[data-zone-market] li')).toHaveLength(793 - 16 * FOOD_PAGE_SIZE);
+    expect((await render({ trang: '17' })).querySelectorAll('[data-zone-market] > li:not([data-zone-insert])')).toHaveLength(793 - 16 * FOOD_PAGE_SIZE);
     expect((await render({ trang: '999' })).querySelector('[data-zone-pager]')!.textContent).toContain('Trang 17/17');
     expect((await render({ trang: 'abc' })).querySelector('[data-zone-pager]')!.textContent).toContain('Trang 1/17');
     expect((await generateMetadata({ searchParams: Promise.resolve({ trang: '3' }) })).alternates).toEqual({ canonical: '/thuc-pham?trang=3' });
@@ -84,7 +84,7 @@ describe('/thuc-pham', () => {
     while (href && guard++ < 30) {
       const n = Number(new URL(href, 'http://x').searchParams.get('trang') ?? 1);
       const doc = await render(n > 1 ? { trang: String(n) } : {});
-      doc.querySelectorAll('[data-zone-market] li').forEach((_, i) => seen.add(`${n}-${i}`));
+      doc.querySelectorAll('[data-zone-market] > li:not([data-zone-insert])').forEach((_, i) => seen.add(`${n}-${i}`));
       href = doc.querySelector('a[rel="next"]')?.getAttribute('href');
     }
     expect(guard).toBe(17);
@@ -110,7 +110,7 @@ describe('/thuc-pham', () => {
     expect((await render()).querySelector('[data-zone-pager]')).toBeNull();
     mocks.http.mockRejectedValue(new Error('down'));
     const doc = await render();
-    expect(doc.querySelectorAll('[data-zone-market] li')).toHaveLength(0);
+    expect(doc.querySelectorAll('[data-zone-market] > li:not([data-zone-insert])')).toHaveLength(0);
     expect(doc.body.textContent).toContain(fillWebCopy('foodZone.empty'));
   });
 
@@ -129,11 +129,11 @@ describe('/thuc-pham', () => {
     expect(matching).toBeGreaterThan(FOOD_PAGE_SIZE);
     const pages = Math.ceil(matching / FOOD_PAGE_SIZE);
     const p1 = await render({ nhom: 'hai-san' });
-    expect(p1.querySelectorAll('[data-zone-market] li')).toHaveLength(FOOD_PAGE_SIZE);
+    expect(p1.querySelectorAll('[data-zone-market] > li:not([data-zone-insert])')).toHaveLength(FOOD_PAGE_SIZE);
     expect(p1.querySelector('[data-zone-pager]')!.textContent).toContain(`Trang 1/${pages}`);
     expect(p1.querySelector('a[rel=next]')!.getAttribute('href')).toBe('/thuc-pham?nhom=hai-san&trang=2');
     const last = await render({ nhom: 'hai-san', trang: String(pages) });
-    expect(last.querySelectorAll('[data-zone-market] li')).toHaveLength(matching - (pages - 1) * FOOD_PAGE_SIZE);
+    expect(last.querySelectorAll('[data-zone-market] > li:not([data-zone-insert])')).toHaveLength(matching - (pages - 1) * FOOD_PAGE_SIZE);
     expect(last.querySelector('a[rel=prev]')!.getAttribute('href')).toBe(pages === 2 ? '/thuc-pham?nhom=hai-san' : `/thuc-pham?nhom=hai-san&trang=${pages - 1}`);
     expect(chips(p1).find((a) => a.getAttribute('aria-current') === 'true')!.textContent).toContain('Hải sản');
     const meta = await generateMetadata({ searchParams: Promise.resolve({ nhom: 'hai-san' }) });
@@ -295,6 +295,6 @@ describe('/thuc-pham', () => {
     serve(5);
     const doc = await render({ q: 'a' });
     expect(doc.querySelector('[data-search-results]')).toBeNull();
-    expect(doc.querySelectorAll('[data-zone-market] li')).toHaveLength(5);
+    expect(doc.querySelectorAll('[data-zone-market] > li:not([data-zone-insert])')).toHaveLength(5);
   });
 });

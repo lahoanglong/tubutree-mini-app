@@ -6,8 +6,12 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { STOREFRONT_TRUST_TITLE } from '@tubutree/app-core/commerce/storefront-trust';
 import StorefrontPage from './page';
 
-const mocks = vi.hoisted(() => ({ sf: null as unknown }));
+const mocks = vi.hoisted(() => ({ sf: null as unknown, config: undefined as unknown }));
 
+vi.mock('@tubutree/app-core/api/config', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@tubutree/app-core/api/config')>()),
+  getPublicConfig: async () => mocks.config,
+}));
 vi.mock('next/navigation', () => ({
   notFound: () => {
     throw new Error('NEXT_NOT_FOUND');
@@ -51,6 +55,7 @@ const html = async () => {
 
 beforeEach(() => {
   mocks.sf = SF;
+  mocks.config = undefined;
 });
 
 describe('trang gian hàng /s/[slug] — tin cậy chỉ khi đúng sự thật (D3-02, D5-05)', () => {
@@ -165,26 +170,29 @@ describe('trang gian hàng /s/[slug] — gian hàng mẫu và lối mở gian h�
 describe('trang gian hàng — khung shop giống Mini App', () => {
   const col = (n: number) => ({ id: `c${n}`, title: `Bộ ${n}`, items: [{ id: `i${n}`, product: { ...PRODUCT, id: `p${n}`, slug: `sp-${n}`, name: `SP ${n}` } }] });
 
-  it('h1 là tên shop; bìa phẳng token không gradient; avatar là biểu tượng lá, không chữ cái', async () => {
+  it('h1 là tên shop; chưa có ảnh bìa thì không vẽ bìa, có ảnh thì vẽ; avatar là biểu tượng lá, không chữ cái', async () => {
+    mocks.sf = { ...SF, coverUrl: 'https://cdn.x/bia.jpg' };
+    expect((await html()).querySelector('[data-testid="shop-cover"] img')).not.toBeNull();
+    mocks.sf = SF;
     const box = await html();
     expect(box.querySelector('h1')!.textContent).toBe('Shop của Linh');
-    const cover = box.querySelector<HTMLElement>('[data-testid="shop-cover"]')!;
-    expect(cover.getAttribute('style')).toContain('var(--color-bg-cover)');
+    expect(box.querySelector('[data-testid="shop-cover"]')).toBeNull();
     expect(box.innerHTML).not.toContain('linear-gradient');
     const avatar = box.querySelector('[data-testid="shop-avatar"]')!;
     expect(avatar.querySelector('svg')).not.toBeNull();
     expect(avatar.textContent).toBe('');
   });
 
-  it('đầu shop nằm trong lưới StoreLayout: bìa là ô lưới từ md (ShopHeader inStoreGrid), không rơi về bố cục điện thoại', async () => {
+  it('đầu shop gọn, không khung thẻ (StoreLayout plainHead)', async () => {
     const box = await html();
-    expect(box.querySelector('[data-testid="shop-cover"]')!.className).toContain('md:col-start-1');
+    expect(box.querySelector('[data-testid="shop-header-compact"]')).not.toBeNull();
+    expect(box.querySelector('[data-testid="store-head"]')!.className).not.toContain('md:grid');
   });
 
-  it('hàng số liệu: "1 Sản phẩm"; tab Shop và "Sản phẩm (1)"; một bộ thì không có tab Danh mục', async () => {
+  it('số liệu một dòng dưới tên, số món chỉ nói ở tab "Sản phẩm (1)"; một bộ thì không có tab Danh mục', async () => {
+    mocks.sf = { ...SF, collections: [{ id: 'c1', title: 'Nổi bật', items: [{ id: 'i1', product: { ...PRODUCT, sold: 1200 } }] }] };
     const box = await html();
-    expect(box.querySelector('[data-testid="shop-stat"]')!.textContent).toContain('1');
-    expect(box.querySelector('[data-testid="shop-stat"]')!.textContent).toContain('Sản phẩm');
+    expect(Array.from(box.querySelectorAll('[data-testid="shop-meta"] [data-testid="shop-stat"]')).map((s) => s.textContent)).toEqual(['Đã bán hơn 1.200']);
     expect(Array.from(box.querySelectorAll('[role="tab"]')).map((t) => t.textContent)).toEqual(['Shop', 'Sản phẩm (1)']);
   });
 
@@ -202,6 +210,32 @@ describe('trang gian hàng — khung shop giống Mini App', () => {
     expect((await html()).textContent).not.toContain('Tân binh');
     mocks.sf = { ...SF, ownerTier: { name: 'Cây Con', emoji: '🌿', publicBadge: true } };
     expect((await html()).textContent).toContain('CTV Cây Con');
+  });
+
+  const PARTNER = { type: 'MERCHANT', isPartner: true, approved: true, warehouseAddress: '12 Lê Lợi', warehousePhone: '0900000000' };
+
+  it('món lên trước: tab, bộ đầu, kho xuất hàng và cam kết, bộ hai, rồi mới tới lời mời sang khu khác', async () => {
+    mocks.config = { zoneCards: [{ key: 'food', slug: 'linh' }] };
+    mocks.sf = { ...SF, ...PARTNER, collections: [col(1), col(2)] };
+    const box = await html();
+    const marks: [string, Element | null][] = [
+      ['tab', box.querySelector('[role="tablist"]')],
+      ['bộ 1', box.querySelector('a[href="/san-pham/sp-1"]')],
+      ['hotline', box.querySelector('a[href="tel:0900000000"]')],
+      ['cam kết', trustSection(box)],
+      ['bộ 2', box.querySelector('a[href="/san-pham/sp-2"]')],
+      ['khu khác', box.querySelector('[data-testid="zone-switcher"]')],
+    ];
+    for (const [name, el] of marks) expect(el, name).toBeTruthy();
+    const sorted = [...marks].sort(([, a], [, b]) => (a!.compareDocumentPosition(b!) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1));
+    expect(sorted.map(([n]) => n)).toEqual(marks.map(([n]) => n));
+  });
+
+  it('gian hàng chưa có món: kho xuất hàng và cam kết vẫn còn', async () => {
+    mocks.sf = { ...SF, ...PARTNER, collections: [] };
+    const box = await html();
+    expect(box.querySelector('a[href="tel:0900000000"]')).not.toBeNull();
+    expect(trustSection(box)).toBeTruthy();
   });
 
   it('dải cam kết có cả ở điện thoại: hàng chip gọn chữ ngắn (dưới md), bốn ô chữ đủ từ md; một bộ thẻ cho mọi khổ', async () => {

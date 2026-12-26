@@ -14,7 +14,6 @@ import { Badge } from '@/components/mini/badge';
 import { SegmentedTabs } from '@/components/mini/segmented-tabs';
 import { ShopHeader } from '@/components/mini/shop-header';
 import { ShopSection, type ShopSectionItem } from '@/components/mini/shop-section';
-import { ShopStatsRow } from '@/components/mini/shop-stats-row';
 import { ShopTopBar } from '@/components/mini/shop-top-bar';
 import { productHref } from '@/lib/product-href';
 import { useShallowTab } from '@/lib/use-shallow-tab';
@@ -35,7 +34,7 @@ export interface StorefrontBodyProps {
   builtAt: number;
   /** "CTV tuyển chọn" và tick: chỉ khi admin đã duyệt gian hàng (do trang server tính). */
   badgeLabel: string | null;
-  /** Khối do trang server dựng: URL subdomain, kho xuất hàng, hotline, dải cam kết. Nằm giữa số liệu và tab. */
+  /** Khối do trang server dựng: URL subdomain, kho xuất hàng, hotline, dải cam kết. Nằm sau bộ hàng đầu (tab khác: dưới nội dung tab) để khách thấy món trước. */
   intro?: ReactNode;
 }
 
@@ -91,19 +90,20 @@ export function StorefrontBody({ storefront: sf, head: { collections, stats, fir
 
   const tabBar =
     collections.length > 0 ? (
-      <>
-        {intro}
-        <div
-          ref={tabsRef}
-          className="sticky z-[3] bg-[var(--color-bg-canvas)] px-4 pb-2 pt-3 md:static md:px-0 lg:max-w-md"
-          style={{ top: STICKY_TOP, minHeight: TABS_HEIGHT }}
-        >
-          <SegmentedTabs items={tabs} value={tab} onChange={(k) => openTab(k)} />
-        </div>
-      </>
+      <div
+        ref={tabsRef}
+        className="sticky z-[3] bg-[var(--color-bg-canvas)] px-4 pb-2 pt-3 md:static md:px-0 md:pb-0 md:pt-2 lg:max-w-md"
+        style={{ top: STICKY_TOP, minHeight: TABS_HEIGHT }}
+      >
+        <SegmentedTabs items={tabs} value={tab} onChange={(k) => openTab(k)} />
+      </div>
     ) : (
       intro
     );
+
+  const section = (col: (typeof plan.main)[number], priorityCount: number) => (
+    <ShopSection key={col.id} collection={asSection(col)} onSeeAll={() => openTab('products', col.id)} priorityCount={priorityCount} />
+  );
 
   return (
     <>
@@ -111,7 +111,8 @@ export function StorefrontBody({ storefront: sf, head: { collections, stats, fir
       <StoreLayout
         header={
           <ShopHeader
-            inStoreGrid
+            compact
+            stats={shopStats(stats)}
             title={sf.title}
             coverUrl={sf.coverUrl}
             avatarUrl={sf.avatarUrl}
@@ -131,7 +132,7 @@ export function StorefrontBody({ storefront: sf, head: { collections, stats, fir
             }
           />
         }
-        stats={<ShopStatsRow stats={shopStats(stats)} />}
+        plainHead
         intro={
           <>
             {sf.isSample && (
@@ -146,11 +147,11 @@ export function StorefrontBody({ storefront: sf, head: { collections, stats, fir
         {collections.length > 0 && (
           <div role="tabpanel" aria-label={tabs.find((t) => t.key === tab)?.label} style={{ ['--sort-bar-top' as string]: SORT_TOP }}>
             {tab === 'shop' && (
-              <div className="px-4 md:px-0">
-                {plan.main.map((col, i) => (
-                  <ShopSection key={col.id} collection={asSection(col)} onSeeAll={() => openTab('products', col.id)} priorityCount={i === 0 ? 2 : 0} />
-                ))}
-              </div>
+              <>
+                <div className="px-4 md:px-0">{plan.main.slice(0, 1).map((col) => section(col, 2))}</div>
+                {intro}
+                <div className="px-4 md:px-0">{plan.main.slice(1).map((col) => section(col, 0))}</div>
+              </>
             )}
             {/* Món của trang đầu tab Sản phẩm có sẵn trong HTML để máy tìm kiếm có liên kết thật; chỉ tên, vì thẻ đầy đủ nặng gần 6 KB mỗi món và còn hỏi giá thành viên. */}
             {tab === 'shop' && firstCards && (
@@ -172,6 +173,7 @@ export function StorefrontBody({ storefront: sf, head: { collections, stats, fir
               />
             )}
             {tab === 'categories' && <ShopCategoriesTab collections={collections} onOpen={(id) => openTab('products', id)} />}
+            {tab !== 'shop' && intro}
           </div>
         )}
       </StoreLayout>

@@ -55,7 +55,7 @@ test.describe('khu Thực phẩm /thuc-pham (cỡ thật)', () => {
   test('trang 1: 48 thẻ, ảnh tải đủ, không tràn ngang, có phân trang và nhãn Chợ Deli', async ({ page }, info) => {
     const res = await page.goto('/thuc-pham');
     expect(res?.status()).toBe(200);
-    const cards = page.locator('[data-zone-market] > li');
+    const cards = page.locator('[data-zone-market] > li:not([data-zone-insert])');
     await expect(cards).toHaveCount(48);
     expect(await brokenImages(page, '[data-zone-market]')).toEqual([]);
     expect(await noHScroll(page)).toBe(true);
@@ -87,17 +87,17 @@ test.describe('khu Thực phẩm /thuc-pham (cỡ thật)', () => {
     await page.getByRole('link', { name: /^Rau củ/ }).click();
     await expect(page).toHaveURL(/nhom=rau-cu/);
     const expected = BULK_FOOD_RAU_CU;
-    await expect(page.locator('[data-zone-market] > li')).toHaveCount(Math.min(48, expected));
+    await expect(page.locator('[data-zone-market] > li:not([data-zone-insert])')).toHaveCount(Math.min(48, expected));
     expect(await brokenImages(page, '[data-zone-market]')).toEqual([]);
     await expect(page.locator('[data-testid=food-filters] a[aria-current=true]')).toHaveText(`Rau củ (${BULK_FOOD_RAU_CU})`);
     expect(await page.locator('head meta[name=robots]').getAttribute('content')).toContain('noindex');
     await page.screenshot({ path: info.outputPath('thuc-pham-loc-rau-cu.png') });
     await page.getByRole('link', { name: /^Thịt tươi/ }).click();
     await expect(page).toHaveURL(/nhom=thit-tuoi/);
-    await expect(page.locator('[data-zone-market] > li')).toHaveCount(BULK_FOOD_THIT_TUOI);
+    await expect(page.locator('[data-zone-market] > li:not([data-zone-insert])')).toHaveCount(BULK_FOOD_THIT_TUOI);
     await page.locator('[data-testid=food-filters]').getByRole('link', { name: 'Tất cả', exact: true }).click();
     await expect(page).toHaveURL(/\/thuc-pham$/);
-    await expect(page.locator('[data-zone-market] > li')).toHaveCount(48);
+    await expect(page.locator('[data-zone-market] > li:not([data-zone-insert])')).toHaveCount(48);
   });
 
   test('JSON-LD trong HTML máy chủ khớp số thẻ; khối Cẩm nang đúng 3 bài đồ ăn, không tràn ngang; trang lọc và trang sau không có cả hai', async ({ page, request }, info) => {
@@ -107,7 +107,7 @@ test.describe('khu Thực phẩm /thuc-pham (cỡ thật)', () => {
     expect(graph.filter((n) => n['@type'] === 'CollectionPage')).toHaveLength(1);
     expect(graph.filter((n) => n['@type'] === 'BreadcrumbList')).toHaveLength(1);
     await page.goto('/thuc-pham');
-    const cards = await page.locator('[data-zone-market] > li').evaluateAll((els) => els.map((li) => li.querySelector('a[href^="/san-pham/"]')!.getAttribute('href')!.split('?')[0]));
+    const cards = await page.locator('[data-zone-market] > li:not([data-zone-insert])').evaluateAll((els) => els.map((li) => li.querySelector('a[href^="/san-pham/"]')!.getAttribute('href')!.split('?')[0]));
     const listed = graph.find((n) => n['@type'] === 'ItemList')!.itemListElement!.map((i) => new URL(i.url).pathname);
     expect(listed).toHaveLength(48);
     expect(listed).toEqual(cards);
@@ -128,7 +128,7 @@ test.describe('khu Thực phẩm /thuc-pham (cỡ thật)', () => {
   test('nhóm lạ trong URL bị bỏ (không lọc, không lỗi)', async ({ page }) => {
     const res = await page.goto('/thuc-pham?nhom=<script>');
     expect(res?.status()).toBe(200);
-    await expect(page.locator('[data-zone-market] > li')).toHaveCount(48);
+    await expect(page.locator('[data-zone-market] > li:not([data-zone-insert])')).toHaveCount(48);
   });
 
   test('mỗi thẻ dẫn tới trang món mở được và có nút mua', async ({ page }) => {

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'zmp-ui';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import type { ProductCard } from '@tubutree/app-core/api/catalog';
@@ -17,12 +17,12 @@ import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { cutoffState } from '@tubutree/app-core/zone-market';
 import { foodShiftedDay, type DaysOff } from '@tubutree/shared-types';
 import { ZoneMarketCard } from '../ui/zone-market-card';
-import { Text } from '../ui/text';
 
-const GRID = { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 'var(--space-inset-card)', listStyle: 'none', margin: 0, padding: '0 var(--space-inset-page)' } as const;
+const COLUMNS = 2;
+const GRID = { display: 'grid', gridTemplateColumns: `repeat(${COLUMNS}, minmax(0, 1fr))`, gap: 'var(--space-inset-card)', listStyle: 'none', margin: 0, padding: '0 var(--space-inset-page)' } as const;
 
-/** Dải giờ chốt: chữ nhắc theo giờ Việt Nam, cập nhật mỗi phút; không có giờ chốt (API chưa trả hoặc trống) thì không vẽ gì. */
-export function ZoneCutoffStrip({ cutoff, daysOff }: { cutoff: string | null | undefined; daysOff?: DaysOff }) {
+/** Chữ giờ chốt nằm trong dòng giao hàng, theo giờ Việt Nam, cập nhật mỗi phút; không có giờ chốt (API chưa trả hoặc trống) thì không vẽ gì, kể cả dấu ngăn `before`. */
+export function ZoneCutoffStrip({ cutoff, daysOff, before }: { cutoff: string | null | undefined; daysOff?: DaysOff; before?: string }) {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
     const t = setInterval(() => setNow(new Date()), 60_000);
@@ -32,9 +32,12 @@ export function ZoneCutoffStrip({ cutoff, daysOff }: { cutoff: string | null | u
   if (!s) return null;
   const shifted = foodShiftedDay(now, cutoff, daysOff);
   return (
-    <div role="status" data-zone-cutoff={s.open ? 'open' : 'closed'} style={{ margin: '0 var(--space-inset-page) var(--space-inset-card)', padding: 'var(--space-stack-sm) var(--space-inset-card)', borderRadius: 'var(--radius-control)', background: 'var(--color-bg-media)' }}>
-      <Text variant="caption" tone={s.open ? undefined : 'tertiary'}>{shifted ? fillCopy('zone.cutoffDayOff', { date: shifted }) : fillCopy(s.open ? 'zone.cutoffOpen' : 'zone.cutoffClosed', { time: s.time })}</Text>
-    </div>
+    <>
+      {before}
+      <span role="status" data-zone-cutoff={s.open ? 'open' : 'closed'}>
+        {shifted ? fillCopy('zone.cutoffDayOff', { date: shifted }) : fillCopy(s.open ? 'zone.cutoffOpen' : 'zone.cutoffClosed', { time: s.time })}
+      </span>
+    </>
   );
 }
 
@@ -88,13 +91,18 @@ export function ZoneSearchBox({ initial, onSearch }: { initial: string; onSearch
 }
 
 /** Lưới 2 cột kiểu chợ cho gian hàng khu; nhãn đối tác chỉ trên món của Chợ Deli (thương hiệu Chodeli hoặc SKU CDL-), không phải mọi món trong khu.
- *  ảnh vuông 1:1 hiện trọn, giá kèm đơn vị (khi tên có). */
-export function ZoneMarketGrid({ products, badge }: { products: readonly ProductCard[]; badge?: string | null }) {
+ *  ảnh vuông 1:1 hiện trọn, giá kèm đơn vị (khi tên có). `insert` là khối chen ngay sau hàng món đầu, rộng cả lưới. */
+export function ZoneMarketGrid({ products, badge, insert }: { products: readonly ProductCard[]; badge?: string | null; insert?: ReactNode }) {
+  const card = (p: ProductCard) => <ZoneMarketCard key={p.id} product={p} badge={isChodeliProduct(p) ? badge : null} />;
   return (
     <ul data-zone-market="" style={GRID}>
-      {products.map((p) => (
-        <ZoneMarketCard key={p.id} product={p} badge={isChodeliProduct(p) ? badge : null} />
-      ))}
+      {products.slice(0, COLUMNS).map(card)}
+      {insert && (
+        <li data-zone-insert="" style={{ gridColumn: '1 / -1', minWidth: 0 }}>
+          {insert}
+        </li>
+      )}
+      {products.slice(COLUMNS).map(card)}
     </ul>
   );
 }
@@ -115,24 +123,32 @@ export function useZoneCatalog(slug: string | null, term: string | null = null) 
   });
 }
 
-export function ZoneCatalog({ q, badge, term = null }: { q: ReturnType<typeof useZoneCatalog>; badge?: string | null; term?: string | null }) {
+export function ZoneCatalog({ q, badge, term = null, insert }: { q: ReturnType<typeof useZoneCatalog>; badge?: string | null; term?: string | null; insert?: ReactNode }) {
   // Danh mục có thể đổi giữa hai lần "Xem thêm" (lượt đồng bộ 19:40, món hết hàng): bỏ món trùng khi gộp trang.
   const items = useMemo(() => {
     const seen = new Set<string>();
     return (q.data?.pages.flatMap((p) => p.data) ?? []).filter((p) => !seen.has(p.id) && Boolean(seen.add(p.id)));
   }, [q.data]);
-  if (q.isPending)
+  if (items.length === 0)
     return (
-      <div data-zone-loading="" style={{ padding: '0 var(--space-inset-page)' }}>
-        <Skeleton style={{ aspectRatio: '3 / 2', minHeight: '12rem', borderRadius: 'var(--radius-control)' }} />
-      </div>
+      <>
+        {q.isPending ? (
+          <div data-zone-loading="" style={{ padding: '0 var(--space-inset-page)' }}>
+            <Skeleton style={{ aspectRatio: '3 / 2', minHeight: '12rem', borderRadius: 'var(--radius-control)' }} />
+          </div>
+        ) : q.isError ? (
+          <ErrorState variant="inline" message={getLoadErrorMessage(q.error)} onRetry={() => q.refetch()} retrying={q.isFetching} />
+        ) : term ? (
+          <EmptyState variant="inline" art="search" heading={fillCopy('zone.searchEmpty', { q: softBreakLongWords(term) })} />
+        ) : (
+          <EmptyState variant="inline" art="basket" heading={viStorefront.emptyHeading} body={viStorefront.emptyBody} />
+        )}
+        {insert}
+      </>
     );
-  if (q.isError && items.length === 0) return <ErrorState variant="inline" message={getLoadErrorMessage(q.error)} onRetry={() => q.refetch()} retrying={q.isFetching} />;
-  if (items.length === 0 && term) return <EmptyState variant="inline" art="search" heading={fillCopy('zone.searchEmpty', { q: softBreakLongWords(term) })} />;
-  if (items.length === 0) return <EmptyState variant="inline" art="basket" heading={viStorefront.emptyHeading} body={viStorefront.emptyBody} />;
   return (
     <>
-      <ZoneMarketGrid products={items} badge={badge} />
+      <ZoneMarketGrid products={items} badge={badge} insert={insert} />
       <div style={{ padding: 'var(--space-inset-card) var(--space-inset-page) 0' }}>
         {q.isFetchNextPageError && <ErrorState variant="inline" message={getLoadErrorMessage(q.error)} onRetry={() => q.fetchNextPage()} retrying={q.isFetchingNextPage} />}
         {q.hasNextPage && !q.isFetchNextPageError && (

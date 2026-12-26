@@ -18,7 +18,8 @@ test.describe('Trang gian hàng CTV (Mini App)', () => {
   test('màn đầu: tên shop (h1), hàng số liệu, tab, và ba khối vẽ đúng layout', async ({ page }) => {
     await page.goto(`/s/${SHOP_SLUG}`);
     await expect(page.getByRole('heading', { level: 1, name: SHOP_TITLE })).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByRole('group', { name: '45 sản phẩm' })).toBeVisible();
+    await expect(page.getByTestId('shop-header-compact')).toBeVisible();
+    await expect(page.getByTestId('shop-cover')).toHaveCount(0);
     await expect(page.getByRole('tab', { name: 'Shop', selected: true })).toBeVisible();
     await expect(page.getByRole('tab', { name: 'Sản phẩm (45)' })).toBeVisible();
     await expect(page.getByRole('tab', { name: 'Danh mục' })).toBeVisible();

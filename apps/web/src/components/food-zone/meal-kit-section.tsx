@@ -36,7 +36,7 @@ function KitCard({ kit, busy, onAdd, status }: { kit: MealKit; busy: boolean; on
 }
 
 /**
- * Khối "Thực đơn bữa cơm 1 chạm" ở đầu khu Thực phẩm: chọn 2–4 người, mỗi thực đơn là bộ nguyên liệu tươi thật đang còn hàng (máy chủ dựng, giá 150–250 nghìn,
+ * Khối "Thực đơn bữa cơm 1 chạm" sau hàng món đầu của khu Thực phẩm: chọn 2–4 người, mỗi thực đơn là bộ nguyên liệu tươi thật đang còn hàng (máy chủ dựng, giá 150–250 nghìn,
  * đủ Miễn phí giao hàng khi có thể). "Thêm cả thực đơn" là một lệnh hết-hoặc-không-món-nào (`useBundleAdd`, khách chưa đăng nhập xử lý như combo).
  * Cờ tắt, khu đóng, lỗi mạng hay chưa đủ nguyên liệu: không vẽ gì, trang vẫn như cũ.
  */
@@ -50,7 +50,7 @@ export function MealKitSection() {
   if (kits.length > 0 && !seen) setSeen(true);
   if (kits.length === 0 && !seen) return null;
   return (
-    <section aria-label={fillWebCopy('mealKit.title')} data-meal-kit-section="" className="mb-4">
+    <section aria-label={fillWebCopy('mealKit.title')} data-meal-kit-section="">
       <h2 className="text-lg font-extrabold text-[var(--fm-leaf)]">{fillWebCopy('mealKit.title')}</h2>
       <p className="text-sm">{fillWebCopy('mealKit.sub')}</p>
       <div role="group" aria-label={fillWebCopy('mealKit.peopleLabel')} className="my-2 flex gap-2">

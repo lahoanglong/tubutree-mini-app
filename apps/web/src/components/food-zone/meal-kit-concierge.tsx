@@ -71,7 +71,7 @@ export function MealKitConcierge() {
   }
 
   return (
-    <details className={`${PAGE_WIDE} mb-4 rounded-lg border border-[var(--fm-leaf-soft)] bg-white px-4 py-1 text-[var(--fm-leaf)] open:pb-4`} aria-label={fillLazyCopy('concierge.mealTitle')} data-testid="meal-kit-concierge">
+    <details className={`${PAGE_WIDE} rounded-lg border border-[var(--fm-leaf-soft)] bg-white px-4 py-1 text-[var(--fm-leaf)] open:pb-4`} aria-label={fillLazyCopy('concierge.mealTitle')} data-testid="meal-kit-concierge">
       <summary className="min-h-11 cursor-pointer content-center">
         <h2 className="inline text-base font-extrabold">{fillLazyCopy('concierge.mealTitle')}</h2>
       </summary>

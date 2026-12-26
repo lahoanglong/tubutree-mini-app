@@ -12,7 +12,7 @@ export interface StorefrontTrustChipsProps {
 const ICONS: Record<StorefrontTrustKey, typeof ShieldCheck> = { reviewed: ShieldCheck, tracking: PackageSearch, payment: CreditCard, returns: RotateCcw };
 
 /**
- * Dải cam kết ngay dưới đầu gian hàng: hàng chip gọn chữ ngắn (tối đa hai hàng ở 375px), cùng chữ và số đo với web `/s/[slug]` trên điện thoại.
+ * Dải cam kết nằm sau hàng món đầu: hàng chip gọn chữ ngắn (tối đa hai hàng ở 375px), cùng chữ và số đo với web `/s/[slug]` trên điện thoại.
  * Chip chỉ để đọc, không bấm được.
  */
 export function StorefrontTrustChips({ returnWindowDays }: StorefrontTrustChipsProps) {
