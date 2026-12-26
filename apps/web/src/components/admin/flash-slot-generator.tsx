@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { generateFlashSlots } from '@/lib/admin-client';
 import { BTN_SECONDARY } from './ui';
@@ -17,16 +17,18 @@ export function generatedText(r: { created: number; skipped: number }): string {
  * Nút sinh các khung Giờ vàng mặc định (khoá `flashsale.slots`, giờ Việt Nam) cho vài ngày tới, để không phải tạo tay từng đợt.
  * Đợt sinh ra rỗng: thêm món vào từng đợt như đợt tạo tay.
  */
-export function FlashSlotGenerator({ onDone }: { onDone: () => void }) {
+export function FlashSlotGenerator({ onDone, onBusyChange }: { onDone: (text: string) => void; onBusyChange?: (busy: boolean) => void }) {
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const gen = useMutation({
     mutationFn: () => generateFlashSlots(SLOT_GENERATE_DAYS),
     onSuccess: (r) => {
-      setMsg({ ok: true, text: generatedText(r) });
-      onDone();
+      const text = generatedText(r);
+      setMsg({ ok: true, text });
+      onDone(text);
     },
     onError: (e) => setMsg({ ok: false, text: actionErrorText(e) }),
   });
+  useEffect(() => onBusyChange?.(gen.isPending), [gen.isPending, onBusyChange]);
 
   return (
     <div>

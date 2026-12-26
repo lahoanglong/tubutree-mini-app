@@ -2048,21 +2048,22 @@ describe('admin/page — tab Cấu hình', () => {
 });
 
 describe('admin/page — tab Voucher', () => {
-  // R-71: mở tab ra là danh sách "Mã đã tạo"; form tạo mã nằm sau chip "Tạo mã mới".
+  /** Mở tab rồi bấm "Tạo mã": `container` là ngăn tạo mã, `page` là cả màn. */
   const openCoupons = async () => {
     window.history.replaceState(null, '', '/admin?tab=coupons');
-    const r = await mount();
-    click([...r.container.querySelectorAll('[role="group"][aria-label="Mục mã giảm giá"] button')].find((b) => b.textContent === 'Tạo mã mới')!);
+    const { container: page } = await mount();
+    click(btn(page, 'Tạo mã'));
     await flush();
-    return r;
+    return { page, container: drawer()! };
   };
 
-  it('R-71: mở tab ra là danh sách mã đã tạo, form tạo mã và thẻ in tặng mã nằm sau chip', async () => {
+  it('R-71: mở tab ra là danh sách mã đã tạo, form tạo mã và thẻ in tặng mã nằm sau nút', async () => {
     window.history.replaceState(null, '', '/admin?tab=coupons');
     const { container } = await mount();
-    const chips = [...container.querySelectorAll('[role="group"][aria-label="Mục mã giảm giá"] button')];
-    expect(chips.map((b) => [b.textContent, b.getAttribute('aria-pressed')])).toEqual([['Mã đã tạo', 'true'], ['Tạo mã mới', 'false'], ['Thẻ in tặng mã', 'false']]);
-    expect(container.querySelector('[data-testid="coupon-create-form"]')).toBeNull();
+    expect(container.querySelector('section[aria-label="Mã đã tạo"]')).not.toBeNull();
+    expect(btn(container, 'Tạo mã')).toBeTruthy();
+    expect(container.querySelector('button[aria-label="Thẻ in tặng mã"]')).not.toBeNull();
+    expect(document.body.querySelector('[data-testid="coupon-create-form"]')).toBeNull();
     expect(container.textContent).not.toContain('Thẻ in tặng mã (mã ẩn)');
   });
 
@@ -2140,7 +2141,7 @@ describe('admin/page — tab Voucher', () => {
   });
 
   it('Tạo voucher khoá tới khi có mã, gửi đúng dữ liệu; thành công báo success, lỗi báo danger', async () => {
-    const { container } = await openCoupons();
+    const { container, page } = await openCoupons();
     const create = [...container.querySelectorAll('button')].find((b) => b.textContent === 'Tạo mã giảm giá')!;
     expect(create.disabled).toBe(true);
     expect(create.className).toContain('bg-forest-600');
@@ -2154,13 +2155,18 @@ describe('admin/page — tab Voucher', () => {
     expect(mocks.createCoupon).toHaveBeenCalledWith(
       expect.objectContaining({ code: 'WELCOME30', type: 'PERCENT', value: 10, perUserLimit: 1, scope: 'PUBLIC' }),
     );
-    const ok = [...container.querySelectorAll('p')].find((p) => p.textContent === 'Đã tạo mã giảm giá!')!;
+    expect(drawer(), 'tạo xong thì ngăn đóng').toBeNull();
+    const ok = [...page.querySelectorAll('p')].find((p) => p.textContent === 'Đã tạo mã giảm giá!')!;
     expect(ok.className).toContain('text-success-fg');
 
-    mocks.createCoupon.mockRejectedValueOnce(new Error('Mã đã tồn tại'));
-    act(() => create.click());
+    click(btn(page, 'Tạo mã'));
     await flush();
-    const bad = [...container.querySelectorAll('p')].find((p) => p.textContent === 'Mã đã tồn tại')!;
+    const again = drawer()!;
+    typeInto(again.querySelector('input[placeholder^="Mã"]'), 'WELCOME30');
+    mocks.createCoupon.mockRejectedValueOnce(new Error('Mã đã tồn tại'));
+    click(btn(again, 'Tạo mã giảm giá'));
+    await flush();
+    const bad = [...again.querySelectorAll('p')].find((p) => p.textContent === 'Mã đã tồn tại')!;
     expect(bad.className).toContain('text-danger-fg');
   });
 
@@ -2228,6 +2234,8 @@ const btn = (root: ParentNode, label: RegExp | string) =>
   [...root.querySelectorAll('button')].find((b) =>
     typeof label === 'string' ? b.textContent === label : label.test(b.textContent ?? ''),
   ) as HTMLButtonElement;
+/** Ngăn bên đang mở (vẽ thẳng vào body, ngoài container của màn). */
+const drawer = () => document.body.querySelector<HTMLElement>('[role="dialog"]');
 const para = (root: ParentNode, text: string) =>
   [...root.querySelectorAll('p, span')].find((p) => p.textContent === text) as HTMLElement;
 
@@ -2520,9 +2528,20 @@ const readDateTime = (root: ParentNode, label: string) => {
 const labelledInput = (root: ParentNode, label: string) =>
   [...root.querySelectorAll('label')].find((l) => l.textContent?.startsWith(label))?.querySelector('input') as HTMLInputElement;
 
-/** Danh sách Giờ vàng không kèm sản phẩm: bấm "Xem sản phẩm" của từng đợt để tải item. */
-async function openAllSaleItems(container: HTMLElement) {
-  for (const b of [...container.querySelectorAll('button')].filter((x) => x.textContent?.startsWith('Xem sản phẩm'))) click(b);
+/** Bấm "Sửa" của một đợt giờ vàng (mặc định đợt đầu danh sách), trả về ngăn sửa đã tải xong sản phẩm. */
+async function openSaleDrawer(page: HTMLElement, title = '') {
+  const row = [...page.querySelectorAll('[data-flash-sale-row]')].find((x) => x.textContent?.includes(title))!;
+  click(btn(row, 'Sửa'));
+  await flush();
+  return drawer()!;
+}
+async function openSaleCreate(page: HTMLElement) {
+  click(btn(page, 'Tạo đợt'));
+  await flush();
+  return drawer()!;
+}
+async function closeDrawer() {
+  click(drawer()!.querySelector('button[aria-label="Đóng"]'));
   await flush();
 }
 
@@ -2541,8 +2560,8 @@ describe('admin/page — tab Flash Sale', () => {
   };
 
   it('W9: tên đợt chỉ có ký tự vô hình giữ nút Tạo đợt khoá dù đã đủ hai mốc giờ', async () => {
-    const { container } = await openSales();
-    const create = btn(container, 'Tạo đợt');
+    const container = await openSaleCreate((await openSales()).container);
+    const create = btn(container, 'Tạo đợt giờ vàng');
     setDateTime(container, 'Giờ vàng bắt đầu lúc', '2026-10-20T08:00');
     setDateTime(container, 'Giờ vàng kết thúc lúc', '2026-10-21T08:00');
     for (const junk of ['\u200b\u200b\u200b', '\ufeff\u2060']) {
@@ -2554,8 +2573,8 @@ describe('admin/page — tab Flash Sale', () => {
   });
 
   it('W13: giờ kết thúc không sau giờ bắt đầu thì báo ngay trên form tạo đợt, giữ nút Tạo đợt khoá và không gửi gì', async () => {
-    const { container } = await openSales();
-    const create = btn(container, 'Tạo đợt');
+    const container = await openSaleCreate((await openSales()).container);
+    const create = btn(container, 'Tạo đợt giờ vàng');
     const alertText = () => container.querySelector('[aria-live="polite"]')?.textContent ?? '';
     typeInto(labelledInput(container, 'Tên đợt'), 'Đợt mới');
     setDateTime(container, 'Giờ vàng bắt đầu lúc', '2026-10-20T08:00');
@@ -2576,8 +2595,7 @@ describe('admin/page — tab Flash Sale', () => {
 
   it('W13: ô sửa đợt cũng báo và khoá nút Lưu thay đổi khi giờ kết thúc không sau giờ bắt đầu', async () => {
     mocks.flashSales = [{ ...SALE, startAt: new Date(Date.now() + 2 * 864e5).toISOString(), endAt: new Date(Date.now() + 3 * 864e5).toISOString() }];
-    const { container } = await openSales();
-    click(btn(container, 'Sửa đợt'));
+    const container = await openSaleDrawer((await openSales()).container);
     const save = btn(container, 'Lưu thay đổi');
     const alertText = () => container.querySelector('[aria-live="polite"]')?.textContent ?? '';
     typeInto(labelledInput(container, 'Tên đợt (sửa)'), 'Đợt đã đổi tên');
@@ -2590,10 +2608,9 @@ describe('admin/page — tab Flash Sale', () => {
   });
 
   it('form tạo đợt: ô nhập/nút 44px, khoá tới khi đủ tên + 2 mốc giờ, gửi mốc giờ ISO; báo success/danger', async () => {
-    const { container } = await openSales();
-    const heading = container.querySelector('h2')!;
-    expect(heading.className).toContain('font-display');
-    const inputs = [...container.querySelectorAll('input:not([type="date"]):not([aria-label="Tìm mục quản trị"])')];
+    const { container: page } = await openSales();
+    const container = await openSaleCreate(page);
+    const inputs = [...container.querySelectorAll('input:not([type="date"])')];
     const selects = [...container.querySelectorAll('select')].filter((el) => el.getAttribute('aria-label')?.startsWith('Giờ vàng'));
     expect(inputs).toHaveLength(3);
     expect(selects).toHaveLength(4);
@@ -2604,7 +2621,7 @@ describe('admin/page — tab Flash Sale', () => {
     expect(labelledInput(container, 'Tên đợt')).toBe(inputs[0]);
     expect(labelledInput(container, 'Bắt đầu lúc')).toBe(inputs[1]);
     expect(labelledInput(container, 'Kết thúc lúc')).toBe(inputs[2]);
-    const create = btn(container, 'Tạo đợt');
+    const create = btn(container, 'Tạo đợt giờ vàng');
     expect(create.className).toContain('bg-forest-600');
     expect(create.disabled).toBe(true);
     typeInto(inputs[0]!, 'Đợt mới');
@@ -2621,15 +2638,17 @@ describe('admin/page — tab Flash Sale', () => {
       startAt: '2026-10-20T01:00:00.000Z',
       endAt: '2026-10-21T01:00:00.000Z',
     });
-    expect(para(container, 'Đã tạo đợt giờ vàng!').className).toContain('text-success-fg');
+    expect(drawer(), 'tạo xong thì ngăn đóng').toBeNull();
+    expect(para(page, 'Đã tạo đợt giờ vàng!').className).toContain('text-success-fg');
 
-    typeInto(inputs[0]!, 'Đợt hai');
-    setDateTime(container, 'Giờ vàng bắt đầu lúc', '2026-10-20T08:00');
-    setDateTime(container, 'Giờ vàng kết thúc lúc', '2026-10-21T08:00');
+    const again = await openSaleCreate(page);
+    typeInto(labelledInput(again, 'Tên đợt'), 'Đợt hai');
+    setDateTime(again, 'Giờ vàng bắt đầu lúc', '2026-10-20T08:00');
+    setDateTime(again, 'Giờ vàng kết thúc lúc', '2026-10-21T08:00');
     mocks.createFlashSale.mockRejectedValueOnce(new Error('Trùng khung giờ'));
-    click(create);
+    click(btn(again, 'Tạo đợt giờ vàng'));
     await flush();
-    expect(para(container, 'Trùng khung giờ').className).toContain('text-danger-fg');
+    expect(para(again, 'Trùng khung giờ').className).toContain('text-danger-fg');
   });
 
   it('hàng đợt: huy hiệu bật/tắt theo tông success/trung tính, nút Tắt gọi đúng API, cao 44px', async () => {
@@ -2641,7 +2660,7 @@ describe('admin/page — tab Flash Sale', () => {
     await flush();
     const off = para(container, 'Đang tắt');
     expect(off.className).toContain('bg-warning-bg');
-    const toggle = btn(container, 'Tắt');
+    const toggle = btn(await openSaleDrawer(container, SALE.title), 'Tắt');
     expect(toggle.className).toContain('min-h-[44px]');
     expect(toggle.className).toContain('border-stone-450');
     mocks.updateFlashSale.mockResolvedValue({});
@@ -2649,18 +2668,20 @@ describe('admin/page — tab Flash Sale', () => {
     await flush();
     await answerDialog(true);
     expect(mocks.updateFlashSale).toHaveBeenCalledWith('s1', { isActive: false });
-    expect(btn(container, 'Bật')).toBeTruthy();
-    expect(container.textContent).toContain('Xem sản phẩm (0)');
-    click([...container.querySelectorAll('button')].find((x) => x.textContent === 'Xem sản phẩm (0)')!);
-    await flush();
-    expect(container.textContent).toContain('Chưa có sản phẩm nào trong đợt này.');
+    await closeDrawer();
+    expect(container.textContent).toContain('0 sản phẩm');
+    const off2 = await openSaleDrawer(container, 'Đợt tạm tắt');
+    expect(btn(off2, 'Bật')).toBeTruthy();
+    expect(off2.textContent).toContain('Sản phẩm trong đợt (0)');
+    expect(off2.textContent).toContain('Chưa có sản phẩm nào trong đợt này.');
   });
 
   it('tab Giờ vàng có nút tạo khung mặc định và ô Thứ tự cho từng món (Q14), nút Lưu khoá khi chưa đổi', async () => {
     mocks.flashSales = [SALE];
-    const { container } = await openSales();
-    await openAllSaleItems(container);
-    expect(btn(container, 'Tạo khung giờ 2 ngày tới').disabled).toBe(false);
+    const { container: page } = await openSales();
+    expect(btn(await openSaleCreate(page), 'Tạo khung giờ 2 ngày tới').disabled).toBe(false);
+    await closeDrawer();
+    const container = await openSaleDrawer(page);
     const order = container.querySelector<HTMLInputElement>('input[aria-label^="Thứ tự của"]');
     expect(order?.value).toBe('0');
     expect(order?.className).toContain('min-h-[44px]');
@@ -2669,8 +2690,7 @@ describe('admin/page — tab Flash Sale', () => {
 
   it('sản phẩm trong đợt: dòng ngắt chữ được, Xoá là nút chữ danger 44px, thêm SP khoá tới khi chọn biến thể', async () => {
     mocks.flashSales = [SALE];
-    const { container } = await openSales();
-    await openAllSaleItems(container);
+    const container = await openSaleDrawer((await openSales()).container);
     expect(container.textContent).toContain('đã bán 3/20 · giới hạn 2/khách');
     const del = btn(container, 'Xoá');
     expect(del.className).toContain('text-danger-fg');
@@ -2716,17 +2736,18 @@ describe('admin/page — tab Flash Sale: giờ Việt Nam khi tạo và sửa (Q
     const startAt = '2026-12-20T01:00:00.000Z';
     mocks.flashSales = [{ id: 'z1', title: 'Đợt VN', startAt, endAt: '2026-12-21T01:00:00.000Z', isActive: true, items: [] }];
     window.history.replaceState(null, '', '/admin?tab=flashSales');
-    const { container } = await mount();
-    setDateTime(container, 'Giờ vàng bắt đầu lúc', '2026-10-20T08:00');
-    setDateTime(container, 'Giờ vàng kết thúc lúc', '2026-10-21T08:00');
-    typeInto(labelledInput(container, 'Tên đợt'), 'Đợt mới');
+    const { container: page } = await mount();
+    const create = await openSaleCreate(page);
+    setDateTime(create, 'Giờ vàng bắt đầu lúc', '2026-10-20T08:00');
+    setDateTime(create, 'Giờ vàng kết thúc lúc', '2026-10-21T08:00');
+    typeInto(labelledInput(create, 'Tên đợt'), 'Đợt mới');
     mocks.createFlashSale.mockResolvedValueOnce({});
-    click(btn(container, 'Tạo đợt'));
+    click(btn(create, 'Tạo đợt giờ vàng'));
     await flush();
     expect(mocks.createFlashSale).toHaveBeenCalledWith({ title: 'Đợt mới', startAt: '2026-10-20T01:00:00.000Z', endAt: '2026-10-21T01:00:00.000Z' });
-    click(btn(container, 'Sửa đợt'));
-    expect(readDateTime(container, 'Giờ vàng bắt đầu lúc (sửa)')).toBe('2026-12-20T08:00');
-    expect(readDateTime(container, 'Giờ vàng kết thúc lúc (sửa)')).toBe('2026-12-21T08:00');
+    const edit = await openSaleDrawer(page);
+    expect(readDateTime(edit, 'Giờ vàng bắt đầu lúc (sửa)')).toBe('2026-12-20T08:00');
+    expect(readDateTime(edit, 'Giờ vàng kết thúc lúc (sửa)')).toBe('2026-12-21T08:00');
   });
 });
 
@@ -2762,17 +2783,19 @@ describe('admin/page — tab Flash Sale: trạng thái theo thời gian (QTUI-04
     expect(para(container, 'Sắp chạy')).toBeTruthy();
     expect(para(container, 'Đang tắt')).toBeTruthy();
     expect(container.querySelectorAll('button[aria-pressed="true"]')[0]?.textContent).toBe('Chưa kết thúc');
-    await openAllSaleItems(container);
-    expect([...container.querySelectorAll('button')].filter((b) => b.textContent === 'Thêm SP')).toHaveLength(3);
+    for (const title of ['Đợt chạy', 'Đợt sắp', 'Đợt tắt']) {
+      expect(btn(await openSaleDrawer(container, title), 'Thêm SP'), title).toBeTruthy();
+      await closeDrawer();
+    }
 
     click(btn(container, 'Đã kết thúc'));
     await flush();
-    await openAllSaleItems(container);
     expect(text()).toContain('Đợt xong');
     expect(text()).not.toContain('Đợt chạy');
     expect(para(container, 'Đã kết thúc').className).toContain('bg-stone-100');
-    expect(text()).toContain('Đợt đã kết thúc, không thêm sản phẩm được nữa.');
-    expect([...container.querySelectorAll('button')].filter((b) => b.textContent === 'Thêm SP')).toHaveLength(0);
+    const ended = await openSaleDrawer(container, 'Đợt xong');
+    expect(ended.textContent).toContain('Đợt đã kết thúc, không thêm sản phẩm được nữa.');
+    expect(btn(ended, 'Thêm SP')).toBeFalsy();
   });
 
   it('nhiều đợt: API trả 20 đợt đầu, "Tải thêm" gửi con trỏ của trang trước; không tải item cho tới khi mở đợt (L4-06)', async () => {
@@ -2797,10 +2820,9 @@ describe('admin/page — tab Flash Sale: trạng thái theo thời gian (QTUI-04
     await flush();
     expect(mocks.flashSalePageCalls.map((c) => (c as { status: string }).status)).toEqual(['open', 'ended', 'all']);
     expect(mocks.flashSaleDetailCalls).toEqual([]);
-    click([...container.querySelectorAll('button')].find((b) => b.textContent === 'Xem sản phẩm (1)')!);
-    await flush();
+    const edit = await openSaleDrawer(container, 'Đợt chạy');
     expect(mocks.flashSaleDetailCalls).toEqual(['a']);
-    expect(container.textContent).toContain('đã bán 0/5');
+    expect(edit.textContent).toContain('đã bán 0/5');
   });
 });
 
@@ -2819,11 +2841,8 @@ describe('admin/page — tab Flash Sale: nhập liệu rõ ràng, sửa và xoá
     return mount();
   };
   const localInput = isoToVnLocal;
-  const openSalesWithItems = async () => {
-    const r = await openSales();
-    await openAllSaleItems(r.container);
-    return r;
-  };
+  /** `container` là ngăn sửa của đợt đầu danh sách. */
+  const openSalesWithItems = async () => ({ container: await openSaleDrawer((await openSales()).container) });
   const pickVariation = async (container: HTMLElement) => {
     mocks.productSearch = [
       { id: 'p1', name: 'Nước rửa chén', brand: 'Tubu', isActive: true, variations: [{ id: 'v1', name: 'Chai 500ml', sku: 'NRC-500', price: 80_000, stock: 50, isActive: true }] },
@@ -2888,8 +2907,7 @@ describe('admin/page — tab Flash Sale: nhập liệu rõ ràng, sửa và xoá
   it('Sửa đợt: điền sẵn tên + giờ, chỉ gửi trường đã đổi (sửa tên không đụng tới giờ)', async () => {
     const sale = upcoming();
     mocks.flashSales = [sale];
-    const { container } = await openSales();
-    click(btn(container, 'Sửa đợt'));
+    const { container } = await openSalesWithItems();
     const title = labelledInput(container, 'Tên đợt (sửa)');
     expect(title.value).toBe('Đợt sắp tới');
     expect(readDateTime(container, 'Giờ vàng bắt đầu lúc (sửa)')).toBe(localInput(sale.startAt));
@@ -2902,26 +2920,29 @@ describe('admin/page — tab Flash Sale: nhập liệu rõ ràng, sửa và xoá
     expect(mocks.updateFlashSale).toHaveBeenCalledWith('s9', { title: 'Đợt sắp tới (đã sửa)' });
   });
 
-  it('Sửa đợt: đổi giờ bắt đầu gửi mốc ISO; Huỷ đóng form không gọi API', async () => {
+  it('Sửa đợt: đổi giờ bắt đầu gửi mốc ISO; mở lại rồi đóng ngăn không gọi API', async () => {
     mocks.flashSales = [upcoming({ endAt: '2031-06-01T00:00:00.000Z' })];
-    const { container } = await openSales();
-    click(btn(container, 'Sửa đợt'));
+    const { container: page } = await openSales();
+    const container = await openSaleDrawer(page);
     setDateTime(container, 'Giờ vàng bắt đầu lúc (sửa)', '2031-01-02T08:30');
     mocks.updateFlashSale.mockResolvedValue({});
     click(btn(container, 'Lưu thay đổi'));
     await flush();
     expect(mocks.updateFlashSale).toHaveBeenCalledWith('s9', { startAt: '2031-01-02T01:30:00.000Z' });
 
-    click(btn(container, 'Sửa đợt'));
-    click(btn(container, 'Huỷ sửa'));
-    expect(labelledInput(container, 'Tên đợt (sửa)')).toBeFalsy();
+    // API giả không đổi dữ liệu nên giờ vừa gõ vẫn khác bản đã tải: đóng ngăn phải hỏi, rồi mới bỏ.
+    await closeDrawer();
+    await answerDialog(true);
+    expect(drawer()).toBeNull();
+    await openSaleDrawer(page);
+    await closeDrawer();
+    expect(drawer()).toBeNull();
     expect(mocks.updateFlashSale).toHaveBeenCalledTimes(1);
   });
 
   it('Sửa đợt đang chạy: khoá ô giờ bắt đầu (API từ chối), vẫn sửa được tên và giờ kết thúc (R3-UI-5)', async () => {
     mocks.flashSales = [upcoming({ id: 's1', title: 'Đợt đang chạy', startAt: new Date(Date.now() - 3600e3).toISOString() })];
-    const { container } = await openSales();
-    click(btn(container, 'Sửa đợt'));
+    const { container } = await openSalesWithItems();
     expect(labelledInput(container, 'Bắt đầu lúc (sửa)').disabled).toBe(true);
     expect(container.textContent).toContain('Đợt đã bắt đầu: không đổi được giờ bắt đầu');
     expect(labelledInput(container, 'Kết thúc lúc (sửa)').disabled).toBe(false);
@@ -2934,8 +2955,7 @@ describe('admin/page — tab Flash Sale: nhập liệu rõ ràng, sửa và xoá
 
   it('Sửa đợt chưa bắt đầu: ô giờ bắt đầu mở, không có lời nhắc khoá', async () => {
     mocks.flashSales = [upcoming()];
-    const { container } = await openSales();
-    click(btn(container, 'Sửa đợt'));
+    const { container } = await openSalesWithItems();
     expect(labelledInput(container, 'Bắt đầu lúc (sửa)').disabled).toBe(false);
     expect(container.textContent).not.toContain('không đổi được giờ bắt đầu');
   });
@@ -2943,10 +2963,10 @@ describe('admin/page — tab Flash Sale: nhập liệu rõ ràng, sửa và xoá
   it('Xoá đợt: chỉ có với đợt CHƯA bắt đầu, hỏi xác nhận rồi mới gọi API', async () => {
     mocks.flashSales = [upcoming(), upcoming({ id: 's1', title: 'Đợt đang chạy', startAt: new Date(Date.now() - 3600e3).toISOString() })];
     const { container } = await openSales();
-    const deletes = [...container.querySelectorAll('button')].filter((b) => b.textContent === 'Xoá đợt');
-    expect(deletes).toHaveLength(1);
+    expect(btn(await openSaleDrawer(container, 'Đợt đang chạy'), 'Xoá đợt')).toBeFalsy();
+    await closeDrawer();
     mocks.deleteFlashSale.mockResolvedValue({ ok: true });
-    click(deletes[0]!);
+    click(btn(await openSaleDrawer(container, 'Đợt sắp tới'), 'Xoá đợt'));
     const dialog = document.body.querySelector('[role="alertdialog"]')!;
     expect(dialog.textContent).toContain('Đợt sắp tới');
     expect(mocks.deleteFlashSale).not.toHaveBeenCalled();
@@ -2957,7 +2977,7 @@ describe('admin/page — tab Flash Sale: nhập liệu rõ ràng, sửa và xoá
 
   it('Xoá đợt: bấm Giữ lại ở hộp xác nhận thì không xoá', async () => {
     mocks.flashSales = [upcoming()];
-    const { container } = await openSales();
+    const { container } = await openSalesWithItems();
     click(btn(container, 'Xoá đợt'));
     const dialog = document.body.querySelector('[role="alertdialog"]')!;
     act(() => [...dialog.querySelectorAll('button')].find((b) => b.textContent === 'Giữ lại')!.click());
@@ -4806,7 +4826,7 @@ describe('admin/page — UAT ui-admin-2', () => {
     it('bấm "Tắt": mở hộp xác nhận, Giữ lại thì không gọi API, Xác nhận thì mới tắt', async () => {
       mocks.flashSales = [SALE];
       window.history.replaceState(null, '', '/admin?tab=flashSales');
-      const { container } = await mount();
+      const container = await openSaleDrawer((await mount()).container);
       mocks.updateFlashSale.mockResolvedValue({});
       click(btn(container, 'Tắt'));
       await flush();
@@ -4823,7 +4843,7 @@ describe('admin/page — UAT ui-admin-2', () => {
     it('đợt đang tắt: bấm "Bật" chạy ngay, không hỏi', async () => {
       mocks.flashSales = [{ ...SALE, isActive: false }];
       window.history.replaceState(null, '', '/admin?tab=flashSales');
-      const { container } = await mount();
+      const container = await openSaleDrawer((await mount()).container);
       mocks.updateFlashSale.mockResolvedValue({});
       click(btn(container, 'Bật'));
       await flush();
@@ -5039,9 +5059,9 @@ describe('admin/page — UAT ui-admin-2', () => {
     it('voucher: mỗi ô số có nhãn "Đơn tối thiểu (đ)", "Giảm tối đa (đ)", "Tổng lượt dùng", "Lượt / khách", "Giá trị"', async () => {
       window.history.replaceState(null, '', '/admin?tab=coupons');
       const { container } = await mount();
-      click([...container.querySelectorAll('[role="group"][aria-label="Mục mã giảm giá"] button')].find((b) => b.textContent === 'Tạo mã mới')!);
+      click(btn(container, 'Tạo mã'));
       await flush();
-      const form = container.querySelector('[data-testid="coupon-create-form"]')!;
+      const form = drawer()!.querySelector('[data-testid="coupon-create-form"]')!;
       for (const t of ['Mã giảm giá', 'Giá trị', 'Đơn tối thiểu (đ)', 'Giảm tối đa (đ)', 'Tổng lượt dùng', 'Lượt / khách', 'Bắt đầu từ ngày', 'Hết hạn ngày']) {
         const l = labelOf(form, t);
         expect(l, t).toBeDefined();
@@ -5104,9 +5124,7 @@ describe('admin/page — UAT ui-admin-2', () => {
       }];
       window.history.replaceState(null, '', '/admin?tab=flashSales');
       const sale = await mount();
-      click(btn(sale.container, 'Sửa đợt'));
-      await flush();
-      expect(unnamedControls(sale.container).filter((d) => /^<(input|select|textarea)/.test(d))).toEqual([]);
+      expect(unnamedControls(await openSaleDrawer(sale.container)).filter((d) => /^<(input|select|textarea)/.test(d))).toEqual([]);
     });
 
     const FIELD_TABS = ['dealers', 'orders', 'returns', 'dashboard', 'users', 'coupons', 'brands', 'flashSales', 'faqs', 'quickReplies', 'contentKit', 'academy', 'config'];
@@ -5123,8 +5141,9 @@ describe('admin/page — UAT ui-admin-2', () => {
       }];
       window.history.replaceState(null, '', `/admin?tab=${tab}`);
       const { container } = await mount();
-      for (const label of ['Quản lý', 'Sửa']) for (const b of [...container.querySelectorAll('button')].filter((x) => x.textContent === label)) { click(b); await flush(); }
-      const unnamed = unnamedControls(container).filter((d) => /^<(input|select|textarea)/.test(d));
+      for (const label of ['Quản lý', 'Sửa', 'Tạo mã', 'Tạo đợt']) for (const b of [...container.querySelectorAll('button')].filter((x) => x.textContent === label)) { click(b); await flush(); }
+      if (tab === 'coupons' || tab === 'flashSales') expect(drawer(), 'ngăn tạo phải mở để được soát').not.toBeNull();
+      const unnamed = unnamedControls(document.body).filter((d) => /^<(input|select|textarea)/.test(d));
       expect(unnamed).toEqual([]);
     });
   });
@@ -6247,9 +6266,9 @@ describe('admin/page — đơn hàng: bộ lọc theo link, hồ sơ khách, xá
 describe('admin/page — ô ngày giờ và ghi chú link video', () => {
   it('mã giảm giá: ngày hết hạn trước ngày bắt đầu báo lỗi và khoá nút; cùng ngày thì cho tạo', async () => {
     window.history.replaceState(null, '', '/admin?tab=coupons');
-    const { container } = await mount();
-    click([...container.querySelectorAll('[role="group"][aria-label="Mục mã giảm giá"] button')].find((b) => b.textContent === 'Tạo mã mới')!);
+    click(btn((await mount()).container, 'Tạo mã'));
     await flush();
+    const container = drawer()!;
     typeInto(container.querySelector('input[placeholder^="Mã"]'), 'WELCOME30');
     const create = [...container.querySelectorAll('button')].find((b) => b.textContent === 'Tạo mã giảm giá') as HTMLButtonElement;
     typeInto(container.querySelector('input[aria-label="Mã giảm giá bắt đầu từ ngày"]'), '20102027');
@@ -6268,9 +6287,9 @@ describe('admin/page — ô ngày giờ và ghi chú link video', () => {
 
   it('mã giảm giá: Bắt đầu để trống mà Hết hạn đã qua thì khoá nút và báo ngày hết hạn đã qua; hôm nay thì cho tạo', async () => {
     window.history.replaceState(null, '', '/admin?tab=coupons');
-    const { container } = await mount();
-    click([...container.querySelectorAll('[role="group"][aria-label="Mục mã giảm giá"] button')].find((b) => b.textContent === 'Tạo mã mới')!);
+    click(btn((await mount()).container, 'Tạo mã'));
     await flush();
+    const container = drawer()!;
     typeInto(container.querySelector('input[placeholder^="Mã"]'), 'WELCOME30');
     const create = [...container.querySelectorAll('button')].find((b) => b.textContent === 'Tạo mã giảm giá') as HTMLButtonElement;
     typeInto(container.querySelector('input[aria-label="Mã giảm giá hết hạn ngày"]'), '01012020');
@@ -6284,9 +6303,9 @@ describe('admin/page — ô ngày giờ và ghi chú link video', () => {
 
   it('mã giảm giá: Bắt đầu đã qua và Hết hạn cũng đã qua (sau Bắt đầu) thì vẫn khoá nút và báo ngày hết hạn đã qua', async () => {
     window.history.replaceState(null, '', '/admin?tab=coupons');
-    const { container } = await mount();
-    click([...container.querySelectorAll('[role="group"][aria-label="Mục mã giảm giá"] button')].find((b) => b.textContent === 'Tạo mã mới')!);
+    click(btn((await mount()).container, 'Tạo mã'));
     await flush();
+    const container = drawer()!;
     typeInto(container.querySelector('input[placeholder^="Mã"]'), 'WELCOME30');
     const create = [...container.querySelectorAll('button')].find((b) => b.textContent === 'Tạo mã giảm giá') as HTMLButtonElement;
     typeInto(container.querySelector('input[aria-label="Mã giảm giá bắt đầu từ ngày"]'), '01012019');
@@ -6297,15 +6316,15 @@ describe('admin/page — ô ngày giờ và ghi chú link video', () => {
 
   it('giờ vàng: chọn giờ kiểu 24 giờ, 20:00 gửi đúng mốc ISO (không còn AM/PM)', async () => {
     window.history.replaceState(null, '', '/admin?tab=flashSales');
-    const { container } = await mount();
-    const hours = [...container.querySelectorAll<HTMLSelectElement>('select[aria-label="Giờ vàng bắt đầu lúc: giờ"] option')].map((o) => o.value);
+    const container = await openSaleCreate((await mount()).container);
+    const hours =[...container.querySelectorAll<HTMLSelectElement>('select[aria-label="Giờ vàng bắt đầu lúc: giờ"] option')].map((o) => o.value);
     expect(hours).toHaveLength(24);
     expect(hours[20]).toBe('20');
     typeInto(labelledInput(container, 'Tên đợt'), 'Đợt tối');
     setDateTime(container, 'Giờ vàng bắt đầu lúc', '2026-10-20T20:00');
     setDateTime(container, 'Giờ vàng kết thúc lúc', '2026-10-20T23:45');
     mocks.createFlashSale.mockResolvedValueOnce({});
-    click([...container.querySelectorAll('button')].find((b) => b.textContent === 'Tạo đợt')!);
+    click(btn(container, 'Tạo đợt giờ vàng'));
     await flush();
     expect(mocks.createFlashSale).toHaveBeenCalledWith({
       title: 'Đợt tối',

@@ -473,8 +473,9 @@ test.describe('Admin UAT 1440x900 với API và DB thật', () => {
     const w = watch(page);
     await openAdmin(page);
     await gotoNav(page, 'Mã giảm giá');
-    await page.getByRole('button', { name: 'Tạo mã mới', exact: true }).click();
-    const form = page.getByTestId('coupon-create-form');
+    const openForm = () => page.getByRole('button', { name: 'Tạo mã', exact: true }).click();
+    await openForm();
+    const form = page.getByRole('dialog', { name: 'Tạo mã giảm giá' });
     const code = form.getByRole('textbox', { name: 'Mã giảm giá', exact: true });
     const submit = form.getByRole('button', { name: 'Tạo mã giảm giá', exact: true });
     const type = form.getByRole('combobox', { name: 'Loại mã giảm giá' });
@@ -529,12 +530,15 @@ test.describe('Admin UAT 1440x900 với API và DB thật', () => {
     await form.getByRole('textbox', { name: 'Mã giảm giá hết hạn ngày' }).fill(dmy(365));
     const ok = await post();
     expect(ok.status).toBe(201);
-    await expect(message()).toHaveText('Đã tạo mã giảm giá!');
+    await expect(form, 'tạo xong thì ngăn đóng').toHaveCount(0);
+    await expect(page.getByText('Đã tạo mã giảm giá!').last()).toBeVisible();
     const saved = await withDb((prisma) => prisma.coupon.findUnique({ where: { code: 'W9OK10' } }));
     expect(saved).toMatchObject({ code: 'W9OK10', type: 'PERCENT', value: 10, maxDiscount: 50000, minOrder: 100000, usageLimit: 100, createdById: ADMIN_ID });
     await shot(page, 'ma-giam-gia', 'tao-xong');
 
     // Gửi lại đúng mã vừa tạo: báo trùng bằng lời rõ ràng, không tạo thêm dòng.
+    await openForm();
+    await paste(code, 'W9OK10');
     const dup = await post();
     await expect(message()).toBeVisible();
     note('ma-giam-gia', `tạo trùng mã W9OK10: HTTP ${dup.status} ${dup.body}; chữ hiện ra: "${(await message().innerText()).trim()}"`);
@@ -543,7 +547,9 @@ test.describe('Admin UAT 1440x900 với API và DB thật', () => {
     expect((await mine()).filter((c: { code: string }) => c.code === 'W9OK10')).toHaveLength(1);
 
     // Mã vừa tạo xuất hiện ở danh sách.
-    await page.getByRole('button', { name: 'Mã đã tạo', exact: true }).click();
+    await form.getByRole('button', { name: 'Đóng', exact: true }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: /^Bỏ/ }).click();
+    await expect(form).toHaveCount(0);
     await expect(page.getByRole('region', { name: 'Mã đã tạo' }).getByText('W9OK10').first()).toBeVisible();
     await shot(page, 'ma-giam-gia', 'danh-sach');
     expectCleanWatch('ma-giam-gia', w, [{ status: 400, path: /\/api\/admin\/coupons$/, why: 'các lần gửi giá trị sai bị API chặn' }, { status: 409, path: /\/api\/admin\/coupons$/, why: 'mã trùng' }, { status: 422, path: /\/api\/admin\/coupons$/, why: 'mã trùng' }]);
@@ -555,9 +561,10 @@ test.describe('Admin UAT 1440x900 với API và DB thật', () => {
     const w = watch(page);
     await openAdmin(page);
     await gotoNav(page, 'Giờ vàng');
-    await expect(page.getByRole('heading', { name: 'Tạo đợt giờ vàng' })).toBeVisible();
-    const title = page.getByLabel('Tên đợt');
-    const create = page.getByRole('button', { name: 'Tạo đợt', exact: true });
+    await page.getByRole('button', { name: 'Tạo đợt', exact: true }).click();
+    const form = page.getByRole('dialog', { name: 'Tạo đợt giờ vàng' });
+    const title = form.getByLabel('Tên đợt');
+    const create = form.getByRole('button', { name: 'Tạo đợt giờ vàng', exact: true });
     const mine = () => withDb((prisma) => prisma.flashSale.findMany({ where: { createdBy: ADMIN_ID }, select: { title: true } }));
     const setDate = async (which: 'bắt đầu' | 'kết thúc', day: string, hour: string) => {
       const base = `Giờ vàng ${which} lúc`;
@@ -565,7 +572,6 @@ test.describe('Admin UAT 1440x900 với API và DB thật', () => {
       await page.getByRole('combobox', { name: `${base}: giờ` }).selectOption(hour);
     };
     const post = () => submitAndRead(page, () => create.click(), /\/admin\/flash-sales$/);
-    const msg = () => page.locator('p.text-danger-fg, p.text-success-fg').filter({ hasText: /./ }).last();
     await shot(page, 'gio-vang', 'form-trong');
 
     // (a) trống
@@ -606,7 +612,8 @@ test.describe('Admin UAT 1440x900 với API và DB thật', () => {
     await setDate('kết thúc', dmy(30), '12');
     const ok = await post();
     expect(ok.status).toBe(201);
-    await expect(msg()).toHaveText('Đã tạo đợt giờ vàng!');
+    await expect(form, 'tạo xong thì ngăn đóng').toHaveCount(0);
+    await expect(page.getByText('Đã tạo đợt giờ vàng!')).toBeVisible();
     const rows = await mine();
     expect(rows.map((x: { title: string }) => x.title)).toContain('W9 Giờ vàng thử');
     await page.getByRole('button', { name: 'Tất cả', exact: true }).click();
