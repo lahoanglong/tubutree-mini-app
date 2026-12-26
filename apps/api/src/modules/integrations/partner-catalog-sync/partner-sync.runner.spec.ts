@@ -67,10 +67,63 @@ describe('PartnerSyncRunner.daily (lượt tự chạy)', () => {
     expect(alert).toHaveBeenCalledWith('lveb', expect.stringContaining('37 món đổi giá cùng lúc'));
   });
 
+  it('dòng bị giữ giá (lệch quá 5 lần, đổi đơn vị): báo kèm mã món', async () => {
+    const reject = [
+      { ref: 'CDL-AAAA1111', reason: 'PRICE_JUMP' },
+      { ref: 'CDL-BBBB2222', reason: 'UNIT_CHANGED' },
+    ];
+    const run = jest.fn().mockResolvedValue(report({ planned: { ...report().planned, reject: 2 }, samples: { ...report().samples, reject } }));
+    const { runner, alert } = runnerWith(true, run);
+    await runner.daily('chodeli');
+    expect(alert).toHaveBeenCalledWith('chodeli', expect.stringContaining('CDL-AAAA1111, CDL-BBBB2222'));
+  });
+
   it('lượt êm: không báo', async () => {
     const { runner, alert } = runnerWith(true, jest.fn().mockResolvedValue(report()));
     await runner.daily('chodeli');
     expect(alert).not.toHaveBeenCalled();
+  });
+});
+
+describe('thiếu biến môi trường của nguồn Chợ Deli', () => {
+  const KEYS = ['CHODELI_BASE_URL', 'CHODELI_BRANCH_CODE'] as const;
+  const saved = KEYS.map((k) => process.env[k]);
+  const setEnv = (values: readonly (string | undefined)[]) =>
+    KEYS.forEach((k, i) => {
+      const value = values[i];
+      if (value === undefined) delete process.env[k];
+      else process.env[k] = value;
+    });
+  afterEach(() => setEnv(saved));
+
+  const make = () => {
+    const create = jest.fn();
+    const runs = { create, findFirst: jest.fn().mockResolvedValue(null), findUnique: jest.fn() };
+    const config = { get: jest.fn(async (_k: string, fb: unknown) => fb) } as unknown as SystemConfigService;
+    return { create, runner: new PartnerSyncRunner({ partnerCatalogSyncRun: runs } as unknown as PrismaService, config) };
+  };
+
+  it.each([
+    { env: [undefined, undefined], missing: ['CHODELI_BASE_URL', 'CHODELI_BRANCH_CODE'] },
+    { env: [undefined, 'HCM'], missing: ['CHODELI_BASE_URL'] },
+    { env: ['https://erp.example.vn', ' '], missing: ['CHODELI_BRANCH_CODE'] },
+  ])('thiếu $missing: màn quản trị và nút đồng bộ nêu đúng tên, không mở lượt', async ({ env, missing }) => {
+    setEnv(env);
+    const { runner, create } = make();
+    const o = await runner.overview();
+    expect(o.sources.map((s) => [s.source, s.missingEnv])).toEqual([
+      ['chodeli', missing],
+      ['lveb', []],
+    ]);
+    await expect(runner.start('chodeli', { apply: false }, 'admin-1')).rejects.toMatchObject({ code: 'source_not_configured', message: expect.stringContaining(missing.join(', ')) });
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it('đủ biến: không báo thiếu; mặc định là chỉ khớp giá', async () => {
+    setEnv(['https://erp.example.vn', 'HCM']);
+    const o = await make().runner.overview();
+    expect(o.sources.map((s) => s.missingEnv)).toEqual([[], []]);
+    expect(o.priceOnly).toBe(true);
   });
 });
 

@@ -70,6 +70,7 @@ const APPROVED_LOADED_KEYS = [
     'catalog.merchant_feed_enabled',
     'catalog.pancake_ignore_zero_stock',
     'catalog.partner_sync.enabled',
+    'catalog.partner_sync.full_enabled',
     'catalog.partner_sync.stock_level',
     'catalog.pdp_eco_swap_enabled',
     'catalog.pdp_nature_compare_enabled',

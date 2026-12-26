@@ -11,6 +11,9 @@
  *   Người xem thử rồi bấm ghi thì chỉ được ghi khi MỌI món của phần đó nằm trong danh sách lượt xem thử đã xác nhận.
  * - Chỉ hiện lại món có dấu ẩn của chính bộ này mà trạng thái người sửa được chưa đổi từ lúc ẩn; món người tắt tay giữ tắt.
  * - Món bị từ chối duyệt trên Tubu: không đụng gì.
+ *
+ * Chế độ `priceOnly`: chỉ đổi giá món đã có (và bỏ giá khuyến mãi không còn thấp hơn giá mới). Không ẩn, hiện lại, thêm món, đổi tồn hay SKU; món
+ * vắng ở nguồn chỉ được đếm (`missing`). Các luật giá ở trên giữ nguyên.
  */
 
 export type PartnerSource = 'chodeli' | 'lveb';
@@ -41,14 +44,14 @@ export interface FeedItem {
   slugBase: string;
 }
 
-export type FeedRejectReason = 'INVALID_ITEM' | 'DUPLICATE_KEY' | 'PRICE_INVALID';
+export type FeedRejectReason = 'INVALID_ITEM' | 'DUPLICATE_KEY' | 'PRICE_INVALID' | 'PAGE_UNREADABLE';
 
 export interface PartnerFeed {
   items: FeedItem[];
   /** false khi nguồn đọc không trọn (trang lỗi, chạm trần): món vắng mặt KHÔNG được coi là ngừng bán. */
   complete: boolean;
   rejected: { key: string | null; reason: FeedRejectReason }[];
-  /** SKU có ở nguồn nhưng dòng không dùng được (giá hỏng, trang chi tiết lỗi): không đụng, và KHÔNG ẩn. */
+  /** SKU có ở nguồn nhưng dòng không cấp giá (giá hỏng, trang chi tiết lỗi, hàng Mua hộ): không đụng, và KHÔNG ẩn. */
   unreadable: string[];
 }
 
@@ -148,11 +151,15 @@ export interface PartnerPlan {
   keptOff: number;
   /** Món mới ở nguồn đang hết hàng: chưa tạo, lượt sau có hàng sẽ tạo. */
   newOutOfStock: number;
+  /** Món đang bán mà nguồn không trả về. Chế độ `priceOnly` để nguyên; chế độ đầy đủ là số món định ẩn. */
+  missing: number;
   counts: PlanCounts;
 }
 
 export interface PlanOptions {
   source: PartnerSource;
+  /** Chỉ khớp giá món đã có (xem đầu tệp). */
+  priceOnly?: boolean;
   stockLevel: number;
   /** SKU của feed đang thuộc biến thể NGOÀI tập đang quản (gian hàng khác): không tạo trùng, không nhận về. */
   takenSkus: ReadonlySet<string>;
@@ -171,21 +178,24 @@ export function legacyChodeliSuffix(sku: string): string | null {
   return m ? m[1]! : null;
 }
 
-const fold = (s: string) => s.normalize('NFC').trim().toLowerCase();
+const fold = (s: string) => s.normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase();
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-/** Script nạp 16/12 ghi tên món "Tên (đơn vị)", trừ khi tên đã có đơn vị: đơn vị phải đứng thành từ riêng trong tên ("kg" không khớp "g"). */
+/**
+ * Script nạp 16/12 ghi tên món "Tên (đơn vị)", trừ khi tên đã có đơn vị: đơn vị phải đứng thành từ riêng trong tên ("kg" không khớp "g"). Số lượng đi
+ * liền trước chỉ được là 1 và không có số nào khác đứng trước nó: "túi 1kg" bán theo kg, còn "5 kg", "2 túi 1kg" thì không (giá 1 kg sẽ đè lên gói to).
+ */
 export function unitInName(name: string, unit: string): boolean {
   const u = fold(unit);
   if (u === '') return false;
-  return new RegExp(`(^|[\\s(/,-])${escapeRe(u)}($|[\\s)/,.-])`, 'u').test(fold(name));
+  return new RegExp(`(?:^|[(/,-]|(?<!\\d)\\s|^(?:\\D*[\\s(])?1\\s?)${escapeRe(u)}(?:$|[\\s)/,.-])`, 'u').test(fold(name));
 }
 
 const isActive = (e: ExistingItem) => e.productActive && e.variationActive;
 const allIn = (skus: readonly string[], allowed: ReadonlySet<string> | undefined) => allowed !== undefined && skus.every((s) => allowed.has(s));
 
 /** SKU cũ -> dòng feed nhận về. Đúng một dòng feed có 8 ký tự cuối khớp, SKU đích chưa ai giữ, và không hai món cũ cùng tranh một dòng. */
-function legacyAdoptions(feed: PartnerFeed, managed: readonly ExistingItem[], bySku: ReadonlyMap<string, ExistingItem>, taken: ReadonlySet<string>) {
+function legacyAdoptions(feed: PartnerFeed, managed: readonly ExistingItem[], bySku: ReadonlyMap<string, ExistingItem>, taken: ReadonlySet<string>, unreadableTails: ReadonlySet<string>) {
   const adopt = new Map<string, FeedItem>();
   const ambiguous = new Set<string>();
   const feedSkus = new Set(feed.items.map((it) => it.sku));
@@ -202,7 +212,7 @@ function legacyAdoptions(feed: PartnerFeed, managed: readonly ExistingItem[], by
     const hits = byTail.get(tail) ?? [];
     if (hits.length === 0) continue;
     const target = hits[0]!;
-    if (hits.length > 1 || bySku.has(target.sku) || taken.has(target.sku)) {
+    if (hits.length > 1 || unreadableTails.has(tail) || bySku.has(target.sku) || taken.has(target.sku)) {
       ambiguous.add(e.sku);
       continue;
     }
@@ -236,7 +246,9 @@ export function planPartnerSync(feed: PartnerFeed, existing: readonly ExistingIt
   }
   const activeCount = managed.filter((e) => isActive(e) && e.approvalStatus !== 'REJECTED').length;
   const bySku = new Map(managed.map((e) => [e.sku, e]));
-  const { adopt, ambiguous } = opts.source === 'chodeli' ? legacyAdoptions(feed, managed, bySku, opts.takenSkus) : { adopt: new Map<string, FeedItem>(), ambiguous: new Set<string>() };
+  // SKU cũ mà 8 ký tự cuối khớp một dòng có ở nguồn nhưng không cấp giá: vẫn coi là có mặt, không ẩn.
+  const unreadableTails = new Set(opts.source === 'chodeli' ? feed.unreadable.map((s) => s.slice(-8).toUpperCase()) : []);
+  const { adopt, ambiguous } = opts.source === 'chodeli' ? legacyAdoptions(feed, managed, bySku, opts.takenSkus, unreadableTails) : { adopt: new Map<string, FeedItem>(), ambiguous: new Set<string>() };
   for (const sku of ambiguous) reject.push({ key: null, sku, reason: 'LEGACY_AMBIGUOUS' });
   const adoptedTargets = new Set([...adopt.values()].map((it) => it.sku));
 
@@ -292,7 +304,9 @@ export function planPartnerSync(feed: PartnerFeed, existing: readonly ExistingIt
   let keptOff = 0;
   for (const { e, it, suspect, price, priceHeld } of rows) {
     const op: RowOp = { productId: e.productId, variationId: e.variationId, sku: e.sku, key: it.key, productUpdatedAt: e.productUpdatedAt };
-    if (adopt.has(e.sku)) op.newSku = it.sku;
+    // Món đang bị chính bộ này ẩn: đổi giá làm lệch dấu ẩn, lần đồng bộ đầy đủ sau sẽ tưởng người đã sửa và không hiện lại nữa.
+    if (opts.priceOnly && e.mark?.hold && !isActive(e)) continue;
+    if (adopt.has(e.sku) && !opts.priceOnly) op.newSku = it.sku;
     if (!suspect) {
       if (it.unit !== null && e.mark?.unit === undefined) op.unit = it.unit;
       if (price) op.price = price;
@@ -300,6 +314,11 @@ export function planPartnerSync(feed: PartnerFeed, existing: readonly ExistingIt
       const listPrice = op.price?.to ?? e.retailPrice;
       if (e.variationSalePrice !== null && e.variationSalePrice >= listPrice) op.clearVariationSale = true;
       if (e.productSalePrice !== null && e.productSalePrice >= listPrice) op.clearProductSale = true;
+    }
+    if (opts.priceOnly) {
+      if (e.mark?.hold) op.clearHold = true;
+      if (op.price || op.clearVariationSale || op.clearProductSale || op.clearHold) ops.push(op);
+      continue;
     }
     if (!it.inStock && e.stock > 0) op.stock = { from: e.stock, to: 0 };
     else if (it.inStock && !suspect && e.stock < opts.stockLevel) op.stock = { from: e.stock, to: opts.stockLevel };
@@ -319,7 +338,7 @@ export function planPartnerSync(feed: PartnerFeed, existing: readonly ExistingIt
   let newOutOfStock = 0;
   // Dòng feed mà món cũ CDL-<8 ký tự> đang tranh nhưng không nhận về được: tạo mới sẽ thành hai món trùng, để người xử lý.
   const ambiguousTails = new Set([...ambiguous].map((s) => legacyChodeliSuffix(s)).filter((t): t is string => t !== null));
-  for (const it of feed.items) {
+  for (const it of opts.priceOnly ? [] : feed.items) {
     if (bySku.has(it.sku) || adoptedTargets.has(it.sku)) continue;
     if (ambiguousTails.has(it.key.slice(-8).toUpperCase())) continue;
     if (opts.takenSkus.has(it.sku)) reject.push({ key: it.key, sku: it.sku, reason: 'SKU_TAKEN' });
@@ -328,8 +347,6 @@ export function planPartnerSync(feed: PartnerFeed, existing: readonly ExistingIt
     else create.push({ item: it, stock: opts.stockLevel });
   }
 
-  // SKU cũ mà 8 ký tự cuối khớp một dòng có ở nguồn nhưng không đọc được: vẫn coi là có mặt, không ẩn.
-  const unreadableTails = new Set(opts.source === 'chodeli' ? feed.unreadable.map((s) => s.slice(-8).toUpperCase()) : []);
   const hides: RowOp[] = [];
   for (const e of managed) {
     if (matched.has(e.sku) || ambiguous.has(e.sku) || e.approvalStatus === 'REJECTED' || !isActive(e)) continue;
@@ -339,7 +356,10 @@ export function planPartnerSync(feed: PartnerFeed, existing: readonly ExistingIt
   }
 
   let hideBlocked = 0;
-  if (hides.length > 0) {
+  if (opts.priceOnly) {
+    if (feed.items.length === 0 && managed.length > 0) halted.push('EMPTY_FEED');
+    else if (!feed.complete) halted.push('FEED_INCOMPLETE');
+  } else if (hides.length > 0) {
     const hideSkus = hides.map((h) => h.sku);
     let blocked = true;
     if (feed.items.length === 0) halted.push('EMPTY_FEED');
@@ -372,6 +392,7 @@ export function planPartnerSync(feed: PartnerFeed, existing: readonly ExistingIt
     confirmable,
     keptOff,
     newOutOfStock,
+    missing: hides.length,
     counts: {
       create: create.length,
       price: ops.filter((o) => o.price).length,

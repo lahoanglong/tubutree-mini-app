@@ -1,4 +1,4 @@
-import { legacyChodeliSuffix, planPartnerSync, validPrice, type ExistingItem, type FeedItem, type PartnerFeed, type PlanOptions } from './partner-sync.plan';
+import { legacyChodeliSuffix, planPartnerSync, unitInName, validPrice, type ExistingItem, type FeedItem, type PartnerFeed, type PlanOptions } from './partner-sync.plan';
 
 const ID = (n: number) => `cm5prod${String(n).padStart(4, '0')}abcd${String(n).padStart(8, '0')}`;
 
@@ -267,6 +267,91 @@ describe('planPartnerSync', () => {
     expect(planPartnerSync(f, rows, opts({ confirmed: confirm({ create: p.confirmable.create }) })).create).toHaveLength(30);
     // Gian hàng trống (lần nạp đầu): không có mốc so sánh, cho tạo.
     expect(planPartnerSync(f, [], opts()).create).toHaveLength(40);
+  });
+
+  it('đuôi SKU cũ trùng cả dòng STANDARD lẫn dòng Mua hộ: không chắc món nào, không đổi giá', () => {
+    const tail = ID(1).slice(-8);
+    const f = feed([item(1, { price: 55_000 })], { unreadable: [`CDL-cmmuaho0000${tail}`] });
+    const p = planPartnerSync(f, [row(1, { sku: `CDL-${tail.toUpperCase()}`, mark: null })], opts());
+    expect(p.ops).toEqual([]);
+    expect(p.reject).toEqual([expect.objectContaining({ reason: 'LEGACY_AMBIGUOUS' })]);
+  });
+
+  describe('chỉ khớp giá (priceOnly)', () => {
+    const priceOnly = (over: Partial<PlanOptions> = {}) => opts({ priceOnly: true, ...over });
+    const legacy = (n: number) => `CDL-${ID(n).slice(-8).toUpperCase()}`;
+
+    it('SKU cũ: khớp giá mà giữ nguyên SKU; tồn 0 và nguồn hết hàng đều không đụng tồn', () => {
+      const p = planPartnerSync(feed([item(1, { price: 55_000 }), item(2, { inStock: false })]), [row(1, { sku: legacy(1), mark: null, stock: 0 }), row(2)], priceOnly());
+      expect(p.ops).toEqual([
+        { productId: 'p1', variationId: 'v1', sku: legacy(1), key: ID(1), productUpdatedAt: '2026-12-20T01:00:00.000Z', price: { from: 50_000, to: 55_000 }, unit: 'kg' },
+      ]);
+    });
+
+    it('món vắng ở nguồn và món mới: chỉ đếm món vắng, không ẩn, không thêm, không dừng lượt', () => {
+      const p = planPartnerSync(feed([item(1), item(9)]), range(8).map((n) => row(n)), priceOnly());
+      expect(p.ops).toEqual([]);
+      expect(p.create).toEqual([]);
+      expect(p.halted).toEqual([]);
+      expect(p.missing).toBe(7);
+    });
+
+    it('giá lệch quá 5 lần: giữ giá cũ và báo', () => {
+      const p = planPartnerSync(feed([item(1, { price: 260_000 })]), [row(1)], priceOnly());
+      expect(p.ops).toEqual([]);
+      expect(p.reject).toEqual([expect.objectContaining({ sku: `CDL-${ID(1)}`, reason: 'PRICE_JUMP' })]);
+    });
+
+    it('món chính bộ này đã ẩn: để nguyên, dấu ẩn còn hiệu lực cho lần đồng bộ đầy đủ', () => {
+      const held = row(1, { productActive: false, variationActive: false, mark: { source: 'chodeli', key: ID(1), unit: 'kg', hold: 'MISSING', holdStamp: 'state-1' } });
+      expect(planPartnerSync(feed([item(1, { price: 55_000 })]), [held], priceOnly()).ops).toEqual([]);
+    });
+
+    it('món có dấu ẩn cũ nhưng người đã bật bán lại: vẫn khớp giá', () => {
+      const back = row(1, { mark: { source: 'chodeli', key: ID(1), unit: 'kg', hold: 'MISSING', holdStamp: 'cũ' } });
+      const p = planPartnerSync(feed([item(1, { price: 55_000 })]), [back], priceOnly());
+      // Dấu ẩn cũ phải gỡ: để lại thì món người tắt tay sau này có thể bị bộ này tự bật.
+      expect(p.ops).toEqual([expect.objectContaining({ price: { from: 50_000, to: 55_000 }, clearHold: true })]);
+      expect(planPartnerSync(feed([item(1)]), [back], priceOnly()).ops).toEqual([expect.objectContaining({ clearHold: true })]);
+    });
+
+    it('nguồn đọc chưa trọn: dừng FEED_INCOMPLETE để báo, giá đọc được vẫn khớp', () => {
+      const p = planPartnerSync(feed([item(1, { price: 55_000 })], { complete: false }), [row(1), row(2)], priceOnly());
+      expect(p.halted).toEqual(['FEED_INCOMPLETE']);
+      expect(p.counts.price).toBe(1);
+    });
+
+    it('giá khuyến mãi không còn thấp hơn giá mới: bỏ, để khách không trả cao hơn giá ERP', () => {
+      const p = planPartnerSync(feed([item(1, { price: 40_000 })]), [row(1, { variationSalePrice: 45_000 })], priceOnly());
+      expect(p.ops).toEqual([expect.objectContaining({ price: { from: 50_000, to: 40_000 }, clearVariationSale: true })]);
+    });
+
+    it('nguồn trống: dừng và báo', () => {
+      expect(planPartnerSync(feed([]), [row(1)], priceOnly()).halted).toEqual(['EMPTY_FEED']);
+    });
+
+    it('LVEB đổi giá hàng loạt: vẫn dừng', () => {
+      const items = range(10).map((n) => item(n, { sku: `LVEB-${n}`, unit: null, price: 60_000 }));
+      const p = planPartnerSync(feed(items), range(10).map((n) => row(n, { sku: `LVEB-${n}`, mark: null })), priceOnly({ source: 'lveb' }));
+      expect(p.halted).toEqual(['TOO_MANY_PRICES']);
+      expect(p.ops).toEqual([]);
+    });
+  });
+
+  it.each([
+    ['Cà chua đỏ 1kg', 'kg', true],
+    ['Tỏi lột tép, túi hút 1 kg', 'kg', true],
+    ['Trứng gà, 10 trứng/vĩ', 'vĩ', true],
+    ['Cà chua (kg)', 'kg', true],
+    ['Gạo thơm 5 kg', 'kg', false],
+    ['Gạo thơm 5kg', 'kg', false],
+    ['Muối 0,1 kg', 'kg', false],
+    ['Gạo thơm 5  kg', 'kg', false],
+    ['Combo 2 túi 1kg', 'kg', false],
+    ['Thùng 10 x 1kg', 'kg', false],
+    ['Rau muống cọng non 500g', 'kg', false],
+  ])('đơn vị trong tên: "%s" bán theo %s = %s', (name, unit, ok) => {
+    expect(unitInName(name, unit)).toBe(ok);
   });
 
   it('validPrice: chỉ số nguyên đồng trong khoảng bán được', () => {

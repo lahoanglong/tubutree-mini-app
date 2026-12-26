@@ -31,7 +31,8 @@ describe('Đồng bộ danh mục đối tác (real Postgres)', () => {
     ...over,
   });
   let feed: PartnerFeed;
-  const values = (): Record<string, unknown> => ({ 'food.chodeli_storefront_id': storefrontId, 'catalog.partner_sync.stock_level': 50, 'catalog.partner_sync.enabled': true, 'food.sync.schedule_enabled': false });
+  let full = true;
+  const values = (): Record<string, unknown> => ({ 'food.chodeli_storefront_id': storefrontId, 'catalog.partner_sync.stock_level': 50, 'catalog.partner_sync.enabled': true, 'catalog.partner_sync.full_enabled': full, 'food.sync.schedule_enabled': false });
   const config = { get: async <T>(k: string, fb?: T): Promise<T> => (k in values() ? (values()[k] as T) : (fb as T)) };
   const service = () => new PartnerSyncService(prisma, config, async () => feed);
 
@@ -60,6 +61,7 @@ describe('Đồng bộ danh mục đối tác (real Postgres)', () => {
     prisma = new PrismaService();
     await prisma.$connect();
     restores.push(await pinConfig(prisma, 'catalog.partner_sync.enabled', true));
+    restores.push(await pinConfig(prisma, 'catalog.partner_sync.full_enabled', true));
     restores.push(await pinConfig(prisma, 'food.sync.schedule_enabled', false));
     const sf = await prisma.storefront.create({ data: { type: 'MERCHANT', isPartner: true, slug: `it-ps-${tag}`, title: 'IT đối tác' }, select: { id: true } });
     storefrontId = sf.id;
@@ -196,6 +198,41 @@ describe('Đồng bộ danh mục đối tác (real Postgres)', () => {
     expect(fetched).toBe(0);
     const cfgDaily = { get: async <T>(k: string, fb?: T): Promise<T> => (k === 'catalog.partner_sync.enabled' || k === 'food.sync.schedule_enabled' ? (true as T) : config.get<T>(k, fb)) };
     await expect(new PartnerSyncService(prisma, cfgDaily, async () => feed).run('chodeli', { apply: true })).rejects.toMatchObject({ code: 'other_sync_on' });
+  });
+
+  it('chỉ khớp giá: chỉ giá đổi (cả SKU cũ), không ẩn, không thêm, không đổi tồn, SKU hay trạng thái; chạy lại không ghi gì', async () => {
+    full = false;
+    const saved = feed;
+    try {
+      const oldId = erpId(8);
+      const legacy = await product(`CDL-${tail(oldId)}`, { stock: 0 });
+      feed = { items: [item(1, { price: 61_000 }), { ...item(2), key: oldId, sku: `CDL-${oldId}`, price: 62_000 }, item(4)], complete: true, rejected: [], unreadable: [] };
+      const before = await snapshot();
+      const r = await service().run('chodeli', { apply: true });
+      expect(r.priceOnly).toBe(true);
+      expect(r.written).toEqual({ create: 0, price: 2, stock: 0, hide: 0, unhide: 0, adopt: 0, conflict: 0 });
+      expect(await v(legacy)).toEqual(expect.objectContaining({ sku: `CDL-${tail(oldId)}`, retailPrice: 62_000, stock: 0, isActive: true }));
+      expect((await p(legacy)).basePrice).toBe(62_000);
+      const same = (rows: Awaited<ReturnType<typeof snapshot>>) => rows.map((x) => [x.id, x.sku, x.stock, x.isActive]);
+      const after = await snapshot();
+      expect(same(after)).toEqual(same(before));
+      expect((await service().run('chodeli', { apply: true })).written.price).toBe(0);
+      expect(await snapshot()).toEqual(after);
+    } finally {
+      full = true;
+      feed = saved;
+    }
+  });
+
+  it('chế độ đầy đủ bị tắt giữa lượt: huỷ, không ẩn hay thêm món nào', async () => {
+    const before = await snapshot();
+    const svc = new PartnerSyncService(prisma, config, async () => {
+      await prisma.systemConfig.update({ where: { key: 'catalog.partner_sync.full_enabled' }, data: { value: false } });
+      return feed;
+    });
+    await expect(svc.run('chodeli', { apply: true })).rejects.toMatchObject({ code: 'sync_disabled' });
+    expect(await snapshot()).toEqual(before);
+    await prisma.systemConfig.update({ where: { key: 'catalog.partner_sync.full_enabled' }, data: { value: true } });
   });
 
   it('cờ bị tắt giữa lượt (sau khi đọc nguồn): huỷ trong giao dịch, không ghi gì', async () => {
