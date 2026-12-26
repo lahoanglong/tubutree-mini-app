@@ -1,11 +1,12 @@
 import Link from 'next/link';
 import { FLOWER_OCCASIONS, type FlowerOccasionKey } from '@tubutree/app-core/flower-zone';
-import { FLOWER_KINDS, FLOWER_PRICE_BANDS, flowerFilterHref, isFiltered, type FlowerFilter } from '@tubutree/app-core/zone-filters';
+import { FLOWER_KINDS, FLOWER_PRICE_BANDS, isFiltered, type FlowerFilter } from '@tubutree/app-core/zone-filters';
 import { FLOWER_SUBCATEGORIES } from '@tubutree/app-core/zone-subcategories';
 import { flowerHref } from '@/lib/flower-occasions';
+import { FlowerKinds } from './flower-kinds';
 
 /**
- * Bộ lọc khu hoa: loại hoa (bó, giỏ, lan hồ điệp, kệ, thông Noel), dịp tặng và tầm giá. Chỉ là liên kết (máy chủ render, không JS): mỗi lựa chọn là một địa chỉ `?loai=…&dip=…&gia=…`, bấm lại
+ * Bộ lọc khu hoa: loại hoa (bó, giỏ, lan hồ điệp, kệ, thông Noel), dịp tặng và tầm giá. Chỉ là liên kết (máy chủ render, chạy được khi chưa có JS): mỗi lựa chọn là một địa chỉ `?loai=…&dip=…&gia=…`, bấm lại
  * lựa chọn đang chọn thì bỏ lọc. Tất cả nằm trên một hàng: dịp và giá là chip, loại hoa gập trong một nút ghi loại đang chọn.
  * Kiểu dáng `.fz-filters` ở flower-zone.css (màu Editorial Floral).
  */
@@ -21,21 +22,17 @@ export function FlowerFilterBar({ base, filter, counts, availableOccasions, occa
   return (
     <section className="fz-filters" aria-label="Lọc hoa" data-testid="flower-filters">
       {kinds.length > 0 && (
-        // `key` theo bộ lọc: chọn xong thì khối dựng lại ở trạng thái đóng, không che lưới của trang vừa lọc.
-        <details key={flowerFilterHref(base, filter)} className="fz-kinds" data-testid="flower-kinds">
-          <summary className={`fz-filter-chip${filter.kind ? ' is-on' : ''}`}>{kinds.find((k) => k.key === filter.kind)?.label ?? 'Loại hoa'}</summary>
-          <nav aria-label="Loại hoa">
-            <ul>
-              {kinds.map((k) => (
-                <li key={k.key}>
-                  <Link href={flowerHref(toggleKind(k.key), occasionPages)} aria-current={filter.kind === k.key ? 'true' : undefined} className="fz-filter-chip" prefetch={false}>
-                    {k.label}{counts?.[k.key] ? ` (${counts[k.key]})` : ''}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </nav>
-        </details>
+        <FlowerKinds label={kinds.find((k) => k.key === filter.kind)?.label ?? 'Loại hoa'} on={filter.kind !== null}>
+          <ul>
+            {kinds.map((k) => (
+              <li key={k.key}>
+                <Link href={flowerHref(toggleKind(k.key), occasionPages)} aria-current={filter.kind === k.key ? 'true' : undefined} className="fz-filter-chip" prefetch={false}>
+                  {k.label}{counts?.[k.key] ? ` (${counts[k.key]})` : ''}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </FlowerKinds>
       )}
       <div className="fz-filters-scroll">
         {occasions.length > 0 && (

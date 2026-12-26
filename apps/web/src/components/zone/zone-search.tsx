@@ -100,7 +100,12 @@ export function ZoneSearch({ storefront, zone, initialQuery = '', onSearch, comp
       aria-label={fillCopy('zone.searchLabel')}
       data-testid="zone-search"
       className={compact ? 'relative' : 'my-3'}
-      onKeyDown={compact ? (e) => e.key === 'Escape' && setOpen(false) : undefined}
+      onKeyDown={(e) => {
+        if (!compact || !open || e.key !== 'Escape') return;
+        // Trình duyệt tự xoá chữ trong ô `type="search"` khi bấm Escape, và lượt xoá đó mở lại tấm vừa đóng.
+        e.preventDefault();
+        setOpen(false);
+      }}
     >
       <form
         role="search"

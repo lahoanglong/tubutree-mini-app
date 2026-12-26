@@ -324,7 +324,7 @@ describe('FlowerZoneView', () => {
 
   it('hoa lên đầu: tiêu đề, phạm vi giao, ô tìm, bộ lọc rồi tới lưới; lời hứa, trợ lý, soạn thiệp và chuyển khu nằm sau lưới', () => {
     const tabs = [{ key: 'main' as const, label: 'Homecare' }, { key: 'flower' as const, label: 'Hoa' }];
-    const { container } = render(<FlowerZoneView config={{ flowerZoneEnabled: true } as never} products={[PRODUCT]} zoneTabs={tabs}availableOccasions={['sinh-nhat']} concierge />);
+    const { container } = render(<FlowerZoneView config={{ flowerZoneEnabled: true } as never} products={[PRODUCT]} zoneTabs={tabs} availableOccasions={['sinh-nhat']} concierge />);
     const order = ['h1', '[data-testid="zone-delivery-notes"]', '[data-testid="zone-search"]', '[data-testid="flower-filters"]', '.fz-grid', '.fz-promises', '[data-testid="flower-concierge"]', '[aria-label="Soạn thiệp và hẹn giờ giao"]', '[data-testid="zone-switcher"]', '.fz-foot'];
     const all = [...container.querySelectorAll('*')];
     const at = order.map((s) => all.indexOf(container.querySelector(s)!));

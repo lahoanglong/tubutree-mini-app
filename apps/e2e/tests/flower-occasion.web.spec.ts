@@ -132,6 +132,8 @@ test('thẻ hoa đầu bắt đầu trong 300 px (390) và 320 px (1440); chọn
     await page.setViewportSize({ width, height: 844 });
     for (const path of ['/hoa-tuoi', '/hoa-tuoi/sinh-nhat', '/hoa-tuoi/chia-buon']) {
       await page.goto(path);
+      // Câu giờ giao dài ra sau hydrate ("hoả tốc" chỉ có ở bản đã biết giờ): đo trước đó sẽ ra số thấp hơn khách thấy.
+      if (!path.endsWith('chia-buon')) await expect(page.getByTestId('zone-delivery-notes')).toContainText('hoả tốc', { timeout: 15_000 });
       const top = await page.locator('.fz-grid').first().evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
       expect(top, `${path} ở ${width}`).toBeLessThanOrEqual(max);
       expect(await noHorizontalScroll(page), `${path} ở ${width}`).toBe(true);
@@ -155,6 +157,37 @@ test('thẻ hoa đầu bắt đầu trong 300 px (390) và 320 px (1440); chọn
   await form.getByRole('button', { name: 'Lưu thông tin giao hoa' }).click();
   await expect(form.getByRole('status').filter({ hasText: 'Đã lưu' })).toBeVisible();
   expect(await page.evaluate(() => sessionStorage.getItem('tubu.flower.draft'))).toContain('Người nhận mẫu');
+});
+
+test('tấm Loại hoa và tấm tìm: Escape hoặc chạm ra ngoài là đóng; chọn loại bằng bàn phím vẫn giữ tiêu điểm', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.goto('/hoa-tuoi');
+  await expect(page.getByTestId('zone-delivery-notes')).toContainText('hoả tốc', { timeout: 15_000 });
+  const kinds = page.getByTestId('flower-kinds');
+  const button = kinds.locator('summary');
+  const input = page.getByTestId('zone-search').locator('input');
+
+  await button.click();
+  await expect(kinds).toHaveAttribute('open');
+  await page.keyboard.press('Escape');
+  await expect(kinds).not.toHaveAttribute('open');
+  await button.click();
+  await input.click();
+  await expect(kinds).not.toHaveAttribute('open');
+  await expect(page.getByTestId('zone-search-hints')).toBeVisible();
+
+  await input.fill('hoa hong');
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('zone-search-hints')).toHaveCount(0);
+  await expect(input).toHaveValue('hoa hong');
+
+  await button.focus();
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter');
+  await page.waitForURL('**/hoa-tuoi?loai=*', { timeout: 60_000 });
+  await expect(kinds).not.toHaveAttribute('open');
+  await expect(button).toBeFocused();
 });
 
 test('chip dịp ở trang Hoa tươi dẫn thẳng tới trang dịp; "Xem thêm mẫu" sang trang hai', async ({ page }) => {

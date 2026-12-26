@@ -22,6 +22,8 @@
 .fz-top-title { display: flex; align-items: baseline; justify-content: space-between; gap: 0.75rem; }
 .fz-top-title h1 { font-family: var(--fz-serif); font-weight: 400; font-size: 1.5rem; line-height: 1.25; margin: 0; }
 .fz-top-title span { flex: none; font-size: 0.75rem; color: var(--fz-mute); }
+/* Câu giờ giao dài ra khi biết giờ (sau hydrate) và xuống hai dòng ở khổ hẹp: giữ sẵn chỗ để lưới hoa không nhảy. */
+@media (max-width: 911.98px) { .fz-top > ul[data-testid='zone-delivery-notes'] { min-height: 4.875rem; } }
 @media (min-width: 768px) {
   .fz-top { grid-template-columns: minmax(0, 1fr) minmax(0, 24rem); column-gap: 1.5rem; align-items: center; }
   .fz-top-title { justify-content: flex-start; }
