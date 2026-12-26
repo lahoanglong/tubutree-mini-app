@@ -43,6 +43,16 @@ describe('ReportsVerticalSection (phễu đơn theo mảng)', () => {
     expect(rows[2]).toContain('—');
     expect(rows[3]).toContain('Đơn lẫn');
   });
+  it('dòng tổng đứng trước bảng, cách tính đóng sẵn sau bảng', async () => {
+    const { c } = await mount(REPORT);
+    const total = c.querySelector('[data-report-totals]')!;
+    expect(total.textContent).toBe('52 đơn đặt40 xác nhận27 giao xong6 huỷ/trả');
+    const table = c.querySelector('table')!;
+    const notes = c.querySelector('details')!;
+    expect(notes.open).toBe(false);
+    expect(total.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(table.compareDocumentPosition(notes) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
   it('nói rõ giới hạn: chưa tách bước xem sản phẩm và thêm giỏ theo mảng', async () => {
     const { c } = await mount(REPORT);
     expect(c.textContent).toContain('chưa tách');

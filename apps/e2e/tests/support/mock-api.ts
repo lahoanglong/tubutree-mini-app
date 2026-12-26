@@ -505,9 +505,9 @@ export const test = base.extend<{ api: MockApi; visualCapture: void }>({
           { code: 'XANH1212', title: 'Mừng 12.12: giảm 12% đơn từ 299.000đ', status: 'missing', startAt: '2026-12-09T17:00:00.000Z', endAt: '2026-12-12T16:59:59.000Z', usedCount: null, usageLimit: null },
         ],
         combos: [
-          { title: 'Combo Tết An Khang', pct: 10, status: 'missing', startAt: null, endAt: null },
-          { title: 'Combo Tết Sum Vầy', pct: 5, status: 'missing', startAt: null, endAt: null },
-          { title: 'Combo Tết Đủ Đầy', pct: 10, status: 'missing', startAt: null, endAt: null },
+          { title: 'Combo Tết An Khang', pct: 10, status: 'missing', startAt: null, endAt: '2027-02-05T16:45:00.000Z' },
+          { title: 'Combo Tết Sum Vầy', pct: 5, status: 'missing', startAt: null, endAt: '2027-02-05T16:45:00.000Z' },
+          { title: 'Combo Tết Đủ Đầy', pct: 10, status: 'missing', startAt: null, endAt: '2027-02-05T16:45:00.000Z' },
         ],
         priceAnomalies: { thresholdVnd: 1000, scanned: 0, flagged: 0, lowPrice: 0, invalidDiscount: 0, customerFacing: 0, publicProductsLowBasePrice: 0 },
         ai: { enabled: true, selectedProvider: null, providerInUse: null, providerOrder: [], model: null, keyConfigured: false, gatewayInUse: false, available: false },

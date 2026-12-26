@@ -1,32 +1,31 @@
 'use client';
 
+import type { ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { getRetentionDaily } from '@/lib/admin-client';
 import { Ns1Card } from '@/components/admin/ns1-card';
 import { CohortRepeatCard, FunnelDailyCard } from '@/components/admin/analytics-snapshot-cards';
-import { BTN_SECONDARY, ScrollRegion } from '@/components/admin/ui';
+import { LoadError, ScrollRegion } from '@/components/admin/ui';
 import { formatDate } from '@/lib/format-date';
 
-export function AnalyticsTab({ onOpenReports }: { onOpenReports?: () => void } = {}) {
+/** Số giữ chân khách chốt mỗi đêm, trong tab "Khách quay lại" của Báo cáo. `periodCard` chen trên bảng dài để dòng số đầu vẫn là số 30 ngày. */
+export function AnalyticsTab({ periodCard }: { periodCard?: ReactNode }) {
   const q = useQuery({ queryKey: ['admin-analytics-retention'], queryFn: () => getRetentionDaily(30) });
 
-  if (q.isLoading) return <p className="text-sm text-stone-500">Đang tải…</p>;
-  if (q.isError) return <p className="text-sm text-danger-fg">Không tải được số liệu giữ chân khách.</p>;
   const rows = q.data ?? [];
-  if (rows.length === 0) {
+  const notice = q.isLoading ? (
+    <p className="text-sm text-stone-500">Đang tải…</p>
+  ) : q.isError ? (
+    <LoadError message="Không tải được số liệu giữ chân khách." onRetry={() => void q.refetch()} retrying={q.isFetching} />
+  ) : rows.length === 0 ? (
+    <p className="text-sm text-stone-500">Chưa có số liệu theo ngày. Tính mỗi đêm sau 3 giờ sáng.</p>
+  ) : null;
+  if (notice) {
     return (
-      <div>
-        <h2 className="font-display text-lg font-semibold text-stone-900">Giữ chân khách & chỉ số chính</h2>
-        <p className="mt-2 max-w-xl text-sm text-stone-500">
-          Chưa có số liệu. Hệ thống tính một lần mỗi đêm, sau 3 giờ sáng; từ lúc đó khách mới, khách quay lại và số đơn theo ngày sẽ hiện ở đây.
-          Trong lúc chờ, xem doanh thu và đơn hàng hiện có ở mục Báo cáo.
-        </p>
-        {onOpenReports && (
-          <button type="button" onClick={onOpenReports} className={`${BTN_SECONDARY} mt-3`}>
-            Mở Báo cáo
-          </button>
-        )}
-      </div>
+      <>
+        {notice}
+        {periodCard}
+      </>
     );
   }
   const latest = rows[rows.length - 1]!;
@@ -40,7 +39,9 @@ export function AnalyticsTab({ onOpenReports }: { onOpenReports?: () => void } =
         <StatCard label="Đơn hôm qua" value={latest.ordersCount} />
         <StatCard label="Đơn/khách/tháng (luỹ kế)" value={latest.ordersPerBuyerMtd.toFixed(2)} />
       </div>
-      <ScrollRegion label="Số liệu giữ chân khách 30 ngày" className="mt-4">
+      {periodCard && <div className="mt-4">{periodCard}</div>}
+      <h3 className="m-0 mt-4 text-sm font-semibold text-stone-800">Theo ngày, 30 ngày gần nhất</h3>
+      <ScrollRegion label="Số liệu giữ chân khách 30 ngày" className="mt-2">
         <table className="w-full text-sm">
           <thead>
             <tr className="text-left text-stone-500">

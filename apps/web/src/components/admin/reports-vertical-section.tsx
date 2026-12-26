@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { getVerticalFunnel, type ReportRange, type VerticalId } from '@/lib/admin-reports-client';
 import { VERTICAL_FUNNEL_MAX_DAYS, rangeError } from '@/lib/admin-reports';
 import { formatVnd } from '@/lib/shop-client';
+import { ReportNotes, ReportTotals } from './report-totals';
 import { LoadError, Notice, ScrollRegion } from './ui';
 
 const LABEL: Record<VerticalId, string> = { household: 'Gia dụng', food: 'Thực phẩm', flower: 'Hoa', mixed: 'Đơn lẫn' };
@@ -17,11 +18,10 @@ export function ReportsVerticalSection({ range }: { range: ReportRange }) {
   const error = rangeError(range.from, range.to, VERTICAL_FUNNEL_MAX_DAYS);
   const q = useQuery({ queryKey: ['admin-report-vertical', range.from, range.to], queryFn: () => getVerticalFunnel(range), enabled: !error });
 
+  const sum = (k: 'placed' | 'confirmed' | 'delivered' | 'cancelledOrReturned') => q.data?.verticals.reduce((n, v) => n + v[k], 0) ?? 0;
+
   return (
-    <section className="space-y-3" aria-labelledby="reports-vertical-title">
-      <h3 id="reports-vertical-title" className="text-base font-semibold text-stone-900">
-        Phễu đơn theo mảng hàng
-      </h3>
+    <section className="space-y-2" aria-label="Phễu đơn theo mảng">
       {error && (
         <Notice tone="warning" role="alert">
           {error} Phễu theo mảng đọc từng đơn nên giới hạn {VERTICAL_FUNNEL_MAX_DAYS} ngày.
@@ -31,10 +31,8 @@ export function ReportsVerticalSection({ range }: { range: ReportRange }) {
       {!error && q.isError && <LoadError onRetry={() => void q.refetch()} retrying={q.isFetching}>Không tải được phễu theo mảng hàng.</LoadError>}
       {q.data && !error && (
         <>
-          <Notice>
-            Đặt = mọi đơn đặt trong khoảng ngày. Xác nhận = từ xác nhận trở đi (không tính chờ thanh toán, huỷ, trả). GMV chỉ cộng đơn còn hiệu lực. Mảng của đơn suy từ hàng trong đơn; đơn có hàng của nhiều mảng vào Đơn lẫn. Bước xem sản phẩm và thêm giỏ chưa tách theo mảng.
-          </Notice>
-          <ScrollRegion label="Phễu đơn theo mảng hàng">
+          <ReportTotals items={[[sum('placed'), 'đơn đặt'], [sum('confirmed'), 'xác nhận'], [sum('delivered'), 'giao xong'], [sum('cancelledOrReturned'), 'huỷ/trả']]} />
+          <ScrollRegion label="Phễu đơn theo mảng">
             <table className="w-full min-w-[34rem] text-left text-sm">
               <thead>
                 <tr className="text-xs text-stone-600">
@@ -64,6 +62,10 @@ export function ReportsVerticalSection({ range }: { range: ReportRange }) {
               </tbody>
             </table>
           </ScrollRegion>
+          <ReportNotes>
+            <p>Đặt: mọi đơn trong kỳ. Xác nhận: không tính đơn chờ thanh toán, huỷ, trả. GMV: chỉ đơn còn hiệu lực.</p>
+            <p>Đơn có hàng của nhiều mảng vào Đơn lẫn. Bước xem sản phẩm và thêm giỏ chưa tách theo mảng.</p>
+          </ReportNotes>
         </>
       )}
     </section>

@@ -11,8 +11,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 const onOpen = vi.fn();
-const mount = (withOpen = true) => {
-  const r = render(<CustomerRetentionCard onOpen={withOpen ? onOpen : undefined} />);
+const mount = (withOpen = true, days?: 7 | 90) => {
+  const r = render(<CustomerRetentionCard days={days} onOpen={withOpen ? onOpen : undefined} />);
   mounted.push(r);
   return r;
 };
@@ -62,17 +62,14 @@ describe('CustomerRetentionCard', () => {
     expect(text).toContain('4 khách · 900 Điểm Xanh');
   });
 
-  it('đổi kỳ sang 7 và 90 ngày gọi lại đúng tham số; nút kỳ đang chọn có aria-pressed', async () => {
+  it('kỳ do nơi gọi chọn (mặc định 30 ngày) đi đúng vào tham số; thẻ không có nút kỳ riêng', async () => {
     const m = stub();
     const r = mount();
-    await flush(10);
-    expect(r.container.querySelector('button[aria-pressed="true"]')!.textContent).toBe('30 ngày');
-    click(byText(r.container, 'button', '7 ngày')!);
-    await flush(10);
-    click(byText(r.container, 'button', '90 ngày')!);
+    mount(true, 7);
+    mount(true, 90);
     await flush(10);
     expect(m.calls.map((c) => c.url.split('?')[1])).toEqual(['days=30', 'days=7', 'days=90']);
-    expect(r.container.querySelector('button[aria-pressed="true"]')!.textContent).toBe('90 ngày');
+    expect(r.container.querySelector('button[aria-pressed]')).toBeNull();
   });
 
   it('chưa có đơn: tỷ lệ là "—", không phải 0% hay NaN; không có voucher thì báo trống', async () => {

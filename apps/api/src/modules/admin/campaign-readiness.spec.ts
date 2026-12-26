@@ -4,7 +4,7 @@ import { Reflector } from '@nestjs/core';
 import { PRICE_ANOMALY_MAX_VND } from '@tubutree/shared-types';
 import { ROLES_KEY } from '../../common/decorators/roles.decorator';
 import { RolesGuard } from '../../common/guards/roles.guard';
-import { CAMPAIGN_1212_COUPONS, TET_COMBOS } from '../bundles/campaign-1212-tet';
+import { CAMPAIGN_1212_COUPONS, TET_COMBO_END, TET_COMBOS } from '../bundles/campaign-1212-tet';
 import { DEFAULT_CLAUDE_ADVISOR_MODEL } from '../ai-advisor/llm.client';
 import { aiReadiness, comboReadiness, couponReadiness, presetStatus } from './campaign-readiness';
 import { CampaignReadinessController } from './campaign-readiness.controller';
@@ -110,7 +110,16 @@ describe('couponReadiness / comboReadiness (bộ W88-01)', () => {
       ['Combo Tết Sum Vầy', 5, 'active'],
       ['Combo Tết Đủ Đầy', 10, 'missing'],
     ]);
-    expect(out[2]).toMatchObject({ startAt: null, endAt: null });
+    expect(out[2]).toMatchObject({ startAt: null, endAt: TET_COMBO_END.toISOString() });
+  });
+
+  it('combo chưa từng tạo: sau Tết vẫn mang ngày hết hạn theo mẫu, để màn Báo cáo biết đợt đã qua', () => {
+    const out = comboReadiness(TET_COMBOS, [], d('2027-03-01T00:00:00Z'));
+    expect(out).toHaveLength(TET_COMBOS.length);
+    for (const c of out) {
+      expect(c.status).toBe('missing');
+      expect(c.endAt).toBe('2027-02-05T16:45:00.000Z');
+    }
   });
 
   it('hai combo trùng tên: lấy dòng đang chạy được nhất', () => {

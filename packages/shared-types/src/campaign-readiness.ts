@@ -1,5 +1,5 @@
 /**
- * Hợp đồng thẻ "Sẵn sàng chiến dịch và AI" ở trang Tổng quan chỉ số của admin (W89-01). Chỉ kiểu; logic ở apps/api.
+ * Hợp đồng thẻ "Sẵn sàng chiến dịch và AI" ở mục Báo cáo của admin (W89-01). Chỉ kiểu; logic ở apps/api.
  *
  * - `GET /admin/campaign-readiness` → `CampaignReadinessDto` (ADMIN; chỉ đọc, không ghi DB, không trả giá trị khoá hay danh sách dòng lỗi)
  */
@@ -29,7 +29,8 @@ export interface CampaignComboReadiness {
   status: CampaignPresetStatus;
   /** ISO; null khi combo chưa tạo. */
   startAt: string | null;
-  endAt: string | null;
+  /** ISO. Combo chưa tạo thì theo mẫu sẽ tạo. */
+  endAt: string;
 }
 
 /** Số liệu giá lỗi (từ `PRICE_ANOMALY_MAX_VND` trở xuống, hoặc giảm giá sai): chỉ số đếm, danh sách dòng nằm ở "Kiểm tra catalog". */

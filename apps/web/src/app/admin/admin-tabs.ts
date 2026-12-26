@@ -14,7 +14,6 @@ export type Tab =
   | 'staffRoster'
   | 'shiftApproval'
   | 'payroll'
-  | 'dashboard'
   | 'dealers'
   | 'b2bInquiries'
   | 'dealerClaims'
@@ -50,14 +49,16 @@ export type Tab =
   | 'posCredits'
   | 'reviews'
   | 'subscriptions'
-  | 'analytics'
   | 'launchWatch'
   | 'noel'
   | 'growth'
   | 'catalogQuality'
   | 'merchShelves'
   | 'refillPairs'
-  | 'reports';
+  | 'reports'
+  | 'reportFunnel'
+  | 'analytics'
+  | 'reportSources';
 
 /** Từ khoá của mục Cấu hình: chủ gõ theo cách gọi hằng ngày ("bật tắt", "cờ", "win-back"...) cũng ra mục này. */
 const CONFIG_KEYWORDS = 'cài đặt bật tắt tính năng bật/tắt tính năng cờ flag win-back winback zalo đăng nhập điểm xanh thông tin cửa hàng chính sách luật đối tác hoa hồng cầu nối zalo nhóm nhận tin bật chat tham số json kỹ thuật cấu hình';
@@ -83,7 +84,7 @@ const PRICE_KEYWORDS = 'bảng giá sku pancake giá 0đ';
 const CATEGORY_BULK_KEYWORDS = 'gán danh mục hàng loạt gợi ý danh mục';
 /** Từ khoá của hai mục đã gộp: có cả từ khoá của từng tab con để gõ tên cũ vẫn ra mục. */
 const PRODUCT_KEYWORDS = `ảnh mô tả sửa sản phẩm danh mục ẩn hiện nổi bật ${CATEGORY_TREE_KEYWORDS} ${REFILL_KEYWORDS}`;
-const PRODUCT_CHECK_KEYWORDS = `kiểm tra catalog dán danh sách sửa nhiều món thẻ dịp ẩn hiện hoàn tác chất lượng catalog quét dữ liệu ảnh vỡ thiếu phân loại mô tả ngắn thực phẩm hoa ảnh lệch tên mô tả trống kiểm tra csv tồn kho giả biến thể giá 0 mô tả AI thống kê AI tư vấn ${IMAGE_KEYWORDS} ${PRICE_KEYWORDS} ${CATEGORY_BULK_KEYWORDS}`;
+const PRODUCT_CHECK_KEYWORDS = `kiểm tra catalog dán danh sách sửa nhiều món thẻ dịp ẩn hiện hoàn tác chất lượng catalog quét dữ liệu ảnh vỡ thiếu phân loại mô tả ngắn thực phẩm hoa ảnh lệch tên mô tả trống kiểm tra csv tồn kho giả biến thể giá 0 mô tả AI ${IMAGE_KEYWORDS} ${PRICE_KEYWORDS} ${CATEGORY_BULK_KEYWORDS}`;
 
 /** Tab con ứng với chữ gõ ở ô "Tìm mục": tên các mục menu cũ đã gộp vẫn mở đúng chỗ. */
 const SECTION_KEYWORDS: Partial<Record<Tab, readonly (readonly [target: { tab: Tab; section: string | null }, words: string])[]>> = {
@@ -131,12 +132,13 @@ const NAV_GROUPS: { label: string; items: TabItem[] }[] = [
   {
     label: 'Tổng quan',
     items: [
-      { k: 'dashboard', label: 'Tổng quan chỉ số' },
       { k: 'growth', label: 'Trung tâm tăng trưởng', keywords: 'phễu chuyển đổi quay lại mua lần 2 game công tắc game ghép cặp đoán xuất xứ giỏ đúng việc chọn chuẩn xanh căn bếp không nhựa điểm danh trần điểm xanh hộ chiếu xanh mời bạn mss zalo banner miễn phí giao quà tặng 0đ' },
-      { k: 'analytics', label: 'Giữ chân khách & chỉ số chính' },
       { k: 'launchWatch', label: 'Theo dõi 72h sau launch', keywords: 'launch phễu đổi rác gian lận đơn thứ hai 72 giờ' },
       { k: 'noel', label: 'Noel', keywords: 'noel giáng sinh cây thông tuyết lịch quà trang trí thiệp quay lại hôm sau game thưởng' },
-      { k: 'reports', label: 'Báo cáo' },
+      { k: 'reports', label: 'Báo cáo: Doanh thu', menu: 'Báo cáo', keywords: 'tổng quan chỉ số doanh thu đã thu sẵn sàng mở bán chiến dịch' },
+      { k: 'reportFunnel', label: 'Báo cáo: Phễu mua', under: 'reports', keywords: 'phễu mua theo khu phễu đơn theo mảng hàng' },
+      { k: 'analytics', label: 'Báo cáo: Khách quay lại', under: 'reports', keywords: 'giữ chân khách & chỉ số chính khách quay lại khách cũ voucher cohort' },
+      { k: 'reportSources', label: 'Báo cáo: Nguồn khách', under: 'reports', keywords: 'nguồn khách thống kê AI tư vấn khách' },
     ],
   },
   {
@@ -238,9 +240,14 @@ export interface PartnerTab {
   k: Tab;
   label: string;
 }
-/** Hàng tab của mục "Đối tác" theo quyền; tên tab là tên màn bỏ phần "Đối tác: ". */
-export const partnerTabsFor = (allowed: ReadonlySet<Tab>): PartnerTab[] =>
-  tabsOf('merchantProducts', allowed).map((k) => ({ k, label: tabItem(k)?.label.replace(/^Đối tác: /, '') ?? '' }));
+/** Hàng tab theo quyền của mục có tên màn dạng "Đối tác: Gian hàng"; tên tab bỏ phần trước dấu hai chấm. */
+const prefixedTabs = (root: Tab, allowed: ReadonlySet<Tab>): PartnerTab[] =>
+  tabsOf(root, allowed).map((k) => ({ k, label: tabItem(k)?.label.replace(/^[^:]+: /, '') ?? '' }));
+export const partnerTabsFor = (allowed: ReadonlySet<Tab>) => prefixedTabs('merchantProducts', allowed);
+export const reportTabsFor = (allowed: ReadonlySet<Tab>) => prefixedTabs('reports', allowed);
+
+export type ReportTab = Extract<Tab, 'reports' | 'reportFunnel' | 'analytics' | 'reportSources'>;
+export const isReportTab = (k: Tab): k is ReportTab => k === 'reports' || tabItem(k)?.under === 'reports';
 
 /** Tab cần mở khi chọn mục `k` từ ô "Tìm mục": chữ gõ chỉ có trong từ khoá của một tab gộp thì vào thẳng tab đó. Dưới 4 ký tự khớp bỏ dấu quá rộng nên chỉ nhận nguyên từ có dấu ("nợ"). */
 function tabForQuery(k: Tab, query: string, allowed: ReadonlySet<Tab>): Tab {
@@ -272,7 +279,7 @@ const ADMIN_PAGE_LINKS: Partial<Record<Tab, AdminPageLink[]>> = {
       k: 'weeklyReport',
       label: 'Báo cáo tuần',
       href: '/admin/bao-cao-tuan',
-      keywords: 'báo cáo tuần tăng trưởng tuần này tuần trước khách từ đâu nguồn khách phễu rơi bài ra đơn tìm không ra chép tóm tắt',
+      keywords: 'báo cáo tuần tăng trưởng tuần này tuần trước khách từ đâu phễu rơi bài ra đơn tìm không ra chép tóm tắt',
     },
   ],
   notificationTemplates: [
@@ -400,7 +407,7 @@ const STAFF_TABS: Record<'BASE' | StaffPermission, Tab[]> = {
   BASE: ['waste'],
   CSKH: ['inbox', 'orders', 'externalOrders', 'externalClaims', 'returns', 'users', 'quickReplies', 'community', 'supportChat'],
   KHO: ['inbox', 'orders', 'returns'],
-  MARKETING: ['inbox', 'reports', 'community', 'coupons', 'flashSales', 'campaigns', 'bundles', 'merchShelves', 'refillPairs', 'faqs', 'contentKit', 'academy', 'notificationTemplates'],
+  MARKETING: ['inbox', 'reportFunnel', 'reportSources', 'community', 'coupons', 'flashSales', 'campaigns', 'bundles', 'merchShelves', 'refillPairs', 'faqs', 'contentKit', 'academy', 'notificationTemplates'],
   KE_TOAN: ['inbox', 'orders', 'externalClaims', 'reports', 'merchantFulfilment', 'customerRefunds', 'cashback', 'dealerClaims', 'dealerAccounts', 'payouts'],
 };
 export type WasteInboxKey =

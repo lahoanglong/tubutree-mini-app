@@ -19,7 +19,6 @@ import { loadErrorText } from '@/lib/admin-error-text';
 import { useSection } from '@/components/admin/section-hash';
 import { BTN_SECONDARY, LoadError, Notice } from '@/components/admin/ui';
 import { SegmentedTabs } from '@/components/ui/segmented-tabs';
-import { AdvisorStatsCard } from './advisor-stats-card';
 import { CatalogCategoryBulk } from './catalog-category-bulk';
 import { CatalogBulkEdit } from './catalog-bulk-edit';
 import { CatalogCopyReview, type CurrentCopy } from './catalog-copy-review';
@@ -283,7 +282,6 @@ function DataIssues() {
       </section>
       <CatalogListEdit />
       <CatalogBulkEdit />
-      <AdvisorStatsCard />
     </div>
   );
 }

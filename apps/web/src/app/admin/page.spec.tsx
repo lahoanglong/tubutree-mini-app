@@ -215,6 +215,7 @@ vi.mock('@/lib/admin-client', async (importOriginal) => {
         generatedAt: '2026-10-14T03:00:00.000Z',
         items: [
           { key: 'pancakeAttention', count: 2 },
+          ...(mocks.payouts ? [{ key: 'payouts', count: mocks.payouts }] : []),
           { key: 'customerRefunds', count: 4 },
           { key: 'returnsPending', count: 1 },
           { key: 'returnsToReceive', count: 2 },
@@ -610,7 +611,7 @@ describe('admin/page — khung, đăng nhập, thanh tab', () => {
       'Cài đặt',
     ]);
     const items = [...nav.querySelectorAll('button:not([aria-expanded])')];
-    expect(items).toHaveLength(37);
+    expect(items).toHaveLength(35);
     expect(items.map(navLabel)).toContain('Đổi trả và hoàn tiền');
     for (const merged of ['Đổi / Trả', 'Hoàn tiền khách']) expect(items.map(navLabel)).not.toContain(merged);
     expect(new Set(items.map(navLabel)).size, 'mỗi mục một chỗ').toBe(items.length);
@@ -630,7 +631,7 @@ describe('admin/page — khung, đăng nhập, thanh tab', () => {
     expect(group('Cài đặt')).toEqual(['Sức khoẻ hệ thống']);
     expect(group('Khuyến mãi và điểm')).toEqual(['Mã giảm giá', 'Giờ vàng', 'Tích điểm tại quầy', 'Tích điểm đơn sàn', 'Chiến dịch', 'Combo và mua kèm']);
     expect(group('Đổi rác và game')).toEqual(['Đổi rác', 'Nhiệm vụ']);
-    expect(group('Tổng quan')).toEqual(['Tổng quan chỉ số', 'Trung tâm tăng trưởng', 'Giữ chân khách & chỉ số chính', 'Theo dõi 72h sau launch', 'Báo cáo']);
+    expect(group('Tổng quan')).toEqual(['Trung tâm tăng trưởng', 'Theo dõi 72h sau launch', 'Báo cáo']);
     expect(group('Nhân sự')).toEqual(['Nhân sự']);
     expect(group('Tổng quan')).toContain('Báo cáo');
     expect(group('Tổng quan')).toContain('Theo dõi 72h sau launch');
@@ -858,10 +859,10 @@ describe('admin/page — khung, đăng nhập, thanh tab', () => {
     const { container } = await mount();
     expect(container.querySelector('h2')!.textContent).toMatch(/^Việc đang chờ/);
     expect(mocks.inbox).toHaveBeenCalled();
-    click([...container.querySelectorAll('nav[aria-label="Mục quản trị"] button:not([aria-expanded])')].find((b) => navLabel(b) === 'Tổng quan chỉ số')!);
+    click([...container.querySelectorAll('nav[aria-label="Mục quản trị"] button:not([aria-expanded])')].find((b) => navLabel(b) === 'Báo cáo')!);
     await flush();
-    expect(window.location.search).toBe('?tab=dashboard');
-    // Tổng quan nằm trong khối tải lười group-ops: trên máy CI chậm, một nhịp flush chưa đủ để next/dynamic dựng xong tab.
+    expect(window.location.search).toBe('?tab=reports');
+    // Báo cáo tải lười: trên máy CI chậm, một nhịp flush chưa đủ để next/dynamic dựng xong tab.
     await waitFor(() => container.textContent!.includes('Doanh thu đã thu'));
     expect(container.textContent).toContain('Doanh thu đã thu');
   });
@@ -994,33 +995,13 @@ describe('admin/page — khung, đăng nhập, thanh tab', () => {
   });
 });
 
-describe('admin/page — tab Tổng quan', () => {
+describe('admin/page — Báo cáo nhận các khối của Tổng quan cũ', () => {
   beforeEach(() => {
-    window.history.replaceState(null, '', '/admin?tab=dashboard');
-  });
-  const BADGE: [string, string, string][] = [
-    ['Chờ thanh toán', 'bg-warning-bg', 'text-warning-fg'],
-    ['Đã xác nhận', 'bg-info-bg', 'text-info-fg'],
-    ['Đã đóng gói', 'bg-sage-100', 'text-sage-700'],
-    ['Đang vận chuyển', 'bg-forest-100', 'text-forest-800'],
-    ['Đã giao hàng', 'bg-success-bg', 'text-success-fg'],
-    ['Đã huỷ', 'bg-danger-bg', 'text-danger-fg'],
-    ['Đã trả hàng', 'bg-promo-bg', 'text-promo-fg'],
-  ];
-
-  it('R6-ADMIN-5 — điện thoại: mỗi đơn gần đây là thẻ hai dòng có tổng tiền và trạng thái, bảng chỉ hiện từ 640px', async () => {
-    const { container } = await mount();
-    const cards = container.querySelectorAll('ul[data-recent-orders-cards] > li');
-    expect(cards).toHaveLength(7);
-    expect(cards[0]!.textContent).toContain('TT0');
-    expect(cards[0]!.textContent).toContain('100.000');
-    expect(cards[0]!.textContent).toContain('Chờ thanh toán');
-    expect(cards[6]!.textContent).toContain('Đã trả hàng');
-    expect(container.querySelector('ul[data-recent-orders-cards]')!.className).toContain('sm:hidden');
-    expect(container.querySelector('table')!.closest('[role="region"]')!.className).toContain('hidden sm:block');
+    window.history.replaceState(null, '', '/admin?tab=reports');
   });
 
-  it('thẻ "Giữ chân khách" nằm ở tab Tổng quan, chỉ GET theo kỳ 30 ngày, và nút "Mở Mã giảm giá" mở tab Mã giảm giá', async () => {
+  it('thẻ "Giữ chân khách" nằm ở tab Khách quay lại, chỉ GET theo kỳ 30 ngày, và nút "Mở Mã giảm giá" mở tab Mã giảm giá', async () => {
+    window.history.replaceState(null, '', '/admin?tab=analytics');
     const api = mockFetch({
       '/admin/customer-retention': {
         body: {
@@ -1045,7 +1026,7 @@ describe('admin/page — tab Tổng quan', () => {
     expect(window.location.search).toContain('tab=coupons');
   });
 
-  it('R22 — thẻ "Sẵn sàng mở bán Thực phẩm và Hoa" nằm ở tab Tổng quan, hiện năm đèn, chỉ GET', async () => {
+  it('R22 — bảng mở bán Thực phẩm và Hoa đứng ở tab Doanh thu, hiện năm đèn, chỉ GET', async () => {
     const api = mockFetch({
       '/admin/zones-readiness': {
         body: {
@@ -1067,13 +1048,13 @@ describe('admin/page — tab Tổng quan', () => {
     vi.stubGlobal('fetch', vi.fn(api.fn));
     const { container } = await mount();
     await waitFor(() => (container.textContent ?? '').includes('Danh sách phường loại trừ'));
-    expect(container.textContent).toContain('Sẵn sàng mở bán Thực phẩm và Hoa');
+    expect(container.textContent).toContain('Mở bán Thực phẩm và Hoa');
     expect(container.querySelectorAll('[data-zone-light]')).toHaveLength(5);
     expect(container.textContent).toContain('Còn 1 điều kiện chưa đạt');
     expect(api.calls.filter((c) => c.url.includes('/admin/zones-readiness')).every((c) => (c.init?.method ?? 'GET') === 'GET')).toBe(true);
   });
 
-  it('W89-01 — thẻ "Sẵn sàng chiến dịch và AI" nằm ở tab Tổng quan, chỉ GET, và nút "Mở Combo" mở tab Combo', async () => {
+  it('W89-01 — bảng đợt khuyến mãi và AI đứng ở tab Doanh thu, chỉ GET, và nút "Mở Combo" mở tab Combo', async () => {
     const api = mockFetch({
       '/admin/campaign-readiness': {
         body: {
@@ -1088,7 +1069,7 @@ describe('admin/page — tab Tổng quan', () => {
     vi.stubGlobal('fetch', vi.fn(api.fn));
     const { container } = await mount();
     await waitFor(() => (container.textContent ?? '').includes('TUBU1212'));
-    expect(container.textContent).toContain('Sẵn sàng chiến dịch và AI');
+    expect(container.textContent).toContain('Đợt khuyến mãi và AI');
     expect(container.textContent).toContain('Đang dùng claude · model claude-sonnet-5-5');
     expect(api.calls.filter((c) => c.url.includes('/admin/campaign-readiness')).every((c) => (c.init?.method ?? 'GET') === 'GET')).toBe(true);
     click([...container.querySelectorAll('button')].find((b) => b.textContent === 'Mở Combo')!);
@@ -1096,61 +1077,29 @@ describe('admin/page — tab Tổng quan', () => {
     expect(window.location.search).toBe('?tab=bundles');
   });
 
-  it('bảng đơn gần đây: mã đơn và mốc giờ không bị xuống dòng giữa chừng, bảng cuộn trong khung riêng', async () => {
-    const { container } = await mount();
-    const rows = container.querySelectorAll('table tbody tr');
-    expect(rows.length).toBeGreaterThan(0);
-    rows.forEach((tr) => {
-      expect(tr.querySelector('td:first-child button')!.className).toContain('whitespace-nowrap');
-      expect(tr.querySelector('td:last-child')!.className).toContain('whitespace-nowrap');
-    });
-    expect(container.querySelector('table')!.closest('[role="region"]')).not.toBeNull();
-  });
-
-  it('huy hiệu trạng thái đơn mỗi trạng thái một cặp nền/chữ cùng họ token, nhãn giữ nguyên', async () => {
-    const { container } = await mount();
-    const badges = [...container.querySelectorAll('tbody span.inline-block')];
-    expect(badges).toHaveLength(7);
-    badges.forEach((el, i) => {
-      const [label, bg, fg] = BADGE[i]!;
-      expect(el.textContent).toBe(label);
-      expect(el.className).toContain(bg);
-      expect(el.className).toContain(fg);
-    });
-  });
-
-  it('bảng đơn mới nhất cuộn ngang trong khung riêng; thẻ KPI dùng bo/bóng thẻ DS v2', async () => {
-    const { container } = await mount();
-    const table = container.querySelector('table')!;
-    expect(table.parentElement!.className).toContain('overflow-x-auto');
-    expect(container.querySelector('.rounded-card.shadow-card')).not.toBeNull();
-  });
-
   it('thẻ Sản phẩm nói "góp quỹ trồng cây", không hứa cây thật hay nêu PanNature (C-010, Q-16)', async () => {
     const { container } = await mount();
+    await waitFor(() => container.querySelector('[data-stat="Sản phẩm"]') !== null);
     const text = container.textContent ?? '';
-    expect(text).toContain('Sản phẩm & Quỹ trồng cây');
-    expect(text).toContain('3 cây góp quỹ trồng cây');
+    expect(container.querySelector('[data-stat="Sản phẩm"]')!.textContent).toContain('3 cây góp quỹ trồng cây');
     expect(text).not.toMatch(/cây thật|PanNature|Rừng Xanh/);
   });
 
-  it('biểu ngữ cần xử lý dùng biểu tượng lucide thay emoji, giữ số đếm và nhãn bấm', async () => {
+  it('Báo cáo không lặp dải cảnh báo đã có ở "Việc đang chờ"', async () => {
     mocks.recycling = 2;
     mocks.claims = 3;
     mocks.payouts = 4;
+    mocks.pancake = 3;
     const { container } = await mount();
-    const banners = [...container.querySelectorAll('button')].filter((b) => /Xử lý ngay|Xem →/.test(b.textContent ?? ''));
-    expect(banners).toHaveLength(3);
-    for (const b of banners) expect(b.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
-    expect(banners[0]!.textContent).toContain('2 đơn thu kèm Gomdon cần xử lý');
-    expect(banners[1]!.textContent).toContain('3 yêu cầu nhận thưởng đại lý đang chờ duyệt');
-    expect(banners[2]!.textContent).toContain('4 lệnh rút ngân hàng cũ');
+    await waitFor(() => (container.textContent ?? '').includes('Doanh thu đã thu'));
+    expect([...container.querySelectorAll('button')].filter((b) => /Xử lý ngay|Xem →/.test(b.textContent ?? ''))).toEqual([]);
   });
 
-  it('biểu ngữ lệnh rút cũ mở tab Thuế với khối lệnh rút đứng trên bảng thuế, không phải cuộn tìm', async () => {
+  it('thẻ lệnh rút cũ ở "Việc đang chờ" mở tab Thuế với khối lệnh rút đứng trên bảng thuế, không phải cuộn tìm', async () => {
     mocks.payouts = 4;
+    window.history.replaceState(null, '', '/admin');
     const { container } = await mount();
-    act(() => [...container.querySelectorAll('button')].find((b) => b.textContent?.includes('4 lệnh rút ngân hàng cũ'))!.click());
+    act(() => container.querySelector<HTMLButtonElement>('[data-inbox="payouts"]')!.click());
     await flush();
     expect(window.location.search).toBe('?tab=payouts');
     const legacy = [...container.querySelectorAll('h3')].find((h) => h.textContent === 'Lệnh rút ngân hàng cũ')!;
@@ -1531,14 +1480,10 @@ describe('admin/page — hàng đợi "Cần xử lý Pancake"', () => {
     pancakeAttentionAt: '2026-10-03T03:00:00.000Z',
   };
 
-  it('biểu ngữ tổng quan đếm đơn cần xử lý, bấm vào mở tab Đơn hàng đã lọc pancake=attention', async () => {
+  it('thẻ "Cần xử lý Pancake" ở "Việc đang chờ" mở tab Đơn hàng đã lọc pancake=attention', async () => {
     mocks.pancake = 3;
-    window.history.replaceState(null, '', '/admin?tab=dashboard');
     const { container } = await mount();
-    const banner = [...container.querySelectorAll('button')].find((b) => b.textContent?.includes('báo cáo Pancake'))!;
-    expect(banner.textContent).toContain('3 đơn cần xử lý theo báo cáo Pancake');
-    expect(banner.className).toContain('bg-danger-bg');
-    act(() => banner.click());
+    act(() => container.querySelector<HTMLButtonElement>('[data-inbox="pancakeAttention"]')!.click());
     await flush();
     expect(window.location.search).toBe('?tab=orders&pancake=attention');
     expect(mocks.listOrders).toHaveBeenLastCalledWith(1, undefined, undefined, undefined, 20, undefined, 'attention', undefined, undefined, {});
@@ -3753,14 +3698,7 @@ describe('admin/page — vùng chạm tối thiểu 24px ở màn máy tính (ax
 // PF-4 (axe scrollable-region-focusable): khung cuộn ngang bọc bảng không có phần tử focus được bên trong thì bàn phím
 // không cuộn tới phần bị che; khung phải tự nhận tab.
 describe('admin/page — khung cuộn bảng focus được bằng bàn phím', () => {
-  it('tab Tổng quan (đơn gần đây) và tab Người dùng: khung bọc bảng có tabindex=0, role=region, aria-label', async () => {
-    window.history.replaceState(null, '', '/admin?tab=dashboard');
-    const dash = await mount();
-    expect(dash.container.querySelector('table')).not.toBeNull();
-    expect(scrollRegionProblems(dash.container)).toEqual([]);
-    dash.unmount();
-    mounted = mounted.filter((m) => m !== dash);
-
+  it('tab Người dùng: khung bọc bảng có tabindex=0, role=region, aria-label', async () => {
     window.history.replaceState(null, '', '/admin?tab=users');
     const users = await mount();
     expect(users.container.querySelector('table')).not.toBeNull();
@@ -3795,13 +3733,13 @@ describe('admin/page — KPI doanh thu (ADMINOPS-14)', () => {
   it('thẻ doanh thu là tiền đã thu, tách giá trị đơn còn hiệu lực và COD chưa thu; thẻ đơn hiện đơn trả + tiền đã hoàn', async () => {
     window.history.replaceState(null, '', '/admin?tab=dashboard');
     const { container } = await mount();
+    await waitFor(() => (container.textContent ?? '').includes('Doanh thu đã thu'));
     const text = container.textContent ?? '';
-    expect(text).toContain('Doanh thu đã thu');
     expect(text).toContain('Đã thanh toán hoặc COD Tubu đã thu; trừ đơn huỷ/trả, tiền hoàn, đơn ghi công nợ và COD gian hàng tự giao');
     const dl = container.querySelector('[data-kpi-revenue-breakdown]')!;
-    expect(dl.textContent).toContain('Giá trị đơn đã xác nhận, đang giao và đã giao1.500.000');
-    expect(dl.textContent).toContain('COD chưa thu400.000');
-    expect(dl.textContent).toContain('Công nợ đại lý chưa thu2.500.000');
+    expect(dl.textContent).toContain('Giá trị đơn đã xác nhận, đang giao và đã giao 1.500.000');
+    expect(dl.textContent).toContain('COD chưa thu 400.000');
+    expect(dl.textContent).toContain('Công nợ đại lý chưa thu 2.500.000');
     expect(text).toContain('2 đã trả hàng');
     const refunds = [...container.querySelectorAll('button')].find((b) => b.textContent?.startsWith('Đã hoàn khi trả hàng'))!;
     expect(refunds.textContent).toContain('120.000');
@@ -4141,6 +4079,20 @@ describe('admin/page — nhóm việc MARKETING và KE_TOAN (D1-05)', () => {
       'Đối tác',
     ]);
     expect(mocks.refundsCalls).toBeGreaterThan(0);
+  });
+
+  it.each([
+    [['MARKETING'], 'reports', 'reportFunnel', ['Phễu mua', 'Nguồn khách']],
+    [['MARKETING'], 'dashboard', 'reportFunnel', ['Phễu mua', 'Nguồn khách']],
+    [['KE_TOAN'], 'analytics', 'reports', []],
+  ])('Báo cáo, nhóm %j mở link ?tab=%s: vào %s, URL sửa theo, hàng tab đúng quyền', async (perms, from, to, tabNames) => {
+    window.history.replaceState(null, '', `/admin?tab=${from}`);
+    asStaff(perms);
+    const { container } = await mount();
+    await waitFor(() => window.location.search === `?tab=${to}`);
+    expect(window.location.search).toBe(`?tab=${to}`);
+    expect([...container.querySelectorAll('[role="tablist"][aria-label="Mục Báo cáo"] [role="tab"]')].map((t) => t.textContent)).toEqual(tabNames);
+    expect(navLabel(container.querySelector('nav[aria-label="Mục quản trị"] button[aria-current="page"]')!)).toBe('Báo cáo');
   });
 
   it('KE_TOAN: mục Đại lý mở Công nợ, có tab Thưởng; link Hồ sơ và Lịch sử giá sang Công nợ, URL sửa theo, không gọi API chỉ dành cho ADMIN', async () => {
@@ -5425,7 +5377,7 @@ describe('admin/page — UAT ui-admin-2', () => {
       expect(unnamedControls(await openSaleDrawer(sale.container)).filter((d) => /^<(input|select|textarea)/.test(d))).toEqual([]);
     });
 
-    const FIELD_TABS = ['dealers', 'orders', 'returns', 'dashboard', 'users', 'coupons', 'brands', 'flashSales', 'faqs', 'quickReplies', 'contentKit', 'academy', 'config'];
+    const FIELD_TABS = ['dealers', 'orders', 'returns', 'reports', 'users', 'coupons', 'brands', 'flashSales', 'faqs', 'quickReplies', 'contentKit', 'academy', 'config'];
     it.each(FIELD_TABS)('tab %s: mọi ô nhập/chọn có tên truy cập thật (placeholder không tính)', async (tab) => {
       mocks.brands = [{
         id: 'b1', slug: 'dua', name: 'Dừa', tagline: null, logoUrl: null, coverUrl: null, story: null, origin: null,
@@ -5600,9 +5552,9 @@ describe('admin/page: Hôm nay, đơn chuyển khoản, người dùng thật (R
     const nav = (label: string) => click([...container.querySelectorAll('nav[aria-label="Mục quản trị"] button')].find((b) => navLabel(b) === label)!);
     click(container.querySelector<HTMLButtonElement>('[role="group"][aria-label="Đơn hôm nay"] button')!);
     await flush();
-    nav('Tổng quan chỉ số');
+    nav('Hôm nay');
     await flush();
-    click([...container.querySelectorAll('button')].find((b) => b.textContent?.includes('báo cáo Pancake'))!);
+    click(container.querySelector('[data-inbox="pancakeAttention"]')!);
     await flush();
     expect(mocks.listOrders).toHaveBeenLastCalledWith(1, undefined, undefined, undefined, 20, undefined, 'attention', undefined, undefined, {});
     expect(window.location.search).toBe('?tab=orders&pancake=attention');
@@ -5618,21 +5570,19 @@ describe('admin/page: Hôm nay, đơn chuyển khoản, người dùng thật (R
     click(container.querySelector<HTMLButtonElement>('[role="group"][aria-label="Đã thu từ đơn hôm nay"] button')!);
     await flush();
     expect(window.location.search).toBe('?tab=reports');
-    expect([...container.querySelectorAll('button[aria-pressed="true"]')].map((b) => b.textContent)).toContain('Hôm nay');
+    await waitFor(() => container.querySelector('select[aria-label="Kỳ xem"]') !== null);
+    expect(container.querySelector<HTMLSelectElement>('select[aria-label="Kỳ xem"]')!.value).toBe('today');
     expect(api.calls.some((c) => c.url.includes('/admin/reports/revenue') && c.url.includes(`from=${today}`) && c.url.includes(`to=${today}`))).toBe(true);
   });
 
-  it('mục "Kiểm tra sản phẩm" nằm trong thanh điều hướng của quản trị viên và mở khối kiểm tra kèm thẻ AI tư vấn khách, chưa gọi lần kiểm cho tới khi bấm kiểm tra', async () => {
+  it('mục "Kiểm tra sản phẩm" nằm trong thanh điều hướng của quản trị viên và mở khối kiểm tra, chưa gọi lần kiểm cho tới khi bấm kiểm tra', async () => {
     window.history.replaceState(null, '', '/admin?tab=catalogQuality');
-    const api = mockFetch({
-      '/admin/ai-advisor/stats': { body: { since: '2026-11-12T01:04:00.000Z', total: 0, ok: 0, fallback: 0, latencyP95Ms: null, latencySamples: 0, topSkus: [] } },
-    });
+    const api = mockFetch({});
     vi.stubGlobal('fetch', vi.fn(api.fn));
     const { container } = await mount();
     await waitFor(() => (container.textContent ?? '').includes('Kiểm tra giá, tồn kho và nội dung'));
     expect([...container.querySelectorAll('nav[aria-label="Mục quản trị"] button')].some((b) => navLabel(b) === 'Kiểm tra sản phẩm')).toBe(true);
     expect(container.textContent).toContain('Kiểm tra ngay');
-    await waitFor(() => (container.textContent ?? '').includes('AI tư vấn khách'));
     expect(api.calls.some((c) => c.url.includes('/admin/catalog-quality/audit') || c.url.includes('/products'))).toBe(false);
   });
 
@@ -5918,15 +5868,14 @@ describe('admin/page: Hôm nay, đơn chuyển khoản, người dùng thật (R
     expect(pages.filter((p) => !links.has(p))).toEqual([]);
   });
 
-  it('mã đơn ở "Đơn hàng mới nhất" của Tổng quan bấm được, mở tab Đơn hàng tìm đúng mã (E-56)', async () => {
-    window.history.replaceState(null, '', '/admin?tab=dashboard');
+  it('Báo cáo thay bảng đơn mới nhất bằng một lối sang tab Đơn hàng', async () => {
+    window.history.replaceState(null, '', '/admin?tab=reports');
     const { container } = await mount();
-    const link = container.querySelector<HTMLButtonElement>('ul[data-recent-orders-cards] button')!;
-    expect(link.textContent).toBe('TT0');
-    click(link);
+    const find = () => [...container.querySelectorAll('button')].find((b) => b.textContent?.startsWith('Đơn hàng mới nhất'));
+    await waitFor(() => !!find());
+    click(find()!);
     await flush();
     expect(window.location.search).toBe('?tab=orders');
-    expect(mocks.listOrders.mock.lastCall![2]).toBe('TT0');
   });
 
   it('thẻ Tích điểm đơn sàn mở tab và bật chip của phần có việc đầu tiên (hoàn một phần), không mặc định "Chờ duyệt" rỗng', async () => {
@@ -6022,16 +5971,17 @@ describe('admin/page: Hôm nay, đơn chuyển khoản, người dùng thật (R
     });
     vi.stubGlobal('fetch', vi.fn(api.fn));
     const { container } = await mount();
-    const pressed = () => [...container.querySelectorAll('[aria-label="Chọn nhanh khoảng ngày"] button[aria-pressed="true"]')].map((b) => b.textContent);
+    const period = () => container.querySelector<HTMLSelectElement>('select[aria-label="Kỳ xem"]')?.value;
     click(container.querySelector<HTMLButtonElement>('[role="group"][aria-label="Đã thu từ đơn hôm nay"] button')!);
-    await flush();
-    expect(pressed()).toEqual(['Hôm nay']);
+    await waitFor(() => period() !== undefined);
+    expect(period()).toBe('today');
 
     click([...container.querySelectorAll('nav[aria-label="Mục quản trị"] button')].find((b) => navLabel(b) === 'Hôm nay')!);
     await flush();
     click([...container.querySelectorAll('nav[aria-label="Mục quản trị"] button')].find((b) => navLabel(b) === 'Báo cáo')!);
     await flush();
-    expect(pressed()).toEqual(['30 ngày']);
+    await waitFor(() => period() !== undefined);
+    expect(period()).toBe('30');
   });
 
   it('thẻ ca nhân viên chờ duyệt mở tab Duyệt ca', async () => {
@@ -6128,7 +6078,8 @@ describe('admin/page: Hôm nay, đơn chuyển khoản, người dùng thật (R
   it('Tổng quan: số người dùng ghi chú khách vãng lai không tính vào', async () => {
     window.history.replaceState(null, '', '/admin?tab=dashboard');
     const { container } = await mount();
-    expect(container.textContent).toContain('người dùng');
+    await waitFor(() => container.querySelector('[data-stat="Người dùng"]') !== null);
+    expect(container.querySelector('[data-stat="Người dùng"]')!.textContent).toContain('cộng tác viên (CTV)');
   });
 
   it('390px: trước danh sách đơn chỉ có ô tìm, trạng thái, kỳ và nút "Lọc thêm (n)"; bộ lọc còn lại nằm trong ngăn kéo', async () => {

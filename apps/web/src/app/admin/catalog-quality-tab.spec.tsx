@@ -391,20 +391,18 @@ describe('CatalogQualityTab', () => {
     await flush(10);
     expect(window.location.hash).toBe('#gia');
     for (const h of ['SKU Pancake báo giá 0đ hoặc quá thấp', 'Xem trước giá theo trạng thái khách', 'So bảng giá của chủ']) expect(shown(h), h).toBe(true);
-    expect(shown('AI tư vấn khách')).toBe(false);
     click(tab('Danh mục'));
     await flush(10);
     expect(shown('Gán danh mục hàng loạt')).toBe(true);
     click(tab('Lỗi dữ liệu'));
     await flush(10);
     expect(window.location.hash).toBe('');
-    expect(shown('AI tư vấn khách')).toBe(true);
     expect(auditCalls(m)).toHaveLength(1);
     expect(box(r, 'Sản phẩm trống mô tả').checked).toBe(true);
   });
 
-  it('tab Lỗi dữ liệu: kết quả quét đứng đầu, thẻ AI tư vấn khách cuối cùng, tự tải khi mở tab', async () => {
-    const m = mockFetch(routes({ '/admin/ai-advisor/stats': { body: { ...STATS, total: 5, ok: 4, fallback: 1, latencyP95Ms: 3200, latencySamples: 5, topSkus: [{ slug: 'a', name: 'Sản phẩm A', count: 3 }] } } }));
+  it('tab Lỗi dữ liệu: kết quả quét đứng đầu, tự tải khi mở tab; thẻ AI tư vấn khách đã sang Báo cáo', async () => {
+    const m = mockFetch(routes());
     vi.stubGlobal('fetch', m.fn);
     const r = mount(<CatalogQualityTab />);
     await flush(10);
@@ -412,11 +410,9 @@ describe('CatalogQualityTab', () => {
     expect(sections.map((s) => s.querySelector('h2')?.textContent)).toEqual([
       'Quét dữ liệu toàn bộ sản phẩm',
       'Kiểm tra giá, tồn kho và nội dungThu gọn',
-      'AI tư vấn khách',
     ]);
-    expect(sections[2]!.textContent).toContain('Sản phẩm A');
     expect(m.calls.filter((c) => c.url.includes('/admin/catalog-quality/hygiene'))).toHaveLength(1);
-    expect(m.calls.filter((c) => c.url.includes('/admin/ai-advisor/stats'))).toHaveLength(1);
+    expect(m.calls.filter((c) => c.url.includes('/admin/ai-advisor/stats'))).toHaveLength(0);
   });
 });
 

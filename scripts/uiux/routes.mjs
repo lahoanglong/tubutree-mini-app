@@ -3,7 +3,7 @@
 const ALL = ['normal', 'empty', 'loading', 'error', 'long'];
 
 export const ADMIN_TABS = [
-  'dashboard', 'dealers', 'dealerClaims', 'payouts', 'orders', 'returns', 'cashback', 'posCredits', 'users',
+  'reports', 'reportFunnel', 'reportSources', 'dealers', 'dealerClaims', 'payouts', 'orders', 'returns', 'cashback', 'posCredits', 'users',
   'config', 'coupons', 'brands', 'merchantProducts', 'flashSales', 'faqs', 'contentKit', 'academy', 'quickReplies', 'analytics',
 ];
 export const MERCHANT_TABS = ['Gian hàng & Subdomain', 'Tài khoản VietQR', 'Kho Hàng & Giao Nhận', 'Quản Lý Sản Phẩm', 'Đơn Hàng Thuộc Kho'];

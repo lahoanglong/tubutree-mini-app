@@ -53,6 +53,15 @@ export function readUrlState(userId?: string): { tab: Tab | null; recycling: Rec
   };
 }
 
+/** "Tổng quan chỉ số" (`?tab=dashboard`) đã gộp vào Báo cáo: link cũ đổi sang `reports` trước khi đọc URL. */
+export function redirectLegacyReportLink() {
+  if (typeof window === 'undefined') return;
+  const sp = new URLSearchParams(window.location.search);
+  if (sp.get('tab') !== 'dashboard') return;
+  sp.set('tab', 'reports');
+  window.history.replaceState(null, '', `${window.location.pathname}?${sp.toString()}`);
+}
+
 export function writeUrlState(tab: Tab, recycling: RecyclingFilter | '', pancake: PancakeFilter | '' = '', orders: OrdersUrlExtras = NO_ORDERS_URL_EXTRAS) {
   if (typeof window === 'undefined') return;
   const sp = new URLSearchParams();
