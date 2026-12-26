@@ -107,8 +107,11 @@ export function searchTarget(tab: Tab, query: string, allowed: ReadonlySet<Tab> 
   return hit?.[0] ?? { tab: tabForQuery(tab, query, allowed), section: null };
 }
 
-/** `under`: tab nằm chung mục menu với tab kia (hàng tab ở đầu màn). Người xem không có quyền tab kia thì mục menu dẫn vào tab đầu tiên họ mở được. */
-type TabItem = NavItem<Tab> & { under?: Tab };
+/**
+ * `under`: tab nằm chung mục menu với tab kia (hàng tab ở đầu màn). Người xem không có quyền tab kia thì mục menu dẫn vào tab đầu tiên họ mở được.
+ * `menu`: tên mục chung trên menu, khi khác tên màn của tab gốc.
+ */
+type TabItem = NavItem<Tab> & { under?: Tab; menu?: string };
 
 /**
  * Mục quản trị theo nhóm việc (ADMINOPS-13): trước đây là một dải 24 tab cuộn ngang. Khoá `k` giữ nguyên để link cũ
@@ -187,10 +190,10 @@ const NAV_GROUPS: { label: string; items: TabItem[] }[] = [
       { k: 'b2bInquiries', label: 'Quà doanh nghiệp', keywords: 'báo giá quà tặng doanh nghiệp b2b công ty hộp quà tết hoa sự kiện' },
       { k: 'commissionRates', label: 'Hoa hồng', keywords: 'mức hoa hồng & giá sỉ đại lý phần trăm cộng tác viên ctv nhập excel csv' },
       { k: 'payouts', label: 'Thuế hoa hồng', under: 'commissionRates', keywords: 'thuế hoa hồng thuế tncn hoa hồng thuế thu nhập cá nhân khấu trừ mã số thuế mst cccd lệnh rút ngân hàng cũ lịch sử chi hoa hồng' },
-      { k: 'merchantProducts', label: 'Duyệt SP đối tác' },
-      { k: 'merchantFulfilment', label: 'Đơn đối tác & đối soát' },
-      { k: 'storefronts', label: 'Gian hàng' },
-      { k: 'brands', label: 'Nhãn hàng' },
+      { k: 'merchantProducts', label: 'Đối tác: Chờ duyệt', menu: 'Đối tác', keywords: 'duyệt sp đối tác, chờ duyệt, sản phẩm đối tác, ký gửi, liên kết mã pancake' },
+      { k: 'storefronts', label: 'Đối tác: Gian hàng', under: 'merchantProducts', keywords: 'gian hàng đối tác, gian hàng ctv, giao gian hàng, gỡ đăng' },
+      { k: 'merchantFulfilment', label: 'Đối tác: Đơn và đối soát', under: 'merchantProducts', keywords: 'đơn đối tác & đối soát, đơn đối tác và đối soát, phiếu đối soát, phí sàn' },
+      { k: 'brands', label: 'Đối tác: Nhãn hàng', under: 'merchantProducts', keywords: 'nhãn hàng, thêm nhãn, chủ nhãn, chính hãng' },
     ],
   },
   {
@@ -229,6 +232,14 @@ export function tabsOf(k: string, allowed: ReadonlySet<Tab>): Tab[] {
   const root = tabItem(k)?.under ?? k;
   return TABS.filter((t) => (t.k === root || t.under === root) && allowed.has(t.k)).map((t) => t.k);
 }
+
+export interface PartnerTab {
+  k: Tab;
+  label: string;
+}
+/** Hàng tab của mục "Đối tác" theo quyền; tên tab là tên màn bỏ phần "Đối tác: ". */
+export const partnerTabsFor = (allowed: ReadonlySet<Tab>): PartnerTab[] =>
+  tabsOf('merchantProducts', allowed).map((k) => ({ k, label: tabItem(k)?.label.replace(/^Đối tác: /, '') ?? '' }));
 
 /** Tab cần mở khi chọn mục `k` từ ô "Tìm mục": chữ gõ chỉ có trong từ khoá của một tab gộp thì vào thẳng tab đó. Dưới 4 ký tự khớp bỏ dấu quá rộng nên chỉ nhận nguyên từ có dấu ("nợ"). */
 function tabForQuery(k: Tab, query: string, allowed: ReadonlySet<Tab>): Tab {
@@ -368,11 +379,11 @@ export function adminNavGroups(allowed: ReadonlySet<Tab>, isAdmin: boolean, perm
   const pageLinks = (k: Tab): NavItem<NavKey>[] =>
     (ADMIN_PAGE_LINKS[k] ?? []).filter((l) => isAdmin || (l.staff !== undefined && perms.includes(l.staff)));
   // Mục chung mang tên của tab gốc và từ khoá của mọi tab người xem mở được, để ô "Tìm mục" vẫn ra khi gõ tên cũ.
-  const menuItem = ({ under, ...i }: TabItem): NavItem<Tab> => ({
-    ...i,
-    label: tabItem(under ?? i.k)?.label ?? i.label,
-    keywords: tabsOf(i.k, allowed).map((k) => tabItem(k)?.keywords).filter(Boolean).join(' ') || undefined,
-  });
+  const menuItem = ({ k, label, total, under }: TabItem): NavItem<Tab> => {
+    const root = tabItem(under ?? k);
+    const keywords = tabsOf(k, allowed).map((t) => tabItem(t)?.keywords).filter(Boolean).join(' ') || undefined;
+    return { k, label: root?.menu ?? root?.label ?? label, total, keywords };
+  };
   return NAV_GROUPS.map((g) => ({
     ...g,
     items: g.items.filter((i) => allowed.has(i.k) && navItemOf(i.k, allowed) === i.k).flatMap((i): NavItem<NavKey>[] => [menuItem(i), ...pageLinks(i.k)]),

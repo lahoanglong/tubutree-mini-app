@@ -21,6 +21,7 @@ import { OrdersMssBanner } from './orders-mss-banner';
 import { usePublicConfig } from '@/lib/use-public-config';
 import type { ConfigSectionId } from '@/components/admin/config-section-tabs';
 import { CommissionTabs } from './_tabs/commission-tabs';
+import { PartnerTabs } from '@/components/admin/partner-tabs';
 import { TabErrorBoundary } from '@/components/admin/tab-error-boundary';
 import { CustomerRefundsPendingBadge } from '@/components/admin/customer-refunds-badge';
 import { AccountDeletionPanel } from '@/components/admin/account-deletion-panel';
@@ -40,20 +41,8 @@ import { announceHash, writeSection } from '@/components/admin/section-hash';
 import { StaffSectionTabs } from '@/components/admin/staff-section-tabs';
 import { lazyTab, Center } from './_tabs/shared';
 import { DealerTabs } from './_tabs/dealer-tabs';
-import {
-  DEFAULT_TAB,
-  noelTabState,
-  adminTabs,
-  staffTabs,
-  fallbackTab, navItemOf, searchTarget,
-  isWasteInboxKey,
-  WASTE_INBOX_SEEDS,
-  adminNavGroups,
-  isTabKey,
-  tabsOf, TABS,
-  type Tab,
-  type WasteInboxKey,
-} from './admin-tabs';
+import { DEFAULT_TAB, TABS, WASTE_INBOX_SEEDS, adminNavGroups, adminTabs, fallbackTab, isTabKey, isWasteInboxKey, navItemOf } from './admin-tabs';
+import { noelTabState, partnerTabsFor, searchTarget, staffTabs, tabsOf, type Tab, type WasteInboxKey } from './admin-tabs';
 import type { ReturnsFilter } from './_tabs/returns-tab';
 import { readUrlState, queueSort, queueStatus, writeUrlState, INBOX_ORDER_QUEUE, NO_ORDERS_URL_EXTRAS } from './admin-url-state';
 
@@ -188,6 +177,7 @@ export default function AdminPage() {
   const [wasteSeed, setWasteSeed] = useState<WasteSeed | null>(null);
   const [returnsSeed, setReturnsSeed] = useState<{ filter: ReturnsFilter; n: number } | null>(null);
   const [consignmentSeed, setConsignmentSeed] = useState(0);
+  const [partnerRefreshes, setPartnerRefreshes] = useState(0);
   const role = user?.role;
   // Nhân viên: nhóm việc đọc lại từ API (JwtStrategy đọc DB) — gán/gỡ nhóm có hiệu lực mà không cần đăng nhập lại.
   // Cờ tích điểm tại quầy đang tắt thì không mời vào màn thu ngân; chưa biết (đang tải hoặc lỗi) thì vẫn hiện để nhân viên quầy không mất lối vào.
@@ -461,6 +451,8 @@ export default function AdminPage() {
   const allowed: ReadonlySet<Tab> = isAdmin ? adminTabs(noel) : staffTabs(accessQ.data?.staffPermissions ?? []);
   const groups = adminNavGroups(isAdmin ? adminTabs(noel, true) : allowed, isAdmin, accessQ.data?.staffPermissions ?? []);
   const active: Tab = allowed.has(tab) ? tab : fallbackTab(tab, allowed);
+  const navItem = navItemOf(active, allowed);
+  const partnerTabs = partnerTabsFor(allowed);
   const canReviewReturns = isAdmin || (accessQ.data?.staffPermissions ?? []).includes('CSKH');
   const canReceiveReturns = isAdmin || (accessQ.data?.staffPermissions ?? []).includes('KHO');
   const returnsDefault: ReturnsFilter = canReceiveReturns && !canReviewReturns ? 'TO_RECEIVE' : 'REQUESTED';
@@ -482,7 +474,7 @@ export default function AdminPage() {
       <div className="lg:flex lg:items-start lg:gap-6">
         <AdminNav
           groups={groups}
-          active={navItemOf(active, allowed)}
+          active={navItem}
           onSelect={(k) => { if (isTabKey(k)) setTab(k); }}
           onSearchSelect={(k, query) => {
             if (!isTabKey(k)) return;
@@ -494,9 +486,11 @@ export default function AdminPage() {
           badge={(k) => (!isTabKey(k) && k !== 'guide' ? null : k === 'customerRefunds' ? <CustomerRefundsPendingBadge /> : <InboxBadge tab={k} tabs={isTabKey(k) ? tabsOf(k, allowed) : undefined} enabled={allowed.has('inbox')} />)}
         />
         <div className="mt-4 min-w-0 flex-1 lg:mt-0">
-          {navItemOf(active, allowed) === 'productCategories' && <ProductSectionTabs tab={active} onOpen={openSection} />}
+          {/* Các hàng tab đứng ngoài TabErrorBoundary: một tab hỏng hay đang tải mã thì vẫn sang được tab khác. */}
+          {navItem === 'productCategories' && <ProductSectionTabs tab={active} onOpen={openSection} />}
           <CommissionTabs active={active} allowed={allowed} onSelect={setTab} />
-          {navItemOf(active, allowed) === 'staffRoster' && <StaffSectionTabs tab={active} onOpen={setTab} />}
+          {navItem === 'staffRoster' && <StaffSectionTabs tab={active} onOpen={setTab} />}
+          {partnerTabs.some((t) => t.k === active) && <PartnerTabs tabs={partnerTabs} active={active} onSelect={setTab} onRefresh={() => setPartnerRefreshes((n) => n + 1)} inboxEnabled={allowed.has('inbox')} />}
           <DealerTabs active={active} allowed={allowed} onSelect={setTab} inboxEnabled={allowed.has('inbox')} />
           <TabErrorBoundary key={active} tabLabel={TABS.find((t) => t.k === active)?.label ?? ''} onGoHome={!allowed.has('inbox') || active === 'inbox' ? undefined : () => setTab('inbox')}>
           {active === 'inbox' && <OpsInboxTab onOpen={openInbox} onOpenStat={openStat} onOpenHealth={() => setTab('opsHealth')} isAdmin={isAdmin} callsWaitingGuests={!isAdmin && canReviewReturns}/>}
@@ -571,7 +565,7 @@ export default function AdminPage() {
           {active === 'brands' && <BrandsTab />}
           {active === 'storefronts' && <StorefrontsTab key={storefrontSeed} initialStatus={storefrontSeed > 0 ? 'PENDING_APPROVAL' : ''} />}
           {active === 'merchantProducts' && <MerchantProductsTab key={consignmentSeed} focusConsignment={consignmentSeed > 0} />}
-          {active === 'merchantFulfilment' && <MerchantFulfilmentTab onOpenConsignmentConfirm={openConsignmentConfirm} isAdmin={isAdmin} />}
+          {active === 'merchantFulfilment' && <MerchantFulfilmentTab refreshes={partnerRefreshes} onOpenConsignmentConfirm={openConsignmentConfirm} isAdmin={isAdmin} />}
           {active === 'flashSales' && <FlashSalesTab />}
           {active === 'campaigns' && <CampaignsTab />}
           {active === 'bundles' && <BundlesTab isAdmin={isAdmin} />}

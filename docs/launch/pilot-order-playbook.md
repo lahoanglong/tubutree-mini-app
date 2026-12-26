@@ -32,7 +32,7 @@ Mọi thao tác "Quản trị" trên Quản trị cần tài khoản có quyền
 
 ### A.3 Cách xem bằng chứng
 
-1. **Màn Quản trị** (đủ cho 90% việc). Các mục dùng trong tài liệu này, theo đúng tên trên menu: Việc cần xử lý, Đơn hàng, Đơn đối tác & đối soát, Đổi / Trả, Hoàn tiền khách, Duyệt SP đối tác, Đánh giá, Đổi rác, Mẫu thông báo, Cấu hình, Sức khoẻ hệ thống. Mở một đơn trong tab Đơn hàng để thấy khối "Kho Pancake", "Thu kèm rác (Gomdon)" và lịch sử trạng thái.
+1. **Màn Quản trị** (đủ cho 90% việc). Các mục dùng trong tài liệu này, theo đúng tên trên menu: Việc cần xử lý, Đơn hàng, Đối tác (tab Chờ duyệt, Gian hàng, Đơn và đối soát, Nhãn hàng), Đổi / Trả, Hoàn tiền khách, Đánh giá, Đổi rác, Mẫu thông báo, Cấu hình, Sức khoẻ hệ thống. Mở một đơn trong tab Đơn hàng để thấy khối "Kho Pancake", "Thu kèm rác (Gomdon)" và lịch sử trạng thái.
 2. **Câu SQL chỉ-đọc** (Phụ lục P). Chỉ làm khi có người quen dòng lệnh. Mỗi câu chỉ `SELECT`. Cần `psqlq` đã định nghĩa ở mục 0.4 của [deploy-rollback-runbook.md](deploy-rollback-runbook.md).
 3. **Pancake POS**: màn đơn hàng của Pancake. Đơn do Tubu đẩy sang có `custom_id` bằng mã đơn Tubu, ghi chú bắt đầu bằng `Order code: <mã đơn>`, kèm tag nền tảng (`MINIAPP` hoặc `WEB`), `RETAIL`, và một tag tiền: `COD`, `DA_THANH_TOAN` (đã trả trước, KHÔNG thu COD), `CHO_CHUYEN_KHOAN` hoặc `CONG_NO`. Đơn thu gom tái chế có thêm tag `RECYCLING`, và `GOMDON` khi đã có vận đơn.
 
@@ -355,12 +355,12 @@ Nguồn: [GO-LIVE-KEYS.md](../GO-LIVE-KEYS.md) mục 6. Webhook vào Tubu: `http
 - **Ai**: Đối tác thử (Cổng người bán), rồi Quản trị.
 - **Làm**:
   1. Đối tác thử: Cổng người bán, tab "Sản phẩm", thêm sản phẩm, điền "Mã Pancake" bằng mã biến thể SP-THỬ (có nút kiểm tra mã trong form), gửi duyệt.
-  2. Quản trị: tab "Duyệt SP đối tác". Dòng sản phẩm hiện "Chờ duyệt", ghi "Tubu giao hộ · mã Pancake <mã>". Khung Pancake hiện thông báo vàng "Duyệt sẽ chuyển biến thể đang bán của <SP-THỬ>… sang gian hàng…" (trạng thái TAKEOVER: vì SP-THỬ đang bán).
+  2. Quản trị: mục Đối tác, tab "Chờ duyệt". Dòng sản phẩm hiện "Mới", ghi "Tubu giao hộ · mã Pancake <mã>". Khung Pancake hiện thông báo vàng "Duyệt sẽ chuyển hàng đang bán của <SP-THỬ>… sang…" (trạng thái TAKEOVER: vì SP-THỬ đang bán).
   3. Chọn ô "Tôi đã xem sản phẩm đang bán ở dưới và đồng ý chuyển nó sang gian hàng này", rồi bấm "Duyệt xuất bản".
   4. Vẫn ở tab này, cuộn tới "Liên kết chờ xác nhận hàng ký gửi" / "Đang liên kết mã Pancake": dòng mới ghi "Nhận lại mã của sản phẩm Tubu đang bán". Bấm "Xác nhận hàng ký gửi", rồi "Xác nhận ký gửi" (KHÔNG hoàn tác được: từ lúc này đơn đặt sau đó vào đối soát của đối tác).
 - **Đúng là**: bước 3: sản phẩm của đối tác lên bán; SP-THỬ gốc bị tắt bán (vì không còn biến thể nào); tồn khớp. Bước 4: dòng ghi "Đã xác nhận hàng ký gửi <ngày> — đơn đặt từ mốc này vào đối soát của <gian hàng>".
 - **Bằng chứng**: Mini App thấy sản phẩm của đối tác, không còn SP-THỬ gốc; Phụ lục P3b (`storefrontId` của sản phẩm).
-- **Hoàn tác**: "Gỡ liên kết" (nút ở dòng "Đang liên kết mã Pancake"): trả biến thể về sản phẩm gốc và tắt bán sản phẩm đối tác. Riêng "Xác nhận ký gửi" không hoàn tác được; vì vậy chỉ làm với SP-THỬ, không làm với hàng thật.
+- **Hoàn tác**: "Gỡ liên kết" (trong nút "⋯" ở dòng "Đang liên kết mã Pancake"): trả biến thể về sản phẩm gốc và tắt bán sản phẩm đối tác. Riêng "Xác nhận ký gửi" không hoàn tác được; vì vậy chỉ làm với SP-THỬ, không làm với hàng thật.
 - Dùng sản phẩm này làm đơn T11 ở Phần 6.
 
 > **Giả định cần xác nhận:** (1) "Mã Pancake" là mã biến thể Pancake (`variations.pancakeId`): xác nhận mã hiển thị trên Pancake POS trùng mã mà form "Kiểm tra mã" chấp nhận. (2) Phải mở tab Quản trị MỚI (tải lại cứng) trước khi duyệt: với dòng không có mã Pancake, web mới gửi chuỗi rỗng còn tab cũ gửi `null`, và API mới coi `null` là "không nói gì" nên duyệt theo mã đang lưu (xem [deploy-rollback-runbook.md](deploy-rollback-runbook.md), bước 12).
@@ -597,7 +597,7 @@ Quy tắc: đơn của gian hàng đối tác TỰ GIAO không bao giờ lên Pa
 ### 6.1 Chuẩn bị đối tác thử
 
 - **Ai**: Đối tác thử, Quản trị.
-- **Làm**: tài khoản đối tác thử (vai trò đại lý hoặc cộng tác viên) vào Cổng người bán. Điền "Gian hàng & Subdomain" và bấm xuất bản; khai "Giao hàng & liên hệ" (kho gửi) và "Tài khoản nhận đối soát". Thêm một sản phẩm TỰ GIAO giá nhỏ, tồn từ 2. Quản trị duyệt ở "Duyệt SP đối tác" ("Duyệt xuất bản").
+- **Làm**: tài khoản đối tác thử (vai trò đại lý hoặc cộng tác viên) vào Cổng người bán. Điền "Gian hàng & Subdomain" và bấm xuất bản; khai "Giao hàng & liên hệ" (kho gửi) và "Tài khoản nhận đối soát". Thêm một sản phẩm TỰ GIAO giá nhỏ, tồn từ 2. Quản trị duyệt ở Đối tác, tab "Chờ duyệt" ("Duyệt xuất bản").
 - **Đúng là**: sản phẩm của đối tác hiện trên Mini App với tên gian hàng.
 - **Hoàn tác**: đối tác "tạm nghỉ" gian hàng, hoặc xoá sản phẩm.
 
@@ -620,7 +620,7 @@ Quy tắc: đơn của gian hàng đối tác TỰ GIAO không bao giờ lên Pa
 - **Ai**: Đối tác thử. **Ở đâu**: Cổng người bán, tab "Đơn cần giao".
 - **Làm**: đơn ở "Chờ xử lý": bấm "Xác nhận đơn", rồi "Đã đóng gói", rồi "Nhập mã vận đơn" (điền "Đơn vị vận chuyển" và "Mã vận đơn", ví dụ GHN) và "Xác nhận đã gửi hàng". Khi hàng tới Người thử: bấm "Khách đã nhận hàng".
 - **Đúng là**: đơn lần lượt "Đã xác nhận", "Đang đóng gói", "Đang giao", "Đã giao". Người thử thấy hãng và mã vận đơn của đối tác. Người thử nhận Điểm Xanh khi "Đã giao".
-- **Bằng chứng**: Phụ lục P2; Quản trị, Đơn đối tác & đối soát: số "Đang xử lý" đổi theo.
+- **Bằng chứng**: Phụ lục P2; Quản trị, Đối tác, tab "Đơn và đối soát": số "Đang xử lý" đổi theo.
 - **Hoàn tác**: "Huỷ đơn" hoặc "Giao không thành công" ở Cổng người bán khi hàng chưa giao xong (có hộp nhập lý do).
 
 > **Giả định cần xác nhận:** SLA nhắc việc (xác nhận trong 24 giờ, giao hãng trong 48 giờ, đang giao quá 7 ngày) chỉ cần quan sát nếu đối tác chậm.
@@ -630,8 +630,8 @@ Quy tắc: đơn của gian hàng đối tác TỰ GIAO không bao giờ lên Pa
 ### 6.4 Giữ tiền 7 ngày
 
 - **Ai**: Quản trị và Đối tác thử. Ngay sau khi T10 "Đã giao".
-- **Làm**: Quản trị, Đơn đối tác & đối soát: nhìn dòng gian hàng. Cổng người bán, tab "Đối soát": nhìn khoản của đơn T10.
-- **Đúng là**: chưa lập phiếu được cho đơn T10 (chưa hết 7 ngày): ở dòng gian hàng, cột "Chờ đối soát" hiện "—" và hai nút "Lập phiếu đối soát", "Xem khoản" mờ, không bấm được (nếu gian hàng chưa có khoản nào khác đủ hạn). Ở Cổng người bán, tab "Đối soát", đơn T10 nằm ở mục "Sắp đủ hạn", cột "Đối soát từ" bằng ngày giao cộng 7. Công thức một dòng đối soát đơn tự giao: **tiền hàng khách thực trả + phí giao − phí sàn − tiền COD đối tác đã tự thu** (phí sàn tính trên tiền hàng, theo mức chốt lúc khách đặt). Ví dụ: hàng 50.000đ, phí giao 30.000đ, phí sàn 15% = 7.500đ. Đơn trả bằng Ví: Tubu trả đối tác 50.000 + 30.000 − 7.500 = 72.500đ. Đơn COD: đối tác đã thu 80.000đ tiền mặt nên dòng là 80.000 − 7.500 − 80.000 = −7.500đ (đối tác nộp lại phí sàn cho Tubu).
+- **Làm**: Quản trị, Đối tác, tab "Đơn và đối soát": nhìn dòng gian hàng. Cổng người bán, tab "Đối soát": nhìn khoản của đơn T10.
+- **Đúng là**: chưa lập phiếu được cho đơn T10 (chưa hết 7 ngày): ở dòng gian hàng, cột "Chờ đối soát" hiện "—" và hai nút "Lập phiếu", "Xem khoản" (trong nút "⋯") mờ, không bấm được (nếu gian hàng chưa có khoản nào khác đủ hạn). Ở Cổng người bán, tab "Đối soát", đơn T10 nằm ở mục "Sắp đủ hạn", cột "Đối soát từ" bằng ngày giao cộng 7. Công thức một dòng đối soát đơn tự giao: **tiền hàng khách thực trả + phí giao − phí sàn − tiền COD đối tác đã tự thu** (phí sàn tính trên tiền hàng, theo mức chốt lúc khách đặt). Ví dụ: hàng 50.000đ, phí giao 30.000đ, phí sàn 15% = 7.500đ. Đơn trả bằng Ví: Tubu trả đối tác 50.000 + 30.000 − 7.500 = 72.500đ. Đơn COD: đối tác đã thu 80.000đ tiền mặt nên dòng là 80.000 − 7.500 − 80.000 = −7.500đ (đối tác nộp lại phí sàn cho Tubu).
 - **Bằng chứng**: Quản trị (màn trên). Chưa có dòng trong Phụ lục P10 (chỉ có sau khi lập phiếu).
 - **Hoàn tác**: không có.
 - **Cách thử nhanh, chỉ khi Chủ shop đồng ý bằng lời**: đặt `merchant.settlement_hold_days` về 0 trong Quản trị, Cấu hình, làm 6.5, rồi **ĐẶT LẠI VỀ 7**. Quên đặt lại thì đối tác thật được đối soát ngay không chờ đổi trả; `go-live:check` sẽ báo WARN `db.settlement_hold`.
@@ -640,11 +640,11 @@ Quy tắc: đơn của gian hàng đối tác TỰ GIAO không bao giờ lên Pa
 
 ### 6.5 Lập phiếu và chi (ngày +7)
 
-- **Ai**: Quản trị. **Ở đâu**: Quản trị, Đơn đối tác & đối soát.
-- **Làm**: khi "Lập phiếu đối soát" bật: bấm "Xem khoản" để kiểm số; bấm "Lập phiếu đối soát". Phiếu hiện ở "Phiếu đối soát", trạng thái chờ xử lý. Nhập mã giao dịch ngân hàng, chuyển tiền thật tới tài khoản nhận của đối tác (hoặc, với phiếu ÂM, ghi nhận đối tác nộp lại Tubu), bấm "Đã chuyển" (hoặc "Đã thu").
+- **Ai**: Quản trị. **Ở đâu**: Quản trị, Đối tác, tab "Đơn và đối soát".
+- **Làm**: khi "Lập phiếu" bật: bấm "⋯" › "Xem khoản" để kiểm số; bấm "Lập phiếu". Phiếu hiện ở "Phiếu đối soát", trạng thái chờ xử lý. Nhập mã giao dịch ngân hàng, chuyển tiền thật tới tài khoản nhận của đối tác (hoặc, với phiếu ÂM, ghi nhận đối tác nộp lại Tubu), bấm "Đã chuyển" (hoặc "Đã thu").
 - **Đúng là**: tổng phiếu khớp công thức ở 6.4. Phiếu "Đã chuyển"/"Đã thu"; đối tác thấy trong Cổng người bán, tab Đối soát.
 - **Bằng chứng**: Phụ lục P10: các dòng `merchant_payout_lines` của đơn, đủ `goodsAmount`, `shippingFee`, `commissionAmount`, `netAmount`.
-- **Hoàn tác**: "Huỷ phiếu" (bắt buộc nhập lý do, đối tác đọc được): các khoản quay lại bảng kê để lập phiếu mới. Sau khi đã chuyển tiền thật thì không huỷ.
+- **Hoàn tác**: "⋯" › "Huỷ phiếu" (bắt buộc nhập lý do, đối tác đọc được): các khoản quay lại bảng kê để lập phiếu mới. Sau khi đã chuyển tiền thật thì không huỷ.
 - Phiếu âm: đối tác phải nộp trong 7 ngày (`due` hiện ở phiếu); quá hạn có nhãn "Quá hạn nộp".
 
 > **Giả định cần xác nhận:** chỉ làm đúng khi hết hạn giữ 7 ngày (hoặc đã chỉnh `merchant.settlement_hold_days`); hạn đổi trả (`returns.window_days`) mặc định cũng 7 ngày.
@@ -665,7 +665,7 @@ Quy tắc: đơn của gian hàng đối tác TỰ GIAO không bao giờ lên Pa
 
 ### 6.7 Đối soát hàng ký gửi
 
-- Sau khi T11 "Đã giao" và hết 7 ngày: Quản trị, Đơn đối tác & đối soát: dòng của gian hàng có "trong đó N khoản Tubu giao hộ". Công thức một dòng ký gửi: **tiền khách thực trả cho món − phí sàn − phí Tubu giao hộ** (phí giao hộ gồm phần trăm trên tiền món, cộng một khoản cố định mỗi đơn, nếu Quản trị có đặt). Phí giao KHÔNG vào tiền đối tác (Tubu giữ). Chỉ đơn Tubu đã thu được tiền (đã trả trước hoặc COD) mới vào. Lập phiếu như 6.5.
+- Sau khi T11 "Đã giao" và hết 7 ngày: Quản trị, Đối tác, tab "Đơn và đối soát": dòng của gian hàng có "trong đó N khoản Tubu giao hộ". Công thức một dòng ký gửi: **tiền khách thực trả cho món − phí sàn − phí Tubu giao hộ** (phí giao hộ gồm phần trăm trên tiền món, cộng một khoản cố định mỗi đơn, nếu Quản trị có đặt). Phí giao KHÔNG vào tiền đối tác (Tubu giữ). Chỉ đơn Tubu đã thu được tiền (đã trả trước hoặc COD) mới vào. Lập phiếu như 6.5.
 - **Bằng chứng**: Phụ lục P10 (`kind` là SALE, `orderItemId` có giá trị cho dòng ký gửi, `shippingFee` bằng 0; trả hàng sau đối soát sinh dòng REVERSAL âm).
 - **Hoàn tác**: như 6.5; trả hàng sau khi đã đối soát sinh dòng đảo (âm) ở phiếu kế.
 

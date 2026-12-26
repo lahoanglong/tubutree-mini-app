@@ -1,8 +1,9 @@
 'use client';
 
 import { hideBrokenImage } from '@tubutree/app-core/image-fallback';
-import { useRef, useState, type ReactNode } from 'react';
+import { useId, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
+import { Search } from 'lucide-react';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   STOREFRONT_STATUS_FILTERS,
@@ -36,30 +37,24 @@ import { usePressLock } from '@/lib/use-press-lock';
 const REASON_MAX = 300;
 const BUSY_CLASS = 'aria-disabled:opacity-60';
 
-const CONTENT_CHANGED_TEXT = (at: string) => `Chủ đã đổi tên, lời giới thiệu hoặc ảnh sau khi duyệt (${formatDateTime(at)}). Xem lại rồi bấm "Đã xem".`;
+const CONTENT_CHANGED_TEXT = (at: string) => `Đổi tên, giới thiệu hoặc ảnh sau duyệt: ${formatDateTime(at)}`;
 
-const CHANGED_AGAIN_TEXT = (at: string) => `Chủ vừa đổi thêm lúc ${formatDateTime(at)}. Xem lại rồi bấm "Đã xem".`;
+const CHANGED_AGAIN_TEXT = (at: string) => `Chủ vừa đổi thêm lúc ${formatDateTime(at)}, cần xem lại.`;
 
 const errorText = (e: unknown) => actionErrorText(e);
 
-function StatusBadges({ row }: { row: AdminStorefrontRow }) {
-  return (
-    <>
-      {row.isSample && <ToneBadge tone="warning">Mẫu</ToneBadge>}
-      {row.takenDownAt ? (
-        <ToneBadge tone="danger">Đã gỡ đăng</ToneBadge>
-      ) : row.isPublished ? (
-        row.publicVisible ? <ToneBadge tone="success">Đang hiện với khách</ToneBadge> : <ToneBadge tone="warning">Đã đăng nhưng đang ẩn</ToneBadge>
-      ) : (
-        <ToneBadge tone="neutral">Nháp</ToneBadge>
-      )}
-      {row.approved ? (
-        <ToneBadge tone="info">{row.type === 'CTV' && !row.isPartner ? 'Đã duyệt' : 'Đối tác / nhãn hàng'}</ToneBadge>
-      ) : (
-        <ToneBadge tone="neutral">Chưa duyệt</ToneBadge>
-      )}
-    </>
-  );
+function StatusBadge({ row }: { row: AdminStorefrontRow }) {
+  if (row.takenDownAt) return <ToneBadge tone="danger">Đã gỡ đăng</ToneBadge>;
+  if (!row.isPublished) return <ToneBadge tone="neutral">Nháp</ToneBadge>;
+  if (!row.publicVisible) return <ToneBadge tone="warning">Đang ẩn</ToneBadge>;
+  return <ToneBadge tone="success">Đang hiện</ToneBadge>;
+}
+
+/** Loại và tình trạng duyệt. Đối tác và nhãn hàng không qua bước duyệt nên chỉ ghi loại. */
+function kindText(row: AdminStorefrontRow): string {
+  if (!row.approved) return `${STOREFRONT_TYPE_LABELS[row.type]} · Chưa duyệt`;
+  if (row.type !== 'CTV') return STOREFRONT_TYPE_LABELS[row.type];
+  return row.isPartner ? 'CTV đối tác' : 'CTV · Đã duyệt';
 }
 
 /** Chủ đổi nội dung sau khi duyệt và chưa ai xem lại. Dấu còn sót trên gian hàng đã bỏ duyệt thì không tính. */
@@ -82,6 +77,10 @@ const showChangedAgain = (row: AdminStorefrontRow, mark: ChangedAgain | null): m
 
 const ownerName = (o: { fullName: string | null; phone: string | null }) => [o.fullName ?? 'Chưa đặt tên', o.phone].filter(Boolean).join(' · ');
 
+/** Hàng chip chỉ giữ các trạng thái cần xem mỗi ngày; hai trạng thái này nằm trong ô chọn cạnh ô tìm. */
+const RARE_STATUSES: readonly string[] = ['DRAFT', 'TAKEN_DOWN'];
+const isRareStatus = (k: StorefrontStatusFilter | '') => RARE_STATUSES.includes(k);
+
 function ownerLine(row: AdminStorefrontRow): string {
   if (!row.owner) return 'Không có chủ';
   return [row.owner.fullName ?? 'Chưa đặt tên', row.owner.phone].filter(Boolean).join(' · ');
@@ -99,6 +98,7 @@ export function StorefrontsTab({ initialStatus = '' }: { initialStatus?: Storefr
   const [draft, setDraft] = useState('');
   const [q, setQ] = useState('');
   const [openId, setOpenId] = useState<string | null>(null);
+  const searchId = useId();
   const qc = useQueryClient();
   const [quickFailure, setQuickFailure] = useState<string | null>(null);
   const quickActing = useRef(false);
@@ -153,52 +153,79 @@ export function StorefrontsTab({ initialStatus = '' }: { initialStatus?: Storefr
   const view = mergeQueuePages(list.data?.pages, false);
   const more = usePressLock(() => (list.isFetchingNextPage ? undefined : list.fetchNextPage()));
   const changedCount = list.data?.pages[0]?.changedAfterApproval;
+  const [searchOpen, setSearchOpen] = useState(false);
+  // Đang tìm hoặc đang lọc thì không giấu ô: danh sách ngắn đi phải thấy được vì sao.
+  const showSearch = searchOpen || !!q || !!type || isRareStatus(status);
+  const countText = (n: number | undefined) => (n ? ` (${n})` : '');
+  const statusCount = (k: StorefrontStatusFilter | '') => {
+    if (k === 'PENDING_APPROVAL' && pendingCount !== undefined) return pendingCount;
+    return !changedOnly && status === k && list.data ? view.total : undefined;
+  };
 
   return (
     <div>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-base font-semibold text-stone-900">Gian hàng ({list.data ? view.total : 0})</h2>
-        <button type="button" onClick={() => void list.refetch()} className={BTN_XS_SECONDARY}>
-          Làm mới
-        </button>
-      </div>
-
-      <div role="group" aria-label="Lọc theo trạng thái" className="mt-3 flex flex-wrap gap-2">
-        {STOREFRONT_STATUS_FILTERS.map((f) => (
+      <div className="xl:flex xl:items-center xl:gap-3">
+      <div className="flex min-w-0 items-center gap-2">
+        <div role="group" aria-label="Lọc theo trạng thái" className="flex min-w-0 flex-1 gap-2 overflow-x-auto">
+          {STOREFRONT_STATUS_FILTERS.filter((f) => !isRareStatus(f.k)).map((f) => (
+            <button
+              key={f.k || 'all'}
+              type="button"
+              aria-pressed={!changedOnly && status === f.k}
+              onClick={() => {
+                setChangedOnly(false);
+                setStatus(f.k);
+              }}
+              className={`${chipClass(!changedOnly && status === f.k)} shrink-0`}
+            >
+              {f.label}
+              {countText(statusCount(f.k))}
+            </button>
+          ))}
           <button
-            key={f.k || 'all'}
             type="button"
-            aria-pressed={!changedOnly && status === f.k}
+            aria-pressed={changedOnly}
             onClick={() => {
-              setChangedOnly(false);
-              setStatus(f.k);
+              setChangedOnly(true);
+              setStatus('');
             }}
-            className={chipClass(!changedOnly && status === f.k)}
+            className={`${chipClass(changedOnly)} shrink-0`}
           >
-            {f.label}
-            {f.k === 'PENDING_APPROVAL' && pendingCount !== undefined ? ` (${pendingCount})` : ''}
+            Đổi sau duyệt{countText(changedCount)}
           </button>
-        ))}
+        </div>
         <button
           type="button"
-          aria-pressed={changedOnly}
-          onClick={() => {
-            setChangedOnly(true);
-            setStatus('');
-          }}
-          className={chipClass(changedOnly)}
+          aria-label="Tìm và lọc"
+          aria-expanded={showSearch}
+          aria-controls={searchId}
+          onClick={() => setSearchOpen((v) => !v)}
+          className={`${BTN_XS_SECONDARY} inline-flex min-w-11 shrink-0 items-center justify-center lg:hidden`}
         >
-          Đổi sau duyệt{changedCount !== undefined ? ` (${changedCount})` : ''}
+          <Search aria-hidden="true" className="h-4 w-4" />
         </button>
       </div>
 
       <form
-        className="mt-3 flex flex-wrap items-center gap-2"
+        id={searchId}
+        className={`mt-2 min-w-0 flex-1 flex-wrap items-center gap-2 lg:flex lg:flex-nowrap xl:mt-0 ${showSearch ? 'flex' : 'hidden'}`}
         onSubmit={(e) => {
           e.preventDefault();
           setQ(draft);
         }}
       >
+        <input
+          type="search"
+          aria-label="Tìm gian hàng"
+          placeholder="Tên, mã, SĐT chủ"
+          maxLength={100}
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          className={`${FIELD_CLASS} ${TOUCH_H} min-w-0 flex-1 basis-[calc(100%-5rem)] sm:basis-40`}
+        />
+        <button type="submit" className={BTN_SECONDARY}>
+          Tìm
+        </button>
         <select aria-label="Loại gian hàng" value={type} onChange={(e) => setType(e.target.value as StorefrontTypeFilter | '')} className={`${FIELD_CLASS} ${TOUCH_H}`}>
           <option value="">Mọi loại</option>
           {(Object.keys(STOREFRONT_TYPE_LABELS) as StorefrontTypeFilter[]).map((t) => (
@@ -207,38 +234,61 @@ export function StorefrontsTab({ initialStatus = '' }: { initialStatus?: Storefr
             </option>
           ))}
         </select>
-        <input
-          type="search"
-          aria-label="Tìm gian hàng"
-          placeholder="Tên gian hàng, mã, tên hoặc SĐT chủ"
-          maxLength={100}
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          className={`${FIELD_CLASS} ${TOUCH_H} min-w-0 flex-1 sm:max-w-sm`}
-        />
-        <button type="submit" className={BTN_SECONDARY}>
-          Tìm
-        </button>
+        <select
+          aria-label="Trạng thái khác"
+          value={isRareStatus(status) ? status : ''}
+          onChange={(e) => {
+            setChangedOnly(false);
+            setStatus(e.target.value as StorefrontStatusFilter | '');
+          }}
+          className={`${FIELD_CLASS} ${TOUCH_H}`}
+        >
+          <option value="">Trạng thái</option>
+          {STOREFRONT_STATUS_FILTERS.filter((f) => isRareStatus(f.k)).map((f) => (
+            <option key={f.k} value={f.k}>
+              {f.label}
+            </option>
+          ))}
+        </select>
       </form>
+      </div>
 
-      <div className="mt-4 space-y-3">
+      <div className="mt-2 space-y-2">
         {quickFailure && <Notice tone="danger" role="alert">{quickFailure}</Notice>}
         {list.isLoading && <ListSkeleton label="Đang tải danh sách gian hàng" rows={4} className="h-20" />}
         {list.isError && <LoadError onRetry={() => list.refetch({ cancelRefetch: false })} retrying={list.isFetching}>Không tải được danh sách gian hàng.</LoadError>}
         {list.data && view.items.length === 0 && (
-          <p className="rounded-card border border-stone-200 bg-stone-0 p-6 text-center text-sm text-stone-500">Không có gian hàng nào khớp bộ lọc.</p>
+          <p className="py-2 text-sm text-stone-500">Không có gian hàng nào khớp bộ lọc.</p>
         )}
         {view.items.map((row) => (
-          <article key={row.id} aria-label={row.title} className="rounded-card border border-stone-200 bg-stone-0 p-3 sm:p-4">
-            <div className="flex flex-wrap items-start justify-between gap-2">
+          <article key={row.id} aria-label={row.title} className="rounded-card border border-stone-200 bg-stone-0 px-3 py-2">
+            <div className="flex items-center justify-between gap-2">
               <div className="min-w-0">
-                <h3 className="break-words text-sm font-semibold text-stone-900">{row.title}</h3>
-                <p className="mt-0.5 break-all text-xs text-stone-500">
-                  {STOREFRONT_TYPE_LABELS[row.type]} · {row.itemCount} sản phẩm
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                  <h3 className="min-w-0 break-words text-sm font-semibold text-stone-900">{row.title}</h3>
+                  <StatusBadge row={row} />
+                  {row.isSample && <span className="text-xs text-warning-fg">Mẫu</span>}
+                </div>
+                <p className="mt-0.5 break-words text-xs text-stone-600">
+                  {ownerLine(row)} · {kindText(row)} · {row.itemCount} sản phẩm
                 </p>
-                <p className="mt-0.5 text-xs text-stone-600">Chủ: {ownerLine(row)}</p>
+                {(row.takenDownReason || row.hiddenReason) && (
+                  <p className="mt-0.5 break-words text-xs text-stone-600">{row.takenDownAt ? `Lý do gỡ: ${row.takenDownReason ?? '—'}` : row.hiddenReason}</p>
+                )}
+                {changedAfterApproval(row) && <p className="mt-0.5 break-words text-xs text-warning-fg">{CONTENT_CHANGED_TEXT(row.contentChangedAt!)}</p>}
               </div>
-              <div className="flex flex-wrap gap-2">
+              <div className="flex shrink-0 gap-2">
+                {changedAfterApproval(row) && (
+                  <button
+                    type="button"
+                    onClick={() => quick(() => seen.mutate(row))}
+                    aria-busy={(seen.isPending && seen.variables?.id === row.id) || undefined}
+                    aria-disabled={quickBusy || undefined}
+                    className={`${BTN_SECONDARY} ${BUSY_CLASS}`}
+                  >
+                    Đã xem
+                  </button>
+                )}
                 {!row.approved && !row.takenDownAt && row.type === 'CTV' && !row.isPartner && (
                   <button
                     type="button"
@@ -255,29 +305,9 @@ export function StorefrontsTab({ initialStatus = '' }: { initialStatus?: Storefr
                 </button>
               </div>
             </div>
-            <div className="mt-2 flex flex-wrap items-center gap-1.5">
-              <StatusBadges row={row} />
-            </div>
-            {(row.takenDownReason || row.hiddenReason) && (
-              <p className="mt-2 break-words text-xs text-stone-600">{row.takenDownAt ? `Lý do gỡ: ${row.takenDownReason ?? '—'}` : row.hiddenReason}</p>
-            )}
             {showChangedAgain(row, changedAgain[row.id] ?? null) && (
               <div className="mt-2">
                 <Notice role="status">{CHANGED_AGAIN_TEXT(changedAgain[row.id]!.at)}</Notice>
-              </div>
-            )}
-            {changedAfterApproval(row) && (
-              <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-card bg-warning-bg px-2 py-1.5">
-                <p className="min-w-0 break-words text-xs text-warning-fg">{CONTENT_CHANGED_TEXT(row.contentChangedAt!)}</p>
-                <button
-                  type="button"
-                  onClick={() => quick(() => seen.mutate(row))}
-                  aria-busy={(seen.isPending && seen.variables?.id === row.id) || undefined}
-                  aria-disabled={quickBusy || undefined}
-                  className={`${BTN_XS_SECONDARY} ${BUSY_CLASS}`}
-                >
-                  Đã xem
-                </button>
               </div>
             )}
           </article>
@@ -462,8 +492,10 @@ function StorefrontDrawer({ id, onClose }: { id: string; onClose: () => void }) 
       {sf && (
         <div className="space-y-3">
           {failure && <Notice tone="danger" role="alert">{failure}</Notice>}
-          <div className="flex flex-wrap items-center gap-1.5">
-            <StatusBadges row={sf} />
+          <div className="flex flex-wrap items-center gap-2 text-xs text-stone-600">
+            <StatusBadge row={sf} />
+            {sf.isSample && <span className="text-warning-fg">Mẫu</span>}
+            <span>{kindText(sf)}</span>
           </div>
           {sf.takenDownAt ? (
             <Notice tone="danger">
@@ -524,7 +556,6 @@ function StorefrontDrawer({ id, onClose }: { id: string; onClose: () => void }) 
                 <button type="button" onClick={() => void onChangeOwner()} disabled={!newOwner} {...busyAttrs} className={`${BTN_SECONDARY} ${BUSY_CLASS}`}>
                   Giao gian hàng
                 </button>
-                <p className="text-xs text-stone-500">Chỉ giao được cho tài khoản Đại lý hoặc Quản trị, mỗi người chỉ làm chủ một gian hàng, và chỉ khi gian hàng không còn đơn hay phiếu đối soát dở.</p>
                 {ownerNotice && <Notice tone="success" role="status">{ownerNotice}</Notice>}
               </div>
             )}

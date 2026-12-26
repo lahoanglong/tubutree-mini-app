@@ -182,9 +182,9 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     key: 'storefront.require_approval',
     group: 'ops',
     label: 'Bắt duyệt gian hàng CTV trước khi hiện',
-    description: 'Bật: gian hàng CTV mới chỉ hiện với khách sau khi bạn duyệt ở mục Gian hàng. Tắt: hiện ngay khi CTV đăng, chỉ gian hàng đã duyệt mới có dấu tick xanh.',
+    description: 'Bật: gian hàng CTV mới chỉ hiện với khách sau khi bạn duyệt ở Đối tác, tab Gian hàng. Tắt: hiện ngay khi CTV đăng, chỉ gian hàng đã duyệt mới có dấu tick xanh.',
     fallback: true,
-    onWarning: 'Gian hàng CTV chưa được duyệt sẽ bị ẩn khỏi khách ngay, kể cả gian hàng đang hiện. Gian hàng hiện lại sau khi bạn duyệt ở mục Gian hàng.',
+    onWarning: 'Gian hàng CTV chưa được duyệt sẽ bị ẩn khỏi khách ngay, kể cả gian hàng đang hiện. Gian hàng hiện lại sau khi bạn duyệt ở Đối tác, tab Gian hàng.',
     offWarning: 'Mọi gian hàng CTV đã đăng mà chưa duyệt sẽ hiện công khai ngay, không cần bạn duyệt. Chỉ gian hàng đã duyệt mới có dấu tick xanh.',
   },
   {
