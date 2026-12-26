@@ -21,6 +21,7 @@ async function serverLoginConfig(): Promise<LoginConfig | undefined> {
     loginZaloFirst: c.loginZaloFirst,
     miniappLiveEnabled: c.miniappLiveEnabled,
     webGuestCheckoutEnabled: c.webGuestCheckoutEnabled,
+    webGuestCartEnabled: c.webGuestCartEnabled,
     turnstileSiteKey: c.turnstileSiteKey,
     newCustomer: amount === undefined ? undefined : { welcomeVoucher: { amount } },
   };

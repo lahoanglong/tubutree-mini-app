@@ -29,7 +29,7 @@ Cờ bật ở **Admin → Cấu hình / Cờ tính năng**. Chữ trên trang c
 Biết trước: lời chúc có chữ kiểu "momo", "chuyển khoản" bị che ở đoạn Pancake (phiếu soạn Tubu không bị); khách không thấy lại lựa chọn sau khi đặt và không sửa được lời chúc.
 
 ### Bước C: trang `/tet` (tuỳ chọn, SAU khi chủ duyệt chữ)
-1. Chủ duyệt chữ ở `apps/web/src/lib/tet-landing-copy.ts` (đặc biệt câu "giá cả bộ đã giảm": chỉ đúng khi combo đang bật có % giảm thật).
+1. Chữ đã được chủ duyệt 26/12/2026. Combo giảm giá, mã giảm giá và đếm ngược ưu đãi (ở `/tet` và trong 5 bài Tết) đang ẩn bằng `TET_OFFERS_ON = false` ở `apps/web/src/lib/tet-landing-copy.ts`. Muốn hiện: đổi thành `true` rồi dựng và lên lại web; chỉ nhập mã ở bước 2 thì trang không hiện gì.
 2. Đặt `campaign.tet_landing_coupon_code` (rỗng = không banner) và, nếu cần, `campaign.tet_landing_countdown_to` (mặc định hết đêm giao thừa 05/02/2027 giờ VN). Đặt `campaign.tet_landing_order_by` (dạng `YYYY-MM-DD`) khi đã chốt ngày cuối nhận đơn kịp Tết; để rỗng thì trang không ghi hạn.
 3. Bật `campaign.tet_landing_enabled` = true (đúng kiểu boolean). Kiểm `curl -s https://tubutree.com/tet` có H1; `/sitemap.xml` có `/tet` sau vài phút.
 

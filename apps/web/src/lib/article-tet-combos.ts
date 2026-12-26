@@ -4,6 +4,7 @@ import { fetchGiftLanding, type GiftLanding } from '@tubutree/app-core/api/bundl
 import { fetchTetLanding } from '@tubutree/app-core/api/campaign';
 import { giftCombosViews } from '@tubutree/app-core/commerce/gift-combos';
 import { fillTemplate } from '@tubutree/app-core/copy-template';
+import { TET_OFFERS_ON } from './tet-landing-copy';
 
 /**
  * Bài Tết trong Cẩm nang mời xem combo Tết (chỉ web, server component). Chữ nằm ở đây chứ không ở SHOP_COPY: Mini App nhập SHOP_COPY nguyên khối,
@@ -78,7 +79,7 @@ export function tetComboLinks(landing: GiftLanding | null | undefined, now: numb
  * dựng đủ), không ném như `loadArticle`.
  */
 export async function loadTetComboLinks(http: HttpClient, slug: string, now: number = Date.now()): Promise<TetComboLink[]> {
-  if (!isTetArticle(slug)) return [];
+  if (!TET_OFFERS_ON || !isTetArticle(slug)) return [];
   try {
     return tetComboLinks(await fetchGiftLanding(http), now);
   } catch {

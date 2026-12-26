@@ -79,7 +79,7 @@ function readDraft(key: string): GuestCheckoutDraft {
 }
 
 export const isRecipientEmpty = (r: GuestRecipient) => !r.name && !r.phone && !r.geo.provinceCode && !r.street;
-const sameRecipient = (a: GuestRecipient, b: GuestRecipient) =>
+export const sameRecipient = (a: GuestRecipient, b: GuestRecipient) =>
   a.name === b.name && a.phone === b.phone && a.street === b.street && a.geo.provinceCode === b.geo.provinceCode && a.geo.wardCode === b.geo.wardCode;
 const isEmpty = (d: GuestCheckoutDraft) => isRecipientEmpty(d) && !d.note;
 
@@ -118,6 +118,12 @@ export function prefillGuestDraft(a: GuestReorderAddressDTO | undefined, remembe
   } catch {
     /* bỏ qua */
   }
+}
+
+/** Người nhận mà "Đặt lại đơn này" đã điền cho biểu mẫu đang mở; null khi biểu mẫu không đến từ đó. */
+export function reorderRecipient(): GuestRecipient | null {
+  const r = readDraft(PREFILL_KEY);
+  return isRecipientEmpty(r) ? null : r;
 }
 
 export function clearGuestDraft(): void {

@@ -26,6 +26,7 @@ vi.mock('@/lib/guest-cart/view', () => ({
     return { rows, subtotal: m.settled ? rows.reduce((s, r) => s + r.total, 0) : 0, tubuSubtotal: 0, hasMerchant: false, settled: m.settled };
   },
 }));
+vi.mock('@/lib/guest-checkout/min-fill', () => ({ waitMinFill: async () => undefined }));
 vi.mock('@/lib/guest-checkout/api', () => ({
   guestQuote: (...a: unknown[]) => m.quote(...a),
   guestEarlyQuote: (...a: unknown[]) => m.early(...a),

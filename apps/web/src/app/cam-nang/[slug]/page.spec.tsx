@@ -37,6 +37,8 @@ vi.mock('@/lib/core-http-server', () => ({
   createServerHttp: () => ({ get: mocks.get }),
 }));
 
+vi.mock('@/lib/tet-landing-copy', async (orig) => ({ ...(await orig<typeof import('@/lib/tet-landing-copy')>()), TET_OFFERS_ON: true }));
+
 import GuideArticlePage, { generateMetadata, revalidate } from './page';
 
 const card = (n: number) => ({ id: `p${n}`, slug: `sp-${n}`, brand: 'BH.Nong', name: `Sữa hạt ${n}`, thumbnail: null, basePrice: 10_000 * n, salePrice: null, isFeatured: false, inStock: true });

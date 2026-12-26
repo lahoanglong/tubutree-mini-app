@@ -155,7 +155,9 @@ test.describe('W176: bật cờ mới rồi chạy luồng mua (API thật)', ()
     await page.waitForLoadState('networkidle').catch(() => undefined);
     const tetPage = await page.goto(`${WEB}/tet`);
     expect(tetPage?.status(), '/tet khi cờ bật từ trước lúc dựng').toBe(200);
-    await expect(page.locator('body')).toContainText('TUBU1212');
+    await expect(page.locator('h1')).toBeVisible();
+    // `TET_OFFERS_ON` (apps/web/src/lib/tet-landing-copy.ts) đang false: mã đã nhập cũng không hiện.
+    await expect(page.getByTestId('tet-coupon')).toHaveCount(0);
     const pdp = await page.goto(`${WEB}/san-pham/${slug}`);
     expect(pdp?.status()).toBe(200);
     expect(errors, 'không lỗi JS trên Trang chủ, /tet, trang món').toEqual([]);

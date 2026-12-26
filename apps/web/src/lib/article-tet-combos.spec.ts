@@ -2,6 +2,17 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import type { GiftLanding } from '@tubutree/app-core/api/bundle';
 import { FORBIDDEN_TERMS } from '@tubutree/app-core/shop-copy';
+const offers = vi.hoisted(() => ({ on: true }));
+vi.mock('./tet-landing-copy', async (orig) => {
+  const real = await orig<typeof import('./tet-landing-copy')>();
+  return {
+    ...real,
+    get TET_OFFERS_ON() {
+      return offers.on;
+    },
+  };
+});
+
 import {
   ARTICLE_TET_COPY,
   ARTICLE_TET_COPY_BUDGET,
@@ -123,6 +134,15 @@ describe('loadTetComboLinks', () => {
     expect(get).toHaveBeenCalledTimes(1);
     expect(get).toHaveBeenCalledWith('/bundles/gift-landing', { anonymous: true });
     expect(links.map((l) => l.id)).toEqual(['c1']);
+  });
+
+  it('chưa có ưu đãi Tết: combo đang bật cũng không hiện mức giảm trong bài, không gọi API', async () => {
+    offers.on = false;
+    const get = vi.fn().mockResolvedValue(landing([an]));
+    const links = await loadTetComboLinks({ get } as never, 'qua-tet-ca-phe', NOW);
+    offers.on = true;
+    expect(links).toEqual([]);
+    expect(get).not.toHaveBeenCalled();
   });
 
   it('bài không phải bài Tết: không gọi API', async () => {

@@ -37,6 +37,7 @@ describe('/dang-nhap layout: cờ đăng nhập đọc sẵn ở máy chủ', ()
       loginZaloFirst: true,
       miniappLiveEnabled: false,
       webGuestCheckoutEnabled: true,
+      webGuestCartEnabled: true,
       turnstileSiteKey: 'site',
     };
     mocks.get.mockResolvedValue({ ...used, freeshipThreshold: 199_000, metaPixelId: '1', newCustomer: { welcomeVoucher: { amount: 30_000, minOrder: 0 }, other: 1 } });

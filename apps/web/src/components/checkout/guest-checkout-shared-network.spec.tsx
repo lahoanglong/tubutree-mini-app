@@ -25,6 +25,7 @@ vi.mock('@/lib/guest-cart/view', () => ({
     subtotal: 23_000, tubuSubtotal: 0, hasMerchant: true, settled: true,
   }),
 }));
+vi.mock('@/lib/guest-checkout/min-fill', () => ({ waitMinFill: async () => undefined }));
 vi.mock('@/lib/guest-checkout/api', () => ({
   guestQuote: (...a: unknown[]) => m.quote(...a),
   guestEarlyQuote: (...a: unknown[]) => m.early(...a),

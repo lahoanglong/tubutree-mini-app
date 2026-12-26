@@ -41,6 +41,8 @@ vi.mock('@/lib/guest-checkout/api', () => ({
   guestPlaceOrder: (...a: unknown[]) => m.place(...a),
 }));
 
+import { prefillGuestDraft } from '@/lib/guest-checkout/draft';
+import { readSavedRecipient } from '@/lib/guest-checkout/saved-recipient';
 import { GuestCheckout } from './guest-checkout';
 
 const KEY = 'tubu.guestCheckout.recipient';
@@ -281,6 +283,27 @@ describe('ô "Nhớ thông tin trên máy này"', () => {
     await flush(6);
     expect(m.replace).toHaveBeenCalledTimes(1);
     expect(localStorage.getItem(KEY)).toBeNull();
+  });
+
+  it('đặt lại đơn của người khác: ô không tự chọn, đặt xong vẫn nhớ người cũ; tự chọn thì mới đổi', async () => {
+    const MOTHER = { recipient: 'Mẹ Lan', phone: '0987654321', ...GEO, street: '5 Hàng Bài' };
+    store();
+    prefillGuestDraft(MOTHER, readSavedRecipient());
+    const r = await mount();
+    expect(values(r)).toMatchObject({ name: 'Mẹ Lan', street: '5 Hàng Bài' });
+    expect(box(r).checked).toBe(false);
+    await settleQuote();
+    await place(r);
+    expect(m.replace).toHaveBeenCalledTimes(1);
+    expect(saved()).toMatchObject({ name: 'Lan', street: '12 Ngõ 5' });
+    leave(r);
+
+    prefillGuestDraft(MOTHER, readSavedRecipient());
+    const again = await mount();
+    click(box(again));
+    await settleQuote();
+    await place(again);
+    expect(saved()).toMatchObject({ name: 'Mẹ Lan', street: '5 Hàng Bài' });
   });
 
   it('đang gõ dở trong tab thì giữ bản đang gõ, không trộn với bản đã nhớ', async () => {

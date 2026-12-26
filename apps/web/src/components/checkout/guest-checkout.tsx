@@ -49,7 +49,7 @@ import { useRunningFlash } from '@/lib/use-flash-sales';
 import { getStorefrontContext, guestReferralFields } from '@/lib/storefront-context';
 import { guestEarlyQuote, guestPlaceOrder, guestQuote, type GuestAddressInput, type GuestAreaInput, type GuestCartQuote, type GuestLineInput, type GuestPlaceBody } from '@/lib/guest-checkout/api';
 import { guestCopy } from '@/lib/guest-checkout/copy';
-import { clearGuestDraft, isRecipientEmpty, readGuestDraft, saveGuestDraft } from '@/lib/guest-checkout/draft';
+import { clearGuestDraft, isRecipientEmpty, readGuestDraft, reorderRecipient, sameRecipient, saveGuestDraft } from '@/lib/guest-checkout/draft';
 import { waitMinFill } from '@/lib/guest-checkout/min-fill';
 import { isQuoteThrottled, QUOTE_VALID_MS, quoteRetry } from '@/lib/guest-checkout/quote-retry';
 import { forgetRecipient, onRecipientForgotten, readSavedRecipient, rememberRecipient } from '@/lib/guest-checkout/saved-recipient';
@@ -134,7 +134,12 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
     return saved && isRecipientEmpty(d) ? { ...d, ...saved } : d;
   });
   // Máy đang nhớ, hoặc khách vừa chọn trong tab này rồi sang giỏ và quay lại; chưa từng chọn thì luôn để trống.
-  const [remember, setRemember] = useState(saved !== null || draft.remember === true);
+  // Đặt lại đơn của người khác thì không tự chọn: đặt xong mà ghi đè người đang nhớ thì lần sau hàng của khách đi nhầm nhà.
+  const [remember, setRemember] = useState(() => {
+    if (!saved) return draft.remember === true;
+    const reordered = reorderRecipient();
+    return !reordered || sameRecipient(reordered, saved);
+  });
   const [forgot, setForgot] = useState(false);
   const rememberRef = useRef<HTMLInputElement>(null);
   const [name, setName] = useState(draft.name);

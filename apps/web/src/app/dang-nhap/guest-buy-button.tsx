@@ -28,7 +28,7 @@ function productSlugOf(returnTo: string | null): string | null {
  * Lối đi tiếp cho khách đang mua dở mà bị đưa tới trang đăng nhập. Chỉ hiện khi cả giỏ khách lẫn đặt hàng không đăng nhập đang bật và thật sự có món để mua:
  * tới từ giỏ hay thanh toán thì giỏ khách còn món, tới từ trang món thì món vừa bấm mua còn nhớ. Khách tự mở trang đăng nhập không thấy gì.
  */
-export function GuestBuyButton({ returnTo, config }: { returnTo: string | null; config: PublicConfig | undefined }) {
+export function GuestBuyButton({ returnTo, config }: { returnTo: string | null; config: Pick<PublicConfig, 'webGuestCheckoutEnabled' | 'webGuestCartEnabled'> | undefined }) {
   const router = useRouter();
   const phase = useAuthPhase();
   const lines = useGuestCartLines();

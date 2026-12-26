@@ -10,6 +10,7 @@ const m = vi.hoisted(() => ({
   quote: vi.fn(),
   place: vi.fn(),
   trackMeta: vi.fn(),
+  realWait: false,
 }));
 vi.mock('@/lib/meta-track', () => ({ trackMeta: (...a: unknown[]) => m.trackMeta(...a) }));
 
@@ -60,7 +61,10 @@ vi.mock('@/lib/guest-cart/store', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/guest-cart/store')>()),
   clearGuestCart: () => undefined,
 }));
-vi.mock('@/lib/guest-checkout/min-fill', () => ({ waitMinFill: async () => undefined }));
+vi.mock('@/lib/guest-checkout/min-fill', async (orig) => {
+  const real = await orig<typeof import('@/lib/guest-checkout/min-fill')>();
+  return { waitMinFill: (openedAt: number) => (m.realWait ? real.waitMinFill(openedAt) : Promise.resolve()) };
+});
 vi.mock('@/lib/guest-checkout/api', () => ({
   guestQuote: (...a: unknown[]) => m.quote(...a),
   guestPlaceOrder: (...a: unknown[]) => m.place(...a),
@@ -127,6 +131,13 @@ afterEach(() => {
 });
 
 describe('/thanh-toan chưa đăng nhập — biểu mẫu đã điền sẵn', () => {
+  beforeEach(() => {
+    m.realWait = true;
+  });
+  afterEach(() => {
+    m.realWait = false;
+  });
+
   it('bấm Đặt hàng ngay khi vừa mở: chờ đủ 3 giây máy chủ đòi rồi mới gửi, đúng một đơn', async () => {
     const geo = { province: 'Hà Nội', provinceCode: '84_VN01', ward: 'Cầu Giấy', wardCode: '84_VN01_001' };
     sessionStorage.setItem('tubu.guestCheckout.draft', JSON.stringify({ name: 'Lan', phone: '0912345678', geo, street: '12 Ngõ 5', note: '' }));

@@ -7,7 +7,7 @@ import type { PublicConfig } from '@tubutree/app-core/api/config';
 export type LoginConfig = Partial<
   Pick<
     PublicConfig,
-    'emailLoginConfigured' | 'googleLoginConfigured' | 'phoneLoginConfigured' | 'loginZaloFirst' | 'miniappLiveEnabled' | 'webGuestCheckoutEnabled' | 'turnstileSiteKey'
+    'emailLoginConfigured' | 'googleLoginConfigured' | 'phoneLoginConfigured' | 'loginZaloFirst' | 'miniappLiveEnabled' | 'webGuestCheckoutEnabled' | 'webGuestCartEnabled' | 'turnstileSiteKey'
   >
 > & { newCustomer?: { welcomeVoucher: { amount: number } } };
 
