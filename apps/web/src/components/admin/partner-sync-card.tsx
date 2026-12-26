@@ -21,6 +21,7 @@ export function partnerSyncChanges(r: PartnerSyncReport, which: 'planned' | 'wri
       : { price: r.written.price, stock: r.written.stock, create: r.written.create, hide: r.written.hide, unhide: r.written.unhide };
   const parts = [
     n.price ? `đổi giá ${n.price}` : '',
+    r[which].clearSale ? `bỏ khuyến mãi ${r[which].clearSale}` : '',
     n.stock ? `tồn ${n.stock}` : '',
     n.create ? `thêm ${n.create}` : '',
     n.hide ? `ẩn ${n.hide}` : '',
@@ -35,7 +36,11 @@ const shortText = (s: { now: number; before: number }) => `nguồn chỉ còn ${
 export function partnerSyncConfirmText(r: PartnerSyncReport): string {
   const { short } = r.feed;
   const lines = short && r.priceOnly ? [] : [`Sẽ ${partnerSyncChanges(r, 'planned')}.`];
-  if (short) lines.push(`N${shortText(short).slice(1)}. Bấm Ghi là đồng ý ${r.planned.priceBlocked > 0 ? `đổi giá ${r.planned.priceBlocked} món theo nguồn này` : 'lấy số này làm mốc cho lượt sau'}.`);
+  if (short) {
+    const sale = r.planned.clearSale ? ` và bỏ khuyến mãi ${r.planned.clearSale} món` : '';
+    const accept = r.planned.priceBlocked > 0 || sale ? `đổi giá ${r.planned.priceBlocked} món${sale} theo nguồn này` : 'lấy số này làm mốc cho lượt sau';
+    lines.push(`N${shortText(short).slice(1)}. Bấm Ghi là đồng ý ${accept}.`);
+  }
   if (r.planned.create > 0) lines.push('Món mới vào danh sách chờ duyệt, khách chưa thấy.');
   if (r.halted.includes('TOO_MANY_HIDES')) lines.push(`Ẩn ${r.planned.hideBlocked} món ngừng bán: nhiều hơn mức an toàn. Bấm Ghi là đồng ý ẩn đúng số này.`);
   if (r.halted.includes('TOO_MANY_CREATES')) lines.push(`Thêm ${r.planned.createBlocked} món mới: nhiều hơn mức an toàn. Bấm Ghi là đồng ý thêm đúng số này.`);
@@ -48,6 +53,7 @@ export function partnerSyncConfirmText(r: PartnerSyncReport): string {
 
 const plannedTotal = (r: PartnerSyncReport) =>
   r.planned.price +
+  (r.planned.clearSale ?? 0) +
   r.planned.stockUp +
   r.planned.stockOut +
   r.planned.create +
@@ -109,17 +115,18 @@ export function PartnerSyncCard() {
       setNote({ tone: 'warning', text: `${name}: ${shortText(short)}. Chưa ghi giá món nào.${wrote}` });
       return;
     }
+    const total = apply ? Object.values(r.written).reduce((a, b) => a + b, 0) : plannedTotal(r);
+    if (!short && total === 0 && r.priceOnly && (r.halted.includes('EMPTY_FEED') || r.halted.includes('FEED_INCOMPLETE'))) {
+      setNote({ tone: 'warning', text: `${name}: nguồn không trả đủ giá, chưa đổi giá món nào.` });
+      return;
+    }
     if (apply) {
       const conflict = r.written.conflict > 0 ? ` ${r.written.conflict} món đang được sửa nên để lượt sau.` : '';
       setNote({ tone: 'success', text: `${name}: đã ${partnerSyncChanges(r, 'written')}.${conflict}` });
       return;
     }
     const missing = r.planned.missing ? ` ${r.planned.missing} món không có giá ở nguồn.` : '';
-    if (!short && plannedTotal(r) === 0 && r.priceOnly && (r.halted.includes('EMPTY_FEED') || r.halted.includes('FEED_INCOMPLETE'))) {
-      setNote({ tone: 'warning', text: `${name}: nguồn không trả đủ giá, chưa đổi giá món nào.` });
-      return;
-    }
-    if (!short && plannedTotal(r) === 0) {
+    if (!short && total === 0) {
       const rejected = r.planned.reject > 0 ? ` ${r.planned.reject} dòng bị bỏ qua.` : '';
       setNote(
         missing
@@ -134,7 +141,7 @@ export function PartnerSyncCard() {
     }
     void (async () => {
       if (!(await confirm({ title: `Đồng bộ ${name}?`, message: partnerSyncConfirmText(r), confirmLabel: 'Ghi' }))) return;
-      // Phần vượt ngưỡng chỉ ghi đúng các món lượt xem thử này đã liệt kê (máy chủ đối chiếu theo mã lượt).
+      // Phần vượt ngưỡng chỉ ghi đúng các món lượt xem thử này đã liệt kê (máy chủ đối chiếu theo mã lượt); riêng nguồn hụt chỉ đối chiếu số món.
       const needsConfirm = r.halted.some((h) => (CONFIRMABLE_HALTS as readonly string[]).includes(h));
       start.mutate({ source, apply: true, ...(needsConfirm ? { confirmRunId: run.id } : {}) });
     })();

@@ -258,7 +258,7 @@ describe('Đồng bộ danh mục đối tác (real Postgres)', () => {
 
       const dryRun = await prisma.partnerCatalogSyncRun.findFirstOrThrow({ where: { source: 'chodeli', mode: 'dry-run' }, orderBy: { startedAt: 'desc' } });
       const r = await service().run('chodeli', { apply: true, confirmRunId: dryRun.id });
-      expect([r.halted, r.written.price]).toEqual([[], 2]);
+      expect([r.halted, r.written.price, r.written.clearSale]).toEqual([[], 2, 1]);
       expect(await prisma.variation.findFirstOrThrow({ where: { productId: sale }, select: { retailPrice: true, salePrice: true } })).toEqual({ retailPrice: 45_000, salePrice: null });
       const audit = await prisma.adminAuditLog.findFirstOrThrow({ where: { action: PARTNER_SYNC_AUDIT_ACTION, targetIds: { has: storefrontId } }, orderBy: { createdAt: 'desc' } });
       expect((audit.payload as { clearedSales: unknown }).clearedSales).toEqual([{ sku: `CDL-${extra[0]!.key}`, variation: 48_000, product: 47_000 }]);

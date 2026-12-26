@@ -3326,10 +3326,12 @@ export interface PartnerSyncReport {
     priceBlocked: number;
     /** Món đang bán không có giá ở nguồn; lượt cũ không có. */
     missing?: number;
+    /** Món phải bỏ giá khuyến mãi vì không còn thấp hơn giá niêm yết; lượt cũ không có. */
+    clearSale?: number;
   };
   /** Lượt chỉ khớp giá: không ẩn, không thêm món, không đổi tồn. */
   priceOnly?: boolean;
-  written: { create: number; price: number; stock: number; hide: number; unhide: number; adopt: number; conflict: number };
+  written: { create: number; price: number; stock: number; hide: number; unhide: number; adopt: number; conflict: number; clearSale?: number };
   halted: ('EMPTY_FEED' | 'SOURCE_SHORT' | 'FEED_INCOMPLETE' | 'TOO_MANY_HIDES' | 'TOO_MANY_CREATES' | 'TOO_MANY_PRICES')[];
   samples: { create: string[]; price: { sku: string; from: number; to: number }[]; hide: string[]; reject: { ref: string; reason: string }[] };
 }

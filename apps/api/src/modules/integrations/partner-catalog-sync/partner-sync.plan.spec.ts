@@ -366,6 +366,19 @@ describe('planPartnerSync', () => {
         expect(planPartnerSync(changed(8), rows10, priceOnly({ baseline, confirmed: none })).halted).toEqual(['SOURCE_SHORT']);
       });
 
+      it('đếm giá khuyến mãi sẽ bỏ, kể cả khi lượt dừng vì hụt, để hộp xác nhận nói đủ', () => {
+        const same = (n: number) => feed(range(n).map((i) => item(i)));
+        const full = planPartnerSync(same(10), rows10, priceOnly({ baseline }));
+        expect([full.clearSale, full.ops.length, full.counts.price]).toEqual([10, 10, 0]);
+        const cut = planPartnerSync(same(3), rows10, priceOnly({ baseline }));
+        expect([cut.clearSale, cut.ops.length]).toEqual([3, 0]);
+      });
+
+      it('từ chối duyệt món trên Tubu không phải nguồn hụt', () => {
+        const rows = rows10.map((r, i) => (i < 5 ? { ...r, approvalStatus: 'REJECTED' as const } : r));
+        expect(planPartnerSync(changed(10), rows, priceOnly({ baseline })).halted).toEqual([]);
+      });
+
       it('chế độ đầy đủ: không ghi giá, luật ẩn món giữ nguyên', () => {
         const p = planPartnerSync(changed(8), rows10, opts({ baseline }));
         expect(p.halted).toEqual(['SOURCE_SHORT']);

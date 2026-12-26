@@ -86,6 +86,13 @@ describe('PartnerSyncRunner.daily (lượt tự chạy)', () => {
     expect(alert).toHaveBeenCalledWith('chodeli', 'nguồn chỉ còn 3 món có giá, lượt trước 140, nên chưa ghi giá món nào');
   });
 
+  it('lượt ghi đầu chưa có lượt trước để so: báo số món không có giá để người đối chiếu', async () => {
+    const first = report({ priceOnly: true, feed: { items: 3, complete: true, priced: 3, short: null, baseline: null }, planned: { ...report().planned, missing: 457 } });
+    const { runner, alert } = runnerWith(true, jest.fn().mockResolvedValue(first));
+    await runner.daily('chodeli');
+    expect(alert).toHaveBeenCalledWith('chodeli', 'lượt đầu, chưa có lượt trước để so: 457 món không có giá ở nguồn');
+  });
+
   it('chạy lại trong ngày: tin báo dùng cùng khoá chống trùng của nguồn và ngày', async () => {
     const notify = jest.fn().mockResolvedValue(undefined);
     const config = { get: jest.fn(async () => true) } as unknown as SystemConfigService;

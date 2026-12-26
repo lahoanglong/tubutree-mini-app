@@ -69,8 +69,8 @@ export interface PartnerSyncReport {
   feed: { items: number; complete: boolean; priced?: number; short?: PartnerPlan['short']; baseline?: SourceSize | null };
   /** Lượt chỉ khớp giá. Dòng lượt cũ trong DB không có trường này và `planned.missing`. */
   priceOnly?: boolean;
-  planned: PlanCounts & { keptOff: number; newOutOfStock: number; hideBlocked: number; createBlocked: number; priceBlocked: number; missing?: number };
-  written: { create: number; price: number; stock: number; hide: number; unhide: number; adopt: number; conflict: number };
+  planned: PlanCounts & { keptOff: number; newOutOfStock: number; hideBlocked: number; createBlocked: number; priceBlocked: number; missing?: number; clearSale?: number };
+  written: { create: number; price: number; stock: number; hide: number; unhide: number; adopt: number; conflict: number; clearSale?: number };
   halted: HaltReason[];
   samples: {
     create: string[];
@@ -133,7 +133,7 @@ export function toReport(source: PartnerSource, mode: 'dry-run' | 'apply', feed:
     source,
     mode,
     feed: { ...plan.source, complete: feed.complete, short: plan.short },
-    planned: { ...plan.counts, keptOff: plan.keptOff, newOutOfStock: plan.newOutOfStock, hideBlocked: plan.hideBlocked, createBlocked: plan.createBlocked, priceBlocked: plan.priceBlocked, missing: plan.missing },
+    planned: { ...plan.counts, keptOff: plan.keptOff, newOutOfStock: plan.newOutOfStock, hideBlocked: plan.hideBlocked, createBlocked: plan.createBlocked, priceBlocked: plan.priceBlocked, missing: plan.missing, clearSale: plan.clearSale },
     written: emptyWritten(),
     halted: plan.halted,
     samples: {
@@ -386,6 +386,7 @@ export class PartnerSyncService {
       }
     }
 
+    if (clearedSales.length > 0) written.clearSale = clearedSales.length;
     const prices = plan.ops.filter((o) => o.price).slice(0, AUDIT_PRICE_CAP).map((o) => ({ sku: o.newSku ?? o.sku, from: o.price!.from, to: o.price!.to }));
     await tx.adminAuditLog.create({
       data: { actorId: actorId ?? PARTNER_SYNC_SYSTEM_ACTOR, action: PARTNER_SYNC_AUDIT_ACTION, targetType: 'STOREFRONT', targetIds: [storefrontId], payload: { runId, source, priceOnly, written, prices, clearedSales } },

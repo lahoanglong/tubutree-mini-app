@@ -234,6 +234,32 @@ describe('PartnerSyncCard', () => {
     expect(note(r)).toBe('Chợ Deli: nguồn chỉ còn 3 món có giá, lượt trước 140. Chưa ghi giá món nào.');
   });
 
+  it('chỉ có giá khuyến mãi phải bỏ: không nói "đã khớp", hộp xác nhận nêu số; nguồn hụt cũng nêu', async () => {
+    const planned = { ...report().planned, create: 0, price: 0, stockUp: 0, clearSale: 10 };
+    const { r } = mount({ reports: [report({ priceOnly: true, planned })] });
+    await flush();
+    click(runButton(r, 'chodeli'));
+    await flush();
+    await flush();
+    expect(confirmDialog()?.textContent).toContain('Sẽ bỏ khuyến mãi 10.');
+    answerConfirm(false);
+    await flush();
+    const text = partnerSyncConfirmText(short({ planned: { ...planned, priceBlocked: 0, clearSale: 3 } }));
+    expect(text).toContain('Bấm Ghi là đồng ý đổi giá 0 món và bỏ khuyến mãi 3 món theo nguồn này.');
+  });
+
+  it('nguồn trống đúng lúc bấm Ghi: báo chưa đổi giá, không báo xanh', async () => {
+    const { r } = mount({ reports: [report({ priceOnly: true }), report({ priceOnly: true, mode: 'apply', halted: ['EMPTY_FEED'] })] });
+    await flush();
+    click(runButton(r, 'chodeli'));
+    await flush();
+    await flush();
+    answerConfirm(true);
+    await flush();
+    await flush();
+    expect(note(r)).toBe('Chợ Deli: nguồn không trả đủ giá, chưa đổi giá món nào.');
+  });
+
   it('nguồn hụt khi cờ tắt: chỉ báo, không hỏi', async () => {
     const { r } = mount({ enabled: false, reports: [short()] });
     await flush();

@@ -169,6 +169,8 @@ export interface PartnerPlan {
   source: { items: number; priced: number };
   /** Hai số để báo người khi lượt dừng vì nguồn hụt. */
   short: { now: number; before: number } | null;
+  /** Món có giá khuyến mãi không còn thấp hơn giá niêm yết nên phải bỏ, tính cả khi lượt dừng vì nguồn hụt. */
+  clearSale: number;
   counts: PlanCounts;
 }
 
@@ -335,8 +337,15 @@ export function planPartnerSync(feed: PartnerFeed, existing: readonly ExistingIt
     }
   }
 
-  const source = { items: feed.items.length, priced: rows.length };
+  const rejectedOnTubu = reject.filter((r) => r.reason === 'REJECTED_ON_TUBU').length;
+  const source = { items: feed.items.length, priced: rows.length + rejectedOnTubu };
   const short = sourceShortage(source, opts);
+  // Đếm trước khi phần giá bị gỡ vì nguồn hụt: hộp xác nhận phải nói đủ những gì sẽ ghi.
+  const clearSale = rows.filter(({ e, suspect, price }) => {
+    if (suspect || (opts.priceOnly && e.mark?.hold && !isActive(e))) return false;
+    const listPrice = price?.to ?? e.retailPrice;
+    return (e.variationSalePrice !== null && e.variationSalePrice >= listPrice) || (e.productSalePrice !== null && e.productSalePrice >= listPrice);
+  }).length;
   if (short) {
     halted.push('SOURCE_SHORT');
     for (const r of rows) {
@@ -451,6 +460,7 @@ export function planPartnerSync(feed: PartnerFeed, existing: readonly ExistingIt
     missing: hides.length + unpriced,
     source,
     short,
+    clearSale,
     counts: {
       create: create.length,
       price: ops.filter((o) => o.price).length,
