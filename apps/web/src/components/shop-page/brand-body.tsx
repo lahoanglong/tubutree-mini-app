@@ -24,7 +24,6 @@ import { ScrollRow } from '@/components/mini/scroll-row';
 import { SectionHeader } from '@/components/mini/section-header';
 import { SegmentedTabs } from '@/components/mini/segmented-tabs';
 import { ShopHeader } from '@/components/mini/shop-header';
-import { ShopStatsRow } from '@/components/mini/shop-stats-row';
 import { ShopTopBar } from '@/components/mini/shop-top-bar';
 import { useShallowTab } from '@/lib/use-shallow-tab';
 import { Text } from '@/components/mini/text';
@@ -91,9 +90,10 @@ export function BrandBody({ brand: b, mapOriginId, originFallback = null, refill
       <BrandActions slug={b.slug} name={b.name} followerCount={b.followerCount}>
         {(a) => (
           <StoreLayout
+            plainHead
             header={
               <ShopHeader
-                inStoreGrid
+                compact
                 imageSource="brand"
                 title={b.name}
                 coverUrl={b.coverUrl}
@@ -108,9 +108,9 @@ export function BrandBody({ brand: b, mapOriginId, originFallback = null, refill
                   ) : undefined
                 }
                 action={a.buttons}
+                stats={[...shopStats(brandStatsInput({ ...b, productCount })), ...[followerStat(a.followerCount)].filter((x) => x !== null)]}
               />
             }
-            stats={<ShopStatsRow stats={[...shopStats(brandStatsInput({ ...b, productCount })), ...[followerStat(a.followerCount)].filter((x) => x !== null)]} />}
             intro={
               <>
                 {a.note}
@@ -130,19 +130,25 @@ export function BrandBody({ brand: b, mapOriginId, originFallback = null, refill
             <div role="tabpanel" aria-label={tabs.find((t) => t.key === tab)?.label} style={{ ['--sort-bar-top' as string]: SORT_TOP }}>
               {tab === 'shop' && (
                 <div className="px-4 md:px-0">
-                  {b.certifications.length > 0 && (
-                    <div className="mt-1">
-                      <SectionHeader title="Chứng nhận" />
-                      <ScrollRow label="Chứng nhận" style={{ gap: 8, minWidth: 0, maxWidth: '100%' }}>
-                        {b.certifications.map((c) => (
-                          <Badge key={c.code} tone="success" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                            <Icon icon={Leaf} size="sm" tone="brand" />
-                            {c.label}
-                          </Badge>
-                        ))}
-                      </ScrollRow>
+                  {featured.length > 0 && (
+                    <div data-testid="brand-featured">
+                      <SectionHeader
+                        title="Sản phẩm nổi bật"
+                        action={
+                          featuredSeeAll
+                            ? {
+                                label: featuredSeeAll,
+                                onPress: () => openTab('products'),
+                                spoken: fillCopy('shop.seeAllNSpoken', { n: productCount, title: 'Sản phẩm nổi bật' }),
+                              }
+                            : undefined
+                        }
+                      />
+                      <ProductRail items={featured} variant="rail-md" label="Sản phẩm nổi bật" showBrand={false} shelf="brand" />
                     </div>
                   )}
+
+                  {refillEntry && <RefillLandingLink entry={refillEntry} testId="brand-refill-landing" className="mt-3" />}
 
                   {b.promotions.length > 0 && (
                     <div className="mt-4" data-testid="brand-vouchers">
@@ -166,6 +172,20 @@ export function BrandBody({ brand: b, mapOriginId, originFallback = null, refill
                     </div>
                   )}
 
+                  {b.certifications.length > 0 && (
+                    <div className="mt-4">
+                      <SectionHeader title="Chứng nhận" />
+                      <ScrollRow label="Chứng nhận" style={{ gap: 8, minWidth: 0, maxWidth: '100%' }}>
+                        {b.certifications.map((c) => (
+                          <Badge key={c.code} tone="success" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                            <Icon icon={Leaf} size="sm" tone="brand" />
+                            {c.label}
+                          </Badge>
+                        ))}
+                      </ScrollRow>
+                    </div>
+                  )}
+
                   {hasStory && b.story && (
                     <div className="mt-4">
                       <SectionHeader title="Câu chuyện thương hiệu" />
@@ -182,26 +202,6 @@ export function BrandBody({ brand: b, mapOriginId, originFallback = null, refill
                       </button>
                     </div>
                   )}
-
-                  {featured.length > 0 && (
-                    <div className="mt-4" data-testid="brand-featured">
-                      <SectionHeader
-                        title="Sản phẩm nổi bật"
-                        action={
-                          featuredSeeAll
-                            ? {
-                                label: featuredSeeAll,
-                                onPress: () => openTab('products'),
-                                spoken: fillCopy('shop.seeAllNSpoken', { n: productCount, title: 'Sản phẩm nổi bật' }),
-                              }
-                            : undefined
-                        }
-                      />
-                      <ProductRail items={featured} variant="rail-md" label="Sản phẩm nổi bật" showBrand={false} shelf="brand" />
-                    </div>
-                  )}
-
-                  {refillEntry && <RefillLandingLink entry={refillEntry} testId="brand-refill-landing" className="mt-3" />}
 
                   {featured.length === 0 && productCount === 0 && (
                     <EmptyState art="basket" heading={fillCopy('shop.emptyProducts')} ctaLabel="Xem sản phẩm khác" onCta={() => router.push('/san-pham')} />

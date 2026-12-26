@@ -35,7 +35,6 @@ import { ScrollRow } from '../components/ui/scroll-row';
 import { SectionHeader } from '../components/ui/section-header';
 import { SegmentedTabs } from '../components/ui/segmented-tabs';
 import { ShopHeader } from '../components/ui/shop-header';
-import { ShopStatsRow } from '../components/ui/shop-stats-row';
 import { ShopTopBar } from '../components/ui/shop-top-bar';
 import { useTabParam } from '../hooks/use-tab-param';
 import { CartButton } from '../components/cart-button';
@@ -196,6 +195,8 @@ export default function BrandViewPage() {
         <CartButton />
       </div>
       <ShopHeader
+        compact
+        stats={stats}
         title={b.name}
         coverUrl={b.coverUrl}
         avatarUrl={b.logoUrl}
@@ -231,7 +232,6 @@ export default function BrandViewPage() {
           </div>
         }
       />
-      <ShopStatsRow stats={stats} />
 
       {eligible && ste?.eligible && (
         <div style={{ marginTop: 12, padding: '0 16px' }}>
@@ -265,17 +265,25 @@ export default function BrandViewPage() {
       <div role="tabpanel" aria-label={tabs.find((t) => t.key === tab)?.label} style={{ ['--sort-bar-top' as string]: `${STICKY_TOP + TABS_HEIGHT - 12}px` }}>
         {tab === 'shop' && (
           <div style={{ padding: '0 16px' }}>
-            {b.certifications.length > 0 && (
-              <div style={{ marginTop: 4 }}>
-                <SectionHeader title="Chứng nhận" />
-                <ScrollRow label="Chứng nhận" style={{ gap: 8, minWidth: 0, maxWidth: '100%' }}>
-                  {b.certifications.map((c) => (
-                    <Badge key={c.code} tone="success" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                      <Icon icon={Leaf} size="sm" tone="brand" />
-                      {c.label}
-                    </Badge>
-                  ))}
-                </ScrollRow>
+            {featured.length > 0 && (
+              <div data-testid="brand-featured">
+                <SectionHeader
+                  title="Sản phẩm nổi bật"
+                  action={
+                    featuredSeeAll
+                      ? {
+                          label: featuredSeeAll,
+                          onPress: () => openTab('products'),
+                          spoken: fillCopy('shop.seeAllNSpoken', { n: productCount, title: 'Sản phẩm nổi bật' }),
+                        }
+                      : undefined
+                  }
+                />
+                {/* Payload sản phẩm của trang nhãn không kèm `brand` (mọi SP đều thuộc nhãn này): đặt tên nhãn của trang cho đủ kiểu, thẻ không in lại. */}
+                {/* Lề âm 16px bù khung `padding: 0 16px` của tab: thẻ đầu kệ thẳng với tiêu đề, như BLEED của kệ web. */}
+                <div data-testid="brand-featured-rail" className="tubu-bleed">
+                  <ProductRail items={featured} variant="rail-md" label="Sản phẩm nổi bật" showBrand={false} />
+                </div>
               </div>
             )}
 
@@ -296,6 +304,20 @@ export default function BrandViewPage() {
               </div>
             )}
 
+            {b.certifications.length > 0 && (
+              <div style={{ marginTop: 16 }}>
+                <SectionHeader title="Chứng nhận" />
+                <ScrollRow label="Chứng nhận" style={{ gap: 8, minWidth: 0, maxWidth: '100%' }}>
+                  {b.certifications.map((c) => (
+                    <Badge key={c.code} tone="success" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                      <Icon icon={Leaf} size="sm" tone="brand" />
+                      {c.label}
+                    </Badge>
+                  ))}
+                </ScrollRow>
+              </div>
+            )}
+
             {hasStory && b.story && (
               <div style={{ marginTop: 16 }}>
                 <SectionHeader title="Câu chuyện thương hiệu" />
@@ -311,28 +333,6 @@ export default function BrandViewPage() {
                   {fillCopy('shop.readStory')}
                   <ChevronRight size={16} strokeWidth={1.75} aria-hidden="true" />
                 </button>
-              </div>
-            )}
-
-            {featured.length > 0 && (
-              <div style={{ marginTop: 16 }} data-testid="brand-featured">
-                <SectionHeader
-                  title="Sản phẩm nổi bật"
-                  action={
-                    featuredSeeAll
-                      ? {
-                          label: featuredSeeAll,
-                          onPress: () => openTab('products'),
-                          spoken: fillCopy('shop.seeAllNSpoken', { n: productCount, title: 'Sản phẩm nổi bật' }),
-                        }
-                      : undefined
-                  }
-                />
-                {/* Payload sản phẩm của trang nhãn không kèm `brand` (mọi SP đều thuộc nhãn này): đặt tên nhãn của trang cho đủ kiểu, thẻ không in lại. */}
-                {/* Lề âm 16px bù khung `padding: 0 16px` của tab: thẻ đầu kệ thẳng với tiêu đề, như BLEED của kệ web. */}
-                <div data-testid="brand-featured-rail" className="tubu-bleed">
-                  <ProductRail items={featured} variant="rail-md" label="Sản phẩm nổi bật" showBrand={false} />
-                </div>
               </div>
             )}
 

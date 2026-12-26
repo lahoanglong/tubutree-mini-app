@@ -228,25 +228,38 @@ describe('trang thương hiệu /brand/[slug] — khung shop giống Mini App', 
     expect((meta.openGraph as { images: unknown[] }).images).toEqual(['https://cdn.test/bia.jpg']);
   });
 
-  it('bìa phẳng token, avatar là biểu tượng lá không chữ cái, không còn gradient', async () => {
+  it('ảnh bìa chỉ hiện khi có ảnh thật; avatar là biểu tượng lá không chữ cái, không gradient', async () => {
+    mocks.brand = { ...BRAND, coverUrl: 'https://cdn.test/bia.jpg' };
+    expect((await html()).querySelector('[data-testid="shop-cover"] img')).not.toBeNull();
+    mocks.brand = BRAND;
     const box = await html();
-    expect(box.querySelector('[data-testid="shop-cover"]')!.getAttribute('style')).toContain('var(--color-bg-cover)');
+    expect(box.querySelector('[data-testid="shop-cover"]')).toBeNull();
     expect(box.innerHTML).not.toContain('linear-gradient');
     const avatar = box.querySelector('[data-testid="shop-avatar"]')!;
     expect(avatar.querySelector('svg')).not.toBeNull();
     expect(avatar.textContent).toBe('');
   });
 
-  it('đầu shop nằm trong lưới StoreLayout: bìa là ô lưới từ md (ShopHeader inStoreGrid), không rơi về bố cục điện thoại', async () => {
+  it('đầu shop gọn, không khung thẻ hai ô ở máy tính', async () => {
     const box = await html();
-    expect(box.querySelector('[data-testid="shop-cover"]')!.className).toContain('md:col-start-1');
+    expect(box.querySelector('[data-testid="shop-header-compact"]')).not.toBeNull();
+    expect(box.querySelector('[data-testid="store-head"]')!.className).toBe('contents md:block');
   });
 
-  it('hàng số liệu có số sản phẩm và người theo dõi; tab Shop, Sản phẩm (1), Câu chuyện', async () => {
+  it('món đứng trước mã giảm giá, chứng nhận và câu chuyện', async () => {
     const box = await html();
-    const stats = Array.from(box.querySelectorAll('[data-testid="shop-stat"]')).map((x) => x.textContent ?? '');
-    expect(stats.some((t) => t.includes('1') && t.includes('Sản phẩm'))).toBe(true);
-    expect(stats.some((t) => t.includes('12'))).toBe(true);
+    const h2 = Array.from(box.querySelectorAll('h2')).map((h) => h.textContent);
+    expect(h2.slice(0, 4)).toEqual(['Sản phẩm nổi bật', 'Mã giảm giá của shop', 'Chứng nhận', 'Câu chuyện thương hiệu']);
+  });
+
+  it('số liệu là một dòng dưới tên: số 0 ẩn, số sản phẩm nằm ở tab; tab Shop, Sản phẩm (1), Câu chuyện', async () => {
+    const stat = (box: HTMLElement) => Array.from(box.querySelectorAll('[data-testid="shop-stat"]')).map((x) => x.textContent ?? '');
+    mocks.brand = { ...BRAND, followerCount: 0 };
+    expect(stat(await html()).join()).not.toContain('theo dõi');
+    mocks.brand = BRAND;
+    const box = await html();
+    expect(stat(box)).toContain('12 người theo dõi');
+    expect(stat(box).join()).not.toContain('sản phẩm');
     expect(Array.from(box.querySelectorAll('[role="tab"]')).map((t) => t.textContent)).toEqual(['Shop', 'Sản phẩm (1)', 'Câu chuyện']);
   });
 
