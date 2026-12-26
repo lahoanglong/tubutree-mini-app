@@ -62,7 +62,7 @@ export function QuantityTierStrip({
   const view = quantityTierPdpView(tiers, currentQty, unitPrice);
   if (!view) return null;
   return (
-    <div data-testid="quantity-tier-strip" data-saving={view.activeSaveText ? 'true' : undefined} className="tubu-qty-tier">
+    <div data-testid="quantity-tier-strip" data-saving={view.activeSaveText ? 'true' : undefined} data-many={view.pills.length > 3 ? 'true' : undefined} className="tubu-qty-tier">
       <div className="tubu-qty-tier-head">
         <span className="tubu-qty-tier-title">{view.title}</span>
         {view.activeSaveText && (

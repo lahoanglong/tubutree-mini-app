@@ -262,11 +262,13 @@ describe('AddToCart — ô số lượng như Mini App', () => {
   });
 
   it('gian hàng tạm nghỉ: khối chọn cách mua vẫn có, sau nút "Tạm thời chưa mua được"', () => {
-    const r = render(<AddToCart slug="dau-goi" variations={VARIATIONS} blockedReason="Tạm nghỉ" afterActions={<div data-testid="buy-modes-probe" />} />);
+    const r = render(<AddToCart slug="dau-goi" variations={VARIATIONS} blockedReason="Tạm nghỉ" beforeActions={<div data-testid="notes-probe" />} afterActions={<div data-testid="buy-modes-probe" />} />);
     mounted.push(r);
     const blocked = byText(r.container, 'button', /^Tạm thời chưa mua được/)!;
     const strip = r.container.querySelector('[data-testid="buy-modes-probe"]')!;
-    expect(blocked.compareDocumentPosition(strip) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const notes = r.container.querySelector('[data-testid="notes-probe"]')!;
+    expect(blocked.compareDocumentPosition(notes) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(notes.nextElementSibling).toBe(strip);
   });
 });
 

@@ -103,4 +103,17 @@ test.describe('Web khách: trang sản phẩm khổ máy tính', () => {
     );
     expect(scrollers).toEqual([]);
   });
+
+  test('khách vãng lai ở 1440×900, không Giờ vàng: nút Thêm vào giỏ bắt đầu trong 560px đầu màn, trên dải Mua lẻ và Định kỳ', async ({ page, api, request }) => {
+    const p = await richestProduct(request);
+    test.skip(!p, 'DB e2e chưa có sản phẩm nào còn hàng');
+    api.get(`/products/${p!.slug}`, { variations: p!.variations });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(`/san-pham/${p!.slug}`);
+    const modes = page.getByTestId('pdp-buy-modes');
+    await expect(modes).toBeVisible();
+    const add = (await page.getByRole('button', { name: /Thêm vào giỏ/ }).first().boundingBox())!;
+    expect(add.y).toBeLessThan(560);
+    expect((await modes.boundingBox())!.y).toBeGreaterThan(add.y + add.height);
+  });
 });

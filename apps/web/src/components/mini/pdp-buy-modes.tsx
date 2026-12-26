@@ -14,7 +14,7 @@ export interface PdpBuyModesProps {
 }
 
 /**
- * MỘT dải chọn cách mua ngay dưới Số lượng (w47-01), bản web của `apps/miniapp/src/components/product/pdp-buy-modes.tsx` (cùng lớp `.tubu-buy-modes*`
+ * MỘT dải chọn cách mua, ngay dưới Số lượng ở điện thoại và ngay dưới hai nút mua ở máy tính (w47-01), bản web của `apps/miniapp/src/components/product/pdp-buy-modes.tsx` (cùng lớp `.tubu-buy-modes*`
  * trong mini.css). Mỗi nút là nút bật/tắt (`aria-pressed`) trong một nhóm có tên; chỉ chế độ đang chọn có một dòng chi tiết bên dưới.
  */
 export function PdpBuyModes({ modes, mode, onModeChange, children }: PdpBuyModesProps) {

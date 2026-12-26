@@ -17,7 +17,7 @@ const PURCHASED_ITEMS_KEY = ['purchased-items'] as const;
  * Một chạm thêm đúng phân loại lần trước, số lượng 1, qua đường giỏ nhanh dùng chung với dải "Mua lại món quen" (`useQuickAdd`: ghi giỏ vào cache,
  * thông báo nổi, khoá chạm đúp, tải lại danh sách khi máy chủ từ chối). Phân loại đó hết hàng hay không còn trên trang thì không có dòng.
  * Một dòng nhỏ với nút chữ (w47-01, cùng lớp `.tubu-rebuy` với Mini App): nút mua chính của trang vẫn là "Thêm vào giỏ". Gói Refill và Đặt định kỳ
- * nằm ở dải chọn cách mua ngay sau dòng này (`PdpBuyModeStrip`).
+ * nằm ở dải chọn cách mua (`PdpBuyModeStrip`): ngay sau dòng này ở điện thoại, dưới hai nút mua ở máy tính.
  */
 export function PdpRebuyRow({
   productId,
