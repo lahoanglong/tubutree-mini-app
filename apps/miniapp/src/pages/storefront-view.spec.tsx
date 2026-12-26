@@ -333,12 +333,12 @@ describe('StorefrontViewPage: khung shop (tab, khối theo layout, thống kê)'
     expect(screen.getByTestId('shop-combo')).toBeInTheDocument();
   });
 
-  it('hàng số liệu: số sản phẩm khác nhau; tab "Sản phẩm (n)" đếm đúng', async () => {
+  it('số sản phẩm khác nhau chỉ nói ở tab "Sản phẩm (n)"; chưa có ảnh bìa thì không vẽ bìa', async () => {
     mocks.getPublicStorefront.mockResolvedValue(storefront({ collections: four }));
     renderPage('abcd1234');
     await title();
-    const stat = screen.getAllByTestId('shop-stat')[0]!;
-    expect(stat).toHaveAttribute('aria-label', '34 sản phẩm');
+    expect(screen.queryByText('34 sản phẩm')).toBeNull();
+    expect(screen.queryByTestId('shop-cover')).toBeNull();
     expect(screen.getByRole('tab', { name: 'Sản phẩm (34)' })).toBeInTheDocument();
   });
 
@@ -390,7 +390,7 @@ describe('StorefrontViewPage: khung shop (tab, khối theo layout, thống kê)'
     renderPage('abcd1234');
     const share = await screen.findByRole('button', { name: 'Chia sẻ gian hàng' });
     expect(share).toHaveTextContent('Chia sẻ');
-    expect(screen.getByTestId('shop-cover').parentElement!.contains(share)).toBe(true);
+    expect(screen.getByTestId('shop-header-compact').contains(share)).toBe(true);
     expect(document.querySelector('[data-testid="sticky-bar"]')).toBeNull();
   });
 
@@ -436,8 +436,6 @@ describe('StorefrontViewPage — dải cam kết như web /s/[slug] trên điệ
     await waitFor(() => expect(chips(section)).toEqual(['Hàng đã qua duyệt', 'Theo dõi đơn', 'Thanh toán qua Tubu', 'Đổi trả nếu lỗi']));
     expect(section.querySelector('ul')!.getAttribute('role')).toBe('list');
     expect(section.querySelectorAll('button, a, [role="button"]')).toHaveLength(0);
-    const stats = screen.getAllByTestId('shop-stat')[0]!;
-    expect(stats.compareDocumentPosition(section) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByRole('tablist').compareDocumentPosition(section) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(document.querySelector('[data-ds="product-tile"]')!.compareDocumentPosition(section) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });

@@ -5,7 +5,7 @@ import { useSmartNavigate } from '../lib/smart-nav';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronRight, Share2, Sparkles } from 'lucide-react';
 import { publicTier, planShopSections, shopTabs, storefrontStatsInput, uniqueShopProducts, type ShopTabKey } from '@tubutree/app-core/commerce/shop-page';
-import { shopStats } from '@tubutree/app-core/commerce/shop-stats';
+import { shopStats, type ShopStat } from '@tubutree/app-core/commerce/shop-stats';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { SAMPLE_STOREFRONT_LABEL, SAMPLE_STOREFRONT_NOTE, sampleShareText } from '@tubutree/app-core/storefront-signup';
 import { getPublicStorefront, type Storefront } from '../services/storefront-api';
@@ -26,7 +26,6 @@ import { Button } from '../components/ui/button';
 import { SegmentedTabs } from '../components/ui/segmented-tabs';
 import { ShopHeader } from '../components/ui/shop-header';
 import { ShopSection } from '../components/ui/shop-section';
-import { ShopStatsRow } from '../components/ui/shop-stats-row';
 import { ShopTopBar } from '../components/ui/shop-top-bar';
 import { useTabParam } from '../hooks/use-tab-param';
 import { ShopCategoriesTab } from '../components/shop-page/shop-categories-tab';
@@ -120,8 +119,13 @@ function StorefrontShop({ sf }: { sf: Storefront }) {
   const zoneTotal = zoneCatalog.data?.pages[0]?.meta?.total;
   const collectionStats = useMemo(() => storefrontStatsInput(collections), [collections]);
   // Gian khu: số món là tổng của API theo gian (như web), không phải số món trong bộ sưu tập; sao/đã bán không tính được trên một trang nên bỏ.
-  // Đang tìm trong gian thì tổng là số kết quả, không phải số món của gian: không vẽ.
-  const stats = isZone ? (zoneTotal === undefined || zoneSearch.open ? null : { productCount: zoneTotal, ratingAvg: null, sold: null }) : collectionStats;
+  // Đang tìm trong gian thì tổng là số kết quả, không phải số món của gian: không vẽ. Gian khu không có tab "Sản phẩm (n)" nên số món ở lại dòng số liệu
+  // (`shopStatLine` bỏ mục mang nhãn số sản phẩm).
+  const stats: ShopStat[] = !isZone
+    ? shopStats(collectionStats)
+    : zoneTotal === undefined || zoneSearch.open
+      ? []
+      : [{ label: 'zone', value: String(zoneTotal), spoken: fillCopy('stats.productsSpoken', { n: zoneTotal }) }];
   const allProducts = useMemo(() => uniqueShopProducts(collections), [collections]);
   const scope = scopeId ? collections.find((c) => c.id === scopeId) : undefined;
   const scopedProducts = useMemo(
@@ -150,6 +154,8 @@ function StorefrontShop({ sf }: { sf: Storefront }) {
     <Page className="page page-bleed" style={{ background: 'var(--color-bg-canvas)' }}>
       <ShopTopBar title={sf.title} />
       <ShopHeader
+        compact
+        stats={stats}
         title={sf.title}
         coverUrl={sf.coverUrl ? apiMediaUrl(sf.coverUrl) : null}
         avatarUrl={sf.avatarUrl ? apiMediaUrl(sf.avatarUrl) : null}
@@ -170,7 +176,6 @@ function StorefrontShop({ sf }: { sf: Storefront }) {
           </>
         }
       />
-      {stats && <ShopStatsRow stats={shopStats(stats)} />}
       {sf.isSample && (
         <Box px={4} mt={2}>
           <Text variant="caption" tone="tertiary" as="div" data-testid="sample-note">{SAMPLE_STOREFRONT_NOTE}</Text>

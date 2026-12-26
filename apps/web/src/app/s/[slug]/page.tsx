@@ -137,7 +137,7 @@ export default async function StorefrontPage({
   );
 
   return (
-    <main data-page-bleed className={`${PAGE_WIDE} py-6 max-md:px-0 max-md:py-0 md:py-8 max-md:pb-[calc(90px+var(--safe-bottom))]`}>
+    <main data-page-bleed className={`${PAGE_WIDE} max-md:px-0 md:pb-8 md:pt-2 max-md:pb-[calc(90px+var(--safe-bottom))]`}>
       {/* Ghi nhớ gian hàng để đơn đặt sau đó còn ghi nhận hoa hồng CTV + áp combo của gian hàng. */}
       <StorefrontTracker slug={sf.slug} type={sf.type ?? undefined} referralCode={sf.referralCode} />
 

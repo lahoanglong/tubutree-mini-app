@@ -81,7 +81,7 @@ describe('StorefrontViewPage — gian hàng khu kiểu chợ (TB-84)', () => {
     const first = container.querySelector(CARDS)!;
     expect(first.textContent).toContain('Mua hộ đặt trước');
     expect(first.textContent).toContain('Hình minh hoạ');
-    expect(screen.getByText('25')).toBeTruthy();
+    expect(screen.getByTestId('shop-stat').textContent).toBe('25 sản phẩm');
     fireEvent.click(screen.getByRole('button', { name: 'Xem thêm' }));
     await waitFor(() => expect(container.querySelectorAll(CARDS).length).toBe(25));
     expect(screen.queryByRole('button', { name: 'Xem thêm' })).toBeNull();
@@ -101,7 +101,7 @@ describe('StorefrontViewPage — gian hàng khu kiểu chợ (TB-84)', () => {
     });
     const { container } = renderPage('an-ngon');
     await waitFor(() => expect(container.querySelector('[data-zone-body]')).not.toBeNull());
-    expect(screen.queryByText('0')).toBeNull();
+    expect(screen.queryByTestId('shop-stat')).toBeNull();
     release();
     await waitFor(() => expect(container.querySelectorAll(CARDS).length).toBe(20));
     fireEvent.click(screen.getByRole('button', { name: 'Xem thêm' }));

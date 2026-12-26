@@ -14,7 +14,6 @@ import { Badge } from '@/components/mini/badge';
 import { SegmentedTabs } from '@/components/mini/segmented-tabs';
 import { ShopHeader } from '@/components/mini/shop-header';
 import { ShopSection, type ShopSectionItem } from '@/components/mini/shop-section';
-import { ShopStatsRow } from '@/components/mini/shop-stats-row';
 import { ShopTopBar } from '@/components/mini/shop-top-bar';
 import { productHref } from '@/lib/product-href';
 import { useShallowTab } from '@/lib/use-shallow-tab';
@@ -93,7 +92,7 @@ export function StorefrontBody({ storefront: sf, head: { collections, stats, fir
     collections.length > 0 ? (
       <div
         ref={tabsRef}
-        className="sticky z-[3] bg-[var(--color-bg-canvas)] px-4 pb-2 pt-3 md:static md:px-0 lg:max-w-md"
+        className="sticky z-[3] bg-[var(--color-bg-canvas)] px-4 pb-2 pt-3 md:static md:px-0 md:pb-0 md:pt-2 lg:max-w-md"
         style={{ top: STICKY_TOP, minHeight: TABS_HEIGHT }}
       >
         <SegmentedTabs items={tabs} value={tab} onChange={(k) => openTab(k)} />
@@ -112,7 +111,8 @@ export function StorefrontBody({ storefront: sf, head: { collections, stats, fir
       <StoreLayout
         header={
           <ShopHeader
-            inStoreGrid
+            compact
+            stats={shopStats(stats)}
             title={sf.title}
             coverUrl={sf.coverUrl}
             avatarUrl={sf.avatarUrl}
@@ -132,7 +132,7 @@ export function StorefrontBody({ storefront: sf, head: { collections, stats, fir
             }
           />
         }
-        stats={<ShopStatsRow stats={shopStats(stats)} />}
+        plainHead
         intro={
           <>
             {sf.isSample && (

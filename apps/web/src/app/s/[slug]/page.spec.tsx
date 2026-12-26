@@ -170,26 +170,29 @@ describe('trang gian hàng /s/[slug] — gian hàng mẫu và lối mở gian h�
 describe('trang gian hàng — khung shop giống Mini App', () => {
   const col = (n: number) => ({ id: `c${n}`, title: `Bộ ${n}`, items: [{ id: `i${n}`, product: { ...PRODUCT, id: `p${n}`, slug: `sp-${n}`, name: `SP ${n}` } }] });
 
-  it('h1 là tên shop; bìa phẳng token không gradient; avatar là biểu tượng lá, không chữ cái', async () => {
+  it('h1 là tên shop; chưa có ảnh bìa thì không vẽ bìa, có ảnh thì vẽ; avatar là biểu tượng lá, không chữ cái', async () => {
+    mocks.sf = { ...SF, coverUrl: 'https://cdn.x/bia.jpg' };
+    expect((await html()).querySelector('[data-testid="shop-cover"] img')).not.toBeNull();
+    mocks.sf = SF;
     const box = await html();
     expect(box.querySelector('h1')!.textContent).toBe('Shop của Linh');
-    const cover = box.querySelector<HTMLElement>('[data-testid="shop-cover"]')!;
-    expect(cover.getAttribute('style')).toContain('var(--color-bg-cover)');
+    expect(box.querySelector('[data-testid="shop-cover"]')).toBeNull();
     expect(box.innerHTML).not.toContain('linear-gradient');
     const avatar = box.querySelector('[data-testid="shop-avatar"]')!;
     expect(avatar.querySelector('svg')).not.toBeNull();
     expect(avatar.textContent).toBe('');
   });
 
-  it('đầu shop nằm trong lưới StoreLayout: bìa là ô lưới từ md (ShopHeader inStoreGrid), không rơi về bố cục điện thoại', async () => {
+  it('đầu shop gọn, không khung thẻ (StoreLayout plainHead)', async () => {
     const box = await html();
-    expect(box.querySelector('[data-testid="shop-cover"]')!.className).toContain('md:col-start-1');
+    expect(box.querySelector('[data-testid="shop-header-compact"]')).not.toBeNull();
+    expect(box.querySelector('[data-testid="store-head"]')!.className).not.toContain('md:grid');
   });
 
-  it('hàng số liệu: "1 Sản phẩm"; tab Shop và "Sản phẩm (1)"; một bộ thì không có tab Danh mục', async () => {
+  it('số liệu một dòng dưới tên, số món chỉ nói ở tab "Sản phẩm (1)"; một bộ thì không có tab Danh mục', async () => {
+    mocks.sf = { ...SF, collections: [{ id: 'c1', title: 'Nổi bật', items: [{ id: 'i1', product: { ...PRODUCT, sold: 1200 } }] }] };
     const box = await html();
-    expect(box.querySelector('[data-testid="shop-stat"]')!.textContent).toContain('1');
-    expect(box.querySelector('[data-testid="shop-stat"]')!.textContent).toContain('Sản phẩm');
+    expect(Array.from(box.querySelectorAll('[data-testid="shop-meta"] [data-testid="shop-stat"]')).map((s) => s.textContent)).toEqual(['Đã bán hơn 1.200']);
     expect(Array.from(box.querySelectorAll('[role="tab"]')).map((t) => t.textContent)).toEqual(['Shop', 'Sản phẩm (1)']);
   });
 
