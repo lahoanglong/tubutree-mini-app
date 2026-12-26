@@ -19,6 +19,10 @@ describe('đáy trang theo --sticky-bar-h', () => {
     expect(read('checkout.tsx')).toContain("paddingBottom: 'calc(var(--sticky-bar-h, calc(96px + var(--safe-bottom))) + var(--space-stack-sm))'");
   });
 
+  it('Đổi rác khi chưa đăng nhập hoặc chưa có SĐT: hai dòng quà cuối trang không nằm dưới thanh đăng nhập', () => {
+    expect(read('recycle.tsx')).toContain("paddingBottom: bar ? 'calc(var(--sticky-bar-h, 9rem) + var(--space-gutter))'");
+  });
+
   it('giỏ: thanh Hoàn tác đứng trên chân giỏ theo --sticky-bar-h (giỏ trống vẫn 80)', () => {
     const src = read('cart.tsx');
     expect(src).toContain("bottom: empty ? 80 : 'calc(var(--sticky-bar-h, 224px) + var(--space-inline-md))'");

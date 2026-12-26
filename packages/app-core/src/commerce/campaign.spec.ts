@@ -121,7 +121,7 @@ describe('campaignHref', () => {
     expect(campaignHref(banner({ linkType: 'URL_INTERNAL', linkValue: '/offers' }), 'mini')).toBe('/offers');
     expect(campaignHref(banner({ linkType: 'URL_INTERNAL', linkValue: '/offers' }), 'web')).toBe('/uu-dai');
     expect(campaignHref(banner({ linkType: 'URL_INTERNAL', linkValue: '/group-buy' }), 'web')).toBe('/mua-chung');
-    expect(campaignHref(banner({ linkType: 'URL_INTERNAL', linkValue: '/rewards' }), 'web')).toBe('/kho-qua');
+    expect(campaignHref(banner({ linkType: 'URL_INTERNAL', linkValue: '/rewards' }), 'web')).toBe('/uu-dai?tab=rewards');
     expect(campaignHref(banner({ linkType: 'URL_INTERNAL', linkValue: '/browse' }), 'web')).toBe('/san-pham');
   });
   it('đích quay quà ra /quay-qua trên cả Mini và web', () => {

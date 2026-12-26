@@ -5,6 +5,7 @@ import type { CheckInStatusResponse } from '@tubutree/app-core/api/loyalty';
 import { render, type Rendered } from '@/test-utils/dom';
 
 import { CheckInStreak } from './checkin-streak';
+import { GameLoginGate } from './game-states';
 import { GardenDayActions } from './garden-day-actions';
 
 const PROFILE = { streakDays: 0, totalSeeds: 5, dailyLoginSeeds: 10, firstCheckinBonus: 0, lastCheckInAt: new Date().toISOString(), lastDewAt: null } as unknown as GameProfile;
@@ -35,6 +36,14 @@ describe('CheckInStreak (web): câu phụ theo khách vãng lai', () => {
     const c = streak({ ...STATUS, pointsBlocked: 'GUEST' });
     expect(c.textContent).toContain('Nhận +10💧 mỗi ngày');
     expect(c.textContent).not.toContain('Điểm Xanh');
+  });
+});
+
+describe('GameLoginGate (web): lối xem quà của khách chưa đăng nhập', () => {
+  it('mở tab Đổi quà của Ưu đãi', () => {
+    mounted = render(<GameLoginGate returnTo="/vuon-xanh" />);
+    const link = Array.from(mounted.container.querySelectorAll('a')).find((a) => a.textContent === 'Xem Kho quà Điểm Xanh');
+    expect(link?.getAttribute('href')).toBe('/uu-dai?tab=rewards');
   });
 });
 
