@@ -117,18 +117,52 @@ describe('MerchShelvesTab', () => {
     expect(rows(c)).toEqual(['a', 'b', 'c']);
     expect(c.textContent).toContain('Hết hàng: tự rơi khỏi kệ tới khi có hàng');
     expect(c.textContent).toContain('Thiếu mô tả ngắn');
-    expect(c.textContent).toContain('Cờ Xếp kệ (merch.shelves_enabled) đang tắt');
-    expect(c.textContent).toContain('Tubu chọn cho bạn');
+    expect(c.textContent).toContain('Kệ đang tắt: khách chưa thấy món ghim.');
+    expect(c.textContent).not.toContain('Tubu chọn cho bạn');
     expect(previewIds(c)).toEqual(['a', 'c']);
     expect(Array.from(c.querySelectorAll('[data-testid="merch-preview-phone"] [data-testid="card"]')).map((e) => e.getAttribute('data-variant'))).toEqual(['grid', 'grid']);
     expect(c.querySelectorAll('[data-testid="merch-preview-desktop"] [data-testid="card"]')).toHaveLength(2);
     expect(c.querySelector('a[href="/admin?tab=flashSales"]')?.textContent).toBe('Mở tab');
     expect(c.textContent).toContain('Mua chung');
     expect(c.querySelectorAll('a[href^="/admin?tab="]')).toHaveLength(1);
-    expect(btn(c, 'Lưu kệ')!.disabled).toBe(true);
-    expect(btn(c, 'Bỏ thay đổi')!.disabled).toBe(true);
+    expect(btn(c, 'Lưu kệ')).toBeNull();
+    expect(btn(c, 'Bỏ thay đổi')).toBeNull();
     expect(unnamedControls(c)).toEqual([]);
     expect(unlabeledFields(c)).toEqual([]);
+  });
+
+  it('kệ đang bật và lối vào nào cũng có hàng: không dải thông báo, không khối "Lối vào đang trống"', async () => {
+    api.shelf.mockImplementation(async (key: string) => shelfView(key, homePins(), { status: { enabled: true, curated: true } }));
+    api.empty.mockResolvedValue({ checkedAt: '2026-11-18T03:00:00.000Z', entrances: [] });
+    const c = await mount();
+    expect(rows(c)).toEqual(['a', 'b', 'c']);
+    expect(c.querySelector('[role="status"], [role="note"], [role="alert"]')).toBeNull();
+    expect(c.textContent).not.toContain('đang tắt');
+    expect(c.textContent).not.toContain('Lối vào');
+  });
+
+  it('không kiểm được lối vào thì vẫn báo lỗi, không im', async () => {
+    api.empty.mockRejectedValue(new ApiError('bận', 503));
+    const c = await mount();
+    expect(c.textContent).toContain('Lối vào đang trống');
+    expect(btn(c, 'Thử lại')).not.toBeNull();
+  });
+
+  it('lưu xong hay bỏ thay đổi thì thanh lưu biến mất, con trỏ bàn phím về danh sách món chứ không rơi ra ngoài', async () => {
+    const c = await mount();
+    const region = () => c.querySelector('[data-testid="merch-pins"]');
+    click(c.querySelector('[aria-label="Đưa \\"Món a\\" xuống"]'));
+    btn(c, 'Bỏ thay đổi')!.focus();
+    click(btn(c, 'Bỏ thay đổi'));
+    expect(btn(c, 'Bỏ thay đổi')).toBeNull();
+    expect(document.activeElement).toBe(region());
+    api.save.mockImplementation(async (key: string) => shelfView(key, homePins(), { version: 'v2' }));
+    click(c.querySelector('[aria-label="Đưa \\"Món a\\" xuống"]'));
+    btn(c, 'Lưu kệ')!.focus();
+    click(btn(c, 'Lưu kệ'));
+    await flush();
+    expect(btn(c, 'Lưu kệ')).toBeNull();
+    expect(document.activeElement).toBe(region());
   });
 
   it('thêm món qua ô tìm: hỏi máy chủ món đó theo kệ đang mở, thêm cuối, khoá đổi kệ; Lưu gửi đúng thứ tự và phiên bản; thêm trùng thì báo', async () => {
@@ -152,9 +186,9 @@ describe('MerchShelvesTab', () => {
       { productId: 'c', startsAt: null, endsAt: null, note: null },
       { productId: 'p9', startsAt: null, endsAt: null, note: null },
     ]);
-    expect(c.textContent).toContain('Đã lưu kệ. Cờ Xếp kệ đang tắt nên khách chưa thấy thay đổi.');
+    expect(c.textContent).toContain('Đã lưu kệ. Kệ đang tắt nên khách chưa thấy thay đổi.');
     expect(c.querySelector('select')!.disabled).toBe(false);
-    expect(btn(c, 'Lưu kệ')!.disabled).toBe(true);
+    expect(btn(c, 'Lưu kệ')).toBeNull();
 
     click(btn(c, 'Chọn: Thêm món vào kệ'));
     await flush();
@@ -178,7 +212,7 @@ describe('MerchShelvesTab', () => {
     expect(rows(c)).toEqual(['c', 'b', 'a']);
     click(btn(c, 'Bỏ thay đổi'));
     expect(rows(c)).toEqual(['a', 'b', 'c']);
-    expect(btn(c, 'Lưu kệ')!.disabled).toBe(true);
+    expect(btn(c, 'Lưu kệ')).toBeNull();
   });
 
   it('nút ↑/↓ và Gỡ sửa bản nháp; chưa bấm Lưu thì không ghi gì', async () => {
@@ -215,13 +249,17 @@ describe('MerchShelvesTab', () => {
     await flush();
     expect(c.querySelector('[role="alert"]')?.textContent).toContain('Kệ vừa được người khác lưu');
     expect(btn(c, 'Lưu kệ')!.disabled).toBe(true);
+    // Bỏ thay đổi khi kệ đã cũ: thanh lưu biến mất nhưng lời báo và nút Tải lại phải còn.
+    click(btn(c, 'Bỏ thay đổi'));
+    expect(c.querySelectorAll('[role="alert"]')).toHaveLength(1);
+    expect(btn(c, 'Tải lại kệ')).not.toBeNull();
 
     api.shelf.mockResolvedValueOnce(shelfView('home_featured', [pinView('x', 0)], { version: 'v2' }));
     click(btn(c, 'Tải lại kệ'));
     await flush();
     expect(rows(c)).toEqual(['x']);
     expect(c.textContent).not.toContain('Kệ vừa được người khác lưu');
-    expect(btn(c, 'Lưu kệ')!.disabled).toBe(true);
+    expect(btn(c, 'Lưu kệ')).toBeNull();
   });
 
   it('món chưa có ảnh: báo ngay trên màn và khoá Lưu (máy chủ cũng chặn)', async () => {
@@ -242,18 +280,19 @@ describe('MerchShelvesTab', () => {
     expect(rows(c)).toEqual(['r1']);
     const cards = Array.from(c.querySelectorAll('[data-testid="merch-preview-phone"] [data-testid="card"]'));
     expect(cards.map((e) => [e.getAttribute('data-variant'), e.getAttribute('data-rank')])).toEqual([['rank', '']]);
+    expect(c.textContent).toContain('Tubu chọn cho bạn');
   });
 
   it('đổi sang Banner/Combo Trang chủ: chỉ tải khi mở, bản nháp Món ghim còn nguyên khi quay lại', async () => {
     const c = await mount();
     expect(api.order).not.toHaveBeenCalled();
     click(c.querySelector('[aria-label="Đưa \\"Món a\\" xuống"]'));
-    click(btn(c, 'Banner Trang chủ'));
+    click(btn(c, 'Banner'));
     await flush();
     expect(api.order).toHaveBeenCalledWith('home_banners');
-    expect(btn(c, 'Banner Trang chủ')!.getAttribute('aria-pressed')).toBe('true');
+    expect(btn(c, 'Banner')!.getAttribute('aria-pressed')).toBe('true');
     expect(c.querySelector('[data-testid="merch-order"]')?.closest('[hidden]')).toBeNull();
-    click(btn(c, 'Combo Trang chủ'));
+    click(btn(c, 'Combo'));
     await flush();
     expect(api.order).toHaveBeenLastCalledWith('home_combos');
     click(btn(c, 'Món ghim'));

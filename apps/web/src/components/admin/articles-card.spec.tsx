@@ -69,7 +69,7 @@ vi.mock('./product-picker', () => ({
   ),
 }));
 
-import { ArticlesCard } from './articles-card';
+import { ArticlesCard, type ArticleBoard } from './articles-card';
 
 const LOADED_AT = '2026-11-20T01:00:00.000Z';
 const SAVED_AT = '2026-11-21T08:30:00.000Z';
@@ -107,8 +107,8 @@ const full = (id: string, status: string, over: Record<string, unknown> = {}) =>
 const QUALITY_OK = { block: [], warn: [], stats: { words: 812, internalLinks: 3, images: 2, sources: 1, similarity: 0.04, similarSlug: 'bai-khac' } };
 
 let mounted: Rendered | null = null;
-const mount = async (role: 'ADMIN' | 'STAFF' = 'ADMIN') => {
-  mounted = render(<ArticlesCard role={role} />);
+const mount = async (role: 'ADMIN' | 'STAFF' = 'ADMIN', board: ArticleBoard = 'articles') => {
+  mounted = render(<ArticlesCard role={role} board={board} />);
   await flush(6);
   return mounted.container;
 };
@@ -314,17 +314,16 @@ describe('ArticlesCard: danh sách và hai bảng', () => {
     expect(rows[0]).toContain('Nháp');
     expect(rows[1]).toContain('Chờ duyệt');
     expect(rows[2]).toContain('Đang đăng');
-    click(btn(c, 'Chủ đề'));
-    await flush(4);
-    expect(c.textContent).toContain('Mẹ và bé');
-    expect(c.textContent).toContain('/cam-nang/chu-de/me-va-be · 2 bài đang đăng');
-    expect(c.textContent).toContain('Đang tắt');
+    expect(c.querySelector('[aria-label="Chọn bảng Cẩm nang"]')).toBeNull();
+    mounted!.unmount();
+    const t = await mount('ADMIN', 'topics');
+    expect(t.textContent).toContain('Mẹ và bé');
+    expect(t.textContent).toContain('/cam-nang/chu-de/me-va-be · 2 bài đang đăng');
+    expect(t.textContent).toContain('Đang tắt');
   });
 
   it('thêm chủ đề: tên tự sinh slug, lưu gửi đủ trường rồi quay về danh sách', async () => {
-    const c = await mount();
-    click(btn(c, 'Chủ đề'));
-    await flush(4);
+    const c = await mount('ADMIN', 'topics');
     click(btn(c, 'Thêm chủ đề'));
     await flush(2);
     typeInto(labelled(c, 'Tên chủ đề'), 'Quà Tết');
@@ -339,9 +338,7 @@ describe('ArticlesCard: danh sách và hai bảng', () => {
 
 describe('Chủ đề: chỉ quản trị viên thêm và sửa', () => {
   it('nhân viên xem được danh sách nhưng không có nút Thêm chủ đề / Sửa; có lời nói rõ', async () => {
-    const c = await mount('STAFF');
-    click(btn(c, 'Chủ đề'));
-    await flush(4);
+    const c = await mount('STAFF', 'topics');
     expect(c.textContent).toContain('Mẹ và bé');
     expect(btn(c, 'Thêm chủ đề')).toBeNull();
     const li = Array.from(c.querySelectorAll('li')).find((x) => x.textContent?.includes('Mẹ và bé'))!;
@@ -350,18 +347,14 @@ describe('Chủ đề: chỉ quản trị viên thêm và sửa', () => {
   });
 
   it('quản trị viên có nút Thêm chủ đề và Sửa', async () => {
-    const c = await mount('ADMIN');
-    click(btn(c, 'Chủ đề'));
-    await flush(4);
+    const c = await mount('ADMIN', 'topics');
     expect(btn(c, 'Thêm chủ đề')).not.toBeNull();
     const li = Array.from(c.querySelectorAll('li')).find((x) => x.textContent?.includes('Mẹ và bé'))!;
     expect(byText(li, 'button', 'Sửa')).not.toBeNull();
   });
 
   it('chữ CẢNH BÁO trong tên hay đoạn mở: phải tích xác nhận mới lưu, và gửi warnAck; câu CHẶN khoá nút Lưu', async () => {
-    const c = await mount();
-    click(btn(c, 'Chủ đề'));
-    await flush(4);
+    const c = await mount('ADMIN', 'topics');
     click(btn(c, 'Thêm chủ đề'));
     await flush(2);
     typeInto(labelled(c, 'Tên chủ đề'), 'Nước rửa tự nhiên');
@@ -840,9 +833,8 @@ describe('ArticleEditor: vùng báo chữ và duyệt đăng', () => {
       expect(li.textContent).toContain('hẹn đăng 07:00 05/01/2099');
       expect(li.textContent).not.toContain('Đang đăng');
       expect(byText(li, 'a', 'Xem trên web')).toBeNull();
-      click(btn(c, 'Lịch đăng'));
-      await flush(3);
-      expect(c.querySelectorAll('[data-day]')).toHaveLength(28);
+      mounted!.unmount();
+      expect((await mount('ADMIN', 'schedule')).querySelectorAll('[data-day]')).toHaveLength(28);
     });
   });
 
@@ -1263,40 +1255,82 @@ describe('ArticleEditor: gộp bài, ẩn khỏi Google, đổi link', () => {
   });
 });
 
-describe('ArticlesCard: AI soạn bài SEO', () => {
+describe('ArticlesCard: để AI soạn cả bài', () => {
+  const dialog = () => document.querySelector<HTMLElement>('[role="dialog"]');
+  const openAi = async (c: HTMLElement) => {
+    click(btn(c, 'Viết bài mới'));
+    await flush(3);
+    click(btn(c, 'Để AI soạn'));
+    await flush(3);
+    return dialog()!;
+  };
+
+  it('danh sách không còn khối AI; nút "Để AI soạn" nằm ở bài mới, ẩn khi đã gõ dở và không có ở bài đang sửa', async () => {
+    const c = await mount();
+    expect(labelled(c, 'Từ khoá chính')).toBeNull();
+    expect(btn(c, 'Để AI soạn')).toBeNull();
+    await openArticle(c, 'Bài a');
+    expect(btn(c, 'Để AI soạn')).toBeNull();
+    click(btn(c, '← Về danh sách'));
+    await flush(2);
+    click(btn(c, 'Viết bài mới'));
+    await flush(2);
+    expect(btn(c, 'Để AI soạn')).not.toBeNull();
+    typeInto(labelled(c, 'Tiêu đề'), 'Đang gõ dở');
+    await flush(2);
+    expect(btn(c, 'Để AI soạn')).toBeNull();
+  });
+
+  it('đóng ngăn khi đã điền thì hỏi trước; đang soạn thì chưa đóng được', async () => {
+    mocks.aiSeo.mockImplementation(() => new Promise(() => undefined));
+    const c = await mount();
+    const panel = await openAi(c);
+    typeInto(labelled(panel, 'Từ khoá chính'), 'rửa bình sữa');
+    click(panel.querySelector('[aria-label="Đóng"]'));
+    await flush(2);
+    expect(confirmDialog()?.textContent).toContain('Bỏ thay đổi chưa lưu?');
+    answerConfirm(false);
+    await flush(2);
+    fillBrief(panel);
+    click(btn(panel, 'AI soạn bài'));
+    await flush(3);
+    click(panel.querySelector('[aria-label="Đóng"]'));
+    await flush(2);
+    expect(confirmDialog()).toBeNull();
+    expect(dialog()).not.toBeNull();
+  });
+
   it('cần từ khoá và phiếu; chủ đề chỉ liệt kê chủ đề đang bật, mặc định để AI tự chọn; xong thì mở bài nháp vừa lưu kèm dàn ý', async () => {
     const c = await mount('STAFF');
-    const panel = c.querySelector<HTMLElement>('[data-testid="seo-draft-panel"]')!;
-    expect(btn(panel, 'AI soạn bài SEO')).toBeNull();
-    click(btn(panel, 'Điền phiếu'));
-    expect(btn(panel, 'AI soạn bài SEO')!.disabled).toBe(true);
+    const panel = await openAi(c);
+    expect(btn(panel, 'AI soạn bài')!.disabled).toBe(true);
     fillBrief(panel);
-    expect(btn(panel, 'AI soạn bài SEO')!.disabled).toBe(true);
+    expect(btn(panel, 'AI soạn bài')!.disabled).toBe(true);
     const topic = labelled(panel, 'Chủ đề') as HTMLSelectElement;
     await flush(2);
     expect(Array.from(topic.options).map((o) => o.textContent)).toEqual(['AI tự chọn', 'Mẹ và bé']);
     typeInto(labelled(panel, 'Từ khoá chính'), '  rửa bình sữa ');
-    click(btn(panel, 'AI soạn bài SEO'));
+    click(btn(panel, 'AI soạn bài'));
     await flush(8);
+    expect(dialog()).toBeNull();
     expect(mocks.aiSeo).toHaveBeenCalledWith({ focusKeyword: 'rửa bình sữa', topicId: null, brief: BRIEF });
     expect(mocks.create).not.toHaveBeenCalled();
     expect((labelled(c, 'Tiêu đề') as HTMLInputElement).value).toBe('Cách rửa bình sữa cho bé');
     expect(c.textContent).toContain('AI đã soạn và lưu thành bản nháp, chưa đăng. Dàn ý: Rửa ngay sau cữ bú · Phơi khô.');
   });
 
-  it('chọn chủ đề thì gửi kèm; AI lỗi thì báo ngay dưới hàng và vẫn ở danh sách', async () => {
+  it('chọn chủ đề thì gửi kèm; AI lỗi thì báo ngay trong ngăn, chữ đã điền còn nguyên', async () => {
     mocks.aiSeo.mockRejectedValue(new ApiError('AI đang soạn bài khác, thử lại sau ít phút', 503));
     const c = await mount();
-    const panel = c.querySelector<HTMLElement>('[data-testid="seo-draft-panel"]')!;
+    const panel = await openAi(c);
     typeInto(labelled(panel, 'Từ khoá chính'), 'kem chống nắng');
     selectValue(labelled(panel, 'Chủ đề'), 't1');
-    click(btn(panel, 'Điền phiếu'));
     fillBrief(panel);
-    click(btn(panel, 'AI soạn bài SEO'));
+    click(btn(panel, 'AI soạn bài'));
     await flush(8);
     expect(mocks.aiSeo).toHaveBeenCalledWith({ focusKeyword: 'kem chống nắng', topicId: 't1', brief: BRIEF });
     expect(panel.querySelector('[role="alert"]')!.textContent).toContain('AI đang soạn bài khác');
-    expect(c.querySelector('[aria-label="Danh sách bài"]')).not.toBeNull();
+    expect(labelled(panel, 'Từ khoá chính')!.value).toBe('kem chống nắng');
     expect(unlabeledFields(panel)).toEqual([]);
   });
 });

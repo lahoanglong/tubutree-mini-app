@@ -3,12 +3,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AdminImage } from '@/components/admin/admin-image';
-import { BTN_PRIMARY, BTN_SECONDARY, BTN_SMALL, ListSkeleton, LoadError, Notice, ToneBadge } from '@/components/admin/ui';
+import { BTN_SECONDARY, BTN_SMALL, ListSkeleton, LoadError, Notice, ToneBadge } from '@/components/admin/ui';
 import { actionErrorText, loadErrorText } from '@/lib/admin-error-text';
 import { formatVnRange } from '@/lib/admin-campaign-form';
 import { ApiError } from '@/lib/client-api';
 import { getMerchOrder, saveMerchOrder, type MerchOrderItem, type MerchOrderKind, type MerchOrderView } from './api';
 import { movePin } from './editor';
+import { SaveBar, useFocusWhenClean } from './save-bar';
 
 const COPY: Record<MerchOrderKind, { noun: string; empty: string; hint: (n: number) => string }> = {
   home_banners: {
@@ -69,6 +70,7 @@ export function MerchOrderPanel({ kind }: { kind: MerchOrderKind }) {
   const view = query.data;
   const saved = view?.items ?? [];
   const dirty = !sameOrder(draft, saved);
+  const { region, arm } = useFocusWhenClean(dirty);
   const slots = homeSlots(draft, view?.homeLimit ?? 0);
 
   const move = (from: number, to: number, focus: boolean) => {
@@ -91,6 +93,7 @@ export function MerchOrderPanel({ kind }: { kind: MerchOrderKind }) {
         view.version,
         draft.map((d) => d.id),
       );
+      arm();
       qc.setQueryData(['admin-merch-order', kind], next);
       setMessage({ tone: 'success', text: 'Đã lưu thứ tự. Khách thấy thứ tự mới trong khoảng một phút.' });
     } catch (e) {
@@ -111,13 +114,8 @@ export function MerchOrderPanel({ kind }: { kind: MerchOrderKind }) {
   if (query.isPending) return <ListSkeleton label={`Đang tải ${copy.noun}`} rows={3} />;
   if (query.isError) return <LoadError message={loadErrorText(query.error)} onRetry={reload} retrying={query.isFetching} />;
 
-  return (
-    <div className="space-y-3" data-testid="merch-order" data-kind={kind}>
-      <p className="text-sm text-stone-600">{copy.hint(view!.homeLimit)} Kéo số thứ tự hoặc bấm ↑ ↓ để đổi chỗ.</p>
-      <p aria-live="polite" className="sr-only">
-        {announce}
-      </p>
-      {view!.truncated && <Notice tone="warning">Có hơn 40 {copy.noun}: chỉ xếp được 40 mục đầu, lưu xong các mục còn lại đứng sau. Tắt bớt mục cũ ở tab của nó.</Notice>}
+  const alerts = (
+    <>
       {conflict && (
         <div role="alert" className="flex flex-wrap items-center gap-2 rounded-control border border-warning-fg bg-warning-bg px-3 py-2 text-sm text-warning-fg">
           <span className="min-w-0 flex-1 break-words">Danh sách vừa đổi (có người xếp lại hoặc sửa một mục). Tải lại để xem bản mới; thứ tự chưa lưu sẽ mất.</span>
@@ -131,6 +129,17 @@ export function MerchOrderPanel({ kind }: { kind: MerchOrderKind }) {
           {message.text}
         </Notice>
       )}
+    </>
+  );
+
+  return (
+    <div ref={region} tabIndex={-1} className="space-y-2 outline-none" data-testid="merch-order" data-kind={kind}>
+      <p className="text-sm text-stone-600">{copy.hint(view!.homeLimit)}</p>
+      <p aria-live="polite" className="sr-only">
+        {announce}
+      </p>
+      {view!.truncated && <Notice tone="warning">Có hơn 40 {copy.noun}: chỉ xếp được 40 mục đầu, lưu xong các mục còn lại đứng sau. Tắt bớt mục cũ ở tab của nó.</Notice>}
+      {!dirty && alerts}
 
       {draft.length === 0 ? (
         <p data-testid="merch-order-empty" className="rounded-card border border-dashed border-stone-300 px-3 py-6 text-center text-sm text-stone-600">
@@ -214,24 +223,21 @@ export function MerchOrderPanel({ kind }: { kind: MerchOrderKind }) {
         </ol>
       )}
 
-      {draft.length > 1 && (
-        <div className="flex flex-wrap items-center gap-2">
-          <button type="button" className={BTN_PRIMARY} disabled={!dirty || busy || conflict} onClick={() => void onSave()}>
-            {busy ? 'Đang lưu…' : 'Lưu thứ tự'}
-          </button>
-          <button
-            type="button"
-            className={BTN_SECONDARY}
-            disabled={!dirty || busy}
-            onClick={() => {
-              setDraft(saved);
-              setMessage(null);
-            }}
-          >
-            Bỏ thay đổi
-          </button>
-          {dirty && <span className="text-xs text-stone-600">Có thay đổi chưa lưu</span>}
-        </div>
+      {dirty && (
+        <SaveBar
+          saveLabel="Lưu thứ tự"
+          saving={busy}
+          saveDisabled={busy || conflict}
+          discardDisabled={busy}
+          onSave={() => void onSave()}
+          onDiscard={() => {
+            arm();
+            setDraft(saved);
+            setMessage(null);
+          }}
+          note="Có thay đổi chưa lưu"
+          alerts={alerts}
+        />
       )}
     </div>
   );

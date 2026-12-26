@@ -136,13 +136,9 @@ export function SearchTermsCard() {
         </Notice>
       )}
 
-      <div className="space-y-3" data-testid="zero-result-terms">
+      <div className="space-y-2" data-testid="zero-result-terms">
         <h2 className="text-base font-semibold">Từ khoá tìm chưa ra ({ZERO_RESULT_DAYS} ngày)</h2>
-        <p className="text-sm text-stone-600">
-          Cụm khách gõ mà ô tìm không ra món nào, nhiều lượt nhất trước (đã bỏ email, số điện thoại, chuỗi gõ bừa). Chạm cụm gợi ý &ldquo;→ …&rdquo; là
-          tạo từ đồng nghĩa ngay (gợi ý lấy từ cụm tìm phổ biến dự phòng bên dưới và cụm khách hay tìm ra hàng, khớp cả có dấu lẫn không dấu).
-          &ldquo;Tự gõ&rdquo; điền sẵn cụm vào ô bên dưới để bạn gõ cụm tìm thay khác.
-        </p>
+        <p className="text-sm text-stone-600">Ghép cụm khách gõ với cụm có trong tên hàng để lần sau tìm ra món.</p>
         {zero.isLoading ? (
           <ListSkeleton label="Đang tải từ khoá tìm chưa ra" rows={2} />
         ) : zero.isError ? (
@@ -259,9 +255,7 @@ export function SearchTermsCard() {
 
       <div className="space-y-3">
         <h2 className="text-base font-semibold">Cụm tìm phổ biến dự phòng</h2>
-        <p className="text-sm text-stone-600">
-          Dùng khi dữ liệu tìm kiếm 14 ngày chưa đủ 4 cụm (mỗi cụm cần từ 3 người tìm ra hàng). Mỗi dòng một cụm, tối đa {POPULAR_TERMS_MAX} cụm.
-        </p>
+        <p className="text-sm text-stone-600">Hiện khi chưa đủ cụm khách hay tìm; mỗi dòng một cụm, tối đa {POPULAR_TERMS_MAX} cụm.</p>
         {pop.isLoading ? (
           <ListSkeleton label="Đang tải cụm tìm phổ biến" rows={1} />
         ) : pop.isError ? (

@@ -123,6 +123,8 @@ describe('SearchTermsCard', () => {
     });
     expect(calls.some((x) => x.url.includes('/admin/search-synonyms/zero-results?days=14'))).toBe(true);
     expect(c.textContent).toContain('Từ khoá tìm chưa ra (14 ngày)');
+    // Một câu trước danh sách: đoạn dài đẩy dòng đầu xuống dưới màn đầu.
+    expect(c.querySelector('[data-testid="zero-result-terms"] > p')!.textContent!.split('. ')).toHaveLength(1);
     const rows = c.querySelectorAll('ul[aria-label="Từ khoá tìm chưa ra"] li');
     expect(rows).toHaveLength(2);
     expect(rows[0]!.textContent).toContain('nước tẩy bồn cầu · 12 lượt · 7 người · gần nhất 22/11/2026');
