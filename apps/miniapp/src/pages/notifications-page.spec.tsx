@@ -24,7 +24,8 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock('zmp-ui', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
-  Page: ({ children }: { children: ReactNode }) => <div data-testid="page">{children}</div>,
+  // Lớp zaui-page: Sheet của ZaUI khoá cuộn bằng cách gắn `disable-scrolling` lên phần tử này.
+  Page: ({ children }: { children: ReactNode }) => <div data-testid="page" className="zaui-page">{children}</div>,
   useNavigate: () => mocks.navigate,
   useSnackbar: () => ({ openSnackbar: mocks.openSnackbar, closeSnackbar: vi.fn() }),
   useLocation: () => ({ pathname: '/notifications', search: '', state: null }),
@@ -249,15 +250,75 @@ describe('Trang Thông báo: chi tiết thông báo', () => {
     expect(screen.getAllByRole('button', { name: /Đơn TT001|50 điểm Xanh/ })).toHaveLength(2);
   });
 
-  it('"Xoá tin đã đọc": gọi máy chủ một lần, chỉ tin đã đọc biến mất, tin chưa đọc còn (tubu-w135)', async () => {
+  const moreButton = () => document.querySelector('[data-notification-groups] button[aria-label="Thêm thao tác"]');
+  const clearRead = async () => {
+    fireEvent.click(moreButton()!);
+    fireEvent.click(await screen.findByRole('button', { name: 'Xoá tin đã đọc' }));
+  };
+
+  it('hàng lọc chỉ có chip và nút "Thêm thao tác": chip nằm trong một hàng cuộn ngang, không xuống dòng', async () => {
+    renderPage();
+    await screen.findByRole('button', { name: /Đơn TT001/ });
+    const row = screen.getByRole('group', { name: 'Lọc thông báo theo nhóm' });
+    expect(row).toHaveClass('scroll-x');
+    expect(within(row).getAllByRole('button').map((b) => b.textContent)).toEqual(['Tất cả', 'Đơn hàng', 'Ưu đãi', 'Điểm & thưởng']);
+    expect(document.querySelector('[data-notification-groups]')!.outerHTML).not.toContain('flex-wrap');
+    expect(screen.queryByRole('button', { name: 'Xoá tin đã đọc' })).toBeNull();
+    expect(moreButton()).not.toBeNull();
+  });
+
+  it('không có tin đã đọc thì không có nút "Thêm thao tác"', async () => {
+    mocks.getNotifications.mockResolvedValue([ORDER_UNREAD]);
+    renderPage();
+    await screen.findByRole('button', { name: /Đơn TT001/ });
+    expect(moreButton()).toBeNull();
+  });
+
+  it('"Xoá tin đã đọc": gọi máy chủ một lần, chỉ tin đã đọc biến mất, tin chưa đọc còn, menu đóng (tubu-w135)', async () => {
     mocks.clearReadNotifications.mockResolvedValue({ ok: true, count: 1 });
     renderPage();
     await screen.findByRole('button', { name: /Đơn TT001/ });
-    fireEvent.click(screen.getByRole('button', { name: 'Xoá tin đã đọc' }));
+    await clearRead();
     await waitFor(() => expect(screen.queryByRole('button', { name: /50 điểm Xanh/ })).toBeNull());
     expect(mocks.clearReadNotifications).toHaveBeenCalledTimes(1);
     expect(screen.getByRole('button', { name: /Đơn TT001/ })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Xoá tin đã đọc' })).toBeNull();
+    expect(moreButton()).toBeNull();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('mọi tin đều đã đọc: xoá xong ra màn trống và trang cuộn lại được', async () => {
+    mocks.getNotifications.mockResolvedValue([POINTS_READ]);
+    mocks.clearReadNotifications.mockResolvedValue({ ok: true, count: 1 });
+    renderPage();
+    await screen.findByRole('button', { name: /50 điểm Xanh/ });
+    fireEvent.click(moreButton()!);
+    await waitFor(() => expect(screen.getByTestId('page')).toHaveClass('disable-scrolling'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Xoá tin đã đọc' }));
+    await screen.findByText('Chưa có thông báo nào');
+    await waitFor(() => expect(screen.getByTestId('page')).not.toHaveClass('disable-scrolling'));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('xoá xong rồi đọc một tin mới: nút "⋯" hiện lại nhưng menu không tự mở', async () => {
+    mocks.clearReadNotifications.mockResolvedValue({ ok: true, count: 1 });
+    renderPage();
+    await screen.findByRole('button', { name: /Đơn TT001/ });
+    await clearRead();
+    await waitFor(() => expect(moreButton()).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    fireEvent.click(screen.getByRole('button', { name: /Đơn TT001/ }));
+    await waitFor(() => expect(moreButton()).not.toBeNull());
+    expect(screen.queryByRole('dialog', { name: 'Thêm thao tác' })).toBeNull();
+  });
+
+  it('đang xoá: menu còn mở, nút báo bận và bấm lại không gửi lệnh thứ hai', async () => {
+    mocks.clearReadNotifications.mockReturnValue(new Promise(() => undefined));
+    renderPage();
+    await screen.findByRole('button', { name: /Đơn TT001/ });
+    await clearRead();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Xoá tin đã đọc' })).toHaveAttribute('aria-busy', 'true'));
+    fireEvent.click(screen.getByRole('button', { name: 'Xoá tin đã đọc' }));
+    expect(mocks.clearReadNotifications).toHaveBeenCalledTimes(1);
   });
 
   it('xoá một tin từ màn chi tiết: gọi máy chủ với đúng id, tin rời danh sách (tubu-w135)', async () => {
@@ -285,10 +346,11 @@ describe('Trang Thông báo: chi tiết thông báo', () => {
     mocks.clearReadNotifications.mockRejectedValueOnce(new Error('Máy chủ bận'));
     renderPage();
     await screen.findByRole('button', { name: /Đơn TT001/ });
-    fireEvent.click(screen.getByRole('button', { name: 'Xoá tin đã đọc' }));
+    await clearRead();
     await waitFor(() => expect(document.querySelector('[data-notification-groups] + [role="alert"]')).not.toBeNull());
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(screen.getByRole('button', { name: /50 điểm Xanh/ })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Xoá tin đã đọc' })).toBeInTheDocument();
+    expect(moreButton()).not.toBeNull();
   });
 
   it('"Xoá tin đã đọc" hết hạn mà máy chủ đã xoá xong: không còn tin đã đọc thì lời báo lỗi biến mất cùng nút', async () => {
@@ -296,8 +358,8 @@ describe('Trang Thông báo: chi tiết thông báo', () => {
     mocks.clearReadNotifications.mockRejectedValueOnce(new Error('Máy chủ bận'));
     renderPage();
     await screen.findByRole('button', { name: /Đơn TT001/ });
-    fireEvent.click(screen.getByRole('button', { name: 'Xoá tin đã đọc' }));
-    await waitFor(() => expect(screen.queryByRole('button', { name: 'Xoá tin đã đọc' })).toBeNull());
+    await clearRead();
+    await waitFor(() => expect(moreButton()).toBeNull());
     expect(document.querySelector('[data-notification-groups] + [role="alert"]')).toBeNull();
   });
 

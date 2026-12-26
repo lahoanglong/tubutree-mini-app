@@ -129,14 +129,79 @@ describe('hộp thông báo: nhóm, xoá tin đã đọc, xoá một tin (tubu-w
     expect(smallTouchTargets(container)).toEqual([]);
   });
 
-  it('"Xoá tin đã đọc": gọi /clear-read một lần, tin đã đọc biến mất, tin chưa đọc còn, nút ẩn', async () => {
+  const moreButton = (c: HTMLElement) => c.querySelector<HTMLButtonElement>('[data-notification-groups] button[aria-label="Thêm thao tác"]');
+  const clearRead = async (c: HTMLElement) => {
+    click(moreButton(c)!);
+    await flush(2);
+    click(byText(dialog()!, 'button', 'Xoá tin đã đọc') as HTMLElement);
+  };
+  const clearCalls = () => mocks.post.mock.calls.filter(([p]) => p === '/me/notifications/clear-read');
+
+  it('hàng lọc chỉ có chip và nút "Thêm thao tác": chip nằm trong một hàng cuộn ngang, không xuống dòng', async () => {
     const { container } = await mount();
-    click(byText(container, 'button', 'Xoá tin đã đọc') as HTMLElement);
+    const bar = container.querySelector<HTMLElement>('[data-notification-groups]')!;
+    const row = bar.querySelector<HTMLElement>('[role="group"][aria-label="Lọc thông báo theo nhóm"]')!;
+    expect(row.className.split(/\s+/)).toContain('scroll-x');
+    expect(Array.from(row.querySelectorAll('button')).map((b) => b.textContent)).toEqual(['Tất cả', 'Đơn hàng', 'Ưu đãi', 'Điểm & thưởng']);
+    expect(bar.outerHTML).not.toContain('flex-wrap');
+    expect(byText(container, 'button', 'Xoá tin đã đọc')).toBeNull();
+    expect(moreButton(container)).not.toBeNull();
+  });
+
+  it('không có tin đã đọc thì không có nút "Thêm thao tác"', async () => {
+    mocks.get.mockResolvedValue([ORDER_UNREAD]);
+    const { container } = await mount();
+    expect(chip(container, 'Tất cả')).toBeDefined();
+    expect(moreButton(container)).toBeNull();
+  });
+
+  it('"Xoá tin đã đọc": gọi /clear-read một lần, tin đã đọc biến mất, tin chưa đọc còn, menu đóng và nút ẩn, focus vào danh sách', async () => {
+    const { container } = await mount();
+    await clearRead(container);
     await flush(6);
-    expect(mocks.post).toHaveBeenCalledWith('/me/notifications/clear-read');
+    expect(clearCalls()).toHaveLength(1);
     expect(byText(container, 'button', '50 điểm Xanh')).toBeNull();
     expect(byText(container, 'button', 'Đơn TT001')).not.toBeNull();
-    expect(byText(container, 'button', 'Xoá tin đã đọc')).toBeNull();
+    expect(dialog()).toBeNull();
+    expect(moreButton(container)).toBeNull();
+    expect(document.activeElement).toBe(container.querySelector('ul'));
+  });
+
+  it('đóng menu lúc đang xoá: xoá xong focus vẫn vào danh sách, không rơi về đầu trang', async () => {
+    let done!: (v: unknown) => void;
+    mocks.post.mockReturnValue(new Promise((r) => { done = r; }));
+    const { container } = await mount();
+    moreButton(container)!.focus();
+    await clearRead(container);
+    await flush(2);
+    click(dialog()!.querySelector<HTMLElement>('[aria-label="Đóng"]')!);
+    await flush(2);
+    expect(document.activeElement).toBe(moreButton(container));
+    done({ ok: true, count: 1 });
+    await flush(6);
+    expect(moreButton(container)).toBeNull();
+    expect(document.activeElement).toBe(container.querySelector('ul'));
+  });
+
+  it('xoá xong rồi đọc một tin mới: nút "⋯" hiện lại nhưng menu không tự mở', async () => {
+    const { container } = await mount();
+    await clearRead(container);
+    await flush(6);
+    expect(moreButton(container)).toBeNull();
+    await openRow(container, 'Đơn TT001');
+    await flush(4);
+    expect(moreButton(container)).not.toBeNull();
+    expect(byText(document.body, 'button', 'Xoá tin đã đọc')).toBeNull();
+  });
+
+  it('đang xoá: menu còn mở, nút báo bận và bấm lại không gửi lệnh thứ hai', async () => {
+    mocks.post.mockReturnValue(new Promise(() => undefined));
+    const { container } = await mount();
+    await clearRead(container);
+    await flush(2);
+    click(dialog()!.querySelector<HTMLButtonElement>('button[aria-busy="true"]')!);
+    await flush(2);
+    expect(clearCalls()).toHaveLength(1);
   });
 
   it('xoá một tin từ chi tiết: gọi DELETE đúng id, đóng chi tiết, tin rời danh sách', async () => {
@@ -182,10 +247,11 @@ describe('hộp thông báo: nhóm, xoá tin đã đọc, xoá một tin (tubu-w
     const { ApiError } = await import('@/lib/client-api');
     mocks.post.mockImplementation((path: string) => (path === '/me/notifications/clear-read' ? Promise.reject(new ApiError('Máy chủ bận', 503, 'X')) : Promise.resolve({})));
     const { container } = await mount();
-    click(byText(container, 'button', 'Xoá tin đã đọc') as HTMLElement);
+    await clearRead(container);
     await flush(6);
     expect(byText(container, 'button', '50 điểm Xanh')).not.toBeNull();
-    expect(byText(container, 'button', 'Xoá tin đã đọc')).not.toBeNull();
+    expect(dialog()).toBeNull();
+    expect(moreButton(container)).not.toBeNull();
     expect(container.querySelector('[data-notification-groups] + [role="alert"]')?.textContent ?? '').not.toBe('');
   });
 
@@ -195,9 +261,10 @@ describe('hộp thông báo: nhóm, xoá tin đã đọc, xoá một tin (tubu-w
     mocks.get.mockImplementation((path: string) => (path === '/me/notifications' ? Promise.resolve(listCalls++ === 0 ? [ORDER_UNREAD, POINTS_READ] : [ORDER_UNREAD]) : Promise.resolve([ORDER_UNREAD, POINTS_READ])));
     mocks.post.mockRejectedValueOnce(new ApiError('Máy chủ bận', 503, 'X'));
     const { container } = await mount();
-    click(byText(container, 'button', 'Xoá tin đã đọc') as HTMLElement);
+    await clearRead(container);
     await flush(8);
-    expect(byText(container, 'button', 'Xoá tin đã đọc')).toBeNull();
+    expect(dialog()).toBeNull();
+    expect(moreButton(container)).toBeNull();
     expect(container.querySelector('[data-notification-groups] + [role="alert"]')).toBeNull();
   });
 
