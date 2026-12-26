@@ -698,6 +698,9 @@ describe('admin/page — khung, đăng nhập, thanh tab', () => {
       ['Nhân sự & quyền', 'staffRoster'],
       ['Mẫu thông báo', 'notificationTemplates'],
       ['Sức khoẻ hệ thống', 'opsHealth'],
+      // "Cấu hình" đứng nhóm đầu và có các chữ này trong từ khoá: mục mang đúng tên vẫn phải được chọn trước.
+      ['hoa hồng', 'commissionRates'],
+      ['đối tác', 'merchantProducts'],
     ] as const) {
       typeInto(search, name);
       act(() => {

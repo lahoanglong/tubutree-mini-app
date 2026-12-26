@@ -56,9 +56,9 @@ export function CommandCenterCard() {
   return (
     <section aria-labelledby="command-center-title" data-command-center className="divide-y divide-stone-100 rounded-card border border-stone-200 bg-stone-0 shadow-card">
       <div className="space-y-2 p-3">
-        <h3 id="command-center-title" className="text-sm font-semibold text-stone-900">
+        <h2 id="command-center-title"className="text-sm font-semibold text-stone-900">
           Điều phối hôm nay
-        </h3>
+        </h2>
         <div className="grid grid-cols-3 gap-2">
           {MONEY.map((m) => (
             <MoneyCell key={m.key} label={m.label} bucket={o[m.key]} />

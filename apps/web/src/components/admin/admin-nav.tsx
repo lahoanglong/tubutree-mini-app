@@ -78,14 +78,14 @@ function useOpenGroups(firstGroup: string | undefined) {
   return { open: current, toggle };
 }
 
-/** Mục khớp tốt nhất với chữ đã gõ: 0 = khớp nguyên từ có dấu trong tên hoặc từ khoá, 1 = khớp bỏ dấu trong tên, 2 = còn lại; hoà thì giữ thứ tự menu. */
+/** Mục khớp tốt nhất với chữ đã gõ: 0 = khớp nguyên từ có dấu trong tên, 1 = trong từ khoá, 2 = khớp bỏ dấu trong tên, 3 = còn lại; hoà thì giữ thứ tự menu. */
 function bestMatch<K extends string>(items: NavItem<K>[], raw: string): NavItem<K> | undefined {
   const words = (t: string) => ` ${t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()} `;
   const needle = ` ${raw.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()} `;
   const folded = fold(raw);
-  const rank = (i: NavItem<K>) => (words(`${i.label} ${i.keywords ?? ''}`).includes(needle) ? 0 : fold(i.label).includes(folded) ? 1 : 2);
+  const rank = (i: NavItem<K>) => (words(i.label).includes(needle) ? 0 : words(i.keywords ?? '').includes(needle) ? 1 : fold(i.label).includes(folded) ? 2 : 3);
   let best: NavItem<K> | undefined;
-  let bestRank = 3;
+  let bestRank = 4;
   for (const i of items) {
     const r = rank(i);
     if (r < bestRank) {

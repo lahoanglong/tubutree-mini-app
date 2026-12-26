@@ -53,7 +53,8 @@ export function CampaignOpsCard() {
   const live = (campaigns.data ?? []).filter((c) => c.status === 'live');
   const q = useQuery({ queryKey: ['admin-campaign-ops'], queryFn: getCampaignOps, refetchInterval: 60_000, enabled: live.length > 0 });
   const [open, setOpen] = useState<null | 'hours' | 'combos' | 'coupons' | 'stuck'>(null);
-  if (campaigns.isError && !campaigns.data) return <LoadError onRetry={() => void campaigns.refetch()} retrying={campaigns.isFetching}>Không đọc được đợt nào đang chạy.</LoadError>;
+  // Lượt thử lại xoá `isError` khi chưa có dữ liệu; đếm lỗi để dòng báo không biến mất giữa chừng.
+  if (!campaigns.data && campaigns.errorUpdateCount > 0) return <LoadError onRetry={() => void campaigns.refetch()} retrying={campaigns.isFetching}>Không đọc được đợt nào đang chạy.</LoadError>;
   if (live.length === 0) return null;
   if (q.isLoading) return <div aria-busy="true" aria-label="Đang tải thẻ vận hành của đợt đang chạy" className="h-28 animate-pulse rounded-card bg-stone-100" />;
   if (q.isError || !q.data) return <LoadError onRetry={() => void q.refetch()} retrying={q.isFetching}>Không tải được thẻ vận hành của đợt đang chạy.</LoadError>;
@@ -68,10 +69,10 @@ export function CampaignOpsCard() {
   const chev = (k: string) => <ChevronRight aria-hidden="true" className={`h-4 w-4 shrink-0 text-stone-500 transition-transform ${open === k ? 'rotate-90' : ''}`} />;
   return (
     <section aria-labelledby="campaign-ops-title" data-campaign-ops className="divide-y divide-stone-100 rounded-card border border-stone-200 bg-stone-0 shadow-card">
-      <h3 id="campaign-ops-title" className="p-3 pb-2 text-sm font-semibold text-stone-900">
+      <h2 id="campaign-ops-title"className="p-3 pb-2 text-sm font-semibold text-stone-900">
         Vận hành đợt {live[0]!.title}
         {live.length > 1 && ` và ${live.length - 1} đợt khác`}
-      </h3>
+      </h2>
 
       <div className="px-3 py-1" role="group" aria-label="Đơn theo giờ">
         <button type="button" aria-expanded={open === 'hours'} onClick={() => toggle('hours')} className={rowBtn}>

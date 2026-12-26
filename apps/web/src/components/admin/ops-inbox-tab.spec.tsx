@@ -626,4 +626,22 @@ describe('OpsInboxTab — việc phải làm lên đầu', () => {
     expect(c.querySelector('[data-inbox-health]')).toBeNull();
     expect(c.textContent).toContain('Không đọc được tình trạng hệ thống.');
   });
+
+  it('đang thử lại thì dòng lỗi còn nguyên, không trông như đã hết sự cố', async () => {
+    all({ '/admin/ops/health': { status: 500, body: { message: 'lỗi' } }, '/admin/campaigns': { status: 500, body: { message: 'lỗi' } } });
+    const c = await mount();
+    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(() => {})));
+    for (const text of ['Không đọc được tình trạng hệ thống.', 'Không đọc được đợt nào đang chạy.']) {
+      const row = [...c.querySelectorAll('[role="alert"]')].find((e) => e.textContent!.includes(text))!;
+      click(row.querySelector('button'));
+      await flush();
+      expect(c.textContent).toContain(text);
+    }
+  });
+
+  it('các khối của trang ngang hàng với "Việc đang chờ" trong cây tiêu đề', async () => {
+    all();
+    const c = await mount();
+    expect([...c.querySelectorAll('h2')].map((h) => h.textContent)).toEqual(['Việc đang chờ (1)', 'Điều phối hôm nay', 'Vận hành đợt Giáng sinh xanh']);
+  });
 });

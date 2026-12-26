@@ -92,7 +92,7 @@ describe('CampaignOpsCard (thẻ vận hành của đợt đang chạy)', () => 
   it('bốn dòng tóm tắt, mặc định đóng; không có nút hành động nào ngoài các dòng mở/đóng', async () => {
     stub(SUMMARY);
     const c = await mount();
-    expect(c.querySelector('h3')!.textContent).toBe('Vận hành đợt Giáng sinh xanh');
+    expect(c.querySelector('h2')!.textContent).toBe('Vận hành đợt Giáng sinh xanh');
     expect(group(c, 'Đơn theo giờ').textContent).toContain('13 đơn');
     expect(group(c, 'Tồn kho combo').textContent).toContain('3 combo còn hạn');
     expect(group(c, 'Tồn kho combo').textContent).toContain('1 có món còn từ 5 trở xuống');

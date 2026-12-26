@@ -56,7 +56,7 @@ describe('CommandCenterCard (thẻ "Điều phối hôm nay")', () => {
   it('ba nhóm tiền của đơn hôm nay: số đơn và tổng tiền; dòng phụ nêu đơn huỷ/hoàn và chờ cổng thanh toán', async () => {
     stub(SUMMARY);
     const c = await mount();
-    expect(c.querySelector('h3')!.textContent).toBe('Điều phối hôm nay');
+    expect(c.querySelector('h2')!.textContent).toBe('Điều phối hôm nay');
     expect(group(c, 'Đã thanh toán').textContent).toContain('3 đơn');
     expect(group(c, 'Đã thanh toán').textContent).toContain('900.000');
     expect(group(c, 'Chờ chuyển khoản').textContent).toContain('2 đơn');

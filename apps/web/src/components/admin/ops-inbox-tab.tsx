@@ -128,7 +128,8 @@ export type TodayStatKey = 'orders' | 'revenue' | 'newUsers';
  */
 function HealthNotice({ onOpen }: { onOpen: () => void }) {
   const q = useQuery({ queryKey: ['admin-ops-health'], queryFn: getOpsHealth, refetchInterval: 5 * 60_000, staleTime: 60_000 });
-  if (!q.data) return q.isError ? <LoadError onRetry={() => void q.refetch()} retrying={q.isFetching}>Không đọc được tình trạng hệ thống.</LoadError> : null;
+  // Chưa có dữ liệu thì lượt thử lại xoá `isError`; đếm lỗi để dòng báo không biến mất giữa chừng.
+  if (!q.data) return q.errorUpdateCount > 0 ?<LoadError onRetry={() => void q.refetch()} retrying={q.isFetching}>Không đọc được tình trạng hệ thống.</LoadError> : null;
   const problems = q.data.problems.length;
   const crons = failingCronJobs(q.data).length;
   if (problems + crons === 0) return null;
@@ -258,8 +259,8 @@ function TodayStat({ label, short, value, sub, note, tone, detail, onPress }: { 
   const body = (
     <>
       <span className="block truncate text-[11px] text-stone-600">
-        <span className="sm:hidden">{short}</span>
-        <span className="hidden sm:inline">{label}</span>
+        <span className="md:hidden">{short}</span>
+        <span className="hidden md:inline">{label}</span>
       </span>
       <span className="block break-words text-sm font-bold text-stone-900 sm:text-base">{value}</span>
       {detail && note && <span className="mt-0.5 block text-[11px] font-medium text-stone-700">{note}</span>}
@@ -294,7 +295,7 @@ function TodayStats({ onOpenStat }: { onOpenStat?: (stat: TodayStatKey) => void 
       {today.isError && <LoadError onRetry={() => void today.refetch()} retrying={today.isFetching}>Không tải được số bán hàng hôm nay.</LoadError>}
       {t && (
         <div className="flex items-start gap-1 rounded-card border border-stone-200 bg-stone-0 p-1 shadow-card">
-          <div className={`grid min-w-0 flex-1 ${detail ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-[minmax(max-content,1.6fr)_0.8fr_1.2fr_1fr] sm:grid-cols-4'}`}>
+          <div className={`grid min-w-0 flex-1 ${detail ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-2 min-[375px]:grid-cols-[minmax(max-content,1.6fr)_0.8fr_1.2fr_1fr] sm:grid-cols-4'}`}>
           <TodayStat detail={detail} short="Đã thu" label="Đã thu từ đơn hôm nay" value={formatVnd(t.revenue.today)} note={t.gmv ? `Giá trị đơn đặt ${formatVnd(t.gmv.today)}` : undefined} sub={`${vsYesterday(t.revenue.today, t.revenue.yesterday, formatVnd)} · 7 ngày ${formatVnd(t.revenue.week)}`} tone={toneOf(t.revenue.today, t.revenue.yesterday)} onPress={onOpenStat && (() => onOpenStat('revenue'))} />
           <TodayStat detail={detail} short="Đơn" label="Đơn hôm nay" value={String(t.orders.today)} sub={`${vsYesterday(t.orders.today, t.orders.yesterday, String)} · 7 ngày ${t.orders.week}`} tone={toneOf(t.orders.today, t.orders.yesterday)} onPress={onOpenStat && (() => onOpenStat('orders'))} />
           <TodayStat detail={detail} short="Khách mới" label="Khách mới hôm nay" value={String(t.newUsers.today)} sub={`7 ngày: ${t.newUsers.week} khách mới`} onPress={onOpenStat && (() => onOpenStat('newUsers'))} />
