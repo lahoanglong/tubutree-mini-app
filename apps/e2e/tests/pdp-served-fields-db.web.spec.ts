@@ -45,7 +45,7 @@ async function productLd(page: Page): Promise<Record<string, unknown>> {
 const noOverflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 
 async function setTiers(tiers: typeof TIER_FIXTURE | null) {
-  await rgRead((db) => db.$executeRawUnsafe('UPDATE "Product" SET "quantityTiers" = $1::jsonb WHERE "id" = $2', tiers && JSON.stringify(tiers), APP_ONLY.id));
+  await rgRead((db) => db.$executeRawUnsafe('UPDATE "products" SET "quantityTiers" = $1::jsonb WHERE "id" = $2', tiers && JSON.stringify(tiers), APP_ONLY.id));
 }
 
 async function clearReviews() {
