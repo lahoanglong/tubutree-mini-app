@@ -248,7 +248,7 @@ describe('OrderConfirmEmailService: link xem đơn rút gọn sau cờ notify.sh
     code: 'TB7K4M',
     status: 'PENDING_PAYMENT',
     type: 'RETAIL',
-    createdAt: new Date('2026-12-12T00:00:00.000Z'),
+    createdAt: new Date('2026-12-12T03:00:00.000Z'),
     autoCancelBlockedAt: null,
     guestTokenHash: null,
     total: 250_000,
@@ -297,9 +297,13 @@ describe('OrderConfirmEmailService: link xem đơn rút gọn sau cờ notify.sh
     const DEALER_BANK = { paymentMethod: 'BANK_TRANSFER', paymentStatus: 'UNPAID', type: 'DEALER' };
     it('đơn lẻ chuyển khoản: hạn = lúc tạo + giờ cấu hình; đơn đại lý dùng hạn riêng (72h mặc định), không luôn 24h', async () => {
       const retail = await contentWith(false, { paymentMethod: 'BANK_TRANSFER', paymentStatus: 'UNPAID' });
-      expect(retail).toContain('Bạn chuyển trước 07:00 ngày 13/12/2026');
+      expect(retail).toContain('Bạn chuyển trước 10:00 ngày 13/12/2026');
       const dealer = await contentWith(false, DEALER_BANK);
-      expect(dealer).toContain('Bạn chuyển trước 07:00 ngày 15/12/2026');
+      expect(dealer).toContain('Bạn chuyển trước 10:00 ngày 15/12/2026');
+    });
+    it('hạn rơi ban đêm: email ghi 12:00 trưa hôm sau', async () => {
+      const night = await contentWith(false, { paymentMethod: 'BANK_TRANSFER', paymentStatus: 'UNPAID', createdAt: new Date('2026-12-30T23:58:00+07:00') });
+      expect(night).toContain('Bạn chuyển trước 12:00 ngày 01/01/2027');
     });
     it('đơn đã chặn tự huỷ (autoCancelBlockedAt): không ghi hạn và không hứa "tự huỷ"', async () => {
       const out = await contentWith(false, {

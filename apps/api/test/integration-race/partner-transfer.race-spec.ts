@@ -33,6 +33,7 @@ import { moveAccountRows } from '../../src/modules/auth/account-merge-core';
 import { OrdersService } from '../../src/modules/orders/orders.service';
 import { ORDER_PAYMENT_REMINDER_TEMPLATE, PendingPaymentExpiryCron } from '../../src/modules/orders/pending-payment-expiry.cron';
 import { FLASH_HOLD_BANK_TRANSFER_GRACE_MS } from '../../src/modules/orders/pending-payment-ttl';
+import { holdPastNight } from '../../src/modules/orders/night-transfer-hold';
 import { AdminService } from '../../src/modules/admin/admin.service';
 import { MerchantFulfilmentService } from '../../src/modules/merchant/merchant-fulfilment.service';
 import { buildFlowerReconciliation } from '../../src/modules/flower-partner/flower-reconcile';
@@ -241,7 +242,8 @@ describe('Chuyển khoản trước cho đơn hoa (real Postgres)', () => {
 
   it('trả trễ: còn ân hạn thì chưa huỷ; quá ân hạn thì tự huỷ, trả tồn, không báo tiệm; tiền về sau vào danh sách chờ hoàn', async () => {
     const { order, userId, variationId } = await placed();
-    const hold = order.paymentHoldUntil!.getTime();
+    // Khung 08:00 nên hạn trả là 06:00 sáng: hệ thống chờ tới trưa.
+    const hold = holdPastNight(order.paymentHoldUntil!.getTime());
     await cron.expireFlashHolds(new Date(hold + FLASH_HOLD_BANK_TRANSFER_GRACE_MS - 1_000));
     expect((await read(order.id)).status).toBe('PENDING_PAYMENT');
     await cron.expireFlashHolds(new Date(hold + FLASH_HOLD_BANK_TRANSFER_GRACE_MS + 1_000));
@@ -304,7 +306,7 @@ describe('Chuyển khoản trước cho đơn hoa (real Postgres)', () => {
   it('khách chưa đăng nhập, tiền về sau khi đơn đã tự huỷ: khoản chờ hoàn có SĐT để admin gọi', async () => {
     const { order } = await placed();
     await prisma.order.update({ where: { id: order.id }, data: { guestPhone: '0912345678' } });
-    await cron.expireFlashHolds(new Date(order.paymentHoldUntil!.getTime() + FLASH_HOLD_BANK_TRANSFER_GRACE_MS + 1_000));
+    await cron.expireFlashHolds(new Date(holdPastNight(order.paymentHoldUntil!.getTime()) + FLASH_HOLD_BANK_TRANSFER_GRACE_MS + 1_000));
     await admin.confirmOrderPayment(adminId, order.id);
     expect(await refunds(order.id)).toEqual([expect.objectContaining({ kind: 'LATE_PAYMENT', amount: 680_000, status: 'PENDING', phone: '0912345678' })]);
   });
@@ -357,7 +359,7 @@ describe('Chuyển khoản trước cho đơn hoa (real Postgres)', () => {
 
     it('không trả đúng hạn: đơn tự huỷ, trang không hứa hoàn; tiền về sau thì trang báo đang chờ hoàn', async () => {
       const { trackingKey, order } = await guestPlaced();
-      await cron.expireFlashHolds(new Date(order.paymentHoldUntil!.getTime() + FLASH_HOLD_BANK_TRANSFER_GRACE_MS + 1_000));
+      await cron.expireFlashHolds(new Date(holdPastNight(order.paymentHoldUntil!.getTime()) + FLASH_HOLD_BANK_TRANSFER_GRACE_MS + 1_000));
       expect(await guest.track(order.code, trackingKey)).toMatchObject({ status: 'CANCELLED', refundStatus: null, paymentDeadline: null });
       await admin.confirmOrderPayment(adminId, order.id);
       expect((await guest.track(order.code, trackingKey)).refundStatus).toBe('WAITING_CALL');

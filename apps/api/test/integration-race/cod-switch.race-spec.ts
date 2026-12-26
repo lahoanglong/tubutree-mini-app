@@ -256,7 +256,8 @@ describe('COD switch vs payment webhook / expiry cron (real Postgres)', () => {
     });
 
     it('khoản chưa gắn đơn đã quá 48 giờ chờ: đổi được (cùng mốc với cron tự huỷ)', async () => {
-      const old = new Date(Date.now() - 49 * 3_600_000);
+      // Hết hoãn từ 16 giờ trước: dài hơn lần giữ qua đêm dài nhất (20:29 tới 12:00), nên chạy giờ nào cũng đã hết giữ.
+      const old = new Date(Date.now() - 64 * 3_600_000);
       const { order, userId } = await transferOrder({ paymentUnlinkedAt: old, paymentUnlinkedFirstAt: old });
       await expect(codSwitch.switchForOwner(userId, order.code)).resolves.toMatchObject({ paymentMethod: 'COD' });
     });

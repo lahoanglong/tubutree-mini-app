@@ -46,7 +46,8 @@ const MIN_PAY_MS = 30 * 60_000;
 
 /**
  * Hạn trả tiền: hạn chuyển khoản thường, nhưng không muộn hơn 2 giờ trước khung giao (đặt sát khung thì 30 phút kể từ lúc đặt). Đơn hoa phải đặt trước
- * khung giao ít nhất 120 phút, nên kể cả ân hạn 30 phút của cron huỷ, đơn chưa trả luôn bị huỷ trước khung giao ít nhất 60 phút.
+ * khung giao ít nhất 120 phút, nên kể cả ân hạn 30 phút của cron huỷ, đơn chưa trả bị huỷ trước khung giao ít nhất 60 phút. Trừ đơn có hạn rơi
+ * ban đêm (khung giao sáng sớm): hệ thống giữ tới trưa để người trực buổi sáng xử lý khoản khách có thể đã chuyển (orders/night-transfer-hold.ts).
  */
 export function partnerTransferDeadline(delivery: { deliveryDate: string; deliverySlot: string }, now: Date, ttlHours: number): Date {
   const slotStart = Date.parse(`${delivery.deliveryDate}T${delivery.deliverySlot.slice(0, 5)}:00+07:00`);

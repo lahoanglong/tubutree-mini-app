@@ -255,7 +255,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     label: 'Chuyển khoản trước cho đơn hoa',
     description: 'Đơn chỉ có hoa của La Vie Est Belle được chuyển khoản trước vào tài khoản Tubu (Mini App và web, cả khách chưa đăng nhập). Tiệm chỉ nhận đơn sau khi admin hoặc Kế toán bấm "Đã nhận tiền". Đơn có hàng từ nhiều nơi giao vẫn chỉ COD hoặc Ví. Trần COD không đổi.',
     fallback: false,
-    onWarning: 'Cần người trực đối soát: tiền của đơn hoa không tự ghép, phải bấm "Đã nhận tiền" trước hạn (2 giờ trước khung giao; khách đặt sát giờ thì chỉ có 30 phút). Quá hạn 30 phút mà chưa bấm thì đơn tự huỷ, tiền đã về phải hoàn lại khách.',
+    onWarning: 'Cần người trực đối soát: tiền của đơn hoa không tự ghép, phải bấm "Đã nhận tiền" trước hạn (2 giờ trước khung giao; khách đặt sát giờ thì chỉ có 30 phút). Quá hạn 30 phút mà chưa bấm thì đơn tự huỷ, tiền đã về phải hoàn lại khách. Hạn rơi ban đêm thì chờ tới trưa.',
     offWarning: 'Đơn hoa mới chỉ còn COD hoặc Ví Tubu như trước. Đơn hoa đã đặt bằng chuyển khoản vẫn trả tiền, giao và hoàn bình thường.',
   },
   {

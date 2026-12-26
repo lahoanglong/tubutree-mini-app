@@ -130,9 +130,9 @@ describe('Giá sốc và vòng quay hết hạn đêm giao thừa (real Postgres
     return { userId: u.id, addressId: addr.id };
   }
 
-  async function sale(variationId: string, flashPrice: number) {
+  async function sale(variationId: string, flashPrice: number, quota = 5) {
     const row = await prisma.flashSale.create({
-      data: { title: `IT ${randCode(6)}`, startAt: new Date(Date.now() - DAY), endAt: new Date(Date.now() + MIN), isActive: true, createdBy: 'it', items: { create: { variationId, flashPrice, quota: 5, perUserLimit: 2 } } },
+      data: { title: `IT ${randCode(6)}`, startAt: new Date(Date.now() - DAY), endAt: new Date(Date.now() + MIN), isActive: true, createdBy: 'it', items: { create: { variationId, flashPrice, quota, perUserLimit: Math.min(2, quota) } } },
     });
     created.flashSaleIds.push(row.id);
     return row.id;
@@ -170,6 +170,32 @@ describe('Giá sốc và vòng quay hết hạn đêm giao thừa (real Postgres
       checkout.placeOrder(late.userId, { addressId: late.addressId, paymentMethod: 'COD', expectedTotal: stale.total } as never, `itgt-${randCode(16)}`),
     ).rejects.toThrow('Tổng tiền đơn vừa thay đổi');
     expect(await prisma.order.count({ where: { userId: late.userId } })).toBe(0);
+  });
+
+  it('đặt 23:58 suất Giá sốc cuối, sáng hôm sau mới xác nhận tiền: suất không bán lại cho người khác, đơn giữ đúng giá đã đặt', async () => {
+    const p = await product(100_000);
+    const saleId = await sale(p.variationId, 85_000, 1);
+    const early = await buyer();
+    const late = await buyer();
+    await cart.addItem(early.userId, { variationId: p.variationId, quantity: 1 });
+    const placed = (await checkout.placeOrder(early.userId, { addressId: early.addressId, paymentMethod: 'BANK_TRANSFER' } as never, `itgt-${randCode(16)}`)) as { id: string };
+    // Đêm trong quá khứ xa: lượt quét chỉ thấy đơn của ca này, không đụng đơn của spec khác trong DB dùng chung.
+    await prisma.order.update({
+      where: { id: placed.id },
+      data: { createdAt: new Date('2001-12-31T23:58:00+07:00'), paymentHoldUntil: new Date('2002-01-01T00:13:00+07:00') },
+    });
+
+    const cron = new PendingPaymentExpiryCron(prisma, moduleRef.get(SystemConfigService), orderStatus);
+    await cron.expireFlashHolds(new Date('2002-01-01T00:44:00+07:00'));
+    await cron.expireFlashHolds(new Date('2002-01-01T08:30:00+07:00'));
+    const sold = async () => (await prisma.flashSaleItem.findFirstOrThrow({ where: { flashSaleId: saleId } })).soldCount;
+    expect(await sold()).toBe(1);
+    await cart.addItem(late.userId, { variationId: p.variationId, quantity: 1 });
+    expect(await checkout.quote(late.userId, { addressId: late.addressId })).toMatchObject({ subtotal: 100_000 });
+
+    expect((await orderStatus.markPaid(placed.id, { actorType: 'ADMIN' })).order).toMatchObject({ paymentStatus: 'PAID' });
+    expect(await prisma.order.findUniqueOrThrow({ where: { id: placed.id } })).toMatchObject({ status: 'CONFIRMED', subtotal: 85_000, total: 104_000 });
+    expect(await sold()).toBe(1);
   });
 
   it('quà vòng quay trúng trước giờ kết thúc, chưa nhận: sau giờ vẫn theo đơn với giá 0đ', async () => {

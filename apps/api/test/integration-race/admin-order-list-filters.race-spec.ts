@@ -1,5 +1,6 @@
 import { PrismaService } from '../../src/prisma/prisma.service';
 import { AdminService } from '../../src/modules/admin/admin.service';
+import { holdPastNight } from '../../src/modules/orders/night-transfer-hold';
 import { createOrder, createUser, randCode } from './helpers';
 
 /**
@@ -157,7 +158,7 @@ describe('Admin order list filters (real Postgres)', () => {
     const rows = (await admin.listOrders(1, 10, undefined, soon.code, undefined, undefined, undefined, undefined, undefined, undefined, { queue: 'partner_transfer_to_confirm' })) as unknown as {
       data: { autoCancelAt: string | null }[];
     };
-    expect(rows.data[0]!.autoCancelAt).toBe(new Date(soon.paymentHoldUntil!.getTime() + 30 * 60_000).toISOString());
+    expect(rows.data[0]!.autoCancelAt).toBe(new Date(holdPastNight(soon.paymentHoldUntil!.getTime()) + 30 * 60_000).toISOString());
     expect(new Set((await codesOf(tok, { queue: 'bank_transfer_to_confirm' })).codes)).toEqual(new Set([flash.code, subscription.code]));
   });
 

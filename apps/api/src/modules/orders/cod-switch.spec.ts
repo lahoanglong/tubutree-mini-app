@@ -85,6 +85,13 @@ describe('inPaymentUnlinkedHold', () => {
     // Pancake báo lại gần đây nhưng lần đầu đã quá giờ chờ: hết giữ, như cron tự huỷ.
     expect(inPaymentUnlinkedHold({ paymentUnlinkedAt: inside, paymentUnlinkedFirstAt: outside }, NOW)).toBe(false);
   });
+
+  it('hết 48 giờ lúc 21:55 giờ Việt Nam: còn giữ tới 12:00 trưa, như cron tự huỷ', () => {
+    const o = { paymentUnlinkedAt: new Date('2026-12-29T21:55:00+07:00'), paymentUnlinkedFirstAt: null };
+    expect(inPaymentUnlinkedHold(o, new Date('2026-12-31T22:00:00+07:00'))).toBe(true);
+    expect(inPaymentUnlinkedHold(o, new Date('2027-01-01T11:59:00+07:00'))).toBe(true);
+    expect(inPaymentUnlinkedHold(o, new Date('2027-01-01T12:01:00+07:00'))).toBe(false);
+  });
 });
 
 describe('codSwitchRefusalMessage', () => {

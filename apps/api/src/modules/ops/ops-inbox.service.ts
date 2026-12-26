@@ -23,7 +23,7 @@ import {
 import { OPEN_CUSTOMER_REFUND_STATUSES } from '../orders/refund-queue';
 import { countUnansweredQuestions, DEFAULT_UNANSWERED_ALERT_HOURS, UNANSWERED_ALERT_HOURS_KEY, unansweredCutoff } from '../feed/community-unanswered';
 import { PARTNER_AUTO_CANCEL_SELECT, partnerAutoCancelAt } from '../orders/partner-prepaid';
-import { DEFAULT_PENDING_PAYMENT_TTL_HOURS, FLASH_HOLD_BANK_TRANSFER_GRACE_MS, readDealerPendingPaymentTtlHours, readPendingPaymentTtlHours } from '../orders/pending-payment-ttl';
+import { DEFAULT_PENDING_PAYMENT_TTL_HOURS, readDealerPendingPaymentTtlHours, readPendingPaymentTtlHours, transferAutoCancelAt } from '../orders/pending-payment-ttl';
 import { isStorefrontApprovalRequired, STOREFRONT_PENDING_APPROVAL_WHERE } from '../storefront/storefront-config';
 import { SystemConfigService } from '../system-config/system-config.service';
 import { externalPointsAttentionParts } from '../external-points/external-points-attention';
@@ -110,8 +110,8 @@ export const DEFAULT_STORES_TO_SETTLE_TTL_MS = 60_000;
 /** Lượt tính treo (DB không trả lời) không được giữ cache mãi: quá chừng này request sau bỏ lượt đó và tính lại. */
 const INFLIGHT_MAX_MS = 30_000;
 
-/** Trần đơn hoa chờ tiền đọc cho một lần tính mốc gấp nhất; đơn hạn sớm đọc trước. */
-const PARTNER_DUE_SCAN_MAX = 500;
+/** Trần đơn chờ tiền đọc cho một lần tính mốc gấp nhất; đơn hạn sớm đọc trước. */
+const TRANSFER_DUE_SCAN_MAX = 500;
 const hoursUntil = (at: number, now: Date) => Math.max(0, Math.ceil((at - now.getTime()) / 3_600_000));
 
 type InboxResult = { generatedAt: string; items: { key: InboxKey; count: number; hoursLeft?: number; dueAt?: string; oldestAt?: string; parts?: Record<string, number> }[] };
@@ -382,26 +382,29 @@ export class OpsInboxService {
     return (await this.config?.get<number>('waste.in_transit_review_days', 30)) ?? 30;
   }
 
-  /** Số giờ còn lại của đơn chuyển khoản chờ lâu nhất trước khi cron tự huỷ (0 = đã quá hạn, chờ lượt cron kế). Đơn đã bàn giao vận chuyển không bao giờ bị cron huỷ nên không tính. */
+  /**
+   * Số giờ trước khi cron tự huỷ đơn chuyển khoản gấp nhất (0 = đã quá hạn, chờ lượt cron kế). Đơn đã bàn giao vận chuyển không bao giờ bị cron huỷ
+   * nên không tính. Xét cả hàng đợi: đơn được giữ qua đêm có thể bị huỷ sau đơn đặt muộn hơn nó.
+   */
   private async transferHoursLeft(
     where: typeof BANK_TRANSFER_TO_CONFIRM_WHERE | typeof DEALER_TRANSFER_TO_CONFIRM_WHERE,
     readTtl: (config: SystemConfigService) => Promise<number>,
     now: Date,
   ): Promise<number | undefined> {
+    const select = { paymentMethod: true, createdAt: true, paymentHoldUntil: true, fulfiller: true } as const;
     const [oldest, flash] = await Promise.all([
-      this.prisma.order.findFirst({ where: { ...where, autoCancelBlockedAt: null }, orderBy: { createdAt: 'asc' }, select: { createdAt: true } }),
+      this.prisma.order.findMany({ where: { ...where, autoCancelBlockedAt: null }, orderBy: { createdAt: 'asc' }, take: TRANSFER_DUE_SCAN_MAX, select }),
       // Đơn Giờ vàng giữ hàng ngắn: có thể bị huỷ trước cả đơn cũ nhất, kế toán cần thấy để ưu tiên.
-      this.prisma.order.findFirst({
+      this.prisma.order.findMany({
         where: { ...where, autoCancelBlockedAt: null, paymentHoldUntil: { not: null } },
         orderBy: { paymentHoldUntil: 'asc' },
-        select: { paymentHoldUntil: true },
+        take: TRANSFER_DUE_SCAN_MAX,
+        select,
       }),
     ]);
-    if (!oldest || !this.config) return undefined;
+    if (oldest.length === 0 || !this.config) return undefined;
     const ttl = await readTtl(this.config);
-    let dueAt = oldest.createdAt.getTime() + ttl * 3_600_000;
-    if (flash?.paymentHoldUntil) dueAt = Math.min(dueAt, flash.paymentHoldUntil.getTime() + FLASH_HOLD_BANK_TRANSFER_GRACE_MS);
-    return hoursUntil(dueAt, now);
+    return hoursUntil(Math.min(...[...oldest, ...flash].map((o) => transferAutoCancelAt(o, ttl))), now);
   }
 
   /** Mốc tự huỷ sớm nhất trong các đơn hoa chờ tiền; bỏ đơn hệ thống không tự huỷ. Đơn bị giữ có thể hạn sớm nhất nên phải tính trên cả hàng đợi. */
@@ -410,7 +413,7 @@ export class OpsInboxService {
       this.prisma.order.findMany({
         where: PARTNER_TRANSFER_TO_CONFIRM_WHERE,
         orderBy: { paymentHoldUntil: 'asc' },
-        take: PARTNER_DUE_SCAN_MAX,
+        take: TRANSFER_DUE_SCAN_MAX,
         select: PARTNER_AUTO_CANCEL_SELECT,
       }),
       this.config ? readPendingPaymentTtlHours(this.config) : DEFAULT_PENDING_PAYMENT_TTL_HOURS,

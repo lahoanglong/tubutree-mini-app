@@ -56,7 +56,7 @@ const build = (
     article: { count: articleCount, findFirst: jest.fn().mockResolvedValue(over.articleOldest ? { updatedAt: over.articleOldest } : null) },
     articleComment: { count: commentCount, findFirst: jest.fn().mockResolvedValue(over.commentOldest ? { createdAt: over.commentOldest } : null) },
     product: { count: productCount },
-    order: { count: orderCount, findFirst: jest.fn().mockResolvedValue(null) },
+    order: { count: orderCount, findFirst: jest.fn().mockResolvedValue(null), findMany: jest.fn().mockResolvedValue([]) },
     storefront: { count: jest.fn().mockResolvedValue(over.stores ?? 0), findFirst: jest.fn().mockResolvedValue(over.storeOldest ? { publishedAt: over.storeOldest, createdAt: new Date('2026-01-01T00:00:00Z') } : null) },
     communityReport: { count: jest.fn().mockResolvedValue(0) },
     feedPost: { count: postCount },
@@ -539,10 +539,12 @@ describe('OpsInboxService: hàng đợi đã có ở tab nhưng từng thiếu t
     prisma.order.count.mockImplementation((a?: { where?: { paymentMethod?: string; type?: string; fulfiller?: string } }) =>
       Promise.resolve(a?.where?.paymentMethod === 'BANK_TRANSFER' && a.where.fulfiller !== 'MERCHANT' ? (a.where.type === 'DEALER' ? (over.dealerBank ?? 0) : (over.bank ?? 0)) : 0),
     );
-    prisma.order.findFirst.mockImplementation((a?: { where?: { type?: string } }) => {
+    const waiting = (a?: { where?: { type?: string } }) => {
       const at = a?.where?.type === 'DEALER' ? over.dealerOldest : over.oldest;
-      return Promise.resolve(at ? { createdAt: at } : null);
-    });
+      return at ? [{ createdAt: at, paymentMethod: 'BANK_TRANSFER', paymentHoldUntil: null, fulfiller: 'TUBU' }] : [];
+    };
+    prisma.order.findFirst.mockImplementation(async (a?: { where?: { type?: string } }) => waiting(a)[0] ?? null);
+    prisma.order.findMany.mockImplementation(async (a?: { where?: { type?: string; fulfiller?: string } }) => (a?.where?.fulfiller ? [] : waiting(a)));
     prisma.storefront.count.mockResolvedValue(over.stores ?? 0);
     prisma.communityReport.count.mockResolvedValue(over.reports ?? 0);
     prisma.product.count.mockImplementation((a?: { where?: { images?: unknown; categoryIds?: unknown } }) =>
@@ -579,7 +581,21 @@ describe('OpsInboxService: hàng đợi đã có ở tab nhưng từng thiếu t
   it('bankTransferToConfirm: hạn tự huỷ chỉ tính đơn mà cron có thể huỷ (autoCancelBlockedAt rỗng)', async () => {
     const { svc, prisma } = withMocks({ bank: 2, oldest: new Date('2026-10-27T10:00:00Z') });
     await svc.counts({ role: 'ADMIN' }, now);
-    expect(prisma.order.findFirst.mock.calls[0][0].where).toEqual({ ...RETAIL_TRANSFER, autoCancelBlockedAt: null });
+    expect(prisma.order.findMany.mock.calls.map((c: any[]) => c[0].where)).toContainEqual({ ...RETAIL_TRANSFER, autoCancelBlockedAt: null });
+  });
+
+  it('bankTransferToConfirm: đơn cũ nhất được giữ qua đêm tới 12:00 thì giờ còn lại theo đơn đặt sau nhưng bị huỷ trước', async () => {
+    const { svc, prisma } = withMocks({ bank: 2 });
+    const row = (createdAt: string) => ({ createdAt: new Date(createdAt), paymentMethod: 'BANK_TRANSFER', paymentHoldUntil: null, fulfiller: 'TUBU' });
+    const rows = (...r: object[]) => prisma.order.findMany.mockImplementation(async (a?: any) => (a?.where?.type === 'RETAIL' && !a.where.fulfiller && !a.where.paymentHoldUntil ? r : []));
+    // Bây giờ 10:00 giờ Việt Nam ngày 28/10.
+    rows(row('2026-10-26T23:00:00+07:00'));
+    expect(find(await svc.counts({ role: 'ADMIN' }, now), 'bankTransferToConfirm')?.hoursLeft).toBe(2);
+    const later = withMocks({ bank: 2 });
+    later.prisma.order.findMany.mockImplementation(async (a?: any) =>
+      a?.where?.type === 'RETAIL' && !a.where.fulfiller && !a.where.paymentHoldUntil ? [row('2026-10-26T23:00:00+07:00'), row('2026-10-27T10:30:00+07:00')] : [],
+    );
+    expect(find(await later.svc.counts({ role: 'ADMIN' }, now), 'bankTransferToConfirm')?.hoursLeft).toBe(1);
   });
 
   it('bankTransferToConfirm: đơn đã quá hạn chờ thì hoursLeft = 0, không âm; không có đơn thì không có hoursLeft', async () => {
@@ -617,7 +633,7 @@ describe('OpsInboxService: hàng đợi đã có ở tab nhưng từng thiếu t
     // 26/10 06:00 + 72h = 29/10 06:00; bây giờ 28/10 03:00 → còn 27 giờ.
     expect(find(res, 'dealerTransferToConfirm')).toEqual({ key: 'dealerTransferToConfirm', count: 3, hoursLeft: 27, oldestAt: '2026-10-26T06:00:00.000Z' });
     expect(find(res, 'bankTransferToConfirm')).toEqual({ key: 'bankTransferToConfirm', count: 1, hoursLeft: 7, oldestAt: '2026-10-27T10:00:00.000Z' });
-    expect(prisma.order.findFirst.mock.calls.map((c: any[]) => c[0].where)).toContainEqual({ type: 'DEALER', status: 'PENDING_PAYMENT', paymentStatus: 'UNPAID', paymentMethod: 'BANK_TRANSFER', autoCancelBlockedAt: null });
+    expect(prisma.order.findMany.mock.calls.map((c: any[]) => c[0].where)).toContainEqual({ type: 'DEALER', status: 'PENDING_PAYMENT', paymentStatus: 'UNPAID', paymentMethod: 'BANK_TRANSFER', autoCancelBlockedAt: null });
   });
 
   it('dealerTransferToConfirm: KE_TOAN và ADMIN thấy, KHO và CSKH không; không có đơn thì không có hoursLeft', async () => {

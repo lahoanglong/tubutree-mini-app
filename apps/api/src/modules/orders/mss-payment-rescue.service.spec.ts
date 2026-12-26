@@ -60,9 +60,9 @@ describe('MssPaymentRescueService.handleOverdue (hợp đồng W4-02)', () => {
 
   it('lý do theo hạn thanh toán Tubu đang ghi cho khách', async () => {
     expect(overdueCancelNote(24)).toBe('Tự động hủy do quá hạn chuyển khoản 24h');
-    const { svc, setStatus } = setup(pending(), { [MSS_PAYMENT_RESCUE_CANCEL_KEY]: true, [PENDING_PAYMENT_TTL_KEY]: 12 });
-    await svc.handleOverdue('C', new Date('2026-11-19T19:00:00Z'));
-    expect(setStatus).toHaveBeenCalledWith('o1', 'CANCELLED', expect.objectContaining({ note: 'Tự động hủy do quá hạn chuyển khoản 12h' }));
+    const { svc, setStatus } = setup(pending(), { [MSS_PAYMENT_RESCUE_CANCEL_KEY]: true, [PENDING_PAYMENT_TTL_KEY]: 6 });
+    await svc.handleOverdue('C', new Date('2026-11-19T13:00:00Z'));
+    expect(setStatus).toHaveBeenCalledWith('o1', 'CANCELLED', expect.objectContaining({ note: 'Tự động hủy do quá hạn chuyển khoản 6h' }));
   });
 
   it.each([
@@ -108,6 +108,19 @@ describe('MssPaymentRescueService.handleOverdue (hợp đồng W4-02)', () => {
     const due = setup(pending({ paymentHoldUntil: hold }));
     await expect(due.svc.handleOverdue('C', new Date(hold.getTime() + 31 * 60_000))).resolves.toEqual({ outcome: 'cancelled' });
     expect(due.setStatus).toHaveBeenCalledWith('o1', 'CANCELLED', expect.objectContaining({ note: expect.stringContaining('Giờ vàng') }));
+  });
+
+  it('hạn rơi ban đêm: MSS báo quá hạn trong đêm hay buổi sáng đều not_due, qua trưa mới huỷ', async () => {
+    const flash = pending({ createdAt: new Date('2026-12-31T23:58:00+07:00'), paymentHoldUntil: new Date('2027-01-01T00:13:00+07:00') });
+    const regular = pending({ createdAt: new Date('2026-12-30T23:58:00+07:00') });
+    for (const [order, due] of [[flash, '2027-01-01T12:30:00+07:00'], [regular, '2027-01-01T12:00:00+07:00']] as const) {
+      const { svc, setStatus } = setup(order);
+      for (const at of ['2027-01-01T00:44:00+07:00', '2027-01-01T08:45:00+07:00', '2027-01-01T11:59:00+07:00']) {
+        await expect(svc.handleOverdue('C', new Date(at))).resolves.toEqual({ outcome: 'not_due', deadline: new Date(due).toISOString() });
+      }
+      expect(setStatus).not.toHaveBeenCalled();
+      await expect(svc.handleOverdue('C', new Date(due))).resolves.toEqual({ outcome: 'cancelled' });
+    }
   });
 
   it('đơn đã huỷ (MSS gửi lại, hay cron đã huỷ trước): already_cancelled, không gọi lại đường huỷ', async () => {

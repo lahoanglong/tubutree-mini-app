@@ -1,7 +1,7 @@
 import type { Order, Prisma } from '@prisma/client';
 import type { CodSwitchRefusalReason } from '@tubutree/shared-types';
 import { COD_MAX_PER_ORDER } from '../checkout/checkout-split';
-import { PAYMENT_UNLINKED_HOLD_HOURS } from './pending-payment-hold';
+import { paymentUnlinkedHoldEnd } from './pending-payment-hold';
 
 /**
  * Đổi đơn chuyển khoản chưa trả sang trả tiền khi nhận (COD) bằng một chạm của khách. File không import service: service đổi, bản xem chi tiết đơn,
@@ -39,9 +39,8 @@ export type CodSwitchFacts = Pick<
  * paymentUnlinkedAt khi dòng chưa có mốc đầu), đọc trên dòng đã tải dưới khoá.
  */
 export function inPaymentUnlinkedHold(o: Pick<Order, 'paymentUnlinkedAt' | 'paymentUnlinkedFirstAt'>, now: Date): boolean {
-  if (o.paymentUnlinkedAt === null) return false;
-  const cutoff = now.getTime() - PAYMENT_UNLINKED_HOLD_HOURS * 3_600_000;
-  return (o.paymentUnlinkedFirstAt ?? o.paymentUnlinkedAt).getTime() >= cutoff;
+  const end = paymentUnlinkedHoldEnd(o);
+  return end !== null && end >= now.getTime();
 }
 
 /**
