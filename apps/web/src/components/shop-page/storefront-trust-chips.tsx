@@ -10,7 +10,7 @@ export interface StorefrontTrustChipsProps {
 const ICONS: Record<StorefrontTrustKey, typeof ShieldCheck> = { reviewed: ShieldCheck, tracking: PackageSearch, payment: CreditCard, returns: RotateCcw };
 
 /**
- * Dải cam kết: điện thoại là hàng chip gọn (chữ ngắn, tối đa hai hàng ở 375px, cùng số đo với Mini) ngay dưới đầu gian hàng; từ md là bốn ô chữ đủ.
+ * Dải cam kết: điện thoại là hàng chip gọn (chữ ngắn, tối đa hai hàng ở 375px, cùng số đo với Mini), nằm sau hàng món đầu; từ md là bốn ô chữ đủ.
  * Một bộ thẻ cho mọi khổ, chữ ngắn/đủ đổi bằng CSS. Chỉ dùng `useId` (React cho phép ở server component) nên trang server vẽ thẳng;
  * id tiêu đề sinh theo từng bản để hai dải trên cùng trang (vd /ds-gallery) không trùng id.
  */

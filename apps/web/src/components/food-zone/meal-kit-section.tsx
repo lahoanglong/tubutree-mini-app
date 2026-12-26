@@ -36,7 +36,7 @@ function KitCard({ kit, busy, onAdd, status }: { kit: MealKit; busy: boolean; on
 }
 
 /**
- * Khối "Thực đơn bữa cơm 1 chạm" ở đầu khu Thực phẩm: chọn 2–4 người, mỗi thực đơn là bộ nguyên liệu tươi thật đang còn hàng (máy chủ dựng, giá 150–250 nghìn,
+ * Khối "Thực đơn bữa cơm 1 chạm" sau hàng món đầu của khu Thực phẩm: chọn 2–4 người, mỗi thực đơn là bộ nguyên liệu tươi thật đang còn hàng (máy chủ dựng, giá 150–250 nghìn,
  * đủ Miễn phí giao hàng khi có thể). "Thêm cả thực đơn" là một lệnh hết-hoặc-không-món-nào (`useBundleAdd`, khách chưa đăng nhập xử lý như combo).
  * Cờ tắt, khu đóng, lỗi mạng hay chưa đủ nguyên liệu: không vẽ gì, trang vẫn như cũ.
  */

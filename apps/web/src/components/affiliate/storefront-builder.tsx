@@ -556,7 +556,7 @@ export function StorefrontBuilder({ sf, tier, tierPending, nextTier = null }: { 
       ) : (
         <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_22rem] lg:grid-rows-[auto_1fr] lg:items-start lg:gap-x-6">
           <div className="lg:col-start-1">
-            {/* Đầu xem trước dùng đúng ShopHeader của trang khách; `.tubu-bleed` kéo bìa ra mép màn điện thoại như Mini (từ md nằm trong khung trang). */}
+            {/* Đầu xem trước dùng ShopHeader kiểu thường: kiểu `compact` của trang khách chừa chỗ cho nút lùi nổi mà màn này không có. `.tubu-bleed` kéo bìa ra mép màn điện thoại như Mini (từ md nằm trong khung trang). */}
             <div className="tubu-bleed md:overflow-hidden md:rounded-card">
               <ShopHeader
                 title={sf.title}

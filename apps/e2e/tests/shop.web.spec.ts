@@ -1194,7 +1194,8 @@ test.describe('Web khách: trang thương hiệu và gian hàng theo khung shop'
     const tabs = (await page.getByRole('tablist').boundingBox())!;
     expect(tabs.y).toBeGreaterThanOrEqual(avatar.y + avatar.height);
     const trust = (await page.getByRole('region', { name: 'Cam kết của gian hàng' }).boundingBox())!;
-    const tile = await box('main [data-ds="product-tile"], main [data-ds="product-line"]');
+    // Kệ ít món vẽ hai bản (kệ và lưới từ lg), bản đang ẩn không có khung.
+    const tile = (await page.locator('main [data-ds="product-tile"], main [data-ds="product-line"]').filter({ visible: true }).first().boundingBox())!;
     expect(tile.y, 'món nằm trên dải cam kết').toBeLessThan(trust.y);
   });
 
