@@ -101,7 +101,7 @@ function catalogList({ call }: { call: MockCall }): PageResponse<ProductCard> {
   return { data: rows.slice((page - 1) * limit, page * limit).map(productCard), meta: { page, limit, total: rows.length } };
 }
 
-function productDetail(slug: string) {
+export function productDetail(slug: string) {
   const x = seedCatalog().find((c) => c.slug === slug);
   if (!x) return undefined;
   return {

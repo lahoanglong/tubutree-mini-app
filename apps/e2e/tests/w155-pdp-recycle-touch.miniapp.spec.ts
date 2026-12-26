@@ -1,13 +1,15 @@
 import type { Page } from '@playwright/test';
 import { expect, test, mockSession } from './support/mock-api';
 import { tourEntries } from './support/tour';
-import { mockTourWorld, tourUser } from './support/tour-world';
+import { expectTierTapsClean, TIER_FIXTURE } from './support/tier-tap';
+import { mockTourWorld, productDetail, TOUR_PRODUCT_SLUG, tourUser } from './support/tour-world';
 import { MIN_TAP } from './support/touch-probe';
 
 /**
- * W155: ba điều khiển dưới 44px của Mini App ở 360 / 390px, dữ liệu mock đủ nội dung như visual-tour:
+ * W155: các điều khiển dưới 44px của Mini App ở 360 / 390px, dữ liệu mock đủ nội dung như visual-tour:
  *  - PDP, nút Chia sẻ: hàng tên thương hiệu + Tim + Chia sẻ co nút còn 39px bề ngang ở 360px (thiếu flex-shrink: 0).
  *  - PDP, dòng "Nhận … Điểm Xanh": 20px dôi lên trên bị chữ giá vẽ đè, vùng chạm thật chỉ còn ~24px (thiếu position: relative).
+ *  - PDP, nút bậc "Mua nhiều giảm sâu": 20px dôi lên đó lại lấy mất 9px mép dưới của các nút bậc hàng cuối.
  *  - Đổi rác, ô gõ Số lượng: cao 36px ở cỡ sm, ô nhập không có vùng chạm giãn như nút (đáy hộp 44px).
  */
 const WIDTHS = [
@@ -15,12 +17,13 @@ const WIDTHS = [
   { width: 390, height: 844 },
 ] as const;
 
-async function open(page: Page, api: Parameters<Parameters<typeof test>[2]>[0]['api'], key: string): Promise<void> {
+async function open(page: Page, api: Parameters<Parameters<typeof test>[2]>[0]['api'], key: string, extra?: () => void): Promise<void> {
   const entry = tourEntries().find((e) => e.key === key)!;
   const user = tourUser(entry.role);
   mockSession(api, user);
   mockTourWorld(api, user);
   entry.setup?.(api);
+  extra?.();
   await page.goto(entry.miniapp);
 }
 
@@ -57,6 +60,13 @@ for (const vp of WIDTHS) {
       }, MIN_TAP);
       expect.soft(miss.height, `Điểm Xanh ${vp.width}px: nút cao ${miss.height}px`).toBeGreaterThanOrEqual(MIN_TAP);
       expect.soft(miss.bad, `Điểm Xanh ${vp.width}px: phần nút bị phần tử khác che`).toEqual([]);
+    });
+
+    test('PDP có bậc mua nhiều: chạm mép dưới nút bậc thì chọn bậc, không mở bảng Điểm Xanh', async ({ page, api }) => {
+      await open(page, api, '/product/:slug', () => {
+        api.get(`/products/${TOUR_PRODUCT_SLUG}`, { ...productDetail(TOUR_PRODUCT_SLUG)!, quantityTiers: TIER_FIXTURE });
+      });
+      await expectTierTapsClean(page, `Mini App ${vp.width}px`);
     });
 
     test('Đổi rác (tạo yêu cầu): ô gõ Số lượng cao ≥ 44px', async ({ page, api }) => {
