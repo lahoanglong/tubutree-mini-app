@@ -541,7 +541,7 @@ export default function AdminPage() {
           {active === 'users' && isAdmin && deletionSeed === 0 && <AccountDeletionPanel seed={deletionSeed} />}
           {active === 'reviews' && <ReviewsTab />}
           {active === 'subscriptions' && <SubscriptionsTab />}
-          {active === 'waste' && <WasteTab key={wasteSeed?.n ?? 0} isAdmin={isAdmin} seed={wasteSeed} canFulfil={isAdmin || (accessQ.data?.staffPermissions ?? []).includes('KHO')} />}
+          {active === 'waste' && <WasteTab key={wasteSeed?.n ?? 0} isAdmin={isAdmin} seed={wasteSeed} inboxEnabled={allowed.has('inbox')} canFulfil={isAdmin || (accessQ.data?.staffPermissions ?? []).includes('KHO')} />}
           {active === 'config' && <ConfigTab onOpenSupportChat={allowed.has('supportChat') ? () => setTab('supportChat') : undefined} />}
           {active === 'opsHealth' && <OpsHealthTab key={partnerFailedSeed} onOpenOrder={openOrderByCode} isAdmin={isAdmin} partnerFailedFirst={partnerFailedSeed > 0} />}
           {active === 'opsHealth' && <MssConnectionCard />}

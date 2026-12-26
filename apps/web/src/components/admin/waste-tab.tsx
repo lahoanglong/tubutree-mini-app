@@ -16,7 +16,8 @@ import {
   WASTE_STAFF_SECTIONS,
   type WasteSection,
 } from '@/lib/waste-labels';
-import { BTN_SECONDARY, chipClass, FIELD_XS, Notice, ToneBadge, LoadError } from './ui';
+import { RowMenu } from '@/app/merchant/row-menu';
+import { BTN_LINK, BTN_SECONDARY, chipClass, FIELD_XS, Notice, StatCardsSkeleton, ToneBadge, LoadError } from './ui';
 import { WasteConfigCard } from './waste-config-card';
 import { VnMonthInput } from './vn-date-input';
 import { WasteGiftsSection } from './waste-gifts-section';
@@ -39,7 +40,18 @@ const readWasteUser = (isAdmin: boolean): string | null => {
   return v !== null && WASTE_USER_PARAM.test(v) ? v : null;
 };
 
-export function WasteTab({ isAdmin, seed, canFulfil = true }: { isAdmin: boolean; seed?: WasteSeed | null; canFulfil?: boolean }) {
+export function WasteTab({
+  isAdmin,
+  seed,
+  canFulfil = true,
+  inboxEnabled = false,
+}: {
+  isAdmin: boolean;
+  seed?: WasteSeed | null;
+  canFulfil?: boolean;
+  /** Vai trò mở được hộp việc thì ô Trạng thái mới có số đếm; vai trò khác gọi sẽ nhận 403. */
+  inboxEnabled?: boolean;
+}) {
   const sections = isAdmin ? WASTE_ADMIN_SECTIONS : WASTE_STAFF_SECTIONS;
   const [wasteUserId] = useState<string | null>(() => readWasteUser(isAdmin));
   const [section, setSection] = useState<WasteSection>(() =>
@@ -51,51 +63,69 @@ export function WasteTab({ isAdmin, seed, canFulfil = true }: { isAdmin: boolean
   const enabledRow = config.data?.find((r) => r.key === 'waste.enabled');
   const showOff = isAdmin && config.isSuccess && enabledRow?.value !== true;
 
-  const sectionBlock = (
-    <>
-      <div className="flex flex-wrap gap-2" role="group" aria-label="Mục đổi rác">
-        {sections.map((s) => (
-          <button key={s} type="button" aria-pressed={section === s} className={chipClass(section === s)} onClick={() => setSection(s)}>
-            {WASTE_SECTION_LABELS[s]}
-          </button>
-        ))}
-      </div>
-      <div data-waste-section={section}>{section === 'items' && <WasteItemsSection />}{section === 'points' && <WastePointsSection seed={seed} />}{section === 'requests' && <WasteRequestsSection isAdmin={isAdmin} seed={seed} initialUserId={wasteUserId} />}{section === 'gifts' && <WasteGiftsSection isAdmin={isAdmin} seed={seed} canFulfil={canFulfil} />}{section === 'config' && isAdmin && <WasteConfigCard rows={config.data} loyaltyRows={loyaltyConfig.data} />}</div>
-    </>
-  );
-
   return (
-    <div className="space-y-4" data-waste-tab={isAdmin ? 'admin' : 'staff'}>
-      <h2 className="font-display text-lg font-semibold text-stone-900">Đổi rác lấy quà</h2>
-      {showOff && (
-        <Notice tone="info">
-          Chương trình đang tắt với khách. Bật lại ở Cấu hình chung. Admin vẫn đăng ký kho, điểm nhận và quà được; kho vẫn xử lý kiện đang về.
-        </Notice>
+    <div className="space-y-2" data-waste-tab={isAdmin ? 'admin' : 'staff'}>
+      <div className="relative flex items-center gap-2">
+        {/* Menu quản trị đã nói đang ở tab nào: tiêu đề chỉ còn cho trình đọc màn hình. */}
+        <h2 className="sr-only">Đổi rác lấy quà</h2>
+        <div className="flex min-w-0 flex-1 gap-1 overflow-x-auto sm:gap-2" role="group" aria-label="Mục đổi rác">
+          {sections.map((s) => (
+            <button key={s} type="button" aria-pressed={section === s} className={`${chipClass(section === s)} shrink-0`} onClick={() => setSection(s)}>
+              {WASTE_SECTION_LABELS[s]}
+            </button>
+          ))}
+        </div>
+        {isAdmin && <RowMenu label="Thêm" showLabel items={[{ label: WASTE_SECTION_LABELS.config, onSelect: () => setSection('config') }]} />}
+      </div>
+      {showOff && section !== 'config' && (
+        <div className="flex items-center justify-between gap-2 rounded-control border border-info-fg bg-info-bg px-3 text-xs text-info-fg">
+          <span className="min-w-0">Chương trình đang tắt với khách, kho vẫn nhận kiện.</span>
+          <button type="button" className={`${BTN_LINK} shrink-0`} onClick={() => setSection('config')}>
+            Bật lại
+          </button>
+        </div>
       )}
-      {isAdmin && overview.isError && <LoadError onRetry={() => void overview.refetch()} retrying={overview.isFetching}>Không tải được số liệu tháng.</LoadError>}
+      {isAdmin && overview.isError && <LoadError onRetry={() => void overview.refetch()} retrying={overview.isFetching}>Không tải được số liệu tháng và cảnh báo.</LoadError>}
       {isAdmin && overview.data && <AlertList alerts={overview.data.alerts} />}
-      {isAdmin && overview.data && <MonthStrip data={overview.data} />}
-      {sectionBlock}
-      {isAdmin && overview.data && <MonthDetails data={overview.data} />}
+      <div data-waste-section={section}>
+        {section === 'requests' && <WasteRequestsSection isAdmin={isAdmin} seed={seed} initialUserId={wasteUserId} inboxEnabled={inboxEnabled} />}
+        {section === 'points' && <WastePointsSection seed={seed} />}
+        {section === 'gifts' && <WasteGiftsSection isAdmin={isAdmin} seed={seed} canFulfil={canFulfil} />}
+        {section === 'items' && <WasteItemsSection />}
+        {section === 'summary' && isAdmin && overview.isPending && <StatCardsSkeleton label="Đang tải số liệu tháng" />}
+        {section === 'summary' && isAdmin && overview.data && (
+          <div className="space-y-3">
+            <MonthStrip data={overview.data} />
+            <MonthDetails data={overview.data} />
+          </div>
+        )}
+        {section === 'config' && isAdmin && <WasteConfigCard rows={config.data} loyaltyRows={loyaltyConfig.data} />}
+      </div>
     </div>
   );
 }
 
+const alertSubject = (a: WasteAlertDTO) => a.pointName ?? a.confirmerName ?? 'Toàn chương trình';
+
+/** Một dòng gập: có cảnh báo thì luôn thấy số và nơi xảy ra, chi tiết mở ra mới đẩy danh sách yêu cầu xuống. */
 function AlertList({ alerts }: { alerts: WasteAlertDTO[] }) {
   if (alerts.length === 0) return null;
   return (
-    <section className="space-y-2" aria-label="Cảnh báo bất thường">
-      <h3 className="text-sm font-semibold text-stone-900">Cảnh báo bất thường</h3>
-      <ul className="space-y-2">
+    <details className="group rounded-control border border-warning-fg bg-warning-bg text-sm text-warning-fg" data-waste-alerts>
+      <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-2 px-3 font-medium sm:min-h-9">
+        <span className="min-w-0 truncate">{`${formatCount(alerts.length)} cảnh báo bất thường: ${[...new Set(alerts.map(alertSubject))].join(', ')}`}</span>
+        <ChevronDown className="h-4 w-4 shrink-0 transition-transform group-open:rotate-180" aria-hidden="true" />
+      </summary>
+      <ul className="space-y-2 px-3 pb-3">
         {alerts.map((a, i) => (
-          <li key={`${a.kind}-${a.pointId ?? ''}-${a.confirmerName ?? ''}-${i}`} data-waste-alert className="flex flex-wrap items-center gap-2 rounded-control border border-warning-fg bg-warning-bg p-3 text-sm text-warning-fg">
-            <span className="font-medium">{a.pointName ?? a.confirmerName ?? 'Toàn chương trình'}</span>
+          <li key={`${a.kind}-${a.pointId ?? ''}-${a.confirmerName ?? ''}-${i}`} data-waste-alert className="flex flex-wrap items-center gap-2">
+            <span className="font-medium">{alertSubject(a)}</span>
             <span className="min-w-0 flex-1 break-words">{a.detail}</span>
             <ToneBadge tone="warning">{a.threshold === null ? `${formatCount(a.value)}` : `${formatCount(a.value)} / ngưỡng ${formatCount(a.threshold)}`}</ToneBadge>
           </li>
         ))}
       </ul>
-    </section>
+    </details>
   );
 }
 
@@ -130,22 +160,26 @@ function ListCard({ k, label, lines, foot }: { k: string; label: string; lines: 
   );
 }
 
-function StripTile({ label, value }: { label: string; value: string }) {
-  return (
-    <div className={CARD}>
-      <dt className={LABEL}>{label}</dt>
-      <dd className={VALUE}>{value}</dd>
-    </div>
-  );
-}
+const netPoints = (m: WasteMonthMetrics) => m.pointsIssued - m.pointsReversed;
+
+const STRIP_METRICS: readonly { k: string; label: string; of: (m: WasteMonthMetrics) => number; fmt: (v: number) => string }[] = [
+  { k: 'requestsCreated', label: 'Yêu cầu tạo mới', of: sumMethods, fmt: formatCount },
+  { k: 'completed', label: 'Hoàn tất', of: (m) => m.requestsByStatus.COMPLETED, fmt: formatCount },
+  { k: 'pointsIssued', label: 'Điểm đã cộng', of: (m) => m.pointsIssued, fmt: formatCount },
+  { k: 'pointsNet', label: 'Điểm đã hứa cộng', of: netPoints, fmt: formatCount },
+  { k: 'expiredCount', label: 'Hết hạn', of: (m) => m.expiredCount, fmt: formatCount },
+  { k: 'carrierCostVnd', label: 'Phí ship đã nhập', of: (m) => m.carrierCostVnd, fmt: formatVnd },
+];
 
 function MonthStrip({ data }: { data: WasteOverviewDTO }) {
-  const { current: cur } = data;
+  const { current: cur, previous: prev } = data;
+  const hasValue = (s: (typeof STRIP_METRICS)[number]) => s.of(cur) !== 0 || s.of(prev) !== 0;
+  const shown = STRIP_METRICS.filter(hasValue);
+  const zero = STRIP_METRICS.filter((s) => !hasValue(s));
   const [month, setMonth] = useState(data.month);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const created = sumMethods(cur);
-  const net = cur.pointsIssued - cur.pointsReversed;
+  const byMethod = (Object.keys(WASTE_METHOD_LABELS) as (keyof typeof WASTE_METHOD_LABELS)[]).map((m) => `${WASTE_METHOD_LABELS[m]}: ${formatCount(cur.requestsCreatedByMethod[m])}`).join(' · ');
   const download = async () => {
     setBusy(true);
     setErr(null);
@@ -171,14 +205,18 @@ function MonthStrip({ data }: { data: WasteOverviewDTO }) {
         </div>
       </div>
       {err && <Notice tone="danger" role="alert">{err}</Notice>}
-      <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6" data-month-strip>
-        <StripTile label="Yêu cầu tạo mới" value={formatCount(created)} />
-        <StripTile label="Hoàn tất" value={formatCount(cur.requestsByStatus.COMPLETED)} />
-        <StripTile label="Điểm đã cộng" value={formatCount(cur.pointsIssued)} />
-        <StripTile label="Điểm đã hứa cộng" value={formatCount(net)} />
-        <StripTile label="Hết hạn" value={formatCount(cur.expiredCount)} />
-        <StripTile label="Phí ship đã nhập" value={formatVnd(cur.carrierCostVnd)} />
-      </dl>
+      {shown.length > 0 && (
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3" data-month-strip>
+          {shown.map((s) => (
+            <Scalar key={s.k} k={s.k} label={s.label} current={s.fmt(s.of(cur))} previous={s.fmt(s.of(prev))} sub={s.k === 'requestsCreated' ? byMethod : undefined} />
+          ))}
+        </div>
+      )}
+      {zero.length > 0 && (
+        <p data-month-zero className="text-xs text-stone-600">
+          {`Chưa có trong hai tháng: ${zero.map((s) => s.label).join(', ')}.`}
+        </p>
+      )}
     </section>
   );
 }
@@ -186,8 +224,6 @@ function MonthStrip({ data }: { data: WasteOverviewDTO }) {
 function MonthDetails({ data }: { data: WasteOverviewDTO }) {
   const { current: cur, previous: prev } = data;
   const created = sumMethods(cur);
-  const net = cur.pointsIssued - cur.pointsReversed;
-  const prevNet = prev.pointsIssued - prev.pointsReversed;
   const hours = (m: WasteMonthMetrics) => (m.completeHoursP50 === null || m.completeHoursP90 === null ? DASH : `${formatCount(m.completeHoursP50)} giờ / ${formatCount(m.completeHoursP90)} giờ`);
   const prevTag = (v: string | undefined) => ` · tháng trước ${v ?? DASH}`;
   const pointName = (id: string) =>
@@ -232,21 +268,9 @@ function MonthDetails({ data }: { data: WasteOverviewDTO }) {
           <ChevronDown className="h-4 w-4 shrink-0 transition-transform group-open:rotate-180" aria-hidden="true" />
         </summary>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        <Scalar
-          k="requestsCreated"
-          label="Yêu cầu tạo mới"
-          current={formatCount(created)}
-          previous={formatCount(prevCreated)}
-          sub={(Object.keys(WASTE_METHOD_LABELS) as (keyof typeof WASTE_METHOD_LABELS)[]).map((m) => `${WASTE_METHOD_LABELS[m]}: ${formatCount(cur.requestsCreatedByMethod[m])}`).join(' · ')}
-        />
-        <Scalar k="completed" label="Hoàn tất" current={formatCount(cur.requestsByStatus.COMPLETED)} previous={formatCount(prev.requestsByStatus.COMPLETED)} />
         <Scalar k="completeHours" label="Giờ tới hoàn tất (trung vị / P90)" current={hours(cur)} previous={hours(prev)} />
-        <Scalar k="pointsIssued" label="Điểm đã cộng" current={formatCount(cur.pointsIssued)} previous={formatCount(prev.pointsIssued)} />
         <Scalar k="pointsReversed" label="Điểm đã thu hồi" current={formatCount(cur.pointsReversed)} previous={formatCount(prev.pointsReversed)} />
-        <Scalar k="pointsNet" label="Điểm đã hứa cộng" current={formatCount(net)} previous={formatCount(prevNet)} />
-        <Scalar k="expiredCount" label="Hết hạn" current={formatCount(cur.expiredCount)} previous={formatCount(prev.expiredCount)} />
         <Scalar k="pickupCount" label="Thu kèm đơn" current={formatCount(cur.pickupCount)} previous={formatCount(prev.pickupCount)} />
-        <Scalar k="carrierCostVnd" label="Phí ship đã nhập" current={formatVnd(cur.carrierCostVnd)} previous={formatVnd(prev.carrierCostVnd)} />
         <Scalar k="costVndPer1000PointsIssued" label="Phí ship mỗi 1.000 điểm đã cộng" current={orDash(cur.costVndPer1000PointsIssued, formatVnd)} previous={orDash(prev.costVndPer1000PointsIssued, formatVnd)} />
         <Scalar k="repeatCustomers60d" label="Khách quay lại trong 60 ngày" current={formatCount(cur.repeatCustomers60d)} previous={formatCount(prev.repeatCustomers60d)} />
         <ListCard k="requestsByStatus" label="Yêu cầu theo trạng thái" lines={statusLines} />

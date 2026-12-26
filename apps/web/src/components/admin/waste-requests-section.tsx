@@ -1,7 +1,9 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ChevronDown, Search } from 'lucide-react';
 import type {
   AdminWasteRequestQuery,
   AdminWasteRequestRowDTO,
@@ -33,7 +35,8 @@ import {
   WASTE_REQUEST_STATUS_LABELS,
   WASTE_UNMATCHED_REASON_LABELS,
 } from '@/lib/waste-labels';
-import { BTN_PRIMARY, BTN_SECONDARY, BTN_XS_PRIMARY, BTN_XS_SECONDARY, chipClass, FIELD_CLASS, FIELD_XS, INPUT_CLASS, Notice, ScrollRegion, ToneBadge, LoadError } from './ui';
+import { BTN_PRIMARY, BTN_SECONDARY, BTN_XS_PRIMARY, BTN_XS_SECONDARY, FIELD_CLASS, INPUT_CLASS, ListSkeleton, Notice, ScrollRegion, ToneBadge, TOUCH_H, LoadError } from './ui';
+import { useOpsInbox } from './use-ops-inbox';
 import { useConfirm } from './confirm-dialog';
 import type { WasteSeed } from './waste-tab';
 import { WasteRequestDetail } from './waste-request-detail';
@@ -43,88 +46,100 @@ import { canQuickCount, canQuickReceive, quickCountOverCap, useWasteQuickActions
 import type { WasteBulkAction } from '@/lib/admin-waste-bulk-client';
 import { useWasteBulkSelection, WasteBulkBar, wasteBulkSelectable, WasteSelectBox, type WasteBulkSelection } from './waste-bulk-bar';
 
-export type WasteQueuePreset = 'toCount' | 'inTransit' | 'customerBlocked' | 'orderNotDelivered' | 'expired' | 'transitOverdue' | 'orderMismatch';
+export type WasteQueuePreset = 'toCount' | 'inTransit' | 'customerBlocked' | 'orderNotDelivered' | 'transitOverdue' | 'orderMismatch';
 
-export const WASTE_QUEUE_PRESETS: readonly { key: WasteQueuePreset; label: string; query: AdminWasteRequestQuery; adminOnly: boolean }[] = [
-  { key: 'toCount', label: 'Kho cần đếm', query: { filter: 'TO_COUNT' }, adminOnly: false },
-  { key: 'inTransit', label: 'Đang gửi về kho', query: { method: 'MAIL_IN', status: 'IN_TRANSIT' }, adminOnly: false },
-  { key: 'customerBlocked', label: 'Chờ vì khách bị khoá', query: { filter: 'CUSTOMER_BLOCKED' }, adminOnly: false },
-  { key: 'orderNotDelivered', label: 'Chờ vì đơn chưa giao', query: { filter: 'ORDER_NOT_DELIVERED' }, adminOnly: false },
-  { key: 'expired', label: 'Hết hạn', query: { filter: 'EXPIRED' }, adminOnly: false },
-  { key: 'transitOverdue', label: 'Gửi kho quá hạn xem lại', query: { filter: 'TRANSIT_OVERDUE' }, adminOnly: true },
-  { key: 'orderMismatch', label: 'Mâu thuẫn với đơn', query: { filter: 'ORDER_MISMATCH' }, adminOnly: true },
+type QueueOption = {
+  key: WasteQueuePreset | 'unmatched';
+  label: string;
+  query: AdminWasteRequestQuery;
+  adminOnly: boolean;
+  /** Khoá hộp việc đếm đúng hàng đợi này bằng cùng điều kiện ở máy chủ. */
+  inbox?: string;
+  /** Cách giao mà hàng đợi có thể có dòng (theo điều kiện ở máy chủ); bỏ trống là mọi cách. */
+  methods?: readonly WasteMethod[];
+};
+
+const QUEUE_OPTIONS: readonly QueueOption[] = [
+  { key: 'toCount', label: 'Kho cần đếm', query: { filter: 'TO_COUNT' }, adminOnly: false, inbox: 'wasteToCount', methods: ['MAIL_IN', 'PICKUP', 'HOME_PICKUP'] },
+  { key: 'unmatched', label: 'Hàng không rõ chủ', query: {}, adminOnly: false, inbox: 'wasteUnmatched' },
+  { key: 'inTransit', label: 'Đang gửi về kho', query: { method: 'MAIL_IN', status: 'IN_TRANSIT' }, adminOnly: false, methods: ['MAIL_IN', 'HOME_PICKUP'] },
+  { key: 'customerBlocked', label: 'Chờ vì khách bị khoá', query: { filter: 'CUSTOMER_BLOCKED' }, adminOnly: false, inbox: 'wasteBlockedPending' },
+  { key: 'orderNotDelivered', label: 'Chờ vì đơn chưa giao', query: { filter: 'ORDER_NOT_DELIVERED' }, adminOnly: false, methods: ['PICKUP'] },
+  { key: 'transitOverdue', label: 'Gửi kho quá hạn xem lại', query: { filter: 'TRANSIT_OVERDUE' }, adminOnly: true, inbox: 'wasteTransitOverdue', methods: ['MAIL_IN', 'HOME_PICKUP'] },
+  { key: 'orderMismatch', label: 'Mâu thuẫn với đơn', query: { filter: 'ORDER_MISMATCH' }, adminOnly: true, inbox: 'wasteOrderMismatch' },
 ];
 
 const WAITING_LABELS = { CUSTOMER_BLOCKED: 'Chờ: khách bị khoá', ORDER_NOT_DELIVERED: 'Chờ: đơn chưa giao' } as const;
 const METHOD_KEYS = Object.keys(WASTE_METHOD_LABELS) as WasteMethod[];
 
-/** Chip cách giao theo luồng đang bật trong cấu hình công khai (`waste.dropoff|pickup|mailin`); luồng tắt và cách khác nằm ở ô chọn. */
-const METHOD_CHIPS: readonly { method: WasteMethod; lane: 'dropoff' | 'pickup' | 'mailin'; label: string }[] = [
-  { method: 'DROP_OFF', lane: 'dropoff', label: 'Mang tới kho HCM' },
-  { method: 'PICKUP', lane: 'pickup', label: 'Tài xế lấy kèm đơn' },
-  { method: 'MAIL_IN', lane: 'mailin', label: 'Gửi về kho' },
-];
-
 /** AWAITING = bộ lọc AWAITING_RECEIPT của máy chủ (Đang mở hoặc Đang gửi). */
 type StatusPick = '' | 'AWAITING' | WasteRequestStatus;
-const STATUS_CHIPS: readonly { value: Exclude<StatusPick, ''>; label: string }[] = [
+const STATUS_OPTIONS: readonly { value: StatusPick; label: string }[] = [
+  { value: '', label: 'Mọi trạng thái' },
   { value: 'AWAITING', label: 'Chờ tiếp nhận' },
-  { value: 'RECEIVED', label: 'Đã nhận' },
-  { value: 'COMPLETED', label: 'Đã cộng điểm' },
+  ...(['RECEIVED', 'COMPLETED', 'REJECTED', 'CANCELLED', 'EXPIRED', 'REVERSED'] as const).map((s) => ({ value: s, label: WASTE_REQUEST_STATUS_LABELS[s] })),
 ];
-const OTHER_STATUS_KEYS = (Object.keys(WASTE_REQUEST_STATUS_LABELS) as WasteRequestStatus[]).filter(
-  (s) => !['OPEN', 'IN_TRANSIT', 'RECEIVED', 'COMPLETED'].includes(s),
-);
+
+/** Giá trị của ô "Trạng thái": một hàng đợi, một trạng thái, hoặc yêu cầu của khách mở từ ngăn người dùng. */
+type ListPick = QueueOption['key'] | StatusPick | 'customer';
+
 const TH = 'px-2 py-2 text-left text-xs font-medium text-stone-600';
-const TD = 'px-2 py-2 align-top text-sm text-stone-800';
+// Dưới `lg` mỗi yêu cầu là một thẻ (bảng 960px giấu cột Thao tác ngoài màn hình): ô bảng thành khối trong thẻ, ô trống thì ẩn.
+const TD = 'min-w-0 break-words text-sm text-stone-800 empty:hidden lg:table-cell lg:px-2 lg:py-2 lg:align-top lg:empty:table-cell';
+const HALF = 'order-3 basis-[calc(50%-0.25rem)]';
 const WEIGHT_ERROR = 'Cân nặng là số nguyên từ 1 tới 100000 gram';
 
-const initialPreset = (isAdmin: boolean, seed?: WasteSeed | null): WasteQueuePreset => {
+const initialPick = (isAdmin: boolean, seed?: WasteSeed | null): ListPick => {
   if (seed?.section !== 'requests') return 'toCount';
-  const found = WASTE_QUEUE_PRESETS.find((p) => p.key === seed.preset);
+  const found = QUEUE_OPTIONS.find((p) => p.key === seed.preset);
   return found && (isAdmin || !found.adminOnly) ? found.key : 'toCount';
 };
 
 const canReceive = (r: AdminWasteRequestRowDTO) =>
   (r.method === 'MAIL_IN' || (r.method === 'PICKUP' && r.orderCode !== null)) && r.status !== 'CANCELLED';
 
-const startsOnUnmatched = (seed?: WasteSeed | null) => seed?.section === 'requests' && seed.preset === 'unmatched';
-
 const errText = (e: unknown) => (actionErrorText(e));
 
-const CUSTOMER_CHIP_LABEL = 'Yêu cầu của khách đang xem';
+const baseQuery = (pick: ListPick, queue: QueueOption | undefined, customerId: string | null): AdminWasteRequestQuery => {
+  if (queue) return queue.query;
+  if (pick === 'customer') return customerId ? { userId: customerId } : {};
+  if (pick === 'AWAITING') return { filter: 'AWAITING_RECEIPT' };
+  return pick === '' ? {} : { status: pick as WasteRequestStatus };
+};
 
-export function WasteRequestsSection({ isAdmin, seed, initialUserId }: { isAdmin: boolean; seed?: WasteSeed | null; initialUserId?: string | null }) {
+export function WasteRequestsSection({
+  isAdmin,
+  seed,
+  initialUserId,
+  inboxEnabled = false,
+}: {
+  isAdmin: boolean;
+  seed?: WasteSeed | null;
+  initialUserId?: string | null;
+  inboxEnabled?: boolean;
+}) {
   const customerId = isAdmin && initialUserId ? initialUserId : null;
-  const [customerOn, setCustomerOn] = useState(customerId !== null);
-  const [view, setView] = useState<'queue' | 'unmatched'>(() => (!customerId && startsOnUnmatched(seed) ? 'unmatched' : 'queue'));
-  const [preset, setPreset] = useState<WasteQueuePreset | null>(() => (customerId ? null : initialPreset(isAdmin, seed)));
-  const [method, setMethod] = useState('');
-  const [status, setStatus] = useState<StatusPick>('');
+  const [pick, setPick] = useState<ListPick>(() => (customerId ? 'customer' : initialPick(isAdmin, seed)));
+  const [method, setMethod] = useState<WasteMethod | ''>('');
   const [code, setCode] = useState('');
+  // Điện thoại: ô tra mã mở bằng nút kính lúp để yêu cầu đầu tiên lên cao; từ `md` ô luôn hiện.
+  const [lookupOpen, setLookupOpen] = useState(false);
+  const lookupInput = useRef<HTMLInputElement>(null);
+  const lookupFormId = useId();
   const [receiving, setReceiving] = useState<AdminWasteRequestRowDTO | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
-  const presets = WASTE_QUEUE_PRESETS.filter((p) => isAdmin || !p.adminOnly);
-  const staffPresets = presets.filter((p) => !p.adminOnly);
-  const adminPresets = presets.filter((p) => p.adminOnly);
+  const queues = QUEUE_OPTIONS.filter((p) => isAdmin || !p.adminOnly);
+  const chosenQueue = queues.find((p) => p.key === pick);
+  const view = pick === 'unmatched' ? 'unmatched' : 'queue';
+  const base = baseQuery(pick, chosenQueue, customerId);
+  const query: AdminWasteRequestQuery = method ? { ...base, method } : base;
 
-  const query: AdminWasteRequestQuery = (() => {
-    if (customerOn && customerId) return { userId: customerId };
-    const chosen = presets.find((p) => p.key === preset);
-    if (chosen) return chosen.query;
-    const q: AdminWasteRequestQuery = {};
-    if (method) q.method = method as WasteMethod;
-    if (status === 'AWAITING') q.filter = 'AWAITING_RECEIPT';
-    else if (status) q.status = status;
-    return q;
-  })();
-
-  // Chưa tải được cấu hình hay chương trình đang tắt thì hiện đủ chip: kho vẫn xử lý yêu cầu cũ khi tắt luồng mới.
-  const configQ = useQuery({ queryKey: ['public-config'], queryFn: getPublicConfig, staleTime: 5 * 60_000 });
-  const lanes = configQ.data?.waste;
-  const enabledChips = lanes?.enabled ? METHOD_CHIPS.filter((m) => lanes[m.lane]) : [];
-  const methodChips = enabledChips.length > 0 ? enabledChips : METHOD_CHIPS;
-  const otherMethods = METHOD_KEYS.filter((m) => !methodChips.some((c) => c.method === m));
+  // Hộp việc đếm toàn hệ thống, nên đang lọc cách giao thì ẩn số để không lệch với danh sách.
+  const inbox = useOpsInbox({ enabled: inboxEnabled }).data?.items;
+  const queueLabel = (o: QueueOption) => {
+    const n = method ? 0 : (inbox?.find((i) => i.key === o.inbox)?.count ?? 0);
+    return n > 0 ? `${o.label} (${formatCount(n)})` : o.label;
+  };
 
   const queue = useInfiniteQuery({
     queryKey: ['admin-waste-requests', query],
@@ -143,26 +158,20 @@ export function WasteRequestsSection({ isAdmin, seed, initialUserId }: { isAdmin
   const selection = useWasteBulkSelection(view === 'queue' ? JSON.stringify(query) : 'unmatched');
   // Đóng thất lạc hàng loạt chỉ ở hàng "Gửi kho quá hạn xem lại" và chỉ admin; máy chủ xét lại cả hai.
   const bulkActions: readonly WasteBulkAction[] =
-    isAdmin && !customerOn && preset === 'transitOverdue' ? ['MARK_RECEIVED', 'CLOSE_LOST'] : ['MARK_RECEIVED'];
+    isAdmin && pick === 'transitOverdue' ? ['MARK_RECEIVED', 'CLOSE_LOST'] : ['MARK_RECEIVED'];
   const bulkPageRows = queueRows.filter(wasteBulkSelectable).map((r) => ({ id: r.id, code: r.code }));
   const lookupRows = (lookup.data ?? []).map((r) => (lookupPatch[r.id] ? { ...r, ...lookupPatch[r.id] } : r));
 
-  const choosePreset = (key: WasteQueuePreset) => {
-    setCustomerOn(false);
-    setView('queue');
-    setPreset(key);
-    setMethod('');
-    setStatus('');
+  // Hai ô lọc chồng nhau. Cặp không bao giờ có dòng (vd Kho cần đếm + Mang tới điểm nhận) thì ô vừa chọn thắng, ô kia về "Mọi…":
+  // danh sách rỗng ở đây sẽ bị đọc nhầm thành hết việc.
+  const choosePick = (next: ListPick) => {
+    setPick(next);
+    const allowed = QUEUE_OPTIONS.find((o) => o.key === next)?.methods;
+    if (next === 'unmatched' || (method && allowed && !allowed.includes(method))) setMethod('');
   };
-  const chooseMethod = (v: string) => {
-    setCustomerOn(false);
-    setPreset(null);
-    setMethod(v);
-  };
-  const chooseStatus = (v: StatusPick) => {
-    setCustomerOn(false);
-    setPreset(null);
-    setStatus(v);
+  const chooseMethod = (next: WasteMethod | '') => {
+    setMethod(next);
+    if (next && chosenQueue?.methods && !chosenQueue.methods.includes(next)) setPick('');
   };
   const submitLookup = () => {
     const c = code.trim();
@@ -172,27 +181,61 @@ export function WasteRequestsSection({ isAdmin, seed, initialUserId }: { isAdmin
   };
 
   return (
-    <section className="space-y-4" aria-label="Yêu cầu đổi rác">
-      <h3 className="font-display text-base font-semibold text-stone-900">Yêu cầu</h3>
-
-      <form
-        className="flex flex-wrap items-end gap-2"
-        onSubmit={(e) => {
-          e.preventDefault();
-          submitLookup();
-        }}
-      >
-        <input
-          type="text"
-          className={`${FIELD_CLASS} w-72 max-w-full`}
-          aria-label="Mã yêu cầu, SĐT khách, mã đơn hoặc mã vận đơn"
-          placeholder="Mã TR-, SĐT, mã đơn, vận đơn"
-          maxLength={64}
-          value={code}
-          onChange={(e) => setCode(e.target.value)}
-        />
-        <button type="submit" className={BTN_PRIMARY} disabled={lookup.isPending || !code.trim()}>Tra</button>
-      </form>
+    <section className="space-y-2" aria-label="Yêu cầu đổi rác">
+      <div className="flex flex-col gap-2 md:flex-row md:items-center">
+        <div className="flex gap-2">
+        <div className="flex min-w-0 flex-1 gap-2" role="group" aria-label="Lọc yêu cầu">
+          <select className={`${FIELD_CLASS} ${TOUCH_H} flex-1 md:flex-none`} aria-label="Trạng thái" value={pick} onChange={(e) => choosePick(e.target.value as ListPick)}>
+            {customerId && <option value="customer">Yêu cầu của khách đang xem</option>}
+            <optgroup label="Cần xử lý">
+              {queues.map((o) => <option key={o.key} value={o.key}>{queueLabel(o)}</option>)}
+            </optgroup>
+            <optgroup label="Trạng thái">
+              {STATUS_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+            </optgroup>
+          </select>
+          {view === 'queue' && (
+            <select className={`${FIELD_CLASS} ${TOUCH_H} flex-1 md:flex-none`} aria-label="Cách giao" value={method} onChange={(e) => chooseMethod(e.target.value as WasteMethod | '')}>
+              <option value="">Mọi cách giao</option>
+              {METHOD_KEYS.map((m) => <option key={m} value={m}>{WASTE_METHOD_LABELS[m]}</option>)}
+            </select>
+          )}
+        </div>
+        <button
+          type="button"
+          className={`${BTN_SECONDARY} inline-flex min-w-[44px] shrink-0 items-center justify-center md:hidden`}
+          aria-label="Tra mã"
+          aria-expanded={lookupOpen}
+          aria-controls={lookupFormId}
+          onClick={() => {
+            flushSync(() => setLookupOpen(!lookupOpen));
+            if (!lookupOpen) lookupInput.current?.focus();
+          }}
+        >
+          <Search className="h-4 w-4" aria-hidden="true" />
+        </button>
+        </div>
+        <form
+          id={lookupFormId}
+          className={`${lookupOpen ? 'flex' : 'hidden'} min-w-0 gap-2 md:ml-auto md:flex md:flex-1 md:justify-end`}
+          onSubmit={(e) => {
+            e.preventDefault();
+            submitLookup();
+          }}
+        >
+          <input
+            ref={lookupInput}
+            type="text"
+            className={`${FIELD_CLASS} ${TOUCH_H} min-w-0 flex-1 md:max-w-xs`}
+            aria-label="Mã yêu cầu, SĐT khách, mã đơn hoặc mã vận đơn"
+            placeholder="Mã TR-, SĐT, mã đơn, vận đơn"
+            maxLength={64}
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+          />
+          <button type="submit" className={BTN_PRIMARY} disabled={lookup.isPending || !code.trim()}>Tra</button>
+        </form>
+      </div>
       {lookup.isError && <Notice tone="danger" role="alert">{errText(lookup.error)}</Notice>}
       {lookup.isSuccess && (
         <div data-lookup-results className="space-y-2">
@@ -210,59 +253,25 @@ export function WasteRequestsSection({ isAdmin, seed, initialUserId }: { isAdmin
 
       {openId && <WasteRequestDetail key={openId} id={openId} isAdmin={isAdmin} onClose={() => setOpenId(null)} />}
 
-      <div className="flex flex-wrap gap-2" role="group" aria-label="Hàng đợi yêu cầu">
-        {customerId && <PresetChip label={CUSTOMER_CHIP_LABEL} pressed={view === 'queue' && customerOn} onClick={() => { setView('queue'); setCustomerOn(true); setPreset(null); setMethod(''); setStatus(''); }} />}
-        {staffPresets.map((p) => <PresetChip key={p.key} label={p.label} pressed={view === 'queue' && !customerOn && preset === p.key} onClick={() => choosePreset(p.key)} />)}
-        <PresetChip label="Hàng không rõ chủ" pressed={view === 'unmatched'} onClick={() => setView('unmatched')} />
-        {adminPresets.map((p) => <PresetChip key={p.key} label={p.label} pressed={view === 'queue' && !customerOn && preset === p.key} onClick={() => choosePreset(p.key)} />)}
-      </div>
-
       {view === 'unmatched' ? (
         <UnmatchedView isAdmin={isAdmin} />
       ) : (
         <>
-          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Lọc theo cách giao và trạng thái">
-            {methodChips.map((m) => (
-              <PresetChip key={m.method} label={m.label} pressed={!preset && !customerOn && method === m.method} onClick={() => chooseMethod(method === m.method ? '' : m.method)} />
-            ))}
-            {otherMethods.length > 0 && (
-              <select
-                className={FIELD_XS}
-                aria-label="Cách giao khác"
-                value={otherMethods.includes(method as WasteMethod) ? method : ''}
-                onChange={(e) => chooseMethod(e.target.value)}
-              >
-                <option value="">Cách giao khác</option>
-                {otherMethods.map((m) => <option key={m} value={m}>{WASTE_METHOD_LABELS[m]}</option>)}
-              </select>
-            )}
-            <span aria-hidden className="hidden h-5 w-px bg-stone-200 sm:block" />
-            {STATUS_CHIPS.map((s) => (
-              <PresetChip key={s.value} label={s.label} pressed={!preset && !customerOn && status === s.value} onClick={() => chooseStatus(status === s.value ? '' : s.value)} />
-            ))}
-            <select
-              className={FIELD_XS}
-              aria-label="Trạng thái khác"
-              value={(OTHER_STATUS_KEYS as string[]).includes(status) ? status : ''}
-              onChange={(e) => chooseStatus(e.target.value as StatusPick)}
-            >
-              <option value="">Trạng thái khác</option>
-              {OTHER_STATUS_KEYS.map((s) => <option key={s} value={s}>{WASTE_REQUEST_STATUS_LABELS[s]}</option>)}
-            </select>
-          </div>
-
           {queue.isError && <LoadError onRetry={() => void queue.refetch()} retrying={queue.isFetching}>Không tải được danh sách yêu cầu.</LoadError>}
-          <RequestTable
-            label="Danh sách yêu cầu"
-            rows={queueRows}
-            receivingId={receiving?.id ?? null}
-            onReceive={setReceiving}
-            openId={openId}
-            onOpen={setOpenId}
-            quick={quick}
-            selection={selection}
-          />
-          {queue.isSuccess && queueRows.length === 0 && <p className="text-sm text-stone-600">Không có yêu cầu nào trong hàng đợi này.</p>}
+          {queue.isPending && <ListSkeleton label="Đang tải yêu cầu" />}
+          {queueRows.length > 0 && (
+            <RequestTable
+              label="Danh sách yêu cầu"
+              rows={queueRows}
+              receivingId={receiving?.id ?? null}
+              onReceive={setReceiving}
+              openId={openId}
+              onOpen={setOpenId}
+              quick={quick}
+              selection={selection}
+            />
+          )}
+          {queue.isSuccess && queueRows.length === 0 && <p role="status" className="py-2 text-sm text-stone-600">Không có yêu cầu nào trong danh sách này.</p>}
           {queue.hasNextPage && (
             <button type="button" className={BTN_SECONDARY} disabled={queue.isFetchingNextPage} onClick={() => void queue.fetchNextPage()}>
               Tải thêm
@@ -272,14 +281,6 @@ export function WasteRequestsSection({ isAdmin, seed, initialUserId }: { isAdmin
         </>
       )}
     </section>
-  );
-}
-
-function PresetChip({ label, pressed, onClick }: { label: string; pressed: boolean; onClick: () => void }) {
-  return (
-    <button type="button" aria-pressed={pressed} className={chipClass(pressed)} onClick={onClick}>
-      {label}
-    </button>
   );
 }
 
@@ -304,8 +305,9 @@ function RequestTable({
 }) {
   return (
     <ScrollRegion label={label}>
-      <table className="w-full min-w-[960px] border-collapse">
-        <thead>
+      <table className="relative block w-full border-collapse lg:table lg:min-w-[960px]">
+        {/* Mỗi ô tự nói nghĩa ("8.000 điểm ước tính", "Tạo 10:00…") nên tiêu đề cột chỉ dành cho trình đọc màn hình. */}
+        <thead className="sr-only">
           <tr className="border-b border-stone-200">
             {selection && (
               <th className={`${TH} w-11`}>
@@ -322,16 +324,16 @@ function RequestTable({
             <th className={TH}>Thao tác</th>
           </tr>
         </thead>
-        <tbody>
+        <tbody className="block space-y-2 lg:table-row-group">
           {rows.map((r) => {
             const tracking = [r.carrier, r.trackingCode].filter((x): x is string => x !== null && x !== '').join(' · ');
             return (
-              <tr key={r.id} data-request={r.id} className="border-b border-stone-100">
+              <tr key={r.id} data-request={r.id} className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-control border border-stone-200 bg-stone-0 p-3 lg:table-row lg:border-x-0 lg:border-t-0 lg:border-stone-100 lg:bg-transparent">
                 {selection && (
-                  <td className="w-11 p-0 align-top">{wasteBulkSelectable(r) && <WasteSelectBox row={{ id: r.id, code: r.code }} selection={selection} />}</td>
+                  <td className="order-1 -my-2 -ml-3 w-11 p-0 empty:hidden lg:table-cell lg:align-top lg:empty:table-cell">{wasteBulkSelectable(r) && <WasteSelectBox row={{ id: r.id, code: r.code }} selection={selection} />}</td>
                 )}
-                <td data-code-cell className={`${TD} whitespace-nowrap font-mono font-medium text-stone-900`}>{r.code}</td>
-                <td className={TD}>
+                <td data-code-cell className={`${TD} order-1 grow basis-[40%] whitespace-nowrap font-mono font-medium text-stone-900`}>{r.code}</td>
+                <td className={`${TD} ${HALF}`}>
                   <div>{WASTE_METHOD_LABELS[r.method]}</div>
                   <div className="text-xs text-stone-600">
                     {WASTE_REQUEST_STATUS_LABELS[r.status]}
@@ -339,21 +341,21 @@ function RequestTable({
                   </div>
                   {r.waitingReason && <div className="text-xs text-warning-fg">{WAITING_LABELS[r.waitingReason]}</div>}
                 </td>
-                <td className={TD}>{r.pointName}</td>
-                <td className={TD}>
+                <td className={`${TD} ${HALF}`}>{r.pointName}</td>
+                <td className={`${TD} ${HALF}`}>
                   <div>{r.customerName}</div>
                   {r.customerPhone !== null && <div className="text-xs text-stone-600">{r.customerPhone}</div>}
                 </td>
-                <td className={TD}>
+                <td className={`${TD} ${HALF}`}>
                   {tracking && <div>{tracking}</div>}
                   {r.orderCode && <div className="text-xs text-stone-600">{r.orderCode}</div>}
                   {r.trackingConflict && <ToneBadge tone="warning">Trùng mã vận đơn</ToneBadge>}
                 </td>
-                <td className={TD}>
+                <td className={`${TD} ${HALF}`}>
                   {r.pointsAwarded !== null ? `${formatCount(r.pointsAwarded)} điểm đã cộng` : `${formatCount(r.estimatedPoints)} điểm ước tính`}
                 </td>
-                <td className={TD}>{formatDateTime(r.createdAt)}</td>
-                <td className={TD}>
+                <td className={`${TD} order-2`}><span className="text-xs text-stone-600">Tạo {formatDateTime(r.createdAt)}</span></td>
+                <td className={`${TD} order-3 basis-full`}>
                   <div className="flex flex-wrap gap-1">
                     <button type="button" className={BTN_XS_SECONDARY} aria-pressed={openId === r.id} onClick={() => onOpen(r.id)}>
                       Mở
@@ -691,16 +693,20 @@ function UnmatchedView({ isAdmin }: { isAdmin: boolean }) {
   const rows = list.data ?? [];
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-2">
+      <details className="group rounded-control border border-stone-200 bg-stone-0 px-3">
+      <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-2 text-sm font-semibold text-stone-900 sm:min-h-9">
+        Ghi kiện không rõ chủ
+        <ChevronDown className="h-4 w-4 shrink-0 transition-transform group-open:rotate-180" aria-hidden="true" />
+      </summary>
       <form
         data-unmatched-form
-        className="space-y-3 rounded-control border border-stone-200 bg-stone-0 p-3"
+        className="space-y-3 pb-3"
         onSubmit={(e) => {
           e.preventDefault();
           submitCreate();
         }}
       >
-        <h4 className="text-sm font-semibold text-stone-900">Ghi kiện không rõ chủ</h4>
         <p className="text-xs text-stone-600">Chỉ mô tả kiện, không ghi tên hay số điện thoại người gửi.</p>
         <div className="grid gap-2 sm:grid-cols-2">
           <label className="block text-xs">
@@ -719,6 +725,7 @@ function UnmatchedView({ isAdmin }: { isAdmin: boolean }) {
         {descTooLong && <p className="text-xs text-danger-fg">{`Mô tả tối đa ${DESCRIPTION_MAX} ký tự`}</p>}
         <button type="submit" className={BTN_PRIMARY} disabled={!canCreate || create.isPending}>Ghi kiện</button>
       </form>
+      </details>
 
       {err && <Notice tone="danger" role="alert">{err}</Notice>}
 

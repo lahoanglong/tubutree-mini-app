@@ -66,50 +66,73 @@ async function mount(ui: React.ReactElement, overrides: { overview?: Route; conf
 }
 
 const chips = (c: HTMLElement) => Array.from(c.querySelectorAll('[role="group"][aria-label="Mục đổi rác"] button'));
+const openSummary = async (c: HTMLElement) => {
+  click(byText(c, 'button', 'Tổng kết'));
+  await flush();
+};
+const openConfig = async (c: HTMLElement) => {
+  click(byText(c, 'button', 'Thêm'));
+  click(byText(document.body, '[role="menuitem"]', 'Cấu hình chung'));
+  await flush();
+};
 const metric = (c: HTMLElement, k: string) => c.querySelector(`[data-metric="${k}"]`)?.textContent ?? '';
 
 describe('WasteTab', () => {
-  it('ADMIN: năm chip trong role="group", mặc định Yêu cầu (việc hằng ngày; cấu hình món ở chip Hàng nhận), bấm chip đổi mục', async () => {
+  it('ADMIN: một hàng năm mục, mặc định Yêu cầu đứng đầu; Cấu hình chung nằm trong nút Thêm', async () => {
     const { c } = await mount(<WasteTab isAdmin />);
-    expect(chips(c).map((b) => b.textContent)).toEqual(['Hàng nhận', 'Điểm nhận', 'Yêu cầu', 'Quà', 'Cấu hình chung']);
+    expect(chips(c).map((b) => b.textContent)).toEqual(['Yêu cầu', 'Điểm nhận', 'Quà', 'Hàng nhận', 'Tổng kết']);
     expect(byText(c, 'button', 'Yêu cầu')!.getAttribute('aria-pressed')).toBe('true');
     click(byText(c, 'button', 'Quà'));
     expect(c.querySelector('[data-waste-section]')!.getAttribute('data-waste-section')).toBe('gifts');
     expect(chips(c).filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.textContent)).toEqual(['Quà']);
   });
 
-  it('ADMIN: dải số liệu gọn và các chip đứng trước báo cáo chi tiết trong "Xem báo cáo tháng"', async () => {
+  it('ADMIN: số liệu tháng và nút Tải CSV chỉ nằm ở Tổng kết; mỗi số hiện một lần', async () => {
     const { c } = await mount(<WasteTab isAdmin />);
-    const strip = c.querySelector('[data-month-strip]')!;
-    const group = c.querySelector('[role="group"][aria-label="Mục đổi rác"]')!;
+    expect(c.querySelector('[data-month-strip]')).toBeNull();
+    expect(c.querySelector('[data-month-details]')).toBeNull();
+    expect(byText(c, 'button', 'Tải CSV')).toBeNull();
+    await openSummary(c);
     const details = c.querySelector('details[data-month-details]')!;
-    expect(strip.children.length).toBeLessThanOrEqual(6);
-    expect(strip.compareDocumentPosition(group) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(group.compareDocumentPosition(details) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(details.querySelector('summary')!.textContent).toBe('Xem báo cáo tháng');
-    expect(details.querySelector('summary svg[aria-hidden="true"]')).not.toBeNull();
-    expect(details.className).toContain('group');
-    expect(details.querySelectorAll('[data-metric]').length).toBe(19);
+    const keys = Array.from(c.querySelectorAll('[data-metric]')).map((e) => e.getAttribute('data-metric'));
+    expect(new Set(keys).size).toBe(keys.length);
+    expect(details.querySelectorAll('[data-metric]').length).toBe(13);
     expect(byText(c, 'button', 'Tải CSV')).not.toBeNull();
   });
 
-  it('ADMIN: thông báo tắt chương trình không nhắc khoá cấu hình', async () => {
-    const { c } = await mount(<WasteTab isAdmin />);
-    expect(c.textContent).toContain('Chương trình đang tắt với khách. Bật lại ở Cấu hình chung.');
-    expect(c.textContent).not.toContain('waste.enabled');
+  it('ADMIN: ô số bằng 0 cả hai tháng thì ẩn, gom tên vào một dòng; tháng này 0 mà tháng trước có thì vẫn hiện', async () => {
+    const { c } = await mount(<WasteTab isAdmin />, {
+      overview: { body: wasteOverview({ current: wasteMetrics({ carrierCostVnd: 25_000 }), previous: wasteMetrics({ expiredCount: 3 }) }) },
+    });
+    await openSummary(c);
+    const strip = c.querySelector('[data-month-strip]')!;
+    expect(Array.from(strip.querySelectorAll('[data-metric]')).map((e) => e.getAttribute('data-metric'))).toEqual(['expiredCount', 'carrierCostVnd']);
+    expect(c.querySelector('[data-month-zero]')!.textContent).toBe('Chưa có trong hai tháng: Yêu cầu tạo mới, Hoàn tất, Điểm đã cộng, Điểm đã hứa cộng.');
   });
 
-  it('ADMIN: chip Cấu hình chung mở thẻ cấu hình đổi rác', async () => {
+  it('ADMIN: thông báo tắt chương trình không nhắc khoá cấu hình, nút Bật lại mở Cấu hình chung', async () => {
     const { c } = await mount(<WasteTab isAdmin />);
-    click(byText(c, 'button', 'Cấu hình chung'));
+    expect(c.textContent).toContain('Chương trình đang tắt với khách');
+    expect(c.textContent).not.toContain('waste.enabled');
+    click(byText(c, 'button', 'Bật lại'));
     await flush();
-    const card = c.querySelector('[data-waste-config]');
-    expect(card).not.toBeNull();
-    expect(card!.textContent).toContain('Cấu hình chung đổi rác');
+    expect(c.querySelector('[data-waste-config]')).not.toBeNull();
+  });
+
+  it('ADMIN: Thêm, Cấu hình chung mở thẻ cấu hình đổi rác; bấm mục khác thì quay lại được', async () => {
+    const { c } = await mount(<WasteTab isAdmin />);
+    await openConfig(c);
+    expect(c.querySelector('[data-waste-config]')!.textContent).toContain('Cấu hình chung đổi rác');
+    expect(chips(c).some((b) => b.getAttribute('aria-pressed') === 'true')).toBe(false);
+    click(byText(c, 'button', 'Yêu cầu'));
+    await flush();
+    expect(c.querySelector('[data-waste-config]')).toBeNull();
   });
 
   it('ADMIN: dải số liệu tháng này so với tháng trước (17.2)', async () => {
     const { c } = await mount(<WasteTab isAdmin />);
+    await openSummary(c);
     expect(metric(c, 'pointsIssued')).toContain('480.000');
     expect(metric(c, 'pointsIssued')).toContain('Tháng trước: 300.000');
     expect(metric(c, 'pointsIssued')).toContain('Điểm đã cộng');
@@ -122,6 +145,7 @@ describe('WasteTab', () => {
 
   it('ADMIN: các số còn lại của 17.2: lý do từ chối, thực nhận so với khai, hạn mức đại lý, khối lượng, đơn mua', async () => {
     const { c } = await mount(<WasteTab isAdmin />);
+    await openSummary(c);
     expect(metric(c, 'rejections')).toContain('Hàng nguy hại (pin, hoá chất)');
     expect(metric(c, 'rejections')).toContain('Hàng nguy hại (pin, hoá chất): 2 · 11,8%');
     expect(metric(c, 'receivedDeclaredPct')).toContain('Mang tới điểm nhận');
@@ -140,6 +164,7 @@ describe('WasteTab', () => {
 
   it('ADMIN: tải CSV theo tháng', async () => {
     const { c, api } = await mount(<WasteTab isAdmin />);
+    await openSummary(c);
     selectValue(c.querySelector('select[aria-label="Tháng xuất CSV: tháng"]'), '09');
     selectValue(c.querySelector('select[aria-label="Tháng xuất CSV: năm"]'), '2026');
     click(byText(c, 'button', 'Tải CSV'));
@@ -152,6 +177,9 @@ describe('WasteTab', () => {
     const { c, api } = await mount(<WasteTab isAdmin />);
     const alerts = c.querySelectorAll('[data-waste-alert]');
     expect(alerts).toHaveLength(1);
+    expect(c.querySelector('details[data-waste-alerts] > summary')!.textContent).toBe('1 cảnh báo bất thường: Tạp hoá Cô Ba');
+    const calm = await mount(<WasteTab isAdmin />, { overview: { body: wasteOverview() } });
+    expect(calm.c.querySelector('[data-waste-alerts]')).toBeNull();
     expect(alerts[0]!.textContent).toContain('Tạp hoá Cô Ba');
     expect(alerts[0]!.textContent).toContain('Đã dùng 72% hạn mức trong 10 ngày đầu tháng');
     expect(alerts[0]!.textContent).toContain('72 / ngưỡng 60');
@@ -231,6 +259,8 @@ describe('WasteTab', () => {
     expect(c.textContent).not.toContain('Hàng nhận');
     expect(c.textContent).not.toContain('Cấu hình chung');
     expect(c.textContent).not.toContain('Tải CSV');
+    expect(c.textContent).not.toContain('Tổng kết');
+    expect(byText(c, 'button', 'Thêm')).toBeNull();
   });
 
   it('ADMIN: lỗi tải số liệu hiện thông báo, chip vẫn dùng được', async () => {
@@ -241,6 +271,8 @@ describe('WasteTab', () => {
 
   it('không có chữ cấm', async () => {
     const admin = await mount(<WasteTab isAdmin />);
+    expectNoBannedCopy(admin.c.textContent);
+    await openSummary(admin.c);
     expectNoBannedCopy(admin.c.textContent);
     const staff = await mount(<WasteTab isAdmin={false} />);
     expectNoBannedCopy(staff.c.textContent);

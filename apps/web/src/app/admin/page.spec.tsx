@@ -4098,7 +4098,8 @@ describe('admin/page — Việc cần xử lý (ADMINOPS-13)', () => {
     expect(window.location.search).toBe('?tab=waste');
     expect(container.querySelector('[data-waste-section]')!.getAttribute('data-waste-section')).toBe(section);
     const pressed = [...container.querySelectorAll('button[aria-pressed="true"]')].map((b) => b.textContent ?? '');
-    expect(pressed.some((t) => t.includes(chip))).toBe(true);
+    const picked = [...container.querySelectorAll<HTMLSelectElement>('[data-waste-section] select[aria-label="Trạng thái"]')].map((s) => s.selectedOptions[0]?.textContent ?? '');
+    expect([...pressed, ...picked].some((t) => t.includes(chip))).toBe(true);
     expect(mocks.wasteArgs.some((a) => a[0] === fn && (query === undefined || JSON.stringify(a[1]) === JSON.stringify(query)))).toBe(true);
   });
 

@@ -35,13 +35,14 @@ async function mount(
     reject?: Route;
     reject9?: Route;
     unmatched?: Route;
-    config?: Route;
+    inboxEnabled?: boolean;
+    inbox?: Route;
     detail?: Route;
     confirm?: Route;
   } = {},
 ) {
   const api = mockFetch({
-    '/config/public': opts.config ?? { body: {} },
+    '/admin/ops/inbox': opts.inbox ?? { body: { generatedAt: '', items: [] } },
     '/admin/waste/requests/r1/confirm':
       opts.confirm ?? { body: { requestId: 'r1', code: 'TR-7K3M9Q', status: 'COMPLETED', pointsAwarded: 20_000, dropsAwarded: 0, quota: null, staffDailyCapRemaining: 5 } },
     '/admin/waste/requests/r1/reject': opts.reject ?? { body: { requestId: 'r1' } },
@@ -63,20 +64,24 @@ async function mount(
     '/admin/waste/requests': opts.queue ?? { body: PAGE_ONE },
   });
   vi.stubGlobal('fetch', vi.fn(api.fn));
-  const r = render(<WasteRequestsSection isAdmin={opts.isAdmin ?? false} seed={opts.seed} initialUserId={opts.initialUserId} />);
+  const r = render(<WasteRequestsSection isAdmin={opts.isAdmin ?? false} seed={opts.seed} initialUserId={opts.initialUserId} inboxEnabled={opts.inboxEnabled} />);
   mounted.push(r);
   await flush();
   return { api, c: r.container };
 }
 
 const LOOKUP_INPUT = 'input[aria-label="Mã yêu cầu, SĐT khách, mã đơn hoặc mã vận đơn"]';
-const quickGroup = (c: HTMLElement) => c.querySelector('[role="group"][aria-label="Lọc theo cách giao và trạng thái"]')!;
-const quickChip = (c: HTMLElement, label: string) => Array.from(quickGroup(c).querySelectorAll('button')).find((b) => b.textContent === label)!;
+const statusSelect = (c: HTMLElement) => c.querySelector<HTMLSelectElement>('select[aria-label="Trạng thái"]')!;
+const methodSelect = (c: HTMLElement) => c.querySelector<HTMLSelectElement>('select[aria-label="Cách giao"]');
+const picked = (c: HTMLElement) => statusSelect(c).selectedOptions[0]!.textContent;
+const pickStatus = (c: HTMLElement, label: string) => {
+  const o = Array.from(statusSelect(c).options).find((x) => x.textContent === label);
+  if (!o) throw new Error(`ô Trạng thái không có "${label}"`);
+  selectValue(statusSelect(c), o.value);
+};
+const groupTexts = (c: HTMLElement, label: string) => optionTexts(statusSelect(c).querySelector(`optgroup[label="${label}"]`));
 const optionTexts = (sel: Element | null) => Array.from(sel!.querySelectorAll('option')).map((o) => o.textContent);
 const lastRequestUrl = (api: { calls: { url: string }[] }) => requestUrls(api).at(-1)!;
-const chipGroup = (c: HTMLElement) => c.querySelector('[role="group"][aria-label="Hàng đợi yêu cầu"]')!;
-const chips = (c: HTMLElement) => Array.from(chipGroup(c).querySelectorAll('button'));
-const chip = (c: HTMLElement, label: string) => chips(c).find((b) => b.textContent === label)!;
 const btn = (root: Element, label: string) => Array.from(root.querySelectorAll('button')).find((b) => b.textContent === label) ?? null;
 const row = (c: HTMLElement, id: string) => c.querySelector<HTMLElement>(`[data-request="${id}"]`)!;
 const lookupRow = (c: HTMLElement, id: string) => c.querySelector<HTMLElement>(`[data-lookup-results] [data-request="${id}"]`)!;
@@ -97,23 +102,29 @@ describe('WasteRequestsSection', () => {
   it('mở từ ngăn người dùng: lọc theo khách, chỉ admin', async () => {
     const a = await mount({ isAdmin: true, initialUserId: 'u1' });
     expect(requestUrls(a.api)[0]!.endsWith('/admin/waste/requests?userId=u1')).toBe(true);
-    expect(chip(a.c, 'Yêu cầu của khách đang xem').getAttribute('aria-pressed')).toBe('true');
+    expect(picked(a.c)).toBe('Yêu cầu của khách đang xem');
+    selectValue(methodSelect(a.c), 'PICKUP');
+    await flush();
+    expect(lastRequestUrl(a.api).endsWith('/admin/waste/requests?method=PICKUP&userId=u1')).toBe(true);
     const s = await mount({ isAdmin: false, initialUserId: 'u1' });
     expect(requestUrls(s.api).some((u) => u.includes('userId='))).toBe(false);
-    expect(chips(s.c).some((b) => b.textContent === 'Yêu cầu của khách đang xem')).toBe(false);
+    expect(optionTexts(statusSelect(s.c))).not.toContain('Yêu cầu của khách đang xem');
   });
 
   it('mặc định mở hàng đợi Kho cần đếm', async () => {
     const { c, api } = await mount();
     expect(requestUrls(api)[0]!.endsWith('/admin/waste/requests?filter=TO_COUNT')).toBe(true);
-    expect(chip(c, 'Kho cần đếm').getAttribute('aria-pressed')).toBe('true');
+    expect(picked(c)).toBe('Kho cần đếm');
+    expect(methodSelect(c)!.value).toBe('');
   });
 
   it('nhân viên không thấy danh sách chỉ admin và không gọi bộ lọc chỉ admin (15.4)', async () => {
     const { c, api } = await mount({ isAdmin: false });
-    expect(chips(c).map((b) => b.textContent)).toEqual(['Kho cần đếm', 'Đang gửi về kho', 'Chờ vì khách bị khoá', 'Chờ vì đơn chưa giao', 'Hết hạn', 'Hàng không rõ chủ']);
-    for (const b of chips(c)) click(b);
-    await flush();
+    expect(groupTexts(c, 'Cần xử lý')).toEqual(['Kho cần đếm', 'Hàng không rõ chủ', 'Đang gửi về kho', 'Chờ vì khách bị khoá', 'Chờ vì đơn chưa giao']);
+    for (const label of optionTexts(statusSelect(c))) {
+      pickStatus(c, label!);
+      await flush();
+    }
     const urls = api.calls.map((x) => x.url);
     expect(urls.some((u) => u.includes('TRANSIT_OVERDUE'))).toBe(false);
     expect(urls.some((u) => u.includes('ORDER_MISMATCH'))).toBe(false);
@@ -122,10 +133,8 @@ describe('WasteRequestsSection', () => {
 
   it('admin có Gửi kho quá hạn xem lại và Mâu thuẫn với đơn', async () => {
     const { c, api } = await mount({ isAdmin: true });
-    const labels = chips(c).map((b) => b.textContent);
-    expect(labels.slice(-2)).toEqual(['Gửi kho quá hạn xem lại', 'Mâu thuẫn với đơn']);
-    expect(labels.indexOf('Hàng không rõ chủ')).toBe(labels.length - 3);
-    click(chip(c, 'Gửi kho quá hạn xem lại'));
+    expect(groupTexts(c, 'Cần xử lý').slice(-2)).toEqual(['Gửi kho quá hạn xem lại', 'Mâu thuẫn với đơn']);
+    pickStatus(c, 'Gửi kho quá hạn xem lại');
     await flush();
     expect(requestUrls(api).some((u) => u.endsWith('?filter=TRANSIT_OVERDUE'))).toBe(true);
   });
@@ -138,57 +147,75 @@ describe('WasteRequestsSection', () => {
     expect(codeCell.className).toContain('font-mono');
   });
 
-  it('w7-03: chip cách giao chỉ theo luồng đang bật, chip Chờ tiếp nhận / Đã nhận / Đã cộng điểm, ô chọn cho phần còn lại', async () => {
-    const { c, api } = await mount({ config: { body: { waste: { enabled: true, dropoff: true, mailin: false, pickup: true } } } });
-    expect(Array.from(quickGroup(c).querySelectorAll('button')).map((b) => b.textContent)).toEqual([
-      'Mang tới kho HCM',
-      'Tài xế lấy kèm đơn',
-      'Chờ tiếp nhận',
-      'Đã nhận',
-      'Đã cộng điểm',
-    ]);
-    expect(optionTexts(quickGroup(c).querySelector('select[aria-label="Cách giao khác"]'))).toEqual(['Cách giao khác', 'Gửi về kho', 'Shipper lấy tận nhà']);
-    expect(optionTexts(quickGroup(c).querySelector('select[aria-label="Trạng thái khác"]'))).toEqual(['Trạng thái khác', 'Bị từ chối', 'Đã huỷ', 'Hết hạn', 'Đã thu hồi điểm']);
+  it('hai ô lọc thay hai hàng nút: đủ mọi lựa chọn cũ, trạng thái và cách giao lọc chồng nhau', async () => {
+    const { c, api } = await mount({ isAdmin: true });
+    const filters = c.querySelector('[role="group"][aria-label="Lọc yêu cầu"]')!;
+    expect(filters.querySelectorAll('button')).toHaveLength(0);
+    expect(filters.querySelectorAll('select')).toHaveLength(2);
+    expect(groupTexts(c, 'Trạng thái')).toEqual(['Mọi trạng thái', 'Chờ tiếp nhận', 'Kho đã nhận', 'Hoàn tất', 'Bị từ chối', 'Đã huỷ', 'Hết hạn', 'Đã thu hồi điểm']);
+    expect(optionTexts(methodSelect(c))).toEqual(['Mọi cách giao', 'Mang tới điểm nhận', 'Gửi về kho', 'Thu kèm đơn', 'Shipper lấy tận nhà']);
 
-    click(quickChip(c, 'Mang tới kho HCM'));
-    await flush();
-    expect(lastRequestUrl(api).endsWith('/admin/waste/requests?method=DROP_OFF')).toBe(true);
-    expect(chips(c).some((b) => b.getAttribute('aria-pressed') === 'true')).toBe(false);
-    click(quickChip(c, 'Chờ tiếp nhận'));
-    await flush();
-    expect(lastRequestUrl(api).endsWith('/admin/waste/requests?method=DROP_OFF&filter=AWAITING_RECEIPT')).toBe(true);
-    click(quickChip(c, 'Đã nhận'));
-    await flush();
-    expect(lastRequestUrl(api).endsWith('/admin/waste/requests?method=DROP_OFF&status=RECEIVED')).toBe(true);
-    expect(quickChip(c, 'Chờ tiếp nhận').getAttribute('aria-pressed')).toBe('false');
-    click(quickChip(c, 'Đã nhận'));
-    await flush();
-    expect(lastRequestUrl(api).endsWith('/admin/waste/requests?method=DROP_OFF')).toBe(true);
-    click(quickChip(c, 'Đã cộng điểm'));
-    await flush();
-    expect(lastRequestUrl(api).endsWith('/admin/waste/requests?method=DROP_OFF&status=COMPLETED')).toBe(true);
-
-    selectValue(quickGroup(c).querySelector('select[aria-label="Trạng thái khác"]'), 'EXPIRED');
-    await flush();
-    expect(lastRequestUrl(api).endsWith('/admin/waste/requests?method=DROP_OFF&status=EXPIRED')).toBe(true);
-    expect(quickChip(c, 'Đã cộng điểm').getAttribute('aria-pressed')).toBe('false');
-    selectValue(quickGroup(c).querySelector('select[aria-label="Cách giao khác"]'), 'MAIL_IN');
-    await flush();
-    expect(lastRequestUrl(api).endsWith('/admin/waste/requests?method=MAIL_IN&status=EXPIRED')).toBe(true);
-    expect(quickChip(c, 'Mang tới kho HCM').getAttribute('aria-pressed')).toBe('false');
-
-    click(chip(c, 'Kho cần đếm'));
-    await flush();
-    expect(lastRequestUrl(api).endsWith('/admin/waste/requests?filter=TO_COUNT')).toBe(true);
-    expect(Array.from(quickGroup(c).querySelectorAll('[aria-pressed="true"]'))).toHaveLength(0);
+    const steps: [string, string, string][] = [
+      ['Chờ tiếp nhận', 'DROP_OFF', '?method=DROP_OFF&filter=AWAITING_RECEIPT'],
+      ['Kho đã nhận', 'DROP_OFF', '?method=DROP_OFF&status=RECEIVED'],
+      ['Hoàn tất', 'PICKUP', '?method=PICKUP&status=COMPLETED'],
+      ['Hết hạn', 'MAIL_IN', '?method=MAIL_IN&status=EXPIRED'],
+      ['Mọi trạng thái', 'HOME_PICKUP', '?method=HOME_PICKUP'],
+      ['Kho cần đếm', 'PICKUP', '?method=PICKUP&filter=TO_COUNT'],
+      ['Mâu thuẫn với đơn', '', '?filter=ORDER_MISMATCH'],
+    ];
+    for (const [status, method, url] of steps) {
+      pickStatus(c, status);
+      selectValue(methodSelect(c), method);
+      await flush();
+      expect(requestUrls(api).map((u) => u.slice(u.indexOf('?'))), `${status} + ${method}`).toContain(url);
+    }
   });
 
-  it('w7-03: chưa tải được cấu hình hay chương trình đang tắt thì đủ 3 chip cách giao (kho vẫn xử lý yêu cầu cũ)', async () => {
-    for (const config of [{ status: 500, body: {} }, { body: { waste: { enabled: false, dropoff: false, mailin: false, pickup: false } } }]) {
-      const { c } = await mount({ config });
-      expect(Array.from(quickGroup(c).querySelectorAll('button')).map((b) => b.textContent).slice(0, 3)).toEqual(['Mang tới kho HCM', 'Tài xế lấy kèm đơn', 'Gửi về kho']);
-      expect(optionTexts(quickGroup(c).querySelector('select[aria-label="Cách giao khác"]'))).toEqual(['Cách giao khác', 'Shipper lấy tận nhà']);
-    }
+  it('nút kính lúp (điện thoại) mở ô tra mã và đưa con trỏ vào ô', async () => {
+    const { c } = await mount();
+    const open = c.querySelector<HTMLButtonElement>('button[aria-label="Tra mã"]')!;
+    const lookupForm = c.querySelector(LOOKUP_INPUT)!.closest('form')!;
+    expect(open.getAttribute('aria-expanded')).toBe('false');
+    expect(open.getAttribute('aria-controls')).toBe(lookupForm.id);
+    expect(lookupForm.className).toContain('hidden');
+    click(open);
+    expect(open.getAttribute('aria-expanded')).toBe('true');
+    expect(lookupForm.className.split(' ')).not.toContain('hidden');
+    expect(document.activeElement).toBe(c.querySelector(LOOKUP_INPUT));
+  });
+
+  it('cặp lọc không bao giờ có dòng thì nới ô kia, không để danh sách rỗng oan', async () => {
+    const { c, api } = await mount();
+    selectValue(methodSelect(c), 'DROP_OFF');
+    await flush();
+    expect(picked(c)).toBe('Mọi trạng thái');
+    expect(lastRequestUrl(api).endsWith('/admin/waste/requests?method=DROP_OFF')).toBe(true);
+    pickStatus(c, 'Kho cần đếm');
+    await flush();
+    expect(methodSelect(c)!.value).toBe('');
+    expect(lastRequestUrl(api).endsWith('/admin/waste/requests?filter=TO_COUNT')).toBe(true);
+    pickStatus(c, 'Đang gửi về kho');
+    await flush();
+    expect(lastRequestUrl(api).endsWith('/admin/waste/requests?method=MAIL_IN&status=IN_TRANSIT')).toBe(true);
+    selectValue(methodSelect(c), 'HOME_PICKUP');
+    await flush();
+    expect(lastRequestUrl(api).endsWith('/admin/waste/requests?method=HOME_PICKUP&status=IN_TRANSIT')).toBe(true);
+  });
+
+  it('số đếm ở ô Trạng thái lấy từ hộp việc: ẩn số 0, ẩn khi đang lọc cách giao, không gọi khi vai trò không mở được hộp việc', async () => {
+    const inbox = {
+      body: { generatedAt: '2026-10-17T02:05:00.000Z', items: [{ key: 'wasteToCount', count: 3 }, { key: 'wasteUnmatched', count: 0 }, { key: 'wasteTransitOverdue', count: 2 }] },
+    };
+    const { c } = await mount({ isAdmin: true, inboxEnabled: true, inbox });
+    expect(picked(c)).toBe('Kho cần đếm (3)');
+    expect(optionTexts(statusSelect(c))).toContain('Hàng không rõ chủ');
+    expect(optionTexts(statusSelect(c))).toContain('Gửi kho quá hạn xem lại (2)');
+    selectValue(methodSelect(c), 'PICKUP');
+    await flush();
+    expect(picked(c)).toBe('Kho cần đếm');
+    const off = await mount({ inbox });
+    expect(off.api.calls.some((x) => x.url.includes('/admin/ops/inbox'))).toBe(false);
   });
 
   it('w7-03: ô tra nhận SĐT khách (gửi nguyên văn để máy chủ chuẩn hoá), trần 64 ký tự', async () => {
@@ -676,15 +703,15 @@ describe('WasteRequestsSection', () => {
 
   it('seed của hộp việc chọn sẵn hàng đợi; nhân viên bỏ qua hàng đợi chỉ admin (D3)', async () => {
     const a = await mount({ isAdmin: true, seed: { section: 'requests', preset: 'customerBlocked', n: 1 } });
-    expect(chip(a.c, 'Chờ vì khách bị khoá').getAttribute('aria-pressed')).toBe('true');
+    expect(picked(a.c)).toBe('Chờ vì khách bị khoá');
     expect(requestUrls(a.api)[0]!.endsWith('/admin/waste/requests?filter=CUSTOMER_BLOCKED')).toBe(true);
     const b = await mount({ isAdmin: true, seed: { section: 'requests', preset: 'orderMismatch', n: 2 } });
     expect(requestUrls(b.api).some((u) => u.endsWith('?filter=ORDER_MISMATCH'))).toBe(true);
     const s = await mount({ isAdmin: false, seed: { section: 'requests', preset: 'transitOverdue', n: 3 } });
-    expect(chip(s.c, 'Kho cần đếm').getAttribute('aria-pressed')).toBe('true');
+    expect(picked(s.c)).toBe('Kho cần đếm');
     expect(s.api.calls.some((x) => x.url.includes('TRANSIT_OVERDUE'))).toBe(false);
     const o = await mount({ isAdmin: true, seed: { section: 'gifts', preset: 'orderMismatch', n: 4 } });
-    expect(chip(o.c, 'Kho cần đếm').getAttribute('aria-pressed')).toBe('true');
+    expect(picked(o.c)).toBe('Kho cần đếm');
   });
 
   it('không có chữ cấm', async () => {
@@ -703,7 +730,7 @@ describe('hàng không rõ chủ', () => {
   const form = (c: HTMLElement) => c.querySelector<HTMLElement>('[data-unmatched-form]')!;
   const openView = async (opts: Parameters<typeof mount>[0] = {}) => {
     const m = await mount(opts);
-    click(chip(m.c, 'Hàng không rõ chủ'));
+    pickStatus(m.c, 'Hàng không rõ chủ');
     await flush();
     return m;
   };
@@ -846,11 +873,12 @@ describe('hàng không rõ chủ', () => {
 
   it('seed wasteUnmatched mở thẳng hàng không rõ chủ (D3)', async () => {
     const { c, api } = await mount({ isAdmin: false, seed: { section: 'requests', preset: 'unmatched', n: 1 } });
-    expect(chip(c, 'Hàng không rõ chủ').getAttribute('aria-pressed')).toBe('true');
-    expect(chip(c, 'Kho cần đếm').getAttribute('aria-pressed')).toBe('false');
+    expect(picked(c)).toBe('Hàng không rõ chủ');
+    expect(methodSelect(c)).toBeNull();
+    expect(form(c).closest('details')!.open).toBe(false);
     expect(unmatchedUrls(api).some((u) => u.endsWith('/admin/waste/unmatched'))).toBe(true);
     expect(unRow(c, 'un1')).not.toBeNull();
-    click(chip(c, 'Kho cần đếm'));
+    pickStatus(c, 'Kho cần đếm');
     await flush();
     expect(unRow(c, 'un1')).toBeNull();
     expect(row(c, 'r1')).not.toBeNull();
@@ -914,14 +942,14 @@ describe('w17-03: nhận kiện hàng loạt và gợi ý khớp kiện', () => 
     await flush();
     const options = Array.from(document.querySelectorAll('[data-waste-bulk-bar] select option')).map((o) => o.textContent);
     expect(options).toEqual(['Nhận kiện', 'Đóng vì thất lạc']);
-    click(chip(c, 'Kho cần đếm'));
+    pickStatus(c, 'Kho cần đếm');
     await flush();
     expect(document.querySelector('[data-waste-bulk-bar]')).toBeNull();
   });
 
   it('kiện không rõ chủ có gợi ý: Khớp & nhận hỏi xác nhận rồi gửi MATCH kèm suggestion', async () => {
     const { c, api } = await mount({ isAdmin: false, unmatched: withCandidates });
-    click(chip(c, 'Hàng không rõ chủ'));
+    pickStatus(c, 'Hàng không rõ chủ');
     await flush();
     const list = unRow(c, 'un1').querySelector<HTMLElement>('[data-unmatched-candidates]')!;
     expect(list.textContent).toContain('TR-CAND77');
@@ -946,7 +974,7 @@ describe('w17-03: nhận kiện hàng loạt và gợi ý khớp kiện', () => 
 
   it('huỷ xác nhận thì không gửi; kiện tranh chấp TR- không hiện gợi ý cho staff', async () => {
     const { c, api } = await mount({ isAdmin: false, unmatched: withCandidates });
-    click(chip(c, 'Hàng không rõ chủ'));
+    pickStatus(c, 'Hàng không rõ chủ');
     await flush();
     expect(unRow(c, 'un3').querySelector('[data-unmatched-candidates]')).toBeNull();
     click(byText(unRow(c, 'un1'), 'button', 'Khớp & nhận'));
