@@ -2,6 +2,8 @@ import { BadRequestException } from '@nestjs/common';
 import { EventWheelAdminService } from './event-wheel-admin.service';
 import { XMAS_2026_COUPONS, XMAS_2026_GIFTS, XMAS_2026_SLUG } from './event-wheel-preset-xmas-2026';
 
+jest.mock('./event-wheel-audit', () => jest.requireActual('./event-wheel-audit.fixtures').auditPassthrough());
+
 const GIFT_SLUGS = [
   'nuoc-rua-chen-fuwa3e-100ml-c1337b',
   'nuoc-ngam-rua-thuc-pham-fuwa3e-100ml-8b4cd8',
@@ -36,7 +38,7 @@ function harness(opts: { existing?: object | null; stock?: Record<string, number
 describe('preset xmas-2026 (chủ chốt 20/12 ~11:00)', () => {
   it('tạo sự kiện TẮT, slug riêng, 22/12 00:00 đến 01/01 00:00 giờ VN, freeship 199.000đ, quà 7 ngày, 1 quà/SĐT, trần 5.000.000 tổng và 20.000/khách, chỉ Rương Bạc ở mốc 3', async () => {
     const h = harness();
-    const out = await h.svc.presetXmas2026();
+    const out = await h.svc.presetXmas2026('ad1');
     expect(out.created).toBe(true);
     const data = h.createEvent.mock.calls[0]![0].data;
     expect(data).toMatchObject({ slug: XMAS_2026_SLUG, themeKey: 'christmas', isActive: false, freeshipThresholdVnd: 199_000, giftClaimExpireDays: 7, maxPhysicalGiftsPerUser: 1 });
@@ -49,7 +51,7 @@ describe('preset xmas-2026 (chủ chốt 20/12 ~11:00)', () => {
 
   it('v2: chia quà theo ngày mở dần theo giờ; ngưỡng hạng mặc định 3 đơn/180 ngày hoặc 1.000.000đ', async () => {
     const h = harness();
-    await h.svc.presetXmas2026();
+    await h.svc.presetXmas2026('ad1');
     const cfg = h.createEvent.mock.calls[0]![0].data.configJson;
     expect(cfg.dailyPacing).toBe(true);
     expect(cfg.requireZalo).toBe(true);
@@ -59,7 +61,7 @@ describe('preset xmas-2026 (chủ chốt 20/12 ~11:00)', () => {
 
   it('v2: mỗi giải có trọng số theo hạng, mỗi hạng tổng 100 (cùng tỉ lệ trúng); khách mới ít quà hiện vật hơn, thân thiết nhiều hơn; quà gắn sản phẩm', async () => {
     const h = harness();
-    await h.svc.presetXmas2026();
+    await h.svc.presetXmas2026('ad1');
     const wheel = (h.createEvent.mock.calls[0]![0].data.prizes.create as any[]).filter((p) => !p.isMilestoneReward);
     for (const t of ['new', 'buyer', 'loyal']) expect(wheel.reduce((s, p) => s + p.tierWeights[t], 0)).toBe(100);
     const physical = (t: string) => wheel.filter((p) => p.type === 'PHYSICAL_GIFT').reduce((s, p) => s + p.tierWeights[t], 0);
@@ -70,7 +72,7 @@ describe('preset xmas-2026 (chủ chốt 20/12 ~11:00)', () => {
 
   it('bộ giải phần 1: 8 ô tổng trọng số 100, không có "Thêm 1 lượt"; 3 quà hiện vật 100/60/20 suất; Rương Bạc = mã 15.000đ cho đơn từ 199.000đ', async () => {
     const h = harness();
-    await h.svc.presetXmas2026();
+    await h.svc.presetXmas2026('ad1');
     const prizes = h.createEvent.mock.calls[0]![0].data.prizes.create as any[];
     const wheel = prizes.filter((p) => !p.isMilestoneReward);
     expect(wheel).toHaveLength(8);
@@ -101,7 +103,7 @@ describe('preset xmas-2026 (chủ chốt 20/12 ~11:00)', () => {
 
   it('mã mẫu thiếu thì tạo ở trạng thái TẮT (không ai dùng thẳng được), chỉ để vòng quay chép điều kiện', async () => {
     const h = harness();
-    await h.svc.presetXmas2026();
+    await h.svc.presetXmas2026('ad1');
     expect(h.createdCoupons.map((c) => [c.type, c.value, c.minOrder])).toEqual([
       ['AMOUNT', 10_000, 99_000],
       ['AMOUNT', 30_000, 299_000],
@@ -114,7 +116,7 @@ describe('preset xmas-2026 (chủ chốt 20/12 ~11:00)', () => {
   it('mã mẫu đã có thì dùng lại, không tạo trùng; lệch điều kiện thì báo trong cảnh báo', async () => {
     const tpl = XMAS_2026_COUPONS[0]!;
     const h = harness({ coupons: [{ id: 'old', code: tpl.code, type: 'AMOUNT', value: 12_000, minOrder: 99_000 }] });
-    const out = await h.svc.presetXmas2026();
+    const out = await h.svc.presetXmas2026('ad1');
     expect(h.createdCoupons.map((c) => c.code)).not.toContain(tpl.code);
     const prizes = h.createEvent.mock.calls[0]![0].data.prizes.create as any[];
     expect(prizes.find((p) => p.label === 'Giảm 10.000đ').couponId).toBe('old');
@@ -123,7 +125,7 @@ describe('preset xmas-2026 (chủ chốt 20/12 ~11:00)', () => {
 
   it('chỉ giữ nhiệm vụ "Lượt quay chào mừng" 3 lượt; follow và đơn 199k +2 lượt TẮT (không xoá)', async () => {
     const h = harness();
-    await h.svc.presetXmas2026();
+    await h.svc.presetXmas2026('ad1');
     const missions = h.createEvent.mock.calls[0]![0].data.missions.create as any[];
     expect(missions.filter((m) => m.isActive).map((m) => [m.code, m.ticketsReward])).toEqual([['LOGIN_BONUS', 3]]);
     expect(missions.find((m) => m.code === 'ORDER_199K')).toMatchObject({ isActive: false });
@@ -132,7 +134,7 @@ describe('preset xmas-2026 (chủ chốt 20/12 ~11:00)', () => {
 
   it('tiêu đề và thể lệ lấy theo phần 2f', async () => {
     const h = harness();
-    await h.svc.presetXmas2026();
+    await h.svc.presetXmas2026('ad1');
     const data = h.createEvent.mock.calls[0]![0].data;
     expect(data.title).toBe('Vòng quay Giáng sinh Xanh 2026');
     expect(data.configJson.rules).toEqual([
@@ -146,7 +148,7 @@ describe('preset xmas-2026 (chủ chốt 20/12 ~11:00)', () => {
 
   it('kho không đủ suất: vẫn tạo giải nhưng TẮT giải đó và báo cảnh báo (chủ còn phải xác nhận tồn kho)', async () => {
     const h = harness({ stock: { [GIFT_SLUGS[0]!]: 40, [GIFT_SLUGS[1]!]: 500, [GIFT_SLUGS[2]!]: 500 } });
-    const out = await h.svc.presetXmas2026();
+    const out = await h.svc.presetXmas2026('ad1');
     const prizes = h.createEvent.mock.calls[0]![0].data.prizes.create as any[];
     expect(prizes.find((p) => p.variationId === 'v0')).toMatchObject({ isActive: false });
     expect(out.warnings.join(' ')).toMatch(/Nước rửa chén.*40/);
@@ -154,7 +156,7 @@ describe('preset xmas-2026 (chủ chốt 20/12 ~11:00)', () => {
 
   it('thiếu sản phẩm quà (không tìm thấy hoặc không còn bán): báo 400 và không tạo gì', async () => {
     const h = harness({ missing: [GIFT_SLUGS[2]!] });
-    await expect(h.svc.presetXmas2026()).rejects.toBeInstanceOf(BadRequestException);
+    await expect(h.svc.presetXmas2026('ad1')).rejects.toBeInstanceOf(BadRequestException);
     expect(h.createEvent).not.toHaveBeenCalled();
     expect(h.createdCoupons).toHaveLength(0);
   });
@@ -162,7 +164,7 @@ describe('preset xmas-2026 (chủ chốt 20/12 ~11:00)', () => {
   it('mã mẫu có sẵn mà đang BẬT: cảnh báo (khách nhập thẳng được), vẫn dùng', async () => {
     const tpl = XMAS_2026_COUPONS[1]!;
     const h = harness({ coupons: [{ id: 'live', code: tpl.code, type: tpl.type, value: tpl.value, minOrder: tpl.minOrder, isActive: true } as any] });
-    const out = await h.svc.presetXmas2026();
+    const out = await h.svc.presetXmas2026('ad1');
     expect(out.warnings.join(' ')).toMatch(new RegExp(`${tpl.code}.*đang bật`));
   });
 
@@ -170,13 +172,13 @@ describe('preset xmas-2026 (chủ chốt 20/12 ~11:00)', () => {
     const h = harness();
     h.createEvent.mockRejectedValueOnce(Object.assign(new Error('unique'), { code: 'P2002' }));
     h.prisma.seasonalEvent.findUnique.mockResolvedValueOnce(null).mockResolvedValueOnce({ id: 'e0', slug: XMAS_2026_SLUG });
-    const out = await h.svc.presetXmas2026();
+    const out = await h.svc.presetXmas2026('ad1');
     expect(out).toMatchObject({ created: false, event: { id: 'e0' } });
   });
 
   it('bấm lại khi đã có: trả sự kiện đã có, không tạo thêm', async () => {
     const h = harness({ existing: { id: 'e0', slug: XMAS_2026_SLUG } });
-    const out = await h.svc.presetXmas2026();
+    const out = await h.svc.presetXmas2026('ad1');
     expect(out).toMatchObject({ created: false, event: { id: 'e0' } });
     expect(h.createEvent).not.toHaveBeenCalled();
   });

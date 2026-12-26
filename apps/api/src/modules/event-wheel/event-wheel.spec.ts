@@ -6,6 +6,8 @@ import { EventWheelAdminService } from './event-wheel-admin.service';
 import { DEFAULT_MISSIONS, isReadableOnWhiteText, parseEventConfig, phoneHashOf, pickWeighted } from './event-wheel.rules';
 import { EventWheelService } from './event-wheel.service';
 
+jest.mock('./event-wheel-audit', () => jest.requireActual('./event-wheel-audit.fixtures').auditPassthrough());
+
 describe('luật vòng quay', () => {
   it('quay theo trọng số, bỏ giải trọng số 0', () => {
     const pool = [{ id: 'a', weight: 1 }, { id: 'b', weight: 0 }, { id: 'c', weight: 3 }];
@@ -256,7 +258,7 @@ describe('admin', () => {
         create,
       },
     };
-    await new EventWheelAdminService(prisma).clone('e1', { slug: 'tet-2027', title: 'Tết', themeKey: 'tet', startsAt: new Date('2027-01-20'), endsAt: new Date('2027-02-20') });
+    await new EventWheelAdminService(prisma).clone('ad1', 'e1', { slug: 'tet-2027', title: 'Tết', themeKey: 'tet', startsAt: new Date('2027-01-20'), endsAt: new Date('2027-02-20') });
     const data = create.mock.calls[0][0].data;
     expect(data).toMatchObject({ slug: 'tet-2027', themeKey: 'tet', isActive: false });
     expect(data.prizes.create).toEqual([{ label: 'Quà', type: 'PHYSICAL_GIFT', totalQuota: 10 }]);
@@ -267,9 +269,9 @@ describe('admin', () => {
     const create = jest.fn().mockResolvedValue({ id: 'e1' });
     const findUnique = jest.fn().mockResolvedValueOnce(null).mockResolvedValueOnce({ id: 'e1' });
     const svc = new EventWheelAdminService({ seasonalEvent: { findUnique, create } } as any);
-    await svc.seedChristmas();
+    await svc.seedChristmas('ad1');
     expect(create.mock.calls[0][0].data).toMatchObject({ slug: 'christmas-2026', isActive: false });
-    await svc.seedChristmas();
+    await svc.seedChristmas('ad1');
     expect(create).toHaveBeenCalledTimes(1);
   });
 
@@ -356,16 +358,16 @@ describe('Admin: số suất quà hiện vật không vượt tồn kho', () => 
 
   it('nhãn ngắn trên ô: lưu khi admin đặt, xoá khi gửi rỗng/null, giữ nguyên khi client cũ không gửi; DTO chặn dòng quá 12 ký tự hoặc quá 2 dòng', async () => {
     const a = make(10, 0);
-    await a.svc.savePrize('e1', { ...dto(5), shortLabel: ' Pineboo/2,1L ' });
+    await a.svc.savePrize('ad1', 'e1',{ ...dto(5), shortLabel: ' Pineboo/2,1L ' });
     expect((a.create.mock.calls[0] as any)[0].data.shortLabel).toBe('Pineboo/2,1L');
     const b = make(10, 0);
-    await b.svc.savePrize('e1', { ...dto(5), shortLabel: '' });
+    await b.svc.savePrize('ad1', 'e1',{ ...dto(5), shortLabel: '' });
     expect((b.create.mock.calls[0] as any)[0].data.shortLabel).toBeNull();
     const c = make(10, 0);
-    await c.svc.savePrize('e1', { ...dto(5), shortLabel: null });
+    await c.svc.savePrize('ad1', 'e1',{ ...dto(5), shortLabel: null });
     expect((c.create.mock.calls[0] as any)[0].data.shortLabel).toBeNull();
     const d = make(10, 0);
-    await d.svc.savePrize('e1', dto(5));
+    await d.svc.savePrize('ad1', 'e1',dto(5));
     expect((d.create.mock.calls[0] as any)[0].data.shortLabel).toBeUndefined();
     const { validate } = await import('class-validator');
     const { plainToInstance } = await import('class-transformer');
@@ -381,9 +383,9 @@ describe('Admin: số suất quà hiện vật không vượt tồn kho', () => 
 
   it('v2: lưu trọng số theo hạng và gắn quà với sản phẩm của SKU; bộ trọng số thiếu hạng thì bị chặn', async () => {
     const { svc, create } = make(10, 0);
-    await svc.savePrize('e1', { ...dto(5), tierWeights: { new: 1, buyer: 2, loyal: 3 } });
+    await svc.savePrize('ad1', 'e1',{ ...dto(5), tierWeights: { new: 1, buyer: 2, loyal: 3 } });
     expect((create.mock.calls[0] as any)[0].data).toMatchObject({ tierWeights: { new: 1, buyer: 2, loyal: 3 }, productId: 'pr1' });
-    await expect(make(10, 0).svc.savePrize('e1', { ...dto(5), tierWeights: { new: 1 } })).rejects.toThrow(/từng hạng/);
+    await expect(make(10, 0).svc.savePrize('ad1', 'e1',{ ...dto(5), tierWeights: { new: 1 } })).rejects.toThrow(/từng hạng/);
     const { validate } = await import('class-validator');
     const { plainToInstance } = await import('class-transformer');
     const { SavePrizeDto } = await import('./dto/event-wheel.dto');
@@ -393,27 +395,27 @@ describe('Admin: số suất quà hiện vật không vượt tồn kho', () => 
 
   it('suất lớn hơn tồn kho: báo rõ kho còn bao nhiêu và không lưu', async () => {
     const { svc, create } = make(10, 0);
-    await expect(svc.savePrize('e1', dto(100))).rejects.toThrow('Số suất (100) vượt tồn kho: kho còn 10');
+    await expect(svc.savePrize('ad1', 'e1',dto(100))).rejects.toThrow('Số suất (100) vượt tồn kho: kho còn 10');
     expect(create).not.toHaveBeenCalled();
   });
 
   it('quà trúng chưa giao cũng chiếm kho', async () => {
     const { svc } = make(10, 6);
-    await expect(svc.savePrize('e1', { ...dto(5), id: 'p1' })).rejects.toThrow('đã có 6 quà trúng chưa giao');
+    await expect(svc.savePrize('ad1', 'e1',{ ...dto(5), id: 'p1' })).rejects.toThrow('đã có 6 quà trúng chưa giao');
   });
 
   it('thiếu hàng vẫn tắt được giải hoặc đặt trọng số 0', async () => {
     const off = make(0, 2);
-    await expect(off.svc.savePrize('e1', { ...dto(5), id: 'p1', isActive: false })).resolves.not.toThrow();
+    await expect(off.svc.savePrize('ad1', 'e1',{ ...dto(5), id: 'p1', isActive: false })).resolves.not.toThrow();
     const zero = make(0, 2);
-    await expect(zero.svc.savePrize('e1', { ...dto(5), id: 'p1', weight: 0 })).resolves.not.toThrow();
+    await expect(zero.svc.savePrize('ad1', 'e1',{ ...dto(5), id: 'p1', weight: 0 })).resolves.not.toThrow();
   });
 
   it('suất vừa tồn kho: lưu được; sửa giải đã phát bớt thì chỉ tính phần còn lại', async () => {
     const ok = make(10, 0);
-    await expect(ok.svc.savePrize('e1', dto(10))).resolves.not.toThrow();
+    await expect(ok.svc.savePrize('ad1', 'e1',dto(10))).resolves.not.toThrow();
     const edit = make(10, 0, 90);
-    await expect(edit.svc.savePrize('e1', { ...dto(100), id: 'p1' })).resolves.not.toThrow();
+    await expect(edit.svc.savePrize('ad1', 'e1',{ ...dto(100), id: 'p1' })).resolves.not.toThrow();
   });
 });
 

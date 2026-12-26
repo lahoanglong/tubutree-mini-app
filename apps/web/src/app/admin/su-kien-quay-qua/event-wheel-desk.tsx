@@ -6,6 +6,7 @@ import { coreHttp } from '@/lib/core-http';
 import { actionErrorText } from '@/lib/error-text';
 import { PUBLIC_WEB_ORIGIN } from '@tubutree/app-core/commerce/share-poster-link';
 import { qrInviteLink, wheelInviteLinks } from './invite-links';
+import { WheelHistory } from './wheel-history';
 
 const BASE = '/admin/event-wheel';
 /**
@@ -665,6 +666,8 @@ export function EventWheelDesk() {
               </details>
             ))}
           </section>
+
+          <WheelHistory eventId={detail.id} />
 
           <details className={card}>
             <summary className="flex min-h-[44px] items-center text-sm font-semibold">Nhân bản sang mùa khác</summary>

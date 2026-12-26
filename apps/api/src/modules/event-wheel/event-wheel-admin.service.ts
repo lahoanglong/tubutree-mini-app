@@ -24,6 +24,7 @@ import {
   BUDGET_REQUIRED,
   hasPointsBudget,
 } from './event-wheel.rules';
+import { auditedWheelCreate, auditedWheelUpdate, wheelHistory } from './event-wheel-audit';
 import { pointsBudgetView } from './event-wheel-budget';
 import { giftStockRows } from './event-wheel-gift-stock';
 import { anyTierWeight, parseTierWeights } from './event-wheel-tiers';
@@ -114,52 +115,54 @@ export class EventWheelAdminService {
     throw e;
   }
 
-  async create(dto: CreateSeasonalEventDto) {
+  history(id: string, cursor?: string) {
+    return wheelHistory(this.prisma, id, cursor);
+  }
+
+  async create(actorId: string, dto: CreateSeasonalEventDto) {
     this.assertWindow(dto.startsAt, dto.endsAt);
     const { config, ...fields } = dto;
     if (fields.isActive && !hasPointsBudget(parseEventConfig(this.configJson(config, {}))))
       throw new BadRequestException(BUDGET_REQUIRED);
-    return this.prisma.seasonalEvent
-      .create({
+    return auditedWheelCreate(this.prisma, { actorId, action: 'EVENT_WHEEL_CREATE' }, (tx) =>
+      tx.seasonalEvent.create({
         data: {
           ...fields,
           configJson: this.configJson(config, {}),
           missions: { create: DEFAULT_MISSIONS.map((m) => ({ ...m })) },
         },
-      })
-      .catch((e: unknown) => this.slugTaken(e));
+      }),
+    ).catch((e: unknown) => this.slugTaken(e));
   }
 
-  async update(id: string, dto: UpdateSeasonalEventDto) {
-    const current = await this.prisma.seasonalEvent.findUnique({ where: { id } });
-    if (!current) throw new NotFoundException('Không tìm thấy sự kiện.');
-    this.assertWindow(dto.startsAt ?? current.startsAt, dto.endsAt ?? current.endsAt);
-    const { config, ...fields } = dto;
-    if (fields.isActive ?? current.isActive) {
-      const nextCfg = config ? this.configJson(config, current.configJson) : current.configJson;
-      if (!hasPointsBudget(parseEventConfig(nextCfg))) throw new BadRequestException(BUDGET_REQUIRED);
-    }
-    return this.prisma.seasonalEvent
-      .update({
+  async update(actorId: string, id: string, dto: UpdateSeasonalEventDto) {
+    return auditedWheelUpdate(this.prisma, id, { actorId, action: 'EVENT_WHEEL_UPDATE' }, (tx, current) => {
+      this.assertWindow(dto.startsAt ?? current.startsAt, dto.endsAt ?? current.endsAt);
+      const { config, ...fields } = dto;
+      if (fields.isActive ?? current.isActive) {
+        const nextCfg = config ? this.configJson(config, current.configJson) : current.configJson;
+        if (!hasPointsBudget(parseEventConfig(nextCfg))) throw new BadRequestException(BUDGET_REQUIRED);
+      }
+      return tx.seasonalEvent.update({
         where: { id },
         data: {
           ...fields,
           ...(config ? { configJson: this.configJson(config, current.configJson) } : {}),
         },
-      })
-      .catch((e: unknown) => this.slugTaken(e));
+      });
+    }).catch((e: unknown) => this.slugTaken(e));
   }
 
   /** Nhân bản sang mùa mới: chép giải (suất đã phát về 0) và nhiệm vụ; bản mới luôn tắt để quản trị xem lại trước khi bật. */
-  async clone(id: string, dto: CloneSeasonalEventDto) {
+  async clone(actorId: string, id: string, dto: CloneSeasonalEventDto) {
     this.assertWindow(dto.startsAt, dto.endsAt);
     const src = await this.prisma.seasonalEvent.findUnique({
       where: { id },
       include: { prizes: true, missions: true },
     });
     if (!src) throw new NotFoundException('Không tìm thấy sự kiện.');
-    return this.prisma.seasonalEvent
-      .create({
+    return auditedWheelCreate(this.prisma, { actorId, action: 'EVENT_WHEEL_CLONE', extra: { source: { id: src.id, title: src.title } } }, (tx) =>
+      tx.seasonalEvent.create({
         data: {
           slug: dto.slug,
           title: dto.title,
@@ -179,12 +182,12 @@ export class EventWheelAdminService {
           },
           missions: { create: src.missions.map(({ id: _id, eventId: _e, ...m }) => m) },
         },
-      })
-      .catch((e: unknown) => this.slugTaken(e));
+      }),
+    ).catch((e: unknown) => this.slugTaken(e));
   }
 
   /** Mẫu "Giáng Sinh 2026": nhiệm vụ chuẩn và giải điểm/thêm lượt. Quà vật lý và voucher do quản trị thêm vì cần SKU, mã mẫu thật. Bấm lại trả sự kiện đã có. */
-  async seedChristmas() {
+  async seedChristmas(actorId: string) {
     const existing = await this.prisma.seasonalEvent.findUnique({
       where: { slug: CHRISTMAS_SLUG },
     });
@@ -204,8 +207,8 @@ export class EventWheelAdminService {
       isMilestoneReward: milestoneAt !== null,
       milestoneAt,
     });
-    return this.prisma.seasonalEvent
-      .create({
+    return auditedWheelCreate(this.prisma, { actorId, action: 'EVENT_WHEEL_SEED' }, (tx) =>
+      tx.seasonalEvent.create({
         data: {
           slug: CHRISTMAS_SLUG,
           title: 'Vòng quay Giáng Sinh 2026',
@@ -237,8 +240,8 @@ export class EventWheelAdminService {
             ],
           },
         },
-      })
-      .catch((e: unknown) => this.slugTaken(e));
+      }),
+    ).catch((e: unknown) => this.slugTaken(e));
   }
 
   /**
@@ -246,7 +249,7 @@ export class EventWheelAdminService {
    * báo 400 và không tạo gì; kho không đủ số suất thì giải đó tạo ở trạng thái tắt kèm cảnh báo. Mã mẫu thiếu thì tạo (TẮT), có rồi thì dùng lại.
    * Bấm lại trả sự kiện đã có.
    */
-  async presetXmas2026(): Promise<{ event: { id: string }; created: boolean; warnings: string[] }> {
+  async presetXmas2026(actorId: string): Promise<{ event: { id: string }; created: boolean; warnings: string[] }> {
     const existing = await this.prisma.seasonalEvent.findUnique({ where: { slug: XMAS_2026_EVENT.slug } });
     if (existing) return { event: existing, created: false, warnings: [] };
     const warnings: string[] = [];
@@ -292,7 +295,8 @@ export class EventWheelAdminService {
         warnings.push(`Mã mẫu ${f.code} đang bật: khách nhập thẳng mã này được. Tắt mã ở trang mã giảm giá (vòng quay vẫn chép điều kiện được).`);
     }
     const now = new Date();
-    const event = await this.prisma.$transaction(async (tx) => {
+    const createdCoupons: string[] = [];
+    const event = await auditedWheelCreate(this.prisma, { actorId, action: 'EVENT_WHEEL_PRESET', extra: { createdCoupons } }, async (tx) => {
       const couponIds = new Map(found.map((f) => [f.code, f.id]));
       for (const c of XMAS_2026_COUPONS) {
         if (couponIds.has(c.code)) continue;
@@ -313,6 +317,7 @@ export class EventWheelAdminService {
           },
         });
         couponIds.set(c.code, row.id);
+        createdCoupons.push(c.code);
       }
       const { config, ...fields } = XMAS_2026_EVENT;
       return tx.seasonalEvent.create({
@@ -397,7 +402,12 @@ export class EventWheelAdminService {
     };
   }
 
-  async savePrize(eventId: string, dto: SavePrizeDto) {
+  async savePrize(actorId: string, eventId: string, dto: SavePrizeDto) {
+    await auditedWheelUpdate(this.prisma, eventId, { actorId, action: 'EVENT_WHEEL_PRIZE_SAVE' }, (tx) => this.writePrize(tx, eventId, dto));
+    return this.detail(eventId);
+  }
+
+  private async writePrize(tx: Prisma.TransactionClient, eventId: string, dto: SavePrizeDto): Promise<void> {
     let variationId: string | null = null;
     let productId: string | null = null;
     let couponId: string | null = null;
@@ -407,7 +417,7 @@ export class EventWheelAdminService {
     if (dto.type === 'PHYSICAL_GIFT') {
       if (dto.totalQuota == null) throw new BadRequestException('Quà hiện vật phải có số suất.');
       const v = dto.sku
-        ? await this.prisma.variation.findFirst({
+        ? await tx.variation.findFirst({
             where: { sku: dto.sku, ...SELLABLE_PANCAKE_VARIATION_WHERE },
             select: { id: true, productId: true, stock: true },
           })
@@ -421,12 +431,12 @@ export class EventWheelAdminService {
       // Suất còn có thể trúng cộng quà đã trúng mà chưa giao phải nằm trong tồn kho: kho chỉ trừ lúc khách đặt đơn.
       const [existing, held] = await Promise.all([
         dto.id
-          ? this.prisma.seasonalEventPrize.findFirst({
+          ? tx.seasonalEventPrize.findFirst({
               where: { id: dto.id, eventId },
               select: { claimedCount: true },
             })
           : null,
-        this.prisma.seasonalEventGiftClaim.count({
+        tx.seasonalEventGiftClaim.count({
           where: {
             variationId: v.id,
             status: { in: ['AVAILABLE', 'IN_CART'] },
@@ -443,7 +453,7 @@ export class EventWheelAdminService {
         );
     } else if (dto.type === 'VOUCHER') {
       const c = dto.couponCode
-        ? await this.prisma.coupon.findUnique({
+        ? await tx.coupon.findUnique({
             where: { code: dto.couponCode.trim().toUpperCase() },
             select: { id: true },
           })
@@ -477,25 +487,17 @@ export class EventWheelAdminService {
       isActive: dto.isActive ?? true,
     };
     if (dto.id) {
-      const { count } = await this.prisma.seasonalEventPrize.updateMany({
+      const { count } = await tx.seasonalEventPrize.updateMany({
         where: { id: dto.id, eventId },
         data,
       });
       if (count !== 1) throw new NotFoundException('Không tìm thấy giải thưởng.');
     } else {
-      if (
-        !(await this.prisma.seasonalEvent.findUnique({
-          where: { id: eventId },
-          select: { id: true },
-        }))
-      )
-        throw new NotFoundException('Không tìm thấy sự kiện.');
-      await this.prisma.seasonalEventPrize.create({ data: { ...data, eventId } });
+      await tx.seasonalEventPrize.create({ data: { ...data, eventId } });
     }
-    return this.detail(eventId);
   }
 
-  async saveMission(eventId: string, dto: SaveMissionDto) {
+  async saveMission(actorId: string, eventId: string, dto: SaveMissionDto) {
     if (isFollowCode(dto.code) && !dto.url)
       throw new BadRequestException('Nhiệm vụ kênh ngoài phải có link.');
     const data = {
@@ -507,18 +509,13 @@ export class EventWheelAdminService {
       sortOrder: dto.sortOrder ?? 0,
       isActive: dto.isActive ?? true,
     };
-    if (
-      !(await this.prisma.seasonalEvent.findUnique({
-        where: { id: eventId },
-        select: { id: true },
-      }))
-    )
-      throw new NotFoundException('Không tìm thấy sự kiện.');
-    await this.prisma.seasonalEventMission.upsert({
-      where: { eventId_code: { eventId, code: dto.code } },
-      create: { ...data, eventId, code: dto.code },
-      update: data,
-    });
+    await auditedWheelUpdate(this.prisma, eventId, { actorId, action: 'EVENT_WHEEL_MISSION_SAVE' }, (tx) =>
+      tx.seasonalEventMission.upsert({
+        where: { eventId_code: { eventId, code: dto.code } },
+        create: { ...data, eventId, code: dto.code },
+        update: data,
+      }),
+    );
     return this.detail(eventId);
   }
 

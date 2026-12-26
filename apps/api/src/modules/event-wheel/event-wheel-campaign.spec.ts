@@ -6,6 +6,8 @@ import { SaveMissionDto } from './dto/event-wheel.dto';
 import { dailySeries, ratesToWeights, upsellRate, winRates, type RatePrize } from './event-wheel-campaign.rules';
 import { EventWheelCampaignService } from './event-wheel-campaign.service';
 
+jest.mock('./event-wheel-audit', () => jest.requireActual('./event-wheel-audit.fixtures').auditPassthrough());
+
 const prize = (id: string, weight: number, extra: Partial<RatePrize> = {}): RatePrize => ({
   id, label: id, weight, isActive: true, isMilestoneReward: false, totalQuota: null, claimedCount: 0, ...extra,
 });
@@ -129,17 +131,16 @@ describe('EventWheelCampaignService', () => {
     await expect(svc.overview('x')).rejects.toBeInstanceOf(NotFoundException);
   });
 
-  it('setRates ghi trọng số trong một giao dịch', async () => {
+  it('setRates ghi trọng số theo thang 10.000 cho từng giải',async () => {
     const { svc, prisma } = mk();
-    await svc.setRates('e1', { rates: [{ id: 'a', ratePct: 60 }, { id: 'b', ratePct: 40 }] });
+    await svc.setRates('ad1', 'e1',{ rates: [{ id: 'a', ratePct: 60 }, { id: 'b', ratePct: 40 }] });
     expect(prisma.seasonalEventPrize.update.mock.calls.map((c: any) => [c[0].where.id, c[0].data.weight])).toEqual([['a', 6000], ['b', 4000]]);
-    expect(prisma.$transaction).toHaveBeenCalledTimes(1);
   });
 
   it('setRates tổng sai thì 400 và không ghi gì', async () => {
     const { svc, prisma } = mk();
-    await expect(svc.setRates('e1', { rates: [{ id: 'a', ratePct: 60 }, { id: 'b', ratePct: 30 }] })).rejects.toBeInstanceOf(BadRequestException);
-    expect(prisma.$transaction).not.toHaveBeenCalled();
+    await expect(svc.setRates('ad1', 'e1',{ rates: [{ id: 'a', ratePct: 60 }, { id: 'b', ratePct: 30 }] })).rejects.toBeInstanceOf(BadRequestException);
+    expect(prisma.seasonalEventPrize.update).not.toHaveBeenCalled();
   });
 
   it('giải chia trọng số theo hạng (tierWeights): overview báo ratesByTier, setRates 400 và không ghi gì (vòng quay đọc tierWeights, không đọc weight)', async () => {
@@ -150,8 +151,8 @@ describe('EventWheelCampaignService', () => {
     const { svc, prisma } = mk();
     prisma.seasonalEventPrize.findMany.mockResolvedValue(tiered);
     expect((await svc.overview('e1')).ratesByTier).toBe(true);
-    await expect(svc.setRates('e1', { rates: [{ id: 'a', ratePct: 50 }, { id: 'none', ratePct: 50 }] })).rejects.toThrow('theo hạng');
-    expect(prisma.$transaction).not.toHaveBeenCalled();
+    await expect(svc.setRates('ad1', 'e1',{ rates: [{ id: 'a', ratePct: 50 }, { id: 'none', ratePct: 50 }] })).rejects.toThrow('theo hạng');
+    expect(prisma.seasonalEventPrize.update).not.toHaveBeenCalled();
     const plain = mk();
     expect((await plain.svc.overview('e1')).ratesByTier).toBe(false);
   });
@@ -159,15 +160,15 @@ describe('EventWheelCampaignService', () => {
   it('setMissionsActive: mã lạ hoặc trùng thì cả lô bị từ chối', async () => {
     const { svc, prisma } = mk();
     prisma.seasonalEventMission.findMany.mockResolvedValueOnce([{ code: 'FOLLOW_X' }]);
-    await expect(svc.setMissionsActive('e1', { items: [{ code: 'FOLLOW_X', isActive: false }, { code: 'FOLLOW_Y', isActive: false }] })).rejects.toBeInstanceOf(BadRequestException);
-    await expect(svc.setMissionsActive('e1', { items: [{ code: 'FOLLOW_X', isActive: false }, { code: 'FOLLOW_X', isActive: true }] })).rejects.toBeInstanceOf(BadRequestException);
-    expect(prisma.$transaction).not.toHaveBeenCalled();
+    await expect(svc.setMissionsActive('ad1', 'e1',{ items: [{ code: 'FOLLOW_X', isActive: false }, { code: 'FOLLOW_Y', isActive: false }] })).rejects.toBeInstanceOf(BadRequestException);
+    await expect(svc.setMissionsActive('ad1', 'e1',{ items: [{ code: 'FOLLOW_X', isActive: false }, { code: 'FOLLOW_X', isActive: true }] })).rejects.toBeInstanceOf(BadRequestException);
+    expect(prisma.seasonalEventMission.update).not.toHaveBeenCalled();
   });
 
   it('setMissionsActive bật/tắt đúng nhiệm vụ', async () => {
     const { svc, prisma } = mk();
     prisma.seasonalEventMission.findMany.mockResolvedValueOnce([{ code: 'FOLLOW_X' }, { code: 'ORDER_199K' }]);
-    await svc.setMissionsActive('e1', { items: [{ code: 'FOLLOW_X', isActive: false }, { code: 'ORDER_199K', isActive: true }] });
+    await svc.setMissionsActive('ad1', 'e1',{ items: [{ code: 'FOLLOW_X', isActive: false }, { code: 'ORDER_199K', isActive: true }] });
     expect(prisma.seasonalEventMission.update.mock.calls.map((c: any) => [c[0].where.eventId_code.code, c[0].data.isActive])).toEqual([['FOLLOW_X', false], ['ORDER_199K', true]]);
   });
 });

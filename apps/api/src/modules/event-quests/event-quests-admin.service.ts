@@ -1,5 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
+import { auditedWheelUpdate } from '../event-wheel/event-wheel-audit';
 import type { SaveQuestDto, SaveQuestSettingsDto } from './event-quests.dto';
 import { BONUS_REASON_PREFIX, DEFAULT_QUEST_SETTINGS, GAME_REASON, QUIZ_REASON, UNVERIFIED_SUFFIX } from './event-quests.rules';
 import { EventQuestsService } from './event-quests.service';
@@ -70,18 +71,18 @@ export class EventQuestsAdminService {
     };
   }
 
-  async saveSettings(eventId: string, dto: SaveQuestSettingsDto) {
-    await this.event(eventId);
+  async saveSettings(actorId: string, eventId: string, dto: SaveQuestSettingsDto) {
     if (dto.quizPassScore > dto.quizPerDay) throw new BadRequestException('Số câu đúng để nhận lượt không được lớn hơn số câu mỗi ngày.');
     if (dto.unverifiedDailyCap > dto.dailyBonusCap)
       throw new BadRequestException('Trần lượt chưa xác minh không được lớn hơn trần lượt thêm mỗi ngày.');
     const data = { ...dto };
-    await this.prisma.seasonalEventQuestSettings.upsert({ where: { eventId }, create: { eventId, ...data }, update: data });
+    await auditedWheelUpdate(this.prisma, eventId, { actorId, action: 'EVENT_QUESTS_SETTINGS' }, (tx) =>
+      tx.seasonalEventQuestSettings.upsert({ where: { eventId }, create: { eventId, ...data }, update: data }),
+    );
     return this.detail(eventId);
   }
 
-  async saveQuest(eventId: string, dto: SaveQuestDto) {
-    await this.event(eventId);
+  async saveQuest(actorId: string, eventId: string, dto: SaveQuestDto) {
     if (NEEDS_URL.has(dto.kind) && !dto.url) throw new BadRequestException('Nhiệm vụ mở kênh cần link (https://...).');
     if (dto.kind === 'INVITE' && dto.period !== 'ONCE') throw new BadRequestException('Nhiệm vụ mời bạn chỉ tính một lần cả mùa.');
     const data = {
@@ -95,20 +96,21 @@ export class EventQuestsAdminService {
       sortOrder: dto.sortOrder,
       isActive: dto.isActive,
     };
-    if (dto.id) {
-      const { count } = await this.prisma.seasonalEventQuest.updateMany({ where: { id: dto.id, eventId }, data });
-      if (count !== 1) throw new NotFoundException('Không tìm thấy nhiệm vụ.');
-    } else {
-      await this.prisma.seasonalEventQuest.create({ data: { eventId, ...data } });
-    }
+    await auditedWheelUpdate(this.prisma, eventId, { actorId, action: 'EVENT_QUESTS_SAVE' }, async (tx) => {
+      if (dto.id) {
+        const { count } = await tx.seasonalEventQuest.updateMany({ where: { id: dto.id, eventId }, data });
+        if (count !== 1) throw new NotFoundException('Không tìm thấy nhiệm vụ.');
+      } else {
+        await tx.seasonalEventQuest.create({ data: { eventId, ...data } });
+      }
+    });
     return this.detail(eventId);
   }
 
   /** Tạo bộ nhiệm vụ mẫu, chỉ khi sự kiện chưa có nhiệm vụ nào (bấm hai lần không tạo trùng). Nhiệm vụ mẫu tạo ở trạng thái tắt. */
-  async presetDefault(eventId: string) {
-    await this.event(eventId);
-    await this.prisma.$transaction(async (tx) => {
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`event-quests:preset:${eventId}`}, 0))`;
+  async presetDefault(actorId: string, eventId: string) {
+    // Khoá dòng sự kiện trong auditedWheelUpdate đủ để hai lần bấm nối đuôi nhau.
+    await auditedWheelUpdate(this.prisma, eventId, { actorId, action: 'EVENT_QUESTS_PRESET' }, async (tx) => {
       if ((await tx.seasonalEventQuest.count({ where: { eventId } })) > 0)
         throw new BadRequestException('Sự kiện đã có nhiệm vụ. Sửa từng dòng thay vì tạo lại từ mẫu.');
       await tx.seasonalEventQuest.createMany({ data: DEFAULT_QUESTS.map((q) => ({ eventId, ...q, url: q.url ?? null, isActive: false })) });
@@ -117,12 +119,10 @@ export class EventQuestsAdminService {
   }
 
   /** Chép nhiệm vụ và cài đặt từ mùa trước sang mùa này (dùng lại cho Tết Dương, Tết Âm). Nhiệm vụ chép sang ở trạng thái tắt. */
-  async copyFrom(eventId: string, sourceId: string) {
-    await this.event(eventId);
-    await this.event(sourceId);
+  async copyFrom(actorId: string, eventId: string, sourceId: string) {
+    const from = await this.event(sourceId);
     if (eventId === sourceId) throw new BadRequestException('Chọn một sự kiện khác để chép.');
-    await this.prisma.$transaction(async (tx) => {
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`event-quests:preset:${eventId}`}, 0))`;
+    await auditedWheelUpdate(this.prisma, eventId, { actorId, action: 'EVENT_QUESTS_COPY', extra: { source: { id: from.id, title: from.title } } }, async (tx) => {
       if ((await tx.seasonalEventQuest.count({ where: { eventId } })) > 0)
         throw new BadRequestException('Sự kiện đã có nhiệm vụ. Sửa từng dòng thay vì chép lại.');
       const [source, settings] = await Promise.all([
