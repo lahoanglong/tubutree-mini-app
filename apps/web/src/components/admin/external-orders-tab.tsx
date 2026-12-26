@@ -1,13 +1,15 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import { readSearchFor, readUrlChoice, urlSearchValue, useSearchPersistence, useUrlParams } from '@/lib/admin-url-filters';
+import { readSearchFor, readUrlChoice, readUrlParam, urlSearchValue, useSearchPersistence, useUrlParams } from '@/lib/admin-url-filters';
 import {
   getExternalOrder,
   listExternalOrders,
   listExternalOrderSources,
+  listExternalStalls,
   nextPageParam,
+  type ExternalStalledKind,
   type ExternalOrder,
   type ExternalOrderSource,
   type ExternalOrderSourceRow,
@@ -55,19 +57,39 @@ export function ExternalOrdersTab({ isAdmin, ownerId }: { isAdmin: boolean; owne
   const [typed, setTyped] = useState(() => readSearchFor('externalOrders', ownerId));
   const [source, setSource] = useState(() => readUrlChoice<ExternalOrderSource | ''>('source', Object.keys(SOURCE_LABEL) as ExternalOrderSource[], ''));
   const [status, setStatus] = useState(() => readUrlChoice<ExternalOrderStatus | ''>('status', Object.keys(STATUS_LABEL) as ExternalOrderStatus[], ''));
-  const q = useDebounced(typed.trim(), 300);
+  const [shop, setShop] = useState(() => (readUrlParam('shop') ?? '').slice(0, 200));
+  const [stalled, setStalled] = useState(() => readUrlChoice<ExternalStalledKind | ''>('stalled', ['OPEN', 'RETURNING'], ''));
+  const debounced = useDebounced(typed.trim(), 300);
+  // Xoá ô tìm thì có hiệu lực ngay: chờ 300 ms là lượt gọi đầu sau khi chọn gian còn mang chữ tìm cũ.
+  const q = typed.trim() ? debounced : '';
+  const listRef = useRef<HTMLDivElement>(null);
   useSearchPersistence('externalOrders', q);
-  useUrlParams({ q: urlSearchValue(q), source, status });
+  useUrlParams({ q: urlSearchValue(q), source, status, shop, stalled });
+  // Số trên ô phải bằng số đơn trong danh sách, nên chọn gian thì bỏ các bộ lọc khác.
+  const pickStall = (nextShop: string, nextStalled: ExternalStalledKind | '') => {
+    setShop(nextShop);
+    setStalled(nextStalled);
+    if (!nextShop) return;
+    setTyped('');
+    setSource('');
+    setStatus('');
+    // Danh sách nằm dưới bảng nguồn: không cuộn tới thì trên điện thoại chỉ thấy ô đổi màu.
+    const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    listRef.current?.scrollIntoView?.({ block: 'start', behavior: reduceMotion ? 'auto' : 'smooth' });
+  };
   const orders = useInfiniteQuery({
-    queryKey: ['admin-external-orders', q, source, status],
+    queryKey: ['admin-external-orders', q, source, status, shop, stalled],
     queryFn: ({ pageParam }) =>
-      listExternalOrders({ q: q || undefined, source: source || undefined, status: status || undefined }, pageParam),
+      listExternalOrders(
+        { q: q || undefined, source: source || undefined, status: status || undefined, sourceKey: shop || undefined, stalled: stalled || undefined },
+        pageParam,
+      ),
     initialPageParam: 1,
     getNextPageParam: (last) => nextPageParam(last.meta),
   });
   const rows = orders.data?.pages.flatMap((p) => p.data) ?? [];
   const total = orders.data?.pages[0]?.meta.total;
-  const filtered = Boolean(q || source || status);
+  const filtered = Boolean(q || source || status || shop || stalled);
 
   return (
     <div className="space-y-4">
@@ -79,8 +101,9 @@ export function ExternalOrdersTab({ isAdmin, ownerId }: { isAdmin: boolean; owne
         Đơn Pancake không đặt trong Mini App/Web (đơn sàn, đơn chat, đơn gọi điện). Chỉ để xem và tra cứu, chưa cộng điểm cho khách. SĐT
         khách luôn được che.
       </Notice>
+      <StallsPanel shop={shop} stalled={stalled} onPick={pickStall} />
       <SourcesTable />
-      <div className="flex flex-wrap items-center gap-2">
+      <div ref={listRef} className="flex scroll-mt-32 flex-wrap items-center gap-2 lg:scroll-mt-4">
         <input
           type="search"
           aria-label="Tìm đơn ngoài app"
@@ -102,6 +125,9 @@ export function ExternalOrdersTab({ isAdmin, ownerId }: { isAdmin: boolean; owne
             <option key={s} value={s}>{STATUS_LABEL[s]}</option>
           ))}
         </select>
+        {(shop || stalled) && (
+          <button type="button" onClick={() => pickStall('', '')} className={BTN_XS_SECONDARY}>Bỏ lọc gian</button>
+        )}
       </div>
       {orders.isLoading && <ListSkeleton label="Đang tải đơn từ nguồn ngoài" rows={4} className="h-16" />}
       {orders.isError && <LoadError onRetry={() => void orders.refetch()} retrying={orders.isFetching}>Không tải được đơn ngoài app.</LoadError>}
@@ -119,6 +145,53 @@ export function ExternalOrdersTab({ isAdmin, ownerId }: { isAdmin: boolean; owne
         </div>
       )}
     </div>
+  );
+}
+
+/** Gian im bất thường và đơn đứng yên, đếm theo gian; bấm một ô để lọc danh sách, bấm lại để bỏ. Không có gì cần xem thì ẩn. */
+function StallsPanel({ shop, stalled, onPick }: { shop: string; stalled: ExternalStalledKind | ''; onPick: (shop: string, stalled: ExternalStalledKind | '') => void }) {
+  const stalls = useQuery({ queryKey: ['admin-external-stalls'], queryFn: listExternalStalls });
+  const d = stalls.data;
+  if (stalls.isError && !d) {
+    return <LoadError onRetry={() => void stalls.refetch()} retrying={stalls.isFetching}>Không kiểm được gian im và đơn đứng yên.</LoadError>;
+  }
+  if (!d || d.shops.length === 0) return null;
+  return (
+    <section aria-label="Gian cần xem" data-stalls className="space-y-2">
+      <h3 className="text-sm font-semibold text-stone-900">Gian cần xem</h3>
+      <p className="text-xs text-stone-500">Đơn chưa giao quá {d.openDays} ngày, đơn hoàn đứng yên quá {d.returningDays} ngày.</p>
+      <ul className="divide-y divide-stone-200 rounded-card border border-stone-200 bg-stone-0 px-3">
+        {d.shops.map((s) => {
+          const chips: { kind: ExternalStalledKind | ''; text: string }[] = [];
+          if (s.silentDays !== null) chips.push({ kind: '', text: `${s.silentDays} ngày không có đơn` });
+          if (s.open > 0) chips.push({ kind: 'OPEN', text: `${s.open} chưa giao` });
+          if (s.returning > 0) chips.push({ kind: 'RETURNING', text: `${s.returning} hoàn đứng yên` });
+          return (
+            <li key={s.sourceKey} data-stall-shop className="py-2">
+              <div role="group" aria-label={s.label} className="flex flex-wrap items-center gap-2">
+                <span data-stall-label className="w-full break-all text-sm font-medium text-stone-900 sm:w-44">{s.label}</span>
+                {chips.map((c) => {
+                  const on = shop === s.sourceKey && stalled === c.kind;
+                  return (
+                    <button
+                      key={c.kind}
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() => (on ? onPick('', '') : onPick(s.sourceKey, c.kind))}
+                      className={`min-h-[44px] rounded-control border px-3 py-1 text-xs font-medium tabular-nums sm:min-h-0 ${
+                        on ? 'border-forest-600 bg-forest-50 text-stone-900' : `border-stone-450 bg-stone-0 hover:bg-stone-50 ${c.kind === '' ? 'text-danger-fg' : 'text-stone-700'}`
+                      }`}
+                    >
+                      {c.text}
+                    </button>
+                  );
+                })}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 
@@ -180,6 +253,7 @@ function OrderRow({ order: o, isAdmin }: { order: ExternalOrder; isAdmin: boolea
         {o.marketplaceOrderSn && <DlRow label="Mã đơn sàn"><span className="font-mono">{o.marketplaceOrderSn}</span></DlRow>}
         <DlRow label="SĐT">{o.phone ?? 'không có hoặc bị che'}</DlRow>
         <DlRow label="Tiền hàng">{o.goodsValue === null ? 'chưa tính được' : formatVnd(o.goodsValue)}</DlRow>
+        {o.pancakeInsertedAt && <DlRow label="Đặt lúc">{formatDateTime(o.pancakeInsertedAt)}</DlRow>}
         <DlRow label="Giao lúc">{o.deliveredAt ? formatDateTime(o.deliveredAt) : '—'}</DlRow>
         <DlRow label="Pancake cập nhật">{o.pancakeUpdatedAt ? formatDateTime(o.pancakeUpdatedAt) : '—'}</DlRow>
         <DlRow label="Nguồn đơn" className="break-all sm:col-span-2"><span className="font-mono">{o.sourceKey}</span></DlRow>

@@ -221,6 +221,7 @@ const EXPECTED: Record<string, Access> = {
   'GET /admin/external-orders': [CSKH],
   'GET /admin/external-orders/:id': [CSKH],
   'GET /admin/external-orders/sources': [CSKH],
+  'GET /admin/external-orders/stalls': [CSKH],
   'GET /admin/faqs': [MARKETING],
   'POST /admin/faqs': [MARKETING],
   'DELETE /admin/faqs/:id': [MARKETING],

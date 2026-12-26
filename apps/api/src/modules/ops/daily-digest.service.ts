@@ -23,6 +23,7 @@ import {
   type DigestUnpaidTransfers,
   type DigestZeroResult,
 } from './daily-digest';
+import { marketplaceStalls } from '../external-points/marketplace-stalls';
 import { readStuckOrderDays, stuckOrdersSql } from '../orders/stuck-orders';
 import { SystemConfigService } from '../system-config/system-config.service';
 import { OpsEmailService } from './ops-email.service';
@@ -66,10 +67,10 @@ interface ZeroRow {
 }
 
 /**
- * Bản tin sáng 08:00 (giờ VN) gửi chủ shop qua email vận hành: đơn và doanh thu hôm qua, chuyển khoản còn chờ, đơn treo quá `orders.stuck_days` ngày, hàng kho
+ * Bản tin sáng 08:00 (giờ VN) gửi chủ shop qua email vận hành: đơn và doanh thu hôm qua, chuyển khoản còn chờ, đơn treo quá `orders.stuck_days` ngày, gian sàn im và đơn sàn đứng yên, hàng kho
  * Tubu còn từ 5 trở xuống, từ khoá tìm không ra hôm qua và số lỗi 5xx hôm qua. Chỉ ĐỌC; không đổi đơn, tồn hay cấu hình nào.
  *
- * Một mục lỗi truy vấn thì thư vẫn gửi, mục đó ghi rõ là chưa đọc được (log error để màn Tác vụ nền báo). Cả sáu mục cùng lỗi (DB sập) thì
+ * Một mục lỗi truy vấn thì thư vẫn gửi, mục đó ghi rõ là chưa đọc được (log error để màn Tác vụ nền báo). Mọi mục cùng lỗi (DB sập) thì
  * không gửi thư rỗng mà để lượt gửi bù sau.
  */
 @Injectable()
@@ -153,7 +154,7 @@ export class DailyDigestService {
     }
   }
 
-  /** Gom đủ sáu mục, tuần tự (mỗi lúc một kết nối DB); mục nào lỗi thì `null`. */
+  /** Gom đủ các mục, tuần tự (mỗi lúc một kết nối DB); mục nào lỗi thì `null`. */
   async collect(day: string, now: Date = new Date()): Promise<DailyDigest> {
     const { start, end } = digestDayRange(day);
     return {
@@ -162,6 +163,7 @@ export class DailyDigestService {
       orders: await this.section('orders', day, () => this.orders(start, end)),
       unpaidTransfers: await this.section('unpaidTransfers', day, () => this.unpaidTransfers()),
       stuckOrders: await this.section('stuckOrders', day, () => this.stuckOrders(now)),
+      marketplace: await this.section('marketplace', day, () => marketplaceStalls(this.prisma, now)),
       lowStock: await this.section('lowStock', day, () => this.lowStock()),
       zeroResults: await this.section('zeroResults', day, () => this.zeroResults(start, end)),
       serverErrors: await this.section('serverErrors', day, () => this.serverErrors.countForDay(day)),

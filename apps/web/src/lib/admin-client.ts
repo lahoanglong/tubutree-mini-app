@@ -3140,6 +3140,7 @@ export interface ExternalOrder {
   goodsValue: number | null;
   pancakeStatus: number | null;
   status: ExternalOrderStatus;
+  pancakeInsertedAt?: string | null;
   pancakeUpdatedAt: string | null;
   deliveredAt: string | null;
   firstSeenAt: string;
@@ -3159,8 +3160,30 @@ export interface ExternalOrderSourceRow {
   currentChannel: string | null;
 }
 
+/** Đơn sàn đứng yên: `OPEN` = chưa giao xong quá lâu, `RETURNING` = đang hoàn mà không cập nhật. */
+export type ExternalStalledKind = 'OPEN' | 'RETURNING';
+
+export interface ExternalShopStall {
+  sourceKey: string;
+  label: string;
+  lastOrderAt: string | null;
+  /** Số ngày không có đơn mới; null khi gian không im bất thường. */
+  silentDays: number | null;
+  open: number;
+  returning: number;
+}
+
+/** Chỉ gồm gian có việc cần xem. */
+export interface ExternalStalls {
+  openDays: number;
+  returningDays: number;
+  open: number;
+  returning: number;
+  shops: ExternalShopStall[];
+}
+
 export const listExternalOrders = (
-  f: { q?: string; source?: ExternalOrderSource; status?: ExternalOrderStatus },
+  f: { q?: string; source?: ExternalOrderSource; status?: ExternalOrderStatus; sourceKey?: string; stalled?: ExternalStalledKind },
   page = 1,
   limit = 20,
 ) => {
@@ -3168,8 +3191,11 @@ export const listExternalOrders = (
   if (f.q) qs.set('q', f.q);
   if (f.source) qs.set('source', f.source);
   if (f.status) qs.set('status', f.status);
+  if (f.sourceKey) qs.set('sourceKey', f.sourceKey);
+  if (f.stalled) qs.set('stalled', f.stalled);
   return apiFetch<Page<ExternalOrder>>(`/admin/external-orders?${qs.toString()}`);
 };
+export const listExternalStalls = () => apiFetch<ExternalStalls>('/admin/external-orders/stalls');
 export const getExternalOrder = (id: string) => apiFetch<ExternalOrder>(`/admin/external-orders/${encodeURIComponent(id)}`);
 export const listExternalOrderSources = () =>
   apiFetch<{ sources: ExternalOrderSourceRow[]; truncated: boolean }>('/admin/external-orders/sources');

@@ -1,5 +1,6 @@
 import { formatVndText } from '../../common/format-vnd';
 import { formatVnDateTime } from '../../common/vn-time';
+import type { MarketplaceStalls } from '../external-points/marketplace-stalls';
 import { DIGEST_LOW_STOCK_MAX, digestDayLabel, type DailyDigest } from './daily-digest';
 import type { AlertMessage } from './ops-alerts';
 import { clipText, OPS_ALERT_LINE_MAX, opsText, redactSensitive, scrubSecrets } from './ops-alert-line';
@@ -94,14 +95,28 @@ export function testEmail(ctx: AlertEmailContext, now: Date): AlertEmail {
 const DIGEST_NAME_MAX = 60;
 const DIGEST_TERM_MAX = 40;
 const DIGEST_NO_DATA = 'Chưa đọc được số liệu mục này (lỗi truy vấn), xem trực tiếp trên trang quản trị.';
-const DIGEST_WHERE = 'Xem chi tiết: trang quản trị Tubu Tree → "Báo cáo" (doanh thu), "Đơn hàng" và "Sức khoẻ hệ thống".';
+const DIGEST_WHERE = 'Xem chi tiết: trang quản trị Tubu Tree → "Báo cáo" (doanh thu), "Đơn hàng", "Đơn ngoài app" (đơn sàn) và "Sức khoẻ hệ thống".';
 const STUCK_STATUS_LABEL: Record<string, string> = { CONFIRMED: 'đã xác nhận', PACKED: 'đã đóng gói' };
 
 const oneLine = (s: string, max: number) => clipText(s.replace(/\s+/g, ' ').trim(), max);
 const more = (total: number, shown: number, unit: string): string[] => (total > shown ? [`Và ${total - shown} ${unit} khác.`] : []);
 
+function marketplaceLines(m: MarketplaceStalls): string[] {
+  const byShop = (k: 'open' | 'returning') =>
+    m.shops
+      .filter((s) => s[k] > 0)
+      .map((s) => `${oneLine(s.label, DIGEST_NAME_MAX)} (${s[k]})`)
+      .join(', ');
+  const lines = m.shops
+    .filter((s) => s.silentDays !== null && s.lastOrderAt !== null)
+    .map((s) => `Gian ${oneLine(s.label, DIGEST_NAME_MAX)}: ${s.silentDays} ngày không có đơn mới, đơn cuối ${formatVnDateTime(new Date(s.lastOrderAt!))}.`);
+  if (m.open > 0) lines.push(`${m.open} đơn quá ${m.openDays} ngày chưa giao xong: ${byShop('open')}.`);
+  if (m.returning > 0) lines.push(`${m.returning} đơn hoàn đứng yên quá ${m.returningDays} ngày: ${byShop('returning')}.`);
+  return lines.length > 0 ? lines : ['Không có gian nào im bất thường, không có đơn sàn đứng yên.'];
+}
+
 /**
- * Bản tin sáng cho chủ shop (DailyDigestService): đơn và doanh thu của ngày hôm qua, chuyển khoản còn chờ, đơn kẹt, hàng sắp hết, từ khoá
+ * Bản tin sáng cho chủ shop (DailyDigestService): đơn và doanh thu của ngày hôm qua, chuyển khoản còn chờ, đơn kẹt, đơn sàn, hàng sắp hết, từ khoá
  * tìm không ra và số lỗi 5xx. Mục có số `null` (truy vấn lỗi) vẫn có tiêu đề kèm lời báo thiếu, để người đọc không tưởng là 0.
  */
 export function dailyDigestEmail(d: DailyDigest, ctx: AlertEmailContext): AlertEmail {
@@ -148,6 +163,8 @@ export function dailyDigestEmail(d: DailyDigest, ctx: AlertEmailContext): AlertE
             ...more(s.count, s.oldest.length, 'đơn'),
           ],
   });
+
+  sections.push({ h: 'Đơn sàn', lines: d.marketplace ? marketplaceLines(d.marketplace) : [DIGEST_NO_DATA] });
 
   const l = d.lowStock;
   sections.push({

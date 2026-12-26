@@ -1,4 +1,5 @@
 import { startOfVnDay, vnDateKey, VN_OFFSET_MS } from '../../common/vn-time';
+import type { MarketplaceStalls } from '../external-points/marketplace-stalls';
 
 /**
  * Bản tin sáng 08:00 gửi chủ shop qua kênh email vận hành (DailyDigestService gom, `dailyDigestEmail` dựng thư). Chỉ số đếm, mã đơn, SKU,
@@ -53,12 +54,14 @@ export interface DailyDigest {
   orders: DigestOrders | null;
   unpaidTransfers: DigestUnpaidTransfers | null;
   stuckOrders: DigestStuckOrders | null;
+  /** Gian hàng sàn im bất thường và đơn sàn đứng yên, cùng số với màn Đơn ngoài app. */
+  marketplace: MarketplaceStalls | null;
   lowStock: DigestLowStock | null;
   zeroResults: DigestZeroResult[] | null;
   serverErrors: number | null;
 }
 
-export const DIGEST_SECTIONS = ['orders', 'unpaidTransfers', 'stuckOrders', 'lowStock', 'zeroResults', 'serverErrors'] as const;
+export const DIGEST_SECTIONS = ['orders', 'unpaidTransfers', 'stuckOrders', 'marketplace', 'lowStock', 'zeroResults', 'serverErrors'] as const;
 
 /** Ngày VN hôm qua so với `now`. */
 export function digestDayFor(now: Date): string {

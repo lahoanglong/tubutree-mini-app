@@ -58,6 +58,9 @@ describe('ExternalOrderListQueryDto', () => {
     expect(validateSync(plainToInstance(ExternalOrderListQueryDto, { q: ' SPX123 ', source: 'CHAT', status: 'OPEN', page: '2' }))).toHaveLength(0);
     expect(validateSync(plainToInstance(ExternalOrderListQueryDto, { source: 'FACEBOOK' })).length).toBeGreaterThan(0);
     expect(validateSync(plainToInstance(ExternalOrderListQueryDto, { status: 'PAID' })).length).toBeGreaterThan(0);
+    expect(validateSync(plainToInstance(ExternalOrderListQueryDto, { stalled: 'OPEN', sourceKey: '-5|1001|-5' }))).toHaveLength(0);
+    expect(validateSync(plainToInstance(ExternalOrderListQueryDto, { stalled: 'DELIVERED' })).length).toBeGreaterThan(0);
+    expect(validateSync(plainToInstance(ExternalOrderListQueryDto, { sourceKey: 'x'.repeat(201) })).length).toBeGreaterThan(0);
     expect(validateSync(plainToInstance(ExternalOrderListQueryDto, { q: 'x'.repeat(101) })).length).toBeGreaterThan(0);
   });
 });
@@ -72,6 +75,18 @@ describe('ExternalOrdersAdminService.list', () => {
     expect(res.data[0]).toMatchObject({ phone: '091****678', phoneLast3: '678', goodsValue: 320_000 });
     expect(JSON.stringify(res)).not.toContain('0912345678');
     expect(res.data[0]).not.toHaveProperty('lastPayload');
+  });
+
+  it('lọc đơn đứng yên của một gian: cùng điều kiện với ô đếm, cũ nhất trước, không đè bộ lọc trạng thái đang chọn', async () => {
+    const t = setup();
+    await t.service.list({ page: 1, limit: 20, stalled: 'OPEN', sourceKey: '-5|1001|-5', status: 'DELIVERED' }, new Date('2026-12-26T00:00:00.000Z'));
+    const args = t.prisma.externalOrder.findMany.mock.calls[0]![0] as { where: unknown; orderBy: unknown };
+    expect(args.where).toEqual({
+      status: 'DELIVERED',
+      sourceKey: '-5|1001|-5',
+      AND: [{ source: 'MARKETPLACE', status: 'OPEN', pancakeInsertedAt: { lt: new Date('2026-12-23T00:00:00.000Z') } }],
+    });
+    expect(args.orderBy).toEqual([{ pancakeInsertedAt: 'asc' }, { id: 'asc' }]);
   });
 
   it('không lọc gì thì where rỗng', async () => {
