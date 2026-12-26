@@ -19,7 +19,7 @@ vi.mock('@/lib/api', async (importOriginal) => ({
   getPublicSupport: async () => ({ hotline: '1900 1234', email: 'a@b.vn' }),
 }));
 
-import { addGuestLine, clearGuestCart, readGuestCart } from '@/lib/guest-cart/store';
+import { addGuestLine, buyNowGuestLine, clearGuestCart, readGuestCart } from '@/lib/guest-cart/store';
 import { rememberPendingAdd } from '@/lib/return-to';
 import { ui } from '@/lib/guest-ui';
 import LoginPage from './page';
@@ -73,6 +73,16 @@ describe('/dang-nhap: lối mua không cần đăng nhập', () => {
     click(button(c)!);
     expect(cart()).toEqual([['v2', 'dau-goi', 3]]);
     expect(sessionStorage.getItem(PENDING_KEY)).toBeNull();
+    expect(mocks.replace.mock.calls).toEqual([['/thanh-toan']]);
+  });
+
+  it('Mua ngay lần nữa món vừa mua ngay: thay số lượng của lần trước, không cộng đôi', async () => {
+    addGuestLine({ variationId: 'v2', slug: 'dau-goi', quantity: 1 });
+    buyNowGuestLine({ variationId: 'v2', slug: 'dau-goi', quantity: 2, maxQty: 9 });
+    rememberPendingAdd({ variationId: 'v2', quantity: 2, buyNow: true, slug: 'dau-goi', maxQty: 9 });
+    const c = await open('/san-pham/dau-goi');
+    click(button(c)!);
+    expect(cart()).toEqual([['v2', 'dau-goi', 3]]);
     expect(mocks.replace.mock.calls).toEqual([['/thanh-toan']]);
   });
 

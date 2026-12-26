@@ -6,7 +6,7 @@ import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
 import type { PublicConfig } from '@tubutree/app-core/api/config';
 import { useAuthPhase } from '@/lib/auth-phase';
 import { guestCartOn } from '@/lib/guest-cart/flag';
-import { addGuestLine, GUEST_CART_MAX_LINES, readGuestCart } from '@/lib/guest-cart/store';
+import { addGuestLine, buyNowGuestLine, GUEST_CART_MAX_LINES, readGuestCart } from '@/lib/guest-cart/store';
 import { useGuestCartLines } from '@/lib/guest-cart/use-guest-cart';
 import { guestCopy } from '@/lib/guest-checkout/copy';
 import { guestCheckoutOn } from '@/lib/guest-checkout/flag';
@@ -47,7 +47,8 @@ export function GuestBuyButton({ returnTo, config }: { returnTo: string | null; 
     setError(null);
     const pending = slug === null ? null : peekPendingAdd(slug);
     if (slug !== null && pending) {
-      const res = addGuestLine({ variationId: pending.variationId, slug, quantity: pending.quantity, maxQty: pending.maxQty });
+      // Cùng luật với nút ở trang món: Mua ngay bấm lại thì thay phần của lần trước, không cộng đôi.
+      const res = (pending.buyNow ? buyNowGuestLine : addGuestLine)({ variationId: pending.variationId, slug, quantity: pending.quantity, maxQty: pending.maxQty });
       // Giỏ đã có đủ số còn hàng của món (`max`) thì món vẫn nằm trong giỏ: đi tiếp.
       if (!res.ok && !readGuestCart().some((l) => l.variationId === pending.variationId)) {
         setError(res.reason === 'full' ? fillWebCopy('guestCart.full', { n: GUEST_CART_MAX_LINES }) : guestCopy('reorderFailed'));
