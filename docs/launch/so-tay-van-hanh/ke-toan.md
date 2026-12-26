@@ -67,7 +67,7 @@ Thời gian từ lúc đơn giao đến lúc CTV có tiền ngân hàng thườn
 - Đối soát COD với hãng vận chuyển trên **Pancake**. Tubu chỉ hiện "COD chưa thu" ở **Tổng quan chỉ số**, và con số này là cộng dồn từ đầu.
 - Rà các khoản "Chờ chuyển khoản", "Chờ đối soát" tồn quá 3 ngày.
 - Rà phiếu đối soát đang chờ. Nhắc đối tác chưa nộp phiếu âm.
-- Cuối tháng: mở báo cáo "Khấu trừ thuế TNCN theo tháng", kê khai.
+- Cuối tháng: mở mục "Hoa hồng", tab "Thuế", chọn tháng, kê khai.
 
 ## Xử lý tình huống
 

@@ -156,7 +156,7 @@ const NAV_GROUPS: { label: string; items: TabItem[] }[] = [
       { k: 'dealerAccounts', label: 'Đại lý & công nợ' },
       { k: 'dealerPrices', label: 'Lịch sử giá đại lý' },
       { k: 'commissionRates', label: 'Hoa hồng', keywords: 'mức hoa hồng & giá sỉ đại lý phần trăm cộng tác viên ctv nhập excel csv' },
-      { k: 'payouts', label: 'Thuế hoa hồng', under: 'commissionRates', keywords: 'thuế tncn hoa hồng thuế thu nhập cá nhân khấu trừ mã số thuế mst cccd lệnh rút ngân hàng cũ lịch sử chi hoa hồng' },
+      { k: 'payouts', label: 'Thuế hoa hồng', under: 'commissionRates', keywords: 'thuế hoa hồng thuế tncn hoa hồng thuế thu nhập cá nhân khấu trừ mã số thuế mst cccd lệnh rút ngân hàng cũ lịch sử chi hoa hồng' },
       { k: 'merchantProducts', label: 'Duyệt SP đối tác' },
       { k: 'merchantFulfilment', label: 'Đơn đối tác & đối soát' },
       { k: 'storefronts', label: 'Gian hàng' },

@@ -92,7 +92,7 @@ export function CommissionRatesTab() {
         <input
           type="search"
           aria-label="Tìm theo tên sản phẩm hoặc mã hàng"
-          placeholder="Tìm món, mã hàng"
+          placeholder="Tìm món, mã"
           maxLength={64}
           value={typed}
           onChange={(e) => {
@@ -111,7 +111,7 @@ export function CommissionRatesTab() {
           }}
           className={`${chipClass(missingOnly)} shrink-0`}
         >
-          Chưa có %{first ? ` (${first.summary.missing})` : ''}
+          Chưa có %{first?.summary.missing ? ` (${first.summary.missing} loại)` : ''}
         </button>
         <div className="ml-auto shrink-0">
           <RowMenu

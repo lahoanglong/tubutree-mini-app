@@ -91,7 +91,7 @@ describe('Màn gọn: danh sách món lên đầu, việc hàng loạt vào nút
     await flush();
     expect(container.querySelector('textarea')).toBeNull();
     expect(container.querySelector('input[aria-label="% áp cho biến thể chưa có %"]')).toBeNull();
-    expect(byText(container, 'button', 'Chưa có % (2)')?.getAttribute('aria-pressed')).toBe('true');
+    expect(byText(container, 'button', 'Chưa có % (2 loại)')?.getAttribute('aria-pressed')).toBe('true');
     expect(container.textContent).toContain('Để trống thì hưởng mức mặc định 8%, trần 50% (đổi ở Cấu hình, tab Đối tác).');
     expect(container.textContent).not.toContain('10 nghĩa là 10%');
     expect(container.textContent).not.toMatch(/CTV|CSV|SKU/);
@@ -164,7 +164,7 @@ describe('CommissionRatesTab (Mức hoa hồng, D1-01)', () => {
     expect(container.textContent).toContain('Đang tải…');
     await flush();
     const t = container.textContent ?? '';
-    expect(t).toContain('Chưa có % (2)');
+    expect(t).toContain('Chưa có % (2 loại)');
     expect(t).toContain('mức mặc định 8%');
     expect(container.querySelectorAll('[data-commission-product]')).toHaveLength(2);
     const rows = container.querySelectorAll<HTMLElement>('[data-commission-variation]');

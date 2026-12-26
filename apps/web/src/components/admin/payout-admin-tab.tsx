@@ -70,7 +70,8 @@ export function PayoutAdminTab({ canReview = true, standalone = false }: { canRe
   });
   // Đã hiện thì giữ tới khi rời màn: xử lý xong lệnh cuối mà khối biến mất thì mất luôn lời báo lỗi của lệnh chi tiền vừa rồi.
   const [legacyFilter, setLegacyFilter] = useState<AdminPayoutStatus | null>(seed);
-  if (!legacyFilter && pending.data) {
+  // Đang đọc lại thì đợi: số trong bộ nhớ đệm có thể từ trước khi chủ duyệt lệnh, mở theo nó là đứng ở hàng rỗng.
+  if (!legacyFilter && pending.data && !pending.isFetching) {
     const order = canReview ? (['REQUESTED', 'APPROVED'] as const) : (['APPROVED', 'REQUESTED'] as const);
     const waiting = order.find((s) => pending.data[s] > 0);
     if (waiting) setLegacyFilter(waiting);

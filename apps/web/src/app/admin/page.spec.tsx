@@ -721,12 +721,14 @@ describe('admin/page — khung, đăng nhập, thanh tab', () => {
       // "Cấu hình" đứng nhóm đầu và có các chữ này trong từ khoá: mục mang đúng tên vẫn phải được chọn trước.
       ['hoa hồng', 'commissionRates'],
       // Hai mục cũ nay là hai tab của mục "Hoa hồng": gõ tên cũ hay chữ riêng của tab nào thì mở đúng tab đó.
-      ['Hoa hồng & giá sỉ', 'commissionRates'],
-      ['giá sỉ', 'commissionRates'],
+      // Xen kẽ hai tab: ô tìm không ra mục nào thì URL đứng yên, hai dòng liền nhau cùng tab sẽ xanh giả.
       ['Thuế TNCN hoa hồng', 'payouts'],
+      ['Hoa hồng & giá sỉ', 'commissionRates'],
+      ['Thuế hoa hồng', 'payouts'],
+      ['giá sỉ', 'commissionRates'],
       ['thuế', 'payouts'],
-      ['thu nhập cá nhân', 'payouts'],
       ['đối tác', 'merchantProducts'],
+      ['thu nhập cá nhân', 'payouts'],
     ] as const) {
       typeInto(search, name);
       act(() => {
@@ -1031,6 +1033,17 @@ describe('admin/page — tab Tổng quan', () => {
     expect(banners[0]!.textContent).toContain('2 đơn thu kèm Gomdon cần xử lý');
     expect(banners[1]!.textContent).toContain('3 yêu cầu nhận thưởng đại lý đang chờ duyệt');
     expect(banners[2]!.textContent).toContain('4 lệnh rút ngân hàng cũ');
+  });
+
+  it('biểu ngữ lệnh rút cũ mở tab Thuế với khối lệnh rút đứng trên bảng thuế, không phải cuộn tìm', async () => {
+    mocks.payouts = 4;
+    const { container } = await mount();
+    act(() => [...container.querySelectorAll('button')].find((b) => b.textContent?.includes('4 lệnh rút ngân hàng cũ'))!.click());
+    await flush();
+    expect(window.location.search).toBe('?tab=payouts');
+    const legacy = [...container.querySelectorAll('h3')].find((h) => h.textContent === 'Lệnh rút ngân hàng cũ')!;
+    const month = container.querySelector('section[aria-label="Thuế thu nhập cá nhân theo tháng"]')!;
+    expect(legacy.compareDocumentPosition(month) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });
 
@@ -3997,8 +4010,12 @@ describe('admin/page — nhóm việc MARKETING và KE_TOAN (D1-05)', () => {
       expect(window.location.search).toBe('?tab=commissionRates');
       expect([...strip(container)!.querySelectorAll('[role="tab"]')].map((t) => t.textContent)).toEqual(['Mức hoa hồng', 'Thuế']);
       const row = strip(container);
+      const first = row!.querySelector<HTMLElement>('[role="tab"]')!;
+      act(() => first.focus());
+      act(() => void first.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })));
       clicked(container, 'Thuế');
       await flush();
+      expect(document.activeElement?.textContent).toBe('Thuế');
       expect(window.location.search).toBe('?tab=payouts');
       expect(current(container)).toBe('Hoa hồng');
       expect(strip(container)).toBe(row);

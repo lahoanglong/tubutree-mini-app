@@ -2,7 +2,8 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { PayoutAdminTab, PayoutRow } from './payout-admin-tab';
 import { OpsInboxTab } from './ops-inbox-tab';
-import { answerConfirm, byText, click, confirmDialog, flush, mockFetch, render, selectValue, typeInto, type Rendered } from '@/test-utils/dom';
+import { answerConfirm, byText, click, confirmDialog, flush, mockFetch, remount, render, selectValue, typeInto, type Rendered } from '@/test-utils/dom';
+import { QueryClient } from '@tanstack/react-query';
 import type { AdminPayout } from '@/lib/admin-client';
 
 /** Ô nhập theo chữ nhãn hiện của Field (tên truy cập lấy từ nhãn, không còn aria-label riêng). */
@@ -85,6 +86,19 @@ describe('Màn gọn: kế toán thấy bảng thuế ngay', () => {
     await flush();
     expect(legacyShown(container)).toBe(true);
     expect(listUrls(api).at(-1)).toContain('status=APPROVED');
+  });
+
+  it('kế toán quay lại khi chủ vừa duyệt lệnh: mở ở hàng theo số đếm mới, không theo số cũ trong bộ nhớ đệm', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    vi.stubGlobal('fetch', vi.fn(mockFetch(pending(1, 0)).fn));
+    const r = render(<PayoutAdminTab canReview={false} />, client);
+    mounted.push(r);
+    await flush();
+    expect(r.container.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toBe('Đang chờ duyệt');
+    vi.stubGlobal('fetch', vi.fn(mockFetch(pending(0, 1)).fn));
+    remount(r, <PayoutAdminTab canReview={false} />, client);
+    await flush();
+    expect(r.container.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toBe('Đã duyệt, chờ chuyển khoản');
   });
 
   it('không đếm được lệnh chờ thì báo lỗi, không im lặng như đã hết lệnh', async () => {
