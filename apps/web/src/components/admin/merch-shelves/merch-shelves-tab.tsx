@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type DragEvent, type KeyboardEvent, type M
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AdminImage } from '@/components/admin/admin-image';
 import { ProductPicker } from '@/components/admin/product-picker';
-import { HelpButton } from '@/components/admin/help-button';
+import { HelpDrawerButton } from '@/components/admin/help-drawer-button';
 import { BTN_LINK, BTN_LINK_DANGER, BTN_SECONDARY, BTN_SMALL, chipClass, Field, INPUT_CLASS, ListSkeleton, LoadError, Notice, ToneBadge } from '@/components/admin/ui';
 import { VnDateTimeInput } from '@/components/admin/vn-date-input';
 import { ProductCard } from '@/components/mini/product-card';
@@ -249,15 +249,15 @@ export function MerchShelvesTab() {
             </button>
           ))}
         </div>
-        <HelpButton title="Xếp kệ dùng thế nào">
+        <HelpDrawerButton title="Xếp kệ dùng thế nào">
           <p>
             Món ghim: ghim tối đa 12 món lên đầu Trang chủ, Bán chạy hoặc từng danh mục. Món hết hàng, bị ẩn hoặc hết khung giờ tự rơi khỏi kệ; phần còn lại vẫn xếp như
             hôm nay.
           </p>
           <p>Banner, Combo: thứ tự trên Trang chủ, có tác dụng ngay khi lưu.</p>
           <p>Đổi chỗ: kéo số thứ tự, bấm ↑ ↓, hoặc bấm phím mũi tên khi đang đứng ở số thứ tự.</p>
-          <p>Kệ đang tắt thì vẫn xếp và lưu trước được. Quản trị viên bật kệ ở tab Cấu hình: mở Cài đặt kỹ thuật, tìm merch.shelves_enabled.</p>
-        </HelpButton>
+          <p>Kệ đang tắt thì vẫn xếp và lưu trước được. Quản trị viên bật kệ ở tab Cấu hình, phần &quot;Tất cả tham số (JSON)&quot;, dòng merch.shelves_enabled.</p>
+        </HelpDrawerButton>
       </div>
       {opened.map((m) => (
         <div key={m} hidden={m !== mode}>

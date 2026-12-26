@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useAuth } from '@/lib/auth-context';
 import { EcoFactsCard } from '@/components/admin/eco-facts-card';
-import { HelpButton } from '@/components/admin/help-button';
+import { HelpDrawerButton } from '@/components/admin/help-drawer-button';
 import BackLink from '@/components/back-link';
 
 /** "Sự thật xanh" có nguồn cho nhãn thẻ, trang sản phẩm và Hộ chiếu Xanh. Chỉ ADMIN: các điểm cuối `admin/eco-facts` của API chỉ nhận ADMIN. */
@@ -27,13 +27,13 @@ export default function EcoFactsAdminPage() {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
           <h1 className="min-w-0 break-words font-display text-xl font-semibold">Sự thật xanh</h1>
-          <HelpButton title="Sự thật xanh dùng thế nào">
+          <HelpDrawerButton title="Sự thật xanh dùng thế nào">
             <p>Mỗi dòng là một sự thật về bao bì hay giấy tờ của một sản phẩm, kèm link nguồn. Không ghi số khi chưa có nguồn.</p>
             <p>
               Chỉ dòng đã duyệt mới hiện cho khách. Trên thẻ và trang sản phẩm: khi công tắc &quot;Nhãn xanh có nguồn&quot; bật ở Cấu hình. Trong Hộ chiếu Xanh: khi công tắc
               &quot;Hộ chiếu Xanh&quot; bật ở Trung tâm tăng trưởng.
             </p>
-          </HelpButton>
+          </HelpDrawerButton>
         </div>
         <BackLink href="/admin" showOnPhone>
           ← Trang quản trị

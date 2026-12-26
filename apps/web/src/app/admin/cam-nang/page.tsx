@@ -13,7 +13,7 @@ import { ArticleIdeasCard } from '@/components/admin/article-ideas-card';
 import { ArticlesCard, type ArticleBoard } from '@/components/admin/articles-card';
 import { ClipsCard } from '@/components/admin/clips-card';
 import { ContentStatsCard } from '@/components/admin/content-stats-card';
-import { HelpButton } from '@/components/admin/help-button';
+import { HelpDrawerButton } from '@/components/admin/help-drawer-button';
 import { SearchStatsCard } from '@/components/admin/search-stats-card';
 import { chipClass, LoadError } from '@/components/admin/ui';
 import { useDiscardGuard } from '@/components/admin/use-discard-guard';
@@ -113,7 +113,7 @@ export default function GuideAdminPage() {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
           <h1 className="min-w-0 break-words font-display text-xl font-semibold">Cẩm nang</h1>
-          <HelpButton title="Cẩm nang dùng thế nào">
+          <HelpDrawerButton title="Cẩm nang dùng thế nào">
             <p>Bài viết mẹo, hướng dẫn, gợi ý quà ở tubutree.com/cam-nang. Bài nháp khách không thấy.</p>
             {isAdmin ? (
               <>
@@ -130,7 +130,7 @@ export default function GuideAdminPage() {
             ) : (
               <p>Soạn xong bấm &quot;Gửi duyệt&quot;, quản trị viên sẽ đọc và đăng.</p>
             )}
-          </HelpButton>
+          </HelpDrawerButton>
         </div>
         <BackLink href="/admin" showOnPhone>
           ← Trang quản trị

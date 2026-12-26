@@ -4,7 +4,7 @@ import { useState, type ReactNode } from 'react';
 import { SideDrawer } from './side-drawer';
 
 /** Nút "?" cạnh tiêu đề màn quản trị: hướng dẫn dài mở trong ngăn bên để danh sách việc nằm ngay đầu màn. */
-export function HelpButton({ title, children }: { title: string; children: ReactNode }) {
+export function HelpDrawerButton({ title, children }: { title: string; children: ReactNode }) {
   const [open, setOpen] = useState(false);
   return (
     <>
