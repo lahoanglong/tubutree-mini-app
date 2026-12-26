@@ -69,7 +69,7 @@ export function FlowerOrderFields({ mode = 'draft', initial, onInput, showErrors
   // Báo cha sau mỗi lần vẽ có đổi ô; cha so sánh giá trị nên không lặp vô hạn.
   const report = (patch: Partial<FlowerOrderInput>) => onInput?.({ ...input, ...(contact ? { recipientName: ownName, recipientPhone: ownPhone } : {}), ...patch });
 
-  // Trợ lý viết thiệp ở đầu trang điền lời chúc vào đây; ở thanh toán ô này do cha giữ nên không nghe.
+  // Trợ lý viết thiệp ở khối ngay trên điền lời chúc vào đây; ở thanh toán ô này do cha giữ nên không nghe.
   useEffect(() => {
     if (checkout) return;
     const onCard = (e: Event) => {

@@ -118,4 +118,27 @@ describe('ZoneSearch', () => {
     expect(again.container.querySelector('[data-kind="recent"]')).toBeNull();
     expect(localStorage.getItem(RECENT_SEARCHES_KEY)).toBeNull();
   });
+
+  it('dạng gọn: gợi ý chỉ hiện khi chạm vào ô; hạ bàn phím vẫn giữ kết quả; chạm ra ngoài hoặc Escape thì đóng', async () => {
+    const r = render(<ZoneSearch storefront="la-vie-est-belle" zone="flower" compact />);
+    mounted.push(r);
+    await flush();
+    const { container } = r;
+    const input = container.querySelector('input')!;
+    const shown = (id: string) => container.querySelector(`[data-testid="${id}"]`) !== null;
+    expect(shown('zone-search-hints')).toBe(false);
+    act(() => input.focus());
+    expect(shown('zone-search-hints')).toBe(true);
+    mocks.get.mockResolvedValue({ data: [card('p1', 'Bó hồng đỏ')] });
+    type(container, 'hoa hong');
+    await settle();
+    act(() => input.blur());
+    expect(shown('zone-search-results')).toBe(true);
+    act(() => void document.body.dispatchEvent(new Event('pointerdown', { bubbles: true })));
+    expect(shown('zone-search-results')).toBe(false);
+    act(() => input.focus());
+    expect(shown('zone-search-results')).toBe(true);
+    act(() => void input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
+    expect(shown('zone-search-results')).toBe(false);
+  });
 });

@@ -322,6 +322,22 @@ describe('FlowerZoneView', () => {
     expect(container.textContent).toContain('đang được cập nhật');
   });
 
+  it('hoa lên đầu: tiêu đề, phạm vi giao, ô tìm, bộ lọc rồi tới lưới; lời hứa, trợ lý, soạn thiệp và chuyển khu nằm sau lưới', () => {
+    const tabs = [{ key: 'main' as const, label: 'Homecare' }, { key: 'flower' as const, label: 'Hoa' }];
+    const { container } = render(<FlowerZoneView config={{ flowerZoneEnabled: true } as never} products={[PRODUCT]} zoneTabs={tabs}availableOccasions={['sinh-nhat']} concierge />);
+    const order = ['h1', '[data-testid="zone-delivery-notes"]', '[data-testid="zone-search"]', '[data-testid="flower-filters"]', '.fz-grid', '.fz-promises', '[data-testid="flower-concierge"]', '[aria-label="Soạn thiệp và hẹn giờ giao"]', '[data-testid="zone-switcher"]', '.fz-foot'];
+    const all = [...container.querySelectorAll('*')];
+    const at = order.map((s) => all.indexOf(container.querySelector(s)!));
+    expect(at).not.toContain(-1);
+    expect(at).toEqual([...at].sort((a, b) => a - b));
+  });
+
+  it('loại hoa gập trong một nút; đang lọc loại nào thì nút ghi loại đó', () => {
+    const box = (kind: 'bo-hoa' | null) => render(<FlowerZoneView products={[PRODUCT]} filter={{ occasion: null, band: null, kind }} />).container.querySelector<HTMLDetailsElement>('[data-testid="flower-kinds"]')!;
+    expect(box(null).open).toBe(false);
+    expect(box(null).querySelector('summary')!.textContent).toBe('Loại hoa');
+    expect(box('bo-hoa').querySelector('summary')!.textContent).toBe('Bó hoa');
+  });
 });
 
 describe('FlowerZoneView phân trang', () => {

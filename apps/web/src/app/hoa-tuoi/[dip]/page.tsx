@@ -7,7 +7,7 @@ import { FLOWER_BADGE_TEXT, FLOWER_OCCASIONS, FLOWER_ZONE_PATH, type FlowerOccas
 import { collectionPageJsonLd, FLOWER_PRICE_BANDS, flowerFilterHref } from '@tubutree/app-core/zone-filters';
 import { zoneTabsOf } from '@tubutree/app-core/zone-switcher';
 import { FlowerPartnerBadge } from '@/components/flower/flower-partner-badge';
-import { ZoneDeliveryNotes } from '@/components/zone/zone-delivery-notes';
+import { FlowerTop } from '@/components/flower/flower-top';
 import { ZoneSwitcher } from '@/components/zones/zone-switcher';
 import { createServerHttp } from '@/lib/core-http-server';
 import { OCCASION_COPY, occasionFaq, priceRangeText } from '@/lib/flower-occasion-copy';
@@ -63,55 +63,50 @@ export default async function FlowerOccasionPage({ params }: Props) {
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(ld) }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(faqPageJsonLd(faq)) }} />
       <div className="fz-wrap">
-        <ZoneSwitcher tabs={zoneTabsOf(config)} current="flower" tone="floral" crossSell={!copy.solemn} />
-        <header className="fz-hero fz-hero-compact">
-          <h1 className="fz-title">{copy.h1}</h1>
-          <p className="fz-lede">{copy.intro}</p>
-          {seo.price && <p className="fz-range" data-testid="occasion-price">{seo.price}</p>}
-          <FlowerPartnerBadge />
-        </header>
-        {/* Trang chia buồn chỉ ghi phạm vi giao: dòng đếm ngược hoả tốc không hợp ở đây. */}
-        <ZoneDeliveryNotes lines={[{ flowerLine: true }]} labelOnly={copy.solemn === true} initialConfig={config} className="mt-4" />
+        <FlowerTop title={copy.h1} count={`${products.length} mẫu`} config={config} solemn={copy.solemn === true} />
 
         {(bands.length > 0 || others.length > 0) && (
           <section className="fz-filters" aria-label="Lọc hoa">
-            {bands.length > 0 && (
-              <nav aria-label="Tầm giá">
-                <span className="fz-filters-label">Tầm giá</span>
-                <ul>
-                  {bands.map((b) => (
-                    <li key={b.key}>
-                      <Link href={flowerFilterHref(FLOWER_ZONE_PATH, { occasion: key, band: b.key, kind: null })} className="fz-filter-chip" prefetch={false}>{b.label}</Link>
-                    </li>
-                  ))}
-                </ul>
-              </nav>
-            )}
-            {others.length > 0 && (
-              <nav aria-label="Dịp khác">
-                <span className="fz-filters-label">Dịp khác</span>
-                <ul>
-                  {others.map((o) => (
-                    <li key={o.key}>
-                      <Link href={flowerOccasionPath(o.key)} className="fz-filter-chip" prefetch={false}>{o.label}</Link>
-                    </li>
-                  ))}
-                </ul>
-              </nav>
-            )}
+            <div className="fz-filters-scroll">
+              {bands.length > 0 && (
+                <nav aria-label="Tầm giá">
+                  <ul>
+                    {bands.map((b) => (
+                      <li key={b.key}>
+                        <Link href={flowerFilterHref(FLOWER_ZONE_PATH, { occasion: key, band: b.key, kind: null })} className="fz-filter-chip" prefetch={false}>{b.label}</Link>
+                      </li>
+                    ))}
+                  </ul>
+                </nav>
+              )}
+              {others.length > 0 && (
+                <nav aria-label="Dịp khác">
+                  <ul>
+                    {others.map((o) => (
+                      <li key={o.key}>
+                        <Link href={flowerOccasionPath(o.key)} className="fz-filter-chip" prefetch={false}>{o.label}</Link>
+                      </li>
+                    ))}
+                  </ul>
+                </nav>
+              )}
+            </div>
           </section>
         )}
 
-        <div className="fz-section-head">
-          <h2>Chọn mẫu hoa</h2>
-          <span>{products.length} mẫu</span>
-        </div>
+        <h2 className="sr-only">Chọn mẫu hoa</h2>
         <FlowerGrid products={shown} />
         {products.length > shown.length && (
           <p className="fz-more">
             <Link href={`${flowerFilterHref(FLOWER_ZONE_PATH, { occasion: key, band: null, kind: null })}&trang=2`} prefetch={false}>Xem thêm mẫu</Link>
           </p>
         )}
+
+        <section className="fz-story" aria-label={copy.h1}>
+          <p className="fz-lede">{copy.intro}</p>
+          {seo.price && <p className="fz-range" data-testid="occasion-price">{seo.price}</p>}
+          <FlowerPartnerBadge />
+        </section>
 
         <section className="fz-faq" aria-labelledby="occasion-faq-h" data-testid="occasion-faq">
           <h2 id="occasion-faq-h">Câu hỏi thường gặp</h2>
@@ -123,6 +118,9 @@ export default async function FlowerOccasionPage({ params }: Props) {
           ))}
         </section>
 
+        <div className="fz-zones">
+          <ZoneSwitcher tabs={zoneTabsOf(config)} current="flower" tone="floral" crossSell={!copy.solemn} />
+        </div>
         <footer className="fz-foot">{FLOWER_BADGE_TEXT}. Đơn hoa do tiệm hoa chuẩn bị và giao; Tubu Tree thu tiền và hỗ trợ sau bán.</footer>
       </div>
     </div>
