@@ -64,9 +64,11 @@ export function recipientOf(d: Record<string, unknown>): GuestRecipient {
   return { name: text(d.name, MAX.name), phone: text(d.phone, MAX.phone), geo: geoOf(d.geo), street: text(d.street, MAX.street) };
 }
 
-export function readGuestDraft(): GuestCheckoutDraft {
+export const readGuestDraft = (): GuestCheckoutDraft => readDraft(DRAFT_KEY);
+
+function readDraft(key: string): GuestCheckoutDraft {
   try {
-    const raw = storage()?.getItem(DRAFT_KEY);
+    const raw = storage()?.getItem(key);
     const parsed: unknown = raw ? JSON.parse(raw) : null;
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return EMPTY_GUEST_DRAFT;
     const d = parsed as Record<string, unknown>;
@@ -77,6 +79,8 @@ export function readGuestDraft(): GuestCheckoutDraft {
 }
 
 export const isRecipientEmpty = (r: GuestRecipient) => !r.name && !r.phone && !r.geo.provinceCode && !r.street;
+const sameRecipient = (a: GuestRecipient, b: GuestRecipient) =>
+  a.name === b.name && a.phone === b.phone && a.street === b.street && a.geo.provinceCode === b.geo.provinceCode && a.geo.wardCode === b.geo.wardCode;
 const isEmpty = (d: GuestCheckoutDraft) => isRecipientEmpty(d) && !d.note;
 
 /** Lưu nháp; biểu mẫu trống thì xoá bản lưu. Không ghi được (chế độ riêng tư, hết chỗ) thì thôi: biểu mẫu vẫn chạy. */
@@ -94,13 +98,15 @@ export function saveGuestDraft(d: GuestCheckoutDraft): void {
 /**
  * "Đặt lại đơn này" trên máy đã đặt: điền biểu mẫu bằng địa chỉ của đơn đó. Nháp khách đã gõ hay đã sửa thì giữ nguyên; nháp do lần đặt lại trước
  * điền mà chưa sửa thì thay (đơn này không kèm địa chỉ thì xoá), để hàng của đơn này không đi nhầm địa chỉ của đơn trước.
+ * `remembered` là người nhận máy đang nhớ: thanh toán tự điền rồi tự lưu thành nháp, nên nháp trùng người đó cũng là chưa sửa.
  */
-export function prefillGuestDraft(a: GuestReorderAddressDTO | undefined): void {
+export function prefillGuestDraft(a: GuestReorderAddressDTO | undefined, remembered?: GuestRecipient | null): void {
   const s = storage();
   if (!s) return;
   try {
-    const current = s.getItem(DRAFT_KEY);
-    if (current !== null && current !== s.getItem(PREFILL_KEY)) return;
+    const current = readGuestDraft();
+    const untouched = !current.note && [EMPTY_GUEST_DRAFT, readDraft(PREFILL_KEY), remembered].some((r) => r && sameRecipient(current, r));
+    if (!untouched) return;
     clearGuestDraft();
     if (!a) return;
     const { province, provinceCode, ward, wardCode } = a;

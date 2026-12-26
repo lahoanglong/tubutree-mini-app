@@ -80,6 +80,31 @@ describe('nháp biểu mẫu nhận hàng của khách (sessionStorage)', () => 
       expect(readGuestDraft()).toEqual(FULL);
     });
 
+    describe('máy đang nhớ người nhận', () => {
+      const LAN = { name: 'Lan', phone: '0912345678', geo: GEO, street: '12 Ngõ 5' };
+
+      it('thanh toán đã mở và tự lưu bản đã nhớ, rồi đặt lại đơn của người khác: theo địa chỉ của đơn đó', () => {
+        saveGuestDraft({ ...LAN, note: '' });
+        prefillGuestDraft(MOTHER, LAN);
+        expect(readGuestDraft()).toMatchObject({ name: 'Mẹ Lan', phone: '0987654321', street: '5 Hàng Bài' });
+      });
+
+      it('khách đã sửa số nhà hay ghi chú: giữ bản khách sửa', () => {
+        for (const edited of [{ ...LAN, street: '14 Ngõ 5', note: '' }, FULL]) {
+          saveGuestDraft(edited);
+          prefillGuestDraft(MOTHER, LAN);
+          expect(readGuestDraft()).toEqual(edited);
+        }
+      });
+    });
+
+    it('chỉ chọn ô nhớ thông tin thì chưa phải sửa địa chỉ: đặt lại đơn khác vẫn theo đơn sau', () => {
+      prefillGuestDraft(HOME);
+      saveGuestDraft({ ...readGuestDraft(), remember: true });
+      prefillGuestDraft(MOTHER);
+      expect(readGuestDraft()).toMatchObject({ name: 'Mẹ Lan', street: '5 Hàng Bài' });
+    });
+
     it('đặt đơn xong: xoá hết, sessionStorage không còn tên hay địa chỉ', () => {
       prefillGuestDraft(HOME);
       clearGuestDraft();

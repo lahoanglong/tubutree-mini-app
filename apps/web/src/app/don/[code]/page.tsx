@@ -33,6 +33,7 @@ import { guestCopy } from '@/lib/guest-checkout/copy';
 import { useGuestOrderClaim } from '@/lib/guest-checkout/claim';
 import { prefillGuestDraft } from '@/lib/guest-checkout/draft';
 import { guestOrderMilestones } from '@/lib/guest-checkout/milestones';
+import { readSavedRecipient } from '@/lib/guest-checkout/saved-recipient';
 import { guestBankHref, guestTrackHref, hashTrackingKey, savedGuestOrderKey } from '@/lib/guest-checkout/keys';
 import { useGuestCartFlag } from '@/lib/guest-cart/flag';
 import { addReorderLines, saveGuestReorderNote, type GuestReorderNote } from '@/lib/guest-cart/reorder';
@@ -342,7 +343,7 @@ function GuestReorderButton({ code, trackingKey, quick }: { code: string; tracki
       const dto = await guestReorder(code, trackingKey);
       const out = addReorderLines(dto);
       if (out.kind === 'added') {
-        prefillGuestDraft(dto.address);
+        prefillGuestDraft(dto.address, readSavedRecipient());
         if (out.note) saveGuestReorderNote(out.note);
         router.push('/gio-hang');
         return;
