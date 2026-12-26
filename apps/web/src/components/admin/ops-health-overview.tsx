@@ -12,7 +12,7 @@ export const HEALTH_TABS: readonly { key: HealthTab; label: string; adminOnly?: 
   { key: 'can-xem', label: 'Cần xem' },
   { key: 'ket-noi', label: 'Kết nối' },
   { key: 'viec-tu-chay', label: 'Việc tự chạy' },
-  { key: 'don-can-xu-ly', label: 'Đơn cần xử lý' },
+  { key: 'don-dang-ket', label: 'Đơn cần xử lý' },
   { key: 'toc-do', label: 'Tốc độ', adminOnly: true },
   { key: 'mo-ban', label: 'Mở bán', adminOnly: true },
 ];
@@ -46,7 +46,7 @@ const GO_LABEL: Record<HealthTab, string> = {
   'can-xem': 'Xem',
   'ket-noi': 'Xem kết nối',
   'viec-tu-chay': 'Xem việc',
-  'don-can-xu-ly': 'Xem đơn',
+  'don-dang-ket': 'Xem đơn',
   'toc-do': 'Xem tốc độ',
   'mo-ban': 'Xem mở bán',
 };
@@ -62,8 +62,8 @@ function useSideLines(isAdmin: boolean): { lines: HealthLine[]; pending: boolean
   const lines: HealthLine[] = [];
   const add = (id: string, text: string, go: HealthTab, detail?: string | null) => lines.push({ id, tone: 'warning', text, go, detail: detail ?? undefined });
   const rejected = partner.data?.orders?.length ?? 0;
-  if (partner.isError) add('erp.read', 'Không đọc được đơn ERP bị từ chối', 'don-can-xu-ly');
-  else if (rejected > 0) add('erp.rejected', `${rejected} đơn ERP bị từ chối`, 'don-can-xu-ly');
+  if (partner.isError) add('erp.read', 'Không đọc được đơn ERP bị từ chối', 'don-dang-ket');
+  else if (rejected > 0) add('erp.rejected', `${rejected} đơn ERP bị từ chối`, 'don-dang-ket');
   const failed = events.data?.failed24h ?? 0;
   if (events.isError) add('mss.events.read', 'Không đọc được tin đơn qua MSS', 'ket-noi');
   else if (failed > 0) add('mss.events', `${failed} tin đơn qua MSS gửi hỏng trong 24 giờ`, 'ket-noi');

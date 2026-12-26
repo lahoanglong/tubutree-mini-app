@@ -111,7 +111,7 @@ describe('Sức khoẻ hệ thống: chỉ hiện chỗ lệch', () => {
     const c = await mount({ '/admin/partner-b2c/failed-orders': { body: { orders: [{ externalRef: 'TB-1', kind: 'tao', reason: 'timeout', attempts: 1, failedAt: null }] } } });
     expect(c.textContent).toContain('1 đơn ERP bị từ chối');
     await click(byText(c, 'button', 'Xem đơn')!);
-    expect(window.location.hash).toBe('#don-can-xu-ly');
+    expect(window.location.hash).toBe('#don-dang-ket');
     expect(c.textContent).toContain('TB-1');
   });
 

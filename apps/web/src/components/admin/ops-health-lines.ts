@@ -1,7 +1,7 @@
 import type { OpsHealth } from '@/lib/admin-client';
 import type { MssOpsCard } from '@/app/admin/mss-connection-card';
 
-export type HealthTab = 'can-xem' | 'ket-noi' | 'viec-tu-chay' | 'don-can-xu-ly' | 'toc-do' | 'mo-ban';
+export type HealthTab = 'can-xem' | 'ket-noi' | 'viec-tu-chay' | 'don-dang-ket' | 'toc-do' | 'mo-ban';
 
 /** Một dòng lệch: `id` trùng khoá sự cố của API khi là cùng một chuyện, để không hiện hai lần. */
 export interface HealthLine {
@@ -15,7 +15,7 @@ export interface HealthLine {
 const ORDER_KEYS = new Set(['pancake.stuck', 'pancake.attention', 'pancake.webhook', 'gomdon.webhook', 'gomdon.backlog', 'gomdon.attention', 'orders.delivered_effects']);
 
 function tabForProblem(key: string): HealthTab {
-  if (ORDER_KEYS.has(key)) return 'don-can-xu-ly';
+  if (ORDER_KEYS.has(key)) return 'don-dang-ket';
   if (key.startsWith('queue')) return 'viec-tu-chay';
   if (key.startsWith('web.freeze')) return 'toc-do';
   return 'ket-noi';
@@ -39,19 +39,19 @@ export function healthLines(h: OpsHealth): HealthLine[] {
   add(!p.configured, 'pancake.configured', 'Pancake chưa cấu hình', 'ket-noi');
   add((p.pushErrors?.config ?? 0) > 0, 'pancake.config', 'Khoá API Pancake lỗi, báo kỹ thuật', 'ket-noi');
   const rejected = (p.pushErrors?.data ?? 0) + (p.pushErrors?.rejected ?? 0);
-  add(rejected > 0, 'pancake.data', `${rejected} đơn cần sửa mới đẩy được lên Pancake`, 'don-can-xu-ly');
-  add(p.stuck > 0, 'pancake.stuck', `${p.stuck} đơn kẹt chưa lên Pancake`, 'don-can-xu-ly');
+  add(rejected > 0, 'pancake.data', `${rejected} đơn cần sửa mới đẩy được lên Pancake`, 'don-dang-ket');
+  add(p.stuck > 0, 'pancake.stuck', `${p.stuck} đơn kẹt chưa lên Pancake`, 'don-dang-ket');
   const pancakeEvents = p.webhookFailedOpen + p.webhookStuck;
-  add(pancakeEvents > 0, 'pancake.webhook', `${pancakeEvents} tin báo Pancake chưa xử lý`, 'don-can-xu-ly');
-  add(p.attention > 0, 'pancake.attention', `${p.attention} đơn cần xử lý tay trên Pancake`, 'don-can-xu-ly');
+  add(pancakeEvents > 0, 'pancake.webhook', `${pancakeEvents} tin báo Pancake chưa xử lý`, 'don-dang-ket');
+  add(p.attention > 0, 'pancake.attention', `${p.attention} đơn cần xử lý tay trên Pancake`, 'don-dang-ket');
   add(newer(p.catalog.lastErrorAt, p.catalog.lastOkAt), 'pancake.catalog', 'Đồng bộ danh mục Pancake lỗi', 'ket-noi', p.catalog.lastError);
   add(g.credentialsRejected, 'gomdon.credentials', 'Gomdon từ chối đăng nhập', 'ket-noi');
   add(!g.credentialsRejected && newer(g.connection?.lastErrorAt, g.connection?.lastOkAt), 'gomdon.connection', 'Kết nối Gomdon lỗi', 'ket-noi', g.connection?.lastError);
-  add(g.webhookFailedOpen > 0, 'gomdon.webhook', `${g.webhookFailedOpen} tin báo Gomdon chưa xử lý`, 'don-can-xu-ly');
-  add(g.backlog > 0, 'gomdon.backlog', `${g.backlog} đơn thu gom chờ vận đơn`, 'don-can-xu-ly');
-  add(g.attention > 0 || g.openAlerts > 0, 'gomdon.attention', `${g.attention || g.openAlerts} việc thu gom cần xử lý`, 'don-can-xu-ly');
+  add(g.webhookFailedOpen > 0, 'gomdon.webhook', `${g.webhookFailedOpen} tin báo Gomdon chưa xử lý`, 'don-dang-ket');
+  add(g.backlog > 0, 'gomdon.backlog', `${g.backlog} đơn thu gom chờ vận đơn`, 'don-dang-ket');
+  add(g.attention > 0 || g.openAlerts > 0, 'gomdon.attention', `${g.attention || g.openAlerts} việc thu gom cần xử lý`, 'don-dang-ket');
   const delivered = h.orders?.deliveredEffectsOrders.length ?? 0;
-  add(delivered > 0, 'orders.delivered_effects', `${h.orders?.deliveredEffectsPending ?? delivered} đơn đã giao chưa xong việc sau giao`, 'don-can-xu-ly');
+  add(delivered > 0, 'orders.delivered_effects', `${h.orders?.deliveredEffectsPending ?? delivered} đơn đã giao chưa xong việc sau giao`, 'don-dang-ket');
   const email = h.alertChannels?.email;
   add(!!email && (email.state === 'MISCONFIGURED' || newer(email.lastErrorAt, email.lastOkAt)), 'email', 'Báo động qua email đang hỏng', 'ket-noi');
   const hook = h.alertChannels?.webhook;

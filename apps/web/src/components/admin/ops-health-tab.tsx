@@ -396,9 +396,9 @@ export function OpsHealthTab({ onOpenOrder, isAdmin = true, partnerFailedFirst =
   const { confirm, dialog } = useConfirm();
   const [msg, setMsg] = useState<{ tone: 'success' | 'warning' | 'danger'; text: string } | null>(null);
   const q = useQuery({ queryKey: OPS_HEALTH_KEY, queryFn: getOpsHealth, refetchInterval: 60_000 });
-  const [tab, setTab] = useHealthTab(partnerFailedFirst ? 'don-can-xu-ly' : null, isAdmin);
+  const [tab, setTab] = useHealthTab(partnerFailedFirst ? 'don-dang-ket' : null, isAdmin);
   // Ba tab này vẽ từ số liệu sức khoẻ; hai tab còn lại tự tải phần của mình.
-  const healthTab = tab === 'ket-noi' || tab === 'viec-tu-chay' || tab === 'don-can-xu-ly' ? tab : null;
+  const healthTab = tab === 'ket-noi' || tab === 'viec-tu-chay' || tab === 'don-dang-ket' ? tab : null;
   const refresh = () => {
     void q.refetch();
     for (const queryKey of [['admin', 'partner-b2c-failed-orders'], ['admin-mss-order-events'], ['admin-mss-catalog']]) {
@@ -543,7 +543,7 @@ export function OpsHealthTab({ onOpenOrder, isAdmin = true, partnerFailedFirst =
           onGo={setTab}
         />
       )}
-      {tab === 'don-can-xu-ly' && isAdmin && <PartnerB2cFailedOrdersCard focus={partnerFailedFirst} />}
+      {tab === 'don-dang-ket' && isAdmin && <PartnerB2cFailedOrdersCard focus={partnerFailedFirst} />}
       {q.data && healthTab && (
         <HealthBody
           section={healthTab}
@@ -798,7 +798,7 @@ function HealthBody({
   onCloseAlert,
   onRetryPush,
 }: {
-  section: 'ket-noi' | 'viec-tu-chay' | 'don-can-xu-ly';
+  section: 'ket-noi' | 'viec-tu-chay' | 'don-dang-ket';
   h: OpsHealth;
   onOpenOrder?: (code: string) => void;
   canTestEmail: boolean;
@@ -829,11 +829,11 @@ function HealthBody({
     (h.orders?.deliveredEffectsOrders.length ?? 0) === 0 &&
     h.pancake.stuckOrders.length === 0;
   const needFix = (h.pancake.pushErrors?.data ?? 0) + (h.pancake.pushErrors?.rejected ?? 0);
-  const erp = useQuery({ queryKey: ['admin', 'partner-b2c-failed-orders'], queryFn: getPartnerB2cFailedOrders, enabled: section === 'don-can-xu-ly' });
+  const erp = useQuery({ queryKey: ['admin', 'partner-b2c-failed-orders'], queryFn: getPartnerB2cFailedOrders, enabled: section === 'don-dang-ket' });
   const erpRejected = erp.data?.orders?.length ?? 0;
   return (
     <>
-      {section === 'don-can-xu-ly' && needFix > 0 && (
+      {section === 'don-dang-ket' && needFix > 0 && (
         <p className="text-sm text-stone-700">
           {needFix} đơn cần sửa mới đẩy được lên Pancake.{' '}
           <a href="/admin?tab=orders&pancake=unsynced" className="inline-flex min-h-[44px] items-center font-medium underline">
@@ -841,7 +841,7 @@ function HealthBody({
           </a>
         </p>
       )}
-      {section === 'don-can-xu-ly' && noOrderWork && needFix === 0 && erp.isSuccess && erpRejected === 0 && <p className="text-sm text-stone-600">Không có đơn hay tin báo nào đang kẹt.</p>}
+      {section === 'don-dang-ket' && noOrderWork && needFix === 0 && erp.isSuccess && erpRejected === 0 && <p className="text-sm text-stone-600">Không có đơn hay tin báo nào đang kẹt.</p>}
       {section === 'ket-noi' && (
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
         <Card
@@ -1026,7 +1026,7 @@ function HealthBody({
       </>
       )}
 
-      {section === 'don-can-xu-ly' && (
+      {section === 'don-dang-ket' && (
       <>
       {events.length > 0 && (
         <ListSection title="Tin báo lỗi cần xử lý">

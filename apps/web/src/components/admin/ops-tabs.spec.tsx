@@ -183,7 +183,7 @@ describe('OpsHealthTab (PLATFORM-5, ADMINOPS-17)', () => {
 });
 
 describe('OpsHealthTab — việc cụ thể cần xử lý (R2-PLATFORM-1, R2-ADMINOPS-5, R2-GOMDON-4)', () => {
-  startAt('don-can-xu-ly');
+  startAt('don-dang-ket');
   const ISSUES = {
     ...HEALTH,
     pancake: {
@@ -393,7 +393,7 @@ describe('OpsHealthTab — việc cụ thể cần xử lý (R2-PLATFORM-1, R2-A
 });
 
 describe('OpsHealthTab — webhook tồn kho Pancake không chạy lại', () => {
-  startAt('don-can-xu-ly');
+  startAt('don-dang-ket');
   it('sự kiện variation.stock_changed chỉ có Đã xử lý, kèm hướng dẫn Đồng bộ danh mục', async () => {
     const STOCK = {
       ...HEALTH,
@@ -1106,7 +1106,7 @@ describe('recomputeSoldMessage', () => {
 });
 
 describe('OpsHealthTab — đẩy lại đơn tạm lỗi và đơn giao quá cửa sổ cron (W22-02)', () => {
-  startAt('don-can-xu-ly');
+  startAt('don-dang-ket');
   const stuck = (id: string, code: string, over: Record<string, unknown> = {}) => ({
     ...HEALTH.pancake.stuckOrders[0]!,
     id,
