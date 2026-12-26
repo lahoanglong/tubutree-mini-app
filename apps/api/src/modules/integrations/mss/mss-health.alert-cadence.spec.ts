@@ -186,13 +186,66 @@ describe('MssHealthService: nhịp báo cờ bật mà chưa dùng được', ()
     expect(t.sent()[2]).toMatch(/^\[Ổn\]/);
   });
 
-  it('không gửi được tin (DB lỗi): lần gọi sau báo lại, không mất tin cả ngày', async () => {
+  it.each([
+    ['không đọc được danh sách admin', (t: ReturnType<typeof setup>) => t.findMany.mockRejectedValueOnce(new Error('db down'))],
+    ['không có admin nào', (t: ReturnType<typeof setup>) => t.findMany.mockResolvedValueOnce([])],
+    ['ghi tin lỗi với mọi admin', (t: ReturnType<typeof setup>) => t.notify.mockRejectedValueOnce(new Error('db read-only'))],
+  ])('tin lỗi chưa tới ai (%s): vài phút sau báo lại, không im cả ngày, không dồn theo từng lượt khách', async (_name, breakOnce) => {
     const t = setup(LACKING, new TtlStore());
-    t.findMany.mockRejectedValueOnce(new Error('db down'));
+    breakOnce(t);
     await t.svc.assertCapability(FLAG);
+    const failed = t.notify.mock.calls.length;
+    await t.svc.assertCapability(FLAG);
+    expect(t.findMany).toHaveBeenCalledTimes(1);
+    now += 5 * MIN;
+    await t.svc.assertCapability(FLAG);
+    expect(t.notify).toHaveBeenCalledTimes(failed + 1);
+    await t.run(12 * HOUR);
+    expect(t.notify).toHaveBeenCalledTimes(failed + 1);
+  });
+
+  it('tiến trình chết giữa lúc giành quyền báo và lúc ghi tin: bản khác báo sau vài phút', async () => {
+    const store = new TtlStore();
+    const dying = setup(LACKING, store);
+    dying.findMany.mockReturnValueOnce(new Promise(() => undefined));
+    void dying.svc.assertCapability(FLAG);
+    await new Promise((r) => setImmediate(r));
+    expect(dying.findMany).toHaveBeenCalledTimes(1);
+    now += 5 * MIN;
+    const other = setup(LACKING, store);
+    await other.svc.assertCapability(FLAG);
+    expect(other.notify).toHaveBeenCalledTimes(1);
+  });
+
+  it('tin đã ổn chưa tới ai: lượt dò sau báo lại', async () => {
+    const t = setup(LACKING, new TtlStore());
+    await t.run(5 * MIN);
+    t.answer(READY);
+    await t.run(30 * MIN, false);
+    t.notify.mockRejectedValueOnce(new Error('db read-only'));
+    await t.run(HOUR, false);
+    expect(t.sent().filter((s) => s.startsWith('[Ổn]'))).toHaveLength(2);
+  });
+
+  it.each([1, 2, 6])('MSS lỗi 5 phút rồi ổn, lặp mỗi %d giờ suốt 10 ngày: mỗi ngày không quá 3 tin', async (every) => {
+    const t = setup(LACKING, new TtlStore());
+    for (let h = 0; h < 240; h += every) {
+      t.answer('{}', 503);
+      await t.run(5 * MIN);
+      t.answer(READY);
+      await t.run(every * HOUR - 5 * MIN);
+    }
+    expect(t.notify.mock.calls.length).toBeLessThanOrEqual(30);
+    expect(t.notify.mock.calls.length).toBeGreaterThanOrEqual(10);
+  });
+
+  it('chưa có kết quả dò, nhiều cờ hỏi cùng lúc: chờ chung một lượt dò, không báo nhầm khi MSS khoẻ', async () => {
+    const all = JSON.stringify({ ok: true, capabilities: Object.values(MSS_FLAG_CAPABILITY) });
+    const t = setup(all, new TtlStore());
+    const flags = ['orderEvents', 'orderRecipient', 'orderBill'] as const;
+    for (const f of flags) t.configs[MSS_FLAG_KEYS[f]] = true;
+    await expect(Promise.all(flags.map((f) => t.svc.assertCapability(f)))).resolves.toEqual([true, true, true]);
     expect(t.notify).not.toHaveBeenCalled();
-    await t.svc.assertCapability(FLAG);
-    expect(t.notify).toHaveBeenCalledTimes(1);
   });
 
   it('không báo lại nữa nhưng thẻ Kết nối MSS vẫn hiện cờ bật mà chưa dùng được', async () => {

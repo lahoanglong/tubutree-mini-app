@@ -159,7 +159,8 @@ export class MssHealthService {
       return false;
     }
     let health = await this.current();
-    if (!health && Date.now() - this.lastAttemptAt >= ON_DEMAND_REFRESH_MS) health = await this.refresh();
+    // Đang có lượt dò (cờ khác vừa hỏi) thì chờ chung kết quả, không kết luận "chưa dò được" rồi báo nhầm.
+    if (!health && (this.inflight || Date.now() - this.lastAttemptAt >= ON_DEMAND_REFRESH_MS)) health = await this.refresh();
     const capability = MSS_FLAG_CAPABILITY[flag];
     if (health?.ok && health.capabilities.includes(capability)) return true;
     const why = !health ? 'chưa dò được trạng thái MSS' : !health.ok ? `MSS trả lời lỗi (${health.error ?? 'không rõ'})` : `MSS chưa có năng lực "${capability}"`;
@@ -186,10 +187,9 @@ export class MssHealthService {
   }
 
   private async warnMissingCapability(flag: MssFlag, kind: 'capability' | 'env', why: string): Promise<void> {
-    let release: (() => Promise<void>) | null = null;
     try {
-      release = await this.faults.claim(flag, why);
-      if (!release) return;
+      const delivered = await this.faults.claim(flag, why);
+      if (!delivered) return;
       this.logger.warn(`Cờ ${MSS_FLAG_KEYS[flag]} đang bật nhưng ${why}. Tubu coi cờ này như tắt và đi đường cũ.`);
       const summary = opsAlertLine({
         name: 'Cờ MSS bật mà chưa dùng được',
@@ -197,7 +197,7 @@ export class MssHealthService {
         where: OPS_WHERE.mss,
         max: OPS_NOTICE_MAX - MSS_ALERT_TITLE.length - 2,
       });
-      await notifyAdmins(
+      const reached = await notifyAdmins(
         { prisma: this.prisma, notifications: this.notifications, logger: this.logger },
         {
           template: 'OPS_HEALTH_ALERT',
@@ -205,9 +205,9 @@ export class MssHealthService {
           data: () => ({ title: MSS_ALERT_TITLE, summary }),
         },
       );
+      if (reached > 0) await delivered();
     } catch (err) {
       this.logger.warn(`Không báo được Ops về cờ MSS ${MSS_FLAG_KEYS[flag]}: ${safeErrorText(err)}`);
-      await release?.().catch((e: unknown) => this.warnStore('ghi', e));
     }
   }
 
@@ -222,7 +222,8 @@ export class MssHealthService {
       const requested = await this.flags.requested(flag);
       if (requested && !health) return;
       const usable = health?.ok === true && health.capabilities.includes(MSS_FLAG_CAPABILITY[flag]);
-      if (!(await this.faults.observe(flag, !requested ? 'off' : usable ? 'usable' : 'faulty'))) return;
+      const delivered = await this.faults.observe(flag, !requested ? 'off' : usable ? 'usable' : 'faulty');
+      if (!delivered) return;
       const summary = opsAlertLine({
         tone: 'OK',
         name: 'Cờ MSS đã dùng được',
@@ -230,10 +231,11 @@ export class MssHealthService {
         where: OPS_WHERE.mss,
         max: OPS_NOTICE_MAX - MSS_ALERT_TITLE.length - 2,
       });
-      await notifyAdmins(
+      const reached = await notifyAdmins(
         { prisma: this.prisma, notifications: this.notifications, logger: this.logger },
         { template: 'OPS_HEALTH_ALERT', subject: `cờ MSS ${MSS_FLAG_KEYS[flag]} đã dùng được`, data: () => ({ title: MSS_ALERT_TITLE, summary }) },
       );
+      if (reached > 0) await delivered();
     } catch (err) {
       this.logger.warn(`Không báo được Ops cờ MSS ${MSS_FLAG_KEYS[flag]} đã ổn: ${safeErrorText(err)}`);
     }

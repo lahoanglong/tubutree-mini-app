@@ -47,12 +47,13 @@ const AUDIENCE_WHERE: Record<AdminAudience, Prisma.UserWhereInput> = {
  * Báo mọi tài khoản ADMIN chưa bị khoá (hoặc cả nhân viên CSKH, theo `audience`) về một sự việc cần xử lý. Best-effort: thiếu wiring, không có
  * admin hay một admin lỗi chỉ ghi cảnh báo, không chặn việc đã ghi nhận của khách. Lỗi truy vấn
  * (admin, data) thì ném ra để nơi gọi tự bắt và ghi log theo ngữ cảnh của mình.
+ * Trả số admin gửi không lỗi: 0 là chưa ai nhận được, nơi gọi có khoá chống lặp không được coi là đã báo.
  */
-export async function notifyAdmins(ctx: NotifyAdminsContext, notice: AdminNotice): Promise<void> {
+export async function notifyAdmins(ctx: NotifyAdminsContext, notice: AdminNotice): Promise<number> {
   const { prisma, notifications, logger } = ctx;
   if (!notifications) {
     logger.warn(`NotificationsService chưa wiring — không báo được admin ${notice.subject}.`);
-    return;
+    return 0;
   }
   const audience = notice.audience ?? 'admins';
   const orderBy = AUDIENCE_ORDER[audience];
@@ -62,11 +63,12 @@ export async function notifyAdmins(ctx: NotifyAdminsContext, notice: AdminNotice
   ]);
   if (admins.length === 0) {
     logger.warn(`Không có tài khoản ADMIN nào để báo ${notice.subject}.`);
-    return;
+    return 0;
   }
   const results = await Promise.allSettled(admins.map((a) =>
       notice.dedupeKey ? notifications.notify(a.id, notice.template, data, { dedupeKey: notice.dedupeKey }) : notifications.notify(a.id, notice.template, data),
     ));
   const failed = results.filter((r) => r.status === 'rejected').length;
   if (failed > 0) logger.warn(`Báo admin ${notice.subject}: lỗi ${failed}/${admins.length}.`);
+  return admins.length - failed;
 }
