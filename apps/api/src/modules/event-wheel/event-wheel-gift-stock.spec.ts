@@ -158,6 +158,21 @@ describe('giỏ: quà tạm hết thay vì biến mất', () => {
     expect(out).not.toHaveProperty('outOfStock');
   });
 
+  it('ảnh phân loại đã gỡ khỏi thư viện của món: quà và gợi ý mua thêm đều lấy ảnh đầu của món', async () => {
+    const product = { name: 'Ly tre', slug: 'ly', images: ['https://cdn/sp.jpg'] };
+    const v = { id: 'v1', productId: 'p1', name: 'Mặc định', retailPrice: 20_000, salePrice: null, stock: 2, imageUrl: 'https://cdn/da-go.jpg', product };
+    const s = new EventWheelGiftService(
+      {
+        seasonalEventGiftClaim: { findFirst: async () => claim },
+        variation: { findFirst: async () => v, findMany: async () => [v] },
+        seasonalEvent: { findUnique: async () => ({ freeshipThresholdVnd: 199_000, themeKey: 'christmas' }) },
+      } as never,
+      { get: async (_k: string, d: unknown) => d } as never,
+    );
+    expect((await s.pending('u1'))!.imageUrl).toBe('https://cdn/sp.jpg');
+    expect((await s.suggestions())[0]!.imageUrl).toBe('https://cdn/sp.jpg');
+  });
+
   it('không có quà trong giỏ, hoặc sự kiện không còn: không báo gì', async () => {
     expect(await cartGift(service({ claim: null }))).toEqual({ gift: null, suggestions: [] });
     expect(await cartGift(service({ event: false, stock: 0 }))).toEqual({ gift: null, suggestions: [] });

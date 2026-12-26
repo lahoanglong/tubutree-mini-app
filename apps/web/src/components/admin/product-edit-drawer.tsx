@@ -193,7 +193,7 @@ function Form({
           </label>
           {product.managedByPancake && (
             <p className="text-xs text-stone-500">
-              Lưu ý: mỗi lần đồng bộ, ảnh của Pancake đứng trước, ảnh bạn thêm ở đây vẫn giữ và xếp sau (muốn đổi ảnh đại diện thì đổi bên Pancake). Pancake có mô tả thật từ 40 ký tự thì mô tả ở đây bị thay, trừ khi mô tả ở đây đã từ 80 ký tự (đồng bộ không bao giờ đè; muốn sửa thì sửa tại đây). Pancake để
+              Lưu ý: ảnh bạn gỡ, thêm hoặc xếp lại ở đây được giữ qua các lần đồng bộ. Khi Pancake đổi ảnh, ảnh Pancake lên trước, ảnh bạn thêm xếp sau, ảnh đã gỡ không quay lại. Pancake có mô tả thật từ 40 ký tự thì mô tả ở đây bị thay, trừ khi mô tả ở đây đã từ 80 ký tự (đồng bộ không bao giờ đè; muốn sửa thì sửa tại đây). Pancake để
               trống thì giữ nguyên bản của bạn. Danh mục đã chọn ở đây thì đồng bộ không đổi; sản phẩm chưa có danh mục sẽ được điền theo bản đồ nhóm hàng Pancake.
             </p>
           )}

@@ -557,8 +557,8 @@ export class PancakeSyncService implements OnModuleInit {
     const variations = variationsOf(p);
     const existing = await this.prisma.product.findUnique({ where: { pancakeId } });
 
-    // Ảnh: ảnh Pancake (sản phẩm, rồi từng variation) đi trước; ảnh admin đã thêm trên Tubu Tree mà Pancake không có thì giữ, ảnh Pancake từng gửi mà
-    // nay không còn thì gỡ (`existing.pancakeImages` là danh sách Pancake gửi lần trước). Xem `mergePancakeImages`.
+    // Ảnh: Pancake không đổi ảnh thì giữ ảnh đang lưu; có đổi thì ảnh Pancake (sản phẩm, rồi từng variation) đi trước, ảnh admin thêm vẫn giữ, ảnh Pancake
+    // không còn gửi thì gỡ (`existing.pancakeImages` là danh sách Pancake gửi lần trước). Xem `mergePancakeImages`.
     const imgs = pancakeImageList(p, variations);
     // Pancake không gửi ảnh nào (thiếu trường hoặc danh sách rỗng) thì không biết là "đã xoá hết" hay "trả thiếu": giữ nguyên ảnh, ảnh đại diện và danh sách ảnh
     // Pancake đã lưu, như trước W181 — một lần Pancake trả rỗng tạm thời không được xoá sạch ảnh cả cửa hàng. Gỡ ảnh Pancake chỉ khi Pancake còn gửi ít nhất một ảnh.
@@ -589,7 +589,7 @@ export class PancakeSyncService implements OnModuleInit {
     const sellable = variations.filter((v) => !payloadRemoved(v.is_removed) && sanePrice(v.retail_price) !== null);
     // `images` và `thumbnail` là hai cột admin cũng sửa tay: với hàng đã có chúng KHÔNG đi cùng lệnh update dưới đây mà ghi bằng lệnh có điều kiện
     // "hàng chưa đổi từ lúc đọc" (xem `mediaPatch`), kẻo ảnh admin vừa lưu xen giữa bị đè bằng bản gộp tính từ ảnh đọc trước đó. `pancakeImages`
-    // chỉ đồng bộ Pancake ghi nên đi thẳng. `videos` admin cũng sửa (link YouTube) nên hàng đã có ghi bằng lệnh có điều kiện "cột vẫn như lúc đọc".
+    // chỉ đồng bộ Pancake ghi nên đi thẳng, trừ khi lệnh ghi ảnh hụt. `videos` admin cũng sửa (link YouTube) nên hàng đã có ghi bằng lệnh có điều kiện "cột vẫn như lúc đọc".
     const mediaPatch = { images: merged.images, thumbnail: mergedThumb };
     const incomingBase = sanePrice(sellable[0]?.retail_price) ?? existing?.basePrice ?? 0;
     const preservedBase =
@@ -647,6 +647,8 @@ export class PancakeSyncService implements OnModuleInit {
             where: { id: existing.id },
             data: {
               ...baseData,
+              // Ảnh chưa ghi được mà ghi nhớ danh sách mới thì lượt sau coi ảnh mới của Pancake là ảnh đã gỡ trên Tubu Tree.
+              ...(mediaMissed ? { pancakeImages: existing.pancakeImages ?? [] } : {}),
               // Lệnh này không bao giờ mang `description`: `existing.description` đọc từ trước, nên ghi cột ở đây (kể cả ghi lại bản đã đọc) sẽ đè mô tả admin vừa lưu
               // trong khoảng giữa. Mô tả Pancake, khi được phép ghi, đi riêng bằng lệnh có điều kiện ngay dưới.
               ...productHold,

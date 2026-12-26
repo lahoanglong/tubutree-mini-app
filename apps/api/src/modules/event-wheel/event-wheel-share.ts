@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { shownVariationImage } from '../../common/public-image';
 import { PrismaService } from '../../prisma/prisma.service';
 import { SystemConfigService } from '../system-config/system-config.service';
 import { EVENT_WHEEL_ENABLED_KEY } from './event-wheel.rules';
@@ -48,7 +49,7 @@ export class EventWheelShareService {
           where: { id: prize.variationId },
           select: { imageUrl: true, product: { select: { images: true } } },
         });
-        image = https(v?.imageUrl) ?? https(v?.product.images[0]);
+        image = https(shownVariationImage(v?.imageUrl, v?.product.images)) ?? https(v?.product.images[0]);
       }
     }
     return { prize: spin.prizeLabel, themeKey: event.themeKey, eventTitle: event.title, image: image ?? https(event.bannerImage) };

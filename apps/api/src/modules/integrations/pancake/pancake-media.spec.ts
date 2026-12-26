@@ -95,7 +95,23 @@ describe('mergePancakeImages (W181)', () => {
   });
 
   it('bỏ trùng và chuỗi rỗng trong ảnh đang lưu', () => {
-    expect(mergePancakeImages([A], [A], ['', ADMIN, ADMIN, A]).images).toEqual([A, ADMIN]);
+    expect(mergePancakeImages([A], [A], ['', ADMIN, ADMIN, A, A]).images).toEqual([ADMIN, A]);
+    expect(mergePancakeImages([A, B], [A], ['', ADMIN, ADMIN, A]).images).toEqual([A, B, ADMIN]);
+  });
+
+  it('Pancake không đổi ảnh: giữ đúng danh sách và thứ tự đã sửa trên Tubu Tree', () => {
+    expect(mergePancakeImages([A, B, C], [A, B, C], [C, ADMIN, A])).toEqual({ images: [C, ADMIN, A], adminKept: 1 });
+    expect(mergePancakeImages([A], [A], [ADMIN]).images).toEqual([ADMIN]);
+  });
+
+  it('Pancake thêm ảnh: ảnh đã gỡ trên Tubu Tree không quay lại, ảnh mới vẫn vào', () => {
+    expect(mergePancakeImages([A, B, C], [A, B], [B, ADMIN]).images).toEqual([B, C, ADMIN]);
+    expect(mergePancakeImages([B, A], [A, B], [B, ADMIN]).images).toEqual([B, ADMIN]);
+  });
+
+  it('không để món mất sạch ảnh: đang trống thì lấy lại ảnh Pancake', () => {
+    expect(mergePancakeImages([A, B], [A, B], []).images).toEqual([A, B]);
+    expect(mergePancakeImages([A], [A, B], [B]).images).toEqual([A]);
   });
 });
 

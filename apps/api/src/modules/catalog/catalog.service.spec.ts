@@ -2699,6 +2699,19 @@ describe('CatalogService.getBySlug — select tường minh (L3-01)', () => {
     expect(toPublicProductDetail({ ...r, pancakeImages: ['x'] })).not.toHaveProperty('pancakeImages');
   });
 
+  it('PDP: ảnh phân loại đã gỡ khỏi thư viện thì không trả ra; giỏ khách vãng lai lấy ảnh này trước ảnh món', async () => {
+    const v = { sku: 's', name: '10ml', attributes: {}, retailPrice: 1000, salePrice: null, stock: 3, weight: null };
+    const findUnique = jest.fn().mockResolvedValue({
+      id: 'p1', slug: 'tinh-dau', isActive: true, approvalStatus: 'APPROVED', soldExternal: 0, soldApp: 0, fulfilment: 'TUBU', storefrontId: null,
+      images: ['https://cdn/x.jpg'], videos: [], thumbnail: null,
+      variations: [{ ...v, id: 'v1', imageUrl: 'https://cdn/da-go.jpg' }, { ...v, id: 'v2', retailPrice: 2000, imageUrl: 'https://cdn/x.jpg' }],
+      brandRef: null, storefront: null, reviews: [],
+    });
+    const prisma = { review: NO_APP_REVIEWS, product: { findUnique } } as unknown as PrismaService;
+    const r = (await new CatalogService(prisma).getBySlug('tinh-dau')) as unknown as { variations: { id: string; imageUrl: string | null }[] };
+    expect(r.variations.map((x) => [x.id, x.imageUrl])).toEqual([['v1', null], ['v2', 'https://cdn/x.jpg']]);
+  });
+
   it('GET /products/:slug: link YouTube tách sang youtubeVideos, `videos` chỉ còn tệp (bản Mini App cũ đưa mọi URL trong videos vào thẻ <video>)', () => {
     const YT = 'https://www.youtube.com/watch?v=dQw4w9WgXcQ';
     expect(toPublicProductDetail({ slug: 's', videos: ['https://cdn/v.mp4', YT] })).toEqual({ slug: 's', videos: ['https://cdn/v.mp4'], youtubeVideos: [YT] });

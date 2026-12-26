@@ -71,8 +71,11 @@ export function isPancakeHostedImage(url: string): boolean {
 }
 
 /**
- * Gộp ảnh, không ghi đè: ảnh Pancake đi trước theo thứ tự Pancake, sau đó là ảnh đang lưu mà Pancake không có và cũng không phải ảnh Pancake
- * (từng gửi: `previous`, hoặc nằm ở máy chủ ảnh Pancake) — tức ảnh admin thêm trên Tubu Tree. Ảnh Pancake mà nay Pancake không gửi nữa thì bị gỡ.
+ * Gộp ảnh, không ghi đè. "Ảnh admin" là ảnh đang lưu mà Pancake không có, chưa từng gửi (`previous`) và không nằm ở máy chủ ảnh Pancake.
+ * - Pancake gửi đúng danh sách lần trước: giữ danh sách và thứ tự đang lưu, nên ảnh đã gỡ, thay hay xếp lại trên Tubu Tree không bị trả về như cũ.
+ * - Pancake đổi ảnh: ảnh Pancake đi trước theo thứ tự Pancake, rồi tới ảnh admin. Ảnh có trong `previous` mà không còn trong `current` là đã gỡ trên
+ *   Tubu Tree nên không thêm lại; vì vậy `previous` chỉ được ghi cùng lúc với ảnh.
+ * - Ảnh Pancake mà nay Pancake không gửi nữa thì bị gỡ. Món không còn ảnh nào thì lấy lại ảnh Pancake.
  * `adminKept` là số ảnh admin được giữ lại.
  */
 export function mergePancakeImages(
@@ -86,5 +89,10 @@ export function mergePancakeImages(
   for (const img of current) {
     if (img && !fromPancake.has(img) && !wasPancake.has(img) && !isPancakeHostedImage(img) && !admin.includes(img)) admin.push(img);
   }
-  return { images: [...incoming, ...admin], adminKept: admin.length };
+  const stored = new Set(current);
+  const unchanged = incoming.length === previous.length && incoming.every((img, i) => img === previous[i]);
+  const images = unchanged
+    ? [...stored].filter((img) => fromPancake.has(img) || admin.includes(img))
+    : [...incoming.filter((img) => stored.has(img) || !wasPancake.has(img)), ...admin];
+  return { images: images.length > 0 ? images : [...incoming], adminKept: admin.length };
 }
