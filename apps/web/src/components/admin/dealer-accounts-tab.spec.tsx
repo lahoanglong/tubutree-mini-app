@@ -102,8 +102,10 @@ describe('DealerAccountsTab — hai loại chiết khấu trong tháng', () => {
     const labels = Array.from(block.querySelectorAll('dt')).map((d) => d.textContent ?? '');
     expect(labels[0]).toContain('CK thương mại (trên hoá đơn)');
     expect(labels[1]).toContain('CK thanh toán (chi phí tài chính TK 635)');
-    expect(block.textContent).toContain('đơn giá hàng không đổi');
-    expect(block.textContent).toContain('Hoá đơn vẫn đủ 100%');
+    expect(Array.from(block.querySelectorAll('div')).map((d) => d.title)).toEqual([
+      'Giảm thẳng trên hoá đơn, đơn giá hàng không đổi.',
+      'Hoá đơn vẫn đủ 100%, phần này xoá nợ lúc thu tiền.',
+    ]);
     expect(dlProblems(container)).toEqual([]);
   });
 
@@ -381,7 +383,7 @@ describe('DealerAccountsTab — danh sách đại lý đã duyệt (D1-06)', () 
     selectValue(container.querySelector('select[aria-label="Lọc đại lý theo bậc"]'), 'DEALER_2');
     await flush();
     expect(accountCalls(api).at(-1)!.url).toContain('tierId=DEALER_2');
-    click(byText(container, 'button', 'Chỉ đại lý còn nợ'));
+    click(byText(container, 'button', 'Còn nợ'));
     await flush();
     const last = accountCalls(api).at(-1)!.url;
     expect(last).toContain('debtOnly=1');
