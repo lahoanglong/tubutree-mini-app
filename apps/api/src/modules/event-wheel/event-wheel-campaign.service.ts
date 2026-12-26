@@ -27,7 +27,7 @@ export class EventWheelCampaignService {
       this.prisma.$queryRaw<{ day: string; n: number }[]>`
         SELECT to_char("createdAt" AT TIME ZONE 'Asia/Ho_Chi_Minh', 'YYYY-MM-DD') AS day, count(*)::int AS n
         FROM "seasonal_event_spins"
-        WHERE "eventId" = ${id} AND "milestoneAt" IS NULL AND "createdAt" >= now() - make_interval(days => ${SERIES_DAYS + 1})
+        WHERE "eventId" = ${id} AND "milestoneAt" IS NULL AND "createdAt" >= now() - make_interval(days => ${SERIES_DAYS + 1}::int)
         GROUP BY 1`,
       this.prisma.$queryRaw<{ code: string; users: number; times: number }[]>`
         SELECT substring("reason" from 3) AS code, count(DISTINCT "userId")::int AS users, count(*)::int AS times
