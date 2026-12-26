@@ -53,6 +53,15 @@ describe('RowMenu', () => {
     expect(menu()).toBeNull();
   });
 
+  it('showLabel: nút trên thanh công cụ hiện chữ thay cho "⋯", vẫn cao 44px và mở menu', () => {
+    mounted = render(<RowMenu label="Thêm" showLabel items={[{ label: 'Xuất tệp', onSelect: vi.fn() }]} />);
+    expect(trigger(mounted.container).textContent).toBe('Thêm');
+    expect(trigger(mounted.container).querySelector('svg')).toBeNull();
+    expect(trigger(mounted.container).className).toContain('min-h-[44px]');
+    click(trigger(mounted.container));
+    expect(items().map((b) => b.textContent)).toEqual(['Xuất tệp']);
+  });
+
   it('bấm nút mở menu role=menu với các mục role=menuitem cao 44px; nút trỏ tới menu bằng aria-controls', () => {
     const root = mount([
       { label: 'Sửa', onSelect: vi.fn() },

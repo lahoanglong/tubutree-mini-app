@@ -4,7 +4,20 @@ import { act } from 'react';
 import { byText, click, flush, mockFetch, render, type Rendered } from '@/test-utils/dom';
 import { collectFilterOrderIds, pickPaymentText, type PickListResponse } from '@/lib/admin-pick-list';
 import { OrderBulkBar, useOrderBulkSelection, type BulkPick } from './order-bulk-bar';
-import { PickListFilterButton, PickListSheet } from './order-pick-list';
+import { PickListSheet, usePickListFilter } from './order-pick-list';
+
+/** Mục "In phiếu soạn" của menu "Thêm", dựng thành một nút để kiểm riêng hook. */
+function PickListFilterButton(props: Parameters<typeof usePickListFilter>[0]) {
+  const print = usePickListFilter(props);
+  return (
+    <>
+      <button type="button" data-pick-filter disabled={print.disabled} onClick={print.start}>
+        {print.label}
+      </button>
+      {print.view}
+    </>
+  );
+}
 
 let mounted: Rendered[] = [];
 afterEach(() => {
