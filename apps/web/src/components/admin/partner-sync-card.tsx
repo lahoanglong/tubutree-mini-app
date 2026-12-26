@@ -29,9 +29,13 @@ export function partnerSyncChanges(r: PartnerSyncReport, which: 'planned' | 'wri
   return parts.length > 0 ? parts.join(' · ') : 'không đổi gì';
 }
 
+const shortText = (s: { now: number; before: number }) => `nguồn chỉ còn ${s.now} món có giá, lượt trước ${s.before}`;
+
 /** Chữ trong hộp xác nhận: số sẽ ghi, phần vượt mức an toàn cần đồng ý, dòng bị bỏ qua. */
 export function partnerSyncConfirmText(r: PartnerSyncReport): string {
-  const lines = [`Sẽ ${partnerSyncChanges(r, 'planned')}.`];
+  const { short } = r.feed;
+  const lines = short && r.priceOnly ? [] : [`Sẽ ${partnerSyncChanges(r, 'planned')}.`];
+  if (short) lines.push(`N${shortText(short).slice(1)}. Bấm Ghi là đồng ý ${r.planned.priceBlocked > 0 ? `đổi giá ${r.planned.priceBlocked} món theo nguồn này` : 'lấy số này làm mốc cho lượt sau'}.`);
   if (r.planned.create > 0) lines.push('Món mới vào danh sách chờ duyệt, khách chưa thấy.');
   if (r.halted.includes('TOO_MANY_HIDES')) lines.push(`Ẩn ${r.planned.hideBlocked} món ngừng bán: nhiều hơn mức an toàn. Bấm Ghi là đồng ý ẩn đúng số này.`);
   if (r.halted.includes('TOO_MANY_CREATES')) lines.push(`Thêm ${r.planned.createBlocked} món mới: nhiều hơn mức an toàn. Bấm Ghi là đồng ý thêm đúng số này.`);
@@ -54,7 +58,7 @@ const plannedTotal = (r: PartnerSyncReport) =>
   r.planned.createBlocked +
   r.planned.priceBlocked;
 
-const CONFIRMABLE_HALTS = ['TOO_MANY_HIDES', 'TOO_MANY_CREATES', 'TOO_MANY_PRICES'] as const;
+const CONFIRMABLE_HALTS = ['SOURCE_SHORT', 'TOO_MANY_HIDES', 'TOO_MANY_CREATES', 'TOO_MANY_PRICES'] as const;
 
 type Pending = { source: PartnerSyncSource; runId: string; apply: boolean };
 type Note = { tone: 'info' | 'warning' | 'danger' | 'success'; text: string };
@@ -99,21 +103,33 @@ export function PartnerSyncCard() {
       setNote({ tone: 'danger', text: `${name}: lượt đồng bộ lỗi${run.error ? ` (${run.error})` : ''}.` });
       return;
     }
+    const { short } = r.feed;
+    if (short && (apply || !enabled)) {
+      const wrote = apply && partnerSyncChanges(r, 'written') !== 'không đổi gì' ? ` Đã ${partnerSyncChanges(r, 'written')}.` : '';
+      setNote({ tone: 'warning', text: `${name}: ${shortText(short)}. Chưa ghi giá món nào.${wrote}` });
+      return;
+    }
     if (apply) {
       const conflict = r.written.conflict > 0 ? ` ${r.written.conflict} món đang được sửa nên để lượt sau.` : '';
       setNote({ tone: 'success', text: `${name}: đã ${partnerSyncChanges(r, 'written')}.${conflict}` });
       return;
     }
-    if (plannedTotal(r) === 0 && r.priceOnly && (r.halted.includes('EMPTY_FEED') || r.halted.includes('FEED_INCOMPLETE'))) {
+    const missing = r.planned.missing ? ` ${r.planned.missing} món không có giá ở nguồn.` : '';
+    if (!short && plannedTotal(r) === 0 && r.priceOnly && (r.halted.includes('EMPTY_FEED') || r.halted.includes('FEED_INCOMPLETE'))) {
       setNote({ tone: 'warning', text: `${name}: nguồn không trả đủ giá, chưa đổi giá món nào.` });
       return;
     }
-    if (plannedTotal(r) === 0) {
-      setNote({ tone: 'info', text: `${name}: đã khớp với nguồn, không có gì để đổi.${r.planned.reject > 0 ? ` ${r.planned.reject} dòng bị bỏ qua.` : ''}` });
+    if (!short && plannedTotal(r) === 0) {
+      const rejected = r.planned.reject > 0 ? ` ${r.planned.reject} dòng bị bỏ qua.` : '';
+      setNote(
+        missing
+          ? { tone: 'warning', text: `${name}:${missing} Các món còn lại không có gì để đổi.${rejected}` }
+          : { tone: 'info', text: `${name}: đã khớp với nguồn, không có gì để đổi.${rejected}` },
+      );
       return;
     }
     if (!enabled) {
-      setNote({ tone: 'warning', text: `${name}: sẽ ${partnerSyncChanges(r, 'planned')}. Cờ "Đồng bộ đối tác" đang tắt nên chỉ xem thử.` });
+      setNote({ tone: 'warning', text: `${name}: sẽ ${partnerSyncChanges(r, 'planned')}.${missing} Cờ "Đồng bộ đối tác" đang tắt nên chỉ xem thử.` });
       return;
     }
     void (async () => {
@@ -181,6 +197,8 @@ function SourceRow({
   const last = entry?.lastApply;
   const missingEnv = entry?.missingEnv ?? [];
   const failed = missingEnv.length === 0 && entry?.latest?.status === 'FAILED' ? entry.latest : null;
+  // Lượt xem thử hay lượt ghi đều vừa đọc nguồn: lấy lượt đọc xong gần nhất.
+  const read = (entry?.latest?.status === 'DONE' ? entry.latest.report : null) ?? last?.report;
   const line =
     running || entry?.latest?.status === 'RUNNING'
       ? 'Đang chạy…'
@@ -194,6 +212,16 @@ function SourceRow({
         <p className="truncate text-xs text-stone-600" data-partner-sync-line>
           {line}
         </p>
+        {read?.feed.short && (
+          <p className="text-xs text-danger-fg" data-partner-sync-short>
+            Chưa ghi giá: {shortText(read.feed.short)}
+          </p>
+        )}
+        {!!read?.planned.missing && (
+          <p className="text-xs text-stone-600" data-partner-sync-missing>
+            {read.planned.missing} món không có giá ở nguồn
+          </p>
+        )}
         {missingEnv.length > 0 && (
           <p className="break-words text-xs text-danger-fg" data-partner-sync-missing-env>
             Máy chủ thiếu biến {missingEnv.join(', ')}. Nhờ kỹ thuật đặt rồi mới đồng bộ được.

@@ -202,6 +202,7 @@ describe('Đồng bộ danh mục đối tác (real Postgres)', () => {
 
   it('chỉ khớp giá: chỉ giá đổi (cả SKU cũ), không ẩn, không thêm, không đổi tồn, SKU hay trạng thái; chạy lại không ghi gì', async () => {
     full = false;
+    await prisma.partnerCatalogSyncRun.deleteMany({ where: { source: 'chodeli' } });
     const saved = feed;
     try {
       const oldId = erpId(8);
@@ -221,6 +222,79 @@ describe('Đồng bộ danh mục đối tác (real Postgres)', () => {
     } finally {
       full = true;
       feed = saved;
+    }
+  });
+
+  it('nguồn hụt: không ghi, mốc cũ giữ qua nhiều lượt hụt, xem thử rồi bấm Ghi mới ghi; giá khuyến mãi bị bỏ nằm trong nhật ký', async () => {
+    full = false;
+    const saved = feed;
+    try {
+      await prisma.partnerCatalogSyncRun.deleteMany({ where: { source: 'chodeli' } });
+      const extra: { id: string; key: string }[] = [];
+      for (let i = 0; i < 4; i += 1) {
+        const key = `cmit${tag}s${i}${randCode(10).toLowerCase()}`;
+        extra.push({ key, id: await product(`CDL-${key}`) });
+      }
+      const row = (i: number, price: number): FeedItem => ({ ...item(1), key: extra[i]!.key, sku: `CDL-${extra[i]!.key}`, price });
+      const sale = extra[0]!.id;
+      await prisma.variation.updateMany({ where: { productId: sale }, data: { salePrice: 48_000 } });
+      await prisma.product.update({ where: { id: sale }, data: { salePrice: 47_000 } });
+      const of = (n: number, price: number): PartnerFeed => ({ items: Array.from({ length: n }, (_, i) => row(i, price)), complete: true, rejected: [], unreadable: [] });
+
+      feed = of(4, 50_000);
+      expect((await service().run('chodeli', { apply: true })).feed).toEqual(expect.objectContaining({ items: 4, priced: 4 }));
+      feed = of(2, 45_000);
+      const before = await snapshot();
+      for (let i = 0; i < 2; i += 1) {
+        const r = await service().run('chodeli', { apply: true });
+        expect([r.halted, r.feed.short, r.written.price]).toEqual([['SOURCE_SHORT'], { now: 2, before: 4 }, 0]);
+      }
+      feed = of(0, 0);
+      expect((await service().run('chodeli', { apply: true })).halted).toEqual(['EMPTY_FEED']);
+      feed = of(2, 45_000);
+      const dry = await service().run('chodeli', { apply: false });
+      expect(dry.halted).toEqual(['SOURCE_SHORT']);
+      expect(await snapshot()).toEqual(before);
+
+      const dryRun = await prisma.partnerCatalogSyncRun.findFirstOrThrow({ where: { source: 'chodeli', mode: 'dry-run' }, orderBy: { startedAt: 'desc' } });
+      const r = await service().run('chodeli', { apply: true, confirmRunId: dryRun.id });
+      expect([r.halted, r.written.price]).toEqual([[], 2]);
+      expect(await prisma.variation.findFirstOrThrow({ where: { productId: sale }, select: { retailPrice: true, salePrice: true } })).toEqual({ retailPrice: 45_000, salePrice: null });
+      const audit = await prisma.adminAuditLog.findFirstOrThrow({ where: { action: PARTNER_SYNC_AUDIT_ACTION, targetIds: { has: storefrontId } }, orderBy: { createdAt: 'desc' } });
+      expect((audit.payload as { clearedSales: unknown }).clearedSales).toEqual([{ sku: `CDL-${extra[0]!.key}`, variation: 48_000, product: 47_000 }]);
+      // Người đã chấp nhận số mới: lượt sau so với số đó, không báo hụt nữa.
+      expect((await service().run('chodeli', { apply: true })).halted).toEqual([]);
+    } finally {
+      full = true;
+      feed = saved;
+      await prisma.partnerCatalogSyncRun.deleteMany({ where: { source: 'chodeli' } });
+    }
+  });
+
+  it('giá khuyến mãi vừa được người đổi sau lúc đọc: không xoá, để lượt sau', async () => {
+    full = false;
+    const saved = feed;
+    try {
+      await prisma.partnerCatalogSyncRun.deleteMany({ where: { source: 'chodeli' } });
+      const key = `cmit${tag}k0${randCode(10).toLowerCase()}`;
+      const id = await product(`CDL-${key}`);
+      await prisma.variation.updateMany({ where: { productId: id }, data: { salePrice: 50_000 } });
+      feed = { items: [{ ...item(1), key, sku: `CDL-${key}` }], complete: true, rejected: [], unreadable: [] };
+      const svc = service();
+      const inner = svc as unknown as { write: (...a: unknown[]) => Promise<unknown> };
+      const write = inner.write.bind(svc);
+      inner.write = async (...a) => {
+        await prisma.variation.updateMany({ where: { productId: id }, data: { salePrice: 39_000 } });
+        return write(...a);
+      };
+      expect((await svc.run('chodeli', { apply: true })).written.conflict).toBe(1);
+      expect((await prisma.variation.findFirstOrThrow({ where: { productId: id }, select: { salePrice: true } })).salePrice).toBe(39_000);
+      const audit = await prisma.adminAuditLog.findFirstOrThrow({ where: { action: PARTNER_SYNC_AUDIT_ACTION, targetIds: { has: storefrontId } }, orderBy: { createdAt: 'desc' } });
+      expect((audit.payload as { clearedSales: unknown }).clearedSales).toEqual([]);
+    } finally {
+      full = true;
+      feed = saved;
+      await prisma.partnerCatalogSyncRun.deleteMany({ where: { source: 'chodeli' } });
     }
   });
 

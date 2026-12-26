@@ -3308,7 +3308,8 @@ export type PartnerSyncSource = 'chodeli' | 'lveb';
 export interface PartnerSyncReport {
   source: PartnerSyncSource;
   mode: 'dry-run' | 'apply';
-  feed: { items: number; complete: boolean };
+  /** `short`: lượt dừng phần giá vì nguồn hụt so với lượt trước; lượt cũ không có. */
+  feed: { items: number; complete: boolean; priced?: number; short?: { now: number; before: number } | null };
   planned: {
     create: number;
     price: number;
@@ -3323,13 +3324,13 @@ export interface PartnerSyncReport {
     hideBlocked: number;
     createBlocked: number;
     priceBlocked: number;
-    /** Món đang bán mà nguồn không trả về; lượt cũ không có. */
+    /** Món đang bán không có giá ở nguồn; lượt cũ không có. */
     missing?: number;
   };
   /** Lượt chỉ khớp giá: không ẩn, không thêm món, không đổi tồn. */
   priceOnly?: boolean;
   written: { create: number; price: number; stock: number; hide: number; unhide: number; adopt: number; conflict: number };
-  halted: ('EMPTY_FEED' | 'FEED_INCOMPLETE' | 'TOO_MANY_HIDES' | 'TOO_MANY_CREATES' | 'TOO_MANY_PRICES')[];
+  halted: ('EMPTY_FEED' | 'SOURCE_SHORT' | 'FEED_INCOMPLETE' | 'TOO_MANY_HIDES' | 'TOO_MANY_CREATES' | 'TOO_MANY_PRICES')[];
   samples: { create: string[]; price: { sku: string; from: number; to: number }[]; hide: string[]; reject: { ref: string; reason: string }[] };
 }
 export interface PartnerSyncRun {

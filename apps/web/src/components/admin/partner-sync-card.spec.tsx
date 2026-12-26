@@ -198,6 +198,52 @@ describe('PartnerSyncCard', () => {
     expect(partnerSyncConfirmText(report({ priceOnly: true, planned }))).toBe('Sẽ đổi giá 124.\n320 món đang bán không có giá ở nguồn: giữ nguyên.');
   });
 
+  it('còn món không có giá ở nguồn: báo số đó, không nói "đã khớp"; dòng nguồn cũng hiện số', async () => {
+    const zero = report({ priceOnly: true, planned: { ...report().planned, create: 0, price: 0, stockUp: 0, missing: 457 } });
+    const { r } = mount({ reports: [zero] });
+    await flush();
+    click(runButton(r, 'chodeli'));
+    await flush();
+    await flush();
+    expect(note(r)).toBe('Chợ Deli: 457 món không có giá ở nguồn. Các món còn lại không có gì để đổi.');
+    expect(r.container.querySelector('[data-partner-sync-source="chodeli"] [data-partner-sync-missing]')?.textContent).toBe('457 món không có giá ở nguồn');
+    expect(r.container.textContent).not.toContain('đã khớp');
+  });
+
+  const short = (over: Partial<PartnerSyncReport> = {}) =>
+    report({
+      priceOnly: true,
+      feed: { items: 3, complete: true, priced: 3, short: { now: 3, before: 140 } },
+      halted: ['SOURCE_SHORT'],
+      planned: { ...report().planned, create: 0, price: 0, stockUp: 0, priceBlocked: 2, missing: 457 },
+      ...over,
+    });
+
+  it('nguồn hụt: hộp xác nhận nói hai số, bấm Ghi gửi kèm mã lượt; dòng nguồn báo chưa ghi giá', async () => {
+    const { r, m } = mount({ reports: [short(), short({ mode: 'apply' })] });
+    await flush();
+    click(runButton(r, 'chodeli'));
+    await flush();
+    await flush();
+    expect(r.container.querySelector('[data-partner-sync-short]')?.textContent).toBe('Chưa ghi giá: nguồn chỉ còn 3 món có giá, lượt trước 140');
+    expect(confirmDialog()?.textContent).toContain('Nguồn chỉ còn 3 món có giá, lượt trước 140. Bấm Ghi là đồng ý đổi giá 2 món theo nguồn này.');
+    answerConfirm(true);
+    await flush();
+    await flush();
+    expect(posts(m)[1]!.body).toEqual({ apply: true, confirmRunId: 'run-1' });
+    expect(note(r)).toBe('Chợ Deli: nguồn chỉ còn 3 món có giá, lượt trước 140. Chưa ghi giá món nào.');
+  });
+
+  it('nguồn hụt khi cờ tắt: chỉ báo, không hỏi', async () => {
+    const { r } = mount({ enabled: false, reports: [short()] });
+    await flush();
+    click(runButton(r, 'chodeli'));
+    await flush();
+    await flush();
+    expect(confirmDialog()).toBeNull();
+    expect(note(r)).toBe('Chợ Deli: nguồn chỉ còn 3 món có giá, lượt trước 140. Chưa ghi giá món nào.');
+  });
+
   it('câu số: bỏ mục 0; phần bị chặn vì nguồn chưa trọn', () => {
     expect(partnerSyncChanges(report(), 'written')).toBe('không đổi gì');
     expect(partnerSyncConfirmText(report({ halted: ['FEED_INCOMPLETE'], planned: { ...report().planned, reject: 3 } }))).toBe(

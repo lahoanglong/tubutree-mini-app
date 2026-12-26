@@ -17,6 +17,7 @@ import {
   type PlanCounts,
   type PlanOptions,
   type RowOp,
+  type SourceSize,
   type SyncMark,
 } from './partner-sync.plan';
 
@@ -61,7 +62,11 @@ export const PARTNER_SYNC_SYSTEM_ACTOR = 'system:partner-sync';
 export interface PartnerSyncReport {
   source: PartnerSource;
   mode: 'dry-run' | 'apply';
-  feed: { items: number; complete: boolean };
+  /**
+   * `priced`, `short`: xem PartnerPlan. `baseline`: mốc lượt này đã so, để lượt hụt chuyển tiếp cho lượt sau (nhiều lượt hụt liền nhau vẫn so với
+   * lượt đủ gần nhất). Dòng lượt cũ không có ba trường này.
+   */
+  feed: { items: number; complete: boolean; priced?: number; short?: PartnerPlan['short']; baseline?: SourceSize | null };
   /** Lượt chỉ khớp giá. Dòng lượt cũ trong DB không có trường này và `planned.missing`. */
   priceOnly?: boolean;
   planned: PlanCounts & { keptOff: number; newOutOfStock: number; hideBlocked: number; createBlocked: number; priceBlocked: number; missing?: number };
@@ -113,11 +118,21 @@ export function stateStamp(
 
 const emptyWritten = (): PartnerSyncReport['written'] => ({ create: 0, price: 0, stock: 0, hide: 0, unhide: 0, adopt: 0, conflict: 0 });
 
+/** Mốc cho lượt sau: số của chính lượt này, trừ khi lượt trống hoặc dừng vì hụt thì giữ mốc nó đã so. */
+export function nextBaseline(report: unknown): SourceSize | null {
+  const r = asRecord(report);
+  const feed = asRecord(r.feed);
+  const size = (v: Record<string, unknown>): SourceSize | null =>
+    typeof v.items === 'number' && v.items > 0 ? { items: v.items, priced: typeof v.priced === 'number' ? v.priced : null } : null;
+  const halted = Array.isArray(r.halted) && r.halted.includes('SOURCE_SHORT');
+  return (halted ? null : size(feed)) ?? size(asRecord(feed.baseline));
+}
+
 export function toReport(source: PartnerSource, mode: 'dry-run' | 'apply', feed: PartnerFeed, plan: PartnerPlan): PartnerSyncReport {
   return {
     source,
     mode,
-    feed: { items: feed.items.length, complete: feed.complete },
+    feed: { ...plan.source, complete: feed.complete, short: plan.short },
     planned: { ...plan.counts, keptOff: plan.keptOff, newOutOfStock: plan.newOutOfStock, hideBlocked: plan.hideBlocked, createBlocked: plan.createBlocked, priceBlocked: plan.priceBlocked, missing: plan.missing },
     written: emptyWritten(),
     halted: plan.halted,
@@ -201,8 +216,11 @@ export class PartnerSyncService {
     const stockLevel = partnerStockLevel(await this.config.get<unknown>(PARTNER_SYNC_STOCK_KEY, undefined));
     const { existing, takenSkus } = await this.load(source, storefrontId, feed);
     const priceOnly = !partnerSyncOn(await this.config.get<unknown>(PARTNER_SYNC_FULL_KEY, false));
-    const plan = planPartnerSync(feed, existing, { source, priceOnly, stockLevel, takenSkus, confirmed });
+    const previous = await this.prisma.partnerCatalogSyncRun.findFirst({ where: { source, status: 'DONE' }, orderBy: { startedAt: 'desc' }, select: { report: true } });
+    const baseline = nextBaseline(previous?.report);
+    const plan = planPartnerSync(feed, existing, { source, priceOnly, stockLevel, takenSkus, confirmed, baseline });
     const report: PartnerSyncReport = { ...toReport(source, opts.apply ? 'apply' : 'dry-run', feed, plan), priceOnly };
+    report.feed.baseline = baseline;
     // Số kế hoạch lên dòng lượt trước khi ghi sản phẩm: lượt ghi chết giữa chừng vẫn để lại "định làm gì". Lượt xem thử lưu đủ SKU phần bị
     // dừng, để lượt ghi người bấm sau đó chỉ làm đúng các món đã xem.
     await this.prisma.partnerCatalogSyncRun.update({
@@ -216,13 +234,15 @@ export class PartnerSyncService {
 
   /** Danh sách SKU lượt xem thử đã lưu; lượt sai nguồn, chưa xong, hay quá 30 phút thì `confirm_invalid`. */
   async confirmedSkus(source: PartnerSource, runId: string): Promise<NonNullable<PlanOptions['confirmed']>> {
-    const run = await this.prisma.partnerCatalogSyncRun.findUnique({ where: { id: runId }, select: { source: true, mode: true, status: true, finishedAt: true, confirmSkus: true } });
+    const run = await this.prisma.partnerCatalogSyncRun.findUnique({ where: { id: runId }, select: { source: true, mode: true, status: true, finishedAt: true, confirmSkus: true, report: true } });
     const fresh = run?.finishedAt && this.now().getTime() - run.finishedAt.getTime() <= PARTNER_SYNC_CONFIRM_TTL_MS;
     if (!run || run.source !== source || run.mode !== 'dry-run' || run.status !== 'DONE' || !fresh)
       throw new PartnerSyncError('confirm_invalid', 'Lượt xem thử không hợp lệ hoặc đã quá 30 phút: bấm "Đồng bộ ngay" để xem thử lại');
     const c = asRecord(run.confirmSkus) as Partial<ConfirmSkus>;
     const set = (v: unknown) => new Set(Array.isArray(v) ? v.filter((s): s is string => typeof s === 'string') : []);
-    return { hide: set(c.hide), create: set(c.create), price: set(c.price) };
+    const { feed, halted } = run.report as unknown as PartnerSyncReport;
+    const short = halted.includes('SOURCE_SHORT') ? { items: feed.items, priced: feed.priced ?? 0 } : undefined;
+    return { hide: set(c.hide), create: set(c.create), price: set(c.price), short };
   }
 
   private async load(source: PartnerSource, storefrontId: string, feed: PartnerFeed): Promise<{ existing: ExistingItem[]; takenSkus: Set<string> }> {
@@ -305,6 +325,7 @@ export class PartnerSyncService {
       (ids.length === 0 ? [] : await tx.variation.findMany({ where: { id: { in: ids } }, select: { id: true, attributes: true } })).map((v) => [v.id, asRecord(v.attributes)]),
     );
 
+    const clearedSales: { sku: string; variation?: number; product?: number }[] = [];
     for (const op of plan.ops) {
       let stockWritten = false;
       const ok = await savepoint(tx, async () => {
@@ -316,6 +337,7 @@ export class PartnerSyncService {
         written.conflict += 1;
         continue;
       }
+      if (op.clearVariationSale || op.clearProductSale) clearedSales.push({ sku: op.newSku ?? op.sku, variation: op.clearVariationSale?.from, product: op.clearProductSale?.from });
       if (op.price) written.price += 1;
       if (stockWritten) written.stock += 1;
       if (op.hide) written.hide += 1;
@@ -366,7 +388,7 @@ export class PartnerSyncService {
 
     const prices = plan.ops.filter((o) => o.price).slice(0, AUDIT_PRICE_CAP).map((o) => ({ sku: o.newSku ?? o.sku, from: o.price!.from, to: o.price!.to }));
     await tx.adminAuditLog.create({
-      data: { actorId: actorId ?? PARTNER_SYNC_SYSTEM_ACTOR, action: PARTNER_SYNC_AUDIT_ACTION, targetType: 'STOREFRONT', targetIds: [storefrontId], payload: { runId, source, priceOnly, written, prices } },
+      data: { actorId: actorId ?? PARTNER_SYNC_SYSTEM_ACTOR, action: PARTNER_SYNC_AUDIT_ACTION, targetType: 'STOREFRONT', targetIds: [storefrontId], payload: { runId, source, priceOnly, written, prices, clearedSales } },
     });
     return written;
   }
@@ -402,7 +424,16 @@ export class PartnerSyncService {
     if (op.clearVariationSale) variationData.salePrice = null;
     if (op.hide) variationData.isActive = false;
     if (op.unhide) variationData.isActive = true;
-    const vres = await tx.variation.updateMany({ where: { id: op.variationId, productId: op.productId, sku: op.sku, ...(op.price ? { retailPrice: op.price.from } : {}) }, data: variationData });
+    const vres = await tx.variation.updateMany({
+      where: {
+        id: op.variationId,
+        productId: op.productId,
+        sku: op.sku,
+        ...(op.price ? { retailPrice: op.price.from } : {}),
+        ...(op.clearVariationSale ? { salePrice: op.clearVariationSale.from } : {}),
+      },
+      data: variationData,
+    });
     if (vres.count !== 1) return 'conflict';
 
     // Tồn: điều kiện nằm trong chính câu UPDATE, nên đơn vừa trừ kho không bị ghi lùi (chỉ nâng lên mức, hoặc về 0).
