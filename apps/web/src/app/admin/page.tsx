@@ -19,6 +19,7 @@ import {
 import { firstAttentionPart } from '@/lib/external-claims';
 import { OrdersMssBanner } from './orders-mss-banner';
 import { usePublicConfig } from '@/lib/use-public-config';
+import type { ConfigSectionId } from '@/components/admin/config-section-tabs';
 import { TabErrorBoundary } from '@/components/admin/tab-error-boundary';
 import { CustomerRefundsPendingBadge } from '@/components/admin/customer-refunds-badge';
 import { AccountDeletionPanel } from '@/components/admin/account-deletion-panel';
@@ -264,6 +265,10 @@ export default function AdminPage() {
     setOrdersPancake('');
     setTabState('orders');
     writeUrlState('orders', 'attention');
+  };
+  const openConfig = (section: ConfigSectionId) => {
+    setTab('config');
+    window.history.replaceState(null, '', `#${section}`);
   };
   const openPancakeQueue = () => {
     setOrderSeed(null);
@@ -551,7 +556,7 @@ export default function AdminPage() {
           {active === 'staffRoster' && <StaffRosterTab meId={user?.id} />}
           {active === 'shiftApproval' && <ShiftApprovalTab />}
           {active === 'payroll' && <PayrollAdminTab />}
-          {active === 'coupons' && <CouponsTab onOpenConfig={allowed.has('config') ? () => setTab('config') : undefined} />}
+          {active === 'coupons' && <CouponsTab onOpenConfig={allowed.has('config') ? () => openConfig('cai-dat-ky-thuat') : undefined} />}
           {active === 'brands' && <BrandsTab />}
           {active === 'storefronts' && <StorefrontsTab key={storefrontSeed} initialStatus={storefrontSeed > 0 ? 'PENDING_APPROVAL' : ''} />}
           {active === 'merchantProducts' && <MerchantProductsTab key={consignmentSeed} focusConsignment={consignmentSeed > 0} />}
@@ -569,7 +574,7 @@ export default function AdminPage() {
           {active === 'noel' && noel === 'on' && <NoelMetricsTab />}
           {active === 'growth' && (
             <GrowthHubTab
-              onOpenConfig={allowed.has('config') ? () => setTab('config') : undefined}
+              onOpenConfig={allowed.has('config') ? () => openConfig('diem-xanh') : undefined}
               onOpenCampaigns={allowed.has('campaigns') ? () => setTab('campaigns') : undefined}
             />
           )}

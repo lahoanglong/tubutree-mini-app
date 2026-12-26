@@ -1,15 +1,11 @@
 'use client';
 
 import { useState } from 'react';
-import Link from 'next/link';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { setConfig, type ConfigRow } from '@/lib/admin-client';
-import { LEGAL_PAGES, LEGAL_SLUGS, isBctNoticeUrl, normalizeRegistrationDate, type LegalSlug } from '@/lib/legal';
-import { LegalMarkdown } from '@/components/legal-markdown';
+import type { ConfigRow } from '@/lib/admin-client';
+import { isBctNoticeUrl, normalizeRegistrationDate } from '@/lib/legal';
 import { buildNotificationForm, countNotificationFormGaps } from '@tubutree/app-core/notification-form';
 import { BTN_PRIMARY, BTN_SECONDARY, Field, INPUT_CLASS, Notice } from './ui';
-import { actionErrorText } from '@/lib/admin-error-text';
-import { trimVisible } from '@/lib/admin-visible-text';
+import { configText, useConfigTextDrafts } from './use-config-text-drafts';
 import { SITE_URL } from '@/lib/site';
 
 const COMPANY_FIELDS = [
@@ -23,7 +19,6 @@ const COMPANY_FIELDS = [
   { key: 'company.bct_notice_url', label: 'Link thông báo Bộ Công Thương', hint: 'Chỉ dán khi hồ sơ thông báo đã được xác nhận: link https tới Hệ thống quản lý hoạt động thương mại điện tử (online.gov.vn) gắn với biểu tượng xác nhận. Để trống thì ẩn huy hiệu "Đã thông báo Bộ Công Thương".', placeholder: 'https://online.gov.vn/...' },
 ] as const;
 
-const LEGAL_MAX = 50_000;
 const BCT_URL_MAX = 500;
 const REG_TEXT_MAX = 200;
 const REG_NUMBER_MAX = 40;
@@ -54,37 +49,9 @@ function registrationProblem(key: string, value: string): string | null {
   return null;
 }
 
-const textOf = (rows: ConfigRow[] | undefined, key: string): string => {
-  const v = rows?.find((r) => r.key === key)?.value;
-  return typeof v === 'string' ? v : '';
-};
-
-/**
- * Thông tin cửa hàng và bốn trang chính sách. Giá trị lưu là chuỗi JSON thường: chủ gõ chữ bình thường, không phải gõ
- * dấu ngoặc kép như ở ô "Tất cả tham số (JSON)".
- */
+/** Thông tin cửa hàng hiện ở chân trang và các trang chính sách; các bài chính sách soạn ở `LegalPagesCard`. */
 export function ShopInfoCard({ rows }: { rows: ConfigRow[] | undefined }) {
-  const qc = useQueryClient();
-  const [draft, setDraft] = useState<Record<string, string>>({});
-  const [previewing, setPreviewing] = useState<Record<string, boolean>>({});
-  const [msg, setMsg] = useState<{ key: string; ok: boolean; text: string } | null>(null);
-
-  const valueOf = (key: string) => draft[key] ?? textOf(rows, key);
-  const savedValueOf = (key: string) => trimVisible(valueOf(key));
-  const dirty = (key: string) => draft[key] !== undefined && savedValueOf(key) !== textOf(rows, key);
-
-  const save = useMutation({
-    mutationFn: async (keys: string[]) => {
-      for (const key of keys) await setConfig(key, savedValueOf(key));
-      return keys;
-    },
-    onSuccess: (keys, _v) => {
-      setMsg({ key: keys[0]!, ok: true, text: 'Đã lưu.' });
-      setDraft((d) => Object.fromEntries(Object.entries(d).filter(([k]) => !keys.includes(k))));
-      void qc.invalidateQueries({ queryKey: ['admin-config'] });
-    },
-    onError: (e, keys) => setMsg({ key: keys[0]!, ok: false, text: actionErrorText(e) }),
-  });
+  const { valueOf, savedValueOf, dirty, setValue, save, msg } = useConfigTextDrafts(rows);
 
   const companyKeys = COMPANY_FIELDS.map((f) => f.key as string);
   const companyDirty = companyKeys.some(dirty);
@@ -95,16 +62,16 @@ export function ShopInfoCard({ rows }: { rows: ConfigRow[] | undefined }) {
   const downloadForm = () => {
     const md = buildNotificationForm({
       siteUrl: SITE_URL,
-      hotline: textOf(rows, 'support.hotline'),
-      email: textOf(rows, 'support.email'),
+      hotline: configText(rows,'support.hotline'),
+      email: configText(rows,'support.email'),
       company: {
-        legalName: textOf(rows, 'company.legal_name'),
-        taxCode: textOf(rows, 'company.tax_code'),
-        address: textOf(rows, 'company.address'),
-        representative: textOf(rows, 'company.representative'),
-        registrationNumber: textOf(rows, 'company.business_registration_number'),
-        registrationDate: textOf(rows, 'company.business_registration_date'),
-        registrationPlace: textOf(rows, 'company.business_registration_place'),
+        legalName: configText(rows,'company.legal_name'),
+        taxCode: configText(rows,'company.tax_code'),
+        address: configText(rows,'company.address'),
+        representative: configText(rows,'company.representative'),
+        registrationNumber: configText(rows,'company.business_registration_number'),
+        registrationDate: configText(rows,'company.business_registration_date'),
+        registrationPlace: configText(rows,'company.business_registration_place'),
       },
     });
     const url = URL.createObjectURL(new Blob([md], { type: 'text/markdown;charset=utf-8' }));
@@ -122,7 +89,7 @@ export function ShopInfoCard({ rows }: { rows: ConfigRow[] | undefined }) {
 
   return (
     <section aria-labelledby="shop-info-title" data-shop-info className="rounded-card border border-stone-200 bg-stone-0 p-4 shadow-card">
-      <h2 id="shop-info-title" className="font-display text-base font-semibold text-stone-900">Thông tin cửa hàng &amp; chính sách</h2>
+      <h2 id="shop-info-title" className="font-display text-base font-semibold text-stone-900">Thông tin cửa hàng</h2>
       <p className="mt-0.5 text-xs text-stone-600">Hiện cho khách ở chân trang và các trang chính sách. Gõ chữ bình thường, không cần dấu ngoặc kép.</p>
 
       <div className="mt-3 space-y-3">
@@ -132,7 +99,7 @@ export function ShopInfoCard({ rows }: { rows: ConfigRow[] | undefined }) {
               type={f.key === 'company.bct_notice_url' ? 'url' : 'text'}
               value={valueOf(f.key)}
               placeholder={f.placeholder}
-              onChange={(e) => setDraft((d) => ({ ...d, [f.key]: e.target.value }))}
+              onChange={(e) => setValue(f.key, e.target.value)}
               className={INPUT_CLASS}
             />
           </Field>
@@ -162,50 +129,6 @@ export function ShopInfoCard({ rows }: { rows: ConfigRow[] | undefined }) {
             </span>
           )}
         </div>
-      </div>
-
-      <div className="mt-6 space-y-5">
-        {LEGAL_SLUGS.map((slug: LegalSlug) => {
-          const key = `legal.${slug}`;
-          const value = valueOf(key);
-          const shown = previewing[slug];
-          return (
-            <div key={slug} data-legal={slug}>
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="text-sm font-semibold text-stone-900">{LEGAL_PAGES[slug].title}</h3>
-                <Link href={`/chinh-sach/${slug}`} target="_blank" className="inline-flex min-h-[44px] items-center text-xs font-medium text-forest-700 underline sm:min-h-[36px]">
-                  Xem trang khách thấy
-                </Link>
-              </div>
-              <p className="text-xs text-stone-600">Viết dạng markdown: # cho tiêu đề, - cho gạch đầu dòng. Để trống thì khách thấy bản nháp có sẵn.</p>
-              {shown ? (
-                <div data-legal-preview={slug} className="mt-2 max-h-96 overflow-auto rounded-control border border-stone-200 bg-stone-50 p-3">
-                  {value.trim() ? <LegalMarkdown source={value} /> : <p className="text-sm text-stone-500">Đang để trống. Khách thấy bản nháp có sẵn.</p>}
-                </div>
-              ) : (
-                <textarea
-                  aria-label={LEGAL_PAGES[slug].title}
-                  rows={8}
-                  value={value}
-                  onChange={(e) => setDraft((d) => ({ ...d, [key]: e.target.value }))}
-                  className={`${INPUT_CLASS} mt-2 font-mono text-xs`}
-                />
-              )}
-              <div className="mt-2 flex flex-wrap items-center gap-2">
-                <button type="button" onClick={() => setPreviewing((p) => ({ ...p, [slug]: !p[slug] }))} className={BTN_SECONDARY}>
-                  {shown ? 'Quay lại soạn' : 'Xem trước'}
-                </button>
-                <button type="button" disabled={!dirty(key) || save.isPending || value.length > LEGAL_MAX} onClick={() => save.mutate([key])} className={BTN_PRIMARY}>
-                  Lưu
-                </button>
-                <span className={`text-xs ${value.length > LEGAL_MAX ? 'text-danger-fg' : 'text-stone-500'}`}>{value.length} / 50.000 ký tự</span>
-                {msg && msg.key === key && (
-                  <span role={msg.ok ? 'status' : 'alert'} className={`text-xs ${msg.ok ? 'text-success-fg' : 'text-danger-fg'}`}>{msg.text}</span>
-                )}
-              </div>
-            </div>
-          );
-        })}
       </div>
     </section>
   );

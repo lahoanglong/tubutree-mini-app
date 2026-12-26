@@ -208,13 +208,84 @@ describe('FeatureFlagsCard: lọc và đếm (R70)', () => {
   const flagKeys = (root: ParentNode) => [...root.querySelectorAll('[data-flag]')].map((e) => e.getAttribute('data-flag'));
   const input = (root: ParentNode) => root.querySelector<HTMLInputElement>('input[aria-label="Lọc tính năng"]');
 
-  it('hiện số cờ đang bật / tổng, tính cả cờ mặc định bật khi chưa có dòng', () => {
+  const onlyOn = (root: ParentNode) => [...root.querySelectorAll<HTMLButtonElement>('button[aria-pressed]')].find((b) => b.textContent!.startsWith('Đang bật ('))!;
+
+  it('bấm "Đang bật (n)": chỉ còn cờ đang bật, nhóm mở sẵn; bấm lần nữa thì về đủ cờ, gập lại', () => {
+    const { container } = setup(rows({ 'waste.enabled': true, 'storefront.require_approval': false }));
+    const expected = FEATURE_FLAGS.filter((f) => (f.key === 'waste.enabled' ? true : f.key === 'storefront.require_approval' ? false : f.fallback)).map((f) => f.key);
+    click(onlyOn(container));
+    expect(onlyOn(container).getAttribute('aria-pressed')).toBe('true');
+    expect([...flagKeys(container)].sort()).toEqual([...expected].sort());
+    expect(container.querySelector('[data-flag="waste.enabled"]')!.closest('[hidden]')).toBeNull();
+    click(onlyOn(container));
+    expect(flagKeys(container)).toHaveLength(FEATURE_FLAGS.length);
+    expect(container.querySelector('[data-flag="waste.enabled"]')!.closest('[hidden]')).not.toBeNull();
+  });
+
+  it('đang lọc "Đang bật" mà tắt một cờ: cờ đó còn trên màn để bật lại, số đếm giảm', async () => {
+    vi.stubGlobal('fetch', vi.fn(mockFetch({ '/admin/config': { body: { ok: true } } }).fn));
+    const client = createQueryClient();
+    const r = mount(<FeatureFlagsCard rows={rows({ 'waste.enabled': true })} />, client);
+    const before = onlyOn(r.container).textContent;
+    click(onlyOn(r.container));
+    click(sw(r.container, 'Đổi rác lấy quà'));
+    await flush();
+    answerConfirm(true);
+    await flush();
+    act(() => r.root.render(<QueryClientProvider client={client}><FeatureFlagsCard rows={rows({ 'waste.enabled': false })} /></QueryClientProvider>));
+    expect(sw(r.container, 'Đổi rác lấy quà').getAttribute('aria-checked')).toBe('false');
+    expect(onlyOn(r.container).textContent).not.toBe(before);
+  });
+
+  it('đang lọc "Đang bật" mà một cờ được bật ở tab khác: cờ đó vào danh sách luôn', () => {
+    vi.stubGlobal('fetch', vi.fn(mockFetch({}).fn));
+    const client = createQueryClient();
+    const r = mount(<FeatureFlagsCard rows={rows({ 'waste.enabled': false })} />, client);
+    click(onlyOn(r.container));
+    expect(flagKeys(r.container)).not.toContain('waste.enabled');
+    act(() => r.root.render(<QueryClientProvider client={client}><FeatureFlagsCard rows={rows({ 'waste.enabled': true })} /></QueryClientProvider>));
+    expect(flagKeys(r.container)).toContain('waste.enabled');
+  });
+
+  it('chưa tải xong cấu hình: nút "Đang bật" khoá, không ghi số đoán', () => {
+    vi.stubGlobal('fetch', vi.fn(mockFetch({}).fn));
+    const { container } = mount(<FeatureFlagsCard rows={undefined} />);
+    const b = [...container.querySelectorAll<HTMLButtonElement>('button[aria-pressed]')].find((x) => x.textContent === 'Đang bật')!;
+    expect(b.disabled).toBe(true);
+  });
+
+  it('tên khoá không nằm trong câu mô tả, chỉ hiện khi mở chi tiết', () => {
+    const { container } = setup(rows({}));
+    const li = container.querySelector('[data-flag="perf.rum_enabled"]')!;
+    expect(li.textContent).not.toContain('perf.');
+    const more = li.querySelector<HTMLButtonElement>('button[aria-expanded]')!;
+    expect(more.className).toContain('min-h-[44px]');
+    click(more);
+    expect(more.getAttribute('aria-expanded')).toBe('true');
+    expect(li.textContent).toContain('perf.rum_enabled');
+    expect(li.textContent).toContain('perf.rum_sample_pct');
+  });
+
+  it('gõ đúng tên khoá phụ thuộc cũng ra cờ, và mở sẵn chi tiết để thấy vì sao khớp', () => {
+    const { container } = setup(rows({}));
+    typeInto(input(container), 'perf.rum_sample_pct');
+    expect(flagKeys(container)).toEqual(['perf.rum_enabled']);
+    expect(container.querySelector('[data-flag="perf.rum_enabled"]')!.textContent).toContain('perf.rum_sample_pct');
+  });
+
+  it('không câu mô tả nào chứa tên khoá cấu hình', () => {
+    const keyLike = /\b[a-z0-9_]+(?:\.[a-z0-9_]+)*\.[a-z0-9]*_[a-z0-9_*]+/;
+    expect(FEATURE_FLAGS.filter((f) => keyLike.test(f.description) || FEATURE_FLAGS.some((o) => f.description.includes(o.key))).map((f) => f.key)).toEqual([]);
+  });
+
+  it('nút lọc ghi số cờ đang bật, tính cả cờ mặc định bật khi chưa có dòng', () => {
     const { container } = setup(rows({ 'chat.enabled': true, 'waste.enabled': false }));
     const expectedOn = FEATURE_FLAGS.filter((f) => {
       const row = f.key === 'chat.enabled' ? true : f.key === 'waste.enabled' ? false : f.fallback;
       return row === true;
     }).length;
-    expect(container.querySelector('[data-flags-count]')!.textContent).toBe(`Đang bật ${expectedOn}/${FEATURE_FLAGS.length}`);
+    expect(onlyOn(container).textContent).toBe(`Đang bật (${expectedOn})`);
+    expect(container.querySelector('[data-flags-count]')).toBeNull();
   });
 
   it('ô lọc cao 44px; gõ theo tên (không dấu cũng được) chỉ giữ cờ khớp, không gọi API', () => {
@@ -227,15 +298,16 @@ describe('FeatureFlagsCard: lọc và đếm (R70)', () => {
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
-  it('lọc theo khoá cờ: gõ "chat.enabled" ra đúng cờ đó và đếm "hiện 1"', () => {
+  it('lọc theo khoá cờ: gõ "chat.enabled" ra đúng cờ đó và đếm "Hiện 1"', () => {
     const { container } = setup(rows({}));
     typeInto(input(container), 'chat.enabled');
     expect(flagKeys(container)).toContain('chat.enabled');
-    expect(container.querySelector('[data-flags-count]')!.textContent).toContain(`hiện ${flagKeys(container).length}`);
+    expect(container.querySelector('[data-flags-count]')!.textContent).toContain(`Hiện ${flagKeys(container).length}`);
   });
 
   it('dòng đếm không phải vùng role=status (khỏi đọc lại sau mỗi phím); chỉ câu "không khớp" là status', () => {
     const { container } = setup(rows({}));
+    typeInto(input(container), 'chat');
     expect(container.querySelector('[data-flags-count]')!.getAttribute('role')).toBeNull();
     typeInto(input(container), 'zzzkhongco');
     expect(container.querySelector('[role="status"]')!.textContent).toContain('Không có tính năng nào khớp');
@@ -294,19 +366,16 @@ describe('FeatureFlagsCard: nhóm cờ (21-12)', () => {
     }
   });
 
-  it('mặc định chỉ mở nhóm có cờ đang bật; bấm tiêu đề thì thu gọn / mở ra', () => {
-    const r = rows({ 'waste.enabled': true });
-    const { container } = setup(r);
+  it('mọi nhóm gập sẵn, kể cả nhóm có cờ đang bật; bấm tiêu đề thì mở ra / thu gọn', () => {
+    const { container } = setup(rows({ 'waste.enabled': true }));
     for (const g of FLAG_GROUPS) {
-      const open = onIn(r, g.id) > 0;
-      expect(head(container, g.id).getAttribute('aria-expanded')).toBe(String(open));
-      expect(list(container, g.id).hidden).toBe(!open);
+      expect(head(container, g.id).getAttribute('aria-expanded')).toBe('false');
+      expect(list(container, g.id).hidden).toBe(true);
       expect(head(container, g.id).getAttribute('aria-controls')).toBe(list(container, g.id).id);
     }
-    const closed = FLAG_GROUPS.find((g) => onIn(r, g.id) === 0)!;
-    click(head(container, closed.id));
-    expect(head(container, closed.id).getAttribute('aria-expanded')).toBe('true');
-    expect(list(container, closed.id).hidden).toBe(false);
+    click(head(container, 'waste'));
+    expect(head(container, 'waste').getAttribute('aria-expanded')).toBe('true');
+    expect(list(container, 'waste').hidden).toBe(false);
     click(head(container, 'waste'));
     expect(list(container, 'waste').hidden).toBe(true);
   });
@@ -319,7 +388,7 @@ describe('FeatureFlagsCard: nhóm cờ (21-12)', () => {
     vi.stubGlobal('fetch', vi.fn(mockFetch({ '/admin/config': { body: { ok: true } } }).fn));
     const client = createQueryClient();
     const r = mount(<FeatureFlagsCard rows={rows({ 'waste.enabled': true })} />, client);
-    expect(list(r.container, 'waste').hidden).toBe(false);
+    click(head(r.container, 'waste'));
     click(sw(r.container, 'Đổi rác lấy quà'));
     await flush();
     answerConfirm(true);
@@ -329,15 +398,13 @@ describe('FeatureFlagsCard: nhóm cờ (21-12)', () => {
     expect(list(r.container, 'waste').hidden).toBe(false);
   });
 
-  it('đang tải cấu hình: mọi nhóm gập; cấu hình về thì mở đúng nhóm có cờ bật theo DB, không theo giá trị mặc định', () => {
+  it('đang tải cấu hình: mọi nhóm gập; cấu hình về vẫn gập', () => {
     vi.stubGlobal('fetch', vi.fn(mockFetch({}).fn));
     const client = createQueryClient();
     const r = mount(<FeatureFlagsCard rows={undefined} />, client);
     for (const g of FLAG_GROUPS) expect(list(r.container, g.id).hidden).toBe(true);
-    const loaded = rows({ 'waste.enabled': true });
-    rerender(r, client, loaded);
-    for (const g of FLAG_GROUPS) expect(list(r.container, g.id).hidden).toBe(onIn(loaded, g.id) === 0);
-    expect(list(r.container, 'waste').hidden).toBe(false);
+    rerender(r, client, rows({ 'waste.enabled': true }));
+    for (const g of FLAG_GROUPS) expect(list(r.container, g.id).hidden).toBe(true);
   });
 
   it('đang lọc mà gập một nhóm: gõ thêm chữ không mở lại nhóm đó', () => {
@@ -350,8 +417,7 @@ describe('FeatureFlagsCard: nhóm cờ (21-12)', () => {
   });
 
   it('lọc xuyên nhóm: chỉ còn nhóm có cờ khớp, mở sẵn; nhóm rỗng ẩn; xoá ô lọc thì về như cũ', () => {
-    const r = rows({});
-    const { container } = setup(r);
+    const { container } = setup(rows({}));
     const target = FEATURE_FLAGS.find((f) => f.key === 'vouchers.winback_enabled')!;
     typeInto(input(container), 'win-back');
     const groups = [...container.querySelectorAll('[data-flag-group]')].map((e) => e.getAttribute('data-flag-group')!);
@@ -363,11 +429,12 @@ describe('FeatureFlagsCard: nhóm cờ (21-12)', () => {
     }
     typeInto(input(container), '');
     expect(container.querySelectorAll('[data-flag-group]')).toHaveLength(FLAG_GROUPS.length);
-    for (const g of FLAG_GROUPS) expect(list(container, g.id).hidden).toBe(onIn(r, g.id) === 0);
+    for (const g of FLAG_GROUPS) expect(list(container, g.id).hidden).toBe(true);
   });
 
   it('lưu lỗi rồi gập nhóm của cờ đó: lỗi vẫn hiện ở đầu thẻ, kèm tên cờ', async () => {
     const { container } = setup(rows({ 'waste.enabled': true }), { status: 500, body: { message: 'Máy chủ lỗi' } });
+    click(head(container, 'waste'));
     click(sw(container, 'Đổi rác lấy quà'));
     await answerConfirm(true);
     await flush();

@@ -139,7 +139,7 @@ const CARD_FIX: Record<CockpitCardKey, FixLink> = {
   pancake: { href: '/admin?tab=opsHealth', label: 'Sức khoẻ hệ thống' },
   waste: { href: '/admin?tab=waste', label: 'Đổi rác' },
   catalog: { href: '/admin?tab=catalogQuality', label: 'Kiểm tra catalog' },
-  legal: { href: '/admin?tab=config', label: 'Cấu hình' },
+  legal: { href: '/admin?tab=config#thong-tin-cua-hang', label: 'Cấu hình' },
 };
 
 const PRODUCTS: FixLink = { href: '/admin?tab=productCategories', label: 'Sản phẩm' };
@@ -169,7 +169,9 @@ const ROW_FIX: ReadonlyArray<readonly [prefix: string, link: FixLink]> = [
   ['db.dealer_tiers', { href: '/admin?tab=dealers', label: 'Đại lý' }],
   ['db.waste_point', CARD_FIX.waste],
   ['db.zns_', CARD_FIX.zalo],
-  ['db.', CARD_FIX.legal],
+  ['db.legal_', { href: '/admin?tab=config#chinh-sach', label: 'Cấu hình' }],
+  ['db.company_', CARD_FIX.legal],
+  ['db.', { href: '/admin?tab=config#cai-dat-ky-thuat', label: 'Cấu hình' }],
 ];
 
 /** Dòng chỉ sửa được trên máy chủ (biến .env, Redis, backup, migration): không trang quản trị nào sửa được nên không gắn link. */

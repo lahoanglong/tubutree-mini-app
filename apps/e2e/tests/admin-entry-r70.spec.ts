@@ -3,7 +3,7 @@ import type { Page as PwPage } from '@playwright/test';
 
 /**
  * R70 — lối vào các màn cài đặt của /admin: nút "Cài đặt" ở đầu trang, "Cấu hình" trong nhóm "Hay dùng", ô "Tìm mục",
- * mục lục + anchor URL của tab Cấu hình, ô lọc cờ. Mock mọi lệnh gọi /api, không cần API/DB.
+ * hàng tab + anchor URL của mục Cấu hình, ô lọc cờ. Mock mọi lệnh gọi /api, không cần API/DB.
  * Ảnh chỉ chụp khi đặt R70_SHOT_DIR.
  */
 
@@ -71,24 +71,30 @@ test.describe('Admin — lối vào cài đặt (R70)', () => {
       }
     });
 
-    test(`Cấu hình: mục lục, anchor URL, ô lọc cờ (${vp.tag} px)`, async ({ page: p, api }) => {
+    test(`Cấu hình: hàng tab, anchor URL, ô lọc cờ (${vp.tag} px)`, async ({ page: p, api }) => {
       mockAdmin(api);
       await p.setViewportSize({ width: vp.width, height: vp.height });
       await p.addInitScript(() => window.localStorage.setItem('tubu_web_session', '1'));
       await p.goto('/admin?tab=config');
-      const toc = p.getByRole('navigation', { name: 'Mục lục Cấu hình' });
-      await expect(toc).toBeVisible({ timeout: 15_000 });
-      await expect(toc.getByRole('link')).toHaveCount(5);
-      await shot(p, `cau-hinh-muc-luc-${vp.tag}`);
+      const sections = p.getByRole('tablist', { name: 'Mục Cấu hình' });
+      await expect(sections).toBeVisible({ timeout: 15_000 });
+      await expect(sections.getByRole('tab')).toHaveText(['Bật/tắt', 'Cửa hàng', 'Chính sách', 'Đối tác', 'Điểm Xanh', 'Kỹ thuật']);
+      // Một hàng: mọi tab cùng độ cao, và nhóm công tắc đầu tiên nằm trong khung nhìn đầu.
+      const tops = await sections.getByRole('tab').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
+      expect(new Set(tops).size).toBe(1);
+      expect((await p.locator('[data-flag-group]').first().boundingBox())!.y).toBeLessThan(260);
+      await shot(p, `cau-hinh-tab-${vp.tag}`);
 
-      await toc.getByRole('link', { name: 'Điểm Xanh' }).click();
+      await sections.getByRole('tab', { name: 'Điểm Xanh' }).click();
       await expect(p).toHaveURL(/tab=config#diem-xanh$/);
       await expect(p.locator('#diem-xanh')).toBeInViewport();
+      await expect(p.locator('[data-feature-flags]')).toBeHidden();
       await shot(p, `cau-hinh-diem-xanh-${vp.tag}`);
 
+      await sections.getByRole('tab', { name: 'Bật/tắt' }).click();
       const filter = p.getByRole('searchbox', { name: 'Lọc tính năng' });
       await filter.fill('chat');
-      await expect(p.locator('[data-flags-count]')).toContainText('hiện');
+      await expect(p.locator('[data-flags-count]')).toContainText('Hiện');
       await shot(p, `cau-hinh-loc-co-${vp.tag}`);
       expect(await noHorizontalOverflow(p)).toBeLessThanOrEqual(0);
     });
@@ -139,19 +145,23 @@ test.describe('Admin — lối vào cài đặt (R70)', () => {
     });
   }
 
-  test('mở thẳng link có #anchor: cuộn tới thẻ; #cai-dat-ky-thuat mở khối gập', async ({ page: p, api }) => {
+  test('mở thẳng link có #anchor: vào đúng tab, không vẽ tab khác', async ({ page: p, api }) => {
     mockAdmin(api);
     await p.setViewportSize({ width: 390, height: 844 });
     await p.addInitScript(() => window.localStorage.setItem('tubu_web_session', '1'));
     await p.goto('/admin?tab=config#luat-doi-tac');
     await expect(p.locator('#luat-doi-tac')).toBeVisible({ timeout: 15_000 });
     await expect(p.locator('#luat-doi-tac')).toBeInViewport();
+    await expect(p.getByRole('tabpanel')).toHaveCount(1);
+    // Cùng trang, chỉ đổi phần sau dấu #: trình duyệt không nạp lại, tab đổi theo hashchange.
     await p.goto('/admin?tab=config#cai-dat-ky-thuat');
-    await expect(p.locator('details#cai-dat-ky-thuat')).toHaveAttribute('open', '', { timeout: 15_000 });
+    await expect(p.locator('#cai-dat-ky-thuat')).toBeVisible({ timeout: 15_000 });
+    await expect(p.getByRole('tab', { name: 'Kỹ thuật' })).toHaveAttribute('aria-selected', 'true');
+    await expect(p.locator('#luat-doi-tac')).toBeHidden();
     await shot(p, 'cau-hinh-ky-thuat-390');
   });
 
-  test('gõ "Bật/tắt tính năng" vào ô tìm mục, rồi mục lục Cấu hình cuộn tới thẻ cờ', async ({ page: p, api }) => {
+  test('gõ "Bật/tắt tính năng" vào ô tìm mục thì mở Cấu hình đúng tab Bật/tắt', async ({ page: p, api }) => {
     mockAdmin(api);
     await p.setViewportSize({ width: 1280, height: 900 });
     await p.addInitScript(() => window.localStorage.setItem('tubu_web_session', '1'));
@@ -159,8 +169,8 @@ test.describe('Admin — lối vào cài đặt (R70)', () => {
     const search = p.getByRole('searchbox', { name: 'Tìm mục quản trị' });
     await search.fill('Bật/tắt tính năng');
     await search.press('Enter');
-    await p.getByRole('navigation', { name: 'Mục lục Cấu hình' }).getByRole('link', { name: /Bật.*tắt tính năng/ }).click();
-    await expect(p).toHaveURL(/tab=config#bat-tat-tinh-nang$/);
+    await expect(p).toHaveURL(/tab=config/);
+    await expect(p.getByRole('tab', { name: 'Bật/tắt' })).toHaveAttribute('aria-selected', 'true');
     await expect(p.locator('[data-feature-flags]')).toBeVisible();
   });
 });

@@ -1,6 +1,7 @@
 'use client';
 
-import { useCallback, useState } from 'react';
+import { useState, type ReactNode } from 'react';
+import { ChevronDown } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { getConfig, type ConfigRow } from '@/lib/admin-client';
 import { GomdonConfigCard } from '@/components/admin/gomdon-config-card';
@@ -11,8 +12,9 @@ import { FoodSyncCard } from '@/components/admin/food-sync-card';
 import { PartnerSyncCard } from '@/components/admin/partner-sync-card';
 import { PartnerRulesCard } from '@/components/admin/partner-rules-card';
 import { ShopInfoCard } from '@/components/admin/shop-info-card';
+import { LegalPagesCard } from '@/components/admin/legal-pages-card';
 import { LoyaltyConfigCard } from '@/components/admin/loyalty-config-card';
-import { ConfigToc } from '@/components/admin/config-toc';
+import { CONFIG_SECTIONS, ConfigSectionTabs, useConfigSection, type ConfigSectionId } from '@/components/admin/config-section-tabs';
 import { LoadError, INPUT_CLASS, TOUCH_H } from '@/components/admin/ui';
 
 /** Bỏ dấu, hoa/thường để ô tìm khớp "phi giao" với "Phí giao". `đ`/`Đ` không tách dấu được nên đổi tay, trước khi hạ chữ thường. */
@@ -30,68 +32,106 @@ function groupConfigRows(rows: ConfigRow[]): { name: string; rows: ConfigRow[] }
   return [...groups.filter((g) => g.name !== CONFIG_OTHER_GROUP), ...groups.filter((g) => g.name === CONFIG_OTHER_GROUP)];
 }
 
-/** Chừa chỗ dưới thanh dính (thanh đầu cổng + nút "Đổi mục" ở điện thoại) khi cuộn tới thẻ theo mục lục hoặc #anchor. */
-const CONFIG_ANCHOR_CLASS = 'scroll-mt-32 lg:scroll-mt-24';
-
-export function ConfigTab({ onOpenSupportChat }: { onOpenSupportChat?: () => void }) {
+/** Mọi khoá cấu hình dạng JSON, nhóm theo tiền tố và gập sẵn; gõ tìm thì nhóm có khoá khớp tự mở. */
+function ConfigParams({ data }: { data: ConfigRow[] | undefined }) {
   const qc = useQueryClient();
-  const q = useQuery({ queryKey: ['admin-config'], queryFn: () => getConfig() });
   const [search, setSearch] = useState('');
-  const [advancedOpen, setAdvancedOpen] = useState(false);
-  const openTechnical = useCallback(() => setAdvancedOpen(true), []);
+  const [openState, setOpenState] = useState<Record<string, boolean>>({});
   const needle = foldSearch(search.trim());
   const matches = (c: ConfigRow) => !needle || foldSearch(`${c.key} ${c.description ?? ''}`).includes(needle);
-  const groups = groupConfigRows(q.data ?? []);
-  const shownCount = (q.data ?? []).filter(matches).length;
-  if (q.isError) return <LoadError message="Không tải được danh sách cấu hình." onRetry={() => q.refetch()} />;
+  const rows = data ?? [];
   return (
-    <div className="space-y-4">
-      <ConfigToc onOpenTechnical={openTechnical} ready={q.data !== undefined} />
-      <div id="bat-tat-tinh-nang" className={CONFIG_ANCHOR_CLASS}><FeatureFlagsCard rows={q.data} onOpenSupportChat={onOpenSupportChat} /></div>
-      <PendingFeaturesCard rows={q.data} />
-      <div id="thong-tin-cua-hang" className={CONFIG_ANCHOR_CLASS}><ShopInfoCard rows={q.data} /></div>
-      <div id="luat-doi-tac" className={CONFIG_ANCHOR_CLASS}><PartnerRulesCard rows={q.data} /></div>
-      <div id="diem-xanh" className={CONFIG_ANCHOR_CLASS}><LoyaltyConfigCard rows={q.data} /></div>
-      <details id="cai-dat-ky-thuat" open={advancedOpen} onToggle={(e) => setAdvancedOpen(e.currentTarget.open)} className="rounded-card border border-stone-200 bg-stone-0 p-3">
-        <summary className="flex min-h-[44px] cursor-pointer items-center font-display text-sm font-semibold text-stone-900">
-          Cài đặt kỹ thuật (dành cho người cài đặt hệ thống)
-        </summary>
-      <div className="mt-3 space-y-4">
-      <GomdonConfigCard rows={q.data} />
-      <FoodSyncCard />
-      <PartnerSyncCard />
-      <div>
-        <h2 className="font-display text-sm font-semibold text-stone-900">Tất cả tham số (JSON)</h2>
-        <p className="mt-0.5 text-xs text-stone-500">
-          Mật khẩu và khoá bí mật luôn hiện dạng ••••••••; giữ nguyên chuỗi đó khi lưu thì giá trị thật không đổi. Chỉ sửa khi đã biết rõ mình đang đổi gì.
-        </p>
-        <input
-          type="search"
-          aria-label="Tìm khoá cấu hình"
-          placeholder="Tìm theo khoá hoặc mô tả, vd affiliate"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className={`${INPUT_CLASS} ${TOUCH_H} mt-2 max-w-md`}
-        />
-        <div className="mt-3 space-y-4">
-          {groups.map((g) => (
-            <section key={g.name} hidden={!g.rows.some(matches)} className="space-y-2">
-              <h3 className="font-display text-xs font-semibold uppercase tracking-wide text-stone-600">
-                {g.name} ({g.rows.filter(matches).length})
+    <div data-config-params>
+      <h2 className="font-display text-sm font-semibold text-stone-900">Tất cả tham số (JSON)</h2>
+      <p className="mt-0.5 text-xs text-stone-500">
+        Mật khẩu và khoá bí mật luôn hiện dạng ••••••••; giữ nguyên chuỗi đó khi lưu thì giá trị thật không đổi. Chỉ sửa khi đã biết rõ mình đang đổi gì.
+      </p>
+      <input
+        type="search"
+        aria-label="Tìm khoá cấu hình"
+        placeholder="Tìm theo khoá hoặc mô tả, vd affiliate"
+        value={search}
+        onChange={(e) => {
+          if (!foldSearch(e.target.value.trim()) !== !needle) setOpenState({});
+          setSearch(e.target.value);
+        }}
+        className={`${INPUT_CLASS} ${TOUCH_H} mt-2 max-w-md`}
+      />
+      <div className="mt-3 divide-y divide-stone-200 border-y border-stone-200">
+        {groupConfigRows(rows).map((g) => {
+          const open = openState[g.name] ?? !!needle;
+          const listId = `tham-so-${g.name}`;
+          return (
+            <section key={g.name} hidden={!g.rows.some(matches)}>
+              <h3>
+                <button
+                  type="button"
+                  aria-expanded={open}
+                  aria-controls={listId}
+                  onClick={() => setOpenState((s) => ({ ...s, [g.name]: !open }))}
+                  className="flex min-h-[44px] w-full items-center justify-between gap-3 text-left text-sm font-medium text-stone-900 sm:min-h-[36px]"
+                >
+                  {g.name} ({g.rows.filter(matches).length})
+                  <ChevronDown aria-hidden className={`h-4 w-4 shrink-0 text-stone-600 transition-transform ${open ? 'rotate-180' : ''}`} />
+                </button>
               </h3>
-              {g.rows.map((c) => (
-                // Ẩn bằng hidden thay vì gỡ khỏi cây: JSON đang sửa dở nằm trong state của ConfigItem, gỡ ra là mất.
-                <div key={`${c.key}:${JSON.stringify(c.value)}`} hidden={!matches(c)}>
-                  <ConfigItem row={c} onSaved={() => qc.invalidateQueries({ queryKey: ['admin-config'] })} />
-                </div>
-              ))}
+              <div id={listId} hidden={!open} className="space-y-2 pb-3">
+                {g.rows.map((c) => (
+                  // Ẩn bằng hidden thay vì gỡ khỏi cây: JSON đang sửa dở nằm trong state của ConfigItem, gỡ ra là mất.
+                  <div key={`${c.key}:${JSON.stringify(c.value)}`} hidden={!matches(c)}>
+                    <ConfigItem row={c} onSaved={() => qc.invalidateQueries({ queryKey: ['admin-config'] })} />
+                  </div>
+                ))}
+              </div>
             </section>
-          ))}
-          {needle && shownCount === 0 && <p className="text-sm text-stone-500">Không có khoá nào khớp &quot;{search.trim()}&quot;.</p>}
+          );
+        })}
+      </div>
+      {needle && !rows.some(matches) && <p className="mt-3 text-sm text-stone-500">Không có khoá nào khớp &quot;{search.trim()}&quot;.</p>}
+    </div>
+  );
+}
+
+export function ConfigTab({ onOpenSupportChat }: { onOpenSupportChat?: () => void }) {
+  const q = useQuery({ queryKey: ['admin-config'], queryFn: () => getConfig() });
+  const [section, setSection] = useConfigSection();
+  // Tab đã mở thì giữ trong cây (ẩn bằng hidden): chữ gõ dở ở Cửa hàng hay Chính sách không mất khi sang tab khác.
+  const [opened, setOpened] = useState<ReadonlySet<ConfigSectionId>>(() => new Set([section]));
+  if (!opened.has(section)) setOpened(new Set([...opened, section]));
+  const loadError = q.isError && <LoadError message="Không tải được danh sách cấu hình." onRetry={() => q.refetch()} />;
+  // Đã có dữ liệu mà lượt tải lại hỏng thì chỉ báo ở trên: gỡ cả màn là mất mọi chữ đang gõ dở.
+  if (loadError && !q.data) return loadError;
+
+  const body: Record<ConfigSectionId, () => ReactNode> = {
+    'bat-tat-tinh-nang': () => (
+      <>
+        <FeatureFlagsCard rows={q.data} onOpenSupportChat={onOpenSupportChat} />
+        <PendingFeaturesCard rows={q.data} />
+      </>
+    ),
+    'thong-tin-cua-hang': () => <ShopInfoCard rows={q.data} />,
+    'chinh-sach': () => <LegalPagesCard rows={q.data} />,
+    'luat-doi-tac': () => <PartnerRulesCard rows={q.data} />,
+    'diem-xanh': () => <LoyaltyConfigCard rows={q.data} />,
+    'cai-dat-ky-thuat': () => (
+      <>
+        <GomdonConfigCard rows={q.data} />
+        <FoodSyncCard />
+        <PartnerSyncCard />
+        <ConfigParams data={q.data} />
+      </>
+    ),
+  };
+
+  return (
+    <div className="space-y-1.5">
+      {loadError}
+      <ConfigSectionTabs value={section} onChange={setSection} />
+      {CONFIG_SECTIONS.filter((s) => opened.has(s.id)).map((s) => (
+        <div key={s.id} id={s.id} role="tabpanel" aria-label={s.label} hidden={s.id !== section} className="space-y-4">
+          {body[s.id]()}
         </div>
-      </div>
-      </div>
-      </details>
+      ))}
     </div>
   );
 }

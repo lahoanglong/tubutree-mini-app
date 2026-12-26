@@ -1021,10 +1021,13 @@ for (const frame of FRAMES) {
       const saved = await fakeCompanyConfig(page);
       await openAdmin(page);
       await gotoNav(page, 'Cấu hình');
-      await expect(page.getByRole('heading', { name: 'Bật/tắt tính năng' })).toBeVisible();
-      await expect(page.getByRole('heading', { name: /Thông tin cửa hàng/ })).toBeVisible();
+      const section = (name: string) => page.getByRole('tablist', { name: 'Mục Cấu hình' }).getByRole('tab', { name, exact: true });
+      await expect(page.getByRole('searchbox', { name: 'Lọc tính năng' })).toBeVisible();
       await expectCleanScreen(page, 'cau-hinh');
       await shot(page, 'cau-hinh', 'tong-the');
+      await section('Cửa hàng').click();
+      await expect(page.getByRole('heading', { name: 'Thông tin cửa hàng' })).toBeVisible();
+      await expectCleanScreen(page, 'cau-hinh-cua-hang');
 
       // Thông tin cửa hàng (company.* đi qua kho giả của fakeCompanyConfig, không ghi DB gate).
       const shop = page.locator('[data-shop-info]');
@@ -1069,6 +1072,7 @@ for (const frame of FRAMES) {
       await shot(page, 'cau-hinh', 'thong-tin-cua-hang');
 
       // Điểm Xanh: số điểm danh và trần tích điểm.
+      await section('Điểm Xanh').click();
       const loyalty = page.locator('section').filter({ has: page.getByRole('heading', { name: /Điểm Xanh — điểm danh/ }) });
       await expect(loyalty).toBeVisible();
       await expect(loyalty, 'tổng điểm điểm danh có dấu chấm ngăn nghìn').toContainText('Tổng 8.000 điểm/tuần');
@@ -1081,7 +1085,7 @@ for (const frame of FRAMES) {
       await shot(page, 'cau-hinh', 'diem-danh-loi');
 
       // Tìm khoá và sửa JSON.
-      await page.getByText('Cài đặt kỹ thuật (dành cho người cài đặt hệ thống)').click();
+      await section('Kỹ thuật').click();
       const search = page.getByRole('searchbox', { name: 'Tìm khoá cấu hình' });
       await paste(search, 'zzz-khong-co-khoa-nao');
       await expect(page.getByText('Không có khoá nào khớp "zzz-khong-co-khoa-nao".')).toBeVisible();

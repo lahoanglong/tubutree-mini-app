@@ -204,10 +204,8 @@ test.describe('Admin: mở mọi mục menu với API thật', () => {
       await expect(page.getByText('Chương trình đang tắt với khách')).toBeVisible();
 
       await page.goto('/admin?tab=config');
-      // Nhóm không có cờ nào bật thì mở ra thu gọn (DB dùng chung: cờ Tái chế khác có thể đang bật nên nhóm mở sẵn).
-      const wasteGroup = page.locator('[data-flag-group="waste"] button[aria-expanded]');
-      await expect(wasteGroup).toBeVisible();
-      if ((await wasteGroup.getAttribute('aria-expanded')) === 'false') await wasteGroup.click();
+      const wasteGroup = page.locator('[data-flag-group="waste"] h3 button');
+      await wasteGroup.click();
       const sw = page.getByRole('switch', { name: 'Đổi rác lấy quà' });
       await expect(sw).toHaveAttribute('aria-checked', 'false');
       await sw.click();
@@ -215,6 +213,7 @@ test.describe('Admin: mở mọi mục menu với API thật', () => {
       await expect(page.locator('[data-flag="waste.enabled"]').getByText('Đã lưu.')).toBeVisible();
       await expect(sw).toHaveAttribute('aria-checked', 'true');
       await page.reload();
+      await wasteGroup.click();
       await expect(page.getByRole('switch', { name: 'Đổi rác lấy quà' })).toHaveAttribute('aria-checked', 'true');
     } finally {
       // API giữ cache cấu hình 60 giây. Chỉ ghi thẳng DB thì /config/public còn báo bật tới một phút sau (organic-seo /doi-rac đọc lệch), nên trả
@@ -298,13 +297,15 @@ test.describe('Admin: mở mọi mục menu với API thật', () => {
         const res = await page.request.put(`${API}/admin/config`, { headers: { authorization: `Bearer ${adminToken()}` }, data: { key, value: '' } });
         expect(res.status(), `PUT ${key} = ''`).toBe(200);
       }
-      await openAdmin(page, '/admin?tab=config');
+      await openAdmin(page, '/admin?tab=config#thong-tin-cua-hang');
       const card = page.locator('[data-shop-info]');
       // Tên truy cập của ô gồm nhãn và dòng gợi ý ("Mã số thuế Hiện cho khách…"); khớp chuỗi con thì "Mã số thuế" trúng cả gợi ý của ô Số giấy chứng nhận.
       for (const [label, value] of identity) await card.getByLabel(new RegExp(`^${label}`)).fill(value);
       await card.getByRole('button', { name: 'Lưu thông tin cửa hàng' }).click();
       await expect(card.getByText('Đã lưu.').first()).toBeVisible();
-      const legal = card.locator('[data-legal="doi-tra"]');
+      await page.getByRole('tablist', { name: 'Mục Cấu hình' }).getByRole('tab', { name: 'Chính sách' }).click();
+      const legal = page.locator('[data-legal="doi-tra"]');
+      await legal.locator('h3 button').click();
       await legal.getByRole('textbox').fill(policy);
       await legal.getByRole('button', { name: 'Xem trước' }).click();
       await expect(legal.locator('[data-legal-preview] h2').first()).toHaveText('1. Thời hạn đổi trả');
@@ -349,6 +350,7 @@ test.describe('Admin: mở mọi mục menu với API thật', () => {
       await expect(page.locator('[data-feature-flags]')).toBeVisible();
       await page.waitForLoadState('networkidle');
       await page.locator('[data-feature-flags]').screenshot({ path: `${SCREENS}/bat-tat-tinh-nang-${w}.png` });
+      await page.getByRole('tablist', { name: 'Mục Cấu hình' }).getByRole('tab', { name: 'Cửa hàng' }).click();
       await page.locator('[data-shop-info]').screenshot({ path: `${SCREENS}/thong-tin-cua-hang-${w}.png` });
 
       await page.route('**/api/admin/faqs**', async (route) => {

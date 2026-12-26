@@ -101,19 +101,9 @@ describe('ShopInfoCard', () => {
     expect(container.textContent).toContain('Trang khách cập nhật sau tối đa 5 phút, chân trang tối đa 1 giờ.');
   });
 
-  it('chính sách: Xem trước dựng markdown, link trang khách đúng đường dẫn, Lưu gửi đúng khoá', async () => {
-    const { container, puts } = setup();
-    const doc = container.querySelector('[data-legal="doi-tra"]') as HTMLElement;
-    expect(doc.querySelector('a')!.getAttribute('href')).toBe('/chinh-sach/doi-tra');
-    click(byText(doc, 'button', 'Xem trước'));
-    expect(doc.querySelector('[data-legal-preview] h2, [data-legal-preview] h3')!.textContent).toContain('Đổi trả');
-    expect(doc.querySelector('[data-legal-preview] li')!.textContent).toContain('7 ngày');
-    click(byText(doc, 'button', 'Quay lại soạn'));
-    typeInto(doc.querySelector('textarea'), '# Đổi trả\n\n- 14 ngày');
-    click(byText(doc, 'button', 'Lưu'));
-    await flush();
-    expect(puts).toEqual([{ key: 'legal.doi-tra', value: '# Đổi trả\n\n- 14 ngày' }]);
-    expect(['dieu-khoan', 'bao-mat', 'doi-tra', 'van-chuyen', 'thanh-toan', 'gia', 'khieu-nai', 'dieu-kien-cung-cap'].every((s) => container.querySelector(`[data-legal="${s}"]`))).toBe(true);
+  it('không còn phần chính sách: phần đó có tab riêng', () => {
+    const { container } = setup();
+    expect(container.querySelector('[data-legal]')).toBeNull();
   });
 
   it('người đại diện + ĐKDN: lưu đúng các ô đã sửa; ngày hợp lệ nhiều dạng đều được lưu nguyên văn người gõ', async () => {
