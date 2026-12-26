@@ -18,7 +18,7 @@ export function payoutActions(status: AdminPayoutStatus): { approve: boolean; re
 /** Lý do từ chối bắt buộc (BE @IsNotEmpty @MaxLength(500)); null = hợp lệ. */
 export function rejectPayoutReasonError(reason: string): string | null {
   const r = reason.trim();
-  if (!r) return 'Nhập lý do từ chối — tiền/hoa hồng sẽ được hoàn lại cho CTV kèm lý do này.';
+  if (!r) return 'Nhập lý do từ chối — tiền/hoa hồng sẽ được hoàn lại cho cộng tác viên kèm lý do này.';
   if (r.length > 500) return 'Lý do tối đa 500 ký tự.';
   return null;
 }

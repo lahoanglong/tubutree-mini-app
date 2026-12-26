@@ -5,7 +5,7 @@ import { test, expect, type Locator, type Page } from '@playwright/test';
 
 /**
  * UAT quản trị vòng 3 ở hai khung 1440x900 và 768x1024, API và DB thật (chạy qua scripts/web-gate.sh, E2E_SCOPE=web).
- * Các màn: Giờ vàng, Mã giảm giá, Báo cáo (kể cả kỳ trống), Tổng quan chỉ số, Hoa hồng & giá sỉ, Thuế TNCN hoa hồng, Chiến dịch và Combo (ô ngày, ô %).
+ * Các màn: Giờ vàng, Mã giảm giá, Báo cáo (kể cả kỳ trống), Tổng quan chỉ số, Hoa hồng (hai tab Mức hoa hồng, Thuế), Chiến dịch và Combo (ô ngày, ô %).
  * Chỉ /auth/refresh được giả (phiên ADMIN ký bằng đúng JWT_ACCESS_SECRET của API). Mọi mốc ngày tính từ một lần đọc đồng hồ lúc seed, theo lịch Việt Nam;
  * mỗi khung chạy trong một múi giờ trình duyệt khác nhau để ngày đọc theo giờ máy lộ ra. Số tổng trên màn so với API đọc ngay lúc kiểm (tải lại màn và đọc lại nếu spec khác ghi vào cùng DB giữa chừng);
  * phần của spec trong số tổng đọc thẳng từ DB theo mã đơn `E2EW13-` và người dùng `e2e-w13-*`.
@@ -1095,7 +1095,7 @@ for (const frame of FRAMES) {
       expectCleanWatch('bao-cao', w);
     });
 
-    test('4. Hoa hồng & giá sỉ: tiền và giá sỉ, form sửa %, đặt cả sản phẩm, về mặc định, nhập CSV xem trước', async ({ page }) => {
+    test('4. Hoa hồng, tab Mức hoa hồng: tiền và giá sỉ, form sửa %, đặt cả sản phẩm, về mặc định, nhập CSV xem trước', async ({ page }) => {
       test.setTimeout(300_000);
       const w = watch(page);
       const pct = (n: number) => `${n.toLocaleString('vi-VN', { maximumFractionDigits: 2 })}%`;
@@ -1125,11 +1125,14 @@ for (const frame of FRAMES) {
       expect((await putRate(`${W13}khong-co`, { rate: 5 })).status, 'biến thể không có thật').toBe(404);
 
       await openAdmin(page);
-      await gotoNav(page, 'Hoa hồng & giá sỉ');
-      await expect(page.getByRole('heading', { name: 'Hoa hồng & giá sỉ', level: 2 })).toBeVisible();
-      await expect(page.getByText(`Mức mặc định khi để trống: ${pct(defRate)}`)).toBeVisible();
-      await expect(page.getByText(`Trần mỗi biến thể: ${pct(maxRate)}`)).toBeVisible();
-      await page.getByRole('searchbox', { name: 'Tìm theo tên sản phẩm hoặc SKU' }).fill('E2EW13');
+      await gotoNav(page, 'Hoa hồng');
+      await expect(page.getByRole('tab', { name: 'Mức hoa hồng', exact: true })).toHaveAttribute('aria-selected', 'true');
+      await expect(page.getByText(`Để trống thì hưởng mức mặc định ${pct(defRate)}, trần ${pct(maxRate)}`)).toBeVisible();
+      const openMore = async (item: string) => {
+        await page.getByRole('button', { name: 'Thêm', exact: true }).click();
+        await page.getByRole('menuitem', { name: item, exact: true }).click();
+      };
+      await page.getByRole('searchbox', { name: 'Tìm theo tên sản phẩm hoặc mã hàng' }).fill('E2EW13');
       const card = page.locator('[data-commission-product]').filter({ hasText: PRODUCT.name });
       await expect(card).toHaveCount(1);
       const vrow = (sku: string) => card.locator('[data-commission-variation]').filter({ hasText: sku });
@@ -1213,6 +1216,9 @@ for (const frame of FRAMES) {
       await shot(page, 'hoa-hong', 'sau-khi-luu');
 
       // Áp một mức cho mọi biến thể chưa có %: chỉ kiểm ô và hộp xác nhận, bấm Huỷ để không đổi biến thể nào của DB dùng chung.
+      await openMore('Áp một mức cho nhiều món');
+      const drawer = page.getByRole('dialog');
+      await expect(drawer).toBeVisible();
       const fillBox = page.getByRole('textbox', { name: '% áp cho biến thể chưa có %', exact: true });
       if (await fillBox.count()) {
         const fillBtn = page.getByRole('button', { name: 'Áp dụng', exact: true }).first();
@@ -1230,7 +1236,11 @@ for (const frame of FRAMES) {
         await expect(dialog).toContainText('Đặt 10% cho');
         await dialog.getByRole('button', { name: 'Huỷ', exact: true }).click();
         expect(w.posts.filter((p) => /fill-missing/.test(p)), 'huỷ thì không gửi lệnh áp hàng loạt').toEqual([]);
+        await fillBox.fill('');
       } else note('hoa-hong', 'không còn biến thể hàng Tubu thiếu %: ô áp hàng loạt không hiện');
+      await drawer.getByRole('button', { name: 'Đóng', exact: true }).click();
+      await expect(drawer).toHaveCount(0);
+      await openMore('Nhập hoa hồng từ Excel');
 
       // Nhập CSV: chỉ xem trước (không bấm Áp dụng). Mỗi dòng một trạng thái, lời báo tiếng Việt.
       const csv = [`${VAR1.sku},15`, `${VAR2.sku},${maxRate + 5}`, 'E2EW13-KHONGCO,5', `${VAR1.sku},16`, 'E2EW13-V9,abc', `${VAR2.sku},mặc định`].join('\n');
@@ -1253,7 +1263,7 @@ for (const frame of FRAMES) {
       expectCleanWatch('hoa-hong', w);
     });
 
-    test('5. Thuế TNCN hoa hồng: tổng theo tháng giờ Việt Nam, MST/CCCD, tiền, tháng trống, lệnh rút cũ', async ({ page }) => {
+    test('5. Hoa hồng, tab Thuế: tổng theo tháng giờ Việt Nam, MST/CCCD, tiền, tháng trống, lệnh rút cũ', async ({ page }) => {
       test.setTimeout(300_000);
       const w = watch(page);
       const cur = new Date(CLOCK.at + VN_OFFSET_MS).toISOString().slice(0, 7);
@@ -1278,8 +1288,9 @@ for (const frame of FRAMES) {
 
       await openAdmin(page);
       const openTax = async () => {
-        await gotoNav(page, 'Thuế TNCN hoa hồng');
-        await expect(page.getByRole('heading', { name: 'Thuế TNCN hoa hồng', level: 2 })).toBeVisible();
+        await gotoNav(page, 'Hoa hồng');
+        await page.getByRole('tab', { name: 'Thuế', exact: true }).click();
+        await expect(page.getByRole('region', { name: 'Thuế thu nhập cá nhân theo tháng', exact: true })).toBeVisible();
       };
       await openTax();
       /** Tổng của tháng `ym` trên màn bằng số của API đọc ngay lúc kiểm; lệch (spec khác vừa ghi lệnh chi) thì mở lại màn, chọn lại tháng và đọc lại. */
@@ -1330,7 +1341,7 @@ for (const frame of FRAMES) {
 
       // Bỏ trống ô tháng: không báo lỗi lạ, không giữ số của tháng trước.
       await page.getByLabel('Tháng báo cáo: tháng', { exact: true }).selectOption('');
-      const afterBlank = (await page.getByRole('heading', { name: 'Khấu trừ thuế TNCN theo tháng' }).locator('xpath=ancestor::section[1]').innerText()).replace(/\s+/g, ' ');
+      const afterBlank = (await page.getByRole('region', { name: 'Thuế thu nhập cá nhân theo tháng', exact: true }).innerText()).replace(/\s+/g, ' ');
       note('thue-tncn', `bỏ trống ô tháng, vùng báo cáo hiện: ${afterBlank}`);
       expect(afterBlank, 'bỏ trống tháng: không NaN/undefined').not.toMatch(/NaN|undefined|Invalid|\[object/);
       expect(afterBlank, 'bỏ trống tháng: không giữ số của tháng trước').not.toContain('Tổng tháng');
@@ -1343,7 +1354,7 @@ for (const frame of FRAMES) {
       const order = legacy.locator('div.rounded-card').filter({ hasText: 'Vietcombank' }).filter({ hasText: CTV_A.name });
       await expect(order).toHaveCount(1);
       await expect(order).toContainText(vnd(500_000));
-      await expect(order).toContainText(`CTV: ${CTV_A.name} · mã E2EW13CA1`);
+      await expect(order).toContainText(`Cộng tác viên: ${CTV_A.name} · mã E2EW13CA1`);
       await expect(order).toContainText('Vietcombank · STK 0123456789 · NGUYEN VAN A');
       await expect(order).toContainText(/\d{2}:\d{2} \d{2}\/\d{2}\/\d{4}/);
       const postsBefore = w.posts.length;
@@ -1371,7 +1382,7 @@ for (const frame of FRAMES) {
       }
       if ((await paidRow.count()) === 0) note('thue-tncn', `không thấy lệnh đã chi của CTV A, vùng lệnh cũ hiện: ${(await legacy.innerText()).replace(/\s+/g, ' ').slice(0, 1500)}`);
       await expect(paidRow).toHaveCount(1);
-      await expect(paidRow).toContainText(`Hoa hồng ${vnd(6_000_000)} · khấu trừ thuế TNCN ${vnd(600_000)} · MST/CCCD ${CTV_A.taxId}`);
+      await expect(paidRow).toContainText(`Hoa hồng ${vnd(6_000_000)} · khấu trừ thuế thu nhập cá nhân ${vnd(600_000)} · MST/CCCD ${CTV_A.taxId}`);
       await expect(paidRow).toContainText('Đã chuyển khoản lúc: 00:30 01/03/2026');
       await expect(paidRow, 'lệnh chuyển hoa hồng vào Ví không nhầm với lệnh ngân hàng').toContainText('Chuyển vào Ví Tubu');
       await expectCleanScreen(page, 'thue-tncn-da-chi');
