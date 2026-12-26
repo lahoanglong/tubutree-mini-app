@@ -9,7 +9,7 @@ import { PrismaClient } from '@prisma/client';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { guardDbTarget, guardedPrismaOptions, parseDbTarget } from '../src/common/db-target-guard';
-import { main as cli } from '../src/modules/event-wheel/create-event.cli';
+import { CLI_ACTOR, main as cli } from '../src/modules/event-wheel/create-event.cli';
 import { EventWheelAdminService } from '../src/modules/event-wheel/event-wheel-admin.service';
 import { EventWheelService } from '../src/modules/event-wheel/event-wheel.service';
 import type { PrismaService } from '../src/prisma/prisma.service';
@@ -99,7 +99,12 @@ async function main() {
 
   // Từ đây chỉ là dựng cảnh trên DB tạm: bật sự kiện, dời giờ mở về trước, để quay thật.
   const admin = new EventWheelAdminService(prisma as unknown as PrismaService);
-  await admin.update(ev.id, { isActive: true, startsAt: new Date(Date.now() - 24 * 3_600_000) });
+  const made = await prisma.adminAuditLog.findMany({ where: { targetIds: { has: ev.id } } });
+  expect(
+    made.some((r) => r.action === 'EVENT_WHEEL_CREATE') && made.filter((r) => r.action === 'EVENT_WHEEL_PRIZE_SAVE').length === raw.prizes.length && made.every((r) => r.actorId === CLI_ACTOR),
+    'sổ quản trị có dòng tạo sự kiện và một dòng mỗi giải, người ghi là lệnh tạo',
+  );
+  await admin.update('kiem-admin', ev.id, { isActive: true, startsAt: new Date(Date.now() - 24 * 3_600_000) });
   const wheel = new EventWheelService(
     prisma as unknown as PrismaService,
     { get: async () => true } as never,

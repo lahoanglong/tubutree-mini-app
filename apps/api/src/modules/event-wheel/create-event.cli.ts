@@ -49,6 +49,9 @@ export interface EventSpec {
   deactivateOtherMissions: boolean;
 }
 
+/** Người ghi trong sổ `admin_audit_logs` khi sự kiện được tạo bằng lệnh này, không qua tài khoản quản trị nào. */
+export const CLI_ACTOR = 'create-event.cli';
+
 const SPEC_KEYS = ['event', 'prizes', 'missions', 'deactivateOtherMissions', 'note'];
 
 async function check<T extends object>(cls: new () => T, plain: unknown, where: string): Promise<{ value: T; errors: string[] }> {
@@ -260,17 +263,17 @@ export async function applySpec(prisma: PrismaClient, spec: EventSpec, plan: Pla
   return prisma.$transaction(
     async (tx) => {
       const admin = new EventWheelAdminService(tx as unknown as PrismaService);
-      const created = await admin.create(Object.assign(new CreateSeasonalEventDto(), spec.event, { isActive: false }));
+      const created = await admin.create(CLI_ACTOR, Object.assign(new CreateSeasonalEventDto(), spec.event, { isActive: false }));
       for (const [i, p] of spec.prizes.entries()) {
         const { variationId: _v, productId: _p, ...fields } = p;
         const g = plan.gifts.find((x) => x.index === i);
-        await admin.savePrize(created.id, Object.assign(new SavePrizeDto(), fields, g ? { sku: g.sku } : {}));
+        await admin.savePrize(CLI_ACTOR, created.id, Object.assign(new SavePrizeDto(), fields, g ? { sku: g.sku } : {}));
       }
-      for (const m of spec.missions) await admin.saveMission(created.id, m);
+      for (const m of spec.missions) await admin.saveMission(CLI_ACTOR, created.id, m);
       if (spec.deactivateOtherMissions) {
         for (const d of DEFAULT_MISSIONS) {
           if (spec.missions.some((m) => m.code === d.code)) continue;
-          await admin.saveMission(created.id, Object.assign(new SaveMissionDto(), { ...d, url: d.url ?? undefined, isActive: false }));
+          await admin.saveMission(CLI_ACTOR, created.id, Object.assign(new SaveMissionDto(), { ...d, url: d.url ?? undefined, isActive: false }));
         }
       }
       const row = await tx.seasonalEvent.findUniqueOrThrow({ where: { id: created.id }, select: { isActive: true } });

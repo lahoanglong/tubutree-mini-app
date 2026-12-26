@@ -1,4 +1,5 @@
 import { Body, Controller, Get, Param, Post, Put } from '@nestjs/common';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { SaveQuestDto, SaveQuestSettingsDto } from './event-quests.dto';
 import { EventQuestsAdminService } from './event-quests-admin.service';
@@ -14,22 +15,22 @@ export class EventQuestsAdminController {
   }
 
   @Put('events/:id/settings')
-  saveSettings(@Param('id') id: string, @Body() dto: SaveQuestSettingsDto) {
-    return this.admin.saveSettings(id, dto);
+  saveSettings(@CurrentUser('sub') adminId: string, @Param('id') id: string, @Body() dto: SaveQuestSettingsDto) {
+    return this.admin.saveSettings(adminId, id, dto);
   }
 
   @Put('events/:id/quests')
-  saveQuest(@Param('id') id: string, @Body() dto: SaveQuestDto) {
-    return this.admin.saveQuest(id, dto);
+  saveQuest(@CurrentUser('sub') adminId: string, @Param('id') id: string, @Body() dto: SaveQuestDto) {
+    return this.admin.saveQuest(adminId, id, dto);
   }
 
   @Post('events/:id/preset')
-  preset(@Param('id') id: string) {
-    return this.admin.presetDefault(id);
+  preset(@CurrentUser('sub') adminId: string, @Param('id') id: string) {
+    return this.admin.presetDefault(adminId, id);
   }
 
   @Post('events/:id/copy-from/:sourceId')
-  copyFrom(@Param('id') id: string, @Param('sourceId') sourceId: string) {
-    return this.admin.copyFrom(id, sourceId);
+  copyFrom(@CurrentUser('sub') adminId: string, @Param('id') id: string, @Param('sourceId') sourceId: string) {
+    return this.admin.copyFrom(adminId, id, sourceId);
   }
 }

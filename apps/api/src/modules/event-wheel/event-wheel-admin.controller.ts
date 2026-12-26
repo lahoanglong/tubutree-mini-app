@@ -1,4 +1,5 @@
 import { Body, Controller, Get, Param, Patch, Post, Put, Query } from '@nestjs/common';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import {
   CloneSeasonalEventDto,
@@ -25,18 +26,18 @@ export class EventWheelAdminController {
   }
 
   @Post('events')
-  create(@Body() dto: CreateSeasonalEventDto) {
-    return this.admin.create(dto);
+  create(@CurrentUser('sub') adminId: string, @Body() dto: CreateSeasonalEventDto) {
+    return this.admin.create(adminId, dto);
   }
 
   @Post('seed-christmas')
-  seedChristmas() {
-    return this.admin.seedChristmas();
+  seedChristmas(@CurrentUser('sub') adminId: string) {
+    return this.admin.seedChristmas(adminId);
   }
 
   @Post('presets/xmas-2026')
-  presetXmas2026() {
-    return this.admin.presetXmas2026();
+  presetXmas2026(@CurrentUser('sub') adminId: string) {
+    return this.admin.presetXmas2026(adminId);
   }
 
   /** Ô chọn quà hiện vật: phân loại đang bán, còn hàng; kèm tổng để báo số món thêm sau "Đồng bộ từ Pancake" (POST /pancake/sync). */
@@ -51,28 +52,33 @@ export class EventWheelAdminController {
   }
 
   @Patch('events/:id')
-  update(@Param('id') id: string, @Body() dto: UpdateSeasonalEventDto) {
-    return this.admin.update(id, dto);
+  update(@CurrentUser('sub') adminId: string, @Param('id') id: string, @Body() dto: UpdateSeasonalEventDto) {
+    return this.admin.update(adminId, id, dto);
   }
 
   @Post('events/:id/clone')
-  clone(@Param('id') id: string, @Body() dto: CloneSeasonalEventDto) {
-    return this.admin.clone(id, dto);
+  clone(@CurrentUser('sub') adminId: string, @Param('id') id: string, @Body() dto: CloneSeasonalEventDto) {
+    return this.admin.clone(adminId, id, dto);
   }
 
   @Put('events/:id/prizes')
-  savePrize(@Param('id') id: string, @Body() dto: SavePrizeDto) {
-    return this.admin.savePrize(id, dto);
+  savePrize(@CurrentUser('sub') adminId: string, @Param('id') id: string, @Body() dto: SavePrizeDto) {
+    return this.admin.savePrize(adminId, id, dto);
   }
 
   @Put('events/:id/missions')
-  saveMission(@Param('id') id: string, @Body() dto: SaveMissionDto) {
-    return this.admin.saveMission(id, dto);
+  saveMission(@CurrentUser('sub') adminId: string, @Param('id') id: string, @Body() dto: SaveMissionDto) {
+    return this.admin.saveMission(adminId, id, dto);
   }
 
   @Get('events/:id/stats')
   stats(@Param('id') id: string) {
     return this.admin.stats(id);
+  }
+
+  @Get('events/:id/history')
+  history(@Param('id') id: string, @Query('cursor') cursor?: string) {
+    return this.admin.history(id, typeof cursor === 'string' && cursor ? cursor.slice(0, 64) : undefined);
   }
 
   @Get('events/:id/campaign')
@@ -81,12 +87,12 @@ export class EventWheelAdminController {
   }
 
   @Put('events/:id/rates')
-  setRates(@Param('id') id: string, @Body() dto: SetPrizeRatesDto) {
-    return this.campaign.setRates(id, dto);
+  setRates(@CurrentUser('sub') adminId: string, @Param('id') id: string, @Body() dto: SetPrizeRatesDto) {
+    return this.campaign.setRates(adminId, id, dto);
   }
 
   @Put('events/:id/missions-active')
-  setMissionsActive(@Param('id') id: string, @Body() dto: SetMissionsActiveDto) {
-    return this.campaign.setMissionsActive(id, dto);
+  setMissionsActive(@CurrentUser('sub') adminId: string, @Param('id') id: string, @Body() dto: SetMissionsActiveDto) {
+    return this.campaign.setMissionsActive(adminId, id, dto);
   }
 }

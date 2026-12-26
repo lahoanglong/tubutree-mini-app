@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import type { SetMissionsActiveDto, SetPrizeRatesDto } from './dto/event-wheel-campaign.dto';
+import { auditedWheelUpdate } from './event-wheel-audit';
 import { dailySeries, ratesByTier, ratesToWeights, upsellRate, winRates } from './event-wheel-campaign.rules';
 
 const SERIES_DAYS = 14;
@@ -68,24 +69,26 @@ export class EventWheelCampaignService {
   }
 
   /** Đặt tỉ lệ trúng theo %: ghi `weight` của mọi giải thường đang bật trong một giao dịch. Quản trị phải nhập đủ và tổng 100%. */
-  async setRates(id: string, dto: SetPrizeRatesDto) {
-    await this.eventOrThrow(id);
-    const prizes = await this.prisma.seasonalEventPrize.findMany({ where: { eventId: id }, select: { id: true, isActive: true, isMilestoneReward: true, tierWeights: true } });
-    if (ratesByTier(prizes)) throw new BadRequestException(RATES_BY_TIER_MESSAGE);
-    const out = ratesToWeights(prizes, dto.rates);
-    if ('error' in out) throw new BadRequestException(out.error);
-    await this.prisma.$transaction([...out.weights].map(([prizeId, weight]) => this.prisma.seasonalEventPrize.update({ where: { id: prizeId }, data: { weight } })));
+  async setRates(actorId: string, id: string, dto: SetPrizeRatesDto) {
+    await auditedWheelUpdate(this.prisma, id, { actorId, action: 'EVENT_WHEEL_RATES' }, async (tx) => {
+      const prizes = await tx.seasonalEventPrize.findMany({ where: { eventId: id }, select: { id: true, isActive: true, isMilestoneReward: true, tierWeights: true } });
+      if (ratesByTier(prizes)) throw new BadRequestException(RATES_BY_TIER_MESSAGE);
+      const out = ratesToWeights(prizes, dto.rates);
+      if ('error' in out) throw new BadRequestException(out.error);
+      for (const [prizeId, weight] of out.weights) await tx.seasonalEventPrize.update({ where: { id: prizeId }, data: { weight } });
+    });
     return this.overview(id);
   }
 
   /** Bật hoặc tắt nhiều nhiệm vụ một lần. Mã không có trong sự kiện làm cả lô bị từ chối, không ghi nửa chừng. */
-  async setMissionsActive(id: string, dto: SetMissionsActiveDto) {
-    await this.eventOrThrow(id);
-    const codes = new Set(dto.items.map((i) => i.code));
-    if (codes.size !== dto.items.length) throw new BadRequestException('Một nhiệm vụ bị gửi hai lần.');
-    const have = await this.prisma.seasonalEventMission.findMany({ where: { eventId: id, code: { in: [...codes] } }, select: { code: true } });
-    if (have.length !== codes.size) throw new BadRequestException('Có nhiệm vụ không thuộc sự kiện này.');
-    await this.prisma.$transaction(dto.items.map((i) => this.prisma.seasonalEventMission.update({ where: { eventId_code: { eventId: id, code: i.code } }, data: { isActive: i.isActive } })));
+  async setMissionsActive(actorId: string, id: string, dto: SetMissionsActiveDto) {
+    await auditedWheelUpdate(this.prisma, id, { actorId, action: 'EVENT_WHEEL_MISSIONS_ACTIVE' }, async (tx) => {
+      const codes = new Set(dto.items.map((i) => i.code));
+      if (codes.size !== dto.items.length) throw new BadRequestException('Một nhiệm vụ bị gửi hai lần.');
+      const have = await tx.seasonalEventMission.findMany({ where: { eventId: id, code: { in: [...codes] } }, select: { code: true } });
+      if (have.length !== codes.size) throw new BadRequestException('Có nhiệm vụ không thuộc sự kiện này.');
+      for (const i of dto.items) await tx.seasonalEventMission.update({ where: { eventId_code: { eventId: id, code: i.code } }, data: { isActive: i.isActive } });
+    });
     return this.overview(id);
   }
 }

@@ -43,6 +43,7 @@ const EXPECTED: Record<string, Access> = {
   'PUT /admin/event-wheel/events/:id/prizes': ADMIN_ONLY,
   'PUT /admin/event-wheel/events/:id/missions': ADMIN_ONLY,
   'GET /admin/event-wheel/events/:id/stats': ADMIN_ONLY,
+  'GET /admin/event-wheel/events/:id/history': ADMIN_ONLY,
   'GET /admin/event-wheel/events/:id/campaign': ADMIN_ONLY,
   'PUT /admin/event-wheel/events/:id/rates': ADMIN_ONLY,
   'PUT /admin/event-wheel/events/:id/missions-active': ADMIN_ONLY,
