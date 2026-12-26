@@ -36,15 +36,16 @@ afterEach(() => {
  * Máy chủ giả: POST mở lượt `run-N`, GET `?runId=` trả lượt đó đã xong với báo cáo `reports[N-1]`. `cutIn`: lượt mới nhất của nguồn
  * là lượt khác (lịch tự chạy chen vào ngay sau).
  */
-function mount(opts: { enabled?: boolean; reports?: PartnerSyncReport[]; runStatus?: number; failed?: boolean; cutIn?: boolean }) {
+function mount(opts: { priceOnly?: boolean; missingEnv?: string[]; enabled?: boolean; reports?: PartnerSyncReport[]; runStatus?: number; failed?: boolean; cutIn?: boolean }) {
   let n = 0;
   const reports = opts.reports ?? [report()];
   const mine = () => runOf(`run-${n}`, opts.failed ? null : reports[n - 1]!, opts.failed ? 'FAILED' : 'DONE');
   const overview = (withRun: boolean) => ({
     body: {
       enabled: opts.enabled ?? true,
+      priceOnly: opts.priceOnly ?? true,
       sources: [
-        { source: 'chodeli', latest: n === 0 ? null : opts.cutIn ? runOf('cron-run', null, 'RUNNING') : mine(), lastApply: null },
+        { source: 'chodeli', missingEnv: opts.missingEnv ?? [], latest: n === 0 ? null : opts.cutIn ? runOf('cron-run', null, 'RUNNING') : mine(), lastApply: null },
         { source: 'lveb', latest: null, lastApply: null },
       ],
       run: withRun && n > 0 ? mine() : null,
@@ -165,6 +166,36 @@ describe('PartnerSyncCard', () => {
     click(runButton(busy.r, 'lveb'));
     await flush();
     expect(busy.r.container.querySelector('[data-partner-sync-note] [role="alert"]')).not.toBeNull();
+  });
+
+  it('máy chủ thiếu biến: nêu đúng tên biến, khoá nút của nguồn đó, nguồn kia vẫn bấm được', async () => {
+    const { r } = mount({ missingEnv: ['CHODELI_BASE_URL', 'CHODELI_BRANCH_CODE'] });
+    await flush();
+    expect(r.container.querySelector('[data-partner-sync-source="chodeli"]')?.textContent).toContain('Máy chủ thiếu biến CHODELI_BASE_URL, CHODELI_BRANCH_CODE.');
+    expect(runButton(r, 'chodeli').disabled).toBe(true);
+    expect(runButton(r, 'lveb').disabled).toBe(false);
+  });
+
+  it('chỉ khớp giá mà nguồn không trả giá món nào: không được nói "đã khớp"', async () => {
+    const empty = report({ priceOnly: true, halted: ['EMPTY_FEED'], planned: { ...report().planned, create: 0, price: 0, stockUp: 0 } });
+    const { r } = mount({ reports: [empty] });
+    await flush();
+    click(runButton(r, 'chodeli'));
+    await flush();
+    await flush();
+    expect(note(r)).toBe('Chợ Deli: nguồn không trả đủ giá, chưa đổi giá món nào.');
+    expect(partnerSyncConfirmText(report({ priceOnly: true, halted: ['FEED_INCOMPLETE'] }))).toContain('Nguồn đọc chưa trọn: có món chưa được khớp giá.');
+  });
+
+  it('câu mô tả theo chế độ; chỉ khớp giá thì hộp xác nhận nói số món không có giá ở nguồn', async () => {
+    const only = mount({});
+    await flush();
+    expect(only.r.container.textContent).toContain('Chỉ khớp giá, không ẩn hay thêm món.');
+    const full = mount({ priceOnly: false });
+    await flush();
+    expect(full.r.container.textContent).toContain('Giá, tồn, món mới và món ngừng bán.');
+    const planned = { ...report().planned, create: 0, stockUp: 0, price: 124, missing: 320 };
+    expect(partnerSyncConfirmText(report({ priceOnly: true, planned }))).toBe('Sẽ đổi giá 124.\n320 món đang bán không có giá ở nguồn: giữ nguyên.');
   });
 
   it('câu số: bỏ mục 0; phần bị chặn vì nguồn chưa trọn', () => {

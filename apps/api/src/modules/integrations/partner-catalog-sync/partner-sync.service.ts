@@ -5,7 +5,7 @@ import { LVEB_SKU_PREFIX, LVEB_STOREFRONT_SLUG } from '../../catalog/lveb/lveb-i
 import { CHODELI_STOREFRONT_ID_KEY, FOOD_SYNC_SCHEDULE_KEY, isOn } from '../chodeli/chodeli-flags';
 import { CHODELI_MUA_HO_SKU_PREFIX } from '@tubutree/shared-types';
 import { CHODELI_SKU_PREFIX } from '../chodeli/chodeli-plan';
-import { PARTNER_SYNC_ENABLED_KEY, PARTNER_SYNC_STOCK_KEY, partnerStockLevel, partnerSyncOn } from './partner-sync.flags';
+import { PARTNER_SYNC_ENABLED_KEY, PARTNER_SYNC_FULL_KEY, PARTNER_SYNC_STOCK_KEY, partnerStockLevel, partnerSyncOn } from './partner-sync.flags';
 import {
   planPartnerSync,
   type ConfirmSkus,
@@ -26,7 +26,7 @@ export interface PartnerConfigReader {
 
 export type PartnerFeedFetcher = (source: PartnerSource) => Promise<PartnerFeed>;
 
-export type PartnerSyncErrorCode = 'storefront_not_set' | 'storefront_invalid' | 'sync_disabled' | 'already_running' | 'other_sync_on' | 'confirm_invalid';
+export type PartnerSyncErrorCode = 'source_not_configured' | 'storefront_not_set' | 'storefront_invalid' | 'sync_disabled' | 'already_running' | 'other_sync_on' | 'confirm_invalid';
 
 export class PartnerSyncError extends Error {
   constructor(
@@ -62,7 +62,9 @@ export interface PartnerSyncReport {
   source: PartnerSource;
   mode: 'dry-run' | 'apply';
   feed: { items: number; complete: boolean };
-  planned: PlanCounts & { keptOff: number; newOutOfStock: number; hideBlocked: number; createBlocked: number; priceBlocked: number };
+  /** Lượt chỉ khớp giá. Dòng lượt cũ trong DB không có trường này và `planned.missing`. */
+  priceOnly?: boolean;
+  planned: PlanCounts & { keptOff: number; newOutOfStock: number; hideBlocked: number; createBlocked: number; priceBlocked: number; missing?: number };
   written: { create: number; price: number; stock: number; hide: number; unhide: number; adopt: number; conflict: number };
   halted: HaltReason[];
   samples: {
@@ -77,6 +79,10 @@ const SOURCE_META: Record<PartnerSource, { prefix: string; brand: string }> = {
   chodeli: { prefix: CHODELI_SKU_PREFIX, brand: 'Chợ Deli' },
   lveb: { prefix: LVEB_SKU_PREFIX, brand: 'La Vie Est Belle' },
 };
+
+/** Món Mua hộ (CDL-MH-…) thuộc bộ đồng bộ Mua hộ: không đụng. So cả tiền tố "CDL-MH-": SKU cũ CDL-<8 ký tự> có thể bắt đầu bằng MH. */
+export const isManagedSku = (source: PartnerSource, sku: string): boolean =>
+  sku.startsWith(SOURCE_META[source].prefix) && !(source === 'chodeli' && sku.startsWith(CHODELI_MUA_HO_SKU_PREFIX));
 
 const asRecord = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? { ...(v as Record<string, unknown>) } : {});
 
@@ -112,7 +118,7 @@ export function toReport(source: PartnerSource, mode: 'dry-run' | 'apply', feed:
     source,
     mode,
     feed: { items: feed.items.length, complete: feed.complete },
-    planned: { ...plan.counts, keptOff: plan.keptOff, newOutOfStock: plan.newOutOfStock, hideBlocked: plan.hideBlocked, createBlocked: plan.createBlocked, priceBlocked: plan.priceBlocked },
+    planned: { ...plan.counts, keptOff: plan.keptOff, newOutOfStock: plan.newOutOfStock, hideBlocked: plan.hideBlocked, createBlocked: plan.createBlocked, priceBlocked: plan.priceBlocked, missing: plan.missing },
     written: emptyWritten(),
     halted: plan.halted,
     samples: {
@@ -194,8 +200,9 @@ export class PartnerSyncService {
     const feed = await this.fetchFeed(source);
     const stockLevel = partnerStockLevel(await this.config.get<unknown>(PARTNER_SYNC_STOCK_KEY, undefined));
     const { existing, takenSkus } = await this.load(source, storefrontId, feed);
-    const plan = planPartnerSync(feed, existing, { source, stockLevel, takenSkus, confirmed });
-    const report = toReport(source, opts.apply ? 'apply' : 'dry-run', feed, plan);
+    const priceOnly = !partnerSyncOn(await this.config.get<unknown>(PARTNER_SYNC_FULL_KEY, false));
+    const plan = planPartnerSync(feed, existing, { source, priceOnly, stockLevel, takenSkus, confirmed });
+    const report: PartnerSyncReport = { ...toReport(source, opts.apply ? 'apply' : 'dry-run', feed, plan), priceOnly };
     // Số kế hoạch lên dòng lượt trước khi ghi sản phẩm: lượt ghi chết giữa chừng vẫn để lại "định làm gì". Lượt xem thử lưu đủ SKU phần bị
     // dừng, để lượt ghi người bấm sau đó chỉ làm đúng các món đã xem.
     await this.prisma.partnerCatalogSyncRun.update({
@@ -203,7 +210,7 @@ export class PartnerSyncService {
       data: { report: report as unknown as Prisma.InputJsonValue, ...(opts.apply ? {} : { confirmSkus: plan.confirmable as unknown as Prisma.InputJsonValue }) },
     });
     if (!opts.apply) return report;
-    report.written = await this.prisma.$transaction((tx) => this.write(tx, source, storefrontId, plan, runId, opts.actorId ?? null), { timeout: 120_000, maxWait: 10_000 });
+    report.written = await this.prisma.$transaction((tx) => this.write(tx, source, storefrontId, plan, priceOnly, runId, opts.actorId ?? null), { timeout: 120_000, maxWait: 10_000 });
     return report;
   }
 
@@ -239,8 +246,7 @@ export class PartnerSyncService {
     });
     const existing: ExistingItem[] = [];
     for (const p of rows) {
-      // Món Mua hộ (CDL-MH-…) thuộc bộ đồng bộ Mua hộ: không đụng. So cả tiền tố "CDL-MH-": SKU cũ CDL-<8 ký tự> có thể bắt đầu bằng MH.
-      const own = p.variations.filter((v) => v.sku.startsWith(prefix) && !(source === 'chodeli' && v.sku.startsWith(CHODELI_MUA_HO_SKU_PREFIX)));
+      const own = p.variations.filter((v) => isManagedSku(source, v.sku));
       if (own.length === 0) continue;
       const v = own[0]!;
       existing.push({
@@ -269,11 +275,23 @@ export class PartnerSyncService {
     return { existing, takenSkus: new Set(taken.map((t) => t.sku).filter((s) => !managed.has(s))) };
   }
 
-  private async write(tx: Prisma.TransactionClient, source: PartnerSource, storefrontId: string, plan: PartnerPlan, runId: string, actorId: string | null): Promise<PartnerSyncReport['written']> {
+  private async write(
+    tx: Prisma.TransactionClient,
+    source: PartnerSource,
+    storefrontId: string,
+    plan: PartnerPlan,
+    priceOnly: boolean,
+    runId: string,
+    actorId: string | null,
+  ): Promise<PartnerSyncReport['written']> {
     const written = emptyWritten();
     // Cờ có thể bị tắt trong lúc đọc nguồn (lượt LVEB đọc vài phút): xem lại trong giao dịch.
     const flag = await tx.systemConfig.findUnique({ where: { key: PARTNER_SYNC_ENABLED_KEY }, select: { value: true } });
     if (!partnerSyncOn(flag?.value)) throw new PartnerSyncError('sync_disabled', `${PARTNER_SYNC_ENABLED_KEY} bị tắt giữa lượt: huỷ, chưa ghi gì`);
+    if (!priceOnly) {
+      const full = await tx.systemConfig.findUnique({ where: { key: PARTNER_SYNC_FULL_KEY }, select: { value: true } });
+      if (!partnerSyncOn(full?.value)) throw new PartnerSyncError('sync_disabled', `${PARTNER_SYNC_FULL_KEY} bị tắt giữa lượt: huỷ, chưa ghi gì`);
+    }
     if (source === 'chodeli') {
       const daily = await tx.systemConfig.findUnique({ where: { key: FOOD_SYNC_SCHEDULE_KEY }, select: { value: true } });
       if (isOn(daily?.value)) throw new PartnerSyncError('other_sync_on', `${FOOD_SYNC_SCHEDULE_KEY} bật giữa lượt: huỷ, chưa ghi gì`);
@@ -348,7 +366,7 @@ export class PartnerSyncService {
 
     const prices = plan.ops.filter((o) => o.price).slice(0, AUDIT_PRICE_CAP).map((o) => ({ sku: o.newSku ?? o.sku, from: o.price!.from, to: o.price!.to }));
     await tx.adminAuditLog.create({
-      data: { actorId: actorId ?? PARTNER_SYNC_SYSTEM_ACTOR, action: PARTNER_SYNC_AUDIT_ACTION, targetType: 'STOREFRONT', targetIds: [storefrontId], payload: { runId, source, written, prices } },
+      data: { actorId: actorId ?? PARTNER_SYNC_SYSTEM_ACTOR, action: PARTNER_SYNC_AUDIT_ACTION, targetType: 'STOREFRONT', targetIds: [storefrontId], payload: { runId, source, priceOnly, written, prices } },
     });
     return written;
   }

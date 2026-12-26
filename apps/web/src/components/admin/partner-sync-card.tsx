@@ -36,7 +36,8 @@ export function partnerSyncConfirmText(r: PartnerSyncReport): string {
   if (r.halted.includes('TOO_MANY_HIDES')) lines.push(`Ẩn ${r.planned.hideBlocked} món ngừng bán: nhiều hơn mức an toàn. Bấm Ghi là đồng ý ẩn đúng số này.`);
   if (r.halted.includes('TOO_MANY_CREATES')) lines.push(`Thêm ${r.planned.createBlocked} món mới: nhiều hơn mức an toàn. Bấm Ghi là đồng ý thêm đúng số này.`);
   if (r.halted.includes('TOO_MANY_PRICES')) lines.push(`Đổi giá ${r.planned.priceBlocked} món cùng lúc: nhiều hơn mức an toàn. Bấm Ghi là đồng ý đổi giá đúng số này.`);
-  if (r.halted.includes('EMPTY_FEED') || r.halted.includes('FEED_INCOMPLETE')) lines.push('Nguồn đọc chưa trọn nên lượt này không ẩn món nào.');
+  if (r.halted.includes('EMPTY_FEED') || r.halted.includes('FEED_INCOMPLETE')) lines.push(r.priceOnly ? 'Nguồn đọc chưa trọn: có món chưa được khớp giá.' : 'Nguồn đọc chưa trọn nên lượt này không ẩn món nào.');
+  if (r.priceOnly && r.planned.missing) lines.push(`${r.planned.missing} món đang bán không có giá ở nguồn: giữ nguyên.`);
   if (r.planned.reject > 0) lines.push(`${r.planned.reject} dòng bị bỏ qua (giá lệch quá 5 lần, đổi đơn vị, mã trùng…).`);
   return lines.join('\n');
 }
@@ -103,8 +104,12 @@ export function PartnerSyncCard() {
       setNote({ tone: 'success', text: `${name}: đã ${partnerSyncChanges(r, 'written')}.${conflict}` });
       return;
     }
+    if (plannedTotal(r) === 0 && r.priceOnly && (r.halted.includes('EMPTY_FEED') || r.halted.includes('FEED_INCOMPLETE'))) {
+      setNote({ tone: 'warning', text: `${name}: nguồn không trả đủ giá, chưa đổi giá món nào.` });
+      return;
+    }
     if (plannedTotal(r) === 0) {
-      setNote({ tone: 'info', text: `${name}: đã khớp với nguồn, không có gì để đổi.` });
+      setNote({ tone: 'info', text: `${name}: đã khớp với nguồn, không có gì để đổi.${r.planned.reject > 0 ? ` ${r.planned.reject} dòng bị bỏ qua.` : ''}` });
       return;
     }
     if (!enabled) {
@@ -125,7 +130,7 @@ export function PartnerSyncCard() {
       <h2 id="partner-sync-title" className="font-display text-sm font-semibold text-stone-900">
         Đồng bộ đối tác
       </h2>
-      <p className="mt-0.5 text-xs text-stone-600">Giá, tồn, món mới và món ngừng bán. Tự chạy mỗi ngày khi bật cờ &quot;Đồng bộ đối tác&quot;.</p>
+      <p className="mt-0.5 text-xs text-stone-600">{q.data?.priceOnly === true ? 'Chỉ khớp giá, không ẩn hay thêm món.' : 'Giá, tồn, món mới và món ngừng bán.'} Tự chạy mỗi ngày khi bật cờ &quot;Đồng bộ đối tác&quot;.</p>
       <ul className="mt-3 divide-y divide-stone-100">
         {SOURCES.map((s) => (
           <SourceRow
@@ -168,13 +173,14 @@ function SourceRow({
   onRun,
 }: {
   source: PartnerSyncSource;
-  entry?: { latest: PartnerSyncRun | null; lastApply: PartnerSyncRun | null };
+  entry?: { missingEnv?: string[]; latest: PartnerSyncRun | null; lastApply: PartnerSyncRun | null };
   busy: boolean;
   running: boolean;
   onRun: () => void;
 }) {
   const last = entry?.lastApply;
-  const failed = entry?.latest?.status === 'FAILED' ? entry.latest : null;
+  const missingEnv = entry?.missingEnv ?? [];
+  const failed = missingEnv.length === 0 && entry?.latest?.status === 'FAILED' ? entry.latest : null;
   const line =
     running || entry?.latest?.status === 'RUNNING'
       ? 'Đang chạy…'
@@ -188,9 +194,14 @@ function SourceRow({
         <p className="truncate text-xs text-stone-600" data-partner-sync-line>
           {line}
         </p>
+        {missingEnv.length > 0 && (
+          <p className="break-words text-xs text-danger-fg" data-partner-sync-missing-env>
+            Máy chủ thiếu biến {missingEnv.join(', ')}. Nhờ kỹ thuật đặt rồi mới đồng bộ được.
+          </p>
+        )}
         {failed && !running && <p className="truncate text-xs text-danger-fg">Lượt gần nhất lỗi{failed.error ? `: ${failed.error}` : ''}</p>}
       </div>
-      <button type="button" disabled={busy} aria-busy={running} onClick={onRun} className={`${BTN_XS_PRIMARY} shrink-0`}>
+      <button type="button" disabled={busy || missingEnv.length > 0} aria-busy={running} onClick={onRun} className={`${BTN_XS_PRIMARY} shrink-0`}>
         Đồng bộ ngay
       </button>
     </li>

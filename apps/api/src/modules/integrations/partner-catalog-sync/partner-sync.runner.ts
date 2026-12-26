@@ -13,7 +13,7 @@ import { NotificationsService } from '../../notifications/notifications.service'
 import { OPS_NOTICE_MAX, opsAlertLine } from '../../ops/ops-alert-line';
 import { SystemConfigService } from '../../system-config/system-config.service';
 import { ChodeliMenuClient } from '../chodeli/chodeli-client';
-import { PARTNER_SYNC_ENABLED_KEY, partnerSyncOn } from './partner-sync.flags';
+import { PARTNER_SYNC_ENABLED_KEY, PARTNER_SYNC_FULL_KEY, partnerSyncOn } from './partner-sync.flags';
 import type { PartnerFeed, PartnerSource } from './partner-sync.plan';
 import { PartnerSyncError, PartnerSyncService, type PartnerSyncOptions, type PartnerSyncReport } from './partner-sync.service';
 import { fetchChodeliFeed, fetchLvebFeed, lvebFetchText } from './partner-sync.sources';
@@ -37,8 +37,19 @@ export interface PartnerSyncRunView {
 
 export interface PartnerSyncOverview {
   enabled: boolean;
-  sources: { source: PartnerSource; latest: PartnerSyncRunView | null; lastApply: PartnerSyncRunView | null }[];
+  /** true: chỉ khớp giá món đã có (mặc định). */
+  priceOnly: boolean;
+  /** `missingEnv`: tên biến môi trường nguồn cần mà máy chủ chưa đặt (chỉ tên, không giá trị). */
+  sources: { source: PartnerSource; missingEnv: string[]; latest: PartnerSyncRunView | null; lastApply: PartnerSyncRunView | null }[];
   run: PartnerSyncRunView | null;
+}
+
+const SOURCE_ENV: Record<PartnerSource, readonly string[]> = { chodeli: ['CHODELI_BASE_URL', 'CHODELI_BRANCH_CODE'], lveb: [] };
+const missingEnv = (source: PartnerSource): string[] => SOURCE_ENV[source].filter((k) => (process.env[k] ?? '').trim() === '');
+
+function assertSourceConfigured(source: PartnerSource): void {
+  const missing = missingEnv(source);
+  if (missing.length > 0) throw new PartnerSyncError('source_not_configured', `Máy chủ thiếu biến ${missing.join(', ')}`);
 }
 
 const RUN_SELECT = { id: true, mode: true, trigger: true, status: true, error: true, startedAt: true, finishedAt: true, report: true } as const;
@@ -64,13 +75,13 @@ export class PartnerSyncRunner {
 
   private async fetchFeed(source: PartnerSource): Promise<PartnerFeed> {
     if (source === 'lveb') return fetchLvebFeed(lvebFetchText());
-    const branch = (process.env.CHODELI_BRANCH_CODE ?? '').trim();
-    if (!branch) throw new PartnerSyncError('storefront_not_set', 'CHODELI_BRANCH_CODE chưa đặt trên máy chủ');
-    return fetchChodeliFeed(new ChodeliMenuClient(process.env.CHODELI_BASE_URL), branch);
+    assertSourceConfigured(source);
+    return fetchChodeliFeed(new ChodeliMenuClient(process.env.CHODELI_BASE_URL), (process.env.CHODELI_BRANCH_CODE ?? '').trim());
   }
 
   /** Mở lượt (lỗi cờ/đang chạy ném ngay cho admin thấy), chạy phần còn lại ở nền. */
   async start(source: PartnerSource, opts: PartnerSyncOptions, actorId: string): Promise<{ runId: string }> {
+    assertSourceConfigured(source);
     const svc = this.service();
     if (opts.apply && opts.confirmRunId) await svc.confirmedSkus(source, opts.confirmRunId);
     const runId = await svc.claim(source, opts.apply ? 'apply' : 'dry-run', 'admin', actorId);
@@ -83,6 +94,7 @@ export class PartnerSyncRunner {
 
   async overview(runId?: string): Promise<PartnerSyncOverview> {
     const enabled = partnerSyncOn(await this.config.get<unknown>(PARTNER_SYNC_ENABLED_KEY, false));
+    const priceOnly = !partnerSyncOn(await this.config.get<unknown>(PARTNER_SYNC_FULL_KEY, false));
     const run = runId ? await this.prisma.partnerCatalogSyncRun.findUnique({ where: { id: runId }, select: RUN_SELECT }) : null;
     const sources = await Promise.all(
       PARTNER_SOURCES.map(async (source) => {
@@ -90,10 +102,10 @@ export class PartnerSyncRunner {
           this.prisma.partnerCatalogSyncRun.findFirst({ where: { source }, orderBy: { startedAt: 'desc' }, select: RUN_SELECT }),
           this.prisma.partnerCatalogSyncRun.findFirst({ where: { source, mode: 'apply', status: 'DONE' }, orderBy: { startedAt: 'desc' }, select: RUN_SELECT }),
         ]);
-        return { source, latest: latest && view(latest), lastApply: lastApply && view(lastApply) };
+        return { source, missingEnv: missingEnv(source), latest: latest && view(latest), lastApply: lastApply && view(lastApply) };
       }),
     );
-    return { enabled, sources, run: run && view(run) };
+    return { enabled, priceOnly, sources, run: run && view(run) };
   }
 
   @Cron(PARTNER_SYNC_CHODELI_CRON, { name: 'partner-sync.chodeli', timeZone: CRON_TZ })
@@ -124,9 +136,13 @@ export class PartnerSyncRunner {
     if (report.halted.includes('TOO_MANY_HIDES')) parts.push(`${report.planned.hideBlocked} món vắng ở nguồn, quá ngưỡng nên chưa ẩn món nào`);
     if (report.halted.includes('TOO_MANY_CREATES')) parts.push(`${report.planned.createBlocked} món mới, quá ngưỡng nên chưa tạo món nào`);
     if (report.halted.includes('TOO_MANY_PRICES')) parts.push(`${report.planned.priceBlocked} món đổi giá cùng lúc, quá ngưỡng nên chưa đổi giá món nào`);
-    if (report.halted.includes('EMPTY_FEED')) parts.push('nguồn trả danh mục trống nên chưa ẩn món nào');
-    else if (report.halted.includes('FEED_INCOMPLETE')) parts.push('nguồn đọc chưa trọn (trang lỗi hoặc dòng sai khuôn) nên chưa ẩn món nào');
-    if (report.planned.reject > 0) parts.push(`${report.planned.reject} dòng bị bỏ (giá lệch quá 5 lần, đổi đơn vị, mã trùng…)`);
+    if (report.halted.includes('EMPTY_FEED')) parts.push(report.priceOnly ? 'nguồn không trả giá món nào nên chưa đổi giá' : 'nguồn trả danh mục trống nên chưa ẩn món nào');
+    else if (report.halted.includes('FEED_INCOMPLETE'))
+      parts.push(`nguồn đọc chưa trọn (trang lỗi hoặc dòng sai khuôn) nên ${report.priceOnly ? 'có món chưa được khớp giá' : 'chưa ẩn món nào'}`);
+    if (report.planned.reject > 0) {
+      const refs = report.samples.reject.slice(0, 3).map((r) => r.ref);
+      parts.push(`${report.planned.reject} dòng giữ nguyên (giá lệch quá 5 lần, đổi đơn vị, mã trùng…)${refs.length > 0 ? `: ${refs.join(', ')}` : ''}`);
+    }
     if (parts.length > 0) await this.alert(source, parts.join('; '));
   }
 

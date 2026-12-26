@@ -26,7 +26,8 @@ const slugPart = (s: string): string =>
     .slice(0, 60);
 
 /**
- * Danh mục B2C đã duyệt của ERP Chợ Deli, chỉ dòng `catalogType = "STANDARD"` (hàng Mua hộ đi bộ đồng bộ riêng, sau cờ riêng).
+ * Danh mục B2C đã duyệt của ERP Chợ Deli. Giá chỉ lấy từ dòng `catalogType = "STANDARD"`; dòng Mua hộ (bộ đồng bộ riêng, sau cờ riêng) chỉ ghi
+ * nhận là có mặt ở nguồn (`unreadable`), để món đó không bị coi là ngừng bán.
  * Mỗi dòng chỉ đọc các trường khai trong `muaHoItemSchema` (zod bỏ mọi trường khác), nên phí Mua hộ, giá vốn, NCC có lỡ xuất hiện trong
  * câu trả lời cũng không vào Tubu. Dòng STANDARD đã qua rào giá DAILY phía ERP, nên đơn gửi sang ERP (hợp đồng v2.0 mục C1) nhận được.
  */
@@ -38,8 +39,16 @@ export async function fetchChodeliFeed(client: ChodeliMenuClient, branchCode: st
 
   const feed: PartnerFeed = { items: [], complete: true, rejected: [], unreadable: [] };
   const counts = new Map<string, number>();
-  // Dòng Mua hộ đi bộ đồng bộ khác: bỏ trước khi đọc, để một dòng Mua hộ sai khuôn không làm nguồn hàng thường "không trọn".
-  const rows = env.data.items.filter((row) => (row as { catalogType?: unknown } | null)?.catalogType !== 'MUA_HO').map((row) => muaHoItemSchema.safeParse(row));
+  // Dòng Mua hộ không cấp giá cho bộ này (đơn ERP chỉ nhận hàng của bảng giá ngày) nhưng món vẫn có ở nguồn: món Mua hộ
+  // chưa đổi sang `CDL-MH-…` mang SKU cũ `CDL-<8 ký tự>` như hàng thường. Chỉ cần mã của dòng; dòng sai khuôn khác không làm nguồn hàng thường "không trọn".
+  const standardRows: unknown[] = [];
+  for (const raw of env.data.items) {
+    const r = raw as { sku?: unknown; catalogType?: unknown } | null;
+    if (r?.catalogType !== 'MUA_HO') standardRows.push(raw);
+    else if (typeof r.sku === 'string' && r.sku.trim() !== '') feed.unreadable.push(`${CHODELI_SKU_PREFIX}${r.sku}`);
+    else feed.complete = false;
+  }
+  const rows = standardRows.map((row) => muaHoItemSchema.safeParse(row));
   for (const p of rows) if (p.success) counts.set(p.data.sku, (counts.get(p.data.sku) ?? 0) + 1);
   for (const parsed of rows) {
     if (!parsed.success) {
@@ -118,7 +127,11 @@ export async function fetchLvebFeed(fetchText: FetchText): Promise<PartnerFeed> 
     });
   }
   // Có trên danh mục mà trang chi tiết lỗi (hoặc quá trần số trang): cửa hàng vẫn bán, không được ẩn.
-  for (const slug of listed) if (!read.has(slug)) feed.unreadable.push(`${LVEB_SKU_PREFIX}${slug}`);
+  for (const slug of listed) {
+    if (read.has(slug)) continue;
+    feed.rejected.push({ key: slug, reason: 'PAGE_UNREADABLE' });
+    feed.unreadable.push(`${LVEB_SKU_PREFIX}${slug}`);
+  }
   return feed;
 }
 

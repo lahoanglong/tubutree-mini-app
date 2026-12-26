@@ -49,6 +49,20 @@ describe('fetchChodeliFeed (GET /api/public/b2c-catalog)', () => {
     expect(f.complete).toBe(false);
   });
 
+  it('dòng Mua hộ là có mặt ở nguồn (không ẩn), nhưng không cấp giá', async () => {
+    const f = await fetchChodeliFeed(client({ branch: 'HCM', items: [row(), row({ sku: 'cmmuaho00000abcd1234', catalogType: 'MUA_HO' })] }), 'HCM');
+    expect(f.items.map((i) => i.key)).toEqual([ERP_ID]);
+    expect(f.unreadable).toEqual(['CDL-cmmuaho00000abcd1234']);
+    expect(f.rejected).toEqual([]);
+    expect(f.complete).toBe(true);
+  });
+
+  it('dòng Mua hộ không có mã: không biết món nào có mặt, nguồn không trọn', async () => {
+    const f = await fetchChodeliFeed(client({ branch: 'HCM', items: [row(), { catalogType: 'MUA_HO', name: 'x' }] }), 'HCM');
+    expect(f.complete).toBe(false);
+    expect(f.items).toHaveLength(1);
+  });
+
   it('dòng Mua hộ sai khuôn: bỏ qua, nguồn hàng thường vẫn trọn', async () => {
     const f = await fetchChodeliFeed(client({ branch: 'HCM', items: [row(), { catalogType: 'MUA_HO', sku: 'MH1' }] }), 'HCM');
     expect(f.complete).toBe(true);
@@ -86,6 +100,10 @@ describe('fetchLvebFeed (web lavieestbelle.vn)', () => {
     expect(f.items[0]).toEqual(expect.objectContaining({ unit: null, slugBase: 'lveb-rose', images: ['https://cdn.lavieestbelle.vn/media/images/products/1/rose.jpg'] }));
     expect(f.items[0]!.tags).toContain('hoa-tuoi-hcm');
     expect(f.unreadable.sort()).toEqual(['LVEB-contact', 'LVEB-tulip']);
+    expect(f.rejected).toEqual([
+      { key: 'contact', reason: 'PRICE_INVALID' },
+      { key: 'tulip', reason: 'PAGE_UNREADABLE' },
+    ]);
     expect(f.complete).toBe(true);
   });
 
