@@ -1,7 +1,8 @@
+import { readFileSync } from 'node:fs';
 import { FORBIDDEN_TERMS } from '@tubutree/app-core/shop-copy';
 import { claimsIn } from '@tubutree/app-core/commerce/copy-claims-guard';
 import { describe, expect, it } from 'vitest';
-import { TET_COPY, TET_COPY_STATUS, TET_GIFT_COPY } from './tet-landing-copy';
+import { TET_COPY, TET_COPY_STATUS, TET_EVE, TET_GIFT_COPY, tetCountdownLead } from './tet-landing-copy';
 
 describe('chữ trang Tết (bản nháp chờ chủ duyệt)', () => {
   it('đánh dấu rõ là bản nháp', () => {
@@ -31,9 +32,16 @@ describe('chữ trang Tết (bản nháp chờ chủ duyệt)', () => {
     }
   });
 
+  it('mốc giao thừa của web khớp mốc mặc định ở API: lệch thì nhãn "đến Tết" lặng lẽ thành "Ưu đãi kết thúc sau"', () => {
+    const api = readFileSync(new URL('../../../api/src/modules/campaigns/tet-landing.ts', import.meta.url), 'utf8');
+    expect(api).toContain(`TET_DEFAULT_COUNTDOWN_TO = '${TET_EVE}'`);
+    expect(tetCountdownLead(TET_EVE)).toBe(TET_COPY.countdownToTet);
+    expect(tetCountdownLead('2027-01-20T16:59:59.000Z')).toBe(TET_COPY.countdownLead);
+  });
+
   it('không dùng từ trong danh sách cấm của chữ gian hàng', () => {
     const plain = Object.values(TET_COPY).filter((v) => typeof v === 'string') as string[];
-    const all = [...plain, ...Object.values(TET_COPY.units), TET_COPY.couponMinOrder('x'), TET_COPY.couponValidUntil('x')];
+    const all = [...plain, ...Object.values(TET_COPY.units), TET_COPY.couponMinOrder('x'), TET_COPY.couponValidUntil('x'), TET_COPY.orderBy('x')];
     for (const text of all) for (const f of FORBIDDEN_TERMS) expect(f.pattern.test(text), `${text} ~ ${f.pattern}`).toBe(false);
   });
 });

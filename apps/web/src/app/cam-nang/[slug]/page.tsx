@@ -16,7 +16,7 @@ import { ListingBreadcrumb } from '@/components/layouts/listing-layout';
 import { SectionHeader } from '@/components/mini';
 import { JsonLd } from '@/components/seo/json-ld';
 import { PageHeader } from '@/components/ui/page-header';
-import { loadTetComboLinks } from '@/lib/article-tet-combos';
+import { loadTetComboLinks, loadTetPageOpen } from '@/lib/article-tet-combos';
 import { READER_COPY } from '@/lib/article-reader-copy';
 import { articleCrumbs, articleJsonLd, articleMetadata, articlePath, fetchArticle, GUIDE_PATH, topicPath, type ArticleDetail } from '@/lib/articles';
 import { ApiNotFoundError, createServerHttp } from '@/lib/core-http-server';
@@ -69,8 +69,9 @@ export default async function GuideArticlePage({ params }: { params: Promise<{ s
   if (!a) notFound();
   // Slug cũ thường đã 301 ở middleware; lối này đỡ lúc middleware chưa kịp có bảng mới. Dùng 307 vì trình duyệt nhớ 308 vô hạn, mà gộp bài còn hoàn tác được.
   if (a.slug !== slug) redirect(articlePath(a.slug));
-  // Hai lần tải độc lập (thẻ sản phẩm giữa bài, link combo Tết) chạy song song: khối combo chỉ có ở bài Tết và không bao giờ ném.
-  const [slotProducts, tetCombos] = await Promise.all([loadSlotProducts(a), loadTetComboLinks(createServerHttp({ revalidate }), a.slug)]);
+  // Các lần tải độc lập chạy song song. Combo Tết và cờ trang Tết chỉ đọc ở bài Tết và không bao giờ ném.
+  const http = createServerHttp({ revalidate });
+  const [slotProducts, tetCombos, tetOpen] = await Promise.all([loadSlotProducts(a), loadTetComboLinks(http, a.slug), loadTetPageOpen(http, a.slug)]);
   // "Bài liên quan" chỉ khi mọi bài trong danh sách cùng chủ đề với bài này; có bài khác chủ đề (API chọn vì chung sản phẩm hoặc từ khoá) thì gọi là "Bài khác". API trả 0 đến 3 bài.
   const relatedTitle = a.topic && a.related.length > 0 && a.related.every((r) => r.topic?.slug === a.topic?.slug) ? READER_COPY.relatedTitle : READER_COPY.moreTitle;
   return (
@@ -97,7 +98,7 @@ export default async function GuideArticlePage({ params }: { params: Promise<{ s
 
       <ArticleShop article={a} />
 
-      <ArticleTetCombos links={tetCombos} />
+      <ArticleTetCombos links={tetCombos} tetOpen={tetOpen} />
 
       {a.related.length > 0 && (
         <section aria-label={relatedTitle} className="mt-8" data-testid="article-related">

@@ -4,16 +4,21 @@ import { fetchGiftLanding } from '@tubutree/app-core/api/bundle';
 import { fetchTetLanding, type TetLanding } from '@tubutree/app-core/api/campaign';
 import { giftCombosProducts, giftCombosViews } from '@tubutree/app-core/commerce/gift-combos';
 import { fetchTetGiftSets, tetGiftProducts } from '@tubutree/app-core/commerce/tet-gift-sets';
+import { ArticleCard } from '@/components/articles/article-card';
+import { SectionHeader } from '@/components/mini';
 import { ApiUnavailableError } from '@/lib/api';
+import { loadTetArticles } from '@/lib/article-tet-combos';
+import { GUIDE_PATH } from '@/lib/articles';
 import { ApiNotFoundError, createServerHttp } from '@/lib/core-http-server';
 import { PAGE_WIDE } from '@/lib/page-frame';
 import { jsonLdScript } from '@/lib/product-seo';
 import { browseCollectionJsonLd, withBrowseSocial } from '@/lib/seo/browse-structured-data';
-import { TET_COPY, TET_GIFT_COPY } from '@/lib/tet-landing-copy';
+import { TET_COPY, TET_GIFT_COPY, tetCountdownLead } from '@/lib/tet-landing-copy';
 import GiftCombosView from '../bo-qua-tang/gift-combos-view';
 import { TetCountdown } from './tet-countdown';
 import { TetCouponBanner } from './tet-coupon-banner';
 import { TetGiftSetsView } from './tet-gift-sets-view';
+import { TetOrderBy } from './tet-order-by';
 
 export const revalidate = 300;
 
@@ -59,36 +64,55 @@ async function loadOrBuildGap<T>(load: Promise<T>): Promise<T | undefined> {
 export default async function TetPage() {
   const tet = await loadTet();
   if (!tet) notFound();
-  const giftSets = tet.giftSets ? await loadOrBuildGap(fetchTetGiftSets(createServerHttp())) : undefined;
-  const initial = tet.giftSets ? undefined : await loadOrBuildGap(fetchGiftLanding(createServerHttp()));
+  const showCombos = !tet.giftSets;
+  const [giftSets, initial, articles] = await Promise.all([
+    tet.giftSets ? loadOrBuildGap(fetchTetGiftSets(createServerHttp())) : undefined,
+    showCombos ? loadOrBuildGap(fetchGiftLanding(createServerHttp())) : undefined,
+    loadTetArticles(createServerHttp()),
+  ]);
   const fetchedAt = Date.now();
-  const products = tet.giftSets ? tetGiftProducts(giftSets) : giftCombosProducts(giftCombosViews(initial, fetchedAt));
-  const copy = tet.giftSets ? TET_GIFT_COPY : TET_COPY;
+  const views = giftCombosViews(initial, fetchedAt);
+  const products = tet.giftSets ? tetGiftProducts(giftSets) : giftCombosProducts(views);
+  const comboSub = views.length > 0 ? TET_COPY.sub : TET_COPY.subNoCombo;
   const ld = browseCollectionJsonLd(metaOf(tet), [{ name: 'Trang chủ', href: '/' }, { name: TET_COPY.breadcrumb }], products);
   return (
     <main className={`${PAGE_WIDE} py-6`}>
       {ld && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(ld) }} />}
       <header>
-        <h1 className="font-display text-2xl font-semibold text-forest-800">{copy.h1}</h1>
-        <p className="mt-2 text-stone-700">{copy.sub}</p>
+        <h1 className="font-display text-2xl font-semibold text-forest-800">{tet.giftSets ? TET_GIFT_COPY.h1 : TET_COPY.h1}</h1>
+        <p className="mt-2 text-stone-700">{tet.giftSets ? TET_GIFT_COPY.sub : comboSub}</p>
         {tet.giftSets && <p className="mt-1 text-sm text-stone-700">{TET_GIFT_COPY.priceNote}</p>}
+        {tet.orderBy && <TetOrderBy orderBy={tet.orderBy} />}
       </header>
       {tet.countdownTo && (
         <div className="mt-4">
-          <TetCountdown endsAt={tet.countdownTo} initialNowMs={fetchedAt} />
+          <TetCountdown endsAt={tet.countdownTo} initialNowMs={fetchedAt} lead={tetCountdownLead(tet.countdownTo)} />
         </div>
       )}
       {tet.coupon && (
         <TetCouponBanner coupon={tet.coupon} />
       )}
-      {tet.giftSets ? (
+      {tet.giftSets && (
         <div className="mt-3">
           <TetGiftSetsView initial={giftSets} initialFetchedAt={fetchedAt} />
         </div>
-      ) : (
+      )}
+      {showCombos && (
         <div className="mt-6">
-          <GiftCombosView initial={initial} initialFetchedAt={fetchedAt} bare />
+          <GiftCombosView initial={initial} initialFetchedAt={fetchedAt} bare filters />
         </div>
+      )}
+      {articles.length > 0 && (
+        <section aria-labelledby="tet-articles-title" className="mt-8" data-testid="tet-articles">
+          <SectionHeader id="tet-articles-title" title={TET_COPY.articlesTitle} as="h2" action={{ to: GUIDE_PATH }} />
+          <ul role="list" className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3" style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+            {articles.map((a) => (
+              <li key={a.slug}>
+                <ArticleCard article={a} compact />
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
     </main>
   );

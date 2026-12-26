@@ -55,6 +55,7 @@ const APPROVED_LOADED_KEYS = [
     'campaign.tet_landing_countdown_to',
     'campaign.tet_landing_coupon_code',
     'campaign.tet_landing_enabled',
+    'campaign.tet_landing_order_by',
     'cashback.click_rate_limit_seconds',
     'cashback.hold_days',
     'cashback.merchant_user_share',

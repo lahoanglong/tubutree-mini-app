@@ -232,6 +232,9 @@ export const IMAGE_COMPATIBLE_MIGRATIONS: readonly string[] = [
   '20261224100000_restock_guest_contacted',
   // Hai bảng mới rỗng cart_shares, cart_share_counters, không khoá ngoại, và một dòng system_configs (cart.share_enabled tắt): image cũ không đọc, không ghi.
   '20261224170000_cart_shares',
+  // Chỉ UPDATE một dòng system_configs (mốc đếm ngược /tet còn giữ 12/12) kèm một dòng lịch sử, và INSERT khoá hạn đặt rỗng, ON CONFLICT DO NOTHING:
+  // không đổi cấu trúc, không khoá bảng; image cũ đọc được mốc mới và không đọc khoá hạn đặt.
+  '20261223210000_tet_landing_countdown',
 ];
 
 /**

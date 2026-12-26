@@ -27,6 +27,14 @@ describe('readSale1212 (tubu-w140)', () => {
     expect(await readSale1212(config as never, prisma as never, NOW)).toEqual({ enabled: true, endsAt: '2026-12-12T16:59:59.000Z', coupon: null });
   });
 
+  it('hạn hỏng hoặc rỗng vẫn về 12/12, không ăn theo mốc mặc định của trang Tết', async () => {
+    for (const raw of ['', 'sắp tới', null, 42]) {
+      const { config, prisma } = make({ [SALE_1212_ENABLED_KEY]: true, [SALE_1212_ENDS_KEY]: raw });
+      expect((await readSale1212(config as never, prisma as never, NOW)).endsAt).toBe('2026-12-12T16:59:59.000Z');
+      expect(await readSale1212(config as never, prisma as never, new Date('2026-12-23T00:00:00Z'))).toEqual(OFF);
+    }
+  });
+
   it('quá hạn: tự ẩn dù cờ còn bật (không cần admin tắt tay), đúng tại mốc hạn cũng ẩn', async () => {
     const cfg = { [SALE_1212_ENABLED_KEY]: true, [SALE_1212_ENDS_KEY]: '2026-12-12T16:59:59.000Z', [SALE_1212_COUPON_KEY]: 'TUBU1212' };
     const { config, prisma } = make(cfg, live);

@@ -16,7 +16,7 @@ export const HOLIDAY_DEFAULT_COUNTDOWN_TO = '2026-12-25T16:59:59.000Z';
 /** Cờ Vòng Quay Mùa Lễ (cùng khoá với module event-wheel). Trang chỉ nhắc và mời quay quà khi cờ này đúng boolean true; chưa có khoá thì coi là tắt. */
 export const HOLIDAY_WHEEL_FLAG_KEY = 'event_wheel.enabled';
 
-export type HolidayLandingDTO = TetLandingDTO & { wheelEnabled: boolean };
+export type HolidayLandingDTO = Omit<TetLandingDTO, 'orderBy'> & { wheelEnabled: boolean };
 
 const OFF: HolidayLandingDTO = { enabled: false, countdownTo: null, coupon: null, wheelEnabled: false };
 

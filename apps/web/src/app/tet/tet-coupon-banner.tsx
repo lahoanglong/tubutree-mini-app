@@ -1,27 +1,19 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { serverNow } from '@tubutree/app-core/server-clock';
 import type { CampaignCouponDTO } from '@tubutree/app-core/api/campaign';
 import { couponLabel } from '@tubutree/app-core/commerce/voucher';
 import { formatDate } from '@/lib/format-date';
 import { formatVnd } from '@/lib/format-vnd';
 import { TET_COPY } from '@/lib/tet-landing-copy';
 import { ui } from '@/lib/guest-ui';
+import { usePast } from './use-past';
 
 /** Banner mã giảm giá của trang Tết: mức giảm và điều kiện lấy từ chính mã (không ghi tay), nút sao chép có báo kết quả. */
 export function TetCouponBanner({ coupon }: { coupon: CampaignCouponDTO }) {
   const [state, setState] = useState<'idle' | 'copied' | 'failed'>('idle');
-  // Trang dựng sẵn có thể cũ hơn hạn mã: sau khi gắn, mã quá hạn thì ẩn cả khối (không để nút sao chép mã đã chết).
-  const [expired, setExpired] = useState(false);
-  // Trang đang mở khi mã hết hạn (mốc trong 24 giờ tới): hẹn đúng mốc để khối tự ẩn, không để nút sao chép mã chết.
-  useEffect(() => {
-    const left = Date.parse(coupon.endAt) - serverNow();
-    setExpired(left <= 0);
-    if (!(left > 0 && left < 86_400_000)) return;
-    const id = window.setTimeout(() => setExpired(true), left);
-    return () => window.clearTimeout(id);
-  }, [coupon.endAt]);
+  // Mã quá hạn thì ẩn cả khối, không để nút sao chép mã đã chết.
+  const expired = usePast(coupon.endAt);
   useEffect(() => {
     if (state !== 'copied') return;
     const id = window.setTimeout(() => setState('idle'), 2500);

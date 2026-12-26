@@ -1,6 +1,6 @@
 import type { PrismaService } from '../../prisma/prisma.service';
 import type { SystemConfigService } from '../system-config/system-config.service';
-import { findBannerCoupon, tetCountdownOf, TET_COUPON_CODE, TET_DEFAULT_COUNTDOWN_TO, type TetLandingCoupon } from './tet-landing';
+import { findBannerCoupon, tetCountdownOf, TET_COUPON_CODE, type TetLandingCoupon } from './tet-landing';
 
 /**
  * Khối 12.12 ở Trang chủ web + Mini App (tubu-w140). Mặc định TẮT. Ba khoá: cờ bật, hạn (khối tự ẩn sau mốc này, cả ở máy chủ lẫn máy khách), mã giảm giá lên khối.
@@ -9,6 +9,9 @@ import { findBannerCoupon, tetCountdownOf, TET_COUPON_CODE, TET_DEFAULT_COUNTDOW
 export const SALE_1212_ENABLED_KEY = 'campaign.sale1212_home_enabled';
 export const SALE_1212_ENDS_KEY = 'campaign.sale1212_home_ends_at';
 export const SALE_1212_COUPON_KEY = 'campaign.sale1212_home_coupon_code';
+
+/** 12/12/2026 23:59:59 giờ Việt Nam (UTC+7): hạn khi admin chưa đặt hay đặt hỏng. Riêng của đợt 12.12, không đi theo mốc của trang Tết. */
+export const SALE_1212_DEFAULT_ENDS_AT = '2026-12-12T16:59:59.000Z';
 
 export interface Sale1212DTO {
   enabled: boolean;
@@ -22,7 +25,7 @@ const OFF: Sale1212DTO = { enabled: false, endsAt: null, coupon: null };
 export async function readSale1212(config: Pick<SystemConfigService, 'get'>, prisma: Pick<PrismaService, 'coupon'>, now: Date = new Date()): Promise<Sale1212DTO> {
   // Đúng boolean true: chuỗi "true" hay số 1 lặng lẽ thành tắt (quy ước chung các cờ web).
   if ((await config.get<unknown>(SALE_1212_ENABLED_KEY, false)) !== true) return OFF;
-  const endsAt = tetCountdownOf(await config.get<unknown>(SALE_1212_ENDS_KEY, TET_DEFAULT_COUNTDOWN_TO));
+  const endsAt = tetCountdownOf(await config.get<unknown>(SALE_1212_ENDS_KEY, SALE_1212_DEFAULT_ENDS_AT), SALE_1212_DEFAULT_ENDS_AT);
   // Quá hạn: tự ẩn, không cần admin tắt tay sau ngày 12.12.
   if (Date.parse(endsAt) <= now.getTime()) return OFF;
   const coupon = await findBannerCoupon(prisma, await config.get<unknown>(SALE_1212_COUPON_KEY, ''), now);

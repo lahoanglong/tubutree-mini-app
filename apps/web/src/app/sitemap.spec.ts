@@ -531,6 +531,13 @@ describe('sitemap trang landing Tết (/tet, cờ mặc định tắt)', () => {
     expect(tetEntries(await sitemap())).toEqual([{ url: 'https://tubutree.com/tet', changeFrequency: 'daily', priority: 0.8 }]);
   });
 
+  it('đọc cờ với hạn 60 giây: tắt cờ thì URL rời sitemap theo, không nằm lại cả giờ trỏ vào trang 404', async () => {
+    http.revalidateOf.clear();
+    answer({ enabled: true, countdownTo: null, coupon: null });
+    await sitemap();
+    expect(http.revalidateOf.get('/campaigns/tet-landing')).toBe(60);
+  });
+
   it('cờ tắt hoặc thân lạ: không có URL /tet', async () => {
     for (const tet of [{ enabled: false, countdownTo: null, coupon: null }, { enabled: 'true' }, [], null]) {
       answer(tet);

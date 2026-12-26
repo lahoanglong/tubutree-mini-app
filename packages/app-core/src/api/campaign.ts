@@ -60,13 +60,15 @@ export interface TetLanding {
   coupon: CampaignCouponDTO | null;
   /** Cờ `campaign.tet_gift_sets_enabled`: trang vẽ bộ quà theo mức tiền và người nhận thay khối combo. Chỉ có ở landing Tết. */
   giftSets?: boolean;
+  /** Hạn đặt để kịp nhận trước Tết (ISO); null = chưa đặt hoặc đã qua. API cũ không trả. */
+  orderBy?: string | null;
 }
 
 // wave-preflight-ignore mock-api-fallback: chỉ web gọi, và chỉ ở máy chủ dựng trang /tet và sitemap (không có lời gọi phía trình duyệt, không có trong Mini App)
 export const fetchTetLanding = (http: HttpClient) => http.get<TetLanding>('/campaigns/tet-landing', { anonymous: true });
 
 /** Trang landing mùa lễ `/mua-le` (`GET /campaigns/holiday-landing`): cùng dạng với landing Tết, cờ tắt thì chỉ `enabled: false`. Chỉ web đọc. */
-export type HolidayLanding = TetLanding & {
+export type HolidayLanding = Omit<TetLanding, 'orderBy'> & {
   /** Cờ `event_wheel.enabled`: tắt (hoặc API cũ chưa trả) thì trang không nhắc và không mời quay quà. */
   wheelEnabled?: boolean;
 };

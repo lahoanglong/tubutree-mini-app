@@ -1,5 +1,7 @@
 import type { HttpClient } from '@tubutree/app-core/http';
+import { fetchArticlePage, type ArticleSummary } from '@tubutree/app-core/api/articles';
 import { fetchGiftLanding, type GiftLanding } from '@tubutree/app-core/api/bundle';
+import { fetchTetLanding } from '@tubutree/app-core/api/campaign';
 import { giftCombosViews } from '@tubutree/app-core/commerce/gift-combos';
 import { fillTemplate } from '@tubutree/app-core/copy-template';
 
@@ -10,6 +12,7 @@ import { fillTemplate } from '@tubutree/app-core/copy-template';
 export const ARTICLE_TET_COPY = {
   title: 'Combo Tết đang bán',
   seeAll: 'Xem bộ quà tặng',
+  seeTet: 'Xem quà Tết',
   pct: 'Giảm {pct}%',
 } as const;
 
@@ -19,6 +22,7 @@ export type ArticleTetCopyKey = keyof typeof ARTICLE_TET_COPY;
 export const ARTICLE_TET_COPY_BUDGET: Record<ArticleTetCopyKey, number> = {
   title: 24,
   seeAll: 18,
+  seeTet: 18,
   pct: 12,
 };
 
@@ -77,6 +81,28 @@ export async function loadTetComboLinks(http: HttpClient, slug: string, now: num
   if (!isTetArticle(slug)) return [];
   try {
     return tetComboLinks(await fetchGiftLanding(http), now);
+  } catch {
+    return [];
+  }
+}
+
+/** Trang `/tet` đang mở không (cờ `campaign.tet_landing_enabled`), để bài Tết dẫn về đó. Bài khác không gọi API; lỗi thì coi là đóng, không dẫn khách vào trang 404. */
+export async function loadTetPageOpen(http: HttpClient, slug: string): Promise<boolean> {
+  if (!isTetArticle(slug)) return false;
+  try {
+    return (await fetchTetLanding(http))?.enabled === true;
+  } catch {
+    return false;
+  }
+}
+
+/** Các bài Tết đang đăng cho khối ở `/tet`, theo thứ tự của `TET_ARTICLE_SLUGS`. Khối phụ: lỗi (kể cả API cũ chưa nhận `slugs`) thì rỗng. */
+export async function loadTetArticles(http: HttpClient): Promise<ArticleSummary[]> {
+  const slugs = [...TET_ARTICLE_SLUGS];
+  try {
+    const { data } = await fetchArticlePage(http, { page: 1, limit: slugs.length, slugs });
+    const bySlug = new Map(data.map((a) => [a.slug, a]));
+    return slugs.flatMap((s) => bySlug.get(s) ?? []);
   } catch {
     return [];
   }

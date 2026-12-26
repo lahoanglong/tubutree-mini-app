@@ -406,6 +406,42 @@ describe('/cam-nang/[slug] — 5 bài Tết: JSON-LD, canonical và link combo T
     }
   });
 
+  describe('liên kết ngược về /tet theo cờ trang Tết', () => {
+    const serveTet = (slug: string, gift: unknown, tet: unknown) =>
+      mocks.get.mockImplementation(async (path: string) => {
+        if (path === `/articles/${slug}`) return article(slug);
+        const reply = path === '/bundles/gift-landing' ? gift : path === '/campaigns/tet-landing' ? tet : new mocks.FakeNotFound(path);
+        if (reply instanceof Error) throw reply;
+        return reply;
+      });
+    const ON = { enabled: true, countdownTo: null, coupon: null, orderBy: null };
+
+    it.each(TET_SLUGS)('%s, cờ bật: có combo hay không đều có đúng một link về /tet', async (slug) => {
+      for (const gift of [landing(AN_KHANG), landing(), new Error('503')]) {
+        serveTet(slug, gift, ON);
+        const box = await htmlFor(slug);
+        expect(box.querySelectorAll('[data-testid="article-tet-combos"] a[href="/tet"]')).toHaveLength(1);
+        expect(box.querySelector('a[href="/bo-qua-tang"]')).toBeNull();
+      }
+    });
+
+    it('cờ tắt, thân lạ hay API lỗi: không có link nào về /tet (trang đó đang 404)', async () => {
+      for (const tet of [{ ...ON, enabled: false }, { enabled: 'true' }, null, new Error('503')]) {
+        serveTet('qua-tet-ca-phe', landing(AN_KHANG), tet);
+        const box = await htmlFor('qua-tet-ca-phe');
+        expect(box.querySelector('a[href="/tet"]')).toBeNull();
+        expect(box.querySelectorAll('a[href="/bo-qua-tang"]')).toHaveLength(1);
+      }
+    });
+
+    it('bài không phải bài Tết: không đọc cờ, không có link', async () => {
+      serveTet('meo-giat-do', landing(AN_KHANG), ON);
+      const box = await htmlFor('meo-giat-do');
+      expect(box.querySelector('a[href="/tet"]')).toBeNull();
+      expect(mocks.get.mock.calls.some(([p]) => p === '/campaigns/tet-landing')).toBe(false);
+    });
+  });
+
   it('bài không phải bài Tết: không gọi trang Bộ quà tặng, không có khối combo, JSON-LD và canonical như cũ', async () => {
     serve('meo-giat-do', landing(AN_KHANG));
     const box = await htmlFor('meo-giat-do');

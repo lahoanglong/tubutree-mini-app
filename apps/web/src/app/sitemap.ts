@@ -92,11 +92,11 @@ async function getCampaignSlugs(): Promise<CampaignSlug[]> {
 
 /**
  * Trang /tet chỉ vào sitemap khi cờ landing Tết bật (tubu-w99): tắt hoặc API cũ chưa có endpoint thì không nộp URL (trang là 404). Lỗi tạm ném như
- * các danh sách khác để Next giữ bản sitemap đầy đủ lần trước.
+ * các danh sách khác để Next giữ bản sitemap đầy đủ lần trước. Hạn đọc 60 giây (không phải 1 giờ như danh sách): tắt cờ là URL rời sitemap theo trang.
  */
 async function isTetLandingOpen(): Promise<boolean> {
   try {
-    return (await fetchTetLanding(createServerHttp({ revalidate })))?.enabled === true;
+    return (await fetchTetLanding(createServerHttp({ revalidate: 60 })))?.enabled === true;
   } catch (err) {
     // `next build` thường chạy khi API chưa lên: bỏ /tet thay vì làm hỏng build (cùng getListOrEmptyAtBuild).
     if (err instanceof ApiNotFoundError || (err instanceof ApiUnavailableError && process.env.NEXT_PHASE === 'phase-production-build')) return false;
