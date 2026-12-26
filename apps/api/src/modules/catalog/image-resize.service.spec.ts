@@ -404,6 +404,33 @@ describe('ImageResizeService', () => {
     }
   });
 
+  it('hạn mức trả về đúng 0 sau nhiều việc AVIF chồng nhau có tỉ lệ lẻ: phần dư dù rất nhỏ cũng làm ảnh đúng 40 triệu điểm chờ mãi', async () => {
+    const sources = await Promise.all([bigJpeg(1100, 1467), bigJpeg(1179, 1571), bigJpeg(1333, 1777)]);
+    const own = { get: jest.fn(async (_kind: string, id: string) => ({ mime: 'image/jpeg', data: sources[Number(id.slice(1)) % 3]!, versionOk: true })) };
+    const { svc } = make(own as never);
+    const proto = Object.getPrototypeOf(sharp());
+    const real = proto.avif;
+    let turn = 0;
+    const spy = jest.spyOn(proto, 'avif').mockImplementation(function (this: ReturnType<typeof sharp>, ...a: unknown[]) {
+      const inst = real.apply(this, a);
+      const wait = (turn++ * 7) % 5;
+      inst.toBuffer = (async () => {
+        await new Promise((r) => setTimeout(r, wait));
+        return Buffer.from('avif');
+      }) as never;
+      return inst;
+    });
+    try {
+      const budget = svc as unknown as { decodingPixels: number };
+      for (let i = 0; i < 60; i += 3) {
+        await Promise.all([0, 1, 2].map((k) => svc.get(`/public-image/product/p${i + k}/0`, k === 1 ? 640 : 960, 'avif')));
+        expect(budget.decodingPixels).toBe(0);
+      }
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
   it('ảnh xoay theo EXIF: cỡ ảnh ra tính theo chiều đã xoay', async () => {
     // Tệp lưu 16384x1920 kèm orientation 6: người xem thấy 1920x16384.
     const rotated = await sharp(await bigJpeg(16_384, 1920)).withMetadata({ orientation: 6 }).jpeg().toBuffer();

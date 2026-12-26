@@ -352,7 +352,8 @@ export class ImageResizeService {
       if (pixels > limit) throw this.tooLargeFallback(source);
       const shown = meta.autoOrient;
       const outWidth = Math.min(width, shown.width);
-      const outPixels = outWidth * outWidth * (shown.height / shown.width);
+      // Số nguyên: cộng trừ số lẻ để lại phần dư trong hạn mức, và ảnh tốn đúng cả hạn mức sẽ chờ mãi, kéo theo mọi ảnh sau nó.
+      const outPixels = Math.ceil(outWidth * outWidth * (shown.height / shown.width));
       if (outPixels > MAX_OUTPUT_PIXELS) throw this.tooLargeFallback(source, outputKey);
       const pipeline = sharp(input, { limitInputPixels: limit, failOn: 'error' }).rotate().resize({ width, withoutEnlargement: true });
       // Đổi tham số ở đây thì tăng RESIZE_PIPELINE_VERSION (image-resize.ts): cache bền qua deploy.
