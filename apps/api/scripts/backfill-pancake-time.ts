@@ -9,8 +9,9 @@
  *   npx tsx scripts/backfill-pancake-time.ts --undo --plan-file=<kế-hoạch.json> --confirm-db=<nhãn DB>
  *     Trả lại giờ cũ cho đúng các đơn của tệp mà Pancake chưa gửi bản mới.
  *   npx tsx scripts/backfill-pancake-time.ts --for-rollback --out=<kế-hoạch-lùi.json>
- *     Kế hoạch đưa MỌI đơn (cả đơn API mới vừa ghi) về cách đọc cũ. Chạy rồi --apply tệp này ngay trước khi lùi API về bản cũ; thiếu bước này thì API cũ
- *     bỏ bản tin của các đơn vừa cập nhật trong 7 tiếng.
+ *     Kế hoạch đưa MỌI đơn (cả đơn API mới vừa ghi) về cách đọc cũ, dùng khi lùi API về bản cũ. DỪNG API trước, chạy kế hoạch này và --apply bằng image
+ *     MỚI (`$DC run --rm --no-deps api`), rồi mới gắn lại image cũ (runbook 7.2). API mới còn chạy thì lượt kéo 10 phút ghi lại giờ UTC, và API cũ bỏ
+ *     mọi bản tin của đơn đó trong 7 tiếng kế tiếp, kể cả "đã giao".
  *
  * Trong container API chỉ ghi được vào /tmp và tệp ở đó mất khi thay container: `docker cp` tệp kế hoạch ra máy chủ TRƯỚC khi --apply.
  * DB từ xa (kể cả từ trong container API) cần thêm --allow-remote. Không cộng điểm, không gửi tin.
