@@ -157,7 +157,7 @@ describe('WasteRequestsSection', () => {
 
     const steps: [string, string, string][] = [
       ['Chờ tiếp nhận', 'DROP_OFF', '?method=DROP_OFF&filter=AWAITING_RECEIPT'],
-      ['Kho đã nhận', 'DROP_OFF', '?method=DROP_OFF&status=RECEIVED'],
+      ['Kho đã nhận', 'MAIL_IN', '?method=MAIL_IN&status=RECEIVED'],
       ['Hoàn tất', 'PICKUP', '?method=PICKUP&status=COMPLETED'],
       ['Hết hạn', 'MAIL_IN', '?method=MAIL_IN&status=EXPIRED'],
       ['Mọi trạng thái', 'HOME_PICKUP', '?method=HOME_PICKUP'],
@@ -197,10 +197,36 @@ describe('WasteRequestsSection', () => {
     expect(lastRequestUrl(api).endsWith('/admin/waste/requests?filter=TO_COUNT')).toBe(true);
     pickStatus(c, 'Đang gửi về kho');
     await flush();
-    expect(lastRequestUrl(api).endsWith('/admin/waste/requests?method=MAIL_IN&status=IN_TRANSIT')).toBe(true);
-    selectValue(methodSelect(c), 'HOME_PICKUP');
+    expect(lastRequestUrl(api).endsWith('/admin/waste/requests?status=IN_TRANSIT')).toBe(true);
+    for (const m of ['MAIL_IN', 'PICKUP', 'HOME_PICKUP']) {
+      selectValue(methodSelect(c), m);
+      await flush();
+      expect(picked(c)).toBe('Đang gửi về kho');
+      expect(lastRequestUrl(api).endsWith(`/admin/waste/requests?method=${m}&status=IN_TRANSIT`)).toBe(true);
+    }
+  });
+
+  it('Mâu thuẫn với đơn chỉ có Thu kèm đơn; Kho đã nhận không có Mang tới điểm nhận: cặp sai cũng nới ô kia', async () => {
+    const { c, api } = await mount({ isAdmin: true });
+    selectValue(methodSelect(c), 'MAIL_IN');
+    pickStatus(c, 'Mâu thuẫn với đơn');
     await flush();
-    expect(lastRequestUrl(api).endsWith('/admin/waste/requests?method=HOME_PICKUP&status=IN_TRANSIT')).toBe(true);
+    expect(methodSelect(c)!.value).toBe('');
+    expect(lastRequestUrl(api).endsWith('/admin/waste/requests?filter=ORDER_MISMATCH')).toBe(true);
+    pickStatus(c, 'Kho đã nhận');
+    selectValue(methodSelect(c), 'DROP_OFF');
+    await flush();
+    expect(picked(c)).toBe('Mọi trạng thái');
+    pickStatus(c, 'Kho đã nhận');
+    await flush();
+    expect(methodSelect(c)!.value).toBe('');
+    expect(lastRequestUrl(api).endsWith('/admin/waste/requests?status=RECEIVED')).toBe(true);
+  });
+
+  it('máy tính còn tiêu đề cột; dạng thẻ ghi rõ nơi nhận', async () => {
+    const { c } = await mount();
+    expect(c.querySelector('thead')!.className).toContain('lg:not-sr-only');
+    expect(row(c, 'r1').textContent).toContain('Nhận tại ');
   });
 
   it('số đếm ở ô Trạng thái lấy từ hộp việc: ẩn số 0, ẩn khi đang lọc cách giao, không gọi khi vai trò không mở được hộp việc', async () => {

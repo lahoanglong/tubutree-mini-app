@@ -41,7 +41,6 @@ import { useConfirm } from './confirm-dialog';
 import type { WasteSeed } from './waste-tab';
 import { WasteRequestDetail } from './waste-request-detail';
 import { actionErrorText } from '@/lib/admin-error-text';
-import { getPublicConfig } from '@/lib/shop-client';
 import { canQuickCount, canQuickReceive, quickCountOverCap, useWasteQuickActions } from './waste-quick-actions';
 import type { WasteBulkAction } from '@/lib/admin-waste-bulk-client';
 import { useWasteBulkSelection, WasteBulkBar, wasteBulkSelectable, WasteSelectBox, type WasteBulkSelection } from './waste-bulk-bar';
@@ -59,14 +58,17 @@ type QueueOption = {
   methods?: readonly WasteMethod[];
 };
 
+/** Mang tới điểm nhận thì điểm nhận chốt luôn, không qua bước gửi hay kho nhận. */
+const VIA_WAREHOUSE: readonly WasteMethod[] = ['MAIL_IN', 'PICKUP', 'HOME_PICKUP'];
+
 const QUEUE_OPTIONS: readonly QueueOption[] = [
-  { key: 'toCount', label: 'Kho cần đếm', query: { filter: 'TO_COUNT' }, adminOnly: false, inbox: 'wasteToCount', methods: ['MAIL_IN', 'PICKUP', 'HOME_PICKUP'] },
+  { key: 'toCount', label: 'Kho cần đếm', query: { filter: 'TO_COUNT' }, adminOnly: false, inbox: 'wasteToCount', methods: VIA_WAREHOUSE },
   { key: 'unmatched', label: 'Hàng không rõ chủ', query: {}, adminOnly: false, inbox: 'wasteUnmatched' },
-  { key: 'inTransit', label: 'Đang gửi về kho', query: { method: 'MAIL_IN', status: 'IN_TRANSIT' }, adminOnly: false, methods: ['MAIL_IN', 'HOME_PICKUP'] },
+  { key: 'inTransit', label: 'Đang gửi về kho', query: { status: 'IN_TRANSIT' }, adminOnly: false, methods: VIA_WAREHOUSE },
   { key: 'customerBlocked', label: 'Chờ vì khách bị khoá', query: { filter: 'CUSTOMER_BLOCKED' }, adminOnly: false, inbox: 'wasteBlockedPending' },
   { key: 'orderNotDelivered', label: 'Chờ vì đơn chưa giao', query: { filter: 'ORDER_NOT_DELIVERED' }, adminOnly: false, methods: ['PICKUP'] },
   { key: 'transitOverdue', label: 'Gửi kho quá hạn xem lại', query: { filter: 'TRANSIT_OVERDUE' }, adminOnly: true, inbox: 'wasteTransitOverdue', methods: ['MAIL_IN', 'HOME_PICKUP'] },
-  { key: 'orderMismatch', label: 'Mâu thuẫn với đơn', query: { filter: 'ORDER_MISMATCH' }, adminOnly: true, inbox: 'wasteOrderMismatch' },
+  { key: 'orderMismatch', label: 'Mâu thuẫn với đơn', query: { filter: 'ORDER_MISMATCH' }, adminOnly: true, inbox: 'wasteOrderMismatch', methods: ['PICKUP'] },
 ];
 
 const WAITING_LABELS = { CUSTOMER_BLOCKED: 'Chờ: khách bị khoá', ORDER_NOT_DELIVERED: 'Chờ: đơn chưa giao' } as const;
@@ -82,6 +84,8 @@ const STATUS_OPTIONS: readonly { value: StatusPick; label: string }[] = [
 
 /** Giá trị của ô "Trạng thái": một hàng đợi, một trạng thái, hoặc yêu cầu của khách mở từ ngăn người dùng. */
 type ListPick = QueueOption['key'] | StatusPick | 'customer';
+
+const methodsFor = (pick: ListPick) => (pick === 'RECEIVED' ? VIA_WAREHOUSE : QUEUE_OPTIONS.find((o) => o.key === pick)?.methods);
 
 const TH = 'px-2 py-2 text-left text-xs font-medium text-stone-600';
 // Dưới `lg` mỗi yêu cầu là một thẻ (bảng 960px giấu cột Thao tác ngoài màn hình): ô bảng thành khối trong thẻ, ô trống thì ẩn.
@@ -166,12 +170,13 @@ export function WasteRequestsSection({
   // danh sách rỗng ở đây sẽ bị đọc nhầm thành hết việc.
   const choosePick = (next: ListPick) => {
     setPick(next);
-    const allowed = QUEUE_OPTIONS.find((o) => o.key === next)?.methods;
+    const allowed = methodsFor(next);
     if (next === 'unmatched' || (method && allowed && !allowed.includes(method))) setMethod('');
   };
   const chooseMethod = (next: WasteMethod | '') => {
     setMethod(next);
-    if (next && chosenQueue?.methods && !chosenQueue.methods.includes(next)) setPick('');
+    const allowed = methodsFor(pick);
+    if (next && allowed && !allowed.includes(next)) setPick('');
   };
   const submitLookup = () => {
     const c = code.trim();
@@ -306,8 +311,7 @@ function RequestTable({
   return (
     <ScrollRegion label={label}>
       <table className="relative block w-full border-collapse lg:table lg:min-w-[960px]">
-        {/* Mỗi ô tự nói nghĩa ("8.000 điểm ước tính", "Tạo 10:00…") nên tiêu đề cột chỉ dành cho trình đọc màn hình. */}
-        <thead className="sr-only">
+        <thead className="sr-only lg:not-sr-only lg:table-header-group">
           <tr className="border-b border-stone-200">
             {selection && (
               <th className={`${TH} w-11`}>
@@ -315,7 +319,7 @@ function RequestTable({
               </th>
             )}
             <th className={TH}>Mã</th>
-            <th className={TH}>Cách giao · trạng thái</th>
+            <th className={`${TH} whitespace-nowrap`}>Cách giao</th>
             <th className={TH}>Điểm nhận</th>
             <th className={TH}>Khách</th>
             <th className={TH}>Vận đơn · đơn</th>
@@ -341,7 +345,7 @@ function RequestTable({
                   </div>
                   {r.waitingReason && <div className="text-xs text-warning-fg">{WAITING_LABELS[r.waitingReason]}</div>}
                 </td>
-                <td className={`${TD} ${HALF}`}>{r.pointName}</td>
+                <td className={`${TD} ${HALF}`}><span className="lg:hidden">Nhận tại </span>{r.pointName}</td>
                 <td className={`${TD} ${HALF}`}>
                   <div>{r.customerName}</div>
                   {r.customerPhone !== null && <div className="text-xs text-stone-600">{r.customerPhone}</div>}
@@ -354,7 +358,7 @@ function RequestTable({
                 <td className={`${TD} ${HALF}`}>
                   {r.pointsAwarded !== null ? `${formatCount(r.pointsAwarded)} điểm đã cộng` : `${formatCount(r.estimatedPoints)} điểm ước tính`}
                 </td>
-                <td className={`${TD} order-2`}><span className="text-xs text-stone-600">Tạo {formatDateTime(r.createdAt)}</span></td>
+                <td className={`${TD} order-2`}><span className="text-xs text-stone-600"><span className="lg:hidden">Tạo </span>{formatDateTime(r.createdAt)}</span></td>
                 <td className={`${TD} order-3 basis-full`}>
                   <div className="flex flex-wrap gap-1">
                     <button type="button" className={BTN_XS_SECONDARY} aria-pressed={openId === r.id} onClick={() => onOpen(r.id)}>

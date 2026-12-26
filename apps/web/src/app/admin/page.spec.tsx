@@ -836,6 +836,19 @@ describe('admin/page — khung, đăng nhập, thanh tab', () => {
     expect(pos).toHaveLength(1);
     expect(pos[0]!.parentElement!.querySelector('[aria-label="Mục đổi rác"]')).not.toBeNull();
   });
+
+  it.each([
+    { nhom: 'KHO', staffPermissions: ['KHO'], goi: true },
+    { nhom: 'không nhóm', staffPermissions: [], goi: false },
+  ])('tab Đổi rác, nhân viên $nhom: gọi hộp việc = $goi (API trả 403 cho nhân viên không nhóm)', async ({ staffPermissions, goi }) => {
+    window.history.replaceState(null, '', '/admin?tab=waste');
+    mocks.auth = { user: { role: 'STAFF' }, status: 'authenticated', initialized: true };
+    mocks.access = { role: 'STAFF', staffPermissions };
+    mocks.inbox.mockClear();
+    const { container } = await mount();
+    expect(container.querySelector('[data-waste-tab="staff"]')).not.toBeNull();
+    expect(mocks.inbox.mock.calls.length > 0).toBe(goi);
+  });
 });
 
 describe('admin/page — tab Tổng quan', () => {
