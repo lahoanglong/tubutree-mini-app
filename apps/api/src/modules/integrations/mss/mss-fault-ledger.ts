@@ -67,10 +67,18 @@ export type MssNoticeDelivered = () => Promise<void>;
 export class MssFaultLedger {
   private readonly local = new ProcessStore();
 
+  /**
+   * Một lượt dò hỏi mọi cờ cùng lúc: Redis khựng một nhịp là đủ số lần quá hạn để mở cầu dao chung 30 giây, làm hỏng cả mã đăng nhập
+   * và đẩy đơn. `claim` nằm trên đường request nên vẫn theo cầu dao để lỗi ngay khi Redis sập.
+   */
+  private readonly polled: MssSharedStore | undefined;
+
   constructor(
     private readonly shared: MssSharedStore | undefined,
     private readonly onSharedError: (err: unknown) => void,
-  ) {}
+  ) {
+    this.polled = shared?.background?.() ?? shared;
+  }
 
   /** Giành quyền báo lý do này. null: đã báo trong 24 giờ, hoặc bên khác đang gửi. */
   async claim(flag: MssFlag, why: string): Promise<MssNoticeDelivered | null> {
@@ -89,9 +97,9 @@ export class MssFaultLedger {
     // Đợt lỗi bắt đầu lúc Redis hỏng chỉ có trong tiến trình, nên luôn xét cả hai nơi.
     const local = await this.observeIn(this.local, flag, condition);
     let shared: MssNoticeDelivered | null = null;
-    if (this.shared) {
+    if (this.polled) {
       try {
-        shared = await this.observeIn(this.shared, flag, condition);
+        shared = await this.observeIn(this.polled, flag, condition);
       } catch (err) {
         this.onSharedError(err);
       }

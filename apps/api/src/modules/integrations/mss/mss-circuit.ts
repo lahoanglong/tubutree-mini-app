@@ -19,9 +19,11 @@ export interface MssSharedStore {
   /** true khi khoá chưa có và vừa được đặt. */
   setIfAbsent(key: string, value: string, ttlMs: number): Promise<boolean>;
   del(key: string): Promise<void>;
+  /** Cùng kho, cho việc nền gửi nhiều lệnh một lúc: quá hạn không tính vào cầu dao Redis chung của tiến trình. */
+  background?(): MssSharedStore;
 }
 
-export const MSS_SHARED_STORE = Symbol('MSS_SHARED_STORE');
+export const MSS_SHARED_STORE= Symbol('MSS_SHARED_STORE');
 
 /** Phần ioredis mà kho cần; client của BullMQ chuyển tiếp lệnh sang ioredis nhưng không khai báo đủ kiểu. */
 interface RedisLike {
@@ -35,13 +37,21 @@ interface RedisLike {
  * ioredis giữ lệnh trong hàng đợi offline vô hạn (xem jobs/queue-timeout.ts), MSS phải rơi về trạng thái trong bộ nhớ.
  */
 export class BullRedisSharedStore implements MssSharedStore {
-  constructor(private readonly queue: Pick<Queue, 'client'>) {}
+  constructor(
+    private readonly queue: Pick<Queue, 'client'>,
+    private readonly breaker = true,
+  ) {}
+
+  background(): MssSharedStore {
+    return new BullRedisSharedStore(this.queue, false);
+  }
 
   private run<T>(label: string, fn: (c: RedisLike) => Promise<T>): Promise<T> {
     return withQueueTimeout(
       this.queue.client.then((c) => fn(c as unknown as RedisLike)),
       `mss:${label}`,
       SHARED_TIMEOUT_MS,
+      { breaker: this.breaker },
     );
   }
 
