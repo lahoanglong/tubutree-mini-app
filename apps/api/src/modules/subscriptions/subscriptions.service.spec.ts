@@ -732,6 +732,16 @@ describe('SubscriptionsService.processDue (claim chống double-order)', () => {
       );
     });
 
+    it('đơn kỳ tạo lúc 03:00 có hạn được giữ tới 12:00 trưa hôm sau: tin ghi 33 giờ; đơn tạo ban ngày vẫn 24 giờ', async () => {
+      const { svc, notify } = makeProcess(1, { paymentMethod: 'BANK_TRANSFER' });
+      for (const [createdAt, hours] of [['2026-12-30T03:00:00+07:00', '33'], ['2026-12-30T10:00:00+07:00', '24']] as const) {
+        notify.mockClear();
+        const order = { id: 'o1', code: 'TBKY1', status: 'PENDING_PAYMENT', paymentMethod: 'BANK_TRANSFER', fulfiller: 'TUBU', paymentHoldUntil: null, total: 200_000, createdAt: new Date(createdAt) };
+        await svc.afterOrderPlaced({ order: order as never, userId: 'u1' });
+        expect(notify).toHaveBeenCalledWith('u1', 'SUBSCRIPTION_ORDER_AWAITING_PAYMENT', expect.objectContaining({ hours }), undefined, 'order=TBKY1');
+      }
+    });
+
     // Checkout chặn COD > 5.000.000đ; đơn kỳ không qua checkout nên phải tự chặn, không thì tạo gói số lượng lớn
     // là lách được hạn mức COD (đơn đầu giao ngay giữ kho + đẩy Pancake).
     it('COD vượt hạn mức 5.000.000đ → không giữ kho, không đơn, tạm dừng gói + báo lý do (review)', async () => {

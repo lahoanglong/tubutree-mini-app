@@ -265,9 +265,17 @@ describe('BankTransferService.getBankQr — hạn thanh toán (BUYERMINI-8)', ()
   it('đơn chờ chuyển khoản → paymentDeadline = lúc đặt + orders.pending_payment_ttl_hours', async () => {
     const r = await new BankTransferService(
       makePrisma({ ...ORDER, status: 'PENDING_PAYMENT', createdAt: created }),
+      makeConfig({ 'orders.pending_payment_ttl_hours': 6 }),
+    ).getBankQr('TUBU250625001', 'u1');
+    expect(r.paymentDeadline).toBe('2026-10-13T09:00:00.000Z');
+  });
+
+  it('hạn 22:00 giờ Việt Nam rơi vào ban đêm → mã QR ghi hạn 12:00 trưa hôm sau', async () => {
+    const r = await new BankTransferService(
+      makePrisma({ ...ORDER, status: 'PENDING_PAYMENT', createdAt: created }),
       makeConfig({ 'orders.pending_payment_ttl_hours': 12 }),
     ).getBankQr('TUBU250625001', 'u1');
-    expect(r.paymentDeadline).toBe('2026-10-13T15:00:00.000Z');
+    expect(r.paymentDeadline).toBe('2026-10-14T05:00:00.000Z');
   });
 
   it('hệ thống đã thôi tự huỷ vì hàng đã bàn giao vận chuyển → vẫn có QR nhưng không còn hạn "quá hạn đơn sẽ tự huỷ" (R5-SYNC-1)', async () => {

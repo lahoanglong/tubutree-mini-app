@@ -25,6 +25,7 @@ import {
   MIN_TTL_HOURS,
   PENDING_PAYMENT_TTL_KEY,
 } from '../orders/pending-payment-expiry.cron';
+import { customerPayBy } from '../orders/pending-payment-ttl';
 import { CRON_TZ } from '../../common/cron-tz';
 import { generateUniqueOrderCode } from '../../common/order-code';
 import { formatVnDate, startOfVnDay, vnDateKey, vnDaysBetween } from '../../common/vn-time';
@@ -2033,7 +2034,9 @@ export class SubscriptionsService {
       );
     }
     if (order.status === 'PENDING_PAYMENT') {
-      const hours = await this.pendingPaymentTtlHours();
+      const ttlHours = await this.pendingPaymentTtlHours();
+      const untilDeadline = (customerPayBy(order, ttlHours) - order.createdAt.getTime()) / 3_600_000;
+      const hours = untilDeadline > ttlHours ? Math.floor(untilDeadline) : ttlHours;
       await this.notifications
         .notifySafe(userId, 'SUBSCRIPTION_ORDER_AWAITING_PAYMENT', {
           order_code: order.code,

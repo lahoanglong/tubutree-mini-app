@@ -1,5 +1,5 @@
 import type { SystemConfigService } from '../system-config/system-config.service';
-import { holdPastNight } from './night-transfer-hold';
+import { holdPastNight, NIGHT_HOLD_SPAN_MS } from './night-transfer-hold';
 import { PREPAID_METHODS } from './order-transition';
 
 export const PENDING_PAYMENT_TTL_KEY = 'orders.pending_payment_ttl_hours';
@@ -107,12 +107,13 @@ export function customerPayBy(o: PaymentTimingFacts, ttlHours: number): number {
 
 /**
  * Lúc sớm nhất PendingPaymentExpiryCron huỷ một đơn chuyển khoản, cùng luật với `expireFlashHolds` và `cancelExpired`. `holdSkipped`: lượt hạn giữ
- * hàng bỏ qua đơn (có việc Pancake, đã nhận một phần tiền), chỉ còn hạn chung. Hạn giữ hàng rơi ban đêm thì hạn chung cũng không huỷ trước trưa.
+ * hàng bỏ qua đơn (có việc Pancake, đã nhận một phần tiền), chỉ còn hạn chung. Hạn giữ hàng rơi ban đêm thì từ 21:00 tới trưa hạn chung cũng không huỷ; hạn chung hết trước 21:00 thì vẫn huỷ.
  */
 export function transferAutoCancelAt(o: PaymentTimingFacts, ttlHours: number, holdSkipped = false): number {
   const t = paymentTiming(o, ttlHours);
   if (t.hold === null) return t.ttl;
-  const byTtl = t.hold === t.rawHold ? t.ttl : Math.max(t.ttl, t.hold);
+  const holdHeld = t.hold !== t.rawHold && t.ttl >= t.hold - NIGHT_HOLD_SPAN_MS;
+  const byTtl = holdHeld ? Math.max(t.ttl, t.hold) : t.ttl;
   return holdSkipped ? byTtl : Math.min(byTtl, t.hold + FLASH_HOLD_BANK_TRANSFER_GRACE_MS);
 }
 

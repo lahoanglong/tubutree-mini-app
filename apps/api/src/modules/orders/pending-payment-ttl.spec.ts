@@ -120,6 +120,12 @@ describe('hạn chuyển khoản rơi vào 21:00 tới 08:00: khách có tới 1
     expect(await pendingPaymentDeadline(facts({ ...at, fulfiller: 'MERCHANT' }), cfg({}))).toBe(hold.toISOString());
   });
 
+  it('hạn chung hết trong giờ làm việc trước khi hạn giữ hàng rơi vào đêm: vẫn huỷ theo hạn chung', () => {
+    const o = facts({ createdAt: vn('2026-12-31T17:00'), paymentHoldUntil: vn('2026-12-31T21:00') });
+    expect(new Date(transferAutoCancelAt(o, 1))).toEqual(vn('2026-12-31T18:00'));
+    expect(new Date(transferAutoCancelAt(o, 24))).toEqual(vn('2027-01-01T12:30'));
+  });
+
   it('hạn ghi cho khách không bao giờ muộn hơn lúc hệ thống tự huỷ, và luật giữ khớp với câu quét ở mọi giờ trong ngày', () => {
     const start = vn('2026-12-31T00:00').getTime();
     for (let m = 0; m < 48 * 60; m += 7) {

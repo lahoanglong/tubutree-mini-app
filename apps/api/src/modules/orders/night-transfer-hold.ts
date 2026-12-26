@@ -11,6 +11,8 @@ const NIGHT_FROM = 21 * HOUR;
 const NIGHT_TO = 8 * HOUR;
 const RELEASE_AT = 12 * HOUR;
 const DAY = 24 * HOUR;
+/** Từ 21:00 tới 12:00 trưa hôm sau. */
+export const NIGHT_HOLD_SPAN_MS = DAY - NIGHT_FROM + RELEASE_AT;
 
 /** Hạn gốc `at` (mili-giây) sau khi áp luật giữ qua đêm. */
 export function holdPastNight(at: number): number {

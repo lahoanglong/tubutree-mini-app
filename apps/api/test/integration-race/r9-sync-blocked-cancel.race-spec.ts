@@ -102,9 +102,9 @@ describe('Đơn chờ chuyển khoản đã bàn giao vận chuyển — khách 
   const prechecks = (id: string) => precheckCancel.mock.calls.filter((c) => c[0]?.id === id).length;
 
   it('cron chặn tự huỷ → admin "Đã xử lý" → khách: không hạn, không nút huỷ; bấm huỷ 3 lần bị từ chối, không hỏi Pancake, không quay lại hàng đợi', async () => {
-    const createdAt = new Date('2001-03-01T00:00:00.000Z');
+    const createdAt = new Date('2001-03-01T03:00:00.000Z');
     const { user, order } = await shippedUnpaidTransfer(createdAt);
-    await cron.expireStale(new Date('2001-03-02T01:00:00.000Z'));
+    await cron.expireStale(new Date('2001-03-02T04:00:00.000Z'));
     const blocked = await read(order.id);
     expect(blocked.status).toBe('PENDING_PAYMENT');
     expect(blocked.autoCancelBlockedAt).not.toBeNull();
@@ -133,13 +133,13 @@ describe('Đơn chờ chuyển khoản đã bàn giao vận chuyển — khách 
     expect((await read(order.id)).pancakeAttention).toBeNull();
 
     // Cron các lượt sau không thử lại, không nhắc lại.
-    await cron.expireStale(new Date('2001-03-02T01:10:00.000Z'));
+    await cron.expireStale(new Date('2001-03-02T04:10:00.000Z'));
     expect(prechecks(order.id)).toBe(1);
     expect((await read(order.id)).pancakeAttention).toBeNull();
   });
 
   it('khách bấm huỷ TRƯỚC lượt cron: lần đầu hỏi Pancake, ghi mốc + nhắc đúng một lần; admin xử lý xong thì lần bấm sau bị chặn ngay, cron không bắn lại', async () => {
-    const createdAt = new Date('2001-04-01T00:00:00.000Z');
+    const createdAt = new Date('2001-04-01T03:00:00.000Z');
     const { user, order } = await shippedUnpaidTransfer(createdAt);
 
     const first = await orders.cancel(user.id, order.code).catch((e: unknown) => e);
@@ -154,7 +154,7 @@ describe('Đơn chờ chuyển khoản đã bàn giao vận chuyển — khách 
     await adminResolves(order.id);
     const again = await orders.cancel(user.id, order.code).catch((e: unknown) => e);
     expect((again as Error).message).toContain('Tubu đang xử lý');
-    await cron.expireStale(new Date('2001-04-02T01:00:00.000Z'));
+    await cron.expireStale(new Date('2001-04-02T04:00:00.000Z'));
 
     expect(prechecks(order.id)).toBe(1);
     expect(await read(order.id)).toMatchObject({ status: 'PENDING_PAYMENT', pancakeAttention: null });
