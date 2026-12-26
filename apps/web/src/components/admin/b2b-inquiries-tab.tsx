@@ -41,6 +41,7 @@ export function B2bInquiriesTab() {
 
   return (
     <section aria-label="Quà doanh nghiệp" className="space-y-3 rounded-card border border-stone-200 bg-stone-0 p-4 shadow-card">
+      <p className="text-sm text-stone-700">Người gọi lại khách: Thư</p>
       <div role="group" aria-label="Lọc theo trạng thái" className="flex flex-wrap gap-2">
         {FILTERS.map((s) => (
           <button

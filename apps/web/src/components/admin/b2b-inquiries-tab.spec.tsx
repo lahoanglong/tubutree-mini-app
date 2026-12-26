@@ -22,6 +22,13 @@ afterEach(() => {
 });
 
 describe('B2bInquiriesTab', () => {
+  it('ghi người gọi lại cho nhân viên', async () => {
+    api.list.mockResolvedValue({ data: [], meta: { page: 1, limit: 30, total: 0 } });
+    const r = (mounted = render(<B2bInquiriesTab />));
+    await flush();
+    expect(r.container.textContent).toContain('Người gọi lại khách: Thư');
+  });
+
   it('xử lý xong dòng cuối của trang cuối: lùi về trang còn dòng, không báo "Chưa có yêu cầu nào"', async () => {
     let rows = Array.from({ length: 31 }, (_, i) => row(i));
     api.list.mockImplementation((_status: unknown, page: number) => Promise.resolve({ data: rows.slice((page - 1) * 30, page * 30), meta: { page, limit: 30, total: rows.length } }));
