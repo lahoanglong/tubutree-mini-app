@@ -122,7 +122,7 @@ describe('khối trống ẩn, lỗi tải phải báo', () => {
     await flush();
     expect(c.querySelector('section')).not.toBeNull();
     expect(c.querySelector('section [role="alert"]')!.textContent).toContain('Không đếm được hàng chờ xác nhận ký gửi.');
-    expect(c.textContent).not.toContain('Chờ xác nhận ký gửi (');
+    expect([...c.querySelectorAll('section button')].map((b) => b.textContent)).toContain('Chờ xác nhận');
   });
 
   it('Đơn và đối soát: chưa có gian hàng thì ẩn khối gian hàng; không đọc được thì báo lỗi', async () => {
