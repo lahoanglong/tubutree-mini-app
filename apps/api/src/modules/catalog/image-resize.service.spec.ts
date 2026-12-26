@@ -16,9 +16,26 @@ import { MAX_SOURCE_BYTES, RESIZE_PIPELINE_VERSION, cacheKey } from './image-res
 
 let dir: string;
 let png: Buffer;
+/** JPEG progressive như ảnh tiệm hoa: tệp nhỏ nhưng rất nhiều điểm ảnh. */
+const jpegOf = (width: number, height: number) =>
+  sharp({ create: { width, height, channels: 3, background: '#b23a48' } }).jpeg({ quality: 60, progressive: true });
+const bigJpeg = (width: number, height: number) => jpegOf(width, height).toBuffer();
+let flower35Mp: Buffer;
+let tall31Mp: Buffer;
+let exifRotated: Buffer;
+let over40Mp: Buffer;
+let square24Mp: Buffer;
+// Máy CI mã hoá ảnh hàng chục triệu điểm chậm hơn máy dev hơn 10 lần. Dựng trong từng ca thì ca quá 5 giây, và phần còn dở của nó
+// gọi tiếp requestMock giữa ca sau. Hạn dài chỉ dành cho bước dựng ảnh mẫu, các ca vẫn giữ hạn 5 giây.
 beforeAll(async () => {
   png = await sharp({ create: { width: 1200, height: 800, channels: 3, background: '#2e7d32' } }).png().toBuffer();
-});
+  flower35Mp = await bigJpeg(5141, 6855);
+  tall31Mp = await bigJpeg(1920, 16_384);
+  // Tệp lưu 16384x1920 kèm orientation 6: người xem thấy 1920x16384.
+  exifRotated = await jpegOf(16_384, 1920).withMetadata({ orientation: 6 }).toBuffer();
+  over40Mp = await bigJpeg(6400, 6400);
+  square24Mp = await bigJpeg(4900, 4900);
+}, 120_000);
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), 'img-resize-spec-'));
   process.env.IMAGE_CACHE_DIR = dir;
@@ -31,9 +48,6 @@ afterEach(() => {
   delete process.env.IMAGE_CACHE_MAX_MB;
 });
 
-/** JPEG progressive như ảnh tiệm hoa: tệp nhỏ nhưng rất nhiều điểm ảnh. */
-const bigJpeg = (width: number, height: number) =>
-  sharp({ create: { width, height, channels: 3, background: '#b23a48' } }).jpeg({ quality: 60, progressive: true }).toBuffer();
 const ownImages = (data: Buffer | null) => ({ get: jest.fn(async () => (data ? { mime: 'image/png', data, versionOk: true } : Promise.reject(new NotFoundException()))) });
 const REGISTERED = ['a.jpg', 'a.png', 'big.jpg', 'big2.jpg', 'dns.png', 'bomb.png'].map((n) => `https://content.pancake.vn/${n}`);
 const prismaWith = (urls: string[] = REGISTERED) => ({ $queryRaw: jest.fn(async () => urls.map((u) => ({ u }))) });
@@ -359,13 +373,13 @@ describe('ImageResizeService', () => {
   });
 
   it('ảnh JPEG của tiệm hoa 5141x6855 (35 triệu điểm, progressive) được đổi cỡ, không bị từ chối', async () => {
-    fakeHttps({ status: 200, headers: { 'content-type': 'image/jpeg' }, body: await bigJpeg(5141, 6855) });
+    fakeHttps({ status: 200, headers: { 'content-type': 'image/jpeg' }, body: flower35Mp });
     const out = await make().svc.get('https://content.pancake.vn/big.jpg', 320, 'webp');
     expect(await sharp(out.data).metadata()).toMatchObject({ format: 'webp', width: 320, height: 427 });
   });
 
   it('ảnh rất cao (1920x16384) ở bề rộng 1920: ảnh ra quá 8 triệu điểm nên không mã hoá mà chuyển về ảnh gốc; bề rộng nhỏ vẫn đổi cỡ', async () => {
-    fakeHttps({ status: 200, headers: { 'content-type': 'image/jpeg' }, body: await bigJpeg(1920, 16_384) });
+    fakeHttps({ status: 200, headers: { 'content-type': 'image/jpeg' }, body: tall31Mp });
     const { svc } = make();
     const avif = jest.spyOn(Object.getPrototypeOf(sharp()), 'avif');
     try {
@@ -432,14 +446,13 @@ describe('ImageResizeService', () => {
   });
 
   it('ảnh xoay theo EXIF: cỡ ảnh ra tính theo chiều đã xoay', async () => {
-    // Tệp lưu 16384x1920 kèm orientation 6: người xem thấy 1920x16384.
-    const rotated = await sharp(await bigJpeg(16_384, 1920)).withMetadata({ orientation: 6 }).jpeg().toBuffer();
-    fakeHttps({ status: 200, headers: { 'content-type': 'image/jpeg' }, body: rotated });
+    expect(await sharp(exifRotated).metadata()).toMatchObject({ width: 16_384, height: 1920, orientation: 6 });
+    fakeHttps({ status: 200, headers: { 'content-type': 'image/jpeg' }, body: exifRotated });
     await expect(make().svc.get('https://content.pancake.vn/big.jpg', 1920, 'webp')).rejects.toMatchObject({ reason: 'too-large' });
   });
 
   it('JPEG quá 40 triệu điểm: chuyển hướng về ảnh gốc; xin lại ở bề rộng khác không tải lại nguồn', async () => {
-    fakeHttps({ status: 200, headers: { 'content-type': 'image/jpeg' }, body: await bigJpeg(6400, 6400) });
+    fakeHttps({ status: 200, headers: { 'content-type': 'image/jpeg' }, body: over40Mp });
     const { svc } = make();
     await expect(svc.get('https://content.pancake.vn/big.jpg', 320, 'webp')).rejects.toMatchObject({ location: 'https://content.pancake.vn/big.jpg', reason: 'too-large' });
     await expect(svc.get('https://content.pancake.vn/big.jpg', 640, 'webp')).rejects.toMatchObject({ reason: 'too-large' });
@@ -451,8 +464,7 @@ describe('ImageResizeService', () => {
   });
 
   it('tổng điểm ảnh đang giải nén không quá 40 triệu: ảnh 24 triệu điểm chạy lần lượt, ảnh nhỏ vẫn chạy cùng lúc, việc nào cũng xong', async () => {
-    const big = await bigJpeg(4900, 4900);
-    const own = { get: jest.fn(async (_kind: string, id: string) => ({ mime: 'image/jpeg', data: id.startsWith('big') ? big : png, versionOk: true })) };
+    const own = { get: jest.fn(async (_kind: string, id: string) => ({ mime: 'image/jpeg', data: id.startsWith('big') ? square24Mp : png, versionOk: true })) };
     const { svc } = make(own as never);
     const proto = Object.getPrototypeOf(sharp());
     const running: number[] = [];
@@ -462,7 +474,7 @@ describe('ImageResizeService', () => {
       const real = proto[method];
       return jest.spyOn(proto, method).mockImplementation(function (this: ReturnType<typeof sharp>, ...a: unknown[]) {
         const inst = real.apply(this, a);
-        const toBuffer = inst.toBuffer.bind(inst);
+        // Không giải nén thật: ca này chỉ đo việc nào chạy cùng lúc, còn đổi cỡ ảnh lớn thật đã có ca 5141x6855.
         inst.toBuffer = (async () => {
           const { width, height } = await inst.metadata();
           const pixels = width * height;
@@ -470,11 +482,8 @@ describe('ImageResizeService', () => {
           peakPixels = Math.max(peakPixels, running.reduce((s, p) => s + p, 0));
           peakJobs = Math.max(peakJobs, running.length);
           await new Promise((r) => setTimeout(r, 30));
-          try {
-            return await toBuffer();
-          } finally {
-            running.splice(running.indexOf(pixels), 1);
-          }
+          running.splice(running.indexOf(pixels), 1);
+          return Buffer.from(method);
         }) as never;
         return inst;
       });
@@ -492,11 +501,10 @@ describe('ImageResizeService', () => {
   });
 
   it('ảnh lớn bị hỏng vẫn là lỗi 502 và trả lại phần hạn mức: ảnh lớn sau đó vẫn chạy', async () => {
-    const big = await bigJpeg(5141, 6855);
     const { svc } = make();
-    fakeHttps({ status: 200, headers: { 'content-type': 'image/jpeg' }, body: big.subarray(0, Math.floor(big.length / 2)) });
+    fakeHttps({ status: 200, headers: { 'content-type': 'image/jpeg' }, body: flower35Mp.subarray(0, Math.floor(flower35Mp.length / 2)) });
     for (const w of [160, 320, 480]) await expect(svc.get('https://content.pancake.vn/big.jpg', w, 'webp')).rejects.toBeInstanceOf(BadGatewayException);
-    fakeHttps({ status: 200, headers: { 'content-type': 'image/jpeg' }, body: big });
+    fakeHttps({ status: 200, headers: { 'content-type': 'image/jpeg' }, body: flower35Mp });
     await expect(svc.get('https://content.pancake.vn/big.jpg', 320, 'webp')).resolves.toMatchObject({ mime: 'image/webp' });
   });
 
