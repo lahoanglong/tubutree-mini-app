@@ -141,6 +141,13 @@ describe('MerchShelvesTab', () => {
     expect(c.textContent).not.toContain('Lối vào');
   });
 
+  it('nút "?" chỉ đúng tab của Cấu hình có dòng bật kệ', async () => {
+    const c = await mount();
+    click(c.querySelector('button[aria-label="Hướng dẫn"]'));
+    await flush();
+    expect(document.querySelector('[role="dialog"]')?.textContent).toContain('Cấu hình, tab Kỹ thuật, phần "Tất cả tham số (JSON)"');
+  });
+
   it('không kiểm được lối vào thì vẫn báo lỗi, không im', async () => {
     api.empty.mockRejectedValue(new ApiError('bận', 503));
     const c = await mount();

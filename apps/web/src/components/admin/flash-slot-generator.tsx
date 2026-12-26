@@ -45,7 +45,7 @@ export function FlashSlotGenerator({ onDone, onBusyChange }: { onDone: (text: st
           {gen.isPending ? 'Đang tạo…' : `Tạo khung giờ ${SLOT_GENERATE_DAYS} ngày tới`}
         </button>
         <p className="min-w-0 basis-64 grow text-xs text-stone-600">
-          Tạo đợt rỗng 2 giờ theo các mốc mặc định ở tab Cấu hình (giờ Việt Nam). Mốc đã bắt đầu thì bỏ qua. Mốc chồng giờ với một đợt đã có (kể cả đợt dài tạo tay hoặc đang tắt) thì bỏ qua.
+          Tạo đợt rỗng 2 giờ theo các mốc mặc định, giờ Việt Nam. Đổi mốc ở Cấu hình, tab Kỹ thuật (tìm &quot;giờ vàng&quot;). Mốc đã bắt đầu thì bỏ qua. Mốc chồng giờ với một đợt đã có (kể cả đợt dài tạo tay hoặc đang tắt) thì bỏ qua.
         </p>
       </div>
       {msg && (

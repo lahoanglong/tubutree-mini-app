@@ -393,7 +393,7 @@ function FactDrawer({
           ))}
         </div>
       )}
-      {panel('form', <FactForm key={formKey} row={row} onDone={saved}report={report} />)}
+      {panel('form', <FactForm key={formKey} row={row} onDone={saved} report={report} />)}
       {!row && panel('csv', <CsvImport onDone={onImported} report={report} />)}
       {!row && panel('refill', <RefillDrafts onDone={onDrafted} report={report} />)}
     </SideDrawer>

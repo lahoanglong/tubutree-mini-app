@@ -256,7 +256,7 @@ export function MerchShelvesTab() {
           </p>
           <p>Banner, Combo: thứ tự trên Trang chủ, có tác dụng ngay khi lưu.</p>
           <p>Đổi chỗ: kéo số thứ tự, bấm ↑ ↓, hoặc bấm phím mũi tên khi đang đứng ở số thứ tự.</p>
-          <p>Kệ đang tắt thì vẫn xếp và lưu trước được. Quản trị viên bật kệ ở tab Cấu hình, phần &quot;Tất cả tham số (JSON)&quot;, dòng merch.shelves_enabled.</p>
+          <p>Kệ đang tắt thì vẫn xếp và lưu trước được. Quản trị viên bật kệ ở Cấu hình, tab Kỹ thuật, phần &quot;Tất cả tham số (JSON)&quot;, dòng merch.shelves_enabled.</p>
         </HelpDrawerButton>
       </div>
       {opened.map((m) => (

@@ -826,7 +826,7 @@ function ArticleEditor({
           </button>
         </div>
       </div>
-      {aiOpen && <SeoDraftDrawer onDone={(r) => onAiDraft(r, when)}onClose={() => setAiOpen(false)} />}
+      {aiOpen && <SeoDraftDrawer onDone={(r) => onAiDraft(r, when)} onClose={() => setAiOpen(false)} />}
       {loaded?.redirectTo && (
         <div className="mt-3" data-testid="article-redirect-to">
           <Notice tone={loaded.redirectTo.live ? 'info' : 'warning'} role="status">
