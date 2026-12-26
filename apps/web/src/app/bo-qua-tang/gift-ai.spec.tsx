@@ -107,6 +107,21 @@ describe('/bo-qua-tang: AI lắp combo quà Tết (web)', () => {
     expect(await order(['1', '2'])).toEqual(['Combo 1', 'Combo 2', 'AI']);
   });
 
+  it('đang tải combo thì chưa hiện lối vào (tránh chạm nhầm khi thẻ combo thế chỗ); tải lỗi thì vẫn có', async () => {
+    let fail!: (e: Error) => void;
+    mocks.get.mockImplementation(() => new Promise((_, reject) => (fail = reject)));
+    const r = render(<GiftCombosView />);
+    mounted.push(r);
+    await flush(8);
+    expect(r.container.querySelector('[data-testid="gift-ai-entry"]')).toBeNull();
+    fail(new Error('mạng'));
+    await vi.waitFor(async () => {
+      await flush(4);
+      expect(r.container.textContent).toContain('Thử lại');
+    });
+    expect(r.container.querySelector('[data-testid="gift-ai-entry"]')).not.toBeNull();
+  });
+
   it('chọn đủ người nhận và ngân sách thì POST công khai, hiện combo với "× 2", lý do, mã; nút thêm gửi đúng số lượng', async () => {
     await openSheet();
     expect(document.querySelector('[data-testid="gift-ai-status"]')!.textContent).toContain('Chọn người nhận và ngân sách');

@@ -28,11 +28,11 @@ export function giftCombosViews(landing: GiftLanding | null | undefined, now: nu
 
 /**
  * Chia danh sách quanh khối hỏi: `lead` đứng trước, `rest` đứng sau. Combo bài hỏi chọn (`picked`) mở đầu `rest` để hiện ngay dưới câu hỏi khách
- * vừa trả lời, các combo khác giữ thứ tự admin. Mọi combo đều được chọn thì vẫn để chúng ở `lead`, không cho khối hỏi lên đầu trang.
+ * vừa trả lời, các combo khác giữ thứ tự admin. Mọi combo đều được chọn thì combo xếp cuối lên `lead`, không cho khối hỏi lên đầu trang.
  */
 export function giftCombosSplit(views: readonly ComboView[], picked: readonly ComboView[] = []): { lead: ComboView[]; rest: ComboView[] } {
   const others = views.filter((v) => !picked.some((p) => p.id === v.id));
-  if (others.length === 0) return { lead: picked.slice(0, GIFT_COMBOS_LEAD), rest: picked.slice(GIFT_COMBOS_LEAD) };
+  if (others.length === 0) return { lead: picked.slice(-1), rest: picked.slice(0, -1) };
   return { lead: others.slice(0, GIFT_COMBOS_LEAD), rest: [...picked, ...others.slice(GIFT_COMBOS_LEAD)] };
 }
 

@@ -78,7 +78,6 @@ export default function GiftCombosView({ initial, initialFetchedAt, bare = false
   const title = fillCopy('giftCombos.title');
   const publicConfig = usePublicConfig();
   const xmas = publicConfig.seasonalTheme === 'christmas';
-  const quizOn = !filters && starterQuizShown(publicConfig.greenStarterQuizEnabled);
   const [answers, setAnswers] = useState<StarterAnswers>({ areas: [], household: null });
   const [gift, setGift] = useState<GiftFilter>(NO_GIFT_FILTER);
   const aiEnabled = useAiAdvisorEnabled();
@@ -89,6 +88,8 @@ export default function GiftCombosView({ initial, initialFetchedAt, bare = false
   // Trước hydrate `now` là giờ máy chủ dựng HTML (cùng mốc lọc hạn với JSON-LD của page.tsx) nên hai lượt vẽ đầu khớp nhau; sau hydrate là giờ thật.
   const allViews = giftCombosViews(q.data, now);
   // Bài hỏi chỉ xếp lại: combo hợp (tối đa 2) đứng ngay dưới câu hỏi, phần còn lại giữ nguyên thứ tự admin; không combo nào hợp thì giữ nguyên cả danh sách.
+  // Dưới hai combo thì không có gì để xếp nên không hỏi.
+  const quizOn = !filters && allViews.length > 1 && starterQuizShown(publicConfig.greenStarterQuizEnabled);
   const picked = quizOn ? pickStarterCombos(allViews, answers) : [];
   const views = filters ? applyGiftFilter(allViews, gift) : allViews;
   const { lead, rest } = giftCombosSplit(views, picked);
@@ -213,7 +214,8 @@ export default function GiftCombosView({ initial, initialFetchedAt, bare = false
           </section>
         )}
       </div>
-      {views.length === 0 && asks && <div className="mt-4">{asks}</div>}
+      {/* Đang tải thì chưa vẽ: khi combo về, nút "+ Thêm" sẽ thế đúng chỗ khách đang định chạm. */}
+      {!q.isLoading && views.length === 0 && asks && <div className="mt-4">{asks}</div>}
       <RefillLandingEntry className="mt-4" />
     </>
   );

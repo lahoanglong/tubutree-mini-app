@@ -96,6 +96,17 @@ describe('Bộ quà tặng: AI lắp combo quà Tết (Mini App)', () => {
     expect(await order(['1', '2'])).toEqual(['Combo 1', 'Combo 2', 'AI']);
   });
 
+  it('đang tải combo thì chưa hiện lối vào (tránh chạm nhầm khi thẻ combo thế chỗ); tải lỗi thì vẫn có', async () => {
+    let fail!: (e: Error) => void;
+    mocks.coreGet.mockImplementation(() => new Promise((_, reject) => (fail = reject)));
+    renderPage();
+    await screen.findByRole('heading', { level: 1 });
+    expect(screen.queryByTestId('gift-ai-entry')).toBeNull();
+    fail(new Error('mạng'));
+    await screen.findByRole('button', { name: /Thử lại/ });
+    expect(screen.getByTestId('gift-ai-entry')).toBeTruthy();
+  });
+
   it('chưa chọn đủ hai nhóm thì chỉ có lời nhắc; chọn đủ thì POST đúng lựa chọn, công khai', async () => {
     await openSheet();
     expect(screen.getByTestId('gift-ai-status').textContent).toContain('Chọn người nhận và ngân sách');

@@ -324,7 +324,16 @@ describe('GiftCombosView: bài hỏi "Bộ khởi đầu nhà xanh" (cờ catalo
     expect(c.querySelector('[data-testid="starter-quiz"]')).toBeNull();
   });
 
-  const order = (c: HTMLElement) => Array.from(c.querySelectorAll('h3, [data-testid="starter-quiz"]')).map((e) => (e.tagName === 'H3' ? e.textContent : 'HỎI'));
+  // Tên bài hỏi cùng cấp với tên combo (h3 dưới h2 của danh sách): combo đứng sau không bị đọc thành phần con của bài hỏi.
+  const order = (c: HTMLElement) => Array.from(c.querySelectorAll('[data-testid="gift-combos-list"] h3')).map((e) => (e.id === 'starter-quiz-title' ? 'HỎI' : e.textContent));
+
+  it('một combo: không có gì để xếp nên không hỏi', async () => {
+    mocks.quiz = true;
+    const c = await mount({ ...quizLanding(), combos: quizLanding().combos.slice(0, 1) });
+    expect(c.querySelector('[data-testid="starter-quiz"]')).toBeNull();
+    expect(addAllButtons(c)).toHaveLength(1);
+  });
+
   const fiveCombos = (): GiftLanding => ({
     ...quizLanding(),
     combos: [

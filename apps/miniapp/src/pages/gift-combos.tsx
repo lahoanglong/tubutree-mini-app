@@ -208,7 +208,8 @@ export default function GiftCombosPage() {
             </section>
           )}
         </div>
-        {views.length === 0 && aiEntry && <div style={{ marginTop: 'var(--space-stack-md)' }}>{aiEntry}</div>}
+        {/* Đang tải thì chưa vẽ: khi combo về, nút "+ Thêm" sẽ thế đúng chỗ khách đang định chạm. */}
+        {!q.isLoading && views.length === 0 && aiEntry && <div style={{ marginTop: 'var(--space-stack-md)' }}>{aiEntry}</div>}
         <RefillLandingEntry style={{ marginTop: 'var(--space-stack-md)' }} />
       </div>
     </Page>

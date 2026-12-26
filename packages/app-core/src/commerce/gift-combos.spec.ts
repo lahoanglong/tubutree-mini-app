@@ -178,9 +178,10 @@ describe('giftCombosSplit', () => {
     expect(ids(giftCombosSplit(all, [all[4]!, all[1]!]))).toEqual([['1', '3', '4'], ['5', '2']]);
   });
 
-  it('mọi combo đều được chọn: vẫn có combo đứng trước khối hỏi', () => {
+  it('mọi combo đều được chọn: combo hợp nhất ngay dưới khối hỏi, vẫn có combo đứng trước', () => {
     const all = views('1', '2');
-    expect(ids(giftCombosSplit(all, [all[1]!, all[0]!]))).toEqual([['2', '1'], []]);
+    expect(ids(giftCombosSplit(all, [all[1]!, all[0]!]))).toEqual([['1'], ['2']]);
+    expect(ids(giftCombosSplit([all[0]!], [all[0]!]))).toEqual([['1'], []]);
   });
 });
 
