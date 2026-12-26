@@ -8,7 +8,8 @@ import { runSearchCopy, SEARCH_COPY_BATCH, type SearchCopyItem } from '../../src
 /** Lệnh đăng bài và lệnh nạp chữ 26/12 trên Postgres THẬT. Dòng tạo ra mang tiền tố `gps` (hoặc slug thật của bài) và được dọn sau. */
 const DOCS = join(__dirname, '../../../../docs/2026-12-26-dang-cam-nang-va-seo');
 const db = new PrismaClient();
-const articles = new ArticlesService(db as never, { cardsByIds: async () => [], list: async () => ({ data: [] }) } as never, { isEnabled: async () => false } as never);
+const articles = new ArticlesService(db as never, null as never, { isEnabled: async () => false } as never);
+const site = new ArticlesService(db as never, { cardsByIds: async () => [], list: async () => ({ data: [] }) } as never, { isEnabled: async () => false } as never);
 
 const post = (): GuidePost => parseGuidePost(readFileSync(join(DOCS, 'bai/cach-giu-hoa-tuoi-lau-trong-binh.md'), 'utf8'));
 const LINKED = 'cach-lau-ban-tho-ngay-tet';
@@ -60,7 +61,7 @@ describe('đăng bài Cẩm nang', () => {
 
   it('đăng, chạy lại không đổi gì, gỡ về nháp rồi đăng lại được', async () => {
     await publishGuidePost(db, articles, post());
-    const first = await articles.getPublished(post().slug);
+    const first = await site.getPublished(post().slug);
     expect(first).toMatchObject({ title: post().title, coverImage: post().coverImage });
     expect(await row()).toMatchObject({ status: 'PUBLISHED', scheduledAt: null, createdById: GUIDE_POST_BATCH, productIds: ['gpsp0', 'gpsp1', 'gpsp2'] });
 
@@ -71,7 +72,7 @@ describe('đăng bài Cẩm nang', () => {
     expect(await unpublishGuidePost(db, articles, post().slug, false)).toContain('CHẠY THỬ');
     expect((await row())?.status).toBe('PUBLISHED');
     await unpublishGuidePost(db, articles, post().slug, true);
-    await expect(articles.getPublished(post().slug)).rejects.toThrow();
+    await expect(site.getPublished(post().slug)).rejects.toThrow();
 
     expect((await publishGuidePost(db, articles, post())).action).toBe('publish-draft');
     expect((await row())?.status).toBe('PUBLISHED');
@@ -86,6 +87,19 @@ describe('đăng bài Cẩm nang', () => {
   ])('%s thì không ghi gì', async (_name, make, reason) => {
     await expect(publishGuidePost(db, articles, await make())).rejects.toThrow(reason);
     expect(await row()).toBeNull();
+  });
+
+  it('có người sửa sau khi đăng: gỡ được, nhưng đăng lại thì từ chối, không đè ảnh và chữ của họ', async () => {
+    await publishGuidePost(db, articles, post());
+    await db.article.update({ where: { slug: post().slug }, data: { coverImage: 'https://chu.vn/moi.jpg', updatedById: 'chu' } });
+    expect(await unpublishGuidePost(db, articles, post().slug, true)).toContain('đã có người sửa');
+    await expect(publishGuidePost(db, articles, post())).rejects.toThrow('người khác soạn hoặc sửa');
+    expect(await row()).toMatchObject({ status: 'DRAFT', coverImage: 'https://chu.vn/moi.jpg' });
+  });
+
+  it('slug đang là bài đã đăng của người khác: báo lỗi, không nói là đã đăng xong', async () => {
+    await db.article.create({ data: { slug: post().slug, title: 'Của người khác', description: 'd', bodyHtml: '<p>x</p>', status: 'PUBLISHED', publishedAt: new Date(), createdById: 'u1' } });
+    await expect(publishGuidePost(db, articles, post())).rejects.toThrow('người khác soạn');
   });
 
   it('slug của bài người khác soạn: không đăng, không gỡ hộ', async () => {
@@ -113,6 +127,15 @@ describe('nạp chữ tìm kiếm', () => {
     await runSearchCopy(db, items, { apply: true, undo: true });
     expect(await texts()).toEqual(cu);
     expect((await db.adminAuditLog.findMany({ where: { actorId: SEARCH_COPY_BATCH } })).map((l) => l.action).sort()).toEqual(['PRODUCT_SEARCH_COPY', 'PRODUCT_SEARCH_COPY_UNDO']);
+  });
+
+  it('hoàn tác: món đã có người sửa thì giữ nguyên, món khác kể cả món vừa ẩn vẫn về chữ cũ', async () => {
+    await runSearchCopy(db, items, { apply: true, undo: false });
+    await db.product.update({ where: { id: 'gps-a' }, data: { isActive: false } });
+    await db.product.update({ where: { id: 'gps-b' }, data: { metaDesc: 'Người khác sửa' } });
+    const plan = await runSearchCopy(db, items, { apply: true, undo: true });
+    expect(plan).toMatchObject({ problems: [], skipped: [expect.stringContaining('gps-b')] });
+    expect(await texts()).toEqual([cu[0], { ...moi[1], metaDesc: 'Người khác sửa' }]);
   });
 
   it.each([

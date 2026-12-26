@@ -39,9 +39,10 @@ async function main(): Promise<void> {
     }
     for (const s of plan.done) console.log(`Đã đúng sẵn: ${s}`);
     for (const p of plan.problems) console.log(`LỖI: ${p}`);
+    for (const s of plan.skipped) console.log(`BỎ QUA: ${s}`);
     const head = plan.problems.length > 0 ? 'CHƯA GHI GÌ vì có lỗi. Còn chờ' : apply ? 'ĐÃ GHI' : 'CHẠY THỬ, chưa ghi gì. Sẽ ghi';
-    console.log(`${head} ${plan.change.length} món${undo ? ' (trả chữ cũ)' : ''}, đã đúng ${plan.done.length}, lỗi ${plan.problems.length}.`);
-    if (plan.problems.length > 0) process.exitCode = 1;
+    console.log(`${head} ${plan.change.length} món${undo ? ' (trả chữ cũ)' : ''}, đã đúng ${plan.done.length}, lỗi ${plan.problems.length}, bỏ qua ${plan.skipped.length}.`);
+    if (plan.problems.length + plan.skipped.length > 0) process.exitCode = 1;
   } finally {
     await db.$disconnect();
   }

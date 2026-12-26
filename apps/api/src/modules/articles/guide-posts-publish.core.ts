@@ -124,11 +124,15 @@ const targets = (html: string, kind: string): string[] => [...new Set([...html.m
 
 /** Đọc DB và nêu mọi lý do chưa đăng được. Chạy trong giao dịch chỉ đọc. */
 export function planGuidePost(db: PrismaClient, post: GuidePost): Promise<GuidePostPlan> {
-  return db.$transaction(async (tx: Prisma.TransactionClient) => {
+  return db.$transaction(async (tx: Prisma.TransactionClient): Promise<GuidePostPlan> => {
     await tx.$executeRaw`SET TRANSACTION READ ONLY`;
     const plan: GuidePostPlan = { action: 'create', existingId: null, topicId: '', productIds: [], problems: [], notes: [] };
     const existing = await tx.article.findUnique({ where: { slug: post.slug } });
-    if (existing?.status === 'PUBLISHED') return { ...plan, action: 'none', existingId: existing.id };
+    if (existing?.status === 'PUBLISHED') {
+      if (existing.createdById !== GUIDE_POST_BATCH) plan.problems.push('slug đang là bài đã đăng do người khác soạn: xem trên trang quản trị');
+      else if (existing.scheduledAt && existing.scheduledAt > new Date()) plan.problems.push('bài đang hẹn giờ, chưa hiện với khách: xem trên trang quản trị');
+      return { ...plan, action: 'none', existingId: existing.id };
+    }
     if (existing) {
       plan.action = 'publish-draft';
       plan.existingId = existing.id;
@@ -170,7 +174,7 @@ export function planGuidePost(db: PrismaClient, post: GuidePost): Promise<GuideP
     const claims = articleClaimReport(post);
     plan.problems.push(...claims.block.map((b) => `câu bị chặn (${b.field}): ${b.sentence}`), ...claims.warn.filter((w) => !post.warnAck.includes(w)).map((w) => `chữ cần người duyệt xác nhận: ${w}`));
     const quality = articleQualityReport(
-      { ...post, productIds: plan.productIds },
+      post,
       peers.map((a) => ({ slug: a.slug, title: a.title, focusKeyword: a.focusKeyword, shingles: articleShingles(a.bodyHtml) })),
     );
     plan.problems.push(...quality.block.map((b) => b.message));
@@ -199,6 +203,8 @@ export async function unpublishGuidePost(db: PrismaClient, articles: ArticlesSer
   if (a.createdById !== GUIDE_POST_BATCH) throw new GuidePostError(`Bài ${slug} không do lệnh này thêm: gỡ trên trang quản trị`);
   if (a.status !== 'PUBLISHED') return `Bài ${slug} đang là ${a.status}, không cần gỡ.`;
   if (!apply) return `CHẠY THỬ, chưa ghi gì. Sẽ gỡ ${slug} về nháp.`;
-  await articles.unpublish(a.id, GUIDE_POST_BATCH);
-  return `ĐÃ GỠ ${slug} về nháp.`;
+  // Bài đã có người sửa thì lần gỡ không được ký tên lệnh này: nếu ký, lượt đăng lại tưởng còn nguyên bản gốc và ghi đè ảnh, chữ của họ.
+  const edited = a.updatedById !== GUIDE_POST_BATCH;
+  await articles.unpublish(a.id, edited ? `${GUIDE_POST_BATCH}:go` : GUIDE_POST_BATCH);
+  return `ĐÃ GỠ ${slug} về nháp.${edited ? ' Bài đã có người sửa sau khi đăng: muốn đăng lại thì dùng trang quản trị.' : ''}`;
 }

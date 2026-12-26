@@ -32,7 +32,7 @@ function rawPosts(): string[] {
 function print(slug: string, plan: GuidePostPlan, applied: boolean): void {
   for (const n of plan.notes) console.log(`  Lưu ý: ${n}`);
   for (const p of plan.problems) console.log(`  LỖI: ${p}`);
-  if (plan.action === 'none') console.log(`${slug}: đang đăng rồi, không làm gì.`);
+  if (plan.action === 'none' && plan.problems.length === 0) console.log(`${slug}: đang đăng rồi, không làm gì.`);
   else if (applied) console.log(`ĐÃ ĐĂNG ${slug}`);
   else console.log(plan.problems.length > 0 ? `CHƯA ĐĂNG ĐƯỢC ${slug}` : `CHẠY THỬ, chưa ghi gì. Sẽ đăng ${slug} (${plan.productIds.length} món)`);
 }

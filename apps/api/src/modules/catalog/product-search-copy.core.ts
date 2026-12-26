@@ -23,6 +23,8 @@ export interface SearchCopyPlan {
   done: string[];
   /** Có một dòng là không ghi gì. */
   problems: string[];
+  /** Chỉ khi hoàn tác: món không trả chữ cũ được, các món khác vẫn trả. */
+  skipped: string[];
 }
 
 async function readPlan(tx: Prisma.TransactionClient, items: readonly SearchCopyItem[], undo: boolean): Promise<SearchCopyPlan> {
@@ -31,24 +33,25 @@ async function readPlan(tx: Prisma.TransactionClient, items: readonly SearchCopy
     select: { id: true, slug: true, isActive: true, storefrontId: true, metaTitle: true, metaDesc: true, description: true },
   });
   const byId = new Map(rows.map((r) => [r.id, r]));
-  const plan: SearchCopyPlan = { change: [], done: [], problems: [] };
+  const plan: SearchCopyPlan = { change: [], done: [], problems: [], skipped: [] };
+  const refused = undo ? plan.skipped : plan.problems;
   for (const item of items) {
     const p = byId.get(item.id);
     const [from, to] = undo ? [item.moi, item.cu] : [item.cu, item.moi];
     if (!p || p.slug !== item.slug) {
-      plan.problems.push(`${item.slug}: không còn món này hoặc đã đổi đường dẫn`);
+      refused.push(`${item.slug}: không còn món này hoặc đã đổi đường dẫn`);
       continue;
     }
     const differs = (c: Copy) => FIELDS.filter((f) => p[f] !== c[f]);
     if (differs(to).length === 0) plan.done.push(item.slug);
-    else if (!p.isActive || p.storefrontId !== null) plan.problems.push(`${item.slug}: món đang ẩn hoặc không phải hàng của Tubu`);
-    else if (differs(from).length > 0) plan.problems.push(`${item.slug}: ${differs(from).join(', ')} đã bị sửa ở nơi khác, giữ nguyên`);
+    else if ((!undo && !p.isActive) || p.storefrontId !== null) refused.push(`${item.slug}: món đang ẩn hoặc không phải hàng của Tubu`);
+    else if (differs(from).length > 0) refused.push(`${item.slug}: ${differs(from).join(', ')} đã bị sửa ở nơi khác, giữ nguyên`);
     else plan.change.push(item);
   }
   return plan;
 }
 
-/** Ghi tất cả hoặc không ghi gì; mỗi món chỉ ghi khi còn đúng chữ đã đối chiếu. */
+/** Nạp thì tất cả hoặc không gì; hoàn tác thì bỏ qua món đã có người sửa. Mỗi món chỉ ghi khi còn đúng chữ đã đối chiếu. */
 export function runSearchCopy(db: PrismaClient, items: readonly SearchCopyItem[], { apply, undo }: { apply: boolean; undo: boolean }): Promise<SearchCopyPlan> {
   return db.$transaction(
     async (tx) => {
@@ -58,7 +61,7 @@ export function runSearchCopy(db: PrismaClient, items: readonly SearchCopyItem[]
       if (!apply || plan.problems.length > 0 || plan.change.length === 0) return plan;
       for (const item of plan.change) {
         const [from, to] = undo ? [item.moi, item.cu] : [item.cu, item.moi];
-        const { count } = await tx.product.updateMany({ where: { id: item.id, storefrontId: null, isActive: true, ...from }, data: { ...to } });
+        const { count } = await tx.product.updateMany({ where: { id: item.id, storefrontId: null, ...(undo ? {} : { isActive: true }), ...from }, data: { ...to } });
         if (count !== 1) throw new Error(`${item.slug} vừa được sửa ở nơi khác. Đã huỷ cả lượt, chưa ghi gì.`);
       }
       await tx.adminAuditLog.create({
