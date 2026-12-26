@@ -1,8 +1,12 @@
 'use client';
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import dynamic from 'next/dynamic';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, CircleCheck, RefreshCw } from 'lucide-react';
+import { RefreshCw } from 'lucide-react';
+import { SegmentedTabs } from '@/components/ui/segmented-tabs';
+import { HealthOverview, HEALTH_TABS, useHealthTab } from './ops-health-overview';
+import type { HealthTab } from './ops-health-lines';
 import { isPancakeForbiddenError } from '@tubutree/shared-types';
 import {
   dismissOpsWebhookEvent,
@@ -45,6 +49,12 @@ import {
 } from '@/lib/vitals/vitals-admin';
 
 export { failingCronJobs };
+
+const MssConnectionCard = dynamic(() => import('@/app/admin/mss-connection-card').then((m) => m.MssConnectionCard));
+const MssOrderEventsCard = dynamic(() => import('@/app/admin/mss-order-events-card').then((m) => m.MssOrderEventsCard));
+const MssCatalogCard = dynamic(() => import('@/app/admin/mss-catalog-card').then((m) => m.MssCatalogCard));
+const CockpitBoard = dynamic(() => import('@/app/admin/gio-g/cockpit-board').then((m) => m.CockpitBoard));
+const PilotOrdersPanel = dynamic(() => import('@/app/admin/gio-g/pilot-orders-panel').then((m) => m.PilotOrdersPanel));
 
 const PUSH_STATUS_LABELS: Record<string, string> = {
   PENDING: 'chờ đẩy',
@@ -385,6 +395,15 @@ export function OpsHealthTab({ onOpenOrder, isAdmin = true, partnerFailedFirst =
   const { confirm, dialog } = useConfirm();
   const [msg, setMsg] = useState<{ tone: 'success' | 'warning' | 'danger'; text: string } | null>(null);
   const q = useQuery({ queryKey: OPS_HEALTH_KEY, queryFn: getOpsHealth, refetchInterval: 60_000 });
+  const [tab, setTab] = useHealthTab(partnerFailedFirst ? 'don-can-xu-ly' : null, isAdmin);
+  // Ba tab này vẽ từ số liệu sức khoẻ; hai tab còn lại tự tải phần của mình.
+  const healthTab = tab === 'ket-noi' || tab === 'viec-tu-chay' || tab === 'don-can-xu-ly' ? tab : null;
+  const refresh = () => {
+    void q.refetch();
+    for (const queryKey of [['admin', 'partner-b2c-failed-orders'], ['admin-mss-order-events'], ['admin-mss-catalog']]) {
+      void qc.invalidateQueries({ queryKey });
+    }
+  };
   const done = (text: string) => {
     setMsg({ tone: 'success', text });
     void qc.invalidateQueries({ queryKey: OPS_HEALTH_KEY });
@@ -485,14 +504,26 @@ export function OpsHealthTab({ onOpenOrder, isAdmin = true, partnerFailedFirst =
       {dialog}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-display text-lg font-semibold text-stone-900">Sức khoẻ hệ thống</h2>
-        <button type="button" onClick={() => void q.refetch()} className={`${BTN_SECONDARY} inline-flex items-center gap-1.5`}>
+        <button type="button" onClick={refresh} className={`${BTN_SECONDARY} inline-flex items-center gap-1.5`}>
           <RefreshCw aria-hidden="true" className="h-4 w-4" />
           Làm mới
         </button>
       </div>
-      {isAdmin && partnerFailedFirst && <PartnerB2cFailedOrdersCard focus />}
-      {q.isLoading && <p className="text-sm text-stone-500">Đang kiểm tra…</p>}
-      {q.isError && <LoadError onRetry={() => void q.refetch()} retrying={q.isFetching}>Không tải được tình trạng hệ thống.</LoadError>}
+      <div data-health-tabs>
+        <SegmentedTabs
+          items={HEALTH_TABS.filter((t) => isAdmin || !t.adminOnly).map(({ key, label }) => ({ key, label }))}
+          value={tab}
+          onChange={(key) => setTab(key as HealthTab)}
+          scroll
+          label="Mục Sức khoẻ hệ thống"
+        />
+      </div>
+      {(tab === 'can-xem' || healthTab) && (
+        <>
+          {q.isLoading && <p className="text-sm text-stone-500">Đang kiểm tra…</p>}
+          {q.isError && <LoadError onRetry={() => void q.refetch()} retrying={q.isFetching}>Không tải được tình trạng hệ thống.</LoadError>}
+        </>
+      )}
       {msg && (
         <div ref={msgRef}>
           <Notice tone={msg.tone} role={msg.tone === 'danger' ? 'alert' : 'status'}>
@@ -500,8 +531,21 @@ export function OpsHealthTab({ onOpenOrder, isAdmin = true, partnerFailedFirst =
           </Notice>
         </div>
       )}
-      {q.data && (
+      {tab === 'can-xem' && (
+        <HealthOverview
+          h={q.data}
+          isAdmin={isAdmin}
+          stale={q.isError}
+          failingCrons={q.data ? failingCronJobs(q.data) : []}
+          cronTitle={cronTitle}
+          cronOutcome={cronOutcomeLabel}
+          onGo={setTab}
+        />
+      )}
+      {tab === 'don-can-xu-ly' && isAdmin && <PartnerB2cFailedOrdersCard focus={partnerFailedFirst} />}
+      {q.data && healthTab && (
         <HealthBody
+          section={healthTab}
           h={q.data}
           onOpenOrder={onOpenOrder}
           canTestEmail={isAdmin}
@@ -513,27 +557,42 @@ export function OpsHealthTab({ onOpenOrder, isAdmin = true, partnerFailedFirst =
         />
       )}
 
-      {isAdmin && !partnerFailedFirst && <PartnerB2cFailedOrdersCard />}
+      {tab === 'ket-noi' && (
+        <>
+          <MssConnectionCard />
+          {isAdmin && <MssOrderEventsCard />}
+          {isAdmin && <MssCatalogCard />}
+          <section aria-label="Công cụ vận hành" className="rounded-card border border-stone-200 bg-stone-0 p-4 shadow-card">
+            <h3 className="font-display text-sm font-semibold text-stone-900">Công cụ vận hành</h3>
+            <div className="mt-2 flex flex-wrap gap-2">
+              <button type="button" disabled={sync.isPending} onClick={() => void askSync(false)} className={BTN_SECONDARY}>
+                {sync.isPending ? 'Đang đồng bộ…' : 'Đồng bộ danh mục Pancake'}
+              </button>
+              <button type="button" disabled={sync.isPending} onClick={() => void askSync(true)} className={BTN_DANGER_OUTLINE}>
+                Đồng bộ + ghi đè tồn kho
+              </button>
+              <button type="button" disabled={recompute.isPending} onClick={() => void askRecompute()} className={BTN_SECONDARY}>
+                {recompute.isPending ? 'Đang tính…' : 'Tính lại số đã bán'}
+              </button>
+            </div>
+          </section>
+          {isAdmin && <SoldExternalPanel />}
+        </>
+      )}
 
-      {isAdmin && <ClientVitalsCard />}
+      {tab === 'toc-do' && (
+        <>
+          <ClientVitalsCard />
+          <ScreenViewsCard />
+        </>
+      )}
 
-      {isAdmin && <ScreenViewsCard />}
-
-      <section aria-label="Công cụ vận hành" className="rounded-card border border-stone-200 bg-stone-0 p-4 shadow-card">
-        <h3 className="font-display text-sm font-semibold text-stone-900">Công cụ vận hành</h3>
-        <div className="mt-2 flex flex-wrap gap-2">
-          <button type="button" disabled={sync.isPending} onClick={() => void askSync(false)} className={BTN_SECONDARY}>
-            {sync.isPending ? 'Đang đồng bộ…' : 'Đồng bộ danh mục Pancake'}
-          </button>
-          <button type="button" disabled={sync.isPending} onClick={() => void askSync(true)} className={BTN_DANGER_OUTLINE}>
-            Đồng bộ + ghi đè tồn kho
-          </button>
-          <button type="button" disabled={recompute.isPending} onClick={() => void askRecompute()} className={BTN_SECONDARY}>
-            {recompute.isPending ? 'Đang tính…' : 'Tính lại số đã bán'}
-          </button>
-        </div>
-      </section>
-      {isAdmin && <SoldExternalPanel />}
+      {tab === 'mo-ban' && (
+        <>
+          <CockpitBoard />
+          <PilotOrdersPanel />
+        </>
+      )}
     </div>
   );
 }
@@ -728,6 +787,7 @@ function ListSection({ title, children }: { title: string; children: ReactNode }
 }
 
 function HealthBody({
+  section,
   h,
   onOpenOrder,
   canTestEmail,
@@ -737,6 +797,7 @@ function HealthBody({
   onCloseAlert,
   onRetryPush,
 }: {
+  section: 'ket-noi' | 'viec-tu-chay' | 'don-can-xu-ly';
   h: OpsHealth;
   onOpenOrder?: (code: string) => void;
   canTestEmail: boolean;
@@ -756,49 +817,20 @@ function HealthBody({
       </button>
     ) : null;
   const gomdonLoginError = newer(h.gomdon.connection?.lastErrorAt, h.gomdon.connection?.lastOkAt);
-  const failingCrons = failingCronJobs(h);
   const znsProblem = h.problems.some((p) => p.key === 'zns.failed');
   const retryable = h.pancake.stuckOrders.filter((o) => o.bulkRetry === true);
   const staleShown = h.orders?.deliveredEffectsOrders.filter((o) => o.stale === true).length ?? 0;
+  const noOrderWork =
+    events.length === 0 &&
+    h.pancake.attentionOrders.length === 0 &&
+    h.gomdon.alerts.length === 0 &&
+    h.gomdon.backlogOrders.length === 0 &&
+    (h.orders?.deliveredEffectsOrders.length ?? 0) === 0 &&
+    h.pancake.stuckOrders.length === 0;
   return (
     <>
-      {failingCrons.length > 0 && (
-        <div role="alert" aria-label="Việc nền đang lỗi" className="rounded-card border border-warning-fg bg-warning-bg px-4 py-3 text-sm text-warning-fg">
-          <p className="flex items-center gap-1.5 font-semibold">
-            <AlertTriangle aria-hidden="true" className="h-4 w-4 shrink-0" />
-            {failingCrons.length} việc tự chạy nền đang lỗi
-          </p>
-          <ul className="mt-1 space-y-1.5">
-            {failingCrons.map((j) => (
-              <li key={j.job} className="min-w-0">
-                <b className="block">{cronTitle(j.job)}</b>
-                <span className="block break-words text-xs">
-                  {j.lastError ?? cronOutcomeLabel(j)} · {formatDateTime(j.lastErrorAt ?? j.lastFinishedAt)} · lỗi liên tiếp {j.consecutiveFailures}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-      {h.problems.length > 0 ? (
-        <div role="alert" className="rounded-card border border-danger-fg bg-danger-bg px-4 py-3 text-sm text-danger-fg">
-          <p className="flex items-center gap-1.5 font-semibold">
-            <AlertTriangle aria-hidden="true" className="h-4 w-4 shrink-0" />
-            {h.problems.length} sự cố đang vượt ngưỡng (admin được báo in-app, nhắc lại sau {t.repeatHours} giờ)
-          </p>
-          <ul className="mt-1 list-disc space-y-0.5 pl-6">
-            {h.problems.map((p) => (
-              <li key={p.key}>{p.message}</li>
-            ))}
-          </ul>
-        </div>
-      ) : failingCrons.length > 0 ? null : (
-        <p className="flex items-center gap-2 rounded-card border border-success-fg bg-success-bg px-4 py-3 text-sm text-success-fg">
-          <CircleCheck aria-hidden="true" className="h-4 w-4 shrink-0" />
-          Mọi chỉ số trong ngưỡng · kiểm lúc {formatDateTime(h.generatedAt)}
-        </p>
-      )}
-
+      {section === 'don-can-xu-ly' && noOrderWork && <p className="text-sm text-stone-600">Không có đơn hay tin báo nào đang kẹt.</p>}
+      {section === 'ket-noi' && (
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
         <Card
           title="Pancake"
@@ -866,7 +898,10 @@ function HealthBody({
         {h.alertChannels?.email && <EmailChannelCard email={h.alertChannels.email} canTest={canTestEmail} />}
         {h.alertChannels?.webhook && <WebhookChannelCard webhook={h.alertChannels.webhook} />}
       </div>
+      )}
 
+      {section === 'viec-tu-chay' && (
+      <>
       <section aria-label="Hàng đợi" className="rounded-card border border-stone-200 bg-stone-0 p-4 shadow-card">
         <h3 className="font-display text-sm font-semibold text-stone-900">Hàng đợi xử lý nền</h3>
         {!h.queues.ok ? (
@@ -976,7 +1011,11 @@ function HealthBody({
           </ScrollRegion>
         </section>
       )}
+      </>
+      )}
 
+      {section === 'don-can-xu-ly' && (
+      <>
       {events.length > 0 && (
         <ListSection title="Tin báo lỗi cần xử lý">
           {events.map((e) => (
@@ -1139,6 +1178,8 @@ function HealthBody({
             ))}
           </ul>
         </section>
+      )}
+      </>
       )}
     </>
   );

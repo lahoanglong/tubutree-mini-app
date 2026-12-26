@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { PANCAKE_FORBIDDEN_ERROR_PREFIX } from '@tubutree/shared-types';
-import { describe, it, expect, vi, afterEach } from 'vitest';
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { OpsHealthTab } from './ops-health-tab';
 import { recomputeSoldMessage } from './ops-health-crons';
 import { AttendanceTab } from './attendance-tab';
@@ -78,17 +78,29 @@ const HEALTH = {
   ],
 };
 
+/** Mỗi nhóm kiểm một tab của Sức khoẻ hệ thống: đặt phần sau dấu # trước khi dựng, hoặc bấm tên tab khi đang mở. */
+const startAt = (tab: string) => beforeEach(() => window.history.replaceState(null, '', `#${tab}`));
+const openTab = async (c: HTMLElement, label: string) => {
+  click(byText(c, '[role="tab"]', label));
+  await flush();
+};
+
 describe('OpsHealthTab (PLATFORM-5, ADMINOPS-17)', () => {
+  startAt('ket-noi');
   it('hiện sự cố vượt ngưỡng, mốc Pancake/Gomdon, bảng hàng đợi và đơn kẹt; mở đơn kẹt theo mã', async () => {
     vi.stubGlobal('fetch', vi.fn(mockFetch({ '/admin/partner-b2c/failed-orders': { body: { orders: [] } }, '/admin/ops/health': { body: HEALTH } }).fn));
     const onOpenOrder = vi.fn();
     const c = await mount(<OpsHealthTab onOpenOrder={onOpenOrder} />);
-    const alert = c.querySelector('[role="alert"]')!;
-    expect(alert.textContent).toContain('2 sự cố đang vượt ngưỡng');
-    expect(alert.textContent).toContain('1 đơn quá 30 phút chưa lên Pancake');
     expect(c.textContent).toContain('Đẩy đơn thành công gần nhất09:55 14/10/2026');
     expect(c.textContent).toContain('OK 09:45 14/10/2026 · 120 SP');
+    await openTab(c, 'Cần xem');
+    const alert = c.querySelector('[role="alert"]')!;
+    expect(alert.textContent).toContain('Hàng đợi pancake-push: 6 job lỗi trong 1 giờ qua');
+    expect(alert.textContent).toContain('1 đơn quá 30 phút chưa lên Pancake');
+    await openTab(c, 'Việc tự chạy');
     expect(c.textContent).toContain('Đẩy đơn sang Pancake');
+    expect(scrollRegionProblems(c)).toEqual([]);
+    await openTab(c, 'Đơn cần xử lý');
     expect(c.textContent).toContain('HTTP 500');
     expect(c.textContent).toContain('· đẩy lỗi · 5 lần thử');
     expect(c.textContent).not.toContain('FAILED');
@@ -121,7 +133,6 @@ describe('OpsHealthTab (PLATFORM-5, ADMINOPS-17)', () => {
     });
     vi.stubGlobal('fetch', vi.fn(api.fn));
     const c = await mount(<OpsHealthTab />);
-    expect(c.textContent).toContain('Mọi chỉ số trong ngưỡng');
 
     click(byText(c, 'button', 'Đồng bộ danh mục Pancake'));
     await flush();
@@ -166,11 +177,13 @@ describe('OpsHealthTab (PLATFORM-5, ADMINOPS-17)', () => {
   it('Redis không phản hồi: bảng hàng đợi đổi thành thông báo lỗi', async () => {
     vi.stubGlobal('fetch', vi.fn(mockFetch({ '/admin/partner-b2c/failed-orders': { body: { orders: [] } }, '/admin/ops/health': { body: { ...HEALTH, queues: { ok: false, error: 'Redis không phản hồi sau 2000ms' } } } }).fn));
     const c = await mount(<OpsHealthTab />);
+    await openTab(c, 'Việc tự chạy');
     expect(c.textContent).toContain('Không đọc được hàng đợi: Redis không phản hồi sau 2000ms');
   });
 });
 
 describe('OpsHealthTab — việc cụ thể cần xử lý (R2-PLATFORM-1, R2-ADMINOPS-5, R2-GOMDON-4)', () => {
+  startAt('don-can-xu-ly');
   const ISSUES = {
     ...HEALTH,
     pancake: {
@@ -218,12 +231,13 @@ describe('OpsHealthTab — việc cụ thể cần xử lý (R2-PLATFORM-1, R2-A
     };
     vi.stubGlobal('fetch', vi.fn(mockFetch({ '/admin/partner-b2c/failed-orders': { body: { orders: [] } }, '/admin/ops/health': { body: health } }).fn));
     const c = await mount(<OpsHealthTab onOpenOrder={vi.fn()} />);
+    expect(c.querySelector('section[aria-label="Đơn kẹt"]')!.textContent).toContain('Pancake từ chối dữ liệu đơn: sửa theo lỗi rồi bấm "Đẩy lại Pancake"');
+    await openTab(c, 'Kết nối');
     const pancake = c.querySelector('section[aria-label="Pancake"]')!;
     expect(pancake.textContent).toContain('Chờ đẩy, Pancake tạm lỗi (tự thử lại)3');
     expect(pancake.textContent).toContain('thiếu dữ liệu hoặc Pancake từ chối (cần sửa đơn)3');
     expect(pancake.textContent).toContain('Lỗi khoá API Pancake (báo kỹ thuật)4');
     expect(pancake.textContent).toContain('Chờ thử lại sau khi khoá đã đẩy được đơn khác6');
-    expect(c.querySelector('section[aria-label="Đơn kẹt"]')!.textContent).toContain('Pancake từ chối dữ liệu đơn: sửa theo lỗi rồi bấm "Đẩy lại Pancake"');
   });
 
   it('hi: gợi ý ở danh sách đơn kẹt cho CONFIG_RECHECK và cho REJECTED vì 401/403 riêng đơn', async () => {
@@ -297,6 +311,7 @@ describe('OpsHealthTab — việc cụ thể cần xử lý (R2-PLATFORM-1, R2-A
   it('API cũ chưa trả pushErrors thì không hiện dòng loại lỗi', async () => {
     vi.stubGlobal('fetch', vi.fn(mockFetch({ '/admin/partner-b2c/failed-orders': { body: { orders: [] } }, '/admin/ops/health': { body: HEALTH } }).fn));
     const c = await mount(<OpsHealthTab onOpenOrder={vi.fn()} />);
+    await openTab(c, 'Kết nối');
     expect(c.querySelector('section[aria-label="Pancake"]')!.textContent).not.toContain('Lỗi khoá API Pancake');
   });
 
@@ -310,19 +325,19 @@ describe('OpsHealthTab — việc cụ thể cần xử lý (R2-PLATFORM-1, R2-A
     expect(hooks.textContent).toContain('15 lần thử');
     expect(hooks.textContent).toContain('Không chuyển được trạng thái');
     expect(hooks.textContent).toContain('TUBU2026101422222');
-    const pancake = c.querySelector('section[aria-label="Pancake"]')!;
-    expect(pancake.textContent).toContain('Tin báo lỗi chưa xử lý1');
     const attention = c.querySelector('section[aria-label="Đơn cần xử lý tay trên Pancake"]')!;
     expect(attention.textContent).toContain('TUBU2026101414013');
     expect(attention.textContent).toContain('shipper không thu tiền lần nữa');
-    const gomdon = c.querySelector('section[aria-label="Gomdon (thu kèm rác)"]')!;
-    expect(gomdon.textContent).toContain('Lỗi 09:30 14/10/2026');
-    expect(gomdon.textContent).toContain('Đơn thu gom chờ vận đơn quá 15 phút1');
     expect(c.querySelector('section[aria-label="Báo động Gomdon chưa đóng"]')!.textContent).toContain('tránh giao trùng');
     expect(c.querySelector('section[aria-label="Đơn thu gom chờ vận đơn Gomdon"]')!.textContent).toContain('TUBU2026101417244');
     click(byText(attention, 'button', 'Mở đơn →'));
     expect(onOpenOrder).toHaveBeenCalledWith('TUBU2026101414013');
     expect(smallTouchTargets(c).filter((x) => !x.includes('min-h-[44px]'))).toEqual([]);
+    await openTab(c, 'Kết nối');
+    expect(c.querySelector('section[aria-label="Pancake"]')!.textContent).toContain('Tin báo lỗi chưa xử lý1');
+    const gomdon = c.querySelector('section[aria-label="Gomdon (thu kèm rác)"]')!;
+    expect(gomdon.textContent).toContain('Lỗi 09:30 14/10/2026');
+    expect(gomdon.textContent).toContain('Đơn thu gom chờ vận đơn quá 15 phút1');
   });
 
   it('đơn đã giao chưa xong việc sau giao: hiện mã đơn, ngày giao và mở đơn theo mã; API cũ không có orders thì không hiện', async () => {
@@ -378,6 +393,7 @@ describe('OpsHealthTab — việc cụ thể cần xử lý (R2-PLATFORM-1, R2-A
 });
 
 describe('OpsHealthTab — webhook tồn kho Pancake không chạy lại', () => {
+  startAt('don-can-xu-ly');
   it('sự kiện variation.stock_changed chỉ có Đã xử lý, kèm hướng dẫn Đồng bộ danh mục', async () => {
     const STOCK = {
       ...HEALTH,
@@ -400,6 +416,7 @@ describe('OpsHealthTab — webhook tồn kho Pancake không chạy lại', () =>
 });
 
 describe('OpsHealthTab — kênh email báo động (R8)', () => {
+  startAt('ket-noi');
   interface EmailChannel {
     state: string;
     recipients: number;
@@ -485,6 +502,7 @@ describe('OpsHealthTab — kênh email báo động (R8)', () => {
 });
 
 describe('OpsHealthTab — tác vụ nền (cron_runs)', () => {
+  startAt('viec-tu-chay');
   const JOBS = [
     { job: 'Foo.bar', lastStartedAt: '2026-10-24T03:00:00.000Z', lastFinishedAt: '2026-10-24T03:00:02.000Z', lastSuccessAt: '2026-10-24T03:00:02.000Z', lastErrorAt: null, lastError: null, consecutiveFailures: 0, lastDurationMs: 2000, lastOutcome: 'OK', lastErrorCount: 0 },
     { job: 'Baz.qux', lastStartedAt: '2026-10-24T04:00:00.000Z', lastFinishedAt: '2026-10-24T04:00:01.000Z', lastSuccessAt: null, lastErrorAt: '2026-10-24T04:00:01.000Z', lastError: 'TypeError: kho lỗi', consecutiveFailures: 3, lastDurationMs: 1000, lastOutcome: 'THREW', lastErrorCount: 0 },
@@ -527,34 +545,33 @@ describe('OpsHealthTab — tác vụ nền (cron_runs)', () => {
 });
 
 describe('OpsHealthTab — việc nền lỗi không được báo xanh (QTUI-01)', () => {
+  startAt('can-xem');
   const OK_JOB = { job: 'Foo.bar', lastStartedAt: '2026-10-24T03:00:00.000Z', lastFinishedAt: '2026-10-24T03:00:02.000Z', lastSuccessAt: '2026-10-24T03:00:02.000Z', lastErrorAt: null, lastError: null, consecutiveFailures: 0, lastDurationMs: 2000, lastOutcome: 'OK', lastErrorCount: 0 };
   const BAD_JOB = { job: 'data-retention.cleanup', lastStartedAt: '2026-11-02T21:30:00.000Z', lastFinishedAt: '2026-11-02T21:30:05.000Z', lastSuccessAt: '2026-11-01T21:30:05.000Z', lastErrorAt: '2026-11-02T21:30:05.000Z', lastError: 'Dọn support_chat lỗi: 9', consecutiveFailures: 1, lastDurationMs: 5000, lastOutcome: 'ERRORS', lastErrorCount: 1 };
-  const clean = { ...HEALTH, problems: [] };
+  const clean = { ...HEALTH, problems: [], pancake: { ...HEALTH.pancake, stuck: 0, stuckOrders: [] } };
 
-  it('không có sự cố mà cron đang lỗi → không hiện "Mọi chỉ số trong ngưỡng", có cảnh báo tên dễ đọc, lỗi gần nhất và giờ, nằm trên các thẻ', async () => {
+  it('không có sự cố mà cron đang lỗi → không báo bình thường, có dòng việc tên dễ đọc, lỗi gần nhất và giờ', async () => {
     vi.stubGlobal('fetch', vi.fn(mockFetch({ '/admin/partner-b2c/failed-orders': { body: { orders: [] } }, '/admin/ops/health': { body: { ...clean, cronJobs: [OK_JOB, BAD_JOB] } } }).fn));
     const c = await mount(<OpsHealthTab />);
-    expect(c.textContent).not.toContain('Mọi chỉ số trong ngưỡng');
+    expect(c.textContent).not.toContain('Mọi thứ bình thường');
     const alert = c.querySelector('[role="alert"]')!;
-    expect(alert.textContent).toContain('1 việc tự chạy nền đang lỗi');
-    expect(alert.textContent).toContain('Dọn nhật ký và dữ liệu cũ quá thời hạn lưu');
+    expect(alert.textContent).toContain('Việc tự chạy lỗi: Dọn nhật ký và dữ liệu cũ quá thời hạn lưu');
     expect(alert.textContent).toContain('Dọn support_chat lỗi: 9');
     expect(alert.textContent).toContain(formatDateTime(BAD_JOB.lastErrorAt));
     expect(alert.textContent).not.toContain('Foo.bar');
-    const firstCard = c.querySelector('section[aria-label="Pancake"]')!;
-    expect(alert.compareDocumentPosition(firstCard) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('mọi việc nền OK và không sự cố → vẫn báo xanh', async () => {
-    vi.stubGlobal('fetch', vi.fn(mockFetch({ '/admin/partner-b2c/failed-orders': { body: { orders: [] } }, '/admin/ops/health': { body: { ...clean, cronJobs: [OK_JOB] } } }).fn));
+    vi.stubGlobal('fetch', vi.fn(mockFetch({ '/admin/partner-b2c/failed-orders': { body: { orders: [] } }, '/admin/mss/order-events': { body: { failed24h: 0 } }, '/admin/mss/catalog': { body: { enabled: false } },'/admin/ops/health': { body: { ...clean, cronJobs: [OK_JOB] } } }).fn));
     const c = await mount(<OpsHealthTab />);
-    expect(c.textContent).toContain('Mọi chỉ số trong ngưỡng');
+    expect(c.textContent).toContain('Mọi thứ bình thường');
     expect(c.querySelector('[role="alert"]')).toBeNull();
   });
 
   it('khổ 375: bảng việc nền có dạng thẻ (tên, kết quả, lỗi gần nhất) chỉ hiện dưới sm, bảng ẩn dưới sm', async () => {
     vi.stubGlobal('fetch', vi.fn(mockFetch({ '/admin/partner-b2c/failed-orders': { body: { orders: [] } }, '/admin/ops/health': { body: { ...clean, cronJobs: [OK_JOB, BAD_JOB] } } }).fn));
     const c = await mount(<OpsHealthTab />);
+    await openTab(c, 'Việc tự chạy');
     const cards = c.querySelector('[data-testid="cron-cards"]')!;
     expect(cards.className).toContain('sm:hidden');
     const first = cards.querySelector('li')!;
@@ -569,6 +586,7 @@ describe('OpsHealthTab — việc nền lỗi không được báo xanh (QTUI-01
     const body = { ...HEALTH, zns, problems: [{ key: 'zns.failed', message: '8 tin ZNS gửi hỏng trong 24 giờ qua' }] };
     vi.stubGlobal('fetch', vi.fn(mockFetch({ '/admin/partner-b2c/failed-orders': { body: { orders: [] } }, '/admin/ops/health': { body } }).fn));
     const c = await mount(<OpsHealthTab />);
+    await openTab(c, 'Kết nối');
     const card = c.querySelector('section[aria-label="Tin ZNS"]')!;
     expect(card.textContent).toContain('Tin gửi hỏng trong 24 giờ8');
     expect(card.textContent).toContain('ZNS lỗi -124: token hết hạn');
@@ -577,6 +595,7 @@ describe('OpsHealthTab — việc nền lỗi không được báo xanh (QTUI-01
 });
 
 describe('OpsHealthTab — kênh webhook báo động (R6-ADMIN-4)', () => {
+  startAt('ket-noi');
   const EMAIL = { state: 'DISABLED', recipients: 0, issues: [], lastOkAt: null, lastErrorAt: null, lastError: null };
   const webhook = (over: Record<string, unknown> = {}) => ({
     state: 'READY',
@@ -626,6 +645,7 @@ describe('OpsHealthTab — kênh webhook báo động (R6-ADMIN-4)', () => {
 });
 
 describe('OpsHealthTab — lỗi email vĩnh viễn và nút Gửi email thử (R8)', () => {
+  startAt('ket-noi');
   const READY = {
     state: 'READY',
     recipients: 2,
@@ -1086,6 +1106,7 @@ describe('recomputeSoldMessage', () => {
 });
 
 describe('OpsHealthTab — đẩy lại đơn tạm lỗi và đơn giao quá cửa sổ cron (W22-02)', () => {
+  startAt('don-can-xu-ly');
   const stuck = (id: string, code: string, over: Record<string, unknown> = {}) => ({
     ...HEALTH.pancake.stuckOrders[0]!,
     id,

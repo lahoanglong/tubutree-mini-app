@@ -1107,17 +1107,18 @@ for (const frame of FRAMES) {
       await openAdmin(page);
       await gotoNav(page, 'Sức khoẻ hệ thống');
       await expect(page.getByRole('heading', { name: 'Sức khoẻ hệ thống', exact: true })).toBeVisible();
-      const failing = page.getByRole('alert', { name: 'Việc nền đang lỗi' });
+      const failing = page.locator('[data-health-line^="cron."]').filter({ hasText: 'Đóng tin ZNS kẹt chờ gửi' });
       await expect(failing).toBeVisible();
-      await expect(failing).toContainText('Đóng tin ZNS kẹt chờ gửi');
       await expect(failing).toContainText(`${vnClock(cronAgo(29))} · lỗi liên tiếp 4`);
 
+      await page.getByRole('tab', { name: 'Kết nối' }).click();
       const zns = page.getByRole('region', { name: 'Tin ZNS' });
       await expect(zns).toContainText('Tin gửi hỏng trong 24 giờ');
       await expect(zns).toContainText('Lỗi gặp nhiều nhất: Zalo từ chối: mẫu tin chưa được duyệt (-124)');
       await expect(page.getByRole('region', { name: 'Pancake' })).toContainText('Chưa cấu hình');
 
       // Việc tự chạy nền: bảng (từ 640) hoặc thẻ (dưới 640), mốc giờ VN.
+      await page.getByRole('tab', { name: 'Việc tự chạy' }).click();
       const cron = page.getByRole('region', { name: 'Tác vụ nền', exact: true });
       await expect(cron).toContainText('Việc tự chạy nền');
       await expect(cron).toContainText('Đồng bộ danh mục Pancake (15 phút một lần)');
@@ -1131,6 +1132,7 @@ for (const frame of FRAMES) {
       await shot(page, 'suc-khoe', 'viec-nen');
 
       // Tin báo Pancake lỗi và đơn kẹt: mốc nhận, mốc đặt theo giờ VN.
+      await page.getByRole('tab', { name: 'Đơn cần xử lý' }).click();
       const events = page.getByRole('region', { name: 'Tin báo lỗi cần xử lý' });
       await expect(events).toContainText('Pancake · E2EW11-A');
       await expect(events).toContainText(`nhận ${vnClock(SEED.ago(50))}`);

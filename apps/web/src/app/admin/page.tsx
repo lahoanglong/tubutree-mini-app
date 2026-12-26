@@ -70,9 +70,6 @@ const PosCreditsTab = lazyTab(() => import('@/components/admin/pos-credits-tab')
 const ReviewsTab = lazyTab(() => import('@/components/admin/reviews-tab').then((m) => m.ReviewsTab));
 const SubscriptionsTab = lazyTab(() => import('@/components/admin/subscriptions-tab').then((m) => m.SubscriptionsTab));
 const OpsHealthTab = lazyTab(() => import('@/components/admin/ops-health-tab').then((m) => m.OpsHealthTab));
-const MssConnectionCard = dynamic(() => import('./mss-connection-card').then((m) => m.MssConnectionCard));
-const MssOrderEventsCard = dynamic(() => import('./mss-order-events-card').then((m) => m.MssOrderEventsCard));
-const MssCatalogCard = dynamic(() => import('./mss-catalog-card').then((m) => m.MssCatalogCard));
 const AttendanceTab = lazyTab(() => import('@/components/admin/attendance-tab').then((m) => m.AttendanceTab));
 const StaffRosterTab = lazyTab(() => import('@/components/admin/staff-roster-tab').then((m) => m.StaffRosterTab));
 const ShiftApprovalTab = lazyTab(() => import('@/components/admin/shift-approval-tab').then((m) => m.ShiftApprovalTab));
@@ -555,9 +552,6 @@ export default function AdminPage() {
           {active === 'waste' && <WasteTab key={wasteSeed?.n ?? 0} isAdmin={isAdmin} seed={wasteSeed} inboxEnabled={allowed.has('inbox')} trailing={posLink} canFulfil={isAdmin || (accessQ.data?.staffPermissions ?? []).includes('KHO')} />}
           {active === 'config' && <ConfigTab onOpenSupportChat={allowed.has('supportChat') ? () => setTab('supportChat') : undefined} />}
           {active === 'opsHealth' && <OpsHealthTab key={partnerFailedSeed} onOpenOrder={openOrderByCode} isAdmin={isAdmin} partnerFailedFirst={partnerFailedSeed > 0} />}
-          {active === 'opsHealth' && <MssConnectionCard />}
-          {active === 'opsHealth' && isAdmin && <MssOrderEventsCard />}
-          {active === 'opsHealth' && isAdmin && <MssCatalogCard />}
           {active === 'attendance' && <AttendanceTab />}
           {active === 'staffRoster' && <StaffRosterTab meId={user?.id} />}
           {active === 'shiftApproval' && <ShiftApprovalTab />}

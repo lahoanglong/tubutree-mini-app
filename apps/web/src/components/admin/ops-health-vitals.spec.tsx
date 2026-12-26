@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { OpsHealthTab } from './ops-health-tab';
 import { byText, click, flush, mockFetch, render, type Rendered } from '@/test-utils/dom';
 import { scrollRegionProblems, smallTouchTargets } from '@/test-utils/a11y';
@@ -90,6 +90,7 @@ const mount = async (isAdmin = true) => {
 };
 
 describe('OpsHealthTab — Tốc độ trên máy khách', () => {
+  beforeEach(() => window.history.replaceState(null, '', '#toc-do'));
   it('lỗi tải số đo không thành báo động của trang Sức khoẻ, có nút Thử lại', async () => {
     const api = mockFetch({ '/admin/ops/health': { body: HEALTH }, '/admin/partner-b2c/failed-orders': { body: { orders: [] } } });
     vi.stubGlobal('fetch', vi.fn(api.fn));
