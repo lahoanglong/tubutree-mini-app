@@ -469,14 +469,14 @@ describe('Trang CTV — đúng một h1 ở mọi trạng thái (C-114)', () => 
     expect(h1s().map((h) => h.textContent)).toEqual(['Cộng tác viên']);
   });
 
-  it('đang tải: khung chờ đúng hình trang CTV (thẻ hoa hồng, 4 lối tắt, 2 ô số liệu)', () => {
+  it('đang tải: khung chờ đúng hình trang CTV (thẻ hoa hồng, 3 lối tắt, 2 ô số liệu)', () => {
     mocks.getAffiliateMe.mockReturnValue(new Promise(() => {}));
     renderPage();
     const frame = screen.getByTestId('ctv-skeleton');
     const blocks = Array.from(frame.querySelectorAll<HTMLElement>('.tubu-skeleton'));
-    expect(blocks.map((b) => b.style.height)).toEqual(['160px', '98px', '98px', '98px', '98px', '98px', '98px']);
+    expect(blocks.map((b) => b.style.height)).toEqual(['304px', '82px', '82px', '82px', '98px', '98px']);
     expect(Array.from(frame.querySelectorAll<HTMLElement>(':scope > div')).slice(1).map((g) => g.style.gridTemplateColumns)).toEqual([
-      'repeat(4, minmax(0, 1fr))',
+      'repeat(3, minmax(0, 1fr))',
       'repeat(2, minmax(0, 1fr))',
     ]);
   });
@@ -976,7 +976,7 @@ describe('Trang CTV — bố cục mới: lối tắt dưới thẻ hoa hồng (
     } as Awaited<ReturnType<typeof getAffiliateDashboard>>);
   });
 
-  it('bốn lối tắt ngay dưới thẻ hoa hồng, trước các tab, bậc, thưởng mốc và mã giới thiệu', async () => {
+  it('ba lối tắt ngay dưới thẻ hoa hồng, trước các tab, bậc, thưởng mốc và mã giới thiệu', async () => {
     vi.mocked(getCtvMilestones).mockResolvedValue({
       monthKey: '2026-10', currentRevenue: 0, pendingRevenue: 0, holdDays: 20, previousMonth: null,
       milestones: [{ id: 'M1', title: 'Mốc 3 triệu', threshold: 3_000_000, rewardPoints: 50, description: '', achieved: false, claimed: false, canClaim: false, progressPct: 0 }],
@@ -1015,6 +1015,9 @@ describe('Trang CTV — bố cục mới: lối tắt dưới thẻ hoa hồng (
       'Chia sẻ link và mã giới thiệu',
     ]);
     expect(group.style.gridTemplateColumns).toBe('repeat(1, minmax(0, 1fr))');
+    const transfer = await screen.findByRole('button', { name: 'Chuyển vào Ví Tubu' });
+    await waitFor(() => expect(transfer.closest('[data-surface="inverse"]')).not.toBeNull());
+    expect(transfer.querySelector<HTMLElement>(':scope > *')!.style.fontWeight).toBe('600');
   });
 
   it('đại lý có gian hàng CTV (canOpenStorefront=true) và API cũ thiếu cờ: vẫn có lối tắt Gian hàng', async () => {

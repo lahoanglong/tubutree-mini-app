@@ -1,7 +1,7 @@
 import { Skeleton } from '@/components/ui/skeleton';
 
 /**
- * Khung chờ đúng hình trang CTV: thẻ hoa hồng, bốn lối tắt, hai ô số liệu. Cùng trục và cùng lưới với bảng điều khiển thật (`md:max-w-2xl` bám mép trái,
+ * Khung chờ đúng hình trang CTV: thẻ hoa hồng, ba lối tắt, hai ô số liệu. Cùng trục và cùng lưới với bảng điều khiển thật (`md:max-w-2xl` bám mép trái,
  * từ lg hai cột 24rem + phần còn lại) nên trang không nhảy khi dữ liệu về.
  */
 export function CtvDashboardSkeleton() {
@@ -14,10 +14,10 @@ export function CtvDashboardSkeleton() {
     >
       <span className="sr-only">Đang tải…</span>
       <div className="flex flex-col gap-3 lg:col-start-1">
-        <Skeleton height={160} rounded="rounded-card" />
-        <div className="grid grid-cols-4 gap-2">
-          {[0, 1, 2, 3].map((i) => (
-            <Skeleton key={i} height={98} rounded="rounded-card" />
+        <Skeleton height={304} rounded="rounded-card" />
+        <div className="grid grid-cols-3 gap-2">
+          {[0, 1, 2].map((i) => (
+            <Skeleton key={i} height={82} rounded="rounded-card" />
           ))}
         </div>
       </div>

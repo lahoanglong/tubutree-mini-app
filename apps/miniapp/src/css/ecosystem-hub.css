@@ -103,8 +103,10 @@
   color: var(--color-text-brand);
 }
 
-.tubu-ctv-wallet-transfer > * {
-  font-weight: 600;
+/* Vòng nét mặc định xanh đậm chìm vào nền thẻ cùng màu. */
+.tubu-ctv-wallet--hero :focus-visible {
+  outline: 2px solid var(--color-text-inverse);
+  outline-offset: 2px;
 }
 
 .tubu-ctv-wallet--hero .tubu-ctv-wallet-transfer {

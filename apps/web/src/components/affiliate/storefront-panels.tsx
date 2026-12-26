@@ -38,13 +38,11 @@ export function StatsSection() {
         <TrendingUp className="h-5 w-5 text-forest-700" aria-hidden="true" />
         <h2 className={ui.blockTitle}>{BUILDER_COPY.stats30}</h2>
       </div>
-      <p data-testid="builder-stat-line" className="flex flex-wrap items-baseline gap-x-1.5 text-xs font-semibold tabular-nums text-stone-900 md:text-sm">
+      <p data-testid="builder-stat-line" className="flex flex-wrap items-baseline gap-x-3 text-xs font-semibold tabular-nums text-stone-900 md:text-sm">
         <span data-testid="builder-stat">{data.orders30d} đơn</span>
-        <span aria-hidden="true">·</span>
         <span data-testid="builder-stat">
           {BUILDER_COPY.statsRevenue} {formatVnd(data.revenue30d)}
         </span>
-        <span aria-hidden="true">·</span>
         <span data-testid="builder-stat" className="text-forest-700">
           {BUILDER_COPY.statsCommission} {formatVnd(data.commission30d)}
         </span>

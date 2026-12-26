@@ -407,6 +407,8 @@ describe('/ctv — bảng điều khiển', () => {
     const group = container.querySelector('[role="group"]')!;
     expect(group.querySelector('a')).toBeNull();
     expect(Array.from(group.querySelectorAll('button')).map((b) => b.textContent)).toEqual(['Chia sẻ']);
+    const transfer = container.querySelector('button[aria-label="Chuyển vào Ví Tubu"]')!;
+    expect(transfer.closest('section')!.getAttribute('data-surface')).toBe('inverse');
   });
 
   it('trang Gian hàng web chưa làm xong thì không có lối tắt Gian hàng', async () => {

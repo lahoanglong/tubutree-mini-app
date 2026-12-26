@@ -528,6 +528,7 @@ function Dashboard() {
         {/* Một khung cho mọi trạng thái: dòng Ví giữ nguyên nút (và focus) khi số liệu về. */}
         <section
           aria-label={heroReady ? (heroShowsWalletBalance(hero) ? hero.label : 'Hoa hồng có thể chuyển vào Ví') : undefined}
+          data-surface={heroReady ? 'inverse' : undefined}
           className={heroReady ? 'rounded-card bg-gradient-to-br from-forest-600 to-forest-700 p-5 text-stone-0 shadow-card' : 'space-y-3'}
         >
         {dashQ.isError ? (

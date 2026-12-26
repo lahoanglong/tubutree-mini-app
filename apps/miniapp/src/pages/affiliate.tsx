@@ -100,14 +100,14 @@ function payoutTax(gross: number, pit: { pct: number; threshold: number } | unde
   return Math.round(gross * Math.min(pit.pct, 1));
 }
 
-/** Khung chờ đúng hình trang CTV: thẻ hoa hồng, bốn lối tắt, hai ô số liệu. */
+/** Khung chờ đúng hình trang CTV: thẻ hoa hồng, ba lối tắt, hai ô số liệu. */
 function CtvDashboardSkeleton() {
   return (
     <div data-testid="ctv-skeleton" style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 12 }}>
-      <Skeleton height={160} radius="var(--radius-card)" />
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 8 }}>
-        {[0, 1, 2, 3].map((i) => (
-          <Skeleton key={i} height={98} radius="var(--radius-card)" />
+      <Skeleton height={304} radius="var(--radius-card)" />
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8 }}>
+        {[0, 1, 2].map((i) => (
+          <Skeleton key={i} height={82} radius="var(--radius-card)" />
         ))}
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 12 }}>
@@ -432,7 +432,7 @@ function Dashboard() {
         disabled={transferRefreshing}
         onClick={() => setTransferring(true)}
       >
-        <Text variant="body-sm" tone="brand" as="b">
+        <Text variant="body-sm" tone="brand" as="b" style={{ fontWeight: 600 }}>
           Chuyển vào Ví
         </Text>
       </button>
@@ -451,6 +451,7 @@ function Dashboard() {
         {/* Một khung cho mọi trạng thái: dòng Ví giữ nguyên nút (và focus) khi số liệu về. */}
         <div
           className={heroReady ? 'tubu-hero-grad' : undefined}
+          data-surface={heroReady ? 'inverse' : undefined}
           style={
             heroReady
               ? { padding: 20, borderRadius: 'var(--radius-card)', boxShadow: 'var(--elevation-2)' }
