@@ -99,7 +99,7 @@ function Body({ d, onOpen }: { d: CampaignReadinessDto; onOpen: (t: ReadinessTar
           ))}
         </ul>
       </Section>
-      <Section title="Giá lỗi" linkLabel="Mở Kiểm tra catalog" onOpen={() => onOpen('catalogQuality')}>
+      <Section title="Giá lỗi" linkLabel="Mở Kiểm tra sản phẩm" onOpen={() => onOpen('catalogQuality')}>
         <p role="status" className="mt-1 flex flex-wrap items-start gap-2 text-sm text-stone-700">
           <ToneBadge tone={price.flagged > 0 ? 'danger' : 'success'}>{price.flagged > 0 ? `${price.flagged} lỗi` : 'Sạch'}</ToneBadge>
           <span className="min-w-0 flex-1 break-words">{priceText(price)}</span>
@@ -118,7 +118,7 @@ function Body({ d, onOpen }: { d: CampaignReadinessDto; onOpen: (t: ReadinessTar
 
 /**
  * Thẻ chỉ đọc "Sẵn sàng chiến dịch và AI" ở trang Tổng quan chỉ số (W89-01): bộ mã 12.12 và combo Tết còn tắt hay đã bật, số giá lỗi,
- * và AI tư vấn đang chạy provider nào. Việc bật/tắt làm ở tab Mã giảm giá, Combo; danh sách giá lỗi ở Kiểm tra catalog; thẻ này chỉ dẫn tới đó.
+ * và AI tư vấn đang chạy provider nào. Việc bật/tắt làm ở tab Mã giảm giá, Combo; danh sách giá lỗi ở Kiểm tra sản phẩm; thẻ này chỉ dẫn tới đó.
  */
 export function CampaignReadinessCard({ onOpen }: { onOpen: (t: ReadinessTarget) => void }) {
   const q = useQuery({ queryKey: ['admin-campaign-readiness'], queryFn: getCampaignReadiness });

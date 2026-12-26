@@ -195,9 +195,9 @@ describe('/doi-rac/xong/[id] (§4.7)', () => {
     expect(c.textContent).not.toContain('Số dư mới');
   });
 
-  it('"Đổi quà ngay" tới /kho-qua, "Đổi thêm đồ tái chế" tới /doi-rac/tao', async () => {
+  it('"Đổi quà ngay" tới tab Đổi quà của Ưu đãi, "Đổi thêm đồ tái chế" tới /doi-rac/tao', async () => {
     const c = await mount();
-    expect(byText(c, 'a', 'Đổi quà ngay')?.getAttribute('href')).toBe('/kho-qua');
+    expect(byText(c, 'a', 'Đổi quà ngay')?.getAttribute('href')).toBe('/uu-dai?tab=rewards');
     expect(byText(c, 'a', 'Đổi thêm đồ tái chế')?.getAttribute('href')).toBe('/doi-rac/tao');
   });
 

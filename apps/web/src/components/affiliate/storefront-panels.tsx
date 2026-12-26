@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type CSSProperties } from 'react';
+import { useState } from 'react';
 import { useMutationState, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, ChevronDown, TrendingUp } from 'lucide-react';
 import { BUILDER_COPY } from '@tubutree/app-core/commerce/storefront-builder';
@@ -8,7 +8,6 @@ import { claimQuest, type QuestList as QuestData } from '@tubutree/app-core/api/
 import { storefrontQuestsQuery, storefrontStatsQuery } from '@tubutree/app-core/queries/storefront';
 import { useLockedMutation } from '@/components/game/use-locked-mutation';
 import { coreHttp } from '@/lib/core-http';
-import { statValueScale } from '@tubutree/app-core/commerce/stat-value-fit';
 import { formatCount } from '@/lib/checkout-points';
 import { formatVnd } from '@/lib/format-vnd';
 import { ui } from '@/lib/guest-ui';
@@ -22,17 +21,8 @@ import { actErrText, type Notify } from './storefront-sheets';
 
 const CLAIM_QUEST_KEY = ['storefront-claim-quest'] as const;
 
-function StatBox({ value, label, brand }: { value: string; label: string; brand?: boolean }) {
-  return (
-    <div data-testid="builder-stat" className="min-w-0 flex-1 rounded-control bg-stone-100 px-1 py-2.5 text-center max-md:bg-[var(--color-bg-subtle)]">
-      <div style={{ '--stat-scale': statValueScale(value) } as CSSProperties} className={`overflow-hidden text-ellipsis whitespace-nowrap text-[length:calc(var(--type-body-md-size)*var(--stat-scale))] font-bold leading-[var(--type-body-md-lh)] tabular-nums md:text-[length:var(--type-body-md-size)] lg:text-[length:calc(var(--type-body-md-size)*var(--stat-scale))] ${brand ? 'text-forest-700' : 'text-stone-900'}`}>{value}</div>
-      <div className={`text-xs text-[var(--color-text-tertiary)] ${phoneCaption}`}>{label}</div>
-    </div>
-  );
-}
-
 /**
- * "Thống kê 30 ngày" ở đầu màn dựng khi gian hàng đã có khách thấy: ba ô số, bảng theo sản phẩm gập sau nút "Theo sản phẩm".
+ * "Thống kê 30 ngày" ở đầu màn dựng khi gian hàng đã có khách thấy: một dòng ba số, bảng theo sản phẩm gập sau nút "Theo sản phẩm".
  * Chỉ gắn vào cây khi LIVE nên gian hàng nháp không gọi API thống kê.
  */
 export function StatsSection() {
@@ -48,11 +38,15 @@ export function StatsSection() {
         <TrendingUp className="h-5 w-5 text-forest-700" aria-hidden="true" />
         <h2 className={ui.blockTitle}>{BUILDER_COPY.stats30}</h2>
       </div>
-      <div className="flex gap-2">
-        <StatBox value={String(data.orders30d)} label={BUILDER_COPY.statsOrders} />
-        <StatBox value={formatVnd(data.revenue30d)} label={BUILDER_COPY.statsRevenue} />
-        <StatBox value={formatVnd(data.commission30d)} label={BUILDER_COPY.statsCommission} brand />
-      </div>
+      <p data-testid="builder-stat-line" className="flex flex-wrap items-baseline gap-x-3 text-xs font-semibold tabular-nums text-stone-900 md:text-sm">
+        <span data-testid="builder-stat">{data.orders30d} đơn</span>
+        <span data-testid="builder-stat">
+          {BUILDER_COPY.statsRevenue} {formatVnd(data.revenue30d)}
+        </span>
+        <span data-testid="builder-stat" className="text-forest-700">
+          {BUILDER_COPY.statsCommission} {formatVnd(data.commission30d)}
+        </span>
+      </p>
       {rows.length === 0 ? (
         <p className={`mt-3 text-xs text-stone-600 ${phoneCaption}`}>Chưa có đơn nào qua gian hàng — chia sẻ link để bắt đầu bán nhé.</p>
       ) : (

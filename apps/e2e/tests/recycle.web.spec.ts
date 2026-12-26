@@ -282,7 +282,7 @@ test.describe('Web khách: Đổi rác lấy quà', () => {
     await expect(page.getByText('Số dư mới 14.000 điểm')).toBeVisible();
     await expect(page.getByText('Còn 6.000 điểm tới mã Miễn phí vận chuyển')).toBeVisible();
     await expect(page.getByText('+3 giọt nước vào bình của bạn')).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Đổi quà ngay' })).toHaveAttribute('href', '/kho-qua');
+    await expect(page.getByRole('link', { name: 'Đổi quà ngay' })).toHaveAttribute('href', '/uu-dai?tab=rewards');
   });
 
   test('trang kết quả của yêu cầu chưa hoàn tất: chuyển về trang theo dõi', async ({ page, api }) => {

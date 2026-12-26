@@ -225,7 +225,7 @@ describe('HOME_ECOSYSTEM_PILLARS (sáu lối vào của lưới lối tắt)', (
       '/doi-rac',
       '/mua-chung',
       '/san-pham?filter=subscription',
-      '/kho-qua',
+      '/uu-dai?tab=rewards',
     ]);
     expect(HOME_ECOSYSTEM_PILLARS.map((p) => p.miniRoute)).toEqual([
       '/flash-sale',

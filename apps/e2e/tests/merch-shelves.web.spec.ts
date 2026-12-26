@@ -115,7 +115,7 @@ test.describe('Admin — Xếp kệ (mock API)', () => {
     await shoot(page, 'admin-merch-shelves-1440-draft.png', true);
 
     await page.getByRole('button', { name: 'Lưu kệ' }).click();
-    await expect(page.getByText('Đã lưu kệ. Cờ Xếp kệ đang tắt nên khách chưa thấy thay đổi.')).toBeVisible();
+    await expect(page.getByText('Đã lưu kệ. Kệ đang tắt nên khách chưa thấy thay đổi.')).toBeVisible();
     const puts = api.callsTo('PUT', '/admin/merch-shelves/shelf');
     expect(puts).toHaveLength(1);
     const body = puts[0]!.body as { key: string; version: string; pins: { productId: string }[] };

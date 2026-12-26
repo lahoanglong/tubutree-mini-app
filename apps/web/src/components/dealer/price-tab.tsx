@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { DEALER_PRICE_LOADING } from '@tubutree/app-core/client-copy';
 import { useRouter } from 'next/navigation';
-import { AlertTriangle, Check, ClipboardList, Copy, Download, RotateCcw, Save, Search, X } from 'lucide-react';
+import { AlertTriangle, Check, ClipboardList, Copy, Download, MoreHorizontal, RotateCcw,Save, Search, X } from 'lucide-react';
 import { useMutationState, useQuery, useQueryClient } from '@tanstack/react-query';
 import { deleteTemplate, placeDealerOrder, saveTemplate, type DealerOrderRules, type PricelistRow } from '@tubutree/app-core/api/dealer';
 import type { InvoiceRequest } from '@tubutree/app-core/api/checkout';
@@ -70,7 +70,9 @@ const IN_STOCK_ONLY = 'Còn hàng sẵn';
 const ALL_BRANDS = 'Mọi thương hiệu';
 const itemCount = (n: number) => `${n} mặt hàng`;
 const quoteCopied = (n: number) => `Đã chép báo giá ${n} mặt hàng, dán vào Zalo hoặc tin nhắn để gửi.`;
-const QUOTE_COPY_FAIL = 'Chưa chép được báo giá, hãy thử lại hoặc tải file CSV.';
+const QUOTE_COPY_FAIL = 'Chưa chép được báo giá, hãy thử lại hoặc tải tệp Excel.';
+const MORE = 'Thêm';
+const MORE_ROW = 'flex min-h-12 w-full items-center gap-2.5 border-b border-stone-200 text-left text-sm font-semibold text-stone-900';
 
 type Notice = { text: string; error: boolean };
 type OrderLine = { variationId: string; quantity: number };
@@ -143,6 +145,7 @@ export function PriceTab({
   const [inStockOnly, setInStockOnly] = useState(false);
   const [qty, setQty] = useState<Record<string, number>>({});
   const [notice, setNotice] = useState<Notice | null>(null);
+  const [moreOpen, setMoreOpen] = useState(false);
   const [pasteOpen, setPasteOpen] = useState(false);
   const [pasteText, setPasteText] = useState('');
   const [pasteResult, setPasteResult] = useState<{ matched: number; unmatched: string[] } | null>(null);
@@ -532,16 +535,10 @@ export function PriceTab({
       {rows.length > 0 && (
         <div className="mt-2 flex items-center justify-between gap-2">
           <span className="text-xs tabular-nums text-stone-600">{itemCount(rows.length)}</span>
-          <div className="flex items-center">
-            <button type="button" className={`${ui.btnText} gap-1 no-underline`} onClick={downloadPricelist}>
-              <Download className="h-4 w-4" aria-hidden="true" />
-              Tải CSV
-            </button>
-            <button type="button" className={`${ui.btnText} gap-1 no-underline`} onClick={() => void copyQuote()}>
-              <Copy className="h-4 w-4" aria-hidden="true" />
-              Chép báo giá
-            </button>
-          </div>
+          <button type="button" aria-haspopup="dialog" className={`${ui.btnText} gap-1 no-underline`} onClick={() => setMoreOpen(true)}>
+            <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
+            {MORE}
+          </button>
         </div>
       )}
 
@@ -576,6 +573,31 @@ export function PriceTab({
           <StickyActionBar label="Đặt hàng đại lý">{orderControls}</StickyActionBar>
         </>
       )}
+
+      <Sheet open={moreOpen} onClose={() => setMoreOpen(false)} title={MORE}>
+        <button
+          type="button"
+          className={MORE_ROW}
+          onClick={() => {
+            setMoreOpen(false);
+            downloadPricelist();
+          }}
+        >
+          <Download className="h-5 w-5 text-forest-600" aria-hidden="true" />
+          Tải tệp Excel
+        </button>
+        <button
+          type="button"
+          className={MORE_ROW}
+          onClick={() => {
+            setMoreOpen(false);
+            void copyQuote();
+          }}
+        >
+          <Copy className="h-5 w-5 text-forest-600" aria-hidden="true" />
+          Chép báo giá
+        </button>
+      </Sheet>
 
       <Sheet
         open={saveOpen}

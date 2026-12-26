@@ -159,16 +159,10 @@ export function RefillPairsTab() {
   };
 
   return (
-    <div className="space-y-4">
-      <div className="space-y-1">
-        <h2 ref={title} tabIndex={-1} className="text-lg font-semibold text-stone-900">
-          Cặp Refill
-        </h2>
-        <p className="text-sm text-stone-600">
-          Khách đã nhận chai trong một đơn đã giao được mời đổi sang gói Refill ở giỏ và dải &ldquo;Mua lại món quen&rdquo;. Tự ghép khi cùng thương hiệu, cùng công thức, gói Refill lớn hơn chai và không quá{' '}
-          {data.maxRatio} lần chai. Các cặp khác chỉ có khi ghép tay.
-        </p>
-      </div>
+    <div className="space-y-3">
+      <h2 ref={title} tabIndex={-1} className="sr-only">
+        Cặp Refill
+      </h2>
 
       <div className="flex flex-wrap items-center gap-2">
         <ToneBadge tone={data.enabled ? 'success' : 'neutral'}>{data.enabled ? 'Gợi ý Refill đang bật' : 'Gợi ý Refill đang tắt'}</ToneBadge>
@@ -268,6 +262,11 @@ export function RefillPairsTab() {
           </ul>
         </section>
       )}
+
+      <p className="text-xs text-stone-600">
+        Khách đã nhận chai trong một đơn đã giao được mời đổi sang gói Refill ở giỏ và dải &ldquo;Mua lại món quen&rdquo;. Tự ghép khi cùng thương hiệu, cùng công thức, gói Refill lớn hơn chai và không quá{' '}
+        {data.maxRatio} lần chai. Các cặp khác chỉ có khi ghép tay.
+      </p>
     </div>
   );
 }

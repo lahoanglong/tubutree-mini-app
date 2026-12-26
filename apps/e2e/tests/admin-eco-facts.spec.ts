@@ -131,7 +131,7 @@ for (const width of [360, 375]) {
       await bar.getByRole('button', { name: 'Duyệt 3 dòng đã chọn' }).click();
       const dialog = page.getByRole('alertdialog');
       await expect(dialog).toContainText('Duyệt 3 sự thật?');
-      await expect(dialog).toContainText('eco.product_badges_enabled');
+      await expect(dialog).toContainText('"Nhãn xanh có nguồn"');
       await expectNoHorizontalScroll(page);
       await shot(page, `${width}-3-confirm`);
 
@@ -189,14 +189,16 @@ for (const width of [360, 375]) {
       await expect(page.locator('[data-admin-toast]').filter({ hasText: 'Đã lưu bản nháp.' })).toBeVisible();
     });
 
-    test('Tạo nháp từ danh sách Refill: gập sẵn, gửi link phiếu cân nội bộ, báo kết quả', async ({ page, api }) => {
+    test('Tạo nháp từ danh sách Refill: nằm sau nút Thêm sự thật, gửi link phiếu cân nội bộ, báo kết quả', async ({ page, api }) => {
       api.get('/admin/eco-facts', () => ({ items: [] }));
       api.post('/admin/eco-facts/refill-drafts', () => ({ refillProducts: 11, created: 22, skippedExisting: 0 }));
 
       await page.goto('/admin/su-that-xanh');
       const panel = page.getByTestId('eco-refill-drafts');
-      await expect(panel.locator('input[type="url"]')).toBeHidden();
-      await panel.getByText('Tạo nháp từ danh sách Refill').click();
+      await expect(panel).toHaveCount(0);
+      await page.getByRole('button', { name: 'Thêm sự thật' }).click();
+      await expect(panel).toBeHidden();
+      await page.getByRole('button', { name: 'Từ gói Refill' }).click();
       await panel.locator('input[type="url"]').fill('https://tubutree.com/phieu-can/refill-10l');
       await expectNoHorizontalScroll(page);
       await shot(page, `${width}-7-refill-drafts`);

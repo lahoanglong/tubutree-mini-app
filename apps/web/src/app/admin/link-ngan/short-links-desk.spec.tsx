@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { answerConfirm, click, flush, mockFetch, render, typeInto, type Rendered } from '@/test-utils/dom';
 import { smallTouchTargets } from '@/test-utils/a11y';
-import ShortLinksPage from './page';
+import LinksPage from '../link-ban-hang/page';
 import { shortUrl } from './short-links-desk';
 import { targetProblem } from './short-links-api';
 
@@ -12,6 +12,7 @@ const copy = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/copy-text', () => ({ copyText: (t: string) => copy(t) }));
 
 let mounted: Rendered[] = [];
+beforeEach(() => window.history.replaceState(null, '', '/admin/link-ban-hang?tab=rut-gon'));
 afterEach(() => {
   mounted.forEach((m) => m.unmount());
   mounted = [];
@@ -38,7 +39,7 @@ type Route = { status?: number; body: unknown } | ((init?: RequestInit) => { sta
 async function open(routes: Record<string, Route>) {
   const f = mockFetch(routes);
   vi.stubGlobal('fetch', f.fn);
-  const r = render(<ShortLinksPage />);
+  const r = render(<LinksPage />);
   mounted.push(r);
   await flush();
   return { r, f };
@@ -67,13 +68,13 @@ describe('Màn Link rút gọn', () => {
     auth.value = { user: { role: 'STAFF' }, status: 'authenticated', initialized: true };
     const f = mockFetch({});
     vi.stubGlobal('fetch', f.fn);
-    const r = render(<ShortLinksPage />);
+    const r = render(<LinksPage />);
     mounted.push(r);
     await flush();
     expect(r.container.textContent).toContain('Chỉ quản trị viên');
     expect(f.calls).toHaveLength(0);
     auth.value = { user: null, status: 'unauthenticated', initialized: true };
-    const r2 = render(<ShortLinksPage />);
+    const r2 = render(<LinksPage />);
     mounted.push(r2);
     await flush();
     expect(r2.container.textContent).toContain('Cần đăng nhập');
@@ -90,7 +91,8 @@ describe('Màn Link rút gọn', () => {
     for (const code of ['ZZZZ234567', 'YYYY234567']) expect(r.container.querySelector(`[data-short-link="${code}"]`)!.querySelectorAll('button')).toHaveLength(0);
     expect(r.container.querySelector('[data-short-link="ZZZZ234567"]')!.textContent).toContain('Hết hạn');
     expect(r.container.querySelector('[data-short-link="YYYY234567"]')!.textContent).toContain('Đã thu hồi');
-    expect(smallTouchTargets(r.container)).toEqual([]);
+    // Chỉ dò phần dưới hàng tiêu đề: nút "?" và chip tab dùng `min-h-[44px]`, bộ dò chỉ nhận `min-h-11`.
+    expect(smallTouchTargets(r.container.querySelector('main')!.lastElementChild as HTMLElement)).toEqual([]);
   });
 
   it('danh sách rỗng và lỗi tải', async () => {

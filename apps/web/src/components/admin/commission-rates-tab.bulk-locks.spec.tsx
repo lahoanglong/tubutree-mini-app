@@ -125,7 +125,13 @@ afterEach(() => {
 const mount = async () => {
   mounted = render(<CommissionRatesTab />);
   await flush();
-  return mounted.container;
+  return document.body;
+};
+/** Ba việc hàng loạt nằm trong ngăn kéo mở từ nút "Thêm", dựng ra `body`: các ca dưới đây tìm trên cả `body`. */
+const openMore = async (label: string) => {
+  click(document.body.querySelector('button[aria-haspopup="menu"][aria-label="Thêm"]'));
+  click([...document.body.querySelectorAll('[role="menuitem"]')].find((b) => b.textContent === label) ?? null);
+  await flush();
 };
 const useHangTimers = () => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true });
 const advance = async (ms: number) => {
@@ -153,13 +159,14 @@ interface Form {
   buttonSurvivesSuccess: boolean;
 }
 
-const fillSection = (c: HTMLElement) => c.querySelector<HTMLInputElement>('input[aria-label="% áp cho biến thể chưa có %"]')!.closest<HTMLElement>('.rounded-card')!;
+const fillSection = (c: HTMLElement) => c.querySelector<HTMLInputElement>('input[aria-label="% áp cho biến thể chưa có %"]')!.closest<HTMLElement>('section')!;
 const forms: Form[] = [
   {
     name: 'Áp % cho biến thể chưa có %',
     writeSuffix: '/fill-missing',
     buttonSurvivesSuccess: true,
     open: async (c) => {
+      await openMore('Áp một mức cho nhiều món');
       typeInto(fillSection(c).querySelector('input'), '10');
       return {
         btn: () => byText(fillSection(c), 'button', /^Áp dụng$|^Đang áp…$/) as HTMLButtonElement,
@@ -185,6 +192,7 @@ const forms: Form[] = [
     writeSuffix: '/import/apply',
     buttonSurvivesSuccess: false,
     open: async (c) => {
+      await openMore('Nhập hoa hồng từ Excel');
       const section = () => c.querySelector<HTMLElement>('section[aria-label="Nhập % hoa hồng từ CSV"]')!;
       await pasteCsv(section(), 'Nội dung CSV sku,% hoa hồng', /^Xem trước$/, 'NRC-500,10');
       return {
@@ -198,6 +206,7 @@ const forms: Form[] = [
     writeSuffix: '/dealer-prices/import',
     buttonSurvivesSuccess: false,
     open: async (c) => {
+      await openMore('Nhập giá sỉ từ Excel');
       const section = () => c.querySelector<HTMLElement>('section[aria-label="Giá sỉ đại lý"]')!;
       typeInto(section().querySelector('select'), 't1');
       await pasteCsv(section(), 'Nội dung CSV sku,giá sỉ', /^Xem trước giá sỉ$/, 'NRC-500;85.000');
@@ -362,6 +371,7 @@ describe('Giá sỉ đại lý: ô chọn bậc khoá khi xem trước hoặc gh
 
   it('xem trước còn bay: đổi bậc bị chặn, bản xem trước về vẫn thuộc đúng bậc đang chọn', async () => {
     const c = await mount();
+    await openMore('Nhập giá sỉ từ Excel');
     typeInto(tierSelect(c), 't1');
     const pre = gate();
     previewGate = pre.promise;
@@ -417,7 +427,7 @@ describe('Nhập CSV giá sỉ làm mới lịch sử giá đại lý', () => {
   it('xong thì lịch sử giá đang mở được tải lại, ô CSV còn aria-busy tới khi lịch sử về', async () => {
     mounted = render(<WithPriceHistory />);
     await flush();
-    const c = mounted.container;
+    const c = document.body;
     const { btn, field } = await forms[3]!.open(c);
     const hist = gate();
     historyGate = hist.promise;

@@ -55,6 +55,9 @@ export function wasteStepStrip(flags: { dropoff: boolean; mailin: boolean }): re
   ];
 }
 
+/** Hai dòng quà cuối màn Đổi rác, cùng tên với tab "Đổi quà" của Ưu đãi và màn "Quà của tôi". */
+export const wasteGiftLinks = { redeem: 'Đổi quà', mine: 'Quà của tôi' } as const;
+
 export const wasteRulesSheetCopy = {
   button: 'Thể lệ',
   title: 'Thể lệ Đổi rác',

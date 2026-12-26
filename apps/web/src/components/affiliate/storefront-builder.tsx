@@ -562,6 +562,7 @@ export function StorefrontBuilder({ sf, tier, tierPending, nextTier = null }: { 
                 title={sf.title}
                 titleAs="h2"
                 coverUrl={sf.coverUrl}
+                hideEmptyCover
                 avatarUrl={sf.avatarUrl}
                 verified={Boolean(trustLabel)}
                 note={sf.headerNote}

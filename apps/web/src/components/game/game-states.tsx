@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { Droplets, Gift, Sprout, TreePine } from 'lucide-react';
+import { offersTabHref } from '@tubutree/app-core/commerce/offers-hub';
 import { gameNewbieCopy } from '@tubutree/app-core/game-newbie';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ui } from '@/lib/guest-ui';
@@ -94,7 +95,7 @@ export function GameLoginGate({ returnTo }: { returnTo: string }) {
         <Link href={loginHref(returnTo)} className={`${ui.btnPrimary} w-full sm:w-auto`}>
           Đăng nhập để bắt đầu trồng cây
         </Link>
-        <Link href="/kho-qua" className={`${ui.btnSecondary} w-full sm:w-auto`}>
+        <Link href={offersTabHref('/uu-dai', 'rewards')} className={`${ui.btnSecondary} w-full sm:w-auto`}>
           Xem Kho quà Điểm Xanh
         </Link>
       </div>

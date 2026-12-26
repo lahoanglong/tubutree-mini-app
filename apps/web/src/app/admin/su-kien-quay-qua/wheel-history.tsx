@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { coreHttp } from '@/lib/core-http';
 import { actionErrorText } from '@/lib/error-text';
 import { formatDateTime } from '@/lib/format-date';
@@ -161,14 +161,14 @@ export function historyLines(item: HistoryItem): { key: string; head: string; li
   return shifts ? [...groups, { key: 'shift', head: '', lines: ['Tỉ lệ các giải khác đổi theo.'] }] : groups;
 }
 
-/** Ai đổi gì, lúc nào, của một sự kiện quay quà. Chỉ tải khi mở. */
+/** Ai đổi gì, lúc nào, của một sự kiện quay quà. */
 export function WheelHistory({ eventId }: { eventId: string }) {
   const [items, setItems] = useState<HistoryItem[] | null>(null);
   const [next, setNext] = useState<string | null>(null);
   const [error, setError] = useState('');
   const loading = useRef(false);
 
-  const load = async (cursor: string | null) => {
+  const load = useCallback(async (cursor: string | null) => {
     if (loading.current) return;
     loading.current = true;
     setError('');
@@ -181,11 +181,11 @@ export function WheelHistory({ eventId }: { eventId: string }) {
     } finally {
       loading.current = false;
     }
-  };
+  }, [eventId]);
+  useEffect(() => void load(null), [load]);
 
   return (
-    <details className="rounded-xl border border-stone-200 bg-white p-3" data-testid="wheel-history" onToggle={(e) => e.currentTarget.open && !items && void load(null)}>
-      <summary className="flex min-h-[44px] items-center text-sm font-semibold">Lịch sử thay đổi</summary>
+    <section aria-label="Lịch sử thay đổi" className="rounded-xl border border-stone-200 bg-white p-3" data-testid="wheel-history">
       {!items && !error && <p role="status" className="text-sm text-stone-600">Đang tải…</p>}
       {items?.length === 0 && <p className="text-sm text-stone-600">Chưa có thay đổi nào được ghi.</p>}
       <ol className="divide-y divide-stone-200">
@@ -210,6 +210,6 @@ export function WheelHistory({ eventId }: { eventId: string }) {
           {error ? 'Tải lại' : 'Xem thêm'}
         </button>
       )}
-    </details>
+    </section>
   );
 }

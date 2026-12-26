@@ -18,15 +18,15 @@ Muốn "bán hết ngày 12/12" thì mốc kết thúc là **00:00 ngày 13/12**
 
 ## 1. Giờ vàng (tab Giờ vàng)
 
-**Cách A: tạo từng đợt.** Khối "Tạo đợt giờ vàng":
+**Cách A: tạo từng đợt.** Bấm **Tạo đợt** ở góc phải, ngăn "Tạo đợt giờ vàng" mở ra:
 1. Điền **Tên đợt** (ví dụ "12.12 buổi tối").
 2. **Bắt đầu lúc**: chọn ngày dạng dd/mm/yyyy, giờ 00 đến 23, phút 00/15/30/45.
 3. **Kết thúc lúc**: để bán đến hết 12/12, chọn ngày **13/12/2026**, giờ **00**, phút **00**.
-4. Bấm **Tạo đợt**, rồi thêm món vào đợt.
+4. Bấm **Tạo đợt giờ vàng**, rồi bấm **Sửa** ở dòng đợt vừa tạo để thêm món.
 
 Ô phút chỉ có 00/15/30/45, **không có 23:59**. Đừng tìm 23:59: chọn 00:00 ngày hôm sau. Ô ngày luôn hiện dd/mm/yyyy, không bị đảo thành mm/dd.
 
-**Cách B: tạo hàng loạt khung mặc định.** Nút "Tạo khung giờ N ngày tới" dùng khoá `flashsale.slots` (tab Cấu hình). Mặc định hai khung 12:00 và 20:00, mỗi khung 2 giờ. Mốc đã bắt đầu thì bỏ qua; mốc chồng giờ với đợt đã có thì không tạo. Nút này tạo khung cho 2 ngày tới: bấm ngày 11/12 sẽ tạo luôn khung 20:00–22:00 ngày 12/12. Muốn khung tối 12/12 chạy tới 00:00 ngày 13/12, **tạo tay (cách A) trước khi bấm nút**. Nếu khung 20:00 đã có, mở sửa và đổi "Kết thúc lúc (sửa)" thành 13/12 00:00. Kéo dài đợt đã có mà món trùng thì máy chủ từ chối thêm cùng món vào hai đợt chồng giờ.
+**Cách B: tạo hàng loạt khung mặc định.** Bấm **Tạo đợt**, xuống phần "Khung giờ mặc định". Nút "Tạo khung giờ N ngày tới" dùng khoá `flashsale.slots` (tab Cấu hình). Mặc định hai khung 12:00 và 20:00, mỗi khung 2 giờ. Mốc đã bắt đầu thì bỏ qua; mốc chồng giờ với đợt đã có thì không tạo. Nút này tạo khung cho 2 ngày tới: bấm ngày 11/12 sẽ tạo luôn khung 20:00–22:00 ngày 12/12. Muốn khung tối 12/12 chạy tới 00:00 ngày 13/12, **tạo tay (cách A) trước khi bấm nút**. Nếu khung 20:00 đã có, bấm **Sửa** ở dòng đó và đổi "Kết thúc lúc (sửa)" thành 13/12 00:00. Kéo dài đợt đã có mà món trùng thì máy chủ từ chối thêm cùng món vào hai đợt chồng giờ.
 
 Qua mốc kết thúc, đợt hết hiệu lực ngay (giá, suất, trang Giờ vàng đều kiểm theo giờ kết thúc). Không cần tắt tay.
 
@@ -35,7 +35,7 @@ Qua mốc kết thúc, đợt hết hiệu lực ngay (giá, suất, trang Giờ
 2. **Bắt đầu lúc (giờ Việt Nam)** và **Kết thúc lúc (giờ Việt Nam)**: cùng kiểu ô như Giờ vàng. Hết 12/12 thì chọn 13/12 00:00.
 3. Tick **Đang bật** khi sẵn sàng. Tồn tính theo từng combo ở thẻ "Vận hành 12.12".
 
-## 3. Mã giảm giá (tab Mã giảm giá → Tạo mã mới)
+## 3. Mã giảm giá (tab Mã giảm giá → Tạo mã)
 **Mã 12.12 đang TẮT.** `TUBU1212`, `XANH1212` và 3 combo Tết được ghi lên PROD ở trạng thái tắt. Chủ phải bật ở danh sách mã (và combo ở tab Combo và mua kèm) trước 10/12, theo playbook. Nếu cột trạng thái ghi "Đã tắt" là chưa bật; mã đã tắt thì dù đúng ngày vẫn không dùng được.
 
 Ô mã giảm giá chỉ chọn **ngày** (dd/mm/yyyy), không chọn giờ:
@@ -45,7 +45,7 @@ Qua mốc kết thúc, đợt hết hiệu lực ngay (giá, suất, trang Giờ
 
 Ghi chú: mã hết 23:59:59,000, tức hụt khoảng 1 giây so với "00:00 ngày 13/12". Khách không nhận ra; ghi ở đây để đối chiếu khi đọc dữ liệu (xem mục 7).
 
-Đổi hạn mã đang chạy: cột hạn có ô "Đổi hạn đến" và nút "Lưu hạn", cũng chốt 23:59:59 của ngày chọn. Rút ngắn hạn thì hệ thống cảnh báo vì khách đã nhận mã cũng bị hết sớm.
+Đổi hạn mã đang chạy: bấm **Sửa** ở dòng mã, trong ngăn có ô "Đổi hạn đến" và nút "Lưu hạn", cũng chốt 23:59:59 của ngày chọn. Rút ngắn hạn thì hệ thống cảnh báo vì khách đã nhận mã cũng bị hết sớm.
 
 **Gửi lệnh trực tiếp tới API (người làm kỹ thuật):** ngày thuần `2026-12-12` được hiểu theo giờ Việt Nam sau sửa W264 (bắt đầu 00:00, hết hạn cuối ngày). Bản cũ hiểu là 00:00 UTC, tức 07:00 sáng giờ VN, làm mã "hết 12/12" chết lúc 7 giờ sáng. **Chỉ dùng được khi bản sửa W264 đã lên PROD** (chưa kiểm; W264 nằm ở nhánh release #9 `wave/w272r9-release`, chưa gộp main). Chuỗi giờ không múi giờ như `2026-12-12T23:59:59` bị bản cũ đọc theo múi giờ máy chủ: đừng dùng. Cách an toàn: luôn gửi chuỗi có múi giờ, ví dụ `2026-12-12T23:59:59+07:00`. Sau W264, Giờ vàng và combo từ chối chuỗi thiếu múi giờ với lỗi 400.
 
@@ -57,7 +57,7 @@ Khoá `campaign.*` theo playbook mục 2. Hai mốc kết thúc khối Trang ch�
 | Cần kiểm | Mở | Phải thấy |
 |---|---|---|
 | Đợt Giờ vàng/combo | danh sách ở tab tương ứng | giờ bắt đầu và kết thúc hiển thị giờ VN đúng ý: kết thúc ghi 13/12 00:00 |
-| Mã giảm giá | tab Mã giảm giá → "Mã đã tạo" | mã đã bật (không ghi "Đã tắt"); cột hạn ghi đúng ngày; trạng thái "Sắp diễn ra" trước 10/12, rồi đang chạy; "Đã hết hạn" chỉ sau 23:59:59 ngày 12/12 |
+| Mã giảm giá | tab Mã giảm giá | mã đã bật (không ghi "Đã tắt"); dòng mã ghi đúng ngày hết hạn; trạng thái "Sắp diễn ra" trước 10/12, rồi đang chạy; "Đã hết hạn" chỉ sau 23:59:59 ngày 12/12 |
 | Khách thấy đúng | `/gio-vang`, Trang chủ, thanh toán | khối đếm ngược, đợt đang chạy, nhập mã ra đúng số giảm |
 | Số liệu trong ngày | admin → **Theo dõi 12.12** | xem dưới |
 

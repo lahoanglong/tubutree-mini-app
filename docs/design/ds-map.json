@@ -665,9 +665,10 @@
       "propsDiff": {
         "webOnly": [
           "inStoreGrid",
-          "imageSource"
+          "imageSource",
+          "hideEmptyCover"
         ],
-        "reason": "đặt ô của đầu shop vào lưới StoreLayout từ lg; Mini không có khổ lg; ảnh gian hàng CTV dán mọi host https nên web chỉ đổi cỡ ảnh Cloudinary; Mini không có bộ đổi cỡ theo nguồn"
+        "reason": "đặt ô của đầu shop vào lưới StoreLayout từ lg; Mini không có khổ lg; ảnh gian hàng CTV dán mọi host https nên web chỉ đổi cỡ ảnh Cloudinary; Mini không có bộ đổi cỡ theo nguồn; hideEmptyCover chỉ cho đầu xem trước của trình dựng gian hàng, màn Mini /storefront đã chuyển sang web"
       },
       "screens": [
         "/brand/:slug",

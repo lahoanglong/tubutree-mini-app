@@ -1,5 +1,5 @@
 import { GuestMemberBackLink } from '@/components/back-link';
-import { PartnerEarnNavPills } from '@/components/ui/ecosystem-nav-pills';
+import { PartnerSwitchLine } from '@/components/ui/partner-switch-line';
 import { PageHeader } from '@/components/ui/page-header';
 import { PAGE_WIDE } from '@/lib/page-frame';
 import { loadErrorText } from '@/lib/error-text';
@@ -28,10 +28,8 @@ export function DealerShell({
     >
       <GuestMemberBackLink guest={GUEST_BACK} member={MEMBER_BACK} phase={guest ? (restoring ? 'restoring' : 'guest') : 'member'} />
       <PageHeader title={title} parentHref={backHref} className="md:mt-1" />
-      <div className="mt-3">
-        <PartnerEarnNavPills />
-      </div>
       <div className="mt-4">{children}</div>
+      <PartnerSwitchLine to="ctv" />
     </main>
   );
 }

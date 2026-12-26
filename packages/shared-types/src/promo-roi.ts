@@ -1,5 +1,5 @@
 /**
- * Hiệu quả khuyến mãi và vòng quay cho trang quản trị `/admin/hieu-qua-khuyen-mai` (`GET /admin/analytics/promo-roi`). Chỉ có kiểu:
+ * Hiệu quả khuyến mãi và vòng quay cho tab Lãi lỗ của `/admin/su-kien-quay-qua` (`GET /admin/analytics/promo-roi`). Chỉ có kiểu:
  * gói này nằm trọn trong chunk khởi động của web. Chỉ số đếm và tiền (số nguyên đồng), không có định danh khách.
  *
  * Kỳ đo: từ lúc sự kiện bắt đầu tới lúc kết thúc cộng hạn dài nhất của quà/mã trúng (đơn dùng quà, mã tới muộn vẫn thuộc sự kiện), cắt ở bây giờ.
