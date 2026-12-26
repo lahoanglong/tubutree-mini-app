@@ -5,7 +5,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { listQuickReplies, createQuickReply, updateQuickReply, deleteQuickReply, type AdminQuickReply } from '@/lib/admin-client';
 import { BTN_LINK, BTN_LINK_DANGER, BTN_LINK_MUTED, BTN_PRIMARY, FIELD_CLASS, LoadError, Field, INPUT_CLASS, TOUCH_H, ToneBadge } from '@/components/admin/ui';
 import { actionErrorText } from '@/lib/admin-error-text';
-import { CARD_CLASS, Empty, useDeleteConfirm } from './shared';
+import { CARD_CLASS, CreateDrawer, Empty, ListHeader, tabLoading, useDeleteConfirm } from './shared';
 
 function parseKeywords(raw: string): string[] {
   return raw.split(',').map((k) => k.trim()).filter(Boolean);
@@ -14,8 +14,35 @@ function parseKeywords(raw: string): string[] {
 export function QuickReplyTab() {
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ['admin-quick-replies'], queryFn: listQuickReplies });
-  const [form, setForm] = useState({ category: '', keywords: '', title: '', content: '', isGreeting: false });
+  const [adding, setAdding] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  return (
+    <div className="space-y-3">
+      <ListHeader title="Mẫu tin nhanh" action="Thêm mẫu tin" onAction={() => { setMsg(null); setAdding(true); }} msg={msg} />
+      <div className="space-y-2">
+        {q.isLoading && tabLoading()}
+        {q.isError && <LoadError message="Không tải được danh sách mẫu tin nhanh." onRetry={() => q.refetch()} />}
+        {q.data?.map((r) => <QuickReplyRow key={r.id} item={r} />)}
+        {q.data?.length === 0 && <Empty>Chưa có mẫu tin nhanh nào. Bấm &quot;Thêm mẫu tin&quot; để thêm mẫu đầu tiên.</Empty>}
+      </div>
+      {adding && (
+        <QuickReplyCreateDrawer
+          onClose={() => setAdding(false)}
+          onCreated={() => {
+            setMsg({ ok: true, text: 'Đã thêm mẫu tin nhanh!' });
+            void qc.invalidateQueries({ queryKey: ['admin-quick-replies'] });
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+const EMPTY_QUICK_REPLY = { category: '', keywords: '', title: '', content: '', isGreeting: false };
+
+function QuickReplyCreateDrawer({ onClose, onCreated }: { onClose: () => void; onCreated: () => void }) {
+  const [form, setForm] = useState(EMPTY_QUICK_REPLY);
   const create = useMutation({
     mutationFn: () =>
       createQuickReply({
@@ -25,89 +52,75 @@ export function QuickReplyTab() {
         content: form.content.trim(),
         isGreeting: form.isGreeting,
       }),
-    onSuccess: () => {
-      setForm({ category: '', keywords: '', title: '', content: '', isGreeting: false });
-      setMsg({ ok: true, text: 'Đã thêm mẫu tin nhanh!' });
-      void qc.invalidateQueries({ queryKey: ['admin-quick-replies'] });
-    },
-    onError: (e) => setMsg({ ok: false, text: actionErrorText(e) }),
+    onSuccess: onCreated,
   });
   const field = `${FIELD_CLASS} ${TOUCH_H}`;
 
   return (
-    <div className="space-y-4">
-      <div className={CARD_CLASS}>
-        <h2 className="mb-2 font-display text-sm font-semibold text-stone-900">Thêm mẫu tin nhanh</h2>
-        <p className="mb-2 text-xs text-stone-500">
-          Dùng để tự trả lời khi khách nhắn vào Zalo của shop — so khớp từ khoá (cách nhau bằng dấu phẩy),
-          hoặc bật &quot;Lời chào tự động&quot; để gửi cho tin nhắn đầu tiên của khách.
-        </p>
-        <div className="space-y-2">
-          <div className="flex flex-wrap items-end gap-2">
-            <Field label="Nhóm">
-              <input
-                placeholder="Nhóm (vd Vận chuyển, Đổi trả)"
-                maxLength={60}
-                value={form.category}
-                onChange={(e) => setForm({ ...form, category: e.target.value })}
-                className={`${field} w-56`}
-              />
-            </Field>
-            <Field label="Tên nội bộ">
-              <input
-                placeholder="Tên nội bộ"
-                maxLength={120}
-                value={form.title}
-                onChange={(e) => setForm({ ...form, title: e.target.value })}
-                className={`${field} w-56`}
-              />
-            </Field>
-          </div>
-          <Field label="Từ khoá kích hoạt">
-            <input
-              placeholder="Từ khoá kích hoạt, cách nhau bằng dấu phẩy (vd ship, phí vận chuyển)"
-              value={form.keywords}
-              onChange={(e) => setForm({ ...form, keywords: e.target.value })}
-              disabled={form.isGreeting}
-              className={`${INPUT_CLASS} ${TOUCH_H}`}
-            />
-          </Field>
-          <Field label="Nội dung tin trả lời">
-            <textarea
-              placeholder="Nội dung tin trả lời"
-              maxLength={2000}
-              value={form.content}
-              onChange={(e) => setForm({ ...form, content: e.target.value })}
-              rows={3}
-              className={INPUT_CLASS}
-            />
-          </Field>
-          <label className="flex min-h-[44px] items-center gap-2 text-sm text-stone-600 sm:min-h-0">
-            <input
-              type="checkbox"
-              className="h-4 w-4 accent-forest-600"
-              checked={form.isGreeting}
-              onChange={(e) => setForm({ ...form, isGreeting: e.target.checked })}
-            />
-            Dùng làm lời chào tự động (tin nhắn đầu tiên của khách)
-          </label>
-          <button
-            onClick={() => { setMsg(null); create.mutate(); }}
-            disabled={!form.title.trim() || !form.content.trim() || create.isPending}
-            className={BTN_PRIMARY}
-          >
-            {create.isPending ? 'Đang thêm…' : 'Thêm mẫu tin'}
-          </button>
-        </div>
-        {msg && <p className={`mt-2 text-sm ${msg.ok ? 'text-success-fg' : 'text-danger-fg'}`}>{msg.text}</p>}
+    <CreateDrawer
+      title="Thêm mẫu tin"
+      dirty={JSON.stringify(form) !== JSON.stringify(EMPTY_QUICK_REPLY)}
+      canSubmit={!!form.title.trim() && !!form.content.trim()}
+      pending={create.isPending}
+      pendingLabel="Đang thêm…"
+      error={create.error}
+      // onSuccess của lần gọi (khác của useMutation) không chạy khi ngăn đã gỡ: lưu xong muộn không đóng nhầm ngăn vừa mở lại.
+      onSubmit={() => create.mutate(undefined, { onSuccess: onClose })}
+      onClose={onClose}
+    >
+      <p className="text-xs text-stone-500">
+        Dùng để tự trả lời khi khách nhắn vào Zalo của shop — so khớp từ khoá (cách nhau bằng dấu phẩy),
+        hoặc bật &quot;Lời chào tự động&quot; để gửi cho tin nhắn đầu tiên của khách.
+      </p>
+      <div className="flex flex-wrap items-end gap-2">
+        <Field label="Nhóm">
+          <input
+            placeholder="Nhóm (vd Vận chuyển, Đổi trả)"
+            maxLength={60}
+            value={form.category}
+            onChange={(e) => setForm({ ...form, category: e.target.value })}
+            className={`${field} w-56`}
+          />
+        </Field>
+        <Field label="Tên nội bộ">
+          <input
+            placeholder="Tên nội bộ"
+            maxLength={120}
+            value={form.title}
+            onChange={(e) => setForm({ ...form, title: e.target.value })}
+            className={`${field} w-56`}
+          />
+        </Field>
       </div>
-
-      <div className="space-y-2">
-        {q.isError && <LoadError message="Không tải được danh sách mẫu tin nhanh." onRetry={() => q.refetch()} />}
-        {q.data?.map((r) => <QuickReplyRow key={r.id} item={r} />)}
-        {q.data?.length === 0 && <Empty>Chưa có mẫu tin nhanh nào. Thêm mẫu đầu tiên ở trên.</Empty>}
-      </div>
-    </div>
+      <Field label="Từ khoá kích hoạt">
+        <input
+          placeholder="Từ khoá kích hoạt, cách nhau bằng dấu phẩy (vd ship, phí vận chuyển)"
+          value={form.keywords}
+          onChange={(e) => setForm({ ...form, keywords: e.target.value })}
+          disabled={form.isGreeting}
+          className={`${INPUT_CLASS} ${TOUCH_H}`}
+        />
+      </Field>
+      <Field label="Nội dung tin trả lời">
+        <textarea
+          placeholder="Nội dung tin trả lời"
+          maxLength={2000}
+          value={form.content}
+          onChange={(e) => setForm({ ...form, content: e.target.value })}
+          rows={5}
+          className={INPUT_CLASS}
+        />
+      </Field>
+      <label className="flex min-h-[44px] items-center gap-2 text-sm text-stone-600 sm:min-h-0">
+        <input
+          type="checkbox"
+          className="h-4 w-4 accent-forest-600"
+          checked={form.isGreeting}
+          onChange={(e) => setForm({ ...form, isGreeting: e.target.checked })}
+        />
+        Dùng làm lời chào tự động (tin nhắn đầu tiên của khách)
+      </label>
+    </CreateDrawer>
   );
 }
 

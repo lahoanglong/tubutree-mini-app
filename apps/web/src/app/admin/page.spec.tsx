@@ -2230,6 +2230,11 @@ const btn = (root: ParentNode, label: RegExp | string) =>
   ) as HTMLButtonElement;
 const para = (root: ParentNode, text: string) =>
   [...root.querySelectorAll('p, span')].find((p) => p.textContent === text) as HTMLElement;
+/** Bấm nút Thêm ở đầu tab danh sách; form nằm trong ngăn bên, vẽ qua portal nên không ở trong container. */
+const openCreateDrawer = (container: HTMLElement, action: string) => {
+  click(btn(container, action));
+  return document.querySelector<HTMLElement>('[role="dialog"]')!;
+};
 
 describe('admin/page — tab Nhãn hàng', () => {
   const BRAND = {
@@ -2979,19 +2984,20 @@ describe('admin/page — tab Câu hỏi thường gặp', () => {
   it('form thêm: tiêu đề font-display, ghi chú stone-500, ô nhập 44px, khoá tới khi có câu hỏi + trả lời, gửi đúng dữ liệu', async () => {
     const { container } = await openFaqs();
     expect(container.querySelector('h2')!.className).toContain('font-display');
-    expect(para(container, 'Nội dung này cũng được nạp vào ngữ cảnh của AI tư vấn để trả lời nhất quán.').className).toContain('text-stone-500');
-    const fields = [...container.querySelectorAll('input:not([aria-label="Tìm mục quản trị"])')];
+    const form = openCreateDrawer(container, 'Thêm câu hỏi');
+    expect(para(form, 'Nội dung này cũng được nạp vào ngữ cảnh của AI tư vấn để trả lời nhất quán.').className).toContain('text-stone-500');
+    const fields = [...form.querySelectorAll('input')];
     expect(fields).toHaveLength(3);
     for (const el of fields) {
       expect(el.className).toContain('min-h-[44px]');
       expect(el.className).toContain('border-stone-450');
     }
-    const add = btn(container, 'Thêm câu hỏi');
+    const add = btn(form, 'Thêm câu hỏi');
     expect(add.className).toContain('bg-forest-600');
     expect(add.disabled).toBe(true);
-    typeInto(container.querySelector('input[placeholder="Câu hỏi"]'), ' Đổi trả thế nào? ');
+    typeInto(form.querySelector('input[placeholder="Câu hỏi"]'), ' Đổi trả thế nào? ');
     expect(add.disabled).toBe(true);
-    typeInto(container.querySelector('textarea'), '7 ngày');
+    typeInto(form.querySelector('textarea'), '7 ngày');
     expect(add.disabled).toBe(false);
     mocks.createFaq.mockResolvedValueOnce({});
     click(add);
@@ -2999,12 +3005,13 @@ describe('admin/page — tab Câu hỏi thường gặp', () => {
     expect(mocks.createFaq).toHaveBeenCalledWith({ category: undefined, question: 'Đổi trả thế nào?', answer: '7 ngày', sortOrder: 0 });
     expect(para(container, 'Đã thêm câu hỏi thường gặp!').className).toContain('text-success-fg');
 
-    typeInto(container.querySelector('input[placeholder="Câu hỏi"]'), 'Q');
-    typeInto(container.querySelector('textarea'), 'A');
+    const again = openCreateDrawer(container, 'Thêm câu hỏi');
+    typeInto(again.querySelector('input[placeholder="Câu hỏi"]'), 'Q');
+    typeInto(again.querySelector('textarea'), 'A');
     mocks.createFaq.mockRejectedValueOnce(new Error('Trùng câu hỏi'));
-    click(add);
+    click(btn(again, 'Thêm câu hỏi'));
     await flush();
-    expect(para(container, 'Trùng câu hỏi').className).toContain('text-danger-fg');
+    expect(para(again, 'Trùng câu hỏi').className).toContain('text-danger-fg');
   });
 
   it('hàng câu hỏi: chip nhóm trung tính, huy hiệu hiện/ẩn theo tông, ba nút chữ 44px gọi đúng API', async () => {
@@ -3072,25 +3079,29 @@ describe('admin/page — tab CSKH mẫu tin nhanh', () => {
   it('form thêm: ô nhập/nút 44px, từ khoá khoá khi bật lời chào, công tắc cao 44px, gửi đúng dữ liệu', async () => {
     const { container } = await openQuick();
     expect(container.querySelector('h2')!.className).toContain('font-display');
-    const hint = [...container.querySelectorAll('p')].find((p) => p.textContent?.startsWith('Dùng để tự trả lời'))!;
+    const form = openCreateDrawer(container, 'Thêm mẫu tin');
+    const hint = [...form.querySelectorAll('p')].find((p) => p.textContent?.startsWith('Dùng để tự trả lời'))!;
     expect(hint.className).toContain('text-stone-500');
-    const inputs = [...container.querySelectorAll('input:not([type="checkbox"]):not([aria-label="Tìm mục quản trị"])')];
+    const inputs = [...form.querySelectorAll('input:not([type="checkbox"])')];
     expect(inputs).toHaveLength(3);
     for (const el of inputs) {
       expect(el.className).toContain('min-h-[44px]');
       expect(el.className).toContain('border-stone-450');
     }
-    const add = btn(container, 'Thêm mẫu tin');
+    const add = btn(form, 'Thêm mẫu tin');
     expect(add.className).toContain('bg-forest-600');
     expect(add.disabled).toBe(true);
-    const checkbox = container.querySelector('input[type="checkbox"]') as HTMLInputElement;
+    const checkbox = form.querySelector('input[type="checkbox"]') as HTMLInputElement;
     expect(checkbox.className).toContain('accent-forest-600');
     expect(checkbox.closest('label')!.className).toContain('min-h-[44px]');
+    click(checkbox);
+    expect((form.querySelector('input[placeholder^="Từ khoá kích hoạt"]') as HTMLInputElement).disabled).toBe(true);
+    click(checkbox);
 
-    typeInto(container.querySelector('input[placeholder="Tên nội bộ"]'), 'Phí ship');
-    typeInto(container.querySelector('textarea'), 'Phí ship 25k');
+    typeInto(form.querySelector('input[placeholder="Tên nội bộ"]'), 'Phí ship');
+    typeInto(form.querySelector('textarea'), 'Phí ship 25k');
     expect(add.disabled).toBe(false);
-    typeInto(container.querySelector('input[placeholder^="Từ khoá kích hoạt"]'), 'ship, , phí vận chuyển');
+    typeInto(form.querySelector('input[placeholder^="Từ khoá kích hoạt"]'), 'ship, , phí vận chuyển');
     mocks.createQuickReply.mockResolvedValueOnce({});
     click(add);
     await flush();
@@ -3102,9 +3113,6 @@ describe('admin/page — tab CSKH mẫu tin nhanh', () => {
       isGreeting: false,
     });
     expect(para(container, 'Đã thêm mẫu tin nhanh!').className).toContain('text-success-fg');
-
-    click(checkbox);
-    expect((container.querySelector('input[placeholder^="Từ khoá kích hoạt"]') as HTMLInputElement).disabled).toBe(true);
   });
 
   it('hàng mẫu tin: chip nhóm/Lời chào/trạng thái theo tông, nút chữ 44px gọi đúng API', async () => {
@@ -3258,17 +3266,18 @@ describe('admin/page — tab Academy', () => {
   it('form tạo khoá: tiêu đề font-display, ô nhập/nút 44px, khoá tới khi có tiêu đề, gửi đúng dữ liệu', async () => {
     const { container } = await openAcademy();
     expect(container.querySelector('h2')!.className).toContain('font-display');
-    const inputs = [...container.querySelectorAll('input:not([type=file]):not([aria-label="Tìm mục quản trị"])')];
+    const form = openCreateDrawer(container, 'Tạo khoá học');
+    const inputs = [...form.querySelectorAll('input:not([type=file])')];
     expect(inputs).toHaveLength(3);
-    expect(container.querySelector('input[type=file]')).not.toBeNull();
+    expect(form.querySelector('input[type=file]')).not.toBeNull();
     for (const el of inputs) {
       expect(el.className).toContain('min-h-[44px]');
       expect(el.className).toContain('border-stone-450');
     }
-    const create = btn(container, 'Tạo khoá học');
+    const create = btn(form, 'Tạo khoá học');
     expect(create.className).toContain('bg-forest-600');
     expect(create.disabled).toBe(true);
-    typeInto(container.querySelector('input[placeholder="Tiêu đề khoá học"]'), ' Khoá mới ');
+    typeInto(form.querySelector('input[placeholder="Tiêu đề khoá học"]'), ' Khoá mới ');
     expect(create.disabled).toBe(false);
     mocks.createAcademyCourse.mockResolvedValueOnce({});
     click(create);
@@ -3276,19 +3285,21 @@ describe('admin/page — tab Academy', () => {
     expect(mocks.createAcademyCourse).toHaveBeenCalledWith({ title: 'Khoá mới', description: undefined, coverUrl: undefined, sortOrder: 0 });
     expect(para(container, 'Đã tạo khoá học!').className).toContain('text-success-fg');
 
-    typeInto(container.querySelector('input[placeholder="Tiêu đề khoá học"]'), 'Lỗi');
+    const again = openCreateDrawer(container, 'Tạo khoá học');
+    typeInto(again.querySelector('input[placeholder="Tiêu đề khoá học"]'), 'Lỗi');
     mocks.createAcademyCourse.mockRejectedValueOnce(new Error('Trùng tên khoá'));
-    click(create);
+    click(btn(again, 'Tạo khoá học'));
     await flush();
-    expect(para(container, 'Trùng tên khoá').className).toContain('text-danger-fg');
+    expect(para(again, 'Trùng tên khoá').className).toContain('text-danger-fg');
   });
 
   it('W9: tiêu đề khoá và tiêu đề bài chỉ có ký tự vô hình giữ nút Tạo khoá học, Lưu thông tin, Thêm bài học khoá', async () => {
     mocks.courses = [COURSE];
     const { container } = await openAcademy();
-    const create = btn(container, 'Tạo khoá học');
+    const form = openCreateDrawer(container, 'Tạo khoá học');
+    const create = btn(form, 'Tạo khoá học');
     for (const junk of ['\u200b\u200b\u200b', '\ufeff\u2060']) {
-      typeInto(container.querySelector('input[placeholder="Tiêu đề khoá học"]'), junk);
+      typeInto(form.querySelector('input[placeholder="Tiêu đề khoá học"]'), junk);
       expect(create.disabled, `tạo ${JSON.stringify(junk)}`).toBe(true);
     }
     await openCourse(container);
@@ -5068,7 +5079,7 @@ describe('admin/page — UAT ui-admin-2', () => {
     it('FAQ: "Thứ tự hiển thị" có nhãn nhìn thấy dù ô đang mang giá trị 0', async () => {
       window.history.replaceState(null, '', '/admin?tab=faqs');
       const { container } = await mount();
-      const l = labelOf(container, 'Thứ tự hiển thị');
+      const l = labelOf(openCreateDrawer(container, 'Thêm câu hỏi'), 'Thứ tự hiển thị');
       expect(l).toBeDefined();
       expect((l!.querySelector('input') as HTMLInputElement).value).toBe('0');
     });

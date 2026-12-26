@@ -621,13 +621,14 @@ test.describe('Admin UAT 1440x900 với API và DB thật', () => {
     const w = watch(page);
     await openAdmin(page);
     await gotoNav(page, 'Học viện CTV');
-    await expect(page.getByRole('heading', { name: 'Tạo khoá học mới' })).toBeVisible();
-    const title = page.getByLabel('Tiêu đề khoá học').first();
-    const description = page.getByPlaceholder('Mô tả').first();
-    const create = page.getByRole('button', { name: 'Tạo khoá học', exact: true });
+    await page.getByRole('button', { name: 'Tạo khoá học', exact: true }).click();
+    const drawer = page.getByRole('dialog', { name: 'Tạo khoá học' });
+    await expect(drawer).toBeVisible();
+    const title = drawer.getByLabel('Tiêu đề khoá học');
+    const description = drawer.getByPlaceholder('Mô tả');
+    const create = drawer.getByRole('button', { name: 'Tạo khoá học', exact: true });
     const courses = () => withDb((prisma) => prisma.course.findMany({ where: { title: { startsWith: 'W9 ' } }, select: { id: true, title: true, description: true } }));
     const allCourses = () => withDb((prisma) => prisma.course.count());
-    const msg = () => page.locator('p.text-danger-fg, p.text-success-fg').filter({ hasText: /./ }).first();
     await shot(page, 'hoc-vien', 'form-trong');
 
     // (a) trống
@@ -659,10 +660,10 @@ test.describe('Admin UAT 1440x900 với API và DB thật', () => {
     await paste(description, 'Mô tả khoá học thử của W9');
     const ok = await submitAndRead(page, () => create.click(), /\/admin\/academy\/courses$/);
     expect(ok.status).toBe(201);
-    await expect(msg()).toHaveText('Đã tạo khoá học!');
+    await expect(page.locator('[data-admin-toast="success"]').filter({ hasText: 'Đã tạo khoá học!' })).toBeVisible();
     const made = (await courses()).find((c: { title: string }) => c.title === 'W9 Khoá học thử');
     expect(made?.description).toBe('Mô tả khoá học thử của W9');
-    await expect(title, 'form phải về trống sau khi tạo').toHaveValue('');
+    await expect(drawer, 'tạo xong thì ngăn tự đóng').toHaveCount(0);
     await shot(page, 'hoc-vien', 'tao-xong');
 
     // Sửa khoá: xoá hết mô tả rồi lưu.

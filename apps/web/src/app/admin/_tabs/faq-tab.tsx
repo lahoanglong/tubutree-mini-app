@@ -5,14 +5,41 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { listFaqs, createFaq, updateFaq, deleteFaq, type AdminFaq } from '@/lib/admin-client';
 import { BTN_LINK, BTN_LINK_DANGER, BTN_LINK_MUTED, BTN_PRIMARY, FIELD_CLASS, LoadError, Field, INPUT_CLASS, TOUCH_H, ToneBadge } from '@/components/admin/ui';
 import { actionErrorText } from '@/lib/admin-error-text';
-import { CARD_CLASS, Empty, useDeleteConfirm } from './shared';
+import { CARD_CLASS, CreateDrawer, Empty, ListHeader, tabLoading, useDeleteConfirm } from './shared';
 
 // ── FAQ / câu trả lời nhanh (CSKH + nạp vào AI tư vấn) ──
 export function FaqTab() {
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ['admin-faqs'], queryFn: listFaqs });
-  const [form, setForm] = useState({ category: '', question: '', answer: '', sortOrder: 0 });
+  const [adding, setAdding] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  return (
+    <div className="space-y-3">
+      <ListHeader title="Câu hỏi thường gặp" action="Thêm câu hỏi" onAction={() => { setMsg(null); setAdding(true); }} msg={msg} />
+      <div className="space-y-2">
+        {q.isLoading && tabLoading()}
+        {q.isError && <LoadError message="Không tải được danh sách câu hỏi thường gặp." onRetry={() => q.refetch()} />}
+        {q.data?.map((f) => <FaqRow key={f.id} faq={f} />)}
+        {q.data?.length === 0 && <Empty>Chưa có câu hỏi thường gặp nào. Bấm &quot;Thêm câu hỏi&quot; để thêm câu đầu tiên.</Empty>}
+      </div>
+      {adding && (
+        <FaqCreateDrawer
+          onClose={() => setAdding(false)}
+          onCreated={() => {
+            setMsg({ ok: true, text: 'Đã thêm câu hỏi thường gặp!' });
+            void qc.invalidateQueries({ queryKey: ['admin-faqs'] });
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+const EMPTY_FAQ = { category: '', question: '', answer: '', sortOrder: 0 };
+
+function FaqCreateDrawer({ onClose, onCreated }: { onClose: () => void; onCreated: () => void }) {
+  const [form, setForm] = useState(EMPTY_FAQ);
   const create = useMutation({
     mutationFn: () =>
       createFaq({
@@ -21,77 +48,63 @@ export function FaqTab() {
         answer: form.answer.trim(),
         sortOrder: Number(form.sortOrder) || 0,
       }),
-    onSuccess: () => {
-      setForm({ category: '', question: '', answer: '', sortOrder: 0 });
-      setMsg({ ok: true, text: 'Đã thêm câu hỏi thường gặp!' });
-      void qc.invalidateQueries({ queryKey: ['admin-faqs'] });
-    },
-    onError: (e) => setMsg({ ok: false, text: actionErrorText(e) }),
+    onSuccess: onCreated,
   });
   const field = `${FIELD_CLASS} ${TOUCH_H}`;
 
   return (
-    <div className="space-y-4">
-      <div className={CARD_CLASS}>
-        <h2 className="mb-2 font-display text-sm font-semibold text-stone-900">Thêm câu hỏi thường gặp</h2>
-        <p className="mb-2 text-xs text-stone-500">Nội dung này cũng được nạp vào ngữ cảnh của AI tư vấn để trả lời nhất quán.</p>
-        <div className="space-y-2">
-          <div className="flex flex-wrap items-end gap-2">
-            <Field label="Nhóm">
-              <input
-                placeholder="Nhóm (vd Vận chuyển, Đổi trả)"
-                maxLength={100}
-                value={form.category}
-                onChange={(e) => setForm({ ...form, category: e.target.value })}
-                className={`${field} w-56`}
-              />
-            </Field>
-            <Field label="Thứ tự hiển thị">
-              <input
-                type="number"
-                placeholder="Thứ tự hiển thị"
-                value={form.sortOrder}
-                onChange={(e) => setForm({ ...form, sortOrder: Number(e.target.value) })}
-                className={`${field} w-32`}
-              />
-            </Field>
-          </div>
-          <Field label="Câu hỏi">
-            <input
-              placeholder="Câu hỏi"
-              maxLength={500}
-              value={form.question}
-              onChange={(e) => setForm({ ...form, question: e.target.value })}
-              className={`${INPUT_CLASS} ${TOUCH_H}`}
-            />
-          </Field>
-          <Field label="Câu trả lời">
-            <textarea
-              placeholder="Câu trả lời"
-              maxLength={4000}
-              value={form.answer}
-              onChange={(e) => setForm({ ...form, answer: e.target.value })}
-              rows={3}
-              className={INPUT_CLASS}
-            />
-          </Field>
-          <button
-            onClick={() => { setMsg(null); create.mutate(); }}
-            disabled={!form.question.trim() || !form.answer.trim() || create.isPending}
-            className={BTN_PRIMARY}
-          >
-            {create.isPending ? 'Đang thêm…' : 'Thêm câu hỏi'}
-          </button>
-        </div>
-        {msg && <p className={`mt-2 text-sm ${msg.ok ? 'text-success-fg' : 'text-danger-fg'}`}>{msg.text}</p>}
+    <CreateDrawer
+      title="Thêm câu hỏi"
+      dirty={JSON.stringify(form) !== JSON.stringify(EMPTY_FAQ)}
+      canSubmit={!!form.question.trim() && !!form.answer.trim()}
+      pending={create.isPending}
+      pendingLabel="Đang thêm…"
+      error={create.error}
+      // onSuccess của lần gọi (khác của useMutation) không chạy khi ngăn đã gỡ: lưu xong muộn không đóng nhầm ngăn vừa mở lại.
+      onSubmit={() => create.mutate(undefined, { onSuccess: onClose })}
+      onClose={onClose}
+    >
+      <p className="text-xs text-stone-500">Nội dung này cũng được nạp vào ngữ cảnh của AI tư vấn để trả lời nhất quán.</p>
+      <div className="flex flex-wrap items-end gap-2">
+        <Field label="Nhóm">
+          <input
+            placeholder="Nhóm (vd Vận chuyển, Đổi trả)"
+            maxLength={100}
+            value={form.category}
+            onChange={(e) => setForm({ ...form, category: e.target.value })}
+            className={`${field} w-56`}
+          />
+        </Field>
+        <Field label="Thứ tự hiển thị">
+          <input
+            type="number"
+            placeholder="Thứ tự hiển thị"
+            value={form.sortOrder}
+            onChange={(e) => setForm({ ...form, sortOrder: Number(e.target.value) })}
+            className={`${field} w-32`}
+          />
+        </Field>
       </div>
-
-      <div className="space-y-2">
-        {q.isError && <LoadError message="Không tải được danh sách câu hỏi thường gặp." onRetry={() => q.refetch()} />}
-        {q.data?.map((f) => <FaqRow key={f.id} faq={f} />)}
-        {q.data?.length === 0 && <Empty>Chưa có câu hỏi thường gặp nào. Thêm câu đầu tiên ở trên.</Empty>}
-      </div>
-    </div>
+      <Field label="Câu hỏi">
+        <input
+          placeholder="Câu hỏi"
+          maxLength={500}
+          value={form.question}
+          onChange={(e) => setForm({ ...form, question: e.target.value })}
+          className={`${INPUT_CLASS} ${TOUCH_H}`}
+        />
+      </Field>
+      <Field label="Câu trả lời">
+        <textarea
+          placeholder="Câu trả lời"
+          maxLength={4000}
+          value={form.answer}
+          onChange={(e) => setForm({ ...form, answer: e.target.value })}
+          rows={5}
+          className={INPUT_CLASS}
+        />
+      </Field>
+    </CreateDrawer>
   );
 }
 

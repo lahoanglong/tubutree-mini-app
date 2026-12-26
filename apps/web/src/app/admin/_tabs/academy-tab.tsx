@@ -32,7 +32,7 @@ import {
 } from '@/components/admin/ui';
 import { actionErrorText } from '@/lib/admin-error-text';
 import { hasVisibleText } from '@/lib/admin-visible-text';
-import { CARD_CLASS, Empty, useDeleteConfirm } from './shared';
+import { CARD_CLASS, CreateDrawer, Empty, ListHeader, tabLoading, useDeleteConfirm } from './shared';
 
 // ── CTV Academy (khoá học/bài học đào tạo CTV) ──
 /** Mini App chỉ phát được file video trực tiếp; link khác (YouTube, Facebook...) khách Mini App không xem được nên báo trước khi lưu, không chặn. */
@@ -49,8 +49,34 @@ function VideoUrlNote({ url }: { url: string }) {
 export function AcademyTab() {
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ['admin-academy-courses'], queryFn: listAcademyCourses });
-  const [form, setForm] = useState({ title: '', description: '', coverUrl: '', sortOrder: 0 });
+  const [adding, setAdding] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  return (
+    <div className="space-y-3">
+      <ListHeader title="Khoá học" action="Tạo khoá học" onAction={() => { setMsg(null); setAdding(true); }} msg={msg} />
+      {q.isLoading && tabLoading()}
+      {q.isError && <LoadError message="Không tải được danh sách khoá học." onRetry={() => q.refetch()} />}
+      {q.data?.map((c) => <CourseRow key={c.id} course={c} />)}
+      {q.data?.length === 0 && <Empty>Chưa có khoá học nào. Bấm &quot;Tạo khoá học&quot; để tạo khoá đầu tiên.</Empty>}
+      {adding && (
+        <CourseCreateDrawer
+          onClose={() => setAdding(false)}
+          onCreated={() => {
+            setMsg({ ok: true, text: 'Đã tạo khoá học!' });
+            void qc.invalidateQueries({ queryKey: ['admin-academy-courses'] });
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+const EMPTY_COURSE = { title: '', description: '', coverUrl: '', sortOrder: 0 };
+
+function CourseCreateDrawer({ onClose, onCreated }: { onClose: () => void; onCreated: () => void }) {
+  const [form, setForm] = useState(EMPTY_COURSE);
+  const [uploading, setUploading] = useState(false);
   const create = useMutation({
     mutationFn: () =>
       createAcademyCourse({
@@ -59,70 +85,57 @@ export function AcademyTab() {
         coverUrl: form.coverUrl.trim() || undefined,
         sortOrder: Number(form.sortOrder) || 0,
       }),
-    onSuccess: () => {
-      setForm({ title: '', description: '', coverUrl: '', sortOrder: 0 });
-      setMsg({ ok: true, text: 'Đã tạo khoá học!' });
-      void qc.invalidateQueries({ queryKey: ['admin-academy-courses'] });
-    },
-    onError: (e) => setMsg({ ok: false, text: actionErrorText(e) }),
+    onSuccess: onCreated,
   });
   const field = `${FIELD_CLASS} ${TOUCH_H}`;
 
   return (
-    <div className="space-y-4">
-      <div className={CARD_CLASS}>
-        <h2 className="mb-2 font-display text-sm font-semibold text-stone-900">Tạo khoá học mới</h2>
-        <div className="space-y-2">
-          <div className="flex flex-wrap items-end gap-2">
-            <div className="grow basis-full sm:basis-48">
-              <Field label="Tiêu đề khoá học">
-                <input
-                  placeholder="Tiêu đề khoá học"
-                  maxLength={200}
-                  value={form.title}
-                  onChange={(e) => setForm({ ...form, title: e.target.value })}
-                  className={`${field} w-full`}
-                />
-              </Field>
-            </div>
-            <Field label="Thứ tự">
-              <input
-                type="number"
-                placeholder="Thứ tự"
-                value={form.sortOrder}
-                onChange={(e) => setForm({ ...form, sortOrder: Number(e.target.value) })}
-                className={`${field} w-28`}
-              />
-            </Field>
-          </div>
-          <ImageUrlField label="Ảnh bìa" value={form.coverUrl} onChange={(v) => setForm({ ...form, coverUrl: v })} />
-          <Field label="Mô tả">
-            <textarea
-              placeholder="Mô tả"
-              value={form.description}
-              maxLength={5000}
-              onChange={(e) => setForm({ ...form, description: e.target.value })}
-              rows={2}
-              className={INPUT_CLASS}
+    <CreateDrawer
+      title="Tạo khoá học"
+      dirty={uploading || JSON.stringify(form) !== JSON.stringify(EMPTY_COURSE)}
+      canSubmit={hasVisibleText(form.title) && !uploading}
+      pending={create.isPending}
+      pendingLabel="Đang tạo…"
+      error={create.error}
+      // onSuccess của lần gọi (khác của useMutation) không chạy khi ngăn đã gỡ: lưu xong muộn không đóng nhầm ngăn vừa mở lại.
+      onSubmit={() => create.mutate(undefined, { onSuccess: onClose })}
+      onClose={onClose}
+    >
+      <div className="flex flex-wrap items-end gap-2">
+        <div className="grow basis-full sm:basis-48">
+          <Field label="Tiêu đề khoá học">
+            <input
+              placeholder="Tiêu đề khoá học"
+              maxLength={200}
+              value={form.title}
+              onChange={(e) => setForm({ ...form, title: e.target.value })}
+              className={`${field} w-full`}
             />
           </Field>
-          <button
-            onClick={() => { setMsg(null); create.mutate(); }}
-            disabled={!hasVisibleText(form.title) || create.isPending}
-            className={BTN_PRIMARY}
-          >
-            {create.isPending ? 'Đang tạo…' : 'Tạo khoá học'}
-          </button>
         </div>
-        {msg && <p className={`mt-2 text-sm ${msg.ok ? 'text-success-fg' : 'text-danger-fg'}`}>{msg.text}</p>}
+        <Field label="Thứ tự">
+          <input
+            type="number"
+            placeholder="Thứ tự"
+            value={form.sortOrder}
+            onChange={(e) => setForm({ ...form, sortOrder: Number(e.target.value) })}
+            className={`${field} w-28`}
+          />
+        </Field>
       </div>
-
-      <div className="space-y-3">
-        {q.isError && <LoadError message="Không tải được danh sách khoá học." onRetry={() => q.refetch()} />}
-        {q.data?.map((c) => <CourseRow key={c.id} course={c} />)}
-        {q.data?.length === 0 && <Empty>Chưa có khoá học nào. Tạo khoá đầu tiên ở trên.</Empty>}
-      </div>
-    </div>
+      {/* Ảnh về sau khi tải xong: ghép vào form mới nhất, không ghi đè chữ gõ trong lúc chờ. */}
+      <ImageUrlField label="Ảnh bìa" value={form.coverUrl} onChange={(v) => setForm((cur) => ({ ...cur, coverUrl: v }))} onBusyChange={setUploading} />
+      <Field label="Mô tả">
+        <textarea
+          placeholder="Mô tả"
+          value={form.description}
+          maxLength={5000}
+          onChange={(e) => setForm({ ...form, description: e.target.value })}
+          rows={4}
+          className={INPUT_CLASS}
+        />
+      </Field>
+    </CreateDrawer>
   );
 }
 

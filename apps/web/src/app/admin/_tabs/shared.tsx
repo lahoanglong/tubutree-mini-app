@@ -5,7 +5,10 @@ import React from 'react';
 import { errorStatus } from '@tubutree/app-core/api/error-status';
 import { usePressLock } from '@/lib/use-press-lock';
 import { useConfirm } from '@/components/admin/confirm-dialog';
-import { BTN_SECONDARY, ListSkeleton } from '@/components/admin/ui';
+import { useToastedMessage, type AdminMsg } from '@/components/admin/admin-toast';
+import { SideDrawer } from '@/components/admin/side-drawer';
+import { BTN_PRIMARY, BTN_SECONDARY, ListSkeleton } from '@/components/admin/ui';
+import { actionErrorText } from '@/lib/admin-error-text';
 
 // Mọi tab có tệp riêng trừ trang vào mặc định (Việc cần xử lý) tải khi mở tab: gói đầu của /admin không chứa mã của cả 60 tab.
 export const tabLoading = () => <ListSkeleton label="Đang tải" rows={5} />;
@@ -74,6 +77,63 @@ export function localDateIso(dayKey: string, endOfDay: boolean, fallbackMs: numb
 export const CARD_CLASS = 'rounded-card border border-stone-200 bg-stone-0 p-4';
 // Hàng con trong thẻ (sản phẩm của nhãn, khuyến mãi, chương trình đại lý...): tên co/ngắt dòng được để nút chữ bên phải không bị đẩy ra ngoài ở 390px.
 export const LIST_ITEM_CLASS = 'flex items-center justify-between gap-2 rounded-control border border-stone-200 px-2 py-1 text-sm';
+
+/** Đầu tab danh sách: tiêu đề và nút thêm mục cùng một hàng, để mục đầu tiên nằm ngay bên dưới. `msg`: kết quả lần thêm gần nhất. */
+export function ListHeader({ title, action, onAction, msg }: { title: string; action: string; onAction: () => void; msg: AdminMsg | null }) {
+  const inline = useToastedMessage(msg);
+  return (
+    <div>
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="min-w-0 font-display text-base font-semibold text-stone-900">{title}</h2>
+        <button type="button" onClick={onAction} className={`${BTN_PRIMARY} shrink-0`}>
+          {action}
+        </button>
+      </div>
+      {inline && <p className={`mt-2 text-sm ${inline.ok ? 'text-success-fg' : 'text-danger-fg'}`}>{inline.text}</p>}
+    </div>
+  );
+}
+
+/** Ngăn bên chứa biểu mẫu thêm mục: nút gửi và lỗi ở chân dính, đóng khi `dirty` thì hỏi trước. */
+export function CreateDrawer({
+  title,
+  dirty,
+  canSubmit,
+  pending,
+  pendingLabel,
+  error,
+  onSubmit,
+  onClose,
+  children,
+}: {
+  title: string;
+  dirty: boolean;
+  canSubmit: boolean;
+  pending: boolean;
+  pendingLabel: string;
+  error: unknown;
+  onSubmit: () => void;
+  onClose: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <SideDrawer
+      title={title}
+      onClose={onClose}
+      dirty={dirty}
+      footer={
+        <>
+          {!!error && <p role="alert" className="mb-2 text-sm text-danger-fg">{actionErrorText(error)}</p>}
+          <button type="button" onClick={onSubmit} disabled={!canSubmit || pending} className={`${BTN_PRIMARY} w-full`}>
+            {pending ? pendingLabel : title}
+          </button>
+        </>
+      }
+    >
+      <div className="space-y-3">{children}</div>
+    </SideDrawer>
+  );
+}
 
 export function Center({ children }: { children: React.ReactNode }) {
   return <main className="mx-auto max-w-3xl px-4 py-20 text-center text-stone-600">{children}</main>;
