@@ -739,7 +739,7 @@ describe('SubscriptionsTab: dải MRR', () => {
     const { container } = mount(<SubscriptionsTab />);
     await flush();
     const s = strip(container)!;
-    expect(s.textContent).toBe('Tiền định kỳ mỗi tháng5.250.000đ · 41 gói');
+    expect(s.textContent).toBe('Tiền định kỳ mỗi tháng5.250.000đ · 41 gói đang chạy');
     expect(container.querySelector('h2')!.nextElementSibling).toBe(s);
     expect(s.getAttribute('aria-expanded')).toBe('false');
     expect(container.querySelector('[data-group]')).toBeNull();

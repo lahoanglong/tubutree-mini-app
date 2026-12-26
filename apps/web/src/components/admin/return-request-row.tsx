@@ -188,7 +188,7 @@ export function ReturnRow({
       <div className="mt-0.5 text-sm text-stone-600">
         <span className="font-medium text-stone-800">{r.user?.fullName ?? 'Khách hàng'}</span>
         {r.user?.phone ? ` · ${r.user.phone}` : ''}
-        {r.order ? ` · ${formatVnd(r.order.total)} · ${PAYMENT_METHOD_LABELS[r.order.paymentMethod] ?? r.order.paymentMethod}` : ''}
+        {r.order ? ` · Đơn ${formatVnd(r.order.total)} · ${PAYMENT_METHOD_LABELS[r.order.paymentMethod] ?? r.order.paymentMethod}` : ''}
         {r.fullReturn && ' · Trả cả đơn'}
         {merchantStore && ` · ${merchantStore} tự giao`}
       </div>

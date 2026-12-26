@@ -343,7 +343,8 @@ const RETURNS_AND_REFUNDS: NavItem<NavKey> = { k: 'returns', label: 'Đổi tr�
 /** Tab mở khi chọn mục `tab` từ ô "Tìm mục": tên mục menu cũ đã gộp vẫn ra đúng tab. Dưới 4 ký tự khớp quá rộng nên bỏ qua. */
 export function tabForQuery(tab: Tab, query: string, allowed: ReadonlySet<Tab>): Tab {
   const q = fold(query.trim());
-  return tab === 'returns' && allowed.has('customerRefunds') && q.length >= 4 && fold(REFUND_KEYWORDS).includes(q) ? 'customerRefunds' : tab;
+  const refund = q === 'cod' || (q.length >= 4 && fold(REFUND_KEYWORDS).includes(q));
+  return tab === 'returns' && allowed.has('customerRefunds') && refund ? 'customerRefunds' : tab;
 }
 
 /** Menu theo quyền: chỉ mục `allowed` mở được; ADMIN (và nhân viên có nhóm `staff` của link) có thêm lối vào các trang riêng của `ADMIN_PAGE_LINKS` ngay sau mục neo. */

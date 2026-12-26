@@ -66,7 +66,7 @@ describe('Đổi trả: thẻ gọn, đủ thông tin', () => {
     expect(longTexts(c)).toEqual([]);
     const row = c.querySelector<HTMLElement>('[data-return-id="2"]')!;
     expect(badges(row)).toBe(1);
-    for (const t of ['TB-2', 'Chờ duyệt', '10:00 26/12/2026', 'Khách Mẫu', '0900000001', '250.000đ', 'Trả cả đơn', 'Gian Mẫu tự giao', 'Nước rửa chén · Chai 500ml', 'Trả 1/2', 'Hàng lỗi. Chai bị rò', 'NH Mẫu 000111 (KHACH)'])
+    for (const t of ['TB-2', 'Chờ duyệt', '10:00 26/12/2026', 'Khách Mẫu', '0900000001', 'Đơn 250.000đ', 'Trả cả đơn', 'Gian Mẫu tự giao', 'Nước rửa chén · Chai 500ml', 'Trả 1/2', 'Hàng lỗi. Chai bị rò', 'NH Mẫu 000111 (KHACH)'])
       expect(row.textContent).toContain(t);
     expect([...row.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Duyệt hoàn tiền', 'Từ chối']);
   });
@@ -82,6 +82,15 @@ describe('Hoàn tiền khách: một hàng lọc, cảnh báo tiền rút ngắn
     selectValue(c.querySelector('select[aria-label="Lọc theo trạng thái"]'), 'COMPLETED');
     await flush(6);
     expect(calls.at(-1)!.url).toContain('status=COMPLETED');
+    expect(c.querySelector('button[aria-expanded]')!.textContent).toBe('Đã chuyển1');
+  });
+
+  it('khoản có thể đã hoàn tay: ô số tiền ghi "Còn phải hoàn"; khoản COD thường ghi "Số tiền hoàn"', async () => {
+    const held = { status: 'UNVERIFIED', kind: 'RETURN', reason: 'RETURNED', userId: 'u1' };
+    const { c } = await mount(<CustomerRefundsTab />, { '/admin/customer-refunds': page([refund('3', { ...held, refKey: 'cod-return-unverified', handRefundPossible: true }), refund('4', { ...held, refKey: 'cod-return-unverified' })]) });
+    const label = (id: string) => c.querySelector(`[data-refund-id="${id}"] label`)!.textContent;
+    expect(label('3')).toContain('Còn phải hoàn');
+    expect(label('4')).toContain('Số tiền hoàn');
   });
 
   it('khoản chờ đối soát vẫn nhắc đối chiếu; đơn CTV không có tài khoản thì hộp xác nhận nói đúng: khách không được báo', async () => {
@@ -111,7 +120,7 @@ describe('Gói định kỳ: một dòng tiền, một hàng lọc', () => {
     expect(c.textContent).not.toContain('MRR');
     expect(longTexts(c)).toEqual([]);
     const money = byText(c, 'button', /^Tiền định kỳ mỗi tháng/)!;
-    expect(money.textContent).toContain('1.250.000đ · 3 gói');
+    expect(money.textContent).toContain('1.250.000đ · 3 gói đang chạy');
     expect(c.querySelector('[data-group]')).toBeNull();
     click(money);
     expect([...c.querySelectorAll('[data-group]')].map((x) => x.textContent)).toEqual(['Refill1.250.000đ3 đang chạy · 30 ngày: mới 2, huỷ 1']);
@@ -152,6 +161,33 @@ describe('Đánh giá: nhập từ sàn trong nút Thêm, việc hiếm trong "�
     expect(confirmDialog()!.textContent).toContain('Gỡ câu trả lời của shop');
   });
 
+  it('nhiều ảnh: số trên ảnh khớp số trong menu, "Ẩn đánh giá" đứng đầu menu', async () => {
+    const imgs = [1, 2, 3].map((n) => `https://cdn.example.com/${n}.jpg`);
+    const { c } = await mount(<ReviewsTab />, { ...FUNNEL, '/admin/reviews': page([review('1', { images: imgs, imageKeys: imgs }), review('2', { images: imgs.slice(0, 1), imageKeys: imgs.slice(0, 1) })]) });
+    const [many, one] = [...c.querySelectorAll('article')];
+    expect([...many!.querySelectorAll('[data-image-no]')].map((x) => x.textContent)).toEqual(['1', '2', '3']);
+    expect(one!.querySelector('[data-image-no]')).toBeNull();
+    click(many!.querySelector('button[aria-haspopup="menu"]'));
+    expect([...document.body.querySelectorAll('[role="menuitem"]')].map((b) => b.textContent)).toEqual(['Ẩn đánh giá', 'Đưa lên Trang chủ', 'Gỡ ảnh 1', 'Gỡ ảnh 2', 'Gỡ ảnh 3']);
+  });
+
+  it('đang soạn trả lời thì menu không có "Gỡ trả lời" để khỏi mất chữ', async () => {
+    const { c } = await mount(<ReviewsTab />, { ...FUNNEL, '/admin/reviews': page([review('1', { shopReplyText: 'Cảm ơn' })]) });
+    click(byText(c, 'button', 'Sửa trả lời'));
+    click(c.querySelector('article button[aria-haspopup="menu"]'));
+    expect([...document.body.querySelectorAll('[role="menuitem"]')].map((b) => b.textContent)).toEqual(['Ẩn đánh giá']);
+  });
+
+  it('ẩn đánh giá đang chờ duyệt: trong lúc chờ máy chủ có chữ "Đang lưu…"', async () => {
+    const { c } = await mount(<ReviewsTab />, { ...FUNNEL, '/admin/reviews': page([review('1', { isVisible: false, awaitingApproval: true })]) });
+    vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})));
+    pickRowMenu(c.querySelector('article')!, 'Ẩn đánh giá');
+    await flush();
+    answerConfirm(true);
+    await flush();
+    expect(c.querySelector('article')!.textContent).toContain('Đang lưu…');
+  });
+
   it('nút Thêm mở ngăn nhập từ sàn; đã dán dữ liệu thì hỏi trước khi đóng', async () => {
     const { c } = await mount(<ReviewsTab />, { ...FUNNEL, '/admin/reviews': page([review('1')]) });
     expect(c.querySelector('[data-testid="external-review-import"]')).toBeNull();
@@ -188,7 +224,8 @@ describe('Menu: đổi trả và hoàn tiền chung một mục', () => {
     const both = new Set(['returns', 'customerRefunds'] as const);
     expect(tabForQuery('returns', 'hoàn tiền', both)).toBe('customerRefunds');
     expect(tabForQuery('returns', 'tien du', both)).toBe('customerRefunds');
-    expect(tabForQuery('returns', 'đổi trả', both)).toBe('returns');
+    expect(tabForQuery('returns', 'COD', both)).toBe('customerRefunds');
+    for (const q of ['đổi trả', 'đổi']) expect(tabForQuery('returns', q, both)).toBe('returns');
     expect(tabForQuery('returns', 'hoàn tiền', new Set(['returns'] as const))).toBe('returns');
   });
 });

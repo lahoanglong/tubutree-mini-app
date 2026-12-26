@@ -83,7 +83,7 @@ function MonthlyMoney() {
           <span className="max-sm:text-xs">Tiền định kỳ mỗi tháng</span>
           <span>
             <span className="font-semibold text-stone-900">{formatVnd(view.totalMrr)}</span>
-            {` · ${view.totalActive} gói`}
+            {` · ${view.totalActive} gói đang chạy`}
           </span>
         </span>
         <ChevronDown aria-hidden="true" className={`h-4 w-4 shrink-0 ${open ? 'rotate-180' : ''}`} />

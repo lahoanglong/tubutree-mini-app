@@ -78,7 +78,7 @@ export function ReviewReplyBox({ review: r, onNotice, actions }: { review: Admin
               {has ? 'Sửa trả lời' : 'Trả lời'}
             </button>
           )}
-          {actions?.(has ? [{ label: 'Gỡ trả lời', onSelect: () => void askRemove(), disabled: busy, tone: 'danger' }] : [])}
+          {actions?.(has && !open ? [{ label: 'Gỡ trả lời', onSelect: () => void askRemove(), disabled: busy, tone: 'danger' }] : [])}
         </div>
       )}
       {open && (

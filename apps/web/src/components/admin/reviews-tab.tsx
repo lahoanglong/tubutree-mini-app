@@ -1,7 +1,7 @@
 'use client';
 
 import { hideBrokenImage } from '@tubutree/app-core/image-fallback';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Star } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -392,7 +392,20 @@ function ReviewRow({ review: r, onNotice, selection }: { review: AdminReview; on
     .map((raw) => (isAdminImageRef(raw) ? { admin: raw } : safeEvidenceImage(raw)))
     .filter((x): x is { admin: string } | { src: string; href: string | null } => x !== null);
   const video = safeHttpsLink(r.videoUrl);
+  const mainButtonSaying = pending ? approve.isPending : !r.isVisible && mut.isPending;
+  const numbered = (i: number, image: ReactNode) => (
+    <span key={i} className="relative">
+      {image}
+      {images.length > 1 && (
+        <span data-image-no aria-hidden="true" className="pointer-events-none absolute left-1 top-1 rounded-control bg-stone-0 px-1 text-xs font-semibold tabular-nums text-stone-900">
+          {i + 1}
+        </span>
+      )}
+    </span>
+  );
   const moreItems: RowMenuItem[] = [
+    ...(r.isVisible || pending ? [{ label: 'Ẩn đánh giá', onSelect: () => void toggle(), disabled: busy, tone: 'danger' as const }] : []),
+    ...(canFeature ? [{ label: 'Đưa lên Trang chủ', onSelect: () => void runApprove(), disabled: busy }] : []),
     ...(canRemoveImage
       ? images.flatMap((_, i): RowMenuItem[] => {
           const ai = aiLabelOf(i);
@@ -403,8 +416,6 @@ function ReviewRow({ review: r, onNotice, selection }: { review: AdminReview; on
           ];
         })
       : []),
-    ...(canFeature ? [{ label: 'Đưa lên Trang chủ', onSelect: () => void runApprove(), disabled: busy }] : []),
-    ...(r.isVisible || pending ? [{ label: 'Ẩn đánh giá', onSelect: () => void toggle(), disabled: busy, tone: 'danger' as const }] : []),
   ];
 
   return (
@@ -450,7 +461,7 @@ function ReviewRow({ review: r, onNotice, selection }: { review: AdminReview; on
       {(images.length > 0 || video) && (
         <div className="mt-2 flex flex-wrap items-start gap-2">
           {images.map((img, i) => {
-            if ('admin' in img) return <AdminImage key={i} src={img.admin} alt={`Ảnh đánh giá ${i + 1}`} className="h-16 w-16 rounded-control border border-stone-200 object-cover" />;
+            if ('admin' in img) return numbered(i, <AdminImage src={img.admin} alt={`Ảnh đánh giá ${i + 1}`} className="h-16 w-16 rounded-control border border-stone-200 object-cover" />);
             const thumb = (
               // eslint-disable-next-line @next/next/no-img-element
               <img
@@ -461,12 +472,15 @@ function ReviewRow({ review: r, onNotice, selection }: { review: AdminReview; on
                 className="h-16 w-16 rounded-control border border-stone-200 object-cover"
               />
             );
-            return img.href ? (
-              <a key={i} href={img.href} target="_blank" rel="noopener noreferrer" title="Mở ảnh lớn ở tab mới">
-                {thumb}
-              </a>
-            ) : (
-              <span key={i}>{thumb}</span>
+            return numbered(
+              i,
+              img.href ? (
+                <a href={img.href} target="_blank" rel="noopener noreferrer" title="Mở ảnh lớn ở tab mới">
+                  {thumb}
+                </a>
+              ) : (
+                thumb
+              ),
             );
           })}
           {video && (
@@ -524,7 +538,7 @@ function ReviewRow({ review: r, onNotice, selection }: { review: AdminReview; on
                 </button>
               )}
               {items.length > 0 && <RowMenu label={`Việc khác với đánh giá của ${who}`} items={items} />}
-              {busy && !approve.isPending && r.isVisible && <span className="text-xs text-stone-600">Đang lưu…</span>}
+              {busy && !mainButtonSaying && <span className="text-xs text-stone-600">Đang lưu…</span>}
             </>
           );
         }}

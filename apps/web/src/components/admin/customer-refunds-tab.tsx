@@ -139,7 +139,10 @@ export function CustomerRefundsTab({ meId, isAdmin = true, phoneMasked = !isAdmi
   const search = useDebounced(searchInput.trim(), 300);
   useSearchPersistence('customerRefunds', search);
   useUrlParams({ status: filter === 'OPEN' ? '' : filter, kind, q: urlSearchValue(search), page: page > 1 ? String(page) : '' });
-  const phoneFilters = usePhoneFilters((filter === 'OPEN' ? 0 : 1) + (kind ? 1 : 0));
+  const phoneFilters = usePhoneFilters(
+    (filter === 'OPEN' ? 0 : 1) + (kind ? 1 : 0),
+    filter === 'OPEN' ? undefined : CUSTOMER_REFUND_FILTERS.find((f) => f.status === filter)?.label,
+  );
   const [target, setTarget] = useState<{ refund: AdminCustomerRefund; mode: RefundAction } | null>(null);
   const [flash, setFlash] = useState<{ tone: 'success' | 'warning'; text: string } | null>(null);
   // Dòng vừa ghi xong: BE đã COMPLETED nhưng danh sách chưa tải lại xong, ẩn nút để không mở hộp lần hai.
@@ -387,7 +390,7 @@ export function CustomerRefundsTab({ meId, isAdmin = true, phoneMasked = !isAdmi
             setSearchInput(e.target.value);
             setPage(1);
           }}
-          className={`${FIELD_CLASS} ${TOUCH_H} flex-1 basis-36 md:max-w-56`}
+          className={`${FIELD_CLASS} ${TOUCH_H} min-w-0 flex-1 basis-24 md:max-w-56 md:basis-36`}
         />
         {phoneFilters.button}
         <div className={phoneFilters.panelClass}>
@@ -629,7 +632,7 @@ export function CustomerRefundRow({
           </p>
           <div className="flex flex-wrap items-center gap-2">
             <label className="flex w-full items-center gap-1.5 text-xs text-stone-700 sm:w-auto">
-              <span className="shrink-0">{codReturn || heldReturn ? 'Số tiền hoàn' : 'Tiền dư thực nhận'}</span>
+              <span className="shrink-0">{heldReturn || codHand ? 'Còn phải hoàn' : codReturn ? 'Số tiền hoàn' : 'Tiền dư thực nhận'}</span>
               <input
                 type="text"
                 name="overpaidAmount"
