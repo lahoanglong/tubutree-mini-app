@@ -38,7 +38,7 @@ function PendingBody({ rows }: { rows: ConfigRow[] | undefined }) {
   return (
     <div className="space-y-4 border-t border-stone-200 p-4">
       <p data-pending-count className="text-xs text-stone-600">
-        {total === 0 ? 'Mọi tính năng đều đang bật.' : `${total} tính năng đang tắt. Chỉ xem; bật ở thẻ Bật/tắt tính năng ở trên.`}
+        {total === 0 ? 'Mọi tính năng đều đang bật.' : `${total} tính năng đang tắt. Chỉ xem; bật ở danh sách phía trên.`}
       </p>
       {groups.map((g) => (
         <section key={g.zone} data-pending-zone={g.zone} aria-label={g.zone}>

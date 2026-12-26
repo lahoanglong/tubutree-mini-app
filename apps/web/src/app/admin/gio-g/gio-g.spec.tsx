@@ -68,8 +68,9 @@ describe('golive-api: link sửa', () => {
     expect(href('db.admin_user', 'infra')).toBe('/admin?tab=users');
     expect(href('db.zns_templates', 'zalo')).toBe('/admin?tab=notificationTemplates');
     expect(href('cockpit.zns.required', 'zalo')).toBe('/admin?tab=notificationTemplates');
-    expect(href('db.legal_policies', 'legal')).toBe('/admin?tab=config');
-    expect(href('db.ops_thresholds', 'infra')).toBe('/admin?tab=config');
+    expect(href('db.legal_policies', 'legal')).toBe('/admin?tab=config#chinh-sach');
+    expect(href('db.company_identity', 'legal')).toBe('/admin?tab=config#thong-tin-cua-hang');
+    expect(href('db.ops_thresholds', 'infra')).toBe('/admin?tab=config#cai-dat-ky-thuat');
     expect(href('cockpit.pancake.recent_sync', 'pancake')).toBe('/admin?tab=opsHealth');
     expect(href('cockpit.waste.lane_mailin', 'waste')).toBe('/admin?tab=waste');
     // Biến thể chưa gắn Pancake: mở thẳng chip "Chưa gắn Pancake" ở bàn đối soát tồn, không phải trang Sức khoẻ chung.
@@ -243,7 +244,7 @@ describe('CockpitBoard', () => {
     expect(hmac.querySelector('a')).toBeNull();
     expect(hmac.textContent).toContain('Sửa trên máy chủ');
     const cardLink = c.querySelector('[data-testid="gio-g-card-legal"] a:last-of-type');
-    expect(cardLink?.getAttribute('href')).toBe('/admin?tab=config');
+    expect(cardLink?.getAttribute('href')).toBe('/admin?tab=config#thong-tin-cua-hang');
     const pancakeLinks = [...c.querySelectorAll('[data-testid="gio-g-card-pancake"] a')].map((a) => [a.getAttribute('href'), a.textContent]);
     expect(pancakeLinks).toEqual([
       ['/admin?tab=opsHealth', 'Mở Sức khoẻ hệ thống'],

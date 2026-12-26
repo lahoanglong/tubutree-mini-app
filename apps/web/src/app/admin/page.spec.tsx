@@ -661,20 +661,22 @@ describe('admin/page — khung, đăng nhập, thanh tab', () => {
     expect(navLabel(lit[0]!)).toBe('Cấu hình');
   });
 
-  it('R70: tab Cấu hình có mục lục 5 mục và mỗi thẻ có id neo; #cai-dat-ky-thuat mở sẵn khối kỹ thuật, #bat-tat-tinh-nang thì không', async () => {
-    window.history.replaceState(null, '', '/admin?tab=config#bat-tat-tinh-nang');
-    const first = await mount();
-    for (const id of ['bat-tat-tinh-nang', 'thong-tin-cua-hang', 'luat-doi-tac', 'diem-xanh', 'cai-dat-ky-thuat']) {
-      expect(first.container.querySelector(`#${id}`), id).not.toBeNull();
-      expect(first.container.querySelector(`[data-config-toc] a[href="#${id}"]`), id).not.toBeNull();
-    }
-    expect(first.container.querySelector('#bat-tat-tinh-nang [data-feature-flags]')).not.toBeNull();
-    expect(first.container.querySelector<HTMLDetailsElement>('details#cai-dat-ky-thuat')!.open).toBe(false);
-    first.unmount();
-    mounted = mounted.filter((m) => m !== first);
-    window.history.replaceState(null, '', '/admin?tab=config#cai-dat-ky-thuat');
-    const second = await mount();
-    expect(second.container.querySelector<HTMLDetailsElement>('details#cai-dat-ky-thuat')!.open).toBe(true);
+  it.each(['bat-tat-tinh-nang', 'thong-tin-cua-hang', 'luat-doi-tac', 'diem-xanh', 'cai-dat-ky-thuat'])('link cũ ?tab=config#%s mở đúng tab của Cấu hình, không vẽ tab khác', async (id) => {
+    window.history.replaceState(null, '', `/admin?tab=config#${id}`);
+    const { container } = await mount();
+    expect([...container.querySelectorAll('[role="tabpanel"]')].map((p) => p.id)).toEqual([id]);
+    expect(window.location.hash).toBe(`#${id}`);
+  });
+
+  it('Trung tâm tăng trưởng: "Sửa bảng điểm 7 ngày ở Cấu hình" mở thẳng tab Điểm Xanh', async () => {
+    window.history.replaceState(null, '', '/admin?tab=growth');
+    const { container } = await mount();
+    const find = () => [...container.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Sửa bảng điểm 7 ngày ở Cấu hình');
+    await waitFor(() => !!find());
+    click(find()!);
+    await flush();
+    expect(window.location.search).toBe('?tab=config');
+    expect([...container.querySelectorAll('[role="tabpanel"]')].map((p) => p.id)).toEqual(['diem-xanh']);
   });
 
   it('R70: trang Hôm nay (ADMIN) có "Lối vào nhanh"; bấm "Điểm Xanh" mở Cấu hình kèm #diem-xanh', async () => {
@@ -684,7 +686,7 @@ describe('admin/page — khung, đăng nhập, thanh tab', () => {
     await flush();
     expect(window.location.search).toBe('?tab=config');
     expect(window.location.hash).toBe('#diem-xanh');
-    expect(container.querySelector('[data-config-toc]')).not.toBeNull();
+    expect(container.querySelector<HTMLElement>('#diem-xanh')!.hidden).toBe(false);
   });
 
   it('tab Đổi rác luôn hiện với ADMIN dù waste.enabled tắt (spec 11.7, 16.2)', async () => {
@@ -1779,7 +1781,7 @@ describe('admin/page — tab Người dùng', () => {
 
 describe('admin/page — tab Cấu hình', () => {
   const openConfig = async () => {
-    window.history.replaceState(null, '', '/admin?tab=config');
+    window.history.replaceState(null, '', '/admin?tab=config#cai-dat-ky-thuat');
     return mount();
   };
 
@@ -4465,8 +4467,10 @@ describe('admin/page — UAT ui-admin-2', () => {
     ];
     const open = async () => {
       mocks.config = ROWS;
-      window.history.replaceState(null, '', '/admin?tab=config');
-      return mount();
+      window.history.replaceState(null, '', '/admin?tab=config#cai-dat-ky-thuat');
+      const r = await mount();
+      for (const b of configSection(r.container).querySelectorAll('h3 button')) click(b);
+      return r;
     };
 
     it('ô "Tìm khoá cấu hình": gõ "affiliate" thì chỉ còn các khoá affiliate.*', async () => {
@@ -4497,7 +4501,7 @@ describe('admin/page — UAT ui-admin-2', () => {
         { key: 'loyalty.monthly_cap', value: 100, description: 'Trần Điểm Xanh mỗi tháng', category: 'loyalty' },
         { key: 'order.min_total', value: 1, description: 'Đơn tối thiểu', category: 'order' },
       ];
-      window.history.replaceState(null, '', '/admin?tab=config');
+      window.history.replaceState(null, '', '/admin?tab=config#cai-dat-ky-thuat');
       const { container } = await mount();
       const search = container.querySelector('input[aria-label="Tìm khoá cấu hình"]');
       typeText(search, 'diem xanh');
@@ -4651,7 +4655,7 @@ describe('admin/page — UAT ui-admin-2', () => {
   describe('D7-19: lỗi tải có nút Thử lại', () => {
     it('tab Cấu hình lỗi: hiện nút "Thử lại", bấm thì tải lại và dựng danh sách', async () => {
       mocks.configFails = true;
-      window.history.replaceState(null, '', '/admin?tab=config');
+      window.history.replaceState(null, '', '/admin?tab=config#cai-dat-ky-thuat');
       const { container } = await mount();
       const retry = btn(container, 'Thử lại');
       expect(retry).toBeDefined();

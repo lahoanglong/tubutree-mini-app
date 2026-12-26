@@ -2,7 +2,7 @@ import { test, expect, type MockApi } from './support/mock-api';
 import type { Page as PwPage } from '@playwright/test';
 
 /**
- * Thẻ "Bật/tắt tính năng" gom cờ theo nhóm: đủ nhóm, nhóm có cờ bật mở sẵn, tiêu đề nhóm là nút chạm ≥ 44px, lọc xuyên nhóm,
+ * Thẻ "Bật/tắt tính năng" gom cờ theo nhóm: đủ nhóm, mọi nhóm gập sẵn, tiêu đề nhóm là nút chạm ≥ 44px, lọc xuyên nhóm, lọc "Đang bật",
  * không tràn ngang ở 360px và 1280px. Mock mọi lệnh gọi /api, không cần API/DB. Ảnh chỉ chụp khi đặt FLAG_GROUPS_SHOT_DIR.
  */
 
@@ -50,12 +50,11 @@ test.describe('Admin — nhóm cờ tính năng (21-12)', () => {
       await expect(card).toBeVisible({ timeout: 20_000 });
       const groups = card.locator('[data-flag-group]');
       await expect(groups).toHaveCount(12);
-      const head = (id: string) => card.locator(`[data-flag-group="${id}"] button[aria-expanded]`);
+      const head = (id: string) => card.locator(`[data-flag-group="${id}"] h3 button`);
 
-      await expect(head('waste')).toHaveAttribute('aria-expanded', 'true');
       await expect(head('waste')).toContainText('Đang bật 1/4');
-      await expect(head('account')).toHaveAttribute('aria-expanded', 'false');
-      for (const b of await card.locator('[data-flag-group] button[aria-expanded]').all()) {
+      for (const b of await card.locator('[data-flag-group] h3 button').all()) {
+        await expect(b).toHaveAttribute('aria-expanded', 'false');
         expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(44);
       }
       expect(await overflowX(p)).toBeLessThanOrEqual(0);
@@ -63,8 +62,17 @@ test.describe('Admin — nhóm cờ tính năng (21-12)', () => {
 
       await head('account').click();
       await expect(card.locator('[data-flag-group="account"] ul')).toBeVisible();
-      await head('waste').click();
-      await expect(card.locator('[data-flag-group="waste"] ul')).toBeHidden();
+      await head('account').click();
+      await expect(card.locator('[data-flag-group="account"] ul')).toBeHidden();
+
+      const onlyOn = card.getByRole('button', { name: /^Đang bật \(\d+\)$/ });
+      await onlyOn.click();
+      await expect(card.getByRole('switch', { name: 'Đổi rác lấy quà', exact: true })).toBeVisible();
+      await expect(card.getByRole('switch', { checked: false })).toHaveCount(0);
+      expect(await overflowX(p)).toBeLessThanOrEqual(0);
+      await shot(p, `nhom-co-dang-bat-${vp.tag}`);
+      await onlyOn.click();
+      await expect(groups).toHaveCount(12);
 
       await p.getByRole('searchbox', { name: 'Lọc tính năng' }).fill('vong quay');
       await expect(card.locator('[data-flag-group="events"] ul')).toBeVisible();

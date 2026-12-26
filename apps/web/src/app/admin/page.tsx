@@ -19,6 +19,7 @@ import {
 import { firstAttentionPart } from '@/lib/external-claims';
 import { OrdersMssBanner } from './orders-mss-banner';
 import { usePublicConfig } from '@/lib/use-public-config';
+import type { ConfigSectionId } from '@/components/admin/config-section-tabs';
 import { TabErrorBoundary } from '@/components/admin/tab-error-boundary';
 import type { QuickEntryTarget } from '@/components/admin/quick-entry-card';
 import { CustomerRefundsPendingBadge } from '@/components/admin/customer-refunds-badge';
@@ -258,7 +259,7 @@ export default function AdminPage() {
     setTabState(t);
     writeUrlState(t, t === 'orders' ? ordersRecycling : '', t === 'orders' ? ordersPancake : '');
   };
-  // Thẻ "Lối vào nhanh": mở tab, kèm #anchor (Cấu hình) đặt trước khi tab dựng để mục lục cuộn tới đúng thẻ.
+  // Thẻ "Lối vào nhanh": mở tab, kèm #anchor (Cấu hình) đặt trước khi tab dựng để Cấu hình mở đúng tab con.
   const openQuick = ({ tab: t, anchor }: QuickEntryTarget) => {
     setTab(t);
     if (anchor) window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}#${anchor}`);
@@ -270,6 +271,11 @@ export default function AdminPage() {
     setOrdersPancake('');
     setTabState('orders');
     writeUrlState('orders', 'attention');
+  };
+  // Đặt #… trước khi tab Cấu hình dựng, để nó mở đúng tab con có chỗ sửa.
+  const openConfig = (section: ConfigSectionId) => {
+    setTab('config');
+    window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}#${section}`);
   };
   const openPancakeQueue = () => {
     setOrderSeed(null);
@@ -557,7 +563,7 @@ export default function AdminPage() {
           {active === 'staffRoster' && <StaffRosterTab meId={user?.id} />}
           {active === 'shiftApproval' && <ShiftApprovalTab />}
           {active === 'payroll' && <PayrollAdminTab />}
-          {active === 'coupons' && <CouponsTab onOpenConfig={allowed.has('config') ? () => setTab('config') : undefined} />}
+          {active === 'coupons' && <CouponsTab onOpenConfig={allowed.has('config') ? () => openConfig('cai-dat-ky-thuat') : undefined} />}
           {active === 'brands' && <BrandsTab />}
           {active === 'storefronts' && <StorefrontsTab key={storefrontSeed} initialStatus={storefrontSeed > 0 ? 'PENDING_APPROVAL' : ''} />}
           {active === 'merchantProducts' && <MerchantProductsTab key={consignmentSeed} focusConsignment={consignmentSeed > 0} />}
@@ -575,7 +581,7 @@ export default function AdminPage() {
           {active === 'noel' && noel === 'on' && <NoelMetricsTab />}
           {active === 'growth' && (
             <GrowthHubTab
-              onOpenConfig={allowed.has('config') ? () => setTab('config') : undefined}
+              onOpenConfig={allowed.has('config') ? () => openConfig('diem-xanh') : undefined}
               onOpenCampaigns={allowed.has('campaigns') ? () => setTab('campaigns') : undefined}
             />
           )}

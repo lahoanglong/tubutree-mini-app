@@ -329,7 +329,7 @@ export const EXEMPT_INPUTS: Record<string, string> = {
   "components/admin/config-item.tsx::val": "ô sửa giá trị cấu hình: SetConfigDto.value dùng @Allow, không có trần độ dài; giới hạn do màn tự kiểm",
   "components/admin/config-item.tsx::val#2": "ô sửa giá trị cấu hình: SetConfigDto.value dùng @Allow, không có trần độ dài; giới hạn do màn tự kiểm",
   "components/admin/shop-info-card.tsx::valueOf(f.key)": "ô sửa giá trị cấu hình: SetConfigDto.value dùng @Allow, không có trần độ dài; giới hạn do màn tự kiểm",
-  "components/admin/shop-info-card.tsx::value": "ô sửa giá trị cấu hình: SetConfigDto.value dùng @Allow, không có trần độ dài; giới hạn do màn tự kiểm",
+  "components/admin/legal-pages-card.tsx::value":"ô sửa giá trị cấu hình: SetConfigDto.value dùng @Allow, không có trần độ dài; giới hạn do màn tự kiểm",
   "components/admin/waste-config-card.tsx::text": "maxLength lấy từ bảng WASTE_CONFIG_FIELDS của chính màn này (SetConfigDto.value không có trần)",
   "components/admin/confirm-dialog.tsx::text": "maxLength do nơi gọi truyền qua input.maxLength, từng nơi khai theo DTO của nó",
   "components/admin/customer-refund-paid-dialog.tsx::bank[key]": "maxLength theo từng ô: 40 cho số tài khoản, 120 cho còn lại, khớp MarkCustomerRefundPaidDto",
