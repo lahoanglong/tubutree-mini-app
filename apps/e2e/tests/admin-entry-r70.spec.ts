@@ -78,7 +78,7 @@ test.describe('Admin — lối vào cài đặt (R70)', () => {
       await p.goto('/admin?tab=config');
       const sections = p.getByRole('tablist', { name: 'Mục Cấu hình' });
       await expect(sections).toBeVisible({ timeout: 15_000 });
-      await expect(sections.getByRole('tab')).toHaveText(['Bật/tắt', 'Cửa hàng', 'Chính sách', 'Đối tác', 'Điểm Xanh', 'Kỹ thuật']);
+      await expect(sections.getByRole('tab')).toHaveText(['Bật/tắt', 'Cửa hàng', 'Chính sách', 'Đối tác', 'Điểm Xanh', 'Nối Zalo', 'Kỹ thuật']);
       // Một hàng: mọi tab cùng độ cao, và nhóm công tắc đầu tiên nằm trong khung nhìn đầu.
       const tops = await sections.getByRole('tab').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
       expect(new Set(tops).size).toBe(1);
