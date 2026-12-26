@@ -44,14 +44,14 @@ import {
   isWasteInboxKey,
   WASTE_INBOX_SEEDS,
   adminNavGroups,
-  configSectionForQuery,
+  subTabForQuery,
   isTabKey,
   TABS,
   type Tab,
   type WasteInboxKey,
 } from './admin-tabs';
 import type { ReturnsFilter } from './_tabs/returns-tab';
-import { readUrlState, queueSort, queueStatus, writeConfigSection, writeUrlState, INBOX_ORDER_QUEUE, NO_ORDERS_URL_EXTRAS } from './admin-url-state';
+import { readUrlState, queueSort, queueStatus, writeSubTab, writeUrlState, INBOX_ORDER_QUEUE, NO_ORDERS_URL_EXTRAS } from './admin-url-state';
 
 const B2bInquiriesTab = lazyTab(() => import('@/components/admin/b2b-inquiries-tab').then((m) => m.B2bInquiriesTab));
 const DealerClaimsTab = lazyTab(() => import('@/components/admin/dealer-claims-tab').then((m) => m.DealerClaimsTab));
@@ -269,7 +269,7 @@ export default function AdminPage() {
   };
   const openConfig = (section: ConfigSectionId) => {
     setTab('config');
-    writeConfigSection(section);
+    writeSubTab(section);
   };
   const openPancakeQueue = () => {
     setOrderSeed(null);
@@ -482,9 +482,9 @@ export default function AdminPage() {
             if (isTabKey(k)) setTab(k);
           }}
           onSearchSelect={(k, query) => {
-            const section = k === 'config' ? configSectionForQuery(query) : null;
-            if (section) openConfig(section);
-            else if (isTabKey(k)) setTab(k);
+            if (isTabKey(k)) setTab(k);
+            const sub = subTabForQuery(k, query);
+            if (sub) writeSubTab(sub);
           }}
           onIntent={(k) => {
             if (isTabKey(k)) preloadTab(k);

@@ -18,10 +18,10 @@ const REPORT: NotificationPreviewReport = {
   summary: { total: 4, withProblems: 1 },
 };
 
-function setup(report: NotificationPreviewReport | { status: number }) {
+function setup(report: NotificationPreviewReport | { status: number }, props: { defaultOpen?: boolean } = {}) {
   const api = mockFetch({ '/admin/notification-templates/preview': 'status' in report ? { status: report.status, body: { message: 'lỗi' } } : { body: report } });
   vi.stubGlobal('fetch', vi.fn(api.fn));
-  const r = render(<NotificationPreviewPanel />);
+  const r = render(<NotificationPreviewPanel {...props} />);
   mounted.push(r);
   return { ...r, calls: api.calls };
 }
@@ -60,7 +60,15 @@ describe('NotificationPreviewPanel', () => {
     expect(container.textContent).toContain('Tiêu đề: 123456 là mã');
   });
 
-  it('không có vấn đề: nói rõ, không liệt kê tin nào ở chế độ "chỉ vấn đề"', async () => {
+  it('dòng tin gọi bằng tên thường ngày, không in mã; `defaultOpen` thì mở sẵn và tải ngay', async () => {
+    const { container, calls } = setup({ items: [bad('ORDER_CONFIRMED'), { ...bad('EMAIL_OTP (mã đăng nhập)'), kind: 'email' }], summary: { total: 2, withProblems: 2 } }, { defaultOpen: true });
+    await flush(6);
+    expect(calls).toHaveLength(1);
+    const names = [...container.querySelectorAll('li[data-preview-code] [data-name]')].map((e) => e.textContent);
+    expect(names).toEqual(['Thư mã đăng nhập', 'Đã nhận đơn']);
+  });
+
+  it('không có vấn đề: nói rõ,không liệt kê tin nào ở chế độ "chỉ vấn đề"', async () => {
     const { container } = setup({ items: [ok('A')], summary: { total: 1, withProblems: 0 } });
     click(byText(container, 'button', 'Xem trước & kiểm tra mọi tin gửi khách'));
     await flush(6);
