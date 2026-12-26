@@ -1,6 +1,6 @@
 import { ECO_QUIZ_BANK } from './eco-quiz-bank';
 import { bankAnswers, dailyQuestions, scoreQuiz } from './eco-quiz';
-import { bonusRoom, periodKeyOf, usageOf, vnDayKey, vnDayRange } from './event-quests.rules';
+import { bonusRoom, claimsOf, periodKeyOf, usageOf, vnDayKey, vnDayRange } from './event-quests.rules';
 import { judgeRun, runItems, SORT_BINS, SORT_ITEMS } from './sort-game';
 
 describe('ngân hàng đố vui', () => {
@@ -63,6 +63,30 @@ describe('ngày giờ Việt Nam và trần lượt', () => {
     expect(bonusRoom(usage, { dailyBonusCap: 3, unverifiedDailyCap: 2 }, false)).toBe(0);
     expect(bonusRoom(usage, { dailyBonusCap: 3, unverifiedDailyCap: 2 }, true)).toBe(1);
     expect(bonusRoom(usage, { dailyBonusCap: 1, unverifiedDailyCap: 5 }, true)).toBe(0);
+  });
+});
+
+describe('phần đã nhận đọc từ khoá sổ lượt', () => {
+  const claims = claimsOf(
+    [
+      'xq:e1:cu:q1:ONCE:1',
+      'xq:e1:moi:q1:ONCE:1',
+      'xq:e1:cu:q2:2026-12-22:1',
+      'xquiz:e1:cu:2026-12-22',
+      'xgame:e1:cu:2026-12-22',
+      'm:e1:moi:q1:ONCE',
+      'khoá lạ',
+    ].map((idempotencyKey) => ({ idempotencyKey })),
+  );
+
+  it('tính cả dòng mang id tài khoản đã gộp, đúng nhiệm vụ và đúng kỳ', () => {
+    expect(claims.questTimes('q1', 'ONCE')).toBe(2);
+    expect(claims.questTimes('q2', '2026-12-22')).toBe(1);
+    expect(claims.questTimes('q2', '2026-12-23')).toBe(0);
+    expect(claims.quizOwner('2026-12-22')).toBe('cu');
+    expect(claims.quizOwner('2026-12-23')).toBeUndefined();
+    expect(claims.gameWon('2026-12-22')).toBe(true);
+    expect(claims.gameWon('2026-12-23')).toBe(false);
   });
 });
 
