@@ -458,6 +458,13 @@ export default function AdminPage() {
   const canReviewReturns = isAdmin || (accessQ.data?.staffPermissions ?? []).includes('CSKH');
   const canReceiveReturns = isAdmin || (accessQ.data?.staffPermissions ?? []).includes('KHO');
   const returnsDefault: ReturnsFilter = canReceiveReturns && !canReviewReturns ? 'TO_RECEIVE' : 'REQUESTED';
+  // Quản trị viên vào màn thu ngân từ mục "Tích điểm tại quầy" trong menu; nhân viên không có mục đó nên giữ nút này.
+  // Tab Đổi rác đặt nút vào hàng tab của nó để yêu cầu đầu tiên lên cao.
+  const posLink = !isAdmin && posOffQ.data !== false && (
+    <Link href="/admin/pos" className="inline-flex min-h-[44px] shrink-0 items-center rounded-control border border-stone-450 bg-stone-0 px-3 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-50 sm:min-h-[36px]">
+      Màn thu ngân<span className="hidden sm:inline">&nbsp;(tích điểm tại quầy)</span>
+    </Link>
+  );
 
   return (
     <main className="mx-auto max-w-7xl px-4 py-3 sm:py-6">
@@ -465,14 +472,7 @@ export default function AdminPage() {
       <OpsInboxPoller enabled={allowed.has('inbox')} />
       <AdminScreenTracker screen={active} />
       <h1 className="sr-only">Quản trị Tubu Tree</h1>
-      {/* Quản trị viên vào màn thu ngân từ mục "Tích điểm tại quầy" trong menu; nhân viên không có mục đó nên giữ nút này. */}
-      {!isAdmin && posOffQ.data !== false && (
-        <div className="mb-2 flex justify-end sm:mb-4">
-          <Link href="/admin/pos" className="inline-flex min-h-[44px] shrink-0 items-center rounded-control border border-stone-450 bg-stone-0 px-3 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-50 sm:min-h-[36px]">
-            Màn thu ngân<span className="hidden sm:inline">&nbsp;(tích điểm tại quầy)</span>
-          </Link>
-        </div>
-      )}
+      {posLink && active !== 'waste' && <div className="mb-2 flex justify-end sm:mb-4">{posLink}</div>}
       <div className="lg:flex lg:items-start lg:gap-6">
         <AdminNav
           groups={groups}
@@ -546,7 +546,7 @@ export default function AdminPage() {
           {active === 'users' && isAdmin && deletionSeed === 0 && <AccountDeletionPanel seed={deletionSeed} />}
           {active === 'reviews' && <ReviewsTab />}
           {active === 'subscriptions' && <SubscriptionsTab />}
-          {active === 'waste' && <WasteTab key={wasteSeed?.n ?? 0} isAdmin={isAdmin} seed={wasteSeed} canFulfil={isAdmin || (accessQ.data?.staffPermissions ?? []).includes('KHO')} />}
+          {active === 'waste' && <WasteTab key={wasteSeed?.n ?? 0} isAdmin={isAdmin} seed={wasteSeed} inboxEnabled={allowed.has('inbox')} trailing={posLink} canFulfil={isAdmin || (accessQ.data?.staffPermissions ?? []).includes('KHO')} />}
           {active === 'config' && <ConfigTab onOpenSupportChat={allowed.has('supportChat') ? () => setTab('supportChat') : undefined} />}
           {active === 'opsHealth' && <OpsHealthTab key={partnerFailedSeed} onOpenOrder={openOrderByCode} isAdmin={isAdmin} partnerFailedFirst={partnerFailedSeed > 0} />}
           {active === 'opsHealth' && <MssConnectionCard />}

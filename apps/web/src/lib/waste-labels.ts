@@ -16,7 +16,7 @@ import type {
 } from '@tubutree/shared-types';
 import { formatCount } from '@/lib/checkout-points';
 
-export type WasteSection = 'items' | 'points' | 'requests' | 'gifts' | 'config';
+export type WasteSection = 'items' | 'points' | 'requests' | 'gifts' | 'summary' | 'config';
 
 export const WASTE_METHOD_LABELS: Record<WasteMethod, string> = {
   DROP_OFF: 'Mang tới điểm nhận',
@@ -113,10 +113,12 @@ export const WASTE_SECTION_LABELS: Record<WasteSection, string> = {
   points: 'Điểm nhận',
   requests: 'Yêu cầu',
   gifts: 'Quà',
+  summary: 'Tổng kết',
   config: 'Cấu hình chung',
 };
 
-export const WASTE_ADMIN_SECTIONS: readonly WasteSection[] = ['items', 'points', 'requests', 'gifts', 'config'];
+/** Hàng tab của ADMIN. `config` không nằm trong hàng tab: mở từ nút "Thêm". */
+export const WASTE_ADMIN_SECTIONS: readonly WasteSection[] = ['requests', 'points', 'gifts', 'items', 'summary'];
 export const WASTE_STAFF_SECTIONS: readonly WasteSection[] = ['requests', 'gifts'];
 
 export const WASTE_ACTOR_ROLE_LABELS: Record<WasteActorRole, string> = {

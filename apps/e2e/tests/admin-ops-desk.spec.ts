@@ -226,7 +226,7 @@ const DETAIL = {
 
 test.describe('Admin — bảng yêu cầu đổi rác: lọc nhanh và nút một chạm (w7-03)', () => {
   for (const vp of VIEWPORTS) {
-    test(`chip theo luồng đang bật, tra SĐT, Nhận kiện và Cộng điểm có hỏi lại (${vp.tag} px)`, async ({ page: p, api }) => {
+    test(`hai ô lọc, tra SĐT, Nhận kiện và Cộng điểm có hỏi lại (${vp.tag} px)`, async ({ page: p, api }) => {
       mockAdminSession(api);
       await p.setViewportSize({ width: vp.width, height: vp.height });
       await p.addInitScript(() => window.localStorage.setItem('tubu_web_session', '1'));
@@ -244,16 +244,24 @@ test.describe('Admin — bảng yêu cầu đổi rác: lọc nhanh và nút m�
       api.post('/admin/waste/requests/:id/confirm', { requestId: 'wr-1', code: 'TR-7K3M9Q', status: 'COMPLETED', pointsAwarded: 8_000, dropsAwarded: 0, quota: null, staffDailyCapRemaining: 5 });
 
       await p.goto('/admin?tab=waste');
-      const quick = p.getByRole('group', { name: 'Lọc theo cách giao và trạng thái' });
-      await expect(quick).toBeVisible({ timeout: 15_000 });
-      await expect(quick.getByRole('button')).toHaveText(['Mang tới kho HCM', 'Tài xế lấy kèm đơn', 'Chờ tiếp nhận', 'Đã nhận', 'Đã cộng điểm']);
+      const status = p.getByRole('combobox', { name: 'Trạng thái', exact: true });
+      await expect(status).toBeVisible({ timeout: 15_000 });
+      await expect(status).toHaveValue('toCount');
+      await expect(p.getByRole('combobox', { name: 'Cách giao', exact: true })).toBeVisible();
+      const actions = await p.locator('[data-request="wr-1"] button').last().boundingBox();
+      expect(actions!.x + actions!.width, 'nút thao tác nằm trong màn hình, không phải cuộn ngang').toBeLessThanOrEqual(vp.width);
       expect(await noHorizontalOverflow(p)).toBeLessThanOrEqual(0);
       await shot(p, `waste-${vp.tag}`);
 
-      await quick.getByRole('button', { name: 'Chờ tiếp nhận', exact: true }).click();
+      await status.selectOption({ label: 'Chờ tiếp nhận' });
       await expect.poll(() => api.callsTo('GET', '/admin/waste/requests').at(-1)?.query.get('filter')).toBe('AWAITING_RECEIPT');
 
       const lookup = p.getByRole('textbox', { name: 'Mã yêu cầu, SĐT khách, mã đơn hoặc mã vận đơn' });
+      if (vp.width < 768) {
+        await expect(lookup).toBeHidden();
+        await p.getByRole('button', { name: 'Tra mã', exact: true }).click();
+        await expect(lookup).toBeFocused();
+      }
       await expect(lookup).toHaveAttribute('maxlength', '64');
       await lookup.fill('0901234567');
       await p.getByRole('button', { name: 'Tra', exact: true }).click();

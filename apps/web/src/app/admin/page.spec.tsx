@@ -828,6 +828,29 @@ describe('admin/page — khung, đăng nhập, thanh tab', () => {
     expect(pos.textContent).toContain('Màn thu ngân');
     expect(pos.className).toContain('min-h-[44px]');
   });
+
+  it('nhân viên ở tab Đổi rác: Màn thu ngân nằm chung hàng tab, không chiếm một hàng riêng trên danh sách yêu cầu', async () => {
+    window.history.replaceState(null, '', '/admin?tab=waste');
+    mocks.auth = { user: { role: 'STAFF' }, status: 'authenticated', initialized: true };
+    mocks.access = { role: 'STAFF', staffPermissions: ['KHO'] };
+    const { container } = await mount();
+    const pos = container.querySelectorAll('a[href="/admin/pos"]');
+    expect(pos).toHaveLength(1);
+    expect(pos[0]!.parentElement!.querySelector('[aria-label="Mục đổi rác"]')).not.toBeNull();
+  });
+
+  it.each([
+    { nhom: 'KHO', staffPermissions: ['KHO'], goi: true },
+    { nhom: 'không nhóm', staffPermissions: [], goi: false },
+  ])('tab Đổi rác, nhân viên $nhom: gọi hộp việc = $goi (API trả 403 cho nhân viên không nhóm)', async ({ staffPermissions, goi }) => {
+    window.history.replaceState(null, '', '/admin?tab=waste');
+    mocks.auth = { user: { role: 'STAFF' }, status: 'authenticated', initialized: true };
+    mocks.access = { role: 'STAFF', staffPermissions };
+    mocks.inbox.mockClear();
+    const { container } = await mount();
+    expect(container.querySelector('[data-waste-tab="staff"]')).not.toBeNull();
+    expect(mocks.inbox.mock.calls.length > 0).toBe(goi);
+  });
 });
 
 describe('admin/page — tab Tổng quan', () => {
@@ -4100,7 +4123,8 @@ describe('admin/page — Việc cần xử lý (ADMINOPS-13)', () => {
     expect(window.location.search).toBe('?tab=waste');
     expect(container.querySelector('[data-waste-section]')!.getAttribute('data-waste-section')).toBe(section);
     const pressed = [...container.querySelectorAll('button[aria-pressed="true"]')].map((b) => b.textContent ?? '');
-    expect(pressed.some((t) => t.includes(chip))).toBe(true);
+    const picked = [...container.querySelectorAll<HTMLSelectElement>('[data-waste-section] select[aria-label="Trạng thái"]')].map((s) => s.selectedOptions[0]?.textContent ?? '');
+    expect([...pressed, ...picked].some((t) => t.includes(chip))).toBe(true);
     expect(mocks.wasteArgs.some((a) => a[0] === fn && (query === undefined || JSON.stringify(a[1]) === JSON.stringify(query)))).toBe(true);
   });
 

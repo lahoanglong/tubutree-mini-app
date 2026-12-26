@@ -163,16 +163,29 @@ test.describe('Admin — Đổi rác lấy quà', () => {
     api.get('/admin/waste/gift-redemptions', []);
   });
 
-  test('tab Đổi rác mở được, dải tháng đọc từ overview', async ({ page }) => {
-    await page.goto('/admin?tab=waste');
+  for (const [width, max] of [[390, 260], [1440, 240]] as const) {
+    test(`yêu cầu đầu tiên nằm trong ${max} px ở khổ ${width}, số liệu tháng nằm ở Tổng kết`, async ({ page, api }) => {
+      await page.setViewportSize({ width, height: 844 });
+      api.get('/admin/waste/requests', { rows: [REQUEST_ROW], nextCursor: null });
+      api.get('/admin/config', [{ key: 'waste.enabled', value: true }]);
+      await page.goto('/admin?tab=waste');
+      const row = page.locator('[data-request="wr-c-1"]');
+      await expect(row).toBeVisible({ timeout: 15_000 });
+      await expect.poll(async () => (await row.boundingBox())!.y).toBeLessThanOrEqual(max);
+      await expect(page.getByRole('heading', { name: 'Đổi rác lấy quà', exact: true })).toBeAttached();
+      await expect(page.locator('[data-month-strip]')).toHaveCount(0);
 
-    await expect(page.getByRole('heading', { name: 'Đổi rác lấy quà', exact: true })).toBeVisible({ timeout: 15_000 });
-    await expect(page.locator('[data-month-strip]')).toContainText('120.000');
-    await page.getByText('Xem báo cáo tháng', { exact: true }).click();
-    await expect(page.locator('[data-metric="pointsIssued"]')).toContainText('120.000');
-    const chipTop = (await page.getByRole('group', { name: 'Mục đổi rác' }).boundingBox())!.y;
-    expect(chipTop).toBeLessThan(700);
-  });
+      await page.getByRole('button', { name: 'Tổng kết', exact: true }).click();
+      await expect(page.locator('[data-metric="pointsIssued"]')).toContainText('120.000');
+      await page.getByText('Xem báo cáo tháng', { exact: true }).click();
+      await expect(page.locator('[data-metric="pointsReversed"]')).toContainText('6.000');
+
+      await page.getByRole('button', { name: 'Thêm', exact: true }).click();
+      await page.getByRole('menuitem', { name: 'Cấu hình chung' }).click();
+      await expect(page.locator('[data-waste-config]')).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    });
+  }
 
   test('thu hồi điểm: nút Thu hồi chỉ bật khi đã nhập lý do, gửi đúng body', async ({ page, api }) => {
     api.get('/admin/waste/requests', { rows: [REQUEST_ROW], nextCursor: null });
@@ -227,7 +240,8 @@ test.describe('Admin — Đổi rác lấy quà', () => {
 
   test('không tràn ngang ở 1280 px', async ({ page }) => {
     await page.goto('/admin?tab=waste');
-    await expect(page.locator('[data-month-strip]')).toBeVisible({ timeout: 15_000 });
+    await page.getByRole('button', { name: 'Tổng kết', exact: true }).click({ timeout: 15_000 });
+    await expect(page.locator('[data-month-strip]')).toBeVisible();
     await page.getByText('Xem báo cáo tháng', { exact: true }).click();
     await expect(page.locator('[data-metric="pointsIssued"]')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
@@ -255,8 +269,7 @@ test.describe('Admin — Đổi rác lấy quà', () => {
     api.get('/admin/waste/items', [item('it-1', 'Chai nhựa PET sạch', 0), item('it-2', 'Thùng carton cũ gấp phẳng', 1), item('it-3', 'Vỏ lon nhôm đã rửa sạch', 2), item('it-4', 'Chai nhựa PET trong suốt đã rửa sạch và bóc nhãn, ép dẹp, để ráo nước hoàn toàn', 3)]);
     api.get('/admin/waste/points', [point]);
     await page.goto('/admin?tab=waste');
-    await expect(page.locator('[data-month-strip]')).toBeVisible({ timeout: 15_000 });
-    await page.getByRole('button', { name: 'Điểm nhận', exact: true }).click();
+    await page.getByRole('button', { name: 'Điểm nhận', exact: true }).click({ timeout: 15_000 });
     const row = page.locator('[data-point="wp-e2e"]');
     await expect(row).toContainText('Tạp hoá Cô Ba');
     const region = await page.getByRole('region', { name: 'Bảng điểm nhận' }).boundingBox();

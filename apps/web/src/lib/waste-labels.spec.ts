@@ -46,7 +46,7 @@ describe('waste-labels', () => {
   });
 
   it('năm mục theo thứ tự, nhân viên chỉ có Yêu cầu và Quà', () => {
-    expect(WASTE_ADMIN_SECTIONS.map((s) => WASTE_SECTION_LABELS[s])).toEqual(['Hàng nhận', 'Điểm nhận', 'Yêu cầu', 'Quà', 'Cấu hình chung']);
+    expect(WASTE_ADMIN_SECTIONS.map((s) => WASTE_SECTION_LABELS[s])).toEqual(['Yêu cầu', 'Điểm nhận', 'Quà', 'Hàng nhận', 'Tổng kết']);
     expect(WASTE_STAFF_SECTIONS).toEqual(['requests', 'gifts']);
   });
 
