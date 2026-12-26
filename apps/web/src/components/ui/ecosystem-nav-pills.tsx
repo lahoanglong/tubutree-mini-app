@@ -92,56 +92,6 @@ export function RecycleRewardsNavPills() {
   );
 }
 
-/** Thanh chuyển nhanh giữa Mua chung giá kho · Mua xoay vòng (Định kỳ) · Giờ vàng & Ưu đãi. */
-export function GroupCycleDealsNavPills({
-  activeOverride,
-}: {
-  activeOverride?: 'group-buy' | 'subscription' | 'deals';
-} = {}) {
-  const pathname = useOptionalPathname() ?? '';
-  const activeKey =
-    activeOverride ??
-    (pathname.startsWith('/mua-chung')
-      ? 'group-buy'
-      : pathname.startsWith('/uu-dai') || pathname.startsWith('/gio-vang')
-        ? 'deals'
-        : undefined);
-  return (
-    <EcosystemNavPills
-      label="Mua chung, xoay vòng và ưu đãi"
-      items={[
-        {
-          href: '/mua-chung',
-          label: (
-            <>
-              Mua chung<span className="hidden sm:inline">&nbsp;giá kho</span>
-            </>
-          ),
-          active: activeKey === 'group-buy',
-        },
-        {
-          href: '/san-pham?filter=subscription',
-          label: (
-            <>
-              Mua xoay vòng<span className="hidden sm:inline">&nbsp;(Định kỳ)</span>
-            </>
-          ),
-          active: activeKey === 'subscription',
-        },
-        {
-          href: '/uu-dai',
-          label: (
-            <>
-              <span className="hidden sm:inline">Giờ vàng &amp;&nbsp;</span>Ưu đãi
-            </>
-          ),
-          active: activeKey === 'deals',
-        },
-      ]}
-    />
-  );
-}
-
 /** Thanh chuyển nhanh giữa Đại lý sỉ và Tiếp thị liên kết (CTV). */
 export function PartnerEarnNavPills() {
   const pathname = useOptionalPathname() ?? '';

@@ -12,7 +12,7 @@ export const revalidate = 60;
 const SEO = {
   path: '/qua-tang-doanh-nghiep',
   title: 'Quà tặng doanh nghiệp',
-  description: 'Quà sống xanh, hộp quà Tết, hoa sự kiện cho doanh nghiệp. Đặt càng nhiều, giảm càng sâu. Nhập số phần quà để xem mức chiết khấu và nhận báo giá.',
+  description: 'Quà sống xanh, quà Tết, hoa sự kiện cho doanh nghiệp. Đặt càng nhiều, giảm càng sâu. Nhập số phần quà để xem mức chiết khấu và nhận báo giá.',
 };
 
 /** Bảng bậc khi cờ `b2b.gifting_enabled` bật, null khi tắt. `next build` thường chạy khi API chưa lên: dựng như đang tắt, ISR thay bản đúng sau 60 giây. */

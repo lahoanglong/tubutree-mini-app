@@ -62,6 +62,9 @@ describe('/qua-tang-doanh-nghiep', () => {
     mocks.get.mockResolvedValue({ b2bGifting: { tiers: TIERS } });
     const html = renderToStaticMarkup(await CorporateGiftsPage());
     for (const text of ['20–49 phần', 'Giảm 5%', '50–99 phần', 'Giảm 8%', '100–299 phần', 'Giảm 12%', 'Từ 300 phần', 'Giảm 15%']) expect(html).toContain(text);
-    expect(await generateMetadata()).toMatchObject({ title: 'Quà tặng doanh nghiệp', alternates: { canonical: '/qua-tang-doanh-nghiep' } });
+    const meta = await generateMetadata();
+    expect(meta).toMatchObject({ title: 'Quà tặng doanh nghiệp', alternates: { canonical: '/qua-tang-doanh-nghiep' } });
+    expect(meta.description).toMatch(/quà Tết/);
+    expect(JSON.stringify(meta)).not.toMatch(/hộp quà/i);
   });
 });
