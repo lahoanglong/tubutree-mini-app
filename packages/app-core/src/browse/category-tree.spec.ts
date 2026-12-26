@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { categoryTrail, chipScope, findCategory, type CategoryNode } from './category-tree';
+import { categoryTrail, chipScope, findCategory, isEmptyCategory, type CategoryNode } from './category-tree';
+
+describe('isEmptyCategory', () => {
+  it('trống khi API báo 0 món đang bán; thiếu số đếm (API cũ) hay không có nhóm thì không coi là trống', () => {
+    expect(isEmptyCategory({ productCount: 0 })).toBe(true);
+    expect(isEmptyCategory({ productCount: 1 })).toBe(false);
+    expect(isEmptyCategory({})).toBe(false);
+    expect(isEmptyCategory(null)).toBe(false);
+  });
+});
 
 const node = (id: string, over: Partial<CategoryNode> = {}): CategoryNode => ({
   id, parentId: null, name: id, slug: id, image: null, productCount: 3, children: [], ...over,

@@ -3,7 +3,7 @@ import { permanentRedirect, redirect } from 'next/navigation';
 import { fetchBrands, fetchCatalog, fetchCategories } from '@tubutree/app-core/api/catalog';
 import { fetchBestSellers } from '@tubutree/app-core/api/browse';
 import { canonicalBrandName } from '@tubutree/app-core/brand-origins';
-import { categoryTrail, findCategory } from '@tubutree/app-core/browse/category-tree';
+import { categoryTrail, findCategory, isEmptyCategory } from '@tubutree/app-core/browse/category-tree';
 import { shelf } from '@tubutree/app-core/merch/shelves';
 import { fetchRefillLanding } from '@tubutree/app-core/refill/refill-landing';
 import BrowseView, { type BrowseInitial } from '@/components/catalog/browse-view';
@@ -51,7 +51,7 @@ function browseMetaFor(
     if (!categories) return null;
     // Danh mục không có trong cây (id bịa) → noindex, như nhãn lạ.
     const node = categoryTrail(categories, categoryId).at(-1);
-    if (!node) return { robots: { index: false, follow: true } };
+    if (!node || isEmptyCategory(node)) return { robots: { index: false, follow: true } };
     return browseMetadata({ category: node }, true, claim);
   }
   // Link cũ `?brand=Sokfram` dùng metadata và canonical của "Sokfarm", không bị noindex vì tên không có trong /brands.
@@ -158,6 +158,13 @@ export default async function BrowsePage({ searchParams }: { searchParams: PageS
     isBrowseRoot(state) ? orUndefined(fetchRefillLanding(http)) : undefined,
   ]);
   const slugOf: CategorySlugOf = (id) => findCategory(categories, id)?.slug;
+  // Link cũ của nhóm không còn món: bỏ nhóm (và số trang của nó), giữ từ khoá, bộ lọc khác và tham số lạ.
+  if (state.category && isEmptyCategory(findCategory(categories, state.category))) {
+    const rest = new URLSearchParams(params);
+    rest.delete('category');
+    rest.delete('page');
+    redirect(browseUrl(rest));
+  }
   // Middleware đã 301 lượt này; tới đây là lúc middleware không hỏi được API, hoặc host gian hàng CTV.
   const loneCategory = categoryOnlyId(params);
   if (loneCategory && isCategorySlug(slugOf(loneCategory))) permanentRedirect(browseUrl(params, slugOf));

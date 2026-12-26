@@ -3,6 +3,14 @@ import { fakeHttp, type RecordedCall } from './fake-http';
 import * as s from './storefront';
 import type { HttpClient } from '../http';
 
+describe('getStorefrontCategories', () => {
+  it('bỏ nhóm không còn món đang bán khỏi mẫu gian hàng (áp mẫu đó luôn bị từ chối); thiếu số đếm thì giữ', async () => {
+    const row = (id: string, productCount?: number) => ({ id, name: id, slug: id, image: null, ...(productCount === undefined ? {} : { productCount }) });
+    const { http } = fakeHttp(() => [row('da', 13), row('cat-mom', 0), row('cu')]);
+    expect((await s.getStorefrontCategories(http)).map((c) => c.id)).toEqual(['da', 'cu']);
+  });
+});
+
 describe('storefront — đúng route, query, body', () => {
   it.each<[string, (h: HttpClient) => unknown, Partial<RecordedCall>]>([
     [

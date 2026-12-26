@@ -530,6 +530,17 @@ describe('BrowsePage (DS v2, spec 5b.2)', () => {
     await waitFor(() => expect(loc()).toBe('/browse?all=1'));
   });
 
+  it('?category=<nhóm không còn món> (link cũ): bỏ nhóm khỏi URL bằng REPLACE, về hub; kèm từ khoá thì giữ từ khoá', async () => {
+    mocks.fetchCategories.mockResolvedValue([cat('da', 'Chăm sóc da', 4), cat('cat-mom', 'Cho mẹ bầu', 0)]);
+    const first = renderAt('/browse?category=cat-mom');
+    await waitFor(() => expect(loc()).toBe('/browse'));
+    expect(navType()).toBe('REPLACE');
+    expect(screen.queryByText('Cho mẹ bầu')).toBeNull();
+    first.unmount();
+    renderAt('/browse?q=nuoc&category=cat-mom');
+    await waitFor(() => expect(loc()).toBe('/browse?q=nuoc'));
+  });
+
   it('?category=<id> trong lúc cây còn tải: chưa hiện chip dự phòng (tên thật sẽ thành tiêu đề, không nháy chip rồi mất)', async () => {
     mocks.fetchCategories.mockReturnValue(new Promise(() => undefined));
     renderAt('/browse?category=da');

@@ -362,6 +362,15 @@ describe('BrowsePage — SEO', () => {
     await expect(render({ category: 'khong-co' })).resolves.toContain('browse-view');
   });
 
+  it('?category=<nhóm không còn món>: chuyển tạm về danh sách không có nhóm đó, giữ tham số còn lại', async () => {
+    const base = mocks.get.getMockImplementation()!;
+    const tree = [...CATEGORIES, { ...CATEGORIES[0], id: 'cat-mom', name: 'Cho mẹ bầu', slug: 'cho-me-bau', productCount: 0 }];
+    mocks.get.mockImplementation(async (path: string, opts?: unknown) => (path === '/categories' ? tree : base(path, opts)));
+    await expect(render({ category: 'cat-mom' })).rejects.toThrow(/^NEXT_REDIRECT \/san-pham$/);
+    await expect(render({ category: 'cat-mom', sort: 'newest', utm_source: 'zalo' })).rejects.toThrow(/^NEXT_REDIRECT \/san-pham\?sort=newest&utm_source=zalo$/);
+    await expect(render({ category: 'c-goi', sort: 'newest' })).resolves.toContain('browse-view');
+  });
+
   it('?category= không có trong cây (id lạ) hoặc kèm tham số khác → noindex', async () => {
     expect(await generateMetadata({ searchParams: sp({ category: 'khong-co' }) })).toEqual({ robots: { index: false, follow: true } });
     for (const o of [{ category: 'c-goi', brand: 'Tubu' }, { category: 'c-goi', page: '2' }, { category: 'c-goi', sort: 'newest' }, { category: 'c-goi', q: 'gội' }, { category: '' }]) {
