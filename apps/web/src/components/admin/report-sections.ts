@@ -9,3 +9,18 @@ export function reportSectionsFor(isAdmin: boolean, perms: readonly string[]): R
   if (isAdmin) return [...ALL_SECTIONS];
   return ALL_SECTIONS.filter((s) => (s === 'sources' ? perms.includes('MARKETING') : perms.includes('KE_TOAN')));
 }
+
+/** Tab của mục "Báo cáo": id cũng là phần sau dấu # (`/admin?tab=reports#pheu-mua`). Tab đầu tiên không ghi dấu #. */
+export const REPORT_VIEWS = ['doanh-thu', 'pheu-mua', 'khach-quay-lai', 'nguon-khach'] as const;
+export type ReportView = (typeof REPORT_VIEWS)[number];
+
+export function reportViewsFor(isAdmin: boolean, sections: readonly ReportSection[]): [ReportView, ...ReportView[]] {
+  const open: Record<ReportView, boolean> = {
+    'doanh-thu': isAdmin || sections.includes('revenue') || sections.includes('finance'),
+    'pheu-mua': isAdmin || sections.includes('sources'),
+    'khach-quay-lai': isAdmin,
+    'nguon-khach': sections.includes('sources'),
+  };
+  const views = REPORT_VIEWS.filter((v) => open[v]);
+  return views.length > 0 ? (views as [ReportView, ...ReportView[]]) : ['doanh-thu'];
+}

@@ -556,15 +556,15 @@ for (const frame of FRAMES) {
       await withDb(purgeW11);
     });
 
-    test('1. Tổng quan chỉ số: doanh thu, đơn mới nhất, mốc 00:30 và 23:30', async ({ page }) => {
+    test('1. Báo cáo: bốn số từ trước tới nay và lối sang Đơn hàng', async ({ page }) => {
       const w = watch(page);
       await openAdmin(page);
-      await gotoNav(page, 'Tổng quan chỉ số');
-      const revenueCard = page.locator('div.shadow-card').filter({ hasText: 'Doanh thu đã thu' }).first();
+      await gotoNav(page, 'Báo cáo');
+      const revenueCard = page.locator('[data-stat="Doanh thu đã thu"]');
       await expect(revenueCard).toBeVisible();
       const stats = await readStats();
 
-      await expect(revenueCard.locator('.text-2xl')).toHaveText(vnd(stats.totalRevenue));
+      await expect(revenueCard.locator('.text-lg')).toHaveText(vnd(stats.totalRevenue));
       expect(stats.totalRevenue - BASE.stats.totalRevenue, 'API: doanh thu đã thu tăng đúng tổng đơn đã giao đã thanh toán của spec').toBe(sum(PAID));
       expect(stats.gmv - BASE.stats.gmv, 'API: giá trị đơn tăng đúng tổng đơn đã xác nhận trở đi của spec').toBe(sum(GMV));
       expect(stats.codPendingValue - BASE.stats.codPendingValue, 'API: COD chưa thu tăng đúng đơn D').toBe(order('D').total);
@@ -572,41 +572,9 @@ for (const frame of FRAMES) {
       await expect(revenueCard.getByText(vnd(stats.codPendingValue), { exact: true })).toBeVisible();
       await shot(page, 'tong-quan', 'the-so');
 
-      // Đơn mới nhất: sáu đơn gần nhất trong DB (có thể gồm đơn của spec khác), mỗi dòng có mã, tiền đúng dạng, giờ-ngày VN.
-      const newest: { code: string; total: unknown; createdAt: Date }[] = await withDb((prisma) => prisma.order.findMany({ orderBy: { createdAt: 'desc' }, take: 12, select: { code: true, total: true, createdAt: true } }));
-      expect(newest.length).toBeGreaterThanOrEqual(6);
-      // Chỉ bảng Đơn hàng gần đây: thẻ Phễu mua theo khu cùng trang có bảng riêng (3 dòng) khi DB đã có phiên xem sản phẩm trong 7 ngày.
-      const recent = page.getByRole('region', { name: 'Đơn hàng gần đây', exact: true });
-      const rows = recent.locator('table tbody tr');
-      await expect(rows).toHaveCount(6);
-      // W550: spec khác chạy chung 2 worker có thể thêm đơn giữa lúc bảng dựng và lúc đọc DB, nên lấy 12 đơn mới nhất: mỗi dòng của bảng phải thuộc 12 đơn đó (đúng 6 dòng khớp),
-      // và mỗi dòng khớp phải đúng tiền, giờ-ngày và mốc seed.
-      let matched = 0;
-      for (const o of newest) {
-        const row = rows.filter({ hasText: o.code });
-        if ((await row.count()) === 0) continue;
-        matched += 1;
-        await expect(row, `đơn ${o.code} có đúng một dòng trong bảng đơn mới nhất`).toHaveCount(1);
-        await expect(row).toContainText(vnd(Number(o.total)));
-        await expect(row, `${o.code}: giờ-ngày theo giờ Việt Nam, không lệch theo múi giờ ${frame.tz}`).toContainText(vnClock(o.createdAt));
-        const mine = ORDERS.find((x) => x.code === o.code);
-        if (mine) await expect(row, `${o.code}: đúng mốc ${mine.at} giờ VN đã seed`).toContainText(shown(mine.day, mine.at));
-      }
-      expect(matched, 'cả 6 dòng của bảng đơn mới nhất thuộc 12 đơn mới nhất trong DB').toBe(6);
-      const wrapped = await recent.evaluate((region) => {
-        const lines = (el: Element) => {
-          const r = document.createRange();
-          r.selectNodeContents(el);
-          return new Set(Array.from(r.getClientRects()).filter((x) => x.width > 0).map((x) => Math.round(x.top))).size;
-        };
-        return Array.from(region.querySelectorAll('table tbody tr'))
-          .flatMap((tr) => [tr.querySelector('td:first-child button')!, tr.querySelector('td:last-child')!])
-          .filter((el) => lines(el) > 1)
-          .map((el) => (el.textContent ?? '').trim());
-      });
-      expect(wrapped, 'mã đơn và giờ-ngày nằm trên một dòng, không bị bẻ đôi').toEqual([]);
       await expectCleanScreen(page, 'tong-quan');
-      await shot(page, 'tong-quan', 'don-moi-nhat');
+      await page.getByRole('button', { name: 'Đơn hàng mới nhất →' }).click();
+      await expect(page).toHaveURL(/tab=orders/);
       expectCleanWatch('tong-quan', w);
     });
 
@@ -647,6 +615,8 @@ for (const frame of FRAMES) {
       }
       await expect(page.locator('tr[data-total]')).toContainText(vnd(now30.totals.revenue));
       await expect(page.getByText(new RegExp(`${escapeRe(dmy(-29))} – ${escapeRe(dmy(0))} \\(30 ngày\\)`))).toBeVisible();
+      const period = page.getByRole('combobox', { name: 'Kỳ xem' });
+      await period.selectOption('custom');
       for (const label of ['Từ ngày', 'Đến ngày']) {
         const gap = await page.evaluate((text) => {
           const field = document.querySelector<HTMLElement>(`input[aria-label="${text}"]`)!;
@@ -661,16 +631,18 @@ for (const frame of FRAMES) {
         expect(gap.horizontal, `chữ "${label}" cách ô ngày ít nhất 4px, không dính vào viền ô`).toBeGreaterThanOrEqual(4);
         expect(gap.vertical, `chữ "${label}" nằm giữa chiều cao ô ngày, không lệch dòng`).toBeLessThanOrEqual(6);
       }
+      await page.getByRole('tab', { name: 'Nguồn khách' }).click();
       await expect(page.locator('tr[data-source-row]').first()).toBeVisible();
       for (const rowText of await page.locator('tr[data-source-row]').allInnerTexts()) {
         expect(rowText, 'nguồn chưa có đơn đầu thì không ghi "(— của có đơn đầu)"').not.toContain('(—');
       }
+      await page.getByRole('tab', { name: 'Doanh thu' }).click();
       await expectCleanScreen(page, 'bao-cao-30-ngay');
       await shot(page, 'bao-cao', '30-ngay');
 
       // Các mốc nhanh: màn hiện số API của khoảng đó, và khoảng đó tăng đúng phần đơn của spec.
       const checkQuick = async (key: RangeKey, button: string) => {
-        await page.getByRole('button', { name: button, exact: true }).click();
+        await period.selectOption({ label: button });
         const now = await readRange(key);
         expect(now.totals.revenue - BASE.ranges[key].totals.revenue, `${button}: doanh thu tăng đúng đơn của spec`).toBe(sum(inRange(key).filter((o) => PAID.includes(o))));
         await expect(tile('Doanh thu (đã thu)'), button).toHaveText(vnd(now.totals.revenue));
@@ -679,13 +651,13 @@ for (const frame of FRAMES) {
       await checkQuick('today', 'Hôm nay');
       await checkQuick('r90', '90 ngày');
       for (const label of ['7 ngày', 'Tháng này', 'Tháng trước']) {
-        await page.getByRole('button', { name: label, exact: true }).click();
-        await expect(page.getByRole('button', { name: label, exact: true })).toHaveAttribute('aria-pressed', 'true');
+        await period.selectOption({ label });
         await expect(tile('Doanh thu (đã thu)')).toBeVisible();
         await expectCleanScreen(page, `bao-cao-${label}`);
       }
 
       // Nhập tay khoảng ngày: hợp lệ, ngược, không có thật, quá năm.
+      await period.selectOption('custom');
       const from = page.getByRole('textbox', { name: 'Từ ngày', exact: true });
       const to = page.getByRole('textbox', { name: 'Đến ngày', exact: true });
       await paste(from, dmy(-12).replace(/\//g, ''));
@@ -694,7 +666,7 @@ for (const frame of FRAMES) {
       const nowG = await readRange('g');
       expect(nowG.totals.revenue - BASE.ranges.g.totals.revenue).toBe(order('G').total);
       await expect(tile('Doanh thu (đã thu)')).toHaveText(vnd(nowG.totals.revenue));
-      await expect(page.getByRole('button', { name: '7 ngày', exact: true })).toHaveAttribute('aria-pressed', 'false');
+      await expect(period).toHaveValue('custom');
       await paste(from, '31/02/2026');
       await from.blur();
       await expect(page.getByRole('alert').filter({ hasText: /Ngày không có thật/ })).toBeVisible();
@@ -709,7 +681,7 @@ for (const frame of FRAMES) {
       await shot(page, 'bao-cao', 'khoang-ngay-loi');
 
       // Xuất CSV: tải được, báo tên file.
-      await page.getByRole('button', { name: 'Hôm nay', exact: true }).click();
+      await period.selectOption({ label: 'Hôm nay' });
       const dl = page.waitForEvent('download');
       await page.getByRole('button', { name: 'Xuất CSV đơn hàng' }).click();
       const file = await dl;
@@ -756,6 +728,7 @@ for (const frame of FRAMES) {
       const w = watch(page);
       await openAdmin(page);
       await gotoNav(page, 'Sản phẩm');
+      await page.getByRole('tab', { name: 'Danh mục', exact: true }).click();
       const tree = page.getByRole('region', { name: 'Quản lý cây danh mục' });
       await expect(tree.getByRole('heading', { name: 'Cây danh mục' })).toBeVisible();
       await expect(tree).toContainText('Tầng 1: 8/8 · tối đa 8 mục con mỗi mục');
@@ -1175,14 +1148,15 @@ for (const frame of FRAMES) {
       );
       expect(shown, 'lượt gửi 30 ngày: có số').toBeGreaterThanOrEqual(2);
       expect(shown, 'lượt gửi 30 ngày: 2 của spec + lượt của spec khác').toBeLessThanOrEqual(2 + othersNow);
-      await expect(tpl, 'lượt ZNS lỗi và lần lỗi gần nhất theo giờ VN').toContainText(`3 lượt ZNS lỗi trong 30 ngày, khách chưa nhận tin Zalo. Lần gần nhất (${vnClock(SEED.ago(80))}): Zalo từ chối: mẫu tin chưa được duyệt (-124)`);
+      await tpl.getByRole('button', { name: 'Sửa mẫu Đã nhận đơn' }).click();
+      await expect(tpl, 'lượt ZNS lỗi và lần lỗi gần nhất theo giờ VN').toContainText(`3 lượt gửi Zalo lỗi trong 30 ngày, khách chưa nhận tin Zalo. Lần gần nhất (${vnClock(SEED.ago(80))}): Zalo từ chối: mẫu tin chưa được duyệt (-124)`);
       await expectCleanScreen(page, 'mau-thong-bao');
       await tpl.scrollIntoViewIfNeeded();
       await shot(page, 'mau-thong-bao', 'mau-co-loi-zns');
 
       // Kênh ZNS không mã mẫu: cảnh báo, nút Lưu khoá; mã mẫu có chữ: máy chủ từ chối bằng tiếng Việt.
       await tpl.locator('select[name="channel"]').selectOption('ZNS');
-      await expect(tpl.getByText('Kênh ZNS cần mã mẫu Zalo đã duyệt.')).toBeVisible();
+      await expect(tpl.getByText('Kênh Zalo cần mã mẫu Zalo đã duyệt.')).toBeVisible();
       await expect(tpl.getByRole('button', { name: 'Lưu', exact: true })).toBeDisabled();
       await paste(tpl.locator('input[name="zaloTemplateId"]'), 'abc');
       await expect(tpl.getByRole('button', { name: 'Lưu', exact: true })).toBeEnabled();

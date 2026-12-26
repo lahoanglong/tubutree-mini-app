@@ -144,15 +144,20 @@ describe('bảng Địa điểm', () => {
 describe('Cẩm nang theo cờ địa điểm', () => {
   it('cờ tắt: không có bảng Địa điểm, không gọi API địa điểm', async () => {
     mocks.on.value = false;
-    const c = await mount(<ArticlesCard role="ADMIN" />);
-    expect(byText(c, 'button', /^Địa điểm$/)).toBeNull();
+    const c = await mount(<ArticlesCard role="ADMIN" board="places" />);
+    expect(byText(c, 'button', 'Thêm địa điểm')).toBeNull();
     expect(mocks.places).not.toHaveBeenCalled();
+  });
+
+  it('cờ bật: mở bảng Địa điểm', async () => {
+    const c = await mount(<ArticlesCard role="ADMIN" board="places" />);
+    expect(byText(c, 'button', 'Thêm địa điểm')).not.toBeNull();
+    expect(c.querySelector('[aria-label="Danh sách bài"]')).toBeNull();
   });
 
   it('cờ bật: soạn bài báo thẻ gõ sai và địa điểm chưa kiểm', async () => {
     mocks.bySlugs.mockResolvedValue(page([row('b', 'unchecked')]));
     const c = await mount(<ArticlesCard role="ADMIN" />);
-    expect(byText(c, 'button', /^Địa điểm$/)).not.toBeNull();
     click(byText(c, 'button', 'Viết bài mới'));
     await flush();
     typeInto(c.querySelector('textarea[aria-label="Nội dung (HTML)"]'), '<p>{{place:dia-diem-b}}</p><p>{{place:go-sai}}</p>');

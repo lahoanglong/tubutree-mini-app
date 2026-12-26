@@ -17,7 +17,17 @@ interface ScreenViewsReport {
   screens: { screen: string; views: number; lastDay: string; roles: { role: string; views: number }[] }[];
 }
 
-const LABELS = new Map(ADMIN_SCREENS.map((s) => [s.key, s.label]));
+/** Trang đã gộp vào màn khác: lượt mở cũ còn trong số 30 ngày, vẫn gọi bằng tên cũ thay vì đoạn đường dẫn. */
+const RETIRED_SCREENS: readonly (readonly [string, string])[] = [
+  ['link-ngan', 'Link rút gọn'],
+  ['xem-truoc-tin-nhac', 'Xem trước tin nhắc'],
+  ['chien-dich-vong-quay', 'Chiến dịch vòng quay'],
+  ['hieu-qua-khuyen-mai', 'Hiệu quả khuyến mãi'],
+  ['catalog-wp-images', 'Bổ sung ảnh hàng loạt'],
+  ['dashboard', 'Tổng quan chỉ số'],
+  ['analytics', 'Giữ chân khách & chỉ số chính'],
+];
+const LABELS = new Map<string, string>([...RETIRED_SCREENS, ...ADMIN_SCREENS.map((s) => [s.key, s.label] as const)]);
 const roleLabel = (role: string) => (role === 'ADMIN' ? 'Quản trị viên' : role === 'STAFF' ? 'Nhân viên' : role.replaceAll('_', ' ').replaceAll('+', ' + '));
 
 /** Màn quản trị nào được dùng, màn nào không: số lượt mở gộp theo vai, không có tên người. */

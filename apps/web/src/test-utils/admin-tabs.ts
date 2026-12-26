@@ -6,7 +6,7 @@ export const preloadAdminTabs = () =>
     import('@/app/admin/_tabs/config-tab'),
     import('@/app/admin/_tabs/content-kit-tab'),
     import('@/app/admin/_tabs/coupons-tab'),
-    import('@/app/admin/_tabs/dashboard-tab'),
+    import('@/components/admin/reports-tab'),
     import('@/app/admin/_tabs/dealers-tab'),
     import('@/app/admin/_tabs/faq-tab'),
     import('@/app/admin/_tabs/flash-sales-tab'),

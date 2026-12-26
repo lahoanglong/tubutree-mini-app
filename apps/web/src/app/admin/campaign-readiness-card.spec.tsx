@@ -45,8 +45,8 @@ describe('CampaignReadinessCard (W89-01)', () => {
     await flush(10);
     expect(m.calls).toHaveLength(1);
     expect(m.calls[0]!.url).toContain('/admin/campaign-readiness');
-    expect(r.container.querySelector('h2')!.textContent).toBe('Sẵn sàng chiến dịch và AI');
-    expect(Array.from(r.container.querySelectorAll('button')).map((b) => b.textContent)).toEqual(['Mở Mã giảm giá', 'Mở Combo', 'Mở Kiểm tra catalog']);
+    expect(r.container.querySelector('summary')!.textContent).toBe('Đợt khuyến mãi và AI: 4 mục chưa đạt');
+    expect(Array.from(r.container.querySelectorAll('button')).map((b) => b.textContent)).toEqual(['Mở Mã giảm giá', 'Mở Combo', 'Mở Kiểm tra sản phẩm']);
     expect(m.calls.every((c) => (c.init?.method ?? 'GET') === 'GET')).toBe(true);
   });
 
@@ -132,19 +132,19 @@ describe('CampaignReadinessCard (W89-01)', () => {
     expect(r.container.textContent).not.toContain('Đang dùng claude');
   });
 
-  it('ba nút dẫn tới đúng tab: Mã giảm giá, Combo, Kiểm tra catalog', async () => {
+  it('ba nút dẫn tới đúng tab: Mã giảm giá, Combo, Kiểm tra sản phẩm', async () => {
     stub();
     const r = mount();
     await flush(10);
     onOpen.mockClear();
     click(byText(r.container, 'button', 'Mở Mã giảm giá')!);
     click(byText(r.container, 'button', 'Mở Combo')!);
-    click(byText(r.container, 'button', 'Mở Kiểm tra catalog')!);
+    click(byText(r.container, 'button', 'Mở Kiểm tra sản phẩm')!);
     expect(onOpen.mock.calls.map((c) => c[0])).toEqual(['coupons', 'bundles', 'catalogQuality']);
     for (const b of Array.from(r.container.querySelectorAll('button'))) expect(b.className).toMatch(/min-h-\[44px\]/);
   });
 
-  it('đang tải: khung xương có aria-busy, chưa có trạng thái', async () => {
+  it('đang tải: chưa dựng gì, để bảng đã đạt hết không nháy lên rồi biến mất', async () => {
     let release: () => void = () => {};
     const gate = new Promise<void>((res) => (release = res));
     const m = mockFetch({ '/admin/campaign-readiness': { body: DATA } });
@@ -154,8 +154,7 @@ describe('CampaignReadinessCard (W89-01)', () => {
     });
     const r = mount();
     await flush(2);
-    expect(r.container.querySelector('[aria-busy="true"]')).not.toBeNull();
-    expect(r.container.textContent).not.toContain('Đang bật');
+    expect(r.container.textContent).toBe('');
     release();
     await flush(10);
     expect(r.container.textContent).toContain('Combo Tết An Khang');

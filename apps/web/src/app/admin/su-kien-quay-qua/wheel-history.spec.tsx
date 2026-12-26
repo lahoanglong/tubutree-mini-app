@@ -13,14 +13,6 @@ const item = (over: Partial<HistoryItem>): HistoryItem => ({ id: 'l1', at: '2026
 const PRIZE = item({ changes: [{ kind: 'prize', id: 'p1', label: 'Ly tre', before: { totalQuota: 10, weight: 30, ratePct: 30, variationId: 'v1' }, after: { totalQuota: null, weight: 130, ratePct: 65, variationId: 'v2' } }] });
 
 let r: Rendered;
-const open = async () => {
-  const d = r.container.querySelector('details')!;
-  // jsdom tự bắn `toggle` khi `open` đổi, như trình duyệt.
-  await act(async () => {
-    d.open = true;
-  });
-  await flush();
-};
 const button = (text: string) => [...r.container.querySelectorAll('button')].find((b) => b.textContent === text);
 
 beforeEach(() => {
@@ -29,12 +21,10 @@ beforeEach(() => {
 afterEach(() => r?.unmount());
 
 describe('lịch sử thay đổi vòng quay', () => {
-  it('chưa mở thì chưa gọi máy chủ; mở ra thấy ai, lúc nào (giờ Việt Nam), trước và sau', async () => {
+  it('thấy ngay ai, lúc nào (giờ Việt Nam), trước và sau', async () => {
     m.get.mockResolvedValue({ items: [PRIZE], nextCursor: null });
     r = render(<WheelHistory eventId="e1" />);
     await flush();
-    expect(m.get).not.toHaveBeenCalled();
-    await open();
     expect(m.get).toHaveBeenCalledWith('/admin/event-wheel/events/e1/history');
     const text = r.container.textContent!;
     for (const s of ['Lưu giải', 'Chị A', '09:30 26/12/2026', 'Ly tre', 'Tỉ lệ trúng: 30% → 65%', 'Số suất: 10 → không giới hạn']) expect(text).toContain(s);
@@ -45,7 +35,7 @@ describe('lịch sử thay đổi vòng quay', () => {
   it('Xem thêm nối trang kế bằng cursor, không mất trang trước', async () => {
     m.get.mockResolvedValueOnce({ items: [PRIZE], nextCursor: 'l1' }).mockResolvedValueOnce({ items: [item({ id: 'l0', action: 'EVENT_WHEEL_CREATE', by: null })], nextCursor: null });
     r = render(<WheelHistory eventId="e1" />);
-    await open();
+    await flush();
     await act(async () => click(button('Xem thêm')!));
     await flush();
     expect(m.get).toHaveBeenLastCalledWith('/admin/event-wheel/events/e1/history?cursor=l1');
@@ -56,7 +46,7 @@ describe('lịch sử thay đổi vòng quay', () => {
   it('lỗi mạng: báo lỗi và tải lại được; sự kiện chưa có dòng nào thì nói rõ', async () => {
     m.get.mockRejectedValueOnce(new Error('Mất mạng')).mockResolvedValueOnce({ items: [], nextCursor: null });
     r = render(<WheelHistory eventId="e1" />);
-    await open();
+    await flush();
     expect(r.container.textContent).toContain('Mất mạng');
     await act(async () => click(button('Tải lại')!));
     await flush();
@@ -80,7 +70,7 @@ describe('lịch sử thay đổi vòng quay', () => {
   it('sự kiện tạo bằng lệnh trên máy chủ không bị hiểu là tài khoản lạ', async () => {
     m.get.mockResolvedValue({ items: [item({ by: null, actorId: 'create-event.cli', action: 'EVENT_WHEEL_CREATE' })], nextCursor: null });
     r = render(<WheelHistory eventId="e1" />);
-    await open();
+    await flush();
     expect(r.container.textContent).toContain('Lệnh tạo trên máy chủ');
     expect(r.container.textContent).not.toContain('Không rõ tên');
   });

@@ -5,7 +5,7 @@ import { test, expect, type Locator, type Page } from '@playwright/test';
 
 /**
  * UAT quản trị vòng 3 ở hai khung 1440x900 và 768x1024, API và DB thật (chạy qua scripts/web-gate.sh, E2E_SCOPE=web).
- * Các màn: Giờ vàng, Mã giảm giá, Báo cáo (kể cả kỳ trống), Tổng quan chỉ số, Hoa hồng & giá sỉ, Thuế TNCN hoa hồng, Chiến dịch và Combo (ô ngày, ô %).
+ * Các màn: Giờ vàng, Mã giảm giá, Báo cáo (kể cả kỳ trống), Tổng quan chỉ số, Hoa hồng (hai tab Mức hoa hồng, Thuế), Chiến dịch và Combo (ô ngày, ô %).
  * Chỉ /auth/refresh được giả (phiên ADMIN ký bằng đúng JWT_ACCESS_SECRET của API). Mọi mốc ngày tính từ một lần đọc đồng hồ lúc seed, theo lịch Việt Nam;
  * mỗi khung chạy trong một múi giờ trình duyệt khác nhau để ngày đọc theo giờ máy lộ ra. Số tổng trên màn so với API đọc ngay lúc kiểm (tải lại màn và đọc lại nếu spec khác ghi vào cùng DB giữa chừng);
  * phần của spec trong số tổng đọc thẳng từ DB theo mã đơn `E2EW13-` và người dùng `e2e-w13-*`.
@@ -514,8 +514,13 @@ for (const frame of FRAMES) {
       const w = watch(page);
       await openAdmin(page);
       await gotoNav(page, 'Giờ vàng');
-      await expect(page.getByRole('heading', { name: 'Tạo đợt giờ vàng' })).toBeVisible();
       const row = (title: string) => page.locator('[data-flash-sale-row]').filter({ hasText: title });
+      const sheet = page.getByRole('dialog');
+      const openSale = (r: Locator) => r.getByRole('button', { name: /^Sửa đợt/ }).click();
+      const closeSheet = async () => {
+        await sheet.getByRole('button', { name: 'Đóng', exact: true }).click();
+        await expect(sheet).toHaveCount(0);
+      };
       const setWhen = async (label: string, days: number, hh: string, mm: string) => {
         await paste(page.getByRole('textbox', { name: `${label}: ngày`, exact: true }), dmyDigits(days));
         await page.getByRole('combobox', { name: `${label}: giờ`, exact: true }).selectOption(hh);
@@ -594,8 +599,9 @@ for (const frame of FRAMES) {
       expect((await api('DELETE', `/admin/flash-sales/${second.json.id}`)).status).toBe(200);
 
       // Tạo đợt bằng giao diện: ô trống khoá nút; bắt đầu = kết thúc và kết thúc trước bắt đầu bị chặn trước khi gửi; hợp lệ thì tạo được.
-      const create = page.getByRole('button', { name: 'Tạo đợt', exact: true });
-      const nameBox = page.getByRole('textbox', { name: 'Tên đợt', exact: true });
+      await page.getByRole('button', { name: 'Tạo đợt', exact: true }).click();
+      const create = sheet.getByRole('button', { name: 'Tạo đợt giờ vàng', exact: true });
+      const nameBox = sheet.getByRole('textbox', { name: 'Tên đợt', exact: true });
       await expect(create, 'form trống: nút Tạo khoá').toBeDisabled();
       await paste(nameBox, 'W13 Đợt tạo từ form');
       await expect(create, 'chưa có giờ: nút Tạo khoá').toBeDisabled();
@@ -615,41 +621,44 @@ for (const frame of FRAMES) {
       await expect(create).toBeEnabled();
       await create.click();
       await expect(page.getByText('Đã tạo đợt giờ vàng!')).toBeVisible();
+      await expect(sheet, 'tạo xong thì ngăn đóng').toHaveCount(0);
       const mine = row('W13 Đợt tạo từ form');
       await expect(mine).toContainText('Sắp chạy');
       await expect(mine, 'giờ đã chọn lưu rồi đọc lại đúng giờ VN').toContainText(`09:00 ${dmy(10)} → 11:00 ${dmy(10)}`);
 
       // Sửa đợt: tên, giờ kết thúc ngược bị chặn, hợp lệ thì lưu.
-      await mine.getByRole('button', { name: 'Sửa đợt', exact: true }).click();
-      const save = mine.getByRole('button', { name: 'Lưu thay đổi', exact: true });
+      await openSale(mine);
+      const save = sheet.getByRole('button', { name: 'Lưu thay đổi', exact: true });
       await expect(save, 'chưa đổi gì: nút Lưu khoá').toBeDisabled();
-      await paste(mine.getByRole('textbox', { name: 'Tên đợt (sửa)', exact: true }), 'W13 Đợt tạo từ form (đã sửa)');
-      await paste(mine.getByRole('textbox', { name: 'Giờ vàng kết thúc lúc (sửa): ngày', exact: true }), dmyDigits(9));
-      await expect(mine.locator('[aria-live="polite"]').filter({ hasText: /Giờ kết thúc phải sau giờ bắt đầu/ }), 'sửa kết thúc về trước bắt đầu: báo ngay').toBeVisible();
+      await paste(sheet.getByRole('textbox', { name: 'Tên đợt (sửa)', exact: true }), 'W13 Đợt tạo từ form (đã sửa)');
+      await paste(sheet.getByRole('textbox', { name: 'Giờ vàng kết thúc lúc (sửa): ngày', exact: true }), dmyDigits(9));
+      await expect(sheet.locator('[aria-live="polite"]').filter({ hasText: /Giờ kết thúc phải sau giờ bắt đầu/ }), 'sửa kết thúc về trước bắt đầu: báo ngay').toBeVisible();
       await expect(save).toBeDisabled();
       await shot(page, 'gio-vang', 'sua-loi-gio', true);
-      await paste(mine.getByRole('textbox', { name: 'Giờ vàng kết thúc lúc (sửa): ngày', exact: true }), dmyDigits(10));
-      await mine.getByRole('combobox', { name: 'Giờ vàng kết thúc lúc (sửa): giờ', exact: true }).selectOption('12');
+      await paste(sheet.getByRole('textbox', { name: 'Giờ vàng kết thúc lúc (sửa): ngày', exact: true }), dmyDigits(10));
+      await sheet.getByRole('combobox', { name: 'Giờ vàng kết thúc lúc (sửa): giờ', exact: true }).selectOption('12');
       await save.click();
       const edited = row('W13 Đợt tạo từ form (đã sửa)');
       await expect(edited).toContainText(`09:00 ${dmy(10)} → 12:00 ${dmy(10)}`);
       // Đợt đang chạy: không đổi được giờ bắt đầu, có câu giải thích.
       const live = row('W13 Đợt đang chạy');
-      await live.getByRole('button', { name: 'Sửa đợt', exact: true }).click();
-      await expect(live.getByRole('textbox', { name: 'Giờ vàng bắt đầu lúc (sửa): ngày', exact: true })).toBeDisabled();
-      await expect(live).toContainText('không đổi được giờ bắt đầu');
-      await live.getByRole('button', { name: 'Huỷ sửa', exact: true }).click();
+      await expect(save, 'lưu xong: không còn gì chưa lưu').toBeDisabled();
+      await closeSheet();
+      await openSale(live);
+      await expect(sheet.getByRole('textbox', { name: 'Giờ vàng bắt đầu lúc (sửa): ngày', exact: true })).toBeDisabled();
+      await expect(sheet).toContainText('không đổi được giờ bắt đầu');
+      await closeSheet();
 
       // Sản phẩm trong đợt: giá, số lượng, tồn kho, trùng sản phẩm, qua giao diện.
-      await edited.getByRole('button', { name: /^Xem sản phẩm/ }).click();
+      await openSale(edited);
       const pick = async (sku: string) => {
-        await edited.getByRole('searchbox', { name: 'Chọn biến thể sản phẩm cho đợt giờ vàng' }).fill(sku);
-        await edited.getByRole('option', { name: new RegExp(escapeRe(sku)) }).click();
+        await sheet.getByRole('searchbox', { name: 'Chọn biến thể sản phẩm cho đợt giờ vàng' }).fill(sku);
+        await sheet.getByRole('option', { name: new RegExp(escapeRe(sku)) }).click();
       };
-      const price = edited.getByRole('textbox', { name: 'Giá flash (đ)' });
-      const quota = edited.getByRole('spinbutton', { name: /^Số lượng bán/ });
-      const perUser = edited.getByRole('spinbutton', { name: 'Giới hạn mỗi khách' });
-      const add = edited.getByRole('button', { name: 'Thêm SP', exact: true });
+      const price = sheet.getByRole('textbox', { name: 'Giá flash (đ)' });
+      const quota = sheet.getByRole('spinbutton', { name: /^Số lượng bán/ });
+      const perUser = sheet.getByRole('spinbutton', { name: 'Giới hạn mỗi khách' });
+      const add = sheet.getByRole('button', { name: 'Thêm SP', exact: true });
       await pick(VAR1.sku);
       await expect(add, 'chưa nhập giá và số lượng: nút khoá').toBeDisabled();
       for (const bad of ['0', '-5', '-80000']) {
@@ -662,12 +671,12 @@ for (const frame of FRAMES) {
         await paste(quota, bad);
         await expect(add, `số lượng ${bad}: nút Thêm khoá`).toBeDisabled();
       }
-      const errText = async () => (await edited.locator('p.text-danger-fg').last().innerText()).trim();
+      const errText = async () => (await sheet.locator('p.text-danger-fg').last().innerText()).trim();
       const tryAdd = async (p: string, q: string, why: string, re: RegExp) => {
         await paste(price, p);
         await paste(quota, q);
         await add.click();
-        await expect(edited.locator('p.text-danger-fg').last(), why).toHaveText(re);
+        await expect(sheet.locator('p.text-danger-fg').last(), why).toHaveText(re);
         expect(await errText(), `${why}: không lộ tên trường hay chữ của framework`).not.toMatch(TECHNICAL);
       };
       await tryAdd(String(VAR1.retail), '10', 'giá bằng giá gốc', /thấp hơn giá đang bán/);
@@ -680,10 +689,10 @@ for (const frame of FRAMES) {
       await paste(quota, '10');
       await paste(perUser, '2');
       await add.click();
-      await expect(edited).toContainText(`${VAR1.name} (${VAR1.sku}) · ${vnd(80_000)} · đã bán 0/10 · giới hạn 2/khách`);
+      await expect(sheet).toContainText(`${VAR1.name} (${VAR1.sku}) · ${vnd(80_000)} · đã bán 0/10 · giới hạn 2/khách`);
       await pick(VAR1.sku);
       await tryAdd('70000', '5', 'cùng sản phẩm hai lần trong một đợt', /đã có trong đợt/);
-      await edited.getByRole('button', { name: /^Đổi lựa chọn/ }).click();
+      await sheet.getByRole('button', { name: /^Đổi lựa chọn/ }).click();
       await pick(VAR2.sku);
       await paste(price, '100000');
       await tryAdd('100000', String(VAR2.stock + 1), 'số lượng vượt tồn kho', /vượt tồn kho/);
@@ -703,13 +712,22 @@ for (const frame of FRAMES) {
       const item = (code: string) => list.locator('li').filter({ hasText: code });
       const chip = (name: string) => page.getByRole('group', { name: 'Lọc trạng thái mã' }).getByRole('button', { name, exact: true });
       const search = list.getByRole('searchbox', { name: 'Tìm mã' });
+      const sheet = page.getByRole('dialog');
+      const openCoupon = (codeText: string) => list.getByRole('button', { name: `Sửa mã ${codeText}`, exact: true }).click();
+      const closeSheet = async () => {
+        await sheet.getByRole('button', { name: 'Đóng', exact: true }).click();
+        await expect(sheet).toHaveCount(0);
+      };
       await search.fill('E2EW13');
 
       // Năm trạng thái theo ngày; mỗi dòng có giá trị, đơn tối thiểu, ngày, lượt dùng.
       await expect(item('E2EW13RUN')).toContainText('Đang chạy');
       await expect(item('E2EW13RUN')).toContainText('Giảm 10%, tối đa 30.000đ · đơn từ 100.000đ');
       await expect(item('E2EW13RUN')).toContainText(`${dmy(-5)} – ${dmy(5)}`);
-      await expect(item('E2EW13RUN')).toContainText('Đã dùng 0/100 lượt · 1 lượt/khách');
+      await expect(item('E2EW13RUN')).toContainText('Đã dùng 0/100 lượt');
+      await openCoupon('E2EW13RUN');
+      await expect(sheet).toContainText('Đã dùng 0/100 lượt · 1 lượt/khách');
+      await closeSheet();
       await expect(item('E2EW13SOON')).toContainText('Sắp diễn ra');
       await expect(item('E2EW13SOON')).toContainText('Giảm 20.000đ');
       await expect(item('E2EW13SOON')).toContainText(`${dmy(3)} – ${dmy(10)}`);
@@ -718,7 +736,9 @@ for (const frame of FRAMES) {
       await expect(item('E2EW13OFF')).toContainText('Đã tắt');
       await expect(item('E2EW13DEAD'), 'mã tắt mà cũng hết hạn mang nhãn Đã tắt').toContainText('Đã tắt');
       await expect(item('E2EW13FULL')).toContainText('Hết lượt');
-      await expect(item('E2EW13FULL')).toContainText('Đã dùng 1/1 lượt · không giới hạn/khách');
+      await openCoupon('E2EW13FULL');
+      await expect(sheet).toContainText('Đã dùng 1/1 lượt · không giới hạn/khách');
+      await closeSheet();
       await expectCleanScreen(page, 'ma-giam-gia');
       await shot(page, 'ma-giam-gia', 'danh-sach');
 
@@ -801,8 +821,13 @@ for (const frame of FRAMES) {
       expect(await withDb((prisma) => prisma.coupon.count({ where: { code: { startsWith: 'E2EW13API' } } })), 'mã bị từ chối thì không được tạo').toBe(0);
 
       // Tạo bằng giao diện.
-      await page.getByRole('group', { name: 'Mục mã giảm giá' }).getByRole('button', { name: 'Tạo mã mới', exact: true }).click();
-      const form = page.getByTestId('coupon-create-form');
+      const openForm = () => page.getByRole('button', { name: 'Tạo mã', exact: true }).click();
+      await openForm();
+      const form = page.getByRole('dialog', { name: 'Tạo mã giảm giá' });
+      const expectCreated = async () => {
+        await expect(form, 'tạo xong thì ngăn đóng').toHaveCount(0);
+        await expect(page.getByText('Đã tạo mã giảm giá!').last()).toBeVisible();
+      };
       const code = form.getByRole('textbox', { name: 'Mã giảm giá', exact: true });
       const type = form.getByRole('combobox', { name: 'Loại mã giảm giá' });
       const value = form.getByRole('textbox', { name: 'Giá trị' });
@@ -827,9 +852,10 @@ for (const frame of FRAMES) {
       await expectCleanScreen(page, 'ma-giam-gia-form');
       await shot(page, 'ma-giam-gia', 'form-tao');
       await submit.click();
-      await expect(form.getByText('Đã tạo mã giảm giá!')).toBeVisible();
+      await expectCreated();
 
       // Ngày hết hạn sớm hơn ngày bắt đầu, ngày hết hạn đã qua: báo ngay, khoá nút, không gửi gì.
+      await openForm();
       await paste(code, 'E2EW13LATE');
       await paste(startDay, dmyDigits(5));
       await paste(endDay, dmyDigits(2));
@@ -853,9 +879,10 @@ for (const frame of FRAMES) {
       await paste(perUser, '1');
       await paste(endDay, dmyDigits(10));
       await submit.click();
-      await expect(form.getByText('Đã tạo mã giảm giá!')).toBeVisible();
+      await expectCreated();
 
-      // Lỗi từ máy chủ hiện bằng tiếng Việt ngay dưới nút: % quá 100, số âm, thiếu trần, trùng mã.
+      // Lỗi từ máy chủ hiện bằng tiếng Việt ngay cạnh nút: % quá 100, số âm, thiếu trần, trùng mã.
+      await openForm();
       const tryBad = async (why: string, fill: () => Promise<void>, re: RegExp) => {
         await fill();
         await expect(submit, `${why}: nút Tạo mở để máy chủ trả lời`).toBeEnabled();
@@ -893,32 +920,38 @@ for (const frame of FRAMES) {
       await expect(form.locator('p.text-danger-fg').last()).toContainText('đã tồn tại');
 
       // Danh sách sau khi tạo: giá trị, trần giảm, đơn tối thiểu, lượt dùng, ngày; trạng thái đúng theo ngày.
-      await page.getByRole('group', { name: 'Mục mã giảm giá' }).getByRole('button', { name: 'Mã đã tạo', exact: true }).click();
+      await form.getByRole('button', { name: 'Đóng', exact: true }).click();
+      await page.getByRole('alertdialog').getByRole('button', { name: /^Bỏ/ }).click();
+      await expect(form).toHaveCount(0);
       await search.fill('E2EW13PCT');
       await expect(item('E2EW13PCT')).toContainText('Sắp diễn ra');
       await expect(item('E2EW13PCT')).toContainText('Giảm 20%, tối đa 50.000đ · đơn từ 200.000đ');
       await expect(item('E2EW13PCT')).toContainText(`${dmy(1)} – ${dmy(15)}`);
-      await expect(item('E2EW13PCT')).toContainText('Đã dùng 0/100 lượt · 2 lượt/khách');
+      await openCoupon('E2EW13PCT');
+      await expect(sheet).toContainText('Đã dùng 0/100 lượt · 2 lượt/khách');
+      await closeSheet();
       await search.fill('E2EW13AMT');
       await expect(item('E2EW13AMT')).toContainText('Đang chạy');
       await expect(item('E2EW13AMT')).toContainText('Giảm 30.000đ · đơn từ 100.000đ');
       await expect(item('E2EW13AMT')).toContainText(`${dmy(0)} – ${dmy(10)}`);
       await expect(item('E2EW13AMT')).toContainText('Đã dùng 0 lượt');
-      await expect(item('E2EW13AMT')).toContainText('1 lượt/khách');
       await expect(item('E2EW13LATE')).toHaveCount(0);
       await expect(item('E2EW13BAD')).toHaveCount(0);
       expect(await withDb((prisma) => prisma.coupon.count({ where: { code: { in: ['E2EW13LATE', 'E2EW13BAD'] } } })), 'mã bị chặn thì không được tạo').toBe(0);
 
       // Gia hạn và tắt/bật: ngày hết hạn theo giờ VN, tắt đổi nhãn.
       const amt = item('E2EW13AMT');
-      await amt.getByRole('textbox', { name: 'Đổi ngày hết hạn mã E2EW13AMT' }).fill(dmyDigits(20));
-      await amt.getByRole('button', { name: 'Lưu hạn', exact: true }).click();
+      await openCoupon('E2EW13AMT');
+      await expect(sheet).toContainText('1 lượt/khách');
+      await sheet.getByRole('textbox', { name: 'Đổi ngày hết hạn mã E2EW13AMT' }).fill(dmyDigits(20));
+      await sheet.getByRole('button', { name: 'Lưu hạn', exact: true }).click();
       await expect(page.getByText(`Đã đổi hạn mã E2EW13AMT đến hết ${dmy(20)}.`)).toBeVisible();
       await expect(amt).toContainText(`${dmy(0)} – ${dmy(20)}`);
-      await amt.getByRole('button', { name: 'Tắt mã', exact: true }).click();
+      await sheet.getByRole('button', { name: 'Tắt mã', exact: true }).click();
       await page.getByRole('alertdialog').getByRole('button', { name: 'Tắt mã', exact: true }).click();
       await expect(amt).toContainText('Đã tắt');
-      await expect(amt.getByRole('button', { name: 'Bật lại', exact: true })).toBeVisible();
+      await expect(sheet.getByRole('button', { name: 'Bật lại', exact: true })).toBeVisible();
+      await closeSheet();
       await expectCleanScreen(page, 'ma-giam-gia-sau-tao');
       await shot(page, 'ma-giam-gia', 'sau-khi-tao');
       expectCleanWatch('ma-giam-gia', w, [{ status: 400, path: /\/admin\/coupons/, why: 'thử số âm, % quá 100' }, { status: 409, path: /\/admin\/coupons/, why: 'thử mã trùng' }]);
@@ -929,16 +962,15 @@ for (const frame of FRAMES) {
       const w = watch(page);
       await openAdmin(page);
 
-      // Tổng quan chỉ số: số trên thẻ bằng số của API đọc ngay lúc kiểm; phần đơn của spec (đọc từ DB theo mã E2EW13-) nằm trong số tổng.
-      const openStats = () => gotoNav(page, 'Tổng quan chỉ số');
+      // Bốn số đầu tab Doanh thu: bằng số của API đọc ngay lúc kiểm; phần đơn của spec (đọc từ DB theo mã E2EW13-) nằm trong số tổng.
+      const openStats = () => gotoNav(page, 'Báo cáo');
       await openStats();
       const mineAll = await ownOrders(null, null);
       expect(mineAll, 'DB có đủ đơn seed của spec').toEqual(partOf(ORDERS));
-      const revenueCard = page.locator('div.shadow-card').filter({ hasText: 'Doanh thu đã thu' }).first();
       await expectMatchesApi(page, openStats, async () => {
         const stats = await readStats();
-        await expect(revenueCard.locator('.text-2xl')).toHaveText(vnd(stats.totalRevenue));
-        await expect(page.locator('div.shadow-card').filter({ hasText: 'Tổng đơn hàng' }).first().locator('.text-2xl')).toHaveText(String(stats.totalOrders));
+        await expect(page.locator('[data-stat="Doanh thu đã thu"] .text-lg')).toHaveText(vnd(stats.totalRevenue));
+        await expect(page.locator('[data-stat="Tổng đơn hàng"] .text-lg')).toHaveText(String(stats.totalOrders));
         expect(stats.totalRevenue, 'doanh thu đã thu gồm đơn đã giao đã thanh toán của spec').toBeGreaterThanOrEqual(mineAll.revenue);
         expect(stats.gmv, 'giá trị đơn gồm đơn đã xác nhận trở đi của spec').toBeGreaterThanOrEqual(mineAll.gmv);
         expect(stats.totalOrders, 'tổng đơn gồm đơn của spec').toBeGreaterThanOrEqual(mineAll.orders);
@@ -952,7 +984,7 @@ for (const frame of FRAMES) {
       };
       await openReports();
       const tile = (label: string) => page.locator(`[data-kpi="${label}"] dd`);
-      const preset = (name: string) => page.getByRole('button', { name, exact: true });
+      const period = page.getByRole('combobox', { name: 'Kỳ xem' });
       const from = page.getByRole('textbox', { name: 'Từ ngày', exact: true });
       const to = page.getByRole('textbox', { name: 'Đến ngày', exact: true });
       /** Mọi ô số liệu của màn bằng số của API cho khoảng đó, đọc ngay lúc kiểm; lệch thì mở lại Báo cáo, chọn lại khoảng (`pick`) và đọc lại. */
@@ -971,8 +1003,7 @@ for (const frame of FRAMES) {
       // Mặc định 30 ngày; các mốc nhanh 7, 30, 90 ngày: số bằng API và gồm đơn của spec (đọc từ DB theo mã E2EW13- và ngày giờ VN); dòng chú thích nói đúng ngày và số ngày.
       for (const [key, name, days] of [['r7', '7 ngày', 7], ['r30', '30 ngày', 30], ['r90', '90 ngày', 90]] as const) {
         const pickPreset = async () => {
-          await preset(name).click();
-          await expect(preset(name)).toHaveAttribute('aria-pressed', 'true');
+          await period.selectOption({ label: name });
         };
         await pickPreset();
         const fromKey = ymd(RANGES[key][0]);
@@ -985,8 +1016,6 @@ for (const frame of FRAMES) {
         expect(t.orders, `${name}: số đơn gồm đơn của spec`).toBeGreaterThanOrEqual(mine.orders);
         expect(t.cancelled, `${name}: đơn huỷ gồm đơn của spec`).toBeGreaterThanOrEqual(mine.cancelled);
         await expect(page.getByText(new RegExp(`${escapeRe(dmy(RANGES[key][0]))} – ${escapeRe(dmy(0))} \\(${days} ngày\\)`))).toBeVisible();
-        await expect(from).toHaveValue(dmy(RANGES[key][0]));
-        await expect(to).toHaveValue(dmy(0));
         await expectCleanScreen(page, `bao-cao-${name}`);
         if (key === 'r7') await shot(page, 'bao-cao', '7-ngay');
       }
@@ -994,11 +1023,12 @@ for (const frame of FRAMES) {
 
       // Tuỳ chọn: một ngày có đơn (đơn A, ngày -2) cho đúng số tiền của đơn.
       const pickDay = async () => {
+        await period.selectOption('custom');
         await paste(from, dmyDigits(-2));
         await paste(to, dmyDigits(-2));
         await expect(from).toHaveValue(dmy(-2));
         await expect(to).toHaveValue(dmy(-2));
-        await expect(preset('7 ngày')).toHaveAttribute('aria-pressed', 'false');
+        await expect(period).toHaveValue('custom');
       };
       await pickDay();
       const one = await expectTiles(ymd(-2), ymd(-2), 'một ngày tuỳ chọn', pickDay);
@@ -1037,6 +1067,7 @@ for (const frame of FRAMES) {
 
       // Kỳ trống: một tuần năm 2019 không có đơn nào. Mọi ô là 0, có câu "Không có đơn", không NaN, không chia cho 0.
       const pickEmpty = async () => {
+        await period.selectOption('custom');
         await paste(from, EMPTY.typedFrom);
         await paste(to, EMPTY.typedTo);
         await expect(from).toHaveValue('01/03/2019');
@@ -1046,7 +1077,9 @@ for (const frame of FRAMES) {
       expect([empty.revenue, empty.gmv, empty.orders, empty.cancelled, empty.partialRefund], 'kỳ trống: API trả toàn số 0').toEqual([0, 0, 0, 0, 0]);
       await expect(page.getByText('Không có đơn nào trong khoảng ngày này.')).toBeVisible();
       await expect(page.locator('tr[data-day]'), 'kỳ trống: không có dòng ngày nào').toHaveCount(0);
+      await page.getByRole('tab', { name: 'Nguồn khách' }).click();
       await expect(page.getByText('Không có khách mới nào trong khoảng ngày này.')).toBeVisible();
+      await page.getByRole('tab', { name: 'Doanh thu' }).click();
       await expectCleanScreen(page, 'bao-cao-ky-trong');
       await shot(page, 'bao-cao', 'ky-trong');
       const dl = page.waitForEvent('download', { timeout: 15_000 }).catch(() => null);
@@ -1062,7 +1095,7 @@ for (const frame of FRAMES) {
       expectCleanWatch('bao-cao', w);
     });
 
-    test('4. Hoa hồng & giá sỉ: tiền và giá sỉ, form sửa %, đặt cả sản phẩm, về mặc định, nhập CSV xem trước', async ({ page }) => {
+    test('4. Hoa hồng, tab Mức hoa hồng: tiền và giá sỉ, form sửa %, đặt cả sản phẩm, về mặc định, nhập CSV xem trước', async ({ page }) => {
       test.setTimeout(300_000);
       const w = watch(page);
       const pct = (n: number) => `${n.toLocaleString('vi-VN', { maximumFractionDigits: 2 })}%`;
@@ -1092,11 +1125,14 @@ for (const frame of FRAMES) {
       expect((await putRate(`${W13}khong-co`, { rate: 5 })).status, 'biến thể không có thật').toBe(404);
 
       await openAdmin(page);
-      await gotoNav(page, 'Hoa hồng & giá sỉ');
-      await expect(page.getByRole('heading', { name: 'Hoa hồng & giá sỉ', level: 2 })).toBeVisible();
-      await expect(page.getByText(`Mức mặc định khi để trống: ${pct(defRate)}`)).toBeVisible();
-      await expect(page.getByText(`Trần mỗi biến thể: ${pct(maxRate)}`)).toBeVisible();
-      await page.getByRole('searchbox', { name: 'Tìm theo tên sản phẩm hoặc SKU' }).fill('E2EW13');
+      await gotoNav(page, 'Hoa hồng');
+      await expect(page.getByRole('tab', { name: 'Mức hoa hồng', exact: true })).toHaveAttribute('aria-selected', 'true');
+      await expect(page.getByText(`Để trống thì hưởng mức mặc định ${pct(defRate)}, trần ${pct(maxRate)}`)).toBeVisible();
+      const openMore = async (item: string) => {
+        await page.getByRole('button', { name: 'Thêm', exact: true }).click();
+        await page.getByRole('menuitem', { name: item, exact: true }).click();
+      };
+      await page.getByRole('searchbox', { name: 'Tìm theo tên sản phẩm hoặc mã hàng' }).fill('E2EW13');
       const card = page.locator('[data-commission-product]').filter({ hasText: PRODUCT.name });
       await expect(card).toHaveCount(1);
       const vrow = (sku: string) => card.locator('[data-commission-variation]').filter({ hasText: sku });
@@ -1180,6 +1216,9 @@ for (const frame of FRAMES) {
       await shot(page, 'hoa-hong', 'sau-khi-luu');
 
       // Áp một mức cho mọi biến thể chưa có %: chỉ kiểm ô và hộp xác nhận, bấm Huỷ để không đổi biến thể nào của DB dùng chung.
+      await openMore('Áp một mức cho nhiều món');
+      const drawer = page.getByRole('dialog');
+      await expect(drawer).toBeVisible();
       const fillBox = page.getByRole('textbox', { name: '% áp cho biến thể chưa có %', exact: true });
       if (await fillBox.count()) {
         const fillBtn = page.getByRole('button', { name: 'Áp dụng', exact: true }).first();
@@ -1197,7 +1236,11 @@ for (const frame of FRAMES) {
         await expect(dialog).toContainText('Đặt 10% cho');
         await dialog.getByRole('button', { name: 'Huỷ', exact: true }).click();
         expect(w.posts.filter((p) => /fill-missing/.test(p)), 'huỷ thì không gửi lệnh áp hàng loạt').toEqual([]);
+        await fillBox.fill('');
       } else note('hoa-hong', 'không còn biến thể hàng Tubu thiếu %: ô áp hàng loạt không hiện');
+      await drawer.getByRole('button', { name: 'Đóng', exact: true }).click();
+      await expect(drawer).toHaveCount(0);
+      await openMore('Nhập hoa hồng từ Excel');
 
       // Nhập CSV: chỉ xem trước (không bấm Áp dụng). Mỗi dòng một trạng thái, lời báo tiếng Việt.
       const csv = [`${VAR1.sku},15`, `${VAR2.sku},${maxRate + 5}`, 'E2EW13-KHONGCO,5', `${VAR1.sku},16`, 'E2EW13-V9,abc', `${VAR2.sku},mặc định`].join('\n');
@@ -1220,7 +1263,7 @@ for (const frame of FRAMES) {
       expectCleanWatch('hoa-hong', w);
     });
 
-    test('5. Thuế TNCN hoa hồng: tổng theo tháng giờ Việt Nam, MST/CCCD, tiền, tháng trống, lệnh rút cũ', async ({ page }) => {
+    test('5. Hoa hồng, tab Thuế: tổng theo tháng giờ Việt Nam, MST/CCCD, tiền, tháng trống, lệnh rút cũ', async ({ page }) => {
       test.setTimeout(300_000);
       const w = watch(page);
       const cur = new Date(CLOCK.at + VN_OFFSET_MS).toISOString().slice(0, 7);
@@ -1245,8 +1288,9 @@ for (const frame of FRAMES) {
 
       await openAdmin(page);
       const openTax = async () => {
-        await gotoNav(page, 'Thuế TNCN hoa hồng');
-        await expect(page.getByRole('heading', { name: 'Thuế TNCN hoa hồng', level: 2 })).toBeVisible();
+        await gotoNav(page, 'Hoa hồng');
+        await page.getByRole('tab', { name: 'Thuế', exact: true }).click();
+        await expect(page.getByRole('region', { name: 'Thuế thu nhập cá nhân theo tháng', exact: true })).toBeVisible();
       };
       await openTax();
       /** Tổng của tháng `ym` trên màn bằng số của API đọc ngay lúc kiểm; lệch (spec khác vừa ghi lệnh chi) thì mở lại màn, chọn lại tháng và đọc lại. */
@@ -1297,7 +1341,7 @@ for (const frame of FRAMES) {
 
       // Bỏ trống ô tháng: không báo lỗi lạ, không giữ số của tháng trước.
       await page.getByLabel('Tháng báo cáo: tháng', { exact: true }).selectOption('');
-      const afterBlank = (await page.getByRole('heading', { name: 'Khấu trừ thuế TNCN theo tháng' }).locator('xpath=ancestor::section[1]').innerText()).replace(/\s+/g, ' ');
+      const afterBlank = (await page.getByRole('region', { name: 'Thuế thu nhập cá nhân theo tháng', exact: true }).innerText()).replace(/\s+/g, ' ');
       note('thue-tncn', `bỏ trống ô tháng, vùng báo cáo hiện: ${afterBlank}`);
       expect(afterBlank, 'bỏ trống tháng: không NaN/undefined').not.toMatch(/NaN|undefined|Invalid|\[object/);
       expect(afterBlank, 'bỏ trống tháng: không giữ số của tháng trước').not.toContain('Tổng tháng');
@@ -1310,7 +1354,7 @@ for (const frame of FRAMES) {
       const order = legacy.locator('div.rounded-card').filter({ hasText: 'Vietcombank' }).filter({ hasText: CTV_A.name });
       await expect(order).toHaveCount(1);
       await expect(order).toContainText(vnd(500_000));
-      await expect(order).toContainText(`CTV: ${CTV_A.name} · mã E2EW13CA1`);
+      await expect(order).toContainText(`Cộng tác viên: ${CTV_A.name} · mã E2EW13CA1`);
       await expect(order).toContainText('Vietcombank · STK 0123456789 · NGUYEN VAN A');
       await expect(order).toContainText(/\d{2}:\d{2} \d{2}\/\d{2}\/\d{4}/);
       const postsBefore = w.posts.length;
@@ -1338,7 +1382,7 @@ for (const frame of FRAMES) {
       }
       if ((await paidRow.count()) === 0) note('thue-tncn', `không thấy lệnh đã chi của CTV A, vùng lệnh cũ hiện: ${(await legacy.innerText()).replace(/\s+/g, ' ').slice(0, 1500)}`);
       await expect(paidRow).toHaveCount(1);
-      await expect(paidRow).toContainText(`Hoa hồng ${vnd(6_000_000)} · khấu trừ thuế TNCN ${vnd(600_000)} · MST/CCCD ${CTV_A.taxId}`);
+      await expect(paidRow).toContainText(`Hoa hồng ${vnd(6_000_000)} · khấu trừ thuế thu nhập cá nhân ${vnd(600_000)} · MST/CCCD ${CTV_A.taxId}`);
       await expect(paidRow).toContainText('Đã chuyển khoản lúc: 00:30 01/03/2026');
       await expect(paidRow, 'lệnh chuyển hoa hồng vào Ví không nhầm với lệnh ngân hàng').toContainText('Chuyển vào Ví Tubu');
       await expectCleanScreen(page, 'thue-tncn-da-chi');

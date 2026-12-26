@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { COPY_DRAFT_MAX_BATCH, type CatalogAuditResponse } from '@tubutree/shared-types';
 import { findProductCopyFallback } from '@tubutree/app-core/commerce/product-copy-fallback';
 import { buildPancakeFixCsv, pancakeFixCsvFilename } from '@tubutree/app-core/commerce/catalog-pancake-csv';
@@ -14,11 +14,11 @@ import {
   type CatalogIssueRow,
   type CopyStatus,
 } from '@tubutree/app-core/commerce/catalog-quality-audit';
-import Link from 'next/link';
 import { ApiError } from '@/lib/client-api';
 import { loadErrorText } from '@/lib/admin-error-text';
+import { useSection } from '@/components/admin/section-hash';
 import { BTN_SECONDARY, LoadError, Notice } from '@/components/admin/ui';
-import { AdvisorStatsCard } from './advisor-stats-card';
+import { SegmentedTabs } from '@/components/ui/segmented-tabs';
 import { CatalogCategoryBulk } from './catalog-category-bulk';
 import { CatalogBulkEdit } from './catalog-bulk-edit';
 import { CatalogCopyReview, type CurrentCopy } from './catalog-copy-review';
@@ -28,9 +28,12 @@ import { CatalogHygieneCard } from './catalog-hygiene-card';
 import { CatalogIngredientsFill } from './catalog-ingredients-fill';
 import { CatalogIssueList } from './catalog-issue-list';
 import { CatalogListEdit } from './catalog-list-edit';
+import { CatalogPriceSheet } from './catalog-price-sheet';
 import { CatalogSeoBulk } from './catalog-seo-bulk';
 import { downloadCsvText, getCatalogAudit } from './catalog-quality-api';
+import { WpImageTriage } from './catalog-wp-images/wp-image-triage';
 import { PancakeZeroPriceCard } from './pancake-zero-price-card';
+import { PricingPreviewCard } from './pricing-preview-card';
 
 const hasFallbackCopy = (slug: string) => findProductCopyFallback(slug) !== undefined;
 
@@ -51,10 +54,11 @@ function urlIssueFilter(): Exclude<IssueFilter, 'all'> | null {
 
 const loadFailureText = (e: unknown): string =>
   e instanceof ApiError && e.status === 403
-    ? 'Tài khoản này không có quyền xem mục Kiểm tra catalog (chỉ dành cho quản trị viên).'
+    ? 'Tài khoản này không có quyền xem mục Kiểm tra sản phẩm (chỉ dành cho quản trị viên).'
     : `Không đọc được catalog. ${loadErrorText(e)}`;
 
-export function CatalogQualityTab() {
+/** Tab Lỗi dữ liệu: kết quả quét đêm đứng đầu, rồi kiểm tra theo yêu cầu và hai cách sửa nhiều món. */
+function DataIssues() {
   const [open, setOpen] = useState(true);
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -164,7 +168,7 @@ export function CatalogQualityTab() {
             onClick={() => setOpen((v) => !v)}
             className="flex min-h-[44px] w-full items-center justify-between gap-2 px-3 py-2 text-left font-display text-lg font-semibold text-stone-900"
           >
-            <span>Kiểm tra chất lượng Catalog</span>
+            <span>Kiểm tra giá, tồn kho và nội dung</span>
             <span aria-hidden="true" className="text-sm text-stone-500">
               {open ? 'Thu gọn' : 'Mở rộng'}
             </span>
@@ -231,12 +235,6 @@ export function CatalogQualityTab() {
                     Thiếu thành phần <Count n={missingIngredients.length} />
                   </FilterChip>
                 </div>
-                <Link
-                  href="/admin/catalog-wp-images"
-                  className="inline-flex min-h-[44px] items-center text-sm font-medium text-forest-700 underline underline-offset-2 sm:min-h-[36px]"
-                >
-                  Bổ sung ảnh hàng loạt (kéo-thả, dán ảnh)
-                </Link>
                 <div role="group" aria-label="Lọc theo tình trạng mô tả" className="flex flex-wrap gap-2">
                   <FilterChip active={copyFilter === 'any'} onPress={() => setCopyFilter('any')}>
                     Mọi tình trạng mô tả
@@ -282,11 +280,62 @@ export function CatalogQualityTab() {
           </div>
         </div>
       </section>
-      <CatalogCategoryBulk />
       <CatalogListEdit />
       <CatalogBulkEdit />
+    </div>
+  );
+}
+
+const SECTIONS = ['loi-du-lieu', 'thieu-anh', 'gia', 'danh-muc'] as const;
+type CatalogSection = (typeof SECTIONS)[number];
+const TABS: { key: CatalogSection; label: string }[] = [
+  { key: 'loi-du-lieu', label: 'Lỗi dữ liệu' },
+  { key: 'thieu-anh', label: 'Thiếu ảnh' },
+  { key: 'gia', label: 'Giá' },
+  { key: 'danh-muc', label: 'Danh mục' },
+];
+const VIEWS: Record<CatalogSection, () => ReactNode> = {
+  'loi-du-lieu': () => <DataIssues />,
+  'thieu-anh': () => (
+    <div className="space-y-4">
+      <h2 className="sr-only">Sản phẩm thiếu ảnh</h2>
+      <WpImageTriage />
+      <p className="text-xs text-stone-600">
+        Duyệt thì ảnh được tải về và lưu vào sản phẩm, không dẫn link sang WordPress. Chỉ nhóm “Chắc chắn cùng sản phẩm” là cùng sản phẩm; các nhóm còn lại phải đối chiếu bao bì trước khi duyệt.
+      </p>
+    </div>
+  ),
+  gia: () => (
+    <>
       <PancakeZeroPriceCard />
-      <AdvisorStatsCard />
+      <PricingPreviewCard />
+      <CatalogPriceSheet />
+    </>
+  ),
+  'danh-muc': () => (
+    <>
+      <h2 className="sr-only">Sản phẩm chưa có danh mục</h2>
+      <CatalogCategoryBulk />
+    </>
+  ),
+};
+
+/**
+ * "Kiểm tra sản phẩm": bốn tab con theo dấu # (`/admin?tab=catalogQuality#thieu-anh`). Tab con chỉ dựng khi mở lần đầu, rời đi thì ẩn chứ không gỡ:
+ * kết quả kiểm, thành phần đang gõ và bảng gợi ý đang chọn chưa lưu còn nguyên.
+ */
+export function CatalogQualityTab() {
+  const [section, setSection] = useSection(SECTIONS);
+  const [opened, setOpened] = useState<ReadonlySet<CatalogSection>>(new Set([section]));
+  if (!opened.has(section)) setOpened(new Set([...opened, section]));
+  return (
+    <div className="space-y-3">
+      <SegmentedTabs items={TABS} value={section} label="Mục Kiểm tra sản phẩm" scroll onChange={(key) => setSection(SECTIONS.find((s) => s === key) ?? SECTIONS[0])} />
+      {SECTIONS.filter((s) => opened.has(s)).map((s) => (
+        <div key={s} hidden={s !== section}>
+          {VIEWS[s]()}
+        </div>
+      ))}
     </div>
   );
 }

@@ -16,6 +16,7 @@ import {
   type WpRowState,
 } from '@/lib/wp-image-candidates';
 import type { Tone } from '@/lib/recycling';
+import { invalidateInbox } from '@/lib/admin-client';
 import { formatDateTime } from '@/lib/format-date';
 import { actionErrorText, loadErrorText } from '@/lib/admin-error-text';
 import { useConfirm } from '@/components/admin/confirm-dialog';
@@ -119,6 +120,10 @@ export function WpImageTriage() {
             ? `Đã bỏ qua "${row.name}".`
             : `Đã đưa "${row.name}" về danh sách chờ duyệt.`;
       setMsg({ ok: true, text });
+      if (action.kind === 'approve' || action.kind === 'upload') {
+        void qc.invalidateQueries({ queryKey: ['admin-category-products'] });
+        void invalidateInbox(qc);
+      }
     },
     onError: (e, vars, ctx) => {
       if (ctx?.previous) qc.setQueryData(KEY, ctx.previous);

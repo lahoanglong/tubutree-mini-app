@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useAuth } from '@/lib/auth-context';
 import { EcoFactsCard } from '@/components/admin/eco-facts-card';
+import { HelpDrawerButton } from '@/components/admin/help-drawer-button';
 import BackLink from '@/components/back-link';
 
 /** "Sự thật xanh" có nguồn cho nhãn thẻ, trang sản phẩm và Hộ chiếu Xanh. Chỉ ADMIN: các điểm cuối `admin/eco-facts` của API chỉ nhận ADMIN. */
@@ -22,18 +23,23 @@ export default function EcoFactsAdminPage() {
   if (user?.role !== 'ADMIN') return <Center>Chỉ quản trị viên mới duyệt được sự thật xanh.</Center>;
 
   return (
-    <main id="admin-main" className="mx-auto w-full max-w-2xl px-4 py-6 text-stone-900 md:max-w-4xl">
+    <main id="admin-main" className="mx-auto w-full max-w-2xl px-4 py-4 text-stone-900 md:max-w-4xl">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="min-w-0 break-words font-display text-xl font-semibold">Sự thật xanh</h1>
+        <div className="flex min-w-0 items-center gap-2">
+          <h1 className="min-w-0 break-words font-display text-xl font-semibold">Sự thật xanh</h1>
+          <HelpDrawerButton title="Sự thật xanh dùng thế nào">
+            <p>Mỗi dòng là một sự thật về bao bì hay giấy tờ của một sản phẩm, kèm link nguồn. Không ghi số khi chưa có nguồn.</p>
+            <p>
+              Chỉ dòng đã duyệt mới hiện cho khách. Trên thẻ và trang sản phẩm: khi công tắc &quot;Nhãn xanh có nguồn&quot; bật ở Cấu hình. Trong Hộ chiếu Xanh: khi công tắc
+              &quot;Hộ chiếu Xanh&quot; bật ở Trung tâm tăng trưởng.
+            </p>
+          </HelpDrawerButton>
+        </div>
         <BackLink href="/admin" showOnPhone>
           ← Trang quản trị
         </BackLink>
       </div>
-      <p className="mt-1 text-sm text-stone-600">
-        Mỗi dòng là một sự thật về bao bì hay giấy tờ của một sản phẩm, kèm link nguồn. Chỉ dòng đã duyệt mới hiện cho khách, và chỉ khi cờ eco.product_badges_enabled
-        (nhãn, trang sản phẩm) hoặc eco.passport_enabled (Hộ chiếu Xanh) bật ở Cấu hình. Không ghi số khi chưa có nguồn.
-      </p>
-      <div className="mt-4">
+      <div className="mt-2">
         <EcoFactsCard />
       </div>
     </main>

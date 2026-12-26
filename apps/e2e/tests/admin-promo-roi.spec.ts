@@ -1,7 +1,7 @@
 import { test, expect, type MockApi } from './support/mock-api';
 
 /**
- * Admin `/admin/hieu-qua-khuyen-mai` (chỉ đọc): bốn số chính, chi phí, khách quay, theo ngày, cả shop; nhập biên lãi thì hiện lãi/lỗ.
+ * Tab Lãi lỗ của `/admin/su-kien-quay-qua`, mở bằng link cũ `/admin/hieu-qua-khuyen-mai` (chỉ đọc): bốn số chính, chi phí, khách quay, theo ngày, cả shop; nhập biên lãi thì hiện lãi/lỗ.
  * Kiểm ở 375px và 1440px: không tràn ngang. Mock mọi lệnh gọi /api/ nên KHÔNG cần API/DB. Có VISUAL_DIR thì chụp cả trang.
  */
 
@@ -60,6 +60,9 @@ function mockAdmin(api: MockApi, profit: number | null) {
   api.post('/auth/refresh', ADMIN_LOGIN);
   api.get('/cart', { items: [], couponCode: null, subtotal: 0, discount: 0, freeship: false, freeshipThreshold: 0, itemCount: 0 });
   api.get('/admin/analytics/promo-roi', DATA(profit));
+  api.get('/admin/event-wheel/events', DATA(null).events);
+  api.get('/admin/event-wheel/events/evnoel000001/stats', { spins: 3_100, players: 1_300, gifts: { REDEEMED: 140 }, giftOrders: 140, giftOrdersOverThreshold: 97, attachRate: 0.69, bySource: [] });
+  api.get('/admin/event-wheel/events/evnoel000001/campaign', { rates: [], missions: [], ratesByTier: false, stats: { daily: [{ day: '2026-12-24', spins: 900 }] } });
 }
 
 for (const vp of [
@@ -73,9 +76,11 @@ for (const vp of [
       window.localStorage.setItem('tubu_web_session', '1');
     });
     await page.goto('/admin/hieu-qua-khuyen-mai');
-    await expect(page.getByRole('heading', { name: 'Hiệu quả khuyến mãi' })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole('tab', { name: 'Lãi lỗ' })).toHaveAttribute('aria-selected', 'true', { timeout: 15_000 });
+    await expect(page).toHaveURL(/\/admin\/su-kien-quay-qua\?tab=lai-lo&su-kien=evnoel000001$/);
     await expect(page.locator('main')).toContainText('+48.120.000đ', { timeout: 15_000 });
-    await expect(page.locator('main section')).toHaveCount(4);
+    // Chi phí, khách quay, theo ngày, cả shop, lượt quay.
+    await expect(page.locator('main section')).toHaveCount(5);
     await expect(page.locator('main')).toContainText('Nhập biên lãi để xem lãi/lỗ');
     const dir = process.env.VISUAL_DIR;
     if (dir) await page.screenshot({ path: `${dir}/hieu-qua-khuyen-mai-${vp.width}.png`, fullPage: true });

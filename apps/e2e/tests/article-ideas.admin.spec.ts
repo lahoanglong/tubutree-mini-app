@@ -58,6 +58,8 @@ test('tab Ý tưởng ở 375px: duyệt và sửa', async ({ page, api }) => {
   await page.addStyleTag({ content: 'nextjs-portal{display:none!important}' });
   const a = await audit375(page);
   const taps = await probeTapTargets(page, { scope: '[aria-label="Ý tưởng bài viết"]' });
+  // `probeTapTargets` để trang cuộn dở: chip lấp ló dưới thanh đầu dính thì axe tính là vùng chạm bị che.
+  await page.evaluate(() => window.scrollTo(0, 0));
   const axe = (await runAxe(page)).filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => `${v.id} ${v.nodes[0]?.target.join(' ')}`);
   expect({ overflowX: a.overflowX, offscreen: a.offscreen, clippedText: a.clippedText, taps, axe }).toEqual({ overflowX: false, offscreen: [], clippedText: [], taps: [], axe: [] });
 

@@ -49,7 +49,7 @@ function mockAdmin(api: MockApi, readiness: ZonesReadinessDto) {
     totalUsers: 0, totalAffiliates: 0, totalProducts: 0, plantedTreesCount: 0, recentOrders: [],
   });
   // Các khối khác của khung quản trị (Hôm nay, hoàn tiền, thưởng đại lý, chi trả) không thuộc spec này: để chúng 404 thay vì mock giả.
-  api.allowUnmocked('GET /admin/ops/inbox', 'GET /admin/customer-refunds', 'GET /admin/orders', 'GET /admin/dealer-reward-claims', 'GET /admin/payouts', 'GET /me/loyalty/member-card', 'GET /admin/analytics/zone-funnel');
+  api.allowUnmocked('GET /admin/ops/inbox', 'GET /admin/customer-refunds', 'GET /admin/orders', 'GET /admin/dealer-reward-claims', 'GET /admin/payouts', 'GET /me/loyalty/member-card', 'GET /admin/analytics/zone-funnel', 'GET /admin/reports/revenue');
 }
 
 for (const width of [360, 768] as const) {
@@ -63,12 +63,13 @@ for (const width of [360, 768] as const) {
       await page.addInitScript(() => window.localStorage.setItem('tubu_web_session', '1'));
       await page.setViewportSize({ width, height: 900 });
       await page.goto('/admin?tab=dashboard');
-      await expect(page.getByRole('heading', { name: 'Sẵn sàng mở bán Thực phẩm và Hoa' })).toBeVisible();
+      await page.locator('summary', { hasText: 'Mở bán Thực phẩm và Hoa' }).click();
     };
+    const readiness = (page: import('@playwright/test').Page) => page.locator('details').filter({ hasText: 'Mở bán Thực phẩm và Hoa' });
 
     test('đúng như PROD hiện tại: bốn đèn đỏ, "Còn 4 điều kiện chưa đạt", chưa khu nào bật cho khách, không có nút mở bán', async ({ page, api }) => {
       await open(page, api, dto({ lights: PROD_NOW }));
-      const card = page.getByRole('region', { name: 'Sẵn sàng mở bán Thực phẩm và Hoa' });
+      const card = readiness(page);
       await expect(card.getByText('Còn 4 điều kiện chưa đạt')).toBeVisible();
       await expect(card.getByText('Hiện chưa bật khu nào cho khách.')).toBeVisible();
       await expect(card.getByText('Chưa đạt', { exact: true })).toHaveCount(4);
@@ -80,7 +81,7 @@ for (const width of [360, 768] as const) {
 
     test('đủ năm đèn: nhãn "Đủ điều kiện mở bán", năm dòng Đạt, khu vẫn chưa bật cho khách', async ({ page, api }) => {
       await open(page, api, dto({ lights: GREEN, ready: true, excludedWardCount: 12 }));
-      const card = page.getByRole('region', { name: 'Sẵn sàng mở bán Thực phẩm và Hoa' });
+      const card = readiness(page);
       await expect(card.getByText('Đủ điều kiện mở bán')).toBeVisible();
       await expect(card.getByText('Đạt', { exact: true })).toHaveCount(5);
       await expect(card.getByText('Chưa đạt', { exact: true })).toHaveCount(0);
@@ -90,7 +91,7 @@ for (const width of [360, 768] as const) {
     test('một đèn đỏ là chưa đủ: hàng rào TP.HCM tắt thì đèn Checkout đỏ và nói cách bật lại', async ({ page, api }) => {
       const lights = [...GREEN.slice(0, 4), bad('checkout', 'Checkout đóng an toàn', 'Công tắc zones.hcm_only_enabled đang TẮT: hàng Thực phẩm/Hoa giao được ra ngoài TP.HCM. Bật lại trước khi mở khu.')];
       await open(page, api, dto({ lights, ready: false, flags: { ...FLAGS, hcmOnlyEnabled: false } }));
-      const card = page.getByRole('region', { name: 'Sẵn sàng mở bán Thực phẩm và Hoa' });
+      const card = readiness(page);
       await expect(card.getByText('Còn 1 điều kiện chưa đạt')).toBeVisible();
       await expect(card.getByText(/zones\.hcm_only_enabled đang TẮT/)).toBeVisible();
     });

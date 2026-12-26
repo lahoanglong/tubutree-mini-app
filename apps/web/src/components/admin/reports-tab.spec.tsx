@@ -26,6 +26,11 @@ const mount = (ui: Parameters<typeof render>[0]) => {
   return r;
 };
 
+const pick = (c: HTMLElement, key: string) => selectValue(c.querySelector<HTMLSelectElement>('select[aria-label="Kỳ xem"]')!, key);
+const filters = (c: HTMLElement) => c.querySelectorAll<HTMLSelectElement>('select:not([aria-label="Kỳ xem"])');
+/** Tab "Nguồn khách" nằm sau dấu #. */
+const openSources = () => window.history.replaceState(null, '', '/admin?tab=reports#nguon-khach');
+
 const cell = (over: Record<string, unknown>) => ({ orders: 0, cancelled: 0, paidOrders: 0, gross: 0, partialRefund: 0, revenue: 0, gmv: 0, ...over });
 const REPORT = {
   range: { from: '2026-09-19', to: '2026-10-18', days: 30 },
@@ -57,6 +62,7 @@ const SOURCES = {
 };
 
 beforeEach(() => {
+  window.history.replaceState(null, '', '/admin?tab=reports');
   mocks.getSourceReport.mockResolvedValue(SOURCES);
   mocks.getVerticalFunnel.mockResolvedValue({ range: { from: '2026-09-19', to: '2026-10-18', days: 30 }, verticals: [] });
   vi.useFakeTimers({ toFake: ['Date'] });
@@ -74,6 +80,7 @@ describe('ReportsTab (D1-04: báo cáo theo khoảng ngày)', () => {
   it('mặc định 30 ngày gần nhất theo giờ VN và gọi API với đúng khoảng đó', async () => {
     const { container } = mount(<ReportsTab />);
     await flush();
+    pick(container, 'custom');
     const from = container.querySelector<HTMLInputElement>('input[aria-label="Từ ngày"]')!;
     const to = container.querySelector<HTMLInputElement>('input[aria-label="Đến ngày"]')!;
     expect([from.value, to.value]).toEqual(['19/09/2026', '18/10/2026']);
@@ -95,6 +102,7 @@ describe('ReportsTab (D1-04: báo cáo theo khoảng ngày)', () => {
   it('đổi khoảng ngày thì tải lại; khoảng quá 366 ngày báo lỗi và không gọi API', async () => {
     const { container } = mount(<ReportsTab />);
     await flush();
+    pick(container, 'custom');
     const from = container.querySelector<HTMLInputElement>('input[aria-label="Từ ngày"]')!;
     typeInto(from, '01102026');
     await flush();
@@ -111,6 +119,7 @@ describe('ReportsTab (D1-04: báo cáo theo khoảng ngày)', () => {
     await flush();
     mocks.getRevenueReport.mockClear();
     mocks.getSourceReport.mockClear();
+    pick(container, 'custom');
     const from = container.querySelector<HTMLInputElement>('input[aria-label="Từ ngày"]')!;
     const to = container.querySelector<HTMLInputElement>('input[aria-label="Đến ngày"]')!;
     const alerts = () => [...container.querySelectorAll('[role="alert"]')].filter((a) => !a.closest('[hidden]')).map((a) => a.textContent?.trim());
@@ -130,31 +139,24 @@ describe('ReportsTab (D1-04: báo cáo theo khoảng ngày)', () => {
     expect(mocks.getRevenueReport).toHaveBeenLastCalledWith({ from: '2026-10-20', to: '2026-10-25' });
   });
 
-  it('W13: làm khoảng ngày sai rồi sửa lại thì bộ lọc ở phần Tài chính và nhóm báo cáo nguồn còn giữ nguyên', async () => {
+  it('W13: làm khoảng ngày sai rồi sửa lại thì bộ lọc ở phần Tài chính còn giữ nguyên', async () => {
     const { container } = mount(<ReportsTab />);
     await flush();
-    const selects = () => container.querySelectorAll('select');
-    selectValue(selects()[0]!, 'PAID');
-    selectValue(selects()[1]!, 'OPEN');
-    const chip = () => Array.from(container.querySelectorAll('button')).find((b) => b.textContent === 'Khách mới theo đợt thẻ')!;
-    click(chip());
-    await flush();
-    expect(chip().getAttribute('aria-pressed')).toBe('true');
+    selectValue(filters(container)[0]!, 'PAID');
+    selectValue(filters(container)[1]!, 'OPEN');
+    pick(container, 'custom');
     const to = container.querySelector<HTMLInputElement>('input[aria-label="Đến ngày"]')!;
     typeInto(to, '01092026');
     await flush();
     typeInto(to, '18102026');
     await flush();
-    expect([selects()[0]!.value, selects()[1]!.value]).toEqual(['PAID', 'OPEN']);
-    expect(chip().getAttribute('aria-pressed')).toBe('true');
-    expect(mocks.getSourceReport).toHaveBeenLastCalledWith({ from: '2026-09-19', to: '2026-10-18' }, 'campaign');
+    expect([filters(container)[0]!.value, filters(container)[1]!.value]).toEqual(['PAID', 'OPEN']);
   });
 
   it('chọn nhanh 7 ngày', async () => {
     const { container } = mount(<ReportsTab />);
     await flush();
-    const chip = Array.from(container.querySelectorAll('button')).find((b) => b.textContent === '7 ngày')!;
-    click(chip);
+    pick(container, '7');
     await flush();
     expect(mocks.getRevenueReport).toHaveBeenLastCalledWith({ from: '2026-10-12', to: '2026-10-18' });
   });
@@ -183,6 +185,7 @@ describe('ReportsTab (D1-04: báo cáo theo khoảng ngày)', () => {
   });
 
   it('chuyển sang "Khách mới theo đợt thẻ": gọi báo cáo theo chiến dịch, cột đổi tên', async () => {
+    openSources();
     const { container } = mount(<ReportsTab sections={['sources']} />);
     await flush();
     const chip = Array.from(container.querySelectorAll('button')).find((b) => b.textContent === 'Khách mới theo đợt thẻ')!;
@@ -195,6 +198,7 @@ describe('ReportsTab (D1-04: báo cáo theo khoảng ngày)', () => {
   });
 
   it('bảng nguồn × tuần: khách mới, đơn đầu, đơn 2, doanh thu; tuần chưa đóng kỳ ghi "đang tăng"', async () => {
+    openSources();
     const { container } = mount(<ReportsTab />);
     await flush();
     expect(mocks.getSourceReport).toHaveBeenCalledWith({ from: '2026-09-19', to: '2026-10-18' }, 'source');
@@ -214,6 +218,7 @@ describe('ReportsTab (D1-04: báo cáo theo khoảng ngày)', () => {
   });
 
   it('chưa có khách nào lên đơn đầu: ô đơn 2 chỉ ghi số, không ghi "(— của có đơn đầu)" vì không có gốc để chia', async () => {
+    openSources();
     const empty = { week: '2026-10-12', source: 'unknown', label: 'Không rõ', newUsers: 2, firstOrderUsers: 0, secondOrderUsers: 0, revenue: 0, firstWindowClosed: true, secondWindowClosed: true };
     mocks.getSourceReport.mockResolvedValue({ ...SOURCES, rows: [empty], bySource: [{ source: 'unknown', label: 'Không rõ', newUsers: 2, firstOrderUsers: 0, secondOrderUsers: 0, revenue: 0 }] });
     const { container } = mount(<ReportsTab />);
@@ -228,6 +233,7 @@ describe('ReportsTab (D1-04: báo cáo theo khoảng ngày)', () => {
   it('chữ "Từ ngày" và "Đến ngày" xếp cùng hàng với ô ngày, có khoảng cách và căn giữa', async () => {
     const { container } = mount(<ReportsTab />);
     await flush();
+    pick(container, 'custom');
     for (const name of ['Từ ngày', 'Đến ngày']) {
       const input = container.querySelector<HTMLInputElement>(`input[aria-label="${name}"]`)!;
       const label = input.closest('label')!;
@@ -239,17 +245,22 @@ describe('ReportsTab (D1-04: báo cáo theo khoảng ngày)', () => {
   });
 
   it('khoảng quá 180 ngày: báo cáo nguồn báo lỗi và không gọi API (báo cáo doanh thu vẫn chạy tới 366 ngày)', async () => {
+    openSources();
     const { container } = mount(<ReportsTab />);
     await flush();
     mocks.getSourceReport.mockClear();
+    pick(container, 'custom');
     typeInto(container.querySelector<HTMLInputElement>('input[aria-label="Từ ngày"]'), '01012026');
     await flush();
     expect(container.textContent).toContain('tối đa 180 ngày');
     expect(mocks.getSourceReport).not.toHaveBeenCalled();
+    click([...container.querySelectorAll('[role="tab"]')].find((b) => b.textContent === 'Doanh thu')!);
+    await flush();
     expect(mocks.getRevenueReport).toHaveBeenLastCalledWith({ from: '2026-01-01', to: '2026-10-18' });
   });
 
   it('không có khách mới: nói rõ', async () => {
+    openSources();
     mocks.getSourceReport.mockResolvedValue({ ...SOURCES, rows: [], bySource: [], totals: { newUsers: 0, firstOrderUsers: 0, secondOrderUsers: 0, revenue: 0 } });
     const { container } = mount(<ReportsTab />);
     await flush();
@@ -259,12 +270,10 @@ describe('ReportsTab (D1-04: báo cáo theo khoảng ngày)', () => {
   it('chọn nhanh "Hôm nay" và "Hôm qua" theo ngày giờ VN (E-56)', async () => {
     const { container } = mount(<ReportsTab />);
     await flush();
-    const chip = (t: string) => Array.from(container.querySelectorAll('button')).find((b) => b.textContent === t)!;
-    click(chip('Hôm nay'));
+    pick(container, 'today');
     await flush();
     expect(mocks.getRevenueReport).toHaveBeenLastCalledWith({ from: '2026-10-18', to: '2026-10-18' });
-    expect(chip('Hôm nay').getAttribute('aria-pressed')).toBe('true');
-    click(chip('Hôm qua'));
+    pick(container, 'yesterday');
     await flush();
     expect(mocks.getRevenueReport).toHaveBeenLastCalledWith({ from: '2026-10-17', to: '2026-10-17' });
   });
@@ -279,7 +288,7 @@ describe('ReportsTab (D1-04: báo cáo theo khoảng ngày)', () => {
   it('chọn nhanh "Tháng trước" cho kỳ kê khai thuế', async () => {
     const { container } = mount(<ReportsTab />);
     await flush();
-    click(Array.from(container.querySelectorAll('button')).find((b) => b.textContent === 'Tháng trước')!);
+    pick(container, 'lastMonth');
     await flush();
     expect(mocks.getRevenueReport).toHaveBeenLastCalledWith({ from: '2026-09-01', to: '2026-09-30' });
   });
@@ -302,7 +311,7 @@ describe('ReportsTab (D1-04: báo cáo theo khoảng ngày)', () => {
       click(btn(container, 'Xuất CSV lệnh chuyển hoa hồng'));
       await flush();
       expect(mocks.downloadPayoutsCsv).toHaveBeenLastCalledWith(range, undefined);
-      const selects = container.querySelectorAll('select');
+      const selects = filters(container);
       selectValue(selects[0]!, 'PAID');
       click(btn(container, 'Xuất CSV lệnh chuyển hoa hồng'));
       await flush();
@@ -337,6 +346,7 @@ describe('ReportsTab (D1-04: báo cáo theo khoảng ngày)', () => {
       await flush();
       expect(mocks.downloadAccountingCsv).toHaveBeenCalledWith({ from: '2026-09-19', to: '2026-10-18' });
       expect(container.textContent).toContain('Đã tải doi-soat-ke-toan.csv');
+      pick(container, 'custom');
       typeInto(container.querySelector<HTMLInputElement>('input[aria-label="Từ ngày"]'), '01012024');
       await flush();
       expect(btn(container, 'Xuất CSV đối soát kế toán').disabled).toBe(true);
@@ -353,16 +363,17 @@ describe('ReportsTab (D1-04: báo cáo theo khoảng ngày)', () => {
       expect(mocks.downloadCtvLinksCsv).toHaveBeenCalledTimes(1);
       expect(mocks.downloadCtvLinksCsv.mock.calls[0]).toEqual([]);
       expect(container.textContent).toContain('Đã tải hoa-hong-ctv-theo-link-2026-10-18.csv');
+      pick(container, 'custom');
       typeInto(container.querySelector<HTMLInputElement>('input[aria-label="Từ ngày"]'), '01012024');
       await flush();
       expect(btn(container, 'Xuất CSV thuế TNCN').disabled).toBe(true);
       expect(btn(container, 'Xuất CSV hoa hồng theo link').disabled).toBe(false);
     });
 
-    it('câu chỉ sang tab thuế dùng đúng tên mục trên thanh bên ("Thuế TNCN hoa hồng")', async () => {
+    it('câu chỉ sang tab thuế dùng đúng tên mục trên thanh bên ("Hoa hồng") và tên tab ("Thuế")', async () => {
       const { container } = mount(<ReportsTab />);
       await flush();
-      expect(container.textContent).toContain('mục Thuế TNCN hoa hồng');
+      expect(container.textContent).toContain('mục Hoa hồng, tab Thuế');
       expect(container.textContent).not.toContain('Duyệt yêu cầu rút tiền');
     });
 
@@ -373,6 +384,7 @@ describe('ReportsTab (D1-04: báo cáo theo khoảng ngày)', () => {
       click(btn(container, 'Xuất CSV thuế TNCN'));
       await flush();
       expect(container.textContent).toContain('Bạn không có quyền.');
+      pick(container, 'custom');
       typeInto(container.querySelector<HTMLInputElement>('input[aria-label="Từ ngày"]'), '01012024');
       await flush();
       expect(btn(container, 'Xuất CSV thuế TNCN').disabled).toBe(true);
@@ -384,6 +396,7 @@ describe('ReportsTab (D1-04: báo cáo theo khoảng ngày)', () => {
 // D1-05: nhân viên chỉ thấy (và chỉ gọi API của) phần báo cáo thuộc nhóm việc của mình.
 describe('ReportsTab — phần theo nhóm việc', () => {
   it('marketing (chỉ "sources"): bảng nguồn khách, không gọi báo cáo doanh thu, không có nút xuất file tài chính', async () => {
+    openSources();
     const { container } = mount(<ReportsTab sections={['sources']} />);
     await flush();
     expect(mocks.getSourceReport).toHaveBeenCalled();

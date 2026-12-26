@@ -612,7 +612,7 @@ describe('/kho-qua — trạng thái trang', () => {
     expect(c.textContent).toContain('Miễn phí vận chuyển');
   });
 
-  it('một h1, không gắn đường dẫn Tài khoản, có thanh chuyển Đổi rác / Kho quà / Quà của tôi, vùng chạm đủ lớn', async () => {
+  it('một h1, không gắn đường dẫn Tài khoản, không hàng tab ba mục, vùng chạm đủ lớn', async () => {
     const c = await mount();
     expect(headingProblems(c)).toEqual([]);
     expect(unnamedControls(c)).toEqual([]);
@@ -626,10 +626,9 @@ describe('/kho-qua — trạng thái trang', () => {
     expect(c.querySelector('h1')?.closest('header')?.getAttribute('data-back-href')).toBe('/');
     // Một lối lùi: breadcrumb. PageHeader dùng parentHref nên không vẽ chevron "Về trang chủ" thứ hai.
     expect(c.querySelector('a[aria-label="Về trang chủ"]')).toBeNull();
-    const pills = c.querySelector('nav[aria-label="Đổi rác và Kho quà"]');
-    expect(pills?.querySelector('a[href="/doi-rac"]')).not.toBeNull();
-    expect(pills?.querySelector('a[href="/kho-qua"]')?.getAttribute('aria-current')).toBe('page');
-    expect(pills?.querySelector('a[href="/kho-qua/cua-toi"]')).not.toBeNull();
+    // "Quà của tôi" chỉ còn ở dòng của RewardsView.
+    expect(c.querySelector('[data-testid="ecosystem-nav-pills"]')).toBeNull();
+    expect(c.querySelectorAll('a[href="/kho-qua/cua-toi"]')).toHaveLength(1);
   });
 });
 

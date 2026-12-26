@@ -203,8 +203,8 @@ Gặp bất kỳ dòng nào dưới đây: DỪNG, chụp màn hình, ghi mã đ
 ### 1.4 Nhập mã mẫu vào Quản trị
 
 - **Ai**: Quản trị. **Ở đâu**: Quản trị, Mẫu thông báo.
-- **Làm**: mở dòng `ORDER_CONFIRMED`. Ô "Kênh" chọn "ZNS + trong app". Ô "Mã mẫu ZNS" nhập Template ID (chỉ số, tối đa 20 chữ số). Lưu. Làm tương tự cho `ORDER_SHIPPING`.
-- **Đúng là**: nhãn của dòng đổi thành "Gửi ZNS + trong app". Nếu thấy "Thiếu mã mẫu ZNS" nghĩa là chưa nhập mã.
+- **Làm**: gõ `ORDER_CONFIRMED` vào ô tìm mẫu tin, bấm "Sửa" ở dòng hiện ra. Ô "Kênh" chọn "Zalo + trong app". Ô "Mã mẫu Zalo" nhập Template ID (chỉ số, tối đa 20 chữ số). Lưu. Làm tương tự cho `ORDER_SHIPPING`.
+- **Đúng là**: nhãn của dòng đổi thành "Gửi Zalo + trong app". Nếu thấy "Thiếu mã mẫu Zalo" nghĩa là chưa nhập mã.
 - **Bằng chứng**: dòng trong Mẫu thông báo; hoặc Phụ lục P11.
 - **Hoàn tác**: đặt lại ô "Kênh" là "Trong app": khách chỉ còn nhận thông báo trong app.
 
@@ -215,7 +215,7 @@ Gặp bất kỳ dòng nào dưới đây: DỪNG, chụp màn hình, ghi mã đ
 - **Ai**: Người thử. **Ở đâu**: Zalo trên điện thoại.
 - **Làm**: đặt đơn T1 theo bước 2.2.
 - **Đúng là**: đặt đơn trong khung 07:30 đến 21:30 giờ VN thì trong khoảng 1 đến 2 phút, tin ZNS "Đơn TUBU… đã được xác nhận" tới Zalo của Người thử (COD thì tin tới ngay lúc đặt, vì COD vào thẳng "Đã xác nhận"). Đặt đơn từ 21:30 tới 07:30 thì tin ZNS được hoãn tới 07:30 sáng hôm sau, không bỏ: đó là giờ nghỉ Zalo, KHÔNG phải lỗi. Khung giờ đọc từ bốn khoá Cấu hình `notifications.zns_quiet_start_hour` (mặc định 21), `notifications.zns_quiet_start_minute` (30), `notifications.zns_quiet_end_hour` (7) và `notifications.zns_quiet_end_minute` (30); mốc đầu bằng mốc cuối là tắt giờ nghỉ. DB cũ còn giờ kết thúc 8 và phút 0 (migration không sửa dòng có sẵn) thì khung là 21:00–08:00 tới khi admin đổi. Muốn thử ban đêm thì đặt hai khoá giờ bằng nhau và hai khoá phút bằng nhau (vd 7:30 và 7:30), chờ tối đa 1 phút cho chắc cấu hình đã có hiệu lực rồi mới đặt đơn, và trả về 21:30 và 7:30 sau khi thử. Tin trong app vẫn lưu ngay.
-- **Bằng chứng**: Mẫu thông báo, dòng `ORDER_CONFIRMED`: số "lượt / 30 ngày" của dòng đó tăng 1 (nếu lỗi, dòng báo "<N> lượt ZNS lỗi trong 30 ngày, khách chưa nhận tin Zalo"); Phụ lục P4: dòng mới `channel = ZNS`, `status = SENT`. Lỗi thì `status = FAILED` hoặc `RETRYING`, cột `error` ghi "ZNS lỗi <mã>: <lời của Zalo>". Đặt đơn trong giờ nghỉ Zalo (khung đang đặt ở Cấu hình) thì dòng ở `status = PENDING` tới hết giờ nghỉ là đúng, không phải lỗi; lúc đó chưa có `SENT`.
+- **Bằng chứng**: Mẫu thông báo, dòng `ORDER_CONFIRMED`: số "lượt / 30 ngày" của dòng đó tăng 1 (nếu lỗi, dòng báo "<N> lượt gửi Zalo lỗi trong 30 ngày, khách chưa nhận tin Zalo"); Phụ lục P4: dòng mới `channel = ZNS`, `status = SENT`. Lỗi thì `status = FAILED` hoặc `RETRYING`, cột `error` ghi "ZNS lỗi <mã>: <lời của Zalo>". Đặt đơn trong giờ nghỉ Zalo (khung đang đặt ở Cấu hình) thì dòng ở `status = PENDING` tới hết giờ nghỉ là đúng, không phải lỗi; lúc đó chưa có `SENT`.
 - **Hoàn tác**: không có (tin đã gửi).
 
 > **Giả định cần xác nhận:** (1) **Định dạng số điện thoại.** Tubu lưu SĐT dạng `0xxxxxxxxx` và đổi sang `84xxxxxxxxx` (0 + 9 số thành 84 + 9 số) ngay trước khi gửi Zalo, theo ví dụ của Zalo; log và bản lưu vẫn giữ số gốc. Chưa kiểm chứng với Zalo thật. Nếu lỗi ghi về số điện thoại không hợp lệ thì đây là việc phải sửa mã (`zns.client.ts`), không phải lỗi mẫu. (2) `error = 0` từ Zalo nghĩa là Zalo nhận lệnh gửi, chưa chắc khách đã nhận được tin (khách không dùng Zalo hoặc tắt nhận thông báo vẫn có thể báo thành công). Đối chiếu bằng mắt trên điện thoại.
@@ -864,7 +864,7 @@ Không bỏ sót: để lại cấu hình thử là rủi ro thật.
 - [ ] Gian hàng đối tác thử: tạm nghỉ hoặc huỷ xuất bản nếu không phải đối tác thật.
 - [ ] Đánh giá thử: giữ hoặc ẩn ở Quản trị, Đánh giá.
 - [ ] Mã đơn thử đã ghi đủ ở B.7 để loại khỏi báo cáo doanh số/chuyển đổi (hệ thống không có cờ "đơn thử").
-- [ ] Nếu T13 đã huỷ: mã voucher "Miễn phí vận chuyển" của Người thử đã tắt (Quản trị, Khuyến mãi, Voucher, nút "Tắt mã"), vì huỷ đơn trả lại lượt dùng của mã.
+- [ ] Nếu T13 đã huỷ: mã voucher "Miễn phí vận chuyển" của Người thử đã tắt (Quản trị, Khuyến mãi và điểm, Mã giảm giá, bấm "Sửa" rồi "Tắt mã"), vì huỷ đơn trả lại lượt dùng của mã.
 - [ ] Người thử không còn bị khoá Đổi rác (bước 7.5 đã khoá): Quản trị, Khách hàng, Người dùng, mở khách, mục "Đổi rác" hiện nút "Khoá đổi rác" và không hiện "Mở khoá đổi rác".
 - [ ] Số dư Ví Tubu, Điểm Xanh, ngân hàng đối chiếu với bảng B.5 (cột "Sau"). Chênh lệch phải giải thích được bằng chính các đơn thử, điểm Đổi rác đã cộng ở 7.1 đến 7.3 và đã thu hồi ở 7.5, điểm thưởng đánh giá ở 8.2, và các quà đã đổi ở 7.4 (voucher và quà TREE không hoàn lại điểm).
 

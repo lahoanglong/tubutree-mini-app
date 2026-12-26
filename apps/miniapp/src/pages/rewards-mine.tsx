@@ -4,6 +4,7 @@ import { useSmartNavigate } from '../lib/smart-nav';
 import { GIFT_ATTACH_HINT, NEW_COUPON_BADGE, NEW_COUPON_PARAM, openingHoursText, sortRedemptions } from '@tubutree/app-core/reward-rules';
 import { redemptionCouponLine } from '@tubutree/app-core/redemption-coupon';
 import { couponUseCopy } from '@tubutree/app-core/coupon-use';
+import { wasteGiftLinks } from '@tubutree/app-core/waste-copy';
 import { useQuery } from '@tanstack/react-query';
 import { Ticket } from 'lucide-react';
 import type { GiftRedemption } from '../services/account-api';
@@ -105,7 +106,7 @@ function RewardsMineBody() {
   if (q.isError) return <ErrorState message={getLoadErrorMessage(q.error)} onRetry={() => q.refetch()} />;
   if (!q.data) return <div style={{ padding: 16 }}><Skeleton height={120} /></div>;
   if (q.data.length === 0) {
-    return <EmptyState art="box" heading="Bạn chưa đổi quà nào" ctaLabel="Đến Kho quà" onCta={() => goSmart(offersTabHref('/offers', 'rewards'))} />;
+    return <EmptyState art="box" heading="Bạn chưa đổi quà nào" ctaLabel={wasteGiftLinks.redeem} onCta={() => goSmart(offersTabHref('/offers', 'rewards'))} />;
   }
 
   return (

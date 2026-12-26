@@ -1,0 +1,266 @@
+// @vitest-environment jsdom
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
+import { adminNavGroups, adminTabs, searchTarget } from '@/app/admin/admin-tabs';
+import { redirectLegacyReportLink } from '@/app/admin/admin-url-state';
+import { click, flush, render, selectValue, typeInto, type Rendered } from '@/test-utils/dom';
+import { reportSectionsFor } from './report-sections';
+import { ReportsTab } from './reports-tab';
+
+const m = vi.hoisted(() => ({
+  stats: vi.fn(),
+  revenue: vi.fn(),
+  sources: vi.fn(),
+  vertical: vi.fn(),
+  campaign: vi.fn(),
+  zones: vi.fn(),
+  retention: vi.fn(),
+  advisor: vi.fn(),
+  retentionDaily: vi.fn(),
+  apiFetch: vi.fn(),
+}));
+vi.mock('@/lib/admin-client', async (orig) => ({ ...(await orig<typeof import('@/lib/admin-client')>()), getDashboardStats: m.stats, getRetentionDaily: m.retentionDaily }));
+vi.mock('@/lib/admin-reports-client', async (orig) => ({ ...(await orig<typeof import('@/lib/admin-reports-client')>()), getRevenueReport: m.revenue, getSourceReport: m.sources, getVerticalFunnel: m.vertical }));
+vi.mock('@/app/admin/campaign-readiness-api', () => ({ getCampaignReadiness: m.campaign }));
+vi.mock('@/app/admin/zones-readiness-api', () => ({ getZonesReadiness: m.zones }));
+vi.mock('@/app/admin/customer-retention-api', () => ({ getCustomerRetention: m.retention }));
+vi.mock('@/app/admin/catalog-quality-api', async (orig) => ({ ...(await orig<typeof import('@/app/admin/catalog-quality-api')>()), getAdvisorStats: m.advisor }));
+vi.mock('@/lib/client-api', async (orig) => ({ ...(await orig<typeof import('@/lib/client-api')>()), apiFetch: m.apiFetch }));
+
+const STATS = {
+  totalRevenue: 1_000_000, gmv: 1_200_000, codPendingValue: 100_000, dealerDebtOutstanding: 0, totalOrders: 12, pendingOrders: 1, shippingOrders: 2, deliveredOrders: 9, cancelledOrders: 0, returnedOrders: 0, returnRefundTotal: 0, pendingReturns: 0,
+  totalUsers: 30, totalAffiliates: 2, guestUsers: 3, totalProducts: 40, plantedTreesCount: 5, recentOrders: [{ id: 'o1', code: 'TBCU1', total: 1000, status: 'CONFIRMED', paymentMethod: 'COD', createdAt: '2026-12-26T00:00:00Z', user: null }],
+};
+const AI_OK = { enabled: true, providerInUse: 'x', selectedProvider: null, model: null, keyConfigured: true, gatewayInUse: false };
+const PRICE_OK = { thresholdVnd: 1000, scanned: 10, flagged: 0, lowPrice: 0, invalidDiscount: 0, customerFacing: 0, publicProductsLowBasePrice: 0 };
+const CAMPAIGN_OK = { coupons: [{ code: 'MAU', status: 'expired', startAt: '2026-12-01T00:00:00Z', endAt: '2026-12-13T00:00:00Z', usedCount: 1, usageLimit: null }], combos: [{ title: 'Combo mẫu', pct: 10, status: 'active' }], priceAnomalies: PRICE_OK, ai: AI_OK };
+const ZONES_OK = { ready: true, internalPreviewUserCount: 1, flags: { zonesEnabled: true, foodEnabled: true, flowerEnabled: true, internalPreviewEnabled: false }, lights: [{ key: 'a', label: 'Đèn mẫu', ok: true, detail: 'ổn' }] };
+
+const ADMIN_PROPS = { isAdmin: true, sections: reportSectionsFor(true, []) };
+const staffProps = (perm: string) => ({ isAdmin: false, sections: reportSectionsFor(false, [perm]) });
+
+let mounted: Rendered[] = [];
+const onOpen = vi.fn();
+const mount = async (props: { isAdmin: boolean; sections: ReturnType<typeof reportSectionsFor> } = ADMIN_PROPS, hash = '') => {
+  window.history.replaceState(null, '', `/admin?tab=reports${hash}`);
+  const r = render(<ReportsTab {...props} onOpen={onOpen} />);
+  mounted.push(r);
+  await flush();
+  await flush();
+  return r.container;
+};
+const tabs = (c: HTMLElement) => [...c.querySelectorAll('[role="tablist"][aria-label="Mục Báo cáo"] [role="tab"]')].map((b) => b.textContent);
+const period = (c: HTMLElement) => c.querySelector<HTMLSelectElement>('select[aria-label="Kỳ xem"]')!;
+const has = (c: HTMLElement, text: string) => (c.textContent ?? '').includes(text);
+const button = (c: HTMLElement, text: string) => [...c.querySelectorAll('button')].find((b) => b.textContent?.includes(text));
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-10-17T20:00:00Z'));
+  m.stats.mockResolvedValue(STATS);
+  m.revenue.mockResolvedValue({ range: { from: '2026-09-19', to: '2026-10-18', days: 30 }, basis: 'ngày đặt', totals: { orders: 0, cancelled: 0, paidOrders: 0, gross: 0, partialRefund: 0, revenue: 0, gmv: 0, newUsers: 0 }, byDay: [], byChannel: [], byPlatform: [] });
+  m.sources.mockResolvedValue({ range: { from: '2026-09-19', to: '2026-10-18', days: 30 }, windowDays: 30, rows: [], bySource: [], totals: { newUsers: 0, firstOrderUsers: 0, secondOrderUsers: 0, revenue: 0 } });
+  m.vertical.mockResolvedValue({ range: { from: '2026-09-19', to: '2026-10-18', days: 30 }, verticals: [] });
+  m.campaign.mockResolvedValue(CAMPAIGN_OK);
+  m.zones.mockResolvedValue(ZONES_OK);
+  m.retention.mockResolvedValue({ generatedAt: '2026-10-18T00:00:00Z', days: 30, orders: { orders: 0, customers: 0, returningCustomers: 0, returningOrders: 0, returningOrdersWithVoucher: 0, newOrders: 0, newOrdersWithVoucher: 0, couponDiscountTotal: 0, truncated: false }, memberPricing: { enabled: false, cartsWithAutoCoupon: 0 }, refill: { remindersSent: 0, remindersReordered: 0, wasteCompleted: 0, wasteCompletedCustomers: 0, pointsAwarded: 0 }, topVouchers: [] });
+  m.advisor.mockResolvedValue({ total: 0, ok: 0, fallback: 0, latencyP95Ms: null, latencySamples: 0, since: '2026-10-18T00:00:00Z', topSkus: [] });
+  m.retentionDaily.mockResolvedValue([]);
+  m.apiFetch.mockImplementation((path: string) => Promise.resolve(path.includes('zone-funnel') ? { hcmOnly: true, rows: [] } : []));
+});
+afterEach(() => {
+  mounted.forEach((r) => r.unmount());
+  mounted = [];
+  vi.useRealTimers();
+  vi.clearAllMocks();
+});
+
+describe('Báo cáo: một mục, hàng tab', () => {
+  it('chủ thấy bốn tab; tab Doanh thu mở sẵn, có dòng bốn số và link sang Đơn hàng, không gọi API của tab khác', async () => {
+    const c = await mount();
+    expect(tabs(c)).toEqual(['Doanh thu', 'Phễu mua', 'Khách quay lại', 'Nguồn khách']);
+    expect(c.querySelectorAll('[data-stat]')).toHaveLength(4);
+    expect(c.querySelector('[data-kpi-revenue-breakdown]')).not.toBeNull();
+    expect(has(c, 'TBCU1')).toBe(false);
+    click(button(c, 'Đơn hàng mới nhất')!);
+    expect(onOpen).toHaveBeenCalledWith('orders');
+    expect(m.revenue).toHaveBeenCalled();
+    expect(m.sources).not.toHaveBeenCalled();
+    expect(m.retention).not.toHaveBeenCalled();
+  });
+
+  it('Phễu mua: phễu đơn theo mảng và phễu theo khu', async () => {
+    const c = await mount(ADMIN_PROPS, '#pheu-mua');
+    expect(has(c, 'Phễu đơn theo mảng hàng')).toBe(true);
+    expect(has(c, 'Phễu mua theo khu')).toBe(true);
+    expect(m.revenue).not.toHaveBeenCalled();
+  });
+
+  it('Khách quay lại: mọi khối cũ của Giữ chân khách và thẻ Giữ chân ở Tổng quan', async () => {
+    m.retentionDaily.mockResolvedValue([{ date: '2026-10-17', newBuyers: 1, activeBuyers: 2, ordersCount: 3, ordersPerBuyerMtd: 1, dauProxyRefreshToken: 4, ns1CohortSize: 1, ns1RepeatCount: 1 }]);
+    const c = await mount(ADMIN_PROPS, '#khach-quay-lai');
+    expect(c.querySelector('[data-ns1]')).not.toBeNull();
+    for (const t of ['Khách mới hôm qua', 'Khách quay lại theo tháng mua đầu', 'Phễu mua theo ngày', 'Khách cũ và voucher']) expect(has(c, t), t).toBe(true);
+    click(button(c, 'Mở Mã giảm giá')!);
+    expect(onOpen).toHaveBeenCalledWith('coupons');
+  });
+
+  it('Nguồn khách: bảng nguồn và AI tư vấn khách', async () => {
+    const c = await mount(ADMIN_PROPS, '#nguon-khach');
+    expect(has(c, 'Nguồn khách theo tuần')).toBe(true);
+    expect(has(c, 'AI tư vấn khách')).toBe(true);
+  });
+
+  it('marketing: chỉ Phễu mua và Nguồn khách, không gọi API chỉ dành cho chủ', async () => {
+    const c = await mount(staffProps('MARKETING'));
+    expect(tabs(c)).toEqual(['Phễu mua', 'Nguồn khách']);
+    expect(has(c, 'Phễu đơn theo mảng hàng')).toBe(true);
+    expect(has(c, 'Phễu mua theo khu')).toBe(false);
+    for (const fn of [m.stats, m.campaign, m.zones, m.retention, m.retentionDaily, m.apiFetch, m.revenue]) expect(fn).not.toHaveBeenCalled();
+    const s = await mount(staffProps('MARKETING'), '#nguon-khach');
+    expect(has(s, 'AI tư vấn khách')).toBe(false);
+    expect(m.advisor).not.toHaveBeenCalled();
+  });
+
+  it('kế toán: chỉ Doanh thu, không hàng tab, link tab khác vẫn về Doanh thu', async () => {
+    const c = await mount(staffProps('KE_TOAN'), '#khach-quay-lai');
+    expect(tabs(c)).toEqual([]);
+    expect(has(c, 'Doanh thu theo ngày và kênh')).toBe(true);
+    expect(c.querySelectorAll('[data-stat]')).toHaveLength(0);
+    for (const fn of [m.stats, m.campaign, m.zones, m.retention, m.retentionDaily]) expect(fn).not.toHaveBeenCalled();
+  });
+
+  it('bấm tab ghi dấu # để gửi link', async () => {
+    const c = await mount();
+    click(button(c, 'Phễu mua')!);
+    await flush();
+    expect(window.location.hash).toBe('#pheu-mua');
+    expect(has(c, 'Phễu mua theo khu')).toBe(true);
+  });
+});
+
+describe('Báo cáo: kỳ xem chọn một chỗ', () => {
+  it('một ô chọn cạnh tiêu đề; ngày tự chọn hiện hai ô ngày', async () => {
+    const c = await mount();
+    expect(period(c).value).toBe('30');
+    expect(c.querySelector('input[aria-label="Từ ngày"]')).toBeNull();
+    selectValue(period(c), 'custom');
+    expect(c.querySelector('input[aria-label="Từ ngày"]')).not.toBeNull();
+  });
+
+  it('Khách quay lại chỉ có 7, 30, 90 ngày và đổi kỳ gọi lại thẻ giữ chân', async () => {
+    const c = await mount(ADMIN_PROPS, '#khach-quay-lai');
+    expect([...period(c).options].map((o) => o.value)).toEqual(['7', '30', '90']);
+    selectValue(period(c), '90');
+    await flush();
+    expect(m.retention).toHaveBeenLastCalledWith(90);
+  });
+
+  it('Phễu mua: phễu theo khu theo kỳ 72 giờ, 7, 30 ngày; kỳ khác nói rõ, không hiện số của kỳ khác', async () => {
+    const c = await mount(ADMIN_PROPS, '#pheu-mua');
+    const zoneCalls = () => m.apiFetch.mock.calls.map((x) => x[0] as string).filter((u) => u.includes('zone-funnel'));
+    expect(zoneCalls().at(-1)).toContain('window=d30');
+    selectValue(period(c), '72h');
+    await flush();
+    expect(zoneCalls().at(-1)).toContain('window=h72');
+    selectValue(period(c), '90');
+    await flush();
+    expect(has(c, 'Chọn 3 ngày, 7 ngày hoặc 30 ngày')).toBe(true);
+    expect(zoneCalls()).toHaveLength(2);
+  });
+});
+
+describe('Báo cáo: bảng sẵn sàng và lỗi tải', () => {
+  it('đạt hết thì không hiện bảng sẵn sàng', async () => {
+    const c = await mount();
+    expect(c.querySelectorAll('[data-readiness-summary]')).toHaveLength(0);
+    expect(has(c, 'Sẵn sàng')).toBe(false);
+  });
+
+  it('còn mục chưa đạt thì hiện một dòng ở đầu, mở ra đủ thẻ', async () => {
+    m.zones.mockResolvedValue({ ...ZONES_OK, ready: false, lights: [{ key: 'a', label: 'Đèn mẫu', ok: false, detail: 'thiếu' }] });
+    m.campaign.mockResolvedValue({ ...CAMPAIGN_OK, combos: [{ title: 'Combo mẫu', pct: 10, status: 'missing' }] });
+    const c = await mount();
+    const rows = [...c.querySelectorAll('[data-readiness-summary]')].map((e) => e.textContent);
+    expect(rows).toEqual(['Đợt khuyến mãi và AI: 1 mục chưa đạt', 'Mở bán Thực phẩm và Hoa: 1 mục chưa đạt']);
+    expect(has(c, 'Đèn mẫu')).toBe(true);
+    const stat = c.querySelector('[data-stat]')!;
+    expect(c.querySelector('[data-readiness-summary]')!.compareDocumentPosition(stat) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('ngày tự chọn sai không giấu khối không theo kỳ (bảng sẵn sàng, bốn số)', async () => {
+    m.campaign.mockResolvedValue({ ...CAMPAIGN_OK, combos: [{ title: 'Combo mẫu', pct: 10, status: 'missing' }] });
+    const c = await mount();
+    selectValue(period(c), 'custom');
+    typeInto(c.querySelector<HTMLInputElement>('input[aria-label="Đến ngày"]')!, '');
+    await flush();
+    for (const el of [c.querySelector('[data-readiness-summary]')!, c.querySelector('[data-stat]')!]) expect(el.closest('[hidden]')).toBeNull();
+  });
+
+  it('mã đã qua hạn mà chưa từng tạo thì không tính là còn thiếu', async () => {
+    m.campaign.mockResolvedValue({ ...CAMPAIGN_OK, coupons: [{ code: 'CU', title: 't', status: 'missing', startAt: '2026-09-01T00:00:00.000Z', endAt: '2026-09-02T00:00:00.000Z', usedCount: null, usageLimit: null }], generatedAt: '2026-10-17T00:00:00.000Z' });
+    const c = await mount();
+    expect(c.querySelectorAll('[data-readiness-summary]')).toHaveLength(0);
+  });
+
+  it('Khách quay lại: số theo ngày chưa có thì thẻ theo kỳ vẫn hiện', async () => {
+    m.retentionDaily.mockResolvedValue([]);
+    const c = await mount(ADMIN_PROPS, '#khach-quay-lai');
+    expect(c.querySelector('h2#customer-retention-title')).not.toBeNull();
+  });
+
+  it('Khách quay lại: số 30 ngày đứng đầu, thẻ theo kỳ ghi rõ số ngày và đứng trên bảng dài', async () => {
+    m.retentionDaily.mockResolvedValue([{ date: '2026-10-17', newBuyers: 1, activeBuyers: 2, ordersCount: 3, ordersPerBuyerMtd: 1, dauProxyRefreshToken: 4, ns1CohortSize: 1, ns1RepeatCount: 1 }]);
+    const c = await mount(ADMIN_PROPS, '#khach-quay-lai');
+    selectValue(period(c), '90');
+    await flush();
+    const first = c.querySelector('h2#customer-retention-title')!;
+    expect(first.textContent).toBe('Giữ chân khách (90 ngày)');
+    expect(c.querySelector('[data-ns1]')!.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    for (const t of ['Theo ngày, 30 ngày gần nhất', 'Phễu mua theo ngày']) {
+      const other = [...c.querySelectorAll('h2, h3')].find((h) => h.textContent?.includes(t))!;
+      expect(first.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING, t).toBeTruthy();
+    }
+  });
+
+  it('khối không đọc được dữ liệu báo lỗi', async () => {
+    for (const fn of [m.stats, m.campaign, m.zones]) fn.mockRejectedValue(new Error('x'));
+    const c = await mount();
+    for (const t of ['Không tải được các chỉ số tổng quan', 'Không tải được trạng thái chiến dịch', 'Không tải được điều kiện mở bán']) expect(has(c, t), t).toBe(true);
+  });
+
+  it('Khách quay lại: số theo ngày lỗi thì báo lỗi có nút thử lại', async () => {
+    m.retentionDaily.mockRejectedValue(new Error('x'));
+    const c = await mount(ADMIN_PROPS, '#khach-quay-lai');
+    expect(has(c, 'Không tải được số liệu giữ chân khách')).toBe(true);
+    expect(button(c, 'Thử lại')).toBeDefined();
+  });
+});
+
+describe('Menu và link cũ', () => {
+  const allowed = adminTabs('off');
+  const items = adminNavGroups(allowed, true).flatMap((g) => g.items.map((i) => i.label));
+
+  it('ba mục số liệu còn một mục "Báo cáo"', () => {
+    expect(items).toContain('Báo cáo');
+    expect(items).not.toContain('Tổng quan chỉ số');
+    expect(items).not.toContain('Giữ chân khách & chỉ số chính');
+  });
+
+  it('tên mục cũ gõ ở ô Tìm mục mở đúng tab', () => {
+    expect(searchTarget('reports', 'giữ chân')).toEqual({ tab: 'reports', section: 'khach-quay-lai' });
+    expect(searchTarget('reports', 'Giữ chân khách & chỉ số chính')).toEqual({ tab: 'reports', section: 'khach-quay-lai' });
+    expect(searchTarget('reports', 'AI tư vấn')).toEqual({ tab: 'reports', section: 'nguon-khach' });
+    expect(searchTarget('reports', 'Tổng quan chỉ số')).toEqual({ tab: 'reports', section: null });
+  });
+
+  it.each([
+    ['?tab=dashboard', '?tab=reports', ''],
+    ['?tab=analytics', '?tab=reports', '#khach-quay-lai'],
+    ['?tab=reports#nguon-khach', '?tab=reports', '#nguon-khach'],
+    ['?tab=orders', '?tab=orders', ''],
+  ])('%s mở %s%s', (from, search, hash) => {
+    window.history.replaceState(null, '', `/admin${from}`);
+    redirectLegacyReportLink();
+    expect([window.location.search, window.location.hash]).toEqual([search, hash]);
+  });
+});

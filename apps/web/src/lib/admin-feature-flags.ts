@@ -834,7 +834,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     group: 'ops',
     label: 'Quét dữ liệu sản phẩm mỗi đêm',
     description:
-      'Mỗi đêm lúc 4:20 máy chủ quét mọi sản phẩm đang bán (Tubu Tree, Thực phẩm, Hoa, đối tác) tìm ảnh vỡ, giá 0đ, thiếu phân loại và mô tả ngắn. Kết quả ở tab Kiểm tra catalog. Nút "Quét ngay" ở đó chạy được cả khi cờ tắt.',
+      'Mỗi đêm lúc 4:20 máy chủ quét mọi sản phẩm đang bán (Tubu Tree, Thực phẩm, Hoa, đối tác) tìm ảnh vỡ, giá 0đ, thiếu phân loại và mô tả ngắn. Kết quả ở mục Kiểm tra sản phẩm. Nút "Quét ngay" ở đó chạy được cả khi cờ tắt.',
     fallback: false,
     onWarning: 'Mỗi đêm máy chủ tải thử vài nghìn link ảnh của đối tác trong vài phút. Không sửa dữ liệu sản phẩm nào.',
     offWarning: 'Ngừng quét đêm. Kết quả lượt quét gần nhất vẫn giữ, admin vẫn bấm "Quét ngay" được.',
@@ -880,7 +880,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     key: 'event_quests.enabled',
     group: 'events',
     label: 'Lượt quay thêm từ nhiệm vụ và trò chơi',
-    description: 'Dưới vòng quay (web và Mini App): khối "Thêm lượt quay" với nhiệm vụ theo dõi kênh, chia sẻ thẻ trúng, mời bạn; trên web thêm Đố vui môi trường và trò Phân loại rác. Chỉ chạy khi cờ vòng quay cũng bật. Cấu hình ở Sự kiện quay quà → Lượt quay thêm.',
+    description: 'Dưới vòng quay (web và Mini App): khối "Thêm lượt quay" với nhiệm vụ theo dõi kênh, chia sẻ thẻ trúng, mời bạn; trên web thêm Đố vui môi trường và trò Phân loại rác. Chỉ chạy khi cờ vòng quay cũng bật. Cấu hình ở Sự kiện quay quà, tab Nhiệm vụ.',
     fallback: false,
     onWarning: 'Khách nhận thêm lượt quay ngay, tối đa theo trần mỗi ngày của từng sự kiện. Tắt trước các nhiệm vụ cũ của sự kiện (FOLLOW_..., REFER_FRIEND), nếu không khách nhận hai lần cho cùng một kênh, cùng một bạn.',
     offWarning: 'Khối "Thêm lượt quay", Đố vui và Phân loại rác ẩn. Lượt đã cấp vẫn còn và vẫn quay được.',
