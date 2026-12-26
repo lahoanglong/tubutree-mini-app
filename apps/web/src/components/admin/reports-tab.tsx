@@ -130,8 +130,7 @@ export function ReportsTab({
       )}
       {view === 'khach-quay-lai' && (
         <>
-          <CustomerRetentionCard days={retentionDays} onOpen={onOpen} />
-          <AnalyticsTab />
+          <AnalyticsTab periodCard={<CustomerRetentionCard days={retentionDays} onOpen={onOpen} />} />
         </>
       )}
       {view === 'nguon-khach' && (

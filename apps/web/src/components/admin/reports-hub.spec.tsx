@@ -202,15 +202,24 @@ describe('Báo cáo: bảng sẵn sàng và lỗi tải', () => {
     expect(c.querySelectorAll('[data-readiness-summary]')).toHaveLength(0);
   });
 
-  it('Khách quay lại: thẻ theo kỳ đứng đầu và ghi rõ số ngày', async () => {
+  it('Khách quay lại: số theo ngày chưa có thì thẻ theo kỳ vẫn hiện', async () => {
+    m.retentionDaily.mockResolvedValue([]);
+    const c = await mount(ADMIN_PROPS, '#khach-quay-lai');
+    expect(c.querySelector('h2#customer-retention-title')).not.toBeNull();
+  });
+
+  it('Khách quay lại: số 30 ngày đứng đầu, thẻ theo kỳ ghi rõ số ngày và đứng trên bảng dài', async () => {
     m.retentionDaily.mockResolvedValue([{ date: '2026-10-17', newBuyers: 1, activeBuyers: 2, ordersCount: 3, ordersPerBuyerMtd: 1, dauProxyRefreshToken: 4, ns1CohortSize: 1, ns1RepeatCount: 1 }]);
     const c = await mount(ADMIN_PROPS, '#khach-quay-lai');
     selectValue(period(c), '90');
     await flush();
     const first = c.querySelector('h2#customer-retention-title')!;
     expect(first.textContent).toBe('Giữ chân khách (90 ngày)');
-    const other = [...c.querySelectorAll('h2, h3')].find((h) => h.textContent?.includes('Phễu mua theo ngày'))!;
-    expect(first.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(c.querySelector('[data-ns1]')!.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    for (const t of ['Theo ngày, 30 ngày gần nhất', 'Phễu mua theo ngày']) {
+      const other = [...c.querySelectorAll('h2, h3')].find((h) => h.textContent?.includes(t))!;
+      expect(first.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING, t).toBeTruthy();
+    }
   });
 
   it('khối không đọc được dữ liệu báo lỗi', async () => {

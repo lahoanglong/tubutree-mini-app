@@ -1,5 +1,6 @@
 'use client';
 
+import type { ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { getRetentionDaily } from '@/lib/admin-client';
 import { Ns1Card } from '@/components/admin/ns1-card';
@@ -7,14 +8,26 @@ import { CohortRepeatCard, FunnelDailyCard } from '@/components/admin/analytics-
 import { LoadError, ScrollRegion } from '@/components/admin/ui';
 import { formatDate } from '@/lib/format-date';
 
-/** Số giữ chân khách chốt mỗi đêm, trong tab "Khách quay lại" của Báo cáo. */
-export function AnalyticsTab() {
+/** Số giữ chân khách chốt mỗi đêm, trong tab "Khách quay lại" của Báo cáo. `periodCard` chen trên bảng dài để dòng số đầu vẫn là số 30 ngày. */
+export function AnalyticsTab({ periodCard }: { periodCard?: ReactNode }) {
   const q = useQuery({ queryKey: ['admin-analytics-retention'], queryFn: () => getRetentionDaily(30) });
 
-  if (q.isLoading) return <p className="text-sm text-stone-500">Đang tải…</p>;
-  if (q.isError) return <LoadError message="Không tải được số liệu giữ chân khách." onRetry={() => void q.refetch()} retrying={q.isFetching} />;
   const rows = q.data ?? [];
-  if (rows.length === 0) return <p className="text-sm text-stone-500">Chưa có số liệu theo ngày. Tính mỗi đêm sau 3 giờ sáng.</p>;
+  const notice = q.isLoading ? (
+    <p className="text-sm text-stone-500">Đang tải…</p>
+  ) : q.isError ? (
+    <LoadError message="Không tải được số liệu giữ chân khách." onRetry={() => void q.refetch()} retrying={q.isFetching} />
+  ) : rows.length === 0 ? (
+    <p className="text-sm text-stone-500">Chưa có số liệu theo ngày. Tính mỗi đêm sau 3 giờ sáng.</p>
+  ) : null;
+  if (notice) {
+    return (
+      <>
+        {notice}
+        {periodCard}
+      </>
+    );
+  }
   const latest = rows[rows.length - 1]!;
 
   return (
@@ -26,6 +39,7 @@ export function AnalyticsTab() {
         <StatCard label="Đơn hôm qua" value={latest.ordersCount} />
         <StatCard label="Đơn/khách/tháng (luỹ kế)" value={latest.ordersPerBuyerMtd.toFixed(2)} />
       </div>
+      {periodCard && <div className="mt-4">{periodCard}</div>}
       <h3 className="m-0 mt-4 text-sm font-semibold text-stone-800">Theo ngày, 30 ngày gần nhất</h3>
       <ScrollRegion label="Số liệu giữ chân khách 30 ngày" className="mt-2">
         <table className="w-full text-sm">
