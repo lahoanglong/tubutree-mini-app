@@ -1,4 +1,4 @@
-import { BadGatewayException, BadRequestException, NotFoundException, PayloadTooLargeException, ServiceUnavailableException } from '@nestjs/common';
+import { BadGatewayException, BadRequestException, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { EventEmitter } from 'node:events';
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -31,6 +31,9 @@ afterEach(() => {
   delete process.env.IMAGE_CACHE_MAX_MB;
 });
 
+/** JPEG progressive như ảnh tiệm hoa: tệp nhỏ nhưng rất nhiều điểm ảnh. */
+const bigJpeg = (width: number, height: number) =>
+  sharp({ create: { width, height, channels: 3, background: '#b23a48' } }).jpeg({ quality: 60, progressive: true }).toBuffer();
 const ownImages = (data: Buffer | null) => ({ get: jest.fn(async () => (data ? { mime: 'image/png', data, versionOk: true } : Promise.reject(new NotFoundException()))) });
 const REGISTERED = ['a.jpg', 'a.png', 'big.jpg', 'big2.jpg', 'dns.png', 'bomb.png'].map((n) => `https://content.pancake.vn/${n}`);
 const prismaWith = (urls: string[] = REGISTERED) => ({ $queryRaw: jest.fn(async () => urls.map((u) => ({ u }))) });
@@ -202,11 +205,15 @@ describe('ImageResizeService', () => {
     await expect(make().svc.get('https://content.pancake.vn/a.jpg', 320, 'webp')).rejects.toBeInstanceOf(BadGatewayException);
   });
 
-  it('ảnh nguồn quá lớn (khai báo hoặc thực tế) bị từ chối', async () => {
+  it('ảnh nguồn quá 8 MB (khai báo hoặc thực tế): chuyển hướng về ảnh gốc, lần sau không tải lại nguồn', async () => {
+    const { svc } = make();
     fakeHttps({ status: 200, headers: { 'content-type': 'image/jpeg', 'content-length': String(50 * 1024 * 1024) } });
-    await expect(make().svc.get('https://content.pancake.vn/big.jpg', 320, 'webp')).rejects.toBeInstanceOf(PayloadTooLargeException);
+    await expect(svc.get('https://content.pancake.vn/big.jpg', 320, 'webp')).rejects.toMatchObject({ location: 'https://content.pancake.vn/big.jpg', reason: 'too-large' });
     fakeHttps({ status: 200, headers: { 'content-type': 'image/jpeg' }, body: Buffer.alloc(9 * 1024 * 1024) });
-    await expect(make().svc.get('https://content.pancake.vn/big2.jpg', 320, 'webp')).rejects.toBeInstanceOf(PayloadTooLargeException);
+    await expect(svc.get('https://content.pancake.vn/big2.jpg', 320, 'webp')).rejects.toMatchObject({ reason: 'too-large' });
+    requestMock.mockClear();
+    await expect(svc.get('https://content.pancake.vn/big2.jpg', 640, 'avif')).rejects.toMatchObject({ reason: 'too-large' });
+    expect(requestMock).not.toHaveBeenCalled();
   });
 
   it('nguồn không phải ảnh bị từ chối', async () => {
@@ -337,11 +344,86 @@ describe('ImageResizeService', () => {
     expect(readdirSync(dir).length).toBe(0);
   });
 
-  it('ảnh nén cực mạnh vượt giới hạn điểm ảnh (decompression bomb) bị từ chối', async () => {
+  it('ảnh nén cực mạnh vượt giới hạn điểm ảnh (decompression bomb): không giải nén, chuyển hướng về ảnh gốc, không ghi cache', async () => {
     const bomb = await sharp({ create: { width: 5000, height: 5000, channels: 3, background: '#000' } }).png({ compressionLevel: 9 }).toBuffer();
     expect(bomb.length).toBeLessThan(MAX_SOURCE_BYTES);
     fakeHttps({ status: 200, headers: { 'content-type': 'image/png' }, body: bomb });
-    await expect(make().svc.get('https://content.pancake.vn/bomb.png', 320, 'webp')).rejects.toBeInstanceOf(BadGatewayException);
+    const resize = jest.spyOn(Object.getPrototypeOf(sharp()), 'resize');
+    try {
+      await expect(make().svc.get('https://content.pancake.vn/bomb.png', 320, 'webp')).rejects.toMatchObject({ location: 'https://content.pancake.vn/bomb.png', reason: 'too-large' });
+      expect(resize).not.toHaveBeenCalled();
+    } finally {
+      resize.mockRestore();
+    }
+    expect(readdirSync(dir).length).toBe(0);
+  });
+
+  it('ảnh JPEG của tiệm hoa 5141x6855 (35 triệu điểm, progressive) được đổi cỡ, không bị từ chối', async () => {
+    fakeHttps({ status: 200, headers: { 'content-type': 'image/jpeg' }, body: await bigJpeg(5141, 6855) });
+    const out = await make().svc.get('https://content.pancake.vn/big.jpg', 320, 'webp');
+    expect(await sharp(out.data).metadata()).toMatchObject({ format: 'webp', width: 320, height: 427 });
+  });
+
+  it('JPEG quá 40 triệu điểm: chuyển hướng về ảnh gốc; xin lại ở bề rộng khác không tải lại nguồn', async () => {
+    fakeHttps({ status: 200, headers: { 'content-type': 'image/jpeg' }, body: await bigJpeg(6400, 6400) });
+    const { svc } = make();
+    await expect(svc.get('https://content.pancake.vn/big.jpg', 320, 'webp')).rejects.toMatchObject({ location: 'https://content.pancake.vn/big.jpg', reason: 'too-large' });
+    await expect(svc.get('https://content.pancake.vn/big.jpg', 640, 'webp')).rejects.toMatchObject({ reason: 'too-large' });
+    expect(requestMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('không giữ lại vùng nhớ giải mã giữa các lượt: bộ nhớ đệm phép tính của libvips tắt', () => {
+    expect(sharp.cache()).toMatchObject({ memory: { max: 0 }, items: { max: 0 } });
+  });
+
+  it('tổng điểm ảnh đang giải nén không quá 40 triệu: ảnh 24 triệu điểm chạy lần lượt, ảnh nhỏ vẫn chạy cùng lúc, việc nào cũng xong', async () => {
+    const big = await bigJpeg(4900, 4900);
+    const own = { get: jest.fn(async (_kind: string, id: string) => ({ mime: 'image/jpeg', data: id.startsWith('big') ? big : png, versionOk: true })) };
+    const { svc } = make(own as never);
+    const proto = Object.getPrototypeOf(sharp());
+    const running: number[] = [];
+    let peakPixels = 0;
+    let peakJobs = 0;
+    const track = (method: 'webp' | 'avif') => {
+      const real = proto[method];
+      return jest.spyOn(proto, method).mockImplementation(function (this: ReturnType<typeof sharp>, ...a: unknown[]) {
+        const inst = real.apply(this, a);
+        const toBuffer = inst.toBuffer.bind(inst);
+        inst.toBuffer = (async () => {
+          const { width, height } = await inst.metadata();
+          const pixels = width * height;
+          running.push(pixels);
+          peakPixels = Math.max(peakPixels, running.reduce((s, p) => s + p, 0));
+          peakJobs = Math.max(peakJobs, running.length);
+          await new Promise((r) => setTimeout(r, 30));
+          try {
+            return await toBuffer();
+          } finally {
+            running.splice(running.indexOf(pixels), 1);
+          }
+        }) as never;
+        return inst;
+      });
+    };
+    const spies = [track('webp'), track('avif')];
+    try {
+      const ids = ['big1', 'small1', 'big2', 'small2', 'big3', 'small3'];
+      const out = await Promise.all(ids.flatMap((id) => (['webp', 'avif'] as const).map((f) => svc.get(`/public-image/product/${id}/0`, 160, f))));
+      expect(out).toHaveLength(12);
+      expect(peakPixels).toBeLessThanOrEqual(40_000_000);
+      expect(peakJobs).toBeGreaterThan(1);
+    } finally {
+      spies.forEach((s) => s.mockRestore());
+    }
+  });
+
+  it('ảnh lớn bị hỏng vẫn là lỗi 502 và trả lại phần hạn mức: ảnh lớn sau đó vẫn chạy', async () => {
+    const big = await bigJpeg(5141, 6855);
+    const { svc } = make();
+    fakeHttps({ status: 200, headers: { 'content-type': 'image/jpeg' }, body: big.subarray(0, Math.floor(big.length / 2)) });
+    for (const w of [160, 320, 480]) await expect(svc.get('https://content.pancake.vn/big.jpg', w, 'webp')).rejects.toBeInstanceOf(BadGatewayException);
+    fakeHttps({ status: 200, headers: { 'content-type': 'image/jpeg' }, body: big });
+    await expect(svc.get('https://content.pancake.vn/big.jpg', 320, 'webp')).resolves.toMatchObject({ mime: 'image/webp' });
   });
 
   it('hàng đợi đầy thì chuyển hướng về ảnh gốc (không 503), không tải thêm ảnh nguồn', async () => {
