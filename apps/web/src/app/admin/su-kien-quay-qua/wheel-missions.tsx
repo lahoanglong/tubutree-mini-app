@@ -69,6 +69,8 @@ function MissionForm({ m, isActive, busy, onSave }: { m: MissionRow | null; isAc
 export function WheelMissions({ eventId, onSaved }: PanelProps) {
   const [data, setData] = useState<{ rows: Overview['missions']; full: MissionRow[] } | null>(null);
   const [draft, setDraft] = useState<Record<string, boolean>>({});
+  // Lưu xong thì dựng lại đúng biểu mẫu đó, kể cả khi máy chủ không nhận số vừa gõ (nhiệm vụ kênh chỉ nhận một lần).
+  const [saves, setSaves] = useState<Record<string, number>>({});
   const [error, setError] = useState('');
   const { busy, message, save } = useSave(onSaved);
 
@@ -99,6 +101,7 @@ export function WheelMissions({ eventId, onSaved }: PanelProps) {
       async () => {
         const next = await fetchAll();
         setData(next);
+        setSaves((s) => ({ ...s, [body.code]: (s[body.code] ?? 0) + 1 }));
         // Chỉ nhiệm vụ vừa lưu lấy theo máy chủ; lựa chọn bật tắt chưa lưu ở dòng khác giữ nguyên.
         setDraft((d) => Object.fromEntries(next.rows.map((r) => [r.code, r.code === body.code ? r.isActive : (d[r.code] ?? r.isActive)])));
       },
@@ -137,7 +140,7 @@ export function WheelMissions({ eventId, onSaved }: PanelProps) {
                         </span>
                         <span aria-hidden="true" className="shrink-0 text-xs font-semibold text-forest-700">Sửa</span>
                       </summary>
-                      {full && <MissionForm key={JSON.stringify(full)} m={full} isActive={isOn(r)} busy={busy} onSave={put} />}
+                      {full && <MissionForm key={`${saves[r.code] ?? 0}${JSON.stringify(full)}`} m={full} isActive={isOn(r)} busy={busy} onSave={put} />}
                     </details>
                   </li>
                 );

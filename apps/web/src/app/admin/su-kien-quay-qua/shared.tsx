@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
+import { createContext, useContext, useState, type ReactNode } from 'react';
+import { ApiError } from '@/lib/client-api';
 import { actionErrorText } from '@/lib/error-text';
 
 export const BASE = '/admin/event-wheel';
@@ -70,13 +71,21 @@ export function ThemeSelect({ value }: { value: string }) {
   );
 }
 
+/** Báo cho trang biết đang có một lượt ghi, để khoá ô chọn sự kiện và mọi tab: hai tab cùng ghi một giải thì số cũ có thể đè số mới. */
+export const SavingContext = createContext<(on: boolean) => void>(() => undefined);
+
+/** Mất mạng, hết giờ chờ hay lỗi 5xx: không biết máy chủ đã ghi hay chưa. */
+const maybeWritten = (e: unknown) => !(e instanceof ApiError) || e.status >= 500;
+
 /** Một việc ghi mỗi lúc. `work` hỏng thì báo lỗi; ghi xong mà `after` (tải lại) hỏng thì vẫn nói là đã lưu, kẻo người dùng bấm lưu lần hai. */
 export function useSave(onSaved: () => void) {
+  const setSaving = useContext(SavingContext);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const save = async <T,>(work: () => Promise<T>, after: (out: T) => void | Promise<void>, ok = 'Đã lưu.') => {
     if (busy) return;
     setBusy(true);
+    setSaving(true);
     setMessage('');
     try {
       const out = await work();
@@ -89,8 +98,10 @@ export function useSave(onSaved: () => void) {
       }
     } catch (e) {
       setMessage(actionErrorText(e));
+      if (maybeWritten(e)) onSaved();
     } finally {
       setBusy(false);
+      setSaving(false);
     }
   };
   return { busy, message, save };

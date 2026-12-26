@@ -9,6 +9,7 @@ vi.mock('@/lib/core-http', () => ({ coreHttp: { get: m.get, post: m.post, put: m
 vi.mock('@/lib/admin-client', () => ({ getPromoRoi: m.roi }));
 vi.mock('@/lib/error-text', () => ({ actionErrorText: (e: Error) => e.message }));
 
+import { ApiError, NetworkError } from '@/lib/client-api';
 import { WHEEL_TABS, WheelAdmin } from './wheel-admin';
 
 const event = (id: string, title: string, isActive: boolean) => ({ id, slug: id, title, themeKey: 'tet', bannerImage: null, startsAt: '2026-12-21T17:00:00.000Z', endsAt: '2026-12-31T17:00:00.000Z', isActive, freeshipThresholdVnd: 199_000, giftClaimExpireDays: 7, maxPhysicalGiftsPerUser: 1, configJson: {} });
@@ -143,6 +144,37 @@ describe('một trang vòng quay', () => {
     expect(root.querySelector<HTMLInputElement>('[data-prize] [name=weight]')!.value).toBe('10000');
   });
 
+  it.each([
+    ['hết giờ chờ (có thể máy chủ đã ghi): tab Quà đọc lại', new NetworkError(true), '10000'],
+    ['máy chủ từ chối 400: tab Quà giữ nguyên', new ApiError('Tổng phải đúng 100%', 400), '7'],
+  ])('lưu tỉ lệ hỏng vì %s', async (_, error, weight) => {
+    const root = await open();
+    await go(root, 'Tỉ lệ trúng');
+    m.get.mockImplementation(async (u: string) => (u.endsWith(`/events/${ON.id}`) ? { ...ON, prizes: [{ ...PRIZE, weight: 10_000 }], missions: MISSIONS } : api(u)));
+    m.put.mockRejectedValue(error);
+    click(button(panel(root), 'Lưu tỉ lệ'));
+    await flush();
+    expect(panel(root).querySelector('[role=status]')!.textContent).toBe(error.message);
+    await go(root, 'Quà');
+    expect(root.querySelector<HTMLInputElement>('[data-prize] [name=weight]')!.value).toBe(weight);
+  });
+
+  it('đang lưu thì khoá ô chọn sự kiện và mọi ô nhập, xong thì mở lại và lỗi vẫn hiện', async () => {
+    const root = await open();
+    await go(root, 'Tỉ lệ trúng');
+    let fail!: (e: Error) => void;
+    m.put.mockImplementation(() => new Promise((_, no) => (fail = no)));
+    click(button(panel(root), 'Lưu tỉ lệ'));
+    await flush();
+    await go(root, 'Quà');
+    for (const el of [picker(root), button(root, 'Tạo sự kiện'), root.querySelector('[data-prize] [name=label]')!, button(panel(root), 'Lưu giải')]) expect(el.matches(':disabled')).toBe(true);
+    await act(async () => fail(new ApiError('Tổng phải đúng 100%', 400)));
+    await flush();
+    expect(picker(root).matches(':disabled')).toBe(false);
+    await go(root, 'Tỉ lệ trúng');
+    expect(panel(root).textContent).toContain('Tổng phải đúng 100%');
+  });
+
   it('không tải được danh sách sự kiện: báo lỗi có nút Thử lại, không im', async () => {
     m.get.mockRejectedValueOnce(new Error('mất mạng'));
     const root = await open();
@@ -194,13 +226,59 @@ describe('tạo sự kiện: một nút, một biểu mẫu', () => {
 
   it.each([
     ['', '/admin/event-wheel/events', 'christmas'],
-    [`clone:${ON.id}`, `/admin/event-wheel/events/${ON.id}/clone`, 'tet'],
+    ['clone', `/admin/event-wheel/events/${ON.id}/clone`, 'tet'],
   ])('từ "%s" gửi đủ tên, đường dẫn, mùa, ngày', async (from, url, themeKey) => {
     const { form } = await start(from);
     for (const [k, v] of [['title', 'Mới'], ['slug', 'moi'], ['startsAt', '2027-01-20T00:00'], ['endsAt', '2027-02-10T00:00']] as const) typeInto(form.querySelector(`[name=${k}]`), v);
     m.post.mockResolvedValue(created);
     await send(form);
     expect(m.post).toHaveBeenCalledWith(url, { title: 'Mới', slug: 'moi', themeKey, startsAt: new Date('2027-01-20T00:00').toISOString(), endsAt: new Date('2027-02-10T00:00').toISOString() });
+  });
+
+  it('đổi sự kiện khi biểu mẫu nhân bản đang mở: nhân bản đúng sự kiện đang ghi trên màn, chữ đã gõ còn nguyên', async () => {
+    const { root, form } = await start('clone');
+    for (const [k, v] of [['title', 'Mới'], ['slug', 'moi'], ['startsAt', '2027-01-20T00:00'], ['endsAt', '2027-02-10T00:00']] as const) typeInto(form.querySelector(`[name=${k}]`), v);
+    selectValue(picker(root), OFF.id);
+    await flush();
+    expect(form.querySelector<HTMLSelectElement>('[name=from]')!.selectedOptions[0]!.textContent).toBe('Nhân bản “Tết”');
+    m.post.mockResolvedValue(created);
+    await send(form);
+    expect(m.post).toHaveBeenCalledWith(`/admin/event-wheel/events/${OFF.id}/clone`, expect.objectContaining({ title: 'Mới' }));
+  });
+
+  it('tạo xong mà tải lại danh sách hỏng: không để màn sự kiện cũ mở kèm câu "Đã tạo"; Thử lại thì mở sự kiện mới', async () => {
+    const { root, form } = await start('christmas-2026');
+    m.post.mockImplementation(async () => {
+      events = [created, OFF, ON];
+      return created;
+    });
+    m.get.mockRejectedValueOnce(new Error('mất mạng'));
+    await send(form);
+    expect(root.querySelector('[role="tabpanel"]')).toBeNull();
+    click(button(root, 'Thử lại'));
+    await flush();
+    expect(picker(root).value).toBe(created.id);
+  });
+
+  it('danh sách đọc trước khi tạo về muộn: không đè danh sách mới', async () => {
+    const root = await open();
+    let late!: (rows: unknown) => void;
+    m.get.mockImplementation((u: string) => (u.endsWith('/events') ? new Promise((ok) => (late = ok)) : api(u)));
+    click(button(root.querySelector('[data-prize=p1]')!, 'Lưu giải'));
+    await flush();
+    m.get.mockImplementation(api);
+    click(button(root, 'Tạo sự kiện'));
+    await flush();
+    const form = root.querySelector('form')!;
+    selectValue(form.querySelector('[name=from]'), 'christmas-2026');
+    m.post.mockImplementation(async () => {
+      events = [created, OFF, ON];
+      return created;
+    });
+    await send(form);
+    await act(async () => late([OFF, ON]));
+    await flush();
+    expect(picker(root).value).toBe(created.id);
   });
 
   it('đang ở tab khác: tạo xong về tab Quà của sự kiện mới', async () => {
@@ -256,6 +334,15 @@ describe('tab Nhiệm vụ', () => {
     await flush();
     expect(m.put).toHaveBeenCalledWith(`/admin/event-wheel/events/${ON.id}/missions`, { code: 'ORDER_199K', title: 'Đơn từ 199k', url: null, targetCount: 1, ticketsReward: 3, maxCompletions: 3, sortOrder: 2, isActive: true });
     expect(row(root, 'FOLLOW_X').querySelector<HTMLInputElement>('input[type=checkbox]')!.checked).toBe(false);
+  });
+
+  it('máy chủ không nhận số vừa gõ (nhiệm vụ kênh chỉ nhận một lần): lưu xong ô hiện số thật', async () => {
+    const root = await open('?tab=nhiem-vu');
+    const max = () => row(root, 'FOLLOW_X').querySelector<HTMLInputElement>('[name=maxCompletions]')!;
+    typeInto(max(), '3');
+    click(button(row(root, 'FOLLOW_X'), 'Lưu'));
+    await flush();
+    expect(max().value).toBe('1');
   });
 
   it('thêm nhanh "Bạn bè đặt đơn đầu"', async () => {

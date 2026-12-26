@@ -10,7 +10,7 @@ import { EventWheelDesk } from './event-wheel-desk';
 import { PrizeRates } from './prize-rates';
 import { PromoRoiBoard } from './promo-roi-board';
 import { EventQuestsDesk } from './quests-desk';
-import { BASE, btn2, input, type EventRow, type PanelProps } from './shared';
+import { BASE, btn2, input, SavingContext, type EventRow, type PanelProps } from './shared';
 import { WheelHistory } from './wheel-history';
 import { WheelMissions } from './wheel-missions';
 import { WheelResults } from './wheel-results';
@@ -64,21 +64,30 @@ export function WheelAdmin() {
   const [revs, setRevs] = useState<Partial<Record<WheelTab, number>>>({});
   const [creating, setCreating] = useState(false);
   const [note, setNote] = useState('');
+  const [saving, setSaving] = useState(false);
+  const reads = useRef(0);
   const wanted = useRef('');
   const tabRef = useRef<WheelTab>('qua');
   tabRef.current = tab ?? 'qua';
 
+  /** `null`: đã có lượt đọc mới hơn, bỏ kết quả này. */
+  const fetchEvents = useCallback(async () => {
+    const mine = ++reads.current;
+    const rows = await coreHttp.get<EventRow[]>(`${BASE}/events`);
+    return mine === reads.current ? rows : null;
+  }, []);
   const load = useCallback(async () => {
     setError('');
     try {
-      const rows = await coreHttp.get<EventRow[]>(`${BASE}/events`);
+      const rows = await fetchEvents();
+      if (!rows) return;
       if (!rows.some((e) => e.id === wanted.current)) wanted.current = (rows.find((e) => e.isActive) ?? rows[0])?.id ?? '';
       setEvents(rows);
       setEventId(wanted.current);
     } catch (e) {
       setError(actionErrorText(e));
     }
-  }, []);
+  }, [fetchEvents]);
 
   // Đọc URL sau khi mount: bấm Link thì lúc vẽ lần đầu `window.location` còn là trang cũ.
   useEffect(() => {
@@ -126,6 +135,8 @@ export function WheelAdmin() {
     setNote(text);
     setTab('qua');
     setOpened(['qua']);
+    // Cất màn của sự kiện cũ: tải lại hỏng thì chỉ còn dòng lỗi, không sửa nhầm sự kiện cũ dưới câu "Đã tạo".
+    setEvents(null);
     void load();
   };
 
@@ -151,15 +162,17 @@ export function WheelAdmin() {
         onSaved={() => {
           p.onSaved();
           // Tên và trạng thái ở ô chọn đổi theo; lỗi tải lại chỉ làm ô chọn còn tên cũ.
-          void coreHttp.get<EventRow[]>(`${BASE}/events`).then(setEvents).catch(() => undefined);
+          void fetchEvents().then((rows) => rows && setEvents(rows)).catch(() => undefined);
         }}
       />
     );
   };
 
   return (
+    <SavingContext.Provider value={setSaving}>
     <div className="space-y-2">
       {alert}
+      <fieldset disabled={saving} className="min-w-0 space-y-2">
       <div className="flex gap-2">
         {current && (
           <select aria-label="Chọn sự kiện" className={`${input} min-w-0 flex-1`} value={eventId} onChange={(e) => selectEvent(e.target.value)}>
@@ -176,17 +189,19 @@ export function WheelAdmin() {
       </div>
       {!current && <p className="text-sm text-stone-600">Chưa có sự kiện nào. Tạo sự kiện đầu tiên:</p>}
       {(creating || !current) && <CreateEvent current={current} onCreated={created} />}
+      </fieldset>
       {note && <p role="status" className="rounded-lg bg-stone-100 p-3 text-sm">{note}</p>}
       {current && (
         <>
           <SegmentedTabs items={WHEEL_TABS.map((t) => ({ ...t }))} value={tab} onChange={(k) => isTab(k) && openTab(k)} scroll label="Mục của sự kiện" />
           {WHEEL_TABS.filter((t) => opened.includes(t.key)).map((t) => (
             <div key={`${t.key}:${eventId}:${revs[t.key] ?? 0}`} role="tabpanel" aria-label={t.label} hidden={t.key !== tab}>
-              {renderPanel(t.key)}
+              <fieldset disabled={saving} className="min-w-0">{renderPanel(t.key)}</fieldset>
             </div>
           ))}
         </>
       )}
     </div>
+    </SavingContext.Provider>
   );
 }

@@ -1,17 +1,19 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { useContext, useState, type FormEvent } from 'react';
 import { coreHttp } from '@/lib/core-http';
 import { actionErrorText } from '@/lib/error-text';
-import { BASE, btn, card, Field, input, iso, str, ThemeSelect, type EventRow } from './shared';
+import { BASE, btn, card, Field, input, iso, SavingContext, str, ThemeSelect, type EventRow } from './shared';
 
 /** Mọi cách tạo sự kiện ở một biểu mẫu: trống, hai bộ Giáng Sinh dựng sẵn, hoặc nhân bản sự kiện đang chọn. Bộ dựng sẵn đã có tên và ngày nên không hỏi thêm. */
 export function CreateEvent({ current, onCreated }: { current: EventRow | null; onCreated: (id: string, note: string) => void }) {
   const [from, setFrom] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const setSaving = useContext(SavingContext);
   const preset = from === 'christmas-2026' || from === 'xmas-2026';
-  const clone = from.startsWith('clone:');
+  // Nhân bản luôn theo sự kiện đang chọn ở đầu trang, đúng tên đang ghi trong ô.
+  const clone = from === 'clone' && current !== null;
 
   const create = async (f: FormData): Promise<[string, string]> => {
     if (from === 'christmas-2026') return [(await coreHttp.post<EventRow>(`${BASE}/seed-christmas`)).id, 'Đã có mẫu Giáng Sinh 2026. Sự kiện đang tắt, bạn xem lại rồi bật.'];
@@ -21,7 +23,7 @@ export function CreateEvent({ current, onCreated }: { current: EventRow | null; 
       return [out.event.id, [note, ...out.warnings].join(' ')];
     }
     const body = { title: str(f, 'title'), slug: str(f, 'slug'), themeKey: str(f, 'themeKey'), startsAt: iso(f, 'startsAt'), endsAt: iso(f, 'endsAt') };
-    const url = clone ? `${BASE}/events/${from.slice('clone:'.length)}/clone` : `${BASE}/events`;
+    const url = clone ? `${BASE}/events/${current.id}/clone` : `${BASE}/events`;
     return [(await coreHttp.post<EventRow>(url, body)).id, 'Đã tạo sự kiện, đang tắt.'];
   };
 
@@ -30,6 +32,7 @@ export function CreateEvent({ current, onCreated }: { current: EventRow | null; 
     if (busy) return;
     const f = new FormData(e.currentTarget);
     setBusy(true);
+    setSaving(true);
     setError('');
     try {
       onCreated(...(await create(f)));
@@ -37,6 +40,7 @@ export function CreateEvent({ current, onCreated }: { current: EventRow | null; 
       setError(actionErrorText(x));
     } finally {
       setBusy(false);
+      setSaving(false);
     }
   };
 
@@ -45,7 +49,7 @@ export function CreateEvent({ current, onCreated }: { current: EventRow | null; 
       <Field label="Bắt đầu từ">
         <select name="from" className={input} value={from} onChange={(e) => setFrom(e.target.value)}>
           <option value="">Sự kiện trống</option>
-          {current && <option value={`clone:${current.id}`}>{`Nhân bản “${current.title}”`}</option>}
+          {current && <option value="clone">{`Nhân bản “${current.title}”`}</option>}
           <option value="xmas-2026">Bộ Giáng sinh Xanh 2026 (chủ duyệt 20/12)</option>
           <option value="christmas-2026">Mẫu Giáng Sinh 2026</option>
         </select>

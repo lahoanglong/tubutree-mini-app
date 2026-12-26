@@ -371,11 +371,17 @@ export function EventWheelDesk({ eventId, onSaved }: PanelProps) {
   const [data, setData] = useState<{ detail: Detail; stats: Stats } | null>(null);
   const [error, setError] = useState('');
   const { busy, message, save } = useSave(onSaved);
+  // Lưu xong thì dựng lại đúng biểu mẫu đó, kể cả khi máy chủ không nhận số vừa gõ.
+  const [saves, setSaves] = useState<Record<string, number>>({});
 
   const fetchAll = useCallback(async () => {
     const [detail, stats] = await Promise.all([coreHttp.get<Detail>(`${BASE}/events/${eventId}`), coreHttp.get<Stats>(`${BASE}/events/${eventId}/stats`)]);
     setData({ detail, stats });
   }, [eventId]);
+  const reload = (form: string) => async () => {
+    await fetchAll();
+    setSaves((s) => ({ ...s, [form]: (s[form] ?? 0) + 1 }));
+  };
   const load = useCallback(async () => {
     setError('');
     try {
@@ -416,7 +422,7 @@ export function EventWheelDesk({ eventId, onSaved }: PanelProps) {
           sortOrder: num(f, 'sortOrder') ?? 0,
           isActive: f.get('isActive') === 'on',
         }),
-      fetchAll,
+      reload(p?.id ?? 'new'),
     );
 
   return (
@@ -435,7 +441,7 @@ export function EventWheelDesk({ eventId, onSaved }: PanelProps) {
             <summary className="flex min-h-[44px] cursor-pointer items-center text-sm">
               {p ? `${p.label} · ${p.claimedCount}/${p.totalQuota ?? '∞'} suất${p.stock !== null ? ` · tồn ${p.stock}` : ''}${p.isActive ? '' : ' · tắt'}` : '+ Thêm giải'}
             </summary>
-            <PrizeForm key={p ? JSON.stringify(p) : detail.prizes.length} p={p} busy={busy} save={savePrize(p)} />
+            <PrizeForm key={`${saves[p?.id ?? 'new'] ?? 0}${JSON.stringify(p)}`} p={p} busy={busy} save={savePrize(p)} />
           </details>
         ))}
       </section>
@@ -449,7 +455,7 @@ export function EventWheelDesk({ eventId, onSaved }: PanelProps) {
               {`Điểm Xanh đã phát ${nf(budget.usedTotal)} / ${nf(budget.totalCap!)}, còn ${nf(budget.remainingTotal ?? 0)}. Khách nhận nhiều nhất ${nf(budget.topUserUsed)} / ${nf(budget.perUserCap!)}. Chạm trần thì ô điểm tự bị bỏ khỏi vòng.`}
             </p>
           )}
-          <EventSettingsForm key={settingsKey} ev={detail} busy={busy} onSave={(body) => void save(() => coreHttp.patch(`${BASE}/events/${eventId}`, body), fetchAll)} />
+          <EventSettingsForm key={`${saves.settings ?? 0}${settingsKey}`} ev={detail} busy={busy} onSave={(body) => void save(() => coreHttp.patch(`${BASE}/events/${eventId}`, body), reload('settings'))} />
         </div>
       </details>
 
