@@ -1,3 +1,4 @@
+import { curatedLinks } from './article-link-picks';
 import { suggestArticleLinks, type ArticleLinkSuggestion } from './article-link-suggest';
 import { articleLinksToProduct, productLinkNeedle } from './article-product-links';
 import { ArticleQualityService } from './article-quality.service';
@@ -434,7 +435,7 @@ export class ArticlesService {
   }
 
   /**
-   * Tối đa 6 gợi ý liên kết cho thân bài ĐÃ LƯU (nháp hay đang đăng). Chỉ đọc: người biên tập chèn ở form rồi tự lưu. Đích là bài đã đăng, chủ đề đang bật có bài,
+   * Tối đa 6 gợi ý liên kết cho thân bài ĐÃ LƯU (nháp hay đang đăng), chỗ chọn tay của bài đứng trước. Chỉ đọc: người biên tập chèn ở form rồi tự lưu. Đích là bài đã đăng, chủ đề đang bật có bài,
    * sản phẩm công khai còn hàng. Nhóm hàng Mini App ẩn không vào, vì cùng thân bài này hiện ở cả Mini App và liên kết sẽ dẫn tới trang trống.
    */
   async linkSuggestions(id: string): Promise<ArticleLinkSuggestion[]> {
@@ -443,7 +444,7 @@ export class ArticlesService {
     if (!a) throw new NotFoundException('Không tìm thấy bài viết');
     const shelf = await this.catalog.generalShelfWhere();
     const shown = publicArticleWhere(new Date());
-    const [others, topics, names, sellable] = await Promise.all([
+    const [others, topics, names, sellable, oldSlugs] = await Promise.all([
       this.prisma.article.findMany({ where: { ...shown, id: { not: id } }, orderBy: [{ publishedAt: 'desc' }, { id: 'desc' }], take: LINK_ARTICLES_MAX, select }),
       this.prisma.articleTopic.findMany({
         where: { isActive: true, articles: { some: shown } },
@@ -456,8 +457,9 @@ export class ArticlesService {
         where: { AND: [{ ...PUBLIC_PRODUCT_WHERE, variations: { some: { ...PUBLIC_VARIATION_WHERE, stock: { gt: 0 } } } }, { NOT: MINIAPP_RESTRICTED_PRODUCT_WHERE }, shelf] },
         orderBy: LINK_PRODUCT_ORDER,
         take: LINK_PRODUCTS_MAX,
-        select: { id: true },
+        select: { id: true, categoryIds: true },
       }),
+      this.prisma.articleRedirect.findMany({ where: { ownerId: id }, select: { fromSlug: true } }),
     ]);
     const onSale = new Set(sellable.map((p) => p.id));
     const attached = new Set(a.productIds);
@@ -467,6 +469,8 @@ export class ArticlesService {
       others: others.map(toLink),
       topics,
       products: names.map((p) => ({ slug: p.slug, name: p.name, brand: p.brand, sold: p.soldExternal + p.soldApp, sellable: onSale.has(p.id), attached: attached.has(p.id) })),
+      categories: new Set(sellable.flatMap((p) => p.categoryIds)),
+      ...curatedLinks(...new Set([a.slug, ...oldSlugs.map((r) => r.fromSlug)])),
     });
   }
 

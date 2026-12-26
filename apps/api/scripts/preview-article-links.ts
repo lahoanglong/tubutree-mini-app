@@ -1,5 +1,5 @@
 /**
- * In bản trước/sau của các bài Cẩm nang đang đăng nếu gắn liên kết nội bộ theo bảng ở `scripts/data/article-links-2026-12-23.json`.
+ * In bản trước/sau của các bài Cẩm nang đang đăng nếu gắn liên kết nội bộ theo bảng ở `src/modules/articles/article-link-picks.ts`.
  * Chỉ đọc API công khai, không ghi đâu cả: nhân viên nội dung chèn từng chỗ trong màn soạn bài.
  *
  *   pnpm --filter @tubutree/api articles:preview-links
@@ -7,14 +7,12 @@
  *
  * Thoát mã 1 khi có bài không đạt luật liên kết của cổng chất lượng, hoặc có đích hỏng, chuyển hướng, bị noindex, hết hàng, đang ẩn trên Mini App.
  */
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { articleQualityReport } from '@tubutree/shared-types';
 import { miniPathForWebHref } from '../../../packages/app-core/src/content/article-link';
-import type { ArticleLinkToInsert } from '../../../packages/app-core/src/content/article-link-insert';
 import { applyArticleLinks } from '../../../packages/app-core/src/content/article-link-plan';
+import { ARTICLE_LINK_PICKS, newStyleTone } from '../src/modules/articles/article-link-picks';
 
-const PLAN: { slug: string; links: ArticleLinkToInsert[] }[] = JSON.parse(readFileSync(join(__dirname, 'data/article-links-2026-12-23.json'), 'utf8'));
+const PLAN = Object.entries(ARTICLE_LINK_PICKS).map(([slug, links]) => ({ slug, links }));
 /** Một đích nhận liên kết từ quá một phần ba số bài là dồn. */
 const MAX_SHARE = 1 / 3;
 
@@ -49,9 +47,16 @@ async function all<T>(path: string, headers?: Record<string, string>): Promise<T
   return rows;
 }
 
-/** Trang đích phải trả 200 thẳng (không chuyển hướng) và cho lập chỉ mục. */
+/**
+ * Trang đích phải trả 200 thẳng (không chuyển hướng) và cho lập chỉ mục. Riêng lọc nhóm hàng được đúng một chặng 301 sang `/danh-muc/<slug>`:
+ * Mini App chỉ lọc được theo mã nhóm nên bài giữ địa chỉ `?category=`.
+ */
 async function brokenTarget(href: string): Promise<string | null> {
-  const res = await fetch(`${SITE}${href}`, { redirect: 'manual' });
+  let res = await fetch(`${SITE}${href}`, { redirect: 'manual' });
+  if (res.status === 301 && href.startsWith('/san-pham?category=')) {
+    const to = new URL(res.headers.get('location') ?? '', SITE);
+    if (to.origin === new URL(SITE).origin && /^\/danh-muc\/[^/]+$/.test(to.pathname)) res = await fetch(to, { redirect: 'manual' });
+  }
   const html = await res.text();
   if (res.status !== 200) return `trả ${res.status}`;
   return /<meta name="robots" content="[^"]*noindex/i.test(html) ? 'bị noindex' : null;
@@ -88,7 +93,7 @@ async function preview(only: Set<string> | null): Promise<number> {
   const broken = (await Promise.all([...targets.keys()].map(async (href) => ({ href, why: await brokenTarget(href) })))).filter((t) => t.why);
   for (const t of broken) problems.push(`${t.href}: ${t.why}`);
 
-  const articles = await Promise.all(plan.map((p) => get<PublicArticle>(`/articles/${p.slug}`)));
+  const articles = (await Promise.all(plan.map((p) => get<PublicArticle>(`/articles/${p.slug}`)))).map((a) => ({ ...a, bodyHtml: newStyleTone(a.bodyHtml) }));
   let passed = 0;
   let repeated = 0;
   for (const [i, p] of plan.entries()) {

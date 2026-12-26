@@ -1,16 +1,17 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { hasArticleLink, insertArticleLink } from '@tubutree/app-core/content/article-link-insert';
+import { articleLinkPaths, hasArticleLink, insertArticleLink } from '@tubutree/app-core/content/article-link-insert';
+import { PLAN_MAX_LINKS } from '@tubutree/app-core/content/article-link-plan';
 import { loadErrorText } from '@/lib/admin-error-text';
 import { BTN_XS_SECONDARY, ListSkeleton, LoadError } from '@/components/admin/ui';
 import { ARTICLES_KEY, listArticleLinkSuggestions, type ArticleLinkSuggestion } from './articles-api';
 
-const KIND: Record<ArticleLinkSuggestion['kind'], string> = { article: 'Bài', topic: 'Chủ đề', product: 'Sản phẩm' };
+const KIND: Record<ArticleLinkSuggestion['kind'], string> = { article: 'Bài', topic: 'Chủ đề', product: 'Sản phẩm', page: 'Trang' };
 
 /**
  * Danh sách gợi ý liên kết của một bài. Máy chủ tính trên bản đã lưu (`version`), còn "Chèn" sửa chữ đang soạn: trạng thái từng dòng suy thẳng từ `bodyHtml`,
- * nên người soạn xoá liên kết hay sửa câu thì nút đổi theo ngay.
+ * nên người soạn xoá liên kết hay sửa câu thì nút đổi theo ngay. Bài đủ liên kết thì chỉ còn các dòng đã chèn, để người soạn đổi ý mà gỡ.
  */
 export function ArticleLinkSuggestions({
   articleId,
@@ -25,11 +26,18 @@ export function ArticleLinkSuggestions({
   disabled: boolean;
   onInsert: (html: string) => void;
 }) {
-  const q = useQuery({ queryKey: [...ARTICLES_KEY, articleId, 'links', version], queryFn: () => listArticleLinkSuggestions(articleId), staleTime: Infinity });
+  const full = articleLinkPaths(bodyHtml).size >= PLAN_MAX_LINKS;
+  const q = useQuery({ queryKey: [...ARTICLES_KEY, articleId, 'links', version], queryFn: () => listArticleLinkSuggestions(articleId), staleTime: Infinity, enabled: !full });
+  const rows = (q.data ?? []).filter((s) => !full || hasArticleLink(bodyHtml, s.href));
 
   return (
     <div data-testid="link-suggestions" className="mt-2 rounded-control border border-stone-200 p-3">
-      {q.isPending ? (
+      {full && (
+        <p role="status" className="text-xs text-stone-600">
+          Bài đã đủ {PLAN_MAX_LINKS} liên kết tới trang Tubu Tree. Thêm nữa dễ rối nên không gợi ý tiếp.
+        </p>
+      )}
+      {full && rows.length === 0 ? null : q.isPending ? (
         <ListSkeleton label="Đang tìm gợi ý liên kết" rows={3} className="h-12" />
       ) : q.isError ? (
         <LoadError message={loadErrorText(q.error)} onRetry={() => q.refetch()} retrying={q.isFetching} />
@@ -39,7 +47,7 @@ export function ArticleLinkSuggestions({
         <>
           <p className="text-xs text-stone-600">Tính theo bản đã lưu. Chèn xong nhớ bấm Lưu.</p>
           <ul className="divide-y divide-stone-100">
-            {q.data.map((s) => {
+            {rows.map((s) => {
               const next = insertArticleLink(bodyHtml, s);
               const inserted = next === null && hasArticleLink(bodyHtml, s.href);
               return (

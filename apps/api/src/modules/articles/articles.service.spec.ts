@@ -100,6 +100,20 @@ describe('linkSuggestions: gợi ý liên kết trong thân bài (chỉ đọc)'
     ]);
   });
 
+  it('bài đã đổi slug: chỗ chọn tay và luật cấm vẫn theo slug cũ', async () => {
+    const { svc, prisma } = linkSetup('');
+    const bodyHtml = '<p>Loại nước giặt cho bé ít cặn.</p><p>Cất nước giặt đóng nắp kín, ở nơi bé không với tới, kể cả loại dành cho bé.</p>';
+    prisma.article.findUnique.mockResolvedValue({ ...row({ slug: 'giat-do-cho-be', bodyHtml, productIds: [] }), topic: null } as never);
+    prisma.article.findMany.mockResolvedValue([{ slug: 'cat-giu-chat-tay-rua-khi-nha-co-tre-nho', title: 'Cất giữ', focusKeyword: null, bodyHtml: '<p>x</p>', topic: null }] as never);
+    const banned = { id: 'p-be', slug: 'nuoc-giat-cho-be-pineboo-500ml-3952e8', name: 'Nước giặt cho bé Pineboo 500ml', brand: 'Pineboo', soldExternal: 9, soldApp: 0, categoryIds: [] };
+    prisma.product.findMany.mockImplementation((async () => [banned]) as never);
+    const hrefs = async () => (await svc.linkSuggestions('a1')).map((s) => s.href);
+    expect(await hrefs()).toContain(`/san-pham/${banned.slug}`);
+    prisma.articleRedirect.findMany.mockResolvedValue([{ fromSlug: 'giat-quan-ao-cho-be-co-can-nuoc-giat-rieng' }] as never);
+    expect(await hrefs()).toEqual(['/cam-nang/cat-giu-chat-tay-rua-khi-nha-co-tre-nho']);
+    expect(prisma.articleRedirect.findMany).toHaveBeenLastCalledWith(expect.objectContaining({ where: { ownerId: 'a1' } }));
+  });
+
   it('không có bài: 404', async () => {
     const { svc } = setup();
     await expect(svc.linkSuggestions('khong-co')).rejects.toBeInstanceOf(NotFoundException);

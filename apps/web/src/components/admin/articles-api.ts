@@ -147,7 +147,7 @@ export interface ArticleTopicInput {
 
 /** Một gợi ý của `GET /admin/articles/:id/link-suggestions` (`suggestArticleLinks` của API), tính trên thân bài đã lưu. */
 export interface ArticleLinkSuggestion {
-  kind: 'article' | 'topic' | 'product';
+  kind: 'article' | 'topic' | 'product' | 'page';
   anchor: string;
   context: string;
   before: string;

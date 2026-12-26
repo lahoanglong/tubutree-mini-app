@@ -1,4 +1,5 @@
 import { parseArticleHtml, type ArticleNode } from '@tubutree/shared-types';
+import { LINK_PAGES, newStyleTone, type LinkBan, type LinkPick } from './article-link-picks';
 
 /**
  * Gợi ý liên kết trong thân bài Cẩm nang: cụm chữ CÓ SẴN trong bài và đích trong site (bài khác, trang chủ đề, sản phẩm còn hàng). Thuần tính toán, không gọi AI,
@@ -43,9 +44,14 @@ export interface LinkSuggestInput {
   others: readonly LinkArticle[];
   topics: readonly LinkTopic[];
   products: readonly LinkProduct[];
+  /** Chỗ chọn tay và cụm cấm của bài này (`curatedLinks`). */
+  picks?: readonly LinkPick[];
+  bans?: readonly LinkBan[];
+  /** Mã nhóm hàng đang có món còn bán. */
+  categories?: ReadonlySet<string>;
 }
 export interface ArticleLinkSuggestion {
-  kind: 'article' | 'topic' | 'product';
+  kind: 'article' | 'topic' | 'product' | 'page';
   /** Cụm chữ đúng như trong bài. */
   anchor: string;
   /** Câu chứa cụm chữ, để người duyệt đọc. */
@@ -265,8 +271,43 @@ interface Candidate {
   reason: string;
 }
 type SpotsOf = (phrase: Phrase, loose?: boolean) => Spot[];
+type Chosen = Omit<Candidate, 'spots' | 'score'> & { spot: Spot };
 
-export function suggestArticleLinks({ article, others, topics, products }: LinkSuggestInput): ArticleLinkSuggestion[] {
+/** Chỗ chọn tay trong bài: đúng cụm và đúng chữ hai bên, không kể chỗ đặt dấu. Không thấy khi câu đã sửa, hoặc cụm nay nằm trong tiêu đề hay liên kết. */
+function pickSpot(segments: readonly Segment[], { anchor, before, after }: LinkPick): Spot | undefined {
+  for (const [segment, { text: raw, block, offset }] of segments.entries()) {
+    const text = newStyleTone(raw);
+    for (let start = text.indexOf(anchor); start !== -1; start = text.indexOf(anchor, start + 1)) {
+      const end = start + anchor.length;
+      const [a, b] = [offset + start, offset + end];
+      const around = newStyleTone(block.text);
+      if (around.slice(Math.max(0, a - AROUND), a) === before && around.slice(b, b + AROUND) === after) return { segment, start, end };
+    }
+  }
+  return undefined;
+}
+
+/** Tên và loại của đích chọn tay; không có khi bài đã gỡ, món hết bán hay nhóm hàng không còn món nào bán. */
+function pickTarget(href: string, { article, others, products, categories }: LinkSuggestInput): Pick<Chosen, 'kind' | 'label'> | undefined {
+  const slug = /^\/(?:cam-nang|san-pham)\/([^/?#]+)$/.exec(href)?.[1];
+  if (slug && href.startsWith('/cam-nang/')) {
+    const title = others.find((o) => o.slug === slug && o.slug !== article.slug)?.title;
+    return title === undefined ? undefined : { kind: 'article', label: title };
+  }
+  if (slug) {
+    const name = products.find((p) => p.slug === slug && p.sellable)?.name;
+    return name === undefined ? undefined : { kind: 'product', label: name };
+  }
+  const label = LINK_PAGES[href];
+  const category = /\?category=(.+)$/.exec(href)?.[1];
+  return label === undefined || (category && !categories?.has(category)) ? undefined : { kind: 'page', label };
+}
+
+export function suggestArticleLinks(input: LinkSuggestInput): ArticleLinkSuggestion[] {
+  const { article, others, topics, picks = [], bans = [] } = input;
+  const bannedHrefs = new Set(bans.map((b) => b.href));
+  // Món cấm coi như không bán: loại hàng đó còn món khác thì chọn món khác, và tên của nó vẫn chặn tên ngắn hơn.
+  const products = input.products.map((p) => (bannedHrefs.has(`/san-pham/${p.slug}`) ? { ...p, sellable: false } : p));
   const { segments, linkedPaths, linkedPhrases } = readBody(article.bodyHtml);
 
   // Tập cụm có trong bài: loại nhanh hàng nghìn tên hàng và cụm tiêu đề trước khi dò từng chỗ.
@@ -286,6 +327,32 @@ export function suggestArticleLinks({ article, others, topics, products }: LinkS
     });
     return [...found.filter((x) => segments[x.segment]!.prose), ...found.filter((x) => !segments[x.segment]!.prose)];
   };
+  // Dò trên chữ cả khối chứ không trên từng khúc: bôi đậm một phần cụm cấm không làm nó lọt.
+  const banPhrases = bans.map((b) => wordRuns(b.phrase).flat());
+  const bannedAreas = [...new Set(banPhrases.length > 0 ? segments.map((s) => s.block) : [])].flatMap((block) =>
+    wordRuns(block.text).flatMap((run) =>
+      banPhrases.flatMap((phrase) => run.flatMap((w, i) => (matchesAt(run, i, phrase, false) ? [{ block, start: w.start, end: run[i + phrase.length - 1]!.end }] : []))),
+    ),
+  );
+  const isBanned = (s: Spot): boolean => {
+    const { block, offset } = segments[s.segment]!;
+    return bannedAreas.some((x) => x.block === block && x.start < offset + s.end && offset + s.start < x.end);
+  };
+
+  const byPlace = (a: Chosen, b: Chosen): number => a.spot.segment - b.spot.segment || a.spot.start - b.spot.start;
+  const handPicked = (weak: boolean): Chosen[] =>
+    picks
+      .filter((p) => (p.weak ?? false) === weak && !bannedHrefs.has(p.href) && !linkedPaths.has(sitePath(p.href)))
+      .flatMap((p) => {
+        const target = pickTarget(p.href, { ...input, products });
+        const spot = pickSpot(segments, p);
+        if (!target || !spot || isBanned(spot)) return [];
+        return [{ ...target, href: p.href, spot, phrase: wordRuns(p.anchor).flat(), reason: weak ? 'Chỗ phụ, bỏ qua cũng được.' : 'Biên tập đã chọn chỗ này.' }];
+      })
+      .sort(byPlace);
+  const strong = handPicked(false);
+  const weak = handPicked(true);
+
   const names = productNames(products, spotsOf);
   /** Chỗ cho bài và chủ đề: cụm phải đứng trọn nghĩa, không nằm trong tên hàng dài hơn hay sau một danh từ ghép với nó. */
   const wholeSpotsOf: SpotsOf = (phrase, loose) =>
@@ -311,34 +378,33 @@ export function suggestArticleLinks({ article, others, topics, products }: LinkS
   ].filter((c) => !linkedPaths.has(c.href) && !linkedPhrases.has(baseKey(c.phrase)));
   candidates.sort((a, b) => b.score - a.score || b.phrase.length - a.phrase.length || a.href.localeCompare(b.href));
 
-  const chosen: (Candidate & { spot: Spot })[] = [];
+  const chosen = [...strong, ...weak];
   const pick = (c: Candidate): void => {
-    if (chosen.some((x) => x.href === c.href || baseKey(x.phrase) === baseKey(c.phrase))) return;
-    const spot = c.spots.find((s) => !chosen.some((x) => overlaps(x.spot, s)));
+    if (chosen.length >= ARTICLE_LINKS_MAX || chosen.some((x) => x.href === c.href || baseKey(x.phrase) === baseKey(c.phrase))) return;
+    const spot = c.spots.find((s) => !isBanned(s) && !chosen.some((x) => overlaps(x.spot, s)));
     if (spot) chosen.push({ ...c, spot });
   };
   for (const kind of ['article', 'product', 'topic'] as const) {
     for (const c of candidates) if (c.kind === kind && chosen.filter((x) => x.kind === kind).length < QUOTA[kind]) pick(c);
   }
-  for (const c of candidates) if (chosen.length < ARTICLE_LINKS_MAX) pick(c);
+  for (const c of candidates) pick(c);
 
-  return chosen
-    .sort((a, b) => a.spot.segment - b.spot.segment || a.spot.start - b.spot.start)
-    .map(({ kind, spot, href, label, reason }) => {
-      const segment = segments[spot.segment]!;
-      const { text } = segment.block;
-      const [start, end] = [segment.offset + spot.start, segment.offset + spot.end];
-      return {
-        kind,
-        anchor: text.slice(start, end),
-        context: sentenceAt(segment, spot),
-        before: text.slice(Math.max(0, start - AROUND), start),
-        after: text.slice(end, end + AROUND),
-        href,
-        label,
-        reason,
-      };
-    });
+  const found = chosen.slice(strong.length + weak.length).sort(byPlace);
+  return [...strong, ...found, ...weak].map(({ kind, spot, href, label, reason }) => {
+    const segment = segments[spot.segment]!;
+    const { text } = segment.block;
+    const [start, end] = [segment.offset + spot.start, segment.offset + spot.end];
+    return {
+      kind,
+      anchor: text.slice(start, end),
+      context: sentenceAt(segment, spot),
+      before: text.slice(Math.max(0, start - AROUND), start),
+      after: text.slice(end, end + AROUND),
+      href,
+      label,
+      reason,
+    };
+  });
 }
 
 /** `onSale`: tên loại hàng đang bán. Cụm trùng tên loại hàng dành cho sản phẩm, trừ khi tiêu đề bài mở đầu bằng chính cụm đó. */

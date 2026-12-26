@@ -1,4 +1,5 @@
 import { insertArticleLink } from '../../../../../packages/app-core/src/content/article-link-insert';
+import { ARTICLE_LINK_BANS, ARTICLE_LINK_PICKS, curatedLinks, LINK_PAGES, type LinkPick } from './article-link-picks';
 import { ARTICLE_LINKS_MAX, productPhrases, suggestArticleLinks, type LinkSuggestInput } from './article-link-suggest';
 
 const art = (slug: string, title: string, bodyHtml: string, over: Record<string, unknown> = {}) => ({ slug, title, bodyHtml, focusKeyword: null as string | null, topicSlug: null as string | null, ...over });
@@ -203,5 +204,124 @@ describe('suggestArticleLinks', () => {
   it('không ghép chữ qua dấu câu hay qua thẻ', () => {
     const others = [art('b', 'B', '<p>x</p>', { focusKeyword: 'nấm mốc' })];
     expect(run({ body: '<p>nấm, mốc. nấm <strong>mốc</strong></p>', others })).toEqual([]);
+  });
+});
+
+describe('suggestArticleLinks: chỗ chọn tay', () => {
+  /** Chỗ chọn tay ở lần xuất hiện đầu của `anchor` trong `text`. */
+  const pick = (text: string, anchor: string, href: string, over: Partial<LinkPick> = {}): LinkPick => {
+    const i = text.indexOf(anchor);
+    const end = i + anchor.length;
+    return { anchor, before: text.slice(Math.max(0, i - 40), i), after: text.slice(end, end + 40), href, ...over };
+  };
+  const others = [art('nam-moc', 'Bài nấm', '<p>x</p>', { focusKeyword: 'nấm mốc' }), art('rua-tay', 'Bài tay', '<p>x</p>', { focusKeyword: 'rửa tay' }), art('nhan', 'Đọc nhãn', '<p>x</p>')];
+  const TEXT = 'Lau nấm mốc xong nhớ rửa tay. Luôn đọc kỹ nhãn chai, rồi lau lần nữa cho hết nấm mốc hẳn.';
+  const body = `<p>${TEXT}</p>`;
+
+  it('hiện trước chỗ máy tính ra dù đứng sau trong bài; chỗ yếu xếp cuối', () => {
+    const out = run({ body, others, picks: [pick(TEXT, 'đọc kỹ nhãn', '/cam-nang/nhan')] });
+    expect(out.map((s) => s.href)).toEqual(['/cam-nang/nhan', '/cam-nang/nam-moc', '/cam-nang/rua-tay']);
+    expect(out[0]).toMatchObject({ kind: 'article', anchor: 'đọc kỹ nhãn', label: 'Đọc nhãn' });
+    const weak = run({ body, others, picks: [pick(TEXT, 'đọc kỹ nhãn', '/cam-nang/nhan', { weak: true })] });
+    expect(weak.map((s) => s.href)).toEqual(['/cam-nang/nam-moc', '/cam-nang/rua-tay', '/cam-nang/nhan']);
+    expect(weak[2]!.reason).not.toBe(out[0]!.reason);
+  });
+
+  it('cùng đích với chỗ máy: chỉ còn chỗ chọn tay; câu đó đã sửa thì chỗ máy trở lại', () => {
+    const picks = [pick(TEXT, 'hết nấm mốc hẳn', '/cam-nang/nam-moc')];
+    const anchors = (b: string) => run({ body: b, others, picks }).filter((s) => s.href === '/cam-nang/nam-moc').map((s) => s.anchor);
+    expect(anchors(body)).toEqual(['hết nấm mốc hẳn']);
+    expect(anchors('<p>Lau nấm mốc xong nhớ rửa tay.</p>')).toEqual(['nấm mốc']);
+  });
+
+  it.each([
+    ['bài viết kiểu cũ', 'Người khỏe pha cà phê hòa tan bằng cốc thủy tinh, đừng xóa nhãn.'],
+    ['bài viết kiểu mới', 'Người khoẻ pha cà phê hoà tan bằng cốc thuỷ tinh, đừng xoá nhãn.'],
+  ])('bảng ghi "hoà", "khoẻ", "thuỷ" vẫn nhận đúng chỗ, và trả cụm đúng như trong bài: %s', (_, text) => {
+    const picks = [pick('Người khoẻ pha cà phê hoà tan bằng cốc thuỷ tinh, đừng xoá nhãn.', 'cà phê hoà tan', '/cam-nang/nhan')];
+    const html = `<p>${text}</p>`;
+    const anchor = /cà phê \S+ tan/.exec(text)![0];
+    const [got] = run({ body: html, others: [art('nhan', 'Nhãn', '<p>x</p>')], picks });
+    expect(got).toMatchObject({ href: '/cam-nang/nhan', anchor });
+    expect(insertArticleLink(html, got!)).toBe(html.replace(anchor, `<a href="/cam-nang/nhan">${anchor}</a>`));
+  });
+
+  it('chỉ bỏ qua chỗ đặt dấu: khác dấu thanh thì vẫn là câu khác', () => {
+    const picks = [pick('Pha hoà tan nhanh.', 'hoà tan', '/cam-nang/nhan')];
+    expect(run({ body: '<p>Pha hoả tan nhanh.</p>', others: [art('nhan', 'Nhãn', '<p>x</p>')], picks })).toEqual([]);
+  });
+
+  it('cụm không còn, nằm trong tiêu đề hay liên kết, đích đã gắn, bài gỡ đăng, món hết bán, nhóm hết hàng: bỏ qua', () => {
+    const text = '<p>Pha cà phê sáng.</p>';
+    const hrefs = (b: string, href: string, over: Partial<LinkSuggestInput> = {}) =>
+      run({ body: b, picks: [pick('Pha cà phê sáng.', 'cà phê', href)], others: [art('nhan', 'Nhãn', '<p>x</p>')], ...over }).map((s) => s.href);
+    expect(hrefs(text, '/cam-nang/nhan')).toEqual(['/cam-nang/nhan']);
+    expect(hrefs('<p>Pha trà sáng.</p>', '/cam-nang/nhan')).toEqual([]);
+    expect(hrefs('<h2>Pha cà phê sáng.</h2>', '/cam-nang/nhan')).toEqual([]);
+    expect(hrefs('<p>Pha <a href="/x">cà phê</a> sáng.</p>', '/cam-nang/nhan')).toEqual([]);
+    expect(hrefs(`${text}<p><a href="/cam-nang/nhan">nhãn</a></p>`, '/cam-nang/nhan')).toEqual([]);
+    expect(hrefs(text, '/cam-nang/da-go')).toEqual([]);
+    expect(hrefs(text, '/cam-nang/bai-nay')).toEqual([]);
+    expect(hrefs(text, '/san-pham/ly', { products: [prod('ly', 'Ly sứ trắng')] })).toEqual(['/san-pham/ly']);
+    expect(hrefs(text, '/san-pham/ly', { products: [prod('ly', 'Ly sứ trắng', { sellable: false })] })).toEqual([]);
+    expect(hrefs(text, '/san-pham?category=cat-coffee', { categories: new Set(['cat-coffee']) })).toEqual(['/san-pham?category=cat-coffee']);
+    expect(hrefs(text, '/san-pham?category=cat-coffee')).toEqual([]);
+    expect(hrefs(text, '/doi-rac')).toEqual(['/doi-rac']);
+  });
+
+  it('cụm cấm: không gợi ý gì ở cụm đó (kể cả tên ngắn hơn nằm trong), món cấm không hiện ở câu khác', () => {
+    const products = [prod('giat', 'Nước giặt Fuwa3e 500ml'), prod('giat-be', 'Nước giặt cho bé Pineboo 500ml', { brand: 'Pineboo', attached: true })];
+    const bans = [{ phrase: 'nước giặt cho bé', href: '/san-pham/giat-be' }];
+    const once = 'Dùng Nước giặt cho bé để ít cặn hơn.';
+    expect(run({ body: `<p>${once}</p>`, products })).toHaveLength(1);
+    expect(run({ body: `<p>${once}</p>`, products, bans })).toEqual([]);
+    expect(run({ body: `<p>${once}</p><p>Đong nước giặt theo nhãn.</p>`, products, bans }).map((s) => [s.href, s.before])).toEqual([['/san-pham/giat', 'Đong ']]);
+    expect(run({ body: '<p>Đong nước giặt theo nhãn.</p>', products: [products[1]!], bans })).toEqual([]);
+    expect(run({ body: `<p>${once}</p>`, products, bans, picks: [pick(once, 'cho bé', '/san-pham/giat')] })).toEqual([]);
+  });
+
+  it.each([
+    '<p>Loại nước giặt <strong>cho bé</strong> để lại ít cặn hơn.</p>',
+    '<p>Loại <strong>nước giặt</strong> cho bé để lại ít cặn hơn.</p>',
+    '<p>Loại <em>nước</em> giặt cho bé để lại ít cặn hơn. Loại <strong>nước giặt</strong> <em>cho bé</em> này.</p>',
+  ])('cụm cấm có phần in đậm vẫn bị chặn trọn cụm: %s', (html) => {
+    const products = [prod('giat', 'Nước giặt Fuwa3e 500ml'), prod('giat-be', 'Nước giặt cho bé Pineboo 500ml', { brand: 'Pineboo' })];
+    const bans = [{ phrase: 'nước giặt cho bé', href: '/san-pham/giat-be' }];
+    expect(run({ body: html, products, bans })).toEqual([]);
+    expect(run({ body: `${html}<p>Đong nước giặt theo nhãn.</p>`, products, bans }).map((s) => s.before)).toEqual(['Đong ']);
+  });
+
+  it('tối đa 6 kể cả chỗ chọn tay; bấm hết đều chèn được vì không chỗ nào chồng chữ nhau', () => {
+    const words = ['nấm mốc', 'thông gió', 'bình sữa', 'chăn màn', 'bàn thờ', 'cà phê', 'dị ứng', 'thuốc tẩy'];
+    const text = `${words.join(', ')}.`;
+    const out = run({
+      body: `<p>${text}</p>`,
+      others: [...words.map((w, i) => art(`b${i}`, `Bài ${i}`, '<p>x</p>', { focusKeyword: w })), art('tay', 'Tay', '<p>x</p>'), art('yeu', 'Yếu', '<p>x</p>')],
+      picks: [pick(text, 'gió, bình', '/cam-nang/tay'), pick(text, 'ứng', '/cam-nang/yeu', { weak: true })],
+    });
+    expect(out).toHaveLength(ARTICLE_LINKS_MAX);
+    expect([out[0]!.href, out[ARTICLE_LINKS_MAX - 1]!.href]).toEqual(['/cam-nang/tay', '/cam-nang/yeu']);
+    let html = `<p>${text}</p>`;
+    for (const s of out) {
+      const next = insertArticleLink(html, s);
+      expect(next).not.toBeNull();
+      html = next!;
+    }
+  });
+});
+
+describe('bảng chọn tay 23 bài', () => {
+  it('đủ 49 chỗ chủ duyệt, 2 chỗ yếu; đích không phải bài hay sản phẩm đều có tên', () => {
+    const all = Object.keys(ARTICLE_LINK_PICKS).flatMap((slug) => curatedLinks(slug).picks);
+    expect(all).toHaveLength(49);
+    expect(all.filter((p) => p.weak).map((p) => p.anchor)).toEqual(['rau quả tươi', 'khăn quấn, chăn nhỏ']);
+    expect(all.filter((p) => !/^\/(cam-nang|san-pham)\/[a-z0-9-]+$/.test(p.href) && !LINK_PAGES[p.href])).toEqual([]);
+  });
+
+  it('ba cụm cấm; không chỗ chọn tay nào dẫn tới món cấm của bài', () => {
+    expect(Object.values(ARTICLE_LINK_BANS).flat()).toHaveLength(3);
+    for (const [slug, bans] of Object.entries(ARTICLE_LINK_BANS)) {
+      for (const p of ARTICLE_LINK_PICKS[slug]!) expect(bans.map((b) => b.href)).not.toContain(p.href);
+    }
   });
 });

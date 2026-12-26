@@ -1134,6 +1134,37 @@ describe('ArticleEditor: gợi ý liên kết', () => {
     expect(rowOf(c, 'nấm mốc').textContent).toContain('Câu này đã sửa');
   });
 
+  const FULL = 'Bài đã đủ 4 liên kết tới trang Tubu Tree. Thêm nữa dễ rối nên không gợi ý tiếp.';
+  const linked = (n: number) => `<p>${['a', 'b', 'c', 'd'].slice(0, n).map((x) => `<a href="/cam-nang/${x}">${x}</a>`).join(' ')} <a href="https://cdc.gov/x">CDC</a></p>`;
+
+  it('chèn đủ 4 liên kết thì ngừng gợi ý và nói lý do; xoá bớt một liên kết thì gợi ý trở lại', async () => {
+    mocks.get.mockImplementation(async (id: string) => full(id, 'DRAFT', { bodyHtml: linked(3) + BODY }));
+    const c = await mount();
+    await openArticle(c, 'Bài a');
+    click(btn(c, 'Gợi ý liên kết'));
+    await flush(6);
+    expect(c.textContent).not.toContain(FULL);
+    click(byText(rowOf(c, 'nấm mốc'), 'button', 'Chèn'));
+    await flush(2);
+    expect(c.textContent).toContain(FULL);
+    expect(byText(rowOf(c, 'nấm mốc'), 'button', 'Đã chèn')).toBeTruthy();
+    expect(rowOf(c, 'nước lau sàn')).toBeUndefined();
+    typeInto(field(c, 'Nội dung (HTML)') as HTMLTextAreaElement, linked(2) + BODY);
+    await flush(2);
+    expect(c.textContent).not.toContain(FULL);
+    expect(rowOf(c, 'nước lau sàn')).toBeTruthy();
+  });
+
+  it('mở bài đã có sẵn 4 liên kết: chỉ nói lý do, không gọi máy chủ', async () => {
+    mocks.get.mockImplementation(async (id: string) => full(id, 'DRAFT', { bodyHtml: linked(4) + BODY }));
+    const c = await mount();
+    await openArticle(c, 'Bài a');
+    click(btn(c, 'Gợi ý liên kết'));
+    await flush(6);
+    expect(c.textContent).toContain(FULL);
+    expect(mocks.links).not.toHaveBeenCalled();
+  });
+
   it('không có gợi ý thì nói rõ; tải lỗi thì báo và cho thử lại', async () => {
     mocks.links.mockResolvedValueOnce([]);
     const c = await mount();
