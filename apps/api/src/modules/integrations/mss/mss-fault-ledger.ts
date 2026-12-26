@@ -60,7 +60,9 @@ export type MssNoticeDelivered = () => Promise<void>;
  * chạy. Redis hỏng thì từng tiến trình tự nhớ theo cùng nhịp nên có thể thừa tin.
  *
  * MSS chập chờn: mỗi cờ chỉ đóng đợt lỗi một lần mỗi 24 giờ. Trong ngày đã báo ổn rồi mà lỗi lại thì mở đợt mới và báo ngay, nhưng đợt đó
- * để mở tới hết 24 giờ, nên không sinh từng cặp tin "lỗi" / "đã ổn" theo nhịp chập chờn, và tin cuối không bao giờ là "đã ổn" khi đang lỗi.
+ * để mở tới hết 24 giờ, nên không sinh từng cặp tin "lỗi" / "đã ổn" theo nhịp chập chờn, và lỗi lại sau tin "đã ổn" luôn được báo.
+ * Ngoại lệ: Redis chớp tắt trong lúc MSS cũng lỗi. Đợt nhớ trong tiến trình có thể báo ổn khi đợt ở Redis còn mở, rồi lần lỗi sau cùng
+ * lý do phải chờ hết 24 giờ của tin trước. Thẻ Kết nối MSS vẫn đúng vì đọc thẳng kết quả dò.
  */
 export class MssFaultLedger {
   private readonly local = new ProcessStore();
