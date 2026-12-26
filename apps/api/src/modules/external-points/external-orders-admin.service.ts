@@ -14,6 +14,7 @@ import {
 } from './external-order.config';
 import { classifyPancakeOrder, normalizeTrackingCode, type ExternalOrderKind } from './external-order.mapper';
 import { displayOrderPhoneMask } from './external-claims-admin.service';
+import { marketplaceStalls, stalledOrderBy, stalledOrderWhere, type MarketplaceStalls, type StalledKind } from './marketplace-stalls';
 
 export interface ExternalOrderListQuery {
   page: number;
@@ -21,6 +22,9 @@ export interface ExternalOrderListQuery {
   q?: string;
   source?: ExternalOrderSource;
   status?: ExternalOrderStatus;
+  /** Một gian (khoá nguồn đầy đủ). */
+  sourceKey?: string;
+  stalled?: StalledKind;
 }
 
 const SOURCE_KEY_LIMIT = 300;
@@ -50,18 +54,25 @@ export class ExternalOrdersAdminService {
     return { OR: or };
   }
 
-  async list(q: ExternalOrderListQuery) {
+  /** Gian im bất thường và số đơn đứng yên theo gian. */
+  stalls(now: Date = new Date()): Promise<MarketplaceStalls> {
+    return marketplaceStalls(this.prisma, now);
+  }
+
+  async list(q: ExternalOrderListQuery, now: Date = new Date()) {
     const where: Prisma.ExternalOrderWhereInput = {
       ...this.searchWhere(q.q),
       ...(q.source ? { source: q.source } : {}),
       ...(q.status ? { status: q.status } : {}),
+      ...(q.sourceKey ? { sourceKey: q.sourceKey } : {}),
+      ...(q.stalled ? { AND: [stalledOrderWhere(q.stalled, now)] } : {}),
     };
     const { skip, take } = skipTake(q.page, q.limit);
     const [rows, total] = await Promise.all([
       this.prisma.externalOrder.findMany({
         where,
         select: LIST_SELECT,
-        orderBy: [{ pancakeUpdatedAt: { sort: 'desc', nulls: 'last' } }, { firstSeenAt: 'desc' }, { id: 'asc' }],
+        orderBy: q.stalled ? stalledOrderBy(q.stalled) : [{ pancakeUpdatedAt: { sort: 'desc', nulls: 'last' } }, { firstSeenAt: 'desc' }, { id: 'asc' }],
         skip,
         take,
       }),

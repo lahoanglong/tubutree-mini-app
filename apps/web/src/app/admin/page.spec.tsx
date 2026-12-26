@@ -4328,6 +4328,7 @@ describe('admin/page — Cộng đồng và hoá đơn VAT trên "Việc cần x
   it('mục Đơn ngoài app: ADMIN và CSKH mở được từ link ?tab=externalOrders (ADMIN có nút xem payload), KHO thì không', async () => {
     const api = mockFetch({
       '/admin/external-orders/sources': { body: { sources: [], truncated: false } },
+      '/admin/external-orders/stalls': { body: { openDays: 3, returningDays: 10, open: 0, returning: 0, shops: [] } },
       '/admin/external-orders?': {
         body: {
           data: [{ id: 'x1', pancakeOrderId: '910001', source: 'MARKETPLACE', channel: 'shopee', sourceKey: '-3|a|-3', trackingCode: 'SPXVN0123456789', trackingCodes: [], marketplaceOrderSn: null, phone: null, goodsValue: 1000, pancakeStatus: 3, status: 'DELIVERED', pancakeUpdatedAt: null, deliveredAt: null, firstSeenAt: '2026-10-13T08:31:00.000Z' }],

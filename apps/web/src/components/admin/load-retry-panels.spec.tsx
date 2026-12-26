@@ -132,6 +132,7 @@ describe('panel con và ngăn kéo — lỗi tải có nút "Thử lại" (D7-19
     const api = stub(
       {
         '/admin/external-orders/sources': { sources: [], truncated: false },
+        '/admin/external-orders/stalls': { openDays: 3, returningDays: 10, open: 0, returning: 0, shops: [] },
         '/admin/external-orders?': { data: [order], meta: { page: 1, limit: 20, total: 1 } },
         '/admin/external-orders/x1': { ...order, lastPayload: { id: 910001 } },
       },

@@ -7,6 +7,7 @@ import { Trim } from '../../common/decorators/trim.decorator';
 import { PaginationQuery } from '../../common/pagination';
 import { AllowStaff } from '../../common/staff-permissions';
 import { ExternalOrdersAdminService } from './external-orders-admin.service';
+import { STALLED_KINDS, type StalledKind } from './marketplace-stalls';
 
 export class ExternalOrderListQueryDto extends PaginationQuery {
   /** Mã đơn Pancake, mã vận đơn, mã đơn sàn hoặc SĐT đầy đủ. */
@@ -20,6 +21,9 @@ export class ExternalOrderListQueryDto extends PaginationQuery {
     | 'CANCELLED'
     | 'PARTIAL_RETURN'
     | 'DELETED';
+  /** Khoá nguồn đầy đủ của một gian, lấy từ `stalls`. */
+  @IsOptional() @IsString() @MaxLength(200) sourceKey?: string;
+  @IsOptional() @IsIn(STALLED_KINDS) stalled?: StalledKind;
 }
 
 /** Màn "Đơn ngoài app" (chỉ đọc). CSKH xem được để tra đơn cho khách; payload thô chỉ ADMIN. */
@@ -34,10 +38,15 @@ export class ExternalOrdersAdminController {
     return this.orders.list(q);
   }
 
-  /** Phải đứng trước `:id` để "sources" không bị hiểu là id. */
+  /** `sources` và `stalls` phải đứng trước `:id` để không bị hiểu là id. */
   @Get('sources')
   sources() {
     return this.orders.sources();
+  }
+
+  @Get('stalls')
+  stalls() {
+    return this.orders.stalls();
   }
 
   @Get(':id')

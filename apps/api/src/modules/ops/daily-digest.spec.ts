@@ -11,6 +11,16 @@ const FULL: DailyDigest = {
   orders: { placed: 12, cancelled: 1, paidOrders: 8, revenue: 3_450_000, gmv: 4_100_000 },
   unpaidTransfers: { count: 7, amount: 1_200_000, oldest: [{ code: 'TB1001', createdAt: '2026-11-23T07:05:00.000Z', total: 400_000 }] },
   stuckOrders: { days: 4, count: 2, oldest: [{ code: 'TB0900', status: 'PACKED', since: '2026-11-21T02:00:00.000Z' }] },
+  marketplace: {
+    openDays: 3,
+    returningDays: 10,
+    open: 8,
+    returning: 4,
+    shops: [
+      { sourceKey: '-5|1001|-5', label: 'Lazada 1001', lastOrderAt: '2026-11-13T03:00:00.000Z', silentDays: 10, open: 5, returning: 0 },
+      { sourceKey: '-3|1002|-3', label: 'Shopee 1002', lastOrderAt: '2026-11-23T11:00:00.000Z', silentDays: null, open: 3, returning: 4 },
+    ],
+  },
   lowStock: { count: 3, outOfStock: 1, items: [{ sku: 'SKU-1', name: 'Nước rửa chén <500ml>', stock: 0 }] },
   zeroResults: [{ term: 'dau goi bo ket', count: 7 }],
   serverErrors: 5,
@@ -31,7 +41,7 @@ describe('mốc ngày của bản tin', () => {
 });
 
 describe('dailyDigestEmail', () => {
-  it('tiêu đề nêu ngày, số đơn và doanh thu; thân có đủ sáu mục ở cả văn bản lẫn HTML', () => {
+  it('tiêu đề nêu ngày, số đơn và doanh thu; thân có đủ bảy mục ở cả văn bản lẫn HTML', () => {
     const m = dailyDigestEmail(FULL, CTX);
     expect(m.subject).toBe('[Tubu Tree · production] Bản tin sáng 23/11: 12 đơn, doanh thu 3.450.000đ');
     for (const body of [m.text, m.html]) {
@@ -44,6 +54,10 @@ describe('dailyDigestEmail', () => {
       expect(body).toContain('Đơn quá 4 ngày chưa xử lý');
       expect(body).toContain('2 đơn đã xác nhận hoặc đóng gói mà đứng yên quá 4 ngày.');
       expect(body).toContain('TB0900: đã đóng gói từ 09:00 21/11/2026.');
+      expect(body).toContain('Gian Lazada 1001: 10 ngày không có đơn mới, đơn cuối 10:00 13/11/2026.');
+      expect(body).not.toContain('Gian Shopee 1002:');
+      expect(body).toContain('8 đơn quá 3 ngày chưa giao xong: Lazada 1001 (5), Shopee 1002 (3).');
+      expect(body).toContain('4 đơn hoàn đứng yên quá 10 ngày: Shopee 1002 (4).');
       expect(body).toContain('3 mã hàng, trong đó 1 mã đã hết.');
       expect(body).toContain('dau goi bo ket');
       expect(body).toContain('5 lượt trả lỗi 5xx.');
@@ -56,11 +70,11 @@ describe('dailyDigestEmail', () => {
 
   it('mục lỗi truy vấn ghi rõ là chưa đọc được (không in 0 hay undefined); tiêu đề bỏ số khi thiếu mục đơn', () => {
     const m = dailyDigestEmail(
-      { ...FULL, orders: null, unpaidTransfers: null, stuckOrders: null, lowStock: null, zeroResults: null, serverErrors: null },
+      { ...FULL, orders: null, unpaidTransfers: null, stuckOrders: null, marketplace: null, lowStock: null, zeroResults: null, serverErrors: null },
       CTX,
     );
     expect(m.subject).toBe('[Tubu Tree · production] Bản tin sáng 23/11');
-    expect(m.text.match(/Chưa đọc được số liệu mục này/g)).toHaveLength(6);
+    expect(m.text.match(/Chưa đọc được số liệu mục này/g)).toHaveLength(7);
     expect(m.text).not.toMatch(/undefined|null|NaN/);
   });
 
@@ -71,6 +85,7 @@ describe('dailyDigestEmail', () => {
         orders: { placed: 0, cancelled: 0, paidOrders: 0, revenue: 0, gmv: 0 },
         unpaidTransfers: { count: 0, amount: 0, oldest: [] },
         stuckOrders: { days: 3, count: 0, oldest: [] },
+        marketplace: { openDays: 3, returningDays: 10, open: 0, returning: 0, shops: [] },
         lowStock: { count: 0, outOfStock: 0, items: [] },
         zeroResults: [],
         serverErrors: 0,
@@ -80,6 +95,7 @@ describe('dailyDigestEmail', () => {
     expect(m.subject).toContain('0 đơn, doanh thu 0đ');
     expect(m.text).toContain('Không có đơn nào chờ chuyển khoản.');
     expect(m.text).toContain('Không có đơn nào đã xác nhận hoặc đóng gói mà đứng yên quá 3 ngày.');
+    expect(m.text).toContain('Không có gian nào im bất thường, không có đơn sàn đứng yên.');
     expect(m.text).toContain('Không có mã hàng nào.');
     expect(m.text).toContain('Không có lượt tìm nào ra trống.');
     expect(m.text).toContain('Lỗi máy chủ (5xx)\n• Không có lượt nào.');

@@ -23,6 +23,7 @@ function setup(o: { ready?: boolean; blockLifted?: boolean; send?: DigestSendOut
       aggregate: jest.fn(o.failAll ? reject : async () => ({ _count: { _all: 0 }, _sum: { total: null } })),
       findMany: jest.fn(o.failAll ? reject : async () => []),
     },
+    externalOrder: { groupBy: jest.fn(o.failAll ? reject : async () => []) },
     variation: { count: jest.fn(o.failAll ? reject : async () => 0), findMany: jest.fn(o.failAll ? reject : async () => []) },
   };
   const email = {
@@ -124,6 +125,7 @@ describe('DailyDigestService.collect', () => {
     expect(d.unpaidTransfers).toBeNull();
     expect(d.orders).toEqual({ placed: 0, cancelled: 0, paidOrders: 0, revenue: 0, gmv: 0 });
     expect(d.stuckOrders).toEqual({ days: 3, count: 0, oldest: [] });
+    expect(d.marketplace).toEqual({ openDays: 3, returningDays: 10, open: 0, returning: 0, shops: [] });
     expect(d.lowStock).toEqual({ count: 0, outOfStock: 0, items: [] });
     expect(d.zeroResults).toEqual([]);
     expect(d.serverErrors).toBe(3);
