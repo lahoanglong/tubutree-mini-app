@@ -2,7 +2,6 @@
 
 import BackLink from '@/components/back-link';
 import { RewardsView } from '@/components/rewards/rewards-view';
-import { RecycleRewardsNavPills } from '@/components/ui/ecosystem-nav-pills';
 import { PageHeader } from '@/components/ui/page-header';
 import { PAGE_WIDE } from '@/lib/page-frame';
 
@@ -15,9 +14,6 @@ export default function RewardsPage() {
         ← Trang chủ
       </BackLink>
       <PageHeader title={TITLE} parentHref="/" className="md:mt-1" />
-      <div className="mt-3">
-        <RecycleRewardsNavPills />
-      </div>
       <div className="mt-4">
         <RewardsView />
       </div>

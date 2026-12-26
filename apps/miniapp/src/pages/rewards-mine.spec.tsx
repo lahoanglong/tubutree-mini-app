@@ -145,10 +145,10 @@ describe('/rewards/mine (§4.8)', () => {
       expect(screen.queryByRole('button', { name: /Miễn phí vận chuyển/ })).toBeNull();
     });
   });
-  it('rỗng → EmptyState dẫn về Kho quà', async () => {
+  it('rỗng → EmptyState dẫn về tab Đổi quà', async () => {
     mocks.getMyRedemptions.mockResolvedValue([]);
     renderPage();
-    fireEvent.click(await screen.findByRole('button', { name: 'Đến Kho quà' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Đổi quà' }));
     expect(mocks.navigate).toHaveBeenCalledWith('/offers?tab=rewards');
   });
   it('một PageHeader, không lồng nút', async () => {

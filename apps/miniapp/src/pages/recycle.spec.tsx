@@ -247,10 +247,35 @@ describe('/recycle trang vào (§4.1)', () => {
   it('hàng quà dẫn tới Hub Ưu đãi tab rewards (không về /rewards cũ); lối vào đại lý chỉ khi có deskPoints', async () => {
     mocks.getWasteMe.mockResolvedValue(makeWasteMe({ deskPoints: [{ id: 'pt-1', name: 'Đại lý Cô Ba', kind: 'PARTNER' }] }));
     renderPage();
-    fireEvent.click(await screen.findByRole('button', { name: /Kho quà/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Đổi quà/ }));
     expect(mocks.navigate).toHaveBeenCalledWith('/offers?tab=rewards');
     fireEvent.click(screen.getByRole('button', { name: /Nhận hàng tại điểm/ }));
     expect(mocks.navigate).toHaveBeenCalledWith('/recycle/desk');
+  });
+  it('"Quà của tôi" nằm ngay dưới "Đổi quà" và mở /rewards/mine', async () => {
+    renderPage();
+    const redeem = await screen.findByRole('button', { name: /^Đổi quà/ });
+    const mine = screen.getByRole('button', { name: 'Quà của tôi' });
+    expect(redeem.compareDocumentPosition(mine) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    fireEvent.click(mine);
+    expect(mocks.navigate).toHaveBeenCalledWith('/rewards/mine');
+  });
+  it.each([
+    ['chương trình tạm dừng', { programmeEnabled: false }],
+    ['khách bị khoá', { blocked: true }],
+    ['chưa có SĐT', { eligibility: 'NEED_PHONE', balance: null, monthUsage: null }],
+  ] as const)('%s: vẫn có đủ hai lối Đổi quà và Quà của tôi', async (_label, over) => {
+    mocks.getWasteMe.mockResolvedValue(makeWasteMe(over));
+    renderPage();
+    expect(await screen.findByRole('button', { name: /^Đổi quà/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Quà của tôi' })).toBeInTheDocument();
+  });
+  it.each([true, false])('khách vãng lai, chương trình bật=%s: có lối xem quà, không có "Quà của tôi"', async (enabled) => {
+    mocks.auth.status = 'idle';
+    mocks.publicConfig.waste = { enabled, dropoff: enabled, mailin: enabled, pickup: false };
+    renderPage();
+    expect(await screen.findByRole('button', { name: /^Đổi quà/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Quà của tôi' })).toBeNull();
   });
   it('không có deskPoints → không có lối vào đại lý', async () => {
     renderPage();
@@ -292,7 +317,7 @@ describe('/recycle thẻ trạng thái và thứ tự ưu tiên (§4.1)', () => 
     expect(await screen.findByText('Chương trình đang tạm dừng')).toBeInTheDocument();
     for (const t of ['Điểm Xanh của bạn', 'Đổi rác ngay', 'Mang tới điểm nhận', 'Thùng carton']) expect(screen.queryByText(t)).toBeNull();
     expect(screen.getByRole('button', { name: /TR-8K2M9/ })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Kho quà/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Đổi quà/ })).toBeInTheDocument();
   });
   it('chương trình tắt: yêu cầu Mang tới và Thu kèm đơn chưa gắn đọc "Đang tạm dừng", Gửi về kho giữ nhãn cũ', async () => {
     mocks.getWasteMe.mockResolvedValue(

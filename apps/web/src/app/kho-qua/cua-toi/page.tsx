@@ -9,6 +9,8 @@ import { myRedemptionsQuery } from '@tubutree/app-core/queries/loyalty';
 import { GIFT_ATTACH_HINT, NEW_COUPON_BADGE, NEW_COUPON_PARAM, sortRedemptions } from '@tubutree/app-core/reward-rules';
 import { redemptionCouponLine } from '@tubutree/app-core/redemption-coupon';
 import { couponUseCopy } from '@tubutree/app-core/coupon-use';
+import { offersTabHref } from '@tubutree/app-core/commerce/offers-hub';
+import { wasteGiftLinks } from '@tubutree/app-core/waste-copy';
 import { useAuthPhase } from '@/lib/auth-phase';
 import { coreHttp } from '@/lib/core-http';
 import { formatCount } from '@/lib/checkout-points';
@@ -19,7 +21,6 @@ import { AuthLoading, LoginRequired, SessionUnavailable } from '@/components/log
 import { ClaimPointInfo } from '@/components/loyalty/claim-point';
 import BackLink from '@/components/back-link';
 import { Badge } from '@/components/ui/badge';
-import { RecycleRewardsNavPills } from '@/components/ui/ecosystem-nav-pills';
 import { ErrorState } from '@/components/ui/error-state';
 import { PageHeader } from '@/components/ui/page-header';
 import { QrCode } from '@/components/ui/qr-code';
@@ -28,7 +29,8 @@ import { miniOutline } from '@/components/loyalty/mini-surface';
 import { loadErrorText } from '@/lib/error-text';
 import { PAGE_WIDE } from '@/lib/page-frame';
 
-const TITLE = 'Quà của tôi';
+const TITLE = wasteGiftLinks.mine;
+const REDEEM_HREF = offersTabHref('/uu-dai', 'rewards');
 
 const errText = loadErrorText;
 
@@ -129,7 +131,7 @@ function RewardsMineBody() {
 
   if (q.isError && !q.data) return <ErrorState message={errText(q.error)} onRetry={() => q.refetch()} />;
   if (!q.data) return <Skeleton height={120} />;
-  if (q.data.length === 0) return <EmptyState art="box" heading="Bạn chưa đổi quà nào" ctaLabel="Đến Kho quà" onCta={() => router.push('/kho-qua')} />;
+  if (q.data.length === 0) return <EmptyState art="box" heading="Bạn chưa đổi quà nào" ctaLabel={wasteGiftLinks.redeem} onCta={() => router.push(REDEEM_HREF)} />;
 
   return (
     <div className="grid gap-3 pb-12 md:grid-cols-2">
@@ -145,19 +147,16 @@ export default function RewardsMinePage() {
   return (
     <main className={`${PAGE_WIDE} pb-6 pt-0 md:pt-6 tabular-nums`}>
       <BackLink
-        href="/kho-qua"
+        href={REDEEM_HREF}
         crumbs={[
           { label: 'Trang chủ', href: '/' },
-          { label: 'Kho quà Điểm Xanh', href: '/kho-qua' },
+          { label: wasteGiftLinks.redeem, href: REDEEM_HREF },
           { label: TITLE },
         ]}
       >
-        ← Kho quà Điểm Xanh
+        ← {wasteGiftLinks.redeem}
       </BackLink>
-      <PageHeader title={TITLE} parentHref="/kho-qua" className="md:mt-1" />
-      <div className="mt-3">
-        <RecycleRewardsNavPills />
-      </div>
+      <PageHeader title={TITLE} parentHref={REDEEM_HREF} className="md:mt-1" />
       <div className="mt-4">
         {phase === 'loading' && <AuthLoading />}
         {phase === 'unavailable' && <SessionUnavailable />}

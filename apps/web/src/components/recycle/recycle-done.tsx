@@ -8,6 +8,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Droplet } from 'lucide-react';
 import { wasteMeQuery, wasteRequestQuery } from '@tubutree/app-core/queries/waste';
 import { rewardsQuery } from '@tubutree/app-core/queries/loyalty';
+import { offersTabHref } from '@tubutree/app-core/commerce/offers-hub';
 import { friendlyError as errText } from '@/lib/friendly-error';
 import { useAuthPhase } from '@/lib/auth-phase';
 import { pointsSummary, formatCount } from '@/lib/checkout-points';
@@ -106,7 +107,7 @@ export function RecycleDone({ id }: { id: string }) {
         </div>
       )}
       <div className="flex flex-col gap-2.5 sm:flex-row">
-        <Link href="/kho-qua" className={`${ui.btnPrimary} w-full`}>
+        <Link href={offersTabHref('/uu-dai', 'rewards')}className={`${ui.btnPrimary} w-full`}>
           Đổi quà ngay
         </Link>
         <Link href="/doi-rac/tao" className={`${skin.btnSecondary} w-full`}>

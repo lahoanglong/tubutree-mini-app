@@ -23,7 +23,7 @@ export const CAMPAIGN_INTERNAL_TARGETS: readonly CampaignInternalTarget[] = [
   { value: '/best-sellers', label: 'Bán chạy nhất', web: '/ban-chay' },
   { value: '/vouchers', label: 'Mã giảm giá', web: '/ma-giam-gia' },
   { value: '/group-buy', label: 'Mua chung', web: '/mua-chung' },
-  { value: '/rewards', label: 'Đổi quà', web: '/kho-qua' },
+  { value: '/rewards', label: 'Đổi quà', web: '/uu-dai?tab=rewards' },
   { value: CAMPAIGN_WHEEL_TARGET, label: 'Quay quà', web: CAMPAIGN_WHEEL_TARGET },
 ];
 

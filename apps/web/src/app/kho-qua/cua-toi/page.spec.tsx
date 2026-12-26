@@ -187,11 +187,11 @@ describe('/kho-qua/cua-toi — Quà của tôi', () => {
     });
   });
 
-  it('rỗng → thông báo và lối về Kho quà', async () => {
+  it('rỗng → thông báo và lối về tab Đổi quà', async () => {
     const c = await mount();
     expect(c.textContent).toContain('Bạn chưa đổi quà nào');
-    click(byText(c, 'button', 'Đến Kho quà')!);
-    expect(state.push).toHaveBeenCalledWith('/kho-qua');
+    click(byText(c, 'button', 'Đổi quà')!);
+    expect(state.push).toHaveBeenCalledWith('/uu-dai?tab=rewards');
     expect(c.querySelector('svg[aria-hidden]')).not.toBeNull();
   });
 
@@ -257,10 +257,15 @@ describe('/kho-qua/cua-toi — Quà của tôi', () => {
     expect(smallTouchTargets(c)).toEqual([]);
     expect(c.querySelector('h1')?.textContent).toBe('Quà của tôi');
     const crumbs = c.querySelector('nav[aria-label="Đường dẫn"]');
-    expect(crumbs?.textContent).toContain('Kho quà Điểm Xanh');
+    expect(Array.from(crumbs?.querySelectorAll('a') ?? []).map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
+      ['Trang chủ', '/'],
+      ['Đổi quà', '/uu-dai?tab=rewards'],
+    ]);
     expect(crumbs?.textContent).not.toContain('Tài khoản');
-    const pills = c.querySelector('nav[aria-label="Đổi rác và Kho quà"]');
-    expect(pills?.querySelector('a[href="/kho-qua/cua-toi"]')?.getAttribute('aria-current')).toBe('page');
+    // Nút lùi nổi ở điện thoại (mở thẳng bằng link) về cùng đích với đường dẫn.
+    expect(c.querySelector('h1')?.closest('header')?.getAttribute('data-back-href')).toBe('/uu-dai?tab=rewards');
+    expect(c.querySelector('[data-testid="ecosystem-nav-pills"]')).toBeNull();
+    expect(c.querySelector('a[href="/kho-qua/cua-toi"]')).toBeNull();
   });
 });
 

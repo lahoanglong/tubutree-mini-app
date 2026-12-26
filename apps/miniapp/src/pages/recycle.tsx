@@ -3,7 +3,7 @@ import { Info } from 'lucide-react';
 import { Page, useNavigate, useSnackbar } from 'zmp-ui';
 import { useSmartNavigate } from '../lib/smart-nav';
 import { offersTabHref } from '@tubutree/app-core/commerce/offers-hub';
-import { pendingPointsBalanceLine, timelineCaption, wasteGuestCopy, wasteIntroCopy, wasteRulesSheetCopy } from '@tubutree/app-core/waste-copy';
+import { pendingPointsBalanceLine, timelineCaption, wasteGiftLinks, wasteGuestCopy, wasteIntroCopy, wasteRulesSheetCopy } from '@tubutree/app-core/waste-copy';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { WasteItemDTO, WasteMeDTO, WasteMethod } from '@tubutree/shared-types';
 import { getWasteCatalogue, getWasteMe, listWasteRequests, WASTE_QUERY_KEYS } from '../services/waste-api';
@@ -277,13 +277,32 @@ export default function RecyclePage() {
     </Page>
   );
 
+  // Lối sang quà ở mọi trạng thái của màn; `mine` tắt khi chưa đăng nhập vì màn "Quà của tôi" cần tài khoản.
+  const giftLinks = ({ giftNames, mine = true, extra }: { giftNames?: string; mine?: boolean; extra?: React.ReactNode } = {}) => (
+    <div>
+      <ListRow title={wasteGiftLinks.redeem} subtitle={giftNames || undefined} trailing="chevron" onPress={() => goSmart(offersTabHref('/offers', 'rewards'))} />
+      {mine && <ListRow title={wasteGiftLinks.mine} trailing="chevron" onPress={() => navigate('/rewards/mine')} />}
+      {extra}
+    </div>
+  );
+
   if (phase === 'loading' || (phase === 'authenticated' && meQ.isPending)) return <RecyclePageSkeleton />;
   if (phase === 'unavailable') return shell(<SessionUnavailable />);
   if (phase === 'guest') {
-    if (!cfg.waste.enabled) return shell(<NoticeCard text={PAUSED_TEXT} />);
+    if (!cfg.waste.enabled) {
+      return shell(
+        <>
+          <NoticeCard text={PAUSED_TEXT} />
+          {giftLinks({ mine: false })}
+        </>,
+      );
+    }
     const guestItems = catalogueQ.data?.filter((i) => i.status !== 'HIDDEN').sort((a, b) => a.sortOrder - b.sortOrder);
     return shell(
-      <GuestOverview items={catalogueQ.isError ? [] : guestItems} onRules={() => navigate('/recycle/rules')} />,
+      <>
+        <GuestOverview items={catalogueQ.isError ? [] : guestItems} onRules={() => navigate('/recycle/rules')} />
+        {giftLinks({ mine: false })}
+      </>,
       loginBar(guestLogin),
     );
   }
@@ -318,9 +337,7 @@ export default function RecyclePage() {
         {deskRow && <div>{deskRow}</div>}
         <NoticeCard text={PAUSED_TEXT} />
         {requestsBlock}
-        <div>
-          <ListRow title="Kho quà" trailing="chevron" onPress={() => goSmart(offersTabHref('/offers', 'rewards'))} />
-        </div>
+        {giftLinks()}
       </>,
     );
   }
@@ -329,6 +346,7 @@ export default function RecyclePage() {
       <>
         {deskRow && <div>{deskRow}</div>}
         <GuestOverview items={me.items.filter((i) => i.status !== 'HIDDEN')} onRules={() => navigate('/recycle/rules')} />
+        {giftLinks()}
       </>,
       loginBar(sharePhone),
     );
@@ -339,6 +357,7 @@ export default function RecyclePage() {
         {deskRow && <div>{deskRow}</div>}
         <NoticeCard text={BLOCKED_TEXT} />
         {requestsBlock}
+        {giftLinks()}
       </>,
     );
   }
@@ -417,10 +436,7 @@ export default function RecyclePage() {
 
       <ItemList items={items} />
 
-      <div>
-        <ListRow title="Kho quà" subtitle={giftNames || undefined} trailing="chevron" onPress={() => goSmart(offersTabHref('/offers', 'rewards'))} />
-        {methods.length === 0 && <ListRow title="Thể lệ chương trình" trailing="chevron" onPress={() => navigate('/recycle/rules')} />}
-      </div>
+      {giftLinks({ giftNames, extra: methods.length === 0 && <ListRow title="Thể lệ chương trình" trailing="chevron" onPress={() => navigate('/recycle/rules')} /> })}
     </>,
   );
 }

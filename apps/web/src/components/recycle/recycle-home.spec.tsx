@@ -277,10 +277,41 @@ describe('/doi-rac trang vào (§4.1)', () => {
     expect(c.textContent).toContain('Thùng carton cũ: 3 thùng, Vỏ hộp sữa sạch: 5 vỏ');
   });
 
-  it('hàng quà dẫn tới /kho-qua, thể lệ tới /doi-rac/quy-dinh; lối vào quầy chỉ khi có deskPoints', async () => {
+  it('không còn hàng tab ba mục; "Đổi quà" mở tab Đổi quà của Ưu đãi, "Quà của tôi" ngay dưới, mỗi lối đúng một lần', async () => {
+    const c = await mount();
+    expect(c.querySelector('[data-testid="ecosystem-nav-pills"]')).toBeNull();
+    expect(link(c, '/kho-qua')).toBeNull();
+    const redeem = c.querySelectorAll('a[href="/uu-dai?tab=rewards"]');
+    const mine = c.querySelectorAll('a[href="/kho-qua/cua-toi"]');
+    expect(redeem).toHaveLength(1);
+    expect(mine).toHaveLength(1);
+    expect(redeem[0]!.textContent).toContain('Đổi quà');
+    expect(mine[0]!.textContent).toBe('Quà của tôi');
+    expect(redeem[0]!.nextElementSibling).toBe(mine[0]);
+  });
+
+  it.each([
+    ['chương trình tạm dừng', { programmeEnabled: false }],
+    ['khách bị khoá', { blocked: true }],
+    ['chưa có SĐT', { eligibility: 'NEED_PHONE', balance: null, monthUsage: null }],
+  ] as const)('%s: vẫn có đủ hai lối Đổi quà và Quà của tôi (trước đây nhờ hàng tab)', async (_label, over) => {
+    state.me = makeWasteMe(over);
+    const c = await mount();
+    expect(c.querySelectorAll('a[href="/uu-dai?tab=rewards"]')).toHaveLength(1);
+    expect(c.querySelectorAll('a[href="/kho-qua/cua-toi"]')).toHaveLength(1);
+  });
+
+  it.each([true, false])('khách chưa đăng nhập, chương trình bật=%s: có lối xem quà, không có "Quà của tôi" (cần tài khoản)', async (enabled) => {
+    state.phase = 'guest';
+    state.config = { isLoaded: true, waste: { enabled, dropoff: enabled, mailin: enabled, pickup: false } };
+    const c = await mount();
+    expect(c.querySelectorAll('a[href="/uu-dai?tab=rewards"]')).toHaveLength(1);
+    expect(link(c, '/kho-qua/cua-toi')).toBeNull();
+  });
+
+  it('thể lệ tới /doi-rac/quy-dinh; lối vào quầy chỉ khi có deskPoints', async () => {
     state.me = makeWasteMe({ deskPoints: [{ id: 'pt-1', name: 'Đại lý Cô Ba', kind: 'PARTNER' }] });
     const c = await mount();
-    expect(link(c, '/kho-qua')?.textContent).toContain('Kho quà');
     expect(link(c, '/doi-rac/quay')?.textContent).toContain('Nhận hàng tại điểm');
     expect(link(c, '/doi-rac/quy-dinh')).toBeNull();
     await openRules(c);
@@ -331,7 +362,7 @@ describe('/doi-rac thẻ trạng thái và thứ tự ưu tiên (§4.1)', () => 
     expect(byText(c, 'h2', 'Cách đổi')).toBeNull();
     expect(byText(c, 'h2', 'Tubu nhận những món này')).toBeNull();
     expect(c.querySelector('[data-item]')).toBeNull();
-    expect(link(c, '/kho-qua')).not.toBeNull();
+    expect(link(c, '/uu-dai?tab=rewards')).not.toBeNull();
     expect(link(c, '/doi-rac/yeu-cau/req-1')).not.toBeNull();
   });
 
@@ -563,7 +594,7 @@ describe('/doi-rac — diện mạo Mini App ở điện thoại', () => {
     const pointsCard = byText(c, 'p', 'Điểm Xanh của bạn')!.parentElement!;
     expect(pointsCard.className).toContain('max-md:border-transparent');
     const sideCol = c.querySelector<HTMLElement>('[data-recycle-col="side"]')!;
-    const khoRow = link(sideCol, '/kho-qua')!;
+    const khoRow = link(sideCol, '/uu-dai?tab=rewards')!;
     const rows = khoRow.parentElement!;
     expect(rows.className).toContain('max-md:bg-transparent');
     expect(rows.className).toContain('max-md:shadow-none');
@@ -614,7 +645,7 @@ describe('/doi-rac — máy tính: hai cột cân đối từ lg', () => {
     const points = byText(c, 'p', 'Điểm Xanh của bạn')!;
     const requests = byText(c, 'h2', 'Yêu cầu đang xử lý')!;
     const methods = byText(c, 'h2', 'Cách đổi')!;
-    const kho = link(side!, '/kho-qua')!;
+    const kho = link(side!, '/uu-dai?tab=rewards')!;
     expect(main!.contains(points) && main!.contains(methods) && main!.contains(requests)).toBe(true);
     expect(side!.contains(kho)).toBe(true);
     expect(side!.querySelector('[data-item]')).not.toBeNull();
