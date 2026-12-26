@@ -12,12 +12,14 @@ const state = vi.hoisted(() => ({
   user: { id: 'u1' } as { id: string } | null,
   replace: vi.fn(),
   retrySession: vi.fn(),
+  track: vi.fn(),
   config: { aiAdvisorEnabled: true } as Record<string, unknown> | null,
   chat: (() => ({ reply: '', products: [] })) as (body: { message: string; history: unknown[] }) => unknown,
   calls: [] as { path: string; body: { message: string; history: { role: string; content: string }[] } }[],
 }));
 
-vi.mock('@/lib/auth-phase', () => ({ useAuthPhase: () => state.phase }));
+vi.mock('@/lib/analytics', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/analytics')>()), trackPurchase: state.track }));
+vi.mock('@/lib/auth-phase', () =>({ useAuthPhase: () => state.phase }));
 vi.mock('@/lib/auth-context', () => ({ useAuth: () => ({ retrySession: state.retrySession, user: state.user }) }));
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ replace: state.replace, push: vi.fn() }),
@@ -42,6 +44,9 @@ vi.mock('@/lib/core-http', () => ({
 
 import AdvisorPage from './page';
 import { clearAdvisorMessages } from '@/lib/ai-advisor-store';
+import { rememberLoginIntent, takeLoginIntent } from '@/lib/login-intent';
+
+const SUGGESTIONS = ['Nước rửa chén nào an toàn cho bé?', 'Mình cần sản phẩm tẩy rửa nhà bếp xanh', 'Gợi ý quà tặng sống xanh'];
 
 const PRODUCT = (id: string, over: Record<string, unknown> = {}) => ({
   id,
@@ -80,6 +85,8 @@ const key = (el: Element, init: KeyboardEventInit & { keyCode?: number }) => {
 
 beforeEach(() => {
   clearAdvisorMessages();
+  sessionStorage.clear();
+  state.track.mockReset();
   state.phase = 'authenticated';
   state.user = { id: 'u1' };
   state.config = { aiAdvisorEnabled: true };
@@ -98,6 +105,70 @@ describe('Trợ lý AI: trạng thái trang', () => {
     const c = await mount();
     expect(c.querySelector('a[href="/dang-nhap?returnTo=%2Ftu-van"]')).not.toBeNull();
     expect(c.querySelector('textarea')).toBeNull();
+    expect(state.calls).toHaveLength(0);
+  });
+
+  it('khách: cùng lời chào với thành viên, một câu giới thiệu, một nút Đăng nhập đứng trước ba câu gợi ý', async () => {
+    state.phase = 'guest';
+    const c = await mount();
+    const intro = c.querySelector('[data-testid="advisor-guest-intro"]')!;
+    expect(intro.querySelector('h2')?.textContent).toBe('Chào bạn! Mình là Trợ lý Tubu');
+    expect(intro.querySelectorAll('p')).toHaveLength(1);
+    expect([...intro.querySelectorAll('a')].map((a) => a.textContent)).toEqual(['Đăng nhập', ...SUGGESTIONS]);
+    expect(byText(c, 'a', /^Đăng nhập$/)).toBe(intro.querySelector('a'));
+    expect(smallTouchTargets(c)).toEqual([]);
+    expect(headingProblems(c)).toEqual([]);
+  });
+
+  it('khách bấm câu gợi ý: sang trang đăng nhập và nhớ đúng câu; đăng nhập xong câu đó tự gửi một lần', async () => {
+    state.phase = 'guest';
+    const c = await mount();
+    const link = byText(c, 'a', SUGGESTIONS[1]!) as HTMLAnchorElement;
+    expect(link.getAttribute('href')).toBe('/dang-nhap?returnTo=%2Ftu-van');
+    link.addEventListener('click', (e) => e.preventDefault());
+    click(link);
+    mounted.forEach((m) => m.unmount());
+    mounted = [];
+
+    state.phase = 'authenticated';
+    const back = await mount();
+    expect(state.calls.map((x) => x.body.message)).toEqual([SUGGESTIONS[1]]);
+    expect(back.textContent).toContain('Mình gợi ý bạn thử loại này');
+    mounted.forEach((m) => m.unmount());
+    mounted = [];
+    await mount();
+    expect(state.calls).toHaveLength(1);
+  });
+
+  it('khách chỉ bấm Đăng nhập: quay lại không tự gửi câu nào', async () => {
+    state.phase = 'guest';
+    const c = await mount();
+    const login = byText(c, 'a', /^Đăng nhập$/)!;
+    login.addEventListener('click', (e) => e.preventDefault());
+    click(login);
+    state.phase = 'authenticated';
+    await mount();
+    expect(state.calls).toHaveLength(0);
+  });
+
+  it('câu nhớ trong máy không thuộc ba câu gợi ý thì bỏ, không gửi', async () => {
+    rememberLoginIntent({ kind: 'ask', id: 'câu lạ', path: '/tu-van' });
+    await mount();
+    expect(state.calls).toHaveLength(0);
+    expect(takeLoginIntent('ask')).toBeNull();
+  });
+
+  it('trợ lý đang tắt lúc khách quay lại: không gửi câu đã nhớ', async () => {
+    state.config = { aiAdvisorEnabled: false };
+    rememberLoginIntent({ kind: 'ask', id: SUGGESTIONS[0]!, path: '/tu-van' });
+    await mount();
+    expect(state.calls).toHaveLength(0);
+  });
+
+  it('khách: đếm lượt gặp tường đăng nhập đúng một lần', async () => {
+    state.phase = 'guest';
+    await mount();
+    expect(state.track.mock.calls.filter(([name]) => name === 'login_wall_shown')).toEqual([['login_wall_shown', { from: '/tu-van' }]]);
   });
 
   it('đang khôi phục phiên: chỉ khung chờ', async () => {

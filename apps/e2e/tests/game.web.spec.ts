@@ -407,4 +407,19 @@ test.describe('Trợ lý AI (/tu-van)', () => {
     await expect(page.getByRole('main').getByRole('link', { name: /Đăng nhập/ })).toBeVisible();
     expect(api.callsTo('POST', '/ai-advisor/chat')).toHaveLength(0);
   });
+
+  test('khách bấm câu gợi ý: trang đăng nhập nói lý do, có phiên rồi thì về lại và câu đó tự gửi một lần', async ({ page, api }) => {
+    mockAdvisor(api);
+    let signedIn = false;
+    api.post('/auth/refresh', () => (signedIn ? { accessToken: 'e2e-token', user: USER } : reply(401, { message: 'Hết phiên' })));
+    api.post('/ai-advisor/chat', () => ({ reply: 'Bạn thử loại này nhé', products: [] }));
+    await page.goto('/tu-van');
+    await page.getByRole('link', { name: 'Gợi ý quà tặng sống xanh' }).click();
+    await expect(page.getByText('Đăng nhập xong, câu hỏi vừa chọn sẽ được gửi cho Trợ lý AI.')).toBeVisible();
+    signedIn = true;
+    await page.reload();
+    await expect(page).toHaveURL(/\/tu-van$/);
+    await expect(page.getByText('Bạn thử loại này nhé')).toBeVisible();
+    expect(api.callsTo('POST', '/ai-advisor/chat').map((c) => (c.body as { message: string }).message)).toEqual(['Gợi ý quà tặng sống xanh']);
+  });
 });

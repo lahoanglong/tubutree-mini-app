@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import type { KeyboardEvent } from 'react';
+import type { KeyboardEvent, ReactNode } from 'react';
 import Link from 'next/link';
 import { useIsMutating, useMutation } from '@tanstack/react-query';
 import { useStickyBarOffset } from '@/components/use-sticky-bar-offset';
@@ -13,9 +13,11 @@ import { coreHttp } from '@/lib/core-http';
 import { useAuthPhase } from '@/lib/auth-phase';
 import { formatVnd } from '@/lib/format-vnd';
 import { ui } from '@/lib/guest-ui';
+import { rememberLoginIntent, takeLoginIntent } from '@/lib/login-intent';
+import { loginHref } from '@/lib/return-to';
 import { usePublicConfig } from '@/lib/use-public-config';
 import { AdvisorPaused } from '@/components/advisor-paused';
-import { AuthLoading, LoginRequired, SessionUnavailable } from '@/components/login-required';
+import { AuthLoading, SessionUnavailable, useLoginWallShown } from '@/components/login-required';
 import { GameNoticeBar, useGameNotice } from '@/components/game/game-notice';
 import { PageHeader } from '@/components/ui/page-header';
 import { miniBtnSecondary, miniOutline } from '@/components/loyalty/mini-surface';
@@ -58,7 +60,48 @@ function ProductRow({ p }: { p: AiProduct }) {
   );
 }
 
-function Advisor({ userId }: { userId: string }) {
+const PATH = '/tu-van';
+const SUGGESTION_CARD = `${miniOutline} flex min-h-11 items-center px-4 py-3 text-left text-sm text-stone-900 hover:bg-stone-50 max-md:font-semibold`;
+
+/** Lời chào chung cho khách và thành viên. Dưới md cùng bố cục với Mini App; máy tính bỏ hình trang trí để nút bấm đầu tiên lên cao. */
+function Welcome({ intro, children }: { intro: string; children: ReactNode }) {
+  return (
+    <div className="px-3 py-8 text-center md:py-4">
+      <div className="mx-auto mb-3 grid h-14 w-14 place-items-center rounded-full border border-stone-200 bg-forest-50 text-forest-600 shadow-card md:hidden">
+        <Sparkles className="h-6 w-6" aria-hidden="true" />
+      </div>
+      <h2 className={ui.sectionTitle}>Chào bạn! Mình là Trợ lý Tubu</h2>
+      <p className="mt-1 text-sm text-stone-600">{intro}</p>
+      {children}
+    </div>
+  );
+}
+
+/** Khách chưa đăng nhập: bấm câu gợi ý thì nhớ câu đó, đăng nhập xong `Advisor` gửi luôn. */
+function GuestIntro() {
+  useLoginWallShown(PATH);
+  return (
+    <div data-testid="advisor-guest-intro" className="mx-auto max-w-2xl lg:max-w-4xl">
+      <Welcome intro="Đăng nhập để hỏi về sản phẩm sinh học an lành cho gia đình.">
+        <Link href={loginHref(PATH)} className={`${ui.btnPrimary} mt-4`}>
+          Đăng nhập
+        </Link>
+        <div className="mt-5 flex flex-col gap-2.5 text-left">
+          {SUGGESTIONS.map((s) => (
+            <Link key={s} href={loginHref(PATH)} onClick={() => rememberLoginIntent({ kind: 'ask', id: s, path: PATH })} className={SUGGESTION_CARD}>
+              {s}
+            </Link>
+          ))}
+        </div>
+      </Welcome>
+      <div className="px-3">
+        <MatcherEntryLink from="tu_van" />
+      </div>
+    </div>
+  );
+}
+
+function Advisor({ userId, ready }: { userId: string; ready: boolean }) {
   const { notice, notify } = useGameNotice();
   const messages = useAdvisorMessages(userId);
   const [draft, setDraft] = useState('');
@@ -111,6 +154,15 @@ function Advisor({ userId }: { userId: string }) {
     chatM.mutate({ text: t, history: toHistory(messages) });
   };
 
+  // Câu gợi ý khách bấm trước khi đăng nhập. Chờ có cấu hình: lúc chưa biết trợ lý đang bật hay tắt mà gửi thì khách nhận lỗi.
+  const sendLatest = useRef(send);
+  sendLatest.current = send;
+  useEffect(() => {
+    if (!ready) return;
+    const asked = takeLoginIntent('ask', PATH)?.id;
+    if (asked && SUGGESTIONS.includes(asked)) sendLatest.current(asked);
+  }, [ready]);
+
   // Gửi lại đúng câu hỏi vừa lỗi: bỏ tin xin lỗi, giữ tin của khách (không nhân đôi), lịch sử là các lượt trước câu đó.
   const retry = (failedIndex: number) => {
     const question = messages[failedIndex - 1];
@@ -131,20 +183,15 @@ function Advisor({ userId }: { userId: string }) {
     <div className="mx-auto flex max-w-2xl flex-col lg:max-w-4xl">
       <div role="log" aria-label="Cuộc trò chuyện" className="min-h-[50vh] py-3">
         {messages.length === 0 && (
-          <div className="px-3 py-8 text-center">
-            <div className="mx-auto mb-3 grid h-14 w-14 place-items-center rounded-full border border-stone-200 bg-forest-50 text-forest-600 shadow-card">
-              <Sparkles className="h-6 w-6" aria-hidden="true" />
-            </div>
-            <h2 className={ui.sectionTitle}>Chào bạn! Mình là Trợ lý Tubu</h2>
-            <p className="mt-1 text-sm text-stone-600">Bạn đang tìm giải pháp hay sản phẩm sinh học an lành nào cho gia đình?</p>
+          <Welcome intro="Bạn đang tìm giải pháp hay sản phẩm sinh học an lành nào cho gia đình?">
             <div className="mt-5 flex flex-col gap-2.5 text-left">
               {SUGGESTIONS.map((s) => (
-                <button key={s} type="button" onClick={() => send(s)} className={`${miniOutline} min-h-11 px-4 py-3 text-left text-sm text-stone-900 hover:bg-stone-50 max-md:font-semibold`}>
+                <button key={s} type="button" onClick={() => send(s)} className={SUGGESTION_CARD}>
                   {s}
                 </button>
               ))}
             </div>
-          </div>
+          </Welcome>
         )}
 
         {messages.map((m, i) => (
@@ -233,38 +280,8 @@ export default function AdvisorPage() {
           <>
             {phase === 'loading' && <AuthLoading />}
             {phase === 'unavailable' && <SessionUnavailable />}
-            {phase === 'guest' && (
-              <div className="space-y-4">
-                <section
-                  data-testid="advisor-guest-intro"
-                  className="rounded-card border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] p-5 [box-shadow:var(--elevation-1)]"
-                >
-                  <div className="inline-flex items-center gap-1.5 rounded-pill bg-[var(--color-bg-subtle)] px-3 py-1 text-xs font-semibold text-[var(--color-text-brand)]">
-                    <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                    TƯ VẤN THÀNH PHẦN SINH HỌC 24/7
-                  </div>
-                  <h2 className="mt-2.5 font-display text-lg font-semibold text-[var(--color-text-primary)]">
-                    Chọn đúng sản phẩm lành tính cho từng không gian tổ ấm
-                  </h2>
-                  <p className="mt-1 text-sm leading-relaxed text-[var(--color-text-secondary)]">
-                    Trợ lý AI Tubu tra cứu bảng thành phần thực vật, gợi ý sản phẩm an toàn cho bé và thú cưng, đồng thời hướng dẫn cách tái chế vỏ chai sau khi dùng.
-                  </p>
-                  <div className="mt-3 flex flex-wrap gap-2" aria-label="Chủ đề gợi ý">
-                    {SUGGESTIONS.map((s) => (
-                      <span
-                        key={s}
-                        className="rounded-pill border border-[var(--color-border-subtle)] bg-[var(--color-bg-canvas)] px-3 py-1.5 text-xs text-[var(--color-text-secondary)]"
-                      >
-                        “{s}”
-                      </span>
-                    ))}
-                  </div>
-                </section>
-                <LoginRequired message="Đăng nhập để hỏi Trợ lý AI" returnTo="/tu-van" />
-                <MatcherEntryLink from="tu_van" />
-              </div>
-            )}
-            {phase === 'authenticated' && <Advisor userId={user?.id ?? ''} />}
+            {phase === 'guest' && <GuestIntro />}
+            {phase === 'authenticated' && <Advisor userId={user?.id ?? ''} ready={cfg.isLoaded} />}
           </>
         )}
       </div>

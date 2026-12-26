@@ -4,12 +4,12 @@ export const LOGIN_INTENT_KEY = 'tubu_login_intent';
 export const LOGIN_INTENT_TTL_MS = 10 * 60_000;
 
 /** `restock` chỉ để nói lý do: việc đăng ký do `pending-restock.ts` lo, vì còn phải chọn lại phân loại và chờ trạng thái. */
-const KINDS = ['wishlist', 'group', 'join', 'restock'] as const;
+const KINDS = ['wishlist', 'group', 'join', 'restock', 'ask'] as const;
 export type LoginIntentKind = (typeof KINDS)[number];
 
 export interface LoginIntent {
   kind: LoginIntentKind;
-  /** Mã sản phẩm, riêng `join` là mã nhóm và `restock` là mã phân loại. */
+  /** Mã sản phẩm, riêng `join` là mã nhóm, `restock` là mã phân loại và `ask` là câu gợi ý của Trợ lý AI. */
   id: string;
   /** Nơi quay lại sau đăng nhập, đúng chuỗi đưa vào `loginHref`. */
   path: string;

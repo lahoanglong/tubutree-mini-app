@@ -87,6 +87,7 @@ describe('trang đăng nhập nói vì sao khách được đưa tới', () => {
     ['group', 'Đăng nhập để mở nhóm mua chung. Cần tài khoản Zalo hoặc số điện thoại đã xác minh.'],
     ['join', 'Đăng nhập để vào nhóm mua chung. Cần tài khoản Zalo hoặc số điện thoại đã xác minh.'],
     ['restock', 'Đăng nhập xong, Tubu Tree sẽ báo bạn khi món này có hàng.'],
+    ['ask', 'Đăng nhập xong, câu hỏi vừa chọn sẽ được gửi cho Trợ lý AI.'],
   ] as const)('%s: thay câu chung bằng đúng lý do', async (kind, text) => {
     rememberLoginIntent({ kind, id: 'x', path: '/san-pham/dau-goi' });
     const c = await open('/san-pham/dau-goi');

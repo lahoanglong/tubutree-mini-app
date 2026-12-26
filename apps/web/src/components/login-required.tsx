@@ -9,14 +9,19 @@ import { ui } from '@/lib/guest-ui';
 import { RouteSkeleton } from '@/components/skeletons/route-skeleton';
 import { routeTemplate, trackPurchase } from '@/lib/analytics';
 
-/** Khối "cần đăng nhập" dùng chung cho giỏ hàng, thanh toán, tài khoản, chi tiết đơn. */
-export function LoginRequired({ message, returnTo }: { message: string; returnTo: string }) {
+/** Đếm một lượt khách gặp tường đăng nhập, cho màn tự vẽ lời mời thay vì dùng `LoginRequired`. */
+export function useLoginWallShown(returnTo: string) {
   const shown = useRef(false);
   useEffect(() => {
     if (shown.current) return;
     shown.current = true;
     trackPurchase('login_wall_shown', { from: routeTemplate(returnTo) });
   }, [returnTo]);
+}
+
+/** Khối "cần đăng nhập" dùng chung cho giỏ hàng, thanh toán, tài khoản, chi tiết đơn. */
+export function LoginRequired({ message, returnTo }: { message: string; returnTo: string }) {
+  useLoginWallShown(returnTo);
   return (
     <div className="py-16 text-center">
       <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-card bg-forest-50 text-forest-600 shadow-card">
