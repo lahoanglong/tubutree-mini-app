@@ -120,8 +120,8 @@ export function BrandBody({ brand: b, mapOriginId, originFallback = null, refill
             tabs={
               <div
                 ref={tabsRef}
-                className="sticky z-[3] bg-[var(--color-bg-canvas)] px-4 pb-2 pt-3 md:static md:px-0 lg:max-w-md"
-                style={{ top: STICKY_TOP, minHeight: TABS_HEIGHT }}
+                className="sticky z-[3] bg-[var(--color-bg-canvas)] px-4 pb-2 pt-3 md:static md:px-0 md:pb-0 md:pt-2 lg:max-w-md"
+                style={{ top: STICKY_TOP }}
               >
                 <SegmentedTabs items={tabs} value={tab} onChange={openTab} />
               </div>

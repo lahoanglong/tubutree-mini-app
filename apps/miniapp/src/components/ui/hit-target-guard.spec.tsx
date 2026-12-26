@@ -167,6 +167,13 @@ describe('vùng chạm DS v2 >= 44x44', () => {
     ['IconButton sm', () => <IconButton icon={Search} label="Tìm" size="sm" />],
     ['Chip md', () => <Chip>A</Chip>],
     ['Chip sm', () => <Chip size="sm">A</Chip>],
+    ['VoucherTicket line (cả dòng là nút chép mã)', () => (
+      <VoucherTicket
+        voucher={{ id: 'TET10', code: 'TET10', title: 'Giảm 10%', kind: 'discount', condition: '', expiry: '', name: null, quota: null, state: 'saved' }}
+        variant="line"
+        primary={{ label: 'Sao chép mã', onClick: () => {} }}
+      />
+    )],
     ['VoucherTicket (nút Dùng ngay trên phiếu ví mã)', () => (
       <VoucherTicket
         voucher={{ id: 'FUWA3E', code: 'FUWA3E', title: 'Giảm 15%, tối đa 45k', kind: 'discount', condition: 'Đơn từ 250k', expiry: 'Còn 2 ngày', name: null, quota: null, state: 'saved' }}

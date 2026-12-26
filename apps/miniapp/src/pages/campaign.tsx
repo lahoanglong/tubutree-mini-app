@@ -3,6 +3,7 @@ import { Page, useNavigate, useParams } from 'zmp-ui';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { campaignDateRange, campaignProductPages } from '@tubutree/app-core/commerce/campaign';
 import { campaignVoucherViews } from '@tubutree/app-core/commerce/campaign-vouchers';
+import type { VoucherView } from '@tubutree/app-core/commerce/voucher';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { campaignProductsQuery, campaignQuery } from '@tubutree/app-core/queries/campaign';
 import { coreHttp } from '../services/core-http';
@@ -14,8 +15,10 @@ import { Button } from '../components/ui/button';
 import { EmptyState, ErrorState } from '../components/ui/empty-state';
 import { PageHeader } from '../components/ui/page-header';
 import { ProductGrid } from '../components/ui/product-grid';
+import { ScrollRow } from '../components/ui/scroll-row';
 import { SectionHeader } from '../components/ui/section-header';
 import { Skeleton } from '../components/ui/skeleton';
+import { SR_ONLY } from '../components/ui/sr-only';
 import { Text } from '../components/ui/text';
 import { VoucherTicket } from '../components/ui/voucher-ticket';
 import { hideBrokenImage } from '@tubutree/app-core/image-fallback';
@@ -50,8 +53,8 @@ function Products({ slug }: { slug: string }) {
 }
 
 /**
- * Trang một chiến dịch (banner bấm vào): ảnh đầu trang, tên, thời gian, mã giảm giá gắn kèm (sao chép được, khách chưa đăng nhập cũng xem) và
- * lưới sản phẩm "Xem thêm" từng 20 món. Chiến dịch hết hạn, chưa mở hay không có đều 404 như nhau nên cùng một màn "đã kết thúc" kèm đường về Trang chủ.
+ * Trang một chiến dịch (banner bấm vào): tên, ảnh thấp cạnh phụ đề và thời gian, dòng mã giảm giá bấm để chép (khách chưa đăng nhập cũng xem), rồi
+ * ngay lưới sản phẩm "Xem thêm" từng 20 món. Chiến dịch hết hạn, chưa mở hay không có đều 404 như nhau nên cùng một màn "đã kết thúc" kèm đường về Trang chủ.
  */
 export default function CampaignPage() {
   const { slug = '' } = useParams<{ slug: string }>();
@@ -71,7 +74,7 @@ export default function CampaignPage() {
         <PageHeader title={PAGE_TITLE} />
         {q.isLoading ? (
           <div data-testid="campaign-loading" style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <Skeleton height="auto" radius="var(--radius-media)" style={{ aspectRatio: 'var(--banner-ratio)' }} />
+            <Skeleton width="50%" height="auto" radius="var(--radius-media)" style={{ aspectRatio: 'var(--banner-ratio)' }} />
             <ProductGrid items={[]} variant="grid" loading />
           </div>
         ) : (
@@ -97,34 +100,52 @@ export default function CampaignPage() {
   const couponsLabel = fillCopy('campaign.sectionCoupons');
   const productsLabel = fillCopy('campaign.sectionProducts');
   const showProducts = c.productCount > 0;
+  const ticket = (v: VoucherView) => <VoucherTicket voucher={v} variant="line" primary={{ label: fillCopy('campaign.copyCode'), onClick: () => void copy(v.code) }} />;
   return (
     <Page style={{ background: 'var(--color-bg-canvas)', paddingBottom: 32 }}>
-      <PageHeader title={c.title} {...(c.subtitle ? { subtitle: c.subtitle } : {})} />
-      <div style={{ padding: '12px 16px 0', display: 'flex', flexDirection: 'column', gap: 16 }}>
-        {c.image && (
-          <img
-            src={c.image}
-            alt=""
-            loading="lazy"
-            decoding="async"
-            style={{ display: 'block', width: '100%', aspectRatio: 'var(--banner-ratio)', objectFit: 'cover', borderRadius: 'var(--radius-media)' }}
-            onError={hideBrokenImage}
-          />
-        )}
-        {range && (
-          <Text variant="caption" tone="tertiary">
-            {range}
-          </Text>
+      <PageHeader title={c.title} />
+      <div style={{ padding: 'var(--space-stack-sm) var(--p-space-5) 0', display: 'flex', flexDirection: 'column', gap: 'var(--p-space-4)' }}>
+        {(c.image || c.subtitle || range) && (
+          <div data-testid="campaign-intro" style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-inline-md)' }}>
+            {c.image && (
+              <img
+                src={c.image}
+                alt=""
+                decoding="async"
+                style={{ display: 'block', flex: '0 0 auto', width: '50%', aspectRatio: 'var(--banner-ratio)', objectFit: 'cover', borderRadius: 'var(--radius-media)' }}
+                onError={hideBrokenImage}
+              />
+            )}
+            <div style={{ flex: '1 1 0', minWidth: 0 }}>
+              {c.subtitle && (
+                <Text variant="body-sm" tone="secondary" as="p">
+                  {c.subtitle}
+                </Text>
+              )}
+              {range && (
+                <Text variant="caption" tone="tertiary" as="p">
+                  {range}
+                </Text>
+              )}
+            </div>
+          </div>
         )}
         {vouchers.length > 0 && (
-          <section aria-label={couponsLabel}>
-            <SectionHeader title={couponsLabel} icon="ticket" />
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              {vouchers.map((v) => (
-                <VoucherTicket key={v.code} voucher={v} variant="ticket" primary={{ label: fillCopy('campaign.copyCode'), onClick: () => void copy(v.code) }} />
-              ))}
-            </div>
-          </section>
+          <div style={{ minWidth: 0 }}>
+            {/* Dòng mã đã tự nói nó là gì nên tiêu đề chỉ dành cho trình đọc màn hình. */}
+            <h2 style={SR_ONLY}>{couponsLabel}</h2>
+            {vouchers.length > 1 ? (
+              <ScrollRow label={couponsLabel} style={{ gap: 'var(--space-inline-sm)' }}>
+                {vouchers.map((v) => (
+                  <div key={v.code} style={{ flex: '0 0 auto', maxWidth: '85%' }}>
+                    {ticket(v)}
+                  </div>
+                ))}
+              </ScrollRow>
+            ) : (
+              <section aria-label={couponsLabel}>{ticket(vouchers[0]!)}</section>
+            )}
+          </div>
         )}
         {showProducts ? (
           <section aria-label={productsLabel}>

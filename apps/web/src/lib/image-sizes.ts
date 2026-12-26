@@ -39,8 +39,8 @@ export const BRAND_RAIL_IMAGE_SIZES = `${upTo(MD)} ${TILE_IMAGE_SIZES.flash}, ca
 export const BANNER_SLIDE_SIZES = `${upTo(PHONE)} ${vwMinus(32)}, ${upTo(MD)} ${vwMinus(48)}, ${px(728)}`;
 /** Banner Ưu đãi từ lg tràn cả khung nội dung (~1152). */
 export const BANNER_WIDE_SLIDE_SIZES = `${upTo(PHONE)} ${vwMinus(32)}, ${upTo(MD)} ${vwMinus(48)}, min(${vwSub(48)}, ${px(1152)})`;
-/** Ảnh đầu trang chiến dịch: tràn khung trừ lề 16 ở điện thoại, từ md tối đa 768. */
-export const CAMPAIGN_HERO_SIZES = `${upTo(PHONE)} ${vwMinus(32)}, ${px(768)}`;
+/** Ảnh đầu trang chiến dịch: nửa khung ở điện thoại, 192 từ md (`w-48`). */
+export const CAMPAIGN_HERO_SIZES = `${upTo(PHONE)} 50vw, ${px(192)}`;
 /** Bìa gian hàng: tràn 100vw đến lg, từ lg ô trái 5/12 khung 1200 (~500). */
 export const SHOP_COVER_SIZES = `${upTo(MD)} 100vw, ${px(500)}`;
 /** Bìa của đầu shop gọn: tràn khung ở mọi khổ, tối đa bằng khung nội dung (~1152). */

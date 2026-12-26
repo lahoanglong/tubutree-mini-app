@@ -77,9 +77,9 @@ describe('CampaignBody (web): trang chiến dịch giống Mini App', () => {
   it('ảnh đầu trang qua bộ đổi cỡ (srcset w + sizes), eager + fetchpriority high vì là ảnh to nhất màn đầu', async () => {
     const c = await mount(<CampaignBody campaign={{ ...DETAIL, image: 'https://res.cloudinary.com/tubutree/image/upload/v1/hero.jpg' }} initialProducts={page([1, 2, 3], 1, 3)} />);
     const img = c.querySelector('img')!;
-    expect(img.getAttribute('src')).toContain('/img?w=960&u=');
-    expect(img.getAttribute('srcset')).toMatch(/ 160w, .* 320w, .* 480w, .* 640w, .* 960w, .*\/img\?w=1280&u=.* 1280w, .*\/img\?w=1920&u=.* 1920w$/);
-    expect(img.getAttribute('sizes')).toBe('(max-width: 767px) calc(100vw - 32px), 768px');
+    expect(img.getAttribute('src')).toContain('/img?w=');
+    expect(img.getAttribute('srcset')).toMatch(/ 160w, .* 320w, .* 480w, .* 640w/);
+    expect(img.getAttribute('sizes')).toBe('(max-width: 767px) 50vw, 192px');
     expect(img.getAttribute('loading')).toBe('eager');
     expect(img.getAttribute('fetchpriority')).toBe('high');
   });
@@ -108,11 +108,32 @@ describe('CampaignBody (web): trang chiến dịch giống Mini App', () => {
     expect(c.querySelector('img')!.style.aspectRatio).toBe('var(--banner-ratio)');
   });
 
-  it('từ md ảnh đầu trang giữ 5/2 bằng trần bề rộng (max-w-3xl), không dùng trần chiều cao cắt ảnh còn 3,6:1', async () => {
+  it('ảnh thấp lại bằng bề rộng (nửa khung ở điện thoại, 192px từ md) nên vẫn 5/2, không cắt; phụ đề và ngày đứng cạnh ảnh', async () => {
     const c = await mount(<CampaignBody campaign={DETAIL} initialProducts={page([1], 1, 1)} />);
-    const img = c.querySelector('img')!;
-    expect(img.className).toContain('md:max-w-3xl');
+    const intro = c.querySelector('[data-testid="campaign-intro"]')!;
+    const img = intro.querySelector('img')!;
+    expect(img.className.split(/\s+/)).toEqual(expect.arrayContaining(['w-1/2', 'md:w-48']));
     expect(img.className).not.toContain('max-h');
+    expect(intro.textContent).toContain('Giảm sâu mùa trăng');
+    expect(intro.textContent).toContain('Từ 01/11 đến 11/11');
+  });
+
+  it('không ảnh, không phụ đề, không ngày: không để lại hàng trống', async () => {
+    const c = await mount(<CampaignBody campaign={{ ...DETAIL, image: null, subtitle: null, startAt: '', endAt: '' }} initialProducts={page([1], 1, 1)} />);
+    expect(c.querySelector('[data-testid="campaign-intro"]')).toBeNull();
+  });
+
+  it('nhiều mã: một hàng vuốt ngang có đủ mã, vẫn đúng một vùng và một h2; chép mã nào báo đúng mã đó', async () => {
+    const two = [...DETAIL.coupons, { ...DETAIL.coupons[0]!, code: 'THU20', value: 20 }];
+    const c = await mount(<CampaignBody campaign={{ ...DETAIL, coupons: two }} initialProducts={page([1], 1, 1)} />);
+    const regions = c.querySelectorAll('[aria-label="Mã giảm giá của chương trình"]');
+    expect(regions).toHaveLength(1);
+    expect(regions[0]!.className).toContain('scroll-x');
+    expect(Array.from(c.querySelectorAll('h2')).map((h) => h.textContent)).toEqual(['Mã giảm giá của chương trình', 'Sản phẩm trong chương trình']);
+    click(byText(c, 'button', 'THU20'));
+    await flush(4);
+    expect(mocks.copyText).toHaveBeenCalledWith('THU20');
+    expect(c.querySelectorAll('[role="status"]')).toHaveLength(1);
   });
 
   it('mỗi khối có đúng một h2: mã giảm giá và sản phẩm', async () => {

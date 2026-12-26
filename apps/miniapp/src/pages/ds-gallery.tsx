@@ -386,6 +386,11 @@ export default function DsGalleryPage() {
               ))}
             </div>
           </Variant>
+          {byId('TUBU10', 'HETHAN').map((v) => (
+            <Variant key={`l-${v.id}`} label={`line · ${v.view.kind} · ${v.view.state}`}>
+              <VoucherTicket voucher={v.view} variant="line" primary={{ label: 'Sao chép mã', onClick: noop }} />
+            </Variant>
+          ))}
           {byId('SHOP10', 'TUBU10', 'CHUADU').map((v) => (
             <Variant key={`r-${v.id}`} label={`row · ${v.view.kind} · ${v.view.state}`}>
               <VoucherTicket voucher={v.view} variant="row" primary={primaryOf(v)} reason={v.reason} expiring={v.expiring} />

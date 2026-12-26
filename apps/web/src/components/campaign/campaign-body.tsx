@@ -6,6 +6,7 @@ import type { CampaignDetail } from '@tubutree/app-core/api/campaign';
 import type { PageResponse, ProductCard } from '@tubutree/app-core/api/catalog';
 import { campaignDateRange, campaignProductPages } from '@tubutree/app-core/commerce/campaign';
 import { campaignVoucherViews } from '@tubutree/app-core/commerce/campaign-vouchers';
+import type { VoucherView } from '@tubutree/app-core/commerce/voucher';
 import { campaignProductsQuery } from '@tubutree/app-core/queries/campaign';
 import { serverNow } from '@tubutree/app-core/server-clock';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
@@ -16,6 +17,7 @@ import { CAMPAIGN_HERO_SIZES } from '@/lib/image-sizes';
 import { loadErrorText } from '@/lib/error-text';
 import { useCouponUse } from '@/lib/use-coupon-use';
 import { Button, ProductGrid, SectionHeader, Text, VoucherTicket } from '@/components/mini';
+import { ScrollRow } from '@/components/mini/scroll-row';
 import { ErrorState } from '@/components/ui/error-state';
 import { PageHeader } from '@/components/ui/page-header';
 
@@ -52,14 +54,14 @@ function Products({ slug, initial }: { slug: string; initial?: PageResponse<Prod
   );
 }
 
-/**
- * Thân trang một chiến dịch (banner bấm vào), bản web của `pages/campaign.tsx` ở Mini App: ảnh đầu trang, tên (h1 duy nhất), thời gian, mã giảm giá
- * gắn kèm (sao chép được, khách chưa đăng nhập cũng xem) và lưới sản phẩm "Xem thêm" từng 20 món. Trang 1 của lưới do server dựng sẵn.
- */
-/** Ảnh đầu trang chiến dịch: tràn khung trừ lề 16px ở điện thoại, từ md tối đa `max-w-3xl` (768px) giữa trang. */
-const HERO_MAX_WIDTH = 768;
-const HERO_SIZES = CAMPAIGN_HERO_SIZES;
+/** Bề rộng ảnh đầu trang ở điện thoại lớn (nửa khung ~430px); từ md là 192px (`w-48`). */
+const HERO_MAX_WIDTH = 224;
 
+/**
+ * Thân trang một chiến dịch (banner bấm vào), bản web của `pages/campaign.tsx` ở Mini App: tên (h1 duy nhất), ảnh thấp cạnh phụ đề và thời gian, dòng mã
+ * giảm giá bấm để chép (khách chưa đăng nhập cũng xem), rồi ngay lưới sản phẩm "Xem thêm" từng 20 món. Trang 1 của lưới do server dựng sẵn.
+ * Từ md ảnh và mã nằm cùng một hàng.
+ */
 export function CampaignBody({ campaign: c, initialProducts }: { campaign: CampaignDetail; initialProducts?: PageResponse<ProductCard> | undefined }) {
   const { copy, notice } = useCouponUse();
   useEffect(() => {
@@ -70,48 +72,67 @@ export function CampaignBody({ campaign: c, initialProducts }: { campaign: Campa
   const couponsLabel = fillCopy('campaign.sectionCoupons');
   const productsLabel = fillCopy('campaign.sectionProducts');
   const showProducts = c.productCount > 0;
-  const hero = sizedImage(c.image ?? '', HERO_MAX_WIDTH, HERO_SIZES, true, true);
+  const hero = sizedImage(c.image ?? '', HERO_MAX_WIDTH, CAMPAIGN_HERO_SIZES, false, true);
+  const ticket = (v: VoucherView) => <VoucherTicket voucher={v} variant="line" primary={{ label: fillCopy('campaign.copyCode'), onClick: () => void copy(v.code) }} />;
   return (
     <>
-      <PageHeader title={c.title} {...(c.subtitle ? { subtitle: c.subtitle } : {})} backHref="/" backLabel={fillCopy('campaign.backHome')} />
-      <div className="mt-3 flex flex-col gap-4">
-        {c.image && (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={hero.src}
-            srcSet={hero.srcSet}
-            sizes={hero.sizes}
-            onError={fallBackToOriginal(c.image)}
-            alt="" // trang trí: h1 ngay trên đã gọi tên
-            loading="eager"
-            fetchPriority="high"
-            decoding="async"
-            className="md:mx-auto md:max-w-3xl"
-            style={{ display: 'block', width: '100%', aspectRatio: 'var(--banner-ratio)', objectFit: 'cover', borderRadius: 'var(--radius-media)' }}
-          />
-        )}
-        {range && (
-          <Text variant="caption" tone="tertiary">
-            {range}
-          </Text>
-        )}
-        {vouchers.length > 0 && (
-          <section aria-label={couponsLabel}>
-            <SectionHeader title={couponsLabel} icon="ticket" />
-            <div className="grid gap-2 md:grid-cols-2">
-              {vouchers.map((v) => (
-                <div key={v.code}>
-                  <VoucherTicket voucher={v} variant="ticket" primary={{ label: fillCopy('campaign.copyCode'), onClick: () => void copy(v.code) }} />
-                  {notice && notice.code === v.code && (
-                    <p role={notice.error ? 'alert' : 'status'} className={`mt-1.5 text-caption ${notice.error ? 'text-danger-fg' : 'text-stone-700'}`}>
-                      {notice.text}
-                    </p>
-                  )}
-                </div>
-              ))}
+      <PageHeader title={c.title} backHref="/" backLabel={fillCopy('campaign.backHome')} />
+      <div className="mt-2 flex flex-col gap-3">
+        <div className="flex flex-col gap-3 empty:hidden md:flex-row md:items-center md:gap-6">
+          {(c.image || c.subtitle || range) && (
+            <div data-testid="campaign-intro" className="flex items-center gap-3 md:min-w-0 md:flex-1">
+              {c.image && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={hero.src}
+                  srcSet={hero.srcSet}
+                  sizes={hero.sizes}
+                  onError={fallBackToOriginal(c.image)}
+                  alt="" // trang trí: h1 ngay trên đã gọi tên
+                  loading="eager"
+                  fetchPriority="high"
+                  decoding="async"
+                  className="block w-1/2 flex-none md:w-48"
+                  style={{ aspectRatio: 'var(--banner-ratio)', objectFit: 'cover', borderRadius: 'var(--radius-media)' }}
+                />
+              )}
+              <div className="min-w-0 flex-1">
+                {c.subtitle && (
+                  <Text variant="body-sm" tone="secondary" as="p">
+                    {c.subtitle}
+                  </Text>
+                )}
+                {range && (
+                  <Text variant="caption" tone="tertiary" as="p">
+                    {range}
+                  </Text>
+                )}
+              </div>
             </div>
-          </section>
-        )}
+          )}
+          {vouchers.length > 0 && (
+            <div className="min-w-0 md:flex-1">
+              {/* Dòng mã đã tự nói nó là gì nên tiêu đề chỉ dành cho trình đọc màn hình. */}
+              <h2 className="sr-only">{couponsLabel}</h2>
+              {vouchers.length > 1 ? (
+                <ScrollRow arrows label={couponsLabel} className="gap-2">
+                  {vouchers.map((v) => (
+                    <div key={v.code} className="max-w-[85%] flex-none">
+                      {ticket(v)}
+                    </div>
+                  ))}
+                </ScrollRow>
+              ) : (
+                <section aria-label={couponsLabel}>{ticket(vouchers[0]!)}</section>
+              )}
+              {notice && (
+                <p role={notice.error ? 'alert' : 'status'} className={`mt-1.5 text-caption ${notice.error ? 'text-danger-fg' : 'text-stone-700'}`}>
+                  {notice.text}
+                </p>
+              )}
+            </div>
+          )}
+        </div>
         {showProducts ? (
           <section aria-label={productsLabel}>
             <SectionHeader title={productsLabel} />
