@@ -8,7 +8,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuthPhase, useAuthRestoring } from '@/lib/auth-phase';
 import { addToCart, applyCoupon, formatVnd, getCart } from '@/lib/shop-client';
 import { couponUseCopy, couponUseOutcome } from '@tubutree/app-core/coupon-use';
-import { loginHref, rememberPendingAdd, takePendingAdd } from '@/lib/return-to';
+import { clearPendingAdd, loginHref, peekPendingAdd, rememberPendingAdd, takePendingAdd } from '@/lib/return-to';
 import {
   clearCheckoutSelection,
   recallCheckoutSelection,
@@ -471,6 +471,8 @@ export default function AddToCart({
   const addToGuestCart = (target: Variation, quantity: number, buyNow: boolean, checkoutOn: boolean): boolean => {
     const res: GuestAddResult = (buyNow ? buyNowGuestLine : addGuestLine)({ variationId: target.id, slug, quantity, maxQty: target.stock });
     if (!res.ok && res.reason === 'storage') return false;
+    // Món chờ còn sót từ lần bị đưa sang đăng nhập trước đó: đã vào giỏ rồi thì không được thêm lần nữa.
+    if (res.ok && peekPendingAdd(slug)) clearPendingAdd();
     cartWrite.current = true;
     setBusy(true);
     setBuying(buyNow);
@@ -557,7 +559,7 @@ export default function AddToCart({
         }
         if (guestOn && addToGuestCart(target, Math.min(pick!.quantity, qtyPickMax(target.stock)), buyNow, checkoutOn)) return;
       }
-      if (pick) rememberPendingAdd({ variationId: pick.id, quantity: pick.quantity, ...(buyNow ? { buyNow: true } : {}) });
+      if (pick) rememberPendingAdd({ variationId: pick.id, quantity: pick.quantity, slug, maxQty: target?.stock, ...(buyNow ? { buyNow: true } : {}) });
       router.push(loginHref(`/san-pham/${encodeURIComponent(slug)}`));
       return;
     }

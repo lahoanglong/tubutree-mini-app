@@ -72,7 +72,7 @@ export function useRefillOfferAdd(surface: RefillSwapSurface, staleKey: readonly
         return;
       }
     }
-    rememberPendingAdd({ variationId: view.variationId, quantity: 1 });
+    rememberPendingAdd({ variationId: view.variationId, quantity: 1, slug: view.slug });
     router.push(loginHref(`/san-pham/${encodeURIComponent(view.slug)}`));
   };
 

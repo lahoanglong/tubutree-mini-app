@@ -82,6 +82,10 @@ export interface PendingAdd {
   quantity: number;
   /** Khách bấm "Mua ngay": thêm xong đi tiếp tới thanh toán thay vì dừng ở trang sản phẩm. */
   buyNow?: boolean;
+  /** Trang món của `variationId`: để trang đăng nhập đưa đúng món vào giỏ khách khi khách chọn mua không cần đăng nhập. */
+  slug?: string;
+  /** Tồn kho lúc bấm. */
+  maxQty?: number;
 }
 
 /** Món khách bấm "Thêm vào giỏ"/"Mua ngay" khi chưa đăng nhập — thêm nốt (và đi tiếp tới thanh toán) sau khi đăng nhập xong. */
@@ -92,6 +96,35 @@ export function rememberPendingAdd(item: PendingAdd): void {
     s.setItem(PENDING_ADD_KEY, JSON.stringify({ ...item, at: Date.now() }));
   } catch {
     /* không có storage thì khách tự bấm lại sau khi đăng nhập */
+  }
+}
+
+/** Đọc món đang chờ của đúng trang món `slug`, không xoá; quá hạn, của trang khác hay không ghi slug thì null. */
+export function peekPendingAdd(slug: string): (PendingAdd & { slug: string }) | null {
+  try {
+    const raw = store()?.getItem(PENDING_ADD_KEY);
+    if (!raw) return null;
+    const v = JSON.parse(raw) as Partial<PendingAdd> & { at?: number };
+    if (typeof v.at !== 'number' || Date.now() - v.at > PENDING_ADD_TTL_MS) return null;
+    if (typeof v.variationId !== 'string' || v.slug !== slug) return null;
+    const quantity = Number.isInteger(v.quantity) && (v.quantity as number) > 0 ? (v.quantity as number) : 1;
+    return {
+      variationId: v.variationId,
+      quantity,
+      slug,
+      ...(v.buyNow === true ? { buyNow: true } : {}),
+      ...(typeof v.maxQty === 'number' && v.maxQty > 0 ? { maxQty: v.maxQty } : {}),
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function clearPendingAdd(): void {
+  try {
+    store()?.removeItem(PENDING_ADD_KEY);
+  } catch {
+    /* không có storage thì cũng không có món chờ */
   }
 }
 

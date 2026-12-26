@@ -25,6 +25,7 @@ import { ui } from '@/lib/guest-ui';
 import { formatPhoneDisplay } from '@/lib/phone-display';
 import { miniAppLink } from '@/lib/zalo-mini-app';
 import { QrCode } from '@/components/ui/qr-code';
+import { GuestBuyButton } from './guest-buy-button';
 import { LOGIN_SLOW_MS } from './login-completion';
 import { LoginSkeleton } from './login-skeleton';
 import { useServerLoginConfig } from './server-login-config';
@@ -198,6 +199,7 @@ function LoginInner() {
           {benefit}
         </p>
       )}
+      <GuestBuyButton returnTo={returnTo} config={cfg} />
 
       {unavailable ? (
         <>

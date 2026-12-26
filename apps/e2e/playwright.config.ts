@@ -145,7 +145,7 @@ const TET_LANDING_ON = process.env.E2E_TET_ON === '1' ? [] : [TET_LANDING_SPEC];
 const CORE_VIEWPORT_SPEC = /(core-flows|legal-compliance)\.viewport\.spec\.ts/;
 // Spec tự đặt khổ màn nên một project web là đủ: chạy thêm ở project kia chỉ sinh ca bỏ qua, vượt mốc của cổng pw-skips.
 const WEBKIT_WEB_SPEC = /(home-tap-prefetch|sticky-bar-grow)\.web\.spec\.ts/;
-const MOBILE_ONLY_WEB = [/mobile-flow-audit-360-393\.web\.spec\.ts/, /wheel-entry\.web\.spec\.ts/, WEBKIT_WEB_SPEC];
+const MOBILE_ONLY_WEB = [/mobile-flow-audit-360-393\.web\.spec\.ts/, /wheel-entry\.web\.spec\.ts/, /login-guest-buy\.web\.spec\.ts/, WEBKIT_WEB_SPEC];
 const DESKTOP_ONLY_WEB = [/mobile-nav-safe-area\.web\.spec\.ts/, /pdp-variation-link\.web\.spec\.ts/];
 
 const allProjects: NonNullable<PlaywrightTestConfig['projects']> = [
