@@ -16,7 +16,7 @@ export const ROW_MENU_ITEM_DANGER = `${ITEM} text-danger-fg`;
 export function RowMenu({ label, busy, children }: { label: string; busy?: boolean; children: ReactNode }) {
   const root = useRef<HTMLDetailsElement>(null);
   const [open, setOpen] = useState(false);
-  const [place, setPlace] = useState<{ top?: number; bottom?: number; right: number }>({ right: 0 });
+  const [place, setPlace] = useState<{ top?: number; bottom?: number; left?: number; right?: number }>({});
   useEffect(() => {
     if (!open) return;
     const close = () => root.current?.removeAttribute('open');
@@ -47,8 +47,10 @@ export function RowMenu({ label, busy, children }: { label: string; busy?: boole
         const isOpen = e.currentTarget.open;
         if (isOpen) {
           const r = e.currentTarget.getBoundingClientRect();
-          const right = Math.max(8, document.documentElement.clientWidth - r.right);
-          setPlace(r.bottom > window.innerHeight * 0.7 ? { bottom: window.innerHeight - r.top + 4, right } : { top: r.bottom + 4, right });
+          const width = document.documentElement.clientWidth;
+          // Nút rớt sát trái mà canh theo mép phải thì menu nằm ngoài màn hình.
+          const x = r.left + r.right < width ? { left: Math.max(8, r.left) } : { right: Math.max(8, width - r.right) };
+          setPlace(r.bottom > window.innerHeight * 0.7 ? { bottom: window.innerHeight - r.top + 4, ...x } : { top: r.bottom + 4, ...x });
         }
         setOpen(isOpen);
       }}
@@ -56,7 +58,7 @@ export function RowMenu({ label, busy, children }: { label: string; busy?: boole
       <summary
         aria-label={label}
         aria-busy={busy || undefined}
-        className={`${BTN_XS_SECONDARY} inline-flex min-w-11 cursor-pointer list-none items-center justify-center sm:min-w-9 [&::-webkit-details-marker]:hidden`}
+        className={`${BTN_XS_SECONDARY} inline-flex min-w-11 cursor-pointer list-none items-center justify-center aria-busy:opacity-60 sm:min-w-9[&::-webkit-details-marker]:hidden`}
       >
         <MoreHorizontal aria-hidden="true" className="h-4 w-4" />
       </summary>

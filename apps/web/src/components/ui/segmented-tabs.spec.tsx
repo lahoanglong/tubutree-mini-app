@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { act } from 'react';
+import { act, useState } from 'react';
 import { click, render, type Rendered } from '@/test-utils/dom';
 import { segmentedTabsContract } from '@/test-utils/segmented-tabs-contract';
 
@@ -37,6 +37,32 @@ describe('SegmentedTabs: mép mờ khi cuộn ngang', () => {
     expect(on.container.querySelector('[role="tablist"]')!.className).toContain('tubu-scroll-fade');
     const off = mount(<SegmentedTabs items={ITEMS} value="a" onChange={() => {}} />);
     expect(off.container.querySelector('[role="tablist"]')!.className).not.toContain('tubu-scroll-fade');
+  });
+});
+
+describe('SegmentedTabs: số đếm về sau làm tab rộng ra', () => {
+  it('kéo ngang để tab đang chọn còn nằm trọn trong khung, không cuộn dọc trang', () => {
+    const into = vi.fn();
+    const proto = HTMLElement.prototype as { scrollIntoView?: unknown };
+    const old = proto.scrollIntoView;
+    proto.scrollIntoView = into;
+    const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      return (this.getAttribute('role') === 'tab' ? { left: 220, right: 340 } : { left: 16, right: 320 }) as DOMRect;
+    });
+    let setCount: (n: number) => void = () => {};
+    const Host = () => {
+      const [n, set] = useState<number | undefined>();
+      setCount = set;
+      return <SegmentedTabs scroll items={[{ key: 'a', label: 'Tất cả', count: n }, ITEMS[1]!]} value="b" onChange={() => {}} />;
+    };
+    const list = mount(<Host />).container.querySelector('[role="tablist"]')!;
+    into.mockClear();
+    list.scrollLeft = 0;
+    act(() => setCount(12));
+    expect(list.scrollLeft).toBe(20);
+    expect(into).not.toHaveBeenCalled();
+    rect.mockRestore();
+    proto.scrollIntoView = old;
   });
 });
 

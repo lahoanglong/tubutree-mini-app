@@ -27,6 +27,17 @@ export function SegmentedTabs({ items, value, onChange, scroll, label }: Segment
     if (!scroll) return;
     ref.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
   }, [ref, scroll, value]);
+  // Số đếm tải về sau làm các tab rộng ra và đẩy tab đang chọn khỏi khung. Chỉ kéo ngang: `scrollIntoView` ở đây sẽ giật cả trang về đầu khi người dùng đang đọc bên dưới.
+  const counts = items.map((it) => it.count ?? '').join('|');
+  useEffect(() => {
+    const list = ref.current;
+    const tab = list?.querySelector('[role="tab"][aria-selected="true"]');
+    if (!scroll || !list || !tab) return;
+    const box = list.getBoundingClientRect();
+    const t = tab.getBoundingClientRect();
+    if (t.right > box.right) list.scrollLeft += t.right - box.right;
+    else if (t.left < box.left) list.scrollLeft -= box.left - t.left;
+  }, [ref, scroll, counts]);
 
   const roving = useRovingGroup({ keys: 'horizontal' });
   const setRefs = (el: HTMLDivElement | null) => {

@@ -190,6 +190,7 @@ export default function AdminPage() {
   const [wasteSeed, setWasteSeed] = useState<WasteSeed | null>(null);
   const [returnsSeed, setReturnsSeed] = useState<{ filter: ReturnsFilter; n: number } | null>(null);
   const [consignmentSeed, setConsignmentSeed] = useState(0);
+  const [partnerRefreshes, setPartnerRefreshes] = useState(0);
   const role = user?.role;
   // Nhân viên: nhóm việc đọc lại từ API (JwtStrategy đọc DB) — gán/gỡ nhóm có hiệu lực mà không cần đăng nhập lại.
   // Cờ tích điểm tại quầy đang tắt thì không mời vào màn thu ngân; chưa biết (đang tải hoặc lỗi) thì vẫn hiện để nhân viên quầy không mất lối vào.
@@ -499,7 +500,7 @@ export default function AdminPage() {
         />
         <div className="mt-4 min-w-0 flex-1 lg:mt-0">
           {/* Ngoài TabErrorBoundary: một tab hỏng hay đang tải mã thì vẫn sang được tab khác. */}
-          {isPartnerTab(active) && <PartnerTabs tabs={partnerTabs} active={active} onSelect={setTab} inboxEnabled={allowed.has('inbox')} />}
+          {isPartnerTab(active) && <PartnerTabs tabs={partnerTabs} active={active} onSelect={setTab} onRefresh={() => setPartnerRefreshes((n) => n + 1)} inboxEnabled={allowed.has('inbox')} />}
           <TabErrorBoundary key={active} tabLabel={TABS.find((t) => t.k === active)?.label ?? ''} onGoHome={!allowed.has('inbox') || active === 'inbox' ? undefined : () => setTab('inbox')}>
           {active === 'inbox' && <OpsInboxTab onOpen={openInbox} onOpenStat={openStat} onOpenHealth={() => setTab('opsHealth')} isAdmin={isAdmin} callsWaitingGuests={!isAdmin && canReviewReturns}/>}
           {active === 'dashboard' && <DashboardTab onSelectTab={setTab} onOpenRecyclingQueue={openRecyclingQueue} onOpenPancakeQueue={openPancakeQueue} onOpenOrder={openOrderByCode} />}
@@ -573,7 +574,7 @@ export default function AdminPage() {
           {active === 'brands' && <BrandsTab />}
           {active === 'storefronts' && <StorefrontsTab key={storefrontSeed} initialStatus={storefrontSeed > 0 ? 'PENDING_APPROVAL' : ''} />}
           {active === 'merchantProducts' && <MerchantProductsTab key={consignmentSeed} focusConsignment={consignmentSeed > 0} />}
-          {active === 'merchantFulfilment' && <MerchantFulfilmentTab onOpenConsignmentConfirm={openConsignmentConfirm} isAdmin={isAdmin} />}
+          {active === 'merchantFulfilment' && <MerchantFulfilmentTab refreshes={partnerRefreshes} onOpenConsignmentConfirm={openConsignmentConfirm} isAdmin={isAdmin} />}
           {active === 'flashSales' && <FlashSalesTab />}
           {active === 'campaigns' && <CampaignsTab />}
           {active === 'bundles' && <BundlesTab isAdmin={isAdmin} />}

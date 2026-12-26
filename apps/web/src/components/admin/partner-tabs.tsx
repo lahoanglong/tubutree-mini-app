@@ -19,10 +19,13 @@ const QUERY_KEYS: Partial<Record<Tab, readonly string[]>> = {
 };
 
 /** Đầu mục "Đối tác": hàng tab theo quyền kèm số việc chờ, và nút làm mới. Người chỉ mở được một tab thì thấy tên tab thay cho hàng tab. */
-export function PartnerTabs({ tabs, active, onSelect, inboxEnabled }: { tabs: readonly PartnerTab[]; active: Tab; onSelect: (k: Tab) => void; inboxEnabled: boolean }) {
+export function PartnerTabs({ tabs, active, onSelect, onRefresh, inboxEnabled }: { tabs: readonly PartnerTab[]; active: Tab; onSelect: (k: Tab) => void; onRefresh?: () => void; inboxEnabled: boolean }) {
   const qc = useQueryClient();
   const inbox = useOpsInbox({ enabled: inboxEnabled }).data;
-  const refresh = usePressLock(() => Promise.all([invalidateInbox(qc), ...(QUERY_KEYS[active] ?? []).map((k) => qc.invalidateQueries({ queryKey: [k] }))]));
+  const refresh = usePressLock(() => {
+    onRefresh?.();
+    return Promise.all([invalidateInbox(qc), ...(QUERY_KEYS[active] ?? []).map((k) => qc.invalidateQueries({ queryKey: [k] }))]);
+  });
   const many = tabs.length > 1;
   const items = tabs.map((t) => {
     const n = inboxCount(inbox, [t.k]);

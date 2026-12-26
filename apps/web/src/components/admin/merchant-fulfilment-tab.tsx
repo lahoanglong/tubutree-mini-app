@@ -1,6 +1,7 @@
 'use client';
 
-import { useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
+import { X } from 'lucide-react';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   cancelAdminMerchantPayout,
@@ -22,7 +23,7 @@ import { errorStatus } from '@tubutree/app-core/api/error-status';
 import { settleWithin } from '@/lib/settle-within';
 import { reloadWhenStale } from '@/lib/stale-write-rejection';
 import { ORDER_STATUS_LABELS } from '@/lib/export-csv';
-import { BTN_XS_PRIMARY, BTN_XS_SECONDARY, DlRow, FIELD_XS, Notice, ScrollRegion, ToneBadge, chipClass, LoadError, ListSkeleton } from './ui';
+import { BTN_XS_DANGER, BTN_XS_PRIMARY, BTN_XS_SECONDARY, DlRow, FIELD_XS, Notice, ScrollRegion, ToneBadge, chipClass, LoadError, ListSkeleton } from './ui';
 
 /** Nút đang chạy báo bận bằng aria-disabled thay `disabled` DOM: Chromium thả focus về body khi nút đang giữ focus bị disabled. */
 const BUSY_CLASS = 'aria-disabled:opacity-60';
@@ -71,7 +72,7 @@ export function pctInputToFraction(v: string): number | null {
  * (docs/2026-10-14-merchant-fulfilment-design.md mục 7, 8). Phiếu mặc định chỉ hiện phiếu chờ chuyển/thu (việc admin phải làm,
  * khớp số trên "Việc cần xử lý"); chip "Tất cả" xem cả phiếu đã xong. `onOpenConsignmentConfirm` mở màn xác nhận hàng ký gửi.
  */
-export function MerchantFulfilmentTab({ onOpenConsignmentConfirm, isAdmin = false }: { onOpenConsignmentConfirm?: () => void; isAdmin?: boolean }) {
+export function MerchantFulfilmentTab({ onOpenConsignmentConfirm, isAdmin = false, refreshes = 0 }: { onOpenConsignmentConfirm?: () => void; isAdmin?: boolean; /** Số lần bấm "Làm mới" ở đầu mục Đối tác: tăng thì bỏ lời lỗi cũ. */ refreshes?: number }) {
   const qc = useQueryClient();
   const { confirm, dialog } = useConfirm();
   const narrow = useNarrowScreen();
@@ -85,6 +86,7 @@ export function MerchantFulfilmentTab({ onOpenConsignmentConfirm, isAdmin = fals
   });
   const slips = mergeQueuePages(payoutsQ.data?.pages, false);
   const [error, setError] = useState<string | null>(null);
+  useEffect(() => setError(null), [refreshes]);
   // Lệnh ghi giữ khoá tới khi tổng quan và danh sách phiếu làm mới về (tối đa 4 giây): nhả sớm thì hàng vừa lập/ghi sổ còn nút và bấm lại ra phiếu trùng hoặc lỗi "đã đổi".
   const reload = () =>
     Promise.all([qc.invalidateQueries({ queryKey: ['admin-merchant-fulfilment'] }), qc.invalidateQueries({ queryKey: ['admin-merchant-payouts'] })]);
@@ -219,9 +221,14 @@ export function MerchantFulfilmentTab({ onOpenConsignmentConfirm, isAdmin = fals
           )}
           {panel && panelStore && (
             <div className="space-y-2 rounded-card border border-stone-200 bg-stone-50 p-3 text-xs">
-              <h4 className="font-semibold text-stone-900">
-                {panel.kind === 'lines' ? `Khoản chờ lập phiếu · ${panelStore.title}` : `Phí của ${panelStore.title}`}
-              </h4>
+              <div className="flex items-center justify-between gap-2">
+                <h4 className="font-semibold text-stone-900">
+                  {panel.kind === 'lines' ? `Khoản chờ lập phiếu · ${panelStore.title}` : `Phí của ${panelStore.title}`}
+                </h4>
+                <button type="button" aria-label="Đóng" onClick={() => setPanel(null)} className={`${BTN_XS_SECONDARY} inline-flex min-w-11 shrink-0 items-center justify-center sm:min-w-9`}>
+                  <X aria-hidden="true" className="h-4 w-4" />
+                </button>
+              </div>
               {panel.kind === 'lines' ? (
                 <StatementLines
                   storefrontId={panelStore.storefrontId}
@@ -322,7 +329,7 @@ interface StoreRowProps {
 function StoreActions({ store: s, creating, open, onCreate, onToggle, partner, canEditFees }: StoreRowProps) {
   return (
     <>
-      <button type="button" disabled={s.settleableLines === 0} aria-busy={creating || undefined} aria-disabled={creating || undefined} onClick={onCreate} className={`${BTN_XS_PRIMARY} ${BUSY_CLASS}`}>
+      <button type="button" disabled={s.settleableLines === 0} aria-busy={creating || undefined} aria-disabled={creating || undefined} onClick={onCreate} className={`${BTN_XS_PRIMARY} ${BUSY_CLASS} whitespace-nowrap`}>
         Lập phiếu
       </button>
       <RowMenu label={`Việc khác với ${s.title}`} busy={partner?.pending}>
@@ -534,7 +541,7 @@ function StoreTermsForm({
       </div>
       {vndInvalid(feeFixed) && <p role="alert" className="text-xs text-danger-fg">{VND_AMOUNT_ERROR}</p>}
       <p className="text-stone-500">
-        Để trống phí sàn: mức mặc định. Mức mới chỉ áp cho đơn đặt từ lúc lưu.
+        Để trống phí sàn: mức mặc định. Phí mỗi đơn chia cho các món giao hộ trong đơn. Mức mới chỉ áp cho đơn đặt từ lúc lưu. Đơn đã đặt giữ mức cũ, kể cả khi chưa vào phiếu.
       </p>
     </form>
   );
@@ -624,6 +631,11 @@ function PayoutRow({
       paidMut.mutate();
     }
   };
+  const cancelButton = (className: string) => (
+    <button type="button" aria-busy={cancelMut.isPending || undefined} aria-disabled={busy || undefined} onClick={() => void askCancel()} className={className}>
+      Huỷ phiếu
+    </button>
+  );
   return (
     <li className="space-y-1.5 rounded-card border border-stone-200 bg-stone-0 px-3 py-2 text-xs">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -704,11 +716,13 @@ function PayoutRow({
                 </button>
               </>
             )}
-            <RowMenu label={`Việc khác với phiếu ${p.storefront?.title ?? p.storefrontId}`} busy={cancelMut.isPending}>
-              <button type="button" aria-busy={cancelMut.isPending || undefined} aria-disabled={busy || undefined} onClick={() => void askCancel()} className={ROW_MENU_ITEM_DANGER}>
-                Huỷ phiếu
-              </button>
-            </RowMenu>
+            {!toTubu || canConfirmToTubu ? (
+              <RowMenu label={`Việc khác với phiếu ${p.storefront?.title ?? p.storefrontId}`} busy={cancelMut.isPending}>
+                {cancelButton(ROW_MENU_ITEM_DANGER)}
+              </RowMenu>
+            ) : (
+              cancelButton(`${BTN_XS_DANGER} ${BUSY_CLASS}`)
+            )}
           </form>
         </>
       )}

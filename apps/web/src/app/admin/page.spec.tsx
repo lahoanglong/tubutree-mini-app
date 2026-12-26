@@ -2386,7 +2386,7 @@ describe('admin/page — tab Nhãn hàng', () => {
     expect(mocks.verifyBrand).toHaveBeenCalledWith('b1', false);
 
     const link = btn(container, 'Gán SP theo tên nhãn');
-    expect(link.className).toContain('min-h-[44px]');
+    expect(link.className).toContain('border-stone-450');
     expect(link.className).toContain('min-h-[44px]');
 
     const assign = btn(container, 'Gán chủ nhãn');
