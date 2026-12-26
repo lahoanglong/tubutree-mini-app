@@ -66,7 +66,7 @@ test.describe('Danh mục quá một màn', () => {
     await expect(page).toHaveURL(/\/browse$/, { timeout: 15_000 });
   });
 
-  test('hub 10 gốc: hiện 8 ô + "Tất cả", tiêu đề có "Xem tất cả Danh mục" dẫn tới danh sách không lọc', async ({ page, api }) => {
+  test('hub 10 gốc: hiện 8 ô, tiêu đề có "Xem tất cả Danh mục" dẫn tới danh sách không lọc', async ({ page, api }) => {
     mockRoots(api, 10);
     await page.goto('/browse');
     const cats = page.getByRole('region', { name: 'Danh mục', exact: true });
@@ -76,13 +76,24 @@ test.describe('Danh mục quá một màn', () => {
     await expect(page).toHaveURL(/\/browse\?all=1$/, { timeout: 15_000 });
   });
 
-  test('hub 8 gốc: không có "Xem tất cả" ở tiêu đề (ô "Tất cả" cuối lưới đủ)', async ({ page, api }) => {
+  test('hub 8 gốc: một hàng vuốt ngang; "Xem tất cả" thấy ngay, ô cuối vuốt tới là chạm được, trang không tràn ngang', async ({ page, api }) => {
     mockRoots(api, 8);
     await page.goto('/browse');
     const cats = page.getByRole('region', { name: 'Danh mục', exact: true });
-    await expect(cats.getByRole('button', { name: 'Gốc 8', exact: true })).toBeVisible({ timeout: 30_000 });
-    await expect(cats.getByRole('button', { name: 'Xem tất cả Danh mục', exact: true })).toHaveCount(0);
-    await expect(cats.getByRole('button', { name: 'Tất cả', exact: true })).toBeVisible();
+    const last = cats.getByRole('button', { name: 'Gốc 8', exact: true });
+    await expect(last).toBeVisible({ timeout: 30_000 });
+    await expect(cats.getByRole('button', { name: 'Xem tất cả Danh mục', exact: true })).toBeInViewport({ ratio: 1 });
+    const tops = await cats.getByTestId('category-row').getByRole('button').evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)));
+    expect(new Set(tops).size, 'tám ô cùng một hàng').toBe(1);
+    await expect(last).not.toBeInViewport();
+    for (const width of [360, 412]) {
+      await page.setViewportSize({ width, height: 812 });
+      await expect(cats.getByTestId('category-row'), `${width}px: mờ mép báo còn nhóm hàng phía sau`).toHaveAttribute('data-fade-end', 'true');
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+    await last.scrollIntoViewIfNeeded();
+    await last.click();
+    await expect(page).toHaveURL(/\/browse\?category=/, { timeout: 15_000 });
   });
 });
 

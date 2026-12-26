@@ -161,7 +161,7 @@ for (const width of WIDTHS) {
       expect(await depthOf(page)).toBe(1);
       await settle(page);
 
-      await page.getByTestId('ecosystem-nav-pills').locator('a[href="/uu-dai"]').click();
+      await page.getByTestId('subscription-browse-banner').getByRole('link', { name: 'Về Ưu đãi' }).click();
       await expect.poll(() => pathOf(page), { message: 'về lại Ưu đãi' }).toBe('/uu-dai');
       expect(await historyLength(page), 'lùi về mục Ưu đãi có sẵn, không đẩy bản sao').toBe(before + 1);
       expect(await depthOf(page), 'Ưu đãi lại là mục đầu: Back kế tiếp rời site').toBe(0);
@@ -280,7 +280,7 @@ test.describe('điều hướng web từ md, 1280px', () => {
     await page.getByTestId('ecosystem-nav-pills').locator('a[href="/san-pham?filter=subscription"]').click();
     await expect.poll(() => new URL(page.url()).search).toBe('?filter=subscription');
     await settle(page);
-    await page.getByTestId('ecosystem-nav-pills').locator('a[href="/uu-dai"]').click();
+    await page.getByTestId('subscription-browse-banner').getByRole('link', { name: 'Về Ưu đãi' }).click();
     await expect.poll(() => pathOf(page)).toBe('/uu-dai');
     expect(await historyLength(page), 'từ md link đẩy mục mới').toBe(before + 2);
     expect(await depthOf(page)).toBe(2);

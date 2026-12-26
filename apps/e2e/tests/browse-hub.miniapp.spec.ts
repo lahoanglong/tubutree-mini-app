@@ -25,9 +25,11 @@ test.describe('Danh mục — hub', () => {
     await expect(cats.getByRole('button', { name: 'Tẩy rửa sinh học' })).toBeVisible({ timeout: 15_000 });
     await expect(cats.getByRole('button', { name: 'Cho bé' })).toBeVisible();
     await expect(cats.getByRole('button', { name: 'Cà phê & Đồ uống' })).toHaveCount(0); // productCount 0
-    await expect(cats.getByRole('button', { name: 'Tất cả' })).toBeVisible();
+    await expect(cats.getByRole('button', { name: 'Xem tất cả Danh mục' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Xem tất cả sản phẩm' })).toBeVisible();
     await expect(page.getByRole('region', { name: 'Bán chạy nhất' })).toBeVisible({ timeout: 15_000 });
+    const firstTile = page.getByRole('region', { name: 'Bán chạy nhất' }).locator('[data-ds="product-tile"]').first();
+    expect((await firstTile.boundingBox())!.y, 'món đầu tiên nằm trong 300px đầu màn hình').toBeLessThanOrEqual(300);
     await expect(page.getByTestId('catalog-grid')).toHaveCount(0);
     await expect(page.getByRole('group', { name: 'Sắp xếp' })).toHaveCount(0);
     expect(productCalls(api)).toEqual([['best_seller_30d', HUB_LIMIT]]);
@@ -121,8 +123,8 @@ test.describe('Danh mục — hub', () => {
     mockDiscovery(api);
     await page.goto('/browse');
     const cats = hubTiles(page);
-    await expect(cats.getByRole('button', { name: 'Tất cả' })).toBeVisible({ timeout: 15_000 });
-    for (const tile of await cats.getByRole('button').all()) {
+    await expect(cats.getByRole('button', { name: 'Xem tất cả Danh mục' })).toBeVisible({ timeout: 15_000 });
+    for (const tile of await cats.getByTestId('category-row').getByRole('button').all()) {
       const box = (await tile.boundingBox())!;
       expect(box.height).toBeGreaterThanOrEqual(102); // đặt chỗ cho nhãn 2 dòng: bằng khung chờ, hàng không nhảy khi dữ liệu về
       expect(box.width).toBeGreaterThanOrEqual(44);

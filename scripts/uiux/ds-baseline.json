@@ -209,7 +209,7 @@
   "apps/miniapp/src/components/catalog/brand-grid.tsx": 6,
   "apps/miniapp/src/components/catalog/browse-hub.tsx": 3,
   "apps/miniapp/src/components/catalog/category-chip-row.tsx": 3,
-  "apps/miniapp/src/components/catalog/category-tiles.tsx": 5,
+  "apps/miniapp/src/components/catalog/category-tiles.tsx": 4,
   "apps/miniapp/src/components/catalog/filter-sheet.tsx": 5,
   "apps/miniapp/src/components/catalog/list-heading.tsx": 4,
   "apps/miniapp/src/components/catalog/recently-viewed-rail.tsx": 1,

@@ -5,7 +5,7 @@ import Link from 'next/link';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import { ChevronRight, MessageCircle, Search, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, MessageCircle, Search, X } from 'lucide-react';
 import type { CatalogPage, CategoryDTO, ProductCard as ProductCardData, ProductSuggestion } from '@tubutree/app-core/api/catalog';
 import type { BestSellersPage } from '@tubutree/app-core/api/browse';
 import { categoryTrail, chipScope, findCategory } from '@tubutree/app-core/browse/category-tree';
@@ -64,8 +64,6 @@ import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
 // duyệt (trước cả hydrate), để chạm "Lọc" hay ô tìm (vào từ ô tìm của Trang chủ, `?focus=search`) lần đầu không phải chờ thêm một lượt mạng.
 // Lượt nạp sớm lỗi (mạng chập chờn) không báo lỗi riêng: lượt nạp của chính thành phần sẽ ném và khung lỗi tự tải lại trang một lần (`useChunkRecovery`).
 // Màn "không có kết quả" chỉ vẽ khi danh sách rỗng: chunk riêng, không tính vào JS tải lần đầu của danh mục.
-// Dải liên kết "Mua chung · Mua xoay vòng" chỉ hiện ở bộ lọc Mua xoay vòng: chunk riêng, không tính vào JS tải lần đầu của danh mục.
-const GroupCycleDealsNavPills = dynamic(() => import('@/components/ui/ecosystem-nav-pills').then((m) => m.GroupCycleDealsNavPills));
 const EmptyState = dynamic(() => import('@/components/mini/empty-state').then((m) => m.EmptyState));
 // Cột lọc bên trái chỉ hiện từ khổ rộng: chunk riêng (vẫn dựng ở máy chủ, HTML không đổi), không tính vào JS tải lần đầu của danh mục.
 const FilterSidebar = dynamic(() => import('./filter-sidebar').then((m) => m.FilterSidebar));
@@ -125,13 +123,23 @@ let lastTrackedSearch: string | null = null;
 function SubscriptionStrip() {
   const cfg = usePublicConfig();
   const pct = subscribePct(cfg.isLoaded ? cfg.subscribeDiscountPct : null);
+  const backLabel = fillWebCopy('browse.backToOffers');
   return (
     <section
       data-testid="subscription-browse-banner"
       aria-label="Quyền lợi Mua xoay vòng"
-      className="flex min-h-10 items-center justify-between gap-2 rounded-control bg-[var(--color-bg-subtle)] px-3"
+      className="flex min-h-10 items-center gap-2 rounded-control bg-[var(--color-bg-subtle)] pr-3"
     >
-      <span className="min-w-0 truncate text-xs font-semibold text-[color:var(--color-action-secondary-fg)]">
+      {/* `/san-pham` là trang gốc nên không có nút lùi nổi; kệ này thuộc Ưu đãi nên lối về nằm ngay trong dải, không thêm hàng. */}
+      <Link
+        href="/uu-dai"
+        aria-label={backLabel}
+        className="tubu-hit-44 inline-flex min-w-11 shrink-0 items-center justify-center text-xs font-semibold text-[color:var(--color-text-brand)] md:mr-2 md:pl-2"
+      >
+        <ChevronLeft className="h-5 w-5" aria-hidden="true" />
+        <span className="hidden md:inline">{backLabel}</span>
+      </Link>
+      <span className="min-w-0 flex-1 truncate text-xs font-semibold text-[color:var(--color-action-secondary-fg)]">
         {pct ? fillCopy('subs.heroEyebrow', { pct }) : fillCopy('subs.heroEyebrowNoPct')}
       </span>
       <Link
@@ -389,15 +397,16 @@ export default function BrowseView({ initial = null, brands: initialBrands, cate
       ? fillWebCopy('browse.resultsFor', { q: state.q })
       : (listTitle ?? (state.category || state.segment ? browseText.title : fillWebCopy('browse.allTitle')));
   const nodes = state.category && !state.q ? categoryTrail(categoriesQ.data, state.category) : [];
-  const trail: BreadcrumbItem[] = [
-    { label: fillWebCopy('browse.crumbHome'), href: '/' },
-    { label: browseText.title, href: hubState ? undefined : BROWSE_PATH },
-    ...(hubState
-      ? []
-      : nodes.length > 0
-        ? nodes.map((n, i) => ({ label: n.name, href: i < nodes.length - 1 ? categoryPath(n) : undefined }))
-        : [{ label: h1Text }]),
-  ];
+  // Chỉ trang danh mục có breadcrumb (lối lên nhóm cha). Hub, tất cả, tìm kiếm, nhãn: h1 và cột nhóm hàng đã nói đang ở đâu; dữ liệu
+  // BreadcrumbList cho Google do trang phía máy chủ xuất, không phụ thuộc hàng này.
+  const trail: BreadcrumbItem[] | undefined =
+    nodes.length > 0
+      ? [
+          { label: fillWebCopy('browse.crumbHome'), href: '/' },
+          { label: browseText.title, href: BROWSE_PATH },
+          ...nodes.map((n, i) => ({ label: n.name, href: i < nodes.length - 1 ? categoryPath(n) : undefined })),
+        ]
+      : undefined;
   const lastPageMeta = products.data?.pages.at(-1)?.meta;
   const totalPages = lastPageMeta ? Math.max(1, Math.ceil(lastPageMeta.total / (lastPageMeta.limit || PAGE_LIMIT))) : page;
 
@@ -486,7 +495,14 @@ export default function BrowseView({ initial = null, brands: initialBrands, cate
       style={collapsed ? ({ '--sort-bar-top': '0px' } as CSSProperties) : undefined}
     >
       <ListingLayout
-        breadcrumb={<ListingBreadcrumb trail={trail} />}
+        breadcrumb={
+          trail && (
+            // Từ lg cột nhóm hàng đã có cha và con: hiện thêm hàng này thì cột tụt 40px dưới con trỏ khi đổi giữa "Tất cả" và một nhóm.
+            <div className="lg:hidden">
+              <ListingBreadcrumb trail={trail} />
+            </div>
+          )
+        }
         title={h1Text}
         caption={root && refillEntry ? <RefillLandingLink entry={refillEntry} testId="refill-landing-caption" /> : undefined}
         toolbar={searchForm}
@@ -551,8 +567,7 @@ export default function BrowseView({ initial = null, brands: initialBrands, cate
         ) : (
           <>
             {state.filter === 'subscription' && (
-              <div className="mb-2 space-y-2">
-                <GroupCycleDealsNavPills activeOverride="subscription" />
+              <div className="mb-2">
                 <SubscriptionStrip />
               </div>
             )}

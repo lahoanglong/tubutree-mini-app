@@ -91,7 +91,7 @@ describe('BrowseHub', () => {
     expect(mocks.fetchCatalog).not.toHaveBeenCalled();
   });
 
-  it('cây danh mục rỗng: entries là 4 phân khúc dự phòng vẫn vẽ 4 ô + "Tất cả"', async () => {
+  it('cây danh mục rỗng: entries là 4 phân khúc dự phòng vẫn vẽ 4 ô + "Xem tất cả" ở tiêu đề', async () => {
     renderHub({ entries: SEGMENT_ENTRIES });
     const region = screen.getByRole('region', { name: 'Danh mục' });
     expect(within(region).getAllByRole('button')).toHaveLength(5);
@@ -100,7 +100,7 @@ describe('BrowseHub', () => {
     await screen.findByRole('region', { name: 'Bán chạy nhất' });
   });
 
-  it('danh mục gốc phẳng 7 mục: 7 ô + "Tất cả"', async () => {
+  it('danh mục gốc phẳng 7 mục: 7 ô + "Xem tất cả" ở tiêu đề', async () => {
     renderHub({ entries: flat(7) });
     expect(within(screen.getByRole('region', { name: 'Danh mục' })).getAllByRole('button')).toHaveLength(8);
     await screen.findByRole('region', { name: 'Bán chạy nhất' });

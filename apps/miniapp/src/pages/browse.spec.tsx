@@ -123,12 +123,12 @@ describe('BrowsePage (DS v2, spec 5b.2)', () => {
   });
 
   describe('hub (gốc /browse)', () => {
-    it('có Danh mục (4 phân khúc khi chưa có danh mục thật) + ô "Tất cả" + nút "Xem tất cả sản phẩm"; KHÔNG có lưới, KHÔNG gọi fetchCatalog', async () => {
+    it('có Danh mục (4 phân khúc khi chưa có danh mục thật) + "Xem tất cả" ở tiêu đề + nút "Xem tất cả sản phẩm"; KHÔNG có lưới, KHÔNG gọi fetchCatalog', async () => {
       renderAt('/browse');
       await screen.findByRole('button', { name: 'Cho mẹ & bé' });
       const region = screen.getByRole('region', { name: 'Danh mục' });
       expect(within(region).getAllByRole('button')).toHaveLength(5);
-      expect(within(region).getByRole('button', { name: 'Tất cả' })).toBeInTheDocument();
+      expect(within(region).getByRole('button', { name: 'Xem tất cả Danh mục' })).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Xem tất cả sản phẩm' })).toBeInTheDocument();
       expect(screen.queryByTestId('catalog-grid')).toBeNull();
       expect(screen.queryByRole('group', { name: 'Sắp xếp' })).toBeNull();
@@ -990,7 +990,7 @@ describe('BrowsePage (DS v2, spec 5b.2)', () => {
       mocks.fetchCategories.mockReturnValue(new Promise(() => undefined));
       renderAt('/browse');
       const grid = await screen.findByTestId('category-grid-loading');
-      expect(grid.children).toHaveLength(7); // 6 ô của lần tải trước + ô "Tất cả"
+      expect(grid.children).toHaveLength(6);
       expect(mocks.fetchCatalog).not.toHaveBeenCalled();
     });
   });

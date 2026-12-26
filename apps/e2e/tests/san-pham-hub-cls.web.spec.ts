@@ -6,7 +6,7 @@ import { NOISE } from './support/noise-png';
  * Web, hub /san-pham: máy đã có "Đã xem gần đây" (localStorage) thì dải ~250px không được chèn vào giữa ô danh mục và "Bán chạy nhất" sau hydrate:
  * script ở <head> đặt data-has-recent và CSS giữ chỗ từ khung hình đầu. API chỉ có phần server (DB e2e); mọi lời gọi từ trình duyệt đi qua mock.
  */
-const CLS_MAX = 0.02;
+const CLS_MAX = 0.005;
 const SEEN = ['a', 'b', 'c', 'd'].map((k, i) => ({ slug: `da-xem-${k}`, name: `Đã xem ${k.toUpperCase()}`, thumbnail: null, viewedAt: 1_700_000_000_000 - i }));
 const card = (slug: string, name: string) => ({
   id: slug, name, slug, brand: 'Tubu', thumbnail: null, basePrice: 99_000, salePrice: null, ratingAvg: 0, reviewCount: 0, sold: 0, inStock: true, isFeatured: false, repVariationId: `v-${slug}`,

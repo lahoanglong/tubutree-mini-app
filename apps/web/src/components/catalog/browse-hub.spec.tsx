@@ -109,7 +109,7 @@ describe('BrowseHub', () => {
     expect(button(c, 'Xem tất cả sản phẩm')).not.toBeNull();
   });
 
-  it('cây danh mục rỗng: 4 phân khúc dự phòng vẫn vẽ 4 ô + "Tất cả"; chạm ô gọi onPickCategory', async () => {
+  it('cây danh mục rỗng: 4 phân khúc dự phòng vẫn vẽ 4 ô + "Xem tất cả" ở tiêu đề; chạm ô gọi onPickCategory', async () => {
     const c = mount({ entries: SEGMENT_ENTRIES });
     const cats = region(c, 'Danh mục')!;
     expect(cats.querySelectorAll('button')).toHaveLength(5);
@@ -118,7 +118,7 @@ describe('BrowseHub', () => {
     await flush();
   });
 
-  it('danh mục gốc phẳng 7 mục: 7 ô + "Tất cả"', async () => {
+  it('danh mục gốc phẳng 7 mục: 7 ô + "Xem tất cả" ở tiêu đề', async () => {
     const c = mount({ entries: flat(7) });
     expect(region(c, 'Danh mục')!.querySelectorAll('button')).toHaveLength(8);
     await flush();
