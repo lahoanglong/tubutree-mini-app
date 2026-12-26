@@ -92,7 +92,7 @@ describe('ZoneCheckoutFunnelCard', () => {
     d30.unmount();
     const none = await mount({ '/admin/analytics/zone-funnel': { body: dto() } }, null);
     expect(none.api.calls).toHaveLength(0);
-    expect(none.container.textContent).toContain('Chọn 72 giờ, 7 ngày hoặc 30 ngày');
+    expect(none.container.textContent).toContain('Chọn 3 ngày, 7 ngày hoặc 30 ngày');
   });
 
   it('không có phiên: báo rỗng gọn; lỗi: có nút thử lại', async () => {

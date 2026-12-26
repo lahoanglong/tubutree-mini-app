@@ -2,7 +2,7 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { adminNavGroups, adminTabs, searchTarget } from '@/app/admin/admin-tabs';
 import { redirectLegacyReportLink } from '@/app/admin/admin-url-state';
-import { click, flush, render, selectValue, type Rendered } from '@/test-utils/dom';
+import { click, flush, render, selectValue, typeInto, type Rendered } from '@/test-utils/dom';
 import { reportSectionsFor } from './report-sections';
 import { ReportsTab } from './reports-tab';
 
@@ -33,7 +33,7 @@ const STATS = {
 const AI_OK = { enabled: true, providerInUse: 'x', selectedProvider: null, model: null, keyConfigured: true, gatewayInUse: false };
 const PRICE_OK = { thresholdVnd: 1000, scanned: 10, flagged: 0, lowPrice: 0, invalidDiscount: 0, customerFacing: 0, publicProductsLowBasePrice: 0 };
 const CAMPAIGN_OK = { coupons: [{ code: 'MAU', status: 'expired', startAt: '2026-12-01T00:00:00Z', endAt: '2026-12-13T00:00:00Z', usedCount: 1, usageLimit: null }], combos: [{ title: 'Combo mẫu', pct: 10, status: 'active' }], priceAnomalies: PRICE_OK, ai: AI_OK };
-const ZONES_OK = { ready: true, internalPreviewUserCount: 1, flags: { zonesEnabled: true, foodEnabled: true, flowerEnabled: false, internalPreviewEnabled: false }, lights: [{ key: 'a', label: 'Đèn mẫu', ok: true, detail: 'ổn' }] };
+const ZONES_OK = { ready: true, internalPreviewUserCount: 1, flags: { zonesEnabled: true, foodEnabled: true, flowerEnabled: true, internalPreviewEnabled: false }, lights: [{ key: 'a', label: 'Đèn mẫu', ok: true, detail: 'ổn' }] };
 
 const ADMIN_PROPS = { isAdmin: true, sections: reportSectionsFor(true, []) };
 const staffProps = (perm: string) => ({ isAdmin: false, sections: reportSectionsFor(false, [perm]) });
@@ -164,7 +164,7 @@ describe('Báo cáo: kỳ xem chọn một chỗ', () => {
     expect(zoneCalls().at(-1)).toContain('window=h72');
     selectValue(period(c), '90');
     await flush();
-    expect(has(c, 'Chọn 72 giờ, 7 ngày hoặc 30 ngày')).toBe(true);
+    expect(has(c, 'Chọn 3 ngày, 7 ngày hoặc 30 ngày')).toBe(true);
     expect(zoneCalls()).toHaveLength(2);
   });
 });
@@ -185,6 +185,32 @@ describe('Báo cáo: bảng sẵn sàng và lỗi tải', () => {
     expect(has(c, 'Đèn mẫu')).toBe(true);
     const stat = c.querySelector('[data-stat]')!;
     expect(c.querySelector('[data-readiness-summary]')!.compareDocumentPosition(stat) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('ngày tự chọn sai không giấu khối không theo kỳ (bảng sẵn sàng, bốn số)', async () => {
+    m.campaign.mockResolvedValue({ ...CAMPAIGN_OK, combos: [{ title: 'Combo mẫu', pct: 10, status: 'missing' }] });
+    const c = await mount();
+    selectValue(period(c), 'custom');
+    typeInto(c.querySelector<HTMLInputElement>('input[aria-label="Đến ngày"]')!, '');
+    await flush();
+    for (const el of [c.querySelector('[data-readiness-summary]')!, c.querySelector('[data-stat]')!]) expect(el.closest('[hidden]')).toBeNull();
+  });
+
+  it('mã đã qua hạn mà chưa từng tạo thì không tính là còn thiếu', async () => {
+    m.campaign.mockResolvedValue({ ...CAMPAIGN_OK, coupons: [{ code: 'CU', title: 't', status: 'missing', startAt: '2026-09-01T00:00:00.000Z', endAt: '2026-09-02T00:00:00.000Z', usedCount: null, usageLimit: null }], generatedAt: '2026-10-17T00:00:00.000Z' });
+    const c = await mount();
+    expect(c.querySelectorAll('[data-readiness-summary]')).toHaveLength(0);
+  });
+
+  it('Khách quay lại: thẻ theo kỳ đứng đầu và ghi rõ số ngày', async () => {
+    m.retentionDaily.mockResolvedValue([{ date: '2026-10-17', newBuyers: 1, activeBuyers: 2, ordersCount: 3, ordersPerBuyerMtd: 1, dauProxyRefreshToken: 4, ns1CohortSize: 1, ns1RepeatCount: 1 }]);
+    const c = await mount(ADMIN_PROPS, '#khach-quay-lai');
+    selectValue(period(c), '90');
+    await flush();
+    const first = c.querySelector('h2#customer-retention-title')!;
+    expect(first.textContent).toBe('Giữ chân khách (90 ngày)');
+    const other = [...c.querySelectorAll('h2, h3')].find((h) => h.textContent?.includes('Phễu mua theo ngày'))!;
+    expect(first.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('khối không đọc được dữ liệu báo lỗi', async () => {
@@ -213,6 +239,7 @@ describe('Menu và link cũ', () => {
 
   it('tên mục cũ gõ ở ô Tìm mục mở đúng tab', () => {
     expect(searchTarget('reports', 'giữ chân')).toEqual({ tab: 'reports', section: 'khach-quay-lai' });
+    expect(searchTarget('reports', 'Giữ chân khách & chỉ số chính')).toEqual({ tab: 'reports', section: 'khach-quay-lai' });
     expect(searchTarget('reports', 'AI tư vấn')).toEqual({ tab: 'reports', section: 'nguon-khach' });
     expect(searchTarget('reports', 'Tổng quan chỉ số')).toEqual({ tab: 'reports', section: null });
   });

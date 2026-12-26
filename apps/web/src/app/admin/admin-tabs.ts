@@ -81,7 +81,7 @@ const CATEGORY_BULK_KEYWORDS = 'gán danh mục hàng loạt gợi ý danh mục
 /** Từ khoá của hai mục đã gộp: có cả từ khoá của từng tab con để gõ tên cũ vẫn ra mục. */
 const PRODUCT_KEYWORDS = `ảnh mô tả sửa sản phẩm danh mục ẩn hiện nổi bật ${CATEGORY_TREE_KEYWORDS} ${REFILL_KEYWORDS}`;
 const FUNNEL_KEYWORDS = 'phễu mua theo khu phễu đơn theo mảng hàng';
-const REPEAT_KEYWORDS = 'giữ chân khách quay lại chỉ số chính khách cũ voucher cohort';
+const REPEAT_KEYWORDS = 'giữ chân khách & chỉ số chính quay lại khách cũ voucher cohort';
 const SOURCE_KEYWORDS = 'nguồn khách AI tư vấn khách thống kê AI';
 const REPORT_KEYWORDS = `tổng quan chỉ số doanh thu đã thu sẵn sàng mở bán chiến dịch ${FUNNEL_KEYWORDS} ${REPEAT_KEYWORDS} ${SOURCE_KEYWORDS}`;
 const PRODUCT_CHECK_KEYWORDS = `kiểm tra catalog dán danh sách sửa nhiều món thẻ dịp ẩn hiện hoàn tác chất lượng catalog quét dữ liệu ảnh vỡ thiếu phân loại mô tả ngắn thực phẩm hoa ảnh lệch tên mô tả trống kiểm tra csv tồn kho giả biến thể giá 0 mô tả AI ${IMAGE_KEYWORDS} ${PRICE_KEYWORDS} ${CATEGORY_BULK_KEYWORDS}`;

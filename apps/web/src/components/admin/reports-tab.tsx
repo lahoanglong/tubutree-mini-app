@@ -23,7 +23,7 @@ import { ALL_SECTIONS, reportViewsFor, type ReportSection, type ReportView } fro
 export { reportSectionsFor, type ReportSection } from './report-sections';
 
 const PRESETS = [
-  { key: '72h', label: '72 giờ', range: () => lastDaysRange(3) },
+  { key: '72h', label: '3 ngày', range: () => lastDaysRange(3) },
   { key: 'today', label: 'Hôm nay', range: () => ({ from: vnTodayKey(), to: vnTodayKey() }) },
   { key: 'yesterday', label: 'Hôm qua', range: () => ({ from: addDaysKey(vnTodayKey(), -1), to: addDaysKey(vnTodayKey(), -1) }) },
   { key: '7', label: '7 ngày', range: () => lastDaysRange(7) },
@@ -103,39 +103,45 @@ export function ReportsTab({
       </div>
       {views.length > 1 && <SegmentedTabs scroll label="Mục Báo cáo" items={views.map((v) => ({ key: v, label: VIEW_LABELS[v] }))} value={view} onChange={(k) => setView(k as ReportView)} />}
       {orderError && <Notice tone="warning" role="alert">{orderError}</Notice>}
-      <div hidden={!!orderError} className="space-y-4">
-        {view === 'doanh-thu' && (
-          <>
-            {isAdmin && (
-              <div className="space-y-2">
-                <CampaignReadinessCard onOpen={onOpen} />
-                <ZonesReadinessCard />
-              </div>
-            )}
-            {isAdmin && <ReportsStatsRow onOpen={onOpen} />}
+      {view === 'doanh-thu' && (
+        <>
+          {isAdmin && (
+            <div className="space-y-2">
+              <CampaignReadinessCard onOpen={onOpen} />
+              <ZonesReadinessCard />
+            </div>
+          )}
+          {isAdmin && <ReportsStatsRow onOpen={onOpen} />}
+          <div hidden={!!orderError} className="space-y-4">
             {sections.includes('revenue') && <ReportsRevenueSection range={range} />}
             {sections.includes('finance') && <ReportsFinanceSection range={range} />}
-          </>
-        )}
-        {view === 'pheu-mua' && (
-          <>
-            {sections.includes('sources') && <ReportsVerticalSection range={range} />}
-            {isAdmin && <ZoneCheckoutFunnelCard window={ZONE_WINDOWS[preset] ?? null} />}
-          </>
-        )}
-        {view === 'khach-quay-lai' && (
-          <>
-            <AnalyticsTab />
-            <CustomerRetentionCard days={retentionDays} onOpen={onOpen} />
-          </>
-        )}
-        {view === 'nguon-khach' && (
-          <>
+          </div>
+        </>
+      )}
+      {view === 'pheu-mua' && (
+        <>
+          {sections.includes('sources') && (
+            <div hidden={!!orderError}>
+              <ReportsVerticalSection range={range} />
+            </div>
+          )}
+          {isAdmin && <ZoneCheckoutFunnelCard window={ZONE_WINDOWS[preset] ?? null} />}
+        </>
+      )}
+      {view === 'khach-quay-lai' && (
+        <>
+          <CustomerRetentionCard days={retentionDays} onOpen={onOpen} />
+          <AnalyticsTab />
+        </>
+      )}
+      {view === 'nguon-khach' && (
+        <>
+          <div hidden={!!orderError}>
             <ReportsSourcesSection range={range} />
-            {isAdmin && <AdvisorStatsCard />}
-          </>
-        )}
-      </div>
+          </div>
+          {isAdmin && <AdvisorStatsCard />}
+        </>
+      )}
     </div>
   );
 }

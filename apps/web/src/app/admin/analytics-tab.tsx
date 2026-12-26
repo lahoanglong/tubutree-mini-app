@@ -26,7 +26,8 @@ export function AnalyticsTab() {
         <StatCard label="Đơn hôm qua" value={latest.ordersCount} />
         <StatCard label="Đơn/khách/tháng (luỹ kế)" value={latest.ordersPerBuyerMtd.toFixed(2)} />
       </div>
-      <ScrollRegion label="Số liệu giữ chân khách 30 ngày" className="mt-4">
+      <h3 className="m-0 mt-4 text-sm font-semibold text-stone-800">Theo ngày, 30 ngày gần nhất</h3>
+      <ScrollRegion label="Số liệu giữ chân khách 30 ngày" className="mt-2">
         <table className="w-full text-sm">
           <thead>
             <tr className="text-left text-stone-500">

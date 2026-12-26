@@ -132,11 +132,18 @@ describe('ZonesReadinessCard (năm đèn mở bán)', () => {
     expect(r.container.querySelector('[data-zone-preview-state="on"]')!.textContent).toContain('không còn đổi gì');
   });
 
-  it('đủ điều kiện và khu đã mở cho khách: không hiện bảng', async () => {
-    stub({ flags: { zonesEnabled: true, foodEnabled: true, flowerEnabled: false, hcmOnlyEnabled: true, internalPreviewEnabled: false } });
+  it('đủ điều kiện và cả hai khu đã mở cho khách: không hiện bảng', async () => {
+    stub({ flags: { zonesEnabled: true, foodEnabled: true, flowerEnabled: true, hcmOnlyEnabled: true, internalPreviewEnabled: false } });
     const r = mount();
     await flush(10);
     expect(r.container.textContent).toBe('');
+  });
+
+  it('còn một khu chưa mở thì vẫn giữ bảng và công tắc thử nghiệm nội bộ', async () => {
+    stub({ flags: { zonesEnabled: true, foodEnabled: true, flowerEnabled: false, hcmOnlyEnabled: true, internalPreviewEnabled: false } });
+    const r = mount();
+    await flush(10);
+    expect(sw(r)).not.toBeNull();
   });
   it('lỗi tải: báo lỗi và có nút thử lại; chỉ GET, không có nút bật khu', async () => {
     const m = mockFetch({ '/admin/zones-readiness': { status: 500, body: { message: 'lỗi' } } });

@@ -681,7 +681,7 @@ for (const frame of FRAMES) {
       await shot(page, 'bao-cao', 'khoang-ngay-loi');
 
       // Xuất CSV: tải được, báo tên file.
-      await page.getByRole('button', { name: 'Hôm nay', exact: true }).click();
+      await period.selectOption({ label: 'Hôm nay' });
       const dl = page.waitForEvent('download');
       await page.getByRole('button', { name: 'Xuất CSV đơn hàng' }).click();
       const file = await dl;

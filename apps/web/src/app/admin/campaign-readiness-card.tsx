@@ -2,6 +2,7 @@
 
 import type { ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { ChevronDown } from 'lucide-react';
 import type { AiReadiness, CampaignPresetStatus, CampaignReadinessDto, PriceAnomalyReadiness } from '@tubutree/shared-types';
 import { BTN_LINK, LoadError, ToneBadge } from '@/components/admin/ui';
 import { loadErrorText } from '@/lib/admin-error-text';
@@ -119,18 +120,20 @@ function Body({ d, onOpen }: { d: CampaignReadinessDto; onOpen: (t: ReadinessTar
 /** Một dòng gọn cho bảng sẵn sàng còn việc: bấm mới mở đủ bảng, để số liệu vẫn ở màn đầu. */
 export function ReadinessRow({ summary, children }: { summary: string; children: ReactNode }) {
   return (
-    <details className="rounded-card border border-warning-fg bg-stone-0">
-      <summary data-readiness-summary className="flex min-h-11 cursor-pointer items-center px-3 text-sm font-semibold text-stone-900">
+    <details className="group rounded-card border border-warning-fg bg-stone-0">
+      <summary data-readiness-summary className="flex min-h-11 cursor-pointer items-center justify-between gap-2 px-3 text-sm font-semibold text-stone-900">
         {summary}
+        <ChevronDown aria-hidden="true" className="h-4 w-4 shrink-0 group-open:rotate-180" />
       </summary>
       <div className="px-3 pb-3">{children}</div>
     </details>
   );
 }
 
-/** Mã hay combo đã hết hạn là đợt đã qua, không tính là việc còn thiếu. */
+/** Đợt đã qua không tính là việc còn thiếu; API trả `missing` cho mã chưa từng tạo kể cả khi đã qua hạn. */
 function unmetCount(d: CampaignReadinessDto): number {
-  const presets = [...d.coupons, ...d.combos].filter((c) => c.status === 'missing' || c.status === 'inactive').length;
+  const now = Date.parse(d.generatedAt);
+  const presets = [...d.coupons, ...d.combos].filter((c) => (c.status === 'missing' || c.status === 'inactive') && !(c.endAt && Date.parse(c.endAt) < now)).length;
   const price = d.priceAnomalies.flagged > 0 || d.priceAnomalies.publicProductsLowBasePrice > 0 ? 1 : 0;
   const ai = d.ai.enabled && d.ai.providerInUse ? 0 : 1;
   return presets + price + ai;

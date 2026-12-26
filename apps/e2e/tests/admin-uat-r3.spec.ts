@@ -962,16 +962,15 @@ for (const frame of FRAMES) {
       const w = watch(page);
       await openAdmin(page);
 
-      // Tổng quan chỉ số: số trên thẻ bằng số của API đọc ngay lúc kiểm; phần đơn của spec (đọc từ DB theo mã E2EW13-) nằm trong số tổng.
-      const openStats = () => gotoNav(page, 'Tổng quan chỉ số');
+      // Bốn số đầu tab Doanh thu: bằng số của API đọc ngay lúc kiểm; phần đơn của spec (đọc từ DB theo mã E2EW13-) nằm trong số tổng.
+      const openStats = () => gotoNav(page, 'Báo cáo');
       await openStats();
       const mineAll = await ownOrders(null, null);
       expect(mineAll, 'DB có đủ đơn seed của spec').toEqual(partOf(ORDERS));
-      const revenueCard = page.locator('div.shadow-card').filter({ hasText: 'Doanh thu đã thu' }).first();
       await expectMatchesApi(page, openStats, async () => {
         const stats = await readStats();
-        await expect(revenueCard.locator('.text-2xl')).toHaveText(vnd(stats.totalRevenue));
-        await expect(page.locator('div.shadow-card').filter({ hasText: 'Tổng đơn hàng' }).first().locator('.text-2xl')).toHaveText(String(stats.totalOrders));
+        await expect(page.locator('[data-stat="Doanh thu đã thu"] .text-lg')).toHaveText(vnd(stats.totalRevenue));
+        await expect(page.locator('[data-stat="Tổng đơn hàng"] .text-lg')).toHaveText(String(stats.totalOrders));
         expect(stats.totalRevenue, 'doanh thu đã thu gồm đơn đã giao đã thanh toán của spec').toBeGreaterThanOrEqual(mineAll.revenue);
         expect(stats.gmv, 'giá trị đơn gồm đơn đã xác nhận trở đi của spec').toBeGreaterThanOrEqual(mineAll.gmv);
         expect(stats.totalOrders, 'tổng đơn gồm đơn của spec').toBeGreaterThanOrEqual(mineAll.orders);

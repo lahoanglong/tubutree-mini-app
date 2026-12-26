@@ -123,7 +123,8 @@ export function ZonesReadinessCard() {
   }
   const d = q.data;
   const unmet = d.lights.filter((l) => !l.ok).length;
-  const open = d.flags.zonesEnabled && (d.flags.foodEnabled || d.flags.flowerEnabled);
+  // Còn một khu đóng thì công tắc thử nghiệm nội bộ vẫn có tác dụng với khu đó.
+  const open = d.flags.zonesEnabled && d.flags.foodEnabled && d.flags.flowerEnabled;
   if (d.ready && open) return null;
   return (
     <ReadinessRow summary={`Mở bán Thực phẩm và Hoa: ${d.ready ? 'chưa mở cho khách' : `${unmet} mục chưa đạt`}`}>

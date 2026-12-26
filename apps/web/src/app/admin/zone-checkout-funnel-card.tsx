@@ -115,7 +115,7 @@ export function ZoneCheckoutFunnelCard({ window: win = 'd7' }: { window?: Launch
       </p>
       <div className="mt-2">
         {win === null ? (
-          <p className="m-0 text-sm text-stone-700">Chọn 72 giờ, 7 ngày hoặc 30 ngày để xem theo khu.</p>
+          <p className="m-0 text-sm text-stone-700">Chọn 3 ngày, 7 ngày hoặc 30 ngày để xem theo khu.</p>
         ) : q.isLoading ? (
           <ListSkeleton label="Đang tải phễu theo khu" rows={3} className="h-12" />
         ) : q.isError || !q.data ? (
