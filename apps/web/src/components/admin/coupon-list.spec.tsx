@@ -29,6 +29,13 @@ const coupon = (over: Partial<AdminCoupon> = {}): AdminCoupon => ({
   ...over,
 });
 
+/** Bấm "Sửa" ở dòng thứ i, trả về ngăn sửa (vẽ thẳng vào body, ngoài container). */
+const openEdit = async (r: Rendered, i = 0) => {
+  click([...r.container.querySelectorAll('li button')].filter((b) => b.textContent === 'Sửa')[i]!);
+  await flush();
+  return document.body.querySelector<HTMLElement>('[role="dialog"]')!;
+};
+
 describe('CouponList — xem, tắt, gia hạn mã (ADMINOPS-8)', () => {
   // Ô hạn khoá ngày trước hôm nay (giờ VN) mà các ca gõ ngày cố định 01/01/2027 và 05/01/2027: ghim đồng hồ để ngày đó luôn ở tương lai.
   beforeEach(() => {
@@ -52,7 +59,7 @@ describe('CouponList — xem, tắt, gia hạn mã (ADMINOPS-8)', () => {
     expect(text).toContain('đơn từ 199.000');
   });
 
-  it('hiệu quả tiền: mã có đơn hiện đơn, doanh thu, tiền giảm, trung bình; mã chưa có đơn một câu ngắn; máy chủ cũ không trả số liệu thì không có dòng', async () => {
+  it('hiệu quả tiền (trong ngăn sửa): mã có đơn hiện đơn, doanh thu, tiền giảm, trung bình; mã chưa có đơn một câu ngắn; máy chủ cũ không trả số liệu thì không có dòng', async () => {
     const api = mockFetch({
       '/admin/coupons': {
         body: {
@@ -69,8 +76,14 @@ describe('CouponList — xem, tắt, gia hạn mã (ADMINOPS-8)', () => {
     const r = render(<CouponList />);
     mounted.push(r);
     await flush();
-    const lines = Array.from(r.container.querySelectorAll('[data-testid="coupon-roi"]')).map((n) => n.textContent);
-    expect(lines).toEqual(['4 đơn · doanh thu 1.000.000đ · giảm 80.000đ · trung bình 250.000đ/đơn', 'Chưa có đơn dùng mã']);
+    const lines: (string | null | undefined)[] = [];
+    for (const i of [0, 1, 2]) {
+      const d = await openEdit(r, i);
+      lines.push(d.querySelector('[data-testid="coupon-roi"]')?.textContent);
+      click(d.querySelector('button[aria-label="Đóng"]'));
+      await flush();
+    }
+    expect(lines).toEqual(['4 đơn · doanh thu 1.000.000đ · giảm 80.000đ · trung bình 250.000đ/đơn', 'Chưa có đơn dùng mã', undefined]);
   });
 
   it('mã ẩn thẻ hộp hàng: nhãn "Ẩn · thẻ in", "Chỉ khách mới" và số khách đã nhận (D2-03)', async () => {
@@ -83,7 +96,7 @@ describe('CouponList — xem, tắt, gia hạn mã (ADMINOPS-8)', () => {
     const r = render(<CouponList />);
     mounted.push(r);
     await flush();
-    const text = r.container.textContent ?? '';
+    const text = (await openEdit(r)).textContent ?? '';
     expect(text).toContain('Ẩn · thẻ in');
     expect(text).toContain('Chỉ khách mới');
     expect(text).toContain('Đã nhận 42 · Đã dùng 9/300 lượt');
@@ -98,21 +111,22 @@ describe('CouponList — xem, tắt, gia hạn mã (ADMINOPS-8)', () => {
     const r = render(<CouponList />);
     mounted.push(r);
     await flush();
-    click(byText(r.container, 'button', 'Tắt mã'));
+    const d = await openEdit(r);
+    click(byText(d, 'button', 'Tắt mã'));
     await flush();
     expect(confirmDialog()).not.toBeNull();
     answerConfirm(false);
     await flush();
     expect(api.calls.some((c) => c.init?.method === 'PATCH')).toBe(false);
 
-    click(byText(r.container, 'button', 'Tắt mã'));
+    click(byText(d, 'button', 'Tắt mã'));
     await flush();
     answerConfirm(true);
     await flush();
     const patch = api.calls.find((c) => c.init?.method === 'PATCH');
     expect(patch?.url).toContain('/admin/coupons/c1');
     expect(JSON.parse(String(patch?.init?.body))).toEqual({ isActive: false });
-    expect(r.container.textContent).toContain('Đã tắt mã SUMMER10.');
+    expect(d.textContent).toContain('Đã tắt mã SUMMER10.');
   });
 
   it('mã đã tắt hiện nhãn "Đã tắt" và nút "Bật lại" (không cần xác nhận)', async () => {
@@ -125,7 +139,7 @@ describe('CouponList — xem, tắt, gia hạn mã (ADMINOPS-8)', () => {
     mounted.push(r);
     await flush();
     expect(r.container.textContent).toContain('Đã tắt');
-    click(byText(r.container, 'button', 'Bật lại'));
+    click(byText(await openEdit(r), 'button', 'Bật lại'));
     await flush();
     expect(confirmDialog()).toBeNull();
     const patch = api.calls.find((c) => c.init?.method === 'PATCH');
@@ -142,15 +156,16 @@ describe('CouponList — xem, tắt, gia hạn mã (ADMINOPS-8)', () => {
     mounted.push(r);
     await flush();
     expect(r.container.textContent).toContain('05/01/2026 – 31/12/2099');
-    typeInto(r.container.querySelector<HTMLInputElement>('input[type="date"]'), '2027-01-05');
+    const d = await openEdit(r);
+    typeInto(d.querySelector<HTMLInputElement>('input[type="date"]'), '2027-01-05');
     await flush();
-    click(byText(r.container, 'button', 'Lưu hạn'));
+    click(byText(d, 'button', 'Lưu hạn'));
     await flush();
     answerConfirm(true);
     await flush();
     const patch = api.calls.find((c) => c.init?.method === 'PATCH');
     expect(JSON.parse(String(patch?.init?.body))).toEqual({ endAt: '2027-01-05T16:59:59.000Z' });
-    expect(r.container.textContent).toContain('Đã đổi hạn mã SUMMER10 đến hết 05/01/2027.');
+    expect(d.textContent).toContain('Đã đổi hạn mã SUMMER10 đến hết 05/01/2027.');
   });
 
   it('QTUI-03: ngày sớm hơn hạn hiện tại → hỏi "Rút ngắn hạn" (danger); huỷ thì không gửi; gia hạn dài hơn thì không hỏi', async () => {
@@ -162,10 +177,11 @@ describe('CouponList — xem, tắt, gia hạn mã (ADMINOPS-8)', () => {
     const r = render(<CouponList />);
     mounted.push(r);
     await flush();
-    const dateInput = () => r.container.querySelector<HTMLInputElement>('input[type="date"]');
+    const d = await openEdit(r);
+    const dateInput = () => d.querySelector<HTMLInputElement>('input[type="date"]');
     typeInto(dateInput(), '2029-01-05');
     await flush();
-    click(byText(r.container, 'button', 'Lưu hạn'));
+    click(byText(d, 'button', 'Lưu hạn'));
     await flush();
     expect(confirmDialog()?.textContent).toContain('Rút ngắn hạn: mã hết hạn sớm với cả khách đã nhận');
     answerConfirm(false);
@@ -174,7 +190,7 @@ describe('CouponList — xem, tắt, gia hạn mã (ADMINOPS-8)', () => {
 
     typeInto(dateInput(), '2031-01-05');
     await flush();
-    click(byText(r.container, 'button', 'Lưu hạn'));
+    click(byText(d, 'button', 'Lưu hạn'));
     await flush();
     expect(confirmDialog()).toBeNull();
     expect(api.calls.some((c) => c.init?.method === 'PATCH')).toBe(true);
@@ -186,11 +202,12 @@ describe('CouponList — xem, tắt, gia hạn mã (ADMINOPS-8)', () => {
     const r = render(<CouponList />);
     mounted.push(r);
     await flush();
-    const input = r.container.querySelector<HTMLInputElement>('input[type="date"]')!;
+    const d = await openEdit(r);
+    const input = d.querySelector<HTMLInputElement>('input[type="date"]')!;
     expect(input.min).toBe(vnTodayKey());
     typeInto(input, '2020-01-05');
     await flush();
-    expect((byText(r.container, 'button', 'Lưu hạn') as HTMLButtonElement).disabled).toBe(true);
+    expect((byText(d, 'button', 'Lưu hạn') as HTMLButtonElement).disabled).toBe(true);
   });
 
   it('ô ngày gõ dở thì "Lưu hạn" khoá, không gửi PATCH', async () => {
@@ -202,10 +219,11 @@ describe('CouponList — xem, tắt, gia hạn mã (ADMINOPS-8)', () => {
     const r = render(<CouponList />);
     mounted.push(r);
     await flush();
-    const field = r.container.querySelector<HTMLInputElement>('input[inputmode="numeric"]')!;
+    const d = await openEdit(r);
+    const field = d.querySelector<HTMLInputElement>('input[inputmode="numeric"]')!;
     typeInto(field, '05/01/2027');
     await flush();
-    const save = byText(r.container, 'button', 'Lưu hạn') as HTMLButtonElement;
+    const save = byText(d, 'button', 'Lưu hạn') as HTMLButtonElement;
     expect(save.disabled).toBe(false);
     typeInto(field, '05/01/202');
     await flush();
@@ -222,8 +240,9 @@ describe('CouponList — xem, tắt, gia hạn mã (ADMINOPS-8)', () => {
     const r = render(<CouponList />);
     mounted.push(r);
     await flush();
-    const input = r.container.querySelector<HTMLInputElement>('input[type="date"]')!;
-    const save = byText(r.container, 'button', 'Lưu hạn') as HTMLButtonElement;
+    const d = await openEdit(r);
+    const input = d.querySelector<HTMLInputElement>('input[type="date"]')!;
+    const save = byText(d, 'button', 'Lưu hạn') as HTMLButtonElement;
     expect(save.disabled).toBe(true);
     for (const partial of ['0002-01-05', '0020-01-05', '0202-01-05', '2027-01-05']) {
       typeInto(input, partial);
@@ -252,13 +271,14 @@ describe('CouponList — xem, tắt, gia hạn mã (ADMINOPS-8)', () => {
     const r = render(<CouponList />);
     mounted.push(r);
     await flush();
-    typeInto(r.container.querySelector<HTMLInputElement>('input[type="date"]'), '2027-01-01');
+    const d = await openEdit(r);
+    typeInto(d.querySelector<HTMLInputElement>('input[type="date"]'), '2027-01-01');
     await flush();
-    click(byText(r.container, 'button', 'Lưu hạn'));
+    click(byText(d, 'button', 'Lưu hạn'));
     await flush();
     answerConfirm(true);
     await flush();
-    expect(r.container.textContent).toContain('Ngày kết thúc phải sau ngày bắt đầu.');
+    expect(d.textContent).toContain('Ngày kết thúc phải sau ngày bắt đầu.');
   });
 });
 
@@ -323,7 +343,7 @@ describe('CouponList — trạng thái theo ngày và bộ lọc (W13)', () => {
   it('chip lọc gồm Sắp diễn ra và Đã hết hạn, mỗi chip gửi đúng status lên máy chủ', async () => {
     const { r, api } = await mount([coupon()]);
     const chips = [...r.container.querySelectorAll('[role="group"][aria-label="Lọc trạng thái mã"] button')].map((b) => b.textContent);
-    expect(chips).toEqual(['Tất cả', 'Đang chạy', 'Sắp diễn ra', 'Đã tắt', 'Đã hết hạn']);
+    expect(chips).toEqual(['Tất cả (1)','Đang chạy', 'Sắp diễn ra', 'Đã tắt', 'Đã hết hạn']);
     for (const [label, status] of [['Sắp diễn ra', 'upcoming'], ['Đã hết hạn', 'expired'], ['Đang chạy', 'active'], ['Đã tắt', 'inactive']] as const) {
       click(byText(r.container, 'button', label));
       await flush();
@@ -341,10 +361,10 @@ describe('CouponList — hiện ở mục Nhận mã', () => {
     const r = render(<CouponList />);
     mounted.push(r);
     await flush();
-    const badges = r.container.querySelector('li')!.querySelectorAll('span');
-    expect([...badges].some((b) => b.textContent === 'Hiện ở mục Nhận mã')).toBe(true);
-    expect(r.container.textContent).not.toContain('Ẩn · thẻ in');
-    expect(r.container.querySelector<HTMLInputElement>('input[aria-label="Tên hiển thị mã SUMMER10"]')!.value).toBe('Mừng bạn mới');
+    const d = await openEdit(r);
+    expect([...d.querySelectorAll('span')].some((b) => b.textContent === 'Hiện ở mục Nhận mã')).toBe(true);
+    expect(d.textContent).not.toContain('Ẩn · thẻ in');
+    expect(d.querySelector<HTMLInputElement>('input[aria-label="Tên hiển thị mã SUMMER10"]')!.value).toBe('Mừng bạn mới');
   });
 
   it('bật hiện + đặt tên rồi Lưu: PATCH { listed: true, title } và báo đã hiện', async () => {
@@ -356,14 +376,15 @@ describe('CouponList — hiện ở mục Nhận mã', () => {
     const r = render(<CouponList />);
     mounted.push(r);
     await flush();
-    click(r.container.querySelector('input[type="checkbox"]'));
-    typeInto(r.container.querySelector('input[aria-label="Tên hiển thị mã SUMMER10"]'), 'Mừng bạn mới');
-    click([...r.container.querySelectorAll('button')].find((b) => b.textContent === 'Lưu')!);
+    const d = await openEdit(r);
+    click(d.querySelector('input[type="checkbox"]'));
+    typeInto(d.querySelector('input[aria-label="Tên hiển thị mã SUMMER10"]'), 'Mừng bạn mới');
+    click([...d.querySelectorAll('button')].find((b) => b.textContent === 'Lưu')!);
     await flush();
     const call = api.calls.find((c) => c.init?.method === 'PATCH')!;
     expect(call.url).toContain('/admin/coupons/c1');
     expect(JSON.parse(String(call.init!.body))).toEqual({ listed: true, title: 'Mừng bạn mới' });
-    expect(r.container.textContent).toContain('hiện ở mục Nhận mã');
+    expect(d.textContent).toContain('Mã SUMMER10 sẽ hiện ở mục Nhận mã của khách.');
   });
 
   it('máy chủ từ chối (mã lô thẻ in): hiện đúng lời từ chối, không báo thành công', async () => {
@@ -375,9 +396,10 @@ describe('CouponList — hiện ở mục Nhận mã', () => {
     const r = render(<CouponList />);
     mounted.push(r);
     await flush();
-    click(r.container.querySelector('input[type="checkbox"]'));
-    click([...r.container.querySelectorAll('button')].find((b) => b.textContent === 'Lưu')!);
+    const d = await openEdit(r);
+    click(d.querySelector('input[type="checkbox"]'));
+    click([...d.querySelectorAll('button')].find((b) => b.textContent === 'Lưu')!);
     await flush();
-    expect(r.container.textContent).toContain('Mã thuộc lô thẻ in là mã riêng từng thẻ');
+    expect(d.textContent).toContain('Mã thuộc lô thẻ in là mã riêng từng thẻ');
   });
 });

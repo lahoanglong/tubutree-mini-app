@@ -1045,14 +1045,15 @@ describe.each([
 });
 
 describe('Tạo mã giảm giá', () => {
-  const open = async () => {
-    const c = await mount('coupons');
-    click(btnByText(c, 'Tạo mã mới'));
+  /** Ngăn tạo mã vẽ thẳng vào body, còn câu "Đã tạo" nằm trên màn: soát cả body. */
+  const openForm = async (page: HTMLElement) => {
+    click(btnByText(page, 'Tạo mã'));
     await flush();
-    typeInto(c.querySelector('input[aria-label="Mã giảm giá"]'), 'WELCOME30');
-    return c;
+    typeInto(document.body.querySelector('input[aria-label="Mã giảm giá"]'), 'WELCOME30');
+    return document.body;
   };
-  const create = (c: HTMLElement) => btnByText(c, 'Tạo mã giảm giá');
+  const open = async () => openForm(await mount('coupons'));
+  const create = (c: HTMLElement) => btnByText(c, /^(Tạo mã giảm giá|Đang tạo…)$/);
   const msg = (c: HTMLElement, text: string) => [...c.querySelectorAll('p')].find((p) => p.textContent === text);
 
   it('chạm đúp trong cùng khung hình chỉ tạo một mã', async () => {
@@ -1065,7 +1066,7 @@ describe('Tạo mã giảm giá', () => {
     expect(msg(c, 'Đã tạo mã giảm giá!')?.className).toContain('text-success-fg');
   });
 
-  it('đang tạo: nút báo bận bằng aria-busy/aria-disabled (không disabled), chạm tiếp không gửi thêm; xong thì nhả', async () => {
+  it('đang tạo: nút báo bận bằng aria-busy/aria-disabled (không disabled), chạm tiếp không gửi thêm; xong thì đóng ngăn, mở lại tạo tiếp được', async () => {
     const g = gate();
     mocks.createCoupon.mockReturnValue(g.promise);
     const c = await open();
@@ -1077,6 +1078,8 @@ describe('Tạo mã giảm giá', () => {
     expect(mocks.createCoupon).toHaveBeenCalledTimes(1);
     g.resolve({});
     await flush();
+    expect(create(c)).toBeUndefined();
+    await openForm(c);
     expect(busy(create(c))).toEqual({ busy: null, disabled: null, real: false });
     click(create(c));
     await flush();
@@ -1112,39 +1115,29 @@ describe('Tạo mã giảm giá', () => {
     await flush();
   });
 
-  /** Danh sách mã chỉ hiện ở chip "Mã đã tạo" nên khi đang ở form nó không có người xem: làm mới chỉ đánh dấu cũ. staleTime dài làm dấu đó thấy được khi quay lại. */
+  /** Danh sách mã nằm sau ngăn tạo nên bị làm cũ là tải lại ngay. staleTime dài để chỉ lệnh làm cũ mới gây tải lại. */
   const openFresh = async () => {
     window.history.replaceState(null, '', '/admin?tab=coupons');
     client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 60_000 }, mutations: { retry: false } } });
     mounted = render(<AdminPage />, client);
     await flush();
-    const c = mounted.container;
-    click(btnByText(c, 'Tạo mã mới'));
-    await flush();
-    typeInto(c.querySelector('input[aria-label="Mã giảm giá"]'), 'WELCOME30');
-    return c;
-  };
-  const backToList = async (c: HTMLElement) => {
-    click(btnByText(c, 'Mã đã tạo'));
-    await flush();
+    return openForm(mounted.container);
   };
 
-  it('tạo xong: danh sách mã bị làm cũ nên quay lại chip "Mã đã tạo" thì tải lại', async () => {
+  it('tạo xong: danh sách mã tải lại', async () => {
     mocks.createCoupon.mockResolvedValue({});
     const c = await openFresh();
     expect(reads('listCoupons')).toBe(1);
     click(create(c));
     await flush();
-    await backToList(c);
     expect(reads('listCoupons')).toBe(2);
   });
 
-  it.each([404, 409])('bị từ chối %i: danh sách mã cũng bị làm cũ (quay lại thì tải lại)', async (status) => {
+  it.each([404, 409])('bị từ chối %i: danh sách mã cũng tải lại', async (status) => {
     mocks.createCoupon.mockRejectedValue(new HttpError('Mã đã tồn tại', status));
     const c = await openFresh();
     click(create(c));
     await flush();
-    await backToList(c);
     expect(reads('listCoupons')).toBe(2);
   });
 
@@ -1156,24 +1149,22 @@ describe('Tạo mã giảm giá', () => {
     await flush();
     expect(msg(c, 'Mã chỉ gồm chữ, số và dấu gạch ngang.')?.className).toContain('text-danger-fg');
     expect(busy(create(c))).toEqual({ busy: null, disabled: null, real: false });
-    await backToList(c);
     expect(reads('listCoupons')).toBe(1);
   });
 
-  it.each([401, 403, 500])('lỗi %i: lệnh KHÔNG làm cũ danh sách mã (quay lại vẫn dùng bản đã tải; production vẫn làm cũ khoá admin-* qua MutationCache)', async (status) => {
+  it.each([401, 403, 500])('lỗi %i: lệnh KHÔNG làm cũ danh sách mã (vẫn dùng bản đã tải; production vẫn làm cũ khoá admin-* qua MutationCache)', async (status) => {
     mocks.createCoupon.mockRejectedValue(new HttpError('Máy chủ từ chối', status));
     const c = await openFresh();
     click(create(c));
     await flush();
     expect(msg(c, 'Máy chủ từ chối')?.getAttribute('role')).toBe('alert');
-    await backToList(c);
     expect(reads('listCoupons')).toBe(1);
   });
 
   it('chưa có mã thì vẫn disabled thật (không phải bận)', async () => {
-    const c = await mount('coupons');
-    click(btnByText(c, 'Tạo mã mới'));
+    click(btnByText(await mount('coupons'), 'Tạo mã'));
     await flush();
+    const c = document.body;
     expect(create(c).disabled).toBe(true);
     expect(create(c).getAttribute('aria-busy')).toBeNull();
   });

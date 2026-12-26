@@ -158,6 +158,10 @@ const nextConfig = {
       { source: '/d/:code([A-Za-z0-9_-]{1,40})', destination: '/tai-khoan/don-hang/:code', permanent: false },
       // Khu Hoa & Quà tặng: địa chỉ ngắn /hoa về trang thật /hoa-tuoi (cờ zones.flower_enabled tắt thì trang đó 404). 307 để đổi đích sau này không mắc kẹt trong cache.
       { source: '/hoa', destination: '/hoa-tuoi', permanent: false },
+      // Ba trang vòng quay cũ của quản trị nay là tab của một trang; `?su-kien=` trên link cũ được Next giữ lại. Tên tab khớp WHEEL_TABS (wheel-admin.tsx).
+      { source: '/admin/su-kien-quay-qua/nhiem-vu', destination: '/admin/su-kien-quay-qua?tab=nhiem-vu', permanent: false },
+      { source: '/admin/chien-dich-vong-quay', destination: '/admin/su-kien-quay-qua?tab=ti-le', permanent: false },
+      { source: '/admin/hieu-qua-khuyen-mai', destination: '/admin/su-kien-quay-qua?tab=lai-lo', permanent: false },
     ];
   },
   // API đã có `helmet()` (apps/api/src/main.ts) nhưng web (trang khách hàng/admin thấy

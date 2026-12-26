@@ -5,6 +5,7 @@ import { AlertTriangle, Banknote, Recycle, TreePine, Trophy } from 'lucide-react
 import { useQuery } from '@tanstack/react-query';
 import { formatVnd } from '@/lib/shop-client';
 import { getDashboardStats, countRecyclingAttention, countPancakeAttention, listDealerRewardClaims, listPayouts } from '@/lib/admin-client';
+import { seedPayoutFilter } from '@/components/admin/inbox-filter-seeds';
 import { PANCAKE_ATTENTION_COUNT_KEY } from '@/components/admin/pancake-attention';
 import { LoadError, StatCardsSkeleton, ScrollRegion } from '@/components/admin/ui';
 import { PAYMENT_METHOD_LABELS } from '@/lib/export-csv';
@@ -91,7 +92,10 @@ export function DashboardTab({
       {(pendingPayoutsQ.data ?? 0) > 0 && (
         <button
           type="button"
-          onClick={() => onSelectTab('payouts')}
+          onClick={() => {
+            seedPayoutFilter('REQUESTED');
+            onSelectTab('payouts');
+          }}
           className="flex w-full items-center justify-between gap-3 rounded-card border border-warning-fg bg-warning-bg px-4 py-3 text-left text-sm text-warning-fg hover:brightness-95"
         >
           <span>

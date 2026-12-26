@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { actionErrorText, loadErrorText } from '@/lib/admin-error-text';
 import { formatVnNumber } from '@tubutree/app-core/number-format';
@@ -10,6 +10,7 @@ import type { AdminProductHit } from '@/lib/admin-client';
 import { useConfirm } from '@/components/admin/confirm-dialog';
 import { ProductPicker } from '@/components/admin/product-picker';
 import type { PickedItem } from '@/components/admin/search-picker';
+import { SideDrawer, useSideDrawerClose } from '@/components/admin/side-drawer';
 import { useToastedMessage, type AdminMsg } from '@/components/admin/admin-toast';
 import { BTN_PRIMARY, BTN_SECONDARY, BTN_XS_DANGER, BTN_XS_PRIMARY, BTN_XS_SECONDARY, Field, INPUT_CLASS, ListSkeleton, LoadError, Notice, ToneBadge, chipClass } from '@/components/admin/ui';
 import {
@@ -42,8 +43,8 @@ const STATUS_TONE: Record<EcoFactStatus, Tone> = { DRAFT: 'warning', APPROVED: '
 const KEY = ['admin', 'eco-facts'] as const;
 
 /**
- * Thẻ "Sự thật xanh": danh sách theo trạng thái, form thêm/sửa (chọn sản phẩm và phân loại bằng ô tìm, không gõ slug/SKU), nhập CSV, tạo nháp
- * từ danh sách Refill, nút duyệt từng dòng và duyệt hàng loạt. Mọi dòng thêm, sửa, nhập hay tạo nháp đều là nháp; chỉ dòng "Đã duyệt"
+ * Thẻ "Sự thật xanh": danh sách theo trạng thái, nút duyệt từng dòng và duyệt hàng loạt. Nút "Thêm sự thật" mở ngăn có ba cách thêm: nhập tay (chọn
+ * sản phẩm và phân loại bằng ô tìm, không gõ slug/SKU), từ tệp CSV, từ danh sách Refill; form sửa cũng mở trong ngăn. Mọi dòng thêm, sửa, nhập hay tạo nháp đều là nháp; chỉ dòng "Đã duyệt"
  * mới ra nhãn thẻ, khối "Điểm cộng xanh" và Hộ chiếu Xanh của khách (khi cờ bật). Máy chủ chặn duyệt khi thiếu nguồn https, ghi chú nguồn, số gam
  * hay chữ dính bộ chặn tuyên bố; thẻ hiện đúng các lý do đó cạnh dòng.
  */
@@ -62,7 +63,7 @@ export function EcoFactsCard() {
   const act = useMutation({
     mutationFn: async ({ kind, row }: { kind: 'approve' | 'retire'; row: AdminEcoFact }) => (kind === 'approve' ? approveEcoFact(row) : retireEcoFact(row.id)),
     onSuccess: (_r, v) => {
-      setMsg({ ok: true, text: v.kind === 'approve' ? 'Đã duyệt. Khách thấy sự thật này khi cờ nhãn xanh bật.' : 'Đã ngừng dùng sự thật này.' });
+      setMsg({ ok: true, text: v.kind === 'approve' ? 'Đã duyệt. Khách thấy sự thật này khi công tắc nhãn xanh bật.' : 'Đã ngừng dùng sự thật này.' });
       void refresh();
     },
     onError: (e) => {
@@ -86,7 +87,7 @@ export function EcoFactsCard() {
         ok: r.skipped.length === 0,
         text:
           r.skipped.length === 0
-            ? `Đã duyệt ${r.approved.length} dòng. Khách thấy khi cờ nhãn xanh bật.`
+            ? `Đã duyệt ${r.approved.length} dòng. Khách thấy khi công tắc nhãn xanh bật.`
             : `Đã duyệt ${r.approved.length} dòng, bỏ qua ${r.skipped.length} (vừa đổi hoặc chưa đủ điều kiện): ${r.skipped[0]!.message}`,
       });
       void refresh();
@@ -110,7 +111,7 @@ export function EcoFactsCard() {
     if (chosen.length === 0 || batch.isPending) return;
     const ok = await confirm({
       title: `Duyệt ${chosen.length} sự thật?`,
-      message: 'Khách thấy các dòng này ở nhãn thẻ và trang sản phẩm khi cờ eco.product_badges_enabled bật, ở Hộ chiếu Xanh khi cờ eco.passport_enabled bật; hai cờ không đổi ở đây.\nMáy chủ kiểm lại từng dòng và bỏ qua dòng vừa đổi hay chưa đủ điều kiện.',
+      message: 'Khách thấy các dòng này ở thẻ và trang sản phẩm khi công tắc "Nhãn xanh có nguồn" bật, ở Hộ chiếu Xanh khi công tắc "Hộ chiếu Xanh" bật; hai công tắc không đổi ở đây.\nMáy chủ kiểm lại từng dòng và bỏ qua dòng vừa đổi hay chưa đủ điều kiện.',
       confirmLabel: `Duyệt ${chosen.length} dòng`,
     });
     if (ok) batch.mutate(chosen);
@@ -127,7 +128,7 @@ export function EcoFactsCard() {
   };
 
   return (
-    <section data-testid="eco-facts-card" className="space-y-4">
+    <section data-testid="eco-facts-card" className="space-y-2">
       {dialog}
       {shown && (
         <Notice tone={shown.ok ? 'success' : 'danger'} role={shown.ok ? 'status' : 'alert'}>
@@ -135,46 +136,44 @@ export function EcoFactsCard() {
         </Notice>
       )}
 
-      <div className="flex flex-wrap items-center gap-2">
-        {FILTERS.map((f) => (
-          <button
-            key={f}
-            type="button"
-            aria-pressed={filter === f}
-            className={chipClass(filter === f)}
-            onClick={() => {
-              setFilter(f);
-              setSelected(new Map());
-            }}
-          >
-            {FILTER_LABEL[f]}
-          </button>
-        ))}
-        <button type="button" className={`${BTN_PRIMARY} ml-auto`} onClick={() => setEditing('new')}>
+      <div className="flex items-center gap-2">
+        <div role="group" aria-label="Lọc theo trạng thái" className="flex min-w-0 flex-1 gap-2 overflow-x-auto">
+          {FILTERS.map((f) => (
+            <button
+              key={f}
+              type="button"
+              aria-pressed={filter === f}
+              className={`${chipClass(filter === f)} shrink-0`}
+              onClick={() => {
+                setFilter(f);
+                setSelected(new Map());
+              }}
+            >
+              {FILTER_LABEL[f]}
+            </button>
+          ))}
+        </div>
+        <button type="button" className={`${BTN_PRIMARY} shrink-0`} onClick={() => setEditing('new')}>
           Thêm sự thật
         </button>
       </div>
 
       {editing && (
-        <FactForm
-          key={editing === 'new' ? 'new' : editing.id}
+        <FactDrawer
           row={editing === 'new' ? null : editing}
-          onDone={(text) => {
-            setEditing(null);
+          onClose={() => setEditing(null)}
+          onSaved={(text, keepOpen) => {
+            if (!keepOpen) setEditing(null);
             setMsg({ ok: true, text });
             void refresh();
           }}
-          onCancel={() => setEditing(null)}
+          onImported={() => void refresh()}
+          onDrafted={() => {
+            setFilter('DRAFT');
+            void refresh();
+          }}
         />
       )}
-
-      <CsvImport onDone={() => void refresh()} />
-      <RefillDrafts
-        onDone={() => {
-          setFilter('DRAFT');
-          void refresh();
-        }}
-      />
 
       {q.isPending ? (
         <ListSkeleton label="Đang tải sự thật xanh" />
@@ -185,14 +184,14 @@ export function EcoFactsCard() {
       ) : (
         <>
           {approvable.length > 0 && (
-            <div data-testid="eco-batch-bar" className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-card border border-stone-200 bg-stone-0 px-3 py-1 text-sm">
-              <label className="flex min-h-[44px] cursor-pointer items-center gap-2 sm:min-h-[36px]">
-                <input type="checkbox" className="h-4 w-4" checked={allChosen} onChange={toggleAll} disabled={batch.isPending} />
+            <div data-testid="eco-batch-bar" className="flex items-center gap-3 rounded-card border border-stone-200 bg-stone-0 px-3 py-1 text-sm">
+              <label className="flex min-h-[44px] min-w-0 flex-1 cursor-pointer items-center gap-2 sm:min-h-[36px]">
+                <input type="checkbox" className="h-4 w-4 shrink-0" checked={allChosen} onChange={toggleAll} disabled={batch.isPending} />
                 <span>{capped ? `Chọn ${ECO_APPROVE_BATCH_MAX} dòng đầu đủ điều kiện` : `Chọn tất cả đủ điều kiện (${approvable.length})`}</span>
               </label>
               <button
                 type="button"
-                className={`${BTN_XS_PRIMARY} ml-auto`}
+                className={`${BTN_XS_PRIMARY} shrink-0`}
                 disabled={chosen.length === 0 || batch.isPending}
                 aria-busy={batch.isPending || undefined}
                 onClick={() => void approveChosen()}
@@ -329,8 +328,82 @@ function Pair({ label, children }: { label: string; children: React.ReactNode })
   );
 }
 
-function FactForm({ row, onDone, onCancel }: { row: AdminEcoFact | null; onDone: (text: string) => void; onCancel: () => void }) {
-  const [form, setForm] = useState<EcoFactForm>(row ? formOf(row) : EMPTY_FORM);
+const WAYS = [
+  { id: 'form', label: 'Nhập tay' },
+  { id: 'csv', label: 'Từ tệp' },
+  { id: 'refill', label: 'Từ gói Refill' },
+] as const;
+type Way = (typeof WAYS)[number]['id'];
+/** Một cách thêm báo cho ngăn biết: còn chữ chưa gửi (đóng thì hỏi) và đang gửi (chưa cho đóng, lỗi trả về cần chỗ hiện). */
+type PanelState = { dirty: boolean; busy: boolean };
+type Report = (way: Way, state: PanelState) => void;
+
+const useReport = (report: Report, way: Way, dirty: boolean, busy: boolean) => {
+  useEffect(() => report(way, { dirty, busy }), [report, way, dirty, busy]);
+};
+
+/** Ngăn thêm (ba cách, đổi qua lại không mất chữ đang gõ) hoặc sửa một dòng. */
+function FactDrawer({
+  row,
+  onClose,
+  onSaved,
+  onImported,
+  onDrafted,
+}: {
+  row: AdminEcoFact | null;
+  onClose: () => void;
+  onSaved: (text: string, keepOpen: boolean) => void;
+  onImported: () => void;
+  onDrafted: () => void;
+}) {
+  const [way, setWay] = useState<Way>('form');
+  const [states, setStates] = useState<Partial<Record<Way, PanelState>>>({});
+  const report = useCallback<Report>((w, s) => setStates((cur) => ({ ...cur, [w]: s })), []);
+  const all = Object.values(states);
+  const busy = all.some((s) => s.busy);
+  const [formKey, setFormKey] = useState(0);
+  // Cách thêm khác còn chữ hay đang gửi thì đóng ngăn là mất phần đó: giữ ngăn mở, chuyển sang phần còn dở, form vừa lưu về trống để không lưu hai lần.
+  const saved = (text: string) => {
+    const other = WAYS.find((w) => w.id !== 'form' && (states[w.id]?.dirty || states[w.id]?.busy));
+    if (other) {
+      setFormKey((k) => k + 1);
+      setWay(other.id);
+    }
+    onSaved(text, other !== undefined);
+  };
+  const panel = (id: Way, node: ReactNode) => (
+    <div key={id} hidden={way !== id}>
+      {node}
+    </div>
+  );
+  return (
+    <SideDrawer
+      title={row ? 'Sửa sự thật' : 'Thêm sự thật'}
+      dirty={!busy && all.some((s) => s.dirty)}
+      onClose={() => {
+        if (!busy) onClose();
+      }}
+    >
+      {!row && (
+        <div role="group" aria-label="Cách thêm" className="mb-3 flex flex-wrap gap-2">
+          {WAYS.map((w) => (
+            <button key={w.id} type="button" aria-pressed={way === w.id} className={chipClass(way === w.id)} onClick={() => setWay(w.id)}>
+              {w.label}
+            </button>
+          ))}
+        </div>
+      )}
+      {panel('form', <FactForm key={formKey} row={row} onDone={saved} report={report} />)}
+      {!row && panel('csv', <CsvImport onDone={onImported} report={report} />)}
+      {!row && panel('refill', <RefillDrafts onDone={onDrafted} report={report} />)}
+    </SideDrawer>
+  );
+}
+
+function FactForm({ row, onDone, report }: { row: AdminEcoFact | null; onDone: (text: string) => void; report: Report }) {
+  const requestClose = useSideDrawerClose();
+  const [initial] = useState<EcoFactForm>(() => (row ? formOf(row) : EMPTY_FORM));
+  const [form, setForm] = useState<EcoFactForm>(initial);
   const [picked, setPicked] = useState<PickedItem | null>(null);
   const [hit, setHit] = useState<AdminProductHit | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -341,10 +414,11 @@ function FactForm({ row, onDone, onCancel }: { row: AdminEcoFact | null; onDone:
     onError: (e) => setError(actionErrorText(e)),
   });
   const locked = row !== null;
+  useReport(report, 'form', JSON.stringify(form) !== JSON.stringify(initial), save.isPending);
   return (
     <form
       data-testid="eco-fact-form"
-      className="space-y-3 rounded-card border border-stone-200 bg-stone-0 p-3"
+      className="space-y-3"
       onSubmit={(e) => {
         e.preventDefault();
         if (save.isPending) return;
@@ -356,9 +430,8 @@ function FactForm({ row, onDone, onCancel }: { row: AdminEcoFact | null; onDone:
         save.mutate();
       }}
     >
-      <p className="text-sm font-semibold text-stone-900">{row ? 'Sửa sự thật' : 'Thêm sự thật (lưu là nháp)'}</p>
       {locked && <p className="text-xs text-stone-600">Sản phẩm, phân loại và loại không đổi được: muốn đổi thì Ngừng dùng dòng này rồi thêm dòng mới.</p>}
-      <div className="grid gap-3 sm:grid-cols-2">
+      <fieldset disabled={save.isPending} className="grid min-w-0 gap-3 sm:grid-cols-2">
         <div className="block text-xs sm:col-span-2" data-testid="eco-product-field">
           <span className="font-medium text-stone-700">Sản phẩm</span>
           <div className="mt-1">
@@ -423,7 +496,7 @@ function FactForm({ row, onDone, onCancel }: { row: AdminEcoFact | null; onDone:
         <Field label="Ghi chú nguồn" hint="Trang, bảng số hay đoạn nào trong nguồn.">
           <input className={INPUT_CLASS} value={form.sourceNote} onChange={(e) => set('sourceNote', e.target.value)} required maxLength={ECO_FIELD_MAX.sourceNote} />
         </Field>
-      </div>
+      </fieldset>
       {error && (
         <Notice tone="danger" role="alert">
           {error}
@@ -433,7 +506,7 @@ function FactForm({ row, onDone, onCancel }: { row: AdminEcoFact | null; onDone:
         <button type="submit" className={BTN_PRIMARY} disabled={save.isPending} aria-busy={save.isPending || undefined}>
           Lưu nháp
         </button>
-        <button type="button" className={BTN_SECONDARY} onClick={onCancel}>
+        <button type="button" className={BTN_SECONDARY} onClick={requestClose}>
           Đóng
         </button>
       </div>
@@ -441,7 +514,7 @@ function FactForm({ row, onDone, onCancel }: { row: AdminEcoFact | null; onDone:
   );
 }
 
-function CsvImport({ onDone }: { onDone: () => void }) {
+function CsvImport({ onDone, report }: { onDone: () => void; report: Report }) {
   const [result, setResult] = useState<EcoImportResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const file = useRef<HTMLInputElement>(null);
@@ -453,11 +526,11 @@ function CsvImport({ onDone }: { onDone: () => void }) {
     },
     onError: (e) => setError(actionErrorText(e)),
   });
+  useReport(report, 'csv', false, run.isPending);
   return (
-    <details className="rounded-card border border-stone-200 bg-stone-0 p-3 text-sm">
-      <summary className="flex min-h-[44px] cursor-pointer items-center font-semibold text-stone-900">Nhập CSV (tạo hoặc sửa nháp)</summary>
-      <p className="mt-2 text-xs text-stone-600">
-        Cột: productSlug, variationSku, kind, valueGrams, baselineText, label, co2Grams, sourceUrl, sourceNote. Dòng đã duyệt không bị ghi đè. Mẫu ở
+    <div className="text-sm">
+      <p className="text-xs text-stone-600">
+        Tệp CSV, tạo nháp mới hoặc sửa nháp đang có. Cột: productSlug, variationSku, kind, valueGrams, baselineText, label, co2Grams, sourceUrl, sourceNote. Dòng đã duyệt không bị ghi đè. Mẫu ở
         docs/eco/eco-facts-draft.csv.
       </p>
       <input
@@ -497,11 +570,11 @@ function CsvImport({ onDone }: { onDone: () => void }) {
           )}
         </div>
       )}
-    </details>
+    </div>
   );
 }
 
-function RefillDrafts({ onDone }: { onDone: () => void }) {
+function RefillDrafts({ onDone, report }: { onDone: () => void; report: Report }) {
   const [sheetUrl, setSheetUrl] = useState('');
   const [note, setNote] = useState('');
   const [result, setResult] = useState<EcoRefillDraftResult | null>(null);
@@ -514,11 +587,12 @@ function RefillDrafts({ onDone }: { onDone: () => void }) {
     },
     onError: (e) => setError(actionErrorText(e)),
   });
+  // Đã tạo xong thì chữ trong ô không còn là "chưa lưu"; gõ tiếp thì kết quả cũ mất và lại tính là chưa lưu.
+  useReport(report, 'refill', result === null && (sheetUrl.trim() !== '' || note.trim() !== ''), run.isPending);
   return (
-    <details data-testid="eco-refill-drafts" className="rounded-card border border-stone-200 bg-stone-0 p-3 text-sm">
-      <summary className="flex min-h-[44px] cursor-pointer items-center font-semibold text-stone-900">Tạo nháp từ danh sách Refill</summary>
+    <div data-testid="eco-refill-drafts" className="text-sm">
       <form
-        className="mt-2 space-y-3"
+        className="space-y-3"
         onSubmit={(e) => {
           e.preventDefault();
           if (run.isPending) return;
@@ -533,10 +607,10 @@ function RefillDrafts({ onDone }: { onDone: () => void }) {
         </p>
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Link phiếu cân nội bộ (tuỳ chọn)" hint="Trang https://tubutree.com/… , gắn vào nháp Giảm nhựa; để trống thì điền nguồn sau.">
-            <input className={INPUT_CLASS} type="url" inputMode="url" placeholder="https://tubutree.com/…" value={sheetUrl} onChange={(e) => setSheetUrl(e.target.value)} maxLength={ECO_FIELD_MAX.sourceUrl} />
+            <input className={INPUT_CLASS} type="url" inputMode="url" placeholder="https://tubutree.com/…" value={sheetUrl} onChange={(e) => { setSheetUrl(e.target.value); setResult(null); }} maxLength={ECO_FIELD_MAX.sourceUrl} />
           </Field>
           <Field label="Ghi chú nguồn (tuỳ chọn)" hint="Dòng hay bảng trong phiếu cân.">
-            <input className={INPUT_CLASS} value={note} onChange={(e) => setNote(e.target.value)} maxLength={ECO_FIELD_MAX.sourceNote} />
+            <input className={INPUT_CLASS} value={note} onChange={(e) => { setNote(e.target.value); setResult(null); }} maxLength={ECO_FIELD_MAX.sourceNote} />
           </Field>
         </div>
         <button type="submit" className={BTN_SECONDARY} disabled={run.isPending} aria-busy={run.isPending || undefined}>
@@ -557,6 +631,6 @@ function RefillDrafts({ onDone }: { onDone: () => void }) {
           </div>
         )}
       </form>
-    </details>
+    </div>
   );
 }

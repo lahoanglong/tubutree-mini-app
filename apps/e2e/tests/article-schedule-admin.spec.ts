@@ -69,7 +69,7 @@ for (const vp of [{ width: 1280, height: 900 }, { width: 375, height: 812 }]) {
     await p.getByRole('alertdialog').getByRole('button', { name: 'Huỷ hẹn' }).click();
     await expect.poll(() => sent.at(-1)?.url).toBe('/admin/articles/rua-binh-sua/unpublish');
 
-    await p.getByRole('group', { name: 'Chọn bảng Cẩm nang' }).getByRole('button', { name: 'Bài viết' }).click();
+    await p.getByRole('group', { name: 'Chọn mục' }).getByRole('button', { name: 'Bài viết' }).click();
     await shot('danh-sach');
     await p.getByRole('listitem').filter({ hasText: 'Giặt đồ sơ sinh' }).getByRole('button', { name: 'Sửa' }).click();
     await p.getByLabel('Hẹn giờ đăng: ngày', { exact: true }).fill('09/01/2027');

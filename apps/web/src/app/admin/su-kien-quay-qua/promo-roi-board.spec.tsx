@@ -2,7 +2,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import type { PromoRoiDTO } from '@tubutree/shared-types';
 import { deltaText, parseMargin, PromoRoiBoard, rangeText, signedVnd } from './promo-roi-board';
-import { flush, mockFetch, render, selectValue, typeInto, type Rendered } from '@/test-utils/dom';
+import { flush, mockFetch, render, typeInto, type Rendered } from '@/test-utils/dom';
 import { unlabeledFields, unnamedControls } from '@/test-utils/a11y';
 
 let mounted: Rendered[] = [];
@@ -63,7 +63,7 @@ const DATA: PromoRoiDTO = {
 const mount = async (body: unknown = DATA, status = 200) => {
   const api = mockFetch({ '/admin/analytics/promo-roi': { status, body } });
   vi.stubGlobal('fetch', vi.fn(api.fn));
-  const r = render(<PromoRoiBoard />);
+  const r = render(<PromoRoiBoard eventId="evnoel000001" />);
   mounted.push(r);
   await flush();
   return { container: r.container, calls: api.calls };
@@ -105,17 +105,13 @@ describe('PromoRoiBoard', () => {
     expect(unnamedControls(container)).toEqual([]);
   });
 
-  it('nhập biên lãi: gọi lại kèm margin, nhớ giá trị; đổi sự kiện: gọi kèm eventId', async () => {
+  it('gọi đúng sự kiện của trang; nhập biên lãi: gọi lại kèm margin, nhớ giá trị', async () => {
     const { container, calls } = await mount();
+    expect(calls.at(-1)!.url).toContain('eventId=evnoel000001');
     typeInto(container.querySelector('input[inputmode="numeric"]'), '30');
     await flush();
     expect(calls.at(-1)!.url).toContain('margin=30');
     expect(window.localStorage.getItem('tubu.admin.promoRoi.margin')).toBe('30');
-    selectValue(container.querySelector('select'), 'evtet0000001');
-    await flush();
-    expect(calls.at(-1)!.url).toContain('eventId=evtet0000001');
-    // Số cũ còn hiện trong lúc tải (hoặc khi tải lỗi), ô chọn vẫn giữ sự kiện vừa chọn, không nhảy về sự kiện cũ.
-    expect(container.querySelector('select')!.value).toBe('evtet0000001');
   });
 
   it('chưa đủ dữ liệu so sánh: không hiện số tăng thêm, không mời nhập biên lãi', async () => {
@@ -134,9 +130,13 @@ describe('PromoRoiBoard', () => {
     expect(container.textContent).toContain('−330.000đ');
   });
 
-  it('chưa có sự kiện: một dòng dẫn tới màn tạo sự kiện', async () => {
-    const { container } = await mount({ ...DATA, events: [], window: null, wheel: null, shop: null });
-    expect(container.querySelector('a[href="/admin/su-kien-quay-qua"]')).not.toBeNull();
+  it.each([
+    ['máy chủ trả số của sự kiện khác', { ...DATA, wheel: { ...DATA.wheel!, eventId: 'evtet0000001' } }],
+    ['máy chủ không thấy sự kiện nào', { ...DATA, events: [], window: null, wheel: null, shop: null }],
+  ])('%s: báo lỗi, không hiện số dưới tên sự kiện đang chọn', async (_, body) => {
+    const { container } = await mount(body);
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain('Chưa tải được số liệu của sự kiện này.');
+    expect(container.textContent).not.toContain('1.200.000đ');
   });
 
   it('API lỗi: báo lỗi có nút Thử lại', async () => {

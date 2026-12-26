@@ -2,7 +2,8 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { PayoutAdminTab, PayoutRow } from './payout-admin-tab';
 import { OpsInboxTab } from './ops-inbox-tab';
-import { answerConfirm, byText, click, confirmDialog, flush, mockFetch, render, selectValue, typeInto, type Rendered } from '@/test-utils/dom';
+import { answerConfirm, byText, click, confirmDialog, flush, mockFetch, remount, render, selectValue, typeInto, type Rendered } from '@/test-utils/dom';
+import { QueryClient } from '@tanstack/react-query';
 import type { AdminPayout } from '@/lib/admin-client';
 
 /** Ô nhập theo chữ nhãn hiện của Field (tên truy cập lấy từ nhãn, không còn aria-label riêng). */
@@ -49,6 +50,128 @@ const LIST = {
   '/pit-report': { body: EMPTY_PIT },
   '/admin/payouts': { body: { data: [], meta: { page: 1, limit: 20, total: 0 } } },
 };
+/** Số lệnh còn chờ theo trạng thái; danh sách vẫn rỗng, chỉ để biết khối lệnh rút cũ có hiện không và mở ở hàng nào. */
+const pending = (requested: number, approved: number) => {
+  const total = (n: number) => ({ body: { data: [], meta: { page: 1, limit: 1, total: n } } });
+  return { 'limit=1&status=REQUESTED': total(requested), 'limit=1&status=APPROVED': total(approved), ...LIST };
+};
+/** Các lượt tải danh sách (trang 20 dòng), bỏ hai lượt đếm. */
+const listUrls = (api: ReturnType<typeof mockFetch>) => api.calls.map((c) => c.url).filter((u) => u.includes('/admin/payouts?') && u.includes('limit=20'));
+const legacyShown = (c: HTMLElement) => byText(c, 'h3', 'Lệnh rút ngân hàng cũ') !== null;
+
+describe('Màn gọn: kế toán thấy bảng thuế ngay', () => {
+  const REPORT = {
+    month: '2026-10',
+    rows: [{ userId: 'u1', fullName: 'Nguyễn An', phone: '0901234567', taxId: null, payoutCount: 2, grossAmount: 5_500_000, taxWithheld: 550_000, netAmount: 4_950_000 }],
+    totals: { recipients: 1, withheldRecipients: 1, grossAmount: 5_500_000, taxWithheld: 550_000, netAmount: 4_950_000 },
+  };
+
+  it('không còn lệnh chờ: khối lệnh rút cũ ẩn, không tải danh sách; trước bảng không có khối giải thích; không còn chữ viết tắt', async () => {
+    const api = mockFetch({ ...LIST, '/pit-report': { body: REPORT } });
+    vi.stubGlobal('fetch', vi.fn(api.fn));
+    const { container } = mount(<PayoutAdminTab />);
+    await flush();
+    expect(legacyShown(container)).toBe(false);
+    expect(listUrls(api)).toEqual([]);
+    const table = container.querySelector('table')!;
+    const note = byText(container, 'p', 'để kê khai thuế thu nhập cá nhân')!;
+    expect(table.compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(container.textContent).not.toMatch(/TNCN|CTV/);
+  });
+
+  it('còn lệnh chờ: khối hiện, mở ở hàng đang có lệnh', async () => {
+    const api = mockFetch(pending(0, 3));
+    vi.stubGlobal('fetch', vi.fn(api.fn));
+    const { container } = mount(<PayoutAdminTab />);
+    await flush();
+    expect(legacyShown(container)).toBe(true);
+    expect(listUrls(api).at(-1)).toContain('status=APPROVED');
+  });
+
+  it('kế toán quay lại khi chủ vừa duyệt lệnh: mở ở hàng theo số đếm mới, không theo số cũ trong bộ nhớ đệm', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    vi.stubGlobal('fetch', vi.fn(mockFetch(pending(1, 0)).fn));
+    const r = render(<PayoutAdminTab canReview={false} />, client);
+    mounted.push(r);
+    await flush();
+    expect(r.container.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toBe('Đang chờ duyệt');
+    vi.stubGlobal('fetch', vi.fn(mockFetch(pending(0, 1)).fn));
+    remount(r, <PayoutAdminTab canReview={false} />, client);
+    await flush();
+    expect(r.container.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toBe('Đã duyệt, chờ chuyển khoản');
+  });
+
+  it('không đếm được lệnh chờ thì báo lỗi, không im lặng như đã hết lệnh', async () => {
+    const api = mockFetch({ '/pit-report': { body: EMPTY_PIT }, '/admin/payouts': { status: 500, body: { message: 'x' } } });
+    vi.stubGlobal('fetch', vi.fn(api.fn));
+    const { container } = mount(<PayoutAdminTab />);
+    await flush();
+    expect(container.textContent).toContain('Không đọc được số lệnh rút ngân hàng cũ còn chờ.');
+  });
+
+  it('chi xong lệnh cuối cùng thì khối vẫn ở lại tới khi rời màn, để lời báo không biến mất', async () => {
+    let left = 1;
+    const page = (data: AdminPayout[]) => ({ body: { data, meta: { page: 1, limit: 20, total: data.length } } });
+    const api = mockFetch({
+      '/pit-report': { body: EMPTY_PIT },
+      '/mark-paid': () => {
+        left = 0;
+        return { status: 502, body: { statusCode: 502, message: 'Bad Gateway' } };
+      },
+      '/admin/payouts': () => page(left ? [payout({ status: 'APPROVED' })] : []),
+    });
+    vi.stubGlobal('fetch', vi.fn(api.fn));
+    const { container } = mount(<PayoutAdminTab canReview={false} />);
+    await flush();
+    click([...container.querySelectorAll('button')].find((b) => b.textContent === 'Đã chuyển khoản' && b.getAttribute('role') !== 'tab') ?? null);
+    await flush();
+    answerConfirm(true);
+    await flush();
+    await flush();
+    expect(legacyShown(container)).toBe(true);
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain('trước khi chi lần nữa');
+  });
+
+  it('"Thêm" mở lịch sử chi hoa hồng: đủ năm bộ lọc, mặc định các lệnh đã chuyển', async () => {
+    const api = mockFetch(LIST);
+    vi.stubGlobal('fetch', vi.fn(api.fn));
+    const { container } = mount(<PayoutAdminTab />);
+    await flush();
+    click(container.querySelector('button[aria-label="Thêm"]'));
+    click([...document.body.querySelectorAll('[role="menuitem"]')].find((b) => b.textContent === 'Lịch sử chi hoa hồng') ?? null);
+    await flush();
+    const dialog = document.body.querySelector('[role="dialog"]')!;
+    expect(dialog.querySelectorAll('[role="tab"]')).toHaveLength(5);
+    expect(listUrls(api).at(-1)).toContain('status=PAID');
+  });
+
+  it('ngăn lịch sử chỉ để xem: lệnh chờ chi không có nút chuyển khoản, vì đóng ngăn là mất khoá và lời báo lỗi', async () => {
+    const one = { body: { data: [payout({ status: 'APPROVED' })], meta: { page: 1, limit: 20, total: 1 } } };
+    const none = { body: { data: [], meta: { page: 1, limit: 1, total: 0 } } };
+    const api = mockFetch({ 'limit=1&': none, '/pit-report': { body: EMPTY_PIT }, '/admin/payouts': one });
+    vi.stubGlobal('fetch', vi.fn(api.fn));
+    const { container } = mount(<PayoutAdminTab />);
+    await flush();
+    click(container.querySelector('button[aria-label="Thêm"]'));
+    click(document.body.querySelector('[role="menuitem"]'));
+    await flush();
+    const dialog = document.body.querySelector('[role="dialog"]')!;
+    expect(dialog.textContent).toContain('Cộng tác viên:');
+    expect(dialog.querySelector('input')).toBeNull();
+    expect([...dialog.querySelectorAll('button:not([role="tab"])')].map((b) => b.getAttribute('aria-label') ?? b.textContent)).toEqual(['Đóng']);
+  });
+
+  it('màn hẹp: mỗi người nhận một thẻ có đủ số tiền, không phải kéo ngang bảng', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: () => undefined, removeEventListener: () => undefined }));
+    const api = mockFetch({ ...LIST, '/pit-report': { body: REPORT } });
+    vi.stubGlobal('fetch', vi.fn(api.fn));
+    const { container } = mount(<PayoutAdminTab />);
+    await flush();
+    expect(container.querySelector('table')).toBeNull();
+    const text = container.querySelector('[data-pit-row]')!.textContent!;
+    for (const part of ['Nguyễn An', '0901234567', 'Thiếu MST/CCCD', '2 lần chi', '5.500.000', '550.000', '4.950.000']) expect(text).toContain(part);
+  });
+});
 
 // C-122: từ chối lệnh rút (hoàn tiền cho CTV) và xác nhận đã chuyển khoản là thao tác tiền, hỏi bằng hộp thoại thống nhất.
 describe('PayoutRow — hộp thoại xác nhận', () => {
@@ -302,28 +425,28 @@ describe('PayoutRow / PayoutAdminTab — DS v2', () => {
   });
 
   it('thanh lọc trạng thái: chip 44px, chip đang chọn nền forest, mặc định lọc REQUESTED', async () => {
-    const api = mockFetch(LIST);
+    const api = mockFetch(pending(1, 0));
     vi.stubGlobal('fetch', vi.fn(api.fn));
     const { container } = mount(<PayoutAdminTab />);
     await flush();
-    const tabs = Array.from(container.querySelectorAll('[role="tab"]')) as HTMLElement[];
+    const tabs =Array.from(container.querySelectorAll('[role="tab"]')) as HTMLElement[];
     expect(tabs.length).toBeGreaterThan(1);
     for (const t of tabs) expect(t.className).toContain('min-h-[44px]');
     const selected = tabs.filter((t) => t.getAttribute('aria-selected') === 'true');
     expect(selected).toHaveLength(1);
     expect(selected[0]!.className).toContain('bg-forest-600');
-    expect(api.calls.find((c) => !c.url.includes('/pit-report'))!.url).toContain('status=REQUESTED');
+    expect(listUrls(api)[0]).toContain('status=REQUESTED');
   });
 });
 
 // SELLER-11: lệnh rút hoa hồng hiện số khấu trừ và MST/CCCD; báo cáo khấu trừ theo tháng cho kế toán kê khai.
-describe('Thuế TNCN trên lệnh rút và báo cáo tháng (SELLER-11)', () => {
+describe('Thuế trên lệnh rút và báo cáo tháng (SELLER-11)', () => {
   it('lệnh rút có khấu trừ: hoa hồng gốc, thuế đã khấu trừ và MST/CCCD người nhận', () => {
     const { container } = mount(
       <PayoutRow payout={payout({ amount: 2_250_000, grossAmount: 2_500_000, taxWithheld: 250_000, taxId: '079201001234' })} />,
     );
     expect(container.textContent).toContain('Hoa hồng 2.500.000');
-    expect(container.textContent).toContain('khấu trừ thuế TNCN 250.000');
+    expect(container.textContent).toContain('khấu trừ thuế thu nhập cá nhân 250.000');
     expect(container.textContent).toContain('MST/CCCD 079201001234');
   });
 
@@ -331,7 +454,7 @@ describe('Thuế TNCN trên lệnh rút và báo cáo tháng (SELLER-11)', () =>
     const { container } = mount(
       <PayoutRow payout={payout({ status: 'PAID', amount: 750_000, grossAmount: 1_000_000, taxWithheld: 250_000, taxRefunded: 250_000, taxId: '079201001234' })} />,
     );
-    expect(container.textContent).toContain('khấu trừ thuế TNCN 250.000');
+    expect(container.textContent).toContain('khấu trừ thuế thu nhập cá nhân 250.000');
     expect(container.textContent).toContain('đã hoàn 250.000');
   });
 
@@ -353,7 +476,7 @@ describe('Thuế TNCN trên lệnh rút và báo cáo tháng (SELLER-11)', () =>
     selectValue(container.querySelector('select[aria-label="Tháng báo cáo: tháng"]'), '10');
     await flush();
     expect(api.calls.some((c) => c.url.includes('/admin/payouts/pit-report?month=2026-10'))).toBe(true);
-    const region = container.querySelector('[aria-label="Báo cáo khấu trừ thuế TNCN theo người nhận"]')!;
+    const region = container.querySelector('[aria-label="Báo cáo khấu trừ thuế thu nhập cá nhân theo người nhận"]')!;
     expect(region.className).toContain('overflow-x-auto');
     expect(region.textContent).toContain('Nguyễn An');
     expect(region.textContent).toContain('079201001234');
@@ -405,22 +528,24 @@ describe('PayoutAdminTab — nhân viên kế toán (canReview=false)', () => {
   });
 
   it('mặc định lọc lệnh đã duyệt chờ chuyển khoản (APPROVED), không phải hàng chờ duyệt', async () => {
-    const api = mockFetch(LIST);
+    const api = mockFetch(pending(2, 1));
     vi.stubGlobal('fetch', vi.fn(api.fn));
     mount(<PayoutAdminTab canReview={false} />);
     await flush();
-    expect(api.calls.find((c) => !c.url.includes('/pit-report'))!.url).toContain('status=APPROVED');
+    expect(listUrls(api)[0]).toContain('status=APPROVED');
   });
 });
 
-// Q20: tiêu đề phải khớp tên mục "Thuế TNCN hoa hồng" trên thanh bên (rút ngân hàng đã bỏ, tab còn báo cáo thuế và lệnh rút cũ).
 describe('PayoutAdminTab — tiêu đề khớp tên tab', () => {
-  it('tiêu đề là "Thuế TNCN hoa hồng"', async () => {
+  it('có hàng tab ở trên thì tiêu đề "Thuế" chỉ cho trình đọc màn hình; đứng một mình (kế toán) thì hiện', async () => {
     const api = mockFetch(LIST);
     vi.stubGlobal('fetch', vi.fn(api.fn));
-    const { container } = mount(<PayoutAdminTab canReview />);
+    const withTabs = mount(<PayoutAdminTab canReview />).container.querySelector('h2')!;
+    const alone = mount(<PayoutAdminTab canReview={false} standalone />).container.querySelector('h2')!;
     await flush();
-    expect(container.querySelector('h2')?.textContent).toBe('Thuế TNCN hoa hồng');
+    expect([withTabs.textContent, alone.textContent]).toEqual(['Thuế', 'Thuế']);
+    expect(withTabs.className).toBe('sr-only');
+    expect(alone.className).not.toContain('sr-only');
   });
 });
 
@@ -428,7 +553,7 @@ describe('PayoutAdminTab — tiêu đề khớp tên tab', () => {
 // mở mặc định ở hàng chờ duyệt, nên bấm thẻ "chờ chi" (đếm APPROVED) từng ra danh sách khác với số trên thẻ.
 describe('PayoutAdminTab — mở từ thẻ ở Việc cần xử lý (ADMIN)', () => {
   const inbox = { '/admin/ops/inbox': { body: { generatedAt: '2026-10-14T03:00:00.000Z', items: [{ key: 'payouts', count: 2 }, { key: 'payoutsToPay', count: 5 }] } } };
-  const listUrl = (api: ReturnType<typeof mockFetch>) => api.calls.filter((c) => c.url.includes('/admin/payouts?')).at(-1)!.url;
+  const listUrl = (api: ReturnType<typeof mockFetch>) => listUrls(api).at(-1)!;
 
   async function openFromCard(key: string) {
     const api = mockFetch({ ...inbox, ...LIST });
@@ -445,13 +570,17 @@ describe('PayoutAdminTab — mở từ thẻ ở Việc cần xử lý (ADMIN)',
     expect(listUrl(await openFromCard('payoutsToPay'))).toContain('status=APPROVED');
   });
 
-  it('thẻ "Lệnh rút ngân hàng cũ chờ duyệt" vẫn mở danh sách lọc REQUESTED', async () => {
+  it('thẻ "Lệnh rút ngân hàng cũ chờ duyệt" vẫn mở danh sách lọc REQUESTED, khối lệnh đứng trên bảng thuế', async () => {
     expect(listUrl(await openFromCard('payouts'))).toContain('status=REQUESTED');
+    const tab = mounted.at(-1)!.container;
+    const legacy = byText(tab, 'h3', 'Lệnh rút ngân hàng cũ')!;
+    const month = tab.querySelector('[aria-label="Tháng báo cáo"]')!;
+    expect(legacy.compareDocumentPosition(month) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('mở tab từ thanh menu (không qua thẻ) sau đó vẫn mặc định REQUESTED, không dính lần bấm thẻ trước', async () => {
     await openFromCard('payoutsToPay');
-    const api = mockFetch(LIST);
+    const api = mockFetch(pending(2, 5));
     vi.stubGlobal('fetch', vi.fn(api.fn));
     mount(<PayoutAdminTab canReview />);
     await flush();

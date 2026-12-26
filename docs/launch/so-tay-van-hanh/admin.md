@@ -15,7 +15,7 @@ Bạn dùng: web **Quản trị** (`app.tubutree.com/admin`), Mini App (**Cá nh
 | Cần xử lý Pancake, Đơn chưa lên Pancake, Cần xử lý thu gom | Kho | Đơn hàng (đã lọc sẵn) |
 | Yêu cầu đổi / trả chờ duyệt | CSKH | Đổi / Trả |
 | Hàng trả chờ nhận về kho | Kho | Đổi / Trả |
-| Hoàn tiền khách, Lệnh rút tiền chờ duyệt, Phiếu đối soát chờ chuyển / thu | Kế toán | Hoàn tiền khách, Thuế TNCN hoa hồng (khối "Lệnh rút ngân hàng cũ"), Đơn đối tác & đối soát |
+| Hoàn tiền khách, Lệnh rút tiền chờ duyệt, Phiếu đối soát chờ chuyển / thu | Kế toán | Hoàn tiền khách, Hoa hồng, tab Thuế (khối "Lệnh rút ngân hàng cũ", chỉ hiện khi còn lệnh chờ), Đơn đối tác & đối soát |
 | Hồ sơ đại lý, Thưởng đại lý, Sản phẩm đối tác, Liên kết ký gửi, Đơn đối tác quá hạn, Gian hàng có khoản chờ lập phiếu | Quản lý đại lý–CTV | Đại lý, Thưởng đại lý, Duyệt SP đối tác, Đơn đối tác & đối soát |
 
 3. Mở **Quản trị › Cài đặt › Sức khoẻ hệ thống**, bấm "Làm mới". Phải thấy: Pancake "Đã cấu hình"; "Đồng bộ danh mục" có giờ gần đây và không có chữ lỗi; "Tin báo lỗi chưa xử lý" (tin Pancake báo về bị lỗi) bằng 0. Đỏ quá 15 phút: gọi kỹ thuật.
@@ -66,7 +66,7 @@ Tiền COD tối đa mỗi đơn là 5.000.000đ, nằm cứng trong hệ thốn
 
 - Xuất CSV đơn cả tuần, đưa kế toán.
 - Mở **Duyệt ca** trên Mini App, duyệt hết ca tuần đó. Cuối tháng: chốt lương.
-- Mở **Voucher** xem mã nào còn chạy, mã nào hết lượt. Tắt mã bị lộ bằng "Tắt mã".
+- Mở **Mã giảm giá** xem mã nào còn chạy, mã nào hết lượt. Mã bị lộ: bấm "Sửa" rồi "Tắt mã".
 - Rà danh sách nhân viên: ai nghỉ thì thu hồi quyền ngay.
 - Gọi hỏi kỹ thuật về các việc ⏳ ở cuối trang này.
 

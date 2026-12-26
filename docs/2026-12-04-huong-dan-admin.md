@@ -20,7 +20,7 @@ Trạng thái ghi theo `git merge-base --is-ancestor` với `origin/main`; "LIVE
 
 **Là gì:** chọn tối đa 100 sản phẩm, xem trước "trước → sau", rồi áp dụng một lần: ẩn/hiện, gắn/gỡ nhãn (vd `12.12`), hoặc đặt giá Giờ vàng theo khung giờ.
 **Ai dùng:** chỉ ADMIN (cả giao diện lẫn API).
-**Đi đâu:** menu admin → nhóm "Bán hàng" → "Kiểm tra catalog" → khối "Sửa sản phẩm hàng loạt (ẩn/hiện, nhãn 12.12, giá Giờ vàng)" (bấm để mở).
+**Đi đâu:** menu admin → nhóm "Bán hàng" → "Kiểm tra sản phẩm" → tab "Lỗi dữ liệu" → khối "Sửa sản phẩm hàng loạt (ẩn/hiện, nhãn 12.12, giá Giờ vàng)" (bấm để mở).
 
 **Các bước**
 1. Mở khối, chọn một trong ba chế độ: "Ẩn / hiện", "Gắn / gỡ nhãn", "Giá Giờ vàng theo khung giờ".
@@ -101,7 +101,7 @@ Trạng thái ghi theo `git merge-base --is-ancestor` với `origin/main`; "LIVE
 
 **Là gì:** dựng chữ của mọi mẫu tin bằng giá trị giả và tự phát hiện lỗi: biến chưa điền, ngoặc `{{ }}`, `undefined`/`NaN`, hai dấu cách, thiếu dấu tiếng Việt, dài hơn 500 ký tự.
 **Ai dùng:** ADMIN và nhân viên MARKETING.
-**Đi đâu:** nhóm "Nội dung" → "Mẫu thông báo" → nút "Xem trước & kiểm tra mọi tin gửi khách" (khi mở đổi thành "Ẩn xem trước tin gửi khách").
+**Đi đâu:** nhóm "Nội dung" → "Mẫu thông báo" → tab "Xem trước" → nút "Xem trước & kiểm tra mọi tin gửi khách" (khi mở đổi thành "Ẩn xem trước tin gửi khách").
 
 **Các bước**
 1. Mở "Mẫu thông báo", bấm nút xem trước.
