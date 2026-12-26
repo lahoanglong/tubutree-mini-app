@@ -218,6 +218,7 @@ export const INPUT_LIMITS: Record<string, { dto: string; max: number; stricter?:
 
 /** Ô gõ chữ không đặt `maxLength`, kèm lý do. */
 export const EXEMPT_INPUTS: Record<string, string> = {
+  "components/admin/notification-templates-tab.tsx::query": "ô tìm mẫu ngay trên màn hình (tên, nội dung, mã), không gửi lên DTO nào",
   "app/admin/link-ban-hang/seller-link-desk.tsx::name": "tên link dựng ngay trên trình duyệt, không gửi lên DTO nào; linkName cắt còn 30 ký tự",
   "app/admin/link-ban-hang/seller-link-desk.tsx::target": "trang đích dựng ngay trên trình duyệt, không gửi lên DTO nào; cleanTarget chỉ nhận trang của tubutree.com",
   "app/admin/su-kien-quay-qua/promo-roi-board.tsx::marginRaw": "biên lãi % (0–90) gửi qua ?margin= của GET /admin/analytics/promo-roi, không có DTO trần chữ; parseMargin chỉ nhận 1–2 chữ số nên 2 là trần do chính màn đặt",

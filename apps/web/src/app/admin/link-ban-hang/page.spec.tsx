@@ -2,7 +2,16 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { smallTouchTargets } from '@/test-utils/a11y';
 import { byText, click, flush, mockFetch, render, typeInto, type Rendered } from '@/test-utils/dom';
+import ShortLinksRedirect from '../link-ngan/page';
+import ReminderPreviewRedirect from '../xem-truoc-tin-nhac/page';
 import SellerLinksPage from './page';
+
+vi.mock('next/navigation', async (orig) => ({
+  ...(await orig<typeof import('next/navigation')>()),
+  redirect: (to: string) => {
+    throw new Error(`REDIRECT ${to}`);
+  },
+}));
 
 const auth = vi.hoisted(() => ({ value: { user: { role: 'ADMIN' } as { role: string } | null, status: 'authenticated', initialized: true } }));
 vi.mock('@/lib/auth-context', () => ({ useAuth: () => auth.value }));
@@ -20,6 +29,7 @@ afterEach(() => {
   copy.mockReset();
   print.mockReset();
   auth.value = { user: { role: 'ADMIN' }, status: 'authenticated', initialized: true };
+  window.history.replaceState(null, '', '/');
 });
 
 const steps = (cart: number, placed: number) => ({ product_viewed: 0, add_or_buy: cart, checkout_started: 0, place_order_click: 0, order_placed: placed });
@@ -45,6 +55,50 @@ async function open(funnel: { status?: number; body: unknown } = { body: FUNNEL 
 const button = (c: ParentNode, text: string) => [...c.querySelectorAll('button')].find((b) => b.textContent?.trim() === text) ?? null;
 const link = (c: ParentNode) => c.querySelector('[data-seller-url]')?.textContent;
 const THE_IN = 'Thẻ in (đơn web, quầy, hội chợ)';
+
+describe('Màn Link: hai tab', () => {
+  const tabs = (c: ParentNode) => [...c.querySelectorAll('[role="group"][aria-label="Loại link"] button')].map((b) => [b.textContent, b.getAttribute('aria-pressed')]);
+
+  it('mở thẳng là Link bán hàng; bấm Link rút gọn thì đổi tab, ghi ?tab=rut-gon, và chỉ khi đó mới tải danh sách link', async () => {
+    const f = mockFetch({ '/admin/analytics/funnel-by-source': { body: FUNNEL }, '/config/public': { body: {} }, '/admin/short-links': { body: [] } });
+    vi.stubGlobal('fetch', f.fn);
+    window.history.replaceState(null, '', '/admin/link-ban-hang');
+    const r = render(<SellerLinksPage />);
+    mounted.push(r);
+    await flush();
+    const c = r.container;
+    expect(c.querySelector('h1')!.textContent).toBe('Link');
+    expect(tabs(c)).toEqual([['Link bán hàng', 'true'], ['Link rút gọn', 'false']]);
+    expect(f.calls.some((x) => x.url.includes('/admin/short-links'))).toBe(false);
+
+    click(button(c, 'Link rút gọn'));
+    await flush();
+    expect(tabs(c)).toEqual([['Link bán hàng', 'false'], ['Link rút gọn', 'true']]);
+    expect(window.location.pathname + window.location.search).toBe('/admin/link-ban-hang?tab=rut-gon');
+    expect(c.querySelector('form[aria-label="Tạo link rút gọn"]')).not.toBeNull();
+    const linkName = c.querySelector<HTMLInputElement>('input[name="link-name"]')!;
+    expect(linkName.closest('[hidden]')).not.toBeNull();
+    typeInto(c.querySelector('form[aria-label="Tạo link rút gọn"] input[type="url"]'), 'https://tubutree.com/dang-go');
+
+    click(button(c, 'Link bán hàng'));
+    await flush();
+    expect(window.location.search).toBe('');
+    expect(linkName.closest('[hidden]')).toBeNull();
+    // Chữ đang gõ ở tab kia còn nguyên khi quay lại.
+    click(button(c, 'Link rút gọn'));
+    expect(c.querySelector<HTMLInputElement>('form[aria-label="Tạo link rút gọn"] input[type="url"]')!.value).toBe('https://tubutree.com/dang-go');
+    click(button(c, 'Link bán hàng'));
+    expect(link(c)).toContain('ban-zalo');
+  });
+
+  it('link cũ /admin/link-ngan chuyển sang đúng tab Link rút gọn', () => {
+    expect(() => ShortLinksRedirect()).toThrow('REDIRECT /admin/link-ban-hang?tab=rut-gon');
+  });
+
+  it('link cũ /admin/xem-truoc-tin-nhac chuyển sang tab Xem trước của Mẫu thông báo', () => {
+    expect(() => ReminderPreviewRedirect()).toThrow('REDIRECT /admin?tab=notificationTemplates#xem-truoc');
+  });
+});
 
 describe('Màn Link bán hàng', () => {
   it.each([
@@ -147,6 +201,6 @@ describe('Màn Link bán hàng', () => {
   it('nút bấm đủ 44px', async () => {
     const { c } = await open();
     // Chip dùng `min-h-[44px]` của chipClass, bộ dò chỉ nhận `min-h-11`.
-    expect(smallTouchTargets(c).filter((html) => !html.includes('min-h-[44px]'))).toEqual([]);
+    expect(smallTouchTargets(c.querySelector('main')!.lastElementChild as HTMLElement).filter((html) => !html.includes('min-h-[44px]'))).toEqual([]);
   });
 });

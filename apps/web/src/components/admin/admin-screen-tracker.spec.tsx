@@ -92,6 +92,18 @@ describe('Thẻ số lượt mở màn', () => {
     expect(unused).not.toContain('Đơn hàng');
   });
 
+  it('lượt mở của các trang đã gộp vẫn hiện tên thường ngày, không hiện đoạn đường dẫn', async () => {
+    const old = (screen: string) => ({ screen, views: 2, lastDay: '2026-12-24', roles: [{ role: 'ADMIN', views: 2 }] });
+    stub({ '/admin/screen-views?days=30': { body: { days: 30, from: '2026-11-25', since: '2026-12-20', screens: ['link-ngan', 'xem-truoc-tin-nhac', 'chien-dich-vong-quay', 'hieu-qua-khuyen-mai'].map(old) } } });
+    const { container: c } = mount(<ScreenViewsCard />);
+    await flush();
+    const rows = [...c.querySelectorAll('tbody tr')].map((r) => r.textContent!);
+    expect(rows[0]).toContain('Link rút gọn');
+    expect(rows[1]).toContain('Xem trước tin nhắc');
+    expect(rows[2]).toContain('Chiến dịch vòng quay');
+    expect(rows[3]).toContain('Hiệu quả khuyến mãi');
+  });
+
   it('chưa có số nào hoặc tải lỗi: nói rõ, không thành báo động', async () => {
     stub({ '/admin/screen-views': { body: { days: 30, from: '2026-11-25', since: null, screens: [] } } });
     const empty = mount(<ScreenViewsCard />);

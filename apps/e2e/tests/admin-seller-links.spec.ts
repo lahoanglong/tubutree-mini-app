@@ -66,6 +66,22 @@ for (const vp of [
   });
 }
 
+test('link-ngan: link cũ mở đúng tab Link rút gọn, đổi tab qua lại, không tràn ngang', async ({ page, api }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  mockAdmin(api);
+  api.get('/admin/short-links', []);
+  await page.addInitScript(() => window.localStorage.setItem('tubu_web_session', '1'));
+  await page.goto('/admin/link-ngan');
+  const tab = (name: string) => page.getByRole('group', { name: 'Loại link' }).getByRole('button', { name });
+  await expect(tab('Link rút gọn')).toHaveAttribute('aria-pressed', 'true', { timeout: 15_000 });
+  await expect(page).toHaveURL(/\/admin\/link-ban-hang\?tab=rut-gon$/);
+  await expect(page.getByRole('form', { name: 'Tạo link rút gọn' })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  await tab('Link bán hàng').click();
+  await expect(page).toHaveURL(/\/admin\/link-ban-hang$/);
+  await expect(page.getByLabel('Gửi cho ai')).toBeVisible();
+});
+
 test('link-ban-hang: nhân viên không xem được và trang không gọi số liệu', async ({ page, api }) => {
   mockAdmin(api, 'STAFF');
   await page.addInitScript(() => window.localStorage.setItem('tubu_web_session', '1'));

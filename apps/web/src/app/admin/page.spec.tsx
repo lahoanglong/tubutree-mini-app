@@ -5426,23 +5426,45 @@ describe('admin/page: Hôm nay, đơn chuyển khoản, người dùng thật (R
     expect(container.querySelector('nav[aria-label="Mục quản trị"]')!.textContent).not.toContain('Bổ sung ảnh hàng loạt');
   });
 
-  it('quản trị viên có lối vào bảy trang riêng "Sự thật xanh", "Từ khoá tìm kiếm", "Cẩm nang", "Sự kiện quay quà", "Xem trước tin nhắc", "Link bán hàng" và "Link rút gọn" cuối nhóm Nội dung: liên kết đúng trang, đủ 44px, bấm không đổi tab', async () => {
+  it('gõ tên cũ "Link rút gọn", "Link bán hàng" vào ô tìm vẫn ra mục "Link"; gõ "xem trước tin nhắc" rồi Enter mở Mẫu thông báo đúng tab Xem trước, gõ "zns" thì mở tab Mẫu tin', async () => {
+    vi.stubGlobal('fetch', vi.fn(mockFetch({ '/admin/notification-templates': { body: [] }, '/admin/notifications/reminder-previews': { body: [] } }).fn));
+    const { container } = await mount();
+    const nav = container.querySelector('nav[aria-label="Mục quản trị"]')!;
+    const search = nav.querySelector<HTMLInputElement>('input[type="search"]')!;
+    const enter = async (term: string) => {
+      typeInto(search, term);
+      search.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+      await flush(6);
+    };
+    for (const term of ['Link rút gọn', 'link bán hàng']) {
+      typeInto(search, term);
+      expect([...nav.querySelectorAll('a[data-nav-item]')].map((a) => a.getAttribute('href'))).toEqual(['/admin/link-ban-hang']);
+    }
+    await enter('xem trước tin nhắc');
+    expect(window.location.search + window.location.hash).toBe('?tab=notificationTemplates#xem-truoc');
+    const view = () => container.querySelector('[role="group"][aria-label="Mục mẫu thông báo"] [aria-pressed="true"]')?.textContent;
+    expect(view()).toBe('Xem trước');
+    await enter('Đơn hàng');
+    await enter('zns');
+    expect(window.location.search + window.location.hash).toBe('?tab=notificationTemplates');
+    expect(view()).toBe('Mẫu tin');
+  });
+
+  it('quản trị viên có lối vào năm trang riêng "Sự thật xanh", "Từ khoá tìm kiếm", "Cẩm nang", "Sự kiện quay quà" và "Link" cuối nhóm Nội dung: liên kết đúng trang, đủ 44px, bấm không đổi tab', async () => {
     window.history.replaceState(null, '', '/admin?tab=orders');
     const api = mockFetch({});
     vi.stubGlobal('fetch', vi.fn(api.fn));
     const { container } = await mount();
     const group = container.querySelector('nav[aria-label="Mục quản trị"] [role="group"][aria-label="Nội dung"]')!;
     const rows = [...group.querySelectorAll('li')].map((li) => navLabel(li));
-    expect(rows.slice(-7)).toEqual(['Sự thật xanh', 'Từ khoá tìm kiếm', 'Cẩm nang', 'Sự kiện quay quà', 'Xem trước tin nhắc', 'Link bán hàng', 'Link rút gọn']);
+    expect(rows.slice(-6)).toEqual(['Mẫu thông báo', 'Sự thật xanh', 'Từ khoá tìm kiếm', 'Cẩm nang', 'Sự kiện quay quà', 'Link']);
     expect(rows.filter((r) => /quay|khuyến mãi/i.test(r))).toEqual(['Sự kiện quay quà']);
     for (const [key, href] of [
       ['ecoFacts', '/admin/su-that-xanh'],
       ['searchTerms', '/admin/tu-khoa-tim'],
       ['guide', '/admin/cam-nang'],
       ['eventWheel', '/admin/su-kien-quay-qua'],
-      ['reminderPreview', '/admin/xem-truoc-tin-nhac'],
       ['sellerLinks', '/admin/link-ban-hang'],
-      ['shortLinks', '/admin/link-ngan'],
     ] as const) {
       const a = group.querySelector<HTMLAnchorElement>(`a[data-nav-item="${key}"]`)!;
       expect(a.getAttribute('href')).toBe(href);
@@ -5542,6 +5564,8 @@ describe('admin/page: Hôm nay, đơn chuyển khoản, người dùng thật (R
     const pages = fs
       .readdirSync(dir, { withFileTypes: true })
       .filter((d) => d.isDirectory() && fs.existsSync(path.join(dir, d.name, 'page.tsx')))
+      // Trang chỉ chuyển hướng là đường dẫn cũ của màn đã gộp, không cần mục menu.
+      .filter((d) => !fs.readFileSync(path.join(dir, d.name, 'page.tsx'), 'utf8').startsWith("import { redirect } from 'next/navigation';"))
       .map((d) => `/admin/${d.name}`);
     expect(pages.length).toBeGreaterThan(0);
     // Màn thu ngân không có mục menu riêng: quản trị viên mở nó từ tab "Tích điểm tại quầy".

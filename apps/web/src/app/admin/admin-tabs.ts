@@ -72,10 +72,22 @@ const CONFIG_SECTION_KEYWORDS: readonly (readonly [ConfigSectionId, string])[] =
 ];
 
 /** Tab con của Cấu hình ứng với chữ gõ ở ô "Tìm mục"; null thì mở Cấu hình như thường. Dưới 4 ký tự khớp quá rộng nên bỏ qua. */
-export function configSectionForQuery(query: string): ConfigSectionId | null {
+function configSectionForQuery(query: string): ConfigSectionId | null {
   const q = fold(query.trim());
   if (q.length < 4) return null;
   return CONFIG_SECTION_KEYWORDS.find(([, words]) => fold(words).includes(q))?.[0] ?? null;
+}
+
+/** Phần sau dấu # của tab "Xem trước" trong Mẫu thông báo (`/admin?tab=notificationTemplates#xem-truoc`). */
+export const TEMPLATE_PREVIEW_HASH = 'xem-truoc';
+
+const TEMPLATE_PREVIEW_KEYWORDS = 'xem trước tin nhắc khách quay lại giỏ bỏ quên mua lại refill báo giá món đã xem số khách nhận';
+
+/** Tab con cần mở khi chọn mục `k` từ ô "Tìm mục" với chữ đang gõ; null thì mở mục như thường. */
+export function subTabForQuery(k: string, query: string): ConfigSectionId | typeof TEMPLATE_PREVIEW_HASH | null {
+  if (k === 'config') return configSectionForQuery(query);
+  const q = fold(query.trim());
+  return k === 'notificationTemplates' && q.length >= 4 && fold(TEMPLATE_PREVIEW_KEYWORDS).includes(q) ? TEMPLATE_PREVIEW_HASH : null;
 }
 
 /**
@@ -166,7 +178,7 @@ const NAV_GROUPS: NavGroup<Tab>[] = [
       { k: 'faqs', label: 'Câu hỏi thường gặp' },
       { k: 'contentKit', label: 'Bộ nội dung CTV' },
       { k: 'academy', label: 'Học viện CTV' },
-      { k: 'notificationTemplates', label: 'Mẫu thông báo', keywords: 'zns zalo mã mẫu tin nhắn thông báo template' },
+      { k: 'notificationTemplates', label: 'Mẫu thông báo', keywords: 'zns zalo mã mẫu tin nhắn thông báo template xem trước tin nhắc khách quay lại giỏ bỏ quên mua lại refill báo giá món đã xem số khách nhận' },
     ],
   },
   {
@@ -189,9 +201,9 @@ export const TABS = NAV_GROUPS.flatMap((g) => g.items);
 export const DEFAULT_TAB: Tab = 'inbox';
 
 /** Mục menu dẫn sang trang riêng, không phải tab: nên không nằm trong `Tab`, `NAV_GROUPS` hay `STAFF_TABS` mà chỉ gắn vào menu của ADMIN (xem `adminNavGroups`). */
-type AdminPageKey = 'catalogWpImages' | 'ecoFacts' | 'searchTerms' | 'guide' | 'goLive' | 'stockReconcile' | 'restockPlan' | 'packingDesk' | 'sellerLinks' | 'shortLinks' | 'eventWheel' | 'reminderPreview' | 'campaignWatch' | 'weeklyReport' | 'repurchaseCalls';
+type AdminPageKey = 'catalogWpImages' | 'ecoFacts' | 'searchTerms' | 'guide' | 'goLive' | 'stockReconcile' | 'restockPlan' | 'packingDesk' | 'sellerLinks' | 'eventWheel' | 'campaignWatch' | 'weeklyReport' | 'repurchaseCalls';
 type NavKey = Tab | AdminPageKey;
-const ADMIN_PAGE_KEYS: ReadonlySet<NavKey> = new Set<AdminPageKey>(['catalogWpImages', 'ecoFacts', 'searchTerms', 'guide', 'goLive', 'stockReconcile', 'restockPlan', 'packingDesk', 'sellerLinks', 'shortLinks', 'eventWheel', 'reminderPreview', 'campaignWatch', 'weeklyReport', 'repurchaseCalls']);
+const ADMIN_PAGE_KEYS: ReadonlySet<NavKey> = new Set<AdminPageKey>(['catalogWpImages', 'ecoFacts', 'searchTerms', 'guide', 'goLive', 'stockReconcile', 'restockPlan', 'packingDesk', 'sellerLinks', 'eventWheel', 'campaignWatch', 'weeklyReport', 'repurchaseCalls']);
 /** Trang riêng có API mở thêm cho một nhóm nhân viên (`@AllowStaff`): nhân viên có nhóm đó cũng thấy lối vào, miễn mục neo nằm trong menu của họ. */
 type AdminPageLink = NavItem<NavKey> & { staff?: StaffPermission };
 export const isTabKey = (k: NavKey): k is Tab => !ADMIN_PAGE_KEYS.has(k);
@@ -246,22 +258,11 @@ const ADMIN_PAGE_LINKS: Partial<Record<Tab, AdminPageLink[]>> = {
         'sự kiện quay quà chiến dịch vòng quay giáng sinh noel tết 8/3 20/10 túi quà nhiệm vụ follow lượt quay thêm đố vui tỉ lệ trúng thống kê lượt quay nâng đơn 199k hiệu quả khuyến mãi roi lãi lỗ chi phí quà freeship miễn phí giao doanh thu tăng thêm biên lãi nhật ký lịch sử thay đổi',
     },
     {
-      k: 'reminderPreview',
-      label: 'Xem trước tin nhắc',
-      href: '/admin/xem-truoc-tin-nhac',
-      keywords: 'xem trước tin nhắc khách quay lại giỏ bỏ quên mua lại refill zalo zns báo giá món đã xem số khách nhận',
-    },
-    {
       k: 'sellerLinks',
-      label: 'Link bán hàng',
+      label: 'Link',
       href: '/admin/link-ban-hang',
-      keywords: 'link bán hàng gửi tay zalo nhóm khách quen facebook thẻ hộp hàng mã qr mẫu tin nguồn đơn kết quả theo link',
-    },
-    {
-      k: 'shortLinks',
-      label: 'Link rút gọn',
-      href: '/admin/link-ngan',
-      keywords: 'link rút gọn tubutree.com/t mã qr rút gọn đường dẫn gửi tin thu hồi link utm',
+      keywords:
+        'link bán hàng gửi tay zalo nhóm khách quen facebook thẻ hộp hàng mã qr mẫu tin nguồn đơn kết quả theo link link rút gọn tubutree.com/t mã qr rút gọn đường dẫn gửi tin thu hồi link utm',
     },
   ],
   quickReplies: [

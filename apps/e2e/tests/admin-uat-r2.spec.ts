@@ -1175,14 +1175,15 @@ for (const frame of FRAMES) {
       );
       expect(shown, 'lượt gửi 30 ngày: có số').toBeGreaterThanOrEqual(2);
       expect(shown, 'lượt gửi 30 ngày: 2 của spec + lượt của spec khác').toBeLessThanOrEqual(2 + othersNow);
-      await expect(tpl, 'lượt ZNS lỗi và lần lỗi gần nhất theo giờ VN').toContainText(`3 lượt ZNS lỗi trong 30 ngày, khách chưa nhận tin Zalo. Lần gần nhất (${vnClock(SEED.ago(80))}): Zalo từ chối: mẫu tin chưa được duyệt (-124)`);
+      await tpl.getByRole('button', { name: 'Sửa mẫu Đã nhận đơn' }).click();
+      await expect(tpl, 'lượt ZNS lỗi và lần lỗi gần nhất theo giờ VN').toContainText(`3 lượt gửi Zalo lỗi trong 30 ngày, khách chưa nhận tin Zalo. Lần gần nhất (${vnClock(SEED.ago(80))}): Zalo từ chối: mẫu tin chưa được duyệt (-124)`);
       await expectCleanScreen(page, 'mau-thong-bao');
       await tpl.scrollIntoViewIfNeeded();
       await shot(page, 'mau-thong-bao', 'mau-co-loi-zns');
 
       // Kênh ZNS không mã mẫu: cảnh báo, nút Lưu khoá; mã mẫu có chữ: máy chủ từ chối bằng tiếng Việt.
       await tpl.locator('select[name="channel"]').selectOption('ZNS');
-      await expect(tpl.getByText('Kênh ZNS cần mã mẫu Zalo đã duyệt.')).toBeVisible();
+      await expect(tpl.getByText('Kênh Zalo cần mã mẫu Zalo đã duyệt.')).toBeVisible();
       await expect(tpl.getByRole('button', { name: 'Lưu', exact: true })).toBeDisabled();
       await paste(tpl.locator('input[name="zaloTemplateId"]'), 'abc');
       await expect(tpl.getByRole('button', { name: 'Lưu', exact: true })).toBeEnabled();
