@@ -235,6 +235,8 @@ export const IMAGE_COMPATIBLE_MIGRATIONS: readonly string[] = [
   // Chỉ UPDATE một dòng system_configs (mốc đếm ngược /tet còn giữ 12/12) kèm một dòng lịch sử, và INSERT khoá hạn đặt rỗng, ON CONFLICT DO NOTHING:
   // không đổi cấu trúc, không khoá bảng; image cũ đọc được mốc mới và không đọc khoá hạn đặt.
   '20261223210000_tet_landing_countdown',
+  // Chỉ INSERT mẫu tin nội bộ OPS_ORDER_NEW, ON CONFLICT DO NOTHING; không đổi schema, image cũ không đọc.
+  '20261226170000_ops_order_new_template',
 ];
 
 /**

@@ -13,8 +13,11 @@ export interface NotifyAdminsContext {
   logger: Pick<Logger, 'warn'>;
 }
 
-/** `admins` (mặc định): chỉ ADMIN. `admins+cskh`: thêm nhân viên có quyền CSKH, cho việc nhân viên trực chat phải biết. */
-export type AdminAudience = 'admins' | 'admins+cskh';
+/**
+ * `admins` (mặc định): chỉ ADMIN. `admins+cskh`: thêm nhân viên có quyền CSKH, cho việc nhân viên trực chat phải biết.
+ * `admins+kho`: thêm nhân viên có quyền KHO, cho việc kho phải làm (đơn mới cần chuẩn bị hàng).
+ */
+export type AdminAudience = 'admins' | 'admins+cskh' | 'admins+kho';
 
 export interface AdminNotice {
   template: string;
@@ -36,15 +39,17 @@ const MAX_ADMINS = 20;
  */
 const AUDIENCE_ORDER: Partial<Record<AdminAudience, Prisma.UserOrderByWithRelationInput>> = {
   'admins+cskh': { role: 'desc' },
+  'admins+kho': { role: 'desc' },
 };
 
 const AUDIENCE_WHERE: Record<AdminAudience, Prisma.UserWhereInput> = {
   admins: { role: 'ADMIN', isBlocked: false },
   'admins+cskh': { isBlocked: false, OR: [{ role: 'ADMIN' }, { role: 'STAFF', staffPermissions: { has: 'CSKH' } }] },
+  'admins+kho': { isBlocked: false, OR: [{ role: 'ADMIN' }, { role: 'STAFF', staffPermissions: { has: 'KHO' } }] },
 };
 
 /**
- * Báo mọi tài khoản ADMIN chưa bị khoá (hoặc cả nhân viên CSKH, theo `audience`) về một sự việc cần xử lý. Best-effort: thiếu wiring, không có
+ * Báo mọi tài khoản ADMIN chưa bị khoá (hoặc cả nhân viên CSKH hay KHO, theo `audience`) về một sự việc cần xử lý. Best-effort: thiếu wiring, không có
  * admin hay một admin lỗi chỉ ghi cảnh báo, không chặn việc đã ghi nhận của khách. Lỗi truy vấn
  * (admin, data) thì ném ra để nơi gọi tự bắt và ghi log theo ngữ cảnh của mình.
  * Trả số admin gửi không lỗi: 0 là chưa ai nhận được, nơi gọi có khoá chống lặp không được coi là đã báo.

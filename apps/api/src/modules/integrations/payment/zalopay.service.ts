@@ -27,6 +27,7 @@ import { OPS_PAYMENT_TEMPLATE, flagRefundAttention, recordLatePaymentRefund, rec
 import { formatVnd } from '../../orders/refund-destination';
 import { FLASH_HOLD_OVER_MESSAGE, isFlashHoldOver } from '../../orders/pending-payment-ttl';
 import { notifyAdmins } from '../../../common/notify-admins';
+import { notifyStaffNewOrder } from '../../orders/staff-order-notify';
 import { MssOrderEventRecorder } from '../mss/mss-order-event.recorder';
 import type { Order } from '@prisma/client';
 import { touchOrderMirror } from '../mss/mss-order-mirror.touch';
@@ -341,6 +342,7 @@ export class ZalopayService {
         { dedupeKey: `ORDER_CONFIRMED:${order.id}`, orderId: order.id },
         `order=${order.code}`,
       );
+      await notifyStaffNewOrder({ prisma: this.prisma, notifications: this.notifications, logger: this.logger }, order.id);
     } else {
       // Guard thua: callback trùng, lệnh khác của cùng đơn đã trả trước (khách trả hai lần), hoặc khách/cron vừa huỷ đơn
       // giữa lần đọc và lần lật.
