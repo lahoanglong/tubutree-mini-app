@@ -5546,6 +5546,10 @@ describe('admin/page: Hôm nay, đơn chuyển khoản, người dùng thật (R
     await enter('zns');
     expect(window.location.search + window.location.hash).toBe('?tab=notificationTemplates');
     expect(view()).toBe('Mẫu tin');
+    await enter('xem trước');
+    expect(window.location.search + window.location.hash).toBe('?tab=notificationTemplates#xem-truoc');
+    await enter('báo giá');
+    expect(window.location.search + window.location.hash).toBe('?tab=b2bInquiries');
   });
 
   it('quản trị viên có lối vào năm trang riêng "Sự thật xanh", "Từ khoá tìm kiếm", "Cẩm nang", "Sự kiện quay quà" và "Link" cuối nhóm Nội dung: liên kết đúng trang, đủ 44px, bấm không đổi tab', async () => {

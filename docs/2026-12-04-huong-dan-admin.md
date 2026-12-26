@@ -101,7 +101,7 @@ Trạng thái ghi theo `git merge-base --is-ancestor` với `origin/main`; "LIVE
 
 **Là gì:** dựng chữ của mọi mẫu tin bằng giá trị giả và tự phát hiện lỗi: biến chưa điền, ngoặc `{{ }}`, `undefined`/`NaN`, hai dấu cách, thiếu dấu tiếng Việt, dài hơn 500 ký tự.
 **Ai dùng:** ADMIN và nhân viên MARKETING.
-**Đi đâu:** nhóm "Nội dung" → "Mẫu thông báo" → nút "Xem trước & kiểm tra mọi tin gửi khách" (khi mở đổi thành "Ẩn xem trước tin gửi khách").
+**Đi đâu:** nhóm "Nội dung" → "Mẫu thông báo" → tab "Xem trước" → nút "Xem trước & kiểm tra mọi tin gửi khách" (khi mở đổi thành "Ẩn xem trước tin gửi khách").
 
 **Các bước**
 1. Mở "Mẫu thông báo", bấm nút xem trước.

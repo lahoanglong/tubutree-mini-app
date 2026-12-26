@@ -78,7 +78,7 @@ const TEMPLATE_PREVIEW_KEYWORDS = 'xem trước tin nhắc khách quay lại gi�
 const REFILL_KEYWORDS = 'cặp refill túi can đổi chai ghép cặp mua lại món quen giỏ dung tích 10L';
 const CATEGORY_TREE_KEYWORDS = 'cây danh mục thêm danh mục nhóm hàng pancake';
 const IMAGE_KEYWORDS = 'bổ sung ảnh hàng loạt ảnh sản phẩm thiếu ảnh kéo thả dán ảnh duyệt ảnh wordpress tubutree.com tải ảnh đại diện';
-const PRICE_KEYWORDS = 'bảng giá xem trước giá sku pancake báo giá 0đ';
+const PRICE_KEYWORDS = 'bảng giá sku pancake giá 0đ';
 const CATEGORY_BULK_KEYWORDS = 'gán danh mục hàng loạt gợi ý danh mục';
 /** Từ khoá của hai mục đã gộp: có cả từ khoá của từng tab con để gõ tên cũ vẫn ra mục. */
 const PRODUCT_KEYWORDS = `ảnh mô tả sửa sản phẩm danh mục ẩn hiện nổi bật ${CATEGORY_TREE_KEYWORDS} ${REFILL_KEYWORDS}`;

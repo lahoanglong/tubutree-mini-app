@@ -32,7 +32,7 @@ Bấm "Tạo mã giảm giá". Khách nhập mã ở ô "Nhập mã giảm giá"
 
 **Câu hỏi thường gặp.** **Nội dung › Câu hỏi thường gặp** › bấm "Thêm câu hỏi", điền "Nhóm", "Câu hỏi", "Câu trả lời", "Thứ tự hiển thị" rồi gửi. Trợ lý tư vấn trong app dùng các câu này để trả lời khách: viết đúng, ngắn, không hứa quá.
 
-**Mẫu thông báo.** **Nội dung › Mẫu thông báo.** Mỗi mẫu có "Kênh": "Trong app" hoặc "ZNS + trong app", "Mã mẫu ZNS" và "Nội dung trong app". Khách chỉ nhận tin Zalo khi mẫu là ZNS **và** có mã mẫu Zalo đã duyệt (duyệt 7 đến 14 ngày). Nhãn "Thiếu mã mẫu ZNS": mẫu đó chỉ hiện khi khách mở app. Duyệt xong mẫu thì nhập mã, bấm "Lưu".
+**Mẫu thông báo.** **Nội dung › Mẫu thông báo.** Tìm mẫu theo tên, bấm "Sửa": có "Kênh" ("Trong app" hoặc "Zalo + trong app"), "Mã mẫu Zalo" và "Nội dung trong app". Khách chỉ nhận tin Zalo khi kênh có Zalo **và** có mã mẫu Zalo đã duyệt (duyệt 7 đến 14 ngày). Nhãn "Thiếu mã mẫu Zalo": mẫu đó chỉ hiện khi khách mở app. Duyệt xong mẫu thì nhập mã, bấm "Lưu".
 
 **Nhãn hàng.** **Đại lý và đối tác › Nhãn hàng** › "Tạo nhãn" (tên, tagline). Bấm "Quản lý": "Đăng" hoặc "Ẩn (chuyển nháp)", "Cấp chính hãng", logo, ảnh bìa, nguồn gốc, câu chuyện thương hiệu. "Gán SP theo tên nhãn" gắn sản phẩm có tên khớp. Chỉ gán được, không sửa được các trường khác của sản phẩm.
 
@@ -51,7 +51,7 @@ Bấm "Tạo mã giảm giá". Khách nhập mã ở ô "Nhập mã giảm giá"
 ## Hằng tuần
 
 - Voucher: mã nào đã dùng, mã nào chưa ai dùng. Mã chưa ai dùng thì đổi cách quảng bá.
-- **Mẫu thông báo**: còn mẫu "Thiếu mã mẫu ZNS" không, đã xin duyệt chưa.
+- **Mẫu thông báo**: còn mẫu "Thiếu mã mẫu Zalo" không, đã xin duyệt chưa.
 - Xuất CSV khách để chọn nhóm gửi tin: **Người dùng › Xuất CSV người dùng** (cột Họ và tên, Số điện thoại, Vai trò, Điểm Xanh, Ngày tham gia). Lọc trong Excel, gửi bằng Zalo OA Manager.
 - Gom câu khách hỏi lặp lại (từ CSKH) vào "Câu hỏi thường gặp".
 - Content Kit và Academy: thêm cho sản phẩm hoặc bài học mới.
