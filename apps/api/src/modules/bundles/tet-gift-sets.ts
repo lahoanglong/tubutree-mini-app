@@ -37,7 +37,7 @@ const NOT_A_GIFT = /cho bé|giảm cân|thải độc|detox/;
  * Hàng đóng sẵn thành quà, dò trên tên đã bỏ dấu: trang ghi "chưa gồm hộp đựng quà" nên kệ không được có món này.
  * Chữ "hộp" đứng riêng là quy cách bán ("Hộp 12 gói"), vẫn nhận.
  */
-const GIFT_PACK = /(?<![a-z0-9])(hop|set|combo|gio)[^a-z0-9]*qua(?![a-z])/;
+const GIFT_PACK = /(?<![a-z])(hop|set|combo|gio)[^a-z]*qua(?![a-z])/;
 /** "Hộp quả" (trái cây) và "phù hợp quà tặng" bỏ dấu cũng thành "hop qua": bỏ các chữ này trước khi bỏ dấu. */
 const NOT_PACK_WORDS = /quả|qủa|(phù|thích) hợp/g;
 

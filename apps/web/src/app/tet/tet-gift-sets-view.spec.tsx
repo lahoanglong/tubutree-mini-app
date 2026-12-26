@@ -110,7 +110,7 @@ describe('bộ quà Tết trên /tet', () => {
     expect(c.querySelector('a[href="/san-pham"]')).not.toBeNull();
   });
 
-  it('món vừa hết làm kho tụt dưới mức mở kệ: tải lại là kệ ẩn hẳn, câu báo của lần bấm vẫn còn', async () => {
+  it('món vừa hết làm kho tụt dưới mức mở kệ: báo tạm hết và mời sang trang sản phẩm, câu báo của lần bấm vẫn còn', async () => {
     mocks.addAll.mockRejectedValue(new ApiError('Món tra đã hết hàng', 409));
     const c = await mount();
     mocks.get.mockResolvedValue({ enabled: false, sets: [] });
@@ -118,7 +118,8 @@ describe('bộ quà Tết trên /tet', () => {
     await flush(8);
     expect(cards(c)).toHaveLength(0);
     expect(c.textContent).toContain('Món tra đã hết hàng');
-    expect(c.textContent).not.toContain(TET_GIFT_COPY.empty);
+    expect(c.textContent).toContain(TET_GIFT_COPY.empty);
+    expect(c.querySelector('a[href="/san-pham"]')).not.toBeNull();
   });
 
   it('nút đủ to và có tên', async () => {

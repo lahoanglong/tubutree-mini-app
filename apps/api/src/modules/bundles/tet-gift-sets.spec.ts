@@ -92,7 +92,7 @@ describe('hộp quà, set quà, combo quà, giỏ quà không lên kệ', () => 
     expect(isTetGiftProduct(food(name.normalize('NFD')))).toBe(false);
   });
 
-  it.each(['Trà sen HỘP  QUÀ', 'Trà sen hộp-quà', 'Trà sen hộp qùa', 'Trà sen (giỏ quà)', 'Trà sen hộp quà2027'])('chặn cả kiểu gõ lệch "%s"', (name) =>
+  it.each(['Trà sen HỘP  QUÀ', 'Trà sen hộp-quà', 'Trà sen hộp qùa', 'Trà sen (giỏ quà)', 'Trà sen hộp quà2027', 'Trà sen 2hộp quà', 'Trà sen 1set quà Tết', 'Trà sen combo3 quà'])('chặn cả kiểu gõ lệch "%s"', (name) =>
     expect(isTetGiftProduct(food(name))).toBe(false),
   );
 

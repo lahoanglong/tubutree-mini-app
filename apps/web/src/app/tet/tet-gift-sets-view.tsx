@@ -64,7 +64,7 @@ export function TetGiftSetsView({ initial, initialFetchedAt }: { initial?: TetGi
       <div role="status" className={orphan ? 'mt-3 text-sm' : 'sr-only'}>
         {orphan && <p className={orphan.ok ? 'text-success-fg' : 'text-danger-fg'}>{orphan.text}</p>}
       </div>
-      {groups.length === 0 && q.data?.enabled !== false && <EmptyState title={TET_GIFT_COPY.empty} actionHref="/san-pham" actionLabel={fillCopy('flash.emptyCta')} />}
+      {groups.length === 0 && <EmptyState title={TET_GIFT_COPY.empty} actionHref="/san-pham" actionLabel={fillCopy('flash.emptyCta')} />}
       {groups.map((g) => (
         <section key={g.budget} aria-labelledby={`tet-gift-${g.budget}`} className="mt-5 tabular-nums">
           <h2 id={`tet-gift-${g.budget}`} className="text-lg font-semibold text-forest-800">
