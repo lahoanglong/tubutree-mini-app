@@ -136,7 +136,7 @@ import { GeoService } from '../integrations/pancake/geo.service';
 import { assertDeliverableAddress } from '../integrations/pancake/address-geo';
 import { SystemConfigService } from '../system-config/system-config.service';
 import { orderEditHistoryWhere } from '../orders/order-customer-edit';
-import { readFlashHoldMinutes, readPendingPaymentTtlHours } from '../orders/pending-payment-ttl';
+import { customerPayBy, readFlashHoldMinutes, readPendingPaymentTtlHours } from '../orders/pending-payment-ttl';
 import { formatVnd } from '../orders/refund-destination';
 import { standardPointsUsed } from '../orders/points-used-split';
 import { formatVnDateTime } from '../../common/vn-time';
@@ -1241,12 +1241,10 @@ export class CheckoutService {
         if (order.status === 'PENDING_PAYMENT') {
           // Đơn trả trước chưa có tiền: "đã xác nhận" làm khách tưởng xong và không chuyển khoản (BUYERMINI-8).
           const hours = await readPendingPaymentTtlHours(this.config ?? DEFAULT_TTL_CONFIG);
-          const ttlAt = (order.createdAt ?? new Date()).getTime() + hours * 3_600_000;
-          const holdAt = order.paymentHoldUntil ? order.paymentHoldUntil.getTime() : ttlAt;
           await this.notifications.notify(userId, 'ORDER_AWAITING_PAYMENT', {
             order_code: order.code,
             amount: formatVnd(order.total),
-            deadline: formatVnDateTime(new Date(Math.min(ttlAt, holdAt))),
+            deadline: formatVnDateTime(new Date(customerPayBy({ ...order, createdAt: order.createdAt ?? new Date() }, hours))),
           });
         } else {
           await this.notifications.notify(userId, 'ORDER_CONFIRMED', orderConfirmedData(order));

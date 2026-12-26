@@ -50,6 +50,7 @@ import { pendingPaymentDeadlines, readPendingPaymentTtlHours } from '../orders/p
 import { findStuckOrderIds, readStuckOrderDays, stuckDaysByOrder } from '../orders/stuck-orders';
 import { isPartnerPrepaid, partnerAutoCancelAt } from '../orders/partner-prepaid';
 import { paymentUnlinkedHoldOverWhere } from '../orders/pending-payment-hold';
+import { holdUntilNotHeldWhere, ttlNotHeldWhere } from '../orders/night-transfer-hold';
 import {
   ADMIN_SEARCH_USER_CAP,
   BANK_TRANSFER_TO_CONFIRM_WHERE,
@@ -1445,8 +1446,17 @@ export class AdminService {
       this.prisma.order.count({ where: { AND: [withGuest, BANK_TRANSFER_TO_CONFIRM_WHERE] } }),
       // Đơn đã thôi tự huỷ (autoCancelBlockedAt) không có hạn CK trên dòng đơn (pendingPaymentDeadline trả null): không tính là quá hạn. Đơn đang
       // giữ vì Pancake báo một khoản chưa gắn được (Kế toán đối chiếu) cũng chưa quá hạn: cron chưa huỷ, nhân viên thấy "quá hạn" dễ huỷ tay đơn đã trả.
+      // Đơn được giữ qua đêm tới 12:00 cũng vậy.
       this.prisma.order.count({
-        where: { AND: [withGuest, BANK_TRANSFER_TO_CONFIRM_WHERE, { createdAt: { lt: cutoff }, autoCancelBlockedAt: null }, paymentUnlinkedHoldOverWhere(now)] },
+        where: {
+          AND: [
+            withGuest,
+            BANK_TRANSFER_TO_CONFIRM_WHERE,
+            { createdAt: { lt: cutoff }, autoCancelBlockedAt: null, ...ttlNotHeldWhere(now, ttlHours) },
+            paymentUnlinkedHoldOverWhere(now),
+            ...holdUntilNotHeldWhere(now),
+          ],
+        },
       }),
       this.prisma.order.count({ where: overdueWhere }),
       this.prisma.order.count({ where: stuckWhere }),

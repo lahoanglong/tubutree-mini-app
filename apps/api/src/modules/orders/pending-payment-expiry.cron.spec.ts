@@ -306,8 +306,9 @@ describe('PendingPaymentExpiryCron: nhắc chuyển khoản ~2 giờ trước h�
       autoCancelBlockedAt: null,
       paymentUnlinkedAt: null,
       guestTokenHash: null,
-      createdAt: { gt: new Date(NOW.getTime() - 24 * HOUR), lte: new Date(NOW.getTime() - 22 * HOUR) },
+      createdAt: { lte: new Date(NOW.getTime() - 22 * HOUR) },
     });
+    expect(where.AND).toEqual([{ createdAt: { gt: new Date(NOW.getTime() - 24 * HOUR) } }, {}]);
     expect(where.OR).toEqual([{ pancakePaidReported: null }, { pancakePaidReported: 0 }]);
     expect(notifications.notifySafe).toHaveBeenCalledWith(
       'u1',
@@ -354,7 +355,8 @@ describe('PendingPaymentExpiryCron: nhắc chuyển khoản ~2 giờ trước h�
     const { cron, prisma } = makeWithNotify({ ttl: 2 });
     await cron.expireStale(NOW);
     const where = prisma.order.findMany.mock.calls[1][0].where;
-    expect(where.createdAt).toEqual({ gt: new Date(NOW.getTime() - 2 * HOUR), lte: new Date(NOW.getTime() - HOUR) });
+    expect(where.createdAt).toEqual({ lte: new Date(NOW.getTime() - HOUR) });
+    expect(where.AND).toEqual([{ createdAt: { gt: new Date(NOW.getTime() - 2 * HOUR) } }, {}]);
   });
 
   it('chưa seed mẫu ORDER_PAYMENT_REMINDER: bỏ lượt nhắc, không gọi notify, việc huỷ vẫn chạy', async () => {

@@ -37,6 +37,13 @@ describe('partnerAutoCancelAt: lúc hệ thống tự huỷ đơn đối tác ch
     expect(partnerAutoCancelAt(order({ paymentUnlinkedAt: later, paymentUnlinkedFirstAt: null }), 24)?.toISOString()).toBe('2026-12-26T03:00:00.000Z');
   });
 
+  it('hạn trả 06:00 sáng: chờ tới trưa, kể cả khi hạn chung rơi vào buổi sáng hoặc đã nhận một phần tiền', () => {
+    const night = { createdAt: new Date('2026-12-24T09:30:00+07:00'), paymentHoldUntil: new Date('2026-12-25T06:00:00+07:00') };
+    expect(partnerAutoCancelAt(order(night), 24)).toEqual(new Date('2026-12-25T12:00:00+07:00'));
+    expect(partnerAutoCancelAt(order({ ...night, pancakePaidReported: 100_000 }), 24)).toEqual(new Date('2026-12-25T12:00:00+07:00'));
+    expect(partnerAutoCancelAt(order({ ...night, createdAt: new Date('2026-12-24T20:00:00+07:00') }), 24)).toEqual(new Date('2026-12-25T12:30:00+07:00'));
+  });
+
   it('đơn hệ thống không tự huỷ, đã trả, hay không phải đơn đối tác trả trước: không có mốc', () => {
     for (const over of [
       { autoCancelBlockedAt: T0 },

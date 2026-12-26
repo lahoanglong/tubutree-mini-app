@@ -20,6 +20,7 @@ import {
 import { markCronSkipped, TrackCron } from '../../common/cron-run/track-cron';
 import { pendingPaymentCancelOpts } from './pending-payment-cancel';
 import { paymentUnlinkedHoldOverWhere } from './pending-payment-hold';
+import { holdPastNight, holdUntilNotHeldWhere, nightHoldWindow, ttlNotHeldWhere } from './night-transfer-hold';
 import { MSS_CREATED_COVERS_PAYMENT_REMINDER_WHERE } from '../integrations/mss/mss-order-event-types';
 
 export {
@@ -116,6 +117,7 @@ export class PendingPaymentExpiryCron {
   async expireFlashHolds(now: Date = new Date()): Promise<ExpireResult> {
     if (this.flashRunning) { markCronSkipped('RUNNING'); return { skipped: 'RUNNING' }; }
     this.flashRunning = true;
+    const transferDue = new Date(now.getTime() - FLASH_HOLD_BANK_TRANSFER_GRACE_MS);
     try {
       const run = await runExclusive(this.prisma, FLASH_HOLD_LOCK_KEY, async () => {
         const stale = await this.prisma.order.findMany({
@@ -127,13 +129,10 @@ export class PendingPaymentExpiryCron {
             paymentHoldUntil: { lte: now },
             AND: [
               paymentUnlinkedHoldOverWhere(now),
-              // Chuyển khoản ghép qua Pancake có thể trễ: chỉ huỷ sau hạn giữ hàng + ân hạn (khách vẫn thấy hạn gốc, sớm hơn).
-              {
-                OR: [
-                  { paymentMethod: { not: 'BANK_TRANSFER' } },
-                  { paymentHoldUntil: { lte: new Date(now.getTime() - FLASH_HOLD_BANK_TRANSFER_GRACE_MS) } },
-                ],
-              },
+              // Chuyển khoản ghép qua Pancake có thể trễ: chỉ huỷ sau hạn giữ hàng + ân hạn (khách thấy hạn chưa cộng ân hạn, sớm hơn).
+              { OR: [{ paymentMethod: { not: 'BANK_TRANSFER' } }, { paymentHoldUntil: { lte: transferDue } }] },
+              // Hạn rơi ban đêm: chờ tới trưa, cộng cùng khoảng ân hạn.
+              ...holdUntilNotHeldWhere(transferDue),
               // Đã chuyển một phần: để lượt 24 giờ và người vận hành xử lý (như MSS rescue bỏ qua 'partially_paid').
               { OR: [{ pancakePaidReported: null }, { pancakePaidReported: 0 }] },
               // Khách đang trả dở qua cổng (lệnh chưa xong mở gần đây): chờ callback, lệnh mới đã bị chặn sau hạn giữ hàng.
@@ -197,10 +196,11 @@ export class PendingPaymentExpiryCron {
         // Đã bàn giao vận chuyển (D1): lần thử đầu đã nhắc người xử lý, thử lại mỗi lượt chỉ lặp lỗi và nhắc lại (R4-SYNC-5).
         autoCancelBlockedAt: null,
         // Pancake báo đã thanh toán mà đơn chưa gắn đúng đơn Pancake: để Kế toán đối chiếu sao kê trong PAYMENT_UNLINKED_HOLD_HOURS, quá hạn thì huỷ như thường.
-        AND: [paymentUnlinkedHoldOverWhere(now)],
+        // Đơn có hạn giữ hàng rơi ban đêm cũng chờ tới trưa ở lượt này: hạn chung của đơn hoa có thể rơi vào buổi sáng, trước trưa.
+        AND: [paymentUnlinkedHoldOverWhere(now), ...holdUntilNotHeldWhere(now)],
         OR: [
-          { type: 'RETAIL', createdAt: { lt: cutoff } },
-          { type: 'DEALER', createdAt: { lt: dealerCutoff } },
+          { type: 'RETAIL', createdAt: { lt: cutoff }, ...ttlNotHeldWhere(now, ttlHours) },
+          { type: 'DEALER', createdAt: { lt: dealerCutoff }, ...ttlNotHeldWhere(now, dealerTtlHours) },
         ],
       },
       select: { id: true, code: true, type: true, paymentMethod: true, _count: { select: { paymentAttempts: true } } },
@@ -252,7 +252,7 @@ export class PendingPaymentExpiryCron {
    * (Pancake báo trả, khoản chưa gắn đơn, đã bàn giao vận chuyển) để không giục khách trả hai lần, đơn khách vãng lai (không có hộp tin
    * trong app), và đơn mà MSS đang giữ hoặc đã gửi `order.created` như bạn bè (MSS_CREATED_COVERS_PAYMENT_REMINDER_WHERE; MSS báo hỏng thì
    * lượt sau nhắc như thường). Khách chỉ nhận tin người lạ (`stranger`) vẫn được Tubu nhắc: MSS không nhắc chuyển khoản cho người lạ.
-   * Hạn ghi trong tin cùng mốc với cron huỷ (createdAt + TTL). Chưa có mẫu tin thì bỏ lượt, không gửi câu trung tính.
+   * Hạn ghi trong tin cùng mốc với cron huỷ (createdAt + TTL, rơi ban đêm thì 12:00 trưa và nhắc từ 10:00 sáng). Chưa có mẫu tin thì bỏ lượt, không gửi câu trung tính.
    */
   async remindBeforeExpiry(now: Date): Promise<number> {
     if (!this.notifications || (await bankTransferPaused(this.systemConfig))) return 0;
@@ -260,6 +260,10 @@ export class PendingPaymentExpiryCron {
     const hour = 3_600_000;
     const expiredBefore = new Date(now.getTime() - ttlHours * hour);
     const remindFrom = new Date(Math.min(expiredBefore.getTime() + PAYMENT_REMINDER_LEAD_HOURS * hour, now.getTime() - PAYMENT_REMINDER_MIN_AGE_HOURS * hour));
+    // Đơn đã qua hạn gốc mà còn được giữ qua đêm thì chưa hết hạn: vẫn phải nhắc trước 12:00.
+    const held = nightHoldWindow(now);
+    const heldCreated = held && { gte: new Date(held.gte.getTime() - ttlHours * hour), lt: new Date(held.lt.getTime() - ttlHours * hour) };
+    const notExpired: Prisma.OrderWhereInput = heldCreated ? { OR: [{ createdAt: { gt: expiredBefore } }, { createdAt: heldCreated }] } : { createdAt: { gt: expiredBefore } };
     const waiting = {
       type: 'RETAIL',
       status: 'PENDING_PAYMENT',
@@ -275,7 +279,8 @@ export class PendingPaymentExpiryCron {
         ...waiting,
         // Đơn Giờ vàng có hạn giữ ngắn riêng (lượt flash-hold huỷ trong vài chục phút): tin nhắc theo hạn 24 giờ sẽ ghi sai hạn.
         paymentHoldUntil: null,
-        createdAt: { gt: expiredBefore, lte: remindFrom },
+        createdAt: { lte: remindFrom },
+        AND: [notExpired, ttlNotHeldWhere(new Date(now.getTime() + PAYMENT_REMINDER_LEAD_HOURS * hour), ttlHours)],
         // MSS đang giữ hoặc đã gửi tin đặt đơn như bạn bè: luồng nhắc của MSS lo phần nhắc, Tubu không gửi tin thứ hai cho cùng đơn.
         mssOrderEvents: { none: MSS_CREATED_COVERS_PAYMENT_REMINDER_WHERE },
       },
@@ -291,7 +296,7 @@ export class PendingPaymentExpiryCron {
       take: REMINDER_BATCH_SIZE,
     });
     const due = [
-      ...regular.map((o) => ({ ...o, deadline: new Date(o.createdAt.getTime() + ttlHours * hour) })),
+      ...regular.map((o) => ({ ...o, deadline: new Date(holdPastNight(o.createdAt.getTime() + ttlHours * hour)) })),
       ...partner.flatMap((o) => {
         const deadline = o.paymentHoldUntil!;
         // Đơn đặt sát khung giao chỉ có khoảng 30 phút để trả: chưa qua nửa thời gian mà nhắc thì trùng tin "đang chờ thanh toán" lúc đặt.

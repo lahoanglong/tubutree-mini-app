@@ -1,4 +1,5 @@
 import type { SystemConfigService } from '../system-config/system-config.service';
+import { holdPastNight } from './night-transfer-hold';
 import { PREPAID_METHODS } from './order-transition';
 
 export const PENDING_PAYMENT_TTL_KEY = 'orders.pending_payment_ttl_hours';
@@ -54,7 +55,7 @@ export async function readFlashHoldMinutes(systemConfig: Pick<SystemConfigServic
 export const FLASH_HOLD_GATEWAY_GRACE_MS = 20 * 60_000;
 /**
  * Chuyển khoản được ghép qua Pancake, lượt đối soát dự phòng chạy 10–15 phút: đơn chuyển khoản chỉ bị huỷ sau hạn giữ hàng cộng
- * chừng này. Khách vẫn thấy hạn giữ hàng gốc (sớm hơn), nên khoảng ân hạn chỉ làm khách an toàn hơn.
+ * chừng này. Khách thấy hạn chưa cộng ân hạn (sớm hơn), nên khoảng ân hạn chỉ làm khách an toàn hơn.
  */
 export const FLASH_HOLD_BANK_TRANSFER_GRACE_MS = 30 * 60_000;
 // Không ghi "Giờ vàng": đơn anh em tách cùng lượt đặt (không có món Giờ vàng) cũng mang hạn giữ hàng này.
@@ -70,15 +71,49 @@ export function readDealerPendingPaymentTtlHours(systemConfig: Pick<SystemConfig
   return readPendingPaymentTtlHours(systemConfig, DEALER_PENDING_PAYMENT_TTL_KEY, DEFAULT_DEALER_PENDING_PAYMENT_TTL_HOURS);
 }
 
-export interface PaymentDeadlineFacts {
+export interface PaymentTimingFacts {
+  paymentMethod: string;
+  createdAt: Date | string;
+  /** Hạn giữ hàng ngắn của đơn Giờ vàng; có thì hạn là mốc sớm hơn giữa hạn này và hạn thường. */
+  paymentHoldUntil?: Date | string | null;
+  fulfiller: string;
+}
+
+export interface PaymentDeadlineFacts extends PaymentTimingFacts {
   type: string;
   status: string;
   paymentStatus: string;
-  paymentMethod: string;
-  createdAt: Date | string;
   autoCancelBlockedAt?: Date | string | null;
-  /** Hạn giữ hàng ngắn của đơn Giờ vàng; có thì hạn là mốc sớm hơn giữa hạn này và hạn thường. */
-  paymentHoldUntil?: Date | string | null;
+}
+
+/** Hạn chung và hạn giữ hàng riêng của đơn, trước (`raw`) và sau khi giữ đơn chuyển khoản qua đêm. */
+function paymentTiming(o: PaymentTimingFacts, ttlHours: number) {
+  const pastNight = (at: number) => (o.paymentMethod === 'BANK_TRANSFER' ? holdPastNight(at) : at);
+  const rawTtl = new Date(o.createdAt).getTime() + ttlHours * 3_600_000;
+  const hold = o.paymentHoldUntil ? new Date(o.paymentHoldUntil).getTime() : Number.NaN;
+  const rawHold = Number.isFinite(hold) ? hold : null;
+  return { rawTtl, rawHold, ttl: pastNight(rawTtl), hold: rawHold === null ? null : pastNight(rawHold) };
+}
+
+/**
+ * Hạn trả tiền ghi cho khách. Đơn đối tác (hoa) giữ hạn gốc trước khung giao: báo khách trả tới trưa thì tiền về sau giờ giao hoa. Lượt tự huỷ
+ * vẫn chờ tới trưa (`transferAutoCancelAt`) để người trực xử lý khoản khách đã chuyển trong đêm.
+ */
+export function customerPayBy(o: PaymentTimingFacts, ttlHours: number): number {
+  const t = paymentTiming(o, ttlHours);
+  if (t.hold === null || t.rawHold === null) return t.ttl;
+  return o.fulfiller === 'MERCHANT' ? Math.min(t.rawTtl, t.rawHold) : Math.min(t.ttl, t.hold);
+}
+
+/**
+ * Lúc sớm nhất PendingPaymentExpiryCron huỷ một đơn chuyển khoản, cùng luật với `expireFlashHolds` và `cancelExpired`. `holdSkipped`: lượt hạn giữ
+ * hàng bỏ qua đơn (có việc Pancake, đã nhận một phần tiền), chỉ còn hạn chung. Hạn giữ hàng rơi ban đêm thì hạn chung cũng không huỷ trước trưa.
+ */
+export function transferAutoCancelAt(o: PaymentTimingFacts, ttlHours: number, holdSkipped = false): number {
+  const t = paymentTiming(o, ttlHours);
+  if (t.hold === null) return t.ttl;
+  const byTtl = t.hold === t.rawHold ? t.ttl : Math.max(t.ttl, t.hold);
+  return holdSkipped ? byTtl : Math.min(byTtl, t.hold + FLASH_HOLD_BANK_TRANSFER_GRACE_MS);
 }
 
 /**
@@ -96,9 +131,7 @@ export async function pendingPaymentDeadline(
   if (order.autoCancelBlockedAt) return null;
   const hours =
     order.type === 'DEALER' ? await readDealerPendingPaymentTtlHours(systemConfig) : await readPendingPaymentTtlHours(systemConfig);
-  const ttlAt = new Date(order.createdAt).getTime() + hours * 3_600_000;
-  const holdAt = order.paymentHoldUntil ? new Date(order.paymentHoldUntil).getTime() : Number.NaN;
-  return new Date(Number.isFinite(holdAt) ? Math.min(ttlAt, holdAt) : ttlAt).toISOString();
+  return new Date(customerPayBy(order, hours)).toISOString();
 }
 
 /**

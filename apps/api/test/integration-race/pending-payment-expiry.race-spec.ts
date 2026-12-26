@@ -6,6 +6,7 @@ import { UnpaidPrepaidTransitionError } from '../../src/modules/orders/order-tra
 import { OrderReversalService } from '../../src/modules/orders/order-reversal.service';
 import {
   DEALER_PENDING_PAYMENT_TTL_KEY,
+  ORDER_PAYMENT_REMINDER_TEMPLATE,
   PENDING_PAYMENT_TTL_KEY,
   PendingPaymentExpiryCron,
 } from '../../src/modules/orders/pending-payment-expiry.cron';
@@ -15,7 +16,8 @@ import type { AffiliateService } from '../../src/modules/affiliate/affiliate.ser
 import type { NotificationsService } from '../../src/modules/notifications/notifications.service';
 import type { FlashSaleService } from '../../src/modules/flash-sale/flash-sale.service';
 import type { CouponsService } from '../../src/modules/coupons/coupons.service';
-import { PAYMENT_UNLINKED_CLOSED_WHERE, PAYMENT_UNLINKED_OPEN_WHERE } from '../../src/modules/admin/admin-order-filter';
+import { BANK_TRANSFER_TO_CONFIRM_WHERE, PAYMENT_UNLINKED_CLOSED_WHERE, PAYMENT_UNLINKED_OPEN_WHERE } from '../../src/modules/admin/admin-order-filter';
+import { pendingPaymentDeadline } from '../../src/modules/orders/pending-payment-ttl';
 import { createOrder, createUser, randCode, setConfig, summarize, warmPool } from './helpers';
 
 /**
@@ -347,7 +349,8 @@ describe('Pending-payment expiry cron vs payment race (real Postgres)', () => {
   });
 
   it('(j) mốc hạn: đơn khách lẻ còn 1 giây tới hạn 24 giờ giữ nguyên, quá hạn 1 giây thì huỷ; lượt sau khi qua hạn huỷ nốt', async () => {
-    const base = ancient();
+    // 10:00 giờ Việt Nam: hạn rơi ban đêm thì được giữ tới trưa, có ca riêng bên dưới.
+    const base = new Date('2001-01-01T10:00:00+07:00');
     const justInside = await staleOrder({ createdAt: new Date(base.getTime() + 1_000) });
     const justOver = await staleOrder({ createdAt: new Date(base.getTime() - 1_000) });
     const now = new Date(base.getTime() + 24 * 3_600_000);
@@ -430,5 +433,110 @@ describe('Pending-payment expiry cron vs payment race (real Postgres)', () => {
     expect(st.order.status).toBe('PENDING_PAYMENT');
     expect(st.stock).toBe(START_STOCK);
     expect(st.history).toHaveLength(0);
+  });
+
+  // Khách chuyển khoản sát nửa đêm thì sáng hôm sau nhân viên mới xác nhận được: hệ thống không được huỷ trong đêm.
+  describe('hạn chuyển khoản rơi vào ban đêm: giữ tới 12:00 trưa', () => {
+    /** Giờ Việt Nam đầu tháng 6 năm 2001: đơn của ca luôn cũ hơn mọi đơn khác trong DB dùng chung. */
+    const vn = (day: 1 | 2 | 3, hhmm: string) => new Date(`2001-06-0${day}T${hhmm}:00+07:00`);
+    const sweep = async (now: Date) => {
+      await newCron().expireFlashHolds(now);
+      await newCron().expireStale(now);
+    };
+    const flashNight = () => staleOrder({ createdAt: vn(1, '23:58'), paymentHoldUntil: vn(2, '00:13') });
+    const statusOf = async (id: string) => (await prisma.order.findUniqueOrThrow({ where: { id } })).status;
+
+    it('đơn Giá sốc đặt 23:58: cả đêm và cả sáng còn trong hàng đợi chờ xác nhận tiền, khách thấy hạn 12:00; không ai xác nhận thì sau trưa mới huỷ', async () => {
+      const { order, variationId, user } = await flashNight();
+      for (const at of [vn(2, '00:44'), vn(2, '03:00'), vn(2, '07:59'), vn(2, '08:44'), vn(2, '11:59'), vn(2, '12:29')]) {
+        await sweep(at);
+        expect([at.toISOString(), await statusOf(order.id)]).toEqual([at.toISOString(), 'PENDING_PAYMENT']);
+      }
+      expect(await prisma.order.count({ where: { AND: [{ id: order.id }, BANK_TRANSFER_TO_CONFIRM_WHERE] } })).toBe(1);
+      expect(await pendingPaymentDeadline(order, new SystemConfigService(prisma))).toBe(vn(2, '12:00').toISOString());
+
+      await sweep(vn(2, '12:31'));
+      const s = await state(order.id, variationId, user.id);
+      expect(s.order.status).toBe('CANCELLED');
+      expectConsistent(s);
+    });
+
+    it('sáng hôm sau nhân viên xác nhận tiền: đơn được nhận, giữ kho, lượt quét sau trưa không đụng tới', async () => {
+      const { order, variationId, user } = await flashNight();
+      await sweep(vn(2, '08:30'));
+      expect((await orderStatus.markPaid(order.id, { actorType: 'ADMIN' })).outcome).toBe('PAID');
+      await sweep(vn(2, '12:31'));
+      const s = await state(order.id, variationId, user.id);
+      expect(s.order).toMatchObject({ paymentStatus: 'PAID', total: 200_000 });
+      expectConsistent(s);
+    });
+
+    it('đơn thường: hạn 24 giờ rơi 23:50 thì chờ tới 12:00; hạn 20:59 và 08:00 huỷ đúng giờ như cũ; đơn ZaloPay không được giữ', async () => {
+      const night = await staleOrder({ createdAt: vn(1, '23:50') });
+      const zalo = await staleOrder({ createdAt: vn(1, '23:50'), paymentMethod: 'ZALOPAY' });
+      const evening = await staleOrder({ createdAt: vn(1, '20:59') });
+      const morning = await staleOrder({ createdAt: vn(2, '08:00') });
+      await sweep(vn(2, '21:00'));
+      expect(await statusOf(evening.order.id)).toBe('CANCELLED');
+      await sweep(vn(2, '23:51'));
+      expect([await statusOf(zalo.order.id), await statusOf(night.order.id)]).toEqual(['CANCELLED', 'PENDING_PAYMENT']);
+      await sweep(vn(3, '08:01'));
+      expect([await statusOf(morning.order.id), await statusOf(night.order.id)]).toEqual(['CANCELLED', 'PENDING_PAYMENT']);
+      await sweep(vn(3, '11:59'));
+      expect(await statusOf(night.order.id)).toBe('PENDING_PAYMENT');
+      await sweep(vn(3, '12:01'));
+      expect(await statusOf(night.order.id)).toBe('CANCELLED');
+    });
+
+    it('đơn hoa có hạn trả 06:00, hạn chung 24 giờ rơi 09:30: lượt theo hạn chung cũng chờ tới trưa', async () => {
+      const { order } = await staleOrder({ createdAt: vn(1, '09:30'), paymentHoldUntil: vn(2, '06:00'), fulfiller: 'MERCHANT' });
+      for (const at of [vn(2, '06:31'), vn(2, '09:31'), vn(2, '11:59')]) await sweep(at);
+      expect(await statusOf(order.id)).toBe('PENDING_PAYMENT');
+      await sweep(vn(2, '12:31'));
+      expect(await statusOf(order.id)).toBe('CANCELLED');
+    });
+
+    it('tin nhắc: đơn hạn 23:50 không bị nhắc lúc tối, được nhắc từ 10:00 sáng với hạn 12:00; đơn hạn 11:00 vẫn nhắc trước 2 giờ', async () => {
+      await prisma.notificationTemplate.upsert({
+        where: { code: ORDER_PAYMENT_REMINDER_TEMPLATE },
+        create: { id: 'nt-order-payment-reminder', code: ORDER_PAYMENT_REMINDER_TEMPLATE, channel: 'INAPP', bodyTemplate: '{{order_code}} {{deadline}}' },
+        update: {},
+      });
+      const night = await staleOrder({ createdAt: vn(1, '23:50') });
+      const day = await staleOrder({ createdAt: vn(2, '11:00') });
+      const notifySafe = jest.fn().mockResolvedValue(true);
+      const cron = new PendingPaymentExpiryCron(prisma, new SystemConfigService(prisma), orderStatus, { notifySafe } as unknown as NotificationsService);
+      const remindedAt = async (now: Date) => {
+        notifySafe.mockClear();
+        await cron.remindBeforeExpiry(now);
+        return notifySafe.mock.calls.map((c) => c[2] as { order_code: string; deadline: string }).filter((d) => [night.order.code, day.order.code].includes(d.order_code)).map((d) => [d.order_code, d.deadline]);
+      };
+      for (const at of [vn(2, '22:00'), vn(2, '23:40'), vn(3, '07:30')]) expect(await remindedAt(at)).toEqual([]);
+      expect(await remindedAt(vn(3, '09:10'))).toEqual([[day.order.code, '11:00 03/06/2001']]);
+      expect(await remindedAt(vn(3, '10:00'))).toEqual([[night.order.code, '12:00 03/06/2001'], [day.order.code, '11:00 03/06/2001']]);
+      expect(await remindedAt(vn(3, '12:00'))).toEqual([]);
+    });
+
+    it('các lượt cron cùng lúc sau trưa: huỷ một lần, hoàn kho một lần, một tin cho khách', async () => {
+      const fixtures = await Promise.all(Array.from({ length: 4 }, () => flashNight()));
+      const at = vn(2, '12:31');
+      await Promise.all([newCron().expireFlashHolds(at), newCron().expireFlashHolds(at), newCron().expireStale(at)]);
+      for (const { order, variationId, user } of fixtures) {
+        const s = await state(order.id, variationId, user.id);
+        expect(s.order.status).toBe('CANCELLED');
+        expectConsistent(s);
+        expect(notify.mock.calls.filter((c) => c[1] === 'ORDER_PAYMENT_EXPIRED' && (c[2] as { order_code: string }).order_code === order.code)).toHaveLength(1);
+      }
+    });
+
+    it('tiền về đúng lúc lượt sau trưa đang huỷ: đơn hoặc đã trả và còn kho, hoặc đã huỷ và hoàn kho một lần', async () => {
+      const fixtures = await Promise.all(Array.from({ length: 8 }, () => flashNight()));
+      const at = vn(2, '12:31');
+      const s = summarize(
+        await Promise.allSettled([newCron().expireFlashHolds(at), ...fixtures.map(({ order }) => orderStatus.markPaid(order.id, { actorType: 'SYSTEM', note: 'callback' }))]),
+      );
+      expect(s.errors).toEqual([]);
+      for (const { order, variationId, user } of fixtures) expectConsistent(await state(order.id, variationId, user.id));
+    });
   });
 });

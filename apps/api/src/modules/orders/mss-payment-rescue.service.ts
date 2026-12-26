@@ -6,7 +6,7 @@ import { MSS_PAYMENT_RESCUE_CANCEL_KEY } from '../integrations/mss/mss-flag-keys
 import { OrderStatusService, type SetStatusOutcome } from './order-status.service';
 import { CancelAfterHandoverError } from './order-transition';
 import { pendingPaymentCancelOpts } from './pending-payment-cancel';
-import { FLASH_HOLD_BANK_TRANSFER_GRACE_MS, pendingPaymentDeadline } from './pending-payment-ttl';
+import { pendingPaymentDeadline, readDealerPendingPaymentTtlHours, readPendingPaymentTtlHours, transferAutoCancelAt } from './pending-payment-ttl';
 
 /** Lý do không huỷ một đơn MSS báo quá hạn; trả về cho MSS (200) và ghi log, không đổi gì trên đơn. */
 export type PaymentRescueSkipReason =
@@ -113,17 +113,14 @@ export class MssPaymentRescueService {
     if (order.paymentUnlinkedAt) return skipped('payment_unlinked');
     // Khách đã chuyển một phần: cần người liên hệ khách chuyển thêm hay hoàn, không tự huỷ theo tin của MSS.
     if ((order.pancakePaidReported ?? 0) > 0) return skipped('partially_paid');
-    const shown = await pendingPaymentDeadline(order, this.config);
-    if (!shown) return skipped('auto_cancel_blocked');
-    // Đơn Giờ vàng chuyển khoản: huỷ cùng mốc với cron giữ hàng (hạn giữ hàng + ân hạn ghép tiền Pancake), không sớm hơn.
-    const flashHold = !!order.paymentHoldUntil && new Date(shown).getTime() === order.paymentHoldUntil.getTime();
-    const deadline =
-      flashHold && order.paymentMethod === 'BANK_TRANSFER'
-        ? new Date(order.paymentHoldUntil!.getTime() + FLASH_HOLD_BANK_TRANSFER_GRACE_MS).toISOString()
-        : shown;
-    if (now.getTime() < new Date(deadline).getTime()) return { outcome: 'not_due', deadline };
+    if (!(await pendingPaymentDeadline(order, this.config))) return skipped('auto_cancel_blocked');
+    const ttlHours = order.type === 'DEALER' ? await readDealerPendingPaymentTtlHours(this.config) : await readPendingPaymentTtlHours(this.config);
+    // Cùng mốc với cron, không sớm hơn: đơn Giờ vàng cộng ân hạn ghép tiền Pancake, hạn rơi ban đêm thì chờ tới trưa.
+    const dueAt = transferAutoCancelAt(order, ttlHours);
+    if (now.getTime() < dueAt) return { outcome: 'not_due', deadline: new Date(dueAt).toISOString() };
 
-    const hours = Math.round((new Date(shown).getTime() - order.createdAt.getTime()) / 3_600_000);
+    const flashHold = !!order.paymentHoldUntil && order.paymentHoldUntil.getTime() <= order.createdAt.getTime() + ttlHours * 3_600_000;
+    const hours = Math.round(ttlHours);
     const holdNote =
       order.fulfiller === 'MERCHANT' ? 'Tự động huỷ do quá hạn chuyển khoản trước giờ giao' : 'Tự động huỷ do quá hạn giữ hàng Giờ vàng chưa chuyển khoản';
     const note = flashHold ? holdNote : overdueCancelNote(hours);

@@ -1,6 +1,6 @@
 import type { Order, Prisma } from '@prisma/client';
 import { PAYMENT_UNLINKED_HOLD_HOURS } from './pending-payment-hold';
-import { FLASH_HOLD_BANK_TRANSFER_GRACE_MS } from './pending-payment-ttl';
+import { transferAutoCancelAt } from './pending-payment-ttl';
 
 /**
  * Đơn đối tác tự giao mà khách chuyển khoản trước cho Tubu (checkout/partner-transfer.ts). Nhận ra bằng chính các cột của đơn, không đọc cờ: tắt cờ
@@ -38,9 +38,7 @@ export const PARTNER_AUTO_CANCEL_SELECT = {
  */
 export function partnerAutoCancelAt(o: Pick<Order, keyof typeof PARTNER_AUTO_CANCEL_SELECT>, ttlHours: number): Date | null {
   if (!isPartnerPrepaid(o) || o.status !== 'PENDING_PAYMENT' || o.paymentStatus !== 'UNPAID' || o.autoCancelBlockedAt) return null;
-  const ttlAt = o.createdAt.getTime() + ttlHours * 3_600_000;
-  const holdSkipped = !!o.pancakeAttention || (o.pancakePaidReported ?? 0) > 0;
-  const cancelAt = holdSkipped ? ttlAt : Math.min(ttlAt, o.paymentHoldUntil!.getTime() + FLASH_HOLD_BANK_TRANSFER_GRACE_MS);
+  const cancelAt = transferAutoCancelAt(o, ttlHours, !!o.pancakeAttention || (o.pancakePaidReported ?? 0) > 0);
   if (!o.paymentUnlinkedAt) return new Date(cancelAt);
   return new Date(Math.max(cancelAt, (o.paymentUnlinkedFirstAt ?? o.paymentUnlinkedAt).getTime() + PAYMENT_UNLINKED_HOLD_HOURS * 3_600_000));
 }
