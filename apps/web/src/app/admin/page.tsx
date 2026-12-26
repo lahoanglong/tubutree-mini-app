@@ -35,18 +35,19 @@ import type { ExternalClaimsSeed } from '@/components/admin/external-claims-tab'
 import type { CommunityView } from '@/components/admin/community-moderation-tab';
 import { AdminScreenTracker } from '@/components/admin/admin-screen-tracker';
 import { lazyTab, Center } from './_tabs/shared';
+import { DealerTabs } from './_tabs/dealer-tabs';
 import {
   DEFAULT_TAB,
   noelTabState,
   adminTabs,
   staffTabs,
-  firstAllowedTab,
+  fallbackTab,
   isWasteInboxKey,
   WASTE_INBOX_SEEDS,
   adminNavGroups,
   configSectionForQuery,
   isTabKey,
-  TABS,
+  navItemOf, tabForQuery, tabsOf, TABS,
   type Tab,
   type WasteInboxKey,
 } from './admin-tabs';
@@ -244,7 +245,7 @@ export default function AdminPage() {
     if (role !== 'ADMIN' && !(role === 'STAFF' && accessQ.data)) return;
     const allowedTabs: ReadonlySet<Tab> = role === 'ADMIN' ? adminTabs(noel) : staffTabs(accessQ.data?.staffPermissions ?? []);
     if (allowedTabs.has(tab) || readUrlState().tab !== tab) return;
-    writeUrlState(firstAllowedTab(allowedTabs), '', '');
+    writeUrlState(fallbackTab(tab, allowedTabs), '', '');
   }, [initialized, status, role, accessQ.data, noel, tab]);
 
   const setTab = (t: Tab) => {
@@ -455,7 +456,7 @@ export default function AdminPage() {
   const isAdmin = role === 'ADMIN';
   const allowed: ReadonlySet<Tab> = isAdmin ? adminTabs(noel) : staffTabs(accessQ.data?.staffPermissions ?? []);
   const groups = adminNavGroups(isAdmin ? adminTabs(noel, true) : allowed, isAdmin, accessQ.data?.staffPermissions ?? []);
-  const active: Tab = allowed.has(tab) ? tab : firstAllowedTab(allowed);
+  const active: Tab = allowed.has(tab) ? tab : fallbackTab(tab, allowed);
   const canReviewReturns = isAdmin || (accessQ.data?.staffPermissions ?? []).includes('CSKH');
   const canReceiveReturns = isAdmin || (accessQ.data?.staffPermissions ?? []).includes('KHO');
   const returnsDefault: ReturnsFilter = canReceiveReturns && !canReviewReturns ? 'TO_RECEIVE' : 'REQUESTED';
@@ -477,22 +478,19 @@ export default function AdminPage() {
       <div className="lg:flex lg:items-start lg:gap-6">
         <AdminNav
           groups={groups}
-          active={active}
-          onSelect={(k) => {
-            if (isTabKey(k)) setTab(k);
-          }}
+          active={navItemOf(active, allowed)}
+          onSelect={(k) => isTabKey(k) && setTab(k)}
           onSearchSelect={(k, query) => {
             const section = k === 'config' ? configSectionForQuery(query) : null;
             if (section) openConfig(section);
-            else if (isTabKey(k)) setTab(k);
+            else if (isTabKey(k)) setTab(tabForQuery(k, query));
           }}
-          onIntent={(k) => {
-            if (isTabKey(k)) preloadTab(k);
-          }}
+          onIntent={(k) => isTabKey(k) && preloadTab(k)}
           summaryBadge={<InboxBadge tab="inbox" enabled={allowed.has('inbox')} />}
-          badge={(k) => (!isTabKey(k) && k !== 'guide' ? null : k === 'customerRefunds' ? <CustomerRefundsPendingBadge /> : <InboxBadge tab={k} enabled={allowed.has('inbox')} />)}
+          badge={(k) => (!isTabKey(k) && k !== 'guide' ? null : k === 'customerRefunds' ? <CustomerRefundsPendingBadge /> : <InboxBadge tab={k} tabs={isTabKey(k) ? tabsOf(k, allowed) : undefined} enabled={allowed.has('inbox')} />)}
         />
         <div className="mt-4 min-w-0 flex-1 lg:mt-0">
+          <DealerTabs active={active} allowed={allowed} onSelect={setTab} inboxEnabled={allowed.has('inbox')} />
           <TabErrorBoundary key={active} tabLabel={TABS.find((t) => t.k === active)?.label ?? ''} onGoHome={!allowed.has('inbox') || active === 'inbox' ? undefined : () => setTab('inbox')}>
           {active === 'inbox' && <OpsInboxTab onOpen={openInbox} onOpenStat={openStat} onOpenHealth={() => setTab('opsHealth')} isAdmin={isAdmin} callsWaitingGuests={!isAdmin && canReviewReturns}/>}
           {active === 'dashboard' && <DashboardTab onSelectTab={setTab} onOpenRecyclingQueue={openRecyclingQueue} onOpenPancakeQueue={openPancakeQueue} onOpenOrder={openOrderByCode} />}

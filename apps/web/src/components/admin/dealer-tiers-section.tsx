@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { Fragment, useEffect, useState, type FormEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   createDealerTier,
@@ -48,11 +48,14 @@ const INPUT = `${INPUT_CLASS} ${TOUCH_H}`;
  * lại mọi luật (trần chiết khấu dealer.max_discount_pct, khoảng giá trị); form chỉ kiểm sớm để báo lỗi ngay. Mỗi lần
  * tạo/sửa được ghi vào lịch sử (ai, lúc nào, từ gì sang gì).
  */
-export function DealerTiersSection() {
+export function DealerTiersSection({ startCreating = false, onDirtyChange, onSavingChange }: { /** Mở sẵn biểu mẫu tạo bậc. */ startCreating?: boolean; onDirtyChange?: (dirty: boolean) => void; onSavingChange?: (saving: boolean) => void } = {}) {
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ['admin-dealer-tiers', 'manage'], queryFn: listDealerTiersForEdit });
-  const [mode, setMode] = useState<Mode | null>(null);
+  const [mode, setMode] = useState<Mode | null>(startCreating ? { kind: 'create' } : null);
   const [form, setForm] = useState<TierFormInput>(emptyTierForm);
+  const [opened, setOpened] = useState<TierFormInput>(form);
+  const dirty = !!mode && (Object.keys(form) as (keyof TierFormInput)[]).some((k) => form[k] !== opened[k]);
+  useEffect(() => onDirtyChange?.(dirty), [dirty, onDirtyChange]);
   const [errors, setErrors] = useState<string[]>([]);
   const [saved, setSaved] = useState<string | null>(null);
   const [stale, setStale] = useState(false);
@@ -68,6 +71,7 @@ export function DealerTiersSection() {
   const open = (m: Mode, f: TierFormInput) => {
     setMode(m);
     setForm(f);
+    setOpened(f);
     setErrors([]);
     setSaved(null);
     setStale(false);
@@ -109,6 +113,7 @@ export function DealerTiersSection() {
       setErrors([actionErrorText(e)]);
     },
   });
+  useEffect(() => onSavingChange?.(save.isPending), [save.isPending, onSavingChange]);
 
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -140,16 +145,64 @@ export function DealerTiersSection() {
     save.mutate({ creating: mode.kind === 'create', id: mode.kind === 'edit' ? mode.id : id, values, baseline: mode.kind === 'edit' ? mode.baseline : undefined });
   };
 
+  // Biểu mẫu chờ dữ liệu bậc: trần chiết khấu để kiểm lỗi lấy từ đó.
+  const formView = mode && q.data && (
+    <form onSubmit={onSubmit} noValidate aria-label={creating ? 'Tạo bậc đại lý' : 'Sửa bậc đại lý'} className="space-y-3 rounded-card border border-stone-300 bg-stone-0 p-3">
+      <h3 className="text-sm font-semibold text-stone-900">{creating ? 'Tạo bậc đại lý' : `Sửa bậc ${mode.kind === 'edit' ? mode.id : ''}`}</h3>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label="Mã bậc" hint={creating ? 'Chữ in hoa, số, gạch dưới; không đổi được sau khi tạo. Ví dụ DEALER_1.' : 'Không đổi được.'}>
+          <input aria-label="Mã bậc" value={form.id} onChange={set('id')} readOnly={!creating} maxLength={32} className={INPUT} />
+        </Field>
+        <Field label="Tên bậc">
+          <input aria-label="Tên bậc" value={form.name} onChange={set('name')} maxLength={60} className={INPUT} />
+        </Field>
+        <Field label="Doanh số tối thiểu (đ)" hint="Doanh số đã chốt để lên bậc này.">
+          <input aria-label="Doanh số tối thiểu (đ)" inputMode="numeric" value={form.minOrderVolume} onChange={set('minOrderVolume')} className={INPUT} />
+        </Field>
+        <Field label="Chiết khấu (%)" hint={`30 nghĩa là 30%. Tối đa ${maxPct}%.`}>
+          <input aria-label="Chiết khấu (%)" inputMode="decimal" value={form.discountPct} onChange={set('discountPct')} className={INPUT} />
+        </Field>
+        <Field label="Hạn mức công nợ (đ)" hint="0 là không cho ghi công nợ.">
+          <input aria-label="Hạn mức công nợ (đ)" inputMode="numeric" value={form.creditLimit} onChange={set('creditLimit')} className={INPUT} />
+        </Field>
+        <Field label="Điều kiện thanh toán" hint="PREPAID (trả trước) hoặc NET 30 (công nợ 30 ngày). Để trống nếu chưa đặt.">
+          <input aria-label="Điều kiện thanh toán" value={form.paymentTerms} onChange={set('paymentTerms')} placeholder="PREPAID hoặc NET 30" maxLength={40} className={INPUT} />
+        </Field>
+      </div>
+      {errors.length > 0 && (
+        <div role="alert">
+          <Notice tone="danger">
+            <ul className="list-disc space-y-0.5 pl-4">
+              {errors.map((m) => (
+                <li key={m}>{m}</li>
+              ))}
+            </ul>
+          </Notice>
+        </div>
+      )}
+      {stale && mode.kind === 'edit' && (
+        <button type="button" className={BTN_SMALL} onClick={() => void reload(mode.id)}>
+          Tải lại giá trị mới
+        </button>
+      )}
+      <div className="flex flex-wrap gap-2">
+        <button type="submit" aria-busy={save.isPending || undefined} aria-disabled={save.isPending || undefined} className={`${BTN_PRIMARY} aria-disabled:opacity-60`}>
+          {save.isPending ? 'Đang lưu…' : 'Lưu bậc'}
+        </button>
+        <button type="button" onClick={() => !save.isPending && close()} aria-disabled={save.isPending || undefined} className={`${BTN_SECONDARY} aria-disabled:opacity-60`}>
+          Huỷ
+        </button>
+      </div>
+    </form>
+  );
+
   return (
     <section aria-label="Bậc đại lý" data-dealer-tiers className="space-y-3">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="font-display text-lg font-semibold text-stone-900">Bậc đại lý</h2>
-        {q.data && tiers.length > 0 && !mode && (
-          <button type="button" className={BTN_SECONDARY} onClick={() => open({ kind: 'create' }, emptyTierForm())}>
-            Thêm bậc
-          </button>
-        )}
-      </div>
+      {q.data && tiers.length > 0 && !mode && (
+        <button type="button" className={BTN_SECONDARY} onClick={() => open({ kind: 'create' }, emptyTierForm())}>
+          Thêm bậc
+        </button>
+      )}
 
       {q.isLoading && <p className="text-sm text-stone-500">Đang tải bậc đại lý…</p>}
       {q.isError && (
@@ -183,70 +236,26 @@ export function DealerTiersSection() {
         </div>
       )}
 
+      {creating && formView}
       <ul className="space-y-2">
-        {tiers.map((t) => (
-          <TierItem
-            key={t.id}
-            tier={t}
-            editing={mode?.kind === 'edit' && mode.id === t.id}
-            busy={save.isPending}
-            onEdit={() => {
-              if (save.isPending) return;
-              open({ kind: 'edit', id: t.id, baseline: baselineOf(t) }, tierToForm(t));
-            }}
-          />
-        ))}
+        {tiers.map((t) => {
+          const editing = mode?.kind === 'edit' && mode.id === t.id;
+          return (
+            <Fragment key={t.id}>
+              <TierItem
+                tier={t}
+                editing={editing}
+                busy={save.isPending}
+                onEdit={() => {
+                  if (save.isPending) return;
+                  open({ kind: 'edit', id: t.id, baseline: baselineOf(t) }, tierToForm(t));
+                }}
+              />
+              {editing && <li>{formView}</li>}
+            </Fragment>
+          );
+        })}
       </ul>
-
-      {mode && (
-        <form onSubmit={onSubmit} noValidate aria-label={creating ? 'Tạo bậc đại lý' : 'Sửa bậc đại lý'} className="space-y-3 rounded-card border border-stone-300 bg-stone-0 p-3">
-          <h3 className="text-sm font-semibold text-stone-900">{creating ? 'Tạo bậc đại lý' : `Sửa bậc ${mode.kind === 'edit' ? mode.id : ''}`}</h3>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Mã bậc" hint={creating ? 'Chữ in hoa, số, gạch dưới; không đổi được sau khi tạo. Ví dụ DEALER_1.' : 'Không đổi được.'}>
-              <input aria-label="Mã bậc" value={form.id} onChange={set('id')} readOnly={!creating} maxLength={32} className={INPUT} />
-            </Field>
-            <Field label="Tên bậc">
-              <input aria-label="Tên bậc" value={form.name} onChange={set('name')} maxLength={60} className={INPUT} />
-            </Field>
-            <Field label="Doanh số tối thiểu (đ)" hint="Doanh số đã chốt để lên bậc này.">
-              <input aria-label="Doanh số tối thiểu (đ)" inputMode="numeric" value={form.minOrderVolume} onChange={set('minOrderVolume')} className={INPUT} />
-            </Field>
-            <Field label="Chiết khấu (%)" hint={`30 nghĩa là 30%. Tối đa ${maxPct}%.`}>
-              <input aria-label="Chiết khấu (%)" inputMode="decimal" value={form.discountPct} onChange={set('discountPct')} className={INPUT} />
-            </Field>
-            <Field label="Hạn mức công nợ (đ)" hint="0 là không cho ghi công nợ.">
-              <input aria-label="Hạn mức công nợ (đ)" inputMode="numeric" value={form.creditLimit} onChange={set('creditLimit')} className={INPUT} />
-            </Field>
-            <Field label="Điều kiện thanh toán" hint="PREPAID (trả trước) hoặc NET 30 (công nợ 30 ngày). Để trống nếu chưa đặt.">
-              <input aria-label="Điều kiện thanh toán" value={form.paymentTerms} onChange={set('paymentTerms')} placeholder="PREPAID hoặc NET 30" maxLength={40} className={INPUT} />
-            </Field>
-          </div>
-          {errors.length > 0 && (
-            <div role="alert">
-              <Notice tone="danger">
-                <ul className="list-disc space-y-0.5 pl-4">
-                  {errors.map((m) => (
-                    <li key={m}>{m}</li>
-                  ))}
-                </ul>
-              </Notice>
-            </div>
-          )}
-          {stale && mode.kind === 'edit' && (
-            <button type="button" className={BTN_SMALL} onClick={() => void reload(mode.id)}>
-              Tải lại giá trị mới
-            </button>
-          )}
-          <div className="flex flex-wrap gap-2">
-            <button type="submit" aria-busy={save.isPending || undefined} aria-disabled={save.isPending || undefined} className={`${BTN_PRIMARY} aria-disabled:opacity-60`}>
-              {save.isPending ? 'Đang lưu…' : 'Lưu bậc'}
-            </button>
-            <button type="button" onClick={() => !save.isPending && close()} aria-disabled={save.isPending || undefined} className={`${BTN_SECONDARY} aria-disabled:opacity-60`}>
-              Huỷ
-            </button>
-          </div>
-        </form>
-      )}
 
       <div>
         <button type="button" aria-expanded={histOpen} onClick={() => setHistOpen((v) => !v)} className={BTN_SMALL}>

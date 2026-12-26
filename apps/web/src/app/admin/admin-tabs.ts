@@ -2,7 +2,7 @@
 
 import { type InboxKey, type StaffPermission } from '@/lib/admin-client';
 import { CASHBACK_ENABLED } from '@tubutree/app-core/features';
-import { fold, type NavGroup, type NavItem } from '@/components/admin/admin-nav';
+import { fold, words, type NavGroup, type NavItem } from '@/components/admin/admin-nav';
 import type { ConfigSectionId } from '@/components/admin/config-section-tabs';
 import type { WasteSeed } from '@/components/admin/waste-tab';
 
@@ -78,11 +78,14 @@ export function configSectionForQuery(query: string): ConfigSectionId | null {
   return CONFIG_SECTION_KEYWORDS.find(([, words]) => fold(words).includes(q))?.[0] ?? null;
 }
 
+/** `under`: tab nằm chung mục menu với tab kia (hàng tab ở đầu màn). Người xem không có quyền tab kia thì mục menu dẫn vào tab đầu tiên họ mở được. */
+type TabItem = NavItem<Tab> & { under?: Tab };
+
 /**
  * Mục quản trị theo nhóm việc (ADMINOPS-13): trước đây là một dải 24 tab cuộn ngang. Khoá `k` giữ nguyên để link cũ
  * (`/admin?tab=orders&pancake=attention`...) vẫn mở đúng chỗ. Mỗi mục chỉ nằm ở một nhóm: "Hay dùng" không chép mục của nhóm khác.
  */
-const NAV_GROUPS: NavGroup<Tab>[] = [
+const NAV_GROUPS: { label: string; items: TabItem[] }[] = [
   {
     label: 'Hay dùng',
     items: [
@@ -147,11 +150,11 @@ const NAV_GROUPS: NavGroup<Tab>[] = [
   {
     label: 'Đại lý và đối tác',
     items: [
-      { k: 'dealers', label: 'Đại lý' },
+      { k: 'dealers', label: 'Đại lý', keywords: 'hồ sơ đại lý duyệt hồ sơ giấy tờ bậc đại lý chiết khấu' },
+      { k: 'dealerAccounts', label: 'Công nợ đại lý', under: 'dealers', keywords: 'đại lý & công nợ đại lý dư nợ hạn mức ghi nhận thanh toán trả nợ báo đã chuyển' },
+      { k: 'dealerClaims', label: 'Thưởng đại lý', under: 'dealers', keywords: 'thưởng đại lý yêu cầu nhận thưởng trao thưởng mốc doanh số' },
+      { k: 'dealerPrices', label: 'Lịch sử giá đại lý', under: 'dealers', keywords: 'lịch sử giá đại lý đổi giá sỉ' },
       { k: 'b2bInquiries', label: 'Quà doanh nghiệp', keywords: 'báo giá quà tặng doanh nghiệp b2b công ty hộp quà tết hoa sự kiện' },
-      { k: 'dealerClaims', label: 'Thưởng đại lý' },
-      { k: 'dealerAccounts', label: 'Đại lý & công nợ' },
-      { k: 'dealerPrices', label: 'Lịch sử giá đại lý' },
       { k: 'commissionRates', label: 'Hoa hồng & giá sỉ' },
       { k: 'payouts', label: 'Thuế TNCN hoa hồng' },
       { k: 'merchantProducts', label: 'Duyệt SP đối tác' },
@@ -187,6 +190,27 @@ const NAV_GROUPS: NavGroup<Tab>[] = [
 ];
 export const TABS = NAV_GROUPS.flatMap((g) => g.items);
 export const DEFAULT_TAB: Tab = 'inbox';
+
+const tabItem = (k: string) => TABS.find((t) => t.k === k);
+
+/** Các tab người xem mở được trong cùng mục menu với `k`, đúng thứ tự hàng tab; tab đứng riêng thì chỉ có chính nó. */
+export function tabsOf(k: string, allowed: ReadonlySet<Tab>): Tab[] {
+  const root = tabItem(k)?.under ?? k;
+  return TABS.filter((t) => (t.k === root || t.under === root) && allowed.has(t.k)).map((t) => t.k);
+}
+
+/** Mục menu của tab: các tab gộp dùng chung mục mang khoá của tab đầu tiên người xem mở được. */
+export const navItemOf = (tab: Tab, allowed: ReadonlySet<Tab>): Tab => tabsOf(tab, allowed)[0] ?? tab;
+
+/** Tab cần mở khi chọn mục `k` từ ô "Tìm mục": chữ gõ chỉ có trong từ khoá của một tab gộp thì vào thẳng tab đó. Dưới 4 ký tự khớp bỏ dấu quá rộng nên chỉ nhận nguyên từ có dấu ("nợ"). */
+export function tabForQuery(k: Tab, query: string): Tab {
+  const q = fold(query.trim());
+  const text = (t: TabItem) => `${t.label} ${t.keywords ?? ''}`;
+  const has = (t: TabItem | undefined) => !!t && (q.length < 4 ? words(text(t)).includes(words(query)) : fold(text(t)).includes(q));
+  if (!q || has(tabItem(k))) return k;
+  const root = tabItem(k)?.under ?? k;
+  return TABS.filter((t) => t.under === root).find(has)?.k ?? k;
+}
 
 /** Mục menu dẫn sang trang riêng, không phải tab: nên không nằm trong `Tab`, `NAV_GROUPS` hay `STAFF_TABS` mà chỉ gắn vào menu của ADMIN (xem `adminNavGroups`). */
 type AdminPageKey = 'catalogWpImages' | 'ecoFacts' | 'searchTerms' | 'guide' | 'goLive' | 'stockReconcile' | 'restockPlan' | 'packingDesk' | 'sellerLinks' | 'shortLinks' | 'eventWheel' | 'wheelCampaign' | 'promoRoi' | 'reminderPreview' | 'campaignWatch' | 'weeklyReport' | 'repurchaseCalls';
@@ -335,9 +359,14 @@ export const ADMIN_SCREENS: readonly { key: string; label: string }[] = SCREENS.
 export function adminNavGroups(allowed: ReadonlySet<Tab>, isAdmin: boolean, perms: readonly string[] = []): NavGroup<NavKey>[] {
   const pageLinks = (k: Tab): NavItem<NavKey>[] =>
     (ADMIN_PAGE_LINKS[k] ?? []).filter((l) => isAdmin || (l.staff !== undefined && perms.includes(l.staff)));
+  // Mục chung mang tên của tab gốc và từ khoá của mọi tab người xem mở được, để ô "Tìm mục" vẫn ra khi gõ tên cũ.
+  const menuItem = ({ under, ...i }: TabItem): NavItem<Tab> => {
+    const keywords = tabsOf(i.k, allowed).map((k) => tabItem(k)?.keywords).filter(Boolean).join(' ');
+    return { ...i, label: tabItem(under ?? i.k)?.label ?? i.label, ...(keywords ? { keywords } : {}) };
+  };
   return NAV_GROUPS.map((g) => ({
     ...g,
-    items: g.items.filter((i) => allowed.has(i.k)).flatMap((i): NavItem<NavKey>[] => [i, ...pageLinks(i.k)]),
+    items: g.items.filter((i) => allowed.has(i.k) && navItemOf(i.k, allowed) === i.k).flatMap((i): NavItem<NavKey>[] => [menuItem(i), ...pageLinks(i.k)]),
   })).filter((g) => g.items.length > 0);
 }
 
@@ -401,7 +430,7 @@ export function adminTabs(noel: NoelTabState, forMenu = false): ReadonlySet<Tab>
   return noel === 'on' || (noel === 'loading' && !forMenu) ? ALL_TABS : ALL_TABS_WITHOUT_NOEL;
 }
 
-/** Tab đầu tiên (theo thứ tự thanh bên) mà người xem được phép mở; nơi rơi về khi URL xin tab bị cấm. */
-export function firstAllowedTab(allowed: ReadonlySet<Tab>): Tab {
-  return TABS.find((t) => allowed.has(t.k))?.k ?? DEFAULT_TAB;
+/** Nơi mở khi URL xin tab bị cấm: tab chung mục mà người xem mở được (kế toán nhận link Hồ sơ đại lý thì vào Công nợ), không có thì tab đầu tiên theo thứ tự thanh bên. */
+export function fallbackTab(tab: Tab, allowed: ReadonlySet<Tab>): Tab {
+  return tabsOf(tab, allowed)[0] ?? TABS.find((t) => allowed.has(t.k))?.k ?? DEFAULT_TAB;
 }
