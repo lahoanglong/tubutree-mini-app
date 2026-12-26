@@ -17,14 +17,32 @@ export const ZONE_POPULAR_TERMS = {
 
 export const ZONE_SEARCH_MIN = 2;
 const DEBOUNCE_MS = 300;
+const PANEL = 'absolute inset-x-0 top-full z-10 mt-1 max-h-96 overflow-y-auto rounded-control border border-[color:var(--color-border-subtle)] bg-[color:var(--color-bg-surface)] shadow-lg';
 
 /**
  * Ô tìm trong một khu (Thực phẩm tươi, Hoa tươi): chỉ tìm trong gian hàng của khu (`storefront`), vì hàng khu bị ẩn khỏi tìm kiếm chung.
  * Gõ không dấu, gõ sai chính tả, từ đồng nghĩa do API xử lý (cùng đường `/products?q=` với tìm kiếm chung). Từ khoá gần đây dùng chung khoá lưu với ô tìm của cửa hàng.
  * Có `onSearch` là trang khu đang hiện kết quả của `initialQuery` (`?q=`): ô điền sẵn, không gợi ý lại đúng từ khoá đó; gửi thì gọi `onSearch(từ khoá)`, xoá ô
  * thì `onSearch('')` để về cả khu.
+ * `compact`: gợi ý và kết quả là tấm thả đè lên nội dung bên dưới, chỉ mở khi khách chạm vào ô, để ô tìm chiếm đúng một dòng.
  */
-export function ZoneSearch({ storefront, zone, initialQuery = '', onSearch }: { storefront: string; zone: keyof typeof ZONE_POPULAR_TERMS; initialQuery?: string; onSearch?: (term: string) => void }) {
+export function ZoneSearch({ storefront, zone, initialQuery = '', onSearch, compact = false }: { storefront: string; zone: keyof typeof ZONE_POPULAR_TERMS; initialQuery?: string; onSearch?: (term: string) => void; compact?: boolean }) {
+  const box = useRef<HTMLElement>(null);
+  const [open, setOpen] = useState(false);
+  const panelShown = !compact || open;
+  // Đóng theo chạm hoặc focus ra ngoài chứ không theo blur của ô: hạ bàn phím điện thoại cũng là blur, mà khách hạ bàn phím để xem kết quả.
+  useEffect(() => {
+    if (!compact || !open) return;
+    const away = (e: Event) => {
+      if (!(e.target instanceof Node && box.current?.contains(e.target))) setOpen(false);
+    };
+    document.addEventListener('pointerdown', away);
+    document.addEventListener('focusin', away);
+    return () => {
+      document.removeEventListener('pointerdown', away);
+      document.removeEventListener('focusin', away);
+    };
+  }, [compact, open]);
   const [q, setQ] = useState(initialQuery);
   const [seenQuery, setSeenQuery] = useState(initialQuery);
   if (initialQuery !== seenQuery) {
@@ -77,7 +95,18 @@ export function ZoneSearch({ storefront, zone, initialQuery = '', onSearch }: { 
   };
 
   return (
-    <section aria-label={fillCopy('zone.searchLabel')} data-testid="zone-search" className="my-3">
+    <section
+      ref={box}
+      aria-label={fillCopy('zone.searchLabel')}
+      data-testid="zone-search"
+      className={compact ? 'relative' : 'my-3'}
+      onKeyDown={(e) => {
+        if (!compact || !open || e.key !== 'Escape') return;
+        // Trình duyệt tự xoá chữ trong ô `type="search"` khi bấm Escape, và lượt xoá đó mở lại tấm vừa đóng.
+        e.preventDefault();
+        setOpen(false);
+      }}
+    >
       <form
         role="search"
         onSubmit={(e) => {
@@ -94,7 +123,12 @@ export function ZoneSearch({ storefront, zone, initialQuery = '', onSearch }: { 
           autoComplete="off"
           maxLength={100}
           value={q}
-          onChange={(e) => setQ(e.target.value)}
+          onFocus={() => setOpen(true)}
+          onClick={() => setOpen(true)}
+          onChange={(e) => {
+            setQ(e.target.value);
+            setOpen(true);
+          }}
           placeholder={fillCopy('zone.searchHint')}
           aria-label={fillCopy('zone.searchLabel')}
           className="min-h-11 min-w-0 flex-1 bg-transparent py-2 text-sm outline-none"
@@ -106,8 +140,8 @@ export function ZoneSearch({ storefront, zone, initialQuery = '', onSearch }: { 
         )}
       </form>
 
-      {!active && (
-        <div className="mt-2 space-y-2" data-testid="zone-search-hints">
+      {panelShown && !active && (
+        <div className={compact ? `${PANEL} space-y-2 p-3` : 'mt-2 space-y-2'} data-testid="zone-search-hints">
           {recent.length > 0 && (
             <div className="flex flex-wrap items-center gap-1.5">
               <History className="h-3.5 w-3.5 text-[color:var(--color-text-tertiary)]" aria-hidden="true" />
@@ -139,8 +173,8 @@ export function ZoneSearch({ storefront, zone, initialQuery = '', onSearch }: { 
         </div>
       )}
 
-      {suggesting && (
-        <div className="mt-2" aria-live="polite">
+      {panelShown && suggesting && (
+        <div className={compact ? (failed || items ? `${PANEL} p-2` : '') : 'mt-2'} aria-live="polite">
           {failed && <p role="alert" className="text-sm text-danger-fg">Chưa tìm được, bạn thử lại nhé.</p>}
           {!failed && items && items.length === 0 && <p data-testid="zone-search-empty" className="text-sm text-[color:var(--color-text-secondary)]">{fillCopy('zone.searchEmpty', { q: term })}</p>}
           {items && items.length > 0 && (

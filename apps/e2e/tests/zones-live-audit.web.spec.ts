@@ -148,7 +148,7 @@ test.describe('khu Hoa /hoa-tuoi (cỡ thật)', () => {
     expect(res?.status()).toBe(200);
     const all = await total(request, 'storefront=la-vie-est-belle');
     await expect(page.locator('.fz-grid > li')).toHaveCount(24);
-    await expect(page.locator('.fz-section-head')).toContainText(`${all} thiết kế`);
+    await expect(page.locator('.fz-top')).toContainText(`${all} thiết kế`);
     expect(await brokenImages(page, '.fz-grid')).toEqual([]);
     expect(await noHScroll(page)).toBe(true);
     await expect(page.locator('[data-zone-pager]')).toContainText(`Trang 1/${Math.ceil(all / 24)}`);

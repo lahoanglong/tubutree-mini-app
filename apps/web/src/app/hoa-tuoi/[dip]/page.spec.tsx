@@ -168,6 +168,17 @@ describe('/hoa-tuoi/<dịp>: lối đi và trang chia buồn', () => {
     expect(usual.querySelector('[data-testid="zone-cross-sell"]')).not.toBeNull();
     expect(usual.querySelector('[aria-label="Tầm giá"]')).not.toBeNull();
   });
+  it('hoa lên đầu: tiêu đề, phạm vi giao, ô tìm, bộ lọc rồi tới lưới; giới thiệu, nhãn tiệm, hỏi đáp và chuyển khu nằm sau lưới', async () => {
+    serve(30, { flowerZoneEnabled: true, zoneCards: [{ key: 'food', slug: 'chodeli' }] });
+    const c = await view('sinh-nhat');
+    const order = ['h1', '[data-testid="zone-delivery-notes"]', '[data-testid="zone-search"]', '.fz-filters', '.fz-grid', '.fz-lede', '.fz-lede ~ [data-testid="flower-partner-badge"]', '[data-testid="occasion-faq"]', '[data-testid="zone-switcher"]', '.fz-foot'];
+    const all = [...c.querySelectorAll('*')];
+    const at = order.map((s) => all.indexOf(c.querySelector(s)!));
+    expect(at).not.toContain(-1);
+    expect(at).toEqual([...at].sort((a, b) => a - b));
+    // Ô tìm gợi ý "hoa sinh nhật": trang chia buồn không có.
+    expect((await view('chia-buon')).querySelector('[data-testid="zone-search"]')).toBeNull();
+  });
   it('lưới dùng chung tự nạp flower-zone.css: vào thẳng trang dịp không qua /hoa-tuoi vẫn có kiểu dáng', () => {
     expect(readFileSync(path.resolve(__dirname, '../flower-grid.tsx'), 'utf8')).toContain("import '@/components/flower/flower-zone.css';");
   });

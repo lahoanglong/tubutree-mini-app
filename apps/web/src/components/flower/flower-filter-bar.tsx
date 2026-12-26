@@ -3,10 +3,12 @@ import { FLOWER_OCCASIONS, type FlowerOccasionKey } from '@tubutree/app-core/flo
 import { FLOWER_KINDS, FLOWER_PRICE_BANDS, isFiltered, type FlowerFilter } from '@tubutree/app-core/zone-filters';
 import { FLOWER_SUBCATEGORIES } from '@tubutree/app-core/zone-subcategories';
 import { flowerHref } from '@/lib/flower-occasions';
+import { FlowerKinds } from './flower-kinds';
 
 /**
- * Bộ lọc khu hoa: loại hoa (bó, giỏ, lan hồ điệp, kệ, thông Noel), dịp tặng và tầm giá. Chỉ là liên kết (máy chủ render, không JS): mỗi lựa chọn là một địa chỉ `?loai=…&dip=…&gia=…`, bấm lại
- * lựa chọn đang chọn thì bỏ lọc. Kiểu dáng `.fz-filters` ở flower-zone.css (màu Editorial Floral).
+ * Bộ lọc khu hoa: loại hoa (bó, giỏ, lan hồ điệp, kệ, thông Noel), dịp tặng và tầm giá. Chỉ là liên kết (máy chủ render, chạy được khi chưa có JS): mỗi lựa chọn là một địa chỉ `?loai=…&dip=…&gia=…`, bấm lại
+ * lựa chọn đang chọn thì bỏ lọc. Tất cả nằm trên một hàng: dịp và giá là chip, loại hoa gập trong một nút ghi loại đang chọn.
+ * Kiểu dáng `.fz-filters` ở flower-zone.css (màu Editorial Floral).
  */
 export function FlowerFilterBar({ base, filter, counts, availableOccasions, occasionPages }: { base: string; /** Dịp có trang riêng: chip dẫn thẳng tới đó thay vì qua một lượt 301. */ occasionPages?: readonly FlowerOccasionKey[]; filter: FlowerFilter; counts?: Readonly<Record<string, number>>; availableOccasions?: readonly FlowerOccasionKey[] }) {
   const toggleKind = (key: FlowerFilter['kind']): FlowerFilter => ({ ...filter, kind: filter.kind === key ? null : key });
@@ -20,8 +22,7 @@ export function FlowerFilterBar({ base, filter, counts, availableOccasions, occa
   return (
     <section className="fz-filters" aria-label="Lọc hoa" data-testid="flower-filters">
       {kinds.length > 0 && (
-        <nav aria-label="Loại hoa">
-          <span className="fz-filters-label">Loại hoa</span>
+        <FlowerKinds label={kinds.find((k) => k.key === filter.kind)?.label ?? 'Loại hoa'} on={filter.kind !== null}>
           <ul>
             {kinds.map((k) => (
               <li key={k.key}>
@@ -31,34 +32,34 @@ export function FlowerFilterBar({ base, filter, counts, availableOccasions, occa
               </li>
             ))}
           </ul>
-        </nav>
+        </FlowerKinds>
       )}
-      {occasions.length > 0 && (
-        <nav aria-label="Dịp tặng">
-          <span className="fz-filters-label">Dịp tặng</span>
+      <div className="fz-filters-scroll">
+        {occasions.length > 0 && (
+          <nav aria-label="Dịp tặng">
+            <ul>
+              {occasions.map((o) => (
+                <li key={o.key}>
+                  <Link href={flowerHref(toggleOcc(o.key), occasionPages)} aria-current={filter.occasion === o.key ? 'true' : undefined} className="fz-filter-chip" prefetch={false}>
+                    {o.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        )}
+        <nav aria-label="Tầm giá">
           <ul>
-            {occasions.map((o) => (
-              <li key={o.key}>
-                <Link href={flowerHref(toggleOcc(o.key), occasionPages)} aria-current={filter.occasion === o.key ? 'true' : undefined} className="fz-filter-chip" prefetch={false}>
-                  {o.label}
+            {FLOWER_PRICE_BANDS.map((b) => (
+              <li key={b.key}>
+                <Link href={flowerHref(toggleBand(b.key), occasionPages)} aria-current={filter.band === b.key ? 'true' : undefined} className="fz-filter-chip" prefetch={false}>
+                  {b.label}
                 </Link>
               </li>
             ))}
           </ul>
         </nav>
-      )}
-      <nav aria-label="Tầm giá">
-        <span className="fz-filters-label">Tầm giá</span>
-        <ul>
-          {FLOWER_PRICE_BANDS.map((b) => (
-            <li key={b.key}>
-              <Link href={flowerHref(toggleBand(b.key), occasionPages)} aria-current={filter.band === b.key ? 'true' : undefined} className="fz-filter-chip" prefetch={false}>
-                {b.label}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </nav>
+      </div>
       {isFiltered(filter) && (
         <p className="fz-filters-clear">
           <Link href={base} prefetch={false}>Bỏ lọc</Link>
