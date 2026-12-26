@@ -2945,6 +2945,18 @@ button.tubu-cart-total { cursor: pointer; }
   outline: 2px solid var(--color-border-focus);
   outline-offset: 2px;
 }
+/* Máy tính: dải thấp lại để nút mua có trong màn đầu; từ xl tiêu đề và các bậc chung một dòng. Câu "Đang giảm…" thế chỗ tiêu đề (tiêu đề vẫn là tên của
+   nhóm nút) nên bấm + ở Số lượng không làm phần bên dưới nhảy. Vùng chạm của bậc vẫn 44px (`tubu-hit-44`). */
+@media (min-width: 768px) {
+  .tubu-qty-tier { padding: 4px 12px; }
+  .tubu-qty-tier[data-saving] .tubu-qty-tier-title { display: none; }
+  .tubu-qty-tier-pills { margin-top: 4px; }
+  .tubu-qty-tier-pill { min-height: 36px; padding: 4px 8px; }
+}
+@media (min-width: 1280px) {
+  .tubu-qty-tier { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+  .tubu-qty-tier-pills { margin-top: 0; }
+}
 .tubu-qty-tier-nudge {
   box-sizing: border-box;
   display: inline-flex;

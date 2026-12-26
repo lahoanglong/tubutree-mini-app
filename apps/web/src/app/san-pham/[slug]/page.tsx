@@ -67,7 +67,6 @@ import { PdpQuickSpecs } from './pdp-quick-specs';
 import { pdpQuickSpecs } from '@tubutree/app-core/commerce/pdp-quick-specs';
 import { PdpQa } from './pdp-qa';
 import { pdpOriginView } from '@tubutree/app-core/commerce/pdp-origin';
-import BackLink from '@/components/back-link';
 import { ShopTopBar } from '@/components/mini/shop-top-bar';
 import { PAGE_WIDE } from '@/lib/page-frame';
 import { phoneBandPad, phoneBrandLabel } from '@/lib/phone-ui';
@@ -215,10 +214,14 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
     categoryTrail.length > 0 ? { trail: categoryTrail, products: pdpCategoryLinks(sameCategory?.data, { currentId: product.id, exclude: related }) } : null;
   const linkRefill = shownRefill ? pdpRefillLink(shownRefill) : null;
   const hasLinkHub = linkFaq.length > 0 || linkCategory !== null || linkRefill !== null;
-  const subscribeBlock = (
-    <div data-section="pdp-subscribe" className="empty:hidden md:mt-3 md:[&>.tubu-buy-modes]:px-0 md:[&>.tubu-rebuy]:px-0">
+  const buyNotes = (
+    <div data-section="pdp-buy-notes" className="empty:hidden md:mt-3 md:[&>.tubu-rebuy]:px-0">
       <ZoneDeliveryNotes lines={zoneLines} initialConfig={publicConfig} className="mx-4 mb-2 md:mx-0" />
       <PdpRebuyRow productId={product.id} slug={product.slug} productName={product.name} variations={product.variations} blocked={!!unavailableText} />
+    </div>
+  );
+  const buyModes = (
+    <div data-section="pdp-subscribe" className="empty:hidden md:mt-3 md:[&>.tubu-buy-modes]:px-0">
       <PdpBuyModeStrip
         slug={product.slug}
         variations={product.variations}
@@ -244,17 +247,8 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   );
 
   return (
-    <main data-page-bleed className={`${PAGE_WIDE} py-6 max-md:px-0 max-md:py-0`}>
-      <BackLink
-        href="/"
-        crumbs={[
-          { label: 'Trang chủ', href: '/' },
-          { label: product.brand, href: brandHref ?? undefined },
-          { label: product.name },
-        ]}
-      >
-        ← Về trang chủ
-      </BackLink>
+    <main data-page-bleed className={`${PAGE_WIDE} pb-6 pt-2 max-md:px-0 max-md:py-0`}>
+      {/* Không có đường dẫn chữ: thương hiệu và tên món đứng ngay đầu khối thông tin, lối về Trang chủ là logo. Máy tìm kiếm đọc BreadcrumbList ở JSON-LD. */}
       <RecordRecentlyViewed slug={product.slug} name={product.name} thumbnail={product.thumbnail ?? product.images[0] ?? null} />
       <ProductViewTracker
         slug={product.slug}
@@ -354,8 +348,8 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
 
               {/* Gốc AddToCart là `contents` ở điện thoại; khung khối này là khối thường nên chip và Số lượng nằm đúng chỗ HTML (lớp `order` bên trong không còn tác dụng).
                   Hàng chip không tự có đệm trên (vốn nối tiếp dải Vận chuyển), nên khung tách dải và đệm thay; một phân loại thì dải Số lượng tự tách.
-                  Dòng nhỏ "Bạn đã mua · Mua lại" rồi MỘT dải chọn cách mua (Mua lẻ / Túi Refill / Định kỳ) nằm ngay sau Số lượng (`beforeActions`): điện thoại
-                  nối liền dải phân loại như Mini App, máy tính nằm trên hai nút mua; cả hai rỗng thì không chiếm chỗ. Từ md hai dòng thẳng lề với cột thông tin. */}
+                  Dòng nhỏ "Bạn đã mua · Mua lại" (`beforeActions`) rồi MỘT dải chọn cách mua (Mua lẻ / Túi Refill / Định kỳ, `afterActions`): điện thoại hai khối nối
+                  liền sau Số lượng như Mini App, máy tính có hai nút mua ở giữa; rỗng thì không chiếm chỗ. Từ md hai dòng thẳng lề với cột thông tin. */}
               {product.variations.length > 0 ? (
                 <div
                   data-pdp-block="variations"
@@ -371,11 +365,15 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
                     productId={product.id}
                     initialConfig={publicConfig}
                     refillPair={chipPair}
-                    beforeActions={subscribeBlock}
+                    beforeActions={buyNotes}
+                    afterActions={buyModes}
                   />
                 </div>
               ) : (
-                subscribeBlock
+                <>
+                  {buyNotes}
+                  {buyModes}
+                </>
               )}
 
               <div data-pdp-block="shipping" className="mt-3 max-md:mt-2">

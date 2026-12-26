@@ -37,6 +37,23 @@ describe('QuantityTierStrip (web)', () => {
     expect(onSelect).toHaveBeenCalledWith(3);
   });
 
+  it('PDP: nút có nhãn đủ cho điện thoại và nhãn ngắn từ md; đang giảm thì báo cho CSS để câu tiết kiệm thế chỗ tiêu đề', () => {
+    const at = (qty: number) => {
+      const r = render(<QuantityTierStrip tiers={TIERS} currentQty={qty} unitPrice={100_000} />);
+      mounted.push(r);
+      return r.container.querySelector<HTMLElement>('[data-testid="quantity-tier-strip"]')!;
+    };
+    const idle = at(1);
+    const pill = idle.querySelector('[data-testid="qty-tier-pill-2"]')!;
+    expect(Array.from(pill.children).map((s) => [s.className, s.textContent])).toEqual([
+      ['md:hidden', 'Mua từ 2 giảm 5%'],
+      ['hidden md:inline', 'Từ 2 giảm 5%'],
+    ]);
+    expect(pill.getAttribute('aria-label')).toBe('Chọn số lượng 2 để giảm 5%');
+    expect(idle.hasAttribute('data-saving')).toBe(false);
+    expect(at(2).getAttribute('data-saving')).toBe('true');
+  });
+
   it('compact (Giỏ hàng): vẽ dòng nhắc bấm được và nhãn đã giảm khi ở bậc cao nhất', () => {
     const onSelect = vi.fn();
     const r1 = render(<QuantityTierStrip tiers={TIERS} currentQty={1} unitPrice={100_000} compact onSelectQty={onSelect} />);

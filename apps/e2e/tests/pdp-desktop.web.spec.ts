@@ -83,6 +83,15 @@ test.describe('Web khách: trang sản phẩm khổ máy tính', () => {
     await expect(add).toBeInViewport({ ratio: 1 });
     const box = (await add.boundingBox())!;
     expect(box.y + box.height).toBeLessThanOrEqual(VIEWPORT.height);
+    // Dải "Mua lẻ, Định kỳ" nằm dưới hai nút mua, cả khi nhìn lẫn khi bấm Tab từ nút Mua ngay.
+    const buy = page.getByTestId('pdp-buy-now');
+    const modes = page.getByTestId('pdp-buy-modes');
+    await expect(modes).toBeVisible();
+    const buyBox = (await buy.boundingBox())!;
+    expect((await modes.boundingBox())!.y).toBeGreaterThanOrEqual(buyBox.y + buyBox.height);
+    await buy.focus();
+    await page.keyboard.press('Tab');
+    await expect(modes.getByRole('button').first()).toBeFocused();
 
     const scrollers = await page.evaluate(() =>
       Array.from(document.querySelectorAll('main *'))

@@ -1,6 +1,7 @@
 'use client';
 
 // Nguồn: apps/miniapp/src/components/ui/quantity-tier-strip.tsx (cùng tên, cùng props, cùng lớp CSS tubu-qty-tier-* ở mini.css).
+import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
 import { quantityTierCartNudge, quantityTierPdpView, type QuantityTier } from '@tubutree/app-core/commerce/quantity-tier';
 
 export interface QuantityTierStripProps {
@@ -61,7 +62,7 @@ export function QuantityTierStrip({
   const view = quantityTierPdpView(tiers, currentQty, unitPrice);
   if (!view) return null;
   return (
-    <div data-testid="quantity-tier-strip" className="tubu-qty-tier">
+    <div data-testid="quantity-tier-strip" data-saving={view.activeSaveText ? 'true' : undefined} className="tubu-qty-tier">
       <div className="tubu-qty-tier-head">
         <span className="tubu-qty-tier-title">{view.title}</span>
         {view.activeSaveText && (
@@ -86,7 +87,8 @@ export function QuantityTierStrip({
               className="tubu-press tubu-hit-44 tubu-qty-tier-pill"
               onClick={() => clickable && onSelectQty?.(pill.minQty)}
             >
-              {pill.label}
+              <span className="md:hidden">{pill.label}</span>
+              <span className="hidden md:inline">{fillWebCopy('pdp.tierShort', { n: pill.minQty, pct: pill.discountPct })}</span>
             </button>
           );
         })}

@@ -110,6 +110,7 @@ export default function AddToCart({
   productId,
   initialConfig,
   beforeActions = null,
+  afterActions = null,
   refillPair = null,
 }: {
   slug: string;
@@ -124,11 +125,13 @@ export default function AddToCart({
   productId?: string;
   /** Cấu hình công khai máy chủ đã đọc: cờ `catalog.unit_price_enabled` có ngay trong HTML nên dòng giá theo đơn vị của chip không chèn sau khi tải. */
   initialConfig?: PublicConfig;
-  /**
-   * Khối nằm sau Số lượng và trước hai nút Thêm vào giỏ / Mua ngay của máy tính (trang sản phẩm: dải Mua lẻ | Định kỳ), để khách chọn cách mua rồi
-   * mới bấm mua như ở điện thoại. Điện thoại không đổi: khối vẫn ngay sau Số lượng, hai nút ở thanh dính đáy.
-   */
+  /** Khối nằm sau Số lượng, trên hai nút Thêm vào giỏ / Mua ngay của máy tính (trang sản phẩm: ghi chú giao hàng, dòng "Mua lại"). */
   beforeActions?: ReactNode;
+  /**
+   * Khối nằm ngay dưới hai nút mua của máy tính (trang sản phẩm: dải Mua lẻ | Định kỳ, lối sang gói Refill), để nút mua có trong màn đầu. Hai nút đó ẩn dưới md
+   * nên ở điện thoại khối vẫn liền sau `beforeActions` và trước thanh dính đáy: một thứ tự HTML đúng cho cả thứ tự nhìn lẫn thứ tự Tab ở mọi khổ.
+   */
+  afterActions?: ReactNode;
   /**
    * Gói Refill đã ghép với chai này, chỉ khi cờ `catalog.refill_variant_ui_enabled` bật (và cặp còn hàng): thêm MỘT chip "Túi/Can Refill {lượng}" vào cùng nhóm chọn Loại (W301/R2).
    * Gói KHÔNG nằm trong `variations` (không lẫn vào giỏ khách, mã mua chung, Giờ vàng, Báo khi có hàng, bảng chọn phân loại): chọn chip thì giá đầu trang là giá gói và nút
@@ -636,6 +639,7 @@ export default function AddToCart({
           </button>
         </div>
         {beforeActions}
+        {afterActions}
       </>
     );
   }
@@ -683,10 +687,10 @@ export default function AddToCart({
           data-section="pdp-variation-chips"
           className={`tubu-pdp-order-5 ${phoneBandPad} max-md:pb-3`}
         >
-          <div id="variation-label" className="text-sm font-semibold text-[color:var(--color-text-primary)] max-md:sr-only">
+          <div id="variation-label" className="sr-only">
             {fillWebCopy('pdp.variation')}
           </div>
-          <div className="mt-2 flex flex-wrap gap-2 max-md:mt-0">
+          <div className="flex flex-wrap gap-2">
             {variations.map((v) => (
               <VariationChip
                 key={v.id}
@@ -728,21 +732,20 @@ export default function AddToCart({
         </div>
       )}
 
-      {/* Điện thoại: dòng tồn kho nằm ở khối thông tin chính ngay dưới giá như Mini App (`PdpLowStock`), nên ẩn ở đây. */}
-      {buyable && selected && !refillActive && (
-        <p
-          data-testid={selected.stock <= LOW_STOCK_NOTICE ? 'atc-low-stock' : 'atc-stock-label'}
-          className={`mt-3 text-sm max-md:hidden ${selected.stock <= LOW_STOCK_NOTICE ? 'font-medium text-warning-fg' : 'text-[var(--color-text-secondary)]'}`}
-        >
-          {stockText(selected.stock)}
-        </p>
-      )}
-
       {/* Chip Refill đang chọn: gói thêm từng túi/can một qua giỏ nhanh, nên không có ô Số lượng của chai (đổi số lượng ở giỏ). */}
       {!refillActive && (
-        <div data-section="pdp-quantity" className={`mt-4 flex items-center gap-3 tubu-pdp-order-6 max-md:justify-between ${phoneBand}`}>
+        <div data-section="pdp-quantity" className={`mt-3 flex items-center gap-3 tubu-pdp-order-6 max-md:justify-between ${phoneBand}`}>
           <span className="text-sm font-semibold text-[color:var(--color-text-primary)] md:hidden">Số lượng</span>
           <QuantitySelector value={qty} max={maxQty} onChange={setQty} />
+          {/* Điện thoại: dòng tồn kho nằm ở khối thông tin chính ngay dưới giá như Mini App (`PdpLowStock`), nên ẩn ở đây. */}
+          {buyable && selected && (
+            <p
+              data-testid={selected.stock <= LOW_STOCK_NOTICE ? 'atc-low-stock' : 'atc-stock-label'}
+              className={`min-w-0 text-sm max-md:hidden ${selected.stock <= LOW_STOCK_NOTICE ? 'font-medium text-warning-fg' : 'text-[var(--color-text-secondary)]'}`}
+            >
+              {stockText(selected.stock)}
+            </p>
+          )}
         </div>
       )}
       {/* Mua quá giới hạn Giờ vàng mỗi khách (máy chủ tính cả dòng giá thường) hoặc giỏ đã có sẵn phân loại này (Mua ngay thanh toán cả dòng): nói trước ở đây, các nút đã ghi đúng số đó. Chỉ đẩy phần bên dưới, không dịch ô Số lượng. */}
@@ -756,14 +759,14 @@ export default function AddToCart({
         )}
       </div>
       {beforeActions}
-      {/* Từ md: hai nút mua nằm sau Số lượng và khối chọn cách mua, mỗi nút một hàng (cột thông tin ~344px ở 768 không đủ cho "Thêm vào giỏ · giá"
+      {/* Từ md: hai nút mua nằm sau Số lượng, trên khối chọn cách mua, mỗi nút một hàng (cột thông tin ~344px ở 768 không đủ cho "Thêm vào giỏ · giá"
           cạnh nút khác mà không gãy chữ). Dưới md hai nút nằm ở thanh dính đáy (bên dưới). */}
       {refillActive && refillChip ? (
         <RefillChipBuy
           chip={refillChip}
           productId={productId ?? ''}
           testId="pdp-add-to-cart"
-          className={`${ui.btnPrimary} mt-4 hidden w-full whitespace-nowrap tabular-nums md:inline-flex`}
+          className={`${ui.btnPrimary} mt-3 hidden w-full whitespace-nowrap tabular-nums md:inline-flex`}
           label={`Thêm vào giỏ · ${formatVnd(packLine?.total ?? refillChip.price)}`}
           busyLabel="Đang thêm…"
         />
@@ -778,7 +781,7 @@ export default function AddToCart({
         disabled={cannotBuy}
         aria-busy={addBusy}
         aria-disabled={locked || undefined}
-        className={`${ui.btnSecondary} mt-4 hidden w-full whitespace-nowrap tabular-nums md:inline-flex`}
+        className={`${ui.btnSecondary} mt-3 hidden w-full whitespace-nowrap tabular-nums md:inline-flex`}
       >
         {addLabel}
       </button>
@@ -800,6 +803,7 @@ export default function AddToCart({
       <div role="status" className={`hidden space-y-1 text-sm md:block ${hasStatus ? 'mt-3' : ''}`}>
         {statusBody}
       </div>
+      {afterActions}
 
       {showRestock && restock.guestEnabled && !refillActive && productId && (
         <>
