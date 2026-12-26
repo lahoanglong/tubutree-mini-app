@@ -227,8 +227,9 @@ describe('admin/page — tab tải lười (F5)', () => {
   it('page.tsx chỉ là khung: mọi tab dựng trong trang đều khai bằng next/dynamic, không còn tab viết thẳng trong tệp', () => {
     const src = readFileSync(resolve(__dirname, 'page.tsx'), 'utf8');
     const lazy = new Set([...src.matchAll(/^const (\w+) = (?:dynamic|lazyTab)\(/gm)].map((m) => m[1]!));
-    const rendered = [...src.matchAll(/\{active === '\w+'[^<]*?<(\w+)/g)].map((m) => m[1]!);
-    expect(rendered.length).toBeGreaterThan(50);
+    const rendered = [...src.matchAll(/\{(?:active === '\w+'|isReportTab\(active\))[^<]*?<(\w+)/g)].map((m) => m[1]!);
+    expect(rendered.length).toBeGreaterThanOrEqual(50);
+    expect(rendered).toContain('ReportsTab');
     // Trang mặc định và dải báo MSS (không import, không gọi API) là phần của khung.
     const shell = new Set(['OpsInboxTab', 'OrdersMssBanner']);
     expect(rendered.filter((c) => !lazy.has(c) && !shell.has(c))).toEqual([]);

@@ -14,12 +14,12 @@ import { NotificationTemplatesTab } from './notification-templates-tab';
 import { OpsHealthTab } from './ops-health-tab';
 import { OpsInboxTab } from './ops-inbox-tab';
 import { PosCreditsTab } from './pos-credits-tab';
-import { ReportsTab } from './reports-tab';
 import { ReviewsTab } from './reviews-tab';
 import { StorefrontsTab } from './storefronts-tab';
 import { SubscriptionsTab } from './subscriptions-tab';
 import { WasteTab } from './waste-tab';
 import { byText, click, flush, render, type Rendered } from '@/test-utils/dom';
+import { ReportsHarness } from '@/test-utils/reports-harness';
 
 let mounted: Rendered[] = [];
 afterEach(() => {
@@ -44,7 +44,7 @@ const TABS: [string, () => ReactElement][] = [
   ['Sức khoẻ hệ thống', () => <OpsHealthTab />],
   ['Việc cần xử lý', () => <OpsInboxTab onOpen={() => undefined} />],
   ['Tích điểm tại quầy', () => <PosCreditsTab />],
-  ['Báo cáo', () => <ReportsTab />],
+  ['Báo cáo', () => <ReportsHarness />],
   ['Đánh giá', () => <ReviewsTab />],
   ['Gian hàng', () => <StorefrontsTab />],
   ['Gói định kỳ', () => <SubscriptionsTab />],
