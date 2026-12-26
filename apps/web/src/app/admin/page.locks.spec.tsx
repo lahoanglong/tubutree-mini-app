@@ -1053,7 +1053,7 @@ describe('Tạo mã giảm giá', () => {
     return document.body;
   };
   const open = async () => openForm(await mount('coupons'));
-  const create = (c: HTMLElement) => btnByText(c, 'Tạo mã giảm giá');
+  const create = (c: HTMLElement) => btnByText(c, /^(Tạo mã giảm giá|Đang tạo…)$/);
   const msg = (c: HTMLElement, text: string) => [...c.querySelectorAll('p')].find((p) => p.textContent === text);
 
   it('chạm đúp trong cùng khung hình chỉ tạo một mã', async () => {

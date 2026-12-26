@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Search } from 'lucide-react';
@@ -43,6 +43,10 @@ export function CouponList({ actions }: { actions?: ReactNode } = {}) {
     queryKey: ['admin-coupons', page, keyword, status],
     queryFn: () => listCoupons({ page, limit: PAGE_SIZE, q: keyword, status }),
   });
+  const { data } = q;
+  useEffect(() => {
+    if (data) setEditing((cur) => cur && (data.data.find((c) => c.id === cur.id) ?? cur));
+  }, [data]);
   const patch = useMutation({
     mutationFn: (v: { id: string; body: Parameters<typeof updateCoupon>[1]; done: string }) => updateCoupon(v.id, v.body),
     onSuccess: (_r, v) => {
@@ -138,7 +142,11 @@ export function CouponList({ actions }: { actions?: ReactNode } = {}) {
           placeholder="Tìm mã"
           maxLength={64}
           value={keyword}
-          onChange={(e) => search(e.target.value)}
+          onChange={(e) => {
+            // Gõ ở màn rộng rồi thu nhỏ hay xoay máy: ô tìm phải còn hiện khi danh sách đang lọc theo nó.
+            setSearchOpen(true);
+            search(e.target.value);
+          }}
           className={`${FIELD_CLASS} ${TOUCH_H} ${searchOpen ? '' : 'hidden'} order-last w-full md:order-none md:block md:w-36 lg:w-48`}
         />
         <div className="hidden flex-wrap gap-1 md:flex" role="group" aria-label="Lọc trạng thái mã">

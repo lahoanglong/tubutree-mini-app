@@ -2930,10 +2930,8 @@ describe('admin/page — tab Flash Sale: nhập liệu rõ ràng, sửa và xoá
     await flush();
     expect(mocks.updateFlashSale).toHaveBeenCalledWith('s9', { startAt: '2031-01-02T01:30:00.000Z' });
 
-    // API giả không đổi dữ liệu nên giờ vừa gõ vẫn khác bản đã tải: đóng ngăn phải hỏi, rồi mới bỏ.
     await closeDrawer();
-    await answerDialog(true);
-    expect(drawer()).toBeNull();
+    expect(drawer(), 'đã lưu nên đóng không hỏi').toBeNull();
     await openSaleDrawer(page);
     await closeDrawer();
     expect(drawer()).toBeNull();

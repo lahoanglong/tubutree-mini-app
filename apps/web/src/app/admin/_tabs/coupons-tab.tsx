@@ -140,7 +140,8 @@ function CouponCreateDrawer({ refresh, onClose, onCreated }: { refresh: () => Pr
       title="Tạo mã giảm giá"
       dirty={startPending || endPending || JSON.stringify(f) !== JSON.stringify(EMPTY_COUPON)}
       canSubmit={hasVisibleText(f.code) && !moneyBad && !valueProblem.blocked && !startPending && !endPending && !endBeforeStart && !endAlreadyPast}
-      pending={create.isPending}
+      // Mã trùng: khoá còn giữ tới khi danh sách tải lại, nhưng lời lỗi đã hiện thì phải cho đóng ngăn.
+      pending={create.isPending && !error}
       pendingLabel="Đang tạo…"
       error={error}
       onSubmit={() => create.mutate()}

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useInfiniteQuery, useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { formatVnd } from '@/lib/shop-client';
 import {
@@ -57,7 +57,10 @@ export function FlashSalesTab() {
   const [creating, setCreating] = useState(false);
   // Giữ bản chụp: đợt vừa kết thúc rời bộ lọc "Chưa kết thúc" khi danh sách tải lại, ngăn đang sửa vẫn phải còn.
   const [openSale, setOpenSale] = useState<AdminFlashSaleSummary | null>(null);
-  const current = openSale && (sales.find((s) => s.id === openSale.id) ?? openSale);
+  const { data } = q;
+  useEffect(() => {
+    if (data) setOpenSale((cur) => cur && (data.pages.flatMap((p) => p.items).find((s) => s.id === cur.id) ?? cur));
+  }, [data]);
   const [msg, setMsg] = useState<AdminMsg | null>(null);
   const inline = useToastedMessage(msg);
 
@@ -108,7 +111,9 @@ export function FlashSalesTab() {
           }}
         />
       )}
-      {current && <FlashSaleDrawer key={current.id} sale={current} onClose={() => setOpenSale(null)} />}
+      {openSale && (
+        <FlashSaleDrawer key={openSale.id} sale={openSale} onSaved={(patch) => setOpenSale((cur) => cur && { ...cur, ...patch })} onClose={() => setOpenSale(null)} />
+      )}
     </div>
   );
 }
@@ -219,22 +224,39 @@ function FlashSaleRow({ sale, onEdit }: { sale: AdminFlashSaleSummary; onEdit: (
 }
 
 /** Ngăn sửa một đợt: bật/tắt, xoá, tên và giờ, sản phẩm. Đang gửi thì chưa cho đóng, để lỗi trả về còn chỗ hiện. */
-function FlashSaleDrawer({ sale, onClose }: { sale: AdminFlashSaleSummary; onClose: () => void }) {
+function FlashSaleDrawer({
+  sale,
+  onSaved,
+  onClose,
+}: {
+  sale: AdminFlashSaleSummary;
+  /** Phần vừa ghi xong: đợt có thể rời bộ lọc đang xem nên không trông vào danh sách tải lại. */
+  onSaved: (patch: Partial<Pick<AdminFlashSaleSummary, 'title' | 'startAt' | 'endAt' | 'isActive'>>) => void;
+  onClose: () => void;
+}) {
   const qc = useQueryClient();
   const { confirm, dialog } = useConfirm();
   const refresh = () => qc.invalidateQueries({ queryKey: ['admin-flash-sales'] });
   const [rowErr, setRowErr] = useState<string | null>(null);
   const toggleActive = useMutation({
-    mutationFn: () => updateFlashSale(sale.id, { isActive: !sale.isActive }),
+    mutationFn: (isActive: boolean) => updateFlashSale(sale.id, { isActive }),
     // Chờ danh sách mới về rồi mới nhả nút: bấm lại trên trạng thái cũ sẽ gửi trùng lệnh vừa rồi.
-    onSuccess: () => { setRowErr(null); return settleWithin(refresh()); },
+    onSuccess: (_r, isActive) => {
+      setRowErr(null);
+      onSaved({ isActive });
+      return settleWithin(refresh());
+    },
     onError: (e) => setRowErr(actionErrorText(e)),
   });
   const notStarted = new Date(sale.startAt).getTime() > Date.now();
   const state = flashSaleState(sale);
   const delSale = useMutation({
     mutationFn: () => deleteFlashSale(sale.id),
-    onSuccess: () => { void refresh(); onClose(); },
+    onSuccess: () => {
+      // Chỉ danh sách: làm mới cả chi tiết sẽ hỏi lại đợt vừa xoá và nhận 404.
+      void qc.invalidateQueries({ queryKey: ['admin-flash-sales', 'list'] });
+      onClose();
+    },
     onError: (e) => setRowErr(actionErrorText(e)),
   });
   // Tắt đợt đang bật làm giá sale biến mất với khách ngay (kể cả đợt đang chạy), nên hỏi trước; bật lại thì chạy luôn.
@@ -249,7 +271,7 @@ function FlashSaleDrawer({ sale, onClose }: { sale: AdminFlashSaleSummary; onClo
       });
       if (!ok) return;
     }
-    toggleActive.mutate();
+    toggleActive.mutate(!sale.isActive);
   };
   const askDeleteSale = async () => {
     const ok = await confirm({
@@ -269,15 +291,19 @@ function FlashSaleDrawer({ sale, onClose }: { sale: AdminFlashSaleSummary; onClo
   const changed = draft.title !== original.title || draft.startAt !== original.startAt || draft.endAt !== original.endAt;
   const draftWindowError = flashWindowOrderError(draft.startAt, draft.endAt);
   const saveEdit = useMutation({
-    mutationFn: () =>
-      updateFlashSale(sale.id, {
+    mutationFn: async () => {
+      const patch = {
         ...(draft.title !== original.title ? { title: draft.title.trim() } : {}),
         ...(draft.startAt !== original.startAt ? { startAt: vnLocalToIso(draft.startAt) ?? invalidVnTime() } : {}),
         ...(draft.endAt !== original.endAt ? { endAt: vnLocalToIso(draft.endAt) ?? invalidVnTime() } : {}),
-      }),
+      };
+      await updateFlashSale(sale.id, patch);
+      return patch;
+    },
     onMutate: () => setRowErr(null),
-    onSuccess: () => {
+    onSuccess: (patch) => {
       setDraft((cur) => ({ ...cur, title: cur.title.trim() }));
+      onSaved(patch);
       return settleWithin(refresh());
     },
     onError: (e) => setRowErr(actionErrorText(e)),
@@ -351,7 +377,7 @@ function FlashSaleDrawer({ sale, onClose }: { sale: AdminFlashSaleSummary; onClo
           )}
         </div>
         <div className="border-t border-stone-200 pt-3">
-          <FlashSaleItemsPanel sale={sale} ended={state === 'ended'} onDirtyChange={setItemDirty} onBusyChange={setItemBusy} />
+          <FlashSaleItemsPanel sale={sale} ended={state === 'ended'} deleting={delSale.isPending || delSale.isSuccess} onDirtyChange={setItemDirty} onBusyChange={setItemBusy} />
         </div>
       </div>
       {dialog}
@@ -359,23 +385,34 @@ function FlashSaleDrawer({ sale, onClose }: { sale: AdminFlashSaleSummary; onClo
   );
 }
 
+const withFlag = (set: ReadonlySet<string>, id: string, on: boolean): ReadonlySet<string> => {
+  if (set.has(id) === on) return set;
+  const next = new Set(set);
+  if (on) next.add(id);
+  else next.delete(id);
+  return next;
+};
+
 const EMPTY_ITEM = { variationId: '', flashPrice: '', quota: '', perUserLimit: '' };
 
 function FlashSaleItemsPanel({
   sale,
   ended,
+  deleting,
   onDirtyChange,
   onBusyChange,
 }: {
   sale: AdminFlashSaleSummary;
   ended: boolean;
+  /** Đợt đang bị xoá: ngừng hỏi chi tiết, kẻo lần làm mới sau khi xoá nhận 404. */
+  deleting: boolean;
   onDirtyChange: (dirty: boolean) => void;
   onBusyChange: (busy: boolean) => void;
 }) {
   const qc = useQueryClient();
   const { confirm, dialog } = useConfirm();
   // Item chỉ tải khi mở đợt; làm mới cả danh sách (số item) lẫn chi tiết sau mỗi thay đổi.
-  const detail = useQuery({ queryKey: ['admin-flash-sales', 'detail', sale.id], queryFn: () => getFlashSale(sale.id) });
+  const detail = useQuery({ queryKey: ['admin-flash-sales', 'detail', sale.id], queryFn: () => getFlashSale(sale.id), enabled: !deleting });
   const refresh = () => qc.invalidateQueries({ queryKey: ['admin-flash-sales'] });
   const items = detail.data?.items ?? [];
   const [rowErr, setRowErr] = useState<string | null>(null);
@@ -405,8 +442,12 @@ function FlashSaleItemsPanel({
     onError: (e) => setItemErr(actionErrorText(e)),
   });
   const itemReady = !!item.variationId.trim() && vndNum(item.flashPrice) >= 1 && Number(item.quota) >= 1;
-  const dirty = !ended && Object.values(item).some((v) => v !== '');
-  const busy = addItem.isPending || delItem.isPending;
+  const [dirtyOrders, setDirtyOrders] = useState<ReadonlySet<string>>(new Set());
+  const [busyOrders, setBusyOrders] = useState<ReadonlySet<string>>(new Set());
+  const markOrderDirty = useCallback((id: string, on: boolean) => setDirtyOrders((cur) => withFlag(cur, id, on)), []);
+  const markOrderBusy = useCallback((id: string, on: boolean) => setBusyOrders((cur) => withFlag(cur, id, on)), []);
+  const dirty = dirtyOrders.size > 0 || (!ended && Object.values(item).some((v) => v !== ''));
+  const busy = busyOrders.size > 0 || addItem.isPending || delItem.isPending;
   useEffect(() => onDirtyChange(dirty), [dirty, onDirtyChange]);
   useEffect(() => onBusyChange(busy), [busy, onBusyChange]);
 
@@ -434,7 +475,15 @@ function FlashSaleItemsPanel({
                 </span>
               ) : null}
             </span>
-            <FlashItemOrder key={`${it.id}:${it.sortOrder ?? 0}`} itemId={it.id} sortOrder={it.sortOrder} label={variationLabels.labelFor(it.variationId)} onSaved={() => void refresh()} />
+            <FlashItemOrder
+              key={`${it.id}:${it.sortOrder ?? 0}`}
+              itemId={it.id}
+              sortOrder={it.sortOrder}
+              label={variationLabels.labelFor(it.variationId)}
+              onSaved={() => settleWithin(refresh())}
+              onDirtyChange={markOrderDirty}
+              onBusyChange={markOrderBusy}
+            />
             <button
               onClick={async () => {
                 const label = variationLabels.labelFor(it.variationId);

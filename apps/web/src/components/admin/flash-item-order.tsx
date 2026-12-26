@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { updateFlashItemOrder } from '@/lib/admin-client';
 import { BTN_XS_SECONDARY, FIELD_CLASS, TOUCH_H } from './ui';
@@ -20,7 +20,22 @@ export function parseSortOrder(raw: string): number | null {
  * Ô "Thứ tự" của một món trong đợt Giờ vàng: số nhỏ lên trước trong khung (mặc định 0, cùng số thì món rẻ trước).
  * Lưu bằng nút, không lưu khi rời ô, để gõ dở rồi bấm sang chỗ khác không đổi thứ tự khách đang thấy.
  */
-export function FlashItemOrder({ itemId, sortOrder, label, onSaved }: { itemId: string; sortOrder?: number; label: string; onSaved: () => void }) {
+export function FlashItemOrder({
+  itemId,
+  sortOrder,
+  label,
+  onSaved,
+  onDirtyChange,
+  onBusyChange,
+}: {
+  itemId: string;
+  sortOrder?: number;
+  label: string;
+  /** Trả Promise thì nút còn báo đang lưu tới khi Promise xong. */
+  onSaved: () => void | Promise<unknown>;
+  onDirtyChange?: (itemId: string, dirty: boolean) => void;
+  onBusyChange?: (itemId: string, busy: boolean) => void;
+}) {
   const saved = sortOrder ?? 0;
   const [value, setValue] = useState(String(saved));
   const [err, setErr] = useState<string | null>(null);
@@ -29,11 +44,21 @@ export function FlashItemOrder({ itemId, sortOrder, label, onSaved }: { itemId: 
     mutationFn: (n: number) => updateFlashItemOrder(itemId, n),
     onSuccess: () => {
       setErr(null);
-      onSaved();
+      return onSaved();
     },
     onError: (e) => setErr(actionErrorText(e)),
   });
   const invalid = value.trim() !== '' && parsed === null;
+  const dirty = value !== String(saved);
+  const busy = save.isPending;
+  useEffect(() => {
+    onDirtyChange?.(itemId, dirty);
+    return () => onDirtyChange?.(itemId, false);
+  }, [itemId, dirty, onDirtyChange]);
+  useEffect(() => {
+    onBusyChange?.(itemId, busy);
+    return () => onBusyChange?.(itemId, false);
+  }, [itemId, busy, onBusyChange]);
 
   return (
     <span className="flex shrink-0 flex-wrap items-center gap-1 text-xs">
