@@ -15,6 +15,9 @@ Bám cơ chế đang có (nút lùi nổi, `BackLink`, `PageHeader`), chỉ bỏ
 ## Ngoại lệ: nút lùi trạng thái trong trang
 `/cong-dong/su-kien` và `storefront-section-detail` có nút lùi `onClick` đóng màn con. Nút đó đổi trạng thái chứ không đi link nên không thay bằng `BackLink` được; nó nằm trong danh sách cho phép ChevronLeft. Việc gộp với nút lùi nổi trên điện thoại được xử lý riêng, không thuộc spec này.
 
+## Ngoại lệ: dải Mua xoay vòng
+`/san-pham?filter=subscription` (`components/catalog/browse-view.tsx`) thuộc Ưu đãi nhưng nằm trên trang gốc `/san-pham`, nên không có nút lùi nổi. Lối "Về Ưu đãi" nằm ngay trong dải quyền lợi ở mọi cỡ màn hình, điện thoại chỉ hiện chevron. `BackLink` không vẽ được dạng này nên file được import `ChevronLeft`. Trang vẫn chỉ có một lối lùi.
+
 ## Spec chặn (`apps/web/src/app/nav-rules.spec.ts`)
 - Đỏ khi một file vừa có `<BackLink ... crumbs=...>` vừa có `<PageHeader ... backHref=...>`.
 - Đỏ khi một file ngoài danh sách cho phép import `ChevronLeft`.

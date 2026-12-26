@@ -127,7 +127,7 @@ test.describe('Bàn đóng gói (390 px, một tay)', () => {
     await shot(p, 'hom-nay-390-the-dong-goi');
     await cards.first().tap();
     await expect(p).toHaveURL(/status=CONFIRMED&queue=to_pack/);
-    await expect(p.getByText('Đang xem đơn cần đóng gói, cũ nhất trước.')).toBeVisible();
+    await expect(p.getByRole('group', { name: 'Đang lọc' }).locator('[data-active-filter="queue"]')).toHaveText('Đơn cần đóng gói, cũ nhất trước');
     // Tab còn gọi cùng đường này để đếm số trên chip, nên tìm đúng lời gọi của hàng đợi thay vì lời gọi cuối.
     await expect.poll(() => api.callsTo('GET', '/admin/orders').find((c) => c.query.get('queue') === 'to_pack')?.query.get('order')).toBe('asc');
     expect(await noHorizontalOverflow(p)).toBeLessThanOrEqual(0);

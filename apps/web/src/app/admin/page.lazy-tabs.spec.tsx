@@ -264,6 +264,8 @@ describe('admin/page — tab tải lười (F5)', () => {
       );
     });
     const item = (label: string) => [...host.querySelectorAll<HTMLButtonElement>('nav[aria-label="Mục quản trị"] button')].find((b) => b.textContent?.trim() === label)!;
+    // Mã giảm giá nằm trong nhóm mặc định gập: mở nhóm rồi mới có mục để rê.
+    act(() => host.querySelector<HTMLButtonElement>('nav[aria-label="Mục quản trị"] [role="group"][aria-label="Khuyến mãi và điểm"] button[aria-expanded="false"]')!.click());
     // Mỗi bản giả chỉ ghi tên một lần cho cả tệp: ca đứng trước không được mở hai tab này, nếu không ca này đỏ vì lý do khác.
     loaded.length = 0;
     // `import()` của cả khối có thể quá 50 ms khi máy CI bận: chờ đủ số tab, rồi thêm 50 ms để tab nạp thừa cũng kịp lộ ra.

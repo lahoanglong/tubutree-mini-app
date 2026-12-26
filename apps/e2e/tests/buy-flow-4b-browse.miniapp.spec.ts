@@ -252,7 +252,7 @@ test.describe('Buy-flow 4b — Danh mục / Tìm kiếm', () => {
 
   test('Mở mới /browse bằng điều hướng thường (không phải Back) luôn bắt đầu từ đầu trang dù đã lưu vị trí cuộn', async ({ page, api }) => {
     // Trang chủ → Duyệt là đổi tab (thay mục, W165) nên không còn PUSH; lối PUSH tới hub /browse (khoá cuộn rỗng) là nút "Khám phá ngay" của Giỏ trống. Hub đủ dài để cuộn khi màn thấp.
-    await page.setViewportSize({ width: 375, height: 360 });
+    await page.setViewportSize({ width: 375, height: 280 });
     mockDiscovery(api);
     mockSession(api, makeUser({ id: 'u-empty-cart', fullName: 'Khách giỏ trống' }));
     await page.goto('/cart');

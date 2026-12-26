@@ -13,6 +13,7 @@ const CHEVRON_LEFT_ALLOWED = [
   'components/product-gallery.tsx', // ảnh trước/sau
   'components/review-media-lightbox.tsx', // ảnh trước/sau
   'components/scroll-rail.tsx', // nút cuộn ngang
+  'components/catalog/browse-view.tsx', // lối về Ưu đãi trong dải Mua xoay vòng (xem mục Ngoại lệ của docs)
   'components/catalog/numbered-pager.tsx', // phân trang
   'components/shop-page/shop-pager.tsx', // phân trang
   'components/game/matcher/matcher-flow.tsx', // bước trước trong luồng
