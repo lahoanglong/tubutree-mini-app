@@ -756,6 +756,7 @@ for (const frame of FRAMES) {
       const w = watch(page);
       await openAdmin(page);
       await gotoNav(page, 'Sản phẩm');
+      await page.getByRole('tab', { name: 'Danh mục', exact: true }).click();
       const tree = page.getByRole('region', { name: 'Quản lý cây danh mục' });
       await expect(tree.getByRole('heading', { name: 'Cây danh mục' })).toBeVisible();
       await expect(tree).toContainText('Tầng 1: 8/8 · tối đa 8 mục con mỗi mục');

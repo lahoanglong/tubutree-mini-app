@@ -137,7 +137,7 @@ test.describe('Admin: cây danh mục và gán sản phẩm', () => {
   test('↑↓ bằng bàn phím đổi thứ tự, báo vị trí mới và focus vẫn ở nút vừa bấm (375px)', async ({ page, api }) => {
     mockAdmin(api);
     await page.setViewportSize({ width: 375, height: 812 });
-    await page.goto('/admin?tab=productCategories');
+    await page.goto('/admin?tab=productCategories#danh-muc');
     await expect(page.getByRole('heading', { name: 'Cây danh mục' })).toBeVisible({ timeout: 20_000 });
     await expect(page.getByText('Tầng 1: 3/8 · tối đa 8 mục con mỗi mục')).toBeVisible();
     await shot(page, 'tree-375.png');
@@ -164,7 +164,7 @@ test.describe('Admin: cây danh mục và gán sản phẩm', () => {
   test('đủ 8 mục con thì nút thêm của mục đó bị khoá kèm lý do; gốc khác vẫn thêm được (375px)', async ({ page, api }) => {
     mockAdmin(api, fullParentTree());
     await page.setViewportSize({ width: 375, height: 812 });
-    await page.goto('/admin?tab=productCategories');
+    await page.goto('/admin?tab=productCategories#danh-muc');
     await expect(page.getByRole('heading', { name: 'Cây danh mục' })).toBeVisible({ timeout: 20_000 });
     const add = page.getByRole('button', { name: 'Thêm mục con vào "Nhà bếp"' });
     await expect(add).toBeDisabled();
@@ -178,7 +178,7 @@ test.describe('Admin: cây danh mục và gán sản phẩm', () => {
     const msg = 'Danh mục "Giặt tẩy" đã đủ 8 mục con. Xoá bớt một mục con trước khi thêm.';
     api.post('/admin/categories', reply(400, { message: msg }));
     await page.setViewportSize({ width: 375, height: 812 });
-    await page.goto('/admin?tab=productCategories');
+    await page.goto('/admin?tab=productCategories#danh-muc');
     await expect(page.getByRole('heading', { name: 'Cây danh mục' })).toBeVisible({ timeout: 20_000 });
     await page.getByRole('button', { name: 'Thêm mục con vào "Giặt tẩy"' }).click();
     await page.getByRole('textbox', { name: 'Tên mục con mới của "Giặt tẩy"' }).fill('Nước giặt');
@@ -191,7 +191,7 @@ test.describe('Admin: cây danh mục và gán sản phẩm', () => {
   test('chuyển mục: chọn đích chưa ghi gì, bấm nút "Chuyển" mới gửi PATCH (375px)', async ({ page, api }) => {
     mockAdmin(api);
     await page.setViewportSize({ width: 375, height: 812 });
-    await page.goto('/admin?tab=productCategories');
+    await page.goto('/admin?tab=productCategories#danh-muc');
     await expect(page.getByRole('heading', { name: 'Cây danh mục' })).toBeVisible({ timeout: 20_000 });
     await page.getByRole('combobox', { name: 'Chuyển "Giặt tẩy" sang mục khác' }).selectOption({ label: 'Vào "Nhà bếp"' });
     const confirm = page.getByRole('button', { name: 'Chuyển "Giặt tẩy" vào "Nhà bếp"' });
@@ -208,7 +208,7 @@ test.describe('Admin: cây danh mục và gán sản phẩm', () => {
   test('thêm gốc, đổi tên và xoá có hỏi xác nhận (1280px)', async ({ page, api }) => {
     const tree = mockAdmin(api);
     await page.setViewportSize({ width: 1280, height: 900 });
-    await page.goto('/admin?tab=productCategories');
+    await page.goto('/admin?tab=productCategories#danh-muc');
     await expect(page.getByRole('heading', { name: 'Cây danh mục' })).toBeVisible({ timeout: 20_000 });
 
     await page.getByRole('button', { name: 'Thêm danh mục gốc' }).click();
@@ -248,8 +248,8 @@ test.describe('Admin: cây danh mục và gán sản phẩm', () => {
     expect(call.query.get('uncategorized')).toBe('1');
     expect(call.query.get('onSale')).toBe('1');
     await expect(page).toHaveURL(/tab=productCategories/);
-    await expect(page.getByRole('button', { name: /^Đang bán, chưa có danh mục \(1\)$/ })).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.getByRole('button', { name: 'Mở rộng' })).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.getByRole('button', { name: 'Bỏ lọc: Đang bán, chưa có danh mục' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Lọc (1)' })).toHaveAttribute('aria-expanded', 'false');
     // Số hàng khớp số trên thẻ: p2 đã có danh mục và p3 đang tắt nên không hiện.
     await expect(page.getByText('1 sản phẩm khớp bộ lọc')).toBeVisible();
     await expect(page.getByRole('checkbox', { name: /^Chọn (?!tất cả)/ })).toHaveCount(1);

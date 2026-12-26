@@ -88,7 +88,7 @@ describe('Thẻ số lượt mở màn', () => {
     expect(row).toContain('Quản trị viên 3');
     expect(c.textContent).toContain('Đếm từ 20/12/2026');
     const unused = c.querySelector('details')!.textContent!;
-    expect(unused).toContain('Kiểm tra catalog');
+    expect(unused).toContain('Kiểm tra sản phẩm');
     expect(unused).not.toContain('Đơn hàng');
   });
 

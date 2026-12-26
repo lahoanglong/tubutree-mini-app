@@ -34,7 +34,7 @@ interface CategorySuggestionList {
 }
 
 /**
- * Admin, tab "Kiểm tra catalog", thẻ "Gán danh mục hàng loạt" ở 1440px: mở bảng gợi ý, chọn mọi gợi ý từ 90%, sửa chip một dòng cần xem,
+ * Admin, mục "Kiểm tra sản phẩm", tab Danh mục, thẻ "Gán danh mục hàng loạt" ở 1440px: mở bảng gợi ý, chọn mọi gợi ý từ 90%, sửa chip một dòng cần xem,
  * bấm "Áp dụng N sản phẩm" và kiểm đúng thân POST; nhánh 409 tải lại bảng. Mọi lệnh gọi /api/ được giả, không đụng DB.
  * `CATEGORY_BULK_SCREENS_DIR=<thư mục>` thì chụp ảnh các trạng thái vào đó.
  */
@@ -208,7 +208,7 @@ test.describe('Admin: gán danh mục hàng loạt theo gợi ý (1440px)', () =
     api,
   }) => {
     mockCatalog(api);
-    await page.goto('/admin?tab=catalogQuality');
+    await page.goto('/admin?tab=catalogQuality#danh-muc');
     const card = page.getByRole('region', { name: 'Gán danh mục hàng loạt' });
     await expect(card).toBeVisible();
     // Chưa mở bảng thì không đọc gợi ý.
@@ -285,7 +285,7 @@ test.describe('Admin: gán danh mục hàng loạt theo gợi ý (1440px)', () =
         ],
       }),
     );
-    await page.goto('/admin?tab=catalogQuality');
+    await page.goto('/admin?tab=catalogQuality#danh-muc');
     const card = page.getByRole('region', { name: 'Gán danh mục hàng loạt' });
     await card.getByRole('button', { name: 'Mở bảng gợi ý' }).click();
     await card.getByRole('button', { name: /Chọn mọi gợi ý từ 90%/ }).click();
@@ -308,7 +308,7 @@ test.describe('Admin: gán danh mục hàng loạt theo gợi ý (1440px)', () =
       api,
     }) => {
       mockCatalog(api);
-      await page.goto('/admin?tab=catalogQuality');
+      await page.goto('/admin?tab=catalogQuality#danh-muc');
       const card = page.getByRole('region', { name: 'Gán danh mục hàng loạt' });
       await card.scrollIntoViewIfNeeded();
       await shot(page, 'admin-360-truoc.png');

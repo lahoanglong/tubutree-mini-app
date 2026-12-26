@@ -599,7 +599,7 @@ describe('admin/page — khung, đăng nhập, thanh tab', () => {
       'Cài đặt',
     ]);
     const items = [...nav.querySelectorAll('button:not([aria-expanded])')];
-    expect(items).toHaveLength(49);
+    expect(items).toHaveLength(48);
     expect(new Set(items.map(navLabel)).size, 'mỗi mục một chỗ').toBe(items.length);
     for (const b of items) expect(b.className).toContain('min-h-[44px]');
     const group = (label: string) =>
@@ -607,9 +607,9 @@ describe('admin/page — khung, đăng nhập, thanh tab', () => {
     expect(group('Đại lý và đối tác')).toEqual(
       expect.arrayContaining(['Lịch sử giá đại lý', 'Hoa hồng & giá sỉ', 'Đại lý & công nợ', 'Gian hàng']),
     );
-    expect(group('Bán hàng')).toContain('Kiểm tra catalog');
+    expect(group('Bán hàng')).toContain('Kiểm tra sản phẩm');
     expect(group('Bán hàng')).toContain('Xếp kệ');
-    expect(group('Bán hàng')).toContain('Cặp Refill');
+    expect(group('Bán hàng')).not.toContain('Cặp Refill');
     expect(group('Hay dùng')).toEqual(['Hôm nay', 'Đơn hàng', 'Sản phẩm', 'Cấu hình']);
     expect(group('Khách hàng')).toContain('Người dùng');
     expect(group('Đại lý và đối tác')).toEqual(expect.arrayContaining(['Đại lý', 'Duyệt SP đối tác']));
@@ -3692,15 +3692,15 @@ describe('admin/page — nhân viên theo nhóm việc (ADMINOPS-10)', () => {
     expect(container.textContent).not.toContain('Xuất CSV');
   });
 
-  it('nhân viên đủ mọi nhóm việc không thấy Kiểm tra catalog (API kiểm tra, soạn, duyệt, thống kê AI chỉ ADMIN): link ?tab=catalogQuality rơi về mục đầu và không gọi gì', async () => {
+  it('nhân viên đủ mọi nhóm việc không thấy Kiểm tra sản phẩm (API kiểm tra, soạn, duyệt, thống kê AI chỉ ADMIN): link ?tab=catalogQuality rơi về mục đầu và không gọi gì', async () => {
     mocks.auth = { user: { role: 'STAFF' }, status: 'authenticated', initialized: true };
     mocks.access = { role: 'STAFF', staffPermissions: ['CSKH', 'KHO', 'MARKETING', 'KE_TOAN'] };
     window.history.replaceState(null, '', '/admin?tab=catalogQuality');
     const api = mockFetch({});
     vi.stubGlobal('fetch', vi.fn(api.fn));
     const { container } = await mount();
-    expect(navItems(container)).not.toContain('Kiểm tra catalog');
-    expect(container.textContent).not.toContain('Kiểm tra chất lượng Catalog');
+    expect(navItems(container)).not.toContain('Kiểm tra sản phẩm');
+    expect(container.textContent).not.toContain('Kiểm tra giá, tồn kho và nội dung');
     expect(api.calls.some((c) => c.url.includes('/admin/catalog-quality') || c.url.includes('/admin/ai-advisor'))).toBe(false);
   });
 
@@ -5365,48 +5365,139 @@ describe('admin/page: Hôm nay, đơn chuyển khoản, người dùng thật (R
     expect(api.calls.some((c) => c.url.includes('/admin/reports/revenue') && c.url.includes(`from=${today}`) && c.url.includes(`to=${today}`))).toBe(true);
   });
 
-  it('mục "Kiểm tra catalog" nằm trong thanh điều hướng của quản trị viên và mở thẻ Kiểm tra chất lượng Catalog kèm thẻ AI tư vấn khách, chưa gọi lần kiểm cho tới khi bấm kiểm tra', async () => {
+  it('mục "Kiểm tra sản phẩm" nằm trong thanh điều hướng của quản trị viên và mở khối kiểm tra kèm thẻ AI tư vấn khách, chưa gọi lần kiểm cho tới khi bấm kiểm tra', async () => {
     window.history.replaceState(null, '', '/admin?tab=catalogQuality');
     const api = mockFetch({
       '/admin/ai-advisor/stats': { body: { since: '2026-11-12T01:04:00.000Z', total: 0, ok: 0, fallback: 0, latencyP95Ms: null, latencySamples: 0, topSkus: [] } },
     });
     vi.stubGlobal('fetch', vi.fn(api.fn));
     const { container } = await mount();
-    await waitFor(() => (container.textContent ?? '').includes('Kiểm tra chất lượng Catalog'));
-    expect([...container.querySelectorAll('nav[aria-label="Mục quản trị"] button')].some((b) => navLabel(b) === 'Kiểm tra catalog')).toBe(true);
+    await waitFor(() => (container.textContent ?? '').includes('Kiểm tra giá, tồn kho và nội dung'));
+    expect([...container.querySelectorAll('nav[aria-label="Mục quản trị"] button')].some((b) => navLabel(b) === 'Kiểm tra sản phẩm')).toBe(true);
     expect(container.textContent).toContain('Kiểm tra ngay');
     await waitFor(() => (container.textContent ?? '').includes('AI tư vấn khách'));
     expect(api.calls.some((c) => c.url.includes('/admin/catalog-quality/audit') || c.url.includes('/products'))).toBe(false);
   });
 
-  it('quản trị viên có lối vào "Bổ sung ảnh hàng loạt" ngay dưới "Kiểm tra catalog" trong nhóm Bán hàng: liên kết sang /admin/catalog-wp-images, bấm không đổi tab', async () => {
-    window.history.replaceState(null, '', '/admin?tab=orders');
-    const api = mockFetch({});
-    vi.stubGlobal('fetch', vi.fn(api.fn));
-    const { container } = await mount();
-    const group = container.querySelector('nav[aria-label="Mục quản trị"] [role="group"][aria-label="Bán hàng"]')!;
-    const rows = [...group.querySelectorAll('li')].map((li) => navLabel(li));
-    const at = rows.indexOf('Kiểm tra catalog');
-    expect(at).toBeGreaterThanOrEqual(0);
-    expect(rows[at + 1]).toBe('Bổ sung ảnh hàng loạt');
-    const a = group.querySelector<HTMLAnchorElement>('a[data-nav-item="catalogWpImages"]')!;
-    expect(a.getAttribute('href')).toBe('/admin/catalog-wp-images');
-    expect(a.className).toContain('min-h-[44px]');
-    a.addEventListener('click', (e) => e.preventDefault());
-    click(a);
-    await flush();
-    expect(window.location.search).toBe('?tab=orders');
-    expect(container.querySelector('nav[aria-label="Mục quản trị"] [aria-current="page"]')!.textContent).toContain('Đơn hàng');
-  });
+  describe('Sản phẩm và Kiểm tra sản phẩm: bốn mục menu cũ còn hai', () => {
+    const productApi = () => {
+      const api = mockFetch({
+        '/admin/product-categories/products': { body: { items: [], total: 0, nextCursor: null } },
+        '/admin/pancake/categories': { body: [] },
+        '/admin/categories': { body: { items: [], limits: { maxRoots: 8, maxChildren: 8 } } },
+        '/admin/refill-pairs': { body: { enabled: true, maxRatio: 3, rows: [], overrides: [], block: [], choices: { bottles: [], refills: [] } } },
+        '/admin/catalog-wp-images': { body: { items: [] } },
+      });
+      vi.stubGlobal('fetch', vi.fn(api.fn));
+      return api;
+    };
+    const tabs = (c: HTMLElement) => [...c.querySelectorAll<HTMLElement>('main [role="tab"]')];
+    const selected = (c: HTMLElement) => tabs(c).find((t) => t.getAttribute('aria-selected') === 'true')?.textContent;
+    const current = (c: HTMLElement) => navLabel(c.querySelector('nav[aria-label="Mục quản trị"] [aria-current="page"]')!);
+    const here = () => `${window.location.search}${window.location.hash}`;
 
-  it('nhân viên (kể cả đủ mọi nhóm việc) không thấy lối vào "Bổ sung ảnh hàng loạt": API ảnh WordPress chỉ nhận ADMIN', async () => {
-    mocks.auth = { user: { role: 'STAFF' }, status: 'authenticated', initialized: true };
-    mocks.access = { role: 'STAFF', staffPermissions: ['CSKH', 'KHO', 'MARKETING', 'KE_TOAN'] };
-    const api = mockFetch({});
-    vi.stubGlobal('fetch', vi.fn(api.fn));
-    const { container } = await mount();
-    expect(container.querySelector('nav[aria-label="Mục quản trị"] a[href="/admin/catalog-wp-images"]')).toBeNull();
-    expect(container.querySelector('nav[aria-label="Mục quản trị"]')!.textContent).not.toContain('Bổ sung ảnh hàng loạt');
+    it.each([
+      ['?tab=productCategories', 'Món', 'Sản phẩm'],
+      ['?tab=productCategories#danh-muc', 'Danh mục', 'Sản phẩm'],
+      ['?tab=refillPairs', 'Cặp Refill', 'Sản phẩm'],
+      ['?tab=catalogQuality', 'Lỗi dữ liệu', 'Kiểm tra sản phẩm'],
+      ['?tab=catalogQuality#thieu-anh', 'Thiếu ảnh', 'Kiểm tra sản phẩm'],
+      ['?tab=catalogQuality#gia', 'Giá', 'Kiểm tra sản phẩm'],
+      ['?tab=catalogQuality#danh-muc', 'Danh mục', 'Kiểm tra sản phẩm'],
+    ])('link %s mở tab "%s", menu sáng mục "%s"', async (url, tab, item) => {
+      productApi();
+      window.history.replaceState(null, '', `/admin${url}`);
+      const { container } = await mount();
+      await waitFor(() => tabs(container).length > 0);
+      expect(selected(container)).toBe(tab);
+      expect(current(container)).toBe(item);
+      expect(tabs(container).map((t) => t.textContent)).toEqual(item === 'Sản phẩm' ? ['Món', 'Danh mục', 'Cặp Refill'] : ['Lỗi dữ liệu', 'Thiếu ảnh', 'Giá', 'Danh mục']);
+      expect(here()).toBe(url);
+    });
+
+    it('bấm qua lại các tab đổi URL theo; bấm lại mục menu thì về tab đầu', async () => {
+      productApi();
+      window.history.replaceState(null, '', '/admin?tab=productCategories');
+      const { container } = await mount();
+      const go = async (name: string) => {
+        click(tabs(container).find((t) => t.textContent === name)!);
+        await flush();
+      };
+      await go('Danh mục');
+      expect(here()).toBe('?tab=productCategories#danh-muc');
+      await go('Cặp Refill');
+      expect(here()).toBe('?tab=refillPairs');
+      await go('Danh mục');
+      expect(here()).toBe('?tab=productCategories#danh-muc');
+      expect(selected(container)).toBe('Danh mục');
+      click([...container.querySelectorAll('nav[aria-label="Mục quản trị"] button')].find((b) => navLabel(b) === 'Sản phẩm')!);
+      await flush();
+      expect(here()).toBe('?tab=productCategories');
+      expect(selected(container)).toBe('Món');
+    });
+
+    it('menu của quản trị viên không còn mục Cặp Refill và Bổ sung ảnh hàng loạt; gõ tên cũ ở ô tìm rồi Enter vẫn tới đúng tab', async () => {
+      productApi();
+      const { container } = await mount();
+      const nav = container.querySelector('nav[aria-label="Mục quản trị"]')!;
+      expect(nav.textContent).not.toContain('Cặp Refill');
+      expect(nav.textContent).not.toContain('Bổ sung ảnh hàng loạt');
+      const search = nav.querySelector<HTMLInputElement>('input[type="search"]')!;
+      for (const [name, url] of [
+        ['Cặp Refill', '?tab=refillPairs'],
+        ['cây danh mục', '?tab=productCategories#danh-muc'],
+        ['Sản phẩm', '?tab=productCategories'],
+        ['Bổ sung ảnh hàng loạt', '?tab=catalogQuality#thieu-anh'],
+        ['bảng giá', '?tab=catalogQuality#gia'],
+        ['gán danh mục hàng loạt', '?tab=catalogQuality#danh-muc'],
+        ['Kiểm tra catalog', '?tab=catalogQuality'],
+      ] as const) {
+        typeInto(search, name);
+        act(() => {
+          search.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+        });
+        await flush();
+        expect(here(), name).toBe(url);
+      }
+    }, 20_000);
+
+    it('nhân viên MARKETING: menu có Cặp Refill, vào thẳng tab đó, không thấy tab Món và Danh mục, không gọi API sản phẩm', async () => {
+      mocks.auth = { user: { role: 'STAFF' }, status: 'authenticated', initialized: true };
+      mocks.access = { role: 'STAFF', staffPermissions: ['MARKETING'] };
+      const api = productApi();
+      window.history.replaceState(null, '', '/admin?tab=refillPairs');
+      const { container } = await mount();
+      await waitFor(() => [...container.querySelectorAll('h2')].some((h) => h.textContent === 'Cặp Refill'));
+      expect(current(container)).toBe('Cặp Refill');
+      expect(tabs(container)).toEqual([]);
+      expect(api.calls.some((c) => c.url.includes('/admin/product-categories'))).toBe(false);
+    });
+
+    it('nhân viên đủ mọi nhóm việc mở link của quản trị viên: rơi về mục đầu, URL không giữ tab con, không gọi API ảnh', async () => {
+      mocks.auth = { user: { role: 'STAFF' }, status: 'authenticated', initialized: true };
+      mocks.access = { role: 'STAFF', staffPermissions: ['CSKH', 'KHO', 'MARKETING', 'KE_TOAN'] };
+      const api = productApi();
+      window.history.replaceState(null, '', '/admin?tab=catalogQuality#thieu-anh');
+      const { container } = await mount();
+      expect(current(container)).toBe('Hôm nay');
+      expect(here()).toBe('');
+      expect(api.calls.some((c) => c.url.includes('/admin/catalog-wp-images'))).toBe(false);
+    });
+
+    it('từ thẻ thiếu ảnh ở Hôm nay: "Thêm ảnh hàng loạt" sang tab Thiếu ảnh; quay lại Sản phẩm từ menu thì không còn lọc', async () => {
+      const api = productApi();
+      const { container } = await mount();
+      click(container.querySelector('[data-inbox="productsMissingImage"]')!);
+      await flush();
+      expect(container.querySelector('button[aria-label="Bỏ lọc: Đang bán, thiếu ảnh"]')).not.toBeNull();
+      click([...container.querySelectorAll('button')].find((b) => b.textContent === 'Thêm ảnh hàng loạt')!);
+      await flush();
+      expect(here()).toBe('?tab=catalogQuality#thieu-anh');
+      await waitFor(() => selected(container) === 'Thiếu ảnh');
+      click([...container.querySelectorAll('nav[aria-label="Mục quản trị"] button')].find((b) => navLabel(b) === 'Sản phẩm')!);
+      await flush();
+      expect(api.calls.filter((c) => c.url.includes('/admin/product-categories/products')).at(-1)!.url).not.toContain('missingImage=1');
+    });
   });
 
   it('quản trị viên có lối vào chín trang riêng "Sự thật xanh", "Từ khoá tìm kiếm", "Cẩm nang", "Sự kiện quay quà", "Chiến dịch vòng quay", "Hiệu quả khuyến mãi", "Xem trước tin nhắc", "Link bán hàng" và "Link rút gọn" cuối nhóm Nội dung: liên kết đúng trang, đủ 44px, bấm không đổi tab', async () => {
@@ -5526,6 +5617,8 @@ describe('admin/page: Hôm nay, đơn chuyển khoản, người dùng thật (R
     const pages = fs
       .readdirSync(dir, { withFileTypes: true })
       .filter((d) => d.isDirectory() && fs.existsSync(path.join(dir, d.name, 'page.tsx')))
+      // Đường cũ chỉ chuyển hướng sang tab Thiếu ảnh của Kiểm tra sản phẩm, nên không có mục menu.
+      .filter((d) => d.name !== 'catalog-wp-images')
       .map((d) => `/admin/${d.name}`);
     expect(pages.length).toBeGreaterThan(0);
     // Màn thu ngân không có mục menu riêng: quản trị viên mở nó từ tab "Tích điểm tại quầy".
@@ -5726,7 +5819,10 @@ describe('admin/page: Hôm nay, đơn chuyển khoản, người dùng thật (R
     click(container.querySelector('[data-inbox="productsUncategorized"]')!);
     await flush();
     expect(window.location.search).toBe('?tab=productCategories');
-    const chip = [...container.querySelectorAll('button[aria-pressed="true"]')].find((b) => b.textContent?.startsWith('Đang bán, chưa có danh mục'));
+    expect(container.querySelector('button[aria-label="Bỏ lọc: Đang bán, chưa có danh mục"]')).not.toBeNull();
+    click(container.querySelector('button[aria-controls="product-filters"]')!);
+    await flush();
+    const chip =[...container.querySelectorAll('button[aria-pressed="true"]')].find((b) => b.textContent?.startsWith('Đang bán, chưa có danh mục'));
     expect(chip?.textContent).toBe('Đang bán, chưa có danh mục (3)');
     const last = api.calls.filter((c) => c.url.includes('/admin/product-categories/products')).at(-1)!.url;
     expect(last).toContain('uncategorized=1');

@@ -10,6 +10,7 @@ let mounted: Rendered[] = [];
 afterEach(() => {
   mounted.forEach((m) => m.unmount());
   mounted = [];
+  window.history.replaceState(null, '', '/');
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -91,7 +92,7 @@ describe('CatalogQualityTab', () => {
     const r = mount(<CatalogQualityTab />);
     await flush();
     expect(auditCalls(m)).toHaveLength(0);
-    expect(r.container.textContent).toContain('Kiểm tra chất lượng Catalog');
+    expect(r.container.textContent).toContain('Kiểm tra giá, tồn kho và nội dung');
     expect(byText(r.container, 'button', 'Kiểm tra ngay')).not.toBeNull();
     const toggle = r.container.querySelector<HTMLButtonElement>('button[aria-expanded]')!;
     expect(toggle.getAttribute('aria-expanded')).toBe('true');
@@ -159,7 +160,7 @@ describe('CatalogQualityTab', () => {
     expect(r.container.textContent).toContain('Không có sản phẩm nào thuộc bộ lọc này.');
     click(byText(r.container, 'button', 'Mọi tình trạng mô tả'));
     click(byText(r.container, 'button', 'Tất cả (5)'));
-    for (const b of Array.from(r.container.querySelectorAll('button'))) expect(b.className, b.textContent ?? '').toMatch(/min-h-\[44px\]/);
+    for (const b of Array.from(r.container.querySelectorAll('button'))) expect(b.className, b.textContent ?? '').toMatch(/min-h-(\[44px\]|11)/);
     for (const c of Array.from(r.container.querySelectorAll('ul[aria-label="Sản phẩm cần sửa"] input[type="checkbox"]'))) {
       expect(c.closest('label')!.className).toMatch(/min-h-\[44px\]/);
       expect(c.closest('label')!.className).toMatch(/min-w-\[44px\]/);
@@ -377,7 +378,32 @@ describe('CatalogQualityTab', () => {
     });
   });
 
-  it('thẻ Quét dữ liệu đứng đầu; thẻ SKU Pancake báo giá 0đ rồi thẻ AI tư vấn khách nằm dưới phần Kiểm tra, tự tải khi mở tab', async () => {
+  it('bốn tab con: Giá và Danh mục chỉ dựng khi mở; rời Lỗi dữ liệu rồi quay lại vẫn còn kết quả kiểm và món đã chọn', async () => {
+    const m = mockFetch(routes());
+    vi.stubGlobal('fetch', m.fn);
+    const r = mount(<CatalogQualityTab />);
+    await runCheck(r);
+    click(box(r, 'Sản phẩm trống mô tả'));
+    const tab = (name: string) => Array.from(r.container.querySelectorAll('[role="tab"]')).find((t) => t.textContent === name)!;
+    const shown = (text: string) => Array.from(r.container.querySelectorAll('h2, h3')).some((h) => h.textContent?.includes(text) && !h.closest('[hidden]'));
+    expect(m.calls.some((c) => c.url.includes('pancake-zero-price'))).toBe(false);
+    click(tab('Giá'));
+    await flush(10);
+    expect(window.location.hash).toBe('#gia');
+    for (const h of ['SKU Pancake báo giá 0đ hoặc quá thấp', 'Xem trước giá theo trạng thái khách', 'So bảng giá của chủ']) expect(shown(h), h).toBe(true);
+    expect(shown('AI tư vấn khách')).toBe(false);
+    click(tab('Danh mục'));
+    await flush(10);
+    expect(shown('Gán danh mục hàng loạt')).toBe(true);
+    click(tab('Lỗi dữ liệu'));
+    await flush(10);
+    expect(window.location.hash).toBe('');
+    expect(shown('AI tư vấn khách')).toBe(true);
+    expect(auditCalls(m)).toHaveLength(1);
+    expect(box(r, 'Sản phẩm trống mô tả').checked).toBe(true);
+  });
+
+  it('tab Lỗi dữ liệu: kết quả quét đứng đầu, thẻ AI tư vấn khách cuối cùng, tự tải khi mở tab', async () => {
     const m = mockFetch(routes({ '/admin/ai-advisor/stats': { body: { ...STATS, total: 5, ok: 4, fallback: 1, latencyP95Ms: 3200, latencySamples: 5, topSkus: [{ slug: 'a', name: 'Sản phẩm A', count: 3 }] } } }));
     vi.stubGlobal('fetch', m.fn);
     const r = mount(<CatalogQualityTab />);
@@ -385,14 +411,12 @@ describe('CatalogQualityTab', () => {
     const sections = Array.from(r.container.querySelectorAll('section'));
     expect(sections.map((s) => s.querySelector('h2')?.textContent)).toEqual([
       'Quét dữ liệu toàn bộ sản phẩm',
-      'Kiểm tra chất lượng CatalogThu gọn',
-      'SKU Pancake báo giá 0đ hoặc quá thấp',
+      'Kiểm tra giá, tồn kho và nội dungThu gọn',
       'AI tư vấn khách',
     ]);
-    expect(sections[3]!.textContent).toContain('Sản phẩm A');
+    expect(sections[2]!.textContent).toContain('Sản phẩm A');
     expect(m.calls.filter((c) => c.url.includes('/admin/catalog-quality/hygiene'))).toHaveLength(1);
     expect(m.calls.filter((c) => c.url.includes('/admin/ai-advisor/stats'))).toHaveLength(1);
-    expect(m.calls.filter((c) => c.url.includes('/admin/catalog-quality/pancake-zero-price'))).toHaveLength(1);
   });
 });
 
@@ -578,14 +602,17 @@ describe('CatalogQualityTab — bổ sung thành phần và ảnh ngay tại tab
     expect(auditCalls(m)).toHaveLength(1);
   });
 
-  it('có lối vào trang bổ sung ảnh hàng loạt (kéo-thả, dán) ngay cạnh bộ lọc "Thiếu ảnh"', async () => {
-    const m = mockFetch(routes());
+  it('tab Thiếu ảnh: bàn thêm ảnh hàng loạt chỉ hỏi WordPress khi mở tab', async () => {
+    const m = mockFetch(routes({ '/admin/catalog-wp-images': { body: { items: [] } } }));
     vi.stubGlobal('fetch', m.fn);
     const r = mount(<CatalogQualityTab />);
-    await runCheck(r);
-    const link = r.container.querySelector<HTMLAnchorElement>('a[href="/admin/catalog-wp-images"]');
-    expect(link?.textContent).toBe('Bổ sung ảnh hàng loạt (kéo-thả, dán ảnh)');
-    expect(/min-h-\[44px\]/.test(link!.className)).toBe(true);
+    await flush();
+    expect(m.calls.some((c) => c.url.includes('/admin/catalog-wp-images'))).toBe(false);
+    click(Array.from(r.container.querySelectorAll('[role="tab"]')).find((t) => t.textContent === 'Thiếu ảnh')!);
+    await flush(10);
+    expect(window.location.hash).toBe('#thieu-anh');
+    expect(m.calls.filter((c) => c.url.includes('/admin/catalog-wp-images'))).toHaveLength(1);
+    expect(r.container.textContent).toContain('Chưa có sản phẩm nào cần duyệt ảnh WordPress.');
   });
 });
 
