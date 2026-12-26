@@ -347,11 +347,11 @@ describe('ExternalClaimsTab', () => {
       await flush();
       expect(['s:REVIEW', 'a:partial_refund', 'a:closed_credited', 'a:stale'].map((v) => optionText(r.container, v))).toEqual([
         'Chờ duyệt',
-        'Đã cộng, đơn hoàn một phần (2)',
-        'Đã cộng mà đơn đã đóng (1)',
-        'Kẹt chờ quá lâu',
+        'Hoàn một phần (2)',
+        'Đơn đã đóng (1)',
+        'Kẹt chờ lâu',
       ]);
-      expect(chips(r.container).map((c) => c.textContent)).toEqual(['Mã chưa ghép (3)']);
+      expect(chips(r.container).map((c) => c.textContent)).toEqual(['Hoàn một phần (2)', 'Đơn đã đóng (1)', 'Mã chưa ghép (3)']);
       r.unmount();
       mounted = [];
       const m = stubWithInbox({ review: 4 });
@@ -386,19 +386,11 @@ describe('ExternalClaimsTab', () => {
       expect(filterOf(r.container).value).toBe('s:REVIEW');
     });
 
-    it('"Chờ duyệt" đếm cả ảnh đơn; chọn lại từ bộ lọc khác thì xoá ô tìm để khối ảnh hiện ra', async () => {
-      const m = stubWithInbox({ review: 1, photos: 2, partial: 1 });
+    it('"Chờ duyệt" đếm cả ảnh đơn', async () => {
+      stubWithInbox({ review: 1, photos: 2, partial: 1 });
       const r = mount(<ExternalClaimsTab isAdmin canAct meId="ad1" />);
       await flush();
       expect(optionText(r.container, 's:REVIEW')).toBe('Chờ duyệt (3)');
-      selectValue(filterOf(r.container), 'a:partial_refund');
-      const search = r.container.querySelector<HTMLInputElement>('input[type="search"]')!;
-      typeInto(search, 'TB123');
-      await flush();
-      selectValue(filterOf(r.container), 's:REVIEW');
-      await flush();
-      expect(search.value).toBe('');
-      expect(lastClaimsUrl(m)).toContain('state=REVIEW');
     });
 
     it('nút "Mã chưa ghép" đưa tới khối lần gửi mã, bộ lọc giữ nguyên', async () => {

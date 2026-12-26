@@ -51,6 +51,9 @@ function Row({ label, value, tone, note }: { label: string; value: string; tone:
   );
 }
 
+export const useExternalPointsReadiness = () =>
+  useQuery({ queryKey: ['admin-external-points-readiness'], queryFn: getExternalPointsReadiness, staleTime: 60_000 });
+
 /** Nhãn các mục hỏng. Yêu cầu chờ duyệt không tính: đó là việc hằng ngày, đã có danh sách ngay trên màn. */
 export function readinessProblems(r: ExternalPointsReadiness): string[] {
   const failed = r.checks.filter((c) => !c.ok && c.key !== 'review_backlog').map((c) => readinessCheckText(c.key, r).label.replace(/ \(.*\)$/, ''));
@@ -63,7 +66,7 @@ export function readinessProblems(r: ExternalPointsReadiness): string[] {
  * Tab đặt khối này hai chỗ: `top` chỉ hiện khi có mục hỏng hoặc không tải được, `bottom` chỉ hiện khi mọi mục đều đạt.
  */
 export function ExternalPointsReadinessCard({ place }: { place: 'top' | 'bottom' }) {
-  const q = useQuery({ queryKey: ['admin-external-points-readiness'], queryFn: getExternalPointsReadiness, staleTime: 60_000 });
+  const q = useExternalPointsReadiness();
   const r = q.data;
   if (q.isError) {
     if (place === 'bottom') return null;

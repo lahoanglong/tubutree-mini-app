@@ -68,7 +68,7 @@ describe('/admin/doi-soat-kho?tab=pancake-web (tubu-w129)', () => {
       click([...r.container.querySelectorAll('[aria-label="Lọc theo loại lệch"] button')].find((b) => b.textContent?.startsWith('Lệch giá'))!);
       await flush(8);
       expect(m.calls.some((c) => c.url.endsWith('/catalog-diff?flag=PRICE_DIFF'))).toBe(true);
-      click([...r.container.querySelectorAll('button')].find((b) => b.textContent?.includes('Tải CSV'))!);
+      click([...r.container.querySelectorAll('button')].find((b) => b.textContent?.includes('Tải tệp'))!);
       await flush(8);
       expect(m.calls.some((c) => c.url.endsWith('/catalog-diff/export?flag=PRICE_DIFF'))).toBe(true);
     } finally {

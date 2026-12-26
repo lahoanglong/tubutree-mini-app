@@ -23,7 +23,6 @@ import {
 } from '@/lib/admin-client';
 import { useOpsInbox } from './use-ops-inbox';
 import {
-  ATTENTION_FILTER_LABEL,
   ATTENTION_PART_LABEL,
   attentionPartView,
   EVENT_ACTION_LABEL,
@@ -61,7 +60,7 @@ import { ExternalClaimsNoPhoneBatch } from './external-claims-no-phone-batch';
 import { ExternalClaimsStaleBatch } from './external-claims-stale-batch';
 import { ExternalClaimsDailyFunnelCard } from './external-claims-daily-funnel-card';
 import { ExternalClaimsFunnelCard } from './external-claims-funnel-card';
-import { ExternalPointsReadinessCard } from './external-points-readiness-card';
+import { ExternalPointsReadinessCard, useExternalPointsReadiness } from './external-points-readiness-card';
 import { ExternalInsertQrCard } from './external-insert-qr-card';
 import { ExternalO2oSettingsCard } from './external-o2o-settings-card';
 import { ExternalPhotoClaimsSection } from './external-photo-claims';
@@ -73,12 +72,15 @@ import { BTN_SECONDARY, BTN_XS_DANGER, BTN_XS_PRIMARY, BTN_XS_SECONDARY, DlRow, 
 
 type Who = ClaimActor;
 
-/** Việc cần xử lý theo thứ tự ở thẻ Hôm nay, kèm phần của số đếm; "Xác nhận yếu" không có số riêng (nằm trong "Chờ duyệt"). */
-const ATTENTION_OPTIONS: { attention: AdminExternalClaimAttentionFilter; part?: ExternalAttentionPart }[] = [
-  { attention: 'partial_refund', part: 'partial' },
-  { attention: 'closed_credited', part: 'closed' },
-  { attention: 'stale', part: 'stale' },
-  { attention: 'weak_confirm' },
+/**
+ * Việc cần xử lý theo thứ tự ở thẻ Hôm nay, kèm phần của số đếm; "Xác nhận yếu" không có số riêng (nằm trong "Chờ duyệt").
+ * Nhãn ngắn để ô lọc 390px hiện đủ cả chữ lẫn số.
+ */
+const ATTENTION_OPTIONS: { attention: AdminExternalClaimAttentionFilter; label: string; part?: ExternalAttentionPart }[] = [
+  { attention: 'partial_refund', label: 'Hoàn một phần', part: 'partial' },
+  { attention: 'closed_credited', label: 'Đơn đã đóng', part: 'closed' },
+  { attention: 'stale', label: 'Kẹt chờ lâu', part: 'stale' },
+  { attention: 'weak_confirm', label: WEAK_CONFIRM_LABEL },
 ];
 
 /** Kết quả thao tác ở cấp danh sách: dòng có thể rời bộ lọc sau khi tải lại, lời báo đặt trong dòng sẽ mất theo. */
@@ -117,8 +119,6 @@ export function ExternalClaimsTab({ isAdmin, canAct, meId, seed }: Who & { seed?
     const key = value.slice(2);
     setAttention(value.startsWith('a:') ? (key as AdminExternalClaimAttentionFilter) : '');
     setState(value.startsWith('s:') ? (key as ExternalClaimState | '') : '');
-    // Khối ảnh đơn thuộc "Chờ duyệt" và ẩn khi ô tìm có chữ.
-    if (value === 's:REVIEW') setTyped('');
   };
   const counted = (label: string, n: number | undefined) => (n ? `${label} (${n})` : label);
   const q = useDebounced(typed.trim(), 300);
@@ -133,9 +133,12 @@ export function ExternalClaimsTab({ isAdmin, canAct, meId, seed }: Who & { seed?
   const who = { isAdmin, canAct, meId };
   const [outcome, setOutcome] = useState<Outcome>(null);
   const [setupOpened, setSetupOpened] = useState(false);
-  // Chỉ admin đọc được cấu hình; nhân viên không thấy băng này.
+  // Chỉ admin đọc được cấu hình; nhân viên biết cờ qua bảng điều kiện.
   const flag = useQuery({ queryKey: ['admin-config', 'loyalty'], queryFn: () => getConfig('loyalty'), enabled: isAdmin });
-  const flagOff = isAdmin && flag.isSuccess && configValue<unknown>(flag.data, 'loyalty.marketplace_claim_enabled', false) !== true;
+  const readiness = useExternalPointsReadiness();
+  const flagOff = isAdmin
+    ? flag.isSuccess && configValue<unknown>(flag.data, 'loyalty.marketplace_claim_enabled', false) !== true
+    : readiness.data?.claimEnabled === false;
   // Khối lần gửi mã nằm dưới danh sách yêu cầu và hàng chip: cuộn khi những phần đó đã tải xong, kẻo chúng đẩy khối xuống ngoài màn hình.
   const settled = !claims.isLoading && !inbox.isLoading && !flag.isLoading;
   const reviewActive = state === 'REVIEW' && !attention;
@@ -153,12 +156,12 @@ export function ExternalClaimsTab({ isAdmin, canAct, meId, seed }: Who & { seed?
       <div className="flex flex-wrap items-center gap-2">
         {/* Điện thoại: nút "Đổi mục" ngay trên đã ghi tên màn, tiêu đề chỉ còn cho trình đọc màn hình. */}
         <h2 className="sr-only font-display text-lg font-semibold text-stone-900 sm:not-sr-only sm:mr-2">Tích điểm đơn sàn</h2>
-        <select ref={filterRef} aria-label="Lọc yêu cầu" value={attention ? `a:${attention}` : `s:${state}`} onChange={(e) => pickFilter(e.target.value)} className={`${FIELD_XS} w-36 scroll-mt-32 sm:w-auto`}>
+        <select ref={filterRef} aria-label="Lọc yêu cầu" value={attention ? `a:${attention}` : `s:${state}`} onChange={(e) => pickFilter(e.target.value)} className={`${FIELD_XS} w-44 scroll-mt-32 sm:w-auto`}>
           <optgroup label="Cần xử lý">
             <option value="s:REVIEW">{counted(ATTENTION_PART_LABEL.review, (parts?.review ?? 0) + (parts?.photos ?? 0))}</option>
             {ATTENTION_OPTIONS.map((o) => (
               <option key={o.attention} value={`a:${o.attention}`}>
-                {counted(ATTENTION_FILTER_LABEL[o.attention], o.part && parts?.[o.part])}
+                {counted(o.label, o.part && parts?.[o.part])}
               </option>
             ))}
           </optgroup>
@@ -178,7 +181,7 @@ export function ExternalClaimsTab({ isAdmin, canAct, meId, seed }: Who & { seed?
           maxLength={100}
           value={typed}
           onChange={(e) => setTyped(e.target.value)}
-          className={`${FIELD_XS} w-0 flex-1`}
+          className={`${FIELD_XS} w-0 flex-1 max-sm:placeholder:text-sm`}
         />
         <HelpButton>
           <p>
@@ -191,25 +194,42 @@ export function ExternalClaimsTab({ isAdmin, canAct, meId, seed }: Who & { seed?
           </p>
         </HelpButton>
       </div>
-      {flagOff && <Notice tone="warning">Tính năng đang tắt với khách. Bật ở Bật/tắt tính năng.</Notice>}
+      {flagOff && <Notice tone="warning">{`Tính năng đang tắt với khách.${isAdmin ? ' Bật ở Bật/tắt tính năng.' : ''}`}</Notice>}
       <ExternalPointsReadinessCard place="top" />
       {/* R52: đơn sàn chưa nối Pancake, khách gửi ảnh đơn: chờ duyệt cùng nhóm "Chờ duyệt". */}
       {reviewActive && !q && <ExternalPhotoClaimsSection canAct={isAdmin || canAct} />}
       <div className="flex flex-wrap items-center gap-2">
         {total !== undefined && <span className="text-xs text-stone-600">{total} yêu cầu</span>}
         {!canAct && <span className="text-xs text-stone-600">Bạn chỉ có quyền xem.</span>}
-        {!!parts?.attempts && (
-          <button type="button" data-attention-part="attempts" onClick={() => attemptsRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })} className={chipClass(false)}>
-            Mã chưa ghép ({parts.attempts})
-          </button>
-        )}
+        {/* Điện thoại: hàng nút trượt ngang để không đẩy danh sách xuống. */}
+        <div className="flex min-w-0 flex-1 gap-1.5 overflow-x-auto empty:hidden sm:flex-none sm:flex-wrap [&>button]:shrink-0">
+          {reviewActive && q && !!parts?.photos && (
+            <button type="button" data-photos-hidden title="Đang tìm nên ẩn ảnh đơn. Bấm để bỏ tìm và xem ảnh." onClick={() => setTyped('')} className={chipClass(false)}>
+              Ảnh đơn ({parts.photos})
+            </button>
+          )}
+          {ATTENTION_OPTIONS.map(
+            (o) =>
+              o.part &&
+              !!parts?.[o.part] && (
+                <button key={o.part} type="button" data-attention-part={o.part} aria-pressed={attention === o.attention} onClick={() => pickFilter(`a:${o.attention}`)} className={chipClass(attention === o.attention)}>
+                  {o.label} ({parts[o.part]})
+                </button>
+              ),
+          )}
+          {!!parts?.attempts && (
+            <button type="button" data-attention-part="attempts" onClick={() => attemptsRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })} className={chipClass(false)}>
+              Mã chưa ghép ({parts.attempts})
+            </button>
+          )}
+        </div>
         {(isAdmin || canAct) && state === 'REVIEW' && (
           <>
-            <button type="button" aria-expanded={batchOpen} onClick={() => setBatchOpen((v) => !v)} className={`${BTN_SECONDARY} ml-auto sm:hidden`}>
+            <button type="button" aria-expanded={batchOpen} onClick={() => setBatchOpen((v) => !v)} className={`${BTN_SECONDARY} ml-auto shrink-0`}>
               Duyệt nhanh
             </button>
-            {/* Điện thoại: hai nút dài chiếm hai hàng nên cất sau "Duyệt nhanh". */}
-            <div className={`${batchOpen ? 'flex' : 'hidden'} w-full flex-wrap items-start gap-2 sm:ml-auto sm:flex sm:w-auto`} data-batch-actions>
+            {/* Ẩn bằng CSS chứ không gỡ: kết quả của lượt duyệt vừa chạy còn nguyên khi đóng rồi mở lại. */}
+            <div className={`${batchOpen ? 'flex' : 'hidden'} w-full flex-wrap items-start gap-2 sm:justify-end`} data-batch-actions>
               <ExternalClaimsNoPhoneBatch />
               <ExternalClaimsStaleBatch />
             </div>

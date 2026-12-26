@@ -86,13 +86,69 @@ describe('Tích điểm đơn sàn: việc chờ duyệt lên đầu', () => {
     const m = stub();
     const c = await mount(<ExternalClaimsTab isAdmin canAct meId="a1" />);
     const group = (label: string) => [...c.querySelectorAll(`select[aria-label="Lọc yêu cầu"] optgroup[label="${label}"] option`)].map((o) => o.textContent);
-    expect(group('Cần xử lý')).toEqual(['Chờ duyệt (4)', 'Đã cộng, đơn hoàn một phần (2)', 'Đã cộng mà đơn đã đóng', 'Kẹt chờ quá lâu', 'Xác nhận yếu']);
+    expect(group('Cần xử lý')).toEqual(['Chờ duyệt (4)', 'Hoàn một phần (2)', 'Đơn đã đóng', 'Kẹt chờ lâu', 'Xác nhận yếu']);
     expect(group('Trạng thái')).toHaveLength(7);
     selectValue(filter(c), 's:CREDITED');
     await flush();
     const last = m.calls.filter((x) => x.url.includes('/admin/external-claims?')).at(-1)!.url;
     expect(last).toContain('state=CREDITED');
     expect(last).not.toContain('attention=');
+  });
+
+  it('việc tồn ngoài hàng chờ duyệt vẫn thấy số mà không cần mở ô lọc; bấm thì lọc đúng việc đó', async () => {
+    const m = stub();
+    const c = await mount(<ExternalClaimsTab isAdmin canAct meId="a1" />);
+    const chips = () => [...c.querySelectorAll<HTMLButtonElement>('[data-attention-part]')];
+    expect(chips().map((b) => b.textContent)).toEqual(['Hoàn một phần (2)', 'Mã chưa ghép (3)']);
+    expect(chips()[0]!.getAttribute('aria-pressed')).toBe('false');
+    click(chips()[0]!);
+    await flush();
+    expect(m.calls.filter((x) => x.url.includes('/admin/external-claims?')).at(-1)!.url).toContain('attention=partial_refund');
+    expect(chips()[0]!.getAttribute('aria-pressed')).toBe('true');
+    expect(filter(c).value).toBe('a:partial_refund');
+  });
+
+  it('"Duyệt nhanh" mở ra hai nút duyệt hàng loạt, bấm lại thì cất đi', async () => {
+    stub();
+    const c = await mount(<ExternalClaimsTab isAdmin canAct meId="a1" />);
+    const toggle = [...c.querySelectorAll('button')].find((b) => b.textContent === 'Duyệt nhanh')!;
+    const box = c.querySelector('[data-batch-actions]')!;
+    expect([toggle.getAttribute('aria-expanded'), box.classList.contains('hidden')]).toEqual(['false', true]);
+    click(toggle);
+    expect([toggle.getAttribute('aria-expanded'), box.classList.contains('hidden')]).toEqual(['true', false]);
+    expect(box.querySelectorAll('button')).toHaveLength(2);
+    click(toggle);
+    expect(box.classList.contains('hidden')).toBe(true);
+  });
+
+  it('chọn "Chờ duyệt" giữ chữ đang tìm và nói rõ còn ảnh đơn đang ẩn; bấm thì bỏ tìm, ảnh hiện lại', async () => {
+    stub();
+    const c = await mount(<ExternalClaimsTab isAdmin canAct meId="a1" />);
+    const search = c.querySelector<HTMLInputElement>('input[aria-label="Tìm yêu cầu tích điểm"]')!;
+    selectValue(filter(c), 's:');
+    typeInto(search, '0900000001');
+    selectValue(filter(c), 's:REVIEW');
+    await new Promise((r) => setTimeout(r, 320));
+    await flush();
+    expect(search.value).toBe('0900000001');
+    expect(c.querySelector('[data-photo-claim]')).toBeNull();
+    const hidden = c.querySelector<HTMLButtonElement>('[data-photos-hidden]')!;
+    expect(hidden.textContent).toBe('Ảnh đơn (1)');
+    click(hidden);
+    await new Promise((r) => setTimeout(r, 320));
+    await flush();
+    expect(search.value).toBe('');
+    expect(c.querySelector('[data-photo-claim]')).not.toBeNull();
+  });
+
+  it('tính năng đang tắt với khách: CSKH và Kế toán cũng thấy ở đầu, không bị chỉ tới chỗ bật mà họ không có quyền', async () => {
+    for (const canAct of [true, false]) {
+      stub({ body: { ...READY, claimEnabled: false } });
+      const c = await mount(<ExternalClaimsTab isAdmin={false} canAct={canAct} meId="k1" />);
+      const banner = [...c.querySelectorAll('[role="note"], div')].find((e) => e.textContent === 'Tính năng đang tắt với khách.');
+      expect(before(banner ?? null, c.querySelector('[data-external-claim]'))).toBe(true);
+      expect(c.textContent).not.toContain('Tính năng đang tắt với khách. Bật ở');
+    }
   });
 
   it('luật tích điểm nằm sau nút "?", người chỉ xem vẫn thấy câu chỉ có quyền xem', async () => {
@@ -158,9 +214,12 @@ describe('Sổ quầy: ba ô lọc một hàng', () => {
     await new Promise((r) => setTimeout(r, 320));
     await flush();
     expect(c.querySelector('[role="option"]')).not.toBeNull();
-    staff.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    const option = c.querySelector<HTMLButtonElement>('[role="option"]')!;
+    option.focus();
+    option.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     await flush();
     expect(c.querySelector('[role="option"]')).toBeNull();
+    expect(document.activeElement).toBe(staff);
     staff.blur();
     staff.focus();
     await flush();

@@ -1,6 +1,6 @@
 'use client';
 
-import { Fragment, useEffect, useId, useState } from 'react';
+import { Fragment, useEffect, useId, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { PICKER_MIN_CHARS } from '@/lib/admin-client';
 import { INPUT_CLASS } from './ui';
@@ -85,6 +85,7 @@ export function SearchPicker({
   const q = useQuery({ queryKey: [queryKey, debounced], queryFn: () => search(debounced), enabled, staleTime: 30_000 });
   const listId = useId();
   const [open, setOpen] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
 
   if (value) {
     return (
@@ -117,9 +118,19 @@ export function SearchPicker({
       className={compact ? `${className} lg:relative` : className}
       onFocus={compact ? () => setOpen(true) : undefined}
       onBlur={compact ? (e) => !e.currentTarget.contains(e.relatedTarget) && setOpen(false) : undefined}
-      onKeyDown={compact ? (e) => e.key === 'Escape' && setOpen(false) : undefined}
+      onKeyDown={
+        compact
+          ? (e) => {
+              if (e.key !== 'Escape') return;
+              // Đang đứng ở một kết quả thì nút đó sắp biến mất: trả tiêu điểm về ô gõ trước khi đóng.
+              inputRef.current?.focus();
+              setOpen(false);
+            }
+          : undefined
+      }
     >
       <input
+        ref={inputRef}
         type="search"
         aria-label={label}
         aria-controls={showResults ? listId : undefined}

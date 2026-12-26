@@ -35,7 +35,7 @@ const CATEGORY_KEY = ['admin-category-options'] as const;
 /** Điện thoại chỉ còn biểu tượng (chữ vẫn có cho trình đọc màn hình) để cả hàng lọc nằm gọn trên 390px. */
 const BAR_BUTTON = `${BTN_SECONDARY} inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center gap-1.5 px-2 sm:min-h-[36px] sm:px-3`;
 
-const signed =(n: number) => (n > 0 ? `+${n}` : String(n));
+const signed = (n: number) => (n > 0 ? `+${n}` : String(n));
 /** Trần ô tìm, bằng `@MaxLength` của `PancakeReconcileQuery.q` ở API (input-limits.spec đối chiếu). */
 const RECONCILE_SEARCH_MAX = 100;
 

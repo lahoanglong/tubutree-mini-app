@@ -43,13 +43,13 @@ export function PosCreditsTab() {
     <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
       {/* Điện thoại: nút "Đổi mục" ngay trên đã ghi tên màn, tiêu đề chỉ còn cho trình đọc màn hình. */}
       <h2 className="sr-only text-base font-semibold text-stone-900 sm:not-sr-only">Sổ tích điểm tại quầy</h2>
-      <div data-pos-filters className="relative flex w-full items-start gap-1.5 sm:w-auto sm:gap-2 sm:flex-1">
+      <div data-pos-filters className="relative flex w-full items-start gap-1.5 sm:w-auto sm:min-w-[26rem] sm:flex-1 sm:gap-2">
         <VnDateInput ariaLabel="Ngày (giờ VN)" className={`${FIELD_CLASS} ${TOUCH_H}`} value={day} onChange={setDay} />
         <UserPicker compact className="min-w-0 flex-1" placeholder="Nhân viên" label="Lọc theo nhân viên" value={staff} onChange={setStaff} />
         <UserPicker compact className="min-w-0 flex-1" placeholder="Thành viên" label="Lọc theo thành viên" value={member} onChange={setMember} />
       </div>
-      {/* Điện thoại: hai nút xuống dưới bảng để hoá đơn đầu tiên lên cao. */}
-      <div className="order-last flex w-full flex-wrap items-center justify-end gap-2 sm:order-none sm:w-auto">
+      {/* Điện thoại: hai nút dính ở đáy màn hình, hoá đơn đầu tiên lên cao mà bảng dài vẫn bấm được ngay. */}
+      <div className="sticky bottom-3 z-10 order-last ml-auto flex items-center gap-2 sm:static sm:order-none sm:ml-0">
         {(filtered || day) && (
           <button
             type="button"
@@ -60,7 +60,7 @@ export function PosCreditsTab() {
             }}
             className={BTN_XS_SECONDARY}
           >
-            Xoá lọc<span className="lg:sr-only"> (xem mọi ngày)</span>
+            Xoá lọc<span className="sm:sr-only"> (xem mọi ngày)</span>
           </button>
         )}
         <Link
