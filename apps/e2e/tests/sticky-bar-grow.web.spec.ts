@@ -55,32 +55,48 @@ async function mockGuest(page: Page, api: MockApi, d: Detail, quoteGate: Promise
 
 const bar = (page: Page) => page.getByTestId('sticky-bar');
 
+interface Frame {
+  bar: number;
+  gap: number;
+}
+
 /**
- * Cuộn tới đáy rồi ghi, sau MỖI lần trình duyệt vẽ, khoảng từ đáy nội dung tới mép trên của thanh: âm là chữ bị thanh che, dương là khoảng trắng thừa.
- * Đọc sau khi vẽ (tin nhắn gửi từ requestAnimationFrame) vì ResizeObserver chạy sau requestAnimationFrame trong cùng khung hình.
+ * Cuộn tới đáy rồi ghi, ở MỖI khung hình, khoảng từ đáy nội dung tới mép trên của thanh: âm là chữ bị thanh che, dương là khoảng trắng thừa.
+ * Đọc trong một ResizeObserver mới tạo ở mỗi khung hình: nó luôn báo một lần, sau observer của thanh (tạo trước) và ngay trước khi vẽ, nên đọc đúng thứ khách thấy.
+ * Đừng đọc ở setTimeout hay MessageChannel: chúng có thể chạy giữa lúc React đổi thanh và lần vẽ kế, khi trang chưa kịp cuộn bù và khách cũng chưa thấy gì.
  */
 async function watchBottom(page: Page): Promise<void> {
   await page.evaluate(() => {
     const doc = document.documentElement;
     const el = document.querySelector<HTMLElement>('[data-testid="sticky-bar"]')!;
     doc.scrollTop = doc.scrollHeight;
-    const seen: { bar: number; gap: number }[] = [];
-    (window as unknown as { __seen: typeof seen }).__seen = seen;
-    const channel = new MessageChannel();
-    channel.port1.onmessage = () => {
-      const box = el.getBoundingClientRect();
-      const contentBottom = doc.scrollHeight - parseFloat(getComputedStyle(document.body).paddingBottom) - doc.scrollTop;
-      seen.push({ bar: Math.round(box.height), gap: Math.round(box.top - contentBottom) });
-      requestAnimationFrame(() => channel.port2.postMessage(0));
+    const seen: Frame[] = [];
+    (window as unknown as { __seen: Frame[] }).__seen = seen;
+    const onFrame = () => {
+      const beforePaint = new ResizeObserver(() => {
+        beforePaint.disconnect();
+        const box = el.getBoundingClientRect();
+        const contentBottom = doc.scrollHeight - parseFloat(getComputedStyle(document.body).paddingBottom) - doc.scrollTop;
+        seen.push({ bar: Math.round(box.height), gap: Math.round(box.top - contentBottom) });
+        requestAnimationFrame(onFrame);
+      });
+      beforePaint.observe(el);
     };
-    requestAnimationFrame(() => channel.port2.postMessage(0));
+    requestAnimationFrame(onFrame);
   });
   await page.waitForTimeout(200);
+  await expect.poll(async () => (await framesSeen(page)).length, { message: 'có khung hình trước khi thanh cao thêm' }).toBeGreaterThan(2);
 }
+
+const framesSeen = (page: Page) => page.evaluate(() => (window as unknown as { __seen: Frame[] }).__seen);
 
 async function expectBottomKept(page: Page): Promise<void> {
   await page.waitForTimeout(300);
-  const seen = await page.evaluate(() => (window as unknown as { __seen: { bar: number; gap: number }[] }).__seen);
+  // Máy chậm chỉ vẽ vài khung hình trong 300 ms: chờ đủ khung hình có thanh mới, không tính theo đồng hồ.
+  await expect
+    .poll(async () => (await framesSeen(page)).filter((s, _, all) => s.bar > all[0]!.bar + 10).length, { message: 'có khung hình sau khi thanh cao thêm' })
+    .toBeGreaterThan(5);
+  const seen = await framesSeen(page);
   expect(seen.length).toBeGreaterThan(5);
   expect(seen.at(-1)!.bar, 'thanh có cao thêm').toBeGreaterThan(seen[0]!.bar + 10);
   const off = [...new Set(seen.filter((s) => Math.abs(s.gap) > 1).map((s) => `thanh ${s.bar}px, lệch ${s.gap}px`))];
