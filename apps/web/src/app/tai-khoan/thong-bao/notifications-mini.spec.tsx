@@ -167,6 +167,33 @@ describe('hộp thông báo: nhóm, xoá tin đã đọc, xoá một tin (tubu-w
     expect(document.activeElement).toBe(container.querySelector('ul'));
   });
 
+  it('đóng menu lúc đang xoá: xoá xong focus vẫn vào danh sách, không rơi về đầu trang', async () => {
+    let done!: (v: unknown) => void;
+    mocks.post.mockReturnValue(new Promise((r) => { done = r; }));
+    const { container } = await mount();
+    moreButton(container)!.focus();
+    await clearRead(container);
+    await flush(2);
+    click(dialog()!.querySelector<HTMLElement>('[aria-label="Đóng"]')!);
+    await flush(2);
+    expect(document.activeElement).toBe(moreButton(container));
+    done({ ok: true, count: 1 });
+    await flush(6);
+    expect(moreButton(container)).toBeNull();
+    expect(document.activeElement).toBe(container.querySelector('ul'));
+  });
+
+  it('xoá xong rồi đọc một tin mới: nút "⋯" hiện lại nhưng menu không tự mở', async () => {
+    const { container } = await mount();
+    await clearRead(container);
+    await flush(6);
+    expect(moreButton(container)).toBeNull();
+    await openRow(container, 'Đơn TT001');
+    await flush(4);
+    expect(moreButton(container)).not.toBeNull();
+    expect(byText(document.body, 'button', 'Xoá tin đã đọc')).toBeNull();
+  });
+
   it('đang xoá: menu còn mở, nút báo bận và bấm lại không gửi lệnh thứ hai', async () => {
     mocks.post.mockReturnValue(new Promise(() => undefined));
     const { container } = await mount();

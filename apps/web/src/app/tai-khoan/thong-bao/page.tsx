@@ -7,7 +7,7 @@ import { useRouter } from 'next/navigation';
 import { useInfiniteQuery, useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react';
 import { clearReadNotifications, deleteNotification, markAllNotificationsRead, markNotificationRead, type NotificationCursor, type NotificationDTO } from '@tubutree/app-core/api/account';
-import { NOTIFICATION_REORDER_LABEL, notificationGroup, notificationReorderOrder, type NotificationGroupTab } from '@tubutree/app-core/notification-route';
+import { NOTIFICATION_CLEAR_READ_LABEL, NOTIFICATION_MORE_LABEL, NOTIFICATION_REORDER_LABEL, notificationGroup, notificationReorderOrder, type NotificationGroupTab } from '@tubutree/app-core/notification-route';
 import { ME_SUMMARY_KEY } from '@tubutree/app-core/api/me-summary';
 import { fetchPurchasedItems, type OrderItemView } from '@tubutree/app-core/api/orders';
 import { fetchOrder } from '@/lib/shop-client';
@@ -26,6 +26,7 @@ import { ErrorState } from '@/components/ui/error-state';
 import { PageHeader } from '@/components/ui/page-header';
 import { Sheet } from '@/components/ui/sheet';
 import { LineItemSkeleton } from '@/components/ui/skeleton';
+import { Button as MiniButton } from '@/components/mini/button';
 import { EmptyState as MiniEmptyState } from '@/components/mini/empty-state';
 import { ReorderSheet } from '@/components/reorder/reorder-sheet';
 import { pickReminderItem, reorderReminderAction } from '@/components/reorder/reorder-reminder';
@@ -178,6 +179,7 @@ export default function NotificationsPage() {
     onMutate: () => setClearReadError(null),
     onError: (err) => setClearReadError(actionErrorText(err)),
     onSuccess: () => {
+      clearedRef.current = true;
       removeFromCache((n) => n.status === 'READ');
       refetchIfListBusy();
     },
@@ -189,6 +191,15 @@ export default function NotificationsPage() {
   useEffect(() => {
     if (!hasRead) setClearReadError(null);
   }, [hasRead]);
+  // Menu "⋯" giữ mở khi đang xoá để khách thấy nút bận; hết tin đã đọc hoặc lệnh hỏng thì đóng.
+  const [moreOpen, setMoreOpen] = useState(false);
+  const clearedRef = useRef(false);
+  useEffect(() => {
+    if (!hasRead || clearReadError) setMoreOpen(false);
+    // Xoá xong nút "⋯" biến mất: focus đã rơi về <body> thì đưa vào danh sách, đang ở chỗ khác thì giữ nguyên.
+    if (!hasRead && clearedRef.current && document.activeElement === document.body) listRef.current?.focus({ preventScroll: true });
+    if (!hasRead) clearedRef.current = false;
+  }, [hasRead, clearReadError]);
   // Đóng chi tiết hay chọn tin khác thì bỏ lời báo xoá cũ: mở lại đúng tin đó không được hiện lại lỗi của lần trước.
   const selectedId = selected?.id ?? null;
   useEffect(() => {
@@ -358,10 +369,8 @@ export default function NotificationsPage() {
         group={group}
         onGroup={setGroup}
         hasRead={hasRead}
-        clearing={clearReadMut.isPending}
         clearError={clearReadError}
-        onClearRead={() => clearReadMut.mutate()}
-        onCleared={() => listRef.current?.focus()}
+        onMore={() => setMoreOpen(true)}
       />
       {shown.length === 0 && (
         <p role="status" className="mt-4 rounded-card border border-[color:var(--color-border-subtle)] bg-[var(--color-bg-surface)] px-3 py-6 text-center text-sm text-[color:var(--color-text-secondary)]" data-notification-group-empty>
@@ -430,6 +439,11 @@ export default function NotificationsPage() {
             onReorderOrder={(code) => void reorderWholeOrder(selected, code)}
           />
         )}
+      </Sheet>
+      <Sheet open={moreOpen && hasRead} onClose={() => setMoreOpen(false)} title={NOTIFICATION_MORE_LABEL}>
+        <MiniButton variant="secondary" fullWidth loading={clearReadMut.isPending} onPress={() => clearReadMut.mutate()}>
+          {NOTIFICATION_CLEAR_READ_LABEL}
+        </MiniButton>
       </Sheet>
       <ReorderSheet target={reorderTarget} source="notification" onDone={setAddedNotice} onClose={() => setReorderTarget(null)} />
     </>,

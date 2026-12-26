@@ -21,6 +21,8 @@ import {
   notificationTitle,
   notificationGroup,
   notificationReorderOrder,
+  NOTIFICATION_CLEAR_READ_LABEL,
+  NOTIFICATION_MORE_LABEL,
   NOTIFICATION_REORDER_LABEL,
   type NotificationGroupTab,
 } from '@tubutree/app-core/notification-route';
@@ -50,6 +52,7 @@ import { fetchOrder, fetchPurchasedItems } from '../services/shop-api';
 import { trackReorderClicked, trackReorderReminderCta } from '../services/buy-flow-events';
 import { useReorder } from '../hooks/use-reorder';
 import { formatDate, formatDateTime } from '../utils/format';
+import { BottomSheet } from '../components/ui/bottom-sheet';
 import { Button as DsButton } from '../components/ui/button';
 import { Box } from '../components/ui/box';
 import { Card } from '../components/ui/card';
@@ -298,6 +301,11 @@ export default function NotificationsPage() {
   useEffect(() => {
     if (!hasRead) setClearReadError(null);
   }, [hasRead]);
+  // Menu "⋯" giữ mở khi đang xoá để khách thấy nút bận; hết tin đã đọc hoặc lệnh hỏng thì đóng.
+  const [moreOpen, setMoreOpen] = useState(false);
+  useEffect(() => {
+    if (!hasRead || clearReadError) setMoreOpen(false);
+  }, [hasRead, clearReadError]);
   // Đóng chi tiết hay chọn tin khác thì bỏ lời báo xoá cũ: mở lại đúng tin đó không được hiện lại lỗi của lần trước.
   const selectedId = selectedNotif?.id ?? null;
   useEffect(() => {
@@ -459,9 +467,8 @@ export default function NotificationsPage() {
               group={group}
               onGroup={setGroup}
               hasRead={hasRead}
-              clearing={clearReadMut.isPending}
               clearError={clearReadError}
-              onClearRead={() => clearReadMut.mutate()}
+              onMore={() => setMoreOpen(true)}
             />
             {shown.length === 0 && (
               <div role="status" data-notification-group-empty>
@@ -700,6 +707,12 @@ export default function NotificationsPage() {
       )}
 
       {/* Nhắc mua lại → sheet mua lại 1 SP (addSource=reorder_notification). */}
+      {/* Ngoài nhánh "có tin": xoá hết tin thì nhánh đó bị gỡ, mà ZaUI chỉ nhả khoá cuộn của trang khi tấm được đóng, không nhả khi bị gỡ. */}
+      <BottomSheet open={moreOpen && hasRead} onClose={() => setMoreOpen(false)} title={NOTIFICATION_MORE_LABEL}>
+        <DsButton variant="secondary" fullWidth loading={clearReadMut.isPending} onPress={() => clearReadMut.mutate()}>
+          {NOTIFICATION_CLEAR_READ_LABEL}
+        </DsButton>
+      </BottomSheet>
       <ReorderSheet target={reorderTarget} source="notification" onClose={() => setReorderTarget(null)} />
     </Page>
   );

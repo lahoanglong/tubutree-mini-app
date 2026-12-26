@@ -24,7 +24,8 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock('zmp-ui', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
-  Page: ({ children }: { children: ReactNode }) => <div data-testid="page">{children}</div>,
+  // Lớp zaui-page: Sheet của ZaUI khoá cuộn bằng cách gắn `disable-scrolling` lên phần tử này.
+  Page: ({ children }: { children: ReactNode }) => <div data-testid="page" className="zaui-page">{children}</div>,
   useNavigate: () => mocks.navigate,
   useSnackbar: () => ({ openSnackbar: mocks.openSnackbar, closeSnackbar: vi.fn() }),
   useLocation: () => ({ pathname: '/notifications', search: '', state: null }),
@@ -283,6 +284,31 @@ describe('Trang Thông báo: chi tiết thông báo', () => {
     expect(screen.getByRole('button', { name: /Đơn TT001/ })).toBeInTheDocument();
     expect(moreButton()).toBeNull();
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('mọi tin đều đã đọc: xoá xong ra màn trống và trang cuộn lại được', async () => {
+    mocks.getNotifications.mockResolvedValue([POINTS_READ]);
+    mocks.clearReadNotifications.mockResolvedValue({ ok: true, count: 1 });
+    renderPage();
+    await screen.findByRole('button', { name: /50 điểm Xanh/ });
+    fireEvent.click(moreButton()!);
+    await waitFor(() => expect(screen.getByTestId('page')).toHaveClass('disable-scrolling'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Xoá tin đã đọc' }));
+    await screen.findByText('Chưa có thông báo nào');
+    await waitFor(() => expect(screen.getByTestId('page')).not.toHaveClass('disable-scrolling'));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('xoá xong rồi đọc một tin mới: nút "⋯" hiện lại nhưng menu không tự mở', async () => {
+    mocks.clearReadNotifications.mockResolvedValue({ ok: true, count: 1 });
+    renderPage();
+    await screen.findByRole('button', { name: /Đơn TT001/ });
+    await clearRead();
+    await waitFor(() => expect(moreButton()).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    fireEvent.click(screen.getByRole('button', { name: /Đơn TT001/ }));
+    await waitFor(() => expect(moreButton()).not.toBeNull());
+    expect(screen.queryByRole('dialog', { name: 'Thêm thao tác' })).toBeNull();
   });
 
   it('đang xoá: menu còn mở, nút báo bận và bấm lại không gửi lệnh thứ hai', async () => {
