@@ -38,6 +38,7 @@ function navLabelsFromSource(): string[] {
 /** Mục gộp: bấm mục chỉ mở tab đầu; các tab còn lại gọi API riêng nên phải mở từng tab. */
 const MERGED: Record<string, { list: string; tabs: string[] }> = {
   'Sản phẩm': { list: 'Mục Sản phẩm', tabs: ['Danh mục', 'Cặp Refill'] },
+  'Báo cáo': { list: 'Mục Báo cáo', tabs: ['Phễu mua', 'Khách quay lại', 'Nguồn khách'] },
   'Đổi trả và hoàn tiền': { list: 'Đổi trả và hoàn tiền', tabs: ['Hoàn tiền khách'] },
   'Đại lý': { list: 'Mục Đại lý', tabs: ['Công nợ', 'Thưởng', 'Lịch sử giá'] },
   'Hoa hồng': { list: 'Mục Hoa hồng', tabs: ['Thuế'] },

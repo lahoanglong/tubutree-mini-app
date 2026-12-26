@@ -18,7 +18,11 @@ import {
 import { DEFAULT_ANTIGRAVITY_MODEL, DEFAULT_CLAUDE_ADVISOR_MODEL } from '../ai-advisor/llm.client';
 import { normalizeCouponCode } from '../coupons/coupons.service';
 import type { PriceHygieneReport } from '../catalog/price-hygiene';
-import type { CampaignComboTemplate, CampaignCouponTemplate } from '../bundles/campaign-1212-tet';
+import {
+  TET_COMBO_END,
+  type CampaignComboTemplate,
+  type CampaignCouponTemplate,
+} from '../bundles/campaign-1212-tet';
 
 export interface PresetRow {
   isActive: boolean;
@@ -88,7 +92,7 @@ export function comboReadiness(
       pct: t.pct,
       status: presetStatus(best, now),
       startAt: best?.startAt.toISOString() ?? null,
-      endAt: best?.endAt.toISOString() ?? null,
+      endAt: (best?.endAt ?? TET_COMBO_END).toISOString(),
     };
   });
 }

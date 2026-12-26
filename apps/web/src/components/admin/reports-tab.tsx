@@ -2,8 +2,9 @@
 
 import { useState } from 'react';
 import type { RetentionWindowDays, LaunchWatchWindow } from '@tubutree/shared-types';
-import { SegmentedTabs } from '@/components/ui/segmented-tabs';
 import { addDaysKey, lastDaysRange, rangeError, vnMonthRange, vnTodayKey } from '@/lib/admin-reports';
+import type { SourceReportBy } from '@/lib/admin-reports-client';
+import type { ReportTab } from '@/app/admin/admin-tabs';
 import { AdvisorStatsCard } from '@/app/admin/advisor-stats-card';
 import { AnalyticsTab } from '@/app/admin/analytics-tab';
 import { CampaignReadinessCard, type ReadinessTarget } from '@/app/admin/campaign-readiness-card';
@@ -17,10 +18,6 @@ import { ReportsVerticalSection } from './reports-vertical-section';
 import { ReportsFinanceSection } from './reports-finance-section';
 import { FIELD_CLASS, Notice, TOUCH_H } from './ui';
 import { VnDateInput } from './vn-date-input';
-import { useSection } from './section-hash';
-import { ALL_SECTIONS, reportViewsFor, type ReportSection, type ReportView } from './report-sections';
-
-export { reportSectionsFor, type ReportSection } from './report-sections';
 
 const PRESETS = [
   { key: '72h', label: '3 ngày', range: () => lastDaysRange(3) },
@@ -34,50 +31,59 @@ const PRESETS = [
 ] as const;
 type PresetKey = (typeof PRESETS)[number]['key'] | 'custom';
 
-const VIEW_LABELS: Record<ReportView, string> = { 'doanh-thu': 'Doanh thu', 'pheu-mua': 'Phễu mua', 'khach-quay-lai': 'Khách quay lại', 'nguon-khach': 'Nguồn khách' };
+/** Kỳ đang xem (giờ Việt Nam). Trang quản trị giữ để đổi tab trong mục Báo cáo không mất kỳ đã chọn. */
+export interface ReportPeriod {
+  preset: PresetKey;
+  from: string;
+  to: string;
+}
+
 const RETENTION_PRESETS: Partial<Record<PresetKey, RetentionWindowDays>> = { '7': 7, '30': 30, '90': 90 };
 const ZONE_WINDOWS: Partial<Record<PresetKey, LaunchWatchWindow>> = { '72h': 'h72', '7': 'd7', '30': 'd30' };
 
 export type ReportsTarget = 'orders' | 'returns' | ReadinessTarget;
 
 /**
- * Mục "Báo cáo": một hàng tab và một ô kỳ xem (giờ Việt Nam) dùng chung cho các tab. Tab và khối không có quyền thì không render,
- * nên không gọi API (khỏi 403). Mặc định 30 ngày; `initialPreset` là mốc mở sẵn (số "Đã thu" ở trang Hôm nay mở "Hôm nay").
+ * Nội dung một tab của mục "Báo cáo". Quyền theo tab nằm ở `STAFF_TABS` (khớp @AllowStaff của AdminReportsController); khối chỉ dành cho chủ
+ * không render với nhân viên nên không gọi API (khỏi 403). `period` null = 30 ngày gần nhất.
  */
 export function ReportsTab({
-  sections = ALL_SECTIONS,
-  isAdmin = false,
-  initialPreset,
-  onOpen = () => undefined,
+  tab,
+  isAdmin,
+  period,
+  onPeriodChange,
+  onOpen,
 }: {
-  sections?: readonly ReportSection[];
-  isAdmin?: boolean;
-  initialPreset?: 'today';
-  onOpen?: (target: ReportsTarget) => void;
+  tab: ReportTab;
+  isAdmin: boolean;
+  period: ReportPeriod | null;
+  onPeriodChange: (p: ReportPeriod) => void;
+  onOpen: (target: ReportsTarget) => void;
 }) {
-  const views = reportViewsFor(isAdmin, sections);
-  const [view, setView] = useSection(views);
-  const [preset, setPreset] = useState<PresetKey>(initialPreset ?? '30');
-  const [range, setRange] = useState(() => PRESETS.find((p) => p.key === initialPreset)?.range() ?? lastDaysRange(30));
+  const [by, setBy] = useState<SourceReportBy>('source');
+  const { preset, from, to }: ReportPeriod = period ?? { preset: '30', ...lastDaysRange(30) };
+  const range = { from, to };
 
-  const retentionOnly = view === 'khach-quay-lai';
+  const retentionOnly = tab === 'analytics';
   const retentionDays = RETENTION_PRESETS[preset] ?? 30;
   const options = retentionOnly
     ? PRESETS.filter((p) => RETENTION_PRESETS[p.key])
-    : PRESETS.filter((p) => p.key !== '72h' || preset === '72h' || (view === 'pheu-mua' && isAdmin));
-  const pick = (key: PresetKey) => {
-    setPreset(key);
-    const found = PRESETS.find((p) => p.key === key);
-    if (found) setRange(found.range());
-  };
-  const edit = (patch: Partial<typeof range>) => setRange((r) => ({ ...r, ...patch }));
+    : PRESETS.filter((p) => p.key !== '72h' || preset === '72h' || (tab === 'reportFunnel' && isAdmin));
+  const pick = (key: PresetKey) => onPeriodChange({ preset: key, ...(PRESETS.find((p) => p.key === key)?.range() ?? range) });
+  const edit = (patch: Partial<typeof range>) => onPeriodChange({ preset, ...range, ...patch });
   // Giới hạn số ngày là của từng phần; ở đây chỉ chặn thiếu ngày hoặc ngược thứ tự. Ẩn chứ không gỡ để bộ lọc đã chọn còn nguyên.
-  const orderError = retentionOnly ? null : rangeError(range.from, range.to, Number.POSITIVE_INFINITY);
+  const orderError = retentionOnly ? null : rangeError(from, to, Number.POSITIVE_INFINITY);
 
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-base font-semibold text-stone-900">Báo cáo</h2>
+        <h2 className={tab === 'reportSources' ? 'sr-only' : 'text-base font-semibold text-stone-900'}>{tab === 'reportFunnel' ? 'Phễu đơn theo mảng' : tab === 'reportSources' ? 'Nguồn khách theo tuần' : 'Báo cáo'}</h2>
+        {tab === 'reportSources' && (
+          <select aria-label="Nhóm khách theo" value={by} onChange={(e) => setBy(e.target.value as SourceReportBy)} className={`${FIELD_CLASS} ${TOUCH_H}`}>
+            <option value="source">Theo nguồn</option>
+            <option value="campaign">Theo đợt thẻ</option>
+          </select>
+        )}
         <div className="flex flex-wrap items-center gap-2">
           <select aria-label="Kỳ xem" value={retentionOnly ? String(retentionDays) : preset} onChange={(e) => pick(e.target.value as PresetKey)} className={`${FIELD_CLASS} ${TOUCH_H}`}>
             {options.map((p) => (
@@ -91,19 +97,18 @@ export function ReportsTab({
             <>
               <label className="flex items-center gap-1.5 text-xs text-stone-600">
                 Từ ngày
-                <VnDateInput ariaLabel="Từ ngày" value={range.from} max={range.to} rangeMessage={null} onChange={(v) => edit({ from: v })} className={`${FIELD_CLASS} ${TOUCH_H}`} />
+                <VnDateInput ariaLabel="Từ ngày" value={from} max={to} rangeMessage={null} onChange={(v) => edit({ from: v })} className={`${FIELD_CLASS} ${TOUCH_H}`} />
               </label>
               <label className="flex items-center gap-1.5 text-xs text-stone-600">
                 Đến ngày
-                <VnDateInput ariaLabel="Đến ngày" value={range.to} min={range.from} rangeMessage={null} onChange={(v) => edit({ to: v })} className={`${FIELD_CLASS} ${TOUCH_H}`} />
+                <VnDateInput ariaLabel="Đến ngày" value={to} min={from} rangeMessage={null} onChange={(v) => edit({ to: v })} className={`${FIELD_CLASS} ${TOUCH_H}`} />
               </label>
             </>
           )}
         </div>
       </div>
-      {views.length > 1 && <SegmentedTabs scroll label="Mục Báo cáo" items={views.map((v) => ({ key: v, label: VIEW_LABELS[v] }))} value={view} onChange={(k) => setView(k as ReportView)} />}
       {orderError && <Notice tone="warning" role="alert">{orderError}</Notice>}
-      {view === 'doanh-thu' && (
+      {tab === 'reports' && (
         <>
           {isAdmin && (
             <div className="space-y-2">
@@ -113,30 +118,24 @@ export function ReportsTab({
           )}
           {isAdmin && <ReportsStatsRow onOpen={onOpen} />}
           <div hidden={!!orderError} className="space-y-4">
-            {sections.includes('revenue') && <ReportsRevenueSection range={range} />}
-            {sections.includes('finance') && <ReportsFinanceSection range={range} />}
+            <ReportsRevenueSection range={range} />
+            <ReportsFinanceSection range={range} />
           </div>
         </>
       )}
-      {view === 'pheu-mua' && (
+      {tab === 'reportFunnel' && (
         <>
-          {sections.includes('sources') && (
-            <div hidden={!!orderError}>
-              <ReportsVerticalSection range={range} />
-            </div>
-          )}
+          <div hidden={!!orderError}>
+            <ReportsVerticalSection range={range} />
+          </div>
           {isAdmin && <ZoneCheckoutFunnelCard window={ZONE_WINDOWS[preset] ?? null} />}
         </>
       )}
-      {view === 'khach-quay-lai' && (
-        <>
-          <AnalyticsTab periodCard={<CustomerRetentionCard days={retentionDays} onOpen={onOpen} />} />
-        </>
-      )}
-      {view === 'nguon-khach' && (
+      {tab === 'analytics' && <AnalyticsTab periodCard={<CustomerRetentionCard days={retentionDays} onOpen={onOpen} />} />}
+      {tab === 'reportSources' && (
         <>
           <div hidden={!!orderError}>
-            <ReportsSourcesSection range={range} />
+            <ReportsSourcesSection range={range} by={by} />
           </div>
           {isAdmin && <AdvisorStatsCard />}
         </>

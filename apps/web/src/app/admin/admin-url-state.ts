@@ -53,16 +53,13 @@ export function readUrlState(userId?: string): { tab: Tab | null; recycling: Rec
   };
 }
 
-/** Hai mục đã gộp vào "Báo cáo": link cũ đổi sang tab tương ứng trước khi đọc URL. */
-const LEGACY_REPORT_TABS: Record<string, string> = { dashboard: '', analytics: '#khach-quay-lai' };
-
+/** "Tổng quan chỉ số" (`?tab=dashboard`) đã gộp vào Báo cáo: link cũ đổi sang `reports` trước khi đọc URL. */
 export function redirectLegacyReportLink() {
   if (typeof window === 'undefined') return;
   const sp = new URLSearchParams(window.location.search);
-  const hash = LEGACY_REPORT_TABS[sp.get('tab') ?? ''];
-  if (hash === undefined) return;
+  if (sp.get('tab') !== 'dashboard') return;
   sp.set('tab', 'reports');
-  window.history.replaceState(null, '', `${window.location.pathname}?${sp.toString()}${hash}`);
+  window.history.replaceState(null, '', `${window.location.pathname}?${sp.toString()}`);
 }
 
 export function writeUrlState(tab: Tab, recycling: RecyclingFilter | '', pancake: PancakeFilter | '' = '', orders: OrdersUrlExtras = NO_ORDERS_URL_EXTRAS) {

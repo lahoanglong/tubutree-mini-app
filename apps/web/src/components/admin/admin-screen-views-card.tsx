@@ -25,7 +25,6 @@ const RETIRED_SCREENS: readonly (readonly [string, string])[] = [
   ['hieu-qua-khuyen-mai', 'Hiệu quả khuyến mãi'],
   ['catalog-wp-images', 'Bổ sung ảnh hàng loạt'],
   ['dashboard', 'Tổng quan chỉ số'],
-  ['analytics', 'Giữ chân khách & chỉ số chính'],
 ];
 const LABELS = new Map<string, string>([...RETIRED_SCREENS, ...ADMIN_SCREENS.map((s) => [s.key, s.label] as const)]);
 const roleLabel = (role: string) => (role === 'ADMIN' ? 'Quản trị viên' : role === 'STAFF' ? 'Nhân viên' : role.replaceAll('_', ' ').replaceAll('+', ' + '));

@@ -1,20 +1,19 @@
 'use client';
 
-import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { getSourceReport, type ReportRange, type SourceReport, type SourceReportBy } from '@/lib/admin-reports-client';
 import { SOURCES_MAX_DAYS, formatPct, rangeError } from '@/lib/admin-reports';
 import { formatVnd } from '@/lib/shop-client';
 import { formatDate } from '@/lib/format-date';
-import { Notice, ScrollRegion, LoadError, chipClass } from './ui';
+import { ReportNotes, ReportTotals } from './report-totals';
+import { Notice, ScrollRegion, LoadError } from './ui';
 
 /**
  * Khách mới theo nguồn chạm đầu (sàn, thẻ hộp hàng, OA, CTV...) × tuần: đo chiến dịch kéo khách về app có ra đơn không. Số "đang tăng" là
  * tuần mà kỳ 30 ngày chưa đóng (khách tuần đó còn có thể đặt thêm), không phải tuần kém.
  */
-export function ReportsSourcesSection({ range }: { range: ReportRange }) {
+export function ReportsSourcesSection({ range, by }: { range: ReportRange; by: SourceReportBy }) {
   const error = rangeError(range.from, range.to, SOURCES_MAX_DAYS);
-  const [by, setBy] = useState<SourceReportBy>('source');
   const q = useQuery({
     queryKey: ['admin-report-sources', range.from, range.to, by],
     queryFn: () => getSourceReport(range, by),
@@ -22,18 +21,7 @@ export function ReportsSourcesSection({ range }: { range: ReportRange }) {
   });
 
   return (
-    <section className="space-y-3" aria-labelledby="reports-sources-title">
-      <h3 id="reports-sources-title" className="text-base font-semibold text-stone-900">
-        Nguồn khách theo tuần
-      </h3>
-      <div className="flex flex-wrap gap-1" role="group" aria-label="Nhóm báo cáo nguồn theo">
-        <button type="button" aria-pressed={by === 'source'} className={chipClass(by === 'source')} onClick={() => setBy('source')}>
-          Theo nguồn
-        </button>
-        <button type="button" aria-pressed={by === 'campaign'} className={chipClass(by === 'campaign')} onClick={() => setBy('campaign')}>
-          Khách mới theo đợt thẻ
-        </button>
-      </div>
+    <section className="space-y-2" aria-label="Nguồn khách theo tuần">
       {error && (
         <Notice tone="warning" role="alert">
           {error} Báo cáo nguồn nối khách với đơn của họ nên giới hạn {SOURCES_MAX_DAYS} ngày.
@@ -58,15 +46,17 @@ function SourcesBody({ report, by }: { report: SourceReport; by: SourceReportBy 
   const d = report.windowDays;
   return (
     <>
-      <Notice>
-        Khách mới = tài khoản tạo trong khoảng ngày (không tính quản trị/nhân viên, không tính khách vãng lai chưa đăng nhập, và khách cũ được gắn nguồn lúc gộp khách). Đơn là đơn còn hiệu
-        lực (đã xác nhận trở đi, không huỷ/trả). Có đơn đầu = đặt trong {d} ngày sau khi tạo tài khoản; có đơn 2 = đặt đơn thứ hai trong {d} ngày sau đơn
-        đầu; doanh thu tính {d} ngày đầu theo cùng định nghĩa với tab Doanh thu (đã thu, trừ hoàn một phần). &quot;Không rõ&quot; là tài khoản chưa ghi nguồn. Theo đợt thẻ: link in trên thẻ có card=&lt;đợt&gt; được ghi thành chiến dịch card-&lt;đợt&gt;; &quot;Không thuộc chiến dịch nào&quot; là khách vào không qua link có đợt.
-      </Notice>
+      <ReportTotals
+        items={[
+          [report.totals.newUsers, 'khách mới'],
+          [report.totals.firstOrderUsers, 'có đơn đầu'],
+          [report.totals.secondOrderUsers, 'có đơn 2'],
+          [formatVnd(report.totals.revenue), 'doanh thu'],
+        ]}
+      />
       <SourceTable
         label={`Tổng theo ${dim.toLowerCase()} trong khoảng ngày`}
         rows={report.bySource.map((r) => ({ key: r.source, first: r.label, second: null, ...r, open1: false, open2: false }))}
-        totals={report.totals}
         firstHeader={dim}
         showWeek={false}
       />
@@ -84,10 +74,21 @@ function SourcesBody({ report, by }: { report: SourceReport; by: SourceReportBy 
         secondHeader={dim}
         showWeek
       />
-      <p className="text-xs text-stone-500">
-        {formatDate(report.range.from)} – {formatDate(report.range.to)}. Tuần ở hai đầu khoảng chỉ gồm khách tạo trong các ngày đã chọn. Nguồn ngoài 40
-        nguồn đông khách nhất gộp vào &quot;Nguồn khác&quot;.
-      </p>
+      <ReportNotes>
+        <p>
+          {formatDate(report.range.from)} – {formatDate(report.range.to)}. Tuần ở hai đầu kỳ chỉ gồm các ngày đã chọn.
+        </p>
+        <p>Khách mới: tài khoản tạo trong kỳ; không tính nhân viên, khách vãng lai và khách cũ được gắn nguồn lúc gộp.</p>
+        <p>
+          Có đơn đầu: đặt trong {d} ngày sau khi tạo tài khoản. Có đơn 2: đặt tiếp trong {d} ngày sau đơn đầu. Chỉ tính đơn đã xác nhận, không huỷ hay trả.
+        </p>
+        <p>Doanh thu: tiền đã thu trong {d} ngày đầu, trừ hoàn một phần.</p>
+        <p>
+          {by === 'campaign'
+            ? 'Không thuộc chiến dịch nào: khách vào không qua link in trên thẻ.'
+            : 'Không rõ: tài khoản chưa ghi nguồn. Ngoài 40 nguồn đông khách nhất thì gộp vào Nguồn khác.'}
+        </p>
+      </ReportNotes>
     </>
   );
 }
@@ -107,14 +108,12 @@ interface TableRow {
 function SourceTable({
   label,
   rows,
-  totals,
   firstHeader,
   secondHeader = 'Nguồn',
   showWeek,
 }: {
   label: string;
   rows: TableRow[];
-  totals?: { newUsers: number; firstOrderUsers: number; secondOrderUsers: number; revenue: number };
   firstHeader: string;
   secondHeader?: string;
   showWeek: boolean;
@@ -157,17 +156,6 @@ function SourceTable({
             </tr>
           ))}
         </tbody>
-        {totals && (
-          <tfoot className="bg-stone-50 font-medium text-stone-900">
-            <tr data-source-total>
-              <td className="px-3 py-2">Cộng</td>
-              <td className="px-3 py-2 text-right">{totals.newUsers}</td>
-              <td className="px-3 py-2 text-right">{totals.firstOrderUsers}</td>
-              <td className="px-3 py-2 text-right">{totals.secondOrderUsers}</td>
-              <td className="px-3 py-2 text-right">{formatVnd(totals.revenue)}</td>
-            </tr>
-          </tfoot>
-        )}
       </table>
     </ScrollRegion>
   );

@@ -29,7 +29,8 @@ export interface CampaignComboReadiness {
   status: CampaignPresetStatus;
   /** ISO; null khi combo chưa tạo. */
   startAt: string | null;
-  endAt: string | null;
+  /** ISO. Combo chưa tạo thì theo mẫu sẽ tạo. */
+  endAt: string;
 }
 
 /** Số liệu giá lỗi (từ `PRICE_ANOMALY_MAX_VND` trở xuống, hoặc giảm giá sai): chỉ số đếm, danh sách dòng nằm ở "Kiểm tra catalog". */

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
+import type { ComponentProps } from 'react';
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
-import { ReportsTab, reportSectionsFor } from './reports-tab';
+import { ReportsHarness } from '@/test-utils/reports-harness';
 import { click, flush, render, selectValue, typeInto, type Rendered } from '@/test-utils/dom';
 
 const mocks = vi.hoisted(() => ({
@@ -28,8 +29,8 @@ const mount = (ui: Parameters<typeof render>[0]) => {
 
 const pick = (c: HTMLElement, key: string) => selectValue(c.querySelector<HTMLSelectElement>('select[aria-label="Kỳ xem"]')!, key);
 const filters = (c: HTMLElement) => c.querySelectorAll<HTMLSelectElement>('select:not([aria-label="Kỳ xem"])');
-/** Tab "Nguồn khách" nằm sau dấu #. */
-const openSources = () => window.history.replaceState(null, '', '/admin?tab=reports#nguon-khach');
+/** Mặc định là nhân viên có cả hai nhóm việc: đủ phần theo kỳ, không có khối chỉ dành cho chủ. */
+const ReportsTab = (props: ComponentProps<typeof ReportsHarness>) => <ReportsHarness perms={['KE_TOAN', 'MARKETING']} {...props} />;
 
 const cell = (over: Record<string, unknown>) => ({ orders: 0, cancelled: 0, paidOrders: 0, gross: 0, partialRefund: 0, revenue: 0, gmv: 0, ...over });
 const REPORT = {
@@ -184,27 +185,25 @@ describe('ReportsTab (D1-04: báo cáo theo khoảng ngày)', () => {
     expect(container.textContent).toContain('Không có đơn nào trong khoảng ngày này');
   });
 
-  it('chuyển sang "Khách mới theo đợt thẻ": gọi báo cáo theo chiến dịch, cột đổi tên', async () => {
-    openSources();
-    const { container } = mount(<ReportsTab sections={['sources']} />);
+  it('chọn "Theo đợt thẻ": gọi báo cáo theo chiến dịch, cột đổi tên', async () => {
+    const { container } = mount(<ReportsTab tab="reportSources" />);
     await flush();
-    const chip = Array.from(container.querySelectorAll('button')).find((b) => b.textContent === 'Khách mới theo đợt thẻ')!;
-    expect(chip.getAttribute('aria-pressed')).toBe('false');
-    click(chip);
+    const by = container.querySelector<HTMLSelectElement>('select[aria-label="Nhóm khách theo"]')!;
+    expect(by.value).toBe('source');
+    selectValue(by, 'campaign');
     await flush();
     expect(mocks.getSourceReport).toHaveBeenLastCalledWith({ from: '2026-09-19', to: '2026-10-18' }, 'campaign');
-    expect(chip.getAttribute('aria-pressed')).toBe('true');
-    expect(container.textContent).toContain('Chiến dịch');
+    expect(container.querySelector('thead')?.textContent).toContain('Chiến dịch');
   });
 
   it('bảng nguồn × tuần: khách mới, đơn đầu, đơn 2, doanh thu; tuần chưa đóng kỳ ghi "đang tăng"', async () => {
-    openSources();
-    const { container } = mount(<ReportsTab />);
+    const { container } = mount(<ReportsTab tab="reportSources" />);
     await flush();
     expect(mocks.getSourceReport).toHaveBeenCalledWith({ from: '2026-09-19', to: '2026-10-18' }, 'source');
-    const total = container.querySelector('tr[data-source-total]')?.textContent ?? '';
-    expect(total).toContain('30');
-    expect(total).toContain('900.000');
+    const total = container.querySelector('[data-report-totals]')!;
+    expect(total.textContent).toMatch(/^30 khách mới9 có đơn đầu1 có đơn 2900\.000\D* doanh thu$/);
+    expect(total.compareDocumentPosition(container.querySelector('table')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(container.querySelector('details')!.open).toBe(false);
     const shopee = container.querySelector('tr[data-source-row="2026-10-12|shopee"]')?.textContent ?? '';
     expect(shopee).toContain('Tuần 12/10/2026');
     expect(shopee).toContain('Shopee');
@@ -218,10 +217,9 @@ describe('ReportsTab (D1-04: báo cáo theo khoảng ngày)', () => {
   });
 
   it('chưa có khách nào lên đơn đầu: ô đơn 2 chỉ ghi số, không ghi "(— của có đơn đầu)" vì không có gốc để chia', async () => {
-    openSources();
     const empty = { week: '2026-10-12', source: 'unknown', label: 'Không rõ', newUsers: 2, firstOrderUsers: 0, secondOrderUsers: 0, revenue: 0, firstWindowClosed: true, secondWindowClosed: true };
     mocks.getSourceReport.mockResolvedValue({ ...SOURCES, rows: [empty], bySource: [{ source: 'unknown', label: 'Không rõ', newUsers: 2, firstOrderUsers: 0, secondOrderUsers: 0, revenue: 0 }] });
-    const { container } = mount(<ReportsTab />);
+    const { container } = mount(<ReportsTab tab="reportSources" />);
     await flush();
     const row = container.querySelector('tr[data-source-row="2026-10-12|unknown"]')!;
     const cells = Array.from(row.querySelectorAll('td')).map((td) => td.textContent?.replace(/\s+/g, ' ').trim());
@@ -245,8 +243,7 @@ describe('ReportsTab (D1-04: báo cáo theo khoảng ngày)', () => {
   });
 
   it('khoảng quá 180 ngày: báo cáo nguồn báo lỗi và không gọi API (báo cáo doanh thu vẫn chạy tới 366 ngày)', async () => {
-    openSources();
-    const { container } = mount(<ReportsTab />);
+    const { container } = mount(<ReportsTab tab="reportSources" />);
     await flush();
     mocks.getSourceReport.mockClear();
     pick(container, 'custom');
@@ -260,9 +257,8 @@ describe('ReportsTab (D1-04: báo cáo theo khoảng ngày)', () => {
   });
 
   it('không có khách mới: nói rõ', async () => {
-    openSources();
     mocks.getSourceReport.mockResolvedValue({ ...SOURCES, rows: [], bySource: [], totals: { newUsers: 0, firstOrderUsers: 0, secondOrderUsers: 0, revenue: 0 } });
-    const { container } = mount(<ReportsTab />);
+    const { container } = mount(<ReportsTab tab="reportSources" />);
     await flush();
     expect(container.textContent).toContain('Không có khách mới nào trong khoảng ngày này');
   });
@@ -278,8 +274,8 @@ describe('ReportsTab (D1-04: báo cáo theo khoảng ngày)', () => {
     expect(mocks.getRevenueReport).toHaveBeenLastCalledWith({ from: '2026-10-17', to: '2026-10-17' });
   });
 
-  it('mở từ số "Đã thu" của trang Hôm nay: initialPreset=today gọi báo cáo đúng ngày hôm nay ngay lần đầu', async () => {
-    mount(<ReportsTab initialPreset="today" />);
+  it('mở từ số "Đã thu" của trang Hôm nay: kỳ Hôm nay gọi báo cáo đúng ngày hôm nay ngay lần đầu', async () => {
+    mount(<ReportsTab initialPeriod={{ preset: 'today', from: '2026-10-18', to: '2026-10-18' }} />);
     await flush();
     expect(mocks.getRevenueReport).toHaveBeenCalledTimes(1);
     expect(mocks.getRevenueReport).toHaveBeenCalledWith({ from: '2026-10-18', to: '2026-10-18' });
@@ -396,8 +392,7 @@ describe('ReportsTab (D1-04: báo cáo theo khoảng ngày)', () => {
 // D1-05: nhân viên chỉ thấy (và chỉ gọi API của) phần báo cáo thuộc nhóm việc của mình.
 describe('ReportsTab — phần theo nhóm việc', () => {
   it('marketing (chỉ "sources"): bảng nguồn khách, không gọi báo cáo doanh thu, không có nút xuất file tài chính', async () => {
-    openSources();
-    const { container } = mount(<ReportsTab sections={['sources']} />);
+    const { container } = mount(<ReportsTab perms={['MARKETING']} tab="reportSources" />);
     await flush();
     expect(mocks.getSourceReport).toHaveBeenCalled();
     expect(mocks.getRevenueReport).not.toHaveBeenCalled();
@@ -406,21 +401,11 @@ describe('ReportsTab — phần theo nhóm việc', () => {
   });
 
   it('kế toán ("revenue" + "finance"): doanh thu và file xuất, không gọi báo cáo nguồn', async () => {
-    const { container } = mount(<ReportsTab sections={['revenue', 'finance']} />);
+    const { container } = mount(<ReportsTab perms={['KE_TOAN']} />);
     await flush();
     expect(mocks.getRevenueReport).toHaveBeenCalled();
     expect(mocks.getSourceReport).not.toHaveBeenCalled();
     const labels = Array.from(container.querySelectorAll('button')).map((b) => b.textContent ?? '');
     expect(labels).toEqual(expect.arrayContaining(['Xuất CSV đơn hàng', 'Xuất CSV thuế TNCN']));
-  });
-});
-
-describe('reportSectionsFor — khớp @AllowStaff của AdminReportsController', () => {
-  it('ADMIN thấy hết; KE_TOAN doanh thu + file tài chính; MARKETING nguồn khách; CSKH/KHO không phần nào', () => {
-    expect(reportSectionsFor(true, [])).toEqual(['revenue', 'sources', 'finance']);
-    expect(reportSectionsFor(false, ['KE_TOAN'])).toEqual(['revenue', 'finance']);
-    expect(reportSectionsFor(false, ['MARKETING'])).toEqual(['sources']);
-    expect(reportSectionsFor(false, ['MARKETING', 'KE_TOAN'])).toEqual(['revenue', 'sources', 'finance']);
-    expect(reportSectionsFor(false, ['CSKH', 'KHO'])).toEqual([]);
   });
 });

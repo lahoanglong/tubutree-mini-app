@@ -1,10 +1,9 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
-import { adminNavGroups, adminTabs, searchTarget } from '@/app/admin/admin-tabs';
+import { TABS, adminNavGroups, adminTabs, fallbackTab, isReportTab, navItemOf, searchTarget, staffTabs, tabsOf, type ReportTab } from '@/app/admin/admin-tabs';
 import { redirectLegacyReportLink } from '@/app/admin/admin-url-state';
 import { click, flush, render, selectValue, typeInto, type Rendered } from '@/test-utils/dom';
-import { reportSectionsFor } from './report-sections';
-import { ReportsTab } from './reports-tab';
+import { ReportsHarness } from '@/test-utils/reports-harness';
 
 const m = vi.hoisted(() => ({
   stats: vi.fn(),
@@ -35,14 +34,12 @@ const PRICE_OK = { thresholdVnd: 1000, scanned: 10, flagged: 0, lowPrice: 0, inv
 const CAMPAIGN_OK = { coupons: [{ code: 'MAU', status: 'expired', startAt: '2026-12-01T00:00:00Z', endAt: '2026-12-13T00:00:00Z', usedCount: 1, usageLimit: null }], combos: [{ title: 'Combo mẫu', pct: 10, status: 'active' }], priceAnomalies: PRICE_OK, ai: AI_OK };
 const ZONES_OK = { ready: true, internalPreviewUserCount: 1, flags: { zonesEnabled: true, foodEnabled: true, flowerEnabled: true, internalPreviewEnabled: false }, lights: [{ key: 'a', label: 'Đèn mẫu', ok: true, detail: 'ổn' }] };
 
-const ADMIN_PROPS = { isAdmin: true, sections: reportSectionsFor(true, []) };
-const staffProps = (perm: string) => ({ isAdmin: false, sections: reportSectionsFor(false, [perm]) });
+const OWNER = null;
 
 let mounted: Rendered[] = [];
 const onOpen = vi.fn();
-const mount = async (props: { isAdmin: boolean; sections: ReturnType<typeof reportSectionsFor> } = ADMIN_PROPS, hash = '') => {
-  window.history.replaceState(null, '', `/admin?tab=reports${hash}`);
-  const r = render(<ReportsTab {...props} onOpen={onOpen} />);
+const mount = async (perms: readonly string[] | null = OWNER, tab: ReportTab = 'reports') => {
+  const r = render(<ReportsHarness perms={perms} tab={tab} onOpen={onOpen} />);
   mounted.push(r);
   await flush();
   await flush();
@@ -89,15 +86,15 @@ describe('Báo cáo: một mục, hàng tab', () => {
   });
 
   it('Phễu mua: phễu đơn theo mảng và phễu theo khu', async () => {
-    const c = await mount(ADMIN_PROPS, '#pheu-mua');
-    expect(has(c, 'Phễu đơn theo mảng hàng')).toBe(true);
+    const c = await mount(OWNER, 'reportFunnel');
+    expect(has(c, 'Phễu đơn theo mảng')).toBe(true);
     expect(has(c, 'Phễu mua theo khu')).toBe(true);
     expect(m.revenue).not.toHaveBeenCalled();
   });
 
   it('Khách quay lại: mọi khối cũ của Giữ chân khách và thẻ Giữ chân ở Tổng quan', async () => {
     m.retentionDaily.mockResolvedValue([{ date: '2026-10-17', newBuyers: 1, activeBuyers: 2, ordersCount: 3, ordersPerBuyerMtd: 1, dauProxyRefreshToken: 4, ns1CohortSize: 1, ns1RepeatCount: 1 }]);
-    const c = await mount(ADMIN_PROPS, '#khach-quay-lai');
+    const c = await mount(OWNER, 'analytics');
     expect(c.querySelector('[data-ns1]')).not.toBeNull();
     for (const t of ['Khách mới hôm qua', 'Khách quay lại theo tháng mua đầu', 'Phễu mua theo ngày', 'Khách cũ và voucher']) expect(has(c, t), t).toBe(true);
     click(button(c, 'Mở Mã giảm giá')!);
@@ -105,37 +102,39 @@ describe('Báo cáo: một mục, hàng tab', () => {
   });
 
   it('Nguồn khách: bảng nguồn và AI tư vấn khách', async () => {
-    const c = await mount(ADMIN_PROPS, '#nguon-khach');
+    const c = await mount(OWNER, 'reportSources');
     expect(has(c, 'Nguồn khách theo tuần')).toBe(true);
     expect(has(c, 'AI tư vấn khách')).toBe(true);
   });
 
+  it('đổi tab giữ nguyên kỳ đã chọn', async () => {
+    const c = await mount();
+    selectValue(period(c), '7');
+    click(button(c, 'Phễu mua')!);
+    await flush();
+    expect(period(c).value).toBe('7');
+    expect(m.vertical).toHaveBeenLastCalledWith({ from: '2026-10-12', to: '2026-10-18' });
+  });
+
   it('marketing: chỉ Phễu mua và Nguồn khách, không gọi API chỉ dành cho chủ', async () => {
-    const c = await mount(staffProps('MARKETING'));
+    const c = await mount(['MARKETING']);
     expect(tabs(c)).toEqual(['Phễu mua', 'Nguồn khách']);
-    expect(has(c, 'Phễu đơn theo mảng hàng')).toBe(true);
+    expect(has(c, 'Phễu đơn theo mảng')).toBe(true);
     expect(has(c, 'Phễu mua theo khu')).toBe(false);
     for (const fn of [m.stats, m.campaign, m.zones, m.retention, m.retentionDaily, m.apiFetch, m.revenue]) expect(fn).not.toHaveBeenCalled();
-    const s = await mount(staffProps('MARKETING'), '#nguon-khach');
+    const s = await mount(['MARKETING'], 'reportSources');
     expect(has(s, 'AI tư vấn khách')).toBe(false);
     expect(m.advisor).not.toHaveBeenCalled();
   });
 
   it('kế toán: chỉ Doanh thu, không hàng tab, link tab khác vẫn về Doanh thu', async () => {
-    const c = await mount(staffProps('KE_TOAN'), '#khach-quay-lai');
+    const c = await mount(['KE_TOAN'], 'analytics');
     expect(tabs(c)).toEqual([]);
     expect(has(c, 'Doanh thu theo ngày và kênh')).toBe(true);
     expect(c.querySelectorAll('[data-stat]')).toHaveLength(0);
     for (const fn of [m.stats, m.campaign, m.zones, m.retention, m.retentionDaily]) expect(fn).not.toHaveBeenCalled();
   });
 
-  it('bấm tab ghi dấu # để gửi link', async () => {
-    const c = await mount();
-    click(button(c, 'Phễu mua')!);
-    await flush();
-    expect(window.location.hash).toBe('#pheu-mua');
-    expect(has(c, 'Phễu mua theo khu')).toBe(true);
-  });
 });
 
 describe('Báo cáo: kỳ xem chọn một chỗ', () => {
@@ -148,7 +147,7 @@ describe('Báo cáo: kỳ xem chọn một chỗ', () => {
   });
 
   it('Khách quay lại chỉ có 7, 30, 90 ngày và đổi kỳ gọi lại thẻ giữ chân', async () => {
-    const c = await mount(ADMIN_PROPS, '#khach-quay-lai');
+    const c = await mount(OWNER, 'analytics');
     expect([...period(c).options].map((o) => o.value)).toEqual(['7', '30', '90']);
     selectValue(period(c), '90');
     await flush();
@@ -156,7 +155,7 @@ describe('Báo cáo: kỳ xem chọn một chỗ', () => {
   });
 
   it('Phễu mua: phễu theo khu theo kỳ 72 giờ, 7, 30 ngày; kỳ khác nói rõ, không hiện số của kỳ khác', async () => {
-    const c = await mount(ADMIN_PROPS, '#pheu-mua');
+    const c = await mount(OWNER, 'reportFunnel');
     const zoneCalls = () => m.apiFetch.mock.calls.map((x) => x[0] as string).filter((u) => u.includes('zone-funnel'));
     expect(zoneCalls().at(-1)).toContain('window=d30');
     selectValue(period(c), '72h');
@@ -204,13 +203,13 @@ describe('Báo cáo: bảng sẵn sàng và lỗi tải', () => {
 
   it('Khách quay lại: số theo ngày chưa có thì thẻ theo kỳ vẫn hiện', async () => {
     m.retentionDaily.mockResolvedValue([]);
-    const c = await mount(ADMIN_PROPS, '#khach-quay-lai');
+    const c = await mount(OWNER, 'analytics');
     expect(c.querySelector('h2#customer-retention-title')).not.toBeNull();
   });
 
   it('Khách quay lại: số 30 ngày đứng đầu, thẻ theo kỳ ghi rõ số ngày và đứng trên bảng dài', async () => {
     m.retentionDaily.mockResolvedValue([{ date: '2026-10-17', newBuyers: 1, activeBuyers: 2, ordersCount: 3, ordersPerBuyerMtd: 1, dauProxyRefreshToken: 4, ns1CohortSize: 1, ns1RepeatCount: 1 }]);
-    const c = await mount(ADMIN_PROPS, '#khach-quay-lai');
+    const c = await mount(OWNER, 'analytics');
     selectValue(period(c), '90');
     await flush();
     const first = c.querySelector('h2#customer-retention-title')!;
@@ -230,7 +229,7 @@ describe('Báo cáo: bảng sẵn sàng và lỗi tải', () => {
 
   it('Khách quay lại: số theo ngày lỗi thì báo lỗi có nút thử lại', async () => {
     m.retentionDaily.mockRejectedValue(new Error('x'));
-    const c = await mount(ADMIN_PROPS, '#khach-quay-lai');
+    const c = await mount(OWNER, 'analytics');
     expect(has(c, 'Không tải được số liệu giữ chân khách')).toBe(true);
     expect(button(c, 'Thử lại')).toBeDefined();
   });
@@ -247,20 +246,44 @@ describe('Menu và link cũ', () => {
   });
 
   it('tên mục cũ gõ ở ô Tìm mục mở đúng tab', () => {
-    expect(searchTarget('reports', 'giữ chân')).toEqual({ tab: 'reports', section: 'khach-quay-lai' });
-    expect(searchTarget('reports', 'Giữ chân khách & chỉ số chính')).toEqual({ tab: 'reports', section: 'khach-quay-lai' });
-    expect(searchTarget('reports', 'AI tư vấn')).toEqual({ tab: 'reports', section: 'nguon-khach' });
-    expect(searchTarget('reports', 'Tổng quan chỉ số')).toEqual({ tab: 'reports', section: null });
+    const open = (q: string) => searchTarget('reports', q, allowed);
+    expect(open('giữ chân')).toEqual({ tab: 'analytics', section: null });
+    expect(open('Giữ chân khách & chỉ số chính')).toEqual({ tab: 'analytics', section: null });
+    expect(open('AI tư vấn')).toEqual({ tab: 'reportSources', section: null });
+    expect(open('phễu mua')).toEqual({ tab: 'reportFunnel', section: null });
+    expect(open('Tổng quan chỉ số')).toEqual({ tab: 'reports', section: null });
+    expect(open('Báo cáo')).toEqual({ tab: 'reports', section: null });
+  });
+
+  it('bốn tab theo luật `under`: menu một mục, tab nào cũng sáng mục Báo cáo', () => {
+    expect(TABS.filter((t) => t.under === 'reports').map((t) => t.k)).toEqual(['reportFunnel', 'analytics', 'reportSources']);
+    for (const k of tabsOf('reports', allowed)) expect(navItemOf(k, allowed)).toBe('reports');
   });
 
   it.each([
-    ['?tab=dashboard', '?tab=reports', ''],
-    ['?tab=analytics', '?tab=reports', '#khach-quay-lai'],
-    ['?tab=reports#nguon-khach', '?tab=reports', '#nguon-khach'],
-    ['?tab=orders', '?tab=orders', ''],
-  ])('%s mở %s%s', (from, search, hash) => {
+    [['KE_TOAN'], ['reports']],
+    [['MARKETING'], ['reportFunnel', 'reportSources']],
+    [['MARKETING', 'KE_TOAN'], ['reports', 'reportFunnel', 'reportSources']],
+    [['CSKH', 'KHO'], []],
+  ])('quyền %j mở được %j và thấy tối đa một mục Báo cáo', (perms, tabKeys) => {
+    const mine = staffTabs(perms);
+    expect(TABS.map((t) => t.k).filter((k) => isReportTab(k) && mine.has(k))).toEqual(tabKeys);
+    const labels = adminNavGroups(mine, false, perms).flatMap((g) => g.items.map((i) => i.label));
+    expect(labels.filter((l) => l.startsWith('Báo cáo'))).toEqual(tabKeys.length > 0 ? ['Báo cáo'] : []);
+  });
+
+  it('link tab không có quyền rơi về tab Báo cáo mở được', () => {
+    expect(fallbackTab('analytics', staffTabs(['KE_TOAN']))).toBe('reports');
+    expect(fallbackTab('reports', staffTabs(['MARKETING']))).toBe('reportFunnel');
+  });
+
+  it.each([
+    ['?tab=dashboard', '?tab=reports'],
+    ['?tab=analytics', '?tab=analytics'],
+    ['?tab=orders', '?tab=orders'],
+  ])('%s mở %s', (from, search) => {
     window.history.replaceState(null, '', `/admin${from}`);
     redirectLegacyReportLink();
-    expect([window.location.search, window.location.hash]).toEqual([search, hash]);
+    expect(window.location.search).toBe(search);
   });
 });

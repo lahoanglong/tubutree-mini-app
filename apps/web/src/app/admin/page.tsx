@@ -25,7 +25,7 @@ import { PartnerTabs } from '@/components/admin/partner-tabs';
 import { TabErrorBoundary } from '@/components/admin/tab-error-boundary';
 import { CustomerRefundsPendingBadge } from '@/components/admin/customer-refunds-badge';
 import { ReturnsRefundsBadge, ReturnsRefundsTabs } from '@/components/admin/returns-refunds-tabs';
-import { reportSectionsFor } from '@/components/admin/report-sections';
+import type { ReportPeriod } from '@/components/admin/reports-tab';
 import { AdminNav } from '@/components/admin/admin-nav';
 import { InboxBadge, OpsInboxTab, type TabInboxKey, type TodayStatKey } from '@/components/admin/ops-inbox-tab';
 import { seedDealerClaimFilter, seedPayoutFilter } from '@/components/admin/inbox-filter-seeds';
@@ -40,7 +40,8 @@ import { announceHash, writeSection } from '@/components/admin/section-hash';
 import { StaffSectionTabs } from '@/components/admin/staff-section-tabs';
 import { lazyTab, Center } from './_tabs/shared';
 import { DealerTabs } from './_tabs/dealer-tabs';
-import { DEFAULT_TAB, TABS, WASTE_INBOX_SEEDS, adminNavGroups, adminTabs, fallbackTab, isTabKey, isWasteInboxKey, navItemOf } from './admin-tabs';
+import { ReportTabs } from './_tabs/report-tabs';
+import { DEFAULT_TAB, TABS, WASTE_INBOX_SEEDS, adminNavGroups, adminTabs, fallbackTab, isReportTab, isTabKey,isWasteInboxKey, navItemOf } from './admin-tabs';
 import { noelTabState, partnerTabsFor, searchTarget, staffTabs, tabsOf, type Tab, type WasteInboxKey } from './admin-tabs';
 import type { ReturnsFilter } from './_tabs/returns-tab';
 import { redirectLegacyReportLink, readUrlState, queueSort, queueStatus, writeUrlState, INBOX_ORDER_QUEUE, NO_ORDERS_URL_EXTRAS } from './admin-url-state';
@@ -146,6 +147,9 @@ const TAB_VIEWS: Record<Exclude<Tab, 'inbox'>, { preload: () => Promise<unknown>
   merchShelves: MerchShelvesTab,
   refillPairs: RefillPairsTab,
   reports: ReportsTab,
+  reportFunnel: ReportsTab,
+  analytics: ReportsTab,
+  reportSources: ReportsTab,
 };
 const preloadTab = (k: Tab) => {
   // Tải trước hỏng (mất mạng) thì thôi: lúc bấm, tab tự tải lại và báo lỗi ở đúng chỗ.
@@ -162,7 +166,7 @@ export default function AdminPage() {
   const [productsSeed, setProductsSeed] = useState<{ n: number; view: 'missingImage' | 'uncategorized' } | null>(null);
   const [storefrontSeed, setStorefrontSeed] = useState(0);
   const [partnerFailedSeed, setPartnerFailedSeed] = useState(0);
-  const [reportsSeed, setReportsSeed] = useState(0);
+  const [reportPeriod, setReportPeriod] = useState<ReportPeriod | null>(null);
   const [externalSeed, setExternalSeed] = useState<ExternalClaimsSeed | null>(null);
   const [communitySeed, setCommunitySeed] = useState<{ view: CommunityView; n: number } | null>(null);
   const [wasteSeed, setWasteSeed] = useState<WasteSeed | null>(null);
@@ -235,7 +239,7 @@ export default function AdminPage() {
     setConsignmentSeed(0);
     setExternalSeed(null);
     setPartnerFailedSeed(0);
-    setReportsSeed(0);
+    if (!isReportTab(t)) setReportPeriod(null);
     // Tab Chi trả / Yêu cầu thưởng tải lười: đổi sang mục khác trước khi chúng nạp xong thì bộ lọc đã gieo không được kẹt tới lần mở sau.
     if (t !== 'payouts') seedPayoutFilter(null);
     if (t !== 'dealerClaims') seedDealerClaimFilter(null);
@@ -303,7 +307,7 @@ export default function AdminPage() {
     }
     if (stat === 'revenue') {
       setTab('reports');
-      return setReportsSeed(Date.now());
+      return setReportPeriod({ preset: 'today', from: vnTodayKey(), to: vnTodayKey() });
     }
     return setTab('users');
   };
@@ -494,6 +498,7 @@ export default function AdminPage() {
           {navItem === 'staffRoster' && <StaffSectionTabs tab={active} onOpen={setTab} />}
           {partnerTabs.some((t) => t.k === active) && <PartnerTabs tabs={partnerTabs} active={active} onSelect={setTab} onRefresh={() => setPartnerRefreshes((n) => n + 1)} inboxEnabled={allowed.has('inbox')} />}
           <DealerTabs active={active} allowed={allowed} onSelect={setTab} inboxEnabled={allowed.has('inbox')} />
+          <ReportTabs active={active} allowed={allowed} onSelect={setTab} />
           <TabErrorBoundary key={active} tabLabel={TABS.find((t) => t.k === active)?.label ?? ''} onGoHome={!allowed.has('inbox') || active === 'inbox' ? undefined : () => setTab('inbox')}>
           {active === 'inbox' && <OpsInboxTab onOpen={openInbox} onOpenStat={openStat} onOpenHealth={() => setTab('opsHealth')} isAdmin={isAdmin} callsWaitingGuests={!isAdmin && canReviewReturns}/>}
           {active === 'dealers' && <DealersTab />}
@@ -579,7 +584,7 @@ export default function AdminPage() {
           {active === 'catalogQuality' && <CatalogQualityTab />}
           {active === 'merchShelves' && <MerchShelvesTab />}
           {active === 'refillPairs' && <RefillPairsTab />}
-          {active === 'reports' && <ReportsTab key={reportsSeed} initialPreset={reportsSeed > 0 ? 'today' : undefined} isAdmin={isAdmin} onOpen={setTab} sections={reportSectionsFor(isAdmin, accessQ.data?.staffPermissions ?? [])} />}
+          {isReportTab(active) && <ReportsTab tab={active} period={reportPeriod} onPeriodChange={setReportPeriod} isAdmin={isAdmin} onOpen={setTab} />}
           </TabErrorBoundary>
         </div>
       </div>

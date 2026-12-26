@@ -1001,7 +1001,7 @@ describe('admin/page — Báo cáo nhận các khối của Tổng quan cũ', ()
   });
 
   it('thẻ "Giữ chân khách" nằm ở tab Khách quay lại, chỉ GET theo kỳ 30 ngày, và nút "Mở Mã giảm giá" mở tab Mã giảm giá', async () => {
-    window.history.replaceState(null, '', '/admin?tab=reports#khach-quay-lai');
+    window.history.replaceState(null, '', '/admin?tab=analytics');
     const api = mockFetch({
       '/admin/customer-retention': {
         body: {
@@ -4079,6 +4079,20 @@ describe('admin/page — nhóm việc MARKETING và KE_TOAN (D1-05)', () => {
       'Đối tác',
     ]);
     expect(mocks.refundsCalls).toBeGreaterThan(0);
+  });
+
+  it.each([
+    [['MARKETING'], 'reports', 'reportFunnel', ['Phễu mua', 'Nguồn khách']],
+    [['MARKETING'], 'dashboard', 'reportFunnel', ['Phễu mua', 'Nguồn khách']],
+    [['KE_TOAN'], 'analytics', 'reports', []],
+  ])('Báo cáo, nhóm %j mở link ?tab=%s: vào %s, URL sửa theo, hàng tab đúng quyền', async (perms, from, to, tabNames) => {
+    window.history.replaceState(null, '', `/admin?tab=${from}`);
+    asStaff(perms);
+    const { container } = await mount();
+    await waitFor(() => window.location.search === `?tab=${to}`);
+    expect(window.location.search).toBe(`?tab=${to}`);
+    expect([...container.querySelectorAll('[role="tablist"][aria-label="Mục Báo cáo"] [role="tab"]')].map((t) => t.textContent)).toEqual(tabNames);
+    expect(navLabel(container.querySelector('nav[aria-label="Mục quản trị"] button[aria-current="page"]')!)).toBe('Báo cáo');
   });
 
   it('KE_TOAN: mục Đại lý mở Công nợ, có tab Thưởng; link Hồ sơ và Lịch sử giá sang Công nợ, URL sửa theo, không gọi API chỉ dành cho ADMIN', async () => {
