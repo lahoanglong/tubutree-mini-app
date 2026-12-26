@@ -37,7 +37,7 @@ test.describe('Mua hộ trong khu Thực phẩm', () => {
     test(`/thuc-pham ${width}px: thẻ Mua hộ có nhãn, ảnh minh hoạ có chú thích, không có bia`, async ({ page }) => {
       await page.setViewportSize({ width, height: width === 375 ? 812 : 900 });
       expect((await page.goto('/thuc-pham'))?.status()).toBe(200);
-      const card = (name: string) => page.locator('[data-zone-market] > li').filter({ hasText: name });
+      const card = (name: string) => page.locator('[data-zone-market] > li:not([data-zone-insert])').filter({ hasText: name });
       await expect(card(PHO.name)).toContainText('Mua hộ đặt trước');
       await expect(card(PHO.name)).toContainText('Hình minh hoạ');
       await expect(card(TRA.name)).toContainText('Mua hộ đặt trước');

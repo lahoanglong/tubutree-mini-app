@@ -49,7 +49,7 @@ const ITEM_IDLE = 'text-stone-700 hover:bg-stone-100';
 const OPEN_KEY = 'tubu_admin_nav_open';
 
 /** Bỏ dấu và chữ hoa để "don hang" cũng tìm ra "Đơn hàng". */
-const fold = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
+export const fold = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
 
 /**
  * Nhóm đang mở, nhớ trong trình duyệt (try/catch: chế độ riêng tư hoặc chặn lưu trữ thì dùng mặc định). Chưa từng chọn
@@ -100,6 +100,7 @@ function NavList<K extends string>({
   groups,
   active,
   onSelect,
+  onSearchSelect,
   onIntent,
   badge,
   open,
@@ -108,6 +109,7 @@ function NavList<K extends string>({
   groups: NavGroup<K>[];
   active: K;
   onSelect: (k: K) => void;
+  onSearchSelect?: (k: K, query: string) => void;
   onIntent?: (k: K) => void;
   badge?: (k: K) => ReactNode;
   open: string[];
@@ -122,6 +124,7 @@ function NavList<K extends string>({
     : groups;
   // Enter mở mục khớp tốt nhất, không phải mục đầu tiên theo thứ tự menu: khớp nguyên từ (giữ dấu, vd "cờ") hơn khớp bỏ dấu ("co" ra "Combo").
   const firstMatch = q ? bestMatch(shown.flatMap((g) => g.items), query.trim()) : undefined;
+  const pick = (k: K) => (q && onSearchSelect ? onSearchSelect(k, query.trim()) : onSelect(k));
   const listRef = useRef<HTMLDivElement>(null);
   return (
     <div ref={listRef} className="space-y-2">
@@ -136,7 +139,7 @@ function NavList<K extends string>({
               e.preventDefault();
               // Mục là liên kết thì bấm đúng liên kết đó: đi theo cùng đường chuyển trang của Next như khi người dùng bấm tay.
               if (firstMatch.href) listRef.current?.querySelector<HTMLAnchorElement>(`a[data-nav-item="${firstMatch.k}"]`)?.click();
-              else onSelect(firstMatch.k);
+              else pick(firstMatch.k);
             }
           }}
           placeholder="Tìm mục…"
@@ -177,7 +180,7 @@ function NavList<K extends string>({
                     <button
                       type="button"
                       aria-current={active === t.k ? 'page' : undefined}
-                      onClick={() => onSelect(t.k)}
+                      onClick={() => pick(t.k)}
                       onPointerEnter={onIntent && (() => onIntent(t.k))}
                       onFocus={onIntent && (() => onIntent(t.k))}
                       className={`${ITEM_CLASS} ${active === t.k ? ITEM_ACTIVE : ITEM_IDLE}`}
@@ -201,6 +204,7 @@ export function AdminNav<K extends string>({
   groups,
   active,
   onSelect,
+  onSearchSelect,
   onIntent,
   badge,
   summaryBadge,
@@ -208,6 +212,8 @@ export function AdminNav<K extends string>({
   groups: NavGroup<K>[];
   active: K;
   onSelect: (k: K) => void;
+  /** Chọn mục khi ô tìm đang có chữ: trang dựa vào chữ đó để mở đúng phần bên trong mục. Không truyền thì gọi `onSelect`. */
+  onSearchSelect?: (k: K, query: string) => void;
   /** Người dùng sắp bấm mục này (rê chuột, chạm, focus bàn phím): trang dùng để tải trước mã của tab. */
   onIntent?: (k: K) => void;
   badge?: (k: K) => ReactNode;
@@ -236,7 +242,7 @@ export function AdminNav<K extends string>({
       </a>
       <nav aria-label="Mục quản trị" data-admin-nav-part className="hidden w-60 shrink-0 lg:block">
         <div ref={listRef} className="sticky top-[calc(var(--portal-header-h,4rem)+1rem)] max-h-[calc(100dvh-var(--portal-header-h,4rem)-2rem)] overflow-y-auto rounded-card border border-stone-200 bg-stone-0 p-2 shadow-card">
-          <NavList groups={groups} active={active} onSelect={onSelect} onIntent={onIntent} badge={badge} open={nav.open} onToggle={nav.toggle} />
+          <NavList groups={groups} active={active} onSelect={onSelect} onSearchSelect={onSearchSelect} onIntent={onIntent} badge={badge} open={nav.open} onToggle={nav.toggle} />
         </div>
       </nav>
       <div data-admin-nav-part className="sticky z-30 -mx-4 border-b border-stone-200 bg-stone-50 px-4 py-2 lg:hidden" style={{ top: 'var(--portal-header-h, calc(4rem + env(safe-area-inset-top, 0px)))' }}>
@@ -271,6 +277,13 @@ export function AdminNav<K extends string>({
                 setOpen(false);
                 onSelect(k);
               }}
+              onSearchSelect={
+                onSearchSelect &&
+                ((k, query) => {
+                  setOpen(false);
+                  onSearchSelect(k, query);
+                })
+              }
             />
           </nav>
         </SideDrawer>

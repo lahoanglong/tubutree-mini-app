@@ -31,7 +31,7 @@ Bạn dùng: web **Quản trị** (`app.tubutree.com/admin`), Mini App (**Cá nh
 
 **Khoá tài khoản** (khách bom hàng, lạm dụng voucher): **Người dùng** › bấm "Khoá" cạnh tên › ghi lý do (ít nhất 3 ký tự). Người đó bị đăng xuất ngay. Mở lại bằng "Mở khoá".
 
-**Sửa cấu hình**: **Cấu hình**, kéo xuống "Tất cả tham số (JSON)". Mỗi dòng có tên khoá, mô tả, ô giá trị, nút "Lưu". Khoá liên quan tiền có hộp xác nhận. Giá trị áp ngay cho mọi đơn, ví, điểm. Đổi sai sẽ ảnh hưởng khách thật: hỏi người phụ trách kỹ thuật nếu không chắc.
+**Sửa cấu hình**: **Cấu hình › Kỹ thuật**, khối "Tất cả tham số (JSON)", gõ tên khoá vào ô tìm hoặc mở nhóm. Mỗi dòng có tên khoá, mô tả, ô giá trị, nút "Lưu". Khoá liên quan tiền có hộp xác nhận. Giá trị áp ngay cho mọi đơn, ví, điểm. Đổi sai sẽ ảnh hưởng khách thật: hỏi người phụ trách kỹ thuật nếu không chắc.
 
 | Muốn đổi | Tìm khoá |
 |---|---|

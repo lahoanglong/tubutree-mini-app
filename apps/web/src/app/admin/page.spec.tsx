@@ -731,6 +731,27 @@ describe('admin/page — khung, đăng nhập, thanh tab', () => {
     }
   }, 20_000);
 
+  it('ô tìm mục: gõ tên một phần của Cấu hình thì mở đúng tab con, kể cả khi đang ở Cấu hình', async () => {
+    const { container } = await mount();
+    const search = container.querySelector<HTMLInputElement>('nav[aria-label="Mục quản trị"] input[type="search"]')!;
+    for (const [name, section] of [
+      ['Điểm Xanh', 'diem-xanh'],
+      ['thong tin cua hang', 'thong-tin-cua-hang'],
+      ['chính sách', 'chinh-sach'],
+      ['luật đối tác', 'luat-doi-tac'],
+      ['tham số json', 'cai-dat-ky-thuat'],
+      ['Bật/tắt tính năng', 'bat-tat-tinh-nang'],
+    ] as const) {
+      typeInto(search, name);
+      act(() => {
+        search.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+      });
+      await flush();
+      expect(window.location.search, name).toBe('?tab=config');
+      expect([...container.querySelectorAll('[role="tabpanel"]:not([hidden])')].map((p) => p.id), name).toEqual([section]);
+    }
+  });
+
   it('tab Đổi rác luôn hiện với ADMIN dù waste.enabled tắt (spec 11.7, 16.2)', async () => {
     mocks.config = [{ key: 'waste.enabled', value: 'false', description: 'Bật đổi rác', category: 'waste' }];
     window.history.replaceState(null, '', '/admin?tab=waste');

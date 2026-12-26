@@ -2,7 +2,8 @@
 
 import { type InboxKey, type StaffPermission } from '@/lib/admin-client';
 import { CASHBACK_ENABLED } from '@tubutree/app-core/features';
-import { type NavGroup, type NavItem } from '@/components/admin/admin-nav';
+import { fold, type NavGroup, type NavItem } from '@/components/admin/admin-nav';
+import type { ConfigSectionId } from '@/components/admin/config-section-tabs';
 import type { WasteSeed } from '@/components/admin/waste-tab';
 
 export type Tab =
@@ -59,7 +60,23 @@ export type Tab =
   | 'reports';
 
 /** Từ khoá của mục Cấu hình: chủ gõ theo cách gọi hằng ngày ("bật tắt", "cờ", "win-back"...) cũng ra mục này. */
-const CONFIG_KEYWORDS = 'cài đặt bật tắt tính năng bật/tắt tính năng cờ flag win-back winback zalo đăng nhập điểm xanh thông tin cửa hàng luật đối tác hoa hồng tham số json kỹ thuật cấu hình';
+const CONFIG_KEYWORDS = 'cài đặt bật tắt tính năng bật/tắt tính năng cờ flag win-back winback zalo đăng nhập điểm xanh thông tin cửa hàng chính sách luật đối tác hoa hồng tham số json kỹ thuật cấu hình';
+
+const CONFIG_SECTION_KEYWORDS: readonly (readonly [ConfigSectionId, string])[] = [
+  ['bat-tat-tinh-nang', 'bật tắt bật/tắt tính năng'],
+  ['diem-xanh', 'điểm xanh'],
+  ['thong-tin-cua-hang', 'thông tin cửa hàng'],
+  ['chinh-sach', 'chính sách'],
+  ['luat-doi-tac', 'luật đối tác hoa hồng'],
+  ['cai-dat-ky-thuat', 'tham số json kỹ thuật'],
+];
+
+/** Tab con của Cấu hình ứng với chữ gõ ở ô "Tìm mục"; null thì mở Cấu hình như thường. Dưới 4 ký tự khớp quá rộng nên bỏ qua. */
+export function configSectionForQuery(query: string): ConfigSectionId | null {
+  const q = fold(query.trim());
+  if (q.length < 4) return null;
+  return CONFIG_SECTION_KEYWORDS.find(([, words]) => fold(words).includes(q))?.[0] ?? null;
+}
 
 /**
  * Mục quản trị theo nhóm việc (ADMINOPS-13): trước đây là một dải 24 tab cuộn ngang. Khoá `k` giữ nguyên để link cũ
