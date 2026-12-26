@@ -12,6 +12,9 @@ export interface CategoryNode {
   children?: CategoryNode[];
 }
 
+/** Nhóm không còn món đang bán: không mời ở đâu, link cũ về danh sách chung. API cũ thiếu số đếm thì không coi là trống. */
+export const isEmptyCategory = (c: { productCount?: number } | null | undefined): boolean => c?.productCount === 0;
+
 const kids = (n: CategoryNode): CategoryNode[] => n.children ?? [];
 
 /** Đường từ gốc tới nút (gồm chính nó); id lạ trả []. `visited` để vòng `children` hỏng không treo. */

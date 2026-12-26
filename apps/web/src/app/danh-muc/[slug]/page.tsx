@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound, permanentRedirect, redirect } from 'next/navigation';
 import { fetchBrands, fetchCatalog, fetchCategories } from '@tubutree/app-core/api/catalog';
-import { categoryTrail, findCategory, findCategoryBySlug } from '@tubutree/app-core/browse/category-tree';
+import { categoryTrail, findCategory, findCategoryBySlug, isEmptyCategory } from '@tubutree/app-core/browse/category-tree';
 import { CATEGORY_ABOUT } from '@tubutree/app-core/commerce/category-intro-copy';
 import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
 import { RELATED_ARTICLES_MAX } from '@/components/articles/related-articles';
@@ -34,7 +34,7 @@ export async function generateMetadata({ params }: CategoryPageProps): Promise<M
   // Lỗi API để nổi lên: nuốt lỗi thì trang thật trả 200 thiếu canonical và rớt khỏi chỉ mục.
   const [categories, claim] = await Promise.all([fetchCategories(createServerHttp()), seoClaimOptions()]);
   const node = findCategoryBySlug(categories, slug);
-  if (!node) return { robots: { index: false, follow: true } };
+  if (!node || isEmptyCategory(node)) return { robots: { index: false, follow: true } };
   return withBrowseSocial(browseMetadata({ category: node }, true, claim));
 }
 
@@ -58,6 +58,11 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
 
   // Slug quyết định danh mục: `?category=` khác trên cùng địa chỉ bị thay.
   query.delete('category');
+  // Chuyển tạm (307), không 308: có món trở lại thì địa chỉ này mở lại như cũ.
+  if (isEmptyCategory(node)) {
+    query.delete('page');
+    redirect(browseUrl(query));
+  }
   query.set('category', node.id);
   const stateParams = new URLSearchParams(query);
   // `focus` chỉ mở ô tìm một lần (BrowseView tự gỡ), không phải bộ lọc.

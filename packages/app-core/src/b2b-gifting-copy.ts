@@ -6,7 +6,7 @@ import { fillTemplate } from './copy-template';
  */
 export const B2B_COPY: Record<string, string> = {
   'b2b.title': 'Quà tặng doanh nghiệp',
-  'b2b.lead': 'Quà sống xanh, hộp quà Tết, hoa sự kiện. Đặt càng nhiều, giảm càng sâu.',
+  'b2b.lead': 'Quà sống xanh, quà Tết, hoa sự kiện. Đặt càng nhiều, giảm càng sâu.',
   'b2b.tiersTitle': 'Bảng chiết khấu',
   'b2b.tierRange': '{from}–{to} phần',
   'b2b.tierFrom': 'Từ {from} phần',
@@ -14,7 +14,7 @@ export const B2B_COPY: Record<string, string> = {
   'b2b.formTitle': 'Thông tin công ty',
   'b2b.kindLabel': 'Loại quà',
   'b2b.kind.green': 'Quà sống xanh',
-  'b2b.kind.tet': 'Hộp quà Tết',
+  'b2b.kind.tet': 'Quà Tết',
   'b2b.kind.flower': 'Hoa sự kiện',
   'b2b.company': 'Tên công ty',
   'b2b.phone': 'Số điện thoại',

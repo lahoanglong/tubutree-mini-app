@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Page, useNavigate } from 'zmp-ui';
 import { ChevronRight, MessageCircle } from 'lucide-react';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
-import { findCategory, chipScope } from '@tubutree/app-core/browse/category-tree';
+import { findCategory, chipScope, isEmptyCategory } from '@tubutree/app-core/browse/category-tree';
 import { softBreakLongWords } from '@tubutree/app-core/browse/soft-break';
 import { scrollDeltaToListTop } from '@tubutree/app-core/browse/scroll';
 import { browseSortOptions, sortForTab, sortTab, type SortTab } from '@tubutree/app-core/browse/sort';
@@ -294,6 +294,11 @@ export default function BrowsePage() {
   const hub = hubState;
   const root = isBrowseRoot(state);
   const category = state.category ? findCategory(categories.categories, state.category) : null;
+  const emptyCategory = isEmptyCategory(category);
+  // Link cũ của nhóm không còn món: bỏ nhóm khỏi URL, giữ từ khoá và bộ lọc khác.
+  useEffect(() => {
+    if (emptyCategory) update({ category: undefined });
+  }, [emptyCategory, update]);
   const categoryName = category?.name;
   const segmentName = state.segment ? segmentLabel(state.segment) : undefined;
   const scope = state.category ? chipScope(categories.categories, state.category) : null;

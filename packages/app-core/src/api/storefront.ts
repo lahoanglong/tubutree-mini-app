@@ -1,3 +1,4 @@
+import { isEmptyCategory } from '../browse/category-tree';
 import type { HttpClient } from '../http';
 import type { StorefrontStatusCode } from '../storefront-signup';
 import type { CatalogSort, PageResponse, ProductCard } from './catalog';
@@ -109,10 +110,13 @@ export interface StorefrontCategory {
   name: string;
   slug: string;
   image: string | null;
+  productCount?: number;
 }
-/** Danh mục sản phẩm hiện có — dùng làm danh sách mẫu gian hàng (mỗi mẫu = 1 danh mục). */
-export const getStorefrontCategories = (http: HttpClient) =>
-  http.get<StorefrontCategory[]>('/categories', { query: { flat: 1 } });
+/** Danh mục còn món đang bán, dùng làm danh sách mẫu gian hàng (mỗi mẫu = 1 danh mục): máy chủ từ chối mẫu của nhóm trống. */
+export const getStorefrontCategories = async (http: HttpClient): Promise<StorefrontCategory[]> => {
+  const rows = await http.get<StorefrontCategory[] | undefined>('/categories', { query: { flat: 1 } });
+  return (rows ?? []).filter((c) => !isEmptyCategory(c));
+};
 export const applyStorefrontTemplate = (http: HttpClient, categoryId: string) =>
   http.post<{ collectionId: string; title: string; itemCount: number }>(
     '/storefront/me/apply-template',

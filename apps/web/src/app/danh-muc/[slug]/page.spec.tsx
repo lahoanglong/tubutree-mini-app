@@ -83,6 +83,32 @@ describe('/danh-muc/<slug>: định tuyến', () => {
   });
 });
 
+describe('/danh-muc/<slug>: nhóm không còn món đang bán', () => {
+  const withCount = (productCount: number | undefined) =>
+    mocks.get.mockImplementation(async (path: string) => {
+      if (path === '/categories') return [...TREE, { id: 'cat-mom', parentId: null, name: 'Cho mẹ bầu', slug: 'cho-me-bau', image: null, sortOrder: 4, productCount, children: [] }];
+      if (path === '/products') return { data: [PRODUCT], meta: { page: 1, limit: 20, total: 1 } };
+      return [];
+    });
+
+  it('chuyển tạm về /san-pham, giữ tham số lạ và bộ lọc khác; không tải danh sách, không cho lập chỉ mục', async () => {
+    withCount(0);
+    await expect(render('cho-me-bau')).rejects.toThrow(/^307 \/san-pham$/);
+    await expect(render('cho-me-bau', { utm_source: 'zalo', ref: 'AN1', category: 'cat-mom' })).rejects.toThrow(/^307 \/san-pham\?utm_source=zalo&ref=AN1$/);
+    await expect(render('cho-me-bau', { sort: 'newest' })).rejects.toThrow(/^307 \/san-pham\?sort=newest$/);
+    expect(mocks.get.mock.calls.some(([p]) => p === '/products')).toBe(false);
+    expect(await generateMetadata(props('cho-me-bau'))).toEqual({ robots: { index: false, follow: true } });
+  });
+
+  it('có món trở lại thì trang tự mở lại; API cũ thiếu số đếm cũng không bị coi là trống', async () => {
+    for (const n of [1, undefined]) {
+      withCount(n);
+      await expect(render('cho-me-bau')).resolves.toContain('browse-view');
+      expect((await generateMetadata(props('cho-me-bau'))).alternates).toEqual({ canonical: '/danh-muc/cho-me-bau' });
+    }
+  });
+});
+
 describe('/danh-muc/<slug>: dữ liệu và SEO', () => {
   it('gieo danh sách đầu của danh mục cho BrowseView, gọi API theo id', async () => {
     await render('rua-chen');
