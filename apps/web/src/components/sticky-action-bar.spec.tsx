@@ -120,6 +120,105 @@ describe('StickyActionBar — đệm đáy theo chiều cao thật', () => {
   });
 });
 
+// Khách đã cuộn sát đáy: nới đệm đáy không tự cuộn trang, nên thanh cao thêm bao nhiêu thì che dòng cuối (dòng đồng ý) bấy nhiêu.
+describe('StickyActionBar — thanh cao thêm lúc khách ở sát đáy', () => {
+  const VIEW = 700;
+  let content = 1500;
+  let height = 68;
+  let top = 0;
+  let notify: () => void = () => undefined;
+  const barVar = () => parseFloat(document.documentElement.style.getPropertyValue('--sticky-bar-h')) || 0;
+  const maxTop = () => content + barVar() - VIEW;
+  const scrollTo = (y: number) => {
+    top = y;
+    window.dispatchEvent(new Event('scroll'));
+  };
+  const grow = (to: number) => {
+    height = to;
+    act(() => notify());
+  };
+
+  beforeEach(() => {
+    content = 1500;
+    height = 68;
+    top = 0;
+    vi.stubGlobal('ResizeObserver', class {
+      constructor(cb: () => void) { notify = cb; }
+      observe() {}
+      disconnect() {}
+    });
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(() => ({ height }) as DOMRect);
+    const doc = document.documentElement;
+    Object.defineProperties(doc, {
+      clientHeight: { configurable: true, get: () => VIEW },
+      scrollHeight: { configurable: true, get: () => content + barVar() },
+      scrollTop: { configurable: true, get: () => top },
+    });
+    // Trình duyệt chặn ở mép dưới: cuộn trước khi nới đệm thì không nhích được.
+    vi.stubGlobal('scrollBy', vi.fn((o: ScrollToOptions) => { top = Math.min(maxTop(), top + (o.top ?? 0)); }));
+    mounted.push(render(<StickyActionBar label="Đặt hàng">x</StickyActionBar>));
+  });
+  afterEach(() => {
+    for (const key of ['clientHeight', 'scrollHeight', 'scrollTop']) Reflect.deleteProperty(document.documentElement, key);
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it('đang ở đúng đáy: trang cuộn theo đúng phần cao thêm, khách vẫn ở đáy', () => {
+    scrollTo(maxTop());
+    grow(97);
+    expect(top).toBe(maxTop());
+    expect(window.scrollBy).toHaveBeenCalledTimes(1);
+    expect(window.scrollBy).toHaveBeenCalledWith({ top: 29, behavior: 'instant' });
+  });
+
+  it('còn cách đáy ít hơn phần cao thêm: vẫn cuộn đủ, chữ đang thấy không bị che', () => {
+    scrollTo(maxTop() - 12);
+    const before = top;
+    grow(97);
+    expect(top).toBe(before + 29);
+  });
+
+  it('nội dung dài thêm cùng lượt với thanh (báo giá về kèm dòng giảm combo): khách vẫn ở đáy', () => {
+    scrollTo(maxTop());
+    content += 36;
+    grow(97);
+    expect(top).toBe(maxTop());
+  });
+
+  it('nội dung đã dài thêm từ trước (danh sách gợi ý về), rồi thanh mới cao thêm: không kéo khách xuống đáy mới', () => {
+    scrollTo(maxTop());
+    content += 200;
+    act(() => notify());
+    const before = top;
+    grow(97);
+    expect(top).toBe(before);
+  });
+
+  it('nội dung dài thêm quá nửa màn cùng lượt với thanh: không kéo khách đi xa', () => {
+    scrollTo(maxTop());
+    content += VIEW;
+    const before = top;
+    grow(97);
+    expect(top).toBe(before);
+  });
+
+  it('đang đọc giữa trang: không tự cuộn', () => {
+    scrollTo(300);
+    grow(97);
+    expect(top).toBe(300);
+    expect(window.scrollBy).not.toHaveBeenCalled();
+  });
+
+  it('thanh thấp lại, hay báo đổi cỡ mà chiều cao như cũ: không tự cuộn', () => {
+    grow(97);
+    scrollTo(maxTop());
+    grow(97);
+    grow(68);
+    expect(window.scrollBy).not.toHaveBeenCalled();
+  });
+});
+
 describe('StickyActionBar — hideFrom="lg" (giỏ, thanh toán)', () => {
   it('giữ thanh tới hết khổ md và đánh dấu body để chừa đáy trang ở 768–1023px', () => {
     const r = render(
