@@ -83,7 +83,8 @@ function GuestIntro() {
   return (
     <div data-testid="advisor-guest-intro" className="mx-auto max-w-2xl lg:max-w-4xl">
       <Welcome intro="Đăng nhập để hỏi về sản phẩm sinh học an lành cho gia đình.">
-        <Link href={loginHref(PATH)} className={`${ui.btnPrimary} mt-4`}>
+        {/* Mở câu gợi ý ở tab mới thì câu đó còn nhớ ở tab này: nút Đăng nhập không được kéo nó theo. */}
+        <Link href={loginHref(PATH)} onClick={() => void takeLoginIntent('ask', PATH)} className={`${ui.btnPrimary} mt-4`}>
           Đăng nhập
         </Link>
         <div className="mt-5 flex flex-col gap-2.5 text-left">
@@ -145,22 +146,30 @@ function Advisor({ userId, ready }: { userId: string; ready: boolean }) {
     endRef.current?.scrollIntoView?.({ block: 'end', behavior: reduceMotion ? 'auto' : 'smooth' });
   }, [messages.length, pending]);
 
-  const send = (text: string) => {
+  const post = (text: string): boolean => {
     const t = text.trim();
-    if (!t || pending || sendingRef.current) return;
+    if (!t || pending || sendingRef.current) return false;
     sendingRef.current = true;
     appendAdvisorMessage(userId, { role: 'user', content: t });
-    setDraft('');
     chatM.mutate({ text: t, history: toHistory(messages) });
+    return true;
+  };
+
+  // Khách đã tự hỏi thì câu nhớ từ trước khi đăng nhập hết việc: để lại sẽ gửi trùng khi cấu hình về sau.
+  const send = (text: string) => {
+    if (!post(text)) return;
+    takeLoginIntent('ask', PATH);
+    setDraft('');
   };
 
   // Câu gợi ý khách bấm trước khi đăng nhập. Chờ có cấu hình: lúc chưa biết trợ lý đang bật hay tắt mà gửi thì khách nhận lỗi.
-  const sendLatest = useRef(send);
-  sendLatest.current = send;
+  // Gọi `post` chứ không `send`: khách có thể đang gõ dở câu khác.
+  const postLatest = useRef(post);
+  postLatest.current = post;
   useEffect(() => {
     if (!ready) return;
     const asked = takeLoginIntent('ask', PATH)?.id;
-    if (asked && SUGGESTIONS.includes(asked)) sendLatest.current(asked);
+    if (asked && SUGGESTIONS.includes(asked)) postLatest.current(asked);
   }, [ready]);
 
   // Gửi lại đúng câu hỏi vừa lỗi: bỏ tin xin lỗi, giữ tin của khách (không nhân đôi), lịch sử là các lượt trước câu đó.

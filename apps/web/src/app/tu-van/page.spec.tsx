@@ -165,6 +165,42 @@ describe('Trợ lý AI: trạng thái trang', () => {
     expect(state.calls).toHaveLength(0);
   });
 
+  describe('quay lại sau đăng nhập, cấu hình về chậm', () => {
+    let configArrives: () => void;
+    beforeEach(() => {
+      state.config = new Promise((r) => (configArrives = () => r({ aiAdvisorEnabled: true }))) as unknown as Record<string, unknown>;
+      rememberLoginIntent({ kind: 'ask', id: SUGGESTIONS[0]!, path: '/tu-van' });
+    });
+
+    it('khách đã tự gửi thì câu đã nhớ bỏ đi, không gửi trùng', async () => {
+      const c = await mount();
+      click(byText(c, 'button', SUGGESTIONS[0]!)!);
+      await flush(4);
+      configArrives();
+      await flush(6);
+      expect(state.calls.map((x) => x.body.message)).toEqual([SUGGESTIONS[0]]);
+    });
+
+    it('khách đang gõ dở: câu đã nhớ vẫn gửi, chữ đang gõ còn nguyên', async () => {
+      const c = await mount();
+      typeInto(input(c), 'Đang gõ dở');
+      configArrives();
+      await flush(6);
+      expect(state.calls.map((x) => x.body.message)).toEqual([SUGGESTIONS[0]]);
+      expect(input(c).value).toBe('Đang gõ dở');
+    });
+  });
+
+  it('mở câu gợi ý ở tab khác rồi bấm nút Đăng nhập ở tab này: không kéo theo câu cũ', async () => {
+    state.phase = 'guest';
+    const c = await mount();
+    rememberLoginIntent({ kind: 'ask', id: SUGGESTIONS[0]!, path: '/tu-van' });
+    const login = byText(c, 'a', /^Đăng nhập$/)!;
+    login.addEventListener('click', (e) => e.preventDefault());
+    click(login);
+    expect(takeLoginIntent('ask')).toBeNull();
+  });
+
   it('khách: đếm lượt gặp tường đăng nhập đúng một lần', async () => {
     state.phase = 'guest';
     await mount();
