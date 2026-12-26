@@ -1,9 +1,11 @@
 /**
- * Chữ trang landing Tết `/tet` (tubu-w99). BẢN NHÁP CHỜ CHỦ DUYỆT: trang mặc định tắt (khoá `campaign.tet_landing_enabled`), chủ đọc và sửa
- * file này (một nơi duy nhất) rồi mới bật. Không ghi số tiền hay phần trăm cụ thể: mức giảm lấy từ dữ liệu thật của combo và mã giảm giá.
+ * Chữ trang landing Tết `/tet` (tubu-w99), chủ đã duyệt 26/12/2026. Trang mặc định tắt (khoá `campaign.tet_landing_enabled`).
+ * Không ghi số tiền hay phần trăm cụ thể: mức giảm lấy từ dữ liệu thật của combo và mã giảm giá.
  * Chỉ web; Mini App không có trang này (xem `gaps` trong route-map.json).
  */
-export const TET_COPY_STATUS = 'DRAFT' as const;
+
+/** Tết 2027 chưa có giảm giá: ẩn combo giảm giá, mã giảm giá và đồng hồ "Ưu đãi kết thúc sau" kể cả khi admin đã nhập. Có ưu đãi thì đổi thành true. */
+export const TET_OFFERS_ON: boolean = false;
 
 export const TET_COPY = {
   /** <title>, tối đa 60 ký tự (hậu tố thương hiệu do layout thêm). */
@@ -30,7 +32,7 @@ export const TET_COPY = {
 } as const;
 
 /**
- * Chữ của bộ quà theo mức tiền và người nhận (cờ `campaign.tet_gift_sets_enabled`), cũng là BẢN NHÁP CHỜ CHỦ DUYỆT. Nhãn mức tiền và người nhận dùng
+ * Chữ của bộ quà theo mức tiền và người nhận (cờ `campaign.tet_gift_sets_enabled`), chủ đã duyệt 26/12/2026. Nhãn mức tiền và người nhận dùng
  * chung `GIFT_AI_COPY` (đã duyệt, đang chạy ở /bo-qua-tang). Không hứa giảm giá, hộp đựng hay ngày giao: chủ chưa cho số.
  */
 export const TET_GIFT_COPY = {

@@ -20,6 +20,8 @@ vi.mock('../bo-qua-tang/gift-combos-view', () => ({
 }));
 vi.mock('./tet-gift-sets-view', () => ({ TetGiftSetsView: () => <div data-testid="tet-gift-sets-view" /> }));
 
+vi.mock('@/lib/tet-landing-copy', async (orig) => ({ ...(await orig<typeof import('@/lib/tet-landing-copy')>()), TET_OFFERS_ON: true }));
+
 import { ApiUnavailableError } from '@/lib/api';
 import { ApiNotFoundError } from '@/lib/core-http-server';
 import { TET_COPY, TET_GIFT_COPY } from '@/lib/tet-landing-copy';

@@ -7,6 +7,7 @@ import { TET_E2E_ARTICLES, TET_E2E_COMBOS, tetOrderByDay } from './support/tet-d
 /**
  * `/tet` trên API thật qua ba trạng thái nối tiếp: bật có combo, bật mà không combo nào còn hàng, tắt.
  * Chạy: E2E_TET_ON=1 apps/e2e/scripts/web-gate.sh tests/tet-landing-real-api.web.spec.ts --project="Web Customer"
+ * Spec này kiểm bản CÓ ưu đãi: đặt `TET_OFFERS_ON = true` ở apps/web/src/lib/tet-landing-copy.ts rồi mới dựng web để chạy.
  * Trang giữ ISR 5 phút nên mỗi lần đổi trạng thái phải chờ thật tới ~5 phút (cả tệp khoảng 11 phút). Đặt SHOT_DIR thì chụp 375 và 1280 px.
  */
 const API = `http://localhost:${process.env.E2E_API_PORT}/api`;

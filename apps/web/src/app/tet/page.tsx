@@ -13,7 +13,7 @@ import { ApiNotFoundError, createServerHttp } from '@/lib/core-http-server';
 import { PAGE_WIDE } from '@/lib/page-frame';
 import { jsonLdScript } from '@/lib/product-seo';
 import { browseCollectionJsonLd, withBrowseSocial } from '@/lib/seo/browse-structured-data';
-import { TET_COPY, TET_GIFT_COPY, tetCountdownLead } from '@/lib/tet-landing-copy';
+import { TET_COPY, TET_EVE, TET_GIFT_COPY, TET_OFFERS_ON, tetCountdownLead } from '@/lib/tet-landing-copy';
 import GiftCombosView from '../bo-qua-tang/gift-combos-view';
 import { TetCountdown } from './tet-countdown';
 import { TetCouponBanner } from './tet-coupon-banner';
@@ -26,7 +26,7 @@ const PATH = '/tet';
 
 /**
  * Trang landing Tết (tubu-w99), mặc định TẮT: cờ `campaign.tet_landing_enabled` chưa bật thì trang là 404 và không có trong sitemap.
- * Chữ nằm ở lib/tet-landing-copy.ts (bản nháp chờ chủ duyệt). API cũ chưa có endpoint (404) cũng coi như tắt.
+ * Chữ nằm ở lib/tet-landing-copy.ts. API cũ chưa có endpoint (404) cũng coi như tắt.
  */
 async function loadTet(): Promise<TetLanding | null> {
   try {
@@ -47,7 +47,8 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 function metaOf(t: TetLanding): Metadata {
-  const copy = t.giftSets ? TET_GIFT_COPY : TET_COPY;
+  const plain = { metaTitle: TET_COPY.h1, metaDescription: TET_COPY.subNoCombo };
+  const copy = t.giftSets ? TET_GIFT_COPY : TET_OFFERS_ON ? TET_COPY : plain;
   return { title: copy.metaTitle, description: copy.metaDescription, alternates: { canonical: PATH } };
 }
 
@@ -64,7 +65,8 @@ async function loadOrBuildGap<T>(load: Promise<T>): Promise<T | undefined> {
 export default async function TetPage() {
   const tet = await loadTet();
   if (!tet) notFound();
-  const showCombos = !tet.giftSets;
+  const showCombos = TET_OFFERS_ON && !tet.giftSets;
+  const showCountdown = TET_OFFERS_ON || tet.countdownTo === TET_EVE;
   const [giftSets, initial, articles] = await Promise.all([
     tet.giftSets ? loadOrBuildGap(fetchTetGiftSets(createServerHttp())) : undefined,
     showCombos ? loadOrBuildGap(fetchGiftLanding(createServerHttp())) : undefined,
@@ -84,12 +86,12 @@ export default async function TetPage() {
         {tet.giftSets && <p className="mt-1 text-sm text-stone-700">{TET_GIFT_COPY.priceNote}</p>}
         {tet.orderBy && <TetOrderBy orderBy={tet.orderBy} />}
       </header>
-      {tet.countdownTo && (
+      {showCountdown && tet.countdownTo && (
         <div className="mt-4">
           <TetCountdown endsAt={tet.countdownTo} initialNowMs={fetchedAt} lead={tetCountdownLead(tet.countdownTo)} />
         </div>
       )}
-      {tet.coupon && (
+      {TET_OFFERS_ON && tet.coupon && (
         <TetCouponBanner coupon={tet.coupon} />
       )}
       {tet.giftSets && (

@@ -2,11 +2,11 @@ import { readFileSync } from 'node:fs';
 import { FORBIDDEN_TERMS } from '@tubutree/app-core/shop-copy';
 import { claimsIn } from '@tubutree/app-core/commerce/copy-claims-guard';
 import { describe, expect, it } from 'vitest';
-import { TET_COPY, TET_COPY_STATUS, TET_EVE, TET_GIFT_COPY, tetCountdownLead } from './tet-landing-copy';
+import { TET_COPY, TET_EVE, TET_GIFT_COPY, TET_OFFERS_ON, tetCountdownLead } from './tet-landing-copy';
 
-describe('chữ trang Tết (bản nháp chờ chủ duyệt)', () => {
-  it('đánh dấu rõ là bản nháp', () => {
-    expect(TET_COPY_STATUS).toBe('DRAFT');
+describe('chữ trang Tết', () => {
+  it('chưa có giảm giá Tết 2027: ưu đãi đang ẩn', () => {
+    expect(TET_OFFERS_ON).toBe(false);
   });
 
   it('tiêu đề và mô tả đúng cỡ SEO', () => {

@@ -22,6 +22,17 @@ vi.mock('@/lib/auth-context', () => ({ useAuth: () => ({ user: null, status: 'an
 vi.mock('@/lib/auth-phase', () => ({ useAuthPhase: () => 'anonymous' }));
 vi.mock('@/lib/use-public-config', async (orig) => ({ ...(await orig<typeof import('@/lib/use-public-config')>()), usePublicConfig: () => ({ seasonalTheme: null, isLoaded: true, isPending: false }) }));
 
+const offers = vi.hoisted(() => ({ on: true }));
+vi.mock('@/lib/tet-landing-copy', async (orig) => {
+  const real = await orig<typeof import('@/lib/tet-landing-copy')>();
+  return {
+    ...real,
+    get TET_OFFERS_ON() {
+      return offers.on;
+    },
+  };
+});
+
 import { TET_ARTICLE_SLUGS } from '@/lib/article-tet-combos';
 import { TET_COPY, TET_EVE } from '@/lib/tet-landing-copy';
 import TetPage from './page';
@@ -57,6 +68,7 @@ const page = async () => {
 };
 
 beforeEach(() => {
+  offers.on = true;
   mocks.get.mockReset();
   vi.useFakeTimers({ toFake: ['Date'], now: Date.parse('2027-01-05T03:00:00Z') });
   articles = { data: ['bai-la', ...[...TET_ARTICLE_SLUGS].reverse()].map(article), meta: { page: 1, limit: 12, total: 6 } };
@@ -115,6 +127,22 @@ describe('/tet: ba trạng thái', () => {
       serve(tet, COMBOS);
       expect((await page()).querySelector('[data-testid="tet-order-by"]')).toBeNull();
     }
+  });
+
+  it('chưa có ưu đãi Tết: không combo, không mã, không "Ưu đãi kết thúc sau"; vẫn đếm tới Tết, hạn đặt và bài viết', async () => {
+    offers.on = false;
+    const coupon = { code: 'TET2027', type: 'AMOUNT', value: 50_000, minOrder: 499_000, maxDiscount: null, endAt: '2027-01-20T16:59:59.000Z' };
+    serve({ ...ON, coupon }, COMBOS);
+    const box = await page();
+    expect(box.textContent).not.toMatch(/giảm|ưu đãi|TET2027|Combo /i);
+    expect(box.textContent).toContain(TET_COPY.subNoCombo);
+    expect(box.textContent).toContain(TET_COPY.countdownToTet);
+    expect(box.querySelector('[data-testid="tet-order-by"]')).not.toBeNull();
+    expect(box.querySelectorAll('[data-testid="tet-articles"] [data-testid="article-card"]')).toHaveLength(5);
+    expect(mocks.get.mock.calls.map(([p]) => p)).not.toContain('/bundles/gift-landing');
+
+    serve({ ...ON, coupon, countdownTo: '2027-01-20T16:59:59.000Z' }, COMBOS);
+    expect((await page()).querySelector('[data-testid="tet-countdown"]')).toBeNull();
   });
 
   it('admin đặt mốc khác giao thừa: đếm ngược là hạn ưu đãi, không nói "đến Tết"', async () => {
