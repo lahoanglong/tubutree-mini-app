@@ -36,7 +36,10 @@ export const TRUONG = {
 };
 export const TEN_LOAI = { don: 'đơn hàng', 'danh-gia': 'đánh giá' };
 
-const CA_NHAN = /nguoi mua|nguoi nhan|nguoi dung|khach|dien thoai|sdt|dia chi|buyer|receiver|recipient|customer|phone|address|username/;
+// Chỉ hai trường này được in ra nguyên chữ; các trường khác chỉ dùng để đếm hoặc phân nhóm.
+const IN_RA = ['ten-mon', 'phan-loai'];
+const CA_NHAN =
+  /nguoi mua|nguoi nhan|nguoi dung|khach|dien thoai|sdt|dia chi|ghi chu|nhan xet|ho (va )?ten|\b(tinh|thanh pho|quan|huyen|phuong|xa|email)\b|tai khoan|buyer|receiver|recipient|customer|phone|address|username|user name|remark|\bnotes?\b|\b(city|province|district|ward|town)\b/;
 
 /** `--cot ly-do=Tên cột mới`: thêm một tên cột cho một trường. */
 export function docCotThem(ds) {
@@ -47,7 +50,7 @@ export function docCotThem(ds) {
     const cot = muc.slice(cat + 1);
     const hopLe = [...new Set(Object.values(TRUONG).flatMap(Object.keys))];
     if (cat < 1 || !cot.trim() || !hopLe.includes(truong)) throw new LoiTep(`--cot phải có dạng truong="Tên cột", với truong là: ${hopLe.join(', ')}.`);
-    if (CA_NHAN.test(bo(cot)) && !/ly do|reason/.test(bo(cot))) throw new LoiTep(`cột "${cot}" là thông tin khách, công cụ không đọc cột này.`);
+    if (IN_RA.includes(truong) && CA_NHAN.test(bo(cot))) throw new LoiTep(`cột "${cot}" là thông tin khách, công cụ không đọc cột này.`);
     (them[truong] ??= []).push(bo(cot));
   }
   return them;
@@ -77,6 +80,8 @@ export function nhanDang(bang, them = {}) {
       const ds = Object.keys(viTri);
       const rieng = ds.filter((t) => TRUONG[loai][t].rieng).length;
       if (rieng === 0 || ds.length < 2) continue;
+      // Tệp doanh thu cũng có mã đơn và ngày đặt, nhưng không có cột nào trong ba cột này.
+      if (loai === 'don' && !['ly-do', 'trang-thai', 'ten-mon'].some((t) => t in viTri)) continue;
       const diem = rieng * 100 + ds.length;
       if (!tot || diem > tot.diem) tot = { loai, dongDau, viTri, diem, tieuDe: Array.from(dong, (c) => (c ?? '').trim()).filter(Boolean) };
     }
@@ -86,11 +91,15 @@ export function nhanDang(bang, them = {}) {
   return { ...tot, bang, thieu };
 }
 
+/** Ô trống là 0. Ô có chữ mà không đọc được thành số là null, để nơi gọi báo ra. */
 export function docSo(v) {
-  const s = String(v ?? '').replace(/[^\d.,-]/g, '');
-  if (/^-?\d{1,3}([.,]\d{3})+$/.test(s)) return Number(s.replace(/[.,]/g, ''));
-  const n = Number(s.replace(',', '.'));
-  return Number.isFinite(n) ? n : 0;
+  const goc = String(v ?? '').trim();
+  if (goc === '') return 0;
+  if (/^\d+(\.\d+)?e[+-]?\d+$/i.test(goc)) return Number(goc);
+  const s = goc.replace(/[^\d.,-]/g, '');
+  const m = /^(-?\d{1,3}(?:\.\d{3})+)(?:,(\d{1,2}))?$/.exec(s) ?? /^(-?\d{1,3}(?:,\d{3})+)(?:\.(\d{1,2}))?$/.exec(s);
+  if (m) return Number(`${m[1].replace(/[.,]/g, '')}.${m[2] ?? 0}`);
+  return /^-?\d+([.,]\d+)?$/.test(s) ? Number(s.replace(',', '.')) : null;
 }
 
 /** Ngày dạng YYYY-MM-DD, hoặc null. Nhận chuỗi năm trước, ngày trước (kiểu Việt Nam) và số ngày của Excel. */
@@ -106,38 +115,43 @@ export function docNgay(v) {
 
 export function docSao(v) {
   const s = String(v ?? '').trim();
-  const day = s.match(/[★⭐]/gu)?.length;
-  const n = day ?? Number(/^([1-5])(?:[.,]0+)?(?:\s*(?:\/\s*5|sao|stars?))?$/i.exec(s)?.[1] ?? 0);
+  const so = /^([1-5])(?:[.,]0+)?\s*(?:\/\s*5|sao|stars?|[★⭐]\uFE0F?)?$/iu.exec(s);
+  if (so) return Number(so[1]);
+  if (!/^(?:[★⭐☆]\uFE0F?)+$/u.test(s)) return null;
+  const n = s.match(/[★⭐]/gu)?.length ?? 0;
   return n >= 1 && n <= 5 ? n : null;
 }
 
 /** Che dãy số giống số điện thoại, phòng khi có người gõ vào tên món. */
-export const cheSo = (s) => String(s).replace(/(?:\+?84|0)(?:[\s.-]?\d){8,10}(?!\d)/g, '[đã che số]');
+export const cheSo = (s) => String(s).replace(/(?<!\d)(?:\+?84|\(?0)(?:[\s()./_-]*\d){8,10}(?!\d)/g, '[đã che số]');
 
 // Xếp theo thứ tự xét: câu khớp nhóm nào trước thì vào nhóm đó. `mon`: sửa ở chính món hàng thì bớt được.
 const NHOM = [
-  { ma: 'chua-tra-tien', ten: 'Khách chưa trả tiền', viec: 'Nhắn nhắc khách qua chat Shopee trong ngày', mau: /chua (duoc )?thanh toan|khong thanh toan|unpaid|qua han thanh toan|thanh toan (khong thanh cong|that bai)/ },
+  { ma: 'chua-tra-tien', ten: 'Khách chưa trả tiền', viec: 'Nhắn nhắc khách qua chat Shopee trong ngày', mau: /chua (duoc )?thanh toan|khong thanh toan|unpaid|(qua|het) (han|thoi gian).*thanh toan|thanh toan.*(khong thanh cong|that bai|qua (han|thoi gian)|tre)/ },
+  { ma: 'khong-nhan-cod', ten: 'Shop không nhận trả tiền khi nhận hàng', viec: 'Xem lại có nên bật trả tiền khi nhận hàng', mau: /khong.*ho tro.*(thanh toan|tra tien)|\bcod\b/ },
+  { ma: 'kho-tra-tien', ten: 'Khách vướng ở bước trả tiền', viec: 'Kiểm tra shop đã bật trả tiền khi nhận hàng', mau: /thanh toan|payment/ },
   { ma: 'het-hang', ten: 'Hết hàng', mon: true, viec: 'Đếm lại hàng trong kho, sửa số tồn trên Shopee', mau: /het hang|khong (con|du) hang|out of stock/ },
-  { ma: 'giao-hong', ten: 'Giao không thành công', viec: 'Xem hãng giao nào hỏng nhiều rồi hỏi lại hãng', mau: /(giao|van chuyen|delivery).*(khong thanh cong|that bai|fail)|that lac|khong lien lac|failed delivery|lost/ },
+  { ma: 'giao-hong', ten: 'Giao không thành công', viec: 'Xem hãng giao nào hỏng nhiều rồi hỏi lại hãng', mau: /(giao|van chuyen|delivery).*(khong thanh cong|that bai|fail)|that lac|khong lien lac|khong nhan (duoc )?hang|khong giao duoc|failed delivery|\blost\b/ },
+  { ma: 'cho-lau', ten: 'Khách thấy giao lâu', viec: 'Xem đơn kẹt ở kho hay ở hãng giao', mau: /(giao|cho|doi|van chuyen).* lau\b/ },
   { ma: 'gui-tre', ten: 'Shop gửi hàng trễ', mon: true, viec: 'Xem đơn kẹt ở đâu trong kho, gửi trước hạn của Shopee', mau: /qua (han|thoi gian)|tre han|dung han|cham (giao|gui)|(giao|gui)( hang)? (cham|tre)|ship ?out|ship(ping|ment) time|not ship|fail(ed)? to ship/ },
   { ma: 'khach-nho', ten: 'Shop huỷ theo lời khách', viec: 'Hỏi khách lý do thật trước khi huỷ hộ', mau: /yeu cau (cua|tu) (nguoi mua|khach)|(nguoi mua|khach) yeu cau|buyer s? ?request|request.* buyer/ },
   { ma: 'gia', ten: 'Khách thấy giá rẻ hơn ở nơi khác', mon: true, viec: 'So giá món này với shop khác, tính cả mã giảm', mau: /re hon|gia (tot|thap) hon|cheaper|better price/ },
   { ma: 'ma-giam', ten: 'Khách muốn đổi mã giảm giá', viec: 'Đặt mã giảm hiện sẵn ở trang món', mau: /voucher|ma giam|ma uu dai|coupon|shopee xu/ },
-  { ma: 'doi-dia-chi', ten: 'Khách muốn đổi địa chỉ', viec: 'Không phải lỗi món. Nhắn mời khách đặt lại', mau: /(doi|sua|sai|nham|change|modify).*(dia chi|address)/ },
+  { ma: 'doi-dia-chi', ten: 'Khách muốn đổi địa chỉ', viec: 'Không phải lỗi món. Nhắn mời khách đặt lại', mau: /(doi|sua|sai|nham|cap nhat|change|modify|update).*(dia chi|address)/ },
   { ma: 'khong-tra-loi', ten: 'Shop không trả lời khách', viec: 'Trả lời chat Shopee trong ngày', mau: /(khong|cham) (phan hoi|tra loi)|not respon|unrespons/ },
-  { ma: 'doi-y', ten: 'Khách đổi ý', viec: 'Không cần sửa món', mau: /doi y|khong (con |co )?(nhu cau|muon|can)|change of mind|dat trung|no longer|not want/ },
+  { ma: 'doi-y', ten: 'Khách đổi ý', viec: 'Không cần sửa món', mau: /doi y|khong (con |co )?(nhu cau|muon|can)|change of mind|dat trung|no longer|(not|don t) want/ },
   { ma: 'doi-mon', ten: 'Khách đổi món hoặc phân loại', mon: true, viec: 'Ghi rõ phân loại, dung tích trong tên và ảnh', mau: /(doi|sua|them|change|modify).*(san pham|don|phan loai|so luong|mau sac|size|order|product)|dat (nham|sai)/ },
-  { ma: 'kho-tra-tien', ten: 'Khách ngại bước trả tiền', viec: 'Kiểm tra shop đã bật trả tiền khi nhận hàng', mau: /thanh toan|payment/ },
   { ma: 'khac', ten: 'Khách chọn "Lý do khác"', viec: 'Đọc chat vài đơn để biết lý do thật', mau: /^(ly do )?khac$|^others?( reasons?)?$/ },
-  { ma: 'trong', ten: 'Tệp không ghi lý do', viec: 'Mở vài đơn trên Shopee để xem', mau: /^$|^(da |duoc |tu dong )*huy boi|^cancel/ },
+  { ma: 'trong', ten: 'Tệp không ghi lý do', viec: 'Mở vài đơn trên Shopee để xem', mau: /^$/ },
 ];
 const LA = { ma: 'la', ten: 'Câu lý do công cụ chưa biết', viec: 'Mở tệp gốc xem các dòng ghi ở phần Lưu ý' };
 
-/** Câu Shopee thường gồm hai phần: ai huỷ, rồi "Lý do: ...". */
+const AI_HUY = /^(?:(?:da|duoc|tu dong|don hang) )*(?:huy|cancell?ed)\b(?: automatically)?(?: (?:boi|by)\b)?(?: he thong)?(?: (?:shopee s system|shopee|nguoi ban|nguoi mua|seller|buyer|system)\b)? ?/;
+
+/** Câu Shopee thường gồm hai phần: ai huỷ, rồi "Lý do: ...". Cắt phần đầu, xét phần còn lại; không còn gì mới là để trống. */
 export function nhomLyDo(cau) {
-  const goc = String(cau ?? '').normalize('NFC');
-  const c = bo(goc);
-  const lyDo = bo(goc.split(/(?:lý do|reason)\s*:/iu).pop());
+  const c = bo(cau);
+  const lyDo = c.replace(AI_HUY, '').replace(/^(?:l[yi] do|reason)\b(?: la\b)? ?/, '');
   const ai = /boi nguoi ban|by seller/.test(c) ? 'Người bán' : /boi nguoi mua|by buyer/.test(c) ? 'Người mua' : /he thong|by shopee|system|automatic/.test(c) ? 'Shopee' : 'Chưa rõ';
   return { nhom: NHOM.find((n) => n.mau.test(lyDo)) ?? LA, ai };
 }
@@ -162,7 +176,9 @@ const trongDong = (dong) => !dong.some((o) => String(o ?? '').trim());
 function docDon(teps) {
   const don = new Map();
   let boQua = 0;
-  for (const { ten, bang, dongDau, viTri } of teps) {
+  let tienHong = 0;
+  // `ten` là tên trang (tệp nhiều trang tính thì mỗi trang một tên), `tepGoc` là tên tệp.
+  for (const { ten, tepGoc, bang, dongDau, viTri } of teps) {
     let truoc = null;
     for (let i = dongDau + 1; i < bang.length; i++) {
       const o = (t) => (t in viTri ? String(bang[i][viTri[t]] ?? '').trim() : '');
@@ -176,21 +192,24 @@ function docDon(teps) {
       }
       truoc = ma;
       let d = don.get(ma);
-      if (!d) don.set(ma, (d = { tep: ten, dong: i + 1, coO: new Set(), trangThai: '', lyDo: '', ngay: null, mon: new Map() }));
-      d.coO.add(ten);
-      if (d.tep !== ten) continue;
+      if (!d) don.set(ma, (d = { tep: ten, tepGoc, dong: i + 1, coO: new Set(), trangThai: '', lyDo: '', ngay: null, mon: new Map() }));
+      d.coO.add(tepGoc);
+      const khoa = bo(tenMon) || tenMon;
+      // Trang khác cùng tệp: chỉ nhận món chưa có, để đơn vắt qua hai trang vẫn đủ món mà trang chép lại không làm đếm đôi.
+      if (d.tep !== ten && (d.tepGoc !== tepGoc || d.mon.has(khoa))) continue;
       d.trangThai ||= o('trang-thai');
       d.lyDo ||= o('ly-do');
       d.ngay ??= docNgay(o('ngay-dat'));
-      const khoa = bo(tenMon) || tenMon;
       const m = d.mon.get(khoa) ?? { ten: cheSo(tenMon), phanLoai: new Set(), tien: 0 };
       if (o('phan-loai')) m.phanLoai.add(cheSo(o('phan-loai')));
-      m.tien += docSo(o('tien-mon'));
+      const tien = docSo(o('tien-mon'));
+      if (tien === null) tienHong++;
+      m.tien += tien ?? 0;
       d.mon.set(khoa, m);
     }
   }
-  for (const d of don.values()) d.huy = d.trangThai ? /^(da |duoc )?huy|^cancel/.test(bo(d.trangThai)) : d.lyDo !== '';
-  return { don: [...don.values()], boQua };
+  for (const d of don.values()) d.huy = d.trangThai ? /^(don (hang )?)?(da |duoc )?huy|^cancel/.test(bo(d.trangThai)) : d.lyDo !== '';
+  return { don: [...don.values()], boQua, tienHong };
 }
 
 function docDanhGia(teps) {
@@ -225,7 +244,7 @@ const khoangNgay = (ds) => {
 export function gom(teps) {
   const tepDon = teps.filter((t) => t.loai === 'don');
   const tepDg = teps.filter((t) => t.loai === 'danh-gia');
-  const { don, boQua: dongDonBo } = docDon(tepDon);
+  const { don, boQua: dongDonBo, tienHong } = docDon(tepDon);
   const { ds: danhGia, boQua: dongDgBo } = docDanhGia(tepDg);
   const huy = don.filter((d) => d.huy);
   const coTien = tepDon.length > 0 && tepDon.every((t) => 'tien-mon' in t.viTri);
@@ -300,6 +319,7 @@ export function gom(teps) {
     mon: bangMon,
     sao: [5, 4, 3, 2, 1].map((s) => danhGia.filter((d) => d.sao === s).length),
     dongLa,
+    tienHong,
     dongBo: dongDonBo + dongDgBo,
     lechTrangThai: don.filter((d) => !d.huy && d.lyDo).length,
   };

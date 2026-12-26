@@ -71,7 +71,7 @@ export function taoZip(teps) {
 }
 
 /** Tệp xlsx tối thiểu: chữ nằm trong sharedStrings như tệp Excel thật, ô trống bị bỏ hẳn khỏi dòng. */
-export function taoXlsx(dong) {
+export function taoXlsx(...cacTrang) {
   const chuoi = [];
   const o = (v, r, c) => {
     if (v === '' || v == null) return '';
@@ -80,11 +80,14 @@ export function taoXlsx(dong) {
     chuoi.push(v);
     return `<c r="${ref}" t="s"><v>${chuoi.length - 1}</v></c>`;
   };
-  const than = dong.map((d, r) => `<row r="${r + 1}">${d.map((v, c) => o(v, r, c)).join('')}</row>`).join('');
+  const trang = cacTrang.map((dong, i) => {
+    const than = dong.map((d, r) => `<row r="${r + 1}">${d.map((v, c) => o(v, r, c)).join('')}</row>`).join('');
+    return [`xl/worksheets/sheet${i + 1}.xml`, `<worksheet><sheetData>${than}</sheetData></worksheet>`];
+  });
   return taoZip({
-    'xl/workbook.xml': '<workbook><sheets><sheet name="orders" sheetId="1"/></sheets></workbook>',
+    'xl/workbook.xml': `<workbook><sheets>${trang.map((_, i) => `<sheet name="orders${i + 1}" sheetId="${i + 1}"/>`).join('')}</sheets></workbook>`,
     'xl/sharedStrings.xml': `<sst>${chuoi.map((s) => `<si><t xml:space="preserve">${xml(s)}</t></si>`).join('')}</sst>`,
-    'xl/worksheets/sheet1.xml': `<worksheet><sheetData>${than}</sheetData></worksheet>`,
+    ...Object.fromEntries(trang),
   });
 }
 

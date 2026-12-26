@@ -1,13 +1,13 @@
 // node --test scripts/ops/shopee-doc-tep/shopee-doc-tep.test.mjs  (không gọi mạng, chỉ dữ liệu giả)
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { docCsv, docXlsx } from './doc-bang.mjs';
-import { docSo, nhomLyDo } from './gom.mjs';
+import { cheSo, docSao, docSo, nhomLyDo } from './gom.mjs';
 import { CA_NHAN, COT_DANH_GIA, COT_DON, DANH_GIA_MAU, DON_MAU, taoCsv, taoXlsx, taoZip } from './tep-mau.mjs';
 
 const LENH = fileURLToPath(new URL('./chay.mjs', import.meta.url));
@@ -47,8 +47,93 @@ test('đọc csv: dấu chấm phẩy, tab, ngoặc kép, xuống dòng trong ô
 });
 
 test('đọc số tiền kiểu Việt Nam và kiểu Excel', () => {
-  const ca = [['85.000', 85000], ['1.234.000 ₫', 1234000], ['1,234,000', 1234000], ['85000', 85000], ['85000.00', 85000], ['', 0], ['abc', 0]];
+  const ca = [['85.000', 85000], ['1.234.000 ₫', 1234000], ['1,234,000', 1234000], ['85000', 85000], ['85000.00', 85000], ['', 0], ['abc', null]];
   for (const [vao, ra] of ca) assert.equal(docSo(vao), ra, vao);
+  for (const v of ['85.000,00', '85,000.00', '85000,00', '₫85.000', '8.5E4']) assert.equal(docSo(v), 85000, v);
+  for (const v of ['1.234.000,00', '1,234,000.00']) assert.equal(docSo(v), 1234000, v);
+});
+
+test('đọc số sao: chữ số đứng trước dấu sao, hoặc chỉ có dấu sao', () => {
+  for (const [vao, ra] of [['5', 5], ['5.0', 5], ['5 ★', 5], ['2⭐️', 2], ['4/5', 4], ['3 sao', 3], ['★★★★☆', 4], ['4.5', null], ['', null], ['9', null]]) assert.equal(docSao(vao), ra, vao);
+});
+
+test('tiền có đuôi ,00 vẫn cộng đúng; ô tiền không đọc được thì báo', (t) => {
+  const doiTien = (f) => DON_MAU.map((d) => d.map((v, i) => (i === 11 ? f(v) : v)));
+  assert.match(chay(t, { 'a.xlsx': donXlsx(COT_DON, doiTien((v) => `${v},00`)) }).baoCao, /885\.000đ/);
+  assert.match(chay(t, { 'a.xlsx': donXlsx(COT_DON, doiTien((v) => (v === '85.000' ? 'lỗi' : v))) }).baoCao, /ô tiền không đọc được/);
+});
+
+test('câu lý do lạ vào nhóm chưa biết, không bị coi là để trống', () => {
+  const ma = (c) => nhomLyDo(c).nhom.ma;
+  for (const c of ['Hủy bởi người mua: Câu mới hoàn toàn', 'Cancelled by buyer - brand new reason', 'Đã hủy bởi Người mua (câu mới)']) assert.equal(ma(c), 'la', c);
+  for (const c of ['Đã hủy', 'Được hủy bởi Người mua', 'Được hủy bởi Người mua. Lý do:', 'Cancelled by buyer']) assert.equal(ma(c), 'trong', c);
+  for (const [c, m] of [
+    ['Đã hủy bởi Người mua (Người mua không nhận hàng)', 'giao-hong'],
+    ['Hủy bởi người mua lý do là: Lý do khác', 'khac'],
+    ['Lý do khác', 'khac'],
+    ['Được hủy bởi Người mua. Lí do: Tôi muốn cập nhật địa chỉ/sđt nhận hàng', 'doi-dia-chi'],
+    ['Quá thời gian thanh toán', 'chua-tra-tien'],
+    ['Người mua thanh toán quá hạn', 'chua-tra-tien'],
+    ['Muốn thay đổi phương thức thanh toán của đơn hàng', 'kho-tra-tien'],
+    ['Không thể hỗ trợ thanh toán khi nhận hàng', 'khong-nhan-cod'],
+    ['Không giao được hàng', 'giao-hong'],
+    ['Thời gian giao hàng quá lâu', 'cho-lau'],
+    ["Don't want to buy anymore", 'doi-y'],
+  ]) assert.equal(ma(c), m, c);
+});
+
+test('hai trang tính trong một tệp: cộng cả hai, trang chép lại không làm đếm đôi', (t) => {
+  const [dau, cuoi] = [DON_MAU.slice(0, 4), DON_MAU.slice(4)];
+  assert.match(chay(t, { 'a.xlsx': taoXlsx([COT_DON, ...dau], [COT_DON, ...cuoi]) }).baoCao, /6 đơn huỷ trên 8 đơn \(75%\)\*\*.*885\.000đ/);
+  assert.match(chay(t, { 'a.xlsx': taoXlsx([COT_DON, ...DON_MAU], [COT_DON, ...DON_MAU]) }).baoCao, /6 đơn huỷ trên 8 đơn \(75%\)\*\*.*885\.000đ/);
+  // Đơn GIA003 có hai món, ngắt trang ngay giữa hai món.
+  assert.match(chay(t, { 'a.xlsx': taoXlsx([COT_DON, ...DON_MAU.slice(0, 3)], [COT_DON, ...DON_MAU.slice(3)]) }).baoCao, /6 đơn huỷ trên 8 đơn \(75%\)\*\*.*885\.000đ/);
+  assert.match(chay(t, { 'a.xlsx': taoXlsx([COT_DON, ...DON_MAU], [['x', 'y'], ['1', '2']]) }).baoCao, /a\.xlsx trang 2/);
+});
+
+test('tệp nén hoặc thư mục con: dừng và chỉ cách làm, không bỏ qua trong im lặng', (t) => {
+  const r = chay(t, { 'a.xlsx': donXlsx(), 'phan2.zip': taoZip({ 'b.xlsx': 'x' }) });
+  assert.equal(r.ma, 1);
+  assert.match(r.in, /phan2\.zip.*giải nén/s);
+  const c = chay(t, { 'a.xlsx': donXlsx() });
+  mkdirSync(path.join(c.thuMuc, 'phan2'));
+  const lai = c.lai();
+  assert.equal(lai.ma, 1);
+  assert.match(lai.in, /phan2/);
+  assert.match(chay(t, { 'a.xlsx': donXlsx(), 'b.xlsx.crdownload': 'x' }).baoCao, /b\.xlsx\.crdownload/);
+});
+
+test('csv bị cắt giữa ô: dừng, không đếm thiếu', (t) => {
+  const du = dgCsv();
+  const r = chay(t, { 'dg.csv': du.slice(0, du.indexOf('chai chảy')) });
+  assert.equal(r.ma, 1);
+  assert.match(r.in, /cắt ngang/);
+});
+
+test('không trỏ tên món sang cột ghi chú, họ tên, tỉnh thành', (t) => {
+  const r = chay(t, { 'a.xlsx': donXlsx() });
+  for (const c of ['Ghi chú', 'Họ tên', 'Tỉnh/Thành phố', 'Quận']) assert.equal(r.lai(['--cot', `ten-mon=${c}`]).ma, 1, c);
+  assert.equal(r.lai(['--cot', 'noi-dung=Nhận xét của khách']).ma, 0);
+});
+
+test('che số điện thoại viết nhiều kiểu, giữ nguyên dung tích và mã ngắn', () => {
+  for (const s of ['(090) 0000123', '0900  000  123', '0900_000_123', '0900/000/123', '+84 (0) 900000123', '84900000123']) assert.equal(cheSo(`Gel ${s}`), 'Gel [đã che số]', s);
+  for (const s of ['Gel 500ml x 2', 'Combo 100 200 300', 'Mã 0123']) assert.equal(cheSo(s), s);
+});
+
+test('tệp doanh thu cạnh tệp đúng: bỏ qua và nhắc tên, không chặn cả lượt', (t) => {
+  const r = chay(t, { 'don.xlsx': donXlsx(), 'Income.xlsx': taoXlsx([['Mã đơn hàng', 'Ngày đặt hàng', 'Phí cố định'], ['GIA1', '2026-12-02', '1']]) });
+  assert.equal(r.ma, 0, r.in);
+  assert.match(r.baoCao, /Income\.xlsx/);
+});
+
+test('máy không cho đọc thư mục: nói về quyền, không bảo tạo thư mục', { skip: process.getuid?.() === 0 }, (t) => {
+  const r = chay(t, { 'a.xlsx': donXlsx() });
+  chmodSync(r.thuMuc, 0o000);
+  const lai = spawnSync(process.execPath, [LENH, r.thuMuc], { encoding: 'utf8' });
+  chmodSync(r.thuMuc, 0o700);
+  assert.equal(lai.status, 1);
+  assert.match(lai.stderr, /Quyền riêng tư/);
 });
 
 test('phân nhóm lý do: tiếng Việt, tiếng Anh, chính tả huỷ/hủy', () => {

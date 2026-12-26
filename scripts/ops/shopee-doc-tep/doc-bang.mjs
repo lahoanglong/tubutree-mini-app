@@ -94,6 +94,7 @@ export function docCsv(buf) {
     } else if (ch === '\n') hetDong();
     else if (ch !== '\r') o += ch;
   }
+  if (trongNgoac) throw new LoiTep('tệp csv bị cắt ngang, có thể tải chưa xong. Tải lại tệp.');
   if (o !== '' || dong.length > 0) hetDong();
   return bang;
 }

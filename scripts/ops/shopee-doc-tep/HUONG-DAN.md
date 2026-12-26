@@ -28,6 +28,8 @@ Mở Terminal, dán dòng này rồi bấm Enter:
 bash /Users/longla/coding/waves/tubu/shopee-ly-do-huy-26-12/chay.sh
 ```
 
+Máy hỏi cho Terminal đọc thư mục Tải về thì bấm **Cho phép**.
+
 Kết quả nằm ở **Tải về / shopee-tubu / ket-qua**:
 
 - `bao-cao.md`: món cần sửa, lý do huỷ, việc cần làm.
@@ -39,6 +41,7 @@ Kết quả nằm ở **Tải về / shopee-tubu / ket-qua**:
 |---|---|
 | Không thấy cột | Shopee đã đổi tên cột. Chép nguyên câu máy báo, gửi vào phiên làm việc |
 | Tệp có mật khẩu | Mở bằng Excel, bỏ mật khẩu, lưu lại thành .xlsx |
+| Tệp nén, thư mục con | Bấm đúp tệp nén, kéo tệp Excel bên trong ra thư mục `shopee-tubu`, xoá tệp nén |
 | Không nhận ra tệp | Tải nhầm mục. Làm lại bước 1 |
 
 Hai tệp tải về có tên và địa chỉ khách. Đừng gửi tệp gốc cho ai, xem xong thì xoá. Thư mục `ket-qua` không có tên, số điện thoại hay địa chỉ khách.

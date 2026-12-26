@@ -24,40 +24,60 @@ const bangMd = (dau, ds) => [dongMd(dau), `|${dau.map(() => '---').join('|')}|`,
 // Ô bắt đầu bằng = + - @ bị Excel coi là công thức.
 const oCsv = (v) => `"${String(v).replace(/\s+/g, ' ').replace(/^(?=[=+\-@])/, "'").replace(/"/g, '""')}"`;
 
+const biChan = (e) => e?.code === 'EPERM' || e?.code === 'EACCES';
+const KHONG_CO_QUYEN =
+  'máy chưa cho Terminal đọc thư mục này. Mở Cài đặt hệ thống, Quyền riêng tư và bảo mật, Tệp và thư mục, bật Thư mục Tải về cho Terminal rồi chạy lại.';
+
 function docThuMuc(thuMuc, them) {
-  let ten;
+  let muc;
   try {
-    ten = readdirSync(thuMuc).filter((t) => /\.(xlsx|xls|csv)$/i.test(t) && !/^[.~]/.test(t));
-  } catch {
+    muc = readdirSync(thuMuc, { withFileTypes: true }).filter((m) => !/^[.~]/.test(m.name) && m.name !== 'ket-qua');
+  } catch (e) {
+    if (biChan(e)) throw new LoiTep(KHONG_CO_QUYEN);
+    if (e.code !== 'ENOENT') throw new LoiTep(`${thuMuc} không phải là thư mục.`);
     throw new LoiTep(`chưa có thư mục ${thuMuc}. Tạo thư mục rồi để tệp tải từ Shopee vào đó.`);
   }
-  if (ten.length === 0) throw new LoiTep(`thư mục ${thuMuc} chưa có tệp .xlsx hay .csv nào.`);
   const teps = [];
   const loi = [];
   const boQua = [];
+  const ten = [];
+  // Phần bị bỏ sót làm số đơn thiếu mà không ai biết, nên gặp tệp nén hay thư mục con thì dừng.
+  for (const m of muc) {
+    if (/\.(xlsx|xls|csv)$/i.test(m.name) && !m.isDirectory()) ten.push(m.name);
+    else if (/\.(zip|rar|7z)$/i.test(m.name)) loi.push(`${cheSo(m.name)} là tệp nén. Bấm đúp để giải nén, để tệp bên trong vào thư mục shopee-tubu rồi xoá tệp nén.`);
+    else if (m.isDirectory()) loi.push(`${cheSo(m.name)} là thư mục con. Kéo các tệp bên trong ra thư mục shopee-tubu rồi xoá thư mục con.`);
+    else boQua.push(cheSo(m.name));
+  }
+  if (ten.length === 0 && loi.length === 0) throw new LoiTep(`thư mục ${thuMuc} chưa có tệp .xlsx hay .csv nào.`);
   for (const t of ten) {
     const duong = path.join(thuMuc, t);
     try {
-      const nhan = docTep(readFileSync(duong)).map((b) => nhanDang(b, them)).filter(Boolean).sort((a, b) => b.diem - a.diem)[0];
-      if (!nhan) {
+      const cacTrang = docTep(readFileSync(duong));
+      const luc = statSync(duong).mtimeMs;
+      const nhanDuoc = cacTrang.map((b) => nhanDang(b, them));
+      if (!nhanDuoc.some(Boolean)) {
         boQua.push(cheSo(t));
         continue;
       }
-      const thieu = nhan.thieu.filter((c) => c.batBuoc);
-      if (thieu.length > 0) {
+      nhanDuoc.forEach((nhan, i) => {
+        const tenTrang = cacTrang.length > 1 ? `${t} trang ${i + 1}` : t;
+        if (!nhan) {
+          if (cacTrang[i].flat().some((o) => o)) boQua.push(cheSo(tenTrang));
+          return;
+        }
+        const thieu = nhan.thieu.filter((c) => c.batBuoc);
+        if (thieu.length === 0) return void teps.push({ ...nhan, ten: tenTrang, tepGoc: t, luc });
         loi.push(
           [
-            `Tệp ${t} (tệp ${TEN_LOAI[nhan.loai]}): ${thieu.map((c) => `không thấy cột "${c.ten}"`).join(', ')}. Có thể Shopee đã đổi tên cột.`,
+            `Tệp ${cheSo(tenTrang)} (tệp ${TEN_LOAI[nhan.loai]}): ${thieu.map((c) => `không thấy cột "${c.ten}"`).join(', ')}. Có thể Shopee đã đổi tên cột.`,
             `Các cột đang có: ${nhan.tieuDe.map(cheSo).join(' | ')}`,
             `Cột nào đúng thì chạy lại và thêm: ${thieu.map((c) => `--cot ${c.truong}="Tên cột trong tệp"`).join(' ')}`,
           ].join('\n'),
         );
-        continue;
-      }
-      teps.push({ ...nhan, ten: t, luc: statSync(duong).mtimeMs });
+      });
     } catch (e) {
-      if (!(e instanceof LoiTep)) throw e;
-      loi.push(`Tệp ${t}: ${e.message}`);
+      if (!(e instanceof LoiTep) && !biChan(e)) throw e;
+      loi.push(`Tệp ${cheSo(t)}: ${biChan(e) ? KHONG_CO_QUYEN : e.message}`);
     }
   }
   if (loi.length > 0) throw new LoiTep(loi.join('\n\n'));
@@ -125,6 +145,7 @@ function vietBaoCao(kq, teps, boQua) {
   for (const t of teps) for (const c of t.thieu) if (c.mat) luuY.push(`Tệp ${cheSo(t.ten)}: không thấy cột "${c.ten}", nên ${c.mat}.`);
   if (kq.dongLa.length > 0) luuY.push(`${kq.dongLa.length} đơn có câu lý do công cụ chưa biết: ${kq.dongLa.slice(0, 10).join(', ')}${kq.dongLa.length > 10 ? ', ...' : ''}.`);
   if (kq.lechTrangThai > 0) luuY.push(`${kq.lechTrangThai} đơn có lý do huỷ nhưng trạng thái không phải đã huỷ, không tính vào đơn huỷ.`);
+  if (kq.tienHong > 0) luuY.push(`${kq.tienHong} ô tiền không đọc được, nên số tiền trong báo cáo đang thiếu.`);
   if (kq.dongBo > 0) luuY.push(`${kq.dongBo} dòng thiếu mã đơn, tên món hoặc số sao, đã bỏ qua.`);
   if (boQua.length > 0) luuY.push(`Tệp không phải đơn hàng hay đánh giá, đã bỏ qua: ${boQua.join(', ')}.`);
   luuY.push('Đơn có nhiều món được tính cho từng món trong đơn. Món ít đơn thì tỉ lệ dễ lệch.');
