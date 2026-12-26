@@ -36,6 +36,22 @@ export function periodKeyOf(period: string, at: Date): string {
   return period === 'DAILY' ? vnDayKey(at) : 'ONCE';
 }
 
+/**
+ * Phần đã nhận, đọc từ khoá idempotency của các dòng sổ lượt ĐANG thuộc về một khách trong một sự kiện:
+ * `xq:<sự kiện>:<khách lúc nhận>:<nhiệm vụ>:<kỳ>:<lần>`, `xquiz:` và `xgame:<sự kiện>:<khách lúc nhận>:<ngày>`.
+ * Khách trong khoá có thể là tài khoản đã gộp vào khách này (gộp chỉ đổi `userId` của dòng), nên không so id đó.
+ */
+export function claimsOf(rows: readonly { idempotencyKey: string }[]) {
+  const keys = rows.map((r) => r.idempotencyKey.split(':'));
+  return {
+    questTimes: (questId: string, periodKey: string): number =>
+      keys.filter((k) => k[0] === 'xq' && k[3] === questId && k[4] === periodKey).length,
+    /** Tài khoản đã làm bài đố được cấp lượt trong ngày; bài làm vẫn nằm ở tài khoản đó sau khi gộp. */
+    quizOwner: (day: string): string | undefined => keys.find((k) => k[0] === 'xquiz' && k[3] === day)?.[2],
+    gameWon: (day: string): boolean => keys.some((k) => k[0] === 'xgame' && k[3] === day),
+  };
+}
+
 export interface BonusUsage {
   /** Tổng lượt thêm đã cấp hôm nay (mọi nguồn của module này). */
   usedToday: number;

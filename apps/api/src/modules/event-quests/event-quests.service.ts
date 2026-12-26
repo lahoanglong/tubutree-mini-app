@@ -15,6 +15,7 @@ import {
   OPEN_MIN_WAIT_MS,
   QUIZ_REASON,
   bonusRoom,
+  claimsOf,
   periodKeyOf,
   questReason,
   usageOf,
@@ -149,9 +150,35 @@ export class EventQuestsService {
     return count === 1 ? give : 0;
   }
 
-  /** Cùng khoá với quay, nhận nhiệm vụ và trả đơn của module vòng quay: số dư và trần ngày đọc dưới khoá này. */
-  private lock(tx: Tx, userId: string) {
-    return tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`event-wheel:user:${userId}`}, 0))`;
+  /**
+   * Cùng khoá với quay, nhận nhiệm vụ và trả đơn của module vòng quay: số dư và trần ngày đọc dưới khoá này.
+   * Gộp tài khoản cũng giữ khoá này, nên yêu cầu xếp hàng sau lần gộp phải xem lại: lượt ghi vào tài khoản đã đóng không tới tay khách
+   * và đích không biết là đã nhận.
+   */
+  private async lock(tx: Tx, userId: string): Promise<void> {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`event-wheel:user:${userId}`}, 0))`;
+    const user = await tx.user.findUnique({ where: { id: userId }, select: { mergedIntoId: true } });
+    if (!user || user.mergedIntoId) throw new BadRequestException(QM.needPhone);
+  }
+
+  /** Mọi phần đã nhận trong sự kiện, kể cả phần theo từ tài khoản đã gộp vào khách này. Đi index (eventId, userId). */
+  private async claims(db: Tx | PrismaService, eventId: string, userId: string) {
+    return claimsOf(
+      await db.seasonalEventTicketLedger.findMany({
+        where: { eventId, userId, reason: { startsWith: BONUS_REASON_PREFIX } },
+        select: { idempotencyKey: true },
+      }),
+    );
+  }
+
+  /** Bài đố trong ngày: của chính khách, trừ khi lượt hôm nay đến từ bài của tài khoản đã gộp vào khách này. */
+  private async quizAttempt(db: Tx | PrismaService, eventId: string, userId: string, day: string) {
+    const of = (id: string) =>
+      db.seasonalEventQuizAttempt.findUnique({ where: { eventId_userId_dayKey: { eventId, userId: id, dayKey: day } } });
+    const own = await of(userId);
+    if (own && own.ticketsGranted > 0) return own;
+    const owner = (await this.claims(db, eventId, userId)).quizOwner(day);
+    return owner && owner !== userId ? ((await of(owner)) ?? own) : own;
   }
 
   // ---------- màn khách ----------
@@ -181,35 +208,25 @@ export class EventQuestsService {
     }));
     if (!userId) return { ...base, quests: list.map((q) => ({ ...q, done: 0, openedAt: null, waitMs: null })), me: null };
     const day = vnDayKey(now);
-    const [rows, opens, keys, attempt, gameWin] = await Promise.all([
+    const [rows, opens, claims, attempt] = await Promise.all([
       this.todayRows(this.prisma, event.id, userId, now),
       this.prisma.seasonalEventQuestOpen.findMany({
         where: { eventId: event.id, userId, periodKey: { in: ['ONCE', day] } },
         select: { questId: true, periodKey: true, createdAt: true },
       }),
-      this.prisma.seasonalEventTicketLedger.findMany({
-        where: { eventId: event.id, userId, idempotencyKey: { startsWith: `xq:${event.id}:${userId}:` } },
-        select: { idempotencyKey: true },
-      }),
-      this.prisma.seasonalEventQuizAttempt.findUnique({
-        where: { eventId_userId_dayKey: { eventId: event.id, userId, dayKey: day } },
-        select: { score: true, passed: true, ticketsGranted: true },
-      }),
-      this.prisma.seasonalEventTicketLedger.findFirst({
-        where: { idempotencyKey: `xgame:${event.id}:${userId}:${day}` },
-        select: { delta: true },
-      }),
+      this.claims(this.prisma, event.id, userId),
+      this.quizAttempt(this.prisma, event.id, userId, day),
     ]);
     const usage = usageOf(rows);
     return {
       ...base,
       quests: list.map((q) => {
         const pk = periodKeyOf(q.period, now);
-        const prefix = `xq:${event.id}:${userId}:${q.id}:${pk}:`;
         const opened = opens.find((o) => o.questId === q.id && o.periodKey === pk);
         return {
           ...q,
-          done: keys.filter((k) => k.idempotencyKey.startsWith(prefix)).length,
+          // Hai tài khoản cùng nhận rồi gộp thì tổng vượt mức: màn không hiện "2/1".
+          done: Math.min(q.max, claims.questTimes(q.id, pk)),
           openedAt: opened ? opened.createdAt.toISOString() : null,
           waitMs: opened ? Math.max(0, opened.createdAt.getTime() + OPEN_MIN_WAIT_MS - now.getTime()) : null,
         };
@@ -217,8 +234,8 @@ export class EventQuestsService {
       me: {
         usedToday: usage.usedToday,
         roomToday: bonusRoom(usage, cfg, true),
-        quizToday: attempt,
-        gameWonToday: !!gameWin,
+        quizToday: attempt && { score: attempt.score, passed: attempt.passed, ticketsGranted: attempt.ticketsGranted },
+        gameWonToday: claims.gameWon(day),
       },
     };
   }
@@ -292,10 +309,8 @@ export class EventQuestsService {
         if (now.getTime() - opened.createdAt.getTime() < OPEN_MIN_WAIT_MS) throw new BadRequestException(QM.tooFast);
       }
       const prefix = `xq:${event.id}:${userId}:${questId}:${pk}:`;
-      // eventId + userId đi index (eventId, userId); LIKE tiền tố trên idempotencyKey một mình không dùng được index unique.
-      const done = await tx.seasonalEventTicketLedger.count({
-        where: { eventId: event.id, userId, idempotencyKey: { startsWith: prefix } },
-      });
+      // Tổng gồm cả phần theo từ tài khoản đã gộp, luôn ≥ số thứ tự lớn nhất trong khoá của chính khách: khoá lần kế không trùng khoá cũ.
+      const done = (await this.claims(tx, event.id, userId)).questTimes(questId, pk);
       if (done >= allowed) throw new BadRequestException(QM.done);
       const reason = questReason(questId, verified);
       let granted = 0;
@@ -346,9 +361,7 @@ export class EventQuestsService {
     if (!cfg.quizEnabled) throw new BadRequestException(QM.quizOff);
     await this.participant(event, userId);
     const day = vnDayKey(this.now());
-    const attempt = await this.prisma.seasonalEventQuizAttempt.findUnique({
-      where: { eventId_userId_dayKey: { eventId: event.id, userId, dayKey: day } },
-    });
+    const attempt = await this.quizAttempt(this.prisma, event.id, userId, day);
     if (attempt) return this.quizResult(attempt, cfg);
     const ids = await this.quizQuestionIds(event, userId, day, cfg.quizPerDay);
     return {
@@ -400,9 +413,7 @@ export class EventQuestsService {
     const passed = score >= cfg.quizPassScore;
     const saved = await this.prisma.$transaction(async (tx) => {
       await this.lock(tx, userId);
-      const prior = await tx.seasonalEventQuizAttempt.findUnique({
-        where: { eventId_userId_dayKey: { eventId: event.id, userId, dayKey: day } },
-      });
+      const prior = await this.quizAttempt(tx, event.id, userId, day);
       // Nộp lại trả bài đã chấm: không chấm lại, không cấp thêm.
       if (prior) return prior;
       const ticketsGranted = passed
@@ -473,7 +484,7 @@ export class EventQuestsService {
         data: { finishedAt: now, score: verdict.ok ? verdict.score : null, passed },
       });
       if (count !== 1) throw new BadRequestException(QM.runDone);
-      if (!passed) return 0;
+      if (!passed || (await this.claims(tx, event.id, userId)).gameWon(day)) return 0;
       const got = await this.grant(tx, event, cfg, userId, {
         reason: GAME_REASON,
         key: `xgame:${event.id}:${userId}:${day}`,
