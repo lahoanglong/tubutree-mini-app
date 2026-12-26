@@ -71,7 +71,7 @@ import { DEFAULT_MERCHANT_SHIPPING_FEE } from '../merchant/merchant-config';
 import { isPartnerOwnedProduct } from '../cart/partner-goods';
 import { effectiveQuantityTiers, loadDefaultQuantityTiers } from '../pricing/quantity-tiers';
 import { TrackCron } from '../../common/cron-run/track-cron';
-import { publicImages, publicProductThumb } from '../../common/public-image';
+import { publicImages, publicProductThumb, shownVariationImage } from '../../common/public-image';
 import { publicImage } from '../../common/public-image';
 import { seedHash, seededOrder } from './catalog-seed';
 import { MERCH_RANK_SELECT, arrangeByMerchTier, merchTier, stockTier, withImageFlags, type MerchRankFields } from './merch-rank';
@@ -477,7 +477,7 @@ export class CatalogService {
           retailPrice: v.retailPrice,
           salePrice: v.salePrice,
           stock: exposedStock(v.stock),
-          imageUrl: v.imageUrl,
+          imageUrl: shownVariationImage(v.imageUrl, row.images),
           flash: flash.get(v.id) ?? [],
         })),
       });
@@ -1304,7 +1304,7 @@ export class CatalogService {
       images: publicImages('product', product.id, publicProduct.images ?? []),
       thumbnail: publicProductThumb(publicProduct),
       // Tồn ảo của hàng không quản kho (Pancake 99.999.988) không ra khỏi trang chi tiết; dưới ngưỡng giữ nguyên số cho bảng chọn "Chỉ còn n".
-      variations: sortVariationsByPrice(publicProduct.variations).map((v) => ({ ...v, stock: exposedStock(v.stock) })),
+      variations: sortVariationsByPrice(publicProduct.variations).map((v) => ({ ...v, stock: exposedStock(v.stock), imageUrl: shownVariationImage(v.imageUrl, product.images) })),
       brandSlug,
       sold: product.soldExternal + product.soldApp,
       appRating: { average: Math.round((appAgg._avg.rating ?? 0) * 10) / 10, count: appAgg._count._all },

@@ -17,7 +17,7 @@ function setup(o: { enabled?: unknown; spin?: object | null; event?: object | nu
     seasonalEventPrize: { findUnique: jest.fn().mockResolvedValue(o.prize === undefined ? { variationId: 'v1' } : o.prize) },
     variation: {
       findUnique: jest.fn().mockResolvedValue(
-        o.variation === undefined ? { imageUrl: 'https://cdn.example.vn/ly-tre.jpg', product: { images: ['https://cdn.example.vn/sp.jpg'] } } : o.variation,
+        o.variation === undefined ? { imageUrl: 'https://cdn.example.vn/ly-tre.jpg', product: { images: ['https://cdn.example.vn/sp.jpg', 'https://cdn.example.vn/ly-tre.jpg'] } } : o.variation,
       ),
     },
   };
@@ -44,6 +44,11 @@ describe('EventWheelShareService.card — thẻ chia sẻ lượt trúng (công 
   it('biến thể không có ảnh: lấy ảnh đầu của sản phẩm; ảnh không phải https thì dùng ảnh sự kiện', async () => {
     expect((await setup({ variation: { imageUrl: null, product: { images: ['https://cdn.example.vn/sp.jpg'] } } }).svc.card('christmas-2026', SPIN))!.image).toBe('https://cdn.example.vn/sp.jpg');
     expect((await setup({ variation: { imageUrl: '/uploads/a.jpg', product: { images: [] } } }).svc.card('christmas-2026', SPIN))!.image).toBe('https://cdn.example.vn/banner.jpg');
+  });
+
+  it('ảnh biến thể đã gỡ khỏi thư viện của món: lấy ảnh đầu của món', async () => {
+    const variation = { imageUrl: 'https://cdn.example.vn/da-go.jpg', product: { images: ['https://cdn.example.vn/sp.jpg'] } };
+    expect((await setup({ variation }).svc.card('christmas-2026', SPIN))!.image).toBe('https://cdn.example.vn/sp.jpg');
   });
 
   it('voucher/điểm: ảnh sự kiện; sự kiện không có ảnh https thì null (trang dùng ảnh mặc định)', async () => {

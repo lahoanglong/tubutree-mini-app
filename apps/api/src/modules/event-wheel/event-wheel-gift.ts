@@ -1,6 +1,7 @@
 import { GIFT_SHIP_LINES, giftOutOfStockLine } from './event-wheel-view';
 import { ConflictException, Injectable } from '@nestjs/common';
 import type { OrderStatus, Prisma } from '@prisma/client';
+import { shownVariationImage } from '../../common/public-image';
 import { PrismaService } from '../../prisma/prisma.service';
 import { SELLABLE_PANCAKE_VARIATION_WHERE } from '../cart/sellable';
 import { SystemConfigService } from '../system-config/system-config.service';
@@ -107,7 +108,7 @@ export class EventWheelGiftService {
         productName: variation.product.name,
         productSlug: variation.product.slug,
         variationName: variation.name,
-        imageUrl: httpsOrNull(variation.imageUrl ?? variation.product.images[0]),
+        imageUrl: httpsOrNull(shownVariationImage(variation.imageUrl, variation.product.images) ?? variation.product.images[0]),
         expiresAt: claim.expiresAt,
         freeshipThresholdVnd: event.freeshipThresholdVnd,
         themeKey: event.themeKey,
@@ -149,7 +150,7 @@ export class EventWheelGiftService {
         variationId: v.id,
         name: v.product.name,
         price,
-        imageUrl: httpsOrNull(v.imageUrl ?? v.product.images[0]),
+        imageUrl: httpsOrNull(shownVariationImage(v.imageUrl, v.product.images) ?? v.product.images[0]),
       });
       if (out.length === 3) break;
     }

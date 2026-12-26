@@ -41,6 +41,14 @@ export function publicProductThumb(p: { id: string; thumbnail: string | null; im
   return first ? publicImage('product', p.id, 0, first) : null;
 }
 
+/**
+ * Ảnh riêng của phân loại, chỉ khi còn trong `images` đang lưu của món. Đồng bộ Pancake ghi `variation.imageUrl` ở mọi lượt, kể cả ảnh đã gỡ khỏi món
+ * trên Tubu Tree, nên nơi nào trả ảnh này cho khách phải qua đây. null thì nơi gọi dùng ảnh của món.
+ */
+export function shownVariationImage(imageUrl: string | null | undefined, productImages: readonly string[] | null | undefined): string | null {
+  return imageUrl && productImages?.includes(imageUrl) ? imageUrl : null;
+}
+
 /** Tham chiếu lưu sẵn vào `thumbnail` khi ảnh đầu là base64, để không lưu cùng một ảnh hai lần (cột `images` giữ bản gốc). */
 export function storedThumbnailFor(productId: string, firstImage: string | undefined): string | null {
   if (!firstImage) return null;

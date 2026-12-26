@@ -119,6 +119,15 @@ describe('GET /products/merchant-feed', () => {
     expect(p!.variations[0]!.stock).toBeGreaterThan(0);
   });
 
+  it('ảnh phân loại đã gỡ khỏi thư viện của món thì không vào feed (feed dùng ảnh này làm ảnh chính)', async () => {
+    const variation = (id: string, imageUrl: string) => ({ id, sku: id, name: id, retailPrice: 90_000, salePrice: null, stock: 1, imageUrl });
+    const { controller } = setup(true, [
+      row('a', { variations: [variation('con', 'https://cdn.example/1.jpg'), variation('da-go', 'https://cdn.example/da-go.jpg')] }),
+    ]);
+    const [p] = (await controller.merchantFeed()).items;
+    expect(Object.fromEntries(p!.variations.map((v) => [v.id, v.imageUrl]))).toEqual({ con: 'https://cdn.example/1.jpg', 'da-go': null });
+  });
+
   it('mỗi phân loại kèm các khung Giờ vàng đang chạy và sắp tới trong 48 giờ; bỏ suất hết và suất không còn rẻ hơn', async () => {
     const startAt = new Date(Date.now() + 3_600_000);
     const endAt = new Date(Date.now() + 7_200_000);
