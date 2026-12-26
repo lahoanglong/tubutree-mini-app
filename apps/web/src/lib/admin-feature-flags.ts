@@ -34,7 +34,7 @@ export interface FeatureFlag {
   /** Hệ quả khi TẮT. Không có thì dùng câu chung "ngừng với khách ngay". */
   offWarning?: string;
   /** Cờ có điều kiện bật riêng ở một mục khác: thẻ chỉ hiện trạng thái và dẫn tới mục đó, không có công tắc. */
-  manageIn?: { tab: 'supportChat'; label: string };
+  manageIn?: { label: string };
 }
 
 export const DEFAULT_OFF_WARNING = 'Tính năng ngừng với khách ngay. Dữ liệu đã có được giữ nguyên.';
@@ -174,9 +174,9 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     key: 'chat.enabled',
     group: 'notify',
     label: 'Cho khách chat với cửa hàng',
-    description: 'Tin khách gửi được chuyển vào nhóm Zalo qua cầu nối. Chỉ bật được khi cầu nối đang kết nối và đã chọn nhóm nhận tin, nên công tắc nằm ở mục Chat CSKH.',
+    description: 'Tin khách gửi được chuyển vào nhóm Zalo qua cầu nối. Chỉ bật được khi cầu nối đang kết nối và đã chọn nhóm nhận tin, nên công tắc nằm ở mục Nối Zalo.',
     fallback: false,
-    manageIn: { tab: 'supportChat', label: 'Bật/tắt ở Chat CSKH' },
+    manageIn: { label: 'Bật/tắt ở Nối Zalo' },
   },
   {
     key: 'storefront.require_approval',

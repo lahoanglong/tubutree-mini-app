@@ -515,6 +515,16 @@ const answerDialog = async (accept: boolean, reason?: string) => {
   await flush();
 };
 
+const pickFromAddMenu = (container: HTMLElement, item: string) => {
+  click(container.querySelector('button[aria-haspopup="menu"][aria-label="Thêm"]'));
+  click([...document.querySelectorAll('[role="menuitem"]')].find((m) => m.textContent === item)!);
+};
+/** Ngăn cấp vai trò của tab Người dùng; lấy ngăn mở sau cùng vì có ca dựng trang nhiều lần. */
+const openGrantDrawer = (container: HTMLElement) => {
+  pickFromAddMenu(container, 'Cấp vai trò theo SĐT');
+  return [...document.querySelectorAll<HTMLElement>('[role="dialog"]')].at(-1)!;
+};
+
 // C-097 (Q-25, Q-29): khung trang admin theo token DS v2, tối ưu máy tính nhưng dùng được ở 390px. Màu cụ thể
 // do bánh cóc ds-palette-pc11.spec.ts giữ; ở đây khoá bố cục/vùng chạm và ánh xạ màu trạng thái đơn.
 /** Nhãn các mục menu quản trị, bỏ huy hiệu số việc chờ, theo thứ tự menu. */
@@ -1854,12 +1864,14 @@ describe('admin/page — tab Người dùng', () => {
     expect(pointsCell.textContent).toContain('trong đó 30 điểm không hết hạn');
   });
 
-  it('nút Xuất CSV người dùng dùng icon lucide (không emoji) và giữ nhãn', async () => {
+  it('mục Xuất CSV người dùng nằm trong nút Thêm, cao 44px', async () => {
     const { container } = await openUsers();
-    const btn = [...container.querySelectorAll('button')].find((b) => b.textContent?.includes('Xuất CSV người dùng'))!;
-    expect(btn.textContent?.trim()).toBe('Xuất CSV người dùng');
-    expect(btn.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
-    expect(btn.className).toContain('min-h-[44px]');
+    const add = container.querySelector('button[aria-haspopup="menu"][aria-label="Thêm"]')!;
+    expect(add.className).toContain('min-h-[44px]');
+    click(add);
+    const item = [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find((b) => b.textContent === 'Xuất CSV người dùng')!;
+    expect(item.disabled).toBe(false);
+    expect(item.className).toContain('min-h-[44px]');
   });
 
   it('phân trang: Tổng số, nhãn Trang trước/sau giữ nguyên, nút cao 44px, thanh xuống dòng được', async () => {
@@ -1873,8 +1885,8 @@ describe('admin/page — tab Người dùng', () => {
   });
 
   it('form cấp quyền: khoá khi chưa có SĐT hoặc chưa chọn vai trò; thành công báo màu success, lỗi báo màu danger', async () => {
-    const { container } = await openUsers();
-    const grant = [...container.querySelectorAll('button')].find((b) => b.textContent === 'Cấp quyền')!;
+    const container = openGrantDrawer((await openUsers()).container);
+    const grant =[...container.querySelectorAll('button')].find((b) => b.textContent === 'Cấp quyền')!;
     expect(grant.disabled).toBe(true);
     expect(grant.className).toContain('bg-forest-600');
     expect(grant.className).toContain('min-h-[44px]');
@@ -1905,8 +1917,8 @@ describe('admin/page — tab Người dùng', () => {
   });
 
   it('W9-02: nút Cấp quyền khoá khi SĐT chỉ có ký tự vô hình hoặc không có chữ số, dù đã chọn vai trò', async () => {
-    const { container } = await openUsers();
-    const grant = [...container.querySelectorAll('button')].find((b) => b.textContent === 'Cấp quyền')!;
+    const container = openGrantDrawer((await openUsers()).container);
+    const grant =[...container.querySelectorAll('button')].find((b) => b.textContent === 'Cấp quyền')!;
     const phone = container.querySelector('input[placeholder^="SĐT"]') as HTMLInputElement;
     selectValue(container.querySelector('select[class*="min-h-[44px]"]'), 'CUSTOMER');
     for (const junk of ['\u200b\u200b\u200b', '\ufeff\u2060', 'abc', '   ']) {
@@ -1925,8 +1937,8 @@ describe('admin/page — tab Người dùng', () => {
   });
 
   it('D15-02: không có vai trò mặc định, mọi lần đổi vai trò đều hỏi xác nhận kèm hậu quả hạ quyền', async () => {
-    const { container } = await openUsers();
-    const roleSelect = container.querySelector('select[class*="min-h-[44px]"]') as HTMLSelectElement;
+    const container = openGrantDrawer((await openUsers()).container);
+    const roleSelect =container.querySelector('select[class*="min-h-[44px]"]') as HTMLSelectElement;
     expect([...roleSelect.options].map((o) => o.value)).toEqual(['', 'CUSTOMER', 'AFFILIATE', 'DEALER', 'STAFF', 'ADMIN']);
     expect(roleSelect.value).toBe('');
     typeInto(container.querySelector('input[placeholder^="SĐT"]'), '0955555555');
@@ -1951,8 +1963,8 @@ describe('admin/page — tab Người dùng', () => {
   });
 
   it('Q24: hạ về Khách hàng nói rõ chỉ là tạm ngừng, người này tự đăng ký CTV lại được; đích khác không nói câu này', async () => {
-    const { container } = await openUsers();
-    const roleSelect = container.querySelector('select[class*="min-h-[44px]"]') as HTMLSelectElement;
+    const container = openGrantDrawer((await openUsers()).container);
+    const roleSelect =container.querySelector('select[class*="min-h-[44px]"]') as HTMLSelectElement;
     typeInto(container.querySelector('input[placeholder^="SĐT"]'), '0955555555');
     selectValue(roleSelect, 'CUSTOMER');
     const grant = [...container.querySelectorAll('button')].find((b) => b.textContent === 'Cấp quyền')!;
@@ -1971,8 +1983,8 @@ describe('admin/page — tab Người dùng', () => {
   });
 
   it('D15-02: lời cảnh báo bám đúng vai trò đích (khớp admin.service: nhóm việc chỉ mất khi đích khác STAFF, cờ đối tác chỉ tắt khi đích là CUSTOMER/AFFILIATE)', async () => {
-    const { container } = await openUsers();
-    const roleSelect = container.querySelector('select[class*="min-h-[44px]"]') as HTMLSelectElement;
+    const container = openGrantDrawer((await openUsers()).container);
+    const roleSelect =container.querySelector('select[class*="min-h-[44px]"]') as HTMLSelectElement;
     typeInto(container.querySelector('input[placeholder^="SĐT"]'), '0955555555');
     const grant = [...container.querySelectorAll('button')].find((b) => b.textContent === 'Cấp quyền')!;
     const dialogText = async (role: string) => {
@@ -2010,8 +2022,8 @@ describe('admin/page — tab Người dùng', () => {
   });
 
   it('D15-02: đổi vai trò xong thì ô vai trò và bậc về trống, lần sau lại phải chọn có chủ đích', async () => {
-    const { container } = await openUsers();
-    const roleSelect = container.querySelector('select[class*="min-h-[44px]"]') as HTMLSelectElement;
+    const container = openGrantDrawer((await openUsers()).container);
+    const roleSelect =container.querySelector('select[class*="min-h-[44px]"]') as HTMLSelectElement;
     typeInto(container.querySelector('input[placeholder^="SĐT"]'), '0955555555');
     selectValue(roleSelect, 'CUSTOMER');
     mocks.setUserRole.mockResolvedValueOnce({ id: 'u9', phone: '0955555555', previousRole: 'STAFF', role: 'CUSTOMER' });
@@ -2024,8 +2036,8 @@ describe('admin/page — tab Người dùng', () => {
   });
 
   it('cấp quyền ADMIN vẫn phải qua hộp xác nhận: chưa xác nhận thì không gọi API', async () => {
-    const { container } = await openUsers();
-    const roleSelect = container.querySelector('select[class*="min-h-[44px]"]') as HTMLSelectElement;
+    const container = openGrantDrawer((await openUsers()).container);
+    const roleSelect =container.querySelector('select[class*="min-h-[44px]"]') as HTMLSelectElement;
     selectValue(roleSelect, 'ADMIN');
     typeInto(container.querySelector('input[placeholder^="SĐT"]'), '0977777777');
     const grant = [...container.querySelectorAll('button')].find((b) => b.textContent === 'Cấp quyền')!;
@@ -3800,7 +3812,7 @@ describe('admin/page — nhân viên theo nhóm việc (ADMINOPS-10)', () => {
     window.history.replaceState(null, '', '/admin?tab=supportChat');
     const kho = await mount();
     expect(navItems(kho.container)).not.toContain('Chat CSKH');
-    expect(kho.container.querySelector('#bridge-h')).toBeNull();
+    expect(kho.container.querySelector('#conv-h')).toBeNull();
     kho.unmount();
     mounted = [];
 
@@ -3808,20 +3820,31 @@ describe('admin/page — nhân viên theo nhóm việc (ADMINOPS-10)', () => {
     window.history.replaceState(null, '', '/admin?tab=supportChat');
     const cskh = await mount();
     expect(navItems(cskh.container)).toContain('Chat CSKH');
-    expect(cskh.container.querySelector('#bridge-h')!.textContent).toBe('Cầu nối Zalo');
+    expect(cskh.container.querySelector('#conv-h')).not.toBeNull();
+    expect(cskh.container.querySelector('#bridge-h')).toBeNull();
     expect([...cskh.container.querySelectorAll('button')].map((b) => b.textContent)).not.toContain('Đăng nhập Zalo');
   });
 
-  it('thẻ Chat CSKH và cầu nối Zalo của Việc cần xử lý mở tab Chat CSKH', async () => {
-    for (const key of ['supportChatUnforwarded', 'zaloBridgeDown']) {
+  it('Việc cần xử lý: thẻ Chat CSKH mở tab Chat; thẻ cầu nối Zalo đưa ADMIN tới Cấu hình, mục Nối Zalo', async () => {
+    for (const [key, url] of [['supportChatUnforwarded', '?tab=supportChat'], ['zaloBridgeDown', '?tab=config#noi-zalo']]) {
       window.history.replaceState(null, '', '/admin');
       const { container, unmount } = await mount();
       click(container.querySelector(`[data-inbox="${key}"]`));
       await flush();
-      expect(window.location.search).toBe('?tab=supportChat');
+      expect(window.location.search + window.location.hash).toBe(url);
       unmount();
       mounted = [];
     }
+  });
+
+  it('thẻ cầu nối Zalo với nhân viên CSKH (không vào được Cấu hình) mở tab Chat', async () => {
+    mocks.auth = { user: { role: 'STAFF' }, status: 'authenticated', initialized: true };
+    mocks.access = { role: 'STAFF', staffPermissions: ['CSKH'] };
+    window.history.replaceState(null, '', '/admin');
+    const { container } = await mount();
+    click(container.querySelector('[data-inbox="zaloBridgeDown"]'));
+    await flush();
+    expect(window.location.search + window.location.hash).toBe('?tab=supportChat');
   });
 
   it('CSKH ở tab Người dùng: xem chi tiết được, không có nút khoá, cấp quyền hay xuất CSV', async () => {
@@ -4430,7 +4453,7 @@ describe('admin/page — chi tiết người dùng (ADMINOPS-11)', () => {
   it('Xuất CSV người dùng tải mọi người khớp tìm kiếm qua API', async () => {
     window.history.replaceState(null, '', '/admin?tab=users');
     const { container } = await mount();
-    click([...container.querySelectorAll('button')].find((b) => b.textContent?.includes('Xuất CSV người dùng'))!);
+    pickFromAddMenu(container, 'Xuất CSV người dùng');
     await flush();
     expect(mocks.downloadUsers).toHaveBeenCalledWith(undefined, false);
     expect(container.textContent).toContain('mọi người dùng khớp tìm kiếm');
@@ -4831,7 +4854,7 @@ describe('admin/page — UAT ui-admin-2', () => {
   describe('D7-12: nhãn tiếng Việt thay mã thô', () => {
     it('thông báo đổi vai trò dùng nhãn vai trò, không in STAFF → CUSTOMER', async () => {
       window.history.replaceState(null, '', '/admin?tab=users');
-      const { container } = await mount();
+      const container = openGrantDrawer((await mount()).container);
       typeText(container.querySelector('input[placeholder^="SĐT"]'), '0955555555');
       selectValue(container.querySelector('select[aria-label="Vai trò cần cấp"]'), 'CUSTOMER');
       mocks.setUserRole.mockResolvedValueOnce({ id: 'u9', phone: '0955555555', previousRole: 'STAFF', role: 'CUSTOMER' });
@@ -4964,10 +4987,10 @@ describe('admin/page — UAT ui-admin-2', () => {
   describe('P3 GrantRoleForm: tra vai trò hiện tại của SĐT trước khi nêu hậu quả', () => {
     const grant = async (phone: string, role: string) => {
       window.history.replaceState(null, '', '/admin?tab=users');
-      const r = await mount();
-      typeText(r.container.querySelector('input[placeholder^="SĐT"]'), phone);
-      selectValue(r.container.querySelector('select[aria-label="Vai trò cần cấp"]'), role);
-      click(btn(r.container, 'Cấp quyền'));
+      const container = openGrantDrawer((await mount()).container);
+      typeText(container.querySelector('input[placeholder^="SĐT"]'), phone);
+      selectValue(container.querySelector('select[aria-label="Vai trò cần cấp"]'), role);
+      click(btn(container, 'Cấp quyền'));
       await flush();
       return (document.body.querySelector('[role="alertdialog"]')?.textContent ?? '');
     };
@@ -4981,8 +5004,8 @@ describe('admin/page — UAT ui-admin-2', () => {
     });
     it('khoá ô SĐT trong lúc tra vai trò để hộp xác nhận và lệnh đổi cùng một số', async () => {
       window.history.replaceState(null, '', '/admin?tab=users');
-      const { container } = await mount();
-      const phoneInput = () => container.querySelector<HTMLInputElement>('input[placeholder^="SĐT"]')!;
+      const container = openGrantDrawer((await mount()).container);
+      const phoneInput =() => container.querySelector<HTMLInputElement>('input[placeholder^="SĐT"]')!;
       typeText(phoneInput(), '0966666666');
       selectValue(container.querySelector('select[aria-label="Vai trò cần cấp"]'), 'STAFF');
       let release!: () => void;
@@ -5003,7 +5026,7 @@ describe('admin/page — UAT ui-admin-2', () => {
     it('SĐT hiện là CUSTOMER đổi sang DEALER: không nhắc mất nhóm việc hay quyền quản trị', async () => {
       mocks.users = [{ id: 'u8', fullName: 'An', phone: '0977777777', role: 'CUSTOMER', pointsBalance: 0, createdAt: '2026-09-01T00:00:00.000Z' }];
       window.history.replaceState(null, '', '/admin?tab=users');
-      const { container } = await mount();
+      const container = openGrantDrawer((await mount()).container);
       typeText(container.querySelector('input[placeholder^="SĐT"]'), '0977777777');
       selectValue(container.querySelector('select[aria-label="Vai trò cần cấp"]'), 'DEALER');
       await flush();
@@ -5135,7 +5158,7 @@ describe('admin/page — UAT ui-admin-2', () => {
 
     it('form cấp quyền: ô SĐT có nhãn nhìn thấy, placeholder ngắn không bị cắt', async () => {
       window.history.replaceState(null, '', '/admin?tab=users');
-      const { container } = await mount();
+      const container = openGrantDrawer((await mount()).container);
       const l = labelOf(container, 'SĐT cần cấp quyền');
       expect(l).toBeDefined();
       expect(l!.querySelector('input')!.getAttribute('placeholder')!.length).toBeLessThanOrEqual(24);
@@ -5599,60 +5622,40 @@ describe('admin/page: Hôm nay, đơn chuyển khoản, người dùng thật (R
     expect(first()).not.toBe('Đơn ERP bị từ chối');
   });
 
-  it('thẻ yêu cầu xoá tài khoản mở tab Người dùng và cuộn tới khối yêu cầu xoá', async () => {
-    const scroll = vi.fn();
-    Element.prototype.scrollIntoView = scroll;
+  it('thẻ yêu cầu xoá tài khoản mở tab Người dùng ở mục Yêu cầu xoá', async () => {
     const api = mockFetch({ '/admin/account-deletion-requests': { body: [] } });
     vi.stubGlobal('fetch', vi.fn(api.fn));
     const { container } = await mount();
     click(container.querySelector('[data-inbox="accountDeletionPending"]')!);
     await flush();
-    expect(window.location.search).toBe('?tab=users');
+    expect(window.location.search + window.location.hash).toBe('?tab=users#account-deletions');
     expect(container.querySelector('#account-deletions')).not.toBeNull();
-    expect(scroll).toHaveBeenCalled();
+    expect(container.querySelector('table')).toBeNull();
   });
 
-  it('thẻ yêu cầu xoá tài khoản: khối yêu cầu xoá đứng trên danh sách người dùng (danh sách tải sau không đẩy nó ra khỏi màn hình)', async () => {
-    Element.prototype.scrollIntoView = vi.fn();
-    const api = mockFetch({ '/admin/account-deletion-requests': { body: [] } });
-    vi.stubGlobal('fetch', vi.fn(api.fn));
-    const { container } = await mount();
-    click(container.querySelector('[data-inbox="accountDeletionPending"]')!);
-    await flush();
-    const block = container.querySelector('#account-deletions')!;
-    const usersHeading = [...container.querySelectorAll('h2')].find((h) => h.textContent === 'Quản lý người dùng & phân quyền')!;
-    expect(usersHeading).toBeTruthy();
-    expect(block.compareDocumentPosition(usersHeading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  });
-
-  it('vào Người dùng từ thanh menu (không qua thẻ): danh sách người dùng đứng trước khối yêu cầu xoá như thường', async () => {
+  it('vào Người dùng từ thanh menu (không qua thẻ): mở ở Danh sách, chưa dựng khối yêu cầu xoá', async () => {
     const api = mockFetch({ '/admin/account-deletion-requests': { body: [] } });
     vi.stubGlobal('fetch', vi.fn(api.fn));
     window.history.replaceState(null, '', '/admin?tab=users');
     const { container } = await mount();
     await flush();
-    const block = container.querySelector('#account-deletions')!;
-    const usersHeading = [...container.querySelectorAll('h2')].find((h) => h.textContent === 'Quản lý người dùng & phân quyền')!;
-    expect(block.compareDocumentPosition(usersHeading) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
+    expect(container.querySelector('table')).not.toBeNull();
+    expect(container.querySelector('#account-deletions')).toBeNull();
   });
 
-  it('mở khối xoá tài khoản từ thẻ xong, lần sau vào Người dùng từ số "Khách mới hôm nay" thì không tự cuộn xuống khối đó', async () => {
-    const scroll = vi.fn();
-    Element.prototype.scrollIntoView = scroll;
+  it('mở mục Yêu cầu xoá từ thẻ xong, lần sau vào Người dùng từ số "Khách mới hôm nay" thì về Danh sách', async () => {
     const api = mockFetch({ '/admin/account-deletion-requests': { body: [] } });
     vi.stubGlobal('fetch', vi.fn(api.fn));
     const { container } = await mount();
     click(container.querySelector('[data-inbox="accountDeletionPending"]')!);
     await flush();
-    expect(scroll).toHaveBeenCalled();
 
     click([...container.querySelectorAll('nav[aria-label="Mục quản trị"] button')].find((b) => navLabel(b) === 'Hôm nay')!);
     await flush();
-    scroll.mockClear();
     click(container.querySelector<HTMLButtonElement>('[role="group"][aria-label="Khách mới hôm nay"] button')!);
     await flush();
-    expect(window.location.search).toBe('?tab=users');
-    expect(scroll).not.toHaveBeenCalled();
+    expect(window.location.search + window.location.hash).toBe('?tab=users');
+    expect(container.querySelector('table')).not.toBeNull();
   });
 
   it('bấm "Đã thu" mở Báo cáo ở mốc Hôm nay, nhưng lần sau vào Báo cáo từ thanh tab thì lại là 30 ngày mặc định', async () => {
@@ -5736,36 +5739,29 @@ describe('admin/page: Hôm nay, đơn chuyển khoản, người dùng thật (R
     expect(api.calls.some((c) => c.url.includes('/admin/refill-pairs'))).toBe(true);
   });
 
-  it('tab Người dùng: mặc định chỉ tài khoản thật, chip "Hiện cả khách vãng lai (n)" bật thì gửi guests', async () => {
+  it('tab Người dùng: mặc định chỉ tài khoản thật, chọn "Hiện khách vãng lai (n)" thì gửi guests', async () => {
     window.history.replaceState(null, '', '/admin?tab=users');
     mocks.listUsersArgs = [];
     const { container } = await mount();
     expect(mocks.listUsersArgs.at(-1)).toEqual([1, undefined, false]);
-    const chip = [...container.querySelectorAll('button[aria-pressed]')].find((b) => b.textContent === 'Hiện cả khách vãng lai (7)')!;
-    expect(chip.getAttribute('aria-pressed')).toBe('false');
-    click(chip);
+    pickFromAddMenu(container, 'Hiện khách vãng lai (7)');
     await flush();
     expect(mocks.listUsersArgs.at(-1)).toEqual([1, undefined, true]);
+    click([...container.querySelectorAll('button[aria-pressed="true"]')].find((b) => b.textContent === 'Khách vãng lai (7)')!);
+    await flush();
+    expect(container.querySelector('button[aria-pressed="true"]')).toBeNull();
     mocks.guestCount = 0;
   });
 
   it('tab Người dùng: bật chip khách vãng lai thì file CSV tải cùng tập với danh sách (guests)', async () => {
     window.history.replaceState(null, '', '/admin?tab=users');
     const { container } = await mount();
-    click([...container.querySelectorAll('button[aria-pressed]')].find((b) => b.textContent === 'Hiện cả khách vãng lai (7)')!);
+    pickFromAddMenu(container, 'Hiện khách vãng lai (7)');
     await flush();
-    click([...container.querySelectorAll('button')].find((b) => b.textContent?.includes('Xuất CSV người dùng'))!);
+    pickFromAddMenu(container, 'Xuất CSV người dùng');
     await flush();
     expect(mocks.downloadUsers).toHaveBeenLastCalledWith(undefined, true);
     mocks.guestCount = 0;
-  });
-
-  it('tab Người dùng: form cấp vai trò nằm trong khối gập để danh sách lên đầu', async () => {
-    window.history.replaceState(null, '', '/admin?tab=users');
-    const { container } = await mount();
-    const details = container.querySelector('details')!;
-    expect(details.querySelector('summary')!.textContent).toBe('Cấp hoặc đổi vai trò theo SĐT');
-    expect(details.hasAttribute('open')).toBe(false);
   });
 
   it('Tổng quan: số người dùng ghi chú khách vãng lai không tính vào', async () => {

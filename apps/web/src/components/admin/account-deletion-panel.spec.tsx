@@ -46,31 +46,13 @@ const req = (over: Partial<AdminDeletionRequest> = {}): AdminDeletionRequest => 
 });
 
 describe('AccountDeletionPanel (C-016)', () => {
-  it('mở từ thẻ Hôm nay (seed > 0): cuộn tới khối yêu cầu xoá tài khoản và quay về hàng chờ xử lý; không seed thì không cuộn', async () => {
-    const scroll = vi.fn();
-    Element.prototype.scrollIntoView = scroll;
+  it('mở ra ở hàng Chờ xử lý', async () => {
     const api = mockFetch({ '/admin/account-deletion-requests': { body: [req()] } });
     vi.stubGlobal('fetch', vi.fn(api.fn));
-    const plain = mount(<AccountDeletionPanel />);
+    const { container } = mount(<AccountDeletionPanel />);
     await flush();
-    expect(scroll).not.toHaveBeenCalled();
-    plain.unmount();
-    mounted = [];
-
-    const { container } = mount(<AccountDeletionPanel seed={1} />);
-    await flush();
-    expect(scroll).toHaveBeenCalledTimes(1);
-    expect(scroll.mock.contexts[0]).toBe(container.querySelector('#account-deletions'));
     expect(container.querySelector('[role="tab"][aria-selected="true"]')!.textContent).toBe('Chờ xử lý');
-  });
-
-  it('khối được cuộn tới chừa chỗ cho thanh "Đổi mục" dính ở đầu trang dưới khổ lg, để tiêu đề không nằm dưới thanh', async () => {
-    vi.stubGlobal('fetch', vi.fn(mockFetch({ '/admin/account-deletion-requests': { body: [req()] } }).fn));
-    const { container } = mount(<AccountDeletionPanel seed={1} />);
-    await flush();
-    const classes = container.querySelector('#account-deletions')!.classList;
-    expect(classes.contains('scroll-mt-20')).toBe(true);
-    expect(classes.contains('lg:scroll-mt-4')).toBe(true);
+    expect(api.calls.map((c) => c.url).every((u) => u.includes('status=PENDING'))).toBe(true);
   });
 
   it('khách đã đồng ý bỏ số dư Ví: admin thấy số tiền và thời điểm đồng ý', async () => {

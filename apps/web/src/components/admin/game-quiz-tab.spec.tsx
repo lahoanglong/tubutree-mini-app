@@ -1,15 +1,26 @@
 // @vitest-environment jsdom
+import { useState } from 'react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { GameQuizAdmin } from './game-quiz-tab';
 import { byText, click, flush, mockFetch, render, selectValue, typeInto, type Rendered } from '@/test-utils/dom';
+
+function Host() {
+  const [adding, setAdding] = useState(false);
+  return (
+    <>
+      <button type="button" onClick={() => setAdding(true)}>Thêm câu đố</button>
+      <GameQuizAdmin adding={adding} onCloseAdd={() => setAdding(false)} />
+    </>
+  );
+}
 
 let mounted: Rendered[] = [];
 const mount = () => {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const r = render(
     <QueryClientProvider client={qc}>
-      <GameQuizAdmin />
+      <Host />
     </QueryClientProvider>,
   );
   mounted.push(r);
@@ -55,12 +66,12 @@ describe('GameQuizAdmin (câu đố hằng ngày)', () => {
     await flush();
     const row = container.querySelector<HTMLElement>('[data-quiz="q1"]')!;
     expect(row.textContent).toContain('Chai nhựa mất bao lâu để phân huỷ?');
-    expect(row.textContent).toContain('450 năm (đáp án đúng)');
+    expect(row.textContent).toContain('Đúng: 450 năm · Sai: 5 năm, 10 ngày');
+    expect(row.textContent).toContain('Khoảng 450 năm.');
     expect(row.textContent).toContain('Tái chế');
     expect(row.textContent).toContain('Vừa');
     expect(row.textContent).toContain('thưởng 10 nước');
     expect(byText(row, 'button', /Xoá|Tắt|Tạm dừng/)).toBeNull();
-    expect(container.textContent).toContain('có thể làm bộ câu của hôm nay đổi');
   });
 
   it('thêm câu đố: bỏ ô đáp án trống, tính lại vị trí đáp án đúng, gửi POST không có điểm thưởng', async () => {
@@ -68,9 +79,10 @@ describe('GameQuizAdmin (câu đố hằng ngày)', () => {
     const { container } = mount();
     await flush();
     click(byText(container, 'button', 'Thêm câu đố'));
-    const form = container.querySelector<HTMLFormElement>('form[aria-label="Thêm câu đố"]')!;
+    const form = document.querySelector<HTMLFormElement>('form[aria-label="Thêm câu đố"]')!;
     const submit = byText(form, 'button', 'Thêm câu đố') as HTMLButtonElement;
     expect(submit.disabled).toBe(true);
+    expect(form.textContent).toContain('có thể làm bộ câu của hôm nay đổi');
     typeInto(form.querySelector('textarea[name="question"]'), '  Cây nào hút CO2 nhiều nhất?  ');
     typeInto(form.querySelector('input[name="option-1"]'), 'Cây xanh');
     expect(form.textContent).toContain('Cần ít nhất 2 đáp án');
@@ -94,7 +106,7 @@ describe('GameQuizAdmin (câu đố hằng ngày)', () => {
       difficulty: 3,
       explanation: '',
     });
-    expect(container.querySelector('form[aria-label="Thêm câu đố"]')).toBeNull();
+    expect(document.querySelector('form[aria-label="Thêm câu đố"]')).toBeNull();
     const note = container.querySelector('[role="status"]');
     expect(note?.textContent).toContain('Đã thêm câu đố: Cây nào hút CO2 nhiều nhất?');
     click(byText(container, 'button', 'Thêm câu đố'));
@@ -106,7 +118,7 @@ describe('GameQuizAdmin (câu đố hằng ngày)', () => {
     const { container } = mount();
     await flush();
     click(byText(container, 'button', 'Thêm câu đố'));
-    const form = container.querySelector<HTMLFormElement>('form[aria-label="Thêm câu đố"]')!;
+    const form = document.querySelector<HTMLFormElement>('form[aria-label="Thêm câu đố"]')!;
     typeInto(form.querySelector('textarea[name="question"]'), 'Câu hỏi?');
     typeInto(form.querySelector('input[name="option-1"]'), 'A');
     typeInto(form.querySelector('input[name="option-2"]'), 'B');
@@ -124,7 +136,7 @@ describe('GameQuizAdmin (câu đố hằng ngày)', () => {
     await flush();
     const row = container.querySelector<HTMLElement>('[data-quiz="q1"]')!;
     click(byText(row, 'button', 'Sửa'));
-    const form = container.querySelector<HTMLFormElement>('form[aria-label="Sửa câu đố"]')!;
+    const form = document.querySelector<HTMLFormElement>('form[aria-label="Sửa câu đố"]')!;
     expect((form.querySelector('input[name="option-2"]') as HTMLInputElement).value).toBe('450 năm');
     expect((form.querySelector('input[aria-label="Đáp án 2 là đáp án đúng"]') as HTMLInputElement).checked).toBe(true);
     expect((form.querySelector('input[name="option-4"]') as HTMLInputElement).value).toBe('');

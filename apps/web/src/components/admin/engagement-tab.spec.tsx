@@ -36,7 +36,20 @@ function stub(patch: { status?: number; body: unknown } = { body: { id: 'm-first
   };
 }
 
-describe('EngagementTab (Nhiệm vụ & quà đổi điểm)', () => {
+const openEdit = (row: HTMLElement) => {
+  click(byText(row, 'button', 'Sửa'));
+  return document.querySelector<HTMLFormElement>('form[aria-label="Sửa nhiệm vụ"]')!;
+};
+const openAdd = (container: HTMLElement) => {
+  click(container.querySelector('button[aria-label="Thêm nhiệm vụ"]'));
+  return document.querySelector<HTMLFormElement>('form[aria-label="Thêm nhiệm vụ"]')!;
+};
+const pick = (row: HTMLElement, item: string | RegExp) => {
+  click(row.querySelector('button[aria-haspopup="menu"]'));
+  click(byText(document, '[role="menuitem"]', item));
+};
+
+describe('EngagementTab (nhiệm vụ, mùa, câu đố)', () => {
   it('liệt kê nhiệm vụ với mục tiêu, lượt đã nhận', async () => {
     stub();
     const { container } = mount(<EngagementTab />);
@@ -50,22 +63,23 @@ describe('EngagementTab (Nhiệm vụ & quà đổi điểm)', () => {
   it('có mục "Câu đố hằng ngày" nạp theo tab, liệt kê câu đố từ API', async () => {
     stub();
     const { container } = mount(<EngagementTab />);
+    click(byText(container, '[role="tab"]', 'Câu đố'));
     for (let i = 0; i < 40 && !container.querySelector('[data-quiz="q1"]'); i += 1) {
       await act(async () => {
         await new Promise((r) => setTimeout(r, 20));
       });
     }
     expect(container.querySelector('h2#quiz-h')?.textContent).toBe('Câu đố hằng ngày');
-    expect(container.querySelector('[data-quiz="q1"]')?.textContent).toContain('450 năm (đáp án đúng)');
+    expect(container.querySelector('[data-quiz="q1"]')?.textContent).toContain('Đúng: 450 năm');
+    click(byText(container, '[role="tab"]', 'Nhiệm vụ'));
   });
 
-  it('không còn danh mục quà chỉ xem; trỏ sang tab Đổi rác (13.2)', async () => {
+  it('không còn danh mục quà chỉ xem (13.2)', async () => {
     const api = stub();
     const { container } = mount(<EngagementTab />);
     await flush();
     expect(container.querySelector('[data-reward]')).toBeNull();
     expect(container.textContent).not.toContain('cố định trong mã nguồn');
-    expect(container.textContent).toContain('Quà đổi Điểm Xanh nay quản lý ở tab Đổi rác, mục Quà.');
     expect(api.calls.some((c) => c.url.includes('/admin/engagement/rewards'))).toBe(false);
   });
 
@@ -74,9 +88,10 @@ describe('EngagementTab (Nhiệm vụ & quà đổi điểm)', () => {
     const { container } = mount(<EngagementTab />);
     await flush();
     const row = container.querySelector<HTMLElement>('[data-mission="FIRST_ORDER"]')!;
-    const save = byText(row, 'button', 'Lưu') as HTMLButtonElement;
+    const form = openEdit(row);
+    const save = byText(form, 'button', 'Lưu') as HTMLButtonElement;
     expect(save.disabled).toBe(true);
-    typeInto(row.querySelector('input[name="rewardPoints"]'), '40000');
+    typeInto(form.querySelector('input[name="rewardPoints"]'), '40000');
     click(save);
     await flush();
     const [call] = api.patches();
@@ -90,16 +105,17 @@ describe('EngagementTab (Nhiệm vụ & quà đổi điểm)', () => {
     const { container } = mount(<EngagementTab />);
     await flush();
     const row = container.querySelector<HTMLElement>('[data-mission="CHECKIN_7"]')!;
-    const save = byText(row, 'button', 'Lưu') as HTMLButtonElement;
-    typeInto(row.querySelector('input[name="rewardPoints"]'), '2.5');
+    const form = openEdit(row);
+    const save = byText(form, 'button', 'Lưu') as HTMLButtonElement;
+    typeInto(form.querySelector('input[name="rewardPoints"]'), '2.5');
     expect(save.disabled).toBe(true);
-    typeInto(row.querySelector('input[name="rewardPoints"]'), '500001');
+    typeInto(form.querySelector('input[name="rewardPoints"]'), '500001');
     expect(save.disabled).toBe(true);
-    expect(row.textContent).toContain('Điểm thưởng từ 0 đến 500.000');
-    typeInto(row.querySelector('input[name="rewardPoints"]'), '25000');
+    expect(form.textContent).toContain('Điểm thưởng từ 0 đến 500.000');
+    typeInto(form.querySelector('input[name="rewardPoints"]'), '25000');
     click(save);
     await flush();
-    expect(row.textContent).toContain('Có chút trục trặc, thử lại nhé');
+    expect(form.textContent).toContain('Có chút trục trặc, thử lại nhé');
   });
 
   it('Tạm dừng / Bật lại gửi cờ disabled đảo ngược; nhiệm vụ đang dừng có nhãn', async () => {
@@ -108,10 +124,10 @@ describe('EngagementTab (Nhiệm vụ & quà đổi điểm)', () => {
     await flush();
     const streak = container.querySelector<HTMLElement>('[data-mission="CHECKIN_7"]')!;
     expect(streak.textContent).toContain('Đang tạm dừng');
-    click(byText(streak, 'button', 'Bật lại'));
+    pick(streak, 'Bật lại');
     await flush();
     const first = container.querySelector<HTMLElement>('[data-mission="FIRST_ORDER"]')!;
-    click(byText(first, 'button', 'Tạm dừng'));
+    pick(first, /^Tạm dừng/);
     await flush();
     expect(api.patches().map((c) => [c.url.split('/').pop(), JSON.parse(String(c.init!.body))])).toEqual([
       ['m-streak', { disabled: false }],
@@ -123,8 +139,7 @@ describe('EngagementTab (Nhiệm vụ & quà đổi điểm)', () => {
     stub({ body: { id: 'm-new' } });
     const { container } = mount(<EngagementTab />);
     await flush();
-    click(byText(container, 'button', 'Thêm nhiệm vụ'));
-    const form = container.querySelector<HTMLFormElement>('form[aria-label="Thêm nhiệm vụ"]')!;
+    const form = openAdd(container);
     expect(form.textContent).not.toContain('hồi sinh chuỗi');
     typeInto(form.querySelector('select[name="kind"]'), 'CHECKIN_STREAK');
     expect(form.textContent).toContain('hồi sinh chuỗi');
@@ -140,8 +155,7 @@ describe('EngagementTab (Nhiệm vụ & quà đổi điểm)', () => {
     const api = stub({ body: { id: 'm-new' } });
     const { container } = mount(<EngagementTab />);
     await flush();
-    click(byText(container, 'button', 'Thêm nhiệm vụ'));
-    const form = container.querySelector<HTMLFormElement>('form[aria-label="Thêm nhiệm vụ"]')!;
+    const form = openAdd(container);
     const submit = byText(form, 'button', 'Thêm nhiệm vụ') as HTMLButtonElement;
     expect(submit.disabled).toBe(true);
     typeInto(form.querySelector('input[name="title"]'), ' Mời bạn ');

@@ -33,11 +33,12 @@ const SECTIONS = [
   ['Chính sách', 'chinh-sach', '[data-legal-pages]'],
   ['Đối tác', 'luat-doi-tac', '[data-partner-rules]'],
   ['Điểm Xanh', 'diem-xanh', 'input[aria-label="Điểm ngày 1"]'],
+  ['Nối Zalo', 'noi-zalo', '#bridge-h'],
   ['Kỹ thuật', 'cai-dat-ky-thuat', '[data-config-params]'],
 ] as const;
 
 describe('ConfigTab: một hàng tab, mỗi lúc một tab', () => {
-  it('sáu tab đúng thứ tự; mở không kèm mục thì vào Bật/tắt và chưa dựng tab nào khác', async () => {
+  it('bảy tab đúng thứ tự; mở không kèm mục thì vào Bật/tắt và chưa dựng tab nào khác', async () => {
     const c = await open();
     expect(tabs(c).map((t) => t.textContent)).toEqual(SECTIONS.map(([label]) => label));
     expect(shownPanels(c)).toEqual(['bat-tat-tinh-nang']);
@@ -113,13 +114,13 @@ describe('ConfigTab: một hàng tab, mỗi lúc một tab', () => {
     expect(area('gia').value).toBe('Giá đang gõ dở');
   });
 
-  it('mọi ô nhập ở cả sáu tab có tên truy cập thật', async () => {
+  it('mọi ô nhập ở cả bảy tab có tên truy cập thật', async () => {
     const c = await open();
     for (const [label] of SECTIONS) {
       pick(c, label);
       await flush();
     }
-    expect(c.querySelectorAll('[role="tabpanel"]')).toHaveLength(6);
+    expect(c.querySelectorAll('[role="tabpanel"]')).toHaveLength(7);
     expect(unnamedControls(c).filter((d) => /^<(input|select|textarea)/.test(d))).toEqual([]);
   });
 

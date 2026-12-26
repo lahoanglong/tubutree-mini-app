@@ -720,10 +720,10 @@ test.describe('Admin UAT 1440x900 với API và DB thật', () => {
     const w = watch(page);
     await openAdmin(page);
     await gotoNav(page, 'Người dùng');
-    await expect(page.getByRole('heading', { name: /Quản lý người dùng/ })).toBeVisible();
+    await expect(page.getByRole('tab', { name: 'Danh sách' })).toHaveAttribute('aria-selected', 'true');
     const searchBox = page.getByRole('searchbox', { name: 'Tìm theo SĐT, tên hoặc mã người dùng' });
     await searchBox.fill(VICTIM.phone);
-    await page.getByRole('button', { name: 'Tìm kiếm', exact: true }).click();
+    await page.getByRole('button', { name: 'Tìm', exact: true }).click();
     const row = page.getByRole('row').filter({ hasText: VICTIM.name });
     await expect(row).toBeVisible();
     await shot(page, 'nguoi-dung', 'tim-theo-sdt');
@@ -774,7 +774,7 @@ test.describe('Admin UAT 1440x900 với API và DB thật', () => {
     await shot(page, 'nguoi-dung', 'da-khoa');
 
     // Tải lại danh sách rồi mở khoá.
-    await page.getByRole('button', { name: 'Tìm kiếm', exact: true }).click();
+    await page.getByRole('button', { name: 'Tìm', exact: true }).click();
     await expect(row.getByRole('button', { name: `Mở khoá ${VICTIM.name}` })).toBeVisible();
     await row.getByRole('button', { name: `Mở khoá ${VICTIM.name}` }).click();
     const unblockDialog = page.getByRole('alertdialog', { name: 'Mở khoá tài khoản' });
@@ -783,7 +783,8 @@ test.describe('Admin UAT 1440x900 với API và DB thật', () => {
     expect((await victim()).isBlocked).toBe(false);
 
     // Cấp vai trò theo SĐT.
-    await page.getByText('Cấp hoặc đổi vai trò theo SĐT').click();
+    await page.getByRole('button', { name: 'Thêm', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Cấp vai trò theo SĐT' }).click();
     const phone = page.getByPlaceholder('SĐT, vd 0912345678');
     const role = page.getByRole('combobox', { name: 'Vai trò cần cấp' });
     const grant = page.getByRole('button', { name: 'Cấp quyền', exact: true });
@@ -820,7 +821,7 @@ test.describe('Admin UAT 1440x900 với API và DB thật', () => {
     const unknown = await submitAndRead(page, () => unknownDialog.getByRole('button', { name: 'Đổi vai trò', exact: true }).click(), /\/admin\/users\/role$/);
     note('nguoi-dung', `cấp vai trò cho SĐT chưa có người dùng: HTTP ${unknown.status} ${unknown.body}`);
     expect(unknown.status).toBe(404);
-    const grantMsg = page.locator('div.rounded-card').filter({ has: page.getByRole('heading', { name: 'Cấp / đổi vai trò theo SĐT' }) }).locator('p.text-danger-fg').last();
+    const grantMsg = page.getByRole('dialog', { name: 'Cấp vai trò theo SĐT' }).locator('p.text-danger-fg').last();
     await expect(grantMsg).toBeVisible();
     expect((await grantMsg.innerText()).trim(), 'lời báo 404 nêu đúng SĐT đã chuẩn hoá').toBe('Không tìm thấy người dùng có SĐT 0900000777 (cần mở Mini App Zalo ≥1 lần).');
     await shot(page, 'nguoi-dung', 'sdt-chua-co-nguoi-dung');

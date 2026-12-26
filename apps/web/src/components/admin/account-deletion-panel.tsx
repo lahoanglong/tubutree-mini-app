@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { invalidateInbox } from '@/lib/admin-client';
 import { apiFetch } from '@/lib/client-api';
@@ -77,6 +77,8 @@ const FILTERS: { k: DeletionStatusFilter; label: string }[] = [
 ];
 
 const QUERY_KEY = 'admin-account-deletions';
+/** Hàng chờ (`PENDING`) cũng là nguồn số chờ trên tab "Yêu cầu xoá". */
+export const deletionsQuery = (filter: DeletionStatusFilter) => ({ queryKey: [QUERY_KEY, filter], queryFn: () => listDeletionRequests(filter) });
 
 /** Lời lỗi theo id yêu cầu: đặt hoặc thay lời của đúng yêu cầu đó, `null` thì gỡ; lời của yêu cầu khác giữ nguyên. */
 function withNotice(all: Record<string, string>, id: string, message: string | null): Record<string, string> {
@@ -94,43 +96,34 @@ function withNotice(all: Record<string, string>, id: string, message: string | n
  * dữ liệu cá nhân (BE AccountDeletionService), giữ đơn và sổ tiền cho kế toán; BE kiểm lại điều kiện
  * chặn trong transaction nên danh sách lý do ở đây chỉ để admin biết trước.
  */
-export function AccountDeletionPanel({ seed = 0 }: { seed?: number }) {
+export function AccountDeletionPanel() {
   const [filter, setFilter] = useState<DeletionStatusFilter>('PENDING');
-  const q = useQuery({ queryKey: [QUERY_KEY, filter], queryFn: () => listDeletionRequests(filter) });
+  const q = useQuery(deletionsQuery(filter));
   // Lời lỗi của lệnh ghi nằm ở đây, ngoài dòng: tải lại làm dòng rời hàng chờ (yêu cầu đã được xử lý ở máy khác) thì lời lỗi vẫn còn.
   // Mỗi yêu cầu một lời: lệnh ở dòng khác (thành công hay lỗi) không được xoá hay thay lời của yêu cầu vừa lỗi (lệnh không hoàn tác, có thể trừ tiền Ví).
   const [notices, setNotices] = useState<Record<string, string>>({});
-  const sectionRef = useRef<HTMLElement>(null);
-  // Thẻ "Hôm nay" mở tab Người dùng: trang đặt khối này lên đầu (seed > 0); cuộn tới để khỏi nằm dưới phần đã cuộn của trang, và mở lại hàng chờ xử lý.
-  useEffect(() => {
-    if (seed <= 0) return;
-    setFilter('PENDING');
-    sectionRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
-  }, [seed]);
 
   return (
-    <section id="account-deletions" ref={sectionRef} className={`${seed > 0 ? 'mb-6' : 'mt-6'} scroll-mt-20 space-y-3 lg:scroll-mt-4`} aria-labelledby="account-deletion-heading">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="account-deletion-heading" className="text-base font-semibold text-stone-900">
-          Yêu cầu xoá tài khoản
-        </h2>
-        <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Lọc yêu cầu xoá tài khoản">
-          {FILTERS.map((f) => (
-            <button
-              key={f.k}
-              type="button"
-              role="tab"
-              aria-selected={filter === f.k}
-              onClick={() => {
-                setFilter(f.k);
-                setNotices({});
-              }}
-              className={chipClass(filter === f.k)}
-            >
-              {f.label}
-            </button>
-          ))}
-        </div>
+    <section id="account-deletions" className="space-y-3" aria-labelledby="account-deletion-heading">
+      <h2 id="account-deletion-heading" className="sr-only">
+        Yêu cầu xoá tài khoản
+      </h2>
+      <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Lọc yêu cầu xoá tài khoản">
+        {FILTERS.map((f) => (
+          <button
+            key={f.k}
+            type="button"
+            role="tab"
+            aria-selected={filter === f.k}
+            onClick={() => {
+              setFilter(f.k);
+              setNotices({});
+            }}
+            className={chipClass(filter === f.k)}
+          >
+            {f.label}
+          </button>
+        ))}
       </div>
 
       {Object.entries(notices).map(([id, text]) => (
