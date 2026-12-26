@@ -17,12 +17,17 @@ export interface GuestDraftGeo {
   wardCode: string;
 }
 
-export interface GuestCheckoutDraft {
+export interface GuestRecipient {
   name: string;
   phone: string;
   geo: GuestDraftGeo;
   street: string;
+}
+
+export interface GuestCheckoutDraft extends GuestRecipient {
   note: string;
+  /** Khách đã chọn ô "Nhớ thông tin trên máy này" nhưng chưa đặt; chỉ ghi khi đang chọn. */
+  remember?: boolean;
 }
 
 /** Trần độ dài khi đọc lại: bằng `maxLength` của từng ô (bản lưu bị sửa tay không làm ô vượt trần). */
@@ -54,25 +59,25 @@ function geoOf(v: unknown): GuestDraftGeo {
   return geo;
 }
 
+/** Đọc người nhận từ dữ liệu lưu trên máy, cắt theo trần của từng ô: dùng chung cho nháp và bản khách chọn nhớ. */
+export function recipientOf(d: Record<string, unknown>): GuestRecipient {
+  return { name: text(d.name, MAX.name), phone: text(d.phone, MAX.phone), geo: geoOf(d.geo), street: text(d.street, MAX.street) };
+}
+
 export function readGuestDraft(): GuestCheckoutDraft {
   try {
     const raw = storage()?.getItem(DRAFT_KEY);
     const parsed: unknown = raw ? JSON.parse(raw) : null;
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return EMPTY_GUEST_DRAFT;
     const d = parsed as Record<string, unknown>;
-    return {
-      name: text(d.name, MAX.name),
-      phone: text(d.phone, MAX.phone),
-      geo: geoOf(d.geo),
-      street: text(d.street, MAX.street),
-      note: text(d.note, MAX.note),
-    };
+    return { ...recipientOf(d), note: text(d.note, MAX.note), ...(d.remember === true ? { remember: true } : {}) };
   } catch {
     return EMPTY_GUEST_DRAFT;
   }
 }
 
-const isEmpty = (d: GuestCheckoutDraft) => !d.name && !d.phone && !d.geo.provinceCode && !d.street && !d.note;
+export const isRecipientEmpty = (r: GuestRecipient) => !r.name && !r.phone && !r.geo.provinceCode && !r.street;
+const isEmpty = (d: GuestCheckoutDraft) => isRecipientEmpty(d) && !d.note;
 
 /** Lưu nháp; biểu mẫu trống thì xoá bản lưu. Không ghi được (chế độ riêng tư, hết chỗ) thì thôi: biểu mẫu vẫn chạy. */
 export function saveGuestDraft(d: GuestCheckoutDraft): void {
@@ -80,7 +85,7 @@ export function saveGuestDraft(d: GuestCheckoutDraft): void {
   if (!s) return;
   try {
     if (isEmpty(d)) s.removeItem(DRAFT_KEY);
-    else s.setItem(DRAFT_KEY, JSON.stringify({ name: d.name, phone: d.phone, geo: d.geo, street: d.street, note: d.note }));
+    else s.setItem(DRAFT_KEY, JSON.stringify({ name: d.name, phone: d.phone, geo: d.geo, street: d.street, note: d.note, ...(d.remember ? { remember: true } : {}) }));
   } catch {
     /* bỏ qua */
   }

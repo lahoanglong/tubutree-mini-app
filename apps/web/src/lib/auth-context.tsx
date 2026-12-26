@@ -17,6 +17,7 @@ import {
 import { HOME_HINT_COOKIE, SESSION_COOKIE } from './home-restore-hint';
 import { clearSavedInvoices } from './saved-invoice';
 import { clearRecentCustomers } from '@/components/affiliate/recent-customers';
+import { clearFlowerDraft } from '@/components/flower/flower-draft';
 import { clearWizardStorage } from './recycle-wizard';
 import { clearCtvTouched } from './storefront-context';
 import { readFirstTouchCookie } from './entry-source';
@@ -24,6 +25,8 @@ import { clearAdminSearches, scopeAdminSearchesToUser } from './admin-url-filter
 import { forgetRecentSearchesOfSignedOutUser, scopeRecentSearchesToUser } from './recent-searches';
 import { browserStorage } from './recently-viewed';
 import { readGuestCart } from './guest-cart/store';
+import { clearGuestDraft } from './guest-checkout/draft';
+import { forgetRecipient, readSavedRecipient } from './guest-checkout/saved-recipient';
 import { peekReturnTo, rememberReturnTo } from './return-to';
 import { saveZaloAttempt, settleZaloAttempts, takeZaloAttempt } from './zalo-oauth-attempt';
 import { trackZaloLogin } from './zalo-login-track';
@@ -179,6 +182,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
     await restore();
   }, [restore]);
+
+  useEffect(() => {
+    // Đọc là đủ để bản người nhận quá 90 ngày bị xoá khỏi máy.
+    readSavedRecipient();
+  }, []);
 
   useEffect(() => {
     if (!hasSessionMarker()) {
@@ -363,6 +371,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     qc.clear(); // xoá cache giỏ/đơn để không hiện dữ liệu user cũ
     clearSavedInvoices();
     clearRecentCustomers();
+    forgetRecipient();
+    clearGuestDraft();
+    clearFlowerDraft();
     clearWizardStorage();
     clearCtvTouched();
     forgetRecentSearchesOfSignedOutUser();

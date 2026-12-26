@@ -208,6 +208,21 @@ describe('AuthProvider — khôi phục phiên (BUYERWEB-2)', () => {
     expect(mocks.restoreSession).toHaveBeenCalledTimes(1);
   });
 
+  it('mở bất kỳ trang nào: người nhận nhớ trên máy quá 90 ngày bị xoá, bản còn hạn giữ nguyên', async () => {
+    const key = 'tubu.guestCheckout.recipient';
+    const geo = { province: 'Hà Nội', provinceCode: '84_VN01', ward: 'Cầu Giấy', wardCode: '84_VN01_001' };
+    const kept = (savedAt: number) => JSON.stringify({ name: 'Lan', phone: '0912345678', geo, street: '12 Ngõ 5', savedAt });
+    const fresh = kept(Date.now() - 86_400_000);
+    localStorage.setItem(key, fresh);
+    await mount();
+    expect(localStorage.getItem(key)).toBe(fresh);
+    act(() => root.unmount());
+    root = createRoot(host);
+    localStorage.setItem(key, kept(Date.now() - 90 * 86_400_000));
+    await mount();
+    expect(localStorage.getItem(key)).toBeNull();
+  });
+
   it('khách chưa từng đăng nhập → không gọi refresh', async () => {
     await mount();
     expect(text()).toBe('init|idle|-');
@@ -221,6 +236,9 @@ describe('AuthProvider — khôi phục phiên (BUYERWEB-2)', () => {
     localStorage.setItem('tubu_invoice', '{"taxCode":"0100000001"}');
     localStorage.setItem('tubu_invoice:u1', '{"taxCode":"0312345678"}');
     localStorage.setItem('tubu_ctv_recent_customers:u1', '[{"recipient":"An"}]');
+    localStorage.setItem('tubu.guestCheckout.recipient', JSON.stringify({ name: 'Lan', phone: '0912345678', geo: { province: 'Hà Nội', provinceCode: '84_VN01', ward: 'Cầu Giấy', wardCode: '84_VN01_001' }, street: '12 Ngõ 5', savedAt: Date.now() }));
+    sessionStorage.setItem('tubu.flower.draft', JSON.stringify({ recipientName: 'Lan', recipientPhone: '0912345678' }));
+    sessionStorage.setItem('tubu.guestCheckout.draft',JSON.stringify({ name: 'Lan', phone: '0912345678' }));
     localStorage.setItem('tubu_other', 'giữ');
     saveDraft({ ...EMPTY_DRAFT, lines: { 'item-carton': 3 } });
     markResume();
@@ -249,6 +267,7 @@ describe('AuthProvider — khôi phục phiên (BUYERWEB-2)', () => {
       );
     });
     expect(text()).toBe('init|authenticated|u1');
+    expect(localStorage.getItem('tubu.guestCheckout.recipient')).not.toBeNull();
     await act(async () => {
       host.querySelector<HTMLButtonElement>('#logout')!.click();
     });
@@ -256,6 +275,9 @@ describe('AuthProvider — khôi phục phiên (BUYERWEB-2)', () => {
     expect(localStorage.getItem('tubu_invoice')).toBeNull();
     expect(localStorage.getItem('tubu_invoice:u1')).toBeNull();
     expect(localStorage.getItem('tubu_ctv_recent_customers:u1')).toBeNull();
+    expect(localStorage.getItem('tubu.guestCheckout.recipient')).toBeNull();
+    expect(sessionStorage.getItem('tubu.guestCheckout.draft')).toBeNull();
+    expect(sessionStorage.getItem('tubu.flower.draft')).toBeNull();
     expect(localStorage.getItem('tubu_other')).toBe('giữ');
     expect(loadDraft()).toBeNull();
     expect(peekResume()).toBe(false);
