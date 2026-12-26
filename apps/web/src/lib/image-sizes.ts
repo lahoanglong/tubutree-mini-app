@@ -43,6 +43,8 @@ export const BANNER_WIDE_SLIDE_SIZES = `${upTo(PHONE)} ${vwMinus(32)}, ${upTo(MD
 export const CAMPAIGN_HERO_SIZES = `${upTo(PHONE)} ${vwMinus(32)}, ${px(768)}`;
 /** Bìa gian hàng: tràn 100vw đến lg, từ lg ô trái 5/12 khung 1200 (~500). */
 export const SHOP_COVER_SIZES = `${upTo(MD)} 100vw, ${px(500)}`;
+/** Bìa của đầu shop gọn: tràn khung ở mọi khổ, tối đa bằng khung nội dung (~1152). */
+export const SHOP_COVER_WIDE_SIZES = `${upTo(PHONE)} 100vw, min(${vwSub(48)}, ${px(1152)})`;
 /** Avatar gian hàng: 56, từ lg 72. */
 export const SHOP_AVATAR_SIZES = `(min-width: ${px(MD + 1)}) ${px(72)}, ${px(56)}`;
 /** Điện thoại (dưới md) và từ md: điều kiện `media` cho `<source>`/preload của ảnh tràn mép ở điện thoại. */

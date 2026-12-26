@@ -50,6 +50,13 @@ describe('StoreLayout', () => {
     r.unmount();
   });
 
+  it('plainHead: từ md đầu shop một cột, không khung thẻ hai ô; điện thoại vẫn là contents', () => {
+    const r = render(<StoreLayout plainHead header={<b data-testid="h">đầu</b>}>x</StoreLayout>);
+    const cls = r.container.querySelector<HTMLElement>('[data-testid="store-head"]')!.className.split(/\s+/);
+    expect(cls).toEqual(['contents', 'md:block']);
+    r.unmount();
+  });
+
   it('không có số liệu hay tab thì bỏ ô tương ứng', () => {
     const r = render(<StoreLayout header={<b data-testid="h">đầu</b>}>x</StoreLayout>);
     expect(r.container.querySelector('[data-testid="s"]')).toBeNull();

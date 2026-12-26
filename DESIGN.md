@@ -142,7 +142,7 @@ Khung Reel là `ProductStoryShowcase` với `fullscreen` và `reel`: thanh đáy
 
 ### Trang shop
 
-`ShopHeader`, `ShopStatsRow`, `ShopTopBar`, `ShopSection` (vẽ theo `layout` của bộ sưu tập: kệ ≤10, lưới ≤6, dòng ≤5, combo), `TierBadge` (ẩn bậc thấp nhất). `StorefrontTrustChips`: dải cam kết sau hàng món đầu (gian khu: sau hai thẻ đầu của lưới; tab khác: dưới nội dung tab), hàng chip gọn chữ ngắn (tối đa hai hàng ở 375px, chip chỉ để đọc) trên Mini và web dưới md, bốn ô chữ đủ từ md; chữ và luật bỏ chip đổi trả khi `returns.window_days` = 0 ở `packages/app-core/src/commerce/storefront-trust.ts`.
+`ShopHeader` (`compact`: đầu shop thấp để món lên trước; bìa 80px chỉ khi có ảnh, avatar cạnh tên, `stats` thành một dòng chữ qua `shopStatLine` nên không dùng kèm `ShopStatsRow`), `ShopStatsRow`, `ShopTopBar`, `ShopSection` (vẽ theo `layout` của bộ sưu tập: kệ ≤10, lưới ≤6, dòng ≤5, combo), `TierBadge` (ẩn bậc thấp nhất). `StorefrontTrustChips`: dải cam kết sau hàng món đầu (gian khu: sau hai thẻ đầu của lưới; tab khác: dưới nội dung tab), hàng chip gọn chữ ngắn (tối đa hai hàng ở 375px, chip chỉ để đọc) trên Mini và web dưới md, bốn ô chữ đủ từ md; chữ và luật bỏ chip đổi trả khi `returns.window_days` = 0 ở `packages/app-core/src/commerce/storefront-trust.ts`.
 
 ### Theo dõi đơn hàng
 
@@ -387,7 +387,7 @@ Mỗi trang mua sắm trên web dùng một khuôn trong `apps/web/src/component
 | `HubLayout` | Trang chủ | `hero?`, `banner?`, `belowBanner?`, `aside`, `children` (lưới 12 cột: banner hoặc `hero` 8 cột + `aside` 4 cột, `belowBanner` 12 cột ngay dưới; `hero` chỉ từ md) |
 | `ListingLayout` | Danh mục `/san-pham` | `breadcrumb?`, `title`, `caption?`, `toolbar?`, `sidebar?`, `children` (cột lọc 200px) |
 | `PdpLayout` | chi tiết sản phẩm | `gallery`, `info`, `below`, `aside?` (từ `lg` ảnh 440px và thông tin trong một thẻ; ô ảnh dính dưới header khi khung nhìn cao từ 48rem, cột thông tin cuộn cùng trang; nút mua trong màn 1280×800) |
-| `StoreLayout` | `/s/[slug]`, `/brand/[slug]` | `header`, `stats?`, `intro?`, `tabs?`, `children` |
+| `StoreLayout` | `/s/[slug]`, `/brand/[slug]` | `header`, `stats?`, `intro?`, `tabs?`, `plainHead?`, `children` (`plainHead` đi với `ShopHeader compact`: từ `md` đầu shop một cột thấp, không khung thẻ) |
 
 Chân trang web ở 375px khác Mini là chủ ý: Mini App không có chân trang, web giữ chân trang `apps/web/src/components/site-footer.tsx` với các liên kết pháp lý (`apps/web/src/lib/legal.ts`) và dòng đơn vị vận hành, nên màn web dài hơn Mini ở cuối trang. Khi so ảnh 375px Mini ↔ web, bỏ qua phần chân trang này; không gỡ để cho giống.
 
