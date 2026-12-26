@@ -52,7 +52,8 @@ describe('W264 PendingPaymentExpiryCron quanh 00:00 VN ngày 12/12', () => {
       await t.cron.expireStale(new Date(now));
       return t.notifications.notifySafe.mock.calls[0][2].deadline;
     };
-    expect(await deadlineOf('2026-12-11T20:30:00+07:00', '2026-12-12T19:00:00+07:00')).toBe('20:30 12/12/2026');
+    expect(await deadlineOf('2026-12-11T20:29:00+07:00', '2026-12-12T19:00:00+07:00')).toBe('20:29 12/12/2026');
+    expect(await deadlineOf('2026-12-11T20:30:00+07:00', '2026-12-13T10:00:00+07:00')).toBe('12:00 13/12/2026');
     expect(await deadlineOf('2026-12-11T23:30:00+07:00', '2026-12-13T10:00:00+07:00')).toBe('12:00 13/12/2026');
     expect(await deadlineOf('2026-12-12T23:30:00+07:00', '2026-12-13T10:00:00+07:00', 2)).toBe('12:00 13/12/2026');
   });

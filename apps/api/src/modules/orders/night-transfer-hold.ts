@@ -2,16 +2,24 @@ import type { Prisma } from '@prisma/client';
 import { startOfVnDay } from '../../common/vn-time';
 
 /**
- * Tiền chuyển khoản do nhân viên xác nhận, mà ngoài giờ làm việc thì không ai trực. Đơn chuyển khoản có hạn rơi vào [21:00, 08:00) giờ VN
- * được giữ tới 12:00 trưa kế tiếp, để người trực buổi sáng kịp xác nhận. Tính từ hạn gốc lúc đọc, không ghi lại vào đơn: đơn đặt trước khi có
- * luật này cũng được giữ, và đơn đổi cách trả thì theo đúng cách trả hiện tại.
+ * Chuyển khoản được ghép qua Pancake, lượt đối soát dự phòng chạy 10–15 phút: đơn chuyển khoản chỉ bị huỷ sau hạn giữ hàng cộng
+ * chừng này. Khách thấy hạn chưa cộng ân hạn (sớm hơn), nên khoảng ân hạn chỉ làm khách an toàn hơn.
+ */
+export const FLASH_HOLD_BANK_TRANSFER_GRACE_MS = 30 * 60_000;
+
+/**
+ * Tiền chuyển khoản do nhân viên xác nhận, mà từ 21:00 tới 08:00 giờ VN thì không ai trực. Đơn chuyển khoản mà lượt tự huỷ rơi vào lúc đó
+ * được giữ tới 12:00 trưa kế tiếp, để người trực buổi sáng kịp xác nhận. Lượt huỷ chạy sau hạn (tối đa bằng khoảng ân hạn), nên khung hạn được
+ * giữ bắt đầu sớm hơn 21:00 đúng chừng đó: [20:30, 08:00). Tính từ hạn gốc lúc đọc, không ghi lại vào đơn: đơn đặt trước khi có luật này
+ * cũng được giữ, và đơn đổi cách trả thì theo đúng cách trả hiện tại.
  */
 const HOUR = 3_600_000;
-const NIGHT_FROM = 21 * HOUR;
+const STAFF_LEAVE_AT = 21 * HOUR;
+const NIGHT_FROM = STAFF_LEAVE_AT - FLASH_HOLD_BANK_TRANSFER_GRACE_MS;
 const NIGHT_TO = 8 * HOUR;
 const RELEASE_AT = 12 * HOUR;
 const DAY = 24 * HOUR;
-/** Từ 21:00 tới 12:00 trưa hôm sau. */
+/** Từ 20:30 tới 12:00 trưa hôm sau. */
 export const NIGHT_HOLD_SPAN_MS = DAY - NIGHT_FROM + RELEASE_AT;
 
 /** Hạn gốc `at` (mili-giây) sau khi áp luật giữ qua đêm. */
@@ -23,7 +31,7 @@ export function holdPastNight(at: number): number {
   return at;
 }
 
-/** Khoảng hạn gốc còn đang được giữ tại `now`: `holdPastNight(hạn) > now` khi hạn ở tương lai hoặc nằm trong khoảng này. Null từ 12:00 tới 21:00. */
+/** Khoảng hạn gốc còn đang được giữ tại `now`: `holdPastNight(hạn) > now` khi hạn ở tương lai hoặc nằm trong khoảng này. Null từ 12:00 tới 20:30. */
 export function nightHoldWindow(now: Date): { gte: Date; lt: Date } | null {
   const day = startOfVnDay(now).getTime();
   const sinceMidnight = now.getTime() - day;

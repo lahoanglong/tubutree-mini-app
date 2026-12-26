@@ -471,10 +471,40 @@ describe('Pending-payment expiry cron vs payment race (real Postgres)', () => {
       expectConsistent(s);
     });
 
-    it('đơn thường: hạn 24 giờ rơi 23:50 thì chờ tới 12:00; hạn 20:59 và 08:00 huỷ đúng giờ như cũ; đơn ZaloPay không được giữ', async () => {
+    it('đơn Giá sốc đặt từ 20:15: lượt huỷ rơi từ 21:00 nên chờ tới trưa; đặt 20:14 huỷ lúc 20:59; hạn 08:00 huỷ lúc 08:30', async () => {
+      const placedAt = (day: 1 | 2, hhmm: string) => staleOrder({ createdAt: vn(day, hhmm), paymentHoldUntil: new Date(vn(day, hhmm).getTime() + 15 * 60_000) });
+      const before = await placedAt(1, '20:14');
+      const held = await Promise.all(['20:15', '20:29', '20:30', '20:44', '20:45', '21:00'].map((t) => placedAt(1, t)));
+      const morning = await placedAt(2, '07:45');
+      const heldStatuses = () => Promise.all(held.map(({ order }) => statusOf(order.id)));
+
+      await sweep(vn(1, '20:58'));
+      expect(await statusOf(before.order.id)).toBe('PENDING_PAYMENT');
+      await sweep(vn(1, '20:59'));
+      expect(await statusOf(before.order.id)).toBe('CANCELLED');
+      for (const now of [vn(1, '21:00'), vn(1, '21:14'), vn(1, '21:29'), vn(1, '21:46'), vn(2, '03:00'), vn(2, '08:29'), vn(2, '12:29')]) {
+        await sweep(now);
+        expect([now.toISOString(), await heldStatuses()]).toEqual([now.toISOString(), held.map(() => 'PENDING_PAYMENT')]);
+        expect(await statusOf(morning.order.id)).toBe(now < vn(2, '08:30') ? 'PENDING_PAYMENT' : 'CANCELLED');
+      }
+      await sweep(vn(2, '12:31'));
+      expect(await heldStatuses()).toEqual(held.map(() => 'CANCELLED'));
+    });
+
+    it('đơn thường hạn 20:55: lượt huỷ 10 phút kế tiếp là 21:00 nên chờ tới trưa', async () => {
+      const { order } = await staleOrder({ createdAt: vn(1, '20:55') });
+      for (const now of [vn(2, '20:50'), vn(2, '21:00'), vn(3, '11:59')]) {
+        await sweep(now);
+        expect([now.toISOString(), await statusOf(order.id)]).toEqual([now.toISOString(), 'PENDING_PAYMENT']);
+      }
+      await sweep(vn(3, '12:01'));
+      expect(await statusOf(order.id)).toBe('CANCELLED');
+    });
+
+    it('đơn thường: hạn 24 giờ rơi 23:50 thì chờ tới 12:00; hạn 20:29 và 08:00 huỷ đúng giờ như cũ; đơn ZaloPay không được giữ', async () => {
       const night = await staleOrder({ createdAt: vn(1, '23:50') });
       const zalo = await staleOrder({ createdAt: vn(1, '23:50'), paymentMethod: 'ZALOPAY' });
-      const evening = await staleOrder({ createdAt: vn(1, '20:59') });
+      const evening = await staleOrder({ createdAt: vn(1, '20:29') });
       const morning = await staleOrder({ createdAt: vn(2, '08:00') });
       await sweep(vn(2, '21:00'));
       expect(await statusOf(evening.order.id)).toBe('CANCELLED');

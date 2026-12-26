@@ -98,9 +98,12 @@ describe('pendingPaymentDeadline', () => {
   });
 });
 
-describe('hạn chuyển khoản rơi vào 21:00 tới 08:00: khách có tới 12:00 trưa', () => {
+describe('đơn chuyển khoản mà lượt tự huỷ rơi từ 21:00: khách có tới 12:00 trưa', () => {
   it.each([
-    ['20:59 còn trong giờ làm việc', '2026-12-31T20:59', '2026-12-31T20:59'],
+    ['20:29, huỷ lúc 20:59 còn người trực', '2026-12-31T20:29', '2026-12-31T20:29'],
+    ['20:30, huỷ lúc 21:00', '2026-12-31T20:30', '2027-01-01T12:00'],
+    ['20:44', '2026-12-31T20:44', '2027-01-01T12:00'],
+    ['20:45', '2026-12-31T20:45', '2027-01-01T12:00'],
     ['21:00', '2026-12-31T21:00', '2027-01-01T12:00'],
     ['23:59', '2026-12-31T23:59', '2027-01-01T12:00'],
     ['00:13', '2027-01-01T00:13', '2027-01-01T12:00'],
@@ -111,6 +114,34 @@ describe('hạn chuyển khoản rơi vào 21:00 tới 08:00: khách có tới 1
     const byHold = facts({ createdAt: new Date(vn(raw).getTime() - 15 * 60_000), paymentHoldUntil: vn(raw) });
     expect(await pendingPaymentDeadline(byTtl, cfg({}))).toBe(vn(shown).toISOString());
     expect(await pendingPaymentDeadline(byHold, cfg({}))).toBe(vn(shown).toISOString());
+  });
+
+  it.each([
+    ['20:14', '2026-12-31T20:59'],
+    ['20:15', '2027-01-01T12:30'],
+    ['20:29', '2027-01-01T12:30'],
+    ['20:30', '2027-01-01T12:30'],
+    ['20:44', '2027-01-01T12:30'],
+    ['20:45', '2027-01-01T12:30'],
+    ['21:00', '2027-01-01T12:30'],
+  ])('đơn Giá sốc đặt lúc %s, giữ 15 phút: tự huỷ lúc %s', (placed, cancelled) => {
+    const createdAt = vn(`2026-12-31T${placed}`);
+    const o = facts({ createdAt, paymentHoldUntil: new Date(createdAt.getTime() + 15 * 60_000) });
+    expect(new Date(transferAutoCancelAt(o, 24))).toEqual(vn(cancelled));
+  });
+
+  it('không đơn chuyển khoản nào tự huỷ từ 21:00 tới 08:00, đặt phút nào và giữ bao lâu cũng vậy', () => {
+    const start = vn('2026-12-31T00:00').getTime();
+    const bad: string[] = [];
+    for (let m = 0; m < 24 * 60; m += 1) {
+      for (const holdMinutes of [null, 5, 15, 60, 240]) {
+        const createdAt = new Date(start + m * 60_000);
+        const o = facts({ createdAt, paymentHoldUntil: holdMinutes === null ? null : new Date(createdAt.getTime() + holdMinutes * 60_000) });
+        const hour = new Date(transferAutoCancelAt(o, 24) + 7 * 3_600_000).getUTCHours();
+        if (hour >= 21 || hour < 8) bad.push(`${createdAt.toISOString()} giữ ${holdMinutes}`);
+      }
+    }
+    expect(bad).toEqual([]);
   });
 
   it('đơn ZaloPay giữ hạn gốc; đơn hoa giữ hạn gốc trước khung giao', async () => {

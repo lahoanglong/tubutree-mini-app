@@ -1,5 +1,5 @@
 import type { SystemConfigService } from '../system-config/system-config.service';
-import { holdPastNight, NIGHT_HOLD_SPAN_MS } from './night-transfer-hold';
+import { FLASH_HOLD_BANK_TRANSFER_GRACE_MS, holdPastNight, NIGHT_HOLD_SPAN_MS } from './night-transfer-hold';
 import { PREPAID_METHODS } from './order-transition';
 
 export const PENDING_PAYMENT_TTL_KEY = 'orders.pending_payment_ttl_hours';
@@ -53,11 +53,7 @@ export async function readFlashHoldMinutes(systemConfig: Pick<SystemConfigServic
  * để khách đang trả dở không bị huỷ ngay trước khi callback về.
  */
 export const FLASH_HOLD_GATEWAY_GRACE_MS = 20 * 60_000;
-/**
- * Chuyển khoản được ghép qua Pancake, lượt đối soát dự phòng chạy 10–15 phút: đơn chuyển khoản chỉ bị huỷ sau hạn giữ hàng cộng
- * chừng này. Khách thấy hạn chưa cộng ân hạn (sớm hơn), nên khoảng ân hạn chỉ làm khách an toàn hơn.
- */
-export const FLASH_HOLD_BANK_TRANSFER_GRACE_MS = 30 * 60_000;
+export { FLASH_HOLD_BANK_TRANSFER_GRACE_MS };
 // Không ghi "Giờ vàng": đơn anh em tách cùng lượt đặt (không có món Giờ vàng) cũng mang hạn giữ hàng này.
 export const FLASH_HOLD_OVER_MESSAGE = 'Đơn đã quá hạn giữ hàng, không mở thanh toán mới được nữa. Đơn sẽ tự huỷ trong ít phút, sau đó bạn đặt lại nhé.';
 
@@ -107,7 +103,7 @@ export function customerPayBy(o: PaymentTimingFacts, ttlHours: number): number {
 
 /**
  * Lúc sớm nhất PendingPaymentExpiryCron huỷ một đơn chuyển khoản, cùng luật với `expireFlashHolds` và `cancelExpired`. `holdSkipped`: lượt hạn giữ
- * hàng bỏ qua đơn (có việc Pancake, đã nhận một phần tiền), chỉ còn hạn chung. Hạn giữ hàng rơi ban đêm thì từ 21:00 tới trưa hạn chung cũng không huỷ; hạn chung hết trước 21:00 thì vẫn huỷ.
+ * hàng bỏ qua đơn (có việc Pancake, đã nhận một phần tiền), chỉ còn hạn chung. Hạn giữ hàng rơi ban đêm thì từ 20:30 tới trưa hạn chung cũng không huỷ; hạn chung hết trước 20:30 thì vẫn huỷ.
  */
 export function transferAutoCancelAt(o: PaymentTimingFacts, ttlHours: number, holdSkipped = false): number {
   const t = paymentTiming(o, ttlHours);
