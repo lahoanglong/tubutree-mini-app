@@ -568,6 +568,9 @@ describe('/doi-rac thẻ trạng thái và thứ tự ưu tiên (§4.1)', () => 
     state.fail.add('/waste/me');
     const c = await mount();
     expect(c.textContent).toContain('mất mạng');
+    // Quà nằm ở API khác, vẫn xem được khi phần Đổi rác lỗi.
+    expect(c.querySelectorAll('a[href="/uu-dai?tab=rewards"]')).toHaveLength(1);
+    expect(c.querySelectorAll('a[href="/kho-qua/cua-toi"]')).toHaveLength(1);
     click(byText(c, 'button', 'Thử lại'));
     await flush(6);
     expect(c.textContent).toContain('Điểm Xanh của bạn');

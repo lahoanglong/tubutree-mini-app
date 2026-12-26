@@ -83,7 +83,7 @@ function Shell({ children, showHistory = false }: { children: ReactNode; showHis
 
 const RULES_HREF = '/doi-rac/quy-dinh';
 
-/** Lối sang quà ở mọi trạng thái của màn; `mine` tắt khi chưa đăng nhập vì màn "Quà của tôi" cần tài khoản. */
+/** Lối sang quà, kể cả khi chương trình tạm dừng hay phần Đổi rác lỗi (quà nằm ở API khác); `mine` tắt khi chưa đăng nhập vì màn "Quà của tôi" cần tài khoản. */
 function GiftLinks({ giftNames, mine = true, children }: { giftNames?: string; mine?: boolean; children?: ReactNode }) {
   return (
     <div className={`divide-y divide-stone-200 ${skin.plain} max-md:divide-y-0`}>
@@ -308,7 +308,14 @@ export function RecycleHome() {
       </Shell>
     );
   }
-  if (meQ.isError || !me) return <Shell><ErrorState message={errText(meQ.error)} onRetry={() => meQ.refetch()} /></Shell>;
+  if (meQ.isError || !me) {
+    return (
+      <Shell>
+        <ErrorState message={errText(meQ.error)} onRetry={() => meQ.refetch()} />
+        <GiftLinks />
+      </Shell>
+    );
+  }
 
   const openRequests = <RequestsBlock me={me} />;
   const openRequestsStacked = <RequestsBlock me={me} stacked />;

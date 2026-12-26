@@ -107,7 +107,7 @@ export function RecycleDone({ id }: { id: string }) {
         </div>
       )}
       <div className="flex flex-col gap-2.5 sm:flex-row">
-        <Link href={offersTabHref('/uu-dai', 'rewards')}className={`${ui.btnPrimary} w-full`}>
+        <Link href={offersTabHref('/uu-dai', 'rewards')} className={`${ui.btnPrimary} w-full`}>
           Đổi quà ngay
         </Link>
         <Link href="/doi-rac/tao" className={`${skin.btnSecondary} w-full`}>

@@ -95,7 +95,7 @@ export function GameLoginGate({ returnTo }: { returnTo: string }) {
         <Link href={loginHref(returnTo)} className={`${ui.btnPrimary} w-full sm:w-auto`}>
           Đăng nhập để bắt đầu trồng cây
         </Link>
-        <Link href={offersTabHref('/uu-dai', 'rewards')}className={`${ui.btnSecondary} w-full sm:w-auto`}>
+        <Link href={offersTabHref('/uu-dai', 'rewards')} className={`${ui.btnSecondary} w-full sm:w-auto`}>
           Xem Kho quà Điểm Xanh
         </Link>
       </div>

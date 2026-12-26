@@ -13,13 +13,14 @@ const state = vi.hoisted(() => ({
   failMine: false,
   calls: [] as string[],
   push: vi.fn(),
+  back: vi.fn(),
   search: '',
   use: vi.fn(),
   notice: null as { code: string; text: string; error: boolean } | null,
 }));
 
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: state.push }),
+  useRouter: () => ({ push: state.push, back: state.back }),
   useSearchParams: () => new URLSearchParams(state.search),
   usePathname: () => '/kho-qua/cua-toi',
 }));
@@ -69,6 +70,7 @@ beforeEach(() => {
   state.failMine = false;
   state.calls = [];
   state.push.mockClear();
+  state.back.mockClear();
   state.search = '';
   state.use.mockReset();
   state.notice = null;
@@ -193,6 +195,17 @@ describe('/kho-qua/cua-toi — Quà của tôi', () => {
     click(byText(c, 'button', 'Đổi quà')!);
     expect(state.push).toHaveBeenCalledWith('/uu-dai?tab=rewards');
     expect(c.querySelector('svg[aria-hidden]')).not.toBeNull();
+  });
+
+  it('rỗng, vừa từ tab Đổi quà sang: nút "Đổi quà" lùi về tab đó, không chồng thêm một mục lịch sử', async () => {
+    // Ghi bằng hàm gốc của trình duyệt: `nav-depth` vá `history.replaceState` để tự đóng dấu độ sâu.
+    const ghi = (s: unknown) => Object.getPrototypeOf(window.history).replaceState.call(window.history, s, '');
+    ghi({ tubuDepth: 1, tubuPrev: '/uu-dai?tab=rewards' });
+    const c = await mount();
+    click(byText(c, 'button', 'Đổi quà')!);
+    expect(state.back).toHaveBeenCalledTimes(1);
+    expect(state.push).not.toHaveBeenCalled();
+    ghi(null);
   });
 
   it('mở từ "Xem ví mã" (?new=): mã vừa đổi lên đầu và có nhãn "Mới"', async () => {

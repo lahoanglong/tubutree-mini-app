@@ -470,6 +470,13 @@ describe('/recycle thẻ trạng thái và thứ tự ưu tiên (§4.1)', () => 
     renderPage();
     expect(await screen.findByText(/kết nối/i)).toBeInTheDocument();
   });
+  it('lỗi tải /waste/me → vẫn có đủ hai lối Đổi quà và Quà của tôi', async () => {
+    mocks.getWasteMe.mockRejectedValue(new Error('mất mạng'));
+    renderPage();
+    expect(await screen.findByText('mất mạng')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Đổi quà/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Quà của tôi' })).toBeInTheDocument();
+  });
   it('một PageHeader, không lồng nút', async () => {
     const { container } = renderPage();
     await screen.findByText('Điểm Xanh của bạn');

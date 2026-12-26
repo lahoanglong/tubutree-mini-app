@@ -28,6 +28,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { miniOutline } from '@/components/loyalty/mini-surface';
 import { loadErrorText } from '@/lib/error-text';
 import { PAGE_WIDE } from '@/lib/page-frame';
+import { smartPush } from '@/lib/root-link-guard';
 
 const TITLE = wasteGiftLinks.mine;
 const REDEEM_HREF = offersTabHref('/uu-dai', 'rewards');
@@ -131,7 +132,7 @@ function RewardsMineBody() {
 
   if (q.isError && !q.data) return <ErrorState message={errText(q.error)} onRetry={() => q.refetch()} />;
   if (!q.data) return <Skeleton height={120} />;
-  if (q.data.length === 0) return <EmptyState art="box" heading="Bạn chưa đổi quà nào" ctaLabel={wasteGiftLinks.redeem} onCta={() => router.push(REDEEM_HREF)} />;
+  if (q.data.length === 0) return <EmptyState art="box" heading="Bạn chưa đổi quà nào" ctaLabel={wasteGiftLinks.redeem} onCta={() => smartPush(router, REDEEM_HREF)} />;
 
   return (
     <div className="grid gap-3 pb-12 md:grid-cols-2">

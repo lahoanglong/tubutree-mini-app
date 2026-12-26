@@ -272,12 +272,12 @@ export default function RecyclePage() {
   const shell = (content: React.ReactNode, bar?: React.ReactNode) => (
     <Page style={{ background: 'var(--color-bg-canvas)' }}>
       {header}
-      <div style={{ padding: 16, paddingBottom: bar ? 140 : 'calc(96px + var(--safe-bottom))', display: 'flex', flexDirection: 'column', gap: 16 }}>{content}</div>
+      <div style={{ padding: 16, paddingBottom: bar ? 'calc(var(--sticky-bar-h, 9rem) + var(--space-gutter))' : 'calc(96px + var(--safe-bottom))', display: 'flex', flexDirection: 'column', gap: 16 }}>{content}</div>
       {bar}
     </Page>
   );
 
-  // Lối sang quà ở mọi trạng thái của màn; `mine` tắt khi chưa đăng nhập vì màn "Quà của tôi" cần tài khoản.
+  // Lối sang quà, kể cả khi chương trình tạm dừng hay phần Đổi rác lỗi (quà nằm ở API khác); `mine` tắt khi chưa đăng nhập vì màn "Quà của tôi" cần tài khoản.
   const giftLinks = ({ giftNames, mine = true, extra }: { giftNames?: string; mine?: boolean; extra?: React.ReactNode } = {}) => (
     <div>
       <ListRow title={wasteGiftLinks.redeem} subtitle={giftNames || undefined} trailing="chevron" onPress={() => goSmart(offersTabHref('/offers', 'rewards'))} />
@@ -306,7 +306,14 @@ export default function RecyclePage() {
       loginBar(guestLogin),
     );
   }
-  if (meQ.isError || !me) return shell(<ErrorState message={getLoadErrorMessage(meQ.error)} onRetry={() => meQ.refetch()} />);
+  if (meQ.isError || !me) {
+    return shell(
+      <>
+        <ErrorState message={getLoadErrorMessage(meQ.error)} onRetry={() => meQ.refetch()} />
+        {giftLinks()}
+      </>,
+    );
+  }
 
   const requestsBlock = <RequestsBlock me={me} onOpen={(id) => navigate(`/recycle/r/${id}`)} />;
   const recent = me.recentCompleted;
