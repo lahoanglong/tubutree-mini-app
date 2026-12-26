@@ -238,13 +238,12 @@ export function VoucherTicket({ voucher: v, variant, primary, onDetail, reason, 
   }
 
   if (variant === 'line') {
-    // Mã đứng đầu dòng phụ và được xuống dòng: phần bị cắt khi quá hai dòng chỉ có thể là tên admin ở cuối.
+    // Mức giảm, mã, điều kiện, hạn và số lượt không bao giờ bị cắt (trang chiến dịch không ghi chúng ở chỗ khác); chỉ tên admin, chữ tự do, cắt hai dòng.
     const parts: ReactNode[] = [
       v.code ? <span data-testid="voucher-code" style={{ fontWeight: 600, color: 'var(--color-text-primary)', overflowWrap: 'anywhere' }}>{v.code}</span> : null,
       v.condition || null,
       expiryNode || null,
       quotaNode || null,
-      name,
     ].filter(Boolean);
     const lineStyle: CSSProperties = {
       display: 'flex', alignItems: 'center', gap: 'var(--space-inline-md)', width: '100%', minHeight: 'var(--p-space-10)', boxSizing: 'border-box', padding: 'var(--p-space-2) var(--p-space-4)', textAlign: 'left',
@@ -252,8 +251,9 @@ export function VoucherTicket({ voucher: v, variant, primary, onDetail, reason, 
     };
     const lineBody = (
       <span style={{ flex: '1 1 auto', minWidth: 0 }}>
-        <span style={{ ...TITLE_ONE_LINE, fontSize: 'var(--type-body-sm-size)', lineHeight: 'var(--type-body-sm-lh)', fontWeight: 700, color: text }}>{v.title}</span>{' '}
-        <span className="tubu-nums" style={{ ...TITLE_CLAMP, ...captionStyle, color: 'var(--color-text-secondary)' }}>
+        <span style={{ display: 'block', fontSize: 'var(--type-body-sm-size)', lineHeight: 'var(--type-body-sm-lh)', fontWeight: 700, color: text }}>{v.title}</span>{' '}
+        {name && <span data-testid="voucher-name" style={{ ...TITLE_CLAMP, ...captionStyle, overflowWrap: 'anywhere', color: 'var(--color-text-secondary)' }}>{name}</span>}{' '}
+        <span className="tubu-nums" style={{ display: 'block', ...captionStyle, color: 'var(--color-text-secondary)' }}>
           {parts.map((part, i) => (
             <Fragment key={i}>
               {i > 0 ? ' · ' : null}

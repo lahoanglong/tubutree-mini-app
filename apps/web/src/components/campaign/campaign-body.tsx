@@ -98,7 +98,7 @@ export function CampaignBody({ campaign: c, initialProducts }: { campaign: Campa
               )}
               <div className="min-w-0 flex-1">
                 {c.subtitle && (
-                  <Text variant="body-sm" tone="secondary" as="p">
+                  <Text variant="body-sm" tone="secondary" as="p" style={{ display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
                     {c.subtitle}
                   </Text>
                 )}
@@ -127,7 +127,7 @@ export function CampaignBody({ campaign: c, initialProducts }: { campaign: Campa
               )}
               {notice && (
                 <p role={notice.error ? 'alert' : 'status'} className={`mt-1.5 text-caption ${notice.error ? 'text-danger-fg' : 'text-stone-700'}`}>
-                  {notice.text}
+                  {notice.code}: {notice.text}
                 </p>
               )}
             </div>

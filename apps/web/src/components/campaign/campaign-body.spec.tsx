@@ -134,6 +134,17 @@ describe('CampaignBody (web): trang chiến dịch giống Mini App', () => {
     await flush(4);
     expect(mocks.copyText).toHaveBeenCalledWith('THU20');
     expect(c.querySelectorAll('[role="status"]')).toHaveLength(1);
+    expect(c.querySelector('[role="status"]')!.textContent).toContain('THU20');
+    click(byText(c, 'button', 'THU10'));
+    await flush(4);
+    expect(c.querySelector('[role="status"]')!.textContent).toContain('THU10');
+    expect(c.querySelector('[role="status"]')!.textContent).not.toContain('THU20');
+  });
+
+  it('phụ đề dài cắt 3 dòng để không đẩy món xuống', async () => {
+    const c = await mount(<CampaignBody campaign={DETAIL} initialProducts={page([1], 1, 1)} />);
+    const p = Array.from(c.querySelectorAll<HTMLElement>('[data-testid="campaign-intro"] p')).find((x) => x.textContent === 'Giảm sâu mùa trăng')!;
+    expect(p.style.getPropertyValue('-webkit-line-clamp')).toBe('3');
   });
 
   it('mỗi khối có đúng một h2: mã giảm giá và sản phẩm', async () => {

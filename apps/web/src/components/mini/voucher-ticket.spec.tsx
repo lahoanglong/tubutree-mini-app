@@ -23,6 +23,12 @@ describe('VoucherTicket line (web): cả dòng là một nút chép mã', () => 
     expect(onClick).toHaveBeenCalledTimes(1);
   });
 
+  it('chỉ tên admin được cắt: mức giảm, mã, điều kiện, hạn và số lượt không nằm trong khối cắt chữ', () => {
+    mount(<VoucherTicket voucher={view({ state: 'saved', name: 'cho 3 đơn', quota: 'Còn 3 lượt' })} variant="line" primary={{ label: 'Sao chép mã', onClick: vi.fn() }} />);
+    const cut = Array.from(buttons()[0]!.querySelectorAll<HTMLElement>('span')).filter((e) => e.style.overflow === 'hidden').map((e) => e.textContent);
+    expect(cut).toEqual(['cho 3 đơn']);
+  });
+
   it('đang bận thì khoá bằng aria-disabled; hết lượt thì không còn nút, chữ trạng thái vẫn đọc được', () => {
     const onClick = vi.fn();
     const a = mount(<VoucherTicket voucher={view({ state: 'saved' })} variant="line" primary={{ label: 'Sao chép mã', onClick, busy: true }} />);

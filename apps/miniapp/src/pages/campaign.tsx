@@ -21,7 +21,6 @@ import { Skeleton } from '../components/ui/skeleton';
 import { SR_ONLY } from '../components/ui/sr-only';
 import { Text } from '../components/ui/text';
 import { VoucherTicket } from '../components/ui/voucher-ticket';
-import { hideBrokenImage } from '@tubutree/app-core/image-fallback';
 
 /** Tiêu đề khi chưa có tên chương trình (đang tải, lỗi); tải xong thì tên chương trình là h1 duy nhất của trang. */
 const PAGE_TITLE = 'Chương trình';
@@ -60,6 +59,7 @@ export default function CampaignPage() {
   const { slug = '' } = useParams<{ slug: string }>();
   const navigate = useNavigate();
   const { copy } = useCouponUse();
+  const [brokenImage, setBrokenImage] = useState<string | null>(null);
   const q = useQuery({ ...campaignQuery(coreHttp, slug), staleTime: STALE_MS });
   const c = q.data;
   const campaignId = c?.id;
@@ -100,25 +100,27 @@ export default function CampaignPage() {
   const couponsLabel = fillCopy('campaign.sectionCoupons');
   const productsLabel = fillCopy('campaign.sectionProducts');
   const showProducts = c.productCount > 0;
+  // Ảnh hỏng thì bỏ hẳn thay vì ẩn: nó chiếm nửa hàng, ẩn đi vẫn để lại khoảng trống bên trái.
+  const image = c.image === brokenImage ? null : c.image;
   const ticket = (v: VoucherView) => <VoucherTicket voucher={v} variant="line" primary={{ label: fillCopy('campaign.copyCode'), onClick: () => void copy(v.code) }} />;
   return (
     <Page style={{ background: 'var(--color-bg-canvas)', paddingBottom: 32 }}>
       <PageHeader title={c.title} />
       <div style={{ padding: 'var(--space-stack-sm) var(--p-space-5) 0', display: 'flex', flexDirection: 'column', gap: 'var(--p-space-4)' }}>
-        {(c.image || c.subtitle || range) && (
+        {(image || c.subtitle || range) && (
           <div data-testid="campaign-intro" style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-inline-md)' }}>
-            {c.image && (
+            {image && (
               <img
-                src={c.image}
+                src={image}
                 alt=""
                 decoding="async"
                 style={{ display: 'block', flex: '0 0 auto', width: '50%', aspectRatio: 'var(--banner-ratio)', objectFit: 'cover', borderRadius: 'var(--radius-media)' }}
-                onError={hideBrokenImage}
+                onError={() => setBrokenImage(c.image)}
               />
             )}
             <div style={{ flex: '1 1 0', minWidth: 0 }}>
               {c.subtitle && (
-                <Text variant="body-sm" tone="secondary" as="p">
+                <Text variant="body-sm" tone="secondary" as="p" style={{ display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
                   {c.subtitle}
                 </Text>
               )}

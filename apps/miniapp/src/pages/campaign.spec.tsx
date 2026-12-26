@@ -105,6 +105,17 @@ describe('Trang chiến dịch (Mini)', () => {
     expect(intro).toHaveTextContent('Từ 01/11 đến 11/11');
   });
 
+  it('ảnh hỏng thì bỏ hẳn (không để nửa hàng trống); phụ đề dài cắt 3 dòng', async () => {
+    route();
+    renderPage();
+    await screen.findByRole('heading', { level: 1, name: 'Giữa Thu' });
+    const intro = screen.getByTestId('campaign-intro');
+    expect(screen.getByText('Giảm sâu mùa trăng').style.getPropertyValue('-webkit-line-clamp')).toBe('3');
+    fireEvent.error(intro.querySelector('img')!);
+    expect(intro.querySelector('img')).toBeNull();
+    expect(intro).toHaveTextContent('Giảm sâu mùa trăng');
+  });
+
   it('không ảnh, không phụ đề, không ngày: không để lại hàng trống', async () => {
     route({ detail: { ...DETAIL, image: null, subtitle: null, startAt: '', endAt: '' } });
     renderPage();

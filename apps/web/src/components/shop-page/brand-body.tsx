@@ -213,7 +213,11 @@ export function BrandBody({ brand: b, mapOriginId, originFallback = null, refill
                 </div>
               )}
 
-              {tab === 'products' && <ShopProductsTab source={{ kind: 'brand', slug: b.slug }} showBrand={false} />}
+              {tab === 'products' && (
+                <div className="md:pt-3">
+                  <ShopProductsTab source={{ kind: 'brand', slug: b.slug }} showBrand={false} />
+                </div>
+              )}
 
               {tab === 'story' && hasStory && (
                 <div className="px-4 md:px-0">
