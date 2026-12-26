@@ -27,6 +27,7 @@ import { formatVnd } from '@/lib/shop-client';
 import { formatDate } from '@/lib/format-date';
 import { BTN_SECONDARY, BTN_XS_DANGER, BTN_XS_PRIMARY, BTN_XS_SECONDARY, FIELD_XS, Notice, TOUCH_H, ToneBadge, chipClass, LoadError, Field, ListSkeleton } from './ui';
 import { actionErrorText } from '@/lib/admin-error-text';
+import { ROW_MENU_ITEM_DANGER, RowMenu } from './row-menu';
 
 const BUSY_CLASS = 'aria-disabled:opacity-60';
 
@@ -72,7 +73,7 @@ export function MerchantProductsTab({ focusConsignment = false }: { focusConsign
           </Notice>
         </div>
       )}
-      <div className="space-y-4">
+      <div className="space-y-2">
         {q.isLoading && <ListSkeleton label="Đang tải danh sách sản phẩm gian hàng" rows={4} className="h-16" />}
         {q.isError && <LoadError onRetry={() => q.refetch({ cancelRefetch: false })} retrying={q.isFetching}>Không tải được danh sách sản phẩm đối tác.</LoadError>}
         {q.data && view.items.length === 0 && (
@@ -107,42 +108,36 @@ function PancakeLinkPanel({ link, storeTitle }: { link: PancakeLinkPreview; stor
   const o = link.origin;
   const brand = o ? (o.brandName ?? o.brand) : '';
   return (
-    <div className="mt-3 space-y-2 border-t border-stone-200 pt-3 text-xs text-stone-700">
+    <div className="mt-2 space-y-2 border-t border-stone-200 pt-2 text-xs text-stone-700">
       <p>
         <strong className="text-stone-900">Mã Pancake {link.code}</strong>
         {v && (
           <>
             {' '}
-            · biến thể {v.name} · giá {formatVnd(v.salePrice ?? v.retailPrice)} · tồn kho Tubu {v.stock} sp
+            · {v.name} · giá {formatVnd(v.salePrice ?? v.retailPrice)} · tồn kho Tubu {v.stock} sp
           </>
         )}
+        {link.state === 'LINKED' && ' · đã thuộc sản phẩm này'}
       </p>
-      {link.state === 'LINKED' && <p>Biến thể đã thuộc sản phẩm này (đối tác sửa nội dung, duyệt lại không chuyển gì).</p>}
       {link.state === 'UNAVAILABLE' && (
         <Notice tone="danger" role="alert">
-          Không liên kết được: {link.reason} Hãy từ chối kèm lý do để đối tác nhập mã khác hoặc tự giao.
+          Không liên kết được: {link.reason} Từ chối để đối tác nhập mã khác.
         </Notice>
       )}
       {o && link.state === 'AVAILABLE' && (
         <p>
-          Đang thuộc sản phẩm Tubu không bán: <strong>{o.name}</strong> ({brand}). Duyệt thì biến thể chuyển sang gian hàng “{storeTitle}”.
+          Duyệt thì mã chuyển từ <strong>{o.name}</strong> ({brand}, Tubu không bán) sang “{storeTitle}”.
         </p>
       )}
       {o && link.state === 'TAKEOVER' && (
         <Notice tone="warning" role="alert">
           <p>
-            Duyệt sẽ chuyển biến thể đang bán của <strong>{o.name}</strong> (thương hiệu {brand}) sang gian hàng{' '}
-            <strong>“{storeTitle}”</strong>: tồn kho {v?.stock ?? 0} sp, đã bán {o.sold}, {o.reviewCount} đánh giá.{' '}
-            {o.otherVariations === 0
-              ? 'Sản phẩm gốc không còn biến thể nào nên sẽ bị tắt bán (trang sản phẩm, đánh giá, yêu thích không còn hiện).'
-              : `Sản phẩm gốc vẫn bán ${o.otherVariations} biến thể còn lại.`}
+            Duyệt sẽ chuyển hàng đang bán của <strong>{o.name}</strong> ({brand}) sang <strong>“{storeTitle}”</strong>: tồn {v?.stock ?? 0} sp, đã bán {o.sold},{' '}
+            {o.reviewCount} đánh giá. {o.otherVariations === 0 ? 'Sản phẩm gốc sẽ bị tắt bán.' : `Sản phẩm gốc còn ${o.otherVariations} biến thể.`}
           </p>
           <p className="mt-1 font-semibold">
-            {link.brandMatchesStore
-              ? `Gian hàng là chủ thương hiệu ${brand}.`
-              : `Gian hàng “${storeTitle}” không phải chủ thương hiệu ${brand}: chỉ duyệt khi đã có thoả thuận giao hàng này cho gian hàng.`}
+            {link.brandMatchesStore ? `Gian hàng là chủ thương hiệu ${brand}.` : `Gian hàng không phải chủ thương hiệu ${brand}: cần có thoả thuận trước.`}
           </p>
-          <p className="mt-1">Gỡ liên kết sau này (hoặc từ chối khi đối tác sửa nội dung) trả biến thể về sản phẩm gốc.</p>
         </Notice>
       )}
     </div>
@@ -178,21 +173,17 @@ function LinkedMerchantProducts({ focusConsignment, listSettled }: { focusConsig
   const failed = q.isError || pendingQ.isError;
   if (!focusConsignment && filter === 'ALL' && rows.length === 0 && pendingCount === 0 && !failed && !notice) return null;
   return (
-    <section ref={section} tabIndex={-1} className="mt-8 scroll-mt-20 outline-none lg:scroll-mt-4" aria-label="Sản phẩm đối tác đang liên kết mã Pancake">
-      <h3 className="text-base font-semibold text-stone-900">
-        {filter === 'PENDING' ? 'Hàng ký gửi chờ xác nhận' : 'Đang liên kết mã Pancake'}
-        {q.data ? ` (${q.data.meta.total})` : ''}
-      </h3>
-      <p className="mt-1 text-xs text-stone-500">
-        Sản phẩm đối tác &quot;Tubu giao hộ&quot; đang dùng chung mã hàng trong kho Tubu. Gỡ liên kết thì mã hàng trả về sản phẩm gốc và sản phẩm đối tác ngừng bán.
-        Liên kết nhận lại hàng Tubu đang bán chỉ được tính tiền cho đối tác sau khi bạn xác nhận đó là hàng ký gửi.
-      </p>
-      <div className="mt-2 flex flex-wrap gap-2">
+    <section ref={section} tabIndex={-1} className="mt-4 scroll-mt-20 outline-none lg:scroll-mt-4" aria-label="Sản phẩm đối tác đang liên kết mã Pancake">
+      <div className="flex flex-wrap items-center gap-2">
+        <h3 className="mr-1 text-sm font-semibold text-stone-900">
+          {filter === 'PENDING' ? 'Ký gửi chờ xác nhận' : 'Đang liên kết mã Pancake'}
+          {q.data ? ` (${q.data.meta.total})` : ''}
+        </h3>
         <button type="button" aria-pressed={filter === 'ALL'} onClick={() => setFilter('ALL')} className={chipClass(filter === 'ALL')}>
           Tất cả
         </button>
         <button type="button" aria-pressed={filter === 'PENDING'} onClick={() => setFilter('PENDING')} className={chipClass(filter === 'PENDING')}>
-          Chờ xác nhận ký gửi{pendingCount > 0 ? ` (${pendingCount})` : ''}
+          Chờ xác nhận{pendingCount > 0 ? ` (${pendingCount})` : ''}
         </button>
       </div>
       {notice && (
@@ -209,7 +200,7 @@ function LinkedMerchantProducts({ focusConsignment, listSettled }: { focusConsig
           {filter === 'PENDING' ? 'Không còn liên kết nào chờ xác nhận hàng ký gửi.' : 'Chưa có sản phẩm đối tác nào liên kết mã Pancake.'}
         </p>
       )}
-      <div className="mt-3 space-y-3">
+      <div className="mt-2 space-y-2">
         {rows.map((l) => (
           <LinkedRow key={l.id} link={l} onStale={setNotice} />
         ))}
@@ -253,8 +244,8 @@ function LinkedRow({ link: l, onStale }: { link: AdminLinkedMerchantProduct; onS
     mut.mutate();
   };
   return (
-    <div className="rounded-card border border-stone-200 bg-stone-0 p-3 text-xs text-stone-700 shadow-card">
-      <div className="flex flex-wrap items-start justify-between gap-3">
+    <div className="rounded-card border border-stone-200 bg-stone-0 px-3 py-2 text-xs text-stone-700">
+      <div className={`flex items-start justify-between gap-2 ${open ? 'flex-wrap' : ''}`}>
         <div className="min-w-0">
           <p className="font-semibold text-stone-900">
             {l.product.name} · {l.product.storefront?.title ?? 'Gian hàng'}
@@ -265,15 +256,18 @@ function LinkedRow({ link: l, onStale }: { link: AdminLinkedMerchantProduct; onS
           </p>
           <p className="mt-0.5 text-stone-500">
             Sản phẩm gốc:{' '}
-            {l.originProduct ? `${l.originProduct.name} (${l.originProduct.brand})` : 'không rõ (liên kết cũ — gỡ tay cần kỹ thuật)'}
+            {l.originProduct ? `${l.originProduct.name} (${l.originProduct.brand})` : 'không rõ, cần kỹ thuật gỡ tay'}
           </p>
         </div>
         {!open ? (
-          <button type="button" onClick={() => setOpen(true)} className={BTN_XS_DANGER} disabled={!l.originProduct}>
-            Gỡ liên kết
-          </button>
+          <RowMenu label={`Việc khác với ${l.product.name}`}>
+            <button type="button" onClick={() => setOpen(true)} className={ROW_MENU_ITEM_DANGER} disabled={!l.originProduct}>
+              Gỡ liên kết
+            </button>
+          </RowMenu>
         ) : (
           <div className="flex w-full flex-col gap-1.5 sm:w-auto">
+            <p>Sản phẩm đối tác ngừng bán, mã về sản phẩm gốc.</p>
             <Field label="Lý do gỡ (gửi đối tác)" className="w-full sm:w-56">
               <input
                 type="text"
@@ -323,8 +317,7 @@ function EditComparison({ live, next }: { live: NonNullable<AdminPendingProduct[
     { label: 'Ảnh', before: live.thumbnail, after: next.thumbnail, image: true },
   ];
   return (
-    <div className="mt-3 border-t border-stone-200 pt-3 text-xs text-stone-700">
-      <p className="mb-2 text-stone-500">Khách vẫn thấy nội dung &quot;Đang bán&quot; cho tới khi bạn duyệt bản sửa.</p>
+    <div className="mt-2 border-t border-stone-200 pt-2 text-xs text-stone-700">
       <div className="space-y-2">
         {rows
           .filter((r) => (r.before ?? '') !== (r.after ?? ''))
@@ -378,26 +371,28 @@ function ConsignmentConfirm({ link: l, onStale }: { link: AdminLinkedMerchantPro
   };
   const store = l.product.storefront?.title ?? 'gian hàng';
   return (
-    <div className="mt-2 rounded-control border border-stone-200 bg-stone-50 p-2.5">
-      <p>
-        Nhận lại mã của sản phẩm Tubu đang bán · Tồn lúc liên kết: {l.stockAtLink ?? '—'} sp
-      </p>
+    <div className="mt-1">
       {l.consignmentConfirmedAt ? (
-        <p className="mt-0.5 text-stone-500">
-          Đã xác nhận hàng ký gửi {formatDate(l.consignmentConfirmedAt)} — đơn đặt từ mốc này vào đối soát của {store}.
+        <p>
+          Tồn lúc liên kết: {l.stockAtLink ?? '—'} sp · Đã xác nhận hàng ký gửi {formatDate(l.consignmentConfirmedAt)}
         </p>
       ) : (
         <>
-          <p className="mt-0.5 text-stone-500">
-            Chưa đối soát tự động: xác nhận khi số hàng này là hàng ký gửi của {store}, không phải hàng Tubu đã mua.
-          </p>
-          {!asking ? (
-            <button type="button" onClick={() => setAsking(true)} className={`${BTN_XS_SECONDARY} mt-2`}>
-              Xác nhận hàng ký gửi
-            </button>
-          ) : (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p>
+              Hàng Tubu đang bán · Tồn lúc liên kết: {l.stockAtLink ?? '—'} sp · <span className="text-warning-fg">Chưa đối soát tự động</span>
+            </p>
+            {!asking && (
+              <button type="button" onClick={() => setAsking(true)} className={BTN_XS_SECONDARY}>
+                Xác nhận hàng ký gửi
+              </button>
+            )}
+          </div>
+          {asking && (
             <div className="mt-2 space-y-1.5">
-              <p className="font-medium text-stone-900">Đơn đặt từ lúc xác nhận sẽ vào đối soát của {store}. Không hoàn tác được.</p>
+              <p className="font-medium text-stone-900">
+                Chỉ xác nhận khi đây là hàng ký gửi của {store}, không phải hàng Tubu đã mua. Đơn đặt từ lúc xác nhận sẽ vào đối soát của {store}. Không hoàn tác được.
+              </p>
               <div className="flex gap-1.5">
                 <button
                   type="button"
@@ -543,51 +538,56 @@ export function MerchantProductRow({
   }, [reviewMut.error, stale]);
 
   return (
-    <div className="rounded-card border border-stone-200 bg-stone-0 p-4 shadow-card">
-      <div className="flex flex-wrap items-start justify-between gap-4">
+    <div className="rounded-card border border-stone-200 bg-stone-0 p-3">
+      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
         <div className="flex min-w-0 gap-3">
           {p.thumbnail ? (
-            <AdminImage src={p.thumbnail} alt={p.name} className="h-20 w-20 shrink-0 rounded-control border border-stone-200 object-cover" />
+            <AdminImage src={p.thumbnail} alt={p.name} className="h-16 w-16 shrink-0 rounded-control border border-stone-200 object-cover" />
           ) : (
-            <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-control bg-forest-50 text-forest-600">
-              <Leaf className="h-8 w-8" aria-hidden />
+            <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-control bg-forest-50 text-forest-600">
+              <Leaf className="h-7 w-7" aria-hidden />
             </div>
           )}
           <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <h3 className="break-words font-semibold text-stone-900">{p.name}</h3>
-              <ToneBadge tone="warning">{p.isEdit ? 'Bản sửa chờ duyệt' : 'Chờ duyệt'}</ToneBadge>
-              <ToneBadge tone={p.pancakeLinkCode ? 'info' : 'neutral'} wrap>
-                {p.pancakeLinkCode ? `Tubu giao hộ · mã Pancake ${p.pancakeLinkCode}` : 'Gian hàng tự giao'}
-              </ToneBadge>
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+              <h3 className="min-w-0 break-words text-sm font-semibold text-stone-900">{p.name}</h3>
+              <ToneBadge tone={p.isEdit ? 'warning' : 'neutral'}>{p.isEdit ? 'Bản sửa' : 'Mới'}</ToneBadge>
             </div>
-            <p className="break-words text-xs text-stone-500">Slug: /{p.slug} · Thương hiệu: {p.brand || 'Riêng'} · Danh mục: {p.category}</p>
-            {p.storefront && (
-              <p className="mt-1 break-words text-xs font-medium text-forest-700">
-                Gian hàng: {p.storefront.title} {p.storefront.subdomain ? `(${p.storefront.subdomain}.tubutree.com)` : ''}
-              </p>
-            )}
-            <div className="mt-1 flex items-center gap-3 text-xs">
-              <span className="font-bold text-stone-900">{formatVnd(p.salePrice ?? p.basePrice)}</span>
-              {p.salePrice && <span className="text-stone-500 line-through">{formatVnd(p.basePrice)}</span>}
-              {!p.pancakeLinkCode && p.variations && p.variations.length > 0 && (
-                <span className="text-stone-500">Tồn kho: {p.variations[0]?.stock ?? 0} sp</span>
+            <p className="mt-0.5 break-words text-xs text-stone-600">
+              {p.storefront && (
+                <span className="font-medium text-forest-700">
+                  {p.storefront.title}
+                  {p.storefront.subdomain ? ` (${p.storefront.subdomain}.tubutree.com)` : ''}
+                  {' · '}
+                </span>
               )}
-            </div>
+              {p.brand || 'Thương hiệu riêng'} · {p.category} · /{p.slug}
+            </p>
+            <p className="mt-0.5 break-words text-xs text-stone-600">
+              <span className="font-bold text-stone-900">{formatVnd(p.salePrice ?? p.basePrice)}</span>
+              {p.salePrice && (
+                <>
+                  {' '}
+                  <span className="text-stone-500 line-through">{formatVnd(p.basePrice)}</span>
+                </>
+              )}
+              {!p.pancakeLinkCode && p.variations && p.variations.length > 0 && ` · Tồn ${p.variations[0]?.stock ?? 0} sp`}
+              {' · '}
+              {p.pancakeLinkCode ? <span className="break-all">{`Tubu giao hộ · mã Pancake ${p.pancakeLinkCode}`}</span> : 'Gian hàng tự giao'}
+            </p>
           </div>
         </div>
 
-        {/* Hành động duyệt / từ chối */}
-        <div className="flex flex-col gap-2">
+        <div className="flex flex-wrap items-start gap-2 sm:max-w-xs sm:justify-end">
           {takeover && (
-            <label className="flex max-w-[16rem] items-start gap-2 text-xs text-stone-700">
+            <label className="flex w-full items-start gap-2 text-xs text-stone-700">
               <input
                 type="checkbox"
                 checked={confirmTakeover}
                 onChange={(e) => setConfirmedOrigin(e.target.checked ? originKey : null)}
                 className="mt-0.5 h-4 w-4 accent-forest-600"
               />
-              <span>Tôi đã xem sản phẩm đang bán ở dưới và đồng ý chuyển nó sang gian hàng này</span>
+              <span>Đồng ý chuyển hàng đang bán sang gian hàng này</span>
             </label>
           )}
           <button
@@ -595,7 +595,7 @@ export function MerchantProductRow({
             disabled={approveBlocked}
             aria-busy={busy || undefined}
             aria-disabled={busy || undefined}
-            className={`${TOUCH_H} inline-flex items-center justify-center gap-1 rounded-control bg-forest-600 px-4 py-1.5 text-xs font-semibold text-stone-0 shadow-card hover:bg-forest-700 disabled:opacity-50 ${BUSY_CLASS}`}
+            className={`${TOUCH_H} inline-flex items-center justify-center gap-1 rounded-control bg-forest-600 px-4 py-1.5 text-xs font-semibold text-stone-0 hover:bg-forest-700 disabled:opacity-50 ${BUSY_CLASS}`}
           >
             {reviewMut.isPending && stale === null ? (
               'Đang xử lý...'
@@ -616,8 +616,8 @@ export function MerchantProductRow({
               <X className="h-3.5 w-3.5" aria-hidden /> Từ chối
             </button>
           ) : (
-            <div className="flex flex-col gap-1.5 pt-1">
-              <Field label="Lý do từ chối" className="w-full sm:w-48">
+            <div className="flex w-full flex-col gap-1.5">
+              <Field label="Lý do từ chối" className="w-full">
                 <input
                   type="text"
                   aria-label="Lý do từ chối"
@@ -657,9 +657,8 @@ export function MerchantProductRow({
 
       {link && <PancakeLinkPanel link={link} storeTitle={p.storefront?.title ?? 'đối tác'} />}
 
-      {/* Chi tiết chứng nhận & thành phần xanh */}
       {(ingredients || (p.certifications && p.certifications.length > 0) || (p.ecoBadges && p.ecoBadges.length > 0) || p.description) && (
-        <div className="mt-3 border-t border-stone-200 pt-2 text-xs text-stone-600">
+        <div className="mt-2 border-t border-stone-200 pt-2 text-xs text-stone-600">
           {ingredients && (
             <p><strong className="text-stone-700">Thành phần:</strong> {ingredients}</p>
           )}

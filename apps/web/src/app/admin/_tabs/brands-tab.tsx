@@ -33,7 +33,10 @@ import { BTN_LINK, BTN_LINK_DANGER, BTN_PRIMARY, BTN_SECONDARY, FIELD_CLASS, Loa
 import { actionErrorText } from '@/lib/admin-error-text';
 import { VND_AMOUNT_ERROR, vndInvalid, vndNum } from '@/lib/vnd-amount';
 import type { AdminMsg } from '@/components/admin/admin-toast';
-import { BUSY_CLASS, CreateDrawer, Empty, ListHeader, tabLoading, useDeleteConfirm, isInputRejection, localDateIso, CARD_CLASS, LIST_ITEM_CLASS } from './shared';
+import { BUSY_CLASS, CreateDrawer, Empty, ListHeader, tabLoading, useDeleteConfirm, isInputRejection, localDateIso, LIST_ITEM_CLASS } from './shared';
+import { ROW_MENU_ITEM_DANGER, RowMenu } from '@/components/admin/row-menu';
+
+const ROW_CLASS = 'rounded-card border border-stone-200 bg-stone-0 px-3 py-2';
 
 export function BrandsTab() {
   const qc = useQueryClient();
@@ -81,11 +84,11 @@ export function BrandsTab() {
       />
       {err && <p role="alert" className="text-sm text-danger-fg">{err}</p>}
 
-      <div className="space-y-3">
+      <div className="space-y-2">
         {q.isLoading && tabLoading()}
         {q.isError && <LoadError message="Không tải được danh sách nhãn hàng." onRetry={() => q.refetch()} />}
         {q.data?.map((b) => <BrandRow key={b.id} brand={b} report={setErr} />)}
-        {q.data?.length === 0 && <Empty>Chưa có nhãn hàng. Bấm &quot;Thêm nhãn&quot; để thêm nhãn đầu tiên.</Empty>}
+        {q.data?.length === 0 && <Empty>Chưa có nhãn hàng.</Empty>}
       </div>
 
       <DealerRewardsSection />
@@ -210,12 +213,12 @@ function BrandRow({ brand, report }: { brand: AdminBrand; report: (text: string 
   const field = `${FIELD_CLASS} ${TOUCH_H}`;
 
   return (
-    <div className={CARD_CLASS}>
+    <div className={ROW_CLASS}>
       <div className="flex items-center justify-between gap-2">
         <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2 font-medium text-stone-900">
+          <div className="flex flex-wrap items-center gap-2 text-sm font-medium text-stone-900">
             {brand.name}
-            {brand.isVerified && <ToneBadge tone="success"><Check className="h-3 w-3" aria-hidden />Chính hãng</ToneBadge>}
+            {brand.isVerified && <span className="inline-flex items-center gap-1 text-xs text-success-fg"><Check className="h-3 w-3" aria-hidden />Chính hãng</span>}
             {!brand.isPublished && <ToneBadge tone="neutral">Nháp</ToneBadge>}
           </div>
           <div className="break-words text-xs tabular-nums text-stone-500">/{brand.slug} · {formatVnNumber(brand.followerCount)} theo dõi</div>
@@ -246,7 +249,7 @@ function BrandRow({ brand, report }: { brand: AdminBrand; report: (text: string 
               onClick={() => link.mutate()}
               aria-busy={link.isPending || undefined}
               aria-disabled={link.isPending || undefined}
-              className={`${BTN_PRIMARY} ${BUSY_CLASS}`}
+              className={`${BTN_SECONDARY} ${BUSY_CLASS}`}
             >
               Gán SP theo tên nhãn
             </button>
@@ -426,7 +429,7 @@ function BrandInfoForm({ brand, report }: { brand: AdminBrand; report: (text: st
       </div>
 
       <div className="mt-3 text-sm font-medium text-stone-900">
-        Chứng nhận (chỉ cái <Check className="inline h-3.5 w-3.5 align-text-bottom" aria-hidden /> đã xác minh mới hiện cho khách)
+        Chứng nhận (khách chỉ thấy cái đã xác minh)
       </div>
       <div className="space-y-1">
         {certs.map((c, i) => (
@@ -470,36 +473,67 @@ function DealerRewardsSection() {
       type: f.type as 'TOUR' | 'GIFT' | 'OTHER', title: f.title.trim(),
       description: f.description.trim() || undefined, threshold: vndNum(f.threshold), period: f.period,
     }),
-    onSuccess: () => { setF({ type: 'TOUR', title: '', description: '', threshold: '50000000', period: 'QUARTER' }); void qc.invalidateQueries({ queryKey: ['admin-dealer-rewards'] }); },
+    onSuccess: () => {
+      closeForm();
+      void qc.invalidateQueries({ queryKey: ['admin-dealer-rewards'] });
+    },
   });
+  const [adding, setAdding] = useState(false);
+  const closeForm = () => {
+    setF({ type: 'TOUR', title: '', description: '', threshold: '50000000', period: 'QUARTER' });
+    setAdding(false);
+  };
   const del = useMutation({
     mutationFn: (id: string) => deleteDealerReward(id),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['admin-dealer-rewards'] }),
   });
-  const field = `${FIELD_CLASS} ${TOUCH_H}`;
+  const field = `${INPUT_CLASS} ${TOUCH_H}`;
 
   return (
-    <div className={CARD_CLASS}>
-      <div className="mb-2 flex items-center gap-1.5 font-display font-medium text-stone-900"><Store className="h-4 w-4 text-forest-700" aria-hidden />Chương trình đại lý (thưởng doanh số)</div>
+    <section aria-label="Thưởng doanh số đại lý" className={ROW_CLASS}>
+      <div className="mb-1 flex items-center justify-between gap-2">
+        <h3 className="flex min-w-0 items-center gap-1.5 text-sm font-medium text-stone-900"><Store className="h-4 w-4 shrink-0 text-forest-700" aria-hidden />Thưởng doanh số đại lý</h3>
+        <button
+          type="button"
+          onClick={() => {
+            create.reset();
+            setAdding(true);
+          }}
+          className={`${BTN_SECONDARY} shrink-0`}
+        >Thêm thưởng</button>
+      </div>
       <div className="space-y-1">
         {q.isError && <LoadError message="Không tải được danh sách chương trình." onRetry={() => q.refetch()} />}
         {q.data?.map((d) => (
           <div key={d.id} className={LIST_ITEM_CLASS}>
             <span className="min-w-0 break-words">{REWARD_TYPE_LABELS[d.type] ?? d.type} · {d.title} · mốc {formatVnd(d.threshold)}/{d.period === 'YEAR' ? 'năm' : 'quý'}{d.brandId ? '' : ' · toàn shop'}</span>
-            <button
-              onClick={() => askDelete({
-                title: 'Xoá chương trình thưởng đại lý',
-                message: `Xoá chương trình "${d.title}"? Các yêu cầu nhận thưởng đã gửi trước đó sẽ mất liên kết với chương trình này, không hoàn tác được.`,
-                confirmLabel: 'Xoá chương trình',
-              }, () => del.mutate(d.id))}
-              className={`${BTN_LINK_DANGER} shrink-0 text-xs`}
-            >Xoá</button>
+            <RowMenu label={`Việc khác với ${d.title}`}>
+              <button
+                type="button"
+                onClick={() => askDelete({
+                  title: 'Xoá chương trình thưởng đại lý',
+                  message: `Xoá chương trình "${d.title}"? Các yêu cầu nhận thưởng đã gửi trước đó sẽ mất liên kết với chương trình này, không hoàn tác được.`,
+                  confirmLabel: 'Xoá chương trình',
+                }, () => del.mutate(d.id))}
+                className={ROW_MENU_ITEM_DANGER}
+              >Xoá</button>
+            </RowMenu>
           </div>
         ))}
         {q.data?.length === 0 && <p className="text-xs text-stone-500">Chưa có chương trình.</p>}
         {del.isError && <p className="text-xs text-danger-fg">{actionErrorText(del.error)}</p>}
       </div>
-      <div className="mt-2 flex flex-wrap items-end gap-2">
+      {adding && (
+      <CreateDrawer
+        title="Thêm thưởng"
+        dirty={!!f.title.trim() || f.threshold !== '50000000'}
+        canSubmit={(!!f.title.trim() && f.threshold.trim() !== '' && !vndInvalid(f.threshold)) || create.isPending}
+        pending={create.isPending}
+        pendingLabel="Đang thêm…"
+        error={create.error}
+        onSubmit={() => create.mutate()}
+        onClose={closeForm}
+      >
         <Field label="Loại phần thưởng">
           <select aria-label="Loại phần thưởng" value={f.type} onChange={(e) => setF({ ...f, type: e.target.value })} className={field}>
             {Object.entries(REWARD_TYPE_LABELS).map(([v, label]) => (
@@ -513,19 +547,16 @@ function DealerRewardsSection() {
             <option value="YEAR">Theo năm</option>
           </select>
         </Field>
-        <div className="grow basis-full sm:basis-48">
-          <Field label="Tiêu đề chương trình">
-            <input placeholder="Tiêu đề (Tour Phú Quốc)" maxLength={160} value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} className={`${field} w-full`} />
-          </Field>
-        </div>
-        <Field label="Mốc doanh số (đ)">
-          <input type="text" inputMode="numeric" placeholder="Mốc doanh số" value={f.threshold} onChange={(e) => setF({ ...f, threshold: e.target.value })} className={`${field} w-36`} />
+        <Field label="Tiêu đề chương trình">
+          <input placeholder="Tiêu đề (Tour Phú Quốc)" maxLength={160} value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} className={field} />
         </Field>
-        <button onClick={() => create.mutate()} disabled={!f.title.trim() || f.threshold.trim() === '' || vndInvalid(f.threshold)} className={BTN_PRIMARY}>Thêm</button>
+        <Field label="Mốc doanh số (đ)">
+          <input type="text" inputMode="numeric" placeholder="Mốc doanh số" value={f.threshold} onChange={(e) => setF({ ...f, threshold: e.target.value })} className={field} />
+        </Field>
         {vndInvalid(f.threshold) && <p role="alert" className="text-xs text-danger-fg">{VND_AMOUNT_ERROR}</p>}
-      </div>
-      {create.isError && <p className="mt-1 text-xs text-danger-fg">{actionErrorText(create.error)}</p>}
+      </CreateDrawer>
+      )}
       {dialog}
-    </div>
+    </section>
   );
 }

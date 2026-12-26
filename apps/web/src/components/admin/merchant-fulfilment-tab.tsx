@@ -22,7 +22,7 @@ import { errorStatus } from '@tubutree/app-core/api/error-status';
 import { settleWithin } from '@/lib/settle-within';
 import { reloadWhenStale } from '@/lib/stale-write-rejection';
 import { ORDER_STATUS_LABELS } from '@/lib/export-csv';
-import { BTN_XS_DANGER, BTN_XS_PRIMARY, BTN_XS_SECONDARY, FIELD_XS, Notice, ScrollRegion, ToneBadge, chipClass, LoadError, ListSkeleton } from './ui';
+import { BTN_XS_PRIMARY, BTN_XS_SECONDARY, DlRow, FIELD_XS, Notice, ScrollRegion, ToneBadge, chipClass, LoadError, ListSkeleton } from './ui';
 
 /** Nút đang chạy báo bận bằng aria-disabled thay `disabled` DOM: Chromium thả focus về body khi nút đang giữ focus bị disabled. */
 const BUSY_CLASS = 'aria-disabled:opacity-60';
@@ -34,6 +34,7 @@ import { useNarrowScreen } from './side-drawer';
 import { useConfirm } from './confirm-dialog';
 import { mergeQueuePages, nextPageParam, setStorefrontPartner } from '@/lib/admin-client';
 import { VND_AMOUNT_ERROR, vndInvalid, vndNum } from '@/lib/vnd-amount';
+import { ROW_MENU_ITEM, ROW_MENU_ITEM_DANGER, RowMenu } from './row-menu';
 
 const SLA_LABEL = { CONFIRM_OVERDUE: 'Quá hạn xác nhận', SHIP_OVERDUE: 'Quá hạn gửi hàng', DELIVER_OVERDUE: 'Quá hạn giao' } as const;
 
@@ -157,7 +158,7 @@ export function MerchantFulfilmentTab({ onOpenConsignmentConfirm, isAdmin = fals
   const panelStore = panel ? o?.stores.find((s) => s.storefrontId === panel.storefrontId) : undefined;
   const defaultPct = o?.defaultCommissionPct ?? 0.15;
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {error && (
         <Notice tone="danger" role="alert">
           {error}
@@ -242,8 +243,7 @@ export function MerchantFulfilmentTab({ onOpenConsignmentConfirm, isAdmin = fals
             </div>
           )}
           <p className="text-xs text-stone-500">
-            Thời hạn xử lý: xác nhận {o.slaConfig.confirmHours} giờ, gửi hàng {o.slaConfig.shipHours} giờ, giao xong {o.slaConfig.deliverDays} ngày
-            (sửa ở Cấu hình, tab Đối tác, thẻ &quot;Hoa hồng cộng tác viên và hạn xử lý của đối tác&quot;).
+            Hạn: xác nhận {o.slaConfig.confirmHours} giờ · gửi {o.slaConfig.shipHours} giờ · giao {o.slaConfig.deliverDays} ngày
           </p>
         </section>
       )}
@@ -253,7 +253,7 @@ export function MerchantFulfilmentTab({ onOpenConsignmentConfirm, isAdmin = fals
           <h3 className="text-sm font-semibold text-stone-900">Đơn quá hạn ({o.overdue.length})</h3>
           <ul className="space-y-2">
             {o.overdue.map((d) => (
-              <li key={d.id} className="flex flex-wrap items-center gap-2 rounded-card border border-stone-200 bg-stone-0 p-3 text-xs shadow-card">
+              <li key={d.id} className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-card border border-stone-200 bg-stone-0 px-3 py-2 text-xs">
                 <span className="font-semibold text-stone-900">{d.code}</span>
                 {d.sla.state && <ToneBadge tone="danger">{SLA_LABEL[d.sla.state]}</ToneBadge>}
                 <span className="text-stone-600">{overdueStatusText(d)}</span>
@@ -269,8 +269,8 @@ export function MerchantFulfilmentTab({ onOpenConsignmentConfirm, isAdmin = fals
       )}
 
       <section className="space-y-2">
-        <h3 className="text-sm font-semibold text-stone-900">Phiếu đối soát</h3>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <h3 className="mr-1 text-sm font-semibold text-stone-900">Phiếu đối soát</h3>
           <button type="button" aria-pressed={slipFilter === 'PENDING'} onClick={() => setSlipFilter('PENDING')} className={chipClass(slipFilter === 'PENDING')}>
             Chờ xử lý
           </button>
@@ -281,7 +281,7 @@ export function MerchantFulfilmentTab({ onOpenConsignmentConfirm, isAdmin = fals
         {payoutsQ.isError && <LoadError onRetry={() => void payoutsQ.refetch()} retrying={payoutsQ.isFetching}>Không tải được phiếu đối soát.</LoadError>}
         {payoutsQ.data && slips.items.length === 0 && (
           <p className="text-xs text-stone-500">
-            {slipFilter === 'PENDING' ? 'Không có phiếu nào đang chờ chuyển hoặc chờ thu.' : 'Chưa có phiếu nào.'}
+            {slipFilter === 'PENDING' ? 'Không có phiếu chờ xử lý.' : 'Chưa có phiếu nào.'}
           </p>
         )}
         <ul className="space-y-2">
@@ -292,7 +292,7 @@ export function MerchantFulfilmentTab({ onOpenConsignmentConfirm, isAdmin = fals
         {slips.hasMore && (
           <div className="text-center">
             <p className="mb-2 text-xs text-stone-500">
-              Đang hiện {slips.items.length}/{slips.total} phiếu, còn {slips.total - slips.items.length} phiếu cũ hơn.
+              Đang hiện {slips.items.length}/{slips.total} phiếu
             </p>
             <button type="button" onClick={() => void payoutsQ.fetchNextPage()} disabled={payoutsQ.isFetchingNextPage} className={BTN_XS_SECONDARY}>
               {payoutsQ.isFetchingNextPage ? 'Đang tải…' : 'Tải thêm'}
@@ -323,27 +323,29 @@ function StoreActions({ store: s, creating, open, onCreate, onToggle, partner, c
   return (
     <>
       <button type="button" disabled={s.settleableLines === 0} aria-busy={creating || undefined} aria-disabled={creating || undefined} onClick={onCreate} className={`${BTN_XS_PRIMARY} ${BUSY_CLASS}`}>
-        Lập phiếu đối soát
+        Lập phiếu
       </button>
-      <button type="button" disabled={s.settleableLines === 0} aria-expanded={open === 'lines'} onClick={() => onToggle('lines')} className={BTN_XS_SECONDARY}>
-        Xem khoản
-      </button>
-      {canEditFees && (s.isPartner || s.type === 'MERCHANT') && (
-        <button type="button" aria-expanded={open === 'fees'} onClick={() => onToggle('fees')} className={BTN_XS_SECONDARY}>
-          Sửa phí
+      <RowMenu label={`Việc khác với ${s.title}`} busy={partner?.pending}>
+        <button type="button" disabled={s.settleableLines === 0} aria-expanded={open === 'lines'} onClick={() => onToggle('lines')} className={ROW_MENU_ITEM}>
+          Xem khoản
         </button>
-      )}
-      {partner && s.type === 'CTV' && (
-        <button
-          type="button"
-          aria-busy={partner.pending || undefined}
-          aria-disabled={partner.pending || undefined}
-          onClick={() => partner.onToggle(s)}
-          className={`${s.isPartner ? BTN_XS_DANGER : BTN_XS_SECONDARY} ${BUSY_CLASS}`}
-        >
-          {s.isPartner ? 'Tắt đối tác' : 'Bật đối tác'}
-        </button>
-      )}
+        {canEditFees && (s.isPartner || s.type === 'MERCHANT') && (
+          <button type="button" aria-expanded={open === 'fees'} onClick={() => onToggle('fees')} className={ROW_MENU_ITEM}>
+            Sửa phí
+          </button>
+        )}
+        {partner && s.type === 'CTV' && (
+          <button
+            type="button"
+            aria-busy={partner.pending || undefined}
+            aria-disabled={partner.pending || undefined}
+            onClick={() => partner.onToggle(s)}
+            className={s.isPartner ? ROW_MENU_ITEM_DANGER : ROW_MENU_ITEM}
+          >
+            {s.isPartner ? 'Tắt đối tác' : 'Bật đối tác'}
+          </button>
+        )}
+      </RowMenu>
     </>
   );
 }
@@ -373,7 +375,7 @@ function StoreRow(props: StoreRowProps) {
       </td>
       <td className="px-3 py-2 text-stone-600">{storeFeesText(s, defaultPct)}</td>
       <td className="px-3 py-2">
-        <div className="flex flex-wrap justify-end gap-1">
+        <div className="flex justify-end gap-1">
           <StoreActions {...props} />
         </div>
       </td>
@@ -385,24 +387,28 @@ function StoreRow(props: StoreRowProps) {
 function StoreCard(props: StoreRowProps) {
   const { store: s, defaultPct } = props;
   return (
-    <li className="rounded-card border border-stone-200 bg-stone-0 p-3 text-xs shadow-card">
-      <div className="text-sm font-medium text-stone-900">{s.title}</div>
-      <div className="text-stone-500">{[s.owner?.fullName, s.owner?.phone].filter(Boolean).join(' · ')}</div>
-      <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
-        <dt className="text-stone-500">Đang xử lý</dt>
-        <dd>{s.activeOrders}</dd>
-        <dt className="text-stone-500">Quá hạn</dt>
-        <dd className={s.overdueOrders > 0 ? 'font-semibold text-danger-fg' : ''}>{s.overdueOrders}</dd>
-        <dt className="text-stone-500">Chờ đối soát</dt>
-        <dd>
-          <SettleableText store={s} />
-        </dd>
-        <dt className="text-stone-500">Phí</dt>
-        <dd className="text-stone-600">{storeFeesText(s, defaultPct)}</dd>
-      </dl>
-      <div className="mt-3 flex flex-wrap gap-1">
-        <StoreActions {...props} />
+    <li className="rounded-card border border-stone-200 bg-stone-0 px-3 py-2 text-xs">
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <div className="break-words text-sm font-medium text-stone-900">{s.title}</div>
+          <div className="text-stone-500">{[s.owner?.fullName, s.owner?.phone].filter(Boolean).join(' · ')}</div>
+        </div>
+        <div className="flex shrink-0 gap-1">
+          <StoreActions {...props} />
+        </div>
       </div>
+      <dl className="mt-1 space-y-0.5 text-stone-700">
+        <div className="flex gap-4">
+          <DlRow label="Đang xử lý">{s.activeOrders}</DlRow>
+          <DlRow label="Quá hạn" className={s.overdueOrders > 0 ? 'font-semibold text-danger-fg' : ''}>
+            {s.overdueOrders}
+          </DlRow>
+        </div>
+        <DlRow label="Chờ đối soát">
+          <SettleableText store={s} />
+        </DlRow>
+        <DlRow label="Phí">{storeFeesText(s, defaultPct)}</DlRow>
+      </dl>
     </li>
   );
 }
@@ -528,9 +534,7 @@ function StoreTermsForm({
       </div>
       {vndInvalid(feeFixed) && <p role="alert" className="text-xs text-danger-fg">{VND_AMOUNT_ERROR}</p>}
       <p className="text-stone-500">
-        Phí sàn để trống là theo mức mặc định. Phí Tubu giao hộ trừ thêm trên mỗi món giao hộ (theo số tiền khách thực trả cho
-        món), phí cố định chia cho các món giao hộ của gian hàng trong cùng đơn. Mức mới chỉ áp cho đơn đặt từ lúc lưu; đơn đã
-        đặt giữ mức cũ, kể cả khi chưa vào phiếu.
+        Để trống phí sàn: mức mặc định. Mức mới chỉ áp cho đơn đặt từ lúc lưu.
       </p>
     </form>
   );
@@ -621,8 +625,8 @@ function PayoutRow({
     }
   };
   return (
-    <li className="space-y-2 rounded-card border border-stone-200 bg-stone-0 p-3 text-xs shadow-card">
-      <div className="flex flex-wrap items-center gap-2">
+    <li className="space-y-1.5 rounded-card border border-stone-200 bg-stone-0 px-3 py-2 text-xs">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <span className="font-semibold text-stone-900">{p.storefront?.title ?? p.storefrontId}</span>
         <span className={`font-semibold ${cancelled ? 'text-stone-500 line-through' : ''}`}>{signed(p.amount)}</span>
         <ToneBadge tone={status.tone}>{status.label}</ToneBadge>
@@ -661,8 +665,8 @@ function PayoutRow({
             {!toTubu
               ? bank?.accountNo
                 ? `Chuyển vào ${bank.bankName ?? ''} ${bank.accountNo} (${bank.accountName ?? ''})`
-                : 'Gian hàng chưa khai tài khoản nhận đối soát: nhắc đối tác khai trước khi chuyển.'
-              : `Đối tác nộp ${formatVnd(-p.amount)} cho Tubu${p.transferMemo ? `, nội dung "${p.transferMemo}"` : ''}${p.dueAt ? `, hạn ${formatDate(p.dueAt)}` : ''}. ${canConfirmToTubu ? 'Đối chiếu sao kê rồi bấm Đã thu.' : 'Quản trị viên xác nhận "Đã thu" sau khi đối chiếu sao kê.'}`}
+                : 'Gian hàng chưa khai tài khoản nhận: nhắc khai trước khi chuyển.'
+              : `Đối tác nộp ${formatVnd(-p.amount)} cho Tubu${p.transferMemo ? `, nội dung "${p.transferMemo}"` : ''}${p.dueAt ? `, hạn ${formatDate(p.dueAt)}` : ''}. ${canConfirmToTubu ? 'Đối chiếu sao kê trước.' : 'Chờ quản trị viên xác nhận đã thu.'}`}
           </p>
           <form
             className="flex flex-wrap items-end gap-2"
@@ -700,9 +704,11 @@ function PayoutRow({
                 </button>
               </>
             )}
-            <button type="button" aria-busy={cancelMut.isPending || undefined} aria-disabled={busy || undefined} onClick={() => void askCancel()} className={`${BTN_XS_DANGER} ${BUSY_CLASS}`}>
-              Huỷ phiếu
-            </button>
+            <RowMenu label={`Việc khác với phiếu ${p.storefront?.title ?? p.storefrontId}`} busy={cancelMut.isPending}>
+              <button type="button" aria-busy={cancelMut.isPending || undefined} aria-disabled={busy || undefined} onClick={() => void askCancel()} className={ROW_MENU_ITEM_DANGER}>
+                Huỷ phiếu
+              </button>
+            </RowMenu>
           </form>
         </>
       )}

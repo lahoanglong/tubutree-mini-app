@@ -525,7 +525,7 @@ describe('MerchantProductsTab — bản sửa của sản phẩm đang bán (R3-
     const { container } = mount(<MerchantProductsTab />);
     await flush();
     const text = container.textContent ?? '';
-    expect(text).toContain('Bản sửa chờ duyệt');
+    expect(text).toContain('Bản sửa');
     expect(text).toContain('Đang bán');
     expect(text).toContain('Nến thơm sả');
     expect(text).toContain('Mô tả đang bán');
@@ -566,7 +566,7 @@ describe('MerchantProductsTab — bản sửa của sản phẩm đang bán (R3-
     const { container } = mount(<MerchantProductsTab />);
     await flush();
     expect(container.textContent).not.toContain('Đang bán');
-    expect(container.textContent).not.toContain('Bản sửa chờ duyệt');
+    expect(container.textContent).not.toContain('Bản sửa');
   });
 });
 
@@ -581,11 +581,10 @@ describe('MerchantProductsTab — 390px (R3-MERCHANT-7)', () => {
     vi.stubGlobal('fetch', vi.fn(api.fn));
     const { container } = mount(<MerchantProductsTab />);
     await flush();
-    const badge = byText(container, 'span', 'Tubu giao hộ · mã Pancake')!;
-    expect(badge.className).toContain('whitespace-normal');
-    expect(badge.className).toContain('break-all');
-    expect(badge.className).not.toContain('whitespace-nowrap');
-    expect(badge.parentElement?.parentElement?.className).toContain('min-w-0');
+    const code = byText(container, 'span', 'Tubu giao hộ · mã Pancake')!;
+    expect(code.className).toContain('break-all');
+    expect(code.className).not.toContain('whitespace-nowrap');
+    expect(code.parentElement?.parentElement?.className).toContain('min-w-0');
   });
 
   it('tên gian hàng mặc định đã có chữ "Gian hàng": không ghép thêm chữ "Gian hàng" cố định trong lời cảnh báo', async () => {

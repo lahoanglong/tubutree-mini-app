@@ -144,7 +144,7 @@ describe('khối trống ẩn, lỗi tải phải báo', () => {
     const c = mount(<StorefrontsTab />);
     await flush();
     expect(c.textContent).not.toContain('(0)');
-    const toggle = c.querySelector<HTMLButtonElement>('button[aria-label="Tìm và lọc theo loại"]')!;
+    const toggle = c.querySelector<HTMLButtonElement>('button[aria-label="Tìm và lọc"]')!;
     const form = c.querySelector('form')!;
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
     expect(form.className.split(' ')).toContain('hidden');

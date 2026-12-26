@@ -2356,7 +2356,6 @@ describe('admin/page — tab Nhãn hàng', () => {
     const verified = [...container.querySelectorAll('span')].find((e) => e.textContent?.includes('Chính hãng'))!;
     expect(verified.querySelector('svg')).not.toBeNull();
     expect(verified.textContent).not.toContain('✓');
-    expect(verified.className).toContain('bg-success-bg');
     expect(verified.className).toContain('text-success-fg');
     const draft = para(container, 'Nháp');
     expect(draft.className).toContain('bg-stone-100');
@@ -2387,7 +2386,7 @@ describe('admin/page — tab Nhãn hàng', () => {
     expect(mocks.verifyBrand).toHaveBeenCalledWith('b1', false);
 
     const link = btn(container, 'Gán SP theo tên nhãn');
-    expect(link.className).toContain('bg-forest-600');
+    expect(link.className).toContain('min-h-[44px]');
     expect(link.className).toContain('min-h-[44px]');
 
     const assign = btn(container, 'Gán chủ nhãn');
@@ -2500,11 +2499,11 @@ describe('admin/page — tab Nhãn hàng', () => {
       { id: 'r1', brandId: null, type: 'TOUR', title: 'Tour Phú Quốc', description: null, threshold: 50_000_000, period: 'QUARTER', isActive: true },
     ];
     const { container } = await openBrands();
-    const heading = [...container.querySelectorAll('div')].find((d) => d.textContent === 'Chương trình đại lý (thưởng doanh số)')!;
-    expect(heading.querySelector('svg')).not.toBeNull();
-    expect(heading.className).toContain('font-display');
-    const section = heading.parentElement!;
-    expect(section.className).toContain('rounded-card');
+    const section = container.querySelector<HTMLElement>('section[aria-label="Thưởng doanh số đại lý"]')!;
+    expect(section.querySelector('h3 svg')).not.toBeNull();
+    expect(section.textContent).toContain('Tour · Tour Phú Quốc · mốc 50.000.000');
+    expect(section.textContent).toContain('/quý · toàn shop');
+    expect(section.querySelector('input, select')).toBeNull();
 
     const del = btn(section, 'Xoá');
     expect(del.className).toContain('text-danger-fg');
@@ -2515,11 +2514,12 @@ describe('admin/page — tab Nhãn hàng', () => {
     await answerDialog(true);
     expect(mocks.deleteDealerReward).toHaveBeenCalledWith('r1');
 
-    const add = btn(section, 'Thêm');
+    const drawer = openCreateDrawer(section, 'Thêm thưởng');
+    const add = btn(drawer, 'Thêm thưởng');
     expect(add.disabled).toBe(true);
     expect(add.className).toContain('bg-forest-600');
-    for (const el of section.querySelectorAll('input, select')) expect(el.className).toContain('min-h-[44px]');
-    typeInto(section.querySelector('input[placeholder^="Tiêu đề"]'), 'Tour Đà Lạt');
+    for (const el of drawer.querySelectorAll('input, select')) expect(el.className).toContain('min-h-[44px]');
+    typeInto(drawer.querySelector('input[placeholder^="Tiêu đề"]'), 'Tour Đà Lạt');
     mocks.createDealerReward.mockResolvedValue({});
     click(add);
     await flush();
@@ -2535,29 +2535,29 @@ describe('admin/page — tab Nhãn hàng', () => {
   it('C-T-MONEY-INPUT-2: mốc doanh số trống khoá nút Thêm', async () => {
     mocks.rewards = [];
     const { container } = await openBrands();
-    const heading = [...container.querySelectorAll('div')].find((d) => d.textContent === 'Chương trình đại lý (thưởng doanh số)')!;
-    const section = heading.parentElement!;
-    typeInto(section.querySelector('input[placeholder^="Tiêu đề"]'), 'Quà quý');
-    typeInto(section.querySelector('input[placeholder="Mốc doanh số"]'), '');
-    expect(btn(section, 'Thêm').disabled).toBe(true);
-    typeInto(section.querySelector('input[placeholder="Mốc doanh số"]'), '1.000.000');
-    expect(btn(section, 'Thêm').disabled).toBe(false);
+    const drawer = openCreateDrawer(container, 'Thêm thưởng');
+    typeInto(drawer.querySelector('input[placeholder^="Tiêu đề"]'), 'Quà quý');
+    typeInto(drawer.querySelector('input[placeholder="Mốc doanh số"]'), '');
+    expect(btn(drawer, 'Thêm thưởng').disabled).toBe(true);
+    typeInto(drawer.querySelector('input[placeholder="Mốc doanh số"]'), '1.000.000');
+    expect(btn(drawer, 'Thêm thưởng').disabled).toBe(false);
   });
 
   it('P-T1-513: mốc doanh số gõ "30.000.000" gửi 30000000', async () => {
     mocks.rewards = [];
     const { container } = await openBrands();
-    const heading = [...container.querySelectorAll('div')].find((d) => d.textContent === 'Chương trình đại lý (thưởng doanh số)')!;
-    const section = heading.parentElement!;
-    typeInto(section.querySelector('input[placeholder^="Tiêu đề"]'), 'Quà quý');
-    typeInto(section.querySelector('input[placeholder="Mốc doanh số"]'), '30.000.000');
+    const drawer = openCreateDrawer(container, 'Thêm thưởng');
+    typeInto(drawer.querySelector('input[placeholder^="Tiêu đề"]'), 'Quà quý');
+    typeInto(drawer.querySelector('input[placeholder="Mốc doanh số"]'), '30.000.000');
     mocks.createDealerReward.mockResolvedValue({});
-    click(btn(section, 'Thêm'));
+    click(btn(drawer, 'Thêm thưởng'));
     await flush();
     expect(mocks.createDealerReward).toHaveBeenCalledWith(expect.objectContaining({ threshold: 30_000_000 }));
-    typeInto(section.querySelector('input[placeholder^="Tiêu đề"]'), 'Quà năm');
-    typeInto(section.querySelector('input[placeholder="Mốc doanh số"]'), '30.5');
-    expect(btn(section, 'Thêm').disabled).toBe(true);
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    const again = openCreateDrawer(container, 'Thêm thưởng');
+    typeInto(again.querySelector('input[placeholder^="Tiêu đề"]'), 'Quà năm');
+    typeInto(again.querySelector('input[placeholder="Mốc doanh số"]'), '30.5');
+    expect(btn(again, 'Thêm thưởng').disabled).toBe(true);
   });
 });
 
