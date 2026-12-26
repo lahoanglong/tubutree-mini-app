@@ -277,7 +277,7 @@ export class PendingPaymentExpiryCron {
     const regular = await this.prisma.order.findMany({
       where: {
         ...waiting,
-        // Đơn Giờ vàng có hạn giữ ngắn riêng (lượt flash-hold huỷ trong vài chục phút): tin nhắc theo hạn 24 giờ sẽ ghi sai hạn.
+        // Đơn Giờ vàng có hạn giữ hàng riêng, ngắn hơn hạn chung: tin nhắc theo hạn chung sẽ ghi sai hạn.
         paymentHoldUntil: null,
         createdAt: { lte: remindFrom },
         AND: [notExpired, ttlNotHeldWhere(new Date(now.getTime() + PAYMENT_REMINDER_LEAD_HOURS * hour), ttlHours)],
