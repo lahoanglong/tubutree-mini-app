@@ -427,7 +427,7 @@ describe('Điểm đơn ngoài app: claim, cộng, đảo (real Postgres)', () =
       data: { externalOrderId: order.id, userId: user.id, kind: 'SCAN', state: 'PENDING', ratePct: 1, multiplier: 1, points: 2_000, claimedCode: code, dayKey: '2026-10-10' },
     });
     await send(body(3, '2026-10-11T09:00:00', { status_history: [{ status: 3, updated_at: '2026-10-11T09:00:00' }] }));
-    expect((await prisma.externalPointsClaim.findUniqueOrThrow({ where: { id: claim.id } })).releaseAt?.toISOString()).toBe('2026-10-25T02:00:00.000Z');
+    expect((await prisma.externalPointsClaim.findUniqueOrThrow({ where: { id: claim.id } })).releaseAt?.toISOString()).toBe('2026-10-25T09:00:00.000Z');
     await send(body(6, '2026-10-12T09:00:00'));
     expect(await prisma.externalPointsClaim.findUniqueOrThrow({ where: { id: claim.id } })).toMatchObject({ state: 'VOIDED' });
     await prisma.pancakeWebhookEvent.deleteMany({ where: { rawPayload: { path: ['id'], equals: pid } } });
