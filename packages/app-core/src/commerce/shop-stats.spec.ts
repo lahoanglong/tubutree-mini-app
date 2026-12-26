@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { shopStats } from './shop-stats';
+import { shopStatLine, shopStats } from './shop-stats';
 
 describe('shopStats', () => {
   it('ba số: sản phẩm, đánh giá, đã bán', () => {
@@ -23,5 +23,16 @@ describe('shopStats', () => {
 
   it('gian hàng chưa có sản phẩm vẫn hiện mục Sản phẩm là 0', () => {
     expect(shopStats({ productCount: 0 })).toEqual([{ label: 'Sản phẩm', value: '0', spoken: '0 sản phẩm' }]);
+  });
+});
+
+describe('shopStatLine: số liệu thành một dòng chữ dưới tên shop', () => {
+  it('mỗi mục là câu đủ nghĩa; bỏ số sản phẩm vì tab "Sản phẩm (n)" ngay dưới đã có', () => {
+    expect(shopStatLine(shopStats({ productCount: 17, ratingAvg: 4.6, sold: 1234 }))).toEqual(['4,6 sao', 'Đã bán hơn 1.200']);
+  });
+
+  it('không có số nào, hoặc chỉ có số 0: dòng rỗng', () => {
+    expect(shopStatLine(shopStats({ productCount: 0, ratingAvg: 0, sold: 0 }))).toEqual([]);
+    expect(shopStatLine([{ label: 'Theo dõi', value: '0', spoken: '0 người theo dõi' }])).toEqual([]);
   });
 });

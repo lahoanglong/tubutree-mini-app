@@ -29,3 +29,12 @@ export function shopStats(i: { productCount: number; ratingAvg?: number | null; 
   if (sold !== null) stats.push({ label: fillCopy('stats.sold'), value: sold, spoken: soldSpoken(Number(i.sold)) });
   return stats;
 }
+
+/**
+ * Số liệu của đầu shop gọn (`ShopHeader compact`): các câu nối thành một dòng ("4,6 sao · Đã bán hơn 1.200"). Số 0 không hiện; số sản phẩm cũng
+ * không, vì tab "Sản phẩm (17)" ngay dưới đã nói.
+ */
+export function shopStatLine(stats: readonly ShopStat[]): string[] {
+  const products = fillCopy('stats.products');
+  return stats.filter((s) => s.value !== '0' && s.label !== products).map((s) => s.spoken);
+}

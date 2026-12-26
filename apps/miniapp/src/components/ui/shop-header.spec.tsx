@@ -1,8 +1,65 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { ShopHeader } from './shop-header';
+import { SHOP_COVER_HEIGHT, SHOP_COVER_HEIGHT_COMPACT, ShopHeader } from './shop-header';
 
 const cover = () => screen.getByTestId('shop-cover');
+
+describe('ShopHeader compact: đầu shop thấp để món lên trước', () => {
+  const stats = [
+    { label: 'Sản phẩm', value: '17', spoken: '17 sản phẩm' },
+    { label: 'Đánh giá', value: '4,6', spoken: '4,6 sao' },
+    { label: 'Theo dõi', value: '12', spoken: '12 người theo dõi' },
+  ];
+
+  it('không có ảnh bìa: không vẽ bìa, chừa 56px cho nút lùi và nút giỏ nổi', () => {
+    render(<ShopHeader compact title="Sachi" />);
+    expect(screen.queryByTestId('shop-cover')).toBeNull();
+    expect(screen.getByTestId('shop-header-compact').style.paddingTop).toBe('calc(56px + var(--space-stack-sm))');
+  });
+
+  it('có ảnh bìa: bìa thấp hơn bìa thường, không chừa chỗ trống trên đầu', () => {
+    render(<ShopHeader compact title="Sachi" coverUrl="https://x.vn/bia.jpg" />);
+    expect(cover()).toHaveStyle({ height: `${SHOP_COVER_HEIGHT_COMPACT}px` });
+    expect(cover().style.background).toContain('https://x.vn/bia.jpg');
+    expect(SHOP_COVER_HEIGHT_COMPACT).toBeLessThan(SHOP_COVER_HEIGHT);
+    expect(screen.getByTestId('shop-header-compact').style.paddingTop).toBe('var(--space-stack-sm)');
+  });
+
+  it('số liệu là một dòng chữ cạnh huy hiệu, không lặp số sản phẩm của tab', () => {
+    render(<ShopHeader compact title="Sachi" badges={<span>Chính hãng</span>} stats={stats} />);
+    expect(screen.getAllByTestId('shop-stat').map((e) => e.textContent)).toEqual(['4,6 sao', '12 người theo dõi']);
+    expect(screen.getByTestId('shop-meta').textContent).toBe('Chính hãng4,6 sao · 12 người theo dõi');
+  });
+
+  it('không huy hiệu, không số nào: không để lại dòng trống', () => {
+    render(<ShopHeader compact title="Sachi" stats={[{ label: 'Sản phẩm', value: '0', spoken: '0 sản phẩm' }]} />);
+    expect(screen.queryByTestId('shop-meta')).toBeNull();
+  });
+
+  it('khẩu hiệu ngắn hiện đủ, ghi chú dài có "Xem thêm"', () => {
+    render(<ShopHeader compact title="Sachi" note="Giặt xả & rửa bình sữa thực vật an toàn cho bé" />);
+    expect(screen.getByTestId('shop-note').textContent).toBe('Giặt xả & rửa bình sữa thực vật an toàn cho bé');
+    expect(screen.getByTestId('shop-note').style.overflow).toBe('');
+    expect(screen.queryByRole('button', { name: 'Xem thêm' })).toBeNull();
+    cleanup();
+    render(<ShopHeader compact title="Sachi" note={'Mình bán đồ sống xanh chọn lọc. '.repeat(4)} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Xem thêm' }));
+    expect(screen.getByRole('button', { name: 'Thu gọn' })).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('tên vẫn là h1 cắt 2 dòng, nút hành động và dấu duyệt vẫn có', () => {
+    render(<ShopHeader compact verified title="Sachi" action={<button type="button">Theo dõi</button>} />);
+    expect(screen.getByRole('heading', { level: 1, name: 'Sachi' }).style.getPropertyValue('-webkit-line-clamp')).toBe('2');
+    expect(screen.getByRole('button', { name: 'Theo dõi' })).toBeVisible();
+    expect(screen.getByRole('img', { name: 'Đã được Tubu Tree duyệt' })).toBeInTheDocument();
+  });
+
+  it('không truyền compact thì đầu shop giữ như cũ, kể cả bìa phẳng', () => {
+    render(<ShopHeader title="Sachi" />);
+    expect(cover()).toBeInTheDocument();
+    expect(screen.queryByTestId('shop-header-compact')).toBeNull();
+  });
+});
 
 describe('ShopHeader', () => {
   it('chưa có ảnh bìa: bìa phẳng màu token, không gradient', () => {
