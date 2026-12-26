@@ -841,7 +841,7 @@ function HealthBody({
           </a>
         </p>
       )}
-      {section === 'don-can-xu-ly' && noOrderWork && needFix === 0 && erpRejected === 0 && <p className="text-sm text-stone-600">Không có đơn hay tin báo nào đang kẹt.</p>}
+      {section === 'don-can-xu-ly' && noOrderWork && needFix === 0 && erp.isSuccess && erpRejected === 0 && <p className="text-sm text-stone-600">Không có đơn hay tin báo nào đang kẹt.</p>}
       {section === 'ket-noi' && (
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
         <Card

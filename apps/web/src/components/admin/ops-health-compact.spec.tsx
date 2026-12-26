@@ -161,6 +161,11 @@ describe('Sức khoẻ hệ thống: chỉ hiện chỗ lệch', () => {
     expect(window.location.hash).toBe('');
   });
 
+  it('chưa đọc được đơn ERP thì tab đơn không nói "không có đơn"', async () => {
+    const c = await mount({ '/admin/partner-b2c/failed-orders': { status: 500, body: { message: 'lỗi' } } }, { partnerFailedFirst: true });
+    expect(c.textContent).not.toContain('Không có đơn hay tin báo nào đang kẹt');
+  });
+
   it('mở từ thẻ ở Hôm nay thì vào thẳng tab đơn', async () => {
     const c = await mount({}, { partnerFailedFirst: true });
     expect(c.querySelector('[aria-label="Đơn ERP bị từ chối"]')).not.toBeNull();
