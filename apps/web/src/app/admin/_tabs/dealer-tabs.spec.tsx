@@ -74,6 +74,7 @@ describe('menu quản trị: bốn màn đại lý là một mục', () => {
       expect(fold(`${item.label} ${item.keywords ?? ''}`), query).toContain(fold(query));
       expect(tabForQuery('dealers', query), query).toBe(tab);
     }
+    expect(tabForQuery('dealers', 'nợ')).toBe('dealerAccounts');
     expect(tabForQuery('dealers', 'no')).toBe('dealers');
     expect(tabForQuery('dealerAccounts', 'Thưởng đại lý')).toBe('dealerClaims');
   });
@@ -145,6 +146,27 @@ describe('Bậc đại lý nằm trong nút "Thêm" của tab Hồ sơ', () => {
     expect(confirmDialog()).not.toBeNull();
     expect(document.querySelector('[data-dealer-tiers]')).not.toBeNull();
     expect(name.value).toBe('Đại lý Mới');
+  });
+
+  it('đang lưu bậc thì không đóng được và không hỏi "sẽ mất": lệnh đã gửi đi rồi', async () => {
+    const drawer = await open('Thêm bậc');
+    const answered = globalThis.fetch;
+    const posts: string[] = [];
+    vi.stubGlobal('fetch', (url: string, init?: RequestInit) => {
+      if (init?.method !== 'POST') return answered(url, init);
+      posts.push(url);
+      return new Promise(() => {});
+    });
+    const values = { 'Mã bậc': 'DEALER_9', 'Tên bậc': 'Đại lý Cấp 9', 'Doanh số tối thiểu (đ)': '90000000', 'Chiết khấu (%)': '20', 'Hạn mức công nợ (đ)': '5000000', 'Điều kiện thanh toán': 'NET 15' };
+    for (const [label, value] of Object.entries(values)) typeInto(drawer.querySelector(`input[aria-label="${label}"]`), value);
+    click(byText(drawer, 'button', 'Lưu bậc'));
+    await flush();
+    expect(posts).toHaveLength(1);
+    expect(byText(drawer, 'button', 'Đang lưu…')).not.toBeNull();
+    click(drawer.querySelector('button[aria-label="Đóng"]')!);
+    await flush();
+    expect(confirmDialog()).toBeNull();
+    expect(document.querySelector('[data-dealer-tiers]')).not.toBeNull();
   });
 
   it('chưa gõ gì thì đóng ngay', async () => {

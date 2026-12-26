@@ -48,7 +48,7 @@ const INPUT = `${INPUT_CLASS} ${TOUCH_H}`;
  * lại mọi luật (trần chiết khấu dealer.max_discount_pct, khoảng giá trị); form chỉ kiểm sớm để báo lỗi ngay. Mỗi lần
  * tạo/sửa được ghi vào lịch sử (ai, lúc nào, từ gì sang gì).
  */
-export function DealerTiersSection({ startCreating = false, onDirtyChange }: { /** Mở sẵn biểu mẫu tạo bậc. */ startCreating?: boolean; onDirtyChange?: (dirty: boolean) => void } = {}) {
+export function DealerTiersSection({ startCreating = false, onDirtyChange, onSavingChange }: { /** Mở sẵn biểu mẫu tạo bậc. */ startCreating?: boolean; onDirtyChange?: (dirty: boolean) => void; onSavingChange?: (saving: boolean) => void } = {}) {
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ['admin-dealer-tiers', 'manage'], queryFn: listDealerTiersForEdit });
   const [mode, setMode] = useState<Mode | null>(startCreating ? { kind: 'create' } : null);
@@ -113,6 +113,7 @@ export function DealerTiersSection({ startCreating = false, onDirtyChange }: { /
       setErrors([actionErrorText(e)]);
     },
   });
+  useEffect(() => onSavingChange?.(save.isPending), [save.isPending, onSavingChange]);
 
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault();

@@ -2,7 +2,7 @@
 
 import { type InboxKey, type StaffPermission } from '@/lib/admin-client';
 import { CASHBACK_ENABLED } from '@tubutree/app-core/features';
-import { fold, type NavGroup, type NavItem } from '@/components/admin/admin-nav';
+import { fold, words, type NavGroup, type NavItem } from '@/components/admin/admin-nav';
 import type { ConfigSectionId } from '@/components/admin/config-section-tabs';
 import type { WasteSeed } from '@/components/admin/waste-tab';
 
@@ -202,11 +202,12 @@ export function tabsOf(k: string, allowed: ReadonlySet<Tab>): Tab[] {
 /** Mục menu của tab: các tab gộp dùng chung mục mang khoá của tab đầu tiên người xem mở được. */
 export const navItemOf = (tab: Tab, allowed: ReadonlySet<Tab>): Tab => tabsOf(tab, allowed)[0] ?? tab;
 
-/** Tab cần mở khi chọn mục `k` từ ô "Tìm mục": chữ gõ chỉ có trong từ khoá của một tab gộp thì vào thẳng tab đó. Dưới 4 ký tự khớp quá rộng nên bỏ qua. */
+/** Tab cần mở khi chọn mục `k` từ ô "Tìm mục": chữ gõ chỉ có trong từ khoá của một tab gộp thì vào thẳng tab đó. Dưới 4 ký tự khớp bỏ dấu quá rộng nên chỉ nhận nguyên từ có dấu ("nợ"). */
 export function tabForQuery(k: Tab, query: string): Tab {
   const q = fold(query.trim());
-  const has = (t: TabItem | undefined) => !!t && fold(`${t.label} ${t.keywords ?? ''}`).includes(q);
-  if (q.length < 4 || has(tabItem(k))) return k;
+  const text = (t: TabItem) => `${t.label} ${t.keywords ?? ''}`;
+  const has = (t: TabItem | undefined) => !!t && (q.length < 4 ? words(text(t)).includes(words(query)) : fold(text(t)).includes(q));
+  if (!q || has(tabItem(k))) return k;
   const root = tabItem(k)?.under ?? k;
   return TABS.filter((t) => t.under === root).find(has)?.k ?? k;
 }

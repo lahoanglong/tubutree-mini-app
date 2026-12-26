@@ -39,7 +39,9 @@ export function DealersTab() {
   const view = mergeQueuePages(q.data?.pages, pending);
   const [tiers, setTiers] = useState<{ create: boolean } | null>(null);
   const [tierDirty, setTierDirty] = useState(false);
+  const [tierSaving, setTierSaving] = useState(false);
   const closeTiers = () => {
+    if (tierSaving) return;
     setTiers(null);
     setTierDirty(false);
   };
@@ -69,8 +71,8 @@ export function DealersTab() {
         />
       </div>
       {tiers && (
-        <SideDrawer title="Bậc đại lý" onClose={closeTiers} dirty={tierDirty}>
-          <DealerTiersSection startCreating={tiers.create} onDirtyChange={setTierDirty} />
+        <SideDrawer title="Bậc đại lý" onClose={closeTiers} dirty={tierDirty && !tierSaving}>
+          <DealerTiersSection startCreating={tiers.create} onDirtyChange={setTierDirty} onSavingChange={setTierSaving} />
         </SideDrawer>
       )}
       <QueueMoreNotice pending={pending} view={view} noun="hồ sơ" />
@@ -167,7 +169,8 @@ function DealerRow({ app: a, onReviewError }: { app: DealerApp; onReviewError: (
         <div className="min-w-0">
           <span className="block break-words font-medium text-stone-900">{a.businessName}</span>
           <div className="break-words text-sm text-stone-600">
-            {a.ownerName} · {a.phone} · {a.address}
+            {a.ownerName} · {a.phone} <span className="hidden sm:inline">· </span>
+            <span className="block sm:inline">{a.address}</span>
           </div>
         </div>
         <div className="flex shrink-0 flex-col items-end text-xs text-stone-500">

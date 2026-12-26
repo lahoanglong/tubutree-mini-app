@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { act } from 'react';
+import { act, useState } from 'react';
 import { click, render, type Rendered } from '@/test-utils/dom';
 import { segmentedTabsContract } from '@/test-utils/segmented-tabs-contract';
 
@@ -37,6 +37,26 @@ describe('SegmentedTabs: mép mờ khi cuộn ngang', () => {
     expect(on.container.querySelector('[role="tablist"]')!.className).toContain('tubu-scroll-fade');
     const off = mount(<SegmentedTabs items={ITEMS} value="a" onChange={() => {}} />);
     expect(off.container.querySelector('[role="tablist"]')!.className).not.toContain('tubu-scroll-fade');
+  });
+});
+
+describe('SegmentedTabs: số đếm tải về sau', () => {
+  const rect = (left: number, right: number) => ({ left, right }) as DOMRect;
+  it('tab đang chọn bị đẩy khỏi khung thì kéo ngang đúng phần lòi ra, không gọi scrollIntoView', () => {
+    let load = (_: number) => {};
+    const Host = () => {
+      const [count, setCount] = useState<number>();
+      load = setCount;
+      return <SegmentedTabs items={[{ key: 'a', label: 'Hồ sơ', count }, { key: 'b', label: 'Thưởng', count }]} value="b" onChange={() => {}} scroll />;
+    };
+    const list = mount(<Host />).container.querySelector<HTMLElement>('[role="tablist"]')!;
+    const tab = list.querySelector<HTMLElement>('[aria-selected="true"]')!;
+    list.getBoundingClientRect = () => rect(0, 300);
+    tab.getBoundingClientRect = () => rect(250, 340);
+    tab.scrollIntoView = vi.fn();
+    act(() => load(3));
+    expect(list.scrollLeft).toBe(40);
+    expect(tab.scrollIntoView).not.toHaveBeenCalled();
   });
 });
 
