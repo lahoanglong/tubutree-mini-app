@@ -92,11 +92,11 @@ describe('hộp quà, set quà, combo quà, giỏ quà không lên kệ', () => 
     expect(isTetGiftProduct(food(name.normalize('NFD')))).toBe(false);
   });
 
-  it.each(['Trà sen HỘP  QUÀ', 'Trà sen hộp-quà', 'Trà sen hộp qùa', 'Trà sen (giỏ quà)'])('chặn cả kiểu gõ lệch "%s"', (name) =>
+  it.each(['Trà sen HỘP  QUÀ', 'Trà sen hộp-quà', 'Trà sen hộp qùa', 'Trà sen (giỏ quà)', 'Trà sen hộp quà2027'])('chặn cả kiểu gõ lệch "%s"', (name) =>
     expect(isTetGiftProduct(food(name))).toBe(false),
   );
 
-  it.each([...BOX_AS_PACKAGING, 'Táo đỏ sấy hộp quả to 500g', 'Trà sen set 3 gói', 'Trà sen làm quà'])('giữ "%s"', (name) =>
+  it.each([...BOX_AS_PACKAGING, 'Táo đỏ sấy hộp quả to 500g', 'Trà sen set 3 gói', 'Trà sen làm quà', 'Trà sen phù hợp quà tặng'])('giữ "%s"', (name) =>
     expect(isTetGiftProduct(food(name))).toBe(true),
   );
 

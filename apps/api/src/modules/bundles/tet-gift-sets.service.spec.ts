@@ -50,6 +50,13 @@ describe('TetGiftSetsService', () => {
     expect(await make(true, undefined, { a: noPhoto, b: noPhoto }).service.list()).toEqual({ enabled: false, sets: [] });
   });
 
+  it('đủ 4 món nhưng chỉ hai loại hàng nên không lắp được bộ nào: cũng ẩn kệ, không mở kệ trống', async () => {
+    const rows = [row('a', 'Trà sen', 150_000), row('b', 'Trà nhài', 110_000), row('c', 'Cà phê muối', 120_000), row('d', 'Cà phê đen', 90_000)];
+    const { service, gifts } = make(true);
+    gifts.giftPool.mockResolvedValue({ rows, cards: new Map(rows.map((r) => [r.productId, { id: r.productId, name: r.name, thumbnail: '/a.jpg' }])) });
+    expect(await service.list()).toEqual({ enabled: false, sets: [] });
+  });
+
   it('món thiếu thẻ công khai: bỏ bộ có món đó', async () => {
     const out = await make(true, 'b').service.list();
     expect(out.sets.flatMap((s) => s.items).some((i) => i.productId === 'b')).toBe(false);

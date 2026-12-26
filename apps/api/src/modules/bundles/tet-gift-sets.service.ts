@@ -15,7 +15,7 @@ export interface TetGiftSetDTO {
 }
 
 export interface TetGiftSetsDTO {
-  /** false khi cờ tắt hoặc kho còn quá ít món hợp làm quà: trang không vẽ kệ. */
+  /** false khi cờ tắt, kho còn quá ít món hợp làm quà hoặc không lắp được bộ nào: trang không vẽ kệ. */
   enabled: boolean;
   sets: TetGiftSetDTO[];
 }
@@ -46,6 +46,6 @@ export class TetGiftSetsService {
       const total = comboTotal(lines, (v) => priceOf.get(v));
       return items.length === lines.length && total !== null ? [{ id: `${budget}-${recipient}`, recipient, budget, items, total }] : [];
     });
-    return { enabled: true, sets };
+    return { enabled: sets.length > 0, sets };
   }
 }
