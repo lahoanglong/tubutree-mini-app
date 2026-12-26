@@ -215,6 +215,8 @@ describe('Menu: đổi trả và hoàn tiền chung một mục', () => {
       expect(labels(p)).not.toContain('Đổi / Trả');
     }
     expect(labels(['KHO'])).toContain('Đổi / Trả');
+    const kho = adminNavGroups(staffTabs(['KHO']), false, ['KHO']).flatMap((g) => g.items).find((i) => i.k === 'returns')!;
+    expect(kho.keywords, 'gõ "đổi trả" không có dấu gạch vẫn ra mục').toContain('đổi trả');
     expect(labels(['KE_TOAN'])).toContain('Hoàn tiền khách');
     expect(navItemOf('customerRefunds', new Set(['returns', 'customerRefunds']))).toBe('returns');
     expect(navItemOf('customerRefunds', new Set(['customerRefunds']))).toBe('customerRefunds');

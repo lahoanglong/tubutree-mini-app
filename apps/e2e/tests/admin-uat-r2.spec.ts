@@ -882,6 +882,8 @@ for (const frame of FRAMES) {
       note('nhan-hang', `trùng tên nhãn: ${dup.status} ${dup.body}`);
       expect(dup.status, 'trùng tên nhãn là lỗi nhập, không phải lỗi máy chủ').toBeLessThan(500);
       await expect(form.locator('p.text-danger-fg').last(), 'lời báo trùng tên nói rõ tên nhãn ngay trong ngăn').toHaveText('Đã có nhãn hàng trùng tên "W11 Nhãn Nháp". Hãy đặt tên khác.');
+      // Sau 409 ô nhập còn khoá tới khi danh sách nhãn tải lại xong; dán lúc đó thì chữ rơi mất.
+      await expect(name).toBeEnabled();
       await paste(name, 'W11 Nhãn Mới Tạo');
       await paste(tagline, 'Câu giới thiệu thử');
       await create.click();

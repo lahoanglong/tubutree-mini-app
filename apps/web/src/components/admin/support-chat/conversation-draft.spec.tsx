@@ -91,4 +91,16 @@ describe('Chat CSKH: chữ trả lời đang gõ', () => {
     await show('c1', tick);
     expect(box().value).toBe('Dạ em kiểm tra');
   });
+
+  it('mở hội thoại đã lâu mới gõ: sang chỗ khác vài phút rồi về, chữ vẫn còn', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'setTimeout', 'clearTimeout'] });
+    const tick = () => act(() => vi.advanceTimersByTimeAsync(10));
+    await start(tick);
+    await act(() => vi.advanceTimersByTimeAsync(28 * 60_000));
+    typeInto(box(), 'Dạ em kiểm tra');
+    await show('c2', tick);
+    await act(() => vi.advanceTimersByTimeAsync(3 * 60_000));
+    await show('c1', tick);
+    expect(box().value).toBe('Dạ em kiểm tra');
+  });
 });

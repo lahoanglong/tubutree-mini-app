@@ -77,7 +77,14 @@ export function ConversationDetail({ id, onOpenUser, onOpenOrder }: { id: string
     return qc.getQueryData<string>([DRAFT_KEY, id]) ?? '';
   });
   const sending = useRef(false);
-  const keepDraft = useCallback((text: string) => qc.setQueryData([DRAFT_KEY, id], text), [qc, id]);
+  // Bỏ mục cũ rồi mới ghi: `setQueryData` trên mục đã có không tính lại `gcTime`, hạn giữ sẽ chạy từ lúc mở hội thoại thay vì từ lần gõ cuối.
+  const keepDraft = useCallback(
+    (text: string) => {
+      qc.removeQueries({ queryKey: [DRAFT_KEY, id], exact: true });
+      qc.setQueryData([DRAFT_KEY, id], text);
+    },
+    [qc, id],
+  );
   useEffect(() => {
     if (!sending.current) keepDraft(reply);
   }, [keepDraft, reply]);

@@ -146,7 +146,7 @@ const NAV_GROUPS: { label: string; items: TabItem[] }[] = [
       { k: 'merchShelves', label: 'Xếp kệ', keywords: 'ghim món đầu kệ trang chủ bán chạy danh mục gợi ý hôm nay tubu chọn cho bạn sắp xếp nổi bật lối vào trống' },
       { k: 'refillPairs', label: 'Cặp Refill', keywords: REFILL_KEYWORDS },
       { k: 'externalOrders', label: 'Đơn ngoài app' },
-      { k: 'returns', label: 'Đổi / Trả', menu: 'Đổi trả và hoàn tiền', solo: true, keywords: 'đổi / trả trả hàng' },
+      { k: 'returns', label: 'Đổi / Trả', menu: 'Đổi trả và hoàn tiền', solo: true, keywords: 'đổi / trả đổi trả hàng' },
       { k: 'customerRefunds', label: 'Hoàn tiền khách', under: 'returns', keywords: 'hoàn tiền khách chuyển khoản tiền dư tiền về muộn COD đối soát' },
       ...(CASHBACK_ENABLED ? [{ k: 'cashback' as const, label: 'Hoàn tiền sàn ngoài' }] : []),
       { k: 'subscriptions', label: 'Gói định kỳ' },
