@@ -260,7 +260,7 @@ export function VoucherTicket({ voucher: v, variant, primary, onDetail, reason, 
       <span style={{ flex: '1 1 auto', minWidth: 0 }}>
         <span style={{ display: 'block', fontSize: 'var(--type-body-sm-size)', lineHeight: 'var(--type-body-sm-lh)', fontWeight: 700, color: text }}>{v.title}</span>{' '}
         {name && <span data-testid="voucher-name" style={{ ...TITLE_ONE_LINE, ...captionStyle, color: 'var(--color-text-secondary)' }}>{name}</span>}{' '}
-        <span className="tubu-nums" style={{ display: 'block', ...captionStyle, color: 'var(--color-text-secondary)' }}>
+        <span style={{ display: 'block', ...captionStyle, fontVariantNumeric: 'tabular-nums', color: 'var(--color-text-secondary)' }}>
           {parts.map((part, i) => (
             <Fragment key={i}>
               {i > 0 ? ' · ' : null}

@@ -113,6 +113,7 @@ export default function CampaignPage() {
               <img
                 src={image}
                 alt=""
+                loading="eager"
                 decoding="async"
                 style={{ display: 'block', flex: '0 0 auto', width: '50%', aspectRatio: 'var(--banner-ratio)', objectFit: 'cover', borderRadius: 'var(--radius-media)' }}
                 onError={() => setBrokenImage(c.image)}
