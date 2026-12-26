@@ -130,7 +130,7 @@ export default function GuideArticlePage() {
             </Text>
           )}
         </div>
-        <MiniArticleBody nodes={nodes} products={products} onOpenPath={(path) => navigate(path)} onOpenProduct={onOpenProduct} />
+        <MiniArticleBody nodes={nodes} products={products} attached={a.products} onOpenPath={(path) => navigate(path)} onOpenProduct={onOpenProduct} />
         {faq.length > 0 && (
           <section className="tubu-guide-section" aria-labelledby="guide-faq-title">
             <SectionHeader id="guide-faq-title" title={fillCopy('guide.faqTitle')} />

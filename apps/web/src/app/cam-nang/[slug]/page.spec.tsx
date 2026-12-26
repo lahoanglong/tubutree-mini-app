@@ -510,6 +510,23 @@ describe('/cam-nang/[slug] — 5 bài Tết: JSON-LD, canonical và link combo T
     expect(box.querySelector('[data-testid="article-products"]')).not.toBeNull();
   });
 
+  it('món đầu gắn bài hiện ngay sau đoạn mở đầu kèm giá; khối cuối bài vẫn giữ đúng các món như trước', async () => {
+    const sec = (n: number) => `<h2>Mục ${n}</h2><p>Chữ ${n}.</p>`;
+    mocks.get.mockResolvedValueOnce({ ...ARTICLE, bodyHtml: `<p>Mở đầu.</p>${[1, 2, 3, 4, 5, 6].map(sec).join('')}`, products: [card(1), card(2), card(3)] });
+    const box = await html();
+    const lead = box.querySelector('[data-testid="article-body"]')!.children[1]!;
+    expect(lead.getAttribute('data-testid')).toBe('article-product-slot');
+    expect(lead.textContent).toContain('Sữa hạt 1');
+    expect(lead.textContent).toContain('10.000');
+    const rail = [...box.querySelectorAll('[data-testid="article-products"] [data-testid="article-rail-item"]')].map((x) => x.textContent);
+    expect(rail).toEqual([expect.stringContaining('Sữa hạt 3')]);
+  });
+
+  it('bài chỉ có món máy chủ gợi ý (biên tập chưa gắn): không có thẻ sau đoạn mở đầu', async () => {
+    mocks.get.mockResolvedValueOnce({ ...ARTICLE, products: [], suggestedProducts: [card(1)] });
+    expect((await html()).querySelector('[data-testid="article-body"] [data-testid="article-product-slot"]')).toBeNull();
+  });
+
   it('khối sản phẩm gắn kèm là kệ ngang gọn (tối đa 4 thẻ, không còn lưới), vẫn đủ sản phẩm gắn kèm và không thêm chữ quảng cáo', async () => {
     const box = await html();
     const products = box.querySelector('[data-testid="article-products"]')!;

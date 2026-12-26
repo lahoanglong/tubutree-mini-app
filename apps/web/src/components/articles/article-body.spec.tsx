@@ -97,25 +97,45 @@ describe('ArticleBody: gợi ý sản phẩm tự nhiên', () => {
   const SUG = [card('a', 'Món A'), card('b', 'Món B'), card('c', 'Món C')];
   const order = (box: HTMLElement) => [...box.querySelector('[data-testid="article-body"]')!.children].map((c) => (c.tagName === 'H2' ? c.textContent : c.getAttribute('data-testid') ?? c.tagName));
 
-  it('bài từ 3 mục, chưa có thẻ nào: chèn 2 thẻ trước mục 3 và mục 5, kèm "Gợi ý hữu ích"', () => {
+  const slotLinks = (box: HTMLElement) => [...box.querySelectorAll('[data-testid="article-product-slot"]')].map((s) => s.querySelector('a[href^="/san-pham/"]')!.getAttribute('href')!.split('?')[0]);
+
+  it('bài từ 3 mục, chưa có thẻ nào: món đầu ngay sau đoạn mở đầu, món hai trước mục 5, không món nào hiện hai lần', () => {
     const box = html(<ArticleBody html={LONG} suggested={SUG} />);
     const o = order(box);
-    expect(o.indexOf('article-product-slot')).toBe(o.indexOf('Mục 3') - 1);
+    expect(o.slice(0, 3)).toEqual(['P', 'article-product-slot', 'Mục 1']);
+    expect(o.lastIndexOf('article-product-slot')).toBe(o.indexOf('Mục 5') - 1);
+    expect(slotLinks(box)).toEqual(['/san-pham/a', '/san-pham/b']);
+    const hints = [...box.querySelectorAll('[data-testid="article-product-slot"]')].map((s) => s.querySelector('[data-testid="article-slot-hint"]')?.textContent);
+    expect(hints).toEqual([undefined, 'Gợi ý hữu ích']);
+  });
+  it('bài dài không có đoạn văn mở đầu: giữ hai thẻ trước mục 3 và mục 5', () => {
+    const o = order(html(<ArticleBody html={[1, 2, 3, 4, 5, 6].map((n) => `<h2>Mục ${n}</h2><ul><li>Ý</li></ul>`).join('')} suggested={SUG} />));
     expect(o.filter((x) => x === 'article-product-slot')).toHaveLength(2);
-    expect(box.querySelectorAll('[data-testid="article-slot-hint"]')).toHaveLength(2);
-    expect(box.querySelector('[data-testid="article-slot-hint"]')!.textContent).toBe('Gợi ý hữu ích');
-    expect(box.querySelectorAll('a[href^="/san-pham/a"]').length).toBeGreaterThan(0);
-    expect(box.querySelectorAll('a[href^="/san-pham/c"]')).toHaveLength(0);
+    expect(o.indexOf('article-product-slot')).toBe(o.indexOf('Mục 3') - 1);
   });
-  it('chỉ có 1 sản phẩm gắn kèm: chèn 1 thẻ', () => {
-    const box = html(<ArticleBody html={LONG} suggested={SUG.slice(0, 1)} />);
-    expect(box.querySelectorAll('[data-testid="article-product-slot"]')).toHaveLength(1);
+  it('chỉ có 1 sản phẩm gắn kèm: một thẻ, ở sau đoạn mở đầu', () => {
+    const o = order(html(<ArticleBody html={LONG} suggested={SUG.slice(0, 1)} />));
+    expect(o.filter((x) => x === 'article-product-slot')).toHaveLength(1);
+    expect(o[1]).toBe('article-product-slot');
   });
-  it('bài ngắn (dưới 3 mục), không có sản phẩm, hoặc biên tập đã tự chèn thẻ: không chèn thêm', () => {
-    expect(html(<ArticleBody html={`<p>x</p>${sec(1)}${sec(2)}`} suggested={SUG} />).querySelectorAll('[data-testid="article-product-slot"]')).toHaveLength(0);
-    expect(html(<ArticleBody html={LONG} suggested={[]} />).querySelectorAll('[data-testid="article-product-slot"]')).toHaveLength(0);
-    const box = html(<ArticleBody html={`${LONG}<p>{{product:a}}</p>`} products={new Map([['a', SUG[0]!]])} suggested={SUG} />);
-    expect(box.querySelectorAll('[data-testid="article-product-slot"]')).toHaveLength(1);
+  it('bài ngắn (dưới 3 mục): chỉ thẻ sau đoạn mở đầu; bài không gắn món: không có thẻ nào', () => {
+    expect(order(html(<ArticleBody html={`<p>x</p>${sec(1)}${sec(2)}`} suggested={SUG} />))).toEqual(['P', 'article-product-slot', 'Mục 1', 'P', 'Mục 2', 'P']);
+    expect(slotLinks(html(<ArticleBody html={LONG} suggested={[]} />))).toEqual([]);
+  });
+  it('món đầu cũng có thẻ của biên tập ở mục sau: hai thẻ cùng một giá hiện hành; món vừa hết hàng thì nhường món kế tiếp', () => {
+    const body = `${LONG}<p>{{product:a}}</p>`;
+    const now = html(<ArticleBody html={body} products={new Map([['a', { ...SUG[0]!, basePrice: 95_000 }]])} suggested={SUG} />);
+    expect(slotLinks(now)).toEqual(['/san-pham/a', '/san-pham/a']);
+    for (const s of now.querySelectorAll('[data-testid="article-product-slot"]')) expect(s.textContent).toContain('95.000');
+    const out = html(<ArticleBody html={body} products={new Map([['a', { ...SUG[0]!, inStock: false }]])} suggested={SUG} />);
+    expect(slotLinks(out)).toEqual(['/san-pham/b', '/san-pham/a']);
+  });
+  it('biên tập đã chèn thẻ ở mục sau: thêm đúng một thẻ sau đoạn mở đầu, thẻ của biên tập giữ chỗ, không tự chèn trước mục 5', () => {
+    const box = html(<ArticleBody html={`${LONG}<p>{{product:b}}</p>`} products={new Map([['b', SUG[1]!]])} suggested={SUG} />);
+    const o = order(box);
+    expect(o[1]).toBe('article-product-slot');
+    expect(o[o.length - 1]).toBe('article-product-slot');
+    expect(slotLinks(box)).toEqual(['/san-pham/a', '/san-pham/b']);
     expect(box.querySelectorAll('[data-testid="article-slot-hint"]')).toHaveLength(0);
   });
 });

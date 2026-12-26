@@ -75,8 +75,10 @@ test.describe('Cẩm nang trên web', () => {
     allowShell(api);
     await page.goto('/cam-nang');
     await expect(page.getByRole('heading', { level: 1, name: 'Cẩm nang' })).toHaveCount(1);
-    // Hàng pill: "Tất cả" đang chọn rồi từng chủ đề có bài kèm số bài (chủ đề rỗng không có pill).
-    await expect(page.getByTestId('guide-topics').locator('[aria-current="page"]')).toHaveText('Tất cả');
+    // Hàng pill: "Bài mới" đang chọn, "Video" (API giả có video), rồi từng chủ đề có bài kèm số bài (chủ đề rỗng không có pill).
+    await expect(page.getByTestId('guide-topics').locator('[aria-current="page"]')).toHaveText('Bài mới');
+    await expect(page.getByTestId('guide-video-pill')).toBeInViewport();
+    await expect(page.getByTestId('guide-video-pill')).toHaveAttribute('href', '/cam-nang/video');
     const pills = page.getByTestId('guide-topic-pill');
     await expect(pills).toHaveCount(1);
     await expect(pills.first()).toContainText(fx.topic.name);
@@ -123,18 +125,17 @@ test.describe('Cẩm nang trên web', () => {
     await expect(body.getByRole('heading', { level: 2, name: 'Cách dùng' })).toBeVisible();
     // Đoạn `{{product:...}}` thành thẻ sản phẩm giữa bài, không để lại chữ thô.
     await expect(body).not.toContainText('{{product');
-    const slot = body.getByTestId('article-product-slot');
-    await expect(slot).toHaveCount(1);
-    await expect(slot).toContainText(pdp.product.name);
-    await expect(slot.getByRole('link', { name: new RegExp(pdp.product.name.slice(0, 20)) }).first()).toHaveAttribute('href', `/san-pham/${pdp.slug}`);
+    const slots = body.getByTestId('article-product-slot');
+    await expect(slots).toHaveCount(2);
+    for (const slot of [slots.first(), slots.last()]) {
+      await expect(slot).toContainText(pdp.product.name);
+      await expect(slot.getByRole('link', { name: new RegExp(pdp.product.name.slice(0, 20)) }).first()).toHaveAttribute('href', `/san-pham/${pdp.slug}`);
+    }
     await expect(body).toContainText('Xả lại bằng nước sạch.');
 
-    // Thẻ giữa bài nằm giữa hai đoạn văn của bài, không bị đẩy xuống cuối.
-    const order = await page.evaluate(() => {
-      const nodes = [...document.querySelectorAll('[data-testid="article-body"] > *')].map((el) => (el as HTMLElement).dataset.testid ?? el.textContent ?? '');
-      return nodes.findIndex((t) => t === 'article-product-slot') > 0 && nodes.findIndex((t) => t === 'article-product-slot') < nodes.length - 1;
-    });
-    expect(order).toBe(true);
+    // Món đầu gắn bài đứng ngay sau đoạn mở đầu; thẻ của biên tập nằm giữa hai đoạn văn của bài, không bị đẩy xuống cuối.
+    const order = await body.locator(':scope > *').evaluateAll((els) => els.map((el) => (el as HTMLElement).dataset.testid ?? el.tagName));
+    expect(order).toEqual(['P', 'article-product-slot', 'H2', 'P', 'article-product-slot', 'P']);
 
     const faq = page.getByTestId('article-faq');
     await expect(faq.getByRole('heading', { level: 2, name: 'Câu hỏi thường gặp' })).toBeVisible();

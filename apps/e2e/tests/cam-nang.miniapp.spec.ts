@@ -104,6 +104,9 @@ test.describe('Cẩm nang trên Mini App', () => {
     await expect(body).not.toContainText('{{product');
     const card = body.getByRole('button', { name: new RegExp(NRC.name) }).first();
     await expect(card).toBeVisible({ timeout: 15_000 });
+    // Món đầu gắn bài đứng ngay sau đoạn mở đầu, trước đề mục đầu tiên.
+    const order = await body.locator(':scope > *').evaluateAll((els) => els.map((el) => el.className || el.tagName));
+    expect(order).toEqual(['P', 'tubu-guide-product', 'H2', 'P', 'tubu-guide-product', 'P']);
     await expect(body).toContainText('Xả lại bằng nước sạch.');
 
     const faq = page.getByRole('region', { name: 'Câu hỏi thường gặp' });
