@@ -50,7 +50,7 @@ export default function GuideAdminPage() {
   // Hàng tab cuộn ngang ở điện thoại: mở từ link hay nhảy từ mục khác thì tab đang chọn có thể nằm ngoài khung.
   useEffect(() => {
     tabRow.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
-  }, [tab]);
+  }, [tab, status, accessQ.isSuccess]);
   const [openId, setOpenId] = useState<string | null>(null);
   const [reviewOnly, setReviewOnly] = useState(false);
   // Đọc sau khi gắn: HTML dựng sẵn không biết query, đọc lúc render sẽ lệch hydrate.
@@ -117,7 +117,7 @@ export default function GuideAdminPage() {
             <p>Bài viết mẹo, hướng dẫn, gợi ý quà ở tubutree.com/cam-nang. Bài nháp khách không thấy.</p>
             {isAdmin ? (
               <>
-                <p>Bài đăng hiện trên web sau tối đa 10 phút và được báo cho Google (gỡ bài cũng vậy).</p>
+                <p>Bài đăng hiện trên web sau tối đa 10 phút và vào danh sách để Google tự đọc (gỡ bài cũng vậy).</p>
                 <p>Câu nêu công dụng y tế, chứng nhận, con số hay lời hứa bị chặn khi đăng, cùng luật với mô tả sản phẩm.</p>
                 <ul className="list-disc space-y-1 pl-5">
                   <li>Bình luận: duyệt, ẩn, xoá, ghim bình luận của khách. Mục Chờ duyệt có bình luận chờ duyệt, dính từ cấm hoặc link lạ.</li>

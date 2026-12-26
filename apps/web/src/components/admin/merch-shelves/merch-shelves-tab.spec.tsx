@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act } from 'react';
 import type { ProductCard } from '@tubutree/app-core/api/catalog';
-import { byText, click, flush, render, selectValue, type Rendered } from '@/test-utils/dom';
+import { byText, click, flush, render, selectValue, typeInto, type Rendered } from '@/test-utils/dom';
 import { unlabeledFields, unnamedControls } from '@/test-utils/a11y';
 import { ApiError } from '@/lib/client-api';
 import type { MerchPinView, MerchProductView, MerchShelfView } from './api';
@@ -163,6 +163,40 @@ describe('MerchShelvesTab', () => {
     await flush();
     expect(btn(c, 'Lưu kệ')).toBeNull();
     expect(document.activeElement).toBe(region());
+  });
+
+  it.each([
+    ['đổi chỗ', (c: HTMLElement) => click(c.querySelector('[aria-label="Đưa \\"Món a\\" xuống"]'))],
+    ['gỡ món', (c: HTMLElement) => click(c.querySelector('[aria-label="Gỡ \\"Món c\\" khỏi kệ"]'))],
+    ['ghi chú', (c: HTMLElement) => typeInto(c.querySelector('[aria-label="Ghi chú, Món a"]'), 'mới')],
+  ])('lưu xong rồi %s tiếp: thanh lưu không còn câu "Đã lưu" của lần trước', async (_ten, edit) => {
+    api.save.mockImplementation(async (key: string) => shelfView(key, homePins(), { version: 'v2' }));
+    const c = await mount();
+    click(c.querySelector('[aria-label="Đưa \\"Món a\\" xuống"]'));
+    click(btn(c, 'Lưu kệ'));
+    await flush();
+    expect(c.textContent).toContain('Đã lưu kệ.');
+    edit(c);
+    expect(btn(c, 'Lưu kệ')).not.toBeNull();
+    expect(c.textContent).not.toContain('Đã lưu kệ.');
+  });
+
+  it('kệ Bán chạy chưa ghim món nào: không nói khách thấy "Tubu chọn cho bạn"', async () => {
+    api.shelf.mockImplementation(async (key: string) => shelfView(key, []));
+    const c = await mount();
+    selectValue(c.querySelector('select'), 'best_sellers');
+    await flush();
+    expect(c.textContent).toContain('khách thấy kệ như hôm nay');
+    expect(c.textContent).not.toContain('Tubu chọn cho bạn');
+  });
+
+  it('điện thoại: bấm "Thêm món" thì ô tìm mở ra', async () => {
+    const c = await mount();
+    const box = () => btn(c, 'Chọn: Thêm món vào kệ')!.parentElement!;
+    expect(box().classList.contains('hidden')).toBe(true);
+    click(btn(c, 'Thêm món'));
+    expect(box().classList.contains('hidden')).toBe(false);
+    expect(Array.from(c.querySelectorAll('button')).some((b) => b.textContent === 'Thêm món')).toBe(false);
   });
 
   it('thêm món qua ô tìm: hỏi máy chủ món đó theo kệ đang mở, thêm cuối, khoá đổi kệ; Lưu gửi đúng thứ tự và phiên bản; thêm trùng thì báo', async () => {

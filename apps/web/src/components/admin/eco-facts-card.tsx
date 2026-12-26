@@ -63,7 +63,7 @@ export function EcoFactsCard() {
   const act = useMutation({
     mutationFn: async ({ kind, row }: { kind: 'approve' | 'retire'; row: AdminEcoFact }) => (kind === 'approve' ? approveEcoFact(row) : retireEcoFact(row.id)),
     onSuccess: (_r, v) => {
-      setMsg({ ok: true, text: v.kind === 'approve' ? 'Đã duyệt. Khách thấy sự thật này khi cờ nhãn xanh bật.' : 'Đã ngừng dùng sự thật này.' });
+      setMsg({ ok: true, text: v.kind === 'approve' ? 'Đã duyệt. Khách thấy sự thật này khi công tắc nhãn xanh bật.' : 'Đã ngừng dùng sự thật này.' });
       void refresh();
     },
     onError: (e) => {
@@ -87,7 +87,7 @@ export function EcoFactsCard() {
         ok: r.skipped.length === 0,
         text:
           r.skipped.length === 0
-            ? `Đã duyệt ${r.approved.length} dòng. Khách thấy khi cờ nhãn xanh bật.`
+            ? `Đã duyệt ${r.approved.length} dòng. Khách thấy khi công tắc nhãn xanh bật.`
             : `Đã duyệt ${r.approved.length} dòng, bỏ qua ${r.skipped.length} (vừa đổi hoặc chưa đủ điều kiện): ${r.skipped[0]!.message}`,
       });
       void refresh();
@@ -162,8 +162,8 @@ export function EcoFactsCard() {
         <FactDrawer
           row={editing === 'new' ? null : editing}
           onClose={() => setEditing(null)}
-          onSaved={(text) => {
-            setEditing(null);
+          onSaved={(text, keepOpen) => {
+            if (!keepOpen) setEditing(null);
             setMsg({ ok: true, text });
             void refresh();
           }}
@@ -352,7 +352,7 @@ function FactDrawer({
 }: {
   row: AdminEcoFact | null;
   onClose: () => void;
-  onSaved: (text: string) => void;
+  onSaved: (text: string, keepOpen: boolean) => void;
   onImported: () => void;
   onDrafted: () => void;
 }) {
@@ -361,6 +361,16 @@ function FactDrawer({
   const report = useCallback<Report>((w, s) => setStates((cur) => ({ ...cur, [w]: s })), []);
   const all = Object.values(states);
   const busy = all.some((s) => s.busy);
+  const [formKey, setFormKey] = useState(0);
+  // Cách thêm khác còn chữ hay đang gửi thì đóng ngăn là mất phần đó: giữ ngăn mở, chuyển sang phần còn dở, form vừa lưu về trống để không lưu hai lần.
+  const saved = (text: string) => {
+    const other = WAYS.find((w) => w.id !== 'form' && (states[w.id]?.dirty || states[w.id]?.busy));
+    if (other) {
+      setFormKey((k) => k + 1);
+      setWay(other.id);
+    }
+    onSaved(text, other !== undefined);
+  };
   const panel = (id: Way, node: ReactNode) => (
     <div key={id} hidden={way !== id}>
       {node}
@@ -383,7 +393,7 @@ function FactDrawer({
           ))}
         </div>
       )}
-      {panel('form', <FactForm row={row} onDone={onSaved} report={report} />)}
+      {panel('form', <FactForm key={formKey} row={row} onDone={saved}report={report} />)}
       {!row && panel('csv', <CsvImport onDone={onImported} report={report} />)}
       {!row && panel('refill', <RefillDrafts onDone={onDrafted} report={report} />)}
     </SideDrawer>

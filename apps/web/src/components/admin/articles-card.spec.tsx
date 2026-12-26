@@ -1319,6 +1319,23 @@ describe('ArticlesCard: để AI soạn cả bài', () => {
     expect(c.textContent).toContain('AI đã soạn và lưu thành bản nháp, chưa đăng. Dàn ý: Rửa ngay sau cữ bú · Phơi khô.');
   });
 
+  it('đã chọn giờ hẹn rồi mới bấm Để AI soạn: bài AI mở ra vẫn giữ giờ đó', async () => {
+    const c = await mount();
+    click(btn(c, 'Viết bài mới'));
+    await flush(3);
+    typeInto(c.querySelector('[aria-label="Hẹn giờ đăng: ngày"]'), '05/01/2099');
+    await flush(2);
+    click(btn(c, 'Để AI soạn'));
+    await flush(3);
+    const panel = dialog()!;
+    typeInto(labelled(panel, 'Từ khoá chính'), 'rửa bình sữa');
+    fillBrief(panel);
+    click(btn(panel, 'AI soạn bài'));
+    await flush(8);
+    expect((labelled(c, 'Tiêu đề') as HTMLInputElement).value).toBe('Cách rửa bình sữa cho bé');
+    expect(c.querySelector<HTMLInputElement>('[aria-label="Hẹn giờ đăng: ngày"]')!.value).toBe('05/01/2099');
+  });
+
   it('chọn chủ đề thì gửi kèm; AI lỗi thì báo ngay trong ngăn, chữ đã điền còn nguyên', async () => {
     mocks.aiSeo.mockRejectedValue(new ApiError('AI đang soạn bài khác, thử lại sau ít phút', 503));
     const c = await mount();

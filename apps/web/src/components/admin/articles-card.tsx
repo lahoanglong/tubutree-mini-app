@@ -188,7 +188,7 @@ export function ArticlesCard({
         initialWhen={keptWhen}
         onClose={() => open(null)}
         onCreated={(id, when) => open(id, null, when)}
-        onAiDraft={(r) => open(r.article.id, { ok: true, text: seoDoneText(r) })}
+        onAiDraft={(r, when) => open(r.article.id, { ok: true, text: seoDoneText(r) }, when)}
         onDirtyChange={onDirtyChange}
       />
     );
@@ -422,7 +422,7 @@ function ArticleEditor({
   onClose: () => void;
   onCreated: (id: string, when: string) => void;
   /** AI đã soạn và lưu xong một bài nháp: mở bài đó thay cho form đang trống. */
-  onAiDraft: (r: ArticleSeoDraft) => void;
+  onAiDraft: (r: ArticleSeoDraft, when: string) => void;
   onDirtyChange?: (dirty: boolean) => void;
 }) {
   const qc = useQueryClient();
@@ -826,7 +826,7 @@ function ArticleEditor({
           </button>
         </div>
       </div>
-      {aiOpen && <SeoDraftDrawer onDone={onAiDraft} onClose={() => setAiOpen(false)} />}
+      {aiOpen && <SeoDraftDrawer onDone={(r) => onAiDraft(r, when)}onClose={() => setAiOpen(false)} />}
       {loaded?.redirectTo && (
         <div className="mt-3" data-testid="article-redirect-to">
           <Notice tone={loaded.redirectTo.live ? 'info' : 'warning'} role="status">

@@ -147,6 +147,24 @@ describe('/admin/cam-nang: một hàng tab', () => {
     expect(board(c)).toBe('places');
   });
 
+  it('mở thẳng từ link bình luận: tab Bình luận được cuộn vào khung sau khi biết quyền', async () => {
+    const seen: (string | null)[] = [];
+    const proto = Element.prototype as { scrollIntoView?: () => void };
+    const old = proto.scrollIntoView;
+    proto.scrollIntoView = function (this: Element) {
+      seen.push(this.textContent);
+    };
+    window.history.replaceState(null, '', '/admin/cam-nang?xem=binh-luan-cho-duyet');
+    auth.value = { user: { role: 'STAFF' }, status: 'authenticated', initialized: true };
+    try {
+      await mount(['MARKETING']);
+      expect(seen.at(-1)).toBe('Bình luận');
+    } finally {
+      proto.scrollIntoView = old;
+      window.history.replaceState(null, '', '/');
+    }
+  });
+
   it('đang gõ dở mà bấm Lịch đăng cũng hỏi trước', async () => {
     const { c } = await mount();
     click(byText(c, 'button', 'gõ dở'));

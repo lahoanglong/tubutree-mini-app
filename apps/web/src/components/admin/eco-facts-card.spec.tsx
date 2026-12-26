@@ -401,6 +401,36 @@ describe('EcoFactsCard: ba cách thêm nằm sau nút "Thêm sự thật"', () =
   });
 });
 
+describe('EcoFactsCard: lưu một cách thêm khi cách khác còn dở', () => {
+  const submitForm = async () => {
+    const form = document.querySelector('[data-testid="eco-fact-form"]') as HTMLFormElement;
+    act(() => {
+      form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    });
+    await flush(8);
+  };
+
+  it('Nhập tay lưu xong mà "Từ gói Refill" còn chữ: ngăn còn mở ở phần đó, chữ còn nguyên, form nhập tay đã trống', async () => {
+    const { c } = await mount([], { '/admin/eco-facts': (init) => ({ body: init?.method === 'POST' ? row() : { items: [] } }) });
+    await openAdd(c, 'Từ gói Refill');
+    const link = () => document.querySelector<HTMLInputElement>('[data-testid="eco-refill-drafts"] input[type="url"]');
+    typeInto(link(), 'https://tubutree.com/phieu-can/dang-do');
+    const ways = document.querySelector('[role="group"][aria-label="Cách thêm"]')!;
+    click(byText(ways, 'button', 'Nhập tay'));
+    typeInto(document.querySelector('[data-testid="eco-fact-form"] input[type="search"]'), 'refill');
+    await sleep(320);
+    await flush(4);
+    click(document.querySelector('[data-testid="eco-fact-form"] [role="option"]'));
+    await flush(4);
+    typeInto(document.querySelector('[data-testid="eco-fact-form"] input[type="url"]'), 'https://tubutree.com/a');
+    await submitForm();
+    expect(link()?.value).toBe('https://tubutree.com/phieu-can/dang-do');
+    expect(link()!.closest('[hidden]')).toBeNull();
+    expect(document.querySelector<HTMLInputElement>('[data-testid="eco-fact-form"] input[type="url"]')!.value).toBe('');
+    expect(document.body.textContent).toContain('Đã lưu bản nháp.');
+  });
+});
+
 describe('EcoFactsCard: nháp từ danh sách Refill và nguồn nội bộ', () => {
   it('gửi link phiếu cân + ghi chú rồi báo kết quả và về mục Nháp', async () => {
     const { c, calls } = await mount([], { '/admin/eco-facts/refill-drafts': { body: { refillProducts: 11, created: 22, skippedExisting: 0 } } });

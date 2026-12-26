@@ -9,7 +9,7 @@ import { formatVnRange } from '@/lib/admin-campaign-form';
 import { ApiError } from '@/lib/client-api';
 import { getMerchOrder, saveMerchOrder, type MerchOrderItem, type MerchOrderKind, type MerchOrderView } from './api';
 import { movePin } from './editor';
-import { SaveBar, useFocusWhenClean } from './save-bar';
+import { SaveBar, useBarMessage, useFocusWhenClean, type BarMessage } from './save-bar';
 
 const COPY: Record<MerchOrderKind, { noun: string; empty: string; hint: (n: number) => string }> = {
   home_banners: {
@@ -49,7 +49,7 @@ export function MerchOrderPanel({ kind }: { kind: MerchOrderKind }) {
   const [draft, setDraft] = useState<MerchOrderItem[]>([]);
   const [busy, setBusy] = useState(false);
   const [conflict, setConflict] = useState(false);
-  const [message, setMessage] = useState<{ tone: 'success' | 'danger'; text: string } | null>(null);
+  const [message, setMessage] = useState<BarMessage | null>(null);
   const [announce, setAnnounce] = useState('');
   const handles = useRef(new Map<string, HTMLButtonElement>());
   const pendingFocus = useRef<string | null>(null);
@@ -71,6 +71,7 @@ export function MerchOrderPanel({ kind }: { kind: MerchOrderKind }) {
   const saved = view?.items ?? [];
   const dirty = !sameOrder(draft, saved);
   const { region, arm } = useFocusWhenClean(dirty);
+  const shown = useBarMessage(message, dirty);
   const slots = homeSlots(draft, view?.homeLimit ?? 0);
 
   const move = (from: number, to: number, focus: boolean) => {
@@ -124,9 +125,9 @@ export function MerchOrderPanel({ kind }: { kind: MerchOrderKind }) {
           </button>
         </div>
       )}
-      {message && (
-        <Notice tone={message.tone} role={message.tone === 'danger' ? 'alert' : 'status'}>
-          {message.text}
+      {shown && (
+        <Notice tone={shown.tone} role={shown.tone === 'danger' ? 'alert' : 'status'}>
+          {shown.text}
         </Notice>
       )}
     </>

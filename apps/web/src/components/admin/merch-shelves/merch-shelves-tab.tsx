@@ -25,7 +25,7 @@ import {
   type MerchShelfView,
 } from './api';
 import { MerchOrderPanel } from './merch-order-panel';
-import { SaveBar, useFocusWhenClean } from './save-bar';
+import { SaveBar, useBarMessage, useFocusWhenClean, type BarMessage } from './save-bar';
 import { WARNING_TEXT, addPins, draftFromPin, draftFromProduct, draftIssues, isDirty, movePin, previewCards, removePin, toPinInputs, updatePin, type DraftPin } from './editor';
 
 const DEFAULT_KEY = 'home_featured';
@@ -55,7 +55,7 @@ function ShelfPreview({ pins, shelfKey, curated }: { pins: readonly DraftPin[]; 
       </h3>
       <p className="text-xs text-stone-600">
         Theo bản nháp đang sửa; món ẩn, hết hàng, ngoài danh mục hoặc ngoài khung giờ không hiện.{' '}
-        {curated
+        {curated && cards.length > 0
           ? 'Bán chạy nhất chưa đủ số bán thật: khách thấy tiêu đề “Tubu chọn cho bạn” với đúng các món ghim, không đánh số hạng.'
           : 'Sau các món này là danh sách thường như hôm nay.'}
       </p>
@@ -256,7 +256,7 @@ export function MerchShelvesTab() {
           </p>
           <p>Banner, Combo: thứ tự trên Trang chủ, có tác dụng ngay khi lưu.</p>
           <p>Đổi chỗ: kéo số thứ tự, bấm ↑ ↓, hoặc bấm phím mũi tên khi đang đứng ở số thứ tự.</p>
-          <p>Kệ đang tắt thì vẫn xếp và lưu trước được. Quản trị viên bật kệ ở tab Cấu hình, mục Xếp kệ (merch.shelves_enabled).</p>
+          <p>Kệ đang tắt thì vẫn xếp và lưu trước được. Quản trị viên bật kệ ở tab Cấu hình: mở Cài đặt kỹ thuật, tìm merch.shelves_enabled.</p>
         </HelpButton>
       </div>
       {opened.map((m) => (
@@ -282,7 +282,7 @@ function PinShelves() {
   const [loadedFrom, setLoadedFrom] = useState<MerchShelfView | null>(null);
   const [saved, setSaved] = useState<DraftPin[]>([]);
   const [draft, setDraft] = useState<DraftPin[]>([]);
-  const [message, setMessage] = useState<{ tone: 'success' | 'danger' | 'warning' | 'info'; text: string } | null>(null);
+  const [message, setMessage] = useState<BarMessage | null>(null);
   const [conflict, setConflict] = useState(false);
   const [busy, setBusy] = useState<'add' | 'suggest' | 'save' | null>(null);
   const [suggestions, setSuggestions] = useState<MerchProductView[] | null>(null);
@@ -311,6 +311,7 @@ function PinShelves() {
   const status = view?.status ?? overview.data?.status;
   const dirty = isDirty(draft, saved);
   const { region, arm } = useFocusWhenClean(dirty);
+  const shown = useBarMessage(message, dirty);
   const [pickerOpen, setPickerOpen] = useState(false);
   const picker = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -404,9 +405,9 @@ function PinShelves() {
           </button>
         </div>
       )}
-      {message && (
-        <Notice tone={message.tone} role={message.tone === 'danger' ? 'alert' : 'status'}>
-          {message.text}
+      {shown && (
+        <Notice tone={shown.tone} role={shown.tone === 'danger' ? 'alert' : 'status'}>
+          {shown.text}
         </Notice>
       )}
       {issues.length > 0 && (
@@ -423,7 +424,7 @@ function PinShelves() {
 
   return (
     <div className="space-y-3">
-      {status && !status.enabled && <Notice tone="warning">Kệ đang tắt: khách chưa thấy món ghim.</Notice>}
+      {status && !status.enabled && <Notice tone="warning">Kệ đang tắt: khách chưa thấy món ghim. Nhờ quản trị viên bật.</Notice>}
 
       <div className="flex flex-wrap items-start gap-2">
         <div className="min-w-0 flex-1 basis-40 sm:basis-56">

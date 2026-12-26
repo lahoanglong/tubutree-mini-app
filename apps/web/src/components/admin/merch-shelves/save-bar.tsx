@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, type ReactNode } from 'react';
+import { useToastedMessage } from '@/components/admin/admin-toast';
 import { BTN_PRIMARY, BTN_SECONDARY } from '@/components/admin/ui';
 
 /**
@@ -40,6 +41,19 @@ export function SaveBar({
       </div>
     </div>
   );
+}
+
+export type BarMessage = { tone: 'success' | 'danger' | 'warning' | 'info'; text: string };
+
+/**
+ * Lời báo còn phải vẽ trong trang. "Đã lưu" lên toast: thanh lưu vừa biến mất, còn đầu danh sách có thể đã cuộn khỏi màn. Có thay đổi mới thì câu "Đã lưu"
+ * của lần trước không được đứng cạnh nút Lưu.
+ */
+export function useBarMessage(message: BarMessage | null, dirty: boolean): BarMessage | null {
+  const saved = useMemo(() => (message?.tone === 'success' ? { ok: true, text: message.text } : null), [message]);
+  const inline = useToastedMessage(saved);
+  if (message?.tone !== 'success') return message;
+  return inline && !dirty ? message : null;
 }
 
 /** Nút vừa bấm biến mất cùng thanh lưu: đưa focus về vùng danh sách, trừ khi người dùng đã chuyển sang ô khác trong lúc chờ. */
