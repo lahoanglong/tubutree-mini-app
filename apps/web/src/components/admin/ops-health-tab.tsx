@@ -17,6 +17,7 @@ import {
   retryStuckPancakePushes,
   runPancakeSync,
   sendOpsTestEmail,
+  getPartnerB2cFailedOrders,
   type OpsCronJob,
   type OpsEmailChannel,
   type OpsWebhookChannel,
@@ -827,9 +828,20 @@ function HealthBody({
     h.gomdon.backlogOrders.length === 0 &&
     (h.orders?.deliveredEffectsOrders.length ?? 0) === 0 &&
     h.pancake.stuckOrders.length === 0;
+  const needFix = (h.pancake.pushErrors?.data ?? 0) + (h.pancake.pushErrors?.rejected ?? 0);
+  const erp = useQuery({ queryKey: ['admin', 'partner-b2c-failed-orders'], queryFn: getPartnerB2cFailedOrders, enabled: section === 'don-can-xu-ly' });
+  const erpRejected = erp.data?.orders?.length ?? 0;
   return (
     <>
-      {section === 'don-can-xu-ly' && noOrderWork && <p className="text-sm text-stone-600">Không có đơn hay tin báo nào đang kẹt.</p>}
+      {section === 'don-can-xu-ly' && needFix > 0 && (
+        <p className="text-sm text-stone-700">
+          {needFix} đơn cần sửa mới đẩy được lên Pancake.{' '}
+          <a href="/admin?tab=orders&pancake=unsynced" className="inline-flex min-h-[44px] items-center font-medium underline">
+            Mở đơn chưa lên Pancake
+          </a>
+        </p>
+      )}
+      {section === 'don-can-xu-ly' && noOrderWork && needFix === 0 && erpRejected === 0 && <p className="text-sm text-stone-600">Không có đơn hay tin báo nào đang kẹt.</p>}
       {section === 'ket-noi' && (
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
         <Card
@@ -1106,7 +1118,7 @@ function HealthBody({
             </li>
           ))}
           <li className="py-2 text-xs text-stone-500">
-            Hệ thống tự thử lại; quá 60 phút đơn được đẩy sang kho kèm ghi chú tạo vận đơn tay. Kiểm kết nối Gomdon ở thẻ trên.
+            Hệ thống tự thử lại; quá 60 phút đơn được đẩy sang kho kèm ghi chú tạo vận đơn tay. Kiểm kết nối Gomdon ở tab Kết nối.
           </li>
         </ListSection>
       )}

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { writeUrlState } from '@/app/admin/admin-url-state';
 import { OpsHealthTab } from './ops-health-tab';
 import { byText, click, flush, mockFetch, render, type Rendered } from '@/test-utils/dom';
 
@@ -20,7 +21,7 @@ const HEALTH = {
   pancake: { configured: true, lastPushOkAt: null, lastWebhookAt: null, lastWebhookProcessedAt: null, webhookFailedOpen: 0, webhookStuck: 0, failedEvents: [], unsynced: 0, stuck: 0, stuckOrders: [], attention: 0, attentionOrders: [], catalog: { lastOkAt: null, lastErrorAt: null, lastError: null } },
   gomdon: { configured: true, connection: null, credentialsRejected: false, lastWebhookAt: null, webhookFailedOpen: 0, failedEvents: [], openAlerts: 0, alerts: [], attention: 0, backlog: 0, backlogOrders: [] },
   queues: { ok: true, items: [] },
-  cronJobs: [],
+  cronJobs: [{ job: 'ops.alerts', lastOutcome: 'OK', lastError: null, lastErrorAt: null, lastFinishedAt: '2026-12-26T02:55:00.000Z', lastStartedAt: '2026-12-26T02:55:00.000Z', lastSuccessAt: '2026-12-26T02:55:00.000Z', consecutiveFailures: 0, lastErrorCount: 0 }],
   problems: [],
 };
 
@@ -112,6 +113,52 @@ describe('Sức khoẻ hệ thống: chỉ hiện chỗ lệch', () => {
     await click(byText(c, 'button', 'Xem đơn')!);
     expect(window.location.hash).toBe('#don-can-xu-ly');
     expect(c.textContent).toContain('TB-1');
+  });
+
+  it('MSS hỏng mà chưa tới ngưỡng vẫn thành dòng: biến sai dạng, cờ chưa hiệu lực, mất Redis, kéo dở dang, đẩy lỗi', async () => {
+    const c = await mount({
+      '/admin/ops/health': {
+        body: {
+          ...HEALTH,
+          mss: {
+            configured: false,
+            env: { MSS_BASE_URL: 'invalid', MSS_KEY_ID: 'ok', MSS_OUTBOUND_SECRET: 'ok', MSS_INBOUND_SECRET: 'ok', MSS_INBOUND_SECRET_PREV: 'missing' },
+            flags: [{ flag: 'orderEvents', key: 'mss.order_events', enabled: true, capability: 'order_events', capabilityPublished: false, effective: false }],
+            health: null,
+            circuit: { state: 'closed', sharedStore: 'unavailable' },
+          },
+        },
+      },
+      '/admin/mss/catalog': { body: { ...CATALOG, enabled: true, effective: true, lastStatus: 'partial', lastError: 'trang 3 trả 502', push: { at: HEALTH.generatedAt, status: 'failed', error: 'tồn sai dạng', stats: null } } },
+    });
+    const ids = [...c.querySelectorAll('[data-health-line]')].map((r) => r.getAttribute('data-health-line'));
+    expect(ids).toEqual(['mss.env', 'mss.flags', 'mss.redis', 'mss.catalog', 'mss.push']);
+  });
+
+  it('sổ việc tự chạy trống (API nuốt lỗi đọc) không được coi là bình thường', async () => {
+    const c = await mount({ '/admin/ops/health': { body: { ...HEALTH, cronJobs: [] } } });
+    expect(c.textContent).not.toContain('bình thường');
+    expect(c.querySelector('[data-health-line="cron.read"]')).not.toBeNull();
+  });
+
+  it('đơn cần sửa mà chưa kẹt: tab đơn không nói "không có đơn", có lối sang danh sách đơn', async () => {
+    const c = await mount({ '/admin/ops/health': { body: { ...HEALTH, pancake: { ...HEALTH.pancake, pushErrors: { transient: 0, data: 1, rejected: 0, config: 0 } } } } });
+    await click(byText(c, 'button', 'Xem đơn')!);
+    expect(c.textContent).not.toContain('Không có đơn hay tin báo nào đang kẹt');
+    expect(c.querySelector('a[href="/admin?tab=orders&pancake=unsynced"]')).not.toBeNull();
+  });
+
+  it('có đơn ERP bị từ chối thì tab đơn không nói "không có đơn"', async () => {
+    const c = await mount({ '/admin/partner-b2c/failed-orders': { body: { orders: [{ externalRef: 'TB-1', kind: 'tao', reason: 'timeout', attempts: 1, failedAt: null }] } } }, { partnerFailedFirst: true });
+    expect(c.textContent).not.toContain('Không có đơn hay tin báo nào đang kẹt');
+  });
+
+  it('bấm lại mục Sức khoẻ hệ thống trên menu không làm mất tab sau dấu #; sang mục khác thì bỏ', () => {
+    window.history.replaceState(null, '', '/admin?tab=opsHealth#mo-ban');
+    writeUrlState('opsHealth', '');
+    expect(window.location.hash).toBe('#mo-ban');
+    writeUrlState('users', '');
+    expect(window.location.hash).toBe('');
   });
 
   it('mở từ thẻ ở Hôm nay thì vào thẳng tab đơn', async () => {

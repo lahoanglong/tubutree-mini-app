@@ -1147,6 +1147,7 @@ for (const frame of FRAMES) {
       await shot(page, 'suc-khoe', 'tin-bao-don-ket');
 
       // Công cụ vận hành: chưa cấu hình Pancake nên đồng bộ báo lỗi bằng tiếng Việt, không treo.
+      await page.getByRole('tab', { name: 'Kết nối' }).click();
       await page.getByRole('button', { name: 'Đồng bộ danh mục Pancake', exact: true }).click();
       const dialog = page.getByRole('alertdialog');
       await expect(dialog).toContainText('Đồng bộ danh mục Pancake ngay?');

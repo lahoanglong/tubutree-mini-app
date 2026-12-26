@@ -61,5 +61,12 @@ export function healthLines(h: OpsHealth): HealthLine[] {
   add(mss === null, 'mss.read', 'Không đọc được kết nối MSS', 'ket-noi');
   add(mss?.health?.ok === false, 'mss.health', 'MSS không phản hồi', 'ket-noi', mss?.health?.error);
   add(mss?.circuit.state === 'open', 'mss.circuit', 'Cầu dao MSS đang ngắt', 'ket-noi');
+  // Biến sai dạng làm API thôi dò MSS nên không có health lỗi nào để báo: phải đọc thẳng trạng thái biến và cờ.
+  const badEnv = Object.entries(mss?.env ?? {}).filter(([, s]) => s === 'invalid').map(([k]) => k);
+  const onFlags = mss?.flags?.filter((f) => f.enabled) ?? [];
+  add(badEnv.length > 0 || (onFlags.length > 0 && mss?.configured === false), 'mss.env', 'Biến môi trường MSS thiếu hoặc sai dạng', 'ket-noi', badEnv.join(', ') || undefined);
+  const idle = onFlags.filter((f) => !f.effective).map((f) => f.key);
+  add(idle.length > 0, 'mss.flags', 'Cờ MSS đang bật nhưng chưa có hiệu lực', 'ket-noi', idle.join(', '));
+  add(mss?.circuit.sharedStore === 'unavailable', 'mss.redis', 'Cầu dao MSS mất kết nối Redis', 'ket-noi');
   return lines;
 }

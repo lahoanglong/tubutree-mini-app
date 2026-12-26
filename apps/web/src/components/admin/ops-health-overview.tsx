@@ -57,8 +57,8 @@ const GO_LABEL: Record<HealthTab, string> = {
  */
 function useSideLines(isAdmin: boolean): { lines: HealthLine[]; pending: boolean } {
   const partner = useQuery({ queryKey: ['admin', 'partner-b2c-failed-orders'], queryFn: getPartnerB2cFailedOrders, refetchInterval: 60_000, enabled: isAdmin });
-  const events = useQuery({ queryKey: ['admin-mss-order-events'], queryFn: getMssOrderEvents, enabled: isAdmin });
-  const catalog = useQuery({ queryKey: ['admin-mss-catalog'], queryFn: getMssCatalog, enabled: isAdmin });
+  const events = useQuery({ queryKey: ['admin-mss-order-events'], queryFn: getMssOrderEvents, refetchInterval: 60_000, enabled: isAdmin });
+  const catalog = useQuery({ queryKey: ['admin-mss-catalog'], queryFn: getMssCatalog, refetchInterval: 60_000, enabled: isAdmin });
   const lines: HealthLine[] = [];
   const add = (id: string, text: string, go: HealthTab, detail?: string | null) => lines.push({ id, tone: 'warning', text, go, detail: detail ?? undefined });
   const rejected = partner.data?.orders?.length ?? 0;
@@ -68,7 +68,9 @@ function useSideLines(isAdmin: boolean): { lines: HealthLine[]; pending: boolean
   if (events.isError) add('mss.events.read', 'Không đọc được tin đơn qua MSS', 'ket-noi');
   else if (failed > 0) add('mss.events', `${failed} tin đơn qua MSS gửi hỏng trong 24 giờ`, 'ket-noi');
   if (catalog.isError) add('mss.catalog.read', 'Không đọc được nội dung từ MSS', 'ket-noi');
-  else if (catalog.data?.enabled && catalog.data.lastStatus === 'failed') add('mss.catalog', 'Kéo nội dung từ MSS lỗi', 'ket-noi', catalog.data.lastError);
+  else if (catalog.data?.enabled && (catalog.data.lastStatus === 'failed' || catalog.data.lastError)) add('mss.catalog', 'Kéo nội dung từ MSS lỗi', 'ket-noi', catalog.data.lastError);
+  const push = catalog.data?.push;
+  if (push && (catalog.data?.enabled || catalog.data?.stockSync?.enabled) && (push.status === 'failed' || push.error)) add('mss.push', 'MSS đẩy nội dung hoặc tồn kho lỗi', 'ket-noi', push.error);
   return { lines, pending: isAdmin && (partner.isPending || events.isPending || catalog.isPending) };
 }
 
@@ -101,6 +103,8 @@ export function HealthOverview({
     detail: `${j.lastError ?? cronOutcome(j)} · ${formatDateTime(j.lastErrorAt ?? j.lastFinishedAt)} · lỗi liên tiếp ${j.consecutiveFailures}`,
     go: 'viec-tu-chay',
   }));
+  // API nuốt lỗi đọc sổ việc tự chạy và trả mảng rỗng; shop đang chạy thì sổ không bao giờ trống.
+  if (h?.cronJobs?.length === 0) cronLines.push({ id: 'cron.read', tone: 'warning', text: 'Sổ việc tự chạy trống hoặc không đọc được', go: 'viec-tu-chay' });
   const lines = [...(h ? healthLines(h) : []), ...cronLines, ...side.lines];
 
   if (lines.length === 0) {
