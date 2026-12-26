@@ -1,8 +1,9 @@
 'use client';
 
 import { hideBrokenImage } from '@tubutree/app-core/image-fallback';
-import { useRef, useState, type ReactNode } from 'react';
+import { useId, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
+import { Search } from 'lucide-react';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   STOREFRONT_STATUS_FILTERS,
@@ -99,6 +100,7 @@ export function StorefrontsTab({ initialStatus = '' }: { initialStatus?: Storefr
   const [draft, setDraft] = useState('');
   const [q, setQ] = useState('');
   const [openId, setOpenId] = useState<string | null>(null);
+  const searchId = useId();
   const qc = useQueryClient();
   const [quickFailure, setQuickFailure] = useState<string | null>(null);
   const quickActing = useRef(false);
@@ -153,47 +155,61 @@ export function StorefrontsTab({ initialStatus = '' }: { initialStatus?: Storefr
   const view = mergeQueuePages(list.data?.pages, false);
   const more = usePressLock(() => (list.isFetchingNextPage ? undefined : list.fetchNextPage()));
   const changedCount = list.data?.pages[0]?.changedAfterApproval;
+  const [searchOpen, setSearchOpen] = useState(false);
+  // Đang tìm hoặc đang lọc loại thì không giấu ô: danh sách ngắn đi phải thấy được vì sao.
+  const showSearch = searchOpen || !!q || !!type;
+  const countText = (n: number | undefined) => (n ? ` (${n})` : '');
+  const statusCount = (k: StorefrontStatusFilter | '') => {
+    if (k === 'PENDING_APPROVAL' && pendingCount !== undefined) return pendingCount;
+    return !changedOnly && status === k && list.data ? view.total : undefined;
+  };
 
   return (
     <div>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-base font-semibold text-stone-900">Gian hàng ({list.data ? view.total : 0})</h2>
-        <button type="button" onClick={() => void list.refetch()} className={BTN_XS_SECONDARY}>
-          Làm mới
-        </button>
-      </div>
-
-      <div role="group" aria-label="Lọc theo trạng thái" className="mt-3 flex flex-wrap gap-2">
-        {STOREFRONT_STATUS_FILTERS.map((f) => (
+      <div className="flex items-center gap-2">
+        <div role="group" aria-label="Lọc theo trạng thái" className="flex min-w-0 flex-1 gap-2 overflow-x-auto">
+          {STOREFRONT_STATUS_FILTERS.map((f) => (
+            <button
+              key={f.k || 'all'}
+              type="button"
+              aria-pressed={!changedOnly && status === f.k}
+              onClick={() => {
+                setChangedOnly(false);
+                setStatus(f.k);
+              }}
+              className={`${chipClass(!changedOnly && status === f.k)} shrink-0`}
+            >
+              {f.label}
+              {countText(statusCount(f.k))}
+            </button>
+          ))}
           <button
-            key={f.k || 'all'}
             type="button"
-            aria-pressed={!changedOnly && status === f.k}
+            aria-pressed={changedOnly}
             onClick={() => {
-              setChangedOnly(false);
-              setStatus(f.k);
+              setChangedOnly(true);
+              setStatus('');
             }}
-            className={chipClass(!changedOnly && status === f.k)}
+            className={`${chipClass(changedOnly)} shrink-0`}
           >
-            {f.label}
-            {f.k === 'PENDING_APPROVAL' && pendingCount !== undefined ? ` (${pendingCount})` : ''}
+            Đổi sau duyệt{countText(changedCount)}
           </button>
-        ))}
+        </div>
         <button
           type="button"
-          aria-pressed={changedOnly}
-          onClick={() => {
-            setChangedOnly(true);
-            setStatus('');
-          }}
-          className={chipClass(changedOnly)}
+          aria-label="Tìm và lọc theo loại"
+          aria-expanded={showSearch}
+          aria-controls={searchId}
+          onClick={() => setSearchOpen((v) => !v)}
+          className={`${BTN_XS_SECONDARY} inline-flex min-w-11 shrink-0 items-center justify-center lg:hidden`}
         >
-          Đổi sau duyệt{changedCount !== undefined ? ` (${changedCount})` : ''}
+          <Search aria-hidden="true" className="h-4 w-4" />
         </button>
       </div>
 
       <form
-        className="mt-3 flex flex-wrap items-center gap-2"
+        id={searchId}
+        className={`mt-2 flex-wrap items-center gap-2 lg:flex ${showSearch ? 'flex' : 'hidden'}`}
         onSubmit={(e) => {
           e.preventDefault();
           setQ(draft);
@@ -221,7 +237,7 @@ export function StorefrontsTab({ initialStatus = '' }: { initialStatus?: Storefr
         </button>
       </form>
 
-      <div className="mt-4 space-y-3">
+      <div className="mt-2 space-y-3">
         {quickFailure && <Notice tone="danger" role="alert">{quickFailure}</Notice>}
         {list.isLoading && <ListSkeleton label="Đang tải danh sách gian hàng" rows={4} className="h-20" />}
         {list.isError && <LoadError onRetry={() => list.refetch({ cancelRefetch: false })} retrying={list.isFetching}>Không tải được danh sách gian hàng.</LoadError>}

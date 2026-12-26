@@ -57,19 +57,9 @@ export function MerchantProductsTab({ focusConsignment = false }: { focusConsign
 
   return (
     <div>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-base font-semibold text-stone-900">
-          Sản phẩm đối tác gửi duyệt ({q.data ? view.total : 0})
-        </h2>
-        <button
-          onClick={() => void q.refetch()}
-          className={BTN_XS_SECONDARY}
-        >
-          Làm mới
-        </button>
-      </div>
+      <h3 className="sr-only">Sản phẩm đối tác gửi duyệt{q.data ? ` (${view.total})` : ''}</h3>
       {conflict && conflictRowGone && (
-        <div className="mt-4">
+        <div className="mb-4">
           <Notice tone="warning" role="alert">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="min-w-0">
@@ -82,13 +72,11 @@ export function MerchantProductsTab({ focusConsignment = false }: { focusConsign
           </Notice>
         </div>
       )}
-      <div className="mt-4 space-y-4">
+      <div className="space-y-4">
         {q.isLoading && <ListSkeleton label="Đang tải danh sách sản phẩm gian hàng" rows={4} className="h-16" />}
         {q.isError && <LoadError onRetry={() => q.refetch({ cancelRefetch: false })} retrying={q.isFetching}>Không tải được danh sách sản phẩm đối tác.</LoadError>}
         {q.data && view.items.length === 0 && (
-          <p className="rounded-card border border-stone-200 bg-stone-0 p-6 text-center text-sm text-stone-500">
-            Không có sản phẩm đối tác nào đang chờ duyệt.
-          </p>
+          <p className="py-2 text-sm text-stone-500">Không có sản phẩm đối tác nào đang chờ duyệt.</p>
         )}
         {view.items.map((p) => (
           <MerchantProductRow key={p.id} item={p} refreshing={refreshing} onConflict={setConflict} />
@@ -187,11 +175,14 @@ function LinkedMerchantProducts({ focusConsignment, listSettled }: { focusConsig
   });
   const rows = q.data?.data ?? [];
   const pendingCount = pendingQ.data?.meta.total ?? 0;
+  const failed = q.isError || pendingQ.isError;
+  if (!focusConsignment && filter === 'ALL' && rows.length === 0 && pendingCount === 0 && !failed && !notice) return null;
   return (
     <section ref={section} tabIndex={-1} className="mt-8 scroll-mt-20 outline-none lg:scroll-mt-4" aria-label="Sản phẩm đối tác đang liên kết mã Pancake">
-      <h2 className="text-base font-semibold text-stone-900">
-        {filter === 'PENDING' ? 'Hàng ký gửi chờ xác nhận' : 'Đang liên kết mã Pancake'} ({q.data?.meta.total ?? 0})
-      </h2>
+      <h3 className="text-base font-semibold text-stone-900">
+        {filter === 'PENDING' ? 'Hàng ký gửi chờ xác nhận' : 'Đang liên kết mã Pancake'}
+        {q.data ? ` (${q.data.meta.total})` : ''}
+      </h3>
       <p className="mt-1 text-xs text-stone-500">
         Sản phẩm đối tác &quot;Tubu giao hộ&quot; đang dùng chung mã hàng trong kho Tubu. Gỡ liên kết thì mã hàng trả về sản phẩm gốc và sản phẩm đối tác ngừng bán.
         Liên kết nhận lại hàng Tubu đang bán chỉ được tính tiền cho đối tác sau khi bạn xác nhận đó là hàng ký gửi.
@@ -201,7 +192,7 @@ function LinkedMerchantProducts({ focusConsignment, listSettled }: { focusConsig
           Tất cả
         </button>
         <button type="button" aria-pressed={filter === 'PENDING'} onClick={() => setFilter('PENDING')} className={chipClass(filter === 'PENDING')}>
-          Chờ xác nhận ký gửi ({pendingCount})
+          Chờ xác nhận ký gửi{pendingCount > 0 ? ` (${pendingCount})` : ''}
         </button>
       </div>
       {notice && (
@@ -212,6 +203,7 @@ function LinkedMerchantProducts({ focusConsignment, listSettled }: { focusConsig
         </div>
       )}
       {q.isError && <LoadError onRetry={() => q.refetch({ cancelRefetch: false })} retrying={q.isFetching}>Không tải được danh sách đang liên kết.</LoadError>}
+      {pendingQ.isError && !q.isError && <LoadError onRetry={() => pendingQ.refetch({ cancelRefetch: false })} retrying={pendingQ.isFetching}>Không đếm được hàng chờ xác nhận ký gửi.</LoadError>}
       {q.data && rows.length === 0 && (
         <p className="mt-2 text-sm text-stone-500">
           {filter === 'PENDING' ? 'Không còn liên kết nào chờ xác nhận hàng ký gửi.' : 'Chưa có sản phẩm đối tác nào liên kết mã Pancake.'}

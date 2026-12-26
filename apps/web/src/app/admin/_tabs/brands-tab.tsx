@@ -32,65 +32,85 @@ import { UserPicker } from '@/components/admin/user-picker';
 import { BTN_LINK, BTN_LINK_DANGER, BTN_PRIMARY, BTN_SECONDARY, FIELD_CLASS, LoadError, Field, INPUT_CLASS, TOUCH_H, ToneBadge } from '@/components/admin/ui';
 import { actionErrorText } from '@/lib/admin-error-text';
 import { VND_AMOUNT_ERROR, vndInvalid, vndNum } from '@/lib/vnd-amount';
-import { BUSY_CLASS, Empty, useDeleteConfirm, isInputRejection, localDateIso, CARD_CLASS, LIST_ITEM_CLASS } from './shared';
+import type { AdminMsg } from '@/components/admin/admin-toast';
+import { BUSY_CLASS, CreateDrawer, Empty, ListHeader, tabLoading, useDeleteConfirm, isInputRejection, localDateIso, CARD_CLASS, LIST_ITEM_CLASS } from './shared';
 
 export function BrandsTab() {
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ['admin-brands'], queryFn: listBrands });
   const [form, setForm] = useState({ name: '', tagline: '' });
-  // Lỗi của mọi lệnh ghi trên tab (tạo nhãn và các nút trong từng hàng nhãn) nằm ở đây chứ không trong hàng: sau 404/409 danh sách nhãn tải lại và hàng
+  const [adding, setAdding] = useState(false);
+  const [msg, setMsg] = useState<AdminMsg | null>(null);
+  // Lỗi của các nút trong từng hàng nhãn nằm ở đây chứ không trong hàng: sau 404/409 danh sách nhãn tải lại và hàng
   // có thể biến mất, lời lỗi đặt trong hàng sẽ biến mất theo trước khi người dùng đọc.
   const [err, setErr] = useState<string | null>(null);
+  // Không dùng `create.error`: nó chỉ có sau khi `onError` tải xong danh sách, lời lỗi sẽ hiện trễ.
+  const [createErr, setCreateErr] = useState<unknown>(null);
   const refreshBrands = () => qc.invalidateQueries({ queryKey: ['admin-brands'] });
   const create = useLockedMutation({
     mutationFn: () => createBrand({ name: form.name.trim(), tagline: form.tagline.trim() || undefined }),
     onMutate: () => {
-      setErr(null);
+      setCreateErr(null);
     },
-    // Khoá giữ tới khi danh sách nhãn mới về (tối đa `settleWithin`): form đã xoá nên nhả sớm thì gõ lại và chạm lại tạo thêm một nhãn.
+    // Khoá giữ tới khi danh sách nhãn mới về (tối đa `settleWithin`): mở lại form ngay sau khi tạo thì nút vẫn bận, không tạo trùng.
     onSuccess: () => {
+      setMsg({ ok: true, text: `Đã thêm nhãn ${form.name.trim()}.` });
       setForm({ name: '', tagline: '' });
+      setAdding(false);
       return settleWithin(refreshBrands());
     },
-    // 400 là lỗi nhập của form tạo nhãn (lời lỗi ngay dưới form): không tải lại; 404/409 mới là dữ liệu cũ.
+    // 400 là lỗi nhập của form tạo nhãn: không tải lại; 404/409 mới là dữ liệu cũ.
     onError: (e) => {
-      setErr(actionErrorText(e));
+      setCreateErr(e);
       return reloadWhenStale(e, refreshBrands, true);
     },
   });
-  const cell = 'grow basis-full sm:basis-48';
   const field = `${INPUT_CLASS} ${TOUCH_H}`;
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-end gap-2 rounded-card border border-stone-200 bg-stone-0 p-3">
-        <div className={cell}>
-          <Field label="Tên nhãn">
-            <input placeholder="Tên nhãn (vd Dừa Bến Tre)" maxLength={120} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className={field} />
-          </Field>
-        </div>
-        <div className={cell}>
-          <Field label="Tagline (câu giới thiệu ngắn)">
-            <input placeholder="Tagline" maxLength={200} value={form.tagline} onChange={(e) => setForm({ ...form, tagline: e.target.value })} className={field} />
-          </Field>
-        </div>
-        <button
-          onClick={() => create.mutate()}
-          disabled={!form.name.trim() && !create.isPending}
-          aria-busy={create.isPending || undefined}
-          aria-disabled={create.isPending || undefined}
-          className={`${BTN_PRIMARY} ${BUSY_CLASS}`}
-        >Tạo nhãn</button>
-      </div>
+    <div className="space-y-3">
+      <ListHeader
+        title={q.data?.length ? `${q.data.length} nhãn hàng` : 'Nhãn hàng'}
+        action="Thêm nhãn"
+        onAction={() => {
+          setMsg(null);
+          setCreateErr(null);
+          setAdding(true);
+        }}
+        msg={msg}
+      />
       {err && <p role="alert" className="text-sm text-danger-fg">{err}</p>}
 
       <div className="space-y-3">
+        {q.isLoading && tabLoading()}
         {q.isError && <LoadError message="Không tải được danh sách nhãn hàng." onRetry={() => q.refetch()} />}
         {q.data?.map((b) => <BrandRow key={b.id} brand={b} report={setErr} />)}
-        {q.data?.length === 0 && <Empty>Chưa có nhãn hàng. Tạo nhãn đầu tiên ở trên.</Empty>}
+        {q.data?.length === 0 && <Empty>Chưa có nhãn hàng. Bấm &quot;Thêm nhãn&quot; để thêm nhãn đầu tiên.</Empty>}
       </div>
 
       <DealerRewardsSection />
+      {adding && (
+        <CreateDrawer
+          title="Thêm nhãn"
+          dirty={!!form.name.trim() || !!form.tagline.trim()}
+          canSubmit={!!form.name.trim() || create.isPending}
+          pending={create.isPending}
+          pendingLabel="Đang thêm…"
+          error={createErr}
+          onSubmit={() => create.mutate()}
+          onClose={() => {
+            setForm({ name: '', tagline: '' });
+            setAdding(false);
+          }}
+        >
+          <Field label="Tên nhãn">
+            <input placeholder="Tên nhãn (vd Dừa Bến Tre)" maxLength={120} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className={field} />
+          </Field>
+          <Field label="Tagline (câu giới thiệu ngắn)">
+            <input placeholder="Tagline" maxLength={200} value={form.tagline} onChange={(e) => setForm({ ...form, tagline: e.target.value })} className={field} />
+          </Field>
+        </CreateDrawer>
+      )}
     </div>
   );
 }

@@ -599,20 +599,20 @@ describe('admin/page — khung, đăng nhập, thanh tab', () => {
       'Cài đặt',
     ]);
     const items = [...nav.querySelectorAll('button:not([aria-expanded])')];
-    expect(items).toHaveLength(49);
+    expect(items).toHaveLength(46);
     expect(new Set(items.map(navLabel)).size, 'mỗi mục một chỗ').toBe(items.length);
     for (const b of items) expect(b.className).toContain('min-h-[44px]');
     const group = (label: string) =>
       [...nav.querySelector(`[role="group"][aria-label="${label}"]`)!.querySelectorAll('button:not([aria-expanded])')].map(navLabel);
     expect(group('Đại lý và đối tác')).toEqual(
-      expect.arrayContaining(['Lịch sử giá đại lý', 'Hoa hồng & giá sỉ', 'Đại lý & công nợ', 'Gian hàng']),
+      expect.arrayContaining(['Lịch sử giá đại lý', 'Hoa hồng & giá sỉ', 'Đại lý & công nợ', 'Đối tác']),
     );
     expect(group('Bán hàng')).toContain('Kiểm tra catalog');
     expect(group('Bán hàng')).toContain('Xếp kệ');
     expect(group('Bán hàng')).toContain('Cặp Refill');
     expect(group('Hay dùng')).toEqual(['Hôm nay', 'Đơn hàng', 'Sản phẩm', 'Cấu hình']);
     expect(group('Khách hàng')).toContain('Người dùng');
-    expect(group('Đại lý và đối tác')).toEqual(expect.arrayContaining(['Đại lý', 'Duyệt SP đối tác']));
+    expect(group('Đại lý và đối tác')).toEqual(expect.arrayContaining(['Đại lý', 'Đối tác']));
     expect(group('Cài đặt')).toEqual(['Sức khoẻ hệ thống']);
     expect(group('Khuyến mãi và điểm')).toEqual(['Mã giảm giá', 'Giờ vàng', 'Tích điểm tại quầy', 'Tích điểm đơn sàn', 'Chiến dịch', 'Combo và mua kèm']);
     expect(group('Đổi rác và game')).toEqual(['Đổi rác', 'Nhiệm vụ']);
@@ -721,6 +721,11 @@ describe('admin/page — khung, đăng nhập, thanh tab', () => {
       // "Cấu hình" đứng nhóm đầu và có các chữ này trong từ khoá: mục mang đúng tên vẫn phải được chọn trước.
       ['hoa hồng', 'commissionRates'],
       ['đối tác', 'merchantProducts'],
+      // Tên cũ của bốn màn đã gộp vào mục "Đối tác".
+      ['Duyệt SP đối tác', 'merchantProducts'],
+      ['Gian hàng', 'storefronts'],
+      ['Đơn đối tác & đối soát', 'merchantFulfilment'],
+      ['Nhãn hàng', 'brands'],
     ] as const) {
       typeInto(search, name);
       act(() => {
@@ -2308,12 +2313,13 @@ describe('admin/page — tab Nhãn hàng', () => {
 
   it('form tạo nhãn: ô nhập/nút cao 44px, khoá tới khi có tên, gửi đúng dữ liệu', async () => {
     const { container } = await openBrands();
-    const create = btn(container, 'Tạo nhãn');
+    const drawer = openCreateDrawer(container, 'Thêm nhãn');
+    const create = btn(drawer, 'Thêm nhãn');
     expect(create.disabled).toBe(true);
     expect(create.className).toContain('bg-forest-600');
     expect(create.className).toContain('min-h-[44px]');
-    const name = container.querySelector('input[placeholder^="Tên nhãn"]')!;
-    const tagline = container.querySelector('input[placeholder="Tagline"]')!;
+    const name = drawer.querySelector('input[placeholder^="Tên nhãn"]')!;
+    const tagline = drawer.querySelector('input[placeholder="Tagline"]')!;
     for (const el of [name, tagline]) {
       expect(el.className).toContain('min-h-[44px]');
       expect(el.className).toContain('border-stone-450');
@@ -2324,6 +2330,8 @@ describe('admin/page — tab Nhãn hàng', () => {
     click(create);
     await flush();
     expect(mocks.createBrand).toHaveBeenCalledWith({ name: 'Dừa Bến Tre', tagline: undefined });
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    expect(container.textContent).toContain('Đã thêm nhãn Dừa Bến Tre.');
   });
 
   it('mở Quản lý nhãn: chữ nhìn thấy bằng tiếng Việt, không còn "verified", "Proof URL", "(publish)"', async () => {
@@ -3973,7 +3981,7 @@ describe('admin/page — nhóm việc MARKETING và KE_TOAN (D1-05)', () => {
       'Thưởng đại lý',
       'Đại lý & công nợ',
       'Thuế TNCN hoa hồng',
-      'Đơn đối tác & đối soát',
+      'Đối tác',
     ]);
     expect(mocks.refundsCalls).toBeGreaterThan(0);
   });
@@ -5214,7 +5222,7 @@ describe('admin/page: Hôm nay, đơn chuyển khoản, người dùng thật (R
     const quick = container.querySelector('nav[aria-label="Mục quản trị"]')!;
     const badge =(label: string) => [...quick.querySelectorAll('button')].find((b) => navLabel(b) === label)!.querySelector('[data-inbox-badge]')?.textContent;
     expect(badge('Cộng đồng')).toContain('7');
-    expect(badge('Gian hàng')).toContain('2');
+    expect(badge('Đối tác')).toContain('2');
     expect(badge('Sản phẩm')).toContain('4');
     expect(badge('Đơn hàng')).toContain('10');
     expect(badge('Hôm nay')).toBeDefined();

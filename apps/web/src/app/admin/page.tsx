@@ -20,6 +20,7 @@ import { firstAttentionPart } from '@/lib/external-claims';
 import { OrdersMssBanner } from './orders-mss-banner';
 import { usePublicConfig } from '@/lib/use-public-config';
 import type { ConfigSectionId } from '@/components/admin/config-section-tabs';
+import { PartnerTabs } from '@/components/admin/partner-tabs';
 import { TabErrorBoundary } from '@/components/admin/tab-error-boundary';
 import { CustomerRefundsPendingBadge } from '@/components/admin/customer-refunds-badge';
 import { AccountDeletionPanel } from '@/components/admin/account-deletion-panel';
@@ -45,6 +46,9 @@ import {
   WASTE_INBOX_SEEDS,
   adminNavGroups,
   configSectionForQuery,
+  isPartnerTab,
+  partnerTabForQuery,
+  partnerTabsFor,
   isTabKey,
   TABS,
   type Tab,
@@ -456,6 +460,7 @@ export default function AdminPage() {
   const allowed: ReadonlySet<Tab> = isAdmin ? adminTabs(noel) : staffTabs(accessQ.data?.staffPermissions ?? []);
   const groups = adminNavGroups(isAdmin ? adminTabs(noel, true) : allowed, isAdmin, accessQ.data?.staffPermissions ?? []);
   const active: Tab = allowed.has(tab) ? tab : firstAllowedTab(allowed);
+  const partnerTabs = partnerTabsFor(allowed);
   const canReviewReturns = isAdmin || (accessQ.data?.staffPermissions ?? []).includes('CSKH');
   const canReceiveReturns = isAdmin || (accessQ.data?.staffPermissions ?? []).includes('KHO');
   const returnsDefault: ReturnsFilter = canReceiveReturns && !canReviewReturns ? 'TO_RECEIVE' : 'REQUESTED';
@@ -477,22 +482,24 @@ export default function AdminPage() {
       <div className="lg:flex lg:items-start lg:gap-6">
         <AdminNav
           groups={groups}
-          active={active}
+          active={isPartnerTab(active) ? (partnerTabs[0]?.k ?? active) : active}
           onSelect={(k) => {
             if (isTabKey(k)) setTab(k);
           }}
           onSearchSelect={(k, query) => {
             const section = k === 'config' ? configSectionForQuery(query) : null;
             if (section) openConfig(section);
-            else if (isTabKey(k)) setTab(k);
+            else if (isTabKey(k)) setTab((isPartnerTab(k) && partnerTabForQuery(query, partnerTabs)) || k);
           }}
           onIntent={(k) => {
             if (isTabKey(k)) preloadTab(k);
           }}
           summaryBadge={<InboxBadge tab="inbox" enabled={allowed.has('inbox')} />}
-          badge={(k) => (!isTabKey(k) && k !== 'guide' ? null : k === 'customerRefunds' ? <CustomerRefundsPendingBadge /> : <InboxBadge tab={k} enabled={allowed.has('inbox')} />)}
+          badge={(k) => (!isTabKey(k) && k !== 'guide' ? null : k === 'customerRefunds' ? <CustomerRefundsPendingBadge /> : <InboxBadge tab={k} tabs={isPartnerTab(k) ? partnerTabs.map((t) => t.k) : undefined} enabled={allowed.has('inbox')} />)}
         />
         <div className="mt-4 min-w-0 flex-1 lg:mt-0">
+          {/* Ngoài TabErrorBoundary: một tab hỏng hay đang tải mã thì vẫn sang được tab khác. */}
+          {isPartnerTab(active) && <PartnerTabs tabs={partnerTabs} active={active} onSelect={setTab} inboxEnabled={allowed.has('inbox')} />}
           <TabErrorBoundary key={active} tabLabel={TABS.find((t) => t.k === active)?.label ?? ''} onGoHome={!allowed.has('inbox') || active === 'inbox' ? undefined : () => setTab('inbox')}>
           {active === 'inbox' && <OpsInboxTab onOpen={openInbox} onOpenStat={openStat} onOpenHealth={() => setTab('opsHealth')} isAdmin={isAdmin} callsWaitingGuests={!isAdmin && canReviewReturns}/>}
           {active === 'dashboard' && <DashboardTab onSelectTab={setTab} onOpenRecyclingQueue={openRecyclingQueue} onOpenPancakeQueue={openPancakeQueue} onOpenOrder={openOrderByCode} />}

@@ -158,18 +158,6 @@ export function MerchantFulfilmentTab({ onOpenConsignmentConfirm, isAdmin = fals
   const defaultPct = o?.defaultCommissionPct ?? 0.15;
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-base font-semibold text-stone-900">Đơn đối tác & đối soát</h2>
-        <button type="button" onClick={refresh} className={BTN_XS_SECONDARY}>
-          Làm mới
-        </button>
-      </div>
-      {o && (
-        <p className="text-xs text-stone-500">
-          Thời hạn xử lý: xác nhận {o.slaConfig.confirmHours} giờ, gửi hàng {o.slaConfig.shipHours} giờ, giao xong {o.slaConfig.deliverDays} ngày
-          (sửa ở Cấu hình, tab Đối tác, thẻ &quot;Hoa hồng cộng tác viên và hạn xử lý của đối tác&quot;).
-        </p>
-      )}
       {error && (
         <Notice tone="danger" role="alert">
           {error}
@@ -178,61 +166,55 @@ export function MerchantFulfilmentTab({ onOpenConsignmentConfirm, isAdmin = fals
       {overviewQ.isLoading && <ListSkeleton label="Đang tải tổng quan đơn đối tác" rows={3} className="h-16" />}
       {overviewQ.isError && <LoadError onRetry={() => void overviewQ.refetch()} retrying={overviewQ.isFetching}>Không tải được tổng quan đơn đối tác.</LoadError>}
 
-      {o && (
+      {o && o.stores.length > 0 && (
         <section className="space-y-2">
-          <h3 className="text-sm font-semibold text-stone-900">Gian hàng đối tác ({o.stores.length})</h3>
-          {o.stores.length === 0 ? (
-            <p className="rounded-card border border-stone-200 bg-stone-0 p-4 text-center text-xs text-stone-500">
-              Chưa có gian hàng nào có đơn tự giao hoặc hàng Tubu giao hộ.
-            </p>
+          <h3 className="sr-only">Gian hàng đối tác ({o.stores.length})</h3>
+          {narrow ? (
+            <ul aria-label="Gian hàng đối tác" className="space-y-2">
+              {o.stores.map((s) => (
+                <StoreCard
+                  key={s.storefrontId}
+                  store={s}
+                  defaultPct={defaultPct}
+                  creating={createMut.isPending}
+                  open={panel?.storefrontId === s.storefrontId ? panel.kind : null}
+                  onCreate={() => onCreate(s)}
+                  onToggle={(kind) => toggle(s.storefrontId, kind)}
+                  partner={partnerToggle}
+                  canEditFees={isAdmin}
+                />
+              ))}
+            </ul>
           ) : (
-            narrow ? (
-              <ul aria-label="Gian hàng đối tác" className="space-y-2">
-                {o.stores.map((s) => (
-                  <StoreCard
-                    key={s.storefrontId}
-                    store={s}
-                    defaultPct={defaultPct}
-                    creating={createMut.isPending}
-                    open={panel?.storefrontId === s.storefrontId ? panel.kind : null}
-                    onCreate={() => onCreate(s)}
-                    onToggle={(kind) => toggle(s.storefrontId, kind)}
-                    partner={partnerToggle}
-                    canEditFees={isAdmin}
-                  />
-                ))}
-              </ul>
-            ) : (
-              <ScrollRegion label="Gian hàng đối tác" className="rounded-card border border-stone-200 bg-stone-0 shadow-card">
-                <table className="w-full min-w-[760px] text-left text-xs">
-                  <thead className="bg-stone-50 text-stone-500">
-                    <tr>
-                      <th className="px-3 py-2 font-medium">Gian hàng</th>
-                      <th className="px-3 py-2 text-right font-medium">Đang xử lý</th>
-                      <th className="px-3 py-2 text-right font-medium">Quá hạn</th>
-                      <th className="px-3 py-2 text-right font-medium">Chờ đối soát</th>
-                      <th className="px-3 py-2 font-medium">Phí</th>
-                      <th className="px-3 py-2 text-right font-medium">Thao tác</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-stone-100">
-                    {o.stores.map((s) => (
-                      <StoreRow
-                        key={s.storefrontId}
-                        store={s}
-                        defaultPct={defaultPct}
-                        creating={createMut.isPending}
-                        open={panel?.storefrontId === s.storefrontId ? panel.kind : null}
-                        onCreate={() => onCreate(s)}
-                        onToggle={(kind) => toggle(s.storefrontId, kind)}
-                        partner={partnerToggle}
-                        canEditFees={isAdmin}
-                      />
-                    ))}
-                  </tbody>
-                </table>
-              </ScrollRegion>
-            )
+            <ScrollRegion label="Gian hàng đối tác" className="rounded-card border border-stone-200 bg-stone-0 shadow-card">
+              <table className="w-full min-w-[760px] text-left text-xs">
+                <thead className="bg-stone-50 text-stone-500">
+                  <tr>
+                    <th className="px-3 py-2 font-medium">Gian hàng</th>
+                    <th className="px-3 py-2 text-right font-medium">Đang xử lý</th>
+                    <th className="px-3 py-2 text-right font-medium">Quá hạn</th>
+                    <th className="px-3 py-2 text-right font-medium">Chờ đối soát</th>
+                    <th className="px-3 py-2 font-medium">Phí</th>
+                    <th className="px-3 py-2 text-right font-medium">Thao tác</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-stone-100">
+                  {o.stores.map((s) => (
+                    <StoreRow
+                      key={s.storefrontId}
+                      store={s}
+                      defaultPct={defaultPct}
+                      creating={createMut.isPending}
+                      open={panel?.storefrontId === s.storefrontId ? panel.kind : null}
+                      onCreate={() => onCreate(s)}
+                      onToggle={(kind) => toggle(s.storefrontId, kind)}
+                      partner={partnerToggle}
+                      canEditFees={isAdmin}
+                    />
+                  ))}
+                </tbody>
+              </table>
+            </ScrollRegion>
           )}
           {panel && panelStore && (
             <div className="space-y-2 rounded-card border border-stone-200 bg-stone-50 p-3 text-xs">
@@ -259,6 +241,10 @@ export function MerchantFulfilmentTab({ onOpenConsignmentConfirm, isAdmin = fals
               )}
             </div>
           )}
+          <p className="text-xs text-stone-500">
+            Thời hạn xử lý: xác nhận {o.slaConfig.confirmHours} giờ, gửi hàng {o.slaConfig.shipHours} giờ, giao xong {o.slaConfig.deliverDays} ngày
+            (sửa ở Cấu hình, tab Đối tác, thẻ &quot;Hoa hồng cộng tác viên và hạn xử lý của đối tác&quot;).
+          </p>
         </section>
       )}
 
@@ -294,7 +280,7 @@ export function MerchantFulfilmentTab({ onOpenConsignmentConfirm, isAdmin = fals
         </div>
         {payoutsQ.isError && <LoadError onRetry={() => void payoutsQ.refetch()} retrying={payoutsQ.isFetching}>Không tải được phiếu đối soát.</LoadError>}
         {payoutsQ.data && slips.items.length === 0 && (
-          <p className="rounded-card border border-stone-200 bg-stone-0 p-4 text-center text-xs text-stone-500">
+          <p className="text-xs text-stone-500">
             {slipFilter === 'PENDING' ? 'Không có phiếu nào đang chờ chuyển hoặc chờ thu.' : 'Chưa có phiếu nào.'}
           </p>
         )}

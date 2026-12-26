@@ -138,7 +138,7 @@ describe('MerchantFulfilmentTab (admin, D4)', () => {
     const post = api.calls.find((c) => c.url.endsWith('/admin/merchant-fulfilment/payouts') && c.init?.method === 'POST')!;
     // Tổng admin đang nhìn đi kèm: server tính lại khác số này thì từ chối lập phiếu.
     expect(JSON.parse(String(post.init!.body))).toEqual({ storefrontId: 'sf1', expectedTotal: 185_000 });
-    expect(Array.from(root.querySelectorAll('h2,h3,h4')).map((h) => h.tagName)).toEqual(['H2', 'H3', 'H3', 'H3']);
+    expect(Array.from(root.querySelectorAll('h2,h3,h4')).map((h) => h.tagName)).toEqual(['H3', 'H3', 'H3']);
     expect(scrollRegionProblems(root)).toEqual([]);
   });
 

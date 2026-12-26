@@ -40,7 +40,7 @@ describe('StorefrontsTab (D3-02)', () => {
     vi.stubGlobal('fetch', vi.fn(api.fn));
     const { container } = mount(<StorefrontsTab />);
     await flush();
-    expect(container.textContent).toContain('Gian hàng (2)');
+    expect(container.textContent).toContain('Tất cả (2)');
     const first = container.querySelector('article[aria-label="Shop của Linh"]')!;
     expect(first.textContent).toContain('Đang hiện với khách');
     expect(first.textContent).toContain('Chưa duyệt');
@@ -604,7 +604,7 @@ describe('StorefrontsTab (D3-02)', () => {
       await flush();
       expect(container.querySelector('[role="status"]')).not.toBeNull();
       state.approvedAt = null;
-      click(byText(container, 'button', 'Làm mới'));
+      click(byText(container, 'button', 'Chờ duyệt'));
       await flush();
       expect(container.querySelector('[role="status"]')).toBeNull();
     });
