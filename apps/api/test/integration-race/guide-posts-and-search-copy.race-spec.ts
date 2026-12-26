@@ -33,7 +33,7 @@ const product = (id: string, slug: string, over: Record<string, unknown> = {}) =
       basePrice: 1000,
       isActive: true,
       approvalStatus: 'APPROVED',
-      variations: { create: { id: `${id}-v`, pancakeId: `${id}-v`, sku: `${id}-v`, name: 'v', retailPrice: 1000, stock: 5, isActive: true } },
+      variations: { create: { id: `${id}-v`, pancakeId: `${id}-v`, sku: `${id}-v`, name: 'v', retailPrice: 1000, stock: 5, isActive: true, attributes: {} } },
       ...over,
     } as never,
   });
