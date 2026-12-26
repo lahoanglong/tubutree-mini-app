@@ -113,10 +113,11 @@ describe('/cam-nang — dải chủ đề', () => {
     expect(tiles.map((t) => t.getAttribute('href'))).toEqual(['/cam-nang/chu-de/me-va-be', '/cam-nang/chu-de/song-xanh']);
     expect(tiles[0]!.textContent).toContain('Mẹ & bé');
     expect(tiles[0]!.textContent).toContain('3');
-    // Hàng pill: "Tất cả" đang chọn đứng đầu, không còn tiêu đề "Chủ đề" riêng.
-    expect(box.querySelector('[data-testid="guide-topics"] [aria-current="page"]')!.textContent).toBe('Tất cả');
-    const headings = [...box.querySelectorAll('h2')].map((h) => h.textContent);
-    expect(headings).toEqual(['Bài mới']);
+    expect(box.querySelector('[data-testid="guide-topics"] [aria-current="page"]')!.textContent).toBe('Bài mới');
+    // Tiêu đề mục chỉ còn cho trình đọc màn hình.
+    const headings = [...box.querySelectorAll('h2')];
+    expect(headings.map((h) => h.textContent)).toEqual(['Bài mới']);
+    expect(headings[0]!.className).toContain('sr-only');
     expect(box.querySelector('[data-testid="guide-topics"]')!.compareDocumentPosition(box.querySelector('[data-testid="article-card"]')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
@@ -127,6 +128,40 @@ describe('/cam-nang — dải chủ đề', () => {
       expect(box.querySelector('[data-testid="guide-topics"]')).toBeNull();
       expect(box.querySelectorAll('[data-testid="article-card"]')).toHaveLength(1);
     }
+  });
+
+  describe('mục Video', () => {
+    const clip = { id: 'v1', mp4Url: 'https://v.test/1.mp4', posterUrl: null, durationSec: 20, title: 'Mẹo', caption: '', indexable: true, publishedAt: '2026-11-30T15:00:00.000Z', products: [] };
+    const serveClips = (clips: unknown, topics: unknown[] = [topic('me-va-be', 'Mẹ & bé', 3)]) =>
+      mocks.get.mockImplementation(async (path: string) => {
+        if (path === '/articles/topics') return topics;
+        if (path === '/clips') {
+          if (clips instanceof Error) throw clips;
+          return clips;
+        }
+        return { data: [item(1)], meta: { page: 1, limit: 12, total: 1 } };
+      });
+
+    it('có video đang đăng: mục "Video" đứng ngay sau "Bài mới", trỏ tới /cam-nang/video', async () => {
+      serveClips({ items: [clip], nextCursor: null });
+      const items = [...(await render()).querySelectorAll('[data-testid="guide-topics"] li')];
+      expect(items.map((x) => x.textContent)).toEqual(['Bài mới', 'Video', 'Mẹ & bé3']);
+      expect(items[1]!.querySelector('a')!.getAttribute('href')).toBe('/cam-nang/video');
+    });
+
+    it('chưa có chủ đề nào nhưng có video: hàng vẫn hiện để vào được trang video', async () => {
+      serveClips({ items: [clip], nextCursor: null }, []);
+      expect((await render()).querySelector('[data-testid="guide-topics"] a[href="/cam-nang/video"]')).not.toBeNull();
+    });
+
+    it('chưa có video, API cũ (404), thân lạ hay API video lỗi: không có mục Video, trang vẫn dựng đủ', async () => {
+      for (const clips of [{ items: [], nextCursor: null }, new mocks.FakeNotFound('/clips'), { oops: true }, new Error('503')]) {
+        serveClips(clips);
+        const box = await render();
+        expect(box.querySelector('a[href="/cam-nang/video"]')).toBeNull();
+        expect(box.querySelectorAll('[data-testid="article-card"]')).toHaveLength(1);
+      }
+    });
   });
 
   it('API chủ đề lỗi tạm lúc chạy: ném để Next giữ bản đã dựng, không lưu trang thiếu dải', async () => {

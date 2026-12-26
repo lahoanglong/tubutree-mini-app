@@ -1,7 +1,8 @@
 import { createElement, Fragment, type CSSProperties, type ReactNode } from 'react';
 import { parseArticleHtml, placeTokenSlug, type ArticleNode, type ArticleTag, type PublicPlace } from '@tubutree/shared-types';
 import type { ProductCard as ProductCardData } from '@tubutree/app-core/api/catalog';
-import { splitProductTokens } from '@tubutree/app-core/content/article-product-tokens';
+import { articleLeadProduct } from '@tubutree/app-core/content/article-lead-product';
+import { productTokenSlugs, splitProductTokens } from '@tubutree/app-core/content/article-product-tokens';
 import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
 import { headingIndex } from '@/lib/article-reader';
 import { ArticleImage } from './article-image';
@@ -90,42 +91,36 @@ function renderNodes(nodes: readonly ArticleNode[], keyPrefix: string, idOf: Rea
   });
 }
 
-/** Bài dài (từ 3 tiêu đề mục) mà biên tập chưa chèn thẻ nào: đặt tối đa 2 sản phẩm gắn kèm bài trước tiêu đề mục thứ 3 và thứ 5, kèm chữ "Gợi ý hữu ích". Bài ngắn thì không chèn (thẻ sẽ đè lên phần kết). */
+/** Bài dài (từ 3 tiêu đề mục) mà biên tập chưa chèn thẻ nào: tối đa 2 sản phẩm gắn kèm bài, trước tiêu đề mục thứ 3 và thứ 5, kèm chữ "Gợi ý hữu ích". Bài ngắn thì không chèn (thẻ sẽ đè lên phần kết). */
 const AUTO_SLOT_BEFORE_H2 = [3, 5] as const;
 
-type AutoPart = { nodes: readonly ArticleNode[] } | { product: ProductCardData };
-
-function autoSlots(nodes: readonly ArticleNode[], suggested: readonly ProductCardData[]): AutoPart[] | null {
-  const h2 = nodes.filter((n) => n.type === 'el' && n.tag === 'h2').length;
-  if (h2 < AUTO_SLOT_BEFORE_H2[0]) return null;
-  const parts: AutoPart[] = [];
-  let chunk: ArticleNode[] = [];
-  let seen = 0;
-  let used = 0;
-  for (const n of nodes) {
-    if (n.type === 'el' && n.tag === 'h2') {
-      seen += 1;
-      const product = (AUTO_SLOT_BEFORE_H2 as readonly number[]).includes(seen) ? suggested[used] : undefined;
-      if (product) {
-        used += 1;
-        if (chunk.length) parts.push({ nodes: chunk });
-        chunk = [];
-        parts.push({ product });
-      }
-    }
-    chunk.push(n);
-  }
-  if (chunk.length) parts.push({ nodes: chunk });
-  return used > 0 ? parts : null;
+/** Thẻ đặt trước nút `at` ở gốc thân bài. */
+interface PlacedCard {
+  at: number;
+  product: ProductCardData;
+  hint?: string;
 }
 
-/** Slug các món `ArticleBody` sẽ tự chèn giữa bài (cùng luật với phần vẽ), để khối "Mua chính hãng" cuối bài không lặp lại chúng. */
+function autoSlots(nodes: readonly ArticleNode[], suggested: readonly ProductCardData[]): PlacedCard[] {
+  if (productTokenSlugs(nodes).length > 0) return [];
+  const h2At = nodes.flatMap((n, i) => (n.type === 'el' && n.tag === 'h2' ? [i] : []));
+  return AUTO_SLOT_BEFORE_H2.flatMap((nth, i) => {
+    const at = h2At[nth - 1];
+    const product = suggested[i];
+    return at !== undefined && product ? [{ at, product, hint: fillWebCopy('guide.slotHint') }] : [];
+  });
+}
+
+/** Thẻ sau đoạn mở đầu cùng các thẻ tự chèn, theo thứ tự trong bài. Món đã đứng đầu bài thì không chèn lại ở mục thứ 3. */
+function placedCards(nodes: readonly ArticleNode[], suggested: readonly ProductCardData[]): PlacedCard[] {
+  const lead = articleLeadProduct(nodes, suggested);
+  const auto = autoSlots(nodes, suggested).filter((c) => c.product.slug !== lead?.product.slug);
+  return (lead ? [lead, ...auto] : auto).sort((a, b) => a.at - b.at);
+}
+
+/** Slug các món dành cho thân bài dài, để khối "Mua chính hãng" cuối bài không lặp lại chúng. Bài ngắn: món đầu vẫn có ở khối cuối, vì khối đó là danh sách món duy nhất của bài. */
 export function autoInsertedSlugs(html: string, suggested: readonly ProductCardData[] | undefined): string[] {
-  if (!suggested || suggested.length === 0) return [];
-  const blocks = splitProductTokens(parseArticleHtml(html));
-  if (!blocks.every((b) => b.kind === 'nodes')) return [];
-  const parts = autoSlots(blocks.flatMap((b) => (b.kind === 'nodes' ? b.nodes : [])), suggested);
-  return (parts ?? []).flatMap((p) => ('product' in p ? [p.product.slug] : []));
+  return autoSlots(parseArticleHtml(html), suggested ?? []).map((c) => c.product.slug);
 }
 
 /**
@@ -152,23 +147,18 @@ export function ArticleBody({
   const placeOf = new Map((places ?? []).map((p) => [p.slug, p]));
   const nodes = parseArticleHtml(html);
   const { idOf } = headingIndex(nodes);
-  const blocks = splitProductTokens(nodes);
-  const auto = blocks.every((b) => b.kind === 'nodes') && suggested && suggested.length > 0 ? autoSlots(blocks.flatMap((b) => (b.kind === 'nodes' ? b.nodes : [])), suggested) : null;
-  if (auto) {
-    return (
-      <div data-testid="article-body">
-        {auto.map((part, i) =>
-          'nodes' in part ? <Fragment key={i}>{renderNodes(part.nodes, `n${i}.`, idOf, placeOf)}</Fragment> : <ArticleProductSlot key={i} product={part.product} position={++slot} hint={fillWebCopy('guide.slotHint')} articleSlug={articleSlug} />,
-        )}
-      </div>
-    );
-  }
+  const cards = placedCards(nodes, suggested ?? []);
+  const cuts = [0, ...cards.map((c) => c.at)];
+  const parts = cuts.flatMap((from, i) => {
+    const card = cards[i - 1];
+    return [...(card ? [{ kind: 'card' as const, ...card }] : []), ...splitProductTokens(nodes.slice(from, cuts[i + 1]))];
+  });
   return (
     <div data-testid="article-body">
-      {blocks.map((block, i) => {
-        if (block.kind === 'nodes') return <Fragment key={i}>{renderNodes(block.nodes, `n${i}.`, idOf, placeOf)}</Fragment>;
-        const product = products?.get(block.slug);
-        return product ? <ArticleProductSlot key={i} product={product} position={++slot} articleSlug={articleSlug} /> : null;
+      {parts.map((part, i) => {
+        if (part.kind === 'nodes') return <Fragment key={i}>{renderNodes(part.nodes, `n${i}.`, idOf, placeOf)}</Fragment>;
+        const product = part.kind === 'card' ? part.product : products?.get(part.slug);
+        return product ? <ArticleProductSlot key={i} product={product} position={++slot} hint={part.kind === 'card' ? part.hint : undefined} articleSlug={articleSlug} /> : null;
       })}
     </div>
   );

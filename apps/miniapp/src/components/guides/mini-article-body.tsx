@@ -3,6 +3,7 @@ import type { ArticleNode } from '@tubutree/shared-types';
 import type { ProductCard as ProductCardData } from '@tubutree/app-core/api/catalog';
 import { miniPathForWebHref } from '@tubutree/app-core/content/article-link';
 import { ARTICLE_TOC_CLOSE, ARTICLE_TOC_OPEN, ARTICLE_TOC_TITLE, shouldShowToc, withHeadingIds, type TocItem } from '@tubutree/app-core/content/article-toc';
+import { articleLeadProduct } from '@tubutree/app-core/content/article-lead-product';
 import { splitProductTokens } from '@tubutree/app-core/content/article-product-tokens';
 import { hideBrokenImage } from '@tubutree/app-core/image-fallback';
 import { ProductCard } from '../ui/product-card';
@@ -85,32 +86,44 @@ function ArticleToc({ items }: { items: readonly TocItem[] }) {
 /**
  * Thân bài Cẩm nang trên Mini App, dựng bằng React từ cây `ArticleNode` (không dangerouslySetInnerHTML), cùng khuôn với `ArticleBody` của web.
  * Đoạn `{{product:<slug>}}` thành thẻ sản phẩm; slug không có trong `products` (ẩn, ngừng bán) thì bỏ đoạn đó, không để lại chỗ trống.
+ * `attached` là món biên tập gắn vào bài: món còn hàng đầu tiên có một thẻ ngay sau đoạn mở đầu, như web.
  */
 export function MiniArticleBody({
   nodes,
   products,
+  attached,
   onOpenPath,
   onOpenProduct,
 }: {
   nodes: readonly ArticleNode[];
   products: ReadonlyMap<string, ProductCardData>;
+  attached?: readonly ProductCardData[];
   onOpenPath: (miniPath: string) => void;
   onOpenProduct?: (product: ProductCardData) => void;
 }) {
   const { nodes: withIds, toc } = withHeadingIds(nodes);
+  const lead = articleLeadProduct(withIds, attached);
+  const blocks = (part: readonly ArticleNode[], keyPrefix: string) =>
+    splitProductTokens(part).map((block, i) => {
+      const key = `${keyPrefix}${i}`;
+      if (block.kind === 'nodes') return <Fragment key={key}>{renderNodes(block.nodes, `${key}.`, onOpenPath)}</Fragment>;
+      const product = products.get(block.slug);
+      return product ? <GuideProduct key={key} product={product} onOpen={onOpenProduct} /> : null;
+    });
   return (
     <div className="tubu-guide-body" data-testid="guide-body">
       {shouldShowToc(toc) && <ArticleToc items={toc} />}
-      {splitProductTokens(withIds).map((block, i) => {
-        if (block.kind === 'nodes') return <Fragment key={i}>{renderNodes(block.nodes, `n${i}.`, onOpenPath)}</Fragment>;
-        const product = products.get(block.slug);
-        if (!product) return null;
-        return (
-          <div key={i} className="tubu-guide-product">
-            <ProductCard product={product} variant="line" showWishlist={false} listSource="guide_article" onOpen={() => onOpenProduct?.(product)} />
-          </div>
-        );
-      })}
+      {blocks(withIds.slice(0, lead?.at), 'n')}
+      {lead && <GuideProduct product={lead.product} onOpen={onOpenProduct} />}
+      {lead && blocks(withIds.slice(lead.at), 'm')}
+    </div>
+  );
+}
+
+function GuideProduct({ product, onOpen }: { product: ProductCardData; onOpen?: (product: ProductCardData) => void }) {
+  return (
+    <div className="tubu-guide-product">
+      <ProductCard product={product} variant="line" showWishlist={false} listSource="guide_article" onOpen={() => onOpen?.(product)} />
     </div>
   );
 }

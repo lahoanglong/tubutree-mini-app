@@ -153,6 +153,25 @@ describe('Cẩm nang (Mini): đọc bài', () => {
     expect(within(block).queryByText('SP het')).toBeNull();
   });
 
+  it('món còn hàng đầu tiên gắn bài hiện ngay sau đoạn mở đầu, chạm mở có ghi PRODUCT_TAP; khối cuối bài giữ đủ món', async () => {
+    route({ ...DETAIL, bodyHtml: '<p>Mở đầu.</p><h2>Mục 1</h2><p>Chữ.</p>', products: [{ ...product('het'), inStock: false }, product('a'), product('b')] });
+    renderPage();
+    const body = await screen.findByTestId('guide-body');
+    expect(body.children[0]).toHaveTextContent('Mở đầu.');
+    expect(body.children[1]).toHaveTextContent('SP a');
+    expect(within(body).getAllByTestId('product-card')).toHaveLength(1);
+    expect(within(screen.getByTestId('guide-products')).getAllByTestId('product-card').map((c) => c.textContent)).toEqual(['SP a', 'SP b']);
+    mocks.track.mockClear();
+    fireEvent.click(within(body).getByTestId('product-card'));
+    expect(mocks.track.mock.calls).toEqual([[{ kind: 'PRODUCT_TAP', contentType: 'ARTICLE', contentId: 'rua-rau', productId: 'a' }]]);
+  });
+
+  it('bài không gắn món (chỉ có món máy chủ gợi ý): không có thẻ sau đoạn mở đầu', async () => {
+    route({ ...DETAIL, bodyHtml: '<p>Mở đầu.</p><h2>Mục 1</h2>', products: [], suggestedProducts: [product('goi-y')] });
+    renderPage();
+    expect(within(await screen.findByTestId('guide-body')).queryByTestId('product-card')).toBeNull();
+  });
+
   it('khối sản phẩm cuối bài có nút "Xem sản phẩm" mở danh mục, vùng chạm >= 44px', async () => {
     route({ ...DETAIL, products: [product('a')] });
     renderPage();
