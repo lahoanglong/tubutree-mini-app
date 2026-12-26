@@ -62,6 +62,21 @@ describe('OrderExtraFilters (D1-17)', () => {
     expect(onChange).toHaveBeenLastCalledWith({});
   });
 
+  it('gian hàng: gõ rồi rời ô (bấm "Xem đơn" ở chân ngăn) là áp luôn; không đổi gì thì không gọi', () => {
+    const onChange = vi.fn();
+    const { container } = mount(<OrderExtraFilters value={{ kind: 'ctv' }} onChange={onChange} />);
+    const input = container.querySelector<HTMLInputElement>('input[aria-label="Lọc đơn theo gian hàng (tên hoặc mã ngắn của gian hàng)"]')!;
+    const leave = () => {
+      act(() => input.focus());
+      act(() => input.blur());
+    };
+    leave();
+    expect(onChange).not.toHaveBeenCalled();
+    typeInto(input, ' An Nhien ');
+    leave();
+    expect(onChange).toHaveBeenLastCalledWith({ kind: 'ctv', storefront: 'An Nhien' });
+  });
+
   it('CTV: gõ SĐT/tên tìm khách, chọn một người thì lọc theo id người đó', async () => {
     const api = mockFetch({
       '/admin/users': { body: { data: [{ id: 'u-ctv', fullName: 'Chị Hoa', phone: '0911222333', role: 'AFFILIATE' }], meta: { page: 1, limit: 8, total: 1 } } },

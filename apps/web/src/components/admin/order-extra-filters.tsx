@@ -147,6 +147,10 @@ export function OrderExtraFilters({
     e.preventDefault();
     set('storefront', storeInput.trim());
   };
+  // Nút chính của ngăn chỉ đóng ngăn: rời ô mà không áp thì chữ vừa gõ mất, danh sách không lọc và không báo gì.
+  const applyStoreDraft = () => {
+    if (storeInput.trim() !== (value.storefront ?? '')) set('storefront', storeInput.trim());
+  };
 
   return (
     <div className="space-y-4">
@@ -231,6 +235,7 @@ export function OrderExtraFilters({
             maxLength={100}
             value={storeInput}
             onChange={(e) => setStoreInput(e.target.value)}
+            onBlur={applyStoreDraft}
             className={`${FIELD_CLASS} ${TOUCH_H} flex-1`}
           />
           <button type="submit" className={`${BTN_SECONDARY} whitespace-nowrap`}>

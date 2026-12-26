@@ -210,8 +210,8 @@ export function OrdersTab({
       getOrderStatusCounts({ search: search || undefined, recycling: recycling || undefined, invoice: invoice || undefined, pancake: pancake || undefined, from: fromQ || undefined, to: toQ || undefined, ...countFilters }),
     enabled: !badRange,
   });
-  // Số của hàng đợi và khách vãng lai: cùng bộ lọc danh sách; số vãng lai đếm theo trạng thái đang chọn, các hàng đợi tự bỏ trạng thái
-  // (API lo). Khoá dưới 'admin-orders' để làm mới cùng danh sách.
+  // Số chờ chuyển khoản, đơn treo, tự huỷ quá hạn và khách vãng lai: cùng bộ lọc danh sách; số vãng lai đếm theo trạng thái đang chọn, các
+  // hàng đợi tự bỏ trạng thái (API lo). Khoá dưới 'admin-orders' để làm mới cùng danh sách.
   const opsCountsQ = useQuery({
     queryKey: ['admin-orders', 'ops-counts', status, search, recycling, invoice, pancake, fromQ, toQ, orderExtraFilters(extra)],
     queryFn: () =>
@@ -248,8 +248,11 @@ export function OrdersTab({
     writeUrlState('orders', recycling, pancake, { status, invoice, queue: extra.queue ?? '', paymentUnlinked: extra.paymentUnlinked ?? '', guest: extra.guest ?? '', q: search, from, to });
   }, [recycling, pancake, status, invoice, extra.queue, extra.paymentUnlinked, extra.guest, search, from, to]);
   const inboxQ = useOpsInbox({ enabled: inboxEnabled });
-  const inboxCount = (k: InboxKey) => inboxQ.data?.items.find((i) => i.key === k)?.count;
+  // Hộp việc đếm toàn hệ thống: đang lọc thì số đó lệch với danh sách sẽ mở ra, nên không hiện.
+  const narrowed = Boolean(search || from || to || recycling || pancake || invoice) || Object.keys(countFilters).length > 0;
+  const inboxCount = (k: InboxKey) => (narrowed ? undefined : inboxQ.data?.items.find((i) => i.key === k)?.count);
   const [filterOpen, setFilterOpen] = useState(false);
+  const moreFiltersRef = useRef<HTMLButtonElement>(null);
   const attentionQ = useQuery({ queryKey: ['admin-recycling-count'], queryFn: countRecyclingAttention, enabled: filterOpen });
   const pancakeQ = useQuery({ queryKey: PANCAKE_ATTENTION_COUNT_KEY, queryFn: countPancakeAttention, enabled: filterOpen });
 
@@ -325,6 +328,9 @@ export function OrdersTab({
     setStatus(nextStatus ?? before?.status ?? '');
     setExtra(before?.order ? { ...rest, order: before.order } : rest);
   };
+  const forgetOrderBefore = () => {
+    if (queueBefore.current) queueBefore.current = { status: queueBefore.current.status };
+  };
   const withoutQueue = () => withoutExtra(withoutExtra(extra, 'queue'), 'order');
   const applyStatusValue = (value: string) => {
     const next = parseOrderStatusValue(value);
@@ -343,16 +349,21 @@ export function OrdersTab({
   const clearExtra = (key: keyof OrderListExtra) => {
     resetPaging();
     if (key === 'queue') return leaveQueue(withoutQueue());
-    // Lối vào "chờ đối chiếu sao kê" đặt luôn "Cũ nhất trước": bỏ lọc thì bỏ cả thứ tự đó.
-    setExtra(key === 'paymentUnlinked' ? withoutExtra(withoutExtra(extra, key), 'order') : withoutExtra(extra, key));
+    const rest = withoutExtra(extra, key);
+    if (key !== 'paymentUnlinked') return setExtra(rest);
+    // Lối vào "chờ đối chiếu sao kê" đặt luôn "Cũ nhất trước": bỏ lọc thì bỏ cả thứ tự đó. Đang ở hàng đợi thì thứ tự là của hàng đợi, chỉ
+    // bỏ thứ tự đã nhớ để lúc rời hàng đợi không trả lại.
+    if (extra.queue) forgetOrderBefore();
+    setExtra(extra.queue ? rest : withoutExtra(rest, 'order'));
   };
+  // Trang cha ghi lại URL chỉ với thu gom và Pancake; effect ghi đủ URL chỉ chạy lại khi giá trị đổi thật, nên giá trị cũ thì không gọi.
   const changeRecycling = (v: RecyclingFilter | '') => {
     resetPaging();
-    onRecyclingChange(v);
+    if (v !== recycling) onRecyclingChange(v);
   };
   const changePancake = (v: PancakeFilter | '') => {
     resetPaging();
-    onPancakeChange(v);
+    if (v !== pancake) onPancakeChange(v);
   };
   const changeInvoice = (v: InvoiceFilter | '') => {
     resetPaging();
@@ -370,8 +381,14 @@ export function OrdersTab({
     changeRecycling('');
     changePancake('');
     changeInvoice('');
+    forgetOrderBefore();
     if (extra.queue) leaveQueue({});
     else setExtra({});
+  };
+  /** Mục vừa gỡ biến mất cùng tiêu điểm bàn phím: đưa tiêu điểm về nút "Lọc thêm" ngay phía trên. */
+  const clearAndRefocus = (clear: () => void) => () => {
+    clear();
+    moreFiltersRef.current?.focus();
   };
 
   const referrerLabel = referrerPick?.id === extra.referrerUserId ? referrerPick?.label : undefined;
@@ -485,7 +502,7 @@ export function OrdersTab({
         statusCount={statusCount}
         inboxCount={inboxCount}
         onChange={applyStatusValue}
-        className={narrow ? 'flex-[3]' : 'max-w-60'}
+        className={narrow ? 'flex-[3]' : 'max-w-44 xl:max-w-60'}
       />
       <select
         aria-label="Lọc đơn theo ngày đặt"
@@ -505,7 +522,7 @@ export function OrdersTab({
         ))}
         <option value="custom">Chọn ngày</option>
       </select>
-      <button type="button" aria-haspopup="dialog" onClick={() => setFilterOpen(true)} className={`${BTN_SECONDARY} whitespace-nowrap`}>
+      <button ref={moreFiltersRef} type="button" aria-haspopup="dialog" onClick={() => setFilterOpen(true)} className={`${BTN_SECONDARY} whitespace-nowrap`}>
         Lọc thêm{drawerFilterCount > 0 ? ` (${drawerFilterCount})` : ''}
       </button>
     </>
@@ -522,8 +539,8 @@ export function OrdersTab({
           <div className="flex items-center gap-2">{filtersEl}</div>
         </div>
       ) : (
-        <div className="flex items-center gap-2">
-          {searchEl}
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex min-w-56 flex-1">{searchEl}</div>
           {filtersEl}
           {menuEl}
         </div>
@@ -533,18 +550,21 @@ export function OrdersTab({
         <div role="group" aria-label="Đang lọc" className="flex flex-wrap items-center gap-1.5 text-xs text-stone-600">
           <span>Đang lọc:</span>
           {activeTags.map((t) => (
-            <button key={t.id} type="button" data-active-filter={t.id} aria-label={`Bỏ lọc: ${t.text}`} onClick={t.clear} className={`${chipClass(false)} inline-flex items-center gap-1 text-left`}>
+            <button key={t.id} type="button" data-active-filter={t.id} aria-label={`Bỏ lọc: ${t.text}`} onClick={clearAndRefocus(t.clear)} className={`${chipClass(false)} inline-flex items-center gap-1 text-left`}>
               {t.text}
               <X aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
             </button>
           ))}
           {activeTags.length > 1 && (
-            <button type="button" onClick={clearAllFilters} className={BTN_SMALL}>
+            <button type="button" onClick={clearAndRefocus(clearAllFilters)} className={BTN_SMALL}>
               Xoá hết
             </button>
           )}
         </div>
       )}
+      <p data-order-total aria-live="polite" className="sr-only">
+        {q.data ? `${q.data.meta.total} đơn` : ''}
+      </p>
       {exporting && (
         <p role="status" className="text-xs text-stone-600">
           Đang xuất tệp…
@@ -734,11 +754,10 @@ export function OrdersTab({
           onClose={() => setFilterOpen(false)}
           footer={
             <div className="flex gap-2">
-              {drawerFilterCount > 0 && (
-                <button type="button" onClick={clearDrawerFilters} className={`${BTN_SECONDARY} whitespace-nowrap`}>
-                  Xoá lọc
-                </button>
-              )}
+              {/* Luôn chiếm chỗ: hiện ra lúc ô gian hàng vừa áp (rời ô) sẽ đẩy nút "Xem" khỏi ngón tay đang bấm. */}
+              <button type="button" onClick={clearDrawerFilters} disabled={drawerFilterCount === 0} className={`${BTN_SECONDARY} whitespace-nowrap`}>
+                Xoá lọc
+              </button>
               <button type="button" onClick={() => setFilterOpen(false)} className={`${BTN_PRIMARY} flex-1`}>
                 Xem {q.data ? `${q.data.meta.total} ` : ''}đơn
               </button>

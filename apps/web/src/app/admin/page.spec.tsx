@@ -1045,6 +1045,94 @@ describe('admin/page — tab Đơn hàng', () => {
     expect(activeFilters(container)).toHaveLength(0);
   });
 
+  it('T05: "Xoá lọc" trong ngăn và "Xoá hết" giữ trạng thái, hàng đợi, ngày và chữ tìm trên link (F5 ra đúng danh sách đang xem)', async () => {
+    const press = async (text: string) => {
+      click([...document.body.querySelectorAll('button')].find((b) => b.textContent === text)!);
+      await flush();
+    };
+    for (const link of ['?tab=orders&status=CONFIRMED&from=2026-10-01&to=2026-10-14', '?tab=orders&status=CONFIRMED&queue=to_pack']) {
+      window.history.replaceState(null, '', `/admin${link}`);
+      const { container, unmount } = await mount();
+      const opened = window.location.search;
+      await openMoreFilters(container);
+      selectValue(drawerSelect('Lọc đơn theo loại đơn'), 'ctv');
+      await flush();
+      await press('Xoá lọc');
+      expect(mocks.listOrders.mock.lastCall![9]?.kind).toBeUndefined();
+      expect(window.location.search).toBe(opened);
+      unmount();
+      mounted = mounted.filter((m) => m.container !== container);
+    }
+
+    window.history.replaceState(null, '', '/admin?tab=orders&status=CONFIRMED');
+    const { container } = await mount();
+    await openMoreFilters(container);
+    selectValue(drawerSelect('Lọc đơn theo loại đơn'), 'ctv');
+    await flush();
+    selectValue(drawerSelect('Lọc đơn theo tình trạng thanh toán'), 'PAID');
+    await flush();
+    await press('Xoá hết');
+    expect(activeFilters(container)).toHaveLength(0);
+    expect(window.location.search).toBe('?tab=orders&status=CONFIRMED');
+  });
+
+  it('T05: số lấy từ hộp việc đếm toàn hệ thống nên ẩn khi đang lọc ngày hay lọc thêm', async () => {
+    const flowerText = (c: HTMLElement) => [...orderStatusSelect(c).options].find((o) => o.value === 'queue:partner_transfer_to_confirm')!.textContent;
+    const { container } = await openOrders();
+    expect(flowerText(container)).toBe('Đơn hoa chờ tiền (3)');
+    selectValue(orderPeriodSelect(container), 'today');
+    await flush();
+    expect(flowerText(container)).toBe('Đơn hoa chờ tiền');
+    selectValue(orderPeriodSelect(container), '');
+    await flush();
+    expect(flowerText(container)).toBe('Đơn hoa chờ tiền (3)');
+    await openMoreFilters(container);
+    selectValue(drawerSelect('Lọc đơn theo loại đơn'), 'ctv');
+    await flush();
+    expect(flowerText(container)).toBe('Đơn hoa chờ tiền');
+  });
+
+  it('T05: thứ tự không sót lại: gỡ "chưa gắn đúng đơn" trong hàng đợi giữ thứ tự hàng đợi, rời hàng đợi về mặc định; "Xoá hết" bỏ cả "Cũ nhất trước"', async () => {
+    const extraArg = () => mocks.listOrders.mock.lastCall![9];
+    const clear = async (c: HTMLElement, id: string) => {
+      click(activeFilters(c).find((b) => b.dataset.activeFilter === id)!);
+      await flush();
+    };
+    window.history.replaceState(null, '', '/admin?tab=orders&paymentUnlinked=open');
+    const first = await mount();
+    selectValue(orderStatusSelect(first.container), 'queue:bank_transfer_to_confirm');
+    await flush();
+    await clear(first.container, 'paymentUnlinked');
+    expect(extraArg()).toEqual({ queue: 'bank_transfer_to_confirm', order: 'asc' });
+    await clear(first.container, 'queue');
+    expect(activeFilters(first.container)).toHaveLength(0);
+    first.unmount();
+    mounted = mounted.filter((m) => m.container !== first.container);
+
+    const { container } = await openOrders();
+    await openMoreFilters(container);
+    selectValue(drawerSelect('Thứ tự sắp xếp theo ngày đặt'), 'asc');
+    await flush();
+    selectValue(drawerSelect('Lọc đơn khách vãng lai'), 'web');
+    await flush();
+    selectValue(orderStatusSelect(container), 'queue:to_pack');
+    await flush();
+    click([...container.querySelectorAll('button')].find((b) => b.textContent === 'Xoá hết')!);
+    await flush();
+    expect(activeFilters(container)).toHaveLength(0);
+  });
+
+  it('T05: gỡ một mục "Đang lọc" thì tiêu điểm về nút "Lọc thêm", số đơn được đọc lên', async () => {
+    window.history.replaceState(null, '', '/admin?tab=orders&pancake=unsynced');
+    const { container } = await mount();
+    const tag = activeFilters(container)[0]!;
+    tag.focus();
+    click(tag);
+    await flush();
+    expect(document.activeElement).toBe(moreFiltersButton(container));
+    expect(container.querySelector('[data-order-total][aria-live="polite"]')!.textContent).toMatch(/^\d+ đơn$/);
+  });
+
   it('ô nhập co được để thanh lọc không tràn ngang ở 390px', async () => {
     const { container } = await openOrders();
     expect(container.querySelector('input[type="text"]')!.className).toContain('min-w-0');
