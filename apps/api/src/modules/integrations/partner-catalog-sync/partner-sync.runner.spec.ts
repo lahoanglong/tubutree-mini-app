@@ -78,6 +78,35 @@ describe('PartnerSyncRunner.daily (lượt tự chạy)', () => {
     expect(alert).toHaveBeenCalledWith('chodeli', expect.stringContaining('CDL-AAAA1111, CDL-BBBB2222'));
   });
 
+  it('nguồn hụt so với lượt trước: báo admin một tin có đủ hai số', async () => {
+    const run = jest.fn().mockResolvedValue(report({ priceOnly: true, feed: { items: 3, complete: false, priced: 3, short: { now: 3, before: 140 } }, halted: ['SOURCE_SHORT', 'FEED_INCOMPLETE'] }));
+    const { runner, alert } = runnerWith(true, run);
+    await runner.daily('chodeli');
+    expect(alert).toHaveBeenCalledTimes(1);
+    expect(alert).toHaveBeenCalledWith('chodeli', 'nguồn chỉ còn 3 món có giá, lượt trước 140, nên chưa ghi giá món nào');
+  });
+
+  it('lượt ghi đầu chưa có lượt trước để so: báo số món không có giá để người đối chiếu', async () => {
+    const first = report({ priceOnly: true, feed: { items: 3, complete: true, priced: 3, short: null, baseline: null }, planned: { ...report().planned, missing: 457 } });
+    const { runner, alert } = runnerWith(true, jest.fn().mockResolvedValue(first));
+    await runner.daily('chodeli');
+    expect(alert).toHaveBeenCalledWith('chodeli', 'lượt đầu, chưa có lượt trước để so: 457 món không có giá ở nguồn');
+  });
+
+  it('chạy lại trong ngày: tin báo dùng cùng khoá chống trùng của nguồn và ngày', async () => {
+    const notify = jest.fn().mockResolvedValue(undefined);
+    const config = { get: jest.fn(async () => true) } as unknown as SystemConfigService;
+    const prisma = { user: { findMany: jest.fn().mockResolvedValue([{ id: 'a1' }]) } } as unknown as PrismaService;
+    const runner = new PartnerSyncRunner(prisma, config, { notify } as never);
+    const short = report({ priceOnly: true, feed: { items: 3, complete: true, priced: 3, short: { now: 3, before: 140 } }, halted: ['SOURCE_SHORT'] });
+    jest.spyOn(runner, 'service').mockReturnValue({ run: jest.fn().mockResolvedValue(short) } as never);
+    await runner.daily('chodeli');
+    await runner.daily('chodeli');
+    const keys = notify.mock.calls.map((c) => (c as [string, string, unknown, { dedupeKey: string }])[3].dedupeKey);
+    expect(keys[0]).toMatch(/^partner-sync:chodeli:\d{4}-\d{2}-\d{2}$/);
+    expect(new Set(keys).size).toBe(1);
+  });
+
   it('lượt êm: không báo', async () => {
     const { runner, alert } = runnerWith(true, jest.fn().mockResolvedValue(report()));
     await runner.daily('chodeli');

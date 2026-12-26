@@ -133,11 +133,14 @@ export class PartnerSyncRunner {
     }
     this.afterRun(report);
     const parts: string[] = [];
+    const { short } = report.feed;
+    if (short) parts.push(`nguồn chỉ còn ${short.now} món có giá, lượt trước ${short.before}, nên chưa ghi giá món nào`);
+    else if (report.feed.baseline === null && report.planned.missing) parts.push(`lượt đầu, chưa có lượt trước để so: ${report.planned.missing} món không có giá ở nguồn`);
     if (report.halted.includes('TOO_MANY_HIDES')) parts.push(`${report.planned.hideBlocked} món vắng ở nguồn, quá ngưỡng nên chưa ẩn món nào`);
     if (report.halted.includes('TOO_MANY_CREATES')) parts.push(`${report.planned.createBlocked} món mới, quá ngưỡng nên chưa tạo món nào`);
     if (report.halted.includes('TOO_MANY_PRICES')) parts.push(`${report.planned.priceBlocked} món đổi giá cùng lúc, quá ngưỡng nên chưa đổi giá món nào`);
     if (report.halted.includes('EMPTY_FEED')) parts.push(report.priceOnly ? 'nguồn không trả giá món nào nên chưa đổi giá' : 'nguồn trả danh mục trống nên chưa ẩn món nào');
-    else if (report.halted.includes('FEED_INCOMPLETE'))
+    else if (report.halted.includes('FEED_INCOMPLETE') && !(short && report.priceOnly))
       parts.push(`nguồn đọc chưa trọn (trang lỗi hoặc dòng sai khuôn) nên ${report.priceOnly ? 'có món chưa được khớp giá' : 'chưa ẩn món nào'}`);
     if (report.planned.reject > 0) {
       const refs = report.samples.reject.slice(0, 3).map((r) => r.ref);
@@ -153,7 +156,7 @@ export class PartnerSyncRunner {
         (r.mode === 'apply' ? `; đã ghi giá ${w.price}, tồn ${w.stock}, mới ${w.create}, ẩn ${w.hide}, hiện lại ${w.unhide}, nhận mã ${w.adopt}, va chạm ${w.conflict}` : '') +
         (r.halted.length ? `; dừng ${r.halted.join(',')}` : ''),
     );
-    if (r.mode === 'apply' && w.price + w.stock + w.create + w.hide + w.unhide + w.adopt > 0) this.invalidateListings();
+    if (r.mode === 'apply' && w.price + w.stock + w.create + w.hide + w.unhide + w.adopt + (w.clearSale ?? 0) > 0) this.invalidateListings();
   }
 
   /** Danh sách/Trang chủ giữ bộ đệm vài chục giây: món vừa ẩn/đổi giá thì dựng lại ngay. Lấy lười qua ModuleRef để không kéo vòng import. */

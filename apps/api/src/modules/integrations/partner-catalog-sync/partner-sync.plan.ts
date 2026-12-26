@@ -14,6 +14,9 @@
  *
  * Chế độ `priceOnly`: chỉ đổi giá món đã có (và bỏ giá khuyến mãi không còn thấp hơn giá mới). Không ẩn, hiện lại, thêm món, đổi tồn hay SKU; món
  * vắng ở nguồn chỉ được đếm (`missing`). Các luật giá ở trên giữ nguyên.
+ *
+ * Nguồn hụt (`SOURCE_SHORT`, cả hai chế độ): số dòng nguồn, hoặc số món Tubu có giá ở nguồn, giảm hơn 10% so với lượt trước (`baseline`) thì không
+ * đổi giá hay bỏ khuyến mãi món nào, tới khi người xem thử rồi bấm Ghi. Luật ẩn, tạo, tồn của chế độ đầy đủ không đổi.
  */
 
 export type PartnerSource = 'chodeli' | 'lveb';
@@ -27,6 +30,7 @@ const CREATE_FLOOR = 20;
 const CREATE_RATIO = 0.5;
 const PRICE_FLOOR = 5;
 const PRICE_RATIO = 0.2;
+const SHORT_PERCENT = 10;
 
 export interface FeedItem {
   /** Mã ở nguồn: `Product.id` ERP, hoặc slug sản phẩm LVEB. */
@@ -100,8 +104,9 @@ export interface RowOp {
   /** Nhận SKU cũ `CDL-<8 ký tự cuối>` về đúng `CDL-<Product.id>`. */
   newSku?: string;
   price?: { from: number; to: number };
-  clearVariationSale?: true;
-  clearProductSale?: true;
+  /** `from`: giá khuyến mãi bị bỏ, để ghi nhật ký và chỉ xoá khi giá đó chưa bị người đổi. */
+  clearVariationSale?: { from: number };
+  clearProductSale?: { from: number };
   stock?: { from: number; to: number };
   unit?: string;
   hide?: true;
@@ -117,7 +122,15 @@ export interface CreateOp {
 }
 
 export type PlanRejectReason = FeedRejectReason | 'PRICE_JUMP' | 'UNIT_CHANGED' | 'REJECTED_ON_TUBU' | 'SKU_TAKEN' | 'NO_IMAGE' | 'LEGACY_AMBIGUOUS' | 'MULTI_VARIATION';
-export type HaltReason = 'EMPTY_FEED' | 'FEED_INCOMPLETE' | 'TOO_MANY_HIDES' | 'TOO_MANY_CREATES' | 'TOO_MANY_PRICES';
+export type HaltReason = 'EMPTY_FEED' | 'SOURCE_SHORT' | 'FEED_INCOMPLETE' | 'TOO_MANY_HIDES' | 'TOO_MANY_CREATES' | 'TOO_MANY_PRICES';
+
+/** Độ lớn của nguồn ở một lượt. */
+export interface SourceSize {
+  /** Số dòng có giá ở nguồn. */
+  items: number;
+  /** Số món Tubu đang quản khớp được một dòng có giá, kể cả món đang tắt (tắt món trên Tubu không phải nguồn hụt). null: lượt cũ chưa ghi. */
+  priced: number | null;
+}
 
 export interface PlanCounts {
   create: number;
@@ -151,8 +164,13 @@ export interface PartnerPlan {
   keptOff: number;
   /** Món mới ở nguồn đang hết hàng: chưa tạo, lượt sau có hàng sẽ tạo. */
   newOutOfStock: number;
-  /** Món đang bán mà nguồn không trả về. Chế độ `priceOnly` để nguyên; chế độ đầy đủ là số món định ẩn. */
+  /** Món đang bán không có giá ở nguồn: nguồn không trả về, hoặc trả dòng mà giá không đọc được. */
   missing: number;
+  source: { items: number; priced: number };
+  /** Hai số để báo người khi lượt dừng vì nguồn hụt. */
+  short: { now: number; before: number } | null;
+  /** Món có giá khuyến mãi không còn thấp hơn giá niêm yết nên phải bỏ, tính cả khi lượt dừng vì nguồn hụt. */
+  clearSale: number;
   counts: PlanCounts;
 }
 
@@ -164,7 +182,15 @@ export interface PlanOptions {
   /** SKU của feed đang thuộc biến thể NGOÀI tập đang quản (gian hàng khác): không tạo trùng, không nhận về. */
   takenSkus: ReadonlySet<string>;
   /** SKU người đã thấy ở lượt xem thử rồi bấm ghi. Lịch tự chạy không bao giờ có. */
-  confirmed?: { hide: ReadonlySet<string>; create: ReadonlySet<string>; price: ReadonlySet<string> };
+  confirmed?: {
+    hide: ReadonlySet<string>;
+    create: ReadonlySet<string>;
+    price: ReadonlySet<string>;
+    /** Độ lớn nguồn người đã chấp nhận dù hụt; nguồn nhỏ hơn số này thì vẫn dừng. */
+    short?: { items: number; priced: number };
+  };
+  /** Độ lớn nguồn ở lượt trước không bị dừng vì hụt; không có thì không so. */
+  baseline?: SourceSize | null;
 }
 
 /** Giá là số nguyên đồng trong khoảng bán được của Tubu; không làm tròn (12.499,5 là lỗi dữ liệu). */
@@ -193,6 +219,17 @@ export function unitInName(name: string, unit: string): boolean {
 
 const isActive = (e: ExistingItem) => e.productActive && e.variationActive;
 const allIn = (skus: readonly string[], allowed: ReadonlySet<string> | undefined) => allowed !== undefined && skus.every((s) => allowed.has(s));
+
+const dropped = (now: number, before: number) => now * 100 < before * (100 - SHORT_PERCENT);
+
+/** Nguồn trống có lý do riêng (`EMPTY_FEED`) và không ai xác nhận được. */
+function sourceShortage(now: PartnerPlan['source'], opts: PlanOptions): PartnerPlan['short'] {
+  const { baseline, confirmed } = opts;
+  if (!baseline || now.items === 0) return null;
+  if (confirmed?.short && now.items >= confirmed.short.items && now.priced >= confirmed.short.priced) return null;
+  if (baseline.priced !== null && dropped(now.priced, baseline.priced)) return { now: now.priced, before: baseline.priced };
+  return dropped(now.items, baseline.items) ? { now: now.items, before: baseline.items } : null;
+}
 
 /** SKU cũ -> dòng feed nhận về. Đúng một dòng feed có 8 ký tự cuối khớp, SKU đích chưa ai giữ, và không hai món cũ cùng tranh một dòng. */
 function legacyAdoptions(feed: PartnerFeed, managed: readonly ExistingItem[], bySku: ReadonlyMap<string, ExistingItem>, taken: ReadonlySet<string>, unreadableTails: ReadonlySet<string>) {
@@ -300,20 +337,39 @@ export function planPartnerSync(feed: PartnerFeed, existing: readonly ExistingIt
     }
   }
 
+  const rejectedOnTubu = reject.filter((r) => r.reason === 'REJECTED_ON_TUBU').length;
+  const source = { items: feed.items.length, priced: rows.length + rejectedOnTubu };
+  const short = sourceShortage(source, opts);
+  // Đếm trước khi phần giá bị gỡ vì nguồn hụt: hộp xác nhận phải nói đủ những gì sẽ ghi.
+  const clearSale = rows.filter(({ e, suspect, price }) => {
+    if (suspect || (opts.priceOnly && e.mark?.hold && !isActive(e))) return false;
+    const listPrice = price?.to ?? e.retailPrice;
+    return (e.variationSalePrice !== null && e.variationSalePrice >= listPrice) || (e.productSalePrice !== null && e.productSalePrice >= listPrice);
+  }).length;
+  if (short) {
+    halted.push('SOURCE_SHORT');
+    for (const r of rows) {
+      if (!r.price) continue;
+      delete r.price;
+      r.priceHeld = true;
+      priceBlocked += 1;
+    }
+  }
+
   const ops: RowOp[] = [];
   let keptOff = 0;
   for (const { e, it, suspect, price, priceHeld } of rows) {
     const op: RowOp = { productId: e.productId, variationId: e.variationId, sku: e.sku, key: it.key, productUpdatedAt: e.productUpdatedAt };
     // Món đang bị chính bộ này ẩn: đổi giá làm lệch dấu ẩn, lần đồng bộ đầy đủ sau sẽ tưởng người đã sửa và không hiện lại nữa.
-    if (opts.priceOnly && e.mark?.hold && !isActive(e)) continue;
+    if (opts.priceOnly && (short || (e.mark?.hold && !isActive(e)))) continue;
     if (adopt.has(e.sku) && !opts.priceOnly) op.newSku = it.sku;
     if (!suspect) {
       if (it.unit !== null && e.mark?.unit === undefined) op.unit = it.unit;
       if (price) op.price = price;
       // Tubu thu salePrice ?? retailPrice: giá khuyến mãi không còn thấp hơn giá niêm yết thì bỏ, đúng chỗ bị lệch.
       const listPrice = op.price?.to ?? e.retailPrice;
-      if (e.variationSalePrice !== null && e.variationSalePrice >= listPrice) op.clearVariationSale = true;
-      if (e.productSalePrice !== null && e.productSalePrice >= listPrice) op.clearProductSale = true;
+      if (!short && e.variationSalePrice !== null && e.variationSalePrice >= listPrice) op.clearVariationSale = { from: e.variationSalePrice };
+      if (!short && e.productSalePrice !== null && e.productSalePrice >= listPrice) op.clearProductSale = { from: e.productSalePrice };
     }
     if (opts.priceOnly) {
       if (e.mark?.hold) op.clearHold = true;
@@ -355,6 +411,15 @@ export function planPartnerSync(feed: PartnerFeed, existing: readonly ExistingIt
     hides.push({ productId: e.productId, variationId: e.variationId, sku: e.sku, key: e.mark?.key ?? null, productUpdatedAt: e.productUpdatedAt, hide: true, holdStamp: e.hiddenStamp });
   }
 
+  // Dòng có ở nguồn mà giá không đọc được: không ẩn, nhưng vẫn là món không có giá. Dòng Mua hộ (không nằm trong `rejected`) có bộ đồng bộ riêng.
+  const rejectedKeys = new Set(feed.rejected.map((r) => r.key));
+  const broken = new Set(feed.unreadable.filter((s) => rejectedKeys.has(s.slice(s.indexOf('-') + 1))));
+  const brokenTails = new Set(opts.source === 'chodeli' ? [...broken].map((s) => s.slice(-8).toUpperCase()) : []);
+  const unpriced = managed.filter((e) => {
+    if (!isActive(e) || e.approvalStatus === 'REJECTED' || ambiguous.has(e.sku)) return false;
+    return broken.has(e.sku) || brokenTails.has(legacyChodeliSuffix(e.sku) ?? '');
+  }).length;
+
   let hideBlocked = 0;
   if (opts.priceOnly) {
     if (feed.items.length === 0 && managed.length > 0) halted.push('EMPTY_FEED');
@@ -392,7 +457,10 @@ export function planPartnerSync(feed: PartnerFeed, existing: readonly ExistingIt
     confirmable,
     keptOff,
     newOutOfStock,
-    missing: hides.length,
+    missing: hides.length + unpriced,
+    source,
+    short,
+    clearSale,
     counts: {
       create: create.length,
       price: ops.filter((o) => o.price).length,

@@ -73,6 +73,15 @@ describe('đồng bộ Chợ Deli trên bản chép thật 26/12', () => {
     expect(p.reject).toEqual([expect.objectContaining({ sku: 'CDL-R6BIHQ5C', reason: 'UNIT_CHANGED' })]);
   });
 
+  it('nguồn chỉ còn 3 món sau một lượt đủ: 457 món không có giá, dừng, không ghi gì', async () => {
+    const full = await feedOf();
+    const before = planPartnerSync(full, existing, opts({ priceOnly: true }));
+    expect(before.source).toEqual({ items: 237, priced: 140 });
+    const kept = new Set(before.ops.slice(0, 3).map((o) => o.key));
+    const p = planPartnerSync({ ...full, items: full.items.filter((i) => kept.has(i.key)) }, existing, opts({ priceOnly: true, baseline: before.source }));
+    expect([p.missing, p.halted, p.ops, p.short]).toEqual([457, ['SOURCE_SHORT'], [], { now: 3, before: 140 }]);
+  });
+
   it('chạy lại sau khi đã khớp giá: không còn gì để ghi', async () => {
     const feed = await feedOf();
     const first = planPartnerSync(feed, existing, opts({ priceOnly: true }));

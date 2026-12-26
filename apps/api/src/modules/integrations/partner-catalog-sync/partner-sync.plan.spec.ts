@@ -89,7 +89,7 @@ describe('planPartnerSync', () => {
 
   it('giá khuyến mãi không còn thấp hơn giá mới thì bỏ, chỉ đúng chỗ (biến thể hoặc sản phẩm)', () => {
     const p = planPartnerSync(feed([item(1, { price: 40_000 })]), [row(1, { variationSalePrice: 45_000, productSalePrice: 35_000 })], opts());
-    expect(p.ops[0]).toEqual(expect.objectContaining({ price: { from: 50_000, to: 40_000 }, clearVariationSale: true }));
+    expect(p.ops[0]).toEqual(expect.objectContaining({ price: { from: 50_000, to: 40_000 }, clearVariationSale: { from: 45_000 } }));
     expect(p.ops[0]!.clearProductSale).toBeUndefined();
     const keep = planPartnerSync(feed([item(1, { price: 55_000 })]), [row(1, { variationSalePrice: 45_000 })], opts());
     expect(keep.ops[0]!.clearVariationSale).toBeUndefined();
@@ -323,11 +323,74 @@ describe('planPartnerSync', () => {
 
     it('giá khuyến mãi không còn thấp hơn giá mới: bỏ, để khách không trả cao hơn giá ERP', () => {
       const p = planPartnerSync(feed([item(1, { price: 40_000 })]), [row(1, { variationSalePrice: 45_000 })], priceOnly());
-      expect(p.ops).toEqual([expect.objectContaining({ price: { from: 50_000, to: 40_000 }, clearVariationSale: true })]);
+      expect(p.ops).toEqual([expect.objectContaining({ price: { from: 50_000, to: 40_000 }, clearVariationSale: { from: 45_000 } })]);
     });
 
     it('nguồn trống: dừng và báo', () => {
       expect(planPartnerSync(feed([]), [row(1)], priceOnly()).halted).toEqual(['EMPTY_FEED']);
+    });
+
+    describe('nguồn hụt so với lượt trước', () => {
+      const rows10 = range(10).map((n) => row(n, { variationSalePrice: 70_000 }));
+      const changed = (n: number) => feed(range(n).map((i) => item(i, { price: 60_000 })));
+      const baseline = { items: 10, priced: 10 };
+
+      it('mất hơn 10%: dừng SOURCE_SHORT, không đổi giá, không bỏ khuyến mãi món nào', () => {
+        const p = planPartnerSync(changed(8), rows10, priceOnly({ baseline }));
+        expect(p.halted).toEqual(['SOURCE_SHORT']);
+        expect(p.ops).toEqual([]);
+        expect([p.short, p.priceBlocked, p.missing]).toEqual([{ now: 8, before: 10 }, 8, 2]);
+      });
+
+      it('mất đúng 10%, hoặc chưa có lượt trước: vẫn khớp giá', () => {
+        expect(planPartnerSync(changed(9), rows10, priceOnly({ baseline })).counts.price).toBe(9);
+        const first = planPartnerSync(changed(3), rows10, priceOnly());
+        expect([first.halted, first.counts.price, first.missing]).toEqual([[], 3, 7]);
+      });
+
+      it('tổng dòng nguồn không giảm nhưng món đang bán mất giá: vẫn dừng', () => {
+        const f = feed([...range(3), ...range(7).map((n) => n + 20)].map((n) => item(n, { price: 60_000 })));
+        const p = planPartnerSync(f, rows10, priceOnly({ baseline }));
+        expect([p.halted, p.short]).toEqual([['SOURCE_SHORT'], { now: 3, before: 10 }]);
+      });
+
+      it('lượt cũ chưa ghi số món khớp: so theo tổng dòng nguồn', () => {
+        expect(planPartnerSync(changed(8), rows10, priceOnly({ baseline: { items: 10, priced: null } })).short).toEqual({ now: 8, before: 10 });
+      });
+
+      it('người đã xem số hụt rồi bấm Ghi: ghi được; nguồn hụt thêm sau lúc xem thì lại dừng', () => {
+        const none = { hide: new Set<string>(), create: new Set<string>(), price: new Set<string>() };
+        const seen = { ...none, short: { items: 8, priced: 8 } };
+        expect(planPartnerSync(changed(8), rows10, priceOnly({ baseline, confirmed: seen })).counts.price).toBe(8);
+        expect(planPartnerSync(changed(7), rows10, priceOnly({ baseline, confirmed: seen })).halted).toEqual(['SOURCE_SHORT']);
+        expect(planPartnerSync(changed(8), rows10, priceOnly({ baseline, confirmed: none })).halted).toEqual(['SOURCE_SHORT']);
+      });
+
+      it('đếm giá khuyến mãi sẽ bỏ, kể cả khi lượt dừng vì hụt, để hộp xác nhận nói đủ', () => {
+        const same = (n: number) => feed(range(n).map((i) => item(i)));
+        const full = planPartnerSync(same(10), rows10, priceOnly({ baseline }));
+        expect([full.clearSale, full.ops.length, full.counts.price]).toEqual([10, 10, 0]);
+        const cut = planPartnerSync(same(3), rows10, priceOnly({ baseline }));
+        expect([cut.clearSale, cut.ops.length]).toEqual([3, 0]);
+      });
+
+      it('từ chối duyệt món trên Tubu không phải nguồn hụt', () => {
+        const rows = rows10.map((r, i) => (i < 5 ? { ...r, approvalStatus: 'REJECTED' as const } : r));
+        expect(planPartnerSync(changed(10), rows, priceOnly({ baseline })).halted).toEqual([]);
+      });
+
+      it('chế độ đầy đủ: không ghi giá, luật ẩn món giữ nguyên', () => {
+        const p = planPartnerSync(changed(8), rows10, opts({ baseline }));
+        expect(p.halted).toEqual(['SOURCE_SHORT']);
+        expect(p.ops.filter((o) => o.price || o.clearVariationSale || o.clearProductSale)).toEqual([]);
+        expect(p.counts.hide).toBe(2);
+      });
+    });
+
+    it('dòng nguồn có món nhưng giá hỏng: tính là không có giá; món Mua hộ còn mã cũ thì không', () => {
+      const f = feed([item(1)], { rejected: [{ key: ID(2), reason: 'PRICE_INVALID' }], unreadable: [`CDL-${ID(2)}`, `CDL-${ID(3)}`] });
+      expect(planPartnerSync(f, [row(1), row(2), row(3, { sku: legacy(3), mark: null })], priceOnly()).missing).toBe(1);
+      expect(planPartnerSync(f, [row(1), row(2, { sku: legacy(2), mark: null })], priceOnly()).missing).toBe(1);
     });
 
     it('LVEB đổi giá hàng loạt: vẫn dừng', () => {
