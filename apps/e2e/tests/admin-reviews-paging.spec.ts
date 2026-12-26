@@ -66,7 +66,8 @@ test.describe('Admin: duyệt đánh giá khi danh sách co lại một trang', 
   });
 
   async function hideFirstOnPage(page: import('@playwright/test').Page) {
-    await page.getByRole('button', { name: 'Ẩn đánh giá' }).first().click();
+    await page.getByRole('button', { name: /^Việc khác với đánh giá của/ }).first().click();
+    await page.getByRole('menuitem', { name: 'Ẩn đánh giá' }).click();
     await page.getByRole('alertdialog').getByRole('button', { name: 'Ẩn đánh giá' }).click();
   }
 

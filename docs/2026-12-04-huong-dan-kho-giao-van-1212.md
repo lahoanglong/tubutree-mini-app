@@ -56,7 +56,7 @@ Dặn kho: sau khi huỷ vì hết hàng, **cập nhật tồn ở Pancake** và
 Câu nói với khách: dùng bộ câu mẫu CS (`2026-12-04-cau-tra-loi-mau-cs-1212.md`), câu 14 (giao thiếu/sai) và câu 12 (huỷ đơn).
 
 ## 5. Đổi / Trả và hoàn tiền
-Menu **Bán hàng** → **Đổi / Trả** (CSKH hoặc admin duyệt):
+Menu **Bán hàng** → **Đổi / Trả** (CSKH hoặc admin duyệt). Admin thấy mục chung **Đổi trả và hoàn tiền** với hai tab **Đổi / Trả** và **Hoàn tiền khách**:
 0. Chỉ có yêu cầu khi khách đã tạo, và chỉ với đơn đã ở trạng thái Đã giao.
 1. Mở yêu cầu, xem **Sản phẩm khách trả**.
 2. Chọn **Duyệt hoàn tiền** hoặc **Từ chối**. Từ chối bắt buộc ghi lý do (từ 3 ký tự), khách đọc được.
@@ -64,12 +64,12 @@ Menu **Bán hàng** → **Đổi / Trả** (CSKH hoặc admin duyệt):
 4. Tiền hoàn: về **Ví Tubu của khách, cộng ngay khi duyệt**, trừ khi khách chọn nhận bằng chuyển khoản (khoản vào hàng chờ **Hoàn tiền khách** để chuyển tay); khách cuối của đơn CTV cũng theo hàng chờ đó.
 5. Khi hàng về kho, bấm **Đã nhận hàng về** (có hỏi xác nhận).
 
-Menu **Hoàn tiền khách** là hàng chờ các khoản phải chuyển tay: tiền dư, đơn CTV khách cuối, COD đã thu. Mỗi khoản cần người đối chiếu rồi bấm xác nhận; **không bấm khi chưa đối chiếu**.
+**Hoàn tiền khách** (admin: tab trong mục chung; kế toán: mục riêng) là hàng chờ các khoản phải chuyển tay: tiền dư, đơn CTV khách cuối, COD đã thu. Mỗi khoản cần người đối chiếu rồi bấm xác nhận; **không bấm khi chưa đối chiếu**.
 
 ## 6. COD (trả tiền khi nhận)
 - Tiền thu hộ in sẵn trên **phiếu đóng gói** từng đơn: người đóng giữ đúng số để hãng thu.
 - Đơn COD huỷ trước khi giao: không có khoản hoàn, chỉ huỷ đơn.
-- Đơn COD đã giao rồi khách trả hàng: **bấm Duyệt hoàn tiền ở Đổi / Trả là hoàn ngay, hệ thống không hỏi hãng vận chuyển.** Đối chiếu với hãng (đã thu tiền chưa) **trước khi duyệt**; chưa chắc thì để chờ. Nút "Xác nhận đã thu COD, hoàn cho khách" ở hàng chờ **Hoàn tiền khách** chỉ có cho yêu cầu do Pancake báo; chỉ bấm sau khi đã đối chiếu với hãng.
+- Đơn COD đã giao rồi khách trả hàng: **bấm Duyệt hoàn tiền ở Đổi / Trả là hoàn ngay, hệ thống không hỏi hãng vận chuyển.** Đối chiếu với hãng (đã thu tiền chưa) **trước khi duyệt**; chưa chắc thì để chờ. Nút "Xác nhận hoàn" (hộp hỏi lại ghi "Xác nhận đã thu COD, hoàn cho khách") ở hàng chờ **Hoàn tiền khách** chỉ có cho yêu cầu do Pancake báo; chỉ bấm sau khi đã đối chiếu với hãng.
 - COD khách từ chối nhận: xem mục 9 (chưa có quy trình ghi trong mã mà tôi đọc được).
 - Đơn thử COD của người trực (07:30 sáng 12/12, đã được chủ cho phép): **huỷ ngay**, ghi giờ để lọc khỏi số liệu.
 

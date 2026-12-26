@@ -113,6 +113,10 @@ export function InboxBadge({ tab, tabs = [tab], enabled = true }: { tab: string;
   const q = useOpsInbox({ enabled });
   // Hàng đợi chất lượng danh mục (hàng chục sản phẩm thiếu ảnh) hiện ở mục Sản phẩm, không cộng vào tổng để việc gấp trong ngày không bị chìm.
   const n = tab === 'inbox' ? badgeItems(q.data).reduce((sum, i) => (QUALITY_KEYS.has(i.key) ? sum : sum + i.count), 0) : inboxCount(q.data, tabs);
+  return <PendingCount tab={tab} n={n} />;
+}
+
+export function PendingCount({ tab, n }: { tab: string; n: number }) {
   if (n <= 0) return null;
   return (
     <span data-inbox-badge={tab} className="ml-1.5 inline-flex min-w-[1.25rem] items-center justify-center rounded-full bg-warning-bg px-1.5 text-[11px] font-semibold leading-5 text-warning-fg">

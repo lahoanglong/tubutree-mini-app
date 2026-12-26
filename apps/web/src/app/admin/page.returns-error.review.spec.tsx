@@ -95,7 +95,7 @@ const mount = async () => {
 };
 const btn = (c: HTMLElement, text: string | RegExp) => byText(c, 'button', text) as HTMLButtonElement;
 const alerts = (c: HTMLElement) => [...c.querySelectorAll('[role="alert"]')].map((a) => a.textContent);
-const hasRow = (c: HTMLElement, code: string) => c.textContent?.includes(`Đơn: ${code}`) ?? false;
+const hasRow = (c: HTMLElement, code: string) => [...c.querySelectorAll('[data-return-id]')].some((row) => row.querySelector('span')?.textContent === code);
 
 beforeEach(() => {
   mocks.rows = [REQ()];

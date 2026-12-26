@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { ReviewsTab } from './reviews-tab';
-import { answerAsk, answerConfirm, byText, click, confirmDialog, flush, render, type Rendered } from '@/test-utils/dom';
+import { answerAsk, answerConfirm, click, confirmDialog, flush, pickRowMenu, render, selectValue, type Rendered } from '@/test-utils/dom';
 
 // W111: gỡ/khôi phục từng ảnh của một đánh giá, lọc ảnh nghi sai, ảnh đã gỡ có nút khôi phục.
 
@@ -57,11 +57,21 @@ const mount = async () => {
 };
 const lastList = (calls: Call[]) => new URL([...calls].reverse().find((c) => !c.init?.method || c.init.method === 'GET')!.url, 'http://x').searchParams;
 
+const menuLabels = (article: Element) => {
+  const trigger = article.querySelector('button[aria-haspopup="menu"]');
+  if (!trigger) return [];
+  click(trigger);
+  const labels = Array.from(document.body.querySelectorAll('[role="menuitem"]'), (b) => b.textContent ?? '');
+  click(trigger);
+  return labels;
+};
+const removeLabels = (article: Element) => menuLabels(article).filter((l) => l.startsWith('Gỡ ảnh'));
+
 describe('ReviewsTab: gỡ từng ảnh (W111)', () => {
-  it('mỗi ảnh có nút Gỡ ảnh riêng; đánh giá nghi ngờ có dòng cảnh báo kèm các lựa chọn không liên quan', async () => {
+  it('mỗi ảnh có mục Gỡ ảnh riêng trong menu; đánh giá nghi ngờ có dòng cảnh báo kèm các lựa chọn không liên quan', async () => {
     server(() => [row()]);
     const c = await mount();
-    expect(c.querySelectorAll('button[aria-label^="Gỡ ảnh"]')).toHaveLength(2);
+    expect(removeLabels(c.querySelector('article')!)).toEqual(['Gỡ ảnh 1', 'Gỡ ảnh 2']);
     const note = c.querySelector('[data-testid="review-match-note"]')!;
     expect(note.textContent).toContain('tin gộp nhiều loại hàng');
     expect(note.textContent).toContain('Vệ sinh bồn cầu');
@@ -71,13 +81,15 @@ describe('ReviewsTab: gỡ từng ảnh (W111)', () => {
     server(() => [row({ match: { level: 'ok', foreignOptions: [] } }), row({ id: 'r2', imageKeys: undefined, match: undefined })]);
     const c = await mount();
     expect(c.querySelector('[data-testid="review-match-note"]')).toBeNull();
-    expect(c.querySelectorAll('button[aria-label^="Gỡ ảnh"]')).toHaveLength(2); // chỉ của r1
+    const [first, second] = c.querySelectorAll('article');
+    expect(removeLabels(first!)).toHaveLength(2);
+    expect(removeLabels(second!)).toHaveLength(0);
   });
 
   it('bấm Gỡ ảnh → hộp xác nhận có ô lý do; xác nhận gửi đúng vị trí + dấu + lý do tới /admin/reviews/:id/images/remove', async () => {
     const calls = server(() => [row()]);
     const c = await mount();
-    click(c.querySelector('button[aria-label="Gỡ ảnh 2"]'));
+    pickRowMenu(c, 'Gỡ ảnh 2');
     await flush();
     expect(confirmDialog()!.textContent).toContain('Chữ, số sao và các ảnh khác giữ nguyên');
     answerAsk('ảnh của sản phẩm khác');
@@ -91,12 +103,12 @@ describe('ReviewsTab: gỡ từng ảnh (W111)', () => {
   it('huỷ hộp xác nhận thì không gửi gì; lý do để trống thì không gửi trường reason', async () => {
     const calls = server(() => [row()]);
     const c = await mount();
-    click(c.querySelector('button[aria-label="Gỡ ảnh 1"]'));
+    pickRowMenu(c, 'Gỡ ảnh 1');
     await flush();
     answerConfirm(false);
     await flush();
     expect(calls.some((x) => x.init?.method === 'POST')).toBe(false);
-    click(c.querySelector('button[aria-label="Gỡ ảnh 1"]'));
+    pickRowMenu(c, 'Gỡ ảnh 1');
     await flush();
     answerAsk('');
     await flush(6);
@@ -107,7 +119,7 @@ describe('ReviewsTab: gỡ từng ảnh (W111)', () => {
   it('máy chủ trả 409 (ảnh vừa đổi): báo lỗi, không báo thành công', async () => {
     const calls = server(() => [row()], () => ({ status: 409, body: { message: 'Ảnh vừa được đổi. Hãy tải lại danh sách rồi thử lại.' } }));
     const c = await mount();
-    click(c.querySelector('button[aria-label="Gỡ ảnh 1"]'));
+    pickRowMenu(c, 'Gỡ ảnh 1');
     await flush();
     answerAsk('');
     await flush(6);
@@ -151,21 +163,23 @@ describe('ReviewsTab: ảnh đã gỡ và khôi phục (W111)', () => {
 });
 
 describe('ReviewsTab: lọc theo ảnh (W111)', () => {
-  it('chip "Ảnh nghi sai" gửi match=suspect, "Tin gộp nhiều loại" gửi match=multi, "Có ảnh đã gỡ" gửi removed=1, "Mọi ảnh" bỏ lọc', async () => {
+  it('ô lọc ảnh: "Ảnh nghi sai" gửi match=suspect, "Tin gộp nhiều loại" gửi match=multi, "Có ảnh đã gỡ" gửi removed=1, "Mọi ảnh" bỏ lọc', async () => {
     const calls = server(() => [row()]);
     const c = await mount();
+    const select = c.querySelector<HTMLSelectElement>('select[aria-label="Lọc đánh giá theo ảnh"]')!;
+    expect(Array.from(select.options, (o) => o.textContent)).toEqual(['Mọi ảnh', 'Ảnh nghi sai', 'Tin gộp nhiều loại', 'Có ảnh đã gỡ']);
     expect(lastList(calls).has('match')).toBe(false);
-    click(byText(c, '[role="tab"]', 'Ảnh nghi sai'));
+    selectValue(select, 'suspect');
     await flush(6);
     expect(lastList(calls).get('match')).toBe('suspect');
-    click(byText(c, '[role="tab"]', 'Tin gộp nhiều loại'));
+    selectValue(select, 'multi');
     await flush(6);
     expect(lastList(calls).get('match')).toBe('multi');
-    click(byText(c, '[role="tab"]', 'Có ảnh đã gỡ'));
+    selectValue(select, 'removed');
     await flush(6);
     expect(lastList(calls).get('removed')).toBe('1');
     expect(lastList(calls).has('match')).toBe(false);
-    click(byText(c, '[role="tab"]', 'Mọi ảnh'));
+    selectValue(select, '');
     await flush(6);
     expect(lastList(calls).has('match')).toBe(false);
     expect(lastList(calls).has('removed')).toBe(false);

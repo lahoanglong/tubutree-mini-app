@@ -24,6 +24,7 @@ import { CommissionTabs } from './_tabs/commission-tabs';
 import { PartnerTabs } from '@/components/admin/partner-tabs';
 import { TabErrorBoundary } from '@/components/admin/tab-error-boundary';
 import { CustomerRefundsPendingBadge } from '@/components/admin/customer-refunds-badge';
+import { ReturnsRefundsBadge, ReturnsRefundsTabs } from '@/components/admin/returns-refunds-tabs';
 import { AccountDeletionPanel } from '@/components/admin/account-deletion-panel';
 import { AccountMergePanel } from '@/components/admin/account-merge-panel';
 import { reportSectionsFor } from '@/components/admin/report-sections';
@@ -457,7 +458,9 @@ export default function AdminPage() {
   const canReceiveReturns = isAdmin || (accessQ.data?.staffPermissions ?? []).includes('KHO');
   const returnsDefault: ReturnsFilter = canReceiveReturns && !canReviewReturns ? 'TO_RECEIVE' : 'REQUESTED';
   // Quản trị viên vào màn thu ngân từ mục "Tích điểm tại quầy" trong menu; nhân viên không có mục đó nên giữ nút này.
-  // Tab Đổi rác đặt nút vào hàng tab của nó để yêu cầu đầu tiên lên cao.
+  // Tab Đổi rác, Đổi trả và Hoàn tiền đặt nút vào hàng tab của mình để việc đầu tiên lên cao.
+  const inReturns = active === 'returns' || active === 'customerRefunds';
+  const returnsMerged = allowed.has('returns') && allowed.has('customerRefunds');
   const posLink = !isAdmin && posOffQ.data !== false && (
     <Link href="/admin/pos" className="inline-flex min-h-[44px] shrink-0 items-center rounded-control border border-stone-450 bg-stone-0 px-3 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-50 sm:min-h-[36px]">
       Màn thu ngân<span className="hidden sm:inline">&nbsp;(tích điểm tại quầy)</span>
@@ -470,7 +473,7 @@ export default function AdminPage() {
       <OpsInboxPoller enabled={allowed.has('inbox')} />
       <AdminScreenTracker screen={active} />
       <h1 className="sr-only">Quản trị Tubu Tree</h1>
-      {posLink && active !== 'waste' && <div className="mb-2 flex justify-end sm:mb-4">{posLink}</div>}
+      {posLink && active !== 'waste' && !inReturns && <div className="mb-2 flex justify-end sm:mb-4">{posLink}</div>}
       <div className="lg:flex lg:items-start lg:gap-6">
         <AdminNav
           groups={groups}
@@ -481,12 +484,22 @@ export default function AdminPage() {
             const to = searchTarget(k, query, allowed);
             openSection(to.tab, to.section);
           }}
-          onIntent={(k) => { if (isTabKey(k)) preloadTab(k); }}
+          onIntent={(k) => {
+            if (isTabKey(k)) preloadTab(k);
+            if (k === 'returns' && returnsMerged) preloadTab('customerRefunds');
+          }}
           summaryBadge={<InboxBadge tab="inbox" enabled={allowed.has('inbox')} />}
-          badge={(k) => (!isTabKey(k) && k !== 'guide' ? null : k === 'customerRefunds' ? <CustomerRefundsPendingBadge /> : <InboxBadge tab={k} tabs={isTabKey(k) ? tabsOf(k, allowed) : undefined} enabled={allowed.has('inbox')} />)}
+          badge={(k) => (!isTabKey(k) && k !== 'guide' ? null : k === 'customerRefunds' ? <CustomerRefundsPendingBadge /> : k === 'returns' && returnsMerged ? <ReturnsRefundsBadge /> : <InboxBadge tab={k} tabs={isTabKey(k) ? tabsOf(k, allowed) : undefined} enabled={allowed.has('inbox')} />)}
         />
-        <div className="mt-4 min-w-0 flex-1 lg:mt-0">
+        {/* Khối báo lỗi và khung chờ của tab không được chui xuống dưới hàng tab `float-left`. */}
+        <div className={`min-w-0 flex-1 lg:mt-0 ${inReturns ? 'mt-3 [&>[role]]:clear-both' : 'mt-4'}`}>
           {/* Các hàng tab đứng ngoài TabErrorBoundary: một tab hỏng hay đang tải mã thì vẫn sang được tab khác. */}
+          {inReturns && returnsMerged && (
+            <div className="float-left mr-2 [&_[role=tab]]:flex-auto">
+              <ReturnsRefundsTabs value={active === 'returns' ? 'returns' : 'customerRefunds'} onChange={setTab} />
+            </div>
+          )}
+          {inReturns && posLink && <div className="float-right ml-2 flex min-h-[50px] items-center">{posLink}</div>}
           {navItem === 'productCategories' && <ProductSectionTabs tab={active} onOpen={openSection} />}
           <CommissionTabs active={active} allowed={allowed} onSelect={setTab} />
           {navItem === 'staffRoster' && <StaffSectionTabs tab={active} onOpen={setTab} />}

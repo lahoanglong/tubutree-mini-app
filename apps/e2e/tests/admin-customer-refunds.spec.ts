@@ -126,10 +126,10 @@ test.describe('Admin — Hoàn tiền khách (đơn CTV lên hộ)', () => {
 
     // Huy hiệu: một lần gọi limit=1 lấy meta.total (2 khoản đang mở) — cùng tập với thẻ trang chủ.
     expect(list.some((c) => c.query.get('status') === 'OPEN' && c.query.get('limit') === '1')).toBe(true);
-    await expect(p.getByRole('button', { name: /^Hoàn tiền khách/ })).toContainText('2');
+    await expect(p.getByRole('tab', { name: /^Hoàn tiền khách/ })).toContainText('2');
 
     // Dòng ví chỉ là dòng vết (tiền đã vào ví khách lúc huỷ/trả): hiện "Đã hoàn vào ví", không có nút hành động.
-    await p.getByRole('tab', { name: 'Đã chuyển', exact: true }).click();
+    await p.getByLabel('Lọc theo trạng thái').selectOption({ label: 'Đã chuyển' });
     const wallet = p.locator('[data-refund-id="r3"]');
     await expect(wallet).toContainText('Đã hoàn vào ví');
     await expect(wallet.getByRole('button', { name: 'Đã chuyển khoản', exact: true })).toHaveCount(0);
@@ -160,7 +160,7 @@ test.describe('Admin — Hoàn tiền khách (đơn CTV lên hộ)', () => {
     expect(api.callsTo('POST', MARK_PAID)).toHaveLength(0);
 
     await expect(dialog).toHaveCount(0);
-    await p.getByRole('tab', { name: 'Đang chuyển khoản', exact: true }).click();
+    await p.getByLabel('Lọc theo trạng thái').selectOption({ label: 'Đang chuyển khoản' });
     await expect(p.locator('[data-refund-id="r1"]').getByRole('button', { name: 'Đã chuyển khoản', exact: true })).toBeVisible();
   });
 
@@ -204,11 +204,11 @@ test.describe('Admin — Hoàn tiền khách (đơn CTV lên hộ)', () => {
     await expect(p.getByText(/Đã ghi nhận chuyển khoản 1\.250\.000đ/)).toBeVisible();
     await expect(p.getByText('Không còn khoản hoàn nào cần xử lý.')).toBeVisible();
     await expect(p.locator('[data-refund-id="r1"]')).toHaveCount(0);
-    await expect(p.getByRole('button', { name: /^Hoàn tiền khách/ })).not.toContainText('1');
+    await expect(p.getByRole('tab', { name: /^Hoàn tiền khách/ })).not.toContainText('1');
     expect(api.callsTo('POST', MARK_PAID)).toHaveLength(1);
 
     // Bộ lọc "Đã chuyển": dòng vừa ghi hiện mã tham chiếu + ghi chú và không còn nút hành động.
-    await p.getByRole('tab', { name: 'Đã chuyển', exact: true }).click();
+    await p.getByLabel('Lọc theo trạng thái').selectOption({ label: 'Đã chuyển' });
     const done = p.locator('[data-refund-id="r1"]');
     await expect(done).toContainText('FT26275123456');
     await expect(done).toContainText('Chuyển VCB 15h');

@@ -109,9 +109,9 @@ export function searchTarget(tab: Tab, query: string, allowed: ReadonlySet<Tab> 
 
 /**
  * `under`: tab nằm chung mục menu với tab kia (hàng tab ở đầu màn). Người xem không có quyền tab kia thì mục menu dẫn vào tab đầu tiên họ mở được.
- * `menu`: tên mục chung trên menu, khi khác tên màn của tab gốc.
+ * `menu`: tên mục chung trên menu, khi khác tên màn của tab gốc. `solo`: ai chỉ mở được một tab trong mục thì thấy tên riêng của tab đó.
  */
-type TabItem = NavItem<Tab> & { under?: Tab; menu?: string };
+type TabItem = NavItem<Tab> & { under?: Tab; menu?: string; solo?: boolean };
 
 /**
  * Mục quản trị theo nhóm việc (ADMINOPS-13): trước đây là một dải 24 tab cuộn ngang. Khoá `k` giữ nguyên để link cũ
@@ -145,8 +145,8 @@ const NAV_GROUPS: { label: string; items: TabItem[] }[] = [
       { k: 'merchShelves', label: 'Xếp kệ', keywords: 'ghim món đầu kệ trang chủ bán chạy danh mục gợi ý hôm nay tubu chọn cho bạn sắp xếp nổi bật lối vào trống' },
       { k: 'refillPairs', label: 'Cặp Refill', keywords: REFILL_KEYWORDS },
       { k: 'externalOrders', label: 'Đơn ngoài app' },
-      { k: 'returns', label: 'Đổi / Trả' },
-      { k: 'customerRefunds', label: 'Hoàn tiền khách' },
+      { k: 'returns', label: 'Đổi / Trả', menu: 'Đổi trả và hoàn tiền', solo: true, keywords: 'đổi / trả trả hàng' },
+      { k: 'customerRefunds', label: 'Hoàn tiền khách', under: 'returns', keywords: 'hoàn tiền khách chuyển khoản tiền dư tiền về muộn COD đối soát' },
       ...(CASHBACK_ENABLED ? [{ k: 'cashback' as const, label: 'Hoàn tiền sàn ngoài' }] : []),
       { k: 'subscriptions', label: 'Gói định kỳ' },
     ],
@@ -381,8 +381,9 @@ export function adminNavGroups(allowed: ReadonlySet<Tab>, isAdmin: boolean, perm
   // Mục chung mang tên của tab gốc và từ khoá của mọi tab người xem mở được, để ô "Tìm mục" vẫn ra khi gõ tên cũ.
   const menuItem = ({ k, label, total, under }: TabItem): NavItem<Tab> => {
     const root = tabItem(under ?? k);
-    const keywords = tabsOf(k, allowed).map((t) => tabItem(t)?.keywords).filter(Boolean).join(' ') || undefined;
-    return { k, label: root?.menu ?? root?.label ?? label, total, keywords };
+    const tabs = tabsOf(k, allowed);
+    const keywords = tabs.map((t) => tabItem(t)?.keywords).filter(Boolean).join(' ') || undefined;
+    return { k, label: root?.solo && tabs.length === 1 ? label : (root?.menu ?? root?.label ?? label), total, keywords };
   };
   return NAV_GROUPS.map((g) => ({
     ...g,

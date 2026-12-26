@@ -346,7 +346,7 @@ describe('số dùng tabular-nums', () => {
     const c = await mount();
     const amount = byText(card(c), 'span', '114.000đ');
     expect(amount?.classList.contains('tabular-nums')).toBe(true);
-    const created = byText(card(c), 'span', /^Tạo lúc:/);
+    const created = byText(card(c), 'span', /^\d{2}:\d{2} \d{2}\/\d{2}\/\d{4}$/);
     expect(created?.classList.contains('tabular-nums')).toBe(true);
     const total = c.querySelector('b');
     expect(total?.classList.contains('tabular-nums')).toBe(true);

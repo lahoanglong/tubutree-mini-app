@@ -9,12 +9,16 @@ import { CUSTOMER_REFUNDS_QUERY_KEY } from '@/lib/customer-refunds-admin';
  * limit=1 lấy meta.total. Lỗi tải thì không hiện gì, không chặn thanh tab. Cùng tiền tố khoá với danh sách nên mark-paid
  * làm mới cả hai.
  */
-export function CustomerRefundsPendingBadge() {
+export function useRefundsPending(): number {
   const q = useQuery({
     queryKey: [CUSTOMER_REFUNDS_QUERY_KEY, 'OPEN', 'count'],
     queryFn: () => listCustomerRefunds('OPEN', 1, 1).then((r) => r.meta.total),
   });
-  const n = q.data ?? 0;
+  return q.data ?? 0;
+}
+
+export function CustomerRefundsPendingBadge() {
+  const n = useRefundsPending();
   if (n <= 0) return null;
   return (
     <span

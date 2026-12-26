@@ -32,12 +32,13 @@ function navLabelsFromSource(): string[] {
   expect(start).toBeGreaterThan(-1);
   expect(end).toBeGreaterThan(start);
   // Tab gộp có `under` nên không khớp; mục chung mang tên `menu` nếu có.
-  return [...src.slice(start, end).matchAll(/\{ k: '[A-Za-z0-9]+', label: '([^']+)'(?:, menu: '([^']+)')?(?:, (?:keywords|total): [^}]+)? \}/g)].map((m) => m[2] ?? m[1]!);
+  return [...src.slice(start, end).matchAll(/\{ k: '[A-Za-z0-9]+', label: '([^']+)'(?:, menu: '([^']+)')?(?:, (?:keywords|total|solo): [^}]+)? \}/g)].map((m) => m[2] ?? m[1]!);
 }
 
 /** Mục gộp: bấm mục chỉ mở tab đầu; các tab còn lại gọi API riêng nên phải mở từng tab. */
 const MERGED: Record<string, { list: string; tabs: string[] }> = {
   'Sản phẩm': { list: 'Mục Sản phẩm', tabs: ['Danh mục', 'Cặp Refill'] },
+  'Đổi trả và hoàn tiền': { list: 'Đổi trả và hoàn tiền', tabs: ['Hoàn tiền khách'] },
   'Đại lý': { list: 'Mục Đại lý', tabs: ['Công nợ', 'Thưởng', 'Lịch sử giá'] },
   'Hoa hồng': { list: 'Mục Hoa hồng', tabs: ['Thuế'] },
   'Đối tác': { list: 'Mục Đối tác', tabs: ['Gian hàng', 'Đơn và đối soát', 'Nhãn hàng'] },

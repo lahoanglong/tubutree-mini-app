@@ -95,6 +95,12 @@ export function click(el: Element | null) {
   });
 }
 
+/** Bấm một mục trong menu "⋯" (`RowMenu`) của `row`; menu dựng ra `body`. */
+export function pickRowMenu(row: ParentNode, label: string) {
+  click(row.querySelector('button[aria-haspopup="menu"]'));
+  click(byText(document.body, '[role="menuitem"]', label));
+}
+
 export function byText(root: ParentNode, selector: string, text: string | RegExp): HTMLElement | null {
   const els = Array.from(root.querySelectorAll<HTMLElement>(selector));
   return els.find((e) => (typeof text === 'string' ? e.textContent?.includes(text) : text.test(e.textContent ?? ''))) ?? null;
