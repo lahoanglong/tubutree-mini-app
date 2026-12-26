@@ -114,7 +114,9 @@ describe('BrandViewPage — nội dung và hành vi giữ nguyên', () => {
     renderPage();
     expect(await screen.findByRole('heading', { level: 1, name: 'Sachi' })).toBeInTheDocument();
     expect(screen.getByText('Sống xanh mỗi ngày')).toBeInTheDocument();
-    expect(screen.getByRole('group', { name: '12 người theo dõi' })).toBeInTheDocument();
+    expect(screen.getAllByTestId('shop-stat').map((e) => e.textContent)).toContain('12 người theo dõi');
+    expect(screen.queryByTestId('shop-cover')).toBeNull();
+    expect(screen.getAllByRole('heading', { level: 2 }).slice(0, 4).map((h) => h.textContent)).toEqual(['Sản phẩm nổi bật', 'Mã giảm giá của shop', 'Chứng nhận', 'Câu chuyện thương hiệu']);
     for (const h of ['Chứng nhận', 'Mã giảm giá của shop', 'Câu chuyện thương hiệu', 'Sản phẩm nổi bật', 'Chương trình đại lý']) {
       const heading = screen.getByRole('heading', { level: 2, name: h });
       expect(heading).toBeInTheDocument();
@@ -469,9 +471,9 @@ describe('BrandViewPage — khung shop (tab, Theo dõi ở đầu, Sản phẩm 
   it('Theo dõi và Chia sẻ nằm ở đầu shop, không còn thanh dính đáy', async () => {
     renderPage();
     const follow = await screen.findByRole('button', { name: 'Theo dõi' });
-    const cover = screen.getByTestId('shop-cover').parentElement!;
-    expect(cover.contains(follow)).toBe(true);
-    expect(cover.contains(screen.getByRole('button', { name: 'Chia sẻ' }))).toBe(true);
+    const head = screen.getByTestId('shop-header-compact');
+    expect(head.contains(follow)).toBe(true);
+    expect(head.contains(screen.getByRole('button', { name: 'Chia sẻ' }))).toBe(true);
     expect(document.querySelector('[data-testid="sticky-bar"]')).toBeNull();
   });
 

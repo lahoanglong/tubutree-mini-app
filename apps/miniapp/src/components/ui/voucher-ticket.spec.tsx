@@ -17,6 +17,36 @@ const view = (patch: Partial<VoucherView> = {}): VoucherView => ({
 });
 const q = (id: string) => screen.queryByTestId(id);
 
+describe('VoucherTicket line: cả dòng là một nút chép mã', () => {
+  it('một nút duy nhất có đủ mức giảm, mã, điều kiện, hạn, số lượt và chữ của nút; bấm gọi onClick một lần', () => {
+    const onClick = vi.fn();
+    render(<VoucherTicket voucher={view({ state: 'saved', name: 'cho 3 đơn', quota: 'Còn 3 lượt' })} variant="line" primary={{ label: 'Sao chép mã', onClick }} />);
+    const button = screen.getByRole('button', { name: /Sao chép mã/ });
+    for (const part of ['Giảm 15%, tối đa 45k', 'FUWA3E', 'Đơn từ 250k', 'Còn 2 ngày', 'Còn 3 lượt', 'cho 3 đơn']) expect(button).toHaveTextContent(part);
+    expect(q('voucher-code')).toHaveTextContent(/^FUWA3E$/);
+    fireEvent.click(button);
+    expect(onClick).toHaveBeenCalledTimes(1);
+  });
+
+  it('chỉ tên admin được cắt: mức giảm, mã, điều kiện, hạn và số lượt không nằm trong khối cắt chữ', () => {
+    render(<VoucherTicket voucher={view({ state: 'saved', name: 'cho 3 đơn', quota: 'Còn 3 lượt' })} variant="line" primary={{ label: 'Sao chép mã', onClick: vi.fn() }} />);
+    const cut = Array.from(screen.getByRole('button').querySelectorAll<HTMLElement>('span')).filter((e) => e.style.overflow === 'hidden').map((e) => e.textContent);
+    expect(cut).toEqual(['cho 3 đơn']);
+  });
+
+  it('đang bận thì khoá bằng aria-disabled; hết lượt thì không còn nút, chữ trạng thái vẫn đọc được', () => {
+    const onClick = vi.fn();
+    const { unmount } = render(<VoucherTicket voucher={view({ state: 'saved' })} variant="line" primary={{ label: 'Sao chép mã', onClick, busy: true }} />);
+    expect(screen.getByRole('button')).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(screen.getByRole('button'));
+    expect(onClick).not.toHaveBeenCalled();
+    unmount();
+    render(<VoucherTicket voucher={view({ state: 'soldout' })} variant="line" primary={{ label: 'Sao chép mã', onClick }} />);
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(q('voucher-stamp')).toBeInTheDocument();
+  });
+});
+
 describe('VoucherTicket', () => {
   it.each(['collectable', 'saved'] as const)('trạng thái %s: đúng một nút chính, bấm gọi onClick một lần', (state) => {
     const onClick = vi.fn();

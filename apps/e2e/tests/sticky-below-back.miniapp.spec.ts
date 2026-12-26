@@ -60,7 +60,7 @@ for (const safe of SAFE_TOPS) {
       await expect(tablist).toBeVisible({ timeout: 15_000 });
       const scroller = page.locator('.zaui-page', { has: tablist }).first();
       await scroller.evaluate((el) => el.scrollTo(0, 5000));
-      await expect.poll(() => scroller.evaluate((el) => el.scrollTop), { timeout: 10_000 }).toBeGreaterThan(250);
+      await expect.poll(() => scroller.evaluate((el) => el.scrollTop), { timeout: 10_000 }).toBeGreaterThan(140); // hàng tab bắt đầu dính từ ~128px
       expect(await backBarHeight(page)).toBe(56 + safe);
       await expect.poll(async () => round((await page.getByTestId('brand-tabs-sticky').boundingBox())!.y), { timeout: 5_000 }).toBe(56 + safe);
     });

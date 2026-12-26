@@ -11,6 +11,37 @@ const view = (patch: Partial<VoucherView> = {}): VoucherView => ({
 const q = (id: string) => document.querySelector<HTMLElement>(`[data-testid="${id}"]`);
 const buttons = () => Array.from(document.querySelectorAll<HTMLButtonElement>('button'));
 
+describe('VoucherTicket line (web): cả dòng là một nút chép mã', () => {
+  it('một nút duy nhất có đủ mức giảm, mã, điều kiện, hạn, số lượt và chữ của nút; bấm gọi onClick một lần', () => {
+    const onClick = vi.fn();
+    mount(<VoucherTicket voucher={view({ state: 'saved', name: 'cho 3 đơn', quota: 'Còn 3 lượt' })} variant="line" primary={{ label: 'Sao chép mã', onClick }} />);
+    expect(buttons()).toHaveLength(1);
+    const text = buttons()[0]!.textContent!;
+    for (const part of ['Giảm 15%, tối đa 45k', 'FUWA3E', 'Đơn từ 250k', 'Còn 2 ngày', 'Còn 3 lượt', 'cho 3 đơn', 'Sao chép mã']) expect(text).toContain(part);
+    expect(q('voucher-code')!.textContent).toBe('FUWA3E');
+    click(buttons()[0]!);
+    expect(onClick).toHaveBeenCalledTimes(1);
+  });
+
+  it('chỉ tên admin được cắt: mức giảm, mã, điều kiện, hạn và số lượt không nằm trong khối cắt chữ', () => {
+    mount(<VoucherTicket voucher={view({ state: 'saved', name: 'cho 3 đơn', quota: 'Còn 3 lượt' })} variant="line" primary={{ label: 'Sao chép mã', onClick: vi.fn() }} />);
+    const cut = Array.from(buttons()[0]!.querySelectorAll<HTMLElement>('span')).filter((e) => e.style.overflow === 'hidden').map((e) => e.textContent);
+    expect(cut).toEqual(['cho 3 đơn']);
+  });
+
+  it('đang bận thì khoá bằng aria-disabled; hết lượt thì không còn nút, chữ trạng thái vẫn đọc được', () => {
+    const onClick = vi.fn();
+    const a = mount(<VoucherTicket voucher={view({ state: 'saved' })} variant="line" primary={{ label: 'Sao chép mã', onClick, busy: true }} />);
+    expect(buttons()[0]!.getAttribute('aria-disabled')).toBe('true');
+    click(buttons()[0]!);
+    expect(onClick).not.toHaveBeenCalled();
+    a.unmount();
+    mount(<VoucherTicket voucher={view({ state: 'soldout' })} variant="line" primary={{ label: 'Sao chép mã', onClick }} />);
+    expect(buttons()).toHaveLength(0);
+    expect(q('voucher-stamp')).not.toBeNull();
+  });
+});
+
 describe('VoucherTicket (web)', () => {
   it.each(['collectable', 'saved'] as const)('%s: đúng một nút chính, bấm gọi onClick một lần', (state) => {
     const onClick = vi.fn();

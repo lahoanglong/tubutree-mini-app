@@ -91,10 +91,47 @@ describe('Trang chiến dịch (Mini)', () => {
     route();
     renderPage();
     await screen.findByRole('heading', { level: 1, name: 'Giữa Thu' });
+    await screen.findByRole('region', { name: 'Sản phẩm trong chương trình' });
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Mã giảm giá của chương trình', 'Sản phẩm trong chương trình']);
+  });
+
+  it('ảnh thấp (nửa bề ngang), phụ đề và ngày đứng cạnh ảnh', async () => {
+    route();
+    renderPage();
+    await screen.findByRole('heading', { level: 1, name: 'Giữa Thu' });
+    const intro = screen.getByTestId('campaign-intro');
+    expect(intro.querySelector('img')!.style.width).toBe('50%');
+    expect(intro).toHaveTextContent('Giảm sâu mùa trăng');
+    expect(intro).toHaveTextContent('Từ 01/11 đến 11/11');
+  });
+
+  it('ảnh hỏng thì bỏ hẳn (không để nửa hàng trống); phụ đề dài cắt 3 dòng', async () => {
+    route();
+    renderPage();
+    await screen.findByRole('heading', { level: 1, name: 'Giữa Thu' });
+    const intro = screen.getByTestId('campaign-intro');
+    expect(screen.getByText('Giảm sâu mùa trăng').style.getPropertyValue('-webkit-line-clamp')).toBe('3');
+    fireEvent.error(intro.querySelector('img')!);
+    expect(intro.querySelector('img')).toBeNull();
+    expect(intro).toHaveTextContent('Giảm sâu mùa trăng');
+  });
+
+  it('không ảnh, không phụ đề, không ngày: không để lại hàng trống', async () => {
+    route({ detail: { ...DETAIL, image: null, subtitle: null, startAt: '', endAt: '' } });
+    renderPage();
+    await screen.findByText('Sản phẩm 1');
+    expect(screen.queryByTestId('campaign-intro')).toBeNull();
+  });
+
+  it('nhiều mã: một hàng vuốt ngang có đủ mã, vẫn đúng một vùng và một h2', async () => {
+    const two = [...DETAIL.coupons, { ...DETAIL.coupons[0]!, code: 'THU20', value: 20 }];
+    route({ detail: { ...DETAIL, coupons: two } });
+    renderPage();
     const coupons = await screen.findByRole('region', { name: 'Mã giảm giá của chương trình' });
-    const products = await screen.findByRole('region', { name: 'Sản phẩm trong chương trình' });
-    expect(within(coupons).getAllByRole('heading', { level: 2 })).toHaveLength(1);
-    expect(within(products).getAllByRole('heading', { level: 2 })).toHaveLength(1);
+    expect(coupons).toHaveClass('scroll-x');
+    fireEvent.click(within(coupons).getByRole('button', { name: /THU20/ }));
+    expect(mocks.copy).toHaveBeenCalledWith('THU20');
+    expect(screen.getAllByRole('heading', { level: 2, name: 'Mã giảm giá của chương trình' })).toHaveLength(1);
   });
 
   it('vé mã có nút "Sao chép mã" gọi copy với đúng mã', async () => {

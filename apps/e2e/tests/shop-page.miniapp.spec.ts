@@ -151,7 +151,7 @@ test.describe('Trang thương hiệu (Mini App)', () => {
     await page.goto(`/brand/${BRAND_SLUG}`);
     await expect(page.getByRole('heading', { level: 1, name: 'Fuwa' })).toBeVisible({ timeout: 15_000 });
     await expect(page.getByRole('button', { name: 'Theo dõi' })).toBeVisible();
-    await expect(page.getByRole('group', { name: '1.200 người theo dõi' })).toBeVisible();
+    await expect(page.getByText('1.200 người theo dõi', { exact: true })).toBeVisible();
     await page.getByRole('tab', { name: 'Sản phẩm (45)' }).click();
     await expect(tiles(page)).toHaveCount(20);
     expect(api.callsTo('GET', '/brand/public/:slug/products')[0]!.query.get('page')).toBe('1');

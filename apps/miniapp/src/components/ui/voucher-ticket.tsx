@@ -1,12 +1,12 @@
 import { Fragment, useId, type CSSProperties, type ReactNode } from 'react';
-import { Store, Tag, Truck, type LucideIcon } from 'lucide-react';
+import { Copy, Store, Tag, Truck,type LucideIcon } from 'lucide-react';
 import type { VoucherView } from '@tubutree/app-core/commerce/voucher';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 
 export interface VoucherTicketProps {
   voucher: VoucherView;
-  /** ticket: Ưu đãi, Mã giảm giá (~88px) · chip: PDP, giỏ, trang shop · row: chỗ chọn mã ở thanh toán. */
-  variant: 'ticket' | 'chip' | 'row';
+  /** ticket: Ưu đãi, Mã giảm giá (~88px) · chip: PDP, giỏ, trang shop · row: chỗ chọn mã ở thanh toán · line: trang chiến dịch, cả dòng là nút chép mã (bỏ qua `onDetail`, `reason`, `selected`, `saving`). */
+  variant: 'ticket' | 'chip' | 'row' | 'line';
   /**
    * Nút duy nhất của phiếu: Lưu mã / Dùng ngay. Bỏ qua ở mã đã dùng, hết hạn, hết lượt.
    * `ariaLabel`: tên đọc khi nhãn ngắn ("Dùng") không đủ phân biệt các phiếu cùng danh sách.
@@ -234,6 +234,55 @@ export function VoucherTicket({ voucher: v, variant, primary, onDetail, reason, 
           {primaryNode}
         </div>
       </div>
+    );
+  }
+
+  if (variant === 'line') {
+    // Mức giảm, mã, điều kiện, hạn và số lượt không bao giờ bị cắt (trang chiến dịch không ghi chúng ở chỗ khác); chỉ tên admin, chữ tự do, cắt một dòng.
+    // Cao 100%: các phiếu cùng hàng cuộn cao bằng nhau, không để khoảng trống dưới phiếu thấp.
+    const parts: ReactNode[] = [
+      v.code ? <span data-testid="voucher-code" style={{ fontWeight: 600, color: 'var(--color-text-primary)', overflowWrap: 'anywhere' }}>{v.code}</span> : null,
+      v.condition || null,
+      expiryNode || null,
+      quotaNode || null,
+    ].filter(Boolean);
+    const lineStyle: CSSProperties = {
+      display: 'flex', alignItems: 'center', gap: 'var(--space-inline-md)', width: '100%', height: '100%', minHeight: 'var(--p-space-10)', boxSizing: 'border-box', padding: 'var(--p-space-2) var(--p-space-4)', textAlign: 'left',
+      font: 'inherit', borderRadius: 'var(--radius-control)', border: `1px dashed ${inactive ? 'var(--color-border-subtle)' : palette.edge}`, background: inactive ? 'var(--color-bg-subtle)' : palette.bodyBg,
+    };
+    const lineBody = (
+      <span style={{ flex: '1 1 auto', minWidth: 0 }}>
+        <span style={{ display: 'block', fontSize: 'var(--type-body-sm-size)', lineHeight: 'var(--type-body-sm-lh)', fontWeight: 700, color: text }}>{v.title}</span>{' '}
+        {name && <span data-testid="voucher-name" style={{ ...TITLE_ONE_LINE, ...captionStyle, color: 'var(--color-text-secondary)' }}>{name}</span>}{' '}
+        <span className="tubu-nums" style={{ display: 'block', ...captionStyle, color: 'var(--color-text-secondary)' }}>
+          {parts.map((part, i) => (
+            <Fragment key={i}>
+              {i > 0 ? ' · ' : null}
+              {part}
+            </Fragment>
+          ))}
+        </span>{' '}
+        {stamp && <span data-testid="voucher-stamp" style={{ display: 'block', ...captionStyle, fontWeight: 600, color: 'var(--color-text-secondary)' }}>{stamp}</span>}
+      </span>
+    );
+    if (!showPrimary) return <div role="group" aria-label={label} style={lineStyle}>{lineBody}</div>;
+    return (
+      <button
+        type="button"
+        className="tubu-press tubu-hit-44"
+        aria-disabled={blocked || undefined}
+        aria-busy={primary.busy || undefined}
+        onClick={() => {
+          if (!blocked) primary.onClick();
+        }}
+        style={{ ...lineStyle, cursor: blocked ? 'default' : 'pointer' }}
+      >
+        {lineBody}
+        <span style={{ flex: '0 0 auto', display: 'inline-flex', alignItems: 'center', gap: 'var(--p-space-2)', fontSize: 'var(--type-label-size)', lineHeight: 'var(--type-label-lh)', fontWeight: 600, color: blocked ? 'var(--color-text-secondary)' : 'var(--color-text-brand)' }}>
+          <Copy size={16} strokeWidth={1.75} aria-hidden="true" />
+          {primary.label}
+        </span>
+      </button>
     );
   }
 

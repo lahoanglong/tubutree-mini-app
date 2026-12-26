@@ -661,7 +661,7 @@ test.describe('Web: nhãn hàng', () => {
     // không có lời gọi POST (CI #113). Chỉ khi client đã hydrate, phiên đăng nhập xong và follow-state về thì mới có `aria-pressed="false"`
     // và số người theo dõi 37 (số từ mock, không phải số của máy chủ), nên chờ cả hai trước khi bấm. Playwright coi nút không có
     // aria-pressed là pressed=false, nên phải kiểm thuộc tính thật chứ không dùng bộ lọc `pressed`.
-    await expect(page.getByRole('group', { name: '37 người theo dõi' })).toBeVisible();
+    await expect(page.getByText('37 người theo dõi', { exact: true })).toBeVisible();
     const follow = page.getByRole('button', { name: 'Theo dõi', exact: true });
     await expect(follow).toHaveAttribute('aria-pressed', 'false');
     // waitForCall chỉ tính lời gọi mới: đăng ký trước khi bấm, không thì mock trả ngay và lời gọi đã qua.
@@ -670,12 +670,12 @@ test.describe('Web: nhãn hàng', () => {
     await followed;
     const following = page.getByRole('button', { name: 'Đang theo dõi', exact: true });
     await expect(following).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.getByRole('group', { name: '38 người theo dõi' })).toBeVisible();
+    await expect(page.getByText('38 người theo dõi', { exact: true })).toBeVisible();
     const unfollowed = api.waitForCall('DELETE', `/brand/${slug}/follow`);
     await following.click();
     await unfollowed;
     await expect(page.getByRole('button', { name: 'Theo dõi', exact: true })).toHaveAttribute('aria-pressed', 'false');
-    await expect(page.getByRole('group', { name: '37 người theo dõi' })).toBeVisible();
+    await expect(page.getByText('37 người theo dõi', { exact: true })).toBeVisible();
   });
 
   test('khách chưa đăng nhập bấm Theo dõi: sang đăng nhập kèm returnTo về đúng trang nhãn', async ({ page, api, request }) => {
