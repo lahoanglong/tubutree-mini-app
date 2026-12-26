@@ -204,10 +204,11 @@ const NAV_GROUPS: { label: string; items: TabItem[] }[] = [
   {
     label: 'Nhân sự',
     items: [
-      { k: 'staffRoster', label: 'Nhân sự & quyền', keywords: 'nhân viên phân quyền nhóm quyền cskh kho marketing kế toán gán quyền vai trò' },
-      { k: 'shiftApproval', label: 'Duyệt ca' },
-      { k: 'payroll', label: 'Lương' },
-      { k: 'attendance', label: 'Chấm công' },
+      { k: 'staffRoster', label: 'Nhân sự', keywords: 'nhân sự & quyền nhân viên phân quyền nhóm quyền cskh kho marketing kế toán gán quyền vai trò' },
+      { k: 'shiftApproval', label: 'Duyệt ca', under: 'staffRoster', keywords: 'duyệt ca ca làm đăng ký ca ca chuẩn từ chối ca' },
+      { k: 'attendance', label: 'Đang trong ca', under: 'staffRoster', keywords: 'chấm công đang trong ca chốt ra ca đi trễ' },
+      // Có "luong" không dấu vì khớp nguyên từ mới hơn được "chất lượng" của mục Kiểm tra sản phẩm đứng trước trong menu.
+      { k: 'payroll', label: 'Lương', under: 'staffRoster', keywords: 'bảng lương chốt lương trả lương tính lại lương luong' },
     ],
   },
   {

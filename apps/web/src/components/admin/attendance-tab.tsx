@@ -5,11 +5,18 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { listLiveAttendance, manualCheckout, type LiveAttendance } from '@/lib/admin-client';
 import { formatDate, formatDateTime } from '@/lib/format-date';
 import { useConfirm } from './confirm-dialog';
-import { BTN_DANGER_OUTLINE, Notice, ToneBadge, LoadError } from './ui';
+import { StaffCard } from './staff-list';
+import { BTN_XS_DANGER, Notice, ToneBadge, LoadError } from './ui';
 import { actionErrorText } from '@/lib/admin-error-text';
 import { settleWithin } from '@/lib/settle-within';
 import { reloadWhenStale } from '@/lib/stale-write-rejection';
 import { useLockedMutation } from '@/components/game/use-locked-mutation';
+
+/** Giờ của một mốc trong ca; khác ngày của ca (quên ra ca từ hôm trước, ca qua đêm) thì kèm cả ngày. */
+const at = (iso: string, day: string) => {
+  const full = formatDateTime(iso);
+  return full.endsWith(day) ? full.slice(0, 5) : full;
+};
 
 /** Nhân viên đang trong ca + nút "Chốt ra ca" cho người quên ra ca (ADMINOPS-17). Lương ngày đó tự tính lại. */
 export function AttendanceTab() {
@@ -47,7 +54,7 @@ export function AttendanceTab() {
   return (
     <div className="space-y-3">
       {dialog}
-      <h2 className="font-display text-lg font-semibold text-stone-900">Đang trong ca</h2>
+      <h2 className="sr-only">Đang trong ca</h2>
       {msg && (
         <Notice tone={msg.tone} role={msg.tone === 'danger' ? 'alert' : 'status'}>
           {msg.text}
@@ -56,34 +63,36 @@ export function AttendanceTab() {
       {q.isLoading && <p className="text-sm text-stone-500">Đang tải…</p>}
       {q.isError && <LoadError onRetry={() => q.refetch({ cancelRefetch: false })} retrying={q.isFetching}>Không tải được danh sách chấm công.</LoadError>}
       {q.data?.length === 0 && <p className="text-sm text-stone-500">Không có ai đang trong ca.</p>}
-      <ul className="space-y-2">
-        {q.data?.map((s) => (
-          <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 rounded-card border border-stone-200 bg-stone-0 p-3 shadow-card">
-            <div className="min-w-0 text-sm">
-              <div className="font-medium text-stone-900">
-                {s.shift.staff?.fullName ?? 'Nhân viên'} {s.shift.staff?.phone && <span className="text-stone-500">· {s.shift.staff.phone}</span>}
-              </div>
-              <div className="text-xs text-stone-600">
-                Vào ca {formatDateTime(s.checkinAt)} · ca {formatDateTime(s.shift.approvedStart ?? s.shift.startAt).slice(0, 5)}–{formatDateTime(s.shift.approvedEnd ?? s.shift.endAt).slice(0, 5)} ngày{' '}
-                {formatDate(s.shift.workDate)} · nhịp cuối{' '}
-                {formatDateTime(s.lastHeartbeatAt)}
-              </div>
-              <div className="mt-1 flex flex-wrap gap-1">
-                {s.isLate && <ToneBadge tone="warning">Đi trễ</ToneBadge>}
-                {s.outOfRangeCount > 0 && <ToneBadge tone="danger">Ngoài vùng {s.outOfRangeCount} nhịp</ToneBadge>}
-              </div>
-            </div>
-            <button
-              type="button"
-              aria-busy={(close.isPending && close.variables === s.id) || undefined}
-              aria-disabled={close.isPending || undefined}
-              onClick={() => void ask(s)}
-              className={`${BTN_DANGER_OUTLINE} aria-disabled:opacity-60`}
-            >
-              Chốt ra ca
-            </button>
-          </li>
-        ))}
+      <ul className="grid gap-2 lg:grid-cols-2">
+        {q.data?.map((s) => {
+          const day = formatDate(s.shift.workDate);
+          const outside = s.outOfRangeCount > 0;
+          return (
+            <StaffCard
+              key={s.id}
+              name={s.shift.staff?.fullName ?? 'Nhân viên'}
+              side={outside ? <ToneBadge tone="danger">Ngoài vùng {s.outOfRangeCount} nhịp</ToneBadge> : s.isLate ? <ToneBadge tone="warning">Đi trễ</ToneBadge> : undefined}
+              sub={
+                <>
+                  {s.shift.staff?.phone && `${s.shift.staff.phone} · `}ca {formatDateTime(s.shift.approvedStart ?? s.shift.startAt).slice(0, 5)}–
+                  {formatDateTime(s.shift.approvedEnd ?? s.shift.endAt).slice(0, 5)} ngày {day} · vào {at(s.checkinAt, day)}
+                  {outside && s.isLate && <span className="text-warning-fg"> · Đi trễ</span>} · nhịp cuối {at(s.lastHeartbeatAt, day)}
+                </>
+              }
+              actions={
+                <button
+                  type="button"
+                  aria-busy={(close.isPending && close.variables === s.id) || undefined}
+                  aria-disabled={close.isPending || undefined}
+                  onClick={() => void ask(s)}
+                  className={`${BTN_XS_DANGER} aria-disabled:opacity-60`}
+                >
+                  Chốt ra ca
+                </button>
+              }
+            />
+          );
+        })}
       </ul>
     </div>
   );

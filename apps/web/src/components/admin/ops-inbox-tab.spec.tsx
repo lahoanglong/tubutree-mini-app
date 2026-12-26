@@ -237,7 +237,7 @@ describe('OpsInboxTab — trang "Hôm nay" (R-13, R-74, R-75, R-144)', () => {
     expect(onOpen).toHaveBeenCalledWith('accountDeletionPending');
   });
 
-  it('thẻ ca nhân viên chờ duyệt mở đúng khoá và cộng vào huy hiệu mục Duyệt ca', async () => {
+  it('thẻ ca nhân viên chờ duyệt mở đúng khoá và cộng vào huy hiệu mục Nhân sự', async () => {
     stub([{ key: 'shiftsPending', count: 3 }]);
     const onOpen = vi.fn();
     const r = render(<OpsInboxTab onOpen={onOpen} />);
@@ -248,10 +248,10 @@ describe('OpsInboxTab — trang "Hôm nay" (R-13, R-74, R-75, R-144)', () => {
     expect(card.textContent).toContain('3');
     click(card);
     expect(onOpen).toHaveBeenCalledWith('shiftsPending');
-    const badge = render(<InboxBadge tab="shiftApproval" />);
+    const badge = render(<InboxBadge tab="staffRoster" />);
     mounted.push(badge);
     await flush();
-    expect(badge.container.querySelector('[data-inbox-badge="shiftApproval"]')!.textContent).toContain('3');
+    expect(badge.container.querySelector('[data-inbox-badge="staffRoster"]')!.textContent).toContain('3');
   });
 
   it('thẻ đại lý báo đã chuyển khoản trả nợ mở đúng khoá và cộng vào huy hiệu mục Đại lý & công nợ', async () => {

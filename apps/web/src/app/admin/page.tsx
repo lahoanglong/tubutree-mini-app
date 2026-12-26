@@ -37,6 +37,7 @@ import type { CommunityView } from '@/components/admin/community-moderation-tab'
 import { AdminScreenTracker } from '@/components/admin/admin-screen-tracker';
 import { ProductSectionTabs } from '@/components/admin/product-section-tabs';
 import { announceHash, writeSection } from '@/components/admin/section-hash';
+import { StaffSectionTabs } from '@/components/admin/staff-section-tabs';
 import { lazyTab, Center } from './_tabs/shared';
 import {
   DEFAULT_TAB,
@@ -494,6 +495,7 @@ export default function AdminPage() {
         <div className="mt-4 min-w-0 flex-1 lg:mt-0">
           {navItemOf(active, allowed) === 'productCategories' && <ProductSectionTabs tab={active} onOpen={openSection} />}
           <CommissionTabs active={active} allowed={allowed} onSelect={setTab} />
+          {navItemOf(active, allowed) === 'staffRoster' && <StaffSectionTabs tab={active} onOpen={setTab} />}
           <TabErrorBoundary key={active} tabLabel={TABS.find((t) => t.k === active)?.label ?? ''} onGoHome={!allowed.has('inbox') || active === 'inbox' ? undefined : () => setTab('inbox')}>
           {active === 'inbox' && <OpsInboxTab onOpen={openInbox} onOpenStat={openStat} onOpenHealth={() => setTab('opsHealth')} isAdmin={isAdmin} callsWaitingGuests={!isAdmin && canReviewReturns}/>}
           {active === 'dashboard' && <DashboardTab onSelectTab={setTab} onOpenRecyclingQueue={openRecyclingQueue} onOpenPancakeQueue={openPancakeQueue} onOpenOrder={openOrderByCode} />}

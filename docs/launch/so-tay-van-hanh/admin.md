@@ -52,7 +52,7 @@ Tiền COD tối đa mỗi đơn là 5.000.000đ, nằm cứng trong hệ thốn
 - "Tính lại số đã bán": dùng khi số "đã bán" của sản phẩm trông sai.
 - **Không** bấm "Đồng bộ + ghi đè tồn kho" nếu kỹ thuật chưa bảo.
 
-**Nhân sự trên Mini App** (**Quản trị nhân sự**): tab "Duyệt ca" (Duyệt, Từ chối, "Duyệt tất cả"), tab "Lương" (Chốt, Đã chuyển, Mở lại, Đơn giá). Duyệt ca và lương chưa có trên web (**⏳ đang làm**). Chấm công đang chạy: **Quản trị › Nhân sự › Chấm công**, nút "Chốt ra ca".
+**Nhân sự trên Mini App** (**Quản trị nhân sự**): tab "Duyệt ca" (Duyệt, Từ chối, "Duyệt tất cả"), tab "Lương" (Chốt, Đã chuyển, Mở lại, Đơn giá). Trên web: mục **Quản trị › Nhân sự** có bốn tab Người, Duyệt ca, Đang trong ca (nút "Chốt ra ca") và Lương.
 
 **Bài cộng đồng chờ duyệt**: Mini App › **Quản trị nhân sự** › nút "Kiểm duyệt cộng đồng" (tab Chờ duyệt, Báo cáo, Sự kiện). Chỉ admin duyệt được, và chưa có trên web hay trong "Việc cần xử lý" (**⏳ đang làm**). Đường tạm: mở màn này 2 lần mỗi ngày.
 

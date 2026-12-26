@@ -31,6 +31,7 @@ vi.mock('@/components/evidence-upload', () => ({
 
 import { PayrollAdminTab } from './payroll-admin-tab';
 import { byText, click, flush, render, type Rendered } from '@/test-utils/dom';
+import { rowAction } from '@/test-utils/row-action';
 import { currentVnYearMonth } from '@/lib/week';
 
 // Khoá nút "Đánh dấu đã trả" và đóng tấm lúc ảnh xác nhận chuyển khoản còn đang xử lý (Mini ↔ web, Wave 85B ↔ Wave 90A).
@@ -81,7 +82,7 @@ const open = async () => {
   const r = render(<PayrollAdminTab />);
   mounted.push(r);
   await flush();
-  click(r.container.querySelector('[aria-label="Ghi đã trả lương · Lan"]'));
+  click(rowAction(r.container, 'Ghi đã trả lương · Lan'));
   await flush();
 };
 

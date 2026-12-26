@@ -163,7 +163,8 @@ test.describe('Admin: lương', () => {
     api.post('/admin/payroll/:id/recompute', () => ({ year, month, totalMinutes: 125, gross: 500_000, totalFines: 0, net: 500_000, status: 'OPEN', paidAt: null, proofImageUrl: null, note: null }));
 
     await page.goto('/admin?tab=payroll');
-    await page.getByRole('button', { name: 'Thưởng/phạt · Lan' }).click({ timeout: 20_000 });
+    await page.getByRole('button', { name: 'Việc khác · Lan' }).click({ timeout: 20_000 });
+    await page.getByRole('menuitem', { name: 'Thưởng/phạt' }).click();
     const sheet = page.getByRole('dialog', { name: /Thưởng\/phạt · Lan/ });
     await sheet.getByRole('button', { name: 'Phạt', exact: true }).click();
     await sheet.getByLabel('Số tiền (VND)').fill('50000');
@@ -182,7 +183,8 @@ test.describe('Admin: lương', () => {
 
     // Ghi khoản xong tự tính lại đúng một lần; huỷ hộp "Tính lại tháng" thì không thêm lần nào.
     expect(api.callsTo('POST', '/admin/payroll/:id/recompute')).toHaveLength(1);
-    await page.getByRole('button', { name: 'Tính lại tháng · Lan' }).click();
+    await page.getByRole('button', { name: 'Việc khác · Lan' }).click();
+    await page.getByRole('menuitem', { name: 'Tính lại tháng' }).click();
     await page.getByRole('alertdialog').getByRole('button', { name: 'Huỷ' }).click();
     expect(api.callsTo('POST', '/admin/payroll/:id/recompute')).toHaveLength(1);
   });

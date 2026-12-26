@@ -96,7 +96,7 @@ const INBOX_TAB: Partial<Record<InboxKey, string>> = {
   externalPoints: 'externalClaims', supportChatUnforwarded: 'supportChat', zaloBridgeDown: 'supportChat',
   wasteToCount: 'waste', wasteUnmatched: 'waste', wasteBlockedPending: 'waste', wastePointsPending: 'waste', wastePerksPending: 'waste',
   wasteTransitOverdue: 'waste', wasteGiftOverdue: 'waste', wasteOrderMismatch: 'waste',
-  storefrontsPending: 'storefronts', productsMissingImage: 'productCategories', productsUncategorized: 'productCategories', accountDeletionPending: 'users', shiftsPending: 'shiftApproval',
+  storefrontsPending: 'storefronts', productsMissingImage: 'productCategories', productsUncategorized: 'productCategories', accountDeletionPending: 'users', shiftsPending: 'staffRoster',
   partnerPushFailed: 'opsHealth', articlesInReview: 'guide', articleCommentsPending: 'guide',
 };
 
